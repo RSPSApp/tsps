@@ -420,6 +420,8 @@ export class WebGPUMapSquare implements MapSquare {
     readonly heightMapSize: number;
     private readonly heightMapTexture: GPUTexture;
     private readonly waterMaskTexture: GPUTexture;
+    /** The four bind groups of the batch being drawn, reused: a bundle copies what it keeps. */
+    private drawBindings?: GPUBindGroup[];
     private readonly opaqueBatches: MapDrawBatch[] = [];
     private readonly alphaBatches: MapDrawBatch[] = [];
     private readonly groups = new Map<GeometryGroupKind, GeometryGroup>();
@@ -1081,6 +1083,14 @@ export class WebGPUMapSquare implements MapSquare {
         const roofMask = visibility.roofCutaway?.getMask(this);
 
         const baseX = this.getRenderBaseTileX(), baseZ = this.getRenderBaseTileY();
+        // Read by a bundle only when it records, and not kept: one of each per call.
+        const descriptor: GPURenderBundleEncoderDescriptor = {
+            colorFormats: depth ? [] : [resources.extensionActive
+                ? resources.extension?.sceneColorFormat ?? resources.canvasFormat : resources.canvasFormat],
+            depthStencilFormat: depth ? resources.extension?.depthFormat ?? SCENE_DEPTH_FORMAT : SCENE_DEPTH_FORMAT,
+            sampleCount: depth ? 1 : resources.sampleCount,
+        };
+        const bindings = (this.drawBindings ??= []);
         for (const batch of batches) {
             const pipeline = resources.mapPipeline(batch.stride, alpha, depth);
             if (!pipeline) continue;
@@ -1092,7 +1102,7 @@ export class WebGPUMapSquare implements MapSquare {
             const contained = batchVisibility === 1;
             batch.bundles ??= [[], []];
             const bundles = batch.bundles[depth ? 1 : 0];
-            for (const bundle of bundles) if (bundle) bundle.commands.length = 0;
+            for (const bundle of bundles) if (bundle) bundle.reset();
             const planes = batch.planes;
             // Straddling batches are classified again per block of ranges, as for the batch.
             let block = -1;
@@ -1139,35 +1149,36 @@ export class WebGPUMapSquare implements MapSquare {
                     }
                 }
                 // One animated loc must not invalidate the rest of a large scenery batch.
-                const commands = (bundles[first >>> 5] ??= new SceneryDrawBundle()).commands;
+                const bundle = (bundles[first >>> 5] ??= new SceneryDrawBundle());
                 for (let copy = 0; copy < this.transformCount; copy++) {
-                    commands.push(
+                    bundle.add(
                         (copy * batch.uniformEntries + batch.uniformBase + first) * MAP_UNIFORM_STRIDE,
                         elements, instances, (range[0] / DRAW_RANGE_INDEX_BYTES) | 0,
                     );
                 }
             }
+            bindings[0] = resources.sceneBindGroup;
+            bindings[1] = worldTextures;
+            bindings[2] = batch.bindGroup;
+            bindings[3] = batch.uniformsBindGroup;
+            let encode: ((encoder: GPURenderPassEncoder | GPURenderBundleEncoder, bundle: SceneryDrawBundle) => void) | undefined;
             for (const bundle of bundles) {
-                if (!bundle || bundle.commands.length === 0) continue;
-                const commands = bundle.commands;
-                const bindings = [resources.sceneBindGroup, worldTextures, batch.bindGroup, batch.uniformsBindGroup];
-                bundle.draw(this.device, pass, pipeline, bindings, {
-                    colorFormats: depth ? [] : [resources.extensionActive
-                        ? resources.extension?.sceneColorFormat ?? resources.canvasFormat : resources.canvasFormat],
-                    depthStencilFormat: depth ? resources.extension?.depthFormat ?? SCENE_DEPTH_FORMAT : SCENE_DEPTH_FORMAT,
-                    sampleCount: depth ? 1 : resources.sampleCount,
-                }, (encoder) => {
+                if (!bundle || bundle.count === 0) continue;
+                // One encoder callback per batch, for all its blocks; it reads the bindings as they are now.
+                encode ??= (encoder, drawn) => {
+                    const commands = drawn.commands;
                     encoder.setPipeline(pipeline);
                     encoder.setBindGroup(SCENE_GROUP, bindings[0]);
                     encoder.setBindGroup(WORLD_TEXTURES_GROUP, bindings[1]);
                     encoder.setBindGroup(MAP_TEXTURES_GROUP, bindings[2]);
                     encoder.setVertexBuffer(0, batch.vertexBuffer);
                     encoder.setIndexBuffer(batch.indexBuffer, "uint32");
-                    for (let i = 0; i < commands.length; i += 4) {
+                    for (let i = 0; i < drawn.count; i += 4) {
                         encoder.setBindGroup(MAP_UNIFORMS_GROUP, bindings[3], [commands[i]]);
                         encoder.drawIndexed(commands[i + 1], commands[i + 2], commands[i + 3], 0, 0);
                     }
-                });
+                };
+                bundle.draw(this.device, pass, pipeline, bindings, descriptor, encode);
             }
         }
     }

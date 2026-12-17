@@ -114,6 +114,8 @@ test("History and Jewellery pages can be added to the memoirs for 20 charges eac
 test("Kharedst's memoirs credit the task only after all five city teleports", async (t) => {
   await setup();
   const player = actor();
+  const messages = [];
+  t.mock.method(player, "sendMessage", (message) => messages.push(String(message)));
   t.mock.method(core.TeleportHandler, "checkReqs", () => true);
   t.mock.method(core.TeleportHandler, "teleport", (_player, _target, _type, _warn, onArrival) => onArrival?.());
   const item = new core.Item(Travel._test.MEMOIRS_ID, 1);
@@ -121,13 +123,15 @@ test("Kharedst's memoirs credit the task only after all five city teleports", as
   for (const page of Travel._test.MEMOIRS_PAGES) setPage(player, page.varbit);
   Travel._test.setMemoirCharges(player, item, 100);
 
-  for (const page of Travel._test.MEMOIRS_PAGES.slice(0, -1)) {
+  for (const [index, page] of Travel._test.MEMOIRS_PAGES.slice(0, -1).entries()) {
     assert.equal(Travel._test.teleport(player, item, page), true);
     assert.equal(done(player, Finish._test.MEMOIRS_TASK), false);
+    assert.deepEqual(messages.at(-1), `<col=0040ff>Achievement Diary Stage Task - Current stage: ${index + 1}.</col>`);
   }
   const last = Travel._test.MEMOIRS_PAGES.at(-1);
   assert.equal(Travel._test.teleport(player, item, last), true);
   assert.equal(done(player, Finish._test.MEMOIRS_TASK), true);
+  assert.equal(messages.filter((message) => message.includes("Achievement Diary Stage Task")).length, 4);
   assert.equal(Travel._test.memoirCharges(player, item), 95);
 });
 

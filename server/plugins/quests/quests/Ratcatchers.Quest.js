@@ -71,6 +71,7 @@ module.exports = function registerRatcatchersQuest(api) {
   ]);
   const ALI_NPC_ID = NpcIdentifiers.ALI_THE_SNAKE_CHARMER;
   const POX_NPC_IDS = new Set([NpcIdentifiers.POX, NpcIdentifiers.POX_2]);
+  const THE_BEAST_NPC_ID = NpcIdentifiers.THE_BEAST;
   const KING_RAT_NPC_ID = NpcIdentifiers.KING_RAT;
   const QUEST_NPC_IDS = new Set([
     ...GERTRUDE_NPC_IDS,
@@ -286,6 +287,16 @@ module.exports = function registerRatcatchersQuest(api) {
   // "Attempting to enter the rat pits" line.
   const JACK_PAGE = "Hooknosed Jack";
   const JACK_MANHOLE_REFUSAL = "standard-dialogue-attempting-to-enter-the-rat-pits";
+  // Ardougne's ladder in Jimmy Dazzler's house (2561,3320) opens once Jimmy tells the player
+  // about the pits on the stage 7 return (Transcript:Ratcatchers: "See that ladder there?").
+  const ARDOUGNE_LADDER = { id: ObjectIdentifiers.LADDER_135, x: 2561, y: 3320, z: 0 };
+  const JIMMY_PAGE = "Jimmy Dazzler";
+  const JIMMY_LADDER_REFUSAL = "standard-dialogue-trying-to-go-down-the-nearby-ladder-into-the-rat-pits";
+  // Keldagrim's stairs by the Laughing Miner (2914,10188) are guarded by The Beast until
+  // Smokin' Joe gives permission on the stage 17 return (Transcript:The Beast).
+  const KELDAGRIM_STAIRS = { id: ObjectIdentifiers.STAIRS_43, x: 2914, y: 10188, z: 0 };
+  const BEAST_PAGE = "The Beast";
+  const BEAST_STAIRS_REFUSAL = "attempting-to-enter-the-keldagrim-ratpits-before-getting-permission";
 
   // Transcript step ids the plugin acts on.
   const SNIFF_ACTION_ID = "y8ZblR";
@@ -1204,26 +1215,28 @@ module.exports = function registerRatcatchersQuest(api) {
     player.moveTo(new Location(location.x, location.y - 1, 1));
   }
 
-  /** The Rat Pits manholes this quest opens: the stage each opens at, and who turns the player away before it. */
-  const RAT_PIT_MANHOLES = [
+  /** The Rat Pits entrances this quest opens: the stage each opens at, and who turns the player away before it. */
+  const RAT_PIT_ENTRANCES = [
     { ...PORT_SARIM_MANHOLE, opensAt: STAGE_JOE_TOLD, npcId: FACE_NPC_ID, page: FACE_PAGE, refusal: FACE_MANHOLE_REFUSAL },
     { id: ObjectIdentifiers.MANHOLE_5, x: 3267, y: 3400, z: 0, opensAt: STAGE_JACK_TOLD_2, npcId: JACK_NPC_ID, page: JACK_PAGE, refusal: JACK_MANHOLE_REFUSAL },
+    { ...ARDOUGNE_LADDER, opensAt: STAGE_JIMMY_TOLD, npcId: JIMMY_NPC_ID, page: JIMMY_PAGE, refusal: JIMMY_LADDER_REFUSAL },
+    { ...KELDAGRIM_STAIRS, opensAt: STAGE_JOE_TOLD, npcId: THE_BEAST_NPC_ID, page: BEAST_PAGE, refusal: BEAST_STAIRS_REFUSAL },
   ];
 
   /**
-   * Ladders' "ladders:climb" claim: before its stage, the Port Sarim manhole's The Face (17) and the Varrock
-   * one's Hooknosed Jack (14, once the King Rat is reported) turn the player away.
+   * Ladders' "ladders:climb" claim: before its stage, The Face / Hooknosed Jack / Jimmy Dazzler /
+   * The Beast turn the player away from their pit entrance (Transcript pages quoted above).
    */
-  function guardRatPitManholes(request) {
+  function guardRatPitEntrances(request) {
     const { player, object, objectId } = request;
     if (!quest || !player) return;
     const at = object?.getLocation?.();
     if (!at) return;
-    const manhole = RAT_PIT_MANHOLES.find((entry) => entry.id === objectId
+    const entrance = RAT_PIT_ENTRANCES.find((entry) => entry.id === objectId
       && at.getX() === entry.x && at.getY() === entry.y && at.getZ() === entry.z);
-    if (!manhole || quest.getStage(player) >= manhole.opensAt) return;
+    if (!entrance || quest.getStage(player) >= entrance.opensAt) return;
     request.handled = true;
-    startTranscript(api, player, manhole.npcId, manhole.page, manhole.refusal);
+    startTranscript(api, player, entrance.npcId, entrance.page, entrance.refusal);
   }
 
   function handleNpcDeath(event) {
@@ -1460,7 +1473,7 @@ module.exports = function registerRatcatchersQuest(api) {
   api.onItemOnItem(handleItemOnItem);
   api.onItemOnObject(handleItemOnObject);
   api.onObjectInteraction(handleObjectInteraction);
-  api.onCustomEvent("ladders:climb", guardRatPitManholes);
+  api.onCustomEvent("ladders:climb", guardRatPitEntrances);
   api.onNpcDeath(handleNpcDeath);
   api.onPlayerLogin(handleLogin);
   require("../ratcatchers/CatNaming.Ratcatchers")(api, {quest, felkrashId: FELKRASH_NPC_ID,

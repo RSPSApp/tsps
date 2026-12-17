@@ -2564,6 +2564,7 @@ export class PlayerRenderer {
                 draw.uniform("u_drawIdOverride", inst.slot | 0);
                 (draw as any).drawRanges([0, counts.countOpaque | 0, 1]);
                 draw.draw();
+                if (counts.countOpaque > 0) r.frameSnowActors?.players.add(inst.pid);
 
                 // Restore overworld uniforms after WE player draw
                 if (wvId >= 0) {
@@ -2571,6 +2572,8 @@ export class PlayerRenderer {
                         "u_worldEntityTransform",
                         WebGLMapSquare.IDENTITY_MAT4,
                     );
+                    const submitted = r.frameSnowActors?.players;
+                    if (submitted) for (const slot of slots) submitted.add(playerIndices[slot]);
                 }
             }
             draw.uniform("u_drawIdOverride", -1); // Reset
@@ -2891,6 +2894,7 @@ export class PlayerRenderer {
                     draw.uniform("u_drawIdOverride", inst.slot | 0);
                     (draw as any).drawRanges([0, counts.countAlpha | 0, 1]);
                     draw.draw();
+                    r.frameSnowActors?.players.add(inst.pid);
 
                     // Restore overworld uniforms after WE player draw
                     if (wvIdAlpha >= 0) {
@@ -2898,6 +2902,8 @@ export class PlayerRenderer {
                             "u_worldEntityTransform",
                             WebGLMapSquare.IDENTITY_MAT4,
                         );
+                        const submitted = r.frameSnowActors?.players;
+                        if (submitted) for (const slot of slots) submitted.add(playerIndices[slot]);
                     }
                 }
                 draw.uniform("u_drawIdOverride", -1); // Reset

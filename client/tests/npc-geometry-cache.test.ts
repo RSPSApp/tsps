@@ -26,7 +26,7 @@ test("identical NPC appearances share posed geometry without sharing their ident
         undefined, {} as any,
     );
     const model = new Model();
-    model.verticesCount = 3;
+    model.usedVertexCount = model.verticesCount = 3;
     model.faceCount = 1;
     model.verticesX = new Int32Array([0, 128, 0]);
     model.verticesY = new Int32Array([0, 0, -128]);
@@ -70,6 +70,32 @@ test("identical NPC appearances share posed geometry without sharing their ident
     const baseB = loader.getBaseGeometry(firstId + 5)!;
     assert.equal(baseA.opaqueVertices, baseB.opaqueVertices);
     assert.equal(baseB.npcTypeId, firstId + 5);
+    const staticAnim = { staticNpcTypeId: firstId, frames: [], framesAlpha: undefined };
+    let modelBuilds = 0;
+    const original = (loader as any).npcModelLoader.getModel;
+    (loader as any).npcModelLoader.getModel = (...args: any[]) => { modelBuilds++; return original(...args); };
+    assert.equal(loader.getStaticSnowContact(staticAnim), undefined);
+    assert.equal(modelBuilds, 0, "a warm map does no contact work with snow off");
+    assert.equal(baseA.snowContact, undefined);
+    assert.equal(poses[0].snowContact, undefined);
+
+    loader.collectSnowContact = true;
+    const contact = loader.getStaticSnowContact(staticAnim);
+    assert.deepEqual(contact, { bottom: 0, height: 128, width: 128, length: 0 });
+    assert.equal(loader.getStaticSnowContact(staticAnim), contact);
+    assert.equal(modelBuilds, 1, "the map's existing static frame is measured only once");
+    const snowBase = loader.getBaseGeometry(firstId)!;
+    const snowPose = loader.getFrameGeometry(firstId, 1, 0)!;
+    assert.deepEqual(snowBase.snowContact, contact);
+    assert.deepEqual(snowPose.snowContact, contact);
+    assert.notEqual(snowPose.key, poses[0].key);
+    loader.collectSnowContact = false;
+    assert.equal(loader.getStaticSnowContact(staticAnim), undefined);
+    assert.equal(loader.getFrameGeometry(firstId, 1, 0), poses[0]);
+    assert.equal(loader.getBaseGeometry(firstId), baseA);
+    loader.collectSnowContact = true;
+    assert.equal(loader.getFrameGeometry(firstId, 1, 0), snowPose);
+    assert.equal(loader.getBaseGeometry(firstId), snowBase);
     loader.clear();
     assert.equal(loader.getStats().geometryEntries, 0);
 });

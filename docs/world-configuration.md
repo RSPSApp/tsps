@@ -479,6 +479,7 @@ This table lists bundled plugins that have a description. The world config page 
 | `Chill` | Chill | areas | yes | The cold north of Trollheim: every ten ticks each skill drains by 1, and the first drain empties run and special attack energy. (members only) |
 | `ColossalWyrmAgility` | ColossalWyrmAgility | areas | yes | Colossal Wyrm Agility Course rewards: termites spawning on the course and scooped up, and Worm Tongue's Wares. (members only) |
 | `CooksGuild` | CooksGuild | areas | yes | Guards the Cooks' Guild door in Varrock (32 Cooking and a chef's hat, Cooking cape or Varrock armour, with the head chef's refusals) and its bank room door (hard Varrock Diary or 99 Cooking, members' worlds only). |
+| `CorsairCoveResourceArea` | CorsairCoveResourceArea | areas | yes | Haris's Corsair Cove Resource Area: entry after Dragon Slayer I and his permission, past him or over the dungeon's pillars. |
 | `CraftingGuild` | CraftingGuild | areas | yes | Guards the Crafting Guild door (40 Crafting and a brown apron or cape) and limits its bank chest to the hard Falador diary or 99 Crafting. |
 | `CrombwickManor` | CrombwickManor | areas | yes | Crombwick Manor's front doors in Slepe stay locked. (members only) |
 | `DaeyaltMine` | DaeyaltMine | areas | yes | The Daeyalt essence mine under Darkmeyer: the stairs behind Sins of the Father and Noranna Tytanin converting shards. (members only) |

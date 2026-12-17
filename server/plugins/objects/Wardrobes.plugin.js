@@ -5,11 +5,13 @@
  * captures/draynor_manor.bin (rev 243.1) plays them:
  *
  * - Open: the client BUSY varbit, human_openbigcupboard (545) and wardrobe_open (96) on the click
- *   tick; the closed loc becomes its open leaf on the NEXT tick, and stays open until Close.
+ *   tick; the closed loc becomes its open leaf on the NEXT tick.
  * - Search on the open wardrobe: "The wardrobe is empty." (capture tick 55). The skeleton
  *   variant (1/21, Mod Ash) answers "Eek! There's a skeleton in there!" (Wiki).
  * - Close: human_closechest (535) and wardrobe_close (95) on the click tick, the closed loc back
  *   on the next tick.
+ * - Open and Close each change the wardrobe for 299 ticks, then the map's wardrobe is back
+ *   (LocRevert: rsprox 365 and 3202).
  *
  * The variants come from the cache's gameval names: the two cobweb/tidy families, `spookywardrobe`
  * and `draynor_wardrobe`, are the ones the cache names with BOTH `_open` and `_open_skeleton`
@@ -17,6 +19,8 @@
  * Dragon Slayer and Grim Tales ones, and Dark Squall's `_closed`/`_open_empty`/`_open_full`) do
  * not match and keep their own handlers, so this hook is no wider than the feature.
  */
+const LocRevert = require("./LocRevert");
+
 let core;
 
 const SKELETON_CHANCE = 20; // getRandom(20) is 0..20: one in 21
@@ -73,6 +77,7 @@ function replace(object, id) {
     id, at.clone(), object.getType(), object.getFace(), object.getPrivateArea?.() ?? null,
   );
   core.ObjectManager.replaceInPlace(object, next);
+  LocRevert.swapped(core, object, next);
 }
 
 function playSound(player, id) {

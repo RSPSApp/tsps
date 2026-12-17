@@ -1000,6 +1000,9 @@ function processRun({ player }) {
       // Live (inferno2 [2090]) pays the kill out on the killing hit, not with the exit five
       // ticks later: the run's duration line, then the kill count.
       CombatAchievements.zukKilled(player, Number(player.getAttribute(ATTR_COMPLETIONS) ?? 0) + 1, now - session.startedAt);
+      // His Slayer credit comes with them (rsprox 199: the kill count, then the 100k line and the
+      // experience, on one tick), not at his death event, which then gives none.
+      creditZuk(player, session);
     }
     return;
   }
@@ -1087,6 +1090,27 @@ function hitReaction({ attacker, target }) {
 
 /** The TzKal-Zuk Slayer task: on it, the helmet's boost covers every creature of the Inferno (Wiki). */
 const TZKAL_ZUK_TASK_ID = 105;
+/** Wiki (TzKal-Zuk): 101,890 Slayer experience on task, not his 1,200 hitpoints (rsprox 199: one drop of it). */
+const ZUK_SLAYER_XP = 101890;
+/** Recorded (rsprox 199, rev 227), after the kill count line, with the Slayer experience. */
+const ZUK_SLAYER_XP_MESSAGE = "You are granted an extra reward of 100k Slayer XP for slaying TzKal-Zuk.";
+
+/**
+ * A TzKal-Zuk Slayer task's credit for his kill, once: as he falls (processRun), or with the pay-out for a player
+ * who died before that tick (finishRun), as the Fight Cave credits Jad.
+ */
+function creditZuk(player, session) {
+  if (!session?.zuk?.zuk || session.zukCredited) return;
+  session.zukCredited = true;
+  api.emitCustomEvent("slayer:credit-kill", { player, npc: session.zuk.zuk });
+}
+
+/** "slayer:task-kill": Zuk's Slayer experience is his own, told as recorded. */
+function zukSlayerXp(kill) {
+  if (kill?.npcId !== core.NpcIdentifiers.TZKAL_ZUK) return;
+  kill.xp = ZUK_SLAYER_XP;
+  kill.player?.sendMessage?.(ZUK_SLAYER_XP_MESSAGE);
+}
 
 /**
  * `slayer:on-task-match` (Tasks.Slayer.js): the arena's creatures count as the TzKal-Zuk task's for the
@@ -1129,6 +1153,9 @@ function finishRun(player, wavesCleared, won) {
   player.moveTo(exitTile());
   const keh = TZHAAR_KET_KEH;
   if (won) {
+    // A death before his death block: the pet's chance is read and his kill credited here, in the block's order.
+    if (session && session.petChance == null) session.petChance = petChance(player);
+    creditZuk(player, session);
     // Live (inferno2 [2095]): the teleport out goes with the song to silence and the wave jingle.
     silenceAndJingle(player, WAVE_JINGLE);
     player.setAttribute(ATTR_COMPLETIONS, Number(player.getAttribute(ATTR_COMPLETIONS) ?? 0) + 1);
@@ -1155,6 +1182,9 @@ function finishRun(player, wavesCleared, won) {
     player.getDialogueManager().startDialogues(chain);
     return;
   }
+  // A run lost - a death, or leaving it - ends a TzKal-Zuk task without using points (Wiki: TzKal-Zuk;
+  // his recorded tip: "death will cancel your task"). A win keeps a task of 2 or 3 going.
+  api.emitCustomEvent("slayer:leave-task-area", { player, npcId: core.NpcIdentifiers.TZKAL_ZUK, message: "the Inferno" });
   CombatAchievements.finish(player, false);
   const tokkul = tokkulFor(player, failedRunTokkul(wavesCleared));
   give(player, Items.TOKKUL, tokkul);
@@ -1396,5 +1426,5 @@ module.exports = {
   KEH_INTRO_NAME, KEH_INTRO_LINE, KEH_INTRO_SEQ,
   init, spawn, say, sayHeld, closeChatbox, faceTarget, tile, cycle, addJad, sessionOf, describeEncounters,
   enter, leave, completions, setNextWave, processRun, defeatedLine, runDeath, keepItemsInRun, noTeleportOut, guardPassives, supportsCollapse, resumeRun, skipWelcomeScreen, runLogout, holdLogout,
-  tryRevive, onTaskMatch, hitReaction, failedRunTokkul, monsterHitpoints, createArea,
+  tryRevive, onTaskMatch, zukSlayerXp, ZUK_SLAYER_XP, hitReaction, failedRunTokkul, monsterHitpoints, createArea,
 };

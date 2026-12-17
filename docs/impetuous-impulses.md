@@ -13,6 +13,37 @@ ticks after that, seq `ii_human_teleport` (6601), spotanim `ii_portal_spotanim` 
 sound 3727 at the circle (range 10); eleven ticks after the step they are in Puro-Puro (2591, 4319). Live also hides the minimap inside
 Puro-Puro (minimap state 2), which tsps does not do yet.
 
+## The roaming gate and the Wandering impling
+
+`Gate.ImpetuousImpulses.js`. The roaming crop circle is a 3x3 laid over the wheat of one of the
+Wiki's 21 rotating fields (Crop circle, "Rotating crop circle"). Centre 24988 is entered as above,
+and the other eight tiles are 24984-24987. rsprox.net 67 (Draynor), 129 and 484 (Mos Le'Harmless)
+and 1871 (south of Varrock) all lay it out identically. How long it stays is not recorded. Ours goes
+to the next field in the Wiki's order every half hour of real time, which keeps within the impling's
+"no more than half an hour". The wheat comes back when it leaves.
+
+The Wandering impling's (5737) Check-gates, and Talk-to's "Let me show you.", play his glimpse of
+the gate. Taken from rsprox.net 67 (rev 227), counting ticks from the click, with C the circle's
+centre:
+
+| tick | what happens |
+| --- | --- |
+| +1 | fade out |
+| +2 | busy on |
+| +4 | cutscene state on, minimap hidden, player moved out to the circle |
+| +5 | camera from C-4,-4 (height 80) looking at C-1,-1, fade in |
+| +5, +12, +17 | pans to C-11,-11, C-1,-13 and C+9,-11 at height 2000 (rate 5) |
+| +22 | fade out |
+| +24 | player back on the tile they clicked from |
+| +26 | cutscene state off, camera reset, fade in |
+| +27 | busy off |
+
+129, 484 and 1871 match this relative to C. Where the player stands during the glimpse varies
+between captures, so ours uses the camera's first tile. A logout during it is saved back in Zanaris.
+On a league world, a gate in a locked area refuses Check-gates with "Your teleport is blocked as you
+haven't unlocked access to the <area> area." (121, 483), and Talk-to plays the transcript's "I
+cannot show you this gate's sister on this world."
+
 ## Magical wheat
 
 `Wheat.ImpetuousImpulses.js`. From rsprox database 1104 and 25 other recordings: on the tick after

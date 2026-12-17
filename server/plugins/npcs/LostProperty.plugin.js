@@ -153,7 +153,7 @@ function open(player, picked = -1) {
   const sender = player.getPacketSender();
   sender.sendInterfaceScript(MAINMODAL_OPEN_SCRIPT, [-1, -1]); // toplevel_mainmodal_open, before every open
   sender.sendInterface(group);
-  sender.sendInterfaceFlagsRange(list, 0, 99, LIST_EVENTS);
+  sender.sendInterfaceFlagsRange(list, 0, ENTRY_COUNT * 2 - 1, LIST_EVENTS);
   sender.sendClientScript(LIST_SCRIPT, ...masks(player), picked);
 }
 
@@ -242,7 +242,6 @@ function choose(player, entry, row) {
   amount(player, entry, row);
 }
 
-/** The god capes and Ava's devices ask how many (rsprox 3178 t9654, t11457); everything else sells one. */
 function amount(player, entry, row) {
   if (row.quantity !== true) {
     buy(player, entry, row, 1);

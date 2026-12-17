@@ -78,7 +78,11 @@ function trade(p) {
 }
 
 function click(p, index, op = 1) {
-  const event = { player: p, buttonId: LIST, slot: index * 2, action: op, opId: op, handled: false };
+  return clickSlot(p, index * 2, op);
+}
+
+function clickSlot(p, slot, op) {
+  const event = { player: p, buttonId: LIST, slot, action: op, opId: op, handled: false };
   PluginManager.emitInterfaceActionClick(event);
   return event;
 }
@@ -100,9 +104,53 @@ test("Trade opens interface 557 with Buy/Examine on the list and lost_property_i
   assert.deepEqual(log.interfaces, [GROUP]);
   assert.deepEqual(log.scripts.map(([id]) => id), [2524, 226], "toplevel_mainmodal_open first (rsprox 1000372 t5822)");
   assert.equal(p.getInterfaceId(), GROUP);
-  assert.deepEqual(log.flags[0], [LIST, 0, 99, (1 << 1) | (1 << 10)]);
+  assert.deepEqual(log.flags[0], [LIST, 0, 103, (1 << 1) | (1 << 10)]);
   // A new account: only the Chronicle, which has no unlock.
   assert.deepEqual(lastList(log), { entries: [47], picked: -1 });
+});
+
+test("the final two entries can be examined and bought; price children and out-of-range slots do nothing", () => {
+  const { p, log } = createPlayer();
+  state.logged.add(I.THREAD_OF_ELIDINIS);
+  state.quests.add("The Final Dawn");
+  trade(p);
+  assert.deepEqual(lastList(log).entries.slice(-2), [50, 51]);
+  const prices = core.CacheDefinitions.getEnumValues(768);
+  const initialCoins = p.getInventory().getAmount(I.COINS);
+  for (const slot of [-2, 101, 103, 104]) {
+    clickSlot(p, slot, 1);
+    clickSlot(p, slot, 10);
+  }
+  assert.equal(log.messages.length, 0);
+  assert.equal(p.getInventory().getAmount(I.COINS), initialCoins);
+  for (const [index, item] of [[50, I.THREAD_OF_ELIDINIS], [51, I.ARKAN_BLADE]]) {
+    click(p, index, 10);
+    assert.equal(log.messages.length, index - 49);
+    click(p, index);
+    assert.equal(p.getInventory().getAmount(item), 1);
+    assert.equal(lastList(log).picked, index);
+  }
+  assert.equal(p.getInventory().getAmount(I.COINS), initialCoins - prices.get(50) - prices.get(51));
+});
+
+test("the Chronicle, god books, Book of the Dead and both rings defer payment until a quantity is chosen", () => {
+  for (const quest of ["Horror from the Deep", "A Kingdom Divided", "Lunar Diplomacy", "What Lies Below"]) state.quests.add(quest);
+  const items = core.CacheDefinitions.getEnumValues(767);
+  const prices = core.CacheDefinitions.getEnumValues(768);
+  for (const item of [I.CHRONICLE, I.BOOK_OF_BALANCE, I.BOOK_OF_DARKNESS, I.BOOK_OF_LAW, I.BOOK_OF_WAR,
+    I.HOLY_BOOK, I.UNHOLY_BOOK, I.BOOK_OF_THE_DEAD, I.LUNAR_RING, I.BEACON_RING]) {
+    const { p, log } = createPlayer();
+    const [index] = [...items].find(([, id]) => id === item);
+    trade(p);
+    click(p, index);
+    assert.equal(log.menus.length, 1, `entry ${index} opens the quantity menu`);
+    assert.equal(p.getInventory().getAmount(I.COINS), 1_000_000);
+    assert.equal(p.getInventory().getAmount(item), 0);
+    log.menus[0].execute(item, 3);
+    assert.equal(p.getInventory().getAmount(item), 3);
+    assert.equal(p.getInventory().getAmount(I.COINS), 1_000_000 - 3 * prices.get(index));
+    assert.equal(lastList(log).picked, index);
+  }
 });
 
 test("a quest unlocks its entries; Buy charges enum 768's price and reopens with that entry picked", () => {
@@ -245,7 +293,7 @@ test("Talk-to's \"Show me what you've found.\" opens the list once the chatbox h
 });
 
 test("an owned multiple asks first; \"don't ask me again\" sticks", () => {
-  const { p } = createPlayer();
+  const { p, log } = createPlayer();
   state.quests.add("A Kingdom Divided");
   p.getInventory().add(new core.Item(I.BOOK_OF_THE_DEAD, 1));
   trade(p);
@@ -253,10 +301,12 @@ test("an owned multiple asks first; \"don't ask me again\" sticks", () => {
   assert.equal(prompts[0].title, "You already own this item.");
   assert.deepEqual(prompts[0].labels, ["Buy more for 9,500 coins.", "Buy more, and don't ask me again.", "Don't buy any more."]);
   prompts[0].callbacks[1]();
+  log.menus[0].execute(I.BOOK_OF_THE_DEAD, 1);
   assert.equal(p.getInventory().getAmount(I.BOOK_OF_THE_DEAD), 2);
   trade(p);
   click(p, 45);
   assert.equal(prompts.length, 1, "no second warning");
+  log.menus[1].execute(I.BOOK_OF_THE_DEAD, 1);
   assert.equal(p.getInventory().getAmount(I.BOOK_OF_THE_DEAD), 3);
 });
 

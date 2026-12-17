@@ -34,10 +34,10 @@ shops share his Trade with no Default, so his Trade still opens nothing.
 
 `server/plugins/npcs/LostProperty.plugin.js`, from `server/plugins/npcs/data/lost-property.json`
 (Wiki: Lost Property shop, Perdu, and each item's page; rsprox captures 1000372 t5822-5827 and
-3178, revisions 227 and 232):
+3178, revisions 227 and 232, and 1001441, revision 241):
 
 - Trade on Perdu or Chris opens the cache's `lost_property` interface (557), not a shops.json
-  shop: the list gets Buy/Examine (OP1, OP10, children 0-99) and `lost_property_init` (226)
+  shop: the list gets Buy/Examine (OP1, OP10, children 0-103) and `lost_property_init` (226)
   gets two masks of the entries the player may buy (bits 0-31, then 32-51) and the entry just
   bought (-1 on opening). The script draws enum 767's items and enum 768's prices itself.
 - An entry shows once a row on it is unlocked: its quest or miniquest is complete (Boots of
@@ -51,8 +51,10 @@ shops share his Trade with no Default, so his Trade still opens nothing.
   have space to take that."
 - The god cape, imbued god cape and Ava's device entries close the list for a "Select an option"
   menu of the unlocked items ("Saradomin|Zamorak|Guthix|Cancel", "Ava's Attractor|Ava's
-  Accumulator|Cancel"); the god capes and Ava's devices then ask "How many would you like?"
-  (skillmulti mode 20, up to 28). Cancel reopens the list with the entry picked.
+  Accumulator|Cancel"). The regular god capes, attractor and accumulator offer a quantity.
+  The Chronicle does too (capture 1001441). The god books, Book of the Dead, Lunar ring and
+  Beacon ring use the same quantity control based on the Wiki; their prompts lack a recording.
+  Cancel reopens the list with the entry picked.
 - Talk-to's "Show me what you've found." (Perdu) / "Show me what you've got." (Chris) opens the
   same list, the tick after the player's line is continued (live: the same tick).
 - An owned exception item asks "You already own this item." with "Buy more for <n> coins.",
@@ -62,7 +64,8 @@ shops share his Trade with no Default, so his Trade still opens nothing.
 Ours: which refusal comes first when the player has neither room nor coins (space is checked
 first); the imbued capes' and the assembler's menu labels follow the captured ones, and the
 assembler and imbued capes sell one at a time; "Don't buy any more." reopens the list as Cancel does. Not done:
-items stored in the player-owned house counting as owned.
+items stored in the player-owned house counting as owned. A full inventory rejects the purchase
+and keeps the coins, as in capture 3178; the Wiki describes a ground drop instead.
 
 ## Events
 

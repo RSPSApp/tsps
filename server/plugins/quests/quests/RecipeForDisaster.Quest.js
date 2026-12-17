@@ -1560,10 +1560,14 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     });
     return fix(raw);
   }
-  /** Whether the player's follower is a hellcat (any growth stage of one). */
+  /**
+   * Whether the player's follower is a hellcat of any stage (hellkitten, hellcat, overgrown, wily, lazy),
+   * as the Pets plugin's cat stages say: its "pets:rat-pits-cat" answer gives the following cat's stage.
+   */
   function followedByHellcat(player) {
-    const pet = player.getAttribute("pets:current");
-    return !!pet?.isRegistered?.() && /^hell-?(cat|kitten)$/i.test(String(pet.getDefinition?.()?.getName?.() ?? "").replace(/\s+/g, ""));
+    const request = { player, cat: null };
+    api.emitCustomEvent("pets:rat-pits-cat", request);
+    return String(request.cat?.stage ?? "").includes("hell");
   }
   /**
    * Talk-to Dave (RFD-EvilDave capture). After "Welcome", a hellcat following the player draws
@@ -1952,7 +1956,10 @@ module.exports = function registerRecipeForDisasterQuest(api) {
       return true;
     }
     if (stage < 1) return false;
-    require("../QuestRuntime").startTranscript(api, player, NpcIdentifiers.ARIS_3, rescue.page, "starting-out-talking-to-aris-again");
+    // Once Dave has approved a stew, the Wiki's "Saving Dave" section has its own Inspect row; before
+    // that Aris repeats her reminder, as the capture shows at stage 1.
+    require("../QuestRuntime").startTranscript(api, player, NpcIdentifiers.ARIS_3, rescue.page,
+      stage >= 4 ? "saving-dave-inspecting-dave" : "starting-out-talking-to-aris-again");
     return true;
   }
 
@@ -1964,14 +1971,46 @@ module.exports = function registerRecipeForDisasterQuest(api) {
    */
   function finishAroundScroll(player, npcId, rescue, left) {
     if (rescue.flag === 16) player.getPacketSender().sendSound(1860, 1, 0);
-    RESCUE_SCROLL_MID.set(player, rescue.scroll);
-    require("../QuestRuntime").startTranscript(api, player, npcId, rescue.page, rescue.finish, (raw) => {
-      // Evil Dave's page writes the count as "[X] council member[s]".
-      const steps = JSON.parse(JSON.stringify(raw).replaceAll("[number]", String(left))
-        .replaceAll("[X] council member[s]", `${left} council member${left === 1 ? "" : "s"}`));
+    const { startTranscript } = require("../QuestRuntime");
+    // Evil Dave's page writes the count as "[X] council member[s]".
+    const counted = (raw) => JSON.parse(JSON.stringify(raw).replaceAll("[number]", String(left))
+      .replaceAll("[X] council member[s]", `${left} council member${left === 1 ? "" : "s"}`));
+    const split = (steps) => Math.max(0, steps.findIndex((step) => step.speaker === rescue.scroll.before));
+    // What follows the scroll: the `before` speaker's lines, played once it is closed.
+    const tail = () => startTranscript(api, player, npcId, rescue.page, rescue.finish, (raw) => {
+      const steps = counted(raw);
+      return steps.slice(split(steps));
+    });
+    const mid = { scroll: rescue.scroll, tail };
+    RESCUE_SCROLL_MID.set(player, mid);
+    startTranscript(api, player, npcId, rescue.page, rescue.finish, (raw) => {
+      const steps = counted(raw);
       const at = steps.findIndex((step) => step.speaker === rescue.scroll.before);
       return at < 0 ? steps : [...steps.slice(0, at), { type: "action", action: "recipe-for-disaster:rescue-scroll" }, ...steps.slice(at)];
     });
+    watchScrollMid(player, mid);
+  }
+  /**
+   * The freed guest's lines can be cut short (Escape, walking off, a teleport, another chat) before the
+   * scroll's step is reached. The reward is already given, so the scroll still opens once the chat is
+   * gone and the `before` speaker follows its close, which also lets the tally (1852) count the rescue.
+   */
+  function watchScrollMid(player, mid) {
+    // Keyed on the record, not the player, so nothing that cancels the player's own tasks drops it.
+    api.core.TaskManager.submit(new api.core.CountdownTask(mid, 1, () => {
+      if (RESCUE_SCROLL_MID.get(player) !== mid || player.isRegistered?.() === false) return;
+      if (player.getDialogueManager().isActive()) {
+        watchScrollMid(player, mid);
+        return;
+      }
+      openMidScroll(player, mid, mid.tail);
+    }));
+  }
+  function openMidScroll(player, mid, then) {
+    RESCUE_SCROLL_MID.delete(player);
+    openRescueScroll(player, mid.scroll);
+    if (mid.scroll.zoom) player.getPacketSender().sendItemOnInterfaces((153 << 16) | 5, mid.scroll.model, mid.scroll.zoom);
+    RESCUE_SCROLL_PENDING.set(player, then);
   }
   function handleDaveScrollAction(action) {
     // "*Dave shudders*" is a message box (capture tick 614), not a chat line.
@@ -1980,15 +2019,10 @@ module.exports = function registerRecipeForDisasterQuest(api) {
       action.box = { statement: true };
       return;
     }
-    const scroll = action.player && RESCUE_SCROLL_MID.get(action.player);
-    if (action.action !== "recipe-for-disaster:rescue-scroll" || !scroll) return;
+    const mid = action.player && RESCUE_SCROLL_MID.get(action.player);
+    if (action.action !== "recipe-for-disaster:rescue-scroll" || !mid) return;
     action.handled = true;
-    action.wait = (resume) => {
-      RESCUE_SCROLL_MID.delete(action.player);
-      openRescueScroll(action.player, scroll);
-      if (scroll.zoom) action.player.getPacketSender().sendItemOnInterfaces((153 << 16) | 5, scroll.model, scroll.zoom);
-      RESCUE_SCROLL_PENDING.set(action.player, resume);
-    };
+    action.wait = (resume) => openMidScroll(action.player, mid, resume);
   }
 
   function feedCouncil(event) {

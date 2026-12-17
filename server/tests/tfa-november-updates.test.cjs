@@ -65,7 +65,7 @@ function vault(size) {
     getUsername: () => `tfa${index}`, getInventory: () => empty, getEquipment: () => empty, getBanks: () => [], getAttribute: () => null,
   }));
   const room = Object.create(Vault.VaultRoom.prototype);
-  Object.assign(room, { raid: { players, roster: [] }, size: Math.max(2, size), placeObject() {}, spawn: () => null, later() {} });
+  Object.assign(room, { raid: { players, roster: players, slotOf: (player) => players.indexOf(player) }, size: Math.max(2, size), placeObject() {}, spawn: () => null, later() {} });
   return room;
 }
 

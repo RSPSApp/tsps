@@ -353,7 +353,15 @@ export class QuickPrayers {
                 QuickPrayers.canUse(this.player, blocked, true);
                 this.enabled = false;
             } else {
-                QuickPrayers.PRAYER_HANDLER.deactivatePrayers(this.player, false);
+                // Prayers outside the preset go off quietly. A preset prayer that is already on stays on,
+                // as it does beside a prayer clicked on in the tab, rather than going off and on again:
+                // that would restart what it has built up, such as Preserve's 15-second warm-up (Wiki: Preserve).
+                const active = this.player.getPrayerActive();
+                for (let prayerId = 0; prayerId < active.length; prayerId++) {
+                    if (active[prayerId] && !bookIds.includes(prayerId)) {
+                        QuickPrayers.PRAYER_HANDLER.deactivatePrayer(this.player, prayerId, false);
+                    }
+                }
                 this.player.getPacketSender().sendVarbit(
                     QuickPrayers.PRAYER_ALL_ACTIVE_VARBIT,
                     this.selectedPrayerMask(),

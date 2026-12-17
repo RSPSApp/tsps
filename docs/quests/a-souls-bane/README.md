@@ -51,8 +51,10 @@ scene that was not watched to the end plays when its way out is used (varbit 256
   The player left after the first two, which reset the bar. It filled at 1,517 on the seventh monster of the second visit,
   within the Wiki's 7-8 kills.
 - **fixed** Tolna's heads waited to be attacked when the player was over twice their level (46) or had built up
-  tolerance (issue 8179). In the recording the east head shoots (projectile 640, tick 3206) as the chamber fades in,
-  14 ticks before the player clicks one, so the heads now attack on sight.
+  tolerance (issue 8179). In the recording the east head shoots (projectile 640, tick 3206) as the chamber fades in, and
+  on re-entry two heads fire at tick 3300 before the player's first click on one (3301), so the heads now attack on
+  sight. The recorded players were combat 80 and 92, inside the level gate: the bypass above twice the heads' level
+  rests on the Wiki (`aggressive = Yes` for all three heads, a boss).
 - **checked** The heads' lines in the chamber's cut scene ("Why should I speak to you?" and the rest) have no chathead:
   the recording shows each in a message box (interface 229, ticks 3139-3198), and the Wiki's transcript gives them no
   speaker.

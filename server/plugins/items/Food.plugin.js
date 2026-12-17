@@ -427,13 +427,12 @@ function eat(event) {
   const item = inventory.getItems()[slot];
   if (item?.getId?.() !== itemId) return;
   if (!mayEat(player, itemId, food)) return;
-  // `confirm`: a Yes/No first; Yes eats it, No says so in an item box (the cooked jubbly).
-  if (food.confirm && !event.confirmed) {
-    pluginApi.sendMultiChatboxPrompt(player, food.confirm.question,
-      "Yes", () => eat({ ...event, confirmed: true, handled: false }),
-      "No", () => player.getDialogueManager().startDialogues(new core.DialogueChainBuilder()
-        .add(new core.ItemStatementDialogue(0, itemId, food.confirm.declined))));
-    return;
+  // "food:confirm": a quest may ask first (Recipe for Disaster's fishcake); it sets `held` and calls
+  // `eat()` on a yes, which eats as this click would have.
+  if (!event.confirmed) {
+    const request = { player, itemId, slot, held: false, eat: () => eat({ ...event, confirmed: true }) };
+    pluginApi.emitCustomEvent("food:confirm", request);
+    if (request.held) return;
   }
 
   startTimers(player, food, bite);

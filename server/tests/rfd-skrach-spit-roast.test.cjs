@@ -16,7 +16,7 @@ const { Player } = require("../dist/game/entity/impl/player/Player");
 const { MapObjects } = require("../dist/game/entity/impl/object/MapObjects");
 const QuestRuntime = require("../plugins/quests/QuestRuntime");
 
-const SKRACH_STAGE = "recipe-for-disaster:skrach-stage";
+const SKRACH_STAGE = "recipe-for-disaster:skrach-progress";
 const SKRACH_STATE = "recipe-for-disaster:skrach-state";
 const CHOMPY_SPIT_ROAST = 6895;
 let core;

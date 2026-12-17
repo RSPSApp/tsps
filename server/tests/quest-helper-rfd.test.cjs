@@ -124,10 +124,9 @@ test('Skrach detects the actual bird/ground drop after the balloon item is consu
  assert.equal(step({attrs:{'skrach-state':31},snapshot:{groundItems:[{id:I.RAW_JUBBLY,quantity:1,x:2631,y:2985,plane:0}]}},'SKRACH_UGLOGWEE').id,'skrach-loot');
 });
 test('Traiborn answers match every actual server quiz question in visible widget trees',()=>{
- const source=fs.readFileSync(path.join(__dirname,'../plugins/quests/quests/RecipeForDisaster.Quest.js'),'utf8');
- const quiz=source.slice(source.indexOf('const GUIDE_QUIZZES'),source.indexOf('function shuffled'));
- const questions=[...quiz.matchAll(/^\s+\["((?:\\.|[^"\\])*)", "((?:\\.|[^"\\])*)",/gm)].map(m=>[JSON.parse('"'+m[1]+'"'),JSON.parse('"'+m[2]+'"')]);
- assert.equal(questions.length,28);
+ const {QUESTIONS,SETS}=require('../plugins/quests/quests/LumbridgeGuide.RecipeForDisaster');
+ const questions=[...QUESTIONS,...SETS].map(({text,options,answer})=>[text,options[answer]]);
+ assert.equal(questions.length,19);
  for(const[question,answer]of questions){
   const s=step({snapshot:{widgets:[{id:1,staticChildren:[{id:2,text:`<col=ffffff>${question}</col>`}]}]}},'LUMBRIDGE_GUIDE');
   assert.ok(s.dialogueChoices.some(c=>c.text===answer),question);
@@ -180,7 +179,7 @@ test('factory resolves quest handles at evaluation after plugin registration com
  available=[{key:'recipe_for_disaster',getStage:()=>5,isComplete:()=>true}];assert.equal(render(f.request,f.player).status,'complete');
 });
 test('hidden stale quiz widgets cannot override the live ingredient task',()=>{
- assert.equal(step({snapshot:{widgets:[{id:1,hidden:true,text:'How many types of runes were there?'}]}},'LUMBRIDGE_GUIDE').id,'guide-enchant');
+ assert.equal(step({snapshot:{widgets:[{id:1,hidden:true,text:'How many types of rune were there?'}]}},'LUMBRIDGE_GUIDE').id,'guide-enchant');
 });
 
 

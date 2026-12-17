@@ -105,6 +105,9 @@ module.exports = function createSkrach(api, rfd) {
     player.getMovementQueue().reset().setBlockMovement(on);
   }
   const isBusy = (player) => acting.has(player);
+  // Steps already paid for whose result is still to come, settled on a logout: "boat" (the chompy is cooked, the
+  // scene not yet open) and "roast" (the raw jubbly is on the spit).
+  const pending = new WeakMap();
 
   /** A deep copy of transcript steps with the first step matching `match` (at any depth) rewritten by `replace`. */
   function rewrite(raw, match, replace) {
@@ -350,6 +353,7 @@ module.exports = function createSkrach(api, rfd) {
    */
   function boatScene(player) {
     busy(player, true);
+    pending.set(player, "boat");
     later(player, 2, () => {
       setProgress(player, 90);
       StatementDialogue.send(player, "You hear a commotion out to sea...", false);
@@ -357,6 +361,7 @@ module.exports = function createSkrach(api, rfd) {
       sender(player).sendSong(147).sendJingle(115, 0).sendSound(2731, 255, 0);
     });
     later(player, 4, () => {
+      pending.delete(player);
       const scene = Scenes.open(player, "skrach-boat", [[2730, 2790, 3060, 3110, 0]]);
       scene.origin = [2759, 3080, 0];
       Scenes.controls(player, true, true);
@@ -455,7 +460,7 @@ module.exports = function createSkrach(api, rfd) {
   function chompyCooked({ player, itemId }) {
     if (itemId !== ItemIdentifiers.COOKED_CHOMPY || !active(player)) return;
     const value = progress(player);
-    if (value < 80 || value >= 90 || !within(player.getLocation(), KARAMJA_BEACH)) return;
+    if (value < 80 || value >= 90 || !within(player.getLocation(), KARAMJA_BEACH) || isBusy(player)) return;
     // The scene interrupts the cooking: left running, each skewered chompy of a cook-menu batch would cook
     // under the open scene and restart it.
     api.emitCustomEvent("player:interaction-cleared", { player, reason: "interface" });
@@ -757,6 +762,7 @@ module.exports = function createSkrach(api, rfd) {
     if (isBusy(player) || !has(player, ItemIdentifiers.RAW_JUBBLY)) return;
     busy(player, true);
     player.getInventory().deleteNumber(ItemIdentifiers.RAW_JUBBLY, 1);
+    pending.set(player, "roast");
     sender(player).sendVarbit(SPIT_ROAST_VARBIT, 6).sendSound(1456, 255, 30).sendSound(1456, 255, 30);
     player.sendMessage("You carefully place the Jubbly on the spit-roast.");
     player.performAnimation(new Animation(896));
@@ -773,6 +779,7 @@ module.exports = function createSkrach(api, rfd) {
       player.performAnimation(new Animation(896));
     });
     later(player, 5, () => {
+      pending.delete(player);
       const burnt = Math.random() < Math.max(0, (41 - player.getSkillManager().getCurrentLevel(Skill.COOKING)) * 0.02);
       player.performAnimation(new Animation(832));
       if (burnt) {
@@ -792,8 +799,26 @@ module.exports = function createSkrach(api, rfd) {
     later(player, 6, finish);
   }
 
+  /**
+   * Eat on a cooked jubbly asks first (RFD-SkrachUglogwee); No shows the bird in an item box. It is
+   * asked whatever the quest stage, as live.
+   */
+  function confirmJubblyEat(request) {
+    const { player, itemId } = request;
+    if (itemId !== ItemIdentifiers.COOKED_JUBBLY) return;
+    request.held = true;
+    api.sendMultiChatboxPrompt(player, "Are you sure you want to eat this?",
+      "Yes", () => request.eat(),
+      "No", () => player.getDialogueManager().startDialogues(new DialogueChainBuilder()
+        .add(new api.core.ItemStatementDialogue(0, ItemIdentifiers.COOKED_JUBBLY, "You decided not to eat the jubbly bird."))));
+  }
+
   function logout({ player }) {
     TaskManager.cancelTasks(keyFor(player));
+    // The chompy was cooked: the boat came, as a logout inside the scene leaves it. The jubbly comes off the spit raw.
+    if (pending.get(player) === "boat" && active(player)) setProgress(player, 100);
+    if (pending.get(player) === "roast") player.getInventory().adds(ItemIdentifiers.RAW_JUBBLY, 1);
+    pending.delete(player);
     freeRiders.delete(player);
     for (const [npc, bait] of [...baits]) {
       if (bait.player !== player) continue;
@@ -816,6 +841,7 @@ module.exports = function createSkrach(api, rfd) {
   api.onCustomEvent("ferries:arrived", ferryArrived);
   api.onCustomEvent("cooking:success", chompyCooked);
   api.onCustomEvent("npc-drops:claim", dropClaim);
+  api.onCustomEvent("food:confirm", confirmJubblyEat);
   api.onNpcInteraction("Rantz", { "Talk-to": rantzTalk });
   api.onNpcInteraction(boatBoard);
   api.onNpcInteraction(pluck);

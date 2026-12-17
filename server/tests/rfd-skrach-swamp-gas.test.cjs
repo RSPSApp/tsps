@@ -14,7 +14,7 @@ const { Player } = require("../dist/game/entity/impl/player/Player");
 const QuestRuntime = require("../plugins/quests/QuestRuntime");
 const Bubbles = require("../plugins/objects/SwampBubbles.plugin");
 
-const SKRACH_STAGE = "recipe-for-disaster:skrach-stage";
+const SKRACH_STAGE = "recipe-for-disaster:skrach-progress";
 const SKRACH_STATE = "recipe-for-disaster:skrach-state";
 let core;
 before(async () => {

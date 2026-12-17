@@ -515,7 +515,6 @@ function eligible(trap, npc, creature) {
   if (trap.kind === "box" && !boxTrapsUnlocked(trap.player)) return false;
   if (trap.player.getLocation().equals(trap.location)) return false;
   if (trap.base && trap.kind === "pit" && !H.core.CacheDefinitions.getObject(trap.base.getId()).transforms?.includes(creature.caught)) return false;
-  if (trap.kind === "deadfall" && (creature.npc === H.core.NpcIdentifiers.PYRE_FOX) !== (trap.location.getX() < 2000)) return false;
   if (npc.getCombat().getTarget() || npc.getCombat().getAttacker()) return false;
   return distance(npc.getLocation(), trap.location) <= (H.data.traps[trap.kind].lureRange ?? 3);
 }

@@ -279,6 +279,12 @@ export class MovementQueue {
         return true;
     }
 
+    /** Drops a queued stepWhileHeld step when its owner cancels, without touching the hold. */
+    public clearHeldStep(): MovementQueue {
+        this.heldStep = null;
+        return this;
+    }
+
     /**
          * Adds a step to this MovementQueue.
          *

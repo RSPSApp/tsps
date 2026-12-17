@@ -66,6 +66,11 @@ for (const name of names) {
   test(`golden: ${name}`, { timeout: 600_000 }, async () => {
     const trace = await results.get(name);
     // Check outcomes even when recording so a broken fight cannot become the new baseline.
+    if (name === "ornate_maul") {
+      const swings = trace.lines.DevBot1.filter(line => /target Human1 .*eq (?:[^,]*,){3}24225,/.test(line));
+      assert.ok(swings.some((line, i) => line.includes("spec 50 ") && swings[i + 1]?.includes("spec 0 ") &&
+        parseInt(swings[i + 1]) === parseInt(line) + 1), "two consecutive Quick Smashes spent the bar");
+    }
     if (name === "ancient_staff") {
       assert.ok(trace.effects.some(e => e.includes('"effect":"autocast","spellId":12891')), "selected Ice Barrage");
       assert.ok(trace.lines.DevBot1.some(line => line.includes("555x90,565x30,560x60")), "spent Barrage runes");

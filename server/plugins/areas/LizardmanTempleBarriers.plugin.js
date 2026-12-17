@@ -24,6 +24,7 @@
  */
 
 const ObstacleRunner = require("../skills/agility/ObstacleRunner.Agility");
+const PlayerHitSounds = require("../combat/PlayerHitSounds.plugin");
 
 /** Barrier multiloc id -> its varbit. */
 const BARRIERS = Object.freeze({
@@ -41,7 +42,10 @@ const ORANGE_FROM = 3;
 const RED_FROM = 6;
 /** One minute: rsprox 3276 drops each barrier's varbit 100 ticks after its pass. */
 const COOL_TICKS = 100;
-/** rsprox 3276: a tick facing the barrier, the step through, then the hit a tick later. */
+/**
+ * rsprox 3276: a tick facing the barrier's own tile (face_angle 768, north-west, from 1293,10091 at
+ * the corridor barrier 1292,10092), the step through, then the hit a tick later.
+ */
 const FACE_TICKS = 1;
 
 /** The temple under Molch, from the entrance (1292,10057) to the shamans' chambers. */
@@ -87,7 +91,11 @@ function setHeat(player, varbit, value) {
   player.getPacketSender().sendVarbit(varbit, value);
 }
 
-/** The message, the hit and one more heat, the tick after the step through (rsprox 3276). */
+/**
+ * The message, the hit and one more heat, the tick after the step through (rsprox 3276). The hit
+ * plays the player's hurt voice: synth 520 (rsprox 3276, both passes) and 519 / 518 (1001237), delay
+ * 20, so one of human_hit 518-521 as PlayerHitSounds chooses them.
+ */
 function sap(player, varbit) {
   const before = heat(player, varbit);
   setHeat(player, varbit, Math.min(MAX_HEAT, before + 1));
@@ -96,7 +104,10 @@ function sap(player, varbit) {
   timers.set(varbit, core.World.getProcessCycle() + COOL_TICKS);
   player.sendMessage(MESSAGE);
   const { HitDamage, HitMask } = core;
-  player.getCombat().getHitQueue().addPendingDamage([new HitDamage(damageFor(before), HitMask.RED)]);
+  const hit = new HitDamage(damageFor(before), HitMask.RED).onApplied((taken) => {
+    if (taken > 0) PlayerHitSounds.playOwnHurtSound(player);
+  });
+  player.getCombat().getHitQueue().addPendingDamage([hit]);
 }
 
 function pass(event) {
@@ -105,10 +116,11 @@ function pass(event) {
   const { player, object } = event;
   if (ObstacleRunner.isBusy(player)) return true;
   const at = player.getLocation();
-  const steps = crossing(barrierOf(object), at.getX(), at.getY(), at.getZ());
+  const barrier = barrierOf(object);
+  const steps = crossing(barrier, at.getX(), at.getY(), at.getZ());
   if (!steps) return true;
   ObstacleRunner.run({ player }, [
-    { face: steps[0] },
+    { face: [barrier.x, barrier.y] },
     { wait: FACE_TICKS },
     { walk: [steps[1]], tilesPerTick: 2, traversalType: 1 },
     { run: () => sap(player, varbit) },

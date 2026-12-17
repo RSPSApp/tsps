@@ -19,6 +19,7 @@ const { MapObjects } = require('../dist/game/entity/impl/object/MapObjects');
 const { ObjectDefinition } = require('../dist/game/definition/ObjectDefinition');
 
 let Barriers, core;
+const PlayerHitSounds = require('../plugins/combat/PlayerHitSounds.plugin');
 const hooks = { objects: {}, area: null };
 let cycle = 1000;
 
@@ -46,7 +47,10 @@ function realPlayer(t, x, y) {
   t.mock.method(p, 'getSession', () => ({ sendClientPacket: () => true, write: () => true }));
   t.mock.method(p, 'sendMessage', (text) => { p.messages.push(text); });
   t.mock.method(p, 'isRegistered', () => true);
-  t.mock.method(p.getCombat().getHitQueue(), 'addPendingDamage', (hits) => { p.hits.push(...hits.map((h) => h.getDamage())); });
+  // The hit lands at once here, so its hurt voice is heard on the sap tick.
+  t.mock.method(p.getCombat().getHitQueue(), 'addPendingDamage', (hits) => {
+    for (const h of hits) { p.hits.push(h.getDamage()); h.notifyApplied(h.getDamage()); }
+  });
   return p;
 }
 
@@ -80,10 +84,16 @@ test('all five barriers are in the map, as "Mystical barrier" with Pass while co
 
 test('the corridor barrier (rotation 0): face, step 1293,10091 -> 1293,10093, then the sap (rsprox 3276 ticks 6296-6298)', (t) => {
   const p = realPlayer(t, 1293, 10091);
+  const voices = [];
+  t.mock.method(PlayerHitSounds, 'playOwnHurtSound', (player) => { voices.push(player); });
   assert.equal(pass(p, barrier(34642, 1292, 10092)), true);
+  const face = p.getPositionToFace();
+  assert.deepEqual([face.getX(), face.getY()], [1292, 10092], "the loc's own tile: north-west, face_angle 768");
   const trail = [];
-  for (let i = 0; i < 3; i++) { tick(p); trail.push([...at(p), p.messages.length]); }
-  assert.deepEqual(trail, [[1293, 10093, 0], [1293, 10093, 1], [1293, 10093, 1]]);
+  for (let i = 0; i < 3; i++) { tick(p); trail.push([...at(p), p.messages.length, voices.length]); }
+  assert.deepEqual(trail, [[1293, 10093, 0, 0], [1293, 10093, 1, 1], [1293, 10093, 1, 1]],
+    'the hurt voice with the hit, as synth 520 delay 20 in rsprox 3276');
+  assert.deepEqual(voices, [p]);
   assert.deepEqual(p.messages, [Barriers.MESSAGE]);
   assert.deepEqual(p.hits, [1]);
   assert.equal(p.getPacketSender().getVarbit(7942), 1);

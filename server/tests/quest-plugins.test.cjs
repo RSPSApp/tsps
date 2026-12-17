@@ -20079,8 +20079,10 @@ test('RFD Amik shrine requires the Wise Old Man clue, enters the mapped lair and
   });
   assert.deepEqual(moves, [[2455, 4398, 0]]);
 
+  // The egg is a row of the Evil Chicken's own table, dropped with its loot (RFD-SirAmikVarze tick 1349).
   death({ killer: player, npc: chicken, npcId: api.core.NpcIdentifiers.EVIL_CHICKEN });
-  assert.equal(inventory.get(api.core.ItemIdentifiers.EVIL_CHICKENS_EGG), 1);
+  assert.equal(inventory.get(api.core.ItemIdentifiers.EVIL_CHICKENS_EGG) ?? 0, 0, 'the kill itself hands nothing over');
+  assert.equal(attributes.get('recipe-for-disaster:amik-wom-briefed'), 2, 'chickenquest_wom_warning is 2 after the offering');
 
   // Wiki: the lair stays open after Sir Amik is freed; the shrine takes the chicken but spawns no boss.
   attributes.set('recipe-for-disaster:rescues', 64);
@@ -20221,7 +20223,7 @@ test('RFD fishcake recipe preserves incomplete ingredients and consumes all four
 });
 
 
-test('RFD K\'klik flambe consumes the token and creme brulee after the protected success line', () => {
+test('RFD K\'klik\'s flambe line takes nothing outside the summoning scene', () => {
   const { api, handlers } = mockApi();
   delete require.cache[require.resolve('../plugins/quests/quests/RecipeForDisaster.Quest')];
   require('../plugins/quests/quests/RecipeForDisaster.Quest')(api);
@@ -20245,14 +20247,12 @@ test('RFD K\'klik flambe consumes the token and creme brulee after the protected
   };
   quest.setStage(player, 4);
 
+  // The flambe belongs to the scene the token's Rub plays (KKlik.RecipeForDisaster.js, RFD-SirAmikVarze 3083-3090).
   const line = { player, npcId: api.core.NpcIdentifiers.KKLIK, text: "Sure, that's easy." };
   api.emitCustomEvent('npc-dialogue:line', line);
-  assert.equal(typeof line.after, 'function');
-  line.after();
-
-  assert.equal(inventory.get(items.DRAGON_TOKEN), 0);
-  assert.equal(inventory.get(items.BRULEE_3), 0);
-  assert.equal(inventory.get(items.BRULEE_SUPREME), 1);
+  assert.equal(line.after, undefined);
+  assert.equal(inventory.get(items.DRAGON_TOKEN), 1);
+  assert.equal(inventory.get(items.BRULEE_3), 1);
 });
 
 
@@ -21065,6 +21065,41 @@ test('RFD gives the Evil Chicken lead to the Wise Old Man only after choosing Si
   }
 });
 
+
+test('RFD Wise Old Man sets chickenquest_wom_warning as "I would start in the lands of the fairies" shows (RFD-SirAmikVarze 771)', () => {
+  const { api, handlers } = mockApi();
+  delete require.cache[require.resolve('../plugins/quests/quests/RecipeForDisaster.Quest')];
+  require('../plugins/quests/quests/RecipeForDisaster.Quest')(api);
+  const attributes = new Map([
+    ['quest.recipe_for_disaster.stage', 4],
+    ['recipe-for-disaster:rescues', 191],
+    ['recipe-for-disaster:amik-state', 1],
+  ]);
+  const varbits = new Map();
+  const player = {
+    getAttribute: (key) => attributes.get(key),
+    setAttribute: (key, value) => attributes.set(key, value),
+    getPacketSender: () => ({ ...noopPacketSender, sendVarbit: (id, value) => varbits.set(id, value) }),
+  };
+  const pages = [{ page: 'Recipe for Disaster/Freeing Sir Amik Varze', variants: ['finding-the-lair-talking-to-the-wise-old-man'] }];
+  const fire = (text, eventPages = pages) => {
+    const request = { player, npcId: 2109, text, pages: eventPages };
+    for (const handler of handlers.custom.get('npc-dialogue:line')) handler(request);
+    return request;
+  };
+  // No flag from Talk-to or the menu: the chat box's interface:closed used to clear one before the first choice.
+  assert.equal(fire('Greetings, [player name].').before, undefined);
+  assert.equal(fire('I would start in the lands of the fairies, possibly there is some truth in the rumours of summoning the chicken there. Actually...',
+    [{ page: 'Wise Old Man', variants: ['x'] }]).before, undefined, 'the plain Wise Old Man page sets nothing');
+  const line = fire('I would start in the lands of the fairies, possibly there is some truth in the rumours of summoning the chicken there. Actually, I\'ve got a map...');
+  assert.equal(attributes.get('recipe-for-disaster:amik-wom-briefed'), undefined, 'nothing is set as the chain is built');
+  line.before();
+  assert.equal(attributes.get('recipe-for-disaster:amik-wom-briefed'), 1);
+  assert.equal(varbits.get(1919), 1);
+  attributes.set('recipe-for-disaster:amik-wom-briefed', 2);
+  fire('I would start in the lands of the fairies, possibly there is some truth in the rumours of summoning the chicken there.').before();
+  assert.equal(attributes.get('recipe-for-disaster:amik-wom-briefed'), 2, 'the shrine value is never lowered');
+});
 
 test('RFD Jubbly hunting requires the Ogre bow and equipped Ogre arrows', () => {
   const { api: base } = mockApi();

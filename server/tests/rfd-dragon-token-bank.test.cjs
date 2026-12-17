@@ -1,8 +1,9 @@
 // Run after `yarn build`: node --test tests/rfd-dragon-token-bank.test.cjs
 //
-// Recipe for Disaster (Sir Amik Varze): a black dragon in the Evil Chicken's Lair gives the dragon
-// token only to a player who owns none, so a banked one blocks a second. Real plugins, a real
-// Player, Inventory and Bank; the kill is PluginManager.emitNpcDeath. No client ran.
+// Recipe for Disaster (Sir Amik Varze): a black dragon in the Evil Chicken's Lair drops the dragon
+// token (its black_dragon table row) only to a player who owns none, so a banked one blocks a second.
+// Real plugins, a real Player, Inventory and Bank; the drop verdict is the "npc-drops:quest-item"
+// request NpcDrops sends for the row. No client ran.
 process.env.DISABLE_PLAYER_BOTS = "1";
 const assert = require("node:assert/strict");
 const path = require("node:path");
@@ -49,30 +50,31 @@ function player(t, name) {
   return p;
 }
 
-function killBlackDragon(p) {
-  const id = core.NpcIdentifiers.BLACK_DRAGON;
-  const npc = core.NPC.create(id, new core.Location(2462, 4367, 0));
-  PM.emitNpcDeath({ killer: p, npc, npcId: id });
+/** Whether the lair's black dragon table would drop the token to `p` (NpcDrops' request for the row). */
+function tokenDrops(p) {
+  const request = { player: p, npc: {}, npcId: core.NpcIdentifiers.BLACK_DRAGON, itemId: core.ItemIdentifiers.DRAGON_TOKEN,
+    requirement: { key: "quest_recipefordisasterfreeingsiramikvarze", mode: "RequiresDuring" }, allowed: undefined };
+  PM.emitCustomEvent("npc-drops:quest-item", request);
+  return request.allowed;
 }
 
-const tokens = (p) => p.getInventory().getAmount(core.ItemIdentifiers.DRAGON_TOKEN);
-
-test("a banked dragon token stops the lair's black dragons giving another", (t) => {
+test("a banked dragon token stops the lair's black dragons dropping another", (t) => {
   const fresh = player(t, "rfdtokenqa1");
-  killBlackDragon(fresh);
-  assert.equal(tokens(fresh), 1, "the first kill gives the token");
-  killBlackDragon(fresh);
-  assert.equal(tokens(fresh), 1, "no second while one is carried");
+  assert.equal(tokenDrops(fresh), true, "the first kill drops the token");
+  fresh.getInventory().adds(core.ItemIdentifiers.DRAGON_TOKEN, 1);
+  assert.equal(tokenDrops(fresh), false, "no second while one is carried");
 
   const banked = player(t, "rfdtokenqa2");
   banked.getBank(3).add(new core.Item(core.ItemIdentifiers.DRAGON_TOKEN, 1));
-  killBlackDragon(banked);
-  assert.equal(tokens(banked), 0, "the banked token is still owned");
+  assert.equal(tokenDrops(banked), false, "the banked token is still owned");
 
   const placeholder = player(t, "rfdtokenqa3");
   placeholder.getBank(0).add(new core.Item(core.ItemIdentifiers.DRAGON_TOKEN, 0));
-  killBlackDragon(placeholder);
-  assert.equal(tokens(placeholder), 1, "a placeholder is not a token");
+  assert.equal(tokenDrops(placeholder), true, "a placeholder is not a token");
+
+  const taverley = player(t, "rfdtokenqa4");
+  taverley.setLocation(new core.Location(2900, 9800, 0));
+  assert.equal(tokenDrops(taverley), false, "Taverley's black dragons never drop it");
 });
 
 // #7598: the post-feast guests are cache locs with Inspect, not the silent seated NPC rigs.

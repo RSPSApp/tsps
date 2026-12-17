@@ -1160,28 +1160,40 @@ test('RFD Rantz yields to Big Chompy until the Skrach prerequisite is complete',
   }
 });
 
-test('Amik black dragon yields the token before the brulee exists and never loses it on a full bag', () => {
+test('Amik black dragon drops the token with its loot, and 1912 is set as it is picked up (RFD-SirAmikVarze 1493-1499)', () => {
   const h = harness();
   try {
     const p = makePlayer();
     h.quest.setStage(p, 4);
     p.attrs.set('recipe-for-disaster:amik-state', 1);
     p.setLocation(2461, 4367, 0);
+    const verdict = (itemId) => {
+      const request = { player: p, npc: {}, npcId: core.NpcIdentifiers.BLACK_DRAGON, itemId, allowed: undefined };
+      h.custom['npc-drops:quest-item'].forEach(handler => handler(request));
+      return request.allowed;
+    };
+    assert.equal(verdict(core.ItemIdentifiers.DRAGON_TOKEN), true, 'the lair dragon table drops the token');
     const death = h.npcDeath.find(handler => handler.name === 'handleAmikCombatDrop');
-    assert.ok(death);
-    const dragon = { getId: () => core.NpcIdentifiers.BLACK_DRAGON };
-    death({ killer: p, npc: dragon, npcId: core.NpcIdentifiers.BLACK_DRAGON });
-    assert.equal(p.items.get(core.ItemIdentifiers.DRAGON_TOKEN), 1);
-    assertLatestVarbit(p, 1912, 1, 'the dragon-drop auxiliary state survives independently of pickup');
-    assert.equal(p.items.get(core.ItemIdentifiers.BRULEE_3) ?? 0, 0);
+    death({ killer: p, npc: { getId: () => core.NpcIdentifiers.BLACK_DRAGON }, npcId: core.NpcIdentifiers.BLACK_DRAGON });
+    assert.equal(p.items.get(core.ItemIdentifiers.DRAGON_TOKEN) ?? 0, 0, 'the kill itself gives nothing');
+    assert.equal(h.ground.length, 0);
 
-    p.items.delete(core.ItemIdentifiers.DRAGON_TOKEN);
+    const pickup = h.groundPickup.find(handler => handler.name === 'handleAmikPickup');
     p.setFull(true);
-    death({ killer: p, npc: dragon, npcId: core.NpcIdentifiers.BLACK_DRAGON });
-    assert.equal(p.items.get(core.ItemIdentifiers.DRAGON_TOKEN) ?? 0, 0);
-    assert.equal(h.ground.length, 1);
-    assert.equal(h.ground[0][1].getId(), core.ItemIdentifiers.DRAGON_TOKEN);
-    assert.ok(core.World.getItems().includes(h.ground[0][3]), 'the real manager registers a recoverable ground item');
+    pickup({ player: p, groundItemId: core.ItemIdentifiers.DRAGON_TOKEN, handled: false });
+    assert.notEqual(p.attrs.get('recipe-for-disaster:amik-dragon-drop'), true, 'a full bag picks nothing up');
+    p.setFull(false);
+    pickup({ player: p, groundItemId: core.ItemIdentifiers.DRAGON_TOKEN, handled: false });
+    assertLatestVarbit(p, 1912, 1, 'chickenquest_dragon_drop on pickup');
+    pickup({ player: p, groundItemId: core.ItemIdentifiers.EVIL_CHICKENS_EGG, handled: false });
+    assertLatestVarbit(p, 1913, 1, 'chickenquest_chicken_dead on the egg\'s pickup');
+
+    p.items.set(core.ItemIdentifiers.DRAGON_TOKEN, 1);
+    assert.equal(verdict(core.ItemIdentifiers.DRAGON_TOKEN), false, 'no second token while one is owned');
+    p.setLocation(2900, 9800, 0);
+    p.items.delete(core.ItemIdentifiers.DRAGON_TOKEN);
+    assert.equal(verdict(core.ItemIdentifiers.DRAGON_TOKEN), false, 'not outside the lair');
+    assert.equal(verdict(core.ItemIdentifiers.EVIL_CHICKENS_EGG), true, 'the egg follows the subquest');
   } finally {
     h.restoreTranscripts();
   }

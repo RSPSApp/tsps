@@ -67,9 +67,10 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   const AMIK_STAGE_ATTRIBUTE = "recipe-for-disaster:amik-stage";
   const AMIK_DRAGON_DROP_ATTRIBUTE = "recipe-for-disaster:amik-dragon-drop";
   const AMIK_CHICKEN_DEAD_ATTRIBUTE = "recipe-for-disaster:amik-chicken-dead";
+  /** chickenquest_wom_warning (1919): 1 once the Wise Old Man warned of the lair, 2 once the shrine was used. */
   const AMIK_WOM_BRIEFED_ATTRIBUTE = "recipe-for-disaster:amik-wom-briefed";
-  const AMIK_WOM_ACTIVE = new WeakSet();
-  const AMIK_WOM_PENDING_BRIEFING = new WeakSet();
+  /** chickenquest_things_done (1911): the furthest brulee step made, 1 the milky mixture to 6 the brulee supreme. */
+  const AMIK_THINGS_DONE_ATTRIBUTE = "recipe-for-disaster:amik-things-done";
   // One Small Favour's Rantz stages, Tindel's ask to the comfy mattress (110-135 on varp 416).
   const OSF_RANTZ_STAGES = new Set([110, 115, 120, 125, 130, 135]);
   const TCHIKI_COURSE_SWUNG = 256;
@@ -113,7 +114,10 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     { name: "the Lumbridge Guide", page: "Recipe for Disaster/Freeing the Lumbridge Guide", ids: [NpcIdentifiers.LUMBRIDGE_GUIDE, NpcIdentifiers.LUMBRIDGE_GUIDE_4], item: ItemIdentifiers.CAKE_OF_GUIDANCE, flag: 8, variant: "starting-out-inspecting-the-lumbridge-guide", finish: "finishing-up-freeing-the-lumbridge-guide" },
     { name: "Evil Dave", page: "Recipe for Disaster/Freeing Evil Dave", ids: [NpcIdentifiers.EVIL_DAVE_3], item: ItemIdentifiers.SPICY_STEW, flag: 16, variant: "starting-out-inspecting-evil-dave", finish: "saving-dave-giving-dave-the-right-stew" },
     { name: "Skrach Uglogwee", page: "Recipe for Disaster/Freeing Skrach Uglogwee", ids: [NpcIdentifiers.SKRACH_UGLOGWEE], item: ItemIdentifiers.COOKED_JUBBLY, flag: 32, variant: "starting-off-inspecting-skrach-uglogwee", finish: "jubbly-hunt-freeing-skrach-uglogwee" },
-    { name: "Sir Amik Varze", page: "Recipe for Disaster/Freeing Sir Amik Varze", ids: [NpcIdentifiers.SIR_AMIK_VARZE_3, NpcIdentifiers.SIR_AMIK_VARZE_4], item: ItemIdentifiers.BRULEE_SUPREME, flag: 64, variant: "starting-out-inspecting-sir-amik-varze", finish: "finishing-up-using-the-brulee-supreme-on-sir-amik-varze" },
+    { name: "Sir Amik Varze", page: "Recipe for Disaster/Freeing Sir Amik Varze", ids: [NpcIdentifiers.SIR_AMIK_VARZE_3, NpcIdentifiers.SIR_AMIK_VARZE_4], item: ItemIdentifiers.BRULEE_SUPREME, flag: 64, variant: "starting-out-inspecting-sir-amik-varze", finish: "finishing-up-using-the-brulee-supreme-on-sir-amik-varze",
+      // RFD-SirAmikVarze tick 3145: the Evil Chicken's egg at zoom 400, opened on the hand-in; Aris speaks once it closes (3149).
+      scroll: { title: "You have freed Sir Amik Varze!", model: ItemIdentifiers.EVIL_CHICKENS_EGG, zoom: 400, position: [78, 128],
+        lines: ["1 Quest Point", "4,000 Cooking XP", "4,000 Hitpoints XP", "Increased Culinaromancer's", "Chest Access"] } },
     { name: "King Awowogei", page: "Recipe for Disaster/Freeing King Awowogei", ids: [NpcIdentifiers.AWOWOGEI], item: ItemIdentifiers.STUFFED_SNAKE, flag: 128, variant: "starting-out-inspecting-king-awowogei", finish: "finishing-up-feeding-king-awowogei" },
   ];
   const COUNCIL_IDS = new Set(RESCUES.flatMap(({ ids }) => ids));
@@ -238,6 +242,14 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   ]);
   const { createQuestScenes } = require("../QuestScenes");
   const Feast = createQuestScenes(api, { onEnd: feastEnded });
+  const KKlik = require("./KKlik.RecipeForDisaster")(api, {
+    wearsIceGloves: (player) => equipmentId(player, api.core.Equipment.HANDS_SLOT) === ItemIdentifiers.ICE_GLOVES,
+    wearsAntiDragonShield: (player) => equipmentId(player, api.core.Equipment.SHIELD_SLOT) === ItemIdentifiers.ANTI_DRAGON_SHIELD,
+    flambe: (player) => {
+      if (stage(player) >= STAGE_OPENING_COMPLETE && !hasFlag(player, 64)
+        && has(player, ItemIdentifiers.DRAGON_TOKEN) && has(player, ItemIdentifiers.BRULEE_3)) finishFlambe(player);
+    },
+  });
   function ensureOgreBoatTalkActions() {
     try {
       for (const id of [4858, 4859, 6260, 6261]) {
@@ -276,7 +288,6 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   const ZOMBIE_GREEGREE_IDS = [ItemIdentifiers.ZOMBIE_MONKEY_GREEGREE, ItemIdentifiers.ZOMBIE_MONKEY_GREEGREE_2,
     ItemIdentifiers.ZOMBIE_MONKEY_GREEGREE_3, ItemIdentifiers.ZOMBIE_MONKEY_GREEGREE_4];
   const EVIL_CHICKEN_BY_PLAYER = new WeakMap();
-  const FAIRY_DRAGON_BY_PLAYER = new WeakMap();
   const OLD_DWARF_IDS = new Set([NpcIdentifiers.OLD_DWARF, 4810, 6254, 6255]);
   // Rohak under all his names: the multi NPC shows as 4810-4812 by quest progress, and a talk reports that id.
   const ROHAK_IDS = new Set([...OLD_DWARF_IDS, NpcIdentifiers.ROHAK, NpcIdentifiers.ROHAK_2]);
@@ -389,14 +400,17 @@ module.exports = function registerRecipeForDisasterQuest(api) {
       setPirateStage(player, 70);
     }
   }
-  function handleAmikMilestoneLine({ player, npcId, text }) {
+  function handleAmikMilestoneLine(request) {
+    const { player, npcId, text } = request;
     if (stage(player) < STAGE_OPENING_COMPLETE || hasFlag(player, 64)) return;
+    // Line events fire as the chain is built, so the stage goes out as the line is shown (`before`) or passed (`after`).
     if (BANQUET_ARIS_IDS.has(npcId)
       && text?.includes("To protect this noble knight from the magic of the culinaromancer")) {
-      setAmikStage(player, 5);
+      request.before = () => setAmikStage(player, 5);
     } else if (COOK_IDS.has(npcId)
-      && text?.includes("Ah yes! Why, I was so impressed with that recipe you created")) {
-      setAmikStage(player, 10);
+      && text === "Oh yes. You were quite adamant about it. Specifically black dragons. Specifically near the Evil Chicken's lair.") {
+      // RFD-SirAmikVarze tick 599: chickenquest goes to 10 as "Oh yeah... I remember now..." shows.
+      request.after = () => setAmikStage(player, 10);
     }
   }
   function handleAwowogeiMilestoneLine({ player, npcId, text }) {
@@ -890,7 +904,7 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     const amik = RESCUES.find((entry) => entry.flag === 64);
     if (amik && WISE_OLD_MAN_IDS.has(npcId) && stage(player) >= STAGE_OPENING_COMPLETE
       && !hasFlag(player, 64) && Number(player.getAttribute(AMIK_STATE_ATTRIBUTE)) === 1
-      && Number(player.getAttribute(AMIK_WOM_BRIEFED_ATTRIBUTE)) !== 1
+      && !(Number(player.getAttribute(AMIK_WOM_BRIEFED_ATTRIBUTE)) >= 1)
       && pages.some((entry) => entry.page === amik.page)) {
       return { page: amik.page, variant: "finding-the-lair-talking-to-the-wise-old-man" };
     }
@@ -1384,11 +1398,6 @@ module.exports = function registerRecipeForDisasterQuest(api) {
       event.handled = true;
       return;
     }
-    if (stepId === "AprD5B" && event.npcId === NpcIdentifiers.KKLIK
-      && has(player, ItemIdentifiers.DRAGON_TOKEN) && has(player, ItemIdentifiers.BRULEE_3)) {
-      finishFlambe(player);
-      return;
-    }
     if (stepId === "kMq9sJ" && action === "receive") {
       if (!has(player, ItemIdentifiers.FRUIT_BLAST) || !has(player, ItemIdentifiers.ASHES) || !hasSpace(player)) return;
       player.getInventory().deleteNumber(ItemIdentifiers.FRUIT_BLAST, 1);
@@ -1486,22 +1495,13 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     }
   }
 
+  /** RFD-SirAmikVarze tick 3090: the token goes, the brulee becomes the supreme in its slot and 1911 is 6. */
   function finishFlambe(player) {
     player.getInventory().deleteNumber(ItemIdentifiers.DRAGON_TOKEN, 1);
     player.getInventory().deleteNumber(ItemIdentifiers.BRULEE_3, 1);
-    addItem(player, ItemIdentifiers.BRULEE_SUPREME);
-    FAIRY_DRAGON_BY_PLAYER.delete(player);
-  }
-
-  function handleFlambeLine(event) {
-    if (event.npcId !== NpcIdentifiers.KKLIK || event.text !== "Sure, that's easy."
-      || equipmentId(event.player, api.core.Equipment.HANDS_SLOT) !== ItemIdentifiers.ICE_GLOVES) return;
-    event.after = () => {
-      if (stage(event.player) >= STAGE_OPENING_COMPLETE
-        && has(event.player, ItemIdentifiers.DRAGON_TOKEN) && has(event.player, ItemIdentifiers.BRULEE_3)) {
-        finishFlambe(event.player);
-      }
-    };
+    player.getInventory().adds(ItemIdentifiers.BRULEE_SUPREME, 1);
+    setAmikThingsDone(player, 6);
+    player.sendMessage("The dragon's token has vanished from your backpack.");
   }
 
   function handleDaveTalk(event) {
@@ -1679,8 +1679,11 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     const { startTranscript } = require("../QuestRuntime");
     // Aris's "[number] council members left" (capture tick 1309: 6 left after the second rescue).
     const left = RESCUES.filter((entry) => !hasFlag(player, entry.flag)).length;
+    // With one left Aris says "one council member" (RFD-SirAmikVarze tick 3149).
+    const count = (text) => text.replaceAll("[number] council members", left === 1 ? "one council member" : `${left} council members`)
+      .replaceAll("[number]", String(left));
     const finish = () => startTranscript(api, player, npcId, rescue.page, rescue.finish,
-      (steps) => JSON.parse(JSON.stringify(steps).replaceAll("[number]", String(left))));
+      (steps) => JSON.parse(count(JSON.stringify(rescue.flag === 64 ? amikFinish(steps) : steps))));
     if (rescue.scroll) {
       openRescueScroll(player, rescue.scroll);
       RESCUE_SCROLL_PENDING.set(player, finish);
@@ -1700,7 +1703,8 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     sender.sendInterface(153);
     sender.sendInterfaceFlagsRange(uid(16), -1, -1, 1 << 1);
     sender.sendString(scroll.title, uid(4));
-    sender.sendItemOnInterfaces(uid(5), scroll.model, 1);
+    // `zoom`: the model's recorded zoom (RFD-EvilDave tick 3562, RFD-GoblinGenerals tick 1431: 400).
+    sender.sendItemOnInterfaces(uid(5), scroll.model, scroll.zoom ?? 1);
     sender.sendInterfacePosition?.(uid(5), scroll.position[0], scroll.position[1]);
     for (let i = 0; i < 7; i++) sender.sendString(scroll.lines[i] ?? "", uid(9 + i));
   }
@@ -1754,6 +1758,16 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   function startRescue(player, rescue) {
     if (rescue.flag === 4) setPirateState(player, pirateState(player) | 16);
     if (rescue.flag === 64 && !Number(player.getAttribute(AMIK_STATE_ATTRIBUTE))) player.setAttribute(AMIK_STATE_ATTRIBUTE, 1);
+    if (rescue.flag === 64 && amikQuestStage(player) >= 5) {
+      // RFD-SirAmikVarze ticks 288-302, 3126-3140: asked again, Aris gives the whole first briefing after
+      // "Certainly, forgetful hero."; the transcript's "again" variant drops two of its lines.
+      require("../QuestRuntime").startTranscript(api, player, NpcIdentifiers.ARIS_3, rescue.page, rescue.variant, (steps) => [
+        { player: "Could you give me that recipe again, please?" },
+        { ...steps[0], text: "Certainly, forgetful hero." },
+        ...steps,
+      ]);
+      return;
+    }
     require("../QuestRuntime").startTranscript(api, player, NpcIdentifiers.ARIS_3, rescue.page, rescue.variant);
   }
 
@@ -1789,40 +1803,31 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   function handleAmikWiseOldMan(event) {
     const { player, npcId, clickType, definition } = event;
     if (!player) return false;
-    AMIK_WOM_ACTIVE.delete(player);
-    AMIK_WOM_PENDING_BRIEFING.delete(player);
     if (!WISE_OLD_MAN_IDS.has(npcId) || stage(player) < STAGE_OPENING_COMPLETE
       || hasFlag(player, 64) || Number(player.getAttribute(AMIK_STATE_ATTRIBUTE)) !== 1) return false;
     if (definition?.getActions?.()?.[clickType - 1] !== "Talk-to") return false;
-    if (Number(player.getAttribute(AMIK_WOM_BRIEFED_ATTRIBUTE)) === 1) return false;
+    if (Number(player.getAttribute(AMIK_WOM_BRIEFED_ATTRIBUTE)) >= 1) return false;
     event.handled = true;
-    const started = require("../QuestRuntime").startTranscript(api, player, npcId,
+    require("../QuestRuntime").startTranscript(api, player, npcId,
       "Recipe for Disaster/Freeing Sir Amik Varze", "finding-the-lair-talking-to-the-wise-old-man");
-    if (started) AMIK_WOM_ACTIVE.add(player);
     return true;
   }
 
-  function handleAmikWiseOldManChoice({ player, npcId, option }) {
-    if (!player || !AMIK_WOM_ACTIVE.has(player) || !WISE_OLD_MAN_IDS.has(npcId)) return;
-    if (option === "The Evil Chicken") AMIK_WOM_PENDING_BRIEFING.add(player);
-    else AMIK_WOM_PENDING_BRIEFING.delete(player);
-  }
-
-  function handleAmikWiseOldManBriefingClosed({ player }) {
-    if (!player) return;
-    AMIK_WOM_ACTIVE.delete(player);
-    AMIK_WOM_PENDING_BRIEFING.delete(player);
-  }
-
-  function handleAmikWiseOldManBriefing({ player, npcId, pages, text }) {
-    if (!player || !AMIK_WOM_PENDING_BRIEFING.has(player) || !WISE_OLD_MAN_IDS.has(npcId)
+  function handleAmikWiseOldManBriefing(request) {
+    const { player, npcId, pages, text } = request;
+    // RFD-SirAmikVarze tick 771: chickenquest_wom_warning goes to 1 as this line is shown. The line is only in the
+    // transcript's Evil Chicken branch, so the page check is enough: no flag carried from Talk-to (the chat box's own
+    // interface:closed cleared that one before the first choice).
+    if (!player || !WISE_OLD_MAN_IDS.has(npcId)
       || Number(player.getAttribute(AMIK_STATE_ATTRIBUTE)) !== 1
-      || hasFlag(player, 64) || text?.replace(/\s+/g, " ") !== "here somewhere, if you're really thinking of going there you should be extremely careful, it's claimed that the chicken has forced some very powerful creatures to guard his lair."
+      || hasFlag(player, 64) || !text?.replace(/\s+/g, " ").startsWith("I would start in the lands of the fairies, possibly there is some truth in the rumours of summoning the chicken there.")
       || !pages?.some(({ page, variants }) => page === "Recipe for Disaster/Freeing Sir Amik Varze"
         && variants?.includes("finding-the-lair-talking-to-the-wise-old-man"))) return;
-    AMIK_WOM_PENDING_BRIEFING.delete(player);
-    AMIK_WOM_ACTIVE.delete(player);
-    player.setAttribute(AMIK_WOM_BRIEFED_ATTRIBUTE, 1);
+    request.before = () => {
+      if (Number(player.getAttribute(AMIK_WOM_BRIEFED_ATTRIBUTE)) >= 1) return;
+      player.setAttribute(AMIK_WOM_BRIEFED_ATTRIBUTE, 1);
+      syncAmikQuestVarbits(player);
+    };
   }
 
   function handleMurphyGearReceipt(event) {
@@ -3071,30 +3076,44 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     if (event.definition?.getActions?.()?.[event.clickType - 1] === "Board") event.range = 5;
   }
 
+  /**
+   * The brulee, as RFD-SirAmikVarze makes it (ticks 1599, 1820, 2107, 2116, 2903, 2907): both ingredients go, the
+   * cornflour step gives the bucket back, then the result; each step has its message and sound and raises
+   * chickenquest_things_done (1911). Only the cinnamon's line is a game message, the rest are filtered.
+   */
   function handleAmikItems(event) {
     const { player } = event;
     if (stage(player) < STAGE_OPENING_COMPLETE || hasFlag(player, 64)) return;
     const recipes = [
-      [ItemIdentifiers.BUCKET_OF_MILK, ItemIdentifiers.POT_OF_CREAM, ItemIdentifiers.MILKY_MIXTURE],
-      [ItemIdentifiers.POT_OF_CORNFLOUR, ItemIdentifiers.MILKY_MIXTURE, ItemIdentifiers.CORNFLOUR_MIXTURE],
-      [ItemIdentifiers.VANILLA_POD, ItemIdentifiers.CORNFLOUR_MIXTURE, ItemIdentifiers.BRULEE],
-      [ItemIdentifiers.EVIL_CHICKENS_EGG, ItemIdentifiers.BRULEE, ItemIdentifiers.BRULEE_2],
-      [ItemIdentifiers.CINNAMON, ItemIdentifiers.BRULEE_2, ItemIdentifiers.BRULEE_3],
+      [ItemIdentifiers.BUCKET_OF_MILK, ItemIdentifiers.POT_OF_CREAM, [ItemIdentifiers.MILKY_MIXTURE], 1, 2611,
+        "You mix the pot of cream and the milk together."],
+      [ItemIdentifiers.POT_OF_CORNFLOUR, ItemIdentifiers.MILKY_MIXTURE, [ItemIdentifiers.BUCKET, ItemIdentifiers.CORNFLOUR_MIXTURE], 2, 2608,
+        "You mix the cornflour into the milk and cream mixture."],
+      [ItemIdentifiers.VANILLA_POD, ItemIdentifiers.CORNFLOUR_MIXTURE, [ItemIdentifiers.BRULEE], 3, 2608,
+        "You add the vanilla pod to the brulee mixture."],
+      [ItemIdentifiers.EVIL_CHICKENS_EGG, ItemIdentifiers.BRULEE, [ItemIdentifiers.BRULEE_2], 4, 2612,
+        "You mix in the Evil Chicken's egg."],
+      [ItemIdentifiers.CINNAMON, ItemIdentifiers.BRULEE_2, [ItemIdentifiers.BRULEE_3], 5, 2608,
+        "You sprinkle cinnamon on top of the brulee mixture. Now it just needs flambeing.", true],
     ];
-    for (const [first, second, result] of recipes) {
+    for (const [first, second, results, done, sound, message, game] of recipes) {
       if (!isItemPair(event, first, second)) continue;
       event.handled = true;
-      if (!hasSpace(player)) return player.sendMessage("You need an empty inventory slot to combine the ingredients.");
       player.getInventory().deleteNumber(first, 1);
       player.getInventory().deleteNumber(second, 1);
-      player.getInventory().adds(result, 1);
+      for (const result of results) player.getInventory().adds(result, 1);
+      setAmikThingsDone(player, done);
+      if (game) player.sendMessage(message);
+      else player.getPacketSender().sendTypedMessage(api.core.ChatType.SPAM, message);
+      player.getPacketSender().sendSoundEffect(sound, 1, 0, 255);
       return;
     }
     if (isItemPair(event, ItemIdentifiers.DRAMEN_BRANCH, ItemIdentifiers.PESTLE_AND_MORTAR)) {
       event.handled = true;
-      if (!hasSpace(player)) return player.sendMessage("You need an empty inventory slot to grind the dramen branch.");
       player.getInventory().deleteNumber(ItemIdentifiers.DRAMEN_BRANCH, 1);
       player.getInventory().adds(ItemIdentifiers.CINNAMON, 1);
+      player.getPacketSender().sendTypedMessage(api.core.ChatType.SPAM, "You grind the branch into powder.");
+      player.getPacketSender().sendSoundEffect(2608, 1, 0, 255);
     }
   }
 
@@ -3137,6 +3156,9 @@ module.exports = function registerRecipeForDisasterQuest(api) {
       return;
     }
     player.getInventory().deleteNumber(ItemIdentifiers.RAW_CHICKEN, 1);
+    // RFD-SirAmikVarze tick 1121: chickenquest_wom_warning is 2 from the first offering.
+    player.setAttribute(AMIK_WOM_BRIEFED_ATTRIBUTE, 2);
+    syncAmikQuestVarbits(player);
     EVIL_CHICKEN_BY_PLAYER.set(player, npc);
     moveTo(player, EVIL_CHICKEN_LAIR_ENTRY.x, EVIL_CHICKEN_LAIR_ENTRY.y, EVIL_CHICKEN_LAIR_ENTRY.z);
   }
@@ -3157,13 +3179,7 @@ module.exports = function registerRecipeForDisasterQuest(api) {
         "finding-the-lair-rubbing-dragon-token-while-not-in-zanaris-or-lumbridge");
       return;
     }
-    const npc = api.spawnNpc({ id: NpcIdentifiers.KKLIK, x: location.getX() + 1,
-      y: location.getY(), z: location.getZ(), wanderRadius: 0, owner: player, ownerOnly: true });
-    if (npc && typeof npc === "object") FAIRY_DRAGON_BY_PLAYER.set(player, npc);
-    require("../QuestRuntime").startTranscript(api, player, NpcIdentifiers.KKLIK,
-      "Recipe for Disaster/Freeing Sir Amik Varze",
-      lumbridge ? "finding-the-lair-rubbing-dragon-token-while-in-zanaris-or-lumbridge"
-        : "finding-the-lair-rubbing-dragon-token-while-in-zanaris-or-lumbridge");
+    KKlik.summon(player);
   }
 
   function handleAmikCombatDrop(event) {
@@ -3171,42 +3187,52 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     if (!player || stage(player) < STAGE_OPENING_COMPLETE || hasFlag(player, 64)) return;
     if (EVIL_CHICKEN_BY_PLAYER.get(player) === event.npc && EVIL_CHICKEN_IDS.has(event.npcId)) {
       EVIL_CHICKEN_BY_PLAYER.delete(player);
-      player.setAttribute(AMIK_CHICKEN_DEAD_ATTRIBUTE, true);
-      syncAmikQuestVarbits(player);
-      if (hasSpace(player)) player.getInventory().adds(ItemIdentifiers.EVIL_CHICKENS_EGG, 1);
-      else {
-        const { ItemOnGroundManager, Item, Location } = api.core;
-        ItemOnGroundManager.registerLocation(player, new Item(ItemIdentifiers.EVIL_CHICKENS_EGG, 1), player.getLocation());
-      }
-    } else if (BLACK_DRAGON_IDS.has(event.npcId) && Number(player.getAttribute(AMIK_STATE_ATTRIBUTE)) === 1
-      && inZone(player, EVIL_CHICKEN_LAIR_ZONE) && !owns(player, ItemIdentifiers.DRAGON_TOKEN)) {
-      player.setAttribute(AMIK_DRAGON_DROP_ATTRIBUTE, true);
-      syncAmikQuestVarbits(player);
-      if (hasSpace(player)) player.getInventory().adds(ItemIdentifiers.DRAGON_TOKEN, 1);
-      else {
-        const { ItemOnGroundManager, Item, Location } = api.core;
-        ItemOnGroundManager.registerLocation(player, new Item(ItemIdentifiers.DRAGON_TOKEN, 1),
-          new Location(player.getLocation().getX(), player.getLocation().getY(), player.getLocation().getZ()));
-      }
     }
   }
 
   /**
-   * The dragon token's row on the shared `black_dragon` table carries only the subquest
-   * condition, so without a place limit every black dragon rolls it — and Taverley's dragons use
-   * the same ids as the lair's. This plugin is the token's only source: it hands one out in
-   * `handleAmikCombatDrop`, gated on the Evil Chicken's Lair, so the table never rolls it.
-   * Answered the way Rag and Bone Man and Lunar Diplomacy answer for their own rows.
+   * The egg and the token are rows of the Evil Chicken's and the shared `black_dragon` tables, so they land with the rest
+   * of the loot and its "Untradeable drop" line (RFD-SirAmikVarze ticks 1349, 1493). Taverley's dragons use the lair's
+   * ids, so the token is answered here: only in the Evil Chicken's Lair, during the subquest, to a player who owns none.
+   * The egg likewise only drops during the subquest.
    */
   function handleAmikQuestItemDrop(event) {
-    if (event?.itemId !== ItemIdentifiers.DRAGON_TOKEN) return;
-    event.allowed = false;
+    if (event?.itemId !== ItemIdentifiers.DRAGON_TOKEN && event?.itemId !== ItemIdentifiers.EVIL_CHICKENS_EGG) return;
+    const player = event.player;
+    const active = typeof player?.getAttribute === "function" && typeof player.getLocation === "function"
+      && stage(player) >= STAGE_OPENING_COMPLETE && !hasFlag(player, 64)
+      && Number(player.getAttribute(AMIK_STATE_ATTRIBUTE)) === 1;
+    if (event.itemId === ItemIdentifiers.EVIL_CHICKENS_EGG) {
+      event.allowed = active;
+      return;
+    }
+    event.allowed = active && inZone(player, EVIL_CHICKEN_LAIR_ZONE) && !owns(player, ItemIdentifiers.DRAGON_TOKEN);
+  }
+
+  /** chickenquest_chicken_dead (1913) and chickenquest_dragon_drop (1912) are set as the egg and token are picked up (ticks 1354, 1499). */
+  function handleAmikPickup(event) {
+    const { player, groundItemId } = event;
+    if (!player || event.handled || stage(player) < STAGE_OPENING_COMPLETE || hasFlag(player, 64)) return;
+    const attribute = groundItemId === ItemIdentifiers.EVIL_CHICKENS_EGG ? AMIK_CHICKEN_DEAD_ATTRIBUTE
+      : groundItemId === ItemIdentifiers.DRAGON_TOKEN ? AMIK_DRAGON_DROP_ATTRIBUTE : null;
+    if (!attribute || player.getAttribute(attribute) || !hasSpace(player)) return;
+    player.setAttribute(attribute, true);
+    syncAmikQuestVarbits(player);
   }
 
   function equippedMonkey(player, choices) {
     return choices.includes(equipmentId(player, api.core.Equipment.WEAPON_SLOT));
   }
 
+  /**
+   * Sir Amik's finish page has only the wiki's "Congratulations, you have saved Sir Amik Varze." and a note that Aris
+   * goes on; live shows no message, only Aris's line once the scroll is closed (RFD-SirAmikVarze tick 3149).
+   */
+  function amikFinish(steps) {
+    const aris = steps.find((step) => step.speaker === "Aris");
+    return aris ? steps : [{ type: "line", speaker: "Aris", speaker_ids: [11868, 11890, 11891],
+      text: "Good work adventurer, I've teleported them away to safety! You only have [number] council members left to protect!" }];
+  }
   function amikQuestStage(player) {
     if (quest.isComplete(player) || hasFlag(player, 64)) return 20;
     return Number(player.getAttribute(AMIK_STAGE_ATTRIBUTE)) || 0;
@@ -3215,6 +3241,15 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     player.getPacketSender().sendVarbit(1910, amikQuestStage(player));
     player.getPacketSender().sendVarbit(1912, player.getAttribute(AMIK_DRAGON_DROP_ATTRIBUTE) ? 1 : 0);
     player.getPacketSender().sendVarbit(1913, player.getAttribute(AMIK_CHICKEN_DEAD_ATTRIBUTE) ? 1 : 0);
+    // chickenquest_things_done (1911) is 0 again from the hand-in (RFD-SirAmikVarze tick 3145).
+    const freed = quest.isComplete(player) || hasFlag(player, 64);
+    player.getPacketSender().sendVarbit(1911, freed ? 0 : Number(player.getAttribute(AMIK_THINGS_DONE_ATTRIBUTE)) || 0);
+    player.getPacketSender().sendVarbit(1919, Number(player.getAttribute(AMIK_WOM_BRIEFED_ATTRIBUTE)) || 0);
+  }
+  function setAmikThingsDone(player, value) {
+    if ((Number(player.getAttribute(AMIK_THINGS_DONE_ATTRIBUTE)) || 0) >= value) return;
+    player.setAttribute(AMIK_THINGS_DONE_ATTRIBUTE, value);
+    syncAmikQuestVarbits(player);
   }
   function setAmikStage(player, value) {
     const next = Math.max(Number(player.getAttribute(AMIK_STAGE_ATTRIBUTE)) || 0, value);
@@ -4262,6 +4297,7 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   api.persistAttribute(AMIK_DRAGON_DROP_ATTRIBUTE, false);
   api.persistAttribute(AMIK_CHICKEN_DEAD_ATTRIBUTE, false);
   api.persistAttribute(AMIK_WOM_BRIEFED_ATTRIBUTE, 0);
+  api.persistAttribute(AMIK_THINGS_DONE_ATTRIBUTE, 0);
   api.persistAttribute(FINAL_FIGHT_ATTRIBUTE);
   api.persistAttribute(FINAL_BOSS_DEFEATED_ATTRIBUTE);
   quest = registerQuest(api, {
@@ -4290,13 +4326,12 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   api.onCustomEvent("npc-drops:quest-item", handleAmikQuestItemDrop);
   api.onCustomEvent("npc-dialogue:choice", handlePirateChoice);
   api.onCustomEvent("npc-dialogue:choice", handleSkrachChoice);
-  api.onCustomEvent("npc-dialogue:choice", handleAmikWiseOldManChoice);
-  api.onCustomEvent("interface:closed", handleAmikWiseOldManBriefingClosed);
   api.onCustomEvent("npc-dialogue:condition", handleGuideConditionGrant);
+  api.onCustomEvent("npc-dialogue:action", KKlik.handleAction);
   api.onCustomEvent("npc-dialogue:action", handleFeastAction);
   api.onCustomEvent("npc-dialogue:action", handleAction);
   api.onCustomEvent("npc-dialogue:line", handleFeastLine);
-  api.onCustomEvent("npc-dialogue:line", handleFlambeLine);
+  api.onCustomEvent("npc-dialogue:line", KKlik.handleLine);
   api.onCustomEvent("npc-dialogue:line", handleDwarfMilestoneLine);
   api.onCustomEvent("npc-dialogue:line", handleGoblinMilestoneLine);
   api.onCustomEvent("npc-dialogue:line", handleDaveMilestoneLine);
@@ -4338,6 +4373,7 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   api.onNpcDeath(handleNpcDeath);
   api.onNpcDeath(handleJubblyDeath);
   api.onNpcDeath(handleAmikCombatDrop);
+  api.onGroundItemPickup(handleAmikPickup);
   api.onNpcDeath(handleBigSnakeDeath);
   api.onCanAttack(requireOgreHuntingGear);
   api.onCanAttack(enforceFlambeedIceGloves);

@@ -101,7 +101,7 @@ function increment(player, attribute, need, task) {
   const total = (Number(player.getAttribute(attribute)) || 0) + 1;
   player.setAttribute(attribute, Math.min(total, need));
   if (total >= need) complete(player, task);
-  else DiaryProgress.notifyTaskProgress(player, DIARY_DATA, task);
+  else DiaryProgress.notifyTaskProgress(player, DIARY_DATA, task, total);
 }
 
 function onShopOpened({ player, shopId }) {
@@ -151,7 +151,7 @@ function recordKing(player, id) {
     player.setAttribute(KINGS_ATTRIBUTE, []);
     complete(player, "kill-each-of-the-dagannoth-kings");
   } else if (kings.size !== previousSize) {
-    DiaryProgress.notifyTaskProgress(player, DIARY_DATA, "kill-each-of-the-dagannoth-kings");
+    DiaryProgress.notifyTaskProgress(player, DIARY_DATA, "kill-each-of-the-dagannoth-kings", kings.size);
   }
 }
 
@@ -164,7 +164,7 @@ function onGroundItemsTaken(event) {
   const previous = Number(player.getAttribute(SNAPE_GRASS_ATTRIBUTE)) || 0;
   player.setAttribute(SNAPE_GRASS_ATTRIBUTE, Math.min(total, 5));
   if (total >= 5) complete(player, "collect-5-snape-grass-on-waterbirth-island");
-  else if (total > previous) DiaryProgress.notifyTaskUpdated(player, DIARY_DATA, "collect-5-snape-grass-on-waterbirth-island");
+  else if (total > previous) DiaryProgress.notifyTaskProgress(player, DIARY_DATA, "collect-5-snape-grass-on-waterbirth-island", total);
 }
 
 function onMiningSuccess({ player, itemId }) {
@@ -174,7 +174,7 @@ function onMiningSuccess({ player, itemId }) {
   if (itemId === I.SILVER_ORE && inBox(location, RELLEKKA) && questComplete(player, FREMENNIK_TRIALS)) {
     if (player.getAttribute(TIARA_STAGE_ATTRIBUTE) !== 1) {
       player.setAttribute(TIARA_STAGE_ATTRIBUTE, 1);
-      DiaryProgress.notifyTaskProgress(player, DIARY_DATA, "craft-a-tiara-from-scratch-in-rellekka");
+      DiaryProgress.notifyTaskProgress(player, DIARY_DATA, "craft-a-tiara-from-scratch-in-rellekka", 1);
     }
   } else if (itemId === I.COAL && inBox(location, RELLEKKA) && questComplete(player, FREMENNIK_TRIALS)) {
     complete(player, "mine-some-coal-in-rellekka");
@@ -190,7 +190,7 @@ function onSmeltingSuccess({ player, itemId }) {
   if (!active(player) || itemId !== api.core.ItemIdentifiers.SILVER_BAR) return;
   if (player.getAttribute(TIARA_STAGE_ATTRIBUTE) === 1 && inBox(player.getLocation(), RELLEKKA_FURNACE)) {
     player.setAttribute(TIARA_STAGE_ATTRIBUTE, 2);
-    DiaryProgress.notifyTaskProgress(player, DIARY_DATA, "craft-a-tiara-from-scratch-in-rellekka");
+    DiaryProgress.notifyTaskProgress(player, DIARY_DATA, "craft-a-tiara-from-scratch-in-rellekka", 2);
   }
 }
 
@@ -211,7 +211,7 @@ function onWoodcuttingSuccess({ player, itemId }) {
   if (!active(player) || itemId !== api.core.ItemIdentifiers.OAK_LOGS) return;
   if (inBox(player.getLocation(), FREMENNIK_PROVINCE) && player.getAttribute(OAK_CHOPPED_ATTRIBUTE) !== true) {
     player.setAttribute(OAK_CHOPPED_ATTRIBUTE, true);
-    DiaryProgress.notifyTaskProgress(player, DIARY_DATA, "chop-and-burn-some-oak-logs-in-the-fremennik-pro");
+    DiaryProgress.notifyTaskProgress(player, DIARY_DATA, "chop-and-burn-some-oak-logs-in-the-fremennik-pro", 1);
   }
 }
 
@@ -352,6 +352,7 @@ function onGodWarsKill({ player, npcId, faction }) {
   if (generals.size === Object.keys(GENERAL_BY_FACTION).length) {
     complete(player, "kill-the-generals-of-armadyl-bandos-saradomin-an");
   } else if (generals.size !== previousSize) {
+    // Wiki: unlike other multi-step tasks, this one gives no stage update message.
     DiaryProgress.notifyTaskProgress(player, DIARY_DATA, "kill-the-generals-of-armadyl-bandos-saradomin-an");
   }
 }

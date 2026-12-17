@@ -7,7 +7,9 @@ Server.installProductionPathResolver();
 const { PluginManager } = require('../dist/plugins/PluginManager');
 const Wilderness = require('../plugins/areas/Wilderness.plugin');
 const Altars = require('../plugins/objects/Altars.plugin');
+const DiaryProgress = require('../plugins/achievements/diaries/Progress.AchievementDiaries');
 const core = PluginManager.getCoreApi();
+DiaryProgress({ core, persistAttribute() {}, onPlayerLogin() {}, emitCustomEvent() {} });
 
 const events = [];
 const deathHandlers = [];
@@ -99,16 +101,13 @@ test('iron ore mined in the Wilderness counts, iron elsewhere or another ore doe
 test("the fifth Red spiders' egg collected in the Wilderness counts; eggs elsewhere or other items do not", () => {
   events.length = 0;
   const messages = [];
-  const who = { ...player(), ...attributes(), sendMessage: (message) => messages.push(message) };
+  const who = { ...player(), ...attributes(), isRegistered: () => true, sendMessage: (message) => messages.push(message) };
   const take = (itemId, at, amount = 1) => fire('ground-items:taken', { player: who, itemId, amount, groundItem: { getPosition: () => at } });
   const EGG = core.ItemIdentifiers.RED_SPIDERS_EGGS;
   for (let i = 0; i < 4; i++) take(EGG, IN);
-  assert.deepEqual(messages, [
-    "You have collected 1 of 5 Red spiders' eggs from the Wilderness.",
-    "You have collected 2 of 5 Red spiders' eggs from the Wilderness.",
-    "You have collected 3 of 5 Red spiders' eggs from the Wilderness.",
-    "You have collected 4 of 5 Red spiders' eggs from the Wilderness.",
-  ]);
+  assert.deepEqual(messages, [1, 2, 3, 4].map(
+    (stage) => `<col=0040ff>Achievement Diary Stage Task - Current stage: ${stage}.</col>`,
+  ));
   take(EGG, OUT);
   take(core.ItemIdentifiers.IRON_ORE, IN);
   assert.deepEqual(tasks(), [], 'four in the Wilderness are not enough');

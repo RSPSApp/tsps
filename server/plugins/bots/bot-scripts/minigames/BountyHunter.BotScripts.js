@@ -197,7 +197,7 @@ const bountyHunter = M.defineMinigameScript({
     band: { type: "choice", label: "Combat band", choices: ["any", ...Object.keys(BANDS)], default: "any" },
     style: { type: "choice", label: "Style", choices: ["any", "melee", "range", "hybrid"], default: "any" },
     profile: { type: "choice", label: "Skill", choices: ["tier", "elite", "any"], default: "tier" },
-    index: { type: "number", label: "Build (which of the band's)", default: 0, min: 0, max: 999 },
+    index: { type: "number", label: "Build (-1 for random)", default: 0, min: -1, max: 999 },
   },
   prepare({ state, params }) {
     const band = params.band === "any" ? pick(Object.keys(BANDS)) : params.band;

@@ -531,6 +531,9 @@ export function buildNpcPickTriangles(host: WebGLOsrsRendererHost, target: NpcHi
         out[length++] = cx; out[length++] = cy; out[length++] = cz;
     }
     pickTriangles.count = length / 3;
+    pickTriangles.originX = sceneX / 128.0;
+    pickTriangles.originY = baseY;
+    pickTriangles.originZ = sceneZ / 128.0;
     return length > 0 ? pickTriangles : undefined;
 }
 

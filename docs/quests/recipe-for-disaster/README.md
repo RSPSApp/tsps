@@ -42,6 +42,38 @@ Sources: the revision 242 cache's frozen room in map square 7507 and its loc def
 Focused checks use real client-message dispatch, World turns, owner objects and canonical dialogue Continues for both generals and Pirate Pete. They cover missing prerequisites, other guests' existing eligibility, completion, food handover, a full inventory, stale replay, another owner's council and ordinary exit/re-entry, alongside the existing wise-monkey controls. Native evidence is recorded separately; this correction does not establish all eight rescue walkthroughs or the finale. Refs #7598.
 
 
+## Freeing the Mountain Dwarf parity — 16 December 2026
+
+Played start to finish on `d2914912bd` (agent, claude-opus-5-5, slot 1, headless MCP). The account had Fishing Contest done and the opening feast seen. After the start, travel was by `travel_to` only. Checked against the live recording RFD-MountainDwarf and [Freeing the Mountain Dwarf](https://oldschool.runescape.wiki/w/Recipe_for_Disaster/Freeing_the_Mountain_Dwarf?oldid=15430315).
+
+| Step | Varbits after (1892 / 1891 / 1890 / 1893) | Matches the recording |
+| --- | --- | --- |
+| Inspect the frozen dwarf | 10 / 0 / 0 / 0 | yes |
+| Kaylee sells four ales in the talk (3 coins each, "You buy an Asgarnian Ale.") | 10 / 0 / 0 / 0 | yes |
+| Kaylee's secret for 200 gold (item box) | 10 / 1 / 0 / 0 | yes; the stage no longer moves here |
+| A coin on each ale (same slot, message, sound); drinking one is refused | unchanged | yes |
+| Rohak's first refusal | 20 / 1 / 1 / 0 | yes |
+| Four ales: an ale box, then the drunk messages; "Several beers later...." | 20 / 1 / 2 / 4 | yes; the fade overlay is not drawn |
+| Drunk Rohak agrees | 30 / 1 / 1 / 4 | yes |
+| Sober Rohak takes 100 gold (item box) | 40 / 1 / 2 / 3, then one less about every 100 ticks | yes |
+| Ingredients: egg box, 21-tick bake, hot cake on the table, game message and box | 50 | yes |
+| Take the cake in ice gloves: cool cake and message | 50 | yes |
+| Cake lost (it despawns after 50 ticks): Rohak bakes again from new ingredients | 50 | Wiki branch, now playable |
+| Hand-in: subquest scroll, QP +1, Cooking and Slayer +1,000; 1858 0 | 60 | yes; tally 1852 and Aris's "[number] left" line wait until the scroll is closed |
+| Relog | 60, dwarf gone | yes |
+| Post-quest Rohak: 100 coins, 21-tick bake, double item box, cake on the table (500-tick despawn) | 60 / 1 / 2 / 0 | yes |
+
+Found in play and fixed: the barmaids' 3-coin check was never answered, so every ale was refused. Rohak's lost-cake check missed his 4811/4812 ids. The remake ended on an unfollowable "same as above" jump.
+
+Differences left as they are:
+- The coin message keeps the recording's "a coin"; Wiki trivia has "the coin".
+- Sober Rohak's "Oh my aching head...." has four dots in the recording and three in the generated transcript, which is not edited by hand.
+- Taking the hot cake bare-handed hurts for 2 and leaves it on the table, as the Wiki says. No recording covers it, so it shows no message.
+- Not implemented: Rohak walking to his oven and the beers fade.
+- Journal lines for stages the recording does not show are authored (marked `// ours`).
+
+Tests: `qh728-q094`, `quest-helper-rfd`, `rock-cake`, `dialogue-handouts`, `dialogue-handouts-talk`, `barcrawl-drinks`.
+
 ## Pirate Pete diving route — 10 December 2026
 
 Murphy's existing dive receipt now lands at the revision 242 cache's actual anchor, `(2963, 9477, 1)`, rather than inside the northern cliff. The player can step off the anchor and walk to the kelp. The four authored rock piles stand on the accessible east edge of the cave's cliff, at `x=2948, y=9511–9514`; the cache map and its generated data are unchanged. The pen's north side begins at `y=9515`, beyond the cached doors at `y=9514`, so a click from the south approach enters instead of sending the player back out.

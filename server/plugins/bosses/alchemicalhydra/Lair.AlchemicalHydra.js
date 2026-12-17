@@ -21,8 +21,8 @@ const Common = require("./Common.AlchemicalHydra");
 const { Fight, logHitpointsChange } = require("./Fight.AlchemicalHydra");
 
 const LAIR_ATTRIBUTE = "alchemical-hydra:lair";
-// The reference fight shows a wide overhead bar. Reuse the cache bar used by Zuk and Corporeal Beast.
-const HEALTH_BAR = Object.freeze({ id: 22, width: 160 });
+// RSProx rev 227 captures 1000471, 1000473, 1000480 and 1000497 show bar 20 in every phase.
+const HEALTH_BAR = Object.freeze({ id: 20, width: 120 });
 /** The engine's Combat.CLOSE_IN_DISTANCE_ATTRIBUTE: how near an NPC walks in while attacking from range. */
 const CLOSE_IN_DISTANCE_ATTRIBUTE = "combat:close-in-distance";
 

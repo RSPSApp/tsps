@@ -85,7 +85,20 @@ function pactsCharacter(t, at = [1666, 3136, 0], areas = null) {
 function leagueCharacter(t, type) {
   const f = pactsCharacter(t, undefined, Array.from({ length: 30 }, (_, index) => index));
   f.player.setAttribute("league:type", type);
+  f.type = type;
   return f;
+}
+
+/** Wipes what one task's deed left (tasks done, progress, kills, worn sets, pack, equipment, levels) so one login serves a whole test. */
+function resetState(f) {
+  const { player } = f;
+  for (const attribute of ["league:tasks", "league:task-progress", "league:task-kills", "league:task-worn"]) player.setAttribute(attribute, {});
+  player.getInventory().resetItems();
+  player.getEquipment().resetItems?.();
+  const manager = player.getSkillManager();
+  for (const skill of allSkills()) { manager.setExperiences(skill, 0, false); manager.setMaxLevel(skill, 1); manager.setCurrentLevel(skill, 1); }
+  player.moveTo(new core.Location(1666, 3136, 0));
+  player.needsPlacement = false;
 }
 
 const PROGRESS = "league:task-progress";
@@ -155,9 +168,12 @@ const DRIVERS = {
     },
   },
   kill: {
-    eligible: (trigger) => plain(trigger, ["npcs"]) && trigger.npcs.length > 0,
+    // `credited`: a kill the combat achievements credit (a boss ending scripted, not a death task).
+    eligible: (trigger) => plain(trigger, ["npcs", "credited", "solo"]) && trigger.npcs.length > 0,
     names: (trigger) => trigger.npcs,
-    drive: (f, trigger, i) => killNpc(f, trigger.npcs[i]),
+    drive: (f, trigger, i) => (trigger.credited
+      ? PM.emitCustomEvent("combat-achievements:kill", { player: f.player, monster: trigger.npcs[i], amount: 1, solo: trigger.solo === true })
+      : killNpc(f, trigger.npcs[i])),
   },
 };
 
@@ -231,14 +247,61 @@ Object.assign(DRIVERS, {
   },
 });
 
+const QuestRuntime = () => require("../plugins/quests/QuestRuntime");
+
+Object.assign(DRIVERS, {
+  // A quest completed through the real quest object (its own completion event and stage).
+  quest: {
+    preset: false,
+    eligible: (trigger) => plain(trigger, ["name"]) && QuestRuntime().questNamed(trigger.name) !== undefined,
+    drive: (f, trigger) => {
+      const quest = QuestRuntime().questNamed(trigger.name);
+      // A quest an area unlock already completed is found by the login sweep.
+      if (!quest.complete(f.player, { scroll: false, announce: false })) PM.emitCustomEvent("league:login", { player: f.player, league: f.type });
+    },
+  },
+  // A diary tier: every task of it but the last silently, then the last through the real `diary:task` request.
+  diary: {
+    preset: false,
+    eligible: (trigger) => plain(trigger, ["diary", "tier"]),
+    drive: (f, trigger) => {
+      const { BY_KEY } = require("../plugins/achievements/diaries/Data.AchievementDiaries");
+      const Progress = require("../plugins/achievements/diaries/Progress.AchievementDiaries");
+      const diary = BY_KEY.get(trigger.diary);
+      assert.ok(diary, `no diary ${trigger.diary}`);
+      const keys = diary.tiers[trigger.tier].tasks.map((task) => task.key);
+      for (const key of keys.slice(0, -1)) Progress.completeTask(f.player, diary, key, { silent: true });
+      PM.emitCustomEvent("diary:task", { player: f.player, diary: trigger.diary, task: keys[keys.length - 1] });
+    },
+  },
+  // A content plugin's own event: its item, `where` fields, `atLeast`/`atMost` fields and `sum` field as the trigger asks.
+  deed: {
+    eligible: (trigger) => plain(trigger, ["event", "items", "where", "atLeast", "atMost", "sum"]) && typeof trigger.event === "string",
+    drive: (f, trigger) => {
+      const event = { player: f.player };
+      if (trigger.items?.length) event.itemId = typeof trigger.items[0] === "number" ? trigger.items[0] : itemNamed(trigger.items[0]);
+      for (const [field, value] of Object.entries(trigger.where ?? {})) event[field] = Array.isArray(value) ? value[0] : value;
+      for (const [field, value] of Object.entries({ ...trigger.atLeast, ...trigger.atMost })) event[field] = value;
+      if (trigger.sum) event[trigger.sum] = 1;
+      // The producer's shape: a spoken line carries its `step` (listeners read `event.step.player`).
+      if (trigger.event === "npc-dialogue:line") Object.assign(event, { step: { npc: event.text }, skip: false });
+      PM.emitCustomEvent(trigger.event, event);
+      // A spoken line counts when the player continues past it (`after`).
+      event.after?.();
+    },
+  },
+});
+
 /** Where a league area (its id) is: a tile found by asking the areas plugin across the map, once. */
-let areaTiles = null;
-function tileInArea(area) {
+const areaTilesByLeague = new Map();
+function tileInArea(area, type) {
+  let areaTiles = areaTilesByLeague.get(type);
   if (!areaTiles) {
     areaTiles = new Map();
+    areaTilesByLeague.set(type, areaTiles);
     for (let x = 1000; x < 4000; x += 16) {
       for (let y = 2500; y < 4200; y += 16) {
-        const query = { x, y, league: 6, area: null };
+        const query = { x, y, league: type, area: null };
         PM.emitCustomEvent("league:area-at", query);
         if (query.area !== null && !areaTiles.has(query.area)) areaTiles.set(query.area, [x, y]);
       }
@@ -252,7 +315,7 @@ function standFor(f, trigger) {
   let at = null;
   if (trigger.place !== undefined && trigger.kind !== "enter") at = insidePlace(trigger.place);
   else if (trigger.area !== undefined) {
-    const tile = tileInArea(trigger.area);
+    const tile = tileInArea(trigger.area, f.type);
     assert.ok(tile, `no tile in area ${trigger.area}`);
     at = [...tile, 0];
   }
@@ -261,7 +324,7 @@ function standFor(f, trigger) {
   f.player.needsPlacement = false;
 }
 
-const allSkills = () => Object.values(core.Skill).filter((each) => each instanceof core.Skill);
+function allSkills() { return Object.values(core.Skill).filter((each) => each instanceof core.Skill); }
 const setLevels = (f, skills, level) => {
   const manager = f.player.getSkillManager();
   for (const skill of skills) { manager.setMaxLevel(skill, level); manager.setCurrentLevel(skill, level); }
@@ -273,6 +336,19 @@ for (const kind of ["level", "any-level", "base-level", "total-level", "combat-l
     preset: false,
     eligible: (trigger) => Object.keys(trigger).every((key) => ["kind", "count", "level", "skill", "excluding"].includes(key))
       && (kind !== "total-level" || trigger.level <= 2277) && (kind !== "combat-level" || trigger.level <= 126),
+    // One short of the level: not done yet.
+    short: (f, trigger) => {
+      const { Skill } = core;
+      if (kind === "level") { setLevels(f, [Skill[trigger.skill]], trigger.level - 1); levelled(f, Skill[trigger.skill], trigger.level - 1); return; }
+      if (kind === "any-level") {
+        const skill = allSkills().find((each) => !(trigger.excluding ?? []).some((name) => Skill[name] === each));
+        setLevels(f, [skill], trigger.level - 1); levelled(f, skill, trigger.level - 1); return;
+      }
+      if (kind === "base-level") setLevels(f, allSkills(), trigger.level - 1);
+      else if (kind === "total-level") setLevels(f, allSkills(), Math.floor((trigger.level - 1) / allSkills().length));
+      else setLevels(f, allSkills(), 1);
+      levelled(f, Skill.ATTACK, 1);
+    },
     drive: (f, trigger) => {
       const { Skill } = core;
       if (kind === "level") { setLevels(f, [Skill[trigger.skill]], trigger.level); levelled(f, Skill[trigger.skill], trigger.level); return; }
@@ -295,16 +371,46 @@ function logItems(category) {
   return [...new Set(categories.flatMap((each) => each.items))];
 }
 
-DRIVERS["collection-log"] = {
-  preset: false,
-  eligible: (trigger) => plain(trigger, ["category"]) && Number(trigger.count) <= logItems(trigger.category ?? null).length,
-  explain: (trigger) => plain(trigger, ["category"]) && Number(trigger.count) > logItems(trigger.category ?? null).length ? `wants ${trigger.count} slots, the category holds ${logItems(trigger.category ?? null).length}` : null,
-  drive: (f, trigger) => {
-    for (const itemId of logItems(trigger.category ?? null).slice(0, Number(trigger.count))) {
-      PM.emitCustomEvent("collection-log:obtain", { player: f.player, itemId, amount: 1, silent: true });
+/** Collection-log tasks climb one login's log: per category, the lowest count first, one slot short (not done) then the slot that does it. */
+for (const league of LEAGUES) {
+  test(`harness: every collection-log task of ${league.name} completes on its slot and not one before`, (t) => {
+    const failures = [];
+    const undrivable = new Set();
+    const byCategory = new Map();
+    for (const task of tasksOf(league.type)) {
+      const trigger = task.trigger;
+      if (trigger?.kind !== "collection-log" || !plain(trigger, ["category"])) continue;
+      const category = trigger.category ?? null;
+      if (Number(trigger.count) > logItems(category).length) {
+        const key = `${league.type}/${task.id}`;
+        if (UNDRIVABLE.has(key)) undrivable.add(key); else failures.push(`${task.id}: not driven (wants ${trigger.count} slots, the category holds ${logItems(category).length}); list it in UNDRIVABLE with the reason`);
+        continue;
+      }
+      byCategory.set(category, (byCategory.get(category) ?? []).concat({ task, count: Number(trigger.count) }));
     }
-  },
-};
+    let driven = 0;
+    for (const [category, list] of byCategory) {
+      // A fresh login per category: a slot already in the log fires nothing when it is obtained again.
+      const f = leagueCharacter(t, league.type);
+      const items = logItems(category);
+      let filled = 0;
+      // Some items fill a linked slot too, so the log's own count steers the filling.
+      const slots = () => { const query = { player: f.player, category, count: null }; PM.emitCustomEvent("collection-log:slots", query); return Number(query.count) || 0; };
+      const fillUntil = (target) => { while (slots() < target && filled < items.length) { PM.emitCustomEvent("collection-log:obtain", { player: f.player, itemId: items[filled], amount: 1, silent: true }); filled++; } };
+      for (const { task, count } of list.sort((a, b) => a.count - b.count)) {
+        fillUntil(count - 1);
+        if (slots() < count && completed(f).includes(task.id)) { failures.push(`${task.id}: done at ${slots()} slots`); continue; }
+        fillUntil(count);
+        driven++;
+        if (!completed(f).includes(task.id)) failures.push(`${task.id}: not done at ${slots()} slots`);
+      }
+    }
+    for (const key of UNDRIVABLE.keys()) if (key.startsWith(`${league.type}/`) && !undrivable.has(key) && tasksOf(league.type).some((task) => `${league.type}/${task.id}` === key && task.trigger?.kind === "collection-log")) failures.push(`${key}: in UNDRIVABLE but now drivable`);
+    assert.ok(driven > 0);
+    assert.deepEqual(failures, [], `${driven} collection-log tasks driven`);
+  });
+}
+
 
 /** `league type/task id`: tasks of a driven kind the harness cannot drive, with why. Any other undrivable one fails. */
 const UNDRIVABLE = new Map([
@@ -331,6 +437,7 @@ for (const league of LEAGUES) for (const [kind, driver] of Object.entries(DRIVER
     const gapped = new Set();
     const undrivable = new Set();
     let driven = 0;
+    let f = null;
     for (const task of tasks) {
       const trigger = task.trigger;
       if (trigger?.kind !== kind) continue;
@@ -345,11 +452,16 @@ for (const league of LEAGUES) for (const [kind, driver] of Object.entries(DRIVER
       const need = Number(trigger.count) || 1;
       const names = driver.names ?? (() => [0]);
       for (let i = 0; i < names(trigger).length; i++) {
-        const f = leagueCharacter(t, league.type);
+        // The real Eat and Drink clicks carry their own cooldown state: a fresh login each, not the shared one.
+        if (f && !driver.click) resetState(f); else f = leagueCharacter(t, league.type);
         try {
           if (driver.preset !== false) f.player.setAttribute(kind === "kill" ? KILLS : PROGRESS, need > 1 ? { [task.id]: need - 1 } : {});
           if (completed(f).includes(task.id)) { failures.push(`${task.id}[${i}]: done before its deed`); continue; }
           standFor(f, trigger);
+          if (driver.short) {
+            driver.short(f, trigger);
+            if (completed(f).includes(task.id)) { failures.push(`${task.id}[${i}]: done one short of its level`); continue; }
+          }
           await driver.drive(f, trigger, i);
           driven++;
           const at = f.player.getLocation();
@@ -492,12 +604,13 @@ for (const league of LEAGUES) test(`harness: every plain equip task of ${league.
   const failures = [];
   const fell = new Set();
   let driven = 0;
+  let f = null;
   for (const task of tasks) {
     const trigger = task.trigger;
     if (trigger?.kind !== "equip" || !plain(trigger, ["items", "count"]) || !trigger.items?.length) continue;
     const amount = Number(trigger.count) || 1;
     for (let i = 0; i < trigger.items.length; i++) {
-      const f = leagueCharacter(t, league.type);
+      if (f) resetState(f); else f = leagueCharacter(t, league.type);
       try {
         const skills = f.player.getSkillManager();
         for (const skill of [core.Skill.ATTACK, core.Skill.STRENGTH, core.Skill.DEFENCE, core.Skill.RANGED, core.Skill.MAGIC, core.Skill.PRAYER, core.Skill.HITPOINTS, core.Skill.SLAYER, core.Skill.MINING, core.Skill.SMITHING, core.Skill.WOODCUTTING, core.Skill.FIREMAKING, core.Skill.CRAFTING, core.Skill.AGILITY]) {
@@ -528,3 +641,23 @@ for (const league of LEAGUES) test(`harness: every plain equip task of ${league.
   assert.ok(driven > 0, failures.slice(0, 3).join(" / "));
   assert.deepEqual(failures, [], `${driven} equip tasks driven`);
 });
+
+for (const league of LEAGUES) {
+  test(`harness: every event a ${league.name} deed task names is emitted by some content plugin`, () => {
+    const fs = require("node:fs");
+    const path = require("node:path");
+    const sources = [];
+    const walk = (dir) => {
+      for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+        const full = path.join(dir, entry.name);
+        if (entry.isDirectory()) { if (entry.name !== "leaguetasks") walk(full); } else if (/\.(js|cjs|ts)$/.test(entry.name)) sources.push(fs.readFileSync(full, "utf8"));
+      }
+    };
+    walk(path.resolve(__dirname, "../plugins"));
+    walk(path.resolve(__dirname, "../src/main/typescript"));
+    const text = sources.join("\n");
+    const missing = [...new Set(tasksOf(league.type).filter((task) => task.trigger?.kind === "deed").map((task) => task.trigger.event))]
+      .filter((event) => !text.includes(`"${event}"`) && !text.includes(`'${event}'`) && !text.includes(`\`${event}\``));
+    assert.deepEqual(missing, [], "a deed event no plugin names is never sent");
+  });
+}

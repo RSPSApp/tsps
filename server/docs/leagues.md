@@ -116,7 +116,7 @@ An account can own several characters ([character slots](../../docs/character-sl
 | `screen-highlight:show` / `:close` / `:finished` | a walkthrough in an interface (see Tutorial) | ScreenHighlight |
 | `interface:opened` | `{ player, groupId, targetUid, type }` whenever a group is mounted (core, PacketSender) | Tutorial listens |
 | `welcome-screen:shown` | `{ player }` when the welcome screen is up | Tutorial, Welcome listen |
-| `league:areas` | `{ player } -> { league, unlocked: [area ids], next: { slot, tasks } \| null, available }` | Area unlocks |
+| `league:areas` | `{ player } -> { league, areas: [the league's area ids], unlocked: [area ids], next: { slot, tasks } \| null, available }` | Area unlocks |
 | `league:area-at` | `{ x, y, player \| league } -> { area: id \| null, name }` | Area unlocks |
 | `construction:starter-house` | `{ player, location } -> { location }` (the town's name a bought starter house is in: the league data's `house`, Brimhaven for Raging Echoes and Aldarin for Demonic Pacts) | Construction asks; Area unlocks answers |
 | `league:near-bank` | `{ player, distance? } -> { near }` (a bank loc or banker within `distance`, Shattered Relics' `bank.distance` unless given) | LeagueMode (NearBank) |
@@ -1427,14 +1427,21 @@ Tier 1 counts once the character chose its first relic.
   (`loot-keys:disabled`), and a PvP death in the Wilderness is treated as a PvM one (Wiki Areas/Wilderness):
   the core asks `player-death:treat-as-pvm` before any item rule and, when answered, drops the killer, so kept items,
   Ironman loot, broken items and components all take the PvM branch and the lost items go to a gravestone; the league
-  answers `gravestones:grave-location` for that death with the `respawn-point:location` tile, so the grave moves to the
-  respawn point. PvM deaths and other worlds are unchanged.
+  answers `gravestones:grave-location` for that death with the tile the player respawns on (`league:respawn-tile`: the
+  `respawn-point:location` tile, or the league home when that area is locked), so the grave moves to the respawn point. PvM deaths and other worlds are unchanged.
+- **Respawns** (Raging Echoes and Demonic Pacts, always): the rocks and trees measured in league recordings come back in their
+  recorded time (`respawn.rocks`, `respawn.trees`, in ticks; depleted to full loc, Leagues V 1858 and 1723, Leagues VI 1098,
+  1102 and 4046): copper, tin, iron and clay rocks 2, coal 11, silver, gold and mithril 19, normal trees 19 (14-19, never
+  above), oak and willow 2. Every other rock, tree and NPC takes a third of its time (`divisor` 3, at least a tick; Wiki
+  "3x in most cases", "much higher" for some, such as runite rocks: the rest is ours, no recording of NPC respawns).
+  Hooks `mining:respawn-ticks`, `woodcutting:deplete-tree` (`tree`, `respawnTicks`) and `npc:respawn-ticks`.
+  Ground items are not covered.
 - **Minigame experience** (Raging Echoes, always): Soul Wars and Pest Control sell none
   ([Wiki](https://oldschool.runescape.wiki/w/Raging_Echoes_League)): `minigame:xp-reward`. The refusal line is the recorded one
   ("Buying XP from Soul wars & Pest Control has been disabled this league.", rec 1000248 tick 2153, Soul Wars; Pest Control is inferred), carried by the passive's `message`; other worlds keep the minigames' own line.
 - **Tormented synapse** (Raging Echoes, always): Inspect offers the emberlight, scorching bow and purging staff and
-  converts at once, with no notes, levels or materials (Wiki: the Leagues V FAQ, "Tormented Synapse has had its
-  inspect option adjusted"; what it waives is ours): `tormented-synapse:instant`.
+  converts at once, with no notes, levels or materials ([Wiki](https://oldschool.runescape.wiki/w/Raging_Echoes_League#Combo_boss_drops): it "could be instantly converted to an emberlight,
+  scorching bow, or purging staff"; what it waives is ours): `tormented-synapse:instant`.
 - **Zulrah** (Raging Echoes and Demonic Pacts, always): no damage cap, so hits are not reduced to 45-50
   ([Wiki](https://oldschool.runescape.wiki/w/Demonic_Pacts_League#Boss_and_drop_changes),
   [Raging Echoes](https://oldschool.runescape.wiki/w/Raging_Echoes_League)): `zulrah:damage-cap`.
@@ -2274,9 +2281,26 @@ animation and the completing flower also blooms. See [Vale Totems](../../docs/va
   both, closes the floater and runs `chatdefault_restoreinput` (2158); every close then runs script
   9431.
 - **Completing** a task (`Complete.LeagueTasks.js`, `league:complete-task { player, id }`): a league
-  character, a task of its league, not yet done; the completion bit goes out first (the points
-  varp's redraw then shows the tick), `league:award-task` pays the points and shows the popup,
-  then the captured game message in the league's colour with the tier's name.
+  character, a task of its league, not yet done, and its area unlocked; the completion bit goes
+  out first (the points varp's redraw then shows the tick), `league:award-task` pays the points and
+  shows the popup, then the captured game message in the league's colour with the tier's name.
+  **Locked areas:** "Completing a task requires its respective area to be unlocked, unless
+  otherwise stated" (the Wiki's [Demonic_Pacts_League/Tasks](https://oldschool.runescape.wiki/w/Demonic_Pacts_League/Tasks);
+  Trailblazer Reloaded's rows say the same per task, "Requires Fremennik area to be unlocked for task
+  completion"). A task whose `area` (enum 3412) is one of the league's areas (`league:areas`'
+  `areas`) and not in its `unlocked` does not complete, wherever the deed was done: "Catch a Snowy
+  Knight" (Fremennik) in Varlamore or Kourend completed with Fremennik locked before this. The enum
+  numbers areas as the region table does except Kourend & Kebos (enum 10, region 20). General tasks,
+  areas the league lacks, Grid Master and a world nobody answers `league:areas` on are open. The
+  refused deed is not lost: a count task ("Make 20 Stamina Potions") keeps counting while its area
+  is locked, capped at its count, and the first counted deed after the unlock completes it (its
+  progress is dropped only once the task completes; the Wiki says nothing on progress made while
+  locked, this is our reading). A single-deed event task (a catch, a kill of 1) refused while its
+  area was locked must be done again after the unlock. A state task (a quest, diary task, Combat Achievement, level,
+  experience, worn item or collection log slot) completes at the unlock itself: `league:area-unlocked`
+  runs the login sweeps again (Triggers' and Actions' `areaUnlocked`), so Trailblazer Reloaded's
+  Death to the Dorgeshuun, which "Can be done without Asgarnia unlocked", pays its task when Asgarnia is. The tasks the Wiki has "Automatically completed on <area> region unlock" complete with
+  that unlock, so the area is open by then.
 - **Triggers** (`Triggers.LeagueTasks.js`) are data: a task's `trigger` from the generator, or from
   the hand-maintained overlay `data/league-task-triggers.json` (by league type and task id; it
   wins). Kinds: `kill { npcs, count }`, kills of any of the NPCs (by name) added up per task in

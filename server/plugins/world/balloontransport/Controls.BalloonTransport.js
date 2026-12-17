@@ -85,7 +85,17 @@ const MINIMAP_OFF = 2;
 /** Set with the minimap at take-off and cleared with it (rev 242 recording ticks 1640, 1654, 2099). */
 const CUTSCENE_VARBITS = ["cutscene_status", "gravestone_tli_hide", "cutscene_force_sidepanel"];
 /** The side tabs the flight closes (combat to magic, settings, emotes); friends, account and music stay. */
-const CLOSED_TABS = [[76, 0, 593], [77, 77, 320], [78, 78, 629], [79, 79, 149], [80, 80, 387], [81, 5, 541], [82, 6, -1], [87, 87, 116], [88, 88, 216]];
+const COMBAT_TAB = { slot: 76, index: 0, group: 593 };
+const PRAYER_TAB = { slot: 81, index: 5, group: 541 };
+const MAGIC_TAB = { slot: 82, index: 6 };
+const CLOSED_TABS = [
+  { slot: 77, group: 320 },
+  { slot: 78, group: 629 },
+  { slot: 79, group: 149 },
+  { slot: 80, group: 387 },
+  { slot: 87, group: 116 },
+  { slot: 88, group: 216 },
+];
 const SUCCESS = { closeAt: 0, routeAt: 1, landAt: 4, fadeInAt: 5, overlayAt: 8 };
 const BLACK_OUT = [0, 0, 0, 0, 0];
 const FADE_IN = [0, 0, 0, 255, 50];
@@ -165,12 +175,30 @@ function occupied(flight) {
   return (row, col) => cells.some(([r, c]) => r === row && c === col);
 }
 
-function sideTabs(player, open) {
+function closeSideTabs(player) {
   const sender = player.getPacketSender();
-  for (const [slot, tab, group] of CLOSED_TABS) {
-    if (!open) sender.closeSubInterface((161 << 16) | slot);
-    else sender.sendTabInterface(tab, tab === 6 ? player.getSpellbook().getInterfaceId() : group);
+  for (const { slot } of [COMBAT_TAB, PRAYER_TAB, MAGIC_TAB, ...CLOSED_TABS]) {
+    sender.closeSubInterface((161 << 16) | slot);
   }
+}
+
+/**
+ * Combat, prayer and the spellbook come back by tab index. A re-mount drops the flags the login
+ * gave each tab, so every re-mounted content tab gets its login setup again (the inventory's
+ * `if_setevents 149:0 0-27` among them); otherwise its item options stop transmitting until a
+ * relog. The tab-mounted event lets the plugins that own the other tabs restore their flags too.
+ */
+function reopenSideTabs(player) {
+  const sender = player.getPacketSender();
+  sender.sendTabInterface(COMBAT_TAB.index, COMBAT_TAB.group);
+  sender.sendTabInterface(PRAYER_TAB.index, PRAYER_TAB.group);
+  sender.sendTabInterface(MAGIC_TAB.index, player.getSpellbook().getInterfaceId());
+  for (const { slot, group } of CLOSED_TABS) {
+    sender.sendTabInterface(slot, group).sendGameframeTabSetup(group);
+    Common.api.emitCustomEvent("gameframe:tab-mounted", { player, group });
+  }
+  player.getInventory().refreshItems();
+  player.getEquipment().refreshItems();
 }
 
 /**
@@ -192,7 +220,7 @@ function takeOff(player, station, logs, source, { opensRoute = true } = {}) {
   setVarbit(player, VARBITS.logs, flight.logs);
   drawScreen(player, route.screens[0]);
   sender.sendSong(FLIGHT_SONG);
-  sideTabs(player, false);
+  closeSideTabs(player);
   sender.sendInterfaceScript(MAINMODAL_BACKGROUND_SCRIPT, MAINMODAL_BACKGROUND);
   sender.sendInterface(cache().getInterfaceId(FLIGHT_INTERFACE));
   sender.sendSubInterface(SIDE_MODAL, cache().getInterfaceId(SIDE_INTERFACE), 0);
@@ -311,18 +339,18 @@ function land(player, flight) {
   closeControls(player);
   Common.fade(player, BLACK_OUT);
   const { station } = flight;
-  const open = () => {
+  const open = (logout = false) => {
     if (flight.opened) return;
     flight.opened = true;
-    sideTabs(player, true);
+    if (!logout) reopenSideTabs(player);
     release(player);
     if (!flight.opensRoute) return;
     Common.openRoute(player, station);
     player.getSkillManager().addExperience(Common.core.Skill.FIREMAKING, Common.data.unlockXp, true);
   };
-  flight.arrive = () => {
+  flight.arrive = (logout = false) => {
     if (flight.arrived) return;
-    open();
+    open(logout);
     flight.arrived = true;
     player.sendMessage(flight.route.arrive);
     player.moveTo(Common.tile(station.land));
@@ -343,10 +371,10 @@ function comeDown(player, flight, message, site, crashed) {
   closeControls(player);
   Common.fade(player, BLACK_OUT);
   player.sendMessage(message);
-  flight.arrive = () => {
+  flight.arrive = (logout = false) => {
     if (flight.arrived) return;
     flight.arrived = true;
-    sideTabs(player, true);
+    if (!logout) reopenSideTabs(player);
     release(player);
     player.moveTo(Common.tile(data().crashSites[site]));
   };
@@ -371,10 +399,10 @@ function landOnEntrana(player, flight) {
   end(player, flight);
   closeControls(player);
   Common.fade(player, BLACK_OUT);
-  flight.arrive = () => {
+  flight.arrive = (logout = false) => {
     if (flight.arrived) return;
     flight.arrived = true;
-    sideTabs(player, true);
+    if (!logout) reopenSideTabs(player);
     release(player);
     player.moveTo(Common.tile(data().crashSites.entrana));
   };
@@ -444,7 +472,7 @@ function logout({ player }) {
   pendingQuestFlights.delete(player);
   const flight = flights.get(player);
   if (!flight) return;
-  if (flight.done) flight.arrive?.();
+  if (flight.done) flight.arrive?.(true);
   end(player, flight);
   finish(player, flight);
 }

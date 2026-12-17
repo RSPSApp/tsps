@@ -28,6 +28,17 @@ class TspsChatMessage(
      */
     val isGameMessage: Boolean get() = !isPublic && type !in SOCIAL_TYPES
 
+    /**
+     * The speaker and text of the MESSAGE_GAME this goes out as. NPC_SAY's name lives in the text on
+     * the real wire - "Name|Text" with no name field (live: 9 of 9 npc_say lines); passing the name
+     * separately leaves the client to read the whole text as the speaker, and the line shows as
+     * "<text>:" (no pipe to split).
+     */
+    val wireName: String? get() = if (isNpcSay) null else from.ifEmpty { null }
+    val wireText: String get() = if (isNpcSay) "$from|$text" else text
+
+    private val isNpcSay: Boolean get() = type == NPC_SAY && from.isNotEmpty()
+
     /** The mod icon tsps puts in front of the name as `<img=N>`, or 0. */
     val modIcon: Int get() = Regex("""<img=(\d+)>""").find(from)?.groupValues?.get(1)?.toInt()?.plus(1) ?: 0
 
@@ -41,6 +52,9 @@ class TspsChatMessage(
         private const val NO_PLAYER = 0xFFFF
 
         private val ESCAPED_BRACKET = Regex("<lt>|<gt>")
+
+        /** tsps's NPC_SAY chat type (ClientProtocol.NPC_SAY = 116). */
+        const val NPC_SAY = 116
 
         /** Private in/out, mod private, friends chat and clan chat. */
         private val SOCIAL_TYPES = setOf(3, 6, 7, 9, 41, 44)

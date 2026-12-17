@@ -74,20 +74,9 @@ function lure(request) {
   if (active(request.player)) request.ticks = Math.min(request.ticks, effect.lureTicks);
 }
 
-let seedIds = null;
-
-/** The item ids of the Wiki's herb and tree seeds, found once by cache name. */
+/** The item ids of the Wiki's herb and tree seeds (`trapSeeds`, ItemIdentifiers keys). */
 function trapSeeds() {
-  if (seedIds) return seedIds;
-  const wanted = new Set(effect.trapSeeds);
-  seedIds = [];
-  const cache = core.CacheDefinitions;
-  for (let id = 0; id < cache.getCounts().items && seedIds.length < wanted.size; id++) {
-    const definition = cache.getItem(id);
-    if (definition && wanted.has(definition.name) && definition.noteTemplate < 0 && definition.placeholderTemplate < 0
-      && !seedIds.some((known) => cache.getItem(known).name === definition.name)) seedIds.push(id);
-  }
-  return seedIds;
+  return effect.trapSeeds.map((key) => core.ItemIdentifiers[key]).filter((id) => Number.isInteger(id));
 }
 
 /** Double loot and XP; the loot to the bank while the toggle is on (what it has no room for stays with the trap's own delivery). */

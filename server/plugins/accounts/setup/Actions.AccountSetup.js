@@ -214,6 +214,7 @@ function setQuestStage(player, quest, stage) {
 
 function setSpellbook(player, book) {
   player.setSpellbook(book);
+  player.getPacketSender().sendTabInterface(6, book.getInterfaceId());
 }
 
 function setHitpoints(player, value) {

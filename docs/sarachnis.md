@@ -90,8 +90,8 @@ death fees (Wiki, Instance).
 
 | Cycle | Attacks | Speed |
 | --- | --- | --- |
-| Four standards | Melee 8147 next to her (lands same tick, 543 + 541), ranged 4410 with 1686 (sound 555) further out | 4 |
-| Web (5th) | 4410 + "Hsss!" with no facing, 1687 at everyone (sound 543), bind 6 ticks under loc 34895 (shape 10, rotation 2) or the boots message, then the sprint to another node at 2 a tick | 4 |
+| Four standards | Melee 8147 next to her (lands same tick, sound 541), ranged 4410 with 1686 (sound 555) further out | 4 |
+| Web (5th) | 4410 + "Hsss!" with no facing, 1687 at everyone (sound 541 on slot webs), bind 6 ticks under loc 34895 (shape 10, rotation 2) or the boots message, then the sprint to another node at 2 a tick (Wiki: every 4 standards; live 3932/1000479/rev 243: 20-31 ticks between webs, 4-8 standards, mostly off the attack cycle) | 4 |
 
 - **Projectiles** (map_projanim_v2, submission 3932): start cycle 39, heights 32 to 64,
 angle 16 everywhere; ranged progress 48 with the end growing 10 a tile of travel
@@ -121,12 +121,12 @@ minions drop the leaver, the leaver drops them), and nothing out there re-aggros
 (1835, 9904), (1844, 9904) base tiles - picked at random excluding the one she stands on
 (10 sampled webs: always moves, 3-5 hops, destinations only ever these four; Wiki's
 "short distance" is loose). The hops go out as bare teleports - no sequence, no spotanim,
-no run mask anywhere in 3932 - with the 543 spider sound on most of them. No facing or
+no run mask anywhere in 3932 or rev 243 - with no hop sound (543 `kilrag_hit` is her hit sound in `npc-combat-defs.json`). No facing or
 retaliation while sprinting; attacks pause until she arrives, about a tick later. Aranea
 boots negate the bind only - she still relocates (captured with the boots message up).
 - **Death:** 8318, drops and removal 7 ticks later ("Your Sarachnis kill count is: ..." on
-that tick, generic Combat Achievements count), area sound 539 at every corpse plus synth
-542 and 537, area 538 one tick later (captured per-NPC positions); respawn 16 ticks
+that tick, generic Combat Achievements count), synth 542 (`kilrag_death`), plus area sound 539
+(`insect_hit`) at each minion corpse and area 538 (`insect_death`) one tick later; respawn 16 ticks
 later at (1840, 9900) (captured deltas, three cycles). She is simply present when the
 player arrives - no spawn animation anywhere in the logs (respawns pop in with jump=true);
 the world spawn wanders the tomb unaggroed (captured, radius 5).

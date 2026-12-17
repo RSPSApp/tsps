@@ -5,6 +5,15 @@ import org.junit.jupiter.api.Test
 
 class ActorBlocksTest {
     @Test
+    fun `an npc's enabled ops follow the mask byte`() {
+        // tsps writeNpcUpdateBlock: our mask bit 0x2, then the ops as a byteA (+128): 0b00100, the
+        // post-win Minimus's Leave only (live's enabled_ops, rsprox).
+        val block = ActorBlocks.npc(BlockReader(byteArrayOf(0x02, (4 + 128).toByte())))
+        assertEquals(4, block.enabledOps)
+        assertEquals(null, ActorBlocks.npc(BlockReader(byteArrayOf(0x00))).enabledOps, "absent unless flagged")
+    }
+
+    @Test
     fun `an npc tint is read in the npc block's byte order`() {
         // tsps writeNpcUpdateBlock: say text, then the tint (start/end shortBEA, hue byteC,
         // saturation byteS, lightness byteC, weight byteS), then the spot anim count.

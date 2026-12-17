@@ -38,7 +38,7 @@ function item(name) {
     for (let id = 0; id < count; id++) {
       const definition = core.CacheDefinitions.getItem(id);
       const key = definition?.name?.toLowerCase();
-      if (key && key !== "null" && !itemIds.has(key) && !(definition.notedTemplate >= 0 || definition.certtemplate >= 0)) itemIds.set(key, id);
+      if (key && key !== "null" && !itemIds.has(key) && !(definition.noteTemplate >= 0 || definition.placeholderTemplate >= 0)) itemIds.set(key, id);
     }
   }
   const id = itemIds.get(name.toLowerCase());
@@ -81,6 +81,13 @@ function pactsCharacter(t, at = [1666, 3136, 0], areas = null) {
   return { player, connection, messages };
 }
 
+/** A league character of the given type: the Demonic Pacts login, its league type switched. */
+function leagueCharacter(t, type) {
+  const f = pactsCharacter(t, undefined, Array.from({ length: 30 }, (_, index) => index));
+  f.player.setAttribute("league:type", type);
+  return f;
+}
+
 const PROGRESS = "league:task-progress";
 const KILLS = "league:task-kills";
 const catalog = require("../plugins/modes/data/league-tasks.json");
@@ -91,10 +98,14 @@ function itemNamed(name) {
   }
   return item(name);
 }
-const overlay = require("../plugins/modes/data/league-task-triggers.json")["6"];
-/** The catalog's tasks with the trigger the league really uses (the overlay replaces a derived one). */
-const tasks = require("../plugins/modes/data/league-tasks.json").leagues["6"].tasks.map((task) => (overlay[task.id] ? { ...task, trigger: overlay[task.id] } : task));
-const plain = (trigger, extra = []) => Object.keys(trigger).every((key) => ["kind", "count", ...extra].includes(key));
+const LEAGUES = [{ type: 6, name: "Demonic Pacts" }, { type: 2, name: "Trailblazer 2020" }, { type: 4, name: "Trailblazer Reloaded" }, { type: 5, name: "Raging Echoes" }];
+/** A league's catalog tasks with the trigger the league really uses (the overlay replaces a derived one). */
+const tasksOf = (type) => {
+  const overlay = require("../plugins/modes/data/league-task-triggers.json")[String(type)];
+  return require("../plugins/modes/data/league-tasks.json").leagues[String(type)].tasks.map((task) => (overlay[task.id] ? { ...task, trigger: overlay[task.id] } : task));
+};
+// A trigger with nothing but its names and a count; an `area` or `place` is a condition the harness meets by standing there.
+const plain = (trigger, extra = []) => Object.keys(trigger).every((key) => ["kind", "count", "area", "place", ...extra].includes(key));
 
 function completed(f) {
   const query = { player: f.player, ids: [] };
@@ -103,13 +114,14 @@ function completed(f) {
 }
 
 function npcId(name) {
-  return core.CacheDefinitions.getNpcId(name) ?? [...Array(20000).keys()].find((each) => core.CacheDefinitions.getNpc(each)?.name === name);
+  // The cache capitalises as it likes ("Spitting Wyvern"); the tasks match by lower case.
+  return core.CacheDefinitions.getNpcId(name) ?? [...Array(20000).keys()].find((each) => core.CacheDefinitions.getNpc(each)?.name?.toLowerCase() === name.toLowerCase());
 }
 
 function killNpc(f, name) {
   const { NPC } = require("../dist/game/entity/impl/npc/NPC");
   const { NPCDeathTask } = require("../dist/game/task/impl/NPCDeathTask");
-  const id = npcId(name);
+  const id = typeof name === "number" ? name : npcId(name);
   assert.ok(id !== undefined && id !== null, `no NPC ${name}`);
   const at = f.player.getLocation();
   const npc = new NPC(id, new core.Location(at.getX() + 1, at.getY(), at.getZ()));
@@ -149,27 +161,210 @@ const DRIVERS = {
   },
 };
 
-for (const [kind, driver] of Object.entries(DRIVERS)) {
-  test(`harness: every plain ${kind} task of Demonic Pacts completes on its own deed`, (t) => {
+/** A spell object by the name a trigger gives ("Earth Blast", "claws of guthix"), from the spell registries. */
+function spellNamed(name) {
+  const wanted = name.toLowerCase().replace(/[_ ]/g, "");
+  const alias = { lowlevelalchemy: "lowalchemy", highlevelalchemy: "highalchemy" }[wanted] ?? wanted;
+  for (const registry of [core.CombatSpells, core.EffectSpells]) {
+    for (const key of Object.getOwnPropertyNames(registry ?? {})) {
+      const value = registry[key];
+      if (value && typeof value === "object" && typeof value.spellId === "function" && key.toLowerCase().replace(/_/g, "") === alias) return value;
+    }
+  }
+  return null;
+}
+
+/** A tile in the middle of a named place's largest box. */
+function insidePlace(place) {
+  const rects = catalog.places[place].rects;
+  const [minX, minY, maxX, maxY] = rects.reduce((best, each) => ((each[2] - each[0] + 1) * (each[3] - each[1] + 1) > (best[2] - best[0] + 1) * (best[3] - best[1] + 1) ? each : best));
+  return [Math.floor((minX + maxX) / 2), Math.floor((minY + maxY) / 2), catalog.places[place].z ?? 0];
+}
+
+Object.assign(DRIVERS, {
+  eat: {
+    eligible: (trigger) => plain(trigger, ["items"]),
+    names: (trigger) => trigger.items,
+    // The real click, as equip does: the task completes only if the item's own Eat handler reports it.
+    click: true,
+    drive: (f, trigger, i) => clickItem(f, itemNamed(trigger.items[i]), "Eat", 1),
+  },
+  drink: {
+    eligible: (trigger) => plain(trigger, ["items"]),
+    names: (trigger) => trigger.items,
+    click: true,
+    drive: (f, trigger, i) => clickItem(f, itemNamed(trigger.items[i]), "Drink", 1),
+  },
+  cast: {
+    eligible: (trigger) => plain(trigger, ["spells", "outside"]) && trigger.spells.every((name) => spellNamed(name) !== null),
+    // A cast task the harness cannot drive (a spell with no registry object: counted elsewhere, `magic:lunar-cast`).
+    explain: (trigger) => plain(trigger, ["spells", "outside"]) && !trigger.spells.every((name) => spellNamed(name) !== null) ? `no spell object for ${JSON.stringify(trigger.spells)}` : null,
+    names: (trigger) => trigger.spells,
+    drive: (f, trigger, i) => {
+      const spell = spellNamed(trigger.spells[i]);
+      PM.emitCustomEvent("magic:cast-committed", { player: f.player, spell, context: { spell, tick: 0, data: new Map() }, runesSaved: 0 });
+    },
+  },
+  experience: {
+    preset: false,
+    eligible: (trigger) => plain(trigger, ["skills", "amount"]),
+    drive: (f, trigger) => {
+      const manager = f.player.getSkillManager();
+      const names = trigger.skills.slice(0, Number(trigger.count) || 1);
+      names.forEach((name, index) => manager.setExperiences(core.Skill[name], index === names.length - 1 ? trigger.amount - 1 : trigger.amount, false));
+      manager.addExperiences(core.Skill[names[names.length - 1]], 10);
+    },
+  },
+  enter: {
+    preset: false,
+    // The Farming and Woodcutting Guilds put a player who did not come through the door back where they were, so a move
+    // into them proves nothing (their doors are farming-guild-door.test.cjs and league-task-deeds').
+    eligible: (trigger) => plain(trigger, ["place"]) && catalog.places[trigger.place]?.rects?.length > 0 && !["farming-guild", "woodcutting-guild"].includes(trigger.place),
+    drive: (f, trigger) => {
+      // A guild's door asks its level.
+      const manager = f.player.getSkillManager();
+      for (const skill of Object.values(core.Skill).filter((each) => each instanceof core.Skill)) { manager.setMaxLevel(skill, 99); manager.setCurrentLevel(skill, 99); }
+      f.player.moveTo(new core.Location(...insidePlace(trigger.place)));
+      f.player.needsPlacement = false;
+      PM.emitPlayerProcess({ player: f.player });
+    },
+  },
+});
+
+/** Where a league area (its id) is: a tile found by asking the areas plugin across the map, once. */
+let areaTiles = null;
+function tileInArea(area) {
+  if (!areaTiles) {
+    areaTiles = new Map();
+    for (let x = 1000; x < 4000; x += 16) {
+      for (let y = 2500; y < 4200; y += 16) {
+        const query = { x, y, league: 6, area: null };
+        PM.emitCustomEvent("league:area-at", query);
+        if (query.area !== null && !areaTiles.has(query.area)) areaTiles.set(query.area, [x, y]);
+      }
+    }
+  }
+  return areaTiles.get(area);
+}
+
+/** Stands the player where a trigger's `area` or `place` is. */
+function standFor(f, trigger) {
+  let at = null;
+  if (trigger.place !== undefined && trigger.kind !== "enter") at = insidePlace(trigger.place);
+  else if (trigger.area !== undefined) {
+    const tile = tileInArea(trigger.area);
+    assert.ok(tile, `no tile in area ${trigger.area}`);
+    at = [...tile, 0];
+  }
+  if (!at) return;
+  f.player.moveTo(new core.Location(...at));
+  f.player.needsPlacement = false;
+}
+
+const allSkills = () => Object.values(core.Skill).filter((each) => each instanceof core.Skill);
+const setLevels = (f, skills, level) => {
+  const manager = f.player.getSkillManager();
+  for (const skill of skills) { manager.setMaxLevel(skill, level); manager.setCurrentLevel(skill, level); }
+};
+const levelled = (f, skill, level) => PM.emitPlayerLevelUp({ player: f.player, skill, oldLevel: level - 1, newLevel: level });
+
+for (const kind of ["level", "any-level", "base-level", "total-level", "combat-level"]) {
+  DRIVERS[kind] = {
+    preset: false,
+    eligible: (trigger) => Object.keys(trigger).every((key) => ["kind", "count", "level", "skill", "excluding"].includes(key))
+      && (kind !== "total-level" || trigger.level <= 2277) && (kind !== "combat-level" || trigger.level <= 126),
+    drive: (f, trigger) => {
+      const { Skill } = core;
+      if (kind === "level") { setLevels(f, [Skill[trigger.skill]], trigger.level); levelled(f, Skill[trigger.skill], trigger.level); return; }
+      if (kind === "any-level") {
+        const skill = allSkills().find((each) => !(trigger.excluding ?? []).some((name) => Skill[name] === each));
+        setLevels(f, [skill], trigger.level); levelled(f, skill, trigger.level); return;
+      }
+      if (kind === "base-level") { setLevels(f, allSkills(), trigger.level); levelled(f, Skill.ATTACK, trigger.level); return; }
+      else if (kind === "total-level") setLevels(f, allSkills(), 99);
+      else setLevels(f, [Skill.ATTACK, Skill.STRENGTH, Skill.DEFENCE, Skill.HITPOINTS, Skill.PRAYER, Skill.RANGED, Skill.MAGIC], 99);
+      levelled(f, Skill.ATTACK, 99);
+    },
+  };
+}
+
+/** The items a collection-log category (or all of them) holds, for filling that many slots for real. */
+function logItems(category) {
+  const Log = require("../plugins/achievements/collectionlog/Data.CollectionLog");
+  const categories = Log.tabs().flatMap((tab) => tab.categories).filter((each) => category == null || each.name.toLowerCase() === category.toLowerCase());
+  return [...new Set(categories.flatMap((each) => each.items))];
+}
+
+DRIVERS["collection-log"] = {
+  preset: false,
+  eligible: (trigger) => plain(trigger, ["category"]) && Number(trigger.count) <= logItems(trigger.category ?? null).length,
+  explain: (trigger) => plain(trigger, ["category"]) && Number(trigger.count) > logItems(trigger.category ?? null).length ? `wants ${trigger.count} slots, the category holds ${logItems(trigger.category ?? null).length}` : null,
+  drive: (f, trigger) => {
+    for (const itemId of logItems(trigger.category ?? null).slice(0, Number(trigger.count))) {
+      PM.emitCustomEvent("collection-log:obtain", { player: f.player, itemId, amount: 1, silent: true });
+    }
+  },
+};
+
+/** `league type/task id`: tasks of a driven kind the harness cannot drive, with why. Any other undrivable one fails. */
+const UNDRIVABLE = new Map([
+  // Counted through `magic:lunar-cast`, for which the harness has no driver.
+  ...[2, 4, 5, 6].map((type) => [`${type}/cast-spellbook-swap`, "no spell object: counted through magic:lunar-cast"]),
+  // The catalog gives "Gain N unique items" the distinct-slot trigger of "Fill N slots"; the Beginner category holds 16 items.
+  ...[2, 4, 5].map((type) => [`${type}/gain-35-unique-items-from-beginner-clues`, "wants 35 slots, the Beginner Treasure Trails category holds 16 (the trigger belongs in generate-league-tasks.ts)"]),
+]);
+/**
+ * `league type/task id:item name` for the eat and drink tasks the real click does not complete: no handler reports
+ * the deed (content gaps on main). Any other failing click fails the test, and a listed one that now completes fails.
+ */
+const CLICK_GAPS = new Set([
+  // Nothing handles Drink on a Poison chalice (no message, the item stays).
+  ...[4, 5, 6].map((type) => `${type}/drink-a-poison-chalice:Poison chalice`),
+  // drinkGrog (Giants' Foundry rewards) sends its message but emits neither potions:drunk nor food:eaten.
+  "6/drink-kovac-s-grog:Kovac's grog",
+]);
+
+for (const league of LEAGUES) for (const [kind, driver] of Object.entries(DRIVERS)) {
+  test(`harness: every plain ${kind} task of ${league.name} completes on its own deed`, async (t) => {
+    const tasks = tasksOf(league.type);
     const failures = [];
+    const gapped = new Set();
+    const undrivable = new Set();
     let driven = 0;
     for (const task of tasks) {
       const trigger = task.trigger;
-      if (trigger?.kind !== kind || !driver.eligible(trigger)) continue;
+      if (trigger?.kind !== kind) continue;
+      if (!driver.eligible(trigger)) {
+        const why = driver.explain?.(trigger);
+        if (why) {
+          const key = `${league.type}/${task.id}`;
+          if (UNDRIVABLE.has(key)) undrivable.add(key); else failures.push(`${task.id}: not driven (${why}); list it in UNDRIVABLE with the reason`);
+        }
+        continue;
+      }
       const need = Number(trigger.count) || 1;
-      for (let i = 0; i < driver.names(trigger).length; i++) {
-        const f = pactsCharacter(t, undefined, Object.values(catalog.areas).filter(Number.isInteger));
+      const names = driver.names ?? (() => [0]);
+      for (let i = 0; i < names(trigger).length; i++) {
+        const f = leagueCharacter(t, league.type);
         try {
-          f.player.setAttribute(kind === "kill" ? KILLS : PROGRESS, need > 1 ? { [task.id]: need - 1 } : {});
+          if (driver.preset !== false) f.player.setAttribute(kind === "kill" ? KILLS : PROGRESS, need > 1 ? { [task.id]: need - 1 } : {});
           if (completed(f).includes(task.id)) { failures.push(`${task.id}[${i}]: done before its deed`); continue; }
-          driver.drive(f, trigger, i);
+          standFor(f, trigger);
+          await driver.drive(f, trigger, i);
           driven++;
-          if (!completed(f).includes(task.id)) failures.push(`${task.id}[${i}]: ${trigger.kind} ${JSON.stringify(driver.names(trigger)[i])} x${need} did not complete`);
+          const at = f.player.getLocation();
+          const done = completed(f).includes(task.id);
+          const gap = `${league.type}/${task.id}:${trigger.items?.[i]}`;
+          if (CLICK_GAPS.has(gap)) { gapped.add(gap); if (done) failures.push(`${gap}: in CLICK_GAPS but the click now completes it`); continue; }
+          if (!done) failures.push(`${task.id}[${i}]: ${trigger.kind} ${JSON.stringify(trigger.items ?? trigger.npcs ?? trigger.prayers ?? trigger.place ?? trigger.skills ?? trigger.spells)} x${need} did not complete, player at ${at.getX()},${at.getY()},${at.getZ()}${driver.click ? ` (add ${JSON.stringify(gap)} to CLICK_GAPS if the item's handler does not report it)` : ""}`);
         } catch (error) {
           failures.push(`${task.id}[${i}]: ${error.message}`);
         }
       }
     }
+    t.diagnostic(`${league.name} ${kind}: ${driven} names driven over ${tasks.filter((task) => task.trigger?.kind === kind).length} tasks of the kind`);
+    for (const key of UNDRIVABLE.keys()) if (key.startsWith(`${league.type}/`) && !undrivable.has(key) && tasks.some((task) => `${league.type}/${task.id}` === key && task.trigger?.kind === kind)) failures.push(`${key}: in UNDRIVABLE but now drivable`);
+    for (const key of CLICK_GAPS) if (kind in { eat: 1, drink: 1 } && key.startsWith(`${league.type}/`) && tasks.some((task) => key.startsWith(`${league.type}/${task.id}:`) && task.trigger?.kind === kind) && !gapped.has(key)) failures.push(`${key}: in CLICK_GAPS but no longer driven`);
     assert.ok(driven > 0, `no ${kind} task driven`);
     assert.deepEqual(failures, [], `${driven} ${kind} tasks driven`);
   });
@@ -183,6 +378,14 @@ async function ticks(f, count = 10) {
   }
 }
 
+/** The real inventory click on `id` with `option` (a Wear, Eat or Drink), then the packets and a few ticks. */
+async function clickItem(f, id, option, optionIndex) {
+  f.player.getInventory().add(new core.Item(id, 1), true);
+  await f.connection.dispatch([{ type: "inventory_action", slot: f.player.getInventory().getSlotForItemId(id), itemId: id, widgetId: 149 << 16, option, optionIndex }]);
+  f.connection.processTurnPackets();
+  await ticks(f, 4);
+}
+
 async function wearByClick(f, id) {
   await f.connection.dispatch([{ type: "inventory_action", slot: f.player.getInventory().getSlotForItemId(id), itemId: id, widgetId: 149 << 16, option: "Wear", optionIndex: 2 }]);
   f.connection.processTurnPackets();
@@ -194,6 +397,8 @@ async function wearByClick(f, id) {
  * equipment instead (the task's names must still match what the equipment holds). Any other task needing it fails,
  * and a task listed here that no longer needs it fails, so the list cannot go stale.
  */
+/** A league's own items are keyed with its type but Demonic Pacts' (the first league) with none. */
+const fallbackKey = (league, task, named) => `${league.type === 6 ? "" : `${league.type}/`}${task.id}:${named}`;
 const NEEDS_FALLBACK = new Set([
   // `task id:item name` (a chompy hat by its id): only these items fall back, so a broken wear click on any other
   // item of the same task still fails. Probably quest, kill-count or id gated; the reasons are not checked one by one.
@@ -218,9 +423,72 @@ const NEEDS_FALLBACK = new Set([
   "equip-a-dragon-archer-chompy-hat:2993",
   "equip-a-heavy-ballista:Heavy ballista",
   "equip-a-neitiznot-faceguard:Neitiznot faceguard",
+  "equip-a-dragon-chainbody-in-the-kharidian-desert:Dragon chainbody",
+  "4/equip-a-marksman-chompy-hat:2983",
+  "4/equip-a-dragon-scimitar:Dragon scimitar",
+  "4/equip-a-spottier-cape:Spottier cape",
+  "4/equip-an-ogre-forester-chompy-hat:2986",
+  "4/equip-a-helm-of-neitiznot:Helm of Neitiznot",
+  "4/equip-a-dragon-weapon:Dragon mace",
+  "4/equip-a-dragon-weapon:Dragon scimitar",
+  "4/equip-a-dragon-weapon:Dragon scimitar (or)",
+  "4/equip-a-dragon-weapon:Dragon battleaxe",
+  "4/equip-a-dragon-weapon:Dragon halberd",
+  "4/equip-an-ornament-kit-item:Dragon scimitar (or)",
+  "4/equip-an-ornament-kit-item:Heavy ballista (or)",
+  "4/equip-an-ogre-expert-chompy-hat:2990",
+  "4/equip-a-crystal-bow:Crystal bow",
+  "4/equip-a-crystal-shield:Crystal shield",
+  "4/equip-the-ancient-sceptre:Ancient sceptre",
+  "4/equip-a-dragon-archer-chompy-hat:2993",
+  "4/equip-a-heavy-ballista:Heavy ballista",
+  "4/equip-an-expert-dragon-archer-chompy-hat:2995",
+  "4/equip-a-dragon-chainbody-in-the-kharidian-desert:Dragon chainbody",
+  "4/equip-a-neitiznot-faceguard:Neitiznot faceguard",
+  "5/equip-a-dragon-scimitar:Dragon scimitar",
+  "5/equip-a-marksman-chompy-hat:2983",
+  "5/equip-a-spottier-cape:Spottier cape",
+  "5/equip-an-ogre-forester-chompy-hat:2986",
+  "5/equip-a-helm-of-neitiznot:Helm of Neitiznot",
+  "5/equip-a-dragon-weapon:Dragon mace",
+  "5/equip-a-dragon-weapon:Dragon scimitar",
+  "5/equip-a-dragon-weapon:Dragon scimitar (or)",
+  "5/equip-a-dragon-weapon:Dragon battleaxe",
+  "5/equip-a-dragon-weapon:Dragon halberd",
+  "5/equip-an-ornament-kit-item:Dragon scimitar (or)",
+  "5/equip-an-ornament-kit-item:Heavy ballista (or)",
+  "5/equip-an-ogre-expert-chompy-hat:2990",
+  "5/equip-a-crystal-bow:Crystal bow",
+  "5/equip-a-crystal-shield:Crystal shield",
+  "5/equip-the-ancient-sceptre:Ancient sceptre",
+  "5/equip-a-heavy-ballista:Heavy ballista",
+  "5/equip-a-dragon-chainbody-in-the-kharidian-desert:Dragon chainbody",
+  "5/equip-a-neitiznot-faceguard:Neitiznot faceguard",
+  "5/equip-a-crystal-tool:Crystal harpoon",
+  "2/equip-a-marksman-chompy-hat:2983",
+  "2/equip-a-dragon-scimitar:Dragon scimitar",
+  "2/equip-a-spottier-cape:Spottier cape",
+  "2/equip-an-ogre-forester-chompy-hat:2986",
+  "2/equip-a-helm-of-neitiznot:Helm of Neitiznot",
+  "2/equip-a-dragon-weapon:Dragon mace",
+  "2/equip-a-dragon-weapon:Dragon scimitar",
+  "2/equip-a-dragon-weapon:Dragon scimitar (or)",
+  "2/equip-a-dragon-weapon:Dragon battleaxe",
+  "2/equip-a-dragon-weapon:Dragon halberd",
+  "2/equip-an-ornament-kit-item:Dragon scimitar (or)",
+  "2/equip-an-ornament-kit-item:Heavy ballista (or)",
+  "2/equip-an-ogre-expert-chompy-hat:2990",
+  "2/equip-a-crystal-bow:Crystal bow",
+  "2/equip-a-crystal-shield:Crystal shield",
+  "2/equip-a-dragon-archer-chompy-hat:2993",
+  "2/equip-a-heavy-ballista:Heavy ballista",
+  "2/equip-a-dragon-chainbody-in-the-kharidian-desert:Dragon chainbody",
+  "2/equip-a-neitiznot-faceguard:Neitiznot faceguard",
+  "2/equip-an-expert-dragon-archer-chompy-hat:2995",
 ]);
 
-test("harness: every plain equip task of Demonic Pacts completes when each of its items is worn by the real wear click", async (t) => {
+for (const league of LEAGUES) test(`harness: every plain equip task of ${league.name} completes when each of its items is worn by the real wear click`, async (t) => {
+  const tasks = tasksOf(league.type);
   const failures = [];
   const fell = new Set();
   let driven = 0;
@@ -229,7 +497,7 @@ test("harness: every plain equip task of Demonic Pacts completes when each of it
     if (trigger?.kind !== "equip" || !plain(trigger, ["items", "count"]) || !trigger.items?.length) continue;
     const amount = Number(trigger.count) || 1;
     for (let i = 0; i < trigger.items.length; i++) {
-      const f = pactsCharacter(t, undefined, Object.values(catalog.areas).filter(Number.isInteger));
+      const f = leagueCharacter(t, league.type);
       try {
         const skills = f.player.getSkillManager();
         for (const skill of [core.Skill.ATTACK, core.Skill.STRENGTH, core.Skill.DEFENCE, core.Skill.RANGED, core.Skill.MAGIC, core.Skill.PRAYER, core.Skill.HITPOINTS, core.Skill.SLAYER, core.Skill.MINING, core.Skill.SMITHING, core.Skill.WOODCUTTING, core.Skill.FIREMAKING, core.Skill.CRAFTING, core.Skill.AGILITY]) {
@@ -239,9 +507,10 @@ test("harness: every plain equip task of Demonic Pacts completes when each of it
         const named = trigger.items[i];
         const id = typeof named === "number" ? named : itemNamed(named);
         f.player.getInventory().add(new core.Item(id, amount), true);
+        standFor(f, trigger);
         await wearByClick(f, id);
         if (!completed(f).includes(task.id)) {
-          fell.add(`${task.id}:${named}`);
+          fell.add(fallbackKey(league, task, named));
           f.player.getInventory().resetItems();
           f.player.getEquipment().setItem(core.Equipment.WEAPON_SLOT, new core.Item(id, amount));
           PM.emitCustomEvent("equipment:changed", { player: f.player });
@@ -254,7 +523,8 @@ test("harness: every plain equip task of Demonic Pacts completes when each of it
     }
   }
   for (const id of fell) if (!NEEDS_FALLBACK.has(id)) failures.push(`${id}: the wear click did not complete it (not in NEEDS_FALLBACK)`);
-  for (const id of NEEDS_FALLBACK) if (!fell.has(id)) failures.push(`${id}: in NEEDS_FALLBACK but the wear click now completes it`);
+  const mine = [...NEEDS_FALLBACK].filter((key) => (league.type === 6 ? !/^\d+\//.test(key) : key.startsWith(`${league.type}/`)));
+  for (const id of mine) if (!fell.has(id)) failures.push(`${id}: in NEEDS_FALLBACK but the wear click now completes it`);
   assert.ok(driven > 0, failures.slice(0, 3).join(" / "));
   assert.deepEqual(failures, [], `${driven} equip tasks driven`);
 });

@@ -205,15 +205,9 @@ function shouldUseSpecNow(player, target, state, profile, special, weaponId) {
 }
 
 function equipWeaponFromInventory(player, state, slot, weaponId) {
-  if (slot < 0 || weaponId <= 0) {
-    return false;
-  }
-  PvpEffects.equip(player, weaponId, slot);
-  const switched = getWeaponId(player) === weaponId;
-  if (switched) {
-    invalidatePvpCombatSnapshot(state);
-  }
-  return switched;
+  if (slot < 0 || weaponId <= 0 || !PvpEffects.equip(player, weaponId, slot)) return false;
+  invalidatePvpCombatSnapshot(state);
+  return true;
 }
 
 function equipAmmoFromInventory(player, state, ammoId, snapshot = null) {
@@ -227,12 +221,9 @@ function equipAmmoFromInventory(player, state, ammoId, snapshot = null) {
   if (slot < 0) {
     return false;
   }
-  PvpEffects.equip(player, ammoId, slot);
-  const equipped = getAmmoId(player) === ammoId;
-  if (equipped) {
-    invalidatePvpCombatSnapshot(state);
-  }
-  return equipped;
+  if (!PvpEffects.equip(player, ammoId, slot)) return false;
+  invalidatePvpCombatSnapshot(state);
+  return true;
 }
 
 function switchBackToPrimaryWeapon(player, state, snapshot = null) {
@@ -304,31 +295,35 @@ function maybeSwitchBackToPrimaryWeapon(context) {
   return switched;
 }
 
-function tryActivateSpecial(player, target) {
+// Equipment clicks are processed after the script turn. Keep the decision until the
+// client sees the weapon, without rolling again or letting a style switch replace it.
+function queueSpecSwitch(context, candidate, snapshot) {
+  const { player, state, target, nowMs } = context;
+  if (!equipWeaponFromInventory(player, state, candidate.slot, candidate.weaponId)) return false;
+  const ammoId = candidate.special.style === "ranged" ? state.pvp.generatedSpecAmmoId : 0;
+  if (ammoId > 0) equipAmmoFromInventory(player, state, ammoId, snapshot);
+  state.pvp.pendingSpec = { weaponId: candidate.weaponId, ammoId, target, until: nowMs + 3 * data().tickMs };
+  return true;
+}
+
+function activateSpecial(context, special) {
+  const { player, target, state, nowMs, scheduleSpecReview } = context;
   const S = server();
-  const special = S.read.special(player);
-  if (!canSpecTarget(player, target, special)) {
-    return false;
+  if (!canSpecTarget(player, target, special) || !S.queries.canAttack(player, target)) return false;
+  if (!S.read.specialActive(player)) {
+    equipStyleGear(player, special.style);
+    if (S.read.autocastSpell(player) != null) S.read.client(player).write.autocastOff();
+    PvpEffects.specialAttack(player);
   }
-  if (S.read.specialActive(player)) {
-    return true;
-  }
-  equipStyleGear(player, special.style);
-  S.read.client(player).sendAutocastOff();
-  const before = S.read.specialActive(player);
-  const beforePercentage = S.read.specialEnergy(player);
-  PvpEffects.specialAttack(player);
-  const afterActivated = S.read.specialActive(player);
-  const afterPercentage = S.read.specialEnergy(player);
-  return (
-    before !== afterActivated ||
-    afterActivated === true ||
-    afterPercentage < beforePercentage
-  );
+  // Equipping clears the previous attack. The special and Attack clicks queue in order.
+  PvpEffects.attack(player, target);
+  markSpecUsed(state.pvp, nowMs);
+  scheduleSpecReview?.(state, nowMs);
+  return true;
 }
 
 function maybeUseOneTickAttack(context, profile) {
-  const { player, state, target, nowMs, scheduleSpecReview } = context ?? {};
+  const { player, state, target, nowMs } = context ?? {};
   const pvp = state?.pvp;
   if (!player || !pvp || !target || !isVeteranOrEliteProfile(profile)) {
     return false;
@@ -371,18 +366,11 @@ function maybeUseOneTickAttack(context, profile) {
     isWithinMeleeRange(player, target) &&
     Math.random() <= Math.max(0.05, gmaulChance)
   ) {
-    if (
-      gmaulCandidate.slot >= 0 &&
-      !equipWeaponFromInventory(player, state, gmaulCandidate.slot, gmaulCandidate.weaponId)
-    ) {
-      return false;
-    }
-    if (tryActivateSpecial(player, target)) {
-      pvp.lastOneTickAt = nowMs;
-      markSpecUsed(pvp, nowMs);
-      scheduleSpecReview?.(state, nowMs);
-      return true;
-    }
+    const queued = gmaulCandidate.slot >= 0
+      ? queueSpecSwitch(context, gmaulCandidate, combatSnapshot)
+      : activateSpecial(context, gmaulCandidate.special);
+    if (queued) pvp.lastOneTickAt = nowMs;
+    return queued;
   }
 
   const inventorySpec = resolveInventorySpecWeapon(player, state, combatSnapshot);
@@ -402,20 +390,9 @@ function maybeUseOneTickAttack(context, profile) {
     return false;
   }
 
-  if (!equipWeaponFromInventory(player, state, inventorySpec.slot, inventorySpec.weaponId)) {
-    return false;
-  }
-  const specAmmoId = Number(pvp.generatedSpecAmmoId ?? -1);
-  if (specAmmoId > 0) {
-    equipAmmoFromInventory(player, state, specAmmoId, combatSnapshot);
-  }
-  if (tryActivateSpecial(player, target)) {
-    pvp.lastOneTickAt = nowMs;
-    markSpecUsed(pvp, nowMs);
-    scheduleSpecReview?.(state, nowMs);
-    return true;
-  }
-  return false;
+  if (!queueSpecSwitch(context, inventorySpec, combatSnapshot)) return false;
+  pvp.lastOneTickAt = nowMs;
+  return true;
 }
 
 function maybeUseSpecialAttack(context) {
@@ -427,6 +404,14 @@ function maybeUseSpecialAttack(context) {
 
   // Recheck queued specials even while the review timer is cooling down.
   const S = server();
+  const pending = pvp.pendingSpec;
+  if (pending) {
+    pvp.pendingSpec = null;
+    if (pending.target === target && nowMs <= pending.until &&
+        getWeaponId(player) === pending.weaponId &&
+        (!(pending.ammoId > 0) || getAmmoId(player) === pending.ammoId) &&
+        activateSpecial(context, S.read.special(player))) return true;
+  }
   if (!canSpecTarget(player, target, S.read.special(player)) &&
       S.read.specialActive(player)) {
     S.read.client(player).sendSpecialAttack();
@@ -466,12 +451,7 @@ function maybeUseSpecialAttack(context) {
   const currentSpecial = S.read.special(player) ?? getSpecialForWeaponId(currentWeaponId);
 
   if (shouldUseSpecNow(player, target, state, profile, currentSpecial, currentWeaponId)) {
-    const activated = tryActivateSpecial(player, target);
-    if (activated) {
-      markSpecUsed(pvp, nowMs);
-      scheduleSpecReview?.(state, nowMs);
-      return true;
-    }
+    if (activateSpecial(context, currentSpecial)) return true;
   }
 
   const combatSnapshot = getPvpCombatSnapshot(player, state, nowMs);
@@ -485,18 +465,7 @@ function maybeUseSpecialAttack(context) {
     (finisher || Math.random() <= switchChance) &&
     shouldUseSpecNow(player, target, state, profile, inventorySpec.special, inventorySpec.weaponId)
   ) {
-    if (equipWeaponFromInventory(player, state, inventorySpec.slot, inventorySpec.weaponId)) {
-      const specAmmoId = Number(pvp.generatedSpecAmmoId ?? -1);
-      if (specAmmoId > 0) {
-        equipAmmoFromInventory(player, state, specAmmoId, combatSnapshot);
-      }
-      const activated = tryActivateSpecial(player, target);
-      if (activated) {
-        markSpecUsed(pvp, nowMs);
-      }
-      scheduleSpecReview?.(state, nowMs);
-      return true;
-    }
+    return queueSpecSwitch(context, inventorySpec, combatSnapshot);
   }
 
   if (
@@ -505,7 +474,10 @@ function maybeUseSpecialAttack(context) {
     currentSpecial &&
     !S.read.specialActive(player)
   ) {
-    switchBackToPrimaryWeapon(player, state, combatSnapshot);
+    if (switchBackToPrimaryWeapon(player, state, combatSnapshot)) {
+      scheduleSpecReview?.(state, nowMs);
+      return true;
+    }
   }
 
   scheduleSpecReview?.(state, nowMs);

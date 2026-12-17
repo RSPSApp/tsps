@@ -5,6 +5,7 @@ const PvpEffects = require("./PvpEffects.BotScripts");
 const { usesSmiteOnlyPrayers } = require("./WildernessHotspotRegistry.BotScripts");
 const { randomInRange, server, data, lazy } = require("./Game.BotScripts");
 const {
+  classifyWeaponInterface,
   getPvpCombatSnapshot,
   getWeaponId,
   resolveCurrentCombatType,
@@ -110,17 +111,6 @@ function normalizeCombatType(combatType) {
   return STYLES.has(combatType) ? combatType : null;
 }
 
-function readTargetCombatSignature(target) {
-  const S = server();
-  return {
-    weaponId: getWeaponId(target),
-    weaponInterface: S.read.weaponInterface(target),
-    castSpellId: S.read.casting(target),
-    autocastSpellId: null, // an opponent's autocast setting is not on screen; its casts are (castSpellId)
-    specialActive: S.read.specialActive(target),
-  };
-}
-
 function clearApproachForTarget(player, target) {
   if (!player || !target) {
     return;
@@ -151,34 +141,8 @@ class PvpCombatExecutionNode {
       return null;
     }
 
-    const targetSignature = readTargetCombatSignature(target);
-    let actualTargetCombatType = null;
-    if (
-      pvp.cachedPrayerTargetUsername === targetUsername &&
-      pvp.cachedActualPrayerTargetWeaponId === targetSignature.weaponId &&
-      pvp.cachedActualPrayerTargetWeaponInterface === targetSignature.weaponInterface &&
-      pvp.cachedActualPrayerTargetCastSpellId === targetSignature.castSpellId &&
-      pvp.cachedActualPrayerTargetAutocastSpellId === targetSignature.autocastSpellId &&
-      pvp.cachedActualPrayerTargetSpecialActive === targetSignature.specialActive
-    ) {
-      actualTargetCombatType = normalizeCombatType(
-        pvp.cachedActualPrayerTargetCombatType
-      );
-    } else {
-      actualTargetCombatType = normalizeCombatType(
-        resolveCurrentCombatType(
-          target,
-          targetSignature.weaponInterface,
-          targetSignature.weaponId
-        )
-      );
-      pvp.cachedActualPrayerTargetCombatType = actualTargetCombatType;
-      pvp.cachedActualPrayerTargetWeaponId = targetSignature.weaponId;
-      pvp.cachedActualPrayerTargetWeaponInterface = targetSignature.weaponInterface;
-      pvp.cachedActualPrayerTargetCastSpellId = targetSignature.castSpellId;
-      pvp.cachedActualPrayerTargetAutocastSpellId = targetSignature.autocastSpellId;
-      pvp.cachedActualPrayerTargetSpecialActive = targetSignature.specialActive;
-    }
+    // Only the worn weapon is visible. Reading another player's casting state halts the entire turn.
+    const actualTargetCombatType = classifyWeaponInterface(server().read.weaponInterface(target));
     const reactionTicks = profile?.targetStyleReactionTicks ?? null;
     const reactionMinMs = Math.max(
       0,
@@ -190,12 +154,6 @@ class PvpCombatExecutionNode {
     );
 
     if (pvp.cachedPrayerTargetUsername !== targetUsername) {
-      pvp.cachedActualPrayerTargetCombatType = actualTargetCombatType;
-      pvp.cachedActualPrayerTargetWeaponId = targetSignature.weaponId;
-      pvp.cachedActualPrayerTargetWeaponInterface = targetSignature.weaponInterface;
-      pvp.cachedActualPrayerTargetCastSpellId = targetSignature.castSpellId;
-      pvp.cachedActualPrayerTargetAutocastSpellId = targetSignature.autocastSpellId;
-      pvp.cachedActualPrayerTargetSpecialActive = targetSignature.specialActive;
       pvp.observedPrayerTargetCombatType = actualTargetCombatType;
       pvp.pendingPrayerTargetCombatType = null;
       pvp.pendingPrayerTargetCombatTypeAt = 0;
@@ -532,7 +490,7 @@ class PvpCombatExecutionNode {
         this.reviewPrayers(player, state, target, nowMs, profile)
       );
     }
-    server().queries.measure("bot.pvp.combat_execution.spec", () =>
+    const specHandled = server().queries.measure("bot.pvp.combat_execution.spec", () =>
       this.maybeUseSpecialAttack?.({
         player,
         state,
@@ -542,6 +500,10 @@ class PvpCombatExecutionNode {
         scheduleSpecReview: this.scheduleSpecReview,
       })
     );
+    if (specHandled) {
+      this.setPhase?.(state, this.pvpPhase?.COMBAT ?? "combat");
+      return "running";
+    }
     const pressureResult = server().queries.measure(
       "bot.pvp.combat_execution.pressure_script",
       () =>

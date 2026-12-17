@@ -130,6 +130,18 @@ test('a ruby harvest boost adds to drained Attack, up to base + boost, like a po
   }
 });
 
+// rsprox captures (local 1002659 ticks 324-332, and the index): gone a tick after the catch, back 7 ticks later.
+for(const jar of [false,true]){
+  test('a butterfly caught '+(jar?'in a jar':'and released')+' is back 8 ticks after the catch',t=>{
+    const f=fixture(t,I.INSECT_NET,jar);f.catchNpc();
+    const step=()=>{ticks(1);C.processHidden();};
+    step();assert.equal(f.npc.isVisible(),false);
+    for(let i=0;i<6;i++)step();
+    assert.equal(f.npc.isVisible(),false);
+    step();assert.equal(f.npc.isVisible(),true);
+  });
+}
+
 // Leagues' "Catch a Lucky Impling bare-handed": the caught event says which impling and whether a net was used.
 for(const [net,expected] of [[null,true],[I.INSECT_NET,false]]){
   test('a lucky impling caught '+(expected?'bare-handed':'with a net')+' says so',t=>{

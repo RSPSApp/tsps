@@ -137,6 +137,21 @@ function refundBiggerAndBadderLater({ player }) {
   Common.later(player, 1, () => refundBiggerAndBadder({ player }));
 }
 
+/** `tormented-synapse:instant` { player, instant }: Raging Echoes' Inspect converts a synapse to emberlight, a scorching bow or a purging staff. */
+function synapseInstant(request) {
+  if (passive(request.player, "synapseInstant")) request.instant = true;
+}
+
+/** `zulrah:damage-cap` { player, uncapped }: Raging Echoes and Demonic Pacts have no cap on a hit on Zulrah. */
+function zulrahDamageCap(request) {
+  if (passive(request.player, "zulrahUncapped")) request.uncapped = true;
+}
+
+/** `wilderness-boss:gate` { player, open }: Demonic Pacts' Wilderness bosses need no medium Wilderness Diary. */
+function wildernessBossGate(request) {
+  if (passive(request.player, "wildernessBossesOpen")) request.open = true;
+}
+
 module.exports = function attach(api) {
   api.persistAttribute(REFUNDED_ATTRIBUTE, false);
   // Login runs before Slayer restores its saved unlocks, so ask a tick later; the relic unlock is immediate.
@@ -152,6 +167,9 @@ module.exports = function attach(api) {
   api.onCustomEvent("slayer:task-reward", slayerTaskReward);
   api.onCustomEvent("slayer:superior-spawn", superiorSpawn);
   api.onCustomEvent("treasure-trails:scroll-boxes", scrollBoxes);
+  api.onCustomEvent("tormented-synapse:instant", synapseInstant);
+  api.onCustomEvent("zulrah:damage-cap", zulrahDamageCap);
+  api.onCustomEvent("wilderness-boss:gate", wildernessBossGate);
 };
 
 module.exports.passive = passive;

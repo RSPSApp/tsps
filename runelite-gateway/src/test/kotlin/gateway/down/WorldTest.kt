@@ -20,6 +20,7 @@ import net.rsprot.protocol.game.outgoing.misc.client.HideObjOps
 import net.rsprot.protocol.game.outgoing.misc.client.HintArrow
 import net.rsprot.protocol.game.outgoing.misc.client.UrlOpen
 import net.rsprot.protocol.game.outgoing.codec.misc.client.UrlOpenEncoder
+import net.rsprot.protocol.game.outgoing.sound.MidiJingle
 import net.rsprot.protocol.game.outgoing.sound.SynthSound
 import net.rsprot.protocol.game.outgoing.specific.ProjAnimSpecificV5
 import net.rsprot.protocol.game.outgoing.misc.client.SetInteractionMode
@@ -379,6 +380,16 @@ class WorldTest {
     }
 
     /** A tsps packet with [payload]'s bytes, as TspsCodec.split would hand it over. */
+    @Test
+    fun `a jingle keeps its length`() {
+        // ClientProtocol encodePlayJingle: id, then the 24-bit length written high, low, middle.
+        // The Colosseum's victory jingle: 305 at 4,671 ms (0x00123F).
+        world.handle(packet(TspsServerPacket.PLAY_JINGLE, TspsWriter().u16(305).u8(0x00).u8(0x3F).u8(0x12)))
+        val jingle = sent.single() as MidiJingle
+        assertEquals(305, jingle.id)
+        assertEquals(4671, jingle.lengthInMillis)
+    }
+
     private fun packet(opcode: Int, payload: TspsWriter) = TspsPacket(opcode, payload.body())
 
     private companion object {

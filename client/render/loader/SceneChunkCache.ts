@@ -1,8 +1,7 @@
 import type { SceneFragment } from "../buffer/SceneBuffer";
 
 type Chunk = {
-    /** Every input the chunk's packing read. Squares stored by older builds have a string, which never matches. */
-    signature: Float64Array | string;
+    signature: string;
     fragment: SceneFragment;
     vertexByteOffset: number;
     vertexOffset: number;
@@ -77,18 +76,6 @@ export class SceneChunkCache {
         }
     }
 
-    /** Whether a square of this many bytes could be stored at all. */
-    fits(bytes: number): boolean {
-        return bytes <= this.maxBytes;
-    }
-
-    /** Drops a square's chunks, as storing chunks too big to keep does. */
-    forget(squareId: number): void {
-        const previous = this.squares.get(squareId);
-        if (previous) this.bytes -= SceneChunkCache.size(previous);
-        this.squares.delete(squareId);
-    }
-
     clear(): void {
         this.squares.clear();
         this.bytes = 0;
@@ -100,7 +87,7 @@ export class SceneChunkCache {
         for (const chunk of chunks.values()) {
             buffers.add(chunk.fragment.vertexBytes.buffer);
             buffers.add(chunk.fragment.indices.buffer);
-            size += typeof chunk.signature === "string" ? chunk.signature.length * 2 : chunk.signature.byteLength;
+            size += chunk.signature.length * 2;
         }
         for (const buffer of buffers) size += buffer.byteLength;
         return size;

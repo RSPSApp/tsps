@@ -25,7 +25,6 @@
 ## Bracelet of ethereum
 - **Charging:** use revenant ether on it, up to 16,000. Charging and "Check" send "The bracelet has 100 (<col=007f00>0.6%</col>) charges, it will not absorb ether from defeated revenants." (captured).
 - **Toggle-absorption:** "Your bracelet will now automatically absorb ether from defeated revenants." / "…will no longer…" (captured). It's saved per player. With it on, a defeated revenant's ether goes into the worn bracelet; otherwise it drops.
-- **Worn options:** both the charged and the uncharged bracelet offer "Check" and "Toggle absorption" (no hyphen) in the equipment tab (cache params 451-452); they do what the inventory's Check and Toggle-absorption do.
 - **While worn charged:**
   - each revenant attack keeps 25% of its damage and costs a charge (Wiki: −75%; the rounding down is ours);
   - revenants don't start fights with the wearer (tolerant), but fight back.
@@ -87,6 +86,7 @@
 - **Ghosts:** five uninteractable ghosts (NPC 10474, no name or options), at the middle of where each was seen wandering in the captures. Their wander radius matches the observed spread (3–12 tiles). The Wiki only says "numerous ghosts", so these positions and the count are approximate.
 
 ## Follow-ups
+- singles-plus combat;
 - the Forinthry surge skull icon, and passing the surge on by killing a surged player;
 - the revenant weapons' ether charges;
 - the drop delay: OSRS shows the loot 5 ticks after the death animation, and our NPC death task uses 2.

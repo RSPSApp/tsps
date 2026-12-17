@@ -21,11 +21,7 @@
  * a player who logs in inside is put on 3184,3945 (Wiki: "brought outside the area entrance") with no message.
  * "diary:is-complete" means the tier is completed; the Wiki's footnotes say "claimed".
  *
- * Peek (Wiki, Gate (Resource Area) 15338806 and its transcript 15428605; no capture): from outside a box says
- * how many adventurers are inside, from inside a chat message replaces it. The Wiki has the box only for an
- * empty area.
- *
- * Not done: preset coins (the fee is paid by id, as at the Al Kharid gate).
+ * Not done: Peek (op 2), and preset coins (the fee is paid by id, as at the Al Kharid gate).
  *
  * The swing is only what the client is shown, as at the Al Kharid gate: the server keeps the gate's clipping,
  * so nobody follows a paying player through, and the player is walked across by the agility runner.
@@ -47,7 +43,6 @@ const CLOSE_DELAY_TICKS = 2;
 const NOT_ENOUGH_COINS = "You don't have enough coins.";
 const FEES = [["elite", 0], ["hard", 3750], ["medium", 6000]];
 const FULL_FEE = 7500;
-const PEEK_FROM_INSIDE = "All you see is the barren wasteland of the Wilderness.";
 
 let api;
 let core;
@@ -79,11 +74,6 @@ function nearGate(player) {
 
 const isOutside = (player) => player.getLocation().getY() >= OUTSIDE_TILE.y;
 
-function inMainWorld(player) {
-  const area = player.getPrivateArea();
-  return !area || area.countsAsMainWorld();
-}
-
 /** The gate loc the map holds (its type and facing), or the captured one. */
 function gateObject() {
   const at = new core.Location(GATE_TILE.x, GATE_TILE.y, GATE_TILE.z);
@@ -99,7 +89,8 @@ function swing(opening) {
   const from = opening ? [closed] : [wall, leaf];
   const to = opening ? [wall, leaf] : [closed];
   core.World.forEachNetworkPlayer((viewer) => {
-    if (!inMainWorld(viewer)) return;
+    const area = viewer.getPrivateArea?.();
+    if (area && !area.countsAsMainWorld?.()) return;
     if (!viewer.getSession().isTileInScene(GATE_TILE.x, GATE_TILE.y, GATE_TILE.z)) return;
     const sender = viewer.getPacketSender();
     for (const object of from) sender.sendObjectRemoval(object);
@@ -185,30 +176,6 @@ function openGate(event) {
   return true;
 }
 
-/**
- * Ours: the lines for one and for more, as no source has them. One is "one adventurer" in the captured
- * lines of the same form (the Kalphite Queen's, rsprox 1864 tick 1163); more are digits, as at the mole hill.
- */
-function peekText(count) {
-  const seen = count === 0 ? "no adventurers" : count === 1 ? "one adventurer" : `${count} adventurers`;
-  return `You peek inside the gate and see ${seen} inside the arena.`;
-}
-
-function peekGate({ player }) {
-  if (!nearGate(player)) return true;
-  if (!isOutside(player)) {
-    player.sendMessage(PEEK_FROM_INSIDE);
-    return true;
-  }
-  let count = 0;
-  core.World.getPlayers().forEach((other) => {
-    if (other && inArea(other.getLocation()) && inMainWorld(other)) count++;
-  });
-  player.getDialogueManager().startDialogues(
-    new core.DialogueChainBuilder().add(new core.StatementDialogue(0, peekText(count))));
-  return true;
-}
-
 /** Wiki: a player who logs out inside the area is brought outside its entrance. */
 function login({ player }) {
   if (inArea(player.getLocation())) player.moveTo(new core.Location(OUTSIDE_TILE.x, OUTSIDE_TILE.y, OUTSIDE_TILE.z));
@@ -223,7 +190,6 @@ module.exports = {
     core = registry.core;
     ObstacleRunner.init(registry);
     registry.onObjectClick(GATE_ID, 1, openGate);
-    registry.onObjectClick(GATE_ID, 2, peekGate);
     registry.onPlayerLogin(login);
   },
   _test: { feeFor, inArea, nearGate },

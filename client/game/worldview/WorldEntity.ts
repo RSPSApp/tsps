@@ -112,22 +112,20 @@ export class WorldEntity {
             return;
         }
 
-        // A move that ends during this frame hands the rest of the frame to the next one; waiting
-        // for the next frame would hold the boat back for part of a frame every server tick.
-        while (this.pendingPathStepCount > 0) {
-            if (!this.interpolationInitialized) {
-                if (this.hasInterpolated) {
-                    this.interpolateAtCycleFloat(cycle - 1);
-                }
-                this.beginPathStepInterpolation(cycle);
-                this.interpolationInitialized = true;
+        if (!this.interpolationInitialized) {
+            if (this.hasInterpolated) {
+                this.interpolateAtCycleFloat(cycle - 1);
             }
-            this.hasInterpolated = true;
+            this.beginPathStepInterpolation(cycle);
+            this.interpolationInitialized = true;
+        }
 
-            if (!this.interpolateAtCycleFloat(cycle + cycleFraction)) return;
+        if (this.interpolateAtCycleFloat(cycle + cycleFraction)) {
             this.pendingPathStepCount--;
             this.interpolationInitialized = false;
         }
+
+        this.hasInterpolated = true;
     }
 
     private beginPathStepInterpolation(cycle: number): void {
@@ -171,14 +169,13 @@ function interpolatePosition(
 ): void {
     const t = Math.max(0, Math.min(1, progress));
 
-    // Not whole units: a boat covers only a few a frame, so rounding them makes its pace uneven.
-    out.x = start.x + (target.x - start.x) * t;
-    out.z = start.z + (target.z - start.z) * t;
+    out.x = start.x + (((target.x - start.x) * t) | 0);
+    out.z = start.z + (((target.z - start.z) * t) | 0);
 
     // Orientation wraparound: find shortest path around the 2048-unit circle
-    let angleDelta = (target.orientation - start.orientation + 2048) % 2048;
+    let angleDelta = (target.orientation - start.orientation) & 2047;
     if (angleDelta > 1024) {
         angleDelta = -(2048 - angleDelta);
     }
-    out.orientation = (start.orientation + angleDelta * t + 2048) % 2048;
+    out.orientation = (start.orientation + ((angleDelta * t) | 0)) & 2047;
 }

@@ -12,8 +12,7 @@
  * (`hunter:rumour-reward`), a Hunters' loot sack rolls its loot twice as many times
  * (`hunter:sack-rolls`; its rare rolls stay one each), and a quetzal whistle keeps its charge
  * (`quetzals:whistle-charge`; an empty one still needs recharging).
- * Every harvested trap also gives one random herb or tree seed (the Wiki's two seed lists, `trapSeeds`; ours: all
- * twenty equally likely, the Wiki gives no chances).
+ * Not here: the herb or tree seed every trap drops (the Wiki gives no list or chances).
  */
 const Common = require("./Common.LeagueRelics");
 const Toggles = require("./Toggles.LeagueRelics");
@@ -74,29 +73,11 @@ function lure(request) {
   if (active(request.player)) request.ticks = Math.min(request.ticks, effect.lureTicks);
 }
 
-let seedIds = null;
-
-/** The item ids of the Wiki's herb and tree seeds, found once by cache name. */
-function trapSeeds() {
-  if (seedIds) return seedIds;
-  const wanted = new Set(effect.trapSeeds);
-  seedIds = [];
-  const cache = core.CacheDefinitions;
-  for (let id = 0; id < cache.getCounts().items && seedIds.length < wanted.size; id++) {
-    const definition = cache.getItem(id);
-    if (definition && wanted.has(definition.name) && definition.noteTemplate < 0 && definition.placeholderTemplate < 0
-      && !seedIds.some((known) => cache.getItem(known).name === definition.name)) seedIds.push(id);
-  }
-  return seedIds;
-}
-
 /** Double loot and XP; the loot to the bank while the toggle is on (what it has no room for stays with the trap's own delivery). */
 function trapRewards(request) {
   if (!active(request.player)) return;
   request.xp *= effect.trapMultiplier;
   const rewards = request.rewards.map(([itemId, amount]) => [itemId, amount * effect.trapMultiplier]);
-  const seeds = trapSeeds();
-  if (seeds.length > 0) rewards.push([seeds[Math.floor(Math.random() * seeds.length)], 1]);
   request.rewards = Toggles.on(request.player, effect.bankToggle)
     ? rewards.filter(([itemId, amount]) => !Common.bank(request.player, itemId, amount))
     : rewards;

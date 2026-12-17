@@ -356,35 +356,6 @@ function normText(value) {
   return String(value ?? "").toLowerCase().replace(/[^a-z0-9]+/g, "");
 }
 
-/**
- * The player's reply to something the NPC asked: yes or no, a price taken or turned down, thanks, "I see", "One more
- * thing...". Nothing with a question in it is one: Aris's "Okay, where is he? I'll kill him for you!" is a topic of
- * Aris's list (Transcript:Demon Slayer). "That's a bit expensive!" is left out: Oziach asks the same question again
- * after it (Transcript:Oziach). "I see" counts on its own or before punctuation: "I see you're the new Slayer Master
- * here." raises a topic.
- */
-const REPLY_OPTION = new RegExp(`^(?:${[
-  "(?:yes|yeah|yep|no|nope|sure|ok|okay|alright|all right)", "hmm,? no", "not (?:right )?now", "i'?ll take",
-  "that'?s (?:a good deal|too much)", "sorry,? that'?s too", "here you go", "no way", "thanks?", "thank you",
-  "one more thing", "i see(?=[.!,]|$)", "cancel", "none", "i'?ve another question",
-].map((words) => `${words}\\b`).join("|")})`, "i");
-function isReplyOption(text) {
-  const value = String(text ?? "").trim();
-  return !value.includes("?") && REPLY_OPTION.test(value);
-}
-
-/** An option that raises a topic or asks something ("Tell me about...", "What...", "...?"). */
-const TOPIC_OPTION = /^(?:tell me|can you tell|could you tell|explain|what|why|how|where|who|when|which)\b/i;
-
-/**
- * A menu that is the NPC's own question: some option replies to it and none raises a topic. Charles's how-much menu
- * (a glass, a keg, none) and a quest's Yes/No start prompt are; a menu with a question or topic in it is not.
- */
-function isOfferMenu(step) {
-  const texts = (step?.options ?? []).map((option) => String(option?.text ?? "").trim());
-  return texts.some(isReplyOption) && !texts.some((text) => text.endsWith("?") || TOPIC_OPTION.test(text));
-}
-
 /** Significant words of an option, for similarity matching. */
 function words(value) {
   return new Set(
@@ -634,8 +605,7 @@ function flatten(steps, opts = {}) {
       }
       // { menu }: "shows other/previous/initial options" - replay a menu already seen.
       if (target && typeof target === "object" && target.menu) {
-        out.push({ type: "gomenu", menu: target.menu, ...(target.via ? { via: target.via } : {}),
-          ...(typeof target.chosen === "string" ? { chosen: target.chosen } : {}) });
+        out.push({ type: "gomenu", menu: target.menu, ...(target.via ? { via: target.via } : {}) });
         continue;
       }
       // Expanded when the conversation reaches it (startDialogue's run), so its conditions see
@@ -781,9 +751,6 @@ function startDialogue(api, event, steps, branches = {}, context = {}) {
   // Menus seen so far, for the wiki "shows other/previous/initial options" jumps.
   context.currentMenu = undefined;
   context.menuHistory = [];
-  // The option picked last and the menu it was in ({ menu, option }): a menu drawn while its branch plays is asked
-  // from there, and that is where its replies' "shows other options" go back to.
-  context.branch = undefined;
 
   // Ordered option records power the wiki "jump above" shortcut (repeated menus).
   const records = [];
@@ -813,7 +780,7 @@ function startDialogue(api, event, steps, branches = {}, context = {}) {
   const resolveMenuJump = (reference) => {
     const current = context.currentMenu;
     const history = context.menuHistory;
-    if (/^other/i.test(reference)) return current ? replyGoesUp(current) ?? { menu: current, via: "other" } : "end";
+    if (/^other/i.test(reference)) return current ? { menu: current, via: "other" } : "end";
     if (/^initial/i.test(reference)) return history[0] || context.pageInitialMenu
       ? { menu: history[0] ?? context.pageInitialMenu } : "end";
     const match = /^previous(\d*)/i.exec(reference);
@@ -847,44 +814,6 @@ function startDialogue(api, event, steps, branches = {}, context = {}) {
     if (!texts) return undefined;
     return [...context.menuHistory].reverse().find((shown) => shown !== menu && (shown.step?.options || []).some((entry) =>
       entry?.steps?.[0]?.type === "choice" && menuTexts(entry.steps[0]) === texts));
-  };
-
-  // True when an option's own branch draws a menu with these options: through condition branches, inline jump
-  // bodies, random alternatives and called branches, not through other menus' options. Matched on option texts too.
-  const branchDraws = (steps, texts, seen = new Set()) => (steps ?? []).some((entry) => {
-    if (!entry || typeof entry !== "object") return false;
-    if (entry.type === "choice") return menuTexts(entry) === texts;
-    if (entry.type === "call" && typeof entry.branch === "string" && !seen.has(entry.branch)) {
-      seen.add(entry.branch);
-      return branchDraws(branches?.[entry.branch], texts, seen);
-    }
-    if (entry.type === "random" && (entry.options ?? []).some((alternative) => branchDraws(alternative.steps, texts, seen))) {
-      return true;
-    }
-    return Array.isArray(entry.steps) && branchDraws(entry.steps, texts, seen);
-  });
-  // Where a menu about to be drawn is asked from ({ menu, option }): the option picked last, or one it was picked
-  // under, whose branch draws it. A menu after the end of every such branch has none.
-  const askedFrom = (menuStep) => {
-    const texts = menuTexts(menuStep);
-    if (!texts) return undefined;
-    for (let at = context.branch; at; at = at.menu.parent) if (branchDraws(at.option.steps, texts)) return at;
-    return undefined;
-  };
-  // "Shows other options" after the player replies to a question the NPC asked under another menu's option is that menu
-  // again, not the question, and without the option that led down: live draws it so after the Makeover Mage's amulet,
-  // the High Priest's circlet and the Sophanem guard's tinderbox and torch (RSProx 1608 and 331), and the video of
-  // Lucrezia's ale yeast shows the tutor menu back (#7940). A topic picked from a list of topics keeps the list (RSProx
-  // 331's Jex and Sphinx, 3173's Cooking tutor), and so does any option that is no reply. The way up passes over menus
-  // that were questions themselves (Charles's how-much menu after the buy-it-now Yes/No goes back to the drinks list);
-  // with nothing left above (Cyreg Paddlehorn's "Okay, thanks." under Cyreg's first menu, In Search of the Myreque) the
-  // reply's own menu stays. `chosen` is the option that led down, as an "other options" notice has it.
-  const replyGoesUp = (menu) => {
-    const picked = context.branch?.menu === menu ? context.branch.option : undefined;
-    if (!picked || !isReplyOption(picked.text)) return undefined;
-    let above = menu.parent;
-    while (above && isOfferMenu(above.menu.step)) above = above.menu.parent;
-    return above ? { menu: above.menu, via: "other", chosen: above.option.text } : undefined;
   };
 
   // "jump above" targets the same option's earlier occurrence, else the option
@@ -1062,16 +991,15 @@ function startDialogue(api, event, steps, branches = {}, context = {}) {
     wrapBranch: (chosen, branch) => [{ type: "condition_chosen", id: chosen.id, text: chosen.text }, ...branch] });
 
   /**
-   * `via` is how a menu jump reached it ("other" for "shows other options", which after a reply to a question asked
-   * under this menu's option comes back here with that option as `chosen`, left out of `options`: `leaveOut`). A
-   * plugin's npc-dialogue:menu handler can ask the question itself (`handled`), warn first (`warning`),
+   * `via` is how a menu jump reached it ("other" for "shows other options"). A plugin's
+   * npc-dialogue:menu handler can ask the question itself (`handled`), warn first (`warning`),
    * replace `options` with option nodes from this or an earlier menu (`history`), given the option
    * just chosen (`chosen`): an NPC whose "other options" are not simply this menu again, or name one
    * of the options as `select` to play it without drawing the menu. With `direct`, a menu that has one
    * option left after its conditions takes it without asking. `pageSize` and `moreLabel` shape a menu of more
    * than five options: the options on its first page and the words of its "More..." entry.
    */
-  function presentMenu(menu, offset = 0, tail = [], via = null, leaveOut = null) {
+  function presentMenu(menu, offset = 0, tail = [], via = null) {
     // A menu breaks the line-then-call link the called-branch jump rule relies on.
     context.lastSpoken = undefined;
     if (cancelled) return;
@@ -1079,8 +1007,7 @@ function startDialogue(api, event, steps, branches = {}, context = {}) {
     context.currentMenu = menu;
     const notice = {
       player, npcId, definition, prompt: step.prompt || "Select an option", warning: null,
-      options: leaveOut === null ? (step.options || []) : (step.options || []).filter((option) => option?.text !== leaveOut),
-      history: context.menuHistory, via, chosen: context.lastChoice ?? null,
+      options: step.options || [], history: context.menuHistory, via, chosen: context.lastChoice ?? null,
     };
     api.emitCustomEvent("npc-dialogue:menu", notice);
     // A plugin asked the question itself.
@@ -1090,7 +1017,7 @@ function startDialogue(api, event, steps, branches = {}, context = {}) {
       warned.add(step);
       startChain(new DialogueChainBuilder()
         .add(new api.core.StatementDialogue(0, String(notice.warning)))
-        .add(new ActionDialogue(1, { execute: () => presentMenu(menu, offset, tail, via, leaveOut) })));
+        .add(new ActionDialogue(1, { execute: () => presentMenu(menu, offset, tail, via) })));
       return;
     }
     if (!context.menuHistory.includes(menu)) context.menuHistory.push(menu);
@@ -1123,7 +1050,7 @@ function startDialogue(api, event, steps, branches = {}, context = {}) {
         // The guard was answered when the menu was drawn; worn gear can come off while it stays open (a ring of
         // charos(a) for a [Charm] option), so ask again and draw the menu afresh if it no longer holds.
         if (option.condition && resolveCondition({ text: option.condition, id: option.condition_id ?? option.id }) === false) {
-          presentMenu(menu, offset, tail, null, leaveOut);
+          presentMenu(menu, offset, tail);
           return;
         }
         // Quest-gated choices carry a slug like "quest:cook-s-assistant:start";
@@ -1147,7 +1074,6 @@ function startDialogue(api, event, steps, branches = {}, context = {}) {
         }
         context.currentMenu = own;
         context.lastChoice = option.text;
-        context.branch = { menu: own, option };
         run([...(option.steps || []), ...(own === menu ? rest : own.rest || []), ...tail], recordOption(option));
       }];
     });
@@ -1158,11 +1084,8 @@ function startDialogue(api, event, steps, branches = {}, context = {}) {
     // `direct` (set by an npc-dialogue:menu handler): a menu left with one option goes straight into it, as live
     // does where the Wiki notes so (Murder Mystery's evidence menu with one piece of evidence).
     if (notice.direct === true && visible.length === 1 && !more) return pairs[1]();
-    if (more) pairs.push(typeof notice.moreLabel === "string" && notice.moreLabel ? notice.moreLabel : "More...", () => presentMenu(menu, offset + pageSize, tail, via, leaveOut));
+    if (more) pairs.push(typeof notice.moreLabel === "string" && notice.moreLabel ? notice.moreLabel : "More...", () => presentMenu(menu, offset + pageSize, tail, via));
     if (visible.length === 1) pairs.push("Goodbye.", close);
-    // Leaving out the option that led down left nothing to pick (the others are hidden by their conditions, or a
-    // listener took them out): show the menu whole rather than play on past it.
-    if (!pairs.length && leaveOut !== null) return presentMenu(menu, offset, tail, via, null);
     // A parsed menu with no options is a wiki-export gap; continue the branch
     // instead of silently closing the chat.
     if (!pairs.length) return run(rest, record);
@@ -1283,12 +1206,7 @@ function startDialogue(api, event, steps, branches = {}, context = {}) {
         if (next && next.type === "choice") {
           continue;
         }
-        chain.add(new ActionDialogue(index++, { execute: () => {
-          // A reply's way back up names the option that led down (replyGoesUp) and leaves it out.
-          const ledDown = typeof step.chosen === "string" ? step.chosen : null;
-          if (ledDown !== null) context.lastChoice = ledDown;
-          presentMenu(step.menu, 0, [], step.via ?? null, ledDown);
-        } }));
+        chain.add(new ActionDialogue(index++, { execute: () => presentMenu(step.menu, 0, [], step.via ?? null) }));
         startChain(chain);
         return;
       }
@@ -1616,7 +1534,7 @@ function startDialogue(api, event, steps, branches = {}, context = {}) {
             ? [{ ...body[0], previousLine: context.lastSpoken }, ...body.slice(1)] : body;
           return run([...lead, ...rest], currentRecord);
         }
-        if (step.type === "choice") return presentMenu({ step, rest, record: currentRecord, parent: askedFrom(step) });
+        if (step.type === "choice") return presentMenu({ step, rest, record: currentRecord });
         if (step.type === "counted_draw") {
           // The next draw of a counted random (see countedRandom): chosen when the previous answer's steps have run.
           return countedRandom.draw(step, currentRecord);
@@ -1717,8 +1635,6 @@ module.exports = {
   collectPageLines,
   collectPageOptions,
   collectMenuBefore,
-  isReplyOption,
-  isOfferMenu,
   indexEntryFor,
   speakerIdIndex,
   listedSpeakerId,

@@ -30,7 +30,6 @@ function wildernessLevel(player) {
 function dropCoins(event, amount) {
   if (amount <= 0 || !event.location) return;
   const { Item, ItemIdentifiers, ItemOnGroundManager } = Common.getCore();
-  if (!PlayerDeathTask.allowsLoot(event.player, event.killer, ItemIdentifiers.COINS)) return;
   const owner = PlayerDeathTask.lootOwner(event.player, event.killer);
   ItemOnGroundManager.registerLocation(owner, new Item(ItemIdentifiers.COINS, amount), event.location);
 }

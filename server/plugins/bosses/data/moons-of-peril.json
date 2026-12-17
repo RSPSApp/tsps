@@ -165,8 +165,6 @@
   "chest": {
     "loc": 51346,
     "openLoc": 51347,
-    "openTicks": 4,
-    "$openTicks": "chest_sun01_open01 shows 4 ticks, then chest_sun01_default01 again, whether or not the reward window is still open (rsprox 1693 tick 3604-3608; 1104 ticks 24762-24766, 26839-26843, 27157-27161; 3276 ticks 30822-30826)",
     "$loc": "chest_sun01_default01 / _open01, Lunar Chest: Claim, at (1512, 9579)",
     "interface": 868,
     "$interface": "pmoon_reward: reward_inv (868:5), bank_all (868:20)",

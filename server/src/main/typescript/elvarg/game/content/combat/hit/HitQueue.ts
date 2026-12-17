@@ -328,11 +328,6 @@ export class HitQueue {
         return this.pendingHits.every(({ hit }) => hit.getAttacker() === exception);
     }
 
-    /** Whether every hit on its way comes from `exception` or from an attacker `ignored` accepts. */
-    isEmptyBut(exception: Mobile, ignored: (attacker: Mobile) => boolean): boolean {
-        return this.pendingHits.every(({ hit }) => hit.getAttacker() === exception || ignored(hit.getAttacker()));
-    }
-
     /** Like isEmpty, but hits on their way from NPCs nobody owns don't count either. */
     isEmptyButFreeNpcs(exception: Mobile): boolean {
         return this.pendingHits.every(({ hit }) => {

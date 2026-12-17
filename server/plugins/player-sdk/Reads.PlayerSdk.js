@@ -11,20 +11,20 @@
 //                 `planView()` in Handles) reads them, to write the **briefing**: the parameter the plan hands a
 //                 script, kept current while it runs (`liveParams`). That is the way insider knowledge reaches a
 //                 script: as an argument, never as a read.
-//   everything else on ClientQueries (setup, spawning, admin, own-player hacks) is `sdk.admin`, for the
+//   everything else on BotServer (setup, spawning, admin, own-player hacks) is `sdk.admin`, for the
 //                 agent MCP's code alone.
 //
-// tests/player-sdk-surface.test.cjs fails when a ClientQueries method is in none of these lists.
+// tests/player-sdk-surface.test.cjs fails when a BotServer method is in none of these lists.
 
 // The test for every entry: could a player get this by looking at the screen, or by asking another player? Borderline
 // reads are restricted (a bot that knows slightly less is still a fair test; one that knows slightly more hides problems).
 // Decisions on the grey ones:
 //   canAttack, inLevelRange, routeExists, canReachObject  kept: rule-based, a player works out the same from the rules and the map.
 //   frozen, dying of another player                       kept: the ice and the death animation show.
-//   specialActive, specialStyle of another   not shown (answers no): only the attack animation is seen.
+//   specialActive, specialStyle, clanChannel of another   not shown (answers no): only the attack animation is seen.
 //   playerNamed, online, connected                        on screen only (VIEW_TILES): a client does not look a stranger up across the world.
 //   npcClusters, agilityCourses, slayerTaskMonsters       kept: static wiki knowledge, not live state (a judgement call).
-//   sailing, moving, animating, onCooldown             own only: a player knows its own cooldowns, boats, lap and what it is doing.
+//   timers, sailing, agilityLap, skillActive              own only: a player knows its own cooldowns, boats, lap and what it is doing.
 //   attribute, setAttribute                               a script's own notes under "script:" keys only; never the game's attributes.
 //   npcsNear                                              capped at the view distance (VIEW_TILES), as a client draws NPCs.
 //   nearestIndexedObject, objectExists                    kept: static map knowledge a player has from the map and the wiki.
@@ -37,15 +37,16 @@ const CLIENT_READS = [
   "hitpoints", "level", "experience", "maxLevel", "runEnergy", "running", "runToggled", "frozen",
   "inventory", "itemAmount", "inventorySlot", "inventoryFull", "equipment", "spellbook", "attribute",
   "bankAmount", "bankItems", "bankBooths", "generalStoreShop", "presetsOpen", "presetsLoadButton",
-  "autoRetaliate", "membersWorld", "membersArea",
+  "autoRetaliate", "clanChannel", "membersWorld", "membersArea",
   // combat a client sees
-  "target", "attacker", "interacting", "inMulti", "canAttack",
-  "weaponInterface", "staffEquipped", "casting", "autocastSpell",   "special", "specialEnergy", "specialActive", "specialStyle", "maxHit",
+  "target", "attacker", "interacting", "following", "combatFollowing", "inMulti", "canAttack",
+  "combatStyle", "weaponInterface", "staffEquipped", "castingSpell", "autocastSpell", "specialQueued",
+  "special", "specialEnergy", "specialActive", "specialStyle", "presetAutocastSpell", "maxHit",
   "strengthBonus", "attackReach", "attackDelay", "attackReadyIn", "canWear", "canCast", "canPray",
   "prayerActive", "prayersOn", "hasVengeance", "vengeanceReady", "teleblocked", "canTeleport",
   "worldTag", "inWilderness", "wildernessTile", "wildernessLevel", "wildernessLevelAt", "wildernessHotspots",
   // the map and objects a client sees
-  "tileBlocked", "water", "projectileClear", "movementBlocked", "moving", "animating", "onCooldown",
+  "tileBlocked", "water", "projectileClear", "movementBlocked", "walkQueue", "walkQueueSize",
   "findObjects", "objectOnRoute", "nearestIndexedObject", "objectExists", "objectOptions",
   "objectsNamed", "canReachObject", "canReachEntity", "routeExists", "npcsNear", "measure",
   "worldCycle", "inLevelRange",
@@ -54,11 +55,12 @@ const CLIENT_READS = [
   // the world map (static: the cache's map icons, placed in the world)
   "objectSites", "salvageSites",
   // game rules and recipes a player knows
-  "fishingOption", "fishingTool", "itemValue", "cookable", "fireNames", "logIds", "canBurn",
-  "fireTileClear", "smeltingRecipe", "catalogObjectIds", "bestTool", "aboard", "boatAt", "sailingDock", "questComplete",
+  "skillActive", "fishingOption", "fishingTool", "cookable", "fireNames", "logIds", "canBurn",
+  "fireTileClear", "smeltingRecipe", "catalogObjectIds", "bestTool", "agilityLap", "sailing", "questComplete",
   // the script's own: clicks, speech, bookkeeping, log
   // the player's own cooldowns (potion, food, stun): it knows them from its own actions and messages
-    "client", "forceChat", "setAttribute", "log",
+  "timerActive", "timerTicksLeft",
+  "client", "forceChat", "setAttribute", "log",
 ];
 
 // WHERE EACH READ COMES FROM. A client knows two kinds of thing, and `sdk` may use only those:
@@ -74,33 +76,35 @@ const CLIENT_READS = [
 //             the mirror records, so they stay here until the mirror records them.
 const READ_SOURCES = {
   packets: [
-    "moving", "animating", "onCooldown",
     "inventory", "itemAmount", "inventorySlot", "inventoryFull", "hitpoints", "level", "experience", "maxLevel", "runEnergy", "running",
     "specialEnergy", "specialActive", "equipment",
-    "name", "index", "npcId", "location", "isPlayer", "nearbyPlayers", "localPlayers", "healthRatio", "overheadPrayers", "interacting", "npcsNear",
-    "online", "connected", "playerNamed", "dying", "teleporting", "forceMoving", "frozen", "prayerActive", "prayersOn", "autoRetaliate",
-    "bankAmount", "bankItems", "spellbook", "runToggled", "teleblocked", "vengeanceReady", "presetsOpen", "weaponInterface", "staffEquipped",
-    "target", "attacker",
-    "busy", "casting", "autocastSpell", "special", "specialStyle", "hasVengeance", "aboard", "boatAt",
   ],
   static: [
     "generalStoreShop", "presetsLoadButton", "wildernessHotspots", "npcClusters", "npcClusterKeys", "agilityCourses",
-    "slayerTaskMonsters", "objectSites", "salvageSites", "fishingTool", "itemValue", "fireNames", "logIds",
+    "slayerTaskMonsters", "objectSites", "salvageSites", "fishingTool", "fireNames", "logIds",
     "smeltingRecipe", "catalogObjectIds", "tileBlocked", "water", "nearestIndexedObject", "objectExists", "objectOptions",
-    "objectsNamed", "sailingDock", "bankBooths", "worldTag", "questComplete", "findObjects", "objectOnRoute",
+    "objectsNamed", "bankBooths", "worldTag", "questComplete",
   ],
   rule: [
     "canAttack", "canWear", "canCast", "canPray", "canTeleport", "canBurn", "bestTool", "cookable", "fishingOption", "fireTileClear",
     "inLevelRange", "routeExists", "canReachObject", "canReachEntity", "projectileClear", "movementBlocked", "maxHit",
     "strengthBonus", "attackReach", "attackDelay", "attackReadyIn", "membersWorld", "membersArea", "inWilderness", "wildernessTile",
-    "wildernessLevel", "wildernessLevelAt", "worldCycle", "measure", "inMulti",
+    "wildernessLevel", "wildernessLevelAt", "worldCycle", "measure", "inMulti", "agilityLap",
   ],
-  own: ["self", "client", "forceChat", "setAttribute", "attribute", "log"],
-  server: [],
+  own: ["client", "forceChat", "setAttribute", "attribute", "log"],
+  server: [
+    "name", "index", "npcId", "online", "connected", "location", "playerNamed", "self", "isPlayer", "nearbyPlayers", "localPlayers",
+    "healthRatio", "overheadPrayers", "teleporting", "forceMoving", "busy", "dying", 
+    "runToggled", "frozen", "spellbook", "bankAmount", "bankItems", "presetsOpen",
+    "autoRetaliate", "clanChannel", "target", "attacker", "interacting", "following", "combatFollowing", "combatStyle",
+    "weaponInterface", "staffEquipped", "castingSpell", "autocastSpell", "specialQueued", "special", 
+    "specialStyle", "presetAutocastSpell", "prayerActive", "prayersOn", "hasVengeance", "vengeanceReady", "teleblocked", "walkQueue",
+    "walkQueueSize", "findObjects", "objectOnRoute", "npcsNear", "skillActive", "sailing", "timerActive", "timerTicksLeft",
+  ],
 };
 
 const PLAN_READS = [
-  "instance",
+  "instance", "owner",
 ].filter((name) => !CLIENT_READS.includes(name));
 
 // Reads a client has only for its own player: the bag, the stats, the bank, the special bar, prayer points, the
@@ -110,16 +114,16 @@ const PLAN_READS = [
 // director, the agent MCP) are not scripts and are not held to it.
 const OWN_ONLY = new Set([
   "inventory", "bankItems", "bankAmount", "itemAmount", "inventorySlot", "inventoryFull", "level", "experience", "maxLevel",
-  "attribute", "special", "specialEnergy", "moving", "animating", "onCooldown", "runEnergy", "spellbook", "canWear", "canCast", "canPray",
-  "prayersOn", "hasVengeance", "vengeanceReady", "teleblocked", "maxHit", "strengthBonus",
-  "attackDelay", "hitpoints", "attackReadyIn", "autocastSpell", "running",
-  "runToggled", "canTeleport", "busy", "autoRetaliate", "aboard", "boatAt", "casting", "questComplete",
+  "attribute", "special", "specialEnergy", "specialQueued", "runEnergy", "spellbook", "canWear", "canCast", "canPray",
+  "prayersOn", "hasVengeance", "vengeanceReady", "teleblocked", "walkQueueSize", "walkQueue", "maxHit", "strengthBonus",
+  "attackDelay", "hitpoints", "attackReadyIn", "presetAutocastSpell", "autocastSpell", "combatStyle", "running",
+  "runToggled", "canTeleport", "busy", "autoRetaliate", "timerActive", "timerTicksLeft", "sailing", "questComplete", "agilityLap", "skillActive",
 ]);
 
 // What a client does not show of another player answers "no" instead of failing: whether their special attack is on
 // (the bar is the owner's), which special it is, which clan chat they are in.
 const VIEW_TILES = 15;
-const NOT_SHOWN = { specialActive: false, specialStyle: null };
+const NOT_SHOWN = { specialActive: false, specialStyle: null, clanChannel: null };
 
 /**
  * `read` as a script's own client has it (a script's server, actor "self"): another player's private state throws
@@ -191,28 +195,6 @@ function viewOfServer(server) {
   return view;
 }
 
-const grouped = new WeakMap();
-
-/**
- * The client reads of `server` in the SDK's groups: `{ read, queries }`, each a frozen object of guarded reads (what a shared
- * module's `server()` is outside an SDK: the world's, or a server bot's own). An SDK, which has the groups itself, is returned as it is.
- */
-function groupedViewOf(server) {
-  if (server?.read && server?.queries) return server;
-  let view = grouped.get(server);
-  if (!view) {
-    const { classify } = require("./Groups.PlayerSdk");
-    const groups = { read: {}, queries: {} };
-    for (const name of CLIENT_READS) {
-      const where = classify(name);
-      if (where && groups[where.group]) groups[where.group][where.as] = guarded(server, name, (...args) => server[name](...args));
-    }
-    view = Object.freeze({ read: Object.freeze(groups.read), queries: Object.freeze(groups.queries) });
-    grouped.set(server, view);
-  }
-  return view;
-}
-
 const planWrapped = new WeakMap();
 
 /** The plan side's reads: the client's plus PLAN_READS (what the plan knows and a player does not). Never given to a script. */
@@ -227,4 +209,4 @@ function planViewOf(server) {
   return view;
 }
 
-module.exports = { OWN_ONLY, READ_SOURCES, guarded, CLIENT_READS, PLAN_READS, installClientReads, viewOfServer, groupedViewOf, planViewOf };
+module.exports = { OWN_ONLY, READ_SOURCES, guarded, CLIENT_READS, PLAN_READS, installClientReads, viewOfServer, planViewOf };

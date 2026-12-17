@@ -35,19 +35,19 @@ const inArena = (at) => M.inBox(at, ARENA, 0) && !M.inBox(at, FORT, 0);
 const inFort = (at) => M.inBox(at, FORT, 0);
 
 function food(sdk) {
-  return sdk.read.getInventory().filter((item) => sdk.data.isFood(item.id)).length;
+  return sdk.getInventory().filter((item) => sdk.data.isFood(item.id)).length;
 }
 
 function wearsNothing(sdk) {
-  return sdk.read.equipment(sdk.read.self()).every((item) => !item);
+  return sdk.equipment(sdk.self()).every((item) => !item);
 }
 
 /** A click on a loc by name and option, at most every CLICK_EVERY_MS. */
 function clickLoc(ctx, nowMs, name, option, near = null) {
   const memo = ctx.minigame.memo;
   if (nowMs < (memo.clickAt ?? 0)) return { do: "wait" };
-  const here = ctx.sdk.read.location(ctx.sdk.read.self());
-  const locs = ctx.sdk.read.getNearbyLocs({ radius: 20 }).filter((loc) => loc.name === name && (loc.options ?? []).includes(option));
+  const here = ctx.sdk.location(ctx.sdk.self());
+  const locs = ctx.sdk.getNearbyLocs({ radius: 20 }).filter((loc) => loc.name === name && (loc.options ?? []).includes(option));
   const from = near ?? here;
   const loc = locs.sort((a, b) => M.tileDistance(from, a) - M.tileDistance(from, b))[0];
   if (!loc) return null;
@@ -58,16 +58,16 @@ function clickLoc(ctx, nowMs, name, option, near = null) {
 /** The target the overlay names, while it is in the arena and standing. */
 function overlayTarget(sdk) {
   const S = sdk;
-  const name = sdk.read.getWidgetText(TARGET_NAME);
+  const name = sdk.getWidgetText(TARGET_NAME);
   if (!name) return null;
-  const target = S.read.playerNamed(name);
-  return target && M.alive(S, target) && inArena(S.read.location(target)) ? target : null;
+  const target = S.playerNamed(name);
+  return target && M.alive(S, target) && inArena(S.location(target)) ? target : null;
 }
 
 function hunt(ctx, here, nowMs) {
   const { sdk } = ctx;
   const S = sdk;
-  const self = S.read.self();
+  const self = S.self();
   const memo = ctx.minigame.memo;
   const target = overlayTarget(sdk);
   const hold = (foe) => (foe === target ? TARGET_HOLD_MS : ROGUE_HOLD_MS);
@@ -76,15 +76,15 @@ function hunt(ctx, here, nowMs) {
   if (nowMs < (memo.decideAt ?? 0) && memo.last) return memo.last;
   memo.decideAt = nowMs + DECIDE_MS;
   const rogue = () => M.playersAround(S, self)
-    .filter((other) => inArena(S.read.location(other)) && !M.engagedElsewhere(S, other, self))
-    .sort((a, b) => M.tileDistance(here, S.read.location(a)) - M.tileDistance(here, S.read.location(b)))[0] ?? null;
+    .filter((other) => inArena(S.location(other)) && !M.engagedElsewhere(S, other, self) && S.canAttack(self, other))
+    .sort((a, b) => M.tileDistance(here, S.location(a)) - M.tileDistance(here, S.location(b)))[0] ?? null;
   const quarry = target ?? rogue();
   let order;
   if (!quarry) {
     const to = { x: here.x + M.randomInt(-WANDER_RADIUS, WANDER_RADIUS), y: here.y + M.randomInt(-WANDER_RADIUS, WANDER_RADIUS) };
-    order = !S.read.moving(self) && inArena(to) ? { do: "walk", ...to, run: false } : { do: "wait" };
-  } else if (M.tileDistance(here, S.read.location(quarry)) > ENGAGE_DISTANCE) {
-    order = M.stepToward(here, S.read.location(quarry), CHASE_STEP);
+    order = S.walkQueueSize(self) === 0 && inArena(to) ? { do: "walk", ...to, run: false } : { do: "wait" };
+  } else if (M.tileDistance(here, S.location(quarry)) > ENGAGE_DISTANCE) {
+    order = M.stepToward(here, S.location(quarry), CHASE_STEP);
   } else {
     order = { do: "fight", target: quarry, holdMs: hold(quarry) };
   }
@@ -98,18 +98,18 @@ function fort(ctx, nowMs) {
   const memo = ctx.minigame.memo;
   const prompt = sdk.getPrompt?.();
   if (prompt) {
-    sdk.write.countDialog(memo.depositing ?? 0);
+    sdk.sendCountDialog(memo.depositing ?? 0);
     memo.depositing = null;
     return { do: "wait" };
   }
   if (M.answerDialog(sdk, ["Deposit coins.", ...PORTAL_ANSWERS])) return { do: "wait" };
-  const coins = sdk.read.countInventoryItems(/^Coins$/);
+  const coins = sdk.countInventoryItems(/^Coins$/);
   if (coins > 0) {
     memo.depositing = coins;
     return clickLoc(ctx, nowMs, "Coffer", "Use") ?? { do: "wait" };
   }
   if (wearsNothing(sdk)) return [{ do: "gear" }, { do: "retaliate", on: true }];
-  const refused = sdk.read.getNewChat({ types: ["game"] }).some((line) => /coins in your coffer to enter/.test(line.text));
+  const refused = sdk.getNewChat({ types: ["game"] }).some((line) => /coins in your coffer to enter/.test(line.text));
   if (refused) return "stop"; // no coins left for the coffer: done
   return clickLoc(ctx, nowMs, "Arena", "Enter") ?? { do: "travel", ...FORT_ARRIVAL, tolerance: 2 };
 }
@@ -117,10 +117,10 @@ function fort(ctx, nowMs) {
 function play(ctx, nowMs) {
   const { sdk } = ctx;
   const S = sdk;
-  const self = S.read.self();
+  const self = S.self();
   const memo = ctx.minigame.memo;
-  if (S.read.healthRatio(self) <= 0 || S.read.dying(self)) return { do: "wait" };
-  const here = S.read.location(self);
+  if (S.healthRatio(self) <= 0 || S.dying(self)) return { do: "wait" };
+  const here = S.location(self);
   if (memo.retreat) {
     if (inFort(here)) {
       memo.retreat = null;
@@ -148,7 +148,7 @@ function defensive(ctx, { player, state }) {
   const { sdk } = ctx;
   const S = sdk;
   const memo = ctx.minigame.memo;
-  const here = S.read.location(player);
+  const here = S.location(player);
   if (!inArena(here) && !inFort(here)) return null;
   if (memo.retreat || wearsNothing(sdk)) return { handled: true, status: "running" };
   const left = food(sdk);

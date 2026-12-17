@@ -17,7 +17,7 @@ const { asTurn } = require("./Turn.PlayerSdk");
 //
 // Parameters are declared once, `params: { name: { type, default, label, choices, min, max } }`,
 // with type string, number, boolean, choice, tile ("x y z") or list (comma separated). The
-// ::bots setup screen, MCP bot_plan op run and AI bots all fill them the same way.
+// ::bots setup screen, MCP run_plan and AI bots all fill them the same way.
 
 const SCRIPT_ID = /^[a-z][a-z0-9_]{0,47}$/;
 const PARAM_TYPES = new Set(["string", "number", "boolean", "choice", "tile", "list", "json"]);
@@ -193,78 +193,32 @@ function describeParams(script, overrides = {}) {
   return shown.length ? shown.join(", ") : "Default";
 }
 
-// What a script is not handed: the server's player object, its core, the rules object behind the reads. `sdk` is what a client
-// sees and does, so a script gets a view of it without these (the runtime, the actions and the SDK's own methods keep the real one).
-const SCRIPT_HIDDEN = new Set(["player", "core", "owner", "queryEngine", "adminEngine"]);
-// What a script's `sdk` shows: the four groups and the static data. The SDK's own flat methods are the groups' implementation and
-// are not part of it; naming one says where it went.
-const SCRIPT_SHOWN = new Set(["read", "write", "queries", "actions", "data", "allowAnyPlayer"]);
-let movedTo = null;
-const rawSdk = new WeakMap();
-// `llm`: the run's sdk.llm (ScriptLlm.PlayerSdk.js), given to a saved script only; a draft and execute_code have none.
-function scriptView(sdk, { llm } = {}) {
-  const view = new Proxy(sdk, {
-    get(target, prop) {
-      if (typeof prop === "symbol" || prop === "then") return Reflect.get(target, prop, target);
-      if (prop === "llm") return llm;
-      if (SCRIPT_HIDDEN.has(prop)) throw new Error(`sdk.${String(prop)} is not part of what a client sees: a script uses the sdk reads and clicks (docs/agents/bot-scripts.md)`);
-      if (!SCRIPT_SHOWN.has(prop)) {
-        movedTo ??= require("./Groups.PlayerSdk").flatNames(require("./Sdk.PlayerSdk").PlayerSDK, require("./PlayerActions.PlayerSdk").PlayerActions);
-        if (movedTo.has(prop)) throw new Error(`sdk.${prop} is sdk.${movedTo.get(prop)} now (sdk.read, sdk.write, sdk.queries, sdk.actions)`);
-        if (prop === "admin" || prop === "plan") return Reflect.get(target, prop, target);
-        return undefined;
-      }
-      return Reflect.get(target, prop, target);
-    },
-  });
-  rawSdk.set(view, sdk);
-  return view;
-}
-
 /**
- * Run a script to its end with one sdk. `lookup(id)` finds other scripts for
+ * Run a script to its end with one sdk/actions pair. `lookup(id)` finds other scripts for
  * runScript. Resolves to the script's return value.
  */
 function runScript(script, options) {
-  if (options.depth) {
-    // A script run inside another gets its own view of the raw sdk: a draft child has no sdk.llm, a saved one keeps the bot's
-    // (the parent's, never more), so nesting cannot carry a model into a draft.
-    const raw = rawSdk.get(options.sdk);
-    if (raw) options = { ...options, sdk: scriptView(raw, { llm: script.draft ? undefined : options.sdk.llm }) };
-    return runScriptHere(script, options);
-  }
-  if (options.sdk?.allowAnyPlayer === true) {
-    // sdk.llm: a saved script's, on its own bot; whether the bot may use a model is the plan's grant (sdk.plan.brain).
-    const llm = !script.draft && options.username ? require("./ScriptLlm.PlayerSdk").llmFor(options.username, options.sdk, { log: options.log }) : undefined;
-    options = { ...options, sdk: scriptView(options.sdk, { llm }) };
-  }
+  if (options.depth) return runScriptHere(script, options);
   // The whole run is its player's turn: shared modules asking turnServer() get this script's own
   // server, which acts only on this player (one script = one player's brain).
-  const sdk = rawSdk.get(options.sdk) ?? options.sdk;
-  // Shared modules (the PvP engine) ask for the turn's server. A script's is its own sdk view: only what a client
-  // reads, with the guards of an sdk read; the agent MCP's code gets the full rules.
-  const turnServer = () => (sdk?.allowAnyPlayer === "any" ? sdk : sdk?.allowAnyPlayer ? options.sdk : null);
-  // The run the plan updates (applyLiveParams): the Runner's execution, handed in by the runtime, never read off the script's
-  // view (which does not show it); an sdk made with one carries it on the raw object.
-  const execution = options.execution ?? sdk?.execution ?? null;
-  return asTurn(turnServer, () => runScriptHere(script, { ...options, execution }));
+  const sdk = options.sdk;
+  return asTurn(() => (sdk?.allowServer ? require("./Sdk.PlayerSdk").serverViewOf(sdk) : null), () => runScriptHere(script, options));
 }
 
-async function runScriptHere(script, { sdk, log, state, params = {}, lookup, depth = 0, until = Infinity, username = null, execution = null }) {
+async function runScriptHere(script, { sdk, actions, log, state, params = {}, lookup, depth = 0, until = Infinity, username = null }) {
   if (depth > MAX_NESTING) fail(`Scripts nest more than ${MAX_NESTING} deep`);
   const resolved = resolveParams(script, params);
   const ctx = {
-    sdk, log, state, params: resolved, script: script.id,
+    sdk, actions, log, state, params: resolved, script: script.id,
     runScript: (id, childParams = {}, { forMs = Infinity } = {}) => {
       const child = lookup?.(id);
       if (!child) fail(`No script '${id}'`);
-      return runScript(child, { sdk, log, state, params: childParams, lookup, depth: depth + 1, until: Math.min(until, Date.now() + forMs), username });
+      return runScript(child, { sdk, actions, log, state, params: childParams, lookup, depth: depth + 1, until: Math.min(until, Date.now() + forMs), username });
     },
   };
   const over = () => Date.now() >= until;
-  // The plan can change this run's arguments while it runs (applyLiveParams), for a script that opts in. Only the top-level
-  // script is the run's: a child (depth > 0) never takes over its parent's update target.
-  if (!depth && execution) execution.live = { script, ctx };
+  // The plan can change this run's arguments while it runs (applyLiveParams), for a script that opts in.
+  if (!depth && sdk?.execution) sdk.execution.live = { script, ctx };
   await script.onStart?.(ctx);
   try {
     if (script.style === "run") return await script.run(ctx);
@@ -272,7 +226,7 @@ async function runScriptHere(script, { sdk, log, state, params = {}, lookup, dep
       // Outside a BotScripts host (a script on a player): the director's picks run here, in turn.
       let previous = null;
       while (!over()) {
-        await sdk.actions.checkpoint();
+        await sdk.checkpoint();
         const pick = await script.next({ username, params: resolved, state, previous, nowMs: Date.now() });
         if (!pick?.script) return ctx.result;
         if (pick.script === script.id) fail(`${script.id} cannot play itself`);
@@ -284,15 +238,15 @@ async function runScriptHere(script, { sdk, log, state, params = {}, lookup, dep
     }
     if (script.style === "tick") {
       for (;;) {
-        await sdk.actions.checkpoint();
+        await sdk.checkpoint();
         if (over()) return ctx.result;
         const result = await script.tick(ctx);
         if (result === "stop") return ctx.result;
-        await sdk.actions.waitForTicks(1);
+        await sdk.waitForTicks(1);
       }
     }
     for (;;) {
-      await sdk.actions.checkpoint();
+      await sdk.checkpoint();
       if (over()) return ctx.result;
       let ran = false;
       for (const task of script.tasks) {
@@ -303,7 +257,7 @@ async function runScriptHere(script, { sdk, log, state, params = {}, lookup, dep
         if (result === "stop") return ctx.result;
         break;
       }
-      if (!ran) await sdk.actions.waitForTicks(1);
+      if (!ran) await sdk.waitForTicks(1);
     }
   } finally {
     try {
@@ -373,7 +327,7 @@ function resetScripts(scripts = null) {
   registry = scripts ? new Map(scripts.map((script) => [script.id, script])) : null;
 }
 
-// "gather target=Oak_tree; walk_to tile=3164_3487_0" -> steps.
+// "gather target=Oak_tree; bank_items; walk_to tile=3164_3487_0" -> steps.
 function parseSteps(text) {
   return String(text).split(/[;\n]/).map((part) => part.trim()).filter(Boolean).map((part) => {
     const [id, ...rest] = part.split(/\s+/);
@@ -391,7 +345,7 @@ function parseSteps(text) {
 const combo = defineBotScript({
   id: "combo",
   name: "Combine scripts",
-  description: "Runs other scripts one after another, e.g. \"gather target=Oak_tree; walk_to tile=3164_3487_0\" (underscores are spaces). Each step runs until it returns.",
+  description: "Runs other scripts one after another, e.g. \"gather target=Oak_tree; bank_items; walk_to tile=3164_3487_0\" (underscores are spaces). Each step runs until it returns.",
   params: {
     steps: { type: "string", label: "Steps (script name=value; ...)", default: "" },
     loop: { type: "boolean", label: "Repeat the steps", default: true },
@@ -411,7 +365,6 @@ const combo = defineBotScript({
 const BUILTIN_SCRIPTS = [combo];
 
 module.exports = {
-  scriptView,
   defineBotScript, resolveParams, coerceParam, choiceKey, parseParamText, describeParams, runScript, parseSteps,
   applyLiveParams, collectScripts, listScripts, getScript, resetScripts, defineDraft, removeDraft, COLLECT_EVENT, ExecutionStopped,
 };

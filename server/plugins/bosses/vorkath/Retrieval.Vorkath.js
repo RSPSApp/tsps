@@ -104,8 +104,7 @@ function deathDrops(event) {
     if (held(player)) setHeld(player, null);
     return;
   }
-  // A fish barrel's contents go with it, as do those of a container the death empties (StorageItems' own hook runs
-  // after this).
+  // A fish barrel's or tackle box's contents go with it (StorageItems' own hook runs after this).
   StorageDeaths.deathDrops(event);
   const lost = records([...event.items, ...event.untradeables]);
   event.items.length = 0;

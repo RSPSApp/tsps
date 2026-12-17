@@ -11,17 +11,17 @@ const { KIT_DEFINITIONS } = require("./PvpKits.BotScripts");
 // Resolve from the loadout, not autocast: Wilderness weapon switches clear autocast.
 function resolveOffensiveSpell(player) {
   const S = server();
-  const presetSpell = S.read.autocastSpell(player);
-  const spells = presetSpell ? [presetSpell] : S.read.spellbook(player) === "ancient"
+  const presetSpell = S.presetAutocastSpell(player);
+  const spells = presetSpell ? [presetSpell] : S.spellbook(player) === "ancient"
     ? ["Ice Barrage", "Ice Blitz", "Ice Burst", "Ice Rush"]
     : [];
-  return spells.find((spell) => S.queries.canCast(player, spell)) ?? null;
+  return spells.find((spell) => S.canCast(player, spell)) ?? null;
 }
 
 function equipStyleGear(player, combatType) {
   const S = server();
   const slots = data().slots;
-  const equipment = S.read.equipment(player);
+  const equipment = S.equipment(player);
   const twoHanded = data().item(equipment[slots.weapon]?.id)?.twoHanded === true;
   // ponytail: individual bonuses approximate switch sets; explicit sets are needed
   // if future loadouts carry competing armour with full-set effects.
@@ -33,7 +33,7 @@ function equipStyleGear(player, combatType) {
     return attack + strength * 2 + b.slice(5, 10).reduce((sum, value) => sum + value, 0) * 0.01;
   };
   const bestBySlot = new Map();
-  for (const entry of [...equipment, ...S.read.inventory(player)]) {
+  for (const entry of [...equipment, ...S.inventory(player)]) {
     if (!entry || entry.id <= 0) continue;
     const item = data().item(entry.id);
     const slot = item?.equipSlot ?? -1;
@@ -41,19 +41,19 @@ function equipStyleGear(player, combatType) {
         (slot === slots.shield && twoHanded)) continue;
     // Only consider gear the player could actually put on; the equip itself goes
     // through the same gate in EquipPacketListener.
-    if (!S.queries.canWear(player, entry.id)) continue;
+    if (!S.canWear(player, entry.id)) continue;
     const best = bestBySlot.get(slot);
     if (!best || score(item) > score(best)) bestBySlot.set(slot, item);
   }
   let changed = false;
   for (const [slot, item] of bestBySlot) {
     const id = item.id;
-    if (S.read.equipment(player)[slot]?.id === id) continue;
+    if (S.equipment(player)[slot]?.id === id) continue;
     // Every equip can move inventory entries; resolve the live slot each time.
     const inventorySlot = resolveInventorySlotByItemId(player, id);
     if (inventorySlot >= 0) {
-      // Worn at the bot's turn: the click is the change (the inventory does not move before then, so the next slot still resolves).
-      changed = PvpEffects.equip(player, id, inventorySlot) || changed;
+      PvpEffects.equip(player, id, inventorySlot);
+      changed ||= S.equipment(player)[slot]?.id === id;
     }
   }
   return changed;
@@ -94,18 +94,18 @@ const COMBAT_ITEM_IDS = lazy(() => Object.freeze(Object.fromEntries(
 const START_COMBAT_POTION_NAMES = new Set(combatDefinitions.startCombatPotions ?? []);
 
 function getWeaponId(player) {
-  return player ? server().read.equipment(player)[data().slots.weapon]?.id ?? -1 : -1;
+  return player ? server().equipment(player)[data().slots.weapon]?.id ?? -1 : -1;
 }
 
 function getAmmoId(player) {
-  return player ? server().read.equipment(player)[data().slots.ammunition]?.id ?? -1 : -1;
+  return player ? server().equipment(player)[data().slots.ammunition]?.id ?? -1 : -1;
 }
 
 function resolveInventorySlotByItemId(player, itemId, snapshot = null, preferredSlot = -1) {
   if (!player || !Number.isInteger(itemId) || itemId <= 0) {
     return -1;
   }
-  const inventoryItems = server().read.inventory(player);
+  const inventoryItems = server().inventory(player);
   const validatedPreferredSlot = Number.isInteger(preferredSlot) ? preferredSlot : -1;
   if (validatedPreferredSlot >= 0) {
     const item = inventoryItems[validatedPreferredSlot];
@@ -150,14 +150,14 @@ function classifyWeaponInterface(weaponInterface) {
 function resolveCurrentCombatType(player, weaponInterface, currentWeaponId) {
   const S = server();
   if (
-    S.read.casting(player) ||
+    S.castingSpell(player) != null ||
     // Another player's autocast setting is not on screen; a staff in their hands is.
-    ((player !== S.read.self() || S.read.autocastSpell(player) != null) && (isStaffInterface(weaponInterface) || S.read.staffEquipped(player)))
+    ((player !== S.self() || S.autocastSpell(player) != null) && (isStaffInterface(weaponInterface) || S.staffEquipped(player)))
   ) {
     return "magic";
   }
-  if (SPEC_WEAPON_IDS.has(currentWeaponId) && S.read.specialActive(player)) {
-    const specialType = S.read.specialStyle(player);
+  if (SPEC_WEAPON_IDS.has(currentWeaponId) && S.specialActive(player)) {
+    const specialType = S.specialStyle(player);
     if (specialType != null) {
       return specialType;
     }
@@ -177,8 +177,8 @@ function cloneAmmoCandidate(ammo) {
 
 function buildCombatSnapshot(player, state, nowMs) {
   const pvp = state?.pvp;
-  const inventoryItems = server().read.inventory(player);
-  const currentWeaponInterface = server().read.weaponInterface(player);
+  const inventoryItems = server().inventory(player);
+  const currentWeaponInterface = server().weaponInterface(player);
   const currentWeaponId = getWeaponId(player);
   const currentAmmoId = getAmmoId(player);
   const currentCombatType = resolveCurrentCombatType(
@@ -282,7 +282,7 @@ function buildCombatSnapshot(player, state, nowMs) {
   }
 
   // Ancients can be manually cast without a staff (notably the NH pure preset).
-  if (!styleCandidatesByType.has("magic") && server().read.spellbook(player) === "ancient") {
+  if (!styleCandidatesByType.has("magic") && server().spellbook(player) === "ancient") {
     styleCandidatesByType.set("magic", {
       combatType: "magic", weaponId: currentWeaponId, slot: -1,
       weaponInterface: currentWeaponInterface, ammo: null, current: false,
@@ -311,10 +311,10 @@ function getPvpCombatSnapshot(player, state, nowMs) {
   const currentWeaponId = getWeaponId(player);
   const currentAmmoId = getAmmoId(player);
   const S = server();
-  const currentWeaponInterface = S.read.weaponInterface(player);
-  const castSpellId = S.read.casting(player);
-  const autocastSpellId = S.read.autocastSpell(player);
-  const specialActive = S.read.specialActive(player);
+  const currentWeaponInterface = S.weaponInterface(player);
+  const castSpellId = S.castingSpell(player);
+  const autocastSpellId = S.autocastSpell(player);
+  const specialActive = S.specialActive(player);
   if (
     cached &&
     cached.currentWeaponId === currentWeaponId &&

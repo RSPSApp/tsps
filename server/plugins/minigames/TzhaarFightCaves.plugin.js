@@ -207,8 +207,6 @@ function createArea() {
       mobile.setAttribute(ATTR_WAVE, null);
       mobile.setAttribute(ATTR_ROTATION, null);
       mobile.setAttribute(ATTR_WON, false);
-      // A run left this way is lost, so its TzTok-Jad task goes as the exit's and a death's do (finishRun).
-      leaveTaskArea(mobile);
     }
   };
   return new FightCaveArea();
@@ -254,8 +252,6 @@ function spawn(session, player, id, at, attack = true) {
   const npc = api.spawnNpc({ id, x: at.x, y: at.y, z: 0, owner: player });
   if (!npc) return null;
   npc.__skipDefaultRespawn = true;
-  // The run it belongs to, for a TzTok-Jad Slayer task (onTaskMatch): read even once its body is gone.
-  npc.__fightCaveRun = session;
   session.area.add(npc);
   session.npcs.add(npc);
   if (attack) {
@@ -533,27 +529,6 @@ function creditJad(player, session) {
 function leaveTaskArea(player) {
   const npcId = core.NpcIdentifiers.TZTOK_JAD;
   api.emitCustomEvent("slayer:leave-task-area", { player, npcId, message: "the fight cave" });
-}
-
-/** The TzTok-Jad Slayer task (slayer_task 97). */
-const TZTOK_JAD_TASK_ID = 97;
-
-/**
- * `slayer:on-task-match` (Tasks.Slayer.js): on a TzTok-Jad task, every monster of the player's run counts as
- * the task's, Jad's healers too: for the on-task bonuses that ask `slayer:on-task` (the Slayer helmet's for the
- * whole run, as the Wiki has it for TzKal-Zuk's) and for their Slayer XP, which the Wiki adds up for a task's
- * run (Slayer task/TzHaar: 11,760 from the waves and healers) and rsprox 83 shows for each of them. Only the
- * player's own run: asked by id, inside one.
- */
-function onTaskMatch(request) {
-  if (!request || request.task?.taskId !== TZTOK_JAD_TASK_ID || !request.player) return;
-  const session = sessions.get(request.player);
-  if (!session) return;
-  if (request.npc) {
-    if (request.npc.__fightCaveRun === session) request.onTask = true;
-    return;
-  }
-  request.onTask = true;
 }
 
 /** "slayer:task-kill": Jad's Slayer experience is his own, told as recorded. */
@@ -862,7 +837,6 @@ module.exports = {
     pluginApi.onCustomEvent("npc-drops:tertiary-chance", jadPetChance);
     pluginApi.onNpcDeath(jadDied);
     pluginApi.onCustomEvent("slayer:task-kill", jadSlayerXp);
-    pluginApi.onCustomEvent("slayer:on-task-match", onTaskMatch);
     pluginApi.onCustomEvent("player:bootstrap-complete", resumeIntro);
     pluginApi.onCustomEvent("welcome-screen:skip", skipWelcomeScreen);
     pluginApi.onCustomEvent("bestiary:encounters", describeEncounters);
@@ -873,5 +847,4 @@ module.exports = {
   jadSpawn,
   rotationAt,
   setNextWave,
-  onTaskMatch,
 };

@@ -160,7 +160,6 @@ function fakePlayer(name = 'Gladiator') {
     showHitsplat: (damage, splat) => p.splats.push([damage, splat.mine]),
     prayers: [],
     getPrayerActive: () => p.prayers,
-    notePrayerSwitched() {},
     getQuickPrayers: () => quickPrayers,
     getAppearance: () => ({ setHeadHint() {} }),
     getBonusManager: () => bonuses,

@@ -11,6 +11,7 @@ import { Item } from "../Item";
 import { PluginManager } from "../../../plugins/PluginManager";
 import { Wilderness } from "../../content/wilderness/Wilderness";
 import { PlayerRights } from "../rights/PlayerRights";
+import { hasGlobalWorldTag } from "../../definition/WorldDefinition";
 
 /** Varbit busy: set while a teleport tablet works (OSRS capture). */
 const BUSY_VARBIT = 12393;
@@ -226,7 +227,8 @@ export class TeleportHandler {
             return false;
         }
 
-        if (Wilderness.isIn(player) && player.getWildernessLevel() > wildernessLevelLimit && player.getRights() !== PlayerRights.DEVELOPER) {
+        if (Wilderness.isIn(player) && player.getWildernessLevel() > wildernessLevelLimit && player.getRights() !== PlayerRights.DEVELOPER &&
+            !(player.isPlayerBot() && hasGlobalWorldTag("pvp"))) {
             player.sendMessage(`You must be below level ${wildernessLevelLimit} of Wilderness to use teleportation.`);
             return false;
         }

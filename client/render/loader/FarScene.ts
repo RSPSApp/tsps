@@ -104,7 +104,7 @@ export function addFarTerrainChunk(buffer: SceneBuffer, scene: Scene, level: num
             // Preserve the compact renderer's existing vertex ordering and UV metadata.
             const vertex = (v: Vertex) => buffer.vertexBuf.addVertex(v.x + offset, v.y, v.z + offset, v.hsl, 255, -recipe / 64, 0, -1);
             const indices = ring.map(vertex), centerIndex = vertex(center);
-            for (let i = 0; i < indices.length; i++) buffer.indices.push3(centerIndex, indices[i], indices[(i + 1) % indices.length]);
+            for (let i = 0; i < indices.length; i++) buffer.indices.push(centerIndex, indices[i], indices[(i + 1) % indices.length]);
         }
     }
 }

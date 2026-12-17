@@ -64,48 +64,15 @@ function setAll(hit, damageOf) {
   hit.updateTotalDamage();
 }
 
-/**
- * Whether this part of the fight takes nothing now: the shielded, defeated or rubble forms, the
- * broken tail, the tail while it is down, and the head while the body is fought (live answers each
- * feather of that phase with Thorns on the head for 0: Leagues VI 4054, 26 of 26; nobody hits it).
- */
-function takesNothing(npc, fight) {
-  const id = npc.getId();
-  return id === Shared.NPC.HEAD_SHIELDED || id === Shared.NPC.HEAD_DEFEATED || id === Shared.NPC.RUBBLE
-    || id === Shared.NPC.TAIL_BROKEN || (id === Shared.NPC.TAIL && !fight.tailUp)
-    || (id === Shared.NPC.HEAD && fight.phase === "body");
-}
-
-/** The fight a part of the Hueycoatl belongs to, or null. */
-function fightOf(npc) {
-  if (!npc?.isNpc?.()) return null;
-  const id = npc.getId();
-  if (!Shared.isFighter(id) && id !== Shared.NPC.RUBBLE && id !== Shared.NPC.TAIL_BROKEN && id !== Shared.NPC.HEAD_DEFEATED) return null;
-  return Shared.sessionOfNpc(npc)?.fight ?? null;
-}
-
-/**
- * Reflected damage (Demonic Pacts' Thorns and shield reflect, a recoil ring, Vengeance) comes as
- * damage, not a hit: the same parts take nothing of it.
- */
-function reflectedDamage({ target, hit }) {
-  if (!hit?.isReflected?.() || hit.getDamage() <= 0) return;
-  const fight = fightOf(target);
-  if (fight && takesNothing(target, fight)) hit.setDamage(0);
-}
-
-/** "combat:takes-nothing": whether a part of the fight takes no damage now (Thorns pays no XP then). */
-function takesNothingNow(request) {
-  const fight = fightOf(request?.npc);
-  if (fight && takesNothing(request.npc, fight)) request.takesNothing = true;
-}
-
 function modifyHit({ npc, hit }) {
-  const fight = fightOf(npc);
-  if (!fight) return;
+  if (!Shared.isFighter(npc.getId()) && npc.getId() !== Shared.NPC.RUBBLE && npc.getId() !== Shared.NPC.TAIL_BROKEN
+    && npc.getId() !== Shared.NPC.HEAD_DEFEATED) return;
   const session = Shared.sessionOfNpc(npc);
+  if (!session?.fight) return;
+  const { fight } = session;
   const id = npc.getId();
-  if (takesNothing(npc, fight)) {
+  if (id === Shared.NPC.HEAD_SHIELDED || id === Shared.NPC.HEAD_DEFEATED || id === Shared.NPC.RUBBLE
+    || id === Shared.NPC.TAIL_BROKEN || (id === Shared.NPC.TAIL && !fight.tailUp)) {
     setAll(hit, () => 0);
     return;
   }
@@ -287,8 +254,6 @@ function attach(pluginApi) {
   pluginApi.persistAttribute(Shared.KILLS_ATTRIBUTE, 0);
   pluginApi.persistAttribute(Shared.BEST_TICKS_ATTRIBUTE, 0);
   pluginApi.onNpcHitModify(modifyHit);
-  pluginApi.onCustomEvent("combat:damage-apply", reflectedDamage);
-  pluginApi.onCustomEvent("combat:takes-nothing", takesNothingNow);
   pluginApi.onCombatHitResolved(hitResolved);
   pluginApi.onCustomEvent("combat-achievements:personal-best", personalBest);
   pluginApi.onCustomEvent("combat-achievements:kill-count", killCounts);
@@ -297,5 +262,5 @@ function attach(pluginApi) {
 
 module.exports = {
   attach, killed, world,
-  _test: { ironmanKeeps, qualifies, lootFor, scaled, crushHighest, isMain, isUnique, isTertiary, modifyHit, reflectedDamage, takesNothing },
+  _test: { ironmanKeeps, qualifies, lootFor, scaled, crushHighest, isMain, isUnique, isTertiary },
 };

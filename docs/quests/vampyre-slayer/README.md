@@ -23,9 +23,6 @@ only they show. Facts: [docs/f2p-lumbridge-vampyre.md](../../f2p-lumbridge-vampy
 
 Newest first.
 
-- **fixed** After The Blood Moon Rises Dr Harlow was nowhere: the cache hides him in the Blue Moon
-  Inn then, and he was not spawned in Myreque's Rest in Burgh de Rott. He is there now, with the
-  talk the Wiki has for him (Transcript:Dr Harlow 15432423).
 - **fixed** Found in review: a cupboard search wrote its line twice (a game message beside the
   box's own), and "The coffin is sealed shut." was a game message where live shows a message
   box.

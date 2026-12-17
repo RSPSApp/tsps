@@ -15,8 +15,6 @@ const InfernalPickaxe = require("../plugins/skills/mining/InfernalPickaxe.Mining
 InfernalPickaxe.attach({
   core: { Skill, Equipment, ItemIds, ItemIdentifiers },
   onItemOnItem() {},
-  onItemAction() {},
-  persistAttribute() {},
 });
 
 function pickaxe(id = ItemIds.INFERNAL_PICKAXE, meta = {}) {
@@ -49,7 +47,6 @@ function createPlayer(inventory, smithing = 85) {
       addExperiences: (skill, amount) => xp.push([skill, amount]),
     }),
     sendMessage: (message) => messages.push(message),
-    getAttribute: () => undefined,
   };
   return player;
 }

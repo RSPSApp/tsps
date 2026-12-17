@@ -621,8 +621,7 @@ function giveToKiller({ killer, victim }) {
   // An Ironman killer takes none of it: it drops for the victim (PlayerDeathTask.lootOwner).
   const owner = PlayerDeathTask.lootOwner(victim, killer);
   for (const item of pending.items) {
-    if (isSupply(item.id) || !PlayerDeathTask.allowsLoot(victim, killer, item.id)) continue;
-    ItemOnGroundManager.registerLocation(owner, new Item(item.id, item.amount, item.meta), pending.location);
+    if (!isSupply(item.id)) ItemOnGroundManager.registerLocation(owner, new Item(item.id, item.amount, item.meta), pending.location);
   }
 }
 

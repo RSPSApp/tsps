@@ -6,8 +6,10 @@
 // refreshes them while the script runs.
 //
 // What it carries is only what no client could see, and only for the scripts that need it:
-//   every script:        bots (the plan's bots, lower case)
+//   every script:        bots (the plan's bots, lower case), owner, ownerOnline, ownerAt (a companion's owner may be off screen)
 //   PvP and minigames:   instance (its own; a client draws only its own instance's players)
+// Mahogany Homes, Nex and Sailing read the game as a player does (Amy's chat, the furniture in view, Nex's shouts, the wrecks
+// sailed past), so they take no briefing field beyond the owner's.
 // Everything a client shows (who attacks whom, prayers, health bars, deaths, the world's type) a script notices itself.
 
 const { planView, handleOf } = require("../player-sdk/Handles.PlayerSdk");
@@ -20,6 +22,9 @@ const { PARAMS_ATTRIBUTE } = require("../player-sdk/ScriptRuntime.PlayerSdk");
  */
 const FIELDS = Object.freeze({
   bots: "Which players are the plan's bots is the server's record; nothing on a player's screen says it.",
+  owner: "A bot's owner is the server's record of who a companion belongs to; it is not shown to anyone.",
+  ownerOnline: "Whether the owner is online matters when they are far away; a client does not see a stranger across the world.",
+  ownerAt: "Where the owner stands when they are off screen (a teleport away) is not on the companion's screen.",
   instance: "Which private instance the player is in (a minigame's game) is the server's; the client draws only that instance's players.",
 });
 
@@ -31,8 +36,14 @@ const lower = (name) => String(name ?? "").toLowerCase();
 function briefingFor(entry, entries) {
   const view = planView();
   const self = handleOf(entry.player);
+  const ownerName = view.owner(self);
+  const owner = ownerName ? view.playerNamed(ownerName) : null;
+  const id = entry.script.id;
   const brief = {
     bots: entries.map((each) => lower(each.username)),
+    owner: ownerName ? lower(ownerName) : null,
+    ownerOnline: ownerName ? !!owner : null,
+    ownerAt: owner ? view.location(owner) : null,
   };
   if (entry.script.pvpEngine === true) brief.instance = view.instance(self) ?? null;
   return brief;

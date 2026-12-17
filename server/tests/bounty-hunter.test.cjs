@@ -485,7 +485,7 @@ test("real Bounty Hunter deaths return humans to the lobby and honour Skully's l
     { name: 'enabled keys collect a human victim', enabled: true },
     { name: 'enabled keys collect a BH bot victim', enabled: true, victimBot: true },
     { name: 'disabled keys leave ordinary ground loot', enabled: false },
-    { name: 'a bot killer with keys on gets the key, as a player does', enabled: true, killerBot: true },
+    { name: 'bot killers leave ordinary ground loot', enabled: true, killerBot: true },
     { name: 'five keys leave ordinary ground loot', enabled: true, limit: true },
     { name: 'full inventory drops the key at the victim tile', enabled: true, full: true },
     { name: 'supply and floor-value settings still filter the key', enabled: true, settings: true },
@@ -507,7 +507,7 @@ test("real Bounty Hunter deaths return humans to the lobby and honour Skully's l
     }
     kill(victim, killer);
     const received = killer.getInventory().getValidItems().filter(keys.isLootKey), droppedKeys = floor.filter((x) => keys.isLootKey(x.item));
-    if (scenario.enabled && !scenario.limit) {
+    if (scenario.enabled && !scenario.killerBot && !scenario.limit) {
       const key = scenario.full ? droppedKeys[0]?.item : received[0];
       assert.ok(key && keys.isLootKey(key));
       assert.deepEqual(keys.keyItems(key), scenario.settings ? [{ id: core.ItemIdentifiers.COINS, amount: 10, meta: null }]

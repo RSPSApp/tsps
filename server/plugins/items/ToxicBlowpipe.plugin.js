@@ -533,40 +533,19 @@ function unchargeBlowpipe({ player, item, slot }) {
  */
 function dismantleBlowpipe({ player, item, slot }) {
   if (item?.getId?.() !== core.ItemIdentifiers.TOXIC_BLOWPIPE_EMPTY_) return false;
-  if (canDismantle(player, item, slot)) dismantleIntoScales(player, item, slot);
-  return true;
-}
-
-/**
- * Whether the item in this slot can become 20,000 scales now. Says why not: a preset item would
- * come back as free, unrestricted scales, and a full scale stack has no room.
- */
-function canDismantle(player, item, slot) {
   const inventory = player.getInventory();
-  if (inventory.getItems()[slot] !== item) return false;
+  if (inventory.getItems()[slot] !== item) return true;
+  // A preset pipe would come back as free, unrestricted scales.
   if (restricted(item)) {
     player.sendMessage(PRESET_TEXT);
-    return false;
+    return true;
   }
-  const scales = new core.Item(core.ItemIdentifiers.ZULRAHS_SCALES, DISMANTLE_SCALES);
-  if (inventory.getItems().some((held) => held && sameStack(held, scales)) && inventory.getAddableAmount(scales) < DISMANTLE_SCALES) {
-    player.sendMessage(NO_SPACE);
-    return false;
-  }
-  return true;
-}
-
-/**
- * The item becomes 20,000 Zulrah's scales, in its own slot unless a stack of scales is already
- * carried (rsprox 100920: the fang's and visage's slots empty and the carried stack grows by
- * 20,000, with no message or sound).
- */
-function dismantleIntoScales(player, item, slot) {
-  const inventory = player.getInventory();
-  // Read first: deleteAtSlot clears the item it removes.
-  const itemId = item?.getId?.() ?? null;
   const scales = new core.Item(core.ItemIdentifiers.ZULRAHS_SCALES, DISMANTLE_SCALES);
   if (inventory.getItems().some((held) => held && sameStack(held, scales))) {
+    if (inventory.getAddableAmount(scales) < DISMANTLE_SCALES) {
+      player.sendMessage(NO_SPACE);
+      return true;
+    }
     inventory.deleteAtSlot(slot, 1);
     inventory.add(scales, true);
   } else {
@@ -574,33 +553,8 @@ function dismantleIntoScales(player, item, slot) {
     inventory.refreshItems();
   }
   // `zulrah:unique-dismantled` { player, itemId } (a league's "Dismantle a Zulrah scale unique for 20,000 scales").
-  pluginApi?.emitCustomEvent?.("zulrah:unique-dismantled", { player, itemId });
-}
-
-/**
- * Dismantle on the tanzanite fang, magic fang, serpentine visage and uncharged serpentine helm
- * (Wiki: each dismantles into 20,000 Zulrah's scales). rsprox 100920 (Leagues V, the visage and
- * the fang): "<name>: Dismantle item into 20,000 scales?" (Yes / No), then the scales on Yes.
- * The answer is checked again: an item moved or swapped while the prompt was open stays.
- */
-function dismantleUnique({ player, item, slot }) {
-  const itemId = item?.getId?.();
-  if (!isZulrahUnique(itemId)) return false;
-  if (!canDismantle(player, item, slot)) return true;
-  const name = item.getDefinition?.()?.getName?.() ?? "Item";
-  pluginApi.sendMultiChatboxPrompt(player, `${name}: Dismantle item into 20,000 scales?`,
-    "Yes", (owner) => {
-      if (item.getId() === itemId && canDismantle(owner, item, slot)) dismantleIntoScales(owner, item, slot);
-    },
-    "No", () => {});
+  pluginApi?.emitCustomEvent?.("zulrah:unique-dismantled", { player, itemId: item?.getId?.() ?? null });
   return true;
-}
-
-/** The Zulrah drops (and the helm made from the visage) that dismantle behind the prompt. */
-function isZulrahUnique(itemId) {
-  const I = core.ItemIdentifiers;
-  return itemId === I.TANZANITE_FANG || itemId === I.MAGIC_FANG || itemId === I.SERPENTINE_VISAGE
-    || itemId === I.SERPENTINE_HELM_UNCHARGED_;
 }
 
 /** Whether an item is charged with Zulrah's scales (Wiki: Zulrah's scales). */
@@ -999,10 +953,6 @@ module.exports = {
     api.onItemOnItem(itemOnItem);
     api.onGroundItemPickup(pickupIntoBlowpipe);
     api.onCustomEvent("item:fill-charges", fillCharges);
-    api.onItemAction("Tanzanite fang", { Dismantle: dismantleUnique });
-    api.onItemAction("Magic fang", { Dismantle: dismantleUnique });
-    api.onItemAction("Serpentine visage", { Dismantle: dismantleUnique });
-    api.onItemAction("Serpentine helm (uncharged)", { Dismantle: dismantleUnique });
     api.onItemAction("Drygore blowpipe", { Check: checkBlowpipe, Unload: unloadBlowpipe });
     api.onItemAction("Toxic blowpipe", {
       Check: checkBlowpipe,
@@ -1028,5 +978,5 @@ module.exports = {
     api.onInterfaceActionButton(CONFIRM_BUTTON, confirmPrompt);
     api.onCustomEvent("destroy-item:prompt", forgetPrompt);
   },
-  _test: { dartShot, BlowpipeState, checkBlowpipe, removeDarts, removeEverything, fillCharges, dismantleBlowpipe, dismantleUnique, pickupIntoBlowpipe, itemOnItem, unloadBlowpipe, combatMethod, spendArmedShot, CONFIRM_GROUP_ID },
+  _test: { dartShot, BlowpipeState, checkBlowpipe, removeDarts, removeEverything, fillCharges, dismantleBlowpipe, pickupIntoBlowpipe, itemOnItem, unloadBlowpipe, combatMethod, spendArmedShot, CONFIRM_GROUP_ID },
 };

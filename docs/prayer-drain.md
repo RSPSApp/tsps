@@ -24,11 +24,7 @@ once per tick while a prayer is on. Tests: `server/tests/prayer-drain.test.cjs`.
   numbers were per-minute rates scaled by 0.6, which drained the first-tier prayers three times as
   fast (Thick Skin took a point every 12 seconds), Chivalry almost twice as fast, and Rapid
   Restore, Rapid Heal, Protect Item, Preserve, Smite, Piety, Rigour and Augury slightly off.
-- A prayer switched on is not charged on its own tick (1-tick flicking stays free). It doesn't
-  hold off the shutdown below: if a Smite takes Prayer to 0 on the tick a prayer was clicked on,
-  every prayer still goes off that tick, so a death on that tick takes Protect Item and Retribution
-  with them (Wiki: [Smite](https://oldschool.runescape.wiki/w/Smite), the 12 January 2017 change).
-  Until 2026-12-16 the free tick skipped the shutdown as well.
+- A prayer switched on is not charged on its own tick (1-tick flicking stays free).
 - When Prayer is 0 at the start of the next drain tick, every prayer is switched off and the
   player gets "You have run out of prayer points, you can recharge at an altar." Whatever
   took the points to 0 (the drain itself, Smite, a monster's drain) leads to the same shutdown, except

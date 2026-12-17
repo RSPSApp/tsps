@@ -29,13 +29,7 @@ function tileFactsOf(player) {
   if (cached && location && cached.x === location.x && cached.y === location.y && cached.z === location.z) {
     return cached;
   }
-  const facts = factsOfTile(Location.readTile(location));
-  if (facts) tileFacts.set(player, facts);
-  return facts;
-}
-
-/** The Wilderness facts of a tile, from the map alone (what a client works out from the minimap and the map). */
-function factsOfTile(tile) {
+  const tile = Location.readTile(location);
   if (!tile) {
     return null;
   }
@@ -55,13 +49,8 @@ function factsOfTile(tile) {
     pvpOverlay: needsPvpOverlay(tile),
     level: Wilderness.levelAt(tile.x, tile.y),
   };
+  tileFacts.set(player, facts);
   return facts;
-}
-
-/** The Wilderness level at a tile as the attack rule counts it: 0 on safe ground and outside the Wilderness. */
-function wildernessLevelOfTile(location) {
-  const facts = factsOfTile(Location.readTile(location));
-  return !facts || facts.safe ? 0 : facts.inWilderness ? facts.level : 0;
 }
 
 // ---------------------------------------------------------------------------
@@ -164,11 +153,8 @@ function wildernessLevelOf(player) {
  * levelled tile keeps its +15 bonus and each unlevelled tile uses the configured range.
  */
 function wildernessAttackRange(attacker, target) {
-  return attackRangeFor(wildernessLevelOf(attacker), wildernessLevelOf(target));
-}
-
-/** The range rule on plain numbers (each side's Wilderness level), so a client can apply it to what it sees. */
-function attackRangeFor(attackerLevel, targetLevel) {
+  const attackerLevel = wildernessLevelOf(attacker);
+  const targetLevel = wildernessLevelOf(target);
   if (hasGlobalWorldTag("pvp")) {
     const attackerRange = attackerLevel > 0 ? attackerLevel + PVP_WORLD_ATTACK_RANGE : unlevelledPvpRange;
     const targetRange = targetLevel > 0 ? targetLevel + PVP_WORLD_ATTACK_RANGE : unlevelledPvpRange;
@@ -183,16 +169,11 @@ function attackRangeFor(attackerLevel, targetLevel) {
  * unattackable candidates before spending a tick pathing towards them.
  */
 function canAttackByWildernessLevel(attacker, target) {
-  return levelRangeAllows(wildernessLevelOf(attacker), wildernessLevelOf(target), combatLevelOf(attacker), combatLevelOf(target));
-}
-
-/** The level-range rule on plain numbers: Wilderness levels and combat levels of both sides. */
-function levelRangeAllows(attackerLevel, targetLevel, attackerCombat, targetCombat) {
-  const range = attackRangeFor(attackerLevel, targetLevel);
+  const range = wildernessAttackRange(attacker, target);
   if (range === 0 && !hasGlobalWorldTag("pvp")) {
     return true;
   }
-  return Math.abs(attackerCombat - targetCombat) <= range;
+  return Math.abs(combatLevelOf(attacker) - combatLevelOf(target)) <= range;
 }
 
 function sendThrottled(player, messages) {
@@ -782,7 +763,5 @@ module.exports = {
   },
   // Shared with bot target selection so the rule has one home.
   canAttackByWildernessLevel,
-  levelRangeAllows,
-  wildernessLevelOfTile,
   wildernessAttackRange,
 };

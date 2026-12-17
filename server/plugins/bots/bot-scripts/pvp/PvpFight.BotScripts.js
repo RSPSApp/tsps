@@ -25,7 +25,7 @@ function pvpTurn({ player, state, controller, nowMs, exitWhenIdle = false }) {
   speakTurn();
   // What the world's events gave it to do (a kill it saw), now on its own turn.
   runOwnTurn(state, nowMs);
-  if (S.read.healthRatio(player) <= 0 || S.read.dying(player)) {
+  if (S.healthRatio(player) <= 0 || S.dying(player)) {
     return "running";
   }
   // Its own upkeep first (boosts, a retreat, eating when hit): the turn goes to that when it acts.
@@ -38,8 +38,8 @@ function pvpTurn({ player, state, controller, nowMs, exitWhenIdle = false }) {
   if (state.pvp.retreat) {
     return "running";
   }
-  const targetAlive = [S.read.attacker(player), S.read.target(player), state.pvp.targetPlayer].some((target) =>
-    !!target && S.read.online(target) && S.read.healthRatio(target) > 0);
+  const targetAlive = [S.attacker(player), S.target(player), state.pvp.targetPlayer].some((target) =>
+    !!target && S.online(target) && S.healthRatio(target) > 0);
   if (targetAlive) {
     controller.tick({ player, state, nowMs });
     return "running";
@@ -47,8 +47,7 @@ function pvpTurn({ player, state, controller, nowMs, exitWhenIdle = false }) {
   if (exitWhenIdle) {
     return "success";
   }
-  // Stay available for a PJ while the host waits to restock. Incoming fights still run above.
-  if (state.pvp.restockAt == null && nowMs >= Number(state.pvp.nextActionAt ?? 0)) {
+  if (nowMs >= Number(state.pvp.nextActionAt ?? 0)) {
     controller.seek({ player, state, nowMs });
   }
   if (!state.pvp.targetUsername) {

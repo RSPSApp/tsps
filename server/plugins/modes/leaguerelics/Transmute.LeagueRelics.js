@@ -12,16 +12,11 @@
  *   Alchemic Divergence costs none, 6 May 2026), every 5 ticks (`skills:action-interval`, kind
  *   `transmute`: Flow State's 2), a click during a cast waiting for it. As recorded (237/01102, 01106, 238/04211): a stack, noted or stackable, gives 10 of the
  *   next tier in the same form (noted stays noted) and is cast on again every 5 ticks while its
- *   slot holds it, with the graphic alone; loose items convert up to 10 of those held, in place,
- *   the first 10 by slot, so they never need a free slot: 237/01106 (16 April 2026, tick 1690)
- *   holds 13 mithril ore with 6 free and a click on slot 5 turns slots 4-9 and 11-14 to coal at
- *   1694; 237/01102 turns 10 uncut rubies with none free in their own slots. Launch day refused
- *   more than 10 held without a free slot for each (237/01102, 15 April 2026: the red no-room line
- *   at 23 held with 0 free, 16 with 0, 15 with 1, 11 with 5); Jagex fixed that the next day
- *   (r/2007scape, 16 April 2026, "You do not have inventory space for anymore transmuted items of
- *   that type.", JagexHusky: "It'll be fixed shortly"; players then: "it has been fixed now"), and
- *   no later recording shows the line (37 recordings with casts, 16 April-2 June). With
- *   the bank toggle on a stack's products go to the bank.
+ *   slot holds it, with the graphic alone; loose items convert up to 10 of those held, in place:
+ *   holding 10 or fewer needs no free slot (the products take the slots the cast empties; 237/01102
+ *   10 uncut rubies with none free), holding more needs a free slot for each of the 10 (237/01102:
+ *   refused at 11 held with 5 free, 15 with 1, 16 and 23 with none); with the bank toggle on a
+ *   stack's products go to the bank.
  *   The lines: "Nothing interesting happens." for an item no row has, an item box for the lowest
  *   tier, the red no-room line, each word for word.
  * - The ledger (`TRANSMUTATION_LEDGER`), carried or worn in the shield slot, is an endless source
@@ -150,8 +145,9 @@ function plan(player, item, productId) {
       return { stack, amount, bank: true };
     }
   }
-  // Loose: each product takes the slot of the item it replaces, so it always fits (a stackable
-  // product still needs room for its stack). A stack's product is plain, so it merges only into a plain stack of it (a preset stack of the
+  // Loose: the cast empties the slots it takes before the products go in, so all of them held
+  // (10 or fewer) always fit; more held than one cast takes needs a free slot for each product.
+  // A stack's product is plain, so it merges only into a plain stack of it (a preset stack of the
   // same id does not count), or takes a free slot.
   let room;
   if (stack) {
@@ -160,8 +156,8 @@ function plan(player, item, productId) {
     preview.deleteAtSlot(inventory.getItems().indexOf(item), amount, false);
     room = preview.getAddableAmount(new core.Item(productId, amount)) >= amount;
   } else {
-    room = true;
-    if (stacks(productId)) {
+    room = amount === held || inventory.getFreeSlots() >= amount;
+    if (room && stacks(productId)) {
       const preview = new core.Inventory(player).setItems(inventory.getCopiedItems());
       takePlain(preview, itemId, amount);
       room = preview.getAddableAmount(new core.Item(productId, amount)) >= amount;

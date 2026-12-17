@@ -239,10 +239,8 @@ The bow shows the arrow being drawn: the ammunition's `<ammo>_arrow_launch` spot
   own rules: resistance below 100% and no `"combat:unfreezable"` flag). Known but not modelled yet: the
   [Smoke sceptre](https://oldschool.runescape.wiki/w/Smoke_ancient_sceptre?action=raw)'s 20%
   healing reduction for 6 seconds (10 ticks) on poisoned targets hit by Smoke spells (tsps has no
-  healing-reduction effect). The
-  [Shadow sceptre](https://oldschool.runescape.wiki/w/Shadow_ancient_sceptre?action=raw)'s Shadow spells
-  also lower Strength and Defence, each unless it is already lowered, by the Attack drain's own 11%
-  (rush, burst) or 16.5% (blitz, barrage) (Wiki: Shadow spells, revision 15008756).
+  healing-reduction effect). Only the
+  Shadow sceptre's Strength/Defence drains have no exact Wiki values.
 - [Zuriel's staff (bh)](https://oldschool.runescape.wiki/w/Zuriel%27s_staff_(bh)?action=raw)
   (`ZurielsStaff.plugin.js`, activated cache id 27920 only): standard and Ancient Magicks
   offensive spells cast in 4 ticks, hand casts included (the page has no autocast-only rule,

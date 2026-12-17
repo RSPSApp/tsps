@@ -15,9 +15,9 @@
  *   barge's Quick-Travel 239/4263, Andras's Slepe boat 231/372, the Morytania boats 231/392):
  *   fade_overlay out, the move a few ticks later (facing the route's `face` tile, if it has one),
  *   back in. A route may add song 147 with its own `jingle`, an empty `messageBox` held until the
- *   fade back in, and its `message` on any tick of the trip. A `box` is a message box with its text
- *   and no continue from the click: it gains its continue on tick `box.continue` (Kathy Corkat's
- *   boat, from a video) or closes on tick `box.close` (Sandicrahb's, rsprox 231/3028).
+ *   fade back in, and its `message` on any tick of the trip. A `box` (Kathy Corkat's boat, from a
+ *   video) is a message box with its text and no continue from the click; it gains its continue on
+ *   tick `box.continue`.
  * - rowing (Jeb, 224/1434; Holgart in Sea Slug, 20261110T112750): fade out, then seaslug_boat_travel
  *   (461) over the platform with the route's layer, jingle 172 and the minimap off; six ticks later
  *   (the route's `arriveTick` from the click, when its leg is longer) the message box and fade in.
@@ -122,16 +122,14 @@ function messageBox(player, text) {
 
 /**
  * A route's `box`: its text without a continue as a conversation of its own (so a transcript that
- * started the trip leaves it open), then the same box with its continue if the route gives it one.
- * Returns what moves it on to that or closes it, which does nothing once the player has closed it.
+ * started the trip leaves it open), then the same box with its continue. Returns what gives it the
+ * continue, which does nothing once the player has closed it.
  */
 function heldBox(player, box) {
   const { ActionDialogue, DialogueChainBuilder, StatementDialogue } = Common.core;
   const manager = player.getDialogueManager();
   const held = new ActionDialogue(0, { execute: () => StatementDialogue.send(player, box.text, false) }, true);
-  const chain = new DialogueChainBuilder().add(held);
-  if (box.continue != null) chain.add(new StatementDialogue(1, box.text));
-  manager.startDialogues(chain);
+  manager.startDialogues(new DialogueChainBuilder().add(held).add(new StatementDialogue(1, box.text)));
   return () => {
     if (manager.getCurrent?.() === held) manager.advance();
   };
@@ -267,7 +265,7 @@ function fadeTrip(player, trip) {
   if (trip.message?.at === 0) message(player, trip.message.text, trip.message.spam);
   fade(player, true);
   if (box) out.withChatboxOwner(box, () => Common.core.StatementDialogue.send(player, trip.messageBox, false));
-  const moveBoxOn = trip.box ? heldBox(player, trip.box) : null;
+  const allowContinue = trip.box ? heldBox(player, trip.box) : null;
   Common.begin(player, pending);
   const finish = () => {
     if (!isCurrent()) return;
@@ -277,34 +275,41 @@ function fadeTrip(player, trip) {
     if (minimapOn != null) setMinimap(player, false);
     if (busyOff != null) setBusy(player, false);
   };
-  const steps = {};
-  /** Adds an action to a tick, after those already on it. */
-  const at = (tick, action) => {
-    const previous = steps[tick];
-    steps[tick] = () => { previous?.(); action(); };
+  const steps = {
+    [trip.teleport]: land,
+    [trip.fadeIn]: () => {
+      if (!isCurrent()) return;
+      if (minimapOn === trip.fadeIn) setMinimap(player, false);
+      fadeInMount = fade(player, false);
+      finish();
+    },
+    [trip.close]: () => {
+      // A back-to-back trip can mount its own fade before this delayed close fires. Only
+      // close the mount this trip created; closeSubInterfaceMount refuses another trip's.
+      if (fadeInMount) out.closeSubInterfaceMount(fadeInMount);
+      else out.closeSubInterface(OVERLAY_ATMOSPHERE_UID);
+    },
   };
-  at(trip.teleport, land);
-  at(trip.fadeIn, () => {
-    if (!isCurrent()) return;
-    if (minimapOn === trip.fadeIn) setMinimap(player, false);
-    fadeInMount = fade(player, false);
-    finish();
-  });
-  at(trip.close, () => {
-    // A back-to-back trip can mount its own fade before this delayed close fires. Only
-    // close the mount this trip created; closeSubInterfaceMount refuses another trip's.
-    if (fadeInMount) out.closeSubInterfaceMount(fadeInMount);
-    else out.closeSubInterface(OVERLAY_ATMOSPHERE_UID);
-  });
   const messageAt = trip.message?.at;
   if (messageAt > 0 && messageAt !== trip.teleport) {
-    at(messageAt, () => {
+    const previous = steps[messageAt];
+    steps[messageAt] = () => {
+      previous?.();
       if (isCurrent()) message(player, trip.message.text, trip.message.spam);
-    });
+    };
   }
-  if (moveBoxOn) at(trip.box.continue ?? trip.box.close, moveBoxOn);
-  if (minimapOff != null) at(minimapOff, () => setMinimap(player, true));
-  if (busyOn != null) at(busyOn, () => setBusy(player, true));
+  if (allowContinue) {
+    const previous = steps[trip.box.continue];
+    steps[trip.box.continue] = () => { previous?.(); allowContinue(); };
+  }
+  if (minimapOff != null) {
+    const previous = steps[minimapOff];
+    steps[minimapOff] = () => { previous?.(); setMinimap(player, true); };
+  }
+  if (busyOn != null) {
+    const previous = steps[busyOn];
+    steps[busyOn] = () => { previous?.(); setBusy(player, true); };
+  }
   runTicks(player, steps);
 }
 
@@ -410,16 +415,12 @@ function canGo(player, routeName) {
   return Common.core.TeleportHandler.destinationAllowed(player, Common.toLocation(route.to));
 }
 
-/**
- * Sends the player on a route by name; false if they're already travelling, it's unknown or they may not go.
- * `boxText` replaces the words of the route's `box` (Sandicrahb names the fare).
- */
-function travel(player, routeName, boxText = null) {
+/** Sends the player on a route by name; false if they're already travelling, it's unknown or they may not go. */
+function travel(player, routeName) {
   const route = Common.route(routeName);
   if (!route || !player || Common.travelling(player)) return false;
   if (!canGo(player, routeName)) return false;
   const trip = { ...route, routeName };
-  if (boxText != null) trip.box = { ...route.box, text: boxText };
   const from = player.getLocation().clone();
   STYLES[trip.style](player, trip);
   Common.api.emitCustomEvent("ferries:departed", { player, route: routeName, from });

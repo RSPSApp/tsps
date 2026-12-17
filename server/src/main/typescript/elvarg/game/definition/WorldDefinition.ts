@@ -257,7 +257,6 @@ export const WORLD_ZONE_BOUNDARIES: Record<WorldZoneTag, Boundary[]> = Object.as
     pvp: [],
     safe: [],
     "multi-combat": [],
-    "singles-plus": [],
     "all-buildings-safe": [],
 });
 
@@ -298,34 +297,6 @@ function indexFreeLand(): void {
     }
 }
 
-// Multi-combat boundaries per 64x64 map square. isMulti runs for every player each tick and in most
-// combat checks, and world.json lists over a thousand of these zones. Rebuilt when the list changes length.
-const multiCombatBySquare = new Map<number, Boundary[]>();
-let multiCombatIndexed = -1;
-
-function indexMultiCombat(): void {
-    multiCombatBySquare.clear();
-    const boundaries = WORLD_ZONE_BOUNDARIES["multi-combat"];
-    multiCombatIndexed = boundaries.length;
-    for (const boundary of boundaries) {
-        for (let squareX = boundary.getX() >> 6; squareX <= boundary.getX2() >> 6; squareX++) {
-            for (let squareY = boundary.getY() >> 6; squareY <= boundary.getY2() >> 6; squareY++) {
-                const key = (squareX << 8) | squareY;
-                const entry = multiCombatBySquare.get(key);
-                if (entry) entry.push(boundary);
-                else multiCombatBySquare.set(key, [boundary]);
-            }
-        }
-    }
-}
-
-/** True when a "multi-combat" zone covers the location, on its plane. */
-export function isMultiCombatZone(location: Location): boolean {
-    if (multiCombatIndexed !== WORLD_ZONE_BOUNDARIES["multi-combat"].length) indexMultiCombat();
-    return !!multiCombatBySquare.get(((location.getX() >> 6) << 8) | (location.getY() >> 6))
-        ?.some((boundary) => boundary.inside(location));
-}
-
 function syncRuntime(): void {
     WORLD_SPAWN.set(definition.spawn.x, definition.spawn.y, definition.spawn.z);
     for (const boundaries of Object.values(WORLD_ZONE_BOUNDARIES)) boundaries.length = 0;
@@ -338,7 +309,6 @@ function syncRuntime(): void {
         }
     }
     indexFreeLand();
-    indexMultiCombat();
 }
 
 function copyWorldDefinition(): WorldDefinitionData {

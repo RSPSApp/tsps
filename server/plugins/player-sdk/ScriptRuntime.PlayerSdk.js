@@ -1,18 +1,18 @@
 "use strict";
 
 const Runner = require("./Runner.PlayerSdk");
-const { runScript, getScript, resolveParams, scriptView } = require("./Script.PlayerSdk");
+const { runScript, getScript, resolveParams } = require("./Script.PlayerSdk");
 
 // Runs bot scripts for deployed bots. Every script is offered to the bots runtime as a routine
 // (`script_<id>`) whose one Brain action keeps the script running through the Runner: a script
-// that fails starts again after a back-off, and its status is kept on the bot for ::bots, list_bots and the MCP. The action
-// also offers `madeProgress` (a stall check, with the script's `progress`), which no host calls yet (handoff, Open).
+// that fails starts again after a back-off, one that makes no progress is failed by the Brain's
+// stall check, and its status is kept on the bot for ::botinfo and the MCP.
 //
 // A tick script deployed as a routine runs inside the bot's turn: the routine's Brain action calls
-// `tick(ctx)` itself, once per update, in the tick slot the bot's brain has. Its clicks queue and are
-// acted on at the bot's turn later in the same tick, as a client's are, and it sees their result in
-// the next update, as a client does (tests/player-sdk-click-timing.test.cjs). Its run is still a Runner
-// execution, so takeovers, new parameters, ::bots and the MCP see it like any other.
+// `tick(ctx)` itself, once per update, in the tick slot the bot's brain has, and its clicks act at
+// once (an immediate SDK), so it reads their result in the same tick. That is what reactive play
+// such as PvP needs, and it plays exactly as the brain it replaces. Its run is still a Runner
+// execution, so takeovers, new parameters, ::botinfo and the MCP see it like any other.
 
 const PARAMS_ATTRIBUTE = "bots:params";
 const STATUS_ATTRIBUTE = "bots:status";
@@ -20,13 +20,13 @@ const BACKOFF_MS = [5_000, 15_000, 30_000, 60_000];
 const MAX_FAILURES = 6;
 const ROUTINE_PREFIX = "script_";
 
-/** Start `script` for a player through the Runner (the MCP's bot_plan op run and the routine both use it). */
+/** Start `script` for a player through the Runner (the MCP's run_plan and the routine both use it). */
 function startScript({ username, script, params = {}, createSdk, kind = "script", origin = null, timeoutMs }) {
   const resolved = resolveParams(script, params);
   return Runner.start({
-    // The MCP's bot_plan op run may use sdk.admin on any player, as its execute_code does.
-    username, createSdk: (options) => createSdk({ ...options, allowAnyPlayer: origin === "mcp" ? "any" : true }), kind, name: script.id, params: resolved, origin, timeoutMs,
-    run: (sdk, log, runParams, state, execution) => runScript(script, { sdk, log, state, params: runParams, lookup: getScript, username, execution }),
+    // The MCP's run_plan may use sdk.admin on any player, as its execute_code does.
+    username, createSdk: (options) => createSdk({ ...options, allowServer: origin === "mcp" ? "any" : true }), kind, name: script.id, params: resolved, origin, timeoutMs,
+    run: (sdk, actions, log, runParams, state) => runScript(script, { sdk, actions, log, state, params: runParams, lookup: getScript, username }),
   });
 }
 
@@ -40,19 +40,15 @@ function startTurnScript({ username, script, params = {}, createSdk, origin = nu
   let state = null;
   const execution = Runner.start({
     username, kind: "script", name: script.id, params: resolved, origin, timeoutMs: Infinity,
-    createSdk: (options) => createSdk({ ...options, allowAnyPlayer: true }),
-    run: (raw, log, runParams, carried, run) => new Promise((resolve, reject) => {
-      // The same view every other script gets: the four groups (no server player, core or flat methods), and sdk.llm for a saved script.
-      const sdk = scriptView(raw, { llm: script.draft ? undefined : require("./ScriptLlm.PlayerSdk").llmFor(username, raw, { log }) });
-      const ctx = { sdk, log, state: carried, params: runParams, script: script.id, turn: 0,
+    createSdk: (options) => createSdk({ ...options, immediate: true, allowServer: true }),
+    run: (sdk, actions, log, runParams, carried, run) => new Promise((resolve, reject) => {
+      const ctx = { sdk, actions, log, state: carried, params: runParams, script: script.id, turn: 0,
         runScript: (id, childParams = {}) => {
           const child = getScript(id);
           if (!child) throw new Error(`No script '${id}'`);
-          return runScript(child, { sdk, log, state: carried, params: childParams, lookup: getScript, depth: 1 });
+          return runScript(child, { sdk, actions, log, state: carried, params: childParams, lookup: getScript, depth: 1 });
         } };
       state = { ctx, resolve, reject, pending: null, started: false };
-      // The plan updates this run's parameters through the execution (applyLiveParams), as for any other script.
-      run.live = { script, ctx };
       run.signal.addEventListener("abort", () => reject(run.signal.reason), { once: true });
     }).finally(() => script.onStop?.(state?.ctx)),
   });
@@ -152,8 +148,8 @@ function scriptAction(script, createSdk, { params: fixedParams = null } = {}) {
       const moved = signature !== run.signature;
       run.signature = signature;
       if (moved || !script.progress) return moved;
-      const { ClientQueries, coreApi } = require("./Queries.PlayerSdk");
-      return script.progress(new ClientQueries(coreApi(), ctx.player.getUsername(), ctx.player)) === true;
+      const { BotServer, coreApi } = require("./Server.PlayerSdk");
+      return script.progress(new BotServer(coreApi(), ctx.player.getUsername(), ctx.player)) === true;
     },
     stop(ctx) {
       const run = runs.get(ctx.player);

@@ -92,7 +92,7 @@ export class HdGroundBlend {
         for (const face of model.faces) {
             const recipe = face.isOverlay ? overlay : underlay;
             if (!blendable(face.vertices, recipe)) continue;
-            if (model.vertexCount > 4) this.registerMidpoints(tile, index, face.vertices);
+            if (model.vertexX.length > 4) this.registerMidpoints(tile, index, face.vertices);
             const plane = this.planes[index] ??= new Map();
             for (const vertex of face.vertices) {
                 const key = this.key(vertex);

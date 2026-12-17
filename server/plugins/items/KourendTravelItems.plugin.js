@@ -11,10 +11,9 @@
  *   https://oldschool.runescape.wiki/w/Book_of_the_Dead
  * - Wiki Xeric's talisman: Rub opens Lookout, Glade, Inferno, Heart and Honour (Honour needs an
  *   ancient tablet); worn options are those destinations and Check; one charge per teleport,
- *   one lizardman fang per charge, 1,000 maximum. The inert talisman has Check (also worn) and
- *   Dismantle, which gives 100 lizardman fangs.
+ *   one lizardman fang per charge, 1,000 maximum.
  *   https://oldschool.runescape.wiki/w/Xeric%27s_talisman
- * - Wiki Transcript:Xeric's talisman for the Check, charging, uncharging and dismantling lines.
+ * - Wiki Transcript:Xeric's talisman for the Check, charging and uncharging lines.
  * - rsprox captures: the Rub and Reminisce submenu entries (cache subops, in destination order)
  *   teleport straight to that destination (talisman 726, 3942; Book of the Dead 363, 3150).
  * - City and destination tiles: RuneLite TeleportLocationData.
@@ -50,9 +49,6 @@ const MEMOIRS_PAGES_ATTRIBUTE = "kharedst-memoirs:added-pages";
 /** Wiki: 20 charges per attached page; live's Check with no page reads "0/0 memories remain.". */
 const MEMOIRS_CHARGES_PER_PAGE = 20;
 const XERIC_MAX_CHARGES = 1000;
-/** Wiki (Xeric's talisman, Lizardman fang): dismantling an inert talisman gives 100 lizardman fangs. */
-const DISMANTLE_FANGS = 100;
-const DISMANTLED_MESSAGE = "You dismantle the talisman into fang-like shards.";
 const WILDERNESS_LEVEL = 20;
 const PROMPT = "Where would you like to teleport to?";
 const WORN_OPTION_PARAM = 451;
@@ -584,47 +580,9 @@ function talismanAction(event) {
   }
 }
 
-/**
- * Transcript:Xeric's talisman, "When dismantling an inert talisman": "Dismantle your Xeric Talisman?", and on Yes a
- * box with a lizardman fang, "You dismantle the talisman into fang-like shards." Wiki (Xeric's talisman): extra
- * talismans "can be dismantled, providing 100 lizardman fangs".
- */
-function dismantleTalisman(player, item, slot) {
-  api.sendMultiChatboxPrompt(player, "Dismantle your Xeric Talisman?",
-    "Yes", () => confirmDismantle(player, item, slot),
-    "No", () => {});
-}
-
-function confirmDismantle(player, item, slot) {
-  const inventory = player.getInventory();
-  // The talisman may have been worn, dropped, moved or charged while the prompt was open.
-  if (inventory.get(slot) !== item || item.getId() !== XERIC_TALISMAN_INERT_ID) return;
-  inventory.deleteAtSlot(slot, 1, true);
-  inventory.addItem(new core.Item(core.ItemIdentifiers.LIZARDMAN_FANG, DISMANTLE_FANGS));
-  const { DialogueChainBuilder, ItemStatementDialogue } = core;
-  player.getDialogueManager().startDialogues(new DialogueChainBuilder()
-    .add(new ItemStatementDialogue(0, core.ItemIdentifiers.LIZARDMAN_FANG, DISMANTLED_MESSAGE)));
-}
-
-/** The inert talisman: Check (Transcript: "The talisman has no charges.") and Dismantle; its only worn option is Check. */
-function inertTalismanAction(event) {
-  const { player, item } = event;
-  if (!item) return;
-  const equipped = event.interfaceId === core.Equipment.INVENTORY_INTERFACE_ID;
-  const option = normalise(event.option ?? (equipped ? wornOptionName(event.itemId, event.clickType) : null));
-  if (option === "check") {
-    event.handled = true;
-    checkTalisman(player, item);
-  } else if (option === "dismantle" && !equipped) {
-    event.handled = true;
-    dismantleTalisman(player, item, event.slot);
-  }
-}
-
 function onItemAction(event) {
   if (event.itemId === MEMOIRS_ID || event.itemId === BOOK_OF_THE_DEAD_ID) memoirsAction(event);
   else if (event.itemId === XERIC_TALISMAN_ID) talismanAction(event);
-  else if (event.itemId === XERIC_TALISMAN_INERT_ID) inertTalismanAction(event);
   else if (event.itemId === ANCIENT_TABLET_ID) inspectTablet(event);
 }
 
@@ -663,6 +621,5 @@ module.exports = {
     memoirCharges, setMemoirCharges, memoirPageUnlocked, unlockedCities, teleport, chooseCity,
     memoirsAction, checkMemoirs, readMemoirs, bookSpreads, addPage, xericCharges, setXericCharges, teleportWithTalisman, talismanAction,
     chooseTalismanDestination, chargeTalisman, checkTalisman, unchargeTalisman, talismanDestination,
-    inertTalismanAction, confirmDismantle, DISMANTLE_FANGS, DISMANTLED_MESSAGE,
   },
 };

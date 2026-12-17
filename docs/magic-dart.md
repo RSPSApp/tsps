@@ -23,18 +23,12 @@ spell was found (the recordings indexed under its spellbook component are other 
   targets spend none, and an empty staff reverts to a Slayer's staff.
 - **Enchanting:** a Slayer's enchantment used on a Slayer's staff makes a Slayer's staff (e) with 2,500
   charges. The enchantment already appears in the NPC drop tables.
-- **Check and Revert** (issue 8089): the infobox lists "Wield, Check, Revert" and worn "Check". Check, carried
-  or wielded, gives the charges left; Revert asks first, then turns the staff back into a Slayer's staff and
-  forfeits its charges. Transcript:Slayer's enchantment: "Reverting it will not give your spell parchment back."
 
 ## Not covered
 
 - The Wiki gives no message for casting without a qualifying staff or with too little Slayer. The generic
   "You do not have the required equipment to cast this spell." and "You need a Slayer level of 55 to cast this
   spell." are ours, not captured.
-- No source records the staff's Check line, the Revert prompt or the Revert reply. "Your Slayer's staff (e) has N
-  charges remaining." follows the other charged staves; the prompt and "You revert your staff to a Slayer's
-  staff." are ours.
 - Autocasting Magic Dart from the Staff of the dead, Toxic staff of the dead, Staff of light and Staff of balance
   needs the client's autocast list for those staves (cache script 2098 and 243 pick it from varp 664), which
   was not examined here.

@@ -88,7 +88,6 @@ for (let ch = 32; ch < 127; ch++) {
 }
 let quads: number[][] = [];
 const renderer: any = {
-    blendsTexelSteps: true,
     createTextureFromCanvas: (_key: string, canvas: any) => ({ tex: {}, w: canvas.width, h: canvas.height }),
     deleteTexture() {},
     drawTextureQuads(_texture: unknown, data: Float32Array, count: number) {

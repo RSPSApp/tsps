@@ -1,4 +1,3 @@
-import { SceneFrameHold } from "../render/SceneFrameHold";
 import { getClientCycle } from "../network/serverConnection/timing";
 import { NativeCameraTurn, NO_CAMERA_KEYS, turnCameraFromInput, type CameraTurnKeys } from "./input/NativeCameraTurn";
 import { Schema } from "leva/dist/declarations/src/types";
@@ -85,8 +84,6 @@ export abstract class GameRenderer<T extends MapSquare = MapSquare> extends Rend
 
     mapManager: MapManager<T>;
     uiHidden: boolean = false;
-    /** Presents the last scene while the player's square builds. */
-    readonly sceneFrameHold = new SceneFrameHold();
     widgetsOverlay?: WidgetsOverlay;
     private readonly minimapSources = new Map<number, SdMapLoaderInput>();
     private readonly minimapRequests = new Map<number, { source: SdMapLoaderInput; retryAt: number }>();

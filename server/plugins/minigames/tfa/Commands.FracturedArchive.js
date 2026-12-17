@@ -121,8 +121,6 @@ function skipTo(raid, key) {
   const guardian = raid.rooms.get("GUARDIAN");
   if (guardian && !guardian.isCompleted()) guardian.stage = Raid.STAGE.COMPLETED;
   if (key === "VAULT" && raid.finishedTicks < 0) raid.finishedTicks = raid.elapsed();
-  // The whole party goes, back to an earlier room too.
-  raid.room = null;
   for (const member of [...raid.players]) raid.moveTo(member, key);
 }
 

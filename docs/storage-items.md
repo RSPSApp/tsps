@@ -290,11 +290,8 @@ the fish barrel and tackle box, and of the containers other plugins add through
 
 - **PvM deaths:** the contents stay in the container, kept or lost; a lost one goes to the grave
   with them. With its "Always empty ... on death" setting on (All Settings 354-359), the contents
-  go to the grave as items, and the container, kept or lost, is left empty. A fish barrel that
-  falls to the floor (no grave) takes its contents along. A tackle box keeps them in its storage
-  wherever it goes, an Ultimate Ironman's death pile or a deathbank (the Mimic's strange casket,
-  Torfinn) included, so a box that is lost leaves them for the next one (Wiki: Ultimate Ironman
-  Guide/Item Management, revision 15426949, ghost storage; `tests/mimic-retrieval.test.cjs`).
+  go to the grave as items, and the container, kept or lost, is left empty. A fish barrel or
+  tackle box that falls to the floor (no grave) takes its contents along.
 - **PvP deaths** always empty them, kept or lost, and the contents drop for the killer with the
   rest of the loot ("The pouch is always emptied ... if the death is in PvP", the setting's own
   text). A seed box's seeds go to the bank first, where it has room (Wiki: Seed box, 7 March 2019).

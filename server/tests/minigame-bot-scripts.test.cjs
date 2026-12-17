@@ -219,13 +219,12 @@ test("Castle Wars login leaves food, headgear and capes out without requesting a
 
 test("Castle Wars roles leave spawn using only the player's visible surroundings", () => {
   for (const [team, { cloak, spawn }] of Object.entries(CW.TEAMS)) {
-    const flat = {
+    const sdk = {
       self: () => 1, location: () => centre(spawn, 1), healthRatio: () => 1, dying: () => false,
       data: { slots: { cape: 1, weapon: 3 } }, equipment: () => [null, { id: cloak }],
       target: () => null, attacker: () => null, nearbyPlayers: () => [1, 2],
       isPlayer: () => true, online: () => true, canAttack: () => false,
     };
-    const sdk = { ...require('./helpers/grouped.cjs')(flat), data: flat.data };
     for (const role of ["guard", "flag", "attacker", "doorman"]) {
       const order = CW._test.play({ sdk, params: { role }, minigame: { memo: {} } }, 1000);
       const [x, y] = (role === "guard" ? ROUTES[team].guardUp : ROUTES[team].flagOut)[0].stand;

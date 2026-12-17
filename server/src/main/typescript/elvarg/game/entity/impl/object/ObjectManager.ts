@@ -66,21 +66,6 @@ export class ObjectManager {
         return true;
     }
 
-    /** The map objects hidden from this player alone (hideMapObjectFor), while they view the main world. */
-    public static hiddenMapObjectsFor(player: Player): GameObject[] {
-        const hidden = ObjectManager.hiddenFor.get(player);
-        if (!hidden || hidden.size === 0 || ObjectManager.viewedArea(player)) return [];
-        return [...hidden.values()];
-    }
-
-    /** The objects shown to this player alone (an owner's), in the area their client views. */
-    public static ownedObjectsShownTo(player: Player): GameObject[] {
-        const owned = MapObjects.ownerObjectsOf(player);
-        if (owned.length === 0) return owned;
-        const viewed = ObjectManager.viewedArea(player);
-        return owned.filter((object) => (object.getPrivateArea() ?? null) === viewed);
-    }
-
     /** Undo hideMapObjectFor: the player sees the map object again. */
     public static showMapObjectFor(player: Player, id: number, location: Location): void {
         const hidden = ObjectManager.hiddenFor.get(player);

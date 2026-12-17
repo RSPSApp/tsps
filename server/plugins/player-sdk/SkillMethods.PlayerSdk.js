@@ -229,8 +229,14 @@ function combatMethods(core) {
       combatLevel: level, hitpoints, xp: hitpoints ? hitpoints * 4 : null, tools: [], inputs: [], outputs: [], members: false,
       at: { locs: [], npcs: [name], option: "Attack" } });
   };
-  for (const spawn of core.NpcSpawnDefinition?.all?.() ?? []) consider(core.NpcDefinition.forId(spawn.getId()));
-  for (const npc of core.World?.getNpcs?.() ?? []) if (npc) consider(npc.getDefinition?.());
+  // The world's spawns, and NPCs in the open world that no spawn row placed (as npcClusters reads them); never one inside a private
+  // instance (another player's boss or quest area), which no player outside it sees.
+  const spawns = core.NpcSpawnDefinition?.all?.() ?? [];
+  for (const spawn of spawns) consider(core.NpcDefinition.forId(spawn.getId()));
+  for (const npc of core.World?.getNpcs?.() ?? []) {
+    if (!npc || npc.getPrivateArea?.() || (spawns.length && npc.getSpawnLineage?.()?.owner === "npc-spawns")) continue;
+    consider(npc.getDefinition?.());
+  }
   return [...seen.values()];
 }
 

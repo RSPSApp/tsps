@@ -49,3 +49,41 @@ test("Varrock to Lumbridge with no runes: Lumbridge Home Teleport, cast and land
   assert.equal(result.walked.success, true, result.walked.message);
   assert.ok(result.walked.legs.some((leg) => /Home Teleport/.test(leg.teleport ?? "") && leg.landed));
 });
+
+test("every imported teleport is a spell the SDK can click: its name resolves in the cache (no spell options, no name on two books)", async (t) => {
+  const bot = await scenario(t, { at: [3222, 3218, 0] });
+  const { CacheDefinitions } = bot.core;
+  const names = [...new Set(require("../plugins/player-sdk/Travel.PlayerSdk").teleports().map((teleport) => teleport.name))];
+  assert.ok(names.length > 40);
+  assert.deepEqual(names.filter((name) => !(CacheDefinitions.getSpellByName(name) ?? CacheDefinitions.getSpellByLooseName(name))), []);
+});
+
+test("a teleport whose spell cannot be clicked is avoided and the route replanned: walkTo returns, it does not throw", async (t) => {
+  const data = require("../plugins/agent/data/transports.json");
+  const row = [[3213, 3424, 0], null, null, null, "4070=0", null, 1, "No Such Teleport", 20];
+  data.teleports.spells.unshift(row);
+  t.after(() => data.teleports.spells.splice(data.teleports.spells.indexOf(row), 1));
+  const bot = await scenario(t, { at: [3222, 3218, 0], skills: { magic: 25 }, inventory: RUNES });
+  const { result } = await bot.run(async (sdk) => sdk.actions.walkTo(3213, 3424, 3, { teleports: true, timeoutTicks: 120 }), { maxTicks: 200 });
+  const tried = result.legs.find((leg) => leg.teleport === "No Such Teleport");
+  assert.ok(tried && tried.landed === false && /No spell named/.test(tried.error), JSON.stringify(result.legs[0]));
+  assert.equal(result.success, true, result.message);
+  assert.ok(result.legs.some((leg) => leg.teleport === "Varrock Teleport" && leg.landed), "then the real spell");
+});
+
+test("a no-route with teleports is this player's alone: one without runes does not hide Trollheim Teleport from one with them", async (t) => {
+  const a = await scenario(t, { at: [3222, 3218, 0] });
+  const first = await a.run(async (sdk) => sdk.queries.planTravel(2891, 3679, 0, { teleports: true }), { maxTicks: 10 });
+  assert.equal(first.result.result, "no-route");
+  const b = await scenario(t, { at: [3222, 3218, 0], skills: { magic: 61 }, inventory: [["Fire rune", 2], ["Law rune", 2]], quests: { "Eadgar's Ruse": "complete" } });
+  const second = await b.run(async (sdk) => sdk.queries.planTravel(2891, 3679, 0, { teleports: true }), { maxTicks: 10 });
+  assert.equal(second.result.result, "planned");
+  assert.equal(second.result.legs[0].teleport?.name, "Trollheim Teleport");
+});
+
+test("a worn staff of air supplies the air runes: Varrock Teleport is planned with one fire and one law rune", async (t) => {
+  const bot = await scenario(t, { at: [3222, 3218, 0], skills: { magic: 25 }, equipment: ["Staff of air"], inventory: [["Fire rune", 1], ["Law rune", 1]] });
+  const { result } = await bot.run(async (sdk) => sdk.queries.planTravel(3213, 3424, 0, { teleports: true }), { maxTicks: 10 });
+  assert.equal(result.legs[0].kind, "teleport");
+  assert.equal(result.legs[0].teleport.name, "Varrock Teleport");
+});

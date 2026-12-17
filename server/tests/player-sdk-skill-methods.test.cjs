@@ -71,3 +71,14 @@ test("npcClusters(\"options\"): NPCs by what they offer: bankers whatever their 
   assert.equal(result.bank.length, 2, JSON.stringify(result.bank));
   assert.ok(result.bank[0].distance < 5, "the nearest is Arnold Lydspor");
 });
+
+test("skillMethods: an NPC inside another player's private instance is not listed (Vorkath spawned in an instance)", async (t) => {
+  const bot = await scenario(t, { at: [3222, 3218, 0] });
+  const before = (await bot.run(async (sdk) => sdk.read.skillMethods({ skill: "attack" }).map((m) => m.name), { maxTicks: 5 })).result;
+  const vorkath = bot.core.PluginManager.spawnNpc({ id: 8061, x: 2272, y: 4065, z: 0, wanderRadius: 0 }, "SkillMethodsTest");
+  t.after(() => vorkath?.isRegistered?.() && bot.core.PluginManager.removeNpc(vorkath));
+  vorkath.getPrivateArea = () => ({ isDestroyed: () => false });
+  const after = (await bot.run(async (sdk) => sdk.read.skillMethods({ skill: "attack" }).map((m) => m.name), { maxTicks: 5 })).result;
+  assert.ok(!before.includes("Vorkath"));
+  assert.deepEqual(after, before);
+});

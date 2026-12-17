@@ -155,7 +155,7 @@ class PlayerActions {
    * walk gets there, it travels: the route joins the walking by the live game's stairs, ladders,
    * shortcuts, boats and other transports this player meets the requirements of (sdk.planTravel),
    * and clicks each. Arrives within `tolerance` tiles, on floor `z` (default: this one). With `teleports`, the route may start with
-   * a teleport this player can cast (a spell or home teleport, its runes and levels met) when that is quicker; off by default.
+   * a teleport this player can cast (a spell or home teleport, its levels met and its runes in the bag or from a worn staff; a rune pouch is not counted) when that is quicker; off by default.
    */
   async walkTo(x, y, tolerance = 3, { timeoutTicks = 500, run, z, teleports = false } = {}) {
     if (!Number.isFinite(x) || !Number.isFinite(y)) return fail("bad_args", `walkTo needs numeric coordinates, got (${x}, ${y})`);
@@ -242,7 +242,12 @@ class PlayerActions {
         // Cast it from the spellbook, as a player clicks the spell, and wait to land near where it goes.
         const { teleport } = next;
         const from = at();
-        this.sdk.write.spellOnTarget(teleport.name);
+        // A spell it cannot click (no such spell in the cache) is a teleport not taken: avoided, and the route planned without it.
+        try { this.sdk.write.spellOnTarget(teleport.name); } catch (error) {
+          legs.push({ teleport: teleport.name, to: teleport.to, landed: false, error: String(error?.message ?? error) });
+          avoid.add(next.key);
+          continue;
+        }
         const landed = await this.#waitUntil(() => { const now = at(); return now.z === teleport.to.z && chebyshev(now, teleport.to) <= 10 && chebyshev(now, from) > 10; },
           (teleport.ticks ?? 5) + 10);
         legs.push({ teleport: teleport.name, to: teleport.to, landed: !!landed });

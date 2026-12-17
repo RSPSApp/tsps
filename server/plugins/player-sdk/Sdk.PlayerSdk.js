@@ -871,7 +871,8 @@ class PlayerSDK {
     // Past requirements first: no way at all then costs one search, not two. Its best route, when this player meets
     // every transport on it, is also their best (their routes are a part of these).
     const unrestricted = travel.plan(p, goal, { exact, failed, ignoreRequirements: true });
-    if (!unrestricted) return (teleports && this.#viaTeleport(p, travel, goal, { exact, failed })) || remember(memo, { result: "no-route" });
+    // With teleports the answer depends on this player (its runes, levels, quests, book): remembered for it alone.
+    if (!unrestricted) return (teleports && this.#viaTeleport(p, travel, goal, { exact, failed })) || remember(teleports ? mine : memo, { result: "no-route" });
     const needs = unrestricted.legs.filter((leg) => leg.kind === "transport" && leg.transport.type !== "map-door")
       .map((leg) => ({ ...describe(leg.transport), unmet: travel.unmet(p, leg.transport, itemGroupsOf()) }))
       .filter((entry) => entry.unmet.length);
@@ -882,7 +883,8 @@ class PlayerSDK {
   }
 
   /**
-   * The quickest route that starts with a teleport this player can cast where it stands (its runes, levels, quests, spellbook and
+   * The quickest route that starts with a teleport this player can cast where it stands (runes in its bag or from a worn staff, not a
+   * rune pouch; levels, quests, spellbook and
    * the Wilderness level; Travel.teleports()), if it beats `walking`: the teleports landing nearest the goal are planned from where
    * they land. A teleport leg: `{ kind: "teleport", teleport: { type, name, to, ticks }, key }`. null when none helps.
    */
@@ -891,9 +893,15 @@ class PlayerSDK {
     const wilderness = require("../areas/Wilderness.plugin").wildernessLevelOfTile?.(new this.core.Location(here.x, here.y, here.z)) ?? 0;
     const far = (tile) => Math.max(Math.abs(tile.x - goal.x), Math.abs(tile.y - goal.y)) + (tile.z === goal.z ? 0 : 64);
     const itemGroups = Travel.itemGroupsOf();
+    // A worn staff supplies its element's runes, as for any cast (ElementalStaves.staffRunes over the client's own worn weapon): those
+    // runes are not needed in the bag. A rune pouch's runes are not counted.
+    const weapon = clientEquipment(p, this.core.World)[this.core.Equipment.WEAPON_SLOT]?.id ?? -1;
+    const supplied = require("../items/ElementalStaves.plugin").staffRunes(weapon);
+    const bagNeeds = (teleport) => !supplied.length || !teleport.items ? teleport : { ...teleport, items: String(teleport.items).split("&&")
+      .filter((term) => !supplied.includes(itemGroups[term.split("=")[0]]?.[0])).join("&&") || null };
     const usable = Travel.teleports()
       .filter((teleport) => !failed.has(`teleport:${teleport.name}`) && wilderness <= (teleport.wilderness ?? 20) && far(teleport.to) + 20 < far(here))
-      .filter((teleport) => travel.unmet(p, teleport, itemGroups).length === 0)
+      .filter((teleport) => travel.unmet(p, bagNeeds(teleport), itemGroups).length === 0)
       .sort((a, b) => far(a.to) - far(b.to));
     let best = walking;
     const seen = new Set();

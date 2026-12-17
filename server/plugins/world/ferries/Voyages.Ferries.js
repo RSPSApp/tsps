@@ -207,7 +207,7 @@ function shipJourney(player, trip) {
     seaSounds(player, SHIP_JOURNEY.jingle);
     sender(player).sendInterfaceScript(MAIN_MODAL_OPEN, SHIP_JOURNEY.open)
       .sendInterface(SHIP_JOURNEY.interface).sendClientScript(SHIP_JOURNEY.script, trip.route);
-  }, () => messageBox(player, trip.arrive));
+  }, () => (trip.arriveMessage ? message(player, trip.arrive) : messageBox(player, trip.arrive)));
 }
 
 function longship(player, trip) {

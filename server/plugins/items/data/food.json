@@ -54,7 +54,7 @@
     {"name": "Cooked fishcake", "heal": 11},
     {"name": "Cooked giant crab meat", "bites": 5, "heal": 2, "eatDelay": [2, 2, 2, 2, 2]},
     {"name": "Cooked graahk", "heal": 8, "then": {"ticks": 7, "heal": 6}},
-    {"name": "Cooked jubbly", "heal": 15},
+    {"name": "Cooked jubbly", "heal": 15, "confirm": {"question": "Are you sure you want to eat this?", "declined": "You decided not to eat the jubbly bird."}},
     {"name": "Cooked karambwan", "heal": 18, "combo": true, "message": "You eat the Karambwan."},
     {"name": "Cooked kyatt", "heal": 9, "then": {"ticks": 7, "heal": 8}},
     {"name": "Cooked moss lizard", "heal": {"lowestOf": {"cooking": 3, "hunter": 2}}},

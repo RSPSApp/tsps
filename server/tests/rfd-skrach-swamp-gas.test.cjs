@@ -1,8 +1,8 @@
 // Run after `yarn build`: node --test tests/rfd-skrach-swamp-gas.test.cjs
-// Recipe for Disaster (Freeing Skrach Uglogwee): filling the ogre bellows at the swamp bubbles is a step, and its
-// progress (skrach stage 110) was set only when the bellows were used on the bubbles; left-click Suck, which fills
-// them the same way since the 8 February 2018 update (Wiki: Swamp bubbles), never marked it. Real engine: every
-// plugin loaded, a real Player and Inventory, the Swamp bubbles Suck hook and the real TaskManager tick.
+// Recipe for Disaster (Freeing Skrach Uglogwee): filling the ogre bellows at the swamp bubbles is not a step. The
+// user's capture RFD-SkrachUglogwee moves 1904 to 110 on Rantz's balloon toad line (tick 1306), never on the gas;
+// the old code set 110 on Suck. Real engine: every plugin loaded, a real Player and Inventory, the Swamp bubbles
+// Suck hook and the real TaskManager tick.
 const assert = require("node:assert/strict");
 const path = require("node:path");
 const { before, after, test } = require("node:test");
@@ -33,7 +33,10 @@ function player(t, skrachStarted) {
   t.mock.method(p.getInventory(), "refreshItems", () => p.getInventory());
   const rfd = QuestRuntime.getRegisteredQuests().find((entry) => entry.key === "recipe_for_disaster");
   rfd.setStage(p, 4);
-  if (skrachStarted) p.setAttribute(SKRACH_STATE, 1);
+  if (skrachStarted) {
+    p.setAttribute(SKRACH_STATE, 1);
+    p.setAttribute(SKRACH_STAGE, 100);
+  }
   p.getInventory().add(new core.Item(core.ItemIdentifiers.OGRE_BELLOWS, 1));
   return p;
 }
@@ -43,11 +46,11 @@ function suck(p) {
   TaskManager.process();
 }
 
-test("Suck filling the bellows marks Skrach's bellows step, as using them on the bubbles does", (t) => {
+test("Suck filling the bellows during Skrach's part leaves his progress alone (capture)", (t) => {
   const p = player(t, true);
   suck(p);
   assert.equal(p.getInventory().getAmount(core.ItemIdentifiers.OGRE_BELLOWS_3_), 1, "the bellows are filled");
-  assert.equal(p.getAttribute(SKRACH_STAGE), 110);
+  assert.equal(p.getAttribute(SKRACH_STAGE), 100);
 });
 
 test("before Skrach's part is started, Suck fills the bellows and leaves his progress alone", (t) => {

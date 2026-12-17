@@ -427,6 +427,14 @@ function eat(event) {
   const item = inventory.getItems()[slot];
   if (item?.getId?.() !== itemId) return;
   if (!mayEat(player, itemId, food)) return;
+  // `confirm`: a Yes/No first; Yes eats it, No says so in an item box (the cooked jubbly).
+  if (food.confirm && !event.confirmed) {
+    pluginApi.sendMultiChatboxPrompt(player, food.confirm.question,
+      "Yes", () => eat({ ...event, confirmed: true, handled: false }),
+      "No", () => player.getDialogueManager().startDialogues(new core.DialogueChainBuilder()
+        .add(new core.ItemStatementDialogue(0, itemId, food.confirm.declined))));
+    return;
+  }
 
   startTimers(player, food, bite);
   if (!event.preserveInterface) player.getPacketSender().sendInterfaceRemoval();

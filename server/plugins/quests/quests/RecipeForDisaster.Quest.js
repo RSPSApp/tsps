@@ -55,8 +55,6 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   const OSF_RANTZ_STAGES = new Set([110, 115, 120, 125, 130, 135]);
   const TCHIKI_COURSE_SWUNG = 256;
   const TCHIKI_CAVE_ENTERED = 512;
-  const SKRACH_TREE_PUSHED = 128;
-  const SKRACH_ARROW_FIRED = 256;
   const SKRACH_FREE_RIDE_TAKEN = 512;
   const AWOWOGEI_SNAKE_FOUND = 128;
   const AWOWOGEI_RED_TREE_FOUND = 2048;
@@ -90,7 +88,10 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     { name: "Pirate Pete", page: "Recipe for Disaster/Freeing Pirate Pete", ids: [NpcIdentifiers.PIRATE_PETE_3], item: ItemIdentifiers.COOKED_FISHCAKE, flag: 4, variant: "starting-out-inspecting-pirate-pete", finish: "finishing-up-using-the-fishcake-on-pirate-pete" },
     { name: "the Lumbridge Guide", page: "Recipe for Disaster/Freeing the Lumbridge Guide", ids: [NpcIdentifiers.LUMBRIDGE_GUIDE, NpcIdentifiers.LUMBRIDGE_GUIDE_4], item: ItemIdentifiers.CAKE_OF_GUIDANCE, flag: 8, variant: "starting-out-inspecting-the-lumbridge-guide", finish: "finishing-up-freeing-the-lumbridge-guide" },
     { name: "Evil Dave", page: "Recipe for Disaster/Freeing Evil Dave", ids: [NpcIdentifiers.EVIL_DAVE_3], item: ItemIdentifiers.SPICY_STEW, flag: 16, variant: "starting-out-inspecting-evil-dave", finish: "saving-dave-giving-dave-the-right-stew" },
-    { name: "Skrach Uglogwee", page: "Recipe for Disaster/Freeing Skrach Uglogwee", ids: [NpcIdentifiers.SKRACH_UGLOGWEE], item: ItemIdentifiers.COOKED_JUBBLY, flag: 32, variant: "starting-off-inspecting-skrach-uglogwee", finish: "jubbly-hunt-freeing-skrach-uglogwee" },
+    { name: "Skrach Uglogwee", page: "Recipe for Disaster/Freeing Skrach Uglogwee", ids: [NpcIdentifiers.SKRACH_UGLOGWEE], item: ItemIdentifiers.COOKED_JUBBLY, flag: 32, variant: "starting-off-inspecting-skrach-uglogwee", finish: "jubbly-hunt-freeing-skrach-uglogwee",
+      // RFD-SkrachUglogwee tick 1868.
+      scroll: { title: "You have freed Skrach 'Bone Crusher' Uglogwee!", model: ItemIdentifiers.COOKED_JUBBLY, position: [78, 128],
+        lines: ["1 Quest Point", "1,500 Cooking XP", "1,500 Woodcutting XP", "1,500 Ranged XP", "1,500 Crafting XP", "Increased Culinaromancer's", "Chest Access"] } },
     { name: "Sir Amik Varze", page: "Recipe for Disaster/Freeing Sir Amik Varze", ids: [NpcIdentifiers.SIR_AMIK_VARZE_3, NpcIdentifiers.SIR_AMIK_VARZE_4], item: ItemIdentifiers.BRULEE_SUPREME, flag: 64, variant: "starting-out-inspecting-sir-amik-varze", finish: "finishing-up-using-the-brulee-supreme-on-sir-amik-varze" },
     { name: "King Awowogei", page: "Recipe for Disaster/Freeing King Awowogei", ids: [NpcIdentifiers.AWOWOGEI], item: ItemIdentifiers.STUFFED_SNAKE, flag: 128, variant: "starting-out-inspecting-king-awowogei", finish: "finishing-up-feeding-king-awowogei" },
   ];
@@ -117,7 +118,6 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   const AWOWOGEI_SNAKE_HOLE = { minX: 3019, maxX: 3028, minY: 5484, maxY: 5492, z: 0 };
   const AWOWOGEI_HOT_COAL_ROOM = { minX: 3054, maxX: 3069, minY: 5478, maxY: 5491, z: 0 };
   const ACTIVE_FINAL_NPC_BY_PLAYER = new WeakMap();
-  const JUBBLY_BY_PLAYER = new WeakMap();
   const LAMP_PENDING = new WeakMap();
   const FINALE_NPCS = new WeakMap();
   const FINAL_AREA_BY_PLAYER = new WeakMap();
@@ -216,6 +216,16 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   ]);
   const { createQuestScenes } = require("../QuestScenes");
   const Feast = createQuestScenes(api, { onEnd: feastEnded });
+  const Skrach = require("./Skrach.RecipeForDisaster")(api, {
+    progress: (player) => skrachQuestStage(player),
+    setProgress: (player, value) => setSkrachStage(player, value),
+    setBit: (player, bit) => setSkrachBit(player, bit),
+    active: (player) => skrachActive(player),
+    freeRideTaken: (player) => (skrachState(player) & SKRACH_FREE_RIDE_TAKEN) !== 0,
+    FREE_RIDE_BIT: SKRACH_FREE_RIDE_TAKEN,
+    isSpitRoast: (objectId) => isSpitRoast(objectId),
+    rantzFree: (player) => completedQuest(player, "big_chompy_bird_hunting") && !oneSmallFavourAtRantz(player),
+  });
   function ensureOgreBoatTalkActions() {
     try {
       for (const id of [4858, 4859, 6260, 6261]) {
@@ -235,8 +245,6 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   const PORT_MURPHY_ID = NpcIdentifiers.MURPHY;
   const NUNG_IDS = new Set([NpcIdentifiers.NUNG]);
   const GOBLIN_COOK_IDS = new Set([NpcIdentifiers.GOBLIN_COOK, NpcIdentifiers.GOBLIN_COOK_2, NpcIdentifiers.GOBLIN_COOK_3]);
-  const RANTZ_IDS = new Set([1470, NpcIdentifiers.RANTZ, NpcIdentifiers.RANTZ_2, NpcIdentifiers.RANTZ_3,
-    NpcIdentifiers.RANTZ_4, NpcIdentifiers.RANTZ_5]);
   const OGRE_BOAT_IDS = new Set([4858, 4859, 6260, 6261]);
   const EVIL_CHICKEN_IDS = new Set([NpcIdentifiers.EVIL_CHICKEN, NpcIdentifiers.EVIL_CHICKEN_2,
     NpcIdentifiers.EVIL_CHICKEN_3, NpcIdentifiers.EVIL_CHICKEN_HARD_]);
@@ -382,20 +390,6 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     } else if (WISE_MONKEY_BITS.has(npcId)
       && (text === "What? eh? Did you say something?" || text === "Who's there? Hello?")) {
       setAwowogeiStage(player, 10);
-    }
-  }
-  function handleSkrachMilestoneLine({ player, npcId, text }) {
-    if (stage(player) < STAGE_OPENING_COMPLETE || hasFlag(player, 32)) return;
-    if (RANTZ_IDS.has(npcId)) {
-      if (text?.includes("You's creatures says what Rantz need for da going over da big water")) {
-        setSkrachStage(player, 30);
-      } else if (text?.startsWith("Is what me's says...you's creature no helpsies")) {
-        setSkrachStage(player, 40);
-      } else if (text?.startsWith("Ok, the boat's ready, now tell me how to get a Jubbly?")) {
-        setSkrachStage(player, 70);
-      } else if (text?.startsWith("Ok, now tell me how to get Jubbly!")) {
-        setSkrachStage(player, 100);
-      }
     }
   }
   function guideQuestStage(player) {
@@ -675,18 +669,25 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   function skrachQuestStage(player) {
     if (quest.isComplete(player) || hasFlag(player, 32)) return 170;
     const state = skrachState(player);
-    const legacy = state & 16 ? 80 : state & 8 ? 90 : state & 4 ? 60 : state & 2 ? 50 : state & 1 ? 20 : 0;
+    // Saves from before the capture's values: the steps the state bits record.
+    const legacy = state & 8 ? 100 : state & 16 ? 90 : state & 4 ? 70 : state & 2 ? 60 : state & 1 ? 30 : 0;
     return Math.max(Number(player.getAttribute(SKRACH_STAGE_ATTRIBUTE)) || 0, legacy);
   }
+  /**
+   * Varp 684 from the progress (RFD-SkrachUglogwee): Rantz by the tree (1905) from 30 until Skrach is free, the tree
+   * (1906) kicked over at 50, trimmed at 60, hollowed at 70 and gone with the boat at 90, the arrow (1907) from 80,
+   * the boat (1908) from 100 and the free ride (1909) once taken.
+   */
   function syncSkrachQuestVarbits(player) {
     const state = skrachState(player);
     const progress = skrachQuestStage(player);
-    player.getPacketSender().sendVarbit(1904, progress);
-    player.getPacketSender().sendVarbit(1905, progress >= 10 && progress < 170 ? 1 : 0);
-    player.getPacketSender().sendVarbit(1906, state & SKRACH_TREE_PUSHED ? 1 : 0);
-    player.getPacketSender().sendVarbit(1907, state & SKRACH_ARROW_FIRED ? 1 : 0);
-    player.getPacketSender().sendVarbit(VARBIT_OGRE_BOAT, state & 1 || hasFlag(player, 32) ? 1 : 0);
-    player.getPacketSender().sendVarbit(1909, state & SKRACH_FREE_RIDE_TAKEN ? 1 : 0);
+    const sender = player.getPacketSender();
+    sender.sendVarbit(1904, progress);
+    sender.sendVarbit(1905, progress >= 30 && progress < 170 ? 1 : 0);
+    sender.sendVarbit(1906, progress >= 90 ? 5 : progress >= 70 ? 4 : progress >= 60 ? 3 : progress >= 50 ? 2 : 0);
+    sender.sendVarbit(1907, progress >= 80 ? 1 : 0);
+    sender.sendVarbit(VARBIT_OGRE_BOAT, progress >= 100 ? 1 : 0);
+    sender.sendVarbit(1909, state & SKRACH_FREE_RIDE_TAKEN ? 1 : 0);
   }
   function setSkrachStage(player, value) {
     const next = Math.max(Number(player.getAttribute(SKRACH_STAGE_ATTRIBUTE)) || 0, value);
@@ -1264,43 +1265,6 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   function handleAction(event) {
     const { player, stepId, action } = event;
     if (event.handled || stage(player) === 0) return;
-    if (RANTZ_IDS.has(event.npcId) && stepId === "AKuMx3" && stage(player) >= STAGE_OPENING_COMPLETE
-      && !hasFlag(player, 32)) {
-      setSkrachBit(player, SKRACH_TREE_PUSHED);
-      return;
-    }
-    if (RANTZ_IDS.has(event.npcId) && stepId === "rPhLu8" && stage(player) >= STAGE_OPENING_COMPLETE
-      && !hasFlag(player, 32)) {
-      setSkrachBit(player, SKRACH_ARROW_FIRED);
-      return;
-    }
-    if (["tOD_lg", "oKXrmY"].includes(stepId)
-      && (skrachState(player) & 16) && !hasFlag(player, 32)) {
-      setSkrachBit(player, 8);
-      moveTo(player, 2655, 2964, 0);
-      event.handled = true;
-      return;
-    }
-    if (OGRE_BOAT_IDS.has(event.npcId) && ["f2OXgM", "Lt1Y5S"].includes(stepId)) {
-      const inventory = player.getInventory();
-      const items = stepId === "f2OXgM"
-        ? [ItemIdentifiers.RAW_CHOMPY, ItemIdentifiers.RAW_CHOMPY_2,
-          ItemIdentifiers.COOKED_CHOMPY, ItemIdentifiers.COOKED_CHOMPY_2,
-          ItemIdentifiers.COOKED_CHOMPY_3, ItemIdentifiers.COOKED_CHOMPY_4,
-          ItemIdentifiers.COOKED_CHOMPY_5, ItemIdentifiers.COOKED_CHOMPY_6]
-        : [ItemIdentifiers.SNAKE_WEED, ItemIdentifiers.SNAKE_WEED_2,
-          ItemIdentifiers.ROGUES_PURSE, ItemIdentifiers.ROGUES_PURSE_2];
-      let remaining = 2;
-      for (const id of items) {
-        const amount = Math.min(remaining, inventory.getAmount(id));
-        if (amount) inventory.deleteNumber(id, amount);
-        remaining -= amount;
-        if (!remaining) break;
-      }
-      moveTo(player, stepId === "f2OXgM" ? 2790 : 2655, stepId === "f2OXgM" ? 3077 : 2964, 0);
-      event.handled = true;
-      return;
-    }
     if (stepId === "AprD5B" && event.npcId === NpcIdentifiers.KKLIK
       && has(player, ItemIdentifiers.DRAGON_TOKEN) && has(player, ItemIdentifiers.BRULEE_3)) {
       finishFlambe(player);
@@ -1698,6 +1662,12 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   function startRescue(player, rescue) {
     if (rescue.flag === 4) setPirateState(player, pirateState(player) | 16);
     if (rescue.flag === 64 && !Number(player.getAttribute(AMIK_STATE_ATTRIBUTE))) player.setAttribute(AMIK_STATE_ATTRIBUTE, 1);
+    // Skrach's rescue under way: Aris's reminder instead of the whole introduction (capture).
+    if (rescue.flag === 32 && skrachQuestStage(player) >= 10) {
+      require("../QuestRuntime").startTranscript(api, player, NpcIdentifiers.ARIS_3, rescue.page,
+        "starting-off-inspecting-skrach-uglogwee-again", Skrach.arisAgainSteps);
+      return;
+    }
     require("../QuestRuntime").startTranscript(api, player, NpcIdentifiers.ARIS_3, rescue.page, rescue.variant);
   }
 
@@ -2476,264 +2446,32 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     api.core.ShopManager.open(event.player, 1301, true);
   }
 
-  function handleSkrachItems(event) {
-    const { player, usedItemId, usedWithItemId } = event;
-    if (stage(player) < STAGE_OPENING_COMPLETE || hasFlag(player, 32)
-      || !(Number(player.getAttribute(SKRACH_STATE_ATTRIBUTE)) & 1)) return;
-    const bellows = [ItemIdentifiers.OGRE_BELLOWS, ItemIdentifiers.OGRE_BELLOWS_3_,
-      ItemIdentifiers.OGRE_BELLOWS_2_, ItemIdentifiers.OGRE_BELLOWS_1_];
-    const charged = [ItemIdentifiers.OGRE_BELLOWS_3_, ItemIdentifiers.OGRE_BELLOWS_2_, ItemIdentifiers.OGRE_BELLOWS_1_];
-    if (bellows.includes(usedItemId) && usedWithItemId === ItemIdentifiers.BLOATED_TOAD
-      || bellows.includes(usedWithItemId) && usedItemId === ItemIdentifiers.BLOATED_TOAD) {
-      event.handled = true;
-      const filled = bellows.includes(usedItemId) ? usedItemId : usedWithItemId;
-      if (!charged.includes(filled)) {
-        player.sendMessage("The ogre bellows need to be filled with swamp bubbles first.");
-        return;
-      }
-      if (!has(player, ItemIdentifiers.ROCK) || !has(player, ItemIdentifiers.BALL_OF_WOOL)) {
-        player.sendMessage("A rock and a ball of wool will hold the balloon toad together.");
-        return;
-      }
-      player.getInventory().deleteNumber(filled, 1);
-      player.getInventory().deleteNumber(ItemIdentifiers.BLOATED_TOAD, 1);
-      player.getInventory().deleteNumber(ItemIdentifiers.ROCK, 1);
-      player.getInventory().deleteNumber(ItemIdentifiers.BALL_OF_WOOL, 1);
-      player.getInventory().adds(ItemIdentifiers.BALLOON_TOAD, 1);
-      setSkrachStage(player, 140);
-      return;
-    }
-  }
-
-  function handleSkrachObjectInteraction(event) {
-    const { player, objectId } = event;
-    if (stage(player) < STAGE_OPENING_COMPLETE || hasFlag(player, 32)
-      || !(Number(player.getAttribute(SKRACH_STATE_ATTRIBUTE)) & 1)) return;
-    const { ObjectIdentifiers } = api.core;
-    const rocks = [ObjectIdentifiers.PILE_OF_ROCKS, ObjectIdentifiers.PILE_OF_ROCK,
-      ObjectIdentifiers.PILE_OF_ROCK_5, ObjectIdentifiers.PILE_OF_ROCK_6,
-      ObjectIdentifiers.PILE_OF_ROCK_7, ObjectIdentifiers.PILE_OF_ROCK_8];
-    const option = event.definition?.getActions?.()?.[event.clickType - 1];
-    if (rocks.includes(objectId) && ["Mine", "Take", "Search"].includes(option)) {
-      event.handled = true;
-      if (!hasSpace(player)) return player.sendMessage("You need an empty inventory slot to carry a rock.");
-      player.getInventory().adds(ItemIdentifiers.ROCK, 1);
-      setSkrachStage(player, 130);
-      return;
-    }
-    if ([ObjectIdentifiers.CRUDE_BOAT, ObjectIdentifiers.ROW_BOAT, ObjectIdentifiers.ROW_BOAT_2].includes(objectId)
-      && ["Board", "Travel", "Cross"].includes(option)) {
-      event.handled = true;
-      if (!(skrachState(player) & 4) || !has(player, ItemIdentifiers.COOKED_CHOMPY)) {
-        player.sendMessage("Rantz needs a cooked chompy before his boat will take you to the Feldip Hills.");
-        return;
-      }
-      player.getInventory().deleteNumber(ItemIdentifiers.COOKED_CHOMPY, 1);
-      moveTo(player, 2630, 2981, 0);
-      setSkrachBit(player, 8);
-      setSkrachStage(player, 90);
-      require("../QuestRuntime").startTranscript(api, player, NpcIdentifiers.RANTZ,
-        "Recipe for Disaster/Freeing Skrach Uglogwee", "ranting-with-rantz-talking-to-rantz-after-arriving-on-the-ogre-boat");
-      return;
-    }
-  }
-
-  /** Suck on the swamp bubbles fills the bellows just as using them on the bubbles does (SwampBubbles). */
-  function handleSkrachGasCollected({ player }) {
-    if (stage(player) < STAGE_OPENING_COMPLETE || hasFlag(player, 32)
-      || !(Number(player.getAttribute(SKRACH_STATE_ATTRIBUTE)) & 1)) return;
-    setSkrachStage(player, 110);
-  }
-
-  function handleSkrachItemOnObject(event) {
-    const { player, objectId, itemId } = event;
-    if (stage(player) < STAGE_OPENING_COMPLETE || hasFlag(player, 32)
-      || !(Number(player.getAttribute(SKRACH_STATE_ATTRIBUTE)) & 1)) return;
-    const { ObjectIdentifiers } = api.core;
-    const axes = [ItemIdentifiers.BRONZE_AXE, ItemIdentifiers.IRON_AXE, ItemIdentifiers.STEEL_AXE,
-      ItemIdentifiers.BLACK_AXE, ItemIdentifiers.MITHRIL_AXE, ItemIdentifiers.ADAMANT_AXE,
-      ItemIdentifiers.RUNE_AXE, ItemIdentifiers.DRAGON_AXE];
-    const treeLocation = event.object?.getLocation?.();
-    const RANTZ_TREE = objectId === 10819 && treeLocation?.getX?.() === 2652 && treeLocation?.getY?.() === 2960;
-    if ((RANTZ_TREE || [ObjectIdentifiers.FALLEN_TREE, ObjectIdentifiers.FALLEN_TREE_2,
-      ObjectIdentifiers.FALLEN_TREE_3, ObjectIdentifiers.FALLEN_TREE_4].includes(objectId))
-      && axes.includes(itemId) && locationNearFeldip(player)) {
-      event.handled = true;
-      const state = skrachState(player);
-      if (!(state & 2)) {
-        setSkrachBit(player, 2);
-        setSkrachStage(player, 50);
-        require("../QuestRuntime").startTranscript(api, player, NpcIdentifiers.RANTZ,
-          "Recipe for Disaster/Freeing Skrach Uglogwee", "ranting-with-rantz-trimming-the-log-s-roots");
-      } else if (!(state & 4)) {
-        setSkrachBit(player, 4);
-        setSkrachStage(player, 60);
-        require("../QuestRuntime").startTranscript(api, player, NpcIdentifiers.RANTZ,
-          "Recipe for Disaster/Freeing Skrach Uglogwee", "ranting-with-rantz-hollowing-out-the-boat");
-      }
-      return;
-    }
-    const swamp = [ObjectIdentifiers.SWAMP_BUBBLES, ObjectIdentifiers.SWAMP_BUBBLES_2,
-      ObjectIdentifiers.SWAMP_BUBBLES_3, ObjectIdentifiers.SWAMP_BUBBLES_4];
-    if (swamp.includes(objectId) && [ItemIdentifiers.OGRE_BELLOWS, ItemIdentifiers.OGRE_BELLOWS_1_,
-      ItemIdentifiers.OGRE_BELLOWS_2_, ItemIdentifiers.OGRE_BELLOWS_3_].includes(itemId)) {
-      event.handled = true;
-      const contents = player.getInventory();
-      const empty = [ItemIdentifiers.OGRE_BELLOWS];
-      const current = [ItemIdentifiers.OGRE_BELLOWS, ItemIdentifiers.OGRE_BELLOWS_1_,
-        ItemIdentifiers.OGRE_BELLOWS_2_, ItemIdentifiers.OGRE_BELLOWS_3_].find((id) => contents.getAmount(id) > 0);
-      if (current && empty.includes(current)) {
-        contents.deleteNumber(current, 1);
-        contents.adds(ItemIdentifiers.OGRE_BELLOWS_3_, 1);
-        setSkrachStage(player, 110);
-      } else player.sendMessage("Your ogre bellows are already full of swamp bubbles.");
-      return;
-    }
-    const spitRoasts = [ObjectIdentifiers.OGRE_SPIT_ROAST, ObjectIdentifiers.OGRE_SPIT_ROAST_2,
-      ObjectIdentifiers.OGRE_SPIT_ROAST_3, ObjectIdentifiers.OGRE_SPIT_ROAST_4,
-      ObjectIdentifiers.OGRE_SPIT_ROAST_5, ObjectIdentifiers.OGRE_SPIT_ROAST_6,
-      ObjectIdentifiers.OGRE_SPIT_ROAST_7, ObjectIdentifiers.OGRE_SPIT_ROAST_8,
-      ObjectIdentifiers.OGRE_SPIT_ROAST_9, api.core.CacheDefinitions.getLocId(CHOMPY_SPIT_ROAST_MULTILOC)];
-    if (spitRoasts.includes(objectId) && itemId === ItemIdentifiers.SKEWERED_CHOMPY) {
-      event.handled = true;
-      player.getInventory().deleteNumber(ItemIdentifiers.SKEWERED_CHOMPY, 1);
-      player.getInventory().adds(Math.random() < Math.max(0, (41 - level(player, Skill.COOKING)) * 0.02)
-        ? ItemIdentifiers.BURNT_CHOMPY : ItemIdentifiers.COOKED_CHOMPY, 1);
-      player.getInventory().forceAdd(player, new api.core.Item(ItemIdentifiers.IRON_SPIT, 1));
-      return;
-    }
-    if (spitRoasts.includes(objectId) && itemId === ItemIdentifiers.RAW_JUBBLY) {
-      event.handled = true;
-      player.getInventory().deleteNumber(ItemIdentifiers.RAW_JUBBLY, 1);
-      const result = Math.random() < Math.max(0, (41 - level(player, Skill.COOKING)) * 0.02)
-        ? ItemIdentifiers.BURNT_JUBBLY : ItemIdentifiers.COOKED_JUBBLY;
-      player.getInventory().adds(result, 1);
-      setSkrachStage(player, result === ItemIdentifiers.COOKED_JUBBLY ? 160 : 150);
-      return;
-    }
-  }
-
-  /** The skewered chompy is cooked on a fire as any spit roast is; cooked on the Karamja side, it brings the boat. */
-  function handleSkrachChompyCooked({ player, itemId }) {
-    if (itemId !== ItemIdentifiers.COOKED_CHOMPY
-      || stage(player) < STAGE_OPENING_COMPLETE || hasFlag(player, 32) || !(skrachState(player) & 1)
-      || player.getLocation().getX() < 2700 || player.getLocation().getY() >= 3300) return;
-    setSkrachBit(player, 16);
-    setSkrachStage(player, 80);
-    require("../QuestRuntime").startTranscript(api, player, NpcIdentifiers.OGRE_BOAT,
-      "Recipe for Disaster/Freeing Skrach Uglogwee", "ranting-with-rantz-after-cooking-the-chompy-on-the-beach");
-    // The scene interrupts the cooking: left running, each skewered chompy of a cook-menu batch would cook
-    // under the open scene and restart it. Cooking the next one is a new use, as it was before the cooking rewrite.
-    api.emitCustomEvent("player:interaction-cleared", { player, reason: "interface" });
-  }
-
-  function locationNearFeldip(player) {
-    const location = player.getLocation();
-    return location.getX() >= 2510 && location.getX() <= 2670
-      && location.getY() >= 2890 && location.getY() <= 3050;
-  }
-
-  function handleSkrachToad(event) {
-    const { player, npcId, itemId } = event;
-    const bellows = [ItemIdentifiers.OGRE_BELLOWS, ItemIdentifiers.OGRE_BELLOWS_3_,
-      ItemIdentifiers.OGRE_BELLOWS_2_, ItemIdentifiers.OGRE_BELLOWS_1_];
-    if (npcId !== NpcIdentifiers.SWAMP_TOAD || !bellows.includes(itemId)
-      || stage(player) < STAGE_OPENING_COMPLETE || hasFlag(player, 32)
-      || !(Number(player.getAttribute(SKRACH_STATE_ATTRIBUTE)) & 1)) return;
-    event.handled = true;
-    const charged = [ItemIdentifiers.OGRE_BELLOWS_3_, ItemIdentifiers.OGRE_BELLOWS_2_, ItemIdentifiers.OGRE_BELLOWS_1_];
-    if (!charged.includes(itemId)) return player.sendMessage("Fill the ogre bellows with swamp bubbles first.");
-    if (!hasSpace(player)) return player.sendMessage("You need an empty inventory slot for the bloated toad.");
-    const next = itemId === ItemIdentifiers.OGRE_BELLOWS_3_ ? ItemIdentifiers.OGRE_BELLOWS_2_
-      : itemId === ItemIdentifiers.OGRE_BELLOWS_2_ ? ItemIdentifiers.OGRE_BELLOWS_1_ : ItemIdentifiers.OGRE_BELLOWS;
-    player.getInventory().deleteNumber(itemId, 1);
-    player.getInventory().adds(next, 1);
-    player.getInventory().adds(ItemIdentifiers.BLOATED_TOAD, 1);
-    setSkrachStage(player, 120);
-  }
-
-  function handleSkrachDrop(event) {
-    if (event.itemId !== ItemIdentifiers.BALLOON_TOAD) return;
-    event.handled = true;
-    if (stage(event.player) < STAGE_OPENING_COMPLETE) {
-      event.player.sendMessage("You should speak to Rantz before hunting a jubbly.");
-      return;
-    }
-    if (hasFlag(event.player, 32)) {
-      event.player.sendMessage("Skrach has already been rescued.");
-      return;
-    }
-    if (!(skrachState(event.player) & 1)) {
-      event.player.sendMessage("Talk to Rantz about the balloon toad before setting it out.");
-      return;
-    }
-    const location = event.player.getLocation();
-    if (location.getX() < 2510 || location.getX() > 2670 || location.getY() < 2890 || location.getY() > 3050) {
-      event.player.sendMessage("Rantz said to place the balloon toad near his cave or the Feldip Hills chompy grounds.");
-      return;
-    }
-    event.player.getInventory().deleteNumber(ItemIdentifiers.BALLOON_TOAD, 1);
-    setSkrachStage(event.player, 150);
-    const npc = api.spawnNpc({ id: NpcIdentifiers.JUBBLY_BIRD, x: location.getX() + 1,
-      y: location.getY(), z: location.getZ(), wanderRadius: 0, owner: event.player, ownerOnly: true });
-    if (npc && typeof npc === "object") JUBBLY_BY_PLAYER.set(event.player, npc);
-    event.player.sendMessage("You place the balloon toad on the ground. A Jubbly bird swoops down!");
-  }
-
-  function handleRantzTalk(event) {
-    const { player, npcId } = event;
-    // Big Chompy owns Rantz until its prerequisite is complete; otherwise its
-    // mandatory named-Rantz dialogue would never be reachable behind this hook.
-    if (!RANTZ_IDS.has(npcId) || stage(player) < STAGE_OPENING_COMPLETE
-      || hasFlag(player, 32) || !completedQuest(player, "big_chompy_bird_hunting")) return false;
-    // One Small Favour owns Rantz during its mandatory Rantz stages even if the
-    // Skrach rescue has been accepted; the Skrach dialogue is resumable later.
-    if (oneSmallFavourAtRantz(player)) return false;
-    const option = event.definition?.getActions?.()?.[event.clickType - 1];
-    if (option !== "Talk-to") return false;
-    event.handled = true;
-    const state = skrachState(player);
-    let variant = "ranting-with-rantz-talking-to-rantz";
-    if (state & 8) variant = "ranting-with-rantz-talking-to-rantz-after-arriving-on-the-ogre-boat";
-    else if (state & 4) variant = "ranting-with-rantz-talking-to-rantz-after-hollowing-out-the-boat";
-    else if (state & 2) variant = "ranting-with-rantz-talking-to-rantz-after-trimming-the-log-s-roots";
-    else if (state & 1) {
-      const location = player.getLocation();
-      const atLargeTree = location.getX() >= 2640 && location.getX() <= 2660
-        && location.getY() >= 2950 && location.getY() <= 2975;
-      variant = atLargeTree ? "ranting-with-rantz-talking-to-rantz-near-the-large-tree"
-        : "ranting-with-rantz-talking-to-rantz-near-his-cave-after-agreeing-to-help-him";
-    }
-    require("../QuestRuntime").startTranscript(api, player, npcId,
-      "Recipe for Disaster/Freeing Skrach Uglogwee", variant);
-    return true;
-  }
-
-  function handleOgreBoatTalk(event) {
-    const { player, npcId } = event;
-    if (!OGRE_BOAT_IDS.has(npcId) || stage(player) < STAGE_OPENING_COMPLETE
-      || hasFlag(player, 32) || !(skrachState(player) & 1)) return false;
-    const option = event.definition?.getActions?.()?.[event.clickType - 1];
-    if (option !== "Board") return false;
-    ensureOgreBoatTalkActions();
-    event.handled = true;
-    const atKaramja = npcId === 6261 || npcId === 4858
-      || (player.getLocation().getX() > 2700 && player.getLocation().getY() < 3300);
-    if (atKaramja && (skrachState(player) & 16)) {
-      require("../QuestRuntime").startTranscript(api, player, NpcIdentifiers.OGRE_BOAT,
-        "Recipe for Disaster/Freeing Skrach Uglogwee", "ranting-with-rantz-boarding-the-ogre-boat");
-      return true;
-    }
-    const transcriptNpcId = atKaramja ? NpcIdentifiers.OGRE_BOAT : NpcIdentifiers.OGRE_BOAT_2;
-    require("../QuestRuntime").startTranscript(api, player, transcriptNpcId, "Ogre boat",
-      atKaramja ? "at-karamja" : "at-the-feldip-hills");
-    return true;
-  }
-
   function routeOgreBoat(event) {
     if (!OGRE_BOAT_IDS.has(event.npcId) || stage(event.player) < STAGE_OPENING_COMPLETE
-      || hasFlag(event.player, 32) || !(skrachState(event.player) & 1)) return;
+      || skrachQuestStage(event.player) < 100) return;
     if (event.definition?.getActions?.()?.[event.clickType - 1] === "Board") event.range = 5;
+  }
+
+  const SPIT_ROASTS = () => [ObjectIdentifiers.OGRE_SPIT_ROAST, ObjectIdentifiers.OGRE_SPIT_ROAST_2,
+    ObjectIdentifiers.OGRE_SPIT_ROAST_3, ObjectIdentifiers.OGRE_SPIT_ROAST_4,
+    ObjectIdentifiers.OGRE_SPIT_ROAST_5, ObjectIdentifiers.OGRE_SPIT_ROAST_6,
+    ObjectIdentifiers.OGRE_SPIT_ROAST_7, ObjectIdentifiers.OGRE_SPIT_ROAST_8,
+    ObjectIdentifiers.OGRE_SPIT_ROAST_9, api.core.CacheDefinitions.getLocId(CHOMPY_SPIT_ROAST_MULTILOC)];
+  function isSpitRoast(objectId) { return SPIT_ROASTS().includes(objectId); }
+
+  /** A skewered chompy on an ogre spit-roast cooks at once, the spit coming back. */
+  function handleSkewerOnSpitRoast(event) {
+    const { player, objectId, itemId } = event;
+    if (itemId !== ItemIdentifiers.SKEWERED_CHOMPY || !isSpitRoast(objectId) || !skrachActive(player)) return;
+    event.handled = true;
+    player.getInventory().deleteNumber(ItemIdentifiers.SKEWERED_CHOMPY, 1);
+    player.getInventory().adds(Math.random() < Math.max(0, (41 - level(player, Skill.COOKING)) * 0.02)
+      ? ItemIdentifiers.BURNT_CHOMPY : ItemIdentifiers.COOKED_CHOMPY, 1);
+    player.getInventory().forceAdd(player, new api.core.Item(ItemIdentifiers.IRON_SPIT, 1));
+  }
+
+  function skrachActive(player) {
+    return stage(player) >= STAGE_OPENING_COMPLETE && !hasFlag(player, 32);
   }
 
   function handleAmikItems(event) {
@@ -3611,55 +3349,6 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     if (awowogeiQuestStage(player) >= 15) setAwowogeiStage(player, 20);
   }
 
-  function handleSkrachChoice({ player, npcId, option }) {
-    if (stage(player) < STAGE_OPENING_COMPLETE || hasFlag(player, 32)) return;
-    if (BANQUET_ARIS_IDS.has(npcId) && option === "Oh Ok then, I guess I'll talk to Rantz.") {
-      setSkrachStage(player, 10);
-      return;
-    }
-    if (RANTZ_IDS.has(npcId) && option === "Ok, I'll do it.") {
-      setSkrachBit(player, 1);
-      setSkrachStage(player, 20);
-      player.getPacketSender().sendVarbit(VARBIT_OGRE_BOAT, 1);
-      return;
-    }
-    if (OGRE_BOAT_IDS.has(npcId) && option === "Yes please, I'll get a lift back with you.") {
-      setSkrachBit(player, SKRACH_FREE_RIDE_TAKEN);
-      setSkrachStage(player, 90);
-    }
-  }
-
-  function handleJubblyDeath(event) {
-    const player = event?.killer?.isPlayer?.() ? event.killer : null;
-    const npc = event?.npc;
-    if (!player || JUBBLY_BY_PLAYER.get(player) !== npc
-      || ![NpcIdentifiers.JUBBLY_BIRD, NpcIdentifiers.JUBBLY_BIRD_2, NpcIdentifiers.JUBBLY_BIRD_3].includes(event.npcId)
-      || hasFlag(player, 32) || !(Number(player.getAttribute(SKRACH_STATE_ATTRIBUTE)) & 1)) return;
-    JUBBLY_BY_PLAYER.delete(player);
-    if (hasSpace(player)) player.getInventory().adds(ItemIdentifiers.RAW_JUBBLY, 1);
-    else {
-      const { ItemOnGroundManager, Item, Location } = api.core;
-      ItemOnGroundManager.registerLocation(player, new Item(ItemIdentifiers.RAW_JUBBLY, 1),
-        new Location(player.getLocation().getX(), player.getLocation().getY(), player.getLocation().getZ()));
-    }
-    player.sendMessage("You pluck the raw jubbly from the bird.");
-  }
-
-  function requireOgreHuntingGear(event) {
-    const { attacker, target } = event;
-    if (!attacker?.isPlayer?.() || !target || JUBBLY_BY_PLAYER.get(attacker) !== target) return;
-    const id = target.getId?.() ?? target.getDefinition?.()?.getId?.();
-    if (![NpcIdentifiers.JUBBLY_BIRD, NpcIdentifiers.JUBBLY_BIRD_2, NpcIdentifiers.JUBBLY_BIRD_3].includes(id)) return;
-    const { Equipment } = api.core;
-    const weapon = equipmentId(attacker, Equipment.WEAPON_SLOT);
-    const arrows = equipmentId(attacker, Equipment.AMMUNITION_SLOT);
-    if (![ItemIdentifiers.OGRE_BOW, ItemIdentifiers.COMP_OGRE_BOW].includes(weapon)
-      || arrows !== ItemIdentifiers.OGRE_ARROW) {
-      event.allow = false;
-      event.message = "Jubblies can only be hunted with an ogre bow and ogre arrows.";
-    }
-  }
-
   function refuseHotCake(event) {
     if (event.npcId !== NpcIdentifiers.MOUNTAIN_DWARF
       || event.itemId !== ItemIdentifiers.DWARVEN_ROCK_CAKE || stage(event.player) < STAGE_OPENING_COMPLETE) return;
@@ -3822,14 +3511,12 @@ module.exports = function registerRecipeForDisasterQuest(api) {
       if (player.getAttribute(FEAST_PENDING_ATTRIBUTE)) return ["I should enter the dining room in Lumbridge Castle to attend the banquet."];
       const progress = readStage(player);
       const steps = rescueJournals[child];
+      if (child === "Skrach Uglogwee") return skrachJournal(progress, steps);
       const current = steps.filter(([value]) => value <= progress).pop() ?? steps[0];
       const complete = progress >= steps[steps.length - 1][0];
       // Supply-gathering stages can advance independently: lower numbers do not
       // prove that every earlier objective was completed.
       const lines = [complete ? `<str>${current[1]}</str>` : current[1]];
-      if (!complete && child === "Skrach Uglogwee" && progress === 150 && has(player, ItemIdentifiers.RAW_JUBBLY)) {
-        lines[0] = "I need to cook the raw jubbly on Rantz's spit roast.";
-      }
       if (!complete && child === "Sir Amik Varze" && progress >= 10) lines.push("", ...amikJournalDetails(player));
       if (complete) lines.push("", "<col=ff0000>QUEST COMPLETE!</col>");
       return lines;
@@ -3837,6 +3524,20 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     if (child === "Culinaromancer") return finaleJournal(player);
     if (stage(player) >= STAGE_OPENING_COMPLETE) return councilJournal(player);
     return openingJournal(player);
+  }
+
+  /**
+   * Skrach's journal is a log (RFD-SkrachUglogwee): every step's line so far, the latest ones as they are and the
+   * earlier ones struck through. An entry's `until` drops it from that step on; `struck` always strikes it.
+   */
+  function skrachJournal(progress, steps) {
+    const complete = progress >= steps[steps.length - 1][0];
+    const shown = steps.filter(([value, , options]) => value <= progress && !(options?.until <= progress));
+    const latest = shown.length ? shown[shown.length - 1][0] : 0;
+    const lines = shown.map(([value, text, options]) =>
+      complete || value < latest || options?.struck ? `<str>${text}</str>` : text);
+    if (complete) lines.push("", "<col=ff0000>QUEST COMPLETE!</col>");
+    return lines;
   }
 
   function buildJournal(player, _quest, context) {
@@ -3850,8 +3551,6 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     }
     ensureOgreBoatTalkActions();
     syncRescueQuestVarbits(player);
-    player.getPacketSender().sendVarbit(VARBIT_OGRE_BOAT,
-      (skrachState(player) & 1) || hasFlag(player, 32) ? 1 : 0);
     spawnCouncil(player);
     if (canBeginFinale(player)) ensureEntryPortal();
     const wave = Number(player.getAttribute(FINAL_FIGHT_ATTRIBUTE)) || 0;
@@ -3915,7 +3614,6 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   api.onCustomEvent("recipe-for-disaster:complete-rescue", handleCompleteRescue);
   api.onCustomEvent("npc-drops:quest-item", handleAmikQuestItemDrop);
   api.onCustomEvent("npc-dialogue:choice", handlePirateChoice);
-  api.onCustomEvent("npc-dialogue:choice", handleSkrachChoice);
   api.onCustomEvent("npc-dialogue:choice", handleDwarfBarChoice);
   api.onCustomEvent("npc-dialogue:choice", handleAmikWiseOldManChoice);
   api.onCustomEvent("interface:closed", handleAmikWiseOldManBriefingClosed);
@@ -3932,7 +3630,6 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   api.onCustomEvent("npc-dialogue:line", handleMurphyGearReceipt);
   api.onCustomEvent("npc-dialogue:line", handlePirateMilestoneLine);
   api.onCustomEvent("npc-dialogue:line", handlePirateNungMilestoneLine);
-  api.onCustomEvent("npc-dialogue:line", handleSkrachMilestoneLine);
   api.onCustomEvent("npc-dialogue:line", handleAmikMilestoneLine);
   api.onCustomEvent("npc-dialogue:line", handleAwowogeiMilestoneLine);
   api.onCustomEvent("pets:vermin-caught", dropDaveSpice);
@@ -3948,25 +3645,18 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   api.onItemOnNpc(handleDaveStewTaste);
   api.onItemOnNpc(refuseHotCake);
   api.onItemOnNpc(handleNungItem);
-  api.onItemOnNpc(handleSkrachToad);
   api.onItemOnNpc(handleAwowogeiOffer);
   api.onItemOnObject(handleGoblinIngredients, { noted: false });
-  api.onItemOnObject(handleSkrachItemOnObject, { noted: false });
-  api.onCustomEvent("cooking:success", handleSkrachChompyCooked);
-  api.onCustomEvent("swamp-bubbles:gas-collected", handleSkrachGasCollected);
   api.onItemOnObject(handleEvilChickenShrine, { noted: false });
   api.onItemOnObject(handleAwowogeiObjects, { noted: false });
   api.onItemOnItem(handlePirateFoodItems, { noted: false });
-  api.onItemOnItem(handleSkrachItems, { noted: false });
   api.onItemOnObject(handlePirateRange, { noted: false });
   api.onItemOnObject(handleGuideRange, { noted: false });
   api.onItemAction("Antique lamp", { Rub: handleLampRub });
   api.onItemAction("Dragon token", { Rub: handleDragonToken });
   api.onNpcDeath(handleNpcDeath);
-  api.onNpcDeath(handleJubblyDeath);
   api.onNpcDeath(handleAmikCombatDrop);
   api.onNpcDeath(handleBigSnakeDeath);
-  api.onCanAttack(requireOgreHuntingGear);
   api.onCanAttack(enforceFlambeedIceGloves);
   api.onCombatHitResolved(applyKaramelMagicEffects);
   api.onPrayerDisabled(disableFinalRoomPrayers);
@@ -3985,9 +3675,8 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   api.onNpcInteraction("Kaylee", { "Talk-to": handleDwarfNpc });
   api.onNpcInteraction("Tina", { "Talk-to": handleDwarfNpc });
   api.onCustomEvent("recipe-for-disaster:dwarf-talk", answerDwarfTalk);
-  api.onNpcInteraction("Rantz", { "Talk-to": handleRantzTalk });
-  api.onNpcInteraction(handleOgreBoatTalk);
   api.onNpcRoute(routeOgreBoat);
+  api.onItemOnObject(handleSkewerOnSpitRoast, { noted: false });
   api.onNpcInteraction("Wizard Traiborn", { "Talk-to": handleTraiborn });
   api.onNpcInteraction(handleDaveTalk);
   api.onNpcInteraction("Doris", { "Talk-to": handleDorisTalk });
@@ -3996,7 +3685,6 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   api.onNpcInteraction("Kikazaru", { "Talk-to": handleWiseMonkey });
   api.onNpcInteraction("Iwazaru", { "Talk-to": handleWiseMonkey });
   api.onObjectInteraction(handlePirateObjects);
-  api.onObjectInteraction(handleSkrachObjectInteraction);
   api.onObjectInteraction(handleAmikObjects);
   api.onObjectInteraction(handleTchikiCourse);
   api.onObjectInteraction(handleTchikiCaveObject);
@@ -4015,8 +3703,6 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   api.onCustomEvent("shop:sell-price", buybackCulinaromancerChest);
   api.onCanSpawnNpc(blockStaticDiningGuests);
   api.onObjectInteraction(handleAwowogeiKing);
-  api.onItemAction("Balloon toad", { Drop: handleSkrachDrop, Release: handleSkrachDrop });
-  api.onItemDropPolicy(handleSkrachDrop);
   api.onObjectInteraction("Portal", { Use: enterPortal, Enter: enterPortal, "Enter portal": enterPortal, "Pass-through": enterPortal });
   api.onCustomEvent("quest:stage-changed", handleStageChanged);
   api.onPlayerLogin(syncQuestState);

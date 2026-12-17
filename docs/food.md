@@ -132,6 +132,7 @@ separate audits; this correction does not establish complete food/potion parity.
 | `sayWhenHealed` | `true`: say `say` only when the bite restored Hitpoints (the Ugthanki kebab's "Yum!"). |
 | `countsEaten` | `false`: eating it leaves the `tracking_food_eaten` varp alone (the Halloween 2020 candies). |
 | `refuse` | The item can't be eaten; this is the message. |
+| `confirm` | `{ "question", "declined" }`: Eat first asks `question` with Yes and No; No shows `declined` in an item box with the food (the cooked jubbly, the user's rev 242 capture RFD-SkrachUglogwee). |
 
 ## Ours, not live
 

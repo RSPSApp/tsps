@@ -708,36 +708,48 @@ test('Skrach QH milestones require the imported accepted Rantz choices and repla
       'Recipe for Disaster/Freeing Skrach Uglogwee', 'starting-off-inspecting-skrach-uglogwee',
       ['Yes, I\'m sure I can get some Jubbly Chompy.', 'Oh Ok then, I guess I\'ll talk to Rantz.']);
     assertLatestVarbit(p, 1904, 10, 'the accepted Aris branch advances to the first Rantz step');
-    assertLatestVarbit(p, 1905, 1, 'Rantz becomes a helper target after the accepted Aris clue');
+    assertLatestVarbit(p, 1905, 0, 'Rantz by the tree only shows once he is helped (capture: 1905 with 30)');
     sync({ player: p });
     assertLatestVarbit(p, 1904, 10, 'the accepted step persists across login replay');
 
-    runImportedVariant(h, p, core.NpcIdentifiers.RANTZ,
+    runImportedVariant(h, p, 1470,
       'Recipe for Disaster/Freeing Skrach Uglogwee', 'ranting-with-rantz-talking-to-rantz',
-      ['I\'m trying to free Skrach, can you help?', 'Ok, I\'ll do it.']);
-    assertLatestVarbit(p, 1904, 20, 'Rantz acceptance is a distinct milestone');
-    assertLatestVarbit(p, 1908, 1, 'the Ogre boat becomes visible after Rantz accepts the route');
-    const action = custom(h, 'npc-dialogue:action').find(handler => handler.name === 'handleAction');
-    action({ player: p, npcId: core.NpcIdentifiers.RANTZ, stepId: 'AKuMx3', handled: false });
-    assertLatestVarbit(p, 1906, 1, 'the imported tree-push action replays');
-    action({ player: p, npcId: core.NpcIdentifiers.RANTZ, stepId: 'rPhLu8', handled: false });
-    assertLatestVarbit(p, 1907, 1, 'the imported arrow action replays');
-    runImportedVariant(h, p, core.NpcIdentifiers.RANTZ,
+      ['I\'m trying to free Skrach, can you help?', 'No way am I doing that!']);
+    assertLatestVarbit(p, 1904, 20, 'Rantz explaining Skrach is its own step (capture tick 547)');
+    runImportedVariant(h, p, 1470,
       'Recipe for Disaster/Freeing Skrach Uglogwee', 'ranting-with-rantz-talking-to-rantz-after-refusing-to-help-him',
       ['Actually, I don\'t need to talk to you...sorry.']);
     assertLatestVarbit(p, 1904, 20, 'closing the follow-up dialogue does not erase or advance a milestone');
+    runImportedVariant(h, p, 1470,
+      'Recipe for Disaster/Freeing Skrach Uglogwee', 'ranting-with-rantz-talking-to-rantz',
+      ['I\'m trying to free Skrach, can you help?', 'Ok, I\'ll do it.']);
+    assertLatestVarbit(p, 1904, 30, 'Rantz acceptance is 30 (capture tick 582)');
+    assertLatestVarbit(p, 1905, 1, 'Rantz by the tree shows from 30');
+    assertLatestVarbit(p, 1908, 0, 'the boat only comes with the chompy (capture: 1908 with 100)');
 
-    const line = custom(h, 'npc-dialogue:line').find(handler => handler.name === 'handleSkrachMilestoneLine');
-    line({ player: p, npcId: core.NpcIdentifiers.RANTZ,
-      text: "You's creatures says what Rantz need for da going over da big water to da over'der place." });
-    assertLatestVarbit(p, 1904, 30);
-    line({ player: p, npcId: core.NpcIdentifiers.RANTZ,
-      text: "Is what me's says...you's creature no helpsies...just says Rantz saysies back!" });
-    assertLatestVarbit(p, 1904, 40);
-    const choice = custom(h, 'npc-dialogue:choice').find(handler => handler.name === 'handleSkrachChoice');
-    choice({ player: p, npcId: core.NpcIdentifiers.OGRE_BOAT,
-      option: "Yes please, I'll get a lift back with you." });
-    assertLatestVarbit(p, 1909, 1, 'the accepted boat ride records the cache free-ride flag');
+    // The rest of varp 684 follows the progress (capture ticks 663-1073).
+    for (const [progress, expected] of [[50, { 1906: 2, 1907: 0, 1908: 0 }], [60, { 1906: 3 }], [70, { 1906: 4 }],
+      [80, { 1906: 4, 1907: 1 }], [90, { 1906: 5, 1908: 0 }], [100, { 1906: 5, 1907: 1, 1908: 1 }]]) {
+      p.attrs.set('recipe-for-disaster:skrach-stage', progress);
+      sync({ player: p });
+      for (const [varbit, value] of Object.entries(expected)) assertLatestVarbit(p, Number(varbit), value, `${varbit} at ${progress}`);
+    }
+    const line = custom(h, 'npc-dialogue:line').find(handler => handler.name === 'dialogueLine');
+    const toadLine = { player: p, npcId: 6259, text: "Ok then you's creature...you's use da big blowers on da fatsie toady." };
+    line(toadLine);
+    assertLatestVarbit(p, 1904, 100, 'not as the chain is built');
+    toadLine.before();
+    assertLatestVarbit(p, 1904, 110, 'Rantz explaining the balloon toad is 110 (capture tick 1306)');
+
+    // The free ride: the flag once the boat lands at the Feldip Hills (capture tick 1073).
+    h.api.onCustomEvent('ferries:travel', (request) => { request.handled = true; });
+    const action = custom(h, 'npc-dialogue:action').find(handler => handler.name === 'dialogueAction');
+    const ride = { player: p, npcId: core.NpcIdentifiers.OGRE_BOAT, stepId: 'tOD_lg', handled: false };
+    action(ride);
+    assert.equal(ride.handled, true);
+    assert.ok(p.messages.includes('You accept a free ride from Fycie and Bugs on the makeshift boat.'));
+    custom(h, 'ferries:arrived').forEach((handler) => handler({ player: p, route: 'ogre-boat-feldip' }));
+    assertLatestVarbit(p, 1909, 1, 'the free ride records the cache free-ride flag');
   } finally {
     h.restoreTranscripts();
   }
@@ -926,7 +938,7 @@ test('RFD Rantz yields to Big Chompy until the Skrach prerequisite is complete',
     const p = makePlayer();
     h.quest.setStage(p, 4);
     const rantz = h.npcInteraction.find(([name, actions]) => name === 'Rantz'
-      && actions?.['Talk-to']?.name === 'handleRantzTalk')?.[1]?.['Talk-to'];
+      && actions?.['Talk-to']?.name === 'rantzTalk')?.[1]?.['Talk-to'];
     assert.ok(rantz);
     const event = { player: p, npcId: core.NpcIdentifiers.RANTZ, clickType: 1,
       definition: { getActions: () => ['Talk-to'] }, handled: false };
@@ -939,6 +951,10 @@ test('RFD Rantz yields to Big Chompy until the Skrach prerequisite is complete',
       'the generic Big Chompy Rantz variant remains selectable');
 
     completeQuest(h, p, 'big_chompy_bird_hunting');
+    const early = { player: p, npcId: core.NpcIdentifiers.RANTZ, clickType: 1,
+      definition: { getActions: () => ['Talk-to'] }, handled: false };
+    assert.equal(rantz(early), false, 'before Aris sends the player (1904 10), Rantz stays with Big Chompy');
+    p.attrs.set('recipe-for-disaster:skrach-stage', 10);
     const rfd = { player: p, npcId: core.NpcIdentifiers.RANTZ, clickType: 1,
       definition: { getActions: () => ['Talk-to'] }, handled: false };
     assert.equal(rantz(rfd), true, 'RFD claims Rantz in its canonical rescue window');
@@ -1392,6 +1408,7 @@ test('Rantz ownership: OSF stages win, including after Skrach starts, and RFD re
       'RFD resumes after OSF advances');
 
     p.attrs.delete('recipe-for-disaster:skrach-state');
+    p.attrs.set('recipe-for-disaster:skrach-stage', 10);
     osf.setStage(p, osf.completionValue);
     h.transcriptCalls.length = 0;
     assert.equal(PluginManager.emitNpcInteraction(event()), true);

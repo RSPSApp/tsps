@@ -346,11 +346,11 @@ function createRfdRenderer({core, getQuests}) {
 
       if (part === 'SKRACH_UGLOGWEE') {
         const state=number('skrach-state');
-        const rantz=()=>npc([N.RANTZ,N.RANTZ_2,N.RANTZ_3,N.RANTZ_4,N.RANTZ_5,1470]);
+        const rantz=()=>npc([N.RANTZ,N.RANTZ_2,N.RANTZ_3,N.RANTZ_4,N.RANTZ_5,1470,6259]);
         if(!(state&1))return step('skrach-rantz','Talk to Rantz in the Feldip Hills about helping Skrach and continue until he explains the boat and jubbly hunt.',[rantz()]);
         if(has(I.SKEWERED_CHOMPY))return step('skrach-cook-chompy','Cook the skewered chompy on a fire on the Karamja beach to signal the ogre boat. Keep the cooked chompy for the return trip.',[item(I.SKEWERED_CHOMPY),object([O.FIRE,O.FIRE_2,O.FIRE_3])]);
-        if(!(state&2))return step('skrach-tree','Use an axe on the large tree at 2652,2960 to trim the log roots.',[object(10819,2652,2960)]);
-        if(!(state&4))return step('skrach-hollow','Use an axe on the tree/log at 2652,2960 again to hollow out the boat, then speak to Rantz.',[object(10819,2652,2960),rantz()]);
+        if(!(state&2))return step('skrach-tree','Use an axe on the tree Rantz kicked over at 2653,2963 to trim its roots.',[object(12549,2653,2963)]);
+        if(!(state&4))return step('skrach-hollow','Use an axe on the tree at 2653,2963 again to hollow out the boat, then speak to Rantz.',[object(12549,2653,2963),rantz()]);
         if(!(state&8)){
           if(state&16)return step('skrach-return','Board the ogre boat from Karamja after cooking the chompy. Bring a cooked chompy; continue the return dialogue, then speak to Rantz.',[npc([4858,6261]),item(I.COOKED_CHOMPY)]);
           return step('skrach-chompy','Talk to Rantz after hollowing the boat. Travel to Karamja, use an iron spit on a raw chompy and cook it on a beach fire to signal the return boat.',[rantz(),npc([4858,4859,6260,6261]),item(I.RAW_CHOMPY),item(I.IRON_SPIT)]);
@@ -361,7 +361,7 @@ function createRfdRenderer({core, getQuests}) {
         const bird=(request.snapshot?.npcs||[]).find(n=>[N.JUBBLY_BIRD,N.JUBBLY_BIRD_2,N.JUBBLY_BIRD_3].includes(n.id)&&n.plane===plane);
         if(bird){need('Ogre bow or comp ogre bow equipped',equipped(core.Equipment.WEAPON_SLOT,[I.OGRE_BOW,I.COMP_OGRE_BOW]),[I.OGRE_BOW,I.COMP_OGRE_BOW]);need('Ogre arrows equipped',equipped(core.Equipment.AMMUNITION_SLOT,[I.OGRE_ARROW]),[I.OGRE_ARROW]);return step('skrach-hunt','Kill the attracted Jubbly bird using an ogre bow and ogre arrows. Collect its raw meat.',[npc([N.JUBBLY_BIRD,N.JUBBLY_BIRD_2,N.JUBBLY_BIRD_3],bird.x,bird.y,bird.plane)]);}
         if(has(I.BALLOON_TOAD))return step('skrach-drop','Drop the balloon toad near Rantz\'s cave or the Feldip chompy grounds (2510–2670,2890–3050). Kill the attracted Jubbly bird and collect its raw meat.',[item(I.BALLOON_TOAD),npc(N.JUBBLY_BIRD),tile(2632,2985)]);
-        if(has(I.BLOATED_TOAD)){ingredient('Rock',I.ROCK);ingredient('Ball of wool',I.BALL_OF_WOOL);return step('skrach-balloon','Use filled ogre bellows on the bloated toad while carrying a rock and a ball of wool to make a balloon toad.',[item(I.BLOATED_TOAD),item(I.OGRE_BELLOWS_3_),item(I.ROCK),item(I.BALL_OF_WOOL)]);}
+        if(has(I.BLOATED_TOAD)){ingredient('Rock',I.ROCK_3);ingredient('Ball of wool',I.BALL_OF_WOOL);return step('skrach-balloon','Use filled ogre bellows on the bloated toad while carrying a rock and a ball of wool to make a balloon toad.',[item(I.BLOATED_TOAD),item(I.OGRE_BELLOWS_3_),item(I.ROCK_3),item(I.BALL_OF_WOOL)]);}
         if(any([I.OGRE_BELLOWS_3_,I.OGRE_BELLOWS_2_,I.OGRE_BELLOWS_1_]))return step('skrach-toad','Use filled ogre bellows on a swamp toad to obtain a bloated toad. Bring a rock and ball of wool for the balloon.',[npc(N.SWAMP_TOAD),item(I.OGRE_BELLOWS_3_)]);
         return step('skrach-bellows','Fill ogre bellows at swamp bubbles, then use them on a swamp toad. Bring a rock and ball of wool for the balloon toad.',[object([O.SWAMP_BUBBLES,O.SWAMP_BUBBLES_2,O.SWAMP_BUBBLES_3,O.SWAMP_BUBBLES_4]),item(I.OGRE_BELLOWS)]);
       }

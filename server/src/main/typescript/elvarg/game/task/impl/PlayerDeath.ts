@@ -44,22 +44,6 @@ export class PlayerDeathTask extends Task {
         this.killer = player.getCombat().getKiller(true);
     }
 
-    private resolveBotRespawnLocation(): Location | null {
-        if (!this.player?.isPlayerBot?.()) {
-            return null;
-        }
-        const resolver = (this.player as any).__botResolveRespawnLocation;
-        if (typeof resolver === "function") {
-            try {
-                const resolved = resolver();
-                return Location.readTile(resolved);
-            } catch (err) {
-                console.error("[PlayerDeathTask] bot respawn resolver failed", err);
-            }
-        }
-        return null;
-    }
-
     public execute() {
         if (!this.player) {
             this.stop();
@@ -76,9 +60,6 @@ export class PlayerDeathTask extends Task {
                         this.player.getPacketSender().sendJingle(90);
                     }
 
-                    if (this.player.isPlayerBot && this.player.isPlayerBot()) {
-                        (this.player as any).getCombatInteraction?.().handleDeath?.(this.killer);
-                    }
                     const pluginShouldDropItems =
                         PluginManager.emitShouldDropItemsOnDeath(this.player, this.killer ?? null);
                     this.loseItems = pluginShouldDropItems ?? true;
@@ -148,8 +129,7 @@ export class PlayerDeathTask extends Task {
                         const respawn = { player: this.player, killer: this.killer ?? null, handled: false };
                         PluginManager.emitCustomEvent("player:respawn", respawn);
                         if (!respawn.handled) {
-                            const botRespawn = this.resolveBotRespawnLocation();
-                            this.player.moveTo(botRespawn ?? GameConstants.DEFAULT_LOCATION);
+                            this.player.moveTo(GameConstants.DEFAULT_LOCATION);
                         }
                     }
                     GameConstants.PLAYER_PERSISTENCE.requestSave(this.player, "respawn");
@@ -160,10 +140,6 @@ export class PlayerDeathTask extends Task {
                 }
 
                 case 4: {
-                    if (this.player.isPlayerBot && this.player.isPlayerBot()) {
-                        (this.player as any).getCombatInteraction?.().handleDying?.(this.killer);
-                    }
-
                     // Reset combat..
                     this.player.getCombat().reset();
                     this.player.getCombat().setUnderAttack(null);
@@ -193,7 +169,7 @@ export class PlayerDeathTask extends Task {
             super.stop();
             console.error(e);
             this.player.resetAttributes();
-            this.player.moveTo(this.resolveBotRespawnLocation() ?? GameConstants.DEFAULT_LOCATION);
+            this.player.moveTo(GameConstants.DEFAULT_LOCATION);
         }
     }
 
@@ -326,6 +302,13 @@ export class PlayerDeathTask extends Task {
             if (item.getId() > 0 && !kept.includes(item)) equipment.setItem(slot, new Item(-1, 0));
         });
         equipment.refreshItems();
+    }
+
+    /** Ask before an item pays out separate loot, even when it bypasses the normal floor drops. */
+    public static allowsLoot(player: Player, killer: Player | null | undefined, itemId: number): boolean {
+        const query = { player, killer, itemId, allow: true };
+        PluginManager.emitCustomEvent("player-death:allow-loot", query);
+        return query.allow;
     }
 
     /**

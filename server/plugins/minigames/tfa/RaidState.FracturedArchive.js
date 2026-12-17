@@ -1188,6 +1188,8 @@ class Raid {
       this.spectate(player, room);
     }
     this.openHud(player);
+    // As for any arrival: the vault rolls the loot of a member who was away and shows them their chest.
+    room.onArrive?.(player);
     return true;
   }
 

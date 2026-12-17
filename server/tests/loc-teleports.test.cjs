@@ -1571,6 +1571,38 @@ test("the older drawers open with sound 64 and shut with 63, as captured", () =>
   assert.ok(MapObjects.get(350, at, null), "drawers2 is back a tick later");
 });
 
+test("opened drawers close by themselves 299 ticks after they opened (#8071)", () => {
+  // rsprox 3202 (rev 232): drawers 350/351 at 3097,3277,0 open at t12049 and t13831, closed again
+  // at t12348 and t14130, with nobody clicking them.
+  const at = new core.Location(3097, 3277, 0);
+  const closed = locAt(350, 3097, 3277, 0);
+  const visit = explorer([3097, 3276, 0]);
+  clickSwap(visit, closed, 1, 0);
+  for (let i = 0; i < 5 && !MapObjects.get(351, at, null); i++) runTicks(visit, 1);
+  assert.ok(MapObjects.get(351, at, null), "open");
+  runTicks(visit, 298);
+  assert.ok(MapObjects.get(351, at, null), "still open 298 ticks after");
+  runTicks(visit, 1);
+  assert.ok(MapObjects.get(350, at, null), "the map's drawers 299 ticks after");
+  assert.equal(MapObjects.get(351, at, null), null);
+});
+
+test("a loc-swaps row's revertTicks: the mausoleum trapdoor stays open 499 ticks (#8071)", () => {
+  // rsprox 365 (rev 231): trapdoor 3432/3433 open at t7515, closed at t8014.
+  const swap = require("../plugins/world/data/loc-swaps.json").swaps.find((row) => row.id === 3432);
+  assert.equal(swap.revertTicks, 499);
+  const at = new core.Location(3422, 3485, 0);
+  const closed = locAt(3432, 3422, 3485, 0);
+  const visit = explorer([3422, 3484, 0]);
+  clickSwap(visit, closed, 1, 0);
+  for (let i = 0; i < 5 && !MapObjects.get(3433, at, null); i++) runTicks(visit, 1);
+  assert.ok(MapObjects.get(3433, at, null), "open");
+  runTicks(visit, 498);
+  assert.ok(MapObjects.get(3433, at, null), "still open 498 ticks after");
+  runTicks(visit, 1);
+  assert.ok(MapObjects.get(3432, at, null), "shut 499 ticks after");
+});
+
 /** Opens `closedId` at `at`, searches and shuts the open `openId`; the ticks each click logs. */
 function openSearchShut({ closedId, openId, at, from, searchOp, shutOp }) {
   const tile = new core.Location(...at);

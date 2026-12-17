@@ -590,6 +590,17 @@ test("special energy from range: an attack from 2+ tiles restores 2%, once per a
   }
 });
 
+// Wiki (Demonic Pacts): only stat boosts, attack speed and melee range apply against players.
+test("PvP: special energy from range is not restored attacking a player", () => {
+  const { pacts } = cast("pvpdistancespec", [NODES.distanceSpec]);
+  pacts.setSpecialPercentage(50);
+  core.World.processCycle = 30;
+  const victim = character("pvpdistancespec-victim");
+  victim.setLocation(new Location(3205, 3200, 0));
+  hooks.onCombatHitRoll(rollEvent(pacts, victim, core.CombatType.MAGIC));
+  assert.equal(pacts.getSpecialPercentage(), 50);
+});
+
 test("style swap: a max hit from 3+ tiles makes the next hit in another style deal +25%", () => {
   const { pacts, others } = cast("styleswap", [NODES.styleSwap]);
   const far = npcAt(3203, 3200);

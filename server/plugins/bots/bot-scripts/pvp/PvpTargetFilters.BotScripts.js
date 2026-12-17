@@ -11,10 +11,10 @@ function isVisibleRealPlayer(sourcePlayer, candidate) {
     candidate &&
     candidate !== sourcePlayer &&
     !Briefing.isBot(S, candidate) &&
-    S.online(candidate) &&
-    S.healthRatio(candidate) > 0 &&
+    S.read.online(candidate) &&
+    S.read.healthRatio(candidate) > 0 &&
     Briefing.instance(S, candidate) === Briefing.instance(S, sourcePlayer) &&
-    S.inLevelRange(sourcePlayer, candidate)
+    S.queries.inLevelRange(sourcePlayer, candidate)
   );
 }
 

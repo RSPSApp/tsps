@@ -178,11 +178,13 @@ export abstract class Mobile extends Entity {
     }
 
     /**
-     * What movement and route finding look clipping up in: the private area, with the clip overlay over it when there is
-     * one. RegionManager.getClipping reads only hasClip/getClip from it.
+     * What movement and route finding look clipping up in: the private area, with a player's own objects over it (those
+     * hidden from or shown to them alone, RegionManager.playerObjectLayer), and the clip overlay over that when there is one.
+     * RegionManager.getClipping reads only hasClip/getClip from it.
      */
     public getWalkClipArea(): any {
-        const area = this.getPrivateArea();
+        const privateArea = this.getPrivateArea();
+        const area = getRegionManager().playerObjectLayer(this, privateArea) ?? privateArea;
         const overlay = this.clipOverlay;
         if (!overlay) return area;
         return {

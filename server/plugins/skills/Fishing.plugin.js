@@ -7,6 +7,7 @@ const { ItemIds, NpcIds } = require("../../src/main/typescript/elvarg/util/IdEnu
 const WorldDefinition = require("../../src/main/typescript/elvarg/game/definition/WorldDefinition");
 const { CacheDefinitions } = require("../../src/main/typescript/elvarg/game/cache/CacheDefinitions");
 const QuestRuntime = require("../quests/QuestRuntime");
+const Storage = require("../items/storage/Common.StorageItems");
 const InfernalHarpoon = require("./fishing/InfernalHarpoon.Fishing");
 const CrystalHarpoon = require("./fishing/CrystalHarpoon.Fishing");
 const Guild = require("./fishing/Guild.Fishing");
@@ -900,8 +901,8 @@ function storageRoom(player, itemId) {
 }
 
 /** An open container takes the catch first ("storage:gather"); the rest goes to the inventory. */
-function giveCatch(player, itemId, amount, xp = 0, tool = null) {
-  const request = { player, itemId, amount, stored: 0, skill: Skill.FISHING, xp, tool };
+function giveCatch(player, itemId, amount, xp = 0, tool = null, after = undefined) {
+  const request = { player, itemId, amount, stored: 0, skill: Skill.FISHING, xp, tool, after };
   pluginApi?.emitCustomEvent("storage:gather", request);
   const stored = Math.max(0, Math.min(amount, request.stored));
   if (amount === stored) return stored;
@@ -1105,7 +1106,7 @@ function inventoryBlocks(player, tool) {
  * catch, so big net junk doubles. Rada's blessing stays fish-only except at Stranglewood,
  * whose Wiki page explicitly includes non-fish items.
  */
-function landExtra(player, tool, variant, fish, amount, flaked) {
+function landExtra(player, tool, variant, fish, amount, flaked, after = undefined) {
   const source = RadasBlessing.rollExtraFish(player, flaked ? SpiritFlakes.EXTRA_FISH_CHANCE : 0);
   if (!source || (source === "blessing" && fish.junk && tool !== TOOLS.STRANGLEWOOD_ROD)) return;
   const message = source === "blessing" ? RadasBlessing.EXTRA_FISH_MESSAGE : null;
@@ -1115,7 +1116,7 @@ function landExtra(player, tool, variant, fish, amount, flaked) {
     return;
   }
   if (!hasRoom(player, fish)) return;
-  giveCatch(player, fish.id, amount, 0, tool);
+  giveCatch(player, fish.id, amount, 0, tool, after);
   countFish(player, amount);
   if (message) spam(player, message);
 }
@@ -1125,6 +1126,8 @@ function landCatch(player, tool, variant, caught, spotId = null) {
   // Each fish needs a free slot, its own stack or room in an open fish barrel. Holy Lake shrimps
   // are lost to a full inventory that still takes karambwanji (Wiki: Fishing spot (karambwanji)).
   const landed = [];
+  // Storage listeners' lines (a relic's "You bank the ..."), after the catch lines and fishing:success's.
+  const after = [];
   for (const kind of caught) {
     const fish = bigOrFish(kind);
     if (!hasRoom(player, fish)) break;
@@ -1134,7 +1137,7 @@ function landCatch(player, tool, variant, caught, spotId = null) {
     const xp = fish.experience * xpMultiplier;
     let credited = 0;
     if (!variant.infernal || !InfernalHarpoon.tryCookFish(player, fish.id)) {
-      credited = giveCatch(player, fish.id, amount, xp, tool);
+      credited = giveCatch(player, fish.id, amount, xp, tool, after);
       spam(player, fish.message(amount));
       // Junk (a casket, an old boot) is no fish, so it is its own event: "fishing:junk"
       // { player, itemId, amount }, for a league's "Obtain a Casket from Fishing" or an old boot.
@@ -1155,7 +1158,8 @@ function landCatch(player, tool, variant, caught, spotId = null) {
   }
   // Rada's blessing and the flakes roll once for each fish, after the whole catch has its slots.
   for (const { fish, amount, flaked } of landed) {
-    landExtra(player, tool, variant, fish, amount, flaked);
+    // The extra's storage lines queue behind the catch's, so a banked total only goes up.
+    landExtra(player, tool, variant, fish, amount, flaked, after);
   }
   // One bottle roll set per natural catch batch; Rada's extra is not another action.
   // The tutorial pond is outside the supported scope; no retail exclusion is inferred.
@@ -1175,6 +1179,7 @@ function landCatch(player, tool, variant, caught, spotId = null) {
     pluginApi.emitCustomEvent("fishing:success", event);
     if (event.stop) stop = true;
   }
+  Storage.sendAfter(after);
 
   // Bait and feathers are only used up by a catch, one per cast.
   const bait = variant.baitless ? undefined : findBait(player, tool);

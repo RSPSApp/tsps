@@ -8,9 +8,13 @@
  *
  * Demonic Pacts' Endless Harvest (https://oldschool.runescape.wiki/w/Demonic_Pacts_League/Relics,
  * tier 1): the same doubling, the banking only while its toggle is on (the default), and rocks and
- * trees that do not deplete under the relic's owner (`mining:deplete-rock`, `woodcutting:deplete-tree`).
+ * trees that do not deplete under the relic's owner (`mining:deplete-rock`, `woodcutting:deplete-tree`),
+ * and a spam line for each banked gather: "You bank the Steel bar you would have gained, giving you a total of
+ * 176." (`harvestBanked`, the item as banked, so Hotfoot's bar or cooked fish; none for logs Woodsman burnt,
+ * which are never banked: a Demonic Pacts video; the line's text from the Grid Master recording 234/03285).
  */
 const Common = require("./Common.LeagueRelics");
+const Storage = require("../../items/storage/Common.StorageItems");
 const Toggles = require("./Toggles.LeagueRelics");
 
 let core;
@@ -50,6 +54,7 @@ function gather(request) {
   if (banks(player) && Common.bank(player, itemId, left + extra)) {
     request.stored = amount;
     placed = extra;
+    bankedLine(request, itemId);
   } else {
     placed = Math.max(0, Math.min(extra, player.getInventory().getAddableAmount(new core.Item(itemId, left + extra)) - left));
     if (placed > 0) player.getInventory().adds(itemId, placed);
@@ -57,6 +62,20 @@ function gather(request) {
   if (placed > 0 && xp > 0) player.getSkillManager().addExperiences(skill, (xp * placed) / amount);
   // What Infernal Gathering made of it (the bar, the cooked fish) pays its own XP for the extra too.
   if (placed > 0 && request.product?.xp > 0) player.getSkillManager().addExperiences(request.product.skill, request.product.xp * placed);
+}
+
+/**
+ * The banked line, in the leagues that send it: the item's name and the bank's total of it after the deposit,
+ * after the skill's own lines (234/03285: "You manage to mine some iron.", then "You bank the Steel bar ...").
+ */
+function bankedLine(request, itemId) {
+  const { player } = request;
+  if (!effect.bankMessageLeagues?.includes(Common.leagueOf(player))) return;
+  const item = core.ItemDefinition.forId(itemId)?.getName?.();
+  if (!item) return;
+  const total = player.getBank(core.Bank.getTabForItem(player, itemId)).getAmount(itemId);
+  const text = Common.message("harvestBanked", { item, total: total.toLocaleString("en-US") });
+  Storage.lineAfter(request, () => player.getPacketSender().sendTypedMessage(core.ChatType.SPAM, text));
 }
 
 /** `storage:room`: the bank's room counts for the relic's own skills, so a full inventory keeps gathering. */

@@ -316,6 +316,9 @@ export class Player extends Mobile {
     constructor(playerIO: PlayerSession, spawnLocation?: Location) {
         super(spawnLocation ?? GameConstants.DEFAULT_LOCATION.clone());
         this.session = playerIO;
+        // A session flushes to its player: a server bot's (BotPlayerSession) has no login handshake to bind it. A client's
+        // session is bound by its login, so only a bot's is bound here.
+        if (playerIO?.bindsPlayerOnCreate === true) playerIO.setPlayer?.(this);
     }
 
     public onAdd() {
@@ -614,11 +617,9 @@ export class Player extends Mobile {
         movement.dropPendingClickRunOverride();
         movement.endClickRunOverrideWhenIdle();
 
-        // Process aggression
-        if (!isBot) {
-            this.aggressionTolerance.update(this.getLocation());
-            timed("npc_aggression", () => NpcAggression.process(this));
-        }
+        // Aggressive NPCs attack a bot as they attack a player, and it grows tolerant of them as a player does.
+        this.aggressionTolerance.update(this.getLocation());
+        timed("npc_aggression", () => NpcAggression.process(this));
 
         // Process areas..
         // Bots do not need full-frequency area processing while idle.
@@ -636,7 +637,7 @@ export class Player extends Mobile {
 
         // Increase run energy every tick not spent running (Wiki: Recovery).
         const delayed = this.isDelayed();
-        if (!isBot && !delayed && this.runEnergy < GameConstants.RUN_ENERGY_MAX_UNITS
+        if (!delayed && this.runEnergy < GameConstants.RUN_ENERGY_MAX_UNITS
             && !this.getMovementQueue().didRunThisCycle()) {
             const restored = MovementQueue.runEnergyRestoreUnits(this);
             if (restored > 0) {
@@ -738,7 +739,7 @@ export class Player extends Mobile {
             skills.increaseCurrentLevel(Skill.HITPOINTS, regen.amount, max);
         } else if (elapsed < Player.STAT_RESTORE_TICKS) {
             return;
-        } else if (current > max && !this.isPlayerBot()) {
+        } else if (current > max) {
             // Hitpoints above base are a temporary boost like the others: a relic that holds those holds this; `skill` lets an area (Rogues' Den, where Hitpoints still drain) tell them apart.
             const pause = { player: this, skill: "HITPOINTS", allowed: true };
             PluginManager.emitCustomEvent("stats:boost-decay", pause);
@@ -1139,6 +1140,7 @@ export class Player extends Mobile {
     }
 
     public setSession(session: PlayerSession): void {
+        if (this.session) session.takeFrameTapsFrom?.(this.session);
         this.session = session;
     }
 
@@ -1810,10 +1812,11 @@ export class Player extends Mobile {
 
     /**
      * A bot no client is watching: it needs no client packets and wakes no regions. A bot an administrator drives
-     * (::botcontrol) has the admin's connection, so it gets both, as a player does.
+     * (::botcontrol) has the admin's connection, and a bot the player SDK mirrors has a frame tap, so each gets both, as a
+     * player does.
      */
     public isUnwatchedBot(): boolean {
-        return this.playerBot && this.getSession?.()?.hasNetworkClient?.() !== true;
+        return this.playerBot && this.getSession?.()?.isObserved?.() !== true;
     }
 
     public setPlayerBot(playerBot: boolean): void {

@@ -2415,6 +2415,8 @@ module.exports = function registerPerilousMoonsQuest(api) {
     [`${ENTRANCE_3X3_OBJECT_ID}:1527:9670:0`, { kind: "tunnel", landing: { x: 1513, y: 9596, z: 0 } }],
     [`${ENTRANCE_3X3_OBJECT_ID}:1512:9560:0`, { kind: "tunnel", landing: { x: 1355, y: 9538, z: 0 } }],
     // Inferred return landing from the reciprocal shrine-to-prison tunnel in capture 1693 tick 2430.
+    // The 2x2 doorway has two adjacent placements; either half enters the same tunnel.
+    [`${ENTRANCE_2X2_OBJECT_ID}:1354:9536:0`, { kind: "tunnel", landing: { x: 1512, y: 9563, z: 0 } }],
     [`${ENTRANCE_2X2_OBJECT_ID}:1356:9536:0`, { kind: "tunnel", landing: { x: 1512, y: 9563, z: 0 } }],
     // The far end of the Streambound's long tunnel (rsprox 1104, 3276).
     [`${ENTRANCE_3X3_OBJECT_ID}:1512:9597:0`, { kind: "tunnel", landing: { x: 1526, y: 9671, z: 0 } }],

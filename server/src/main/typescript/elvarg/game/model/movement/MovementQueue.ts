@@ -927,12 +927,7 @@ export class MovementQueue {
 
     private drainRunEnergy(stepsMoved: number) {
         const player = (this.character as Player);
-        if (player.isPlayerBot?.() === true) {
-            if (player.getRunEnergyUnits() !== GameConstants.RUN_ENERGY_MAX_UNITS) {
-                player.setRunEnergyUnits(GameConstants.RUN_ENERGY_MAX_UNITS);
-            }
-            return;
-        }
+        // A bot runs out of energy as a player does: running is a player's choice with a player's cost.
         if (this.isRunToggled() && stepsMoved >= 2) {
             this.ranThisCycle = true;
             player.setRunEnergyUnits(player.getRunEnergyUnits() - MovementQueue.runEnergyDrainUnits(player));
@@ -954,24 +949,13 @@ export class MovementQueue {
      */
     private syncWildernessStateForMovedPlayer() {
         const player = this.character as Player;
-        if ((player.isUnwatchedBot?.() ?? player.isPlayerBot?.()) === true) {
-            return;
-        }
-
         const location = player.getLocation();
-        const packetSender = player.getPacketSender();
         const inWilderness = Wilderness.isInLocation(location);
-
-        if (inWilderness) {
-            const wildernessLevel = Wilderness.levelAt(location.getX(), location.getY());
-            player.setWildernessLevel(wildernessLevel);
-            // The pvp_icons overlay (and its level text) is owned by the Wilderness plugin.
-            packetSender.sendInteractionOption("Attack", 2, true);
-            return;
-        }
-
-        player.setWildernessLevel(0);
-        packetSender.sendInteractionOption("null", 2, true);
+        // The level is the game's rule (who may attack whom), for every player; only the menu option is the client's.
+        player.setWildernessLevel(inWilderness ? Wilderness.levelAt(location.getX(), location.getY()) : 0);
+        if ((player.isUnwatchedBot?.() ?? player.isPlayerBot?.()) === true) return;
+        // The pvp_icons overlay (and its level text) is owned by the Wilderness plugin.
+        player.getPacketSender().sendInteractionOption(inWilderness ? "Attack" : "null", 2, true);
     }
 
     public reset(clearDestination = true): MovementQueue {

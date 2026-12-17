@@ -86,6 +86,7 @@ test('free world refuses ruby ring and preserves a subsequent ruby amulet cast',
   s.setExperience(core.Skill.MAGIC,core.SkillManager.getExperienceForLevel(49));
   s.setMaxLevel(core.Skill.MAGIC,49); s.setCurrentLevel(core.Skill.MAGIC,49,false);
   f.inv.add(new core.Item(ids.RUBY_RING),false);
+  f.inv.add(new core.Item(ids.RUBY_NECKLACE),false);
   f.inv.add(new core.Item(ids.RUBY_AMULET),false);
   f.inv.add(new core.Item(ids.COSMIC_RUNE,2),false); f.inv.add(new core.Item(ids.FIRE_RUNE,10),false);
   const messages=[],send=f.p.sendMessage.bind(f.p);
@@ -108,6 +109,12 @@ test('free world refuses ruby ring and preserves a subsequent ruby amulet cast',
   assert.equal(f.inv.getAmount(ids.RING_OF_FORGING),0,'free product spell refused');
   assert.equal(f.inv.getAmount(ids.COSMIC_RUNE),2); assert.equal(f.inv.getAmount(ids.FIRE_RUNE),10);
   assert.deepEqual(gains,[]); assert.ok(messages.some(message=>/members/i.test(String(message))),'refusal identifies members-only casting restriction');
+  messages.length=0;
+  await click(ids.RUBY_NECKLACE); for(let i=0;i<8;i++)turn(f);
+  assert.equal(f.inv.getAmount(ids.RUBY_NECKLACE),1,'free-world ruby necklace remains');
+  assert.equal(f.inv.getAmount(ids.DIGSITE_PENDANT_5_),0);
+  assert.equal(f.inv.getAmount(ids.COSMIC_RUNE),2); assert.equal(f.inv.getAmount(ids.FIRE_RUNE),10);
+  assert.deepEqual(gains,[]); assert.ok(messages.some(message=>/members/i.test(String(message))),'free world keeps its members refusal');
   await click(ids.RUBY_AMULET); for(let i=0;i<8;i++)turn(f);
   assert.equal(f.inv.getAmount(ids.RUBY_AMULET),0); assert.equal(f.inv.getAmount(ids.AMULET_OF_STRENGTH),1);
   assert.equal(f.inv.getAmount(ids.COSMIC_RUNE),1); assert.equal(f.inv.getAmount(ids.FIRE_RUNE),5);

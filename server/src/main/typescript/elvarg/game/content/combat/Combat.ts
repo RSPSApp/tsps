@@ -496,9 +496,7 @@ export class Combat {
                 return;
             }
             if (movement.size() > 0) return;
-            if (this.character.isPlayer() && this.character.getAsPlayer().isPlayerBot?.() !== true) {
-                this.character.getAsPlayer().sendMessage("I can't reach that!");
-            }
+            if (this.character.isPlayer()) this.character.getAsPlayer().sendMessage("I can't reach that!");
             this.cancelIfCurrent(target, generation);
             return;
         }
@@ -536,9 +534,7 @@ export class Combat {
             // A frozen player's attack on a target out of reach ends there, as live answers it,
             // still turned to the target for that tick (rsprox 2238 OpPlayer, 3391 OpNpc).
             if (this.character.isPlayer() && this.character.getTimers().has(TimerKey.FREEZE)) {
-                if (this.character.getAsPlayer().isPlayerBot?.() !== true) {
-                    this.character.getAsPlayer().sendMessage("I can't reach that!");
-                }
+                this.character.getAsPlayer().sendMessage("I can't reach that!");
                 const current = this.target === target && this.generation === state.generation;
                 this.cancelIfCurrent(target, state.generation);
                 if (current) this.character.faceMobileBriefly(target);
@@ -648,9 +644,7 @@ export class Combat {
             if (this.character.isNpc()) return;
             if (movement.size() > 0) return;
             if (this.character.isPlayer() && (state.routeRequested || movement.wasRouteEvaluated())) {
-                if (this.character.getAsPlayer().isPlayerBot?.() !== true) {
-                    this.character.getAsPlayer().sendMessage("I can't reach that!");
-                }
+                this.character.getAsPlayer().sendMessage("I can't reach that!");
                 this.cancelIfCurrent(target, generation);
             }
             return;
@@ -1163,9 +1157,7 @@ export class Combat {
             return false;
         }
         this.trace("bail=unreachableDeadline", target);
-        if (this.character.isPlayer() && this.character.getAsPlayer().isPlayerBot?.() !== true) {
-            this.character.getAsPlayer().sendMessage("I can't reach that!");
-        }
+        if (this.character.isPlayer()) this.character.getAsPlayer().sendMessage("I can't reach that!");
         this.resetUnreachableTracking();
         this.cancelIfCurrent(target, generation);
         return true;

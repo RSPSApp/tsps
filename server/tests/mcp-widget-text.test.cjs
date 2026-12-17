@@ -99,6 +99,7 @@ require('../plugins/agent/mcp/Dialogue.AgentMcp')({
   find: () => ({
     getEnteredAmountAction: () => (amountPromptOpen ? {} : null),
     getDialogueManager: () => ({ getCurrent: () => null }),
+    getPacketSender: () => ({}), getSession: () => null, // the dialogue read looks at what the client was sent
   }),
   send: (_player, packet) => { sentPackets.push(packet); return {}; },
   status: () => ({}),

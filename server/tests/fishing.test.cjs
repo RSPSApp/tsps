@@ -129,6 +129,17 @@ test("fishing spots, catch chances and the catch cascade follow OSRS", async () 
   assert.deepEqual(rollCatch(player({ fishing: 50 }), TOOLS.HARPOON, () => 0.99), []);
   const rolls = [0.99, 0];
   assert.deepEqual(rollCatch(player({ fishing: 50 }), TOOLS.HARPOON, () => rolls.shift()), [FISH.TUNA]);
+  // A miss a relic turns into a catch (Barbarian Gathering's second chance) lands one of the fish the player can
+  // land, evenly (Wiki: Module:Echo skill success xp chart, standard + echo / count), never always the top one.
+  const { rescuedCatch } = Fishing;
+  assert.deepEqual(rescuedCatch(player({ fishing: 77 }), TOOLS.HARPOON, () => 0), [FISH.SWORDFISH]);
+  assert.deepEqual(rescuedCatch(player({ fishing: 77 }), TOOLS.HARPOON, () => 0.99), [FISH.TUNA]);
+  assert.deepEqual(rescuedCatch(player({ fishing: 40 }), TOOLS.HARPOON, () => 0), [FISH.TUNA], "swordfish need 50");
+  let seed = 7;
+  const lcg = () => ((seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648);
+  let rescuedTuna = 0;
+  for (let i = 0; i < 20000; i++) if (rescuedCatch(player({ fishing: 77 }), TOOLS.HARPOON, lcg)[0] === FISH.TUNA) rescuedTuna++;
+  assert.ok(Math.abs(rescuedTuna / 20000 - 0.5) < 0.02, `rescued tuna share ${rescuedTuna / 20000}`);
 
   // Big net: every roll stands alone, so one cast can land the junk, two mackerel, cod and bass.
   const junk = [FISH.LEATHER_BOOTS, FISH.SEAWEED, FISH.LEATHER_GLOVES, FISH.OYSTER, FISH.CASKET];
@@ -1095,6 +1106,23 @@ test("karambwan vessels fish every 4 ticks and every attempt uses the karambwanj
   assert.equal(Fishing.rollInterval(Fishing.TOOLS.KARAMBWAN_VESSEL), 4);
   assert.equal(Fishing.catchChance(99, FISH.KARAMBWAN), 161 / 256);
   assert.equal(Fishing.catchChance(65, FISH.KARAMBWAN), 107 / 256);
+});
+
+test("a miss a relic rescues lands any fish the player can land, not always the top one", async () => {
+  // Barbarian Gathering's second chance ("fishing:attempt"): every miss rescued. With every roll at 0.99 each
+  // attempt misses both charts, and the even pick lands the second fish, tuna; the old best-fish rescue gave swordfish.
+  const { core, fisher, amount, spot, start, ticks } = await fishingLoop({ emitCustomEvent(name, request) {
+    TAUGHT_BAREHAND(name, request);
+    if (name === "fishing:attempt") request.success = true;
+  } });
+  const { ItemIdentifiers: I, NpcIdentifiers: N } = core;
+  await withRandom(0.99, async () => {
+    const p = fisher({ level: 77, items: [[I.HARPOON]] });
+    start(p, spot(N.FISHING_SPOT_10, 61), "Harpoon");
+    ticks(20);
+    assert.ok(amount(p, I.RAW_TUNA) > 0, "rescued misses land tuna");
+    assert.equal(amount(p, I.RAW_SWORDFISH), 0, "not the top fish every time");
+  });
 });
 
 test("barehand shark plays the cache start, ready and shark-finish sequences", async () => {

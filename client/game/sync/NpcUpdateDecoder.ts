@@ -56,6 +56,8 @@ export type NpcUpdateBlock = {
      * change): a whole model list, recolours, name and combat level. No fields resets it.
      */
     typeCustomisation?: NpcTypeCustomisation;
+    /** Which of the type's five options this one NPC offers (bit i set means option i+1). */
+    enabledOps?: number;
     /** Stand / walk / turn sequence overrides (slots 0 idle, 1 walk, 2 turn left, 3 turn right); empty resets them. */
     baseAnimations?: Array<{ slot: number; seqId: number }>;
     /** A fade of its model: transparency `from` (-1: its current) to `to` (0 opaque, 255 invisible). */
@@ -87,7 +89,8 @@ export type NpcInfoFrame = {
  * - Only decodes the subset of update blocks that our server currently emits:
  *   FACE_ENTITY (0x8), HIT_MASK (0x20), COLOR_OVERRIDE (0x100), SPOTANIM2 (0x20000), SEQUENCE (0x10),
  *   HEAD_ICONS (0x200), EXACT_MOVE (0x400), FACE_TILE (0x800), MODEL_CUSTOMISATION (0x1000),
- *   BASE_ANIMATIONS (0x2000), TRANSPARENCY (0x8000), TYPE_CUSTOMISATION (0x40000).
+ *   BASE_ANIMATIONS (0x2000), TRANSPARENCY (0x8000), TYPE_CUSTOMISATION (0x40000),
+ *   ENABLED_OPS (0x2, read straight after the mask).
  */
 export class NpcUpdateDecoder {
     private npcIndices: number[] = [];
@@ -280,6 +283,12 @@ export class NpcUpdateDecoder {
             }
 
             const block: NpcUpdateBlock = {};
+
+            // ENABLED_OPS (0x2): one byte, written straight after the mask. Decoded for stream
+            // correctness; this client's menu does not use it (the official client's does).
+            if ((mask & 0x2) !== 0) {
+                block.enabledOps = stream.readUnsignedByteA();
+            }
 
             // FACE_ENTITY (0x8)
             if ((mask & 0x8) !== 0) {

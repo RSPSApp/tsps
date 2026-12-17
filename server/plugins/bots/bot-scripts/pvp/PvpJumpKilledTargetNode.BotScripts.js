@@ -79,8 +79,8 @@ class PvpJumpKilledTargetNode {
     }) ?? null;
     const S = server();
     // The world's nearby players: a bot has no client, so its client-side local player list stays empty.
-    const localPlayers = S.nearbyPlayers(player);
-    const playerLoc = S.location(player);
+    const localPlayers = S.read.nearbyPlayers(player);
+    const playerLoc = S.read.location(player);
     let bestTarget = null;
     let bestDistance = Number.POSITIVE_INFINITY;
     for (const candidate of localPlayers) {
@@ -92,16 +92,15 @@ class PvpJumpKilledTargetNode {
       }
       const candidateWasActiveOnVictim =
         (victim &&
-          (S.target(candidate) === victim ||
-            S.attacker(candidate) === victim ||
-            S.combatFollowing(candidate) === victim ||
+          (S.read.target(candidate) === victim ||
+            S.read.attacker(candidate) === victim ||
             Briefing.damagedBy(S, candidate, victim) ||
             Briefing.damagedBy(S, victim, candidate))) ||
         false;
       if (!candidateWasActiveOnVictim) {
         continue;
       }
-      const candidateLoc = S.location(candidate);
+      const candidateLoc = S.read.location(candidate);
       const distance = playerLoc && candidateLoc ? tileDistance(playerLoc, candidateLoc) : 9999;
       if (distance < bestDistance) {
         bestTarget = candidate;
@@ -162,10 +161,11 @@ class PvpJumpKilledTargetNode {
     if (profileId !== PvpProfileId.VETERAN && profileId !== PvpProfileId.ELITE) {
       return false;
     }
-    if (server().spellbook(player) !== "normal") {
+    if (server().read.spellbook(player) !== "normal") {
       return false;
     }
-    return !!target && !server().teleblocked(target);
+    // The target’s Tele Block timer is private. The game resolves the opening cast.
+    return !!target;
   }
 }
 

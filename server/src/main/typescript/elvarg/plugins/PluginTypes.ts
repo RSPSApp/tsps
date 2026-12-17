@@ -1788,6 +1788,8 @@ export interface PluginCoreApi {
   orbsGroupFor: typeof import("../net/protocol/ClientProtocol").orbsGroupFor;
   dataOrbsHidden: typeof import("../net/protocol/ClientProtocol").dataOrbsHidden;
   encodeFinePosition: typeof import("../net/protocol/ClientProtocol").encodeFinePosition;
+  /** A bare jingle (no track re-send), for plugins that time music themselves. */
+  encodePlayJingle: typeof import("../net/protocol/ClientProtocol").encodePlayJingle;
   Boundary: any;
   PolygonalBoundary: any;
   Area: any;
@@ -1881,7 +1883,6 @@ export interface PluginCoreApi {
   dispatchClientMessages: (player: any, messages: any[]) => boolean;
   /** Gives a server bot a client input queue, so client messages can drive it (the player SDK). */
   attachBotInput: (player: any) => boolean;
-  dispatchClientMessagesNow: (player: any, messages: any[]) => boolean;
   connectHeadlessClient: (username: string, password: string) => Promise<{ player?: any; error?: string }>;
   CachePipeline: typeof import("../game/cache/CachePipeline").CachePipeline;
   CacheIndexDat2: typeof import("../game/cache/codec/rs/cache/CacheIndex").CacheIndexDat2;

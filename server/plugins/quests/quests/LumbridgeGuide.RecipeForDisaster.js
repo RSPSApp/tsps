@@ -317,24 +317,22 @@ function createLumbridgeGuide(api, rfd) {
   };
   const READY = { egg: "Okay. Let's start!", milk: "Okay. I'm ready!", flour: "Quiz me!" };
 
-  /** The player's "Okay. Let's start!" and Traiborn's rules, with the quiz track (ticks 625-626). */
-  function startQuiz(player, npcId, kind, { retry = false } = {}) {
+  /**
+   * The player's "Okay. Let's start!" and Traiborn's rules, with the quiz track (ticks 625-626). A retry
+   * plays them again too (milk ticks 1537-1539, 1578-1580; flour 1708-1710).
+   */
+  function startQuiz(player, npcId, kind) {
     active.set(player, { kind, npcId, overlay: null, phase: "talk" });
     // The count belongs to one quiz: another quiz starts from nothing.
     if (quiz(player).last !== LAST_GAME[kind]) resetQuiz(player);
     setQuiz(player, { last: LAST_GAME[kind] });
     const next = kind === "egg" ? () => eggRound(player) : kind === "milk" ? () => milkQuestion(player) : () => flourDisplay(player);
-    // A milk retry goes straight back to its first question (tick 1537); egg and flour hear the rules again.
-    if (retry && kind === "milk") {
-      play(player, npcId, [me(READY[kind], 588), run(() => { quizSong(player); return next(); })]);
-      return;
-    }
     play(player, npcId, [me(READY[kind], 588), run(() => quizSong(player)), INTROS[kind], run(next)]);
   }
 
   /** "Try again?" after a wrong answer (ticks 666, 1536). */
   function tryAgain(player, npcId, kind) {
-    return menu("Try again?", [READY[kind], () => startQuiz(player, npcId, kind, { retry: true })],
+    return menu("Try again?", [READY[kind], () => startQuiz(player, npcId, kind)],
       ["No thanks.", () => {
         active.delete(player);
         player.getPacketSender().sendInterfaceRemoval();
@@ -683,6 +681,8 @@ function createLumbridgeGuide(api, rfd) {
       const sender = player.getPacketSender();
       for (let i = 0; i < SETS.length; i++) sender.sendInventoryStopTransmit(SET_INVENTORY + i);
       sender.sendVarbit(6719, 0);
+      // The Wiki: Escape "will reset that portion of the test" (no recording closes it with a count running).
+      resetQuiz(player);
       endQuiz(player);
       return;
     }

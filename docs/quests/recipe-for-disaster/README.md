@@ -133,7 +133,7 @@ Played start to finish on `6a338f9698` (agent, claude-opus-5-5, slot 8, headless
 | Egg: rules, quiz track 577, vision room (chunk copy) with the person, spotanim, projectile and overlay 0; back in the room, "Name that person!" and five names | 2 / 0 / 0 / 0 / 0 (1900-1903 keep the count and picks) | yes, ticks 625-665 |
 | Wrong name: "Nope, that's not right...", "Try again?", the rules again | count back to 0 | yes, ticks 665-675 |
 | Three names in a row: win sting, "Congratulations!", the magic words; Traiborn keeps the egg | 2 / 1 / 0 / 0 / 0 | yes, ticks 787-1462 |
-| Milk: "--- Question N ---", overlay 3, a wrong answer; the retry goes straight to question 1; three right | 2 / 1 / 1 / 0 / 0 | yes, ticks 1529-1625 |
+| Milk: "--- Question N ---", overlay 3, a wrong answer; the retry plays the rules again with track 577, then question 1; three right | 2 / 1 / 1 / 0 / 0 | yes, ticks 1529-1625 (retries 1536-1539, 1577-1580) |
 | Flour: item sets on interface 264 (the continue button leads to the question), overlay 1, three right; all three enchanted items handed out | 3 / 1 / 1 / 1 / 1 | yes, ticks 1648-1858 |
 | Relog mid-way (egg and milk done) | kept | yes |
 | Enchanted milk lost: "I lost the milk!", another milk, "Thank you." | unchanged | yes, ticks 1874-1883 |
@@ -163,3 +163,5 @@ Review 1 fixes, 17 December 2026 (agent, claude-opus-5-5, slot 8, headless MCP):
 | Bake with a full pack | refused, "You don't have enough inventory space." (ours), nothing lost | not recorded |
 
 Unit-tested only: a wrong flour answer brings back the area track (tick 1705); a quiz won after its raw ingredient was dropped enchants nothing; a new quiz starts its count from 0.
+
+Review 2 fixes, 17 December 2026: a milk retry plays Traiborn's rules again before question 1 (ticks 1537-1539, 1578-1580), checked in game. Escape on the flour item set also resets the running count, as the Wiki says ("will reset that portion of the test"); no recording closes it with a count running (unit-tested).

@@ -1667,6 +1667,24 @@ test('Traiborn milk quiz: three right answers in a row, a wrong one starts again
     assert.equal(miss.items.get(ids.BUCKET_OF_MILK), 1);
     assert.equal(miss.attrs.get('recipe-for-disaster:guide-quiz').tot, 0);
 
+    // Ticks 1536-1539: a retry plays the player's line, then the rules with track 577, then question 1.
+    const retry = guidePlayer(h, { items: [ids.BUCKET_OF_MILK] });
+    let missed = false;
+    const retryTexts = runRegisteredTranscript(h, retry, core.NpcIdentifiers.WIZARD_TRAIBORN, guideTraiborn(h), (options, texts) => {
+      for (const fixed of [GUIDE_ASK, "Okay. I'm ready!"]) if (options.includes(fixed)) return fixed;
+      const q = asked(texts);
+      assert.ok(q);
+      const right = missed;
+      missed = true;
+      return q.options[right ? q.answer : (q.answer + 1) % q.options.length];
+    });
+    const wrongAt = retryTexts.indexOf("That's not right. You'll have to start again.");
+    assert.ok(wrongAt > 0);
+    assert.equal(retryTexts[wrongAt + 1], "Okay. I'm ready!");
+    assert.ok(retryTexts[wrongAt + 2].startsWith('Okay. You must answer 3 general questions'), JSON.stringify(retryTexts.slice(wrongAt, wrongAt + 4)));
+    assert.equal(retryTexts[wrongAt + 3], '--- Question 1 ---');
+    assert.equal(retry.attrs.get('recipe-for-disaster:guide-state') & 2, 2, 'three right after the retry enchant the milk');
+
     const p = guidePlayer(h, { items: [ids.BUCKET_OF_MILK] });
     const texts = runRegisteredTranscript(h, p, core.NpcIdentifiers.WIZARD_TRAIBORN, guideTraiborn(h), pickWith(true));
     for (const line of ['Correct! Good job! Two more to go.', 'Correct! Well done. One more to go.',
@@ -1789,6 +1807,8 @@ test('closing the flour item set without its button ends the quiz (RFD-Lumbridge
     const ids = core.ItemIdentifiers;
     const p = guidePlayer(h, { state: 1 | 2, items: [ids.POT_OF_FLOUR] });
     p.getSession = () => ({ getCurrentMusicTrack: () => 85 });
+    // One set already right: the Wiki's Escape "will reset that portion of the test".
+    p.attrs.set('recipe-for-disaster:guide-quiz', { tot: 1, q1: 3, q2: 0, last: 3 });
     flourToDisplay(h, p);
     assertLatestVarbit(p, 6719, 2);
     const from = p.log.length;
@@ -1798,6 +1818,8 @@ test('closing the flour item set without its button ends the quiz (RFD-Lumbridge
     assert.equal(p.prompt ?? null, null);
     assert.ok(p.log.slice(from).some(([method, id]) => method === 'sendSong' && id === 85), 'the area track comes back');
     assert.equal(pressSetButton(h, p), false, 'the quiz is over: Traiborn must be asked again');
+    assert.equal(p.attrs.get('recipe-for-disaster:guide-quiz').tot, 0, 'the count starts again');
+    assertLatestVarbit(p, 1902, 0);
     assert.equal(p.items.get(ids.POT_OF_FLOUR), 1);
   } finally {
     h.restoreTranscripts();

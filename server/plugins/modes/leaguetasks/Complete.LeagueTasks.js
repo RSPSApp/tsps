@@ -51,8 +51,31 @@ function syncBits(player, type, options) {
 }
 
 /**
+ * A task's area is the client's area enum (3412); the areas plugin numbers its areas by the cache's
+ * region table, which is the same id for every area but Kourend & Kebos (10 in the enum, 20 there).
+ */
+const REGION_OF_TASK_AREA = { 10: 20 };
+
+/**
+ * "Completing a task requires its respective area to be unlocked, unless otherwise stated" (the
+ * Wiki's Demonic_Pacts_League/Tasks): a task of an area of the league the character has not
+ * unlocked does not complete, wherever the deed was done ("Catch a Snowy Knight", Fremennik, in
+ * Varlamore). General tasks, areas the league does not have, and a world where nobody answers
+ * `league:areas` are open.
+ */
+function areaLocked(player, task) {
+  const area = Number(task.area) || 0;
+  if (area === 0) return false;
+  const query = { player, league: null, areas: null, unlocked: null };
+  Common.api.emitCustomEvent("league:areas", query);
+  if (query.league === null || !Array.isArray(query.areas) || !Array.isArray(query.unlocked)) return false;
+  const region = REGION_OF_TASK_AREA[area] ?? area;
+  return query.areas.includes(region) && !query.unlocked.includes(region);
+}
+
+/**
  * Completes a task of the character's league once; false when it isn't one, isn't in the league or
- * is done. `type` is the league a caller already looked up, else it is asked for here.
+ * is done, or its area is locked. `type` is the league a caller already looked up, else it is asked for here.
  */
 function complete(player, id, type = Common.leagueOf(player)) {
   if (type === null) return false;
@@ -62,6 +85,7 @@ function complete(player, id, type = Common.leagueOf(player)) {
   if (completed.includes(task.id)) return false;
   const external = Common.catalog(type).external;
   if (external) return external.complete(player, task);
+  if (areaLocked(player, task)) return false;
   sendBits(player, bitsOf(type, [...completed, task.id]));
   const award = { player, id: task.id, points: task.points, name: task.name, awarded: false };
   Common.api.emitCustomEvent("league:award-task", award);

@@ -74,6 +74,35 @@ Differences left as they are:
 
 Tests: `qh728-q094`, `quest-helper-rfd`, `rock-cake`, `dialogue-handouts`, `dialogue-handouts-talk`, `barcrawl-drinks`.
 
+## Freeing King Awowogei parity — 16 December 2026
+
+Played start to finish on `e7fe4f6d90` (agent, claude-opus-5-5, slot 10, headless MCP). The account had Monkey Madness I done, the opening feast seen and the other seven rescues flagged, so this was the last rescue. `travel_to` was used on the island and in Lumbridge. Ape Atoll and the snake pit island have no route it can plan, so those legs used `::tele`. Checked against the live recording RFD-KingAwowogei and [Freeing King Awowogei](https://oldschool.runescape.wiki/w/Recipe_for_Disaster/Freeing_King_Awowogei).
+
+| Step | 1914 after | Matches the recording |
+| --- | --- | --- |
+| Inspect Awowogei in the dining room (Aris) | 5 | yes |
+| King Awowogei: "favourite dish" talk | 10 | yes |
+| The three monkeys: first talk, "Who are you?" then "So What exactly...", up to the recipe; stage directions are boxes | 20 | yes, line for line |
+| Show the ordinary banana and monkey nuts: both clues, items kept | 20 | yes |
+| Red banana tree with the rope: gorilla greegree pulls it down, banana 3 ticks later; any other greegree gets "You're just not that great an ape!" | 20 | yes |
+| Tchiki course (ninja greegree), vine hole, bush, "already have one" | 20 | yes |
+| Greegree off the island: "You attempt to use the Monkey Greegree but nothing happens." | 20 | yes |
+| Snake pit warning menu, pit at 3023,5488, snake drops a corpse, rope out with its box | 20 | yes |
+| Slice, grind, stuff in one step | 30 | yes |
+| Crack with the zombie greegree to 3068,5485, scripted walk across the coals, cook on the rock | 40 | yes |
+| Hand-in: lines, fade around "it will take a while to explain...", scroll before Aris (red banana, zoom 400) | 50 | yes |
+| All eight freed: Aris restarts time; the Culinaromancer leaves through the portal; out to 3211,3223 | 1850 4, 1852 8 | yes, each line within a tick or two of the recording |
+| Rewards: 1 QP, Cooking and Agility +10,000 | | yes |
+| Relog | 50, in Lumbridge | yes |
+
+Differences left as they are:
+- No route from the rope landing to the crack (pre-existing on main): from the rope at 2807,9202 the click walks south to 2807,9194 and stops. Live walks round by the north to 2804,9199. A second click from there works.
+- After all eight, the Lumbridge dining room doors still open the empty frozen room. The recording stops before this.
+- Not implemented: the empty chairs, `100monkeyvisible`, the music changes, the type-115 chat echo of boxes, and the agility rope's fail and jail.
+- Journal lines for stages the recording does not show are authored (marked `// ours`).
+
+Tests: `quest-plugins` (Awowogei, RFD), `quest-helper-rfd`, `rfd-snake-pit-rope`, `rfd-wise-monkeys-first-talk`, `qh728-q094`, `monkey-madness-greegrees-native`, `npc-dialogue-event-entrypoints`.
+
 ## Pirate Pete diving route — 10 December 2026
 
 Murphy's existing dive receipt now lands at the revision 242 cache's actual anchor, `(2963, 9477, 1)`, rather than inside the northern cliff. The player can step off the anchor and walk to the kelp. The four authored rock piles stand on the accessible east edge of the cave's cliff, at `x=2948, y=9511–9514`; the cache map and its generated data are unchanged. The pen's north side begins at `y=9515`, beyond the cached doors at `y=9514`, so a click from the south approach enters instead of sending the player back out.

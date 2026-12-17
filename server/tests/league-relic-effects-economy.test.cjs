@@ -577,7 +577,7 @@ test("Farmer's Fortune: a 20% chance to keep the seed, grown at once and free of
   }
 });
 
-test("Overgrown: 75% to keep the seed, crops never die; the vault opens the seed vault anywhere", (t) => {
+test("Overgrown: 75% to keep the seed, crops never die or catch disease; the vault opens the seed vault anywhere", (t) => {
   mockScenery(t);
   const patch = HERB_PATCH();
   const guam = Data.itemId("Guam seed");
@@ -589,11 +589,12 @@ test("Overgrown: 75% to keep the seed, crops never die; the vault opens the seed
   assert.deepEqual(who.relic.messages.slice(-2), ["You plant a guam seed in the herb patch.", "Botanical allows you to keep your guam seed."], "after the planting's own line");
   assert.equal(state.status, "growing", "no instant growth");
   assert.equal(state.undying, true);
+  assert.equal(state.diseaseFree, true, "never catches disease (OSRS Leagues Discord, 2024-12-12)");
 
   const farm = who.relic.getAttribute(Patches.FARM_ATTRIBUTE);
   Object.assign(state, { status: "diseased", stage: 2, nextAt: Date.now() - 1 });
   Model.advanceFarm(farm, Date.now() + 60 * 60 * 1000);
-  assert.equal(state.status, "diseased", "the disease waits for a cure; it does not kill");
+  assert.equal(state.status, "diseased", "a crop already diseased (an older save) waits for a cure; it does not kill");
 
   const seedVault = core.CacheDefinitions.getInterfaceId?.("seed_vault") ?? null;
   who.relic.setNeedsPlacement(false); // the farm's move to the patch has been placed

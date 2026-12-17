@@ -427,6 +427,13 @@ function eat(event) {
   const item = inventory.getItems()[slot];
   if (item?.getId?.() !== itemId) return;
   if (!mayEat(player, itemId, food)) return;
+  // "food:confirm": a quest may ask first (Recipe for Disaster's fishcake); it sets `held` and calls
+  // `eat()` on a yes, which eats as this click would have.
+  if (!event.confirmed) {
+    const request = { player, itemId, slot, held: false, eat: () => eat({ ...event, confirmed: true }) };
+    pluginApi.emitCustomEvent("food:confirm", request);
+    if (request.held) return;
+  }
 
   startTimers(player, food, bite);
   if (!event.preserveInterface) player.getPacketSender().sendInterfaceRemoval();

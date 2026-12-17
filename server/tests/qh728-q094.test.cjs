@@ -965,52 +965,40 @@ test('Pirate Pete QH stages and verified underwater varbits follow the rescue ro
     assertLatestVarbit(p, 1895, 0);
     assertLatestVarbit(p, 1875, 0);
 
-    const choice = custom(h, 'npc-dialogue:choice').find(handler => handler.name === 'handlePirateChoice');
-    choice({ player: p, npcId: core.NpcIdentifiers.MURPHY, option: 'Talk about Recipe for Disaster.' });
-    assertLatestVarbit(p, 1895, 10);
-    custom(h, 'npc-dialogue:line').find(handler => handler.name === 'handlePirateMilestoneLine')({
-      player: p, npcId: core.NpcIdentifiers.MURPHY,
-      text: "In the meantime I'll wait, and if you want me to take you diving I'll be ready.",
-    });
+    // RFD-PiratePete: each stage moves when its line is continued (the line's `after`), not when it is built.
+    const line = (npcId, text) => {
+      const event = { player: p, npcId, text };
+      for (const handler of custom(h, 'npc-dialogue:line')) handler(event);
+      assertLatestVarbit(p, 1895, Number(p.getAttribute('recipe-for-disaster:pirate-stage')) || 0);
+      event.after?.();
+    };
+    line(core.NpcIdentifiers.COOK, 'Apparently you need Ground Cod, Ground Kelp, Ground Giant Crab Meat and Breadcrumbs.');
     assertLatestVarbit(p, 1895, 20);
+    line(core.NpcIdentifiers.COOK, 'Well, if you use a pestle and mortar on a raw cod that will grind it up nicely.');
+    assertLatestVarbit(p, 1877, 1);
+    line(core.NpcIdentifiers.MURPHY, 'Well, I guess some people will do anything for a bit of fresh seafood.');
+    assertLatestVarbit(p, 1895, 30);
 
     p.items.set(core.ItemIdentifiers.EMPTY_FISHBOWL, 1);
     const action = custom(h, 'npc-dialogue:action').find(handler => handler.name === 'handleAction');
     action({ player: p, npcId: core.NpcIdentifiers.MURPHY, pages: [{ page: 'Recipe for Disaster/Freeing Pirate Pete' }],
       stepId: 'FY6rCP', handled: false });
-    assertLatestVarbit(p, 1895, 30);
-
-    p.equipment.set(core.Equipment.HEAD_SLOT, core.ItemIdentifiers.FISHBOWL_HELMET);
-    p.equipment.set(core.Equipment.CAPE_SLOT, core.ItemIdentifiers.DIVING_APPARATUS);
-    action({ player: p, npcId: core.NpcIdentifiers.MURPHY, stepId: 'azBBMr', handled: false });
     assertLatestVarbit(p, 1895, 40);
-    assertLatestVarbit(p, 1872, 1);
-    assertLatestVarbit(p, 1871, 1);
 
-    const rocks = h.objectInteraction.find(([handler]) => handler.name === 'handlePirateObjects')?.[0];
-    assert.ok(rocks);
-    const rockEvent = { player: p, objectId: core.ObjectIdentifiers.PILE_OF_ROCK_5, clickType: 1,
-      definition: { getActions: () => ['Take'] }, handled: false };
-    rocks(rockEvent);
-    assert.equal(rockEvent.handled, true, `rock action route at ${p.getLocation().getX()},${p.getLocation().getY()},${p.getLocation().getZ()}`);
-    assertLatestVarbit(p, 1895, 50, `rock pickup advances stage; messages=${p.messages.join('|')} items=${JSON.stringify([...p.items])}`);
-    assertLatestVarbit(p, 1869, 1);
-
+    line(core.NpcIdentifiers.NUNG, 'You do dis, den maybe Nung let you swaps da big crunchy claws.');
+    assertLatestVarbit(p, 1895, 50);
     p.items.set(core.ItemIdentifiers.MUDSKIPPER_HIDE, 5);
-    const nung = h.itemOnNpc.find(handler => handler.name === 'handleNungItem');
-    for (let i = 0; i < 5; i++) nung({ player: p, npcId: core.NpcIdentifiers.NUNG,
-      itemId: core.ItemIdentifiers.MUDSKIPPER_HIDE, handled: false });
+    line(core.NpcIdentifiers.NUNG, 'Silly round head fishy done good!  Gimme!');
     assertLatestVarbit(p, 1895, 60);
     assertLatestVarbit(p, 1875, 5);
-    custom(h, 'npc-dialogue:line').find(handler => handler.name === 'handlePirateNungMilestoneLine')({
-      player: p, npcId: core.NpcIdentifiers.NUNG,
-      text: "You's gotta go up to da topsies, and your gotta get a needly-thing and some wirey stuff.",
-    });
+    assert.equal(p.items.get(core.ItemIdentifiers.MUDSKIPPER_HIDE), 0, 'every hide goes at once');
+    line(core.NpcIdentifiers.NUNG, 'Yeah, sounds it.');
     assertLatestVarbit(p, 1895, 70);
     p.items.set(core.ItemIdentifiers.NEEDLE, 1);
     p.items.set(core.ItemIdentifiers.BRONZE_WIRE, 3);
-    nung({ player: p, npcId: core.NpcIdentifiers.NUNG, itemId: core.ItemIdentifiers.NEEDLE, handled: false });
+    line(core.NpcIdentifiers.NUNG, 'Nung thinks this is a useful fishy he finds. Gimme!');
     assertLatestVarbit(p, 1895, 80);
+    assert.equal(p.items.get(core.ItemIdentifiers.BRONZE_WIRE), 0);
     sync({ player: p });
     assertLatestVarbit(p, 1895, 80, 'intermediate progress and auxiliary facts replay at login');
   } finally {
@@ -1464,8 +1452,9 @@ test('real imported Murphy run grants gear from FY6rCP and leaves the no-fishbow
     h.quest.setStage(p, 4);
     p.attrs.set('recipe-for-disaster:pirate-state', 1);
     p.items.set(core.ItemIdentifiers.EMPTY_FISHBOWL, 1);
-    runRegisteredTranscript(h, p, core.NpcIdentifiers.MURPHY, murphy, choice);
-    assert.ok(p.messages.some(text => text.includes('Murphy attaches some tubes')), JSON.stringify(p.messages));
+    // RFD-PiratePete: an item box with the helmet, not a chat message.
+    const gearTexts = runRegisteredTranscript(h, p, core.NpcIdentifiers.MURPHY, murphy, choice);
+    assert.ok(gearTexts.some(text => text.includes('Murphy attaches some tubes')), JSON.stringify(gearTexts));
     assert.equal(p.items.get(core.ItemIdentifiers.EMPTY_FISHBOWL) ?? 0, 0);
     assert.equal(p.items.get(core.ItemIdentifiers.DIVING_APPARATUS), 1);
     assert.equal(p.items.get(core.ItemIdentifiers.FISHBOWL_HELMET), 1);
@@ -2176,9 +2165,15 @@ test('with Pirate Pete inspected, the first talk after the feast is still the Co
       ['Protecting the Pirate', 'More...']);
     assert.ok(first.includes('With the foods, and that big portal thingy, and everything!'), JSON.stringify(first.slice(0, 8)));
     assert.equal(p.getAttribute('recipe-for-disaster:timebubble-exposition'), true);
+    // RFD-PiratePete ticks 129 and 1776: later talks are the pirate page's recipe talk until all four
+    // ingredients are carried, then "I have all the ingredients for fishcakes!".
     assert.deepEqual(select({ player: p, npcId: core.NpcIdentifiers.COOK, pages }),
-      { page: 'Recipe for Disaster/Freeing Pirate Pete', variant: 'finishing-up-talking-to-the-cook' },
-      'later talks keep the pirate page\'s recap');
+      { page: 'Recipe for Disaster/Freeing Pirate Pete', variant: 'starting-out-talking-to-the-cook' },
+      'later talks keep the pirate page');
+    for (const id of [core.ItemIdentifiers.GROUND_COD, core.ItemIdentifiers.GROUND_KELP,
+      core.ItemIdentifiers.GROUND_GIANT_CRAB_MEAT, core.ItemIdentifiers.BREADCRUMBS]) p.items.set(id, 1);
+    assert.deepEqual(select({ player: p, npcId: core.NpcIdentifiers.COOK, pages }),
+      { page: 'Recipe for Disaster/Freeing Pirate Pete', variant: 'finishing-up-talking-to-the-cook' });
   } finally {
     h.restoreTranscripts();
   }

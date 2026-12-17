@@ -89,7 +89,10 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     { name: "the goblin generals", page: "Recipe for Disaster/Freeing the Goblin generals", ids: [NpcIdentifiers.GENERAL_WARTFACE_5, NpcIdentifiers.GENERAL_BENTNOZE_5], item: ItemIdentifiers.SLOP_OF_COMPROMISE, flag: 2, variant: "starting-out-inspecting-the-goblin-generals", finish: "finishing-up-freeing-the-goblin-generals" },
     { name: "Pirate Pete", page: "Recipe for Disaster/Freeing Pirate Pete", ids: [NpcIdentifiers.PIRATE_PETE_3], item: ItemIdentifiers.COOKED_FISHCAKE, flag: 4, variant: "starting-out-inspecting-pirate-pete", finish: "finishing-up-using-the-fishcake-on-pirate-pete" },
     { name: "the Lumbridge Guide", page: "Recipe for Disaster/Freeing the Lumbridge Guide", ids: [NpcIdentifiers.LUMBRIDGE_GUIDE, NpcIdentifiers.LUMBRIDGE_GUIDE_4], item: ItemIdentifiers.CAKE_OF_GUIDANCE, flag: 8, variant: "starting-out-inspecting-the-lumbridge-guide", finish: "finishing-up-freeing-the-lumbridge-guide" },
-    { name: "Evil Dave", page: "Recipe for Disaster/Freeing Evil Dave", ids: [NpcIdentifiers.EVIL_DAVE_3], item: ItemIdentifiers.SPICY_STEW, flag: 16, variant: "starting-out-inspecting-evil-dave", finish: "saving-dave-giving-dave-the-right-stew" },
+    { name: "Evil Dave", page: "Recipe for Disaster/Freeing Evil Dave", ids: [NpcIdentifiers.EVIL_DAVE_3], item: ItemIdentifiers.SPICY_STEW, flag: 16, variant: "starting-out-inspecting-evil-dave", finish: "saving-dave-giving-dave-the-right-stew",
+      // RFD-EvilDave tick 3562: the stew model at zoom 400; the scroll opens after Dave's lines, before Aris's.
+      scroll: { title: "You have freed Evil Dave!", model: ItemIdentifiers.SPICY_STEW, zoom: 400, position: [78, 128], before: "Aris",
+        lines: ["1 Quest Point", "7,000 Cooking XP", "Ability to make Spicy Stew", "Ability to own a Hell-Cat", "Increased Culinaromancer's", "Chest Access"] } },
     { name: "Skrach Uglogwee", page: "Recipe for Disaster/Freeing Skrach Uglogwee", ids: [NpcIdentifiers.SKRACH_UGLOGWEE], item: ItemIdentifiers.COOKED_JUBBLY, flag: 32, variant: "starting-off-inspecting-skrach-uglogwee", finish: "jubbly-hunt-freeing-skrach-uglogwee" },
     { name: "Sir Amik Varze", page: "Recipe for Disaster/Freeing Sir Amik Varze", ids: [NpcIdentifiers.SIR_AMIK_VARZE_3, NpcIdentifiers.SIR_AMIK_VARZE_4], item: ItemIdentifiers.BRULEE_SUPREME, flag: 64, variant: "starting-out-inspecting-sir-amik-varze", finish: "finishing-up-using-the-brulee-supreme-on-sir-amik-varze" },
     { name: "King Awowogei", page: "Recipe for Disaster/Freeing King Awowogei", ids: [NpcIdentifiers.AWOWOGEI], item: ItemIdentifiers.STUFFED_SNAKE, flag: 128, variant: "starting-out-inspecting-king-awowogei", finish: "finishing-up-feeding-king-awowogei" },
@@ -1801,10 +1804,6 @@ module.exports = function registerRecipeForDisasterQuest(api) {
       player.sendMessage("You need an empty inventory slot before freeing the last council member.");
       return;
     }
-    if (rescue.flag === 16) {
-      finishDaveRescue(player, npcId, rescue);
-      return;
-    }
     player.getInventory().deleteNumber(rescue.item, 1);
     if (rescue.scroll) RESCUE_TALLY_HELD.add(player);
     completed(player, rescue.flag);
@@ -1828,6 +1827,10 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     const left = RESCUES.filter((entry) => !hasFlag(player, entry.flag)).length;
     const finish = () => startTranscript(api, player, npcId, rescue.page, rescue.finish,
       (steps) => JSON.parse(JSON.stringify(steps).replaceAll("[number]", String(left))));
+    if (rescue.scroll?.before) {
+      finishAroundScroll(player, npcId, rescue, left);
+      return;
+    }
     if (rescue.scroll) {
       openRescueScroll(player, rescue.scroll);
       RESCUE_SCROLL_PENDING.set(player, finish);
@@ -1902,20 +1905,21 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     return true;
   }
 
-  const DAVE_SCROLL_RESUME = new WeakMap();
+  const RESCUE_SCROLL_MID = new WeakMap();
   /**
-   * The rescue (capture ticks 3545-3574): stage 5, the quest point, the stew gone and the empty
-   * chair on the tick of Inspect, with the ice-gate sound; Dave's lines; then the chat closes and
-   * the "You have freed Evil Dave!" scroll opens. Aris's line follows once the scroll is closed.
+   * A rescue whose scroll comes in the middle of its finish (RFD-EvilDave ticks 3545-3574): the
+   * stew goes and the ice gate sounds on the tick of the hand-in, the freed guest's lines play,
+   * then the chat closes for the scroll; the `before` speaker (Aris) talks once it is closed.
    */
-  function finishDaveRescue(player, npcId, rescue) {
-    player.getInventory().deleteNumber(ItemIdentifiers.SPICY_STEW, 1);
-    completed(player, 16);
-    player.getSkillManager().addExperiences(Skill.COOKING, 7000);
-    player.getPacketSender().sendSound(1860, 1, 0);
+  function finishAroundScroll(player, npcId, rescue, left) {
+    if (rescue.flag === 16) player.getPacketSender().sendSound(1860, 1, 0);
+    RESCUE_SCROLL_MID.set(player, rescue.scroll);
     require("../QuestRuntime").startTranscript(api, player, npcId, rescue.page, rescue.finish, (raw) => {
-      const aris = raw.findIndex((step) => step.speaker === "Aris");
-      return aris < 0 ? raw : [...raw.slice(0, aris), { type: "action", action: "recipe-for-disaster:dave-scroll" }, ...raw.slice(aris)];
+      // Evil Dave's page writes the count as "[X] council member[s]".
+      const steps = JSON.parse(JSON.stringify(raw).replaceAll("[number]", String(left))
+        .replaceAll("[X] council member[s]", `${left} council member${left === 1 ? "" : "s"}`));
+      const at = steps.findIndex((step) => step.speaker === rescue.scroll.before);
+      return at < 0 ? steps : [...steps.slice(0, at), { type: "action", action: "recipe-for-disaster:rescue-scroll" }, ...steps.slice(at)];
     });
   }
   function handleDaveScrollAction(action) {
@@ -1925,46 +1929,15 @@ module.exports = function registerRecipeForDisasterQuest(api) {
       action.box = { statement: true };
       return;
     }
-    if (action.action !== "recipe-for-disaster:dave-scroll" || !action.player) return;
+    const scroll = action.player && RESCUE_SCROLL_MID.get(action.player);
+    if (action.action !== "recipe-for-disaster:rescue-scroll" || !scroll) return;
     action.handled = true;
     action.wait = (resume) => {
-      DAVE_SCROLL_RESUME.set(action.player, resume);
-      openDaveScroll(action.player);
+      RESCUE_SCROLL_MID.delete(action.player);
+      openRescueScroll(action.player, scroll);
+      if (scroll.zoom) action.player.getPacketSender().sendItemOnInterfaces((153 << 16) | 5, scroll.model, scroll.zoom);
+      RESCUE_SCROLL_PENDING.set(action.player, resume);
     };
-  }
-  function openDaveScroll(player) {
-    const packet = player.getPacketSender();
-    const group = 153;
-    const updater = player.getFrameUpdater?.();
-    const setText = (uid, text) => {
-      updater?.clear?.(uid);
-      packet.sendString(text, uid);
-    };
-    packet.sendJingle(152, 0);
-    // Live sets the texts and then mounts the scroll (tick 3562); tsps's client forgets a group's
-    // texts when it is mounted, so the scroll is mounted first, as QuestRuntime's own scroll is.
-    packet.sendInterfaceScript(2524, [-1, -1]);
-    packet.sendInterface(group);
-    packet.sendInterfaceFlagsRange((group << 16) | 16, -1, -1, 1 << 1);
-    setText((group << 16) | 4, "You have freed Evil Dave!");
-    packet.sendItemOnInterfaces((group << 16) | 5, ItemIdentifiers.SPICY_STEW, 400);
-    packet.sendInterfacePosition((group << 16) | 5, 78, 128);
-    const lines = ["1 Quest Point", "7,000 Cooking XP", "Ability to make Spicy Stew", "Ability to own a Hell-Cat",
-      "Increased Culinaromancer's", "Chest Access", ""];
-    lines.forEach((text, i) => setText((group << 16) | (9 + i), text));
-  }
-  function handleDaveScrollClosed({ player, interfaceId }) {
-    const resume = player && DAVE_SCROLL_RESUME.get(player);
-    if (!resume || interfaceId !== 153) return;
-    DAVE_SCROLL_RESUME.delete(player);
-    resume();
-  }
-  /** Aris's count (capture tick 3574: "You only have 7 council members left to protect!"). */
-  function handleDaveCouncilCountLine(event) {
-    if (!event.text?.includes("You only have [X] council member[s] left to protect!")
-      || event.playing?.page !== "Recipe for Disaster/Freeing Evil Dave") return;
-    const left = RESCUES.filter((entry) => !hasFlag(event.player, entry.flag)).length;
-    event.text = event.text.replace("[X] council member[s]", `${left} council member${left === 1 ? "" : "s"}`);
   }
 
   function feedCouncil(event) {
@@ -4198,7 +4171,6 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   api.onCustomEvent("npc-dialogue:choice", handleSkrachChoice);
   api.onCustomEvent("npc-dialogue:choice", handleDwarfBarChoice);
   api.onCustomEvent("npc-dialogue:choice", handleAmikWiseOldManChoice);
-  api.onCustomEvent("interface:closed", handleDaveScrollClosed);
   api.onCustomEvent("interface:closed", handleAmikWiseOldManBriefingClosed);
   api.onCustomEvent("npc-dialogue:condition", handleGuideConditionGrant);
   api.onCustomEvent("npc-dialogue:action", handleDaveScrollAction);
@@ -4210,7 +4182,6 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   api.onCustomEvent("npc-dialogue:line", handleGoblinMilestoneLine);
   api.onCustomEvent("npc-dialogue:line", handleDaveMilestoneLine);
   api.onCustomEvent("npc-dialogue:line", handleDaveTastingLine);
-  api.onCustomEvent("npc-dialogue:line", handleDaveCouncilCountLine);
   api.onCustomEvent("npc-dialogue:line", handleGuideMilestoneLine);
   api.onCustomEvent("npc-dialogue:line", handleAmikWiseOldManBriefing);
   api.onCustomEvent("npc-dialogue:line", handleMurphyGearReceipt);

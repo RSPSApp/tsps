@@ -363,7 +363,7 @@ After changing a plugin's `description` or `config`, run `yarn --cwd server worl
 | Key | Type | Default | Description |
 | --- | --- | --- | --- |
 | `Bots:allowedActivities` | json | *Every activity* | **Bot activities allowed.** A list of the activities bots may log in for; any other is refused, e.g. ["bounty-hunter", "last-man-standing"]. Activities: world (the startup population), bounty-hunter, last-man-standing, castle-wars, soul-wars, pest-control, developer (::bot, the admin panels, the agent MCP, --stressTest). |
-| `Bots:population` | json | `[]` | **Bots at startup.** Started at startup: bot plans by id and bot groups, e.g. ["varrock-oaks", {"script":"skilling","count":5,"params":{"routine":"oak_trees"},"at":{"x":3164,"y":3416,"z":0}}]. |
+| `Bots:population` | json | `[]` | **Bots at startup.** Started at startup: bot plans by id and bot groups, e.g. ["wilderness-pvp", {"script":"roam","count":5,"at":{"x":3164,"y":3416,"z":0}}]. |
 
 #### Plugin area `combat` (`pluginConfig`)
 
@@ -598,29 +598,13 @@ This table lists bundled plugins that have a description. The world config page 
 | `Yama` | Yama | bosses | yes | Yama at the bottom of the Chasm of Fire: the Voice of Yama, a solo instance, the three-phase fight with the Judge of Yama, the loot, and his contracts. (members only) |
 | `Zalcano` | Zalcano | bosses | yes | Zalcano under Prifddinas: the platforms and barrier, the shared fight, mining, refining, imbuing and throwing tephra, and contribution rewards. (members only) |
 | `Zulrah` | Zulrah | bosses | yes | Zulrah: the sacrificial boat from Zul-Andra, the fight at its shrine and what it leaves behind. (members only) |
-| `AgilityScript` | AgilityScript | bots | yes | Player script: Agility courses. (members only) |
-| `BankItemsScript` | BankItemsScript | bots | yes | Bot script that banks a bot's items. |
-| `BossScript` | BossScript | bots | yes | Bot script: kill a boss, with banking and prayer. (members only) |
 | `Bots` | Bots | bots | yes | Bots that play through the player SDK alone: each runs one bot script (PvP, skilling, minigames), acting only through client clicks. |
-| `CombatScript` | CombatScript | bots | yes | Bot script: train combat on the monsters that suit the bot, melee, ranged or magic. |
-| `FarmingScript` | FarmingScript | bots | yes | Player script: allotment and herb farming. (members only) |
-| `FollowPlayerScript` | FollowPlayerScript | bots | yes | Bot script: a companion that follows a player and fights beside them. |
 | `GatherScript` | GatherScript | bots | yes | Bot script that gathers from objects or NPCs for any gathering skill. |
-| `GeLifeScript` | GeLifeScript | bots | yes | Bot script: life around the Grand Exchange. |
-| `HunterScript` | HunterScript | bots | yes | Player script: Hunter trapping. (members only) |
-| `MahoganyHomesScript` | MahoganyHomesScript | bots | yes | Player script: Mahogany Homes. (members only) |
-| `MakeScript` | MakeScript | bots | yes | Bot script: the make methods (cooking to runecrafting) from the bank. |
+| `LlmChatScript` | LlmChatScript | bots | yes | Bot script: answers nearby public chat through the model its plan grants. |
 | `MinigameScripts` | MinigameScripts | bots | yes | Bot scripts that play the minigames (Last Man Standing, Bounty Hunter, Castle Wars, Soul Wars, Pest Control). |
-| `NexTeammateScript` | NexTeammateScript | bots | yes | Player script: a Nex teammate. (members only) |
 | `PvpFighterScript` | PvpFighterScript | bots | yes | Bot script: the PvP bots' fighting, as a configurable script. |
-| `PyramidPlunderScript` | PyramidPlunderScript | bots | yes | Bot script: Pyramid Plunder. (members only) |
-| `QuestScript` | QuestScript | bots | yes | Bot script: free-to-play quests played through the player SDK. |
 | `RoamScript` | RoamScript | bots | yes | Bot script: hang around a place, walking about it now and then. |
-| `SailingScript` | SailingScript | bots | yes | Player script: Sailing, shipwreck salvaging. (members only) |
-| `SkillingScript` | SkillingScript | bots | yes | Bot script: the skilling routines (woodcutting, mining, fishing and what follows them), as one configurable script. |
-| `SlayerScript` | SlayerScript | bots | yes | Bot script: Slayer tasks from a master, hunted with train_combat. (members only) |
 | `StressTestScript` | StressTestScript | bots | yes | Bot script: bots that load-test player updates. |
-| `ThievingScript` | ThievingScript | bots | yes | Player script: pickpocketing. (members only) |
 | `WalkToScript` | WalkToScript | bots | yes | Bot script that walks a bot to a tile. |
 | `AnimationStalls` | AnimationStalls | combat | yes | Holds a place for fully stalling animations, where movement and hits freeze, that the cache cannot express. It has no entries yet. |
 | `ArceuusQuestLock` | ArceuusQuestLock | combat | yes | Blocks the Arceuus combat and utility spells until A Kingdom Divided is done, except Ghostly Grasp, Inferior Demonbane, teleports and reanimation. |
@@ -767,8 +751,10 @@ This table lists bundled plugins that have a description. The world config page 
 | `CircletOfWater` | CircletOfWater | items | yes | Circlet of water: charged with water runes up to 500,000 charges, uncharge, and stands in for drinks against desert heat. (members only) |
 | `CombinationRunes` | CombinationRunes | items | yes | Counts combination runes (mist, dust, mud, smoke, steam, lava) and aether runes as both of their runes in spell costs, spent before plain runes. (members only) |
 | `CrystalArmour` | CrystalArmour | items | yes | Crystal armour in every colour: boosts crystal bow and Faerdhinen accuracy and damage (melee and powered staves too with the crystal blessing), loses charges when hit, takes shards and reverts to seeds. (members only) |
+| `CrystalBowAndShield` | CrystalBowAndShield | items | yes | Crystal bow and crystal shield charges: Check, one charge per bow shot and per hit the shield takes, crystal shards up to 20,000, and the inactive form when empty. (members only) |
 | `CrystalHalberd` | CrystalHalberd | items | yes | Crystal halberd: starts with 2,500 charges, loses one per hit, takes crystal shards up to 20,000 and goes inactive at zero. (members only) |
 | `CrystalRecolour` | CrystalRecolour | items | yes | Crystal equipment recolours: the Elven Clan crystals recolour crystal armour and the corrupted blade of Saeldor and bow of Faerdhinen, keeping their charges. (members only) |
+| `CrystalRevert` | CrystalRevert | items | yes | Revert on crystal tools (back to the dragon tool and a crystal tool seed) and crystal bows, halberds and shields (back to a crystal weapon seed). (members only) |
 | `CrystalSaw` | CrystalSaw | items | yes | Crystal saw: an invisible +3 Construction boost from the inventory for saw-and-hammer furniture, 28 charges (56 with the medium Western Provinces Diary), Check. (members only) |
 | `CrystalSinging` | CrystalSinging | items | yes | Crystal singing at the Prifddinas singing bowl: turns crystal seeds and shards into crystal armour, tools, weapons and teleport crystals for Smithing and Crafting XP. (members only) |
 | `DevilsElement` | DevilsElement | items | yes | The Devil's element's effects: Demonic Pacts' 30% weakness to every element on every target, and the older doubled weakness (Raging Echoes, Grid Master). (members only) |
@@ -784,6 +770,7 @@ This table lists bundled plugins that have a description. The world config page 
 | `DyeMixing` | DyeMixing | items | yes | Mixes red, yellow and blue dyes into orange, green and purple dye, and dyes capes. |
 | `EclipseAtlatl` | EclipseAtlatl | items | yes | Eclipse atlatl: a short-range thrown weapon using atlatl darts, with its own attack speed and combat method and the Eclipse Moon set bonus. (members only) |
 | `Ectoplasmator` | Ectoplasmator | items | yes | Ectoplasmator: carried in the inventory, killing a spectral creature gives Prayer XP equal to 20% of its max health. (members only) |
+| `EfaritaysAid` | EfaritaysAid | items | yes | Efaritay's aid: 200 charges, one per successful hit on a vampyre, with Check and Break. (members only) |
 | `ElementalTomes` | Elemental Tomes | items | yes | Tomes of fire and water: charged with burnt or soaked pages, boosting spell damage and saving runes, with page-storing and bank options. (members only) |
 | `ElementalStaves` | ElementalStaves | items | yes | Elemental staves, battlestaves, the Kodai wand, the twinflame staff, the Shadowflame quadrant and the Devil's element supply their element's runes to spells automatically. |
 | `Emblems` | Emblems | items | yes | Mysterious emblems: they downgrade a tier when you die to a player and are dropped on the ground instead of kept. |

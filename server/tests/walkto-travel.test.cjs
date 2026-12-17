@@ -62,6 +62,11 @@ function world({ crossWorks = true, needs = null, at = { x: 0, y: 0, z: 0 } } = 
       return { kind: "object", name: "Crumbling wall", id: 1, x: 5, y: 0, option: "Climb-over" };
     },
   };
+  // The SDK's four groups over the stand-in: reads and route plans, the clicks, the waits (PlayerActions calls them by group).
+  Object.assign(sdk, {
+    read: sdk, queries: sdk, actions: sdk,
+    write: { walk: (x, y) => sdk.sendWalk(x, y), setRun: (on) => sdk.sendSetRun(on), closeModal: () => sdk.sendCloseModal() },
+  });
   return { sdk, me, clicks };
 }
 

@@ -4,10 +4,11 @@ const { PlayerSDK, PlayerActions, describe } = (() => {
   const sdk = require("./Sdk.PlayerSdk");
   return { PlayerSDK: sdk.PlayerSDK, PlayerActions: require("./PlayerActions.PlayerSdk").PlayerActions, describe: sdk.describe };
 })();
+const Groups = require("./Groups.PlayerSdk");
 
 // Runs code that nobody trusted wrote: what an in-game LLM mind writes, which players can steer by
 // talking to it. The code gets its own V8 isolate (isolated-vm) with a memory cap and sees only
-// `sdk`, `actions`, `log`, `params` and `state`, the same player-scoped API a script uses. Each call
+// `sdk` (its four groups: read, write, queries, actions), `log`, `params` and `state`, the same player-scoped API a script uses. Each call
 // crosses one bridge as copied JSON; nothing of the server (require, process, files, sockets, the
 // Player object, other players' sessions) is reachable from inside. A predicate passed to a call
 // (waitForCondition(s => ...)) is called back inside the isolate.
@@ -42,17 +43,12 @@ function isAvailable() {
   }
 }
 
-function methodsOf(prototype) {
-  return Object.getOwnPropertyNames(prototype).filter((name) => {
-    if (BLOCKED.has(name) || name.startsWith("_")) return false;
-    const descriptor = Object.getOwnPropertyDescriptor(prototype, name);
-    return typeof descriptor?.value === "function";
-  });
-}
+/** The method names of each group (`{ read: [...], write: [...], queries: [...], actions: [...] }`), minus what a sandbox may not call. */
+const API = Object.freeze(Object.fromEntries(Object.entries(Groups.layout(PlayerSDK, PlayerActions)).map(
+  ([group, methods]) => [group, [...methods.keys()].filter((name) => !BLOCKED.has(name) && !name.startsWith("_"))],
+)));
 
-const API = Object.freeze({ sdk: methodsOf(PlayerSDK.prototype), actions: methodsOf(PlayerActions.prototype) });
-
-// Inside the isolate: proxies that turn sdk.x(...)/actions.x(...) into bridge calls. Regexes and
+// Inside the isolate: proxies that turn sdk.<group>.x(...) into bridge calls. Regexes and
 // functions cannot be copied, so they travel as markers the host turns back into the real thing.
 const PRELUDE = `
 const __callbacks = new Map();
@@ -77,8 +73,7 @@ function __proxy(target, names) {
   }
   return Object.freeze(api);
 }
-globalThis.sdk = __proxy("sdk", __names.sdk);
-globalThis.actions = __proxy("actions", __names.actions);
+globalThis.sdk = Object.freeze(Object.fromEntries(Object.keys(__names).map((group) => [group, __proxy(group, __names[group])])));
 globalThis.log = (...values) => __log.applyIgnored(undefined, [JSON.stringify(values)], { arguments: { copy: true } });
 `;
 
@@ -89,8 +84,8 @@ globalThis.log = (...values) => __log.applyIgnored(undefined, [JSON.stringify(va
 function sandboxed(code, { memoryLimitMb = MEMORY_LIMIT_MB, blocked = [] } = {}) {
   const { Isolate, Reference, ExternalCopy } = loadIsolatedVm();
   const shut = new Set(blocked);
-  const api = { sdk: API.sdk.filter((name) => !shut.has(name)), actions: API.actions.filter((name) => !shut.has(name)) };
-  return async function runSandboxed(sdk, actions, log, params, state, execution) {
+  const api = Object.fromEntries(Object.entries(API).map(([group, names]) => [group, names.filter((name) => !shut.has(name))]));
+  return async function runSandboxed(sdk, log, params, state, execution) {
     const isolate = new Isolate({ memoryLimit: memoryLimitMb });
     const stop = () => { if (!isolate.isDisposed) isolate.dispose(); };
     execution?.signal?.addEventListener?.("abort", stop, { once: true });
@@ -113,7 +108,7 @@ function sandboxed(code, { memoryLimitMb = MEMORY_LIMIT_MB, blocked = [] } = {})
         }
         return value;
       };
-      const targets = { sdk, actions };
+      const targets = Object.fromEntries(Groups.GROUP_NAMES.map((group) => [group, sdk[group]]));
       await jail.set("__bridge", new Reference(async (target, name, argsJson) => {
         try {
           if (!api[target]?.includes(name)) throw new Error(`${target}.${name} is not available here`);

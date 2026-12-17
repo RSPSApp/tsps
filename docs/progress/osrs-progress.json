@@ -27084,21 +27084,39 @@
         {
           "name": "Rat Pits",
           "tasks": [
-            "todo",
-            "todo",
-            "todo",
-            "todo"
+            "done",
+            "in-progress",
+            "in-progress",
+            "done"
           ],
           "plugin": {
             "name": "RatPits",
             "path": "server/plugins/minigames/RatPits.plugin.js",
-            "exists": false
+            "exists": true
           },
           "wiki": "https://oldschool.runescape.wiki/w/Rat_Pits",
-          "implementedIn": [],
+          "implementedIn": [
+            "server/plugins/minigames/RatPits.plugin.js",
+            "server/plugins/minigames/ratpits/Common.RatPits.js",
+            "server/plugins/minigames/ratpits/Area.RatPits.js",
+            "server/plugins/minigames/ratpits/Challenge.RatPits.js",
+            "server/plugins/minigames/ratpits/Betting.RatPits.js",
+            "server/plugins/minigames/ratpits/Combat.RatPits.js",
+            "server/plugins/minigames/ratpits/Match.RatPits.js",
+            "server/plugins/minigames/ratpits/Rewards.RatPits.js",
+            "server/plugins/npcs/Pets.plugin.js",
+            "server/plugins/quests/quests/Ratcatchers.Quest.js",
+            "server/tests/rat-pits-entry-lobby.test.cjs",
+            "server/tests/rat-pits-match-betting.test.cjs",
+            "server/tests/rat-pits-scoring-rewards.test.cjs",
+            "server/tests/rat-pits-arena-cleanup.test.cjs",
+            "docs/rat-pits.md"
+          ],
           "devNotes": [
             "Greenfield cat-vs-rat minigame: four pits (Ardougne kitten, Varrock cat, Keldagrim overgrown cat, Port Sarim wily cat), unlocked through Ratcatchers and barred to Ironmen.",
-            "Two players bet 100-20,000 coins, choose a cat strategy with a catspeak amulet, and the winning cat takes the pot and growth time. Ratcatchers is implemented, but the pits are not."
+            "Two players bet 100-20,000 coins, choose a cat strategy with a catspeak amulet, and the winning cat takes the pot and growth time. Ratcatchers is implemented, but the pits are not.",
+            "2026-12-15: Added the four pits and their Ratcatchers-stage/cat-type gates (including the Ardougne ladder and Keldagrim stairs), Challenge option/invites, catspeak tactic dialogue, interfaces 279/280 wager and confirmation, matching 100-20,000 escrow, simulated 200-tick cat-vs-rat match with kill targets, death/flee/draw, cat growth and permanent death, interface 281 scoreboard/credits, jingles 83/84, transcript victory/loss lines, and logout/disconnect/cat-leave/shutdown cleanup with once-only refund/settlement. Verified by server/tests/rat-pits-entry-lobby.test.cjs, server/tests/rat-pits-match-betting.test.cjs, server/tests/rat-pits-scoring-rewards.test.cjs and server/tests/rat-pits-arena-cleanup.test.cjs; see docs/rat-pits.md. Entry and cleanup move to done. Match state and scoring/rewards remain in-progress: no Wiki/cache/RSProx capture gives the exact retail combat cadence/formulas, tactic multipliers, flee thresholds, arena NPC choreography/animations, scoreboard/result timing or some challenge/interface wording; interface 281 also has no dedicated field showing required cat type and cat state. Stacked PRs: https://github.com/RSPSApp/tsps/pull/8006, https://github.com/RSPSApp/tsps/pull/8007, https://github.com/RSPSApp/tsps/pull/8008 and https://github.com/RSPSApp/tsps/pull/8009.",
+            "2026-12-16 review fixes: the tactic dialogue now carries an owner token so closing it never leaves a player busy; invites have an expiry task that closes the target prompt and tells both players; climb links connect the Ardougne ladder, Varrock manhole and Keldagrim stairs to their pits (Keldagrim lands on the plane-1 stair landing, then its internal stairs reach the plane-0 pit); an accepted challenge with no match listener tells both players; full inventories drop payout/refund overflow as ground coins; leaving, logging out, disconnecting or dying mid-fight forfeits to the opponent, while the same pet swapping NPC in place from growth/laziness keeps fighting; the transcript victory/loss lines and Meow play as player/cat chathead dialogue with only the victory line overhead; docs/world-configuration.md is regenerated. Verified by server/tests/rat-pits-entry-lobby.test.cjs, server/tests/rat-pits-match-betting.test.cjs, server/tests/rat-pits-scoring-rewards.test.cjs, server/tests/rat-pits-arena-cleanup.test.cjs and the neighbouring ratcatcher tests; docs/rat-pits.md updated. Entry and cleanup remain done; match state and scoring/rewards remain in-progress for the recorded combat tuning, arena choreography and interface cat-state display gaps."
           ],
           "taskDetails": [
             {

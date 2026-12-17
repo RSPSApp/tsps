@@ -1056,7 +1056,11 @@ module.exports = function registerBigChompyBirdHuntingQuest(api) {
       byText("Can I have a hat please?"), byText("Ok, thanks.")].filter(Boolean);
     const other = [byText("How many chompies do I have to stick?"), byText("How do I get a hat?"),
       byText("Can I have a hat please?"), byText("Can you show me the hats please?"), byText("Ok, thanks.")].filter(Boolean);
-    notice.options = notice.via === "other" && notice.chosen === "What are the hats like?" ? other : first;
+    const hatsLike = notice.via === "other" && notice.chosen === "What are the hats like?";
+    notice.options = hatsLike ? other : first;
+    // The first menu comes back whole, "How many chompies..." included, where the engine would leave the question
+    // just heard out of it.
+    if (!hatsLike) notice.leaveOut = null;
   }
 
   /** The item each captured message box shows, and the arrow hand-in's chat echo (tick 543). */

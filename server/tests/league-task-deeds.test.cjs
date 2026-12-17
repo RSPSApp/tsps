@@ -155,7 +155,10 @@ test("League Yama return greetings play one rank-appropriate line and reopen all
       if (index === 0) {
         await choose("What have you done to the Sage?");
         assert.ok((await readLines()).length > 0);
-        assert.deepEqual(options(), expectedTopics, "lore topics return to the menu");
+        // The topic's {{tact|other}}: the other topics, without the one just heard, as live's topic lists (RSProx 331,
+        // 3173). No recording of Yama.
+        assert.deepEqual(options(), expectedTopics.filter((topic) => topic !== "What have you done to the Sage?"),
+          "a lore topic returns to the other topics");
       }
       await choose("Goodbye.");
       await readLines();

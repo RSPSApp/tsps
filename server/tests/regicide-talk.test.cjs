@@ -277,6 +277,16 @@ test("the catapult: refused while the guard watches, then fired: the tent, stage
   assert.ok(Math.abs(f.tick - start - 46) <= 4, `about 46 ticks as live: ${f.tick - start}`);
 });
 
+test("Iorwerth's ingredients: three and \"More options...\" (t2261), then without the one just asked, five on one page (t2275-t2348)", async (t) => {
+  // The Big Book of Bangs held and read (READ_BOOK, bit 15).
+  const f = actor(t, "iorwerth", { stage: 11, bits: 1 << 15, items: [ITEM.BOOK], spawn: NPC.IORWERTH });
+  const said = await h.converse(f, () => h.talk(f, f.npc), ["I need some quicklime."]);
+  assert.deepEqual(said.filter((line) => line.startsWith("MENU")), [
+    "MENU[Select an option]: I need some quicklime.|I need some sulphur.|I need some naphtha.|More options...",
+    "MENU[Select an option]: I need some sulphur.|I need some naphtha.|I need a barrel.|I need a fuse.|That's all thanks.",
+  ]);
+});
+
 test("Iorwerth's scroll and the Arandar pass (stage 13, t4622)", async (t) => {
   const f = actor(t, "iorwerth", { stage: 12, spawn: NPC.IORWERTH });
   await h.talk(f, f.npc);

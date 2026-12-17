@@ -1003,15 +1003,15 @@ module.exports = function registerGhostsAhoyQuest(api) {
       menu.options = (step.options ?? []).map((option) => {
         const body = bodies.get(normalOption(option.text));
         const own = body ?? option.steps ?? [];
-        // "initial" goes back to this menu ("other" replays the menu being answered), not to the
-        // Animal Magnetism question that may come before it.
+        // "initial" goes back to this menu, every option in it ("same" replays the menu being answered), not
+        // to the Animal Magnetism question that may come before it.
         // "Not found your son yet" ends the talk, as live (ticks 488-490).
         const ends = option.text === "I am afraid I have not found your son yet.";
         return {
           ...option,
           steps: own.flatMap((inner) => {
             if (inner?.type !== "jump" || !/^initial/i.test(inner.reference ?? "")) return [inner];
-            return ends ? [] : [{ ...inner, reference: "other" }];
+            return ends ? [] : [{ ...inner, reference: "same" }];
           }),
         };
       });

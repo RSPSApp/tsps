@@ -354,16 +354,13 @@ module.exports = function registerTrollRomanceQuest(api) {
   }
 
   /**
-   * Dunstan's wax questions: the one just answered drops off the menu, and "See you!" joins
-   * it after the first answer (the capture's and Wiki's menus).
+   * Dunstan's wax questions: the one just answered drops off the menu (the dialogue engine's "other
+   * options"), and "See you!" joins it after the first answer (the capture's and Wiki's menus).
    */
   function handleMenu(notice) {
     if (notice.npcId !== DUNSTAN_NPC_ID || !notice.options?.some((option) => WAX_QUESTIONS.has(option.text))) return;
     const again = notice.via === "other";
-    notice.options = notice.options.filter((option) => {
-      if (option.text === FAREWELL_OPTION) return again || !option.condition;
-      return !(again && option.text === notice.chosen);
-    });
+    notice.options = notice.options.filter((option) => option.text !== FAREWELL_OPTION || again || !option.condition);
   }
 
   /** The steps of the option with this text, searching nested menus. */

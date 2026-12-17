@@ -1384,6 +1384,9 @@ test("Metarialus: with ghostspeak, 5 ecto-tokens and a pot fill it; every line a
   f.p.getEquipment().setItem(core.Equipment.AMULET_SLOT, new core.Item(I.GHOSTSPEAK_AMULET, 1));
   const metarialus = npcNear(t, f, 3242);
   const menu = "How do I brew ales? | How do I brew cider? | What do I do once my ale has matured? | Do you have any spare ale yeast? | That's all I need to know, thanks.";
+  // His transcript's own line ends in {{tact|other}}: the menu without the offer just asked about, as live's topic lists
+  // (RSProx 331, 3173). No recording of Metarialus; the lines below are this unit's, which start the menu again whole.
+  const others = menu.replace("Do you have any spare ale yeast? | ", "");
   /** His offer, asked from the menu that is showing; then the line after it. */
   const ask = () => {
     choose(f, "Do you have any spare ale yeast?");
@@ -1402,7 +1405,10 @@ test("Metarialus: with ghostspeak, 5 ecto-tokens and a pot fill it; every line a
   until(f, "What do I do once my ale has matured?");
   choose(f, "Do you have any spare ale yeast?");
   until(f, "I don't have an empty pot, or enough ectotokens I'm afraid.");
-  assert.deepEqual(andThen(), ["I don't have an empty pot, or enough ectotokens I'm afraid.", menu], "his transcript's line, then his menu");
+  assert.deepEqual(andThen(), ["I don't have an empty pot, or enough ectotokens I'm afraid.", others], "his transcript's line, then his other options");
+  f.p.getDialogueManager().reset();
+  talk(f, metarialus);
+  until(f, "Do you have any spare ale yeast?");
   // Exactly the price and a pot: the offer's options, in the transcript menus' prompt.
   give(f, I.POT); give(f, I.ECTO_TOKEN, 5);
   ask();

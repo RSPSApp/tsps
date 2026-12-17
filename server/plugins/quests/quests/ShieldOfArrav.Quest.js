@@ -627,7 +627,8 @@ module.exports = function registerShieldOfArravQuest(api) {
 
   /**
    * "I know who you are!" needs Baraek's directions: offered at varp 145 = 4 (PH1132), not at 3 (BA1115, local
-   * 1001349 tick 627). Straven's and Charlie's "other options" leave out the one just asked (PH1308-1324, BA376).
+   * 1001349 tick 627). Straven's and Charlie's "other options" leave out the one just asked (PH1308-1324, BA376), as
+   * the dialogue engine plays them.
    */
   function trimMenu(event) {
     const { player, npcId } = event;
@@ -638,9 +639,6 @@ module.exports = function registerShieldOfArravQuest(api) {
     if (npcId !== STRAVEN_NPC_ID && npcId !== CHARLIE_NPC_ID) return;
     if (npcId === STRAVEN_NPC_ID && !joinedGang(player) && !attr(player, PHOENIX_LOCATION_ATTRIBUTE)) {
       event.options = event.options.filter((option) => option.text !== "I know who you are!");
-    }
-    if (event.via === "other" && event.chosen) {
-      event.options = event.options.filter((option) => option.text !== event.chosen);
     }
   }
 

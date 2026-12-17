@@ -1,8 +1,9 @@
 // A reusable harness over the Demonic Pacts catalog: for every task of a kind it knows how to drive (a plain
 // `produce`, `burn`, `prayer` or `kill` trigger: the items, NPCs or prayers named, no place, area or
 // condition), a fresh league character does the deed the way the content reports it, one short of the count
-// and then the last one, and the task must complete exactly then. A trigger whose names match nothing the
-// content emits (a misspelt item, an NPC the cache calls otherwise) never fires, and this fails it by id.
+// and then the last one, and the task must complete exactly then. Every name a trigger lists is driven on a
+// fresh character, so a trigger whose names match nothing the content emits (a misspelt item, an NPC the cache
+// calls otherwise) fails by `id[index]`.
 // Add a kind: a `DRIVERS` entry with `eligible(trigger)` and `drive(f, trigger, times)`.
 const assert = require("node:assert/strict");
 const path = require("node:path");
@@ -130,29 +131,33 @@ function killNpc(f, name) {
   task.execute();
 }
 
-/** Each driver: which triggers it can drive, and one deed of the trigger's first named thing. */
+/** Each driver: which triggers it can drive, and one deed of the trigger's `index`th named thing; `names(trigger)` lists them. */
 const DRIVERS = {
   produce: {
     eligible: (trigger) => plain(trigger, ["items"]),
-    drive: (f, trigger) => PM.emitCustomEvent("skills:produced", { player: f.player, itemId: itemNamed(trigger.items[0]), amount: 1, kind: "make" }),
+    names: (trigger) => trigger.items,
+    drive: (f, trigger, i) => PM.emitCustomEvent("skills:produced", { player: f.player, itemId: itemNamed(trigger.items[i]), amount: 1, kind: "make" }),
   },
   burn: {
     eligible: (trigger) => plain(trigger, ["items"]),
-    drive: (f, trigger) => PM.emitCustomEvent("firemaking:success", { player: f.player, itemId: itemNamed(trigger.items[0]), amount: 1 }),
+    names: (trigger) => trigger.items,
+    drive: (f, trigger, i) => PM.emitCustomEvent("firemaking:success", { player: f.player, itemId: itemNamed(trigger.items[i]), amount: 1 }),
   },
   prayer: {
     // Deadeye and Mystic Vigour are an upgraded slot (a prayer scroll): league-task-deeds covers them.
-    eligible: (trigger) => plain(trigger, ["prayers"]) && !["Deadeye", "Mystic Vigour"].includes(trigger.prayers[0]),
-    drive: (f, trigger) => {
+    eligible: (trigger) => plain(trigger, ["prayers"]) && !trigger.prayers.some((name) => ["Deadeye", "Mystic Vigour"].includes(name)),
+    names: (trigger) => trigger.prayers,
+    drive: (f, trigger, i) => {
       const data = core.PrayerData.prayerData;
-      const id = [...data.keys()].find((key) => data.get(key).name === trigger.prayers[0]);
-      assert.ok(id !== undefined, `no prayer ${trigger.prayers[0]}`);
+      const id = [...data.keys()].find((key) => data.get(key).name === trigger.prayers[i]);
+      assert.ok(id !== undefined, `no prayer ${trigger.prayers[i]}`);
       PM.emitCustomEvent("prayer:activated", { player: f.player, prayerId: id });
     },
   },
   kill: {
     eligible: (trigger) => plain(trigger, ["npcs"]) && trigger.npcs.length > 0,
-    drive: (f, trigger) => killNpc(f, trigger.npcs[0]),
+    names: (trigger) => trigger.npcs,
+    drive: (f, trigger, i) => killNpc(f, trigger.npcs[i]),
   },
 };
 
@@ -179,15 +184,18 @@ function insidePlace(place) {
 Object.assign(DRIVERS, {
   eat: {
     eligible: (trigger) => plain(trigger, ["items"]),
-    drive: (f, trigger) => PM.emitCustomEvent("food:eaten", { player: f.player, itemId: itemNamed(trigger.items[0]), restores: 1 }),
+    names: (trigger) => trigger.items,
+    drive: (f, trigger, i) => PM.emitCustomEvent("food:eaten", { player: f.player, itemId: itemNamed(trigger.items[i]), restores: 1 }),
   },
   drink: {
     eligible: (trigger) => plain(trigger, ["items"]),
-    drive: (f, trigger) => PM.emitCustomEvent("potions:drunk", { player: f.player, name: trigger.items[0] }),
+    names: (trigger) => trigger.items,
+    drive: (f, trigger, i) => PM.emitCustomEvent("potions:drunk", { player: f.player, name: trigger.items[i] }),
   },
   cast: {
-    eligible: (trigger) => plain(trigger, ["spells", "outside"]) && spellNamed(trigger.spells[0]) !== null,
-    drive: (f, trigger) => PM.emitCustomEvent("magic:cast-committed", { player: f.player, spell: spellNamed(trigger.spells[0]) }),
+    eligible: (trigger) => plain(trigger, ["spells", "outside"]) && trigger.spells.every((name) => spellNamed(name) !== null),
+    names: (trigger) => trigger.spells,
+    drive: (f, trigger, i) => PM.emitCustomEvent("magic:cast-committed", { player: f.player, spell: spellNamed(trigger.spells[i]) }),
   },
   experience: {
     preset: false,
@@ -297,17 +305,21 @@ for (const league of LEAGUES) for (const [kind, driver] of Object.entries(DRIVER
     for (const task of tasks) {
       const trigger = task.trigger;
       if (trigger?.kind !== kind || !driver.eligible(trigger)) continue;
-      const f = leagueCharacter(t, league.type);
       const need = Number(trigger.count) || 1;
-      try {
-        if (driver.preset !== false) f.player.setAttribute(kind === "kill" ? KILLS : PROGRESS, need > 1 ? { [task.id]: need - 1 } : {});
-        if (completed(f).includes(task.id)) { failures.push(`${task.id}: done before its deed`); continue; }
-        standFor(f, trigger);
-        driver.drive(f, trigger);
-        driven++;
-        if (!completed(f).includes(task.id)) failures.push(`${task.id}: ${trigger.kind} ${JSON.stringify(trigger.items ?? trigger.npcs ?? trigger.prayers ?? trigger.place ?? trigger.skills ?? trigger.spells)} x${need} did not complete, player at ${f.player.getLocation().getX()},${f.player.getLocation().getY()},${f.player.getLocation().getZ()}`);
-      } catch (error) {
-        failures.push(`${task.id}: ${error.message}`);
+      const names = driver.names ?? (() => [0]);
+      for (let i = 0; i < names(trigger).length; i++) {
+        const f = leagueCharacter(t, league.type);
+        try {
+          if (driver.preset !== false) f.player.setAttribute(kind === "kill" ? KILLS : PROGRESS, need > 1 ? { [task.id]: need - 1 } : {});
+          if (completed(f).includes(task.id)) { failures.push(`${task.id}[${i}]: done before its deed`); continue; }
+          standFor(f, trigger);
+          driver.drive(f, trigger, i);
+          driven++;
+          const at = f.player.getLocation();
+          if (!completed(f).includes(task.id)) failures.push(`${task.id}[${i}]: ${trigger.kind} ${JSON.stringify(trigger.items ?? trigger.npcs ?? trigger.prayers ?? trigger.place ?? trigger.skills ?? trigger.spells)} x${need} did not complete, player at ${at.getX()},${at.getY()},${at.getZ()}`);
+        } catch (error) {
+          failures.push(`${task.id}[${i}]: ${error.message}`);
+        }
       }
     }
     assert.ok(driven > 0, `no ${kind} task driven`);
@@ -329,39 +341,119 @@ async function wearByClick(f, id) {
   await ticks(f, 3);
 }
 
-for (const league of LEAGUES) test(`harness: every plain equip task of ${league.name} completes when its item is worn by the real wear click`, async (t) => {
+/**
+ * Equip items whose real wear click does not complete their task here, each driven by putting the item straight into the
+ * equipment instead (the task's names must still match what the equipment holds). Any other task needing it fails,
+ * and a task listed here that no longer needs it fails, so the list cannot go stale.
+ */
+/** A league's own items are keyed with its type but Demonic Pacts' (the first league) with none. */
+const fallbackKey = (league, task, named) => `${league.type === 6 ? "" : `${league.type}/`}${task.id}:${named}`;
+const NEEDS_FALLBACK = new Set([
+  // `task id:item name` (a chompy hat by its id): only these items fall back, so a broken wear click on any other
+  // item of the same task still fails. Probably quest, kill-count or id gated; the reasons are not checked one by one.
+  "equip-an-egg:Egg",
+  "equip-an-orange:Orange",
+  "equip-a-dragon-scimitar:Dragon scimitar",
+  "equip-a-helm-of-neitiznot:Helm of Neitiznot",
+  "equip-a-marksman-chompy-hat:2983",
+  "equip-a-spottier-cape:Spottier cape",
+  "equip-an-ogre-forester-chompy-hat:2986",
+  "equip-a-dragon-weapon:Dragon mace",
+  "equip-a-dragon-weapon:Dragon scimitar",
+  "equip-a-dragon-weapon:Dragon scimitar (or)",
+  "equip-a-dragon-weapon:Dragon battleaxe",
+  "equip-a-dragon-weapon:Dragon halberd",
+  "equip-an-ornament-kit-item:Dragon scimitar (or)",
+  "equip-an-ornament-kit-item:Heavy ballista (or)",
+  "equip-a-crystal-bow:Crystal bow",
+  "equip-a-crystal-shield:Crystal shield",
+  "equip-an-ogre-expert-chompy-hat:2990",
+  "equip-the-ancient-sceptre:Ancient sceptre",
+  "equip-a-dragon-archer-chompy-hat:2993",
+  "equip-a-heavy-ballista:Heavy ballista",
+  "equip-a-neitiznot-faceguard:Neitiznot faceguard",
+  "equip-a-dragon-chainbody-in-the-kharidian-desert:Dragon chainbody",
+  "4/equip-a-marksman-chompy-hat:2983",
+  "4/equip-a-dragon-scimitar:Dragon scimitar",
+  "4/equip-a-spottier-cape:Spottier cape",
+  "4/equip-an-ogre-forester-chompy-hat:2986",
+  "4/equip-a-helm-of-neitiznot:Helm of Neitiznot",
+  "4/equip-a-dragon-weapon:Dragon mace",
+  "4/equip-a-dragon-weapon:Dragon scimitar",
+  "4/equip-a-dragon-weapon:Dragon scimitar (or)",
+  "4/equip-a-dragon-weapon:Dragon battleaxe",
+  "4/equip-a-dragon-weapon:Dragon halberd",
+  "4/equip-an-ornament-kit-item:Dragon scimitar (or)",
+  "4/equip-an-ornament-kit-item:Heavy ballista (or)",
+  "4/equip-an-ogre-expert-chompy-hat:2990",
+  "4/equip-a-crystal-bow:Crystal bow",
+  "4/equip-a-crystal-shield:Crystal shield",
+  "4/equip-the-ancient-sceptre:Ancient sceptre",
+  "4/equip-a-dragon-archer-chompy-hat:2993",
+  "4/equip-a-heavy-ballista:Heavy ballista",
+  "4/equip-an-expert-dragon-archer-chompy-hat:2995",
+  "4/equip-a-dragon-chainbody-in-the-kharidian-desert:Dragon chainbody",
+  "4/equip-a-neitiznot-faceguard:Neitiznot faceguard",
+  "5/equip-a-dragon-scimitar:Dragon scimitar",
+  "5/equip-a-marksman-chompy-hat:2983",
+  "5/equip-a-spottier-cape:Spottier cape",
+  "5/equip-an-ogre-forester-chompy-hat:2986",
+  "5/equip-a-helm-of-neitiznot:Helm of Neitiznot",
+  "5/equip-a-dragon-weapon:Dragon mace",
+  "5/equip-a-dragon-weapon:Dragon scimitar",
+  "5/equip-a-dragon-weapon:Dragon scimitar (or)",
+  "5/equip-a-dragon-weapon:Dragon battleaxe",
+  "5/equip-a-dragon-weapon:Dragon halberd",
+  "5/equip-an-ornament-kit-item:Dragon scimitar (or)",
+  "5/equip-an-ornament-kit-item:Heavy ballista (or)",
+  "5/equip-an-ogre-expert-chompy-hat:2990",
+  "5/equip-a-crystal-bow:Crystal bow",
+  "5/equip-a-crystal-shield:Crystal shield",
+  "5/equip-the-ancient-sceptre:Ancient sceptre",
+  "5/equip-a-heavy-ballista:Heavy ballista",
+  "5/equip-a-dragon-chainbody-in-the-kharidian-desert:Dragon chainbody",
+  "5/equip-a-neitiznot-faceguard:Neitiznot faceguard",
+  "5/equip-a-crystal-tool:Crystal harpoon",
+]);
+
+for (const league of LEAGUES) test(`harness: every plain equip task of ${league.name} completes when each of its items is worn by the real wear click`, async (t) => {
   const tasks = tasksOf(league.type);
   const failures = [];
+  const fell = new Set();
   let driven = 0;
   for (const task of tasks) {
     const trigger = task.trigger;
     if (trigger?.kind !== "equip" || !plain(trigger, ["items", "count"]) || !trigger.items?.length) continue;
     const amount = Number(trigger.count) || 1;
-    const f = leagueCharacter(t, league.type);
-    try {
-      const skills = f.player.getSkillManager();
-      for (const skill of [core.Skill.ATTACK, core.Skill.STRENGTH, core.Skill.DEFENCE, core.Skill.RANGED, core.Skill.MAGIC, core.Skill.PRAYER, core.Skill.HITPOINTS, core.Skill.SLAYER, core.Skill.MINING, core.Skill.SMITHING, core.Skill.WOODCUTTING, core.Skill.FIREMAKING, core.Skill.CRAFTING, core.Skill.AGILITY]) {
-        skills.setMaxLevel(skill, 99);
-        skills.setCurrentLevel(skill, 99);
+    for (let i = 0; i < trigger.items.length; i++) {
+      const f = leagueCharacter(t, league.type);
+      try {
+        const skills = f.player.getSkillManager();
+        for (const skill of [core.Skill.ATTACK, core.Skill.STRENGTH, core.Skill.DEFENCE, core.Skill.RANGED, core.Skill.MAGIC, core.Skill.PRAYER, core.Skill.HITPOINTS, core.Skill.SLAYER, core.Skill.MINING, core.Skill.SMITHING, core.Skill.WOODCUTTING, core.Skill.FIREMAKING, core.Skill.CRAFTING, core.Skill.AGILITY]) {
+          skills.setMaxLevel(skill, 99);
+          skills.setCurrentLevel(skill, 99);
+        }
+        const named = trigger.items[i];
+        const id = typeof named === "number" ? named : itemNamed(named);
+        f.player.getInventory().add(new core.Item(id, amount), true);
+        standFor(f, trigger);
+        await wearByClick(f, id);
+        if (!completed(f).includes(task.id)) {
+          fell.add(fallbackKey(league, task, named));
+          f.player.getInventory().resetItems();
+          f.player.getEquipment().setItem(core.Equipment.WEAPON_SLOT, new core.Item(id, amount));
+          PM.emitCustomEvent("equipment:changed", { player: f.player });
+        }
+        driven++;
+        if (!completed(f).includes(task.id)) failures.push(`${task.id}[${i}]: ${JSON.stringify(named)}`);
+      } catch (error) {
+        failures.push(`${task.id}[${i}]: ${error.message}`);
       }
-      const named = trigger.items[0];
-      const id = typeof named === "number" ? named : itemNamed(named);
-      f.player.getInventory().add(new core.Item(id, amount), true);
-      standFor(f, trigger);
-      await wearByClick(f, id);
-      // A click the real wear refuses (a quest, a chompy bird hat's id, an egg) falls back to the worn item itself: the task's
-      // names must still match what the equipment holds.
-      if (!completed(f).includes(task.id)) {
-        f.player.getInventory().resetItems();
-        f.player.getEquipment().setItem(core.Equipment.WEAPON_SLOT, new core.Item(id, amount));
-        PM.emitCustomEvent("equipment:changed", { player: f.player });
-      }
-      driven++;
-      if (!completed(f).includes(task.id)) failures.push(`${task.id}: ${JSON.stringify(trigger.items)}`);
-    } catch (error) {
-      failures.push(`${task.id}: ${error.message}`);
     }
   }
+  for (const id of fell) if (!NEEDS_FALLBACK.has(id)) failures.push(`${id}: the wear click did not complete it (not in NEEDS_FALLBACK)`);
+  const mine = [...NEEDS_FALLBACK].filter((key) => (league.type === 6 ? !/^\d+\//.test(key) : key.startsWith(`${league.type}/`)));
+  for (const id of mine) if (!fell.has(id)) failures.push(`${id}: in NEEDS_FALLBACK but the wear click now completes it`);
   assert.ok(driven > 0, failures.slice(0, 3).join(" / "));
   assert.deepEqual(failures, [], `${driven} equip tasks driven`);
 });

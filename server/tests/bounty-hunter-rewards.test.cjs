@@ -56,6 +56,7 @@ const core = {
   CacheDefinitions: { getVarbitId: (name) => name, getVarpId: (name) => name },
   // The real contract: the killer, unless "player-death:loot-owner" says otherwise (Loot.Ironman for an Ironman killer).
   PlayerDeathTask: {
+    allowsLoot: () => true,
     lootOwner(player, killer) {
       if (!killer || killer === player) return player;
       const query = { player, killer, owner: killer };

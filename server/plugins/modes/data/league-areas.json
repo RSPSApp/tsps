@@ -76,6 +76,8 @@
         1,
         2
       ],
+      "_house": "Trailblazer (2020) purchases start in Brimhaven (Wiki Trailblazer_League_(2020)/Areas/Karamja: 'When purchasing a Player Owned House from an Estate Agent your house will be placed in Brimhaven so that Construction can be trained from level 1.'). No recording exists for 2020.",
+      "house": "Brimhaven",
       "thresholds": [
         60,
         140,

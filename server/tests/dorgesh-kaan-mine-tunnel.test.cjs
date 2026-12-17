@@ -84,8 +84,11 @@ test("the tunnel is blocked with rocks until it is dug, then a pickaxe opens it 
   assert.deepEqual(at(f), [NORTH[0], NORTH[1]], "and the player stays on this side");
   f.p.getPacketSender().sendInterfaceRemoval();
 
-  await send(f, { type: "item_on_object", itemId: I.DRAGON_PICKAXE, slot: 0, widgetId: 149 << 16, objectId: HOLE, x: TILE[0], y: TILE[1] });
+  const dig = { type: "item_on_object", itemId: I.DRAGON_PICKAXE, slot: 0, widgetId: 149 << 16, objectId: HOLE, x: TILE[0], y: TILE[1] };
+  await send(f, dig, 1);
+  await send(f, dig);
   assert.equal(f.p.getPacketSender().getVarbit(DUG_VARBIT), 1, "the pickaxe digs it (varbit 538)");
+  assert.equal(f.texts.filter((text) => text === "You dig a narrow tunnel through the rocks.").length, 1, "once, however often it is used meanwhile");
   assert.ok(f.animations.includes(7139), "with the dragon pickaxe's own swing (human_mining_dragon_pickaxe)");
   assert.ok(f.texts.includes("You dig a narrow tunnel through the rocks."), "and says so in an item box");
   f.p.getPacketSender().sendInterfaceRemoval();

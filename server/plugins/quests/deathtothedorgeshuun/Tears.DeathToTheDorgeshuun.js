@@ -97,8 +97,10 @@ function createTears(api, ctx) {
     stagehand.open(player, state, { ...LEDGE, at: [3243, 9525, 2], exit });
     stagehand.cinematic(player, true);
     const ended = state.onEnd;
+    // However the story ends (a logout or death in it), the player is themselves again and walls hold them.
     state.onEnd = (who, logout) => {
       asHerself(player, null);
+      player.removeFlag(IGNORE_CLIPPING);
       ended?.(who, logout);
     };
     stagehand.at(player, state, 1, () => {

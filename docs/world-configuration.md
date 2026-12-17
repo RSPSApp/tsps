@@ -363,7 +363,7 @@ After changing a plugin's `description` or `config`, run `yarn --cwd server worl
 | Key | Type | Default | Description |
 | --- | --- | --- | --- |
 | `Bots:allowedActivities` | json | *Every activity* | **Bot activities allowed.** A list of the activities bots may log in for; any other is refused, e.g. ["bounty-hunter", "last-man-standing"]. Activities: world (the startup population), bounty-hunter, last-man-standing, castle-wars, soul-wars, pest-control, developer (::bot, the admin panels, the agent MCP, --stressTest). |
-| `Bots:population` | json | `[]` | **Bots at startup.** Started at startup: bot plans by id and bot groups, e.g. ["varrock-oaks", {"script":"skilling","count":5,"params":{"routine":"oak_trees"},"at":{"x":3164,"y":3416,"z":0}}]. |
+| `Bots:population` | json | `[]` | **Bots at startup.** Started at startup: bot plans by id and bot groups, e.g. ["wilderness-pvp", {"script":"roam","count":5,"at":{"x":3164,"y":3416,"z":0}}]. |
 
 #### Plugin area `combat` (`pluginConfig`)
 
@@ -598,29 +598,13 @@ This table lists bundled plugins that have a description. The world config page 
 | `Yama` | Yama | bosses | yes | Yama at the bottom of the Chasm of Fire: the Voice of Yama, a solo instance, the three-phase fight with the Judge of Yama, the loot, and his contracts. (members only) |
 | `Zalcano` | Zalcano | bosses | yes | Zalcano under Prifddinas: the platforms and barrier, the shared fight, mining, refining, imbuing and throwing tephra, and contribution rewards. (members only) |
 | `Zulrah` | Zulrah | bosses | yes | Zulrah: the sacrificial boat from Zul-Andra, the fight at its shrine and what it leaves behind. (members only) |
-| `AgilityScript` | AgilityScript | bots | yes | Player script: Agility courses. (members only) |
-| `BankItemsScript` | BankItemsScript | bots | yes | Bot script that banks a bot's items. |
-| `BossScript` | BossScript | bots | yes | Bot script: kill a boss, with banking and prayer. (members only) |
 | `Bots` | Bots | bots | yes | Bots that play through the player SDK alone: each runs one bot script (PvP, skilling, minigames), acting only through client clicks. |
-| `CombatScript` | CombatScript | bots | yes | Bot script: train combat on the monsters that suit the bot, melee, ranged or magic. |
-| `FarmingScript` | FarmingScript | bots | yes | Player script: allotment and herb farming. (members only) |
-| `FollowPlayerScript` | FollowPlayerScript | bots | yes | Bot script: a companion that follows a player and fights beside them. |
 | `GatherScript` | GatherScript | bots | yes | Bot script that gathers from objects or NPCs for any gathering skill. |
-| `GeLifeScript` | GeLifeScript | bots | yes | Bot script: life around the Grand Exchange. |
-| `HunterScript` | HunterScript | bots | yes | Player script: Hunter trapping. (members only) |
-| `MahoganyHomesScript` | MahoganyHomesScript | bots | yes | Player script: Mahogany Homes. (members only) |
-| `MakeScript` | MakeScript | bots | yes | Bot script: the make methods (cooking to runecrafting) from the bank. |
+| `LlmChatScript` | LlmChatScript | bots | yes | Bot script: answers nearby public chat through the model its plan grants. |
 | `MinigameScripts` | MinigameScripts | bots | yes | Bot scripts that play the minigames (Last Man Standing, Bounty Hunter, Castle Wars, Soul Wars, Pest Control). |
-| `NexTeammateScript` | NexTeammateScript | bots | yes | Player script: a Nex teammate. (members only) |
 | `PvpFighterScript` | PvpFighterScript | bots | yes | Bot script: the PvP bots' fighting, as a configurable script. |
-| `PyramidPlunderScript` | PyramidPlunderScript | bots | yes | Bot script: Pyramid Plunder. (members only) |
-| `QuestScript` | QuestScript | bots | yes | Bot script: free-to-play quests played through the player SDK. |
 | `RoamScript` | RoamScript | bots | yes | Bot script: hang around a place, walking about it now and then. |
-| `SailingScript` | SailingScript | bots | yes | Player script: Sailing, shipwreck salvaging. (members only) |
-| `SkillingScript` | SkillingScript | bots | yes | Bot script: the skilling routines (woodcutting, mining, fishing and what follows them), as one configurable script. |
-| `SlayerScript` | SlayerScript | bots | yes | Bot script: Slayer tasks from a master, hunted with train_combat. (members only) |
 | `StressTestScript` | StressTestScript | bots | yes | Bot script: bots that load-test player updates. |
-| `ThievingScript` | ThievingScript | bots | yes | Player script: pickpocketing. (members only) |
 | `WalkToScript` | WalkToScript | bots | yes | Bot script that walks a bot to a tile. |
 | `AnimationStalls` | AnimationStalls | combat | yes | Holds a place for fully stalling animations, where movement and hits freeze, that the cache cannot express. It has no entries yet. |
 | `ArceuusQuestLock` | ArceuusQuestLock | combat | yes | Blocks the Arceuus combat and utility spells until A Kingdom Divided is done, except Ghostly Grasp, Inferior Demonbane, teleports and reanimation. |

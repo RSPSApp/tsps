@@ -450,7 +450,8 @@ for (const league of LEAGUES) for (const [kind, driver] of Object.entries(DRIVER
       const need = Number(trigger.count) || 1;
       const names = driver.names ?? (() => [0]);
       for (let i = 0; i < names(trigger).length; i++) {
-        if (f) resetState(f); else f = leagueCharacter(t, league.type);
+        // The real Eat and Drink clicks carry their own cooldown state: a fresh login each, not the shared one.
+        if (f && !driver.click) resetState(f); else f = leagueCharacter(t, league.type);
         try {
           if (driver.preset !== false) f.player.setAttribute(kind === "kill" ? KILLS : PROGRESS, need > 1 ? { [task.id]: need - 1 } : {});
           if (completed(f).includes(task.id)) { failures.push(`${task.id}[${i}]: done before its deed`); continue; }

@@ -27,7 +27,7 @@ const LINES = Object.freeze({
   caranock: [
     [1, "He was plotting to start a war"],
     [2, "They were to oversee the decommission"],
-    [3, "Decommission the shipyard..."],
+    [3, "Decommission the shipyard ..."],
   ],
   daero: [
     [1, "I am an adventurer. I am currently in the service"],

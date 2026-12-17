@@ -832316,7 +832316,7 @@
           ]
         },
         {
-          "player": "He was plotting to start a war between Gnomes and humankind."
+          "player": "He was plotting to start a war between the Gnomes and humankind."
         },
         {
           "player": "Anyway, I am here on a separate mission. I am investigating the mysterious disappearance of the 10th squad of King Narnode's Royal Guard. They were to carry out some work in the area."
@@ -832346,7 +832346,7 @@
         {
           "type": "line",
           "speaker": "G.L.O. Caranock",
-          "text": "Decommission the shipyard... I see. Well, we have had some seriously strong southerly winds of late. They may have been blown off course during flight.",
+          "text": "Decommission the shipyard ... I see. Well, we have had some seriously strong southerly winds of late. They may have been blown off course during flight.",
           "speaker_ids": [
             1460
           ]
@@ -832354,7 +832354,7 @@
         {
           "type": "line",
           "speaker": "G.L.O. Caranock",
-          "text": "I shall personally see to the decommission. You should report to the King immediately.",
+          "text": "I shall see personally to the decommission. You should report to the King immediately.",
           "speaker_ids": [
             1460
           ]
@@ -832405,7 +832405,7 @@
           ]
         },
         {
-          "player": "He calls himself a Gnome Liaison Officer. He seemed a little... odd"
+          "player": "He calls himself a Gnome Liaison Officer. He seemed a little ... odd"
         },
         {
           "type": "line",
@@ -832417,7 +832417,7 @@
           ]
         },
         {
-          "player": "Caranock suggested they were blown off course by extreme southern winds."
+          "player": "Caranock suggested they were blown off course by extreme southerly winds."
         },
         {
           "type": "line",
@@ -832654,7 +832654,7 @@
         {
           "type": "line",
           "speaker": "Daero",
-          "text": "... because you are going to get one.",
+          "text": "... because you're going to get one.",
           "speaker_ids": [
             1444,
             1445
@@ -832809,7 +832809,7 @@
                         {
                           "type": "line",
                           "speaker": "Daero",
-                          "text": "The Royal Guard is composed of particularly elite soldiers who have proven themselves in battle. They are duty bound to protect the Grand Tree its King and his interests.",
+                          "text": "The Royal Guard is composed of particularly elite soldiers who have proven themselves in battle. They are duty bound to protect the Grand Tree, its King and his interests.",
                           "speaker_ids": [
                             1444,
                             1445
@@ -833972,7 +833972,7 @@
         {
           "type": "line",
           "speaker": "Daero",
-          "text": "Speak to Waydar when you are ready to leave.",
+          "text": "[player name], speak to Waydar when you are ready to leave.",
           "speaker_ids": [
             1444,
             1445
@@ -836004,6 +836004,27 @@
         },
         {
           "type": "condition",
+          "text": "After getting caught 5 times:",
+          "steps": [
+            {
+              "type": "line",
+              "speaker": "Lumo",
+              "text": "Wow. I swear we've seen [him/her/them] five times already.",
+              "speaker_ids": [
+                1435,
+                7112,
+                7160,
+                7161
+              ]
+            },
+            {
+              "type": "end"
+            }
+          ],
+          "id": "rDup8m"
+        },
+        {
+          "type": "condition",
           "text": "After getting caught 10 times:",
           "steps": [
             {
@@ -837337,8 +837358,8 @@
       "chapter-2-monkey-amulet-searching-the-mould-crate": [
         {
           "type": "message",
-          "text": "This crate is full of ...  monkey amulet moulds!",
-          "id": "yxebWo"
+          "text": "This crate is full of... monkey amulet moulds!  Do you wish to take one?",
+          "id": "kRBNSq"
         },
         {
           "type": "choice",
@@ -837394,8 +837415,8 @@
       "chapter-2-monkey-amulet-searching-the-denture-crate": [
         {
           "type": "message",
-          "text": "This crate is full of ...  magical monkey talking dentures!",
-          "id": "JYIxFw"
+          "text": "This crate is full of... magical monkey talking dentures!  Do you wish to take one?",
+          "id": "qzNzbK"
         },
         {
           "type": "choice",

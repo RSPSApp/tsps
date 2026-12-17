@@ -115,12 +115,14 @@ function options(f){return MultiChatboxPrompt.getPending(f.p)?.options ?? curren
 function text(f){return current(f)?.getText?.()?.replace(/\s+/g,' ') ?? '';}
 async function advance(f){
   assert.ok(!options(f).length,'explicit option selection required');
+  // The cutscene holds the conversation behind its curtain.
+  for(let i=0;i<20 && f.p.getPacketSender().getChatboxGroupId()<=0;i++)turn();
   const group=f.p.getPacketSender().getChatboxGroupId(); assert.ok(group>0,JSON.stringify({group,text:text(f),kruk:amount(f,19525),trace:dialogueTraces.get(f.p)??[]}));
   const component = {193:0,229:4,11:4,217:5,231:5}[group];
   assert.ok(Number.isInteger(component),`known native Continue component for group ${group}`);
   await input(f,{type:'dialogue_continue',widgetId:(group<<16)|component,childIndex:group===193?0:-1});
 }
-async function drain(f,max=160){for(let i=0;i<max && f.p.getDialogueManager().isActive();i++){assert.equal(options(f).length,0,'unexpected menu while draining');await advance(f);}assert.equal(f.p.getDialogueManager().isActive(),false,'dialogue finished within bound');assert.equal(options(f).length,0,'no unexpected remaining menu');}
+async function drain(f,max=160){for(let i=0;i<max && f.p.getDialogueManager().isActive();i++){assert.equal(options(f).length,0,'unexpected menu while draining');await advance(f);}assert.equal(f.p.getDialogueManager().isActive(),false,'dialogue finished within bound');for(let i=0;i<20 && f.p.getPrivateArea();i++)turn();assert.equal(f.p.getPrivateArea(),null,'back from the cutscene');assert.equal(options(f).length,0,'no unexpected remaining menu');}
 async function choose(f,label){const opts=options(f),n=opts.findIndex(o=>(typeof o==='string'?o:o.getText?.() ?? o.text)===label);assert.ok(n>=0,`ordinary option ${label}; current text=${text(f)} options=${JSON.stringify(opts)}`);await input(f,{type:'dialogue_continue',widgetId:(219<<16)|1,childIndex:n+1});}
 async function talk(f){
   const d=f.npc.getCurrentDefinition(f.p);assert.ok(d);assert.equal(d.getName(),'Zooknock');const op=d.getActions().indexOf('Talk-to')+1;assert.ok(op>0);

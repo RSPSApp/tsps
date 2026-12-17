@@ -97,7 +97,7 @@ async function solvePanel(f) {
   Math.random = () => 0;
   try {
     h.PM.emitObjectInteraction({ player: f.player, objectId: 4871, clickType: 1, handled: false, location: { x: 2397, y: 9887, z: 0 },
-      object: { getId: () => 4871 }, definition: h.core.ObjectDefinition.forId(4871) });
+      object: { getId: () => 4871, getLocation: () => new h.core.Location(2397, 9887, 0) }, definition: h.core.ObjectDefinition.forId(4871) });
   } finally {
     Math.random = random;
   }
@@ -230,4 +230,102 @@ test("the quest from the King to the reward", async (t) => {
   assert.equal(h.stage(f), 9);
   lines = await talk(f, 8019);
   assert.deepEqual([has(f, 995), has(f, 1601)], [10000, 3], `the reward is paid once: ${lines.join(" | ")}`);
+});
+
+const ATOLL_STAGE = 7;
+const ATTRIBUTE = (name) => `quest.monkey_madness_i.${name}`;
+/** A player on the atoll with the speak amulet, as a Karamjan monkey or as a human. */
+async function onAtoll(t, at, { monkey = false, items = [], attributes = {}, stage = ATOLL_STAGE } = {}) {
+  const f = h.actor(t, { at, stage, items: [...items, ...(monkey ? [ITEM.greegree, ITEM.amulet] : [])], done: [], attributes });
+  h.ticks(f, 2);
+  if (!monkey) return f;
+  await wear(f, ITEM.greegree, "Hold");
+  await wear(f, ITEM.amulet, "Wear");
+  return f;
+}
+
+test("Zooknock asks for exactly what is still missing, whatever comes first", async (t) => {
+  const orders = [
+    [[ITEM.dentures, "the gold bar and the monkey amulet mould"], [ITEM.mould, "the gold bar"], [ITEM.bar, null]], // as recorded
+    [[ITEM.bar, "the monkey amulet mould and something to do with monkey speech"], [ITEM.dentures, "the monkey amulet mould"], [ITEM.mould, null]],
+  ];
+  for (const order of orders) {
+    const f = await onAtoll(t, [2805, 9143, 0], { items: order.map(([id]) => id), attributes: { [ATTRIBUTE("garkor-asked")]: true, [ATTRIBUTE("zooknock-met")]: true } });
+    for (const [id, missing] of order) {
+      const asked = (await useOn(f, id, 7170)).filter((line) => line.includes("We still need"));
+      assert.deepEqual(asked, missing ? [`Zooknock: We still need ${missing}.`] : []);
+    }
+    assert.deepEqual([has(f, ITEM.enchanted), has(f, ITEM.mould), has(f, ITEM.dentures)], [1, 1, 0]);
+  }
+});
+
+test("the Elder Guard lets an envoy with Kruk's word in and out, and sends any other monkey to Kruk", async (t) => {
+  const f = await onAtoll(t, [2802, 2756, 0], { monkey: true, stage: 8 });
+  const guard = h.spawn(f, 5278, [2801, 2757, 0]);
+  let lines = await play(f, () => h.talk(f, guard));
+  assert.ok(lines.at(-1).includes("Kruk"), lines.join("\n"));
+  assert.ok(tile(f)[1] <= 2756, "still outside");
+  f.player.setAttribute("monkey-madness-i:kruk-permission", true);
+  lines = await play(f, () => h.talk(f, guard));
+  assert.equal(tile(f)[1], 2759, `let in: ${lines.join(" | ")}`);
+  lines = await play(f, () => h.talk(f, guard));
+  assert.ok(lines.some((line) => line.includes("I would like to leave now.")), lines.join("\n"));
+  assert.deepEqual(tile(f), [2802, 2756, 0], "let out");
+});
+
+test("the Bamboo Gate opens for a monkey and the archers knock a human out", async (t) => {
+  const f = await onAtoll(t, [2760, 2780, 0], { monkey: true });
+  f.player.moveTo(new h.core.Location(2721, 2765, 0));
+  h.ticks(f, 2);
+  await play(f, () => h.clickObject(f, 4788, [2721, 2766]));
+  h.ticks(f, 6);
+  assert.deepEqual(tile(f), [2721, 2767, 0]);
+  const human = await onAtoll(t, [2721, 2742, 0]);
+  human.player.moveTo(new h.core.Location(2721, 2746, 0));
+  const lines = await play(human, async () => h.ticks(human, 2), [], 25);
+  assert.ok(lines[0]?.includes("poisoned arrows"), lines.join("\n"));
+  assert.ok(lines.some((line) => line.includes("Look - a newcomer.")), lines.join("\n"));
+  const [x, y] = tile(human);
+  assert.ok(x >= 2764 && x <= 2777 && y >= 2793 && y <= 2804, `in the jail: ${x},${y}`);
+  assert.equal(human.player.getAttribute(ATTRIBUTE("jail-count")), 1);
+});
+
+test("the temple's trapdoor opens before it is climbed", async (t) => {
+  const f = await onAtoll(t, [2806, 2785, 0], { monkey: true });
+  await h.clickObject(f, 4879, [2807, 2785]);
+  h.ticks(f, 3);
+  assert.deepEqual(tile(f).slice(1), [2785, 0], "opening it goes nowhere");
+  await h.clickObject(f, 4880, [2807, 2785]);
+  h.ticks(f, 10);
+  assert.deepEqual(tile(f), [2807, 9201, 0]);
+});
+
+test("the hole under the crate: safe or a third of the current hitpoints", async (t) => {
+  for (const [roll, safe] of [[0, true], [0.9999, false]]) {
+    const f = await onAtoll(t, [2769, 2766, 0]);
+    f.player.getSkillManager().setMaxLevels(h.core.Skill.HITPOINTS, 30).setCurrentLevel(h.core.Skill.HITPOINTS, 30, false);
+    const random = Math.random;
+    let lines;
+    try {
+      lines = await play(f, () => h.clickObject(f, 4714, [2769, 2765]), ["Yes, I'm sure."].map((text) => {
+        Math.random = () => roll;
+        return text;
+      }));
+    } finally {
+      Math.random = random;
+    }
+    assert.deepEqual(tile(f), [2802, 9167, 0], lines.join("\n"));
+    assert.ok(lines.at(-1).includes(safe ? "catlike agility" : "very deep cavern"), lines.join("\n"));
+  }
+});
+
+test("Narnode's orders wait for room in the pack", async (t) => {
+  const f = h.actor(t, { at: [2465, 3494, 0], stage: 2, done: ["grand_tree", "tree_gnome_village"], attributes: { "monkey-madness-i:shipyard-entered": true } });
+  f.player.getInventory().adds(ITEM.seal, 1);
+  while (f.player.getInventory().getFreeSlots() > 0) give(f, 1963);
+  await talk(f, 8019);
+  assert.equal(h.stage(f), 2, "the report is not over without the orders");
+  f.player.getInventory().deleteNumber(1963, 1);
+  await talk(f, 8019);
+  assert.deepEqual([h.stage(f), has(f, ITEM.orders)], [3, 1]);
 });

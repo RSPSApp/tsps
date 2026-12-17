@@ -135,7 +135,7 @@ const GLIDERS = Object.freeze({
 });
 
 module.exports = function createMonkeyMadnessScenes(api, { hangar }) {
-  const { Animation, CacheDefinitions, GameObject, Location, StatementDialogue } = api.core;
+  const { Animation, CacheDefinitions, GameObject, StatementDialogue } = api.core;
   const Scenes = createQuestScenes(api, { onEnd: sceneEnded, recoveryAttribute: SCENE_EXIT_ATTRIBUTE });
   const MESSAGE = CacheDefinitions.getInterfaceId("mm_message");
   if (MESSAGE == null) throw new Error("Monkey Madness I: the cache has no mm_message interface");

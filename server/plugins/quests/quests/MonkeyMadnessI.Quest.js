@@ -247,7 +247,6 @@ module.exports = function registerMonkeyMadnessIQuest(api) {
   const KARAMJAN_GREEGREE_ITEM = ItemIdentifiers.KARAMJAN_MONKEY_GREEGREE; // 4031
   const SQUAD_SIGIL_ITEM = ItemIdentifiers._10TH_SQUAD_SIGIL; // 4035
   const MONKEY_ITEM = ItemIdentifiers.MONKEY; // 4033, the zoo monkey in the backpack
-  const MONKEY_CORPSE_ITEM = ItemIdentifiers.MONKEY_CORPSE; // 3166
 
   const BANANA_ITEM = ItemIdentifiers.BANANA; // 1963
   const GOLD_BAR_ITEM = ItemIdentifiers.GOLD_BAR; // 2357
@@ -368,6 +367,9 @@ module.exports = function registerMonkeyMadnessIQuest(api) {
   const CRASH_ISLAND_LANDING = new Location(2893, 2727, 0);
   const ATOLL_LANDING = new Location(2802, 2707, 0);
   const THRONE_ROOM = new Location(2802, 2762, 0);
+  /** The entrance guard's doorway at 2801-2802,2757-2758, walked through along x 2802. */
+  const THRONE_DOORWAY = Object.freeze({ x: 2802, inside: 2759, outside: 2756 });
+  const ELDER_GUARD_PAGE = "Elder Guard";
   const MOULD_ROOM_LANDING = new Location(2802, 9167, 0);
   const DENTURE_HOUSE_LANDING = new Location(2770, 2767, 0);
   const TEMPLE_DUNGEON_LANDING = new Location(2807, 9201, 0);
@@ -402,7 +404,7 @@ module.exports = function registerMonkeyMadnessIQuest(api) {
 
   // The catch count each of Lumo's "after getting caught N times" lines plays at.
   const JAIL_COUNT_LINES = new Map([
-    [10, "rpSCo_"], [15, "2JIjG3"], [20, "KVGnoh"], [50, "k9jVap"], [100, "YoHOAf"],
+    [5, "rDup8m"], [10, "rpSCo_"], [15, "2JIjG3"], [20, "KVGnoh"], [50, "k9jVap"], [100, "YoHOAf"],
   ]);
 
   const CHILD_WAIT_MS = 30000; // "enough time has passed" approximation
@@ -461,21 +463,23 @@ module.exports = function registerMonkeyMadnessIQuest(api) {
   const MONKEY_DELIVERED_ATTRIBUTE = "quest.monkey_madness_i.monkey-delivered";
   const TRAINING_CLAIMED_ATTRIBUTE = "quest.monkey_madness_i.training-claimed";
 
-  /** What Zooknock's amulet is made of, with the transcript's hand-over and what he then still asks for. */
+  /**
+   * What Zooknock's amulet is made of: the transcript's hand-over, and how he asks for what is missing, in
+   * his order (Wiki, Transcript: Monkey Madness I; rsprox capture local 1003132, ticks 3131 and 3150).
+   */
   const AMULET_PARTS = new Map([
+    [GOLD_BAR_ITEM, {
+      given: BAR_GIVEN_ATTRIBUTE, step: "FYkajk", text: "You hand Zooknock the gold bar.", order: 1, wanted: "the gold bar",
+      variant: "chapter-2-monkey-amulet-using-the-gold-bar-on-zooknock",
+    }],
     [MAMULET_MOULD_ITEM, {
-      given: MOULD_GIVEN_ATTRIBUTE, step: "1f0YD3", text: "You hand Zooknock the monkey amulet mould.",
+      given: MOULD_GIVEN_ATTRIBUTE, step: "1f0YD3", text: "You hand Zooknock the monkey amulet mould.", order: 2, wanted: "the monkey amulet mould",
       variant: "chapter-2-monkey-amulet-using-the-monkey-amulet-mould-on-zooknock",
-      stillWants: [BAR_GIVEN_ATTRIBUTE, DENTURES_GIVEN_ATTRIBUTE],
     }],
     [MONKEY_DENTURES_ITEM, {
-      given: DENTURES_GIVEN_ATTRIBUTE, step: "2VHtUj", text: "You hand Zooknock the magical monkey dentures.",
+      given: DENTURES_GIVEN_ATTRIBUTE, step: "2VHtUj", text: "You hand Zooknock the magical monkey dentures.", order: 3,
+      wanted: "something to do with monkey speech",
       variant: "chapter-2-monkey-amulet-using-the-monkey-dentures-on-zooknock",
-      stillWants: [BAR_GIVEN_ATTRIBUTE],
-    }],
-    [GOLD_BAR_ITEM, {
-      given: BAR_GIVEN_ATTRIBUTE, step: "FYkajk", text: "You hand Zooknock the gold bar.",
-      variant: "chapter-2-monkey-amulet-using-the-gold-bar-on-zooknock",
     }],
   ]);
 
@@ -699,9 +703,7 @@ module.exports = function registerMonkeyMadnessIQuest(api) {
       }
       return "chapter-1-the-underground-hangar-talking-to-daero-outside-of-the-bunker";
     }
-    if (stage === STAGE_ORDERS) {
-      return state > 0 ? "chapter-1-talking-to-daero-again-before-giving-him-the-orders" : "chapter-1-speaking-to-daero";
-    }
+    if (stage === STAGE_ORDERS) return "chapter-1-speaking-to-daero";
     return null;
   }
 
@@ -990,7 +992,8 @@ module.exports = function registerMonkeyMadnessIQuest(api) {
         return attribute(player, LUMO_TALKS_ATTRIBUTE) <= 1;
       case "OJ0Xrw": // Lumo: subsequent times
         return attribute(player, LUMO_TALKS_ATTRIBUTE) > 1;
-      case "rpSCo_": // caught 10/15/20/50/100 times (the sent-back page picks them)
+      case "rDup8m": // caught 5/10/15/20/50/100 times (the sent-back page picks them)
+      case "rpSCo_":
       case "2JIjG3":
       case "KVGnoh":
       case "k9jVap":
@@ -1110,10 +1113,10 @@ module.exports = function registerMonkeyMadnessIQuest(api) {
       case "Jo0stw": // the crates
         event.box = { items: [SPARE_CONTROLS_ITEM] };
         return;
-      case "JYIxFw":
+      case "qzNzbK":
         event.box = { items: [MONKEY_DENTURES_ITEM] };
         return;
-      case "yxebWo":
+      case "kRBNSq":
         event.box = { items: [MAMULET_MOULD_ITEM] };
         return;
       case "wkgbIS":
@@ -1345,7 +1348,7 @@ module.exports = function registerMonkeyMadnessIQuest(api) {
 
   /** Through the crate's hole: safe by Agility, else a third of the current hitpoints (Wiki). */
   function dropIntoHole(player) {
-    const { low, high, share } = MAGIC_HOLE;
+    const { low, high, share } = CRATE_HOLE;
     const level = player.getSkillManager().getCurrentLevel(Skill.AGILITY);
     const chance = (Math.floor(low + (high - low) * (level - 1) / 98) + 1) / 256;
     const safe = Math.random() < chance;
@@ -1445,7 +1448,7 @@ module.exports = function registerMonkeyMadnessIQuest(api) {
       player.setAttribute(SHIPYARD_ENTERED_ATTRIBUTE, true);
       if (player.getLocation().getX() < SHIPYARD_GATE_X) passShipyardGate(player);
     } },
-    { npcs: CARANOCK_IDS, start: "I shall personally see to the decommission.", run: (player) => {
+    { npcs: CARANOCK_IDS, start: "I shall see personally to the decommission.", run: (player) => {
       if (stageOf(player) === STAGE_STARTED) setStage(player, STAGE_SHIPYARD);
     } },
     { npcs: WAYDAR_IDS, start: "I am not sure. We appear to have landed", run: (player) => {
@@ -1485,6 +1488,7 @@ module.exports = function registerMonkeyMadnessIQuest(api) {
       common.sound(player, OOKS_SOUND);
       village.carry(player);
     } },
+    { npcs: ELDER_GUARD_IDS, start: "As you wish.", run: passElderGuard },
     { npcs: new Set([AWOWOGEI_CHATHEAD_ID]), start: "Very well. I will be back later, with one", run: (player) => {
       player.setAttribute(AWOWOGEI_MET_ATTRIBUTE, true);
     } },
@@ -1548,8 +1552,10 @@ module.exports = function registerMonkeyMadnessIQuest(api) {
     const last = others.length === 0;
     startTranscript(api, player, npcId, PAGE, last ? AMULET_PARTS.get(GOLD_BAR_ITEM).variant : part.variant, (steps) => {
       if (last) return [{ type: "message", id: part.step, text: part.text }, ...steps.slice(1)];
-      const wants = part.stillWants?.every((given) => !flag(player, given));
-      return wants && others.length === part.stillWants.length ? steps : steps.filter(({ npc }) => !npc?.startsWith("We still need"));
+      // The gold bar's page names nothing: it is handed over last there.
+      const spoken = steps.filter((step) => step.type !== "condition" && step.text !== undefined && !step.text.startsWith("We still need"));
+      const wanted = others.sort((a, b) => a.order - b.order).map(({ wanted: name }) => name).join(" and ");
+      return [...spoken, { npc: `We still need ${wanted}.` }];
     }, event.target);
   }
 
@@ -1928,9 +1934,15 @@ module.exports = function registerMonkeyMadnessIQuest(api) {
     if (option !== "Talk-to") return false;
     if (exchanges.talk(event)) return true;
     if (village.talk(event)) return true;
-    if (ELDER_GUARD_IDS.has(npcId) && monkeyForm(player) && mayEnterThroneRoom(player)) {
+    if (ELDER_GUARD_IDS.has(npcId) && mayEnterThroneRoom(player)) {
       event.handled = true;
-      scenes.travel(player, THRONE_ROOM);
+      if (npcId !== NpcIdentifiers.ELDER_GUARD_2) {
+        startTranscript(api, player, npcId, ELDER_GUARD_PAGE, "standard-dialogue-corner-guard-at-awowogei");
+        return true;
+      }
+      const way = inThroneRoom(player) ? "leave" : "enter";
+      startTranscript(api, player, npcId, ELDER_GUARD_PAGE, "standard-dialogue-entrance-guard-at-awowogei",
+        (steps) => steps.find(({ text }) => text?.includes(`wishes to ${way}`)).steps.filter(({ type }) => type !== "action"));
       return true;
     }
 
@@ -1966,7 +1978,24 @@ module.exports = function registerMonkeyMadnessIQuest(api) {
 
   /** Kruk's word gets an envoy past the Elder Guard from then on (Wiki, Elder Guard). */
   function mayEnterThroneRoom(player) {
-    return flag(player, KRUK_PERMISSION_ATTRIBUTE) || flag(player, AWOWOGEI_MET_ATTRIBUTE);
+    // After Monkey Madness II anybody may (Wiki); before it, a monkey with Kruk's word.
+    if (questComplete(player, "monkey_madness_ii")) return true;
+    return Boolean(common.form(player)) && wearingSpeakAmulet(player)
+      && (flag(player, KRUK_PERMISSION_ATTRIBUTE) || flag(player, AWOWOGEI_MET_ATTRIBUTE));
+  }
+
+  function inThroneRoom(player) {
+    return player.getLocation().getY() >= THRONE_DOORWAY.inside;
+  }
+
+  /** The guard stands in the doorway; the player walks through it, one tile a tick. */
+  function passElderGuard(player) {
+    const { x, inside, outside } = THRONE_DOORWAY;
+    const step = inThroneRoom(player) ? -1 : 1;
+    const rows = step < 0 ? [inside, inside - 1, inside - 2, outside] : [outside, outside + 1, outside + 2, inside];
+    const at = player.getLocation();
+    const tiles = rows.map((y) => [x, y]);
+    common.walkHeld(player, at.getX() === x && at.getY() === rows[0] ? tiles.slice(1) : tiles);
   }
 
   /** From inside the zoo pen the Monkey minder is reached across the fence. */

@@ -216,6 +216,16 @@ function wildernessBossGate(request) {
   if (passive(request.player, "wildernessBossesOpen")) request.open = true;
 }
 
+/**
+ * `dizanas-quiver:ava-recovery` { player, recovery }: Demonic Pacts' Dizana's quiver saves ammo without an Ava's device applied (Wiki,
+ * Demonic_Pacts_League: "ammo saving enabled by default"). The Wiki and the recordings give no rate: 80% (Ava's assembler's) is the
+ * project owner's decision, with Ava's accumulator's 72% the alternative. Neither is sourced.
+ */
+function quiverAmmoSaving(request) {
+  const entry = passive(request.player, "quiverAmmoSaving");
+  if (entry) request.recovery = Math.max(request.recovery, entry.recovery);
+}
+
 module.exports = function attach(api) {
   api.persistAttribute(REFUNDED_ATTRIBUTE, false);
   // Login runs before Slayer restores its saved unlocks, so ask a tick later; the relic unlock is immediate.
@@ -231,6 +241,7 @@ module.exports = function attach(api) {
   api.onCustomEvent("slayer:task-reward", slayerTaskReward);
   api.onCustomEvent("slayer:superior-spawn", superiorSpawn);
   api.onCustomEvent("treasure-trails:scroll-boxes", scrollBoxes);
+  api.onCustomEvent("dizanas-quiver:ava-recovery", quiverAmmoSaving);
   api.onCustomEvent("loot-keys:disabled", lootKeysOff);
   api.onCustomEvent("player-death:treat-as-pvm", wildernessPvm);
   api.onCustomEvent("gravestones:grave-location", pvpGraveLocation);

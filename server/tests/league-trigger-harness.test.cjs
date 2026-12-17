@@ -309,9 +309,9 @@ DRIVERS["collection-log"] = {
 /** `league type/task id`: tasks of a driven kind the harness cannot drive, with why. Any other undrivable one fails. */
 const UNDRIVABLE = new Map([
   // Counted through `magic:lunar-cast`, for which the harness has no driver.
-  ...[4, 5, 6].map((type) => [`${type}/cast-spellbook-swap`, "no spell object: counted through magic:lunar-cast"]),
+  ...[2, 4, 5, 6].map((type) => [`${type}/cast-spellbook-swap`, "no spell object: counted through magic:lunar-cast"]),
   // The catalog gives "Gain N unique items" the distinct-slot trigger of "Fill N slots"; the Beginner category holds 16 items.
-  ...[4, 5].map((type) => [`${type}/gain-35-unique-items-from-beginner-clues`, "wants 35 slots, the Beginner Treasure Trails category holds 16 (the trigger belongs in generate-league-tasks.ts)"]),
+  ...[2, 4, 5].map((type) => [`${type}/gain-35-unique-items-from-beginner-clues`, "wants 35 slots, the Beginner Treasure Trails category holds 16 (the trigger belongs in generate-league-tasks.ts)"]),
 ]);
 /**
  * `league type/task id:item name` for the eat and drink tasks the real click does not complete: no handler reports

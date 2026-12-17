@@ -34,6 +34,10 @@ const RELEASE_SOUND = 7870;
 const RELEASE_DELAY = 45;
 const RELEASE_HEIGHT = 190;
 const RELEASED_TICKS = 1;
+// A caught butterfly is back 7 ticks after it is gone (rsprox captures, rev 240-243: ruby, sapphire and snowy, 7,391
+// of 7,397). No recording shows a moth come back: the previous 10 is kept.
+const BUTTERFLY_RESPAWN_TICKS = 7;
+const MOTH_RESPAWN_TICKS = 10;
 // A missed net throw at a butterfly or moth plays flapping_1 on the throw tick, says nothing and is
 // followed by another try 4 ticks later (rsprox captures 1001961, 1001959, rev 242, as reported in
 // review). No capture has a barehanded miss: ours does the same.
@@ -277,7 +281,7 @@ function catchNetted(player, npc, npcId, def, weapon) {
     releaseCatch(player, npc, def);
     player.getPacketSender().sendTypedMessage(H.core.ChatType.SPAM, releaseMessage(creatureName(def)));
   } else {
-    hide(npc, RELEASED_TICKS + 10, RELEASED_TICKS);
+    hideCaught(npc, def);
     player.sendMessage(creatureName(def).endsWith(" moth") ? JARRED_MOTH_MESSAGE : JARRED_BUTTERFLY_MESSAGE);
   }
 }
@@ -318,7 +322,12 @@ function releaseCatch(player, npc, def) {
   const graphic = H.core.CacheDefinitions.getSpotanimId(def.release);
   if (graphic != null) player.performGraphic(new H.core.Graphic(graphic, RELEASE_DELAY, RELEASE_HEIGHT));
   player.getPacketSender().sendSound(RELEASE_SOUND, 1, RELEASE_DELAY);
-  hide(npc, RELEASED_TICKS + 10, RELEASED_TICKS);
+  hideCaught(npc, def);
+}
+
+function hideCaught(npc, def) {
+  const respawn = creatureName(def).endsWith(" moth") ? MOTH_RESPAWN_TICKS : BUTTERFLY_RESPAWN_TICKS;
+  hide(npc, RELEASED_TICKS + respawn, RELEASED_TICKS);
 }
 
 function catchBarehanded(player, npc, npcId, def, name) {

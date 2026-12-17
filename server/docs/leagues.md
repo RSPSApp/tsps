@@ -1402,7 +1402,7 @@ Tier 1 counts once the character chose its first relic.
   listed and not included).
 - **Dizana's quiver** (Demonic Pacts, always): ammo saving is on without an Ava's device applied
   ([Wiki](https://oldschool.runescape.wiki/w/Demonic_Pacts_League#Boss_and_drop_changes)). The Wiki gives no rate;
-  72%, is ours: `dizanas-quiver:ava-recovery`.
+  72% is ours: `dizanas-quiver:ava-recovery`.
 - **Run energy** (tier 1): the run energy drain modifier (`api.registerRunEnergyDrainModifier`)
   returns 0 for the character, so running never drains.
 - **Boosted drops** (Trailblazer Reloaded 2x/3x/4x/5x from tiers 1/4/6/8; Raging Echoes and

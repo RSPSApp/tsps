@@ -147,6 +147,24 @@ function wildernessPvm(request) {
   if (passive(request.player, "lootKeysOff") && Common.core.Wilderness.isIn(request.player)) request.pvm = true;
 }
 
+/** `minigame:xp-reward` { player, minigame, allow, message }: Raging Echoes sells no Soul Wars or Pest Control experience. */
+function minigameXpReward(request) {
+  const entry = passive(request.player, "minigameXpOff");
+  if (!entry?.minigames.includes(request.minigame)) return;
+  request.allow = false;
+  request.message = entry.message;
+}
+
+/** `tormented-synapse:instant` { player, instant }: Raging Echoes' Inspect converts a synapse to emberlight, a scorching bow or a purging staff. */
+function synapseInstant(request) {
+  if (passive(request.player, "synapseInstant")) request.instant = true;
+}
+
+/** `zulrah:damage-cap` { player, uncapped }: Raging Echoes and Demonic Pacts have no cap on a hit on Zulrah. */
+function zulrahDamageCap(request) {
+  if (passive(request.player, "zulrahUncapped")) request.uncapped = true;
+}
+
 /** `wilderness-boss:gate` { player, open }: Demonic Pacts' Wilderness bosses need no medium Wilderness Diary. */
 function wildernessBossGate(request) {
   if (passive(request.player, "wildernessBossesOpen")) request.open = true;
@@ -169,6 +187,9 @@ module.exports = function attach(api) {
   api.onCustomEvent("treasure-trails:scroll-boxes", scrollBoxes);
   api.onCustomEvent("loot-keys:disabled", lootKeysOff);
   api.onCustomEvent("gravestones:treat-as-pvm", wildernessPvm);
+  api.onCustomEvent("minigame:xp-reward", minigameXpReward);
+  api.onCustomEvent("tormented-synapse:instant", synapseInstant);
+  api.onCustomEvent("zulrah:damage-cap", zulrahDamageCap);
   api.onCustomEvent("wilderness-boss:gate", wildernessBossGate);
 };
 

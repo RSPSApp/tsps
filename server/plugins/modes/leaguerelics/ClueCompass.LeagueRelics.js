@@ -49,7 +49,9 @@ function currentStep(player) {
   }
   // A hot-cold step's spot is the puzzle itself (ours: the compass does not give it away).
   if (step.target === "kill" || step.family === "hotcold") {
-    player.sendMessage(Common.message(step.target === "kill" ? "clueStepKill" : "clueStepHidden"));
+    // An item box with the compass, as recorded (rsprox 1768 tick 611: objectbox 193, item 30363, "Click here to continue").
+    player.getDialogueManager().startDialogues(new core.DialogueChainBuilder()
+      .add(new core.ItemStatementDialogue(0, core.ItemIdentifiers.CLUE_COMPASS, Common.message(step.target === "kill" ? "clueStepKill" : "clueStepHidden"))));
     return;
   }
   const { x, y, z } = step.location;

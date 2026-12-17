@@ -21,6 +21,8 @@ const Common = require("./Common.AlchemicalHydra");
 const { Fight, logHitpointsChange } = require("./Fight.AlchemicalHydra");
 
 const LAIR_ATTRIBUTE = "alchemical-hydra:lair";
+// The reference fight shows a wide overhead bar. Reuse the cache bar used by Zuk and Corporeal Beast.
+const HEALTH_BAR = Object.freeze({ id: 22, width: 160 });
 /** The engine's Combat.CLOSE_IN_DISTANCE_ATTRIBUTE: how near an NPC walks in while attacking from range. */
 const CLOSE_IN_DISTANCE_ATTRIBUTE = "combat:close-in-distance";
 
@@ -66,6 +68,7 @@ class Lair {
   spawnHydra() {
     const { NPC, World } = Common.core;
     const hydra = NPC.create(Common.ids.npcs.serpentine, Common.toLocation(Common.data.room.spawn));
+    hydra.setHealthBar(HEALTH_BAR);
     hydra.__skipDefaultRespawn = true;
     hydra.__hydraLair = this;
     hydra.setFlag?.("combat:no-regen");

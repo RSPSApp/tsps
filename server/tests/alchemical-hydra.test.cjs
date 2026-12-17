@@ -130,6 +130,7 @@ test('issue 6284: it attacks from range but walks in until the player is within 
   const lair = new Lair.Lair(owner);
   const npc = lair.spawnHydra();
   try {
+    assert.deepEqual(npc.getHealthBar(), { id: 22, width: 160 });
     assert.equal(npc.getAttribute(EngineCombat.CLOSE_IN_DISTANCE_ATTRIBUTE), 4, 'it closes in to 4');
     const method = new (Combat.combatClass())();
     // Its footprint is x 1364-1369: from the door, 8 off, it already attacks (rsprox 1000143 t245).

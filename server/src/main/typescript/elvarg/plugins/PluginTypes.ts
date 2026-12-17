@@ -779,8 +779,9 @@ export interface PluginItemUseFilter {
   /** Omit to accept both noted and unnoted items. */
   noted?: boolean;
   /**
-   * Item on object only: run after every other handler, and only when none handled the use. For an
-   * object's own refusal in place of "Nothing interesting happens." ("You can't cook that.").
+   * Item on object or NPC only: run after every other handler, and only when none handled the use.
+   * For an object's or NPC's own refusal ("You can't cook that.", a repairer's "Sorry friend, but I
+   * can't do anything with that.").
    */
   fallback?: boolean;
   /**

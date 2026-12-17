@@ -525,12 +525,16 @@ test('Evil Dave QH milestones follow his canonical conversation and stew result'
     const daveTalk = h.npcInteraction.find(([target]) => typeof target === 'function'
       && target.name === 'handleDaveTalk')?.[0];
     assert.ok(daveTalk);
-    runRegisteredTranscript(h, p, core.NpcIdentifiers.EVIL_DAVE_3, daveTalk, 'See you later.');
+    // Live's first menu has no See you later. (RFD-EvilDave capture tick 790); Nice basement! leads to it.
+    runRegisteredTranscript(h, p, core.NpcIdentifiers.EVIL_DAVE_3, daveTalk, ['See you later.', 'Nice basement!']);
     assertLatestVarbit(p, 1878, 1, 'closing the conversation before disclosure leaves the stage unchanged');
-    custom(h, 'npc-dialogue:line').find(handler => handler.name === 'handleDaveMilestoneLine')({
+    const disclosure = {
       player: p, npcId: core.NpcIdentifiers.EVIL_DAVE_3,
       text: 'Well it tasted like the stews my mum makes. She puts these spices in them. But it was like she\'d got the amounts totally right this time.',
-    });
+    };
+    custom(h, 'npc-dialogue:line').find(handler => handler.name === 'handleDaveMilestoneLine')(disclosure);
+    assertLatestVarbit(p, 1878, 1, 'the stage moves as the player continues past the line (capture tick 840), not as it shows');
+    disclosure.after();
     assertLatestVarbit(p, 1878, 2, 'only reaching the canonical recipe disclosure advances Dave');
     const recipe = p.getAttribute('recipe-for-disaster:evil-dave-recipe');
     assert.ok(recipe && ['red', 'yellow', 'brown', 'orange'].every(color => recipe[color] >= 1 && recipe[color] <= 3));
@@ -545,9 +549,14 @@ test('Evil Dave QH milestones follow his canonical conversation and stew result'
     p.items.set(core.ItemIdentifiers.SPICY_STEW, 1);
     const taste = h.itemOnNpc.find(handler => handler.name === 'handleDaveStewTaste');
     assert.ok(taste);
-    taste({ player: p, npcId: core.NpcIdentifiers.EVIL_DAVE_3,
-      itemId: core.ItemIdentifiers.SPICY_STEW, handled: false });
-    assertLatestVarbit(p, 1878, 4, 'a matching stew advances only after its imported taste dialogue starts');
+    const tasted = runRegisteredTranscript(h, p, core.NpcIdentifiers.EVIL_DAVE_3, event => {
+      taste({ player: p, npcId: core.NpcIdentifiers.EVIL_DAVE_3, itemId: core.ItemIdentifiers.SPICY_STEW, slot: 0, handled: false });
+      event.handled = true;
+      return true;
+    }, []);
+    assert.ok(tasted.includes('Now I just have to go back in time and give it to your earlier self!'));
+    assertLatestVarbit(p, 1878, 4, 'a matching stew advances past the player\'s time-travel line (capture tick 3246)');
+    assert.equal(p.items.get(core.ItemIdentifiers.SPICY_STEW), 1, 'Dave does not eat the right stew');
     for (const [color, current, target] of [['red',1879,1883],['yellow',1880,1884],['brown',1881,1885],['orange',1882,1886]]) {
       assertLatestVarbit(p, current, recipe[color]);
       assertLatestVarbit(p, target, recipe[color]);

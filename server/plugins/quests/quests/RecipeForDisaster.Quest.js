@@ -489,7 +489,8 @@ module.exports = function registerRecipeForDisasterQuest(api) {
         const recipe = Object.fromEntries(DAVE_SPICES.map(({ color }) => [color, 1 + Math.floor(Math.random() * 3)]));
         player.setAttribute(DAVE_RECIPE_ATTRIBUTE, recipe);
       }
-      setDaveStage(player, 2);
+      // Capture tick 840: varbit 1878 goes to 2 as the player continues past this line.
+      event.after = () => setDaveStage(player, 2);
       return;
     }
     if (DORIS_IDS.has(npcId) && text?.includes("I'd better go and kill some hell-rats then.")) {
@@ -1447,24 +1448,100 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     };
   }
 
+  /**
+   * Dave's first-visit menus as live has them (capture ticks 567-640): "Nice basement!", "Weren't you
+   * going to give up evil?" and "What did you eat at the secret council meeting?" first; after a
+   * story the menu leaves that story out, "So have you had any luck with the demon-summoning?" comes
+   * only after "Nice basement!", and "See you later." is added. The lines are the Wiki's.
+   */
+  function daveFirstMenus(steps) {
+    const choice = steps.find((step) => step.type === "choice");
+    if (!choice) return steps;
+    const option = (start) => choice.options.find((entry) => entry.text.startsWith(start));
+    const lines = (entry) => (entry?.steps ?? []).filter((step) => step.type !== "jump");
+    const nice = option("Nice basement"), evil = option("Weren't you"), ate = option("What did you eat");
+    const demon = option("So have you had any luck"), bye = option("See you later");
+    if (![nice, evil, ate, demon, bye].every(Boolean)) return steps;
+    const menu = (options) => ({ type: "choice", options });
+    // Unrolled, not cyclic (the dialogue runner walks step trees); past the last level the Wiki's own menu carries on.
+    const pick = (entry, next) => ({ text: entry.text, steps: next ? [...lines(entry), next] : entry.steps });
+    const after = (story, depth) => {
+      if (depth <= 0) return choice;
+      if (story === "nice") return menu([pick(demon, after("demon", depth - 1)), pick(evil, after("evil", depth - 1)), pick(ate), pick(bye)]);
+      if (story === "demon") return menu([pick(evil, after("evil", depth - 1)), pick(ate), pick(bye)]);
+      return menu([pick(nice, after("nice", depth - 1)), pick(ate), pick(bye)]);
+    };
+    const afterNice = after("nice", 8), afterEvil = after("evil", 8);
+    return steps.map((step) => step === choice ? menu([pick(nice, afterNice), pick(evil, afterEvil), pick(ate)]) : step);
+  }
+  /**
+   * After "I can't not, I already have!", "There will be a temporal paradox..." and "I don't know",
+   * live goes back to the five time-travel explanations (capture ticks 754, 773, 784), the menu that
+   * opened them; the imported "shows other options" replays the three answers instead.
+   */
+  function daveFoodAnswersGoBack(raw) {
+    const branches = loadTranscripts(api)?.["Recipe for Disaster/Freeing Evil Dave"]?.branches ?? {};
+    const answers = (step) => step?.type === "choice" && step.options?.some((entry) => entry.text === "I can't not, I already have!");
+    const holds = (steps, seen = new Set()) => (steps ?? []).some((step) => answers(step)
+      || (step?.type === "call" && !seen.has(step.branch) && (seen.add(step.branch), holds(branches[step.branch], seen)))
+      || holds(step?.steps, seen) || (step?.options ?? []).some((entry) => holds(entry.steps, seen)));
+    const fix = (steps, inlined = new Set()) => (steps ?? []).map((step) => {
+      if (answers(step)) {
+        return { ...step, options: step.options.map((entry) => ({ ...entry, steps: (entry.steps ?? []).map((inner, i, all) =>
+          i === all.length - 1 && inner.type === "jump" && inner.reference === "other" ? { ...inner, reference: "previous" } : inner) })) };
+      }
+      if (step?.type === "call" && !inlined.has(step.branch) && holds(branches[step.branch])) {
+        return { type: "jump", steps: fix(branches[step.branch], new Set([...inlined, step.branch])) };
+      }
+      const out = { ...step };
+      if (Array.isArray(step?.steps)) out.steps = fix(step.steps, inlined);
+      if (Array.isArray(step?.options)) out.options = step.options.map((entry) => ({ ...entry, steps: fix(entry.steps, inlined) }));
+      return out;
+    });
+    return fix(raw);
+  }
+  /** Whether the player's follower is a hellcat (any growth stage of one). */
+  function followedByHellcat(player) {
+    const pet = player.getAttribute("pets:current");
+    return !!pet?.isRegistered?.() && /^hell-?(cat|kitten)$/i.test(String(pet.getDefinition?.()?.getName?.() ?? "").replace(/\s+/g, ""));
+  }
+  /**
+   * Talk-to Dave (RFD-EvilDave capture). After "Welcome", a hellcat following the player draws
+   * "Woah, that's one totally evil cat!" (ticks 1596-3274). Holding a spicy stew before Dave has
+   * approved one, the player asks him to taste it at once, with no menu (ticks 1346, 1491, 1595);
+   * once he has, "Could you taste this stew please?" is the fourth option (ticks 3260, 3275).
+   */
   function handleDaveTalk(event) {
     if (!EVIL_DAVE_IDS.has(event.npcId) || stage(event.player) < STAGE_OPENING_COMPLETE || hasFlag(event.player, 16)) return false;
     if (atShadowUzerDave(event.player)) return false;
     const option = event.definition?.getActions?.()?.[event.clickType - 1];
     if (option !== "Talk-to") return false;
     event.handled = true;
-    const state = Number(event.player.getAttribute(DAVE_STATE_ATTRIBUTE)) || 0;
+    const { player, npcId } = event;
+    const state = Number(player.getAttribute(DAVE_STATE_ATTRIBUTE)) || 0;
     if (!(state & 1)) {
-      if (!event.player.getAttribute(DAVE_RECIPE_ATTRIBUTE)) {
+      if (!player.getAttribute(DAVE_RECIPE_ATTRIBUTE)) {
         const recipe = Object.fromEntries(DAVE_SPICES.map(({ color }) => [color, 1 + Math.floor(Math.random() * 3)]));
-        event.player.setAttribute(DAVE_RECIPE_ATTRIBUTE, recipe);
+        player.setAttribute(DAVE_RECIPE_ATTRIBUTE, recipe);
       }
-      syncDaveQuestVarbits(event.player);
+      syncDaveQuestVarbits(player);
     }
-    require("../QuestRuntime").startTranscript(api, event.player, event.npcId,
-      "Recipe for Disaster/Freeing Evil Dave", state & 1
-        ? "talking-to-evil-dave-talking-to-evil-dave-again-after-getting-him-to-tell-you-what-he-ate"
-        : "talking-to-evil-dave");
+    const page = "Recipe for Disaster/Freeing Evil Dave";
+    const variant = state & 1
+      ? "talking-to-evil-dave-talking-to-evil-dave-again-after-getting-him-to-tell-you-what-he-ate"
+      : "talking-to-evil-dave";
+    const catLine = followedByHellcat(player)
+      ? [{ type: "line", speaker: "Evil Dave", text: "Woah, that's one totally evil cat! It looks way more evil than you!" }] : [];
+    const stewSlot = state & 2 ? player.getInventory().getSlotForItemId(ItemIdentifiers.SPICY_STEW) : -1;
+    const tasting = stewSlot >= 0 ? daveTastingSteps(player, stewSlot) : null;
+    require("../QuestRuntime").startTranscript(api, player, npcId, page, variant, (raw) => {
+      const [welcome, ...wiki] = daveFoodAnswersGoBack(raw);
+      const rest = state & 1 ? wiki : daveFirstMenus(wiki);
+      if (!tasting) return [welcome, ...catLine, ...rest];
+      if (!(state & 4)) return [welcome, ...catLine, ...tasting];
+      return [welcome, ...catLine, ...rest.map((step) => step.type === "choice"
+        ? { ...step, options: [...step.options, { text: "Could you taste this stew please?", steps: tasting }] } : step)];
+    });
     return true;
   }
 
@@ -1474,13 +1551,36 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     if (option !== "Talk-to") return false;
     event.handled = true;
     const state = Number(event.player.getAttribute(DAVE_STATE_ATTRIBUTE)) || 0;
-    const variant = state & 2 ? "getting-the-recipe-from-doris-talking-to-doris-again"
+    const tasted = (state & 4) !== 0;
+    const variant = tasted ? "getting-the-recipe-from-doris-stew-tasting-with-evil-dave-talking-to-doris-again"
+      : state & 2 ? "getting-the-recipe-from-doris-talking-to-doris-again"
       : state & 1 ? "getting-the-recipe-from-doris" : "talking-to-doris";
     require("../QuestRuntime").startTranscript(api, event.player, event.npcId,
-      "Recipe for Disaster/Freeing Evil Dave", variant);
+      "Recipe for Disaster/Freeing Evil Dave", variant, state & 2 ? dorisAgainSteps : undefined);
     return true;
   }
+  /**
+   * Doris once the spices are promised (RFD-EvilDave capture). Before Dave approves a stew the Wiki's
+   * "How did Dave come to be evil?" has no lines, though live plays the four lines the later variant
+   * lists (ticks 925-951), so they are taken from there. After he approves one the menu is Yes / the
+   * wilderness / how Dave came to be evil (tick 3300); the Wiki's "What's happened to my cat?" turns a
+   * following hellcat back, which tsps does not do yet, so that option is left out.
+   */
+  function dorisAgainSteps(raw) {
+    const later = loadTranscripts(api)?.["Recipe for Disaster/Freeing Evil Dave"]?.variants?.["getting-the-recipe-from-doris-stew-tasting-with-evil-dave-talking-to-doris-again"];
+    const evilSteps = later?.find(step => step?.type === "choice")?.options
+      ?.find(option => option.text === "How did Dave come to be evil?")?.steps ?? [];
+    return raw.map(step => step?.type !== "choice" ? step : {
+      ...step,
+      options: step.options
+        .filter(option => option.text !== "What's happened to my cat?")
+        .map(option => option.text === "How did Dave come to be evil?" && !(option.steps?.length) ? { ...option, steps: evilSteps } : option),
+    });
+  }
 
+  // RFD-EvilDave capture (2026-12-16, ticks 1232-1537): every hell-rat the cat catches after Doris's
+  // line drops one spice of 1-4 doses beside its ashes, owner-only for 200 ticks, with no game
+  // message (the player's "Hey well done puss, you got it!" is the cat's).
   function dropDaveSpice({ player, verminName, location }) {
     if (verminName !== "Hell-Rat" || stage(player) < STAGE_OPENING_COMPLETE || hasFlag(player, 16)
       || !(Number(player.getAttribute(DAVE_STATE_ATTRIBUTE)) & 2) || !location) return;
@@ -1488,66 +1588,157 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     const dose = 1 + Math.floor(Math.random() * spice.ids.length);
     const { Item, Location } = api.core;
     api.getItemOnGroundManager().registerLocation(player, new Item(spice.ids[spice.ids.length - dose], 1),
-      new Location(location.getX(), location.getY(), location.getZ()));
-    player.sendMessage(`Your cat catches a hell-rat and finds ${spice.color} spice (${dose}).`);
+      new Location(location.getX(), location.getY(), location.getZ()), player.getPrivateArea(),
+      { goesGlobal: false, despawnDelay: 200 });
   }
 
   function spiceForItem(itemId) {
     for (const spice of DAVE_SPICES) {
       const index = spice.ids.indexOf(itemId);
-      if (index >= 0) return { color: spice.color, doses: spice.ids.length - index };
+      if (index >= 0) return { color: spice.color, ids: spice.ids, doses: spice.ids.length - index };
     }
+    if (itemId === ItemIdentifiers.EMPTY_SPICE_SHAKER) return { color: null, ids: null, doses: 0 };
     return null;
   }
+  /** A shaker holding `doses` of a colour's spice, or the empty shaker. */
+  function spiceShaker(spice, doses) {
+    return doses > 0 ? spice.ids[spice.ids.length - doses] : ItemIdentifiers.EMPTY_SPICE_SHAKER;
+  }
+  function setInventorySlot(player, slot, itemId) {
+    player.getInventory().setItem(slot, new api.core.Item(itemId, itemId < 0 ? 0 : 1)).refreshItems();
+  }
 
+  /**
+   * Same-colour shakers pour together like potion doses (capture ticks 1481, 1658, 2498): the
+   * shaker used on gets up to four doses, the one used keeps the rest or empties. Different
+   * colours are left to the engine's "Nothing interesting happens." (tick 1653).
+   */
+  function handleDaveSpiceCombine(event) {
+    const { player, usedItemId, usedWithItemId, usedItemSlot, usedWithItemSlot } = event;
+    const used = spiceForItem(usedItemId), target = spiceForItem(usedWithItemId);
+    if (!used || !target || !used.color || used.color !== target.color || usedItemSlot === usedWithItemSlot) return;
+    event.handled = true;
+    const total = used.doses + target.doses;
+    const into = Math.min(4, total);
+    if (into === target.doses) return;
+    setInventorySlot(player, usedWithItemSlot, spiceShaker(target, into));
+    setInventorySlot(player, usedItemSlot, spiceShaker(used, total - into));
+  }
+
+  /**
+   * One dose per use (capture ticks 1286-3230): the shaker steps down a dose, its last dose leaves
+   * the empty shaker, and the stew in that slot becomes the spicy stew. A plain stew starts over:
+   * the stew's dose varbits 1879-1882 go to zero and the new colour to one (ticks 1333, 1487).
+   */
   function handleDaveStewMix(event) {
-    const { player, usedItemId, usedWithItemId } = event;
+    const { player, usedItemId, usedWithItemId, usedItemSlot, usedWithItemSlot } = event;
     if (stage(player) < STAGE_OPENING_COMPLETE || hasFlag(player, 16)
       || !(Number(player.getAttribute(DAVE_STATE_ATTRIBUTE)) & 2)) return;
-    const stewId = [ItemIdentifiers.STEW, ItemIdentifiers.STEW_2, ItemIdentifiers.STEW_3]
-      .find((id) => id === usedItemId || id === usedWithItemId);
-    const spicyId = [ItemIdentifiers.SPICY_STEW, ItemIdentifiers.SPICY_STEW_2]
-      .find((id) => id === usedItemId || id === usedWithItemId);
-    const spiceItem = [usedItemId, usedWithItemId].map(spiceForItem).find(Boolean);
-    if (!spiceItem || (!stewId && !spicyId)) return;
+    const stews = [ItemIdentifiers.STEW, ItemIdentifiers.STEW_2, ItemIdentifiers.STEW_3, ItemIdentifiers.SPICY_STEW];
+    const stewSlot = stews.includes(usedWithItemId) ? usedWithItemSlot : stews.includes(usedItemId) ? usedItemSlot : -1;
+    const spiceSlot = stewSlot === usedWithItemSlot ? usedItemSlot : usedWithItemSlot;
+    const stewId = stewSlot === usedWithItemSlot ? usedWithItemId : usedItemId;
+    const spice = spiceForItem(stewSlot === usedWithItemSlot ? usedItemId : usedWithItemId);
+    if (stewSlot < 0 || !spice?.color) return;
     event.handled = true;
-    const existing = player.getAttribute(DAVE_STEW_ATTRIBUTE);
-    const doses = stewId ? {} : { ...(existing?.doses ?? {}) };
-    doses[spiceItem.color] = (doses[spiceItem.color] || 0) + spiceItem.doses;
-    if (doses[spiceItem.color] > 4) {
+    const plain = stewId !== ItemIdentifiers.SPICY_STEW;
+    const doses = plain ? {} : { ...(player.getAttribute(DAVE_STEW_ATTRIBUTE)?.doses ?? {}) };
+    // Ours: no recording adds a fourth dose of a colour. The recipe and the stew's smell stop at three.
+    if ((doses[spice.color] || 0) >= 3) {
       player.sendMessage("That stew already has too much of that spice.");
       return;
     }
-    player.getInventory().deleteNumber(stewId ?? spicyId, 1);
-    player.getInventory().deleteNumber([usedItemId, usedWithItemId].find((id) => spiceForItem(id)), 1);
-    player.getInventory().adds(ItemIdentifiers.SPICY_STEW, 1);
+    doses[spice.color] = (doses[spice.color] || 0) + 1;
+    setInventorySlot(player, spiceSlot, spiceShaker(spice, spice.doses - 1));
+    if (plain) setInventorySlot(player, stewSlot, ItemIdentifiers.SPICY_STEW);
     player.setAttribute(DAVE_STEW_ATTRIBUTE, { doses });
     syncDaveQuestVarbits(player);
-    player.sendMessage(`You add ${spiceItem.doses} dose${spiceItem.doses === 1 ? "" : "s"} of ${spiceItem.color} spice to the stew.`);
+    player.sendMessage(`You add some ${spice.color} spice to the stew.`);
+  }
+
+  /** Smell (capture ticks 1296, 3478): a box naming the stew's red, yellow, orange and brown doses. */
+  const DAVE_SMELL_WORDS = ["No", "A little", "Some", "A lot"];
+  function handleDaveStewSmell(event) {
+    const { player } = event;
+    if (stage(player) < STAGE_OPENING_COMPLETE || hasFlag(player, 16)) return false;
+    const doses = player.getAttribute(DAVE_STEW_ATTRIBUTE)?.doses ?? {};
+    const parts = ["red", "yellow", "orange", "brown"]
+      .map((color) => `${DAVE_SMELL_WORDS[Math.min(3, Number(doses[color]) || 0)]} ${color} spice`);
+    const { DialogueChainBuilder, StatementDialogue } = api.core;
+    const chain = new DialogueChainBuilder();
+    chain.add(new StatementDialogue(0, `The stew smells like it contains: ${parts.join(" ")}.`));
+    player.getDialogueManager().startDialogues(chain);
+    return true;
+  }
+
+  // Dave's answer to a stew he eats: the bowl comes back with his eating animation and sound on
+  // that line, two ticks after the player's question (capture ticks 1321-1323).
+  const DAVE_TASTING = new WeakMap();
+  const DAVE_EATS_LINES = new Set([
+    "That stew doesn't have any spices in it at all! That can't be right!",
+    "That's nothing like the stew I tasted. All the spices are wrong.",
+    "Hmm... I think you've got the amount of one spice right, but the others are wrong.",
+    "You've got the amount of two of the spices right, but two of them are wrong.",
+    "That stew is pretty evil! But I think one of the spices is still a bit wrong.",
+  ]);
+  function handleDaveTastingLine(event) {
+    const { player, text } = event;
+    const pending = DAVE_TASTING.get(player);
+    if (!pending || !EVIL_DAVE_IDS.has(event.npcId)) return;
+    if (text === "Now I just have to go back in time and give it to your earlier self!") {
+      // Capture tick 3246: stage 4 once the player has said it, and the stew is kept ("Don't eat it all!").
+      DAVE_TASTING.delete(player);
+      event.after = () => {
+        player.setAttribute(DAVE_STATE_ATTRIBUTE, (Number(player.getAttribute(DAVE_STATE_ATTRIBUTE)) || 0) | 4);
+        setDaveStage(player, 4);
+      };
+      return;
+    }
+    if (!DAVE_EATS_LINES.has(text)) return;
+    DAVE_TASTING.delete(player);
+    const npc = event.npc ?? pending.npc;
+    event.before = () => {
+      if (player.getInventory().get(pending.slot)?.getId?.() === pending.itemId) {
+        setInventorySlot(player, pending.slot, ItemIdentifiers.BOWL);
+      }
+      npc?.performAnimation?.(new api.core.Animation(829));
+      player.getPacketSender().sendSound(2393, 1, 0);
+    };
   }
 
   function handleDaveStewTaste(event) {
     const { player, npcId, itemId } = event;
-    if (!EVIL_DAVE_IDS.has(npcId) || ![ItemIdentifiers.SPICY_STEW, ItemIdentifiers.STEW, ItemIdentifiers.STEW_2, ItemIdentifiers.STEW_3].includes(itemId)
+    if (!EVIL_DAVE_IDS.has(npcId) || atShadowUzerDave(player)
+      || ![ItemIdentifiers.SPICY_STEW, ItemIdentifiers.STEW, ItemIdentifiers.STEW_2, ItemIdentifiers.STEW_3].includes(itemId)
       || stage(player) < STAGE_OPENING_COMPLETE || hasFlag(player, 16)) return;
     event.handled = true;
+    tasteDaveStew(player, npcId, event.target, event.slot, itemId);
+  }
+  /** The tasting variant for the stew in `slot`, with Dave's eating armed for that stew. */
+  function daveTastingVariant(player, itemId) {
     const recipe = player.getAttribute(DAVE_RECIPE_ATTRIBUTE);
     const stew = player.getAttribute(DAVE_STEW_ATTRIBUTE);
     const plain = itemId !== ItemIdentifiers.SPICY_STEW;
     const matching = !plain && recipe && stew ? DAVE_SPICES.filter(({ color }) => Number(recipe[color]) === Number(stew.doses?.[color])).length : 0;
-    const variant = plain ? "getting-the-recipe-from-doris-stew-tasting-with-evil-dave-plain-stew"
+    return plain ? "getting-the-recipe-from-doris-stew-tasting-with-evil-dave-plain-stew"
       : matching === 4 ? "getting-the-recipe-from-doris-stew-tasting-with-evil-dave-correct-spicy-stew"
       : matching === 3 ? "getting-the-recipe-from-doris-stew-tasting-with-evil-dave-three-spices-correct"
         : matching === 2 ? "getting-the-recipe-from-doris-stew-tasting-with-evil-dave-two-spices-correct"
           : matching === 1 ? "getting-the-recipe-from-doris-stew-tasting-with-evil-dave-one-spice-correct"
             : "getting-the-recipe-from-doris-stew-tasting-with-evil-dave-completely-wrong-spicy-stew";
-    player.getInventory().deleteNumber(itemId, 1);
-    if (matching === 4) {
-      player.setAttribute(DAVE_STATE_ATTRIBUTE, (Number(player.getAttribute(DAVE_STATE_ATTRIBUTE)) || 0) | 4);
-      setDaveStage(player, 4);
-    } else syncDaveQuestVarbits(player);
-    require("../QuestRuntime").startTranscript(api, player, npcId, "Recipe for Disaster/Freeing Evil Dave", variant);
   }
+  function daveTastingSteps(player, slot) {
+    const itemId = player.getInventory().get(slot)?.getId?.();
+    const steps = loadTranscripts(api)?.["Recipe for Disaster/Freeing Evil Dave"]?.variants?.[daveTastingVariant(player, itemId)];
+    if (!Array.isArray(steps)) return null;
+    DAVE_TASTING.set(player, { slot, itemId });
+    return steps;
+  }
+  function tasteDaveStew(player, npcId, npc, slot, itemId) {
+    DAVE_TASTING.set(player, { slot, itemId, npc });
+    require("../QuestRuntime").startTranscript(api, player, npcId, "Recipe for Disaster/Freeing Evil Dave", daveTastingVariant(player, itemId));
+  }
+
 
   function handleLampRub(event) {
     if (event.itemId !== ItemIdentifiers.ANTIQUE_LAMP_3 || !quest.isComplete(event.player)) return false;
@@ -1593,12 +1784,19 @@ module.exports = function registerRecipeForDisasterQuest(api) {
       const state = Number(player.getAttribute(DAVE_STATE_ATTRIBUTE)) || 0;
       const rightRecipe = recipe && stew && DAVE_SPICES.every(({ color }) => Number(recipe[color]) === Number(stew.doses?.[color]));
       if (!(state & 4) || !rightRecipe) {
-        player.sendMessage("First find the right recipe with Evil Dave in Edgeville, then bring that same stew back to the banquet.");
+        // The Wiki transcript's two refusals: a stew Dave has not approved yet, and a wrong one.
+        require("../QuestRuntime").startTranscript(api, player, NpcIdentifiers.ARIS_3, rescue.page, !(state & 4)
+          ? "saving-dave-using-a-spicy-stew-on-dave-before-confirming-what-stew-is-correct"
+          : "saving-dave-using-the-wrong-spicy-spew-on-dave");
         return;
       }
     }
     if (flags(player) !== ALL_RESCUES && (flags(player) | rescue.flag) === ALL_RESCUES && !hasSpace(player)) {
       player.sendMessage("You need an empty inventory slot before freeing the last council member.");
+      return;
+    }
+    if (rescue.flag === 16) {
+      finishDaveRescue(player, npcId, rescue);
       return;
     }
     player.getInventory().deleteNumber(rescue.item, 1);
@@ -1643,7 +1841,89 @@ module.exports = function registerRecipeForDisasterQuest(api) {
       player.sendMessage(rescueRequirementText(rescue.flag));
       return;
     }
+    if (rescue.flag === 16 && inspectDave(player, rescue)) return;
     startRescue(player, rescue);
+  }
+
+  /**
+   * Inspect on the frozen Dave (RFD-EvilDave capture). Once briefed, Aris repeats her reminder
+   * (tick 282). Holding the stew Dave approved, Inspect frees him (tick 3543); the Wiki has
+   * "use the stew on Dave" for that, which still works through feedCouncil.
+   */
+  function inspectDave(player, rescue) {
+    const stage = daveQuestStage(player);
+    if (stage >= 4 && player.getInventory().contains(ItemIdentifiers.SPICY_STEW)) {
+      rescueByItem({ player, npcId: rescue.ids[0], itemId: ItemIdentifiers.SPICY_STEW, handled: false });
+      return true;
+    }
+    if (stage < 1) return false;
+    require("../QuestRuntime").startTranscript(api, player, NpcIdentifiers.ARIS_3, rescue.page, "starting-out-talking-to-aris-again");
+    return true;
+  }
+
+  const DAVE_SCROLL_RESUME = new WeakMap();
+  /**
+   * The rescue (capture ticks 3545-3574): stage 5, the quest point, the stew gone and the empty
+   * chair on the tick of Inspect, with the ice-gate sound; Dave's lines; then the chat closes and
+   * the "You have freed Evil Dave!" scroll opens. Aris's line follows once the scroll is closed.
+   */
+  function finishDaveRescue(player, npcId, rescue) {
+    player.getInventory().deleteNumber(ItemIdentifiers.SPICY_STEW, 1);
+    completed(player, 16);
+    player.getSkillManager().addExperiences(Skill.COOKING, 7000);
+    player.getPacketSender().sendSound(1860, 1, 0);
+    require("../QuestRuntime").startTranscript(api, player, npcId, rescue.page, rescue.finish, (raw) => {
+      const aris = raw.findIndex((step) => step.speaker === "Aris");
+      return aris < 0 ? raw : [...raw.slice(0, aris), { type: "action", action: "recipe-for-disaster:dave-scroll" }, ...raw.slice(aris)];
+    });
+  }
+  function handleDaveScrollAction(action) {
+    // "*Dave shudders*" is a message box (capture tick 614), not a chat line.
+    if (action.kind === "message" && action.text === "*Dave shudders*"
+      && action.playing?.page === "Recipe for Disaster/Freeing Evil Dave") {
+      action.box = { statement: true };
+      return;
+    }
+    if (action.action !== "recipe-for-disaster:dave-scroll" || !action.player) return;
+    action.handled = true;
+    action.wait = (resume) => {
+      DAVE_SCROLL_RESUME.set(action.player, resume);
+      openDaveScroll(action.player);
+    };
+  }
+  function openDaveScroll(player) {
+    const packet = player.getPacketSender();
+    const group = 153;
+    const updater = player.getFrameUpdater?.();
+    const setText = (uid, text) => {
+      updater?.clear?.(uid);
+      packet.sendString(text, uid);
+    };
+    packet.sendJingle(152, 0);
+    // Live sets the texts and then mounts the scroll (tick 3562); tsps's client forgets a group's
+    // texts when it is mounted, so the scroll is mounted first, as QuestRuntime's own scroll is.
+    packet.sendInterfaceScript(2524, [-1, -1]);
+    packet.sendInterface(group);
+    packet.sendInterfaceFlagsRange((group << 16) | 16, -1, -1, 1 << 1);
+    setText((group << 16) | 4, "You have freed Evil Dave!");
+    packet.sendItemOnInterfaces((group << 16) | 5, ItemIdentifiers.SPICY_STEW, 400);
+    packet.sendInterfacePosition((group << 16) | 5, 78, 128);
+    const lines = ["1 Quest Point", "7,000 Cooking XP", "Ability to make Spicy Stew", "Ability to own a Hell-Cat",
+      "Increased Culinaromancer's", "Chest Access", ""];
+    lines.forEach((text, i) => setText((group << 16) | (9 + i), text));
+  }
+  function handleDaveScrollClosed({ player, interfaceId }) {
+    const resume = player && DAVE_SCROLL_RESUME.get(player);
+    if (!resume || interfaceId !== 153) return;
+    DAVE_SCROLL_RESUME.delete(player);
+    resume();
+  }
+  /** Aris's count (capture tick 3574: "You only have 7 council members left to protect!"). */
+  function handleDaveCouncilCountLine(event) {
+    if (!event.text?.includes("You only have [X] council member[s] left to protect!")
+      || event.playing?.page !== "Recipe for Disaster/Freeing Evil Dave") return;
+    const left = RESCUES.filter((entry) => !hasFlag(event.player, entry.flag)).length;
+    event.text = event.text.replace("[X] council member[s]", `${left} council member${left === 1 ? "" : "s"}`);
   }
 
   function feedCouncil(event) {
@@ -3877,8 +4157,10 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   api.onCustomEvent("npc-dialogue:choice", handleSkrachChoice);
   api.onCustomEvent("npc-dialogue:choice", handleDwarfBarChoice);
   api.onCustomEvent("npc-dialogue:choice", handleAmikWiseOldManChoice);
+  api.onCustomEvent("interface:closed", handleDaveScrollClosed);
   api.onCustomEvent("interface:closed", handleAmikWiseOldManBriefingClosed);
   api.onCustomEvent("npc-dialogue:condition", handleGuideConditionGrant);
+  api.onCustomEvent("npc-dialogue:action", handleDaveScrollAction);
   api.onCustomEvent("npc-dialogue:action", handleFeastAction);
   api.onCustomEvent("npc-dialogue:action", handleAction);
   api.onCustomEvent("npc-dialogue:line", handleFeastLine);
@@ -3886,6 +4168,8 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   api.onCustomEvent("npc-dialogue:line", handleDwarfMilestoneLine);
   api.onCustomEvent("npc-dialogue:line", handleGoblinMilestoneLine);
   api.onCustomEvent("npc-dialogue:line", handleDaveMilestoneLine);
+  api.onCustomEvent("npc-dialogue:line", handleDaveTastingLine);
+  api.onCustomEvent("npc-dialogue:line", handleDaveCouncilCountLine);
   api.onCustomEvent("npc-dialogue:line", handleGuideMilestoneLine);
   api.onCustomEvent("npc-dialogue:line", handleAmikWiseOldManBriefing);
   api.onCustomEvent("npc-dialogue:line", handleMurphyGearReceipt);
@@ -3902,6 +4186,7 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   api.onItemOnItem(handleAwowogeiItems, { noted: false });
   api.onItemOnItem(handleGuideCakeItems, { noted: false });
   api.onItemOnItem(handleDaveStewMix, { noted: false });
+  api.onItemOnItem(handleDaveSpiceCombine, { noted: false });
   api.onItemOnNpc(rescueByItem);
   api.onItemOnObject(feedCouncil, { noted: false });
   api.onItemOnNpc(handleDaveStewTaste);
@@ -3921,6 +4206,7 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   api.onItemOnObject(handleGuideRange, { noted: false });
   api.onItemAction("Antique lamp", { Rub: handleLampRub });
   api.onItemAction("Dragon token", { Rub: handleDragonToken });
+  api.onItemAction("Spicy stew", { Smell: handleDaveStewSmell });
   api.onNpcDeath(handleNpcDeath);
   api.onNpcDeath(handleJubblyDeath);
   api.onNpcDeath(handleAmikCombatDrop);

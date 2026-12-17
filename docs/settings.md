@@ -188,7 +188,7 @@ and resent at login like any `settings.json` toggle; all start at 0 (on). A shak
 
 | Setting | Id | Varbit | Effect | Shakes today |
 | --- | --- | --- | --- | --- |
-| Toggle all combat camera shake effects | 425 | 16106 `option_camera_effect_combat_disabled` | `combat`, and every combat sub-row | Hueycoatl, Phantom Muspah, Zebak, Nylocas, Obor, the Fractured Archive batteries, Meat and Greet's minotaur |
+| Toggle all combat camera shake effects | 425 | 16106 `option_camera_effect_combat_disabled` | `combat`, and every combat sub-row | Hueycoatl, Phantom Muspah, Zebak, Nylocas, Obor, the Fractured Archive batteries, Meat and Greet's minotaur, Yama's cavern, Sol Heredit's landing, Metzli's enrage, Desert Treasure II's guardian rocks and Kasonde's slam |
 | Doom of Mokhaiotl | 445 | 17776 `option_camera_effect_dom_disabled` | `doom` | the burrow |
 | Lizardman Shamans | 427 | 16107 `option_camera_effect_shamans_disabled` | `shamans` | the Chambers of Xeric shamans' jump |
 | Great Olm | 428 | 16108 `option_camera_effect_olm_disabled` | `olm` | the falling crystals |

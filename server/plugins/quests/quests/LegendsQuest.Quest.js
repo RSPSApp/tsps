@@ -162,6 +162,8 @@ module.exports = function registerLegendsQuest(api) {
   const KNIFE = ItemIdentifiers.KNIFE; // 946
   const ROPE = ItemIdentifiers.ROPE; // 954
   const VIAL = ItemIdentifiers.VIAL; // 229
+  const VIAL_OF_WATER = ItemIdentifiers.VIAL_OF_WATER; // 227
+  const ASHES = ItemIdentifiers.ASHES; // 592
   const SNAKE_WEED = ItemIdentifiers.SNAKE_WEED; // 1526
   const ARDRIGAL = ItemIdentifiers.ARDRIGAL; // 1528
   const GOLD_BAR = ItemIdentifiers.GOLD_BAR; // 2357
@@ -1026,6 +1028,7 @@ module.exports = function registerLegendsQuest(api) {
       player.sendMessage("You need a sharp blade to cut the reeds.");
       return;
     }
+    if (api.core.Animation) player.performAnimation(new api.core.Animation(910));
     give(player, HOLLOW_REED, 1);
     player.sendMessage("You cut down a hollow reed.");
   }
@@ -1146,6 +1149,7 @@ module.exports = function registerLegendsQuest(api) {
       player.sendMessage("You need a better axe than that.");
       return true;
     }
+    if (api.core.Animation) player.performAnimation(new api.core.Animation(867));
     if (preMessage) player.sendMessage(preMessage);
     scheduleYommiTransition(object, 2, nextId, (nextObj) => {
       if (player.isRegistered?.() !== false) player.sendMessage(message);
@@ -1159,6 +1163,7 @@ module.exports = function registerLegendsQuest(api) {
       player.sendMessage("You need a better axe than that.");
       return;
     }
+    if (api.core.Animation) player.performAnimation(new api.core.Animation(867));
     const label = object?.getId?.() === YOMMI_SAPLING_DEAD ? "dead sapling Yommi tree" : "rotten Yommi tree";
     player.sendMessage(`You use your axe on the ${label}.`);
     if (freeSlots(player) >= 2) {
@@ -1178,6 +1183,7 @@ module.exports = function registerLegendsQuest(api) {
       player.sendMessage("You need a better axe than that.");
       return;
     }
+    if (api.core.Animation) player.performAnimation(new api.core.Animation(867));
     player.sendMessage("You professionally wield your axe...");
     scheduleYommiTransition(object, 2, YOMMI_TOTEM_OBJECT, (totem) => {
       if (player.isRegistered?.() !== false) {
@@ -1192,6 +1198,7 @@ module.exports = function registerLegendsQuest(api) {
       player.sendMessage("You don't have enough space for this in your inventory.");
       return;
     }
+    if (api.core.Animation) player.performAnimation(new api.core.Animation(827));
     give(player, YOMMI_TOTEM, 1);
     const damaged = replaceObject(object, DAMAGED_EARTH);
     // Live rev 243.1 ticks 7922->7931 (9 ticks): fertile soil recovers after lifting the totem.
@@ -1201,13 +1208,13 @@ module.exports = function registerLegendsQuest(api) {
     player.sendMessage("But you manage to lift it.");
   }
 
-  function makeBraveryPotion(player) {
+  function makeBraveryPotion(player, firstId = ARDRIGAL_MIXTURE, secondId = SNAKEWEED_MIXTURE) {
     if (questStage(player) < STAGE_TALK_GUJUO_POOL) {
       player.sendMessage("You're not sure what mixing these two things together would do. You decide against experimenting.");
       return;
     }
-    take(player, ARDRIGAL_MIXTURE, 1);
-    take(player, SNAKEWEED_MIXTURE, 1);
+    take(player, firstId, 1);
+    take(player, secondId, 1);
     give(player, BRAVERY_POTION, 1);
     player.sendMessage("You mix the two ingredients together.");
     player.sendMessage("It makes a heady brew. This must be what Gujuo was talking about.");
@@ -1350,6 +1357,7 @@ module.exports = function registerLegendsQuest(api) {
    */
   function handleUndergroundBoulder(player, npc) {
     const stage = questStage(player);
+    if (api.core.Animation) player.performAnimation(new api.core.Animation(810));
     player.sendMessage("You attempt to push the boulder out of the way.");
     if (stage < STAGE_DEFEATED_WATER) {
       if (stage === STAGE_HEART_IN_RECESS) quest.setStage(player, STAGE_PUSHED_BOULDER);
@@ -1409,9 +1417,12 @@ module.exports = function registerLegendsQuest(api) {
     player.setAttribute(CRYSTALS_ATTRIBUTE, crystalBits(player) | bit);
     player.sendMessage("You place the piece of crystal into a specially-shaped compartment of the furnace.");
     if (crystalBits(player) !== 7) {
+      if (api.core.Animation) player.performAnimation(new api.core.Animation(832));
       player.sendMessage("The compartment looks like it needs more pieces.");
       return;
     }
+    if (api.core.Animation) player.performAnimation(new api.core.Animation(899));
+    player.getPacketSender?.()?.sendSound?.(2655, 1, 0);
     give(player, HEART_CRYSTAL, 1);
     if (questStage(player) === STAGE_ENTER_LOWER) quest.setStage(player, STAGE_CRYSTAL_SMELTED);
     player.sendMessage("The heat in the furnace slowly rises and soon fuses the parts together. As soon as the item cools, you pick it up.");
@@ -1420,6 +1431,7 @@ module.exports = function registerLegendsQuest(api) {
 
   function chargeHeartCrystal(player) {
     if (!held(player, HEART_CRYSTAL)) return;
+    if (api.core.Animation) player.performAnimation(new api.core.Animation(832));
     take(player, HEART_CRYSTAL, 1);
     give(player, HEART_CRYSTAL_2, 1);
     player.sendMessage("You carefully place the dragon crystal on the rock. The rocks seem to vibrate and hum and the crystal starts to glow.");
@@ -1427,6 +1439,12 @@ module.exports = function registerLegendsQuest(api) {
 
   function placeHeartInRecess(player, object) {
     if (!held(player, HEART_CRYSTAL_2)) return;
+    if (api.core.Animation) player.performAnimation(new api.core.Animation(832));
+    player.getPacketSender?.()?.sendSound?.(2414, 1, 0);
+    const rLoc = object?.getLocation?.();
+    if (rLoc && api.core.Graphic && api.core.GraphicHeight) {
+      player.getPacketSender?.()?.sendGraphic?.(new api.core.Graphic(68, 0, api.core.GraphicHeight.HIGH), rLoc);
+    }
     take(player, HEART_CRYSTAL_2, 1);
     replaceObject(object, RECESS_FULL);
     if (questStage(player) < STAGE_HEART_IN_RECESS) quest.setStage(player, STAGE_HEART_IN_RECESS);
@@ -1438,10 +1456,18 @@ module.exports = function registerLegendsQuest(api) {
       player.sendMessage("You walk into an invisible barrier... Some kind of magical force will not allow you to pass into the cavern.");
       return;
     }
-    player.moveTo(new Location(BARRIER_DESTINATION.x, BARRIER_DESTINATION.y, BARRIER_DESTINATION.z));
-    if (questStage(player) === STAGE_HEART_IN_RECESS) quest.setStage(player, STAGE_PUSHED_BOULDER);
-    ensureEchnedAndViyeldi(player);
-    player.sendMessage("You walk carefully through the magical barrier and into the darkness of the cavern.");
+    // Live rev 243.1 ticks 5420 & 5583: barrier sits on the north edge of y=4690
+    // (x=2420..2421); north side is y=4691, south side is y=4690.
+    const loc = player.getLocation();
+    const goingSouth = loc.getY() >= 4691;
+    const x = Math.max(2420, Math.min(2421, loc.getX()));
+    const destY = goingSouth ? 4690 : 4691;
+    player.moveTo(new Location(x, destY, loc.getZ()));
+    if (goingSouth) {
+      player.sendMessage("You walk carefully through the magical barrier and into the darkness of the cavern.");
+    } else {
+      player.sendMessage("You walk back through the magical barrier.");
+    }
   }
 
   function useBindingBook(player, target) {
@@ -1520,7 +1546,7 @@ module.exports = function registerLegendsQuest(api) {
   function claimGuildTraining(player, option) {
     const stage = questStage(player);
     if (stage < STAGE_RETURNED || stage >= STAGE_TRAINING_4) return false;
-    const key = String(option ?? "").replace(/\s*\*+\s*$/, "").trim().toLowerCase();
+    const key = String(option ?? "").replace(/^\s*\*+\s*|\s*\*+\s*$/g, "").trim().toLowerCase();
     const entry = TRAINING_SKILLS.find(([name]) => name === key);
     if (!entry) return false;
     const [, label, skill] = entry;
@@ -1969,24 +1995,34 @@ module.exports = function registerLegendsQuest(api) {
       event.handled = true;
       return;
     }
-    if (isPair(ARDRIGAL, VIAL)) {
+    if (isPair(ARDRIGAL, VIAL_OF_WATER)) {
       take(player, ARDRIGAL, 1);
-      take(player, VIAL, 1);
+      take(player, VIAL_OF_WATER, 1);
       give(player, ARDRIGAL_MIXTURE, 1);
-      player.sendMessage("You mix the Ardrigal into the vial of water.");
+      player.sendMessage("You mix the Ardrigal into the Vial of Water.");
       event.handled = true;
       return;
     }
-    if (isPair(SNAKE_WEED, VIAL)) {
+    if (isPair(SNAKE_WEED, VIAL_OF_WATER)) {
       take(player, SNAKE_WEED, 1);
-      take(player, VIAL, 1);
+      take(player, VIAL_OF_WATER, 1);
       give(player, SNAKEWEED_MIXTURE, 1);
-      player.sendMessage("You mix the snake weed into the vial of water.");
+      player.sendMessage("You mix the snake weed into the Vial of Water.");
+      event.handled = true;
+      return;
+    }
+    if (isPair(ARDRIGAL_MIXTURE, SNAKE_WEED)) {
+      makeBraveryPotion(player, ARDRIGAL_MIXTURE, SNAKE_WEED);
+      event.handled = true;
+      return;
+    }
+    if (isPair(SNAKEWEED_MIXTURE, ARDRIGAL)) {
+      makeBraveryPotion(player, SNAKEWEED_MIXTURE, ARDRIGAL);
       event.handled = true;
       return;
     }
     if (isPair(ARDRIGAL_MIXTURE, SNAKEWEED_MIXTURE)) {
-      makeBraveryPotion(player);
+      makeBraveryPotion(player, ARDRIGAL_MIXTURE, SNAKEWEED_MIXTURE);
       event.handled = true;
     }
   }
@@ -2087,6 +2123,15 @@ module.exports = function registerLegendsQuest(api) {
     if (FIRE_WALLS.has(objectId)) {
       if (itemId === GOLDEN_BOWL_4) {
         useBowlDose(player);
+        if (api.core.Animation) player.performAnimation(new api.core.Animation(832));
+        if (api.core.Graphic && api.core.GraphicHeight) {
+          const fwLoc = event.object?.getLocation?.() ?? event.location;
+          if (fwLoc && player.getPacketSender?.()?.sendGraphic) {
+            player.getPacketSender().sendGraphic(new api.core.Graphic(86, 0, api.core.GraphicHeight.MIDDLE), fwLoc);
+          } else {
+            player.performGraphic(new api.core.Graphic(86, 0, api.core.GraphicHeight.MIDDLE));
+          }
+        }
         player.sendMessage("You splash some sacred water on the flames.");
         // The doused section lets the player step through into the octagram where
         // Ungadulu is held (LostCity legends_fire_wall_walk); without this the
@@ -2235,6 +2280,7 @@ module.exports = function registerLegendsQuest(api) {
       player.sendMessage("The gem soon begins to fade.");
       if ((updated & ALL_GEMS_MASK) === ALL_GEMS_MASK) {
         // Live rev 243.1 ticks 2438-2481: pulls player to the center and spawns Book of Binding on the floor.
+        if (api.core.Animation) player.performAnimation(new api.core.Animation(735));
         player.sendMessage("You feel a powerful force picking you up....");
         deferredMove(player, GEM_ROOM_CENTER.x, GEM_ROOM_CENTER.y, GEM_ROOM_CENTER.z);
         const finish = () => {
@@ -2242,6 +2288,12 @@ module.exports = function registerLegendsQuest(api) {
           player.sendMessage("All the gems suddenly appear again...");
           player.sendMessage("Suddenly the room is lit up with a brilliant light...");
           player.sendMessage("...Strangely a book appears near the middle of the room.");
+          if (api.core.Graphic && api.core.GraphicHeight) {
+            player.getPacketSender?.()?.sendGraphic?.(
+              new api.core.Graphic(198, 0, api.core.GraphicHeight.HIGH),
+              new Location(BOOK_OF_BINDING_TILE.x, BOOK_OF_BINDING_TILE.y, BOOK_OF_BINDING_TILE.z)
+            );
+          }
           spawnBookOfBinding(player);
         };
         if (TaskManager && CountdownTask) {
@@ -2320,6 +2372,8 @@ module.exports = function registerLegendsQuest(api) {
         player.sendMessage("The doors have a huge locking mechanism. You need a lockpick and 50 Thieving.");
         return;
       }
+      if (api.core.Animation) player.performAnimation(new api.core.Animation(832));
+      player.getPacketSender?.()?.sendSound?.(71, 1, 0);
       player.getSkillManager().addExperiences(Skill.THIEVING, 10);
       player.sendMessage("You tumble the lock mechanism and the door opens easily.");
       moveAcross(player, event.location);
@@ -2331,6 +2385,7 @@ module.exports = function registerLegendsQuest(api) {
         player.sendMessage("You need a Mining level of 52 to mine your way through this rock.");
         return;
       }
+      if (api.core.Animation) player.performAnimation(new api.core.Animation(624));
       player.getSkillManager().addExperiences(Skill.MINING, 35);
       player.sendMessage("You manage to smash the rock to bits.");
       player.sendMessage("Another boulder drops down behind you.");
@@ -2343,6 +2398,8 @@ module.exports = function registerLegendsQuest(api) {
         player.sendMessage("You'll need a Strength level of 50 to force these huge metal doors.");
         return;
       }
+      if (api.core.Animation) player.performAnimation(new api.core.Animation(810));
+      player.getPacketSender?.()?.sendSound?.(71, 1, 0);
       player.sendMessage("You push and push... and you just manage to force the doors open slightly, just enough to force yourself through.");
       moveAcross(player, event.location);
       return;
@@ -2353,6 +2410,7 @@ module.exports = function registerLegendsQuest(api) {
         player.sendMessage("You need an Agility level of 50 to jump this wall.");
         return;
       }
+      if (api.core.Animation) player.performAnimation(new api.core.Animation(741));
       if (Math.random() < 0.7) {
         player.sendMessage("You take a good run up and sail majestically over the wall.");
       } else {
@@ -2424,6 +2482,7 @@ module.exports = function registerLegendsQuest(api) {
     }
     if (SEARCH_BOOKCASE === objectId) {
       event.handled = true;
+      if (api.core.Animation) player.performAnimation(new api.core.Animation(844));
       player.sendMessage("You search the bookcase, it looks fairly old...");
       player.sendMessage("After a while you notice that there is a small crevice in the back. You might just be able to force your way through.");
       player.moveTo(new Location(TRIAL_ENTRY.x, TRIAL_ENTRY.y, TRIAL_ENTRY.z));
@@ -2432,12 +2491,14 @@ module.exports = function registerLegendsQuest(api) {
     }
     if (TRIAL_CREVICE === objectId) {
       event.handled = true;
+      if (api.core.Animation) player.performAnimation(new api.core.Animation(844));
       player.moveTo(new Location(TRIAL_RETURN.x, TRIAL_RETURN.y, TRIAL_RETURN.z));
       player.sendMessage("You squeeze back through the crevice into the shaman's room.");
       return;
     }
     if (TUNNEL_CREVICE === objectId) {
       event.handled = true;
+      if (api.core.Animation) player.performAnimation(new api.core.Animation(844));
       player.moveTo(new Location(TRIAL_RETURN.x, TRIAL_RETURN.y, TRIAL_RETURN.z));
       player.sendMessage("You squeeze your way through the crevice.");
       return;
@@ -2449,7 +2510,7 @@ module.exports = function registerLegendsQuest(api) {
     }
     if (MAGIC_GATES.has(objectId)) {
       event.handled = true;
-      if (player.getLocation().getY() > Number(event.location?.y ?? 0)) {
+      if (player.getLocation().getY() > Number(event.location?.getY?.() ?? event.location?.y ?? 0)) {
         player.sendMessage("The gate shimmers and changes as you approach.");
         player.sendMessage("You feel yourself being pulled through the portal.");
         deferredMove(player, MAGIC_GATE_RETURN.x, MAGIC_GATE_RETURN.y, MAGIC_GATE_RETURN.z);
@@ -2649,6 +2710,14 @@ module.exports = function registerLegendsQuest(api) {
     const npcId = event.npcId;
     const stage = questStage(player);
     if (npcId === NEZIKCHENED_ID) {
+      const deathLoc = event.npc?.getLocation?.() ?? player.getLocation();
+      if (ItemOnGroundManager?.registerLocation && deathLoc) {
+        ItemOnGroundManager.registerLocation(
+          player,
+          new Item(ASHES, 1),
+          deathLoc.clone?.() ?? new Location(deathLoc.getX(), deathLoc.getY(), deathLoc.getZ())
+        );
+      }
       if (stage >= STAGE_SUMMONED_FIRE && stage < STAGE_DEFEATED_FIRE) {
         quest.setStage(player, STAGE_DEFEATED_FIRE);
         player.sendMessage("The demon vanishes, leaving nothing but a pile of ashes where he stood.");
@@ -2675,10 +2744,7 @@ module.exports = function registerLegendsQuest(api) {
     }
     const hero = HERO_IDS.get(npcId);
     if (hero && stage >= STAGE_ENTER_LOWER) {
-      if (!held(player, hero.itemId) && freeSlots(player) >= 1) {
-        give(player, hero.itemId, 1);
-        player.sendMessage(`A ${hero.label} of crystal forms mid-air and falls to the floor.`);
-      }
+      player.sendMessage(`A ${hero.label} of crystal forms mid-air and falls to the floor.`);
     }
   }
 

@@ -400,3 +400,106 @@ test("outer trial gate awards 10 Thieving XP and mining boulder awards 35 Mining
   tick(f, 3);
   assert.equal(f.p.getSkillManager().getExperience(core.Skill.MINING) - mineBefore, 35);
 });
+
+test("Kharazi Jungle border trees (2890) and bushes (2892) hack across with axe/machete and award 100 Woodcutting XP", async (t) => {
+  const I = core.ItemIdentifiers;
+  const f = createActor(t, 2798, 2943, 1);
+  f.p.getInventory().adds(I.RUNE_AXE, 1);
+  f.p.getInventory().adds(I.MACHETE, 1);
+  const wcBefore = f.p.getSkillManager().getExperience(core.Skill.WOODCUTTING);
+
+  // Chop adjacent Jungle tree (2890) at (2798, 2942)
+  await f.c.dispatch([{ type: "object_option", id: 2890, x: 2798, y: 2942, clickType: 1 }]);
+  tick(f, 5);
+  assert.equal(f.p.getSkillManager().getExperience(core.Skill.WOODCUTTING) - wcBefore, 100);
+  assert.equal(f.p.getLocation().getX(), 2798);
+  assert.equal(f.p.getLocation().getY(), 2941, "walks 2 tiles south across tree");
+
+  // Slash adjacent Jungle bush (2892) at (2798, 2940)
+  await f.c.dispatch([{ type: "object_option", id: 2892, x: 2798, y: 2940, clickType: 1 }]);
+  tick(f, 5);
+  assert.equal(f.p.getSkillManager().getExperience(core.Skill.WOODCUTTING) - wcBefore, 200);
+  assert.equal(f.p.getLocation().getY(), 2939, "walks 2 tiles south across bush");
+});
+
+test("Fire Wall Investigate (clickType 2 on 2908) talks to Ungadulu and advances stage 6 -> 7", async (t) => {
+  const f = createActor(t, 2790, 9334, 6);
+  await f.c.dispatch([{ type: "object_option", id: 2908, x: 2790, y: 9333, clickType: 2 }]);
+  tick(f, 3);
+  assert.equal(quest.getStage(f.p), 7, "Investigate on Fire Wall advances STAGE_FOUND_ENTRANCE -> STAGE_SPOKE_UNGADULU");
+});
+
+test("Bravery Potion mixes with Vial of water (227) in 1-vial OSRS flow", async (t) => {
+  const I = core.ItemIdentifiers;
+  const f = createActor(t, 2852, 2954, 15);
+  f.p.getInventory().adds(I.VIAL_OF_WATER, 1);
+  f.p.getInventory().adds(I.ARDRIGAL, 1);
+  f.p.getInventory().adds(I.SNAKE_WEED, 1);
+
+  await f.c.dispatch([{
+    type: "inventory_use_on",
+    slot: f.p.getInventory().getSlotForItemId(I.ARDRIGAL),
+    itemId: I.ARDRIGAL,
+    target: { kind: "inventory", slot: f.p.getInventory().getSlotForItemId(I.VIAL_OF_WATER), itemId: I.VIAL_OF_WATER },
+  }]);
+  tick(f, 2);
+  assert.equal(f.p.getInventory().getAmount(I.ARDRIGAL_MIXTURE), 1);
+
+  await f.c.dispatch([{
+    type: "inventory_use_on",
+    slot: f.p.getInventory().getSlotForItemId(I.ARDRIGAL_MIXTURE),
+    itemId: I.ARDRIGAL_MIXTURE,
+    target: { kind: "inventory", slot: f.p.getInventory().getSlotForItemId(I.SNAKE_WEED), itemId: I.SNAKE_WEED },
+  }]);
+  tick(f, 2);
+  assert.equal(f.p.getInventory().getAmount(I.BRAVERY_POTION), 1);
+});
+
+test("Shimmering Field (2971) crosses bidirectionally between y=4691 (north) and y=4690 (south)", async (t) => {
+  const f = createActor(t, 2420, 4691, 18);
+  await f.c.dispatch([{ type: "object_option", id: 2971, x: 2420, y: 4690, clickType: 1 }]);
+  tick(f, 3);
+  assert.equal(f.p.getLocation().getY(), 4690, "north -> south enters cavern at y=4690");
+
+  await f.c.dispatch([{ type: "object_option", id: 2971, x: 2420, y: 4690, clickType: 1 }]);
+  tick(f, 3);
+  assert.equal(f.p.getLocation().getY(), 4691, "south -> north exits cavern to y=4691");
+});
+
+test("Nezikchened death drops Ashes (592) via registerLocation and advances quest stage cleanly", async (t) => {
+  const I = core.ItemIdentifiers;
+  const f = createActor(t, 2851, 2917, 32);
+  const nez = [...core.World.getNpcs()].find((n) => n && n.getId() === core.NpcIdentifiers.NEZIKCHENED);
+  // Emit NPC death through the plugin bus just as NpcDeathTask does
+  const deathLoc = new core.Location(2851, 2918, 0);
+  const fakeNpc = nez ?? { getId: () => core.NpcIdentifiers.NEZIKCHENED, getLocation: () => deathLoc };
+  PM.emitNpcDeath({
+    npc: fakeNpc,
+    npcId: core.NpcIdentifiers.NEZIKCHENED,
+    killer: f.p,
+    player: f.p,
+  });
+  tick(f, 2);
+  assert.equal(quest.getStage(f.p), 35, "Nezikchened #3 death advances stage 32 -> 35");
+  const ashes = [...core.World.getItems()].filter((g) =>
+    !g.isPendingRemoval?.() && g.getOwner?.() === f.p.getUsername() && g.getItem?.()?.getId?.() === I.ASHES
+  );
+  assert.ok(ashes.length >= 1, "Ashes (592) dropped on the floor");
+  for (const a of ashes) core.ItemOnGroundManager.deregister(a);
+});
+
+test("Radimus Erkle training strips leading and trailing asterisks (* Attack *) and completes quest", async (t) => {
+  const f = createActor(t, 2725, 3377, 50);
+  const atkBefore = f.p.getSkillManager().getExperience(core.Skill.ATTACK);
+  for (let i = 0; i < 4; i++) {
+    PM.emitCustomEvent("npc-dialogue:choice", {
+      player: f.p,
+      npcId: core.NpcIdentifiers.RADIMUS_ERKLE_3953 ?? 3953,
+      option: "* Attack *",
+    });
+  }
+  tick(f, 2);
+  assert.equal(f.p.getSkillManager().getExperience(core.Skill.ATTACK) - atkBefore, 120000);
+  assert.equal(quest.getStage(f.p), 70, "4x 30k XP training completes Legends' Quest");
+  assert.equal(quest.isComplete(f.p), true);
+});

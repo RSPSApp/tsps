@@ -8,6 +8,7 @@ module.exports = function registerDesertTreasureII(api) {
     if (typeof inventory.getAddableAmount === "function") return inventory.getAddableAmount(new Item(itemId, 1)) >= 1;
     return (inventory.getFreeSlots?.() ?? 1) > 0;
   }
+  const CameraShake = require("../../interface/CameraShake.plugin");
   const { registerQuest, startTranscript, questStartMessage, openLongScroll } = require("../QuestRuntime");
   const PAGE = "Desert Treasure II - The Fallen Empire";
   const { findBestPickaxe } = require("../../skills/Mining.plugin");
@@ -2071,7 +2072,7 @@ module.exports = function registerDesertTreasureII(api) {
     boss.__dt2KasondeShockwaves = { waves, due: 4, x: b.x, y: b.y };
     // rsprox 1703 t17808: the slam shakes the camera (types 0-2, amplitude 5) for three ticks.
     const camera = player.getPacketSender();
-    for (const slot of [0, 1, 2]) camera.sendCameraShake?.(slot, 5, 0, 0);
+    for (const slot of [0, 1, 2]) CameraShake.send(camera, "combat", slot, 5, 0, 0);
     nextTicks(player, 3, () => camera.sendCameraReset?.());
     finalWightGraphic(player, 2315, finalWightTile(area, b.x, b.y)); // DT2_WIGHT_SLAM_IMPACT
   }

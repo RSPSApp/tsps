@@ -226,11 +226,15 @@ const FRUIT = {
   pineapple: [["Slice it into 4 rings", "pineapple_ring", 4, true, "You cut the pineapple into rings."],
     ["Dice it", "pineapple_chunks", 1, false, "You cut the pineapple into chunks."]],
   lemon: [["Dice", "lemon_chunks", 1], ["Slice", "lemon_slices", 1]],
-  orange: [["Dice", "orange_chunks", 1], ["Slice", "orange_slices", 1]],
+  // Rec RFD-GoblinGenerals tick 1129 and 105417 tick 375: Slice it first; the slice line is spam. No capture dices one.
+  orange: [["Slice it", "orange_slices", 1, false, "You cut the orange into slices."], ["Dice it", "orange_chunks", 1, false]],
   lime: [["Dice", "lime_chunks", 1], ["Slice", "lime_slices", 1]],
 };
 // Rec 227/01858 (Leagues), tick 14993; active skillmulti supports these labels and mode.
-const FRUIT_MENUS = { pineapple: { title: "How would you like to cut the pineapple?", mode: 12 } };
+const FRUIT_MENUS = {
+  pineapple: { title: "How would you like to cut the pineapple?", mode: 12 },
+  orange: { title: "How would you like to cut the orange?", mode: 12 },
+};
 
 function eligibleFruit(item, fruitId) {
   return item?.getId() === fruitId && item.getAmount() === 1 && plain(item);

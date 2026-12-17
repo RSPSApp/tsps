@@ -455,7 +455,19 @@ test('Mountain Dwarf QH milestones follow canonical accepted dialogue and replay
 });
 
 test('Goblin rescue QH milestones follow canonical dialogue and action boundaries', () => {
+  // The explosion scene builds a copy of the kitchen and walks real mobiles; a recorder stands in for it here.
+  const cookFile = require.resolve('../plugins/quests/quests/GoblinCook.RecipeForDisaster');
+  const savedCook = require.cache[cookFile];
+  const played = new Set();
+  let explode = null;
+  require.cache[cookFile] = { id: cookFile, filename: cookFile, loaded: true,
+    exports: (_, { onCharcoal, onExplosion }) => (explode = onExplosion, {
+      play: player => { played.add(player); onCharcoal(player); },
+      playing: player => played.has(player),
+      ladder: () => false,
+    }) };
   const h = harness();
+  if (savedCook) require.cache[cookFile] = savedCook; else delete require.cache[cookFile];
   try {
     const p = dialoguePlayer();
     h.quest.setStage(p, 4);
@@ -479,9 +491,18 @@ test('Goblin rescue QH milestones follow canonical dialogue and action boundarie
 
     p.items.set(core.ItemIdentifiers.CHARCOAL, 1);
     const action = custom(h, 'npc-dialogue:action').find(handler => handler.name === 'handleAction');
-    action({ player: p, npcId: core.NpcIdentifiers.GOBLIN_COOK, stepId: 'aDep1a', handled: false });
+    const gather = { player: p, npcId: core.NpcIdentifiers.GOBLIN_COOK, stepId: 'fASNA-', handled: false };
+    action(gather);
+    assert.equal(gather.end, true, 'the conversation ends where live plays the explosion scene');
     assertLatestVarbit(p, 1867, 15);
-    assertLatestVarbit(p, 1868, 1);
+    assertLatestVarbit(p, 1868, 0, 'the explosion varbit waits for the cauldron to go up');
+    assert.equal(p.items.get(core.ItemIdentifiers.CHARCOAL) ?? 0, 0);
+    assert.ok(played.has(p), 'the explosion scene starts');
+    explode(p);
+    assertLatestVarbit(p, 1868, 2, 'the cauldron goes up 55 ticks into the scene (tick 919)');
+    played.delete(p);
+    sync({ player: p });
+    assertLatestVarbit(p, 1868, 2, 'a relog after the scene has started comes back after the explosion');
 
     runRegisteredTranscript(h, p, core.NpcIdentifiers.GOBLIN_COOK_3, goblinCook, 'I need your help...');
     assertLatestVarbit(p, 1867, 30);
@@ -491,8 +512,10 @@ test('Goblin rescue QH milestones follow canonical dialogue and action boundarie
     p.items.set(core.ItemIdentifiers.DYED_ORANGE, 1);
     p.items.set(core.ItemIdentifiers.SOGGY_BREAD, 1);
     p.items.set(core.ItemIdentifiers.SPICY_MAGGOTS, 1);
-    action({ player: p, npcId: core.NpcIdentifiers.GOBLIN_COOK_3, stepId: 'n9iLpk', handled: false });
+    const box = { player: p, npcId: core.NpcIdentifiers.GOBLIN_COOK_3, stepId: 'PfpaeX', kind: 'message', handled: false };
+    action(box);
     assertLatestVarbit(p, 1867, 35);
+    assert.deepEqual(box.box?.items, [core.ItemIdentifiers.SLOP_OF_COMPROMISE], 'the slop is shown in an item box');
     p.items.set(core.ItemIdentifiers.SLOP_OF_COMPROMISE, 1);
     const handIn = h.itemOnNpc.find(handler => handler.name === 'rescueByItem');
     handIn({ player: p, npcId: core.NpcIdentifiers.GENERAL_WARTFACE_5,
@@ -1243,9 +1266,10 @@ test('goblin slop can be recovered after the first one is lost', () => {
       'an empty inventory naturally selects the lost-slop branch');
     assert.deepEqual(h.variants.find(handler => handler.name === 'selectVariant')({ player: p, npcId: core.NpcIdentifiers.GOBLIN_COOK,
       pages }), { page, variant });
-    const receive = { player: p, npcId: core.NpcIdentifiers.GOBLIN_COOK, stepId: 'jKFpD-', handled: false };
+    const receive = { player: p, npcId: core.NpcIdentifiers.GOBLIN_COOK, stepId: 'oV__ZZ', kind: 'message', handled: false };
     custom(h, 'npc-dialogue:action').forEach(handler => handler(receive));
     assert.equal(receive.handled, true);
+    assert.deepEqual(receive.box?.items, [core.ItemIdentifiers.SLOP_OF_COMPROMISE], 'the new slop is shown in an item box');
     assert.equal(p.items.get(core.ItemIdentifiers.SLOP_OF_COMPROMISE), 1);
     assert.equal(Number(p.attrs.get('recipe-for-disaster:goblin-state')) & 4, 4);
     assert.equal(answer({ player: p, npcId: core.NpcIdentifiers.GOBLIN_COOK, text: still, pages }), true);

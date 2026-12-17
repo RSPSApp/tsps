@@ -212,6 +212,17 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   ]);
   const { createQuestScenes } = require("../QuestScenes");
   const Feast = createQuestScenes(api, { onEnd: feastEnded });
+  const GoblinCook = require("./GoblinCook.RecipeForDisaster")(api, {
+    exploded: (player) => (goblinState(player) & 2) !== 0 || hasFlag(player, 2) || quest.isComplete(player),
+    // RFD-GoblinGenerals tick 864: the charcoal goes and 100goblin is 15 as the scene starts.
+    onCharcoal: (player) => {
+      player.getInventory().deleteNumber(ItemIdentifiers.CHARCOAL, 1);
+      setGoblinStage(player, 15);
+      // Saved now, so a logout during the scene comes back after the explosion; 1868 goes out at tick 919.
+      player.setAttribute(GOBLIN_STATE_ATTRIBUTE, goblinState(player) | 2);
+    },
+    onExplosion: (player) => syncGoblinQuestVarbits(player, true),
+  });
   function ensureOgreBoatTalkActions() {
     try {
       for (const id of [4858, 4859, 6260, 6261]) {
@@ -441,10 +452,11 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     const legacy = state & GOBLIN_SLOP_RECEIVED ? 35 : state & 2 ? 15 : 0;
     return Math.max(saved, legacy);
   }
-  function syncGoblinQuestVarbits(player) {
+  function syncGoblinQuestVarbits(player, exploding = false) {
     const state = goblinState(player);
     player.getPacketSender().sendVarbit(1867, goblinQuestStage(player));
-    player.getPacketSender().sendVarbit(1868, (state & 2) !== 0 ? 1 : 0);
+    // 100goblin_explosion: 2 once the cauldron has gone up (RFD-GoblinGenerals tick 919).
+    player.getPacketSender().sendVarbit(1868, (state & 2) !== 0 && (exploding || !GoblinCook.playing(player)) ? 2 : 0);
   }
   function setGoblinStage(player, value) {
     const next = Math.max(Number(player.getAttribute(GOBLIN_STAGE_ATTRIBUTE)) || 0, value);
@@ -505,7 +517,8 @@ module.exports = function registerRecipeForDisasterQuest(api) {
       return;
     }
     if (!GOBLIN_COOK_IDS.has(npcId)) return;
-    if (text?.includes("Ok, I'll see what I can do.")) setGoblinStage(player, 10);
+    // RFD-GoblinGenerals tick 814: 100goblin is 10 as the cook names the charcoal.
+    if (text?.includes("Is called charcoal.")) setGoblinStage(player, 10);
     else if (text?.includes("Bring 'em all to me and Mudknuckles will make suitable dish.")) setGoblinStage(player, 30);
   }
   function setDwarfStage(player, value) {
@@ -1308,28 +1321,37 @@ module.exports = function registerRecipeForDisasterQuest(api) {
       event.handled = true;
       return;
     }
-    if (GOBLIN_COOK_IDS.has(event.npcId) && stepId === "aDep1a") {
+    // "You both gather around the cauldron": live ends the conversation here and plays the explosion as a scene.
+    if (GOBLIN_COOK_IDS.has(event.npcId) && stepId === "fASNA-") {
       if (!has(player, ItemIdentifiers.CHARCOAL)) return;
-      player.getInventory().deleteNumber(ItemIdentifiers.CHARCOAL, 1);
-      player.setAttribute(GOBLIN_STATE_ATTRIBUTE, goblinState(player) | 2);
-      setGoblinStage(player, 15);
+      event.handled = true;
+      event.end = true;
+      GoblinCook.play(player);
       return;
     }
-    if (GOBLIN_COOK_IDS.has(event.npcId) && stepId === "n9iLpk") {
+    // The slop is handed over as its item box opens (RFD-GoblinGenerals ticks 1167, 1193).
+    if (GOBLIN_COOK_IDS.has(event.npcId) && stepId === "PfpaeX") {
       const parts = [ItemIdentifiers.DYED_ORANGE, ItemIdentifiers.SOGGY_BREAD, ItemIdentifiers.SPICY_MAGGOTS];
-      if (!parts.every((id) => has(player, id)) || !hasSpace(player)) return;
+      if (!parts.every((id) => has(player, id))) return;
       for (const id of parts) player.getInventory().deleteNumber(id, 1);
       player.getInventory().adds(ItemIdentifiers.SLOP_OF_COMPROMISE, 1);
       player.setAttribute(GOBLIN_STATE_ATTRIBUTE, goblinState(player) | GOBLIN_SLOP_RECEIVED);
       setGoblinStage(player, 35);
       event.handled = true;
+      event.box = { items: [ItemIdentifiers.SLOP_OF_COMPROMISE] };
       return;
     }
-    if (GOBLIN_COOK_IDS.has(event.npcId) && stepId === "jKFpD-") {
+    if (GOBLIN_COOK_IDS.has(event.npcId) && stepId === "oV__ZZ") {
       if (has(player, ItemIdentifiers.SLOP_OF_COMPROMISE) || !hasSpace(player)) return;
       player.getInventory().adds(ItemIdentifiers.SLOP_OF_COMPROMISE, 1);
       player.setAttribute(GOBLIN_STATE_ATTRIBUTE, goblinState(player) | GOBLIN_SLOP_RECEIVED);
       setGoblinStage(player, 35);
+      event.handled = true;
+      event.box = { items: [ItemIdentifiers.SLOP_OF_COMPROMISE] };
+      return;
+    }
+    // Their "receive" markers come after the box, which already gave the slop.
+    if (GOBLIN_COOK_IDS.has(event.npcId) && (stepId === "n9iLpk" || stepId === "jKFpD-")) {
       event.handled = true;
       return;
     }
@@ -2223,49 +2245,69 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     return true;
   }
 
-  // The Goblin Village entrance and its cellar are two unrelated map squares in
-  // the cache (the basement ladder is not the 6,400-tile underground offset from
-  // the surface one). Keep the real ladder clicks and route checks, but link the
-  // mapped ends explicitly so players can walk through the village and climb.
+  // The Goblin Village ladder and Mudknuckles's two kitchens (GoblinCook.RecipeForDisaster.js).
   function handleGoblinLadder(event) {
     if (stage(event.player) < STAGE_OPENING_COMPLETE) return false;
-    const action = event.definition?.getActions?.()?.[event.clickType - 1];
-    const { Location } = api.core;
-    if (event.objectId === 12389 && action === "Climb-down"
-      && event.location?.x === 2960 && event.location?.y === 3507) {
-      api.emitCustomEvent("ladders:climbDown", {
-        player: event.player,
-        destination: new Location(2980, 9871, 0),
-      });
+    return GoblinCook.ladder(event, event.definition?.getActions?.()?.[event.clickType - 1]);
+  }
+
+  /**
+   * The generals and their village's goblins while the goblin generals are cursed (RFD-GoblinGenerals ticks
+   * 549-622 and 694-715). The transcript's "So how is life for the goblins?" is marked non-quest dialogue
+   * with nothing under it: it plays the general's standard dialogue, as live does (tick 583).
+   */
+  const GENERAL_PAGES = new Map([[NpcIdentifiers.GENERAL_WARTFACE, "General Wartface"], [NpcIdentifiers.GENERAL_BENTNOZE, "General Bentnoze"]]);
+  const VILLAGE_GOBLINS = { minId: 655, maxId: 668, minX: 2940, maxX: 2975, minY: 3485, maxY: 3525 };
+  function goblinsAsking(player) {
+    return stage(player) >= STAGE_OPENING_COMPLETE && !hasFlag(player, 2) && !quest.isComplete(player)
+      && goblinQuestStage(player) >= 5 && completedQuest(player, "goblin_diplomacy");
+  }
+  function handleGoblinVillageTalk(event) {
+    const { player, npcId } = event;
+    if (!goblinsAsking(player) || event.definition?.getActions?.()?.[event.clickType - 1] !== "Talk-to") return false;
+    const { startTranscript } = require("../QuestRuntime");
+    if (GENERAL_PAGES.has(npcId)) {
       event.handled = true;
-      return true;
+      return startTranscript(api, player, npcId, GOBLIN_PAGE, "asking-around-goblin-village-talking-to-the-generals", null, event.npc);
     }
-    if (event.objectId === 12391 && action === "Climb-up"
-      && event.location?.x === 2981 && event.location?.y === 9876) {
-      api.emitCustomEvent("ladders:climbUp", {
-        player: event.player,
-        destination: new Location(2960, 3506, 0),
-      });
-      event.handled = true;
-      return true;
-    }
-    return false;
+    const tile = event.npc?.getLocation?.();
+    if (npcId < VILLAGE_GOBLINS.minId || npcId > VILLAGE_GOBLINS.maxId || !tile
+      || tile.getX() < VILLAGE_GOBLINS.minX || tile.getX() > VILLAGE_GOBLINS.maxX
+      || tile.getY() < VILLAGE_GOBLINS.minY || tile.getY() > VILLAGE_GOBLINS.maxY) return false;
+    event.handled = true;
+    return startTranscript(api, player, npcId, GOBLIN_PAGE, "asking-around-goblin-village-talking-to-a-goblin-village-goblin", null, event.npc);
+  }
+  function handleGeneralsLifeChoice(event) {
+    const page = GENERAL_PAGES.get(event.npcId);
+    if (!page || event.option !== "So how is life for the goblins?" || event.playing?.page !== GOBLIN_PAGE) return;
+    event.end = true;
+    const { startTranscript } = require("../QuestRuntime");
+    startTranscript(api, event.player, event.npcId, page, "standard-dialogue-talking-to-general-bentnoze-or-general-wartface",
+      (steps) => [{ player: "So how is life for the goblins?" }, ...steps], event.npc);
   }
 
   function handleGoblinIngredients(event) {
     const { player } = event;
     if (stage(player) < STAGE_OPENING_COMPLETE || hasFlag(player, 2)) return;
-    const { ObjectIdentifiers } = api.core;
+    const { ObjectIdentifiers, Item } = api.core;
+    const inventory = player.getInventory();
+    const slotOf = (id) => (event.usedItemId === id ? event.usedItemSlot : event.usedWithItemId === id ? event.usedWithItemSlot : -1);
+    // RFD-GoblinGenerals ticks 1125-1143: each result takes its ingredient's slot, and the water's
+    // container comes back in the water's own slot.
+    const replace = (slot, id) => {
+      if (Number.isInteger(slot) && slot >= 0 && inventory.get(slot)) inventory.setItem(slot, new Item(id, 1));
+      else return false;
+      return true;
+    };
     const orangeDyes = [ItemIdentifiers.BLUE_DYE, ItemIdentifiers.BLACK_DYE,
       ItemIdentifiers.GREEN_DYE, ItemIdentifiers.PURPLE_DYE];
-    const orange = event.usedItemId === ItemIdentifiers.ORANGE_SLICES ? ItemIdentifiers.ORANGE_SLICES
-      : event.usedWithItemId === ItemIdentifiers.ORANGE_SLICES ? ItemIdentifiers.ORANGE_SLICES : null;
     const dye = [event.usedItemId, event.usedWithItemId].find((id) => orangeDyes.includes(id));
-    if (orange && dye) {
+    if (isItemPair(event, ItemIdentifiers.ORANGE_SLICES, dye)) {
       event.handled = true;
-      player.getInventory().deleteNumber(ItemIdentifiers.ORANGE_SLICES, 1);
-      player.getInventory().deleteNumber(dye, 1);
-      addItem(player, ItemIdentifiers.DYED_ORANGE);
+      const dyeSlot = slotOf(dye);
+      if (!replace(slotOf(ItemIdentifiers.ORANGE_SLICES), ItemIdentifiers.DYED_ORANGE)) return;
+      inventory.setItem(dyeSlot, new Item(-1, 0)).refreshItems();
+      player.sendMessage("You add the dye to the oranges. They turn an appealing greyish brown colour.");
       return;
     }
     const spice = [ItemIdentifiers.SPICE, ItemIdentifiers.GNOME_SPICE];
@@ -2273,27 +2315,28 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     const baitSpice = [event.usedItemId, event.usedWithItemId].find((id) => spice.includes(id));
     if (bait && baitSpice) {
       event.handled = true;
-      player.getInventory().deleteNumber(ItemIdentifiers.FISHING_BAIT, 1);
-      player.getInventory().deleteNumber(baitSpice, 1);
-      addItem(player, ItemIdentifiers.SPICY_MAGGOTS);
-      return;
-    }
-    if (isItemPair(event, ItemIdentifiers.KNIFE, ItemIdentifiers.ORANGE)) {
-      event.handled = true;
-      if (!hasSpace(player)) {
-        player.sendMessage("You need an empty inventory slot to slice the orange.");
+      // The spice is a tool: the Wiki's creation table and the capture keep it (only one bait goes).
+      const lastBait = inventory.getAmount(ItemIdentifiers.FISHING_BAIT) === 1;
+      if (!lastBait && !hasSpace(player)) {
+        player.sendMessage("You need some inventory space first.");
         return;
       }
-      player.getInventory().deleteNumber(ItemIdentifiers.ORANGE, 1);
-      addItem(player, ItemIdentifiers.ORANGE_SLICES);
+      inventory.deleteNumber(ItemIdentifiers.FISHING_BAIT, 1);
+      inventory.adds(ItemIdentifiers.SPICY_MAGGOTS, 1);
+      // Live sends the reward line first (tick 1143).
+      player.sendMessage("Your reward is: <col=ff0000>1</col> x <col=ff0000>Spicy maggots</col>.");
+      player.sendMessage("You add a light dusting of spices to the maggots.");
       return;
     }
-    if (isItemPair(event, ItemIdentifiers.BREAD, ItemIdentifiers.BUCKET_OF_WATER)) {
+    // Knife on an orange is Gnome.Cooking's make-x ("How would you like to cut the orange?"), as live.
+    const water = [ItemIdentifiers.BUCKET_OF_WATER, ItemIdentifiers.JUG_OF_WATER].find((id) => isItemPair(event, ItemIdentifiers.BREAD, id));
+    if (water) {
       event.handled = true;
-      player.getInventory().deleteNumber(ItemIdentifiers.BREAD, 1);
-      player.getInventory().deleteNumber(ItemIdentifiers.BUCKET_OF_WATER, 1);
-      addItem(player, ItemIdentifiers.SOGGY_BREAD);
-      addItem(player, ItemIdentifiers.BUCKET);
+      const waterSlot = slotOf(water);
+      if (!replace(slotOf(ItemIdentifiers.BREAD), ItemIdentifiers.SOGGY_BREAD)) return;
+      replace(waterSlot, water === ItemIdentifiers.JUG_OF_WATER ? ItemIdentifiers.JUG : ItemIdentifiers.BUCKET);
+      inventory.refreshItems();
+      player.sendMessage("You soak the nice crispy bread until it becomes slimy to the touch.");
       return;
     }
     if ([event.usedItemId, event.usedWithItemId, event.itemId].includes(ItemIdentifiers.CHARCOAL)
@@ -3934,6 +3977,8 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   api.onNpcInteraction(handleArisInteraction);
   api.onNpcInteraction("Murphy", { "Talk-to": handleMurphy });
   api.onNpcInteraction("Goblin Cook", { "Talk-to": handleGoblinCook });
+  for (const name of ["General Wartface", "General Bentnoze", "Goblin"]) api.onNpcInteraction(name, { "Talk-to": handleGoblinVillageTalk });
+  api.onCustomEvent("npc-dialogue:choice", handleGeneralsLifeChoice);
   api.onObjectInteraction("Ladder", { "Climb-down": handleGoblinLadder, "Climb-up": handleGoblinLadder });
   api.onNpcInteraction("Old dwarf", { "Talk-to": handleDwarfNpc });
   api.onNpcInteraction(handleDwarfNpc);

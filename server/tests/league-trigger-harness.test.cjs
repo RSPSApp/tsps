@@ -38,7 +38,7 @@ function item(name) {
     for (let id = 0; id < count; id++) {
       const definition = core.CacheDefinitions.getItem(id);
       const key = definition?.name?.toLowerCase();
-      if (key && key !== "null" && !itemIds.has(key) && !(definition.notedTemplate >= 0 || definition.certtemplate >= 0)) itemIds.set(key, id);
+      if (key && key !== "null" && !itemIds.has(key) && !(definition.noteTemplate >= 0 || definition.placeholderTemplate >= 0)) itemIds.set(key, id);
     }
   }
   const id = itemIds.get(name.toLowerCase());
@@ -98,7 +98,7 @@ function itemNamed(name) {
   }
   return item(name);
 }
-const LEAGUES = [{ type: 6, name: "Demonic Pacts" }, { type: 4, name: "Trailblazer Reloaded" }, { type: 5, name: "Raging Echoes" }];
+const LEAGUES = [{ type: 6, name: "Demonic Pacts" }, { type: 2, name: "Trailblazer 2020" }, { type: 4, name: "Trailblazer Reloaded" }, { type: 5, name: "Raging Echoes" }];
 /** A league's catalog tasks with the trigger the league really uses (the overlay replaces a derived one). */
 const tasksOf = (type) => {
   const overlay = require("../plugins/modes/data/league-task-triggers.json")[String(type)];
@@ -309,9 +309,9 @@ DRIVERS["collection-log"] = {
 /** `league type/task id`: tasks of a driven kind the harness cannot drive, with why. Any other undrivable one fails. */
 const UNDRIVABLE = new Map([
   // Counted through `magic:lunar-cast`, for which the harness has no driver.
-  ...[4, 5, 6].map((type) => [`${type}/cast-spellbook-swap`, "no spell object: counted through magic:lunar-cast"]),
+  ...[2, 4, 5, 6].map((type) => [`${type}/cast-spellbook-swap`, "no spell object: counted through magic:lunar-cast"]),
   // The catalog gives "Gain N unique items" the distinct-slot trigger of "Fill N slots"; the Beginner category holds 16 items.
-  ...[4, 5].map((type) => [`${type}/gain-35-unique-items-from-beginner-clues`, "wants 35 slots, the Beginner Treasure Trails category holds 16 (the trigger belongs in generate-league-tasks.ts)"]),
+  ...[2, 4, 5].map((type) => [`${type}/gain-35-unique-items-from-beginner-clues`, "wants 35 slots, the Beginner Treasure Trails category holds 16 (the trigger belongs in generate-league-tasks.ts)"]),
 ]);
 /**
  * `league type/task id:item name` for the eat and drink tasks the real click does not complete: no handler reports
@@ -362,6 +362,7 @@ for (const league of LEAGUES) for (const [kind, driver] of Object.entries(DRIVER
         }
       }
     }
+    t.diagnostic(`${league.name} ${kind}: ${driven} names driven over ${tasks.filter((task) => task.trigger?.kind === kind).length} tasks of the kind`);
     for (const key of UNDRIVABLE.keys()) if (key.startsWith(`${league.type}/`) && !undrivable.has(key) && tasks.some((task) => `${league.type}/${task.id}` === key && task.trigger?.kind === kind)) failures.push(`${key}: in UNDRIVABLE but now drivable`);
     for (const key of CLICK_GAPS) if (kind in { eat: 1, drink: 1 } && key.startsWith(`${league.type}/`) && tasks.some((task) => key.startsWith(`${league.type}/${task.id}:`) && task.trigger?.kind === kind) && !gapped.has(key)) failures.push(`${key}: in CLICK_GAPS but no longer driven`);
     assert.ok(driven > 0, `no ${kind} task driven`);
@@ -464,6 +465,26 @@ const NEEDS_FALLBACK = new Set([
   "5/equip-a-dragon-chainbody-in-the-kharidian-desert:Dragon chainbody",
   "5/equip-a-neitiznot-faceguard:Neitiznot faceguard",
   "5/equip-a-crystal-tool:Crystal harpoon",
+  "2/equip-a-marksman-chompy-hat:2983",
+  "2/equip-a-dragon-scimitar:Dragon scimitar",
+  "2/equip-a-spottier-cape:Spottier cape",
+  "2/equip-an-ogre-forester-chompy-hat:2986",
+  "2/equip-a-helm-of-neitiznot:Helm of Neitiznot",
+  "2/equip-a-dragon-weapon:Dragon mace",
+  "2/equip-a-dragon-weapon:Dragon scimitar",
+  "2/equip-a-dragon-weapon:Dragon scimitar (or)",
+  "2/equip-a-dragon-weapon:Dragon battleaxe",
+  "2/equip-a-dragon-weapon:Dragon halberd",
+  "2/equip-an-ornament-kit-item:Dragon scimitar (or)",
+  "2/equip-an-ornament-kit-item:Heavy ballista (or)",
+  "2/equip-an-ogre-expert-chompy-hat:2990",
+  "2/equip-a-crystal-bow:Crystal bow",
+  "2/equip-a-crystal-shield:Crystal shield",
+  "2/equip-a-dragon-archer-chompy-hat:2993",
+  "2/equip-a-heavy-ballista:Heavy ballista",
+  "2/equip-a-dragon-chainbody-in-the-kharidian-desert:Dragon chainbody",
+  "2/equip-a-neitiznot-faceguard:Neitiznot faceguard",
+  "2/equip-an-expert-dragon-archer-chompy-hat:2995",
 ]);
 
 for (const league of LEAGUES) test(`harness: every plain equip task of ${league.name} completes when each of its items is worn by the real wear click`, async (t) => {

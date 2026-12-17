@@ -160,8 +160,9 @@ function character(name, profile, picks = {}, leagueType = DP) {
   player.setProfile(profile);
   player.setLocation(new Location(3200, 3200, 0));
   player.setRegistered(true);
-  const sent = { messages: [], configs: new Map(), varbits: new Map(), scripts: [], interfaces: [], flags: [], sounds: [] };
+  const sent = { messages: [], typed: [], configs: new Map(), varbits: new Map(), scripts: [], interfaces: [], flags: [], sounds: [] };
   const record = {
+    sendTypedMessage: (type, text) => sent.typed.push({ type, text }),
     sendSoundEffect: (id, loops, delay) => sent.sounds.push({ id, delay }),
     sendConfig: (id, value) => sent.configs.set(id, value),
     sendVarbit: (id, value) => sent.varbits.set(id, value),
@@ -345,8 +346,15 @@ test("Endless Harvest (Demonic Pacts): doubled with XP, banked while the toggle 
   const request = gather(who.relic, I.IRON_ORE, 1, Skill.MINING, 35);
   assert.equal(request.stored, 1);
   assert.equal(banked(who.relic, I.IRON_ORE), 2);
+  // 234/03285 (Grid Master) and a Demonic Pacts video: one spam line a banked gather, with the bank's total.
+  assert.deepEqual(who.relic.sent.typed, [{ type: core.ChatType.SPAM, text: "You bank the Iron ore you would have gained, giving you a total of 2." }]);
+  who.relic.getBank(core.Bank.getTabForItem(who.relic, I.IRON_ORE)).adds(I.IRON_ORE, 2086);
+  gather(who.relic, I.IRON_ORE, 1, Skill.MINING, 35);
+  assert.equal(who.relic.sent.typed.at(-1).text, "You bank the Iron ore you would have gained, giving you a total of 2,090.", "234/03285's thousands comma");
   toggle(who.relic, "league_relic_endless_harvest_toggle_bank");
+  const typedBefore = who.relic.sent.typed.length;
   const unbanked = gather(who.relic, I.IRON_ORE, 1, Skill.MINING, 35);
+  assert.equal(who.relic.sent.typed.length, typedBefore, "not banked: no line");
   assert.equal(unbanked.stored, 0, "the skill hands the ore over");
   assert.equal(who.relic.getInventory().getAmount(I.IRON_ORE), 1, "the extra to the inventory");
   assert.equal(emit("woodcutting:deplete-tree", { player: who.relic, handled: false }).handled, true);
@@ -463,6 +471,7 @@ test("Hotfoot: the worn boots cook fish and smelt ore (banked by Endless Harvest
   both.getEquipment().set(core.Equipment.FEET_SLOT, new core.Item(I.SEARING_BOOTS, 1));
   assert.equal(gather(both, I.IRON_ORE, 1, Skill.MINING, 35).stored, 1);
   assert.equal(banked(both, I.STEEL_BAR), 2, "Endless Harvest banks two steel bars");
+  assert.deepEqual(both.sent.typed.map(({ text }) => text), ["You bank the Steel bar you would have gained, giving you a total of 2."], "the processed item's name");
   const bare = character("bare", "league", HOTFOOT);
   assert.equal(gather(bare, I.RAW_SHRIMPS, 1, Skill.FISHING, 10).stored, 0, "no boots, no cooking");
   for (const player of others(who)) {
@@ -562,6 +571,11 @@ test("Woodsman: Fletching at once (ammunition 10), logs burnt while toggled, Hun
   assert.equal(xp(both, Skill.FIREMAKING), 2 * oneLog, "two logs' Firemaking XP");
   assert.equal(xp(both, Skill.WOODCUTTING), 25, "the extra log's Woodcutting XP (the first is the skill's own)");
   assert.deepEqual(burnt, [2], "two lit logs for the tasks");
+  assert.deepEqual(both.sent.typed, [], "burnt logs are not banked: no banked line (a Demonic Pacts video)");
+  toggle(both, "league_relic_woodsman_toggle_burn");
+  const kept = gather(both, I.LOGS, 1, Skill.WOODCUTTING, 25);
+  assert.deepEqual([kept.consumed, banked(both, I.LOGS)], [undefined, 2], "burning off: Endless Harvest banks the logs");
+  assert.deepEqual(both.sent.typed.map(({ text }) => text), ["You bank the Logs you would have gained, giving you a total of 2."], "and says so");
   assert.equal(emit("storage:room", { player: who.relic, itemId: I.LOGS, skill: Skill.WOODCUTTING, room: false }).room, true);
   toggle(who.relic, "league_relic_woodsman_toggle_burn");
   assert.equal(gather(who.relic, I.LOGS, 1, Skill.WOODCUTTING, 25).stored, 0, "toggled off: kept");

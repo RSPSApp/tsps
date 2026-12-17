@@ -7,16 +7,15 @@ Server.installProductionPathResolver();
 const { CachePipeline } = require('../dist/game/cache/CachePipeline');
 const { PluginManager } = require('../dist/plugins/PluginManager');
 const { Player } = require('../dist/game/entity/impl/player/Player');
-const Plinths = require('../plugins/items/elementaltomes/Plinths.ElementalTomes');
+const plugin = require('../plugins/items/ElementalTomes.plugin');
 const core = PluginManager.getCoreApi();
 const { Location, Skill, ItemIdentifiers: I } = core;
 
 before(async () => {
   await CachePipeline.initialize(path.resolve(__dirname, '..'));
   require('../plugins/items/ItemDefinitionLoader.plugin').register({ log() {}, onPlayerLogin() {}, registerContentEndpoint() {} });
-  const api = PluginManager.createApi('ElementalPlinthsTest');
-  Plinths.initialize(api);
-  Plinths.attach(api);
+  core.RegionManager.init();
+  plugin.register(PluginManager.createApi('ElementalPlinthsTest'));
 });
 
 function player(t, { pages = 0, runecraft = 50 } = {}) {
@@ -67,6 +66,7 @@ test('several pages ask how many first, then convert that many on each plinth', 
 test('asking for more than are held converts what is held; 0 converts nothing', (t) => {
   const { p } = player(t, { pages: 3 });
   click(p, 55990);
+  assert.equal(p.getEnteredAmountAction().acceptsZero, true, 'the client\'s 0 reaches the prompt');
   p.getEnteredAmountAction().execute(0);
   assert.equal(p.getInventory().getAmount(I.DESICCATED_PAGE), 3);
   click(p, 55990);
@@ -84,4 +84,39 @@ test('no pages shows the item box; under 50 Runecraft (boosts do not count) refu
   assert.deepEqual(low.prompts, []);
   assert.equal(low.p.getInventory().getAmount(I.DESICCATED_PAGE), 4);
   assert.match(low.messages[0], /Runecraft level of at least 50/);
+});
+
+test('a page stack that cannot take them all is refused before anything is taken', (t) => {
+  const { p, messages } = player(t, { pages: 5 });
+  p.getInventory().adds(I.BURNT_PAGE, 2147483645);
+  const before = xp(p);
+  click(p, 55990);
+  p.getEnteredAmountAction().execute(5);
+  assert.equal(p.getInventory().getAmount(I.DESICCATED_PAGE), 5);
+  assert.equal(p.getInventory().getAmount(I.BURNT_PAGE), 2147483645);
+  assert.equal(xp(p), before);
+  assert.deepEqual(messages, ["You don't have enough inventory space."]);
+});
+
+test('a part-used stack with no page stack needs a free slot; all of it frees its own', (t) => {
+  const { p, messages } = player(t, { pages: 4 });
+  p.getInventory().adds(I.LOGS, p.getInventory().getFreeSlots());
+  assert.equal(p.getInventory().getFreeSlots(), 0);
+  click(p, 55990);
+  p.getEnteredAmountAction().execute(2);
+  assert.equal(p.getInventory().getAmount(I.BURNT_PAGE), 0, 'no slot for a new stack');
+  assert.deepEqual(messages, ["You don't have enough inventory space."]);
+  click(p, 55990);
+  p.getEnteredAmountAction().execute(4);
+  assert.equal(p.getInventory().getAmount(I.BURNT_PAGE), 4, 'the desiccated stack\'s slot takes them');
+});
+
+test('a desiccated page used on a plinth does what Reinvigorate does', (t) => {
+  const { p, messages } = player(t, { pages: 1 });
+  const object = new core.GameObject(55991, new Location(1517, 3189, 0), 10, 0, null);
+  const slot = p.getInventory().getSlotForItemId(I.DESICCATED_PAGE);
+  assert.equal(PluginManager.emitItemOnObject({ player: p, object, objectId: 55991, item: p.getInventory().getItems()[slot],
+    itemId: I.DESICCATED_PAGE, itemSlot: slot, interfaceType: 0, location: { x: 1517, y: 3189, z: 0 }, handled: false }), true);
+  assert.equal(p.getInventory().getAmount(I.SOILED_PAGE), 1);
+  assert.deepEqual(messages, ['You reinvigorate 1 Desiccated page into a Soiled page.']);
 });

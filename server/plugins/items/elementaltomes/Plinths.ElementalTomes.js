@@ -16,18 +16,15 @@ const { actionExperience } = require("../../skills/SkillActions");
 
 const LEVEL = 50;
 const XP = 50;
+/** Each plinth by its loc's cache name (55990, 55992, 55991), each with one op, Reinvigorate. */
 const PLINTHS = [
-  { loc: 55990, page: "BURNT_PAGE", name: "Burnt" },
-  { loc: 55992, page: "SOAKED_PAGE", name: "Soaked" },
-  { loc: 55991, page: "SOILED_PAGE", name: "Soiled" },
+  { locName: "Book of Eternal Flame", page: "BURNT_PAGE", name: "Burnt" },
+  { locName: "Book of Storms", page: "SOAKED_PAGE", name: "Soaked" },
+  { locName: "Book of Earthen Might", page: "SOILED_PAGE", name: "Soiled" },
 ];
 
 let api;
 let core;
-
-function plinthOf(locId) {
-  return PLINTHS.find((plinth) => plinth.loc === locId) ?? null;
-}
 
 function held(player) {
   return player.getInventory().getAmount(core.ItemIdentifiers.DESICCATED_PAGE);
@@ -44,8 +41,11 @@ function convert(player, plinth, wanted) {
   if (!(amount > 0)) return;
   const inventory = player.getInventory();
   const page = new core.Item(core.ItemIdentifiers[plinth.page], amount);
-  // The pages stack, so only a part-used desiccated stack with no page stack yet needs a free slot.
-  if (inventory.getAddableAmount(page) < amount && amount < held(player)) {
+  // The pages stack: an existing page stack must take them all, and a new one needs a slot (the
+  // desiccated stack's own, when all of it goes). Refused before anything is taken.
+  const stack = inventory.getAmount(page.getId());
+  const fits = stack > 0 ? inventory.getAddableAmount(page) >= amount : amount === held(player) || inventory.getFreeSlots() > 0;
+  if (!fits) {
     player.sendMessage("You don't have enough inventory space.");
     return;
   }
@@ -77,15 +77,6 @@ function reinvigorate(player, plinth) {
   return true;
 }
 
-function onPlinth({ player, object }) {
-  const plinth = plinthOf(object?.getId?.());
-  return plinth ? reinvigorate(player, plinth) : false;
-}
-
-function pageOnPlinth(event) {
-  const plinth = plinthOf(event.object?.getId?.() ?? event.objectId);
-  return plinth ? reinvigorate(event.player, plinth) : false;
-}
 
 function initialize(pluginApi) {
   api = pluginApi;
@@ -93,9 +84,9 @@ function initialize(pluginApi) {
 }
 
 function attach(pluginApi) {
-  pluginApi.onObjectClick(PLINTHS.map((plinth) => plinth.loc), 1, onPlinth);
-  for (const name of ["Book of Eternal Flame", "Book of Storms", "Book of Earthen Might"]) {
-    pluginApi.onItemOnObject("Desiccated page", name, pageOnPlinth, { noted: false });
+  for (const plinth of PLINTHS) {
+    pluginApi.onObjectInteraction(plinth.locName, { Reinvigorate: ({ player }) => reinvigorate(player, plinth) });
+    pluginApi.onItemOnObject("Desiccated page", plinth.locName, ({ player }) => reinvigorate(player, plinth), { noted: false });
   }
 }
 

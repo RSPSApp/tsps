@@ -26587,14 +26587,16 @@
             "server/plugins/areas/warriors-guild/Tokens.WarriorsGuild.js",
             "docs/warriors-guild.md",
             "server/plugins/npcs/NpcDrops.plugin.js",
-            "server/plugins/items/skillcapes/Sellers.SkillCapes.js"
+            "server/plugins/items/skillcapes/Sellers.SkillCapes.js",
+            "server/tests/warriors-guild-live-parity.test.cjs"
           ],
           "devNotes": [
             "Landed in PR #186: base-level entry, persisted token ledger, all five activities, armour recovery, catapult interface, shot put, keg balancing, staff claims, cyclops token drains, cape waiver, ordered bronze-to-rune defenders and rune-unlocked dragon-defender basement.",
             "Remaining parity: Combat Achievement token multipliers, low-HP animated armour fleeing, and the Ref stray-shot reaction. Keg reward/fall formulas and some messages/timings use the documented RSPS reference rather than verified OSRS captures (docs/warriors-guild.md).",
             "Main sync 9949ef068: PR #599 moves the Attack/Strength cape sales into the shared skillcape sellers (items/skillcapes/Sellers.SkillCapes.js).",
             "Main 3e9ee2d67 (11 November 2026) changes touching recorded implementation: #4265 Skillcapes: Master Crafter sells the cape and hood. #3424 Warriors' Guild: armour abandoned while dying isn't also kept by Shanomi. #3265 Apply Combat Achievement bonuses to Warriors' Guild tokens. 6 merged PRs changed recorded implementation files for this entry.",
-            "2026-11-24, main 74609edfe: A helmet worn during the keg pick-up is no longer overwritten (https://github.com/RSPSApp/tsps/pull/4787) and a player teleported into a cyclops room is put on its token clock (https://github.com/RSPSApp/tsps/pull/4880). The activity and token tasks remain in-progress per their earlier notes (low-HP animated armour fleeing, the Ref's stray-shot reaction, unverified keg formulas). Existing task statuses are unchanged."
+            "2026-11-24, main 74609edfe: A helmet worn during the keg pick-up is no longer overwritten (https://github.com/RSPSApp/tsps/pull/4787) and a player teleported into a cyclops room is put on its token clock (https://github.com/RSPSApp/tsps/pull/4880). The activity and token tasks remain in-progress per their earlier notes (low-HP animated armour fleeing, the Ref's stray-shot reaction, unverified keg formulas). Existing task statuses are unchanged.",
+            "2026-12-16, main 6cebc4bb8f, branch fix/warriors-guild-parity: Summoning animated armour now plays out as live's, from rsprox recording 3276 (rev 234, four mithril summons). The message box comes in two steps without a continue option, with sounds 2234, 1909 and 1904. The player slides 1-3 tiles back at random, walking backwards (seq 820), and the animator itself animates (seq 4161) on tick 2; the review of the PR checked both against 247 rev 242/243 summons. The armour rises on the animator on tick 3, steps off saying \"I'm ALIVE!\" on tick 4 and attacks on tick 5, the player held until then. Animated armour never retreats: live stopped its retreat on 24 August 2017 (Update:Remember username, tooltips, and Wilderness Wars!, Wiki rev 11842814), and in the recording's four fights it fought on until it died. So the activity task's fleeing step is corrected, not built. A failed shot put now either drops on the thrower's toe or hits the lane's Ref, who calls out overhead (Warriors' Guild rev 15435047, Transcript:Ref rev 15242058). The even split and the shot's flight to the Ref have no source. Verified by server/tests/warriors-guild-live-parity.test.cjs and the existing guild tests, and in game through the agent MCP: two mithril summons matched the recording tick for tick, the armour at 1 Hitpoint kept fighting and followed its owner, and three failed throws went toe, Ref, toe. Keg balancing has no recording and no Wiki numbers; docs/warriors-guild.md lists where the Wiki's description differs. The activity and token tasks stay in-progress until a capture verifies the keg rewards, energy and falls."
           ],
           "taskDetails": [
             {
@@ -26620,7 +26622,7 @@
                 "Model each activity as a session: animation room spawns animated armour from the deposited set; dummy room scores matching styles; catapult room blocks the fired shot; shot put checks Strength/energy; keg balancing stacks kegs until run energy fails.",
                 "End each session on completion/failure (armour despawn after five minutes, wrong dummy, blocked shot, dropped kegs) and return any deposited equipment.",
                 "Reset timers/state so repeated activities do not inherit progress.",
-                "Add low-hitpoint animated-armour fleeing and the Ref stray-shot reaction; verify keg timing/fall behaviour from a live capture."
+                "Keep animated armour fighting to the end (live stopped its low-hitpoint retreat on 24 August 2017: Update:Remember username, tooltips, and Wilderness Wars!, Wiki rev 11842814), add the Ref stray-shot reaction, and verify keg timing/fall behaviour from a live capture."
               ],
               "acceptanceCriteria": [
                 "Each activity completes or fails exactly once and returns equipment.",

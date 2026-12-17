@@ -2,10 +2,10 @@
 quest: Recipe for Disaster
 key: recipe_for_disaster
 status: in-progress
-tested: 2026-12-16
+tested: 2026-12-17
 tester: agent
 model: claude-opus-5-5
-commit: a1a4bb1ea0
+commit: 1edbbd6c25
 cache: osrs-241_2026-10-20
 start: fresh
 travel: travel_to
@@ -21,6 +21,7 @@ The opening (Another Cook's Quest, the feast and the frozen room) was played on 
 - **open** Transcript (osrsreboxed-db) differences from the capture: the Cook's "Angry! It makes me angry!" answer ends the chat (its `continue` jump has no body); the ingredient line loses its line breaks; the Cook's greeting and the end of his first-time time-bubble talk differ; Aris's "Who are you?" is missing live's extra lines.
 - **fixed** The frozen-room Aris is live's multinpc 4847, showing Aris 11890 on varbit 1850 (it was the plain 11891).
 - **open** The frozen room keeps its 24-tile offset from live's.
+- **fixed** After a Pirate Pete inspect, the Cook's first talk after the feast skipped his first-time time-bubble lines and went straight to the recap menu (his talk came from the pirate page's copy, which has none). Live plays them (RFD-Start ticks 1006, 1242, 1256); the pirate page's copy now serves only later talks.
 
 - **fixed** Sir Amik Varze's Wise Old Man briefing is accepted only after the canonical Strange beasts → The Evil Chicken lair warning. The unrelated generic-jobs option does not grant this quest milestone; cancellation leaves it available. Verified through imported transcript tests; no new whole-quest completion claim. [Wiki transcript](https://oldschool.runescape.wiki/w/Transcript:Recipe_for_Disaster/Freeing_Sir_Amik_Varze?oldid=15320992).
 
@@ -29,6 +30,13 @@ The opening (Another Cook's Quest, the feast and the frozen room) was played on 
 - **open** Parked for a rescue-wire source correction; later loaded hash differs from the reviewed one.
 
 ## Runs
+
+### 2026-12-17 · agent · claude-opus-5-5
+
+- **Start:** after merging main (dd89a34705). Fresh accounts: one with stage 1 and the four ingredients, placed at the Cook; others at stage 4 with the feast seen, for the Cook's talk.
+- **Route:** hand-in, the feast, frozen Aris Talk-to, Inspect Pirate Pete (Cooking 40 as setup), the Cook twice.
+- **Result:** the feast ran 344 ticks with Continue ignored and landed on 1866,5348; frozen Aris is 4847 showing 11890; the Pirate Pete inspect played. Before the fix, the Cook's first talk after that inspect skipped his first-time lines; after it (1edbbd6c25) they play and set the time-bubble flag, and the next talk opens the recap menu.
+- **Not checked:** the dwarf inspect (no Fishing Contest on these accounts); rescues and finale.
 
 ### 2026-12-16 · agent · claude-opus-5-5
 

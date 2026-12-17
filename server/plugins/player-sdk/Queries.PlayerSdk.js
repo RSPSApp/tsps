@@ -220,6 +220,40 @@ function generalStoreKeepers() {
 // Every shop a keeper opens (shops.json, the game's own shop list): its name, currency and stock. Shop name (lower case) by keeper id.
 let shopList = null;
 let shopNamesByKeeper = null;
+// The wiki's drop tables (npc-drops.json, with the shared tables in npc-drop-subtables.json), read once: per NPC id the items it
+// can drop with the chance per kill as the wiki gives it (a shared table's item: the table's chance times the item's share; extra rolls
+// and combat-level splits are not counted, so the chance is a floor). Static wiki knowledge, as `shops`, not the server's loot rolls.
+let dropList = null;
+function dropCatalogue() {
+  if (!dropList) {
+    const read = (file) => JSON.parse(require("node:fs").readFileSync(path.join(DEFINITIONS, file), "utf8"));
+    const dump = read("npc-drops.json"), shared = read("npc-drop-subtables.json");
+    const share = (raw) => { const m = /^\s*(\d+(?:\.\d+)?)\s*\/\s*(\d+(?:\.\d+)?)\s*$/.exec(String(raw ?? "")); return m ? Number(m[1]) / Number(m[2]) : null; };
+    const itemsOf = (entries, chance, into, seen) => {
+      for (const entry of entries ?? []) {
+        if (entry.nothing) continue;
+        const own = typeof entry.rarity === "number" ? entry.rarity : share(entry.rarity_raw);
+        if (entry.shared_table) {
+          const table = shared[entry.shared_table];
+          if (table && !seen.has(entry.shared_table)) itemsOf(table.entries, chance * (own ?? 1), into, new Set([...seen, entry.shared_table]));
+          continue;
+        }
+        if (entry.item_id == null) continue;
+        const p = own == null ? null : chance * own, was = into.get(entry.item_id);
+        into.set(entry.item_id, { id: entry.item_id, name: entry.name ?? null, rarity: p == null ? was?.rarity ?? null : (was?.rarity ?? 0) + p });
+      }
+      return into;
+    };
+    dropList = new Map();
+    for (const npc of Object.values(dump.npcs ?? {})) {
+      const items = new Map();
+      for (const key of npc.tables ?? []) itemsOf(dump.tables?.[key]?.entries, 1, items, new Set());
+      if (items.size) dropList.set(npc.npc_id, { id: npc.npc_id, name: npc.name, items: [...items.values()] });
+    }
+  }
+  return dropList;
+}
+
 function shopCatalogue() {
   if (!shopList) {
     const raw = JSON.parse(require("node:fs").readFileSync(path.join(DEFINITIONS, "shops.json"), "utf8"));
@@ -1848,6 +1882,27 @@ class ClientQueries {
       });
     }
     return out;
+  }
+
+  /**
+   * What monsters drop, as the wiki lists it (static: npc-drops.json and its shared tables). `query.npc` (an NPC id or name): that NPC's
+   * drops, `[{ id, name, rarity }]`, likeliest first. `query.item` (an item id or name): who drops it, `[{ npc: { id, name }, rarity }]`,
+   * likeliest first. `rarity` is the chance per kill (null when the wiki gives none); a shared table's extra rolls are not counted.
+   */
+  drops(query = {}) {
+    const byName = (value) => (typeof value === "number" ? (x) => x.id === value : (x) => String(x.name ?? "").toLowerCase() === String(value).toLowerCase());
+    const likeliest = (a, b) => (b.rarity ?? -1) - (a.rarity ?? -1);
+    if (query.npc !== undefined) {
+      const npc = [...dropCatalogue().values()].find(byName(query.npc));
+      return npc ? npc.items.map((item) => ({ ...item })).sort(likeliest) : [];
+    }
+    if (query.item === undefined) return [];
+    const isItem = byName(query.item), out = [];
+    for (const npc of dropCatalogue().values()) {
+      const item = npc.items.find(isItem);
+      if (item) out.push({ npc: { id: npc.id, name: npc.name }, rarity: item.rarity });
+    }
+    return out.sort(likeliest);
   }
 
   /** A smelting recipe by bar name ("bronze_bar", "Iron bar") or bar id: `{ barId, name, ingredients: [[itemId, amount]] }`, or null. */

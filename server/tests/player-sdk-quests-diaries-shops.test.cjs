@@ -1,7 +1,7 @@
 "use strict";
 // sdk.queries.questStates / questPoints / diaryStates: the quest list and the diary tab as the client was sent them (the
 // quests' vars, quest points varp 101, the diary tier varbits), against the cache's quest rows and the diary data.
-// sdk.read.shops and npcClusters("shops"): the game's own shop list, and where its keepers stand.
+// sdk.read.shops and npcClusters("shops"): the game's own shop list, and where its keepers stand. sdk.read.drops: the wiki's drop tables.
 const assert = require("node:assert/strict");
 const { test } = require("node:test");
 const { scenario } = require("./helpers/scenario.cjs");
@@ -74,4 +74,26 @@ test("shops: what a shop stocks and who keeps it; npcClusters('shops') finds the
   assert.ok(result.bronzeAxe.includes("Bob's Brilliant Axes."));
   assert.equal(result.byId, result.bronzeAxe.length, "by id or by name, the same shops");
   assert.ok(result.keeper && Math.abs(result.keeper.x - 3230) <= 2 && Math.abs(result.keeper.y - 3203) <= 2, JSON.stringify(result.keeper));
+});
+
+test("drops: what a monster drops and who drops an item, as the wiki lists them (shared tables counted)", async (t) => {
+  const bot = await scenario(t, { at: [3222, 3218, 0] });
+  const { result } = await bot.run(async (sdk) => ({
+    druid: sdk.read.drops({ npc: "Chaos druid" }),
+    byId: sdk.read.drops({ npc: 520 }).length,
+    guam: sdk.read.drops({ item: "Grimy guam leaf" }).slice(0, 50),
+    guamCount: sdk.read.drops({ item: "Grimy guam leaf" }).length,
+    guamById: sdk.read.drops({ item: 199 }).length,
+    druidDropsGuam: sdk.read.drops({ item: "Grimy guam leaf" }).some((row) => row.npc.name === "Chaos druid"),
+    nobody: sdk.read.drops({ item: "No such item" }),
+    none: sdk.read.drops(),
+  }), { maxTicks: 5 });
+  // The chaos druid's herb table (46/128) times guam's share of it (32/128).
+  const guam = result.druid.find((item) => item.name === "Grimy guam leaf");
+  assert.ok(guam && Math.abs(guam.rarity - (46 / 128) * (32 / 128)) < 1e-9, JSON.stringify(guam));
+  assert.equal(result.byId, result.druid.length, "by id or by name, the same NPC");
+  assert.ok(result.druidDropsGuam, "the druid drops guam");
+  assert.ok(result.guam.every((row, i, all) => i === 0 || (all[i - 1].rarity ?? -1) >= (row.rarity ?? -1)), "likeliest first");
+  assert.equal(result.guamById, result.guamCount, "by id or by name, the same sources");
+  assert.deepEqual([result.nobody, result.none], [[], []]);
 });

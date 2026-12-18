@@ -762,25 +762,37 @@ function createObjectIndex(api, options = {}) {
     const z = loc.getZ();
     const regionX = loc.getX() >> 6;
     const regionY = loc.getY() >> 6;
+    // The regions round the player first (cheap); with none there, every indexed region, so a far object is still found (from
+    // Lumbridge, the Gnome Stronghold course's log balance is 12 regions away). `options.anywhere === false` keeps to the radius.
+    const near = [];
+    for (let rx = regionX - radius; rx <= regionX + radius; rx += 1) {
+      for (let ry = regionY - radius; ry <= regionY + radius; ry += 1) near.push((rx << 8) + ry);
+    }
+    return nearestIn(near, objectIds, loc, z, options)
+      ?? (options.anywhere === false ? null : nearestIn(objectsByRegion.keys(), objectIds, loc, z, options));
+  }
+
+  /** The nearest entry of these ids on floor `z` in these regions that `options.accept` allows: `{ x, y, z }` or null. */
+  function nearestIn(regionIds, objectIds, loc, z, options) {
     let best = null;
     let bestDistSq = Infinity;
-    for (let rx = regionX - radius; rx <= regionX + radius; rx += 1) {
-      for (let ry = regionY - radius; ry <= regionY + radius; ry += 1) {
-        const byId = objectsByRegion.get((rx << 8) + ry);
-        if (!byId) {
-          continue;
-        }
-        for (const objectId of objectIds) {
-          for (const entry of byId.get(objectId) ?? []) {
-            const x = rx * 64 + entry.lx;
-            const y = ry * 64 + entry.ly;
-            const distSq = (x - loc.getX()) ** 2 + (y - loc.getY()) ** 2;
-            if (entry.z !== z || distSq >= bestDistSq || options.accept?.(objectId, x, y, z) === false) {
-              continue;
-            }
-            best = { x, y, z };
-            bestDistSq = distSq;
+    for (const regionId of regionIds) {
+      const byId = objectsByRegion.get(regionId);
+      if (!byId) {
+        continue;
+      }
+      const rx = regionId >> 8;
+      const ry = regionId & 0xff;
+      for (const objectId of objectIds) {
+        for (const entry of byId.get(objectId) ?? []) {
+          const x = rx * 64 + entry.lx;
+          const y = ry * 64 + entry.ly;
+          const distSq = (x - loc.getX()) ** 2 + (y - loc.getY()) ** 2;
+          if (entry.z !== z || distSq >= bestDistSq || options.accept?.(objectId, x, y, z) === false) {
+            continue;
           }
+          best = { x, y, z };
+          bestDistSq = distSq;
         }
       }
     }

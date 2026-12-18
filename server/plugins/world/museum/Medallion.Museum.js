@@ -7,11 +7,12 @@
  *
  * The option's four transcript conditions, in order (the first true one plays):
  * - the digsite pendant isn't discovered (the museum's check: The Dig Site done and a clean necklace shown);
- * - the required items aren't carried (the pendant, the runes, or no ruby at all while some are owed);
+ * - the required items aren't carried: no ruby while some are owed, or, with the rubies owed carried, no
+ *   pendant or runes (Wiki, Curator's medallion: rubies are deposited piecemeal, the rest comes with the last);
  * - not all the rubies owed are carried: he takes part payment, kept until the medallion ("no refunds");
  * - otherwise the exchange.
  * Ours: the rubies owed are 250 less the part payments; "[X]" in both lines is that count, before and after
- * the payment. Only cut, unnoted rubies count, as in the player's own inventory.
+ * the payment. Cut rubies count noted or not (the Wiki), unnoted ones taken first.
  */
 const PAGE = "Curator Haig Halen";
 const PAID_ATTRIBUTE = "museum:medallion-rubies";
@@ -46,6 +47,7 @@ function resolveIds(core) {
     curator: gameval((value) => defs.getNpcId(value), "npc", "curator"),
     medallion: items.CURATORS_MEDALLION,
     ruby: items.RUBY,
+    notedRuby: items.RUBY_2,
     cosmic: items.COSMIC_RUNE,
     fire: items.FIRE_RUNE,
     // Lowest charge first: the exchange takes the pendant with the fewest teleports left.
@@ -73,15 +75,30 @@ function hasOtherItems(player) {
     && inventory.getAmount(ids.cosmic) >= COSMIC_RUNES && inventory.getAmount(ids.fire) >= FIRE_RUNES;
 }
 
+/** Wiki (Curator's medallion): "Curator Haig Halen accepts noted rubies". */
 function rubiesCarried(player) {
-  return player.getInventory().getAmount(ids.ruby);
+  const inventory = player.getInventory();
+  return inventory.getAmount(ids.ruby) + inventory.getAmount(ids.notedRuby);
+}
+
+/** Takes `amount` rubies, the unnoted ones first. */
+function takeRubies(player, amount) {
+  const inventory = player.getInventory();
+  const loose = Math.min(amount, inventory.getAmount(ids.ruby));
+  if (loose > 0) inventory.delete(ids.ruby, loose);
+  if (amount > loose) inventory.delete(ids.notedRuby, amount - loose);
 }
 
 function answerCondition({ player, npcId, text }) {
   if (npcId !== ids.curator) return null;
   switch (text) {
     case CONDITION.UNDISCOVERED: return !pendantDiscovered(player);
-    case CONDITION.MISSING_ITEMS: return !hasOtherItems(player) || (owedOf(player) > 0 && rubiesCarried(player) === 0);
+    // Wiki (Curator's medallion): rubies are taken piecemeal on their own; the pendant and the runes only
+    // come with the last of them, "all delivered at the same time".
+    case CONDITION.MISSING_ITEMS: {
+      const carried = rubiesCarried(player), owed = owedOf(player);
+      return carried >= owed ? !hasOtherItems(player) : carried === 0;
+    }
     case CONDITION.MISSING_RUBIES: return rubiesCarried(player) < owedOf(player);
     case CONDITION.READY: return hasOtherItems(player) && rubiesCarried(player) >= owedOf(player);
     default: return null;
@@ -102,7 +119,7 @@ function payRubies(choice) {
   if (npcId !== ids.curator || option !== PAY_OPTION) return;
   const paid = Math.min(rubiesCarried(player), owedOf(player));
   if (paid <= 0) return;
-  player.getInventory().delete(ids.ruby, paid);
+  takeRubies(player, paid);
   player.setAttribute(PAID_ATTRIBUTE, paidOf(player) + paid);
 }
 
@@ -119,7 +136,7 @@ function exchange(message) {
   }
   const inventory = player.getInventory();
   inventory.delete(pendant, 1);
-  if (owed > 0) inventory.delete(ids.ruby, owed);
+  if (owed > 0) takeRubies(player, owed);
   inventory.delete(ids.cosmic, COSMIC_RUNES);
   inventory.delete(ids.fire, FIRE_RUNES);
   player.setAttribute(PAID_ATTRIBUTE, 0);

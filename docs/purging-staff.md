@@ -59,9 +59,12 @@ Refusals, public rsprox.net capture 235/03315 (revision 235, standard spellbook)
   overriding `canPursue` to return true so the refusal lines are delivered by `canAttack`.
 - `canAttack`: a non-demon NPC (the definition's `demon` attribute) gets the non-demon line; on
   the Arceuus spellbook the spell is the first of Dark (82, 7 fire + 2 soul), Superior (62,
-  5 fire + 1 soul) and Inferior (44, 3 fire + 1 chaos) Demonbane whose Magic level and runes
-  the player has (staves, tomes and rune pouches included via
-  `PluginManager.checkSpellRuneSource`); no spell gets the lack-requirements line. Both refuse
+  5 fire + 1 soul) and Inferior (44, 3 fire + 1 chaos) Demonbane that the world's spell locks
+  leave open, whose Magic level the player has and whose runes they hold (staves, tomes and rune
+  pouches included via `PluginManager.checkSpellRuneSource`). The lock is asked with
+  `PluginManager.emitSpellDisabled` while the player's messages are silenced: the hooks refuse
+  with a line of their own, and a locked spell the special does not pick must not speak for it.
+  No usable spell gets the lack-requirements line. Both refuse
   the special, update the bar and `Combat.reset()` the click so the staff's melee attack does
   not follow. An admitted cast sets the selected spell with `combat.setCastSpell(spell)` and
   hands over to `MagicCombatMethod.canAttack`, which consumes the spell's runes; the selection
@@ -79,10 +82,14 @@ Refusals, public rsprox.net capture 235/03315 (revision 235, standard spellbook)
 
 ## Against the Wiki / Left out
 
-- "Best demonbane spell the player can cast" is read as level and runes: a player who has Dark
-  Demonbane's Magic level but not its runes falls back to Superior or Inferior. The live
-  captures only show Dark Demonbane cast (and no-demonbane refusal on the standard spellbook);
-  the rune fallback is an inference.
+- "Best demonbane spell the player can cast" is read as the world's spell locks, level and runes:
+  a player who has Dark Demonbane's Magic level but not its runes falls back to Superior or
+  Inferior. The live captures only show Dark Demonbane cast (and no-demonbane refusal on the
+  standard spellbook); the rune fallback is an inference.
+- A Kingdom Divided closes Dark and Superior Demonbane (`ArceuusQuestLock` leaves Ghostly Grasp
+  and Inferior Demonbane open), so a player without the quest casts Inferior Demonbane. No
+  capture shows the special without the quest; when the lock closes every demonbane spell the
+  special's own lack-requirements line is used rather than the lock's, unrecorded either way.
 - The lack-requirements line is used for every no-spell reason (wrong spellbook, Magic level
   below 44, missing runes). The public capture shows it for the wrong spellbook only; the other
   two are the same refusal path.

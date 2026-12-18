@@ -9,6 +9,7 @@ const path = require("node:path");
 const { test, before, after } = require("node:test");
 process.env.DISABLE_PLAYER_BOTS = "1";
 require("../dist/Server").Server.installProductionPathResolver();
+require("./helpers/quest-requirements-on.cjs");
 const { CachePipeline } = require("../dist/game/cache/CachePipeline");
 const { PluginManager: PM } = require("../dist/plugins/PluginManager");
 const { Player } = require("../dist/game/entity/impl/player/Player");
@@ -50,7 +51,7 @@ test("against a non-demon: refused with the recorded line, the special disarmed,
 });
 
 /** A player who meets the Arceuus requirements: the spellbook, Magic level, runes and the quest. */
-function ready(t, { spellbook = core.MagicSpellbook.ARCEUUS, magic = 99, runes = { 554: 100, 566: 100, 562: 100 } } = {}) {
+function ready(t, { spellbook = core.MagicSpellbook.ARCEUUS, magic = 99, runes = { 554: 100, 566: 100, 562: 100 }, akd = 150 } = {}) {
   const f = armed(t);
   f.p.setSpellbook(spellbook);
   if (magic > 1) {
@@ -60,7 +61,7 @@ function ready(t, { spellbook = core.MagicSpellbook.ARCEUUS, magic = 99, runes =
   for (const [id, amount] of Object.entries(runes)) {
     if (amount > 0) f.p.getInventory().add(new core.Item(Number(id), amount));
   }
-  f.p.setAttribute("quest.a_kingdom_divided.stage", 150);
+  f.p.setAttribute("quest.a_kingdom_divided.stage", akd);
   return f;
 }
 
@@ -109,6 +110,16 @@ test("falls back to a lower demonbane spell when the better spell's runes are mi
   const f = ready(t, { runes: { 554: 100, 566: 0, 562: 100 } });
   assert.equal(f.method.canAttack(f.p, demon()), true);
   assert.equal(f.p.getCombat().getCastSpell(), core.CombatSpells.INFERIOR_DEMONBANE);
+});
+
+test("without A Kingdom Divided it casts Inferior Demonbane, which the quest leaves open, and says nothing about the lock", (t) => {
+  const f = ready(t, { akd: 0 });
+  assert.equal(f.method.canAttack(f.p, demon()), true);
+  assert.deepEqual(f.messages, [], "the lock's line is not shown for a spell the special did not pick");
+  assert.equal(f.p.getCombat().getCastSpell(), core.CombatSpells.INFERIOR_DEMONBANE);
+  assert.equal(f.p.getInventory().getAmount(554), 97, "3 fire runes paid");
+  assert.equal(f.p.getInventory().getAmount(562), 99, "1 chaos rune paid");
+  assert.equal(f.p.getInventory().getAmount(566), 100, "no soul runes for Inferior Demonbane");
 });
 
 test("refused without the Arceuus spellbook: the recorded line, disarmed, no energy or runes spent", (t) => {
@@ -192,11 +203,11 @@ function setup() {
   const log = { drains: [], updates: [], superCanAttack: [], superStart: 0, superHits: 0, baseHits: null, sounds: [] };
   const spells = {
     DARK_DEMONBANE: { name: "dark", level: 82, levelRequired() { return this.level; },
-      itemsRequired: () => [item(554, 7), item(566, 2)], itemsToConsume(_p, items) { return items; } },
+      itemsRequired: () => [item(554, 7), item(566, 2)], itemsToConsume(_p, items) { return items; }, getSpellbook: () => ARCEUUS, spellId: () => 20400 },
     SUPERIOR_DEMONBANE: { name: "superior", level: 62, levelRequired() { return this.level; },
-      itemsRequired: () => [item(554, 5), item(566, 1)], itemsToConsume(_p, items) { return items; } },
+      itemsRequired: () => [item(554, 5), item(566, 1)], itemsToConsume(_p, items) { return items; }, getSpellbook: () => ARCEUUS, spellId: () => 20399 },
     INFERIOR_DEMONBANE: { name: "inferior", level: 44, levelRequired() { return this.level; },
-      itemsRequired: () => [item(554, 3), item(562, 1)], itemsToConsume(_p, items) { return items; } },
+      itemsRequired: () => [item(554, 3), item(562, 1)], itemsToConsume(_p, items) { return items; }, getSpellbook: () => ARCEUUS, spellId: () => 20398 },
   };
   class MagicCombatMethod {
     canPursue() { return true; }
@@ -234,14 +245,22 @@ function setup() {
     Sound,
     Sounds: { sendSound: (_player, sound) => log.sounds.push([sound.getId(), sound.getDelay()]) },
     Spell: { inventoryShortfall: (player, items) => items.filter((i) => player.inventory[i.id] < i.amount) },
-    PluginManager: { checkSpellRuneSource: (player, missing) => player.runeSourceCovers === true && missing.length > 0 },
+    PluginManager: {
+      checkSpellRuneSource: (player, missing) => player.runeSourceCovers === true && missing.length > 0,
+      // A Kingdom Divided's lock, as ArceuusQuestLock answers it: the refusal line is the hook's own.
+      emitSpellDisabled: (player, spellbook, spellId, spell) => {
+        if (!player.lockedSpells.includes(spell.name)) return false;
+        player.sendMessage("You need to complete A Kingdom Divided to cast this spell.");
+        return true;
+      },
+    },
   };
   require("../plugins/combat/specials/PurgingStaff.SpecialAttack")({
     core,
     registerCombatSpecial: (definition) => { registered = definition; },
   });
 
-  function makePlayer({ magic = 99, spellbook = ARCEUUS, energy = 100, inventory = {}, runeSourceCovers = false } = {}) {
+  function makePlayer({ magic = 99, spellbook = ARCEUUS, energy = 100, inventory = {}, runeSourceCovers = false, lockedSpells = [] } = {}) {
     let delay = 2;
     const combat = {
       castSpell: null,
@@ -253,7 +272,7 @@ function setup() {
       setAttackDelay(ticks) { delay = Math.max(0, ticks | 0); },
     };
     const player = {
-      magic, spellbook, energy, inventory: { 554: 100, 566: 100, 562: 100, ...inventory }, runeSourceCovers,
+      magic, spellbook, energy, inventory: { 554: 100, 566: 100, 562: 100, ...inventory }, runeSourceCovers, lockedSpells,
       specialActivated: true, messages: [], combat,
       isPlayer: () => true,
       getAsPlayer() { return this; },
@@ -328,6 +347,14 @@ test("falls back to a lower demonbane spell when the better spell's runes are mi
   const player = makePlayer({ magic: 99, inventory: { 566: 0 } });
   assert.equal(method.canAttack(player, makeTarget()), true);
   assert.equal(player.getCombat().getCastSpell(), spells.INFERIOR_DEMONBANE);
+});
+
+test("a spell the world locks is skipped silently and the next one cast", () => {
+  const { method, spells, makePlayer, makeTarget } = setup();
+  const player = makePlayer({ magic: 99, lockedSpells: ["dark", "superior"] });
+  assert.equal(method.canAttack(player, makeTarget()), true);
+  assert.equal(player.getCombat().getCastSpell(), spells.INFERIOR_DEMONBANE);
+  assert.deepEqual(player.messages, [], "the lock's line is not shown for a spell the special did not pick");
 });
 
 test("a rune pouch counts as the runes", () => {

@@ -1,11 +1,12 @@
 // Scatter Ashes (https://oldschool.runescape.wiki/w/Purging_staff): 25% special energy, on the
 // Arceuus spellbook. The special is a demonbane spell cast: the best of Dark, Superior and
-// Inferior Demonbane the player can cast, with its runes, cast animation/graphics, Magic XP and
-// spell range (10 tiles). A non-demon target is refused before anything is spent; without the
-// spellbook, level or runes for any demonbane spell the special is refused too, both with the
-// lines below, disarming it. When the hit kills the demon, the demon shows the staff's own
-// `vfx_ignite_staff_01_2x2` with the caster's `ignited_staff_01` synth, the energy it spent is
-// refunded and the next attack comes 3 ticks sooner.
+// Inferior Demonbane the player can cast — what the world's spell locks leave open (A Kingdom
+// Divided closes Dark and Superior), the Magic level and the runes — with its cast
+// animation/graphics, Magic XP and spell range (10 tiles). A non-demon target is refused before
+// anything is spent; without the spellbook, level or runes for any demonbane spell the special
+// is refused too, both with the lines below, disarming it. When the hit kills the demon, the
+// demon shows the staff's own `vfx_ignite_staff_01_2x2` with the caster's `ignited_staff_01`
+// synth, the energy it spent is refunded and the next attack comes 3 ticks sooner.
 //
 // Live (revision 243 capture): 19 Scatter Ashes casts at Yama's void flares,
 // each `sa_attack` 1->0, `tracking_special_attacks_used` +1 and `sa_energy` -250 at the cast
@@ -24,7 +25,7 @@
 // energy spent; ticks 2862-2863 and 2914-2915 (kourend skeleton): "You can't use this special
 // attack against non-demon enemies.", likewise disarmed and nothing spent.
 module.exports = function registerPurgingStaffSpecialAttack(api) {
-  const { CombatSpecial, CombatSpells, Graphic, ItemIdentifiers, MagicCombatMethod, MagicSpellbook, Skill, Sound, Sounds, Spell } = api.core;
+  const { CombatSpecial, CombatSpells, Graphic, ItemIdentifiers, MagicCombatMethod, MagicSpellbook, PluginManager, Skill, Sound, Sounds, Spell } = api.core;
 
   const DRAIN = 25;
   /** Wiki: the next attack can be used three ticks earlier (and is processed at the hit's landing). */
@@ -43,8 +44,29 @@ module.exports = function registerPurgingStaffSpecialAttack(api) {
     return target?.isNpc?.() === true && target.getAsNpc().getCurrentDefinition().hasAttribute("demon");
   }
 
-  /** The spell's Magic level and runes (staves, tomes and rune pouches counted), without side effects. */
+  /**
+   * Whether the world's spell locks allow this spell: A Kingdom Divided closes Dark and Superior Demonbane and
+   * leaves Ghostly Grasp and Inferior Demonbane open (ArceuusQuestLock). Those hooks refuse with their own line,
+   * so the player's messages are silenced for the query: the selection only asks, and a spell the special did not
+   * pick must not speak for it.
+   */
+  function spellAllowed(player, spell) {
+    const own = Object.prototype.hasOwnProperty.call(player, "sendMessage");
+    const sendMessage = player.sendMessage;
+    player.sendMessage = () => {};
+    try {
+      return PluginManager.emitSpellDisabled(player, spell.getSpellbook(), spell.spellId(), spell) !== true;
+    } finally {
+      if (own) player.sendMessage = sendMessage;
+      else delete player.sendMessage;
+    }
+  }
+
+  /** The spell's world lock, Magic level and runes (staves, tomes and rune pouches counted), without side effects. */
   function canCastSpell(player, spell) {
+    if (!spellAllowed(player, spell)) {
+      return false;
+    }
     if (player.getSkillManager().getCurrentLevel(Skill.MAGIC) < spell.levelRequired()) {
       return false;
     }
@@ -54,7 +76,7 @@ module.exports = function registerPurgingStaffSpecialAttack(api) {
     }
     const needed = spell.itemsToConsume(player, items);
     const short = Spell.inventoryShortfall(player, needed);
-    return short.length === 0 || api.core.PluginManager?.checkSpellRuneSource?.(player, short) === true;
+    return short.length === 0 || PluginManager.checkSpellRuneSource(player, short) === true;
   }
 
   function bestDemonbaneSpell(player) {

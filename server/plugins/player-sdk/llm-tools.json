@@ -734,6 +734,11 @@
     "description": "Total amount of matching items across every inventory slot.",
     "section": "read"
   },
+  "read_drops": {
+    "signature": "sdk.read.drops(query = {})",
+    "description": "What monsters drop, as the wiki lists it (static: npc-drops.json and its shared tables). `query.npc` (an NPC id or name): that NPC's drops, `[{ id, name, rarity, tertiary?, notes? }]`, likeliest first; a name covers every NPC of that name (a Zombie of each level), each item at its highest chance among them, as an NPC's alternative tables (members' or free-to-play worlds, on or off task) are. `query.item` (an item id or name): who drops it, `[{ npc: { id, name }, rarity }]`, likeliest first. `rarity` is the chance per kill (null when the wiki gives none; \"Always\" is 1); a shared table's extra rolls are not counted. A tertiary drop (a clue scroll, an ensouled head, a pet) has `tertiary: true` and the wiki's `notes` on when it drops.",
+    "section": "read"
+  },
   "read_dying": {
     "signature": "sdk.read.dying(handle)",
     "description": "Whether the player is dying (its death animation is playing).",

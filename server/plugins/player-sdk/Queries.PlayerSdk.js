@@ -220,6 +220,68 @@ function generalStoreKeepers() {
 // Every shop a keeper opens (shops.json, the game's own shop list): its name, currency and stock. Shop name (lower case) by keeper id.
 let shopList = null;
 let shopNamesByKeeper = null;
+// The wiki's drop tables (npc-drops.json, with the shared tables in npc-drop-subtables.json), read once: per NPC id the items it
+// can drop with the chance per kill as the wiki gives it (a shared table's item: the table's chance times the item's share; extra rolls
+// are not counted; an "Always" row is 1, and rows of one item on one table add up, capped at 1). An NPC's several tables are
+// alternatives (members' or free-to-play worlds, on or off task, MVP or not), so each item takes its highest chance among them, as a
+// name takes it among same-name NPCs. Each table's tertiary rows (clue scrolls, ensouled heads, pets, the looting bag) are included,
+// flagged `tertiary` with every row's wiki `notes` (many are conditional: "only if you have an elite clue"); repeated tertiary rows of
+// one item are alternatives too (highest chance, notes kept). Static wiki knowledge, as `shops`, not the server's loot rolls.
+let dropList = null;
+// Several drop lists of the same kind of thing (an NPC's alternative tables, same-name NPCs): each item at its highest chance, tertiary
+// only when every list that has it has it as tertiary, with the notes of all of them.
+function mergeDrops(lists) {
+  const merged = new Map();
+  for (const list of lists) {
+    for (const item of list) {
+      const was = merged.get(item.id), best = !was || (item.rarity ?? -1) > (was.rarity ?? -1) ? item : was;
+      const tertiary = item.tertiary === true && (!was || was.tertiary === true);
+      const notes = tertiary ? [...new Set([...(was?.notes ?? []), ...(item.notes ?? [])])] : [];
+      merged.set(item.id, { id: item.id, name: item.name, rarity: best.rarity, ...(tertiary ? { tertiary: true, ...(notes.length ? { notes } : {}) } : {}) });
+    }
+  }
+  return [...merged.values()];
+}
+function dropCatalogue() {
+  if (!dropList) {
+    const read = (file) => JSON.parse(require("node:fs").readFileSync(path.join(DEFINITIONS, file), "utf8"));
+    const dump = read("npc-drops.json"), shared = read("npc-drop-subtables.json");
+    const share = (raw) => { const m = /^\s*(\d+(?:\.\d+)?)\s*\/\s*(\d+(?:\.\d+)?)\s*$/.exec(String(raw ?? "")); return m ? Number(m[1]) / Number(m[2]) : null; };
+    const itemsOf = (entries, chance, into, seen, tertiary = false) => {
+      for (const entry of entries ?? []) {
+        if (entry.nothing) continue;
+        const own = entry.always ? 1 : typeof entry.rarity === "number" ? entry.rarity : share(entry.rarity_raw);
+        if (entry.shared_table) {
+          const table = shared[entry.shared_table];
+          if (table && !seen.has(entry.shared_table)) itemsOf(table.entries, chance * (own ?? 1), into, new Set([...seen, entry.shared_table]), tertiary);
+          continue;
+        }
+        if (entry.item_id == null) continue;
+        const p = own == null ? null : chance * own, was = into.get(entry.item_id);
+        // An item also on the main table is not a tertiary drop. Repeated tertiary rows are alternatives ("Always, only on an elite clue
+        // step" and the ordinary 1/100): the higher chance, every row's notes. Main-table rows of one item add up.
+        const isTertiary = (was ? was.tertiary === true : true) && tertiary;
+        const rarity = p == null ? was?.rarity ?? null : isTertiary && was ? Math.max(was.rarity ?? 0, p) : Math.min(1, (was?.rarity ?? 0) + p);
+        const notes = isTertiary ? [...new Set([...(was?.notes ?? []), ...(entry.notes ?? [])])] : [];
+        into.set(entry.item_id, { id: entry.item_id, name: entry.name ?? null, rarity, ...(isTertiary ? { tertiary: true, ...(notes.length ? { notes } : {}) } : {}) });
+      }
+      return into;
+    };
+    dropList = new Map();
+    for (const npc of Object.values(dump.npcs ?? {})) {
+      // One map per table (rows within it add up), then the tables merged as alternatives.
+      const items = mergeDrops((npc.tables ?? []).map((key) => {
+        const table = new Map();
+        itemsOf(dump.tables?.[key]?.entries, 1, table, new Set());
+        itemsOf(dump.tables?.[key]?.tertiary, 1, table, new Set(), true);
+        return [...table.values()];
+      }));
+      if (items.length) dropList.set(npc.npc_id, { id: npc.npc_id, name: npc.name, items });
+    }
+  }
+  return dropList;
+}
+
 function shopCatalogue() {
   if (!shopList) {
     const raw = JSON.parse(require("node:fs").readFileSync(path.join(DEFINITIONS, "shops.json"), "utf8"));
@@ -1848,6 +1910,30 @@ class ClientQueries {
       });
     }
     return out;
+  }
+
+  /**
+   * What monsters drop, as the wiki lists it (static: npc-drops.json and its shared tables). `query.npc` (an NPC id or name): that NPC's
+   * drops, `[{ id, name, rarity, tertiary?, notes? }]`, likeliest first; a name covers every NPC of that name (a Zombie of each level),
+   * each item at its highest chance among them, as an NPC's alternative tables (members' or free-to-play worlds, on or off task) are.
+   * `query.item` (an item id or name): who drops it, `[{ npc: { id, name }, rarity }]`,
+   * likeliest first. `rarity` is the chance per kill (null when the wiki gives none; "Always" is 1); a shared table's extra rolls are not
+   * counted. A tertiary drop (a clue scroll, an ensouled head, a pet) has `tertiary: true` and the wiki's `notes` on when it drops.
+   */
+  drops(query = {}) {
+    const byName = (value) => (typeof value === "number" ? (x) => x.id === value : (x) => String(x.name ?? "").toLowerCase() === String(value).toLowerCase());
+    const likeliest = (a, b) => (b.rarity ?? -1) - (a.rarity ?? -1);
+    if (query.npc !== undefined) {
+      // Each item at its highest chance among the variants (mergeDrops; fresh copies, the catalogue is not shared out).
+      return mergeDrops([...dropCatalogue().values()].filter(byName(query.npc)).map((npc) => npc.items)).sort(likeliest);
+    }
+    if (query.item === undefined) return [];
+    const isItem = byName(query.item), out = [];
+    for (const npc of dropCatalogue().values()) {
+      const item = npc.items.find(isItem);
+      if (item) out.push({ npc: { id: npc.id, name: npc.name }, rarity: item.rarity, ...(item.tertiary ? { tertiary: true, ...(item.notes ? { notes: [...item.notes] } : {}) } : {}) });
+    }
+    return out.sort(likeliest);
   }
 
   /** A smelting recipe by bar name ("bronze_bar", "Iron bar") or bar id: `{ barId, name, ingredients: [[itemId, amount]] }`, or null. */

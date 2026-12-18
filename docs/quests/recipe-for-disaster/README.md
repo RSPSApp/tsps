@@ -5,7 +5,7 @@ status: in-progress
 tested: 2026-12-17
 tester: agent
 model: claude-opus-5-5
-commit: 1edbbd6c25
+commit: 7c116796bd
 cache: osrs-241_2026-10-20
 start: fresh
 travel: travel_to
@@ -13,10 +13,11 @@ travel: travel_to
 
 # Recipe for Disaster
 
-The opening (Another Cook's Quest, the feast and the frozen room) was played on a fresh account and matched to the RFD-Start capture. The rescues and the finale were not replayed in this run; the Mountain Dwarf rescue was played earlier.
+The opening (Another Cook's Quest, the feast and the frozen room) was played on a fresh account and matched to the RFD-Start capture. The rescues and the finale were not replayed in this run; the Mountain Dwarf rescue was played earlier. The finale (Defeating the Culinaromancer) was played on 17 December 2026 and matched to the RFD-Finish capture ([below](#defeating-the-culinaromancer-parity--17-december-2026)).
 
 ## Findings
 
+- **fixed** Defeating the Culinaromancer follows the live recording RFD-Finish (rev 243.1): the dining room's own portal (12354) after Aris's warning, a copy of his room, the recorded summons and lines, the kill tally kept between visits, the death camera and Aris's call back, and completion on the return with the recorded scroll. Code commit 7c116796bd.
 - **fixed** Freeing Sir Amik Varze follows the live recording RFD-SirAmikVarze, played start to finish on `5ef4393f23` (see [the run below](#freeing-sir-amik-varze-parity--16-december-2026)). The Wise Old Man's lair warning (1919 = 1) used to need a flag that the chat box cleared before the first choice, so it never fired in play; the transcript page alone gates it now. [Wiki transcript](https://oldschool.runescape.wiki/w/Transcript:Recipe_for_Disaster/Freeing_Sir_Amik_Varze?oldid=15320992).
 - **fixed** Freeing the Goblin generals now follows a full live recording (RFD-GoblinGenerals, 1,669 ticks). Mudknuckles's explosion plays as a scene in copies of the kitchen, the village and the burnt kitchen instead of chat boxes; `100goblin_explosion` (1868) is 2, 55 ticks in, when the cauldron goes up; the village ladder reaches the intact kitchen until then. The generals and village goblins speak their RFD lines; 1867 is 10 on the charcoal line; the slop comes in an item box (35); the ingredients keep their slots and live messages (spice kept, jug or bucket of water); knife on an orange opens the cut menu. The generals' first menu has "So how is life for the goblins?" and "What? Why?" has three answers, as recorded (ticks 549, 555, 583; osrsreboxed-db#212), and the green goblin says "Ah. That'd be Mudknuckles again then." (tick 921). Code commit c44a88d1a3.
 - **fixed** The opening against the RFD-Start capture (a full live run): the feast is now live's timed cutscene, tick for tick (camera, chat boxes, history, overheads, walks, the kick), and Continue no longer skips it. The player lands on live's tile. Aris's Talk-to is her own conversation, with no invented rescue menu. Inspect milestones are set on live's lines (Pirate Pete 1895=10 added). The Cook's time-bubble talk sets 1854 once. The quest-start message and the "Honestly, you must go…" message come where live sends them.
@@ -83,6 +84,41 @@ Review fixes on `0e11b15c25` (17 December 2026):
 - **Holds:** the axe's box and Bugs's last line still hold the player until they are gone, as live does (ticks 692-698). Any close now releases them. Checked in game: with "You trim the roots of the tree back." up, dropping a bucket closed the box and freed the player (12393 back to 0). The next axe use hollowed the boat (70).
 - **Brutal arrows:** brutal arrows with the comp ogre bow can now shoot the jubbly, as the Wiki's Items required says.
 - **Revision:** the recording is revision 243.1.
+
+## Defeating the Culinaromancer parity — 17 December 2026
+
+Played on `7c116796bd` (agent, claude-opus-5-5, slot 15, headless MCP). The account was set up with all eight council members freed (1850 4, 1852 8), Desert Treasure I and Horror from the Deep done and 175 quest points. It started beside the portal; no travel was needed. Checked against the user's live recording RFD-Finish (rev 243.1, its header) and [Defeating the Culinaromancer](https://oldschool.runescape.wiki/w/Recipe_for_Disaster/Defeating_the_Culinaromancer).
+
+| Step | Varbits after | Matches the recording |
+| --- | --- | --- |
+| Use the portal (12354, 3209,3218): Aris's three warning lines; 1856 set as the third shows | 1856 1 | yes, text and heads |
+| Continue: fade, Chef Surprise unlocked, arrival at 1900,5366,2 in a copy of the room | | yes |
+| "You DARE come HERE?!?!", then Agrith-Na-Na summoned (book 4872 → 4873) | | yes |
+| Agrith killed: "NOOOooo...", Flambeed summoned | 1855 1 | yes |
+| Exit portal (12356): back to 3210,3218; tally kept | 1855 1 | yes |
+| Later visit at tally 5: no warning, "I still have a few tricks left!", the Mother | | yes |
+| The Mother changes colour every 30 ticks with "The Gelatinnoth changes to blue..." and her sound | | yes |
+| The Mother killed: grief line, the Culinaromancer (4878) attacks | 1855 5 | yes |
+| His death: dead form, camera, Aris's "Good work..." line | | yes, see the timing note below |
+| Continue: back on the way-in tile; four ticks later the quest completes, lamp and scroll | 1850 5 | yes |
+| The portal after completion does nothing | | yes (shown only while 1850 is 4) |
+
+Tests: `rfd-culinaromancer-finale` (a real world: the first visit, the last visit through completion, an old save in the old private room, prayer and Karamel), `quest-plugins` (RFD, Gelatinnoth), `qh728-q094`, `quest-helper-rfd`, `gelatinnoth-mother`, `gelatinnoth-mother-engine`, `npc-dialogue-event-entrypoints` (RFD).
+
+Edge cases:
+- The exit tile is saved before the fade; a logout or server stop inside comes back beside the portal, and a move, teleport or death during the fade cancels it. A save from the old private room (1889-1910, 5345-5366, plane 2) comes back to 3208,3218; a save that killed the Culinaromancer but never completed completes on login.
+- A death inside no longer resets progress: the tally is kept, as the varbit suggests.
+- Older saves keep their tally in the old `culinaromancer-wave` attribute (tally + 1 once warned).
+
+Differences left as they are:
+- The desserts thrown during the death camera (+15) are not shown; the camera still moves.
+- The death sequence's offsets count from the death hook (after the death animation), not from the killing hit.
+- A grave from a death inside goes on the tile the player went in from.
+- Karamel no longer stuns or drains run energy: the recording shows neither.
+- The Cook's menus at 1850 4 and after the quest are not changed. Both add the generic "Could you give me some cooking advice?" talk, which main has at no stage. Their recorded lines are in the dumper corrections list.
+- On completion this server also unlocks four RFD music tracks the recording's account did not get (it most likely had them already).
+- Dumper fixes for the RFD quest line come together in one osrsreboxed-db PR after the whole quest line is merged. Until then, these lines are known differences: Aris's "Take care, I suspect the culinaromancer..." (live is lowercase), the Mother's summon line ("You've been lucky so far... but no more!" live), and the Cook's "Defeating" lines.
+- Not checked in game: the Varrock Aris talk after the quest.
 
 ## Runs
 

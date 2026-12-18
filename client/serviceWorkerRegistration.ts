@@ -1,3 +1,4 @@
+import { diagMark } from "./game/diagnostics/mobileDiagnostics";
 import { getClientConfig } from "./config/clientEnv";
 
 const serviceWorkerBase =
@@ -14,8 +15,12 @@ export function registerServiceWorker(): void {
     window.addEventListener("load", () => {
         navigator.serviceWorker
             .register(SERVICE_WORKER_URL)
-            .then((registration) => registration.update())
+            .then((registration) => {
+                diagMark("service-worker", "registered", {}, "info");
+                return registration.update();
+            })
             .catch((err) => {
+                diagMark("service-worker", `registration failed: ${err instanceof Error ? err.message : String(err)}`, {}, "warn");
                 console.warn("[sw] registration failed", err);
             });
     });

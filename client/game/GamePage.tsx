@@ -2,13 +2,17 @@ import { Bzip2 } from "../rs/compression/Bzip2";
 import { Gzip } from "../rs/compression/Gzip";
 import { disposeServerConnection, initServerConnection } from "../network/ServerConnection";
 import { installUiDiagnostic } from "../ui/UiScaleDiagnostic";
+import { diagMark, diagPhase } from "./diagnostics/mobileDiagnostics";
 import OsrsClientApp from "./OsrsClientApp";
 
 declare const module: any;
 
+const pageModulePhase = diagPhase("game-page-module");
 Bzip2.initWasm();
 Gzip.initWasm();
 installUiDiagnostic();
+pageModulePhase("compression wasm + ui diagnostic ready");
+diagMark("bootstrap", "GamePage module loaded", {}, "info");
 
 try {
     const params = new URLSearchParams(window.location.search);

@@ -95,3 +95,9 @@ untouched. `client/tests/mobile-touch-ui.test.ts` covers them.
   turned a quarter, so the insets are turned with it (`orientSafeAreaInsets`).
 - **iOS install hint:** a small toast at the foot of the login screen for 15 seconds, not shown
   in game or when opened from the home screen. Its close button keeps it away for good.
+
+## Diagnostics
+
+Mobile debugging data (startup timeline, render samples, hangs, crashes and error logs, retained
+across a reload) is viewed with `?debug` or `?diagnostics`. See
+[Mobile diagnostics and crash handoff](mobile-debugging.md).

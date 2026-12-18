@@ -20983,7 +20983,7 @@ test('RFD cave and crab pen moves follow the capture tiles', () => {
 });
 
 
-test('RFD Mother takes the shared Gelatinnoth Mother weaknesses and the final room suppresses prayer and regeneration', (t) => {
+test('RFD Mother takes the shared Gelatinnoth Mother weaknesses and says her colour changes', (t) => {
   const { api: base, handlers: baseHandlers } = mockApi();
   const loginHandlers = [];
   const prayerHandlers = [];
@@ -21086,17 +21086,13 @@ test('RFD Mother takes the shared Gelatinnoth Mother weaknesses and the final ro
   }
   quests.findLast((entry) => entry.key === 'legends_quest')?.setStage(player, 5);
 
-  loginHandlers.findLast(Boolean)({ player });
-  const mother = spawns.at(-1);
-  assert.equal(mother.definition.id, api.core.NpcIdentifiers.GELATINNOTH_MOTHER);
-  assert.deepEqual(mother.definition, { id: api.core.NpcIdentifiers.GELATINNOTH_MOTHER,
-    x: 1900, y: 5355, z: 2, wanderRadius: 0, owner: player, ownerOnly: true });
-  assert.deepEqual(player.getArea().boundaries[0].values, [1889, 1910, 5345, 5366, 2]);
-  player.getArea().process(player);
-  assert.equal(mother.refreshes(), 1);
+  // The finale's own flow (portal, copy, summons, tally, death, completion) is played in a real world in
+  // tests/rfd-culinaromancer-finale.test.cjs; here the Mother herself, as the scene spawns her.
+  const mother = api.spawnNpc({ id: api.core.NpcIdentifiers.GELATINNOTH_MOTHER, x: 1900, y: 5355, z: 2, owner: player, ownerOnly: true });
+  mother.forceChat = (text) => { mother.said = text; };
   // The colours, weakness and attack are plugins/npcs/GelatinnothMother.plugin.js's, for every form.
   const GelatinnothMother = require('../plugins/npcs/GelatinnothMother.plugin');
-  GelatinnothMother.register({ core: api.core, registerNpcCombatMethodProvider() {}, onNpcHitModify() {}, onPlayerDealtDamage() {} });
+  GelatinnothMother.register({ core: api.core, registerNpcCombatMethodProvider() {}, onNpcHitModify() {}, onPlayerDealtDamage() {}, onCustomEvent() {} });
   const { enforceWeakness: handleMotherHit, changeColour } = GelatinnothMother._test;
   t.mock.method(api.core.TaskManager, 'submit', () => {}); // her cycle is driven by changeColour here
   const makeHit = (type, accurate = true, spell = null) => {
@@ -21125,7 +21121,9 @@ test('RFD Mother takes the shared Gelatinnoth Mother weaknesses and the final ro
   assert.equal(airHit.getTotalDamage(), 7, 'the white form accepts an air spell');
   changeColour(mother);
   assert.equal(mother.transformation, 4886, 'the Mother changes to blue (cache hundred_minion5_water)');
-  assert.deepEqual(player.messages.slice(-1), ['The Gelatinnoth Mother turns blue.']);
+  // RFD-Finish tick 1839.
+  assert.deepEqual(player.messages.slice(-1), ['The Gelatinnoth changes to blue...']);
+  assert.equal(mother.said, 'Krrrrrrk');
   selectedSpell = CombatSpells.WATER_BLAST;
   player.getLocation = () => new api.core.Location(1900, 5355, 2);
   mother.getLocation = () => new api.core.Location(1900, 5355, 2);
@@ -21159,80 +21157,6 @@ test('RFD Mother takes the shared Gelatinnoth Mother weaknesses and the final ro
     handleMotherHit({ npc: mother, hit: invalid });
     assert.equal(invalid.getTotalDamage(), 0, `phase ${phase} rejects the wrong combat style`);
   }
-  attributes.set('recipe-for-disaster:culinaromancer-wave', 3);
-  const combatLevels = new Map([[api.core.Skill.ATTACK, 99], [api.core.Skill.STRENGTH, 99],
-    [api.core.Skill.DEFENCE, 99], [api.core.Skill.RANGED, 99], [api.core.Skill.MAGIC, 99]]);
-  player.getSkillManager = () => ({
-    getCurrentLevel: (skill) => combatLevels.get(skill) ?? 1,
-    setCurrentLevelCombat: (skill, value) => combatLevels.set(skill, value),
-  });
-  player.setRunEnergy = (value) => { player.runEnergy = value; };
-  player.setSpecialPercentage = (value) => { player.special = value; };
-  player.getPacketSender = () => new Proxy({}, { get: (_target, key) => key.startsWith('send') ? () => {} : undefined });
-  player.getTimers = () => ({ has: () => false, registers() {} });
-  player.getCombat = () => ({ reset() {} });
-  player.getMovementQueue = () => ({ reset() {} });
-  player.performGraphic = () => {};
-  const karamel = { isNpc: () => true, getId: () => api.core.NpcIdentifiers.KARAMEL };
-  const karamelHit = { getCombatType: () => api.core.CombatType.MAGIC, isAccurate: () => true,
-    getTotalDamage: () => 5 };
-  combatHitHandlers.findLast((handler) => handler.toString().includes('Karamel'))({ attacker: karamel, target: player, hit: karamelHit });
-  assert.ok([...combatLevels.values()].some((level) => level < 99), 'Karamel lowers combat stats on a successful magic hit');
-  assert.equal(player.runEnergy, 0);
-  assert.equal(player.special, 0);
-  const prayer = { player, disabled: null };
-  prayerHandlers.at(-1)(prayer);
-  assert.equal(prayer.disabled, true);
-  assert.match(prayer.message, /cannot use Prayer/);
-  player.setArea(null);
-  const outsidePrayer = { player, disabled: null };
-  prayerHandlers.at(-1)(outsidePrayer);
-  assert.equal(outsidePrayer.disabled, null);
-  attributes.set('recipe-for-disaster:culinaromancer-wave', 5);
-  player.setArea(mother.getArea());
-  const portal = objectHandlers.findLast(([name]) => name === 'Portal')?.[1];
-  assert.equal(typeof portal?.Use, 'function');
-  assert.equal(portal.Use({ player, action: 'Use', location: { x: 1900, y: 5345, z: 2 } }), true);
-  assert.deepEqual([player.destination.getX(), player.destination.getY(), player.destination.getZ()], [3209, 3218, 0]);
-  assert.equal(player.getArea(), null);
-  assert.equal(attributes.get('recipe-for-disaster:culinaromancer-wave'), 5,
-    'leaving the arena preserves the next wave checkpoint');
-  assert.equal(portal.Use({ player, action: 'Use', location: { x: 3209, y: 3218, z: 0 } }), true);
-  assert.equal(attributes.get('recipe-for-disaster:culinaromancer-wave'), 5);
-  assert.equal(spawns.at(-1).definition.id, api.core.NpcIdentifiers.GELATINNOTH_MOTHER,
-    're-entering resumes the saved wave');
-  attributes.set('recipe-for-disaster:culinaromancer-wave', 1);
-  loginHandlers.findLast(Boolean)({ player });
-  deathHandlers.at(-1)({ player });
-  assert.equal(attributes.get('recipe-for-disaster:culinaromancer-wave'), -1);
-  assert.equal(player.getArea(), null);
-
-  attributes.set('recipe-for-disaster:culinaromancer-wave', 5);
-  assert.equal(portal.Use({ player, action: 'Use', location: { x: 3209, y: 3218, z: 0 } }), true);
-  const transformedMother = spawns.at(-1);
-  transformedMother.setNpcTransformationId(4889);
-  const advanceFinale = npcDeathHandlers.findLast((handler) => handler.toString().includes('encounter.wave !== wave'));
-  advanceFinale({ killer: player, npc: transformedMother, npcId: 4889 });
-  assert.equal(attributes.get('recipe-for-disaster:culinaromancer-wave'), 6,
-    'a transformed Mother reports its live cache id and still advances to the Culinaromancer');
-  assert.equal(spawns.at(-1).definition.id, api.core.NpcIdentifiers.CULINAROMANCER_9);
-  const finishDialogue = baseHandlers.custom.get('npc-dialogue:action')
-    .findLast((handler) => handler.toString().includes('ILo79M'));
-  const finish = () => finishDialogue({ player, stepId: 'ILo79M' });
-  finish();
-  assert.equal(quest.getStage(player), 4, 'all eight rescue flags alone cannot complete RFD');
-  assert.equal(attributes.get('quest.points'), 175, 'the final hand-in awards no QP before the last kill');
-  const culinaromancer = spawns.at(-1);
-  advanceFinale({ killer: player, npc: culinaromancer, npcId: api.core.NpcIdentifiers.CULINAROMANCER_9 });
-  assert.equal(attributes.get('recipe-for-disaster:culinaromancer-defeated'), true,
-    'only the owned sixth-wave Culinaromancer death earns the completion marker');
-  assert.equal(attributes.get('recipe-for-disaster:culinaromancer-wave'), 0);
-  finish();
-  assert.equal(quest.getStage(player), 5);
-  assert.equal(attributes.get('quest.points'), 176);
-  finish();
-  assert.equal(attributes.get('quest.points'), 176, 'replaying the final dialogue cannot award completion twice');
-  assert.equal(inventory.get(api.core.ItemIdentifiers.ANTIQUE_LAMP_3), 1);
 });
 
 test('RFD antique lamp advertises level 50 and consumes only after awarding XP', () => {
@@ -24450,13 +24374,16 @@ test('RFD parent and finale journals distinguish remaining rescues, prerequisite
     f.attrs.set('quest.desert_treasure_i.stage', 0);
     assert.match(f.open(name).text, /Desert Treasure I completed/);
     f.attrs.set('quest.desert_treasure_i.stage', 100);
-    assert.match(f.open(name).text, /through the portal and defeat him/);
+    // RFD-Finish tick 354: the opening story struck through, then the portal line, whatever the fight's progress.
+    const portalLine = /Culinaromancer.*into the.*portal.*and put an[\s\S]*end to his schemes once and for all!/;
+    assert.match(f.open(name).text, portalLine);
+    assert.ok(f.open(name).lines.some((line) => line.includes('<str>Before I could attack him though, he jumped into a magic')));
     f.attrs.set('recipe-for-disaster:culinaromancer-wave', -1);
-    assert.match(f.open(name).text, /through the portal/);
+    assert.match(f.open(name).text, portalLine);
     f.attrs.set('recipe-for-disaster:culinaromancer-wave', 3);
-    assert.match(f.open(name).text, /through the portal/);
+    assert.match(f.open(name).text, portalLine);
     f.attrs.set('recipe-for-disaster:culinaromancer-defeated', true);
-    assert.match(f.open(name).text, /speak to Aris to finish/);
+    assert.match(f.open(name).text, portalLine);
     f.attrs.set('quest.recipe_for_disaster.stage', 5);
     assert.match(f.open(name).text, /QUEST COMPLETE/);
     f.attrs.set('quest.recipe_for_disaster.stage', 4);
@@ -24586,7 +24513,9 @@ test('RFD parent journal lists all council names once with truthful complete or 
   assert.match(checkMembers(legacy, () => true).text, /finish the council's rescue at the banquet/);
   assert.equal(legacy.attrs.get('recipe-for-disaster:rescues'), 0);
   const freed = rfdJournalFixture({ flags: 255 });
-  assert.match(checkMembers(freed, () => true).text, /through the portal and defeat him/);
+  // RFD-Finish tick 354: once the finale can begin the parent journal is live's own story, no council list.
+  assert.match(freed.open('Recipe for Disaster').text, /into the portal and put an end to his schemes once and for all!/);
+  assert.doesNotMatch(freed.open('Recipe for Disaster').text, /Council members:/);
   freed.attrs.set('quest.points', 174);
   assert.match(checkMembers(freed, () => true).text, /175 quest points/);
   freed.attrs.set('quest.recipe_for_disaster.stage', 5);

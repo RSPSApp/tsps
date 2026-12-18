@@ -19991,6 +19991,7 @@
   {"level":0,"name":"Rat","x":3207,"y":3202,"id":2854,"wanderRadius":8},
   {"level":0,"name":"Rat","x":3207,"y":3203,"id":2854,"wanderRadius":8},
   {"level":0,"name":"Man","x":3207,"y":3227,"id":3106},
+  {"level":0,"name":"Aris","x":3211,"y":3225,"id":4848,"source":"rsprox:RFD-Finish","wanderRadius":2},
   {"level":0,"name":"Hans","x":3207,"y":3233,"id":3105,"wanderRadius":10},
   {"level":0,"name":"Sheep","x":3207,"y":3260,"id":2693},
   {"level":0,"name":"Guard","x":3208,"y":3234,"id":6709},

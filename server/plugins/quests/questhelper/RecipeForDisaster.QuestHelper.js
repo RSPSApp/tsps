@@ -4,6 +4,8 @@
 // describes actions. It deliberately does not call any dialogue/game action API.
 /** Rantz's spit-roast: the map's multiloc multi_chompybird_spitroast_entity (no generated ObjectIdentifiers entry). */
 const CHOMPY_SPIT_ROAST = 6895;
+/** hundred_portal_multi in Lumbridge's dining room (no generated ObjectIdentifiers entry). */
+const HUNDRED_PORTAL_MULTI = 12354;
 const PREFIX = 'recipe-for-disaster:';
 const OWNED_ATTRIBUTES = Object.freeze([
   'quest.points', 'quest.recipe_for_disaster.stage', ...['rescues', 'pirate-state', 'pirate-hides-given',
@@ -391,21 +393,23 @@ function createRfdRenderer({core, getQuests}) {
         if(flags!==255)return step('final-rescues','Free all eight council members before facing the Culinaromancer. Ask Aris about the remaining rescues.',[aris(),...rescueRows.filter(r=>!(flags&r[1])).map(r=>council(r[3],r[5],r[6]))]);
         points(175);needsQuest('desert_treasure_i');needsQuest('horror_from_the_deep');
         if(failedRequirements())return step('final-requirements','Meet the listed requirements, then talk to Aris at the Lumbridge council about the Culinaromancer.',[aris()]);
-        if(attr('culinaromancer-defeated')===true)return step('final-claim','Continue the post-fight dialogue with Aris to claim completion. The server only marks Recipe for Disaster complete after this dialogue.',[npc([N.ARIS,N.ARIS_2,N.ARIS_3])]);
+        // RFD-Finish: the dining room's portal (12354) leads into a copy of the Culinaromancer's room; culinaromancer-wave is
+        // the minions killed + 1 once Aris has warned the player, and the quest completes as Aris calls them back.
+        if(attr('culinaromancer-defeated')===true)return step('final-claim','Continue Aris\'s line to return to Lumbridge; Recipe for Disaster completes as you arrive.',[npc([N.ARIS,N.ARIS_2,N.ARIS_3])]);
         const wave=number('culinaromancer-wave');
-        if(wave===-1)return step('final-enter','Enter the portal at 3209,3218 in Lumbridge Castle to begin the dessert gauntlet. Bring combat supplies; prayer and retreat rules follow the encounter.',[object(O.PORTAL,3209,3218)]);
-        if(wave>=1&&wave<=6){
-          if(!at(1889,1910,5345,5366,2))return step('final-resume',`Enter the Lumbridge portal to resume dessert wave ${wave}.`,[object(O.PORTAL,3209,3218)]);
+        const portal=object(HUNDRED_PORTAL_MULTI,3209,3218);
+        if(!(wave>=1))return step('final-enter','Use the portal at 3209,3218 in Lumbridge Castle\'s dining room. Aris warns that Prayer will not work inside; bring combat supplies.',[portal]);
+        if(wave<=6){
           const waves=[
-            [[N.AGRITH_NA_NA],'Defeat Agrith Na-Na.'],
+            [[N.AGRITH_NA_NA],'Defeat Agrith-Na-Na.'],
             [[N.FLAMBEED],'Wear ice gloves before attacking Flambeed to avoid having your weapon unequipped.'],
-            [[N.KARAMEL],'Defeat Karamel; restore drained stats and manage her freeze attacks.'],
+            [[N.KARAMEL],'Defeat Karamel; each of her casts lowers every stat by 3 and empties the special attack bar.'],
             [[N.DESSOURT],'Defeat Dessourt with your combat supplies.'],
             [[4884,4885,4886,4887,4888,4889],'Match the Gelatinnoth Mother\'s current colour: white = air, blue = water, orange = melee, brown = earth, red = fire, green = ranged. She changes every 30 server ticks.'],
-            [[N.CULINAROMANCER_9],'Defeat the Culinaromancer, then continue Aris\'s completion dialogue.'],
+            [[N.CULINAROMANCER_9],'Defeat the Culinaromancer; Aris then calls you back and the quest completes.'],
           ];
           if(wave===2)need('Ice gloves worn',equipped(core.Equipment.HANDS_SLOT,[I.ICE_GLOVES]),[I.ICE_GLOVES]);
-          return step('final-wave-'+wave,waves[wave-1][1],[npc(waves[wave-1][0],1900,5355,2)]);
+          return step('final-wave-'+wave,`${waves[wave-1][1]} Leaving by a portal keeps your progress; the Lumbridge portal takes you back.`,[npc(waves[wave-1][0]),portal]);
         }
         return step('final-aris','Speak to Aris at the Lumbridge council about defeating the Culinaromancer, and continue until she opens the portal.',[aris()]);
       }

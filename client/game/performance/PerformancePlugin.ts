@@ -4,6 +4,7 @@ import { Plugin, type PluginDescriptor } from "@runelite/client/plugins/Plugin";
 import { CLIENT_TOKEN, inject } from "@runelite/client/plugins/PluginInjector";
 import type { OsrsClient } from "../OsrsClient";
 import { MapManager } from "../MapManager";
+import { diagEnv, diagMark } from "../diagnostics/mobileDiagnostics";
 import { setMapSquareCacheLimit } from "../worker/MapSquareCache";
 import { setSceneChunkCacheLimits } from "../../render/loader/SceneChunkCache";
 import { PerformanceConfig, PerformanceMode } from "./PerformanceConfig";
@@ -15,6 +16,44 @@ import {
     subscribePerformancePolicy,
     type PerformancePolicy,
 } from "./PerformancePolicy";
+
+function recordPolicy(policy: PerformancePolicy, reason: string): void {
+    diagEnv({
+        performance: {
+            mode: policy.mode,
+            preset: policy.preset,
+            tier: policy.tier,
+            sceneResolution: policy.sceneResolution,
+            drawDistanceCap: policy.drawDistanceCap,
+            lodThresholdCap: policy.lodThresholdCap,
+            fpsLimit: policy.fpsLimit,
+            workerCount: policy.workerCount,
+            mapSquareCacheLimit: policy.mapSquareCacheLimit,
+            sceneChunkMaxSquares: policy.sceneChunkMaxSquares,
+            cacheFullDat2: policy.cacheFullDat2,
+            cacheRestore: policy.cacheRestore,
+            cachePrefetch: policy.cachePrefetch,
+            nearbyOnlyMaps: policy.nearbyOnlyMaps,
+            oneMapSquarePerFrame: policy.oneMapSquarePerFrame,
+            hudMaxHz: policy.hudMaxHz,
+            reducedOverlayWork: policy.reducedOverlayWork,
+            handheld: policy.facts.handheld,
+            ios: policy.facts.ios,
+            phone: policy.facts.phone,
+            cores: policy.facts.cores,
+            deviceMemoryGb: policy.facts.deviceMemoryGb,
+        },
+    });
+    diagMark("performance-policy", reason, {
+        mode: policy.mode,
+        preset: policy.preset,
+        tier: policy.tier,
+        sceneResolution: policy.sceneResolution,
+        fpsLimit: policy.fpsLimit,
+        drawDistanceCap: policy.drawDistanceCap,
+        workers: policy.workerCount,
+    }, "info");
+}
 
 /** Applies the tier to the renderer/client state that can change without a reload. */
 function applyPolicyToClient(client: OsrsClient | undefined, policy: PerformancePolicy): void {
@@ -50,8 +89,9 @@ export class PerformancePlugin extends Plugin {
     private unsubscribe?: () => void;
 
     override async startUp(): Promise<void> {
-        initPerformancePolicy(this.configManager);
-        applyPolicyToClient(this.client, getPerformancePolicy());
+        const policy = initPerformancePolicy(this.configManager);
+        recordPolicy(policy, "initial");
+        applyPolicyToClient(this.client, policy);
         this.unsubscribe = subscribePerformancePolicy((policy) => applyPolicyToClient(this.client, policy));
     }
 
@@ -77,7 +117,8 @@ export class PerformancePlugin extends Plugin {
             // Selecting Auto is the user's "re-detect" action: do not reuse an older probe tier.
             clearAutoProbeCache();
         }
-        refreshPerformancePolicy();
-        applyPolicyToClient(this.client, getPerformancePolicy());
+        const policy = refreshPerformancePolicy();
+        recordPolicy(policy, `config changed: ${event.getKey()}`);
+        applyPolicyToClient(this.client, policy);
     }
 }

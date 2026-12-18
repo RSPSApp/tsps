@@ -1,4 +1,6 @@
 import { getCanvasCssSize } from "../../common/utils/DeviceUtil";
+import { RenderMonitor } from "../diagnostics/RenderMonitor";
+import { diagFlush, diagMark, diagPhase, getDiagnosticsStore } from "../diagnostics/mobileDiagnostics";
 import { RenderStats } from "./RenderStats";
 
 function isResizeDebug(): boolean {
@@ -28,8 +30,14 @@ function resizeCanvas(renderer: Renderer) {
     }
 
     if (changed) {
+        const prev = `${canvas.width}x${canvas.height}`;
         canvas.width = width;
         canvas.height = height;
+        diagMark("resize", `${prev} -> ${width}x${height}`, {
+            css: `${Math.round(cssW)}x${Math.round(cssH)}`,
+            canvas: `${width}x${height}`,
+            scale: safeResolutionScale,
+        }, "info");
         for (const listener of renderer.canvasResizeListeners) listener();
         return true;
     }
@@ -46,6 +54,7 @@ export abstract class Renderer {
     fpsLimit: number = 120;
 
     stats: RenderStats = new RenderStats();
+    protected readonly diagnosticsMonitor = new RenderMonitor(getDiagnosticsStore());
 
     private _resizeObs?: ResizeObserver;
     private _timeoutId?: ReturnType<typeof setTimeout>;
@@ -63,7 +72,28 @@ export abstract class Renderer {
     abstract init(): Promise<void>;
 
     initOnce(): Promise<void> {
-        return (this._initPromise ??= this.init());
+        return (this._initPromise ??= (async () => {
+            const done = diagPhase("renderer-init");
+            try {
+                await this.init();
+                done(this.rendererLabel());
+                diagFlush();
+            } catch (error) {
+                diagMark(
+                    "renderer-init-error",
+                    error instanceof Error ? error.message : String(error),
+                    { renderer: this.rendererLabel(), stack: error instanceof Error ? error.stack?.slice(0, 3000) : undefined },
+                    "error",
+                );
+                done("failed");
+                diagFlush();
+                throw error;
+            }
+        })());
+    }
+
+    private rendererLabel(): string {
+        return (this as { type?: string }).type ?? "renderer";
     }
 
     abstract cleanUp(): void;
@@ -73,6 +103,11 @@ export abstract class Renderer {
         this.running = true;
         this._framePacingDebtMs = 0;
         this._updateVisibilityMode();
+        diagMark("renderer", "start", {
+            renderer: this.rendererLabel(),
+            canvas: `${this.canvas.width}x${this.canvas.height}`,
+            fpsLimit: this.fpsLimit,
+        }, "info");
         this._scheduleNextFrame();
         if (this.runInBackground) {
             document.addEventListener("visibilitychange", this._onVisibilityChange);
@@ -80,6 +115,9 @@ export abstract class Renderer {
     }
 
     stop() {
+        if (this.running) {
+            diagMark("renderer", "stop", { renderer: this.rendererLabel() }, "info");
+        }
         this.running = false;
         this._framePacingDebtMs = 0;
         document.removeEventListener("visibilitychange", this._onVisibilityChange);
@@ -224,9 +262,25 @@ export abstract class Renderer {
 
             this.stats.update(time);
 
-            this.renderFrame(time, deltaTime, resized);
+            try {
+                this.renderFrame(time, deltaTime, resized);
+            } catch (error) {
+                diagMark(
+                    "render-error",
+                    error instanceof Error ? error.message : String(error),
+                    {
+                        renderer: this.rendererLabel(),
+                        frameCount: this.stats.frameCount,
+                        stack: error instanceof Error ? error.stack?.slice(0, 3000) : undefined,
+                    },
+                    "error",
+                );
+                diagFlush();
+                throw error;
+            }
 
             this.onFrameEnd();
+            this.diagnosticsMonitor.recordFrame(this.stats);
         } finally {
             if (this.running) {
                 this._scheduleNextFrame();
@@ -274,6 +328,7 @@ export abstract class Renderer {
         this.stats.update(time);
         this.renderFrame(time, deltaTime, resized);
         this.onFrameEnd();
+        this.diagnosticsMonitor.recordFrame(this.stats);
     }
 
     /** When true, continue rendering even when the tab is hidden/backgrounded. */

@@ -21,11 +21,13 @@ import {
 } from "../common/utils/CacheManifest";
 import {
     checkMobile,
+    isDebugMode,
     isIos,
     isStandaloneDisplayMode,
     isTouchDevice,
     getAppSafeAreaInsets,
 } from "../common/utils/DeviceUtil";
+import { DiagnosticsDebugOverlay } from "../components/DiagnosticsDebugOverlay";
 import { getPerformancePolicy } from "./performance/PerformancePolicy";
 import {
     describeStorageShortfall,
@@ -37,6 +39,7 @@ import { fetchCacheList, loadCacheFilesAuto } from "./Caches";
 import { GameContainer } from "./GameContainer";
 import { pickRendererType } from "./GameRenderers";
 import { OsrsClient } from "./OsrsClient";
+import { diagEnv, diagFlush, diagMark, diagPhase } from "./diagnostics/mobileDiagnostics";
 import { GameState } from "./login/GameState";
 import {
     getClientPreference,
@@ -140,6 +143,15 @@ function OsrsClientApp() {
             }
             return [...prev, message];
         });
+    }, []);
+
+    useEffect(() => {
+        diagMark("app-mount", "OsrsClientApp mounted", {
+            mobile: checkMobile(),
+            ios: isIos,
+            touch: isTouchDevice,
+            standalone: isStandaloneDisplayMode(),
+        }, "info");
     }, []);
 
     useEffect(() => {
@@ -263,17 +275,26 @@ function OsrsClientApp() {
         let rendererCheckTimer: ReturnType<typeof setTimeout> | undefined;
 
         const load = async () => {
+            const appLoadPhase = diagPhase("client-app-load");
+            try {
+            const cacheListPhase = diagPhase("cache-list-wait");
             const cacheList = await cachesPromise;
             if (!cacheList) {
+                cacheListPhase("missing");
                 setErrorMessage("Failed to load cache list");
                 throw new Error("No caches found");
             }
+            cacheListPhase(`${cacheList.caches.length} worlds`);
 
             // No URL params supported: always use latest cache
             let cacheInfo = cacheList.latest;
+            diagEnv({
+                cache: `${cacheInfo.name} rev ${cacheInfo.revision}`,
+                cacheSizeMb: typeof cacheInfo.size === "number" ? Math.round(cacheInfo.size / 1048576) : undefined,
+            });
 
             const isStandalone = isStandaloneDisplayMode();
-
+            const storagePhase = diagPhase("storage-check");
             const persisted = await ensurePersistentStorage();
 
             // On iOS PWA, storage is automatically persistent even if the API says otherwise
@@ -305,6 +326,10 @@ function OsrsClientApp() {
             const expectedBytes = Math.max(cacheSize, 256 * 1024 * 1024);
             const budget = await getStorageBudget();
             const enoughStorage = await hasEnoughStorage(expectedBytes);
+            storagePhase(
+                `persisted=${persisted}, enough=${enoughStorage}` +
+                    (budget ? `, free=${Math.round(budget.available / 1048576)}MB` : ""),
+            );
             if (!enoughStorage) {
                 setErrorMessage(
                     `Not enough storage available to keep the RuneScape cache. ${describeStorageShortfall(
@@ -315,6 +340,7 @@ function OsrsClientApp() {
                 return;
             }
 
+            const manifestPhase = diagPhase("cache-manifest");
             await pruneCacheStorage([cacheInfo.name]);
 
             const manifestEntry = await getCacheManifestEntry(cacheInfo.name);
@@ -331,6 +357,7 @@ function OsrsClientApp() {
                     }
                 }
             }
+            manifestPhase(manifestEntry ? (cacheInvalidated ? "invalidated" : "complete") : "none");
 
             if (cacheInvalidated && hasCacheStorage()) {
                 try {
@@ -346,17 +373,26 @@ function OsrsClientApp() {
                 return;
             }
             console.log(`[renderer] using ${rendererType}`);
+            diagEnv({ renderer: rendererType });
 
             // Create OsrsClient without cache - starts in DOWNLOADING state
+            const createPhase = diagPhase("client-create");
             const client = new OsrsClient(
                 workerPool,
                 cacheList,
                 rendererType,
                 // No cache yet - will be initialized after download
             );
+            createPhase(`${rendererType}, ${workerCount} workers`);
             clientToDispose = client;
             if (new URLSearchParams(window.location.search).get("cache") === "1") client.loginState.titleMusicDisabled = true;
-            void client.prepareLoginScreen();
+            const preparePhase = diagPhase("login-screen-prepare");
+            void client.prepareLoginScreen()
+                .then(() => preparePhase("ready"))
+                .catch((error) => {
+                    preparePhase("failed");
+                    diagMark("login-screen-prepare", error instanceof Error ? error.message : String(error), {}, "warn");
+                });
 
             // Set OsrsClient immediately so GameContainer can render the login overlay
             setOsrsClient(client);
@@ -375,12 +411,24 @@ function OsrsClientApp() {
             ];
 
             // Sparse (on-demand) loading when supported; legacy full download otherwise.
+            let lastProgressLabel = "\0";
+            let lastProgressBucket = -1;
             const cache = await loadCacheFilesAuto(
                 cacheInfo,
                 abortController.signal,
                 (progress) => {
                     // Route download progress through OsrsClient to LoginState
                     client.setDownloadProgress(progress.current, progress.total, progress.label);
+                    const bucket = Math.floor((progress.current / Math.max(1, progress.total)) * 4);
+                    if ((progress.label ?? "") !== lastProgressLabel || bucket !== lastProgressBucket) {
+                        lastProgressLabel = progress.label ?? "";
+                        lastProgressBucket = bucket;
+                        diagMark("cache-progress", progress.label, {
+                            current: progress.current,
+                            total: progress.total,
+                            percent: Math.round((progress.current / Math.max(1, progress.total)) * 100),
+                        }, "info");
+                    }
                 },
                 extraIndexIds,
             );
@@ -389,6 +437,7 @@ function OsrsClientApp() {
             // Wait for React to render GameContainer/Canvas and for renderer to initialize
             // This is needed because if cache is already cached, loadCacheFiles returns instantly
             // and we'd call initCache before the render loop is running
+            const readyPhase = diagPhase("renderer-ready-wait");
             await new Promise<void>((resolve) => {
                 const checkRenderer = () => {
                     if (disposed) {
@@ -404,19 +453,23 @@ function OsrsClientApp() {
                 // Give React time to render (state updates are async)
                 rendererCheckTimer = setTimeout(checkRenderer, 100);
             });
+            readyPhase(client.renderer?.running ? "running" : "disposed");
 
             if (disposed) return;
 
             // ========== Initialize cache and finalize OsrsClient ==========
+            const initPhase = diagPhase("client-init");
             client.initCache(cache);
             client.init();
             client.clientPlugins.clientReady(abortController.signal);
+            initPhase("cache init + client init + plugins ready");
 
             // ========== Login Screen Flow ==========
             setAutoSendHandshake(false);
 
             const unsubLogin = subscribeLoginResponse((response) => {
                 if (response.success) {
+                    diagMark("login", "login accepted", { displayName: response.displayName }, "info");
                     console.log("[OsrsClientApp] Login successful");
                     client.onLoginAccepted(response.loginToken, response.displayName, getSessionLoginFlags());
                     const username =
@@ -424,6 +477,10 @@ function OsrsClientApp() {
                     const handshake = () => sendHandshake(username);
                     if (!client.clientPlugins.beforeLoginHandshake(handshake)) handshake();
                 } else {
+                    diagMark("login", `login failed: ${response.errorCode ?? response.error ?? "unknown"}`, {
+                        errorCode: response.errorCode,
+                        error: response.error,
+                    }, "warn");
                     console.log(
                         "[OsrsClientApp] Login failed:",
                         response.errorCode,
@@ -438,11 +495,13 @@ function OsrsClientApp() {
             });
 
             const unsubHandshake = subscribeHandshake((info) => {
+                diagMark("login", "handshake received", { name: info.name }, "info");
                 console.log("[OsrsClientApp] Handshake received, player logged in:", info.name);
                 client.onLoginSuccess();
             });
             loginUnsubscribers.push(unsubLogin, unsubHandshake);
 
+            const manifestWritePhase = diagPhase("cache-manifest-write");
             try {
                 const fileNames = cache.files.getFileNames();
                 await writeCacheManifestEntry({
@@ -452,7 +511,23 @@ function OsrsClientApp() {
                     size: cacheInfo.size,
                     revision: cacheInfo.revision,
                 });
-            } catch {}
+                manifestWritePhase(`${fileNames.length} files`);
+            } catch {
+                manifestWritePhase("failed");
+            }
+            appLoadPhase("ready");
+            diagFlush();
+            } catch (error) {
+                appLoadPhase("failed");
+                diagMark(
+                    "startup-error",
+                    error instanceof Error ? error.message : String(error),
+                    { stack: error instanceof Error ? error.stack?.slice(0, 4000) : undefined },
+                    "error",
+                );
+                diagFlush();
+                throw error;
+            }
         };
 
         // Attempt to load regardless of platform; rely on feature detection
@@ -713,7 +788,9 @@ function OsrsClientApp() {
     // The editor is an overlay, not a replacement: the client only finishes loading its cache once
     // GameContainer has rendered, so hiding the game behind an early return leaves every preview
     // waiting for loaders that never arrive.
-    const cacheEditor = new URLSearchParams(window.location.search).get("cache") === "1";
+    const searchParams = new URLSearchParams(window.location.search);
+    const cacheEditor = searchParams.get("cache") === "1";
+    const showDiagnosticsUi = isDebugMode || searchParams.has("diagnostics");
 
     return (
         <div className={appClassName}>
@@ -725,6 +802,7 @@ function OsrsClientApp() {
                     <CacheEditor client={osrsClient} />
                 </Suspense>
             ) : null}
+            {showDiagnosticsUi ? <DiagnosticsDebugOverlay /> : null}
         </div>
     );
 }

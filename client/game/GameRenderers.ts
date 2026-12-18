@@ -1,6 +1,7 @@
 import { isWebGPUSupported } from "../common/utils/DeviceUtil";
 import { WebGLOsrsRenderer } from "../render/WebGLOsrsRenderer";
 import { WebGPURenderer } from "../render/webgpu/WebGPURenderer";
+import { diagEnv, diagMark, diagPhase } from "./diagnostics/mobileDiagnostics";
 import { GameRenderer } from "./GameRenderer";
 import { OsrsClient } from "./OsrsClient";
 
@@ -24,6 +25,7 @@ export function getRendererName(type: OsrsRendererType): string {
 }
 
 export function createRenderer(type: OsrsRendererType, osrsClient: OsrsClient): GameRenderer {
+    diagMark("renderer-create", getRendererName(type), { type }, "info");
     switch (type) {
         case WEBGL:
             return new WebGLOsrsRenderer(osrsClient);
@@ -71,6 +73,7 @@ function storedRendererType(): OsrsRendererType | undefined {
  * (no `navigator.gpu`, no adapter, request rejected) falls back to WebGL.
  */
 export async function pickRendererType(): Promise<OsrsRendererType | undefined> {
+    const done = diagPhase("renderer-select");
     const requested = getRequestedRendererType();
     const webglReady = WebGLOsrsRenderer.isSupported();
     // Only ask for a WebGPU adapter when the result can matter: WebGPU was requested,
@@ -85,14 +88,24 @@ export async function pickRendererType(): Promise<OsrsRendererType | undefined> 
         }
     }
     webgpuAdapterAvailable = webgpuReady;
+    diagMark("renderer-pick", "renderer capabilities", {
+        requested: requested ?? "default",
+        webglReady,
+        webgpuApi: isWebGPUSupported,
+        webgpuReady,
+        probed: shouldProbe,
+    }, "info");
 
     if (requested === WEBGPU && !webgpuReady) {
         console.warn("[renderer] WebGPU requested but unavailable; falling back to WebGL");
     }
-    if (requested === WEBGL && webglReady) return WEBGL;
-    if (requested === WEBGPU && webgpuReady) return WEBGPU;
-    if (PREFER_WEBGPU_DEFAULT && webgpuReady) return WEBGPU;
-    if (webglReady) return WEBGL;
-    if (webgpuReady) return WEBGPU;
-    return undefined;
+    let selected: OsrsRendererType | undefined;
+    if (requested === WEBGL && webglReady) selected = WEBGL;
+    else if (requested === WEBGPU && webgpuReady) selected = WEBGPU;
+    else if (PREFER_WEBGPU_DEFAULT && webgpuReady) selected = WEBGPU;
+    else if (webglReady) selected = WEBGL;
+    else if (webgpuReady) selected = WEBGPU;
+    diagEnv({ rendererSelected: selected ?? "none" });
+    done(selected ? getRendererName(selected) : "none available");
+    return selected;
 }

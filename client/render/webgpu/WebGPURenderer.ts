@@ -7,6 +7,7 @@ import { mat4, vec3 } from "gl-matrix";
 
 import { isMobileMode, isWebGPUSupported } from "../../common/utils/DeviceUtil";
 import { GameRenderer } from "../../game/GameRenderer";
+import { diagEnv, diagFlush, diagMark, diagPhase } from "../../game/diagnostics/mobileDiagnostics";
 import { getPerformancePolicy, webgpuSampleCount, type PerformancePolicy } from "../../game/performance/PerformancePolicy";
 import type {
     HitsplatEventPayload,
@@ -283,13 +284,26 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
             throw new Error("[webgpu] no adapter available");
         }
         this.device = await adapter.requestDevice();
+        diagEnv({
+            gpu: {
+                api: "webgpu",
+                adapterInfo: adapter.info ? { ...adapter.info } : undefined,
+            },
+        });
+        diagMark("webgpu-init", "device ready", {
+            format: navigator.gpu.getPreferredCanvasFormat(),
+            adapter: adapter.info ? { ...adapter.info } : undefined,
+        }, "info");
         this.device.lost.then((info) => {
             // GPUDeviceLostInfo's fields are getters: logged as an object they print as {}.
+            diagMark("gpu-device-lost", `${info.reason}: ${info.message}`, { reason: info.reason }, "error");
+            diagFlush();
             console.error(`[webgpu] device lost (${info.reason}): ${info.message}`);
         });
         // WebGPU validation errors are reported asynchronously and do not throw; surface them
         // with the [webgpu] tag the smoke test scans for.
         this.device.onuncapturederror = (event) => {
+            diagMark("webgpu-error", event.error.message, {}, "error");
             console.error("[webgpu] uncaptured error", event.error.message);
         };
 
@@ -359,13 +373,23 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
 
     private async initWorldResources(): Promise<void> {
         if (this.world || !this.device || !this.osrsClient.loadedCache) return;
+        const worldPhase = diagPhase("webgpu-world-resources");
         try {
             this.world = await WorldResources.create(this.device, this.osrsClient, this.format);
             this.actors = new WebGPUActors(this);
             this.overlays = new WebGPUOverlays(this);
             await this.actors.init();
             await this.overlays.init();
+            worldPhase("world + actors + overlays ready");
         } catch (error) {
+            worldPhase("failed");
+            diagMark(
+                "webgpu-init-error",
+                error instanceof Error ? error.message : String(error),
+                { stack: error instanceof Error ? error.stack?.slice(0, 3000) : undefined },
+                "error",
+            );
+            diagFlush();
             console.error("[webgpu] world resources init failed", error);
         }
         // The world and actor pipelines compile off the GPU thread (./multisample.ts); the
@@ -377,7 +401,10 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
         // the draws build what is still missing themselves.
         const limit = new Promise<void>((resolve) => setTimeout(resolve, SCENE_PIPELINE_WAIT_MS));
         void Promise.race([scenePipelinesCompiled(), limit]).then(() => {
-            if (this.world === world) this.scenePipelinesReady = true;
+            if (this.world === world) {
+                this.scenePipelinesReady = true;
+                diagMark("webgpu-init", "scene pipelines ready", {}, "info");
+            }
         });
     }
 

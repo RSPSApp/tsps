@@ -26,6 +26,7 @@ import {
 import { GearTextureLoader } from "../custom/items/GearTextureLoader";
 import { subscribePluginMessages } from '../network/serverConnection/domain/pluginMessages';
 import { receiveActorVisual } from '../render/gfx/ActorVisuals';
+import { diagEnv, diagFlush, diagMark, diagPhase, diagState } from "./diagnostics/mobileDiagnostics";
 import { AGILITY_HELPER_HIGHLIGHT_OBSTACLES_ENABLED, HELPER_AGILITY_HIGHLIGHTED_COURSE } from "@runelite/api/gameval/VarbitID";
 import { retainedInventory, stopInventoryTransmit } from "./sync/InventoryStopTransmit";
 import { openClientUrl } from "../common/openUrl";
@@ -1421,6 +1422,9 @@ export class OsrsClient {
         rendererType: OsrsRendererType,
         cache?: LoadedCache,
     ) {
+        const ctorDone = diagPhase("client-constructor");
+        diagMark("client-constructor", "begin", { rendererType, cache: cache?.info.name }, "info");
+        diagEnv({ renderer: rendererType });
         ClientState.isWorldEntityTile = (tileX, tileY) =>
             this.worldViewManager.isWorldEntityTile(tileX, tileY);
         document.addEventListener(
@@ -1578,6 +1582,8 @@ export class OsrsClient {
         if (cache) {
             this.initCache(cache);
         }
+        ctorDone(`renderer ${rendererType}`);
+        diagMark("client-constructor", "complete", {}, "info");
     }
 
     /** Visible cache type for an NPC examine, including transforms and custom type aliases. */
@@ -6235,6 +6241,7 @@ export class OsrsClient {
                 }
             } catch {}
         }
+        diagMark("client-init", "default player ready", {}, "info");
     }
 
     // ========== Login Screen Methods ==========
@@ -6314,6 +6321,7 @@ export class OsrsClient {
     updateGameState(newState: GameState): void {
         const oldState = this.gameState;
         if (oldState === newState) return;
+        const transitionStarted = performance.now();
 
         if (shouldFadeOutLoginMusicForTransition(oldState, newState)) {
             this.cancelPendingLoginMusicStart();
@@ -6359,6 +6367,19 @@ export class OsrsClient {
         // Do the state machine transition FIRST
         // This ensures this.gameState returns the new state when callbacks fire
         this.stateMachine.transition(newState, true);
+        diagState(GameState[newState] ?? String(newState));
+        diagEnv({ loggedIn: newState === GameState.LOGGED_IN });
+        diagMark(
+            "game-state",
+            `${GameState[oldState] ?? oldState} -> ${GameState[newState] ?? newState}`,
+            {
+                from: GameState[oldState] ?? oldState,
+                to: GameState[newState] ?? newState,
+                ms: Math.round(performance.now() - transitionStarted),
+            },
+            "info",
+        );
+        diagFlush();
 
         if (newState === GameState.LOGIN_SCREEN) {
             if (!this.loginState.titleMusicDisabled) this.scheduleLoginMusicStart(100);
@@ -6393,6 +6414,13 @@ export class OsrsClient {
                 setTimeout(waitForIdle, 100);
                 return;
             }
+            diagMark("scene-ready", "first gameplay scene ready", {
+                frameCount: this.renderer.stats.frameCount,
+                fps: Math.round(this.renderer.stats.frameTimeFps),
+                maps: this.renderer.stats.visibleMaps,
+                loadedMaps: this.renderer.stats.loadedMaps,
+            }, "info");
+            diagFlush();
             startSparsePrefetch(this.loadedCache);
         };
         setTimeout(waitForIdle, 0);
@@ -7317,6 +7345,13 @@ export class OsrsClient {
     }
 
     initCache(cache: LoadedCache): void {
+        diagMark("cache-init", "initCache begin", {
+            cache: cache.info.name,
+            revision: cache.info.revision,
+            sparse: !!cache.sparse,
+            type: cache.type,
+        }, "info");
+        diagEnv({ cache: `${cache.info.name} rev ${cache.info.revision}`, cacheType: cache.type });
         // Transition from DOWNLOADING to LOADING state
         if (this.gameState === GameState.DOWNLOADING) {
             this.updateGameState(GameState.LOADING);
@@ -7415,12 +7450,18 @@ export class OsrsClient {
      * Each phase: set progress, force render, wait for next frame.
      */
     private async runPhasedLoading(cache: LoadedCache): Promise<void> {
+        const loadingDone = diagPhase("login-phased-loading");
+        const loadingStarted = performance.now();
         const showPhase = async (percent: number, text: string) => {
             this.loginState.loadingPercent = percent;
             this.loginState.loadingText = text;
             try {
                 this.renderer?.forceImmediateRender();
             } catch {}
+            diagMark("login-loading-phase", text, {
+                percent,
+                elapsedMs: Math.round(performance.now() - loadingStarted),
+            }, "info");
             await new Promise<void>((r) => setTimeout(r, 1));
         };
 
@@ -7734,11 +7775,19 @@ export class OsrsClient {
             this.loginState.loadingText = "";
             this.loginState.loginIndex = LoginIndex.WELCOME;
             this.updateGameState(GameState.LOGIN_SCREEN);
+            loadingDone(`total ${Math.round(performance.now() - loadingStarted)}ms`);
 
             // Auto-login if credentials provided via URL params
             this.tryAutoLogin();
         } catch (err) {
             console.error("[OsrsClient] Phased loading failed:", err);
+            diagMark(
+                "login-loading-error",
+                err instanceof Error ? err.message : String(err),
+                { stack: err instanceof Error ? err.stack?.slice(0, 4000) : undefined },
+                "error",
+            );
+            loadingDone("failed");
             this.loginState.loadingPercent = 100;
             this.loginState.loadingText = "";
             this.loginState.loginIndex = LoginIndex.WELCOME;
@@ -9041,6 +9090,8 @@ export class OsrsClient {
     }
 
     notifyRendererReady(): void {
+        diagMark("renderer-ready", "renderer notified ready", {}, "info");
+        diagFlush();
         this.npcInstances.notifyRendererReady();
     }
 
@@ -9128,6 +9179,8 @@ export class OsrsClient {
     }
 
     setRenderer(renderer: GameRenderer): void {
+        diagMark("renderer-switch", (renderer as { type?: string }).type ?? "renderer", {}, "info");
+        diagEnv({ renderer: (renderer as { type?: string }).type });
         this.renderer = renderer;
         this.applyDisplayDefaults();
         this.renderer.initCache();
@@ -9633,6 +9686,8 @@ export class OsrsClient {
      */
     dispose(): void {
         document.body.classList.remove("map-editor-launching");
+        diagMark("client-dispose", "OsrsClient dispose", {}, "info");
+        diagFlush();
         console.log("[OsrsClient] Disposing...");
         try {
             this.renderer?.stop();

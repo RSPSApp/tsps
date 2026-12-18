@@ -1,0 +1,119 @@
+import type { RenderStats } from "../render/RenderStats";
+import type { RenderSample } from "./DiagnosticsTypes";
+import type { DiagnosticsStore } from "./DiagnosticsStore";
+
+export function readHeapMb(): number | undefined {
+    try {
+        const memory = (performance as Performance & {
+            memory?: { usedJSHeapSize?: number };
+        }).memory;
+        if (memory?.usedJSHeapSize !== undefined) {
+            return Math.round((memory.usedJSHeapSize / (1024 * 1024)) * 10) / 10;
+        }
+    } catch {}
+    return undefined;
+}
+
+function round(value: number, digits = 1): number {
+    const scale = 10 ** digits;
+    return Math.round(value * scale) / scale;
+}
+
+/**
+ * Turns a renderer's per-frame stats into one compact sample per second plus rare stall events.
+ * Per-frame work is only arithmetic and field updates; no objects are allocated until a sample.
+ */
+export class RenderMonitor {
+    private windowStart = 0;
+    private frames = 0;
+    private frameSum = 0;
+    private frameMax = 0;
+    private jsSum = 0;
+    private jsMax = 0;
+    private slow25 = 0;
+    private slow50 = 0;
+    private lastStallLog = -Infinity;
+
+    constructor(
+        private readonly store: DiagnosticsStore | undefined,
+        private readonly nowPerf: () => number = () =>
+            typeof performance !== "undefined" ? performance.now() : Date.now(),
+        private readonly hidden: () => boolean = () =>
+            typeof document !== "undefined" ? !!document.hidden : false,
+    ) {}
+
+    recordFrame(stats: RenderStats): void {
+        if (!this.store) return;
+        const now = this.nowPerf();
+        if (this.windowStart === 0) this.windowStart = now;
+        const delta = stats.frameTime;
+        const js = stats.frameTimeJs;
+        if (Number.isFinite(delta) && delta > 0) {
+            this.frames++;
+            this.frameSum += delta;
+            if (delta > this.frameMax) this.frameMax = delta;
+            if (delta > 25) this.slow25++;
+            if (delta > 50) this.slow50++;
+            if (delta > 2_000 && now - this.lastStallLog > 2_000) {
+                this.lastStallLog = now;
+                this.store.mark(
+                    "frame-stall",
+                    `frame interval ${Math.round(delta)}ms`,
+                    { ms: Math.round(delta), jsMs: round(js), frameCount: stats.frameCount },
+                    "warn",
+                );
+            }
+        }
+        if (Number.isFinite(js) && js >= 0) {
+            this.jsSum += js;
+            if (js > this.jsMax) this.jsMax = js;
+        }
+        const elapsed = now - this.windowStart;
+        if (elapsed >= 1_000) {
+            if (this.frames > 0) {
+                this.emitSample(stats, elapsed);
+            }
+            this.resetWindow(now);
+        }
+    }
+
+    private emitSample(stats: RenderStats, elapsedMs: number): void {
+        const store = this.store;
+        if (!store) return;
+        const frames = this.frames;
+        const fps = stats.frameTimeFps > 0 ? stats.frameTimeFps : (frames * 1000) / Math.max(elapsedMs, 1);
+        const sample: RenderSample = {
+            t: Math.round(store.elapsed()),
+            fps: round(fps),
+            frame: round(this.frameSum / frames),
+            js: round(this.jsSum / frames),
+            maxFrame: round(this.frameMax),
+            maxJs: round(this.jsMax),
+            frames,
+            slow25: this.slow25,
+            slow50: this.slow50,
+            heap: readHeapMb(),
+            maps: stats.visibleMaps,
+            loadedMaps: stats.loadedMaps,
+            tris: stats.trianglesSubmitted,
+            batches: stats.drawBatches,
+            w: stats.width,
+            h: stats.height,
+            sw: stats.sceneWidth,
+            sh: stats.sceneHeight,
+            hidden: this.hidden(),
+        };
+        store.noteRenderSample(sample);
+    }
+
+    private resetWindow(now: number): void {
+        this.windowStart = now;
+        this.frames = 0;
+        this.frameSum = 0;
+        this.frameMax = 0;
+        this.jsSum = 0;
+        this.jsMax = 0;
+        this.slow25 = 0;
+        this.slow50 = 0;
+    }
+}

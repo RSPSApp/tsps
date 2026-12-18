@@ -1,6 +1,11 @@
 const { ShortcutAnim, between } = require("./Builders.Agility");
 const { hideSideTabs, restoreSideTabs } = require("../../../quests/QuestScenes");
 
+/** The Dorgesh-Kaan mine tunnel's rocks dug (lost_tribe_hole_2_dug), and the squeeze through it (human_pipesqueeze, human_pipeunsqueeze). */
+const HOLE_DUG_VARBIT = 538;
+const SQUEEZE_IN = 746;
+const SQUEEZE_OUT = 748;
+
 /**
  * The River Lum's broken raft, between Lumbridge and Al Kharid (Wiki: Broken Raft). As captured, both ways
  * (rsprox 347, rev 230, ticks 1945 west to east and 4061 east to west, counted from the first shot): the
@@ -12,10 +17,6 @@ const { hideSideTabs, restoreSideTabs } = require("../../../quests/QuestScenes")
  * `grapple: false` is the Jump-to crossing at 48 Agility without the grapple (Wiki, the 12 August 2026 update).
  * Ours: nothing captures it, so it is the grapple's two swims without the shots, ropes or messages.
  */
-/** The Dorgesh-Kaan mine tunnel's rocks dug (lost_tribe_hole_2_dug), and the squeeze through it (human_pipesqueeze, human_pipeunsqueeze). */
-const HOLE_DUG_VARBIT = 538;
-const SQUEEZE_IN = 746;
-const SQUEEZE_OUT = 748;
 const RAFT_WEST = [3252, 3180];
 const RAFT_EAST = [3253, 3179];
 const BANKS = {

@@ -277,43 +277,51 @@ function createInfiltration(api, ctx) {
   /** Zanik's shot from `from` at guard `index`: drawn and fired now, and the guard down on the bolt. */
   /**
    * Zanik shoots guard `index` from `from`, then `after` runs ([ticks after the shot, callback]...). She walks to the
-   * tile first (issue #8247); live only ever puts her there when she is a tile or two away (1002637 ticks 2094, 2297).
+   * tile (issue #8247); how she gets there is the recording's for each guard (1002637), `mode`:
+   * - "arrive": walked, and she shoots with her last step (guard 3, ticks 2245-2246; guard 5, 2339);
+   * - "step": walked, and she shoots the tick after (guard 1, ticks 2176-2177);
+   * - "snap": put there from a tile or two away, and she shoots the tick after (guard 2, ticks 2094 and 2204;
+   *   guard 4, 2297-2298). Further off she walks the whole way.
    */
-  function fire(player, state, index, from, after = [], { walk = false } = {}) {
+  function fire(player, state, index, from, after = [], mode = "arrive") {
     const zanik = state.cast.zanik;
     zanik.setFollowing(null);
-    approach(player, state, zanik, from, walk, () => {
+    approach(player, state, zanik, from, mode, () => {
       shoot(player, state, index, from);
       for (const [ticks, then] of after) stagehand.at(player, state, ticks, then);
     });
   }
-  /** `walk`: a step of a tile is walked, not put (guard 1: 1002637 ticks 2176-2177; guard 2 is put, tick 2204). */
-  function approach(player, state, zanik, from, walk, then, waited = 0) {
+  function approach(player, state, zanik, from, mode, then, waited = 0) {
     const start = here(zanik), away = Math.max(Math.abs(start.x - from[0]), Math.abs(start.y - from[1]));
+    const movement = zanik.getMovementQueue();
     if (away === 0) {
-      zanik.getMovementQueue().reset();
+      movement.reset();
       then();
       return;
     }
-    if (walk && away === 1 && waited === 0) {
-      // One step, and she shoots as she lands.
-      zanik.getMovementQueue().reset();
-      Scenes.walk(zanik, from);
-      stagehand.at(player, state, 1, then);
-      return;
-    }
-    if ((!walk && away <= SNAP) || waited >= WALK_LIMIT) {
-      // Put there, she shoots the next tick, as live (a shot sent with the move is not seen).
-      zanik.getMovementQueue().reset();
+    const put = () => {
+      // A shot sent with the move is not seen, so she shoots the tick after, as live.
+      movement.reset();
       zanik.moveTo(Scenes.tileFor(player, from));
       stagehand.at(player, state, 1, then);
+    };
+    if (waited === 0) {
+      if (mode === "snap" && away <= SNAP) return put();
+      movement.reset();
+      Scenes.walk(zanik, from);
+      if (mode === "step" && away === 1) {
+        stagehand.at(player, state, 1, then);
+        return;
+      }
+    } else if (waited >= WALK_LIMIT) {
+      return put();
+    }
+    // Tasks run before NPCs move, so with one step left she takes it this tick, and the shot goes with it.
+    if (mode === "arrive" && away === 1 && movement.size() > 0) {
+      then();
       return;
     }
-    if (waited === 0) {
-      zanik.getMovementQueue().reset();
-      Scenes.walk(zanik, from);
-    }
-    stagehand.at(player, state, 1, () => approach(player, state, zanik, from, walk, then, waited + 1));
+    stagehand.at(player, state, 1, () => approach(player, state, zanik, from, mode, then, waited + 1));
   }
   function shoot(player, state, index, from) {
     const guard = state.cast[`guard${index}`], zanik = state.cast.zanik;
@@ -358,7 +366,7 @@ function createInfiltration(api, ctx) {
     stagehand.at(player, state, 1, () => fire(player, state, 1, [2573, 5188, 0], [
       [3, () => show(player, N.GUARD_65, uh)],
       [7, () => fallen(player, state, 1, rest)],
-    ], { walk: true }));
+    ], "step"));
   }
 
   function shootSecond(player, state) {
@@ -374,7 +382,7 @@ function createInfiltration(api, ctx) {
           Scenes.walk(state.cast.zanik, [2566, 5191, 0]);
           fallen(player, state, 2, [S.pick(SECOND, "Thanks, [player name]!"), ...coast(player)]);
         }],
-      ]);
+      ], "snap");
     });
   }
 
@@ -427,7 +435,7 @@ function createInfiltration(api, ctx) {
     fire(player, state, 4, [EAST_X, CORRIDOR_Y, 0], [[7, () => {
       state.told = null;
       fallen(player, state, 4, S.variant("ham-seek-luring-the-fourth-guard-towards-you"));
-    }]]);
+    }]], "snap");
   }
 
   function shootFifth(player, state, at) {
@@ -641,7 +649,7 @@ function createInfiltration(api, ctx) {
     if (event.stepId === "LUQJvZ" || event.stepId === "w44yWG") event.box = { statement: true };
   }
 
-  return { enter, meeting, climbUp, claimLadder, talkGuard, talkZanik, squeeze, useDoor, listen, handleAction, sync, roomOf, inStorerooms, EXIT, STOREROOMS };
+  return { enter, meeting, climbUp, claimLadder, talkGuard, talkZanik, squeeze, useDoor, listen, handleAction, sync, roomOf, inStorerooms, fire, EXIT, STOREROOMS };
 }
 
 module.exports = { createInfiltration, ROOM, PASSAGES };

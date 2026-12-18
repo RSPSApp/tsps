@@ -139,9 +139,12 @@ collected, and the mill has its dwarf, crate, fight, machine and tunnel.
     up to Juna, past her tail to the tears and back, laughs (5991), drinks (5996, sound 1085) and is marked (spotanim
     692, 4205, sound 1089). The lines from "I collected the tears" to "What -- what's happening?" are on the server's
     clock with no continue, as live.
-  - **The storerooms:** Zanik walks to her shooting tile and shoots on the next tick. For the first guard a step of one
-    tile is walked (ticks 2176-2177); for the others she is put there from a tile or two away (ticks 2094, 2204, 2297),
-    on the second guard's line. "Uh!" and "Unk!" come three ticks after the shot, the next line seven (ticks 2175-2212). Listening (tick 2353): the
+  - **The storerooms:** Zanik gets to each shooting tile as she does live. For the third and fifth guards she walks and
+    shoots with her last step (ticks 2245-2246, 2339). For the first she walks her step and shoots the tick after
+    (2176-2177). For the second and fourth she is put there from a tile away and shoots the tick after (2094, 2204,
+    2297-2298); further off she walks all the way. "Uh!" and "Unk!" come three ticks after the shot, the next line seven
+    (ticks 2175-2346). Ours: the third guard's shot is a tick after live's, as a dialogue choice is handled after NPCs
+    move on its tick, so her walk starts a tick later. Test: `server/tests/ham-storeroom.test.cjs`. Listening (tick 2353): the
     player steps to the right-hand door (2572,5203), Zanik is put at the left one, and both bend to listen (4195, 4201)
     at "You listen at the door...". The meeting flashback bends the player too (tick 2869).
   - **Out of the camp (tick 2472):** the camera and "Zanik?" wait six ticks after the climb, as live.

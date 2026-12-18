@@ -3023,6 +3023,24 @@ test('a Logout click between the corpse click and the loot tick keeps the harves
   assert.equal(rolled, 1, 'the scheduled delivery does not roll again');
 });
 
+test('a Logout click in the loot window with a full pack leaves the overflow outside the lair, where it outlives the destroyed copy', t => {
+  const owner = player(t), session = enter(owner);
+  invulnerable(owner);
+  core.CombatFactory.addPendingHit(new core.PendingHit(owner, session.boss, core.CombatFactory.RANGED_COMBAT,
+    { damage: 1500, delay: 0, rollAccuracy: false, experience: false }));
+  until(() => session.corpse, 25, 'the native death leaves the corpse');
+  const inventory = owner.getInventory();
+  for (let slot = 0; slot < 28; slot++) inventory.adds(core.ItemIdentifiers.SHARK, 1);
+  assert.equal(inventory.getFreeSlots(), 0, 'the pack is full');
+  assert.equal(Rewards.openStomach({ player: owner, npc: session.corpse }), true);
+  core.World.getPlayers().remove(owner);
+  for (let tick = 0; tick < 6; tick++) core.TaskManager.process();
+  assert.equal(session.area.isDestroyed(), true, 'the lair copy is gone');
+  const outside = Common.loc(Common.data.outside);
+  const left = [...core.World.getItems()].filter(entry => entry && entry.getPosition().equals(outside));
+  assert.ok(left.length > 0, 'the overflow is on the exit tile outside, not in the destroyed copy');
+});
+
 test('the boss bar opens two ticks after the first boss, follows its hitpoints and fades four ticks after the kill', t => {
   const p = player(t);
   const events = [];

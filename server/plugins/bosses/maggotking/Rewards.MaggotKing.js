@@ -59,11 +59,15 @@ function roll(player, npcKey, boss = false) {
   return request.drops;
 }
 
-/** Puts the harvested loot in the pack, or at the player's feet when it will not fit. */
-function give(player, drops) {
-  const location = player.getLocation();
+/**
+ * Puts the harvested loot in the pack, or at the player's feet when it will not fit. When the player is leaving the
+ * world or the lair (`leaving`), the lair copy is about to be destroyed with everything on its floor, so the overflow
+ * goes to the exit tile outside, in no private area, where the player comes back to it.
+ */
+function give(player, drops, leaving = false) {
+  const location = leaving ? Common.loc(Common.data.outside) : player.getLocation();
   const manager = api.getItemOnGroundManager();
-  const area = player.getPrivateArea?.() ?? null;
+  const area = leaving ? null : player.getPrivateArea?.() ?? null;
   const inventory = player.getInventory();
   api.emitCustomEvent("npc-drops:report", { player, npcId: core.NpcIdentifiers.MAGGOT_KING, drops });
   for (const drop of drops) {
@@ -112,7 +116,7 @@ function claim(event, npcKey, boss, { emptyLine = null } = {}) {
   // here; the kill itself was already counted by Combat Achievements (countKill: false).
   // Live: the client's busy varbit is on from the tick after the click until the loot tick (7 of 7 off on the loot
   // tick; on at the click in 3 and a tick after it in 4).
-  const deliver = () => {
+  const deliver = (leaving = false) => {
     if (session.pendingLoot !== deliver) return;
     session.pendingLoot = null;
     const online = player.isRegistered();
@@ -121,7 +125,7 @@ function claim(event, npcKey, boss, { emptyLine = null } = {}) {
       player.getPacketSender().sendVarbit(Common.BUSY_VARBIT, 0);
       player.getPacketSender().sendSound(LOOT_SOUND, 1, 0);
     }
-    give(player, drops);
+    give(player, drops, leaving === true);
     if (online && emptyLine && drops.length === 0) player.sendMessage(emptyLine);
   };
   // A logout or shutdown before the loot tick delivers it from the session (Instance.closeOnLeave, Recovery.shutdown),
@@ -130,7 +134,7 @@ function claim(event, npcKey, boss, { emptyLine = null } = {}) {
   Common.later(BUSY_DELAY_TICKS, () => {
     if (session.pendingLoot === deliver && player.isRegistered()) player.getPacketSender().sendVarbit(Common.BUSY_VARBIT, 1);
   });
-  Common.later(LOOT_DELAY_TICKS, deliver);
+  Common.later(LOOT_DELAY_TICKS, () => deliver());
   finish(session, npc);
   return true;
 }

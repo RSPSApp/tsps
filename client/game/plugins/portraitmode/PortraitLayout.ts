@@ -1,4 +1,4 @@
-import { CONFIG_PREFIX } from "@runelite/client/config/ConfigManager";
+import { CONFIG_PREFIX, HUB_STATE_GROUP } from "@runelite/client/config/ConfigManager";
 import { alignPosition, alignSize, type WidgetLike } from "../../../widgets/layout/WidgetLayout";
 
 /**
@@ -54,13 +54,13 @@ export function portraitBottomHudTop(frameH: number): number {
 
 type LayoutNode = WidgetLike & { uid?: number; parentUid?: number; spriteAngle?: number };
 
-/** PortraitModePlugin's configKey; its enabled flag lives under the `runelite` config group. */
+/** PortraitModePlugin's configKey; its enabled flag lives in the hub. */
 export const PORTRAIT_MODE_CONFIG_KEY = "portraitmode";
 
 function readStoredEnabled(): boolean {
     try {
         return typeof localStorage !== "undefined" &&
-            localStorage.getItem(`${CONFIG_PREFIX}runelite.${PORTRAIT_MODE_CONFIG_KEY}`) === "true";
+            localStorage.getItem(`${CONFIG_PREFIX}${HUB_STATE_GROUP}.${PORTRAIT_MODE_CONFIG_KEY}`) === "true";
     } catch {
         return false;
     }

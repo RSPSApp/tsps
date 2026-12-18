@@ -10,9 +10,9 @@ Installation alone does not download a default plugin's implementation. An enabl
 plugin loads at startup. Opening settings can also load a disabled plugin's code.
 117 HD requires a reload on first enable to initialise the graphics pipelines.
 
-The client reads these defaults only when a plugin has no saved choice. Saved on/off
-choices keep plugins installed. Removing a default plugin stores `removed` so it stays
-removed on refresh. No startup migration or reset is needed.
+The hub stores switches in `rl.config.pluginHub.*`. It ignores older bundled switches
+under `rl.config.runelite.*` and leaves their values and individual settings intact.
+Hub choices persist across refreshes. Removing a default plugin stores `removed`.
 
 The two tabs at the top of **Configuration** are **All plugins** (core and installed)
 and **Plugin hub** (the full catalogue). Select **…** in an empty search box to
@@ -23,10 +23,10 @@ lists installed plugins first. Its question mark opens the plugin documentation 
 the cog opens settings. **Remove** stops a plugin and preserves its settings.
 
 **Isometric Camera** changes the view while logged in and restores perspective when
-disabled. It retains the `runelite.isometriccamera` preference and `isometriccamera` settings.
+disabled. It retains the `pluginHub.isometriccamera` preference and `isometriccamera` settings.
 
 **Optimal Quest Guide** opens its panel on manual enable. Its existing
-`runelite.guideplugin` preference and `optimal-quest-guide` settings are preserved.
+`pluginHub.guideplugin` preference and `optimal-quest-guide` settings are preserved.
 An existing enabled preference downloads the guide at startup. Disabled profiles
 download none of its implementation, panel or quest data.
 

@@ -1,6 +1,6 @@
 import { PluginChanged } from "../../api/events";
 import type { ConfigGroupDescriptor } from "../config/ConfigItem";
-import { ConfigManager } from "../config/ConfigManager";
+import { ConfigManager, HUB_STATE_GROUP } from "../config/ConfigManager";
 import { EventBus } from "../eventbus/EventBus";
 import { ClientToolbar } from "../ui/ClientToolbar";
 import { TooltipManager, tooltipManager } from "../ui/overlay/tooltip/TooltipManager";
@@ -9,16 +9,17 @@ import { PluginInjector } from "./PluginInjector";
 
 export type PluginState = "enabled" | "disabled" | "loading" | "failed";
 
-const ENABLED_GROUP = "runelite";
+// Old bundled switches must never install or activate a downloaded plugin.
+function enabledGroup(pluginClass: PluginClass): string {
+    return pluginClass.load ? HUB_STATE_GROUP : "runelite";
+}
 
 function slug(name: string): string {
     return name.toLowerCase().replace(/[^a-z0-9]/g, "");
 }
 
 /**
- * RuneLite-shaped plugin manager. Enabled state lives in config group
- * `runelite` under the plugin's class-lowercase key, exactly as RuneLite
- * stores it. Start means startUp() then event registration; stop reverses it.
+ * Start means startUp() then event registration. Stop reverses it.
  */
 export class PluginManager {
     private readonly byKey = new Map<string, PluginClass>();
@@ -77,7 +78,7 @@ export class PluginManager {
 
     // An explicit off preference keeps an installed plugin in the list across sessions.
     isInstalled(pluginClass: PluginClass): boolean {
-        const saved = this.configManager.getConfiguration(ENABLED_GROUP, this.keyOf(pluginClass));
+        const saved = this.configManager.getConfiguration(enabledGroup(pluginClass), this.keyOf(pluginClass));
         return saved === undefined ? pluginClass.installedByDefault === true : saved !== "removed";
     }
 
@@ -116,7 +117,7 @@ export class PluginManager {
         this.notify();
         try {
             await this.download(pluginClass);
-            this.configManager.setConfiguration(ENABLED_GROUP, this.keyOf(pluginClass), false);
+            this.configManager.setConfiguration(enabledGroup(pluginClass), this.keyOf(pluginClass), false);
         } catch (error) {
             this.failures.set(pluginClass, "Download failed. Try again or reload the client.");
             console.error("Plugin download failed", error);
@@ -131,8 +132,8 @@ export class PluginManager {
         await this.setPluginEnabled(pluginClass, false);
         // Clearing a starter's key would install it again on refresh.
         const key = this.keyOf(pluginClass);
-        if (pluginClass.installedByDefault) this.configManager.setConfiguration(ENABLED_GROUP, key, "removed");
-        else this.configManager.unsetConfiguration(ENABLED_GROUP, key);
+        if (pluginClass.installedByDefault) this.configManager.setConfiguration(enabledGroup(pluginClass), key, "removed");
+        else this.configManager.unsetConfiguration(enabledGroup(pluginClass), key);
         this.notify();
     }
 
@@ -148,7 +149,7 @@ export class PluginManager {
         const current = this.enabled.get(pluginClass) ?? false;
         if (current === enabled && !(enabled && this.failures.has(pluginClass))) return;
         this.enabled.set(pluginClass, enabled);
-        this.configManager.setConfiguration(ENABLED_GROUP, this.keyOf(pluginClass), String(enabled));
+        this.configManager.setConfiguration(enabledGroup(pluginClass), this.keyOf(pluginClass), String(enabled));
         const plugin = this.plugins.get(pluginClass);
         if (plugin) plugin.setEnabledState(enabled);
         this.notify();
@@ -282,7 +283,7 @@ export class PluginManager {
 
     private readEnabled(pluginClass: PluginClass): boolean {
         if (pluginClass.descriptor.toggleable === false) return true;
-        const stored = this.configManager.getConfiguration(ENABLED_GROUP, this.keyOf(pluginClass));
+        const stored = this.configManager.getConfiguration(enabledGroup(pluginClass), this.keyOf(pluginClass));
         if (stored === undefined) return pluginClass.descriptor.enabledByDefault ?? true;
         return stored === "true";
     }

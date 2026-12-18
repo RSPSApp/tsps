@@ -1,5 +1,5 @@
 import { fetchHubRelease, type ListingDetails } from "./hubRelease";
-import { CONFIG_PREFIX } from "../config/ConfigManager";
+import { CONFIG_PREFIX, HUB_STATE_GROUP } from "../config/ConfigManager";
 import { defaultConfigStorage } from "../config/ConfigStorage";
 import { Plugin, type PluginClass } from "./Plugin";
 
@@ -55,7 +55,7 @@ export async function prepareHubPlugins(): Promise<void> {
     await Promise.all(HUB_PLUGINS.map(async listing => {
         try {
             const key = listing.descriptor.configKey!;
-            const saved = storage.getItem(CONFIG_PREFIX + "runelite." + key);
+            const saved = storage.getItem(`${CONFIG_PREFIX}${HUB_STATE_GROUP}.${key}`);
             if (saved === null ? !listing.descriptor.enabledByDefault : saved !== "true") return;
             listing.implementation = await listing.load!();
             listing.config = listing.implementation.config;

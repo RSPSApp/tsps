@@ -11,6 +11,7 @@ import { FontType } from "./FontType";
 import { Keybind, keybindLike } from "./Keybind";
 
 export const CONFIG_PREFIX = "rl.config.";
+export const HUB_STATE_GROUP = "pluginHub";
 
 function keyPath(group: string, key: string): string {
     return `${CONFIG_PREFIX}${group}.${key}`;
@@ -207,7 +208,7 @@ export class ConfigManager {
         return this.storage.getItem(key);
     }
 
-    /** Used by the plugin manager for its own keys (group "runelite"). */
+    /** Used by the plugin manager for its own keys. */
     addListener(listener: (event: ConfigChanged) => void): () => void {
         this.listeners.add(listener);
         return () => this.listeners.delete(listener);

@@ -53,6 +53,13 @@ async function main(): Promise<void> {
     }
     const changed: Plugin[] = [];
     bus.subscribe(PluginChanged, event => changed.push(event.getPlugin()));
+    for (const legacy of ["true", "false", "removed"]) {
+        config.setConfiguration("runelite", "pilot", legacy);
+        const fresh = new PluginManager(bus, config);
+        fresh.loadCorePlugins([Listing]);
+        assert.equal(fresh.isInstalled(Listing), false);
+        assert.equal(fresh.isEnabled(Listing), false);
+    }
     manager.loadCorePlugins([Listing]);
     assert.equal(downloads, 0, "discovery does not download code");
     const panel = (hub = false) => panelHtml(manager, config, hub);
@@ -102,8 +109,9 @@ async function main(): Promise<void> {
     assert.equal(constructed, 1, "re-enable keeps the same instance and settings");
     await manager.setPluginEnabled(Listing, false);
 
-    // A fresh client restores the same runelite key, without first enabling the placeholder.
-    config.setConfiguration("runelite", "pilot", "true");
+    // Only choices made in the hub survive a restart.
+    assert.equal(config.getConfiguration("runelite", "pilot"), "removed");
+    config.setConfiguration("pluginHub", "pilot", "true");
     const restored = new PluginManager(bus, config);
     restored.loadCorePlugins([Listing]);
     assert.equal(restored.getState(Listing), "loading");

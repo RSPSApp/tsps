@@ -1,4 +1,4 @@
-// A curtain stays saved but is not drawn once the window behind it has become a wall.
+// A curtain stays saved. Once the window behind it has become a wall, that tile draws the curtain's wall decoration.
 process.env.DISABLE_PLAYER_BOTS = "1";
 const assert = require("node:assert/strict");
 const path = require("node:path");
@@ -51,7 +51,7 @@ function owner(t) {
   return { player, house: House.houseFor(player) };
 }
 
-test("curtains on a walled window are kept and not drawn", (t) => {
+test("curtains on a walled window are kept and drawn as the wall decoration", (t) => {
   const { house } = owner(t);
   const position = { plane: 1, x: 4, y: 5 };
   const tiles = house.hotspotTiles(position).filter(object => Data.hotspotIn("PARLOUR", object.id)?.key === "CURTAINS");
@@ -62,10 +62,14 @@ test("curtains on a walled window are kept and not drawn", (t) => {
   house.redrawFurniture();
 
   const curtainId = Data.BUILDABLE_BY_KEY.get("CURTAINS").objectIds[0];
+  const decoId = core.CacheDefinitions.getLocId("poh_wall_deco_2");
   const corner = house.roomCorner(position);
   const drawn = house.furnitureObjects.filter(object => object.getId() === curtainId);
+  const deco = house.furnitureObjects.filter(object => object.getId() === decoId);
   assert.equal(drawn.length, 6);
   assert.equal(drawn.some(object => object.getLocation().getX() === corner.getX() + 7), false);
+  assert.equal(deco.length, 2);
+  assert.equal(deco.every(object => object.getLocation().getX() === corner.getX() + 7 && object.getType() === 5), true);
   assert.equal(Object.values(house.getRoom(position).furnitureByLocation).filter(furniture => furniture.hotspotKey === "CURTAINS").length, 8);
 
   house.save.rooms[1][5][5] = null;
@@ -73,4 +77,5 @@ test("curtains on a walled window are kept and not drawn", (t) => {
   const restored = house.furnitureObjects.filter(object => object.getId() === curtainId);
   assert.equal(restored.length, 8);
   assert.equal(restored.some(object => object.getLocation().getX() === corner.getX() + 7), true);
+  assert.equal(house.furnitureObjects.some(object => object.getId() === decoId), false);
 });

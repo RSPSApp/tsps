@@ -81,15 +81,16 @@ test("a doorway against an indoor wall becomes that wall", (t) => {
   }
 });
 
-test("building mode hides the closed doorway and keeps a real one", (t) => {
+test("building mode keeps the door hotspot on a walled doorway", (t) => {
   const house = owner(t, true);
   const parlour = house.roomCorner({ plane: 1, x: 4, y: 5 });
+  assert.equal(house.closedWalls.length, 0);
   for (const localY of [3, 4]) {
     const east = tile(parlour, 7, localY);
     const south = tile(parlour, localY, 0);
     const west = tile(parlour, 0, localY);
-    assert.equal(walled(house, east), true);
-    assert.equal(house.doorTargets.has(`${east.x}:${east.y}:${east.z}`), false);
+    assert.equal(walled(house, east), false);
+    assert.equal(house.doorTargets.has(`${east.x}:${east.y}:${east.z}`), true);
     assert.equal(house.doorTargets.has(`${south.x}:${south.y}:${south.z}`), true);
     assert.equal(house.doorTargets.has(`${west.x}:${west.y}:${west.z}`), true);
   }

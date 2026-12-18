@@ -23,8 +23,15 @@ const PREVIEW_WALL = Ids.loc("poh_preview_wall");
 const BLOCKED_TILE = 0x200000;
 const HOUSE_BUILDING_MODE_VARBIT = Ids.varbit("poh_building_mode");
 const HOUSE_DYNAMIC_WINDOW = Ids.loc("poh_dynamic_window");
-/** Curtain spaces sit on the dynamic windows. A walled window keeps the save and hides the curtain. */
+/** Curtain spaces sit on the dynamic windows. A walled window keeps the save and draws that tier's wall decoration. */
 const CURTAIN_HOTSPOTS = new Set(["CURTAINS", "DINING_ROOM_CURTAINS", "BEDROOM_CURTAINS", "NEXUS_CURTAINS"]);
+// Wiki (Curtains): a curtain whose window is now a wall is that tier's wall decoration.
+// A goblin-decorated curtain's loc on a walled window is not in a capture, so the plain tier is drawn.
+const CURTAIN_WALL_DECO = {
+  TORN_CURTAINS: Ids.loc("poh_wall_deco_1"),
+  CURTAINS: Ids.loc("poh_wall_deco_2"),
+  OPULENT_CURTAINS: Ids.loc("poh_wall_deco_3"),
+};
 const allocatedHouses = new Array(HOUSE_ALLOCATION_COUNT).fill(false);
 function allocateHouse() {
   const index = allocatedHouses.findIndex((used) => !used);
@@ -632,14 +639,14 @@ class PlayerHouseInstance extends PrivateArea {
               ));
               continue;
             }
-            // A curtain on a window that became a wall is not drawn, in building mode either.
+            // The curtain ghost would sit on the wall. The built curtain is drawn as its wall decoration.
             if (CURTAIN_HOTSPOTS.has(Data.hotspotIn(room.roomKey, hotspot.id)?.key)
               && this.windowWalled(x, y, plane, local.x, local.y)) {
               player.getSession().sendClientPacket(encodeLocDel(worldX, worldY, plane, hotspot.type, (hotspot.face + room.rotation) & 3));
               continue;
             }
-            // A doorway against an indoor wall is that wall. Deleting the hotspot would leave the opening.
-            if (this.isDoorHotspot(hotspot.id) && this.doorwayWalled(x, y, plane, local.x, local.y)) {
+            // Outside building mode a doorway against an indoor wall is that wall. In building mode it stays a door hotspot.
+            if (!buildingMode && this.isDoorHotspot(hotspot.id) && this.doorwayWalled(x, y, plane, local.x, local.y)) {
               const face = (hotspot.face + room.rotation) & 3;
               const wallId = Estate.HOUSE_STYLES[Estate.houseStyleIndex(this.save)].wall;
               player.getSession().sendClientPacket(encodeLocAddChange(wallId, worldX, worldY, plane, hotspot.type, face));
@@ -798,13 +805,15 @@ class PlayerHouseInstance extends PrivateArea {
           for (const furniture of Object.values(room.furnitureByLocation ?? {})) {
             const buildable = Data.BUILDABLE_BY_KEY.get(furniture.buildableKey);
             if (!buildable || this.hiddenFurniture.has(furniture)) continue;
-            const objectId = (this.litBurners.get(furniture) ?? 0) > World.getProcessCycle() ? buildable.objectIds[0] + 1
+            let objectId = (this.litBurners.get(furniture) ?? 0) > World.getProcessCycle() ? buildable.objectIds[0] + 1
               : this.furnitureObjectId(room, furniture, buildable);
-            if (objectId < 0) continue;
             const local = this.rotatedFootprint(furniture.localX, furniture.localY, furniture.sourceObjectId, furniture.face, room.rotation);
-            // The save keeps every curtain. One whose window is now a wall is not drawn, and
-            // comes back when that neighbouring room is removed.
-            if (CURTAIN_HOTSPOTS.has(furniture.hotspotKey) && this.windowWalled(x, y, plane, local.x, local.y)) continue;
+            // The save keeps every curtain. One whose window is now a wall is drawn as that tier's
+            // wall decoration, and comes back when that neighbouring room is removed.
+            if (CURTAIN_HOTSPOTS.has(furniture.hotspotKey) && this.windowWalled(x, y, plane, local.x, local.y)) {
+              objectId = CURTAIN_WALL_DECO[furniture.buildableKey] ?? -1;
+            }
+            if (objectId < 0) continue;
             const object = new GameObject(
               objectId,
               new Location(this.allocation.baseX + (gridOffset + x) * 8 + local.x, this.allocation.baseY + (gridOffset + y) * 8 + local.y, plane),

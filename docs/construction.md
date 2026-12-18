@@ -77,9 +77,10 @@ Hotspot locs are shared between some rooms (the hall and dungeon stair spaces), 
 resolved to a hotspot through its room (`Data.hotspotIn`). Building on a hotspot furnishes every
 placement of it in the room (all tiles of a rug, every window's curtains); Remove takes them all.
 A curtain whose window has become a wall, because the room across it is indoors, stays in the
-save and is not drawn. Removing that room brings the window and the curtain back. A doorway
-facing an indoor room that has a wall on that edge is drawn as a wall too, in building mode as
-well; a doorway onto a garden or an empty plot stays a doorway.
+save and is drawn as that curtain's wall decoration (`poh_wall_deco_1`, `poh_wall_deco_2` or
+`poh_wall_deco_3`). Removing that room brings the window and the curtain back. A doorway
+facing an indoor room that has a wall on that edge is drawn as a wall outside building mode, and
+stays a door hotspot in building mode. A doorway onto a garden or an empty plot stays a doorway.
 
 Some furniture draws nothing on part of its hotspot. A hall's rug and stair spaces are one hotspot
 (the cache's `poh_hotspot` row `stair_hotspot`; the Wiki's Oak staircase and Opulent rug pages

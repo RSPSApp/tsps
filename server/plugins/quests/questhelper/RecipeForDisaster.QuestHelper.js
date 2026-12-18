@@ -4,6 +4,8 @@
 // describes actions. It deliberately does not call any dialogue/game action API.
 /** Rantz's spit-roast: the map's multiloc multi_chompybird_spitroast_entity (no generated ObjectIdentifiers entry). */
 const CHOMPY_SPIT_ROAST = 6895;
+/** hundred_portal_multi in Lumbridge's dining room (no generated ObjectIdentifiers entry). */
+const HUNDRED_PORTAL_MULTI = 12354;
 const PREFIX = 'recipe-for-disaster:';
 const OWNED_ATTRIBUTES = Object.freeze([
   'quest.points', 'quest.recipe_for_disaster.stage', ...['rescues', 'pirate-state', 'pirate-hides-given',
@@ -395,7 +397,7 @@ function createRfdRenderer({core, getQuests}) {
         // the minions killed + 1 once Aris has warned the player, and the quest completes as Aris calls them back.
         if(attr('culinaromancer-defeated')===true)return step('final-claim','Continue Aris\'s line to return to Lumbridge; Recipe for Disaster completes as you arrive.',[npc([N.ARIS,N.ARIS_2,N.ARIS_3])]);
         const wave=number('culinaromancer-wave');
-        const portal=object(12354,3209,3218);
+        const portal=object(HUNDRED_PORTAL_MULTI,3209,3218);
         if(!(wave>=1))return step('final-enter','Use the portal at 3209,3218 in Lumbridge Castle\'s dining room. Aris warns that Prayer will not work inside; bring combat supplies.',[portal]);
         if(wave<=6){
           const waves=[

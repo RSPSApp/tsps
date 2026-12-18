@@ -13,6 +13,25 @@ const ORIGIN = [3210, 3218, 0];
 const WAVE = "recipe-for-disaster:culinaromancer-wave";
 const DEFEATED = "recipe-for-disaster:culinaromancer-defeated";
 const SCROLL = 153;
+const SIDE_PRAYER = (161 << 16) | 81;
+const STONE_PRAYER = (161 << 16) | 64;
+
+/** Records what the server sends the prayer tab: its closes ("close") and its stone button's IF_SETEVENTS flags. */
+function watchStone(s) {
+  const sent = [];
+  const sender = s.player.getPacketSender();
+  const flags = sender.sendInterfaceFlagsRange.bind(sender);
+  sender.sendInterfaceFlagsRange = (uid, from, to, value, ops) => {
+    if (uid === STONE_PRAYER) sent.push(value);
+    return flags(uid, from, to, value, ops);
+  };
+  const close = sender.closeSubInterface.bind(sender);
+  sender.closeSubInterface = (uid, ...rest) => {
+    if (uid === SIDE_PRAYER) sent.push("close");
+    return close(uid, ...rest);
+  };
+  return sent;
+}
 
 function tileOf(player) {
   const tile = player.getLocation();
@@ -81,6 +100,7 @@ test("the first visit: Aris's warning, the copy, the book's line and the first s
     "hundred_aris2 stands in the real dining room (RFD-Finish tick 76)");
   const aris = s.core.CacheDefinitions.getNpc(4848);
   assert.equal(aris.transforms?.[4], 11890, "she is Aris while 1850 is 4, hidden otherwise");
+  const stone = watchStone(s);
   await clickPortal(s);
   assert.match(s.sdk.read.getDialog()?.text ?? "", /I must warn you, inside that dimension/);
   await continueLine(s);
@@ -96,6 +116,8 @@ test("the first visit: Aris's warning, the copy, the book's line and the first s
   assert.ok(area?.toSource, "the player is in the copy (tick 140)");
   const here = area.toSource(s.player.getLocation());
   assert.deepEqual([here.getX(), here.getY(), here.getZ()], [1900, 5366, 2]);
+  assert.deepEqual(stone, ["close", 0], "the prayer tab closes on arrival and its button loses its ops (tick 140)");
+  assert.equal(s.player.getPacketSender().getSubInterfaceAt(SIDE_PRAYER), undefined);
   const [book] = owned(s);
   assert.equal(book.getId(), 4872, "the book in his first form");
   assert.deepEqual(source(s, book), [1900, 5358, 2]);
@@ -129,6 +151,8 @@ test("the first visit: Aris's warning, the copy, the book's line and the first s
   assert.deepEqual(tileOf(s.player), ORIGIN);
   assert.equal(owned(s).length, 0, "the book and minion go with the copy");
   assert.equal(s.sdk.read.getVarbit(1855), 1);
+  assert.equal(s.player.getPacketSender().getSubInterfaceAt(SIDE_PRAYER)?.groupId, 541, "the prayer tab opens again on the way out");
+  assert.deepEqual(stone, ["close", 0, (1 << 1) | (1 << 2)], "with OP1 and OP2 on its button (tick 326)");
 });
 
 test("the last visit: the Mother's grief line, the Culinaromancer's death, Aris and the quest's end", async (t) => {
@@ -200,10 +224,98 @@ test("inside the dimension: no Prayer, and Karamel's casts sap every stat", asyn
   const before = { attack: manager.getCurrentLevel(Skill.ATTACK), hitpoints: manager.getCurrentLevel(Skill.HITPOINTS),
     cooking: manager.getCurrentLevel(Skill.COOKING) };
   s.player.setSpecialPercentage(100);
+  s.player.setRunEnergy(80);
   PluginManager.emitCombatHitPrepare({ attacker: karamel, target: s.player, combatType: CombatType.MAGIC });
+  assert.equal(Math.floor(s.player.getRunEnergy()), 0, "RFD-Finish ticks 797, 927: run energy goes to 0 as well");
+  assert.ok(s.player.getTimers().has(s.core.TimerKey.STUN), "and the player stands still for two ticks (797-798)");
   assert.equal(manager.getCurrentLevel(Skill.ATTACK), before.attack - 3, "RFD-Finish tick 927: every stat drops by 3");
   assert.equal(manager.getCurrentLevel(Skill.COOKING), Math.max(0, before.cooking - 3));
   assert.equal(manager.getCurrentLevel(Skill.HITPOINTS), before.hitpoints, "but Hitpoints");
   assert.equal(s.player.getSpecialPercentage(), 0, "special attack energy goes to 0");
   assert.ok(s.sdk.read.getChat().some((line) => /The freezing magic saps your abilities!/.test(line.text ?? line)));
+
+  // Her own casts through the engine: she stands and casts (1979) from across the room, and each cast drains.
+  const shown = [];
+  const perform = karamel.performAnimation.bind(karamel);
+  karamel.performAnimation = (animation) => { shown.push(animation.getId()); return perform(animation); };
+  await s.ticks(3); // the stun from the emitted cast wears off
+  s.player.setRunEnergy(60);
+  shown.length = 0;
+  karamel.getCombat().attack(s.player);
+  for (let i = 0; i < 8 && !shown.includes(1979); i++) await s.ticks(1);
+  assert.ok(shown.includes(1979), "zaros_vertical_casting (RFD-Finish tick 797)");
+  assert.equal(Math.floor(s.player.getRunEnergy()), 0, "her real cast drains run energy too");
+});
+
+test("Agrith-Na-Na pulls a player who is not beside him, and that blast splashes", async (t) => {
+  const s = await ready(t, { [WAVE]: 1 });
+  await clickPortal(s);
+  for (let i = 0; i < 3; i++) await continueLine(s).catch(() => {});
+  await s.ticks(5);
+  if (s.sdk.read.getDialog()) await continueLine(s);
+  await s.ticks(2);
+  const agrith = owned(s).find((npc) => npc.getId() === 4880);
+  assert.ok(agrith, "Agrith-Na-Na is summoned");
+  const { CombatType, HitDamage, HitMask } = s.core;
+  const random = Math.random;
+  t.after(() => { Math.random = random; });
+  const hit = (roll) => {
+    Math.random = () => roll;
+    const damage = new HitDamage(12, HitMask?.RED ?? 1);
+    const event = { attacker: agrith, target: s.player, combatType: CombatType.MAGIC, hit: null, damage, accurate: true };
+    PluginManager.emitCombatHitDamage(event);
+    Math.random = random;
+    return event;
+  };
+  const near = (a, b) => {
+    const at = a.getLocation(), size = a.size(), p = b.getLocation();
+    const dx = p.getX() < at.getX() ? at.getX() - p.getX() : Math.max(0, p.getX() - (at.getX() + size - 1));
+    const dy = p.getY() < at.getY() ? at.getY() - p.getY() : Math.max(0, p.getY() - (at.getY() + size - 1));
+    return Math.max(dx, dy) === 1;
+  };
+  // Across the room, five tiles south of his south edge (his own casts may have pulled the player already).
+  const at0 = agrith.getLocation();
+  s.player.moveTo(new s.core.Location(at0.getX() + 1, at0.getY() - 5, at0.getZ()));
+  assert.equal(near(agrith, s.player), false, "the player starts across the room");
+  const kept = hit(0.9);
+  assert.equal(kept.accurate, true, "most blasts land as rolled (16 of 20)");
+  assert.equal(near(agrith, s.player), false);
+  const pulled = hit(0.1);
+  assert.equal(near(agrith, s.player), true, "the player is teleported beside him (ticks 164, 176, 259, 271)");
+  assert.equal(pulled.accurate, false, "and the blast splashes");
+  assert.equal(pulled.damage.getDamage(), 0);
+  const beside = tileOf(s.player);
+  hit(0.1);
+  assert.deepEqual(tileOf(s.player), beside, "no pull when he already stands beside the player");
+});
+
+test("Agrith-Na-Na casts fire blast at a player across the room, and his cast can pull them in", async (t) => {
+  const s = await ready(t, { [WAVE]: 1 });
+  await clickPortal(s);
+  for (let i = 0; i < 3; i++) await continueLine(s).catch(() => {});
+  await s.ticks(5);
+  if (s.sdk.read.getDialog()) await continueLine(s);
+  await s.ticks(1);
+  const agrith = owned(s).find((npc) => npc.getId() === 4880);
+  assert.ok(agrith, "Agrith-Na-Na is summoned and comes for the player");
+  // Five tiles south of his south edge, as the recording's player stood (tick 152, 1906,5366 from 1899,5361).
+  const at0 = agrith.getLocation();
+  s.player.moveTo(new s.core.Location(at0.getX() + 1, at0.getY() - 5, at0.getZ()));
+  await s.ticks(2);
+  agrith.getCombat().attack(s.player);
+  const shown = [];
+  const perform = agrith.performAnimation.bind(agrith);
+  agrith.performAnimation = (animation) => { shown.push(animation.getId()); return perform(animation); };
+  const start = tileOf(s.player);
+  const random = Math.random;
+  t.after(() => { Math.random = random; });
+  Math.random = () => 0.05; // every roll low: the pull's 1 in 5 always comes up
+  for (let i = 0; i < 12 && !shown.includes(3502); i++) await s.ticks(1);
+  Math.random = random;
+  assert.ok(shown.includes(3502), "agrith_nana_ranged_attack from where he stands (RFD-Finish tick 148)");
+  assert.notDeepEqual(tileOf(s.player), start, "the cast pulled the player");
+  const at = agrith.getLocation(), p = s.player.getLocation(), size = agrith.size();
+  const dx = p.getX() < at.getX() ? at.getX() - p.getX() : Math.max(0, p.getX() - (at.getX() + size - 1));
+  const dy = p.getY() < at.getY() ? at.getY() - p.getY() : Math.max(0, p.getY() - (at.getY() + size - 1));
+  assert.equal(Math.max(dx, dy), 1, "to a tile beside him");
 });

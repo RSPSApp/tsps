@@ -30,23 +30,40 @@
  *   Culinaromancer's", "Chest Access").
  * - Leaving by any exit portal (12356 at 1889,5355, 1899,5366, 1900,5345, 1910,5356) puts the player back on the
  *   tile they went in from. The tally stays, and the next visit summons the next minion.
- * - Karamel's every cast (tick 927): she says "Semolina-Go!", every stat but Hitpoints drops by 3, special attack
- *   energy goes to 0 and "The freezing magic saps your abilities!". Dessourt says "Hssssssssssss" with his magic
+ * - The prayer tab: on arrival the side tab is closed and its stone button loses its ops (tick 140); every way back
+ *   opens it again with OP1/OP2 (tick 326).
+ * - Agrith-Na-Na pulls a player who is not beside him: on 4 of his 20 fire blasts the player is teleported next to him
+ *   (spotanim abyssal_demon_teleport 409, area sound golem_teleport 1851) on the cast tick or the next, and that blast
+ *   splashes (ticks 164, 176, 259, 271).
+ * - Karamel's every cast (ticks 797, 927): she says "Semolina-Go!", every stat but Hitpoints drops by 3, special
+ *   attack and run energy go to 0 (run turns off as the player next moves) and "The freezing magic saps your
+ *   abilities!"; the player stands still for two ticks. Dessourt says "Hssssssssssss" with his magic
  *   attack (dessourt_tot_attack, tick 1092). The Gelatinnoth Mother's colour cycle starts as she appears (spawn
  *   1809, first change 1839); GelatinnothMother.plugin.js says her lines.
  *
+ * Agrith's attacks: he stands and casts fire blast (agrith_nana_ranged_attack 3502, projectile 130 from cycle 51, sound
+ * 155) at a player who is not beside him and hits beside him (3501); a splash shows failedspell_impact (85) with 227.
+ *
+ * Karamel's attacks: she casts (zaros_vertical_casting 1979, ice_cast 171) every 3 ticks from where she stands; the player
+ * shows ice_barrage_impact (369) and their tile icebeam_impact (359); every hit in the recording is 7.
+ *
  * Ours: the desserts at +15 are not thrown (the camera still moves); the death sequence's offsets count from the
  * death hook (after the death animation), not from the killing hit. A death in the dimension leaves the grave on
- * the tile the player went in from.
+ * the tile the player went in from. Agrith's pull is rolled at 1 in 5 on the cast tick (the recording's rate); the
+ * blast's projectile follows the player instead of flying to the tile they left. Agrith's flight time is fitted to
+ * the recording's three distances (cycle 51 + 7 a tile + 4), and his fire blast impact (131) and max hit (16) are the
+ * Wiki's: every cast in the recording splashed. Karamel's four legends_lightbeam (353) tile projectiles are not sent,
+ * and her hit lands a tick after the cast (the recording's land 0-6 ticks after).
  *
  * The tally is kept in the old `recipe-for-disaster:culinaromancer-wave` attribute so older saves carry on: the
  * wave is the tally + 1 once Aris has given her warning (1856), nothing or -1 before.
  */
 const { createQuestScenes } = require("../QuestScenes");
+const { resolveGameframeRoot } = require("../../../src/main/typescript/elvarg/net/protocol/ClientProtocol");
 
 const PORTAL = 12354; // hundred_portal_multi
 const PORTAL_TILE = [3209, 3218, 0];
-const EXIT_PORTAL = 12356;
+const EXIT_PORTAL = 12356; // hundred_exit_portal, ObjectIdentifiers.PORTAL_38 ("Portal")
 const EXIT_ATTRIBUTE = "recipe-for-disaster:finale-exit";
 const ROOM = { sourceChunk: [1880 >> 3, 5336 >> 3], size: [5, 5] };
 const ROOM_BOUNDS = [[1889, 1910, 5345, 5366, 2]];
@@ -88,6 +105,36 @@ const ARIS_WARNING = [
   ["Take care, I suspect the culinaromancer will not give up so easily!", 589],
 ];
 const FAST = { rate: 232, rate2: 232, heightRelative: false };
+/** The prayer side tab and its stone button (toplevel_osrs_stretch:side5; stone5 per gameframe root, as captured). */
+const SIDE_PRAYER_UID = (161 << 16) | 81;
+const PRAYERBOOK = 541;
+const STONE_PRAYER_CHILD = { 161: 64, 548: 69, 164: 57 };
+const STONE_OPS = (1 << 1) | (1 << 2); // OP1, OP2
+/** Agrith-Na-Na's attacks (RFD-Finish ticks 148-271): fire blast at range, melee beside him. */
+const AGRITH_ATTACK = {
+  melee: 3501, // agrith_nana_attack
+  magic: 3502, // agrith_nana_ranged_attack
+  projectile: { id: 130, start: 51, angle: 16, progress: 64, startHeight: 172, endHeight: 124 }, // fireblast_travel
+  castSound: 155, // fireblast_cast_and_fire
+  splash: { graphic: 85, height: 124, sound: 227 }, // failedspell_impact, spellfail
+  impact: { graphic: 131, height: 124 }, // fireblast_hit
+  maxHit: 16, // the Wiki's max hit
+  range: 10, // the usual magic reach; the recording's longest cast was from 7 tiles
+};
+/** Karamel's freezing cast (RFD-Finish ticks 797, 927-1005): she only ever casts, every 3 ticks; each hit is 7. */
+const KARAMEL_ATTACK = {
+  anim: 1979, // zaros_vertical_casting
+  castSound: 171, // ice_cast
+  impact: { graphic: 369, delay: 10 }, // ice_barrage_impact, on the player
+  tileGraphic: { graphic: 359, delay: 1 }, // icebeam_impact, on the player's tile
+  impactSound: { id: 168, delay: 10 }, // ice_barrage_impact
+  damage: 7, // all 24 of the recording's hits
+  range: 10,
+};
+/** Agrith's pull: 4 of 20 casts in RFD-Finish. */
+const PULL_CHANCE = 1 / 5;
+const PULL_GRAPHIC = 409; // abyssal_demon_teleport
+const PULL_SOUND = 1851; // golem_teleport
 
 module.exports = function createCulinaromancer(api, { canBegin, allFreed, isComplete, complete, waveAttribute, defeatedAttribute, sync }) {
   const { ActionDialogue, Animation, DialogueChainBuilder, Graphic, Location, NpcDialogue, Projectile, Skill } = api.core;
@@ -201,6 +248,7 @@ module.exports = function createCulinaromancer(api, { canBegin, allFreed, isComp
     api.emitCustomEvent("music:unlock-track", { player, trackId: MUSIC });
     player.getPacketSender().sendSong(MUSIC);
     api.core.PrayerHandler?.deactivatePrayers?.(player);
+    hidePrayerTab(player);
     const count = tally(player);
     state.book = Scenes.actor(scene, count >= 5 ? BOSS : BOOK_FORMS[count], BOOK_TILE, [BOOK_TILE[0], BOOK_TILE[1] - 1]);
     if (state.book) owners.set(state.book, player);
@@ -212,6 +260,27 @@ module.exports = function createCulinaromancer(api, { canBegin, allFreed, isComp
       const [text, anim] = ENTRY_LINES[count];
       line(player, BOOK_HEAD, text, anim, () => (count >= 5 ? fightBook(player) : summon(player, count)));
     });
+  }
+
+  function stonePrayerUid(player) {
+    const root = resolveGameframeRoot(player);
+    return (root << 16) | (STONE_PRAYER_CHILD[root] ?? STONE_PRAYER_CHILD[161]);
+  }
+
+  /** Arrival (capture tick 140): the prayer tab closes and its button loses its ops. */
+  function hidePrayerTab(player) {
+    const state = states.get(player);
+    if (state) state.prayerHidden = true;
+    player.getPacketSender()
+      .closeSubInterface(SIDE_PRAYER_UID)
+      .sendInterfaceFlagsRange(stonePrayerUid(player), -1, -1, 0);
+  }
+
+  /** Every way back (capture tick 326): the tab opens again and its button gets OP1/OP2 back. */
+  function showPrayerTab(player) {
+    const sender = player.getPacketSender();
+    sender.sendTabInterface(5, PRAYERBOOK);
+    sender.sendInterfaceFlagsRange(stonePrayerUid(player), -1, -1, STONE_OPS);
   }
 
   function summon(player, count) {
@@ -231,7 +300,7 @@ module.exports = function createCulinaromancer(api, { canBegin, allFreed, isComp
     sound(player, 2708); // thrown
     sound(player, 1038); // 100_summon
     player.getPacketSender().sendEntityHint(minion);
-    if (MINIONS[count] === MOTHER) require("../../npcs/GelatinnothMother.plugin").startCycle(minion);
+    if (MINIONS[count] === MOTHER) api.emitCustomEvent("gelatinnoth-mother:start-cycle", { npc: minion });
     later(player, 1, () => { if (minion.isRegistered?.() !== false) minion.getCombat().attack(player); });
   }
 
@@ -356,6 +425,7 @@ module.exports = function createCulinaromancer(api, { canBegin, allFreed, isComp
     const state = states.get(player);
     player.setAttribute(EXIT_ATTRIBUTE, null);
     player.getPacketSender().clearHintArrow();
+    if (state?.prayerHidden) showPrayerTab(player);
     Scenes.closeFade(player);
     states.delete(player);
     // Killed or logged out after the Culinaromancer died: the quest still completes (on the next login if need be).
@@ -418,16 +488,142 @@ module.exports = function createCulinaromancer(api, { canBegin, allFreed, isComp
       }
       target.setSpecialPercentage?.(0);
       api.core.CombatSpecial?.updateBar?.(target);
+      target.setRunEnergy?.(0);
       target.sendMessage("The freezing magic saps your abilities!");
+      // The player stands still for two ticks (797-798, 927-928; the stun's own graphic and message are not sent).
+      api.core.CombatFactory?.stunTicks?.(target, 2, false, { graphic: null, message: false });
     }
     if (attacker.getId() === DESSOURT && combatType === CombatType.MAGIC) attacker.forceChat("Hssssssssssss");
   }
 
+  /** Is `player` on a tile touching `npc` (of its size)? */
+  function beside(npc, player) {
+    return player.getLocation().getZ() === npc.getLocation().getZ() && distanceTo(npc, player) === 1;
+  }
+
+  /** The free tile beside `npc` nearest the player (the captures land on his near side). */
+  function pullTile(npc, player) {
+    const at = npc.getLocation(), size = npc.size?.() ?? 1, p = player.getLocation(), z = at.getZ();
+    const tiles = [];
+    for (let x = at.getX() - 1; x <= at.getX() + size; x++) {
+      for (let y = at.getY() - 1; y <= at.getY() + size; y++) {
+        const inside = x >= at.getX() && x < at.getX() + size && y >= at.getY() && y < at.getY() + size;
+        if (!inside) tiles.push(new Location(x, y, z));
+      }
+    }
+    const distance = (tile) => Math.abs(tile.getX() - p.getX()) + Math.abs(tile.getY() - p.getY());
+    tiles.sort((a, b) => distance(a) - distance(b));
+    return tiles.find((tile) => !api.core.RegionManager?.blocked?.(tile, null)) ?? null;
+  }
+
+  /**
+   * Agrith-Na-Na's pull (ticks 164, 176, 259, 271): some fire blasts at a player who is not beside him teleport the
+   * player next to him instead, and that blast splashes.
+   */
+  function agrithPull(event) {
+    const { attacker, target, combatType } = event;
+    if (!attacker?.isNpc?.() || attacker.getId() !== AGRITH || !target?.isPlayer?.() || minionOf(target) !== attacker) return;
+    if (combatType !== api.core.CombatType.MAGIC || beside(attacker, target) || Math.random() >= PULL_CHANCE) return;
+    const tile = pullTile(attacker, target);
+    if (!tile) return;
+    target.getMovementQueue?.().reset?.();
+    target.moveTo(tile);
+    target.performGraphic(new Graphic(PULL_GRAPHIC));
+    const at = attacker.getLocation();
+    api.core.Sounds.playAreaSound({ soundId: PULL_SOUND, source: attacker, x: at.getX(), y: at.getY(), level: at.getZ(), radius: 10 });
+    event.accurate = false;
+    event.damage?.setDamage?.(0);
+  }
+
+  /** Agrith-Na-Na fights as the recording shows: fire blast from where he stands, melee beside the player. */
+  function agrithMethod() {
+    const { Animation, CombatFactory, CombatMethod, CombatType, PendingHit, Projectile } = api.core;
+    return class AgrithNaNaCombat extends CombatMethod {
+      constructor() {
+        super();
+        this.style = CombatType.MAGIC;
+        this.landing = 0;
+      }
+
+      type() { return this.style; }
+
+      attackDistance() { return AGRITH_ATTACK.range; }
+
+      start(npc, target) {
+        this.style = beside(npc, target) ? CombatType.MELEE : CombatType.MAGIC;
+        if (this.style === CombatType.MELEE) {
+          npc.performAnimation(new Animation(AGRITH_ATTACK.melee));
+          return;
+        }
+        npc.performAnimation(new Animation(AGRITH_ATTACK.magic));
+        const p = AGRITH_ATTACK.projectile;
+        this.landing = p.start + 7 * Math.max(1, distanceTo(npc, target)) + 4;
+        Projectile.createProjectile(npc, target, p.id, p.start, this.landing, p.startHeight, p.endHeight)
+          .withAngle(p.angle).sendProjectile();
+        const at = npc.getLocation();
+        api.core.Sounds.playAreaSound({ soundId: AGRITH_ATTACK.castSound, source: npc, x: at.getX(), y: at.getY(), level: at.getZ(), radius: 10 });
+      }
+
+      hits(npc, target) {
+        const melee = this.style === CombatType.MELEE;
+        const hit = new PendingHit(npc, target, this, melee ? 1 : Math.max(1, Math.ceil(this.landing / 30)));
+        CombatFactory.applyStyleDamage(hit, AGRITH_ATTACK.maxHit);
+        if (!melee && target.isPlayer?.()) {
+          // After the damage hook: a pulled blast has been made a splash there.
+          const splashed = hit.isAccurate?.() === false;
+          const look = splashed ? AGRITH_ATTACK.splash : AGRITH_ATTACK.impact;
+          target.performGraphic(Graphic.delayed(look.graphic, this.landing, look.height));
+          if (splashed) target.getPacketSender().sendSoundEffect(AGRITH_ATTACK.splash.sound, 1, this.landing);
+        }
+        return [hit];
+      }
+    };
+  }
+
+  /** Karamel fights as the recording shows: her freezing cast from where she stands, a hit of 7 when it lands. */
+  function karamelMethod() {
+    const { Animation, CombatFactory, CombatMethod, CombatType, PendingHit } = api.core;
+    return class KaramelCombat extends CombatMethod {
+      type() { return CombatType.MAGIC; }
+
+      attackDistance() { return KARAMEL_ATTACK.range; }
+
+      start(npc, target) {
+        npc.performAnimation(new Animation(KARAMEL_ATTACK.anim));
+        const at = npc.getLocation();
+        api.core.Sounds.playAreaSound({ soundId: KARAMEL_ATTACK.castSound, source: npc, x: at.getX(), y: at.getY(), level: at.getZ(), radius: 10 });
+        if (!target.isPlayer?.()) return;
+        const tile = target.getLocation().clone();
+        target.performGraphic(Graphic.delayed(KARAMEL_ATTACK.impact.graphic, KARAMEL_ATTACK.impact.delay));
+        target.getPacketSender().sendGlobalGraphic(Graphic.delayed(KARAMEL_ATTACK.tileGraphic.graphic, KARAMEL_ATTACK.tileGraphic.delay), tile);
+        api.core.Sounds.playAreaSound({ soundId: KARAMEL_ATTACK.impactSound.id, source: npc, x: tile.getX(), y: tile.getY(), level: tile.getZ(),
+          radius: 10, delay: KARAMEL_ATTACK.impactSound.delay });
+      }
+
+      hits(npc, target) {
+        const hit = new PendingHit(npc, target, this, 1);
+        CombatFactory.applyStyleDamage(hit, KARAMEL_ATTACK.damage, { minHit: KARAMEL_ATTACK.damage });
+        return [hit];
+      }
+    };
+  }
+
+  /** Tiles between `npc`'s nearest edge and `player` (Chebyshev). */
+  function distanceTo(npc, player) {
+    const at = npc.getLocation(), size = npc.size?.() ?? 1, p = player.getLocation();
+    const dx = p.getX() < at.getX() ? at.getX() - p.getX() : Math.max(0, p.getX() - (at.getX() + size - 1));
+    const dy = p.getY() < at.getY() ? at.getY() - p.getY() : Math.max(0, p.getY() - (at.getY() + size - 1));
+    return Math.max(dx, dy);
+  }
+
   api.persistAttribute(EXIT_ATTRIBUTE, null);
+  api.registerNpcCombatMethodProvider([AGRITH], agrithMethod(), { singleton: false });
+  api.registerNpcCombatMethodProvider([KARAMEL], karamelMethod(), { singleton: false });
   api.onObjectInteraction(usePortal);
-  api.onObjectInteraction(useExitPortal);
+  api.onObjectInteraction("Portal", { Use: useExitPortal }); // 12356, ObjectIdentifiers.PORTAL_38
   api.onNpcDeath(handleNpcDeath);
   api.onCombatHitPrepare(minionSwing);
+  api.onCombatHitDamage(agrithPull);
   api.onCustomEvent("gravestones:grave-location", graveAtExit);
 
   return {

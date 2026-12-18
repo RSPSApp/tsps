@@ -222,6 +222,8 @@ module.exports = {
     pluginApi.registerNpcCombatMethodProvider(allIds(), method(), { singleton: false });
     pluginApi.onPlayerDealtDamage(blockQueuedHit);
     pluginApi.onNpcHitModify(enforceWeakness, { stage: "base" });
+    // Recipe for Disaster's Culinaromancer starts her cycle as he summons her (RFD-Finish: spawn 1809, first change 1839).
+    pluginApi.onCustomEvent("gelatinnoth-mother:start-cycle", ({ npc }) => { if (npc) startCycle(npc); });
   },
   startCycle,
   _test: { PHASES, families, phaseOf, weaknessOf, enforceWeakness, blockQueuedHit, changeColour, startCycle, cycles, method },

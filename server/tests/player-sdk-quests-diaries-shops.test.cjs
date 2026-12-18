@@ -87,7 +87,24 @@ test("drops: what a monster drops and who drops an item, as the wiki lists them 
     druidDropsGuam: sdk.read.drops({ item: "Grimy guam leaf" }).some((row) => row.npc.name === "Chaos druid"),
     nobody: sdk.read.drops({ item: "No such item" }),
     none: sdk.read.drops(),
+    head: sdk.read.drops({ item: "Ensouled chaos druid head" }).filter((row) => row.npc.name === "Chaos druid"),
+    dragon: sdk.read.drops({ npc: "Black dragon" }),
+    dragonVariants: [252, 253, 254, 255, 256, 257, 258, 259, 7861, 7862, 7863, 8084, 8085]
+      .map((id) => sdk.read.drops({ npc: id })).filter((items) => items.length > 0),
   }), { maxTicks: 5 });
+  // "Always" rows count as certain, not unknown.
+  assert.equal(result.druid.find((item) => item.name === "Bones")?.rarity, 1, "bones are always dropped");
+  // Tertiary rows (ensouled heads, clue scrolls) are listed and marked.
+  assert.ok(result.druid.some((item) => item.name === "Ensouled chaos druid head" && item.tertiary), "the head is a tertiary drop");
+  assert.ok(result.head.length > 0 && result.head.every((row) => row.tertiary), JSON.stringify(result.head));
+  // A name covers every NPC of that name: each variant's items are in it, at no lower a chance.
+  assert.ok(result.dragonVariants.length > 1, "several black dragon variants");
+  for (const items of result.dragonVariants) {
+    for (const item of items) {
+      const merged = result.dragon.find((row) => row.id === item.id);
+      assert.ok(merged && (merged.rarity ?? -1) >= (item.rarity ?? -1), `${item.name} in the merged list`);
+    }
+  }
   // The chaos druid's herb table (46/128) times guam's share of it (32/128).
   const guam = result.druid.find((item) => item.name === "Grimy guam leaf");
   assert.ok(guam && Math.abs(guam.rarity - (46 / 128) * (32 / 128)) < 1e-9, JSON.stringify(guam));

@@ -222,32 +222,37 @@ let shopList = null;
 let shopNamesByKeeper = null;
 // The wiki's drop tables (npc-drops.json, with the shared tables in npc-drop-subtables.json), read once: per NPC id the items it
 // can drop with the chance per kill as the wiki gives it (a shared table's item: the table's chance times the item's share; extra rolls
-// and combat-level splits are not counted, so the chance is a floor). Static wiki knowledge, as `shops`, not the server's loot rolls.
+// and combat-level splits are not counted, so the chance is a floor; an "Always" row is 1, and a sum is capped at 1). Each table's
+// tertiary rows (clue scrolls, ensouled heads, pets, the looting bag) are included, flagged `tertiary` with the wiki's `notes` (many are
+// conditional: "only if you have an elite clue"). Static wiki knowledge, as `shops`, not the server's loot rolls.
 let dropList = null;
 function dropCatalogue() {
   if (!dropList) {
     const read = (file) => JSON.parse(require("node:fs").readFileSync(path.join(DEFINITIONS, file), "utf8"));
     const dump = read("npc-drops.json"), shared = read("npc-drop-subtables.json");
     const share = (raw) => { const m = /^\s*(\d+(?:\.\d+)?)\s*\/\s*(\d+(?:\.\d+)?)\s*$/.exec(String(raw ?? "")); return m ? Number(m[1]) / Number(m[2]) : null; };
-    const itemsOf = (entries, chance, into, seen) => {
+    const itemsOf = (entries, chance, into, seen, tertiary = false) => {
       for (const entry of entries ?? []) {
         if (entry.nothing) continue;
-        const own = typeof entry.rarity === "number" ? entry.rarity : share(entry.rarity_raw);
+        const own = entry.always ? 1 : typeof entry.rarity === "number" ? entry.rarity : share(entry.rarity_raw);
         if (entry.shared_table) {
           const table = shared[entry.shared_table];
-          if (table && !seen.has(entry.shared_table)) itemsOf(table.entries, chance * (own ?? 1), into, new Set([...seen, entry.shared_table]));
+          if (table && !seen.has(entry.shared_table)) itemsOf(table.entries, chance * (own ?? 1), into, new Set([...seen, entry.shared_table]), tertiary);
           continue;
         }
         if (entry.item_id == null) continue;
         const p = own == null ? null : chance * own, was = into.get(entry.item_id);
-        into.set(entry.item_id, { id: entry.item_id, name: entry.name ?? null, rarity: p == null ? was?.rarity ?? null : (was?.rarity ?? 0) + p });
+        // An item also on the main table is not a tertiary drop; a tertiary-only one keeps the wiki's notes on when it drops.
+        const isTertiary = (was ? was.tertiary : true) && tertiary;
+        into.set(entry.item_id, { id: entry.item_id, name: entry.name ?? null, rarity: p == null ? was?.rarity ?? null : Math.min(1, (was?.rarity ?? 0) + p),
+          ...(isTertiary ? { tertiary: true, ...(entry.notes?.length ? { notes: [...entry.notes] } : {}) } : {}) });
       }
       return into;
     };
     dropList = new Map();
     for (const npc of Object.values(dump.npcs ?? {})) {
       const items = new Map();
-      for (const key of npc.tables ?? []) itemsOf(dump.tables?.[key]?.entries, 1, items, new Set());
+      for (const key of npc.tables ?? []) { itemsOf(dump.tables?.[key]?.entries, 1, items, new Set()); itemsOf(dump.tables?.[key]?.tertiary, 1, items, new Set(), true); }
       if (items.size) dropList.set(npc.npc_id, { id: npc.npc_id, name: npc.name, items: [...items.values()] });
     }
   }
@@ -1886,21 +1891,32 @@ class ClientQueries {
 
   /**
    * What monsters drop, as the wiki lists it (static: npc-drops.json and its shared tables). `query.npc` (an NPC id or name): that NPC's
-   * drops, `[{ id, name, rarity }]`, likeliest first. `query.item` (an item id or name): who drops it, `[{ npc: { id, name }, rarity }]`,
-   * likeliest first. `rarity` is the chance per kill (null when the wiki gives none); a shared table's extra rolls are not counted.
+   * drops, `[{ id, name, rarity, tertiary?, notes? }]`, likeliest first; a name covers every NPC of that name (a Zombie of each level),
+   * each item at its highest chance among them. `query.item` (an item id or name): who drops it, `[{ npc: { id, name }, rarity }]`,
+   * likeliest first. `rarity` is the chance per kill (null when the wiki gives none; "Always" is 1); a shared table's extra rolls are not
+   * counted. A tertiary drop (a clue scroll, an ensouled head, a pet) has `tertiary: true` and the wiki's `notes` on when it drops.
    */
   drops(query = {}) {
     const byName = (value) => (typeof value === "number" ? (x) => x.id === value : (x) => String(x.name ?? "").toLowerCase() === String(value).toLowerCase());
     const likeliest = (a, b) => (b.rarity ?? -1) - (a.rarity ?? -1);
     if (query.npc !== undefined) {
-      const npc = [...dropCatalogue().values()].find(byName(query.npc));
-      return npc ? npc.items.map((item) => ({ ...item })).sort(likeliest) : [];
+      const merged = new Map();
+      for (const npc of [...dropCatalogue().values()].filter(byName(query.npc))) {
+        for (const item of npc.items) {
+          // Each item at its highest chance among the variants; tertiary only when every variant that drops it has it as tertiary.
+          const was = merged.get(item.id), best = !was || (item.rarity ?? -1) > (was.rarity ?? -1) ? item : was;
+          const tertiary = item.tertiary === true && (!was || was.tertiary === true);
+          merged.set(item.id, { id: item.id, name: item.name, rarity: best.rarity,
+            ...(tertiary ? { tertiary: true, ...((best.notes ?? was?.notes) ? { notes: [...(best.notes ?? was.notes)] } : {}) } : {}) });
+        }
+      }
+      return [...merged.values()].sort(likeliest);
     }
     if (query.item === undefined) return [];
     const isItem = byName(query.item), out = [];
     for (const npc of dropCatalogue().values()) {
       const item = npc.items.find(isItem);
-      if (item) out.push({ npc: { id: npc.id, name: npc.name }, rarity: item.rarity });
+      if (item) out.push({ npc: { id: npc.id, name: npc.name }, rarity: item.rarity, ...(item.tertiary ? { tertiary: true, ...(item.notes ? { notes: [...item.notes] } : {}) } : {}) });
     }
     return out.sort(likeliest);
   }

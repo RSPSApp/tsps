@@ -300,6 +300,10 @@ function shopCatalogue() {
 
 // How each NPC cluster kind groups an NPC definition (null: not one).
 const UNFIGHTABLE = new Set(["duck", "duckling"]);
+// Kinds that send a player somewhere to fight: a multi-NPC counts by the form a fresh account sees, not by a form one quest stage
+// shows (Elvarg, a hidden guard); the other kinds take every form a player could see (NpcClusters formsOf).
+const DEFAULT_FORM_KINDS = new Set(["attackableNames", "combatLevels", "slayerTask"]);
+const clusterForms = (kind) => ({ forms: DEFAULT_FORM_KINDS.has(kind) ? "default" : "all" });
 const NPC_CLUSTER_KINDS = {
   fishingSpots: (definition) => {
     const Fishing = require("../skills/Fishing.plugin");
@@ -328,7 +332,8 @@ const NPC_CLUSTER_KINDS = {
     return names.length ? names : null;
   },
   // Any NPC by its lower-case name (people to pickpocket, a contractor, a creature to hunt).
-  names: (definition) => String(definition?.getName?.() ?? "").toLowerCase() || null,
+  // A type with no name of its own (the cache's "null": a multi-NPC parent, its forms indexed instead) is no name.
+  names: (definition) => { const name = String(definition?.getName?.() ?? "").toLowerCase(); return name && name !== "null" ? name : null; },
   // Any NPC by what it offers, lower case ("bank" finds every banker, whatever its name; "trade", "pickpocket").
   options: (definition) => {
     const options = (definition?.getActions?.() ?? []).filter(Boolean).map((option) => String(option).toLowerCase());
@@ -1709,12 +1714,14 @@ class ClientQueries {
   /**
    * The nearest clusters of an NPC kind's spawns: "fishingSpots" (keyed by the fishing tool they
    * take), "generalStoreKeepers" (key "keeper") or "combatLevels" (attackable NPCs, keyed by combat level) or "attackableNames" (the same, keyed by lower-case name), or "names" (any NPC, by lower-case name) or "options" (any NPC, by what it offers: "bank", "trade", "pickpocket") or "shops" (shopkeepers, by the lower-case name of the shop they open: `read.shops`). `{ key, x, y, z, count, distance }` each, nearest first.
+   * An NPC that changes form with a varbit (Thessalia, quest NPCs) is found by every form a player could see, as the client draws it;
+   * the fighting kinds ("attackableNames", "combatLevels", "slayerTask") count only the form a fresh account sees (not a quest boss).
    */
   npcClusters(kind, keys, from) {
     const clusters = require("./NpcClusters.PlayerSdk");
     const keyOf = NPC_CLUSTER_KINDS[kind];
     if (!keyOf) throw new Error(`No NPC cluster kind '${kind}'`);
-    return clusters.nearestClusters(clusters.npcClustersFor(botWorld(), kind, keyOf), keys, from);
+    return clusters.nearestClusters(clusters.npcClustersFor(botWorld(), kind, keyOf, clusterForms(kind)), keys, from);
   }
 
   /**
@@ -1733,7 +1740,7 @@ class ClientQueries {
     const clusters = require("./NpcClusters.PlayerSdk");
     const keyOf = NPC_CLUSTER_KINDS[kind];
     if (!keyOf) throw new Error(`No NPC cluster kind '${kind}'`);
-    return [...clusters.npcClustersFor(botWorld(), kind, keyOf).keys()];
+    return [...clusters.npcClustersFor(botWorld(), kind, keyOf, clusterForms(kind)).keys()];
   }
 
   /** The names of the monsters that count for a Slayer task ("birds": chicken, duck...), as the game lists their spawns. */
@@ -2098,4 +2105,4 @@ function tokenOf(object) {
   return token;
 }
 
-module.exports = { ClientQueries, setHandlesArePlayers, bindCore, bindBotWorld, worldServer, hostServer, playerServer, turnServer, asTurn, PLAYER_ACTIONS, coreApi, ATTR_BOT_OWNER, NPC_CLUSTER_KINDS };
+module.exports = { ClientQueries, setHandlesArePlayers, bindCore, bindBotWorld, worldServer, hostServer, playerServer, turnServer, asTurn, PLAYER_ACTIONS, coreApi, ATTR_BOT_OWNER, NPC_CLUSTER_KINDS, clusterForms };

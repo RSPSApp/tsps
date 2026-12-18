@@ -790,7 +790,8 @@ a ceiling only goes down, and the files a script's reads go through hold none of
 * **Handles**: the SDK's own player and the objects behind an index or name the client knows, for identity only.
 * **The map layer of an instance** (`mapLayer` in `ObjectReach.PlayerSdk.js`): the template map the client's region rebuild loaded, taken for
   its collision and locs, and only when the client was told it is in one.
-* **The NPC map** (`NpcClusters`): where NPCs spawn, read once as static world knowledge.
+* **The NPC map** (`NpcClusters`): where NPCs spawn, read once as static world knowledge. A multi-NPC (a nameless parent the client draws as
+  one of its cache `transforms`, chosen by a varbit) is indexed by every form a player could see, never by its "null" name (#8289).
 * **The agent MCP's, the plan's and the bot host's branches** in `Queries`: reads of a player who is not the script's own (`sdk.admin`, the plan's rosters).
 * **The transport** (`#dispatch`) hands a click to the server's message queue, as a network read would; that is the connection, not a read.
 

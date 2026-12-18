@@ -1,3 +1,5 @@
+import { IsometricConfig } from "../../../game/plugins/isometric/IsometricConfig";
+import { IsometricDescriptor } from "../../../game/plugins/isometric/IsometricDescriptor";
 import { GuideConfig } from "../../../game/plugins/optimalquestguide/GuideConfig";
 import { GuideDescriptor } from "../../../game/plugins/optimalquestguide/GuideDescriptor";
 import { Plugin, type PluginClass } from "./Plugin";
@@ -12,4 +14,13 @@ class GuideHubPlugin extends Plugin {
     ).then(module => module.GuidePlugin);
 }
 
-export const HUB_PLUGINS: ReadonlyArray<PluginClass> = [GuideHubPlugin];
+class IsometricHubPlugin extends Plugin {
+    static descriptor = IsometricDescriptor;
+    static config = IsometricConfig;
+    static load = () => import(
+        /* webpackChunkName: "plugin-isometric-camera" */
+        "../../../game/plugins/isometric/IsometricCameraPlugin"
+    ).then(module => module.IsometricCameraPlugin);
+}
+
+export const HUB_PLUGINS: ReadonlyArray<PluginClass> = [GuideHubPlugin, IsometricHubPlugin];

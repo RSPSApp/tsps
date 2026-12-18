@@ -5,7 +5,10 @@ import { ClientTick, PluginChanged } from "@runelite/api/events";
 import { ConfigManager } from "@runelite/client/config/ConfigManager";
 import { EventBus } from "@runelite/client/eventbus/EventBus";
 import { Plugin, type PluginClass } from "@runelite/client/plugins/Plugin";
-import { inject } from "@runelite/client/plugins/PluginInjector";
+import { HUB_PLUGINS } from "@runelite/client/plugins/hub";
+import { Camera, ProjectionType } from "../game/Camera";
+import { ClientPluginManager } from "../game/plugins/ClientPluginManager";
+import { CLIENT_TOKEN, inject } from "@runelite/client/plugins/PluginInjector";
 import { PluginManager } from "@runelite/client/plugins/PluginManager";
 import { PluginListPanel } from "@runelite/client/ui/plugin/PluginListPanel";
 import { PluginListItem } from "@runelite/client/ui/plugin/PluginListItem";
@@ -117,6 +120,27 @@ async function main(): Promise<void> {
     await manager.setPluginEnabled(StartupFailure, true);
     assert.equal(manager.getState(StartupFailure), "enabled", "retry can recover a startup failure too");
     await manager.setPluginEnabled(StartupFailure, false);
+    const listing = HUB_PLUGINS.find(entry => entry.descriptor.configKey === "isometriccamera")!;
+    assert.ok(listing.load);
+    const camera = new Camera(3200, -5, 3200, 0, 0);
+    const clientPlugins = new ClientPluginManager();
+    manager.getInjector().provide(CLIENT_TOKEN, {
+        camera, clientPlugins, followPlayerCamera: true, isLoggedIn: () => true, renderDistance: 25,
+    });
+    manager.loadCorePlugins([listing]);
+    assert.equal(manager.isEnabled(listing), false);
+    await manager.setPluginEnabled(listing, true);
+    clientPlugins.add(manager.getPlugin(listing)!);
+    const follow = () => clientPlugins.handleCameraFollow({ camera, playerX: 3200, playerY: -1, playerZ: 3200 });
+    assert.equal(follow(), true);
+    assert.equal(camera.projectionType, ProjectionType.ORTHO);
+    await manager.setPluginEnabled(listing, false);
+    assert.equal(follow(), false, "disabled camera yields to normal follow");
+    assert.equal(camera.projectionType, ProjectionType.PERSPECTIVE);
+    assert.equal(camera.getViewPitchOverride(), undefined);
+    await manager.setPluginEnabled(listing, true);
+    assert.equal(follow(), true, "the attached camera works again without a second registration");
+    await manager.setPluginEnabled(listing, false);
     console.log("plugin hub: ok");
 }
 

@@ -1,6 +1,6 @@
 import { ConfigChanged, GameStateChanged } from "@runelite/api/events";
 import { ConfigManager } from "@runelite/client/config/ConfigManager";
-import { Plugin, type PluginDescriptor } from "@runelite/client/plugins/Plugin";
+import { Plugin } from "@runelite/client/plugins/Plugin";
 import { CLIENT_TOKEN, inject } from "@runelite/client/plugins/PluginInjector";
 import { PluginManager } from "@runelite/client/plugins/PluginManager";
 import { RS_TO_RADIANS } from "../../../rs/MathConstants";
@@ -16,6 +16,7 @@ import type {
 } from "../ClientPluginManager";
 import { SCROLL_WHEEL_ZOOM_EVENT } from "../../../rs/cs2/zoomCallbacks";
 import { FirstPersonPlugin } from "../firstperson/FirstPersonPlugin";
+import { IsometricDescriptor } from "./IsometricDescriptor";
 import { IsometricConfig } from "./IsometricConfig";
 
 /** RS angle units: 2048 per turn. */
@@ -70,14 +71,7 @@ const CLASSIC_FOV = new Camera(0, 0, 0, 0, 0).getViewportFovScale();
  * game's own scroll-wheel zoom still works: the projection scale follows it.
  */
 export class IsometricCameraPlugin extends Plugin implements ClientPlugin {
-    static descriptor: PluginDescriptor = {
-        name: "Isometric Camera",
-        description: "Fixed-angle action-RPG camera with an isometric look",
-        tags: ["camera", "isometric", "orthographic", "arpg", "diablo", "path of exile"],
-        enabledByDefault: false,
-        configKey: "isometriccamera",
-    };
-
+    static descriptor = IsometricDescriptor;
     static config = IsometricConfig;
 
     private readonly configManager = inject(ConfigManager);

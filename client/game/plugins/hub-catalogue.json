@@ -10,6 +10,16 @@
       "description": "Follow the OSRS Wiki quest order and check your progress and skill requirements.",
       "directory": "optimalquestguide",
       "configKey": "guideplugin"
+    },
+    {
+      "id": "isometric-camera",
+      "name": "Isometric Camera",
+      "author": "grassygrassy",
+      "category": "Camera",
+      "version": "1.0.0",
+      "description": "View the game from a fixed diagonal angle and rotate in quarter turns.",
+      "directory": "isometric",
+      "configKey": "isometriccamera"
     }
   ]
 }

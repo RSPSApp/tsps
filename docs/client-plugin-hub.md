@@ -4,7 +4,10 @@ Open **Configuration → On demand** to discover optional client plugins. Switch
 to download and start it; switch it off to stop it. Search, pins, settings and saved
 enabled preferences use the same hub and storage as the bundled plugins.
 
-The first optional plugin is **Optimal Quest Guide**. Its existing
+**Isometric Camera** changes the view while logged in and restores perspective when
+disabled. It retains the `runelite.isometriccamera` preference and `isometriccamera` settings.
+
+**Optimal Quest Guide** opens its panel on manual enable. Its existing
 `runelite.guideplugin` preference and `optimal-quest-guide` settings are preserved.
 An existing enabled preference downloads the guide at startup. Disabled profiles
 download none of its implementation, panel or quest data.
@@ -36,7 +39,7 @@ credentials. Use the full SHA in place of REVISION. Review the diff before commi
 
 ```sh
 git fetch https://github.com/RSPSApp/tsps-client-plugins.git REVISION
-git restore --source=FETCH_HEAD -- client/game/plugins/optimalquestguide client/public/optimalquestguide client/tests/optimal-quest-guide-filter.test.ts
+git restore --source=FETCH_HEAD -- client/game/plugins/isometric client/tests/isometric-camera-plugin.test.ts client/game/plugins/optimalquestguide client/public/optimalquestguide client/tests/optimal-quest-guide-filter.test.ts
 git show FETCH_HEAD:catalogue.json > client/game/plugins/hub-catalogue.json
 git rev-parse FETCH_HEAD > client/game/plugins/hub-revision.txt
 ```
@@ -55,7 +58,7 @@ send a server ZIP to the browser loader.
 
 ## Verification
 
-Run `yarn --cwd client test plugin-hub runelite-plugin-manager optimal-quest-guide runelite-client-toolbar`,
+Run `yarn --cwd client test plugin-hub isometric-camera-plugin runelite-plugin-manager optimal-quest-guide runelite-client-toolbar`,
 `yarn --cwd client typecheck` and `yarn --cwd client build`.
 
 In a muted browser, disable the guide and reload. The resource inventory must contain

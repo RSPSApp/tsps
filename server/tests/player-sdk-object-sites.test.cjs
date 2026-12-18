@@ -24,5 +24,20 @@ test("LOC_QUESTS is TSPS's own gate: DoricsQuest.Quest.js refuses these ids unti
   const src = fs.readFileSync(path.join(__dirname, "../plugins/quests/quests/DoricsQuest.Quest.js"), "utf8");
   const anvil = Number(src.match(/DORICS_ANVIL_ID = (\d+)/)[1]), whetstone = Number(src.match(/DORICS_WHETSTONE_ID = (\d+)/)[1]);
   assert.match(src, /objectId !== DORICS_ANVIL_ID && objectId !== DORICS_WHETSTONE_ID \|\| quest\.isComplete\(event\.player\)\) return false/);
-  assert.deepEqual(Object.keys(WorldLocations.LOC_QUESTS).map(Number).sort((a, b) => a - b), [anvil, whetstone].sort((a, b) => a - b));
+  const doric = Object.entries(WorldLocations.LOC_QUESTS).filter(([, quests]) => quests.includes("Doric's Quest")).map(([id]) => Number(id));
+  assert.deepEqual(doric.sort((a, b) => a - b), [anvil, whetstone].sort((a, b) => a - b));
+});
+
+test("objectSites: the Lumbridge Castle range carries Cook's Assistant, as Cookers.Cooking.js refuses it until then; other ranges none", async (t) => {
+  const src = fs.readFileSync(path.join(__dirname, "../plugins/skills/cooking/Cookers.Cooking.js"), "utf8");
+  assert.match(src, /object\.getId\(\) === Common\.core\.ObjectIdentifiers\.COOKING_RANGE\) \{\s+const request = \{ player, key: "cooks_assistant"/);
+  const ids = fs.readFileSync(path.join(__dirname, "../src/main/typescript/elvarg/util/ObjectIdentifiers.ts"), "utf8");
+  const range = Number(ids.match(/COOKING_RANGE = (\d+);/)[1]);
+  assert.deepEqual(WorldLocations.LOC_QUESTS[range], ["Cook's Assistant"]);
+  const bot = await scenario(t, { at: [3222, 3218, 0] });
+  const castle = bot.sdk.read.objectSites({ name: /^cooking range$/i, near: { x: 3212, y: 3215, z: 0 }, radius: 2 });
+  assert.ok(castle.length > 0, "the castle range is on the map");
+  for (const site of castle) assert.deepEqual(site.quests, ["Cook's Assistant"], site.x + "," + site.y);
+  const others = bot.sdk.read.objectSites({ name: /^range$/i, near: { x: 3019, y: 3237, z: 0 }, radius: 2 });
+  assert.ok(others.length > 0 && others.every((site) => site.quests === undefined), "Port Sarim's range is open to all");
 });

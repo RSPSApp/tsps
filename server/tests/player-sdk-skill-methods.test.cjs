@@ -136,3 +136,20 @@ test("skillMethods: Prayer lists the altar offerings and the Ectofuntus chain fr
   for (const name of ["Loader", "Pool of Slime", "Ectofuntus"]) assert.ok(bot.sdk.read.objectSites({ name, limit: 1 }).length, name + " is on the map");
   assert.ok(bot.sdk.read.objectSites({ name: "Chaos altar", near: altar, radius: 2 }).length, "the offering altar is at its tile");
 });
+
+test("skillMethods: Magic casts list their runes, and the spellbook teleports are there with where they land", async (t) => {
+  const bot = await scenario(t, { at: [3222, 3218, 0] });
+  const { result } = await bot.run(async (sdk) => sdk.read.skillMethods({ skill: "magic" }).filter((m) => m.kind === "cast"), { maxTicks: 10 });
+  const named = (name) => result.find((m) => m.name === name);
+  // Wind Strike: 1 Air rune and 1 Mind rune (the game's spell table).
+  assert.deepEqual(named("Wind Strike").inputs.map((i) => `${i.count} ${i.name}`).sort(), ["1 Air rune", "1 Mind rune"]);
+  assert.deepEqual(result.filter((m) => !m.inputs.length).map((m) => m.name), [], "every cast takes runes");
+  // Varrock Teleport: level 25, 35 XP, 1 Law, 3 Air, 1 Fire, landing in Varrock's square.
+  const varrock = named("Varrock Teleport");
+  assert.equal(varrock.level, 25);
+  assert.equal(varrock.xp, 35);
+  assert.deepEqual(varrock.inputs.map((i) => `${i.count} ${i.name}`).sort(), ["1 Fire rune", "1 Law rune", "3 Air rune"]);
+  assert.deepEqual(varrock.at, { spell: "Varrock Teleport", spellbook: "normal", teleport: { x: 3213, y: 3424, z: 0 } });
+  assert.equal(named("Teleport to House")?.at.spellbook, "normal");
+  assert.equal(named("Lassar Teleport")?.at.spellbook, "ancient");
+});

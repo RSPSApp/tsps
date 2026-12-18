@@ -220,7 +220,8 @@ TSPS's own definitions (static) or the packets the client is sent:
 
 1. **Done:** `sdk.read.skillMethods({ skill, level })`, every method of all 24 skills from the skill plugins' own tables
    (SkillMethods.PlayerSdk.js; Prayer lists burying, the Chaos altar's offerings as `kind: "offer"` rows from `bone-altars.json`,
-   and the Ectofuntus chain: grinding bonemeal at the loader, filling slime at the pool, worship); `npcClusters("options", ["bank"])` finds NPCs by what they offer; `sdk.queries.unmetRequirements`
+   and the Ectofuntus chain: grinding bonemeal at the loader, filling slime at the pool, worship; Magic lists each combat spell's runes
+   as `inputs` and the normal and Ancient teleports from `SpellTeleports`, with `at: { spell, spellbook, teleport: { x, y, z } }`); `npcClusters("options", ["bank"])` finds NPCs by what they offer; `sdk.queries.unmetRequirements`
    checks skills, items, quests and varbits as `planTravel` checks a transport.
 2. **Teleports in `planTravel`: spells and home teleports done.** `planTravel(..., { teleports: true })` and `walkTo(..., { teleports:
    true })` start a route with a spell or home teleport the player can cast (runes, levels, spellbook, Wilderness level), imported from

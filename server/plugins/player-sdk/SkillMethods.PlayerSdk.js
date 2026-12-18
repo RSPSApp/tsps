@@ -241,12 +241,27 @@ function build(core) {
       outputs: [itemName(crop.produce)].filter(Boolean), at: { patch: crop.type } });
   }
 
+  // A spell's runes as its spellbook entry lists them (what one cast takes; a staff may stand in for an elemental rune, as in game).
+  const runesOf = (items) => (items ?? []).filter(Boolean)
+    .map((item) => ({ name: itemName(item.getId?.() ?? item.id), count: Number(item.getAmount?.() ?? item.amount ?? 1) }))
+    .filter((rune) => rune.name);
   const Data = require("./Data.PlayerSdk");
   for (const name of Data.combatSpellNames?.() ?? []) {
     const spell = Data.combatSpellObject(name);
     const level = Number(spell?.levelRequired?.());
     if (!Number.isFinite(level)) continue;
-    add({ skill: "magic", kind: "cast", name, level, xp: Number(spell.baseExperience?.()) || null, at: { spell: name } });
+    let runes = [];
+    try { runes = spell.itemsRequired?.(null) ?? []; } catch { runes = []; }
+    add({ skill: "magic", kind: "cast", name, level, xp: Number(spell.baseExperience?.()) || null, inputs: runesOf(runes), at: { spell: name } });
+  }
+  // The teleports of the normal and Ancient spellbooks (SpellTeleports): runes, level, experience, and where each lands, as the
+  // spellbook's tooltip and the wiki give them.
+  const spellTitle = (key) => key.replace(/\b[a-z]/g, (c) => c.toUpperCase()).replace(/\b(To|Illa)\b/g, (w) => w.toLowerCase());
+  for (const teleport of core.SpellTeleports?.getTeleportDestinations?.() ?? []) {
+    const name = spellTitle(teleport.name);
+    const to = teleport.destination;
+    add({ skill: "magic", kind: "cast", name, level: teleport.level ?? null, xp: teleport.experience ?? null, inputs: runesOf(teleport.runes),
+      at: { spell: name, spellbook: Data.spellbookName(core, teleport.spellbook), teleport: to ? { x: to.getX(), y: to.getY(), z: to.getZ() } : null } });
   }
 
   // The cache's furniture table (Data.Construction: name, level, materials), as the build menu shows it.

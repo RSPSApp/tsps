@@ -172,7 +172,7 @@ Played start to finish on `5ef4393f23` (agent, claude-opus-5-5, slot 9, headless
 | Raw chicken on the shrine | … / 2 | yes, into the lair (tick 1121) |
 | Kill the Evil Chicken: bones, raw chicken, feathers and the egg on the ground; take the egg | 10 / 0 / 0 / 1 / 2 | yes, 1913 on pickup (tick 1354) |
 | Kill a black dragon: bones, hide and the token on the ground; take the token | 10 / 0 / 1 / 1 / 2 | yes, 1912 on pickup (tick 1499) |
-| Milk + cream, cornflour (bucket back), vanilla, egg, ground dramen, cinnamon | 1911 1 → 5 | yes, messages and sounds as recorded |
+| Milk + cream, cornflour (bucket back), vanilla, egg, ground dramen, cinnamon | 1911 1 → 5 | yes, messages and sounds as recorded; each mix plays human_herbing_vial (363) and the grind human_herbing_grind (364), added after review |
 | Rub the token in the castle cellar | unchanged | yes, "doesn't seem to work here" |
 | Rub in the kitchen: fade, scene, K'klik's entrance, horse / xp / keep the token | unchanged | yes, rebuild 3 ticks in, first line 8 ticks in, back on the rub tile with the token |
 | Rub again: "Please flambe this creme brulee for me." | 1911 6 | yes, token gone and brulee supreme 7 ticks after the continue, home 6 ticks after the message |
@@ -191,11 +191,11 @@ Edge cases checked (unit tests unless said):
 Differences left as they are:
 - Dumper fixes for the RFD quest line come together in one osrsreboxed-db PR after the whole quest line is merged. Until then these lines are known differences: the "again" briefing's two missing Aris lines ("Not just any creme brulee..." and "Although I happen to know..."; the player hears them because the first briefing is replayed), and the hand-in variant's "Congratulations, you have saved Sir Amik Varze." message, which live does not send (`amikFinish` plays Aris's line instead).
 - The Cook goes straight into "Can we talk about what happened in the dining room?"; the recording opens with his "Hello there…" menu first (opening scope).
-- K'klik's flambe sends no 0 hitsplats, and cinnamon's 1-tick delay is not copied.
+- Cinnamon's 1-tick delay is not copied. With ice gloves the flambe's fire lands as the recorded 0 hitsplat (+2) and 0 block (+8).
 - The lair portal (12260) and rope (12255) did not take the player out in play; the recording also left by teleport.
-- The no-gloves flambe branch is from the Wiki; the recording has gloves.
+- The no-gloves flambe is Wiki-only (the recording has gloves): the fire hits for up to 50, or up to 5 behind any shield the dragons count against dragonfire (anti-dragon, dragonfire shield or ward, ancient wyvern), with "Your shield absorbs most of the dragon fire!". The roll, and the +8 block without gloves, are ours. A death in the scene leaves the grave on the rub tile.
 
-Tests: `qh728-q094`, `quest-plugins`, `quest-helper-rfd`, `recipe-for-disaster-dragon-token`, `rfd-dragon-token-bank`, `npc-drops-dragon-token-gate`, `rfd-kklik-scene`.
+Tests: `qh728-q094`, `quest-plugins`, `quest-helper-rfd`, `recipe-for-disaster-dragon-token`, `rfd-dragon-token-bank`, `npc-drops-dragon-token-gate`, `rfd-kklik-scene`, `rfd-kklik-flambe`.
 
 ## Pirate Pete diving route — 10 December 2026
 

@@ -21,7 +21,9 @@
  *   (fairy_dragon_flame, 3346), the fire lands on 1888,4961 and 100_flambe (1012) plays. Five ticks after that the token
  *   goes and the brulee becomes the brulee supreme in its slot, with "The dragon's token has vanished from your
  *   backpack."; the music comes back a tick later and K'klik leaves as above three ticks after that.
- * The fire's two 0 hitsplats on the player (3085, 3091) are not sent here.
+ * The fire lands as a 0 hitsplat on the player at +2 (3085, damage type) and a 0 block at +8 (3091), as recorded with ice
+ * gloves. Without them the +2 hit is the Wiki's dragonfire, up to 50, or up to 5 behind an anti-dragonfire shield (any of
+ * them, as the dragons count it); the recording has gloves, so that amount and the +8 block without gloves are ours.
  *
  * The rub tile is saved as `recipe-for-disaster:kklik-scene-exit` from the rub until the player is back on it, and the
  * quest's own login handler calls `recover`, so a logout or a crash anywhere in the scene comes back on that tile.
@@ -47,9 +49,12 @@ const SLOW = { rate: 1, rate2: 1, heightRelative: false };
 const DRIFT = { rate: 11, rate2: 11, heightRelative: false };
 const FIRST_LINE = "What happened? I rubbed that coin and everything went black!";
 const FLAMBE_LINES = new Set(["Sure, that's easy.", "Okay, if you're sure."]);
+/** Wiki, Freeing Sir Amik Varze: "You can take up to 50 damage"; the shield "will mitigate most of the damage down to 5 or less". */
+const FLAMBE_MAX_HIT = 50;
+const FLAMBE_SHIELDED_MAX_HIT = 5;
 
-module.exports = function createKKlik(api, { wearsIceGloves, wearsAntiDragonShield, flambe }) {
-  const { ActionDialogue, Animation, DialogueChainBuilder, Graphic, StatementDialogue } = api.core;
+module.exports = function createKKlik(api, { wearsIceGloves, wearsAntiDragonShield, flambe, random = Math.random }) {
+  const { ActionDialogue, Animation, DialogueChainBuilder, Graphic, HitDamage, HitMask, StatementDialogue } = api.core;
   const Scenes = createQuestScenes(api, { onEnd: sceneEnded });
   /** player -> { origin, dragon, talking, flambing, leaving } */
   const states = new WeakMap();
@@ -189,14 +194,31 @@ module.exports = function createKKlik(api, { wearsIceGloves, wearsAntiDragonShie
       graphicAt(player, scene, 579, FIRE_TILE);
       sound(player, 1012); // 100_flambe
       sound(player, 1012);
-      if (!wearsIceGloves(player) && wearsAntiDragonShield(player)) player.sendMessage("Your shield absorbs most of the dragon fire!");
+      burn(player);
     });
     later(player, 7, () => {
       player.performAnimation(new Animation(-1));
       flambe(player);
     });
-    later(player, 8, () => player.getPacketSender().sendSong(MUSIC));
+    later(player, 8, () => {
+      player.getPacketSender().sendSong(MUSIC);
+      hit(player, 0, HitMask.BLUE);
+    });
     later(player, 10, () => leave(player, FLAME_TILE));
+  }
+
+  /** The flambe's fire on the player (capture tick 3085): nothing through ice gloves, else the Wiki's dragonfire. */
+  function burn(player) {
+    if (wearsIceGloves(player)) return hit(player, 0, HitMask.RED);
+    const shielded = wearsAntiDragonShield(player);
+    if (shielded) player.sendMessage("Your shield absorbs most of the dragon fire!");
+    const max = shielded ? FLAMBE_SHIELDED_MAX_HIT : FLAMBE_MAX_HIT;
+    const damage = Math.floor(random() * (max + 1));
+    hit(player, damage, damage > 0 ? HitMask.RED : HitMask.BLUE);
+  }
+
+  function hit(player, damage, mask) {
+    player.getCombat().getHitQueue().addPendingDamage([new HitDamage(damage, mask)]);
   }
 
   function leave(player, dragonTile) {
@@ -255,7 +277,15 @@ module.exports = function createKKlik(api, { wearsIceGloves, wearsAntiDragonShie
     player.moveTo(new api.core.Location(...exit));
   }
 
+  /** "gravestones:grave-location": a death in the copy (the flambe's fire) leaves the grave on the rub tile. */
+  function graveAtRubTile(request) {
+    const state = states.get(request?.player);
+    if (!state || !Scenes.get(request.player)) return;
+    const [x, y, z = 0] = state.origin;
+    request.tile = { x, y, z };
+  }
+
   api.persistAttribute(SCENE_EXIT_ATTRIBUTE, null);
 
-  return { summon, handleLine: handleKKlikLine, handleAction: handleKKlikAction, playing, logout, recover };
+  return { summon, handleLine: handleKKlikLine, handleAction: handleKKlikAction, playing, logout, recover, graveAtRubTile };
 };

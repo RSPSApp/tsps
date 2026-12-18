@@ -83,6 +83,9 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   const AMIK_WOM_BRIEFED_ATTRIBUTE = "recipe-for-disaster:amik-wom-briefed";
   /** chickenquest_things_done (1911): the furthest brulee step made, 1 the milky mixture to 6 the brulee supreme. */
   const AMIK_THINGS_DONE_ATTRIBUTE = "recipe-for-disaster:amik-things-done";
+  /** human_herbing_vial and human_herbing_grind: the brulee mixes and the dramen grind (RFD-SirAmikVarze 1599, 1820, 2107, 2116, 2907). */
+  const HERBING_VIAL_ANIMATION = 363;
+  const HERBING_GRIND_ANIMATION = 364;
   // One Small Favour's Rantz stages, Tindel's ask to the comfy mattress (110-135 on varp 416).
   const OSF_RANTZ_STAGES = new Set([110, 115, 120, 125, 130, 135]);
   const TCHIKI_COURSE_SWUNG = 256;
@@ -258,7 +261,8 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   const Feast = createQuestScenes(api, { onEnd: feastEnded });
   const KKlik = require("./KKlik.RecipeForDisaster")(api, {
     wearsIceGloves: (player) => equipmentId(player, api.core.Equipment.HANDS_SLOT) === ItemIdentifiers.ICE_GLOVES,
-    wearsAntiDragonShield: (player) => equipmentId(player, api.core.Equipment.SHIELD_SLOT) === ItemIdentifiers.ANTI_DRAGON_SHIELD,
+    // Every shield the dragons count against dragonfire (anti-dragon, dragonfire shield and ward, ancient wyvern).
+    wearsAntiDragonShield: (player) => api.core.CombatEquipment.hasDragonProtectionGear(player),
     flambe: (player) => {
       if (stage(player) >= STAGE_OPENING_COMPLETE && !hasFlag(player, 64)
         && has(player, ItemIdentifiers.DRAGON_TOKEN) && has(player, ItemIdentifiers.BRULEE_3)) finishFlambe(player);
@@ -1223,7 +1227,7 @@ module.exports = function registerRecipeForDisasterQuest(api) {
       return equipmentId(player, api.core.Equipment.HANDS_SLOT) !== ItemIdentifiers.ICE_GLOVES;
     }
     if (npcId === NpcIdentifiers.KKLIK && value.includes("wearing an anti-dragon shield")) {
-      return equipmentId(player, api.core.Equipment.SHIELD_SLOT) === ItemIdentifiers.ANTI_DRAGON_SHIELD;
+      return api.core.CombatEquipment.hasDragonProtectionGear(player);
     }
     // The castle Cook's shared post-Cook's Assistant menu guards the quest link
     // behind the world membership check. Leaving this unanswered falls through
@@ -3432,7 +3436,8 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   /**
    * The brulee, as RFD-SirAmikVarze makes it (ticks 1599, 1820, 2107, 2116, 2903, 2907): both ingredients go, the
    * cornflour step gives the bucket back, then the result; each step has its message and sound and raises
-   * chickenquest_things_done (1911). Only the cinnamon's line is a game message, the rest are filtered.
+   * chickenquest_things_done (1911). Only the cinnamon's line is a game message, the rest are filtered. Each mix plays
+   * human_herbing_vial and the dramen grind human_herbing_grind with its result (recording 1003233, the same run).
    */
   function handleAmikItems(event) {
     const { player } = event;
@@ -3459,6 +3464,7 @@ module.exports = function registerRecipeForDisasterQuest(api) {
       if (game) player.sendMessage(message);
       else player.getPacketSender().sendTypedMessage(api.core.ChatType.SPAM, message);
       player.getPacketSender().sendSoundEffect(sound, 1, 0, 255);
+      player.performAnimation(new api.core.Animation(HERBING_VIAL_ANIMATION));
       return;
     }
     if (isItemPair(event, ItemIdentifiers.DRAMEN_BRANCH, ItemIdentifiers.PESTLE_AND_MORTAR)) {
@@ -3467,6 +3473,7 @@ module.exports = function registerRecipeForDisasterQuest(api) {
       player.getInventory().adds(ItemIdentifiers.CINNAMON, 1);
       player.getPacketSender().sendTypedMessage(api.core.ChatType.SPAM, "You grind the branch into powder.");
       player.getPacketSender().sendSoundEffect(2608, 1, 0, 255);
+      player.performAnimation(new api.core.Animation(HERBING_GRIND_ANIMATION));
     }
   }
 
@@ -5007,6 +5014,7 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   api.onCustomEvent("npc-dialogue:action", handleDaveScrollAction);
   api.onCustomEvent("npc-dialogue:action", handleAction);
   api.onCustomEvent("npc-dialogue:line", KKlik.handleLine);
+  api.onCustomEvent("gravestones:grave-location", KKlik.graveAtRubTile);
   api.onCustomEvent("npc-dialogue:line", handleDwarfMilestoneLine);
   api.onCustomEvent("npc-dialogue:line", handleGoblinMilestoneLine);
   api.onCustomEvent("npc-dialogue:line", handleDaveMilestoneLine);

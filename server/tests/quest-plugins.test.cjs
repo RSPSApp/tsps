@@ -19874,6 +19874,7 @@ test('RFD Sir Amik cornflour uses sweetcorn in the windmill before mixing the re
     getAttribute: (key) => attributes.get(key),
     setAttribute: (key, value) => attributes.set(key, value),
     sendMessage() {},
+    performAnimation() {},
     getPacketSender: () => new Proxy({}, { get: () => () => {} }),
     getInventory: () => ({
       getAmount: (id) => inventory.get(id) ?? 0,
@@ -24700,4 +24701,51 @@ test('RFD the Cook recalls the brulee once Aris has briefed the player about Sir
   attributes.set('recipe-for-disaster:amik-stage', 5);
   assert.equal(ask('If the player has inspected Sir Amik Varze:'), true);
   assert.equal(ask('If the player has not inspected Sir Amik Varze:'), false);
+});
+
+test('RFD Sir Amik brulee mixes play human_herbing_vial and the dramen grind human_herbing_grind (recording 1003233)', () => {
+  const { api: base } = mockApi();
+  const itemItems = [];
+  const api = new Proxy(base, {
+    get(target, prop) {
+      if (prop === 'onItemOnItem') return (handler) => itemItems.push(handler);
+      return target[prop];
+    },
+  });
+  delete require.cache[require.resolve('../plugins/quests/quests/RecipeForDisaster.Quest')];
+  require('../plugins/quests/quests/RecipeForDisaster.Quest')(api);
+  const mixer = itemItems.findLast((handler) => handler.name === 'handleAmikItems');
+  assert.ok(mixer);
+  const ids = api.core.ItemIdentifiers;
+  const attributes = new Map([['recipe-for-disaster:amik-state', 1]]);
+  const inventory = new Map([[ids.BUCKET_OF_MILK, 1], [ids.POT_OF_CREAM, 1], [ids.POT_OF_CORNFLOUR, 1], [ids.VANILLA_POD, 1],
+    [ids.EVIL_CHICKENS_EGG, 1], [ids.DRAMEN_BRANCH, 1], [ids.PESTLE_AND_MORTAR, 1]]);
+  const animations = [];
+  const player = {
+    getAttribute: (key) => attributes.get(key),
+    setAttribute: (key, value) => attributes.set(key, value),
+    sendMessage() {},
+    performAnimation: (animation) => animations.push(animation.getId?.() ?? animation.id ?? animation),
+    getPacketSender: () => new Proxy({}, { get: () => () => {} }),
+    getInventory: () => ({
+      getAmount: (id) => inventory.get(id) ?? 0,
+      getFreeSlots: () => 20,
+      deleteNumber: (id, count) => inventory.set(id, Math.max(0, (inventory.get(id) ?? 0) - count)),
+      adds: (id, count) => inventory.set(id, (inventory.get(id) ?? 0) + count),
+    }),
+  };
+  require('../plugins/quests/QuestRuntime').getRegisteredQuests().findLast(({ key }) => key === 'recipe_for_disaster').setStage(player, 4);
+  const use = (first, second) => {
+    const event = { player, usedItemId: first, usedWithItemId: second, handled: false };
+    mixer(event);
+    assert.equal(event.handled, true);
+  };
+  use(ids.POT_OF_CREAM, ids.BUCKET_OF_MILK);
+  use(ids.POT_OF_CORNFLOUR, ids.MILKY_MIXTURE);
+  use(ids.VANILLA_POD, ids.CORNFLOUR_MIXTURE);
+  use(ids.EVIL_CHICKENS_EGG, ids.BRULEE);
+  use(ids.DRAMEN_BRANCH, ids.PESTLE_AND_MORTAR);
+  use(ids.CINNAMON, ids.BRULEE_2);
+  assert.deepEqual(animations, [363, 363, 363, 363, 364, 363]);
+  assert.equal(inventory.get(ids.BRULEE_3), 1);
 });

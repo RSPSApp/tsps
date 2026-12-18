@@ -91,7 +91,7 @@ function createTravel(core) {
       if (at.getX() !== x || at.getY() !== y || at.getZ() !== z) continue;
       const definition = ObjectDefinition.forPlayer(object.getId(), require("./Doors.PlayerSdk").clientVars(p, World, CacheDefinitions));
       const name = definition?.getName?.() ?? "";
-      const option = definition?.getInteractions?.()?.find((value) => /^(open|release|pay-toll\(\d+gp\))$/i.test(value ?? ""));
+      const option = require("./Doors.PlayerSdk").passName(definition?.getInteractions?.());
       if (/door|gate/i.test(name) && option) return { type: "map-door", menu: `${option} ${name}`, id: object.getId(), object: { x, y, z } };
     }
     return null;
@@ -183,6 +183,9 @@ function createTravel(core) {
     const optionFor = (thing, fallback) => {
       const name = String(thing.name ?? "").toLowerCase();
       const options = thing.options ?? [];
+      // A row that opens a toll gate ("Open Gate" at Al Kharid) pays: its Open starts a guard dialogue.
+      const toll = /^open /.test(menu) ? options.find((o) => require("./Doors.PlayerSdk").TOLL_OPTION.test(o)) : undefined;
+      if (toll) return toll;
       const exact = options.find((o) => `${o.toLowerCase()} ${name}` === menu);
       if (exact) return exact;
       const prefix = options.filter((o) => menu.startsWith(`${o.toLowerCase()} `)).sort((a, b) => b.length - a.length)[0];

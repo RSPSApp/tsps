@@ -55,7 +55,9 @@
  * death hook (after the death animation), not from the killing hit. A death in the dimension leaves the grave on
  * the tile the player went in from. Agrith's telegrab is rolled at 1 in 5 of his casts (the recording's rate), and it
  * lands the player on the free tile beside him nearest them (the recording's land on his west side, once a tile
- * further out); the pull comes round(flight / 30) + 1 ticks after the cast, which matches all four. His fire blast
+ * further out); the pull comes round(flight / 30) + 1 ticks after the cast, which matches all four. Both fights are
+ * taken up again a tick after the pull, so on a 4-tick pull his next attack (melee, as the player is now beside him)
+ * comes a tick later than the recording's fire blast on the pull tick (164, 176). His fire blast
  * impact (131) and max hit (16) are the Wiki's: every cast in the recording splashed. Karamel's ranged attack sends
  * no projectile (none is recorded or named), and its accuracy is the engine's roll from her dump stats. Karamel's four legends_lightbeam (353) tile projectiles are not sent,
  * and her hit lands a tick after the cast (the recording's land 0-6 ticks after).
@@ -528,11 +530,19 @@ module.exports = function createCulinaromancer(api, { canBegin, allFreed, isComp
     if (player.getHitpoints?.() <= 0 || beside(npc, player)) return;
     const tile = pullTile(npc, player);
     if (!tile) return;
+    const fighting = player.getCombat?.().getTarget?.() === npc;
     player.getMovementQueue?.().reset?.();
     player.moveTo(tile);
     player.performGraphic(new Graphic(PULL_GRAPHIC));
     const at = npc.getLocation();
     api.core.Sounds.playAreaSound({ soundId: PULL_SOUND, source: npc, x: at.getX(), y: at.getY(), level: at.getZ(), radius: 10 });
+    // The move drops both fights while the player is being placed; live both carry on (RFD-Finish 164-176: the
+    // player's crossbow fires from the new tile with no click, and Agrith casts again), so take them up once placed.
+    later(player, 1, () => {
+      if (minionOf(player) !== npc || npc.getHitpoints?.() <= 0 || player.getHitpoints?.() <= 0) return;
+      if (npc.getCombat().getTarget?.() !== player) npc.getCombat().attack(player);
+      if (fighting && player.getCombat().getTarget?.() !== npc) player.getCombat().attack(npc);
+    });
   }
 
   /**

@@ -38,8 +38,9 @@ function tileOf(player) {
   return [tile.getX(), tile.getY(), tile.getZ()];
 }
 
-async function ready(t, attributes = {}) {
+async function ready(t, attributes = {}, extra = {}) {
   const s = await scenario(t, {
+    ...extra,
     at: ORIGIN,
     seed: 7,
     quests: { "Recipe for Disaster": 4, "Desert Treasure I": "complete", "Horror from the Deep": "complete" },
@@ -265,8 +266,8 @@ test("inside the dimension: no Prayer, Karamel's casts sap every stat, and besid
 });
 
 /** Into the scene with Agrith-Na-Na summoned, the player five tiles south of his south edge (tick 152). */
-async function facingAgrith(t) {
-  const s = await ready(t, { [WAVE]: 1 });
+async function facingAgrith(t, extra = {}) {
+  const s = await ready(t, { [WAVE]: 1 }, extra);
   await clickPortal(s);
   for (let i = 0; i < 3; i++) await continueLine(s).catch(() => {});
   await s.ticks(5);
@@ -293,6 +294,7 @@ async function facingAgrith(t) {
   shown.length = 0;
   sent.length = 0;
   agrith.getCombat().attack(s.player);
+  if (extra.equipment) s.player.getCombat().attack(agrith); // the recording's player shoots him (opnpc2, tick 152)
   const gap = () => {
     const at = agrith.getLocation(), p = s.player.getLocation(), size = agrith.size();
     const dx = p.getX() < at.getX() ? at.getX() - p.getX() : Math.max(0, p.getX() - (at.getX() + size - 1));
@@ -316,8 +318,9 @@ test("Agrith-Na-Na casts fire blast at a player across the room, and a blast nev
   assert.deepEqual(tileOf(s.player), start, "a fire blast pulls nobody (ticks 148-156, 164, 168)");
 });
 
-test("Agrith-Na-Na's telegrab queues no hit and pulls the player beside him when it lands", async (t) => {
-  const { s, shown, sent, gap, random } = await facingAgrith(t);
+test("Agrith-Na-Na's telegrab queues no hit, pulls the player beside him when it lands, and both fight on", async (t) => {
+  const { s, agrith, shown, sent, gap, random } = await facingAgrith(t, { equipment: ["Rune crossbow", ["Runite bolts", 500]] });
+  s.player.setAutoRetaliate(false);
   const hitpoints = s.player.getHitpoints();
   const start = tileOf(s.player);
   Math.random = () => 0.05; // the 1 in 5 comes up
@@ -328,8 +331,19 @@ test("Agrith-Na-Na's telegrab queues no hit and pulls the player beside him when
   assert.equal(sent[0]?.end, 96, "from five tiles it ends at cycle 96, as at tick 160");
   await s.ticks(3);
   assert.deepEqual(tileOf(s.player), start, "not moved before the telegrab lands");
-  assert.equal(s.player.getHitpoints(), hitpoints, "the telegrab queues no hit");
+  assert.ok(s.player.getHitpoints() >= hitpoints, "the telegrab queues no hit");
   for (let i = 0; i < 2 && gap() !== 1; i++) await s.ticks(1);
   Math.random = random;
   assert.equal(gap(), 1, "teleported beside him when it lands, 4 ticks after the cast (160 → 164)");
+
+  // Both fights carry on across the pull (RFD-Finish 164-176: no click, the crossbow fires again and he attacks again).
+  shown.length = 0;
+  const fired = [];
+  const playerPerform = s.player.performAnimation.bind(s.player);
+  s.player.performAnimation = (animation) => { fired.push(animation.getId()); return playerPerform(animation); };
+  await s.ticks(6);
+  assert.ok(agrith.getCombat().getTarget() === s.player, "Agrith still fights the player");
+  assert.ok(shown.some((id) => id === 3501 || id === 3502), "and attacks again");
+  assert.ok(s.player.getCombat().getTarget() === agrith, "the player still fights him");
+  assert.ok(fired.length > 0, "and the player's crossbow fires again with no click (tick 164)");
 });

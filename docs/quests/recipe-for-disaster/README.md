@@ -98,6 +98,7 @@ Played on `7c116796bd` (agent, claude-opus-5-5, slot 15, headless MCP). The acco
 | Inside, the prayer tab is closed and its button disabled; it comes back on every way out | | yes (review 1) |
 | Agrith casts fire blast across the room (flight 46 + 10 a tile) | | yes (review 2) |
 | Agrith's telegrab (143, sound 192) queues no hit and pulls the player beside him when it lands | | yes (review 2) |
+| After the pull both fight on with no click: his attacks and the player's crossbow (164-176) | | yes (review 3) |
 | Karamel casts every 3 ticks: every stat but Hitpoints −3, special and run energy 0, a 2-tick stun | | yes (review 1) |
 | Beside the player Karamel shoots (2075, max 20) and does not drain (Wiki) | | yes (review 2) |
 | Exit portal (12356): back to 3210,3218; tally kept | 1855 1 | yes |
@@ -119,7 +120,7 @@ Differences left as they are:
 - The desserts thrown during the death camera (+15) are not shown; the camera still moves.
 - The death sequence's offsets count from the death hook (after the death animation), not from the killing hit.
 - A grave from a death inside goes on the tile the player went in from.
-- Agrith's telegrab is rolled at 1 in 5 of his casts (4 of 20 in the recording). It puts the player on the free tile beside him nearest them; the recording's four pulls land on his west side, once a tile further out. His fire blast impact (131) and max hit (16) are the Wiki's, since every cast in the recording splashed.
+- Agrith's telegrab is rolled at 1 in 5 of his casts (4 of 20 in the recording). It puts the player on the free tile beside him nearest them; the recording's four pulls land on his west side, once a tile further out. Both fights are taken up again a tick after the pull, so on a 4-tick pull his next attack (melee, the player now beside him) comes a tick after the recording's fire blast on the pull tick (164, 176). His fire blast impact (131) and max hit (16) are the Wiki's, since every cast in the recording splashed.
 - Karamel's four lightbeam tile projectiles are not sent, and her hit lands a tick after the cast (0-6 in the recording).
 - Karamel's ranged attack beside the player is from the Wiki (the recording never stood next to her): it sends no projectile, since none is recorded or named, and its accuracy is the engine's roll from her dump stats rather than the Wiki's "very inaccurate".
 - The Cook's menus at 1850 4 and after the quest are not changed. Both add the generic "Could you give me some cooking advice?" talk, which main has at no stage. Their recorded lines are in the dumper corrections list.

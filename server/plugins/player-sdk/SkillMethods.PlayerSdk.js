@@ -139,6 +139,8 @@ function build(core) {
     add({ skill: "prayer", kind: "use", name: named(bone.obj), level: bone.level ?? 1, xp: bone.xp ?? null, inputs: [{ name: named(bone.obj), count: 1 }],
       at: null, option: "Bury" });
   }
+  // XP as the game awards it: SkillManager.addExperiences keeps tenths, floored (bones on the Chaos altar: 15.7, not 15.75).
+  const tenths = (xp) => Math.floor(xp * 10 + 1e-6) / 10;
   // Bones offered on an altar (BoneAltars: every bone that can be buried, at the altar's xpScale of its burying XP, used on the altar).
   // Bones handled only on the ground (bones.json `groundOnly`) are not offered. House altars need a house and its burners: not listed.
   const locName = (id) => (Number.isInteger(id) ? core.ObjectDefinition?.forId?.(id)?.getName?.() ?? null : null);
@@ -148,7 +150,7 @@ function build(core) {
     const altarName = locName(core.CacheDefinitions.getLocId?.(altar.loc));
     if (!altarName) continue;
     for (const bone of handled) {
-      add({ skill: "prayer", kind: "offer", name: named(bone.obj) + " on the " + altarName, level: bone.level ?? 1, xp: bone.xp != null ? bone.xp * altar.xpScale : null,
+      add({ skill: "prayer", kind: "offer", name: named(bone.obj) + " on the " + altarName, level: bone.level ?? 1, xp: bone.xp != null ? tenths(bone.xp * altar.xpScale) : null,
         inputs: [{ name: named(bone.obj), count: 1 }], at: { locs: [altarName], npcs: [], use: named(bone.obj), tile: { x: altar.x, y: altar.y, z: altar.z ?? 0 } },
         ...(altar.spareChance ? { spareChance: altar.spareChance } : {}), members: altarsMembers });
     }

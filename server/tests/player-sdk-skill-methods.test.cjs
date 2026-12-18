@@ -110,7 +110,11 @@ test("skillMethods: Prayer lists the altar offerings and the Ectofuntus chain fr
   // The Chaos altar (BoneAltars): the bone used on it for xpScale times its burying XP, on the altar's own tile, members.
   const offer = prayer.find((m) => m.kind === "offer" && m.name === "Bones on the Chaos altar");
   assert.ok(offer, "an offer row per bone and altar");
-  assert.equal(offer.xp, buryXp * altar.xpScale);
+  // The XP the game awards: SkillManager floors to tenths (bone-altars.test.cjs pins bones at 15.7, bat bones at 18.5).
+  assert.equal(offer.xp, Math.floor(buryXp * altar.xpScale * 10 + 1e-6) / 10);
+  assert.equal(offer.xp, 15.7);
+  assert.equal(prayer.find((m) => m.kind === "offer" && m.name === "Bat bones on the Chaos altar").xp, 18.5);
+  for (const row of prayer.filter((m) => m.xp != null)) assert.equal(row.xp, Math.floor(row.xp * 10 + 1e-6) / 10, `${row.name}: XP in tenths`);
   assert.deepEqual(offer.at, { locs: ["Chaos altar"], npcs: [], use: "Bones", tile: { x: altar.x, y: altar.y, z: altar.z } });
   assert.deepEqual([offer.inputs, offer.outputs, offer.spareChance, offer.members], [[{ name: "Bones", count: 1 }], [], altar.spareChance, true]);
   // A bone's Prayer level (bones.json `level`) gates burying and offering it alike: superior dragon bones at 70.

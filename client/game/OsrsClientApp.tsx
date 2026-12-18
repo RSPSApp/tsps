@@ -470,6 +470,8 @@ function OsrsClientApp() {
             const unsubLogin = subscribeLoginResponse((response) => {
                 if (response.success) {
                     diagMark("login", "login accepted", { displayName: response.displayName }, "info");
+                    diagMark("login-response", "login response accepted", { displayName: response.displayName }, "info");
+                    diagFlush();
                     console.log("[OsrsClientApp] Login successful");
                     client.onLoginAccepted(response.loginToken, response.displayName, getSessionLoginFlags());
                     const username =
@@ -496,6 +498,8 @@ function OsrsClientApp() {
 
             const unsubHandshake = subscribeHandshake((info) => {
                 diagMark("login", "handshake received", { name: info.name }, "info");
+                diagMark("handshake-received", "handshake received", { name: info.name }, "info");
+                diagFlush();
                 console.log("[OsrsClientApp] Handshake received, player logged in:", info.name);
                 client.onLoginSuccess();
             });

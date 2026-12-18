@@ -23,6 +23,12 @@ export function fmtNum(value: number | undefined, digits = 1): string {
     return Number.isInteger(value) ? String(value) : value.toFixed(digits);
 }
 
+export function fmtBytesMb(bytes: number | undefined, digits = 1): string {
+    if (bytes === undefined || !Number.isFinite(bytes)) return "—";
+    const mb = bytes / 1_048_576;
+    return `${fmtNum(Math.round(mb * 100) / 100, digits)}MB`;
+}
+
 export function eventText(event: DiagEvent): string {
     const parts: string[] = [event.k];
     if (event.m) parts.push(event.m);
@@ -59,7 +65,10 @@ export function summaryLines(session: DiagnosticsSessionData): Array<[string, st
                     : String((session.env as { loggedIn?: boolean }).loggedIn)
             }`,
         ],
-        ["Events / phases / samples", `${session.events.length} / ${session.phases.length} / ${session.samples.length}`],
+        [
+            "Events / phases / samples / crumbs",
+            `${session.events.length} / ${session.phases.length} / ${session.samples.length} / ${session.crumbs?.length ?? 0}`,
+        ],
         [
             "Errors / warnings",
             `${s.errors} / ${s.warnings} · context lost ${s.contextLost} · render errors ${s.renderErrors}`,
@@ -71,6 +80,25 @@ export function summaryLines(session: DiagnosticsSessionData): Array<[string, st
         [
             "FPS / frames",
             `avg ${fmtNum(s.avgFps)} · min ${fmtNum(s.minFps)} · slow>25ms ${s.slowFrames} · max frame ${fmtMs(s.maxFrameMs)}`,
+        ],
+        [
+            "Memory peaks",
+            [
+                s.maxGeoMB !== undefined ? `geo ${fmtNum(s.maxGeoMB, 1)}MB` : undefined,
+                s.maxCanvasMB !== undefined ? `canvas ${fmtNum(s.maxCanvasMB, 1)}MB` : undefined,
+                s.maxSceneMB !== undefined ? `scene ${fmtNum(s.maxSceneMB, 1)}MB` : undefined,
+                s.maxTexLoaded !== undefined
+                    ? `tex ${s.maxTexLoaded}/${s.maxTexTotal ?? "?"}`
+                    : undefined,
+                s.maxCacheMB !== undefined ? `cache ${fmtNum(s.maxCacheMB, 1)}MB` : undefined,
+                s.maxImgCount !== undefined ? `images ${s.maxImgCount}` : undefined,
+                s.maxHeapMB !== undefined ? `heap ${fmtNum(s.maxHeapMB, 1)}MB` : undefined,
+                s.maxMaps !== undefined
+                    ? `maps ${s.maxMaps}/${s.maxLoadedMaps ?? "?"}`
+                    : undefined,
+            ]
+                .filter(Boolean)
+                .join(" · ") || "—",
         ],
     ];
     if (session.recovery) {

@@ -65,20 +65,18 @@ export function diagExportJson(pretty = true): string {
     return store?.exportJson(pretty) ?? "";
 }
 
-/** Copies the handoff JSON to the clipboard (with a textarea fallback for older iOS). */
-export async function copyDiagnostics(): Promise<boolean> {
-    const json = diagExportJson(true);
-    if (!json) return false;
+async function copyText(text: string): Promise<boolean> {
+    if (!text) return false;
     try {
         if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
-            await navigator.clipboard.writeText(json);
+            await navigator.clipboard.writeText(text);
             return true;
         }
     } catch {}
     try {
         if (typeof document === "undefined") return false;
         const area = document.createElement("textarea");
-        area.value = json;
+        area.value = text;
         area.setAttribute("readonly", "true");
         area.style.position = "fixed";
         area.style.opacity = "0";
@@ -90,6 +88,23 @@ export async function copyDiagnostics(): Promise<boolean> {
     } catch {
         return false;
     }
+}
+
+/** Copies the handoff JSON to the clipboard (with a textarea fallback for older iOS). */
+export async function copyDiagnostics(): Promise<boolean> {
+    return copyText(diagExportJson(true));
+}
+
+/** Compact crash-handoff JSON for one session (newest crash by default). */
+export function diagDigestJson(sessionId?: string, pretty = true): string {
+    return store?.digestJson(sessionId, pretty) ?? "";
+}
+
+/** Copies the compact crash digest; returns its character length (0 on failure). */
+export async function copyCrashDigest(sessionId?: string): Promise<number> {
+    const json = diagDigestJson(sessionId, true);
+    if (!json) return 0;
+    return (await copyText(json)) ? json.length : 0;
 }
 
 /** Downloads the JSON file; also useful through Safari/Files on a phone. */
@@ -136,6 +151,10 @@ function exposeDebugApi(diagnostics: DiagnosticsStore): void {
         },
         exportData: () => diagnostics.exportData(),
         exportJson: (pretty = true) => diagnostics.exportJson(pretty),
+        crashDigestJson: (sessionId?: string, pretty = true) =>
+            diagnostics.digestJson(sessionId, pretty),
+        digestData: (sessionId?: string) => diagnostics.digestData(sessionId),
+        copyCrashDigest: (sessionId?: string) => copyCrashDigest(sessionId),
         download: () => downloadDiagnostics(),
         copy: () => copyDiagnostics(),
         flush: () => diagnostics.flush(),

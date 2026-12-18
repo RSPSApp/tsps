@@ -1,5 +1,5 @@
 import type { RenderStats } from "../render/RenderStats";
-import type { RenderSample } from "./DiagnosticsTypes";
+import type { DiagnosticResourceSnapshot, RenderSample } from "./DiagnosticsTypes";
 import type { DiagnosticsStore } from "./DiagnosticsStore";
 
 export function readHeapMb(): number | undefined {
@@ -19,6 +19,10 @@ function round(value: number, digits = 1): number {
     return Math.round(value * scale) / scale;
 }
 
+function bytesToMb(bytes: number): number {
+    return round(bytes / 1_048_576, 2);
+}
+
 /**
  * Turns a renderer's per-frame stats into one compact sample per second plus rare stall events.
  * Per-frame work is only arithmetic and field updates; no objects are allocated until a sample.
@@ -33,6 +37,9 @@ export class RenderMonitor {
     private slow25 = 0;
     private slow50 = 0;
     private lastStallLog = -Infinity;
+    private resourceProbe?: () => DiagnosticResourceSnapshot | undefined;
+    private lastSampleMaps?: number;
+    private lastSampleLoadedMaps?: number;
 
     constructor(
         private readonly store: DiagnosticsStore | undefined,
@@ -41,6 +48,18 @@ export class RenderMonitor {
         private readonly hidden: () => boolean = () =>
             typeof document !== "undefined" ? !!document.hidden : false,
     ) {}
+
+    setResourceProbe(probe: () => DiagnosticResourceSnapshot | undefined): void {
+        this.resourceProbe = probe;
+    }
+
+    private readResources(): DiagnosticResourceSnapshot | undefined {
+        try {
+            return this.resourceProbe?.();
+        } catch {
+            return undefined;
+        }
+    }
 
     recordFrame(stats: RenderStats): void {
         if (!this.store) return;
@@ -82,6 +101,13 @@ export class RenderMonitor {
         if (!store) return;
         const frames = this.frames;
         const fps = stats.frameTimeFps > 0 ? stats.frameTimeFps : (frames * 1000) / Math.max(elapsedMs, 1);
+        const resources = this.readResources();
+        const canvasBytes =
+            stats.width > 0 && stats.height > 0 ? stats.width * stats.height * 4 : undefined;
+        const sceneBytes =
+            stats.sceneWidth > 0 && stats.sceneHeight > 0
+                ? stats.sceneWidth * stats.sceneHeight * 4
+                : undefined;
         const sample: RenderSample = {
             t: Math.round(store.elapsed()),
             fps: round(fps),
@@ -102,8 +128,38 @@ export class RenderMonitor {
             sw: stats.sceneWidth,
             sh: stats.sceneHeight,
             hidden: this.hidden(),
+            geoBytes: stats.geometryGpuBytes,
+            texLoaded: stats.texturesLoaded,
+            texTotal: stats.texturesTotal,
+            canvasBytes,
+            sceneBytes,
+            cacheMb:
+                resources?.cacheBytes !== undefined ? bytesToMb(resources.cacheBytes) : undefined,
+            imgCount: resources?.imgCount,
+            imgMb: resources?.imgBytes !== undefined ? bytesToMb(resources.imgBytes) : undefined,
         };
         store.noteRenderSample(sample);
+        const mapsChanged =
+            this.lastSampleMaps !== undefined &&
+            (this.lastSampleMaps !== sample.maps || this.lastSampleLoadedMaps !== sample.loadedMaps);
+        if (mapsChanged) {
+            store.mark(
+                "maps-changed",
+                `maps ${this.lastSampleMaps ?? 0}->${sample.maps ?? 0} / loaded ${this.lastSampleLoadedMaps ?? 0}->${sample.loadedMaps ?? 0}`,
+                {
+                    maps: sample.maps,
+                    loadedMaps: sample.loadedMaps,
+                    geoMB: sample.geoBytes !== undefined ? bytesToMb(sample.geoBytes) : undefined,
+                    texLoaded: sample.texLoaded,
+                    cacheMb: sample.cacheMb,
+                    imgCount: sample.imgCount,
+                },
+                "info",
+            );
+            store.flush();
+        }
+        this.lastSampleMaps = sample.maps;
+        this.lastSampleLoadedMaps = sample.loadedMaps;
     }
 
     private resetWindow(now: number): void {

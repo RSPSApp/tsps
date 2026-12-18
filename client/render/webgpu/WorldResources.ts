@@ -663,6 +663,11 @@ export class WorldResources {
     /** Texture ids already present in the atlas (preloaded or streamed). */
     readonly loadedTextureIds: Set<number>;
 
+    /** Number of possible texture layers (excluding the white base layer). */
+    get textureCount(): number {
+        return Math.max(0, this.textureLayerCount - 1);
+    }
+
     private readonly device: GPUDevice;
     private readonly sceneUniformBuffer: GPUBuffer;
     private readonly compactPipelines: CompactWorldPipelines;

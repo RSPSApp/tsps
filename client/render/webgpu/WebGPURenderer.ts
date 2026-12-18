@@ -288,6 +288,12 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
             gpu: {
                 api: "webgpu",
                 adapterInfo: adapter.info ? { ...adapter.info } : undefined,
+                limits: {
+                    maxTextureDimension2D: this.device.limits.maxTextureDimension2D,
+                    maxTextureArrayLayers: this.device.limits.maxTextureArrayLayers,
+                    maxBufferSize: this.device.limits.maxBufferSize,
+                    maxBindGroups: this.device.limits.maxBindGroups,
+                },
             },
         });
         diagMark("webgpu-init", "device ready", {
@@ -1022,6 +1028,14 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
         const width = this.canvas.width;
         const height = this.canvas.height;
         if (width < 1 || height < 1) return;
+        this.stats.width = width;
+        this.stats.height = height;
+        this.stats.sceneWidth = width;
+        this.stats.sceneHeight = height;
+        this.stats.visibleMaps = this.mapManager.visibleMaps.length;
+        this.stats.loadedMaps = this.mapManager.mapSquares.size;
+        this.stats.texturesLoaded = world?.loadedTextureIds.size ?? 0;
+        this.stats.texturesTotal = world?.textureCount ?? 0;
         if (!world) {
             this.ui?.update(time, deltaTime);
             return;
@@ -1151,7 +1165,11 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
         this.frameSnowActors?.players.clear();
         this.frameSnowActors?.npcs.clear();
         this.actors?.update(timeSec, actorShadow);
-        if (this.stats.frameCount % 60 === 0) {
+        this.stats.visibleMaps = this.mapManager.visibleMaps.length;
+        this.stats.loadedMaps = this.mapManager.mapSquares.size;
+        this.stats.texturesLoaded = world.loadedTextureIds.size;
+        this.stats.texturesTotal = world.textureCount;
+        if (this.stats.frameCount % 15 === 0) {
             let bytes = this.actors?.geometryGpuBytes ?? 0;
             for (const map of this.mapManager.mapSquares.values()) bytes += map.geometryGpuBytes;
             this.stats.geometryGpuBytes = bytes;
@@ -1210,6 +1228,8 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
         const maxDimension = scale > 1 ? this.device.limits.maxTextureDimension2D : Infinity;
         const maxPixels = scale > 1 ? (isMobileMode ? 6_000_000 : 12_000_000) : Infinity;
         const { width: sceneWidth, height: sceneHeight } = resolveSceneRenderSize(width, height, scale, maxDimension, maxPixels);
+        this.stats.sceneWidth = sceneWidth;
+        this.stats.sceneHeight = sceneHeight;
         if (this.depthWidth !== sceneWidth || this.depthHeight !== sceneHeight) {
             this.ensureDepthTexture(sceneWidth, sceneHeight);
         }

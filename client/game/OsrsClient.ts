@@ -27,6 +27,7 @@ import { GearTextureLoader } from "../custom/items/GearTextureLoader";
 import { subscribePluginMessages } from '../network/serverConnection/domain/pluginMessages';
 import { receiveActorVisual } from '../render/gfx/ActorVisuals';
 import { diagEnv, diagFlush, diagMark, diagPhase, diagState } from "./diagnostics/mobileDiagnostics";
+import type { DiagnosticResourceSnapshot } from "./diagnostics/DiagnosticsTypes";
 import { AGILITY_HELPER_HIGHLIGHT_OBSTACLES_ENABLED, HELPER_AGILITY_HIGHLIGHTED_COURSE } from "@runelite/api/gameval/VarbitID";
 import { retainedInventory, stopInventoryTransmit } from "./sync/InventoryStopTransmit";
 import { openClientUrl } from "../common/openUrl";
@@ -1176,6 +1177,8 @@ export class OsrsClient {
     static readonly MAX_MINIMAP_URLS_MOBILE = 64;
     minimapImageUrls: Map<number, string> = new Map();
     private minimapImageAccess: Map<number, number> = new Map();
+    private firstMapLogged = false;
+    private readonly loadedMapMilestones = new Set<number>();
 
     cameraSpeed: number = 1;
     /** Ignore the server's camera shake (the Camera plugin's "Disable camera shake"). */
@@ -1519,6 +1522,30 @@ export class OsrsClient {
                 // NPCs unlinked and invisible.
                 this.npcInstances.markMapPendingReload(mapId | 0);
                 this.npcInstances.scheduleFlush();
+                const loaded = mapManager.mapSquares.size;
+                if (!this.firstMapLogged) {
+                    this.firstMapLogged = true;
+                    diagMark("first-map-loaded", `map square ${mapX},${mapY} loaded`, {
+                        mapX,
+                        mapY,
+                        loaded,
+                        visible: mapManager.visibleMapCount,
+                    }, "info");
+                    diagFlush();
+                }
+                if (
+                    (loaded === 1 || loaded === 5 || loaded === 10 || loaded === 25 || loaded === 50) &&
+                    !this.loadedMapMilestones.has(loaded)
+                ) {
+                    this.loadedMapMilestones.add(loaded);
+                    diagMark("map-milestone", `${loaded} map squares loaded`, {
+                        mapX,
+                        mapY,
+                        loaded,
+                        visible: mapManager.visibleMapCount,
+                    }, "info");
+                    diagFlush();
+                }
             };
             mapManager.onCurrentMapChanged = (_mapX, _mapY, _mapRadius) => {
                 this.applyMobileMapCacheBudget(_mapRadius | 0);
@@ -3153,6 +3180,11 @@ export class OsrsClient {
                     this.triggerInitialVarTransmitForGroup(payload.groupId);
                     // Mark widgets loaded for transmit processing optimization
                     markWidgetsLoaded();
+                    diagMark("widgets-opened", `root interface ${payload.groupId}`, {
+                        groupId: payload.groupId,
+                        transfers: transfers?.size ?? 0,
+                    }, "info");
+                    diagFlush();
 
                     // notification_display (660) is mounted into the toplevel
                     // "notifications" component (toplevel_*:notifications), and its visibility
@@ -7323,6 +7355,24 @@ export class OsrsClient {
             } catch {}
         }
         URL.revokeObjectURL(url);
+    }
+
+    /** Cheap resource counters for the once-per-second diagnostic sample. */
+    getDiagnosticResourceSnapshot(): DiagnosticResourceSnapshot {
+        let cacheBytes = 0;
+        const cache = this.loadedCache;
+        if (cache) {
+            if (cache.sparse?.dat2) cacheBytes += cache.sparse.dat2.allocatedBytes;
+            for (const data of cache.files.files.values()) cacheBytes += data.byteLength;
+        }
+        const mapTiles = this.worldMap?.worldMapImageTiles?.size ?? 0;
+        const mapBytes = this.worldMap?.worldMapImageBytes ?? 0;
+        let imgCount = this.minimapImageUrls.size + mapTiles;
+        try {
+            const stats = (this.renderer?.canvas as any)?.__textureCache?.getCacheStats?.();
+            if (stats) imgCount += (stats.urlImages ?? 0) + (stats.spriteCanvas ?? 0);
+        } catch {}
+        return { cacheBytes, imgCount, imgBytes: mapBytes };
     }
 
     private pruneMinimapImageUrls(): void {

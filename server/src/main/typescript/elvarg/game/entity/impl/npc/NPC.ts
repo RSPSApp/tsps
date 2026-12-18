@@ -35,11 +35,15 @@ export type NpcHeadbar = { id: number; fill?: number; endFill?: number; duration
 /**
  * A glide the client plays between two tiles (OSRS npc exact_move): from the tile the NPC left
  * to where it now stands, from `startCycles` to `endCycles` client cycles into the tick, facing
- * `angle` (0 south, 512 west, 1024 north, 1536 east).
+ * `angle` (0 south, 512 west, 1024 north, 1536 east). `endOffsetX`/`endOffsetY` move the tile the
+ * glide ends on, from where the NPC stands: an NPC added on a tick glides one tile out as it
+ * appears while its own tile stays put.
  */
 export type NpcExactMove = {
     fromX: number;
     fromY: number;
+    endOffsetX: number;
+    endOffsetY: number;
     startCycles: number;
     endCycles: number;
     angle: number;
@@ -1068,21 +1072,29 @@ export class NPC extends Mobile {
      * Moves the NPC to `destination` at once and has clients glide it there from where it
      * stood, as OSRS does with a teleport and an exact_move in the same tick. By default the
      * glide takes the whole tick (cycles 0 to 30) and faces the way it travels.
+     *
+     * `endOffsetX`/`endOffsetY` end the glide that many tiles past `destination`, which the NPC's
+     * own tile does not follow: an NPC added on a tick glides one tile out as it appears, while
+     * the tile it stands on (and every packet after the glide) stays where it was.
      */
     public exactMove(
         destination: Location,
-        options: { startCycles?: number; endCycles?: number; angle?: number } = {}
+        options: { startCycles?: number; endCycles?: number; angle?: number; endOffsetX?: number; endOffsetY?: number } = {}
     ): NPC {
         const from = this.getLocation();
         const dx = destination.getX() - from.getX();
         const dy = destination.getY() - from.getY();
+        const endOffsetX = Math.trunc(options.endOffsetX ?? 0);
+        const endOffsetY = Math.trunc(options.endOffsetY ?? 0);
         this.moveTo(destination);
         this.exactMoveState = {
             fromX: from.getX(),
             fromY: from.getY(),
+            endOffsetX,
+            endOffsetY,
             startCycles: Math.max(0, Math.trunc(options.startCycles ?? 0)),
             endCycles: Math.max(0, Math.trunc(options.endCycles ?? 30)),
-            angle: (options.angle ?? NPC.travelAngle(dx, dy)) & 2047,
+            angle: (options.angle ?? NPC.travelAngle(dx + endOffsetX, dy + endOffsetY)) & 2047,
         };
         return this;
     }

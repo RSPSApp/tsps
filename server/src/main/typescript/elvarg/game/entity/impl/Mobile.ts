@@ -347,6 +347,8 @@ export abstract class Mobile extends Entity {
     private healthBarHidden = false;
     /** The health bar goes out this tick even without a hit (`showHealthBar`). */
     private healthBarShown = false;
+    /** The actor shows no hitpoints bar at all (`setHealthBarVisible(false)`), whatever hits it. */
+    private healthBarVisible = true;
 
     /**
      * Shows a hitsplat that changes nothing - a meter other than hitpoints, such as the
@@ -385,6 +387,20 @@ export abstract class Mobile extends Entity {
 
     isHealthBarShown(): boolean {
         return this.healthBarShown;
+    }
+
+    /**
+     * Whether this actor shows a hitpoints bar over its head at all, before any hit: a boss whose
+     * health is the interface HUD's takes every splat with no bar over its head (the Wardens' core).
+     * Bars sent on their own (`setHealthBar`, `showHeadbar`) are drawn separately and keep working;
+     * `removeHeadbar` takes one away.
+     */
+    setHealthBarVisible(visible: boolean): void {
+        this.healthBarVisible = visible !== false;
+    }
+
+    isHealthBarVisible(): boolean {
+        return this.healthBarVisible;
     }
 
     getDisplayedHealth(): { current: number; max: number; bar?: { id: number; width: number } } | null {

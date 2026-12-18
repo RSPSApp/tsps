@@ -25,8 +25,9 @@ type View = { kind: "list" } | { kind: "client" } | { kind: "plugin"; pluginClas
 function matches(pluginClass: PluginClass, needle: string): boolean {
     if (!needle) return true;
     const { name, description, tags, configKey } = pluginClass.descriptor;
-    const author = configKey && hubDetails.get(configKey)?.author;
-    return [name, description, author, ...(tags ?? [])].join(" ").toLowerCase().includes(needle);
+    const details = configKey ? hubDetails.get(configKey) : undefined;
+    return [name, description, details?.author, ...(tags ?? []), ...(details?.keywords ?? [])]
+        .join(" ").toLowerCase().includes(needle);
 }
 
 /**

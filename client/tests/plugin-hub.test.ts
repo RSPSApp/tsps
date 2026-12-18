@@ -35,10 +35,11 @@ async function main(): Promise<void> {
     assert.doesNotMatch(catalogue, /role="switch"/);
     assert.match(catalogue, /aria-label="Plugin tag"/);
     assert.match(catalogue, />All tags<\/option>/);
-    assert.equal(catalogue.match(/>overlay<\/option>/g)?.length, 1);
-    assert.doesNotMatch(catalogue, />TSPS<\/option>|Plugin category/);
+    assert.equal(new Set(HUB_PLUGINS.flatMap(entry => entry.descriptor.tags ?? [])).size, 13);
+    assert.equal(catalogue.match(/>Camera<\/option>/g)?.length, 1);
+    assert.doesNotMatch(catalogue, />vertical<\/option>|Plugin category/);
     assert.deepEqual(HUB_PLUGINS.find(entry => entry.descriptor.configKey === "cameraplugin")?.descriptor.tags,
-        ["zoom", "limit", "vertical", "click", "mouse"]);
+        ["Camera", "Controls"]);
     const graphics = HUB_PLUGINS.find(entry => entry.descriptor.configKey === "hdplugin")!;
     await fresh.setPluginEnabled(graphics, true);
     assert.equal(fresh.needsReload(graphics), true, "HD needs graphics pipelines on first enable");

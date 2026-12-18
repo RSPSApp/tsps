@@ -10,10 +10,13 @@
       "directory": "voice",
       "configKey": "voicechatplugin",
       "entry": "VoiceChatPlugin",
-      "tags": [
+      "keywords": [
         "voice",
         "proximity",
         "audio"
+      ],
+      "tags": [
+        "Chat"
       ],
       "hasConfig": true,
       "icon": false
@@ -27,7 +30,7 @@
       "directory": "hd",
       "configKey": "hdplugin",
       "entry": "HdPlugin",
-      "tags": [
+      "keywords": [
         "hd",
         "high",
         "detail",
@@ -37,6 +40,9 @@
         "gpu",
         "shadows",
         "lights"
+      ],
+      "tags": [
+        "Graphics"
       ],
       "hasConfig": true,
       "icon": true
@@ -50,8 +56,12 @@
       "directory": "firstperson",
       "configKey": "firstpersonplugin",
       "entry": "FirstPersonPlugin",
-      "tags": [
+      "keywords": [
         "camera"
+      ],
+      "tags": [
+        "Camera",
+        "Controls"
       ],
       "hasConfig": false,
       "icon": false
@@ -65,9 +75,12 @@
       "directory": "touchcontrols",
       "configKey": "touchcontrolsplugin",
       "entry": "TouchControlsPlugin",
-      "tags": [
+      "keywords": [
         "input",
         "mobile"
+      ],
+      "tags": [
+        "Controls"
       ],
       "hasConfig": true,
       "icon": false
@@ -81,13 +94,16 @@
       "directory": "portraitmode",
       "configKey": "portraitmode",
       "entry": "PortraitModePlugin",
-      "tags": [
+      "keywords": [
         "mobile",
         "phone",
         "portrait",
         "orientation",
         "layout",
         "rotate"
+      ],
+      "tags": [
+        "Controls"
       ],
       "hasConfig": true,
       "icon": false
@@ -101,8 +117,12 @@
       "directory": "gameframe317",
       "configKey": "gameframe317plugin",
       "entry": "GameFrame317Plugin",
-      "tags": [
+      "keywords": [
         "gameframe"
+      ],
+      "tags": [
+        "Controls",
+        "Graphics"
       ],
       "hasConfig": false,
       "icon": false
@@ -116,7 +136,7 @@
       "directory": "grounditems",
       "configKey": "grounditemsplugin",
       "entry": "GroundItemsPlugin",
-      "tags": [
+      "keywords": [
         "grand",
         "exchange",
         "high",
@@ -125,6 +145,10 @@
         "highlight",
         "overlay",
         "lootbeam"
+      ],
+      "tags": [
+        "Indicators",
+        "Items"
       ],
       "hasConfig": true,
       "icon": false
@@ -138,8 +162,13 @@
       "directory": "loottracker",
       "configKey": "loottrackerplugin",
       "entry": "LootTrackerPlugin",
-      "tags": [
+      "keywords": [
         "drops"
+      ],
+      "tags": [
+        "Activities",
+        "Combat",
+        "Items"
       ],
       "hasConfig": true,
       "icon": true,
@@ -154,10 +183,14 @@
       "directory": "inventorysetups",
       "configKey": "inventorysetupsplugin",
       "entry": "InventorySetupsPlugin",
-      "tags": [
+      "keywords": [
         "inventory",
         "setups",
         "gear"
+      ],
+      "tags": [
+        "Items",
+        "Quality of Life (QoL)"
       ],
       "hasConfig": true,
       "icon": true
@@ -171,11 +204,14 @@
       "directory": "doorkicker",
       "configKey": "doorkickerplugin",
       "entry": "DoorKickerPlugin",
-      "tags": [
+      "keywords": [
         "meme",
         "door",
         "kick",
         "kicker"
+      ],
+      "tags": [
+        "Graphics"
       ],
       "hasConfig": true,
       "icon": true
@@ -189,7 +225,9 @@
       "directory": "interacthighlight",
       "configKey": "interacthighlightplugin",
       "entry": "InteractHighlightPlugin",
-      "tags": [],
+      "tags": [
+        "Indicators"
+      ],
       "hasConfig": true,
       "icon": false
     },
@@ -202,9 +240,13 @@
       "directory": "groundmarkers",
       "configKey": "groundmarkerplugin",
       "entry": "GroundMarkerPlugin",
-      "tags": [
+      "keywords": [
         "overlay",
         "tiles"
+      ],
+      "tags": [
+        "Indicators",
+        "Navigation"
       ],
       "hasConfig": true,
       "icon": false
@@ -218,12 +260,17 @@
       "directory": "multilines",
       "configKey": "multiindicatorsplugin",
       "entry": "MultiLinesPlugin",
-      "tags": [
+      "keywords": [
         "dragon spear",
         "multicombat",
         "dmm",
         "multi-combat",
         "multi"
+      ],
+      "tags": [
+        "Combat",
+        "Indicators",
+        "Navigation"
       ],
       "hasConfig": true,
       "icon": false
@@ -237,9 +284,13 @@
       "directory": "tilemarkers",
       "configKey": "tileindicatorsplugin",
       "entry": "TileMarkersPlugin",
-      "tags": [
+      "keywords": [
         "highlight",
         "overlay"
+      ],
+      "tags": [
+        "Indicators",
+        "Navigation"
       ],
       "hasConfig": true,
       "icon": false
@@ -253,11 +304,15 @@
       "directory": "tilepacks",
       "configKey": "tilepacksplugin",
       "entry": "TilePacksPlugin",
-      "tags": [
+      "keywords": [
         "tile",
         "ground",
         "marker",
         "pack"
+      ],
+      "tags": [
+        "Indicators",
+        "Navigation"
       ],
       "hasConfig": true,
       "icon": true
@@ -271,11 +326,15 @@
       "directory": "menuswapper",
       "configKey": "menuentryswapper",
       "entry": "MenuSwapperPlugin",
-      "tags": [
+      "keywords": [
         "npcs",
         "inventory",
         "items",
         "objects"
+      ],
+      "tags": [
+        "Controls",
+        "Quality of Life (QoL)"
       ],
       "hasConfig": true,
       "icon": true
@@ -289,11 +348,15 @@
       "directory": "inventorytags",
       "configKey": "inventorytagsplugin",
       "entry": "InventoryTagsPlugin",
-      "tags": [
+      "keywords": [
         "highlight",
         "items",
         "overlay",
         "tagging"
+      ],
+      "tags": [
+        "Indicators",
+        "Items"
       ],
       "hasConfig": true,
       "icon": false
@@ -307,11 +370,15 @@
       "directory": "itemstats",
       "configKey": "itemstatsplugin",
       "entry": "ItemStatsPlugin",
-      "tags": [
+      "keywords": [
         "food",
         "inventory",
         "overlay",
         "potion"
+      ],
+      "tags": [
+        "Combat",
+        "Items"
       ],
       "hasConfig": true,
       "icon": false
@@ -325,7 +392,7 @@
       "directory": "itemprices",
       "configKey": "itempricesplugin",
       "entry": "ItemPricesPlugin",
-      "tags": [
+      "keywords": [
         "bank",
         "inventory",
         "overlay",
@@ -334,6 +401,9 @@
         "grand",
         "exchange",
         "tooltips"
+      ],
+      "tags": [
+        "Items"
       ],
       "hasConfig": true,
       "icon": false
@@ -347,13 +417,17 @@
       "directory": "itemrarity",
       "configKey": "itemrarityplugin",
       "entry": "ItemRarityPlugin",
-      "tags": [
+      "keywords": [
         "item",
         "inventory",
         "ge",
         "value",
         "gp",
         "bank"
+      ],
+      "tags": [
+        "Indicators",
+        "Items"
       ],
       "hasConfig": true,
       "icon": true
@@ -367,10 +441,14 @@
       "directory": "runepouch",
       "configKey": "runepouchplugin",
       "entry": "RunePouchPlugin",
-      "tags": [
+      "keywords": [
         "combat",
         "magic",
         "overlay"
+      ],
+      "tags": [
+        "Indicators",
+        "Items"
       ],
       "hasConfig": true,
       "icon": false
@@ -384,9 +462,13 @@
       "directory": "banktags",
       "configKey": "banktagsplugin",
       "entry": "BankTagsPlugin",
-      "tags": [
+      "keywords": [
         "searching",
         "tagging"
+      ],
+      "tags": [
+        "Items",
+        "Quality of Life (QoL)"
       ],
       "hasConfig": true,
       "icon": false
@@ -400,7 +482,7 @@
       "directory": "bank",
       "configKey": "bankplugin",
       "entry": "BankPlugin",
-      "tags": [
+      "keywords": [
         "grand",
         "exchange",
         "high",
@@ -408,6 +490,9 @@
         "prices",
         "deposit",
         "pin"
+      ],
+      "tags": [
+        "Items"
       ],
       "hasConfig": true,
       "icon": false
@@ -421,13 +506,16 @@
       "directory": "cluescrolls",
       "configKey": "cluescrollplugin",
       "entry": "ClueScrollPlugin",
-      "tags": [
+      "keywords": [
         "arrow",
         "hints",
         "world",
         "map",
         "coordinates",
         "emotes"
+      ],
+      "tags": [
+        "Activities"
       ],
       "hasConfig": true,
       "icon": false
@@ -441,10 +529,13 @@
       "directory": "combatlevel",
       "configKey": "combatlevelplugin",
       "entry": "CombatLevelPlugin",
-      "tags": [
+      "keywords": [
         "wilderness",
         "attack",
         "range"
+      ],
+      "tags": [
+        "Combat"
       ],
       "hasConfig": true,
       "icon": false
@@ -458,7 +549,7 @@
       "directory": "monsterexamine",
       "configKey": "monsterexamineplugin",
       "entry": "MonsterExaminePlugin",
-      "tags": [
+      "keywords": [
         "npc",
         "stats",
         "examine",
@@ -470,6 +561,10 @@
         "monster",
         "wiki",
         "dps"
+      ],
+      "tags": [
+        "Combat",
+        "Navigation"
       ],
       "hasConfig": false,
       "icon": false
@@ -483,8 +578,11 @@
       "directory": "notes",
       "configKey": "notesplugin",
       "entry": "NotesPlugin",
-      "tags": [
+      "keywords": [
         "panel"
+      ],
+      "tags": [
+        "Utilities"
       ],
       "hasConfig": true,
       "icon": true,
@@ -499,13 +597,16 @@
       "directory": "npcindicators",
       "configKey": "npcindicatorsplugin",
       "entry": "NpcIndicatorsPlugin",
-      "tags": [
+      "keywords": [
         "highlight",
         "minimap",
         "npcs",
         "overlay",
         "respawn",
         "tags"
+      ],
+      "tags": [
+        "Indicators"
       ],
       "hasConfig": true,
       "icon": false
@@ -519,11 +620,14 @@
       "directory": "playerindicators",
       "configKey": "playerindicatorsplugin",
       "entry": "PlayerIndicatorsPlugin",
-      "tags": [
+      "keywords": [
         "highlight",
         "minimap",
         "overlay",
         "players"
+      ],
+      "tags": [
+        "Indicators"
       ],
       "hasConfig": true,
       "icon": false
@@ -537,11 +641,16 @@
       "directory": "implings",
       "configKey": "implingsplugin",
       "entry": "ImplingsPlugin",
-      "tags": [
+      "keywords": [
         "hunter",
         "minimap",
         "overlay",
         "imp"
+      ],
+      "tags": [
+        "Activities",
+        "Indicators",
+        "Skills"
       ],
       "hasConfig": true,
       "icon": false
@@ -555,11 +664,14 @@
       "directory": "objectindicators",
       "configKey": "objectindicatorsplugin",
       "entry": "ObjectIndicatorsPlugin",
-      "tags": [
+      "keywords": [
         "overlay",
         "objects",
         "mark",
         "marker"
+      ],
+      "tags": [
+        "Indicators"
       ],
       "hasConfig": true,
       "icon": false
@@ -573,12 +685,16 @@
       "directory": "chatnotifications",
       "configKey": "chatnotificationsplugin",
       "entry": "ChatNotificationsPlugin",
-      "tags": [
+      "keywords": [
         "duel",
         "messages",
         "notifications",
         "trade",
         "username"
+      ],
+      "tags": [
+        "Chat",
+        "Utilities"
       ],
       "hasConfig": true,
       "icon": false
@@ -592,12 +708,16 @@
       "directory": "chatpaste",
       "configKey": "chatpasteplugin",
       "entry": "ChatPastePlugin",
-      "tags": [
+      "keywords": [
         "chat",
         "clipboard",
         "copy",
         "paste",
         "input"
+      ],
+      "tags": [
+        "Chat",
+        "Quality of Life (QoL)"
       ],
       "hasConfig": false,
       "icon": false
@@ -611,7 +731,7 @@
       "directory": "exitguard",
       "configKey": "exitguardplugin",
       "entry": "ExitGuardPlugin",
-      "tags": [
+      "keywords": [
         "back",
         "exit",
         "leave",
@@ -619,6 +739,10 @@
         "navigation",
         "confirm",
         "accident"
+      ],
+      "tags": [
+        "Quality of Life (QoL)",
+        "Utilities"
       ],
       "hasConfig": false,
       "icon": false
@@ -632,8 +756,12 @@
       "directory": "timestamp",
       "configKey": "timestampplugin",
       "entry": "TimestampPlugin",
-      "tags": [
+      "keywords": [
         "timestamp"
+      ],
+      "tags": [
+        "Chat",
+        "Quality of Life (QoL)"
       ],
       "hasConfig": true,
       "icon": false
@@ -647,7 +775,10 @@
       "directory": "chatfilter",
       "configKey": "chatfilterplugin",
       "entry": "ChatFilterPlugin",
-      "tags": [],
+      "tags": [
+        "Chat",
+        "Quality of Life (QoL)"
+      ],
       "hasConfig": true,
       "icon": false
     },
@@ -660,11 +791,15 @@
       "directory": "osrstranslate",
       "configKey": "osrstranslate",
       "entry": "OsrsTranslatePlugin",
-      "tags": [
+      "keywords": [
         "translate",
         "portuguese",
         "ptbr",
         "traducao"
+      ],
+      "tags": [
+        "Chat",
+        "Quality of Life (QoL)"
       ],
       "hasConfig": true,
       "icon": true
@@ -678,10 +813,13 @@
       "directory": "animationsmoothing",
       "configKey": "animationsmoothingplugin",
       "entry": "AnimationSmoothingPlugin",
-      "tags": [
+      "keywords": [
         "npcs",
         "objects",
         "players"
+      ],
+      "tags": [
+        "Graphics"
       ],
       "hasConfig": true,
       "icon": false
@@ -695,7 +833,7 @@
       "directory": "statustimer",
       "configKey": "timersplugin",
       "entry": "TimersPlugin",
-      "tags": [
+      "keywords": [
         "combat",
         "items",
         "magic",
@@ -717,6 +855,10 @@
         "puro",
         "buff"
       ],
+      "tags": [
+        "Combat",
+        "Indicators"
+      ],
       "hasConfig": true,
       "icon": false
     },
@@ -729,7 +871,10 @@
       "directory": "statusbars",
       "configKey": "statusbarsplugin",
       "entry": "StatusBarsPlugin",
-      "tags": [],
+      "tags": [
+        "Combat",
+        "Indicators"
+      ],
       "hasConfig": true,
       "icon": false
     },
@@ -742,7 +887,7 @@
       "directory": "regenmeter",
       "configKey": "regenmeterplugin",
       "entry": "RegenMeterPlugin",
-      "tags": [
+      "keywords": [
         "combat",
         "health",
         "hitpoints",
@@ -750,6 +895,10 @@
         "attack",
         "overlay",
         "notifications"
+      ],
+      "tags": [
+        "Combat",
+        "Indicators"
       ],
       "hasConfig": true,
       "icon": false
@@ -763,7 +912,7 @@
       "directory": "pinggrapher",
       "configKey": "pinggraphplugin",
       "entry": "PingGrapherPlugin",
-      "tags": [
+      "keywords": [
         "tool",
         "ping",
         "latency",
@@ -771,6 +920,9 @@
         "lag",
         "connection",
         "server"
+      ],
+      "tags": [
+        "Utilities"
       ],
       "hasConfig": true,
       "icon": true
@@ -784,9 +936,13 @@
       "directory": "runenergy",
       "configKey": "runenergyplugin",
       "entry": "RunEnergyPlugin",
-      "tags": [
+      "keywords": [
         "overlay",
         "stamina"
+      ],
+      "tags": [
+        "Indicators",
+        "Navigation"
       ],
       "hasConfig": true,
       "icon": false
@@ -800,9 +956,14 @@
       "directory": "tickcounter",
       "configKey": "tickcounterplugin",
       "entry": "TickCounterPlugin",
-      "tags": [
+      "keywords": [
         "tick",
         "counter"
+      ],
+      "tags": [
+        "Combat",
+        "Indicators",
+        "Utilities"
       ],
       "hasConfig": true,
       "icon": true
@@ -816,11 +977,16 @@
       "directory": "idlenotifier",
       "configKey": "idlenotifierplugin",
       "entry": "IdleNotifierPlugin",
-      "tags": [
+      "keywords": [
         "health",
         "hitpoints",
         "notifications",
         "prayer"
+      ],
+      "tags": [
+        "Combat",
+        "Quality of Life (QoL)",
+        "Utilities"
       ],
       "hasConfig": true,
       "icon": false
@@ -834,7 +1000,10 @@
       "directory": "spellbook",
       "configKey": "spellbookplugin",
       "entry": "SpellbookPlugin",
-      "tags": [],
+      "tags": [
+        "Combat",
+        "Quality of Life (QoL)"
+      ],
       "hasConfig": false,
       "icon": false
     },
@@ -847,10 +1016,14 @@
       "directory": "prayer",
       "configKey": "prayerplugin",
       "entry": "PrayerPlugin",
-      "tags": [
+      "keywords": [
         "combat",
         "flicking",
         "overlay"
+      ],
+      "tags": [
+        "Combat",
+        "Quality of Life (QoL)"
       ],
       "hasConfig": false,
       "icon": false
@@ -864,9 +1037,13 @@
       "directory": "pestcontrol",
       "configKey": "pestcontrolplugin",
       "entry": "PestControlPlugin",
-      "tags": [
+      "keywords": [
         "minigame",
         "overlay"
+      ],
+      "tags": [
+        "Activities",
+        "Combat"
       ],
       "hasConfig": false,
       "icon": false
@@ -880,8 +1057,12 @@
       "directory": "fairyring",
       "configKey": "fairyringplugin",
       "entry": "FairyRingPlugin",
-      "tags": [
+      "keywords": [
         "teleportation"
+      ],
+      "tags": [
+        "Navigation",
+        "Quality of Life (QoL)"
       ],
       "hasConfig": false,
       "icon": false
@@ -895,10 +1076,13 @@
       "directory": "puzzlesolver",
       "configKey": "puzzlesolverplugin",
       "entry": "PuzzleSolverPlugin",
-      "tags": [
+      "keywords": [
         "clues",
         "scrolls",
         "overlay"
+      ],
+      "tags": [
+        "Activities"
       ],
       "hasConfig": true,
       "icon": false
@@ -912,13 +1096,16 @@
       "directory": "stretchedmode",
       "configKey": "stretchedmodeplugin",
       "entry": "StretchedModePlugin",
-      "tags": [
+      "keywords": [
         "resize",
         "ui",
         "interface",
         "stretch",
         "scaling",
         "fixed"
+      ],
+      "tags": [
+        "Graphics"
       ],
       "hasConfig": true,
       "icon": false
@@ -932,9 +1119,12 @@
       "directory": "gpu",
       "configKey": "gpuplugin",
       "entry": "GpuPlugin",
-      "tags": [
+      "keywords": [
         "fog",
         "draw distance"
+      ],
+      "tags": [
+        "Graphics"
       ],
       "hasConfig": true,
       "icon": false
@@ -948,12 +1138,15 @@
       "directory": "distantworld",
       "configKey": "distantworldplugin",
       "entry": "DistantWorldPlugin",
-      "tags": [
+      "keywords": [
         "draw distance",
         "scenery",
         "fog",
         "npc",
         "lod"
+      ],
+      "tags": [
+        "Graphics"
       ],
       "hasConfig": true,
       "icon": false
@@ -967,7 +1160,7 @@
       "directory": "shaderfx",
       "configKey": "shaderfxplugin",
       "entry": "ShaderFxPlugin",
-      "tags": [
+      "keywords": [
         "shader",
         "effects",
         "combat",
@@ -978,6 +1171,9 @@
         "post",
         "graphics",
         "hd"
+      ],
+      "tags": [
+        "Graphics"
       ],
       "hasConfig": true,
       "icon": false
@@ -991,13 +1187,16 @@
       "directory": "realweather",
       "configKey": "realweatherplugin",
       "entry": "RealWeatherPlugin",
-      "tags": [
+      "keywords": [
         "weather",
         "rain",
         "snow",
         "fog",
         "day",
         "night"
+      ],
+      "tags": [
+        "Graphics"
       ],
       "hasConfig": true,
       "icon": false
@@ -1011,12 +1210,16 @@
       "directory": "camera",
       "configKey": "cameraplugin",
       "entry": "CameraPlugin",
-      "tags": [
+      "keywords": [
         "zoom",
         "limit",
         "vertical",
         "click",
         "mouse"
+      ],
+      "tags": [
+        "Camera",
+        "Controls"
       ],
       "hasConfig": true,
       "icon": false
@@ -1030,10 +1233,13 @@
       "directory": "immersiveroofs",
       "configKey": "immersiveroofs",
       "entry": "ImmersiveRoofsPlugin",
-      "tags": [
+      "keywords": [
         "roof",
         "rendering",
         "building"
+      ],
+      "tags": [
+        "Graphics"
       ],
       "hasConfig": false,
       "icon": false
@@ -1047,11 +1253,15 @@
       "directory": "wasdcamera",
       "configKey": "wasdcameraplugin",
       "entry": "WasdCameraPlugin",
-      "tags": [
+      "keywords": [
         "wasd",
         "camera",
         "keys",
         "chat"
+      ],
+      "tags": [
+        "Camera",
+        "Controls"
       ],
       "hasConfig": false,
       "icon": false
@@ -1065,11 +1275,16 @@
       "directory": "keyremapping",
       "configKey": "keyremappingplugin",
       "entry": "KeyRemappingPlugin",
-      "tags": [
+      "keywords": [
         "enter",
         "chat",
         "wasd",
         "camera"
+      ],
+      "tags": [
+        "Camera",
+        "Controls",
+        "Quality of Life (QoL)"
       ],
       "hasConfig": true,
       "icon": false
@@ -1083,9 +1298,12 @@
       "directory": "questhelper",
       "configKey": "questhelperplugin",
       "entry": "QuestHelperPlugin",
-      "tags": [
+      "keywords": [
         "quest",
         "helper"
+      ],
+      "tags": [
+        "Quests"
       ],
       "hasConfig": true,
       "icon": true,
@@ -1100,10 +1318,13 @@
       "directory": "xptracker",
       "configKey": "xptrackerplugin",
       "entry": "XpTrackerPlugin",
-      "tags": [
+      "keywords": [
         "experience",
         "levels",
         "panel"
+      ],
+      "tags": [
+        "Skills"
       ],
       "hasConfig": true,
       "icon": true,
@@ -1118,10 +1339,14 @@
       "directory": "xpglobes",
       "configKey": "xpglobesplugin",
       "entry": "XpGlobesPlugin",
-      "tags": [
+      "keywords": [
         "experience",
         "levels",
         "overlay"
+      ],
+      "tags": [
+        "Indicators",
+        "Skills"
       ],
       "hasConfig": true,
       "icon": false
@@ -1135,7 +1360,7 @@
       "directory": "customxpdrops",
       "configKey": "customizablexpdrops",
       "entry": "CustomXpDropsPlugin",
-      "tags": [
+      "keywords": [
         "xp",
         "drop",
         "exp",
@@ -1144,6 +1369,10 @@
         "damage",
         "hit",
         "predicted"
+      ],
+      "tags": [
+        "Indicators",
+        "Skills"
       ],
       "hasConfig": true,
       "icon": true
@@ -1157,11 +1386,15 @@
       "directory": "agilitytracker",
       "configKey": "agilitytrackerplugin",
       "entry": "AgilityTrackerPlugin",
-      "tags": [
+      "keywords": [
         "agility",
         "skilling",
         "overlay",
         "laps"
+      ],
+      "tags": [
+        "Activities",
+        "Skills"
       ],
       "hasConfig": true,
       "icon": false
@@ -1175,12 +1408,15 @@
       "directory": "gatheringtracker",
       "configKey": "gatheringtrackerplugin",
       "entry": "GatheringTrackerPlugin",
-      "tags": [
+      "keywords": [
         "mining",
         "woodcutting",
         "fishing",
         "skilling",
         "overlay"
+      ],
+      "tags": [
+        "Skills"
       ],
       "hasConfig": true,
       "icon": false
@@ -1194,7 +1430,7 @@
       "directory": "slayertracker",
       "configKey": "slayertrackerplugin",
       "entry": "SlayerTrackerPlugin",
-      "tags": [
+      "keywords": [
         "slayer",
         "task",
         "tasks",
@@ -1206,6 +1442,10 @@
         "xp",
         "kills",
         "points"
+      ],
+      "tags": [
+        "Combat",
+        "Skills"
       ],
       "hasConfig": true,
       "icon": true
@@ -1219,7 +1459,7 @@
       "directory": "shortestpath",
       "configKey": "shortestpathplugin",
       "entry": "ShortestPathPlugin",
-      "tags": [
+      "keywords": [
         "pathfinder",
         "map",
         "waypoint",
@@ -1228,6 +1468,9 @@
         "tilebound",
         "closest",
         "quickest"
+      ],
+      "tags": [
+        "Navigation"
       ],
       "hasConfig": true,
       "icon": true
@@ -1241,10 +1484,13 @@
       "directory": "bugreport",
       "configKey": "bugreportplugin",
       "entry": "BugReportPlugin",
-      "tags": [
+      "keywords": [
         "bug",
         "report",
         "feedback"
+      ],
+      "tags": [
+        "Utilities"
       ],
       "hasConfig": false,
       "icon": false
@@ -1258,9 +1504,13 @@
       "directory": "mousehighlight",
       "configKey": "mousehighlightplugin",
       "entry": "MouseHighlightPlugin",
-      "tags": [
+      "keywords": [
         "actions",
         "overlay"
+      ],
+      "tags": [
+        "Indicators",
+        "Quality of Life (QoL)"
       ],
       "hasConfig": true,
       "icon": false
@@ -1274,7 +1524,10 @@
       "directory": "wiki",
       "configKey": "wikiplugin",
       "entry": "WikiPlugin",
-      "tags": [],
+      "tags": [
+        "Quality of Life (QoL)",
+        "Utilities"
+      ],
       "hasConfig": true,
       "icon": false
     },
@@ -1288,13 +1541,17 @@
       "configKey": "guideplugin",
       "entry": "GuidePlugin",
       "hasConfig": true,
-      "tags": [
+      "keywords": [
         "optimal",
         "quest",
         "guide",
         "wiki",
         "qp",
         "cape"
+      ],
+      "tags": [
+        "Quests",
+        "Skills"
       ],
       "icon": true,
       "sidebarIcon": true
@@ -1309,13 +1566,16 @@
       "configKey": "isometriccamera",
       "entry": "IsometricCameraPlugin",
       "hasConfig": true,
-      "tags": [
+      "keywords": [
         "camera",
         "isometric",
         "orthographic",
         "arpg",
         "diablo",
         "path of exile"
+      ],
+      "tags": [
+        "Camera"
       ],
       "icon": false
     }

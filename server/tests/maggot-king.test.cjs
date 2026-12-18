@@ -545,14 +545,24 @@ test("the busy varbit runs from the tick after the corpse click to the loot tick
   assert.equal(eggs(owner), 1);
   session.area.leave(owner, false);
 
-  // A logout on the click's tick: the pending harvest is delivered by the logout hook, and only once.
+  // A Logout click on the click's tick, in the server's own order (Player.onLogout): the area's leave first, which closes
+  // the session, then the logout hooks, then the save. The harvest is in the pack by the save, and only once.
   ({ owner, session } = claimed());
   assert.equal(typeof session.pendingLoot, "function");
+  session.area.postLeave(owner, true);
+  assert.equal(Instance.sessionOf(owner), null, "the area's leave has closed the session");
   logoutHandlers[0]({ player: owner });
   assert.equal(eggs(owner), 1, "the harvest reaches the pack before the character is saved");
   assert.equal(session.pendingLoot, null);
   advance(4);
   assert.equal(eggs(owner), 1, "the scheduled delivery does not give it twice");
+
+  // A dropped socket: the disconnect hook runs with the session still open.
+  ({ owner, session } = claimed());
+  disconnectHandlers[0]({ player: owner });
+  assert.equal(eggs(owner), 1, "a dropped socket delivers it too");
+  advance(4);
+  assert.equal(eggs(owner), 1);
 
   // A shutdown between the click and the loot tick.
   ({ owner, session } = claimed());

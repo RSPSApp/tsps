@@ -99,6 +99,9 @@ function areaClass() {
 
     postLeave(mobile, logout) {
       if (mobile?.isPlayer?.() && mobile.getAsPlayer() === this.session.player) {
+        // The logout's area leave runs before the logout hooks and closes the session, so a harvest rolled on the corpse
+        // click and not yet delivered is given here, before the character is saved.
+        if (logout) this.session.pendingLoot?.();
         if (logout) mobile.moveTo(Common.loc(Common.data.outside));
         this.session.close();
       }

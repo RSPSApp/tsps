@@ -3003,6 +3003,26 @@ test('using the corpse plays the picking animation on the click and gives the lo
   assert.equal(rolled, 1);
 });
 
+test('a Logout click between the corpse click and the loot tick keeps the harvest: the real removal delivers it before the save', t => {
+  const owner = player(t), session = enter(owner);
+  invulnerable(owner);
+  core.CombatFactory.addPendingHit(new core.PendingHit(owner, session.boss, core.CombatFactory.RANGED_COMBAT,
+    { damage: 1500, delay: 0, rollAccuracy: false, experience: false }));
+  until(() => session.corpse, 25, 'the native death leaves the corpse');
+  let rolled = 0;
+  const observer = PM.createApi('MaggotCorpseLogout');
+  observer.onCustomEvent('npc-drops:roll', event => { if (event.player === owner) rolled++; });
+  const held = () => owner.getInventory().getItems().filter(item => item && item.getId() > 0).length;
+  const before = held();
+  assert.equal(Rewards.openStomach({ player: owner, npc: session.corpse }), true);
+  // Player.onLogout: the area's leave, the logout hooks, then the save; observe the state at the hooks' end.
+  core.World.getPlayers().remove(owner);
+  assert.equal(rolled, 1, 'the roll was made before the save');
+  assert.ok(held() > before, 'and the harvest is in the pack');
+  for (let tick = 0; tick < Rewards.LOOT_DELAY_TICKS + 2; tick++) core.TaskManager.process();
+  assert.equal(rolled, 1, 'the scheduled delivery does not roll again');
+});
+
 test('the boss bar opens two ticks after the first boss, follows its hitpoints and fades four ticks after the kill', t => {
   const p = player(t);
   const events = [];

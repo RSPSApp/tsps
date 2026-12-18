@@ -34,10 +34,12 @@ function listing(item: ListingDetails, load: () => Promise<PluginClass>): Plugin
 export const HUB_PLUGINS: PluginClass[] = [];
 
 export function registerHubRelease(release: Awaited<ReturnType<typeof fetchHubRelease>>): void {
-    const classes = release.plugins.map(item => listing(item, () => release.load(item)));
+    // Older catalogues still offer the built-in mobile layout.
+    const plugins = release.plugins.filter(item => item.id !== "portrait-mode");
+    const classes = plugins.map(item => listing(item, () => release.load(item)));
     HUB_PLUGINS.splice(0, HUB_PLUGINS.length, ...classes);
     hubDetails.clear();
-    for (const item of release.plugins) hubDetails.set(item.configKey, item);
+    for (const item of plugins) hubDetails.set(item.configKey, item);
     hubRevision = release.revision;
     packageBase = release.base;
 }

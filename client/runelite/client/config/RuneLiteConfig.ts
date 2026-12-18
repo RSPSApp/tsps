@@ -10,6 +10,13 @@ export type SidebarModeValue = (typeof SidebarMode)[keyof typeof SidebarMode];
  * each plugin's on/off key). The plugin hub opens them from its pinned client row.
  */
 export const RuneLiteConfig = ConfigGroup("runelite", {
+    portraitMode: ConfigItem<boolean>({
+        keyName: "portraitmode",
+        name: "Portrait Mode",
+        description: "Allow upright play on mobile with chat at the top and controls at the bottom.",
+        default: true,
+        position: 0.75,
+    }),
     showProtocolCompatibilityNotices: ConfigItem<boolean>({
         keyName: "showProtocolCompatibilityNotices",
         name: "Show protocol compatibility notices",

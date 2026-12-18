@@ -472,7 +472,8 @@ function openCompletedScroll(player, quest, questPoints) {
     ? quest.scrollItemId(player)
     : quest.scrollItemId ?? quest.rewardItemId;
   if (scrollItemId !== undefined) {
-    packet.sendItemOnInterfaces((COMPLETED_GROUP << 16) | COMPLETED_REWARD_ITEM_CHILD, scrollItemId, 1);
+    // `scrollItemZoom`: the model's recorded zoom, when live sets one (Recipe for Disaster: 400).
+    packet.sendItemOnInterfaces((COMPLETED_GROUP << 16) | COMPLETED_REWARD_ITEM_CHILD, scrollItemId, quest.scrollItemZoom ?? 1);
     // `scrollItemPosition`: where live places the model for this quest (if_setposition), when captured.
     const position = quest.scrollItemPosition;
     if (position) packet.sendInterfacePosition?.((COMPLETED_GROUP << 16) | COMPLETED_REWARD_ITEM_CHILD, position[0], position[1]);
@@ -872,7 +873,7 @@ function sendQuestVarps({ player }) {
  *               xpRewards?, rewardItemId?, rewardItemLabel?, otherRewards? (lines, or a function of player), rewardText? (the scroll's lines after
  *               "You are awarded:", in place of the generated ones),
  *               rewardOrder? (the scroll's groups after the points: "xp", "item", "other"),
- *               scrollItemId? (item id or function of player),
+ *               scrollItemId? (item id or function of player), scrollItemZoom?, scrollItemPosition? ([x, y]),
  *               buildJournal?(player, quest, { row }?), onReward?(player, quest),
  *               hideEmptyJournal? (open nothing while not started with no start text or journal lines),
  *               varpValue?(stage, player) }

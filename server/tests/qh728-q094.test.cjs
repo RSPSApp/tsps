@@ -1172,7 +1172,7 @@ test('Awowogei QH stages follow imported dialogue and earned meal items', () => 
   }
 });
 
-test('all eight rescue hand-ins reach the Culinaromancer and complete once', () => {
+test('all eight rescue hand-ins reach the Culinaromancer portal', () => {
   const h = harness();
   try {
     const p = makePlayer();
@@ -1234,28 +1234,20 @@ test('all eight rescue hand-ins reach the Culinaromancer and complete once', () 
     assert.equal(flags, 255);
     assert.equal(p.attrs.get('quest.points'), 175);
 
-    const action = h.custom['npc-dialogue:action'].find(handler => handler.name === 'handleAction');
-    action({ player: p, stepId: 'LCDDwN', handled: false });
-    assert.equal(p.attrs.get('recipe-for-disaster:culinaromancer-wave'), -1);
-
-    const portal = h.objectInteraction.find(([name]) => name === 'Portal')?.[1];
-    assert.ok(portal?.Use);
-    assert.equal(portal.Use({ player: p, action: 'Use', location: { x: 3209, y: 3218, z: 0 } }), true);
-    const death = h.npcDeath.find(handler => handler.name === 'handleNpcDeath');
-    assert.ok(death);
-    for (let wave = 1; wave <= 6; wave++) {
-      const active = h.spawned.at(-1);
-      assert.ok(active, `wave ${wave} spawned`);
-      death({ killer: p, npc: active, npcId: active.getId() });
-    }
-    assert.equal(p.attrs.get('recipe-for-disaster:culinaromancer-defeated'), true);
-    action({ player: p, stepId: 'ILo79M', handled: false });
-    assert.equal(h.quest.getStage(p), 5);
-    assert.equal(p.attrs.get('quest.points'), 176);
-    assert.equal(p.items.get(core.ItemIdentifiers.ANTIQUE_LAMP_3), 1);
-    action({ player: p, stepId: 'ILo79M', handled: false });
-    assert.equal(p.attrs.get('quest.points'), 176);
-    assert.equal(p.items.get(core.ItemIdentifiers.ANTIQUE_LAMP_3), 1);
+    // RFD-Finish: the finale starts at the dining room's own portal loc (12354 at 3209,3218); its fights, Aris's call back
+    // and the completion are played in a real world in tests/rfd-culinaromancer-finale.test.cjs.
+    const portal = h.objectInteraction.find(([handler]) => typeof handler === 'function' && handler.name === 'usePortal')?.[0];
+    assert.ok(portal, 'the finale portal handler is registered');
+    const elsewhere = { player: p, objectId: 12354, location: { x: 3000, y: 3000, z: 0 }, handled: false };
+    assert.equal(portal(elsewhere), false, 'another copy of the loc is not the finale portal');
+    const oldPortal = { player: p, objectId: core.ObjectIdentifiers.PORTAL, location: { x: 3209, y: 3218, z: 0 }, handled: false };
+    assert.equal(portal(oldPortal), false, 'main\'s old global Portal (4150) is gone');
+    p.attrs.set('quest.points', 174);
+    const short = { player: p, objectId: 12354, location: { x: 3209, y: 3218, z: 0 }, handled: false };
+    assert.equal(portal(short), true);
+    assert.equal(short.handled, true, 'the portal refuses a player short of the requirements');
+    p.attrs.set('quest.points', 175);
+    assert.equal(h.quest.getStage(p), 4, 'all eight rescue flags alone cannot complete RFD');
   } finally {
     h.restoreTranscripts();
   }

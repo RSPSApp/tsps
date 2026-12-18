@@ -773,10 +773,11 @@ This table lists bundled plugins that have a description. The world config page 
 | `EclipseAtlatl` | EclipseAtlatl | items | yes | Eclipse atlatl: a short-range thrown weapon using atlatl darts, with its own attack speed and combat method and the Eclipse Moon set bonus. (members only) |
 | `Ectoplasmator` | Ectoplasmator | items | yes | Ectoplasmator: carried in the inventory, killing a spectral creature gives Prayer XP equal to 20% of its max health. (members only) |
 | `EfaritaysAid` | EfaritaysAid | items | yes | Efaritay's aid: 200 charges, one per successful hit on a vampyre, with Check and Break. (members only) |
-| `ElementalTomes` | Elemental Tomes | items | yes | Tomes of fire and water: charged with burnt or soaked pages, boosting spell damage and saving runes, with page-storing and bank options. (members only) |
+| `ElementalTomes` | Elemental Tomes | items | yes | Tomes of fire and water: charged with burnt or soaked pages, boosting spell damage and saving runes, with page-storing and bank options, and the plinths that reinvigorate desiccated pages into tome pages. (members only) |
 | `ElementalStaves` | ElementalStaves | items | yes | Elemental staves, battlestaves, the Kodai wand, the twinflame staff, the Shadowflame quadrant and the Devil's element supply their element's runes to spells automatically. |
 | `Emblems` | Emblems | items | yes | Mysterious emblems: they downgrade a tier when you die to a player and are dropped on the ground instead of kept. |
 | `EmptyContainers` | EmptyContainers | items | yes | Empty option on filled buckets, pots, jugs, bowls and plant cure: leaves the empty container and sends the captured message and sound. |
+| `EquipmentRepair` | EquipmentRepair | items | yes | Repairs damaged Barrows and Moon equipment at Bob, Aneirin, Dunstan, Tindel Marchant, the Void Knights' smith squire and the house armour repair stand, on one menu, with Smithing experience at the stand. |
 | `EscapeCrystal` | EscapeCrystal | items | yes | The escape crystal outside the Theatre of Blood and Tombs of Amascut: teleport, firing on a hit and where it works. |
 | `EtchedFangs` | EtchedFangs | items | yes | Etches the Elder venator and Araxyte fangs with a chisel, and crafts the etched fangs into the Necklace of rupture (with a Necklace of anguish, near a bank, 84 Crafting) and the Amulet of rancour (with an Amulet of torture, 86 Crafting), 500 XP each. (members only) |
 | `EternalTeleportCrystal` | EternalTeleportCrystal | items | yes | Eternal teleport crystal: unlimited Lletya and Prifddinas teleports, with Toggle swapping the left-click destination. (members only) |
@@ -819,6 +820,7 @@ This table lists bundled plugins that have a description. The world config page 
 | `MasterScrollBook` | MasterScrollBook | items | yes | Adds the Master scroll book: stores 20 kinds of teleport scroll (up to 1000 each), reads them from interface 597 or as the default Teleport. (members only) |
 | `MeiyerditchTattyNote` | MeiyerditchTattyNote | items | yes | Searching the skeleton by the true Blood Altar ruins in the Meiyerditch Laboratories gives the tatty note, which can be read. (members only) |
 | `MithrilSeeds` | MithrilSeeds | items | yes | Lets players plant mithril seeds to grow random flowers that can be picked, and removes the flower after a short time. (members only) |
+| `MoonEquipment` | MoonEquipment | items | yes | Moon armour from the Perilous Moons wears out in combat as Barrows equipment does (3,000 points): Check, the broken form at 0 and breaking when dropped or lost to a player killer. EquipmentRepair repairs it. (members only) |
 | `MythicalCape` | MythicalCape | items | yes | Lets the mythical cape teleport the player to the Myths' Guild from the inventory or worn, with no charges, as does the Mythical max cape. (members only) |
 | `NaturesRecurve` | NaturesRecurve | items | yes | Nature's recurve: in Leagues VI, a chance to restore Hitpoints and Prayer from the damage dealt. (members only) |
 | `NecklaceOfFaith` | NecklaceOfFaith | items | yes | Makes a worn Necklace of faith restore 25% of Prayer and crumble when a hit leaves the wearer below 20% Hitpoints. (members only) |
@@ -930,7 +932,7 @@ This table lists bundled plugins that have a description. The world config page 
 | `GolemCrafting` | GolemCrafting | minigames | yes | Shape and power sunstone golems at Wyrmscraig's plinths. (members only) |
 | `GuardiansOfTheRift` | GuardiansOfTheRift | minigames | yes | Adds Guardians of the Rift, the Runecraft minigame in the Temple of the Eye, with one world-wide game at a time. (members only) |
 | `HallowedSepulchre` | HallowedSepulchre | minigames | yes | Adds the Hallowed Sepulchre: the lobby under Darkmeyer and five timed floors of Agility obstacles, traps, coffins and obelisks. (members only) |
-| `ImpetuousImpulses` | ImpetuousImpulses | minigames | yes | Adds Puro-Puro: the Zanaris crop circle entry, the exit portal, Elnock's equipment, jar sales and jar exchanges, his equipment storage, the magical wheat, roaming spawns and imp defenders freeing jarred implings. (members only) |
+| `ImpetuousImpulses` | ImpetuousImpulses | minigames | yes | Adds Puro-Puro: the Zanaris and roaming crop circle entries, the Wandering impling's Check-gates, the exit portal, Elnock's equipment, jar sales and jar exchanges, his equipment storage, the magical wheat, roaming spawns and imp defenders freeing jarred implings. (members only) |
 | `Inferno` | Inferno | minigames | yes | Adds the Inferno: entry through the cave, the wave run, Zuk and the supports, saved progress, and a developer ::infernowave command. (members only) |
 | `KnightWaves` | KnightWaves | minigames | yes | Adds the Knight Waves Training Ground: eight Round Table knights, melee-only, and the Chivalry/Piety unlock. (members only) |
 | `LastManStanding` | LastManStanding | minigames | yes | Adds Last Man Standing in Casual, Competitive and High Stakes modes, with ranks, load-outs, stashed belongings and Lisa's supply chest. |
@@ -1020,7 +1022,7 @@ This table lists bundled plugins that have a description. The world config page 
 | `Kamil` | Kamil | npcs | yes | Kamil (Desert Treasure I and Nightmare Zone) fights with a sword and an ice spell that freezes the player as he casts it and hits 5, stopping them moving, attacking, eating and teleporting; he teleports beside a player he can't hit. (members only) |
 | `Karim` | Karim | npcs | yes | Karim sells a kebab for one coin through his Talk-to dialogue. |
 | `Killerwatt` | Killerwatt | npcs | yes | Killerwatts grow into their armed form when clicked, chase on a melee first attack, and answer at range with magical ranged attacks; hits are re-rolled to the Wiki's boots maxima. (members only) |
-| `LostProperty` | LostProperty | npcs | yes | Adds the Lost Property shop of Perdu and Chris, which sells back quest and diary rewards only to players who have unlocked them. |
+| `LostProperty` | LostProperty | npcs | yes | Adds the Lost Property interface of Perdu and Chris, which sells back quest and diary rewards only to players who have unlocked them. |
 | `LumbridgeGuide` | LumbridgeGuide | npcs | yes | Picks the Lumbridge Guide's dialogue depending on whether the player has lost their Amulet of the Eye. |
 | `MakeOverMage` | MakeOverMage | npcs | yes | Makeover Mage and the ::makeover command: change body kits and colours, pick pronouns, and unlock Halloween skins; new accounts see it at creation. |
 | `Makeover` | Makeover | npcs | yes | Opens the clothes, hair and shoe makeover interface that providers use, with live previews and restore-on-cancel. |
@@ -1161,7 +1163,7 @@ This table lists bundled plugins that have a description. The world config page 
 | `WorldAdmin` | WorldAdmin | tools | yes | Local web page for editing world.json settings and plugin switches. |
 | `BeginnerTreasureTrails` | BeginnerTreasureTrails | treasuretrails | yes | Beginner clue scroll trails: the clue runtime, rewards, collection log count and the minor and major scroll case capacity. |
 | `CasketRewardScreen` | CasketRewardScreen | treasuretrails | yes | Shows the reward screen when opening elite and master clue caskets, then delivers the items to the inventory or ground when it closes, even across logout. |
-| `ClueCapacity` | ClueCapacity | treasuretrails | yes | Limits how many clue scrolls, caskets and vessels a player may hold across all six tiers, including case and Mimic bonuses, and opens nests, bottles and geodes. |
+| `ClueCapacity` | ClueCapacity | treasuretrails | yes | Limits how many clue scrolls, caskets and vessels a player may hold across all six tiers, including case and Mimic bonuses, opens nests, bottles and geodes, and keeps dropped clues on the floor for an hour while they are juggled. |
 | `RewardCaskets` | RewardCaskets | treasuretrails | yes | Rolls the reward items for a treasure trail casket by tier when the trails plugin asks, applying the player's unique-roll multiplier. (members only) |
 | `TreasureTrails` | TreasureTrails | treasuretrails | yes | Clue scroll treasure trails: clue steps, caskets, STASH units, puzzle boxes, skill and light clues, Falo, hot-cold devices and Watson. (members only) |
 | `AldarinNest` | AldarinNest | world | yes | The nice nest on top of the Aldarin windmill: leave one item in it, and some are swapped on logout. (members only) |

@@ -13,6 +13,12 @@ const DARKNESS_SWARM_MESSAGE = "Tiny biting insects swarm all over you!";
 // the inventory (or equipped); worn lamps only work while equipped. The Firemaking cape (and
 // the max capes that keep its perk) works from either, asked of the Skillcapes plugin.
 const CARRIED_LIGHT_SOURCE_IDS = new Set([
+  // OSRS Wiki, Kandarin headgear 1: "When worn or in the player's inventory: Functions as a
+  // light source". Every tier; it is also kept on Drop as the last light (Wiki changes, 18 May 2017).
+  ItemIds.KANDARIN_HEADGEAR_1,
+  ItemIds.KANDARIN_HEADGEAR_2,
+  ItemIds.KANDARIN_HEADGEAR_3,
+  ItemIds.KANDARIN_HEADGEAR_4,
   ItemIds.BRUMA_TORCH,
   ItemIds.BRUMA_TORCH_2,
   ItemIds.BRUMA_TORCH_OFF_HAND_,
@@ -30,10 +36,6 @@ const CARRIED_LIGHT_SOURCE_IDS = new Set([
 
 const EQUIPPED_LIGHT_SOURCE_IDS = new Set([
   ItemIds.MINING_HELMET, // lit mining helmet
-  ItemIds.KANDARIN_HEADGEAR_1,
-  ItemIds.KANDARIN_HEADGEAR_2,
-  ItemIds.KANDARIN_HEADGEAR_3,
-  ItemIds.KANDARIN_HEADGEAR_4,
   // Charged abyssal lanterns (every log colour/type; unlit 26822 has no light).
   ItemIds.ABYSSAL_LANTERN_NORMAL_LOGS_,
   ItemIds.ABYSSAL_LANTERN_NORMAL_LOGS__2,

@@ -126,6 +126,12 @@ export class PlayerSession {
    * decodes it with the same offset (client/rs/interaction/InteractionIndex.ts).
    */
   public static readonly PLAYER_INTERACTION_OFFSET = 0x10000;
+  /**
+   * Player attribute: while true the area music does not follow the player into a new area, so a
+   * plugin can stage a scene whose song goes out a tick after the rebuild (the Maggot King's entry
+   * and exit). Plugins read the key from here; releasing it lets the area change through as usual.
+   */
+  public static readonly MUSIC_HOLD_ATTRIBUTE = "music:hold";
   /** HitsplatID DAMAGE_MAX_ME and its yellow twin: the client swaps them for the ordinary splat by varbit 14196. */
   private static readonly DAMAGE_MAX_ME = 43;
   private static readonly DAMAGE_MAX_ME_YELLOW = 46;
@@ -536,7 +542,10 @@ export class PlayerSession {
       const selectionChanged = !sameTracks(tracks, this.lastResolvedMusicTracks);
       // Area and Shuffle play one track after another; Single keeps the one chosen.
       const timed = musicMode === Music.AREA_MODE || musicMode === Music.SHUFFLE_MODE;
-      if (musicArea !== this.lastMusicArea || musicMode !== this.lastMusicMode || selectionChanged) {
+      // A plugin holds the area music back (attribute "music:hold") while it stages a scene, as the Maggot King's
+      // entry and exit do: live sends the new area's song a tick after the rebuild. Released, the change is seen as usual.
+      const musicHeld = player.getAttribute?.(PlayerSession.MUSIC_HOLD_ATTRIBUTE) === true;
+      if (!musicHeld && (musicArea !== this.lastMusicArea || musicMode !== this.lastMusicMode || selectionChanged)) {
         const areaChanged = musicArea !== this.lastMusicArea;
         const previousMusicMode = this.lastMusicMode;
         this.lastMusicArea = musicArea;

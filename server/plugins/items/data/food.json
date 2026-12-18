@@ -230,6 +230,7 @@
     {"name": "Strange fruit", "heal": 0, "runEnergy": 30, "cureVenom": true, "poisonImmunity": 18, "message": "You eat the fruit. It tastes great, some of your energy is restored!"},
     {"name": "Strawberry", "heal": {"flat": 1, "percent": 6}},
     {"name": "Stuffed snake", "heal": 20, "message": "You eat the stuffed snake—it's quite a meal! It tastes like chicken."},
+    {"name": "Stymphike tartare", "heal": 26, "eatDelay": 1, "attackDelay": 4, "area": "vampyrium", "message": "Your stomach doesn't like it... but it heals some health.", "healMessage": null},
     {"name": "Summer pie", "bites": ["Summer pie", "Half a summer pie"], "heal": 11, "eatDelay": [1, 1], "leaves": "Pie dish", "messages": ["You eat half the Summer pie.", "You eat the remaining Summer pie."], "boost": {"agility": 5}, "runEnergy": 10},
     {"name": "Super kebab", "message": "You eat the extra-hot kebab.", "outcomes": [{"heal": {"flat": 3, "percent": 7}, "message": "It heals some health.", "weight": 20}, {"weight": 11}, {"weight": 1, "drainRandom": 3, "message": "That tasted a bit dodgy. You feel a bit ill.", "drainMessage": "Eating the kebab has damaged your {skill} stat."}]},
     {"name": "Suphi fish (1)", "heal": 8},

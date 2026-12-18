@@ -34,6 +34,7 @@ const Dungeon = require("./Dungeon.Construction");
 const ThroneRoom = require("./ThroneRoom.Construction");
 const Menagerie = require("./Menagerie.Construction");
 const Decorations = require("./Decorations.Construction");
+const GoblinDecorations = require("./GoblinDecorations.Construction");
 const GamesRoom = require("./GamesRoom.Construction");
 const CombatRings = require("./CombatRings.Construction");
 const Tea = require("./Tea.Construction");
@@ -310,6 +311,8 @@ function enterHouse(player, buildingMode, diaryEntryContext = null, via = "telep
   player.getPacketSender().sendVarbit(HOUSE_LOCKED_VARBIT, house.save.locked ? 1 : 0);
   syncHouseOptions(player);
   syncKickOption(player);
+  GoblinDecorations.onHouseEnter(player, house);
+  SuperiorGarden.onHouseEnter(player, house);
   if (via === "options") player.sendMessage(buildingMode ? "Building mode is now on." : "Building mode is now off.");
   if (canCreditDiaryTask && house.owner === player && houseFor(player) === house) {
     api.emitCustomEvent("diary:task", { player, diary: "ardougne", task: ARDOUGNE_HARD_POH_TASK });
@@ -1232,7 +1235,7 @@ function spiritTreeHouse(request) {
   request.built = hasSpiritTree(save);
 }
 
-/** The tile beside the house's spirit tree: east of its footprint, on its south row. */
+/** The tile beside the house's spirit tree: east of its footprint, on its south row. A spade turn does not move the footprint. */
 function spiritTreeLanding(house) {
   const entry = house.furnitureEntries().find(({ furniture, room }) => isSpiritTree(furniture) && house.furnitureObjectId(room, furniture) >= 0);
   if (!entry) return null;
@@ -2123,6 +2126,7 @@ function attach(api) {
   ThroneRoom.attachThroneRoom(api);
   Menagerie.attachMenagerie(api);
   Decorations.attachDecorations(api);
+  GoblinDecorations.attachGoblinDecorations(api);
   GamesRoom.attachGamesRoom(api);
   CombatRings.attachCombatRings(api);
   Tea.attachTea(api);
@@ -2190,4 +2194,4 @@ function attach(api) {
   api.onPlayerLogout(logoutHouse);
 }
 
-Object.assign(module.exports, { isCreative, completeFurniture, enterHouse, visitHouse, storedAmount, houseStateFor, releaseHouse, canVisitHouse, syncHouseOptions, isSeatedForDinner, houseFor, saveHouse, rebuildHouse, removeRoomPrompt, isBuildingMode, constructionLevel, furnitureLevel, hasHammer, hasSaw, getBuildMaterials, useMaterial, useMaterials, hammer, hammerNails, nailsOf, hotspotChoices, chooseFurniture, removeFurniturePrompt, furnitureCreationText, processOccupant, leftHouse, attach });
+Object.assign(module.exports, { isCreative, completeFurniture, enterHouse, visitHouse, storedAmount, houseStateFor, releaseHouse, canVisitHouse, syncHouseOptions, isSeatedForDinner, houseFor, saveHouse, rebuildHouse, rebuildRooms, removeRoomPrompt, isBuildingMode, constructionLevel, furnitureLevel, hasHammer, hasSaw, getBuildMaterials, useMaterial, useMaterials, hammer, hammerNails, nailsOf, hotspotChoices, chooseFurniture, removeFurniturePrompt, furnitureCreationText, processOccupant, leftHouse, attach });

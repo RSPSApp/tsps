@@ -23,6 +23,9 @@ import { SceneBuffer } from "../buffer/SceneBuffer";
 import type { HdOptions } from "../../game/plugins/hd/HdConfig";
 import { ACTOR_VERTEX_STRIDE, buildActorNormalData, type ActorNormalData } from "../buffer/ActorNormals";
 import { packedActorBounds, type ActorBounds } from "../ActorVisibility";
+import type { AnimationFrames } from "../AnimationFrames";
+import { isGroupMissingError } from "../../rs/cache/js5/GroupMissingError";
+import { measureNpcGroundContact, type NpcGroundContact } from "./NpcGroundContact";
 import { CustomModelRegistry } from "../../custom/items/CustomModelRegistry";
 import { hdAuthoredFaceProfileIndex } from "../../game/plugins/hd/HdFaceOverrides";
 import { hdVoidNpcProfile } from "../../game/plugins/hd/HdVoidMaterial";
@@ -49,6 +52,7 @@ export interface DynamicNpcFrameGeometry {
     alphaIndices: Int32Array;
     approxBytes: number;
     bounds?: ActorBounds;
+    snowContact?: NpcGroundContact;
 }
 
 export type NpcFrameRequest = Parameters<DynamicNpcAnimLoader["getFrameGeometry"]>;
@@ -93,6 +97,7 @@ const CACHE_CONFIG = {
 
 export class DynamicNpcAnimLoader {
     revision = 0;
+    collectSnowContact = false;
     private npcModelLoader: NpcModelLoader | undefined;
     private textureIdIndexMap: Map<number, number> | undefined;
     private seqMetaCache = new Map<string, DynamicNpcSequenceMeta>();
@@ -106,7 +111,7 @@ export class DynamicNpcAnimLoader {
     private contextKey?: string;
     private readonly contextInputs = {
         textures: -1, customModels: "", models: -1, revision: -1,
-        removeVertexSnapping: false, preserveVanillaNormals: false,
+        removeVertexSnapping: false, preserveVanillaNormals: false, collectSnowContact: false,
     };
     private opaqueSceneBuf: SceneBuffer | undefined;
     private alphaSceneBuf: SceneBuffer | undefined;
@@ -157,7 +162,10 @@ export class DynamicNpcAnimLoader {
 
     get removeVertexSnapping(): boolean { return this.readHdGeometryOptions?.()?.removeVertexSnapping === true; }
     get preserveVanillaNormals(): boolean { return this.readHdGeometryOptions?.()?.preserveVanillaNormals === true; }
-    private get normalKey(): string { return this.contextInputs.preserveVanillaNormals ? ":vanilla-normals" : ""; }
+    private get geometryOptionsKey(): string {
+        return (this.contextInputs.preserveVanillaNormals ? ":vanilla-normals" : "") +
+            (this.collectSnowContact ? ":snow-contact" : "");
+    }
 
     getContextKey(): string {
         // Read for every actor every frame: the strings are rebuilt only when an input changes.
@@ -175,6 +183,7 @@ export class DynamicNpcAnimLoader {
             inputs.models === models &&
             inputs.removeVertexSnapping === removeVertexSnapping &&
             inputs.preserveVanillaNormals === preserveVanillaNormals &&
+            inputs.collectSnowContact === this.collectSnowContact &&
             inputs.revision === this.revision
         ) {
             return this.contextKey;
@@ -188,7 +197,8 @@ export class DynamicNpcAnimLoader {
         inputs.revision = this.revision;
         inputs.removeVertexSnapping = removeVertexSnapping;
         inputs.preserveVanillaNormals = preserveVanillaNormals;
-        this.contextKey = `${this.revision}:${content}${removeVertexSnapping ? ":precise" : ""}${this.normalKey}`;
+        inputs.collectSnowContact = this.collectSnowContact;
+        this.contextKey = `${this.revision}:${content}${removeVertexSnapping ? ":precise" : ""}${this.geometryOptionsKey}`;
         return this.contextKey;
     }
 
@@ -222,7 +232,7 @@ export class DynamicNpcAnimLoader {
         const normalized: NpcFrameRequest = resolved ? [type.id, request[1], resolved.normalizedFrame, request[3] ?? -1,
             resolved.normalizedOverlayFrame, resolved.interpolation] : npcBaseFrameRequest(type.id);
         if (request[6] !== undefined) normalized[6] = request[6];
-        return { key: resolved?.key ?? `${this.geometryTypeKey(type, request[6])}:base${this.normalKey}`, appearance: npcAppearanceKey(type, request[6]),
+        return { key: resolved?.key ?? `${this.geometryTypeKey(type, request[6])}:base${this.geometryOptionsKey}`, appearance: npcAppearanceKey(type, request[6]),
             frameCount: sequence ? this.getFrameCount(sequence) : 0,
             request: normalized };
     }
@@ -398,7 +408,7 @@ export class DynamicNpcAnimLoader {
         }
         const removeVertexSnapping = this.contextInputs.removeVertexSnapping;
         const precisionKey = removeVertexSnapping ? ":precise" : "";
-        const key = `${this.geometryTypeKey(resolvedNpcType, faceProfile)}:${seqId}:${normalizedFrame}${interpolationKey(interpolation)}${overlayKey}${precisionKey}${this.normalKey}`;
+        const key = `${this.geometryTypeKey(resolvedNpcType, faceProfile)}:${seqId}:${normalizedFrame}${interpolationKey(interpolation)}${overlayKey}${precisionKey}${this.geometryOptionsKey}`;
         return { resolvedNpcType, normalizedFrame, normalizedOverlayFrame, interpolation, removeVertexSnapping, key };
     }
 
@@ -414,6 +424,21 @@ export class DynamicNpcAnimLoader {
         return !!this.seqFrameLoader?.load(ids[Math.max(0, frameId | 0) % ids.length] | 0);
     }
 
+    getStaticSnowContact(anim: AnimationFrames): NpcGroundContact | undefined {
+        if (!this.collectSnowContact || anim.staticNpcTypeId === undefined) return undefined;
+        if (anim.npcSnowContact === undefined) {
+            try {
+                const type = this.npcTypeLoader?.load(anim.staticNpcTypeId);
+                const model = type && this.npcModelLoader?.getModel(type, -1, -1);
+                if (!model) return undefined;
+                anim.npcSnowContact = measureNpcGroundContact(model) ?? null;
+            } catch (error) {
+                if (!isGroupMissingError(error)) throw error;
+            }
+        }
+        return anim.npcSnowContact ?? undefined;
+    }
+
     getBaseGeometry(npcTypeId: number, faceProfile?: number): DynamicNpcFrameGeometry | undefined {
         this.getContextKey();
         if (!this.isReady()) return undefined;
@@ -421,7 +446,7 @@ export class DynamicNpcAnimLoader {
         const resolvedNpcType = this.getResolvedNpcType(npcTypeId);
         if (!resolvedNpcType) return undefined;
 
-        const key = `${this.geometryTypeKey(resolvedNpcType, faceProfile)}:base${this.normalKey}`;
+        const key = `${this.geometryTypeKey(resolvedNpcType, faceProfile)}:base${this.geometryOptionsKey}`;
         const cached = this.geomCache.get(key);
         if (cached) {
             this.promoteGeometryEntry(key, cached);
@@ -461,6 +486,7 @@ export class DynamicNpcAnimLoader {
             alphaVertices: alpha.vertices,
             alphaIndices: alpha.indices,
             bounds: packedActorBounds(opaque.vertices, alpha.vertices),
+            snowContact: this.collectSnowContact ? measureNpcGroundContact(model) : undefined,
             approxBytes:
                 opaque.vertices.byteLength +
                 opaque.indices.byteLength +

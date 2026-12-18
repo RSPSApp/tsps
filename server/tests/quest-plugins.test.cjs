@@ -19874,6 +19874,7 @@ test('RFD Sir Amik cornflour uses sweetcorn in the windmill before mixing the re
     getAttribute: (key) => attributes.get(key),
     setAttribute: (key, value) => attributes.set(key, value),
     sendMessage() {},
+    performAnimation() {},
     getPacketSender: () => new Proxy({}, { get: () => () => {} }),
     getInventory: () => ({
       getAmount: (id) => inventory.get(id) ?? 0,
@@ -19983,8 +19984,10 @@ test('RFD Amik shrine requires the Wise Old Man clue, enters the mapped lair and
   });
   assert.deepEqual(moves, [[2455, 4398, 0]]);
 
+  // The egg is a row of the Evil Chicken's own table, dropped with its loot (RFD-SirAmikVarze tick 1349).
   death({ killer: player, npc: chicken, npcId: api.core.NpcIdentifiers.EVIL_CHICKEN });
-  assert.equal(inventory.get(api.core.ItemIdentifiers.EVIL_CHICKENS_EGG), 1);
+  assert.equal(inventory.get(api.core.ItemIdentifiers.EVIL_CHICKENS_EGG) ?? 0, 0, 'the kill itself hands nothing over');
+  assert.equal(attributes.get('recipe-for-disaster:amik-wom-briefed'), 2, 'chickenquest_wom_warning is 2 after the offering');
 
   // Wiki: the lair stays open after Sir Amik is freed; the shrine takes the chicken but spawns no boss.
   attributes.set('recipe-for-disaster:rescues', 64);
@@ -20127,7 +20130,7 @@ test('RFD fishcake recipe preserves incomplete ingredients and consumes all four
 });
 
 
-test('RFD K\'klik flambe consumes the token and creme brulee after the protected success line', () => {
+test('RFD K\'klik\'s flambe line takes nothing outside the summoning scene', () => {
   const { api, handlers } = mockApi();
   delete require.cache[require.resolve('../plugins/quests/quests/RecipeForDisaster.Quest')];
   require('../plugins/quests/quests/RecipeForDisaster.Quest')(api);
@@ -20151,14 +20154,12 @@ test('RFD K\'klik flambe consumes the token and creme brulee after the protected
   };
   quest.setStage(player, 4);
 
+  // The flambe belongs to the scene the token's Rub plays (KKlik.RecipeForDisaster.js, RFD-SirAmikVarze 3083-3090).
   const line = { player, npcId: api.core.NpcIdentifiers.KKLIK, text: "Sure, that's easy." };
   api.emitCustomEvent('npc-dialogue:line', line);
-  assert.equal(typeof line.after, 'function');
-  line.after();
-
-  assert.equal(inventory.get(items.DRAGON_TOKEN), 0);
-  assert.equal(inventory.get(items.BRULEE_3), 0);
-  assert.equal(inventory.get(items.BRULEE_SUPREME), 1);
+  assert.equal(line.after, undefined);
+  assert.equal(inventory.get(items.DRAGON_TOKEN), 1);
+  assert.equal(inventory.get(items.BRULEE_3), 1);
 });
 
 
@@ -20188,7 +20189,7 @@ test('Below Ice Mountain yields knife-and-bread interactions outside its sandwic
 });
 
 
-test('RFD Awowogei banana gathering waits for the King, all three monkeys and both recipe clues', () => {
+test('RFD Awowogei red banana tree waits for the wise monkeys\' banana clue', () => {
   const { api: base } = mockApi();
   const objectHandlers = [];
   const api = new Proxy(base, {
@@ -20301,14 +20302,17 @@ test('RFD Awowogei hole, mapped Tchiki cave and exit rope use the real world rou
     definition: { getActions: () => ['Enter'] }, handled: false };
   course(hole);
   assert.equal(hole.handled, true);
-  assert.deepEqual(loc, [3020, 5457, 0]);
+  // RFD-KingAwowogei ticks 4204-4205: in the cave a tick after the click.
+  base.core.TaskManager.process();
+  assert.deepEqual(loc, [3024, 5457, 0]);
   assert.equal(attributes.get('recipe-for-disaster:awowogei-state'), 63 | 256 | 512);
 
   const rope = { player, objectId: 16060, clickType: 1,
     definition: { getActions: () => ['Climb-up'] }, handled: false };
   cave(rope);
   assert.equal(rope.handled, true);
-  assert.deepEqual(loc, [2757, 2734, 0]);
+  assert.deepEqual(loc, [2758, 2730, 0], 'RFD-KingAwowogei tick 4263');
+  for (let i = 0; i < 3; i++) base.core.TaskManager.process();
 });
 
 
@@ -20373,7 +20377,7 @@ test('RFD Awowogei enters the mapped hot-coal chamber and cooks only on the long
     definition: { getActions: () => ['Enter'] }, handled: false };
   dungeon(crack);
   assert.equal(crack.handled, true);
-  assert.deepEqual(loc, [3055, 5484, 0]);
+  assert.deepEqual(loc, [3068, 5485, 0], 'RFD-KingAwowogei: through the gap on the tick of the click');
   assert.equal(attributes.get('recipe-for-disaster:awowogei-state') & 1024, 1024);
 
   const rock = { getLocation: () => ({ getX: () => 3056, getY: () => 5484 }),
@@ -20390,9 +20394,19 @@ test('RFD Awowogei enters the mapped hot-coal chamber and cooks only on the long
 
   const realRock = { player, object: rock, objectId: 26175,
     itemId: base.core.ItemIdentifiers.RAW_STUFFED_SNAKE, handled: false };
-  cook(realRock);
+  const random = Math.random;
+  Math.random = () => 0;
+  try {
+    cook(realRock);
+  } finally {
+    Math.random = random;
+  }
   assert.equal(realRock.handled, true);
   assert.equal(inventory.get(base.core.ItemIdentifiers.RAW_STUFFED_SNAKE), 0);
+  // RFD-KingAwowogei ticks 4429-4433: the snake comes back cooked four ticks after the use.
+  for (let i = 0; i < 3; i++) base.core.TaskManager.process();
+  assert.equal(inventory.get(base.core.ItemIdentifiers.STUFFED_SNAKE) ?? 0, 0);
+  base.core.TaskManager.process();
   assert.equal(inventory.get(base.core.ItemIdentifiers.STUFFED_SNAKE), 1);
 
   const mm1 = require('../plugins/quests/QuestRuntime').getRegisteredQuests()
@@ -20435,106 +20449,64 @@ test('RFD Awowogei enters the mapped hot-coal chamber and cooks only on the long
 });
 
 
-test('RFD Awowogei additional snake deaths preserve an owned partial filling', async t => {
+test('RFD Awowogei big snakes drop a corpse on the ground once the monkeys have told the recipe', async t => {
   const core = PluginManager.getCoreApi();
   const { Player } = require('../dist/game/entity/impl/player/Player');
   const { PlayerSession } = require('../dist/net/PlayerSession');
-  const { PlayerSave } = require('../dist/game/entity/impl/player/persistence/PlayerSave');
-  const { UseItemPacketListener } = require('../dist/net/packet/impl/UseItemPacketListener');
-  require('../plugins/quests/quests/RecipeForDisaster.Quest')(PluginManager.createApi('RfdStuffingRegression'));
+  require('../plugins/quests/quests/RecipeForDisaster.Quest')(PluginManager.createApi('RfdSnakeCorpseDrop'));
   const quest = require('../plugins/quests/QuestRuntime').getRegisteredQuests()
     .find(({ key }) => key === 'recipe_for_disaster');
-  const I = core.ItemIdentifiers, key = 'recipe-for-disaster:awowogei-stuffing';
+  const I = core.ItemIdentifiers;
   const actors = [];
-  function actor() {
+  function actor(state) {
     const channel = { kind: 'test', remoteAddress: '127.0.0.1', isOpen: () => true,
       send: () => true, close() {}, onData() {}, onError() {}, onClose() {} };
     const p = new Player(new PlayerSession(channel));
-    p.setUsername(`rfdstuffqa${actors.length}`);
+    p.setUsername(`rfdsnakeqa${actors.length}`);
     p.setIndex(18000 + actors.length);
     p.setRegistered(true);
-    p.setLocation(new core.Location(2790, 3000, 0));
+    p.setLocation(new core.Location(3023, 5488, 0));
     quest.setStage(p, 4);
-    p.setAttribute('recipe-for-disaster:awowogei-state', 63);
+    p.setAttribute('recipe-for-disaster:awowogei-state', state);
     actors.push(p);
     return p;
   }
-  const amount = (p, id) => p.getInventory().getAmount(id);
-  const use = (p, first, second) => UseItemPacketListener.itemOnItem(p,
-    p.getInventory().getItems().findIndex(item => item?.getId() === first),
-    p.getInventory().getItems().findIndex(item => item?.getId() === second));
-  const kill = p => PluginManager.emitNpcDeath({
-    npc: new core.NPC(core.NpcIdentifiers.BIG_SNAKE, p.getLocation().clone()),
-    npcId: core.NpcIdentifiers.BIG_SNAKE, killer: p,
-  });
+  const kill = p => {
+    const before = new Set(core.World.getItems());
+    PluginManager.emitNpcDeath({
+      npc: new core.NPC(core.NpcIdentifiers.BIG_SNAKE, new core.Location(3025, 5489, 0)),
+      npcId: core.NpcIdentifiers.BIG_SNAKE, killer: p,
+    });
+    return core.World.getItems().filter(item => !before.has(item) && item.getItem().getId() === I.SNAKE_CORPSE);
+  };
   t.after(() => {
     for (const p of actors) {
       for (const item of [...core.World.getItems()]) {
         if (item.getOwner() === p.getUsername()) core.ItemOnGroundManager.deregister(item);
       }
       core.TaskManager.cancelTasks(p);
-      core.TaskManager.cancelTasks(p.getIndex());
       core.World.unregisterPlayerPosition(p);
       p.setRegistered(false);
     }
-    core.TaskManager.process();
   });
-  for (const first of [I.SLICED_RED_BANANA, I.TCHIKI_NUT_PASTE]) {
-    const second = first === I.SLICED_RED_BANANA ? I.TCHIKI_NUT_PASTE : I.SLICED_RED_BANANA;
-    const bit = first === I.SLICED_RED_BANANA ? 1 : 2;
-    for (const retained of [true, false]) for (const full of [false, true]) {
-      await t.test(`first=${first} retained=${retained} full=${full}`, () => {
-        let p = actor();
-        for (const id of [I.SNAKE_CORPSE, first, second]) p.getInventory().adds(id, 1);
-        use(p, first, I.SNAKE_CORPSE);
-        assert.equal(p.getAttribute(key), bit, 'actual first filling is persisted');
-        assert.equal(amount(p, first), 0);
-        if (!retained) p.getInventory().deleteNumber(I.SNAKE_CORPSE, 1);
-        const saved = PlayerSave.fromPlayer(p);
-        p = actor();
-        saved.applyToPlayer(p);
-        assert.equal(p.getAttribute(key), bit, 'actual snapshot/apply retains partial preparation');
-        if (full) {
-          p.getInventory().adds(I.BRONZE_DAGGER, p.getInventory().getFreeSlots());
-          assert.equal(p.getInventory().getFreeSlots(), 0);
-        }
-        const before = new Set(core.World.getItems());
-        kill(p);
-        const drop = core.World.getItems().find(item => !before.has(item) && item.getItem().getId() === I.SNAKE_CORPSE);
-        assert.equal(Boolean(drop), full, 'full inventory awards the spare on the ground');
-        assert.equal(amount(p, I.SNAKE_CORPSE), retained ? (full ? 1 : 2) : (full ? 0 : 1));
-        assert.equal(p.getAttribute(key), retained ? bit : 0,
-          'an additional corpse preserves the filling; replacement of a lost corpse clears it');
-        if (drop) {
-          p.getInventory().deleteNumber(I.BRONZE_DAGGER, 1);
-          assert.equal(core.ItemOnGroundManager.transferToInventory(p, drop), 1);
-        }
-        use(p, I.SNAKE_CORPSE, second);
-        assert.equal(amount(p, second), 0);
-        assert.equal(amount(p, I.RAW_STUFFED_SNAKE), retained ? 1 : 0);
-        if (!retained) {
-          p.getInventory().adds(first, 1);
-          use(p, first, I.SNAKE_CORPSE);
-          assert.equal(amount(p, I.RAW_STUFFED_SNAKE), 1, 'replacement still needs both fillings');
-        }
-        assert.equal(p.getAttribute(key), 0);
-      });
-    }
+
+  const unbriefed = actor(8 | 64);
+  assert.equal(kill(unbriefed).length, 0, 'bones only before the monkeys have told the recipe (Wiki)');
+  assert.equal(unbriefed.getAttribute('recipe-for-disaster:awowogei-state') & 128, 0);
+
+  // RFD-KingAwowogei ticks 3884, 3956: each kill drops a corpse at the snake's feet, a second one too.
+  const briefed = actor(8 | 64 | 4096);
+  for (let kills = 0; kills < 2; kills++) {
+    const [drop] = kill(briefed);
+    assert.ok(drop, `kill ${kills + 1} drops a corpse`);
+    assert.equal(drop.getOwner(), briefed.getUsername());
+    assert.deepEqual([drop.getPosition().getX(), drop.getPosition().getY()], [3025, 5489]);
   }
-  await t.test('a real bank tab retains the prepared corpse; another player stays isolated', () => {
-    const p = actor(), other = actor();
-    p.getInventory().adds(I.SNAKE_CORPSE, 1);
-    p.getInventory().adds(I.SLICED_RED_BANANA, 1);
-    use(p, I.SLICED_RED_BANANA, I.SNAKE_CORPSE);
-    p.getInventory().deleteNumber(I.SNAKE_CORPSE, 1);
-    p.getBank(0).adds(I.SNAKE_CORPSE, 1);
-    kill(p);
-    assert.equal(p.getAttribute(key), 1, 'bank-owned prepared corpse is still owned');
-    assert.equal(other.getAttribute(key) ?? 0, 0);
-  });
+  assert.equal(briefed.getInventory().getAmount(I.SNAKE_CORPSE), 0, 'the corpse is not handed over');
+  assert.equal(briefed.getAttribute('recipe-for-disaster:awowogei-state') & 128, 128, 'hundred_ilm_snake is set');
 });
 
-test('RFD Awowogei stuffing the snake needs both the sliced red banana and tchiki nut paste', () => {
+test('RFD Awowogei stuffing the snake takes the sliced red banana and the tchiki nut paste in one go', () => {
   const { api: base } = mockApi();
   const itemItemHandlers = [];
   const api = new Proxy(base, {
@@ -20550,8 +20522,8 @@ test('RFD Awowogei stuffing the snake needs both the sliced red banana and tchik
   assert.ok(stuff);
 
   const I = base.core.ItemIdentifiers;
-  const attributes = new Map([['recipe-for-disaster:awowogei-state', 63]]);
-  const inventory = new Map([[I.SNAKE_CORPSE, 1], [I.SLICED_RED_BANANA, 1], [I.TCHIKI_NUT_PASTE, 1]]);
+  const attributes = new Map([['recipe-for-disaster:awowogei-state', 8 | 64 | 4096]]);
+  const inventory = new Map([[I.SNAKE_CORPSE, 1], [I.SLICED_RED_BANANA, 1]]);
   const messages = [];
   const player = {
     getAttribute: (key) => attributes.get(key),
@@ -20571,39 +20543,23 @@ test('RFD Awowogei stuffing the snake needs both the sliced red banana and tchik
     .findLast(({ key }) => key === 'recipe_for_disaster');
   quest.setStage(player, 4);
 
-  const banana = { player, usedItemId: I.SLICED_RED_BANANA, usedWithItemId: I.SNAKE_CORPSE, handled: false };
-  stuff(banana);
-  assert.equal(banana.handled, true);
-  assert.equal(inventory.get(I.SNAKE_CORPSE), 1, 'the corpse stays until both fillings are in');
-  assert.equal(inventory.get(I.SLICED_RED_BANANA), 0, 'the banana is used up');
-  assert.equal(inventory.get(I.RAW_STUFFED_SNAKE) ?? 0, 0, 'one filling is not enough');
-  assert.equal(attributes.get('recipe-for-disaster:awowogei-stuffing'), 1);
-  assert.match(messages.at(-1), /still needs tchiki nut paste/);
-
-  const bananaAgain = { player, usedItemId: I.SLICED_RED_BANANA, usedWithItemId: I.SNAKE_CORPSE, handled: false };
-  stuff(bananaAgain);
-  assert.equal(inventory.get(I.SLICED_RED_BANANA), 0);
+  const half = { player, usedItemId: I.SNAKE_CORPSE, usedWithItemId: I.SLICED_RED_BANANA, handled: false };
+  stuff(half);
+  assert.equal(half.handled, true);
+  assert.deepEqual([inventory.get(I.SNAKE_CORPSE), inventory.get(I.SLICED_RED_BANANA)], [1, 1], 'nothing goes without the paste');
   assert.equal(inventory.get(I.RAW_STUFFED_SNAKE) ?? 0, 0);
-  assert.match(messages.at(-1), /already has sliced red banana/);
 
-  const paste = { player, usedItemId: I.TCHIKI_NUT_PASTE, usedWithItemId: I.SNAKE_CORPSE, handled: false };
-  stuff(paste);
-  assert.equal(paste.handled, true);
-  assert.equal(inventory.get(I.TCHIKI_NUT_PASTE), 0);
-  assert.equal(inventory.get(I.SNAKE_CORPSE), 0);
+  // RFD-KingAwowogei tick 4253: the corpse used on the sliced banana, with the paste carried.
+  inventory.set(I.TCHIKI_NUT_PASTE, 1);
+  stuff({ player, usedItemId: I.SNAKE_CORPSE, usedWithItemId: I.SLICED_RED_BANANA, handled: false });
+  assert.deepEqual([I.SNAKE_CORPSE, I.SLICED_RED_BANANA, I.TCHIKI_NUT_PASTE].map((id) => inventory.get(id)), [0, 0, 0]);
   assert.equal(inventory.get(I.RAW_STUFFED_SNAKE), 1);
-  assert.equal(attributes.get('recipe-for-disaster:awowogei-stuffing'), 0);
+  assert.equal(messages.at(-1), 'You carefully stuff the ingredients into the snake corpse. Ewww!');
   assert.equal(attributes.get('recipe-for-disaster:awowogei-stage'), 30);
 
-  // The other order works the same way, including a pair whose ids arrive swapped.
-  inventory.set(I.SNAKE_CORPSE, 1);
-  inventory.set(I.SLICED_RED_BANANA, 1);
-  inventory.set(I.TCHIKI_NUT_PASTE, 1);
+  // The paste used on the corpse works the same way.
+  for (const id of [I.SNAKE_CORPSE, I.SLICED_RED_BANANA, I.TCHIKI_NUT_PASTE]) inventory.set(id, 1);
   stuff({ player, usedItemId: I.TCHIKI_NUT_PASTE, usedWithItemId: I.SNAKE_CORPSE, handled: false });
-  assert.equal(inventory.get(I.SNAKE_CORPSE), 1);
-  assert.equal(inventory.get(I.TCHIKI_NUT_PASTE), 0);
-  stuff({ player, usedItemId: I.SNAKE_CORPSE, usedWithItemId: I.SLICED_RED_BANANA, handled: false });
-  assert.equal(inventory.get(I.SNAKE_CORPSE), 0);
   assert.equal(inventory.get(I.RAW_STUFFED_SNAKE), 2);
 });
 
@@ -20824,6 +20780,40 @@ test('RFD gives the Evil Chicken lead to the Wise Old Man only after choosing Si
 });
 
 
+test('RFD Wise Old Man sets chickenquest_wom_warning as "I would start in the lands of the fairies" shows (RFD-SirAmikVarze 771)', () => {
+  const { api, handlers } = mockApi();
+  delete require.cache[require.resolve('../plugins/quests/quests/RecipeForDisaster.Quest')];
+  require('../plugins/quests/quests/RecipeForDisaster.Quest')(api);
+  const attributes = new Map([
+    ['quest.recipe_for_disaster.stage', 4],
+    ['recipe-for-disaster:rescues', 191],
+    ['recipe-for-disaster:amik-state', 1],
+  ]);
+  const varbits = new Map();
+  const player = {
+    getAttribute: (key) => attributes.get(key),
+    setAttribute: (key, value) => attributes.set(key, value),
+    getPacketSender: () => ({ ...noopPacketSender, sendVarbit: (id, value) => varbits.set(id, value) }),
+  };
+  const pages = [{ page: 'Recipe for Disaster/Freeing Sir Amik Varze', variants: ['finding-the-lair-talking-to-the-wise-old-man'] }];
+  const fire = (text, eventPages = pages) => {
+    const request = { player, npcId: 2109, text, pages: eventPages };
+    for (const handler of handlers.custom.get('npc-dialogue:line')) handler(request);
+    return request;
+  };
+  // No flag from Talk-to or the menu: the chat box's interface:closed used to clear one before the first choice.
+  assert.equal(fire('Greetings, [player name].').before, undefined);
+  assert.equal(fire('I would start in the lands of the fairies, possibly there is some truth in the rumours of summoning the chicken there. Actually...',
+    [{ page: 'Wise Old Man', variants: ['x'] }]).before, undefined, 'the plain Wise Old Man page sets nothing');
+  const line = fire('I would start in the lands of the fairies, possibly there is some truth in the rumours of summoning the chicken there. Actually, I\'ve got a map...');
+  assert.equal(attributes.get('recipe-for-disaster:amik-wom-briefed'), undefined, 'nothing is set as the chain is built');
+  line.before();
+  assert.equal(attributes.get('recipe-for-disaster:amik-wom-briefed'), 1);
+  assert.equal(varbits.get(1919), 1);
+  attributes.set('recipe-for-disaster:amik-wom-briefed', 2);
+  fire('I would start in the lands of the fairies, possibly there is some truth in the rumours of summoning the chicken there.').before();
+  assert.equal(attributes.get('recipe-for-disaster:amik-wom-briefed'), 2, 'the shrine value is never lowered');
+});
 
 
 test('RFD counts diving weight in grams and checks the apparatus in the cape slot', () => {
@@ -24381,12 +24371,13 @@ const rfdJournalCases = [
   // Skrach's journal is the capture's log, struck as it goes: its own test below (no per-step checkpoints here).
   ['Skrach Uglogwee', 'skrach', 32, 170, null],
   ['Sir Amik Varze', 'amik', 64, 20, [[5, /Cook for the recipe/], [10, /Evil Chicken's egg/]]],
-  ['King Awowogei', 'awowogei', 128, 50, [[5, /three wise monkeys/], [10, /banana and monkey nuts/], [15, /large snake corpse/], [20, /stuff the snake/], [30, /zombie monkey/], [40, /use the cooked stuffed snake/]]],
+  ['King Awowogei', 'awowogei', 128, 50, [[5, /favourite food/], [10, /three Monkeys know/], [20, /Giant/], [30, /cook the stuffed snake/], [40, /use the cooked stuffed snake/]]],
 ];
 for (const [name, key, flag, end, checkpoints] of rfdJournalCases) {
   if (!checkpoints) continue;
   test(`RFD native journal ${name}: uninspected, each saved step, freed and parent completion`, () => {
-    const f = rfdJournalFixture();
+    // King Awowogei's stage 30 line is for a raw stuffed snake still to cook (7577); after a burn see the test below.
+    const f = rfdJournalFixture(name === 'King Awowogei' ? { inventory: [7577] } : {});
     const rowName = `Recipe for Disaster - ${name}`;
     assert.match(f.open(rowName).text, /I need to inspect/);
     assert.doesNotMatch(f.open(rowName).text, /QUEST COMPLETE/);
@@ -24396,8 +24387,9 @@ for (const [name, key, flag, end, checkpoints] of rfdJournalCases) {
       assert.match(result.text, expected, `${name} stage ${stage}: current instruction`);
       assert.doesNotMatch(result.lines.at(-1), /<str>/, 'current work is not crossed out');
       assert.doesNotMatch(result.text, /I need to inspect/, 'active steps do not invent completed history');
-      // The Lumbridge Guide's lines are live's own, split as it splits them (some run past 58 characters).
-      if (name !== 'Lumbridge Guide') assert.ok(result.lines.every(line => line.replace(/<[^>]*>/g, '').length <= 58), 'native line budget');
+      // Live's own lines, split as it splits them: the Lumbridge Guide's and King Awowogei's (RFD-KingAwowogei tick 4229,
+      // up to 63 characters) run past 58.
+      if (!['Lumbridge Guide', 'King Awowogei'].includes(name)) assert.ok(result.lines.every(line => line.replace(/<[^>]*>/g, '').length <= 58), 'native line budget');
       assert.doesNotMatch(result.text, /QUEST COMPLETE/);
     }
     f.attrs.set(`recipe-for-disaster:${key}-stage`, 0);
@@ -24604,4 +24596,215 @@ test('RFD parent journal lists all council names once with truthful complete or 
   // Reopen the long parent after a short child journal; only the new active lines count.
   assert.match(mixed.open('Recipe for Disaster - Pirate Pete').text, /QUEST COMPLETE/);
   checkMembers(mixed, i => Boolean(85 & rfdJournalCases[i][2]));
+});
+
+test('RFD Sir Amik saves from before 1911 and 1919 were kept log in with the brulee step, the shrine and the recap they reached', () => {
+  const { api, handlers } = mockApi();
+  delete require.cache[require.resolve('../plugins/quests/quests/RecipeForDisaster.Quest')];
+  require('../plugins/quests/quests/RecipeForDisaster.Quest')(api);
+  const items = api.core.ItemIdentifiers;
+  const login = handlers.playerLogin.find((handler) => handler.name === 'syncQuestState');
+  assert.equal(typeof login, 'function');
+  const run = (attributes, inventory) => {
+    const varbits = new Map();
+    const sender = new Proxy({}, { get: (_t, key) => key === 'sendVarbit' ? (id, value) => { varbits.set(id, value); return sender; } : () => sender });
+    const stub = new Proxy(() => stub, { get: (_t, key) => key === Symbol.toPrimitive ? () => 0 : stub, apply: () => stub });
+    const player = new Proxy({
+      getAttribute: (key) => attributes.get(key),
+      setAttribute: (key, value) => attributes.set(key, value),
+      getInventory: () => ({ getAmount: (id) => inventory.get(id) ?? 0 }),
+      getBanks: () => [],
+      getPacketSender: () => sender,
+    }, { get: (target, key) => key in target ? target[key] : () => stub });
+    try { login({ player }); } catch { /* the rest of the quest's login needs a real player; the migration runs first */ }
+    return attributes;
+  };
+  // Killed the Evil Chicken on main (no 1919 kept) and carrying the egg brulee: shrine used, step 4, recap heard.
+  const after = run(new Map([
+    ['quest.recipe_for_disaster.stage', 4], ['recipe-for-disaster:rescues', 0], ['recipe-for-disaster:amik-state', 1],
+    ['recipe-for-disaster:amik-chicken-dead', true], ['recipe-for-disaster:amik-stage', 5],
+  ]), new Map([[items.BRULEE_2, 1]]));
+  assert.equal(after.get('recipe-for-disaster:amik-things-done'), 4);
+  assert.equal(after.get('recipe-for-disaster:amik-wom-briefed'), 2);
+  assert.equal(after.get('recipe-for-disaster:amik-stage'), 10);
+  // Only Aris's briefing heard: nothing is raised.
+  const briefed = run(new Map([
+    ['quest.recipe_for_disaster.stage', 4], ['recipe-for-disaster:rescues', 0], ['recipe-for-disaster:amik-state', 1],
+    ['recipe-for-disaster:amik-stage', 5],
+  ]), new Map());
+  assert.equal(briefed.get('recipe-for-disaster:amik-stage'), 5);
+  assert.equal(briefed.get('recipe-for-disaster:amik-things-done'), undefined);
+});
+
+test('RFD the Cook recalls the brulee once Aris has briefed the player about Sir Amik (RFD-SirAmikVarze 584-598)', () => {
+  const { api, handlers } = mockApi();
+  delete require.cache[require.resolve('../plugins/quests/quests/RecipeForDisaster.Quest')];
+  require('../plugins/quests/quests/RecipeForDisaster.Quest')(api);
+  const attributes = new Map([
+    ['quest.recipe_for_disaster.stage', 4], ['recipe-for-disaster:rescues', 63], ['recipe-for-disaster:amik-state', 1],
+  ]);
+  const player = { getAttribute: (key) => attributes.get(key), setAttribute: (key, value) => attributes.set(key, value),
+    getPacketSender: () => noopPacketSender };
+  const pages = [{ page: 'Cook (Lumbridge)' }];
+  const ask = (text) => {
+    for (const handler of handlers.condition) {
+      const answer = handler({ player, npcId: api.core.NpcIdentifiers.COOK, text, pages, stepId: 'x' });
+      if (answer !== undefined && answer !== null) return answer;
+    }
+    return undefined;
+  };
+  assert.equal(ask('If the player has inspected Sir Amik Varze:'), false, 'before Aris\'s briefing: her time-paradox warning');
+  assert.equal(ask('If the player has not inspected Sir Amik Varze:'), true);
+  attributes.set('recipe-for-disaster:amik-stage', 5);
+  assert.equal(ask('If the player has inspected Sir Amik Varze:'), true);
+  assert.equal(ask('If the player has not inspected Sir Amik Varze:'), false);
+});
+
+test('RFD native journal King Awowogei: after a burn with no raw snake left, another snake is to be stuffed', () => {
+  const f = rfdJournalFixture({ attributes: { 'recipe-for-disaster:awowogei-stage': 30 } });
+  const result = f.open('Recipe for Disaster - King Awowogei');
+  assert.match(result.text, /stuff another Giant Snake/);
+  assert.doesNotMatch(result.text, /cook the stuffed snake/);
+});
+
+test('RFD the Cook knows King Awowogei is inspected once Aris has given 1914 its 5', () => {
+  const { api, handlers } = mockApi();
+  delete require.cache[require.resolve('../plugins/quests/quests/RecipeForDisaster.Quest')];
+  require('../plugins/quests/quests/RecipeForDisaster.Quest')(api);
+  const attributes = new Map([['quest.recipe_for_disaster.stage', 4], ['recipe-for-disaster:rescues', 127]]);
+  const player = { getAttribute: (key) => attributes.get(key), setAttribute: (key, value) => attributes.set(key, value),
+    getPacketSender: () => noopPacketSender };
+  const pages = [{ page: 'Cook (Lumbridge)' }];
+  const ask = (text) => {
+    for (const handler of handlers.condition) {
+      const answer = handler({ player, npcId: api.core.NpcIdentifiers.COOK, text, pages, stepId: 'x' });
+      if (answer !== undefined && answer !== null) return answer;
+    }
+    return undefined;
+  };
+  assert.equal(ask('If the player has inspected King Awowogei:'), false);
+  assert.equal(ask('If the player has not inspected King Awowogei:'), true);
+  attributes.set('recipe-for-disaster:awowogei-stage', 5);
+  assert.equal(ask('If the player has inspected King Awowogei:'), true);
+  assert.equal(ask('If the player has not inspected King Awowogei:'), false);
+});
+
+test('RFD Awowogei logins: a snake left on the hot rock comes back raw, and the all-freed scene ends at its exit', () => {
+  const { api, handlers } = mockApi();
+  delete require.cache[require.resolve('../plugins/quests/quests/RecipeForDisaster.Quest')];
+  require('../plugins/quests/quests/RecipeForDisaster.Quest')(api);
+  const sync = handlers.playerLogin.findLast((handler) => handler.name === 'syncQuestState');
+  assert.ok(sync);
+  const I = api.core.ItemIdentifiers;
+  const attributes = new Map([['quest.recipe_for_disaster.stage', 4], ['recipe-for-disaster:rescues', 255],
+    ['recipe-for-disaster:awowogei-cooking', true], ['recipe-for-disaster:all-freed-exit', [3211, 3223, 0]]]);
+  const inventory = new Map();
+  const moves = [];
+  let location = new api.core.Location(1865, 5325, 0);
+  const player = new Proxy({
+    getAttribute: (key) => attributes.get(key),
+    setAttribute: (key, value) => attributes.set(key, value),
+    getInventory: () => ({ getAmount: (id) => inventory.get(id) ?? 0, getFreeSlots: () => 28, contains: (id) => (inventory.get(id) ?? 0) > 0,
+      adds: (id, n = 1) => inventory.set(id, (inventory.get(id) ?? 0) + n), deleteNumber() {}, getItems: () => [] }),
+    getPacketSender: () => noopPacketSender,
+    getLocation: () => location,
+    moveTo: (next) => { location = next; moves.push([next.getX(), next.getY(), next.getZ()]); },
+    getUsername: () => 'rfd-test',
+    isRegistered: () => true,
+  }, { get: (target, prop) => (prop in target ? target[prop] : () => undefined) });
+  sync({ player });
+  assert.equal(inventory.get(I.RAW_STUFFED_SNAKE), 1, 'the snake on the rock comes back raw');
+  assert.equal(attributes.get('recipe-for-disaster:awowogei-cooking'), null);
+  assert.deepEqual(moves.at(-1), [3211, 3223, 0], 'RFD-KingAwowogei: the scene ends at 3211,3223');
+  assert.equal(attributes.get('recipe-for-disaster:all-freed-exit'), null);
+  moves.length = 0;
+  sync({ player });
+  assert.equal(inventory.get(I.RAW_STUFFED_SNAKE), 1, 'only once');
+  assert.deepEqual(moves, []);
+});
+
+test('RFD Awowogei: a corpse half-stuffed under the old one-filling stuffing keeps its filling', () => {
+  const { api: base } = mockApi();
+  const itemItemHandlers = [];
+  const api = new Proxy(base, {
+    get(target, prop) {
+      if (prop === 'onItemOnItem') return (handler) => itemItemHandlers.push(handler);
+      return target[prop];
+    },
+  });
+  require('../plugins/quests/Quests.plugin').register(api);
+  delete require.cache[require.resolve('../plugins/quests/quests/RecipeForDisaster.Quest')];
+  require('../plugins/quests/quests/RecipeForDisaster.Quest')(api);
+  const stuff = itemItemHandlers.findLast((handler) => handler.name === 'handleAwowogeiItems');
+  const I = base.core.ItemIdentifiers;
+  // recipe-for-disaster:awowogei-stuffing 1: the sliced banana is already in the corpse.
+  const attributes = new Map([['recipe-for-disaster:awowogei-state', 8 | 64 | 4096], ['recipe-for-disaster:awowogei-stuffing', 1]]);
+  const inventory = new Map([[I.SNAKE_CORPSE, 1], [I.TCHIKI_NUT_PASTE, 1]]);
+  const player = {
+    getAttribute: (key) => attributes.get(key),
+    setAttribute: (key, value) => attributes.set(key, value),
+    getSkillManager: () => ({ getCurrentLevel: () => 99, addExperiences() {} }),
+    getInventory: () => ({
+      getAmount: (id) => inventory.get(id) ?? 0,
+      getFreeSlots: () => 27,
+      deleteNumber: (id, amount) => inventory.set(id, Math.max(0, (inventory.get(id) ?? 0) - amount)),
+      adds: (id, amount) => inventory.set(id, (inventory.get(id) ?? 0) + amount),
+    }),
+    getPacketSender: () => new Proxy({}, { get: () => () => {} }),
+    getLocation: () => ({ getX: () => 2790, getY: () => 3000, getZ: () => 0 }),
+    sendMessage() {},
+  };
+  require('../plugins/quests/QuestRuntime').getRegisteredQuests()
+    .findLast(({ key }) => key === 'recipe_for_disaster').setStage(player, 4);
+  stuff({ player, usedItemId: I.TCHIKI_NUT_PASTE, usedWithItemId: I.SNAKE_CORPSE, handled: false });
+  assert.equal(inventory.get(I.RAW_STUFFED_SNAKE), 1);
+  assert.deepEqual([inventory.get(I.SNAKE_CORPSE), inventory.get(I.TCHIKI_NUT_PASTE)], [0, 0]);
+  assert.equal(attributes.get('recipe-for-disaster:awowogei-stuffing'), 0);
+});
+
+test('RFD Sir Amik brulee mixes play human_herbing_vial and the dramen grind human_herbing_grind (recording 1003233)', () => {
+  const { api: base } = mockApi();
+  const itemItems = [];
+  const api = new Proxy(base, {
+    get(target, prop) {
+      if (prop === 'onItemOnItem') return (handler) => itemItems.push(handler);
+      return target[prop];
+    },
+  });
+  delete require.cache[require.resolve('../plugins/quests/quests/RecipeForDisaster.Quest')];
+  require('../plugins/quests/quests/RecipeForDisaster.Quest')(api);
+  const mixer = itemItems.findLast((handler) => handler.name === 'handleAmikItems');
+  assert.ok(mixer);
+  const ids = api.core.ItemIdentifiers;
+  const attributes = new Map([['recipe-for-disaster:amik-state', 1]]);
+  const inventory = new Map([[ids.BUCKET_OF_MILK, 1], [ids.POT_OF_CREAM, 1], [ids.POT_OF_CORNFLOUR, 1], [ids.VANILLA_POD, 1],
+    [ids.EVIL_CHICKENS_EGG, 1], [ids.DRAMEN_BRANCH, 1], [ids.PESTLE_AND_MORTAR, 1]]);
+  const animations = [];
+  const player = {
+    getAttribute: (key) => attributes.get(key),
+    setAttribute: (key, value) => attributes.set(key, value),
+    sendMessage() {},
+    performAnimation: (animation) => animations.push(animation.getId?.() ?? animation.id ?? animation),
+    getPacketSender: () => new Proxy({}, { get: () => () => {} }),
+    getInventory: () => ({
+      getAmount: (id) => inventory.get(id) ?? 0,
+      getFreeSlots: () => 20,
+      deleteNumber: (id, count) => inventory.set(id, Math.max(0, (inventory.get(id) ?? 0) - count)),
+      adds: (id, count) => inventory.set(id, (inventory.get(id) ?? 0) + count),
+    }),
+  };
+  require('../plugins/quests/QuestRuntime').getRegisteredQuests().findLast(({ key }) => key === 'recipe_for_disaster').setStage(player, 4);
+  const use = (first, second) => {
+    const event = { player, usedItemId: first, usedWithItemId: second, handled: false };
+    mixer(event);
+    assert.equal(event.handled, true);
+  };
+  use(ids.POT_OF_CREAM, ids.BUCKET_OF_MILK);
+  use(ids.POT_OF_CORNFLOUR, ids.MILKY_MIXTURE);
+  use(ids.VANILLA_POD, ids.CORNFLOUR_MIXTURE);
+  use(ids.EVIL_CHICKENS_EGG, ids.BRULEE);
+  use(ids.DRAMEN_BRANCH, ids.PESTLE_AND_MORTAR);
+  use(ids.CINNAMON, ids.BRULEE_2);
+  assert.deepEqual(animations, [363, 363, 363, 363, 364, 363]);
+  assert.equal(inventory.get(ids.BRULEE_3), 1);
 });

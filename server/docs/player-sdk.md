@@ -638,6 +638,11 @@ Limit: the model starts when a player is first tracked, so an interface opened b
 A player looks up where things are on the wiki's map, so `sdk.read.objectSites({ name, near, radius, limit })` returns
 `{ name, id, x, y, z }` for every placement of an object of that name anywhere in the world (nearest first with `near`):
 banks, anvils, ranges, altars. It is static placement read from the server's own map, so it is always current.
+A site the game refuses until a quest is done carries `quests` (Doric's anvil and whetstone: `["Doric's Quest"]`), from
+`LOC_QUESTS` in `WorldLocations.PlayerSdk.js`; `tests/player-sdk-object-sites.test.cjs` keeps it in step with the quest plugin's gate.
+An exact `name` that no clickable loc has also finds locs with no option that a player uses items on (the Cauldron of Thunder in
+Taverley Dungeon). The index build records which names such locs have, so a name no loc has answers `[]` at once; the first query
+for a real one walks the map once for its ids and the answer is kept. A RegExp reads only clickable locs.
 
 
 

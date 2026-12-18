@@ -847,7 +847,7 @@ varp `league_relic_effect_toggle_1` with the recorded "Relic - ..." lines (237/0
 | 1 | Abundance | done: the +10 is a visible, permanent boost of every non-combat skill's current level with the resting level raised to match, as the Defence pact's (233/246 Leagues VI recordings: base + 10, Slayer and Sailing too, combat skills unboosted, kept through level-ups) |
 | 2 | Hotfoot | partial: cooked fish, smelted ore, running XP in the boots (10 + floor(Agility x 2/3) every 10 ticks of 2-tile moves, Wiki: Searing boots), laps counted twice with +25% XP, no failures, a 33% mark chance on the nine rooftop courses (`agility:mark-chance`; the mark cooldown still runs), a picked-up course mark or Colossal Wyrm termites finishing the lap with 10,000 coins (`agility:mark-taken`, `agility:course-find-taken`), Prifddinas's portal shards tenfold and the Wyrm courses' termites twofold (`agility:course-item`; the portal's own shard and line, 237/01149, are new to the course), the Brimhaven arena's tickets and vouchers twofold (`minigame:points`) |
 | 2 | Friendly Forager | partial: Raging Echoes' unit, plus Herblore at once and 100 of each herb (Wiki, 15 April 2026); the recorded lines, the Withdraw menu and the bank's Empty. The worn Withdraw-all and Withdraw-last are ours (no source); the herb sack's store is shared with a carried sack |
-| 2 | Woodsman | partial: Fletching batches, log burning, Hunter catches, impling loot doubled and noted (`hunter:impling-loot`), double rumour XP and sack loot rolls (`hunter:rumour-reward`, `hunter:sack-rolls`), whistles that keep their charges (`quetzals:whistle-charge`); each harvested trap also gives one herb or tree seed (the Wiki's 15 herb and 5 tree seeds, `trapSeeds`; the Wiki gives no chances, so all twenty are equally likely: ours); no Leagues VI recording has a Woodsman holder (every trapper in them chose Friendly Forager) |
+| 2 | Woodsman | partial: Fletching batches, log burning, Hunter catches, impling loot doubled and noted (`hunter:impling-loot`), double rumour XP and sack loot rolls (`hunter:rumour-reward`, `hunter:sack-rolls`), whistles that keep their charges (`quetzals:whistle-charge`); each harvested trap and each moth caught bare-handed also finds one seed (butterflies and netted catches too: ours, unrecorded), "You find an extra <seed> while hunting!", weighted by `trapSeeds`: 911 seeds counted off a holder's chatbox on stream (Faux; 574 red chinchompas, 325 moths, 12 pyre foxes), herb seeds 90.7%, tree 4.4%, fruit tree 4.9%, chinchompas and moths alike; never seen but weighing 1 each, as rare as the Yew and Mahogany seen once (none in 911 puts each under about 0.3%): the Magic seed, on the Wiki's linked tree seed list, and, ours by analogy with seeds seen, Teak, Pineapple and Palm; left out (ours): Redwood, Celastrus, Spirit, Hespori and the Sailing hardwoods, patch types no seen seed comes from; the seed and banked lines come when the catch is collected, before "You dismantle the trap." (`hunter:rewards` `lines`, none on a refused Check); with banking on, a trap's banked loot says "You bank the <item> you would have gained, giving you a total of <n>." (one line per item, as the chinchompas show; live's pyre fox prints two Fox fur lines of +1 where we print one of +2) and a catch counts twice for hunt tasks, as Catch 500 Chinchompas completing at 500 banked red chinchompas shows (that task also counts red and black chinchompas: the Wiki's grey-only generator row is overridden in `league-task-triggers.json`, black ours); no Leagues VI recording has a Woodsman holder (every trapper in them chose Friendly Forager) |
 | 3 | Bank Heist | done: the briefcase's region menus as Evil Eye's (the Wiki's Demonic Pacts map pins by region, plus three underground banks; Misthalin's left out; Zanaris under Varlamore, ours), its own cast (bank_heist01, map_anim leagues_6_bank_heist, the move 4 ticks on; other players' casts in rsprox.net 1104); not recorded: the region title's wording, the order within a region, the caster's synths |
 | 3 | Evil Eye | done: the Wiki's 60 bosses and raids by area, each on live's recorded landing where one is recorded, else the entrance tile the server's own data gives (`league-evil-eye.json`), with the eye's recorded cast (evil_eye_cast01, leagues_6_evil_eye, synths 11467 and 11466, the move 4 ticks on, varp league_default_teleport_last_destination; 237/04057, rsprox.net 1098-1162 and 4190) and live's menus (interface 187 "Select a region", locked areas struck through, "Evil Eye teleports - <region>" with Back; live's labels for the five recorded areas; Inferno and TzHaar-Ket-Rak struck through until the Fight Caves are completed, Amoxliatl until The Heart of Darkness is; Doom of Mokhaiotl until The Final Dawn is, Wiki) |
 | 3 | Map of Alacrity | all 141 rows of the Wiki map (`league-map-of-alacrity.json`): 135 with an `agility-shortcuts.json` entry and 6 without one, landing on open floor at the Wiki's pin or the shortcut's end by it, with a `note` where the pin does not settle the side; no Agility level to teleport (Wiki: the shortcut keeps its own), the Wiki's "to use the teleport" quest notes, interface 187's menus as Evil Eye's; its own cast (hotfoot_grace_teleport, leagues_6_hotfoot; inferred, unrecorded) |
@@ -1278,7 +1278,8 @@ Their teleports share the standard animation (Demonic Pacts' Map of alacrity: it
 hotfoot_grace_teleport with spotanim leagues_6_hotfoot, inferred from the Wiki's video and the
 cache's names; the Evil eye: its own recorded cast), their item's Wilderness limit, and the league's
 areas. An item's own cast is not ended by combat (rsprox.net 1137 ticks 6238-6254: hit, the Evil Eye
-cast, a block mid-cast, the landing); walking still ends it before it locks. On the league's
+cast, a block mid-cast, the landing), and starts on the pick's own tick, as live's (`startItemTeleport`
+plays its tick 0 at once); walking still ends it before it locks. On the league's
 areas: a destination in an area the character has not unlocked is refused (`league:area-at`
 and `league:areas`, answered by the league's area unlocks; with nobody answering, everywhere is
 open). A tile that content gates is refused with that content's message, and struck through on
@@ -1327,9 +1328,11 @@ that live reads the completion rather than the cape is inferred, as both changed
   either), the Cooks' Guild bank's hard Varrock Diary or 99 Cooking, and Alchemy Guild's Children of
   the Sun with 70 Herblore (live strikes it at 68 with the quest done; the Wiki says 60, and no
   recording shows 69). `plugins/modes/data/league-bank-heist.json` (hand-kept) has each bank's
-  tile: a recorded landing (20), else the Wiki's pin (Bank Heist (Raging Echoes League), which
-  matches every recorded landing; 88), else the bank there for three places newer than that list
-  (its `source`), and Bank Heist (Demonic Pacts League)'s map pins for Mistrock and Tal Teklan. In
+  tile: a recorded landing (22), else the Wiki's pin (Bank Heist (Raging Echoes League), which
+  matches every recorded landing but Chest-wreck's and Tal Teklan's; 87), else the bank there for three places newer than that list
+  (its `source`), and Bank Heist (Demonic Pacts League)'s map pin for Mistrock. Tal Teklan's
+  (1242,3121) is Grid Master's recorded landing (3340): its Demonic Pacts pin, 1245,3120, is closed in behind
+  the booths. Chest-wreck's (3766,3899) is the tile live's varp gave in 3282, whose player arrived one tile west; its pin, 3771,3898, is in the sea. In
   Raging Echoes the teleport is the standard one, from any Wilderness level, onto the nearest open
   tile with floor to walk from; as it starts the tile goes to varp league_bank_heist_last_destination
   (plane << 28 | x << 14 | y), as live sends it. Last-destination repeats the last.
@@ -1343,8 +1346,8 @@ that live reads the completion rather than the cape is inferred, as both changed
   Evil Eye's data lists the Abyssal Sire). No recording shows the relic's own menu: every Leagues VI
   upload is one player, who took Evil Eye. The cast is the relic's own, as other players' casts show
   it in rsprox.net 1104 (rev 237; ticks 7141, 11484): bank_heist01 on the caster and map_anim
-  leagues_6_bank_heist on their tile, no area sound, the move four ticks later; the pick a tick before
-  the cast (as the Evil eye's) and the caster's own synths are not seen from outside. The varp is
+  leagues_6_bank_heist on their tile, no area sound, the move four ticks later; the pick (on
+  the cast's own tick, as the Evil eye's) and the caster's own synths are not seen from outside. The varp is
   league_bank_heist_last_destination, as in Raging Echoes (no recording shows which one Demonic Pacts
   sets).
 - **Evil Eye** (Demonic Pacts tier 3): the Evil eye's Teleport (an area submenu in the cache,
@@ -1362,8 +1365,8 @@ that live reads the completion rather than the cape is inferred, as both changed
   Inferno, TzHaar-Ket-Rak) is refused before, as above, and Amoxliatl until The Heart of Darkness is
   complete (live strikes it until then: rsprox.net 1098-1140, opening in 1140 straight after the
   quest). The cast is the
-  eye's own, as 237/04057 records it: evil_eye_cast01 and spotanim leagues_6_evil_eye a tick after
-  the pick, with the caster's synths 11467 and 11466 (delays 36 and 76; every recorded cast), the
+  eye's own: evil_eye_cast01 and spotanim leagues_6_evil_eye on the pick's own
+  tick (all 298 recorded menu picks; the click may be transcribed a tick early), with the caster's synths 11467 and 11466 (delays 36 and 76; every recorded cast), the
   move four ticks later, and varp league_default_teleport_last_destination set to the
   tile (packed z << 28 | x << 14 | y). Live's menus are interface 187's (script 217): "Select a
   region" with locked areas struck through, then "Evil Eye teleports - <area>" with live's own
@@ -2242,7 +2245,8 @@ animation and the completing flower also blooms. See [Vale Totems](../../docs/va
   Wiki's Demonic_Pacts_League/Tasks page (`{{DPLTaskRow}}`) joins by its `id`, which is the cache
   position for every row, for the requirements, `pactTask` (79 tasks that award a pact point) and
   the description a trigger is derived from (it keeps "(not including Agility and Hitpoints)",
-  which the cache's shorter text drops); the cache's name wins where the Wiki's differs ("Fully
+  which the cache's shorter text drops; live counts Agility for the first level 5 and 10, rec 1098
+  ticks 476 and 820, so league-task-triggers.json overrides those two); the cache's name wins where the Wiki's differs ("Fully
   clear a dense jungle", the Wiki's "Chop a dense jungle"). The client needs no overrides for it,
   so `league:content-rows` adds none.
 - **The list** (`league_tasks`, 657; `data/league-task-list.json` holds every id below). As the

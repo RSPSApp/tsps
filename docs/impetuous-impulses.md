@@ -13,6 +13,45 @@ ticks after that, seq `ii_human_teleport` (6601), spotanim `ii_portal_spotanim` 
 sound 3727 at the circle (range 10); eleven ticks after the step they are in Puro-Puro (2591, 4319). Live also hides the minimap inside
 Puro-Puro (minimap state 2), which tsps does not do yet.
 
+## The roaming gate and the Wandering impling
+
+`Gate.ImpetuousImpulses.js`. The roaming crop circle is a 3x3 laid over the wheat of one of the
+Wiki's 21 rotating fields (Crop circle, "Rotating crop circle"). Centre 24988 is entered as above,
+and the other eight tiles are 24984-24987. rsprox.net 67 (Draynor), 129 and 484 (Mos Le'Harmless)
+and 1871 (south of Varrock) all lay it out identically. How long it stays is not recorded. Each half
+hour of real time takes it to the next field in the Wiki's order. It is up for the first 15 minutes
+(the Wiki's "appearing for around 15 minutes and then disappearing") and asleep for the rest, which is
+the transcript's "no crop circle" branch. The wheat comes back when it leaves. Wheat that respawns on
+one of its tiles (picked just before it came) is laid over again within 5 ticks.
+
+The Wandering impling's (5737) Check-gates, and Talk-to's "Let me show you.", play his glimpse of
+the gate. Taken from rsprox.net 67 (rev 227), counting ticks from the click, with C the circle's
+centre:
+
+| tick | what happens |
+| --- | --- |
+| +1 | fade out |
+| +2 | busy on |
+| +4 | cutscene state on, minimap hidden, player moved out to the circle |
+| +5 | camera from C-4,-4 (height 80) looking at C-1,-1, fade in |
+| +5, +12, +17 | pans to C-11,-11, C-1,-13 and C+9,-11 at height 2000 (rate 5) |
+| +22 | fade out |
+| +24 | player back on the tile they clicked from |
+| +26 | cutscene state off, camera reset, fade in |
+| +27 | busy off |
+
+129, 484 and 1871 match this relative to C. The player stands off to the side and can't be
+attacked: on the recorded tile where there is one (67 C-8,+10, 484 C-4,-8, 1871 C-9,-4), otherwise on
+the nearest open tile to C-8,+10. The return tile is saved while the glimpse plays, so a logout, or an
+online save followed by a crash, comes back in Zanaris. A player moved meanwhile (by a death) isn't
+pulled back.
+
+While the gate is asleep, Talk-to plays the transcript's "no crop circle available" branch. Check-gates
+has the impling say its last line ("Oh she's asleep at the moment…"); there's no recording of this.
+On a league world, a gate in a locked area refuses Check-gates with "Your teleport is blocked as you
+haven't unlocked access to the <area> area." (121, 483), and Talk-to plays the transcript's "I
+cannot show you this gate's sister on this world."
+
 ## Magical wheat
 
 `Wheat.ImpetuousImpulses.js`. From rsprox database 1104 and 25 other recordings: on the tick after

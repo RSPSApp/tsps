@@ -779,8 +779,9 @@ export interface PluginItemUseFilter {
   /** Omit to accept both noted and unnoted items. */
   noted?: boolean;
   /**
-   * Item on object only: run after every other handler, and only when none handled the use. For an
-   * object's own refusal in place of "Nothing interesting happens." ("You can't cook that.").
+   * Item on object or NPC only: run after every other handler, and only when none handled the use.
+   * For an object's or NPC's own refusal ("You can't cook that.", a repairer's "Sorry friend, but I
+   * can't do anything with that.").
    */
   fallback?: boolean;
   /**
@@ -953,6 +954,9 @@ export interface PluginItemDropEvent {
   itemId: number;
   slot: number;
   dropToGround: boolean;
+  /** How the dropped stack lies on the floor, if not as an ordinary drop: a policy may keep it the owner's
+   * (`goesGlobal: false`) or give it its own lifetime in ticks (`despawnDelay`, a juggled clue scroll's hour). */
+  ground?: { goesGlobal?: boolean; despawnDelay?: number };
   handled: boolean;
 }
 

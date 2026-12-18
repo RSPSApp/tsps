@@ -13,6 +13,7 @@ import {
     HD_GROUND_BLEND_RECIPE_MASK, HD_GROUND_BLEND_RECIPE_SHIFT,
 } from "./HdGroundBlend";
 import { HdGroundMaterial } from "./HdGroundMaterials";
+import { WEATHER_MERGED_CANOPY } from "../realweather/WeatherCanopy";
 import { HD_WIND_GLSL } from "./hdWindShader";
 import { HD_LIGHT_SOURCE_FACE, HD_MODEL_COLOR_GLSL, HD_SHADING_MODES } from "./HdModelShading";
 import { HD_TZHAAR_COLOR_GLSL } from "./HdTzHaarReskin";
@@ -306,14 +307,24 @@ vec3 hdTerrainNormal(vec2 position, uint plane) {
 }` : ""}
 void main()`);
 
-    if (terrain) vertex = vertex.replace("    v_worldPos = localPos;", `
+    if (terrain) {
+        const applyWind = "    localPos += clamp(windOffset, vec3(-2.0), vec3(2.0));";
+        vertex = vertex.replace(applyWind, `
     if (u_hdEnabled && u_worldEntityTransform == mat4(1.0)) {
-        localPos += hdWindDisplacement(localPos, vertex.pos, modelInfo.tilePos / 128.0 + u_mapPos * 64.0,
-            drawInfo.gb, modelInfo.plane);
+        vec3 windVertex = vertex.pos;
+        vec2 origin = modelInfo.tilePos / 128.0 + u_mapPos * 64.0;
+        if ((drawInfo.g & ${WEATHER_MERGED_CANOPY}u) != 0u) {
+            origin = localPos.xz;
+            float floorHeight = getHeightInterp((origin - u_mapPos * 64.0) * 128.0, modelInfo.plane);
+            windVertex = vec3(0.0, min(0.0, localPos.y * 128.0 + floorHeight), 0.0);
+        }
+        windOffset += hdWindDisplacement(localPos, windVertex, origin, drawInfo.gb, modelInfo.plane);
     }
-    v_worldPos = localPos;`);
+${applyWind}`);
+    }
     fragment = fragment.replace("precision highp float;", `precision highp float;
 precision highp int;
+uniform bool u_hdWeatherLighting;
 uniform vec4 u_hdSurfaceEnvironment[${HD_SURFACE_ENVIRONMENT_VECTORS}];`);
     const water = fragment.includes("bool isFloorWater = false;");
     if (water) {
@@ -354,7 +365,7 @@ vec3 shadeWater(`);
     // Fully obscured fragments contribute exactly the clear colour. Skip
     // texture/alpha/material work; nearer geometry still passes its depth test.
     if (hdDistanceFog >= 1.0) discard;
-    if (u_hdEnabled && !u_hdShadowPass && u_hdSky[0].w > 0.5 && v_fogAmount >= 1.0) discard;
+    if (u_hdEnabled && !u_hdShadowPass && !u_hdWeatherLighting && u_hdSky[0].w > 0.5 && v_fogAmount >= 1.0) discard;
     uint hdAuthoredSlot = ${terrain ? "v_hdTerrain > 0.5 ? 0u : " : ""}v_hdSurfaceMaterial;
     int hdAuthoredIndex = ${HD_AUTHORED_LOOKUP_OFFSET} + int(hdAuthoredSlot);
     vec4 hdAuthoredMetadata = u_hdEnabled && hdAuthoredSlot != 0u && !(u_hdShadowPass && u_hdFastShadows)
@@ -523,7 +534,7 @@ vec3 shadeWater(`);
     // Low-lying mist settles over everything in the hollow, floor water included.
     if (u_hdEnabled) surface = mix(surface, stormFog, hdMistAmount(v_hdPosition));
     fog = max(fog, hdDistanceFog);
-    if (u_hdEnabled && u_hdSky[0].w > 0.5 && fog > 0.0) {
+    if (u_hdEnabled && !u_hdWeatherLighting && u_hdSky[0].w > 0.5 && fog > 0.0) {
         vec3 skyDir = normalize(v_hdPosition - hdCameraPosition());
         float skyVisibility = smoothstep(0.85, 1.0, fog);
         fogColor = pow(max(hdSkyColor(skyDir, skyVisibility), vec3(0.0)), vec3(1.0 / 2.2));

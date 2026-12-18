@@ -42,6 +42,9 @@ test("the decoder reads what the encoders write", () => {
   Widgets.apply(state, protocol.encodeWidgetSetText(uid, "hello"));
   assert.equal(state.widgets.text.get(uid), "hello");
   Widgets.apply(state, protocol.encodeWidgetCloseSub((161 << 16) | 16));
+  // sendClientScript (RUN_CLIENT_SCRIPT, a u16 id): an options dialogue's list is script 58 sent this way.
+  Widgets.apply(state, protocol.encodeRunClientScript(58, ["Select an Option", "Who are you?|Bye."]), 4);
+  assert.deepEqual(state.widgets.scripts.at(-1), { tick: 4, scriptId: 58, args: ["Select an Option", "Who are you?|Bye."], when: "now" });
   assert.equal(state.widgets.mounts.has(12), false);
   assert.equal(state.widgets.text.has(uid), false);
 });

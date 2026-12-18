@@ -593,37 +593,71 @@ test("Woodsman: Fletching at once (ammunition 10), logs burnt while toggled, Hun
   }
 });
 
-test("Woodsman: every harvested trap also gives one herb or tree seed from the Wiki's lists, banked; nobody else gets one", () => {
+test("Woodsman: every harvest and moth catch finds one seed, by the counted weights, with live's lines; a catch counts twice", () => {
   const who = cases(WOODSMAN);
-  const names = Common.data.effects.woodsman.trapSeeds;
-  assert.equal(names.length, 20, "the Wiki's 15 herb seeds and 5 tree seeds");
-  const ids = names.map((key) => core.ItemIdentifiers[key]);
-  assert.ok(ids.every(Number.isInteger) && new Set(ids).size === 20, "every key is an ItemIdentifiers item");
-  assert.ok(!names.includes("GOUT_TUBER"), "the Gout tuber is left out on purpose");
+  const table = Common.data.effects.woodsman.trapSeeds;
+  assert.ok(table.every(([key, weight]) => Number.isInteger(core.ItemIdentifiers[key]) && weight > 0), "[ItemIdentifiers key, weight] pairs");
+  const keys = table.map(([key]) => key);
+  assert.equal(new Set(keys).size, keys.length, "each seed once");
+  for (const key of ["GUAM_SEED", "TORSTOL_SEED", "HUASCA_SEED", "ACORN", "MAHOGANY_SEED", "APPLE_TREE_SEED", "CALQUAT_TREE_SEED", "DRAGONFRUIT_TREE_SEED"]) {
+    assert.ok(keys.includes(key), `${key}: seen in the counted streams`);
+  }
+  for (const key of ["GOUT_TUBER", "REDWOOD_TREE_SEED", "CELASTRUS_SEED", "SPIRIT_SEED", "HESPORI_SEED"]) assert.ok(!keys.includes(key), `${key}: left out`);
+  const ours = ["MAGIC_SEED", "TEAK_SEED", "PINEAPPLE_SEED", "PALM_TREE_SEED"];
+  for (const key of ours) assert.deepEqual(table.find(([seed]) => seed === key), [key, 1], `${key}: never seen, weight 1 (ours)`);
+  assert.equal(table.filter(([key]) => !ours.includes(key)).reduce((sum, [, weight]) => sum + weight, 0), 911, "the counted seeds' weights are the 911 counted");
+  const ids = keys.map((key) => core.ItemIdentifiers[key]);
   const seeds = (player) => ids.reduce((sum, id) => sum + banked(player, id), 0);
-  for (let harvest = 1; harvest <= 3; harvest++) {
-    emit("hunter:rewards", { player: who.relic, kind: "bird", rewards: [[I.RAW_BIRD_MEAT, 1]], xp: 34 });
-    assert.equal(seeds(who.relic), harvest, `${harvest} seeds after ${harvest} harvests`);
-  }
-  for (const player of others(who)) {
-    emit("hunter:rewards", { player, kind: "bird", rewards: [[I.RAW_BIRD_MEAT, 1]], xp: 34 });
-    assert.equal(seeds(player), 0, `${player.getUsername()} gets no seed`);
-  }
-  const seen = new Set();
+  const name = (key) => core.ItemDefinition.forId(core.ItemIdentifiers[key]).getName();
   const real = Math.random;
   try {
-    for (let pick = 0; pick < 20; pick++) {
-      Math.random = () => (pick + 0.5) / 20;
+    Math.random = () => 0;
+    const first = emit("hunter:rewards", { player: who.relic, kind: "box", rewards: [[I.RED_CHINCHOMPA_2, 1]], xp: 265, catches: 1 });
+    assert.deepEqual([first.rewards, first.xp, first.catches], [[], 530, 2], "the loot banked, double XP, two catches for the tasks");
+    assert.equal(banked(who.relic, core.ItemIdentifiers[keys[0]]), 1, "the table's first seed for the lowest roll");
+    assert.deepEqual(first.lines, [
+      `You find an extra ${name(keys[0])} while hunting!`,
+      `You bank the ${core.ItemDefinition.forId(I.RED_CHINCHOMPA_2).getName()} you would have gained, giving you a total of 2.`,
+    ], "the seed's line, then the banked catch's (Faux's chat), and no banked line for the seed");
+    assert.equal(who.relic.sent.typed.length, 0, "the trap sends them when the catch is collected, not at the roll");
+    Math.random = () => 0.999999;
+    const second = emit("hunter:rewards", { player: who.relic, kind: "box", rewards: [[I.RED_CHINCHOMPA_2, 1]], xp: 265 });
+    assert.equal(banked(who.relic, core.ItemIdentifiers[keys.at(-1)]), 1, "the last seed for the highest roll");
+    assert.equal(second.lines.at(-1).endsWith("total of 4."), true, "the bank's running total");
+    // A weight is its share: a key with twice the weight comes for twice the rolls.
+    const total = table.reduce((sum, [, weight]) => sum + weight, 0);
+    const counts = new Map();
+    const steps = 2000;
+    for (let i = 0; i < steps; i++) {
+      Math.random = () => (i + 0.5) / steps;
       const before = ids.map((id) => banked(who.relic, id));
       emit("hunter:rewards", { player: who.relic, kind: "bird", rewards: [[I.RAW_BIRD_MEAT, 1]], xp: 34 });
-      const gained = ids.filter((id, index) => banked(who.relic, id) > before[index]);
-      assert.equal(gained.length, 1);
-      seen.add(gained[0]);
+      const gained = ids.findIndex((id, index) => banked(who.relic, id) > before[index]);
+      counts.set(keys[gained], (counts.get(keys[gained]) ?? 0) + 1);
+    }
+    for (const [key, weight] of table) {
+      assert.ok(Math.abs((counts.get(key) ?? 0) - steps * weight / total) <= 1, `${key}: its weight's share of the rolls`);
     }
   } finally {
     Math.random = real;
   }
-  assert.equal(seen.size, 20, "each of the twenty seeds can come");
+  const harvested = seeds(who.relic);
+  emit("hunter:success", { player: who.relic, method: "butterfly", npcId: 0, xp: 34 });
+  assert.equal(seeds(who.relic), harvested + 1, "a moth caught finds a seed, banked");
+  emit("hunter:success", { player: who.relic, method: "box", npcId: 0, xp: 34 });
+  assert.equal(seeds(who.relic), harvested + 1, "a trap's catch finds its seed at the harvest, not twice");
+  toggle(who.relic, "league_relic_woodsman_toggle_bank");
+  const kept = emit("hunter:rewards", { player: who.relic, kind: "bird", rewards: [[I.RAW_BIRD_MEAT, 1]], xp: 34 });
+  assert.equal(kept.rewards.length, 2, "banking off: the doubled meat and the seed go with the trap's own delivery");
+  const carried = ids.reduce((sum, id) => sum + who.relic.getInventory().getAmount(id), 0);
+  emit("hunter:success", { player: who.relic, method: "butterfly", npcId: 0, xp: 34 });
+  assert.equal(ids.reduce((sum, id) => sum + who.relic.getInventory().getAmount(id), 0), carried + 1, "banking off: a moth's seed to the inventory");
+  for (const player of others(who)) {
+    const request = emit("hunter:rewards", { player, kind: "bird", rewards: [[I.RAW_BIRD_MEAT, 1]], xp: 34, catches: 1 });
+    emit("hunter:success", { player, method: "butterfly", npcId: 0, xp: 34 });
+    assert.equal(seeds(player), 0, `${player.getUsername()} gets no seed`);
+    assert.equal(request.catches, 1, "and a catch counts once");
+  }
 });
 
 test("Bank Heist, Grimoire, Reloaded and Nature's Fairy mushroom answer for Demonic Pacts' holders", () => {
@@ -687,16 +721,17 @@ test("Conniving Clues: the clue perks, no items at emote, Falo and Charlie steps
   assert.equal(contract.sent.messages.at(-1), "Read a Clue Scroll to allow the contract to find its location.", "the cache's line");
 });
 
-test("Nature's Accord: ten times the yield, noted, with its XP; crops never die and a seed is kept 20% of the time", () => {
+test("Nature's Accord: ten times the yield, noted, with its XP; crops never catch disease or die and a seed is kept 20% of the time", () => {
   const who = cases(NATURES_ACCORD);
   const pick = emit("farming:pick", { player: who.relic, itemId: I.POTATO, amount: 1, experience: 9, stored: 0 });
   assert.deepEqual([pick.itemId, pick.amount, pick.experience], [Common.noted(I.POTATO), 10, 90]);
   Math.random = () => 0.1;
-  const rules = emit("farming:plant-rules", { player: who.relic, seedId: I.POTATO_SEED, keepSeed: false, undying: false, message: null });
-  assert.deepEqual([rules.undying, rules.keepSeed], [true, true]);
+  const rules = emit("farming:plant-rules", { player: who.relic, seedId: I.POTATO_SEED, keepSeed: false, diseaseFree: false, undying: false, message: null });
+  assert.deepEqual([rules.diseaseFree, rules.undying, rules.keepSeed], [true, true, true]);
   for (const player of others(who)) {
     assert.equal(emit("farming:pick", { player, itemId: I.POTATO, amount: 1, experience: 9, stored: 0 }).amount, 1);
-    assert.equal(emit("farming:plant-rules", { player, seedId: I.POTATO_SEED, keepSeed: false, undying: false }).undying, false);
+    const theirs = emit("farming:plant-rules", { player, seedId: I.POTATO_SEED, keepSeed: false, diseaseFree: false, undying: false });
+    assert.deepEqual([theirs.diseaseFree, theirs.undying], [false, false]);
   }
 });
 
@@ -1934,12 +1969,9 @@ test("Evil Eye: Teleport's area submenu, carried or worn, lists its destinations
     assert.equal(menuOf(player), null, "the menu closes on a pick");
     const lastVarp = core.CacheDefinitions.getVarpId("league_default_teleport_last_destination");
     assert.equal(player.sent.configs.get(lastVarp), (target.x << 14) | target.y, "the tile, packed as live sends it");
-    core.TaskManager.process();
-    core.TaskManager.process();
-    assert.equal(player.getAnimation()?.getId(), core.CacheDefinitions.getSeqId("evil_eye_cast01"), "the eye's own cast (237/04057)");
+    assert.equal(player.getAnimation()?.getId(), core.CacheDefinitions.getSeqId("evil_eye_cast01"), "the eye's own cast, on the pick's own tick");
     const landed = ticksTo(player, target);
-    assert.ok(landed > 0, `landed on ${target.name}`);
-    assert.ok(landed <= 4, "the move four ticks after the cast");
+    assert.equal(landed, 4, `landed on ${target.name} four ticks after the pick`);
 
     relocate(player, new Location(3200, 3200, 0));
     assert.equal(click(player, I.EVIL_EYE, "Last-destination").handled, true);
@@ -1993,7 +2025,6 @@ test("Evil Eye: Mimic stays in Watson's small upstairs room, including Last-dest
     click(player, I.EVIL_EYE, "Teleport");
     pick(player, "Great Kourend");
     pick(player, "Mimic");
-    core.TaskManager.process(); // cast tick 0, before its recorded animation
     player.getMovementQueue().requestWalk(new Location(3201, 3200, 0));
     player.getMovementQueue().process();
     assert.deepEqual([player.getLocation().getX(), player.getLocation().getY()], [3200, 3200], "a walk cannot interrupt the committed item cast");
@@ -2062,21 +2093,14 @@ test("Evil Eye: the cast plays live's two synths on its own tick (rsprox.net 109
   withLeague({}, () => {
     click(player, I.EVIL_EYE, "Teleport", { subOp: EVIL_EYE_DATA.areas.indexOf(varlamore) });
     pick(player, target.name);
-    assert.deepEqual(player.sent.sounds, [], "nothing on the pick's own tick");
-    let castTick = -1;
-    for (let tick = 1; tick <= 3 && castTick < 0; tick++) {
-      core.TaskManager.process();
-      if (player.getAnimation()?.getId() === cast) castTick = tick;
-      else assert.deepEqual(player.sent.sounds, [], "no sound before the cast");
-    }
-    assert.ok(castTick > 0, "the eye's cast plays");
+    assert.equal(player.getAnimation()?.getId(), cast, "the eye's cast plays on the pick's own tick");
     assert.deepEqual(player.sent.sounds, [{ id: 11467, delay: 36 }, { id: 11466, delay: 76 }], "with the cast, as live sends them");
     assert.ok(ticksTo(player, target) > 0, `landed on ${target.name}`);
     assert.equal(player.sent.sounds.length, 2, "once a cast");
   });
 });
 
-test("recorded relic item teleports stop a queued walk and commit before their first animation", () => {
+test("recorded relic item teleports stop a queued walk and commit at the pick", () => {
   for (const [picks, itemId, data] of [[EVIL_EYE, I.EVIL_EYE, EVIL_EYE_DATA], [MAP_OF_ALACRITY, I.MAP_OF_ALACRITY, ALACRITY_DATA]]) {
     const player = character(`moving-${itemId}`, "league", picks);
     const region = data.areas.find((entry) => entry.name === "Varlamore") ?? data.areas[0];
@@ -2096,7 +2120,7 @@ test("recorded relic item teleports stop a queued walk and commit before their f
   }
 });
 
-test("committed relic item casts release movement on logout or death before their first animation", () => {
+test("committed relic item casts release movement on logout or death before they land", () => {
   for (const cancel of [(player) => player.setRegistered(false), (player) => player.setHitpoints(0)]) {
     const player = character("cancel-eye", "league", EVIL_EYE);
     const region = area(EVIL_EYE_DATA, "Varlamore");
@@ -2318,17 +2342,13 @@ test("Map of Alacrity: Read lists an area's shortcuts in the menu interface; no 
     const messages = player.sent.messages.length;
     pick(player, target.name);
     assert.equal(player.sent.messages.length, messages, `no refusal: ${player.sent.messages.slice(messages)}`);
-    core.TaskManager.process();
-    core.TaskManager.process();
     const hotfoot = core.CacheDefinitions.getSeqId("hotfoot_grace_teleport");
     assert.equal(player.getAnimation()?.getId(), hotfoot, "the map's own cast");
     assert.equal(player.getGraphic()?.getId(), core.CacheDefinitions.getSpotanimId("leagues_6_hotfoot"));
     const landed = ticksTo(player, target);
-    assert.ok(landed > 0 && landed <= 3, `landed on ${target.name} at Agility 1, as the seq ends (${landed})`);
+    assert.equal(landed, 2, `landed on ${target.name} at Agility 1, as the seq ends`);
     relocate(player, new Location(3200, 3200, 0));
     click(player, I.MAP_OF_ALACRITY, "Last-destination");
-    core.TaskManager.process();
-    core.TaskManager.process();
     assert.equal(player.getAnimation()?.getId(), hotfoot, "Last-destination: the same cast");
     assert.ok(ticksTo(player, target) > 0, "Last-destination");
 
@@ -3534,17 +3554,36 @@ test("Bank Heist (Demonic Pacts): Teleport lists the regions, a region its banks
     pick(player, "Aldarin");
     const aldarin = HEIST_DATA.destinations.find((bank) => bank.name === "Aldarin");
     assert.equal(player.sent.configs.get(core.CacheDefinitions.getVarpId("league_bank_heist_last_destination")), pack(aldarin), "the tile, as live packs it");
-    core.TaskManager.process();
-    core.TaskManager.process();
-    assert.equal(player.getAnimation()?.getId(), core.CacheDefinitions.getSeqId("bank_heist01"), "the relic's own animation");
+    assert.equal(player.getAnimation()?.getId(), core.CacheDefinitions.getSeqId("bank_heist01"), "the relic's own animation, on the pick's own tick");
     assert.deepEqual(mapAnims, [[core.CacheDefinitions.getSpotanimId("leagues_6_bank_heist"), from.getX(), from.getY()]], "the map_anim on the caster's tile");
     const landed = ticksTo(player, aldarin);
-    assert.ok(landed > 0 && landed <= 4, `the move four ticks after the cast (${landed})`);
+    assert.equal(landed, 4, "the move four ticks after the pick");
     relocate(player, new Location(3200, 3200, 0));
     assert.equal(click(player, I.BANKERS_BRIEFCASE, "Last-destination").handled, true);
     assert.ok(ticksTo(player, aldarin) > 0, "Last-destination goes back");
   });
   for (const other of [who.without, who.main]) assert.equal(click(other, I.BANKERS_BRIEFCASE, "Teleport").handled, false);
+});
+
+test("Bank Heist: no bank lands closed in or in the water; Tal Teklan and Chest-wreck take live's recorded tiles (rsprox.net 3340, 3282)", () => {
+  core.RegionManager.init();
+  const Teleports = require("../plugins/modes/leaguerelics/Teleports.LeagueRelics");
+  // The smallest real places are Chest-wreck's islet (10 tiles, with its rowboat) and Darkmeyer's bank (11,
+  // behind its door); Tal Teklan's bankers stand in 3.
+  const ROOM = 10;
+  for (const bank of HEIST_DATA.destinations) {
+    core.RegionManager.loadMapFiles(bank.x, bank.y);
+    const landed = Teleports.landing(new Location(bank.x, bank.y, bank.z ?? 0));
+    assert.ok(!core.RegionManager.blocked(landed, null), `${bank.name}: lands on open floor`);
+    assert.ok(bank.name === "Port Sarim" /* a jetty over water */ || !core.RegionManager.isWater(landed), `${bank.name}: ${landed.getX()},${landed.getY()} is in the water`);
+    assert.ok(Teleports.reach(landed, ROOM) >= ROOM, `${bank.name}: ${landed.getX()},${landed.getY()} is closed in`);
+  }
+  for (const [name, x, y] of [["Tal Teklan", 1242, 3121], ["Chest-wreck", 3766, 3899]]) {
+    const bank = HEIST_DATA.destinations.find((entry) => entry.name === name);
+    assert.deepEqual([bank.x, bank.y, bank.z], [x, y, 0], `${name}: live's tile`);
+    const tile = new Location(x, y, 0);
+    assert.ok(Teleports.landing(tile).equals(tile), `${name}: lands on its own tile`);
+  }
 });
 
 test("Bank Heist: Cam Torum's bank is on the city's plane (#7169)", () => {
@@ -3573,10 +3612,9 @@ test("Fairy mushroom: live's chat, then the real fairy ring dials (no staff aske
     pick(player, "Grand Exchange");
     assert.equal(player.getMovementQueue().size(), 0, "the mushroom stops the queued walk too");
     assert.equal(player.getMovementQueue().isMovementBlocked(), true);
-    core.TaskManager.process();
     assert.equal(player.getAnimation()?.getId(), core.CacheDefinitions.getSeqId("human_fairy_vanish"), "the mushroom's own cast (234/3275)");
     const landed = ticksTo(player, { x: ge.location.getX(), y: ge.location.getY(), z: ge.location.getZ() });
-    assert.ok(landed > 0 && landed <= 4, `at the tree, three ticks on (${landed})`);
+    assert.equal(landed, 3, "at the tree, three ticks after the pick");
 
     // Fairy rings: the real dials, with no staff or quest; Confirm keeps the relic's areas.
     relocate(player, new Location(3200, 3200, 0));

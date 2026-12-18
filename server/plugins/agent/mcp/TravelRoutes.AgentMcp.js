@@ -34,6 +34,7 @@ const DIAGONAL = [
 
 // Tiles searched per plan: bounds the cost of proving a goal unreachable.
 const MAX_EXPANSIONS = 600000;
+const UNDERGROUND_DY = 6400; // underground map squares sit this many tiles north of the ground above them
 // A door costs a few steps more than walking past it, so open ways are preferred.
 const DOOR_COST = 4;
 // The goal tile may itself be blocked (a rock, a counter): this close counts.
@@ -127,7 +128,12 @@ function planTravel({ from, to, getFlag, transportsAt, doorAt = () => null, usab
   const closed = new Set();
   const open = new Heap();
   const start = key(from.x, from.y, from.z);
-  const heuristic = (x, y) => Math.max(Math.abs(x - to.x), Math.abs(y - to.y));
+  // Chebyshev distance, or the distance with underground y folded onto the ground above it (dungeons sit UNDERGROUND_DY north of
+  // the ground, so a ladder's two ends share x and, folded, y), whichever is less: both are lower bounds where a ladder costs ticks,
+  // not 6400 tiles. Without the fold every step north from beside the Taverley Dungeon ladder looked like progress towards a goal
+  // under it, and the search spent its expansions north of the ladder and answered no-route.
+  const fold = (y) => (y >= UNDERGROUND_DY ? y - UNDERGROUND_DY : y);
+  const heuristic = (x, y) => Math.max(Math.abs(x - to.x), Math.min(Math.abs(y - to.y), Math.abs(fold(y) - fold(to.y))));
   g.set(start, 0);
   open.push(start, heuristic(from.x, from.y));
   let expansions = 0;
@@ -152,7 +158,8 @@ function planTravel({ from, to, getFlag, transportsAt, doorAt = () => null, usab
     closed.add(current);
     expansions += 1;
     const { x, y, z } = unkey(current);
-    if (z === to.z && heuristic(x, y) <= goalReach) {
+    // Arrival by the real distance: the folded estimate puts the ground above a dungeon next to it.
+    if (z === to.z && Math.max(Math.abs(x - to.x), Math.abs(y - to.y)) <= goalReach) {
       found = current;
       break;
     }

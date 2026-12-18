@@ -441,6 +441,7 @@ Loot (Wiki):
   - Blood: dual macuahuitl and Blood Moon helm, chestplate, tassets.
   - Blue: Blue Moon spear and helm, chestplate, tassets.
   - Eclipse: Eclipse atlatl and Eclipse Moon helm, chestplate, tassets.
+- The armour's wear, Check, breaking and repair are in [Moon equipment](moon-equipment.md).
 
 Eyatlalli (Wiki): a Moon armour piece used on her asks "Sacrifice your <item>?" and, on Yes, is a
 1/50 chance at any of the twelve pieces, the same one too, with no duplicate protection;

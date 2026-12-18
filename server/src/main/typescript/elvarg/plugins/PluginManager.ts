@@ -400,6 +400,7 @@ export class PluginManager {
   private static itemOnObjectFallbackHooks: PluginHook<PluginItemOnObjectEvent>[] = [];
   private static itemOnItemHooks: PluginHook<PluginItemOnItemEvent>[] = [];
   private static itemOnNpcHooks: PluginHook<PluginItemOnNpcEvent>[] = [];
+  private static itemOnNpcFallbackHooks: PluginHook<PluginItemOnNpcEvent>[] = [];
   private static itemOnPlayerHooks: PluginHook<PluginItemOnPlayerEvent>[] = [];
   private static itemOnGroundItemHooks: PluginHook<PluginItemOnGroundItemEvent>[] =
     [];
@@ -1981,6 +1982,9 @@ export class PluginManager {
 
   public static emitItemOnNpc(event: PluginItemOnNpcEvent): boolean {
     for (const hook of PluginManager.itemOnNpcHooks) {
+      PluginManager.executeHook(hook, event, "item_on_npc", "item_on_npc");
+    }
+    for (const hook of PluginManager.itemOnNpcFallbackHooks) {
       PluginManager.executeHook(hook, event, "item_on_npc", "item_on_npc");
     }
     return event.handled === true;
@@ -4290,7 +4294,8 @@ export class PluginManager {
         if (typeof handler !== "function") {
           return;
         }
-        PluginManager.itemOnNpcHooks.push({
+        const hooks = filter?.fallback ? PluginManager.itemOnNpcFallbackHooks : PluginManager.itemOnNpcHooks;
+        hooks.push({
           ...hookProfile(handler),
           handler: (event) => {
             if (!event || event.handled || !event.player || !event.target || !event.item) {

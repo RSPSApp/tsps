@@ -1181,7 +1181,9 @@
     "14407": {"name": "Emissary Archer", "projectile": 9, "launchGraphic": 18, "anims": {"attack": 426}},
     "14408": {"name": "Emissary Archer", "projectile": 9, "launchGraphic": 18, "anims": {"attack": 426}},
     "14665": {"name": "Guard", "projectile": 9, "launchGraphic": 18, "anims": {"attack": 426}},
-    "14666": {"name": "Guard", "projectile": 9, "launchGraphic": 18, "anims": {"attack": 426}}
+    "14666": {"name": "Guard", "projectile": 9, "launchGraphic": 18, "anims": {"attack": 426}},
+    "15742": {"name": "Maggot King", "anims": {"attack": -1, "block": -1, "death": 13936}, "deathTicks": 7, "sounds": {"hit": 11820}, "$comment": "Maggot King: no generic attack or block animation; death 13936 lasts 7 ticks before removal at one kill per 7-tick death animation (docs/maggot-king.md)"},
+    "15743": {"name": "Ur-maggot larvae", "anims": {"attack": -1, "block": -1, "death": 1272}, "sounds": {"hit": 603, "death": 602}, "$comment": "Ur-maggot larvae: leechdeath 1272, leech_hit 603 and leech_death 602 (docs/maggot-king.md)"}
   },
   "refs": {
     "$comment": "Additional NPC combat sequences inferred from cache-backed reference sequence names.",

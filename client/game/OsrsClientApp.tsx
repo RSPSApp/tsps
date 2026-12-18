@@ -356,7 +356,7 @@ function OsrsClientApp() {
             );
             clientToDispose = client;
             if (new URLSearchParams(window.location.search).get("cache") === "1") client.loginState.titleMusicDisabled = true;
-            const loginAppearanceReady = client.prepareLoginScreen();
+            void client.prepareLoginScreen();
 
             // Set OsrsClient immediately so GameContainer can render the login overlay
             setOsrsClient(client);
@@ -405,10 +405,6 @@ function OsrsClientApp() {
                 rendererCheckTimer = setTimeout(checkRenderer, 100);
             });
 
-            if (disposed) return;
-
-            // Keep default title art and flames offscreen until appearance resolves or times out.
-            await loginAppearanceReady;
             if (disposed) return;
 
             // ========== Initialize cache and finalize OsrsClient ==========

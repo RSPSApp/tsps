@@ -103,6 +103,13 @@ export class RenderDataWorkerPool {
         for (const worker of this.workers) void worker.init.then((w) => w.addCacheChunk(index, chunk));
     }
 
+    /** A shared dat2 chunk the main thread evicted (sparse mobile cache budget). */
+    dropCacheChunk(index: number): void {
+        for (const worker of this.workers) {
+            void worker.init.then((w) => (w as any).dropCacheChunk?.(index)).catch(() => {});
+        }
+    }
+
     setNpcInstances(instances: NpcInstance[]): Promise<void> {
         const copy = Array.isArray(instances) ? instances.slice() : [];
         return this.runAll((w) => w.setNpcInstances(copy));

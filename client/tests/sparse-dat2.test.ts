@@ -43,4 +43,30 @@ assert.equal(workerStore.isGroupPresent(0, 0), false, "presence alone is not eno
 workerDat2.addChunk(0, mainStore.dat2.chunks[0]!);
 assert.equal(workerStore.isGroupPresent(0, 0), true, "the arriving chunk makes the group readable");
 assert.deepEqual(Array.from(workerStore.read(0, 0)), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+// Eviction drops the least-recently-used chunks that the caller allows.
+{
+    const cache = new SparseDat2(CHUNK * 3, false);
+    const evicted: number[] = [];
+    cache.onEvict((index) => evicted.push(index));
+    for (let i = 0; i < 3; i++) cache.write(i * CHUNK, new Uint8Array([i + 1]));
+    cache.read(CHUNK, 1); // touch chunk 1, so chunks 0 and 2 are older
+    const blocked = cache.evictOldest(CHUNK, () => false);
+    assert.equal(blocked, 0, "a vetoed chunk is never evicted");
+    assert.equal(cache.allocatedBytes, CHUNK * 3);
+    const freed = cache.evictOldest(CHUNK, () => true);
+    assert.equal(freed, CHUNK * 2);
+    assert.deepEqual(evicted, [0, 2], "eviction announces the dropped chunk indexes");
+    assert.equal(cache.allocatedBytes, CHUNK);
+    assert.ok(cache.chunks[1], "the most recently read chunk survives");
+    assert.equal(cache.view(0, 1), undefined, "an evicted chunk reports a miss");
+    assert.equal(cache.chunks[0], undefined);
+    assert.equal(cache.chunks[2], undefined);
+    assert.equal(cache.view(0, 1), undefined, "an evicted region reports a miss");
+    // The newest chunk is kept even when it alone exceeds the budget, so the active working set
+    // cannot be evicted out from under a reader; older chunks still go.
+    const single = new SparseDat2(CHUNK, false);
+    single.write(0, new Uint8Array([1]));
+    assert.equal(single.evictOldest(0, () => true), 0);
+    assert.equal(single.allocatedBytes, CHUNK);
+}
 console.log("sparse dat2 ok");

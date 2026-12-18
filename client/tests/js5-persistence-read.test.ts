@@ -2,8 +2,11 @@ import assert from "node:assert/strict";
 
 import { openCache } from "../rs/cache/CacheFiles";
 import { Js5Persistence } from "../rs/cache/js5/Js5Persistence";
+import { Js5RangeClient } from "../rs/cache/js5/Js5RangeClient";
+import { PresenceBitset } from "../rs/cache/js5/PresenceBitset";
 import { Sector } from "../rs/cache/store/Sector";
 import { SparseDat2 } from "../rs/cache/store/SparseDat2";
+import { SparseMemoryStore } from "../rs/cache/store/SparseMemoryStore";
 
 // A CacheStorage shared by every Js5Persistence, like the browser's across sessions.
 const entries = new Map<string, { body: ArrayBuffer; headers: [string, string][] }>();
@@ -26,6 +29,52 @@ const cache = {
     },
 };
 (globalThis as any).caches = { open: async () => cache };
+
+async function evictedChunkRestoresWithoutNetwork(): Promise<void> {
+    const originalFetch = globalThis.fetch;
+    let requests = 0;
+    const totalSize = SparseDat2.CHUNK_BYTES * 2;
+    const index = new ArrayBuffer(12);
+    const idx = new DataView(index);
+    for (const [archiveId, sector] of [[0, 1], [1, SparseDat2.CHUNK_SECTORS + 1]] as const) {
+        idx.setUint8(archiveId * 6 + 2, 10);
+        idx.setUint8(archiveId * 6 + 3, (sector >> 16) & 255);
+        idx.setUint8(archiveId * 6 + 4, (sector >> 8) & 255);
+        idx.setUint8(archiveId * 6 + 5, sector & 255);
+    }
+    const dat2 = new SparseDat2(totalSize, false);
+    const presence = PresenceBitset.forSectorCount(Math.ceil(totalSize / Sector.SIZE), false);
+    const store = new SparseMemoryStore(dat2, [index], presence);
+    const persistence = new Js5Persistence("restore-evict", "/caches/restore-evict", dat2, presence);
+    persistence.setMemoryBudget(SparseDat2.CHUNK_BYTES);
+    const client = new Js5RangeClient("https://example.test/cache", store);
+    client.readStored = (start, length) => persistence.read(start, length);
+    client.onFetched((offset, bytes) => persistence.queue(offset, bytes.byteLength));
+    globalThis.fetch = async (_url, options) => {
+        requests++;
+        const range = (options!.headers as Record<string, string>).Range;
+        const [, start, end] = /bytes=(\d+)-(\d+)/.exec(range)!;
+        return new Response(new Uint8Array(Number(end) - Number(start) + 1), {
+            status: 206,
+            headers: { "Content-Range": `bytes ${start}-${end}/${totalSize}` },
+        });
+    };
+    try {
+        await Promise.all([client.requestGroup(0, 0), client.requestGroup(0, 1)]);
+        assert.equal(requests, 2, "the two groups' blocks are fetched once");
+        await persistence.flush();
+        persistence.evictNow();
+        assert.equal(dat2.allocatedBytes, SparseDat2.CHUNK_BYTES, "the budget keeps one chunk resident");
+        const evictedGroup = store.isGroupPresent(0, 0) ? 1 : 0;
+        assert.equal(store.isGroupPresent(0, evictedGroup), false, "the evicted group reports a miss");
+        requests = 0;
+        await client.requestGroup(0, evictedGroup);
+        assert.equal(requests, 0, "the evicted group is restored from CacheStorage, not the network");
+        assert.equal(store.isGroupPresent(0, evictedGroup), true);
+    } finally {
+        globalThis.fetch = originalFetch;
+    }
+}
 
 async function idbFallbackKeepsRangeBodiesLazy(): Promise<void> {
     const globals = globalThis as any;
@@ -177,6 +226,49 @@ async function idbFallbackKeepsRangeBodiesLazy(): Promise<void> {
     assert.equal(await later.read(Sector.SIZE * 25, Sector.SIZE * 10), undefined, "a truncated stored part is never returned as a complete batch");
     entries.delete("/caches/dat2/range/?s=30&n=10");
     assert.equal(await later.read(Sector.SIZE * 25, Sector.SIZE * 10), undefined, "an evicted part falls back to the network");
+
+    // A mobile memory budget drops least-recently-used chunks once every sector that actually
+    // holds data is persisted (absent sectors do not block eviction), and reports the bytes
+    // remaining resident.
+    const chunkDat2 = new SparseDat2(SparseDat2.CHUNK_BYTES * 2, false);
+    const presence = PresenceBitset.forSectorCount(
+        Math.ceil(chunkDat2.byteLength / Sector.SIZE),
+        false,
+    );
+    const chunkBytes = new Uint8Array(Sector.SIZE).fill(9);
+    chunkDat2.write(0, chunkBytes);
+    presence.markSectors(0, 1);
+    presence.markSectors(SparseDat2.CHUNK_SECTORS, 1);
+    chunkDat2.write(SparseDat2.CHUNK_BYTES, chunkBytes);
+    // Reading keeps chunk 0 newer than chunk 1, so chunk 1 is the one evicted.
+    chunkDat2.read(SparseDat2.CHUNK_BYTES, 1);
+    chunkDat2.read(0, 1);
+    const budgeted = new Js5Persistence("budget", "/caches/budget", chunkDat2, presence);
+    const evictions: number[] = [];
+    budgeted.setEvictListener((freed, _total, resident) => {
+        evictions.push(freed);
+        assert.ok(resident <= SparseDat2.CHUNK_BYTES);
+    });
+    budgeted.queue(0, Sector.SIZE);
+    budgeted.queue(SparseDat2.CHUNK_BYTES, Sector.SIZE);
+    budgeted.setMemoryBudget(SparseDat2.CHUNK_BYTES);
+    await budgeted.flush();
+    assert.equal(chunkDat2.allocatedBytes, SparseDat2.CHUNK_BYTES, "resident sparse cache fits the budget");
+    assert.equal(chunkDat2.chunks[0] !== undefined, true, "the newer chunk stays resident");
+    assert.equal(chunkDat2.chunks[1], undefined, "the older persisted chunk was evicted");
+    assert.ok(evictions.length >= 1, "eviction callback fires");
+    assert.equal(budgeted.getMemoryStats().budgetBytes, SparseDat2.CHUNK_BYTES);
+    assert.equal(budgeted.getMemoryStats().evictedBytes, SparseDat2.CHUNK_BYTES);
+    assert.equal(presence.hasSectors(0, 1), true, "the resident chunk stays present");
+    assert.equal(
+        presence.hasSectors(SparseDat2.CHUNK_SECTORS, 1),
+        false,
+        "eviction clears the evicted chunk's presence bits",
+    );
+    // The evicted chunk is still readable from CacheStorage without a network request.
+    const restored = await budgeted.read(SparseDat2.CHUNK_BYTES, Sector.SIZE);
+    assert.deepEqual(restored, chunkBytes, "persisted bytes remain readable after eviction");
+    await evictedChunkRestoresWithoutNetwork();
 
     (globalThis as any).caches = { open: async () => { throw new Error("storage denied"); } };
     const unavailable = new Js5Persistence("test", "/caches/dat2", dat2);

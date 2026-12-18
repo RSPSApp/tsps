@@ -6,6 +6,7 @@ import {
     isIos,
 } from "../../common/utils/DeviceUtil";
 import { PerformanceConfig, PerformanceMode } from "./PerformanceConfig";
+import { resolveMobileCacheBudgetBytes } from "./MobileCacheBudget";
 
 export type PerformanceTier = "low" | "medium" | "high";
 export type PerformancePreset = "auto-mobile" | "low" | "medium" | "high";
@@ -537,14 +538,18 @@ export interface WorkerPerformancePolicy {
     mapSquareCacheLimit: number;
     sceneChunkMaxSquares: number;
     sceneChunkMaxBytes: number;
+    /** Handheld-only sparse-cache memory cap; undefined keeps the desktop unlimited cache. */
+    mobileCacheBudgetBytes?: number;
 }
 
 export function getWorkerPerformancePolicy(): WorkerPerformancePolicy {
     const policy = getPerformancePolicy();
+    const mobileCacheBudgetBytes = resolveMobileCacheBudgetBytes();
     return {
         mapSquareCacheLimit: policy.mapSquareCacheLimit,
         sceneChunkMaxSquares: policy.sceneChunkMaxSquares,
         sceneChunkMaxBytes: policy.sceneChunkMaxBytes,
+        ...(mobileCacheBudgetBytes !== undefined ? { mobileCacheBudgetBytes } : {}),
     };
 }
 

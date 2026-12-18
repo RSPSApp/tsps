@@ -35,6 +35,21 @@ export class PresenceBitset {
         }
     }
 
+    clearSectors(startSector: number, count: number): void {
+        for (let s = startSector; s < startSector + count; s++) {
+            const idx = s >> 3;
+            if (idx < 0 || idx >= this.bits.length) {
+                continue;
+            }
+            const mask = (1 << (s & 7)) & 0xff;
+            if (this.shared) {
+                Atomics.and(this.bits, idx, (~mask) & 0xff);
+            } else {
+                this.bits[idx] &= ~mask;
+            }
+        }
+    }
+
     hasSectors(startSector: number, count: number): boolean {
         const end = startSector + count;
         let s = startSector;

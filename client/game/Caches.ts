@@ -1,4 +1,5 @@
 import { isIos, isSafari } from "../common/utils/DeviceUtil";
+import { resolveMobileCacheBudgetBytes } from "./performance/MobileCacheBudget";
 import { getPerformancePolicy } from "./performance/PerformancePolicy";
 import { getCacheBaseUrl, getCacheListUrl } from "../config/clientEnv";
 import { CacheFiles, ProgressListener } from "../rs/cache/CacheFiles";
@@ -594,7 +595,11 @@ async function loadCacheFilesSparse(
     }
     const cacheFiles = new CacheFiles(files);
     const store = SparseMemoryStore.fromSparseFiles(cacheFiles, presence, dat2);
-    const persistence = new Js5Persistence(info.name, dat2Path, dat2);
+    const persistence = new Js5Persistence(info.name, dat2Path, dat2, presence);
+    const mobileCacheBudgetBytes = resolveMobileCacheBudgetBytes();
+    if (mobileCacheBudgetBytes !== undefined) {
+        persistence.setMemoryBudget(mobileCacheBudgetBytes);
+    }
 
     // Persisted ranges only apply to the exact dat2 they were fetched from; a
     // repacked/updated file relocates groups, so stale ranges must be dropped.
@@ -673,6 +678,12 @@ async function loadCacheFilesSparse(
                 : Math.floor(delivered / Sector.SIZE);
         presence.markSectors(run.start, deliveredSectors);
         persistence.queue(startByte, deliveredSectors * Sector.SIZE);
+        if (mobileCacheBudgetBytes !== undefined && dat2.allocatedBytes > mobileCacheBudgetBytes) {
+            // Persist and evict before fetching the next eager region so a small experiment cap
+            // can apply during startup too (including ranges read back from storage).
+            await persistence.flush();
+            persistence.evictNow();
+        }
         if (delivered < endByte - startByte) {
             throw new Error(
                 `Truncated range response for ${dat2Path}: got ${delivered} of ${endByte - startByte} bytes`,

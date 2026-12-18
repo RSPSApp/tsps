@@ -623,6 +623,7 @@ export class OsrsClient {
     private js5Coordinator?: BroadcastChannel;
     private js5SweepTimer?: ReturnType<typeof setInterval>;
     private unsubscribeDat2Chunks?: () => void;
+    private unsubscribeDat2Evicts?: () => void;
     loaderFactory!: CacheLoaderFactory;
     widgetManager!: WidgetManager;
     widgetSessionManager!: WidgetSessionManager;
@@ -7369,9 +7370,10 @@ export class OsrsClient {
                 const persistence = getSparsePersistence(cache);
                 if (persistence) {
                     js5.readStored = (start, length) => persistence.read(start, length);
-                    js5.onFetched((byteOffset, bytes) =>
-                        persistence.queue(byteOffset, bytes.byteLength),
-                    );
+                    js5.onFetched((byteOffset, bytes) => {
+                        persistence.queue(byteOffset, bytes.byteLength);
+                        persistence.scheduleEviction();
+                    });
                     // Worker fetches land in the shared buffer without
                     // notifying us; sweep to persist them too.
                     this.js5SweepTimer = setInterval(() => persistence.sweep(presence), 5000);
@@ -7390,6 +7392,10 @@ export class OsrsClient {
         this.unsubscribeDat2Chunks?.();
         this.unsubscribeDat2Chunks = cache.sparse?.dat2.onChunk((index, chunk) =>
             this.workerPool.addCacheChunk(index, chunk));
+        this.unsubscribeDat2Evicts?.();
+        this.unsubscribeDat2Evicts = cache.sparse?.dat2.onEvict((index) => {
+            if (cache.sparse?.dat2.shared) this.workerPool.dropCacheChunk(index);
+        });
 
         // Initialize worker pool early - it needs cache files but not indices
         const paletteGamma = gammaFromScreenBrightness(loadScreenBrightness());
@@ -9682,6 +9688,10 @@ export class OsrsClient {
             }
         }
         this.js5 = undefined;
+        this.unsubscribeDat2Chunks?.();
+        this.unsubscribeDat2Chunks = undefined;
+        this.unsubscribeDat2Evicts?.();
+        this.unsubscribeDat2Evicts = undefined;
 
         // Reset world state first (full reset on dispose)
         this.resetWorld(true);

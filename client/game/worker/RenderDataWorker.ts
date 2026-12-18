@@ -190,6 +190,7 @@ async function initWorker(cache: LoadedCache, npcInstances: NpcInstance[]): Prom
     );
 
     let js5: Pick<Js5RangeClient, "store" | "requestGroup" | "settled"> | undefined;
+    activeSparsePersistence = undefined;
     if (cache.sparse) {
         const store = cacheSystem.getStore();
         if (store instanceof SparseMemoryStore) {
@@ -200,9 +201,19 @@ async function initWorker(cache: LoadedCache, npcInstances: NpcInstance[]): Prom
                 js5 = sparseCoordinator = new WorkerJs5Coordinator(store, cache.sparse.fetchChannel);
             } else {
                 const ranges = new Js5RangeClient(cache.sparse.dat2Url, store);
-                const persistence = new Js5Persistence(cache.info.name, cache.sparse.dat2Url, store.dat2);
+                const persistence = new Js5Persistence(
+                    cache.info.name,
+                    cache.sparse.dat2Url,
+                    store.dat2,
+                    presence,
+                );
+                activeSparsePersistence = persistence;
+                persistence.setMemoryBudget(mobileCacheBudgetBytes);
                 ranges.readStored = (start, length) => persistence.read(start, length);
-                ranges.onFetched((offset, bytes) => persistence.queue(offset, bytes.byteLength));
+                ranges.onFetched((offset, bytes) => {
+                    persistence.queue(offset, bytes.byteLength);
+                    persistence.scheduleEviction();
+                });
                 js5 = ranges;
             }
         }
@@ -338,20 +349,25 @@ function clearCache(workerState: WorkerState): void {
 /** This worker's view of a sparse cache's dat2 and its fetch coordinator. */
 let sparseDat2: SparseDat2 | undefined;
 let sparseCoordinator: WorkerJs5Coordinator | undefined;
+let activeSparsePersistence: Js5Persistence | undefined;
 /** Chunks that arrived before the cache itself. */
 const earlyDat2Chunks = new Map<number, ArrayBuffer>();
 
 const mapBuilds = new Map<number, AbortController>();
 const inputUpdates = new WorkerInputUpdates();
+let mobileCacheBudgetBytes: number | undefined;
 
 const worker = {
     setPerformancePolicy(policy: {
         mapSquareCacheLimit: number;
         sceneChunkMaxSquares: number;
         sceneChunkMaxBytes: number;
+        mobileCacheBudgetBytes?: number;
     }): void {
         setMapSquareCacheLimit(policy.mapSquareCacheLimit);
         setSceneChunkCacheLimits(policy.sceneChunkMaxSquares, policy.sceneChunkMaxBytes);
+        mobileCacheBudgetBytes = policy.mobileCacheBudgetBytes;
+        activeSparsePersistence?.setMemoryBudget(mobileCacheBudgetBytes);
     },
     /** This worker's palette: minimap and world map tiles are drawn from it. */
     setPaletteBrightness(gamma: number): void {
@@ -366,6 +382,13 @@ const worker = {
         sparseDat2.addChunk(index, chunk);
         // A request may have been answered before the chunk holding its data arrived.
         sparseCoordinator?.recheck();
+    },
+    dropCacheChunk(index: number): void {
+        if (!sparseDat2) {
+            earlyDat2Chunks.delete(index);
+            return;
+        }
+        sparseDat2.dropChunk(index);
     },
     async setCustomContent(payload: Parameters<typeof loadFromPayload>[0]): Promise<void> {
         const statePromise = workerStatePromise;

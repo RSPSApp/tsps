@@ -35,39 +35,12 @@ function completionProjection(player) {
   return result;
 }
 
-// Exact public quiz data from GUIDE_QUIZZES in the server quest. Random question
-// selection and shuffled answer positions stay in the game; only visible text
-// is matched here. The source-parity regression covers every question.
-const GUIDE_ANSWERS = new Map([
-  ['A vision shows a ghostly woman in white. Who is she?', 'Velorina'],
-  ['A vision shows an elf with long blond hair. Who is he?', 'Islwyn'],
-  ['A vision shows a man wearing a crown in East Ardougne. Who is he?', 'King Lathas'],
-  ['A vision shows a man in a blue shirt with a book. Who is he?', 'Reldo'],
-  ['A vision shows a woman in a pink top. Who is she?', 'Gertrude'],
-  ['A vision shows a witch in a pointed hat. Who is she?', 'Hetty'],
-  ['A vision shows a pirate in a bandana. Who is he?', 'Pirate Pete'],
-  ['A vision shows a man in ordinary clothes from a nearby farm. Who is he?', 'Unferth'],
-  ['A vision shows a desert merchant with a white beard. Who is he?', 'Ali Morrisane'],
-  ['A vision shows a man in a brown vest. Who is he?', 'Professor Gronigen'],
-  ['What is the combat level of the goblins near Lumbridge?', '2'],
-  ['What defence level is required to wear a Mystic hat?', '20'],
-  ['What ingredients are used in a cake?', 'Flour, egg and milk'],
-  ['How many coins does the Al Kharid gate guard charge?', '10'],
-  ['Which castle does not lie between Morytania and Asgarnia?', 'Keep Le Faye'],
-  ['A gold ring is to 5 as a holy symbol is to...', '16'],
-  ['A glass vial is to 33 as a glass orb is to...', '46'],
-  ['Which guild is closest to the Fishing Platform?', "Legends' Guild"],
-  ['What is the bar west of Pollnivneach called?', 'Bandit Camp'],
-  ['Which direction does the River Salve run?', 'North to south'],
-  ['Where can you hear howling one way and buzzing the other?', 'Catherby'],
-  ['What do you need to make glass?', 'Sand, a bucket, soda ash and a glassblowing pipe'],
-  ['Which tower is closest to the Crafting Guild?', "Dark Wizards' Tower"],
-  ["Which item began with the letter 'M'?", 'Mind talisman'],
-  ['Which of the following items was NOT shown to you?', 'Trout'],
-  ['How many weapons were you shown?', 'Three'],
-  ['Which items were among those you were shown?', 'Guthix prayer book, magic logs and pike'],
-  ['How many types of runes were there?', 'Two'],
-]);
+// Traiborn's milk and flour questions, from the server's own quiz data. Random question selection
+// stays in the game; only visible text is matched here. The egg quiz asks every person with the
+// same "Name that person!", so it has no text answer.
+const { QUESTIONS: GUIDE_QUESTIONS, SETS: GUIDE_SETS } = require('../quests/LumbridgeGuide.RecipeForDisaster');
+const GUIDE_ANSWERS = new Map([...GUIDE_QUESTIONS, ...GUIDE_SETS]
+  .map(({ text, options, answer }) => [text, options[answer]]));
 
 function visibleQuiz(widgets) {
   const pending = Array.isArray(widgets) ? [...widgets] : [];
@@ -146,7 +119,8 @@ function createRfdRenderer({core, getQuests}) {
       const cook = () => npc([N.COOK, N.COOK_2, N.COOK_3, N.COOK_4, N.COOK_5, N.COOK_6, N.COOK_7, N.COOK_8], 3209, 3215);
       const council = (ids, tx, ty) => at(1855, 1870, 5338, 5358)
         ? npc(ids, tx, ty) : object([12349, 12350], 3213, 3221);
-      const aris = () => council([N.ARIS_2, N.ARIS_3], 1866, 5351);
+      // 4847: the frozen-room Aris, a multinpc showing 11890 (Recipe for Disaster's FROZEN_ARIS).
+      const aris = () => council([4847, N.ARIS_2, N.ARIS_3], 1866, 5351);
       const requirements = [];
       const need = (name, met, ids, quantity) => {
         const r = {name, met: Boolean(met)};
@@ -323,13 +297,13 @@ function createRfdRenderer({core, getQuests}) {
           if(Number.isInteger(quiz.id))result.activeStep.widgets.push({id:quiz.id,label:quiz.question});
           return result;
         }
-        if (has(I.RAW_GUIDE_CAKE)) return step('guide-bake','Use the raw Cake of Guidance on a cooking range.',[item(I.RAW_GUIDE_CAKE),object(cookedRanges())]);
+        if (has(I.RAW_GUIDE_CAKE)) return step('guide-bake','Cook the raw Cake of Guidance on the range in the Lumbridge Castle kitchen.',[item(I.RAW_GUIDE_CAKE),object([O.COOKING_RANGE])]);
         const ingredients = [[I.EGG,I.ENCHANTED_EGG,'egg'],[I.BUCKET_OF_MILK,I.ENCHANTED_MILK,'milk'],[I.POT_OF_FLOUR,I.ENCHANTED_FLOUR,'flour']];
         number('guide-state'); // Saved enchantment history is not proof of possession.
-        if (ingredients.every(([,id])=>has(id)) && has(I.CAKE_TIN)) return step('guide-mix','Use the enchanted ingredients together while carrying a cake tin to make the raw Cake of Guidance.',ingredients.map(([,id])=>item(id)).concat(item(I.CAKE_TIN)));
+        if (ingredients.every(([,id])=>has(id)) && has(I.CAKE_TIN)) return step('guide-mix','Use an enchanted ingredient on a cake tin to make the raw Cake of Guidance.',ingredients.map(([,id])=>item(id)).concat(item(I.CAKE_TIN)));
         for(const[plain,enchanted,name]of ingredients)need('Enchanted '+name,has(enchanted),[enchanted]);
         ingredient('Cake tin',I.CAKE_TIN);
-        return step('guide-enchant','Bring an egg, a bucket of milk and flour to Wizard Traiborn upstairs in the Wizards\' Tower. Speak to him and answer three questions for each missing enchantment. Lost enchanted ingredients must be replaced. Carry a cake tin to combine all three.',[npc([N.WIZARD_TRAIBORN,N.WIZARD_TRAIBORN_2]),...ingredients.filter(([,id])=>!has(id)).map(([id])=>item(id))]);
+        return step('guide-enchant','Bring an egg, a bucket of milk and a pot of flour to Wizard Traiborn upstairs in the Wizards\' Tower. Speak to him and pass his quiz for each one; he keeps them until all three are enchanted. He replaces lost enchanted ingredients. Carry a cake tin to combine them.',[npc([N.WIZARD_TRAIBORN,N.WIZARD_TRAIBORN_2]),...ingredients.filter(([,id])=>!has(id)).map(([id])=>item(id))]);
       }
 
       if (part === 'EVIL_DAVE') {
@@ -346,11 +320,11 @@ function createRfdRenderer({core, getQuests}) {
 
       if (part === 'SKRACH_UGLOGWEE') {
         const state=number('skrach-state');
-        const rantz=()=>npc([N.RANTZ,N.RANTZ_2,N.RANTZ_3,N.RANTZ_4,N.RANTZ_5,1470]);
+        const rantz=()=>npc([N.RANTZ,N.RANTZ_2,N.RANTZ_3,N.RANTZ_4,N.RANTZ_5,1470,6259]);
         if(!(state&1))return step('skrach-rantz','Talk to Rantz in the Feldip Hills about helping Skrach and continue until he explains the boat and jubbly hunt.',[rantz()]);
         if(has(I.SKEWERED_CHOMPY))return step('skrach-cook-chompy','Cook the skewered chompy on a fire on the Karamja beach to signal the ogre boat. Keep the cooked chompy for the return trip.',[item(I.SKEWERED_CHOMPY),object([O.FIRE,O.FIRE_2,O.FIRE_3])]);
-        if(!(state&2))return step('skrach-tree','Use an axe on the large tree at 2652,2960 to trim the log roots.',[object(10819,2652,2960)]);
-        if(!(state&4))return step('skrach-hollow','Use an axe on the tree/log at 2652,2960 again to hollow out the boat, then speak to Rantz.',[object(10819,2652,2960),rantz()]);
+        if(!(state&2))return step('skrach-tree','Use an axe on the tree Rantz kicked over at 2653,2963 to trim its roots.',[object(12549,2653,2963)]);
+        if(!(state&4))return step('skrach-hollow','Use an axe on the tree at 2653,2963 again to hollow out the boat, then speak to Rantz.',[object(12549,2653,2963),rantz()]);
         if(!(state&8)){
           if(state&16)return step('skrach-return','Board the ogre boat from Karamja after cooking the chompy. Bring a cooked chompy; continue the return dialogue, then speak to Rantz.',[npc([4858,6261]),item(I.COOKED_CHOMPY)]);
           return step('skrach-chompy','Talk to Rantz after hollowing the boat. Travel to Karamja, use an iron spit on a raw chompy and cook it on a beach fire to signal the return boat.',[rantz(),npc([4858,4859,6260,6261]),item(I.RAW_CHOMPY),item(I.IRON_SPIT)]);
@@ -361,7 +335,7 @@ function createRfdRenderer({core, getQuests}) {
         const bird=(request.snapshot?.npcs||[]).find(n=>[N.JUBBLY_BIRD,N.JUBBLY_BIRD_2,N.JUBBLY_BIRD_3].includes(n.id)&&n.plane===plane);
         if(bird){need('Ogre bow or comp ogre bow equipped',equipped(core.Equipment.WEAPON_SLOT,[I.OGRE_BOW,I.COMP_OGRE_BOW]),[I.OGRE_BOW,I.COMP_OGRE_BOW]);need('Ogre arrows equipped',equipped(core.Equipment.AMMUNITION_SLOT,[I.OGRE_ARROW]),[I.OGRE_ARROW]);return step('skrach-hunt','Kill the attracted Jubbly bird using an ogre bow and ogre arrows. Collect its raw meat.',[npc([N.JUBBLY_BIRD,N.JUBBLY_BIRD_2,N.JUBBLY_BIRD_3],bird.x,bird.y,bird.plane)]);}
         if(has(I.BALLOON_TOAD))return step('skrach-drop','Drop the balloon toad near Rantz\'s cave or the Feldip chompy grounds (2510–2670,2890–3050). Kill the attracted Jubbly bird and collect its raw meat.',[item(I.BALLOON_TOAD),npc(N.JUBBLY_BIRD),tile(2632,2985)]);
-        if(has(I.BLOATED_TOAD)){ingredient('Rock',I.ROCK);ingredient('Ball of wool',I.BALL_OF_WOOL);return step('skrach-balloon','Use filled ogre bellows on the bloated toad while carrying a rock and a ball of wool to make a balloon toad.',[item(I.BLOATED_TOAD),item(I.OGRE_BELLOWS_3_),item(I.ROCK),item(I.BALL_OF_WOOL)]);}
+        if(has(I.BLOATED_TOAD)){ingredient('Rock',I.ROCK_3);ingredient('Ball of wool',I.BALL_OF_WOOL);return step('skrach-balloon','Use filled ogre bellows on the bloated toad while carrying a rock and a ball of wool to make a balloon toad.',[item(I.BLOATED_TOAD),item(I.OGRE_BELLOWS_3_),item(I.ROCK_3),item(I.BALL_OF_WOOL)]);}
         if(any([I.OGRE_BELLOWS_3_,I.OGRE_BELLOWS_2_,I.OGRE_BELLOWS_1_]))return step('skrach-toad','Use filled ogre bellows on a swamp toad to obtain a bloated toad. Bring a rock and ball of wool for the balloon.',[npc(N.SWAMP_TOAD),item(I.OGRE_BELLOWS_3_)]);
         return step('skrach-bellows','Fill ogre bellows at swamp bubbles, then use them on a swamp toad. Bring a rock and ball of wool for the balloon toad.',[object([O.SWAMP_BUBBLES,O.SWAMP_BUBBLES_2,O.SWAMP_BUBBLES_3,O.SWAMP_BUBBLES_4]),item(I.OGRE_BELLOWS)]);
       }

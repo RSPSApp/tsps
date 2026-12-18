@@ -19,6 +19,9 @@ const CLUE_AREAS = require("./data/league-clue-areas.json");
 /** Map squares ((x << 8) | y) only Sailing reaches: no league has Sailing, so no league player gets a step there. */
 const SAILING_SQUARES = new Set(CLUE_AREAS.sailing.squares.map(([x, y]) => (x << 8) | y));
 
+/** Step key -> its own league rule (stepRuleMet). */
+const STEP_RULES = CLUE_AREAS.steps;
+
 function init(pluginApi) {
   api = pluginApi;
 }
@@ -62,8 +65,27 @@ function open(player, location, unlocked) {
  * NPCs are spawned only by their content.
  */
 function stepOpen(player, step, unlocked = unlockedAreas(player)) {
+  if (!stepRuleMet(player, step)) return false;
   if (step?.sites?.length) return step.sites.some(site => open(player, site, unlocked));
   return open(player, step?.location, unlocked);
+}
+
+/**
+ * A step's own league rule (league-clue-areas.json `steps`), on top of where it is: live gates some steps by
+ * the areas their items or route need, step by step ("Equip Iban's Staff will now only appear if you have
+ * Tirannwn, Kandarin and Morytania areas unlocked"). `never` refuses it, `all` needs every area key, `any` one
+ * of them. The same whatever relics the player chose.
+ */
+function stepRuleMet(player, step) {
+  const rule = STEP_RULES[step?.key];
+  if (!rule || !player || !api?.emitCustomEvent) return true;
+  const league = leagueOf(player);
+  if (league == null || !rule.leagues.includes(league)) return true;
+  if (rule.never) return false;
+  const query = { player };
+  api.emitCustomEvent("league:areas", query);
+  const keys = query.unlockedKeys ?? [];
+  return (rule.all ?? []).every(key => keys.includes(key)) && (!rule.any || rule.any.some(key => keys.includes(key)));
 }
 
 /**
@@ -82,4 +104,4 @@ function anyOpen(player, steps) {
   return steps.some(step => stepOpen(player, step, unlocked));
 }
 
-module.exports = { init, unlockedAreas, open, stepOpen, openSteps, anyOpen };
+module.exports = { init, unlockedAreas, open, stepOpen, stepRuleMet, openSteps, anyOpen };

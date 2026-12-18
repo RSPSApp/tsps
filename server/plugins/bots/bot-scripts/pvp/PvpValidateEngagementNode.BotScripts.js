@@ -2,7 +2,40 @@
 
 const PvpEffects = require("./PvpEffects.BotScripts");
 
-const { server } = require("./Game.BotScripts");
+const { server, data } = require("./Game.BotScripts");
+const { BOW_INTERFACES, CROSSBOW_INTERFACES, getAmmoId, getPvpCombatSnapshot } = require("./PvpCombatRuntimeCache.BotScripts");
+
+function attackableMonster(player, npc) {
+  const S = server();
+  return npc && !S.read.isPlayer(npc) && S.read.healthRatio(npc) > 0 && PvpEffects.npcOffersAttack(player, npc);
+}
+
+function fightMonster(player, npc, state, nowMs) {
+  const S = server();
+  if (!attackableMonster(player, npc)) return;
+  const foe = state.pvp.targetPlayer;
+  if (foe && S.read.target(player) === foe && S.read.online(foe) && S.read.healthRatio(foe) > 0) return;
+
+  // An empty bow can still face its target. Reload or switch before clicking Attack again.
+  const weapon = S.read.weaponInterface(player);
+  if (getAmmoId(player) <= 0 && (BOW_INTERFACES.has(weapon) || CROSSBOW_INTERFACES.has(weapon))) {
+    const choices = getPvpCombatSnapshot(player, state, nowMs).styleCandidatesByType;
+    const ammo = choices.get("ranged")?.ammo;
+    const melee = choices.get("melee");
+    if (ammo) PvpEffects.equip(player, ammo.ammoId, ammo.slot);
+    else if (melee && state.pvp.triedBackup !== melee.weaponId) {
+      state.pvp.triedBackup = melee.weaponId;
+      PvpEffects.equip(player, melee.weaponId, melee.slot);
+    } else {
+      // A quest-locked switch can fail. Fight unarmed instead of retrying the same click.
+      S.read.client(player).write.useEquipmentItem(data().slots.weapon);
+    }
+  } else {
+    state.pvp.triedBackup = null;
+    if (S.read.target(player) === npc) return;
+  }
+  PvpEffects.attack(player, npc);
+}
 
 class PvpValidateEngagementNode {
   constructor(options = {}) {
@@ -35,21 +68,7 @@ class PvpValidateEngagementNode {
       if (S.read.target(player) !== attacker) PvpEffects.attack(player, attacker);
       return;
     }
-    // A monster hitting it (the Wilderness has plenty): a player fights back as a client would, with
-    // an Attack click, unless it is busy with a live player opponent.
-    if (this.attackableMonster(player, attacker) && S.read.target(player) !== attacker) {
-      const foe = pvp.targetPlayer;
-      const fightingPlayer = !!foe && S.read.isPlayer(foe) && S.read.online(foe) && S.read.healthRatio(foe) > 0 &&
-        S.read.target(player) === foe;
-      if (!fightingPlayer) PvpEffects.attack(player, attacker);
-    }
-  }
-
-  /** A monster in view that shows an Attack option, as a client's menu would: a face-me NPC (a banker) is no attacker. */
-  attackableMonster(player, npc) {
-    const S = server();
-    if (!npc || S.read.isPlayer(npc) || S.read.healthRatio(npc) <= 0) return false;
-    return PvpEffects.npcOffersAttack(player, npc);
+    fightMonster(player, attacker, state, nowMs);
   }
 
   tick(context) {
@@ -65,7 +84,7 @@ class PvpValidateEngagementNode {
       const S0 = server();
       // Its target is a monster, or a monster's attack is pending its click (the scene shows the target a turn late).
       const fighting = S0.read.target(player) ?? S0.read.attacker(player);
-      if (fighting && this.attackableMonster(player, fighting)) {
+      if (fighting && attackableMonster(player, fighting)) {
         this.setPhase?.(state, this.pvpPhase?.COMBAT ?? "combat");
         return { handled: true, status: "running", target: null };
       }
@@ -132,5 +151,5 @@ class PvpValidateEngagementNode {
 }
 
 module.exports = {
-  PvpValidateEngagementNode,
+  PvpValidateEngagementNode, fightMonster,
 };

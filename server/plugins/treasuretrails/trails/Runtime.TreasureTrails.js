@@ -6,7 +6,8 @@ const Dialogue = require("./Dialogue.TreasureTrails");
 const League = require("./LeagueAreas.TreasureTrails");
 const { playDig } = require("./Dig.TreasureTrails");
 const Wizards = require("./Wizards.TreasureTrails");
-const { TIERS, META_PREFIX, completedAttribute, sharedCompletedCount } = require("./Tiers.TreasureTrails");
+const Tiers = require("./Tiers.TreasureTrails");
+const { TIERS, META_PREFIX, completedAttribute, sharedCompletedCount } = Tiers;
 const SKILL_CHALLENGES = require("./data/skill-challenges.json");
 const NPC_SPAWNS = require("../../../data/definitions/npc-spawns.json");
 const MASTER_PARTS = require("./data/master-parts.json");
@@ -213,6 +214,7 @@ function stateOf(player, slot, random = Math.random) {
   const replacement = stepItem(tier, step, state);
   inventory.setItem(slot, replacement);
   inventory.refreshItems();
+  Tiers.trailStarted(api, player, tier.name);
   return { tier, item: replacement, slot, state, step };
 }
 
@@ -317,7 +319,7 @@ function checkSteps(event) {
   const tier = tierOfItem(item.getId());
   // A challenge scroll counts its clue's steps; without its clue, the copy it was handed with.
   const completed = stateOf(event.player, event.slot)?.state.completed ?? item.getMetaValue(metaKey(tier))?.completed ?? 0;
-  event.player.sendMessage(`You have completed ${completed} steps on this ${tier.name} clue scroll.`);
+  event.player.sendMessage(Tiers.stepsLine(completed, tier.name));
   return true;
 }
 
@@ -391,6 +393,7 @@ function advance(player, snapshot, random = Math.random, said = {}, show = true,
   if (!mergeCasket) inventory.setItem(trail.slot, received);
   inventory.refreshItems();
   if (show) Dialogue.itemBox(player, received.getId(), words);
+  Tiers.stepDone(api, player, trail.tier.name, trail.state.completed + 1, casket);
   return true;
 }
 
@@ -903,6 +906,7 @@ module.exports = function attachTreasureTrails(pluginApi) {
   Dialogue.attach(api);
   for (const tier of TIERS) api.onItemAction(`Clue scroll (${tier.name})`, readActions());
   for (const tier of TIERS) api.onItemAction(`Challenge scroll (${tier.name})`, { Read: read, "Check steps": checkSteps, "Check completion": checkCompletion });
+  api.onCustomEvent("treasure-trails:clue-gained", ({ player }) => { startedTrails(player); });
   api.onCustomEvent("npc-drops:add", keyDrop);
   api.onBeforeNpcInteraction(talk);
   api.onBeforeObjectInteraction(search);

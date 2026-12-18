@@ -832223,7 +832223,7 @@
             {
               "type": "line",
               "speaker": "Shipyard worker",
-              "text": "Anyway. Please step inside, [Sir/Miss].",
+              "text": "Anyway. Please step inside, [sir/miss].",
               "speaker_ids": [
                 1430,
                 5457,
@@ -832316,7 +832316,7 @@
           ]
         },
         {
-          "player": "He was plotting to start a war between Gnomes and humankind."
+          "player": "He was plotting to start a war between the Gnomes and humankind."
         },
         {
           "player": "Anyway, I am here on a separate mission. I am investigating the mysterious disappearance of the 10th squad of King Narnode's Royal Guard. They were to carry out some work in the area."
@@ -832346,7 +832346,7 @@
         {
           "type": "line",
           "speaker": "G.L.O. Caranock",
-          "text": "Decommission the shipyard... I see. Well, we have had some seriously strong southerly winds of late. They may have been blown off course during flight.",
+          "text": "Decommission the shipyard ... I see. Well, we have had some seriously strong southerly winds of late. They may have been blown off course during flight.",
           "speaker_ids": [
             1460
           ]
@@ -832354,7 +832354,7 @@
         {
           "type": "line",
           "speaker": "G.L.O. Caranock",
-          "text": "I shall personally see to the decommission. You should report to the King immediately.",
+          "text": "I shall see personally to the decommission. You should report to the King immediately.",
           "speaker_ids": [
             1460
           ]
@@ -832405,7 +832405,7 @@
           ]
         },
         {
-          "player": "He calls himself a Gnome Liaison Officer. He seemed a little... odd"
+          "player": "He calls himself a Gnome Liaison Officer. He seemed a little ... odd"
         },
         {
           "type": "line",
@@ -832417,7 +832417,7 @@
           ]
         },
         {
-          "player": "Caranock suggested they were blown off course by extreme southern winds."
+          "player": "Caranock suggested they were blown off course by extreme southerly winds."
         },
         {
           "type": "line",
@@ -832636,8 +832636,8 @@
         },
         {
           "type": "message",
-          "text": "Daero begins decoding the orders.",
-          "id": "7eRYMU"
+          "text": "Daero starts decoding the orders.",
+          "id": "FpOEvh"
         },
         {
           "type": "line",
@@ -832654,7 +832654,7 @@
         {
           "type": "line",
           "speaker": "Daero",
-          "text": "... because you are going to get one.",
+          "text": "... because you're going to get one.",
           "speaker_ids": [
             1444,
             1445
@@ -832809,7 +832809,7 @@
                         {
                           "type": "line",
                           "speaker": "Daero",
-                          "text": "The Royal Guard is composed of particularly elite soldiers who have proven themselves in battle. They are duty bound to protect the Grand Tree its King and his interests.",
+                          "text": "The Royal Guard is composed of particularly elite soldiers who have proven themselves in battle. They are duty bound to protect the Grand Tree, its King and his interests.",
                           "speaker_ids": [
                             1444,
                             1445
@@ -832923,7 +832923,7 @@
               ]
             },
             {
-              "text": "Talk about Caranock",
+              "text": "Talk about Caranock...",
               "steps": [
                 {
                   "type": "choice",
@@ -832946,7 +832946,7 @@
                         {
                           "type": "jump",
                           "reference": "other",
-                          "id": "U9hXLA"
+                          "id": "FRL9wq"
                         }
                       ]
                     },
@@ -832968,7 +832968,7 @@
                         {
                           "type": "jump",
                           "reference": "other",
-                          "id": "reww9T"
+                          "id": "iFrJgw"
                         }
                       ]
                     },
@@ -833002,7 +833002,7 @@
                         {
                           "type": "jump",
                           "reference": "other",
-                          "id": "tgpGUO"
+                          "id": "K92EQN"
                         }
                       ]
                     },
@@ -833012,7 +833012,7 @@
                         {
                           "type": "jump",
                           "reference": "previous",
-                          "id": "sYEmzc"
+                          "id": "_HyATb"
                         }
                       ]
                     }
@@ -833793,79 +833793,8 @@
       ],
       "chapter-1-the-underground-hangar-speaking-to-daero-in-the-underground-hangar-after-the-puzzle-is-complete": [
         {
-          "type": "line",
-          "speaker": "Daero",
-          "text": "Well done, adventurer. You have managed to break Glough's code. Now the process of reinitialisation is complete, you can truly begin your journey into the unknown.",
-          "speaker_ids": [
-            1444,
-            1445
-          ]
-        },
-        {
-          "player": "I've had some practice in the past."
-        },
-        {
-          "type": "line",
-          "speaker": "Daero",
-          "text": "You are clearly a human of many talents.",
-          "speaker_ids": [
-            1444,
-            1445
-          ]
-        },
-        {
-          "type": "line",
-          "speaker": "Daero",
-          "text": "Flight Commander Waydar, now that reinitialisation is complete, I order you to fly to the south of Karamja with [player name]",
-          "speaker_ids": [
-            1444,
-            1445
-          ]
-        },
-        {
-          "type": "line",
-          "speaker": "Waydar",
-          "text": "Yes sir.",
-          "speaker_ids": [
-            1446,
-            6675
-          ]
-        },
-        {
-          "type": "line",
-          "speaker": "Daero",
-          "text": "You are to safeguard [him/her/them] on this potentially dangerous mission.",
-          "speaker_ids": [
-            1444,
-            1445
-          ]
-        },
-        {
-          "type": "line",
-          "speaker": "Waydar",
-          "text": "Understood.",
-          "speaker_ids": [
-            1446,
-            6675
-          ]
-        },
-        {
-          "type": "line",
-          "speaker": "Daero",
-          "text": "[player name], speak to Waydar when you are ready to leave.",
-          "speaker_ids": [
-            1444,
-            1445
-          ]
-        },
-        {
-          "type": "line",
-          "speaker": "Daero",
-          "text": "And ... good luck.",
-          "speaker_ids": [
-            1444,
-            1445
-          ]
+          "type": "call",
+          "branch": "6Pm2y6"
         }
       ],
       "chapter-1-the-underground-hangar-upon-solving-the-puzzle": [
@@ -833893,86 +833822,15 @@
       ],
       "chapter-1-speaking-to-waydar-after-solving-the-puzzle-talking-to-daero-after-solving-the-puzzle": [
         {
-          "type": "line",
-          "speaker": "Daero",
-          "text": "Well done, adventurer. You have managed to break Glough's code. Now the process of reinitialisation is complete, you can truly begin your journey into the unknown.",
-          "speaker_ids": [
-            1444,
-            1445
-          ]
-        },
-        {
-          "player": "I've had some practice in the past."
-        },
-        {
-          "type": "line",
-          "speaker": "Daero",
-          "text": "You are clearly a human of many talents.",
-          "speaker_ids": [
-            1444,
-            1445
-          ]
-        },
-        {
-          "type": "line",
-          "speaker": "Daero",
-          "text": "Flight Commander Waydar, now that reinitialisation is complete, I order you to fly to the south of Karamja with [player name].",
-          "speaker_ids": [
-            1444,
-            1445
-          ]
-        },
-        {
-          "type": "line",
-          "speaker": "Waydar",
-          "text": "Yes sir.",
-          "speaker_ids": [
-            1446,
-            6675
-          ]
-        },
-        {
-          "type": "line",
-          "speaker": "Daero",
-          "text": "You are to safeguard [him/her/them] on this potentially dangerous mission.",
-          "speaker_ids": [
-            1444,
-            1445
-          ]
-        },
-        {
-          "type": "line",
-          "speaker": "Waydar",
-          "text": "Understood.",
-          "speaker_ids": [
-            1446,
-            6675
-          ]
-        },
-        {
-          "type": "line",
-          "speaker": "Daero",
-          "text": "[player name], speak to Waydar when you are ready to leave.",
-          "speaker_ids": [
-            1444,
-            1445
-          ]
-        },
-        {
-          "type": "line",
-          "speaker": "Daero",
-          "text": "And ... good luck.",
-          "speaker_ids": [
-            1444,
-            1445
-          ]
+          "type": "call",
+          "branch": "6Pm2y6"
         }
       ],
       "chapter-1-speaking-to-waydar-after-solving-the-puzzle-talking-to-daero-again": [
         {
           "type": "line",
           "speaker": "Daero",
-          "text": "Speak to Waydar when you are ready to leave.",
+          "text": "[player name], speak to Waydar when you are ready to leave.",
           "speaker_ids": [
             1444,
             1445
@@ -834315,10 +834173,10 @@
               ]
             },
             {
-              "text": "Do you recognize the gnome on the beach?",
+              "text": "Do you recognise the gnome on the beach?",
               "steps": [
                 {
-                  "player": "Do you recognize the gnome on the beach?"
+                  "player": "Do you recognise the gnome on the beach?"
                 },
                 {
                   "type": "line",
@@ -836004,6 +835862,27 @@
         },
         {
           "type": "condition",
+          "text": "After getting caught 5 times:",
+          "steps": [
+            {
+              "type": "line",
+              "speaker": "Lumo",
+              "text": "Wow. I swear we've seen [him/her/them] five times already.",
+              "speaker_ids": [
+                1435,
+                7112,
+                7160,
+                7161
+              ]
+            },
+            {
+              "type": "end"
+            }
+          ],
+          "id": "rDup8m"
+        },
+        {
+          "type": "condition",
           "text": "After getting caught 10 times:",
           "steps": [
             {
@@ -837337,13 +837216,16 @@
       "chapter-2-monkey-amulet-searching-the-mould-crate": [
         {
           "type": "message",
-          "text": "This crate is full of ...  monkey amulet moulds!",
-          "id": "yxebWo"
+          "text": "This crate is full of... monkey amulet moulds!  Do you wish to take one?",
+          "id": "kRBNSq"
         },
         {
           "type": "choice",
-          "prompt": "Do you wish to take one?",
           "options": [
+            {
+              "text": "No",
+              "steps": []
+            },
             {
               "text": "Yes",
               "steps": [
@@ -837351,13 +837233,9 @@
                   "type": "action",
                   "action": "receive",
                   "text": "M'amulet mould",
-                  "id": "zVVEXd"
+                  "id": "K1x01y"
                 }
               ]
-            },
-            {
-              "text": "No",
-              "steps": []
             }
           ]
         }
@@ -837394,13 +837272,16 @@
       "chapter-2-monkey-amulet-searching-the-denture-crate": [
         {
           "type": "message",
-          "text": "This crate is full of ...  magical monkey talking dentures!",
-          "id": "JYIxFw"
+          "text": "This crate is full of... magical monkey talking dentures!  Do you wish to take one?",
+          "id": "qzNzbK"
         },
         {
           "type": "choice",
-          "prompt": "Do you wish to take one?",
           "options": [
+            {
+              "text": "No",
+              "steps": []
+            },
             {
               "text": "Yes",
               "steps": [
@@ -837408,13 +837289,9 @@
                   "type": "action",
                   "action": "receive",
                   "text": "Monkey dentures",
-                  "id": "7s1ZAu"
+                  "id": "7qrIPj"
                 }
               ]
-            },
-            {
-              "text": "No",
-              "steps": []
             }
           ]
         }
@@ -840749,6 +840626,83 @@
         },
         {
           "type": "end"
+        }
+      ],
+      "6Pm2y6": [
+        {
+          "type": "line",
+          "speaker": "Daero",
+          "text": "Well done, adventurer. You have managed to break Glough's code. Now the process of reinitialisation is complete, you can truly begin your journey into the unknown.",
+          "speaker_ids": [
+            1444,
+            1445
+          ]
+        },
+        {
+          "player": "I've had some practice in the past."
+        },
+        {
+          "type": "line",
+          "speaker": "Daero",
+          "text": "You are clearly a human of many talents.",
+          "speaker_ids": [
+            1444,
+            1445
+          ]
+        },
+        {
+          "type": "line",
+          "speaker": "Daero",
+          "text": "Flight Commander Waydar, now that reinitialisation is complete, I order you to fly to the south of Karamja with [player name].",
+          "speaker_ids": [
+            1444,
+            1445
+          ]
+        },
+        {
+          "type": "line",
+          "speaker": "Waydar",
+          "text": "Yes sir.",
+          "speaker_ids": [
+            1446,
+            6675
+          ]
+        },
+        {
+          "type": "line",
+          "speaker": "Daero",
+          "text": "You are to safeguard [him/her/them] on this potentially dangerous mission.",
+          "speaker_ids": [
+            1444,
+            1445
+          ]
+        },
+        {
+          "type": "line",
+          "speaker": "Waydar",
+          "text": "Understood.",
+          "speaker_ids": [
+            1446,
+            6675
+          ]
+        },
+        {
+          "type": "line",
+          "speaker": "Daero",
+          "text": "[player name], speak to Waydar when you are ready to leave.",
+          "speaker_ids": [
+            1444,
+            1445
+          ]
+        },
+        {
+          "type": "line",
+          "speaker": "Daero",
+          "text": "And ... good luck.",
+          "speaker_ids": [
+            1444,
+            1445
+          ]
         }
       ]
     }
@@ -1026485,13 +1026439,13 @@
                           ]
                         }
                       ]
-                    },
-                    {
-                      "text": "So how is life for the goblins?"
                     }
                   ]
                 }
               ]
+            },
+            {
+              "text": "So how is life for the goblins?"
             }
           ]
         }

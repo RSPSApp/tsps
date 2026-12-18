@@ -81,3 +81,15 @@ test("the sdk:scripts listing carries a script's activity, so a trigger deploys 
   assert.equal(deps.activityOf("lms_like"), "last-man-standing");
   assert.equal(deps.activityOf("file_script"), "developer");
 });
+
+test("a named player keeps the default timer even when an event supplies a timeout override", () => {
+  const api = setup();
+  const event = { username: "nobody", id: "file_script", params: {}, timeoutMs: Infinity };
+  api.emitCustomEvent("sdk:run-script", event);
+  assert.ifError(event.error);
+  try {
+    assert.ok(event.execution.timer, "the Runner must set its default timer");
+  } finally {
+    event.execution.stop?.("cancelled", "test");
+  }
+});

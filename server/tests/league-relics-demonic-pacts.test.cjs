@@ -593,37 +593,71 @@ test("Woodsman: Fletching at once (ammunition 10), logs burnt while toggled, Hun
   }
 });
 
-test("Woodsman: every harvested trap also gives one herb or tree seed from the Wiki's lists, banked; nobody else gets one", () => {
+test("Woodsman: every harvest and moth catch finds one seed, by the counted weights, with live's lines; a catch counts twice", () => {
   const who = cases(WOODSMAN);
-  const names = Common.data.effects.woodsman.trapSeeds;
-  assert.equal(names.length, 20, "the Wiki's 15 herb seeds and 5 tree seeds");
-  const ids = names.map((key) => core.ItemIdentifiers[key]);
-  assert.ok(ids.every(Number.isInteger) && new Set(ids).size === 20, "every key is an ItemIdentifiers item");
-  assert.ok(!names.includes("GOUT_TUBER"), "the Gout tuber is left out on purpose");
+  const table = Common.data.effects.woodsman.trapSeeds;
+  assert.ok(table.every(([key, weight]) => Number.isInteger(core.ItemIdentifiers[key]) && weight > 0), "[ItemIdentifiers key, weight] pairs");
+  const keys = table.map(([key]) => key);
+  assert.equal(new Set(keys).size, keys.length, "each seed once");
+  for (const key of ["GUAM_SEED", "TORSTOL_SEED", "HUASCA_SEED", "ACORN", "MAHOGANY_SEED", "APPLE_TREE_SEED", "CALQUAT_TREE_SEED", "DRAGONFRUIT_TREE_SEED"]) {
+    assert.ok(keys.includes(key), `${key}: seen in the counted streams`);
+  }
+  for (const key of ["GOUT_TUBER", "REDWOOD_TREE_SEED", "CELASTRUS_SEED", "SPIRIT_SEED", "HESPORI_SEED"]) assert.ok(!keys.includes(key), `${key}: left out`);
+  const ours = ["MAGIC_SEED", "TEAK_SEED", "PINEAPPLE_SEED", "PALM_TREE_SEED"];
+  for (const key of ours) assert.deepEqual(table.find(([seed]) => seed === key), [key, 1], `${key}: never seen, weight 1 (ours)`);
+  assert.equal(table.filter(([key]) => !ours.includes(key)).reduce((sum, [, weight]) => sum + weight, 0), 911, "the counted seeds' weights are the 911 counted");
+  const ids = keys.map((key) => core.ItemIdentifiers[key]);
   const seeds = (player) => ids.reduce((sum, id) => sum + banked(player, id), 0);
-  for (let harvest = 1; harvest <= 3; harvest++) {
-    emit("hunter:rewards", { player: who.relic, kind: "bird", rewards: [[I.RAW_BIRD_MEAT, 1]], xp: 34 });
-    assert.equal(seeds(who.relic), harvest, `${harvest} seeds after ${harvest} harvests`);
-  }
-  for (const player of others(who)) {
-    emit("hunter:rewards", { player, kind: "bird", rewards: [[I.RAW_BIRD_MEAT, 1]], xp: 34 });
-    assert.equal(seeds(player), 0, `${player.getUsername()} gets no seed`);
-  }
-  const seen = new Set();
+  const name = (key) => core.ItemDefinition.forId(core.ItemIdentifiers[key]).getName();
   const real = Math.random;
   try {
-    for (let pick = 0; pick < 20; pick++) {
-      Math.random = () => (pick + 0.5) / 20;
+    Math.random = () => 0;
+    const first = emit("hunter:rewards", { player: who.relic, kind: "box", rewards: [[I.RED_CHINCHOMPA_2, 1]], xp: 265, catches: 1 });
+    assert.deepEqual([first.rewards, first.xp, first.catches], [[], 530, 2], "the loot banked, double XP, two catches for the tasks");
+    assert.equal(banked(who.relic, core.ItemIdentifiers[keys[0]]), 1, "the table's first seed for the lowest roll");
+    assert.deepEqual(first.lines, [
+      `You find an extra ${name(keys[0])} while hunting!`,
+      `You bank the ${core.ItemDefinition.forId(I.RED_CHINCHOMPA_2).getName()} you would have gained, giving you a total of 2.`,
+    ], "the seed's line, then the banked catch's (Faux's chat), and no banked line for the seed");
+    assert.equal(who.relic.sent.typed.length, 0, "the trap sends them when the catch is collected, not at the roll");
+    Math.random = () => 0.999999;
+    const second = emit("hunter:rewards", { player: who.relic, kind: "box", rewards: [[I.RED_CHINCHOMPA_2, 1]], xp: 265 });
+    assert.equal(banked(who.relic, core.ItemIdentifiers[keys.at(-1)]), 1, "the last seed for the highest roll");
+    assert.equal(second.lines.at(-1).endsWith("total of 4."), true, "the bank's running total");
+    // A weight is its share: a key with twice the weight comes for twice the rolls.
+    const total = table.reduce((sum, [, weight]) => sum + weight, 0);
+    const counts = new Map();
+    const steps = 2000;
+    for (let i = 0; i < steps; i++) {
+      Math.random = () => (i + 0.5) / steps;
       const before = ids.map((id) => banked(who.relic, id));
       emit("hunter:rewards", { player: who.relic, kind: "bird", rewards: [[I.RAW_BIRD_MEAT, 1]], xp: 34 });
-      const gained = ids.filter((id, index) => banked(who.relic, id) > before[index]);
-      assert.equal(gained.length, 1);
-      seen.add(gained[0]);
+      const gained = ids.findIndex((id, index) => banked(who.relic, id) > before[index]);
+      counts.set(keys[gained], (counts.get(keys[gained]) ?? 0) + 1);
+    }
+    for (const [key, weight] of table) {
+      assert.ok(Math.abs((counts.get(key) ?? 0) - steps * weight / total) <= 1, `${key}: its weight's share of the rolls`);
     }
   } finally {
     Math.random = real;
   }
-  assert.equal(seen.size, 20, "each of the twenty seeds can come");
+  const harvested = seeds(who.relic);
+  emit("hunter:success", { player: who.relic, method: "butterfly", npcId: 0, xp: 34 });
+  assert.equal(seeds(who.relic), harvested + 1, "a moth caught finds a seed, banked");
+  emit("hunter:success", { player: who.relic, method: "box", npcId: 0, xp: 34 });
+  assert.equal(seeds(who.relic), harvested + 1, "a trap's catch finds its seed at the harvest, not twice");
+  toggle(who.relic, "league_relic_woodsman_toggle_bank");
+  const kept = emit("hunter:rewards", { player: who.relic, kind: "bird", rewards: [[I.RAW_BIRD_MEAT, 1]], xp: 34 });
+  assert.equal(kept.rewards.length, 2, "banking off: the doubled meat and the seed go with the trap's own delivery");
+  const carried = ids.reduce((sum, id) => sum + who.relic.getInventory().getAmount(id), 0);
+  emit("hunter:success", { player: who.relic, method: "butterfly", npcId: 0, xp: 34 });
+  assert.equal(ids.reduce((sum, id) => sum + who.relic.getInventory().getAmount(id), 0), carried + 1, "banking off: a moth's seed to the inventory");
+  for (const player of others(who)) {
+    const request = emit("hunter:rewards", { player, kind: "bird", rewards: [[I.RAW_BIRD_MEAT, 1]], xp: 34, catches: 1 });
+    emit("hunter:success", { player, method: "butterfly", npcId: 0, xp: 34 });
+    assert.equal(seeds(player), 0, `${player.getUsername()} gets no seed`);
+    assert.equal(request.catches, 1, "and a catch counts once");
+  }
 });
 
 test("Bank Heist, Grimoire, Reloaded and Nature's Fairy mushroom answer for Demonic Pacts' holders", () => {
@@ -687,16 +721,17 @@ test("Conniving Clues: the clue perks, no items at emote, Falo and Charlie steps
   assert.equal(contract.sent.messages.at(-1), "Read a Clue Scroll to allow the contract to find its location.", "the cache's line");
 });
 
-test("Nature's Accord: ten times the yield, noted, with its XP; crops never die and a seed is kept 20% of the time", () => {
+test("Nature's Accord: ten times the yield, noted, with its XP; crops never catch disease or die and a seed is kept 20% of the time", () => {
   const who = cases(NATURES_ACCORD);
   const pick = emit("farming:pick", { player: who.relic, itemId: I.POTATO, amount: 1, experience: 9, stored: 0 });
   assert.deepEqual([pick.itemId, pick.amount, pick.experience], [Common.noted(I.POTATO), 10, 90]);
   Math.random = () => 0.1;
-  const rules = emit("farming:plant-rules", { player: who.relic, seedId: I.POTATO_SEED, keepSeed: false, undying: false, message: null });
-  assert.deepEqual([rules.undying, rules.keepSeed], [true, true]);
+  const rules = emit("farming:plant-rules", { player: who.relic, seedId: I.POTATO_SEED, keepSeed: false, diseaseFree: false, undying: false, message: null });
+  assert.deepEqual([rules.diseaseFree, rules.undying, rules.keepSeed], [true, true, true]);
   for (const player of others(who)) {
     assert.equal(emit("farming:pick", { player, itemId: I.POTATO, amount: 1, experience: 9, stored: 0 }).amount, 1);
-    assert.equal(emit("farming:plant-rules", { player, seedId: I.POTATO_SEED, keepSeed: false, undying: false }).undying, false);
+    const theirs = emit("farming:plant-rules", { player, seedId: I.POTATO_SEED, keepSeed: false, diseaseFree: false, undying: false });
+    assert.deepEqual([theirs.diseaseFree, theirs.undying], [false, false]);
   }
 });
 
@@ -2230,14 +2265,15 @@ test("Evil Eye and Bank Heist: Mor Ul Rek's inner city is struck through and ref
     withLeague({}, () => {
       custom["quest:is-complete"] = [(query) => { query.complete = true; }];
       const heist = character("gate-heist", "league", BANK_HEIST);
-      click(heist, I.BANKERS_BRIEFCASE, "Teleport");
+      const heistKaramja = HEIST_DATA.demonicPacts.areas.findIndex((entry) => entry.name === "Karamja");
+      click(heist, I.BANKERS_BRIEFCASE, "Teleport", { subOp: heistKaramja });
       const labels = menuOf(heist).labels;
       assert.ok(labels.includes("<str>Mor Ul Rek</str>"), "struck without a Jad kill (3270, 3275, 3276)");
       assert.ok(labels.includes("Tzhaar City"), "the outer city's bank stays open");
       pick(heist, "Mor Ul Rek");
       assert.equal(heist.sent.messages.at(-1), gate);
       jadKills.set("gate-heist", 1);
-      click(heist, I.BANKERS_BRIEFCASE, "Teleport");
+      click(heist, I.BANKERS_BRIEFCASE, "Teleport", { subOp: heistKaramja });
       assert.ok(menuOf(heist).labels.includes("Mor Ul Rek"), "open once completed, with no cape (3276)");
       pick(heist, "Mor Ul Rek");
       assert.ok(ticksTo(heist, bank) > 0, "the inner city's bank");
@@ -3444,9 +3480,11 @@ test("Gauntlet carried Flask of Fervour: selected relic retains one flask, reset
 const HEIST_DATA = require("../plugins/modes/data/league-bank-heist.json");
 const pack = ({ x, y, z = 0 }) => ((z << 28) | (x << 14) | y) >>> 0;
 
-test("Bank Heist: live's menu, its 113 banks in live's order, an area not unlocked or a quest not done struck through; a pick teleports and sends the varp", () => {
-  const who = cases(BANK_HEIST);
-  const player = who.relic;
+/** Raging Echoes' Bank Heist (tier 3, its second relic), whose menu is live's single list. */
+const BANK_HEIST_RAGING_ECHOES = { 2: 2 };
+
+test("Bank Heist (Raging Echoes): live's menu, its 113 banks in live's order, an area not unlocked or a quest not done struck through; a pick teleports and sends the varp", () => {
+  const player = character("heist-echoes", "league", BANK_HEIST_RAGING_ECHOES, 5);
   const catherby = (x, y) => x >= 2780 && x <= 2840 && y >= 3400 && y <= 3470;
   withLeague({ unlocked: ["misthalin"], areaAt: (x, y) => (catherby(x, y) ? "kandarin" : "misthalin") }, () => {
     custom["quest:is-complete"] = [(query) => { query.complete = query.name !== "Contact!"; }];
@@ -3472,7 +3510,76 @@ test("Bank Heist: live's menu, its 113 banks in live's order, an area not unlock
     assert.equal(click(player, I.BANKERS_BRIEFCASE, "Last-destination").handled, true);
     assert.ok(ticksTo(player, edgeville) > 0, "Last-destination goes back");
   });
-  for (const other of others(who)) assert.equal(click(other, I.BANKERS_BRIEFCASE, "Teleport").handled, false);
+});
+
+test("Bank Heist (Demonic Pacts): the briefcase's area submenu is the data's regions; Misthalin's banks are not listed, every other bank once, each in the area of its tile", () => {
+  require("../plugins/modes/leagueareas/Common.LeagueAreaUnlocks").init({ core });
+  const { areaAt } = require("../plugins/modes/leagueareas/Regions.LeagueAreaUnlocks");
+  const { areas } = HEIST_DATA.demonicPacts;
+  const subops = core.CacheDefinitions.getItem(I.BANKERS_BRIEFCASE).subops[0].filter((entry) => entry !== null);
+  assert.deepEqual(areas.map((entry) => entry.name), subops, "the cache's submenu, in its order");
+  const listed = areas.flatMap((entry) => entry.banks);
+  assert.equal(new Set(listed).size, listed.length, "no bank twice");
+  const MISTHALIN = 1;
+  const left = HEIST_DATA.destinations.filter((bank) => !listed.includes(bank.name));
+  assert.deepEqual(left.filter((bank) => areaAt(DP, bank.x, bank.y) !== MISTHALIN).map((bank) => bank.name), [], "only Misthalin's are left out");
+  assert.equal(left.length, 13);
+  const elsewhere = areas.flatMap((entry) => entry.banks.map((name) => HEIST_DATA.destinations.find((bank) => bank.name === name))
+    .filter((bank) => areaAt(DP, bank.x, bank.y) !== entry.area).map((bank) => bank.name));
+  assert.deepEqual(elsewhere, ["Zanaris"], "Zanaris is open from everywhere (ours: under Varlamore)");
+  // Within a region, live's order (234/3278).
+  for (const entry of areas) {
+    const order = entry.banks.map((name) => HEIST_DATA.destinations.findIndex((bank) => bank.name === name));
+    assert.deepEqual(order, [...order].sort((a, b) => a - b), entry.name);
+  }
+});
+
+test("Bank Heist (Demonic Pacts): Teleport lists the regions, a region its banks; a pick plays the relic's own cast (rsprox.net 1104) and sends the varp; Last-destination goes back", (t) => {
+  const who = cases(BANK_HEIST);
+  const player = who.relic;
+  const mapAnims = [];
+  t.mock.method(core.World, "sendLocalGraphics", (id, at) => mapAnims.push([id, at.getX(), at.getY()]));
+  withLeague({ unlocked: [21, 2] }, () => {
+    custom["quest:is-complete"] = [(query) => { query.complete = true; }];
+    assert.equal(click(player, I.BANKERS_BRIEFCASE, "Teleport").handled, true);
+    assert.deepEqual(menuOf(player), {
+      title: "Select a region",
+      labels: ["<str>Asgarnia</str>", "<str>Kharidian Desert</str>", "<str>Fremennik Province</str>", "<str>Kandarin</str>", "Karamja",
+        "<str>Great Kourend</str>", "<str>Morytania</str>", "<str>Tirannwn</str>", "Varlamore", "<str>Wilderness</str>"],
+      numbered: 1,
+    }, "an area not unlocked struck through");
+    pick(player, "Varlamore");
+    const varlamore = HEIST_DATA.demonicPacts.areas.find((entry) => entry.name === "Varlamore");
+    assert.deepEqual(menuOf(player), { title: "Bank Heist teleports - Varlamore", labels: [...varlamore.banks.map((name) => (name === "Alchemy Guild" ? "<str>Alchemy Guild</str>" : name)), "Back"], numbered: 1 }, "Alchemy Guild struck: 70 Herblore");
+    assert.ok(!menuOf(player).labels.includes("Edgeville"));
+    pick(player, "Back");
+    assert.equal(menuOf(player).title, "Select a region");
+    pick(player, "Asgarnia");
+    assert.equal(player.sent.messages.at(-1), Common.message("areaLocked"));
+
+    // Worn or carried, the submenu goes straight to a region.
+    const karamja = HEIST_DATA.demonicPacts.areas.findIndex((entry) => entry.name === "Karamja");
+    click(player, I.BANKERS_BRIEFCASE, "Teleport", { subOp: karamja });
+    assert.equal(menuOf(player).title, "Bank Heist teleports - Karamja");
+    click(player, I.BANKERS_BRIEFCASE, "Teleport", { subOp: karamja, worn: true });
+    assert.equal(menuOf(player).title, "Bank Heist teleports - Karamja");
+
+    click(player, I.BANKERS_BRIEFCASE, "Teleport", { subOp: HEIST_DATA.demonicPacts.areas.indexOf(varlamore) });
+    const from = player.getLocation().clone();
+    pick(player, "Aldarin");
+    const aldarin = HEIST_DATA.destinations.find((bank) => bank.name === "Aldarin");
+    assert.equal(player.sent.configs.get(core.CacheDefinitions.getVarpId("league_bank_heist_last_destination")), pack(aldarin), "the tile, as live packs it");
+    core.TaskManager.process();
+    core.TaskManager.process();
+    assert.equal(player.getAnimation()?.getId(), core.CacheDefinitions.getSeqId("bank_heist01"), "the relic's own animation");
+    assert.deepEqual(mapAnims, [[core.CacheDefinitions.getSpotanimId("leagues_6_bank_heist"), from.getX(), from.getY()]], "the map_anim on the caster's tile");
+    const landed = ticksTo(player, aldarin);
+    assert.ok(landed > 0 && landed <= 4, `the move four ticks after the cast (${landed})`);
+    relocate(player, new Location(3200, 3200, 0));
+    assert.equal(click(player, I.BANKERS_BRIEFCASE, "Last-destination").handled, true);
+    assert.ok(ticksTo(player, aldarin) > 0, "Last-destination goes back");
+  });
+  for (const other of [who.without, who.main]) assert.equal(click(other, I.BANKERS_BRIEFCASE, "Teleport").handled, false);
 });
 
 test("Bank Heist: Cam Torum's bank is on the city's plane (#7169)", () => {
@@ -3580,8 +3687,7 @@ test("Fairy's Flight completes Tree Gnome Village for Reloaded, Raging Echoes an
 });
 
 test("Bank Heist: a guild's levels (current, as its door counts them), the Cooks' Guild bank's diary and Alchemy Guild's Herblore strike it, as live does", () => {
-  const who = cases(BANK_HEIST);
-  const player = who.relic;
+  const player = character("heist-guilds", "league", BANK_HEIST_RAGING_ECHOES, 5);
   const skills = player.getSkillManager();
   const set = (levels) => { for (const [skill, value] of Object.entries(levels)) skills.setCurrentLevel(Skill[skill.toUpperCase()], value, false); };
   const struck = () => {
@@ -3610,6 +3716,18 @@ test("Bank Heist: a guild's levels (current, as its door counts them), the Cooks
       assert.ok(struck().has("Cook's Guild"), "85 Cooking without the diary (3278)");
       hardVarrock = true;
       assert.ok(!struck().has("Cook's Guild"), "the hard Varrock Diary");
+
+      // Demonic Pacts' regions strike and refuse them the same way.
+      const dp = character("heist-guilds-dp", "league", BANK_HEIST);
+      const kourend = HEIST_DATA.demonicPacts.areas.findIndex((entry) => entry.name === "Kourend");
+      dp.getSkillManager().setCurrentLevel(Skill.FARMING, 44, false);
+      click(dp, I.BANKERS_BRIEFCASE, "Teleport", { subOp: kourend });
+      assert.ok(menuOf(dp).labels.includes("<str>Farming Guild</str>"), "struck below its line");
+      pick(dp, "Farming Guild");
+      assert.equal(dp.sent.messages.at(-1), "You don't meet the requirements to teleport there.");
+      dp.getSkillManager().setCurrentLevel(Skill.FARMING, 45, false);
+      click(dp, I.BANKERS_BRIEFCASE, "Teleport", { subOp: kourend });
+      assert.ok(menuOf(dp).labels.includes("Farming Guild"), "open at it");
     } finally {
       custom["diary:is-complete"] = saved;
     }

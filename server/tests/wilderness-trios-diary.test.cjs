@@ -63,7 +63,8 @@ function actor(t) {
   player.setRegistered(true);
   player.setLocation(new core.Location(3000, 3600, 0));
   player.needsPlacement = false;
-  t.mock.method(player.getPacketSender(), "sendMessage", () => player.getPacketSender());
+  player.messages = [];
+  t.mock.method(player.getPacketSender(), "sendMessage", (message) => { player.messages.push(String(message)); return player.getPacketSender(); });
   return player;
 }
 
@@ -92,8 +93,13 @@ test("hard: Crazy archaeologist, Chaos Fanatic and Scorpia, in any order, comple
     const player = actor(t);
     killAll(player, order[0], order[1]);
     assert.equal(credited(player, HARD), false, `${order.join(", ")}: two are not enough`);
+    assert.deepEqual(player.messages.filter((message) => message.includes("Achievement Diary Stage Task")), [
+      "<col=0040ff>Achievement Diary Stage Task - Current stage: 1.</col>",
+      "<col=0040ff>Achievement Diary Stage Task - Current stage: 2.</col>",
+    ]);
     kill(player, order[2]);
     assert.equal(credited(player, HARD), true, `${order.join(", ")}: the third completes it`);
+    assert.equal(player.messages.filter((message) => message.includes("Achievement Diary Stage Task")).length, 2);
   }
 });
 

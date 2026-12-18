@@ -497,7 +497,8 @@ function register(api, common) {
 
   /** The head live sends for each speaker (if_setnpchead), where the clicked NPC is not the speaker. */
   const HEAD = Object.freeze({ Jamila: NPC.JAMILA, Zahur: NPC.ZAHUR, Spirit: NPC.MEHHAR, Mehhar: NPC.MEHHAR });
-  const ours = (event) => !event.playing || event.playing.page === PAGE;
+  // A conversation a plugin plays itself has no `playing` page: it is not this quest's (the barcrawl's card box).
+  const ours = (event) => event.playing?.page === PAGE;
 
   function handleLine(request) {
     const { player } = request;

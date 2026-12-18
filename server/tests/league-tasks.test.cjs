@@ -387,21 +387,25 @@ test("a kill awards its task once: the completion bit first, then the points, th
   assert.deepEqual(league.getAttribute("league:task-kills"), before, "a kill no task accepts counts for nothing");
 });
 
-test("Demonic Pacts' first-level tasks: one drop past 5 and 10 completes both; Agility, Hitpoints and Runecraft do not count (#7100)", () => {
+test("Demonic Pacts' first-level tasks: one drop past 5 and 10 completes both; Agility counts, Hitpoints and Runecraft do not (#7100)", () => {
   worldLeague = 6;
   const pacts = character("firstlevels");
+  const runecrafter = character("firstfive");
+  const chopper = character("firstchop");
   worldLeague = 4;
-  // Recorded difference: live rec 1098 (Leagues VI) awards Level 5 (tick 476) and Level 10 (tick 820) on Agility,
-  // and the Pacts cache text doesn't exclude it either. The Wiki's task list does, and the Wiki is followed.
-  levelUp(pacts, Skill.AGILITY, 12);
-  assert.ok(completed(pacts).includes("achieve-your-first-level-up"), "Agility counts for the first level-up");
+  // Live rec 1098 (Leagues VI) awards Level 5 (tick 476) and Level 10 (tick 820) on Agility level-ups with no
+  // other skill qualifying, and the Pacts cache text doesn't exclude Agility; the Wiki's task list does (the overlay wins).
   levelUp(pacts, Skill.HITPOINTS, 12);
-  assert.ok(!completed(pacts).includes("achieve-your-first-level-10"), "Agility and Hitpoints are excluded");
-  levelUp(pacts, Skill.RUNECRAFTING, 7);
-  assert.ok(!completed(pacts).includes("achieve-your-first-level-5"), "Runecraft is excluded from level 5");
-  levelUp(pacts, Skill.WOODCUTTING, 22);
+  assert.ok(!completed(pacts).includes("achieve-your-first-level-10"), "Hitpoints is excluded");
+  levelUp(runecrafter, Skill.RUNECRAFTING, 7);
+  assert.ok(!completed(runecrafter).includes("achieve-your-first-level-5"), "Runecraft is excluded from level 5");
+  levelUp(pacts, Skill.AGILITY, 12);
+  for (const id of ["achieve-your-first-level-up", "achieve-your-first-level-5", "achieve-your-first-level-10"]) {
+    assert.ok(completed(pacts).includes(id), `Agility 1 -> 12 completes ${id}`);
+  }
+  levelUp(chopper, Skill.WOODCUTTING, 22);
   for (const id of ["achieve-your-first-level-5", "achieve-your-first-level-10", "achieve-your-first-level-20"]) {
-    assert.ok(completed(pacts).includes(id), `1 -> 22 in one drop completes ${id}`);
+    assert.ok(completed(chopper).includes(id), `1 -> 22 in one drop completes ${id}`);
   }
 });
 
@@ -1072,6 +1076,71 @@ test("a quest trigger fires on quest:completed by name and is caught up at login
   const shearer = character("shearer");
   completedQuests.clear();
   assert.deepEqual(completed(shearer), ["complete-sheep-shearer"]);
+});
+
+test("a task of an area the character has not unlocked does not complete, wherever the deed was (the Wiki's rule)", () => {
+  // "Completing a task requires its respective area to be unlocked" (Demonic_Pacts_League/Tasks):
+  // the reported bug was "Catch a Snowy Knight" (Fremennik) completing with Fremennik locked.
+  const league = character("locked-areas");
+  const complete = (id) => { const request = { player: league, id }; for (const handler of custom["league:complete-task"]) handler(request); return request.completed; };
+  let unlocked = [1, 2];
+  const saved = custom["league:areas"];
+  custom["league:areas"] = [(query) => { query.league = 4; query.areas = [1, 2, 3, 4, 5, 6, 7, 8, 11, 20]; query.unlocked = unlocked; }];
+  try {
+    assert.equal(complete("catch-a-snowy-knight"), false, "Fremennik locked");
+    assert.equal(complete("1-sarachnis-kill"), false, "Kourend & Kebos (enum 10, region 20) locked");
+    assert.equal(complete("reach-total-level-100"), true, "a General task is open");
+    assert.ok(!completed(league).includes("catch-a-snowy-knight"));
+    unlocked = [1, 2, 8, 20];
+    assert.equal(complete("catch-a-snowy-knight"), true, "Fremennik unlocked");
+    assert.equal(complete("1-sarachnis-kill"), true, "Kourend unlocked");
+  } finally {
+    if (saved) custom["league:areas"] = saved; else delete custom["league:areas"];
+  }
+});
+
+test("a quest task refused while its area was locked completes when the area is unlocked, without a relog", () => {
+  // Trailblazer Reloaded's Death to the Dorgeshuun "Can be done without Asgarnia unlocked"; its task needs Asgarnia.
+  const league = character("unlock-sweep");
+  let unlocked = [1, 2];
+  const saved = custom["league:areas"];
+  custom["league:areas"] = [(query) => { query.league = 4; query.areas = [1, 2, 3, 4, 5, 6, 7, 8, 11, 20]; query.unlocked = unlocked; }];
+  try {
+    completedQuests.add("Death to the Dorgeshuun");
+    for (const handler of custom["quest:completed"]) handler({ player: league, key: "death-to-the-dorgeshuun", quest: { name: "Death to the Dorgeshuun" } });
+    assert.ok(!completed(league).includes("complete-death-to-the-dorgeshuun"), "Asgarnia locked");
+    unlocked = [1, 2, 3];
+    for (const handler of custom["league:area-unlocked"]) handler({ player: league, league: 4, area: 3, slot: 2 });
+    assert.ok(completed(league).includes("complete-death-to-the-dorgeshuun"), "the unlock completes it");
+  } finally {
+    completedQuests.delete("Death to the Dorgeshuun");
+    if (saved) custom["league:areas"] = saved; else delete custom["league:areas"];
+  }
+});
+
+test("a count task reaching its count while its area is locked keeps its progress: one deed after the unlock completes it", () => {
+  const league = character("locked-count");
+  let unlocked = [1, 2];
+  const saved = custom["league:areas"];
+  custom["league:areas"] = [(query) => { query.league = 4; query.areas = [1, 2, 3, 4, 5, 6, 7, 8, 11, 20]; query.unlocked = unlocked; }];
+  const make = (amount) => { for (const handler of custom["skills:produced"]) handler({ player: league, itemId: 12625, amount }); };
+  const progress = () => (league.getAttribute("league:task-progress") ?? {})["make-20-stamina-potions"];
+  try {
+    make(19);
+    assert.equal(progress(), 19);
+    make(1);
+    assert.ok(!completed(league).includes("make-20-stamina-potions"), "Asgarnia locked");
+    assert.equal(progress(), 20, "the refused 20th keeps the count");
+    make(5);
+    assert.equal(progress(), 20, "capped at the count");
+    unlocked = [1, 2, 3];
+    for (const handler of custom["league:area-unlocked"]) handler({ player: league, league: 4, area: 3, slot: 2 });
+    make(1);
+    assert.ok(completed(league).includes("make-20-stamina-potions"), "one potion after the unlock");
+    assert.equal(progress(), undefined, "the completed task's progress is dropped");
+  } finally {
+    if (saved) custom["league:areas"] = saved; else delete custom["league:areas"];
+  }
 });
 
 test("league:complete-task and ::leaguetask complete a catalog task once; a main character sees nothing", () => {

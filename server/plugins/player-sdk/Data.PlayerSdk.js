@@ -31,12 +31,12 @@ function spellbookName(core, book) {
 }
 
 /** A special attack as data: its style, energy drain and damage multipliers. */
-function specialRecord(core, special) {
+function specialRecord(core, special, weaponId) {
   if (!special) return null;
   const finisher = Number(special.getMetadata?.()?.finisherDamageMultiplier ?? 1);
   return Object.freeze({
     style: styleName(core, special.getCombatMethod?.()?.type?.()),
-    drain: special.getDrainAmount(),
+    drain: special.getDrainAmountForWeaponId(weaponId),
     strengthMultiplier: special.getStrengthMultiplier(),
     finisherDamageMultiplier: Number.isFinite(finisher) && finisher > 0 ? finisher : 1,
   });
@@ -118,7 +118,7 @@ function build(core) {
     /**
      * Ids by their cache name, as a client's cache has them (null when unknown): `varbit("br_saferadius")`,
      * `varp(name)`, `component("br_overlay:kill_count")` (packed group << 16 | child), `interface(name)`,
-     * `loc(name)`, `npc(name)`, `obj(name)`. For reading what the game shows (getVarbit, getWidgetText)
+     * `loc(name)`, `npc(name)`, `obj(name)`, `inv(name)` (an inventory, for getWidgetItems). For reading what the game shows (getVarbit, getWidgetText)
      * and finding its locs, NPCs and items.
      */
     cache: Object.freeze({
@@ -129,6 +129,7 @@ function build(core) {
       loc: (name) => core.CacheDefinitions.getLocId?.(name) ?? null,
       npc: (name) => core.CacheDefinitions.getNpcId?.(name) ?? null,
       obj: (name) => core.CacheDefinitions.getObjId?.(name) ?? null,
+      inv: (name) => core.CacheDefinitions.getInventoryId?.(name) ?? null,
     }),
     /** Map object ids by their identifier name (WILDERNESS_DITCH, ...), from the cache dump. */
     objects: core.ObjectIdentifiers,
@@ -179,7 +180,7 @@ function build(core) {
      * finisherDamageMultiplier }` (drain: special energy it takes, in percent); null if none.
      */
     special(weaponId) {
-      return Number.isInteger(weaponId) && weaponId > 0 ? specialRecord(core, core.CombatSpecial.getForWeaponId(weaponId)) : null;
+      return Number.isInteger(weaponId) && weaponId > 0 ? specialRecord(core, core.CombatSpecial.getForWeaponId(weaponId), weaponId) : null;
     },
     /** A combat spell's name by its id, or null. */
     combatSpellName(spellId) {

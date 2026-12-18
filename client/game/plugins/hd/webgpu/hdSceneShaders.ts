@@ -17,6 +17,7 @@ import {
     HD_GROUND_BLEND_RECIPE_MASK, HD_GROUND_BLEND_RECIPE_SHIFT,
 } from "../HdGroundBlend";
 import { HdGroundMaterial } from "../HdGroundMaterials";
+import { WEATHER_MERGED_CANOPY } from "../../realweather/WeatherCanopy";
 import { HD_WIND_WGSL } from "../hdWindShader";
 import { HD_LIGHT_SOURCE_FACE, HD_MODEL_COLOR_WGSL, HD_SHADING_MODES } from "../HdModelShading";
 import { HD_TZHAAR_COLOR_WGSL } from "../HdTzHaarReskin";
@@ -460,7 +461,7 @@ function shade(skip: string, wireframe: boolean): string {
             hd.u_hdGroundFog.z * sceneFogHeight(input.v_hdPosition.y);
         fog = 1.0 - (1.0 - max(fog, hdDistanceFog)) * (1.0 - clamp(groundFog, 0.0, 1.0));
         fogColor = mix(hd.u_hdFogColor.rgb, vec3<f32>(0.25), min(hd.u_hdSky[11].w, 1.0));
-        if (fog > 0.0001 && hd.u_hdSky[0].w > 0.5) {
+        if (hd.u_hdFogColor.w <= 0.5 && fog > 0.0001 && hd.u_hdSky[0].w > 0.5) {
             let ray = normalize(input.v_hdPosition - hd.u_hdInverseView[3].xyz);
             let skyVisibility = smoothstep(0.85, 1.0, fog);
             fogColor = hdSkyColor(hd.u_hdSky, ray, skyVisibility);
@@ -533,8 +534,14 @@ export function createHdSceneShaders(wireframe = HD_WIREFRAME): WebGPUSceneShade
         ...AUTHORED_TEXTURE_SLOTS,
         deformPosition: `
     if (hd.u_hdEnabled > 0.5 && mapU.u_isWorldEntity == 0u) {
-        localPos += hdWindDisplacement(localPos, vertex.pos, modelInfo.tilePos / 128.0 + mapU.u_mapPos * 64.0,
-            drawInfo.gb, modelInfo.plane);
+        var windVertex = vertex.pos;
+        var origin = modelInfo.tilePos / 128.0 + mapU.u_mapPos * 64.0;
+        if ((drawInfo.g & ${WEATHER_MERGED_CANOPY}u) != 0u) {
+            origin = localPos.xz;
+            let floorHeight = getHeightInterp((origin - mapU.u_mapPos * 64.0) * 128.0, modelInfo.plane);
+            windVertex = vec3<f32>(0.0, min(0.0, localPos.y * 128.0 + floorHeight), 0.0);
+        }
+        windOffset += hdWindDisplacement(localPos, windVertex, origin, drawInfo.gb, modelInfo.plane);
     }
 `,
         varyings: `

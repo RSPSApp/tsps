@@ -6,7 +6,6 @@ const { Item } = require("../../src/main/typescript/elvarg/game/model/Item");
 const { ObjectIdentifiers: Objects } = require("../../src/main/typescript/elvarg/util/ObjectIdentifiers");
 const { NpcIdentifiers: Npcs } = require("../../src/main/typescript/elvarg/util/NpcIdentifiers");
 const { ItemIdentifiers: Items } = require("../../src/main/typescript/elvarg/util/ItemIdentifiers");
-const { TimerKey } = require("../../src/main/typescript/elvarg/util/timers/TimerKey");
 
 const { CacheDefinitions } = require("../../src/main/typescript/elvarg/game/cache/CacheDefinitions");
 const { GameObject } = require("../../src/main/typescript/elvarg/game/entity/impl/object/GameObject");
@@ -417,7 +416,7 @@ function onNpcAdded() {
     // one met at a tunnel door says nothing (226/01694 tick 9139, 227/00086 tick 12490).
     if (this.__barrowsLine) this.forceChat(this.__barrowsLine);
     // His first attack is three ticks after he appears (226/01694 ticks 8804-8807, 227/00550 ticks 27406-27409).
-    this.getTimers().extendOrRegister(TimerKey.COMBAT_ATTACK, 3);
+    this.getCombat().setAttackDelay(3);
     player.getPacketSender().sendEntityHint(this);
     takeOver(player, this);
   }

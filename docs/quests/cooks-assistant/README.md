@@ -34,9 +34,11 @@ answer of the "Where do I find..." menu has a capture (105335); the other answer
 - **open** No capture or Wiki page shows the journal line for an ingredient that is neither carried
   nor handed in, or one already handed in. Those keep a plain label and a struck-through label.
 
-- **open** Chat text wraps at a fixed character count rather than where live breaks its lines
-  (shared `Misc.wrapText`). Not re-checked against the captures; the chat boxes now lay text out with
-  `ChatTextLayout`, so this may be stale.
+- **fixed** Chat line breaks. Live breaks each chat line with `<br>`; this server sends the paragraph whole and
+  the client wraps it the way `ChatTextLayout.wrap` does. Against rsprox 1718 that gives live's lines for all 15 chat
+  boxes of the conversation (`tests/cooks-assistant-capture.test.cjs` compares the drawn lines).
+- **open** The completion scroll opens a tick after the quest completes; live closes the chatbox and opens it on
+  the completion tick (1718 tick 7095). `showCompletedScroll` waits a tick for every quest (#8279).
 - **fixed** The chat quest link follows the player's chatbox background, as live does (varbit
   chatbox_transparency 4608): `<col=081190>` opaque (a default player), `<col=0ab0ff>` transparent. Confirmed by the
   transcripts: `rsprox_transcripts/227/01718.txt:192` prints `[varbit] id=chatbox_transparency (4608), old=0, new=1` at
@@ -61,6 +63,14 @@ Rsprox 1718, ticks 7072-7095, carries the start and the all-ingredients hand-in 
 The live run on this server matches it box for box: speakers, text, options, item box objects 1933
 and 1927, varp 29 going 0 → 1 on continuing past "Yes, I'll help you.", 1 → 2 on continuing past the
 last line, scroll item 1891, 1 quest point, 300 Cooking XP.
+
+`tests/cooks-assistant-capture.test.cjs` checks this automatically: it replays 1718's clicks on the
+recorded ticks and compares every chat box (chathead, animation, name, text, drawn lines), menu, item
+box, game message, script 600, jingle, quest varps and varbits, inventory and XP change, and the scroll
+with what live sent (46 events). Two tick differences are allow-listed: the scroll above, and a held
+space bar at tick 7085, after which live, reading only so many client packets a tick, continued a tick
+later than this server. The walk to the Cook and the gathering of the ingredients (1718 ticks
+1994-2211: grain, hopper, flour bin, cow) are not compared.
 
 No capture has the in-progress journal, the not-started journal, or the "Talking to the Cook again"
 and "Where do I find..." branches, so those rest on the Wiki transcript alone.

@@ -121,7 +121,7 @@ const KNOWN = [
   { type: "tick", event: /^message:\{player\}\|Not exactly\./, live: 15, ours: 14 },
   { type: "tick", event: /^script:600$/, live: 15, ours: 14 },
   // The completion scroll opens a tick after the quest completes: showCompletedScroll (QuestRuntime.js) waits so the
-  // dialogue's interface removal cannot wipe it. Live closes the chatbox and opens the scroll in the same tick.
+  // dialogue's interface removal cannot wipe it. Live closes the chatbox and opens the scroll in the same tick (#8279).
   { type: "tick", event: /^scroll$/, live: 23, ours: 24 },
 ];
 const known = (d) => KNOWN.find((k) => k.type === d.type && k.event.test(d.event) && k.live === d.live && k.ours === d.ours);

@@ -1,4 +1,5 @@
-import { ConfigGroup, ConfigItem } from "@runelite/client/config/ConfigItem";
+import { NotesConfig } from "./NotesConfig";
+export { NotesConfig } from "./NotesConfig";
 import { ConfigChanged } from "@runelite/api/events";
 import { inject } from "@runelite/client/plugins/PluginInjector";
 import { ConfigManager } from "@runelite/client/config/ConfigManager";
@@ -6,10 +7,6 @@ import { Plugin, type PluginDescriptor } from "@runelite/client/plugins/Plugin";
 import { ClientToolbar } from "@runelite/client/ui/ClientToolbar";
 import type { NavigationButton } from "@runelite/client/ui/NavigationButton";
 import { createNotesNavigationButton } from "./NotesPanel";
-
-export const NotesConfig = ConfigGroup("notes", {
-    notes: ConfigItem({ name: "Notes", description: "Notes persisted locally.", textArea: true, default: "" }),
-});
 
 export type NotesPluginConfig = {
     enabled: boolean;

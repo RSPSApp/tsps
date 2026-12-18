@@ -1,5 +1,5 @@
 import { BANKMAIN, INVENTORY } from "@runelite/api/gameval/InterfaceID";
-import { runeliteImage } from "@runelite/client/ui/runeliteImages";
+import questIconUrl from "./icon.png";
 import { boldFont, overlayFont } from "@runelite/client/ui/overlay/OverlayFonts";
 import { sceneScale } from "@runelite/client/ui/overlay/SceneOverlayText";
 import { drawTextGL } from "../../../widgets/components/TextRenderer";
@@ -142,7 +142,7 @@ function questIcon(): HTMLCanvasElement | undefined {
         canvas.getContext("2d")?.drawImage(image, 0, 0);
         iconCanvas = canvas;
     };
-    image.src = runeliteImage("quest_icon.png");
+    image.src = questIconUrl;
     return undefined;
 }
 

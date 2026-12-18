@@ -1,8 +1,8 @@
 # WASD Camera
 
 All Settings > Controls > **WASD Camera**: W, A, S and D turn the camera, and Enter opens chat.
-It is the camera part of RuneLite's Key Remapping (`keyremapping`), built into the browser
-client. Upstream issue: RSPSApp/tsps#4424. Players on the official client through the RuneLite
+It is the camera part of RuneLite's Key Remapping (`keyremapping`), available through the Plugin hub.
+Install and enable it before logging in. Upstream issue: RSPSApp/tsps#4424. Players on the official client through the RuneLite
 gateway use RuneLite's own Key Remapping plugin; the gateway doesn't translate this one.
 
 The full plugin is [Key Remapping](../keyremapping/README.md) in the plugin list. While that is on,

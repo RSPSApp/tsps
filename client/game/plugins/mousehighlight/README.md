@@ -1,6 +1,6 @@
 # Mouse Tooltips
 
-A port of RuneLite 1.13.5's Mouse Tooltips (`mousehighlight`). It is on by default, as in RuneLite.
+A port of RuneLite 1.13.5's Mouse Tooltips (`mousehighlight`). Install it from the Plugin hub, then enable it in Configuration.
 
 The left-click option under the cursor shows as a tooltip just below it: "Attack Goblin (level-2)",
 "Take Bones", "Wear Bronze axe". Trivial options (Walk here, Cancel, Continue, Set heading) and

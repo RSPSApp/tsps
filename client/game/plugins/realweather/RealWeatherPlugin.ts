@@ -6,6 +6,7 @@ import { CLIENT_TOKEN, inject } from "@runelite/client/plugins/PluginInjector";
 import { PluginManager } from "@runelite/client/plugins/PluginManager";
 import { ClientToolbar } from "@runelite/client/ui/ClientToolbar";
 import { NavigationButton } from "@runelite/client/ui/NavigationButton";
+import sidebarIcon from "./sidebar.png";
 import { imageIcon } from "@runelite/client/ui/runeliteImages";
 import { createElement, type ReactNode } from "react";
 import type { OsrsRendererType } from "../../GameRenderers";
@@ -49,7 +50,7 @@ export class RealWeatherPlugin extends Plugin {
         this.options = readWeatherOptions(this.config);
         this.navigation ??= NavigationButton.builder()
             .tooltip("Real Weather")
-            .icon(imageIcon(`${process.env.PUBLIC_URL || ""}/gameframe317/compass.png`))
+            .icon(imageIcon(sidebarIcon))
             .priority(6)
             .onClick(() => openConfiguration(RealWeatherPlugin))
             .build();

@@ -1,6 +1,6 @@
 # Implings
 
-A port of RuneLite 1.13.5's Implings. It is on by default, as in RuneLite.
+A port of RuneLite 1.13.5's Implings. Install it from the Plugin hub, then enable it in Configuration.
 
 Each type of impling (baby, young, gourmet, earth, essence, eclectic, nature, magpie, ninja,
 crystal, dragon, lucky) has a mode:

@@ -1,4 +1,4 @@
-// Builds client/public/osrstranslate/additions-<language>.json: the OSRS Translate entries tsps
+// Builds client/game/plugins/osrstranslate/assets/additions-<language>.json: the OSRS Translate entries tsps
 // adds before the author's dictionaries have them. Historical source refs and project-owned
 // inputs in scripts/osrs-translate-additions/*.json provide the entries. The plugin uses an addition only
 // while the author's dictionary has no entry for it, and a fix only while his entry still holds
@@ -43,7 +43,7 @@ const read = (ref, path) => {
     }
 };
 
-const outDir = join(dirname(fileURLToPath(import.meta.url)), "..", "public", "osrstranslate");
+const outDir = join(dirname(fileURLToPath(import.meta.url)), "..", "game", "plugins", "osrstranslate", "assets");
 const localSources = loadLocalSources(join(dirname(fileURLToPath(import.meta.url)), "osrs-translate-additions"), LANGUAGES, FILES);
 mkdirSync(outDir, { recursive: true });
 

@@ -1,6 +1,7 @@
 import React, { useCallback, useState, useSyncExternalStore } from "react";
 import { NavigationButton } from "@runelite/client/ui/NavigationButton";
-import { imageIcon, runeliteImage } from "@runelite/client/ui/runeliteImages";
+import sidebarIcon from "./sidebar.png";
+import { imageIcon } from "@runelite/client/ui/runeliteImages";
 import { customPackError, isCustomPack, type TilePack } from "./tilePackData";
 import type { TilePacksPlugin } from "./TilePacksPlugin";
 
@@ -217,7 +218,7 @@ export function TilePacksPanel({ plugin }: { plugin: TilePacksPlugin }): JSX.Ele
 export function createTilePacksNavigationButton(plugin: TilePacksPlugin): NavigationButton {
     return NavigationButton.builder()
         .tooltip("Tile Packs")
-        .icon(imageIcon(runeliteImage("tile_packs_icon.png")))
+        .icon(imageIcon(sidebarIcon))
         .priority(4)
         .panel(() => <TilePacksPanel plugin={plugin} />)
         .build();

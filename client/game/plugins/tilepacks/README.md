@@ -29,7 +29,7 @@ As in the plugin, so the keys match a RuneLite profile:
   - `showVisible` / `showInvisible`: the list filters
   - `tilePacksVersion`: the plugin's v1 settings are migrated
 
-The packs are the plugin's `tilePacks.jsonc`, unchanged, in `client/public/tilepacks/`. To update
+The packs are the plugin's `tilePacks.jsonc`, unchanged, in `client/game/plugins/tilepacks/assets/`. To update
 them, copy the newer file over it.
 
 ## What it draws

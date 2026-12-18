@@ -36,6 +36,7 @@ import {
 import { fetchCacheList, loadCacheFilesAuto } from "./Caches";
 import { GameContainer } from "./GameContainer";
 import { pickRendererType } from "./GameRenderers";
+import { prepareHubPlugins } from "@runelite/client/plugins/hub";
 import { OsrsClient } from "./OsrsClient";
 import { GameState } from "./login/GameState";
 import {
@@ -340,7 +341,10 @@ function OsrsClientApp() {
 
             // ========== Create OsrsClient BEFORE cache download ==========
             // This allows the LoginRenderer to display download progress via the state machine
-            const rendererType = await pickRendererType();
+            const [rendererType] = await Promise.all([
+                pickRendererType(),
+                new URLSearchParams(window.location.search).has("edit") ? undefined : prepareHubPlugins(),
+            ]);
             if (!rendererType) {
                 setErrorMessage("No renderers available");
                 return;

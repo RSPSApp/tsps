@@ -34,7 +34,6 @@ export class WasdCameraPlugin extends Plugin implements ClientPlugin, WasdCamera
         name: "WASD Camera",
         description: "All Settings > Controls: W, A, S and D turn the camera; press Enter to chat.",
         tags: ["wasd", "camera", "keys", "chat"],
-        hidden: true,
         configKey: "wasdcameraplugin",
     };
 

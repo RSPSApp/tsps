@@ -152,6 +152,13 @@ try {
         },
     };
     const plugin = new FirstPersonPlugin(client);
+    void plugin.start();
+    void plugin.stop();
+    input.onKeyDown({ code: "Backquote", key: "`", keyCode: 192, preventDefault() {} } as KeyboardEvent);
+    assert.equal(plugin.isActive(), false, "stopped plugin released its hotkey");
+    input.keyEvents.length = 0;
+    input.keys.clear();
+    void plugin.start();
     plugin.onKeyDown({ code: "Backquote", repeat: false } as KeyboardEvent);
     assert.equal(gameMessages.length, 1);
     assert.match(gameMessages[0], /Backquote.*exits close camera/);

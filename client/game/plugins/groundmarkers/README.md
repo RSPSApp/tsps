@@ -1,6 +1,6 @@
 # Ground Markers
 
-A port of RuneLite 1.13.3's Ground Markers. It is on by default, as in RuneLite.
+A port of RuneLite 1.13.3's Ground Markers. Install it from the Plugin hub, then enable it in Configuration.
 
 ## Marking
 

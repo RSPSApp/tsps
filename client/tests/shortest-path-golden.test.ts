@@ -32,10 +32,10 @@ const player: { -readonly [K in keyof PlayerSnapshot]: PlayerSnapshot[K] } = {
 const xyz = (packed: number) => `${unpackWorldX(packed)},${unpackWorldY(packed)},${unpackWorldPlane(packed)}`;
 
 async function main(): Promise<void> {
-    const map = await loadCollisionMap(readFileSync("public/shortestpath/collision-map.zip"));
+    const map = await loadCollisionMap(readFileSync("game/plugins/shortestpath/assets/collision-map.zip"));
     const plugin = new ShortestPathPlugin({} as any, {
         configManager: config,
-        readText: async (path) => readFileSync(`public/${path}`, "utf8"),
+        readText: async (path) => readFileSync(path.replace(/^shortestpath\//, "game/plugins/shortestpath/assets/"), "utf8"),
         player: () => player,
         backend: { ready: Promise.resolve(), map: () => map, search: () => () => {}, dispose() {} },
     });

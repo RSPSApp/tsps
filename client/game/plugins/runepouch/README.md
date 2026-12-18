@@ -1,6 +1,6 @@
 # Rune Pouch
 
-A port of RuneLite's Rune Pouch plugin. It is on by default, as in RuneLite.
+A port of RuneLite's Rune Pouch plugin. Install it from the Plugin hub, then enable it in Configuration.
 
 It shows what is in your rune pouch or divine rune pouch, including the Trouver-locked
 versions, without opening it. The contents come from the pouch's own varbits

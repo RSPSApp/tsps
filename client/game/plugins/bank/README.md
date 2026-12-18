@@ -1,7 +1,7 @@
 # Bank
 
 The value parts of RuneLite's core Bank plugin (`net.runelite.client.plugins.bank`, BSD-2) at
-RuneLite 1.13.3. It's on by default, as in RuneLite. Its config group (`bank`) and keys are
+RuneLite 1.13.3. Install it from the Plugin hub, then enable it in Configuration. Its config group (`bank`) and keys are
 RuneLite's: `showGE`, `showHA`, `showExact`.
 
 ## What it does

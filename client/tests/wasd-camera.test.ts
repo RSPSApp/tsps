@@ -354,12 +354,11 @@ async function main() {
         resetClientPreferencesCache();
     }
 
-    // The client plugin hosting it is hidden from the plugin list and always running. WASD works
+    // After installing and enabling the plugin, WASD works
     // only once the world's server offers it at login (its WasdCamera plugin), and the player has
     // turned it on.
     {
-        assert.equal(WasdCameraPlugin.descriptor.hidden, true);
-        assert.notEqual(WasdCameraPlugin.descriptor.enabledByDefault, false);
+        assert.notEqual(WasdCameraPlugin.descriptor.hidden, true);
         let on = true;
         const preference = { isEnabled: () => on, setEnabled: (value: boolean) => void (on = value), subscribe: () => () => {} } as any;
         const plugin = new WasdCameraPlugin({

@@ -1,6 +1,7 @@
 import { useCallback, useId, useState, useSyncExternalStore, type CSSProperties } from "react";
 import { NavigationButton } from "@runelite/client/ui/NavigationButton";
-import { imageIcon, runeliteImage } from "@runelite/client/ui/runeliteImages";
+import sidebarIcon from "./sidebar.png";
+import { imageIcon } from "@runelite/client/ui/runeliteImages";
 import { resolveSceneryFogRange } from "../../../render/RenderDistancePolicy";
 import { clampDistantWorldNumber, DistantWorldConfig, fogModes, performanceModes, scalingOptions,
     type DistantWorldNumberKey, type FogMode, type PerformanceMode } from "./DistantWorldConfig";
@@ -234,6 +235,6 @@ function DistantWorldPanel({ plugin }: { plugin: DistantWorldPlugin }) {
 }
 
 export function createDistantWorldNavigationButton(plugin: DistantWorldPlugin): NavigationButton {
-    return NavigationButton.builder().tooltip("Distant World").icon(imageIcon(runeliteImage("tile_packs_icon.png")))
+    return NavigationButton.builder().tooltip("Distant World").icon(imageIcon(sidebarIcon))
         .priority(5).panel(() => <DistantWorldPanel plugin={plugin} />).build();
 }

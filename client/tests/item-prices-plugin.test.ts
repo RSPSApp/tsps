@@ -193,9 +193,9 @@ const actionBounds = findInteractionTextBounds([bankRoot, itemWidget, nativeActi
 assert.ok(actionBounds && !overlaps(priceRects[0], actionBounds), "Item Prices avoids measured native action text");
 // Register in the shipped order, then draw each overlay once for a first hover. Item Stats must
 // publish its tooltip bounds before Item Prices places its own panel in the same pass.
-const registry = readFileSync(new URL("../runelite/client/plugins/index.ts", import.meta.url), "utf8");
-const corePlugins = registry.slice(registry.indexOf("export const CORE_PLUGINS"));
-const statsFirst = corePlugins.indexOf("    ItemStatsPlugin,") < corePlugins.indexOf("    ItemPricesPlugin,");
+const registry = readFileSync(new URL("../runelite/client/plugins/hub.ts", import.meta.url), "utf8");
+const corePlugins = registry;
+const statsFirst = corePlugins.indexOf(".then(m => m.ItemStatsPlugin)") < corePlugins.indexOf(".then(m => m.ItemPricesPlugin)");
 assert.ok(statsFirst, "production registers Item Stats before Item Prices");
 const firstHoverPrices = new ItemPricesPlugin(client);
 const firstHoverStats = new ItemStatsPlugin(client);

@@ -3,8 +3,8 @@ import assert from "node:assert/strict";
 import { ConfigManager } from "@runelite/client/config/ConfigManager";
 import { inject } from "@runelite/client/plugins/PluginInjector";
 import { ClientScriptLoader } from "../game/cs2/ClientScriptLoader";
-import { PrayerPlugin } from "../game/plugins/tabreorder/PrayerPlugin";
-import { SpellbookPlugin } from "../game/plugins/tabreorder/SpellbookPlugin";
+import { PrayerPlugin } from "../game/plugins/prayer/PrayerPlugin";
+import { SpellbookPlugin } from "../game/plugins/spellbook/SpellbookPlugin";
 import {
     defaultOrder,
     moveSpell,

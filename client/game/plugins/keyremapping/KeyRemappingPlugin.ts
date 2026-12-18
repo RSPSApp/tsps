@@ -1,4 +1,4 @@
-import type { ConfigChanged } from "@runelite/api/events";
+import type { ConfigChanged, PluginChanged } from "@runelite/api/events";
 import { ConfigManager } from "@runelite/client/config/ConfigManager";
 import { ChatboxPanelManager } from "@runelite/client/game/chatbox/ChatboxPanelManager";
 import { Plugin, type PluginDescriptor } from "@runelite/client/plugins/Plugin";
@@ -46,6 +46,11 @@ export class KeyRemappingPlugin extends Plugin implements ClientPlugin {
     protected override async shutDown(): Promise<void> {
         this.remapping.detach();
         this.plugins.getPlugin(WasdCameraPlugin)?.setOverridden(false);
+    }
+
+    onPluginChanged(event: PluginChanged): void {
+        const plugin = event.getPlugin();
+        if (plugin instanceof WasdCameraPlugin && event.isEnabled()) plugin.setOverridden(true);
     }
 
     onConfigChanged(event: ConfigChanged): void {

@@ -44,7 +44,6 @@ export class BugReportPlugin extends Plugin {
         name: "Report a Bug",
         description: "Opens a prefilled GitHub issue for the bug, also with ::bug.",
         tags: ["bug", "report", "feedback"],
-        hidden: true,
         configKey: "bugreportplugin",
     };
 

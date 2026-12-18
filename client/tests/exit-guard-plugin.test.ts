@@ -16,10 +16,10 @@ assert.equal(ExitGuardPlugin.descriptor.name, "Exit Guard");
 assert.equal(ExitGuardPlugin.descriptor.enabledByDefault, false, "off until the player turns it on");
 assert.equal(ExitGuardPlugin.descriptor.configKey, "exitguardplugin");
 const registry = readFileSync(
-    new URL("../runelite/client/plugins/index.ts", import.meta.url),
+    new URL("../runelite/client/plugins/hub.ts", import.meta.url),
     "utf8",
 );
-assert.match(registry, /^\s+ExitGuardPlugin,$/m, "registered as a core plugin");
+assert.match(registry, /m\.ExitGuardPlugin\)/, "registered in the hub");
 
 // --- The page, as far as the guard can see -----------------------------------------------------
 

@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import { NavigationButton } from "@runelite/client/ui/NavigationButton";
+import sidebarIcon from "./icon.png";
 import { imageIcon, runeliteImage } from "@runelite/client/ui/runeliteImages";
 import { getDefinitionArchiveKey } from "../../../custom/archives/ArchivedDefinitionStore";
 import { CustomItemRegistry } from "../../../custom/items/CustomItemRegistry";
@@ -355,7 +356,7 @@ export function LootTrackerPanel({ plugin }: { plugin: LootTrackerPlugin }): JSX
 export function createLootTrackerNavigationButton(plugin: LootTrackerPlugin): NavigationButton {
     return NavigationButton.builder()
         .tooltip("Loot Tracker")
-        .icon(imageIcon(runeliteImage("loot_tracker_icon.png")))
+        .icon(imageIcon(sidebarIcon))
         .priority(8)
         .panel(() => <LootTrackerPanel plugin={plugin} />)
         .build();

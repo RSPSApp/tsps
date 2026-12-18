@@ -182,7 +182,7 @@ export function computeTracerIndex(pathLength: number, nowMs: number): number {
     return step % windowSize;
 }
 
-/** Public URL for the upstream world map target marker (`public/shortestpath/marker.png`). */
+/** Public URL for the upstream world map target marker (`game/plugins/shortestpath/assets/marker.png`). */
 export function shortestPathMarkerUrl(): string {
     const base = (process.env.PUBLIC_URL ?? "").replace(/\/$/, "");
     return `${base}/shortestpath/marker.png`;

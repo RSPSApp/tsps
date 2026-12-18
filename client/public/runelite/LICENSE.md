@@ -1,6 +1,6 @@
 # Sidebar and Quest Helper images
 
-These images are used by the RuneLite-style sidebar and the Quest Helper panels.
+The plugin sidebar icons now live alongside their plugins as icon.png or sidebar.png. The original filenames below identify their upstream sources.
 
 From RuneLite (https://github.com/runelite/runelite, `runelite-client/src/main/resources/`):
 

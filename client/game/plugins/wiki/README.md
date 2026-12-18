@@ -1,6 +1,6 @@
 # Wiki
 
-A port of RuneLite 1.13.5's Wiki (`wiki`). It is on by default, as in RuneLite.
+A port of RuneLite 1.13.5's Wiki (`wiki`). Install it from the Plugin hub, then enable it in Configuration.
 
 - **Lookup**: click the wiki button under the minimap, then an NPC, object, ground item or item in
   an interface, and its OSRS Wiki page opens in a new tab (`Special:Lookup` with its id, name and,

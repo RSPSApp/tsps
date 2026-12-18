@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { NavigationButton } from "@runelite/client/ui/NavigationButton";
+import sidebarIcon from "./icon.png";
 import { imageIcon, runeliteImage } from "@runelite/client/ui/runeliteImages";
 import { IndexType } from "../../../rs/cache/IndexType";
 import { OVERALL_ICON_SPRITE, skillIconSprite } from "../../../rs/skill/skillIcons";
@@ -307,7 +308,7 @@ export function XpPanel({ plugin }: { plugin: XpTrackerPlugin }): JSX.Element {
 export function createXpTrackerNavigationButton(plugin: XpTrackerPlugin): NavigationButton {
     return NavigationButton.builder()
         .tooltip("XP Tracker")
-        .icon(imageIcon(runeliteImage("xp_overall.png")))
+        .icon(imageIcon(sidebarIcon))
         .priority(2)
         .panel(() => <XpPanel plugin={plugin} />)
         .build();

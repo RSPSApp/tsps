@@ -8,10 +8,11 @@ import "./GuidePanel.css";
 import { useCallback, useEffect, useState, useSyncExternalStore, type MouseEvent } from "react";
 
 import { NavigationButton } from "@runelite/client/ui/NavigationButton";
+import sidebarIcon from "./icon.png";
 import { imageIcon } from "@runelite/client/ui/runeliteImages";
 import type { GuidePlugin } from "./GuidePlugin";
 import { cssColor, questNameColor, requirementColor, visibleRows, type QuestRow } from "./GuideView";
-import { guideImage, requirementIcon } from "./QuestInfo";
+import { requirementIcon } from "./QuestInfo";
 
 type Menu = { x: number; y: number; uri: string } | undefined;
 
@@ -133,7 +134,7 @@ export function GuidePanel({ plugin }: { plugin: GuidePlugin }): JSX.Element {
 export function createGuideNavigationButton(plugin: GuidePlugin): NavigationButton {
     return NavigationButton.builder()
         .tooltip("Optimal Quest Guide")
-        .icon(imageIcon(guideImage("panel_icon.png")))
+        .icon(imageIcon(sidebarIcon))
         .priority(7)
         .panel(() => <GuidePanel plugin={plugin} />)
         .build();

@@ -17,6 +17,28 @@ async function main(): Promise<void> {
     const bus = new EventBus();
     const config = new ConfigManager(bus);
     const manager = new PluginManager(bus, config);
+    const fresh = new PluginManager(new EventBus(), new ConfigManager());
+    fresh.loadCorePlugins(HUB_PLUGINS);
+    assert.ok(HUB_PLUGINS.length >= 72);
+    assert.equal(new Set(HUB_PLUGINS.map(entry => fresh.keyOf(entry))).size, HUB_PLUGINS.length);
+    for (const entry of HUB_PLUGINS) {
+        assert.equal(typeof entry.load, "function", entry.descriptor.name);
+        assert.equal(fresh.isInstalled(entry), false, entry.descriptor.name);
+        assert.equal(fresh.getState(entry), "disabled", entry.descriptor.name);
+    }
+    const catalogue = renderToStaticMarkup(createElement(PluginListPanel, {
+        pluginManager: fresh, configManager: new ConfigManager(),
+    }));
+    assert.equal((catalogue.match(/<article/g) ?? []).length, HUB_PLUGINS.length);
+    assert.match(catalogue, /raw\.githubusercontent\.com\/RSPSApp\/tsps-client-plugins\/[a-f0-9]{40}\/plugins\/hd\/icon.png/);
+    assert.match(catalogue, /\/missingicon.png/);
+    assert.doesNotMatch(catalogue, /role="switch"/);
+    const graphics = HUB_PLUGINS.find(entry => entry.descriptor.configKey === "hdplugin")!;
+    await fresh.setPluginEnabled(graphics, true);
+    assert.equal(fresh.needsReload(graphics), true, "HD needs graphics pipelines on first enable");
+    assert.equal(fresh.getPlugin(graphics)?.isStarted(), false);
+    await fresh.remove(graphics);
+    assert.equal(fresh.needsReload(graphics), false);
     let downloads = 0;
     let constructed = 0;
     let ticks = 0;

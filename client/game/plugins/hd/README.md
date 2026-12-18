@@ -1,7 +1,8 @@
 # 117 HD
 
-Opt in through **xRSPS → 117 HD**. Disabled on fresh installs; explicit choices
-persist in browser storage. Turning 117 HD on or off takes effect during play.
+Install **117 HD** from the Plugin hub, enable it and refresh the client so the
+renderer can create its graphics pipelines. Once loaded, you can switch HD off
+and on during play. The client remembers your choice.
 117 HD targets 60 FPS by default. Turn off **Unlock FPS** to use the legacy
 50 FPS cap. The **Wireframe** setting takes effect after reloading the client.
 

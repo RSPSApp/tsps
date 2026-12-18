@@ -1,7 +1,8 @@
 import { useCallback, useSyncExternalStore } from "react";
 
 import { NavigationButton } from "@runelite/client/ui/NavigationButton";
-import { imageIcon, runeliteImage } from "@runelite/client/ui/runeliteImages";
+import sidebarIcon from "./icon.png";
+import { imageIcon } from "@runelite/client/ui/runeliteImages";
 import type { NotesPlugin } from "./NotesPlugin";
 
 /** The Notes plugin's sidebar panel: one text area, saved as you type. */
@@ -27,7 +28,7 @@ export function NotesPanel({ plugin }: { plugin: NotesPlugin }): JSX.Element {
 export function createNotesNavigationButton(plugin: NotesPlugin): NavigationButton {
     return NavigationButton.builder()
         .tooltip("Notes")
-        .icon(imageIcon(runeliteImage("notes_icon.png")))
+        .icon(imageIcon(sidebarIcon))
         .priority(7)
         .panel(() => <NotesPanel plugin={plugin} />)
         .build();

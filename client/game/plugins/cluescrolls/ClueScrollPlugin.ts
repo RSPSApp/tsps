@@ -8,7 +8,7 @@ import { ChatMessageType } from "@runelite/api/ChatMessageType";
 import type { NPC } from "@runelite/api/Client";
 import type { WorldPoint } from "@runelite/api/coords/WorldPoint";
 import * as EnumID from "@runelite/api/EnumID";
-import type { ChatMessage, CommandExecuted, ConfigChanged, GameStateChanged, ItemContainerChanged, NpcDespawned, NpcSpawned, WidgetLoaded } from "@runelite/api/events";
+import type { ChatMessage, CommandExecuted, ConfigChanged, GameStateChanged, ItemContainerChanged, NpcDespawned, NpcSpawned, PluginChanged, WidgetLoaded } from "@runelite/api/events";
 import { GameState } from "@runelite/api/GameState";
 import * as InventoryID from "@runelite/api/gameval/InventoryID";
 import * as ItemID from "@runelite/api/gameval/ItemID";
@@ -100,6 +100,7 @@ export class ClueScrollPlugin extends Plugin {
     readonly chatboxPanelManager: ChatboxPanelManager;
     readonly worldMapPointManager: WorldMapPointManager;
     readonly notes: ClueScrollNotes;
+    private readonly plugins?: PluginManager;
     private readonly tagManagerOverride?: TagManager;
     private registeredTags?: TagManager;
     private readonly images = new ClueScrollImages();
@@ -138,6 +139,7 @@ export class ClueScrollPlugin extends Plugin {
         this.worldMapPointManager = deps?.worldMapPointManager ?? inject(WorldMapPointManager);
         this.notes = new ClueScrollNotes(this.configManager, this.chatboxPanelManager);
         this.tagManagerOverride = deps?.tagManager;
+        if (!deps) this.plugins = inject(PluginManager);
     }
 
     // ------------------------------------------------------------------ accessors
@@ -291,11 +293,15 @@ export class ClueScrollPlugin extends Plugin {
     /** Bank Tags' TagManager (RuneLite's PluginDependency(BankTagsPlugin)), when that plugin is loaded. */
     tagManager(): TagManager | undefined {
         if (this.tagManagerOverride) return this.tagManagerOverride;
-        try {
-            return inject(PluginManager).getPlugin(BankTagsPlugin)?.tagManager;
-        } catch {
-            return undefined;
-        }
+        return this.plugins?.getPlugin(BankTagsPlugin)?.tagManager;
+    }
+
+    onPluginChanged(event: PluginChanged): void {
+        const bank = event.getPlugin();
+        if (!(bank instanceof BankTagsPlugin)) return;
+        if (this.registeredTags) unregisterClueTags(this.registeredTags);
+        this.registeredTags = event.isEnabled() ? bank.tagManager : undefined;
+        if (this.registeredTags) registerClueTags(this, this.registeredTags);
     }
 
     testClueTag(itemId: number): boolean {

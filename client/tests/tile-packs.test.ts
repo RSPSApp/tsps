@@ -30,7 +30,7 @@ const clearConfig = () => {
 };
 
 // --- The bundled data: the Hub's file, parsed as the plugin does ------------------------------
-const bundledText = readFileSync(new URL("../public/tilepacks/tilePacks.jsonc", import.meta.url), "utf8");
+const bundledText = readFileSync(new URL("../game/plugins/tilepacks/assets/tilePacks.jsonc", import.meta.url), "utf8");
 const bundled = parseBundledPacks(bundledText);
 assert.equal(bundled.size, 84, "84 packs in the Hub's tilePacks.jsonc");
 for (const pack of bundled.values()) {

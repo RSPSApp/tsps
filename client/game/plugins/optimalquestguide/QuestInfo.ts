@@ -29,7 +29,7 @@ export type QuestInfo = QuestData & {
     questState?: QuestState;
 };
 
-/** One of the plugin's images in `public/optimalquestguide/` (credited in its LICENSE.md). */
+/** One of the plugin's images in `game/plugins/optimalquestguide/assets/` (credited in its LICENSE.md). */
 export function guideImage(file: string): string {
     const base = (process.env.PUBLIC_URL ?? "").replace(/\/$/, "");
     return `${base}/optimalquestguide/${file}`;

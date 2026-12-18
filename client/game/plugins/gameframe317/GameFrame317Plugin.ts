@@ -9,11 +9,11 @@ import { GAMEFRAME_LAYOUT_DROPDOWN, GAMEFRAME_317_OPTION, VARP_GAMEFRAME_317 } f
  * Classic 317 chrome, drawn behind live OSRS widgets in fixed or resizable mode.
  */
 
-// Hand-cut resizable sidebar sprite (public/gameframe317/sidebar_inv.png).
+// Hand-cut resizable sidebar sprite (game/plugins/gameframe317/assets/sidebar_inv.png).
 // panel* is where the fixed invback (553,205,190x261) sits inside the sprite, so
 // that area can be mapped onto the OSRS sidebar content rect at draw time.
 const SIDEBAR_SPRITE = { width: 237, height: 338, panelLeft: 22, panelTop: 39, panelW: 190, panelH: 261 };
-// Chat section sprite (public/gameframe317/chat_section.png); back* is the
+// Chat section sprite (game/plugins/gameframe317/assets/chat_section.png); back* is the
 // parchment/text area inside it, anchored to the OSRS chat rect. This is a
 // logical cutout grid - the sprite is stretched to the chat rect at draw time,
 // so the PNG just needs enough resolution (currently a 2x/Retina export).
@@ -69,7 +69,6 @@ export class GameFrame317Plugin extends Plugin implements ClientPlugin {
         name: "Gameframe 317",
         description: "Classic 317 gameframe chrome.",
         tags: ["gameframe"],
-        hidden: true,
         configKey: "gameframe317plugin",
     };
 
@@ -78,7 +77,7 @@ export class GameFrame317Plugin extends Plugin implements ClientPlugin {
         return this.osrsClient.widgetManager?.rootInterface === 548;
     }
     private get enabled(): boolean {
-        return (this.fixed || this.osrsClient.widgetManager?.rootInterface === 161) &&
+        return this.isEnabled() && (this.fixed || this.osrsClient.widgetManager?.rootInterface === 161) &&
             this.osrsClient.varManager?.getVarp(VARP_GAMEFRAME_317) === 1;
     }
     private ready = false;
@@ -114,6 +113,10 @@ export class GameFrame317Plugin extends Plugin implements ClientPlugin {
             drawGameFrame: (context) => this.fixed ? this.drawFixed(context) : this.drawResizable(context),
         };
         // The sprites (~660 KB) load the first time the frame is shown, not on every client start.
+    }
+
+    protected async shutDown(): Promise<void> {
+        if (this.osrsClient.widgetManager) this.updateWidgetLayout();
     }
 
     handleClientCommand(command: string): boolean {

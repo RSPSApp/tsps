@@ -1,6 +1,6 @@
 # Run Energy
 
-A port of RuneLite 1.13.5's Run Energy (`runenergy`). It is on by default, as in RuneLite.
+A port of RuneLite 1.13.5's Run Energy (`runenergy`). Install it from the Plugin hub, then enable it in Configuration.
 
 Hovering the run orb shows a tooltip: your weight, how long your energy lasts running ("Run Time
 Remaining", from weight, Agility, a stamina potion or a ring of endurance) and the time to 100%

@@ -18,7 +18,7 @@ for (const [width, height, root, dpr, nativeWidth] of [
     [250, 400, 161, 1, 250], [375, 812, 601, 2, 523], [375, 400, 161, 2, 375],
     [1280, 720, 161, 1, 1280], [812, 375, 601, 2, 884],
 ]) {
-    const client = { runeLite: { pluginManager: { getPlugin: () => timers } },
+    const client = { runeLite: { pluginManager: { getPluginByKey: () => timers } },
         widgetManager: { rootInterface: root, canvasWidth: nativeWidth, canvasHeight: height,
             minimapWidget: { width: 170, _absX: (width - 185) * dpr, _absY: 5 * dpr, _absWidth: 170 * dpr, _absHeight: 160 * dpr },
             getAllGroupRoots: (group: number) => group === 162

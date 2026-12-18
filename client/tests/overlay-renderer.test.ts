@@ -254,7 +254,7 @@ const overlayBelowMinimap: WidgetOverlay = { signature: () => "", draw: () => []
 const timers = new TimersPlugin();
 timers.poison.sync(300, 1);
 timers.freeze.sync(300, 1);
-client.runeLite = { pluginManager: { getPlugin: () => timers } };
+client.runeLite = { pluginManager: { getPluginByKey: () => timers } };
 for (const [width, height, dpr] of [[848, 720, 1], [640, 385, 2], [1200, 800, 1]]) {
     canvas = { w: width * dpr, h: height * dpr };
     layoutFor();

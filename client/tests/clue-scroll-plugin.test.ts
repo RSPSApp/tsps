@@ -65,14 +65,13 @@ assert.equal(items.identify.enum, IdentificationMode);
 assert.equal(Object.keys(items).length, 2, "two settings, as RuneLite");
 
 // --- Registration ------------------------------------------------------------------------------------
-// The core plugin list cannot be imported under Node (it pulls in every plugin, and some touch
-// browser globals or syntax tsx cannot transform), so the order is checked in the list's source:
+// Check the order of the hub entries:
 // Clue Scroll must come after Bank Tags, whose TagManager it registers its tags with.
-const registry = fs.readFileSync(path.join(__dirname, "../runelite/client/plugins/index.ts"), "utf8");
-const list = registry.slice(registry.indexOf("CORE_PLUGINS"), registry.indexOf("];", registry.indexOf("CORE_PLUGINS")));
-const bankTagsAt = list.indexOf("    BankTagsPlugin,");
-const clueAt = list.indexOf("    ClueScrollPlugin,");
-assert.ok(bankTagsAt >= 0 && clueAt >= 0, "both are core plugins");
+const registry = fs.readFileSync(path.join(__dirname, "../runelite/client/plugins/hub.ts"), "utf8");
+const list = registry;
+const bankTagsAt = list.indexOf(".then(m => m.BankTagsPlugin)");
+const clueAt = list.indexOf(".then(m => m.ClueScrollPlugin)");
+assert.ok(bankTagsAt >= 0 && clueAt >= 0, "both are hub plugins");
 assert.ok(clueAt > bankTagsAt, "Clue Scroll is listed after Bank Tags");
 void BankTagsPlugin;
 

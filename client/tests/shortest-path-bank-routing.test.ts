@@ -26,7 +26,7 @@ import { SKILL_LEVELS_LENGTH, type Transport } from "../game/plugins/shortestpat
 import { TransportType } from "../game/plugins/shortestpath/transport/TransportType";
 import { packWorldPoint as p } from "../game/plugins/shortestpath/WorldPointUtil";
 
-const LOCAL_BANK_TSV = "public/shortestpath/bank.tsv";
+const LOCAL_BANK_TSV = "game/plugins/shortestpath/assets/bank.tsv";
 
 const questId = (name: string): number => {
     const entry = QUESTS.find(([, n]) => n === name);
@@ -76,7 +76,7 @@ const itemName = (id: number) => ITEM_NAMES[id] ?? `Item ${id}`;
 
 async function main(): Promise<void> {
     // --- 1. parseBankDestinations & loadBankDestinations -----------------------------------------
-    assert.ok(existsSync(LOCAL_BANK_TSV), "public/shortestpath/bank.tsv must exist");
+    assert.ok(existsSync(LOCAL_BANK_TSV), "game/plugins/shortestpath/assets/bank.tsv must exist");
     const bankTsvPath = LOCAL_BANK_TSV;
     const bankTsv = readFileSync(bankTsvPath, "utf8");
     const banks = parseBankDestinations(bankTsv);
@@ -137,7 +137,7 @@ async function main(): Promise<void> {
     }
 
     // --- 3. usableCarried vs usableBanked across teleportation item modes ------------------------
-    const allTransports = await loadTransports(async (path) => readFileSync(`public/${path}`, "utf8"));
+    const allTransports = await loadTransports(async (path) => readFileSync(path.replace(/^shortestpath\//, "game/plugins/shortestpath/assets/"), "utf8"));
     const findTransport = (predicate: (t: Transport) => boolean, label: string): Transport => {
         const found = allTransports.find(predicate);
         assert.ok(found, `transport found: ${label}`);

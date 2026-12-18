@@ -8,7 +8,7 @@ const path = require("node:path");
 const AdmZip = require("adm-zip");
 
 const SCRIPT = path.join(__dirname, "..", "scripts", "export-collision-map.cjs");
-const COMMITTED = path.join(__dirname, "..", "..", "client", "public", "shortestpath", "collision-map.zip");
+const COMMITTED = path.join(__dirname, "..", "..", "client", "game", "plugins", "shortestpath", "assets", "collision-map.zip");
 // Lumbridge, Lumbridge Castle's north side and Varrock's south gate: walls, doors and upper floors.
 const REGIONS = [12850, 12851, 12853];
 
@@ -35,7 +35,7 @@ test("a rerun writes identical bytes, matching the committed collision map", () 
     assert.deepEqual(names, ["50_50", "50_51", "50_53"]);
     for (const name of names) {
       assert.ok(committed.getEntry(name).getData().equals(exported.getEntry(name).getData()),
-        `${name} is stale in client/public/shortestpath/collision-map.zip: rerun the exporter`);
+        `${name} is stale in client/game/plugins/shortestpath/assets/collision-map.zip: rerun the exporter`);
     }
 
     const lumbridge = exported.getEntry("50_50").getData();

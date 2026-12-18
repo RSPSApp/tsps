@@ -51,7 +51,7 @@ class MemoryStorage implements ConfigStorage {
 }
 
 const settle = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
-const publicFile = (url: string) => new URL(`../public${url}`, import.meta.url);
+const publicFile = (url: string) => new URL(`../game/plugins/optimalquestguide/assets/${url.replace(/^\/optimalquestguide\//, "")}`, import.meta.url);
 const ENGINE_LOGGED_IN = 30;
 const ENGINE_LOGIN_SCREEN = 10;
 const COOKS_ASSISTANT_VARP = 29;

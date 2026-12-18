@@ -2,7 +2,7 @@
 
 A port of [Skretzo's Shortest Path](https://github.com/Skretzo/shortest-path). The code is ported
 from commit `142e73e2` (2026-10-20, before v1.22.2). The transport data (`item-variations.tsv` and
-`transports/*.tsv` in `client/public/shortestpath/`) is v1.23.1 (commit `0effba9d`), byte for byte;
+`transports/*.tsv` in `client/game/plugins/shortestpath/assets/`) is v1.23.1 (commit `0effba9d`), byte for byte;
 `client/tests/shortest-path-transports.test.ts` checks each file's git blob id. It finds the quickest route to a tile, walking and using the transports and teleports
 the account can use, and draws it on the scene tiles, the minimap and the world map. It is off by
 default, as an unenabled plugin hub plugin is; turn it on in the plugin list.
@@ -49,7 +49,7 @@ and `name` fields. Server plugin messages keep the `(channel, data)` form, with 
 
 ## The collision map
 
-`client/public/shortestpath/collision-map.zip` is made from this server's own cache, not taken from
+`client/game/plugins/shortestpath/assets/collision-map.zip` is made from this server's own cache, not taken from
 upstream, so routes follow the walls the server moves players through. It is generated output:
 never edit it, rerun the exporter after a cache update or a `data/regions` replacement.
 

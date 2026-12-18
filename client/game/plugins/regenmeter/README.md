@@ -1,6 +1,6 @@
 # Regeneration Meter
 
-A port of RuneLite 1.13.5's Regeneration Meter (`regenmeter`). It is on by default, as in RuneLite.
+A port of RuneLite 1.13.5's Regeneration Meter (`regenmeter`). Install it from the Plugin hub, then enable it in Configuration.
 
 A red ring around the hitpoints orb fills up to your next hitpoint (every 100 ticks, 50 with Rapid
 Heal), and a blue one around the special attack orb up to the next 10% (every 50 ticks, 25 with a

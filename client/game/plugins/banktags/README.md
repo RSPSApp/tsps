@@ -1,7 +1,7 @@
 # Bank Tags
 
 A port of RuneLite's core Bank Tags plugin (`net.runelite.client.plugins.banktags`, BSD-2) at
-RuneLite 1.13.3 (`9821e4d4e8`). It's on by default, as in RuneLite. Its config group (`banktags`)
+RuneLite 1.13.3 (`9821e4d4e8`). Install it from the Plugin hub, then enable it in Configuration. Its config group (`banktags`)
 and keys are RuneLite's:
 - `item_<id>`
 - `tagtabs`

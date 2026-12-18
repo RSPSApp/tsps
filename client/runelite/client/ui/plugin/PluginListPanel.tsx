@@ -4,6 +4,7 @@ import type { PluginClass } from "@runelite/client/plugins/Plugin";
 import type { PluginManager } from "@runelite/client/plugins/PluginManager";
 import type { ConfigManager } from "@runelite/client/config/ConfigManager";
 import { RuneLiteConfig } from "@runelite/client/config/RuneLiteConfig";
+import revision from "../../../../game/plugins/hub-revision.json";
 import catalogue from "../../../../game/plugins/hub-catalogue.json";
 import { PluginConfigView } from "./PluginConfigView";
 import { PluginListItem } from "./PluginListItem";
@@ -13,6 +14,8 @@ import { onConfigurationRequest, takePendingConfiguration } from "@runelite/clie
 
 /** The client's own settings row, pinned above the plugins (RuneLite's "RuneLite" entry). */
 const CLIENT_NAME = "RSPS.app";
+const HUB_URL = `https://raw.githubusercontent.com/RSPSApp/tsps-client-plugins/${revision}`;
+const MISSING_ICON = `${HUB_URL}/missingicon.png`;
 
 type View = { kind: "list" } | { kind: "client" } | { kind: "plugin"; pluginClass: PluginClass };
 
@@ -44,6 +47,7 @@ export function PluginListPanel({
         [configManager],
     );
     const [search, setSearch] = useState("");
+    const [hubSearch, setHubSearch] = useState("");
     const [installedOnly, setInstalledOnly] = useState(false);
     const hub = useRef<HTMLDialogElement>(null);
     const [view, setView] = useState<View>(() => {
@@ -102,6 +106,8 @@ export function PluginListPanel({
                 needle,
             ),
         );
+    const listings = classes.filter(entry => entry.load && !entry.descriptor.hidden && matches(entry, hubSearch.trim().toLowerCase()))
+        .sort((a, b) => a.descriptor.name.localeCompare(b.descriptor.name));
     const showClientRow = !installedOnly && (!needle || CLIENT_NAME.toLowerCase().includes(needle));
 
     return (
@@ -147,7 +153,7 @@ export function PluginListPanel({
                     <option value="installed">Installed</option>
                 </select>
                 <button type="button" className="rl-sidebar-text-button" aria-haspopup="dialog"
-                    onClick={() => hub.current?.showModal()}>Plugin hub</button>
+                    onClick={() => { setHubSearch(""); hub.current?.showModal(); }}>Plugin hub</button>
             </div>
             <dialog ref={hub} className="rl-hub" aria-labelledby="rl-hub-title"
                 onKeyDown={event => event.stopPropagation()}>
@@ -156,8 +162,11 @@ export function PluginListPanel({
                     <button type="button" aria-label="Close plugin hub" onClick={() => hub.current?.close()}>×</button>
                 </header>
                 <p>Install plugins here, then turn them on in Configuration.</p>
-                <div className="rl-hub-grid">
-                    {classes.filter(entry => entry.load && !entry.descriptor.hidden).map(entry => {
+                <input type="search" aria-label="Search plugin hub" placeholder="Search plugin hub"
+                    value={hubSearch} onChange={event => setHubSearch(event.target.value)} />
+                <div className="rl-hub-grid rl-sidebar-scrollable">
+                    {!listings.length && <p>No matching plugins.</p>}
+                    {listings.map(entry => {
                         const key = pluginManager.keyOf(entry);
                         const { name, description } = entry.descriptor;
                         const details = catalogue.plugins.find(plugin => plugin.configKey === key);
@@ -168,12 +177,18 @@ export function PluginListPanel({
                         return (
                             <article key={key}>
                                 <div>
+                                    <img alt="" loading="lazy" referrerPolicy="no-referrer"
+                                        src={details?.icon ? `${HUB_URL}/plugins/${details.directory}/icon.png` : MISSING_ICON}
+                                        onError={({ currentTarget }) => {
+                                            if (currentTarget.src !== MISSING_ICON) currentTarget.src = MISSING_ICON;
+                                            else currentTarget.style.visibility = "hidden";
+                                        }} />
                                     <h3>{name}</h3>
-                                    {details && <small>{details.category} · {details.author} · v{details.version}</small>}
+                                    {details && <small title={`${details.category} · v${details.version}`}>{details.author}</small>}
                                     <p>{details?.description ?? description}</p>
                                     {failure && <span role="alert">{failure}</span>}
                                 </div>
-                                <button type="button" className="rl-sidebar-text-button" disabled={loading}
+                                <button type="button" disabled={loading}
                                     aria-label={action + " " + name} data-installed={installed}
                                     onClick={() => void (installed ? pluginManager.remove(entry) : pluginManager.install(entry))}>
                                     {action}
@@ -197,7 +212,8 @@ export function PluginListPanel({
                         name={pluginClass.descriptor.name}
                         description={pluginClass.descriptor.description}
                         failure={pluginManager.getFailure(pluginClass)}
-                        status={pluginManager.getState(pluginClass) === "loading" ? "Loading…" : undefined}
+                        status={pluginManager.needsReload(pluginClass) ? "Refresh the client to activate."
+                            : pluginManager.getState(pluginClass) === "loading" ? "Loading…" : undefined}
                         pinned={pinned.has(pluginClass.descriptor.name)}
                         onPin={(pin) =>
                             setPluginPinned(configManager, pluginClass.descriptor.name, pin)
@@ -207,8 +223,10 @@ export function PluginListPanel({
                             void pluginManager.setPluginEnabled(pluginClass, enabled)
                         }
                         onOpenConfig={
-                            pluginClass.config
-                                ? () => setView({ kind: "plugin", pluginClass })
+                            pluginClass.config || pluginClass.hasConfig
+                                ? async () => {
+                                    if (await pluginManager.loadSettings(pluginClass)) setView({ kind: "plugin", pluginClass });
+                                }
                                 : undefined
                         }
                     />

@@ -113,7 +113,6 @@ export class FirstPersonPlugin extends Plugin implements ClientPlugin, InputKeyH
         name: "First Person",
         description: "First-person camera with mouse look.",
         tags: ["camera"],
-        hidden: true,
         configKey: "firstpersonplugin",
     };
 
@@ -167,8 +166,20 @@ export class FirstPersonPlugin extends Plugin implements ClientPlugin, InputKeyH
     constructor(client?: FirstPersonClient) {
         super();
         this.client = client ?? inject<OsrsClient>(CLIENT_TOKEN);
-        this.client.inputManager.addKeyHandler(this);
-        this.client.inputManager.addMouseHandler(this);
+    }
+
+    private removeKey?: () => void;
+    private removeMouse?: () => void;
+
+    protected async startUp(): Promise<void> {
+        this.removeKey = this.client.inputManager.addKeyHandler(this);
+        this.removeMouse = this.client.inputManager.addMouseHandler(this);
+    }
+
+    protected async shutDown(): Promise<void> {
+        this.exitCameraMode();
+        this.removeKey?.();
+        this.removeMouse?.();
     }
 
     onKeyDown(event: KeyboardEvent): boolean {

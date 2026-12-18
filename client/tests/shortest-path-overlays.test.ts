@@ -271,8 +271,8 @@ const lPath = [
 
 // --- 3. World map target marker.png + ARROW_LINE on world map ---
 {
-    const markerPath = join(process.cwd(), "public", "shortestpath", "marker.png");
-    assert.equal(existsSync(markerPath), true, "public/shortestpath/marker.png exists on disk");
+    const markerPath = join(process.cwd(), "game", "plugins", "shortestpath", "assets", "marker.png");
+    assert.equal(existsSync(markerPath), true, "game/plugins/shortestpath/assets/marker.png exists on disk");
     const bytes = readFileSync(markerPath);
     // PNG magic header
     assert.deepEqual([...bytes.subarray(0, 8)], [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a], "valid PNG header");

@@ -452,6 +452,11 @@ export class ClientPluginManager {
     // Per-frame and per-actor hooks walk only the plugins that implement them.
     private readonly implementers = new Map<keyof ClientPlugin, ClientPlugin[]>();
 
+    replace(plugins: ClientPlugin[]): void {
+        this.plugins.splice(0, this.plugins.length, ...plugins);
+        this.implementers.clear();
+    }
+
     add(plugin: ClientPlugin): void {
         this.plugins.push(plugin);
         this.implementers.clear();

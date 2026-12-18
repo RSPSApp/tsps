@@ -1,8 +1,8 @@
 import { PRAYERBOOK } from "@runelite/api/gameval/VarbitID";
 import type { PluginDescriptor } from "@runelite/client/plugins/Plugin";
 import { PRAYER_SORT_EVENT, QUICK_PRAYER_SORT_EVENT } from "../../../rs/cs2/sortCallbacks";
-import { BookReorderPlugin, type BookWidget, type SortedList } from "./BookReorderPlugin";
-import { prayerOrder, swapPrayers, visibleList } from "./tabReorder";
+import { BookReorderPlugin, type BookWidget, type SortedList } from "../tabreorder/BookReorderPlugin";
+import { prayerOrder, swapPrayers, visibleList } from "../tabreorder/tabReorder";
 
 const GROUP = "prayer";
 /** prayerbook:universe, whose var listener is prayer_redraw. */

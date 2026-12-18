@@ -1,6 +1,6 @@
 # Clue Scroll
 
-A port of RuneLite 1.13.6's Clue Scroll plugin. It is on by default, as in RuneLite.
+A port of RuneLite 1.13.6's Clue Scroll plugin. Install it from the Plugin hub, then enable it in Configuration.
 
 When you read a clue scroll (or pick one up, per **Identify**), the plugin works out which clue it
 is and shows the solution:

@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
 import { NavigationButton } from "@runelite/client/ui/NavigationButton";
+import sidebarIcon from "./icon.png";
 import { imageIcon, runeliteImage } from "@runelite/client/ui/runeliteImages";
 import type { QuestHelperPlugin, QuestHelperSettings } from "./QuestHelperPlugin";
 import type { HelperOverview, HelperQuest, HelperSection, HelperWidget, PixelBounds, RequirementState } from "./QuestHelperProtocol";
@@ -305,7 +306,7 @@ export function QuestHelperPanel({ plugin }: { plugin: PanelPlugin }): JSX.Eleme
     </div>;
 }
 
-export function createQuestHelperNavigationButton(plugin: QuestHelperPlugin): NavigationButton { return NavigationButton.builder().tooltip("Quest Helper").icon(imageIcon(runeliteImage("quest_icon.png"))).priority(6).panel(() => <QuestHelperPanel plugin={plugin}/>).build(); }
+export function createQuestHelperNavigationButton(plugin: QuestHelperPlugin): NavigationButton { return NavigationButton.builder().tooltip("Quest Helper").icon(imageIcon(sidebarIcon)).priority(6).panel(() => <QuestHelperPanel plugin={plugin}/>).build(); }
 
 export function visibleHelperWidgetBounds(widgets: readonly HelperWidget[], ids: ReadonlySet<number>, itemIds: ReadonlySet<number>): PixelBounds[] {
     const result: PixelBounds[] = [];

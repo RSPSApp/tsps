@@ -73,7 +73,7 @@ async function main(): Promise<void> {
     const plugin = new ShortestPathPlugin(client, {
         configManager: config,
         backend: new InProcessSearchBackend(async () => map, true),
-        readText: async (path) => (/(item-variations|respawn-signals)\.tsv$/.test(path) ? readFileSync(`public/${path}`, "utf8") : ""),
+        readText: async (path) => (/(item-variations|respawn-signals)\.tsv$/.test(path) ? readFileSync(path.replace(/^shortestpath\//, "game/plugins/shortestpath/assets/"), "utf8") : ""),
         player: () => player,
     });
     assert.equal(ShortestPathPlugin.descriptor.enabledByDefault, false, "off until enabled, like the plugin hub");
@@ -312,7 +312,7 @@ async function lateClientSources(): Promise<void> {
     const late: any = { ...client, widgetManager: undefined, varManager: undefined, bankInventory: undefined };
     const plugin = new ShortestPathPlugin(late, {
         configManager: config, backend: new InProcessSearchBackend(async () => map, true),
-        readText: async (path) => (path.endsWith("item-variations.tsv") ? readFileSync(`public/${path}`, "utf8") : ""),
+        readText: async (path) => (path.endsWith("item-variations.tsv") ? readFileSync(path.replace(/^shortestpath\//, "game/plugins/shortestpath/assets/"), "utf8") : ""),
         player: () => player,
     });
     await plugin.start();
@@ -406,7 +406,7 @@ async function lazyBackendFollowsLifecycle(): Promise<void> {
 
 /** RespawnService (upstream ef03ee10): the Respawn Point setting follows the game, per account. */
 async function respawnPoint(): Promise<void> {
-    const signals = readFileSync("public/shortestpath/respawn-signals.tsv", "utf8");
+    const signals = readFileSync("game/plugins/shortestpath/assets/respawn-signals.tsv", "utf8");
     const point = () => config.getConfig(ShortestPathConfig).respawnPoint();
     const reset = () => {
         for (const key of config.getConfigurationKeys(`${CONFIG_GROUP}.`)) config.unsetConfiguration(CONFIG_GROUP, key.slice(CONFIG_GROUP.length + 1));
@@ -488,7 +488,7 @@ async function respawnPoint(): Promise<void> {
     const plugin = new ShortestPathPlugin(c, {
         configManager: tabConfig,
         backend: new InProcessSearchBackend(async () => map, true),
-        readText: async (path) => (/(item-variations|respawn-signals)\.tsv$/.test(path) ? readFileSync(`public/${path}`, "utf8") : ""),
+        readText: async (path) => (/(item-variations|respawn-signals)\.tsv$/.test(path) ? readFileSync(path.replace(/^shortestpath\//, "game/plugins/shortestpath/assets/"), "utf8") : ""),
         player: () => player,
     });
     await plugin.start();

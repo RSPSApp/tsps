@@ -33,7 +33,7 @@ contribution or upstream pull request.
 
 Project-owned entries and historical contributions (including pull requests #4, #5 and #6;
 the additions files list their commits) are bundled with the client in
-`client/public/osrstranslate/`:
+`client/game/plugins/osrstranslate/assets/`:
 All Settings window text, the welcome screen's membership box, diary messages, missing dialogue
 and game messages, and fixes such as "No pasa Nothing interesante.". They are fetched with the
 release and applied on top of it:
@@ -42,7 +42,7 @@ release and applied on top of it:
 - a fix only where his entry is still exactly the text it corrects.
 
 So once he merges and republishes, his entries take over and the bundled ones go unused. Rebuild
-the files with `client/scripts/osrs-translate-additions.mjs`; `client/public/osrstranslate/LICENSE.md`
+the files with `client/scripts/osrs-translate-additions.mjs`; `client/game/plugins/osrstranslate/assets/LICENSE.md`
 says where they come from.
 
 ## What it translates

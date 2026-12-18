@@ -12,7 +12,6 @@ export class PestControlPlugin extends Plugin {
     static descriptor: PluginDescriptor = {
         name: "Pest Control",
         description: "Shows the world's Pest Control experience rewards.",
-        hidden: true,
         configKey: "pestcontrolplugin",
     };
 

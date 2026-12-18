@@ -1,7 +1,7 @@
 import type { PluginDescriptor } from "@runelite/client/plugins/Plugin";
 import { SPELLBOOK_SORT_EVENT } from "../../../rs/cs2/sortCallbacks";
-import { BookReorderPlugin, type BookWidget, type SortedList } from "./BookReorderPlugin";
-import { moveSpell, spellOrder, visibleList } from "./tabReorder";
+import { BookReorderPlugin, type BookWidget, type SortedList } from "../tabreorder/BookReorderPlugin";
+import { moveSpell, spellOrder, visibleList } from "../tabreorder/tabReorder";
 
 const GROUP = "spellbook";
 /** magic_spellbook:universe, whose inventory listener is magic_spellbook_redraw. */

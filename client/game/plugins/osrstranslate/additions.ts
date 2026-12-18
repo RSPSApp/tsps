@@ -1,7 +1,7 @@
 import type { DictionaryData, DictionaryFile } from "./TranslationState";
 
 /**
- * tsps's own additions to the author's dictionaries (client/public/osrstranslate/, built by
+ * tsps's own additions to the author's dictionaries (client/game/plugins/osrstranslate/assets/, built by
  * client/scripts/osrs-translate-additions.mjs from our pull requests to his repository). They
  * retire themselves: an addition is used only while his dictionary has no entry for the text, and
  * a fix only while his entry is still exactly the text it replaces.

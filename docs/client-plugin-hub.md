@@ -1,5 +1,6 @@
 # Client plugin hub
 
+New profiles start with no optional plugins. Saved choices still apply.
 Open **Configuration → Plugin hub** and select **Install** on a plugin card.
 Turn it on in Configuration. **All plugins** shows bundled and installed plugins.
 **Installed** shows only plugins added from the hub. **Remove** stops the plugin
@@ -16,9 +17,9 @@ download none of its implementation, panel or quest data.
 ## Packaging and lifecycle
 
 The source and assets come from [tsps-client-plugins](https://github.com/RSPSApp/tsps-client-plugins).
-TSPS vendors the reviewed revision in `client/game/plugins/hub-revision.txt`.
+TSPS vendors the reviewed revision in `client/game/plugins/hub-revision.json`.
 The client builds offline from this snapshot. `client/runelite/client/plugins/hub.ts` contains small
-listings with descriptors, settings schemas and literal dynamic imports. Keep plugin
+listings with metadata and literal dynamic imports. Settings load from the implementation. Keep plugin
 implementation imports out of `CORE_PLUGINS` and other eager modules. Webpack produces
 content-hashed chunks (for example `plugin-optimal-quest-guide.<hash>.chunk.js`), and
 each client build's runtime references its own chunk hashes. The normal client release
@@ -35,18 +36,15 @@ Download and startup failures appear in the list with a **Retry** button.
 
 ## Updating the reviewed snapshot
 
-In a clean TSPS checkout, fetch the reviewed commit using the repository's approved Git
-credentials. Use the full SHA in place of REVISION. Review the diff before committing.
+From a clean, reviewed checkout of tsps-client-plugins alongside TSPS, run
+`node scripts/stage.mjs ../tsps/client`. The script stages plugin sources, assets, tests,
+shared helpers and catalogue metadata. Inspect the diff and remove files retired upstream.
+Set `client/game/plugins/hub-revision.json` to the reviewed full commit SHA as a JSON string.
+Register new loaders explicitly in `hub.ts`. Catalogue order controls startup order.
 
-```sh
-git fetch https://github.com/RSPSApp/tsps-client-plugins.git REVISION
-git restore --source=FETCH_HEAD -- client/game/plugins/isometric client/tests/isometric-camera-plugin.test.ts client/game/plugins/optimalquestguide client/public/optimalquestguide client/tests/optimal-quest-guide-filter.test.ts
-git show FETCH_HEAD:catalogue.json > client/game/plugins/hub-catalogue.json
-git rev-parse FETCH_HEAD > client/game/plugins/hub-revision.txt
-```
-
-Extend the explicit paths for newly reviewed plugins. Add their lazy imports in
-`hub.ts`. Only the client release determines which code can execute.
+Hub cards fetch icons from the pinned GitHub revision, using one shared missingicon.png.
+Sidebar icons are small PNG imports included in optional modules. Configuration keeps
+its own icon. The client build publishes plugin assets at their existing runtime URLs.
 
 ## Relationship to the public hub
 

@@ -9,7 +9,6 @@ import { CLIENT_TOKEN } from "../runelite/client/plugins/PluginInjector";
 import { Inventory } from "../rs/inventory/Inventory";
 import { loadItemPrices } from "../network/serverConnection/domain/itemPrices";
 import { state } from "../network/serverConnection/state";
-import { existsSync } from "node:fs";
 import { LootTrackerPlugin } from "../game/plugins/loottracker/LootTrackerPlugin";
 import { LootTrackerPanel, createLootTrackerNavigationButton, formatQuantity, viewMemory } from "../game/plugins/loottracker/LootTrackerPanel";
 import { GameState } from "../runelite/api/GameState";
@@ -341,8 +340,7 @@ async function main(): Promise<void> {
     // The sidebar button uses RuneLite's looting-bag panel icon, served from public/runelite/.
     const LootButtonIcon = createLootTrackerNavigationButton(loot).icon!;
     const lootIconMarkup = renderToStaticMarkup(React.createElement(LootButtonIcon, { label: "Loot Tracker" }));
-    assert.match(lootIconMarkup, /<img [^>]*src="\/runelite\/loot_tracker_icon\.png"/);
-    assert.ok(existsSync(new URL("../public/runelite/loot_tracker_icon.png", import.meta.url)), "loot tracker icon ships in public/runelite/");
+    assert.match(lootIconMarkup, /<img [^>]*src="data:image\/png;base64,iVBOR/);
 
     // Setups capture exact slots, can be updated by name, and compare against bank contents.
     setups.saveCurrent("Raid");

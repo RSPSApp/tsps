@@ -25,7 +25,7 @@ import {
 import { TransportType } from "../game/plugins/shortestpath/transport/TransportType";
 import { packWorldPoint as p, UNDEFINED } from "../game/plugins/shortestpath/WorldPointUtil";
 
-const variations = parseItemVariations(readFileSync("public/shortestpath/item-variations.tsv", "utf8"));
+const variations = parseItemVariations(readFileSync("game/plugins/shortestpath/assets/item-variations.tsv", "utf8"));
 
 // --- Data parity: every bundled TSV is byte-identical to Skretzo/shortest-path v1.23.1 (0effba9d) -
 // Git blob ids from `git ls-tree 0effba9d src/main/resources`; re-sync the files and this list together.
@@ -58,7 +58,7 @@ const variations = parseItemVariations(readFileSync("public/shortestpath/item-va
         "transports/wilderness_obelisks.tsv": "66413c5c97a9bca0631dad143df072790ad78a3b",
     };
     for (const [file, blob] of Object.entries(upstream)) {
-        const bytes = readFileSync(`public/shortestpath/${file}`);
+        const bytes = readFileSync(`game/plugins/shortestpath/assets/${file}`);
         const id = createHash("sha1").update(`blob ${bytes.length}\0`).update(bytes).digest("hex");
         assert.equal(id, blob, `${file} matches upstream v1.23.1`);
     }
@@ -126,7 +126,7 @@ const variations = parseItemVariations(readFileSync("public/shortestpath/item-va
 
 // --- Requirements: the gate chain over the bundled transports -------------------------------------
 async function main(): Promise<void> {
-    const all = await loadTransports(async (path) => readFileSync(`public/${path}`, "utf8"));
+    const all = await loadTransports(async (path) => readFileSync(path.replace(/^shortestpath\//, "game/plugins/shortestpath/assets/"), "utf8"));
     assert.ok(all.length > 10000, "every bundled TSV loads");
     const find = (display: string, type = TransportType.TELEPORTATION_SPELL) => {
         const found = all.find((t) => t.type === type && t.displayInfo === display);

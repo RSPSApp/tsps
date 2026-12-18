@@ -25,7 +25,7 @@ const now = Date.now();
 setAttackTimer(4, getCurrentTick());
 for (const timer of [timers.poison, timers.freeze, timers.antifire, timers.teleblock, timers.stamina]) timer.sync(300, 1, now);
 timers.vengeance.syncCooldownVarbit(1, now);
-const runeLite = { pluginManager: { getPlugin: () => timers } };
+const runeLite = { pluginManager: { getPluginByKey: () => timers } };
 
 for (const [width, height, cssW, cssH, portrait] of [
     [884, 488, 708, 390, false], [523, 1131, 375, 812, true], [523, 1000, 320, 612, true],

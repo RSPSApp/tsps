@@ -12,7 +12,7 @@ import {
 } from "./transport/Transport";
 import { TRANSPORT_TYPES } from "./transport/TransportType";
 
-/** The plugin's files under client/public (upstream's ResourceLoader paths, relative to this). */
+/** The plugin's files served from assets/ (upstream's ResourceLoader paths, relative to this). */
 export const RESOURCE_DIR = "shortestpath";
 
 /** One bank tile from destinations/game_features/bank.tsv with its access requirements. */

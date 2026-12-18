@@ -42,7 +42,7 @@ import { applyAdditions } from "../game/plugins/osrstranslate/additions";
 
 const TRADE_KEYS = ["Sending trade offer...", "Accepted trade."];
 const tradeAdditions = (language: string) => {
-    const bundled = JSON.parse(readFileSync(join(__dirname, `../public/osrstranslate/additions-${language}.json`), "utf8"));
+    const bundled = JSON.parse(readFileSync(join(__dirname, `../game/plugins/osrstranslate/assets/additions-${language}.json`), "utf8"));
     const source = bundled.files["translations_game_message.json"].add;
     const add = Object.fromEntries(TRADE_KEYS.map((key) => {
         assert.equal(typeof source[key], "string", `${language}: actual trade notification is bundled`);
@@ -247,7 +247,7 @@ async function main(): Promise<void> {
     }
 
     let manifestBody = await buildManifest("2026.11.05.1");
-    // tsps's bundled additions (client/public/osrstranslate), served from the page's own origin.
+    // tsps's bundled additions (client/game/plugins/osrstranslate/assets), served from the page's own origin.
     bodies.set("/osrstranslate/additions-pt-BR.json", encode(JSON.stringify({
         files: {
             ...tradeAdditions("pt-BR").files,
@@ -269,7 +269,7 @@ async function main(): Promise<void> {
     const broavLines = ["You let the broav sniff the dirty shirt...","The broav seems to have found something interesting..."];
     const broavExpected = {"pt-BR":["Você deixa o broav cheirar a camisa suja...","O broav parece ter encontrado algo interessante..."],"ESP":["Dejas que el broav olfatee la camisa sucia...","El broav parece haber encontrado algo interesante..."]};
     for (const language of ["pt-BR", "ESP"] as const) {
-        const bundle = JSON.parse(readFileSync(`public/osrstranslate/additions-${language}.json`, "utf8"));
+        const bundle = JSON.parse(readFileSync(`game/plugins/osrstranslate/assets/additions-${language}.json`, "utf8"));
         const current = JSON.parse(new TextDecoder().decode(bodies.get(`/osrstranslate/additions-${language}.json`) ?? encode("{}")));
         current.files ??= {};
         current.files["translations_game_message.json"] = bundle.files["translations_game_message.json"];
@@ -337,9 +337,8 @@ async function main(): Promise<void> {
     offline = false;
 
     // --- The plugin, through the real plugin manager -------------------------------------------------
-    // CORE_PLUGINS pulls in WebGL plugins Node can't load, so read the list's source.
-    const registry = readFileSync(join(__dirname, "../runelite/client/plugins/index.ts"), "utf8");
-    assert.match(registry.slice(registry.indexOf("export const CORE_PLUGINS")), /^\s+OsrsTranslatePlugin,$/m, "registered as a core plugin");
+    const registry = readFileSync(join(__dirname, "../runelite/client/plugins/hub.ts"), "utf8");
+    assert.match(registry, /m\.OsrsTranslatePlugin\)/, "registered in the hub");
     assert.equal(OsrsTranslatePlugin.descriptor.enabledByDefault, false, "off by default");
 
     // The plugin's own repository runs on the page's fetch (no Worker or Cache API under Node).

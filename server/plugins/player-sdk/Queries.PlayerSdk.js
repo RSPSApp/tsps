@@ -328,7 +328,8 @@ const NPC_CLUSTER_KINDS = {
     return names.length ? names : null;
   },
   // Any NPC by its lower-case name (people to pickpocket, a contractor, a creature to hunt).
-  names: (definition) => String(definition?.getName?.() ?? "").toLowerCase() || null,
+  // A type with no name of its own (the cache's "null": a multi-NPC parent, its forms indexed instead) is no name.
+  names: (definition) => { const name = String(definition?.getName?.() ?? "").toLowerCase(); return name && name !== "null" ? name : null; },
   // Any NPC by what it offers, lower case ("bank" finds every banker, whatever its name; "trade", "pickpocket").
   options: (definition) => {
     const options = (definition?.getActions?.() ?? []).filter(Boolean).map((option) => String(option).toLowerCase());
@@ -1709,6 +1710,7 @@ class ClientQueries {
   /**
    * The nearest clusters of an NPC kind's spawns: "fishingSpots" (keyed by the fishing tool they
    * take), "generalStoreKeepers" (key "keeper") or "combatLevels" (attackable NPCs, keyed by combat level) or "attackableNames" (the same, keyed by lower-case name), or "names" (any NPC, by lower-case name) or "options" (any NPC, by what it offers: "bank", "trade", "pickpocket") or "shops" (shopkeepers, by the lower-case name of the shop they open: `read.shops`). `{ key, x, y, z, count, distance }` each, nearest first.
+   * An NPC that changes form with a varbit (Thessalia, quest NPCs) is found by every form a player could see, as the client draws it.
    */
   npcClusters(kind, keys, from) {
     const clusters = require("./NpcClusters.PlayerSdk");

@@ -1221,7 +1221,7 @@
   },
   "read_npcClusters": {
     "signature": "sdk.read.npcClusters(kind, keys, from)",
-    "description": "The nearest clusters of an NPC kind's spawns: \"fishingSpots\" (keyed by the fishing tool they take), \"generalStoreKeepers\" (key \"keeper\") or \"combatLevels\" (attackable NPCs, keyed by combat level) or \"attackableNames\" (the same, keyed by lower-case name), or \"names\" (any NPC, by lower-case name) or \"options\" (any NPC, by what it offers: \"bank\", \"trade\", \"pickpocket\") or \"shops\" (shopkeepers, by the lower-case name of the shop they open: `read.shops`). `{ key, x, y, z, count, distance }` each, nearest first.",
+    "description": "The nearest clusters of an NPC kind's spawns: \"fishingSpots\" (keyed by the fishing tool they take), \"generalStoreKeepers\" (key \"keeper\") or \"combatLevels\" (attackable NPCs, keyed by combat level) or \"attackableNames\" (the same, keyed by lower-case name), or \"names\" (any NPC, by lower-case name) or \"options\" (any NPC, by what it offers: \"bank\", \"trade\", \"pickpocket\") or \"shops\" (shopkeepers, by the lower-case name of the shop they open: `read.shops`). `{ key, x, y, z, count, distance }` each, nearest first. An NPC that changes form with a varbit (Thessalia, quest NPCs) is found by every form a player could see, as the client draws it.",
     "section": "read"
   },
   "read_npcId": {

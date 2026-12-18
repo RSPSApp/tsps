@@ -1327,9 +1327,11 @@ that live reads the completion rather than the cape is inferred, as both changed
   either), the Cooks' Guild bank's hard Varrock Diary or 99 Cooking, and Alchemy Guild's Children of
   the Sun with 70 Herblore (live strikes it at 68 with the quest done; the Wiki says 60, and no
   recording shows 69). `plugins/modes/data/league-bank-heist.json` (hand-kept) has each bank's
-  tile: a recorded landing (20), else the Wiki's pin (Bank Heist (Raging Echoes League), which
-  matches every recorded landing; 88), else the bank there for three places newer than that list
-  (its `source`), and Bank Heist (Demonic Pacts League)'s map pins for Mistrock and Tal Teklan. In
+  tile: a recorded landing (22), else the Wiki's pin (Bank Heist (Raging Echoes League), which
+  matches every recorded landing but Chest-wreck's and Tal Teklan's; 87), else the bank there for three places newer than that list
+  (its `source`), and Bank Heist (Demonic Pacts League)'s map pin for Mistrock. Tal Teklan's
+  (1242,3121) is Grid Master's recorded landing (3340): its Demonic Pacts pin, 1245,3120, is closed in behind
+  the booths. Chest-wreck's (3766,3899) is the tile live's varp gave in 3282, whose player arrived one tile west; its pin, 3771,3898, is in the sea. In
   Raging Echoes the teleport is the standard one, from any Wilderness level, onto the nearest open
   tile with floor to walk from; as it starts the tile goes to varp league_bank_heist_last_destination
   (plane << 28 | x << 14 | y), as live sends it. Last-destination repeats the last.

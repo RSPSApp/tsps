@@ -240,16 +240,28 @@ export class TextureCache {
     getCacheStats(): {
         glTextures: number;
         spriteCanvas: number;
+        spriteCanvasBytes: number;
         urlImages: number;
+        urlImageBytes: number;
         urlPending: number;
     } {
         const spriteCanvasCache = (this as any).__spriteCanvasCache as
             | Map<string, HTMLCanvasElement>
             | undefined;
+        let spriteCanvasBytes = 0;
+        for (const canvas of spriteCanvasCache?.values() ?? []) {
+            spriteCanvasBytes += (canvas.width | 0) * (canvas.height | 0) * 4;
+        }
+        let urlImageBytes = 0;
+        for (const image of this.loadedImages.values()) {
+            urlImageBytes += (image.width | 0) * (image.height | 0) * 4;
+        }
         return {
             glTextures: this.glr.textures.size,
             spriteCanvas: spriteCanvasCache?.size ?? 0,
+            spriteCanvasBytes,
             urlImages: this.loadedImages.size,
+            urlImageBytes,
             urlPending: this.pendingUrlLoads.size,
         };
     }

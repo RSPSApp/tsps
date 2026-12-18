@@ -7,6 +7,7 @@ import { mat4, vec3 } from "gl-matrix";
 
 import { isMobileMode, isWebGPUSupported } from "../../common/utils/DeviceUtil";
 import { GameRenderer } from "../../game/GameRenderer";
+import { instrumentGpuDevice } from "../../game/diagnostics/GpuMemoryTracker";
 import { diagEnv, diagFlush, diagMark, diagPhase } from "../../game/diagnostics/mobileDiagnostics";
 import { getPerformancePolicy, webgpuSampleCount, type PerformancePolicy } from "../../game/performance/PerformancePolicy";
 import type {
@@ -283,7 +284,7 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
         if (!adapter) {
             throw new Error("[webgpu] no adapter available");
         }
-        this.device = await adapter.requestDevice();
+        this.device = instrumentGpuDevice(await adapter.requestDevice());
         diagEnv({
             gpu: {
                 api: "webgpu",

@@ -115,6 +115,24 @@ export type LoadedCache = {
 const sparsePersistenceByCache = new WeakMap<LoadedCache, Js5Persistence>();
 const sparsePrefetchByCache = new WeakMap<LoadedCache, () => void>();
 
+export type PrefetchDiagnostics = {
+    active: boolean;
+    totalBytes: number;
+    remainingBytes: number;
+    fetchedBytes: number;
+};
+
+const prefetchDiagnostics: PrefetchDiagnostics = {
+    active: false,
+    totalBytes: 0,
+    remainingBytes: 0,
+    fetchedBytes: 0,
+};
+
+export function getPrefetchDiagnostics(): PrefetchDiagnostics {
+    return { ...prefetchDiagnostics };
+}
+
 export function getSparsePersistence(cache: LoadedCache): Js5Persistence | undefined {
     return sparsePersistenceByCache.get(cache);
 }
@@ -471,35 +489,57 @@ export async function prefetchIndexRegions(
 
     const started = performance.now();
     let fetchedBytes = 0;
+    let plannedBytes = 0;
     for (const run of mergeSectorRuns(regions)) {
         for (let start = run.start; start < run.end; start += PREFETCH_CHUNK_SECTORS) {
-            if (signal?.aborted) {
-                return;
-            }
             const end = Math.min(start + PREFETCH_CHUNK_SECTORS, run.end);
-            // Already covered by a previous session or an on-demand fetch.
-            if (presence.hasSectors(start, end - start)) {
-                continue;
-            }
-            const startByte = start * Sector.SIZE;
-            const endByte = Math.min(end * Sector.SIZE, totalSize);
-            const delivered = await fetchRangeStreaming(
-                dat2Path,
-                startByte,
-                endByte,
-                dat2,
-                signal,
-                () => {},
-            );
-            // Mark only whole sectors actually delivered, as the eager path does.
-            const deliveredSectors =
-                startByte + delivered >= totalSize
-                    ? Math.ceil(delivered / Sector.SIZE)
-                    : Math.floor(delivered / Sector.SIZE);
-            presence.markSectors(start, deliveredSectors);
-            persistence.queue(startByte, deliveredSectors * Sector.SIZE);
-            fetchedBytes += delivered;
+            if (presence.hasSectors(start, end - start)) continue;
+            plannedBytes += Math.min(end * Sector.SIZE, totalSize) - start * Sector.SIZE;
         }
+    }
+    prefetchDiagnostics.active = plannedBytes > 0;
+    prefetchDiagnostics.totalBytes = plannedBytes;
+    prefetchDiagnostics.remainingBytes = plannedBytes;
+    prefetchDiagnostics.fetchedBytes = 0;
+    try {
+        for (const run of mergeSectorRuns(regions)) {
+            for (let start = run.start; start < run.end; start += PREFETCH_CHUNK_SECTORS) {
+                if (signal?.aborted) {
+                    return;
+                }
+                const end = Math.min(start + PREFETCH_CHUNK_SECTORS, run.end);
+                // Already covered by a previous session or an on-demand fetch.
+                if (presence.hasSectors(start, end - start)) {
+                    continue;
+                }
+                const startByte = start * Sector.SIZE;
+                const endByte = Math.min(end * Sector.SIZE, totalSize);
+                const delivered = await fetchRangeStreaming(
+                    dat2Path,
+                    startByte,
+                    endByte,
+                    dat2,
+                    signal,
+                    () => {},
+                );
+                // Mark only whole sectors actually delivered, as the eager path does.
+                const deliveredSectors =
+                    startByte + delivered >= totalSize
+                        ? Math.ceil(delivered / Sector.SIZE)
+                        : Math.floor(delivered / Sector.SIZE);
+                presence.markSectors(start, deliveredSectors);
+                persistence.queue(startByte, deliveredSectors * Sector.SIZE);
+                fetchedBytes += delivered;
+                prefetchDiagnostics.fetchedBytes += delivered;
+                prefetchDiagnostics.remainingBytes = Math.max(
+                    0,
+                    prefetchDiagnostics.remainingBytes - delivered,
+                );
+            }
+        }
+    } finally {
+        prefetchDiagnostics.active = false;
+        prefetchDiagnostics.remainingBytes = 0;
     }
     const seconds = (performance.now() - started) / 1000;
     console.log(

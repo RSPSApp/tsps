@@ -277,6 +277,28 @@ export class WidgetsOverlay implements Overlay {
         return this.glRenderer?.canvas as HTMLCanvasElement | undefined;
     }
 
+    /** Estimate of cached widget/UI canvas and texture layers (bytes = width*height*4). */
+    getDiagnosticResourceSnapshot(): { uiLayers: number; uiBytes: number } {
+        let uiLayers = 0;
+        let uiBytes = 0;
+        const glStats = this.glRenderer?.getDiagnosticResourceSnapshot?.();
+        if (glStats) {
+            uiLayers += glStats.uiLayers;
+            uiBytes += glStats.uiBytes;
+        }
+        const canvasCache = (this.glRenderer?.canvas as any)?.__textureCache?.getCacheStats?.();
+        if (canvasCache) {
+            uiLayers += (canvasCache.spriteCanvas ?? 0) + (canvasCache.urlImages ?? 0);
+            uiBytes += (canvasCache.spriteCanvasBytes ?? 0) + (canvasCache.urlImageBytes ?? 0);
+        }
+        for (const canvas of [this.overlayCanvas, this.renderCanvas]) {
+            if (!canvas) continue;
+            uiLayers++;
+            uiBytes += (canvas.width | 0) * (canvas.height | 0) * 4;
+        }
+        return { uiLayers, uiBytes };
+    }
+
     /** Rebuild type-dependent widget models, including portraits already baked into textures. */
     invalidateDefinitionCaches(): void {
         const canvas = this.getGLCanvas() as (HTMLCanvasElement & {

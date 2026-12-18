@@ -276,14 +276,34 @@ function buildRecovery(
     now: number,
 ): DiagnosticsRecovery {
     const liveHeartbeat = readStoredHeartbeat(storage, session.id);
-    const lastHeartbeatAt = liveHeartbeat?.at ?? session.heartbeat?.at;
-    const lastElapsedMs = liveHeartbeat?.elapsed ?? session.heartbeat?.elapsed;
+    const sessionHeartbeat = session.heartbeat;
+    const heartbeat =
+        liveHeartbeat && (!sessionHeartbeat || (liveHeartbeat.at ?? 0) >= (sessionHeartbeat.at ?? 0))
+            ? liveHeartbeat
+            : sessionHeartbeat;
+    const lastHeartbeatAt = heartbeat?.at;
+    const lastElapsedMs = heartbeat?.elapsed;
+    const silentMs = lastHeartbeatAt !== undefined ? Math.max(0, now - lastHeartbeatAt) : undefined;
+    const hiddenAtLastHeartbeat =
+        heartbeat?.hidden === true || heartbeat?.visibilityState === "hidden";
+    const hiddenSince = heartbeat?.hiddenSince ?? session.hiddenSince;
+    const lastVisibleAt = heartbeat?.lastVisibleAt ?? session.lastVisibleAt;
+    const hiddenMs =
+        (session.hiddenMs ?? 0) +
+        (hiddenSince !== undefined ? Math.max(0, now - hiddenSince) : 0);
+    const hiddenAtOrBeforeHeartbeat =
+        hiddenAtLastHeartbeat ||
+        (hiddenSince !== undefined && (hiddenMs >= 30_000 || (silentMs ?? 0) >= 30_000));
     return {
         detectedAt: now,
         reason: "unclean-shutdown",
+        classification: hiddenAtOrBeforeHeartbeat ? "background-eviction" : "foreground-unclean",
+        hiddenAtLastHeartbeat,
+        hiddenMs,
+        lastVisibleAt,
         lastHeartbeatAt,
         lastElapsedMs,
-        silentMs: lastHeartbeatAt !== undefined ? Math.max(0, now - lastHeartbeatAt) : undefined,
+        silentMs,
     };
 }
 

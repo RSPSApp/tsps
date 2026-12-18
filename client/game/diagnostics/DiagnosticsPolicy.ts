@@ -55,6 +55,17 @@ const CRUMB_KINDS = new Set([
     "frame-stall",
     "long-task",
     "recovery",
+    "geo-alloc",
+    "geo-free",
+    "tex-upload",
+    "tex-resize",
+    "fb-resize",
+    "image-burst",
+    "cache-growth",
+    "ui-layer-alloc",
+    "audio-decode",
+    "wasm-grow",
+    "console-suppressed",
 ]);
 
 const THRESHOLDS = {
@@ -63,6 +74,13 @@ const THRESHOLDS = {
     texLoaded: [250, 500, 1000, 2000],
     heapMB: [128, 256, 512],
     cacheMB: [64, 128, 256],
+    gpuTexMB: [64, 128, 256, 512],
+    gpuFbMB: [32, 64, 128, 256],
+    gpuBufMB: [64, 128, 256, 512],
+    imgDecMB: [64, 128, 256, 512],
+    uiMB: [64, 128, 256, 512],
+    audioMB: [64, 128, 256, 512],
+    wasmMB: [16, 32, 64, 128],
 } as const;
 
 export type ThresholdMetric = keyof typeof THRESHOLDS;
@@ -137,6 +155,13 @@ export function collectThresholdCrossings(
         ["texLoaded", sample.texLoaded],
         ["heapMB", sample.heap],
         ["cacheMB", sample.cacheMb],
+        ["gpuTexMB", sample.gpuTexBytes !== undefined ? bytesToMb(sample.gpuTexBytes) : undefined],
+        ["gpuFbMB", sample.gpuFbBytes !== undefined ? bytesToMb(sample.gpuFbBytes) : undefined],
+        ["gpuBufMB", sample.gpuBufBytes !== undefined ? bytesToMb(sample.gpuBufBytes) : undefined],
+        ["imgDecMB", sample.imgDecBytes !== undefined ? bytesToMb(sample.imgDecBytes) : undefined],
+        ["uiMB", sample.uiBytes !== undefined ? bytesToMb(sample.uiBytes) : undefined],
+        ["audioMB", sample.audioBytes !== undefined ? bytesToMb(sample.audioBytes) : undefined],
+        ["wasmMB", sample.wasmBytes !== undefined ? bytesToMb(sample.wasmBytes) : undefined],
     ];
     const crossings: ThresholdCrossing[] = [];
     for (const [metric, value] of metrics) {
@@ -153,9 +178,26 @@ export function collectThresholdCrossings(
 }
 
 export function thresholdMessage(crossing: ThresholdCrossing): string {
-    const current =
-        crossing.metric === "texLoaded" ? `${crossing.value}` : `${crossing.value}MB`;
-    const limit =
-        crossing.metric === "texLoaded" ? `${crossing.threshold}` : `${crossing.threshold}MB`;
-    return `${crossing.metric} ${current} >= ${limit}`;
+    const unit = crossing.metric === "texLoaded" ? "" : "MB";
+    return `${crossing.metric} ${crossing.value}${unit} >= ${crossing.threshold}${unit}`;
+}
+
+/** Applies one event's counters to the session summary (errors, tasks, hangs, context). */
+export function applyEventSummary(summary: DiagnosticsSummary, event: DiagEvent): void {
+    if (event.l === "warn") summary.warnings++;
+    if (event.l === "error") summary.errors++;
+    if (event.k === "long-task") {
+        const ms = Number(event.d?.ms ?? 0) || 0;
+        summary.longTasks++;
+        summary.longTaskMs += ms;
+        summary.maxLongTaskMs = Math.max(summary.maxLongTaskMs, ms);
+    } else if (event.k === "hang") {
+        const ms = Number(event.d?.ms ?? 0) || 0;
+        summary.hangs++;
+        summary.maxHangMs = Math.max(summary.maxHangMs, ms);
+    } else if (event.k === "context-lost") {
+        summary.contextLost++;
+    } else if (event.k === "render-error") {
+        summary.renderErrors++;
+    }
 }

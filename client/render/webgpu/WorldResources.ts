@@ -1,4 +1,5 @@
 import type { OsrsClient } from "../../game/OsrsClient";
+import { diagAllocation } from "../../game/diagnostics/mobileDiagnostics";
 import { VertexBuffer } from "../buffer/VertexBuffer";
 import { GEAR_TEXTURE_START } from "../../custom/items/GearVisualRegistry";
 import {
@@ -322,6 +323,17 @@ export class WorldResources {
             usage: GPU_TEXTURE_USAGE.TEXTURE_BINDING | GPU_TEXTURE_USAGE.COPY_DST,
         });
         ownedTextures.push(textureArray);
+        const atlasBytes = layerCount * TEXTURE_SIZE * TEXTURE_SIZE * 4;
+        diagAllocation(
+            "tex-resize",
+            atlasBytes,
+            `webgpu world texture atlas ${layerCount} layers (${(atlasBytes / 1_048_576).toFixed(1)}MB)`,
+            {
+                layers: layerCount,
+                bytes: atlasBytes,
+            },
+            { immediate: true, coalesceKey: "tex-resize-gpu" },
+        );
 
         const whitePixels = new Uint8Array(pixelCount * 4).fill(255);
         for (let layer = 0; layer < layerCount; layer++) {

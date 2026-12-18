@@ -1,4 +1,5 @@
 import PicoGL, { App, Texture as TextureType } from "picogl";
+import { trackPicoTextureResource } from "../game/diagnostics/GpuMemoryTracker";
 
 const { Texture } = require("picogl/build/module/texture.js");
 
@@ -12,7 +13,7 @@ export function createTextureArray(
     depth: number,
     options: any,
 ): TextureType {
-    return new PicoTexture(
+    const texture = new PicoTexture(
         app.gl,
         app.state,
         PicoGL.TEXTURE_2D_ARRAY,
@@ -23,6 +24,8 @@ export function createTextureArray(
         true,
         options,
     ) as TextureType;
+    trackPicoTextureResource(texture);
+    return texture;
 }
 
 export class PicoTexture extends Texture {

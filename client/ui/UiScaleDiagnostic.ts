@@ -570,5 +570,10 @@ export function installUiDiagnostic(): void {
     console.log(
         "[UiScaleDiagnostic] Installed: __uiDiag.dump() | .setScale(n) | .testScales() | .widgets(depth) | .large(pct) | .grid()",
     );
-    waitForLogin(diag);
+    // The automatic login dump is huge; only run it when explicitly requested (?uidiag=1).
+    let autoDump = false;
+    try {
+        autoDump = new URLSearchParams(window.location.search).get("uidiag") === "1";
+    } catch {}
+    if (autoDump) waitForLogin(diag);
 }

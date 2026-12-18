@@ -1,5 +1,6 @@
 import { collectEnvironment, startDiagnosticsCapture } from "./DiagnosticsCapture";
 import { DiagnosticsStore } from "./DiagnosticsStore";
+import type { AllocationOptions } from "./DiagnosticsAllocations";
 import type { DiagnosticsStorage, DiagnosticsExport, DiagLevel, DiagPhase } from "./DiagnosticsTypes";
 
 let store: DiagnosticsStore | undefined;
@@ -38,6 +39,16 @@ export function diagMark(
     level?: DiagLevel,
 ): void {
     store?.mark(kind, message, data, level);
+}
+
+export function diagAllocation(
+    kind: string,
+    deltaBytes: number,
+    message: string,
+    data?: Record<string, unknown>,
+    options?: AllocationOptions,
+): void {
+    store?.allocation(kind, deltaBytes, message, data ?? {}, options);
 }
 
 export function diagPhase(name: string): (detail?: string) => void {
@@ -148,6 +159,9 @@ function exposeDebugApi(diagnostics: DiagnosticsStore): void {
         },
         get crashes() {
             return diagnostics.getCrashes();
+        },
+        get backgroundEvictions() {
+            return diagnostics.getBackgroundEvictions();
         },
         exportData: () => diagnostics.exportData(),
         exportJson: (pretty = true) => diagnostics.exportJson(pretty),

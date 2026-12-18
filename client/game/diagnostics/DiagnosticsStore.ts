@@ -1,4 +1,4 @@
-import { buildSessionDigest, digestSessionJson, findDigestSession, MAX_DIGEST_CHARS } from "./DiagnosticsDigest";
+import { buildExport, digestSessionData, digestSessionJson, exportSessionJson } from "./DiagnosticsDigest";
 import {
     adoptPriorSessions,
     removeText,
@@ -6,8 +6,9 @@ import {
     writeStoredDigest,
     writeText,
 } from "./DiagnosticsPersistence";
-import { buildCrumb, buildPhaseCrumb, defaultId, freshSummary, thresholdMessage } from "./DiagnosticsPolicy";
+import { applyEventSummary, buildCrumb, buildPhaseCrumb, defaultId, freshSummary, thresholdMessage } from "./DiagnosticsPolicy";
 import { applyRenderSampleToSession, type SampleAccumulator } from "./DiagnosticsSamples";
+import { StoreAllocationCoordinator, type AllocationOptions } from "./DiagnosticsAllocations";
 import {
     DIAG_KEYS,
     DIAG_VERSION,
@@ -54,6 +55,7 @@ export class DiagnosticsStore {
     private dirty = false;
     private lastTickPerf: number;
     private readonly sampleAccumulator: SampleAccumulator = { fpsSum: 0, fpsCount: 0 };
+    private readonly allocations: StoreAllocationCoordinator;
     private version = 0;
     private readonly firedThresholds = new Set<string>();
 
@@ -74,6 +76,7 @@ export class DiagnosticsStore {
         this.previous = prior.previous;
         this.crashes = prior.crashes;
         this.session = this.newSession(now, options.env?.() ?? {});
+        this.allocations = new StoreAllocationCoordinator(this);
         this.flush();
     }
 
@@ -107,12 +110,52 @@ export class DiagnosticsStore {
     }
 
     getLastCrash(): DiagnosticsSessionData | undefined {
-        return this.crashes[0];
+        return this.crashes.find(
+            (crash) => crash.recovery?.classification !== "background-eviction",
+        );
+    }
+
+    getBackgroundEvictions(): readonly DiagnosticsSessionData[] {
+        return this.crashes.filter(
+            (crash) => crash.recovery?.classification === "background-eviction",
+        );
     }
 
     /** All retained crash sessions, newest first (up to MAX_RETAINED_CRASHES). */
     getCrashes(): readonly DiagnosticsSessionData[] {
         return this.crashes;
+    }
+
+    /** Coalesces a named allocation event; large or cumulative jumps persist immediately. */
+    allocation(
+        kind: string,
+        deltaBytes: number,
+        message: string,
+        data: Record<string, unknown> = {},
+        options: AllocationOptions = {},
+    ): void {
+        this.allocations.note(kind, deltaBytes, message, data, options);
+    }
+
+    /** Records page visibility so an unclean end can be told from a background eviction. */
+    setVisibility(hidden: boolean, visibilityState?: string, at: number = this.now()): void {
+        const heartbeat = this.session.heartbeat;
+        heartbeat.hidden = hidden;
+        if (visibilityState !== undefined) heartbeat.visibilityState = visibilityState;
+        if (hidden) {
+            if (this.session.hiddenSince === undefined) this.session.hiddenSince = at;
+            heartbeat.hiddenSince = this.session.hiddenSince;
+        } else {
+            if (this.session.hiddenSince !== undefined) {
+                this.session.hiddenMs =
+                    (this.session.hiddenMs ?? 0) + Math.max(0, at - this.session.hiddenSince);
+                this.session.hiddenSince = undefined;
+            }
+            this.session.lastVisibleAt = at;
+            heartbeat.lastVisibleAt = at;
+            heartbeat.hiddenSince = undefined;
+        }
+        this.dirty = true;
     }
 
     getVersion(): number {
@@ -152,7 +195,7 @@ export class DiagnosticsStore {
         }
         const crumb = buildCrumb(event);
         if (crumb) this.appendCrumb(crumb);
-        this.applySummary(event);
+        applyEventSummary(this.session.summary, event);
         this.session.summary.state = this.session.heartbeat.state;
         this.dirty = true;
         this.notify();
@@ -164,26 +207,6 @@ export class DiagnosticsStore {
         crumbs.push(crumb);
         if (crumbs.length > this.maxCrumbs) {
             crumbs.splice(0, crumbs.length - this.maxCrumbs);
-        }
-    }
-
-    private applySummary(event: DiagEvent): void {
-        const summary = this.session.summary;
-        if (event.l === "warn") summary.warnings++;
-        if (event.l === "error") summary.errors++;
-        if (event.k === "long-task") {
-            const ms = Number(event.d?.ms ?? 0) || 0;
-            summary.longTasks++;
-            summary.longTaskMs += ms;
-            summary.maxLongTaskMs = Math.max(summary.maxLongTaskMs, ms);
-        } else if (event.k === "hang") {
-            const ms = Number(event.d?.ms ?? 0) || 0;
-            summary.hangs++;
-            summary.maxHangMs = Math.max(summary.maxHangMs, ms);
-        } else if (event.k === "context-lost") {
-            summary.contextLost++;
-        } else if (event.k === "render-error") {
-            summary.renderErrors++;
         }
     }
 
@@ -241,6 +264,7 @@ export class DiagnosticsStore {
             this.sampleAccumulator,
             this.firedThresholds,
         );
+        this.allocations.observe(sample);
         this.dirty = true;
         this.notify();
         if (crossings.length === 0) return;
@@ -267,9 +291,17 @@ export class DiagnosticsStore {
             }, "warn");
         }
         const now = this.now();
+        if (extra.hidden !== undefined) {
+            this.setVisibility(extra.hidden, extra.visibilityState, now);
+        }
+        this.allocations.flushPending();
         this.session.heartbeat = {
             ...this.session.heartbeat,
             ...extra,
+            hidden: this.session.heartbeat.hidden,
+            visibilityState: this.session.heartbeat.visibilityState,
+            hiddenSince: this.session.hiddenSince,
+            lastVisibleAt: this.session.lastVisibleAt,
             at: now,
             elapsed: Math.round(this.elapsed()),
         };
@@ -348,31 +380,19 @@ export class DiagnosticsStore {
 
     /** Builds the JSON-ready handoff payload (current + previous + retained crashes). */
     exportData(): DiagnosticsExport {
-        return {
-            exportedAt: new Date(this.now()).toISOString(),
-            current: this.session,
-            previous: this.previous,
-            crashes: this.crashes,
-        };
+        return buildExport(this.now(), this.session, this.previous, this.crashes);
     }
 
     exportJson(pretty = true): string {
-        return JSON.stringify(this.exportData(), null, pretty ? 2 : 0);
+        return exportSessionJson(this.now(), this.session, this.previous, this.crashes, pretty);
     }
 
     /** Compact handoff digest of the selected crash/session (newest crash by default). */
     digestData(sessionId?: string): DiagnosticsSessionData | undefined {
-        const selected = findDigestSession(this.session, this.previous, this.crashes, sessionId);
-        return selected ? buildSessionDigest(selected, MAX_DIGEST_CHARS) : undefined;
+        return digestSessionData(this.session, this.previous, this.crashes, sessionId);
     }
 
     digestJson(sessionId?: string, pretty = true): string {
-        return digestSessionJson(
-            this.session,
-            this.previous,
-            this.crashes,
-            sessionId,
-            pretty,
-        );
+        return digestSessionJson(this.session, this.previous, this.crashes, sessionId, pretty);
     }
 }

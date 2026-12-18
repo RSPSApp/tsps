@@ -1,7 +1,9 @@
-import { formatLogArgs, withoutTypedText, type ClientLogLevel } from "../plugins/bugreport/ClientLogBuffer";
+import { formatLogArgs } from "../plugins/bugreport/ClientLogBuffer";
+import { instrumentConsole } from "./ConsoleCapture";
 import type { DiagnosticsStore } from "./DiagnosticsStore";
+import { markGpuContextLost, markGpuContextRestored } from "./GpuMemoryTracker";
+import { instrumentWebAssembly } from "./MemoryAccounting";
 
-type ConsoleLike = Record<ClientLogLevel, (...args: unknown[]) => void>;
 type NavigatorExtras = Navigator & { deviceMemory?: number; standalone?: boolean };
 
 function safe<T>(read: () => T, fallback?: T): T | undefined {
@@ -137,24 +139,10 @@ export function startDiagnosticsCapture(store: DiagnosticsStore): () => void {
     const windowEvents = typeof window !== "undefined" ? window : undefined;
     const documentEvents = typeof document !== "undefined" ? document : undefined;
 
-    const consoleTarget = (typeof console !== "undefined" ? console : undefined) as unknown as ConsoleLike;
-    if (consoleTarget) {
-        for (const level of ["debug", "log", "info", "warn", "error"] as const) {
-            const original = consoleTarget[level];
-            if (typeof original !== "function") continue;
-            const wrapper = function (this: unknown, ...args: unknown[]): void {
-                try {
-                    const text = withoutTypedText(formatLogArgs(args));
-                    store.mark("console", text, undefined, level);
-                    if (level === "error") store.flush();
-                } catch {}
-                original.apply(this, args);
-            };
-            consoleTarget[level] = wrapper;
-            cleanups.push(() => {
-                if (consoleTarget[level] === wrapper) consoleTarget[level] = original;
-            });
-        }
+    cleanups.push(instrumentConsole(store));
+    cleanups.push(instrumentWebAssembly());
+    if (documentEvents) {
+        store.setVisibility(!!documentEvents.hidden, documentEvents.visibilityState);
     }
 
     const onError = (event: ErrorEvent): void => {
@@ -176,6 +164,7 @@ export function startDiagnosticsCapture(store: DiagnosticsStore): () => void {
         store.flush();
     };
     const onContextLost = (event: Event): void => {
+        markGpuContextLost();
         const canvas = event.target instanceof HTMLCanvasElement ? event.target : undefined;
         store.mark("context-lost", "WebGL context lost", {
             canvas: canvas ? `${canvas.width}x${canvas.height}` : undefined,
@@ -183,6 +172,7 @@ export function startDiagnosticsCapture(store: DiagnosticsStore): () => void {
         store.flush();
     };
     const onContextRestored = (): void => {
+        markGpuContextRestored();
         store.mark("context-restored", "WebGL context restored", {}, "info");
         store.flush();
     };
@@ -194,6 +184,7 @@ export function startDiagnosticsCapture(store: DiagnosticsStore): () => void {
     };
     const onVisibility = (): void => {
         const hidden = !!document.hidden;
+        store.setVisibility(hidden, document.visibilityState);
         store.mark("visibility", hidden ? "hidden" : "visible", { visibilityState: document.visibilityState }, "info");
         store.flush();
     };
@@ -284,7 +275,10 @@ export function startDiagnosticsCapture(store: DiagnosticsStore): () => void {
 
     // Heartbeat: writes a tiny liveness record every second and flushes changed data.
     const timer = (typeof setInterval !== "undefined" ? setInterval : undefined)?.(() => {
-        store.heartbeat();
+        const extra = documentEvents
+            ? { hidden: !!documentEvents.hidden, visibilityState: documentEvents.visibilityState }
+            : {};
+        store.heartbeat(extra);
     }, 1_000);
     if (timer !== undefined) cleanups.push(() => clearInterval(timer as unknown as ReturnType<typeof setInterval>));
 

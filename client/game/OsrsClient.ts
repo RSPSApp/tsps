@@ -26,7 +26,9 @@ import {
 import { GearTextureLoader } from "../custom/items/GearTextureLoader";
 import { subscribePluginMessages } from '../network/serverConnection/domain/pluginMessages';
 import { receiveActorVisual } from '../render/gfx/ActorVisuals';
-import { diagEnv, diagFlush, diagMark, diagPhase, diagState } from "./diagnostics/mobileDiagnostics";
+import { diagAllocation, diagEnv, diagFlush, diagMark, diagPhase, diagState } from "./diagnostics/mobileDiagnostics";
+import { gpuMemorySnapshot } from "./diagnostics/GpuMemoryTracker";
+import { wasmMemoryBytes } from "./diagnostics/MemoryAccounting";
 import type { DiagnosticResourceSnapshot } from "./diagnostics/DiagnosticsTypes";
 import { AGILITY_HELPER_HIGHLIGHT_OBSTACLES_ENABLED, HELPER_AGILITY_HIGHLIGHTED_COURSE } from "@runelite/api/gameval/VarbitID";
 import { retainedInventory, stopInventoryTransmit } from "./sync/InventoryStopTransmit";
@@ -309,7 +311,7 @@ import { Js5RangeClient } from "../rs/cache/js5/Js5RangeClient";
 import { isJs5CoordinatorMessage } from "../rs/cache/js5/Js5Coordinator";
 import { PresenceBitset } from "../rs/cache/js5/PresenceBitset";
 import { SparseMemoryStore } from "../rs/cache/store/SparseMemoryStore";
-import { CacheList, LoadedCache, getSparsePersistence, startSparsePrefetch } from "./Caches";
+import { CacheList, LoadedCache, getPrefetchDiagnostics, getSparsePersistence, startSparsePrefetch } from "./Caches";
 import { Camera, CameraView, ProjectionType } from "./Camera";
 import {
     ClientState,
@@ -1523,6 +1525,30 @@ export class OsrsClient {
                 this.npcInstances.markMapPendingReload(mapId | 0);
                 this.npcInstances.scheduleFlush();
                 const loaded = mapManager.mapSquares.size;
+                const loadedMap = mapManager.getMap(mapX | 0, mapY | 0) as
+                    | { geometryGpuBytes?: number }
+                    | undefined;
+                const geoBytes = Number(loadedMap?.geometryGpuBytes) || 0;
+                if (geoBytes > 0) {
+                    let geoTotal = 0;
+                    for (const square of mapManager.mapSquares.values()) {
+                        geoTotal += Number((square as { geometryGpuBytes?: number }).geometryGpuBytes) || 0;
+                    }
+                    diagAllocation(
+                        "geo-alloc",
+                        geoBytes,
+                        `map ${mapX},${mapY} +${(geoBytes / 1_048_576).toFixed(1)}MB`,
+                        {
+                            mapX,
+                            mapY,
+                            bytes: geoBytes,
+                            geoMB: Math.round((geoTotal / 1_048_576) * 100) / 100,
+                            loadedMaps: loaded,
+                            visibleMaps: mapManager.visibleMapCount,
+                        },
+                        { immediateBytes: 2 * 1_048_576, immediateTotal: 4 * 1_048_576 },
+                    );
+                }
                 if (!this.firstMapLogged) {
                     this.firstMapLogged = true;
                     diagMark("first-map-loaded", `map square ${mapX},${mapY} loaded`, {
@@ -7359,20 +7385,53 @@ export class OsrsClient {
 
     /** Cheap resource counters for the once-per-second diagnostic sample. */
     getDiagnosticResourceSnapshot(): DiagnosticResourceSnapshot {
-        let cacheBytes = 0;
+        let cacheSparseAllocatedBytes = 0;
+        let cacheFileBytes = 0;
         const cache = this.loadedCache;
         if (cache) {
-            if (cache.sparse?.dat2) cacheBytes += cache.sparse.dat2.allocatedBytes;
-            for (const data of cache.files.files.values()) cacheBytes += data.byteLength;
+            if (cache.sparse?.dat2) cacheSparseAllocatedBytes += cache.sparse.dat2.allocatedBytes;
+            for (const data of cache.files.files.values()) cacheFileBytes += data.byteLength;
         }
         const mapTiles = this.worldMap?.worldMapImageTiles?.size ?? 0;
         const mapBytes = this.worldMap?.worldMapImageBytes ?? 0;
+        const ui = this.renderer?.getUiDiagnosticResourceSnapshot?.() ?? {};
         let imgCount = this.minimapImageUrls.size + mapTiles;
+        let imgDecBytes = mapBytes;
         try {
             const stats = (this.renderer?.canvas as any)?.__textureCache?.getCacheStats?.();
-            if (stats) imgCount += (stats.urlImages ?? 0) + (stats.spriteCanvas ?? 0);
+            if (stats) {
+                imgCount += (stats.urlImages ?? 0) + (stats.spriteCanvas ?? 0);
+                imgDecBytes += (stats.urlImageBytes ?? 0) + (stats.spriteCanvasBytes ?? 0);
+            }
         } catch {}
-        return { cacheBytes, imgCount, imgBytes: mapBytes };
+        const gpu = gpuMemorySnapshot();
+        const geometryBytes = Number(this.renderer?.stats?.geometryGpuBytes) || 0;
+        const js5 = this.js5?.getDiagnosticActivity?.();
+        const prefetch = getPrefetchDiagnostics();
+        return {
+            cacheSparseAllocatedBytes,
+            cacheFileBytes,
+            cacheBytes: cacheSparseAllocatedBytes + cacheFileBytes,
+            imgCount,
+            imgBytes: mapBytes,
+            imgDecBytes,
+            uiLayers: ui.uiLayers,
+            uiBytes: ui.uiBytes,
+            audioBytes: (this.soundEffectSystem?.getAudioMemoryBytes?.() ?? 0) +
+                (this.musicSystem?.getAudioMemoryBytes?.() ?? 0),
+            wasmBytes: wasmMemoryBytes(),
+            gpuTexBytes: gpu.textureBytes,
+            gpuFbBytes: gpu.framebufferBytes,
+            gpuBufBytes: Math.max(0, gpu.bufferBytes - geometryBytes),
+            gpuStale: gpu.stale,
+            js5InFlight: js5 ? js5.active : 0,
+            js5Queued: js5 ? js5.pending : 0,
+            js5FetchedBytes: js5 ? js5.downloadedBytes : 0,
+            js5FetchedGroups: js5 ? js5.fetchedGroups : 0,
+            prefetchActive: prefetch.active,
+            prefetchRemainingBytes: prefetch.remainingBytes,
+            prefetchFetchedBytes: prefetch.fetchedBytes,
+        };
     }
 
     private pruneMinimapImageUrls(): void {

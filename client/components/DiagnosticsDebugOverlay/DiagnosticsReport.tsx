@@ -43,16 +43,39 @@ export function DiagnosticsReport({ store }: { store: DiagnosticsStore }): JSX.E
     const session = selectedCrash ?? (view === "previous" && previous ? previous : current);
     const activeView = selectedCrash ? view : view === "previous" && previous ? "previous" : "current";
 
+    let crashNumber = 0;
     const tabs: Array<[string, string, boolean]> = [
         ["current", "Current", true],
-        ["previous", previous ? `Previous${previous.recovery ? " (crash)" : ""}` : "Previous", !!previous],
-        ...crashes.map((_crash, index): [string, string, boolean] => [
-            `crash-${index}`,
-            index === 0 ? "Last crash" : `Crash ${index + 1}`,
-            true,
-        ]),
+        [
+            "previous",
+            previous
+                ? `Previous${
+                      previous.recovery?.classification === "background-eviction"
+                          ? " (backgrounded)"
+                          : previous.recovery
+                            ? " (crash)"
+                            : ""
+                  }`
+                : "Previous",
+            !!previous,
+        ],
+        ...crashes.map((crash, index): [string, string, boolean] => {
+            if (crash.recovery?.classification === "background-eviction") {
+                return [`crash-${index}`, `Backgrounded ${index + 1}`, true];
+            }
+            crashNumber++;
+            return [
+                `crash-${index}`,
+                crashNumber === 1 ? "Last crash" : `Crash ${crashNumber}`,
+                true,
+            ];
+        }),
     ];
-    const lastCrash = crashes[0];
+    const lastCrash = store.getLastCrash();
+    const backgroundEvictions = store.getBackgroundEvictions();
+    const selectedBackground =
+        session.recovery?.classification === "background-eviction" ||
+        selectedCrash?.recovery?.classification === "background-eviction";
 
     const doAction = async (label: string, action: () => boolean | Promise<boolean>): Promise<void> => {
         try {
@@ -98,13 +121,54 @@ export function DiagnosticsReport({ store }: { store: DiagnosticsStore }): JSX.E
                     {lastCrash.recovery?.silentMs !== undefined
                         ? ` (${fmtMs(lastCrash.recovery.silentMs)} before reload)`
                         : ""}
-                    . {crashes.length > 1
-                        ? `${crashes.length} crashes are retained; use the crash tabs to view them. `
+                    . {crashNumber > 1
+                        ? `${crashNumber} crashes are retained; use the crash tabs to view them. `
                         : "Select “Last crash” and copy/download the JSON for handoff."}
                 </div>
             )}
+            {selectedBackground && (
+                <div
+                    style={{
+                        border: `1px solid ${colors.border}`,
+                        background: colors.panel,
+                        borderRadius: 8,
+                        padding: "8px 10px",
+                        fontSize: 12.5,
+                        color: colors.muted,
+                    }}
+                >
+                    Session ended while backgrounded (page was hidden; treated as a background eviction, not a
+                    crash).
+                    {session.recovery?.hiddenMs !== undefined
+                        ? ` Hidden for ${fmtMs(session.recovery.hiddenMs)} before the last heartbeat.`
+                        : ""}
+                </div>
+            )}
+            {!lastCrash && backgroundEvictions.length > 0 && !selectedBackground && (
+                <div
+                    style={{
+                        border: `1px solid ${colors.border}`,
+                        background: colors.panel,
+                        borderRadius: 8,
+                        padding: "8px 10px",
+                        fontSize: 12.5,
+                        color: colors.muted,
+                    }}
+                >
+                    {backgroundEvictions.length} backgrounded session
+                    {backgroundEvictions.length === 1 ? "" : "s"} retained (not counted as a crash).
+                </div>
+            )}
             {session.recovery || session.crumbs?.length ? (
-                <Section title={session.recovery ? "Last actions before crash" : "Recent actions"}>
+                <Section
+                    title={
+                        session.recovery
+                            ? session.recovery.classification === "background-eviction"
+                                ? "Last actions before backgrounding"
+                                : "Last actions before crash"
+                            : "Recent actions"
+                    }
+                >
                     <Crumbs session={session} />
                 </Section>
             ) : null}

@@ -1,4 +1,4 @@
-import type { DiagnosticsSessionData, DiagEvent } from "./DiagnosticsTypes";
+import type { DiagnosticsExport, DiagnosticsSessionData, DiagEvent } from "./DiagnosticsTypes";
 
 /** Pretty-printed crash digest target: small enough to paste into chat. */
 export const MAX_DIGEST_CHARS = 60_000;
@@ -83,7 +83,13 @@ export function findDigestSession(
         if (previous?.id === sessionId) return previous;
         return crashes.find((crash) => crash.id === sessionId);
     }
-    return crashes[0] ?? previous ?? current;
+    const foregroundCrash = crashes.find(
+        (crash) => crash.recovery?.classification !== "background-eviction",
+    );
+    if (foregroundCrash) return foregroundCrash;
+    const foregroundPrevious =
+        previous && previous.recovery?.classification !== "background-eviction" ? previous : undefined;
+    return foregroundPrevious ?? current;
 }
 
 export function digestSessionJson(
@@ -97,4 +103,38 @@ export function digestSessionJson(
     if (!selected) return "";
     const digest = buildSessionDigest(selected, MAX_DIGEST_CHARS);
     return pretty ? JSON.stringify(digest, null, 2) : JSON.stringify(digest);
+}
+
+export function buildExport(
+    now: number,
+    current: DiagnosticsSessionData,
+    previous: DiagnosticsSessionData | undefined,
+    crashes: readonly DiagnosticsSessionData[],
+): DiagnosticsExport {
+    return {
+        exportedAt: new Date(now).toISOString(),
+        current,
+        previous,
+        crashes: [...crashes],
+    };
+}
+
+export function exportSessionJson(
+    now: number,
+    current: DiagnosticsSessionData,
+    previous: DiagnosticsSessionData | undefined,
+    crashes: readonly DiagnosticsSessionData[],
+    pretty = true,
+): string {
+    return JSON.stringify(buildExport(now, current, previous, crashes), null, pretty ? 2 : 0);
+}
+
+export function digestSessionData(
+    current: DiagnosticsSessionData,
+    previous: DiagnosticsSessionData | undefined,
+    crashes: readonly DiagnosticsSessionData[],
+    sessionId?: string,
+): DiagnosticsSessionData | undefined {
+    const selected = findDigestSession(current, previous, crashes, sessionId);
+    return selected ? buildSessionDigest(selected, MAX_DIGEST_CHARS) : undefined;
 }

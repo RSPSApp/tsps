@@ -26,7 +26,7 @@ import type { SdMapData } from "../render/loader/SdMapData";
 import type { SdMapLoaderInput } from "../render/loader/SdMapLoaderInput";
 import { resolveMapLoadingPadding } from "../render/RenderDistancePolicy";
 import type { HdCpuUsageLimit } from "./plugins/hd/HdConfig";
-import { diagFlush, diagMark } from "./diagnostics/mobileDiagnostics";
+import { diagAllocation, diagFlush, diagMark } from "./diagnostics/mobileDiagnostics";
 
 const HD_CPU_WORKER_RATIO: Readonly<Record<HdCpuUsageLimit, number>> = { MAX: 1, HIGH: 0.75, MEDIUM: 0.5, LOW: 0.25, MINIMAL: 0 };
 const HD_UNFOCUSED_DELAY_MS = 15_000;
@@ -273,12 +273,30 @@ export abstract class GameRenderer<T extends MapSquare = MapSquare> extends Rend
     /** Drops any cached roof visibility state so the next frame recomputes it. */
     invalidateRoofState(): void {}
 
+    getUiDiagnosticResourceSnapshot(): { uiLayers?: number; uiBytes?: number } {
+        return this.widgetsOverlay?.getDiagnosticResourceSnapshot?.() ?? {};
+    }
+
     constructor(public osrsClient: OsrsClient) {
         super();
         this.diagnosticsMonitor.setResourceProbe(() => this.osrsClient.getDiagnosticResourceSnapshot());
         // Keep the number of queued map loads low to cap memory spikes
         this.mapManager = new MapManager(osrsClient.workerPool.size, this.queueLoadMap.bind(this));
         this.mapManager.mapRemovedListeners.add((map) => {
+            const bytes = Number((map as any).geometryGpuBytes) || 0;
+            diagAllocation(
+                "geo-free",
+                -bytes,
+                `map ${map.mapX},${map.mapY} -${(bytes / 1_048_576).toFixed(1)}MB`,
+                {
+                    mapX: map.mapX,
+                    mapY: map.mapY,
+                    bytes,
+                    geoMB: Math.round((bytes / 1_048_576) * 100) / 100,
+                    loadedMaps: this.mapManager.mapSquares.size,
+                },
+                { immediateBytes: 2 * 1_048_576, immediateTotal: 4 * 1_048_576 },
+            );
             this.minimapSources.delete(getMapSquareId(map.mapX, map.mapY));
             for (let level = 0; level < 4; level++) this.minimapRequests.delete(getMapPlaneId(map.mapX, map.mapY, level));
         });

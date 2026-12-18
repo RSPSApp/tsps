@@ -52,8 +52,24 @@ export type RenderSample = {
     canvasBytes?: number;
     sceneBytes?: number;
     cacheMb?: number;
+    cacheSparseMb?: number;
+    cacheFilesMb?: number;
     imgCount?: number;
     imgMb?: number;
+    imgDecBytes?: number;
+    gpuTexBytes?: number;
+    gpuFbBytes?: number;
+    gpuBufBytes?: number;
+    uiLayers?: number;
+    uiBytes?: number;
+    audioBytes?: number;
+    wasmBytes?: number;
+    js5InFlight?: number;
+    js5Queued?: number;
+    js5FetchedBytes?: number;
+    js5FetchedGroups?: number;
+    prefetchActive?: boolean;
+    prefetchRemainingBytes?: number;
 };
 
 export type DiagnosticsHeartbeat = {
@@ -67,13 +83,31 @@ export type DiagnosticsHeartbeat = {
     geoMB?: number;
     texLoaded?: number;
     texTotal?: number;
+    texMB?: number;
+    fbMB?: number;
+    bufMB?: number;
     canvasMB?: number;
     sceneMB?: number;
     maps?: number;
     loadedMaps?: number;
     cacheMB?: number;
+    cacheSparseMB?: number;
+    cacheFilesMB?: number;
     imgCount?: number;
     imgMB?: number;
+    imgDecMB?: number;
+    uiMB?: number;
+    audioMB?: number;
+    wasmMB?: number;
+    hidden?: boolean;
+    visibilityState?: string;
+    hiddenSince?: number;
+    lastVisibleAt?: number;
+    js5InFlight?: number;
+    js5FetchedBytes?: number;
+    js5FetchedGroups?: number;
+    prefetchActive?: boolean;
+    prefetchRemainingBytes?: number;
 };
 
 export type DiagnosticsSummary = {
@@ -102,14 +136,28 @@ export type DiagnosticsSummary = {
     maxMaps?: number;
     maxLoadedMaps?: number;
     maxCacheMB?: number;
+    maxCacheSparseMB?: number;
+    maxCacheFilesMB?: number;
     maxImgCount?: number;
     maxImgMB?: number;
+    maxImgDecMB?: number;
     maxHeapMB?: number;
+    maxGpuTexMB?: number;
+    maxGpuFbMB?: number;
+    maxGpuBufMB?: number;
+    maxUiLayers?: number;
+    maxUiMB?: number;
+    maxAudioMB?: number;
+    maxWasmMB?: number;
 };
 
 export type DiagnosticsRecovery = {
     detectedAt: number;
     reason: "unclean-shutdown";
+    classification?: "foreground-unclean" | "background-eviction" | "unknown";
+    hiddenAtLastHeartbeat?: boolean;
+    hiddenMs?: number;
+    lastVisibleAt?: number;
     lastHeartbeatAt?: number;
     lastElapsedMs?: number;
     silentMs?: number;
@@ -132,12 +180,33 @@ export type DiagnosticsSessionData = {
     recovery?: DiagnosticsRecovery;
     /** Small ring of important actions/milestones that console spam cannot evict. */
     crumbs?: DiagEvent[];
+    lastVisibleAt?: number;
+    hiddenSince?: number;
+    hiddenMs?: number;
 };
 
 export type DiagnosticResourceSnapshot = {
     cacheBytes?: number;
+    cacheSparseAllocatedBytes?: number;
+    cacheFileBytes?: number;
     imgCount?: number;
     imgBytes?: number;
+    imgDecBytes?: number;
+    uiLayers?: number;
+    uiBytes?: number;
+    audioBytes?: number;
+    wasmBytes?: number;
+    gpuTexBytes?: number;
+    gpuFbBytes?: number;
+    gpuBufBytes?: number;
+    gpuStale?: boolean;
+    js5InFlight?: number;
+    js5Queued?: number;
+    js5FetchedBytes?: number;
+    js5FetchedGroups?: number;
+    prefetchActive?: boolean;
+    prefetchRemainingBytes?: number;
+    prefetchFetchedBytes?: number;
 };
 
 export type DiagnosticsExport = {

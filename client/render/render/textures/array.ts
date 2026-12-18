@@ -30,6 +30,8 @@ import {
 import { sendLogin } from "../../../network/ServerConnection";
 import { flushPackets } from "../../../network/packet";
 import { createTextureArray } from "../../../picogl/PicoTexture";
+import { diagAllocation } from "../../../game/diagnostics/mobileDiagnostics";
+import { gpuMemorySnapshot } from "../../../game/diagnostics/GpuMemoryTracker";
 import { RS_TO_RADIANS } from "../../../rs/MathConstants";
 import { CollisionFlag } from "../../../common/CollisionFlag";
 import {
@@ -214,6 +216,18 @@ export function initTextureArray(host: WebGLOsrsRendererHost, ) {
         );
 
         host.updateTextureFiltering();
+        const arrayBytes = host.textureLayerCount * TEXTURE_SIZE * TEXTURE_SIZE * 4;
+        diagAllocation(
+            "tex-resize",
+            arrayBytes,
+            `world texture array ${host.textureLayerCount} layers (${(arrayBytes / 1_048_576).toFixed(1)}MB)`,
+            {
+                layers: host.textureLayerCount,
+                bytes: arrayBytes,
+                gpuTexMB: Math.round((gpuMemorySnapshot().textureBytes / 1_048_576) * 100) / 100,
+            },
+            { immediate: true, coalesceKey: "tex-resize" },
+        );
 
         const textureArray = host.textureArray;
         void host.osrsClient.workerPool.preloadWorldTextures(host.textureIds.filter(id=>id<GEAR_TEXTURE_START), TEXTURE_SIZE).then((textures) => {
@@ -306,6 +320,19 @@ export function updateTextureArray(host: WebGLOsrsRendererHost, textures: Map<nu
             host.loadedTextureIds.add(id);
         }
         if (updatedCount > 0) {
+            const uploadBytes = updatedCount * TEXTURE_SIZE * TEXTURE_SIZE * 4;
+            diagAllocation(
+                "tex-upload",
+                uploadBytes,
+                `texture array +${updatedCount} layers (${(uploadBytes / 1_048_576).toFixed(1)}MB)`,
+                {
+                    layers: updatedCount,
+                    bytes: uploadBytes,
+                    loaded: host.loadedTextureIds.size,
+                    gpuTexMB: Math.round((gpuMemorySnapshot().textureBytes / 1_048_576) * 100) / 100,
+                },
+                { immediateBytes: 1_048_576, immediateTotal: 4_194_304, coalesceKey: "tex-upload" },
+            );
             // Mipmap generation for a large TEXTURE_2D_ARRAY is expensive and can stall hard.
             // Defer it and amortize across frames while maps are streaming in.
             const now = performance.now();

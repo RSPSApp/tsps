@@ -25,7 +25,6 @@ import type { ClientGroundItemStack, GroundItemOverlayEntry } from "../data/grou
 import type { LoginStretch } from "../login/renderer/types";
 import type { WebGLOsrsRendererHost } from "../../render/render/hostInterface";
 import type { OverheadTextEntry } from "../../ui/devoverlay/Overlay";
-import type { GpuSettings } from "./gpu/GpuPlugin";
 import type { CosmeticNpc, ScenerySettings } from "./ScenePresentation";
 import type { RoofCutawayContext, RoofTile } from "../roof/RoofVisibility";
 import type { HdOptions } from "./hd/HdConfig";
@@ -35,8 +34,36 @@ import type { AtmosphereFrame } from "./realweather/WeatherAtmosphere";
 import type { WeatherOptions } from "./realweather/WeatherConfig";
 import type { OsrsRendererType } from "../GameRenderers";
 import type { InteractHighlightPluginConfig } from "./interacthighlight/InteractHighlightConfig";
-import type { FixedStretch } from "./stretchedmode/StretchedModePlugin";
 import { DISABLED_TILE_MARKERS_CONFIG, type TileMarkersPluginConfig } from "./tilemarkers/types";
+
+export interface GpuSettings {
+    /** MSAA sample count asked for: 0 for none, else 2, 4, 8 or 16. */
+    msaaSamples: number;
+    fxaa: boolean;
+    /** Draw distance in tiles. */
+    drawDistance: number;
+    /** Frame-rate cap; 0 for none. */
+    fpsLimit: number;
+    /** The shaders' u_colorBanding: 255 is smooth, lower rounds colours into fewer steps. */
+    colorBanding: number;
+    /** Interpolate RGB between vertices instead of the native per-pixel palette lookup. */
+    smoothBanding: boolean;
+    /** Fog start follows the draw distance (autoFogDepthFactor) or sits at fogDepth tiles. */
+    autoFogDepth: boolean;
+    autoFogDepthFactor: number;
+    fogDepth: number;
+    /** "Fog depth" is 0: no fog is drawn at all, as RuneLite's GPU plugin at 0. */
+    fogOff: boolean;
+    /** These are the user's choices, so the mobile profile's distance caps must not lower them. */
+    overrideDeviceCaps: boolean;
+}
+
+export interface FixedStretch {
+    scaleX: number;
+    scaleY: number;
+    offsetX: number;
+    offsetY: number;
+}
 
 /**
  * Draw/input context handed to a plugin that supplies a custom gameframe (the

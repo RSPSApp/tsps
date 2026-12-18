@@ -5,7 +5,6 @@ import type { PluginManager } from "@runelite/client/plugins/PluginManager";
 import type { ConfigManager } from "@runelite/client/config/ConfigManager";
 import { RuneLiteConfig } from "@runelite/client/config/RuneLiteConfig";
 import { hubDetails, hubRevision, packageBase } from "@runelite/client/plugins/hub";
-import { RAW_HUB } from "@runelite/client/plugins/hubRelease";
 import { PluginConfigView } from "./PluginConfigView";
 import { PluginSearch } from "./PluginSearch";
 import { PluginListItem } from "./PluginListItem";
@@ -109,8 +108,7 @@ export function PluginListPanel({
     const installed = new Set(classes.filter(entry => entry.load && pluginManager.isInstalled(entry)));
     const visible = classes.filter(entry => !entry.descriptor.hidden &&
         (inHub ? entry.load : !entry.load || installed.has(entry)));
-    const base = packageBase ?? RAW_HUB + "/" + hubRevision;
-    const missingIcon = base + "/missingicon.png";
+    const missingIcon = packageBase + "/missingicon.png";
     const hubTags = [...new Set(Array.from(hubDetails.values()).flatMap(plugin => plugin.tags))].sort();
     const categories = new Set(visible.flatMap(entry => entry.descriptor.tags ?? []).map(tag => tag.toLowerCase()));
     const results = visible.filter(entry => matches(entry, needle));
@@ -159,7 +157,7 @@ export function PluginListPanel({
                     categories={hubTags.filter(tag => categories.has(tag.toLowerCase()))} />
                 {inHub ? (
                     <div className="rl-hub rl-sidebar-scrollable">
-                        {!listings.length && <p>No matching plugins.</p>}
+                        {!listings.length && <p>{packageBase ? "No matching plugins." : "Plugin hub unavailable. Reload the client to try again."}</p>}
                         {listings.map(entry => {
                             const key = pluginManager.keyOf(entry);
                             const { name, description } = entry.descriptor;
@@ -171,8 +169,7 @@ export function PluginListPanel({
                             return (
                                 <article key={key}>
                                     <img alt="" loading="lazy" referrerPolicy="no-referrer"
-                                        src={!details?.icon ? missingIcon : packageBase
-                                            ? `${base}/icons/${details.id}.png` : `${base}/plugins/${details.directory}/icon.png`}
+                                        src={details?.icon ? `${packageBase}/icons/${details.id}.png` : missingIcon}
                                         onError={({ currentTarget }) => {
                                             if (currentTarget.src !== missingIcon) currentTarget.src = missingIcon;
                                             else currentTarget.style.visibility = "hidden";

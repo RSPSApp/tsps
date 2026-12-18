@@ -1,10 +1,22 @@
-import type catalogue from "../../../game/plugins/hub-catalogue.json";
 import { Plugin, type PluginClass } from "./Plugin";
 import { releaseApi } from "./releaseApi";
 import publicKey from "./releaseKey.json";
 
 export const RAW_HUB = "https://raw.githubusercontent.com/RSPSApp/tsps-client-plugins";
-export type ListingDetails = typeof catalogue.plugins[number];
+export interface ListingDetails {
+    id: string;
+    name: string;
+    description: string;
+    configKey: string;
+    directory: string;
+    entry: string;
+    author: string;
+    version: string;
+    tags: string[];
+    keywords?: string[];
+    icon: boolean;
+    hasConfig: boolean;
+}
 type Package = ListingDetails & { sha256: string; deps: string[] };
 type Release = { api: number; revision: string; build: string; plugins: Package[] };
 type Module = Record<string, PluginClass>;
@@ -71,8 +83,7 @@ export function packageLoader(packages: Package[], base: string, preview: boolea
         try {
             const factory = (await import(/* webpackIgnore: true */ url)).default;
             const modules = new Map(p.deps.map((dep, index) => [dep, dependencies[index]]));
-            const exports: Module = factory((dep: string) => modules.get(dep),
-                p.directory === "banktags" ? process.env.PUBLIC_URL : base);
+            const exports: Module = factory((dep: string) => modules.get(dep), base);
             const entry = exports[p.entry];
             if (!(entry?.prototype instanceof Plugin) || entry.descriptor.configKey !== p.configKey)
                 throw new Error("Invalid plugin entry " + p.id);

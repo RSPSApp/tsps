@@ -23,9 +23,11 @@ import {
     isPortraitLeftHanded, subscribePortraitHandedness, PORTRAIT_COMPONENTS,
 } from "./plugins/portraitmode/PortraitLayout";
 import { isDisplayFpsOn } from "./performance/DisplayFps";
-import type { FirstPersonPlugin } from "./plugins/firstperson/FirstPersonPlugin";
+import type { Plugin } from "@runelite/client/plugins/Plugin";
 import { ProtocolNoticeBanner } from "./ProtocolNoticeBanner";
 import type { ProtocolNotice } from "../network/serverConnection/protocolCompatibility";
+
+type FirstPersonPlugin = Plugin & { isActive(): boolean; exitCameraMode(): void };
 
 interface OsrsContainerProps {
     osrsClient: OsrsClient;

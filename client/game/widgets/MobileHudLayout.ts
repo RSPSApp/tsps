@@ -3,13 +3,18 @@ import { getCanvasCssSize } from "../../common/utils/DeviceUtil";
 import { alignPosition, alignSize, type WidgetLike } from "../../widgets/layout/WidgetLayout";
 import type { OsrsClient } from "../OsrsClient";
 import { RENDER_CONSTANTS } from "../../render/render/constants";
-import type { TimersPlugin } from "../plugins/statustimer/TimersPlugin";
+import type { Plugin } from "@runelite/client/plugins/Plugin";
 import { adjustMobilePortraitWidget, isMobilePortraitLayoutActive } from "../plugins/portraitmode/PortraitLayout";
 import { TimersPosition } from "../plugins/statustimer/TimersConfig";
 import { packTimers, timersScale } from "../plugins/statustimer/TimersLayout";
 import { adjustMobileMainModalHost } from "./MobileMainModalFit";
 import { adjustMobileWorldMapWidget } from "./MobileWorldMapLayout";
 import { loadGameframePaneRedirect, STANDARD_GAMEFRAME_ROOT, SIDE_MODAL_CHILD } from "./gameframePanes";
+
+type TimersPlugin = Plugin & {
+    visibleInfoboxCount(before: number): number;
+    config: { position(): TimersPosition; scale(): number };
+};
 
 const MOBILE_ROOT = 601;
 const PVP_GROUP = 90;

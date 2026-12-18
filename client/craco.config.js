@@ -65,31 +65,6 @@ module.exports = {
     },
     webpack: {
         configure: (webpackConfig) => {
-            // Keep assets beside each plugin while retaining stable URLs for data files and icons.
-            webpackConfig.plugins.push({
-                apply(compiler) {
-                    compiler.hooks.thisCompilation.tap("PluginAssets", compilation => {
-                        compilation.hooks.processAssets.tap({
-                            name: "PluginAssets",
-                            stage: compiler.webpack.Compilation.PROCESS_ASSETS_STAGE_ADDITIONAL,
-                        }, () => {
-                            const directories = new Set(require("./game/plugins/hub-catalogue.json").plugins.map(p => p.directory));
-                            for (const directory of directories) {
-                                const assets = path.join(appRoot, "game/plugins", directory, "assets");
-                                if (!fs.existsSync(assets)) continue;
-                                compilation.contextDependencies.add(assets);
-                                for (const file of fs.readdirSync(assets, { recursive: true })) {
-                                    const source = path.join(assets, file);
-                                    if (!fs.statSync(source).isFile()) continue;
-                                    compilation.fileDependencies.add(source);
-                                    compilation.emitAsset(directory + "/" + file.split(path.sep).join("/"),
-                                        new compiler.webpack.sources.RawSource(fs.readFileSync(source)));
-                                }
-                            }
-                        });
-                    });
-                },
-            });
             // Share the pure geometry and item rules with the server plugins.
             const motionPath = path.resolve(appRoot, "../server/plugins/world/ContinuousMotion.FreeMovement.js");
             const blightedItemsPath = path.resolve(appRoot, "../server/plugins/items/BlightedItems.js");

@@ -14,7 +14,7 @@ The client reads these defaults only when a plugin has no saved choice. Saved on
 choices keep plugins installed. Removing a default plugin stores `removed` so it stays
 removed on refresh. No startup migration or reset is needed.
 
-The two tabs at the top of **Configuration** are **All plugins** (bundled and installed)
+The two tabs at the top of **Configuration** are **All plugins** (core and installed)
 and **Plugin hub** (the full catalogue). Select **…** in an empty search box to
 fill it with a category. **All plugins** suggests categories in your current list.
 **Plugin hub** suggests categories across the catalogue. Edit the text or clear it
@@ -37,16 +37,16 @@ additional service. Their individual READMEs describe supported settings and lim
 
 | Plugin | What players get | Limits |
 | --- | --- | --- |
-| [Sailing](../client/game/plugins/sailing/README.md) | Navigation, trim prompts, rapids, chart markers and menu options | The chart shows starting locations. Weather and duck solvers are not included. |
-| [Guardians of the Rift](../client/game/plugins/guardiansoftherift/README.md) | Altar, energy and portal timers, highlights and alerts | Portal timing arrives when the portal opens. |
-| [Tombs of Amascut](../client/game/plugins/toa/README.md) | Apmeken, Kephri and Akkha aids, Quick Proceed and raid timing | Shadow health comes from visible bars. Puzzle solvers are not included. |
-| [The Gauntlet](../client/game/plugins/gauntlet/README.md) | Preparation timer, resource count, minimap markers and NPC outlines | A timer needs the run-start event. |
-| [Zulrah](../client/game/plugins/zulrah/README.md) | Rotation tracking, next phase and prayer prompts | Forecasts need the opening phase. No manual route diagrams. |
-| [Mahogany Homes](../client/game/plugins/mahoganyhomes/README.md) | Assignment, furniture, remaining materials and hand-in guidance | The work list arrives near the house. After a restart, request a reminder. |
-| [Tempoross](../client/game/plugins/tempoross/README.md) | Encounter panel, wave warnings, hazard and double-spot highlights | First sighting can be later than spawn, so timings are estimates. |
-| [Easy Giants' Foundry](../client/game/plugins/giantsfoundry/README.md) | Mould recommendations, alloy, heat and machine guidance | Remaining action counts depend on cooling and bonuses. |
-| [Mastering Mixology](../client/game/plugins/masteringmixology/README.md) | Recipes, lever and station highlights, digweed and quick-action cues | Inventory updates omit finished potion processing modifiers. |
-| [Wilderness Player Alarm](../client/game/plugins/wildernessplayeralarm/README.md) | Range-based flash and notifications with social filters | Only visible players can trigger alerts. |
+| [Sailing](https://github.com/RSPSApp/tsps-client-plugins/tree/main/plugins/sailing) | Navigation, trim prompts, rapids, chart markers and menu options | The chart shows starting locations. Weather and duck solvers are not included. |
+| [Guardians of the Rift](https://github.com/RSPSApp/tsps-client-plugins/tree/main/plugins/guardiansoftherift) | Altar, energy and portal timers, highlights and alerts | Portal timing arrives when the portal opens. |
+| [Tombs of Amascut](https://github.com/RSPSApp/tsps-client-plugins/tree/main/plugins/toa) | Apmeken, Kephri and Akkha aids, Quick Proceed and raid timing | Shadow health comes from visible bars. Puzzle solvers are not included. |
+| [The Gauntlet](https://github.com/RSPSApp/tsps-client-plugins/tree/main/plugins/gauntlet) | Preparation timer, resource count, minimap markers and NPC outlines | A timer needs the run-start event. |
+| [Zulrah](https://github.com/RSPSApp/tsps-client-plugins/tree/main/plugins/zulrah) | Rotation tracking, next phase and prayer prompts | Forecasts need the opening phase. No manual route diagrams. |
+| [Mahogany Homes](https://github.com/RSPSApp/tsps-client-plugins/tree/main/plugins/mahoganyhomes) | Assignment, furniture, remaining materials and hand-in guidance | The work list arrives near the house. After a restart, request a reminder. |
+| [Tempoross](https://github.com/RSPSApp/tsps-client-plugins/tree/main/plugins/tempoross) | Encounter panel, wave warnings, hazard and double-spot highlights | First sighting can be later than spawn, so timings are estimates. |
+| [Easy Giants' Foundry](https://github.com/RSPSApp/tsps-client-plugins/tree/main/plugins/giantsfoundry) | Mould recommendations, alloy, heat and machine guidance | Remaining action counts depend on cooling and bonuses. |
+| [Mastering Mixology](https://github.com/RSPSApp/tsps-client-plugins/tree/main/plugins/masteringmixology) | Recipes, lever and station highlights, digweed and quick-action cues | Inventory updates omit finished potion processing modifiers. |
+| [Wilderness Player Alarm](https://github.com/RSPSApp/tsps-client-plugins/tree/main/plugins/wildernessplayeralarm) | Range-based flash and notifications with social filters | Only visible players can trigger alerts. |
 
 ## Packaging and lifecycle
 
@@ -63,9 +63,11 @@ Dependencies can load alongside plugins, including Bank Tags for Clue Scroll.
 Plugin-only updates appear on refresh once GitHub caches update. New host APIs need
 a client release with an updated `releaseApi.js`.
 
-If the catalogue is unreachable, invalid or incompatible, the client uses the bundled
-snapshot. A failed package download can also fall back to the bundled implementation
-when available. A new plugin without a bundled copy requires a working download.
+If the catalogue is unreachable, invalid or incompatible, the client starts with core
+features only and preserves saved preferences. Reload to try the catalogue again.
+A failed module download can be retried in Configuration. The client includes the
+host API and shared renderer, input and worker support. It has no local plugin catalogue,
+implementation packages or alternate download path.
 
 `PluginManager` downloads on install or when restoring an enabled plugin. On enable it constructs the implementation with the
 existing injector, starts it, then registers its events. Engine hooks attach when the
@@ -84,20 +86,6 @@ after edits and refresh. Confirm requests for `/plugin-preview/catalogue.json` a
 the edited module in the browser network panel. Preview shares local preferences
 and only accepts unsigned builds in development on loopback.
 
-## Updating the bundled fallback
-
-Only do this when refreshing the client baseline. Routine hub releases skip this step.
-
-From a clean, reviewed checkout of tsps-client-plugins alongside TSPS, run
-`node scripts/stage.mjs ../tsps/client`. The script stages plugin sources, assets, tests,
-shared helpers and catalogue metadata. Inspect the diff and remove files retired upstream.
-Set `client/game/plugins/hub-revision.json` to the reviewed full commit SHA as a JSON string.
-Register new loaders explicitly in `hub.ts`. Catalogue order controls startup order.
-
-Hub cards fetch icons from the selected build or the pinned fallback revision, using one shared missingicon.png.
-Sidebar icons are small PNG imports included in optional modules. Configuration keeps
-its own icon. The client build publishes plugin assets at their existing runtime URLs.
-
 ## Relationship to the public hub
 
 The current [RSPSApp/tsps-plugins catalogue](https://github.com/RSPSApp/tsps-plugins)
@@ -109,16 +97,12 @@ send a server ZIP to the browser loader.
 
 ## Verification
 
-Run `yarn --cwd client test plugin-hub isometric-camera-plugin runelite-plugin-manager optimal-quest-guide runelite-client-toolbar`,
-`yarn --cwd client typecheck` and `yarn --cwd client build`.
+Run `yarn --cwd client test plugin-hub runelite-plugin-manager runelite-client-toolbar`,
+`yarn --cwd client typecheck` and `yarn --cwd client build`. The production manifest must
+contain no `plugin-*.chunk.js` entries or plugin asset directories. Block the catalogue
+request and reload to check the unavailable message and core-only startup.
 
-In a muted browser, remove the guide and reload. The resource inventory must contain
-no `optimal-quest-guide.mjs` script. Install it from **Plugin hub** and check that the script downloads.
-Enable it in **All plugins** and check that its sidebar button and quest panel appear. Disable it: its sidebar button
-and panel disappear. The guide regression test additionally posts game ticks and config
-changes after disabling and checks that its view does not change. Loader tests cover
-cancelled downloads, rapid toggles, retry, injection and restored preferences.
-
-For the bundled fallback, confirm `asset-manifest.json` lists
-`plugin-optimal-quest-guide.<hash>.chunk.js` outside `entrypoints`, and that the guide's
-panel text is in that chunk rather than any initial script.
+Test plugin implementations in the [hub repository](https://github.com/RSPSApp/tsps-client-plugins/blob/main/CONTRIBUTING.md).
+To verify downloads in a browser, open Configuration, install Optimal Quest Guide
+and look for `optimal-quest-guide.mjs` in the network panel. Enable the plugin and
+check that its panel appears. Remove it and reload to check that it stays removed.

@@ -1992,6 +1992,12 @@ AIS/AJP/CKQ and the charter ships' Varlamore routes gate on) is set at creation,
 made before the rule gets it too; any other character's first visit still comes from the
 quetzals' first Fortis landing.
 
+**The way to Vardorvis.** The Stranglewood counts as Varlamore in Raging Echoes and Demonic Pacts, so
+on those worlds the League Navigator (14145, `plugins/areas/LeagueNavigator.plugin.js`) takes players
+between Quetzacalli Gorge (1486, 3234: 237/01098, 01105, 01140) and the Stranglewood (1198, 3450: Wiki
+pin) for free, by Travel or Talk-to. No recording rides with him: where a trip lands (1486, 3232 and
+1194, 3452) is ours.
+
 **Demonic Pacts' League Home Teleport** (`leagueareas/HomeTeleport.LeagueAreaUnlocks.js`, data
 `homeTeleport`; spellbook 218:5; 237/01098, 01107, 01149, 238/01248): Cast asks "Select an
 option" with "Yama's lair." and "Civitas illa Fortis.", its other ops go straight there.

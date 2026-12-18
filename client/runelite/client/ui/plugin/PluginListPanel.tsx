@@ -4,8 +4,8 @@ import type { PluginClass } from "@runelite/client/plugins/Plugin";
 import type { PluginManager } from "@runelite/client/plugins/PluginManager";
 import type { ConfigManager } from "@runelite/client/config/ConfigManager";
 import { RuneLiteConfig } from "@runelite/client/config/RuneLiteConfig";
-import revision from "../../../../game/plugins/hub-revision.json";
-import catalogue from "../../../../game/plugins/hub-catalogue.json";
+import { hubDetails, hubRevision, packageBase } from "@runelite/client/plugins/hub";
+import { RAW_HUB } from "@runelite/client/plugins/hubRelease";
 import { PluginConfigView } from "./PluginConfigView";
 import { PluginSearch } from "./PluginSearch";
 import { PluginListItem } from "./PluginListItem";
@@ -20,12 +20,6 @@ const tabs = [
     { name: "Plugin hub", icon: "plugin_hub_icon.png" },
 ] as const;
 const repo = "https://github.com/RSPSApp/tsps-client-plugins";
-const HUB_URL = `https://raw.githubusercontent.com/RSPSApp/tsps-client-plugins/${revision}`;
-const MISSING_ICON = `${HUB_URL}/missingicon.png`;
-
-const hubDetails = new Map(catalogue.plugins.map(plugin => [plugin.configKey, plugin]));
-const hubTags = [...new Set(catalogue.plugins.flatMap(plugin => plugin.tags))].sort();
-
 type View = { kind: "list" } | { kind: "client" } | { kind: "plugin"; pluginClass: PluginClass };
 
 function matches(pluginClass: PluginClass, needle: string): boolean {
@@ -115,6 +109,9 @@ export function PluginListPanel({
     const installed = new Set(classes.filter(entry => entry.load && pluginManager.isInstalled(entry)));
     const visible = classes.filter(entry => !entry.descriptor.hidden &&
         (inHub ? entry.load : !entry.load || installed.has(entry)));
+    const base = packageBase ?? RAW_HUB + "/" + hubRevision;
+    const missingIcon = base + "/missingicon.png";
+    const hubTags = [...new Set(Array.from(hubDetails.values()).flatMap(plugin => plugin.tags))].sort();
     const categories = new Set(visible.flatMap(entry => entry.descriptor.tags ?? []).map(tag => tag.toLowerCase()));
     const results = visible.filter(entry => matches(entry, needle));
     const pluginClasses = inHub ? [] : results
@@ -174,9 +171,10 @@ export function PluginListPanel({
                             return (
                                 <article key={key}>
                                     <img alt="" loading="lazy" referrerPolicy="no-referrer"
-                                        src={details?.icon ? `${HUB_URL}/plugins/${details.directory}/icon.png` : MISSING_ICON}
+                                        src={!details?.icon ? missingIcon : packageBase
+                                            ? `${base}/icons/${details.id}.png` : `${base}/plugins/${details.directory}/icon.png`}
                                         onError={({ currentTarget }) => {
-                                            if (currentTarget.src !== MISSING_ICON) currentTarget.src = MISSING_ICON;
+                                            if (currentTarget.src !== missingIcon) currentTarget.src = missingIcon;
                                             else currentTarget.style.visibility = "hidden";
                                         }} />
                                     <header>
@@ -188,7 +186,7 @@ export function PluginListPanel({
                                     <footer>
                                         {details && <>
                                             <small title={details.tags.join(" · ")}>{details.version}</small>
-                                            <a href={`${repo}/tree/${revision}/plugins/${details.directory}`}
+                                            <a href={`${repo}/tree/${hubRevision}/plugins/${details.directory}`}
                                                 aria-label={name + " help"} title="Open help" target="_blank" rel="noreferrer">
                                                 <img src={runeliteImage("pluginhub_help.png")} alt="" />
                                             </a>

@@ -50,15 +50,22 @@ additional service. Their individual READMEs describe supported settings and lim
 
 ## Packaging and lifecycle
 
-The source and assets come from [tsps-client-plugins](https://github.com/RSPSApp/tsps-client-plugins).
-TSPS vendors the reviewed revision in `client/game/plugins/hub-revision.json`.
-The client builds offline from this snapshot. `client/runelite/client/plugins/hub.ts` contains small
-listings with metadata and literal dynamic imports. Settings load from the implementation. Keep plugin
-implementation imports out of `CORE_PLUGINS` and other eager modules. Webpack produces
-content-hashed chunks (for example `plugin-optimal-quest-guide.<hash>.chunk.js`), and
-each client build's runtime references its own chunk hashes. The normal client release
-packages those chunks with the rest of that release; there is no separate plugin upgrade
-or runtime URL supplied by a catalogue.
+GitHub Actions checks and packages [tsps-client-plugins](https://github.com/RSPSApp/tsps-client-plugins).
+Successful builds on main publish to GitHub Releases and the same repository's
+`packages-v1` branch. The browser reads the [signed catalogue](https://raw.githubusercontent.com/RSPSApp/tsps-client-plugins/packages-v1/release.json)
+from the raw GitHub mirror because direct release downloads lack browser CORS support.
+
+On refresh the client checks the catalogue signature against `releaseKey.json`, validates
+dependencies and pins the page to one build commit. It verifies each module's SHA-256
+before executing it. Plugins run with the client's privileges, so review contributions
+as client code and keep the signing key restricted to trusted publishing jobs.
+Dependencies can load alongside plugins, including Bank Tags for Clue Scroll.
+Plugin-only updates appear on refresh once GitHub caches update. New host APIs need
+a client release with an updated `releaseApi.js`.
+
+If the catalogue is unreachable, invalid or incompatible, the client uses the bundled
+snapshot. A failed package download can also fall back to the bundled implementation
+when available. A new plugin without a bundled copy requires a working download.
 
 `PluginManager` downloads on install or when restoring an enabled plugin. On enable it constructs the implementation with the
 existing injector, starts it, then registers its events. Engine hooks attach when the
@@ -68,7 +75,18 @@ Re-enabling reuses the downloaded module and instance; browsers cannot unload ev
 JavaScript from memory. Plugin shutdown must remove its panels, timers and listeners.
 Download and startup failures appear in the list with a **Retry** button.
 
-## Updating the reviewed snapshot
+## Local preview
+
+Run `yarn start` in the TSPS checkout. From the plugin repository, run
+`node scripts/preview.mjs ../tsps/client` with the path to that checkout's client.
+Open the printed localhost URL with `?plugin-preview`. Re-run the preview command
+after edits and refresh. Confirm requests for `/plugin-preview/catalogue.json` and
+the edited module in the browser network panel. Preview shares local preferences
+and only accepts unsigned builds in development on loopback.
+
+## Updating the bundled fallback
+
+Only do this when refreshing the client baseline. Routine hub releases skip this step.
 
 From a clean, reviewed checkout of tsps-client-plugins alongside TSPS, run
 `node scripts/stage.mjs ../tsps/client`. The script stages plugin sources, assets, tests,
@@ -76,7 +94,7 @@ shared helpers and catalogue metadata. Inspect the diff and remove files retired
 Set `client/game/plugins/hub-revision.json` to the reviewed full commit SHA as a JSON string.
 Register new loaders explicitly in `hub.ts`. Catalogue order controls startup order.
 
-Hub cards fetch icons from the pinned GitHub revision, using one shared missingicon.png.
+Hub cards fetch icons from the selected build or the pinned fallback revision, using one shared missingicon.png.
 Sidebar icons are small PNG imports included in optional modules. Configuration keeps
 its own icon. The client build publishes plugin assets at their existing runtime URLs.
 
@@ -95,12 +113,12 @@ Run `yarn --cwd client test plugin-hub isometric-camera-plugin runelite-plugin-m
 `yarn --cwd client typecheck` and `yarn --cwd client build`.
 
 In a muted browser, remove the guide and reload. The resource inventory must contain
-no `plugin-optimal-quest-guide` script. Install it from **Plugin hub** and check that the script downloads.
+no `optimal-quest-guide.mjs` script. Install it from **Plugin hub** and check that the script downloads.
 Enable it in **All plugins** and check that its sidebar button and quest panel appear. Disable it: its sidebar button
 and panel disappear. The guide regression test additionally posts game ticks and config
 changes after disabling and checks that its view does not change. Loader tests cover
 cancelled downloads, rapid toggles, retry, injection and restored preferences.
 
-For release packaging, confirm `asset-manifest.json` lists
+For the bundled fallback, confirm `asset-manifest.json` lists
 `plugin-optimal-quest-guide.<hash>.chunk.js` outside `entrypoints`, and that the guide's
 panel text is in that chunk rather than any initial script.

@@ -1,9 +1,11 @@
 import catalogue from "../../../game/plugins/hub-catalogue.json";
+import revision from "../../../game/plugins/hub-revision.json";
+import { fetchHubRelease, type ListingDetails } from "./hubRelease";
 import { CONFIG_PREFIX } from "../config/ConfigManager";
 import { defaultConfigStorage } from "../config/ConfigStorage";
 import { Plugin, type PluginClass } from "./Plugin";
 
-// Keep literal imports so webpack can only execute reviewed modules in this release.
+// The reviewed client snapshot remains available when GitHub is unreachable.
 const loaders: Record<string, () => Promise<PluginClass>> = {
     "voice-chat": () => import(/* webpackChunkName: "plugin-voice-chat" */ "../../../game/plugins/voice/VoiceChatPlugin").then(m => m.VoiceChatPlugin),
     "hd": () => import(/* webpackChunkName: "plugin-hd" */ "../../../game/plugins/hd/HdPlugin").then(m => m.HdPlugin),
@@ -99,8 +101,12 @@ const starterPlugins = new Map([
     ["anti-drag", false], ["entity-hider", false],
 ]);
 
-export const HUB_PLUGINS: readonly PluginClass[] = catalogue.plugins.map(item => {
-    class Listing extends Plugin {
+export const hubDetails = new Map<string, ListingDetails>(catalogue.plugins.map(p => [p.configKey, p]));
+export let hubRevision = revision;
+export let packageBase: string | undefined;
+
+function listing(item: ListingDetails, load: () => Promise<PluginClass>): PluginClass {
+    return class Listing extends Plugin {
         static descriptor = {
             name: item.name,
             description: item.description,
@@ -111,14 +117,39 @@ export const HUB_PLUGINS: readonly PluginClass[] = catalogue.plugins.map(item =>
         static installedByDefault = starterPlugins.has(item.id);
         static hasConfig = item.hasConfig;
         static requiresRendererInit = item.id === "hd";
-        static load = loaders[item.id];
+        static load = load;
+    };
+}
+
+export const HUB_PLUGINS: PluginClass[] = catalogue.plugins.map(item => listing(item, loaders[item.id]));
+
+async function refreshCatalogue(): Promise<void> {
+    try {
+        const release = await fetchHubRelease();
+        const classes = release.plugins.map(item => listing(item, async () => {
+            try {
+                return await release.load(item);
+            } catch (error) {
+                const fallback = loaders[item.id];
+                if (release.preview || !fallback) throw error;
+                console.warn("Using bundled plugin", item.id, error);
+                return fallback();
+            }
+        }));
+        HUB_PLUGINS.splice(0, HUB_PLUGINS.length, ...classes);
+        hubDetails.clear();
+        for (const item of release.plugins) hubDetails.set(item.configKey, item);
+        hubRevision = release.revision ?? revision;
+        packageBase = release.base;
+    } catch (error) {
+        console.warn("Using bundled plugin catalogue", error);
     }
-    return Listing;
-});
+}
 
 // Load saved implementations in parallel, then construct them in catalogue order.
 // Renderer and input hooks need to be available during client construction.
 export async function prepareHubPlugins(): Promise<void> {
+    await refreshCatalogue();
     const storage = defaultConfigStorage();
     await Promise.all(HUB_PLUGINS.map(async listing => {
         try {

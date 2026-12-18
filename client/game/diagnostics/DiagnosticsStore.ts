@@ -1,35 +1,27 @@
+import { buildSessionDigest, digestSessionJson, findDigestSession, MAX_DIGEST_CHARS } from "./DiagnosticsDigest";
 import {
     adoptPriorSessions,
     removeText,
     serializeSessionForStorage,
+    writeStoredDigest,
     writeText,
 } from "./DiagnosticsPersistence";
+import { buildCrumb, buildPhaseCrumb, defaultId, freshSummary, thresholdMessage } from "./DiagnosticsPolicy";
+import { applyRenderSampleToSession, type SampleAccumulator } from "./DiagnosticsSamples";
 import {
     DIAG_KEYS,
     DIAG_VERSION,
+    MAX_CRUMBS,
     type DiagnosticsExport,
     type DiagnosticsHeartbeat,
     type DiagnosticsSessionData,
     type DiagnosticsStorage,
-    type DiagnosticsSummary,
+    type DiagnosticsStoreOptions,
     type DiagEvent,
     type DiagLevel,
     type DiagPhase,
     type RenderSample,
 } from "./DiagnosticsTypes";
-
-export type DiagnosticsStoreOptions = {
-    storage?: DiagnosticsStorage | null;
-    now?: () => number;
-    monotonic?: () => number;
-    env?: () => Record<string, unknown>;
-    maxEvents?: number;
-    maxSamples?: number;
-    maxPhases?: number;
-    maxPersistChars?: number;
-    hangThresholdMs?: number;
-    randomId?: () => string;
-};
 
 const DEFAULT_MAX_EVENTS = 1500;
 const DEFAULT_MAX_SAMPLES = 360;
@@ -37,28 +29,6 @@ const DEFAULT_MAX_PHASES = 120;
 const DEFAULT_MAX_CHARS = 400_000;
 const DEFAULT_HANG_MS = 2_000;
 const MAX_MESSAGE_CHARS = 2_000;
-
-function defaultId(now: number): string {
-    const random = Math.random().toString(36).slice(2, 8);
-    return `${now.toString(36)}-${random}`;
-}
-
-function freshSummary(): DiagnosticsSummary {
-    return {
-        errors: 0,
-        warnings: 0,
-        longTasks: 0,
-        longTaskMs: 0,
-        maxLongTaskMs: 0,
-        hangs: 0,
-        maxHangMs: 0,
-        slowFrames: 0,
-        maxFrameMs: 0,
-        contextLost: 0,
-        renderErrors: 0,
-        persisted: false,
-    };
-}
 
 /**
  * A crash-safe diagnostic session store. It keeps a readable in-memory session, mirrors it to
@@ -73,6 +43,7 @@ export class DiagnosticsStore {
     private readonly maxSamples: number;
     private readonly maxPhases: number;
     private readonly maxPersistChars: number;
+    private readonly maxCrumbs: number;
     private readonly hangThresholdMs: number;
     private readonly startPerf: number;
     private readonly listeners = new Set<() => void>();
@@ -82,9 +53,9 @@ export class DiagnosticsStore {
     private crashes: DiagnosticsSessionData[] = [];
     private dirty = false;
     private lastTickPerf: number;
-    private fpsSum = 0;
-    private fpsCount = 0;
+    private readonly sampleAccumulator: SampleAccumulator = { fpsSum: 0, fpsCount: 0 };
     private version = 0;
+    private readonly firedThresholds = new Set<string>();
 
     constructor(private readonly options: DiagnosticsStoreOptions = {}) {
         this.storage = options.storage ?? null;
@@ -94,6 +65,7 @@ export class DiagnosticsStore {
         this.maxSamples = options.maxSamples ?? DEFAULT_MAX_SAMPLES;
         this.maxPhases = options.maxPhases ?? DEFAULT_MAX_PHASES;
         this.maxPersistChars = options.maxPersistChars ?? DEFAULT_MAX_CHARS;
+        this.maxCrumbs = options.maxCrumbs ?? MAX_CRUMBS;
         this.hangThresholdMs = options.hangThresholdMs ?? DEFAULT_HANG_MS;
         const now = this.now();
         this.startPerf = this.monotonic();
@@ -117,6 +89,7 @@ export class DiagnosticsStore {
             phases: [],
             events: [],
             samples: [],
+            crumbs: [],
             summary: freshSummary(),
         };
     }
@@ -177,11 +150,21 @@ export class DiagnosticsStore {
         if (this.session.events.length > this.maxEvents) {
             this.session.events.splice(0, this.session.events.length - this.maxEvents);
         }
+        const crumb = buildCrumb(event);
+        if (crumb) this.appendCrumb(crumb);
         this.applySummary(event);
         this.session.summary.state = this.session.heartbeat.state;
         this.dirty = true;
         this.notify();
         return event;
+    }
+
+    private appendCrumb(crumb: DiagEvent): void {
+        const crumbs = (this.session.crumbs ??= []);
+        crumbs.push(crumb);
+        if (crumbs.length > this.maxCrumbs) {
+            crumbs.splice(0, crumbs.length - this.maxCrumbs);
+        }
     }
 
     private applySummary(event: DiagEvent): void {
@@ -219,6 +202,7 @@ export class DiagnosticsStore {
             if (this.session.phases.length > this.maxPhases) {
                 this.session.phases.splice(0, this.session.phases.length - this.maxPhases);
             }
+            this.appendCrumb(buildPhaseCrumb(t, name, ms, detail));
             this.dirty = true;
             this.notify();
             // Startup phases are the sequence a crash report needs; persist each one promptly.
@@ -250,26 +234,25 @@ export class DiagnosticsStore {
     }
 
     noteRenderSample(sample: RenderSample): void {
-        this.session.samples.push(sample);
-        if (this.session.samples.length > this.maxSamples) {
-            this.session.samples.splice(0, this.session.samples.length - this.maxSamples);
-        }
-        const summary = this.session.summary;
-        if (Number.isFinite(sample.fps) && sample.fps > 0) {
-            this.fpsSum += sample.fps;
-            this.fpsCount++;
-            summary.avgFps = Math.round((this.fpsSum / this.fpsCount) * 10) / 10;
-            summary.minFps =
-                summary.minFps === undefined ? Math.round(sample.fps) : Math.min(summary.minFps, Math.round(sample.fps));
-        }
-        if (sample.maxFrame !== undefined) {
-            summary.maxFrameMs = Math.max(summary.maxFrameMs, Math.round(sample.maxFrame));
-        }
-        if (sample.slow25 !== undefined) summary.slowFrames += sample.slow25;
-        this.session.heartbeat.fps = sample.fps;
-        this.session.heartbeat.heapMB = sample.heap;
+        const crossings = applyRenderSampleToSession(
+            this.session,
+            sample,
+            this.maxSamples,
+            this.sampleAccumulator,
+            this.firedThresholds,
+        );
         this.dirty = true;
         this.notify();
+        if (crossings.length === 0) return;
+        for (const crossing of crossings) {
+            this.mark(
+                "memory-threshold",
+                thresholdMessage(crossing),
+                { metric: crossing.metric, value: crossing.value, threshold: crossing.threshold },
+                "warn",
+            );
+        }
+        this.flush();
     }
 
     /** One-second liveness tick. A long gap between ticks is recorded as a hang. */
@@ -295,6 +278,8 @@ export class DiagnosticsStore {
             DIAG_KEYS.heartbeat,
             JSON.stringify({ id: this.session.id, heartbeat: this.session.heartbeat }),
         );
+        // Keep a tiny digest current even if the full active snapshot is trimmed by quota.
+        writeStoredDigest(this.storage, this.session);
         // Persist changed events/samples at most once per heartbeat instead of every mark.
         if (this.dirty || gap > this.hangThresholdMs) this.flush();
     }
@@ -312,6 +297,7 @@ export class DiagnosticsStore {
         let ok = this.writeSession(this.session, this.maxPersistChars);
         if (!ok) ok = this.writeSession(this.session, Math.floor(this.maxPersistChars / 2));
         if (!ok) ok = this.writeSession(this.session, 60_000);
+        writeStoredDigest(this.storage, this.session);
         this.session.summary.persisted = ok;
         this.dirty = false;
         return ok;
@@ -356,6 +342,7 @@ export class DiagnosticsStore {
         removeText(this.storage, DIAG_KEYS.previous);
         removeText(this.storage, DIAG_KEYS.crashes);
         removeText(this.storage, DIAG_KEYS.lastCrash);
+        removeText(this.storage, DIAG_KEYS.lastDigest);
         this.notify();
     }
 
@@ -371,5 +358,21 @@ export class DiagnosticsStore {
 
     exportJson(pretty = true): string {
         return JSON.stringify(this.exportData(), null, pretty ? 2 : 0);
+    }
+
+    /** Compact handoff digest of the selected crash/session (newest crash by default). */
+    digestData(sessionId?: string): DiagnosticsSessionData | undefined {
+        const selected = findDigestSession(this.session, this.previous, this.crashes, sessionId);
+        return selected ? buildSessionDigest(selected, MAX_DIGEST_CHARS) : undefined;
+    }
+
+    digestJson(sessionId?: string, pretty = true): string {
+        return digestSessionJson(
+            this.session,
+            this.previous,
+            this.crashes,
+            sessionId,
+            pretty,
+        );
     }
 }

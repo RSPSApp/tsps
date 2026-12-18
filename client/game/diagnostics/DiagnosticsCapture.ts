@@ -27,6 +27,11 @@ export function collectEnvironment(): Record<string, unknown> {
             ? { w: Math.round(vp.width * 10) / 10, h: Math.round(vp.height * 10) / 10, scale: vp.scale }
             : undefined;
     });
+    const memory = safe(
+        () =>
+            (performance as Performance & { memory?: { jsHeapSizeLimit?: number } }).memory
+                ?.jsHeapSizeLimit,
+    );
     return {
         ua: safe(() => nav.userAgent),
         platform: safe(() => nav.platform),
@@ -35,6 +40,7 @@ export function collectEnvironment(): Record<string, unknown> {
         touch: safe(() => nav.maxTouchPoints ?? 0),
         hardwareConcurrency: safe(() => nav.hardwareConcurrency),
         deviceMemoryGb: safe(() => nav.deviceMemory),
+        jsHeapLimitMB: memory !== undefined ? Math.round((memory / 1_048_576) * 10) / 10 : undefined,
         dpr: safe(() => window.devicePixelRatio),
         screen: safe(() => ({ w: screen.width, h: screen.height, orientation: screen.orientation?.type })),
         window: safe(() => ({ w: window.innerWidth, h: window.innerHeight })),
@@ -99,11 +105,24 @@ export function recordGpuInfo(store: DiagnosticsStore, gl: WebGLRenderingContext
         const vendor = debug ? gl.getParameter(debug.UNMASKED_VENDOR_WEBGL) : gl.getParameter(gl.VENDOR);
         const renderer = debug ? gl.getParameter(debug.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER);
         const maxTexture = gl.getParameter(gl.MAX_TEXTURE_SIZE);
+        const contextAttributes = safe(() => gl.getContextAttributes());
+        const limits = {
+            maxTextureSize: Number(maxTexture) || 0,
+            maxRenderbufferSize: Number(gl.getParameter(gl.MAX_RENDERBUFFER_SIZE)) || 0,
+            maxViewportDims: safe(() => Array.from(gl.getParameter(gl.MAX_VIEWPORT_DIMS) as Int32Array)),
+            maxTextureImageUnits: Number(gl.getParameter(gl.MAX_TEXTURE_IMAGE_UNITS)) || 0,
+            maxCombinedTextureImageUnits: Number(gl.getParameter(gl.MAX_COMBINED_TEXTURE_IMAGE_UNITS)) || 0,
+        };
+        const extensions = safe(() => gl.getSupportedExtensions());
         store.updateEnvironment({
             gpu: {
                 vendor: typeof vendor === "string" ? vendor : String(vendor),
                 renderer: typeof renderer === "string" ? renderer : String(renderer),
                 maxTextureSize: Number(maxTexture) || 0,
+                contextAttributes,
+                limits,
+                extensions: extensions?.slice(0, 80),
+                extensionCount: extensions?.length,
             },
         });
         store.mark("gpu-info", `${vendor} / ${renderer}`, { maxTextureSize: maxTexture }, "info");

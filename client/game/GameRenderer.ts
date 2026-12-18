@@ -26,6 +26,7 @@ import type { SdMapData } from "../render/loader/SdMapData";
 import type { SdMapLoaderInput } from "../render/loader/SdMapLoaderInput";
 import { resolveMapLoadingPadding } from "../render/RenderDistancePolicy";
 import type { HdCpuUsageLimit } from "./plugins/hd/HdConfig";
+import { diagFlush, diagMark } from "./diagnostics/mobileDiagnostics";
 
 const HD_CPU_WORKER_RATIO: Readonly<Record<HdCpuUsageLimit, number>> = { MAX: 1, HIGH: 0.75, MEDIUM: 0.5, LOW: 0.25, MINIMAL: 0 };
 const HD_UNFOCUSED_DELAY_MS = 15_000;
@@ -274,6 +275,7 @@ export abstract class GameRenderer<T extends MapSquare = MapSquare> extends Rend
 
     constructor(public osrsClient: OsrsClient) {
         super();
+        this.diagnosticsMonitor.setResourceProbe(() => this.osrsClient.getDiagnosticResourceSnapshot());
         // Keep the number of queued map loads low to cap memory spikes
         this.mapManager = new MapManager(osrsClient.workerPool.size, this.queueLoadMap.bind(this));
         this.mapManager.mapRemovedListeners.add((map) => {
@@ -903,6 +905,8 @@ export abstract class GameRenderer<T extends MapSquare = MapSquare> extends Rend
         this.osrsClient.npcEcs.setRenderFraction(1);
     }
 
+    private firstWorldFrameLogged = false;
+
     override onFrameEnd(): void {
         super.onFrameEnd();
 
@@ -911,5 +915,24 @@ export abstract class GameRenderer<T extends MapSquare = MapSquare> extends Rend
         this.osrsClient.inputManager.onFrameEnd();
         this.osrsClient.camera.onFrameEnd();
         this.osrsClient.clientPlugins.afterFrame(this.canvas);
+        if (!this.firstWorldFrameLogged && this.osrsClient.isLoggedIn()) {
+            this.firstWorldFrameLogged = true;
+            const stats = this.stats;
+            diagMark("first-world-frame", "logged-in frame rendered", {
+                frameCount: stats.frameCount,
+                maps: stats.visibleMaps,
+                loadedMaps: stats.loadedMaps,
+                w: stats.width,
+                h: stats.height,
+                sw: stats.sceneWidth,
+                sh: stats.sceneHeight,
+                geoMB: Math.round((stats.geometryGpuBytes / 1_048_576) * 100) / 100,
+                texLoaded: stats.texturesLoaded,
+                texTotal: stats.texturesTotal,
+                players: this.osrsClient.playerEcs.getActiveCount(),
+                npcs: this.osrsClient.npcEcs.getActiveCount(),
+            }, "info");
+            diagFlush();
+        }
     }
 }

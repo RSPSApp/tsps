@@ -1,25 +1,23 @@
-import { useCallback, useMemo, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
+import { useCallback, useState, useSyncExternalStore, type CSSProperties } from "react";
 
 import type { DiagnosticsStore } from "../../game/diagnostics/DiagnosticsStore";
 import {
     clearSavedDiagnostics,
+    copyCrashDigest,
     copyDiagnostics,
     diagFlush,
     downloadDiagnostics,
 } from "../../game/diagnostics/mobileDiagnostics";
-import type { DiagnosticsSessionData } from "../../game/diagnostics/DiagnosticsTypes";
-import { eventText, fmtMs, fmtNum, fmtTime, summaryLines } from "./format";
-
-const colors = {
-    bg: "rgba(12, 14, 24, 0.97)",
-    panel: "rgba(255,255,255,0.055)",
-    border: "rgba(255,255,255,0.16)",
-    text: "#eef1ff",
-    muted: "rgba(238,241,255,0.68)",
-    accent: "#8ea7ff",
-    danger: "#ff8a80",
-    warn: "#ffd180",
-};
+import { fmtMs, fmtTime } from "./format";
+import {
+    colors,
+    Crumbs,
+    EventLog,
+    RenderSamples,
+    Section,
+    Summary,
+    Timeline,
+} from "./DiagnosticsSections";
 
 const buttonStyle: CSSProperties = {
     background: "rgba(142,167,255,0.18)",
@@ -30,163 +28,6 @@ const buttonStyle: CSSProperties = {
     fontSize: 13,
     cursor: "pointer",
 };
-
-function levelColor(level: string | undefined): string {
-    if (level === "error") return colors.danger;
-    if (level === "warn") return colors.warn;
-    if (level === "info") return colors.accent;
-    return colors.text;
-}
-
-function Section({ title, children }: { title: string; children: ReactNode }): JSX.Element {
-    return (
-        <section style={{ marginTop: 14 }}>
-            <h3 style={{ margin: "0 0 6px", fontSize: 14, color: colors.accent }}>{title}</h3>
-            {children}
-        </section>
-    );
-}
-
-function Summary({ session }: { session: DiagnosticsSessionData }): JSX.Element {
-    return (
-        <div style={{ display: "grid", gap: 4 }}>
-            {summaryLines(session).map(([label, value]) => (
-                <div
-                    key={label}
-                    style={{
-                        display: "grid",
-                        gridTemplateColumns: "minmax(84px, 132px) minmax(0, 1fr)",
-                        gap: 8,
-                        fontSize: 12.5,
-                        lineHeight: 1.35,
-                    }}
-                >
-                    <span style={{ color: colors.muted }}>{label}</span>
-                    <span style={{ wordBreak: "break-word", minWidth: 0 }}>{value}</span>
-                </div>
-            ))}
-        </div>
-    );
-}
-
-function Timeline({ session }: { session: DiagnosticsSessionData }): JSX.Element {
-    const phases = useMemo(() => [...session.phases].sort((a, b) => a.t - b.t), [session.phases]);
-    if (phases.length === 0) return <span style={{ color: colors.muted, fontSize: 12.5 }}>No phases recorded.</span>;
-    return (
-        <div style={{ maxHeight: 220, overflow: "auto", border: `1px solid ${colors.border}`, borderRadius: 8 }}>
-            <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 12 }}>
-                <thead>
-                    <tr style={{ color: colors.muted, textAlign: "left" }}>
-                        <th style={{ padding: "5px 7px" }}>Start</th>
-                        <th style={{ padding: "5px 7px" }}>Duration</th>
-                        <th style={{ padding: "5px 7px" }}>Phase</th>
-                        <th style={{ padding: "5px 7px" }}>Detail</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {phases.map((phase, index) => (
-                        <tr key={`${phase.n}-${phase.t}-${index}`} style={{ borderTop: `1px solid ${colors.border}` }}>
-                            <td style={{ padding: "4px 7px", whiteSpace: "nowrap" }}>+{fmtMs(phase.t)}</td>
-                            <td style={{ padding: "4px 7px", whiteSpace: "nowrap" }}>{fmtMs(phase.ms)}</td>
-                            <td style={{ padding: "4px 7px" }}>{phase.n}</td>
-                            <td style={{ padding: "4px 7px", color: colors.muted }}>{phase.d ?? ""}</td>
-                        </tr>
-                    ))}
-                </tbody>
-            </table>
-        </div>
-    );
-}
-
-function RenderSamples({ session }: { session: DiagnosticsSessionData }): JSX.Element {
-    const samples = session.samples.slice(-120);
-    if (samples.length === 0) {
-        return <span style={{ color: colors.muted, fontSize: 12.5 }}>No render samples yet.</span>;
-    }
-    return (
-        <div style={{ maxHeight: 230, overflow: "auto", border: `1px solid ${colors.border}`, borderRadius: 8 }}>
-            <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 11.5, fontVariantNumeric: "tabular-nums" }}>
-                <thead>
-                    <tr style={{ color: colors.muted, textAlign: "right" }}>
-                        <th style={{ padding: "5px 6px", textAlign: "left" }}>t</th>
-                        <th style={{ padding: "5px 6px" }}>FPS</th>
-                        <th style={{ padding: "5px 6px" }}>frame avg/max</th>
-                        <th style={{ padding: "5px 6px" }}>JS avg/max</th>
-                        <th style={{ padding: "5px 6px" }}>slow 25/50</th>
-                        <th style={{ padding: "5px 6px" }}>heap</th>
-                        <th style={{ padding: "5px 6px" }}>maps</th>
-                        <th style={{ padding: "5px 6px" }}>tris</th>
-                        <th style={{ padding: "5px 6px" }}>canvas/scene</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {samples.map((sample, index) => (
-                        <tr key={`${sample.t}-${index}`} style={{ borderTop: `1px solid ${colors.border}` }}>
-                            <td style={{ padding: "4px 6px", textAlign: "left" }}>+{fmtMs(sample.t)}</td>
-                            <td style={{ padding: "4px 6px" }}>{fmtNum(sample.fps)}</td>
-                            <td style={{ padding: "4px 6px" }}>{fmtNum(sample.frame)}/{fmtNum(sample.maxFrame)}</td>
-                            <td style={{ padding: "4px 6px" }}>{fmtNum(sample.js)}/{fmtNum(sample.maxJs)}</td>
-                            <td style={{ padding: "4px 6px" }}>{sample.slow25 ?? 0}/{sample.slow50 ?? 0}</td>
-                            <td style={{ padding: "4px 6px" }}>{sample.heap !== undefined ? `${sample.heap}MB` : "—"}</td>
-                            <td style={{ padding: "4px 6px" }}>{sample.maps ?? 0}/{sample.loadedMaps ?? 0}</td>
-                            <td style={{ padding: "4px 6px" }}>{sample.tris ?? 0}</td>
-                            <td style={{ padding: "4px 6px", whiteSpace: "nowrap" }}>
-                                {sample.w}x{sample.h} / {sample.sw}x{sample.sh}
-                            </td>
-                        </tr>
-                    ))}
-                </tbody>
-            </table>
-        </div>
-    );
-}
-
-function EventLog({ session }: { session: DiagnosticsSessionData }): JSX.Element {
-    const [errorsOnly, setErrorsOnly] = useState(false);
-    const events = useMemo(() => {
-        const list = errorsOnly
-            ? session.events.filter(
-                  (event) =>
-                      event.l === "warn" ||
-                      event.l === "error" ||
-                      /error|crash|hang|context|long-task|frame-stall/.test(event.k),
-              )
-            : session.events;
-        return list.slice(-300);
-    }, [session.events, errorsOnly]);
-    return (
-        <div>
-            <label style={{ display: "inline-flex", gap: 6, alignItems: "center", fontSize: 12.5, marginBottom: 6 }}>
-                <input type="checkbox" checked={errorsOnly} onChange={(event) => setErrorsOnly(event.target.checked)} />
-                Only problems / errors
-                {session.events.length > events.length ? ` (showing last ${events.length} of ${session.events.length})` : ""}
-            </label>
-            <div
-                style={{
-                    maxHeight: 240,
-                    overflow: "auto",
-                    border: `1px solid ${colors.border}`,
-                    borderRadius: 8,
-                    padding: "4px 8px",
-                    fontSize: 11.5,
-                    lineHeight: 1.4,
-                    fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace",
-                }}
-            >
-                {events.length === 0 ? (
-                    <div style={{ color: colors.muted }}>No matching events.</div>
-                ) : (
-                    events.map((event, index) => (
-                        <div key={index} style={{ color: levelColor(event.l), wordBreak: "break-word" }}>
-                            <span style={{ color: colors.muted }}>+{fmtMs(event.t)} </span>
-                            {eventText(event)}
-                        </div>
-                    ))
-                )}
-            </div>
-        </div>
-    );
-}
 
 export function DiagnosticsReport({ store }: { store: DiagnosticsStore }): JSX.Element {
     const subscribe = useCallback((listener: () => void) => store.subscribe(listener), [store]);
@@ -262,8 +103,29 @@ export function DiagnosticsReport({ store }: { store: DiagnosticsStore }): JSX.E
                         : "Select “Last crash” and copy/download the JSON for handoff."}
                 </div>
             )}
+            {session.recovery || session.crumbs?.length ? (
+                <Section title={session.recovery ? "Last actions before crash" : "Recent actions"}>
+                    <Crumbs session={session} />
+                </Section>
+            ) : null}
             <Summary session={session} />
             <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+                <button
+                    type="button"
+                    style={buttonStyle}
+                    onClick={() => {
+                        void (async () => {
+                            const chars = await copyCrashDigest(session.id);
+                            setNotice(
+                                chars > 0
+                                    ? `Crash digest copied (${(chars / 1024).toFixed(1)} KB)`
+                                    : "Copy crash digest failed",
+                            );
+                        })();
+                    }}
+                >
+                    Copy crash digest
+                </button>
                 <button type="button" style={buttonStyle} onClick={() => void doAction("Copy JSON", copyDiagnostics)}>
                     Copy JSON
                 </button>

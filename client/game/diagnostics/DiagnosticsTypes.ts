@@ -46,6 +46,14 @@ export type RenderSample = {
     sw?: number;
     sh?: number;
     hidden?: boolean;
+    geoBytes?: number;
+    texLoaded?: number;
+    texTotal?: number;
+    canvasBytes?: number;
+    sceneBytes?: number;
+    cacheMb?: number;
+    imgCount?: number;
+    imgMb?: number;
 };
 
 export type DiagnosticsHeartbeat = {
@@ -56,6 +64,16 @@ export type DiagnosticsHeartbeat = {
     heapMB?: number;
     state?: string;
     frameCount?: number;
+    geoMB?: number;
+    texLoaded?: number;
+    texTotal?: number;
+    canvasMB?: number;
+    sceneMB?: number;
+    maps?: number;
+    loadedMaps?: number;
+    cacheMB?: number;
+    imgCount?: number;
+    imgMB?: number;
 };
 
 export type DiagnosticsSummary = {
@@ -76,6 +94,17 @@ export type DiagnosticsSummary = {
     contextLost: number;
     renderErrors: number;
     persisted: boolean;
+    maxGeoMB?: number;
+    maxTexLoaded?: number;
+    maxTexTotal?: number;
+    maxCanvasMB?: number;
+    maxSceneMB?: number;
+    maxMaps?: number;
+    maxLoadedMaps?: number;
+    maxCacheMB?: number;
+    maxImgCount?: number;
+    maxImgMB?: number;
+    maxHeapMB?: number;
 };
 
 export type DiagnosticsRecovery = {
@@ -101,6 +130,14 @@ export type DiagnosticsSessionData = {
     samples: RenderSample[];
     summary: DiagnosticsSummary;
     recovery?: DiagnosticsRecovery;
+    /** Small ring of important actions/milestones that console spam cannot evict. */
+    crumbs?: DiagEvent[];
+};
+
+export type DiagnosticResourceSnapshot = {
+    cacheBytes?: number;
+    imgCount?: number;
+    imgBytes?: number;
 };
 
 export type DiagnosticsExport = {
@@ -117,14 +154,31 @@ export type DiagnosticsStorage = {
     removeItem(key: string): void;
 };
 
+export type DiagnosticsStoreOptions = {
+    storage?: DiagnosticsStorage | null;
+    now?: () => number;
+    monotonic?: () => number;
+    env?: () => Record<string, unknown>;
+    maxEvents?: number;
+    maxSamples?: number;
+    maxPhases?: number;
+    maxPersistChars?: number;
+    maxCrumbs?: number;
+    hangThresholdMs?: number;
+    randomId?: () => string;
+};
+
 export const DIAG_VERSION = 1 as const;
 export const DIAG_KEY_PREFIX = "osrs.mobilediag.v1";
 export const MAX_RETAINED_CRASHES = 5;
+export const MAX_CRUMBS = 60;
 export const DIAG_KEYS = {
     active: `${DIAG_KEY_PREFIX}.active`,
     heartbeat: `${DIAG_KEY_PREFIX}.heartbeat`,
     previous: `${DIAG_KEY_PREFIX}.previous`,
     crashes: `${DIAG_KEY_PREFIX}.crashes`,
+    /** Compact digest of the live session, updated every heartbeat/milestone. */
+    lastDigest: `${DIAG_KEY_PREFIX}.lastDigest`,
     /** Legacy single-crash key, still read once when migrating old stored data. */
     lastCrash: `${DIAG_KEY_PREFIX}.lastCrash`,
 } as const;

@@ -87,3 +87,16 @@ test("a worn staff of air supplies the air runes: Varrock Teleport is planned wi
   assert.equal(result.legs[0].kind, "teleport");
   assert.equal(result.legs[0].teleport.name, "Varrock Teleport");
 });
+
+test("teleports and reach together: a Varrock West banker (behind the booth) is reached by Varrock Teleport, the route ending within 2 tiles", async (t) => {
+  const bot = await scenario(t, { at: [3222, 3218, 0], skills: { magic: 25 }, inventory: RUNES });
+  const banker = { x: 3187, y: 3438 };
+  const { result } = await bot.run(async (sdk) => sdk.queries.planTravel(banker.x, banker.y, 0, { teleports: true, reach: 2 }), { maxTicks: 10 });
+  assert.equal(result.result, "planned");
+  assert.equal(result.legs[0].kind, "teleport", "the teleport's own route honours reach, so it is not dropped for the walk");
+  assert.equal(result.legs[0].teleport.name, "Varrock Teleport");
+  const last = result.legs.at(-1);
+  const end = last.kind === "walk" ? last.tiles.at(-1) : last.arrive;
+  const [ex, ey] = Array.isArray(end) ? end : [end.x, end.y];
+  assert.ok(Math.max(Math.abs(ex - banker.x), Math.abs(ey - banker.y)) <= 2, `ends within 2 tiles (${ex},${ey})`);
+});

@@ -43,7 +43,7 @@ test('opening and finale eligibility follows server stages, rescue flags and pre
  for(const v of V.slice(1))assert.match(step({stage:0},v).id,/opening-required/);
  assert.match(step({flags:0},'FINALE').id,/final-rescues/);
  assert.match(step({flags:255,incomplete:['desert_treasure_i']},'FINALE').id,/requirements/);
- assert.match(step({flags:255},'FINALE').id,/final-aris/);
+ assert.match(step({flags:255},'FINALE').id,/final-enter/); // RFD-Finish: the portal is open once all eight are freed
 });
 test('all ten routes have actual targets and echo the bounded protocol',()=>{
  for(const v of V){const f=fixture({stage:v==='START'?1:4});const r=f.run(v);assert.equal(r.protocol,1);assert.equal(r.questKey,f.request.questKey);assert.equal(r.session,f.request.session);assert.equal(r.sequence,1);assert.ok(r.activeStep.text.length);assert.ok(r.activeStep.targets.every(t=>t.kind==='tile'||Number.isInteger(t.id)));assert.deepEqual(r.diagnostics,[]);}
@@ -111,9 +111,10 @@ test('Awowogei follows the King, one monkey talk, both clues, both fillings and 
  for(const[bits,inventory,id,location]of[[AWOWOGEI_CLUES,{RED_BANANA:1},'awowogei-rope'],[AWOWOGEI_CLUES|256,{RED_BANANA:1},'awowogei-hole'],[AWOWOGEI_CLUES|256,{RED_BANANA:1},'awowogei-nuts',[3020,5457,0]],[AWOWOGEI_CLUES,{RED_BANANA:1,TCHIKI_MONKEY_NUTS:1},'awowogei-snake'],[AWOWOGEI_CLUES,{RAW_STUFFED_SNAKE:1},'awowogei-dungeon'],[AWOWOGEI_CLUES|1024,{RAW_STUFFED_SNAKE:1},'awowogei-cook',[3055,5484,0]]])assert.equal(step({attrs:{'awowogei-state':bits},inventory,location},'MONKEY_AMBASSADOR').id,id);
 });
 test('finale follows actual persisted checkpoints and all six combat waves',()=>{
- assert.equal(step({flags:255,attrs:{'culinaromancer-wave':-1}},'FINALE').id,'final-enter');
- for(let wave=1;wave<=6;wave++)assert.equal(step({flags:255,attrs:{'culinaromancer-wave':wave},location:[1900,5355,2]},'FINALE').id,`final-wave-${wave}`);
- assert.equal(step({flags:255,attrs:{'culinaromancer-wave':3}},'FINALE').id,'final-resume');
+ for(const wave of[undefined,-1,0])assert.equal(step({flags:255,attrs:{'culinaromancer-wave':wave}},'FINALE').id,'final-enter');
+ for(let wave=1;wave<=6;wave++)assert.equal(step({flags:255,attrs:{'culinaromancer-wave':wave}},'FINALE').id,`final-wave-${wave}`);
+ // RFD-Finish: the live portal is the dining room's own loc 12354.
+ assert.ok(step({flags:255,attrs:{'culinaromancer-wave':3}},'FINALE').targets.some(t=>t.id===12354));
  assert.equal(step({flags:255,attrs:{'culinaromancer-defeated':true}},'FINALE').id,'final-claim');
 });
 test('cooling uses the real server item-on-dwarf interaction with ice gloves',()=>{

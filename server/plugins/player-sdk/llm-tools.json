@@ -575,8 +575,8 @@
     "section": "queries"
   },
   "queries_planTravel": {
-    "signature": "sdk.queries.planTravel(x, y, z, { exact = false, avoid = [], teleports = false } = {})",
-    "description": "A route to (x, y, z) the way a player goes anywhere on the main map: walking on every floor, joined by the live game's doors, stairs, ladders, shortcuts, boats and other transports (plugins/player-sdk/Travel.PlayerSdk.js), using only those whose requirements (skills, items, quests, varbits) this player meets. `{ result: \"planned\", legs: [{ kind: \"walk\", tiles } | { kind: \"transport\", transport, arrive }], cost }`; `{ result: \"needs-requirements\", needs }` when only transports this player can't use lead there; `{ result: \"no-route\" }`. `avoid` lists transport keys (from a leg's `key`) to route around.",
+    "signature": "sdk.queries.planTravel(x, y, z, { exact = false, avoid = [], teleports = false, reach = null } = {})",
+    "description": "A route to (x, y, z) the way a player goes anywhere on the main map: walking on every floor, joined by the live game's doors, stairs, ladders, shortcuts, boats and other transports (plugins/player-sdk/Travel.PlayerSdk.js), using only those whose requirements (skills, items, quests, varbits) this player meets. `{ result: \"planned\", legs: [{ kind: \"walk\", tiles } | { kind: \"transport\", transport, arrive }], cost }`; `{ result: \"needs-requirements\", needs }` when only transports this player can't use lead there; `{ result: \"no-route\" }`. `avoid` lists transport keys (from a leg's `key`) to route around. `reach` (0 to 10 tiles) ends the route that close to (x, y), as a player stands across a bank booth or a counter from the NPC behind it: a route to a tile no one can stand on (a banker, a booth) is then one search that arrives, not a search of the whole map that never does. Default: within 1 tile; `exact` means 0.",
     "section": "queries"
   },
   "queries_projectileClear": {

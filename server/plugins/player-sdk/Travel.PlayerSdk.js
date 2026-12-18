@@ -113,7 +113,7 @@ function createTravel(core) {
     });
   };
 
-  const plan = (p, goal, { exact, failed, ignoreRequirements, from }) => {
+  const plan = (p, goal, { exact, failed, ignoreRequirements, from, reach: goalReach = null }) => {
     const index = transports();
     const getFlag = flagsOf(p);
     // Some annotations start on the blocked floor loc itself. Offer only a native reachable
@@ -158,7 +158,7 @@ function createTravel(core) {
     const route = planTravel({
       from: from ?? require("./ClientScene.PlayerSdk").ownTile(p), to: goal, getFlag,
       transportsAt: at,
-      doorAt: doorAt(p), usable, goalReach: exact ? 0 : undefined,
+      doorAt: doorAt(p), usable, goalReach: exact ? 0 : goalReach ?? undefined,
     });
     return route && { legs: toLegs(route.steps), cost: route.cost };
   };

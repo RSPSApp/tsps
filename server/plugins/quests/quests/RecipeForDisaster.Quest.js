@@ -190,14 +190,9 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   const AWOWOGEI_SNAKE_HOLE = { minX: 3019, maxX: 3028, minY: 5484, maxY: 5492, z: 0 };
   const AWOWOGEI_HOT_COAL_ROOM = { minX: 3054, maxX: 3069, minY: 5478, maxY: 5491, z: 0 };
   const COAL_WALL = 3550; // the inviswall across the coals (x3063, x3064)
-  const ACTIVE_FINAL_NPC_BY_PLAYER = new WeakMap();
   const LAMP_PENDING = new WeakMap();
-  const FINALE_NPCS = new WeakMap();
-  const FINAL_AREA_BY_PLAYER = new WeakMap();
   const COUNCIL_BY_PLAYER = new WeakMap();
   let pirateRockPilesInstalled = false;
-  const FINAL_ROOM = { x: 1900, y: 5355, z: 2 };
-  const FINAL_ROOM_BOUNDS = { minX: 1889, maxX: 1910, minY: 5345, maxY: 5366, z: 2 };
   // The frozen Lumbridge dining room (the Culinaromancer's dimension) and its guests' seats,
   // the cache's own npc-spawns for them; Aris has no cache spawn, so she stands by the table.
   const DINING_DIMENSION = { minX: 1855, maxX: 1870, minY: 5338, maxY: 5358, z: 0 };
@@ -283,6 +278,16 @@ module.exports = function registerRecipeForDisasterQuest(api) {
         && has(player, ItemIdentifiers.DRAGON_TOKEN) && has(player, ItemIdentifiers.BRULEE_3)) finishFlambe(player);
     },
   });
+  // RFD-Finish: the portal, the Culinaromancer's dimension and the quest's end.
+  const Culinaromancer = require("./Culinaromancer.RecipeForDisaster")(api, {
+    canBegin: (player) => canBeginFinale(player),
+    allFreed: (player) => stage(player) >= STAGE_OPENING_COMPLETE && flags(player) === ALL_RESCUES,
+    isComplete: (player) => quest.isComplete(player),
+    complete: (player) => quest.complete(player),
+    waveAttribute: FINAL_FIGHT_ATTRIBUTE,
+    defeatedAttribute: FINAL_BOSS_DEFEATED_ATTRIBUTE,
+    sync: (player) => syncRescueQuestVarbits(player),
+  });
   const Skrach = require("./Skrach.RecipeForDisaster")(api, {
     progress: (player) => skrachQuestStage(player),
     setProgress: (player, value) => setSkrachStage(player, value),
@@ -314,7 +319,6 @@ module.exports = function registerRecipeForDisasterQuest(api) {
       if (!String(error?.message).includes("Cache pipeline has not been initialized")) throw error;
     }
   }
-  const ENTRY_PORTAL_TILE = { x: 3209, y: 3218, z: 0 };
   const PIRATE_PAGE = "Recipe for Disaster/Freeing Pirate Pete";
   /** Rocks in the player's pocket underwater (varbit 1869), and whether they stand on the sea bed (1871). */
   const PIRATE_ROCKS_ATTRIBUTE = "recipe-for-disaster:pirate-rocks";
@@ -463,6 +467,7 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     for (const [varbitId, flag] of GUEST_VISIBLE_VARBITS) sender.sendVarbit(varbitId, council && !hasFlag(player, flag) ? 1 : 0);
     sender.sendVarbit(CULINAROMANCER_VISIBLE_VARBIT, council ? 1 : 0);
     sender.sendVarbit(TIMEBUBBLE_EXPOSITION_VARBIT, player.getAttribute(TIMEBUBBLE_ATTRIBUTE) ? 1 : 0);
+    Culinaromancer.syncVarbits(player);
     const completedRescues = [...RESCUE_QUEST_VARBITS.values()]
       .filter(([varbitId, completedValue]) => (sender.getVarbit?.(varbitId) ?? 0) >= completedValue).length;
     // hundred_subquest_tally: the freed council members alone (RFD-MountainDwarf: 1 with Evil Dave, 2 after the dwarf).
@@ -886,12 +891,6 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     if (!rescue) return;
     event.completed = completed(event.player, rescue.flag);
   }
-  function ensureEntryPortal() {
-    const { GameObject, ObjectManager, Location, ObjectIdentifiers } = api.core;
-    const location = new Location(ENTRY_PORTAL_TILE.x, ENTRY_PORTAL_TILE.y, ENTRY_PORTAL_TILE.z);
-    if (ObjectManager.objectsAt?.(location)?.some((object) => object.getId?.() === ObjectIdentifiers.PORTAL)) return;
-    ObjectManager.register(new GameObject(ObjectIdentifiers.PORTAL, location, 10, 0, null), true);
-  }
   function hasFlag(player, flag) { return (flags(player) & flag) !== 0; }
   function atShadowUzerDave(player) {
     const location = player.getLocation?.();
@@ -1154,12 +1153,10 @@ module.exports = function registerRecipeForDisasterQuest(api) {
       }
     }
     if (BANQUET_ARIS_IDS.has(npcId)) {
-      if (canBeginFinale(player)) {
+      // RFD-Finish tick 96: with all eight freed, Aris in the dining room (hundred_aris2) hurries the player on.
+      if (stage(player) >= STAGE_OPENING_COMPLETE && flags(player) === ALL_RESCUES && !quest.isComplete(player)) {
         const finalPage = "Recipe for Disaster/Defeating the Culinaromancer";
-        if (pages.some((entry) => entry.page === finalPage)) {
-          const portalOpen = Number(player.getAttribute(FINAL_FIGHT_ATTRIBUTE)) === -1;
-          return { page: finalPage, variant: portalOpen ? "starting-off-talking-to-aris-again" : "starting-off" };
-        }
+        if (pages.some((entry) => entry.page === finalPage)) return { page: finalPage, variant: "starting-off-talking-to-aris-again" };
       }
       // Talk-to in the frozen room is her own conversation (RFD-Start capture: "Hi." / "Hello there
       // adventurer. How can I assist you?"); each rescue starts from Inspect on its guest.
@@ -1207,10 +1204,6 @@ module.exports = function registerRecipeForDisasterQuest(api) {
         }
         return { page: rescue.page, variant: "starting-out-talking-to-the-cook" };
       }
-    }
-    if (FINAL_NPCS.has(npcId) && stage(player) >= STAGE_OPENING_COMPLETE) {
-      const finalPage = "Recipe for Disaster/Defeating the Culinaromancer";
-      if (pages.some((entry) => entry.page === finalPage)) return { page: finalPage, variant: "facing-the-culinaromancer-fighting-agrith-na-na" };
     }
     return null;
   }
@@ -1982,20 +1975,6 @@ module.exports = function registerRecipeForDisasterQuest(api) {
       spawnCouncil(player);
       return;
     }
-    if (stepId === "D4lnhQ" && canBeginFinale(player)) {
-      player.setAttribute(FINAL_FIGHT_ATTRIBUTE, -1);
-      return;
-    }
-    if (stepId === "LCDDwN" && canBeginFinale(player)) {
-      player.setAttribute(FINAL_FIGHT_ATTRIBUTE, -1);
-      ensureEntryPortal();
-      return;
-    }
-    if (stepId === "ILo79M" && canBeginFinale(player)
-      && player.getAttribute(FINAL_BOSS_DEFEATED_ATTRIBUTE) === true) {
-      quest.complete(player);
-      leaveFinalRoom(player);
-    }
   }
 
   /** RFD-SirAmikVarze tick 3090: the token goes, the brulee becomes the supreme in its slot and 1911 is 6. */
@@ -2383,7 +2362,7 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     const count = (text) => text.replaceAll("[number] council members", left === 1 ? "one council member" : `${left} council members`)
       .replaceAll("[number]", String(left));
     const finish = () => startTranscript(api, player, npcId, rescue.page, rescue.finish,
-      (steps) => JSON.parse(count(JSON.stringify(rescue.flag === 64 ? amikFinish(steps) : steps))));
+      (steps) => JSON.parse(count(JSON.stringify(steps))));
     if (rescue.scroll?.before) {
       finishAroundScroll(player, npcId, rescue, left);
       return;
@@ -2558,18 +2537,15 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     if (rescue.flag === 64 && !Number(player.getAttribute(AMIK_STATE_ATTRIBUTE))) player.setAttribute(AMIK_STATE_ATTRIBUTE, 1);
     if (rescue.flag === 64 && amikQuestStage(player) >= 5) {
       // RFD-SirAmikVarze ticks 288-302, 3126-3140: asked again, Aris gives the whole first briefing after
-      // "Certainly, forgetful hero."; the transcript's "again" variant drops two of its lines.
-      require("../QuestRuntime").startTranscript(api, player, NpcIdentifiers.ARIS_2, rescue.page, rescue.variant, (steps) => [
-        { player: "Could you give me that recipe again, please?" },
-        { ...steps[0], text: "Certainly, forgetful hero." },
-        ...steps,
-      ]);
+      // "Certainly, forgetful hero." (the "again" variant, osrsreboxed-db#214).
+      require("../QuestRuntime").startTranscript(api, player, NpcIdentifiers.ARIS_2, rescue.page,
+        "starting-out-inspecting-sir-amik-varze-again");
       return;
     }
     // Skrach's rescue under way: Aris's reminder instead of the whole introduction (capture).
     if (rescue.flag === 32 && skrachQuestStage(player) >= 10) {
       require("../QuestRuntime").startTranscript(api, player, NpcIdentifiers.ARIS_2, rescue.page,
-        "starting-off-inspecting-skrach-uglogwee-again", Skrach.arisAgainSteps);
+        "starting-off-inspecting-skrach-uglogwee-again");
       return;
     }
     // The frozen Aris speaks, in the form varbit 1850 shows her (FROZEN_ARIS).
@@ -2662,8 +2638,7 @@ module.exports = function registerRecipeForDisasterQuest(api) {
                   : (state & 32) && !(state & AWOWOGEI_TCHIKI_TAKEN)
                     ? "ape-atoll-showing-the-wise-monkeys-the-wrong-ingredients-talking-to-them-again"
                     : "ape-atoll-talking-to-the-monkeys-again-without-bananas-or-nuts";
-    if (variant === "ape-atoll-talking-to-the-three-wise-monkeys") select = fillMonkeyBriefing;
-    else if (variant.endsWith("-talking-to-them-again") && (state & 16) && !(state & AWOWOGEI_RED_TREE_FOUND)) {
+    if (variant.endsWith("-talking-to-them-again") && (state & 16) && !(state & AWOWOGEI_RED_TREE_FOUND)) {
       // Ticks 734-748: the page has only the nut bush's reminder; the tree's is recorded.
       select = () => [
         { player: "Where's this red banana tree again?" },
@@ -2673,25 +2648,6 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     }
     startTranscript(api, player, npcId, AWOWOGEI_PAGE, variant, select);
     return true;
-  }
-
-  /**
-   * The first conversation's "Who are you?" then "So What exactly are you doing here?" goes on, after
-   * "Well, in that case...", with the recipe as the page's "What are you doing here?" has it (ticks
-   * 698-701); the page marks the rest missing.
-   */
-  function fillMonkeyBriefing(steps) {
-    const top = steps.find((step) => step.type === "choice");
-    const doing = top?.options?.find((option) => option.text === "What are you doing here?")?.steps ?? [];
-    const from = doing.findIndex((step) => step.text === "Well, in that case, you definitely do need to know the recipe.");
-    if (from < 0) return steps;
-    const tail = doing.slice(from + 1);
-    const fill = (list) => list.flatMap((step) => {
-      if (step?.type === "missing" && step.id === "RhhbBp") return JSON.parse(JSON.stringify(tail));
-      if (step?.options) return [{ ...step, options: step.options.map((option) => ({ ...option, steps: fill(option.steps ?? []) })) }];
-      return [step];
-    });
-    return fill(steps);
   }
 
   // Traiborn's quizzes, the ingredients and the cake: LumbridgeGuide.RecipeForDisaster.js.
@@ -2714,113 +2670,23 @@ module.exports = function registerRecipeForDisasterQuest(api) {
       && !quest.isComplete(player);
   }
 
-  function enterPortal({ player, action, location }) {
-    const currentArea = FINAL_AREA_BY_PLAYER.get(player);
-    if (currentArea && player.getArea?.() === currentArea) {
-      if (action && !["Use", "Enter", "Enter portal", "Walk-through", "Pass-through"].includes(action)) return false;
-      leaveFinalRoom(player);
-      return true;
-    }
-    // Only the Lumbridge entry portal is ours; other "Portal" objects belong to other quests.
-    if (location && (location.x !== ENTRY_PORTAL_TILE.x || location.y !== ENTRY_PORTAL_TILE.y || location.z !== ENTRY_PORTAL_TILE.z)) return false;
-    if (!canBeginFinale(player)) {
-      if (flags(player) === ALL_RESCUES) {
-        player.sendMessage("You need at least 175 quest points, Desert Treasure I and Horror from the Deep before facing the Culinaromancer.");
-        return true;
-      }
-      return false;
-    }
-    const checkpoint = Number(player.getAttribute(FINAL_FIGHT_ATTRIBUTE));
-    if (checkpoint !== -1 && !(checkpoint >= 1 && checkpoint <= FINAL_WAVES.length)) return false;
-    if (action && !["Use", "Enter", "Enter portal", "Walk-through", "Pass-through"].includes(action)) return false;
-    enterFinalRoom(player);
-    moveTo(player, FINAL_ROOM.x, FINAL_ROOM.y, FINAL_ROOM.z);
-    const wave = checkpoint === -1 ? 1 : checkpoint;
-    if (checkpoint === -1) {
-      player.setAttribute(FINAL_FIGHT_ATTRIBUTE, 0);
-      player.setAttribute(FINAL_BOSS_DEFEATED_ATTRIBUTE, false);
-      const { startTranscript } = require("../QuestRuntime");
-      startTranscript(api, player, NpcIdentifiers.ARIS, "Recipe for Disaster/Defeating the Culinaromancer", "facing-the-culinaromancer-entering-the-portal-for-the-first-time");
-    }
-    spawnCulinaromancer(player, wave);
-    return true;
-  }
+  // The Culinaromancer and his five minions (Culinaromancer.RecipeForDisaster.js runs the fights).
+  const FINAL_NPCS = new Set([
+    NpcIdentifiers.AGRITH_NA_NA, NpcIdentifiers.FLAMBEED, NpcIdentifiers.KARAMEL, NpcIdentifiers.DESSOURT,
+    ...Culinaromancer.MOTHER_FORMS, NpcIdentifiers.CULINAROMANCER_9,
+  ]);
 
-  const FINAL_WAVES = [
-    NpcIdentifiers.AGRITH_NA_NA, NpcIdentifiers.FLAMBEED, NpcIdentifiers.KARAMEL,
-    NpcIdentifiers.DESSOURT, NpcIdentifiers.GELATINNOTH_MOTHER, NpcIdentifiers.CULINAROMANCER_9,
-  ];
-  // The Gelatinnoth Mother cycles through six cache forms (plugins/npcs/GelatinnothMother.plugin.js,
-  // which owns her colours, weakness and attack). Death reports the form she wears, so every
-  // form must advance the same wave.
-  const MOTHER_FORMS = [
-    NpcIdentifiers.GELATINNOTH_MOTHER, NpcIdentifiers.GELATINNOTH_MOTHER_2, NpcIdentifiers.GELATINNOTH_MOTHER_3,
-    NpcIdentifiers.GELATINNOTH_MOTHER_4, NpcIdentifiers.GELATINNOTH_MOTHER_5, NpcIdentifiers.GELATINNOTH_MOTHER_6,
-  ];
-  const FINAL_NPCS = new Set([...FINAL_WAVES, ...MOTHER_FORMS]);
-
-  function createFinalRoomArea(player) {
-    const { Boundary, PrivateArea } = api.core;
-    class RecipeForDisasterFinalRoom extends PrivateArea {
-      constructor() {
-        super([new Boundary(FINAL_ROOM_BOUNDS.minX, FINAL_ROOM_BOUNDS.maxX,
-          FINAL_ROOM_BOUNDS.minY, FINAL_ROOM_BOUNDS.maxY, FINAL_ROOM_BOUNDS.z)]);
-        this.owner = player;
-      }
-
-      process(mobile) {
-        if (!mobile?.isPlayer?.() || mobile.getAsPlayer?.() !== this.owner) return;
-        const npc = ACTIVE_FINAL_NPC_BY_PLAYER.get(this.owner);
-        if (!npc || npc.getArea?.() !== this) return;
-        // Keep the NPC's combat stopwatch fresh only for the owner in this
-        // encounter. Incoming hits stay on the ordinary combat path.
-        npc.getCombat?.()?.getLastAttack?.()?.reset?.();
-      }
-    }
-    return new RecipeForDisasterFinalRoom();
-  }
-
-  function enterFinalRoom(player) {
-    let area = FINAL_AREA_BY_PLAYER.get(player);
-    if (!area || area.isDestroyed?.() === true) {
-      area = createFinalRoomArea(player);
-      FINAL_AREA_BY_PLAYER.set(player, area);
-    }
-    const previous = player.getArea?.();
-    if (previous && previous !== area) {
-      previous.leave?.(player, false);
-    }
-    if (player.getArea?.() !== area) area.enter(player);
-    api.core.PrayerHandler?.deactivatePrayers?.(player);
-    return area;
-  }
-
+  /** Wiki (Defeating the Culinaromancer): "Prayer cannot be used". Inside the dimension it stays off. */
   function disableFinalRoomPrayers(event) {
-    const { player } = event;
-    const area = FINAL_AREA_BY_PLAYER.get(player);
-    if (!area || player.getArea?.() !== area || !(Number(player.getAttribute(FINAL_FIGHT_ATTRIBUTE)) > 0)) return;
+    if (!Culinaromancer.inDimension(event.player)) return;
     event.disabled = true;
     event.message = "You cannot use Prayer in the Culinaromancer's dimension.";
-  }
-
-  function handleFinalRoomDeath({ player }) {
-    if (!(Number(player?.getAttribute?.(FINAL_FIGHT_ATTRIBUTE)) > 0)) return;
-    const area = FINAL_AREA_BY_PLAYER.get(player);
-    const npc = ACTIVE_FINAL_NPC_BY_PLAYER.get(player);
-    if (npc && area?.hasMember?.(npc)) area.leave(npc, false);
-    if (npc) api.removeNpc?.(npc);
-    if (area && area.hasMember?.(player)) area.leave(player, false);
-    ACTIVE_FINAL_NPC_BY_PLAYER.delete(player);
-    FINAL_AREA_BY_PLAYER.delete(player);
-    player.setAttribute(FINAL_FIGHT_ATTRIBUTE, -1);
   }
 
   function enforceFlambeedIceGloves(event) {
     const { attacker, target, allow } = event;
     if (!attacker?.isPlayer?.() || !target?.isNpc?.() || allow === false
-      || target.getId?.() !== NpcIdentifiers.FLAMBEED
-      || !FINAL_AREA_BY_PLAYER.has(attacker) || attacker.getArea?.() !== FINAL_AREA_BY_PLAYER.get(attacker)
-      || Number(attacker.getAttribute(FINAL_FIGHT_ATTRIBUTE)) !== 2
+      || target.getId?.() !== NpcIdentifiers.FLAMBEED || Culinaromancer.minionOf(attacker) !== target
       || equipmentId(attacker, api.core.Equipment.HANDS_SLOT) === ItemIdentifiers.ICE_GLOVES) return;
     const weapon = equipmentId(attacker, api.core.Equipment.WEAPON_SLOT);
     if (weapon < 0) return;
@@ -2828,81 +2694,6 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     if (api.core.EquipPacketListener.unequip(attacker, api.core.Equipment.WEAPON_SLOT)) {
       attacker.sendMessage("Flambeed's heat burns your hand; you need ice gloves to wield a weapon against him.");
     }
-  }
-
-  function applyKaramelMagicEffects({ attacker, target, hit }) {
-    if (!attacker?.isNpc?.() || attacker.getId?.() !== NpcIdentifiers.KARAMEL
-      || !target?.isPlayer?.() || !FINAL_AREA_BY_PLAYER.has(target)
-      || Number(target.getAttribute(FINAL_FIGHT_ATTRIBUTE)) !== 3
-      || hit?.getCombatType?.() !== CombatType?.MAGIC || hit.isAccurate?.() !== true
-      || hit.getTotalDamage?.() <= 0) return;
-    // Karamel's successful magic attacks lower combat levels, freeze briefly,
-    // and drain both run and special-attack energy. Restores remain useful for
-    // the continuing encounter.
-    const { CombatFactory } = api.core;
-    const skills = [Skill.ATTACK, Skill.STRENGTH, Skill.DEFENCE, Skill.RANGED, Skill.MAGIC];
-    const amount = 1 + Math.floor(Math.random() * 3);
-    const manager = target.getSkillManager();
-    for (const skill of skills) {
-      manager.setCurrentLevelCombat(skill, Math.max(0, manager.getCurrentLevel(skill) - amount));
-    }
-    target.setRunEnergy?.(0);
-    target.setSpecialPercentage?.(0);
-    target.getPacketSender?.().sendSpecialAttackState?.(false);
-    CombatFactory.stunTicks(target, 2, false);
-  }
-
-  function leaveFinalRoom(player) {
-    const area = FINAL_AREA_BY_PLAYER.get(player);
-    const npc = ACTIVE_FINAL_NPC_BY_PLAYER.get(player);
-    if (npc && area?.hasMember?.(npc)) area.leave(npc, false);
-    if (npc) api.removeNpc?.(npc);
-    ACTIVE_FINAL_NPC_BY_PLAYER.delete(player);
-    if (area && area.hasMember?.(player)) area.leave(player, false);
-    FINAL_AREA_BY_PLAYER.delete(player);
-    moveTo(player, ENTRY_PORTAL_TILE.x, ENTRY_PORTAL_TILE.y, ENTRY_PORTAL_TILE.z);
-  }
-
-  function spawnCulinaromancer(player, wave) {
-    const id = FINAL_WAVES[wave - 1];
-    if (!id) return;
-    const area = enterFinalRoom(player);
-    const previous = ACTIVE_FINAL_NPC_BY_PLAYER.get(player);
-    if (previous) {
-      if (area.hasMember?.(previous)) area.leave(previous, false);
-      if (previous.isRegistered?.() !== false) api.removeNpc?.(previous);
-    }
-    const npc = api.spawnNpc({ id, ...FINAL_ROOM, wanderRadius: 0, owner: player, ownerOnly: true });
-    if (npc && typeof npc === "object") {
-      area.enter(npc);
-      FINALE_NPCS.set(npc, { player, wave });
-      ACTIVE_FINAL_NPC_BY_PLAYER.set(player, npc);
-    }
-    player.setAttribute(FINAL_FIGHT_ATTRIBUTE, wave);
-    player.sendMessage(`The Culinaromancer summons dessert minion ${wave} of ${FINAL_WAVES.length}.`);
-  }
-
-  function handleNpcDeath(event) {
-    const player = event?.killer?.isPlayer?.() ? event.killer : null;
-    const encounter = event?.npc && FINALE_NPCS.get(event.npc);
-    if (!player || !encounter || encounter.player !== player || !FINAL_NPCS.has(event.npcId) || !canBeginFinale(player)) return;
-    const wave = Number(player.getAttribute(FINAL_FIGHT_ATTRIBUTE)) || 0;
-    if (encounter.wave !== wave) return;
-    if (wave === FINAL_WAVES.length && event.npcId !== FINAL_WAVES[wave - 1]) return;
-    ACTIVE_FINAL_NPC_BY_PLAYER.delete(player);
-    if (wave < 1) return;
-    if (wave < FINAL_WAVES.length) {
-      const next = wave + 1;
-      const { startTranscript } = require("../QuestRuntime");
-      const variants = ["", "facing-the-culinaromancer-fighting-flambeed", "facing-the-culinaromancer-fighting-karamel", "facing-the-culinaromancer-fighting-dessourt", "facing-the-culinaromancer-fighting-the-gelatinnoth-mother", "facing-the-culinaromancer-fighting-the-culinaromancer"];
-      startTranscript(api, player, NpcIdentifiers.CULINAROMANCER, "Recipe for Disaster/Defeating the Culinaromancer", variants[next]);
-      spawnCulinaromancer(player, next);
-      return;
-    }
-    player.setAttribute(FINAL_FIGHT_ATTRIBUTE, 0);
-    player.setAttribute(FINAL_BOSS_DEFEATED_ATTRIBUTE, true);
-    const { startTranscript } = require("../QuestRuntime");
-    startTranscript(api, player, NpcIdentifiers.ARIS, "Recipe for Disaster/Defeating the Culinaromancer", "facing-the-culinaromancer-fighting-the-culinaromancer");
   }
 
   function handleFruitBlast(event) {
@@ -3662,15 +3453,6 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     return choices.includes(equipmentId(player, api.core.Equipment.WEAPON_SLOT));
   }
 
-  /**
-   * Sir Amik's finish page has only the wiki's "Congratulations, you have saved Sir Amik Varze." and a note that Aris
-   * goes on; live shows no message, only Aris's line once the scroll is closed (RFD-SirAmikVarze tick 3149).
-   */
-  function amikFinish(steps) {
-    const aris = steps.find((step) => step.speaker === "Aris");
-    return aris ? steps : [{ type: "line", speaker: "Aris", speaker_ids: [11868, 11890, 11891],
-      text: "Good work adventurer, I've teleported them away to safety! You only have [number] council members left to protect!" }];
-  }
   function amikQuestStage(player) {
     if (quest.isComplete(player) || hasFlag(player, 64)) return 20;
     return Number(player.getAttribute(AMIK_STAGE_ATTRIBUTE)) || 0;
@@ -4634,6 +4416,9 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     const lumbridgeDoor = DINING_LARGE_DOORS.has(objectId)
       || (objectId === DINING_KITCHEN_DOOR && fromKitchen && !quest.isComplete(player));
     if (!inside && !(lumbridgeDoor && stage(player) >= STAGE_OPENING_COMPLETE)) return;
+    // RFD-Finish: with all eight freed, time runs again and the doors lead into the real dining room, where Aris
+    // waits by the portal.
+    if (!inside && flags(player) === ALL_RESCUES && !quest.isComplete(player)) return;
     if (recoverOpeningFeast(player)) syncRescueQuestVarbits(player);
     event.handled = true;
     if (inside) return leaveDiningDimension(player, kitchen);
@@ -4849,9 +4634,7 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   /**
    * The finish's stage direction "The screen fades to black." (RFD-KingAwowogei ticks 4509-4516):
    * the fade goes out on the continue, comes back in 3 ticks later and the next line shows 3 ticks
-   * after that. The Wiki's "unavailable" marker after "Yes there is a spell." (CEJlFr) is not a
-   * line live shows: the player asks "Will you let me know how to cast it?" next (tick 4506). Message
-   * steps show as boxes.
+   * after that. Message steps show as boxes.
    */
   function handleAwowogeiFinishAction(action) {
     const player = action.player;
@@ -4860,10 +4643,6 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     // Every message step on the page is a box live (ticks 641-686, 4496), not a chat line.
     if (action.kind === "message" && !action.box) {
       action.box = { statement: true };
-      return;
-    }
-    if (action.stepId === "CEJlFr") {
-      action.handled = true;
       return;
     }
     if (action.stepId !== "76GU7H") return;
@@ -5132,6 +4911,7 @@ module.exports = function registerRecipeForDisasterQuest(api) {
       Feast.cancel(player);
       hideFrozenRoom(player);
       KKlik.logout(player);
+      Culinaromancer.logout(player);
     }
   }
 
@@ -5182,6 +4962,7 @@ module.exports = function registerRecipeForDisasterQuest(api) {
       }
       return ["Aris has protected the council from the Culinaromancer by freezing time.", "", `I still need to free ${remaining} council member${remaining === 1 ? "" : "s"}. I should inspect the guests in the dining room to learn how to help them.`];
     }
+    if (canBeginFinale(player)) return portalJournal();
     const lines = ["<str>I freed all eight members of the Lumbridge council.</str>", ""];
     if (!canBeginFinale(player)) {
       lines.push("Before I can follow the Culinaromancer through the portal, I need:");
@@ -5190,16 +4971,39 @@ module.exports = function registerRecipeForDisasterQuest(api) {
       if (!completedQuest(player, "horror_from_the_deep")) lines.push("<col=800000>Horror from the Deep completed</col>");
       return lines;
     }
-    if (player.getAttribute(FINAL_BOSS_DEFEATED_ATTRIBUTE)) {
-      lines.push("I defeated the Culinaromancer. I should speak to Aris to finish the quest.");
-    } else {
-      if (!player.getAttribute(FINAL_FIGHT_ATTRIBUTE)) lines.push("I should speak to Aris in the dining room about the Culinaromancer.");
-      lines.push("I must follow the Culinaromancer through the portal and defeat him once and for all.");
-    }
     return lines;
   }
 
+  /** RFD-Finish tick 354: the journal as live writes it from the council's rescue until the quest is done. */
+  function portalJournal() {
+    return Object.assign([
+      "<str>I spoke to the Cook in Lumbridge, who asked for my help again",
+      "<str>in preparing a feast for some very important visitors to the",
+      "<str>castle.",
+      "<str>He needed a 'Dirty Blast', some greenman's ale, a rotten",
+      "<str>tomato and an eye of newt for the feast.",
+      "<str>I brought all of the ingredients to him, and he rewarded me",
+      "<str>with some cooking experience!",
+      "<str>Intrigued by his description of the Centennial feast, I entered",
+      "<str>the dining room, where an evil magician from the past",
+      "<str>appeared, and threatened to kill the entire council!",
+      "",
+      "<str>Luckily, Aris from Varrock showed up in the nick of time, and",
+      "<str>cast a spell to freeze him in his tracks, giving me the time to",
+      "<str>hunt down some special recipes that would protect the council",
+      "<str>members from his magic.",
+      "<str>With the council members immune to his magic, Aris removed",
+      "<str>her time spell, so that I could defeat the Culinaromancer once",
+      "<str>and for all.",
+      "<str>Before I could attack him though, he jumped into a magic",
+      "<str>portal and escaped!",
+      "@qj_normal@I should follow the @qj_highlight@Culinaromancer@qj_normal@ into the @qj_highlight@portal@qj_normal@ and put an",
+      "@qj_highlight@@qj_normal@end to his schemes once and for all!",
+    ], { wrapped: true });
+  }
+
   function councilJournal(player) {
+    if (flags(player) === ALL_RESCUES && canBeginFinale(player)) return portalJournal();
     const guidance = finaleJournal(player);
     if (player.getAttribute(FEAST_PENDING_ATTRIBUTE) && !quest.isComplete(player)) return guidance;
     // Informational progress, not the retail interactive member selector (CS2
@@ -5426,12 +5230,7 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     syncRescueQuestVarbits(player);
     startDwarfSobering(player);
     spawnCouncil(player);
-    if (canBeginFinale(player)) ensureEntryPortal();
-    const wave = Number(player.getAttribute(FINAL_FIGHT_ATTRIBUTE)) || 0;
-    const location = player.getLocation?.();
-    if (wave > 0 && location?.getX?.() === FINAL_ROOM.x && location?.getY?.() === FINAL_ROOM.y
-      && location?.getZ?.() === FINAL_ROOM.z && canBeginFinale(player)
-      && !ACTIVE_FINAL_NPC_BY_PLAYER.get(player)) spawnCulinaromancer(player, wave);
+    Culinaromancer.recover(player);
   }
 
   api.persistAttribute(FLAGS_ATTRIBUTE);
@@ -5486,6 +5285,10 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     rewardItemId: ItemIdentifiers.ANTIQUE_LAMP_3,
     rewardItemLabel: "Antique lamp (20,000 XP in a skill of level 50 or higher)",
     otherRewards: ["Access to the Culinaromancer's Chest", "Ability to buy Barrows gloves"],
+    // RFD-Finish tick 2378: the lamp at zoom 400 and 77,128, and live's four lines.
+    rewardText: ["1 Quest Point", "An Antique Lamp", "Full Culinaromancer's", "Chest Access"],
+    scrollItemZoom: 400,
+    scrollItemPosition: [77, 128],
     buildJournal,
   });
 
@@ -5546,7 +5349,6 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   api.onItemAction("Antique lamp", { Rub: handleLampRub });
   api.onItemAction("Dragon token", { Rub: handleDragonToken });
   api.onItemAction("Spicy stew", { Smell: handleDaveStewSmell });
-  api.onNpcDeath(handleNpcDeath);
   api.onNpcDeath(handlePirateCrabDeath);
   api.onCustomEvent("food:confirm", confirmFishcakeEat);
   api.onCustomEvent("player:died", handlePirateDied);
@@ -5554,9 +5356,7 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   api.onGroundItemPickup(handleAmikPickup);
   api.onNpcDeath(handleBigSnakeDeath);
   api.onCanAttack(enforceFlambeedIceGloves);
-  api.onCombatHitResolved(applyKaramelMagicEffects);
   api.onPrayerDisabled(disableFinalRoomPrayers);
-  api.onPlayerDeath(handleFinalRoomDeath);
   api.onNpcDeath(coolCakeAfterIcefiend);
   api.onNpcInteraction("Murphy", { "Talk-to": handleMurphy });
   api.onNpcInteraction("Goblin Cook", { "Talk-to": handleGoblinCook });
@@ -5612,7 +5412,6 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   api.onCustomEvent("shop:sell-price", buybackCulinaromancerChest);
   api.onCanSpawnNpc(blockStaticDiningGuests);
   api.onObjectInteraction(handleAwowogeiKing);
-  api.onObjectInteraction("Portal", { Use: enterPortal, Enter: enterPortal, "Enter portal": enterPortal, "Pass-through": enterPortal });
   api.onCustomEvent("quest:stage-changed", handleStageChanged);
   api.onPlayerLogin(syncQuestState);
   api.onPlayerLogout(handleLogout);

@@ -88,8 +88,8 @@ Names in the lists below describe operations. Use the grouped signatures in the
 - **Wider scans and paths:** `scanNearbyLocs(radius)`, `scanGroundItems(radius)`,
   `scanFindNearbyLoc(pattern, radius)`, `scanFindGroundItem(pattern, radius)` look past the
   default radius; `findPath(x, y, z?)` returns the planned route on this floor without walking
-  it. `planTravel(x, y, z, { exact?, avoid? })` plans anywhere on the main map, the way the MCP's
-  `travel_to` does: walking joined by the live game's doors, stairs, ladders, shortcuts, boats
+  it. `planTravel(x, y, z, { exact?, avoid?, reach?, teleports? })` plans anywhere on the main map, the way the MCP's
+  `travel_to` does (`reach`: end within that many tiles, for an NPC behind a booth or a counter, a teleport's route too; `teleports`: below): walking joined by the live game's doors, stairs, ladders, shortcuts, boats
   and other transports this player meets the requirements of (legs of `walk` tiles and
   `transport`s; `needs-requirements` lists what the only ways need). `clickTransport(transport)`
   clicks a planned transport's loc or NPC. `isDoorTemporarilyBlocked` and `blockDoorTemporarily`

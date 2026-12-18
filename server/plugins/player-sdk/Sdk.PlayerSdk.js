@@ -852,34 +852,37 @@ class PlayerSDK {
    * varbits) this player meets. `{ result: "planned", legs: [{ kind: "walk", tiles } | { kind:
    * "transport", transport, arrive }], cost }`; `{ result: "needs-requirements", needs }` when only
    * transports this player can't use lead there; `{ result: "no-route" }`. `avoid` lists transport
-   * keys (from a leg's `key`) to route around.
+   * keys (from a leg's `key`) to route around. `reach` (0 to 10 tiles) ends the route that close to (x, y), as a player stands
+   * across a bank booth or a counter from the NPC behind it: a route to a tile no one can stand on (a banker, a booth) is then one
+   * search that arrives, not a search of the whole map that never does. Default: within 1 tile; `exact` means 0.
    */
-  planTravel(x, y, z, { exact = false, avoid = [], teleports = false } = {}) {
+  planTravel(x, y, z, { exact = false, avoid = [], teleports = false, reach = null } = {}) {
     const p = this.player();
     const { transportKey, describe, itemGroupsOf } = Travel;
     const travel = travelFor(this.core);
     const here = this.#here();
     const goal = { x, y, z: z ?? here.z };
-    const memo = [here.x, here.y, here.z, goal.x, goal.y, goal.z, exact, [...avoid].sort(), teleports].join(",");
+    const goalReach = exact ? 0 : Number.isInteger(reach) && reach >= 0 ? Math.min(reach, 10) : null;
+    const memo = [here.x, here.y, here.z, goal.x, goal.y, goal.z, exact, [...avoid].sort(), teleports, goalReach ?? ""].join(",");
     const mine = memo + "," + p.getUsername();
     for (const k of [memo, mine]) { const hit = noRoutes.get(k); if (hit && hit.until > Date.now()) return hit.result; }
     const failed = new Set(avoid);
     const withKeys = (legs) => legs.map((leg) => (leg.kind === "transport" ? { ...leg, key: transportKey(leg.transport) } : leg));
     const walked = (route) => ({ result: "planned", legs: withKeys(route.legs), cost: route.cost });
     // With teleports, a teleport this player can cast here, then the way from where it lands, when that is quicker.
-    const planned = (route) => (teleports ? this.#viaTeleport(p, travel, goal, { exact, failed, walking: route && walked(route) }) : null) ?? walked(route);
+    const planned = (route) => (teleports ? this.#viaTeleport(p, travel, goal, { exact, failed, reach: goalReach, walking: route && walked(route) }) : null) ?? walked(route);
     // Past requirements first: no way at all then costs one search, not two. Its best route, when this player meets
     // every transport on it, is also their best (their routes are a part of these).
-    const unrestricted = travel.plan(p, goal, { exact, failed, ignoreRequirements: true });
+    const unrestricted = travel.plan(p, goal, { exact, failed, ignoreRequirements: true, reach: goalReach });
     // With teleports the answer depends on this player (its runes, levels, quests, book): remembered for it alone.
-    if (!unrestricted) return (teleports && this.#viaTeleport(p, travel, goal, { exact, failed })) || remember(teleports ? mine : memo, { result: "no-route" });
+    if (!unrestricted) return (teleports && this.#viaTeleport(p, travel, goal, { exact, failed, reach: goalReach })) || remember(teleports ? mine : memo, { result: "no-route" });
     const needs = unrestricted.legs.filter((leg) => leg.kind === "transport" && leg.transport.type !== "map-door")
       .map((leg) => ({ ...describe(leg.transport), unmet: travel.unmet(p, leg.transport, itemGroupsOf()) }))
       .filter((entry) => entry.unmet.length);
     if (!needs.length) return planned(unrestricted);
-    const route = travel.plan(p, goal, { exact, failed });
+    const route = travel.plan(p, goal, { exact, failed, reach: goalReach });
     if (route) return planned(route);
-    return (teleports && this.#viaTeleport(p, travel, goal, { exact, failed })) || remember(mine, { result: "needs-requirements", needs });
+    return (teleports && this.#viaTeleport(p, travel, goal, { exact, failed, reach: goalReach })) || remember(mine, { result: "needs-requirements", needs });
   }
 
   /**
@@ -888,7 +891,7 @@ class PlayerSDK {
    * the Wilderness level; Travel.teleports()), if it beats `walking`: the teleports landing nearest the goal are planned from where
    * they land. A teleport leg: `{ kind: "teleport", teleport: { type, name, to, ticks }, key }`. null when none helps.
    */
-  #viaTeleport(p, travel, goal, { exact, failed, walking = null }) {
+  #viaTeleport(p, travel, goal, { exact, failed, reach = null, walking = null }) {
     const here = this.#here();
     const wilderness = require("../areas/Wilderness.plugin").wildernessLevelOfTile?.(new this.core.Location(here.x, here.y, here.z)) ?? 0;
     const far = (tile) => Math.max(Math.abs(tile.x - goal.x), Math.abs(tile.y - goal.y)) + (tile.z === goal.z ? 0 : 64);
@@ -908,7 +911,7 @@ class PlayerSDK {
     for (const teleport of usable) {
       if (seen.has(teleport.name) || seen.size >= 3) continue;
       seen.add(teleport.name);
-      const route = travel.plan(p, goal, { exact, failed, from: teleport.to });
+      const route = travel.plan(p, goal, { exact, failed, from: teleport.to, reach });
       if (!route) continue;
       const cost = (teleport.ticks ?? 5) + route.cost;
       if (best && best.cost <= cost) continue;

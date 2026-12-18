@@ -35,10 +35,16 @@ import { CameraEasing } from "./CameraEasing";
 const CAMERA_DO_ZOOM = 42;
 /** camera_set_zoom_limits(smallMin, smallMax, bigMin, bigMax): writes the limit varcs. */
 const CAMERA_SET_ZOOM_LIMITS = 605;
-const PITCH_MAX = 512;
+
+// Older clients expose only the standard pitch range.
+type PitchCamera = OsrsClient["camera"] & {
+    setPitchRelaxed?(enabled: boolean): void;
+    readonly minRawPitch?: number;
+    readonly maxRawPitch?: number;
+};
 
 /**
- * RuneLite's Camera plugin: wider zoom limits, a zoom step, Control to zoom or to reset the
+ * RuneLite's Camera plugin: wider zoom and pitch limits, a zoom step, Control to zoom or to reset the
  * zoom, camera speed, inverted mouse axes, right-drag to turn the camera and no camera shake. On top of it, camera easing:
  * turns speed up and slow down smoothly instead of starting and stopping at once.
  *
@@ -49,8 +55,8 @@ const PITCH_MAX = 512;
 export class CameraPlugin extends Plugin implements ClientPlugin, InputKeyHandler {
     static descriptor: PluginDescriptor = {
         name: "Camera",
-        description: "Expands zoom limit, changes camera speed and eases camera rotation",
-        tags: ["zoom", "limit", "vertical", "click", "mouse", "easing", "smooth"],
+        description: "Expand zoom and pitch limits, adjust camera speed and smooth camera movement",
+        tags: ["zoom", "limit", "pitch", "vertical", "vertical camera", "click", "mouse", "easing", "smooth"],
         enabledByDefault: true,
         configKey: "cameraplugin",
     };
@@ -104,6 +110,8 @@ export class CameraPlugin extends Plugin implements ClientPlugin, InputKeyHandle
     protected override async shutDown(): Promise<void> {
         this.removeKeyHandler?.();
         this.removeKeyHandler = undefined;
+        const camera: PitchCamera = this.client.camera;
+        camera?.setPitchRelaxed?.(false);
         this.client.cameraShakeDisabled = false;
         this.client.inputManager.rightDragCamera = false;
         this.easing.stop();
@@ -166,7 +174,7 @@ export class CameraPlugin extends Plugin implements ClientPlugin, InputKeyHandle
     }
 
     private easeRotation(rotation: CameraRotation): void {
-        const { camera } = rotation;
+        const camera: PitchCamera = rotation.camera;
         if (!this.easingEnabled || !this.client.isLoggedIn() || this.isFirstPersonActive()) {
             this.easing.stop();
             return;
@@ -204,7 +212,9 @@ export class CameraPlugin extends Plugin implements ClientPlugin, InputKeyHandle
         rotation.dragPitch += eased.pitch;
 
         const pitchTo = camera.pitch + rotation.keyPitch + rotation.dragPitch;
-        if (eased.pitch !== 0 && (pitchTo <= 0 || pitchTo >= PITCH_MAX)) this.easing.stopPitch();
+        if (eased.pitch !== 0 && (pitchTo <= (camera.minRawPitch ?? 0) || pitchTo >= (camera.maxRawPitch ?? 512))) {
+            this.easing.stopPitch();
+        }
     }
 
     private readConfig(): void {
@@ -224,6 +234,8 @@ export class CameraPlugin extends Plugin implements ClientPlugin, InputKeyHandle
         this.easeFrom = config.easeFrom();
         this.easePitch = config.easePitch();
         if (this.isStarted()) {
+            const camera: PitchCamera = this.client.camera;
+            camera?.setPitchRelaxed?.(config.relaxCameraPitch());
             this.client.cameraShakeDisabled = config.disableCameraShake();
             this.client.inputManager.rightDragCamera = this.rightClickMovesCamera;
         }

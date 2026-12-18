@@ -305,6 +305,7 @@ export function updateCameraFollow(host: WebGLOsrsRendererHost, deltaTime?: numb
             host.cameraTerrainPitchPressure,
             host.cameraShakeEnabled[4] && !host.osrsClient.cameraShakeDisabled
                 ? host.cameraShakeWaveAmplitude[4] : undefined,
+            camera.isPitchRelaxed,
         );
         // OSRS keeps the user-controlled pitch separate from cameraFpPitch. Terrain
         // pressure changes the rendered pitch as well as the orbit calculation so the

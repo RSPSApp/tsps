@@ -114,11 +114,14 @@ const varcs = new Map<number, number>();
 const ran: [number, number[]][] = [];
 const keys = new Set<string>();
 const camera = {
+    relaxed: false,
+    setPitchRelaxed(enabled: boolean) { this.relaxed = enabled; },
     yaw: 0,
     pitch: 256,
     forcedAngleChanges: 0,
 };
 const client: any = {
+    camera,
     cameraShakeDisabled: false,
     isLoggedIn: () => true,
     varManager: {
@@ -141,6 +144,11 @@ const plugin = new CameraPlugin(client);
 
 async function main(): Promise<void> {
     await plugin.start();
+    assert.equal(camera.relaxed, false);
+    set("relaxCameraPitch", true);
+    assert.equal(camera.relaxed, true);
+    set("relaxCameraPitch", false);
+    assert.equal(camera.relaxed, false);
     // Off by default: turns already ramp and glide as natively, the easing is extra smoothing.
     assert.equal(config.getConfig(CameraConfig).easing(), false);
     set("easing", false);
@@ -233,7 +241,9 @@ async function main(): Promise<void> {
     // Off again: shake back on and the cache's limits restored.
     set("disableCameraShake", true);
     assert.equal(client.cameraShakeDisabled, true);
+    set("relaxCameraPitch", true);
     await plugin.stop();
+    assert.equal(camera.relaxed, false);
     assert.equal(client.cameraShakeDisabled, false);
     assert.deepEqual(
         [CAMERA_ZOOM_SMALL_MIN, CAMERA_ZOOM_SMALL_MAX, CAMERA_ZOOM_BIG_MIN, CAMERA_ZOOM_BIG_MAX].map(id => varcs.get(id)),

@@ -484,6 +484,7 @@ test("giving up behind the vault banks the loot that is already rolled", async (
   ticks(all, 8);
   assert.equal(raid.hasMember(second.player), false);
   assert.equal(banked(second, prize), 1);
+  assert.equal(second.player.getAttribute("loot-tracker:next-key"), undefined, "automatic delivery does not add a tracker entry");
   assert.ok(second.messages.some(({ text }) => text === "Your unclaimed rewards from the Archive have been sent to your bank."));
   assert.equal(vault.loot.has(second.player.getUsername()), false, "and once only");
 });
@@ -907,7 +908,7 @@ test("a room stands for a spectator on the way in when its last member leaves", 
   assert.equal(nexus.hubArea.isDestroyed(), true);
 });
 
-// ------------------------------------------------------------------ issue 8085: a member logged out when the party reaches the vault
+// ------------------------------------------------------------------ vault rewards
 
 /** The guardian won and the party past Ocellus, with the first member gone on to the vault. */
 function toVault(all, first, raid) {
@@ -920,6 +921,56 @@ function toVault(all, first, raid) {
   ticks(all, 8);
   return raid.rooms.get("VAULT");
 }
+
+for (const [kind, roll] of [["personal", 0.5], ["unique", 0]]) {
+  test(`searching the ${kind} vault chest sends one Archive loot tracker entry`, async (t) => {
+    const { all, raid } = group(t, 1);
+    const [first] = all;
+    const { player, connection } = first;
+    const random = t.mock.method(Math, "random", () => roll);
+    const vault = toVault(all, first, raid);
+    random.mock.restore();
+    const loot = vault.loot.get(player.getUsername());
+    const personal = vault.chests.get(0).npc;
+    const sender = t.mock.method(player.getPacketSender(), "sendClientScript");
+    const recorded = () => sender.mock.calls.map(({ arguments: args }) => args)
+      .filter(([script]) => script === 7193 || script === 7194);
+    const chestInits = () => sender.mock.calls.filter(({ arguments: [script, component] }) =>
+      script === 149 && component === Shared.id("component", "CHEST_ITEMS")).length;
+    const click = (npc, option) => {
+      const clickType = npc.getCurrentDefinition(player).getActions().indexOf(option) + 1;
+      assert.ok(clickType > 0, `the chest offers ${option}`);
+      return clickNpc(all, first, npc, clickType);
+    };
+
+    await click(personal, "Open");
+    assert.deepEqual(recorded(), [], "opening the lid does not reveal rewards");
+    let chest = personal;
+    if (kind === "unique") {
+      assert.ok(loot.pet, "the roll also awards Orion separately");
+      await click(personal, "Search");
+      assert.deepEqual(recorded(), [], "the personal Rift points the player to the unique chest");
+      chest = vault.uniqueChest;
+      await click(chest, "Open");
+      assert.deepEqual(recorded(), []);
+    }
+    await click(chest, "Search");
+    assert.equal(chestInits(), 1, "Search reveals the chest's rewards");
+    const entries = [
+      [7193, 63298, 1, 3, -1],
+      ...loot.entries.map(({ id, amount }) => [7194, 63298, 1, id, amount]),
+    ];
+    assert.deepEqual(recorded(), entries);
+    assert.equal(core.CacheDefinitions.getObject(63298).name, "The Fractured Archive");
+
+    await connection.dispatch([{ type: "interface_close" }]);
+    ticks(all, 2);
+    await click(chest, "Search");
+    assert.equal(chestInits(), 2, "the chest interface opened again");
+    assert.deepEqual(recorded(), entries, "reopening does not add another entry");
+  });
+}
+
 const ownChest = (f) => f.calls.filter(({ name, args }) => name === "sendVarbit" && args[0] === Shared.named("varbit", "tfa_vault_own_chest")).map(({ args }) => args[1]);
 
 test("a member logged out as the party reaches the vault has their own loot and chest when they come back", (t) => {

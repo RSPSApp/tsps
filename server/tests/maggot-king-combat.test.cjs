@@ -3037,8 +3037,11 @@ test('a Logout click in the loot window with a full pack leaves the overflow out
   for (let tick = 0; tick < 6; tick++) core.TaskManager.process();
   assert.equal(session.area.isDestroyed(), true, 'the lair copy is gone');
   const outside = Common.loc(Common.data.outside);
-  const left = [...core.World.getItems()].filter(entry => entry && entry.getPosition().equals(outside));
-  assert.ok(left.length > 0, 'the overflow is on the exit tile outside, not in the destroyed copy');
+  const username = owner.getUsername();
+  const left = [...core.World.getItems()].filter(entry => entry && entry.getOwner() === username);
+  assert.ok(left.length > 0, 'the overflow is still in the world');
+  assert.ok(left.every(entry => entry.getPosition().equals(outside) && entry.privateArea == null),
+    "this player's overflow is on the exit tile outside, in no private area, not in the destroyed copy");
 });
 
 test('the boss bar opens two ticks after the first boss, follows its hitpoints and fades four ticks after the kill', t => {

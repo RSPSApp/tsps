@@ -57,7 +57,11 @@ from the raw GitHub mirror because direct release downloads lack browser CORS su
 
 On refresh the client checks the catalogue signature against `releaseKey.json`, validates
 dependencies and pins the page to one build commit. It verifies each module's SHA-256
-before executing it. Plugins run with the client's privileges, so review contributions
+before executing it, including cache hits. Cache Storage keys use the signed SHA-256,
+so identical packages survive new releases. The client removes obsolete hashes when
+it reads a new catalogue. Runtime assets still use the selected build URL. Local
+previews bypass this cache. If browser storage is unavailable, downloads use the
+normal HTTP cache. Plugins run with the client's privileges, so review contributions
 as client code and keep the signing key restricted to trusted publishing jobs.
 Dependencies can load alongside plugins, including Bank Tags for Clue Scroll.
 Plugin-only updates appear on refresh once GitHub caches update. New host APIs need

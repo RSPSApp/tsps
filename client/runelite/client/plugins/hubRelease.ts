@@ -45,6 +45,46 @@ export async function verifyPackage(bytes: ArrayBuffer, expected: string): Promi
         throw new Error("Plugin package hash mismatch");
 }
 
+// Cache keys are independent of GitHub's per-release download URLs.
+const packageKey = (hash: string) => RAW_HUB + "/sha256/" + hash + ".mjs";
+
+async function openPackageCache(packages: Package[]): Promise<Cache | undefined> {
+    try {
+        const cache = await caches.open("tsps-plugin-packages-v1");
+        const current = new Set(packages.map(p => packageKey(p.sha256)));
+        for (const request of await cache.keys()) {
+            if (!current.has(request.url)) void cache.delete(request).catch(() => {});
+        }
+        return cache;
+    } catch {
+        // Private browsing or storage policy may block Cache Storage.
+        return undefined;
+    }
+}
+
+export async function fetchPackage(url: string, hash: string, preview: boolean, cache?: Cache): Promise<ArrayBuffer> {
+    const key = packageKey(hash);
+    if (cache) {
+        try {
+            const hit = await cache.match(key);
+            if (hit) {
+                const bytes = await hit.arrayBuffer();
+                await verifyPackage(bytes, hash);
+                return bytes;
+            }
+        } catch {
+            // Replace unreadable or corrupt entries with a verified download.
+        }
+    }
+    const bytes = await (await download(url, 12000, !preview)).arrayBuffer();
+    await verifyPackage(bytes, hash);
+    if (cache) {
+        // A storage quota failure must not prevent a verified plugin from starting.
+        await cache.put(key, new Response(bytes)).catch(() => {});
+    }
+    return bytes;
+}
+
 // The release is fixed for this page lifetime. Shared entries (e.g. Bank Tags)
 // must have the same class identity wherever another plugin imports them.
 export function packageLoader(packages: Package[], base: string, preview: boolean) {
@@ -61,6 +101,7 @@ export function packageLoader(packages: Package[], base: string, preview: boolea
                 throw new Error("Unsupported plugin dependency " + dep);
         }
     }
+    const cache = preview ? undefined : openPackageCache(packages);
     function load(p: Package, parents: string[]): Promise<Module> {
         if (parents.includes(p.id)) throw new Error("Circular plugin dependency");
         const existing = loaded.get(p.id);
@@ -74,11 +115,10 @@ export function packageLoader(packages: Package[], base: string, preview: boolea
     }
     async function instantiate(p: Package, parents: string[]): Promise<Module> {
         const [bytes, dependencies] = await Promise.all([
-            download(base + "/" + p.id + ".mjs", 12000, !preview).then(response => response.arrayBuffer()),
+            fetchPackage(base + "/" + p.id + ".mjs", p.sha256, preview, await cache),
             Promise.all(p.deps.map(name => name.startsWith("plugin:")
                 ? load(byId.get(name.slice(7))!, parents) : api[name]())),
         ]);
-        await verifyPackage(bytes, p.sha256);
         const url = URL.createObjectURL(new Blob([bytes], { type: "text/javascript" }));
         try {
             const factory = (await import(/* webpackIgnore: true */ url)).default;

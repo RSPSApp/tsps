@@ -1,13 +1,34 @@
 import { strict as assert } from "node:assert";
 import { createHash, generateKeyPairSync, sign } from "node:crypto";
 import { HUB_PLUGINS, prepareHubPlugins } from "@runelite/client/plugins/hub";
-import { packageLoader, verifyPackage, verifyRelease } from "@runelite/client/plugins/hubRelease";
+import { fetchPackage, packageLoader, verifyPackage, verifyRelease } from "@runelite/client/plugins/hubRelease";
 
 async function main() {
     const bytes = new TextEncoder().encode("plugin");
     const sha256 = createHash("sha256").update(bytes).digest("hex");
     await verifyPackage(bytes.buffer, sha256);
     await assert.rejects(verifyPackage(bytes.slice(1).buffer, sha256), /hash mismatch/);
+
+    const stored = new Map<string, Response>();
+    const cache = {
+        match: async (key: string) => stored.get(key)?.clone(),
+        put: async (key: string, value: Response) => { stored.set(key, value); },
+    } as Cache;
+    const downloads: string[] = [];
+    globalThis.fetch = async url => {
+        downloads.push(String(url));
+        return new Response(String(url).endsWith("b.mjs") ? "changed" : "plugin");
+    };
+    const changed = createHash("sha256").update("changed").digest("hex");
+    await fetchPackage("v1/a.mjs", sha256, false, cache);
+    await fetchPackage("v2/a.mjs", sha256, false, cache);
+    await fetchPackage("v2/b.mjs", changed, false, cache);
+    assert.deepEqual(downloads, ["v1/a.mjs", "v2/b.mjs"]);
+    const first = [...stored.keys()][0];
+    stored.set(first, new Response("corrupt"));
+    await fetchPackage("v3/a.mjs", sha256, false, cache);
+    assert.equal(await stored.get(first)!.text(), "plugin");
+    assert.equal(downloads.length, 3);
 
     const item = { id: "test", configKey: "test", directory: "test", entry: "TestPlugin",
         name: "Test", description: "", version: "1", author: "", tags: [], keywords: [],

@@ -642,12 +642,17 @@ function showArtefact(event) {
   runtime.startTranscript(api, player, npcId, page, "standard-dialogue", selectAssessment(itemId));
 }
 
-/** Refuse Lvl-3 Enchant's ruby necklace recipe until The Dig Site is done and a clean necklace has been shown. */
+/** The digsite pendant is discovered once The Dig Site is done and a clean necklace has been shown. */
+function pendantDiscovered(player) {
+  return isShown(player, ITEM.CLEAN_NECKLACE) && isQuestComplete(player, DIG_SITE_KEY);
+}
+
+/** Refuse Lvl-3 Enchant's ruby necklace recipe until the digsite pendant is discovered. */
 function blockUndiscoveredRubyNecklaceEnchant(recipe) {
   const { ItemIds } = api.core;
   if (recipe.declined || recipe.spellName !== "Lvl-3 Enchant"
     || recipe.itemId !== ItemIds.RUBY_NECKLACE || recipe.resultId !== ItemIds.DIGSITE_PENDANT_5_) return;
-  if (isShown(recipe.player, ITEM.CLEAN_NECKLACE) && isQuestComplete(recipe.player, DIG_SITE_KEY)) return;
+  if (pendantDiscovered(recipe.player)) return;
   recipe.declined = true;
   recipe.message = RUBY_NECKLACE_ENCHANT_REFUSAL;
 }
@@ -1103,7 +1108,7 @@ function reshowKudosHud(player) {
 
 module.exports = {
   name: "Museum",
-  description: "Varrock Museum Kudos: the Dig Site cleaning activity, the finds storage crate, display cases and the timeline's King Lathas painting, Historian Minas's quest timeline reports, Curator Haig Halen's salvaging relics, the Camdozaal relics, the fossil displays and the wall maps.",
+  description: "Varrock Museum Kudos: the Dig Site cleaning activity, the finds storage crate, display cases and the timeline's King Lathas painting, Historian Minas's quest timeline reports, Curator Haig Halen's salvaging relics and medallion, the Camdozaal relics, the fossil displays and the wall maps.",
   members: true,
   register(pluginApi) {
     api = pluginApi;
@@ -1139,6 +1144,7 @@ module.exports = {
     require("./museum/NaturalHistoryQuiz.Museum")(pluginApi);
     require("./museum/SalvagingRelics.Museum")(pluginApi);
     require("./museum/StorageCrate.Museum")(pluginApi);
+    require("./museum/Medallion.Museum")(pluginApi, pendantDiscovered);
     FossilDisplays(pluginApi);
     MuseumMap(pluginApi, reshowKudosHud);
   },

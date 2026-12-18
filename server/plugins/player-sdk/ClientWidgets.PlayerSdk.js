@@ -97,7 +97,12 @@ function apply(state, frame, tick = 0) {
     case OP.WIDGET_SET_ROOT: widgets.root = p.readUInt16BE(0); break;
     case OP.WIDGET_OPEN_SUB: {
       const target = p.readInt32BE(0), group = p.readUInt16BE(4), type = p[6];
-      for (const [mounted, mount] of widgets.mounts) if (mount.targetUid === target || mounted === group) { widgets.mounts.delete(mounted); clearGroup(widgets, state, mounted); }
+      for (const [mounted, mount] of widgets.mounts) {
+        // Reopened in place (the same group at the same target): the client keeps it loaded (WidgetManager.openSubInterface closes
+        // the old mount without unloading it), so what was just sent to it stays (a second diary row clicked while the journal is open).
+        if (mounted === group && mount.targetUid === target) continue;
+        if (mount.targetUid === target || mounted === group) { widgets.mounts.delete(mounted); clearGroup(widgets, state, mounted); }
+      }
       widgets.mounts.set(group, { targetUid: target, type });
       // Opening keeps what was sent to the group before it opened (the diary journal's lines): if_settext loads a group
       // and opening it does not reload it; only a close unloads it (client WidgetManager.closeSubInterface).

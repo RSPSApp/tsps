@@ -30,6 +30,15 @@ test("the diary journal's lines, sent before it opens, are readable and show the
   const struck = lines.filter((l) => l.startsWith("<str>")).map((l) => l.slice(5)).filter(Boolean);
   assert.deepEqual(struck, task.lines, "only the done task is struck through");
 
+  // Another diary clicked while the journal is open: the server writes its lines and opens 741 again in place, with no close. The client
+  // keeps the group loaded, so the new title and lines are read.
+  const varrock = BY_KEY.get ? BY_KEY.get("varrock") : BY_KEY.varrock;
+  s.sdk.write.clickComponentWithOption(DIARY_TAB, 1, varrock.index, -1);
+  await s.ticks(2);
+  assert.equal(s.sdk.read.isInterfaceOpen(JOURNAL), true);
+  assert.match(s.sdk.read.getWidgetText((JOURNAL << 16) | 2) ?? "", /Achievement Diary - Varrock/, "reopened in place, the new title is read");
+  assert.ok(s.sdk.read.getWidgetText(line(0)), "and its lines");
+
   // Closing unloads it, as the client does.
   s.sdk.write.clickComponent((JOURNAL << 16) | 205, 1);
   await s.ticks(2);

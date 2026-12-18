@@ -252,6 +252,7 @@ module.exports = {
                 }
 
                 devServer.app.use(evalSourceMapMiddleware(devServer));
+                devServer.app.use("/plugin-preview", express.static(path.join(appRoot, ".plugin-preview")));
 
                 if (fs.existsSync(paths.proxySetup)) {
                     require(paths.proxySetup)(devServer.app);

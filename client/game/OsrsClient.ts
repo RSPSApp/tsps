@@ -1871,6 +1871,7 @@ export class OsrsClient {
             getCs2Vm: () => this.cs2Vm,
             getVarManager: () => this.varManager,
             getWorldMap: () => this.worldMap,
+            getItemDragDelay: keys => this.clientPlugins.itemDragDelay(keys),
             getChatKeyboard: () => this.mobileChatKeyboard,
             getCustomInterfaces: () => this.customInterfaces,
             getPlayerDesign: () => this.playerDesign,

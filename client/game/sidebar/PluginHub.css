@@ -9,12 +9,170 @@
     min-height: 0;
 }
 
-/* IconTextField: 30 high, DARKER_GRAY, the search icon in a 30 wide cell, a red clear button. */
-.rl-plugin-search-bar {
-    padding: 10px 10px 0;
+.rl-plugin-tabs {
+    display: flex;
+    gap: 7px;
+    padding: 10px 6px 0;
+}
+
+.rl-plugin-tabs button {
+    flex: 1;
+    display: grid;
+    place-items: center;
+    height: 34px;
+    padding: 0;
+    background: var(--rl-darker-gray);
+    border: 0;
+    cursor: pointer;
+}
+
+.rl-plugin-tabs button:hover { background: var(--rl-tab-hover); }
+.rl-plugin-tabs button[aria-selected="true"] { box-shadow: inset 0 -2px var(--rl-orange); }
+.rl-plugin-tabs img, .rl-hub img { image-rendering: pixelated; }
+.rl-plugin-tabs button:focus-visible, .rl-hub :focus-visible {
+    outline: 1px solid var(--rl-orange);
+    outline-offset: -1px;
+}
+
+.rl-plugin-panel {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-height: 0;
+}
+
+.rl-plugin-search-bar { padding: 10px 6px; }
+
+.rl-plugin-category-menu {
+    position: absolute;
+    inset: 100% 0 auto;
+    z-index: 20;
+    max-height: min(302px, 50dvh);
+    border: 1px solid var(--rl-medium-gray);
+    background: var(--rl-darker-gray);
+    box-shadow: 0 2px 6px var(--rl-shadow);
+}
+
+.rl-plugin-category-menu button {
+    display: block;
+    width: 100%;
+    padding: 0 5px;
+    border: 0;
+    background: none;
+    color: #ccc;
+    text-align: left;
+    line-height: 18px;
+    cursor: pointer;
+}
+
+.rl-plugin-category-menu button:is(:hover, :focus-visible) {
+    outline: none;
+    background: var(--rl-hover);
+    color: white;
+}
+
+.rl-sidebar.mobile .rl-plugin-category-menu button { line-height: 32px; }
+
+.rl-plugin-panel .rl-hub-intro {
+    margin: 13px 10px 0;
+    color: #ccc;
+    line-height: 16px;
+}
+
+.rl-hub-intro a { color: inherit; }
+.rl-hub-intro a:hover { color: var(--rl-orange); }
+
+.rl-hub {
+    flex: 1;
+    min-height: 0;
+    padding: 0 3px;
+    color: #ccc;
+}
+
+.rl-hub article {
+    display: flex;
+    flex-direction: column;
+    position: relative;
+    min-height: 76px;
+    margin-bottom: 5px;
+    padding: 4px 5px 4px 53px;
+    background: var(--rl-darker-gray);
+}
+
+.rl-hub article > img {
+    position: absolute;
+    left: 0;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 48px;
+    height: 72px;
+    object-fit: contain;
+}
+
+.rl-hub header, .rl-hub footer {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    line-height: 16px;
+}
+
+.rl-hub article h3, .rl-hub header small {
+    margin: 0;
+    color: inherit;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.rl-hub header small { max-width: 42%; margin-left: auto; }
+.rl-hub article p {
+    margin: 6px 0;
+    line-height: 15px;
+    overflow-wrap: anywhere;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}
+
+.rl-hub footer { margin-top: auto; gap: 3px; }
+.rl-hub footer small { margin-right: auto; }
+.rl-hub footer :is(a, button) {
+    display: grid;
+    place-items: center;
+    padding: 0;
+    border: 0;
+    background: none;
+    cursor: pointer;
+    min-height: 20px;
+    min-width: 20px;
+}
+
+.rl-hub footer .rl-hub-action {
+    padding: 0 5px;
+    min-width: 56px;
+    color: white;
+    background: #168b1a;
+    font-family: var(--rl-font-bold);
+    line-height: 16px;
+}
+
+.rl-hub footer .rl-hub-action[data-installed="true"] { background: #bc2929; }
+.rl-hub footer :is(a, button):hover { filter: brightness(1.25); }
+.rl-hub footer button:disabled { opacity: 0.6; cursor: wait; }
+.rl-hub [role="alert"] { color: #ff9696; overflow-wrap: anywhere; }
+.rl-sidebar.mobile .rl-hub footer :is(a, button) { min-height: 32px; }
+.rl-sidebar.mobile .rl-hub footer :is(a, button:not(.rl-hub-action)) { min-width: 28px; }
+
+.rl-plugin-item-status {
+    padding-left: 24px;
+    font-family: var(--rl-font-small);
+    color: var(--rl-light-gray);
+    font-size: 11px;
 }
 
 .rl-plugin-search {
+    position: relative;
     display: flex;
     align-items: center;
     height: 30px;
@@ -57,7 +215,7 @@
     box-shadow: inset 0 -1px var(--rl-orange);
 }
 
-.rl-plugin-search-clear {
+.rl-plugin-categories, .rl-plugin-search-clear {
     flex: 0 0 30px;
     height: 100%;
     padding: 0;
@@ -67,18 +225,21 @@
     cursor: pointer;
 }
 
+.rl-plugin-categories { color: var(--rl-light-gray); }
+.rl-plugin-categories:is(:hover, [aria-expanded="true"]) { color: white; }
+
 .rl-plugin-search-clear:hover {
     color: #ff9696;
 }
 
-/* Rows: 20 high, 5 apart, inside a 8/10/10/10 border. */
+/* Rows: 20 high, 5 apart, inside the sidebar. */
 .rl-plugin-list-items {
     flex: 1 1 auto;
     min-height: 0;
     display: flex;
     flex-direction: column;
     gap: 5px;
-    padding: 8px 10px 10px;
+    padding: 0 10px 10px;
 }
 
 .rl-plugin-item {
@@ -244,7 +405,7 @@ button.rl-plugin-item-name {
 .rl-plugin-config-body {
     flex: 1 1 auto;
     min-height: 0;
-    padding: 8px 10px 10px;
+    padding: 0 10px 10px;
 }
 
 /* "Reset" and "Back" below the settings, full width and stacked as RuneLite's. */

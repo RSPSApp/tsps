@@ -644,7 +644,7 @@ export class OverlayHost {
         if (!renderSelf && controlledPid !== undefined && (pid | 0) === (controlledPid | 0)) {
             return false;
         }
-        return !this.osrsClient.playerEcs.getIsHidden(pid | 0);
+        return !this.osrsClient.playerEcs.getIsHidden(pid | 0) && !this.osrsClient.clientPlugins?.hideActor?.("player", pid);
     }
 
     resolveNpcMovementSequenceIds(ecs: unknown, ecsId: number) {
@@ -1293,6 +1293,7 @@ export class OverlayHost {
         try {
             const ne = osrsClient.npcEcs;
             ne.forEachActive((ecsId: number) => {
+                if (osrsClient.clientPlugins?.hideActor?.("npc", ecsId)) return;
                 if (overheadTexts.length >= overheadTextMaxEntries) return;
                 const chatState = ne.getOverheadText(ecsId);
                 if (!chatState) return;
@@ -1411,6 +1412,7 @@ export class OverlayHost {
         try {
             const ne = osrsClient.npcEcs;
             ne.forEachActive((ecsId: number) => {
+                if (osrsClient.clientPlugins?.hideActor?.("npc", ecsId)) return;
                 if (overheadPrayers.length >= overheadPrayerMaxEntries) return;
                 if (!this.isNpcMapVisible(ecsId)) return;
                 const type = this.getEffectiveNpcType(ne.getNpcTypeId(ecsId) | 0);
@@ -1520,6 +1522,7 @@ export class OverlayHost {
             try {
                 const npcEcs = osrsClient.npcEcs;
                 npcEcs.forEachActive((ecsId: number) => {
+                    if (osrsClient.clientPlugins?.hideActor?.("npc", ecsId)) return;
                     if (
                         hitsplats.length >= hitsplatMaxEntries &&
                         healthBars.length >= healthBarMaxEntries

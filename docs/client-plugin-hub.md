@@ -1,8 +1,9 @@
 # Client plugin hub
 
-Open **Configuration → On demand** to discover optional client plugins. Switch one on
-to download and start it; switch it off to stop it. Search, pins, settings and saved
-enabled preferences use the same hub and storage as the bundled plugins.
+Open **Configuration → Plugin hub** and select **Install** on a plugin card.
+Turn it on in Configuration. **All plugins** shows bundled and installed plugins.
+**Installed** shows only plugins added from the hub. **Remove** stops the plugin
+and removes it from the list while preserving its settings.
 
 **Isometric Camera** changes the view while logged in and restores perspective when
 disabled. It retains the `runelite.isometriccamera` preference and `isometriccamera` settings.
@@ -24,7 +25,7 @@ each client build's runtime references its own chunk hashes. The normal client r
 packages those chunks with the rest of that release; there is no separate plugin upgrade
 or runtime URL supplied by a catalogue.
 
-`PluginManager` downloads on first enable, constructs the implementation with the
+`PluginManager` downloads on install or when restoring an enabled plugin. On enable it constructs the implementation with the
 existing injector, starts it, then registers its events. Engine hooks attach when the
 implementation becomes available. Disabling during a download prevents construction
 and startup. Disabling a running plugin unregisters events and calls its shutdown.
@@ -61,9 +62,9 @@ send a server ZIP to the browser loader.
 Run `yarn --cwd client test plugin-hub isometric-camera-plugin runelite-plugin-manager optimal-quest-guide runelite-client-toolbar`,
 `yarn --cwd client typecheck` and `yarn --cwd client build`.
 
-In a muted browser, disable the guide and reload. The resource inventory must contain
-no `plugin-optimal-quest-guide` script. Enable it from **On demand**: the script is
-requested and its sidebar button and quest panel appear. Disable it: its sidebar button
+In a muted browser, remove the guide and reload. The resource inventory must contain
+no `plugin-optimal-quest-guide` script. Install it from **Plugin hub** and check that the script downloads.
+Enable it in **Installed** and check that its sidebar button and quest panel appear. Disable it: its sidebar button
 and panel disappear. The guide regression test additionally posts game ticks and config
 changes after disabling and checks that its view does not change. Loader tests cover
 cancelled downloads, rapid toggles, retry, injection and restored preferences.

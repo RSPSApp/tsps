@@ -1,9 +1,10 @@
-import { useEffect, useReducer, useState } from "react";
+import { useEffect, useReducer, useRef, useState } from "react";
 
 import type { PluginClass } from "@runelite/client/plugins/Plugin";
 import type { PluginManager } from "@runelite/client/plugins/PluginManager";
 import type { ConfigManager } from "@runelite/client/config/ConfigManager";
 import { RuneLiteConfig } from "@runelite/client/config/RuneLiteConfig";
+import catalogue from "../../../../game/plugins/hub-catalogue.json";
 import { PluginConfigView } from "./PluginConfigView";
 import { PluginListItem } from "./PluginListItem";
 import { comparePlugins, getPinnedPlugins, setPluginPinned } from "./pinnedPlugins";
@@ -43,7 +44,8 @@ export function PluginListPanel({
         [configManager],
     );
     const [search, setSearch] = useState("");
-    const [onDemandOnly, setOnDemandOnly] = useState(false);
+    const [installedOnly, setInstalledOnly] = useState(false);
+    const hub = useRef<HTMLDialogElement>(null);
     const [view, setView] = useState<View>(() => {
         const requested = takePendingConfiguration();
         return requested ? { kind: "plugin", pluginClass: requested } : { kind: "list" };
@@ -89,10 +91,10 @@ export function PluginListPanel({
 
     const needle = search.trim().toLowerCase();
     const pinned = getPinnedPlugins(configManager);
-    const pluginClasses = pluginManager
-        .getPluginClasses()
+    const classes = pluginManager.getPluginClasses();
+    const pluginClasses = classes
         .filter((pluginClass) => !pluginClass.descriptor.hidden && matches(pluginClass, needle)
-            && (!onDemandOnly || pluginClass.load))
+            && (pluginClass.load ? pluginManager.isInstalled(pluginClass) : !installedOnly))
         .sort((a, b) =>
             comparePlugins(
                 { name: a.descriptor.name, pinned: pinned.has(a.descriptor.name) },
@@ -100,7 +102,7 @@ export function PluginListPanel({
                 needle,
             ),
         );
-    const showClientRow = !onDemandOnly && (!needle || CLIENT_NAME.toLowerCase().includes(needle));
+    const showClientRow = !installedOnly && (!needle || CLIENT_NAME.toLowerCase().includes(needle));
 
     return (
         <div className="rl-plugin-list">
@@ -138,12 +140,49 @@ export function PluginListPanel({
                     ) : null}
                 </label>
             </div>
-            <div className="rl-plugin-filters" role="group" aria-label="Plugin source">
-                <button type="button" className="rl-sidebar-text-button" aria-pressed={!onDemandOnly}
-                    onClick={() => setOnDemandOnly(false)}>All plugins</button>
-                <button type="button" className="rl-sidebar-text-button" aria-pressed={onDemandOnly}
-                    onClick={() => setOnDemandOnly(true)}>On demand</button>
+            <div className="rl-plugin-filters">
+                <select aria-label="Filter plugins" value={installedOnly ? "installed" : "all"}
+                    onChange={event => setInstalledOnly(event.target.value === "installed")}>
+                    <option value="all">All plugins</option>
+                    <option value="installed">Installed</option>
+                </select>
+                <button type="button" className="rl-sidebar-text-button" aria-haspopup="dialog"
+                    onClick={() => hub.current?.showModal()}>Plugin hub</button>
             </div>
+            <dialog ref={hub} className="rl-hub" aria-labelledby="rl-hub-title"
+                onKeyDown={event => event.stopPropagation()}>
+                <header>
+                    <h2 id="rl-hub-title">Plugin hub</h2>
+                    <button type="button" aria-label="Close plugin hub" onClick={() => hub.current?.close()}>×</button>
+                </header>
+                <p>Install plugins here, then turn them on in Configuration.</p>
+                <div className="rl-hub-grid">
+                    {classes.filter(entry => entry.load && !entry.descriptor.hidden).map(entry => {
+                        const key = pluginManager.keyOf(entry);
+                        const { name, description } = entry.descriptor;
+                        const details = catalogue.plugins.find(plugin => plugin.configKey === key);
+                        const installed = pluginManager.isInstalled(entry);
+                        const loading = pluginManager.getState(entry) === "loading";
+                        const failure = pluginManager.getFailure(entry);
+                        const action = installed ? "Remove" : loading ? "Installing…" : failure ? "Retry" : "Install";
+                        return (
+                            <article key={key}>
+                                <div>
+                                    <h3>{name}</h3>
+                                    {details && <small>{details.category} · {details.author} · v{details.version}</small>}
+                                    <p>{details?.description ?? description}</p>
+                                    {failure && <span role="alert">{failure}</span>}
+                                </div>
+                                <button type="button" className="rl-sidebar-text-button" disabled={loading}
+                                    aria-label={action + " " + name} data-installed={installed}
+                                    onClick={() => void (installed ? pluginManager.remove(entry) : pluginManager.install(entry))}>
+                                    {action}
+                                </button>
+                            </article>
+                        );
+                    })}
+                </div>
+            </dialog>
             <div className="rl-sidebar-scrollable rl-plugin-list-items">
                 {showClientRow ? (
                     <PluginListItem
@@ -158,8 +197,7 @@ export function PluginListPanel({
                         name={pluginClass.descriptor.name}
                         description={pluginClass.descriptor.description}
                         failure={pluginManager.getFailure(pluginClass)}
-                        status={pluginManager.getState(pluginClass) === "loading" ? "Downloading…" :
-                            pluginClass.load ? "On demand · downloads when first enabled" : undefined}
+                        status={pluginManager.getState(pluginClass) === "loading" ? "Loading…" : undefined}
                         pinned={pinned.has(pluginClass.descriptor.name)}
                         onPin={(pin) =>
                             setPluginPinned(configManager, pluginClass.descriptor.name, pin)
@@ -176,7 +214,7 @@ export function PluginListPanel({
                     />
                 ))}
                 {pluginClasses.length === 0 && !showClientRow ? (
-                    <p className="rl-sidebar-panel-copy">No plugins match “{search}”.</p>
+                    <p className="rl-sidebar-panel-copy">{needle ? `No plugins match “${search}”.` : "Find plugins to install in the Plugin hub."}</p>
                 ) : null}
             </div>
         </div>

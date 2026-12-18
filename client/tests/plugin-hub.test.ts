@@ -41,9 +41,28 @@ async function main(): Promise<void> {
     bus.subscribe(PluginChanged, event => changed.push(event.getPlugin()));
     manager.loadCorePlugins([Listing]);
     assert.equal(downloads, 0, "discovery does not download code");
-    assert.match(renderToStaticMarkup(createElement(PluginListPanel, {
+    const panel = () => renderToStaticMarkup(createElement(PluginListPanel, {
         pluginManager: manager, configManager: config,
-    })), /On demand · downloads when first enabled/);
+    }));
+    assert.match(panel(), /Install Hub pilot/);
+    assert.doesNotMatch(panel(), /Enable Hub pilot/);
+    const install = manager.install(Listing);
+    fail(new Error("unavailable"));
+    await install;
+    assert.equal(manager.isInstalled(Listing), false);
+    assert.match(panel(), /Retry Hub pilot/);
+    const retryInstall = manager.install(Listing);
+    finish(Implementation);
+    await retryInstall;
+    assert.equal(manager.isInstalled(Listing), true);
+    assert.equal(manager.isEnabled(Listing), false);
+    assert.equal(constructed, 0, "install downloads without starting the plugin");
+    assert.match(panel(), /Enable Hub pilot/);
+    const reopened = new PluginManager(bus, config);
+    reopened.loadCorePlugins([Listing]);
+    assert.equal(reopened.isInstalled(Listing), true);
+    assert.equal(reopened.isEnabled(Listing), false);
+    const installedDownloads = downloads;
 
     const cancelled = manager.setPluginEnabled(Listing, true);
     assert.equal(manager.getState(Listing), "loading");
@@ -54,7 +73,7 @@ async function main(): Promise<void> {
     assert.equal(manager.getState(Listing), "disabled");
     const enabled = manager.setPluginEnabled(Listing, true);
     await enabled;
-    assert.equal(downloads, 1, "a completed download is reused");
+    assert.equal(downloads, installedDownloads, "a completed download is reused");
     const plugin = manager.getPlugin(Listing)! as Implementation;
     assert.ok(plugin instanceof Implementation);
     assert.equal(plugin.config, config, "downloaded code uses the existing injector");
@@ -67,7 +86,7 @@ async function main(): Promise<void> {
     assert.equal(ticks, 1, "disabled plugins receive no ticks");
     assert.equal(stops, 1);
     await manager.setPluginEnabled(Listing, true);
-    assert.equal(downloads, 1);
+    assert.equal(downloads, installedDownloads);
     assert.equal(constructed, 1, "re-enable keeps the same instance and settings");
     await manager.setPluginEnabled(Listing, false);
 
@@ -134,10 +153,13 @@ async function main(): Promise<void> {
     const follow = () => clientPlugins.handleCameraFollow({ camera, playerX: 3200, playerY: -1, playerZ: 3200 });
     assert.equal(follow(), true);
     assert.equal(camera.projectionType, ProjectionType.ORTHO);
-    await manager.setPluginEnabled(listing, false);
+    await manager.remove(listing);
+    assert.equal(manager.isInstalled(listing), false);
     assert.equal(follow(), false, "disabled camera yields to normal follow");
     assert.equal(camera.projectionType, ProjectionType.PERSPECTIVE);
     assert.equal(camera.getViewPitchOverride(), undefined);
+    await manager.install(listing);
+    assert.equal(manager.isEnabled(listing), false);
     await manager.setPluginEnabled(listing, true);
     assert.equal(follow(), true, "the attached camera works again without a second registration");
     await manager.setPluginEnabled(listing, false);

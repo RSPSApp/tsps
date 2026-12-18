@@ -72,6 +72,47 @@ export class PluginManager {
         }
     }
 
+    // An explicit off preference keeps an installed plugin in the list across sessions.
+    isInstalled(pluginClass: PluginClass): boolean {
+        return this.configManager.getConfiguration(ENABLED_GROUP, this.keyOf(pluginClass)) !== undefined;
+    }
+
+    private download(pluginClass: PluginClass): Promise<PluginClass> {
+        let download = this.downloads.get(pluginClass);
+        if (!download) {
+            download = pluginClass.load!().catch(error => {
+                this.downloads.delete(pluginClass);
+                throw error;
+            });
+            this.downloads.set(pluginClass, download);
+        }
+        return download;
+    }
+
+    async install(pluginClass: PluginClass): Promise<void> {
+        if (!pluginClass.load || this.isInstalled(pluginClass) || this.loading.has(pluginClass)) return;
+        this.loading.add(pluginClass);
+        this.failures.delete(pluginClass);
+        this.notify();
+        try {
+            await this.download(pluginClass);
+            this.configManager.setConfiguration(ENABLED_GROUP, this.keyOf(pluginClass), false);
+        } catch (error) {
+            this.failures.set(pluginClass, "Download failed. Try again or reload the client.");
+            console.error("Plugin download failed", error);
+        } finally {
+            this.loading.delete(pluginClass);
+            this.notify();
+        }
+    }
+
+    async remove(pluginClass: PluginClass): Promise<void> {
+        if (!pluginClass.load || !this.isInstalled(pluginClass)) return;
+        await this.setPluginEnabled(pluginClass, false);
+        this.configManager.unsetConfiguration(ENABLED_GROUP, this.keyOf(pluginClass));
+        this.notify();
+    }
+
     async setPluginEnabled(pluginOrClass: Plugin | PluginClass, enabled: boolean): Promise<void> {
         const pluginClass = this.toClass(pluginOrClass);
         if (!pluginClass) return;
@@ -100,7 +141,7 @@ export class PluginManager {
         const pluginClass = this.toClass(pluginOrClass);
         if (!pluginClass) return "disabled";
         if (this.failures.has(pluginClass)) return "failed";
-        if (this.loading.has(pluginClass) && this.isEnabled(pluginClass)) return "loading";
+        if (this.loading.has(pluginClass)) return "loading";
         return this.isEnabled(pluginClass) ? "enabled" : "disabled";
     }
 
@@ -155,15 +196,7 @@ export class PluginManager {
                 this.loading.add(pluginClass);
                 this.failures.delete(pluginClass);
                 this.notify();
-                let download = this.downloads.get(pluginClass);
-                if (!download) {
-                    download = pluginClass.load().catch(error => {
-                        this.downloads.delete(pluginClass);
-                        throw error;
-                    });
-                    this.downloads.set(pluginClass, download);
-                }
-                const implementation = await download;
+                const implementation = await this.download(pluginClass);
                 if (this.lifecycleVersions.get(pluginClass) !== version || !this.isEnabled(pluginClass)) return;
                 const previous = plugin;
                 plugin = this.injector.runWith(() => new implementation());
@@ -193,7 +226,6 @@ export class PluginManager {
         } finally {
             if (this.lifecycleVersions.get(pluginClass) === version) {
                 this.loading.delete(pluginClass);
-                this.downloads.delete(pluginClass);
             }
         }
         this.notify();

@@ -326,13 +326,17 @@ for (const greegree of [4029,4030]) test(`RFD hot-coal crack retains zombie ${gr
   const form=greegree===4029?'small-zombie-monkey':'large-zombie-monkey';
   assert.equal(f.p.getAttribute('greegrees:form'),form);
   await input(f,{type:'object_option',id:16061,x:2805,y:9199,clickType:1});
-  for(let n=0;n<10 && position(f)[0]!==3055;n++)turn();
-  assert.deepEqual(position(f),[3055,5484,0],'native crack entry reaches the actual RFD room');
+  for(let n=0;n<10 && position(f)[0]!==3068;n++)turn();
+  // RFD-KingAwowogei tick 4408: through the gap at the coals' east end.
+  assert.deepEqual(position(f),[3068,5485,0],'native crack entry reaches the actual RFD room');
   assert.equal(f.p.getEquipment().getItems()[core.Equipment.WEAPON_SLOT].getId(),greegree,'area exit must not wrench off the greegree');
   assert.equal(f.p.getAttribute('greegrees:form'),form);assert.equal(f.p.getArea()?.constructor.name,'GreegreeArea');
   f.p.setRunning(true);turn();assert.equal(f.p.isRunningReturn(),false,'zombie stays walk-only');
+  t.mock.method(Math,'random',()=>0);
+  // Ticks 4408-4441: the zombie walks across the coals to the long hot rock; the snake comes back four ticks after the use.
   await input(f,{type:'item_on_object',widgetId:149<<16,objectId:26175,x:3056,y:5484,itemId:I.RAW_STUFFED_SNAKE,slot:f.p.getInventory().getSlotForItemId(I.RAW_STUFFED_SNAKE)});
-  assert.equal(amount(f,I.RAW_STUFFED_SNAKE),0);assert.equal(amount(f,I.STUFFED_SNAKE),1);
+  for(let n=0;n<40 && amount(f,I.STUFFED_SNAKE)===0;n++)turn();
+  assert.equal(amount(f,I.RAW_STUFFED_SNAKE),0,'used on the rock from across the coals: '+position(f));assert.equal(amount(f,I.STUFFED_SNAKE),1);
   assert.equal(f.p.getAttribute('recipe-for-disaster:awowogei-stage'),40);
   const saved=PlayerSave.fromPlayer(f.p);PM.emitPlayerLogout({player:f.p,username:f.p.getUsername()});
   saved.applyToPlayer(f.p);f.p.onLogin();PM.emitPlayerLogin({player:f.p,username:f.p.getUsername(),isNewAccount:false});
@@ -365,4 +369,21 @@ test('answering No in a later talk keeps the handed-over remains',async t=>{
   for(let i=0;i<8&&!options(f).length;i++)await advance(f);assert.ok(options(f).includes('No'),JSON.stringify(options(f)));await choose(f,'No');await drain(f);
   assert.equal(amount(f,3179),0);
   await use(f,4023);await drain(f);assert.equal(amount(f,4024),1);
+});
+
+// RFD-KingAwowogei ticks 3978, 3982: on Crash Island (2907,2717), off Ape Atoll, wielding the Karamjan greegree (4031)
+// and the small ninja greegree (4024) is refused with this message; the greegree stays in the bag and no form is taken.
+for (const greegree of [4031,4024]) test(`off Ape Atoll, holding greegree ${greegree} gives the recorded "nothing happens" message`,async t=>{
+  const f=actor(t);
+  f.p.moveTo(new core.Location(2907,2717));settlePlacement(f.p);f.c.sendPlayerBootstrap();
+  add(f,greegree);
+  const messages=[],send=f.p.sendMessage.bind(f.p);
+  t.mock.method(f.p,'sendMessage',(text,...rest)=>{messages.push(text);return send(text,...rest);});
+  const slot=f.p.getInventory().getSlotForItemId(greegree),wear=core.CacheDefinitions.getItem(greegree).inventoryActions.indexOf('Hold');assert.ok(wear>=0);
+  await input(f,{type:'widget_action',widgetId:149<<16,groupId:149,childId:0,slot,itemId:greegree,buttonNum:[2,3,4,6,7][wear]});
+  assert.ok(messages.includes('You attempt to use the Monkey Greegree but nothing happens.'),JSON.stringify(messages));
+  assert.ok(!messages.some(text=>/wrenches/.test(text)),'not the old wrench message');
+  assert.equal(amount(f,greegree),1,'the greegree stays in the bag');
+  assert.equal(f.p.getEquipment().getItems()[core.Equipment.WEAPON_SLOT].getId(),-1);
+  assert.equal(f.p.getAttribute('greegrees:form')??null,null);
 });

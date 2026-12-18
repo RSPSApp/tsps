@@ -83,3 +83,20 @@ test("skillMethods: an NPC inside another player's private instance is not liste
   assert.ok(!before.includes("Vorkath"));
   assert.deepEqual(after, before);
 });
+
+test("skillMethods: a gated skill names its quest, as TSPS gates it (Herblore: Druidic Ritual)", async (t) => {
+  const bot = await scenario(t, { at: [3222, 3218, 0] });
+  const { result } = await bot.run(async (sdk) => ({ herb: sdk.read.skillMethods({ skill: "herblore" }), wc: sdk.read.skillMethods({ skill: "woodcutting" }) }), { maxTicks: 10 });
+  assert.ok(result.herb.length > 0);
+  assert.ok(result.herb.every((m) => m.quests?.[0] === "Druidic Ritual"), "every Herblore method needs Druidic Ritual first");
+  // A recipe's own quest too, as Mixing.chooseRecipe refuses it (herblore.json quest / questKey + questStage).
+  const questsOf = (name) => result.herb.find((m) => m.name === name)?.quests;
+  assert.deepEqual(questsOf("Sanfew serum(4)"), ["Druidic Ritual", "Zogre Flesh Eaters"]);
+  assert.deepEqual(questsOf("Extended super antifire(4)"), ["Druidic Ritual", "Dragon Slayer II"]);
+  assert.deepEqual(questsOf("Divine super attack potion(4)"), ["Druidic Ritual", "Song of the Elves"]);
+  assert.deepEqual(questsOf("Attack potion(3)"), ["Druidic Ritual"], "an ungated recipe has only the skill's quest");
+  assert.ok(result.wc.every((m) => m.quests === undefined), "an ungated skill has no quests field");
+  // The gate is TSPS's own: canUseHerblore checks druidic_ritual. If that changes, SKILL_QUESTS must change with it.
+  const src = require("node:fs").readFileSync(require("node:path").join(__dirname, "../plugins/skills/herblore/Common.Herblore.js"), "utf8");
+  assert.match(src, /function canUseHerblore\(player\) \{\s*if \(questDone\(player, "druidic_ritual"\)\)/);
+});

@@ -40,6 +40,10 @@ const child = (name) => Ids.component(`telenexus:${name}`) & 0xffff;
 const LEFT_CLICK_LAYER = child("click_layer"), LEFT_TEXT = child("click_text"), LEFT_CLICK_OPTIONS = child("radio_button_options");
 const DONE = child("telenexus_donebutton"), CONFIRM = child("telenexus_confirm");
 const NON_SLOTTED = child("non_slotted_list"), CONFIRM_DETAILS = child("confirm_details"), SLOTTED = child("slotted_list");
+// The slotted list's panel. With no row under the cursor (an empty list, or below the last row) a
+// drop lands here with no slot (65535): seen from a live client dragging onto an empty gilded nexus.
+const SLOTTED_PANEL = child("list2");
+const NO_SLOT = 65535;
 const COST_INV = 619;
 const SCRY = Ids.varbit("poh_nexus_tele_scry_mode");
 const NEXUS_ID = Ids.varbit("poh_nexus_id"), LEFT = Ids.varbit("poh_nexus_left_click"), LEFT_TEMP = Ids.varbit("poh_nexus_left_click_temp");
@@ -350,11 +354,14 @@ function drag(request) {
   } else if (from === SLOTTED && to === NON_SLOTTED) {
     const id = session.slots.splice(packet.sourceSlot - 1, 1)[0];
     if (session.left === id || destinations().get(id)?.alternate === session.left) session.left = 0;
-  } else if (from === NON_SLOTTED && to === SLOTTED) {
+  } else if (from === NON_SLOTTED && (to === SLOTTED || to === SLOTTED_PANEL)) {
     const id = CacheDefinitions.getEnumValues(1375).get(packet.sourceSlot);
     if (!id || session.slots.includes(id)) return;
     if (session.slots.length >= session.tier.slots) return player.sendMessage(`This nexus can only hold ${session.tier.slots} destinations.`);
-    session.slots.splice(Math.min(Math.max(packet.targetSlot - 1, 0), session.slots.length), 0, id);
+    // A drop on a row goes in at that row; one on the panel, with no row, goes after the last.
+    const onRow = to === SLOTTED && packet.targetSlot !== NO_SLOT;
+    const at = onRow ? Math.min(Math.max(packet.targetSlot - 1, 0), session.slots.length) : session.slots.length;
+    session.slots.splice(at, 0, id);
   }
   sendConfig(player, session);
 }

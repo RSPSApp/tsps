@@ -6,6 +6,18 @@ In game, `::home` teleports to the world's configured spawn using the usual tele
 `::staff` shows online staff and their ranks in a scroll. Press `Ctrl+;` to open `::teleports`
 or `Ctrl+/` to open `::commands` while playing; page text fields keep their normal keyboard behavior.
 
+## Set up HDPS
+
+This branch includes [t-Ghost-t’s HDPS](https://github.com/RSPSApp/tsps/pull/7266). You can open it directly from **Configuration** without installing anything from the Plugin Hub.
+
+1. [Download **HDPS Cache.zip** from Google Drive](https://drive.google.com/file/d/1RPs-_QZXWq9lBfipfDpfolY-iBQmdBEn/view). Click **Download** and keep the ZIP intact.
+2. Run the client from the `hdps` branch. For a local setup, follow [Quick start](#quick-start) below. The automatic game cache download is separate from the HDPS ZIP.
+3. In the client sidebar, open **Configuration** and click the gear next to **HDPS**.
+4. Click **Import cache**, select `HDPS Cache.zip` and keep the tab open until verification finishes.
+5. When you see **Reload the client to apply**, refresh the page. The HDPS settings should now be unlocked.
+
+The cache is saved in this browser profile for this site. If you switch browsers or clear site data, import the ZIP again. See the [HDPS guide](client/game/plugins/hdps/README.md) for graphics options and cache removal.
+
 ## Packages
 
 Content inventory, delivery evidence and agent update instructions:

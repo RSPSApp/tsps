@@ -18,9 +18,9 @@ camera scenes. Animation smoothing works with either model set. HDPS can set a
 
 ## Install the cache
 
-Open **HDPS** in client plugin settings and choose **Import cache**. If your
-deployment provides a compatible ZIP, **Download cache** opens its download
-page. You can import a compatible ZIP from disk either way.
+[Download **HDPS Cache.zip** from Google Drive](https://drive.google.com/file/d/1RPs-_QZXWq9lBfipfDpfolY-iBQmdBEn/view) and leave it zipped.
+In the `hdps` client, open **Configuration**, click the gear next to **HDPS**, then choose **Import cache** and select the ZIP.
+For local setup, see [Set up HDPS](../../../../README.md#set-up-hdps).
 
 Import verifies the manifest's pinned SHA-256 and every 4 MiB chunk before
 activating the cache. Canceling before activation or encountering an import error

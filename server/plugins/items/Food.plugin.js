@@ -310,10 +310,12 @@ function mayEat(player, itemId, food) {
   }
   if (food.area) {
     // The area's owner may give its own refusal (a seasonal food that has gone off).
-    const request = { player, area: food.area, inside: false, message: "You cannot eat these supplies here." };
+    const request = { player, area: food.area, itemId, inside: false, message: "You cannot eat these supplies here." };
     pluginApi.emitCustomEvent("food:area", request);
     if (!request.inside) {
       player.sendMessage(request.message);
+      // "food:refused" { player, itemId, area }: the area said no, for a food that spoils out of it.
+      pluginApi.emitCustomEvent("food:refused", { player, itemId, area: food.area });
       return false;
     }
   }
@@ -333,7 +335,7 @@ function mayEat(player, itemId, food) {
 function startTimers(player, food, bite) {
   const timers = player.getTimers();
   timers.extendOrRegister(core.TimerKey.FOOD, eatDelay(food, bite));
-  player.getCombat().delayAttack((food.combo ? COMBO_ATTACK_DELAY : ATTACK_DELAY) - (core.PrayerHandler.metabolising(player) ? 1 : 0));
+  player.getCombat().delayAttack((food.combo ? COMBO_ATTACK_DELAY : food.attackDelay ?? ATTACK_DELAY) - (core.PrayerHandler.metabolising(player) ? 1 : 0));
   if (food.combo) {
     timers.registers(core.TimerKey.KARAMBWAN, COMBO_DELAY);
     timers.registers(core.TimerKey.POTION, COMBO_DELAY);

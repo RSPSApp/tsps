@@ -3789,7 +3789,8 @@ module.exports = function registerTheBloodMoonRises(api) {
     const inFinalEncounter = currentStage === STAGE.FINAL && drakanArea != null && player.getArea?.() === drakanArea;
     const inFinalStaging = currentStage === STAGE.FINAL && player.getAttribute(FINAL_PORTAL_USED_ATTRIBUTE) === true &&
       z === 0 && x >= 2500 && x <= 2516 && y >= 7378 && y <= 7390;
-    request.inside = Boolean(inCastle || inBloodHunt || inFinalStaging || inFinalEncounter);
+    // Other plugins may already have said the player is inside (the Maggot King's lair): never take that back.
+    request.inside = request.inside === true || Boolean(inCastle || inBloodHunt || inFinalStaging || inFinalEncounter);
   }
   function isAtSinsMedallionHideout(event) {
     const location = event?.location ?? event?.npc?.getLocation?.();

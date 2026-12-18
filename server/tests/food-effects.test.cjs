@@ -38,7 +38,6 @@ const NOT_FOOD = {
   "Event sweets, not on the Wiki's food tables": [
     "Blue sweets", "Deep blue sweets", "Green sweets", "Pink sweets", "Red sweets", "White sweets",
   ],
-  "Only eaten in one area (Vampyrium)": ["Stymphike tartare"],
   "Unobtainable: only in the game files (Wiki)": [
     "Equa toad's legs", "Odd batta", "Odd crunchies", "Odd gnomebowl", "Seasoned legs", "Spicy toad's legs",
     "Spicy worm", "Tangled toads' legs", "Unfinished batta", "Unfinished bowl", "Unfinished crunchy",

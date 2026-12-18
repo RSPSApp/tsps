@@ -123,7 +123,14 @@ export abstract class GameRenderer<T extends MapSquare = MapSquare> extends Rend
             const data = await this.osrsClient.workerPool.queueMinimap(source, level);
             const blob = data?.minimapBlobs[level];
             if (blob && this.minimapSources.get(mapId) === source) {
-                this.osrsClient.setMinimapImageUrl(mapX, mapY, URL.createObjectURL(blob), level);
+                this.osrsClient.setMinimapImageUrl(
+                    mapX,
+                    mapY,
+                    URL.createObjectURL(blob),
+                    level,
+                    blob.size,
+                    data?.minimapDecodedBytes?.[level],
+                );
             }
         } catch (error) {
             console.warn(`[minimap] floor ${level} load failed for ${mapX},${mapY}`, error);

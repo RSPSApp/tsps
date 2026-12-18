@@ -146,7 +146,14 @@ export class WebGPUUi {
             if (blob) {
                 const url = URL.createObjectURL(blob);
                 if (typeof osrsClient.setMinimapImageUrl === "function") {
-                    osrsClient.setMinimapImageUrl(mapX, mapY, url, level);
+                    osrsClient.setMinimapImageUrl(
+                        mapX,
+                        mapY,
+                        url,
+                        level,
+                        blob.size,
+                        mapData.minimapDecodedBytes?.[level],
+                    );
                 } else {
                     osrsClient.minimapImageUrls.set(getMapPlaneId(mapX, mapY, level), url);
                 }

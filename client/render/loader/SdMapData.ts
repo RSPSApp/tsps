@@ -112,6 +112,7 @@ export type SdMapData = {
     collisionDatas: CollisionData[];
 
     minimapBlobs?: Blob[];
+    minimapDecodedBytes?: number[];
     minimapIcons: MinimapIcon[][];
     worldMapIcons: MinimapIcon[][];
 

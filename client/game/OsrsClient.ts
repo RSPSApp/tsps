@@ -55,6 +55,7 @@ import {
     SIDE_JOURNAL_GROUP_ID,
 } from "../common/ui/sideJournal";
 import {
+    isHandheldDevice,
     isIos,
     isMobileChatKeyboardFocused,
     isMobileMode,
@@ -1178,6 +1179,8 @@ export class OsrsClient {
     static readonly MAX_MINIMAP_URLS = 128;
     static readonly MAX_MINIMAP_URLS_MOBILE = 64;
     minimapImageUrls: Map<number, string> = new Map();
+    private minimapImageBytes: Map<number, number> = new Map();
+    private minimapImageDecodedBytes: Map<number, number> = new Map();
     private minimapImageAccess: Map<number, number> = new Map();
     private firstMapLogged = false;
     private readonly loadedMapMilestones = new Set<number>();
@@ -7350,7 +7353,14 @@ export class OsrsClient {
         return url;
     }
 
-    setMinimapImageUrl(mapX: number, mapY: number, url: string | undefined, level: number = 0): void {
+    setMinimapImageUrl(
+        mapX: number,
+        mapY: number,
+        url: string | undefined,
+        level: number = 0,
+        encodedBytes?: number,
+        decodedBytes?: number,
+    ): void {
         const mapId = this.getMinimapImageKey(mapX, mapY, level);
         const old = this.minimapImageUrls.get(mapId);
         if (old) {
@@ -7358,9 +7368,17 @@ export class OsrsClient {
             this.minimapImageUrls.delete(mapId);
             this.minimapImageAccess.delete(mapId);
         }
+        this.minimapImageBytes.delete(mapId);
+        this.minimapImageDecodedBytes.delete(mapId);
         if (!url) return;
         this.minimapImageUrls.set(mapId, url);
         this.minimapImageAccess.set(mapId, performance.now());
+        if (encodedBytes !== undefined && Number.isFinite(encodedBytes) && encodedBytes > 0) {
+            this.minimapImageBytes.set(mapId, encodedBytes);
+        }
+        if (decodedBytes !== undefined && Number.isFinite(decodedBytes) && decodedBytes > 0) {
+            this.minimapImageDecodedBytes.set(mapId, decodedBytes);
+        }
         this.pruneMinimapImageUrls();
     }
 
@@ -7371,6 +7389,8 @@ export class OsrsClient {
         }
         this.minimapImageUrls.clear();
         this.minimapImageAccess.clear();
+        this.minimapImageBytes.clear();
+        this.minimapImageDecodedBytes.clear();
     }
 
     private releaseMinimapImageUrl(url: string): void {
@@ -7394,9 +7414,13 @@ export class OsrsClient {
         }
         const mapTiles = this.worldMap?.worldMapImageTiles?.size ?? 0;
         const mapBytes = this.worldMap?.worldMapImageBytes ?? 0;
+        let minimapBytes = 0;
+        for (const bytes of this.minimapImageBytes.values()) minimapBytes += bytes;
+        let minimapDecodedBytes = 0;
+        for (const bytes of this.minimapImageDecodedBytes.values()) minimapDecodedBytes += bytes;
         const ui = this.renderer?.getUiDiagnosticResourceSnapshot?.() ?? {};
         let imgCount = this.minimapImageUrls.size + mapTiles;
-        let imgDecBytes = mapBytes;
+        let imgDecBytes = mapBytes + minimapDecodedBytes;
         try {
             const stats = (this.renderer?.canvas as any)?.__textureCache?.getCacheStats?.();
             if (stats) {
@@ -7413,7 +7437,7 @@ export class OsrsClient {
             cacheFileBytes,
             cacheBytes: cacheSparseAllocatedBytes + cacheFileBytes,
             imgCount,
-            imgBytes: mapBytes,
+            imgBytes: mapBytes + minimapBytes,
             imgDecBytes,
             uiLayers: ui.uiLayers,
             uiBytes: ui.uiBytes,
@@ -7451,6 +7475,8 @@ export class OsrsClient {
             }
             this.minimapImageUrls.delete(id);
             this.minimapImageAccess.delete(id);
+            this.minimapImageBytes.delete(id);
+            this.minimapImageDecodedBytes.delete(id);
         }
     }
 
@@ -7486,6 +7512,34 @@ export class OsrsClient {
             const store = this.cacheSystem.getStore();
             if (store instanceof SparseMemoryStore) {
                 const js5 = new Js5RangeClient(cache.sparse.dat2Url, store);
+                if (isHandheldDevice) {
+                    js5.onBatch((batch) => {
+                        const notable =
+                            batch.bytes >= 512 * 1024 ||
+                            batch.elapsedMs >= 250 ||
+                            batch.active >= 2 ||
+                            batch.pending >= 4;
+                        const message =
+                            `JS5 batch ${Math.max(1, Math.round(batch.bytes / 1024))}KB in ${batch.elapsedMs}ms` +
+                            ` (${batch.groups} groups, active ${batch.active}, pending ${batch.pending})`;
+                        diagMark(
+                            notable ? "js5-peak" : "js5-batch",
+                            message,
+                            {
+                                bytes: batch.bytes,
+                                mb: Math.round((batch.bytes / 1_048_576) * 100) / 100,
+                                groups: batch.groups,
+                                elapsedMs: batch.elapsedMs,
+                                active: batch.active,
+                                pending: batch.pending,
+                                downloadedMB: Math.round((batch.downloadedBytes / 1_048_576) * 100) / 100,
+                                fetchedGroups: batch.fetchedGroups,
+                            },
+                            "info",
+                        );
+                        if (notable) diagFlush();
+                    });
+                }
                 // Static widgets may have painted before their models/sprites arrived. Their
                 // offscreen layer otherwise stays cached with those assets missing.
                 js5.onFetched(() => this.widgetManager?.invalidateAll());

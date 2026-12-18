@@ -58,7 +58,8 @@ while backgrounded” note instead of the red “Crash data retained” banner.
   render JS time, counts over 25 ms and 50 ms, JS heap (where exposed), geometry GPU bytes, loaded/
   total texture layers, canvas and scene backing bytes, cache MB with `cacheSparseMB`/`cacheFilesMB`
   split, JS5 in-flight/queued/fetched activity and prefetch state, minimap/world-map image count and
-  bytes plus decoded-image byte estimates (`imgDecBytes`), visible/loaded maps, triangles, draw
+  bytes (minimap PNG blob sizes + world-map tile bytes) plus decoded-image byte estimates
+  (`imgDecBytes`, including minimap floor raster dimensions), visible/loaded maps, triangles, draw
   batches, canvas and scene size, and whether the tab was hidden. Byte-level subsystem estimates
   are also reported: `gpuTexBytes` (GPU textures), `gpuFbBytes` (renderbuffers/framebuffer
   attachments), `gpuBufBytes` (non-geometry GPU buffers), `uiLayers`/`uiBytes` (widget/UI textures
@@ -77,8 +78,10 @@ while backgrounded” note instead of the red “Crash data retained” banner.
   totals: `geo-alloc`/`geo-free` (map square geometry), `tex-upload`/`tex-resize` (main world
   texture array/GPU atlas), `fb-resize` (framebuffer or canvas/scene target changes), `image-burst`
   (decoded/minimap/world-map images), `cache-growth` (sparse allocated vs cache-file growth plus JS5
-  activity), `ui-layer-alloc`, `audio-decode`, `wasm-grow` and `console-suppressed`. Large deltas
-  record immediately; small ones coalesce into the next heartbeat. Console spam cannot evict crumbs.
+  activity), `ui-layer-alloc`, `audio-decode`, `wasm-grow`, handheld `js5-peak` downloads (large, slow,
+  concurrent or queued batches) and `console-suppressed`. Routine `js5-batch` events stay in the
+  event ring only. Large deltas record immediately; small ones coalesce into the next heartbeat.
+  Console spam cannot evict crumbs.
 - **Environment snapshot**: user agent/platform, standalone/PWA, touch points, DPR, screen and
   viewport (including visual viewport), cores/device memory, JS heap limit when exposed, cache
   revision, renderer, GPU/WebGL vendor+renderer/context attributes/limits/extensions or WebGPU

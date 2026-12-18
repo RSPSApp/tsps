@@ -212,7 +212,14 @@ export function registerMinimapData(host: WebGLOsrsRendererHost, mapData: SdMapD
             if (blob) {
                 const url = URL.createObjectURL(blob);
                 if (typeof host.osrsClient.setMinimapImageUrl === "function") {
-                    host.osrsClient.setMinimapImageUrl(mapX, mapY, url, level);
+                    host.osrsClient.setMinimapImageUrl(
+                        mapX,
+                        mapY,
+                        url,
+                        level,
+                        blob.size,
+                        mapData.minimapDecodedBytes?.[level],
+                    );
                 } else {
                     const key = getMapPlaneId(mapX, mapY, level);
                     host.osrsClient.minimapImageUrls.set(key, url);

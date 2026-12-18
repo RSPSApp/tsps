@@ -55,6 +55,7 @@ const CRUMB_KINDS = new Set([
     "frame-stall",
     "long-task",
     "recovery",
+    "js5-peak",
     "geo-alloc",
     "geo-free",
     "tex-upload",

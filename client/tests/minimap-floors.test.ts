@@ -6,6 +6,7 @@ import { SdMapDataLoader } from "../render/loader/SdMapDataLoader";
 import { snapshotMapInput, type SdMapLoaderInput } from "../render/loader/SdMapLoaderInput";
 import { SceneBuffer } from "../render/buffer/SceneBuffer";
 import { Scene } from "../rs/scene/Scene";
+import { minimapDecodedByteLength } from "../game/worker/MinimapData";
 import { LocLoadType } from "../rs/scene/SceneBuilder";
 import { SceneBuilder } from "../rs/scene/SceneBuilder";
 import { CacheSystem } from "../rs/cache/CacheSystem";
@@ -56,6 +57,11 @@ test("foreground maps rasterize only the requested floor; a later floor skips ge
     assert.equal(built.data?.minimapBlobs?.length, 4);
     assert.equal(built.data?.minimapBlobs?.[0], undefined);
     assert.ok(built.data?.minimapBlobs?.[2] instanceof Blob);
+    assert.equal(
+        built.data?.minimapDecodedBytes?.[2],
+        minimapDecodedByteLength(76, 76, 6),
+        "decoded minimap bytes estimate is recorded for the rasterized floor",
+    );
 
     levels.length = 0;
     t.mock.method(SceneBuffer.prototype, "addTerrainSteps", () => assert.fail("a minimap floor never repacks terrain"));
@@ -63,7 +69,7 @@ test("foreground maps rasterize only the requested floor; a later floor skips ge
     const floor = await loader.load(state, { ...input, minimapOnly: true, minimapLevel: 1 });
     assert.deepEqual(levels, [1]);
     assert.equal(types.at(-1), LocLoadType.NO_MODELS);
-    assert.deepEqual(Object.keys(floor.data!).sort(), ["mapX", "mapY", "minimapBlobs"]);
+    assert.deepEqual(Object.keys(floor.data!).sort(), ["mapX", "mapY", "minimapBlobs", "minimapDecodedBytes"]);
     assert.ok(floor.data?.minimapBlobs[1] instanceof Blob);
 });
 
@@ -196,4 +202,66 @@ test("both backends accept another plane's cached square before requesting a mis
         assert.ok(urls.has(0), `${backend}: the ground floor arrives through the on-demand path`);
         for (const url of urls.values()) URL.revokeObjectURL(url);
     }
+});
+
+test("minimap encoded and decoded bytes reach the resource snapshot per floor and are removed", async (t) => {
+    (globalThis as any).self = globalThis;
+    require.extensions[".glsl"] = (module, file) => { module.exports = fs.readFileSync(file, "utf8"); };
+    for (const ext of [".png", ".jpg", ".webp"]) require.extensions[ext] = (module, file) => { module.exports = file; };
+    require.extensions[".css"] ??= (module) => { module.exports = {}; };
+    t.mock.method(URL, "revokeObjectURL", () => {});
+    const { OsrsClient } = await import("../game/OsrsClient");
+    const client: any = Object.assign(Object.create(OsrsClient.prototype), {
+        minimapImageUrls: new Map(),
+        minimapImageAccess: new Map(),
+        minimapImageBytes: new Map(),
+        minimapImageDecodedBytes: new Map(),
+        renderer: undefined,
+        loadedCache: undefined,
+        worldMap: undefined,
+        soundEffectSystem: undefined,
+        musicSystem: undefined,
+        js5: undefined,
+    });
+    const snapshot = () => OsrsClient.prototype.getDiagnosticResourceSnapshot.call(client) as any;
+    assert.deepEqual(
+        [snapshot().imgCount, snapshot().imgBytes, snapshot().imgDecBytes],
+        [0, 0, 0],
+        "empty minimap cache contributes no image bytes",
+    );
+
+    client.setMinimapImageUrl(50, 50, "blob:floor0", 0, 1_000, 4_000);
+    let snap = snapshot();
+    assert.equal(snap.imgCount, 1);
+    assert.equal(snap.imgBytes, 1_000);
+    assert.equal(snap.imgDecBytes, 4_000);
+
+    client.setMinimapImageUrl(50, 50, "blob:floor0-replaced", 0, 2_000, 8_000);
+    snap = snapshot();
+    assert.equal(snap.imgCount, 1);
+    assert.equal(snap.imgBytes, 2_000, "replacement removes old encoded bytes");
+    assert.equal(snap.imgDecBytes, 8_000, "replacement removes old decoded bytes");
+
+    client.setMinimapImageUrl(50, 50, "blob:floor1", 1, 3_000, 12_000);
+    snap = snapshot();
+    assert.equal(snap.imgCount, 2);
+    assert.equal(snap.imgBytes, 5_000, "multiple floors sum encoded bytes");
+    assert.equal(snap.imgDecBytes, 20_000, "multiple floors sum decoded bytes");
+
+    // Pruning drops the evicted floor's byte accounting too.
+    client.getMinimapImageUrlLimit = () => 1;
+    client.setMinimapImageUrl(51, 51, "blob:floor-pruned", 0, 400, 1_600);
+    snap = snapshot();
+    assert.equal(client.minimapImageUrls.size, 1);
+    assert.equal(client.minimapImageBytes.size, 1);
+    assert.equal(client.minimapImageDecodedBytes.size, 1);
+    assert.equal(snap.imgCount, 1);
+    assert.equal(snap.imgBytes, 400);
+    assert.equal(snap.imgDecBytes, 1_600);
+
+    client.clearMinimapImageUrls();
+    snap = snapshot();
+    assert.equal(client.minimapImageBytes.size, 0);
+    assert.equal(client.minimapImageDecodedBytes.size, 0);
+    assert.deepEqual([snap.imgCount, snap.imgBytes, snap.imgDecBytes], [0, 0, 0]);
 });

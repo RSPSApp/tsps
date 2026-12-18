@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { Js5RangeClient } from "../rs/cache/js5/Js5RangeClient";
+import { Js5RangeClient, type RangeBatchReport } from "../rs/cache/js5/Js5RangeClient";
 import { SparseDat2 } from "../rs/cache/store/SparseDat2";
 import { SparseMemoryStore } from "../rs/cache/store/SparseMemoryStore";
 import { PresenceBitset } from "../rs/cache/js5/PresenceBitset";
@@ -26,8 +26,16 @@ async function main() {
     };
     try {
         const client = new Js5RangeClient("https://example.test/cache", store);
+        const batchReports: RangeBatchReport[] = [];
+        client.onBatch((report) => batchReports.push(report));
         await Promise.all([client.requestGroup(0, 0), client.requestGroup(0, 1)]);
         assert.equal(requests, 1, "groups in one fetch block share a single HTTP request");
+        assert.equal(batchReports.length, 1, "one completed batch is reported");
+        assert.equal(batchReports[0].bytes, 512 * 520);
+        assert.equal(batchReports[0].groups, 1);
+        assert.equal(batchReports[0].pending, 1);
+        assert.equal(batchReports[0].downloadedBytes, 512 * 520);
+        assert.ok(batchReports[0].elapsedMs >= 0);
         assert.deepEqual(client.getProgress(), { pending: 0, active: 0, downloadedBytes: 512 * 520 });
         await client.requestGroup(0, 1);
         assert.equal(requests, 1, "the warmed block prevents a later request");

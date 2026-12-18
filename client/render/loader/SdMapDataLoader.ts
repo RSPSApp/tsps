@@ -34,7 +34,11 @@ import { hdWindFlags } from "../../game/plugins/hd/HdWindProfiles";
 import { createHdLocFaceProfileResolver, hdAuthoredFaceProfileIndex, hdAuthoredMaterialProfile, hdLocVisibilityFlags } from "../../game/plugins/hd/HdFaceOverrides";
 import { hdVoidDenseLoc } from "../../game/plugins/hd/HdVoidMaterial";
 import { hdTzHaarProfileIndex } from "../../game/plugins/hd/HdTzHaarReskin";
-import { loadMinimapBlob, type MinimapData } from "../../game/worker/MinimapData";
+import {
+    loadMinimapBlob,
+    minimapDecodedByteLength,
+    type MinimapData,
+} from "../../game/worker/MinimapData";
 import { RenderDataLoader, RenderDataResult } from "../../game/worker/RenderDataLoader";
 import { WorkerState } from "../../game/worker/RenderDataWorker";
 import { AnimationDrawRange, AnimationFrames } from "../AnimationFrames";
@@ -1998,11 +2002,28 @@ export class SdMapDataLoader implements RenderDataLoader<SdMapLoaderInput, SdMap
                 throw new Error("Invalid minimap floor");
             }
             const minimapBlobs: Blob[] = new Array(Scene.MAX_LEVELS);
-            minimapBlobs[level] = typeof OffscreenCanvas !== "undefined"
-                ? await loadMinimapBlob(state.minimapImageRenderer, scene, level, usedBorderSize)
-                : transparentPng1x1();
+            const minimapDecodedBytes: number[] = new Array(Scene.MAX_LEVELS);
+            if (typeof OffscreenCanvas !== "undefined") {
+                minimapBlobs[level] = await loadMinimapBlob(
+                    state.minimapImageRenderer,
+                    scene,
+                    level,
+                    usedBorderSize,
+                );
+                minimapDecodedBytes[level] = minimapDecodedByteLength(
+                    scene.sizeX,
+                    scene.sizeY,
+                    usedBorderSize,
+                );
+            } else {
+                minimapBlobs[level] = transparentPng1x1();
+                minimapDecodedBytes[level] = 4;
+            }
             if (mapProfileEnabled) console.timeEnd(`load map ${mapX},${mapY}`);
-            return { data: { mapX, mapY, minimapBlobs }, transferables: [] };
+            return {
+                data: { mapX, mapY, minimapBlobs, minimapDecodedBytes },
+                transferables: [],
+            };
         }
 
         this.init();
@@ -2476,10 +2497,16 @@ export class SdMapDataLoader implements RenderDataLoader<SdMapLoaderInput, SdMap
         const npcIndices = npcSceneBuf.indices.slice();
 
         const minimapBlobs: Blob[] = shouldLoadPartial ? [] : new Array(Scene.MAX_LEVELS);
+        const minimapDecodedBytes: number[] = shouldLoadPartial ? [] : new Array(Scene.MAX_LEVELS);
         if (!shouldLoadPartial && !farOnly) {
             const levels = minimapLevel === undefined || isInstance || overrideRenderPos
                 ? [0, 1, 2, 3] : [Math.max(0, Math.min(Scene.MAX_LEVELS - 1, minimapLevel | 0))];
             if (typeof OffscreenCanvas !== "undefined") {
+                const decodedBytes = minimapDecodedByteLength(
+                    scene.sizeX,
+                    scene.sizeY,
+                    usedBorderSize,
+                );
                 for (const level of levels) {
                     minimapBlobs[level] = await loadMinimapBlob(
                         state.minimapImageRenderer,
@@ -2487,11 +2514,13 @@ export class SdMapDataLoader implements RenderDataLoader<SdMapLoaderInput, SdMap
                         level,
                         usedBorderSize,
                     );
+                    minimapDecodedBytes[level] = decodedBytes;
                 }
             } else {
                 const transparent = transparentPng1x1();
                 for (const level of levels) {
                     minimapBlobs[level] = transparent;
+                    minimapDecodedBytes[level] = 4;
                 }
             }
         }
@@ -2718,6 +2747,7 @@ export class SdMapDataLoader implements RenderDataLoader<SdMapLoaderInput, SdMap
                 collisionDatas: scene.collisionMaps,
 
                 minimapBlobs,
+                minimapDecodedBytes,
                 minimapIcons,
                 worldMapIcons,
 

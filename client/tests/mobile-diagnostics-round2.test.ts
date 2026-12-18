@@ -228,3 +228,27 @@ test("visibility-only hidden session with a long silent gap is still background-
     assert.equal(eviction?.recovery?.hiddenAtLastHeartbeat, true);
     assert.ok((eviction?.recovery?.hiddenMs ?? 0) >= 30_000);
 });
+
+test("js5-peak enters crumbs while routine js5-batch stays in the event ring only", () => {
+    const storage = new MemoryStorage();
+    const clock = { now: 9_000_000, perf: 0 };
+    const store = makeStore(storage, clock, { randomId: makeIds() });
+    store.mark(
+        "js5-peak",
+        "JS5 batch 640KB in 260ms (2 groups, active 2, pending 5)",
+        { bytes: 640 * 1024, groups: 2, elapsedMs: 260, active: 2, pending: 5 },
+        "info",
+    );
+    store.mark(
+        "js5-batch",
+        "JS5 batch 16KB in 12ms (1 groups, active 1, pending 0)",
+        { bytes: 16 * 1024, groups: 1, elapsedMs: 12, active: 1, pending: 0 },
+        "info",
+    );
+    const events = store.getSession().events;
+    assert.ok(events.some((event) => event.k === "js5-peak"));
+    assert.ok(events.some((event) => event.k === "js5-batch"));
+    const crumbs = store.getSession().crumbs ?? [];
+    assert.ok(crumbs.some((crumb) => crumb.k === "js5-peak"));
+    assert.equal(crumbs.some((crumb) => crumb.k === "js5-batch"), false);
+});

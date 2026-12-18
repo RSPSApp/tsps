@@ -4,7 +4,23 @@ import { MinimapImageRenderer } from "../../rs/map/MinimapImageRenderer";
 import { Scene } from "../../rs/scene/Scene";
 import { crc32 } from "../../rs/util/Crc32";
 
-export type MinimapData = { mapX: number; mapY: number; minimapBlobs: Blob[] };
+export type MinimapData = {
+    mapX: number;
+    mapY: number;
+    minimapBlobs: Blob[];
+    minimapDecodedBytes?: number[];
+};
+
+/** Decoded RGBA byte estimate for one floor of the minimap PNG. */
+export function minimapDecodedByteLength(
+    sceneSizeX: number,
+    sceneSizeY: number,
+    borderSize: number,
+): number {
+    const width = Math.max(0, (sceneSizeX - borderSize * 2) * 4);
+    const height = Math.max(0, (sceneSizeY - borderSize * 2) * 4);
+    return width * height * 4;
+}
 
 function pngChunk(type: string, bytes: Uint8Array) {
     const chunk = new Uint8Array(bytes.length + 12);

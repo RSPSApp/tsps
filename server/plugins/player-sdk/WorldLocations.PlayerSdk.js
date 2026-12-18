@@ -20,14 +20,18 @@ function lower(name) {
 }
 
 /** The loc's name and click options, or null for an object nobody interacts with or names. */
-function clickable(id, cache) {
+function describe(id, cache) {
   if (cache.has(id)) return cache.get(id);
   const definition = CacheDefinitions.getObject(id);
   const options = (definition?.getInteractions?.() ?? definition?.actions ?? []).filter(Boolean);
   const name = definition?.name ? String(definition.name).replace(/<[^>]*>/g, "").trim() : "";
-  const found = name && name !== "null" && options.length ? { name: String(name), options } : null;
+  const found = name && name !== "null" ? { name: String(name), options } : null;
   cache.set(id, found);
   return found;
+}
+function clickable(id, cache) {
+  const found = describe(id, cache);
+  return found && found.options.length ? found : null;
 }
 
 /** Every placed loc in every region's map template, as `visit(id, x, y, z)` (z corrected for bridges). */
@@ -59,6 +63,7 @@ function build(api, markerIds) {
   const cells = new Map();
   const markers = new Map();
   const cache = new Map();
+  const optionless = new Map(); // lower name -> Set(ids) of named locs with no option
   const source = { RegionManager, readTemplateRegion };
   eachLoc(source, (id, x, y, z) => {
     if (wanted.has(id)) {
@@ -68,7 +73,16 @@ function build(api, markerIds) {
       return;
     }
     const info = clickable(id, cache);
-    if (!info) return;
+    if (!info) {
+      // A named loc with no option: only its name and id are kept (not its placements), so a query for a name no loc has answers at once.
+      const named = describe(id, cache);
+      if (named) {
+        const key = lower(named.name);
+        if (!optionless.has(key)) optionless.set(key, new Set());
+        optionless.get(key).add(id);
+      }
+      return;
+    }
     const key = lower(info.name);
     const sites = byName.get(key) ?? [];
     sites.push({ id, x, y, z });
@@ -78,7 +92,7 @@ function build(api, markerIds) {
     inCell.push({ name: info.name, x, y, z });
     cells.set(cell, inCell);
   });
-  built = { source, unclickable: new Map(), byName, cells, markers, names: new Map([...byName].map(([key, sites]) => [key, CacheDefinitions.getObject(sites[0].id)?.name ?? key])) };
+  built = { source, optionless, unclickable: new Map(), byName, cells, markers, names: new Map([...byName].map(([key, sites]) => [key, CacheDefinitions.getObject(sites[0].id)?.name ?? key])) };
   api?.log?.("world_locations_built", { names: byName.size, markers: markers.size, durationMs: Date.now() - started });
   return built;
 }
@@ -119,22 +133,19 @@ function within(sites, query) {
 const LOC_QUESTS = Object.freeze({ 2031: ["Doric's Quest"], 10641: ["Doric's Quest"] });
 
 // A loc a player uses an item on but has no option to click (the Cauldron of Thunder: Druidic Ritual's meats are used on it) is not
-// in the clickable index. Asked for by its exact name, it is found by one scan of the map (about as long as the build) and kept, and
-// so is a name with no such loc, so a name is scanned at most once. A RegExp query reads the clickable index only.
+// in the clickable index, which keeps placements only for locs with an option. The build records the names and ids of optionless
+// locs (not their placements), so a name no loc has answers [] at once, and a real one is found by one walk of the map that checks
+// only its ids; the placements are then kept (at most UNCLICKABLE_NAMES_KEPT names). A RegExp query reads the clickable index only.
 const UNCLICKABLE_NAMES_KEPT = 200;
 function unclickableSites(key) {
+  const ids = built.optionless.get(key);
+  if (!ids) return [];
   if (built.unclickable.has(key)) return built.unclickable.get(key);
-  const named = new Map();
   const sites = [];
   eachLoc(built.source, (id, x, y, z) => {
-    if (!named.has(id)) {
-      const definition = CacheDefinitions.getObject(id);
-      const name = definition?.name ? String(definition.name).replace(/<[^>]*>/g, "").trim() : "";
-      named.set(id, name && lower(name) === key ? name : null);
-    }
-    if (named.get(id)) sites.push({ id, x, y, z });
+    if (ids.has(id)) sites.push({ id, x, y, z });
   });
-  if (sites.length) built.names.set(key, named.get(sites[0].id));
+  if (sites.length) built.names.set(key, CacheDefinitions.getObject(sites[0].id)?.name ?? key);
   built.unclickable.set(key, sites);
   if (built.unclickable.size > UNCLICKABLE_NAMES_KEPT) built.unclickable.delete(built.unclickable.keys().next().value);
   return sites;

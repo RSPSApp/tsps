@@ -1,4 +1,4 @@
-import { CONFIG_PREFIX, HUB_STATE_GROUP } from "@runelite/client/config/ConfigManager";
+import { readHubState } from "@runelite/client/config/ConfigManager";
 import { alignPosition, alignSize, type WidgetLike } from "../../../widgets/layout/WidgetLayout";
 
 /**
@@ -60,7 +60,7 @@ export const PORTRAIT_MODE_CONFIG_KEY = "portraitmode";
 function readStoredEnabled(): boolean {
     try {
         return typeof localStorage !== "undefined" &&
-            localStorage.getItem(`${CONFIG_PREFIX}${HUB_STATE_GROUP}.${PORTRAIT_MODE_CONFIG_KEY}`) === "true";
+            readHubState(localStorage, PORTRAIT_MODE_CONFIG_KEY) === "true";
     } catch {
         return false;
     }

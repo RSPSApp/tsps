@@ -9,7 +9,6 @@ import { PluginInjector } from "./PluginInjector";
 
 export type PluginState = "enabled" | "disabled" | "loading" | "failed";
 
-// Old bundled switches must never install or activate a downloaded plugin.
 function enabledGroup(pluginClass: PluginClass): string {
     return pluginClass.load ? HUB_STATE_GROUP : "runelite";
 }
@@ -78,7 +77,7 @@ export class PluginManager {
 
     // An explicit off preference keeps an installed plugin in the list across sessions.
     isInstalled(pluginClass: PluginClass): boolean {
-        const saved = this.configManager.getConfiguration(enabledGroup(pluginClass), this.keyOf(pluginClass));
+        const saved = this.configManager.getHubState(this.keyOf(pluginClass));
         return saved === undefined ? pluginClass.installedByDefault === true : saved !== "removed";
     }
 
@@ -130,10 +129,8 @@ export class PluginManager {
     async remove(pluginClass: PluginClass): Promise<void> {
         if (!pluginClass.load || !this.isInstalled(pluginClass)) return;
         await this.setPluginEnabled(pluginClass, false);
-        // Clearing a starter's key would install it again on refresh.
-        const key = this.keyOf(pluginClass);
-        if (pluginClass.installedByDefault) this.configManager.setConfiguration(enabledGroup(pluginClass), key, "removed");
-        else this.configManager.unsetConfiguration(enabledGroup(pluginClass), key);
+        // Clearing the key would restore the old switch or starter default.
+        this.configManager.setConfiguration(HUB_STATE_GROUP, this.keyOf(pluginClass), "removed");
         this.notify();
     }
 
@@ -283,7 +280,8 @@ export class PluginManager {
 
     private readEnabled(pluginClass: PluginClass): boolean {
         if (pluginClass.descriptor.toggleable === false) return true;
-        const stored = this.configManager.getConfiguration(enabledGroup(pluginClass), this.keyOf(pluginClass));
+        const key = this.keyOf(pluginClass);
+        const stored = pluginClass.load ? this.configManager.getHubState(key) : this.configManager.getConfiguration("runelite", key);
         if (stored === undefined) return pluginClass.descriptor.enabledByDefault ?? true;
         return stored === "true";
     }

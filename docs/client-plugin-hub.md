@@ -10,9 +10,10 @@ Installation alone does not download a default plugin's implementation. An enabl
 plugin loads at startup. Opening settings can also load a disabled plugin's code.
 117 HD requires a reload on first enable to initialise the graphics pipelines.
 
-The hub stores switches in `rl.config.pluginHub.*`. It ignores older bundled switches
-under `rl.config.runelite.*` and leaves their values and individual settings intact.
-Hub choices persist across refreshes. Removing a default plugin stores `removed`.
+The hub reads `rl.config.pluginHub.*` first, then falls back to a saved switch under
+`rl.config.runelite.*`. An old on or off switch keeps the plugin installed with that
+state. New choices write only to the hub. Removing a plugin stores `removed` so
+neither an earlier switch nor a default can restore it on refresh.
 
 The two tabs at the top of **Configuration** are **All plugins** (core and installed)
 and **Plugin hub** (the full catalogue). Select **…** in an empty search box to

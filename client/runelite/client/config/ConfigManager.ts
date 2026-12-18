@@ -17,6 +17,12 @@ function keyPath(group: string, key: string): string {
     return `${CONFIG_PREFIX}${group}.${key}`;
 }
 
+// A new hub choice always wins, including an explicit removal.
+export function readHubState(storage: ConfigStorage, key: string): string | undefined {
+    const saved = storage.getItem(keyPath(HUB_STATE_GROUP, key)) ?? storage.getItem(keyPath("runelite", key));
+    return saved === "true" || saved === "false" || saved === "removed" ? saved : undefined;
+}
+
 function itemKey(item: ConfigItemDef, property: string): string {
     return item.keyName ?? property;
 }
@@ -138,6 +144,10 @@ export class ConfigManager {
         const config = accessor as ConfigOf<D>;
         this.accessors.set(descriptor, config as ConfigOf<ConfigGroupDescriptor>);
         return config;
+    }
+
+    getHubState(key: string): string | undefined {
+        return readHubState(this.storage, key);
     }
 
     getConfiguration(group: string, key: string): string | undefined {

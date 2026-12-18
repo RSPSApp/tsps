@@ -50,6 +50,22 @@ answer of the "Where do I find..." menu has a capture (105335); the other answer
   missing "You've started a new quest" line, chat-head animations, completion jingle 152, and the
   ingredients leaving the inventory on continuing past the hand-over box.
 - **fixed** Against the Wiki transcript only (no capture): the "You still need to get" message box.
+- **open** Gathering the ingredients against rsprox 1718 (ticks 1986-2005 and 2132-2216,
+  `tests/cooks-assistant-gathering-capture.test.cjs`). Routes, ladders and the flour bin's timing match live
+  tick for tick; these do not:
+  - Wheat: live walks onto the wheat's own tile, and the grain comes the tick after that step; this server picks
+    from beside it, a tick sooner (rsprox 75 ticks 21279-21282 shows the same walk). This server also removes
+    the wheat on every pick, from a Varrock capture; 1718 picked one wheat twice and 75 one wheat eight times,
+    and neither saw it removed. Both are Leagues V worlds, so a main-game recording should settle depletion.
+  - Hopper: live takes the grain on the op tick and sends the message with sound 2576 two ticks later,
+    holding the player until then. This server sends the message at once, with no sound.
+  - Hopper controls: live sets the bin's full bit (varbit 5325) on the op tick, then a tick later the flour
+    count, sounds 2400, 2579 and 2400, and the message as a spam line (type 105). This server sends it all at
+    once, without the sounds, as an ordinary game message.
+  - Flour bin: live plays sound 2584 with each pot and sends both messages as spam lines. Live sends no loc
+    for the bin (the client resolves it from varbit 5325); this server re-sends the resolved bin each time.
+  - Dairy cow: live fills the bucket two ticks after the op, with sound 372; this server waits 7 ticks (the
+    bottomless milk bucket's cycle) and plays no sound.
 
 ## Capture audit
 
@@ -69,8 +85,15 @@ recorded ticks and compares every chat box (chathead, animation, name, text, dra
 box, game message, script 600, jingle, quest varps and varbits, inventory and XP change, and the scroll
 with what live sent (46 events). Two tick differences are allow-listed: the scroll above, and a held
 space bar at tick 7085, after which live, reading only so many client packets a tick, continued a tick
-later than this server. The walk to the Cook and the gathering of the ingredients (1718 ticks
-1994-2211: grain, hopper, flour bin, cow) are not compared.
+later than this server. The walk to the Cook is not compared.
+
+`tests/cooks-assistant-gathering-capture.test.cjs` does the same for the gathering in 1718: two wheat
+picks (ticks 1986-2005), then the windmill's ladders, hopper and controls twice each, two pots from the
+flour bin and the dairy cow (ticks 2132-2216). It starts the player on the recorded tile with the
+recorded inventory, opens the gates other players had left open, plays the recorded clicks and compares
+the player's tile every tick, messages, inventory, the flour varbits, sounds and changes to the clicked
+locs (78 events). The differences are the open gathering finding above. The haystack search between the
+two windows and the Leagues task messages are left out; animations are not compared.
 
 No capture has the in-progress journal, the not-started journal, or the "Talking to the Cook again"
 and "Where do I find..." branches, so those rest on the Wiki transcript alone.

@@ -2,10 +2,11 @@
 //
 // The recording side is a fixture made from an RSProx recording (see fixtures/captures/README.md):
 // the client's clicks (`actions`) and the server's interface, chat, varp, inventory and XP output
-// (`ops`), ticks counted from the first chatbox interface. The server side is recorded here, at the
-// packet encoders, so whatever path a plugin takes to the client is seen the same way. Both go
-// through one normaliser into events (a chat line, a menu, an item box, a quest scroll, a message,
-// a jingle, a varp change, an inventory or XP delta) and are diffed in order.
+// (`ops`), and for clicks on the world the player's tile each tick, sounds and changes to the clicked
+// locs. The server side is recorded here, at the packet encoders, so whatever path a plugin takes to
+// the client is seen the same way. Both go through one normaliser into events (a chat line, a menu, an
+// item box, a quest scroll, a message, a jingle, a varp change, an inventory or XP delta, a sound, a
+// loc change, a step onto a tile) and are diffed in order.
 const assert = require("node:assert/strict");
 const Protocol = require("../dist/net/protocol/ClientProtocol");
 
@@ -27,6 +28,15 @@ const ENCODERS = {
   encodeChatMessage: (kind, text, from, prefix, playerId, chatType) =>
     kind === "game" ? { op: "message", type: chatType ?? 0, text: String(text ?? "") } : null,
   encodePlayJingle: (id) => ({ op: "jingle", id }),
+  // A sound with a tile is an area sound (live's SOUND_AREA, which carries a radius); without one, the player's own
+  // (SYNTH_SOUND). The tile itself is not compared.
+  encodeSound: (id, o = {}) => ({
+    op: "sound", id, loops: Math.max(1, o.loops ?? 1), delay: Math.max(0, o.delay ?? 0),
+    ...(o.x === undefined ? {} : { radius: o.radius }),
+  }),
+  encodeLocAddChange: (loc, x, y, level, shape, rot) => ({ op: "loc_add", loc, x, z: y, level, shape, rot }),
+  encodeLocDel: (x, y, level, shape, rot) => ({ op: "loc_del", x, z: y, level, shape, rot }),
+  encodeLocAnim: (loc, x, y, level, shape, rot, anim) => ({ op: "loc_anim", anim, x, z: y, level, shape }),
 };
 const made = new WeakMap();
 let installed = false;
@@ -48,9 +58,9 @@ function install() {
 /**
  * Records the ops sent to `player`'s client. `now()` gives the tick to stamp; `varps` and `varbits` are
  * read from the client's mirror after each tick (call `settle()`), and inventory and XP are diffed there
- * too. `before` holds the watched values as they were when recording started.
+ * too, and with `tiles` the player's tile. `before` holds the watched values as they were when recording started.
  */
-function recorder(player, { now, varps = [], varbits = [] }) {
+function recorder(player, { now, varps = [], varbits = [], tiles = false }) {
   install();
   const ops = [];
   const session = player.getSession();
@@ -68,7 +78,8 @@ function recorder(player, { now, varps = [], varbits = [] }) {
   };
   // Skill order is the client's stat order (Cooking = 7), as UPDATE_STAT carries it.
   const xp = () => [...player.getSkillManager().skills.experience];
-  let lastItems = items(), lastXp = xp();
+  const tileOf = () => { const l = player.getLocation(); return { x: l.getX(), z: l.getY(), level: l.getZ() }; };
+  let lastItems = items(), lastXp = xp(), lastTile = JSON.stringify(tileOf());
   const lastVarps = new Map(varps.map((id) => [id, sender.getVarp(id)]));
   const lastVarbits = new Map(varbits.map((id) => [id, sender.getVarbit(id)]));
   return {
@@ -95,8 +106,34 @@ function recorder(player, { now, varps = [], varbits = [] }) {
       const nowXp = xp();
       nowXp.forEach((value, stat) => { if (value !== lastXp[stat]) ops.push({ t, op: "xp", stat, delta: value - lastXp[stat] }); });
       lastXp = nowXp;
+      const tile = tileOf();
+      if (tiles && JSON.stringify(tile) !== lastTile) ops.push({ t, op: "tile", ...tile });
+      lastTile = JSON.stringify(tile);
     },
   };
+}
+
+/**
+ * One world tick for the harness's actor `f` in World.process's order: global tasks, then the player's turn as
+ * Player.process takes it (client input, timers, movement, then walk-to interactions, which fire the tick after
+ * arrival), plugin hooks, the walk-to sweep, then the client flush. quest-capture-harness's h.tick runs walk-to
+ * interactions before movement, a tick late for anything the player walks up to.
+ */
+function worldTick(h, f) {
+  const { core, PM } = h;
+  const session = f.player.getSession();
+  if (!session.__captureTurnInput) {
+    session.setTurnPacketProcessor(() => f.connection.processTurnPackets(), () => f.connection.hasTurnInput());
+    session.__captureTurnInput = true;
+  }
+  f.tick++;
+  core.World.processCycle = (core.World.processCycle + 1) & 0x7fffffff;
+  core.TaskManager.process();
+  f.player.process();
+  PM.emitPlayerProcess({ player: f.player });
+  core.TaskManager.processRemainingWalkTo();
+  session.flush(core.World.processCycle);
+  f.player.resetUpdating();
 }
 
 const flat = (text) => String(text).replace(/<br>/g, " ").replace(/\s+/g, " ").trim();
@@ -189,10 +226,20 @@ function normalise(ops, {
     }
     if (op.op === "inv") { events.push({ t: op.t, kind: "inv", obj: op.obj, delta: op.delta }); continue; }
     if (op.op === "xp") { events.push({ t: op.t, kind: "xp", stat: op.stat, delta: op.delta / xpScale }); continue; }
+    if (op.op === "sound") {
+      events.push({ t: op.t, kind: "sound", id: op.id, loops: op.loops, delay: op.delay, ...(op.radius === undefined ? {} : { radius: op.radius }) });
+      continue;
+    }
+    if (op.op === "tile") { events.push({ t: op.t, kind: "tile", x: op.x, z: op.z, level: op.level }); continue; }
+    if (op.op === "loc_add" || op.op === "loc_del" || op.op === "loc_anim") {
+      const { t, op: kind, ...fields } = op;
+      events.push({ t, kind, ...fields });
+      continue;
+    }
   }
   closeScroll();
   // Within a tick the order packets go out in is not compared: sort each tick's events by kind and content.
-  const rank = (e) => ["varp", "varbit", "inv", "xp", "jingle", "scroll", "npc", "player", "options", "itembox", "messagebox", "message", "script"].indexOf(e.kind);
+  const rank = (e) => ["tile", "loc_del", "loc_add", "loc_anim", "varp", "varbit", "inv", "xp", "sound", "jingle", "scroll", "npc", "player", "options", "itembox", "messagebox", "message", "script"].indexOf(e.kind);
   return events
     .map((e, i) => ({ e, i }))
     .sort((a, b) => a.e.t - b.e.t || rank(a.e) - rank(b.e) || identity(a.e).localeCompare(identity(b.e)) || a.i - b.i)
@@ -212,6 +259,9 @@ const identity = (e) => {
     case "xp": return `xp:${e.stat}`;
     case "jingle": return `jingle:${e.id}`;
     case "script": return `script:${e.id}`;
+    case "sound": return `sound:${e.id}`;
+    // A step onto another tile, or a change to another loc, is a different event: one that only moved in time is a tick.
+    case "tile": case "loc_add": case "loc_del": case "loc_anim": return `${e.kind}:${e.x},${e.z},${e.level}`;
     default: return e.kind;
   }
 };
@@ -267,4 +317,4 @@ const describe = (d) => d.type === "field"
   : d.type === "tick" ? `${d.event} at tick ${d.ours}, live ${d.live}`
     : d.type === "missing" ? `missing: ${JSON.stringify(d.live)}` : `extra: ${JSON.stringify(d.ours)}`;
 
-module.exports = { recorder, normalise, diff, describe, identity };
+module.exports = { recorder, normalise, diff, describe, identity, worldTick };

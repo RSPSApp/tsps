@@ -26,7 +26,7 @@ before(async () => {
 after(() => PM.emitServerShutdown({}));
 
 let index = 0;
-function enter(t, furniture) {
+function enter(t, furniture, furnitureByLocation = null) {
   const channel = { kind: 'test', remoteAddress: '127.0.0.1', isOpen: () => true,
     send: () => true, close() {}, onData() {}, onError() {}, onClose() {} };
   const p = new Player(new PlayerSession(channel));
@@ -38,7 +38,7 @@ function enter(t, furniture) {
     finally { try { House.releaseHouse(p, true); } finally { core.World.getPlayers().remove(p); core.TaskManager.cancelTasks(p); } }
   });
   const save = Instance.createDefaultHouseSave(); save.location = 6;
-  save.rooms[1][4][6] = { roomKey: 'PORTAL_NEXUS', rotation: 0, furniture };
+  save.rooms[1][4][6] = { roomKey: 'PORTAL_NEXUS', rotation: 0, furniture, ...(furnitureByLocation ? { furnitureByLocation } : {}) };
   p.setAttribute('construction:house', save);
   p.moveTo(new core.Location(2542, 3096, 0)); p.setNeedsPlacement(false);
   assert.equal(House.enterHouse(p, false), true);
@@ -81,4 +81,42 @@ test('the talisman and the pendant are mounted together, one per wall', t => {
   const built = walls(house).filter(w => w.built).sort((a, b) => a.hotspot.localeCompare(b.hotspot));
   assert.deepEqual(built.map(w => w.loc),
     [core.CacheDefinitions.getLocId('poh_amulet_xeric'), core.CacheDefinitions.getLocId('poh_amulet_digsite')]);
+});
+
+/** The saved placements of both walls, read from a house with an amulet on each. */
+function placementsOfBothWalls(t) {
+  const house = enter(t, { NEXUS_AMULET: 'MOUNTED_DIGSITE_PENDANT', NEXUS_AMULET_2: 'MOUNTED_XERICS_TALISMAN' });
+  const saved = Object.values(house.save.rooms[1][4][6].furnitureByLocation);
+  const first = saved.find(f => f.hotspotKey === 'NEXUS_AMULET');
+  const second = saved.find(f => f.hotspotKey === 'NEXUS_AMULET_2');
+  assert.ok(first && second);
+  return { first, second };
+}
+
+test('a house saved before the split keeps its amulet on the first wall only', t => {
+  const { first, second } = placementsOfBothWalls(t);
+  // Before the split, one build saved a placement on each wall, both under NEXUS_AMULET.
+  const old = { ...second, hotspotKey: 'NEXUS_AMULET', buildableKey: 'MOUNTED_DIGSITE_PENDANT' };
+  const furnitureByLocation = {};
+  for (const f of [first, old]) furnitureByLocation[`${f.localX},${f.localY},${f.type}`] = f;
+  const furniture = { NEXUS_AMULET: 'MOUNTED_DIGSITE_PENDANT' };
+  const house = enter(t, furniture, furnitureByLocation);
+  const built = walls(house).filter(w => w.built);
+  assert.equal(built.length, 1, 'the 33353 placement saved under NEXUS_AMULET is dropped');
+  assert.equal(built[0].hotspot, 'NEXUS_AMULET');
+  assert.equal(built[0].loc, core.CacheDefinitions.getLocId('poh_amulet_digsite'));
+});
+
+test('an amulet mounted on one wall is unavailable on the other (one of each per room)', t => {
+  const { second } = placementsOfBothWalls(t);
+  const house = enter(t, { NEXUS_AMULET: 'MOUNTED_DIGSITE_PENDANT' });
+  const p = house.owner;
+  p.getSkillManager().setMaxLevels(core.Skill.CONSTRUCTION, 99, false).setCurrentLevel(core.Skill.CONSTRUCTION, 99, false);
+  p.getInventory().adds(core.ItemIdentifiers.HAMMER, 1);
+  p.getInventory().adds(core.ItemIdentifiers.SAW, 1);
+  const target = { position: { plane: 1, x: 4, y: 6 }, hotspotKey: 'NEXUS_AMULET_2', sourceObjectId: second.sourceObjectId,
+    localX: second.localX, localY: second.localY, type: second.type, face: second.face };
+  const refusal = 'You can only mount one of those in this room.';
+  assert.equal(House.getBuildMaterials(p, house, target, Data.BUILDABLE_BY_KEY.get('MOUNTED_DIGSITE_PENDANT')), refusal);
+  assert.notEqual(House.getBuildMaterials(p, house, target, Data.BUILDABLE_BY_KEY.get('MOUNTED_XERICS_TALISMAN')), refusal);
 });

@@ -109,6 +109,10 @@ class PlayerHouseInstance extends PrivateArea {
           const furnitureByLocation = {};
           for (const saved of Object.values(room.furnitureByLocation ?? {})) {
             const template = this.getTemplateHotspot(room.roomKey, saved.sourceObjectId, saved.localX, saved.localY);
+            // A hotspot split in two (the portal nexus room's Amulet spaces): a placement saved under the old
+            // hotspot on a loc that is now another hotspot's is dropped, leaving that space empty.
+            const owner = template ? Data.hotspotIn(room.roomKey, template.id)?.key : null;
+            if (owner && saved.hotspotKey && owner !== saved.hotspotKey) continue;
             // `turn` is a spirit tree's spade rotation, kept off `face`: face stays the hotspot's,
             // which is what removal matches the click against.
             const furniture = template ? { ...saved, sourceObjectId: template.id, type: template.type, face: template.face } : saved;

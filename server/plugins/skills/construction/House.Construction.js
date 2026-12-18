@@ -1458,6 +1458,12 @@ function getBuildMaterials(player, house, target, buildable) {
     return "That can only be built if the hotspot is empty.";
   }
   if (target && previous && existing !== previous) return "That can only be built by upgrading the previous piece of furniture.";
+  // Wiki (Portal nexus, Amulet space): "Only one of each amulet can be mounted." A `onePerRoom` piece already
+  // standing on another hotspot of the room shows as unavailable. Ours: the line (no recording of the refusal).
+  if (target && buildable.onePerRoom && Object.values(house.getRoom(target.position)?.furnitureByLocation ?? {})
+    .some(furniture => furniture.buildableKey === buildable.key && furniture.hotspotKey !== target.hotspotKey)) {
+    return "You can only mount one of those in this room.";
+  }
   if (creative) return new Map();
   const plantRefusal = GardenPlants.refusal(player, buildable);
   if (plantRefusal) return plantRefusal;

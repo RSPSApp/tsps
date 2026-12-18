@@ -50,22 +50,27 @@ answer of the "Where do I find..." menu has a capture (105335); the other answer
   missing "You've started a new quest" line, chat-head animations, completion jingle 152, and the
   ingredients leaving the inventory on continuing past the hand-over box.
 - **fixed** Against the Wiki transcript only (no capture): the "You still need to get" message box.
-- **open** Gathering the ingredients against rsprox 1718 (ticks 1986-2005 and 2132-2216,
-  `tests/cooks-assistant-gathering-capture.test.cjs`). Routes, ladders and the flour bin's timing match live
-  tick for tick; these do not:
+- **open** Gathering the ingredients against rsprox 1718 (rev 227, Leagues V; ticks 1986-2005 and 2132-2216,
+  `tests/cooks-assistant-gathering-capture.test.cjs`), each checked on a normal world: rsprox 3181 and 3179 (rev 232,
+  world 367). Routes, ladders and the flour bin's timing match live tick for tick; these do not:
   - Wheat: live walks onto the wheat's own tile, and the grain comes the tick after that step; this server picks
-    from beside it, a tick sooner (rsprox 75 ticks 21279-21282 shows the same walk). This server also removes
-    the wheat on every pick, from a Varrock capture; 1718 picked one wheat twice and 75 one wheat eight times,
-    and neither saw it removed. Both are Leagues V worlds, so a main-game recording should settle depletion.
-  - Hopper: live takes the grain on the op tick and sends the message with sound 2576 two ticks later,
-    holding the player until then. This server sends the message at once, with no sound.
-  - Hopper controls: live sets the bin's full bit (varbit 5325) on the op tick, then a tick later the flour
-    count, sounds 2400, 2579 and 2400, and the message as a spam line (type 105). This server sends it all at
-    once, without the sounds, as an ordinary game message.
-  - Flour bin: live plays sound 2584 with each pot and sends both messages as spam lines. Live sends no loc
-    for the bin (the client resolves it from varbit 5325); this server re-sends the resolved bin each time.
-  - Dairy cow: live fills the bucket two ticks after the op, with sound 372; this server waits 7 ticks (the
-    bottomless milk bucket's cycle) and plays no sound.
+    from beside it, a tick sooner (3181 ticks 1623-1627: beside it at 1624, onto it at 1626, grain at 1627).
+  - Hopper: live takes the grain on the op tick and sends the message with sound 2576 two ticks later, holding
+    the player until then (3181: arrival 1797, message 1800). This server sends the message at once, with no sound.
+  - Hopper controls: live plays sounds 2400, 2579 and 2400 and sends the message as a spam line (type 105) (3181
+    ticks 1961, 2225, 5342). After a walk to the controls it sets the bin's full bit (varbit 5325) on the op tick
+    and the rest a tick later; clicked from beside them, all of it comes on the click tick (3181 1961, 5342). This
+    server sends it all on the op tick, without the sounds, as an ordinary game message.
+  - Flour bin: live plays sound 2584 with each pot and sends both messages as spam lines (3181 ticks 3351, 3419).
+    Live sends no loc for the bin (the client resolves it from varbit 5325); this server re-sends the resolved bin
+    each time.
+  - Dairy cow: live fills the bucket two ticks after the op, with sound 372 (3179: arrival 11608, milk 11611; a
+    second bucket followed 8 ticks later without a click). This server waits 7 ticks for every bucket (6 with the
+    cowbell amulet) and plays no sound.
+  - Not a difference: wheat depletion. On a normal world each pick removes the wheat (3181 tick 1627 and the
+    next four picks), as `pickables.json` does. 1718 (one wheat picked twice) and rsprox 75 (one wheat picked
+    eight times) never removed it; both are Leagues V worlds, so the test lists that as the recording's Leagues
+    behaviour.
 
 ## Capture audit
 

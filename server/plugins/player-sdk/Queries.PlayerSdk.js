@@ -1631,7 +1631,7 @@ class ClientQueries {
 
   /**
    * Where objects with this name are placed, anywhere in the world, as the wiki's map lists them: `{ name, id, x, y, z }` each (and
-   * `distance` with `near`). `query`: `name` (the object's name, or a RegExp), `near` ({ x, y, z? }) with `radius`, `limit` (default
+   * `distance` with `near`; `quests` on a site the game refuses until those quests are done, such as Doric's anvils). `query`: `name` (the object's name, or a RegExp), `near` ({ x, y, z? }) with `radius`, `limit` (default
    * 50). Static placement (a bank booth, an anvil, a range, an altar); it does not say what is there now. Read live from the world's map.
    */
   objectSites(query = {}) {

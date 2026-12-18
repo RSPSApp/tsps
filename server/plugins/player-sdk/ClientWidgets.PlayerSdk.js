@@ -100,6 +100,8 @@ function apply(state, frame, tick = 0) {
       for (const [mounted, mount] of widgets.mounts) {
         // Reopened in place (the same group at the same target): the client keeps it loaded (WidgetManager.openSubInterface closes
         // the old mount without unloading it), so what was just sent to it stays (a second diary row clicked while the journal is open).
+        // Lines the new text did not overwrite stay too, as sent: a reader takes the count the client is given (the diary journal: varp
+        // 334, script 6845's second argument), not every line that has text.
         if (mounted === group && mount.targetUid === target) continue;
         if (mount.targetUid === target || mounted === group) { widgets.mounts.delete(mounted); clearGroup(widgets, state, mounted); }
       }

@@ -7,6 +7,10 @@ From RuneLite (https://github.com/runelite/runelite, `runelite-client/src/main/r
 | File | Source path |
 |---|---|
 | `config_icon.png` | `net/runelite/client/plugins/config/config_icon.png` |
+| `config_icon_lg.png` | `net/runelite/client/plugins/config/config_icon_lg.png` |
+| `plugin_hub_icon.png` | `net/runelite/client/plugins/config/plugin_hub_icon.png` |
+| `pluginhub_help.png` | `net/runelite/client/plugins/config/pluginhub_help.png` |
+| `pluginhub_configure.png` | `net/runelite/client/plugins/config/pluginhub_configure.png` |
 | `config_edit_icon.png` | `net/runelite/client/plugins/config/config_edit_icon.png` |
 | `star_on.png` | `net/runelite/client/plugins/config/star_on.png` |
 | `switcher_on.png` | `net/runelite/client/plugins/config/switcher_on.png` |

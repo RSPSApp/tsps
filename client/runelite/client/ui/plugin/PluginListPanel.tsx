@@ -1,4 +1,4 @@
-import { useEffect, useReducer, useRef, useState } from "react";
+import { useEffect, useReducer, useState } from "react";
 
 import type { PluginClass } from "@runelite/client/plugins/Plugin";
 import type { PluginManager } from "@runelite/client/plugins/PluginManager";
@@ -14,6 +14,11 @@ import { onConfigurationRequest, takePendingConfiguration } from "@runelite/clie
 
 /** The client's own settings row, pinned above the plugins (RuneLite's "RuneLite" entry). */
 const CLIENT_NAME = "RSPS.app";
+const tabs = [
+    { name: "All plugins", icon: "config_icon_lg.png" },
+    { name: "Plugin hub", icon: "plugin_hub_icon.png" },
+] as const;
+const repo = "https://github.com/RSPSApp/tsps-client-plugins";
 const HUB_URL = `https://raw.githubusercontent.com/RSPSApp/tsps-client-plugins/${revision}`;
 const MISSING_ICON = `${HUB_URL}/missingicon.png`;
 
@@ -51,11 +56,14 @@ export function PluginListPanel({
             }),
         [configManager],
     );
-    const [search, setSearch] = useState("");
+    const [listSearch, setListSearch] = useState("");
     const [hubSearch, setHubSearch] = useState("");
     const [hubTag, setHubTag] = useState("");
-    const [installedOnly, setInstalledOnly] = useState(false);
-    const hub = useRef<HTMLDialogElement>(null);
+    const [tab, setTab] = useState(0);
+    const inHub = tab === 1;
+    const openSettings = async (pluginClass: PluginClass) => {
+        if (await pluginManager.loadSettings(pluginClass)) setView({ kind: "plugin", pluginClass });
+    };
     const [view, setView] = useState<View>(() => {
         const requested = takePendingConfiguration();
         return requested ? { kind: "plugin", pluginClass: requested } : { kind: "list" };
@@ -99,12 +107,15 @@ export function PluginListPanel({
         );
     }
 
-    const needle = search.trim().toLowerCase();
+    const search = inHub ? hubSearch : listSearch;
+    const setSearch = inHub ? setHubSearch : setListSearch;
+    const needle = listSearch.trim().toLowerCase();
     const pinned = getPinnedPlugins(configManager);
     const classes = pluginManager.getPluginClasses();
-    const pluginClasses = classes
+    const installed = new Set(classes.filter(entry => entry.load && pluginManager.isInstalled(entry)));
+    const pluginClasses = inHub ? [] : classes
         .filter((pluginClass) => !pluginClass.descriptor.hidden && matches(pluginClass, needle)
-            && (pluginClass.load ? pluginManager.isInstalled(pluginClass) : !installedOnly))
+            && (!pluginClass.load || installed.has(pluginClass)))
         .sort((a, b) =>
             comparePlugins(
                 { name: a.descriptor.name, pinned: pinned.has(a.descriptor.name) },
@@ -113,143 +124,164 @@ export function PluginListPanel({
             ),
         );
     const hubNeedle = hubSearch.trim().toLowerCase();
-    const listings = classes.filter(entry => entry.load && !entry.descriptor.hidden
+    const listings = !inHub ? [] : classes.filter(entry => entry.load && !entry.descriptor.hidden
         && (!hubTag || entry.descriptor.tags?.includes(hubTag))
         && matches(entry, hubNeedle))
-        .sort((a, b) => a.descriptor.name.localeCompare(b.descriptor.name));
-    const showClientRow = !installedOnly && (!needle || CLIENT_NAME.toLowerCase().includes(needle));
+        .sort((a, b) => Number(installed.has(b)) - Number(installed.has(a))
+            || a.descriptor.name.localeCompare(b.descriptor.name));
+    const showClientRow = !needle || CLIENT_NAME.toLowerCase().includes(needle);
 
     return (
         <div className="rl-plugin-list">
-            {/* RuneLite's IconTextField: a search icon, the text, and a clear button. */}
-            <div className="rl-plugin-search-bar">
-                <label className="rl-plugin-search">
-                    <img
-                        className="rl-plugin-search-icon"
-                        src={runeliteImage("search.png")}
-                        alt=""
-                        width={24}
-                        height={24}
-                    />
-                    <input
-                        type="search"
-                        value={search}
-                        aria-label="Search plugins"
-                        onChange={(event) => setSearch(event.target.value)}
-                        onKeyDown={(event) => {
-                            if (event.key === "Escape" && search) {
-                                event.stopPropagation();
-                                setSearch("");
-                            }
-                        }}
-                    />
-                    {search ? (
-                        <button
-                            type="button"
-                            className="rl-plugin-search-clear"
-                            aria-label="Clear search"
-                            onClick={() => setSearch("")}
-                        >
-                            ×
-                        </button>
-                    ) : null}
-                </label>
+            <div role="tablist" aria-label="Plugin views" className="rl-plugin-tabs">
+                {tabs.map(({ name, icon }, index) => (
+                    <button key={name} type="button" role="tab" title={name} aria-label={name}
+                        id={`rl-plugin-tab-${index}`} aria-controls="rl-plugin-panel"
+                        aria-selected={tab === index} tabIndex={tab === index ? 0 : -1}
+                        onClick={() => setTab(index)}
+                        onKeyDown={event => {
+                            const next = event.key === "ArrowRight" ? (index + 1) % tabs.length
+                                : event.key === "ArrowLeft" ? (index + tabs.length - 1) % tabs.length
+                                : event.key === "Home" ? 0 : event.key === "End" ? tabs.length - 1 : undefined;
+                            if (next === undefined) return;
+                            event.preventDefault();
+                            event.stopPropagation();
+                            setTab(next);
+                            event.currentTarget.parentElement?.querySelectorAll("button")[next].focus();
+                        }}>
+                        <img src={runeliteImage(icon)} alt="" draggable={false} />
+                    </button>
+                ))}
             </div>
-            <div className="rl-plugin-filters">
-                <select aria-label="Filter plugins" value={installedOnly ? "installed" : "all"}
-                    onChange={event => setInstalledOnly(event.target.value === "installed")}>
-                    <option value="all">All plugins</option>
-                    <option value="installed">Installed</option>
-                </select>
-                <button type="button" className="rl-sidebar-text-button" aria-haspopup="dialog"
-                    onClick={() => { setHubSearch(""); setHubTag(""); hub.current?.showModal(); }}>Plugin hub</button>
-            </div>
-            <dialog ref={hub} className="rl-hub" aria-labelledby="rl-hub-title"
-                onKeyDown={event => event.stopPropagation()}>
-                <header>
-                    <h2 id="rl-hub-title">Plugin hub</h2>
-                    <button type="button" aria-label="Close plugin hub" onClick={() => hub.current?.close()}>×</button>
-                </header>
-                <p>Install plugins here, then turn them on in Configuration.</p>
-                <div className="rl-hub-filters">
-                    <input type="search" aria-label="Search plugin hub" placeholder="Search plugin hub"
-                        value={hubSearch} onChange={event => setHubSearch(event.target.value)} />
-                    <select aria-label="Plugin tag" value={hubTag}
+            <div role="tabpanel" id="rl-plugin-panel" aria-labelledby={`rl-plugin-tab-${tab}`} className="rl-plugin-panel">
+                {inHub && <p className="rl-hub-intro">
+                    Install plugins here, then enable them in All plugins.{" "}
+                    <a href={repo} target="_blank" rel="noreferrer">Learn more</a>
+                </p>}
+                <div className="rl-plugin-search-bar">
+                    <label className="rl-plugin-search">
+                        <img
+                            className="rl-plugin-search-icon"
+                            src={runeliteImage("search.png")}
+                            alt=""
+                            width={24}
+                            height={24}
+                        />
+                        <input
+                            type="search"
+                            value={search}
+                            aria-label={inHub ? "Search plugin hub" : "Search plugins"}
+                            onChange={(event) => setSearch(event.target.value)}
+                            onKeyDown={(event) => {
+                                if (event.key === "Escape" && search) {
+                                    event.stopPropagation();
+                                    setSearch("");
+                                }
+                            }}
+                        />
+                        {search ? (
+                            <button
+                                type="button"
+                                className="rl-plugin-search-clear"
+                                aria-label="Clear search"
+                                onClick={() => setSearch("")}
+                            >
+                                ×
+                            </button>
+                        ) : null}
+                    </label>
+                    {inHub && <select aria-label="Plugin tag" title={hubTag || "All tags"} value={hubTag}
                         onChange={event => setHubTag(event.target.value)}>
                         <option value="">All tags</option>
                         {hubTags.map(tag => <option key={tag}>{tag}</option>)}
-                    </select>
+                    </select>}
                 </div>
-                <div className="rl-hub-grid rl-sidebar-scrollable">
-                    {!listings.length && <p>No matching plugins.</p>}
-                    {listings.map(entry => {
-                        const key = pluginManager.keyOf(entry);
-                        const { name, description } = entry.descriptor;
-                        const details = hubDetails.get(key);
-                        const installed = pluginManager.isInstalled(entry);
-                        const loading = pluginManager.getState(entry) === "loading";
-                        const failure = pluginManager.getFailure(entry);
-                        const action = installed ? "Remove" : loading ? "Installing…" : failure ? "Retry" : "Install";
-                        return (
-                            <article key={key}>
-                                <div>
+                {inHub ? (
+                    <div className="rl-hub rl-sidebar-scrollable">
+                        {!listings.length && <p>No matching plugins.</p>}
+                        {listings.map(entry => {
+                            const key = pluginManager.keyOf(entry);
+                            const { name, description } = entry.descriptor;
+                            const details = hubDetails.get(key);
+                            const isInstalled = installed.has(entry);
+                            const loading = pluginManager.getState(entry) === "loading";
+                            const failure = pluginManager.getFailure(entry);
+                            const action = isInstalled ? "Remove" : loading ? "Installing…" : failure ? "Retry" : "Install";
+                            return (
+                                <article key={key}>
                                     <img alt="" loading="lazy" referrerPolicy="no-referrer"
                                         src={details?.icon ? `${HUB_URL}/plugins/${details.directory}/icon.png` : MISSING_ICON}
                                         onError={({ currentTarget }) => {
                                             if (currentTarget.src !== MISSING_ICON) currentTarget.src = MISSING_ICON;
                                             else currentTarget.style.visibility = "hidden";
                                         }} />
-                                    <h3>{name}</h3>
-                                    {details && <small title={[`v${details.version}`, ...details.tags].join(" · ")}>{details.author}</small>}
-                                    <p>{details?.description ?? description}</p>
+                                    <header>
+                                        <h3 title={name}>{name}</h3>
+                                        {details && <small title={details.author}>{details.author}</small>}
+                                    </header>
+                                    <p title={details?.description ?? description}>{details?.description ?? description}</p>
                                     {failure && <span role="alert">{failure}</span>}
-                                </div>
-                                <button type="button" disabled={loading}
-                                    aria-label={action + " " + name} data-installed={installed}
-                                    onClick={() => void (installed ? pluginManager.remove(entry) : pluginManager.install(entry))}>
-                                    {action}
-                                </button>
-                            </article>
-                        );
-                    })}
-                </div>
-            </dialog>
-            <div className="rl-sidebar-scrollable rl-plugin-list-items">
-                {showClientRow ? (
-                    <PluginListItem
-                        name={CLIENT_NAME}
-                        description="Client settings"
-                        onOpenConfig={() => setView({ kind: "client" })}
-                    />
-                ) : null}
-                {pluginClasses.map((pluginClass) => (
-                    <PluginListItem
-                        key={pluginManager.keyOf(pluginClass)}
-                        name={pluginClass.descriptor.name}
-                        description={pluginClass.descriptor.description}
-                        failure={pluginManager.getFailure(pluginClass)}
-                        status={pluginManager.needsReload(pluginClass) ? "Refresh the client to activate."
-                            : pluginManager.getState(pluginClass) === "loading" ? "Loading…" : undefined}
-                        pinned={pinned.has(pluginClass.descriptor.name)}
-                        onPin={(pin) =>
-                            setPluginPinned(configManager, pluginClass.descriptor.name, pin)
-                        }
-                        enabled={pluginManager.isEnabled(pluginClass)}
-                        onToggle={pluginClass.descriptor.toggleable === false ? undefined : (enabled) =>
-                            void pluginManager.setPluginEnabled(pluginClass, enabled)
-                        }
-                        onOpenConfig={
-                            pluginClass.config || pluginClass.hasConfig
-                                ? async () => {
-                                    if (await pluginManager.loadSettings(pluginClass)) setView({ kind: "plugin", pluginClass });
+                                    <footer>
+                                        {details && <>
+                                            <small title={details.tags.join(" · ")}>{details.version}</small>
+                                            <a href={`${repo}/tree/${revision}/plugins/${details.directory}`}
+                                                aria-label={name + " help"} title="Open help" target="_blank" rel="noreferrer">
+                                                <img src={runeliteImage("pluginhub_help.png")} alt="" />
+                                            </a>
+                                        </>}
+                                        {isInstalled && (entry.hasConfig || entry.config) && (
+                                            <button type="button" title="Configure" aria-label={name + " settings"}
+                                                disabled={loading} onClick={() => void openSettings(entry)}>
+                                                <img src={runeliteImage("pluginhub_configure.png")} alt="" />
+                                            </button>
+                                        )}
+                                        <button type="button" className="rl-hub-action" disabled={loading}
+                                            aria-label={action + " " + name} data-installed={isInstalled}
+                                            onClick={() => void (isInstalled ? pluginManager.remove(entry) : pluginManager.install(entry))}>
+                                            {action}
+                                        </button>
+                                    </footer>
+                                </article>
+                            );
+                        })}
+                    </div>
+                ) : (
+                    <div className="rl-sidebar-scrollable rl-plugin-list-items">
+                        {showClientRow ? (
+                            <PluginListItem
+                                name={CLIENT_NAME}
+                                description="Client settings"
+                                onOpenConfig={() => setView({ kind: "client" })}
+                            />
+                        ) : null}
+                        {pluginClasses.map((pluginClass) => (
+                            <PluginListItem
+                                key={pluginManager.keyOf(pluginClass)}
+                                name={pluginClass.descriptor.name}
+                                description={pluginClass.descriptor.description}
+                                failure={pluginManager.getFailure(pluginClass)}
+                                status={pluginManager.needsReload(pluginClass) ? "Refresh the client to activate."
+                                    : pluginManager.getState(pluginClass) === "loading" ? "Loading…" : undefined}
+                                pinned={pinned.has(pluginClass.descriptor.name)}
+                                onPin={(pin) =>
+                                    setPluginPinned(configManager, pluginClass.descriptor.name, pin)
                                 }
-                                : undefined
-                        }
-                    />
-                ))}
-                {pluginClasses.length === 0 && !showClientRow ? (
-                    <p className="rl-sidebar-panel-copy">{needle ? `No plugins match “${search}”.` : "Find plugins to install in the Plugin hub."}</p>
-                ) : null}
+                                enabled={pluginManager.isEnabled(pluginClass)}
+                                onToggle={pluginClass.descriptor.toggleable === false ? undefined : (enabled) =>
+                                    void pluginManager.setPluginEnabled(pluginClass, enabled)
+                                }
+                                onOpenConfig={
+                                    pluginClass.config || pluginClass.hasConfig
+                                        ? () => void openSettings(pluginClass)
+                                        : undefined
+                                }
+                            />
+                        ))}
+                        {pluginClasses.length === 0 && !showClientRow ? (
+                            <p className="rl-sidebar-panel-copy">{needle ? `No plugins match “${search}”.` : "Find plugins to install in the Plugin hub."}</p>
+                        ) : null}
+                    </div>
+                )}
             </div>
         </div>
     );

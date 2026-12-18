@@ -14,10 +14,11 @@ The client reads these defaults only when a plugin has no saved choice. Saved on
 choices keep plugins installed. Removing a default plugin stores `removed` so it stays
 removed on refresh. No startup migration or reset is needed.
 
-Open **Configuration → Plugin hub** and select **Install** on a plugin card.
-Turn it on in Configuration. **All plugins** shows bundled and installed plugins.
-**Installed** shows only plugins added from the hub. **Remove** stops the plugin
-and removes it from the list while preserving its settings.
+The two tabs at the top of **Configuration** are **All plugins** (bundled and installed)
+and **Plugin hub** (the full catalogue). Search the hub or filter by tag, select
+**Install**, then enable the plugin in **All plugins**. The hub
+lists installed plugins first. Its question mark opens the plugin documentation and
+the cog opens settings. **Remove** stops a plugin and preserves its settings.
 
 **Isometric Camera** changes the view while logged in and restores perspective when
 disabled. It retains the `runelite.isometriccamera` preference and `isometriccamera` settings.
@@ -93,7 +94,7 @@ Run `yarn --cwd client test plugin-hub isometric-camera-plugin runelite-plugin-m
 
 In a muted browser, remove the guide and reload. The resource inventory must contain
 no `plugin-optimal-quest-guide` script. Install it from **Plugin hub** and check that the script downloads.
-Enable it in **Installed** and check that its sidebar button and quest panel appear. Disable it: its sidebar button
+Enable it in **All plugins** and check that its sidebar button and quest panel appear. Disable it: its sidebar button
 and panel disappear. The guide regression test additionally posts game ticks and config
 changes after disabling and checks that its view does not change. Loader tests cover
 cancelled downloads, rapid toggles, retry, injection and restored preferences.

@@ -1,6 +1,9 @@
 import { strict as assert } from "node:assert";
 import { createElement } from "react";
+import { JSDOM } from "jsdom";
+import { createRoot } from "react-dom/client";
 import { renderToStaticMarkup } from "react-dom/server";
+import { flushSync } from "react-dom";
 import { ClientTick, PluginChanged } from "@runelite/api/events";
 import { ConfigManager } from "@runelite/client/config/ConfigManager";
 import { EventBus } from "@runelite/client/eventbus/EventBus";
@@ -37,14 +40,29 @@ async function main(): Promise<void> {
         assert.equal(fresh.isInstalled(entry), entry.installedByDefault, entry.descriptor.name);
         assert.equal(fresh.getState(entry), "disabled", entry.descriptor.name);
     }
-    const catalogue = renderToStaticMarkup(createElement(PluginListPanel, {
-        pluginManager: fresh, configManager: new ConfigManager(),
-    }));
+    const { window } = new JSDOM('<div id="root"></div>', { url: "http://localhost/" });
+    Object.assign(globalThis, { window, document: window.document });
+    function panelHtml(pluginManager: PluginManager, configManager: ConfigManager, hub = false) {
+        const container = window.document.getElementById("root")!;
+        const root = createRoot(container);
+        flushSync(() => root.render(createElement(PluginListPanel, { pluginManager, configManager })));
+        const tabs = container.querySelectorAll<HTMLButtonElement>('[role="tab"]');
+        assert.deepEqual(Array.from(tabs, t => t.getAttribute("aria-label")), ["All plugins", "Plugin hub"]);
+        if (hub) flushSync(() => tabs[1].click());
+        assert.equal(tabs[Number(hub)].getAttribute("aria-selected"), "true");
+        const html = container.innerHTML;
+        root.unmount();
+        return html;
+    }
+    const catalogue = panelHtml(fresh, defaults, true);
+    assert.doesNotMatch(catalogue, /<dialog|Filter plugins/);
+    assert.ok(catalogue.indexOf("Remove Ground Markers") < catalogue.indexOf("Install Sailing"));
+    assert.match(catalogue, /117 HD help/);
     assert.equal((catalogue.match(/<article/g) ?? []).length, HUB_PLUGINS.length);
     assert.match(catalogue, /raw\.githubusercontent\.com\/RSPSApp\/tsps-client-plugins\/[a-f0-9]{40}\/plugins\/hd\/icon.png/);
     assert.match(catalogue, /\/missingicon.png/);
     assert.match(catalogue, /Remove Ground Markers/);
-    assert.match(catalogue, /Enable Anti-Drag/);
+    assert.match(panelHtml(fresh, defaults), /Enable Anti-Drag/);
     const starter = HUB_PLUGINS.find(entry => entry.descriptor.name === "Ground Markers")!;
     await fresh.remove(starter);
     const restart = new PluginManager(new EventBus(), defaults);
@@ -92,16 +110,14 @@ async function main(): Promise<void> {
     bus.subscribe(PluginChanged, event => changed.push(event.getPlugin()));
     manager.loadCorePlugins([Listing]);
     assert.equal(downloads, 0, "discovery does not download code");
-    const panel = () => renderToStaticMarkup(createElement(PluginListPanel, {
-        pluginManager: manager, configManager: config,
-    }));
-    assert.match(panel(), /Install Hub pilot/);
+    const panel = (hub = false) => panelHtml(manager, config, hub);
+    assert.match(panel(true), /Install Hub pilot/);
     assert.doesNotMatch(panel(), /Enable Hub pilot/);
     const install = manager.install(Listing);
     fail(new Error("unavailable"));
     await install;
     assert.equal(manager.isInstalled(Listing), false);
-    assert.match(panel(), /Retry Hub pilot/);
+    assert.match(panel(true), /Retry Hub pilot/);
     const retryInstall = manager.install(Listing);
     finish(Implementation);
     await retryInstall;

@@ -143,16 +143,14 @@ test("a logout while the jubbly is on the spit gives the raw jubbly back", (t) =
 });
 
 test("Inspect again mid-rescue: Aris's own line, named and headed as the recording shows her", () => {
-  // RFD-SkrachUglogwee ticks 88 and 1856: "Aris", head 4847. The Wiki's transcript names the speaker "Fortuneteller".
-  // A second copy of the module on an api whose hooks do nothing, so nothing is registered twice.
-  const skrach = require("../plugins/quests/quests/Skrach.RecipeForDisaster")(new Proxy({}, {
-    get: (target, key) => key === "core" ? core : (target[key] ?? (() => {})),
-  }), {});
-  const steps = skrach.arisAgainSteps([{ player: "What should I do now to help Skrach?" },
-    { type: "line", speaker: "Fortuneteller", text: "Skrach needs Jubbly chompy in order to be unfrozen." }]);
-  assert.equal(steps[1].speaker, "Aris");
-  assert.deepEqual(steps[1].speaker_ids, [4847]);
-  assert.equal(steps[0].player, "What should I do now to help Skrach?");
+  // RFD-SkrachUglogwee ticks 88 and 1856: "Aris", head 4847. The export names her Aris (osrsreboxed-db#214), and
+  // 11890 among her ids is the form tsps draws for live's head 4847 (FROZEN_ARIS in RecipeForDisaster.Quest.js).
+  const dialogues = require("../data/definitions/npc-dialogues.json");
+  const [ask, aris] = dialogues["Recipe for Disaster/Freeing Skrach Uglogwee"].variants["starting-off-inspecting-skrach-uglogwee-again"];
+  assert.deepEqual(ask, { player: "What should I do now to help Skrach?" });
+  assert.equal(aris.speaker, "Aris");
+  assert.ok(aris.speaker_ids.includes(11890), JSON.stringify(aris.speaker_ids));
+  assert.match(aris.text, /^Skrach needs Jubbly chompy in order to be unfrozen/);
 });
 
 // ---- Review of f6fb17b3e: saves at 90, the holds, the boat trips and the boat scene -------------------------------

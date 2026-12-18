@@ -77,7 +77,7 @@ Rechecked on 17 December 2026 on `3a7a54ad90`, after merging main (#8155, #8157,
 - **Old saves:** progress is stored as `skrach-progress`. A save from before this change keeps main's `skrach-stage`, whose numbers meant different steps. They are read through a table that never moves a player past a step they had reached; for example, main's 130, the rock, reads as 110.
 - **Logout:** a logout while the jubbly is on the spit gives back the raw jubbly. A logout just after the chompy is cooked still brings the boat.
 
-Known difference until the combined osrsreboxed-db PR: the Wiki's transcript names the speaker of the Inspect-again line "Skrach needs Jubbly chompy in order to be unfrozen, ..." as "Fortuneteller". The recording shows Aris (ticks 88 and 1856, head 4847), so tsps renames her when the line plays. Dumper fixes for the RFD quest line will come together in one osrsreboxed-db PR after the whole quest line is merged.
+The Inspect-again line "Skrach needs Jubbly chompy in order to be unfrozen, ..." is Aris, as recorded (ticks 88 and 1856, head 4847). The Wiki's transcript names her "Fortuneteller"; osrsreboxed-db#214 corrects the export, and tsps no longer renames her at runtime.
 
 Review fixes on `0e11b15c25` (17 December 2026):
 - **Old saves at 80:** main's `skrach-stage` 80, and its state bit 16, read as 100, because on main the boat had already come by then. A cooked chompy on the beach also replays the boat from 90, so a save made during the boat's lead-in is no longer stuck.
@@ -123,9 +123,9 @@ Differences left as they are:
 - Agrith's telegrab is rolled at 1 in 5 of his casts (4 of 20 in the recording). It puts the player on the free tile beside him nearest them; the recording's four pulls land on his west side, once a tile further out. Both fights are taken up again a tick after the pull, so on a 4-tick pull his next attack (melee, the player now beside him) comes a tick after the recording's fire blast on the pull tick (164, 176). His fire blast impact (131) and max hit (16) are the Wiki's, since every cast in the recording splashed.
 - Karamel's four lightbeam tile projectiles are not sent, and her hit lands a tick after the cast (0-6 in the recording).
 - Karamel's ranged attack beside the player is from the Wiki (the recording never stood next to her): it sends no projectile, since none is recorded or named, and its accuracy is the engine's roll from her dump stats rather than the Wiki's "very inaccurate".
-- The Cook's menus at 1850 4 and after the quest are not changed. Both add the generic "Could you give me some cooking advice?" talk, which main has at no stage. Their recorded lines are in the dumper corrections list.
+- The Cook's menus at 1850 4 and after the quest are not changed. Both add the generic "Could you give me some cooking advice?" talk, which main has at no stage, and the Lumbridge Cook's page differs from live beyond RFD (greetings, range lines). That is left for a separate Cook (Lumbridge) change.
 - On completion this server also unlocks four RFD music tracks the recording's account did not get (it most likely had them already).
-- Dumper fixes for the RFD quest line come together in one osrsreboxed-db PR after the whole quest line is merged. Until then, these lines are known differences: Aris's "Take care, I suspect the culinaromancer..." (live is lowercase), the Mother's summon line ("You've been lucky so far... but no more!" live), and the Cook's "Defeating" lines.
+- osrsreboxed-db#214 brings the page's text in line with the recording: Aris's "Take care, I suspect the culinaromancer..." (lower case), the Mother's summon line "You've been lucky so far... but no more!" and the Cook's "Defeating" lines.
 - Not checked in game: the Varrock Aris talk after the quest.
 
 ## Runs
@@ -233,7 +233,7 @@ Edge cases checked (unit tests unless said):
 - Double hand-in is refused by the rescue flag, which is set before the scroll opens.
 
 Differences left as they are:
-- Dumper fixes for the RFD quest line come together in one osrsreboxed-db PR after the whole quest line is merged. Until then these lines are known differences: the "again" briefing's two missing Aris lines ("Not just any creme brulee..." and "Although I happen to know..."; the player hears them because the first briefing is replayed), and the hand-in variant's "Congratulations, you have saved Sir Amik Varze." message, which live does not send (`amikFinish` plays Aris's line instead).
+- Resolved by osrsreboxed-db#214: the "again" variant now has the first briefing's two Aris lines and plays as it stands, and the hand-in variant is Aris's council line with no "Congratulations, you have saved Sir Amik Varze." message.
 - The Cook goes straight into "Can we talk about what happened in the dining room?"; the recording opens with his "Hello there…" menu first (opening scope).
 - Cinnamon's 1-tick delay is not copied. With ice gloves the flambe's fire lands as the recorded 0 hitsplat (+2) and 0 block (+8).
 - The lair portal (12260) and rope (12255) did not take the player out in play; the recording also left by teleport.
@@ -272,7 +272,7 @@ Edge cases checked (unit tests unless said):
 - Old saves: 15 (both ordinary ingredients shown) reads as 20, the briefing and King bits stand for 20 and 10, and a corpse half-stuffed under main's one-filling-at-a-time stuffing keeps its filling. Values only go up.
 - Wiki requirements: the greegree checks take every variant id of each greegree; the M'speak amulet is checked worn or carried.
 Differences left as they are:
-- Dumper fixes for the RFD quest line come together in one osrsreboxed-db PR after the whole quest line is merged. Until then these lines are known differences: the wise monkeys' first talk through "Who are you?" ends in a missing step where live goes on to the recipe (`fillMonkeyBriefing` copies it in at runtime), and the hand-in has an unavailable marker after the King's spell line (skipped at runtime).
+- Resolved by osrsreboxed-db#214: the wise monkeys' first talk through "Who are you?" ends with the recipe in the export, and the hand-in has no unavailable marker after the King's spell line; the runtime fill and skip are gone.
 - No route from the rope landing to the crack (pre-existing on main): from the rope at 2807,9202 the click walks south to 2807,9194 and stops. Live walks round by the north to 2804,9199. A second click from there works.
 - After all eight, the Lumbridge dining room doors still open the empty frozen room. The recording stops before this.
 - Not implemented: the empty chairs, `100monkeyvisible`, the music changes, the type-115 chat echo of boxes, and the agility rope's fail and jail.
@@ -402,4 +402,4 @@ Review 1 fixes, played in game:
 - A death underwater loses the pocket rocks and the sea-bed flag as a teleport does. This is inferred: no recording or Wiki page covers it.
 - Taken rocks come back after 7 ticks, as all ten of the recording's pairs show.
 
-No Pete line needs an osrsreboxed-db correction. Dumper fixes for the RFD quest line will come together in one osrsreboxed-db PR after the whole quest line is merged.
+No Pete line needs an osrsreboxed-db correction.

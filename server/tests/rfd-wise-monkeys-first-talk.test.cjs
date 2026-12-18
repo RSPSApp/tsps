@@ -553,3 +553,63 @@ test('Awowogei still opens his RFD conversation after MM1 completion', () => {
     assert.deepEqual(h.transcripts.at(-1), ['Recipe for Disaster/Freeing King Awowogei', 'ape-atoll-king-awowogei']);
   } finally { h.restoreTranscripts(); }
 });
+
+test('the first talk through "Who are you?" ends with the recipe, as recorded (ticks 670-701)', () => {
+  // osrsreboxed-db#214 fills the page's {{tmissing}} after "Well, in that case..." with the recipe lines.
+  const { h, p, talk } = setup();
+  try {
+    const shown = [];
+    const queue = ['Who are you?', 'So What exactly are you doing here?'];
+    runtime.startTranscript = (...args) => { h.transcriptCalls.push(args); return h.realStartTranscript(...args); };
+    assert.equal(talk({ player: p, npcId: core.NpcIdentifiers.MIZARU, clickType: 1, definition: { getActions: () => ['Talk-to'] }, handled: false }), true);
+    withHarnessConditions(h, () => {
+      for (let i = 0; i < 300 && (p.manager.getCurrent() || p.prompt); i++) {
+        if (p.prompt) {
+          const prompt = p.prompt;
+          const wanted = queue.length ? queue.shift() : prompt.options.at(-1);
+          const index = prompt.options.indexOf(wanted);
+          assert.ok(index >= 0, `${wanted} in ${JSON.stringify(prompt.options)}`);
+          shown.push(`> ${wanted}`);
+          p.prompt = null;
+          prompt.pairs[index * 2 + 1]();
+          continue;
+        }
+        const text = p.manager.getCurrent()?.getText?.();
+        if (text) shown.push(text);
+        p.manager.advance();
+      }
+    });
+    const from = shown.indexOf('> So What exactly are you doing here?');
+    assert.ok(from > 0, JSON.stringify(shown));
+    const after = shown.slice(from);
+    const well = after.findIndex(text => text.startsWith('Well, in that case, you definitely do need to know the recipe.'));
+    assert.ok(well > 0, JSON.stringify(after));
+    assert.match(after[well + 1], /^The King has a real soft spot for Roasted Giant Snake/);
+    assert.ok(after.slice(well).some(text => text.startsWith('Every monkey knows where to get hold of nuts and bananas')), JSON.stringify(after));
+    assert.equal(stage(p), 20, 'the recipe has been told');
+  } finally { h.restoreTranscripts(); }
+});
+
+test('Sir Amik\'s "again" briefing and hand-in play the imported pages (RFD-SirAmikVarze 288-302, 3149)', () => {
+  const h = harness(), p = dialoguePlayer();
+  try {
+    const page = 'Recipe for Disaster/Freeing Sir Amik Varze';
+    const first = runImportedVariant(h, p, core.NpcIdentifiers.ARIS_2, page, 'starting-out-inspecting-sir-amik-varze');
+    const again = runImportedVariant(h, p, core.NpcIdentifiers.ARIS_2, page, 'starting-out-inspecting-sir-amik-varze-again');
+    assert.deepEqual(again.slice(0, 2), ['Could you give me that recipe again, please?', 'Certainly, forgetful hero.']);
+    assert.deepEqual(again.slice(2), first);
+    assert.ok(again.includes('Not just any creme brulee mind you, but a creme brulee supreme!'));
+    assert.ok(again.includes('Although I happen to know that one of the ingredients is the egg of the evil chicken.'));
+    const finish = runImportedVariant(h, p, core.NpcIdentifiers.ARIS_2, page, 'finishing-up-using-the-brulee-supreme-on-sir-amik-varze');
+    assert.equal(finish.length, 1, JSON.stringify(finish));
+    assert.match(finish[0], /^Good work adventurer, I've teleported them away to safety!/);
+  } finally { h.restoreTranscripts(); }
+});
+
+test('King Awowogei\'s hand-in goes from the spell line straight to the player\'s question (ticks 4505-4506)', () => {
+  const dialogues = require('../data/definitions/npc-dialogues.json');
+  const steps = dialogues['Recipe for Disaster/Freeing King Awowogei'].variants['finishing-up-feeding-king-awowogei'];
+  assert.ok(steps.every(step => step.type !== 'unavailable'));
+  const spell = steps.findIndex(step => step.text?.endsWith('Yes there is a spell.'));
+  assert.deepEqual(steps[spell + 1], { player: 'Will you let me know how to cast it?' });
+});

@@ -95,6 +95,7 @@ const REASONS = Object.freeze({
   "actions.waitForTicks": "composes reads: tick; actions: checkpoint; waits",
   "actions.waitForTradeRequest": "composes actions: waitForChat; waits",
   "actions.walkTo": "composes writes: setRun; reads: tick, getPlayer; actions: dismissBlockingUI; waits",
+  "actions.planRoute": "composes queries: planTravel; reads: tick; waits (one plan spread over game ticks)",
   "actions.withdrawItem": "composes writes: clickComponent, bankWithdraw, countDialog; reads: isBankOpen, getBankItems, findBankItem, getVarbit, getInventory, ...; actions: waitForTicks, waitForCondition; waits",
   "admin.allPlayers": "server-only: a world-wide list of players is a server list",
   "admin.approachBlockedObject": "server-only: walks the server player to a blocked object without clicks",

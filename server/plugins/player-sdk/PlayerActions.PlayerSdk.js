@@ -25,8 +25,10 @@ const GE_BUY_SLOT = 3;
 const GE_SELL_SLOT = 4;
 const CHARACTER_DESIGN_GROUP = 679;
 const MAX_WALK_LEGS = 60;
-// Route plans in one game tick, all bots together (a plan that finds no way can take most of a second).
+// Route planning in one game tick, all bots together: a search runs in slices of PLAN_SLICE tiles (a few ms each) and, once this
+// tick's share is spent, goes on next tick, so a plan that finds no way (up to 600 000 tiles, about 2 s at once) never holds a tick.
 const PLAN_MS_PER_TICK = 100;
+const PLAN_SLICE = 4000;
 const planning = { tick: -1, ms: 0 };
 const BANK_NOTE_VARBIT = 3958;
 const DOOR_RETRIES = 3;
@@ -215,6 +217,26 @@ class PlayerActions {
    * walkTo by travel: sdk.planTravel's route, walked on each floor and its transports clicked. A
    * transport that does not take the player where the route says is routed around.
    */
+  /**
+   * queries.planTravel(x, y, z, options), the same answer, spread over game ticks: it searches a slice at a time and waits a tick
+   * whenever the bots' shared share of this tick is spent, so a long or failing search never stalls the game. Use it for any plan
+   * whose route may be long or not exist; a script waits for it as for any action.
+   */
+  async planRoute(x, y, z, options = {}) {
+    const generator = this.sdk[require("./Travel.PlayerSdk").PLANNING];
+    // An SDK without the generator form (a test double) plans at once, still within the tick's share.
+    const search = typeof generator === "function" ? generator.call(this.sdk, x, y, z, { ...options, slice: PLAN_SLICE })
+      : (function* (sdk) { return sdk.queries.planTravel(x, y, z, options); })(this.sdk);
+    for (;;) {
+      while (planning.tick === this.sdk.read.tick() && planning.ms >= PLAN_MS_PER_TICK) await this.sdk.actions.waitForTicks(1);
+      if (planning.tick !== this.sdk.read.tick()) Object.assign(planning, { tick: this.sdk.read.tick(), ms: 0 });
+      const started = Date.now();
+      const next = search.next();
+      planning.ms += Date.now() - started;
+      if (next.done) return next.value;
+    }
+  }
+
   async #travel(x, y, z, tolerance, deadline, { teleports = false } = {}) {
     const avoid = new Set();
     const legs = []; // what was taken, for the result
@@ -225,12 +247,8 @@ class PlayerActions {
       const here = at();
       if (here.z === z && chebyshev(here, { x, y }) <= tolerance) return done(ok(`Arrived at (${here.x}, ${here.y}, ${here.z})`, { x: here.x, y: here.y, z: here.z }));
       if (this.sdk.read.tick() >= deadline) return done(fail("timeout", `Travel timed out at (${here.x}, ${here.y}, ${here.z}), destination (${x}, ${y}, ${z})`));
-      // Plans run on the game thread and bots resume together: once this tick's plans have taken their share, wait a tick.
-      while (planning.tick === this.sdk.read.tick() && planning.ms >= PLAN_MS_PER_TICK) await this.sdk.actions.waitForTicks(1);
-      const started = Date.now();
-      const route = this.sdk.queries.planTravel(x, y, z, { avoid: [...avoid], exact: tolerance === 0, teleports });
-      if (planning.tick !== this.sdk.read.tick()) Object.assign(planning, { tick: this.sdk.read.tick(), ms: 0 });
-      planning.ms += Date.now() - started;
+      // Plans run on the game thread and bots resume together: planRoute spreads each over ticks within their shared share.
+      const route = await this.planRoute(x, y, z, { avoid: [...avoid], exact: tolerance === 0, teleports });
       if (route.result === "needs-requirements") {
         return done(fail("needs_requirements", `The way to (${x}, ${y}, ${z}) needs: ${route.needs.map((need) => `${need.menu} (${need.unmet.join(", ")})`).join("; ")}`, { needs: route.needs }));
       }

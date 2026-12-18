@@ -3582,21 +3582,25 @@ test("Bank Heist (Demonic Pacts): Teleport lists the regions, a region its banks
   for (const other of [who.without, who.main]) assert.equal(click(other, I.BANKERS_BRIEFCASE, "Teleport").handled, false);
 });
 
-test("Bank Heist: no bank lands on the bankers' side of its counter; Tal Teklan's is before the booth", () => {
+test("Bank Heist: no bank lands closed in or in the water; Tal Teklan and Chest-wreck take live's recorded tiles (rsprox.net 3340, 3282)", () => {
   core.RegionManager.init();
   const Teleports = require("../plugins/modes/leaguerelics/Teleports.LeagueRelics");
-  // The smallest real room is Darkmeyer's bank, 11 tiles behind its door; Tal Teklan's bankers stand in 3.
+  // The smallest real places are Chest-wreck's islet (10 tiles, with its rowboat) and Darkmeyer's bank (11,
+  // behind its door); Tal Teklan's bankers stand in 3.
   const ROOM = 10;
   for (const bank of HEIST_DATA.destinations) {
     core.RegionManager.loadMapFiles(bank.x, bank.y);
     const landed = Teleports.landing(new Location(bank.x, bank.y, bank.z ?? 0));
     assert.ok(!core.RegionManager.blocked(landed, null), `${bank.name}: lands on open floor`);
+    assert.ok(bank.name === "Port Sarim" /* a jetty over water */ || !core.RegionManager.isWater(landed), `${bank.name}: ${landed.getX()},${landed.getY()} is in the water`);
     assert.ok(Teleports.reach(landed, ROOM) >= ROOM, `${bank.name}: ${landed.getX()},${landed.getY()} is closed in`);
   }
-  const teklan = HEIST_DATA.destinations.find((bank) => bank.name === "Tal Teklan");
-  const tile = new Location(teklan.x, teklan.y, teklan.z);
-  assert.ok(Teleports.landing(tile).equals(tile), "its own tile");
-  assert.ok(Teleports.reach(tile, 100) >= 100, "out in the town");
+  for (const [name, x, y] of [["Tal Teklan", 1242, 3121], ["Chest-wreck", 3766, 3899]]) {
+    const bank = HEIST_DATA.destinations.find((entry) => entry.name === name);
+    assert.deepEqual([bank.x, bank.y, bank.z], [x, y, 0], `${name}: live's tile`);
+    const tile = new Location(x, y, 0);
+    assert.ok(Teleports.landing(tile).equals(tile), `${name}: lands on its own tile`);
+  }
 });
 
 test("Bank Heist: Cam Torum's bank is on the city's plane (#7169)", () => {

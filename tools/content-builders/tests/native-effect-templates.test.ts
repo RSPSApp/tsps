@@ -153,6 +153,44 @@ test('every audited native reference imports explicit roll rules and reusable me
     }finally{cache.close();}
 });
 
+test('exported Retainer pays the configured energy once on acceptance and nothing on refusal', async () => {
+    const cwd = process.cwd();
+    process.chdir(path.join(root, 'server'));
+    const cache = new BuilderCache(root);
+    try {
+        const {PluginManager} = await import('../../../server/src/main/typescript/elvarg/plugins/PluginManager');
+        const api = PluginManager.createApi('RetainerRecipeTest');
+        const reference = cache.specialDonors('Blisterwood flail').rows[0];
+        const special = {...newNativeSpecial(reference), energy: 35};
+        assert.equal(special.activation, 'melee');
+        const config = compileEffects({id:'retainer-cast', kind:'gear', ids:{definition:60888},
+            settings:{equipmentType:'WEAPON',specialFrom:-1}, effects:{...newEffects(),special}});
+        const {CombatSpecial} = api.core;
+        const player = {}, target = {}, payments = [];
+        let accepted = false;
+        const castRetainer = (actor, victim, energy) => {
+            assert.equal(actor, player);
+            assert.equal(victim, target);
+            if (accepted) payments.push(energy);
+            return accepted;
+        };
+        const core = {...api.core, CombatSpecial: class extends CombatSpecial {
+            static getById(id) { return id === 'retainer' ? {getCombatMethod: () => ({castRetainer})} : super.getById(id); }
+            static drain() { assert.fail('the recipe must not charge again'); }
+        }};
+        const life = registerEffects({...api, core}, config);
+        try {
+            const method = CombatSpecial.getForWeaponId(60888).getCombatMethod();
+            method.start(player, target);
+            assert.deepEqual(payments, []);
+            accepted = true;
+            method.start(player, target);
+            assert.deepEqual(payments, [35]);
+            assert.deepEqual(method.hits(player, target), []);
+        } finally { life.dispose(); }
+    } finally { cache.close(); process.chdir(cwd); }
+});
+
 test('legacy authors keep their values and custom visuals when the native base is materialized',async()=>{
     const {materializeSpecial,validateEffects}=await import('../shared/effects.mjs'),cache=new BuilderCache(root);try{
         const reference=cache.specialDonors('Ancient godsword').rows.find(row=>row.name==='Ancient godsword');

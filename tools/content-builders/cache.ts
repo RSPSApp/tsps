@@ -28,6 +28,8 @@ import {describeAnimationRig,evaluateClassicPose,rigFingerprint} from './shared/
 const {SeqBase}=require(path.join(root,'client/rs/model/seq/SeqBase'));
 const {SeqFrame}=require(path.join(root,'client/rs/model/seq/SeqFrame'));
 
+const FRAME_ARCHIVE_OFFSET = 35000;
+
 export class BuilderCache {
     readonly info: any;
     private store: any;
@@ -130,6 +132,18 @@ export class BuilderCache {
         if(project.nativeSource&&(project.nativeSource.duration!==source.nativeSource?.duration||project.loop!==source.loop||project.priority!==source.priority))throw new Error('This weighted source preserves native timing, looping and priority. Changes require a skeletal sequence writer.');
         if(source.rig?.signature!==project.referenceRig)throw new Error('The actor uses a different native rig. Start a compatible clip or map its groups explicitly.');
     }
+    private occupiedAnimationSlots?: Set<number>;
+
+    nativeAnimationSlotOccupied(sequenceId: number): boolean {
+        if (!this.occupiedAnimationSlots) {
+            const skeletons = CacheIndexDat2.fromStore(1, this.store).getArchiveIds();
+            const frames = CacheIndexDat2.fromStore(0, this.store).getArchiveIds();
+            this.occupiedAnimationSlots = new Set(skeletons);
+            for (const id of frames) this.occupiedAnimationSlots.add(id + FRAME_ARCHIVE_OFFSET);
+        }
+        return this.occupiedAnimationSlots.has(sequenceId);
+    }
+
     animationNativeAssets(project:any){
         if(this.info.game!=='oldschool')throw new Error('Native staging is currently verified for OSRS dat2 caches.');
         if(project.nativeSource){
@@ -143,9 +157,9 @@ export class BuilderCache {
             if(maxVertexError||maxAlphaError)throw new Error('Skeletal native round-trip validation failed.');
             return {files:[{path:`cache/2/12/${project.sequenceId}.bin`,data:Buffer.from(sequence)},{path:`dependencies/${curveIndex}/${source.skeletalId>>>16}/${source.skeletalId&65535}.bin`,data:Buffer.from(raw)},{path:`dependencies/1/${skeletonId}/0.bin`,data:Buffer.from(base)}],report:{format:'osrs-dat2-skeletal-preserved',revision:this.info.revision,sequenceId:project.sequenceId,sourceSequenceId:project.nativeSource.sequenceId,skeletonId,frames:source.getSkeletalDuration(),maxVertexError,maxAlphaError,maxColourError:0,timingExact:true,rigSignature:`skeletal-${skeletonId}`,note:'Native curves preserved without editing. Dependencies retain their original identities and must match byte-for-byte.'}};
         }
-        const row=compileRigAnimation(project),skeletonId=project.sequenceId,frameArchiveId=project.sequenceId-35000;
+        const row=compileRigAnimation(project),skeletonId=project.sequenceId,frameArchiveId=project.sequenceId-FRAME_ARCHIVE_OFFSET;
         if(frameArchiveId>32767)throw new Error('No signed native frame archive is available for this sequence ID.');
-        for(const [index,id]of [[1,skeletonId],[0,frameArchiveId]])if(CacheIndexDat2.fromStore(index,this.store as any).getArchiveIds().includes(id))throw new Error('The staged native asset ID already exists. Save a copy to allocate a new identity.');
+        if(this.nativeAnimationSlotOccupied(project.sequenceId))throw new Error('The staged native asset ID already exists. Save a copy to allocate a new identity.');
         const encoded=encodeClassicAnimation(row,{skeletonId,frameArchiveId}),{Dat2SeqBase}=require(path.join(root,'client/rs/model/seq/SeqBase')),{Dat2SeqFrame}=require(path.join(root,'client/rs/model/seq/SeqFrame')),{SeqType}=require(path.join(root,'client/rs/config/seqtype/SeqType')),{ByteBuffer}=require(path.join(root,'client/rs/io/ByteBuffer'));
         const base=Dat2SeqBase.load(this.info,skeletonId,new Int8Array(encoded.skeleton)),sequence=new SeqType(row.id,this.info);sequence.decode(new ByteBuffer(new Int8Array(encoded.sequence)));
         const mesh=this.animationRig(project).mesh,data=new Int8Array(encodeModel(mesh));let maxVertexError=0,maxAlphaError=0,maxColourError=0;
@@ -321,7 +335,12 @@ export class BuilderCache {
                 const constants = new Map<string, any>(),functions=new Map<string,any>(),bindings=new Map<string,any>();
                 const collect = (node: any) => {
                     if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && node.initializer) constants.set(node.name.text, node.initializer);
-                    if(ts.isBinaryExpression(node)&&node.operatorToken.kind===ts.SyntaxKind.EqualsToken&&ts.isIdentifier(node.left)&&ts.isNewExpression(node.right))constants.set(node.left.text,node.right);
+                    if (ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.EqualsToken && ts.isIdentifier(node.left)) {
+                        const rhs = node.right;
+                        if (ts.isNewExpression(rhs) || (ts.isCallExpression(rhs) && ts.isPropertyAccessExpression(rhs.expression) && rhs.expression.name.text === 'getSeqId')) {
+                            constants.set(node.left.text, rhs);
+                        }
+                    }
                     if(ts.isFunctionDeclaration(node)&&node.name)functions.set(node.name.text,node);
                     ts.forEachChild(node, collect);
                 };collect(tree);
@@ -345,6 +364,7 @@ export class BuilderCache {
                         if(ts.isIdentifier(node.expression)&&node.expression.text==='mechanicSchema')return mechanicSchema(evaluate(node.arguments[0],depth+1),evaluate(node.arguments[1],depth+1));
                         if(ts.isPropertyAccessExpression(node.expression)&&node.expression.name.text==='keys'){const value=evaluate(node.expression.expression,depth+1);if(value instanceof Map||value instanceof Set)return [...value.keys()];}
                         if(ts.isPropertyAccessExpression(node.expression)&&node.expression.name.text==='projectileEnd'){const profile=evaluate(node.arguments[0],depth+1);if(Number.isFinite(profile?.speed))return profile.speed;}
+                        if(ts.isPropertyAccessExpression(node.expression)&&node.expression.name.text==='getSpotanimId'){const name=evaluate(node.arguments[0],depth+1);return [...this.gamevals(8)].find(([,value])=>value===name)?.[0];}
                         if(ts.isPropertyAccessExpression(node.expression)&&node.expression.name.text==='getSeqId'){const name=evaluate(node.arguments[0],depth+1);return [...this.sequenceNames()].find(([,value])=>value===name)?.[0];}
                         if(ts.isIdentifier(node.expression)){const fn=functions.get(node.expression.text),returned=fn?.body?.statements.find((n:any)=>ts.isReturnStatement(n));if(returned)return evaluate(returned.expression,depth+1);}
                     }
@@ -371,7 +391,18 @@ export class BuilderCache {
                 const animations=new Set<number>(),graphics=new Set<number>();
                 const visuals=(node:any)=>{if(ts.isNewExpression(node)&&node.arguments?.length){const name=node.expression.getText(tree),id=evaluate(node.arguments[0]);if(Number.isInteger(id)&&id>=0&&id<65535){if(name==='Animation')animations.add(id);if(name==='Graphic')graphics.add(id);}}ts.forEachChild(node,visuals);};visuals(tree);
                 const visualClips:any[]=[],soundClips:any[]=[],projectileClips:any[]=[];
-                const soundCalls=(node:any)=>{if(ts.isCallExpression(node)&&ts.isPropertyAccessExpression(node.expression)&&node.expression.name.text==='createProjectile'){let owner=node.parent;while(owner&&!ts.isMethodDeclaration(owner))owner=owner.parent;const [id,delay,end,startHeight,endHeight]=node.arguments.slice(2,7).map((arg:any)=>evaluate(arg));if(owner?.name?.getText(tree)==='start'&&[id,delay,end,startHeight,endHeight].every(Number.isFinite)&&end>delay){let angle=16,progress=64,chain=node.parent;for(let i=0;i<8&&chain;i++,chain=chain.parent)if(ts.isCallExpression(chain)&&ts.isPropertyAccessExpression(chain.expression)){if(chain.expression.name.text==='withAngle')angle=evaluate(chain.arguments[0])??angle;if(chain.expression.name.text==='withProgress')progress=evaluate(chain.arguments[0])??progress;}projectileClips.push({id,delayCycles:delay,baseCycles:end,cyclesPerTile:0,startHeight,endHeight,angle,progress});}}if(ts.isCallExpression(node)&&ts.isPropertyAccessExpression(node.expression)&&['sendSound','playAreaSoundAt'].includes(node.expression.name.text)){let owner=node.parent;while(owner&&!ts.isMethodDeclaration(owner))owner=owner.parent;if(owner?.name?.getText(tree)==='start'){const sound=evaluate(node.arguments[1]);if(Number.isInteger(sound?.id))soundClips.push({...sound,area:node.expression.name.text==='playAreaSoundAt',recipient:/target/.test(node.arguments[0]?.getText(tree))?'target':'player'});}}ts.forEachChild(node,soundCalls);};soundCalls(tree);
+                const readPacketSound = (node: any) => {
+                    if (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression) && node.expression.name.text === 'sendSoundEffect') {
+                        const receiver = node.expression.expression;
+                        let owner = node.parent;
+                        while (owner && !ts.isMethodDeclaration(owner)) owner = owner.parent;
+                        if (owner?.name?.getText(tree) === 'start' && ts.isCallExpression(receiver) && receiver.expression.name?.text === 'getPacketSender') {
+                            const [id, loops, delayCycles] = node.arguments.map((arg: any) => evaluate(arg));
+                            if ([id, loops, delayCycles].every(Number.isInteger)) soundClips.push({id, loops, delayCycles, recipient: receiver.expression.expression.getText(tree) === 'target' ? 'target' : 'player'});
+                        }
+                    }
+                };
+                const soundCalls=(node:any)=>{readPacketSound(node);if(ts.isCallExpression(node)&&ts.isPropertyAccessExpression(node.expression)&&node.expression.name.text==='createProjectile'){let owner=node.parent;while(owner&&!ts.isMethodDeclaration(owner))owner=owner.parent;const [id,delay,end,startHeight,endHeight]=node.arguments.slice(2,7).map((arg:any)=>evaluate(arg));if(owner?.name?.getText(tree)==='start'&&[id,delay,end,startHeight,endHeight].every(Number.isFinite)&&end>delay){let angle=16,progress=64,chain=node.parent;for(let i=0;i<8&&chain;i++,chain=chain.parent)if(ts.isCallExpression(chain)&&ts.isPropertyAccessExpression(chain.expression)){if(chain.expression.name.text==='withAngle')angle=evaluate(chain.arguments[0])??angle;if(chain.expression.name.text==='withProgress')progress=evaluate(chain.arguments[0])??progress;}projectileClips.push({id,delayCycles:delay,baseCycles:end,cyclesPerTile:0,startHeight,endHeight,angle,progress});}}if(ts.isCallExpression(node)&&ts.isPropertyAccessExpression(node.expression)&&['sendSound','playAreaSoundAt'].includes(node.expression.name.text)){let owner=node.parent;while(owner&&!ts.isMethodDeclaration(owner))owner=owner.parent;if(owner?.name?.getText(tree)==='start'){const sound=evaluate(node.arguments[1]);if(Number.isInteger(sound?.id))soundClips.push({...sound,area:node.expression.name.text==='playAreaSoundAt',recipient:/target/.test(node.arguments[0]?.getText(tree))?'target':'player'});}}ts.forEachChild(node,soundCalls);};soundCalls(tree);
                 const graphicId=(node:any,depth=0):any=>{if(!node||depth>8)return;if(ts.isIdentifier(node))return graphicId(constants.get(node.text),depth+1);if(ts.isNewExpression(node)&&node.expression.getText(tree)==='Graphic')return evaluate(node.arguments?.[0]);};
                 const calls=(node:any)=>{if(ts.isCallExpression(node)&&ts.isPropertyAccessExpression(node.expression)&&['performGraphic','performGraphicInSlot'].includes(node.expression.name.text)){
                     const id=graphicId(node.arguments[node.expression.name.text==='performGraphic'?0:1]);if(Number.isInteger(id)&&id>=0){const receiver=node.expression.expression.getText(tree),recipient=/target|victim|getTarget/i.test(receiver)?'target':'player';let owner=node.parent;while(owner&&!ts.isMethodDeclaration(owner))owner=owner.parent;const phase=owner?.name?.getText(tree)==='start'||recipient==='player'?'launch':'impact';if(!visualClips.some(c=>c.id===id&&c.recipient===recipient&&c.phase===phase))visualClips.push({id,recipient,phase});}

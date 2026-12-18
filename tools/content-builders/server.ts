@@ -57,7 +57,7 @@ export function createBuilderServer({ root = findRoot(), directory = process.env
     const store = new ProjectStore(directory, root);
     // The existing store reserves six standard actions. Optional attack clips
     // reserve their own eight-ID block and are considered by every HTTP allocator.
-    const reserveSequences = (count: number, reserved: any[] = []) => {
+    const reserveSequences = (count: number, reserved: any[] = [], nativeAnimation = false) => {
         const used=new Set<number>(),include=(ids:any)=>{
             for(const [base,length] of [[ids?.sequenceBase,ids?.sequenceCount??6],[ids?.attackSequenceBase,8]])if(Number.isInteger(base))for(let n=0;n<length;n++)used.add(base+n);
         };
@@ -68,7 +68,7 @@ export function createBuilderServer({ root = findRoot(), directory = process.env
         if(fs.existsSync(imported))for(const entry of fs.readdirSync(imported,{withFileTypes:true}))if(entry.isDirectory()){
             const dir=path.join(imported,entry.name);for(const name of fs.readdirSync(dir).filter(n=>n.endsWith('.plugin.js'))){const file=path.join(dir,name);if(fs.statSync(file).size>1024*1024)continue;const match=fs.readFileSync(file,'utf8').match(/^\/\/ content-builders:identity (.+)\n/);if(match){const identity=JSON.parse(match[1]);for(const ids of identity.items??[identity])include(ids);}}
         }
-        for(let base=Math.max(50000,cache.counts().seq);base+count-1<=65534;base++)if(Array.from({length:count},(_,n)=>base+n).every(id=>!used.has(id)))return base;
+        for(let base=Math.max(50000,cache.counts().seq);base+count-1<=65534;base++)if(Array.from({length:count},(_,n)=>base+n).every(id=>!used.has(id) && (!nativeAnimation || !cache.nativeAnimationSlotOccupied(id))))return base;
         throw new Error('No custom movement IDs remain.');
     };
     const allocateIdentity=(kind:string,reserved:any[]=[])=>({...store.allocate(kind,reserved),sequenceBase:reserveSequences(6,reserved)});
@@ -103,8 +103,9 @@ export function createBuilderServer({ root = findRoot(), directory = process.env
     const loadAnimation=()=>{
         if(!editors.includes('animation'))throw new Error('Animation Editor is not enabled. Native quest animations still work; saved animation references need an optional animation provider.');
         if(!animationServices){const {createAnimationApi}=requireModule('./animation-api.ts'),{createAnimationAgent}=requireModule('./animation-agent.mjs'),{handleAnimationMcp}=requireModule('./animation-transport.mjs'),{animationPlaytest}=requireModule('./animation-playtest.ts');
-            const api=createAnimationApi({root,directory,cache,creatureStore:store,allocateCreature:()=>allocateIdentity('npc'),allocateGear:()=>allocateIdentity('gear'),reserve:()=>reserveSequences(1),json,body});
-            const agent=createAnimationAgent({cache,store:api.store,reserve:()=>reserveSequences(1),compile:api.compile,createActor:api.createActor,playtest:(input:any)=>animationPlaytest(input,clientPort)});animationServices={api,agent,handleAnimationMcp};
+            const reserve = () => reserveSequences(1, [], true);
+            const api=createAnimationApi({root,directory,cache,creatureStore:store,allocateCreature:()=>allocateIdentity('npc'),allocateGear:()=>allocateIdentity('gear'),reserve,json,body});
+            const agent=createAnimationAgent({cache,store:api.store,reserve,compile:api.compile,createActor:api.createActor,playtest:(input:any)=>animationPlaytest(input,clientPort)});animationServices={api,agent,handleAnimationMcp};
         }return animationServices;
     };
     const animationCacheForProject=(project:any)=>(Array.isArray(project.items)?project.items:documentItems(project)).some((item:any)=>item.animationDependencies?.length)?loadAnimation().api.cacheForProject(project):cache;

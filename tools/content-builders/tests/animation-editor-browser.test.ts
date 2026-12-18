@@ -66,7 +66,7 @@ test('Animation Editor authors player and creature clips, imports cache movement
         await click('save');await wait(`document.getElementById('saved-state').textContent==='Saved'`);await click('export');await wait(`document.getElementById('export-dialog').open`);assert.match(await evaluate(`document.getElementById('export-summary').textContent`),/Native round trip passed/);await evaluate(`document.getElementById('export-dialog').close()`);
         await change('name','Unsaved wave draft');await evaluate(`window.__beforeAnimationReload=true`);await call('Page.reload');await wait(`!window.__beforeAnimationReload && document.getElementById('name')?.value==='Unsaved wave draft' && document.getElementById('saved-state').textContent==='Unsaved'`);
         await click('save');await wait(`document.getElementById('saved-state').textContent==='Saved'`);
-        await change('actor-kind','player');await click('new');await wait(`document.getElementById('identity').textContent.includes('Sequence 50001')`);
+        await change('actor-kind','player');await click('new');await wait(`/^Sequence [0-9]+ ·/.test(document.getElementById('identity').textContent) && !document.getElementById('identity').textContent.startsWith('Sequence ${saved.project.sequenceId} ·')`);
         await evaluate(`(()=>{
             const fetchRequest=window.fetch;
             window.__rigEquipment=[];

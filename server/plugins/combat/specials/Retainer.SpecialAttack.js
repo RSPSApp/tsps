@@ -100,7 +100,11 @@ module.exports = function registerRetainerSpecialAttack(api) {
     }
 
     start(character, target) {
-      if (!character.isPlayer()) return;
+      this.castRetainer(character, target, DRAIN);
+    }
+
+    castRetainer(character, target, energy) {
+      if (!character.isPlayer() || !target) return false;
       const player = character.getAsPlayer();
       const request = { npc: target, heldId: null };
       if (target.isNpc()) api.emitCustomEvent("vampyres:held-form", request);
@@ -113,7 +117,7 @@ module.exports = function registerRetainerSpecialAttack(api) {
         return;
       }
       const weaponId = CombatSpecial.weaponIdFor(player);
-      CombatSpecial.drain(player, DRAIN);
+      CombatSpecial.drain(player, energy);
       player.setSpecialActivated(false);
       CombatSpecial.updateBar(player);
       player.performAnimation(castAnimation(weaponId));
@@ -125,6 +129,7 @@ module.exports = function registerRetainerSpecialAttack(api) {
       const cast = {};
       TaskManager.submit(new CountdownTask(cast, 1, () => land(player, target)));
       TaskManager.submit(new CountdownTask(cast, 2, () => stop(player, target, lock)));
+      return true;
     }
   }
 

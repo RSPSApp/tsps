@@ -136,6 +136,15 @@ function dropBoost(player, effect) {
   }
 }
 
+/**
+ * A death restores the combat levels to base, taking the medal's boost with it, so what the medal recorded as granted is
+ * stale: the effect itself carries over the death in Vampyrium (Wiki), and its next reapply records fresh amounts.
+ */
+function afterDeath(player) {
+  const effect = effects.get(player);
+  if (effect) effect.granted = {};
+}
+
 function clearEffect(player, effect) {
   const sender = player.getPacketSender();
   if (effect.prayer) {
@@ -246,6 +255,7 @@ function attach(pluginApi) {
 module.exports = {
   attach,
   inVampyrium,
+  afterDeath,
   MESSAGES,
   MAP,
   _test: { effects, PRAYER_START_VARP, PRAYER_STEPS_VARBIT, MAGIC_START_VARP, MAGIC_STEPS_VARBIT, BOOSTS, BOOST_FLAT, boostAmount },

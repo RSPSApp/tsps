@@ -3,6 +3,7 @@
 const Common = require("./Common.MaggotKing");
 const Instance = require("./Instance.MaggotKing");
 const Scoreboard = require("./Scoreboard.MaggotKing");
+const Supplies = require("./Supplies.MaggotKing");
 const KILLS_ATTRIBUTE = "maggot-king:kills";
 const BEST_TICKS_ATTRIBUTE = "maggot-king:best-ticks";
 const MONSTER = "Maggot King";
@@ -31,6 +32,7 @@ function death(event) {
   event.handled = true;
   Scoreboard.died(event.player);
   event.player.moveTo(Common.loc(Common.data.respawn));
+  Supplies.afterDeath(event.player);
   session.area.leave(event.player, false);
 }
 /** Combat Achievements' count for the King (it counts the death itself), or 0 when it doesn't answer. */

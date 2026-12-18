@@ -3435,6 +3435,30 @@ test('a death in the lair respawns the player inside Vampyrium, and the medal\'s
   assert.ok(skills.getCurrentLevel(core.Skill.PRAYER) > 10, 'and keeps restoring Prayer after the respawn');
 });
 
+test('after a real death the medal forgets the boost it gave, so leaving Vampyrium leaves a later potion alone', t => {
+  const p = player(t);
+  const session = enter(p);
+  quiet(session.fight);
+  const skills = p.getSkillManager();
+  for (const skill of ['ATTACK', 'STRENGTH', 'DEFENCE', 'RANGED', 'MAGIC']) {
+    skills.setMaxLevels(core.Skill[skill], 99, false).setCurrentLevels(core.Skill[skill], 99, false);
+  }
+  t.mock.method(Math, 'random', () => 0); // the first roll decides: the boost
+  const id = core.ItemIdentifiers.DULL_ANCIENT_MEDAL;
+  clickOption(p, id, inventoryItem(p, id), 'Polish');
+  assert.equal(skills.getCurrentLevel(core.Skill.ATTACK), 118, 'the medal boosted Attack');
+  p.setHitpoints(0);
+  until(() => Instance.sessionOf(p) === null, 20, 'the native death reaches the recovery handler');
+  until(() => !p.isDying && p.getHitpoints() > 0, 8, 'the native death restoration finishes');
+  assert.equal(skills.getCurrentLevel(core.Skill.ATTACK), 99, 'the death took the boost back');
+  assert.equal(Supplies._test.effects.has(p), true, 'the effect carries over the death');
+  skills.setCurrentLevel(core.Skill.ATTACK, 118, false); // a super combat drunk after the respawn
+  p.moveTo(new core.Location(3222, 3218, 0));
+  ticks(2);
+  assert.equal(Supplies._test.effects.has(p), false, 'leaving Vampyrium ends the effect');
+  assert.equal(skills.getCurrentLevel(core.Skill.ATTACK), 118, 'and does not take the dose\'s share off');
+});
+
 test('Vampyrium\'s own Castle Drakan counts as Vampyrium, the main-map castle does not', t => {
   const p = player(t);
   const at = (x, y, z) => { p.moveTo(new core.Location(x, y, z)); return Supplies.inVampyrium(p); };

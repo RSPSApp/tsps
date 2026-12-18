@@ -24376,7 +24376,8 @@ const rfdJournalCases = [
 for (const [name, key, flag, end, checkpoints] of rfdJournalCases) {
   if (!checkpoints) continue;
   test(`RFD native journal ${name}: uninspected, each saved step, freed and parent completion`, () => {
-    const f = rfdJournalFixture();
+    // King Awowogei's stage 30 line is for a raw stuffed snake still to cook (7577); after a burn see the test below.
+    const f = rfdJournalFixture(name === 'King Awowogei' ? { inventory: [7577] } : {});
     const rowName = `Recipe for Disaster - ${name}`;
     assert.match(f.open(rowName).text, /I need to inspect/);
     assert.doesNotMatch(f.open(rowName).text, /QUEST COMPLETE/);
@@ -24657,6 +24658,13 @@ test('RFD the Cook recalls the brulee once Aris has briefed the player about Sir
   attributes.set('recipe-for-disaster:amik-stage', 5);
   assert.equal(ask('If the player has inspected Sir Amik Varze:'), true);
   assert.equal(ask('If the player has not inspected Sir Amik Varze:'), false);
+});
+
+test('RFD native journal King Awowogei: after a burn with no raw snake left, another snake is to be stuffed', () => {
+  const f = rfdJournalFixture({ attributes: { 'recipe-for-disaster:awowogei-stage': 30 } });
+  const result = f.open('Recipe for Disaster - King Awowogei');
+  assert.match(result.text, /stuff another Giant Snake/);
+  assert.doesNotMatch(result.text, /cook the stuffed snake/);
 });
 
 test('RFD the Cook knows King Awowogei is inspected once Aris has given 1914 its 5', () => {

@@ -3723,9 +3723,11 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     if (quest.isComplete(player) || hasFlag(player, 128)) return 50;
     const state = awowogeiState(player);
     // Saves from before the live values: 15 (both ordinary ingredients shown) is 20 now, and the
-    // briefing and King bits stand for 20 and 10.
+    // briefing and King bits stand for 20 and 10. One clue bit alone is not the briefing: in the
+    // recording both showings come after it (1914 20 at tick 701, the showings at 706 and 892).
     const saved = Number(player.getAttribute(AWOWOGEI_STAGE_ATTRIBUTE)) || 0;
-    const derived = (state & (AWOWOGEI_MONKEYS_BRIEFED | 48)) || saved === 15 ? 20 : state & 64 ? 10 : 0;
+    const briefed = (state & AWOWOGEI_MONKEYS_BRIEFED) || (state & 48) === 48 || saved === 15;
+    const derived = briefed ? 20 : state & 64 ? 10 : 0;
     return Math.max(saved === 15 ? 20 : saved, derived);
   }
   function syncAwowogeiQuestVarbits(player) {
@@ -3890,6 +3892,12 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     const { startTranscript } = require("../QuestRuntime");
     if (!hasMonkeySpeech(player)) {
       startTranscript(api, player, npcId, AWOWOGEI_PAGE, "ape-atoll-talking-to-the-wise-monkeys-without-an-amulet");
+      return;
+    }
+    // Before the briefing the monkeys play their first conversation, as Talk-to does: the showings
+    // come after the recipe (RFD-KingAwowogei ticks 701, 706).
+    if (awowogeiQuestStage(player) < 20) {
+      handleWiseMonkey({ player, npcId, clickType: 1, definition: { getActions: () => ["Talk-to"] } });
       return;
     }
     // The item is kept (no inventory change at 726 or 906); the line marks the clue (handleAwowogeiMilestoneLine).
@@ -5293,7 +5301,10 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     }
     if (progress >= 50) lines.push("<str>I freed King Awowogei with a roasted stuffed snake.", "", "<col=ff0000>QUEST COMPLETE!</col>"); // ours
     else if (progress >= 40) step(false, "I need to use the cooked stuffed snake on King", "Awowogei in the dining room."); // ours
-    else if (progress >= 30) step(false, "I need to cook the stuffed snake on the hot rocks in", "the Ape Atoll dungeon."); // ours
+    else if (progress >= 30 && !owns(player, ItemIdentifiers.RAW_STUFFED_SNAKE) && !player.getAttribute(AWOWOGEI_COOKING_ATTRIBUTE)) {
+      // After a burn (or a lost snake) with none left to cook: another has to be stuffed. Ours.
+      step(false, "I need to stuff another Giant Snake with a sliced Red", "Banana and Tchiki Monkey nut paste.");
+    } else if (progress >= 30) step(false, "I need to cook the stuffed snake on the hot rocks in", "the Ape Atoll dungeon."); // ours
     return lines;
   }
 

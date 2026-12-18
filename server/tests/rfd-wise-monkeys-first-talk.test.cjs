@@ -455,6 +455,38 @@ test('showing the ordinary banana and nuts reveals both clues and keeps the item
   } finally { h.restoreTranscripts(); }
 });
 
+// Review 1 of #8187: in the recording both showings come after the briefing (1914 20 at tick 701, the
+// showings at 706 and 892). Used before it, an ordinary banana or nuts plays the first conversation, as
+// Talk-to does, and one clue bit alone never reads as briefed.
+for (const [label, state] of [['nothing done', 0], ['the King asked', kingTalked]]) {
+  for (const item of ['BANANA', 'MONKEY_NUTS']) test(`${item.toLowerCase()} used on a wise monkey before the briefing (${label}) plays the first conversation`, () => {
+    const { h, p } = setup();
+    try {
+      p.attrs.set(STATE, state);
+      const id = core.ItemIdentifiers[item];
+      p.items.set(id, 1);
+      const offer = h.itemOnNpc.find(handler => handler.name === 'handleAwowogeiOffer');
+      assert.ok(offer);
+      const use = (event) => { const used = { ...event, itemId: id }; offer(used); return used.handled; };
+      const first = talkAndRecord(h, p, use, BRIEF);
+      assert.equal(first.variant, VARIANT_FIRST);
+      assert.equal(p.items.get(id), 1, 'the item is kept');
+      assert.equal(p.attrs.get(STATE) & 48, 0, 'no clue from the first conversation');
+      // The first conversation itself is the briefing: 20 once the recipe is told, as for Talk-to.
+      assert.equal(stage(p), 20);
+    } finally { h.restoreTranscripts(); }
+  });
+}
+
+test('one clue bit alone does not read as briefed (old saves)', () => {
+  const { h, p, talk } = setup();
+  try {
+    p.attrs.set(STATE, kingTalked | 16);
+    const r = talkAndRecord(h, p, talk, BRIEF);
+    assert.equal(r.variant, VARIANT_FIRST);
+  } finally { h.restoreTranscripts(); }
+});
+
 // After the showing: the tree's reminder is recorded (ticks 734-748); the nut bush's is the Wiki's "Talking to them again".
 for (const [label, item, first] of [['banana', 'BANANA', "Where's this red banana tree again?"],
   ['monkey nuts', 'MONKEY_NUTS', "Where's this tchiki monkey nut bush again?"]]) {

@@ -234,7 +234,9 @@ Differences left as they are:
 - Not implemented: the empty chairs, `100monkeyvisible`, the music changes, the type-115 chat echo of boxes, and the agility rope's fail and jail.
 - Journal lines for stages the recording does not show are authored (marked `// ours`).
 
-Tests: `quest-plugins` (Awowogei, RFD), `quest-helper-rfd`, `rfd-snake-pit-rope`, `rfd-wise-monkeys-first-talk`, `qh728-q094`, `monkey-madness-greegrees-native`, `npc-dialogue-event-entrypoints`.
+- **Review 1 (tsps#8187):** an ordinary banana or monkey nuts used on a wise monkey before the briefing now plays the first conversation, as Talk-to does (in the recording both showings come after the recipe, ticks 701, 706). One clue bit alone no longer reads as briefed. Checked in game: at 1914 10 the banana on Mizaru played the first conversation, 1914 went to 20 only with the recipe, and the banana then played its showing (1915 10). `rfd-awowogei-all-freed.test.cjs` plays the eighth hand-in, the scroll and the all-freed scene in a headless world, plus a logout mid-scene. `monkey-madness-greegrees-native` checks the off-island greegree message with the recording's Karamjan (4031) and small ninja (4024) greegrees. After a burn with no raw snake left, the journal says to stuff another (ours).
+
+Tests: `quest-plugins` (Awowogei, RFD), `quest-helper-rfd`, `rfd-snake-pit-rope`, `rfd-wise-monkeys-first-talk`, `rfd-awowogei-all-freed`, `qh728-q094`, `monkey-madness-greegrees-native`, `npc-dialogue-event-entrypoints`.
 
 ## Pirate Pete diving route — 10 December 2026
 

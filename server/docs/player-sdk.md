@@ -687,7 +687,7 @@ Every file in `plugins/player-sdk/` has one job. There is no "server" layer any 
 * own-player actions that are not client clicks (`HACKS`): they throw for a script.
 * the route planner's map questions (`canReachObject`, `canReachEntity`, `routeExists`, `projectileClear`, the transport finder behind `planTravel`): they take the
   tile the client shows and the map layer it loaded (a stand-in with only a tile, a size and that layer, never the server player), and ask the map's collision.
-  Doors and multi-locs (the Al Kharid toll gate) resolve from the varbits and varps the client was sent; a quest is complete when its varp or varbit has
+  Doors and multi-locs (the Al Kharid toll gate) resolve from the varbits and varps the client was sent, and a walk through a door clicks the option `Doors.passName` picks (a toll before Open: the toll gate lists Open first, which only starts the guard's dialogue); a quest is complete when its varp or varbit has
   reached the cache row's end state, a diary tier by its complete varbit. An unlock only the server keeps (the axe stored at a canoe station) is not known to
   a client, so those transports count as locked;
 * the client transport (`#dispatch`): a click is handed to the server's message queue, as a network read would.

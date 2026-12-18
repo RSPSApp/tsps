@@ -22,12 +22,24 @@
  * course). `tools`: item names, any one of each entry (`["Bronze axe", ...]` means an axe). `inputs`: `[{ name, count }]` used per
  * action (`any`: any one of these names). `outputs`: item names. `at`: `{ locs, npcs, option }`: what to click, by name (find it with read.objectSites or
  * read.npcClusters), or null when it is done from the inventory. Where the source has no level or XP the field is null. `quests`:
- * the quests the skill needs first, by name, only on a gated skill (Herblore: Druidic Ritual, as the skill guide says).
+ * the quests the row needs first, by name, only on a gated row: the skill's own (Herblore: Druidic Ritual, as the skill guide says) and the
+ * recipe's (Herblore's Mixing.chooseRecipe: Sanfew serum needs Zogre Flesh Eaters, Extended super antifire Dragon Slayer II). A recipe
+ * that needs a quest only started, or a quest stage, lists the quest (done first is enough). `unlock` gates (Barbarian Training) are not
+ * quests and are not listed.
  */
 
 // Skills the game refuses until a quest is done, as TSPS gates them: herblore/Common.Herblore canUseHerblore checks druidic_ritual
 // ("You must complete the Druidic Ritual quest to unlock the Herblore skill."). tests/player-sdk-skill-methods.test.cjs keeps the two in step.
 const SKILL_QUESTS = Object.freeze({ herblore: ["Druidic Ritual"] });
+// A recipe's quest key (herblore.json `quest`, "key" or "key:started", or `questKey` with `questStage`) as the quest's name, the name
+// questComplete reads back (QuestRuntime.questNamed); a quest TSPS has not registered under that key is left out.
+function questNamesOf(keys) {
+  const Runtime = require("../quests/QuestRuntime");
+  return [...new Set(keys.filter(Boolean).map((key) => String(key).split(":")[0]).map((key) => {
+    const quest = Runtime.questNamed?.(key.replace(/_/g, " "));
+    return quest && quest.key === key ? quest.name : null;
+  }).filter(Boolean))];
+}
 
 let cached = null;
 
@@ -113,8 +125,10 @@ function build(core) {
   }
   for (const recipe of herblore.recipes ?? []) {
     if (!named(recipe.product)) continue;
+    const quests = questNamesOf([recipe.quest, recipe.questStage != null ? recipe.questKey : null]);
     add({ skill: "herblore", kind: "make", name: named(recipe.product), level: recipe.level ?? null, xp: recipe.xp ?? null,
-      inputs: (recipe.ingredients ?? []).map(([gameval, count]) => ({ name: named(gameval), count })), outputs: [named(recipe.product)], at: null });
+      inputs: (recipe.ingredients ?? []).map(([gameval, count]) => ({ name: named(gameval), count })), outputs: [named(recipe.product)], at: null,
+      ...(quests.length ? { quests } : {}) });
   }
 
   for (const bone of require("../skills/data/bones.json").bones ?? []) {
@@ -219,7 +233,8 @@ function build(core) {
   } catch { /* no Sailing content in this build */ }
   for (const [name, level] of wrecks) add({ skill: "sailing", kind: "gather", name, level, xp: null, at: { salvage: name } });
 
-  return methods.filter((method) => method.name).map((method) => (SKILL_QUESTS[method.skill] ? { ...method, quests: [...SKILL_QUESTS[method.skill]] } : method));
+  return methods.filter((method) => method.name).map((method) => (SKILL_QUESTS[method.skill] || method.quests
+    ? { ...method, quests: [...new Set([...(SKILL_QUESTS[method.skill] ?? []), ...(method.quests ?? [])])] } : method));
 }
 
 /** The monsters a player trains its combat skills on, from the NPCs the world spawns (their combat level and hitpoints). */

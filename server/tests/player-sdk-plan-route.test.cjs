@@ -38,3 +38,13 @@ test("planTravel's maxExpansions: a bounded search that cannot tell says so (sea
   assert.equal(result.full.reason, undefined);
   assert.equal(result.close.result, "planned", "a near tile is found within the bound");
 });
+
+test("the synchronous plan (the MCP's travel_to reads it) answers null, not { limited }, when the search reaches its bound", async (t) => {
+  const Travel = require("../plugins/player-sdk/Travel.PlayerSdk");
+  const s = await scenario(t, { at: ROOF });
+  const [x, y, z] = NOWHERE;
+  for (const ignoreRequirements of [false, true]) {
+    const route = Travel.createTravel(s.core).plan(s.player, { x, y, z }, { failed: new Set(), ignoreRequirements });
+    assert.equal(route, null, "no route, so travel_to answers no-route instead of reading legs of { limited }");
+  }
+});

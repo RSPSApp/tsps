@@ -120,7 +120,9 @@ function createTravel(core) {
 
   // `planning` is plan as a generator: it yields while the search runs (every `slice` tiles) so a caller can spread it over ticks.
   // `maxExpansions` bounds the search; a search stopped by it returns { limited: true } (not proven unreachable).
-  const plan = (p, goal, options) => drive(planning(p, goal, options));
+  // At once: a search stopped by its bound is no route (null), as TravelRoutes.planTravel answers; only the generator says limited.
+  // The MCP's travel_to reads route.legs from this (review: { limited } threw "undefined is not iterable" there).
+  const plan = (p, goal, options) => { const route = drive(planning(p, goal, options)); return route?.limited ? null : route; };
   function* planning(p, goal, { exact, failed, ignoreRequirements, from, maxExpansions, slice, reach: goalReach = null }) {
     const index = transports();
     const getFlag = flagsOf(p);

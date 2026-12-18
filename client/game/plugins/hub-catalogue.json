@@ -5,7 +5,6 @@
       "id": "voice-chat",
       "name": "Voice Chat",
       "author": "TSPS",
-      "category": "Chat",
       "version": "1.0.0",
       "description": "Replace Report with voice controls. Starts listening; select On to use your microphone.",
       "directory": "voice",
@@ -23,14 +22,21 @@
       "id": "hd",
       "name": "117 HD",
       "author": "117",
-      "category": "Graphics",
       "version": "1.0.0",
       "description": "HD lighting, environments and shadows.",
       "directory": "hd",
       "configKey": "hdplugin",
       "entry": "HdPlugin",
       "tags": [
-        "render"
+        "hd",
+        "high",
+        "detail",
+        "graphics",
+        "shaders",
+        "textures",
+        "gpu",
+        "shadows",
+        "lights"
       ],
       "hasConfig": true,
       "icon": true
@@ -39,7 +45,6 @@
       "id": "first-person",
       "name": "First Person",
       "author": "TSPS",
-      "category": "Camera",
       "version": "1.0.0",
       "description": "Press Backquote to enter or exit first-person view with mouse look.",
       "directory": "firstperson",
@@ -55,7 +60,6 @@
       "id": "touch-controls",
       "name": "Touch Controls",
       "author": "TSPS",
-      "category": "Controls",
       "version": "1.0.0",
       "description": "On-screen joystick and action button for touch screens.",
       "directory": "touchcontrols",
@@ -72,7 +76,6 @@
       "id": "portrait-mode",
       "name": "Portrait Mode",
       "author": "TSPS",
-      "category": "Controls",
       "version": "1.0.0",
       "description": "Play upright on a phone: chat on top, minimap, tabs and inventory along the bottom.",
       "directory": "portraitmode",
@@ -93,7 +96,6 @@
       "id": "game-frame317",
       "name": "Gameframe 317",
       "author": "TSPS",
-      "category": "Controls",
       "version": "1.0.0",
       "description": "Enable the classic 317 layout, then select it in game settings or type ::317.",
       "directory": "gameframe317",
@@ -109,7 +111,6 @@
       "id": "ground-items",
       "name": "Ground Items",
       "author": "TSPS",
-      "category": "Items",
       "version": "1.0.0",
       "description": "Highlight ground items and/or show price information",
       "directory": "grounditems",
@@ -122,7 +123,8 @@
         "alchemy",
         "prices",
         "highlight",
-        "overlay"
+        "overlay",
+        "lootbeam"
       ],
       "hasConfig": true,
       "icon": false
@@ -131,17 +133,13 @@
       "id": "loot-tracker",
       "name": "Loot Tracker",
       "author": "TSPS",
-      "category": "Items",
       "version": "1.0.0",
       "description": "Track loot from kills, stalls and activities, and its estimated value",
       "directory": "loottracker",
       "configKey": "loottrackerplugin",
       "entry": "LootTrackerPlugin",
       "tags": [
-        "loot",
-        "drops",
-        "items",
-        "value"
+        "drops"
       ],
       "hasConfig": true,
       "icon": true,
@@ -151,7 +149,6 @@
       "id": "inventory-setups",
       "name": "Inventory Setups",
       "author": "TSPS",
-      "category": "Items",
       "version": "1.0.0",
       "description": "Save and compare inventory and equipment setups",
       "directory": "inventorysetups",
@@ -159,8 +156,6 @@
       "entry": "InventorySetupsPlugin",
       "tags": [
         "inventory",
-        "equipment",
-        "bank",
         "setups",
         "gear"
       ],
@@ -171,18 +166,16 @@
       "id": "door-kicker",
       "name": "Door Kicker",
       "author": "TSPS",
-      "category": "Controls",
       "version": "1.0.0",
       "description": "Play a configurable animation when opening doors and gates",
       "directory": "doorkicker",
       "configKey": "doorkickerplugin",
       "entry": "DoorKickerPlugin",
       "tags": [
+        "meme",
         "door",
-        "gate",
-        "animation",
         "kick",
-        "fun"
+        "kicker"
       ],
       "hasConfig": true,
       "icon": true
@@ -191,15 +184,12 @@
       "id": "interact-highlight",
       "name": "Interact Highlight",
       "author": "TSPS",
-      "category": "Indicators",
       "version": "1.0.0",
       "description": "Highlights hovered and interacted world objects.",
       "directory": "interacthighlight",
       "configKey": "interacthighlightplugin",
       "entry": "InteractHighlightPlugin",
-      "tags": [
-        "overlay"
-      ],
+      "tags": [],
       "hasConfig": true,
       "icon": false
     },
@@ -207,7 +197,6 @@
       "id": "ground-marker",
       "name": "Ground Markers",
       "author": "TSPS",
-      "category": "Navigation",
       "version": "1.0.0",
       "description": "Enable marking of tiles using the Shift key",
       "directory": "groundmarkers",
@@ -224,18 +213,17 @@
       "id": "multi-lines",
       "name": "Multi-Lines",
       "author": "TSPS",
-      "category": "Navigation",
       "version": "1.0.0",
       "description": "Draws the borders of multicombat areas and the Wilderness level lines",
       "directory": "multilines",
       "configKey": "multiindicatorsplugin",
       "entry": "MultiLinesPlugin",
       "tags": [
+        "dragon spear",
         "multicombat",
-        "pvp",
-        "wilderness",
-        "overlay",
-        "minimap"
+        "dmm",
+        "multi-combat",
+        "multi"
       ],
       "hasConfig": true,
       "icon": false
@@ -244,7 +232,6 @@
       "id": "tile-markers",
       "name": "Tile Indicators",
       "author": "TSPS",
-      "category": "Navigation",
       "version": "1.0.0",
       "description": "Highlight the tile you are currently moving to",
       "directory": "tilemarkers",
@@ -261,7 +248,6 @@
       "id": "tile-packs",
       "name": "Tile Packs",
       "author": "TrevorMDev",
-      "category": "Navigation",
       "version": "1.0.0",
       "description": "A collection of tile markers",
       "directory": "tilepacks",
@@ -280,15 +266,16 @@
       "id": "menu-swapper",
       "name": "Menu Entry Swapper",
       "author": "TSPS",
-      "category": "Quality of Life (QoL)",
       "version": "1.0.0",
       "description": "Choose the left-click and shift-click options of things.",
       "directory": "menuswapper",
       "configKey": "menuentryswapper",
       "entry": "MenuSwapperPlugin",
       "tags": [
-        "menu",
-        "controls"
+        "npcs",
+        "inventory",
+        "items",
+        "objects"
       ],
       "hasConfig": true,
       "icon": true
@@ -297,7 +284,6 @@
       "id": "inventory-tags",
       "name": "Inventory Tags",
       "author": "TSPS",
-      "category": "Items",
       "version": "1.0.0",
       "description": "Add the ability to tag items in your inventory",
       "directory": "inventorytags",
@@ -316,17 +302,16 @@
       "id": "item-stats",
       "name": "Item Stats",
       "author": "TSPS",
-      "category": "Items",
       "version": "1.0.0",
       "description": "Show equipment bonuses and compare gear with worn equipment",
       "directory": "itemstats",
       "configKey": "itemstatsplugin",
       "entry": "ItemStatsPlugin",
       "tags": [
-        "combat",
-        "equipment",
-        "items",
-        "stats"
+        "food",
+        "inventory",
+        "overlay",
+        "potion"
       ],
       "hasConfig": true,
       "icon": false
@@ -335,16 +320,20 @@
       "id": "item-prices",
       "name": "Item Prices",
       "author": "TSPS",
-      "category": "Items",
       "version": "1.0.0",
       "description": "Show guide and alchemy values when you hover an item",
       "directory": "itemprices",
       "configKey": "itempricesplugin",
       "entry": "ItemPricesPlugin",
       "tags": [
-        "items",
-        "prices",
-        "alchemy"
+        "bank",
+        "inventory",
+        "overlay",
+        "high",
+        "alchemy",
+        "grand",
+        "exchange",
+        "tooltips"
       ],
       "hasConfig": true,
       "icon": false
@@ -353,17 +342,18 @@
       "id": "item-rarity",
       "name": "Item Rarity",
       "author": "TSPS",
-      "category": "Items",
       "version": "1.0.0",
       "description": "Outline inventory, equipment and bank items by guide price",
       "directory": "itemrarity",
       "configKey": "itemrarityplugin",
       "entry": "ItemRarityPlugin",
       "tags": [
-        "items",
-        "price",
-        "rarity",
-        "outline"
+        "item",
+        "inventory",
+        "ge",
+        "value",
+        "gp",
+        "bank"
       ],
       "hasConfig": true,
       "icon": true
@@ -372,7 +362,6 @@
       "id": "rune-pouch",
       "name": "Rune Pouch",
       "author": "TSPS",
-      "category": "Items",
       "version": "1.0.0",
       "description": "Show the contents of your rune pouch",
       "directory": "runepouch",
@@ -390,7 +379,6 @@
       "id": "bank-tags",
       "name": "Bank Tags",
       "author": "TSPS",
-      "category": "Items",
       "version": "1.0.0",
       "description": "Enable tagging of bank items and searching of bank tags",
       "directory": "banktags",
@@ -407,7 +395,6 @@
       "id": "bank",
       "name": "Bank",
       "author": "TSPS",
-      "category": "Items",
       "version": "1.0.0",
       "description": "Show the value of your bank and search it by value",
       "directory": "bank",
@@ -419,8 +406,8 @@
         "high",
         "alchemy",
         "prices",
-        "value",
-        "search"
+        "deposit",
+        "pin"
       ],
       "hasConfig": true,
       "icon": false
@@ -429,7 +416,6 @@
       "id": "clue-scroll",
       "name": "Clue Scroll",
       "author": "TSPS",
-      "category": "Activities",
       "version": "1.0.0",
       "description": "Show answers to clue scroll riddles, anagrams, ciphers, and cryptic clues",
       "directory": "cluescrolls",
@@ -450,14 +436,15 @@
       "id": "combat-level",
       "name": "Combat Level",
       "author": "TSPS",
-      "category": "Combat",
       "version": "1.0.0",
       "description": "Shows your precise combat level and next combat-level thresholds.",
       "directory": "combatlevel",
       "configKey": "combatlevelplugin",
       "entry": "CombatLevelPlugin",
       "tags": [
-        "combat"
+        "wilderness",
+        "attack",
+        "range"
       ],
       "hasConfig": true,
       "icon": false
@@ -466,7 +453,6 @@
       "id": "monster-examine",
       "name": "Monster Examine",
       "author": "TSPS",
-      "category": "Combat",
       "version": "1.0.0",
       "description": "Examine monsters, browse the Bestiary and find known spawns on the minimap and world map",
       "directory": "monsterexamine",
@@ -474,12 +460,16 @@
       "entry": "MonsterExaminePlugin",
       "tags": [
         "npc",
-        "combat",
         "stats",
-        "drops",
         "examine",
+        "search",
+        "defensive",
+        "weakness",
+        "elemental",
         "bestiary",
-        "find"
+        "monster",
+        "wiki",
+        "dps"
       ],
       "hasConfig": false,
       "icon": false
@@ -488,14 +478,13 @@
       "id": "notes",
       "name": "Notes",
       "author": "TSPS",
-      "category": "Utilities",
       "version": "1.0.0",
       "description": "Persistent local notes for client/plugin tasks.",
       "directory": "notes",
       "configKey": "notesplugin",
       "entry": "NotesPlugin",
       "tags": [
-        "notes"
+        "panel"
       ],
       "hasConfig": true,
       "icon": true,
@@ -505,7 +494,6 @@
       "id": "npc-indicators",
       "name": "NPC Indicators",
       "author": "TSPS",
-      "category": "Indicators",
       "version": "1.0.0",
       "description": "Highlight NPCs on-screen and/or on the minimap",
       "directory": "npcindicators",
@@ -526,7 +514,6 @@
       "id": "player-indicators",
       "name": "Player Indicators",
       "author": "TSPS",
-      "category": "Indicators",
       "version": "1.0.0",
       "description": "Highlight players on-screen and/or on the minimap",
       "directory": "playerindicators",
@@ -545,7 +532,6 @@
       "id": "implings",
       "name": "Implings",
       "author": "TSPS",
-      "category": "Activities",
       "version": "1.0.0",
       "description": "Highlight nearby implings on the minimap and on-screen",
       "directory": "implings",
@@ -564,7 +550,6 @@
       "id": "object-indicators",
       "name": "Object Markers",
       "author": "TSPS",
-      "category": "Indicators",
       "version": "1.0.0",
       "description": "Enable marking of objects using the Shift key",
       "directory": "objectindicators",
@@ -583,7 +568,6 @@
       "id": "chat-notifications",
       "name": "Chat Notifications",
       "author": "TSPS",
-      "category": "Chat",
       "version": "1.0.0",
       "description": "Highlight and notify you of chat messages",
       "directory": "chatnotifications",
@@ -603,7 +587,6 @@
       "id": "chat-paste",
       "name": "Chat Paste",
       "author": "TSPS",
-      "category": "Quality of Life (QoL)",
       "version": "1.0.0",
       "description": "Paste text into the chatbox with Ctrl+V",
       "directory": "chatpaste",
@@ -623,7 +606,6 @@
       "id": "exit-guard",
       "name": "Exit Guard",
       "author": "TSPS",
-      "category": "Quality of Life (QoL)",
       "version": "1.0.0",
       "description": "Ask before the browser's back button leaves the game",
       "directory": "exitguard",
@@ -636,8 +618,7 @@
         "disconnect",
         "navigation",
         "confirm",
-        "accident",
-        "controls"
+        "accident"
       ],
       "hasConfig": false,
       "icon": false
@@ -646,7 +627,6 @@
       "id": "timestamp",
       "name": "Chat Timestamps",
       "author": "TSPS",
-      "category": "Chat",
       "version": "1.0.0",
       "description": "Add timestamps to chat messages",
       "directory": "timestamp",
@@ -662,7 +642,6 @@
       "id": "chat-filter",
       "name": "Chat Filter",
       "author": "TSPS",
-      "category": "Chat",
       "version": "1.0.0",
       "description": "Censor user configurable words or patterns from chat",
       "directory": "chatfilter",
@@ -676,7 +655,6 @@
       "id": "osrs-translate",
       "name": "OSRS Translate PT-BR",
       "author": "Walter Rezende",
-      "category": "Chat",
       "version": "1.0.0",
       "description": "Translates dialogue, chat, menus and interfaces to Brazilian Portuguese or Spanish, using dictionaries downloaded from the author's GitHub repository",
       "directory": "osrstranslate",
@@ -684,13 +662,9 @@
       "entry": "OsrsTranslatePlugin",
       "tags": [
         "translate",
-        "translation",
         "portuguese",
         "ptbr",
-        "traducao",
-        "spanish",
-        "espanol",
-        "language"
+        "traducao"
       ],
       "hasConfig": true,
       "icon": true
@@ -699,14 +673,15 @@
       "id": "animation-smoothing",
       "name": "Animation Smoothing",
       "author": "TSPS",
-      "category": "Graphics",
       "version": "1.0.0",
       "description": "Blends player, NPC, graphic and object animations between their frames.",
       "directory": "animationsmoothing",
       "configKey": "animationsmoothingplugin",
       "entry": "AnimationSmoothingPlugin",
       "tags": [
-        "animation"
+        "npcs",
+        "objects",
+        "players"
       ],
       "hasConfig": true,
       "icon": false
@@ -715,7 +690,6 @@
       "id": "timers",
       "name": "Timers",
       "author": "TSPS",
-      "category": "Combat",
       "version": "1.0.0",
       "description": "Attack, poison, freeze, antifire, teleblock, stamina and vengeance timers.",
       "directory": "statustimer",
@@ -723,14 +697,25 @@
       "entry": "TimersPlugin",
       "tags": [
         "combat",
+        "items",
+        "magic",
+        "potions",
+        "prayer",
+        "overlay",
+        "abyssal",
+        "sire",
+        "inferno",
+        "fight",
+        "caves",
+        "cape",
         "timer",
-        "attack",
-        "poison",
-        "freeze",
-        "antifire",
-        "teleblock",
-        "stamina",
-        "vengeance"
+        "tzhaar",
+        "thieving",
+        "pickpocket",
+        "hunter",
+        "impling",
+        "puro",
+        "buff"
       ],
       "hasConfig": true,
       "icon": false
@@ -739,19 +724,12 @@
       "id": "status-bars",
       "name": "Status Bars",
       "author": "TSPS",
-      "category": "Combat",
       "version": "1.0.0",
       "description": "Draws status bars next to the inventory showing current HP & prayer and more.",
       "directory": "statusbars",
       "configKey": "statusbarsplugin",
       "entry": "StatusBarsPlugin",
-      "tags": [
-        "hitpoints",
-        "hp",
-        "prayer",
-        "overlay",
-        "combat"
-      ],
+      "tags": [],
       "hasConfig": true,
       "icon": false
     },
@@ -759,7 +737,6 @@
       "id": "regen-meter",
       "name": "Regeneration Meter",
       "author": "TSPS",
-      "category": "Combat",
       "version": "1.0.0",
       "description": "Track and show the hitpoints and special attack regeneration timers",
       "directory": "regenmeter",
@@ -781,19 +758,19 @@
       "id": "ping-grapher",
       "name": "Ping Grapher",
       "author": "yuh25",
-      "category": "Utilities",
       "version": "1.0.0",
       "description": "Graph application latency to the current world and game tick timing",
       "directory": "pinggrapher",
       "configKey": "pinggraphplugin",
       "entry": "PingGrapherPlugin",
       "tags": [
+        "tool",
         "ping",
-        "graph",
         "latency",
-        "tick",
-        "network",
-        "lag"
+        "graph",
+        "lag",
+        "connection",
+        "server"
       ],
       "hasConfig": true,
       "icon": true
@@ -802,7 +779,6 @@
       "id": "run-energy",
       "name": "Run Energy",
       "author": "TSPS",
-      "category": "Navigation",
       "version": "1.0.0",
       "description": "Show various information related to run energy",
       "directory": "runenergy",
@@ -819,7 +795,6 @@
       "id": "tick-counter",
       "name": "Tick Counter",
       "author": "TSPS",
-      "category": "Combat",
       "version": "1.0.0",
       "description": "Display a counter that loops after the selected number of game ticks.",
       "directory": "tickcounter",
@@ -827,8 +802,7 @@
       "entry": "TickCounterPlugin",
       "tags": [
         "tick",
-        "counter",
-        "overlay"
+        "counter"
       ],
       "hasConfig": true,
       "icon": true
@@ -837,7 +811,6 @@
       "id": "idle-notifier",
       "name": "Idle Notifier",
       "author": "TSPS",
-      "category": "Quality of Life (QoL)",
       "version": "1.0.0",
       "description": "Send a notification when going idle, or when HP/Prayer reaches a threshold",
       "directory": "idlenotifier",
@@ -847,8 +820,7 @@
         "health",
         "hitpoints",
         "notifications",
-        "prayer",
-        "utilities"
+        "prayer"
       ],
       "hasConfig": true,
       "icon": false
@@ -857,18 +829,12 @@
       "id": "spellbook",
       "name": "Spellbook",
       "author": "TSPS",
-      "category": "Combat",
       "version": "1.0.0",
       "description": "Reorder and hide spells",
       "directory": "spellbook",
       "configKey": "spellbookplugin",
       "entry": "SpellbookPlugin",
-      "tags": [
-        "magic",
-        "spells",
-        "reorder",
-        "hide"
-      ],
+      "tags": [],
       "hasConfig": false,
       "icon": false
     },
@@ -876,17 +842,15 @@
       "id": "prayer",
       "name": "Prayer",
       "author": "TSPS",
-      "category": "Combat",
       "version": "1.0.0",
       "description": "Reorder and hide prayers",
       "directory": "prayer",
       "configKey": "prayerplugin",
       "entry": "PrayerPlugin",
       "tags": [
-        "prayer",
-        "reorder",
-        "hide",
-        "quick"
+        "combat",
+        "flicking",
+        "overlay"
       ],
       "hasConfig": false,
       "icon": false
@@ -895,13 +859,15 @@
       "id": "pest-control",
       "name": "Pest Control",
       "author": "TSPS",
-      "category": "Combat",
       "version": "1.0.0",
       "description": "Shows the world's Pest Control experience rewards.",
       "directory": "pestcontrol",
       "configKey": "pestcontrolplugin",
       "entry": "PestControlPlugin",
-      "tags": [],
+      "tags": [
+        "minigame",
+        "overlay"
+      ],
       "hasConfig": false,
       "icon": false
     },
@@ -909,7 +875,6 @@
       "id": "fairy-ring",
       "name": "Fairy Rings",
       "author": "TSPS",
-      "category": "Navigation",
       "version": "1.0.0",
       "description": "Show the location of the fairy ring teleport",
       "directory": "fairyring",
@@ -925,7 +890,6 @@
       "id": "puzzle-solver",
       "name": "Puzzle Solver",
       "author": "TSPS",
-      "category": "Activities",
       "version": "1.0.0",
       "description": "Show you where to click to solve puzzle boxes",
       "directory": "puzzlesolver",
@@ -943,7 +907,6 @@
       "id": "stretched-mode",
       "name": "Stretched Mode",
       "author": "TSPS",
-      "category": "Graphics",
       "version": "1.0.0",
       "description": "Stretches fixed mode to fill the window and draws resizable mode larger.",
       "directory": "stretchedmode",
@@ -955,8 +918,7 @@
         "interface",
         "stretch",
         "scaling",
-        "fixed",
-        "resizable"
+        "fixed"
       ],
       "hasConfig": true,
       "icon": false
@@ -965,21 +927,14 @@
       "id": "gpu",
       "name": "GPU",
       "author": "TSPS",
-      "category": "Graphics",
       "version": "1.0.0",
       "description": "Anti-aliasing, draw distance, FPS limit and other graphics settings.",
       "directory": "gpu",
       "configKey": "gpuplugin",
       "entry": "GpuPlugin",
       "tags": [
-        "gpu",
-        "graphics",
-        "anti-aliasing",
-        "msaa",
-        "fxaa",
-        "draw distance",
-        "fps",
-        "banding"
+        "fog",
+        "draw distance"
       ],
       "hasConfig": true,
       "icon": false
@@ -988,7 +943,6 @@
       "id": "distant-world",
       "name": "Distant World",
       "author": "TSPS",
-      "category": "Graphics",
       "version": "1.0.0",
       "description": "Set terrain distance and fog, and see animated previews of distant NPCs",
       "directory": "distantworld",
@@ -1008,7 +962,6 @@
       "id": "shader-fx",
       "name": "Shader Effects",
       "author": "TSPS",
-      "category": "Graphics",
       "version": "1.0.0",
       "description": "Optional screen shaders for hits, magic, ranged and more. Works on every renderer.",
       "directory": "shaderfx",
@@ -1033,7 +986,6 @@
       "id": "real-weather",
       "name": "Real Weather",
       "author": "TSPS",
-      "category": "Graphics",
       "version": "1.0.0",
       "description": "Regional weather, changing daylight, wet terrain, snow cover and interactive ground mist.",
       "directory": "realweather",
@@ -1054,7 +1006,6 @@
       "id": "camera",
       "name": "Camera",
       "author": "TSPS",
-      "category": "Camera",
       "version": "1.1.0",
       "description": "Expand zoom and pitch limits, adjust camera speed and smooth camera movement",
       "directory": "camera",
@@ -1063,13 +1014,9 @@
       "tags": [
         "zoom",
         "limit",
-        "pitch",
         "vertical",
-        "vertical camera",
         "click",
-        "mouse",
-        "easing",
-        "smooth"
+        "mouse"
       ],
       "hasConfig": true,
       "icon": false
@@ -1078,7 +1025,6 @@
       "id": "immersive-roofs",
       "name": "Immersive Roofs",
       "author": "TSPS",
-      "category": "Graphics",
       "version": "1.0.0",
       "description": "Hide upper floors of buildings you are inside or hover over when Hide roofs is off.",
       "directory": "immersiveroofs",
@@ -1096,7 +1042,6 @@
       "id": "wasd-camera",
       "name": "WASD Camera",
       "author": "TSPS",
-      "category": "Camera",
       "version": "1.0.0",
       "description": "Turn with WASD and press Enter to chat. Enable before login, then select WASD Camera in All Settings on supported worlds.",
       "directory": "wasdcamera",
@@ -1115,7 +1060,6 @@
       "id": "key-remapping",
       "name": "Key Remapping",
       "author": "TSPS",
-      "category": "Controls",
       "version": "1.0.0",
       "description": "Allows use of WASD keys for camera movement with 'Press Enter to Chat', and remapping number keys to F-keys. Replaces WASD Camera in All Settings while on",
       "directory": "keyremapping",
@@ -1134,16 +1078,14 @@
       "id": "quest-helper",
       "name": "Quest Helper",
       "author": "Zoinkwiz",
-      "category": "Activities",
       "version": "1.0.0",
       "description": "Shows quest steps, requirements and highlights. Most guides require the Quest Helper bridge.",
       "directory": "questhelper",
       "configKey": "questhelperplugin",
       "entry": "QuestHelperPlugin",
       "tags": [
-        "quests",
-        "guide",
-        "offline"
+        "quest",
+        "helper"
       ],
       "hasConfig": true,
       "icon": true,
@@ -1153,7 +1095,6 @@
       "id": "xp-tracker",
       "name": "XP Tracker",
       "author": "TSPS",
-      "category": "Skills",
       "version": "1.0.0",
       "description": "Enable the XP Tracker panel",
       "directory": "xptracker",
@@ -1172,7 +1113,6 @@
       "id": "xp-globes",
       "name": "XP Globes",
       "author": "TSPS",
-      "category": "Skills",
       "version": "1.0.0",
       "description": "Show XP globes for the respective skill when gaining XP",
       "directory": "xpglobes",
@@ -1190,20 +1130,20 @@
       "id": "custom-xp-drops",
       "name": "Customizable XP drops",
       "author": "l2-",
-      "category": "Skills",
       "version": "1.0.0",
       "description": "Allows one to use fully customizable xp drops independent of the in-game ones",
       "directory": "customxpdrops",
       "configKey": "customizablexpdrops",
       "entry": "CustomXpDropsPlugin",
       "tags": [
-        "experience",
         "xp",
-        "drops",
-        "predicted",
+        "drop",
+        "exp",
+        "experience",
+        "customizable",
+        "damage",
         "hit",
-        "tracker",
-        "overlay"
+        "predicted"
       ],
       "hasConfig": true,
       "icon": true
@@ -1212,7 +1152,6 @@
       "id": "agility-tracker",
       "name": "Agility Tracker",
       "author": "TSPS",
-      "category": "Skills",
       "version": "1.0.0",
       "description": "Track Agility course laps, lap rate, and progress to the next level.",
       "directory": "agilitytracker",
@@ -1231,7 +1170,6 @@
       "id": "gathering-tracker",
       "name": "Gathering Tracker",
       "author": "TSPS",
-      "category": "Skills",
       "version": "1.0.0",
       "description": "Track Mining, Woodcutting, and Fishing XP awards in the current session.",
       "directory": "gatheringtracker",
@@ -1251,7 +1189,6 @@
       "id": "slayer-tracker",
       "name": "Slayer Tracker",
       "author": "TSPS",
-      "category": "Skills",
       "version": "1.0.0",
       "description": "Show the current Slayer task, remaining kills, points, and task streaks.",
       "directory": "slayertracker",
@@ -1259,9 +1196,16 @@
       "entry": "SlayerTrackerPlugin",
       "tags": [
         "slayer",
-        "combat",
-        "overlay",
-        "npc highlight"
+        "task",
+        "tasks",
+        "statistics",
+        "tracker",
+        "history",
+        "log",
+        "streak",
+        "xp",
+        "kills",
+        "points"
       ],
       "hasConfig": true,
       "icon": true
@@ -1270,7 +1214,6 @@
       "id": "shortest-path",
       "name": "Shortest Path",
       "author": "Skretzo",
-      "category": "Navigation",
       "version": "1.0.0",
       "description": "Draws the shortest path to a chosen destination on the map. Right click on the world map or shift right click a tile to use",
       "directory": "shortestpath",
@@ -1280,7 +1223,11 @@
         "pathfinder",
         "map",
         "waypoint",
-        "navigation"
+        "navigation",
+        "tileman",
+        "tilebound",
+        "closest",
+        "quickest"
       ],
       "hasConfig": true,
       "icon": true
@@ -1289,7 +1236,6 @@
       "id": "bug-report",
       "name": "Report a Bug",
       "author": "TSPS",
-      "category": "Utilities",
       "version": "1.0.0",
       "description": "Opens a prefilled GitHub issue for the bug, also with ::bug.",
       "directory": "bugreport",
@@ -1307,7 +1253,6 @@
       "id": "mouse-highlight",
       "name": "Mouse Tooltips",
       "author": "TSPS",
-      "category": "Indicators",
       "version": "1.0.0",
       "description": "Render default actions as a tooltip",
       "directory": "mousehighlight",
@@ -1324,7 +1269,6 @@
       "id": "wiki",
       "name": "Wiki",
       "author": "TSPS",
-      "category": "Utilities",
       "version": "1.0.0",
       "description": "Adds a Wiki button that takes you to the OSRS Wiki",
       "directory": "wiki",
@@ -1338,7 +1282,6 @@
       "id": "optimal-quest-guide",
       "name": "Optimal Quest Guide",
       "author": "cesoun",
-      "category": "Quests",
       "version": "1.0.0",
       "description": "Follow the OSRS Wiki quest order and check your progress and skill requirements.",
       "directory": "optimalquestguide",
@@ -1346,9 +1289,12 @@
       "entry": "GuidePlugin",
       "hasConfig": true,
       "tags": [
+        "optimal",
         "quest",
         "guide",
-        "optimal"
+        "wiki",
+        "qp",
+        "cape"
       ],
       "icon": true,
       "sidebarIcon": true
@@ -1357,7 +1303,6 @@
       "id": "isometric-camera",
       "name": "Isometric Camera",
       "author": "grassygrassy",
-      "category": "Camera",
       "version": "1.0.0",
       "description": "View the game from a fixed diagonal angle and rotate in quarter turns.",
       "directory": "isometric",

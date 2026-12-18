@@ -85,7 +85,7 @@ export const HUB_PLUGINS: readonly PluginClass[] = catalogue.plugins.map(item =>
             name: item.name,
             description: item.description,
             configKey: item.configKey,
-            tags: [...item.tags, item.category, item.author],
+            tags: item.tags,
             enabledByDefault: false,
         };
         static hasConfig = item.hasConfig;

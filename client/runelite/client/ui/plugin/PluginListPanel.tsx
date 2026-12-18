@@ -18,14 +18,15 @@ const HUB_URL = `https://raw.githubusercontent.com/RSPSApp/tsps-client-plugins/$
 const MISSING_ICON = `${HUB_URL}/missingicon.png`;
 
 const hubDetails = new Map(catalogue.plugins.map(plugin => [plugin.configKey, plugin]));
-const hubCategories = [...new Set(catalogue.plugins.map(plugin => plugin.category))].sort();
+const hubTags = [...new Set(catalogue.plugins.flatMap(plugin => plugin.tags))].sort();
 
 type View = { kind: "list" } | { kind: "client" } | { kind: "plugin"; pluginClass: PluginClass };
 
 function matches(pluginClass: PluginClass, needle: string): boolean {
     if (!needle) return true;
-    const { name, description, tags } = pluginClass.descriptor;
-    return [name, description ?? "", ...(tags ?? [])].join(" ").toLowerCase().includes(needle);
+    const { name, description, tags, configKey } = pluginClass.descriptor;
+    const author = configKey && hubDetails.get(configKey)?.author;
+    return [name, description, author, ...(tags ?? [])].join(" ").toLowerCase().includes(needle);
 }
 
 /**
@@ -51,7 +52,7 @@ export function PluginListPanel({
     );
     const [search, setSearch] = useState("");
     const [hubSearch, setHubSearch] = useState("");
-    const [hubCategory, setHubCategory] = useState("");
+    const [hubTag, setHubTag] = useState("");
     const [installedOnly, setInstalledOnly] = useState(false);
     const hub = useRef<HTMLDialogElement>(null);
     const [view, setView] = useState<View>(() => {
@@ -112,7 +113,7 @@ export function PluginListPanel({
         );
     const hubNeedle = hubSearch.trim().toLowerCase();
     const listings = classes.filter(entry => entry.load && !entry.descriptor.hidden
-        && (!hubCategory || hubDetails.get(pluginManager.keyOf(entry))?.category === hubCategory)
+        && (!hubTag || entry.descriptor.tags?.includes(hubTag))
         && matches(entry, hubNeedle))
         .sort((a, b) => a.descriptor.name.localeCompare(b.descriptor.name));
     const showClientRow = !installedOnly && (!needle || CLIENT_NAME.toLowerCase().includes(needle));
@@ -160,7 +161,7 @@ export function PluginListPanel({
                     <option value="installed">Installed</option>
                 </select>
                 <button type="button" className="rl-sidebar-text-button" aria-haspopup="dialog"
-                    onClick={() => { setHubSearch(""); setHubCategory(""); hub.current?.showModal(); }}>Plugin hub</button>
+                    onClick={() => { setHubSearch(""); setHubTag(""); hub.current?.showModal(); }}>Plugin hub</button>
             </div>
             <dialog ref={hub} className="rl-hub" aria-labelledby="rl-hub-title"
                 onKeyDown={event => event.stopPropagation()}>
@@ -172,10 +173,10 @@ export function PluginListPanel({
                 <div className="rl-hub-filters">
                     <input type="search" aria-label="Search plugin hub" placeholder="Search plugin hub"
                         value={hubSearch} onChange={event => setHubSearch(event.target.value)} />
-                    <select aria-label="Plugin category" value={hubCategory}
-                        onChange={event => setHubCategory(event.target.value)}>
-                        <option value="">All categories</option>
-                        {hubCategories.map(category => <option key={category}>{category}</option>)}
+                    <select aria-label="Plugin tag" value={hubTag}
+                        onChange={event => setHubTag(event.target.value)}>
+                        <option value="">All tags</option>
+                        {hubTags.map(tag => <option key={tag}>{tag}</option>)}
                     </select>
                 </div>
                 <div className="rl-hub-grid rl-sidebar-scrollable">
@@ -198,7 +199,7 @@ export function PluginListPanel({
                                             else currentTarget.style.visibility = "hidden";
                                         }} />
                                     <h3>{name}</h3>
-                                    {details && <small title={`${details.category} · v${details.version}`}>{details.author}</small>}
+                                    {details && <small title={[`v${details.version}`, ...details.tags].join(" · ")}>{details.author}</small>}
                                     <p>{details?.description ?? description}</p>
                                     {failure && <span role="alert">{failure}</span>}
                                 </div>

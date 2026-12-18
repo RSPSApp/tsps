@@ -33,9 +33,12 @@ async function main(): Promise<void> {
     assert.match(catalogue, /raw\.githubusercontent\.com\/RSPSApp\/tsps-client-plugins\/[a-f0-9]{40}\/plugins\/hd\/icon.png/);
     assert.match(catalogue, /\/missingicon.png/);
     assert.doesNotMatch(catalogue, /role="switch"/);
-    assert.match(catalogue, /aria-label="Plugin category"/);
-    assert.match(catalogue, />All categories<\/option>/);
-    assert.equal(catalogue.split(">Quality of Life (QoL)</option>").length - 1, 1);
+    assert.match(catalogue, /aria-label="Plugin tag"/);
+    assert.match(catalogue, />All tags<\/option>/);
+    assert.equal(catalogue.match(/>overlay<\/option>/g)?.length, 1);
+    assert.doesNotMatch(catalogue, />TSPS<\/option>|Plugin category/);
+    assert.deepEqual(HUB_PLUGINS.find(entry => entry.descriptor.configKey === "cameraplugin")?.descriptor.tags,
+        ["zoom", "limit", "vertical", "click", "mouse"]);
     const graphics = HUB_PLUGINS.find(entry => entry.descriptor.configKey === "hdplugin")!;
     await fresh.setPluginEnabled(graphics, true);
     assert.equal(fresh.needsReload(graphics), true, "HD needs graphics pipelines on first enable");

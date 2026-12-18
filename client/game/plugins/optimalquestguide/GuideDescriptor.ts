@@ -6,7 +6,7 @@ const listing = catalogue.plugins.find(plugin => plugin.id === "optimal-quest-gu
 export const GuideDescriptor: PluginDescriptor = {
     name: listing.name,
     description: listing.description,
-    tags: ["quest", "guide", "optimal", listing.author, listing.category],
+    tags: listing.tags,
     enabledByDefault: false,
     configKey: listing.configKey,
 };

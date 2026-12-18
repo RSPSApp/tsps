@@ -414,14 +414,14 @@
     },
     "evilEye": {
       "league": 6, "key": "evil-eye", "toolName": "Evil eye",
-      "cast": { "tick": 1, "landTick": 5, "animation": "evil_eye_cast01", "graphic": "leagues_6_evil_eye", "synths": [{ "id": 11467, "delay": 36 }, { "id": 11466, "delay": 76 }], "lastVarp": "league_default_teleport_last_destination" },
-      "_cast": "237/04057 (ticks 2476-2481, 2546-2551, 2865-2870): the destination picked, evil_eye_cast01 and spotanim leagues_6_evil_eye the next tick, the move four ticks after it; varp league_default_teleport_last_destination takes the tile (58189278 = 3551,9694,0) as the cast starts. lockTick: ours, the cast's own tick. synths: the caster's synth_sound 11467 (delay 36) and 11466 (delay 76) on the cast's tick, on every one of the 127 casts in rsprox.net 1098, 1102, 1104, 1135, 1137, 1140, 1149, 1150, 1158, 1161, 1162 (rev 237) and 4190 (rev 238).",
+      "cast": { "tick": 0, "landTick": 4, "animation": "evil_eye_cast01", "graphic": "leagues_6_evil_eye", "synths": [{ "id": 11467, "delay": 36 }, { "id": 11466, "delay": 76 }], "lastVarp": "league_default_teleport_last_destination" },
+      "_cast": "evil_eye_cast01 and spotanim leagues_6_evil_eye on the tick the server answers the pick (the menu's if_closesub and the varp are on the cast's tick in all 298 recorded menu picks, rev 237-238), the move four ticks after it; the click itself is transcribed on that tick in about two thirds of them and the tick before in the rest (as 237/04057's, ticks 2476, 2546, 2865), which is when it arrived, not a delay. Varp league_default_teleport_last_destination takes the tile (58189278 = 3551,9694,0) as the cast starts. lockTick: ours, the cast's own tick. synths: the caster's synth_sound 11467 (delay 36) and 11466 (delay 76) on the cast's tick, on every one of the 127 casts in rsprox.net 1098, 1102, 1104, 1135, 1137, 1140, 1149, 1150, 1158, 1161, 1162 (rev 237) and 4190 (rev 238).",
       "_destinations": "plugins/modes/data/league-evil-eye.json: the Wiki's bosses and raids by area, each on a tile the server's own data gives (leaguerelics/EvilEye.LeagueRelics.js)."
     },
     "mapOfAlacrity": {
       "league": 6, "key": "map-of-alacrity", "toolName": "Map of alacrity",
-      "cast": { "tick": 1, "landTick": 3, "animation": "hotfoot_grace_teleport", "graphic": "leagues_6_hotfoot" },
-      "_cast": "No recording of the map in use: inferred from the Wiki's video and the cache's names, hotfoot_grace_teleport (a 2-tick seq) with spotanim leagues_6_hotfoot on the pick's next tick, the move when the seq ends. lockTick: ours, the cast's own tick.",
+      "cast": { "tick": 0, "landTick": 2, "animation": "hotfoot_grace_teleport", "graphic": "leagues_6_hotfoot" },
+      "_cast": "No recording of the map in use: inferred from the Wiki's video and the cache's names, hotfoot_grace_teleport (a 2-tick seq) with spotanim leagues_6_hotfoot on the pick's own tick (as every recorded Evil eye cast), the move when the seq ends. lockTick: ours, the cast's own tick.",
       "_shortcuts": "plugins/modes/data/league-map-of-alacrity.json: every row of the Wiki map's shortcuts, by area (leaguerelics/MapOfAlacrity.LeagueRelics.js)."
     },
     "flaskOfFervour": {

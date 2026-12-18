@@ -118,6 +118,8 @@ class Session {
     this.campingKills = 0;
     this.corpse = null;
     this.corpseClaimed = false;
+    /** The harvest rolled on the click and not yet delivered (Rewards.claim); a logout or shutdown delivers it. */
+    this.pendingLoot = null;
     this.corpseRespawn = CORPSE_RESPAWN_TICKS;
     this.spawnCycle = 0;
     this.leaving = false;
@@ -401,6 +403,8 @@ function enter(player) {
 function closeOnLeave({ player }) {
   const session = sessionOf(player);
   if (!session) return;
+  // A harvest rolled between the corpse click and the loot tick would be lost with the session.
+  session.pendingLoot?.();
   if (player.getPrivateArea() === session.area) session.area.leave(player, false);
   session.close();
   session.area.destroy();

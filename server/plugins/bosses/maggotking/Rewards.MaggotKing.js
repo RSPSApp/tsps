@@ -27,6 +27,8 @@ const PICKING_ANIMATION = 2282;
  * animation itself is on the click, or one tick after it when the player had to step first).
  */
 const LOOT_DELAY_TICKS = 2;
+/** The busy varbit goes on this many ticks after the click. */
+const BUSY_DELAY_TICKS = 1;
 /** araxxor_death_loot_player_01: the sound that goes with the loot, on the loot tick (live: 7 of 7 kills). */
 const LOOT_SOUND = 9485;
 
@@ -108,14 +110,27 @@ function claim(event, npcKey, boss, { emptyLine = null } = {}) {
   player.performAnimation(new core.Animation(PICKING_ANIMATION));
   // The harvest is this roll, so pets, clue capacity, ironman rules and the collection log read it
   // here; the kill itself was already counted by Combat Achievements (countKill: false).
-  Common.later(LOOT_DELAY_TICKS, () => {
-    // A logout in the two ticks between the click and the loot would deliver it to a player who is gone.
-    if (!player.isRegistered()) return;
+  // Live: the client's busy varbit is on from the tick after the click until the loot tick (7 of 7 off on the loot
+  // tick; on at the click in 3 and a tick after it in 4).
+  const deliver = () => {
+    if (session.pendingLoot !== deliver) return;
+    session.pendingLoot = null;
+    const online = player.isRegistered();
     api.emitCustomEvent("npc-drops:roll", { player, npc, npcId: core.NpcIdentifiers.MAGGOT_KING, drops, countKill: false });
-    player.getPacketSender().sendSound(LOOT_SOUND, 1, 0);
+    if (online) {
+      player.getPacketSender().sendVarbit(Common.BUSY_VARBIT, 0);
+      player.getPacketSender().sendSound(LOOT_SOUND, 1, 0);
+    }
     give(player, drops);
-    if (emptyLine && drops.length === 0) player.sendMessage(emptyLine);
+    if (online && emptyLine && drops.length === 0) player.sendMessage(emptyLine);
+  };
+  // A logout or shutdown before the loot tick delivers it from the session (Instance.closeOnLeave, Recovery.shutdown),
+  // so the roll, the pack and the collection log are not lost with the corpse.
+  session.pendingLoot = deliver;
+  Common.later(BUSY_DELAY_TICKS, () => {
+    if (session.pendingLoot === deliver && player.isRegistered()) player.getPacketSender().sendVarbit(Common.BUSY_VARBIT, 1);
   });
+  Common.later(LOOT_DELAY_TICKS, deliver);
   finish(session, npc);
   return true;
 }

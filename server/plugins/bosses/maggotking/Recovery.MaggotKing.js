@@ -81,6 +81,7 @@ function teleported({ player }) {
 }
 function shutdown() {
   for (const session of [...Instance.sessions.values()]) {
+    session.pendingLoot?.();
     session.player.moveTo(Common.loc(Common.data.outside));
     session.area.leave(session.player, false);
   }

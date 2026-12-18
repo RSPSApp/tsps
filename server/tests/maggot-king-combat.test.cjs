@@ -2985,7 +2985,7 @@ test('the scoreboard lists the personal and world figures in live order', t => {
   }
 });
 
-test('using the corpse plays the picking animation on the click and gives the loot a tick later', t => {
+test('using the corpse plays the picking animation on the click and gives the loot two ticks later', t => {
   const owner = player(t), session = enter(owner);
   invulnerable(owner);
   core.CombatFactory.addPendingHit(new core.PendingHit(owner, session.boss, core.CombatFactory.RANGED_COMBAT,

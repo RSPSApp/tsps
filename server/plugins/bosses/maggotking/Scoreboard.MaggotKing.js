@@ -97,6 +97,8 @@ function read({ player }, own) {
 
 /** The board's Read option: the personal and world figures, in the interface the cache names. */
 function openBoard(event) {
+  // "Scoreboard" is also the Nightmare's, Araxxor's, Duke's... board: only this loc is ours.
+  if (event.objectId !== cache().getLocId(SCOREBOARD_LOC)) return false;
   const { player } = event;
   return read(event, { kills: owner.kills(player), best: owner.best(player), format: owner.format });
 }

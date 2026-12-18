@@ -505,6 +505,64 @@ test("Take-eggs rolls the take-eggs table and an empty roll says the eggs pop", 
   }
 });
 
+test("the scoreboard answers Read on its own loc only: another boss's board named Scoreboard is left to its own hook", () => {
+  const owner = player(31, true);
+  const interfaces = [];
+  const sender = owner.getPacketSender();
+  owner.getPacketSender = () => ({ ...sender, sendInterface: id => interfaces.push(id), sendInterfaceScript() {}, sendString() {} });
+  const read = handlers.get("Scoreboard").Read;
+  const mine = core.CacheDefinitions.getLocId(Scoreboard.SCOREBOARD_LOC);
+  const nightmare = core.CacheDefinitions.getLocId("nightmare_scoreboard");
+  assert.ok(nightmare > 0 && nightmare !== mine, "the Nightmare's board has the same name and its own loc");
+  assert.equal(read({ player: owner, objectId: nightmare }), false, "not handled: its own hook follows");
+  assert.deepEqual(interfaces, []);
+  assert.equal(read({ player: owner, objectId: mine }), true);
+  assert.deepEqual(interfaces, [core.CacheDefinitions.getInterfaceId(Scoreboard.INTERFACE_NAME)]);
+});
+
+test("the busy varbit runs from the tick after the corpse click to the loot tick, and a logout or shutdown between them still delivers the harvest once", () => {
+  const eggs = player => player.items.filter(item => item.id === core.ItemIdentifiers.MAGGOT_EGG).length;
+  const claimed = () => {
+    const owner = player(30, true);
+    assert.equal(Instance.enter(owner), true);
+    advance(ENTRY_TICKS);
+    const session = Instance.sessionOf(owner);
+    deathHandlers.find(handler => handler === Instance.onBossDeath)({ npc: session.boss, killer: owner });
+    const rollsBefore = rollRequests.length;
+    assert.equal(interactions.get("Maggot King Corpse")["Take-eggs"]({ player: owner, npc: session.corpse }), true);
+    owner.varbits.length = 0;
+    return { owner, session, rollsBefore };
+  };
+  const busy = owner => owner.varbits.filter(([id]) => id === Common.BUSY_VARBIT);
+
+  // On time: busy on a tick after the click, off with the loot.
+  let { owner, session } = claimed();
+  advance(1);
+  assert.deepEqual(busy(owner), [[Common.BUSY_VARBIT, 1]]);
+  assert.equal(eggs(owner), 0);
+  advance(1);
+  assert.deepEqual(busy(owner), [[Common.BUSY_VARBIT, 1], [Common.BUSY_VARBIT, 0]]);
+  assert.equal(eggs(owner), 1);
+  session.area.leave(owner, false);
+
+  // A logout on the click's tick: the pending harvest is delivered by the logout hook, and only once.
+  ({ owner, session } = claimed());
+  assert.equal(typeof session.pendingLoot, "function");
+  logoutHandlers[0]({ player: owner });
+  assert.equal(eggs(owner), 1, "the harvest reaches the pack before the character is saved");
+  assert.equal(session.pendingLoot, null);
+  advance(4);
+  assert.equal(eggs(owner), 1, "the scheduled delivery does not give it twice");
+
+  // A shutdown between the click and the loot tick.
+  ({ owner, session } = claimed());
+  advance(1);
+  shutdownHandlers.forEach(handler => handler());
+  assert.equal(eggs(owner), 1, "shutdown delivers it too");
+  advance(4);
+  assert.equal(eggs(owner), 1);
+});
+
 test("a full stack receives only the room left and sends the excess to the floor", () => {
   const owner = player(14, true);
   const noteId = core.ItemDefinition.forId(core.ItemIdentifiers.UNCUT_RUBY).getNoteId();

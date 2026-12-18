@@ -91,7 +91,17 @@ test("drops: what a monster drops and who drops an item, as the wiki lists them 
     dragon: sdk.read.drops({ npc: "Black dragon" }),
     dragonVariants: [252, 253, 254, 255, 256, 257, 258, 259, 7861, 7862, 7863, 8084, 8085]
       .map((id) => sdk.read.drops({ npc: id })).filter((items) => items.length > 0),
+    crawler: sdk.read.drops({ npc: 2498 }),
+    elite: sdk.read.drops({ npc: "Cerberus" }).find((item) => item.name === "Clue scroll (elite)"),
   }), { maxTicks: 5 });
+  // An NPC's tables are alternatives: the Flesh Crawler's Body rune is 10/100 on members' worlds, 19/100 on free-to-play ones, never
+  // both; its Coins rows on one table still add up (free-to-play: 4/100 + 7/100).
+  const rune = result.crawler.find((item) => item.name === "Body rune"), coins = result.crawler.find((item) => item.name === "Coins");
+  assert.ok(rune && Math.abs(rune.rarity - 0.19) < 1e-9, JSON.stringify(rune));
+  assert.ok(coins && Math.abs(coins.rarity - 0.11) < 1e-9, JSON.stringify(coins));
+  // Cerberus's two elite clue rows are alternatives too: the "Always" one keeps its condition.
+  assert.ok(result.elite?.tertiary && result.elite.rarity === 1, JSON.stringify(result.elite));
+  assert.ok(result.elite.notes.some((note) => /only dropped when completing/i.test(note)), JSON.stringify(result.elite.notes));
   // "Always" rows count as certain, not unknown.
   assert.equal(result.druid.find((item) => item.name === "Bones")?.rarity, 1, "bones are always dropped");
   // Tertiary rows (ensouled heads, clue scrolls) are listed and marked.

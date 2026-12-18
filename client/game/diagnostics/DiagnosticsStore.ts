@@ -62,8 +62,8 @@ function freshSummary(): DiagnosticsSummary {
 
 /**
  * A crash-safe diagnostic session store. It keeps a readable in-memory session, mirrors it to
- * localStorage (active, previous and last-crash snapshots), and retains the prior page's data
- * when the page reloads after a crash. Storage failures never throw.
+ * localStorage (active, previous and a ring of crash snapshots), and retains the prior page's
+ * data when the page reloads after a crash. Storage failures never throw.
  */
 export class DiagnosticsStore {
     private readonly storage: DiagnosticsStorage | null;
@@ -78,7 +78,8 @@ export class DiagnosticsStore {
     private readonly listeners = new Set<() => void>();
     private session: DiagnosticsSessionData;
     private previous?: DiagnosticsSessionData;
-    private lastCrash?: DiagnosticsSessionData;
+    /** Uncleanly-ended sessions, newest first. */
+    private crashes: DiagnosticsSessionData[] = [];
     private dirty = false;
     private lastTickPerf: number;
     private fpsSum = 0;
@@ -99,7 +100,7 @@ export class DiagnosticsStore {
         this.lastTickPerf = this.startPerf;
         const prior = adoptPriorSessions(this.storage, now);
         this.previous = prior.previous;
-        this.lastCrash = prior.lastCrash;
+        this.crashes = prior.crashes;
         this.session = this.newSession(now, options.env?.() ?? {});
         this.flush();
     }
@@ -133,7 +134,12 @@ export class DiagnosticsStore {
     }
 
     getLastCrash(): DiagnosticsSessionData | undefined {
-        return this.lastCrash;
+        return this.crashes[0];
+    }
+
+    /** All retained crash sessions, newest first (up to MAX_RETAINED_CRASHES). */
+    getCrashes(): readonly DiagnosticsSessionData[] {
+        return this.crashes;
     }
 
     getVersion(): number {
@@ -346,19 +352,20 @@ export class DiagnosticsStore {
 
     clearSavedSessions(): void {
         this.previous = undefined;
-        this.lastCrash = undefined;
+        this.crashes = [];
         removeText(this.storage, DIAG_KEYS.previous);
+        removeText(this.storage, DIAG_KEYS.crashes);
         removeText(this.storage, DIAG_KEYS.lastCrash);
         this.notify();
     }
 
-    /** Builds the JSON-ready handoff payload (current + previous + last crash). */
+    /** Builds the JSON-ready handoff payload (current + previous + retained crashes). */
     exportData(): DiagnosticsExport {
         return {
             exportedAt: new Date(this.now()).toISOString(),
             current: this.session,
             previous: this.previous,
-            lastCrash: this.lastCrash,
+            crashes: this.crashes,
         };
     }
 

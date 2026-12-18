@@ -241,7 +241,7 @@ test("diagnostics plugin adds the sidebar tab and is always on", () => {
     assert.equal(typeof button.panel, "function");
 });
 
-test("export payload carries current, previous and last crash", () => {
+test("export payload carries current, previous and retained crashes", () => {
     const storage = new MemoryStorage();
     const clock = { now: 8_000_000, perf: 0 };
     const randomId = makeIds();
@@ -257,7 +257,44 @@ test("export payload carries current, previous and last crash", () => {
     const payload = JSON.parse(third.exportJson());
     assert.equal(payload.current.id, "s3");
     assert.equal(payload.previous.id, "s2");
-    assert.equal(payload.lastCrash.id, "s1");
-    assert.equal(payload.lastCrash.recovery.reason, "unclean-shutdown");
+    assert.equal(payload.crashes[0].id, "s1");
+    assert.equal(payload.crashes[0].recovery.reason, "unclean-shutdown");
+    assert.equal(payload.lastCrash, undefined, "no duplicate copy of the newest crash");
     assert.ok(payload.exportedAt);
+});
+
+test("keeps a ring of the most recent crashes, newest first, capped at 5", () => {
+    const storage = new MemoryStorage();
+    const clock = { now: 9_000_000, perf: 0 };
+    const randomId = makeIds();
+    let store = makeStore(storage, clock, { randomId });
+    for (let crash = 1; crash <= 7; crash++) {
+        store.mark("crash-marker", `crash-${crash}`, {}, "error");
+        store.heartbeat();
+        clock.now += 1_000;
+        clock.perf += 1_000;
+        store = makeStore(storage, clock, { randomId });
+        const ids = store.getCrashes().map((session) => session.id);
+        assert.equal(ids[0], `s${crash}`, `new crash ${crash} is newest`);
+        assert.ok(ids.length <= 5, "at most five crashes retained");
+    }
+    const retained = store.getCrashes();
+    assert.deepEqual(
+        retained.map((session) => session.id),
+        ["s7", "s6", "s5", "s4", "s3"],
+        "oldest crashes drop off the ring",
+    );
+    assert.equal(store.getLastCrash()?.id, "s7");
+    assert.equal(retained[0].events.some((event) => event.m === "crash-7"), true);
+    assert.equal(retained[4].events.some((event) => event.m === "crash-3"), true);
+    // The ring survives clean reloads too.
+    store.end("pagehide");
+    clock.now += 1_000;
+    clock.perf += 1_000;
+    const afterCleanReload = makeStore(storage, clock, { randomId });
+    assert.deepEqual(
+        afterCleanReload.getCrashes().map((session) => session.id),
+        ["s7", "s6", "s5", "s4", "s3"],
+    );
+    assert.equal(JSON.parse(afterCleanReload.exportJson()).crashes.length, 5);
 });

@@ -28,7 +28,8 @@ export function DiagnosticsDebugOverlay(): JSX.Element | null {
     useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
     if (!store) return null;
 
-    const crash = store.getLastCrash();
+    const crashes = store.getCrashes();
+    const crash = crashes.length > 0;
     if (!open) {
         return (
             <button
@@ -51,7 +52,7 @@ export function DiagnosticsDebugOverlay(): JSX.Element | null {
                     pointerEvents: "auto",
                 }}
             >
-                Diagnostics{crash ? " · crash saved" : ""}
+                Diagnostics{crash ? ` · ${crashes.length} crash${crashes.length === 1 ? "" : "es"} saved` : ""}
             </button>
         );
     }

@@ -1,11 +1,15 @@
 import {
     DIAG_KEYS,
     DIAG_VERSION,
+    MAX_RETAINED_CRASHES,
     type DiagnosticsHeartbeat,
     type DiagnosticsRecovery,
     type DiagnosticsSessionData,
     type DiagnosticsStorage,
 } from "./DiagnosticsTypes";
+
+const MAX_CRASH_SNAPSHOT_CHARS = 250_000;
+const MAX_CRASHES_TOTAL_CHARS = 1_200_000;
 
 export function writeText(storage: DiagnosticsStorage | null, key: string, value: string): boolean {
     if (!storage) return false;
@@ -68,10 +72,10 @@ export function readStoredHeartbeat(
 }
 
 /** Trims the oldest events/samples/phases until the snapshot fits the character budget. */
-export function serializeSessionForStorage(
+export function trimSessionForStorage(
     session: DiagnosticsSessionData,
     maxChars: number,
-): string {
+): DiagnosticsSessionData {
     const events = session.events.slice();
     const samples = session.samples.slice();
     const phases = session.phases.slice();
@@ -93,26 +97,102 @@ export function serializeSessionForStorage(
         }
         json = JSON.stringify(snapshot);
     }
+    return snapshot;
+}
+
+export function serializeSessionForStorage(
+    session: DiagnosticsSessionData,
+    maxChars: number,
+): string {
+    return JSON.stringify(trimSessionForStorage(session, maxChars));
+}
+
+export function readStoredCrashes(storage: DiagnosticsStorage | null): DiagnosticsSessionData[] {
+    if (!storage) return [];
+    let crashes: DiagnosticsSessionData[] = [];
+    try {
+        const raw = storage.getItem(DIAG_KEYS.crashes);
+        if (raw) {
+            const parsed: unknown = JSON.parse(raw);
+            if (Array.isArray(parsed)) {
+                crashes = parsed.filter(isSessionData);
+            }
+        }
+    } catch {}
+    if (crashes.length === 0) {
+        // Migrate the pre-ring single-crash key once.
+        const legacy = readStoredSession(storage, DIAG_KEYS.lastCrash);
+        if (legacy) crashes = [legacy];
+    }
+    const seen = new Set<string>();
+    return crashes
+        .filter((session) => {
+            if (seen.has(session.id)) return false;
+            seen.add(session.id);
+            return true;
+        })
+        .slice(0, MAX_RETAINED_CRASHES);
+}
+
+function serializeCrashesForStorage(
+    crashes: readonly DiagnosticsSessionData[],
+    maxCrashes: number,
+    maxTotalChars: number,
+): string {
+    let kept = crashes
+        .slice(0, maxCrashes)
+        .map((session) => trimSessionForStorage(session, MAX_CRASH_SNAPSHOT_CHARS));
+    let json = JSON.stringify(kept);
+    while (json.length > maxTotalChars && kept.length > 1) {
+        kept = kept.slice(0, -1);
+        json = JSON.stringify(kept);
+    }
+    if (json.length > maxTotalChars && kept.length === 1) {
+        kept = [trimSessionForStorage(kept[0], Math.max(20_000, maxTotalChars - 2_000))];
+        json = JSON.stringify(kept);
+    }
     return json;
+}
+
+function writeStoredCrashes(
+    storage: DiagnosticsStorage | null,
+    crashes: readonly DiagnosticsSessionData[],
+    maxCrashes: number,
+): DiagnosticsSessionData[] {
+    let kept = crashes.slice(0, maxCrashes);
+    while (kept.length > 0) {
+        const json = serializeCrashesForStorage(kept, maxCrashes, MAX_CRASHES_TOTAL_CHARS);
+        if (writeText(storage, DIAG_KEYS.crashes, json)) {
+            removeText(storage, DIAG_KEYS.lastCrash);
+            return kept;
+        }
+        // Quota tight: drop the oldest retained crash and try again.
+        kept = kept.slice(0, -1);
+    }
+    removeText(storage, DIAG_KEYS.crashes);
+    removeText(storage, DIAG_KEYS.lastCrash);
+    return [];
 }
 
 export type AdoptedPriorSessions = {
     previous?: DiagnosticsSessionData;
-    lastCrash?: DiagnosticsSessionData;
+    crashes: DiagnosticsSessionData[];
 };
 
 /**
- * Reads the prior page's active session. An unclean one (ended=false) gets a recovery marker and
- * is copied to lastCrash; a clean one only becomes previous, preserving any older crash.
+ * Reads the prior page's active session and retained crashes. An unclean active session gets a
+ * recovery marker, is added to the front of the crash ring (newest first) and becomes previous;
+ * a clean one only becomes previous, preserving the crash ring.
  */
 export function adoptPriorSessions(
     storage: DiagnosticsStorage | null,
     now: number,
+    maxCrashes = MAX_RETAINED_CRASHES,
 ): AdoptedPriorSessions {
     const previousStored = readStoredSession(storage, DIAG_KEYS.previous);
-    const lastCrash = readStoredSession(storage, DIAG_KEYS.lastCrash);
+    const crashes = readStoredCrashes(storage);
     const active = readStoredSession(storage, DIAG_KEYS.active);
-    if (!active) return { previous: previousStored, lastCrash };
+    if (!active) return { previous: previousStored, crashes };
     if (!active.ended) {
         const liveHeartbeat = readStoredHeartbeat(storage, active.id);
         const lastHeartbeatAt = liveHeartbeat?.at ?? active.heartbeat?.at;
@@ -126,10 +206,14 @@ export function adoptPriorSessions(
                 lastHeartbeatAt !== undefined ? Math.max(0, now - lastHeartbeatAt) : undefined,
         };
         active.recovery = recovery;
-        writeText(storage, DIAG_KEYS.lastCrash, JSON.stringify(active));
+        const next = [active, ...crashes.filter((session) => session.id !== active.id)].slice(
+            0,
+            maxCrashes,
+        );
+        const kept = writeStoredCrashes(storage, next, maxCrashes);
         writeText(storage, DIAG_KEYS.previous, JSON.stringify(active));
-        return { previous: active, lastCrash: active };
+        return { previous: active, crashes: kept };
     }
     writeText(storage, DIAG_KEYS.previous, JSON.stringify(active));
-    return { previous: active, lastCrash };
+    return { previous: active, crashes };
 }

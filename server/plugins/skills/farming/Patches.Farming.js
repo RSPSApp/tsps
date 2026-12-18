@@ -556,7 +556,7 @@ function plant(player, patch, id, seeds = inventorySeeds(player, id)) {
             if (barbarian?.smashing && barbarian.autoSmash) {
                 player.sendMessage("You smash the empty plant pot to dust.");
                 if (barbarian.smashing === 1 && crop.type !== "SPIRIT_TREE") barbarian.smashing = 2;
-            } else player.getInventory().addItem(new core.Item(Data.itemId("Plant pot")));
+            } else player.getInventory().addItem(new core.Item(Data.itemId("Empty plant pot"))); // rsprox local 1001562 (rev 241): plantpot_empty
         }
         if (bareHanded && barbarian.planting === 1) {
             barbarian.planting = 2;
@@ -1188,8 +1188,10 @@ function itemOnObject(event) {
         if (!hasLevel(player, SCARECROW_LEVEL, "scarecrow")) return;
         player.getInventory().deleteNumber(id, 1); state.scarecrow = true;
         core.PluginManager.emitCustomEvent("farming:scarecrow", { player, patch });
-    } else if (id === Data.itemId("Plant pot")) fillPlantPot(player, patch, state, id);
-    else player.sendMessage("Nothing interesting happens.");
+    } else if (id === Data.itemId("Empty plant pot") || id === Data.itemId("Plant pot")) {
+        // "Plant pot" (5356) is an unused cache item that planting a sapling used to return here: saves may still hold some.
+        fillPlantPot(player, patch, state, id);
+    } else player.sendMessage("Nothing interesting happens.");
     syncPatch(player, patch);
 }
 function itemOnItem(event) {

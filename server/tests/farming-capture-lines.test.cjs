@@ -88,7 +88,23 @@ test('a sapling is dug in and named the next tick; hardwood saplings are "the pl
         assert.deepEqual([f.anims, f.sounds], [[830], [1470]], sapling);
         ticks(1);
         assert.deepEqual(f.said, [['spam', line]], sapling);
-        assert.equal(f.player.getInventory().getAmount(Data.itemId('Plant pot')), 1, sapling);
+        assert.equal(f.player.getInventory().getAmount(Data.itemId('Empty plant pot')), 1, sapling);
+    }
+});
+
+test('the pot a sapling leaves is the crafted empty plant pot, and it can be filled again at an empty patch', t => {
+    assert.equal(Data.itemId('Empty plant pot'), 5350, 'plantpot_empty, as rsprox local 1001562 (rev 241) returns');
+    // 5356 "Plant pot" is what planting used to return; pots already in a save still fill.
+    for (const pot of ['Empty plant pot', 'Plant pot']) {
+        const f = fixture(t, 'TREE', ['Gardening trowel', pot]);
+        f.use(pot);
+        assert.deepEqual(f.anims, [11121], pot);
+        ticks(1);
+        assert.equal(f.player.getInventory().getAmount(Data.itemId(pot)), 1, `${pot}: not yet filled`);
+        ticks(1);
+        assert.equal(f.player.getInventory().getAmount(Data.itemId(pot)), 0, pot);
+        assert.equal(f.player.getInventory().getAmount(5354), 1, `${pot}: filled`);
+        assert.deepEqual(f.said, [], pot);
     }
 });
 

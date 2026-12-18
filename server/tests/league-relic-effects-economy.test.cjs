@@ -893,6 +893,21 @@ test("Overgrown: no matching seed and no relic leave a grown patch for manual ha
   }
 });
 
+for (const [name, picks, noted] of [["alone", { 4: 3 }, false], ["with Nature's Accord through Reloaded", { 4: 3, 6: 2 }, true]]) {
+  test(`Soul Harvest: a picked herb is kept and its shards come as well, ${name}`, (t) => {
+    const Common = require("../plugins/modes/leaguerelics/Common.LeagueRelics");
+    mockScenery(t);
+    farmingRandom();
+    const { player, patch, herb } = onlineHerb(t, "soulharvest", picks, 0, HERB_PATCH(), "Ultracompost", "league", 6);
+    if (noted) player.setAttribute(Common.RELOADED_ATTRIBUTE, { tier: 4, slot: 1 });
+    matureHerb(player);
+    pick(player, patch);
+    const given = noted ? Common.noted(herb) : herb;
+    assert.equal(amount(player, given), noted ? 10 : 1, "the herb is in the inventory");
+    assert.ok(amount(player, core.ItemIdentifiers.SOUL_SHARD) > 0, "and so are the shards");
+  });
+}
+
 test("Overgrown: full bank defers without losing seed, herbs or XP", (t) => {
   mockScenery(t);
   farmingRandom();

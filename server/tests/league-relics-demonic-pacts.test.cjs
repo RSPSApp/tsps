@@ -920,16 +920,21 @@ for (const name of ["Magic Stall", "Scimitar Stall"]) test(`Larcenist stall exce
   assert.equal(api.tasks.length, name === "Magic Stall" ? 2 : 1, "only Magic Stall retains automatic repeat");
 });
 
-test("Soul Harvest: dropped bones and ashes become soul shards in the inventory (while toggled), crops come as shards", () => {
+test("Soul Harvest: dropped bones and ashes become soul shards in the inventory (while toggled), crops give shards too", () => {
   const who = cases(SOUL_HARVEST);
   const drops = [{ itemId: I.BIG_BONES, amount: 1, noted: false }, { itemId: I.COINS, amount: 5, noted: false }, { itemId: I.VILE_ASHES, amount: 1, noted: false }];
   emit("npc-drops:generated", { player: who.relic, drops });
   assert.deepEqual(drops.map((drop) => drop.itemId), [I.COINS]);
   assert.equal(who.relic.getInventory().getAmount(I.SOUL_SHARD), 32, "12 for big bones, 20 for vile ashes");
   const pick = emit("farming:pick", { player: who.relic, itemId: I.POTATO, amount: 1, experience: 10, stored: 0 });
-  assert.deepEqual([pick.itemId, pick.amount], [I.SOUL_SHARD, 2]);
-  const next = emit("farming:pick", { player: who.relic, itemId: I.POTATO, amount: 1, experience: 1, stored: 0 });
-  assert.equal(next.stored, 1, "3 XP owed: no shard, no potato");
+  assert.deepEqual([pick.itemId, pick.amount, pick.stored], [I.POTATO, 1, 0], "the crop is still handed over");
+  const shards = () => who.relic.getInventory().getAmount(I.SOUL_SHARD);
+  emit("farming:harvested", { player: who.relic, itemId: I.POTATO, amount: 1, experience: 10 });
+  assert.equal(shards(), 34, "10 XP: two shards, 2 XP owed");
+  emit("farming:harvested", { player: who.relic, itemId: I.POTATO, amount: 1, experience: 1 });
+  assert.equal(shards(), 34, "3 XP owed: no shard yet");
+  emit("farming:harvested", { player: who.relic, itemId: I.POTATO, amount: 1, experience: 1 });
+  assert.equal(shards(), 35);
   toggle(who.relic, "league_relic_soul_harvest_toggle_bones");
   const kept = [{ itemId: I.BONES, amount: 1, noted: false }];
   emit("npc-drops:generated", { player: who.relic, drops: kept });
@@ -938,6 +943,8 @@ test("Soul Harvest: dropped bones and ashes become soul shards in the inventory 
     const list = [{ itemId: I.BIG_BONES, amount: 1, noted: false }];
     emit("npc-drops:generated", { player, drops: list });
     assert.equal(list[0].itemId, I.BIG_BONES);
+    emit("farming:harvested", { player, itemId: I.POTATO, amount: 1, experience: 10 });
+    assert.equal(player.getInventory().getAmount(I.SOUL_SHARD), 0);
   }
 });
 

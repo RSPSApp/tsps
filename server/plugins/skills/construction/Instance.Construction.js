@@ -241,8 +241,10 @@ class PlayerHouseInstance extends PrivateArea {
     });
     if (!furniture) return null;
     const buildable = Data.BUILDABLE_BY_KEY.get(furniture.buildableKey);
+    // A walled window draws the curtain's wall decoration. Remove on that loc is Remove on the curtain.
     return buildable && (buildable.objectIds.includes(objectId) || furniture.displayObjectId === objectId
-      || (this.litBurners.has(furniture) && buildable.objectIds[0] + 1 === objectId)) ? furniture : null;
+      || (this.litBurners.has(furniture) && buildable.objectIds[0] + 1 === objectId)
+      || (CURTAIN_HOTSPOTS.has(furniture.hotspotKey) && CURTAIN_WALL_DECO[furniture.buildableKey] === objectId)) ? furniture : null;
   }
 
   getFurnitureAtTarget(target) {
@@ -1071,4 +1073,4 @@ class PlayerHouseInstance extends PrivateArea {
   }
 }
 
-Object.assign(module.exports, { createDefaultHouseSave, createTestHouseSave, PlayerHouseInstance, HOME_SWEET_HOME_TRACK });
+Object.assign(module.exports, { createDefaultHouseSave, createTestHouseSave, PlayerHouseInstance, HOME_SWEET_HOME_TRACK, CURTAIN_WALL_DECO });

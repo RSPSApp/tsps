@@ -22,7 +22,7 @@ const SELL_REPLY = "That depends on whether I have it to sell. What is it that y
 
 let N;
 before(async () => {
-  await h.setup([[3193, 3233], [3055, 3305], [1235, 3752]]);
+  await h.setup([[3193, 3233], [3055, 3305], [1235, 3752], [1364, 3318]]);
   // The game builder's shops, which the harness does not load: shops.json and the plugins' own.
   new ShopDefinitionLoader().load();
   ShopManager.initialize();
@@ -234,4 +234,17 @@ test("a deal whose payment left at the menu: the Wiki's no-payment answer, nothi
   assert.deepEqual(said.slice(-2), ["PLAYER: I'm afraid I don't have any of those at the moment.", "Fayeth: Well, I'm not wasting my time for free."]);
   assert.equal(state.protected, false);
   assert.notEqual(f.player.getPacketSender().getVarbit(98), 1);
+});
+
+// Leagues VI recordings 1098, 1100, 1102, 1104, 1105, 1108 and 1161 (rev 237): Aub is only ever on x 1361-1367,
+// y 3315-3321, one NPC index throughout. The Wiki's map pin (1366, 3321) is inside her tree patch.
+test("Aub spawns beside the Nemus Retreat tree patch, not in it, and wanders where she is recorded", () => {
+  const spawns = require("../data/definitions/npc-spawns.json").filter((spawn) => spawn.id === N.AUB);
+  assert.equal(spawns.length, 1);
+  const [{ x, y, level, wanderRadius }] = spawns;
+  const { RegionManager } = require("../dist/game/collision/RegionManager");
+  const blocked = (tileX, tileY) => RegionManager.blocked(new h.core.Location(tileX, tileY, level), null);
+  assert.ok(blocked(1366, 3321), "the tree patch is loaded and solid");
+  assert.ok(!blocked(x, y), "she stands on open ground");
+  assert.deepEqual([x - wanderRadius, x + wanderRadius, y - wanderRadius, y + wanderRadius], [1361, 1367, 3315, 3321]);
 });

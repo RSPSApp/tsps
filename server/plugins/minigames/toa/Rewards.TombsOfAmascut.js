@@ -234,9 +234,9 @@ function announceLoot(player, stacks) {
 
 function sendLoot(player, loot) {
   // Only the stacks the chest holds: live's update_inv_full for 811 carries the filled slots alone
-  // (rev 243 capture, tick 3333: two of them), and the client keeps whatever a shorter packet skips.
-  // No capture shows a chest emptied in part, so re-sending after a Take sends the smaller container
-  // rather than live's - the same rule, applied to a case the corpus has no sample of.
+  // (rev 243 capture, tick 3333: two of them). No capture shows a chest emptied in part, so
+  // re-sending after a Take sends the smaller container rather than live's - the same rule, applied
+  // to a case the corpus has no sample of.
   player.getPacketSender().sendInventory(LOOT_INVENTORY, loot.length, loot.map(({ id, amount }) => ({ id, amount })));
   const room = Raid.raidOf(player)?.roomFor(player);
   if (room?.key === "REWARD") {

@@ -594,20 +594,22 @@ function knockback(player, dx, dy, { ticks = 2, delay = 0, speed = 30, direction
  * player stops - `[facing] coord=(3582,5279), sizez=3` for the Scabaras Continue, and the same shape
  * at the room's spawn holes and Simon-says buttons - so a click never leaves the player looking the
  * way their last walk step went. The encoder here has the one-update angle form and no footprint,
- * so the turn is sent at the click and again each tick until the walk is over; the footprint form
- * (`coord` plus `sizez`) is a core change, not a plugin's.
+ * so the turn is sent at the click and once more on the next tick, and only while the player is
+ * still where the click found them: a handler that places the player by hand (a barrier's two-tile
+ * walk, which clears the facing on purpose) or a click another plugin answers must not carry an
+ * angle back to what they left. The footprint form (`coord` plus `sizez`) is a core change, not a
+ * plugin's.
  */
-function faceObject(player, object, ticks = 10) {
+function faceObject(player, object) {
   const tile = object?.getLocation?.();
   const face = player?.forcePositionToFace ?? player?.setPositionToFace;
   if (!tile || typeof face !== "function") return;
-  const turn = () => face.call(player, tile);
-  turn();
-  let left = ticks;
+  const from = player.getLocation?.();
+  face.call(player, tile);
   later(player, 1, () => {
-    turn();
-    left -= 1;
-    return left > 0 && (player.getMovementQueue?.()?.size?.() ?? 0) > 0;
+    const now = player.getLocation?.();
+    if (from && now && (now.getX() !== from.getX() || now.getY() !== from.getY() || now.getZ() !== from.getZ())) return;
+    face.call(player, tile);
   });
 }
 
@@ -616,7 +618,9 @@ function faceObject(player, object, ticks = 10) {
  * `option` set to the clicked option's label and returns false to let others handle it.
  * ToA's barriers, entries and exits share their names and differ only by where they stand,
  * so handlers check the player's raid or position rather than one exact option label.
- * Every click through here also turns the player to the object (`faceObject`).
+ * The turn towards the object (`faceObject`) is ToA's alone: those names are generic - "Entry",
+ * "Exit", "Tile", "Barrier" - and objects elsewhere in the world carry them too, so a click
+ * outside the tombs and the lobby is left to whoever answers it.
  */
 function onObject(pluginApi, names, handler) {
   const wanted = new Set([].concat(names));
@@ -625,7 +629,8 @@ function onObject(pluginApi, names, handler) {
     const definition = event.definition;
     if (!wanted.has(definition?.getName?.())) return;
     event.option = definition.getInteractions?.()?.[event.clickType - 1] ?? "";
-    faceObject(event.player, event.object);
+    const where = event.player?.getLocation?.();
+    if (where && (inTombs(where) || inLobby(where))) faceObject(event.player, event.object);
     if (handler(event) !== false) event.handled = true;
   });
 }

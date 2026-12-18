@@ -1935,10 +1935,10 @@ test("a clicked object's player turns to it, so the click is not left facing the
   const handlers = [];
   Shared.onObject({ onObjectInteraction: (handler) => handlers.push(handler) }, 'Continue', () => true);
   const faced = [];
-  const queue = { size: () => 2 };
   const player = {
+    location: new core.Location(3582, 5278, 0),
+    getLocation() { return this.location; },
     forcePositionToFace: (tile) => { faced.push([tile.getX(), tile.getY()]); return player; },
-    getMovementQueue: () => queue,
   };
   const tile = new core.Location(3582, 5279, 0);
   const object = { getLocation: () => tile };
@@ -1946,15 +1946,53 @@ test("a clicked object's player turns to it, so the click is not left facing the
   handlers[0](event);
   assert.deepEqual(faced, [[3582, 5279]], 'the click turns the player to the object, not to its last walk step');
   assert.equal(event.handled, true);
-  // Still walking: the turn is re-sent each tick, and it stops once the player has arrived.
   core.TaskManager.process();
-  assert.equal(faced.length, 2, 'and it is renewed while the walk is under way');
-  queue.size = () => 0;
-  core.TaskManager.process();
-  const afterArrival = faced.length;
+  assert.deepEqual(faced, [[3582, 5279], [3582, 5279]], 'and once more on the next tick, the player still standing on the click’s tile');
   core.TaskManager.process();
   core.TaskManager.process();
-  assert.equal(faced.length, afterArrival, 'the last turn lands on the tick the player stops, and then it ends');
+  assert.equal(faced.length, 2, 'the turn is the click and the tick after it, and nothing more');
+});
+
+test("the funnel's turn is ToA's alone: no angle for a click it does not answer, nor for one that places the player", () => {
+  const { PluginManager } = require('../dist/plugins/PluginManager');
+  const Shared = require('../plugins/minigames/toa/Shared.TombsOfAmascut');
+  const core = PluginManager.getCoreApi();
+  Shared.bind({ core });
+  const turned = [];
+  const makePlayer = (x, y, z) => ({
+    location: new core.Location(x, y, z),
+    getLocation() { return this.location; },
+    forcePositionToFace: (tile) => { turned.push([tile.getX(), tile.getY()]); return this; },
+  });
+  const barrier = { getLocation: () => new core.Location(3796, 5281, 0) };
+  const click = (player, name = 'Exit') => ({
+    player, object: barrier, clickType: 2,
+    definition: { getName: () => name, getInteractions: () => [name] },
+  });
+
+  // The names are generic: another plugin's "Exit", outside the tombs, keeps its own visit.
+  const decliners = [];
+  Shared.onObject({ onObjectInteraction: (handler) => decliners.push(handler) }, 'Exit', () => false);
+  const elsewhere = makePlayer(2827, 10064, 2);
+  const theirs = click(elsewhere);
+  decliners[0](theirs);
+  assert.equal(turned.length, 0, 'no turn towards an object ToA does not own');
+  assert.notEqual(theirs.handled, true, 'and the click is still the other handler’s');
+  core.TaskManager.process();
+  assert.equal(turned.length, 0, 'nor one a tick later');
+
+  // A handler that places the player by hand - the barrier's own walk - keeps the facing it cleared.
+  const crossers = [];
+  Shared.onObject({ onObjectInteraction: (handler) => crossers.push(handler) }, 'Barrier', (event) => {
+    event.player.location = new core.Location(3797, 5281, 0);
+    event.player.setPositionToFace?.(null);
+    return true;
+  });
+  const raider = makePlayer(3795, 5281, 0);
+  crossers[0](click(raider, 'Barrier'));
+  assert.equal(turned.length, 1, 'the click itself faces the barrier');
+  core.TaskManager.process();
+  assert.equal(turned.length, 1, 'a turn from the far tile would point back the way they crossed');
 });
 
 test("the Akkha arena's entry lands on the one tile live uses", () => {
@@ -2429,6 +2467,38 @@ test('crossing a barrier is a walk with the face reset, not a run facing back at
   assert.equal(player.getWalkingDirection(), core.Direction.fromDeltas(1, 0), 'a walk step, which is the movement type the update block carries');
   assert.equal(player.getRunningDirection().getId(), -1, 'and no run step beside it');
   assert.equal(player.getPositionToFace(), null, 'the click’s face is cleared, so the block carries no backwards angle');
+});
+
+test('crossing through the funnel keeps that cleared face, on the crossing tick and the one after', (t) => {
+  const { PluginManager } = require('../dist/plugins/PluginManager');
+  const { Player } = require('../dist/game/entity/impl/player/Player');
+  const { PlayerSession } = require('../dist/net/PlayerSession');
+  const core = PluginManager.getCoreApi();
+  CachePipeline.initialize();
+  const Shared = require('../plugins/minigames/toa/Shared.TombsOfAmascut');
+  const State = require('../plugins/minigames/toa/RaidState.TombsOfAmascut');
+  Shared.bind({ core });
+  // The real funnel, as the click arrives: it faces the object, then the barrier's own walk runs.
+  const handlers = [];
+  Shared.onObject({ onObjectInteraction: (handler) => handlers.push(handler) }, 'Barrier', (event) => {
+    State.walkThrough(event.player, event.object);
+    return true;
+  });
+  const channel = { kind: 'test', remoteAddress: '127.0.0.1', isOpen: () => true, send: () => true, close() {}, onData() {}, onError() {}, onClose() {} };
+  const player = new Player(new PlayerSession(channel), new core.Location(3795, 5281, 0));
+  player.setIndex(1302);
+  player.setUsername('crosser');
+  player.setNeedsPlacement(false);
+  player.setRegistered(true);
+  t.after(() => player.setRegistered(false));
+  handlers[0]({
+    player, object: { getLocation: () => new core.Location(3796, 5281, 0) }, clickType: 2,
+    definition: { getName: () => 'Barrier', getInteractions: () => ['Pass'] },
+  });
+  assert.deepEqual([player.getLocation().getX(), player.getLocation().getY()], [3797, 5281]);
+  assert.equal(player.getPositionToFace(), null, 'the crossing tick carries no angle');
+  core.TaskManager.process();
+  assert.equal(player.getPositionToFace(), null, 'and the funnel does not put one back on the tick after it');
 });
 
 // ---------------------------------------------------------------------------------------------

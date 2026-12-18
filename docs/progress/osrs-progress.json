@@ -8602,6 +8602,7 @@
           "wiki": "https://oldschool.runescape.wiki/w/Cold_War",
           "implementedIn": [
             "server/plugins/quests/quests/ColdWar.Quest.js",
+            "server/plugins/quests/coldwar/",
             "server/plugins/quests/QuestRuntime.js"
           ],
           "devNotes": [
@@ -8609,7 +8610,8 @@
             "No plugin exists yet; multi-room item puzzle chain, so model on server/plugins/quests/quests/ErnestTheChicken.Quest.js.",
             "The 'Cold War' page in npc-dialogues.json carries 58 variants ('getting-started-speaking-to-larry-at-ardougne-zoo'); source ids/slugs from npc-dialogues.json + npc-dialogue-index.json / osrsreboxed.",
             "Penguin suit pieces are the quest-only items to recover/clean up.",
-            "Main 3e9ee2d67 (11 November 2026) changes touching recorded implementation: #4269 Fix Larry's boat routes to Weiss and the Iceberg. #3000 Sheep Shearer: The Thing's Talk-to uses its own line before Cold War."
+            "Main 3e9ee2d67 (11 November 2026) changes touching recorded implementation: #4269 Fix Larry's boat routes to Weiss and the Iceberg. #3000 Sheep Shearer: The Thing's Talk-to uses its own line before Cold War.",
+            "2026-12-18, fix/cold-war-parity 7240476753: rebuilt Cold War on live's stage values (5-135, varbit 3293) from a rev 243.1 RSProx capture and the Wiki transcripts: journal, the observation, bards and Pax scenes in instances with their music tracks, the penguin suit (Larry's reach, relog in the suit on the iceberg, the KGP breach), the Penguin Agility Course (four sections on varbit 3305, the capture's XP, falls, slips and the lap at the fence gate), and the zoo, agility, bards' doors and course gate as Doors pass-through gates. Old saves move onto the new stages once. Verified by an in-game playthrough to completion (docs/quests/cold-war/README.md) and server/tests/cold-war-parity.test.cjs and league-task-deeds.test.cjs. Task statuses unchanged (already done). Not captured: the Zanaris cowbell talk (Wiki transcript only) and the post-quest Larry options beyond the one checked."
           ],
           "taskDetails": [
             {

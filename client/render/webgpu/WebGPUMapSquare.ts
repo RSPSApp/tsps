@@ -366,6 +366,8 @@ export class WebGPUMapSquare implements MapSquare {
             if (pending.device === device) this.cancelPreparedLoad(data);
         }
     }
+    /** Identity of the CPU scene data. Replace when refreshing locs or terrain in place. */
+    sceneDataVersion = Symbol();
     readonly locDataChangedListeners = new Set<() => void>();
 
     mapX: number;
@@ -712,6 +714,7 @@ export class WebGPUMapSquare implements MapSquare {
         if (mapData.collisionDatas) this.collisionMaps = mapData.collisionDatas.map(CollisionMap.fromData);
         this.tilePresenceByLevel = mapData.tilePresenceByLevel;
         this.roofLocPlanes = mapData.roofLocPlanes;
+        this.sceneDataVersion = Symbol();
         this.tileLocOffsetsByLevel = mapData.tileLocOffsetsByLevel;
         this.tileLocIdsByLevel = mapData.tileLocIdsByLevel;
         this.tileLocTypeRotByLevel = mapData.tileLocTypeRotByLevel;

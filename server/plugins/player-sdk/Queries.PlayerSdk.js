@@ -1657,7 +1657,8 @@ class ClientQueries {
     const tile = this.location(handle);
     if (!tile) return null;
     const at = locationOf(this.core, tile);
-    return { getLocation: () => at, ...this.#mapActor(handle) };
+    const layer = this.#region(handle);
+    return { getLocation: () => at, ...this.#mapActor(handle), routeFrom: () => ({ x: tile.x, y: tile.y, z: tile.z ?? 0, layer }) };
   }
 
   /** Whether the route finder can get `handle` into clicking reach of another entity (a player or an NPC in view). */
@@ -1668,7 +1669,7 @@ class ClientQueries {
     const npc = this.npcId(other);
     const size = npc >= 0 ? Number(this.core.NpcDefinition.forId(npc)?.getSize?.() ?? 1) : 1;
     const at = locationOf(this.core, tile);
-    return reachCheckers(this.core).entity(source, { getLocation: () => at, getSize: () => size });
+    return reachCheckers(this.core).entity(source, { getLocation: () => at, getSize: () => size, seenAt: { x: tile.x, y: tile.y } });
   }
 
   /**

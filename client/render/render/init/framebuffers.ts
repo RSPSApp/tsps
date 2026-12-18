@@ -1,3 +1,5 @@
+import { diagAllocation } from "../../../game/diagnostics/mobileDiagnostics";
+import { gpuMemorySnapshot } from "../../../game/diagnostics/GpuMemoryTracker";
 import Denque from "denque";
 import { mat4, vec2, vec3, vec4 } from "gl-matrix";
 import { button, folder } from "leva";
@@ -205,6 +207,8 @@ export function initFramebuffer(host: WebGLOsrsRendererHost, ): void {
         host.sceneResolveColorTarget?.delete();
         host.sceneResolveColorTarget = undefined;
 
+        const oldW = host.sceneRenderWidth;
+        const oldH = host.sceneRenderHeight;
         const sceneSize = host.getSceneRenderSize();
         host.sceneRenderWidth = sceneSize.width | 0;
         host.sceneRenderHeight = sceneSize.height | 0;
@@ -243,6 +247,24 @@ export function initFramebuffer(host: WebGLOsrsRendererHost, ): void {
                 .colorTarget(0, host.sceneResolveColorTarget);
         }
 
+        const fbBytes =
+            host.sceneRenderWidth * host.sceneRenderHeight * (4 + 4) * Math.max(1, samples + 1) +
+            (host.sceneResolveColorTarget ? host.sceneRenderWidth * host.sceneRenderHeight * 4 : 0);
+        diagAllocation(
+            "fb-resize",
+            fbBytes,
+            `scene framebuffer ${host.sceneRenderWidth}x${host.sceneRenderHeight} x${Math.max(1, samples + 1)}`,
+            {
+                oldW,
+                oldH,
+                w: host.sceneRenderWidth,
+                h: host.sceneRenderHeight,
+                samples,
+                bytes: fbBytes,
+                gpuFbMB: Math.round((gpuMemorySnapshot().framebufferBytes / 1_048_576) * 100) / 100,
+            },
+            { immediate: true, coalesceKey: "fb-resize-scene" },
+        );
         host.needsFramebufferUpdate = false;
     
 }
@@ -269,6 +291,19 @@ export function initTextureFramebuffer(host: WebGLOsrsRendererHost,
             .createFramebuffer()
             .colorTarget(0, host.textureColorTarget)
             .depthTarget(host.textureDepthTarget);
+        const targetBytes = width * height * (4 + 4);
+        diagAllocation(
+            "fb-resize",
+            targetBytes,
+            `scene output target ${width}x${height}`,
+            {
+                w: width,
+                h: height,
+                bytes: targetBytes,
+                gpuFbMB: Math.round((gpuMemorySnapshot().framebufferBytes / 1_048_576) * 100) / 100,
+            },
+            { immediate: true, coalesceKey: "fb-resize-output" },
+        );
     
 }
 

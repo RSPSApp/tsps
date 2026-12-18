@@ -1,3 +1,8 @@
+import {
+    trackRawGlTexture,
+    untrackRawGlTexture,
+    updateRawGlTexture,
+} from "../../game/diagnostics/GpuMemoryTracker";
 import { createGL, createProgram } from "./gl-utils";
 import { WIDGET_CUBIC_SCALING, WIDGET_UI_SCALING, type WidgetUiScalingMode } from "./uiScaling";
 import { WIDGET_XBR_SCALING } from "./uiXbrScaling";
@@ -976,6 +981,7 @@ void main(){
         gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, 0);
         const t: Texture = { tex, w: canvas.width, h: canvas.height };
         this.textures.set(key, t);
+        trackRawGlTexture(t, canvas.width, canvas.height);
         return t;
     }
 
@@ -1017,11 +1023,23 @@ void main(){
         gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, 0);
         const t: Texture = { tex, w: texWidth, h: texHeight };
         this.textures.set(key, t);
+        trackRawGlTexture(t, texWidth, texHeight);
         return t;
     }
 
     getTexture(key: string) {
         return this.textures.get(key);
+    }
+
+    /** Byte/count estimate of widget-rendered textures and canvas layers. */
+    getDiagnosticResourceSnapshot(): { uiLayers: number; uiBytes: number } {
+        let uiLayers = 0;
+        let uiBytes = 0;
+        for (const texture of this.textures.values()) {
+            uiLayers++;
+            uiBytes += (texture.w | 0) * (texture.h | 0) * 4;
+        }
+        return { uiLayers, uiBytes };
     }
 
     deleteTexture(key: string): boolean {
@@ -1034,6 +1052,7 @@ void main(){
         if (existing.tex) {
             this.gl.deleteTexture(existing.tex);
         }
+        untrackRawGlTexture(existing);
         return this.textures.delete(key);
     }
 
@@ -1069,6 +1088,7 @@ void main(){
                 gl.pixelStorei(gl.UNPACK_SKIP_ROWS, 0);
                 gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, 0);
             }
+            if (resized) updateRawGlTexture(existing, canvas.width, canvas.height);
             existing.w = canvas.width;
             existing.h = canvas.height;
             return existing;
@@ -1092,6 +1112,7 @@ void main(){
         gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, 0);
         const t: Texture = { tex, w: canvas.width, h: canvas.height };
         this.textures.set(key, t);
+        trackRawGlTexture(t, canvas.width, canvas.height);
         return t;
     }
 }

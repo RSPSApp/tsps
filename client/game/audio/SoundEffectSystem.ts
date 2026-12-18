@@ -1,4 +1,5 @@
 import { SoundEffectLoader } from "../../rs/audio/SoundEffectLoader";
+import { audioBufferBytes } from "../diagnostics/MemoryAccounting";
 import type { RawSoundData } from "../../rs/audio/legacy/SoundEffect";
 import type { SeqSoundEffect } from "../../rs/config/seqtype/SeqType";
 import {
@@ -202,6 +203,18 @@ export class SoundEffectSystem {
 
     constructor(loader: SoundEffectLoader) {
         this.loader = loader;
+    }
+
+    /** Estimated retained PCM bytes (decoded cache + active playback buffers). */
+    getAudioMemoryBytes(): number {
+        let bytes = 0;
+        for (const decoded of this.decodedCache.values()) {
+            bytes += Math.max(0, decoded.channelData?.byteLength ?? 0);
+        }
+        for (const source of this.activeSources) {
+            bytes += audioBufferBytes(source.buffer);
+        }
+        return bytes;
     }
 
     updateListenerPosition(x: number, y: number, z: number): void {

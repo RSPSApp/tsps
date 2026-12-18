@@ -43,6 +43,13 @@ export function applyRenderSampleToSession(
     const geoMB = sample.geoBytes !== undefined ? bytesToMb(sample.geoBytes) : undefined;
     const canvasMB = sample.canvasBytes !== undefined ? bytesToMb(sample.canvasBytes) : undefined;
     const sceneMB = sample.sceneBytes !== undefined ? bytesToMb(sample.sceneBytes) : undefined;
+    const gpuTexMB = sample.gpuTexBytes !== undefined ? bytesToMb(sample.gpuTexBytes) : undefined;
+    const gpuFbMB = sample.gpuFbBytes !== undefined ? bytesToMb(sample.gpuFbBytes) : undefined;
+    const gpuBufMB = sample.gpuBufBytes !== undefined ? bytesToMb(sample.gpuBufBytes) : undefined;
+    const imgDecMB = sample.imgDecBytes !== undefined ? bytesToMb(sample.imgDecBytes) : undefined;
+    const uiMB = sample.uiBytes !== undefined ? bytesToMb(sample.uiBytes) : undefined;
+    const audioMB = sample.audioBytes !== undefined ? bytesToMb(sample.audioBytes) : undefined;
+    const wasmMB = sample.wasmBytes !== undefined ? bytesToMb(sample.wasmBytes) : undefined;
     peak(summary, "maxGeoMB", geoMB);
     peak(summary, "maxTexLoaded", sample.texLoaded);
     peak(summary, "maxTexTotal", sample.texTotal);
@@ -51,9 +58,19 @@ export function applyRenderSampleToSession(
     peak(summary, "maxMaps", sample.maps);
     peak(summary, "maxLoadedMaps", sample.loadedMaps);
     peak(summary, "maxCacheMB", sample.cacheMb);
+    peak(summary, "maxCacheSparseMB", sample.cacheSparseMb);
+    peak(summary, "maxCacheFilesMB", sample.cacheFilesMb);
     peak(summary, "maxImgCount", sample.imgCount);
     peak(summary, "maxImgMB", sample.imgMb);
+    peak(summary, "maxImgDecMB", imgDecMB);
     peak(summary, "maxHeapMB", sample.heap);
+    peak(summary, "maxGpuTexMB", gpuTexMB);
+    peak(summary, "maxGpuFbMB", gpuFbMB);
+    peak(summary, "maxGpuBufMB", gpuBufMB);
+    peak(summary, "maxUiLayers", sample.uiLayers);
+    peak(summary, "maxUiMB", uiMB);
+    peak(summary, "maxAudioMB", audioMB);
+    peak(summary, "maxWasmMB", wasmMB);
 
     const heartbeat = session.heartbeat;
     heartbeat.fps = sample.fps;
@@ -61,13 +78,28 @@ export function applyRenderSampleToSession(
     if (geoMB !== undefined) heartbeat.geoMB = geoMB;
     if (sample.texLoaded !== undefined) heartbeat.texLoaded = sample.texLoaded;
     if (sample.texTotal !== undefined) heartbeat.texTotal = sample.texTotal;
+    if (gpuTexMB !== undefined) heartbeat.texMB = gpuTexMB;
+    if (gpuFbMB !== undefined) heartbeat.fbMB = gpuFbMB;
+    if (wasmMB !== undefined) heartbeat.wasmMB = wasmMB;
     if (canvasMB !== undefined) heartbeat.canvasMB = canvasMB;
     if (sceneMB !== undefined) heartbeat.sceneMB = sceneMB;
     if (sample.maps !== undefined) heartbeat.maps = sample.maps;
     if (sample.loadedMaps !== undefined) heartbeat.loadedMaps = sample.loadedMaps;
     if (sample.cacheMb !== undefined) heartbeat.cacheMB = sample.cacheMb;
+    if (sample.cacheSparseMb !== undefined) heartbeat.cacheSparseMB = sample.cacheSparseMb;
+    if (sample.cacheFilesMb !== undefined) heartbeat.cacheFilesMB = sample.cacheFilesMb;
     if (sample.imgCount !== undefined) heartbeat.imgCount = sample.imgCount;
     if (sample.imgMb !== undefined) heartbeat.imgMB = sample.imgMb;
+    if (imgDecMB !== undefined) heartbeat.imgDecMB = imgDecMB;
+    if (uiMB !== undefined) heartbeat.uiMB = uiMB;
+    if (audioMB !== undefined) heartbeat.audioMB = audioMB;
+    if (sample.js5InFlight !== undefined) heartbeat.js5InFlight = sample.js5InFlight;
+    if (sample.js5FetchedBytes !== undefined) heartbeat.js5FetchedBytes = sample.js5FetchedBytes;
+    if (sample.js5FetchedGroups !== undefined) heartbeat.js5FetchedGroups = sample.js5FetchedGroups;
+    if (sample.prefetchActive !== undefined) heartbeat.prefetchActive = sample.prefetchActive;
+    if (sample.prefetchRemainingBytes !== undefined) {
+        heartbeat.prefetchRemainingBytes = sample.prefetchRemainingBytes;
+    }
 
     return collectThresholdCrossings(sample, firedThresholds);
 }

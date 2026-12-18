@@ -39,9 +39,24 @@ export class Js5RangeClient {
     private readonly fetchedListeners: RangeFetchedListener[] = [];
     private activeFetches = 0;
     private downloadedBytes = 0;
+    private fetchedGroups = 0;
 
     getProgress(): { pending: number; active: number; downloadedBytes: number } {
         return { pending: this.pending.size, active: this.activeFetches, downloadedBytes: this.downloadedBytes };
+    }
+
+    getDiagnosticActivity(): {
+        pending: number;
+        active: number;
+        downloadedBytes: number;
+        fetchedGroups: number;
+    } {
+        return {
+            pending: this.pending.size,
+            active: this.activeFetches,
+            downloadedBytes: this.downloadedBytes,
+            fetchedGroups: this.fetchedGroups,
+        };
     }
     private readonly inFlightRanges: Array<{ start: number; end: number }> = [];
     private scheduled = false;
@@ -256,6 +271,7 @@ export class Js5RangeClient {
             return;
         }
         this.pending.delete(key);
+        this.fetchedGroups++;
         group.resolve();
     }
 
@@ -315,6 +331,7 @@ export class Js5RangeClient {
             }
             this.store.setOverride(span.indexId, span.archiveId, data);
             this.pending.delete(key);
+            this.fetchedGroups++;
             group.resolve();
         } catch (e) {
             this.pending.delete(key);

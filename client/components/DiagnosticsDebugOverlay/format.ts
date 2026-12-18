@@ -91,6 +91,12 @@ export function summaryLines(session: DiagnosticsSessionData): Array<[string, st
                     ? `tex ${s.maxTexLoaded}/${s.maxTexTotal ?? "?"}`
                     : undefined,
                 s.maxCacheMB !== undefined ? `cache ${fmtNum(s.maxCacheMB, 1)}MB` : undefined,
+                s.maxCacheSparseMB !== undefined
+                    ? `sparse ${fmtNum(s.maxCacheSparseMB, 1)}MB`
+                    : undefined,
+                s.maxCacheFilesMB !== undefined
+                    ? `files ${fmtNum(s.maxCacheFilesMB, 1)}MB`
+                    : undefined,
                 s.maxImgCount !== undefined ? `images ${s.maxImgCount}` : undefined,
                 s.maxHeapMB !== undefined ? `heap ${fmtNum(s.maxHeapMB, 1)}MB` : undefined,
                 s.maxMaps !== undefined
@@ -100,12 +106,35 @@ export function summaryLines(session: DiagnosticsSessionData): Array<[string, st
                 .filter(Boolean)
                 .join(" · ") || "—",
         ],
+        [
+            "GPU / decoded / UI peaks",
+            [
+                s.maxGpuTexMB !== undefined ? `gpu tex ${fmtNum(s.maxGpuTexMB, 1)}MB` : undefined,
+                s.maxGpuFbMB !== undefined ? `gpu fb ${fmtNum(s.maxGpuFbMB, 1)}MB` : undefined,
+                s.maxGpuBufMB !== undefined ? `gpu buf ${fmtNum(s.maxGpuBufMB, 1)}MB` : undefined,
+                s.maxImgDecMB !== undefined ? `decoded img ${fmtNum(s.maxImgDecMB, 1)}MB` : undefined,
+                s.maxUiLayers !== undefined ? `ui ${s.maxUiLayers} layers` : undefined,
+                s.maxUiMB !== undefined ? `ui ${fmtNum(s.maxUiMB, 1)}MB` : undefined,
+                s.maxAudioMB !== undefined ? `audio ${fmtNum(s.maxAudioMB, 1)}MB` : undefined,
+                s.maxWasmMB !== undefined ? `wasm ${fmtNum(s.maxWasmMB, 1)}MB` : undefined,
+            ]
+                .filter(Boolean)
+                .join(" · ") || "—",
+        ],
     ];
     if (session.recovery) {
         const r = session.recovery;
+        const classification =
+            r.classification === "background-eviction"
+                ? "background-eviction (ended while hidden; not a crash)"
+                : r.classification === "foreground-unclean"
+                  ? "foreground-unclean"
+                  : r.classification;
         lines.splice(1, 0, [
             "Recovery",
-            `unclean shutdown detected ${fmtTime(r.detectedAt)}; last heartbeat +${fmtMs(r.lastElapsedMs)}, silent ${fmtMs(r.silentMs)}`,
+            `${classification ? `${classification} · ` : ""}unclean shutdown detected ${fmtTime(r.detectedAt)}; last heartbeat +${fmtMs(r.lastElapsedMs)}, silent ${fmtMs(r.silentMs)}${
+                r.hiddenMs !== undefined && r.hiddenMs > 0 ? `, hidden ${fmtMs(r.hiddenMs)}` : ""
+            }`,
         ]);
     }
     return lines;

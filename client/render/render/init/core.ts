@@ -101,6 +101,7 @@ import {
 import { clamp } from "../../../common/utils/MathUtil";
 import { ClientState } from "../../../game/ClientState";
 import { recordGpuInfo } from "../../../game/diagnostics/DiagnosticsCapture";
+import { instrumentPicoApp } from "../../../game/diagnostics/GpuMemoryTracker";
 import { diagMark, diagPhase, getDiagnosticsStore } from "../../../game/diagnostics/mobileDiagnostics";
 import { GameRenderer } from "../../../game/GameRenderer";
 import type { HitsplatEventPayload } from "../../../game/GameRenderer";
@@ -212,6 +213,7 @@ export async function init(host: WebGLOsrsRendererHost, ): Promise<void> {
         // depth is tested only in the offscreen scene target, and canvas MSAA would smooth
         // nothing the UI does not already draw at native size. Both cost memory/fill rate.
         host.app = PicoGL.createApp(host.canvas, { antialias: false, depth: false });
+        instrumentPicoApp(host.app);
         // Ensure app dimensions are initialized from canvas
         (host.app as any).width = host.canvas.width;
         (host.app as any).height = host.canvas.height;

@@ -1,4 +1,5 @@
 import * as pako from "pako";
+import { audioBufferBytes } from "../diagnostics/MemoryAccounting";
 
 import { MusicBuffer } from "../../rs/audio/music/MusicBuffer";
 import { SoundTrack } from "../../rs/audio/music/SoundTrack";
@@ -144,6 +145,15 @@ export class MusicSystem {
     public queueAreaTrack(trackId: number, trackName?: string): void {
         this.pendingAreaTrackId = trackId;
         this.pendingAreaTrackName = typeof trackName === "string" ? trackName : null;
+    }
+
+    /** Estimated retained audio bytes for the current music playback buffer. */
+    getAudioMemoryBytes(): number {
+        try {
+            return audioBufferBytes(this.currentSource?.buffer);
+        } catch {
+            return 0;
+        }
     }
 
     public tick(ticks: number): void {

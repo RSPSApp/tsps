@@ -135,8 +135,31 @@ export class RenderMonitor {
             sceneBytes,
             cacheMb:
                 resources?.cacheBytes !== undefined ? bytesToMb(resources.cacheBytes) : undefined,
+            cacheSparseMb:
+                resources?.cacheSparseAllocatedBytes !== undefined
+                    ? bytesToMb(resources.cacheSparseAllocatedBytes)
+                    : undefined,
+            cacheFilesMb:
+                resources?.cacheFileBytes !== undefined ? bytesToMb(resources.cacheFileBytes) : undefined,
             imgCount: resources?.imgCount,
             imgMb: resources?.imgBytes !== undefined ? bytesToMb(resources.imgBytes) : undefined,
+            imgDecBytes: resources?.imgDecBytes,
+            gpuTexBytes: resources?.gpuTexBytes,
+            gpuFbBytes: resources?.gpuFbBytes,
+            gpuBufBytes: resources?.gpuBufBytes,
+            uiLayers: resources?.uiLayers,
+            uiBytes: resources?.uiBytes,
+            audioBytes: resources?.audioBytes,
+            wasmBytes: resources?.wasmBytes,
+            js5InFlight:
+                resources?.js5InFlight !== undefined || resources?.js5Queued !== undefined
+                    ? (resources?.js5InFlight ?? 0) + (resources?.js5Queued ?? 0)
+                    : undefined,
+            js5Queued: resources?.js5Queued,
+            js5FetchedBytes: resources?.js5FetchedBytes,
+            js5FetchedGroups: resources?.js5FetchedGroups,
+            prefetchActive: resources?.prefetchActive,
+            prefetchRemainingBytes: resources?.prefetchRemainingBytes,
         };
         store.noteRenderSample(sample);
         const mapsChanged =
@@ -151,8 +174,10 @@ export class RenderMonitor {
                     loadedMaps: sample.loadedMaps,
                     geoMB: sample.geoBytes !== undefined ? bytesToMb(sample.geoBytes) : undefined,
                     texLoaded: sample.texLoaded,
+                    texMB: sample.gpuTexBytes !== undefined ? bytesToMb(sample.gpuTexBytes) : undefined,
                     cacheMb: sample.cacheMb,
                     imgCount: sample.imgCount,
+                    imgDecMB: sample.imgDecBytes !== undefined ? bytesToMb(sample.imgDecBytes) : undefined,
                 },
                 "info",
             );

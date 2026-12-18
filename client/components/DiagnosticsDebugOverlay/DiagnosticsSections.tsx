@@ -99,8 +99,11 @@ export function RenderSamples({ session }: { session: DiagnosticsSessionData }):
                         <th style={{ padding: "5px 6px" }}>heap</th>
                         <th style={{ padding: "5px 6px" }}>geo</th>
                         <th style={{ padding: "5px 6px" }}>tex</th>
+                        <th style={{ padding: "5px 6px" }}>gpu tex/fb</th>
                         <th style={{ padding: "5px 6px" }}>cache</th>
                         <th style={{ padding: "5px 6px" }}>img</th>
+                        <th style={{ padding: "5px 6px" }}>decoded</th>
+                        <th style={{ padding: "5px 6px" }}>ui/audio/wasm</th>
                         <th style={{ padding: "5px 6px" }}>maps</th>
                         <th style={{ padding: "5px 6px" }}>tris</th>
                         <th style={{ padding: "5px 6px" }}>canvas/scene</th>
@@ -118,10 +121,23 @@ export function RenderSamples({ session }: { session: DiagnosticsSessionData }):
                             <td style={{ padding: "4px 6px" }}>{sample.heap !== undefined ? `${sample.heap}MB` : "—"}</td>
                             <td style={{ padding: "4px 6px" }}>{fmtBytesMb(sample.geoBytes)}</td>
                             <td style={{ padding: "4px 6px" }}>{sample.texLoaded ?? 0}/{sample.texTotal ?? 0}</td>
-                            <td style={{ padding: "4px 6px" }}>{sample.cacheMb !== undefined ? `${sample.cacheMb}MB` : "—"}</td>
+                            <td style={{ padding: "4px 6px", whiteSpace: "nowrap" }}>
+                                {fmtBytesMb(sample.gpuTexBytes)} / {fmtBytesMb(sample.gpuFbBytes)}
+                            </td>
+                            <td style={{ padding: "4px 6px" }}>
+                                {sample.cacheMb !== undefined ? `${sample.cacheMb}MB` : "—"}
+                                {sample.cacheSparseMb !== undefined || sample.cacheFilesMb !== undefined
+                                    ? ` (${fmtNum(sample.cacheSparseMb)}/${fmtNum(sample.cacheFilesMb)})`
+                                    : ""}
+                            </td>
                             <td style={{ padding: "4px 6px" }}>
                                 {sample.imgCount ?? "—"}
                                 {sample.imgMb !== undefined ? ` (${sample.imgMb}MB)` : ""}
+                            </td>
+                            <td style={{ padding: "4px 6px" }}>{fmtBytesMb(sample.imgDecBytes)}</td>
+                            <td style={{ padding: "4px 6px", whiteSpace: "nowrap" }}>
+                                {fmtBytesMb(sample.uiBytes)} / {fmtBytesMb(sample.audioBytes)} /{" "}
+                                {fmtBytesMb(sample.wasmBytes)}
                             </td>
                             <td style={{ padding: "4px 6px" }}>{sample.maps ?? 0}/{sample.loadedMaps ?? 0}</td>
                             <td style={{ padding: "4px 6px" }}>{sample.tris ?? 0}</td>

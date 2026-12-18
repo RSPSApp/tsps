@@ -113,7 +113,7 @@ function createTravel(core) {
     });
   };
 
-  const plan = (p, goal, { exact, failed, ignoreRequirements, reach: goalReach = null }) => {
+  const plan = (p, goal, { exact, failed, ignoreRequirements, from, reach: goalReach = null }) => {
     const index = transports();
     const getFlag = flagsOf(p);
     // Some annotations start on the blocked floor loc itself. Offer only a native reachable
@@ -156,7 +156,7 @@ function createTravel(core) {
       return reasons.get(transport).length === 0;
     };
     const route = planTravel({
-      from: require("./ClientScene.PlayerSdk").ownTile(p), to: goal, getFlag,
+      from: from ?? require("./ClientScene.PlayerSdk").ownTile(p), to: goal, getFlag,
       transportsAt: at,
       doorAt: doorAt(p), usable, goalReach: exact ? 0 : goalReach ?? undefined,
     });
@@ -212,7 +212,17 @@ function createTravel(core) {
   return { plan, resolveClick, clickPacket, unmet, family, descent, opens, nearby };
 }
 
+/** The teleports a player casts from anywhere (the spells and home teleports transports.json imports): `{ type, to, name, ticks, wilderness, skills, items, quests, varbits, varps }`. */
+const teleports = () => {
+  const data = require(DATA_FILE);
+  return Object.entries(data.teleports ?? {}).flatMap(([type, rows]) => rows.map((row) => {
+    const entry = Object.fromEntries((data.teleportColumns ?? []).map((column, index) => [column, row[index] ?? null]));
+    return { type, ...entry, name: entry.info, to: asTile(entry.to) };
+  }));
+};
+
 module.exports = {
+  teleports,
   createTravel, describe, describeLeg, transportKey, asTile, chebyshev, itemGroupsOf, CLICK_RADIUS,
   // For tests: plan over these transports (the same shape as transports.json) instead of the
   // imported table; null goes back to it.

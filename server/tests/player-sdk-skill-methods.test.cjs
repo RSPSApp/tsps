@@ -1,0 +1,85 @@
+"use strict";
+// sdk.read.skillMethods: the skill catalogue read from TSPS's own skill tables, and npcClusters("options"): NPCs by what they offer.
+const assert = require("node:assert/strict");
+const { test } = require("node:test");
+const { scenario } = require("./helpers/scenario.cjs");
+
+const SKILLS = ["attack", "strength", "defence", "ranged", "prayer", "magic", "runecrafting", "construction", "hitpoints", "agility",
+  "herblore", "thieving", "crafting", "fletching", "slayer", "hunter", "mining", "smithing", "fishing", "cooking", "firemaking",
+  "woodcutting", "farming", "sailing"];
+
+test("skillMethods: all 24 skills have methods, each named, with what to use and make", async (t) => {
+  const bot = await scenario(t, { at: [3222, 3218, 0] });
+  // The scenario world has no spawn table: one man in it, so the combat skills have a monster (the world's own spawns otherwise).
+  const { NpcSpawnDefinition } = bot.core, spawnsOf = NpcSpawnDefinition.all;
+  NpcSpawnDefinition.all = () => [...spawnsOf.call(NpcSpawnDefinition), { getId: () => 3106 }];
+  t.after(() => { NpcSpawnDefinition.all = spawnsOf; });
+  const { result } = await bot.run(async (sdk) => ({ all: sdk.read.skillMethods(), attack: sdk.read.skillMethods({ skill: "attack" }) }), { maxTicks: 10 });
+  const all = result.all;
+  assert.equal(SKILLS.length, 24);
+  for (const skill of SKILLS) assert.ok(all.some((m) => m.skill === skill || m.trains?.includes(skill)), `${skill} has methods`);
+  assert.ok(result.attack.some((m) => m.kind === "fight" && m.name === "Man"), "attack trains on the man");
+  assert.deepEqual(all.filter((m) => !m.name || m.inputs.some((i) => !i.name) || m.outputs.some((o) => !o)).map((m) => `${m.skill}:${m.name}`), []);
+});
+
+test("skillMethods: the facts are the game's own (oak, bronze bar, shrimps, a bronze dagger at the anvil)", async (t) => {
+  const bot = await scenario(t, { at: [3222, 3218, 0] });
+  const { result } = await bot.run(async (sdk) => {
+    const all = sdk.read.skillMethods();
+    return {
+      oak: all.find((m) => m.skill === "woodcutting" && m.outputs.includes("Oak logs")),
+      bar: all.find((m) => m.at?.option === "Smelt" && m.name === "Bronze bar"),
+      shrimps: all.find((m) => m.skill === "fishing" && m.name === "Raw shrimps"),
+      dagger: all.find((m) => m.name === "Bronze dagger"),
+      cook: all.find((m) => m.skill === "cooking" && m.name === "Shrimps"),
+    };
+  }, { maxTicks: 10 });
+  assert.equal(result.oak.level, 15);
+  assert.equal(result.oak.xp, 37.5);
+  assert.ok(result.oak.tools[0].includes("Bronze axe"));
+  assert.equal(result.oak.at.option.toLowerCase().replace("-", " "), "chop down");
+  assert.deepEqual(result.bar.inputs.map((i) => i.name).sort(), ["Copper ore", "Tin ore"]);
+  assert.ok(result.bar.at.locs.includes("Furnace"));
+  assert.equal(result.shrimps.level, 1);
+  assert.deepEqual(result.shrimps.tools, [["Small fishing net"]]);
+  assert.deepEqual(result.dagger.inputs, [{ name: "Bronze bar", count: 1 }]);
+  assert.deepEqual(result.dagger.tools, [["Hammer"]]);
+  assert.deepEqual(result.cook.inputs, [{ name: "Raw shrimps", count: 1 }]);
+});
+
+test("skillMethods: one skill, only what a level allows, lowest first", async (t) => {
+  const bot = await scenario(t, { at: [3222, 3218, 0] });
+  const { result } = await bot.run(async (sdk) => sdk.read.skillMethods({ skill: "mining", level: 15 }), { maxTicks: 10 });
+  assert.ok(result.length > 0);
+  assert.ok(result.every((m) => m.skill === "mining" && m.level <= 15));
+  assert.ok(result.some((m) => m.outputs.includes("Iron ore")));
+  assert.ok(!result.some((m) => m.outputs.includes("Coal")), "coal needs 30");
+  assert.deepEqual(result.map((m) => m.level), [...result.map((m) => m.level)].sort((a, b) => a - b));
+});
+
+test("npcClusters(\"options\"): NPCs by what they offer: bankers whatever their name (Arnold Lydspor, Jade)", async (t) => {
+  const bot = await scenario(t, { at: [2331, 3689, 0] });
+  // The scenario world spawns no NPCs of its own: these two, at their own tiles (npc-spawns.json), before the clusters are built.
+  for (const [id, x, y] of [[4293, 2330, 3691], [2472, 2841, 3543]]) {
+    const npc = bot.core.PluginManager.spawnNpc({ id, x, y, z: 0, wanderRadius: 0 }, "SkillMethodsTest");
+    t.after(() => npc?.isRegistered?.() && bot.core.PluginManager.removeNpc(npc));
+  }
+  const { result } = await bot.run(async (sdk) => ({
+    bank: sdk.read.npcClusters("options", ["bank"], { x: 2331, y: 3689, z: 0 }),
+    keys: sdk.read.npcClusterKeys("options"),
+  }), { maxTicks: 10 });
+  assert.ok(result.keys.includes("bank"), result.keys.join(", "));
+  assert.equal(result.bank.length, 2, JSON.stringify(result.bank));
+  assert.ok(result.bank[0].distance < 5, "the nearest is Arnold Lydspor");
+});
+
+test("skillMethods: an NPC inside another player's private instance is not listed (Vorkath spawned in an instance)", async (t) => {
+  const bot = await scenario(t, { at: [3222, 3218, 0] });
+  const before = (await bot.run(async (sdk) => sdk.read.skillMethods({ skill: "attack" }).map((m) => m.name), { maxTicks: 5 })).result;
+  const vorkath = bot.core.PluginManager.spawnNpc({ id: 8061, x: 2272, y: 4065, z: 0, wanderRadius: 0 }, "SkillMethodsTest");
+  t.after(() => vorkath?.isRegistered?.() && bot.core.PluginManager.removeNpc(vorkath));
+  vorkath.getPrivateArea = () => ({ isDestroyed: () => false });
+  const after = (await bot.run(async (sdk) => sdk.read.skillMethods({ skill: "attack" }).map((m) => m.name), { maxTicks: 5 })).result;
+  assert.ok(!before.includes("Vorkath"));
+  assert.deepEqual(after, before);
+});

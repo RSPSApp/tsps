@@ -229,5 +229,7 @@ function gameData() {
 }
 
 module.exports = {
-  gameData, STYLES, combatSpellObject, combatSpellNameOf, weaponInterfaceName, spellbookName, specialRecord, styleName,
+  gameData, STYLES, combatSpellObject, combatSpellNameOf,
+  /** Every combat spell's name, as combatSpellObject knows them. */
+  combatSpellNames: () => { gameData(); return [...tables.byName.keys()]; }, weaponInterfaceName, spellbookName, specialRecord, styleName,
 };

@@ -1447,6 +1447,7 @@ function endFishingSession({ player }) {
 
 module.exports = {
   name: "Fishing",
+  SPOT_TOOLS_BY_OPTIONS,
   description: "Fishing at all spot types: nets, cages, harpoons, rods and karambwan vessels, with tool animations, rolls, catches and the fish-caught tracker.",
   register(api) {
     pluginApi = api;

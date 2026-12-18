@@ -88,8 +88,8 @@ Names in the lists below describe operations. Use the grouped signatures in the
 - **Wider scans and paths:** `scanNearbyLocs(radius)`, `scanGroundItems(radius)`,
   `scanFindNearbyLoc(pattern, radius)`, `scanFindGroundItem(pattern, radius)` look past the
   default radius; `findPath(x, y, z?)` returns the planned route on this floor without walking
-  it. `planTravel(x, y, z, { exact?, avoid?, reach? })` plans anywhere on the main map, the way the MCP's
-  `travel_to` does (`reach`: end within that many tiles, for an NPC behind a booth or a counter): walking joined by the live game's doors, stairs, ladders, shortcuts, boats
+  it. `planTravel(x, y, z, { exact?, avoid?, reach?, teleports? })` plans anywhere on the main map, the way the MCP's
+  `travel_to` does (`reach`: end within that many tiles, for an NPC behind a booth or a counter, a teleport's route too; `teleports`: below): walking joined by the live game's doors, stairs, ladders, shortcuts, boats
   and other transports this player meets the requirements of (legs of `walk` tiles and
   `transport`s; `needs-requirements` lists what the only ways need). `clickTransport(transport)`
   clicks a planned transport's loc or NPC. `isDoorTemporarilyBlocked` and `blockDoorTemporarily`
@@ -218,11 +218,15 @@ existing action first and test the result a player can observe.
 The clicks cover most skills; a bot still lacks what a player learns from the map and the wiki. Planned, in order, each from
 TSPS's own definitions (static) or the packets the client is sent:
 
-1. **Skill catalogue and `npcSites`.** Every skill's methods (trees, rocks, spots, recipes: level, XP, tool, inputs, outputs,
-   sites) from the skill plugins' data; `npcSites` finds any NPC by name or option, as `objectSites` finds locs.
-2. **Teleports in `planTravel`.** Home, spellbook, jewellery and tablet teleports, fairy rings and spirit trees the player can use.
-3. **Quest state, diaries and the shop catalogue.** Each quest's state from its varps; diary tasks and their completion from the
-   diary definitions and varbits; which shop sells what.
+1. **Done:** `sdk.read.skillMethods({ skill, level })`, every method of all 24 skills from the skill plugins' own tables
+   (SkillMethods.PlayerSdk.js); `npcClusters("options", ["bank"])` finds NPCs by what they offer; `sdk.queries.unmetRequirements`
+   checks skills, items, quests and varbits as `planTravel` checks a transport.
+2. **Teleports in `planTravel`: spells and home teleports done.** `planTravel(..., { teleports: true })` and `walkTo(..., { teleports:
+   true })` start a route with a spell or home teleport the player can cast (runes, levels, spellbook, Wilderness level), imported from
+   Shortest Path by `scripts/import-shortest-path.cjs`; off by default. Still to come: jewellery, tablets, fairy rings, spirit trees.
+3. **Done:** `sdk.queries.questStates()` (each quest's state from its var as sent, its requirements and start point from the
+   cache's quest row), `questPoints()`, `diaryStates()` (per tier: how many tasks are done, complete, claimed, and the task texts; the
+   client is not sent which task is done) and `sdk.read.shops({ item })` (shops.json) with `npcClusters("shops")` for the keepers.
 
 ## How actions reach the game
 

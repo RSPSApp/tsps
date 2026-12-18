@@ -1746,6 +1746,7 @@ function endWoodcuttingSession({ player }) {
 module.exports = {
   name: "Woodcutting",
   AXES_BEST_FIRST,
+  TREES,
   description: "Woodcutting: chopping trees with the Forestry despawn timer, stump respawns, the logs-chopped tracker, bird's nest and ring drops, and Varlamore's ent seeds.",
   register(api) {
     pluginApi = api;

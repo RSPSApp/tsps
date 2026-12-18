@@ -414,6 +414,30 @@ class PlayerSDK {
   }
 
   /**
+   * The quest list and its overviews: `{ name, state, members, difficulty, requirements, startNpc, start }` per quest. `state` is
+   * "not_started", "in_progress" or "complete" (the quest's var as sent, against the cache row's states); `requirements`
+   * (`skills` by name, `quests` by name, `questPoints`, `combat`) is in `unmetRequirements`' shape; `start` is the overview's
+   * "Show on Map" point. `query`: `name` (one quest), `state` (only quests in it).
+   */
+  questStates(query = {}) {
+    return require("./ClientQuests.PlayerSdk").questStates(this.core, track(this.player(), this.core.World).widgets.vars, query);
+  }
+
+  /** The quest points the quest tab shows (varp 101). */
+  questPoints() {
+    return require("./ClientQuests.PlayerSdk").questPoints(track(this.player(), this.core.World).widgets.vars);
+  }
+
+  /**
+   * The achievement diary tab, per diary tier: `{ diary, name, tier, done, total, complete, claimed, tasks }`. `done` is how many
+   * of the tier's tasks are done, as sent (the client is not told which); `tasks` are the journal's texts. `query`: `diary`
+   * ("varrock"), `tier` ("easy").
+   */
+  diaryStates(query = {}) {
+    return require("./ClientQuests.PlayerSdk").diaryStates(track(this.player(), this.core.World).widgets.vars, query);
+  }
+
+  /**
    * The Group Ironman group storage while it is open (interface shared_bank): its items as the client draws them, from inventory
    * inv_group_temp, `[{ slot, id, name, count }]`; null when it is not open.
    */
@@ -802,6 +826,26 @@ class PlayerSDK {
   }
 
   /**
+   * The requirements this player does not meet, as readable reasons (`[]`: it meets them all), checked as planTravel checks a
+   * transport's: from what the client was sent (its skill levels, what it carries and wears, the quest list's and the diary
+   * tab's variables). `requirement`: `{ skills, items, quests, varbits, varps }`, each in the transports' own format (`skills:
+   * "40 Agility; 30 Thieving"`, `items: "1925=1|ROPE=1"`, `quests: "Dragon Slayer I"`, `varbits: "4560>2"`), or friendlier:
+   * `skills: { agility: 40 }`, `quests: ["Dragon Slayer I"]`, `items: [{ id: 954, count: 1 }]` (all of them).
+   */
+  unmetRequirements(requirement = {}) {
+    const list = (value, map) => (Array.isArray(value) ? value.map(map) : value && typeof value === "object" ? Object.entries(value).map(map) : [String(value ?? "")]).join(";");
+    const req = {
+      skills: typeof requirement.skills === "string" ? requirement.skills : list(requirement.skills, ([name, level]) => `${level} ${name}`),
+      quests: typeof requirement.quests === "string" ? requirement.quests : list(requirement.quests, (name) => name),
+      items: typeof requirement.items === "string" ? requirement.items
+        : (requirement.items ?? []).map((item) => `${item.id}=${item.count ?? 1}`).join("&"),
+      varbits: [requirement.varbits ?? []].flat().join(";"),
+      varps: [requirement.varps ?? []].flat().join(";"),
+    };
+    return travelFor(this.core).unmet(this.player(), req, Travel.itemGroupsOf());
+  }
+
+  /**
    * A route to (x, y, z) the way a player goes anywhere on the main map: walking on every floor,
    * joined by the live game's doors, stairs, ladders, shortcuts, boats and other transports
    * (plugins/player-sdk/Travel.PlayerSdk.js), using only those whose requirements (skills, items, quests,
@@ -812,30 +856,71 @@ class PlayerSDK {
    * across a bank booth or a counter from the NPC behind it: a route to a tile no one can stand on (a banker, a booth) is then one
    * search that arrives, not a search of the whole map that never does. Default: within 1 tile; `exact` means 0.
    */
-  planTravel(x, y, z, { exact = false, avoid = [], reach = null } = {}) {
+  planTravel(x, y, z, { exact = false, avoid = [], teleports = false, reach = null } = {}) {
     const p = this.player();
     const { transportKey, describe, itemGroupsOf } = Travel;
     const travel = travelFor(this.core);
     const here = this.#here();
     const goal = { x, y, z: z ?? here.z };
     const goalReach = exact ? 0 : Number.isInteger(reach) && reach >= 0 ? Math.min(reach, 10) : null;
-    const memo = [here.x, here.y, here.z, goal.x, goal.y, goal.z, exact, [...avoid].sort(), goalReach ?? ""].join(",");
+    const memo = [here.x, here.y, here.z, goal.x, goal.y, goal.z, exact, [...avoid].sort(), teleports, goalReach ?? ""].join(",");
     const mine = memo + "," + p.getUsername();
     for (const k of [memo, mine]) { const hit = noRoutes.get(k); if (hit && hit.until > Date.now()) return hit.result; }
     const failed = new Set(avoid);
     const withKeys = (legs) => legs.map((leg) => (leg.kind === "transport" ? { ...leg, key: transportKey(leg.transport) } : leg));
-    const planned = (route) => ({ result: "planned", legs: withKeys(route.legs), cost: route.cost });
+    const walked = (route) => ({ result: "planned", legs: withKeys(route.legs), cost: route.cost });
+    // With teleports, a teleport this player can cast here, then the way from where it lands, when that is quicker.
+    const planned = (route) => (teleports ? this.#viaTeleport(p, travel, goal, { exact, failed, reach: goalReach, walking: route && walked(route) }) : null) ?? walked(route);
     // Past requirements first: no way at all then costs one search, not two. Its best route, when this player meets
     // every transport on it, is also their best (their routes are a part of these).
     const unrestricted = travel.plan(p, goal, { exact, failed, ignoreRequirements: true, reach: goalReach });
-    if (!unrestricted) return remember(memo, { result: "no-route" });
+    // With teleports the answer depends on this player (its runes, levels, quests, book): remembered for it alone.
+    if (!unrestricted) return (teleports && this.#viaTeleport(p, travel, goal, { exact, failed, reach: goalReach })) || remember(teleports ? mine : memo, { result: "no-route" });
     const needs = unrestricted.legs.filter((leg) => leg.kind === "transport" && leg.transport.type !== "map-door")
       .map((leg) => ({ ...describe(leg.transport), unmet: travel.unmet(p, leg.transport, itemGroupsOf()) }))
       .filter((entry) => entry.unmet.length);
     if (!needs.length) return planned(unrestricted);
     const route = travel.plan(p, goal, { exact, failed, reach: goalReach });
     if (route) return planned(route);
-    return remember(mine, { result: "needs-requirements", needs });
+    return (teleports && this.#viaTeleport(p, travel, goal, { exact, failed, reach: goalReach })) || remember(mine, { result: "needs-requirements", needs });
+  }
+
+  /**
+   * The quickest route that starts with a teleport this player can cast where it stands (runes in its bag or from a worn staff, not a
+   * rune pouch; levels, quests, spellbook and
+   * the Wilderness level; Travel.teleports()), if it beats `walking`: the teleports landing nearest the goal are planned from where
+   * they land. A teleport leg: `{ kind: "teleport", teleport: { type, name, to, ticks }, key }`. null when none helps.
+   */
+  #viaTeleport(p, travel, goal, { exact, failed, reach = null, walking = null }) {
+    const here = this.#here();
+    const wilderness = require("../areas/Wilderness.plugin").wildernessLevelOfTile?.(new this.core.Location(here.x, here.y, here.z)) ?? 0;
+    const far = (tile) => Math.max(Math.abs(tile.x - goal.x), Math.abs(tile.y - goal.y)) + (tile.z === goal.z ? 0 : 64);
+    const itemGroups = Travel.itemGroupsOf();
+    // A worn staff supplies its element's runes, as for any cast (ElementalStaves.staffRunes over the client's own worn weapon): those
+    // runes are not needed in the bag. A rune pouch's runes are not counted.
+    const weapon = clientEquipment(p, this.core.World)[this.core.Equipment.WEAPON_SLOT]?.id ?? -1;
+    const supplied = require("../items/ElementalStaves.plugin").staffRunes(weapon);
+    const bagNeeds = (teleport) => !supplied.length || !teleport.items ? teleport : { ...teleport, items: String(teleport.items).split("&&")
+      .filter((term) => !supplied.includes(itemGroups[term.split("=")[0]]?.[0])).join("&&") || null };
+    const usable = Travel.teleports()
+      .filter((teleport) => !failed.has(`teleport:${teleport.name}`) && wilderness <= (teleport.wilderness ?? 20) && far(teleport.to) + 20 < far(here))
+      .filter((teleport) => travel.unmet(p, bagNeeds(teleport), itemGroups).length === 0)
+      .sort((a, b) => far(a.to) - far(b.to));
+    let best = walking;
+    const seen = new Set();
+    for (const teleport of usable) {
+      if (seen.has(teleport.name) || seen.size >= 3) continue;
+      seen.add(teleport.name);
+      const route = travel.plan(p, goal, { exact, failed, from: teleport.to, reach });
+      if (!route) continue;
+      const cost = (teleport.ticks ?? 5) + route.cost;
+      if (best && best.cost <= cost) continue;
+      best = { result: "planned", cost, legs: [
+        { kind: "teleport", key: `teleport:${teleport.name}`, teleport: { type: teleport.type, name: teleport.name, to: teleport.to, ticks: teleport.ticks } },
+        ...route.legs.map((leg) => (leg.kind === "transport" ? { ...leg, key: Travel.transportKey(leg.transport) } : leg)),
+      ] };
+    }
+    return best && best !== walking ? best : null;
   }
 
   /**

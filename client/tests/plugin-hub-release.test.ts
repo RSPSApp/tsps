@@ -1,6 +1,6 @@
 import { strict as assert } from "node:assert";
 import { createHash, generateKeyPairSync, sign } from "node:crypto";
-import { HUB_PLUGINS, prepareHubPlugins } from "@runelite/client/plugins/hub";
+import { HUB_PLUGINS, prepareHubPlugins, registerHubRelease } from "@runelite/client/plugins/hub";
 import { fetchPackage, packageLoader, verifyPackage, verifyRelease } from "@runelite/client/plugins/hubRelease";
 
 async function main() {
@@ -49,8 +49,11 @@ async function main() {
     globalThis.fetch = async () => { requests++; throw new Error("offline"); };
     await prepareHubPlugins();
     assert.equal(requests, 1);
-    assert.deepEqual(HUB_PLUGINS, [], "offline startup has no bundled plugins");
+    assert.deepEqual(HUB_PLUGINS, [], "offline startup has no downloaded plugins");
     const load = packageLoader([item], "https://example.com", false);
+    registerHubRelease({ ...data, base: "", preview: false, load,
+        plugins: [item, { ...item, id: "hd" }, { ...item, id: "hdps" }] });
+    assert.deepEqual(HUB_PLUGINS.map(p => p.descriptor.configKey), ["test"]);
     await assert.rejects(load(item), /offline/);
     globalThis.fetch = async () => new Response("corrupted");
     await assert.rejects(load(item), /hash mismatch/);

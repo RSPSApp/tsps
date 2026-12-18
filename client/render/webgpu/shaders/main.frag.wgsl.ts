@@ -357,6 +357,10 @@ ${discardBlock}
         textureColor = mix(tex0, tex1, tMix);
         alpha = ${textureAlpha};
     }
+    if ((material.flags & MATERIAL_FLAG_ALPHA_MASK) != 0) {
+        if (textureColor.a < material.alphaCutOff) { discard; }
+        alpha = input.v_color.a;
+    }
 
     let banding = max(scene.u_colorBanding, 1.0);
     var vertexRgb = input.v_color.rgb;

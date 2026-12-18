@@ -572,8 +572,8 @@ export function calculateFloorHsl(rgb: number): FloorHslResult {
     return { hue, saturation, lightness, hueMultiplier };
 }
 
-// Direct HSL to RGB conversion without brightness (for specific use cases)
-export function hslToRgb(hsl: number): number {
+// Apply gamma before quantizing the palette channels when requested.
+export function hslToRgb(hsl: number, gamma = 1): number {
     const hue = unpackHue(hsl) / 64.0 + HUE_OFFSET;
     const saturation = unpackSaturation(hsl) / 8.0 + SATURATION_OFFSET;
     const luminance = unpackLuminance(hsl) / 128.0;
@@ -632,6 +632,11 @@ export function hslToRgb(hsl: number): number {
         }
     }
 
+    if (gamma !== 1) {
+        r = Math.pow(r, gamma);
+        g = Math.pow(g, gamma);
+        b = Math.pow(b, gamma);
+    }
     const ri = ((r * 256.0) | 0) & 255;
     const gi = ((g * 256.0) | 0) & 255;
     const bi = ((b * 256.0) | 0) & 255;

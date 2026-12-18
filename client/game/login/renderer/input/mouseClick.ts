@@ -204,6 +204,7 @@ export function handleMouseClick(
 
         // Music mute button (global - works on all login screens)
         if (
+            !state.presentation?.hideTitleControls &&
             (gameState >= GameState.LOGIN_SCREEN || gameState === GameState.LOADING) &&
             host.titleMuteSprites?.[0]
         ) {
@@ -225,7 +226,7 @@ export function handleMouseClick(
 
         // Server list button (bottom left, replaces world select button).
         if (
-            gameState >= GameState.LOGIN_SCREEN &&
+            gameState >= GameState.LOGIN_SCREEN && !state.presentation?.hideTitleControls &&
             host.worldSelectButtonSprite
         ) {
             const buttonPos = getServerListButtonPosition(host);
@@ -253,10 +254,19 @@ export function handleMouseClick(
         // Route to appropriate screen handler
         switch (state.loginIndex) {
             case LoginIndex.WELCOME:
+                if (state.presentation?.welcome) {
+                    return gameState !== GameState.CONNECTING
+                        ? state.presentation.welcome.click(host, content.x, content.y, state) : undefined;
+                }
                 return handleWelcomeClick(host, content.x, content.y);
             case LoginIndex.WARNING:
                 return handleWarningClick(host, content.x, content.y);
             case LoginIndex.LOGIN_FORM:
+                if (state.presentation?.loginForm) {
+                    return gameState !== GameState.CONNECTING
+                        ? state.presentation.loginForm.click(host, content.x, content.y, state)
+                        : undefined;
+                }
                 return handleLoginFormClick(host, state, content.x, content.y, gameState);
             case LoginIndex.INVALID_CREDENTIALS:
                 return handleInvalidCredentialsClick(host, content.x, content.y);
@@ -272,6 +282,10 @@ export function handleMouseClick(
             case LoginIndex.TRY_AGAIN:
                 return handleTryAgainClick(host, content.x, content.y);
             case LoginIndex.WELCOME_DISPLAY_NAME:
+                if (state.presentation?.rememberedWelcome) {
+                    return gameState !== GameState.CONNECTING
+                        ? state.presentation.rememberedWelcome.click(host, content.x, content.y, state) : undefined;
+                }
                 return handleWelcomeDisplayNameClick(host, content.x, content.y);
             case LoginIndex.BANNED:
                 return handleBannedClick(host, content.x, content.y);

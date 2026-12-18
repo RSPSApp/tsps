@@ -34,8 +34,8 @@ function listing(item: ListingDetails, load: () => Promise<PluginClass>): Plugin
 export const HUB_PLUGINS: PluginClass[] = [];
 
 export function registerHubRelease(release: Awaited<ReturnType<typeof fetchHubRelease>>): void {
-    // Older catalogues still offer the built-in mobile layout.
-    const plugins = release.plugins.filter(item => item.id !== "portrait-mode");
+    // The v1 117 HD shaders use the standard client's vertex layout.
+    const plugins = release.plugins.filter(item => item.id !== "portrait-mode" && item.id !== "hd" && item.id !== "hdps");
     const classes = plugins.map(item => listing(item, () => release.load(item)));
     HUB_PLUGINS.splice(0, HUB_PLUGINS.length, ...classes);
     hubDetails.clear();

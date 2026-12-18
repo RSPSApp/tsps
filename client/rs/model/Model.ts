@@ -8,6 +8,8 @@ import { SeqFrame } from "./seq/SeqFrame";
 import { SeqTransformType } from "./seq/SeqTransformType";
 import { SkeletalBase } from "./skeletal/SkeletalBase";
 import { SkeletalSeq } from "./skeletal/SkeletalSeq";
+import type { NativeModelLighting } from "./NativeModelLighting";
+import { NativeNormalPose, nativeNormalMatrix } from "./NativeNormalPose";
 
 type SkeletalAnimationOptions = {
     /**
@@ -98,6 +100,32 @@ export class Model extends Entity {
     faceColors1!: Int32Array;
     faceColors2!: Int32Array;
     faceColors3!: Int32Array;
+    nativeLighting?: NativeModelLighting;
+    private nativeNormalPose?: NativeNormalPose;
+
+    /** Current per-corner native input. Rest metadata stays shared and immutable during posing. */
+    getNativeNormal(face: number, corner: number): number {
+        return this.nativeNormalPose?.getWord(face, corner) ?? this.nativeLighting?.normals[face * 3 + corner] ?? 0;
+    }
+
+    private nativePose(): NativeNormalPose | undefined {
+        if (!this.nativeNormalPose && this.nativeLighting &&
+            (this.nativeLighting.trackActorPose || this.faceDepthPriorities?.some(priority => priority >= 0))) {
+            this.nativeNormalPose = new NativeNormalPose(this);
+        }
+        return this.nativeNormalPose;
+    }
+
+    private transformNativeNormals(linear: ArrayLike<number>, labels?: number[]): void {
+        const pose = this.nativePose();
+        if (!pose) return;
+        const normal = nativeNormalMatrix(linear);
+        if (labels) {
+            for (const label of labels) for (const vertex of this.vertexLabels[label] ?? []) pose.transformVertex(vertex, normal);
+        } else {
+            for (let vertex = 0; vertex < this.verticesCount; vertex++) pose.transformVertex(vertex, normal);
+        }
+    }
 
     // For animations
     faceColors!: Uint16Array;
@@ -106,6 +134,8 @@ export class Model extends Entity {
     faceRenderTypes?: Int8Array;
     faceRenderPriorities!: Int8Array;
     faceRenderLayers?: Uint8Array;
+    /** Uncompressed projection-depth priorities, or -1 for ordinary composition layers. */
+    faceDepthPriorities?: Int8Array;
     faceAlphas!: Int8Array;
 
     textureCoords!: Int8Array;
@@ -183,6 +213,7 @@ export class Model extends Entity {
         removeVertexSnapping = false,
     ): Model {
         const copy: Model = Object.assign(Object.create(Object.getPrototypeOf(model)), model);
+        copy.nativeNormalPose = model.nativeNormalPose ? new NativeNormalPose(model, model.nativeNormalPose) : undefined;
         copy.fractionalAnimation = model.fractionalAnimation || removeVertexSnapping;
         const Coordinates = copy.fractionalAnimation ? Float32Array : Int32Array;
         copy.verticesX = new Coordinates(model.verticesCount);
@@ -293,6 +324,13 @@ export class Model extends Entity {
         this.faceColors2 = new Int32Array(this.faceCount);
         this.faceColors3 = new Int32Array(this.faceCount);
         this.faceColors = new Uint16Array(this.faceCount);
+        this.nativeLighting = undefined;
+        this.nativeNormalPose = undefined;
+        if (models.slice(0, count).some(model => model?.nativeLighting)) {
+            this.nativeLighting = { normals: new Uint32Array(this.faceCount * 3), ambient: new Uint8Array(this.faceCount).fill(64) };
+            if (models.slice(0, count).some(model => model?.nativeLighting?.trackActorPose)) this.nativeLighting.trackActorPose = true;
+        }
+        if (models.some(model => model?.faceDepthPriorities)) this.faceDepthPriorities = new Int8Array(this.faceCount).fill(-1);
         if (hasRenderPriority) {
             this.faceRenderPriorities = new Int8Array(this.faceCount);
         }
@@ -338,6 +376,11 @@ export class Model extends Entity {
                     this.faceColors2[this.faceCount] = model.faceColors2[f];
                     this.faceColors3[this.faceCount] = model.faceColors3[f];
                     this.faceColors[this.faceCount] = model.faceColors[f];
+                    if (this.nativeLighting && model.nativeLighting) {
+                        for (let corner = 0; corner < 3; corner++) this.nativeLighting.normals[this.faceCount * 3 + corner] = model.getNativeNormal(f, corner);
+                        this.nativeLighting.ambient[this.faceCount] = model.nativeLighting.ambient[f];
+                    }
+                    if (this.faceDepthPriorities) this.faceDepthPriorities[this.faceCount] = model.faceDepthPriorities?.[f] ?? -1;
                     if (hasRenderPriority) {
                         if (model.faceRenderPriorities) {
                             this.faceRenderPriorities[this.faceCount] =
@@ -569,8 +612,11 @@ export class Model extends Entity {
             model.faceColors2 = this.faceColors2;
             model.faceColors3 = this.faceColors3;
             model.faceColors = this.faceColors;
+            model.nativeLighting = this.nativeLighting;
+            model.nativeNormalPose = this.nativeNormalPose ? new NativeNormalPose(this, this.nativeNormalPose) : undefined;
             model.faceRenderPriorities = this.faceRenderPriorities;
             model.faceRenderLayers = this.faceRenderLayers;
+            model.faceDepthPriorities = this.faceDepthPriorities;
             model.faceAlphas = this.faceAlphas;
             model.textureCoords = this.textureCoords;
             model.faceTextures = this.faceTextures;
@@ -758,6 +804,7 @@ export class Model extends Entity {
     }
 
     rotate90(): void {
+        this.transformNativeNormals([0, 0, 1, 0, 1, 0, -1, 0, 0]);
         for (let i = 0; i < this.verticesCount; i++) {
             const temp = this.verticesX[i];
             this.verticesX[i] = this.verticesZ[i];
@@ -768,6 +815,7 @@ export class Model extends Entity {
     }
 
     rotate180(): void {
+        this.transformNativeNormals([-1, 0, 0, 0, 1, 0, 0, 0, -1]);
         for (let i = 0; i < this.verticesCount; i++) {
             this.verticesX[i] = -this.verticesX[i];
             this.verticesZ[i] = -this.verticesZ[i];
@@ -777,6 +825,7 @@ export class Model extends Entity {
     }
 
     rotate270(): void {
+        this.transformNativeNormals([0, 0, -1, 0, 1, 0, 1, 0, 0]);
         for (let i = 0; i < this.verticesCount; i++) {
             const temp = this.verticesZ[i];
             this.verticesZ[i] = this.verticesX[i];
@@ -789,6 +838,7 @@ export class Model extends Entity {
     rotate(angle: number): void {
         const sin = SINE[angle];
         const cos = COSINE[angle];
+        this.transformNativeNormals([cos / 65536, 0, sin / 65536, 0, 1, 0, -sin / 65536, 0, cos / 65536]);
 
         for (let i = 0; i < this.verticesCount; i++) {
             const x = sin * this.verticesZ[i] + cos * this.verticesX[i];
@@ -811,6 +861,7 @@ export class Model extends Entity {
     }
 
     scale(x: number, y: number, z: number): void {
+        this.transformNativeNormals([x / 128, 0, 0, 0, y / 128, 0, 0, 0, z / 128]);
         for (let i = 0; i < this.verticesCount; i++) {
             this.verticesX[i] = this.fractionalAnimation ? this.verticesX[i] * x / 128 : ((this.verticesX[i] * x) / 128) | 0;
             this.verticesY[i] = this.fractionalAnimation ? this.verticesY[i] * y / 128 : ((this.verticesY[i] * y) / 128) | 0;
@@ -1264,6 +1315,22 @@ export class Model extends Entity {
         tz: number,
         op14: boolean,
     ) {
+        if (type === SeqTransformType.SCALE) {
+            this.transformNativeNormals([tx / 128, 0, 0, 0, ty / 128, 0, 0, 0, tz / 128], labels);
+        } else if (type === SeqTransformType.ROTATE && this.nativeLighting) {
+            const radians = Math.PI * 2 / 256;
+            const sx = this.fractionalAnimation ? Math.sin(tx * radians) : SINE[(tx & 255) * 8] / 65536;
+            const cx = this.fractionalAnimation ? Math.cos(tx * radians) : COSINE[(tx & 255) * 8] / 65536;
+            const sy = this.fractionalAnimation ? Math.sin(ty * radians) : SINE[(ty & 255) * 8] / 65536;
+            const cy = this.fractionalAnimation ? Math.cos(ty * radians) : COSINE[(ty & 255) * 8] / 65536;
+            const sz = this.fractionalAnimation ? Math.sin(tz * radians) : SINE[(tz & 255) * 8] / 65536;
+            const cz = this.fractionalAnimation ? Math.cos(tz * radians) : COSINE[(tz & 255) * 8] / 65536;
+            this.transformNativeNormals([
+                cy * cz - sy * sx * sz, cy * sz + sy * sx * cz, sy * cx,
+                -cx * sz, cx * cz, -sx,
+                -sy * cz - cy * sx * sz, -sy * sz + cy * sx * cz, cy * cx,
+            ], labels);
+        }
         if (this.fractionalAnimation && type <= SeqTransformType.SCALE) {
             this.transformFractional(type, labels, tx, ty, tz);
             return;
@@ -1553,6 +1620,7 @@ export class Model extends Entity {
     }
 
     transformVertex(v: number, m: mat4): void {
+        this.nativePose()?.transformSkeletalVertex(v, m);
         const vx = this.verticesX[v];
         const vy = -this.verticesY[v];
         const vz = -this.verticesZ[v];

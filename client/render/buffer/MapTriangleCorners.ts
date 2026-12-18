@@ -25,7 +25,7 @@ export function prepareMapTriangleCorners(data: Pick<SdMapData, "vertices" | "in
         data.doorIndices = indices;
     }
     if (data.npcVertices && data.npcIndices) {
-        const { vertices, indices } = packTriangleCorners(data.npcVertices, data.npcIndices, ACTOR_VERTEX_STRIDE);
+        const { vertices, indices } = packTriangleCorners(data.npcVertices, data.npcIndices, data.npcVertexStride ?? ACTOR_VERTEX_STRIDE);
         data.npcVertices = vertices;
         data.npcIndices = indices;
     }

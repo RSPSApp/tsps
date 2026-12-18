@@ -1,3 +1,4 @@
+import { HdpsPlugin } from "../../../game/plugins/hdps/src/HdpsPlugin";
 import { CharactersPlugin } from "../../../game/plugins/characters/CharactersPlugin";
 import { AnimationSmoothingConfig } from "../../../game/plugins/animationsmoothing/AnimationSmoothingConfig";
 import { PerformancePlugin } from "../../../game/performance/PerformancePlugin";
@@ -17,6 +18,7 @@ export const CORE_PLUGINS: ReadonlyArray<PluginClass> = [
     ConfigPlugin,
     CharactersPlugin,
     PerformancePlugin,
+    HdpsPlugin,
 ];
 
 export { TooltipPlugin };

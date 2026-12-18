@@ -1,7 +1,10 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 
 import { decodeClientPacket, encodeLoginResponse } from "../../server/src/main/typescript/elvarg/net/protocol/ClientProtocol";
-import { LoginIndex } from "../game/login/GameState";
+import { GameState, LoginIndex } from "../game/login/GameState";
+import { InputManager } from "../game/InputManager";
+import { LoginRenderer } from "../game/login/LoginRenderer";
 import { LoginState } from "../game/login/LoginState";
 import { getClientPreference, resetClientPreferencesCache, updateClientPreferences } from "../game/preferences/ClientPreferences";
 import { clientEncoder } from "../network/packet/ClientBinaryEncoder";
@@ -69,10 +72,63 @@ state.password = "typed";
 state.showRememberedLogin();
 assert.equal(state.loginIndex, LoginIndex.LOGIN_FORM);
 
-state.forgetRememberedLogin();
-state.loginIndex = LoginIndex.WELCOME_DISPLAY_NAME;
+const anotherServer = new LoginState();
+anotherServer.serverAddress = "other.example:43594";
+anotherServer.rememberLogin("Other", "other-token");
+state.password = "";
 state.showRememberedLogin();
-assert.equal(state.loginIndex, LoginIndex.WELCOME);
+state.password = "stale";
+state.loginWithToken = true;
+
+const socket = globalThis.WebSocket;
+const previousSelf = globalThis.self;
+const extensions = [".glsl", ".png", ".jpg", ".webp", ".css"];
+const previousLoaders = extensions.map(extension => require.extensions[extension]);
+try {
+    Object.assign(globalThis, { self: globalThis });
+    require.extensions[".glsl"] = (module, file) => { module.exports = readFileSync(file, "utf8"); };
+    for (const extension of extensions.slice(1)) require.extensions[extension] = (module, file) => { module.exports = file; };
+    const { OsrsClient } = require("../game/OsrsClient") as typeof import("../game/OsrsClient");
+    (globalThis as any).WebSocket = undefined;
+    const inputManager = new InputManager();
+    const loginRenderer = Object.assign(new LoginRenderer(), {
+        handleMouseClick: () => ({ type: "forget_remembered_login", openLoginForm: true }),
+    });
+    const client = Object.assign(Object.create(OsrsClient.prototype), {
+        stateMachine: { getState: () => GameState.LOGIN_SCREEN },
+        loginState: state,
+        loginRenderer,
+        inputManager,
+    });
+    assert.equal(client.handleLoginMouseClick(382, 220, 1), "existing_user");
+    const signIn = new LoginState();
+    signIn.promptCredentials(false);
+    client.loginState = signIn;
+    inputManager.enqueueTypedChar(97);
+    inputManager.enqueueOsrsKeyPress(80, "Tab");
+    inputManager.enqueueTypedChar(98);
+    client.handleBufferedLoginInput();
+    assert.equal(signIn.username, "a");
+    assert.equal(signIn.password, "b");
+    assert.equal(inputManager.readChar(), -1, "the parallel character queue must also be cleared");
+} finally {
+    globalThis.WebSocket = socket;
+    for (const [index, extension] of extensions.entries()) {
+        const previous = previousLoaders[index];
+        if (previous) require.extensions[extension] = previous;
+        else delete require.extensions[extension];
+    }
+    if (previousSelf === undefined) Reflect.deleteProperty(globalThis, "self");
+    else globalThis.self = previousSelf;
+}
+assert.equal(state.getRememberedLogin(), undefined);
+assert.equal(state.loginIndex, LoginIndex.LOGIN_FORM);
+assert.equal(state.displayName, "");
+assert.equal(state.username, "");
+assert.equal(state.password, "");
+assert.equal(state.currentLoginField, 0);
+assert.equal(state.loginWithToken, false);
+assert.deepEqual(anotherServer.getRememberedLogin(), { username: "Other", token: "other-token" });
 
 // The removed Remember Login plugin's password is filled in once, with "Remember username" ticked.
 store.set("osrs.plugin.remember_login.v1", JSON.stringify({ enabled: true, username: "Zezima", password: "secret" }));

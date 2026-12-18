@@ -127,7 +127,7 @@ function splashPass(gfx: GfxCache): { transparent: boolean; every: number; drawn
 test("WebGL: the same spot used as a graphic and a projectile keeps two GPU meshes", () => {
     const gfx = newCache();
     const { transparent, every, drawn } = splashPass(gfx);
-    const buffer = () => ({ delete() {} });
+    const buffer = (itemSize: number) => ({ itemSize, gl: { disableVertexAttribArray() {}, vertexAttribI4ui() {} }, delete() {} });
     const app = {
         createInterleavedBuffer: buffer,
         createIndexBuffer: buffer,

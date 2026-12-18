@@ -1,4 +1,6 @@
+import { bindActorVertexBuffer } from "../../ActorVertexArray";
 import { npcInterpolation } from "../../npc/NpcInterpolation";
+import { usesNpcPriorityPass } from "../../npc/NpcPriorityPass";
 import Denque from "denque";
 import { mat4, vec2, vec3, vec4 } from "gl-matrix";
 import { button, folder } from "leva";
@@ -17,7 +19,6 @@ import {
     VertexBuffer,
 } from "picogl";
 
-import { ACTOR_AUTHORED_MATERIAL_OFFSET, ACTOR_VERTEX_STRIDE } from "../../buffer/ActorNormals";
 import { resolveLiveNpcFaceProfile } from "../../npc/NpcFaceScope";
 import {
     getClientCycle,
@@ -175,6 +176,7 @@ import {
     DynamicNpcAnimLoader,
     DynamicNpcFrameGeometry,
     DynamicNpcSequenceMeta,
+    type NpcFrameRequest,
 } from "../../npc/DynamicNpcAnimLoader";
 import { PlayerRenderer } from "../../player/PlayerRenderer";
 import { ProjectileManager } from "../../projectiles/ProjectileManager";
@@ -351,6 +353,9 @@ export function uploadDynamicNpcGeometry(host: WebGLOsrsRendererHost,
     ): number {
 
         if (!host.npcProgram) return 0;
+        const posedCount = host.npcPoseRenderer?.upload(geometry, transparent);
+        if (posedCount !== undefined) return posedCount;
+        host.dynamicNpcDrawCall = host.dynamicNpcCpuDrawCall;
 
         const vertices = transparent ? geometry.alphaVertices : geometry.opaqueVertices;
         const indices = transparent ? geometry.alphaIndices : geometry.opaqueIndices;
@@ -359,7 +364,7 @@ export function uploadDynamicNpcGeometry(host: WebGLOsrsRendererHost,
         const uploadKey = `${geometry.key}:${transparent ? "alpha" : "opaque"}`;
 
         const needsRecreate =
-            !host.dynamicNpcInterleavedBuffer ||
+            host.dynamicNpcInterleavedBuffer?.itemSize !== geometry.stride ||
             vertices.length > (host.dynamicNpcBufferVertexSize ?? 0) ||
             indices.length > (host.dynamicNpcBufferIndexSize ?? 0);
 
@@ -371,28 +376,13 @@ export function uploadDynamicNpcGeometry(host: WebGLOsrsRendererHost,
                 host.dynamicNpcDrawCall = undefined;
             }
 
-            host.dynamicNpcInterleavedBuffer = host.app.createInterleavedBuffer(ACTOR_VERTEX_STRIDE, vertices);
+            host.dynamicNpcInterleavedBuffer = host.app.createInterleavedBuffer(geometry.stride, vertices);
             host.dynamicNpcIndexBuffer = host.app.createIndexBuffer(PicoGL.UNSIGNED_INT, indices);
             host.dynamicNpcBufferVertexSize = vertices.length;
             host.dynamicNpcBufferIndexSize = indices.length;
             host.dynamicNpcUploadedGeometryKey = undefined;
 
-            host.dynamicNpcVertexArray = host.app
-                .createVertexArray()
-                .vertexAttributeBuffer(0, host.dynamicNpcInterleavedBuffer, {
-                    type: PicoGL.UNSIGNED_INT,
-                    size: 4,
-                    stride: ACTOR_VERTEX_STRIDE,
-                    integer: true as any,
-                })
-                .vertexAttributeBuffer(3, host.dynamicNpcInterleavedBuffer, {
-                    type: PicoGL.UNSIGNED_INT, size: 1, stride: ACTOR_VERTEX_STRIDE,
-                    offset: 16, integer: true as any,
-                })
-                .vertexAttributeBuffer(4, host.dynamicNpcInterleavedBuffer, {
-                    type: PicoGL.UNSIGNED_INT, size: 1, stride: ACTOR_VERTEX_STRIDE,
-                    offset: ACTOR_AUTHORED_MATERIAL_OFFSET, integer: true as any,
-                })
+            host.dynamicNpcVertexArray = bindActorVertexBuffer(host.app.createVertexArray(), host.dynamicNpcInterleavedBuffer)
                 .indexBuffer(host.dynamicNpcIndexBuffer);
 
             if (host.dynamicNpcVertexArray && host.sceneUniformBuffer) {
@@ -400,8 +390,10 @@ export function uploadDynamicNpcGeometry(host: WebGLOsrsRendererHost,
                     host.app
                         .createDrawCall(host.npcProgram, host.dynamicNpcVertexArray)
                         .uniformBlock("SceneUniforms", host.sceneUniformBuffer)
+                        .uniform("u_worldEntityOpacity", 1.0)
                         .drawRanges(host.dynamicNpcSingleDrawRange),
                 );
+                host.dynamicNpcCpuDrawCall = host.dynamicNpcDrawCall;
                 if (host.textureArray) {
                     host.dynamicNpcDrawCall.texture("u_textures", host.textureArray);
                 }
@@ -422,6 +414,18 @@ export function uploadDynamicNpcGeometry(host: WebGLOsrsRendererHost,
 
         return indices.length;
     
+}
+
+export function resolveRenderNpcFrameGeometry(
+    host: WebGLOsrsRendererHost,
+    request: NpcFrameRequest,
+    fallbackToBase = request[6] !== undefined,
+): DynamicNpcFrameGeometry | undefined {
+    const loader = host.dynamicNpcAnimLoader;
+    const [npcTypeId, , , , , , faceProfile] = request;
+    const pose = usesNpcPriorityPass(npcTypeId) ? undefined : host.npcPoseRenderer?.resolve(request);
+    return pose ?? loader?.getFrameGeometry(...request)
+        ?? (fallbackToBase ? loader?.getBaseGeometry(npcTypeId, faceProfile) : undefined);
 }
 
 export function resolveUnbatchedNpcGeometry(
@@ -459,15 +463,11 @@ export function resolveUnbatchedNpcGeometry(
         try {
             if (map) faceProfile = resolveLiveNpcFaceProfile(loader, host, map, ecsId);
             if (renderSeqId >= 0) {
-                geometry = loader.getFrameGeometry(
-                    npcTypeId,
-                    renderSeqId,
-                    frameId,
-                    overlaySeqId,
-                    overlayFrameId,
-                    npcInterpolation(host.osrsClient, ecsId, renderSeqId, frameId, overlaySeqId, overlayFrameId),
-                    faceProfile,
-                );
+                const request: Parameters<DynamicNpcAnimLoader["getFrameGeometry"]> = [
+                    npcTypeId, renderSeqId, frameId, overlaySeqId, overlayFrameId,
+                    npcInterpolation(host.osrsClient, ecsId, renderSeqId, frameId, overlaySeqId, overlayFrameId), faceProfile,
+                ];
+                geometry = resolveRenderNpcFrameGeometry(host, request, false);
             }
             const hasGraphics =
                 !!geometry &&

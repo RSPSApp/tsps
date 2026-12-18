@@ -64,9 +64,18 @@ export class PluginManager {
             this.plugins.set(pluginClass, plugin);
             this.pluginClasses.set(plugin, pluginClass);
             this.byKey.set(this.keyOf(pluginClass), pluginClass);
-            const enabled = this.readEnabled(pluginClass);
+            const enabled = this.readEnabled(pluginClass) && this.canEnable(pluginClass);
             this.enabled.set(pluginClass, enabled);
             plugin.setEnabledState(enabled);
+        }
+        // A profile can contain both flags after an upgrade. Resolve before any startup;
+        // the last declared conflicting renderer wins, consistently across reloads.
+        const selected: PluginClass[] = [];
+        for (const pluginClass of [...this.plugins.keys()].reverse()) {
+            if (!this.enabled.get(pluginClass)) continue;
+            if (selected.some(other => this.conflicts(pluginClass, other))) {
+                void this.setPluginEnabled(pluginClass, false);
+            } else selected.push(pluginClass);
         }
         for (const pluginClass of classes) {
             if (this.enabled.get(pluginClass)) {
@@ -142,6 +151,7 @@ export class PluginManager {
     async setPluginEnabled(pluginOrClass: Plugin | PluginClass, enabled: boolean): Promise<void> {
         const pluginClass = this.toClass(pluginOrClass);
         if (!pluginClass) return;
+        if (enabled && !this.canEnable(pluginClass)) return;
         if (!enabled && pluginClass.descriptor.toggleable === false) return;
         const current = this.enabled.get(pluginClass) ?? false;
         if (current === enabled && !(enabled && this.failures.has(pluginClass))) return;
@@ -149,6 +159,14 @@ export class PluginManager {
         this.configManager.setConfiguration(enabledGroup(pluginClass), this.keyOf(pluginClass), String(enabled));
         const plugin = this.plugins.get(pluginClass);
         if (plugin) plugin.setEnabledState(enabled);
+        if (enabled) {
+            for (const other of this.plugins.keys()) {
+                if (this.enabled.get(other) && this.conflicts(pluginClass, other)) {
+                    await this.setPluginEnabled(other, false);
+                }
+            }
+            if (!this.enabled.get(pluginClass)) return;
+        }
         this.notify();
         if (this.needsReload(pluginClass)) return;
         const operation = enabled ? this.startPlugin(pluginClass) : this.stopPlugin(pluginClass);
@@ -162,6 +180,11 @@ export class PluginManager {
     isEnabled(pluginOrClass: Plugin | PluginClass): boolean {
         const pluginClass = this.toClass(pluginOrClass);
         return pluginClass ? (this.enabled.get(pluginClass) ?? false) : false;
+    }
+
+    canEnable(pluginClass: PluginClass): boolean {
+        const { requiresAssets, assetsReady } = pluginClass.descriptor;
+        return !requiresAssets || assetsReady?.() === true;
     }
 
     getState(pluginOrClass: Plugin | PluginClass): PluginState {
@@ -284,6 +307,11 @@ export class PluginManager {
         const stored = pluginClass.load ? this.configManager.getHubState(key) : this.configManager.getConfiguration("runelite", key);
         if (stored === undefined) return pluginClass.descriptor.enabledByDefault ?? true;
         return stored === "true";
+    }
+
+    private conflicts(a: PluginClass, b: PluginClass): boolean {
+        return a !== b && (a.descriptor.conflicts?.includes(b.descriptor.name) === true ||
+            b.descriptor.conflicts?.includes(a.descriptor.name) === true);
     }
 
     private toClass(pluginOrClass: Plugin | PluginClass): PluginClass | undefined {

@@ -78,11 +78,11 @@ for (const file of ["render/webgpu/shaders/main.vert.wgsl.ts", "render/webgpu/sh
     assert.match(source, /@interpolate\(linear, centroid\) v_hsl: f32/, `${file}: screen-space interpolation`);
     assert.match(source, /out\.v_hsl = vertex\.hsl;/, file);
 }
-assert.match(read("render/webgpu/shaders/sceneUniforms.wgsl.ts"), /u_fogBaseHeight: f32,\n[^}]*u_smoothBanding: f32,\n\s*u_weatherWind: vec4<f32>,/, "smooth banding precedes the aligned weather wind vector");
+assert.match(read("render/webgpu/shaders/sceneUniforms.wgsl.ts"), /u_fogBaseHeight: f32,\n[^}]*u_smoothBanding: f32,\n\s*u_cameraHeight: f32,\n\s*u_weatherWind: vec4<f32>,/, "smooth banding precedes the aligned weather wind vector");
 // The uniform block is declared the same way wherever it is written out.
 const glslBlock = /uniform SceneUniforms \{([^}]*)\}/.exec(read("render/shaders/includes/scene-uniforms.glsl"))![1];
 const glslMembers = [...glslBlock.matchAll(/^\s*(?:mat4|vec4|vec2|float) (\w+);/gm)].map((m) => m[1]);
-assert.deepEqual(glslMembers.slice(-2), ["u_smoothBanding", "u_weatherWind"]);
+assert.deepEqual(glslMembers.slice(-3), ["u_smoothBanding", "u_cameraHeight", "u_weatherWind"]);
 const inlineBlocks = [...read("render/render/init/shaders.ts").replaceAll("\\n", "\n")
     .matchAll(/uniform SceneUniforms \{([^}]*)\}/g)];
 assert.equal(inlineBlocks.length, 2);
@@ -93,10 +93,12 @@ for (const [, block] of inlineBlocks) {
 const bufferMembers = [...read("render/render/init/core.ts").matchAll(/PicoGL\.FLOAT\w*, \/\/ \w+ (\w+);/g)].map((m) => m[1]);
 assert.deepEqual(bufferMembers, glslMembers, "the WebGL uniform buffer has the block's members in order");
 assert.match(read("render/render/frame/render.ts"), /\.set\(15, \(host\.smoothTerrain \|\| smoothBandingEnabled\(/);
-assert.match(read("render/render/frame/render.ts"), /\.set\(16, host\.weatherWind\)/);
+assert.match(read("render/render/frame/render.ts"), /\.set\(17, host\.weatherWind\)/);
 assert.equal(SCENE_WEATHER_WIND_OFFSET, 72, "wind starts at the next 16-byte boundary");
-assert.equal(SCENE_UNIFORM_FLOATS, 76, "69 floats, aligned to 72, then four weather wind floats");
+assert.equal(SCENE_UNIFORM_FLOATS, 76, "70 floats, aligned to 72, then four weather wind floats");
 assert.match(read("render/webgpu/WebGPURenderer.ts"), /data\[68\] = smoothBandingEnabled\(/);
+assert.match(read("render/webgpu/WebGPURenderer.ts"), /data\[69\] = camera.getPosY\(\)/);
+assert.match(read("render/render/frame/render.ts"), /\.set\(16, camera.getPosY\(\)/);
 
 const plugins = (gpu: any, hd: boolean) => ({ gpuSettings: () => gpu, hdEnabled: () => hd });
 assert.equal(smoothBandingEnabled(plugins(undefined, false)), false, "plain client: native lookup");

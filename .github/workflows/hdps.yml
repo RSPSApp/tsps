@@ -1,0 +1,44 @@
+name: HDPS webclient
+on:
+    push:
+        branches: [hdps]
+        paths: ['client/**', '.github/workflows/hdps.yml', 'server/target.txt']
+
+permissions:
+    contents: read
+
+jobs:
+    build:
+        runs-on: ubuntu-latest
+        steps:
+            - uses: actions/checkout@v4
+              with:
+                  persist-credentials: false
+            - uses: actions/setup-node@v4
+              with:
+                  node-version: 24
+            - run: corepack enable
+            - uses: actions/cache@v4
+              with:
+                  path: server/caches
+                  key: osrs-cache-${{ hashFiles('server/target.txt') }}
+            - run: yarn --cwd server install --immutable
+            - run: yarn --cwd client install --immutable
+            - run: yarn --cwd client typecheck
+            - run: yarn --cwd client test hdps- plugin-assets plugin-hub
+            - run: yarn --cwd client build
+              env:
+                  CI: 'false'
+                  GENERATE_SOURCEMAP: 'false'
+                  PUBLIC_URL: /play-hdps
+                  REACT_APP_CACHE_BASE_URL: https://rsps.app/play/caches/
+                  REACT_APP_DEFAULT_WS_URL: wss://worlds.rsps.app/game
+                  REACT_APP_DEFAULT_SERVER_ADDRESS: worlds.rsps.app/game
+                  REACT_APP_DEFAULT_SERVER_SECURE: 'true'
+                  REACT_APP_DEFAULT_SERVER_NAME: World 1
+            - uses: actions/upload-artifact@v4
+              with:
+                  name: play-hdps
+                  path: client/build/
+                  if-no-files-found: error
+                  retention-days: 7

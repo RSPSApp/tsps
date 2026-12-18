@@ -234,7 +234,7 @@ export function initMaterialsTexture(host: WebGLOsrsRendererHost, ): void {
                     data[row0 + 3] = materialByte(frameCount);
 
                     data[row1] = material.animSpeed;
-                    data[row1 + 1] = isWater ? 1 : 0;
+                    data[row1 + 1] = (isWater ? 1 : 0) | (host.osrsClient.textureLoader.isAlphaMasked?.(id) ? 2 : 0);
 
                     if (isWater) {
                         const water = host.getWaterMaterialParams(id);

@@ -9,7 +9,10 @@ import {
 } from "../TypeLoader";
 import { ObjType } from "./ObjType";
 
-export type ObjTypeLoader = TypeLoader<ObjType>;
+export type ObjTypeLoader = TypeLoader<ObjType> & {
+    /** Optional rendering context for player equipment, separate from inventory/ground items. */
+    loadWearable?(id: number): ObjType;
+};
 
 /**
  * Item definitions are post-processed after decode:

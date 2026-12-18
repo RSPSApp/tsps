@@ -33,6 +33,8 @@ export class LocType extends Type {
     blocksProjectile: boolean;
 
     isInteractive: number;
+    /** Plugin-supplied scenery for visual-only scenes. */
+    visualOnly?: boolean;
 
     contouredGround: number;
 
@@ -44,6 +46,8 @@ export class LocType extends Type {
     modelClipped: boolean;
 
     seqId: number;
+    /** A local asset pack's default for its replacement mesh. Explicit network sequences take priority. */
+    visualSequenceId?: number;
 
     decorDisplacement: number;
 
@@ -647,4 +651,9 @@ export class LocType extends Type {
         const transformed = loader.load(transformId);
         return transformed;
     }
+}
+
+/** Default animation for scene rendering, including a replacement mesh's authored sequence. */
+export function defaultLocSequence(locType: LocType): number {
+    return locType.visualSequenceId ?? (locType.seqId !== -1 ? locType.seqId : locType.randomSeqIds?.[0] ?? -1);
 }

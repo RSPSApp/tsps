@@ -1,4 +1,6 @@
 import { strict as assert } from "node:assert";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 
 import { HdConfig, migrateHdConfig } from "../game/plugins/hd/HdConfig";
 import { ConfigChanged } from "@runelite/api/events";
@@ -6,6 +8,8 @@ import { ConfigGroup, ConfigItem } from "@runelite/client/config/ConfigItem";
 import type { ConfigStorage } from "@runelite/client/config/ConfigStorage";
 import { ConfigManager } from "@runelite/client/config/ConfigManager";
 import { EventBus } from "@runelite/client/eventbus/EventBus";
+import { ConfigPanel } from "@runelite/client/ui/config/ConfigPanel";
+import { PluginConfigView } from "@runelite/client/ui/plugin/PluginConfigView";
 import { runLegacyConfigMigrations } from "@runelite/impl/LegacyConfigMigration";
 
 class MemoryStorage implements ConfigStorage {
@@ -136,5 +140,43 @@ migrateHdConfig(manager);
 assert.equal(hd.antiAliasingMode(), "MSAA_8", "Reset restores the default after migration");
 assert.equal(hd.anisotropicFilteringLevel(), 16);
 assert.equal(hd.depthAwareAo(), true);
+
+const DependentConfig = ConfigGroup("dependent-test", {
+    appearance: ConfigItem({ name: "Appearance", default: "off", enum: { Off: "off", Custom: "custom" } }),
+    theme: ConfigItem({ name: "Custom theme", default: "faithful", visibleWhen: { property: "appearance", value: "custom" } }),
+    lighting: ConfigItem({ name: "Lighting", default: true }),
+    ambient: ConfigItem({ name: "Ambient light", default: 100, units: "%", range: { min: 0, max: 200 }, requires: ["lighting"] }),
+    bloom: ConfigItem({ name: "Bloom", default: false, disabled: () => true, disabledReason: "Requires WebGPU." }),
+});
+const renderConfig = (descriptor = DependentConfig) => renderToStaticMarkup(createElement(PluginConfigView, {
+    name: "Test plugin", descriptor, configManager: manager, onBack: () => {},
+}));
+const defaultView = renderConfig();
+assert.match(defaultView, /type="number"[^>]*value="100"/);
+assert.doesNotMatch(defaultView, /Custom theme/);
+assert.match(defaultView, /Requires WebGPU/);
+manager.setConfigValue(DependentConfig, "appearance", "custom");
+manager.setConfigValue(DependentConfig, "lighting", false);
+const customView = renderConfig();
+assert.match(customView, /Custom theme/);
+assert.match(customView, /type="number"[^>]*disabled[^>]*value="100"/);
+assert.match(customView, /Turn on Lighting/);
+
+const lockedView = renderToStaticMarkup(createElement(ConfigPanel, {
+    descriptor: TestConfig, configManager: manager, locked: true,
+}));
+assert.doesNotMatch(lockedView, /checked=""/);
+assert.match(lockedView, /type="checkbox"[^>]*disabled/);
+assert.match(lockedView, /type="number"[^>]*disabled/);
+assert.match(lockedView, /<select[^>]*disabled/);
+const requiredView = renderToStaticMarkup(createElement(PluginConfigView, {
+    name: "Needs cache", descriptor: TestConfig, configManager: manager, onBack: () => {},
+    requiresAssets: true, assetPackId: "testplugin",
+}));
+assert.match(requiredView, /disabled=""[^>]*>Reset/);
+assert.doesNotMatch(requiredView, /checked=""/);
+assert.match(requiredView, /All settings are locked/);
+assert.doesNotMatch(requiredView, /Import the cache to unlock/);
+
 manager.destroy();
 console.log("runelite config tests passed");

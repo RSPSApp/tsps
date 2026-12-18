@@ -6,7 +6,7 @@ import type { DynamicNpcFrameGeometry } from "../render/npc/DynamicNpcAnimLoader
 import { getNpcPriorityGeometry, usesNpcPriorityPass } from "../render/npc/NpcPriorityPass";
 
 test("museum display opaque faces draw by priority, then back to front", () => {
-    const vertices = new VertexBuffer(9, ACTOR_VERTEX_STRIDE);
+    const vertices = new VertexBuffer(9, ACTOR_VERTEX_STRIDE, "actor");
     for (const [priority, z] of [[2, -10], [0, -20], [2, -30]]) {
         for (let x = 0; x < 3; x++) {
             vertices.addVertex(x, 0, z, 0, 255, 0, 0, -1, false, priority);

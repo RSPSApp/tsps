@@ -29,7 +29,10 @@ test("WebGPU initializes title/loading presentation before the cache and world e
             gpu: { getPreferredCanvasFormat: () => "bgra8unorm" },
         } });
         Object.defineProperty(globalThis, "window", { configurable: true, value: {} });
-        WebGPURenderer.probeAdapter = async () => ({ requestDevice: async () => device });
+        WebGPURenderer.probeAdapter = async () => ({
+            limits: { maxTextureArrayLayers: 256 },
+            requestDevice: async () => device,
+        });
         WebGPUUi.prototype.init = async function () { initialized++; };
         await renderer.init();
         assert.equal(renderer.world, undefined);

@@ -1,4 +1,5 @@
 import type { SnowActorSubmissions } from "../npc/NpcGroundContact";
+import { isLiveLoginScene } from "../../game/login/LoginScreenPresentation";
 import { LocAnimated, type LocFrameSoundHandler } from "../loc/LocAnimated";
 import { GearVisualRegistry } from "../../custom/items/GearVisualRegistry";
 import type { MultiLocReloadGroup } from "../loc/MultiLocVarps";
@@ -242,7 +243,7 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
 
     constructor(osrsClient: OsrsClient) {
         super(osrsClient);
-        this.hdMapMaterials = osrsClient.clientPlugins.hdEnabled();
+        this.hdMapMaterials = !!osrsClient.clientPlugins.hdSettings?.();
         this.roofCutawayGeometry = osrsClient.clientPlugins.roofCutawayEnabled();
         this.interactionHost = new OverlayHost(this);
         this.editorOverlays = new EditorOverlays(this);
@@ -282,7 +283,11 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
         if (!adapter) {
             throw new Error("[webgpu] no adapter available");
         }
-        this.device = await adapter.requestDevice();
+        this.device = await adapter.requestDevice({ requiredLimits: {
+            // Packed world vertices address up to 1024 atlas layers. Request the adapter's
+            // supported capacity rather than silently retaining WebGPU's 256-layer default.
+            maxTextureArrayLayers: Math.min(1024, adapter.limits.maxTextureArrayLayers),
+        } });
         this.device.lost.then((info) => {
             // GPUDeviceLostInfo's fields are getters: logged as an object they print as {}.
             console.error(`[webgpu] device lost (${info.reason}): ${info.message}`);
@@ -329,6 +334,19 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
         this.actors?.invalidateAnimations();
     }
 
+    override async refreshVisualAssets(): Promise<void> {
+        this.cancelMapGeometryLoads();
+        this.clearMaps();
+        this.actors?.dispose();
+        this.overlays?.dispose();
+        this.actors = undefined;
+        this.overlays = undefined;
+        this.world?.destroy();
+        this.world = undefined;
+        await this.initWorldResources();
+        super.initCache();
+    }
+
     override invalidatePaletteCaches(): void {
         this.ui?.invalidateDefinitionCaches();
     }
@@ -355,6 +373,14 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
         this.interactionHost.cachedObjIds.clear();
         this.actors?.invalidateNpcDefinitions();
         if (this.instanceActive) this.scheduleInstanceLocRebuild();
+    }
+
+    override clearMaps(): void {
+        this.mapLoadEpoch++;
+        this.cancelObsoleteSceneBuilds();
+        WebGPUMapSquare.cancelPreparedLoads(this.device);
+        this.mapsToLoad.clear();
+        super.clearMaps();
     }
 
     private async initWorldResources(): Promise<void> {
@@ -509,7 +535,7 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
                 mapY,
                 maxLevel: Scene.MAX_LEVELS - 1,
                 loadNpcs: false,
-                smoothTerrain: false,
+                smoothTerrain: !!this.osrsClient.loadedCache?.visualAssets,
                 ...this.osrsClient.clientPlugins.objectSettings(),
                 minimizeDrawCalls: true,
                 instance: { templateChunks, regionX: this.instanceRegionX, regionY: this.instanceRegionY },
@@ -548,7 +574,9 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
             maxLevel: Math.max(0, Math.min(Scene.MAX_LEVELS - 1, Scene.MAX_LEVELS - 1)),
             loadNpcs: false,
             ...sceneryBuildOptions(this.osrsClient, mapX, mapY),
-            smoothTerrain: false,
+            smoothTerrain: !!this.osrsClient.loadedCache?.visualAssets,
+            titleScenery: isLiveLoginScene(this.osrsClient),
+            sceneryDecorations: this.osrsClient.isLoggedIn() && !!this.osrsClient.loadedCache?.visualAssets,
             ...this.osrsClient.clientPlugins.objectSettings(),
             minimizeDrawCalls: true,
             loadedTextureIds: this.world?.loadedTextureIds ?? new Set<number>(),
@@ -985,10 +1013,12 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
         data[67] = fogBaseHeight;
         data[68] = smoothBandingEnabled(this.osrsClient.clientPlugins) ? 1.0 : 0.0;
         this.osrsClient.clientPlugins.writeWeatherWind(data, SCENE_WEATHER_WIND_OFFSET, this.type);
+        data[69] = camera.getPosY();
         this.world.flushSceneUniforms();
     }
 
     override render(time: number, deltaTime: number, _resized: boolean): void {
+        if (this.visualAssetsRefreshing) return;
         GearVisualRegistry.setTime(time);
         const world = this.world;
         if (!this.device || !this.depthView) return;
@@ -1000,7 +1030,7 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
             return;
         }
 
-        const hdMaterials = this.osrsClient.clientPlugins.hdEnabled();
+        const hdMaterials = !!this.osrsClient.clientPlugins.hdSettings?.();
         const roofCutawayGeometry = this.osrsClient.clientPlugins.roofCutawayEnabled();
         if (hdMaterials !== this.hdMapMaterials || roofCutawayGeometry !== this.roofCutawayGeometry) {
             this.hdMapMaterials = hdMaterials;
@@ -1016,7 +1046,10 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
             this.weatherPass.dispose();
             this.weatherPass = undefined;
         }
-        const scenePreview = !loggedIn && this.osrsClient.scenePreviewEnabled && !!this.osrsClient.loadedCache;
+        const liveLogin = isLiveLoginScene(this.osrsClient);
+        this.setTitleSceneryActive(liveLogin);
+        if (liveLogin) this.osrsClient.loginState.presentation?.updateScene?.(time, deltaTime);
+        const scenePreview = !loggedIn && (this.osrsClient.scenePreviewEnabled || liveLogin) && !!this.osrsClient.loadedCache;
         const sceneActive = loggedIn || scenePreview;
         // Until the scene pipelines have compiled the world is not drawn: drawing it would
         // build each one on the GPU thread and hold every frame back until they are done.
@@ -1030,7 +1063,7 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
         if (sceneActive) {
             syncCameraViewportUnitScale(this);
             const inputManager = this.osrsClient.inputManager;
-            this.handleInput(deltaTime);
+            if (!liveLogin) this.handleInput(deltaTime);
             // UI chooses the wheel owner first. The native viewport zoom listener keeps a
             // copy for HD; foreground lists and modals consume theirs without forwarding it.
             // A hidden HUD has no viewport listener, so its unclaimed world wheel still zooms.
@@ -1103,11 +1136,11 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
 
         // A scene extension (e.g. 117 HD) is a runtime toggle: pick the pipeline pair once per
         // frame, before writing uniforms for the active scene shader.
-        const extension = world.extension;
         const gpu = this.osrsClient.clientPlugins.gpuSettings();
         const hd = this.osrsClient.clientPlugins.hdSettings?.();
         const sampleCount = webgpuSampleCount(gpu?.msaaSamples ?? (hd ? hdMsaaSamples(hd.antiAliasingMode) : undefined), this.performanceMsaaSamples);
-        world.selectExtension(!!extension?.isActive(), sampleCount);
+        world.selectExtension(undefined, sampleCount);
+        const extension = world.extension;
         this.writeSceneUniforms(timeSec, weatherSkyColor, renderDistance);
 
         // Same point the WebGL frame loop flushes queued client packets (render.ts login
@@ -1279,12 +1312,14 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
 
         if (drawScene) {
             pass.setScissorRect(clip.x, clip.y, clip.width, clip.height);
-            if (!weatherSky && this.shouldDrawScriptedSkybox()) {
+            const skyHandled = !weatherSky && world.extensionActive && extension?.drawBackground?.(this, pass, sampleCount);
+            if (!weatherSky && !skyHandled && this.shouldDrawScriptedSkybox()) {
                 this.scriptedSkybox ??= new WebGPUSkybox(this.device, () => this.osrsClient);
                 this.scriptedSkybox.setModel(this.skyboxModel);
-                this.scriptedSkybox.draw(pass, camera, sceneFormat, sampleCount);
-            } else if (!weatherSky && world.extensionActive) {
-                sceneExtension?.drawBackground?.(this, pass, sampleCount);
+                this.scriptedSkybox.draw(pass, camera, sceneFormat, sampleCount, linearSceneColor);
+            }
+            if (world.underwaterActive) for (const map of visible) {
+                if (map.canRender(this.stats.frameCount)) map.drawUnderwater(pass, roofPlaneLimit, this.frameScenery);
             }
             for (let i = 0; i < visible.length; i++) {
                 if (visible[i].canRender(this.stats.frameCount)) {
@@ -1336,7 +1371,7 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
         this.scenePresent?.encode(encoder, canvasView);
 
         if (hdrTarget) {
-            sceneExtension!.afterScene!(this, encoder, {
+            extension!.afterScene!(this, encoder, {
                 colorTexture: this.sceneColorTexture!,
                 colorView: hdrTarget,
                 depthTexture: this.depthTexture!,

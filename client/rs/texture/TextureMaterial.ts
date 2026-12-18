@@ -1,4 +1,8 @@
 export interface TextureMaterial {
+    /** Optional full-HSL material tint, used by imported models as well as scene shaders. */
+    color?: { grayBlend: number; brightness: number; paletteGamma: number };
+    /** Some materials store reflection strength rather than coverage in their alpha channel. */
+    alphaIsCoverage?: boolean;
     animU: number;
     animV: number;
     alphaCutOff: number;

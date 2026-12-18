@@ -1,3 +1,4 @@
+import { isCaretVisible } from "../canvas";
 import { GameState, LoginIndex } from "../../GameState";
 import type { LoginState } from "../../LoginState";
 import type { LoginRendererHost, RenderContext } from "../host";
@@ -33,22 +34,28 @@ export function drawLoginScreenToCtx(host: LoginRendererHost, ctx: RenderContext
         // Draw classic login panels inside the centered/scaled content band.
         withContentTransform(host, ctx, (ctx) => {
             // Draw titlebox background at classic coordinates.
-            if (host.titleboxSprite) {
+            if (!state.presentation?.drawPanel(host, ctx, state) && host.titleboxSprite) {
                 drawSprite(host, ctx, host.titleboxSprite, host.LOGIN_BOX_X, host.TITLEBOX_Y);
             }
 
             if (state.extension) { state.extension.draw(host, ctx); return; }
 
+            const connecting = gameState === GameState.CONNECTING;
             // Route to appropriate screen
             switch (state.loginIndex) {
                 case LoginIndex.WELCOME:
-                    drawWelcomeScreen(host, ctx, state);
+                    if (state.presentation?.welcome) state.presentation.welcome.draw(host, ctx, state, connecting);
+                    else drawWelcomeScreen(host, ctx, state);
                     break;
                 case LoginIndex.WARNING:
                     drawWarningScreen(host, ctx, state);
                     break;
                 case LoginIndex.LOGIN_FORM:
-                    drawLoginForm(host, ctx, state, gameState);
+                    if (state.presentation?.loginForm) {
+                        state.presentation.loginForm.draw(host, ctx, state, connecting, isCaretVisible(host));
+                    } else {
+                        drawLoginForm(host, ctx, state, gameState);
+                    }
                     break;
                 case LoginIndex.INVALID_CREDENTIALS:
                     drawInvalidCredentials(host, ctx, state);
@@ -72,7 +79,8 @@ export function drawLoginScreenToCtx(host: LoginRendererHost, ctx: RenderContext
                     drawTryAgain(host, ctx, state);
                     break;
                 case LoginIndex.WELCOME_DISPLAY_NAME:
-                    drawWelcomeDisplayName(host, ctx, state, gameState === GameState.CONNECTING);
+                    if (state.presentation?.rememberedWelcome) state.presentation.rememberedWelcome.draw(host, ctx, state, connecting);
+                    else drawWelcomeDisplayName(host, ctx, state, connecting);
                     break;
                 case LoginIndex.TERMS:
                     drawTerms(host, ctx, state);

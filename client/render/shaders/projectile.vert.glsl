@@ -30,6 +30,8 @@ uniform vec2 u_projectileSubOffset;
 
 layout(location = 0) in uvec3 a_vertex;
 layout(location = 3) in uint a_positionFraction;
+layout(location = 4) in uint a_nativeNormal;
+layout(location = 5) in uint a_nativeAmbientFlags;
 
 out vec4 v_color;
 // (hsl, 1) * w: dividing the two in the fragment shader gives the HSL interpolated in screen

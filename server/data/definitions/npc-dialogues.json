@@ -1005044,7 +1005044,7 @@
       ],
       "starting-off-talking-to-the-cook": [
         {
-          "player": "So... You don't happen to remember what I did after the Culinaromancer escaped into that magic portal thingy do you?"
+          "player": "Do you remember what I did after the Culinaromancer escaped?"
         },
         {
           "type": "line",
@@ -1005057,13 +1005057,13 @@
         {
           "type": "line",
           "speaker": "Cook",
-          "text": "You jumped in right behind him and fought him to the death!",
+          "text": "You jumped into the magic portal right behind him and fought him to the death!",
           "speaker_ids": [
             4626
           ]
         },
         {
-          "player": "...Oh yeah, that's right. And it was a really easy fight wasn't it...?"
+          "player": "... oh yeah, that's right. And it was a really easy fight wasn't it...?"
         },
         {
           "type": "line",
@@ -1005101,7 +1005101,7 @@
         {
           "type": "line",
           "speaker": "Aris",
-          "text": "Take care, I suspect the Culinaromancer will not give up so easily!",
+          "text": "Take care, I suspect the culinaromancer will not give up so easily!",
           "speaker_ids": [
             11868,
             11890,
@@ -1005366,7 +1005366,7 @@
         {
           "type": "line",
           "speaker": "Culinaromancer",
-          "text": "You've been lucky so far, but no more!",
+          "text": "You've been lucky so far... but no more!",
           "presentation": "overhead",
           "speaker_ids": [
             3400,
@@ -1008175,8 +1008175,39 @@
                           ]
                         },
                         {
-                          "type": "missing",
-                          "id": "RhhbBp"
+                          "type": "line",
+                          "speaker": "Mizaru",
+                          "text": "The King has a real soft spot for Roasted Giant Snake stuffed with sliced banana and monkey nut paste.",
+                          "speaker_ids": [
+                            2975
+                          ]
+                        },
+                        {
+                          "type": "line",
+                          "speaker": "Iwazaru",
+                          "text": "GGHHMM! (Iwazaru starts jumping up and down)",
+                          "speaker_ids": [
+                            2977
+                          ]
+                        },
+                        {
+                          "type": "line",
+                          "speaker": "Mizaru",
+                          "text": "Yup, you need to find some bananas, and some monkey nuts and stuff a Giant snake with them, It's as simple as that.  Stop hassling me Iwazaru.",
+                          "speaker_ids": [
+                            2975
+                          ]
+                        },
+                        {
+                          "player": "Where do I find this stuff then?"
+                        },
+                        {
+                          "type": "line",
+                          "speaker": "Mizaru",
+                          "text": "Every monkey knows where to get hold of nuts and bananas, but I believe that the snakes live on a nearby island.  Never seen one myself.",
+                          "speaker_ids": [
+                            2975
+                          ]
                         }
                       ]
                     },
@@ -1010006,10 +1010037,6 @@
           "type": "line",
           "speaker": "King Awowogei",
           "text": "N,   Nnnnn..... nghghghnmnmn ... Yes there is a spell."
-        },
-        {
-          "type": "unavailable",
-          "id": "CEJlFr"
         },
         {
           "player": "Will you let me know how to cast it?"
@@ -1012531,6 +1012558,16 @@
           ]
         },
         {
+          "type": "line",
+          "speaker": "Aris",
+          "text": "Not just any creme brulee mind you, but a creme brulee supreme!",
+          "speaker_ids": [
+            11868,
+            11890,
+            11891
+          ]
+        },
+        {
           "player": "Well that doesn't sound too hard. What's so supreme about a creme brulee supreme?"
         },
         {
@@ -1012547,6 +1012584,16 @@
           "type": "line",
           "speaker": "Aris",
           "text": "I am a fortune-teller, not a cook, and again I would suggest you speak to the cook next door who will be much more helpful on such culinary matters.",
+          "speaker_ids": [
+            11868,
+            11890,
+            11891
+          ]
+        },
+        {
+          "type": "line",
+          "speaker": "Aris",
+          "text": "Although I happen to know that one of the ingredients is the egg of the evil chicken.",
           "speaker_ids": [
             11868,
             11890,
@@ -1021113,23 +1021160,14 @@
       ],
       "finishing-up-using-the-brulee-supreme-on-sir-amik-varze": [
         {
-          "type": "message",
-          "text": "Congratulations, you have saved Sir Amik Varze.",
-          "id": "7aqxE8"
-        },
-        {
-          "type": "action",
-          "text": "Congratulations! Quest complete!",
-          "id": "pETa0w"
-        },
-        {
-          "type": "action",
-          "text": "(Continues with Aris dialogue after freeing a council member.)",
-          "id": "BtkYSu"
-        },
-        {
-          "type": "unavailable",
-          "id": "a41ktj"
+          "type": "line",
+          "speaker": "Aris",
+          "text": "Good work adventurer, I've teleported them away to safety! You only have [number] council members left to protect!",
+          "speaker_ids": [
+            11868,
+            11890,
+            11891
+          ]
         }
       ]
     },
@@ -1024988,8 +1025026,13 @@
         },
         {
           "type": "line",
-          "speaker": "Fortuneteller",
-          "text": "Skrach needs Jubbly chompy in order to be unfrozen, you'll need to talk to Rantz about how to get that. Perhaps the cook can be more helpful."
+          "speaker": "Aris",
+          "text": "Skrach needs Jubbly chompy in order to be unfrozen, you'll need to talk to Rantz about how to get that. Perhaps the cook can be more helpful.",
+          "speaker_ids": [
+            11868,
+            11890,
+            11891
+          ]
         }
       ],
       "starting-off-talking-to-the-cook": [

@@ -35,8 +35,6 @@ module.exports = function createSkrach(api, rfd) {
   const FELDIP_BOAT = new Set([6260, NpcIdentifiers.OGRE_BOAT_2]);
   const KARAMJA_BOAT = new Set([6261, NpcIdentifiers.OGRE_BOAT]);
   const OGRE_BOAT_IDS = new Set([...FELDIP_BOAT, ...KARAMJA_BOAT]);
-  /** The frozen dimension's Aris (capture: the re-inspect line's chathead). */
-  const FROZEN_ARIS = 4847;
 
   const ARIS_AGREED = "Oh Ok then, I guess I'll talk to Rantz.";
   const RANTZ_AGREED = "Ok, I'll do it.";
@@ -185,11 +183,6 @@ module.exports = function createSkrach(api, rfd) {
     event.handled = true;
     startTranscript(api, player, npcId, PAGE, variant, select, event.npc ?? null);
     return true;
-  }
-
-  /** Aris's own line again once the rescue is under way (capture; the transcript names the speaker "Fortuneteller"). */
-  function arisAgainSteps(raw) {
-    return raw.map((step) => step.speaker === "Fortuneteller" ? { ...step, speaker: "Aris", speaker_ids: [FROZEN_ARIS] } : step);
   }
 
   function boatBoard(event) {
@@ -886,5 +879,5 @@ module.exports = function createSkrach(api, rfd) {
   api.onCanAttack(canAttack);
   api.onPlayerLogout(logout);
 
-  return { RANTZ_IDS, OGRE_BOAT_IDS, arisAgainSteps, rewrite };
+  return { RANTZ_IDS, OGRE_BOAT_IDS, rewrite };
 };

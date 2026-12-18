@@ -2362,7 +2362,7 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     const count = (text) => text.replaceAll("[number] council members", left === 1 ? "one council member" : `${left} council members`)
       .replaceAll("[number]", String(left));
     const finish = () => startTranscript(api, player, npcId, rescue.page, rescue.finish,
-      (steps) => JSON.parse(count(JSON.stringify(rescue.flag === 64 ? amikFinish(steps) : steps))));
+      (steps) => JSON.parse(count(JSON.stringify(steps))));
     if (rescue.scroll?.before) {
       finishAroundScroll(player, npcId, rescue, left);
       return;
@@ -2537,18 +2537,15 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     if (rescue.flag === 64 && !Number(player.getAttribute(AMIK_STATE_ATTRIBUTE))) player.setAttribute(AMIK_STATE_ATTRIBUTE, 1);
     if (rescue.flag === 64 && amikQuestStage(player) >= 5) {
       // RFD-SirAmikVarze ticks 288-302, 3126-3140: asked again, Aris gives the whole first briefing after
-      // "Certainly, forgetful hero."; the transcript's "again" variant drops two of its lines.
-      require("../QuestRuntime").startTranscript(api, player, NpcIdentifiers.ARIS_2, rescue.page, rescue.variant, (steps) => [
-        { player: "Could you give me that recipe again, please?" },
-        { ...steps[0], text: "Certainly, forgetful hero." },
-        ...steps,
-      ]);
+      // "Certainly, forgetful hero." (the "again" variant, osrsreboxed-db#214).
+      require("../QuestRuntime").startTranscript(api, player, NpcIdentifiers.ARIS_2, rescue.page,
+        "starting-out-inspecting-sir-amik-varze-again");
       return;
     }
     // Skrach's rescue under way: Aris's reminder instead of the whole introduction (capture).
     if (rescue.flag === 32 && skrachQuestStage(player) >= 10) {
       require("../QuestRuntime").startTranscript(api, player, NpcIdentifiers.ARIS_2, rescue.page,
-        "starting-off-inspecting-skrach-uglogwee-again", Skrach.arisAgainSteps);
+        "starting-off-inspecting-skrach-uglogwee-again");
       return;
     }
     // The frozen Aris speaks, in the form varbit 1850 shows her (FROZEN_ARIS).
@@ -2641,8 +2638,7 @@ module.exports = function registerRecipeForDisasterQuest(api) {
                   : (state & 32) && !(state & AWOWOGEI_TCHIKI_TAKEN)
                     ? "ape-atoll-showing-the-wise-monkeys-the-wrong-ingredients-talking-to-them-again"
                     : "ape-atoll-talking-to-the-monkeys-again-without-bananas-or-nuts";
-    if (variant === "ape-atoll-talking-to-the-three-wise-monkeys") select = fillMonkeyBriefing;
-    else if (variant.endsWith("-talking-to-them-again") && (state & 16) && !(state & AWOWOGEI_RED_TREE_FOUND)) {
+    if (variant.endsWith("-talking-to-them-again") && (state & 16) && !(state & AWOWOGEI_RED_TREE_FOUND)) {
       // Ticks 734-748: the page has only the nut bush's reminder; the tree's is recorded.
       select = () => [
         { player: "Where's this red banana tree again?" },
@@ -2652,25 +2648,6 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     }
     startTranscript(api, player, npcId, AWOWOGEI_PAGE, variant, select);
     return true;
-  }
-
-  /**
-   * The first conversation's "Who are you?" then "So What exactly are you doing here?" goes on, after
-   * "Well, in that case...", with the recipe as the page's "What are you doing here?" has it (ticks
-   * 698-701); the page marks the rest missing.
-   */
-  function fillMonkeyBriefing(steps) {
-    const top = steps.find((step) => step.type === "choice");
-    const doing = top?.options?.find((option) => option.text === "What are you doing here?")?.steps ?? [];
-    const from = doing.findIndex((step) => step.text === "Well, in that case, you definitely do need to know the recipe.");
-    if (from < 0) return steps;
-    const tail = doing.slice(from + 1);
-    const fill = (list) => list.flatMap((step) => {
-      if (step?.type === "missing" && step.id === "RhhbBp") return JSON.parse(JSON.stringify(tail));
-      if (step?.options) return [{ ...step, options: step.options.map((option) => ({ ...option, steps: fill(option.steps ?? []) })) }];
-      return [step];
-    });
-    return fill(steps);
   }
 
   // Traiborn's quizzes, the ingredients and the cake: LumbridgeGuide.RecipeForDisaster.js.
@@ -3476,15 +3453,6 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     return choices.includes(equipmentId(player, api.core.Equipment.WEAPON_SLOT));
   }
 
-  /**
-   * Sir Amik's finish page has only the wiki's "Congratulations, you have saved Sir Amik Varze." and a note that Aris
-   * goes on; live shows no message, only Aris's line once the scroll is closed (RFD-SirAmikVarze tick 3149).
-   */
-  function amikFinish(steps) {
-    const aris = steps.find((step) => step.speaker === "Aris");
-    return aris ? steps : [{ type: "line", speaker: "Aris", speaker_ids: [11868, 11890, 11891],
-      text: "Good work adventurer, I've teleported them away to safety! You only have [number] council members left to protect!" }];
-  }
   function amikQuestStage(player) {
     if (quest.isComplete(player) || hasFlag(player, 64)) return 20;
     return Number(player.getAttribute(AMIK_STAGE_ATTRIBUTE)) || 0;
@@ -4666,9 +4634,7 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   /**
    * The finish's stage direction "The screen fades to black." (RFD-KingAwowogei ticks 4509-4516):
    * the fade goes out on the continue, comes back in 3 ticks later and the next line shows 3 ticks
-   * after that. The Wiki's "unavailable" marker after "Yes there is a spell." (CEJlFr) is not a
-   * line live shows: the player asks "Will you let me know how to cast it?" next (tick 4506). Message
-   * steps show as boxes.
+   * after that. Message steps show as boxes.
    */
   function handleAwowogeiFinishAction(action) {
     const player = action.player;
@@ -4677,10 +4643,6 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     // Every message step on the page is a box live (ticks 641-686, 4496), not a chat line.
     if (action.kind === "message" && !action.box) {
       action.box = { statement: true };
-      return;
-    }
-    if (action.stepId === "CEJlFr") {
-      action.handled = true;
       return;
     }
     if (action.stepId !== "76GU7H") return;

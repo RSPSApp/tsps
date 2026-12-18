@@ -148,6 +148,8 @@ to the cape (waves 1, 2, 62, 63 and 66-69, Zuk killed).
   hitpoints, with his own line. His first summon set lands 80 ticks after he appears, after the glyph
   has completed a rotation. His own hit reaction (`zuk_defend` 7565) is delayed by the recorded
   weapon's flight, `5 x the player's chebyshev distance + 36`.
+- **His health bar** over his head is headbar 22, 160 wide (the Corporeal Beast's), not the default
+  0 the rest of the Inferno has.
 - **The fireball is decided as it is fired.** Covered at the launch, it is locked onto the glyph and
   nothing in flight changes it; exposed, it flies at the player wherever they go. The flight is
   measured off all 116 recorded fireballs: start 50, end `10 x the muzzle-to-player chebyshev + 16`,
@@ -170,6 +172,19 @@ to the cape (waves 1, 2, 62, 63 and 66-69, Zuk killed).
   closes, the run's length is paid, silence and jingle 76 play - and the exit 5 ticks later carries the
   jingle once more. Zuk and the glyph stay until that exit. No "Wave completed!" line: the cape and
   16,440 TokKul are handed over by TzHaar-Ket-Keh, and Jal-Nib-Rek rolls at 1/100.
+
+## A TzKal-Zuk Slayer task
+
+- **The task** comes from Hot Stuff's offer once the player has killed Zuk ([slayer.md](slayer.md)).
+- **Every creature of the run counts as on task** (`slayer:on-task-match`, by `__infernoRun`): the Slayer
+  helmet's bonus, and each kill's hitpoints in Slayer XP without taking a kill off the task (rsprox 198, a Leagues
+  V run: every wave creature's hitpoints x16 in Slayer XP).
+- **Zuk gives 101,890 Slayer XP**, not his 1,200 hitpoints, with "You are granted an extra reward of 100k Slayer XP
+  for slaying TzKal-Zuk." (rsprox 199: one drop of 101,890 x16, on the tick of his kill count line, after it). The
+  credit comes with the kill count line through `slayer:credit-kill`, and his death event gives no second one.
+- **A lost run ends it** - a death, the leave prompt or the escape crystal - without using points: "You no longer
+  have a slayer task as you left the Inferno." (ours, the Fight Cave's line; no recording loses a task). A win takes
+  one kill off a task of 2 or 3.
 
 ## The run's length
 
@@ -215,6 +230,9 @@ logout never pays TokKul.
 The resumed run leaves the player on the tile they logged out on, as live's did (out and back in on
 the same tile north of a support, not the arena's middle). Live's resumed run sent the Inferno track on
 the login's 4th recorded tick and "Wave: 66" on its 15th; ours now does the same (one sample).
+A login back into a saved run goes straight to the arena, with no welcome screen, as the Fight Caves'
+does: live's opened the gameframe (164) with no welcome screen (378), where its login outside opened
+both.
 
 ## Where this goes against the Wiki
 
@@ -261,6 +279,9 @@ ten, which is what the recordings show, and every combat stat drops by one when 
   player covered on 5358 within 2 tiles of the glyph's middle.
 - **One kill.** Every Zuk figure comes from a single kill; the transition, the blast geometry and the
   heal thresholds are one sample each.
+- **A command out mid-run.** Players can't teleport out, but nothing ends the run or a TzKal-Zuk task when a
+  command such as `::tele` moves the player out of the arena. The next login drops the saved run, not the task. The
+  Fight Cave's area hook ends both.
 - **Four accepted differences.** The exit's music: live restarts the Inferno track there and our
   ~501-tick replay brings it back a wave-message later. The boss HUD's varps 1682/1683 are the
   pre-existing `BossHud.plugin.js`. One eat sound (`skeleton_killerwatt` 560) is the engine's. And the

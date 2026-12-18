@@ -21,6 +21,11 @@ bones give 7.5 XP. Elite-diary crushing gives the full burial reward.
 The core's `ArceuusOfferings.BONE_XP` (Sinister Offering, Construction altars) is separate and
 unchanged.
 
+Bots and the agent MCP see this file through the player SDK's skill catalogue
+(`sdk.read.skillMethods({ skill: "prayer" })`): a Bury row per bone, and from the same rows the Chaos
+altar offerings ([bone-altars.md](bone-altars.md)) and the Ectofuntus bonemeal chain
+([ectofuntus.md](ectofuntus.md)). A bone or bonemeal added here appears there unchanged.
+
 Burying inside the level-38 Wilderness Chaos Temple church asks first
 ([bone-altars.md](bone-altars.md)). A confirmed bury, and a bury anywhere else, sends
 "You dig a hole in the ground..." and "You bury the bones." for every bone, never the

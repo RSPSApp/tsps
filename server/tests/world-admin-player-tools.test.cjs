@@ -39,7 +39,7 @@ test("WorldAdmin player tools use real item containers and persist levels, XP an
   player.getPacketSender = () => sender;
   player.sendMessage = () => {};
   const originalPlayers = core.World.players;
-  core.World.players = { [Symbol.iterator]: function* () { yield player; } };
+  core.World.players = [player]; // iterated and forEach-ed (the active-NPC refresh on a move)
   t.after(() => { core.World.players = originalPlayers; });
   const api = { core, emitCustomEvent() {} };
   await toolAction(api, player, { action: "skill", skill: "Attack", level: 60 });

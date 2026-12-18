@@ -9,7 +9,7 @@ import java.util.Base64
  * own (and a retired item in place), and the browser client gets them in GAMEMODE_DATA, which the
  * gateway drops; without them the official client draws nothing for those locs and NPCs. tsps
  * sends each one's bytes with its morph, animation and note ids already bound to the ids it
- * installed them under. Legacy NPC model lists are widened to the revision-242 int format before
+ * installed them under. Legacy loc and NPC model lists are widened to the revision-242 int format before
  * they enter their config group: an id the group lacks is added, one it has is replaced.
  */
 object ArchivedDefinitions {
@@ -34,7 +34,11 @@ object ArchivedDefinitions {
                 continue
             }
             val source = Base64.getDecoder().decode(file.get("dataBase64").asString)
-            val data = if (kind == "npc") NpcTypes.forCurrentClient(source) else source
+            val data = when (kind) {
+                "npc" -> NpcTypes.forCurrentClient(source)
+                "loc" -> LocTypes.forCurrentClient(source)
+                else -> source
+            }
             patches[group to id] = FilePatch(CONFIG_ARCHIVE, group, id) { data }
         }
         return Result(patches.values.toList(), skipped)

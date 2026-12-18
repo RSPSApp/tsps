@@ -24,7 +24,14 @@ object LiveGateway {
      * The developer account the tests play: the last of tsps's `DEV_USERNAME` (comma-separated),
      * so with `gwdev,gwtest` someone can play `gwdev` while the tests run.
      */
-    val developerName: String? = System.getenv("DEV_USERNAME")?.split(',')?.map { it.trim() }?.lastOrNull { it.isNotEmpty() }
+    val developerName: String? get() {
+        val configured = System.getenv("DEV_USERNAME")?.split(',')?.map { it.trim() }?.lastOrNull { it.isNotEmpty() } ?: return null
+        if (System.getenv("GATEWAY_TEST_DEVELOPER_BY_CLASS") != "true") return configured
+        val owner = Thread.currentThread().stackTrace.firstOrNull {
+            it.className.startsWith("gateway.it.") && !it.className.startsWith("gateway.it.LiveGateway")
+        }?.className?.substringAfterLast('.')?.substringBefore('$') ?: error("no owning integration test class")
+        return "gwdev" + Integer.toUnsignedString(owner.hashCode(), 36).take(6)
+    }
 
     fun client() = HeadlessClient("127.0.0.1", gateway.config.gatewayPort)
 
@@ -35,12 +42,35 @@ object LiveGateway {
     fun login(name: String, password: String = PASSWORD): HeadlessClient.Game {
         repeat(RELOGIN_ATTEMPTS) {
             val result = client().login(name, password, gateway.rsa.modulus)
-            if (result.code == OK) return result.game!!
+            if (result.code == OK) {
+                val game = result.game!!
+                try { if (name == developerName) game.confirmDeveloperDesign() }
+                catch (failure: Throwable) { game.close(); throw failure }
+                return game
+            }
             if (result.code != DUPLICATE) error("login of $name refused with ${result.code}")
             Thread.sleep(RELOGIN_WAIT_MS)
         }
         assumeTrue(false, "$name is already online (someone is playing it)")
         error("unreachable")
+    }
+
+    /** Developer fixtures must finish the initial designer before exercising gameplay. */
+    private fun HeadlessClient.Game.confirmDeveloperDesign() {
+        val seen = ArrayList<net.rsprot.protocol.message.IncomingMessage>()
+        var ticks = 0
+        var opened = false
+        while (ticks < 6) {
+            val message = next() ?: error("stream ended preparing developer fixture")
+            seen += message
+            if (message is net.rsprox.protocol.game.outgoing.model.interfaces.IfOpenSub && message.interfaceId == 679) opened = true
+            if (message is net.rsprox.protocol.game.outgoing.model.misc.client.ServerTickEnd) {
+                ticks++
+                if (ticks == 2 && opened) button(679, 74)
+                if (ticks == 4) closeModal() // Dismiss the ordinary returning-player welcome before gameplay.
+            }
+        }
+        unread(seen.filterNot { it is net.rsprox.protocol.game.outgoing.model.misc.client.ServerTickEnd })
     }
 
     /** A fresh account name; tsps creates unknown accounts on first login. */

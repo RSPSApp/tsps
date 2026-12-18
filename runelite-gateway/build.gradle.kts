@@ -16,7 +16,7 @@ dependencies {
     implementation(libs.gson)
     // rsprot logs through SLF4J; without a binding its errors (closed channels included) vanish.
     runtimeOnly(libs.slf4j.simple)
-    testImplementation("net.rsprox:osrs-242")
+    testImplementation("net.rsprox:osrs-243")
     testImplementation("net.rsprox:protocol")
     testImplementation("io.netty:netty-codec-http")
     testImplementation("net.rsprox:cache-api")

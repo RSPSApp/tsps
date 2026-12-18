@@ -12,6 +12,8 @@
   "ordinals": ["First", "Second", "Third", "Fourth", "Fifth", "Sixth"],
   "_infernoChallenge": "Challenges 3 and up need TzKal-Zuk defeated at least once (Wiki).",
   "infernoChallenge": 3,
+  "_leagues": "League types (league:profile) where the third challenge onward needs no Inferno completion and the Leagues-only Challenge is offered: Trailblazer Reloaded (4), Raging Echoes (5) and Demonic Pacts (6), the leagues the Wiki names (TzHaar-Ket-Rak's Challenges, Gameplay). Not Shattered Relics (3), which it does not name.",
+  "leagues": [4, 5, 6],
   "_arena": "A private copy of the Inferno arena (region 9043; the cave exit is the arena's, 2269,5325). rsprox: the player lands on 2271,5344 facing south 3 ticks after picking (landing seq quest_lunar_landing_on_face), the screen fading out at the pick and back 6 ticks after; the Jads come 18 ticks after the pick, each challenge's on its own tiles (south-west corner, then facing as Direction ids: 0 NW 1 N 2 NE 3 W 4 E 5 SW 6 S 7 SE).",
   "arena": {
     "bounds": [2240, 2303, 5312, 5375],

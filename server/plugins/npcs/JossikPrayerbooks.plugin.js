@@ -84,6 +84,13 @@ function firstBook({ player, itemId }) {
   if (index < 0) return;
   player.setAttribute(UNLOCKED_ATTRIBUTE, (Number(player.getAttribute(UNLOCKED_ATTRIBUTE) ?? 0) & 63) | (1 << index));
 }
+function bookCompleted({ player, itemId }) {
+  const index = BOOKS.findIndex(([, full]) => full === itemId);
+  if (index < 0) return;
+  const bit = 1 << index;
+  player.setAttribute(UNLOCKED_ATTRIBUTE, (Number(player.getAttribute(UNLOCKED_ATTRIBUTE) ?? 0) & 63) | bit);
+  player.setAttribute(COMPLETED_ATTRIBUTE, (Number(player.getAttribute(COMPLETED_ATTRIBUTE) ?? 0) & 63) | bit);
+}
 function chooseBook(event) {
   const { player, buttonId } = event;
   const index = (buttonId & 65535) - 3;
@@ -124,6 +131,7 @@ module.exports = {
     pluginApi.onNpcInteraction("Jossik", { Rewards: rewards });
     pluginApi.onCustomEvent("npc-dialogue:action", dialogueAction);
     pluginApi.onCustomEvent("jossik:book-claimed", firstBook);
+    pluginApi.onCustomEvent("jossik:book-completed", bookCompleted);
     pluginApi.onCustomEvent("player:interaction-cleared", interrupted);
     pluginApi.onCustomEvent("player:world-input", interrupted);
     pluginApi.onPlayerLogout(interrupted);

@@ -34,6 +34,8 @@ const api = {
   onItemOnObject: (item, object, handler) => itemOnObject.push([item, object, handler]),
   onItemOnItem() {},
   onCustomEvent() {},
+  onPlayerLogout() {},
+  onServerShutdown() {},
   sendMultiChatboxPrompt: (player, title, ...options) => { prompts.push({ player, title, options }); return true; },
 };
 KeyChests.register(api);

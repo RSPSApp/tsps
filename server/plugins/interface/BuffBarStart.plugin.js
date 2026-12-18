@@ -54,7 +54,6 @@ function poisonPulse(player, now, prior) {
 
 /** The first tick after a login sends every running one, and 0 for the others, since the varcs outlive a logout. */
 function sync(player) {
-  if (player.isUnwatchedBot?.()) return; // no client to draw them
   const now = core.World.getProcessCycle();
   const prior = sentValues.get(player);
   const force = !prior;

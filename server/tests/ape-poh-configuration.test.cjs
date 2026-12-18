@@ -337,6 +337,24 @@ test('nexus: Arceuus Ape Atoll Dungeon is a distinct configuration', async t => 
   for (const [id] of cost) assert.equal(f.p.getInventory().getAmount(id), 0);
 });
 
+test('nexus: a destination dropped on the slotted panel (no row) is added after the last slot', async t => {
+  const f = actor(t, 'nexus');
+  nexusOpen(f);
+  const rowOf = id => [...core.CacheDefinitions.getEnumValues(1375)].find(([, value]) => value === id)?.[0];
+  const [first, second] = [...core.CacheDefinitions.getEnumValues(1375).values()];
+  const from = core.CacheDefinitions.getComponentId('telenexus:non_slotted_list');
+  const panel = core.CacheDefinitions.getComponentId('telenexus:list2');
+  const temp = n => f.p.getPacketSender().getVarbit(core.CacheDefinitions.getVarbitId(`poh_nexus_tele_${n}_temp`));
+  // A live client dragging onto an empty nexus reports the list's panel and no slot (65535).
+  for (const id of [second, first]) {
+    await f.conn.dispatch([{ type: 'widget_drag', sourceWidgetId: from, targetWidgetId: panel,
+      sourceSlot: rowOf(id), targetSlot: 65535, sourceItemId: -1, targetItemId: -1 }]);
+    f.conn.processTurnPackets();
+  }
+  assert.equal(temp(1), second);
+  assert.equal(temp(2), first);
+});
+
 test('nexus: reordering an already saved Marim does not require a new unlock', async t => {
   const f = actor(t, 'nexus');
   const varrock = [...Nexus.destinations().values()].find(d => d.spellName === 'varrock teleport');

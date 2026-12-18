@@ -38,6 +38,8 @@ const RESISTANCE_VARBITS = {
   rapidResistance: VARBIT.SIDEPANEL_BOAT_RAPIDRESISTANCE,
   fetidWaterResistance: VARBIT.SIDEPANEL_BOAT_FETIDWATER_RESISTANT,
   crystalFleckedResistance: VARBIT.SIDEPANEL_BOAT_CRYSTALFLECKED_RESISTANT,
+  /** `sailing_sidepanel_boat_tangledkelp_resistant`: set by an adamant helm or better. */
+  tangledKelpResistance: 19254,
   /** `sailing_sidepanel_boat_icyseas_resistant`: set by the eternal brazier. */
   icySeasResistance: 19255,
 };

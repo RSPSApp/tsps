@@ -232,6 +232,7 @@
       "unlockLine": "You unlock the chest with your key.",
       "lootLine": "You find some treasure in the chest!",
       "lockedSound": true,
+      "busy": true,
       "countWithLoot": true,
       "count": { "message": "You have opened the crystal chest {count}." },
       "loot": {

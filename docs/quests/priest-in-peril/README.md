@@ -26,6 +26,16 @@ records the 2026-11-01 run; the quest needs a whole run on the merged code.
 
 Newest first.
 
+- **fixed** The Temple Guardian refused bows and melee when the player had a remembered autocast
+  spell but no staff equipped (`Autocasting.isActive` false). `GuardianRoomArea.canAttack` read
+  `Combat.getSelectedSpell()`, which still returns the remembered default spell, and answered
+  "Your spells do not seem to affect it.". It now refuses only an actual Magic attack (the
+  resolved combat method is Magic, or there is a hand cast or active staff autocast), as the Wiki
+  and transcript make the guardian immune to Magic alone. Covered by
+  `tests/priest-in-peril-guardian.test.cjs`. The large door's cache action is `Open` (object
+  3490) and the Wiki has the player attempt to open the door; the cache has no `Knock` option,
+  so none was added. rsprox.net has only #365 (rev 231, 23 June 2025) and #4288 (rev 239,
+  30 June 2026) for object 3490, with no later public recording of this door or fight.
 - **fixed (live capture)** Five gaps against rev 241 recording 2026-11-02 (rsprox captures), found
   while comparing with another server's Priest in Peril:
   - The iron key stayed in the inventory after unlocking the cell. Live uses it up: tick 11429

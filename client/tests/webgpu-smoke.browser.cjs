@@ -796,7 +796,7 @@ async function projectileRotationGpuPixels() {
     const vertexBuffer = buffer(words, GPUBufferUsage.VERTEX);
     const indexBuffer = buffer(new Uint32Array([0,1,2,0,2,3]), GPUBufferUsage.INDEX);
     const identity = [1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1];
-    const scene = new Float32Array(68);
+    const scene = new Float32Array(r.world.sceneData.length);
     scene.set(identity); scene.set(identity,16);
     // Orthographic view from above: screen X = world X, screen Y = world Z.
     scene.set([1,0,0,0, 0,0,0.05,0, 0,1,0,0, 0,0,0,1],32);

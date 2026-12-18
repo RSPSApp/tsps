@@ -43,6 +43,9 @@ function item(name) {
   return id;
 }
 
+/** Every league area id (league-areas.json): the default unlocks of a deed's character. */
+const EVERY_AREA = [21, 1, 2, 3, 4, 5, 6, 7, 8, 11, 20];
+
 /** A new Demonic Pacts character, logged in through the real hooks, its tutorial done. */
 function pactsCharacter(t, at = [1666, 3136, 0], areas = null) {
   const channel = { kind: "test", remoteAddress: "127.0.0.1", isOpen: () => true, send: () => true, close() {}, onData() {}, onError() {}, onClose() {} };
@@ -62,7 +65,11 @@ function pactsCharacter(t, at = [1666, 3136, 0], areas = null) {
   player.setAttribute("league:tutorial-stage", 14); // Leagues VI's tutorial over
   // A league character is bounced out of any area it has not unlocked, so a deed in
   // another area needs it unlocked before the final placing (docs/leagues.md, Areas).
-  if (areas) player.setAttribute("league:areas", areas);
+  // A task completes only with its area unlocked (docs/leagues.md, Tasks), so a deed test that does
+  // not name its areas has every area of every league; one that names them tests what they allow.
+  player.setAttribute("league:areas", areas ?? EVERY_AREA);
+  // Unlocked long ago: their quests and diaries were given then, not at this character's next login.
+  player.setAttribute("league:area-content", [...(areas ?? EVERY_AREA)]);
   player.moveTo(new core.Location(...at));
   player.needsPlacement = false;
   player.getInventory().resetItems();
@@ -975,7 +982,8 @@ test("deed: a bucket filled from a compost bin of supercompost (Fill a Bucket Wi
   core.RegionManager.loadMapFiles(bin.x, bin.y);
   const f = pactsCharacter(t);
   f.player.setAttribute("league:areas", [21, 3]); // Varlamore and Asgarnia
-  f.player.moveTo(new core.Location(bin.x - 1, bin.y, bin.z));
+  // South of it: the side the bin's access mask (7836: 27, face 0) leaves open (#7942).
+  f.player.moveTo(new core.Location(bin.x, bin.y - 1, bin.z));
   f.player.needsPlacement = false;
   // A bin rotted to supercompost and opened, as the bin's own state keeps it.
   Patches.stateFor(f.player, bin).bin = { count: 3, super: 3, tomatoes: 0, tier: 2, closedAt: 1, open: true };
@@ -1343,6 +1351,25 @@ test("burn: logs lit for a fire (Burn Some Normal Logs)", async (t) => {
   await send(f, { type: "inventory_use_on", itemId: item("Tinderbox"), slot: 0, target: { kind: "inventory", slot: 1 } }, 10);
   assert.equal(f.player.getInventory().getAmount(item("Logs")), 0, `the real Firemaking lights it: ${f.messages}`);
   assert.ok(done(f, "burn-some-normal-logs"));
+});
+
+test("burn: logs Woodsman burns as they are chopped count, Endless Harvest's doubled set too, none banked", async (t) => {
+  const f = pactsCharacter(t);
+  // Demonic Pacts' Endless Harvest (tier 1, slot 1) and Woodsman (tier 2, slot 3), their toggles on (the default).
+  f.player.setAttribute("league:relics", { 0: 1, 1: 3 });
+  const skills = f.player.getSkillManager();
+  skills.setMaxLevel(core.Skill.FIREMAKING, 99);
+  skills.setCurrentLevel(core.Skill.FIREMAKING, 99);
+  const firemaking = skills.getExperience(core.Skill.FIREMAKING);
+  const burnt = [];
+  PM.createApi("WoodsmanBurnObserver").onCustomEvent("league:log-burnt", (event) => event.player === f.player && burnt.push(event.amount));
+  assert.equal(await chop(t, f, 1666, 3136), 0, `the logs are burnt, not carried: ${f.messages}`);
+  const logs = burnt.reduce((sum, amount) => sum + amount, 0);
+  assert.ok(logs > 0 && logs % 2 === 0, `each chop burns two logs (Endless Harvest's doubled set): ${JSON.stringify(burnt)}`);
+  const magic = item("Magic logs");
+  assert.equal(f.player.getBank(core.Bank.getTabForItem(f.player, magic)).getAmount(magic), 0, "nothing banked");
+  assert.ok(skills.getExperience(core.Skill.FIREMAKING) > firemaking, "the Firemaking XP");
+  assert.ok(done(f, "burn-some-magic-logs"), `Burn Some Magic Logs: ${JSON.stringify(f.player.getAttribute("league:task-progress"))}`);
 });
 
 test("burn-food: food burnt on a fire (Burn Some Food)", async (t) => {
@@ -1960,17 +1987,50 @@ test("equip-count: distinct echo items, the same one twice is no new one (Equip 
   const { EquipPacketListener } = require("../dist/net/packet/impl/EquipPacketListener");
   const f = pactsCharacter(t);
   const skills = f.player.getSkillManager();
-  skills.setMaxLevel(core.Skill.ATTACK, 99);
-  skills.setCurrentLevel(core.Skill.ATTACK, 99);
-  await wearAll(f, ["Echo axe"], "Wield");
+  for (const skill of [core.Skill.ATTACK, core.Skill.STRENGTH, core.Skill.DEFENCE]) { skills.setMaxLevel(skill, 99); skills.setCurrentLevel(skill, 99); }
+  await wearAll(f, ["Infernal tecpatl"], "Wield");
   assert.ok(done(f, "equip-one-unique-echo-item"), f.messages.join(" | "));
   assert.ok(!done(f, "equip-2-unique-echo-items"), "one is not two");
   assert.equal(EquipPacketListener.unequip(f.player, core.Equipment.WEAPON_SLOT), true);
-  await wearAll(f, ["Echo axe"], "Wield");
-  assert.ok(!done(f, "equip-2-unique-echo-items"), "the same axe worn twice is still one unique item");
-  await wearAll(f, ["Echo pickaxe"], "Wield");
+  await wearAll(f, ["Infernal tecpatl"], "Wield");
+  assert.ok(!done(f, "equip-2-unique-echo-items"), "the same tecpatl worn twice is still one unique item");
+  await wearAll(f, ["V's helm"]);
   assert.ok(done(f, "equip-2-unique-echo-items"), f.messages.join(" | "));
   assert.ok(!done(f, "equip-3-unique-echo-items"));
+});
+
+test("equip-count: items merely named Echo are not Demonic Pacts echo items (Echo boots, the Raging Echoes tools)", async (t) => {
+  const f = pactsCharacter(t);
+  const skills = f.player.getSkillManager();
+  for (const skill of [core.Skill.ATTACK, core.Skill.DEFENCE]) { skills.setMaxLevel(skill, 99); skills.setCurrentLevel(skill, 99); }
+  await wearAll(f, ["Echo boots"]);
+  await wearAll(f, ["Echo axe"], "Wield");
+  assert.equal(done(f, "equip-one-unique-echo-item"), false, "Echo boots are the Colosseum's and the Echo axe a Raging Echoes relic tool");
+  const tasks = require("../plugins/modes/data/league-tasks.json").leagues[6].tasks.filter((task) => /^Equip .* unique Echo Items?$/i.test(task.name));
+  assert.equal(tasks.length, 4);
+  const uniques = ["Infernal tecpatl", "Fang of the hound", "Shadowflame quadrant", "Devil's element", "Nature's recurve", "V's helm", "King's barrage", "Lithic sceptre", "Drygore blowpipe", "Crystal blessing"];
+  for (const task of tasks) assert.deepEqual([...task.trigger.items].sort(), [...uniques].sort(), task.name);
+});
+
+test("equip-each/count: progress is kept by item, and an older save's index keys move to their items or, for the changed echo lists, are dropped", async (t) => {
+  const f = pactsCharacter(t);
+  const skills = f.player.getSkillManager();
+  for (const skill of [core.Skill.ATTACK, core.Skill.DEFENCE]) { skills.setMaxLevel(skill, 99); skills.setCurrentLevel(skill, 99); }
+  // An older save: indexes into the lists. Echo index 3 was Echo boots in the old 23-entry list (Devil's element's place now);
+  // the godswords' list is unchanged, so indexes 0-3 are still the Armadyl, Bandos, Saradomin and Zamorak godswords.
+  f.player.setAttribute("league:task-worn", {
+    "equip-2-unique-echo-items": { 3: 1 },
+    "equip-every-godsword": { 0: 1, 1: 1, 2: 1, 3: 1 },
+  });
+  await wearAll(f, ["Infernal tecpatl"], "Wield");
+  assert.ok(done(f, "equip-one-unique-echo-item"), f.messages.join(" | "));
+  assert.equal(done(f, "equip-2-unique-echo-items"), false, "the old Echo boots index is not a second echo item");
+  assert.deepEqual(Object.keys(f.player.getAttribute("league:task-worn")["equip-2-unique-echo-items"]), ["infernal tecpatl"], "kept by item name");
+  const swords = f.player.getAttribute("league:task-worn")["equip-every-godsword"];
+  assert.equal(Object.keys(swords).length, 4, "the four godswords moved to their keys");
+  assert.ok(Object.keys(swords).every((stored) => !/^\d+$/.test(stored)), Object.keys(swords).join(", "));
+  await wearAll(f, ["Ancient godsword"], "Wield");
+  assert.ok(done(f, "equip-every-godsword"), f.messages.join(" | "));
 });
 
 test("Raging Echoes unique-equipment tasks use its own catalog and real equip packets", async t => {
@@ -1981,7 +2041,7 @@ test("Raging Echoes unique-equipment tasks use its own catalog and real equip pa
     f.player.getSkillManager().setCurrentLevel(skill, 99);
   }
   await wearAll(f, ["Echo axe"], "Wield");
-  assert.equal(done(f, "equip-one-unique-echo-item"), false, "Demonic Pacts echo tools are not Raging Echoes equipment");
+  assert.equal(done(f, "equip-one-unique-echo-item"), false, "the Echo axe is not one of Raging Echoes' echo items");
   await wearAll(f, ["Amulet of the monarchs"]);
   assert.ok(done(f, "equip-one-unique-echo-item"), f.messages.join(" | "));
   await wearAll(f, ["Amulet of the monarchs"]);
@@ -2047,10 +2107,10 @@ async function objectOption(t, f, objectId, option, count = 6) {
 
 test("object-op: a chest credits only a real open, from its own success event (Open a Bronze Chest)", async (t) => {
   core.RegionManager.loadMapFiles(3511, 9724);
-  const f = pactsCharacter(t, [3510, 9723, 0]);
+  const f = pactsCharacter(t, [3510, 9723, 0], [21, 5]); // Varlamore and Morytania (Mort'ton)
   // Shades of Mort'ton: a bronze chest needs its own key; the wrong key (here none) is a refusal.
   const bronzeKey = 3450; // shadekey_bronze_bloodred
-  await objectOption(t, f, 4111, "Open", 4);
+  const chest = await objectOption(t, f, 4111, "Open", 4);
   assert.match(f.messages.join(" | "), /key/i, "the real chest complains of the key");
   assert.ok(!done(f, "open-a-bronze-chest"), `a wrong key is no open: ${f.messages.join(" | ")}`);
   // The click pipeline's own event is not the chest's success, either.
@@ -2058,7 +2118,9 @@ test("object-op: a chest credits only a real open, from its own success event (O
   assert.ok(!done(f, "open-a-bronze-chest"), "an object:operated click is not a chest:opened success");
 
   f.player.getInventory().add(new core.Item(bronzeKey), true);
-  await objectOption(t, f, 4111, "Open", 4);
+  // The same chest again (the refused open walked the player up to it, Morytania being unlocked).
+  const open = [...core.ObjectDefinition.forId(4111).getInteractions()].findIndex((action) => String(action).toLowerCase() === "open") + 1;
+  await send(f, { type: "object_option", id: 4111, x: chest.getLocation().getX(), y: chest.getLocation().getY(), clickType: open }, 4);
   assert.equal(f.player.getInventory().getAmount(bronzeKey), 0, `the real chest takes the key: ${f.messages}`);
   assert.ok(done(f, "open-a-bronze-chest"), f.messages.join(" | "));
   assert.ok(!done(f, "open-a-black-chest") && !done(f, "open-a-gold-chest"), "another metal's chest is another task");
@@ -2423,7 +2485,7 @@ test("colosseum-glory: a run\u2019s Glory reaches 40,000 and then 58,000", (t) =
 });
 
 test("motherlode-nuggets: 20 nuggets sum from the sack", (t) => {
-  const f = pactsCharacter(t, [1666, 3136, 0], [21, 2]); // Varlamore and Asgarnia (the Motherlode Mine)
+  const f = pactsCharacter(t, [1666, 3136, 0], [21, 3]); // Varlamore and Asgarnia (the Motherlode Mine)
   PM.emitCustomEvent("motherlode:nuggets", { player: f.player, amount: 19 });
   assert.ok(!done(f, "obtain-20-golden-nuggets"), "19 is short");
   PM.emitCustomEvent("motherlode:nuggets", { player: f.player, amount: 1 });
@@ -3080,6 +3142,8 @@ test("spells and item teleports: their own events complete their tasks; Degrime 
   emit("basalt:teleported", { itemId: item("Icy basalt") });
   assert.ok(done(f, "use-some-icy-basalt-to-teleport-to-weiss"));
 
+  emit("runecrafting:success", { runeId: item("Mist rune"), rolls: 4, combination: true, amountPerEssence: 1, runeAmount: 244, extractRunes: 240 });
+  assert.ok(!done(f, "craft-200-essence-into-runes"), "a runic extract's runes are not essence");
   for (const [rune, essence] of [["Air rune", 150], ["Mist rune", 50]]) emit("runecrafting:success", { runeId: item(rune), rolls: essence, amountPerEssence: 1 });
   assert.ok(done(f, "craft-any-combination-rune"), "a mist rune");
   assert.ok(done(f, "craft-200-essence-into-runes"), "200 essence, whatever the rune");
@@ -3225,7 +3289,7 @@ test("Asgarnia, Kandarin and Fremennik deeds through their plugins: lockbox, glo
 
   // The Warriors' Guild: kegs picked up one by one in Jimmy's room, the fifth completes.
   const Kegs = require("../plugins/areas/warriors-guild/Kegs.WarriorsGuild")._test;
-  player.setAttribute("league:areas", [21, 3]); // Varlamore and Asgarnia
+  player.setAttribute("league:areas", [21, 3, 4, 8]); // Varlamore and Asgarnia
   player.setLocation(new core.Location(2865, 3540, 1));
   for (const [index, keg] of [15669, 15670, 15671, 15672, 15673].entries()) {
     if (index === 4) assert.ok(!done(f, "balance-5-barrels-on-your-head"), "four kegs");
@@ -3258,6 +3322,61 @@ test("deed: the dusty key's gate opened through the real door (Unlock a gate in 
   f.player.getInventory().add(new core.Item(core.ItemIdentifiers.DUSTY_KEY), true);
   await objectOption(t, f, core.ObjectIdentifiers.GATE_57, "Open", 4);
   assert.ok(done(f, "unlock-a-gate-in-taverley-dungeon"), f.messages.join(" | "));
+});
+
+test("Barbarian Gathering: a shark caught with bare hands is a barehanded one (Barehand Catch a Shark); a harpoon's is not", (t) => {
+  const Fishing = require("../plugins/skills/Fishing.plugin");
+  const tool = Fishing.TOOLS.SHARK_HARPOON;
+  const shark = tool.fish.find((fish) => fish.id === item("Raw shark"));
+  t.mock.method(Math, "random", () => 0.99); // no big shark in place of the raw one
+  const fisher = () => {
+    const f = pactsCharacter(t);
+    f.player.setAttribute("league:relics", { 0: 2 }); // Demonic Pacts' Barbarian Gathering
+    f.player.getSkillManager().setMaxLevel(core.Skill.FISHING, 99);
+    f.player.getSkillManager().setCurrentLevel(core.Skill.FISHING, 99);
+    return f;
+  };
+  const harpooned = fisher();
+  harpooned.player.getInventory().add(new core.Item(item("Harpoon")), true);
+  Fishing.landCatch(harpooned.player, tool, Fishing.hasToolRequirements(harpooned.player, tool), [shark]);
+  assert.equal(harpooned.player.getInventory().getAmount(item("Raw shark")), 1, "a harpooned shark");
+  assert.ok(!done(harpooned, "barehand-catch-a-shark"), "a harpoon is no bare hand");
+  const bare = fisher();
+  const hands = Fishing.hasToolRequirements(bare.player, tool);
+  assert.equal(hands?.barehand, true, "no harpoon: the relic's bare hands");
+  Fishing.landCatch(bare.player, tool, hands, [shark]);
+  assert.equal(bare.player.getInventory().getAmount(item("Raw shark")), 1, `caught by hand: ${bare.messages}`);
+  assert.ok(done(bare, "barehand-catch-a-shark"), "Barehand Catch a Shark");
+});
+
+test("Barbarian Gathering: only a harpoon spot's hand catch is barehanded; a netted shrimp leaves Otto's harpoon lesson open, a tuna finishes it", (t) => {
+  const Fishing = require("../plugins/skills/Fishing.plugin");
+  t.mock.method(Math, "random", () => 0.99); // no big fish
+  const TASKED = 1, DONE = 2;
+  const fisher = () => {
+    const f = pactsCharacter(t);
+    f.player.setAttribute("league:relics", { 0: 2 }); // Barbarian Gathering
+    f.player.setAttribute("barbarian-training", { harpoon: TASKED }); // Otto asked about harpoons
+    for (const skill of [core.Skill.FISHING, core.Skill.STRENGTH]) {
+      f.player.getSkillManager().setMaxLevel(skill, 99);
+      f.player.getSkillManager().setCurrentLevel(skill, 99);
+    }
+    return f;
+  };
+  const lesson = (f) => f.player.getAttribute("barbarian-training")?.harpoon;
+  const netted = fisher();
+  const net = Fishing.TOOLS.NET;
+  const hands = Fishing.hasToolRequirements(netted.player, net);
+  assert.equal(hands?.barehand, false, "a net spot's hands are not barehanded");
+  Fishing.landCatch(netted.player, net, hands, [net.fish.find((fish) => fish.id === item("Raw shrimps"))]);
+  assert.equal(netted.player.getInventory().getAmount(item("Raw shrimps")), 1, "the shrimp is caught");
+  assert.equal(lesson(netted), TASKED, "a shrimp is no harpoon lesson");
+  const harpooned = fisher();
+  const harpoon = Fishing.TOOLS.HARPOON;
+  const tunaHands = Fishing.hasToolRequirements(harpooned.player, harpoon);
+  assert.equal(tunaHands?.barehand, true, "a harpoon spot's hands are barehanded");
+  Fishing.landCatch(harpooned.player, harpoon, tunaHands, [harpoon.fish.find((fish) => fish.id === item("Raw tuna"))]);
+  assert.equal(lesson(harpooned), DONE, "a barehanded tuna finishes the lesson (Wiki: relic holders can)");
 });
 
 test("Asgarnia, Kandarin and Fremennik deeds through their events: minnows, Castle Wars, the dusty key, the pyre ship, barehanded sharks", (t) => {
@@ -3767,7 +3886,7 @@ test("deed: redwood arrow shafts count per log in League IV and per shaft in VI,
   assert.ok(done(four, task));
 
   const f = pactsCharacter(t);
-  f.player.setAttribute("league:areas", [1, 2]);
+  f.player.setAttribute("league:areas", [1, 2, 20]);
   fletch(f, "Magic logs");
   fletch(f, "Redwood logs");
   fletch(f, "Redwood logs");
@@ -3951,15 +4070,15 @@ test("memoriam crystals fill the device; its rematch with the Fragment counts as
   f.player.appendDeath();
   for (let i = 0; i < 8; i++) core.TaskManager.process();
   for (const name of ["Lobster", "Abyssal whip", "Rune platebody", "Coins", "Shark"]) assert.equal(f.player.getInventory().getAmount(item(name)), 1, `${name} kept`);
-  assert.deepEqual([f.player.getLocation().getX(), f.player.getLocation().getY()], [3264, 6076], "a safe death beside the device");
+  assert.deepEqual([f.player.getLocation().getX(), f.player.getLocation().getY()], [3264, 6075], "a safe death beside the device");
   PM.emitPlayerLogout({ player: f.player });
-  assert.deepEqual([f.player.getLocation().getX(), f.player.getLocation().getY()], [3264, 6076]);
+  assert.deepEqual([f.player.getLocation().getX(), f.player.getLocation().getY()], [3264, 6075]);
   use(36491);
   const boss = f.player.getArea().getNpcs().find((npc) => npc.getDefinition().getName() === "Fragment of Seren");
   assert.ok(boss, "the Fragment stands in the arena");
   PM.emitNpcDeath({ killer: f.player, npc: boss });
   assert.ok(done(f, "defeat-the-memory-of-seren"), `${f.messages.slice(-3)}`);
-  assert.deepEqual([f.player.getLocation().getX(), f.player.getLocation().getY()], [3264, 6076]);
+  assert.deepEqual([f.player.getLocation().getX(), f.player.getLocation().getY()], [3264, 6075]);
 });
 
 test("blast mining on a real rock: one light per pot, ore rolled at the spawn's level, disintegrating", (t) => {
@@ -4206,6 +4325,7 @@ test("a dense jungle cleared, a Paramaya ticket bought, mithril smelted at the V
   assert.ok(!done(f, "fully-clear-a-dense-jungle"));
   jungle("dense");
   assert.ok(done(f, "fully-clear-a-dense-jungle"), `${f.messages}`);
+  assert.ok(f.messages.some((line) => line.includes("completed a medium task: <col=FE206A>Fully clear a dense jungle</col>")), `the line names the task as the list does: ${f.messages}`);
   f.player.getInventory().adds(995, 100);
   const kaleb = npcAt(t, f, "Kaleb Paramaya", 1, 0);
   PM.emitNpcInteraction({ player: f.player, npc: kaleb, npcId: kaleb.getId(), definition: kaleb.getDefinition(), clickType: 1, handled: false });
@@ -4670,7 +4790,7 @@ test("Trailblazer Reloaded: Resurrect Crops completes its task only when the cro
   const spell = core.CacheDefinitions.getSpellByName("Resurrect Crops");
   const patch = Data.CACHE.patches.find((each) => each.type === Data.CROPS.get("RANARR").type);
   const setup = (status) => {
-    const f = pactsCharacter(t, [patch.x, patch.y, patch.z], [1, 2, 4, 7]);
+    const f = pactsCharacter(t, [patch.x, patch.y, patch.z], [1, 2, 4, 7, 20]);
     f.player.setAttribute("league:type", 4);
     const skills = f.player.getSkillManager();
     skills.setMaxLevels(core.Skill.MAGIC, 99, false).setExperiences(core.Skill.MAGIC, 13034431, false).setCurrentLevels(core.Skill.MAGIC, 78, false);
@@ -4713,7 +4833,7 @@ test("Trailblazer Reloaded shares the deeds of its identical Demonic Pacts tasks
   const leagues = require("../plugins/modes/data/league-tasks.json").leagues;
   const theirs = (id) => [6, 5].map((n) => triggers[n][id] ?? leagues[n].tasks.find((task) => task.id === id)?.trigger).find(Boolean);
   for (const id of shared) assert.deepEqual(triggers[4][id], theirs(id), id);
-  const f = pactsCharacter(t, [2650, 3400, 0], [1, 2, 4, 7]);
+  const f = pactsCharacter(t, [2650, 3400, 0], [1, 2, 4, 7, 3, 5, 8, 11, 20]);
   f.player.setAttribute("league:type", 4);
   PM.emitCustomEvent("fishing-guild:entered", { player: f.player });
   PM.emitCustomEvent("penguin-agility:lap", { player: f.player });
@@ -4841,7 +4961,7 @@ test("Trailblazer Reloaded, Varrock: pet a stray dog (rsprox 1723 tick 10337), r
 });
 
 test("Trailblazer Reloaded siblings of Demonic Pacts deeds: Sepulchre 8:00, Farming Guild mid tier, Blast Mine adamantite", (t) => {
-  const f = pactsCharacter(t, [2650, 3400, 0], [1, 2, 4, 7]);
+  const f = pactsCharacter(t, [2650, 3400, 0], [1, 2, 4, 7, 5, 8, 20]);
   f.player.setAttribute("league:type", 4);
   const emit = (name, payload) => PM.emitCustomEvent(name, { player: f.player, ...payload });
   emit("hallowed-sepulchre:floor-completed", { floor: 5, time: 801 });
@@ -5117,7 +5237,7 @@ test("native public Scurrius death gives the helper its explicit non-MVP table",
 
 
 test("Leagues IV gaps 4: Barrows sets worn together over time, and a kill in Karuulm without protective boots", (t) => {
-  const f = pactsCharacter(t, [3222, 3218, 0], [1, 20]);
+  const f = pactsCharacter(t, [3222, 3218, 0], [1, 20, 5]);
   f.player.setAttribute("league:type", 4);
   f.player.moveTo(new core.Location(1300, 10200, 0));
   f.player.needsPlacement = false;
@@ -5149,7 +5269,7 @@ test("Leagues IV gaps 4: Barrows sets worn together over time, and a kill in Kar
 
 test("Trailblazer Reloaded: transform into Uri, flex by The Guns", async (t) => {
   core.RegionManager.loadMapFiles(3210, 3420);
-  const f = pactsCharacter(t, [3210, 3420, 0], [1]);
+  const f = pactsCharacter(t, [3210, 3420, 0], [1, 4]);
   f.player.setAttribute("league:type", 4);
   const sender = f.player.getPacketSender();
   sender.sendVarbit(core.CacheDefinitions.getVarbitId("emote_uri_transform"), 1);
@@ -5164,7 +5284,7 @@ test("Trailblazer Reloaded: transform into Uri, flex by The Guns", async (t) => 
 });
 
 test("Leagues IV gaps 3: a Clueless scroll read, the Keep lever's Edgeville pull that lands, the last lighthouse jump and a matching tribal mask and Broodoo shield", async (t) => {
-  const f = pactsCharacter(t, [3153, 3922, 0], [1, 11, 8]);
+  const f = pactsCharacter(t, [3153, 3922, 0], [1, 11, 8, 2]);
   f.player.setAttribute("league:type", 4);
   const inventory = f.player.getInventory();
 
@@ -5218,7 +5338,7 @@ test("Leagues IV gaps 3: a Clueless scroll read, the Keep lever's Edgeville pull
 });
 
 test("Leagues IV gaps 5: Open on bone seeds raises a Skeleton Mage beside the player that dies a few ticks later", async (t) => {
-  const f = pactsCharacter(t, [3222, 3218, 0], [1]);
+  const f = pactsCharacter(t, [3222, 3218, 0], [1, 4]);
   f.player.setAttribute("league:type", 4);
   const inventory = f.player.getInventory();
   inventory.adds(7950, 1);
@@ -5241,14 +5361,14 @@ test("Leagues IV gaps 5: Open on bone seeds raises a Skeleton Mage beside the pl
 });
 
 test("Leagues IV gaps 5: a cat sold to a West Ardougne civilian", (t) => {
-  const f = pactsCharacter(t, [3222, 3218, 0], [1]);
+  const f = pactsCharacter(t, [3222, 3218, 0], [1, 4]);
   f.player.setAttribute("league:type", 4);
   PM.emitCustomEvent("civilian-cats:sold", { player: f.player, itemId: core.ItemIdentifiers.PET_CAT, price: 100 });
   assert.ok(done(f, "trade-in-a-cat-for-death-runes"), f.messages.join(" | "));
 });
 
 test("Leagues IV gaps 5: a chaos core bound at the Chaos Altar", (t) => {
-  const f = pactsCharacter(t, [3222, 3218, 0], [1]);
+  const f = pactsCharacter(t, [3222, 3218, 0], [1, 3]);
   f.player.setAttribute("league:type", 4);
   PM.emitCustomEvent("runecrafting:cores-bound", { player: f.player, itemId: 26000, cores: 1, runeAmount: 11 });
   assert.ok(!done(f, "craft-a-chaos-rune-using-a-chaos-core"), "some other item");
@@ -5257,7 +5377,7 @@ test("Leagues IV gaps 5: a chaos core bound at the Chaos Altar", (t) => {
 });
 
 test("Leagues IV gaps 2: each deed event completes its task, and only the right one", (t) => {
-  const f = pactsCharacter(t, [3222, 3218, 0], [1]);
+  const f = pactsCharacter(t, [3222, 3218, 0], [1, 6, 20]);
   f.player.setAttribute("league:type", 4);
   const emit = (name, data) => PM.emitCustomEvent(name, { player: f.player, ...data });
   emit("novelty:used", { use: "ghast-fed" });
@@ -5279,7 +5399,7 @@ test("Leagues IV gaps 2: each deed event completes its task, and only the right 
 });
 
 test("Leagues IV gaps 2: a herring on a real tree, not a stump, patch or spirit tree; Molch's altar while poisoned; Ponts's last line", (t) => {
-  const f = pactsCharacter(t, [3222, 3218, 0], [1, 20]);
+  const f = pactsCharacter(t, [3222, 3218, 0], [1, 20, 4]);
   f.player.setAttribute("league:type", 4);
   const inventory = f.player.getInventory();
   inventory.adds(core.ItemIdentifiers.RAW_HERRING, 1);
@@ -5786,6 +5906,24 @@ test('7455 Hotfoot: actual Fishing delivery counts accepted cooked swordfish, in
   assert.equal(done(noRecipe,task),false,'no cooked recipe is no cooked swordfish');
 });
 
+test("Hotfoot: its cooked fish count as food cooked (Successfully Cook 5 Pieces of Food), each fish once", (t) => {
+  const Fishing = require("../plugins/skills/Fishing.plugin");
+  const f = pactsCharacter(t);
+  f.player.setAttribute("league:relics", { 1: 1 });
+  f.player.getEquipment().setItem(core.Equipment.FEET_SLOT, new core.Item(core.ItemIdentifiers.SEARING_BOOTS));
+  for (const skill of [core.Skill.COOKING, core.Skill.FISHING]) {
+    f.player.getSkillManager().setMaxLevel(skill, 99);
+    f.player.getSkillManager().setCurrentLevel(skill, 99);
+  }
+  const progress = () => (f.player.getAttribute("league:task-progress") ?? {})["successfully-cook-5-pieces-of-food"] ?? 0;
+  for (let i = 0; i < 4; i++) Fishing.giveCatch(f.player, item("Raw shrimps"), 1, 10);
+  assert.equal(f.player.getInventory().getAmount(item("Shrimps")), 4, "the boots cook the catch");
+  assert.equal(progress(), 4, "one a fish");
+  assert.ok(!done(f, "successfully-cook-5-pieces-of-food"), "four cooked");
+  Fishing.giveCatch(f.player, item("Raw shrimps"), 1, 10);
+  assert.ok(done(f, "successfully-cook-5-pieces-of-food"), "five cooked by the boots");
+});
+
 test("7455 Ent trail: walking over the reported pair grants task credit and activates the perk", async (t) => {
   const first = [1369, 3344];
   const second = [1367, 3342];
@@ -6152,4 +6290,21 @@ test("deed (Raging Echoes): Grandpa Jack's rod and Meztlan's banishment are cred
   assert.ok(!done(f, "obtain-jack-s-legendary-rod"));
   PM.emitCustomEvent("fishing-contest:rod-bought", { player: f.player });
   assert.ok(done(f, "obtain-jack-s-legendary-rod"));
+});
+
+test("Trailblazer League (2020): Daeyalt shards, 60 clean agility tickets and the Prince Awowogei back", (t) => {
+  const f = pactsCharacter(t);
+  const { player } = f;
+  player.setAttribute("league:type", 2);
+  PM.emitCustomEvent("daeyalt:converted", { player, amount: 1999 });
+  assert.equal(done(f, "convert-2-000-daeyalt-shards-into-essence"), false, "1999 is short");
+  PM.emitCustomEvent("daeyalt:converted", { player, amount: 2000 });
+  assert.equal(done(f, "convert-2-000-daeyalt-shards-into-essence"), true);
+  PM.emitCustomEvent("brimhaven-agility-arena:streak", { player, tickets: 59 });
+  assert.equal(done(f, "receive-60-agility-arena-tickets-with-no-mistakes"), false, "59 is short");
+  PM.emitCustomEvent("brimhaven-agility-arena:streak", { player, tickets: 60 });
+  assert.equal(done(f, "receive-60-agility-arena-tickets-with-no-mistakes"), true);
+  player.getEquipment().setItem(core.Equipment.CAPE_SLOT, new core.Item(item("Princely monkey"), 1));
+  PM.emitCustomEvent("equipment:changed", { player });
+  assert.equal(done(f, "equip-a-prince-awowogei-monkey-back"), true);
 });

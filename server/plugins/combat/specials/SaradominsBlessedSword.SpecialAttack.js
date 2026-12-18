@@ -18,6 +18,7 @@ module.exports = function registerSaradominsBlessedSwordSpecialAttack(api) {
   api.registerCombatSpecial({
     id: "saradomins_blessed_sword",
     itemIds: [
+      ItemIdentifiers.SARAS_BLESSED_SWORD_FULL_,
       ItemIdentifiers.SARADOMINS_BLESSED_SWORD,
       ItemIdentifiers.SARADOMINS_BLESSED_SWORD_2,
     ],
@@ -32,7 +33,9 @@ module.exports = function registerSaradominsBlessedSwordSpecialAttack(api) {
       defenceRollAttackType: "magic",
       damageType: "magic",
       meleeAttackBonusIndex: 1,
-      maximumHitSource: "magic",
+      // Wiki: the melee max hit plus 25%, rolled against Magic defence. "magic" read the selected spell's max hit,
+      // which is 1 with none selected.
+      maximumHitSource: "physical_melee",
     },
     combatMethod: new SaradominsBlessedSwordCombatMethod(),
   });

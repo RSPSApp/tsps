@@ -246,7 +246,7 @@ test('Rag and Bone Man II uses the shared boiler actions and logout refund', () 
   try {
     const p = makePlayer();
     startedAt(h, p, 1);
-    p.items.set(core.ItemIdentifiers.BONE_IN_VINEGAR_7, 1);
+    p.items.set(core.ItemIdentifiers.WOLF_BONE_IN_VINEGAR, 1);
     p.items.set(core.ItemIdentifiers.TINDERBOX, 1);
     p.items.set(core.ItemIdentifiers.LOGS, 1);
     const useOnBoiler = itemId => h.itemOnObjectEvent({
@@ -256,9 +256,9 @@ test('Rag and Bone Man II uses the shared boiler actions and logout refund', () 
     assert.equal(useOnBoiler(core.ItemIdentifiers.LOGS).handled, true);
     assert.equal(p.items.get(core.ItemIdentifiers.LOGS) ?? 0, 0);
     assert.equal(p.varbits.get(2046), 1);
-    const first = useOnBoiler(core.ItemIdentifiers.BONE_IN_VINEGAR_7);
+    const first = useOnBoiler(core.ItemIdentifiers.WOLF_BONE_IN_VINEGAR);
     assert.equal(first.handled, true);
-    assert.equal(p.items.get(core.ItemIdentifiers.BONE_IN_VINEGAR_7) ?? 0, 0);
+    assert.equal(p.items.get(core.ItemIdentifiers.WOLF_BONE_IN_VINEGAR) ?? 0, 0);
     assert.equal(p.varbits.get(2046), 2, 'the shared machine holds the bone in its pot');
 
     assert.equal(useOnBoiler(core.ItemIdentifiers.TINDERBOX).handled, true);
@@ -272,27 +272,27 @@ test('Rag and Bone Man II uses the shared boiler actions and logout refund', () 
     assert.equal(p.varbits.get(2046), 0);
     assert.equal(p.items.get(core.ItemIdentifiers.WOLF_BONE_2), 1);
 
-    p.items.set(core.ItemIdentifiers.BONE_IN_VINEGAR_7, 1);
+    p.items.set(core.ItemIdentifiers.WOLF_BONE_IN_VINEGAR, 1);
     p.items.set(core.ItemIdentifiers.LOGS, 1);
     useOnBoiler(core.ItemIdentifiers.LOGS);
-    useOnBoiler(core.ItemIdentifiers.BONE_IN_VINEGAR_7);
+    useOnBoiler(core.ItemIdentifiers.WOLF_BONE_IN_VINEGAR);
     h.loginHandlers[0]({ player: p });
     assert.equal(p.varbits.get(2046), 0, 'login resets the unfinished shared boiler');
-    assert.equal(p.items.get(core.ItemIdentifiers.BONE_IN_VINEGAR_7), 1,
+    assert.equal(p.items.get(core.ItemIdentifiers.WOLF_BONE_IN_VINEGAR), 1,
       'login returns the II bone in vinegar so the player can retry');
 
     const noLogs = makePlayer();
     startedAt(h, noLogs, 1);
-    noLogs.items.set(core.ItemIdentifiers.BONE_IN_VINEGAR_7, 1);
+    noLogs.items.set(core.ItemIdentifiers.WOLF_BONE_IN_VINEGAR, 1);
     noLogs.items.set(core.ItemIdentifiers.TINDERBOX, 1);
     const blocked = h.itemOnObjectEvent({
       player: noLogs,
-      itemId: core.ItemIdentifiers.BONE_IN_VINEGAR_7,
+      itemId: core.ItemIdentifiers.WOLF_BONE_IN_VINEGAR,
       objectId: core.ObjectIdentifiers.POT_BOILER,
       handled: false,
     });
     assert.equal(blocked.handled, true);
-    assert.equal(noLogs.items.get(core.ItemIdentifiers.BONE_IN_VINEGAR_7), 1,
+    assert.equal(noLogs.items.get(core.ItemIdentifiers.WOLF_BONE_IN_VINEGAR), 1,
       'missing logs do not consume the bone');
     assert.ok(noLogs.messages.includes('You need to add some logs to the pot-boiler first.'));
   } finally {

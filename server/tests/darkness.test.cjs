@@ -60,8 +60,12 @@ test("light sources and the darkness timer follow the OSRS Wiki", () => {
   // Worn lamps only work while equipped.
   assert.equal(hasLightSource(fakePlayer({ inventory: [I.MINING_HELMET] })), false);
   assert.equal(hasLightSource(fakePlayer({ equipment: [I.MINING_HELMET] })), true);
-  assert.equal(hasLightSource(fakePlayer({ inventory: [I.KANDARIN_HEADGEAR_1] })), false);
-  assert.equal(hasLightSource(fakePlayer({ equipment: [I.KANDARIN_HEADGEAR_1] })), true);
+
+  // Every Kandarin headgear tier lights a dark area worn or carried (issue 8214).
+  for (const id of [I.KANDARIN_HEADGEAR_1, I.KANDARIN_HEADGEAR_2, I.KANDARIN_HEADGEAR_3, I.KANDARIN_HEADGEAR_4]) {
+    assert.equal(hasLightSource(fakePlayer({ inventory: [id] })), true);
+    assert.equal(hasLightSource(fakePlayer({ equipment: [id] })), true);
+  }
   assert.equal(hasLightSource(fakePlayer()), false);
 
   // 9s warning, 18s swarm, then 1 damage per tick.
@@ -265,6 +269,13 @@ test("Mos Le'Harmless Cave requires light unless its own eternal fire is built",
   const drop = {player,item:candle,itemId:candle.getId()};
   for(const fn of dropHooks) fn(drop);
   assert.equal(drop.handled,true,"cannot drop the last light in this cave");
+  inventory.length=0;
+  const headgear = new core.Item(core.ItemIdentifiers.KANDARIN_HEADGEAR_1);
+  inventory.push(headgear);
+  assert.equal(cave.canAttack(player),null,"carried Kandarin headgear lights the cave");
+  const headgearDrop = {player,item:headgear,itemId:headgear.getId()};
+  for(const fn of dropHooks) fn(headgearDrop);
+  assert.equal(headgearDrop.handled,true,"cannot drop Kandarin headgear as the last light");
   inventory.length=0;
   equipment.push(new core.Item(core.ItemIdentifiers.KANDARIN_HEADGEAR_1));
   assert.equal(cave.canAttack(player),null,"an equipped light works");

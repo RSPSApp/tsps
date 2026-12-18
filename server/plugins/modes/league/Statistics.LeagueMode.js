@@ -2,9 +2,9 @@
  * The League Summary's statistics (data.statistics): the tracking varps its rows read, counted
  * from what the server's hooks see for a league character and sent at login and as they change.
  * Kills (NPCs; bosses by the cache's boss param, as NpcDrops reads it), deaths, players killed,
- * damage dealt to and taken from NPCs, the highest hit, food and fish. Rows the server has no
- * source for stay 0 (data.statistics._comment). The logs, ore and potions rows read varps other
- * plugins own (data.statistics.skillCounters): Woodcutting, Mining and Potions count and send them
+ * damage dealt to and taken from NPCs, the highest hit and food. Rows the server has no
+ * source for stay 0 (data.statistics._comment). The logs, ore, potions and fish rows read varps
+ * other plugins own (data.statistics.skillCounters): Woodcutting, Mining, Potions and Fishing count and send them
  * on every world, so this unit only reads them back for its answer and never writes them.
  * Other plugins ask
  *
@@ -110,11 +110,6 @@ function playerDefeated({ killer, victim }) {
 
 const counted = (name) => ({ player }) => add(player, name);
 
-/** The Fishing Trawler emits fishing:success once per reward, not per fish. */
-function fishCaught(event) {
-  if (event?.source !== "fishing-trawler") add(event.player, "fishCaught");
-}
-
 function login({ player }) {
   const { varps, varbits } = statistics();
   const current = counters(player);
@@ -150,7 +145,6 @@ module.exports = function attach(api) {
   api.onPlayerDeath(playerDeath);
   api.onPlayerDefeated(playerDefeated);
   api.onCustomEvent("food:eaten", counted("foodEaten"));
-  api.onCustomEvent("fishing:success", fishCaught);
 };
 
 module.exports.counters = counters;

@@ -18,8 +18,15 @@ function breakFragment(player, item, element) {
   player.sendMessage(`The fragment crumbles. Your ${['wind', 'water', 'earth', 'fire'][element - 1]} spells are permanently stronger.`);
   return true;
 }
+/** "elemental-spells:fragment-absorbed" { player, itemId, absorbed }: whether the player has broken this fragment's element. */
+function fragmentAbsorbed(core, request) {
+  const name = core.ItemDefinition.forId(request.itemId)?.getName?.();
+  const element = FRAGMENTS.find(([fragment]) => fragment === name)?.[1];
+  if (element && bonus(request.player, element)) request.absorbed = true;
+}
 function attach(api) {
   api.persistAttribute(FRAGMENTS_ATTRIBUTE, 0);
+  api.onCustomEvent('elemental-spells:fragment-absorbed', fragmentAbsorbed.bind(null, api.core));
   for (const [name, element] of FRAGMENTS) {
     api.onItemAction(name, { Break: ({ player, item }) => breakFragment(player, item, element) });
   }

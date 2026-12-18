@@ -150,6 +150,13 @@ export class QuickPrayers {
         11, 12, 13, 14, 22, 23, 15, 16, 17, 28, 25, 26, 24, 27,
     ];
 
+    /** The click toggles quick prayers: the orb's Activate or the prayer book's quick-prayer button. */
+    public static isToggleClick(groupId: number, childId: number, buttonNum: number): boolean {
+        if (buttonNum !== 1) return false;
+        return (groupId === QuickPrayers.PRAYER_WIDGET_GROUP_ID && childId === QuickPrayers.QUICK_PRAYER_WIDGET_CHILD_ID) ||
+            QuickPrayers.isPrayerOrb((groupId << 16) | childId);
+    }
+
     private static isPrayerOrb(widgetId: number): boolean {
         QuickPrayers.prayerOrbIds ??= QuickPrayers.PRAYER_ORB_COMPONENTS
             .map((name) => CacheDefinitions.getComponentId(name))
@@ -346,7 +353,15 @@ export class QuickPrayers {
                 QuickPrayers.canUse(this.player, blocked, true);
                 this.enabled = false;
             } else {
-                QuickPrayers.PRAYER_HANDLER.deactivatePrayers(this.player, false);
+                // Prayers outside the preset go off quietly. A preset prayer that is already on stays on,
+                // as it does beside a prayer clicked on in the tab, rather than going off and on again:
+                // that would restart what it has built up, such as Preserve's 15-second warm-up (Wiki: Preserve).
+                const active = this.player.getPrayerActive();
+                for (let prayerId = 0; prayerId < active.length; prayerId++) {
+                    if (active[prayerId] && !bookIds.includes(prayerId)) {
+                        QuickPrayers.PRAYER_HANDLER.deactivatePrayer(this.player, prayerId, false);
+                    }
+                }
                 this.player.getPacketSender().sendVarbit(
                     QuickPrayers.PRAYER_ALL_ACTIVE_VARBIT,
                     this.selectedPrayerMask(),

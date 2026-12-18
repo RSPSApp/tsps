@@ -124,6 +124,24 @@ export class SkillManager {
     }
 
     /**
+     * Whether `addExperience(skill, experience, multipliers)` would add anything: no plugin's
+     * gate refuses it (a world mode, the combat-XP lock), `::lockxp` is off and the skill is under
+     * the cap. A reward the player uses up (a tome, a book, a hand-in) asks first, so a refusal
+     * keeps it.
+     */
+    canGainExperience(skill: Skill, experience: number = 1, multipliers: boolean = true): boolean {
+        if (!skill || typeof skill.getIndex !== "function" || !Number.isFinite(experience) || experience <= 0) {
+            return false;
+        }
+        const gate = PluginManager.emitCanGainExperience(this.player, skill, experience, true);
+        if (gate.allow === false) return false;
+        const rate = multipliers ? GameConstants.EXPERIENCE_MULTIPLIER * gate.multiplier : 1;
+        if (Math.floor(experience * rate * 10 + 1e-6) / 10 <= 0) return false;
+        if (this.player.getAttribute(SkillManager.XP_LOCKED_ATTRIBUTE) === true) return false;
+        return SkillManager.sanitizeExperienceValue(this.skills.experience[skill.getIndex()]) < SkillManager.MAX_EXPERIENCE;
+    }
+
+    /**
      * `multipliers` applies the world's rate and the player's own (a league character's): every
      * gain takes them, reward XP included (lamps, tomes, quest rewards; #3672). Only content whose
      * amount must not be multiplied (a league relic's bonus) passes false.

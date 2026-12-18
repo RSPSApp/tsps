@@ -139,6 +139,14 @@
   #dismiss-local-host-disclaimer { flex: none; width: 28px; min-height: 28px; padding: 0; border: 0; background: transparent; color: inherit; font-size: 20px; line-height: 1; }
   #dismiss-local-host-disclaimer:hover { background: var(--line); }
   .banner.info { background: var(--info-bg); color: var(--info); }
+  /* flash(): toasts in the corner; info and warnings fade on their own, errors stay until closed */
+  #flashes { position: fixed; right: 20px; bottom: 20px; z-index: 1000; display: flex; flex-direction: column-reverse; gap: 8px; width: min(380px, calc(100vw - 40px)); pointer-events: none; }
+  .toast { pointer-events: auto; display: flex; gap: 10px; align-items: flex-start; padding: 10px 8px 10px 12px; border-radius: 8px; border: 1px solid var(--line); border-left: 3px solid var(--info); background: #1b1c1f; color: var(--text); box-shadow: 0 6px 20px rgba(0, 0, 0, .45); font-size: .92em; transition: opacity .25s, transform .25s; }
+  .toast.warn { border-left-color: var(--warn); } .toast.error { border-left-color: var(--error); }
+  .toast > .text { flex: 1 1 auto; overflow-wrap: anywhere; }
+  .toast > button { border: 0; background: none; color: var(--muted); padding: 0 6px; font-size: 1.1em; line-height: 1.2; cursor: pointer; }
+  .toast > button:hover { color: var(--text); }
+  .toast.leaving { opacity: 0; transform: translateX(16px); }
 
   #panel-settings { container-type: inline-size; }
   #panel-settings:has(#settings-tab-images[aria-selected="true"]) #local-host-disclaimer { display: none; }
@@ -881,13 +889,24 @@
       : "A world update countdown started in game is running (" + remaining + " s left). Wait for it or cancel it before saving.";
   }
 
-  function flash(kind, text) {
+  /** A toast: info fades after 5 s, a warning after 9 s, an error stays; `ms` overrides (0 = until closed). Hovering holds it. */
+  function flash(kind, text, ms) {
     var box = document.getElementById("flashes");
-    var node = el("div", { className: "banner " + kind, role: kind === "error" ? "alert" : "status" }, [
+    var life = ms !== undefined ? ms : kind === "error" ? 0 : kind === "warn" ? 9000 : 5000;
+    Array.prototype.forEach.call(box.children, function (old) { if (old.dataset.text === kind + text) old.remove(); });
+    var timer = null;
+    var close = function () { clearTimeout(timer); node.classList.add("leaving"); setTimeout(function () { node.remove(); }, 250); };
+    var arm = function () { clearTimeout(timer); if (life) timer = setTimeout(close, life); };
+    var node = el("div", { className: "toast " + kind, role: kind === "error" ? "alert" : "status" }, [
       el("div", { className: "text", text: text }),
-      el("button", { type: "button", text: "Dismiss", onclick: function () { node.remove(); } }),
+      el("button", { type: "button", text: "×", "aria-label": "Close", onclick: close }),
     ]);
+    node.dataset.text = kind + text;
+    node.addEventListener("mouseenter", function () { clearTimeout(timer); });
+    node.addEventListener("mouseleave", arm);
     box.insertBefore(node, box.firstChild);
+    while (box.children.length > 5) box.lastChild.remove();
+    arm();
     return node;
   }
 
@@ -938,7 +957,7 @@
   /** What an accepted Apply came to; stays up until dismissed or the next accepted Apply. */
   function showOutcome(kind, text) {
     clearOutcome();
-    state.outcomeNote = flash(kind, text);
+    state.outcomeNote = flash(kind, text, kind === "info" ? 8000 : 0);
   }
   function clearOutcome() {
     if (state.outcomeNote) state.outcomeNote.remove();

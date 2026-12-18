@@ -105,13 +105,19 @@ function setLoot(player, loot) {
 function logClaimed(player) {
   const loot = lootOf(player);
   let changed = false;
+  const tracked = [];
   for (const entry of loot) {
     if (entry.logged) continue;
     Shared.api().emitCustomEvent("collection-log:obtain", { player, itemId: entry.id, amount: entry.amount });
+    if (entry.amount > 0) tracked.push([entry.id, entry.amount]);
     entry.logged = true;
     changed = true;
   }
   if (changed) setLoot(player, loot);
+  if (tracked.length > 0) {
+    // Loc 44825 ("Sarcophagus") — each entry is marked logged once, so reopens emit nothing while a later unsealUnique still tracks
+    Shared.api().emitCustomEvent("loot-tracker:add-loc", { player, locId: 44825, category: 3, items: tracked });
+  }
 }
 
 function hasLoot(player) {

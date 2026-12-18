@@ -294,15 +294,21 @@ export class LoginRenderer implements LoginRendererHost {
     ): number {
         return getMobileWorldIndexAtPosition(this, state, x, y, width, height);
     }
+    get loginAppearancePending(): boolean {
+        return !!this.titleBackgroundRequest;
+    }
+
     async refreshClientBackground(): Promise<void> {
         this.titleBackgroundRequest?.abort();
-        this.showLoginFlames = true;
-        this.showClientLogo = true;
+        this.showLoginFlames = false;
+        this.showClientLogo = false;
+        let showFlames = true;
+        let showLogo = true;
         this.customTitleBackgroundImage?.close();
         this.customTitleBackgroundImage = undefined;
         const controller = new AbortController();
         this.titleBackgroundRequest = controller;
-        const timeout = setTimeout(() => controller.abort(), 3000);
+        const timeout = setTimeout(() => controller.abort(), 30_000);
         const aborted = new Promise<undefined>(resolve => {
             controller.signal.addEventListener("abort", () => resolve(undefined), { once: true });
         });
@@ -322,15 +328,23 @@ export class LoginRenderer implements LoginRendererHost {
                     }),
                     aborted,
                 ]);
-                if (!image) return;
+                if (!image || controller.signal.aborted) {
+                    image?.close();
+                    return;
+                }
                 this.customTitleBackgroundImage = image;
             }
-            this.showLoginFlames = appearance.showFlames !== false;
-            this.showClientLogo = appearance.showLogo !== false;
+            showFlames = appearance.showFlames !== false;
+            showLogo = appearance.showLogo !== false;
         } catch (error) {
             if (!controller.signal.aborted) console.debug("[LoginRenderer] World background unavailable", error);
         } finally {
             clearTimeout(timeout);
+            if (this.titleBackgroundRequest === controller) {
+                this.titleBackgroundRequest = undefined;
+                this.showLoginFlames = showFlames;
+                this.showClientLogo = showLogo;
+            }
         }
     }
 

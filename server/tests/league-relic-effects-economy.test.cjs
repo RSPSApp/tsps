@@ -577,7 +577,7 @@ test("Farmer's Fortune: a 20% chance to keep the seed, grown at once and free of
   }
 });
 
-test("Overgrown: 75% to keep the seed, crops never die; the vault opens the seed vault anywhere", (t) => {
+test("Overgrown: 75% to keep the seed, crops never die or catch disease; the vault opens the seed vault anywhere", (t) => {
   mockScenery(t);
   const patch = HERB_PATCH();
   const guam = Data.itemId("Guam seed");
@@ -589,11 +589,12 @@ test("Overgrown: 75% to keep the seed, crops never die; the vault opens the seed
   assert.deepEqual(who.relic.messages.slice(-2), ["You plant a guam seed in the herb patch.", "Botanical allows you to keep your guam seed."], "after the planting's own line");
   assert.equal(state.status, "growing", "no instant growth");
   assert.equal(state.undying, true);
+  assert.equal(state.diseaseFree, true, "never catches disease (OSRS Leagues Discord, 2024-12-12)");
 
   const farm = who.relic.getAttribute(Patches.FARM_ATTRIBUTE);
   Object.assign(state, { status: "diseased", stage: 2, nextAt: Date.now() - 1 });
   Model.advanceFarm(farm, Date.now() + 60 * 60 * 1000);
-  assert.equal(state.status, "diseased", "the disease waits for a cure; it does not kill");
+  assert.equal(state.status, "diseased", "a crop already diseased (an older save) waits for a cure; it does not kill");
 
   const seedVault = core.CacheDefinitions.getInterfaceId?.("seed_vault") ?? null;
   who.relic.setNeedsPlacement(false); // the farm's move to the patch has been placed
@@ -891,6 +892,21 @@ test("Overgrown: no matching seed and no relic leave a grown patch for manual ha
     assert.equal(harvestEvents.get(player)["farming:harvested"], 1, "observer sees the manual event");
   }
 });
+
+for (const [name, picks, noted] of [["alone", { 4: 3 }, false], ["with Nature's Accord through Reloaded", { 4: 3, 6: 2 }, true]]) {
+  test(`Soul Harvest: a picked herb is kept and its shards come as well, ${name}`, (t) => {
+    const Common = require("../plugins/modes/leaguerelics/Common.LeagueRelics");
+    mockScenery(t);
+    farmingRandom();
+    const { player, patch, herb } = onlineHerb(t, "soulharvest", picks, 0, HERB_PATCH(), "Ultracompost", "league", 6);
+    if (noted) player.setAttribute(Common.RELOADED_ATTRIBUTE, { tier: 4, slot: 1 });
+    matureHerb(player);
+    pick(player, patch);
+    const given = noted ? Common.noted(herb) : herb;
+    assert.equal(amount(player, given), noted ? 10 : 1, "the herb is in the inventory");
+    assert.ok(amount(player, core.ItemIdentifiers.SOUL_SHARD) > 0, "and so are the shards");
+  });
+}
 
 test("Overgrown: full bank defers without losing seed, herbs or XP", (t) => {
   mockScenery(t);

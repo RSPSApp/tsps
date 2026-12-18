@@ -205,6 +205,8 @@ function redeem({ player }) {
   const count = inventory.getAmount(ticketId());
   if (count <= 0) return void messageBox(player, message("noTickets"));
   const xp = redeemXp(count);
+  // The tickets stay when the experience can't land (::lockxp, a world mode, the cap).
+  if (!player.getSkillManager().canGainExperience(core().Skill.AGILITY, xp)) return void player.sendMessage("You cannot gain experience in that skill right now.");
   inventory.deleteNumber(ticketId(), count);
   inventory.refreshItems();
   player.getSkillManager().addExperiences(core().Skill.AGILITY, xp);

@@ -8,6 +8,7 @@ module.exports = function registerDesertTreasureII(api) {
     if (typeof inventory.getAddableAmount === "function") return inventory.getAddableAmount(new Item(itemId, 1)) >= 1;
     return (inventory.getFreeSlots?.() ?? 1) > 0;
   }
+  const CameraShake = require("../../interface/CameraShake.plugin");
   const { registerQuest, startTranscript, questStartMessage, openLongScroll } = require("../QuestRuntime");
   const PAGE = "Desert Treasure II - The Fallen Empire";
   const { findBestPickaxe } = require("../../skills/Mining.plugin");
@@ -2071,7 +2072,7 @@ module.exports = function registerDesertTreasureII(api) {
     boss.__dt2KasondeShockwaves = { waves, due: 4, x: b.x, y: b.y };
     // rsprox 1703 t17808: the slam shakes the camera (types 0-2, amplitude 5) for three ticks.
     const camera = player.getPacketSender();
-    for (const slot of [0, 1, 2]) camera.sendCameraShake?.(slot, 5, 0, 0);
+    for (const slot of [0, 1, 2]) CameraShake.send(camera, "combat", slot, 5, 0, 0);
     nextTicks(player, 3, () => camera.sendCameraReset?.());
     finalWightGraphic(player, 2315, finalWightTile(area, b.x, b.y)); // DT2_WIGHT_SLAM_IMPACT
   }
@@ -2616,6 +2617,39 @@ module.exports = function registerDesertTreasureII(api) {
     if (p.getAttribute(SCAR_BOAT_TRIED)) spawnScarPersten(p, area);
     if (!p.getAttribute(SCAR_DEMONS_DEFEATED)) spawnScarDemons(p, area);
     return area;
+  }
+
+  /** The player's own copy of the Scar camp, if they are in it. */
+  function scarCampOf(p) {
+    const area = p?.getAttribute(ATTR_SCAR_AREA);
+    return area instanceof ScarArea && !area.isDestroyed() && p.getPrivateArea?.() === area ? area : null;
+  }
+
+  /** "desert-treasure-ii:scar-camp" { player, base }: how far the player's copy of the camp lies from the real one. */
+  function answerScarCamp(request) {
+    const area = scarCampOf(request.player);
+    if (area) request.base = { x: area.getBaseX() - 2000, y: area.getBaseY() - 6400 };
+  }
+
+  /** "desert-treasure-ii:leave-scar-camp" { player, to }: out of the copy to a world tile (the essence mine). */
+  function leaveScarCamp({ player: p, to }) {
+    const area = scarCampOf(p);
+    if (!area) return;
+    area.leave(p, false);
+    area.postLeave(p, false);
+    area.destroy();
+    p.setAttribute(ATTR_SCAR_AREA, null);
+    const owned = spawned.get(p);
+    if (owned) for (const key of ["scarPersten", "scarEnemies"]) owned[key] = null;
+    p.moveTo(to);
+  }
+
+  /** "desert-treasure-ii:enter-scar-camp" { player, tile, handled }: back from the mine, while the chapter is open. */
+  function returnToScarCamp(request) {
+    const { player: p, tile } = request;
+    if (!inChapter(p, "leviathan") || !p.getAttribute(SCAR_PERSTEN_ROOM3_TALKED)) return;
+    request.handled = true;
+    p.moveTo(enterScar(p).tile(tile[0] - 2000, tile[1] - 6400, 0));
   }
 
   /** `boss: false` while the reveal plays over the lair; it lays the boss down as it ends. */
@@ -4807,7 +4841,7 @@ module.exports = function registerDesertTreasureII(api) {
       syncNativeProgress(p);
       rememberInstanceExit(p);
     }
-    if (!p || p.isPlayerBot?.() === true || !inChapter(p, "whisperer")) return;
+    if (!p || !inChapter(p, "whisperer")) return;
     ensureLassarPuddleUse();
     const state = p.getAttribute(LASSAR) ?? {};
     syncWhispererRemains(p, state);
@@ -7395,6 +7429,9 @@ module.exports = function registerDesertTreasureII(api) {
   api.onCustomEvent("npc-dialogue:action", handleSucellusAssassinLeaves);
   api.onCustomEvent("dt2:sucellus-progress", ({ player }) => player && syncNativeProgress(player));
   api.onCustomEvent("poh:entered", ambushInHouse);
+  api.onCustomEvent("desert-treasure-ii:scar-camp", answerScarCamp);
+  api.onCustomEvent("desert-treasure-ii:leave-scar-camp", leaveScarCamp);
+  api.onCustomEvent("desert-treasure-ii:enter-scar-camp", returnToScarCamp);
   api.onCustomEvent("desert-treasure-ii:boss-defeated", answerBossDefeated);
   api.onCustomEvent("interface:closed", closeGolemRecord);
   api.onNpcDialogueCondition(resolveGolemSearchCondition);

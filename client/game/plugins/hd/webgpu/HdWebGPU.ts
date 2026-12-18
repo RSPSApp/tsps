@@ -37,8 +37,13 @@ import { HD_SCENE_SHADERS } from "./hdSceneShaders";
 import type { HdInfernalCape, HdOptions, HdTextureResolution } from "../HdConfig";
 import { HdMist } from "../HdMist";
 import { HdSceneInputs } from "../HdSceneInputs";
+import { isOutdoorEnvironment } from "../../realweather/WeatherAtmosphere";
+import { weatherFogColor, weatherOwnsSurfaceFog } from "../../realweather/WeatherFogOptics";
+import { WeatherSceneLighting } from "../../realweather/WeatherSceneLighting";
+import { HD_FILMIC_EXPOSURE } from "./hd-tonemap";
 import { HdPostProcess, hdDepthOfFieldStrength } from "./hdPostProcess";
 import { HdSky, HD_SKY_FLOATS } from "../HdSky";
+import { writeWeatherSkyReflections } from "../HdWeatherSky";
 import { resolveHdSkyArea } from "../HdSkyAreas";
 import { HD_VOID_TEXTURE } from "../HdVoidMaterial";
 import { HdSceneAreaMask, HD_AREA_UNIFORM_FLOATS } from "../HdSceneArea";
@@ -236,6 +241,8 @@ class HdWebGPUExtension implements WebGPUSceneExtension {
     private readonly uniforms = new Float32Array(HD_UNIFORM_FLOATS);
     private readonly playerLight = this.uniforms.subarray(OFF_PLAYER_LIGHT, OFF_PLAYER_LIGHT + 8);
     private readonly mist = new HdMist();
+    private readonly weatherLighting = new WeatherSceneLighting();
+    private readonly weatherReflections = new Float32Array(HD_SKY_FLOATS);
     private readonly inputs = new HdSceneInputs();
     private readonly lights = new HdLights();
     private readonly uniformInts = new DataView(this.uniforms.buffer);
@@ -262,7 +269,7 @@ class HdWebGPUExtension implements WebGPUSceneExtension {
     private refreshWorldShadow = false;
     private lastShadow?: { time: number; x: number; z: number; plane: number;
         environment: unknown; distance: number; roof: number; cutawayRevision: number; mode: HdOptions["shadowMode"]; windMode: number;
-        windProfile?: HdWindProfile };
+        windProfile?: HdWindProfile; weatherLight?: WeatherSceneLighting["source"] };
     /** Binding 9 is a 1x1 placeholder while drawing the shadow map into its own texture. */
     readonly depthBindGroupEntries: GPUBindGroupEntry[];
     private readonly shadowPlaceholder: GPUTexture;
@@ -463,7 +470,7 @@ class HdWebGPUExtension implements WebGPUSceneExtension {
     }
 
     drawBackground(renderer: WebGPURenderer, pass: GPURenderPassEncoder, sampleCount: number): void {
-        if (this.destroyed || !this.sky.enabled) return;
+        if (this.destroyed || this.weatherLighting.source || !this.sky.enabled) return;
         this.skyPass ??= new HdSkyPass(this.device, this.sceneColorFormat);
         this.skyPass.draw(pass, renderer.osrsClient.camera, this.sky.uniforms, sampleCount);
     }
@@ -543,7 +550,10 @@ class HdWebGPUExtension implements WebGPUSceneExtension {
         const plane = environmentViewPlane(renderer);
         if (this.areaMask.update(renderer, options.hideUnrelatedAreas, x, z, plane)) this.lastShadow = undefined;
         this.uniforms.set(this.areaMask.uniforms, OFF_AREA);
-        const scriptedSkybox = renderer.shouldDrawScriptedSkybox?.() ?? false;
+        const now = performance.now();
+        const weatherOptions = renderer.osrsClient.isLoggedIn() ? renderer.osrsClient.clientPlugins.realWeather() : undefined;
+        const weather = this.weatherLighting.update(renderer, environment, weatherOptions, now);
+        const scriptedSkybox = !weather && (renderer.shouldDrawScriptedSkybox?.() ?? false);
         const fogInput = { renderDistance: fogEnd, ...fogSettings({ osrsClient: renderer.osrsClient,
             autoFogDepth: true, autoFogDepthFactor: HD_AUTO_FOG_DEPTH_FACTOR, fogDepth: 0 }, environment.fogDepth, scriptedSkybox), hd: true };
         const fog = resolveFogRange(fogInput);
@@ -551,17 +561,18 @@ class HdWebGPUExtension implements WebGPUSceneExtension {
         const area = resolveHdSkyArea(renderer, x, z, plane, options);
         this.uniforms[OFF_LIGHT_DIRECTION + 3] = resolveHdSceneCausticsLayer(environment,
             options.underwaterCaustics, this.materials.sceneCausticsLayer);
-        this.sky.update(options, environment, {
+        if (weather) writeWeatherSkyReflections(this.weatherReflections, weather,
+            this.sky.updateLegacyLightning(options, Date.now(), area));
+        else this.sky.update(options, environment, {
             now: Date.now(), perspective: camera.projectionType === ProjectionType.PERSPECTIVE,
             scriptedSkybox, fogEnabled: fog.fogEnd > 0, fogHeight: fogInput.fogHeight, fogColor,
             area, position: [x, z], season,
         });
-        const direction = this.sky.lightDirection;
+        const direction = weather ? this.weatherLighting.lightDirection : this.sky.lightDirection;
         writeHdPlayerLight(renderer, options, plane, options.playerLight && renderer.osrsClient.isLoggedIn(), this.playerLight);
-        const now = performance.now();
         this.surfaceEnvironment.update(environment, { now, x, z, useLighting: !options.disableEnvironmentalLighting ||
             area.forceLighting === true, instantTransition: area.instantTransition,
-            fixedSun: options.daylightCycle === "off" ? undefined : this.sky.fixedSun });
+            fixedSun: weather ? false : options.daylightCycle === "off" ? undefined : this.sky.fixedSun });
         this.uniforms.set(this.surfaceEnvironment.surface, OFF_SURFACE_ENVIRONMENT);
         const revision = this.inputs.update(renderer, plane, environment, options);
         const roofShadows = options.roofShadows && environment.allowRoofShadows !== false;
@@ -577,12 +588,14 @@ class HdWebGPUExtension implements WebGPUSceneExtension {
             Math.abs(x - previous.x) >= 2 || Math.abs(z - previous.z) >= 2 ||
             plane !== previous.plane || environment !== previous.environment ||
             shadowDistance !== previous.distance || roof !== previous.roof || options.shadowMode !== previous.mode ||
-            cutawayRevision !== previous.cutawayRevision || windMode !== previous.windMode || windProfile !== previous.windProfile);
+            cutawayRevision !== previous.cutawayRevision || windMode !== previous.windMode || windProfile !== previous.windProfile ||
+            this.weatherLighting.source !== previous.weatherLight);
         if (!maps || refreshShadow) this.wind.update(renderer, options, now, windProfile, area.instantTransition, plane);
         this.uniforms.set(this.wind.params, OFF_WIND);
         this.uniforms.set(this.wind.actors, OFF_WIND + 4);
 
-        const surfaceFog = options.surfaceFog && fogInput.sceneryFog?.mode !== "off";
+        const weatherMist = isOutdoorEnvironment(environment.name, z, area) && weatherOwnsSurfaceFog(weatherOptions);
+        const surfaceFog = options.surfaceFog && fogInput.sceneryFog?.mode !== "off" && !weatherMist;
         const [groundFogStart, groundFogEnd, authoredGroundFogOpacity] = this.surfaceEnvironment.groundFog;
         const groundFogOpacity = surfaceFog ? authoredGroundFogOpacity : 0;
         this.uniforms.set(this.mist.uniform(x, z, this.inputs.groundAt, now, groundFogOpacity, revision), OFF_MIST);
@@ -598,23 +611,25 @@ class HdWebGPUExtension implements WebGPUSceneExtension {
             }
             this.shadowFrustum.setPlanes(this.shadowMatrix);
             this.lastShadow = { time: now, x, z, plane, environment, distance: shadowDistance, roof, cutawayRevision, mode: options.shadowMode,
-                windMode, windProfile };
+                windMode, windProfile, weatherLight: this.weatherLighting.source };
         }
 
         this.uniforms.set(this.inverseView, OFF_INVERSE_VIEW);
         this.uniforms.set(this.shadowMatrix, OFF_SHADOW_MATRIX);
         this.uniforms.set(direction, OFF_LIGHT_DIRECTION);
-        this.uniforms.set(this.sky.ambient, OFF_AMBIENT);
+        this.uniforms.set(weather ? this.weatherLighting.ambient : this.sky.ambient, OFF_AMBIENT);
         this.uniforms[OFF_AMBIENT + 3] = season === "WINTER" ? 1 : 0;
-        this.uniforms.set(this.sky.directional, OFF_DIRECTIONAL);
+        this.uniforms.set(weather ? this.weatherLighting.directional : this.sky.directional, OFF_DIRECTIONAL);
         this.uniforms[OFF_DIRECTIONAL + 3] = hdModelShadingSettings(options);
-        this.uniforms.set(this.sky.uniforms, OFF_SKY);
+        this.uniforms.set(weather ? this.weatherReflections : this.sky.uniforms, OFF_SKY);
         // The extended pipeline is linear HDR, so the display-referred fog colour is linearised
         // here; hdSceneShaders' fog blend re-encodes nothing.
-        this.uniforms[OFF_FOG_COLOR] = Math.pow(Math.max(fogColor[0], 0), 2.2);
-        this.uniforms[OFF_FOG_COLOR + 1] = Math.pow(Math.max(fogColor[1], 0), 2.2);
-        this.uniforms[OFF_FOG_COLOR + 2] = Math.pow(Math.max(fogColor[2], 0), 2.2);
-        this.uniforms[OFF_FOG_COLOR + 3] = 1;
+        if (weather && weatherOptions) {
+            this.uniforms.set(weatherFogColor(weather, weatherOptions, true, options.hdr ? HD_FILMIC_EXPOSURE : 0), OFF_FOG_COLOR);
+        } else {
+            for (let i = 0; i < 3; i++) this.uniforms[OFF_FOG_COLOR + i] = Math.pow(Math.max(fogColor[i], 0), 2.2);
+        }
+        this.uniforms[OFF_FOG_COLOR + 3] = Number(!!weather);
         // Same haze as the WebGL path (HdPlugin): one range for both backends.
         this.uniforms[OFF_FOG] = fog.fogDepth;
         this.uniforms[OFF_FOG + 1] = fog.fogEnd;

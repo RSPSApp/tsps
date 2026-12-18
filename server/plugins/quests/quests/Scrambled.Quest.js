@@ -16,13 +16,14 @@
  *   16995              workbench nails taken
  *
  * The egg jigsaw is interface 922, opened with varp 4756 = dbrow 5397. The cache's own scripts
- * build the 26 pieces, handle drag/rotate and send IF_TRIGGEROPLOCAL when a piece is placed.
- * This plugin records each solved piece in varp 4749 and sends script 7970 to lock it.
+ * build the 26 pieces, handle drag/rotate and send IF_TRIGGEROPLOCAL each time a piece is dropped or
+ * rotated. This plugin locks a piece (script 7970, varp 4749) once it is upright on its spot.
  */
 const Saws = require("../../items/Saws");
 const Hammers = require("../../items/Hammers");
 const createEggNames = require("./Names.Scrambled");
 const createScrambledScenes = require("./Scenes.Scrambled");
+const { triggerInts } = require("../../interface/widgetGroup");
 
 module.exports = function registerScrambledQuest(api) {
   const {
@@ -299,7 +300,14 @@ module.exports = function registerScrambledQuest(api) {
   const JIGSAW_LOCK_SCRIPT = 7970;
   const JIGSAW_PIECE_COUNT = 26;
   const JIGSAW_SCRIPT_TRIGGER = 1 << 23;
-  // Target positions from Quest Helper's EggSolver, in piece order.
+  /**
+   * A drop (script 7967) and a click on Rotate (7969) both send [piece, x, y, angle]. Live locks a
+   * piece only upright (angle 0) and within 10 px of its spot on each axis: captures 3072 and 1106
+   * locked all 52 pieces at angle 0 and at most (9, 4) and (-5, -10) off, and left drops at
+   * (2, -11), (0, 11), (13, 9) and (-15, -4), and every piece on another angle.
+   */
+  const JIGSAW_SNAP_DISTANCE = 10;
+  // Target positions from Quest Helper's EggSolver, in piece order (the tiles captures 3072 and 1106 lock to).
   const JIGSAW_POSITIONS = [
     [194, 121], [217, 27], [260, 22], [250, 41], [175, 58], [198, 60],
     [288, 71], [231, 71], [231, 99], [257, 113], [273, 115], [306, 119],
@@ -1005,7 +1013,11 @@ module.exports = function registerScrambledQuest(api) {
     return true;
   }
 
-  function takeNails(player, amount) {
+  /**
+   * The cart's nails, cheapest kind first. Not `takeNails`: a second function of that name replaced the
+   * workbench's one, so "Take the nails." took nothing (#8253).
+   */
+  function spendNails(player, amount) {
     for (let left = amount; left > 0; left--) {
       const id = NAIL_ITEM_IDS.find((nail) => held(player, nail));
       if (id === undefined) return;
@@ -1028,7 +1040,7 @@ module.exports = function registerScrambledQuest(api) {
     // The planks and nails go and the repair is saved now, so a logout or death mid-hammer can neither keep
     // them nor lose the repair; the cart itself mends, and the nails are counted off, as the hammering goes.
     take(player, PLANK_ITEM_ID, CART_PLANKS);
-    takeNails(player, CART_NAILS);
+    spendNails(player, CART_NAILS);
     recordMan(player, MAN_KAUAYOTL, TASKED);
     later(player, 1, () => hit(0));
     for (let tick = 1; tick <= CART_NAILS; tick++) {
@@ -1260,6 +1272,16 @@ module.exports = function registerScrambledQuest(api) {
     sender.sendInterfaceScript(JIGSAW_LOCK_SCRIPT, [JIGSAW_DBROW, piece, x, y]);
   }
 
+  /** `args` is the trigger's [piece, x, y, angle]: upright and close enough to its spot to snap. */
+  function jigsawPieceInPlace(piece, args) {
+    if (args.length < 4) return false;
+    const [, x, y, angle] = args;
+    const [targetX, targetY] = JIGSAW_POSITIONS[piece];
+    return (angle & 2047) === 0
+      && Math.abs(x - targetX) <= JIGSAW_SNAP_DISTANCE
+      && Math.abs(y - targetY) <= JIGSAW_SNAP_DISTANCE;
+  }
+
   function handleJigsawTrigger(event) {
     const { player } = event;
     if (!event.scriptTrigger || event.groupId !== JIGSAW_GROUP || event.childId !== JIGSAW_PIECES_CHILD) return;
@@ -1269,6 +1291,7 @@ module.exports = function registerScrambledQuest(api) {
     event.handled = true;
     const mask = jigsawMask(player);
     if ((mask & (1 << piece)) !== 0) return;
+    if (!jigsawPieceInPlace(piece, triggerInts(event.argsData))) return;
     const next = mask | (1 << piece);
     player.setAttribute(JIGSAW_ATTRIBUTE, next);
     const sender = player.getPacketSender();
@@ -1357,7 +1380,7 @@ module.exports = function registerScrambledQuest(api) {
   }
 
   function handleZoneEnter({ player }) {
-    if (!player || player.isPlayerBot?.() === true) return;
+    if (!player) return;
     recoverPetEgg(player);
     ensureTools(player);
   }

@@ -219,6 +219,7 @@ import type { MinimapIcon } from "../render/loader/SdMapData";
 import { type NpcInstance, npcOwnerMapId } from "../render/npc/NpcRenderTemplate";
 import { MenuTargetType, type OsrsMenuEntry } from "../rs/MenuEntry";
 import { SoundEffectLoader } from "../rs/audio/SoundEffectLoader";
+import { audioDecoder } from "./audio/AudioDecoder";
 import { CacheSystem } from "../rs/cache/CacheSystem";
 import { ConfigType } from "../rs/cache/ConfigType";
 import { IndexType } from "../rs/cache/IndexType";
@@ -248,6 +249,7 @@ import { addExaminePriceLine, EXAMINE_PRICE_ALCH_VARBIT, EXAMINE_PRICE_GE_VARBIT
 import { alchemyValues, guidePrice, itemPricesPending } from "../network/serverConnection/domain/itemPrices";
 import { FriendLoginUpdates, friendLoginNoticesShown } from "./chat/FriendLoginUpdates";
 import { Cs2Vm, ScriptArgMagic, type ScriptEvent, createScriptEvent } from "../rs/cs2/Cs2Vm";
+import { minMenuSnapshot } from "../rs/cs2/minimenu";
 import { orderSocialSnapshot } from "../rs/cs2/SocialSort";
 import { setSpawnSearch } from "../rs/cs2/spawnSearch";
 import { Opcodes as Cs2Opcodes } from "../rs/cs2/Opcodes";
@@ -1090,7 +1092,7 @@ export class OsrsClient {
             const index = this.playerEcs.getIndexForServerId(this.controlledPlayerServerId);
             const aboard = index !== undefined && (this.playerEcs.getWorldViewId?.(index) ?? -1) === target.worldEntityIndex;
             const level = aboard ? this.playerEcs.getLevel(index!) | 0 : 0;
-            return { x: entity.position.x | 0, y: entity.position.z | 0, level };
+            return { x: entity.position.x, y: entity.position.z, level };
         }
         const x = target.x * 128 + 64;
         const y = target.y * 128 + 64;
@@ -1529,16 +1531,8 @@ export class OsrsClient {
         } catch {}
         try {
             setClientCycleProvider(() => {
-                const cycle = this.playerEcs.getClientCycle();
-                if (!this.clientTickLoopRunning || this.clientTickLastNowMs <= 0) return cycle;
-                const perf = (globalThis as any)?.performance;
-                const now =
-                    perf && typeof perf.now === "function"
-                        ? (perf.now.call(perf) as number)
-                        : Date.now();
-                const pendingMs =
-                    this.clientTickAccumulatedMs + Math.max(0, now - this.clientTickLastNowMs);
-                return cycle + Math.min(0.999, pendingMs / OsrsClient.CLIENT_TICK_MS);
+                // Never ahead of the cycles that have run.
+                return Math.min(this.playerEcs.getClientCycle() + 0.999, this.getFrameCycle());
             });
         } catch {}
         try {
@@ -1958,6 +1952,34 @@ export class OsrsClient {
         });
     }
 
+    private closeServerSubInterface(standardTargetUid: number): void {
+        if (standardTargetUid === CHATBOX_MODAL_UID) this.forgetChatboxQuestion();
+        this.cancelPendingInterfaceOpen(standardTargetUid);
+        this.serverSubInterfaces.delete(standardTargetUid);
+        const targetUid = this.mapGameframeTargetUid(standardTargetUid);
+        if (targetUid >= 0) {
+            console.log(
+                `[OsrsClient] Server closing sub-interface at widget ${targetUid} (ESC or close button)`,
+            );
+
+            const closingParent = this.widgetManager?.getSubInterface(targetUid);
+            const closingGroupId = closingParent?.group ?? -1;
+
+            console.log(`[OsrsClient] Closing group ID: ${closingGroupId}`);
+
+            if (this.widgetManager) {
+                this.widgetManager.closeSubInterface(targetUid);
+                this.cs2Vm.clearHandlerCaches();
+                if (this.widgetManager.meslayerContinueWidget) {
+                    this.widgetManager.invalidateWidgetRender(
+                        this.widgetManager.meslayerContinueWidget,
+                    );
+                    this.widgetManager.meslayerContinueWidget = null;
+                }
+            }
+        }
+    }
+
     private initWidgetTransmitProcessor(): void {
         this.widgetTransmitProcessor = new WidgetTransmitProcessor({
             getWidgetManager: () => this.widgetManager,
@@ -1967,6 +1989,7 @@ export class OsrsClient {
                 this.queueScriptEvent(event, (priority ?? 0) as 0 | 1 | 2),
             executeScriptListener: (widget, listener) =>
                 this.executeScriptListener(widget, listener),
+            isSceneHeld: () => this.renderer?.sceneFrameHold?.isHolding === true,
         });
     }
 
@@ -3132,6 +3155,10 @@ export class OsrsClient {
                     // notification is actually displayed (onNotificationDisplay).
                 }
             } else if (payload?.action === "open_sub") {
+                this.widgetTransmitProcessor.onServerOpen(
+                    this.mapGameframeTargetUid(Number(payload.targetUid) | 0),
+                    payload.groupId | 0,
+                );
                 console.log(
                     `[OsrsClient] Server opening sub-interface: group ${
                         payload.groupId
@@ -3203,32 +3230,9 @@ export class OsrsClient {
             } else if (payload?.action === "trigger_ondialogabort") {
                 this.widgetManager?.triggerOnDialogAbort();
             } else if (payload?.action === "close_sub") {
-                const standardTargetUid = Number(payload.targetUid) | 0;
-                if (standardTargetUid === CHATBOX_MODAL_UID) this.forgetChatboxQuestion();
-                this.cancelPendingInterfaceOpen(standardTargetUid);
-                this.serverSubInterfaces.delete(standardTargetUid);
-                const targetUid = this.mapGameframeTargetUid(standardTargetUid);
-                if (targetUid >= 0) {
-                    console.log(
-                        `[OsrsClient] Server closing sub-interface at widget ${targetUid} (ESC or close button)`,
-                    );
-
-                    const closingParent = this.widgetManager?.getSubInterface(targetUid);
-                    const closingGroupId = closingParent?.group ?? -1;
-
-                    console.log(`[OsrsClient] Closing group ID: ${closingGroupId}`);
-
-                    if (this.widgetManager) {
-                        this.widgetManager.closeSubInterface(targetUid);
-                        this.cs2Vm.clearHandlerCaches();
-                        if (this.widgetManager.meslayerContinueWidget) {
-                            this.widgetManager.invalidateWidgetRender(
-                                this.widgetManager.meslayerContinueWidget,
-                            );
-                            this.widgetManager.meslayerContinueWidget = null;
-                        }
-                    }
-                }
+                const closingUid = this.mapGameframeTargetUid(Number(payload.targetUid) | 0);
+                const close = () => this.closeServerSubInterface(Number(payload.targetUid) | 0);
+                if (!this.widgetTransmitProcessor.holdServerClose(closingUid, close)) close();
             } else if (payload?.action === "set_text") {
                 const uid = Number(payload.uid) | 0;
                 const text = typeof payload.text === "string" ? payload.text : String(payload.text);
@@ -5051,6 +5055,15 @@ export class OsrsClient {
         const input = this.inputManager;
         if (!this.widgetTransmitProcessor || !input) return;
         this.widgetTransmitProcessor.runMouseFollowingTimers(input.mouseX, input.mouseY);
+    }
+
+    /** Per frame, after the world pick: rebuilds the cursor mouseover box when the pick changed what it names. */
+    refreshMouseoverAfterPick(): void {
+        if (!this.widgetTransmitProcessor || !this.isLoggedIn() || this.renderer?.uiHidden) return;
+        const entry = this.menuOpen ? undefined : minMenuSnapshot(this);
+        this.widgetTransmitProcessor.runMouseFollowingTimersForEntry(
+            entry && `${entry.option}|${entry.target}|${entry.numOps}`,
+        );
     }
 
     private applyMasterVolume(): void {
@@ -7148,6 +7161,25 @@ export class OsrsClient {
         } catch {}
     }
 
+    /**
+     * The client cycle by the clock, with its fraction. Unlike getClientCycleFloat it keeps
+     * going while cycles that are due wait for their timer, so what moves by it alone (a boat
+     * and the camera following it) doesn't pause.
+     */
+    getFrameCycle(): number {
+        const cycle = this.playerEcs.getClientCycle();
+        if (!this.clientTickLoopRunning || this.clientTickLastNowMs <= 0) return cycle;
+        const perf = (globalThis as any)?.performance;
+        const now =
+            perf && typeof perf.now === "function" ? (perf.now.call(perf) as number) : Date.now();
+        // The tick loop drops any backlog beyond this, so the clock does too.
+        const pendingMs = Math.min(
+            OsrsClient.MAX_CLIENT_TICK_BACKLOG_MS,
+            this.clientTickAccumulatedMs + Math.max(0, now - this.clientTickLastNowMs),
+        );
+        return cycle + pendingMs / OsrsClient.CLIENT_TICK_MS;
+    }
+
     private runClientTicks(ticks: number): void {
         if (!(ticks > 0)) return;
         for (let t = 0; t < (ticks | 0); t++) {
@@ -7509,7 +7541,7 @@ export class OsrsClient {
 
             // Phase 6: Loading sounds (audio systems)
             await showPhase(55, "Loading sounds...");
-            this.soundEffectLoader = new SoundEffectLoader(cache.info, this.cacheSystem);
+            this.soundEffectLoader = new SoundEffectLoader(cache.info, this.cacheSystem, audioDecoder);
             this.soundEffectSystem = this.soundEffectLoader.available()
                 ? new SoundEffectSystem(this.soundEffectLoader)
                 : undefined;

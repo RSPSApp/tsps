@@ -1,12 +1,12 @@
 ---
 quest: Misthalin Mystery
 key: misthalin_mystery
-status: passed
-tested: 2026-10-29
+status: passed-with-issues
+tested: 2026-12-14
 tester: agent
-model: grok-4.7
-commit: b6edd9b4ac46
-cache: osrs-241_2026-10-20
+model: claude-opus-5-5
+commit: ace0e9735d
+cache: osrs-243
 start: fresh
 travel: walk_to
 ---
@@ -19,6 +19,12 @@ A fresh account ran the quest from Abigale in Lumbridge Swamp through the manor 
 
 Newest first. One line each, linked to its issue or PR when there is one.
 
+- **fixed** A click on a side tab, an orb or a prayer during a cutscene line closed the dialogue and left the scene waiting until a relog. Only the open chatbox answers a dialogue now.
+- **fixed** The fireplace's gem panel closed on the tick it opened, so the puzzle could not be used. The 2026-12-14 run found it; the panel now stays open and only the message box closes (rsprox 1001334, 5091).
+- **fixed** Starting the quest sent no "You've started a new quest" message (live 4140).
+- **open** The level-up message after the reward shows while the quest scroll is open; live shows it after the scroll closes (5628-5631). This is the shared reward runtime, not this quest.
+- **open** One run saw the fuse explosion fire only later, on the way to the rowboat. It did not reproduce in two attempts after a relog and with an early exit.
+
 - **fixed** Coloured doors (30116 ruby, 30117 emerald, 30119 sapphire) said "You use the [ruby/emerald/sapphire] key to unlock the door." The message now names the key that was consumed.
 - **fixed** Talk-to on Hewey or Abigale after the reveal (stage 120) replayed the unmasking. That variant is no longer selected, and the click is consumed so the quest-start default does not play either. This is the defeated-villain half of [#1257](https://github.com/RSPSApp/tsps/issues/1257).
 - **open** [#1257](https://github.com/RSPSApp/tsps/issues/1257) also reported scene and table-prop problems. This run did not see them: the knife table, notes, painting and fireplace all worked.
@@ -26,6 +32,14 @@ Newest first. One line each, linked to its issue or PR when there is one.
 ## Runs
 
 Newest first. A rerun adds an entry; it never rewrites an older one.
+
+### 2026-12-14 · agent · claude-opus-5-5
+
+- **Start:** fresh account, placed at 3235,3153 with `::tele` (the only teleport). Stage 0, quest points 0, empty inventory and equipment.
+- **Route:** stage 0 to 135 by normal play. There was a relog at stage 30 and at stage 65 and a mid-quest rowboat round trip. Lacey was answered "Count Check", and the piano and gem panel were tried in the wrong order first. Inventory and ground clicks were made during every cutscene line, and the dialogue stayed each time.
+- **Workaround:** the gem panel (stage 100) closed as it opened, so its switches were sent as packets. That bug is fixed since, and the fix was rechecked in game: the panel stays open with only the box closed.
+- **Result:** 1 QP, 600 Crafting XP and the three uncut gems, given once. A relog and the saved player file kept stage 135, the candles mask and the gems. Mandy's repeat talk gave no second reward.
+- **Not checked:** Lacey's other three answers in game (they are covered by tests), a full inventory at the reward in game, Quest Helper (not enabled on this world), and logging out during a cutscene in game (covered by tests).
 
 ### 2026-10-29 · agent · grok-4.7
 

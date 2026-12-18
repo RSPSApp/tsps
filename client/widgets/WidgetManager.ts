@@ -244,7 +244,7 @@ export const SCRIPT_LAYOUT = "script-layout";
 /** What a script's position, size and hide ops change on a widget. */
 function layoutInputs(w: WidgetNode): string {
     // Absolute-position ops also write x/y; a raw round-trip must not erase a layout adjustment.
-    return `${w.rawX},${w.rawY},${w.rawWidth},${w.rawHeight},${w.xPositionMode},${w.yPositionMode},${w.widthMode},${w.heightMode},${w.isHidden},${w.x},${w.y}`;
+    return `${w.rawX},${w.rawY},${w.rawWidth},${w.rawHeight},${w.xPositionMode},${w.yPositionMode},${w.widthMode},${w.heightMode},${w.isHidden},${w.x},${w.y},${w.scrollX},${w.scrollY}`;
 }
 
 /**
@@ -1039,13 +1039,14 @@ export class WidgetManager {
     }
 
     /**
-     * PERF: Direct invalidation without batch check (used internally and after batch ends)
+     * PERF: Direct invalidation without batch check (used internally and after batch ends).
+     * With `unseen` nothing is redrawn: the widgets are listed there to lay out again instead.
      */
-    private invalidateWidgetDirect(w: WidgetNode, source?: string): void {
+    private invalidateWidgetDirect(w: WidgetNode, source?: string, unseen?: WidgetNode[]): void {
         if (!w) return;
         // If already dirty, still ensure the owning root region is marked for redraw.
         if (w.isLayoutValid === false) {
-            this.invalidateWidgetRender(w, source ?? "layout-already-dirty");
+            if (!unseen) this.invalidateWidgetRender(w, source ?? "layout-already-dirty");
             return;
         }
 
@@ -1055,14 +1056,15 @@ export class WidgetManager {
         this.dirtyLayoutWidgets.add(w);
 
         // Also mark render as dirty (layout change means we need to redraw)
-        this.invalidateWidgetRender(w, source ?? "layout-cascade");
+        if (unseen) unseen.push(w);
+        else this.invalidateWidgetRender(w, source ?? "layout-cascade");
 
         // Cascade down: If I change size, my children (who rely on my size) are now invalid
         // This includes BOTH dynamic children (from CC_CREATE) and static children (from cache)
         const dynamicChildren = this.getDynamicChildrenByParent(w);
         for (let i = 0; i < dynamicChildren.length; i++) {
             const child = dynamicChildren[i];
-            if (child) this.invalidateWidgetDirect(child, "layout-child");
+            if (child) this.invalidateWidgetDirect(child, "layout-child", unseen);
         }
 
         // PARITY FIX: Also invalidate static children (from cache with parentUid pointing here)
@@ -1073,7 +1075,7 @@ export class WidgetManager {
             const staticChildren = this.staticChildrenByParent.get(w.uid);
             if (staticChildren) {
                 for (const child of staticChildren) {
-                    if (child) this.invalidateWidgetDirect(child, "layout-static-child");
+                    if (child) this.invalidateWidgetDirect(child, "layout-static-child", unseen);
                 }
             }
 
@@ -1084,7 +1086,7 @@ export class WidgetManager {
             if (mounted) {
                 const mountedRoots = this.getAllGroupRoots(mounted.group | 0);
                 for (const root of mountedRoots) {
-                    if (root) this.invalidateWidgetDirect(root, "layout-mounted-root");
+                    if (root) this.invalidateWidgetDirect(root, "layout-mounted-root", unseen);
                 }
             }
         }
@@ -1115,11 +1117,17 @@ export class WidgetManager {
             const pending = Array.from(this.pendingInvalidations);
             this.pendingInvalidations.clear();
 
+            const unseen: WidgetNode[] = [];
             for (const w of pending) {
                 const before = this.batchLayoutBefore.get(w);
-                if (!this.batchLayoutRead && !this.batchForced.has(w) && before === layoutInputs(w)) continue;
-                this.invalidateWidgetDirect(w, "batch");
+                const same = !this.batchForced.has(w) && before === layoutInputs(w);
+                if (same && !this.batchLayoutRead) continue;
+                // A script that moved a widget, read a layout and put it back (4730, which places
+                // the mobile HUD's panels every few ticks) leaves stale layouts but nothing to draw.
+                this.invalidateWidgetDirect(w, "batch", same ? unseen : undefined);
             }
+            // With no redraw to come, nothing else would: input reads these positions too.
+            for (const w of unseen) this.ensureLayout(w);
         }
         if (this.batchDepth === 0) {
             this.batchLayoutBefore.clear();

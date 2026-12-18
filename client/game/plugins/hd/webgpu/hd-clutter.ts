@@ -53,6 +53,13 @@ type ClutterMap = WebGPUMapSquare & {
     getGroundColor?(level: number, tileX: number, tileY: number): number;
 };
 
+/**
+ * One tile's blades as last built: the vertices, and per blade the facing (cos, sin), base half
+ * width and height, so a later build at another width scale only rewrites the root offsets.
+ */
+type TileBlades = { count: number; widthScale: number; data: Float32Array; shape: Float64Array; seen: number };
+const FLOATS_PER_BLADE = VERTICES_PER_BLADE * FLOATS_PER_VERTEX;
+
 type GrassTile = { map: ClutterMap; level: number; localX: number; localY: number; distance: number };
 type ClutterResidency = {
     seen: number;
@@ -151,7 +158,14 @@ export class HdClutterLayer {
     private plane = -1;
     private areaRevision = -1;
     private dirty = true;
-    private readonly invalidate = () => { this.dirty = true; };
+    /** Built blades per resident square and tile, reused while the square's ground is unchanged. */
+    private readonly tileCache = new Map<ClutterMap, Map<number, TileBlades>>();
+    private buildGeneration = 0;
+    private readonly invalidate = () => {
+        this.dirty = true;
+        // The event does not say which square changed in place (heights, locs): rebuild all.
+        this.tileCache.clear();
+    };
     private disposed = false;
 
     constructor(device: GPUDevice) {
@@ -220,6 +234,7 @@ export class HdClutterLayer {
                 this.residency.set(map, { seen: generation, plane, materials: map.tileGroundMaterials,
                     colors: map.tileGroundColors, heights: map.heightMapData, baseX, baseY, span });
                 if (!previous) map.locDataChangedListeners.add(this.invalidate);
+                this.tileCache.delete(map);
                 this.dirty = true;
             } else previous.seen = generation;
         }
@@ -227,6 +242,7 @@ export class HdClutterLayer {
             if (entry.seen === generation) continue;
             map.locDataChangedListeners.delete(this.invalidate);
             this.residency.delete(map);
+            this.tileCache.delete(map);
             this.dirty = true;
         }
         const areaRevision = areaMask?.revision ?? -1;
@@ -270,6 +286,7 @@ export class HdClutterLayer {
         this.disposed = true;
         for (const map of this.residency.keys()) map.locDataChangedListeners.delete(this.invalidate);
         this.residency.clear();
+        this.tileCache.clear();
         this.vertexBuffer?.destroy();
         this.vertexBuffer = undefined;
         this.lightBuffer?.destroy();
@@ -307,30 +324,96 @@ export class HdClutterLayer {
         const maxFloats = MAX_BLADES * VERTICES_PER_BLADE * FLOATS_PER_VERTEX;
         if (this.vertices.length < maxFloats) this.vertices = new Float32Array(maxFloats);
         this.floats = 0;
+        const buildGeneration = ++this.buildGeneration;
         let blades = 0;
         for (const tile of tiles) {
             const count = Math.min(grassBladesForTile(tile.distance), MAX_BLADES - blades);
             if (count <= 0) break;
-            this.pushTile(tile, count);
+            this.pushTile(tile, count, buildGeneration);
             blades += count;
+        }
+        // Tiles that left the band are dropped, so the cache stays about the mesh's size.
+        for (const cache of this.tileCache.values()) {
+            for (const [key, entry] of cache) if (entry.seen !== buildGeneration) cache.delete(key);
         }
         this.vertexCount = this.floats / FLOATS_PER_VERTEX;
         this.upload();
     }
 
-    /** Writes `count` blades for a grass tile, in clumps, coloured from the tile. */
-    private pushTile({ map, level, localX, localY, distance }: GrassTile, count: number): void {
+    /**
+     * Writes `count` blades for a grass tile. Blades are deterministic per tile, so a tile built
+     * before (with at least `count` blades) is copied; only its width scale may need refitting.
+     */
+    private pushTile(tile: GrassTile, count: number, buildGeneration: number): void {
+        const { map, level, localX, localY, distance } = tile;
+        // Thin blades shimmer once they are a pixel wide; the sparse far field gets wider ones.
+        const widthScale = 1 + Math.max(0, distance - DENSE_DISTANCE) / 20;
+        let cache = this.tileCache.get(map);
+        if (!cache) this.tileCache.set(map, (cache = new Map()));
+        const key = ((level & 3) << 26) | ((localY & 0x1fff) << 13) | (localX & 0x1fff);
+        const cached = cache.get(key);
+        const start = this.floats;
+        if (cached && cached.count >= count) {
+            cached.seen = buildGeneration;
+            this.vertices.set(cached.data.subarray(0, count * FLOATS_PER_BLADE), start);
+            this.floats = start + count * FLOATS_PER_BLADE;
+            if (cached.widthScale !== widthScale) this.refitWidths(start, cached.shape, count, widthScale);
+            return;
+        }
+        // Closer tiles keep more blades: copy those built, then build only the rest.
+        const have = cached ? cached.count : 0;
+        const shape = new Float64Array(count * 4);
+        if (cached) {
+            this.vertices.set(cached.data, start);
+            this.floats = start + have * FLOATS_PER_BLADE;
+            if (cached.widthScale !== widthScale) this.refitWidths(start, cached.shape, have, widthScale);
+            shape.set(cached.shape);
+        }
+        this.writeTileBlades(tile, have, count, widthScale, shape);
+        cache.set(key, {
+            count,
+            widthScale,
+            data: this.vertices.slice(start, this.floats),
+            shape,
+            seen: buildGeneration,
+        });
+    }
+
+    /** Rewrites the two root offsets of each copied blade for another width scale. */
+    private refitWidths(start: number, shape: Float64Array, count: number, widthScale: number): void {
+        const data = this.vertices;
+        for (let b = 0; b < count; b++) {
+            const cos = shape[b * 4], sin = shape[b * 4 + 1], baseHalf = shape[b * 4 + 2], height = shape[b * 4 + 3];
+            const halfWidth = Math.min(baseHalf * widthScale, height * 0.1);
+            const sideX = cos * halfWidth, sideZ = sin * halfWidth;
+            const v = start + b * FLOATS_PER_BLADE;
+            data[v + 3] = -sideX;
+            data[v + 5] = -sideZ;
+            data[v + FLOATS_PER_VERTEX + 3] = sideX;
+            data[v + FLOATS_PER_VERTEX + 5] = sideZ;
+        }
+    }
+
+    /** Builds blades `from`..`count` of a tile, in clumps, coloured from the tile. Allocates nothing per blade. */
+    private writeTileBlades({ map, level, localX, localY }: GrassTile, from: number, count: number, widthScale: number, shape: Float64Array): void {
         const tileX = map.getRenderBaseTileX() + localX;
         const tileY = map.getRenderBaseTileY() + localY;
         const tileHash = hashTile(tileX, tileY, level);
         const packed = map.getGroundColor?.(level, localX, localY) ?? 0;
-        const soil = packed
-            ? [(packed >>> 16) & 0xff, (packed >>> 8) & 0xff, packed & 0xff].map((c) => (c / 255) ** 2.2)
-            : FALLBACK_COLOR.map((c, i) => c / BLADE_TINT[i]);
-        const ground = soil.map((c, i) => c * BLADE_TINT[i]);
-        // Thin blades shimmer once they are a pixel wide; the sparse far field gets wider ones.
-        const widthScale = 1 + Math.max(0, distance - DENSE_DISTANCE) / 20;
-        for (let i = 0; i < count; i++) {
+        let soilR: number, soilG: number, soilB: number;
+        if (packed) {
+            soilR = (((packed >>> 16) & 0xff) / 255) ** 2.2;
+            soilG = (((packed >>> 8) & 0xff) / 255) ** 2.2;
+            soilB = ((packed & 0xff) / 255) ** 2.2;
+        } else {
+            soilR = FALLBACK_COLOR[0] / BLADE_TINT[0];
+            soilG = FALLBACK_COLOR[1] / BLADE_TINT[1];
+            soilB = FALLBACK_COLOR[2] / BLADE_TINT[2];
+        }
+        const groundR = soilR * BLADE_TINT[0], groundG = soilG * BLADE_TINT[1], groundB = soilB * BLADE_TINT[2];
+        // The root takes the ground's own colour so the blade grows out of it, not off it.
+        const baseR = soilR * 0.8, baseG = soilG * 0.8, baseB = soilB * 0.8;
+        for (let i = from; i < count; i++) {
             const h = hashTile(tileX + i * 7919, tileY - i * 104729, level ^ 0x5bd1e995);
             const h2 = hashTile(tileY + i * 6271, tileX, level ^ 0x2545f491);
             // Most blades gather round a few clump centres; every fourth fills the gaps.
@@ -345,24 +428,30 @@ export class HdClutterLayer {
             }
             const height = 0.07 + unit(h, 24) * unit(h2, 8) * 0.17 + unit(tileHash, (i % CLUMPS_PER_TILE) * 8) * 0.04;
             // Never wider than a tenth of the height: short, wide blades read as dark spikes.
-            const halfWidth = Math.min((0.008 + unit(h2, 16) * 0.007) * widthScale, height * 0.1);
+            const baseHalf = 0.008 + unit(h2, 16) * 0.007;
+            const halfWidth = Math.min(baseHalf * widthScale, height * 0.1);
             const facing = unit(h2, 24) * Math.PI;
             const leanAngle = unit(h, 16) * Math.PI * 2;
             const lean = 0.015 + unit(h2, 8) * 0.05;
             const groundY = map.sampleHeightAtExactPlane(x, z, level);
             const shade = 0.75 + unit(h, 8) * 0.4;
             const dry = unit(h2, 0) < 0.2 ? unit(h, 24) * 0.35 : 0;
-            const tip = ground.map((c, k) => (c * (1 - dry) + DRY_TIP[k] * dry) * shade * 1.15);
-            // The root takes the ground's own colour so the blade grows out of it, not off it.
-            const base = soil.map((c) => c * 0.8);
-            const sideX = Math.cos(facing) * halfWidth;
-            const sideZ = Math.sin(facing) * halfWidth;
+            const tipR = (groundR * (1 - dry) + DRY_TIP[0] * dry) * shade * 1.15;
+            const tipG = (groundG * (1 - dry) + DRY_TIP[1] * dry) * shade * 1.15;
+            const tipB = (groundB * (1 - dry) + DRY_TIP[2] * dry) * shade * 1.15;
+            const cos = Math.cos(facing), sin = Math.sin(facing);
+            const sideX = cos * halfWidth;
+            const sideZ = sin * halfWidth;
             const phase = unit(h2, 16) * Math.PI * 2;
             const rank = (i + 0.5) / BLADES_PER_TILE;
+            shape[i * 4] = cos;
+            shape[i * 4 + 1] = sin;
+            shape[i * 4 + 2] = baseHalf;
+            shape[i * 4 + 3] = height;
             // World up is -Y: the tip sits `height` above the root, leaning away from it.
-            this.pushVertex(x, groundY, z, -sideX, 0, -sideZ, phase, 0, rank, base);
-            this.pushVertex(x, groundY, z, sideX, 0, sideZ, phase, 0, rank, base);
-            this.pushVertex(x, groundY, z, Math.cos(leanAngle) * lean, -height, Math.sin(leanAngle) * lean, phase, 1, rank, tip);
+            this.pushVertex(x, groundY, z, -sideX, 0, -sideZ, phase, 0, rank, baseR, baseG, baseB);
+            this.pushVertex(x, groundY, z, sideX, 0, sideZ, phase, 0, rank, baseR, baseG, baseB);
+            this.pushVertex(x, groundY, z, Math.cos(leanAngle) * lean, -height, Math.sin(leanAngle) * lean, phase, 1, rank, tipR, tipG, tipB);
         }
     }
 
@@ -370,7 +459,7 @@ export class HdClutterLayer {
         x: number, y: number, z: number,
         offsetX: number, offsetY: number, offsetZ: number,
         phase: number, tip: number, rank: number,
-        color: readonly number[],
+        r: number, g: number, b: number,
     ): void {
         const i = this.floats;
         const data = this.vertices;
@@ -383,9 +472,9 @@ export class HdClutterLayer {
         data[i + 6] = phase;
         data[i + 7] = tip;
         data[i + 8] = rank;
-        data[i + 9] = color[0];
-        data[i + 10] = color[1];
-        data[i + 11] = color[2];
+        data[i + 9] = r;
+        data[i + 10] = g;
+        data[i + 11] = b;
         this.floats = i + FLOATS_PER_VERTEX;
     }
 

@@ -785,7 +785,8 @@ export function findDropTarget(
 // Collect widgets under a point, returning from bottom to top (last is topmost)
 // Also stores _absX and _absY on each hit widget for event coordinate calculation
 // getStaticChildren callback for parentUid filtering
-// noClickThrough flag blocks widgets behind from receiving click events
+// Widgets behind a noClickThrough widget are included: collectWidgetsAtPointAcrossRoots drops them
+// once it has put every hit's _absX/_absY back in screen pixels.
 // getInterfaceParentRoots callback for traversing InterfaceParent mounted sub-interfaces
 // Widget menu entry builder
 export function collectWidgetsAtPoint(
@@ -795,11 +796,8 @@ export function collectWidgetsAtPoint(
     visible: Map<number, boolean>,
     getStaticChildren?: (uid: number) => any[],
     getInterfaceParentRoots?: (containerUid: number) => any[],
-    isInputCaptureWidget?: (uid: number, widget?: any) => boolean,
 ): any[] {
     const hits: any[] = [];
-    // Index where noClickThrough was encountered - widgets before this index are blocked
-    let noClickThroughIndex = -1;
     const inRect = (x: number, y: number, w: number, h: number) =>
         px >= x && py >= y && px < x + w && py < y + h;
 
@@ -844,18 +842,6 @@ export function collectWidgetsAtPoint(
             w._absX = x;
             w._absY = y;
             hits.push(w);
-            // Check noClickThrough flag
-
-            // When noClickThrough is true on an IF3 widget, widgets behind it are blocked.
-            // In OSRS, this clears pending script events for all widgets processed earlier.
-            // We track the index so we can filter them out after traversal.
-            if (
-                (w.noClickThrough && w.isIf3 !== false) ||
-                !!isInputCaptureWidget?.((w.uid ?? 0) | 0, w)
-            ) {
-                // Mark where the blocking started - all widgets before this point are blocked
-                noClickThroughIndex = hits.length - 1;
-            }
         }
 
         // Traverse children after recording self so top-most child wins (children are later in `hits`).
@@ -900,12 +886,6 @@ export function collectWidgetsAtPoint(
     // Start with full screen clip bounds
     const fullClip: HitClip = { x0: -Infinity, y0: -Infinity, x1: Infinity, y1: Infinity };
     visit(root, 0, 0, fullClip);
-
-    // If a noClickThrough widget was hit, remove widgets behind it
-    // Keep only the noClickThrough widget and widgets after it (children rendered on top)
-    if (noClickThroughIndex >= 0) {
-        return hits.slice(noClickThroughIndex);
-    }
     return hits;
 }
 
@@ -933,11 +913,13 @@ export function collectWidgetsAtPointAcrossRoots(
             visible,
             getStaticChildren,
             getInterfaceParentRoots,
-            isInputCaptureWidget,
         );
         for (const w of hits) {
+            // Blocked hits too: the hover's clip check reads their bounds (WidgetManager.isClippedAt).
             applyScreenTransformToWidgetAbs(w, transform);
             allHits.push(w);
+            // When noClickThrough is true on an IF3 widget, widgets behind it are blocked.
+            // In OSRS, this clears pending script events for all widgets processed earlier.
             if (
                 (w?.noClickThrough && w?.isIf3 !== false) ||
                 !!isInputCaptureWidget?.((w?.uid ?? 0) | 0, w)
@@ -998,7 +980,10 @@ export function findBlockingWidgetInHits(
             w?.__hasOriginalOnHold ||
             w?.__hasOriginalOnRelease
         );
-        const hasTransmitOps = (flags & 0x7fe) !== 0;
+        // A layer's transmit flags only matter while it shows an op to click. The fixed frame's
+        // gravestone pane (toplevel:gravestone, 548:40) keeps its cache op1 flag over the game
+        // view when there is no grave and script 3459 has cleared its "Grave info" op.
+        const hasTransmitOps = (flags & 0x7fe) !== 0 && (w?.type ?? 0) !== 0;
         const hasSpellAction =
             targetMask > 0 && !!sanitizeText(w?.spellActionName || w?.targetVerb);
         const hasItem = typeof w?.itemId === "number" && (w.itemId | 0) >= 0;

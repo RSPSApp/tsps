@@ -4,8 +4,10 @@
 // handlers for the Quest Helper route from a fresh stage 0 to completion.
 // Starting inventory/state is deliberately fixtured where the source route
 // needs an item that another plugin or a wait provides; those points are
-// labelled. The test does not prove a live packet path, scene transitions or
-// the Quest Helper overlay.
+// labelled. Trips, cutscenes and the jail run on the real TaskManager, ticked by
+// the test; lines move the quest as live does, when they are continued past
+// (event.after). The test does not prove a live packet path or the Quest Helper
+// overlay: monkey-madness-i-capture.test.cjs plays the route with real packets.
 const assert = require('node:assert/strict');
 const { test, before } = require('node:test');
 const path = require('node:path');
@@ -28,18 +30,27 @@ before(async () => {
 
 function harness(names = ['MonkeyMadnessI']) {
   const firstQuest = runtime.getRegisteredQuests().length;
-  const hooks = {}, events = {}, npcs = [];
+  const hooks = {}, events = {}, npcs = [], zones = [];
   const api = new Proxy({
-    core: { ...core, World: { ...core.World, getNpcsNear: () => npcs } },
+    core: { ...core, World: { ...core.World, getNpcsNear: () => npcs, getNpcs: () => npcs } },
+    onZoneEnter(zone, fn) { zones.push({ zone, fn }); },
     getItemOnGroundManager: () => ({ registerLocation: noop }),
     onCustomEvent: (key, fn) => (events[key] ??= []).push(fn),
     emitCustomEvent: (key, event) => (events[key] ?? []).forEach(fn => fn(event)),
     persistAttribute: noop,
     spawnNpc(definition) {
-      const npc = { ...definition, getId: () => definition.id, getIndex: () => nextIndex++,
+      const index = nextIndex++;
+      let area = null;
+      const npc = { ...definition, getId: () => definition.id, getIndex: () => index,
+        getArea: () => area, setArea: value => { area = value; }, isPlayer: () => false, isNpc: () => true,
+        getAsNpc: () => npc,
         getLocation: () => new core.Location(definition.x, definition.y, definition.z),
         isRegistered: () => !npc.removed, getOwner: () => definition.owner,
-        getCombat: () => ({ attack: noop, reset: noop }) };
+        getCombat: () => ({ attack: noop, reset: noop, getTarget: () => null }),
+        // The final battle's squad and demon.
+        getHitpoints: () => (npc.removed ? 0 : 170), getSize: () => 1, setScriptedMovement: noop,
+        performAnimation: noop, performGraphic: noop, setPositionToFace: noop,
+        getMovementQueue: () => ({ walkStep: noop, reset() { return this; }, setBlockMovement() { return this; } }) };
       npcs.push(npc); return npc;
     },
     removeNpc: npc => { npc.removed = true; },
@@ -49,6 +60,12 @@ function harness(names = ['MonkeyMadnessI']) {
   // says otherwise (the wiki's requirement list).
   api.onCustomEvent('quest:is-complete', request => {
     if (request.key === 'grand_tree' || request.key === 'tree_gnome_village') request.complete = true;
+  });
+  // The Greegrees plugin answers the form; here a held Karamjan greegree is the monkey form.
+  api.onCustomEvent('greegree:form', request => {
+    if (request.player.getEquipment().get(core.Equipment.WEAPON_SLOT)?.getId() === I.KARAMJAN_MONKEY_GREEGREE) {
+      request.form = 'karamjan-monkey';
+    }
   });
   const addedQuests = runtime.getRegisteredQuests().slice(firstQuest);
   const h = {
@@ -94,7 +111,13 @@ function harness(names = ['MonkeyMadnessI']) {
       const event = { player: p, usedItemId, usedWithItemId, handled: false };
       (hooks.onItemOnItem ?? []).forEach(fn => fn(event)); return event;
     },
-    zone(p) { (hooks.onZoneEnter ?? []).forEach(fn => fn({ player: p })); },
+    /** Enters every registered zone the player stands in. */
+    zone(p) {
+      const at = p.getLocation();
+      const inside = ({ minX, maxX, minY, maxY, levels }) => at.getX() >= minX && at.getX() <= maxX
+        && at.getY() >= minY && at.getY() <= maxY && (!levels || levels.includes(at.getZ()));
+      zones.filter(({ zone }) => inside(zone)).forEach(({ fn }) => fn({ player: p }));
+    },
     death(npc, killer) { (hooks.onNpcDeath ?? []).forEach(fn => fn({ npc, killer })); },
   };
   return h;
@@ -117,6 +140,7 @@ function container(size) {
       else overflow.push(item);
     },
     get: slot => items[slot],
+    refreshItems: noop,
     set(slot, item) { items[slot] = item; },
     adds(id, amount) {
       const stack = items.find(item => item.getId() === id && item.getAmount() > 0);
@@ -146,18 +170,35 @@ function player() {
   const packet = new Proxy({
     sendConfig: (id, value) => configs.set(id, value), sendVarbit: (id, value) => varbits.set(id, value),
     getVarbit: id => varbits.get(id) ?? 0,
-    getVarp: () => 0, sendInterfaceRemoval: noop,
+    getVarp: () => 0, sendInterfaceRemoval: noop, getChatboxGroupId: () => -1,
   }, { get: (t, key) => t[key] ?? (() => packet) });
-  let manager;
+  let manager, blocked = false, area = null;
+  const movement = {
+    reset: () => movement, setBlockMovement: value => { blocked = !!value; return movement; },
+    isMovementBlocked: () => blocked, walkStep: noop, addStep: noop,
+    // A held walk (gates, doors) takes its step at once: there is no movement phase here.
+    stepWhileHeld(dx, dy) { location = new core.Location(location.getX() + dx, location.getY() + dy, location.getZ()); },
+  };
+  const flags = new Set();
   const p = { attrs, varbits, configs, messages, xp, inventory, equipment,
     getAttribute: key => attrs.get(key), setAttribute: (key, value) => attrs.set(key, value),
     getInventory: () => inventory, getEquipment: () => equipment, getPacketSender: () => packet,
     getDialogueManager: () => manager,
-    getSkillManager: () => ({ addExperiences: (skill, amount) => xp.push([skill.getIndex(), amount]) }),
+    getSkillManager: () => ({ addExperiences: (skill, amount) => xp.push([skill.getIndex(), amount]), getCurrentLevel: () => 1 }),
     getLocation: () => location, moveTo: to => { location = to; },
     getAppearance: () => ({ isMale: () => true }),
     getUsername: () => 'q075', getDisplayName: () => 'q075', sendMessage: value => messages.push(value),
-    getCombat: () => ({ reset: noop }), getHitpoints: () => 99,
+    // An antipoison holds (the recorded account was immune too), so the archers' poison takes no hold.
+    getCombat: () => ({ reset: noop, getPoisonClock: () => ({ finished: () => false, isVenomImmune: () => true }) }),
+    getHitpoints: () => 99, isVenomed: () => false, isNpc: () => false, isPlayer: () => true,
+    // The cutscenes, trips and the jail hold the player still and animate them.
+    getMovementQueue: () => movement, performAnimation: noop, performGraphic: noop, forceChat: noop,
+    setUntargetable: noop, setFlag: flag => flags.add(flag), removeFlag: flag => flags.delete(flag),
+    hasFlag: flag => flags.has(flag), getInterfaceId: () => -1, isPoisoned: () => false,
+    getPrivateArea: () => null, setLocation: to => { location = to; },
+    // The cutscenes play in a copy of the map, which the player enters as an area.
+    getArea: () => area, setArea: value => { area = value; }, getIndex: () => 2047, getAsPlayer: () => p,
+    getSpellbook: () => ({ getInterfaceId: () => 218 }),
   };
   manager = new DialogueManager(p);
   Object.defineProperty(p, 'text', { get: () => text, set: value => { text = value; } });
@@ -206,6 +247,79 @@ function transcriptLine(text) {
   return JSON.stringify(pages['Monkey Madness I']).includes(JSON.stringify(text));
 }
 
+/** Runs the game's scheduled tasks (fades, trips, cutscene steps) for this many ticks. */
+function ticks(count) {
+  for (let i = 0; i < count; i++) core.TaskManager.process();
+}
+
+/**
+ * Plays out a step that holds the conversation (a faded trip, a cutscene): its `wait` runs, the game
+ * ticks on, and the conversation is resumed. Returns whether it was.
+ */
+function settle(event, count = 40) {
+  let resumed = !event.wait;
+  // Resumed, the conversation runs on to its end here, which is what lets a cutscene close.
+  event.wait?.(() => { resumed = true; event.player.getDialogueManager().reset(); });
+  ticks(count);
+  return resumed;
+}
+
+/** A transcript action, played out. */
+function act(h, p, npcId, stepId, count) {
+  const event = h.action(p, npcId, stepId);
+  settle(event, count);
+  return event;
+}
+
+/** Says the line and continues past it, which is when live moves the quest on. */
+function said(h, p, npcId, text) {
+  const event = h.line(p, npcId, text);
+  event.after?.();
+  return event;
+}
+
+/** The squad the sigil musters (Battle.MonkeyMadnessI.js SQUAD). */
+const SQUAD_SIZE = require('../plugins/quests/monkeymadnessi/Battle.MonkeyMadnessI')._test.SQUAD.length;
+
+/**
+ * The sigil's "Yes": the shake, the teleport into the arena and the squad, 32 ticks on
+ * (capture local 1003132), then Garkor's line resumes the conversation.
+ */
+function summonSquad(h, p) {
+  const event = h.action(p, N.GARKOR, 'HCYL75');
+  assert.equal(typeof event.wait, 'function', 'the sigil waits for its teleport');
+  let resumed = false;
+  event.wait(() => { resumed = true; });
+  ticks(32);
+  assert.equal(resumed, true, 'the conversation carries on once the squad is there');
+  assert.deepEqual(here(p), [2702, 9173, 1], 'the sigil lands the player in the arena');
+}
+
+/** Continues the open conversation to its end. */
+function continueDialogue(p) {
+  let guard = 100;
+  while (p.manager.getCurrent() && guard-- > 0) p.manager.advance();
+}
+
+/** The player's tile. */
+const here = p => [p.getLocation().getX(), p.getLocation().getY(), p.getLocation().getZ()];
+
+/** The imported transcript's Monkey Madness I line that starts so (one must exist). */
+function transcriptLineStarting(start) {
+  const found = [];
+  const walk = value => {
+    if (Array.isArray(value)) value.forEach(walk);
+    else if (value && typeof value === 'object') {
+      const text = typeof value.player === 'string' ? value.player : value.speaker ? value.text : null;
+      if (typeof text === 'string' && text.startsWith(start)) found.push(text);
+      Object.values(value).forEach(walk);
+    }
+  };
+  walk(require('../data/definitions/npc-dialogues.json')['Monkey Madness I']);
+  assert.ok(found.length > 0, `the transcript has a line starting "${start}"`);
+  return found[0];
+}
+
 /** mm_main as the client last saw it. */
 const MM_MAIN = 365;
 
@@ -232,12 +346,20 @@ test('Monkey Madness I: stage 0 route reaches completion and grants the reward o
   assert.equal(h.variant(p, N.G_L_O_CARANOCK).variant, 'chapter-1-talking-to-g-l-o-caranock');
   assert.equal(h.quest.getStage(p), STAGE.started);
   assert.equal(p.varbits.get(122) ?? 0, 0, 'opening Caranock does not advance Quest Helper');
-  h.line(p, N.G_L_O_CARANOCK, 'I shall personally see to the decommission. You should report to the King immediately.');
+  // Live moves mm_caranock 1-3 as the player continues past these lines (capture local 1003132).
+  const caranockLines = ['He was plotting to start a war', 'They were to oversee the decommission', 'Decommission the shipyard ...'];
+  for (const start of caranockLines) said(h, p, N.G_L_O_CARANOCK, transcriptLineStarting(start));
+  said(h, p, N.G_L_O_CARANOCK, 'I shall see personally to the decommission. You should report to the King immediately.');
   assert.equal(h.quest.getStage(p), STAGE.shipyard);
   assert.equal(p.varbits.get(122), 3, 'Quest Helper sees the Caranock conversation');
   assert.equal(h.variant(p, N.KING_NARNODE_SHAREEN).variant, 'chapter-1-returning-to-king-narnode');
   assert.equal(h.quest.getStage(p), STAGE.shipyard, 'opening Narnode does not advance the quest');
-  assert.equal(p.varbits.get(121), undefined, 'opening Narnode does not advance Quest Helper');
+  assert.equal(p.varbits.get(121), 3, 'opening Narnode leaves mm_narnode where the seal put it (capture: narnode 3)');
+  // The report moves mm_narnode 4-6 by its lines and 7 as Narnode writes (capture local 1003132).
+  for (const start of ['Hello. I investigated the shipyard.', 'The name sounds a little familiar', 'Never mind that - did you find anything out']) {
+    said(h, p, N.KING_NARNODE_SHAREEN, transcriptLineStarting(start));
+  }
+  h.action(p, N.KING_NARNODE_SHAREEN, '69IlCI');
   h.action(p, N.KING_NARNODE_SHAREEN, '1b-5vN');
   assert.equal(h.quest.getStage(p), STAGE.orders);
   assert.equal(p.varbits.get(121), 7, 'Quest Helper sees the report to Narnode');
@@ -248,9 +370,12 @@ test('Monkey Madness I: stage 0 route reaches completion and grants the reward o
   h.action(p, N.DAERO, 'S_fRY7');
   assert.equal(h.quest.getStage(p), STAGE.daero);
   assert.equal(p.inventory.getAmount(I.NARNODES_ORDERS), 0);
-  h.action(p, N.DAERO, 'XnjEtK');
-  assert.equal(p.getLocation().getX(), 2394);
+  assert.equal(settle(h.action(p, N.DAERO, 'XnjEtK')), true, 'the blindfolded trip resumes the conversation');
+  assert.deepEqual(here(p), [2393, 9892, 0], 'blindfolded into the hangar (capture local 1003132)');
   assert.equal(h.variant(p, N.DAERO).variant, 'chapter-1-the-underground-hangar-speaking-to-daero-in-the-underground-hangar');
+  // Daero sets the task in the hangar: mm_daero 5, which the panel waits for.
+  said(h, p, N.DAERO, transcriptLineStarting('Very well. Notify me when you have managed'));
+  assert.equal(p.varbits.get(123), 5);
 
   // The panel opens Waydar's sliding puzzle; the stage moves when its last piece slides home. The scramble is
   // fixed (Math.random = 0 takes each first neighbour) so the way back is known; the real board is not recorded.
@@ -270,69 +395,115 @@ test('Monkey Madness I: stage 0 route reaches completion and grants the reward o
     (h.hooks.onInterfaceActionButton ?? []).forEach(fn => fn({ player: p, buttonId: pieces, action: 0, slot, handled: false }));
   }
   assert.equal(h.quest.getStage(p), STAGE.reinitialised);
+  // The gliders unfold (a scene of its own) and the player is left in the opened hangar.
+  ticks(32);
+  assert.equal(p.varbits.get(123), 6, 'the gliders unfold once the puzzle is solved');
+  assert.deepEqual(here(p), [2649, 4507, 0]);
   assert.equal(h.variant(p, N.DAERO).variant, 'chapter-1-the-underground-hangar-speaking-to-daero-in-the-underground-hangar-after-the-puzzle-is-complete');
-  assert.equal(p.getAttribute('quest.monkey_madness_i.post-puzzle-talk'), undefined,
-    'opening the post-puzzle dialogue does not mark it complete');
-  h.line(p, N.DAERO,
-    "Well done, adventurer. You have managed to break Glough's code. Now the process of reinitialisation is complete, you can truly begin your journey into the unknown.");
-  assert.equal(p.getAttribute('quest.monkey_madness_i.post-puzzle-talk'), true);
+  assert.equal(p.varbits.get(123), 6, 'opening the post-puzzle dialogue does not mark it complete');
+  said(h, p, N.DAERO, transcriptLineStarting('You are clearly a human of many talents.'));
   assert.equal(p.varbits.get(123), 7);
   assert.equal(h.variant(p, N.WAYDAR).variant, 'chapter-1-speaking-to-waydar-after-solving-the-puzzle-travelling-with-waydar');
-  h.line(p, N.WAYDAR, "Yes, let's go.");
+  said(h, p, N.WAYDAR, "Yes, let's go.");
+  said(h, p, N.WAYDAR, 'As you wish.');
+  ticks(8);
   assert.equal(h.quest.getStage(p), STAGE.crash);
-  assert.equal(p.getLocation().getX(), 2892);
+  assert.deepEqual(here(p), [2893, 2727, 0], 'Waydar crashes on Crash Island');
 
   // Crash Island: Waydar persuades Lumdo; Lumdo rows to the atoll.
   assert.equal(h.variant(p, N.WAYDAR).variant, 'chapter-1-landing-on-crash-island-speaking-to-waydar-on-crash-island');
+  said(h, p, N.WAYDAR, transcriptLineStarting('I am not sure. We appear to have landed'));
+  assert.equal(p.varbits.get(124), 1, 'mm_waydar 1 (capture: "waydar 1")');
   assert.equal(h.variant(p, N.WAYDAR).variant, 'chapter-1-landing-on-crash-island-returning-to-waydar-on-crash-island');
   assert.equal(p.configs.get(MM_MAIN), 2, 'chapter 1 is mm_main 1-2 on the wire');
-  h.action(p, N.WAYDAR, '7EU-SF');
+  // "Meanwhile, far away in Karamja...": the chapter 2 cutscene, then the player stands where they were.
+  const crashIsland = here(p);
+  act(h, p, N.WAYDAR, '7EU-SF');
   assert.equal(h.quest.getStage(p), STAGE.atoll);
+  assert.deepEqual(here(p), crashIsland, 'the cutscene lands the player where they stood');
   assert.equal(p.configs.get(MM_MAIN), 3, 'Quest Helper keys chapter 2 on mm_main 3');
+  assert.equal(p.varbits.get(125), 3);
   assert.equal(h.variant(p, N.LUMDO_3).variant, 'chapter-2-talking-to-lumbo-on-crash-island');
-  h.line(p, N.LUMDO_3, 'As you wish.');
-  assert.equal(p.getLocation().getX(), 2803);
+  said(h, p, N.LUMDO_3, 'As you wish.');
+  ticks(10);
+  assert.deepEqual(here(p), [2802, 2707, 0], 'Lumdo rows to the atoll');
 
-  // The west valley jails a human; the cell door opens by picking its lock.
-  h.zone(p);
-  assert.equal(p.getAttribute('quest.monkey_madness_i.jail'), 1);
-  h.object(p, O.JAIL_DOOR, 'Pick-lock');
-  assert.equal(p.getAttribute('quest.monkey_madness_i.jail'), 2);
-  assert.equal(p.getLocation().getX(), 2779);
+  // The west valley jails a human; the cell door opens by picking its lock (Math.random fixes the
+  // cell tile and a lock that gives).
+  const randomJail = Math.random;
+  try {
+    Math.random = () => 0;
+    p.moveTo(new core.Location(2721, 2746, 0));
+    h.zone(p);
+    ticks(16);
+    p.manager.reset();
+    assert.deepEqual(here(p), [2772, 2794, 0], 'knocked out and carried to the cell');
+    assert.equal(p.getAttribute('quest.monkey_madness_i.jail-count'), 1);
+    Math.random = () => 0.99;
+    const pick = { player: p, objectId: O.JAIL_DOOR, clickType: 1, location: { x: 2771, y: 2795, z: 0 },
+      definition: { getActions: () => ['Pick-lock'] }, handled: false };
+    (h.hooks.onObjectInteraction ?? []).forEach(fn => fn(pick));
+    ticks(8);
+  } finally {
+    Math.random = randomJail;
+  }
+  assert.deepEqual(here(p), [2771, 2796, 0], 'out of the cell');
 
   // Garkor and the amulet parts.
   assert.equal(h.variant(p, N.GARKOR).variant, 'chapter-2-talking-to-garkor');
   assert.equal(p.varbits.get(126) ?? 0, 0, 'opening Garkor does not advance Quest Helper');
   assert.equal(p.getAttribute('quest.monkey_madness_i.garkor-asked'), undefined);
-  h.line(p, N.GARKOR, 'Just go and find my squad mage, human.');
+  for (const start of ['Awowogei?', 'Yes, but -']) said(h, p, N.GARKOR, transcriptLineStarting(start));
+  said(h, p, N.GARKOR, 'Just go and find my squad mage, human.');
   assert.equal(p.varbits.get(126), 2, 'Quest Helper sees Garkor first spoken to');
+  assert.equal(p.getAttribute('quest.monkey_madness_i.garkor-asked'), true);
+  // Each crate says it is searched and shows what it holds three ticks later.
   h.object(p, O.CRATE_43, 'Search');
-  h.action(p, N.ZOOKNOCK, '7s1ZAu');
+  ticks(3);
+  p.manager.reset();
+  h.action(p, N.ZOOKNOCK, '7qrIPj');
   assert.equal(p.inventory.getAmount(I.MONKEY_DENTURES), 1);
   h.object(p, O.CRATE_42, 'Search');
-  h.action(p, N.ZOOKNOCK, 'bJv66b');
-  assert.equal(p.getLocation().getY(), 9165);
+  ticks(3);
+  p.manager.reset();
+  // Into the hole under the crate as the box is continued: a faded trip, safe on this roll.
+  const randomHole = Math.random;
+  Math.random = () => 0;
+  try {
+    h.action(p, N.ZOOKNOCK, 'D5FkX-').after();
+  } finally {
+    Math.random = randomHole;
+  }
+  ticks(10);
+  assert.deepEqual(here(p), [2802, 9167, 0], 'the hole drops into the mould room');
   h.object(p, O.CRATE_52, 'Search');
-  h.action(p, N.ZOOKNOCK, 'zVVEXd');
+  ticks(3);
+  p.manager.reset();
+  h.action(p, N.ZOOKNOCK, 'K1x01y');
   assert.equal(p.inventory.getAmount(I.MAMULET_MOULD), 1);
 
   // Zooknock: first talk, then the three amulet parts in either order.
   assert.equal(h.variant(p, N.ZOOKNOCK_3).variant, 'chapter-2-talking-to-zooknock');
   assert.equal(p.varbits.get(127) ?? 0, 0, 'opening Zooknock does not advance Quest Helper');
   assert.equal(p.getAttribute('quest.monkey_madness_i.zooknock-met'), undefined);
-  h.line(p, N.ZOOKNOCK_3,
+  // mm_zooknock 1-5 move with these lines (capture local 1003132: "zooknock 1" ... "zooknock 5").
+  said(h, p, N.ZOOKNOCK_3,
     'I am Zooknock, the 10th squad mage. These are Bunkwicket and Waymottin, two of our finest sappers. I assume you will want to know how we got here?');
-  const shapeshiftLine = 'Garkor had long decided that we need a monkey insider. I have the necessary magic to perform the shapeshifting spell, but we needed a human to transform.';
-  assert.ok(transcriptLine(shapeshiftLine), 'the line the plugin matches is the transcript line');
-  h.line(p, N.ZOOKNOCK_3, shapeshiftLine);
+  assert.equal(p.getAttribute('quest.monkey_madness_i.zooknock-met'), true);
+  for (const start of ['Waydar ordered him to leave his post', 'We have considered this, but every entrance',
+    'But why a human? Why me?', 'Similarly, the transformation spell should be']) {
+    said(h, p, N.ZOOKNOCK_3, transcriptLineStarting(start));
+  }
   assert.equal(p.varbits.get(127), 5, 'Quest Helper advances after the Garkor/Zooknock conversation');
   p.inventory.adds(I.GOLD_BAR, 1);
   // Item-on-NPC starts the transcript, whose message steps run the real
-  // hand-over handler (the same code a live dialogue reaches).
+  // hand-over handler (the same code a live dialogue reaches) as it is played.
   h.itemOnNpc(p, N.ZOOKNOCK_3, I.MONKEY_DENTURES);
+  continueDialogue(p);
   assert.equal(p.getAttribute('quest.monkey_madness_i.dentures-given'), true);
   assert.equal(p.inventory.getAmount(I.MONKEY_DENTURES), 0);
   h.itemOnNpc(p, N.ZOOKNOCK_3, I.MAMULET_MOULD);
+  continueDialogue(p);
   assert.equal(p.getAttribute('quest.monkey_madness_i.mould-given'), true);
   assert.equal(p.inventory.getAmount(I.MAMULET_MOULD), 0);
   assert.equal(h.condition(p, N.ZOOKNOCK_3, 'aH18LQ'), false,
@@ -341,20 +512,24 @@ test('Monkey Madness I: stage 0 route reaches completion and grants the reward o
   assert.equal(p.inventory.getAmount(I.GOLD_BAR), 0);
   assert.equal(h.condition(p, N.ZOOKNOCK_3, 'aH18LQ'), true,
     'the transcript checks the all-items-given condition after FYkajk consumes the bar');
-  h.action(p, N.ZOOKNOCK_3, 'URF9yW');
+  // The last part is followed by the spell, which returns the enchanted bar and the mould (URF9yW).
+  continueDialogue(p);
   assert.equal(p.inventory.getAmount(I.ENCHANTED_BAR), 1);
   assert.equal(p.inventory.getAmount(I.MAMULET_MOULD), 1);
+  h.action(p, N.ZOOKNOCK_3, 'URF9yW');
+  assert.equal(p.inventory.getAmount(I.ENCHANTED_BAR), 1, 'the spell is not cast twice');
 
   // Temple trapdoor, wall of flame, then string the amulet and climb out.
   const climbs = captureClimbs(h);
   p.moveTo(new core.Location(2807, 2784, 0)); // teleport out to resupply, as the source route does
   h.object(p, O.TRAPDOOR_20, 'Open');
-  assert.deepEqual(tile(climbs.at(-1)), [2808, 9200, 0], 'the trapdoor drops the player into the temple dungeon');
-  p.moveTo(new core.Location(2807, 2784, 0)); // the open object's Climb-down is the natural second click
-  const trapdoorClimb = climbRequest(p, O.TRAPDOOR_21, 2807, 2785, 0);
+  ticks(3);
+  assert.deepEqual(here(p), [2807, 2784, 0], 'opening the trapdoor goes nowhere (capture local 1003132)');
+  const trapdoorClimb = climbRequest(p, O.TRAPDOOR_21, 2807, 2785, 0); // the open object's Climb-down
   h.emit('ladders:climb', trapdoorClimb);
   assert.equal(trapdoorClimb.handled, true);
-  assert.deepEqual(tile(climbs.at(-1)), [2808, 9200, 0]);
+  ticks(6);
+  assert.deepEqual(here(p), [2807, 9201, 0], 'the open trapdoor drops the player into the temple dungeon');
   p.inventory.adds(I.BALL_OF_WOOL, 1);
   h.itemOnObject(p, I.ENCHANTED_BAR, O.WALL_OF_FLAME);
   assert.equal(p.inventory.getAmount(I.ENCHANTED_BAR), 0);
@@ -366,7 +541,10 @@ test('Monkey Madness I: stage 0 route reaches completion and grants the reward o
   assert.equal(templeClimb.handled, true);
   assert.deepEqual(tile(climbs.at(-1)), [2807, 2784, 0], 'the rope climbs up to the temple surface');
 
-  // Monkey child: five bananas, then the talisman after the source wait.
+  // Monkey child: five bananas, then the talisman after the source wait. He only understands a
+  // player wearing the monkeyspeak amulet.
+  p.inventory.deleteNumber(I.MSPEAK_AMULET, 1);
+  equip(p, core.Equipment.AMULET_SLOT, I.MSPEAK_AMULET);
   p.inventory.adds(I.BANANA, 5);
   h.variant(p, N.MONKEY_CHILD);
   h.choice(p, N.MONKEY_CHILD, "Well I'll be a monkey's uncle!");
@@ -387,23 +565,28 @@ test('Monkey Madness I: stage 0 route reaches completion and grants the reward o
   assert.equal(p.inventory.getAmount(I.MONKEY_TALISMAN), 0);
   assert.equal(p.inventory.getAmount(I.MONKEY_BONES), 0);
   assert.equal(p.inventory.getAmount(I.KARAMJAN_MONKEY_GREEGREE), 1);
-  h.action(p, N.ZOOKNOCK_3, 'hOYpYN');
-  assert.equal(h.quest.getStage(p), STAGE.atoll, 'the initial scene is not complete before its Chapter 3 marker');
+  // hOYpYN is chapter 3's cutscene ("Meanwhile, somewhere far below the Ape Atoll..."); the chapter
+  // starts as its curtain falls.
+  const chapterThree = h.action(p, N.ZOOKNOCK_3, 'hOYpYN');
+  assert.equal(h.quest.getStage(p), STAGE.atoll, 'the initial scene is not complete before its cutscene ends');
   // A repeated hand-back during the unfinished scene cannot charge or grant again.
   h.action(p, N.ZOOKNOCK_3, '-wRWky');
   assert.equal(p.inventory.getAmount(I.KARAMJAN_MONKEY_GREEGREE), 1);
-  h.action(p, N.ZOOKNOCK_3, 'qNLIG9');
+  assert.equal(settle(chapterThree), true);
   assert.equal(h.quest.getStage(p), STAGE.chapters);
   assert.equal(p.configs.get(MM_MAIN), 4, 'Quest Helper keys the zoo trip on mm_main 4');
-  h.action(p, N.ZOOKNOCK_3, 'qNLIG9');
-  assert.equal(h.quest.getStage(p), STAGE.chapters, 'replaying the chapter marker does not advance again');
+  assert.equal(p.varbits.get(127), 6, 'capture: "main 4", "zooknock 6"');
+  settle(h.action(p, N.ZOOKNOCK_3, 'hOYpYN'));
+  assert.equal(h.quest.getStage(p), STAGE.chapters, 'replaying the chapter scene does not advance again');
   assert.equal(p.inventory.getAmount(I.KARAMJAN_MONKEY_GREEGREE), 1);
   equip(p, core.Equipment.WEAPON_SLOT, I.KARAMJAN_MONKEY_GREEGREE);
 
   // Ardougne Zoo: talk the minder as a monkey, take a monkey, then leave.
   // Same distinct outside/pen fixtures as the real-packet minder-cage test.
+  // The tiles are capture local 1003132's: the pen, and where the Minder lets the human out.
   const zooOutside = new core.Location(2596, 3276, 0);
-  const zooPen = new core.Location(2602, 3280, 0);
+  const zooPen = new core.Location(2604, 3281, 0);
+  const zooExit = new core.Location(2612, 3284, 0);
   p.moveTo(zooOutside);
   h.npc(p, N.MONKEY_MINDER);
   assert.notEqual(p.getAttribute('quest.monkey_madness_i.monkey-captured'), true,
@@ -417,21 +600,29 @@ test('Monkey Madness I: stage 0 route reaches completion and grants the reward o
     'showing the final line still waits for continuation');
   assert.ok(p.getLocation().equals(zooOutside), 'the final line has not yet moved the player');
   minderLine.after();
+  p.manager.reset();
+  ticks(8); // a faded trip into the pen
   assert.equal(p.getAttribute('quest.monkey_madness_i.monkey-captured'), true);
   assert.ok(p.getLocation().equals(zooPen), 'continuing past the final line places the player in the pen');
   assert.equal(h.variant(p, N.MONKEY_7).variant, 'chapter-3-talking-to-a-monkey-in-the-cage');
-  assert.equal(p.inventory.getAmount(I.MONKEY), 1);
+  said(h, p, N.MONKEY_7, 'Ook!');
+  assert.equal(p.inventory.getAmount(I.MONKEY), 1, 'a monkey climbs into the backpack');
   equip(p, core.Equipment.WEAPON_SLOT, -1);
-  h.npc(p, N.MONKEY_MINDER);
+  assert.equal(h.npc(p, N.MONKEY_MINDER).handled, true, 'a human in the pen gets the escape conversation');
+  said(h, p, N.MONKEY_MINDER, "Well, don't worry. We'll have you out of there shortly.");
+  p.manager.reset();
+  ticks(10);
   assert.equal(p.getAttribute('quest.monkey_madness_i.monkey-captured'), false);
+  assert.ok(p.getLocation().equals(zooExit), 'the Minder lets the human out');
 
   // Disguise: Garkor, the guard, Kruk's teleport, Awowogei, then the sigil.
   equip(p, core.Equipment.WEAPON_SLOT, I.KARAMJAN_MONKEY_GREEGREE);
   assert.equal(h.variant(p, N.GARKOR).variant, 'chapter-3-talking-to-garkor-while-disguised');
   assert.equal(p.varbits.get(126), 2, 'opening the disguise dialogue does not advance Quest Helper');
-  h.line(p, N.GARKOR,
+  said(h, p, N.GARKOR, transcriptLineStarting('And by happy coincidence you appear'));
+  said(h, p, N.GARKOR,
     'I need you now to seek audience with Awowogei. Claim you are an envoy from the monkeys of Karamja and are seeking an alliance.');
-  assert.equal(p.varbits.get(126), 3, 'Quest Helper sees Garkor spoken to while disguised');
+  assert.equal(p.varbits.get(126), 4, 'Quest Helper sees Garkor spoken to while disguised (capture: "garkor 4")');
   assert.equal(h.variant(p, N.GARKOR).variant, 'chapter-3-talking-to-garkor-again-after-showing-him-a-karamjam-monkey-disguise');
   assert.equal(h.variant(p, N.ELDER_GUARD).variant, 'chapter-3-talking-to-an-elder-guard');
   const bridgeClimb = climbRequest(p, O.BAMBOO_LADDER_7, 2729, 2766, 2);
@@ -439,37 +630,52 @@ test('Monkey Madness I: stage 0 route reaches completion and grants the reward o
   assert.equal(bridgeClimb.handled, true);
   assert.deepEqual(tile(climbs.at(-1)), [2730, 2766, 0], 'the watchtower ladder comes down next to Kruk');
   assert.equal(h.variant(p, N.KRUK).variant, 'chapter-3-talking-to-kruk');
-  h.action(p, N.KRUK, 'AhUbiz');
-  assert.equal(p.getLocation().getX(), 2800);
+  act(h, p, N.KRUK, 'AhUbiz');
+  assert.deepEqual(here(p), [2802, 2762, 0], 'Kruk escorts the envoy to the throne room');
+  assert.ok(p.messages.includes('Kruk escorts you to Awowogei.'));
+  // Awowogei is scenery: his throne starts each audience, and his lines move the quest on.
+  const AWOWOGEI = N.AWOWOGEI_3; // the throne's chathead
   h.object(p, O.AWOWOGEI, 'Talk-to');
+  p.manager.reset();
+  said(h, p, AWOWOGEI, 'Very well. I will be back later, with one of the captives.');
   assert.equal(p.getAttribute('quest.monkey_madness_i.awowogei-met'), true);
   h.object(p, O.AWOWOGEI, 'Talk-to');
+  p.manager.reset();
+  said(h, p, AWOWOGEI, 'Yes, I have.');
   assert.equal(p.getAttribute('quest.monkey_madness_i.monkey-delivered'), true);
   assert.equal(p.inventory.getAmount(I.MONKEY), 0);
-  assert.equal(p.configs.get(MM_MAIN), 5, 'Quest Helper keys the sigil on mm_main 5');
+  assert.equal(p.configs.get(MM_MAIN), 4, 'mm_main stays 4 until Garkor\'s chapter 4 cutscene');
   assert.equal(h.variant(p, N.GARKOR).variant, 'chapter-3-returning-to-garkor');
-  h.action(p, N.GARKOR, 'NP0anE');
+  act(h, p, N.GARKOR, 'NP0anE');
+  assert.equal(p.configs.get(MM_MAIN), 5, 'Quest Helper keys the sigil on mm_main 5');
+  assert.equal(p.varbits.get(126), 5, 'capture: "main 5", "garkor 5"');
   assert.equal(h.variant(p, N.GARKOR).variant, 'chapter-4');
+  said(h, p, N.GARKOR, transcriptLineStarting('It is these sigils that identify us'));
   h.action(p, N.GARKOR, '1ZViOR');
   assert.equal(p.varbits.get(126), 6, 'Quest Helper sees the squad sigil handover');
   assert.equal(p.inventory.getAmount(I._10TH_SQUAD_SIGIL), 1);
 
   // Sigil: the squad and the owner-only demon, the fight, Zooknock's way out.
-  h.action(p, N.GARKOR, 'vEetSW');
+  summonSquad(h, p);
   assert.equal(h.condition(p, N.GARKOR, 'VcMNHp'), true, 'the first wear plays "the final battle begins!"');
+  said(h, p, N.GARKOR, 'Ready yourself, human: the final battle begins!');
   const demon = h.npcs.find(npc => npc.getId() === N.JUNGLE_DEMON);
   assert.ok(demon, 'owner-only Jungle Demon spawned');
-  const squad = h.npcs.filter(npc => npc.getId() === N.GARKOR || npc.getId() === N.ZOOKNOCK);
-  assert.equal(squad.length, 2, 'Garkor and Zooknock are summoned with the player');
+  assert.equal(demon.getOwner(), p);
+  const squad = h.npcs.filter(npc => !npc.removed && npc.getId() !== N.JUNGLE_DEMON && npc.getOwner() === p
+    && npc.getLocation().getZ() === 1);
+  assert.equal(squad.length, SQUAD_SIZE, 'the squad is summoned with the player');
   assert.equal(p.getLocation().getZ(), 1);
   assert.equal(h.variant(p, N.ZOOKNOCK).variant, 'chapter-4-talking-to-garkor-or-zooknock-during-the-final-battle');
   h.death(demon, p);
   assert.equal(p.getAttribute('quest.monkey_madness_i.demon-killed'), true);
   assert.equal(p.configs.get(MM_MAIN), 6, 'Quest Helper keys the return to Narnode on mm_main 6');
   assert.equal(h.variant(p, N.GARKOR).variant, 'chapter-4-talking-to-garkor-after-killing-the-jungle-demon');
+  const stays = squad.filter(npc => !npc.removed).map(npc => npc.getId()).sort((a, b) => a - b);
+  assert.deepEqual(stays, [N.GARKOR, N.ZOOKNOCK], 'only Garkor and Zooknock stay once it is dead');
   assert.equal(h.variant(p, N.ZOOKNOCK).variant, 'chapter-4-talking-to-zooknock');
-  h.action(p, N.ZOOKNOCK, '44E_SM');
-  assert.equal(p.getLocation().getZ(), 0, 'Zooknock teleports the player out of the arena');
+  act(h, p, N.ZOOKNOCK, '44E_SM');
+  assert.deepEqual(here(p), [2712, 2777, 0], 'Zooknock teleports the player out of the arena');
   assert.ok(squad.every(npc => npc.removed), 'the arena NPCs are removed with the player gone');
   assert.equal(h.variant(p, N.KING_NARNODE_SHAREEN).variant, 'chapter-4-returning-to-king-narnode');
   h.action(p, N.KING_NARNODE_SHAREEN, 'iKXnuQ');
@@ -481,7 +687,7 @@ test('Monkey Madness I: stage 0 route reaches completion and grants the reward o
 
   p.varbits.clear();
   (h.hooks.onPlayerLogin ?? []).forEach(fn => fn({ player: p }));
-  assert.deepEqual([121, 122, 126, 127].map(id => p.varbits.get(id)), [7, 3, 6, 5],
+  assert.deepEqual([121, 122, 126, 127].map(id => p.varbits.get(id)), [7, 3, 6, 6],
     'login restores the Quest Helper milestones from persisted quest state');
 
   // Repeating the completion action must not grant a second reward.
@@ -500,9 +706,12 @@ test('Monkey Madness I: stage 0 route reaches completion and grants the reward o
 test('Monkey Madness I recovery: lost seal and lost orders are reissued, Waymottin replaces a lost sigil', () => {
   const { h, p } = monkeyMadness();
   h.quest.setStage(p, 2);
-  assert.equal(h.variant(p, N.KING_NARNODE_SHAREEN).variant, 'chapter-1-talking-to-king-narnode-shareen');
+  // A lost seal has its own section, whose only step is the start page's seal box (no start question).
+  assert.equal(h.variant(p, N.KING_NARNODE_SHAREEN).variant, 'chapter-1-talking-to-king-narnode-after-losing-the-royal-seal');
+  assert.deepEqual(h.action(p, N.KING_NARNODE_SHAREEN, 'jVSc3d').steps.map(step => step.id), ['AT80aC']);
   h.action(p, N.KING_NARNODE_SHAREEN, 'AT80aC');
   assert.equal(p.inventory.getAmount(I.GNOME_ROYAL_SEAL), 1);
+  assert.equal(h.variant(p, N.KING_NARNODE_SHAREEN).variant, 'chapter-1-returning-to-king-narnode');
 
   h.quest.setStage(p, 3);
   p.inventory.adds(I.NARNODES_ORDERS, 1);
@@ -526,7 +735,11 @@ test('Monkey Madness I temple: the already-open trapdoor (4880) also descends', 
   p.moveTo(new core.Location(2807, 2784, 0));
   const event = h.object(p, O.TRAPDOOR_21, 'Climb-down');
   assert.equal(event.handled, true);
-  assert.deepEqual(tile(climbs.at(-1)), [2808, 9200, 0], 'the open trapdoor drops into the temple dungeon');
+  // The way down is a faded trip (capture local 1003132), not a Ladders climb.
+  assert.equal(climbs.length, 0);
+  ticks(2);
+  assert.deepEqual(here(p), [2807, 9201, 0], 'the open trapdoor drops into the temple dungeon');
+  ticks(4);
 });
 
 test('Monkey Madness I login does not spawn a second Grand Tree Daero', () => {
@@ -541,17 +754,19 @@ test('Monkey Madness I claims only its own climbs, in the direction the option n
   const { h, p } = monkeyMadness();
   const climbs = captureClimbs(h);
 
-  // The temple trapdoor on the surface: Climb-down drops into the dungeon.
+  // The temple trapdoor on the surface: Climb-down drops into the dungeon, as a faded trip of the quest's own.
   const trapdoor = climbRequest(p, O.TRAPDOOR_21, 2807, 2785, 0);
   h.emit('ladders:climb', trapdoor);
   assert.equal(trapdoor.handled, true);
-  assert.deepEqual(tile(climbs.at(-1)), [2808, 9200, 0]);
+  ticks(6);
+  assert.deepEqual(here(p), [2807, 9201, 0]);
+  assert.equal(climbs.length, 0, 'the trapdoor is not handed to Ladders');
 
   // The trapdoor's other option (Close) is not a climb.
   const close = climbRequest(p, O.TRAPDOOR_21, 2807, 2785, 0, 2);
   h.emit('ladders:climb', close);
   assert.equal(close.handled, false, 'Close is left to the Doors plugin');
-  assert.equal(climbs.length, 1);
+  assert.equal(climbs.length, 0);
 
   // The temple rope in the dungeon: the bare "Climb" option leads up.
   const rope = climbRequest(p, O.CLIMBING_ROPE_7, 2808, 9201, 0);
@@ -577,7 +792,7 @@ test('Monkey Madness I claims only its own climbs, in the direction the option n
   const elsewhere = climbRequest(p, O.CLIMBING_ROPE_7, 2800, 2800, 0);
   h.emit('ladders:climb', elsewhere);
   assert.equal(elsewhere.handled, false, 'the claim is scoped to the object placement');
-  assert.equal(climbs.length, 4);
+  assert.equal(climbs.length, 3);
 });
 
 test('Narnode stage and orders survive cancel/reopen through the imported transcript runner', () => {
@@ -676,9 +891,15 @@ test('MM1 yields throne object 4771 once MM2 is complete; MM2 canonical dialogue
   // Before MM2 completion, MM1 still owns the throne object and starts its route.
   const before = player();
   mm1.setStage(before, 8);
+  calls.length = 0;
   const beforeEvent = h.object(before, O.AWOWOGEI, 'Talk-to');
   assert.equal(beforeEvent.handled, true);
-  assert.equal(before.getAttribute('quest.monkey_madness_i.awowogei-met'), true);
+  // Awowogei counts as met once his "I will be back later" line is continued, so the
+  // throne's own conversation starting is what MM1 owning the object shows.
+  assert.ok(
+    calls.some(call => call.page === 'Monkey Madness I' && call.variant === 'chapter-3-talking-to-awowogei'),
+    `expected MM1's first audience, got ${JSON.stringify(calls)}`,
+  );
 
   // After real MM2 completion the throne object plays MM2's canonical page.
   const after = player();
@@ -706,18 +927,21 @@ test('MM1 yields throne object 4771 once MM2 is complete; MM2 canonical dialogue
 test('Monkey Madness I: a second sigil wear plays the "again" line', () => {
   const { h, p } = monkeyMadness();
   h.quest.setStage(p, 8);
-  h.action(p, N.GARKOR, 'vEetSW');
+  summonSquad(h, p);
   assert.equal(h.condition(p, N.GARKOR, 'VcMNHp'), true);
-  h.action(p, N.GARKOR, 'vEetSW');
+  const first = h.npcs.filter(npc => !npc.removed).length;
+  assert.equal(first, SQUAD_SIZE, 'the whole squad is mustered (capture local 1003132)');
+  summonSquad(h, p);
   assert.equal(h.condition(p, N.GARKOR, 'VcMNHp'), false);
   assert.equal(h.condition(p, N.GARKOR, 'pgN5Sw'), true);
-  assert.equal(h.npcs.filter(npc => !npc.removed).length, 3, 'a re-wear replaces the earlier arena');
+  assert.equal(h.npcs.filter(npc => !npc.removed).length, SQUAD_SIZE, 'a re-wear replaces the earlier arena');
+  (h.hooks.onPlayerLogout ?? []).forEach(fn => fn({ player: p }));
 });
 
 test('Monkey Madness I: a login back in the arena re-summons the squad, not a dead demon', () => {
   const { h, p } = monkeyMadness();
   h.quest.setStage(p, 8);
-  h.action(p, N.GARKOR, 'vEetSW');
+  summonSquad(h, p);
   h.condition(p, N.GARKOR, 'VcMNHp');
   p.setAttribute('quest.monkey_madness_i.demon-killed', true);
   (h.hooks.onPlayerLogout ?? []).forEach(fn => fn({ player: p }));
@@ -725,6 +949,7 @@ test('Monkey Madness I: a login back in the arena re-summons the squad, not a de
   (h.hooks.onPlayerLogin ?? []).forEach(fn => fn({ player: p }));
   const live = h.npcs.filter(npc => !npc.removed).map(npc => npc.getId()).sort((a, b) => a - b);
   assert.deepEqual(live, [N.GARKOR, N.ZOOKNOCK].sort((a, b) => a - b));
+  (h.hooks.onPlayerLogout ?? []).forEach(fn => fn({ player: p }));
 });
 
 test('Monkey Madness I: mm_main follows the live scale while saved stages stay', () => {
@@ -732,6 +957,9 @@ test('Monkey Madness I: mm_main follows the live scale while saved stages stay',
   const wire = stage => h.quest.varpValue(stage, p);
   assert.deepEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(wire), [0, 1, 2, 2, 2, 2, 2, 3, 4, 9, 10]);
   p.setAttribute('quest.monkey_madness_i.monkey-delivered', true);
+  assert.equal(wire(8), 4, 'the delivery alone keeps mm_main 4');
+  // Live sends mm_main 5 with Garkor's chapter 4 cutscene (capture local 1003132: "main 5", "garkor 5").
+  p.setAttribute('quest.monkey_madness_i.chapter4-seen', true);
   assert.equal(wire(8), 5);
   p.setAttribute('quest.monkey_madness_i.demon-killed', true);
   assert.equal(wire(8), 6);
@@ -755,12 +983,16 @@ test('Monkey Madness I: the Bamboo Gate crosses through its one gap', () => {
   const { h, p } = monkeyMadness();
   h.quest.setStage(p, 8);
   equip(p, core.Equipment.WEAPON_SLOT, I.KARAMJAN_MONKEY_GREEGREE); // only a monkey passes
-  p.moveTo(new core.Location(2719, 2764, 0));
+  // The gap is x 2721 (capture local 1003132: 2721,2765 -> 2721,2767), after Kruk's word to the archers.
+  p.moveTo(new core.Location(2721, 2765, 0));
   assert.equal(h.object(p, O.BAMBOO_GATE, 'Open').handled, true);
-  assert.deepEqual([p.getLocation().getX(), p.getLocation().getY()], [2720, 2767]);
-  p.moveTo(new core.Location(2722, 2770, 0));
+  continueDialogue(p);
+  ticks(6);
+  assert.deepEqual([p.getLocation().getX(), p.getLocation().getY()], [2721, 2767]);
   h.object(p, O.BAMBOO_GATE_2, 'Open');
-  assert.deepEqual([p.getLocation().getX(), p.getLocation().getY()], [2720, 2765]);
+  continueDialogue(p);
+  ticks(6);
+  assert.deepEqual([p.getLocation().getX(), p.getLocation().getY()], [2721, 2765]);
 });
 
 test('Monkey Madness I owns the temple trapdoor and denture doorway before the Doors plugin', () => {
@@ -771,13 +1003,21 @@ test('Monkey Madness I owns the temple trapdoor and denture doorway before the D
   const trapdoor = { player: p, objectId: O.TRAPDOOR_20, location: { x: 2807, y: 2785, z: 0 }, handled: false };
   h.emit('door:toggle', trapdoor);
   assert.equal(trapdoor.handled, true, 'Doors would swap in the open trapdoor a tile off, out of reach');
-  assert.deepEqual(tile(climbs.at(-1)), [2808, 9200, 0]);
+  ticks(3);
+  assert.deepEqual(here(p), [2807, 2784, 0], 'opening the trapdoor goes nowhere (capture local 1003132)');
+  const open = { player: p, objectId: O.TRAPDOOR_21, location: { x: 2807, y: 2785, z: 0 }, handled: false };
+  h.emit('door:toggle', open);
+  assert.equal(open.handled, true);
+  ticks(6);
+  assert.deepEqual(here(p), [2807, 9201, 0], 'the open trapdoor drops the player into the temple dungeon');
+  assert.equal(climbs.length, 0);
 
   p.moveTo(new core.Location(2764, 2763, 0));
   const doorway = { player: p, objectId: O.DOORWAY_7, location: { x: 2764, y: 2764, z: 0 }, handled: false };
   h.emit('door:toggle', doorway);
   assert.equal(doorway.handled, true);
-  assert.deepEqual([p.getLocation().getX(), p.getLocation().getY()], [2764, 2765]);
+  ticks(3);
+  assert.deepEqual([p.getLocation().getX(), p.getLocation().getY()], [2764, 2764], 'the porch walks through to the doorway tile');
 
   const elsewhere = { player: p, objectId: O.DOORWAY_7, location: { x: 3000, y: 3000, z: 0 }, handled: false };
   h.emit('door:toggle', elsewhere);
@@ -809,44 +1049,97 @@ test('Monkey Madness I: Narnode plays the after-quest talk until Monkey Madness 
 });
 
 test('Monkey Madness I: a human is jailed on every approach; Lumo counts the catches', () => {
-  const { h, p } = monkeyMadness();
-  const starts = [];
-  h.api.onCustomEvent('npc-dialogue:start', event => starts.push(event.variant));
+  // The plugin takes startTranscript from the runtime as it registers; record what the gnomes say.
+  const starts = [], boxes = [];
+  const originalStartTranscript = runtime.startTranscript;
+  runtime.startTranscript = function (api, player, npcId, page, variant, select, ...rest) {
+    starts.push(variant);
+    const raw = require('../data/definitions/npc-dialogues.json')[page]?.variants?.[variant] ?? [];
+    const steps = typeof select === 'function' ? select(raw) : raw;
+    boxes.push(steps.filter(step => step.type === 'message').map(step => step.text));
+    return originalStartTranscript.call(this, api, player, npcId, page, variant, select, ...rest);
+  };
+  let built;
+  try {
+    built = monkeyMadness();
+  } finally {
+    runtime.startTranscript = originalStartTranscript;
+  }
+  const { h, p } = built;
+  let mm2Complete = false;
+  h.api.onCustomEvent('quest:is-complete', request => {
+    if (request.key === 'monkey_madness_ii') request.complete = mm2Complete;
+  });
   h.quest.setStage(p, 7);
-  const atCell = () => p.getLocation().getX() === 2772 && p.getLocation().getY() === 2795;
+  // The knock-out lands the player on one of the cell's recorded tiles 7 ticks on and wakes them on
+  // tick 15 (capture local 1003132); the tile is Math.random's, fixed here to the first.
+  const random = Math.random;
+  Math.random = () => 0;
+  const atCell = () => p.getLocation().getX() === 2772 && p.getLocation().getY() === 2794;
+  const knockedOut = () => { ticks(16); p.manager.reset(); };
+  const valley = new core.Location(2721, 2746, 0); // the west valley below the Bamboo Gate
 
-  h.zone(p);
-  assert.ok(atCell(), 'the first approach jails the player');
-  h.object(p, O.JAIL_DOOR, 'Pick-lock');
-  assert.equal(p.getAttribute('quest.monkey_madness_i.jail'), 2);
-  h.zone(p);
-  assert.ok(atCell(), 'so does every later one (wiki: "placed in the jail cell again")');
-  assert.equal(p.getAttribute('quest.monkey_madness_i.jail'), 1, 'the lock can be picked again');
-  assert.equal(p.getAttribute('quest.monkey_madness_i.jail-count'), 2);
-  assert.ok(p.messages.includes('You have been hit by poisoned arrows and knocked out!'));
+  try {
+    p.moveTo(valley);
+    h.zone(p);
+    knockedOut();
+    assert.ok(atCell(), 'the first approach jails the player');
+    assert.equal(starts.at(-1), 'chapter-2-approaching-the-bamboo-gate', 'the gnomes welcome a newcomer');
+    assert.deepEqual(boxes.at(-1), ['You have been hit by poisoned arrows and knocked out!'], 'the arrows box comes first');
+    // The lock gives (a roll over its one-in-five fail chance), then the player walks through the door.
+    const pick = { player: p, objectId: O.JAIL_DOOR, clickType: 1, location: { x: 2771, y: 2795, z: 0 },
+      definition: { getActions: () => ['Pick-lock'] }, handled: false };
+    Math.random = () => 0.99;
+    (h.hooks.onObjectInteraction ?? []).forEach(fn => fn(pick));
+    ticks(8);
+    Math.random = () => 0;
+    assert.ok(p.messages.includes('You manage to pick the lock.'));
+    assert.deepEqual(here(p), [2771, 2796, 0], 'out of the cell');
+    p.moveTo(valley);
+    h.zone(p);
+    knockedOut();
+    assert.ok(atCell(), 'so does every later one (wiki: "placed in the jail cell again")');
+    assert.equal(p.getAttribute('quest.monkey_madness_i.jail-count'), 2);
+    assert.equal(starts.at(-1), 'chapter-2-getting-sent-back-to-jail');
 
-  p.moveTo(new core.Location(2720, 2764, 0));
-  h.object(p, O.BAMBOO_GATE, 'Open');
-  assert.ok(atCell(), 'a human opening the Bamboo Gate is shot down too');
+    p.moveTo(new core.Location(2721, 2765, 0));
+    h.object(p, O.BAMBOO_GATE_2, 'Open');
+    knockedOut();
+    assert.ok(atCell(), 'a human opening the Bamboo Gate is shot down too');
+    assert.equal(p.getAttribute('quest.monkey_madness_i.jail-count'), 3);
 
-  p.setAttribute('quest.monkey_madness_i.jail-count', 9);
-  assert.equal(h.condition(p, N.LUMO_3, 'rpSCo_'), false);
-  h.zone(p);
-  assert.equal(h.condition(p, N.LUMO_3, 'rpSCo_'), true, 'the tenth catch plays "ten times now"');
-  assert.equal(h.condition(p, N.LUMO_3, '2JIjG3'), false);
+    p.setAttribute('quest.monkey_madness_i.jail-count', 9);
+    assert.equal(h.condition(p, N.LUMO_3, 'rpSCo_'), false);
+    p.moveTo(valley);
+    h.zone(p);
+    knockedOut();
+    assert.equal(h.condition(p, N.LUMO_3, 'rpSCo_'), true, 'the tenth catch plays "ten times now"');
+    assert.equal(h.condition(p, N.LUMO_3, '2JIjG3'), false);
 
-  p.setAttribute('quest.monkey_madness_i.jail-count', 100);
-  h.action(p, N.LUMO_3, 'rB_S-V');
-  assert.equal(p.inventory.getAmount(I.STUFFED_MONKEY), 1, 'Lumo throws the stuffed monkey');
+    p.setAttribute('quest.monkey_madness_i.jail-count', 100);
+    h.action(p, N.LUMO_3, 'rB_S-V');
+    assert.equal(p.inventory.getAmount(I.STUFFED_MONKEY), 1, 'Lumo throws the stuffed monkey');
 
-  equip(p, core.Equipment.WEAPON_SLOT, I.KARAMJAN_MONKEY_GREEGREE);
-  p.moveTo(new core.Location(2720, 2750, 0));
-  h.zone(p);
-  assert.equal(p.getLocation().getY(), 2750, 'monkey form walks past the archers');
-  equip(p, core.Equipment.WEAPON_SLOT, -1);
-  h.quest.setStage(p, 9);
-  h.zone(p);
-  assert.equal(p.getLocation().getY(), 2750, 'no jail once the quest is complete');
+    equip(p, core.Equipment.WEAPON_SLOT, I.KARAMJAN_MONKEY_GREEGREE);
+    p.moveTo(new core.Location(2720, 2750, 0));
+    h.zone(p);
+    ticks(16);
+    assert.equal(p.getLocation().getY(), 2750, 'monkey form walks past the archers');
+    equip(p, core.Equipment.WEAPON_SLOT, -1);
+    // The archers still shoot a human after this quest; Monkey Madness II ends that (the Bamboo Gate's
+    // "after the quest's sequel" path).
+    h.quest.setStage(p, 9);
+    h.zone(p);
+    knockedOut();
+    assert.ok(atCell(), 'a human is still shot down after this quest');
+    p.moveTo(new core.Location(2720, 2750, 0));
+    mm2Complete = true;
+    h.zone(p);
+    ticks(16);
+    assert.equal(p.getLocation().getY(), 2750, 'no jail once Monkey Madness II is complete');
+  } finally {
+    Math.random = random;
+  }
 });
 
 test('Monkey Madness I: the sent-back page is a random block plus the catch-count conditions', () => {
@@ -856,7 +1149,7 @@ test('Monkey Madness I: the sent-back page is a random block plus the catch-coun
   const page = pages['Monkey Madness I'].variants['chapter-2-getting-sent-back-to-jail'];
   assert.equal(page.filter(step => step.type === 'random').length, 1);
   assert.deepEqual(page.filter(step => step.type === 'condition').map(step => step.id),
-    ['rpSCo_', '2JIjG3', 'KVGnoh', 'k9jVap', 'YoHOAf']);
+    ['rDup8m', 'rpSCo_', '2JIjG3', 'KVGnoh', 'k9jVap', 'YoHOAf']); // rDup8m (5 catches) imported with the recorded lines
 });
 
 test('Monkey Madness I: the south-east bridge ladder, the jump and the hangar exit', () => {

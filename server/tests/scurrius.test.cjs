@@ -51,6 +51,17 @@ const api = new Proxy({
   },
 }, { get: (target, key) => target[key] ?? (() => {}) });
 
+/** A fixture which moves must register and leave through the real world collision lifecycle. */
+function registeredNpc(t, id, at) {
+  const npc = core.NPC.create(id, at);
+  assert.ok(core.World.getNpcs().add(npc, true));
+  t.after(() => {
+    TaskManager.cancelTasks(npc);
+    core.World.getNpcs().remove(npc);
+  });
+  return npc;
+}
+
 let gamevals = null;
 const runTicks = (n = 1) => { for (let i = 0; i < n; i++) TaskManager.process(); };
 
@@ -503,10 +514,9 @@ test("rat calls are at least 41 ticks apart, as captured", () => {
   assert.ok(seen({ phase: "enraged", ratWaves: 1, lastCallAt: 100 }, 141).has("summon"));
 });
 
-test("he eats in rounds of three to five heals, swipes three to five times, and goes back for more", () => {
+test("he eats in rounds of three to five heals, swipes three to five times, and goes back for more", (t) => {
   const { startFeeding, feedingTurn, FEED_HEALS, MELEE_BETWEEN_ROUNDS } = Fight._test;
-  const npc = core.NPC.create(Common.SOLO_ID, Common.location(Common.FEEDING_SPOTS[1].stand));
-  npc.isRegistered = () => true;
+  const npc = registeredNpc(t, Common.SOLO_ID, Common.location(Common.FEEDING_SPOTS[1].stand));
   npc.setHitpoints(300);
   const state = Fight.stateOf(npc);
   const spot = Common.FEEDING_SPOTS[1];
@@ -622,10 +632,9 @@ test("getting up, he walks two tiles off the pile, never towards it", () => {
   }
 });
 
-test("in the middle he turns only to stomp, at his target's tile, and casts from the way he faces", () => {
+test("in the middle he turns only to stomp, at his target's tile, and casts from the way he faces", (t) => {
   const { facingFor, handTile } = Fight._test;
-  const npc = core.NPC.create(Common.SOLO_ID, Common.location(Common.CENTRE_TILE));
-  npc.isRegistered = () => true;
+  const npc = registeredNpc(t, Common.SOLO_ID, Common.location(Common.CENTRE_TILE));
   npc.setHitpoints(100);
   const state = Fight.stateOf(npc);
   state.phase = "enraged";
@@ -686,8 +695,7 @@ test("his bolts and fur balls land four ticks after the cast, as the flight ends
 test("his bolts and fur balls are rolled as they land, after the player's prayer click that tick", (t) => {
   const { Player } = require("../dist/game/entity/impl/player/Player");
   const { PrayerHandler, CombatType, CombatFactory } = core;
-  const npc = core.NPC.create(Common.SOLO_ID, Common.location(Common.FEEDING_SPOTS[1].stand));
-  npc.isRegistered = () => true;
+  const npc = registeredNpc(t, Common.SOLO_ID, Common.location(Common.FEEDING_SPOTS[1].stand));
   npc.setHitpoints(500);
   const player = new Player(null);
   const sender = new Proxy({}, { get: () => () => sender });
@@ -740,8 +748,7 @@ test("his bolts and fur balls are thrown at every player in the room at once (#4
   // Captured (recording 84, public lair): each cast sends one projectile per player in the room,
   // all from the same tile, and each lands on its own player; a player outside gets none.
   const { Player } = require("../dist/game/entity/impl/player/Player");
-  const npc = core.NPC.create(Common.PUBLIC_ID, Common.location(Common.CENTRE_TILE));
-  npc.isRegistered = () => true;
+  const npc = registeredNpc(t, Common.PUBLIC_ID, Common.location(Common.CENTRE_TILE));
   npc.setHitpoints(300);
   const state = Fight.stateOf(npc);
   state.phase = "enraged";
@@ -794,8 +801,7 @@ function betweenRounds(t, target) {
   const { startFeeding, feedingTurn } = Fight._test;
   const clock = { now: 5000 };
   t.mock.method(core.World, "getProcessCycle", () => clock.now);
-  const npc = core.NPC.create(Common.SOLO_ID, Common.location(Common.FEEDING_SPOTS[1].stand));
-  npc.isRegistered = () => true;
+  const npc = registeredNpc(t, Common.SOLO_ID, Common.location(Common.FEEDING_SPOTS[1].stand));
   npc.setHitpoints(300);
   const state = Fight.stateOf(npc);
   startFeeding(npc, state, Common.FEEDING_SPOTS[1]);

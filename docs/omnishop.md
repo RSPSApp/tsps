@@ -6,7 +6,7 @@ Jagex's shared reward shop interface: `omnishop_main` (819) with `omnishop_side`
 - `omnishop_stock_data` (40): obj, cost pairs and modifiers, restricted, buyable, sellable, view-only, sold noted, transaction multiplier
 - `omnishop_currency_data` (41): obj or none, names, graphic
 
-The interface draws itself from those tables. `server/plugins/interface/Omnishop.plugin.js` opens a shop, keeps the selection varps and balances right, and does the buying and selling. Mixology Rewards, the Boat Emporium (`sailing_boat_shop`, Sailing's Buy-boat), the Agility Arena Store (`agilityarena_rewards_newshop`, Pirate Jackie's Trade), and Castle Wars (`cw_shop_data`, Lanthus's Trade) use it. Other omnishops in the cache (Tithe Farm, Bounty Hunter, Trouble Brewing, Forestry, abyssal pearls) can move onto it the same way.
+The interface draws itself from those tables. `server/plugins/interface/Omnishop.plugin.js` opens a shop, keeps the selection varps and balances right, and does the buying and selling. Mixology Rewards, the Boat Emporium (`sailing_boat_shop`, Sailing's Buy-boat), the Agility Arena Store (`agilityarena_rewards_newshop`, Pirate Jackie's Trade), Castle Wars (`cw_shop_data`, Lanthus's Trade) and Grace's Graceful Clothing (`rooftops_shop_data` and `rooftops_shop_data_coins`, Grace's Trade) use it. Other omnishops in the cache (Tithe Farm, Bounty Hunter, Trouble Brewing, Forestry, abyssal pearls) can move onto it the same way.
 
 ## Plugging a shop in
 

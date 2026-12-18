@@ -35,7 +35,7 @@ before(async () => {
 });
 
 function setup() {
-  const hooks = { variants: [], conditions: [], npcs: [], named: new Map(), objects: [], routes: [], items: [], itemOnNpc: [], itemActions: [], interfaceClicks: [], groundClick: [], groundPickup: [], deaths: [], zones: [], ladders: [], login: [], logout: [], custom: new Map() };
+  const hooks = { variants: [], conditions: [], npcs: [], named: new Map(), namedObjects: new Map(), objects: [], routes: [], items: [], itemOnNpc: [], itemActions: [], interfaceClicks: [], groundClick: [], groundPickup: [], deaths: [], zones: [], ladders: [], login: [], logout: [], custom: new Map() };
   const tasks = [];
   let lastPrompt = null;
   let tick = 0;
@@ -209,20 +209,41 @@ function setup() {
   };
   const clickObject = (objectId) => { for (const fn of hooks.objects) fn({ player, objectId, clickType: 1 }); };
   const clickInterface = (groupId, childId, slot) => { const event = { player, groupId, childId, slot, handled: false }; for (const fn of hooks.interfaceClicks) fn(event); return event; };
-  // These quest-unit calls still use their direct object hook. Register the real
-  // sailing control requests; dispatcher order is outside this quest-unit helper.
-  require('../plugins/skills/sailing/Helm.Sailing').register({ ...api, onObjectInteraction() {}, onObjectRoute() {} });
+  // The real Sailing controls, with their named handlers (Helm, Sails, Gangplank) behind the quest's own hook.
+  const sailingApi = { ...api, setUsableFromDeck() {}, onServerStartup() {}, onObjectRoute() {},
+    onObjectInteraction(name, actions) { hooks.namedObjects.set(name, actions); } };
+  require('../plugins/skills/sailing/Helm.Sailing').register(sailingApi);
+  require('../plugins/skills/sailing/Gangplank.Sailing').register(sailingApi);
   require('../plugins/skills/sailing/Panel.Sailing').register({ ...api, onPlayerLogin() {} });
   unitHelms.add({ player, api, hooks });
   return { api, core, hooks, player, attrs, persistentKeys, saveState, restoreState, relog, inventory, varbits, messages, xp, levels, sailing, location, emit, action, line, variant, tickOnce, answerPrompt, clickObject, clickInterface, interfaces, scripts, cameras, hints, modes, flags, get lastLineSpeakerId() { return lastLineSpeakerId; }, get closedInterfaces() { return closedInterfaces; }, prompt: () => lastPrompt, setLocation(value) { location = value; } };
 }
 
-function clickAction(h, objectId, name, actions, optionIndex) {
-  const event = { player: h.player, objectId, clickType: optionIndex + 1,
+/** A click as the dispatcher runs it: the quest's hook, then Sailing's handler for the loc's name. */
+function clickAction(h, objectId, name, actions, optionIndex, location) {
+  const event = { player: h.player, objectId, clickType: optionIndex + 1, location,
     definition: { getName: () => name, getInteractions: () => actions }, handled: false };
-  for (const fn of h.hooks.objects) fn(event);
+  for (const fn of h.hooks.objects) if (!event.handled) fn(event);
+  const action = event.handled ? undefined : h.hooks.namedObjects.get(name)?.[actions[optionIndex]];
+  if (action && action(event) !== false) event.handled = true;
   return event;
 }
+
+/** Will's boarding (or return) action: the screen fades out, and a tick later the player is aboard. */
+function board(h, stepId = 'BDfVg8') {
+  h.action(h.core.NpcIdentifiers.WILL, stepId);
+  h.tickOnce();
+}
+
+const NAVIGATE = ['Navigate', null, null, null, null];
+const STOP_NAVIGATING = ['Stop-navigating', null, null, null, null];
+const SAIL_OPTIONS = ['Trim', 'Set', null, null, 'Un-set'];
+const clickHelm = (h, actions = NAVIGATE) => clickAction(h, 59620, 'Helm', actions, 0);
+const clickSails = (h, option) => clickAction(h, 59553, 'Sails', SAIL_OPTIONS, SAIL_OPTIONS.indexOf(option));
+const deployHook = (h) => clickAction(h, 60480, 'Salvaging hook', ['Deploy', null, null, null, 'Modify'], 0);
+const disembarkAt = (h, dockId) => clickAction(h, 59835, 'Gangplank', ['Disembark'], 0,
+  sailingContent.content().docks.find((dock) => dock.id === dockId).gangplank);
+const isShipTarget = (camera) => camera[0] === 'target' && Number.isInteger(camera[1].worldEntity);
 
 function load(harness, file) {
   require(path.join(__dirname, '..', 'plugins', 'quests', 'quests', file))(harness.api);
@@ -241,10 +262,10 @@ test('Pandemonium uses the captured varbit stages and the real raft cargo route'
   assert.equal(quest.getStage(h.player), 2, 'building the Yes branch does not finish the interview (live: 2 at Yes)');
   interview.before();
   assert.equal(quest.getStage(h.player), 4);
-  h.action(h.core.NpcIdentifiers.WILL, 'BDfVg8');
+  board(h);
   assert.equal(quest.getStage(h.player), 6);
   h.tickOnce(); h.tickOnce();
-  assert.ok(h.cameras.some((camera) => camera[0] === 'target' && Number.isInteger(camera[1].worldEntity)), 'free tutorial ship camera');
+  assert.equal(h.cameras.some(isShipTarget), false, 'the camera stays on the player until the helm is taken (rsprox 242)');
   h.hooks.named.get('Will')['Talk-to']({ player: h.player, npcId: h.core.NpcIdentifiers.WILL, definition: { getName: () => 'Will' } });
   assert.equal(quest.getStage(h.player), 6, 'the instructions are still pending');
   h.emit('npc-dialogue:line', { npcId: h.core.NpcIdentifiers.WILL, text: 'Over to you, [player name]! Take the helm when ready.',
@@ -368,7 +389,7 @@ test('Pandemonium shows the live intro HUD steps, crew lines and stop-to-arrive 
   Math.random = () => 0; // Anne, and each kind's first captured line
   try {
     h.emit('npc-dialogue:hook', { npcId: h.core.NpcIdentifiers.WILL, hook: 'quest:pandemonium:start' });
-    h.action(h.core.NpcIdentifiers.WILL, 'BDfVg8');
+    board(h);
     assert.ok(h.scripts.some((entry) => entry.uid === ((161 << 16) | 8) && entry.id === 345), 'sailing_intro_hud opens aboard');
     const ship = StaticShips.all()[0];
     const briefing = h.emit('npc-dialogue:line', { npcId: h.core.NpcIdentifiers.WILL, text: 'Over to you, [player name]! Take the helm when ready.',
@@ -409,7 +430,7 @@ test('Pandemonium shows the live intro HUD steps, crew lines and stop-to-arrive 
 function underWay(h, quest) {
   const StaticShips = require('../plugins/skills/sailing/StaticShips.Sailing');
   h.emit('npc-dialogue:hook', { npcId: h.core.NpcIdentifiers.WILL, hook: 'quest:pandemonium:start' });
-  h.action(h.core.NpcIdentifiers.WILL, 'BDfVg8');
+  board(h);
   const ship = StaticShips.all()[0];
   const briefing = h.emit('npc-dialogue:line', { npcId: h.core.NpcIdentifiers.WILL, text: 'Over to you, [player name]! Take the helm when ready.',
     step: { speaker: 'Anne' }, pages: [{ page: 'Pandemonium', variants: ['at-the-boat-talking-to-anne-or-will'] }] });
@@ -587,7 +608,13 @@ test('Pandemonium Jim tutorial boxes, Old Grog and the version 2 stage migration
   quest.setStage(h.player, 28);
   const { Sailing: SailingCore } = require('../dist/game/content/sailing/Sailing');
   SailingCore.giveBoat(h.player, 'raft', 'the_pandemonium');
-  h.action(h.core.NpcIdentifiers.JUNIOR_JIM_2, 'TIfJ86');
+  let resumed = 0;
+  const trip = h.action(h.core.NpcIdentifiers.JUNIOR_JIM_2, 'TIfJ86');
+  trip.wait(() => { resumed++; });
+  h.tickOnce(); h.tickOnce();
+  assert.equal(resumed, 0, 'Jim waits for the screen to fade back in');
+  h.tickOnce();
+  assert.equal(resumed, 1);
   assert.ok(h.scripts.some((entry) => entry.uid === ((161 << 16) | 8) && entry.id === 345), 'the shipyard HUD opened');
   const before = h.scripts.filter((entry) => entry.close === ((161 << 16) | 8)).length;
   h.api.emitCustomEvent('sailing:shipyard-visit-ended', { player: h.player, questVisit: true });
@@ -619,6 +646,96 @@ test('Pandemonium Jim tutorial boxes, Old Grog and the version 2 stage migration
     assert.equal(quest.getStage(h.player), live, `version 2 stage ${saved} -> ${live}`);
     assert.equal(h.attrs.get('pandemonium:stage-version'), 3);
     for (const logout of h.hooks.logout) logout({ player: h.player });
+  }
+});
+
+/** The quest's fades ("out 15", "in 50") and moves, by the tick they came on, from now. */
+function watchFades(h) {
+  const log = [], sender = h.player.getPacketSender(), moveTo = h.player.moveTo;
+  let tick = 0;
+  sender.mountSubInterface = (uid, id, type, options) => {
+    const args = options.postScripts[0].args;
+    log.push([tick, `${args[1] === 255 ? 'out' : 'in'} ${args[4]}`]);
+    return {};
+  };
+  h.player.moveTo = (to) => { log.push([tick, 'move']); moveTo(to); };
+  return { log, pass(ticks) { for (let i = 0; i < ticks; i++) { tick++; h.tickOnce(); } } };
+}
+
+test('Pandemonium boards the ship and goes to the shipyard in the dark (rsprox 242, 1002482 ticks 3171-3174, 3544-3547)', () => {
+  const h = setup();
+  const quest = load(h, 'Pandemonium.Quest.js');
+  const StaticShips = require('../plugins/skills/sailing/StaticShips.Sailing');
+  for (const stale of StaticShips.all()) StaticShips.dispose(stale);
+  const lines = spokenLines(h);
+  try {
+    const boarding = watchFades(h);
+    h.action(h.core.NpcIdentifiers.WILL, 'BDfVg8');
+    assert.equal(StaticShips.all().length, 0, 'still on the dock as the screen fades');
+    assert.equal(h.varbits.get(6719), 2, 'the minimap goes with it');
+    boarding.pass(1);
+    assert.equal(StaticShips.all().length, 1);
+    boarding.pass(1);
+    assert.equal(h.varbits.get(6719), 0);
+    assert.equal(lines.length, 0);
+    boarding.pass(1);
+    assert.equal(lines[0], 'Lovely! The open sea!');
+    assert.deepEqual(boarding.log.filter(([, entry]) => entry !== 'move'), [[0, 'out 15'], [2, 'in 15']]);
+    for (const logout of h.hooks.logout) logout({ player: h.player });
+
+    quest.setStage(h.player, 28);
+    require('../dist/game/content/sailing/Sailing').Sailing.giveBoat(h.player, 'raft', 'the_pandemonium');
+    const trip = watchFades(h);
+    h.action(h.core.NpcIdentifiers.JUNIOR_JIM_2, 'TIfJ86').wait(() => trip.log.push(['', 'Jim']));
+    trip.pass(3);
+    assert.deepEqual(trip.log, [[0, 'out 15'], [1, 'move'], [2, 'in 15'], ['', 'Jim']]);
+  } finally {
+    for (const logout of h.hooks.logout) logout({ player: h.player });
+  }
+});
+
+test('Pandemonium Old Grog leaves in the dark (rsprox 242, 1002482 ticks 4114-4118)', () => {
+  const h = setup();
+  const quest = load(h, 'Pandemonium.Quest.js');
+  quest.setStage(h.player, 46);
+  for (const login of h.hooks.login) login({ player: h.player });
+  const grogId = h.core.CacheDefinitions.getNpcId('sailing_intro_grog');
+  let gone = null;
+  const fades = watchFades(h);
+  h.api.removeNpc = (npc) => { if (npc.getId() === grogId) gone = fades.log.length; };
+  h.emit('npc-dialogue:action', { npcId: h.core.NpcIdentifiers.SQUAWKING_STEVE_BEANIE, stepId: 'C5l2Ww', kind: 'message' });
+  assert.notEqual(h.varbits.get(6719), 2);
+  fades.pass(1);
+  assert.equal(h.varbits.get(6719), 2, 'the minimap goes a tick after the fade starts');
+  fades.pass(1);
+  assert.equal(gone, null, 'there until the screen is dark');
+  fades.pass(1);
+  assert.equal(gone, 1, 'gone before the fade in');
+  fades.pass(1);
+  assert.deepEqual(fades.log, [[0, 'out 50'], [4, 'in 50']]);
+  assert.equal(h.varbits.get(6719), 0);
+  for (const logout of h.hooks.logout) logout({ player: h.player });
+});
+
+test('Pandemonium Jim\'s camera shots narrow the view, and walking away gives it back', () => {
+  for (const ending of ['continue', 'walk away']) {
+    const h = setup();
+    load(h, 'Pandemonium.Quest.js');
+    const hidden = [], sender = h.player.getPacketSender();
+    sender.sendHideNpcOps = (on) => { hidden.push(on); return sender; };
+    let current = {};
+    h.player.getDialogueManager = () => ({ isActive: () => !!current, getCurrent: () => current });
+    const board = h.emit('npc-dialogue:action', { npcId: h.core.NpcIdentifiers.JUNIOR_JIM_2, stepId: 'VOIS_P', kind: 'message' });
+    for (let i = 0; i < 5; i++) h.tickOnce();
+    assert.equal(h.varbits.get(4606), 4, `${ending}: fov_clamp while the box is up`);
+    assert.deepEqual(hidden, [true]);
+    assert.equal(h.cameras.at(-1)[0], 'look');
+    if (ending === 'continue') board.after();
+    current = null;
+    h.tickOnce(); h.tickOnce();
+    assert.equal(h.varbits.get(4606), 0, ending);
+    assert.deepEqual(hidden, [true, false], ending);
+    assert.equal(h.cameras.filter((camera) => camera[0] === 'reset').length, 1, ending);
   }
 });
 
@@ -876,19 +993,20 @@ test('Pandemonium uses the actual static-ship blueprint and its lifecycle hooks'
   assert.deepEqual(definition.walkableTiles, [[3, 2], [3, 3], [3, 4], [3, 5], [4, 2], [4, 3], [4, 4], [4, 5]]);
   assert.equal(definition.deckLocs.find((loc) => loc.part === 'helm').id, 59620);
   const quest = load(h, 'Pandemonium.Quest.js');
-  h.action(h.core.NpcIdentifiers.WILL, 'BDfVg8');
+  board(h);
   assert.equal(StaticShips.all().length, 1, 'one owner-only static ship');
   const ship = StaticShips.all()[0];
   assert.equal(ship.boat.ownerOnly, true);
   assert.equal(ship.boat.ownerPlayerId, 1);
-  assert.equal(`${ship.boat.tileX},${ship.boat.tileY}`, '3056,3190', 'captured start root');
+  assert.equal(`${ship.boat.fineX / 128},${ship.boat.fineY / 128}`, '3054.5,3193.5', 'where every rev 242 recording starts');
   assert.equal(BoatManager.getBoatAboard(h.player), ship.boat, 'the player boards the real deck');
   assert.ok(BoatManager.getSpec(ship.boat).locs.some((loc) => loc.id === 59620), 'real helm loc on deck');
   assert.ok(StaticShips.get(ship.boat.entityIndex), 'the shared registry owns it');
   quest.setStage(h.player, 10);
   const sail = BoatManager.getSpec(ship.boat).locs.find((loc) => loc.part === 'sails');
   const sailActions = h.core.CacheDefinitions.getObject(59553).actions;
-  assert.equal(clickAction(h, 59553, 'Sails', sailActions, 0).handled, false, 'the Trim option is not the tutorial raise-sails action');
+  clickAction(h, 59553, 'Sails', sailActions, 0);
+  assert.equal(h.messages.at(-1), 'You or a crewmate must be navigating at the helm to adjust the sails.', 'Trim without the helm');
   assert.equal(ship.boat.moveMode, 0);
   clickAction(h, 59553, 'Sails', sailActions, 1);
   assert.equal(quest.getStage(h.player), 10, 'sails alone do not reach the wreck');
@@ -918,8 +1036,6 @@ test('Pandemonium uses the actual static-ship blueprint and its lifecycle hooks'
   assert.equal(h.varbits.get(sailingContent.VARBIT.SIDEPANEL_PLAYER_AT_HELM), 0);
   assert.equal(h.varbits.get(sailingContent.VARBIT.SIDEPANEL_HELM_STATUS), 1);
   assert.equal(h.varbits.get(sailingContent.VARBIT.SIDEPANEL_BOAT_MOVE_MODE), 0);
-  assert.equal(h.attrs.get('pandemonium:tutorial-helm'), true);
-  assert.equal(h.attrs.get('pandemonium:tutorial-sails'), true);
   assert.ok(BoatManager.getSpec(ship.boat).locs.some((loc) => loc.id === 60480), 'the placed salvage parent is already on the deck');
   assert.equal(BoatManager.getSpec(ship.boat).locs.some((loc) => loc.id === 60464), false, 'the world wreck is not added to the deck');
   const firstIndex = ship.boat.entityIndex;
@@ -928,7 +1044,7 @@ test('Pandemonium uses the actual static-ship blueprint and its lifecycle hooks'
   assert.notEqual(StaticShips.all()[0], ship, 'a new ship object replaces the old one');
   h.action(h.core.NpcIdentifiers.WILL, 'hQBGdU');
   assert.equal(StaticShips.all().length, 0, 'push-overboard disposes the quest ship');
-  h.action(h.core.NpcIdentifiers.WILL, 'BDfVg8');
+  board(h);
   assert.equal(StaticShips.all().length, 1, 'boarding again after cleanup');
   assert.equal(StaticShips.all()[0].boat.ownerOnly, true);
   h.action(h.core.NpcIdentifiers.WILL, 'hQBGdU');
@@ -947,7 +1063,7 @@ test('Pandemonium spawns the captured crew on the static deck at interactable co
   };
   try {
     load(h, 'Pandemonium.Quest.js');
-    h.action(h.core.NpcIdentifiers.WILL, 'BDfVg8');
+    board(h);
     const ship = StaticShips.all()[0];
     assert.ok(ship, 'static tutorial ship spawned');
     const will = calls.find((call) => call.npcId === 14958);
@@ -1031,8 +1147,8 @@ test('Pandemonium relog restores stages 12/14 at the earned wreck, docked and ar
   for (const login of h.hooks.login) login({ player: h.player });
   let ship = StaticShips.all()[0];
   assert.ok(ship, 'stage 12 login restores the actual static ship');
-  assert.equal(ship.boat.tileX, 3035);
-  assert.equal(ship.boat.tileY, 3048);
+  assert.equal(`${ship.boat.fineX / 128},${ship.boat.fineY / 128}`, '3032,3039.75',
+    'a save with no position is put where a live player stopped (1001900)');
   assert.equal(BoatManager.getBoatAboard(h.player), ship.boat, 'the player is restored on the deck');
   assert.equal(ship.boat.moveMode, 0, 'the voyage is stopped at the wreck');
   assert.equal(ship.boat.helmPlayerId, undefined, 'stage 12 recovery does not reacquire a live helm');
@@ -1054,22 +1170,17 @@ test('Pandemonium relog restores stages 12/14 at the earned wreck, docked and ar
 
   // Logout at stage 14 and relog: restore at the earned wreck, still one hook, cup still once.
   quest.setStage(h.player, 14);
-  h.attrs.set('pandemonium:tutorial-helm', true);
-  h.attrs.set('pandemonium:tutorial-sails', true);
   for (const logout of h.hooks.logout) logout({ player: h.player });
   assert.equal(StaticShips.all().length, 0, 'logout disposes the temporary ship');
   for (const login of h.hooks.login) login({ player: h.player });
   ship = StaticShips.all()[0];
   assert.ok(ship, 'stage 14 relog rebuilds the actual static ship');
-  assert.equal(ship.boat.tileX, 3035);
-  assert.equal(ship.boat.tileY, 3048);
+  assert.equal(`${ship.boat.fineX / 128},${ship.boat.fineY / 128}`, '3032,3039.75');
   assert.equal(BoatManager.getBoatAboard(h.player), ship.boat);
-  assert.equal(ship.boat.helmPlayerId, undefined, 'earned flags do not re-grip the helm at stage 14');
+  assert.equal(ship.boat.helmPlayerId, undefined, 'a relog does not re-grip the helm at stage 14');
   assert.equal(ship.boat.moveMode, 0);
   assert.equal(h.varbits.get(sailingContent.VARBIT.FACILITY_LOCKEDIN), 0);
   assert.equal(h.varbits.get(sailingContent.VARBIT.SIDEPANEL_PLAYER_AT_HELM), 0);
-  assert.equal(h.attrs.get('pandemonium:tutorial-helm'), true, 'earned capability remains saved');
-  assert.equal(h.attrs.get('pandemonium:tutorial-sails'), true);
   assert.equal(BoatManager.getSpec(ship.boat).locs.filter((loc) => loc.id === 60480).length, 1);
   h.action(h.core.NpcIdentifiers.WILL, 'p40qKY');
   assert.equal(quest.getStage(h.player), 14);
@@ -1085,7 +1196,7 @@ test('Pandemonium deck hook routes Deploy from the player pose instead of the al
   const { MovementQueue } = require('../dist/game/model/movement/MovementQueue');
   const { Location } = require('../dist/game/model/Location');
   const quest = load(h, 'Pandemonium.Quest.js');
-  h.action(h.core.NpcIdentifiers.WILL, 'BDfVg8');
+  board(h);
   const ship = StaticShips.all()[0];
   h.player.moveTo(new Location(ship.boat.deckBaseX + 3, ship.boat.deckBaseY + 3, 0));
   const object = { getLocation: () => new Location(ship.boat.deckBaseX + 2, ship.boat.deckBaseY + 3, 0) };
@@ -1260,18 +1371,18 @@ test('Crab bottle recovery reports only after the collection is actually granted
   assert.ok(!said.some((message) => message.includes('familiar shells')), 'recovery is not announced before it is given');
 });
 
-test('Pandemonium camera follows the rendered ship freely before and after the helm is taken', () => {
+test('Pandemonium camera stays on the player aboard and follows the ship from the helm', () => {
   const h = setup();
   const StaticShips = require('../plugins/skills/sailing/StaticShips.Sailing');
   const { BoatManager } = require('../dist/game/content/sailing/BoatManager');
   for (const stale of StaticShips.all()) StaticShips.dispose(stale);
   const quest = load(h, 'Pandemonium.Quest.js');
   try {
-    h.action(h.core.NpcIdentifiers.WILL, 'BDfVg8');
+    board(h);
     const ship = StaticShips.all()[0];
     h.tickOnce(); h.tickOnce();
     assert.equal(h.cameras.filter((camera) => camera[0] === 'move' || camera[0] === 'look').length, 0);
-    assert.deepEqual(h.cameras.at(-1), ['target', { worldEntity: ship.boat.entityIndex }]);
+    assert.equal(h.cameras.some(isShipTarget), false, 'boarding leaves the camera on the player');
     quest.setStage(h.player, 10);
     clickAction(h, 59620, 'Helm', ['Navigate', 'Escape'], 0);
     assert.deepEqual(h.cameras.at(-1), ['target', { worldEntity: ship.boat.entityIndex }],
@@ -1284,6 +1395,7 @@ test('Pandemonium camera follows the rendered ship freely before and after the h
     assert.equal(h.cameras.filter((camera) => camera[0] === 'move' || camera[0] === 'look').length, 0,
       'arrival keeps the voyage context; the captured fixed camera belongs to later Deploy');
     assert.equal(quest.getStage(h.player), 12);
+    assert.deepEqual(h.cameras.at(-1), ['target', { player: h.player.getIndex() }], 'arrival puts it back on the player');
   } finally {
     for (const logout of h.hooks.logout) logout({ player: h.player });
   }
@@ -1299,7 +1411,7 @@ test('Pandemonium cancels departed ship cameras and offers boarding again from t
   h.api.onCustomEvent('npc-dialogue:line', (event) => lines.push(event.text));
   const talk = () => h.hooks.named.get('Will')['Talk-to']({ player: h.player, npcId: h.core.NpcIdentifiers.WILL, definition: { getName: () => 'Will' } });
   try {
-    h.action(h.core.NpcIdentifiers.WILL, 'BDfVg8');
+    board(h);
     h.action(h.core.NpcIdentifiers.WILL, 'VuZpfc');
     h.tickOnce(); h.tickOnce();
     assert.deepEqual(h.cameras.at(-1), ['reset']);
@@ -1308,15 +1420,14 @@ test('Pandemonium cancels departed ship cameras and offers boarding again from t
     talk();
     assert.equal(lines.at(-1), 'Hello there, [player name]. Shall we hop back aboard our ship?');
     assert.equal(quest.getStage(h.player), 6, 'dock talk does not advance the missing ship');
-    h.action(h.core.NpcIdentifiers.WILL, 'Nm7LVw');
+    board(h, 'Nm7LVw');
     assert.ok(BoatManager.getBoatAboard(h.player), 'the return action boards a new ship');
     const replaced = StaticShips.all()[0];
     replaced.boat.fineX = 3400 * 128;
-    h.action(h.core.NpcIdentifiers.WILL, 'BDfVg8');
+    board(h);
     h.tickOnce();
-    assert.deepEqual(h.cameras.at(-1), ['target', { worldEntity: StaticShips.all()[0].boat.entityIndex }],
-      'a replacement targets its own ship, never the departed one');
-    h.action(h.core.NpcIdentifiers.WILL, 'BDfVg8');
+    assert.equal(h.cameras.some(isShipTarget), false, 'no ship is targeted before its helm is taken');
+    board(h);
     quest.setStage(h.player, 10);
     clickAction(h, 59620, 'Helm', ['Navigate', 'Escape'], 0);
     h.tickOnce(); h.tickOnce();
@@ -1330,12 +1441,13 @@ test('Pandemonium cancels departed ship cameras and offers boarding again from t
     assert.deepEqual(h.cameras.at(-1), ['reset']);
     talk();
     assert.equal(lines.at(-1), 'Hello there, [player name]. Shall we hop back aboard our ship?');
-    h.action(h.core.NpcIdentifiers.WILL, 'Nm7LVw');
+    board(h, 'Nm7LVw');
     quest.setStage(h.player, 14);
     h.action(h.core.NpcIdentifiers.WILL, 'VuZpfc');
-    h.action(h.core.NpcIdentifiers.WILL, 'Nm7LVw');
+    h.tickOnce();
+    board(h, 'Nm7LVw');
     assert.equal(quest.getStage(h.player), 14, 'reboarding preserves earned wreck progress');
-    assert.equal(StaticShips.all()[0].boat.tileY, 3048);
+    assert.equal(StaticShips.all()[0].boat.tileY, 3039);
     const previous = StaticShips.all()[0];
     for (const logout of h.hooks.logout) logout({ player: h.player });
     h.tickOnce(); h.tickOnce();
@@ -1345,7 +1457,7 @@ test('Pandemonium cancels departed ship cameras and offers boarding again from t
     assert.notEqual(StaticShips.all()[0], previous);
     assert.equal(quest.getStage(h.player), 14);
     quest.setStage(h.player, 8);
-    h.action(h.core.NpcIdentifiers.WILL, 'BDfVg8');
+    board(h);
     for (const logout of h.hooks.logout) logout({ player: h.player });
     h.tickOnce(); h.tickOnce();
     assert.deepEqual(h.cameras.at(-1), ['reset'], 'logout during the intro fade cancels its camera');
@@ -1364,7 +1476,7 @@ test('Pandemonium save/load resumes the required boarding briefing without grant
   const lines = [];
   h.api.onCustomEvent('npc-dialogue:line', event => lines.push(event.text));
   try {
-    h.action(h.core.NpcIdentifiers.WILL, 'BDfVg8');
+    board(h);
     for (const logout of h.hooks.logout) logout({ player: h.player });
     h.relog(h.saveState());
     const ship = StaticShips.all()[0];
@@ -1372,7 +1484,11 @@ test('Pandemonium save/load resumes the required boarding briefing without grant
     h.tickOnce(); h.tickOnce();
     assert.ok(lines.includes('Lovely! The open sea!'), 'login resumes the authored briefing');
     assert.equal(quest.getStage(h.player), 6, 'showing instructions does not complete them');
-    assert.equal(clickAction(h, 59620, 'Helm', ['Navigate', 'Escape'], 0).handled, false);
+    const told = lines.length;
+    assert.equal(clickAction(h, 59620, 'Helm', ['Navigate', 'Escape'], 0).handled, true);
+    assert.ok(lines.length > told, 'the helm before the briefing starts it again');
+    assert.equal(quest.getStage(h.player), 6);
+    assert.notEqual(ship.boat.helmPlayerId, h.player.getIndex());
     h.emit('npc-dialogue:line', { npcId: h.core.NpcIdentifiers.WILL,
       text: 'Over to you, [player name]! Take the helm when ready.', step: { speaker: 'Anne' },
       pages: [{ page: 'Pandemonium', variants: ['at-the-boat-talking-to-anne-or-will'] }] }).before();
@@ -1389,55 +1505,280 @@ test('Pandemonium save/load resumes the required boarding briefing without grant
   }
 });
 
-test('Pandemonium persists the earned tutorial helm and sails through real save/load', () => {
-  const h = setup();
+/** Logs out and back in with what a real save keeps, returning the ship rebuilt (if any). */
+function logBackIn(h) {
   const StaticShips = require('../plugins/skills/sailing/StaticShips.Sailing');
-  for (const stale of StaticShips.all()) StaticShips.dispose(stale);
-  const quest = load(h, 'Pandemonium.Quest.js');
+  const saved = JSON.parse(JSON.stringify(h.saveState()));
+  for (const logout of h.hooks.logout) logout({ player: h.player });
+  assert.equal(StaticShips.all().length, 0, 'logging out removes the ship');
+  h.relog(saved);
+  return StaticShips.all()[0];
+}
+
+/** Runs the ship's watcher and the quest's own tasks for a tick, without moving the ship. */
+function passTick(h, ticks = 1) {
+  const { BoatManager } = require('../dist/game/content/sailing/BoatManager');
+  for (let i = 0; i < ticks; i++) {
+    h.tickOnce();
+    for (const listener of BoatManager.afterTickListeners) listener();
+  }
+}
+
+function spokenLines(h) {
+  const lines = [];
+  h.api.onCustomEvent('npc-dialogue:line', (event) => lines.push(event.text));
+  return lines;
+}
+
+const ARRIVAL_LINE = "Right, now that we're here, I think it's time to do some salvaging!";
+
+test('Pandemonium relog at sea finds the ship where it was left, stopped and with the helm free', () => {
+  const { h, quest } = voyageHarness();
   try {
-    h.action(h.core.NpcIdentifiers.WILL, 'BDfVg8');
-    quest.setStage(h.player, 8);
-    clickAction(h, 59620, 'Helm', ['Navigate', 'Escape'], 0);
-    const helmSave = h.saveState();
-    assert.equal(helmSave['pandemonium:tutorial-helm'], true);
-    assert.equal(helmSave['pandemonium:tutorial-sails'], false);
-    for (const logout of h.hooks.logout) logout({ player: h.player });
-    h.relog(helmSave);
-    assert.notEqual(StaticShips.all()[0].boat.helmPlayerId, h.player.getIndex(),
-      'login puts the player on deck, not at the helm (the client is not ready for it yet)');
-    assert.equal(StaticShips.all()[0].boat.moveMode, 0);
-    clickAction(h, 59553, 'Sails', h.core.CacheDefinitions.getObject(59553).actions, 1);
-    assert.equal(h.messages.at(-1), 'You need to take the helm before raising the sails.');
-    assert.equal(clickAction(h, 59620, 'Helm', ['Navigate', 'Escape'], 0).handled, true);
-    assert.equal(StaticShips.all()[0].boat.helmPlayerId, h.player.getIndex(), 'Navigate takes the helm after a relog');
-    assert.equal(h.varbits.get(sailingContent.VARBIT.SIDEPANEL_PLAYER_AT_HELM), 1);
-    clickAction(h, 59553, 'Sails', h.core.CacheDefinitions.getObject(59553).actions, 1);
-    assert.equal(StaticShips.all()[0].boat.moveMode, 2, 'the earned helm permits raising sails after login');
-    const sailSave = h.saveState();
-    assert.equal(sailSave['pandemonium:tutorial-sails'], true);
-    for (const logout of h.hooks.logout) logout({ player: h.player });
-    h.relog(sailSave);
-    assert.equal(quest.getStage(h.player), 10, 'recovery does not skip the voyage');
-    assert.notEqual(StaticShips.all()[0].boat.helmPlayerId, h.player.getIndex());
-    assert.equal(StaticShips.all()[0].boat.moveMode, 0, 'the ship waits for the player to take the helm');
-    assert.equal(clickAction(h, 59620, 'Helm', ['Navigate', 'Escape'], 0).handled, true);
-    assert.equal(StaticShips.all()[0].boat.helmPlayerId, h.player.getIndex());
-    assert.equal(StaticShips.all()[0].boat.moveMode, 2, 'the already-started voyage resumes once back at the helm');
-    const legacySave = { ...sailSave };
-    delete legacySave['pandemonium:tutorial-helm'];
-    delete legacySave['pandemonium:tutorial-sails'];
-    for (const logout of h.hooks.logout) logout({ player: h.player });
-    h.relog(legacySave);
-    assert.equal(quest.getStage(h.player), 10);
-    assert.notEqual(StaticShips.all()[0].boat.helmPlayerId, h.player.getIndex(), 'missing legacy flags do not infer helm ownership');
-    assert.equal(StaticShips.all()[0].boat.moveMode, 0, 'a missing old sails flag does not infer a voyage');
-    clickAction(h, 59553, 'Sails', h.core.CacheDefinitions.getObject(59553).actions, 1);
-    assert.equal(h.messages.at(-1), 'You need to take the helm before raising the sails.');
-    assert.equal(clickAction(h, 59620, 'Helm', ['Navigate', 'Escape'], 0).handled, true, 'an old stage 10 save can legitimately retake the helm');
-    clickAction(h, 59553, 'Sails', h.core.CacheDefinitions.getObject(59553).actions, 1);
-    assert.equal(StaticShips.all()[0].boat.moveMode, 2);
-    assert.equal(quest.getStage(h.player), 10, 're-navigation retains earned quest progress');
+    let ship = underWay(h, quest);
+    ship.boat.angle = 300;
+    sailTo(ship, 3040, 3100);
+    ship = logBackIn(h);
+    assert.equal(`${ship.boat.fineX},${ship.boat.fineY},${ship.boat.angle}`, `${3040 * 128 + 64},${3100 * 128 + 64},300`);
+    assert.equal(ship.boat.moveMode, 0);
+    assert.equal(ship.boat.helmPlayerId, undefined, 'the client is not ready for the helm at login');
+    passTick(h, 4);
+    assert.equal(quest.getStage(h.player), 10, 'the open sea is not the wreck');
+    clickSails(h, 'Set');
+    assert.equal(h.messages.at(-1), 'You or a crewmate must be navigating at the helm to adjust the sails.');
+    clickHelm(h);
+    assert.equal(ship.boat.helmPlayerId, h.player.getIndex(), 'Navigate takes the helm after a relog');
+    assert.equal(ship.boat.moveMode, 0, 'Navigate alone does not set sail');
+    h.core.BoatManager.setHelmHeading(h.player, 0);
+    assert.equal(ship.boat.moveMode, 2, 'the first heading does, as on an owned boat');
   } finally {
+    for (const logout of h.hooks.logout) logout({ player: h.player });
+  }
+});
+
+test('Pandemonium arrives however the ship stops beside the wreck', () => {
+  const stops = {
+    'the sail cloth': (h) => clickSails(h, 'Un-set'),
+    'the side panel': (h) => h.clickInterface(937, 25, 0),
+    'letting go of the helm': (h) => { clickHelm(h, STOP_NAVIGATING); passTick(h); },
+    'a logout': (h) => { logBackIn(h); passTick(h, 4); },
+  };
+  for (const [name, stop] of Object.entries(stops)) {
+    const { h, quest, steps } = voyageHarness();
+    const lines = spokenLines(h);
+    try {
+      sailTo(underWay(h, quest), 3030, 3047);
+      assert.equal(quest.getStage(h.player), 10);
+      stop(h);
+      assert.equal(quest.getStage(h.player), 12, name);
+      assert.ok(lines.includes(ARRIVAL_LINE), `${name}: the crew explain the salvaging`);
+      assert.equal(steps().at(-1), 0, name);
+      assert.equal(h.varbits.get(18315), 1, name);
+    } finally {
+      for (const logout of h.hooks.logout) logout({ player: h.player });
+    }
+  }
+});
+
+test('Pandemonium letting go of the helm short of the wreck points back at it, and it can be taken again', () => {
+  const { h, quest, steps } = voyageHarness();
+  try {
+    const ship = underWay(h, quest);
+    sailTo(ship, 3040, 3100);
+    clickHelm(h, STOP_NAVIGATING);
+    passTick(h);
+    assert.equal(ship.boat.helmPlayerId, undefined);
+    assert.equal(quest.getStage(h.player), 10);
+    assert.equal(steps().at(-1), 1, 'the helm step');
+    clickHelm(h);
+    assert.equal(ship.boat.helmPlayerId, h.player.getIndex());
+    assert.equal(steps().at(-1), 2);
+    clickSails(h, 'Set');
+    sailTo(ship, 3030, 3047);
+    clickHelm(h, STOP_NAVIGATING);
+    passTick(h);
+    assert.equal(quest.getStage(h.player), 12);
+  } finally {
+    for (const logout of h.hooks.logout) logout({ player: h.player });
+  }
+});
+
+test('Pandemonium hook, helm and sails replay an interrupted explanation, then give the salvaging line', () => {
+  const { h, quest } = voyageHarness();
+  const StaticShips = require('../plugins/skills/sailing/StaticShips.Sailing');
+  const lines = spokenLines(h);
+  try {
+    const ship = underWay(h, quest);
+    sailTo(ship, 3030, 3047);
+    clickSails(h, 'Un-set');
+    assert.equal(quest.getStage(h.player), 12);
+    for (const click of [() => deployHook(h), () => clickHelm(h), () => clickSails(h, 'Set')]) {
+      lines.length = 0;
+      click();
+      assert.equal(lines[0], ARRIVAL_LINE);
+      assert.equal(ship.boat.helmPlayerId, undefined);
+      assert.equal(ship.boat.moveMode, 0);
+    }
+    quest.setStage(h.player, 14);
+    for (const click of [() => clickHelm(h), () => clickSails(h, 'Set')]) {
+      lines.length = 0;
+      click();
+      assert.match(lines[0], /^Time for some salvaging/);
+      assert.equal(ship.boat.helmPlayerId, undefined);
+    }
+    // The wreck stays put over a relog, with the explanation on offer again at 12.
+    quest.setStage(h.player, 12);
+    lines.length = 0;
+    const back = logBackIn(h);
+    assert.equal(`${back.boat.tileX},${back.boat.tileY}`, '3030,3047');
+    passTick(h, 2);
+    assert.equal(lines[0], ARRIVAL_LINE);
+    assert.equal(StaticShips.all().length, 1);
+  } finally {
+    for (const logout of h.hooks.logout) logout({ player: h.player });
+  }
+});
+
+test('Pandemonium going ashore at Port Sarim is one faded move, and a relog stays ashore', () => {
+  const ways = {
+    'the crew': (h) => assert.equal(h.action(h.core.NpcIdentifiers.WILL, 'VuZpfc').end, true),
+    'the gangplank': (h) => assert.equal(disembarkAt(h, 'port_sarim').handled, true),
+  };
+  for (const [name, leave] of Object.entries(ways)) {
+    const { h, quest } = voyageHarness();
+    const StaticShips = require('../plugins/skills/sailing/StaticShips.Sailing');
+    let teleports = 0;
+    h.core.TeleportHandler.teleport = () => { teleports++; };
+    try {
+      board(h);
+      quest.setStage(h.player, 8);
+      h.tickOnce(); h.tickOnce();
+      const ship = StaticShips.all()[0];
+      leave(h);
+      assert.ok(StaticShips.isAboard(h.player, ship), `${name}: aboard while the screen fades`);
+      h.tickOnce();
+      assert.equal(StaticShips.all().length, 0, name);
+      const at = h.player.getLocation();
+      assert.equal(`${at.getX()},${at.getY()},${at.getZ()}`, '3025,3208,0', `${name}: beside Will and Anne`);
+      assert.equal(teleports, 0, `${name}: no teleport animation`);
+      assert.equal(h.messages.some((message) => message?.text === 'You disembark at Port Sarim.'), name === 'the gangplank');
+      assert.equal(logBackIn(h), undefined, `${name}: a relog stays ashore`);
+      board(h, 'Nm7LVw');
+      assert.equal(StaticShips.all().length, 1, `${name}: the crew take the player back aboard`);
+      assert.ok(logBackIn(h), `${name}: and a relog is aboard again`);
+    } finally {
+      for (const logout of h.hooks.logout) logout({ player: h.player });
+    }
+  }
+});
+
+test('Pandemonium gangplanks refuse the ship away from Port Sarim', () => {
+  const { h, quest } = voyageHarness();
+  const StaticShips = require('../plugins/skills/sailing/StaticShips.Sailing');
+  const boxes = [];
+  h.player.getDialogueManager = () => ({ isActive: () => false, getCurrent: () => null,
+    startDialogues: (builder) => boxes.push(builder.getDialogues().get(0)?.getText?.()) });
+  try {
+    const ship = underWay(h, quest);
+    boxes.length = 0;
+    sailTo(ship, 3040, 3100);
+    disembarkAt(h, 'port_sarim');
+    sailTo(ship, 3072, 2988);
+    disembarkAt(h, 'the_pandemonium');
+    h.tickOnce();
+    assert.deepEqual(boxes, Array(2).fill("The boat isn't close enough for you to be able to disembark here."));
+    assert.ok(StaticShips.isAboard(h.player, ship));
+  } finally {
+    for (const logout of h.hooks.logout) logout({ player: h.player });
+  }
+});
+
+test('Pandemonium a teleport or a death off the ship leaves the player ashore after a relog', () => {
+  for (const stage of [10, 14]) {
+    const { h, quest } = voyageHarness();
+    const StaticShips = require('../plugins/skills/sailing/StaticShips.Sailing');
+    try {
+      const ship = underWay(h, quest);
+      sailTo(ship, 3040, 3060);
+      quest.setStage(h.player, stage);
+      passTick(h);
+      h.player.getArea().leave(h.player, false);
+      h.player.moveTo(new h.core.Location(3213, 3424, 0));
+      passTick(h);
+      assert.equal(StaticShips.all().length, 0);
+      assert.equal(logBackIn(h), undefined, `stage ${stage}`);
+      assert.equal(h.player.getLocation().getX(), 3213, 'where they teleported to');
+      board(h, 'Nm7LVw');
+      const { boat } = StaticShips.all()[0];
+      assert.equal(`${boat.tileX},${boat.tileY}`, stage === 10 ? '3054,3193' : '3040,3060',
+        'short of the wreck the voyage starts over; past it the ship is where it was');
+    } finally {
+      for (const logout of h.hooks.logout) logout({ player: h.player });
+    }
+  }
+});
+
+test('Pandemonium reset forgets where the ship was and that the player went ashore', () => {
+  const { h, quest } = voyageHarness();
+  try {
+    const ship = underWay(h, quest);
+    sailTo(ship, 3040, 3100);
+    h.attrs.set('pandemonium:tutorial-ashore', true);
+    quest.setStage(h.player, 0);
+    quest.onReset(h.player);
+    assert.equal(h.attrs.get('pandemonium:tutorial-position') ?? null, null);
+    assert.equal(h.attrs.get('pandemonium:tutorial-ashore'), false);
+  } finally {
+    for (const logout of h.hooks.logout) logout({ player: h.player });
+  }
+});
+
+test('Pandemonium Trim catches the gust on the ship, with the animations live sent (1002482 ticks 3257-3279)', () => {
+  const { h, quest } = voyageHarness();
+  const { TaskManager } = require('../dist/game/task/TaskManager');
+  const { World } = require('../dist/game/World');
+  const players = World.getPlayers();
+  const held = players.get;
+  players.get = (index) => index === h.player.getIndex() ? h.player : held.call(players, index);
+  const sender = h.player.getPacketSender();
+  const locs = [];
+  sender.sendObjectAnimation = (object, animation) => {
+    const at = object.getLocation();
+    locs.push(`${at.getX() & 7},${at.getY() & 7}:${animation.getId()}`);
+    return sender;
+  };
+  const human = [];
+  h.player.performAnimation = (animation) => human.push(animation.getId());
+  const ticks = (count) => { for (let i = 0; i < count; i++) TaskManager.process(); };
+  const taken = () => locs.splice(0);
+  try {
+    board(h);
+    ticks(1);
+    const [mast, cloth, helm] = ['4,4', '4,5', '4,6'];
+    assert.deepEqual(taken(), [`${mast}:13376`, `${cloth}:13884`], 'the sails at rest, the tick after boarding');
+    quest.setStage(h.player, 8);
+    clickHelm(h);
+    assert.deepEqual(taken(), [`${helm}:13346`]);
+    clickSails(h, 'Set');
+    ticks(1);
+    assert.deepEqual(taken(), [`${mast}:13383`, `${cloth}:13891`, `${mast}:13382`, `${cloth}:13890`], 'raised, then set');
+    while (h.messages.at(-1) !== 'You feel a gust of wind.') ticks(1);
+    taken(); human.length = 0;
+    const xp = h.xp.length;
+    clickSails(h, 'Trim');
+    assert.ok(h.messages.some((message) => message?.text === 'You trim the sails, catching the wind for a burst of speed!'));
+    assert.ok(taken().includes(`${helm}:13348`));
+    assert.deepEqual(human, [13353]);
+    assert.equal(h.xp.length, xp, 'no Sailing XP on the quest\'s ship');
+    ticks(20);
+    assert.ok(h.messages.includes('The wind dies down and your sails with it.'), 'twenty ticks on');
+    assert.ok(taken().includes(`${helm}:13350`));
+    clickHelm(h, STOP_NAVIGATING);
+    ticks(1);
+    assert.deepEqual(taken(), [`${helm}:13345`, `${mast}:13378`, `${cloth}:13886`, `${mast}:13376`, `${cloth}:13884`],
+      'the helm at rest and the sails coming down, with no reset');
+  } finally {
+    players.get = held;
     for (const logout of h.hooks.logout) logout({ player: h.player });
   }
 });
@@ -1452,12 +1793,11 @@ test('Pandemonium only earns the helm after accepted canonical control and reapp
   let allow = false;
   h.api.onCustomEvent('sailing:can-use-hands', event => { event.allow = allow; });
   try {
-    h.action(h.core.NpcIdentifiers.WILL, 'BDfVg8');
+    board(h);
     quest.setStage(h.player, 8);
     const boat = StaticShips.all()[0].boat;
     assert.equal(clickAction(h, 59620, 'Helm', ['Navigate', 'Escape'], 0).handled, true);
     assert.equal(quest.getStage(h.player), 8, 'denied control does not earn progression');
-    assert.notEqual(h.attrs.get('pandemonium:tutorial-helm'), true, 'denied control is not saved as earned');
     assert.notEqual(boat.helmPlayerId, h.player.getIndex());
     assert.equal(h.modes.length, 0);
     allow = true;
@@ -1486,7 +1826,7 @@ test('supplied helm requests refuse foreign, unboarded and disposed boats', () =
   const quest = load(h, 'Pandemonium.Quest.js');
   let other;
   try {
-    h.action(h.core.NpcIdentifiers.WILL, 'BDfVg8'); quest.setStage(h.player, 8);
+    board(h); quest.setStage(h.player, 8);
     const boat = StaticShips.all()[0].boat;
     const foreign = { ...h.player, getIndex: () => 2 };
     assert.equal(h.emit('sailing:take-helm', { player: foreign, boat }).accepted, false);
@@ -1511,14 +1851,14 @@ test('a supplied control releases after physical leave without clearing a newer 
   for (const stale of StaticShips.all()) StaticShips.dispose(stale);
   const quest = load(h, 'Pandemonium.Quest.js');
   try {
-    h.action(h.core.NpcIdentifiers.WILL, 'BDfVg8'); quest.setStage(h.player, 8);
+    board(h); quest.setStage(h.player, 8);
     clickAction(h, 59620, 'Helm', ['Navigate', 'Escape'], 0);
     const previous = StaticShips.all()[0].boat;
     assert.equal(StaticShips.leave(h.player), true);
     assert.equal(h.emit('sailing:leave-helm', { boat: previous }).left, true);
     assert.equal(h.varbits.get(VARBIT.SIDEPANEL_PLAYER_AT_HELM), 0);
     assert.ok(h.modes.some(mode => mode[0] === 'reset' && mode[1] === previous.entityIndex));
-    h.action(h.core.NpcIdentifiers.WILL, 'BDfVg8');
+    board(h);
     const current = StaticShips.all()[0].boat;
     assert.notEqual(current, previous);
     assert.notEqual(current.helmPlayerId, h.player.getIndex(), 'a new scene starts with the player on deck');
@@ -1541,13 +1881,7 @@ test('the tutorial panel remount preserves accepted helm and sail state without 
   const { BoatManager } = h.core;
   const { VARBIT } = sailingContent;
   const quest = load(h, 'Pandemonium.Quest.js');
-  let earnedSails = 0;
-  const setAttribute = h.player.setAttribute.bind(h.player);
-  h.player.setAttribute = (key, value) => {
-    if (key === 'pandemonium:tutorial-sails' && value === true) earnedSails++;
-    return setAttribute(key, value);
-  };
-  h.action(h.core.NpcIdentifiers.WILL, 'BDfVg8');
+  board(h);
   quest.setStage(h.player, 8);
   const ship = StaticShips.all().find(ship => ship.boat === BoatManager.getBoatAboard(h.player));
   assert.ok(ship);
@@ -1572,12 +1906,9 @@ test('the tutorial panel remount preserves accepted helm and sail state without 
   // This unit helper calls the real steering entry. The private native case drives the codec.
   BoatManager.setHelmHeading(h.player, 0);
   assert.equal(ship.boat.moveMode, 2);
-  assert.equal(h.attrs.get('pandemonium:tutorial-sails'), true);
-  assert.equal(earnedSails, 1);
   assert.equal(panel()[VARBIT.SIDEPANEL_BOAT_MOVE_MODE], 2, 'remount never restores initial moored state');
   assert.equal(panel()[VARBIT.SIDEPANEL_HELM_STATUS], 2);
   BoatManager.setHelmHeading(h.player, 7);
-  assert.equal(earnedSails, 1, 'repeat heading does not re-earn or restart departure');
   h.clickInterface(937, 25, 0);
   assert.equal(ship.boat.moveMode, 0, 'the actual sail-row Stop uses canonical control');
   BoatManager.setHelmHeading(h.player, 1);
@@ -1585,10 +1916,8 @@ test('the tutorial panel remount preserves accepted helm and sail state without 
   assert.equal(ship.boat.moveMode, 0, 'Stop survives the old recorder replay boundaries');
   assert.equal(ship.boat.heading, 128, 'the heading remains the accepted player input');
   assert.equal(panel()[VARBIT.SIDEPANEL_BOAT_MOVE_MODE], 0, 'remount preserves stopped state');
-  assert.equal(earnedSails, 1);
   clickAction(h, 59553, 'Sails', h.core.CacheDefinitions.getObject(59553).actions, 1);
   assert.equal(ship.boat.moveMode, 2, 'direct Set uses the same canonical sail path');
-  assert.equal(earnedSails, 1, 'setting sails again does not restart the voyage');
   assert.equal(h.sailing.boats.length, 0);
 });
 
@@ -1598,7 +1927,7 @@ test('a supplied panel refuses foreign, unboarded and retired requests and ignor
   const { BoatManager } = h.core;
   const { VARBIT } = sailingContent;
   const quest = load(h, 'Pandemonium.Quest.js');
-  h.action(h.core.NpcIdentifiers.WILL, 'BDfVg8'); quest.setStage(h.player, 8);
+  board(h); quest.setStage(h.player, 8);
   const previous = BoatManager.getBoatAboard(h.player);
   assert.equal(h.player.getPacketSender().getVarbit(VARBIT.SHIPYARD_MODE), 0, 'normal supplied-panel mode');
   assert.equal(h.emit('sailing:board-supplied-panel', { boat: previous, accepted: false }).accepted, true);
@@ -1622,7 +1951,7 @@ test('a supplied panel refuses foreign, unboarded and retired requests and ignor
   h.clickInterface(593, 48);
   assert.ok(h.scripts.slice(beforeRemount).some(script => script.id === 937),
     'an invalid replacement request does not discard the valid panel record');
-  h.action(h.core.NpcIdentifiers.WILL, 'BDfVg8');
+  board(h);
   const current = BoatManager.getBoatAboard(h.player);
   assert.notEqual(current, previous);
   clickAction(h, 59620, 'Helm', ['Navigate', 'Escape'], 0);
@@ -1656,7 +1985,7 @@ test('the supplied intro Sails Set emits its captured down-to-full transition', 
   try {
     for (const stale of StaticShips.all()) StaticShips.dispose(stale);
     const quest = load(h, 'Pandemonium.Quest.js');
-    h.action(h.core.NpcIdentifiers.WILL, 'BDfVg8');
+    board(h);
     quest.setStage(h.player, 8); // Post-briefing checkpoint, not a natural quest playthrough.
     const ship = StaticShips.all().find(ship => ship.boat === BoatManager.getBoatAboard(h.player));
     assert.ok(ship, 'the player is aboard the registered supplied ship');
@@ -1691,8 +2020,9 @@ test('the supplied intro Sails Set emits its captured down-to-full transition', 
     assert.equal(h.varbits.get(VARBIT.SIDEPANEL_BOAT_MOVE_MODE), 2, 'canonical Set reached FULL');
     assert.equal(ship.boat.moveMode, 2);
     assert.deepEqual(outputs.filter(output => output.kind === 'animation').map(output => output.tuple),
-      [[59553, ship.boat.deckBaseX + 4, ship.boat.deckBaseY + 5, 1, 10, 0, 13383]],
-      'supplied Set emits exactly its captured down-to-full transition');
+      [[29505, ship.boat.deckBaseX + 4, ship.boat.deckBaseY + 4, 1, 10, 0, 13383],
+        [59553, ship.boat.deckBaseX + 4, ship.boat.deckBaseY + 5, 1, 10, 0, 13891]],
+      'supplied Set emits the mast and cloth transitions live sends (1002482 tick 3197)');
     const clothUpdate = outputs.findIndex(output => output.kind === 'object' && output.id === 59553);
     const transition = outputs.findIndex(output => output.kind === 'animation');
     assert.ok(clothUpdate >= 0 && clothUpdate < transition, 'cloth options update precedes its transition');

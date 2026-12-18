@@ -215,7 +215,7 @@ module.exports = function attachRewards(api, osf) {
 
   /** The pigeon cages behind Horvik's (stage 245) and a pot at Tassie's (stage 235), for the player alone. */
   function syncGroundItems(player) {
-    if (!player || player.isPlayerBot?.() === true) return;
+    if (!player) return;
     const manager = api.getItemOnGroundManager();
     if (!manager?.registerLocation || !manager?.getGroundItem) return;
     const stage = state.getStage(player);

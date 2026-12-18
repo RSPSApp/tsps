@@ -27,6 +27,9 @@ let core;
 let monsters;
 
 const ZUK_SPAWN = { x: 2268, y: 5364 };
+// Zuk's bar over his head is headbar 22, 160 wide, not the default 30-wide 0 every other Inferno NPC
+// has (the second live run, rev 243: 132 of 132 of his headbars, fills up to 156; the Corporeal Beast's bar).
+const ZUK_HEALTH_BAR = Object.freeze({ id: 22, width: 160 });
 const PLAYER_START = { x: 2271, y: 5356 };
 // The glyph rests and sweeps a row lower than it did before: live's walks y 5360 the whole fight
 // (the one recorded kill), the arena's blocked rows then sitting at 5356-5358 for the player.
@@ -352,6 +355,7 @@ function spawnZuk(session) {
   const zuk = run.spawn(session, Npcs.TZKAL_ZUK, ZUK_SPAWN);
   const glyph = run.spawn(session, Npcs.COL_00FFFF_ANCESTRAL_GLYPH_COL, GLYPH_SPAWN, { wave: false });
   zuk?.performAnimation(new Animation(ZUK_SPAWN_ANIM));
+  zuk?.setHealthBar(ZUK_HEALTH_BAR);
   glyph?.setHitpoints(GLYPH_HITPOINTS);
   // The glyph moves over the pit before Zuk, which the map blocks: it walks straight, as OSRS's
   // collision-free walk steps, and only where this plugin sends it.

@@ -41,6 +41,30 @@ function fixture() {
         setPreserveVanillaNormals: (enabled: boolean) => { preserveVanillaNormals = enabled; } };
 }
 
+test("pose keys name an appearance by a short id that is never reused", () => {
+    const f = fixture();
+    try {
+        const appearance = npcAppearanceKey(f.type);
+        const first = f.queue.getKey([1, 1, 0])!;
+        assert.equal(first.includes(appearance), false, "the appearance JSON stays out of every per-frame key");
+        assert.ok(first.length < 80, `a pose key stays short: ${first}`);
+        assert.equal(f.queue.getKey([1, 1, 0]), first, "the same appearance keeps its key");
+        f.type.modelIds = [2];
+        const second = f.queue.getKey([1, 1, 0])!;
+        assert.notEqual(second, first, "another appearance gets another key");
+        // A full id table is emptied; the appearances seen again get new ids, never an old one.
+        const ids = (f.queue as any).appearanceIds as Map<string, number>;
+        for (let i = 0; ids.size < 4096; i++) ids.set(`filler-${i}`, -1 - i);
+        f.type.modelIds = [3];
+        const third = f.queue.getKey([1, 1, 0])!;
+        f.type.modelIds = [1];
+        const again = f.queue.getKey([1, 1, 0])!;
+        assert.equal(new Set([first, second, third]).size, 3);
+        assert.notEqual(again, second, "an appearance seen after the trim cannot take another's id");
+        assert.notEqual(again, third);
+    } finally { f.queue.dispose(); }
+});
+
 test("first spawn schedules a worker base, retains it until the current pose arrives, then hits synchronously", async () => {
     const f = fixture();
     try {
@@ -118,8 +142,15 @@ test("renderer context changes cannot publish stale poses", async () => {
         assert.notEqual(f.queue.getKey([1, 1, 0]), preciseKey);
         assert.equal(precise.signal.aborted, true);
         f.queue.get([1, 1, 0], 1); await turn();
+        const dry = f.calls[f.calls.length - 1];
+        assert.equal(dry.input.preserveVanillaNormals, true);
+        assert.equal(dry.input.collectSnowContact, false);
+        f.loader.collectSnowContact = true;
+        assert.notEqual(f.queue.getKey([1, 1, 0]), dry.input.key, "a warm GPU key cannot hide a missing contact");
+        assert.equal(dry.signal.aborted, true);
+        f.queue.get([1, 1, 0], 1); await turn();
         const pending = f.calls[f.calls.length - 1];
-        assert.equal(pending.input.preserveVanillaNormals, true);
+        assert.equal(pending.input.collectSnowContact, true);
         f.queue.dispose(); pending.resolve(f.geometry(pending.input)); await turn();
         assert.equal(f.loader.getCachedGeometry(pending.input.key), undefined);
         assert.equal(f.queue.get([1, 1, 0], 1), undefined);

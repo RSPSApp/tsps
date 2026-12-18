@@ -31,6 +31,9 @@
  * A player who walked up opens the chest after live's arrive delay (../ArriveDelay.js): the crystal
  * chest's recording 2963 steps at tick S, faces the chest at S+1 and plays the animation at S+2.
  * A chest with an open loc that someone else opened during the delay is left alone.
+ *
+ * Ours: a logout while a chest opens keeps the key and gives no loot, as the save is written before the loot; the
+ * locker, which takes the key first, gives it back, or drops it under the player when it no longer fits.
  */
 const Data = require("./Data.KeyChests");
 const Loot = require("./Loot.KeyChests");
@@ -59,6 +62,9 @@ const LOCKER_SOUNDS = { open: 58, loot: 51 };
 /** Slot 2 of the equipment: the amulet of avarice notes a locker's loot (not its pre-roll). */
 const AMULET_SLOT = 2;
 const AMULET_OF_AVARICE = "wild_cave_amulet";
+
+/** Players whose key the locker has taken while its loot is still to come, with their chest. */
+const lockerKeys = new Map();
 
 let api = null;
 let core = null;
@@ -115,9 +121,14 @@ function showOpen(chest, player, object) {
   };
 }
 
+/** False when the key is gone, or the player is: a logged-out player's save already holds the key. */
+function holdsKey(chest, player) {
+  return player.isRegistered?.() !== false && player.getInventory().contains(chest.keyId);
+}
+
 /** Takes one key; false when it is gone. */
 function takeKey(chest, player) {
-  if (!player.getInventory().contains(chest.keyId)) return false;
+  if (!holdsKey(chest, player)) return false;
   player.getInventory().deleteNumber(chest.keyId, 1);
   return true;
 }
@@ -235,18 +246,26 @@ function poison(chest, player) {
   if (player.isPoisoned() && !player.isVenomed() && clock.finished()) clock.resetPhase();
 }
 
+/** busy (12393) while a `busy` chest opens: on from the unlock to the tick it closes (rsprox 1149, Elven chest only;
+ * the crystal and brimstone recordings 2963, 2962 never set it). */
+function setBusy(chest, player, on) {
+  if (chest.busy) player.getPacketSender().sendVarbit(core.CacheDefinitions.getVarbitId("busy"), on ? 1 : 0);
+}
+
 function openTreasureChest(chest, player, object) {
+  const done = () => { setBusy(chest, player, false); finish(player); };
+  setBusy(chest, player, true);
   animate(player, "human_openchest", chest.animDelay ?? 0);
   playSound(player, chest.sounds ? chest.sounds.open : [OPEN_CHEST_SOUND, 0]);
   if (!chest.itemBox && chest.unlockLine) player.getPacketSender().sendTypedMessage(core.ChatType.SPAM, chest.unlockLine);
   later(1, () => {
-    if (!player.getInventory().contains(chest.keyId)) return finish(player);
+    if (!holdsKey(chest, player)) return done();
     if (chest.gasLine) player.sendMessage(chest.gasLine);
     if (chest.poison) poison(chest, player);
     // The line goes out before the key and the loot change the inventory (rsprox 2963, 2962, 1149).
     if (!chest.itemBox && chest.lootLine) player.sendMessage(chest.lootLine);
     const drops = unlock(chest, player);
-    if (!drops) return finish(player);
+    if (!drops) return done();
     if (chest.findLines) for (const drop of drops) player.sendMessage(findLine(drop));
     playSound(player, chest.sounds?.loot);
     if (chest.itemBox) showItemBox(chest, player, drops);
@@ -255,7 +274,7 @@ function openTreasureChest(chest, player, object) {
     later(chest.openTicks ?? 1, () => {
       close?.();
       if (chest.count && !chest.countWithLoot) player.sendMessage(countMessage(chest, player));
-      finish(player);
+      done();
     });
   });
 }
@@ -264,7 +283,7 @@ function openSlayerChest(chest, player, object) {
   animate(player, "human_pickuptable");
   player.getPacketSender().sendSound(SLAYER_CHEST_SOUNDS.start, 1, SLAYER_CHEST_START_DELAY);
   later(1, () => {
-    if (!player.getInventory().contains(chest.keyId)) return finish(player);
+    if (!holdsKey(chest, player)) return finish(player);
     player.getPacketSender().sendSound(SLAYER_CHEST_SOUNDS.unlock, 1, 0);
     const close = showOpen(chest, player, object);
     later(1, () => {
@@ -288,10 +307,16 @@ function openLocker(chest, player, object) {
   sounds.sendSound(LOCKER_SOUNDS.open, 1, 0);
   later(1, () => {
     if (!takeKey(chest, player)) return finish(player);
+    lockerKeys.set(player, chest);
     const close = showOpen(chest, player, object);
     later(1, () => {
       animate(player, "human_openchest");
       later(1, () => {
+        // The key went back to the player: the locker only closes.
+        if (!lockerKeys.delete(player)) {
+          close?.();
+          return finish(player);
+        }
         sounds.sendSound(LOCKER_SOUNDS.loot, 1, 0);
         const drops = reward(chest, player);
         player.sendMessage(lootMessage(chest, drops));
@@ -303,6 +328,23 @@ function openLocker(chest, player, object) {
       });
     });
   });
+}
+
+/** Gives back the key of a locker whose loot is still to come, before the player is saved. */
+function returnLockerKey(player) {
+  const chest = lockerKeys.get(player);
+  if (!chest) return;
+  lockerKeys.delete(player);
+  Loot.give(player, [{ itemId: chest.keyId, amount: 1 }]);
+}
+
+function returnKeyOnLogout({ player }) {
+  returnLockerKey(player);
+}
+
+/** A shutdown saves the players without logging them out. */
+function returnKeysOnShutdown() {
+  for (const player of [...lockerKeys.keys()]) returnLockerKey(player);
 }
 
 /**
@@ -381,6 +423,8 @@ function attach(pluginApi) {
   for (const [key, chest] of KEYS) pluginApi.onItemOnObject(key, chest, useKey);
   for (const attribute of Object.values(OPENED_ATTRIBUTES)) pluginApi.persistAttribute(attribute, 0);
   pluginApi.persistAttribute(GRUBBY_WARNING_OFF_ATTRIBUTE, false);
+  pluginApi.onPlayerLogout(returnKeyOnLogout);
+  pluginApi.onServerShutdown(returnKeysOnShutdown);
 }
 
 module.exports = { init, attach, openChest, countMessage, lootMessage, showItemBox, OPENING_ATTRIBUTE, OPENED_ATTRIBUTES };

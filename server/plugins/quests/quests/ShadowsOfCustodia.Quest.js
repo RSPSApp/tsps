@@ -901,7 +901,7 @@ module.exports = function registerShadowsOfCustodiaQuest(api) {
   }
 
   function handleLogin({ player }) {
-    if (!player || player.isPlayerBot?.() === true) return;
+    if (!player) return;
     migrateFlags(player);
     syncProgressVarbits(player);
     syncTasksDone(player);

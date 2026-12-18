@@ -27,6 +27,12 @@ const getCombatSpells = lazyRequire(() => require("../../magic/CombatSpells").Co
 export class MagicCombatMethod extends CombatMethod {
 
     public static SPLASH_GRAPHIC = new Graphic(85, GraphicHeight.SPELL_IMPACT);
+    /**
+     * Wiki (Ice Barrage and the other area spells): a cast targets "up to nine targets in a 3x3 grid
+     * around its primary target", so with the target counted a burst or barrage catches at most eight
+     * other victims however many share the nine tiles.
+     */
+    private static readonly AREA_SPELL_TARGET_LIMIT = 9;
     /** Casters whose current cast has not paid its base XP yet: set by start(), paid by hits(). */
     private static readonly baseExperienceOwed = new WeakSet<Mobile>();
     /** Wind strike; used when an npc has no projectile configured. */
@@ -94,12 +100,7 @@ export class MagicCombatMethod extends CombatMethod {
         const own = spell?.hitDelay?.();
         if (typeof own === "number") return own;
         if (!attacker.isPlayer()) return Projectile.arrivalTicks(attacker, target, Projectile.LEGACY_MAGIC_END_BASE);
-        const from = CombatPosition.location(attacker, target);
-        const to = CombatPosition.location(target, attacker);
-        const crossFloor = CrossFloor.canCross(from, to) && from.getZ() !== to.getZ();
-        const distance = MagicCombatMethod.isBarrage(spell)
-            ? crossFloor ? CombatPosition.projectileDistance(attacker, target) : CombatPosition.distance(attacker, target)
-            : MagicCombatMethod.edgeDistance(attacker, target);
+        const { distance, crossFloor } = MagicCombatMethod.landingDistance(attacker, target, spell);
         if (crossFloor) {
             return Projectile.ticksToLand(Projectile.LEGACY_MAGIC_END_BASE + distance * 10);
         }
@@ -139,8 +140,9 @@ export class MagicCombatMethod extends CombatMethod {
         const context = Spell.getCastContext(character, spell);
         // A spell cast is never a special attack: a special armed meanwhile (Soul Rend, Condemn)
         // keeps its energy and must not lend the spell its accuracy or damage (ordinary).
+        const delay = MagicCombatMethod.hitDelay(character, target, spell);
         let hits: PendingHit[] = [new PendingHit(character, target, this,
-            { delay: MagicCombatMethod.hitDelay(character, target, spell), handleAfterHitEffects: true, ordinary: true }, undefined, context).setSpell(spell)];
+            { delay, handleAfterHitEffects: true, ordinary: true }, undefined, context).setSpell(spell)];
 
 
         if (!spell) {
@@ -158,9 +160,12 @@ export class MagicCombatMethod extends CombatMethod {
                     ? (spell as any).spellRadius()
                     : 0;
             const isAncientSpell = spell.getSpellbook() === MagicSpellbook.ANCIENT;
-            if (!hit.isAccurate() || !isAncientSpell || spellRadius <= 0) {
+            if (!isAncientSpell || spellRadius <= 0) {
                 continue;
             }
+            // Wiki (Ice/Blood Barrage): the spell's accuracy "rolls for each opponent individually
+            // ... unlike chinchompas", whose primary roll decides the whole blast. A splash on the
+            // target therefore still rolls every other victim in the area.
             // Wiki (Ancient Magicks; Multicombat area): the area spells hit more than one target only in multicombat, and
             // the target's zone decides (CombatFactory.areaAttackSpreads).
             if (!CombatFactory.areaAttackSpreads(character, target)) {
@@ -179,16 +184,29 @@ export class MagicCombatMethod extends CombatMethod {
             }
 
             for (let next of it) {
+                if (hits.length + multiCombatHits.length >= MagicCombatMethod.AREA_SPELL_TARGET_LIMIT) {
+                    break;
+                }
                 if (!CombatFactory.canAttackSecondaryTarget(character, target, next, spellRadius)) {
                     continue;
                 }
+                // Each caught victim is hit by the spell in its own right, so it gets the spell's
+                // impact (or splash) graphic and sound as the primary target does, not only its
+                // own damage: an Ice Barrage encases every target it catches. It lands with the
+                // primary target, whatever its own distance (RSProx: 45 of 45 victims whose own
+                // distance would give another tick).
                 let pendingHit: PendingHit = new PendingHit(character, next, this,
-                    { delay: MagicCombatMethod.hitDelay(character, next, spell), handleAfterHitEffects: false, ordinary: true }, undefined, context).setSpell(spell);
+                    { delay, handleAfterHitEffects: true, ordinary: true }, undefined, context)
+                    .setSpell(spell).setPrimaryTarget(false);
                 multiCombatHits.push(pendingHit);
                 spell.onHitCalc(pendingHit);
             }
         }
-        MagicCombatMethod.payBaseExperience(character, spell, hits[0].isAccurate());
+        const landingCycle = MagicCombatMethod.ancientLandingCycle(character, target, spell);
+        if (landingCycle != null) {
+            for (const hit of hits.concat(multiCombatHits)) MagicCombatMethod.queueAncientImpact(hit, landingCycle);
+        }
+        MagicCombatMethod.payBaseExperience(character, target, spell, hits[0].isAccurate());
         MagicCombatMethod.sendBloodDrainLine(character, spell, hits.concat(multiCombatHits));
         if (multiCombatHits.length > 0) {
             return hits.concat(multiCombatHits);
@@ -223,15 +241,82 @@ export class MagicCombatMethod extends CombatMethod {
     }
 
     /**
+     * The client cycle a player's Ancient combat spell lands on, counted from the cast: the legacy magic
+     * shape's 46 + 10 a tile over the distance hitDelay uses (to a barrage target's south-west tile,
+     * to the nearest tile for the others). RSProx: 1,295 of 1,297 live barrage casts delay every
+     * victim's graphic by exactly that, from 56 at 1 tile to 146 at 10, and every rush, burst and blitz
+     * cast on an ankou a tile away by 56. Null for anything else: NPC casters, other spellbooks and
+     * spells with a fixed delay keep presenting at the impact.
+     */
+    public static ancientLandingCycle(attacker: Mobile, target: Mobile, spell: any): number | null {
+        if (!attacker.isPlayer() || !MagicCombatMethod.isAncientCombatSpell(spell) || typeof spell?.hitDelay?.() === "number") return null;
+        return Projectile.LEGACY_MAGIC_END_BASE + MagicCombatMethod.landingDistance(attacker, target, spell).distance * 10;
+    }
+
+    /** The rush, burst, blitz and barrage spells (they carry a radius: 0 for the single-target ones). */
+    private static isAncientCombatSpell(spell: any): boolean {
+        return spell?.getSpellbook?.() === MagicSpellbook.ANCIENT && typeof spell?.spellRadius === "function";
+    }
+
+    /** The distance a player's spell is timed over (see hitDelay), and whether it crosses floors. */
+    private static landingDistance(attacker: Mobile, target: Mobile, spell: any): { distance: number; crossFloor: boolean } {
+        const from = CombatPosition.location(attacker, target);
+        const to = CombatPosition.location(target, attacker);
+        const crossFloor = CrossFloor.canCross(from, to) && from.getZ() !== to.getZ();
+        const distance = MagicCombatMethod.isBarrage(spell)
+            ? crossFloor ? CombatPosition.projectileDistance(attacker, target) : CombatPosition.distance(attacker, target)
+            : MagicCombatMethod.edgeDistance(attacker, target);
+        return { distance, crossFloor };
+    }
+
+    /**
+     * Live sends an Ancient spell's landing on the cast tick, delayed to `landingCycle`: the impact
+     * graphic (or the splash, at height 124), the victim's block animation and the impact (or
+     * spellfail) area sound at its tile, the same for the primary target and every caught victim.
+     * RSProx: each of the sixteen spells cast on ankous, hit and splash; an Ice Barrage on five ankous
+     * that landed on all five, then one that missed all five.
+     * The block is queued on a victim the hit then kills too: 434 victims that died within eight
+     * ticks of the cast still had it.
+     * The landing (handleAfterHitEffects, CombatFactory.executeHit) skips what was sent here.
+     */
+    private static queueAncientImpact(hit: PendingHit, landingCycle: number): void {
+        const spell = hit.getSpell();
+        const target = hit.getTarget();
+        const queued = hit.getQueuedImpact();
+        const graphic = hit.isAccurate() ? spell.endGraphic() : MagicCombatMethod.SPLASH_GRAPHIC;
+        if (graphic && typeof graphic.withDelay === "function") {
+            const delayed = graphic.withDelay(landingCycle + graphic.getDelay());
+            target.performGraphic(delayed);
+            // Another graphic already holding the slot this tick: it shows at the landing instead.
+            queued.graphic = target.getGraphic() === delayed;
+        }
+        const blockAnim = target.getBlockAnim();
+        if (blockAnim >= 0) {
+            target.performAnimation(new Animation(blockAnim, landingCycle));
+            queued.block = true;
+        }
+        const sound = hit.isAccurate() ? MagicCombatMethod.impactSoundFor(spell) : Sound.SPELL_FAIL_SPLASH;
+        const at = target.getLocation?.();
+        if (sound && at) {
+            Sounds.playAreaSound({
+                soundId: sound.getId(), source: target, x: at.getX(), y: at.getY(), level: at.getZ(),
+                loops: sound.getLoopType(), delay: landingCycle + sound.getDelay(),
+                radius: MagicCombatMethod.IMPACT_SOUND_RADIUS,
+            });
+            queued.sound = true;
+        }
+    }
+
+    /**
      * OSRS pays a spell's base XP once per cast, however many targets it hits: the hit value, or
      * the splash value when the main target splashes (lower for the binding spells and Tele Block).
      * rewardExp adds the per-damage XP. Powered staves' built-in spells have none.
      */
-    private static payBaseExperience(character: Mobile, spell: CombatSpell, accurate: boolean): void {
+    private static payBaseExperience(character: Mobile, target: Mobile, spell: CombatSpell, accurate: boolean): void {
         if (!MagicCombatMethod.baseExperienceOwed.delete(character)) return;
         const experience = accurate ? spell.baseExperience() : spell.splashExperience();
         if (experience > 0) {
-            character.getAsPlayer().getSkillManager().addExperience(Skill.MAGIC, experience, true);
+            CombatFactory.awardCombatExperience(character.getAsPlayer(), target, Skill.MAGIC, experience);
         }
     }
 
@@ -258,7 +343,7 @@ export class MagicCombatMethod extends CombatMethod {
             return false;
         }
 
-        return character.getCombat().getCastSpell().canCast(character.getAsPlayer(), true);
+        return character.getCombat().getCastSpell().canCast(character.getAsPlayer(), true, target);
     }
 
     public canPursue(character: Mobile, target: Mobile): boolean {
@@ -345,13 +430,24 @@ export class MagicCombatMethod extends CombatMethod {
         return soundId === undefined ? null : new Sound(soundId, 1, 0, 0);
     }
 
+    /**
+     * A player's spell uses its own speed (5 ticks for the combat spells of the standard, Ancient and
+     * Arceuus books), never the equipped weapon's melee speed. The first cast of a session has no
+     * previous cast, and a staff's own speed is its melee one (a Kodai wand's is 4), so an Ancient
+     * spell was going out once at 4 ticks before every later cast settled on the spell's 5.
+     *
+     * An NPC caster keeps its definition's speed unless its content named the spell as the previous
+     * cast, as it did before: a boss's magic attack speed is its own, not its spell's.
+     */
     public attackSpeed(character: Mobile): number {
-
-        if (character.getCombat().getPreviousCast() != null) {
-            return character.getCombat().getPreviousCast().getAttackSpeed();
+        const combat = character.getCombat();
+        if (character.isNpc()) {
+            return combat.getPreviousCast() != null
+                ? combat.getPreviousCast().getAttackSpeed()
+                : super.attackSpeed(character);
         }
-
-        return super.attackSpeed(character);
+        const spell = combat.getSelectedSpell() ?? combat.getPreviousCast();
+        return spell != null ? spell.getAttackSpeed() : super.attackSpeed(character);
     }
 
     public attackDistance(character: Mobile): number {
@@ -395,8 +491,8 @@ export class MagicCombatMethod extends CombatMethod {
 
         if (previousSpell) {
             const visual = previousSpell.getProjectileVisual?.(hit.getSpellContext(), target);
-            const queuedGraphic = visual?.queued === true;
-            const queuedSound = visual?.soundQueued === true;
+            const queuedGraphic = visual?.queued === true || hit.getQueuedImpact?.().graphic === true;
+            const queuedSound = visual?.soundQueued === true || hit.getQueuedImpact?.().sound === true;
             if (accurate) {
                 const endGraphic = previousSpell.endGraphic();
                 // A spell with no impact graphic (a grasp shows its own at the cast) sends none.

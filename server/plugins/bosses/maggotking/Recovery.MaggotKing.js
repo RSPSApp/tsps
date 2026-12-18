@@ -26,7 +26,8 @@ function grave(request) {
 function death(event) {
   const session = Instance.sessionOf(event.player);
   if (!session) return;
-  // The dangerous-death item/grave pass already ran. Only its respawn destination changes.
+  // The dangerous-death item/grave pass already ran. Only its respawn destination changes: live puts the player at
+  // Vampyrium's own Castle Drakan, inside Vampyrium's map (recording 1003236: the death animation at tick 1672, the teleport at 1676).
   event.handled = true;
   Scoreboard.died(event.player);
   event.player.moveTo(Common.loc(Common.data.respawn));
@@ -102,4 +103,4 @@ function attach(api) {
   api.onServerShutdown(shutdown);
 }
 
-module.exports = { attach, KILLS_ATTRIBUTE, BEST_TICKS_ATTRIBUTE, formatDuration };
+module.exports = { attach, death, KILLS_ATTRIBUTE, BEST_TICKS_ATTRIBUTE, formatDuration };

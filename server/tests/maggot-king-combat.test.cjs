@@ -3413,6 +3413,36 @@ test('the medal boost is 3 + a share of the base level, +19/+19/+19/+13/+10 at 9
   assert.deepEqual(['ATTACK', 'STRENGTH', 'DEFENCE', 'RANGED', 'MAGIC'].map(base), [19, 19, 19, 13, 10]);
 });
 
+test('a death in the lair respawns the player inside Vampyrium, and the medal\'s effects carry over it', t => {
+  const p = player(t);
+  const session = enter(p);
+  invulnerable(p);
+  quiet(session.fight);
+  const skills = p.getSkillManager();
+  skills.setCurrentLevel(core.Skill.PRAYER, 10, false);
+  t.mock.method(Math, 'random', () => 0.99);
+  const id = core.ItemIdentifiers.DULL_ANCIENT_MEDAL;
+  clickOption(p, id, inventoryItem(p, id), 'Polish');
+  assert.equal(Supplies._test.effects.has(p), true, 'the polish started the prayer effect');
+  const event = { player: p, handled: false };
+  require('../plugins/bosses/maggotking/Recovery.MaggotKing').death(event);
+  assert.equal(event.handled, true);
+  const landed = p.getLocation();
+  assert.deepEqual([landed.getX(), landed.getY(), landed.getZ()], [2529, 7837, 0], 'live: the teleport after "Oh dear, you are dead!"');
+  assert.equal(Supplies.inVampyrium(p), true, 'the respawn tile is Vampyrium\'s own map, not the main-map castle');
+  ticks(7);
+  assert.equal(Supplies._test.effects.has(p), true, 'the effect carries over the death (Wiki)');
+  assert.ok(skills.getCurrentLevel(core.Skill.PRAYER) > 10, 'and keeps restoring Prayer after the respawn');
+});
+
+test('Vampyrium\'s own Castle Drakan counts as Vampyrium, the main-map castle does not', t => {
+  const p = player(t);
+  const at = (x, y, z) => { p.moveTo(new core.Location(x, y, z)); return Supplies.inVampyrium(p); };
+  assert.equal(at(2529, 7837, 0), true, 'the death respawn');
+  assert.equal(at(2503, 7840, 3), true, 'the castle roof in Vampyrium');
+  assert.equal(at(2322, 7370, 0), false, 'the quest castle on the main map is outside');
+});
+
 test('the whole Vampyrium map counts as Vampyrium for its supplies, nothing outside it', t => {
   const p = player(t);
   const at = (x, y, z = 0) => { p.moveTo(new core.Location(x, y, z)); return p; };

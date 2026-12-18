@@ -139,8 +139,9 @@ collected, and the mill has its dwarf, crate, fight, machine and tunnel.
     up to Juna, past her tail to the tears and back, laughs (5991), drinks (5996, sound 1085) and is marked (spotanim
     692, 4205, sound 1089). The lines from "I collected the tears" to "What -- what's happening?" are on the server's
     clock with no continue, as live.
-  - **The storerooms:** Zanik walks to her shooting tile, put there only from a tile or two away as live (ticks 2094,
-    2297), and then shoots on the next tick; the first shot is from (2573,5188) (tick 2063). Listening (tick 2353): the
+  - **The storerooms:** Zanik walks to her shooting tile and shoots on the next tick. For the first guard a step of one
+    tile is walked (ticks 2176-2177); for the others she is put there from a tile or two away (ticks 2094, 2204, 2297),
+    on the second guard's line. "Uh!" and "Unk!" come three ticks after the shot, the next line seven (ticks 2175-2212). Listening (tick 2353): the
     player steps to the right-hand door (2572,5203), Zanik is put at the left one, and both bend to listen (4195, 4201)
     at "You listen at the door...". The meeting flashback bends the player too (tick 2869).
   - **Out of the camp (tick 2472):** the camera and "Zanik?" wait six ticks after the climb, as live.
@@ -149,7 +150,8 @@ collected, and the mill has its dwarf, crate, fight, machine and tunnel.
     with 748 a tick later. The Agility shortcut entry checks varbit 538; The Lost Tribe's handler digs.
   - **Juna (ticks 1251-1266):** the walk in and out goes by her tail, (3251,9516) to (3253,9516), not over her body.
   - **Home (1002638 ticks 640-730):** the player walks two tiles in on arrival and two more at "And not all
-    surface-dwellers are bad"; Zanik stays at (3312,9613); the player (2127) and Ur-tag (6000) bow at the welcome.
+    surface-dwellers are bad"; Zanik is added at (3312,9613) and removed a tick later (ticks 641-642), as live; the player
+    (2127) and Ur-tag (6000) bow at the welcome.
   - **Not changed:** hitting Sigmund through Protect from Melee. The Wiki says his protection prayer "does not
     completely protect him" and, in its notes, that his prayers "do not work"; the recordings never hit him in melee
     while he prayed melee.

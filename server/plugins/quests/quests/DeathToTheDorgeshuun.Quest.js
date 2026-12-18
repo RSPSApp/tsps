@@ -217,7 +217,8 @@ module.exports = function registerDeathToTheDorgeshuunQuest(api) {
     if (step.speaker !== "Zanik") return;
     const shown = [scene?.cast?.zanik, follower.npc(player)].find((npc) => npc?.isRegistered?.() && ZANIK_FORMS.has(npc.getContentId(player)));
     const id = shown?.getContentId(player) ?? follower.formId(player);
-    if (request.definition?.getName?.() !== "Zanik" || request.npc === follower.npc(player)) request.speakerId = id;
+    const her = follower.npc(player);
+    if (request.definition?.getName?.() !== "Zanik" || (her != null && request.npc === her)) request.speakerId = id;
   }
 
   function handleLine(request) {

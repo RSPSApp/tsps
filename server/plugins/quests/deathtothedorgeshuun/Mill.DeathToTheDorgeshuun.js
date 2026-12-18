@@ -407,7 +407,8 @@ function createMill(api, ctx) {
 
   /**
    * Home (recording 1002638, ticks 640-730): the player is put down west of Ur-tag and walks two steps in, and two more
-   * when Zanik speaks up for them; Zanik stays where she arrived, and Ur-tag and the player bow at his welcome.
+   * when Zanik speaks up for them; Ur-tag and the player bow at his welcome. Zanik is there for one tick only (added
+   * at tick 641, removed at 642, and not back before the end), so she speaks from where she arrived, unseen.
    */
   function ending(player, steps) {
     const state = stagehand.begin(player, "ending");
@@ -421,6 +422,7 @@ function createMill(api, ctx) {
       Scenes.fade(player, false);
       Scenes.camera(player, [3320, 9617, 550], [3315, 9612, 200], CUT);
     });
+    stagehand.at(player, state, 2, () => stagehand.remove(state, "zanik"));
     east(1);
     east(2);
     stagehand.at(player, state, 4, () => {

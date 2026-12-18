@@ -279,22 +279,30 @@ function createInfiltration(api, ctx) {
    * Zanik shoots guard `index` from `from`, then `after` runs ([ticks after the shot, callback]...). She walks to the
    * tile first (issue #8247); live only ever puts her there when she is a tile or two away (1002637 ticks 2094, 2297).
    */
-  function fire(player, state, index, from, after = []) {
+  function fire(player, state, index, from, after = [], { walk = false } = {}) {
     const zanik = state.cast.zanik;
     zanik.setFollowing(null);
-    approach(player, state, zanik, from, () => {
+    approach(player, state, zanik, from, walk, () => {
       shoot(player, state, index, from);
       for (const [ticks, then] of after) stagehand.at(player, state, ticks, then);
     });
   }
-  function approach(player, state, zanik, from, then, waited = 0) {
+  /** `walk`: a step of a tile is walked, not put (guard 1: 1002637 ticks 2176-2177; guard 2 is put, tick 2204). */
+  function approach(player, state, zanik, from, walk, then, waited = 0) {
     const start = here(zanik), away = Math.max(Math.abs(start.x - from[0]), Math.abs(start.y - from[1]));
     if (away === 0) {
       zanik.getMovementQueue().reset();
       then();
       return;
     }
-    if (away <= SNAP || waited >= WALK_LIMIT) {
+    if (walk && away === 1 && waited === 0) {
+      // One step, and she shoots as she lands.
+      zanik.getMovementQueue().reset();
+      Scenes.walk(zanik, from);
+      stagehand.at(player, state, 1, then);
+      return;
+    }
+    if ((!walk && away <= SNAP) || waited >= WALK_LIMIT) {
       // Put there, she shoots the next tick, as live (a shot sent with the move is not seen).
       zanik.getMovementQueue().reset();
       zanik.moveTo(Scenes.tileFor(player, from));
@@ -305,7 +313,7 @@ function createInfiltration(api, ctx) {
       zanik.getMovementQueue().reset();
       Scenes.walk(zanik, from);
     }
-    stagehand.at(player, state, 1, () => approach(player, state, zanik, from, then, waited + 1));
+    stagehand.at(player, state, 1, () => approach(player, state, zanik, from, walk, then, waited + 1));
   }
   function shoot(player, state, index, from) {
     const guard = state.cast[`guard${index}`], zanik = state.cast.zanik;
@@ -346,10 +354,11 @@ function createInfiltration(api, ctx) {
     state.cast.guard1.setPositionToFace(player.getLocation());
     show(player, N.GUARD_65, where);
     Scenes.camera(player, [2565, 5189, 275], [2575, 5189, 100], { rate: 232, rate2: 232 });
-    stagehand.at(player, state, 2, () => fire(player, state, 1, [2573, 5188, 0], [
-      [1, () => show(player, N.GUARD_65, uh)],
-      [5, () => fallen(player, state, 1, rest)],
-    ]));
+    // 1002637 ticks 2175-2184: line, her step, the shot; "Uh!" 3 ticks after it, the body gone 7 after.
+    stagehand.at(player, state, 1, () => fire(player, state, 1, [2573, 5188, 0], [
+      [3, () => show(player, N.GUARD_65, uh)],
+      [7, () => fallen(player, state, 1, rest)],
+    ], { walk: true }));
   }
 
   function shootSecond(player, state) {
@@ -358,14 +367,15 @@ function createInfiltration(api, ctx) {
     stagehand.at(player, state, 1, () => {
       Scenes.camera(player, [2566, 5187, 325], [2568, 5195, 100], { rate: 232, rate2: 232 });
       show(player, N.GUARD_66, S.pick(SECOND, "Hey! What are you--"));
+      // 1002637 ticks 2204-2212: put on her tile with the line, the shot a tick later; "Unk!" 3 ticks after it, 7 to the next.
+      fire(player, state, 2, [2566, 5189, 0], [
+        [3, () => show(player, N.GUARD_66, S.pick(SECOND, "Unk!"))],
+        [7, () => {
+          Scenes.walk(state.cast.zanik, [2566, 5191, 0]);
+          fallen(player, state, 2, [S.pick(SECOND, "Thanks, [player name]!"), ...coast(player)]);
+        }],
+      ]);
     });
-    stagehand.at(player, state, 2, () => fire(player, state, 2, [2566, 5189, 0], [
-      [2, () => show(player, N.GUARD_66, S.pick(SECOND, "Unk!"))],
-      [6, () => {
-        Scenes.walk(state.cast.zanik, [2566, 5191, 0]);
-        fallen(player, state, 2, [S.pick(SECOND, "Thanks, [player name]!"), ...coast(player)]);
-      }],
-    ]));
   }
 
   /** "Is the coast clear to get past?", as after the second guard and each time she is asked again. */

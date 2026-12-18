@@ -612,5 +612,8 @@ test('q018 Zanik\'s lines show her head as she is, talking to her or to anyone e
   assert.equal(head(robed, 'HAM member'), N.ZANIK_8, 'in her robes, to a HAM member (#8247)');
   const zanik = robed.h.npcs.find(npc => npc.getFollowing?.() === robed.p);
   assert.equal(head(robed, 'Zanik', { npc: zanik }), N.ZANIK_8, 'in her robes, talking to her');
-  assert.equal(head(robed, 'Zanik'), undefined, 'a scene\'s own Zanik keeps the head it was given');
+  assert.equal(head(robed, 'Zanik', { npc: null }), undefined, 'a scene\'s own Zanik keeps the head it was given');
+  // A scene with no follower out speaks with npc null: young Zanik keeps her own head (1002637 ticks 1236, 1290).
+  const story = dttd(STAGE.TOURING);
+  assert.equal(head(story, 'Zanik', { npc: null }), undefined, 'the mark story\'s young Zanik, with no follower out');
 });

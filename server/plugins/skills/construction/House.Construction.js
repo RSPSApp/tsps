@@ -1625,6 +1625,7 @@ function completeFurniture(player, house, target, buildable, materials) {
 /** The piece goes in and the house redraws (what a build does once its costs are paid). */
 function placeFurniture(player, house, target, buildable) {
   house.setFurniture(target, buildable);
+  GoblinDecorations.inheritDecorations(house, buildable.savesAs ?? buildable.key);
   // `key` and `hotspot` flat, for triggers that match a field ("OAK_LARDER" on a kitchen's hotspot).
   if (!isCreative(player)) api.emitCustomEvent("construction:furniture-built", { player, buildable, key: buildable.key, hotspot: target.hotspotKey });
   // Keyed to the house, so a click straight after the build doesn't cancel the redraw.
@@ -2111,7 +2112,10 @@ function refuseHouseVengeance(event) {
 }
 
 const hotspotIds = [...Data.HOTSPOT_BY_OBJECT_ID.keys()].filter(id => id >= 0);
-const furnitureObjectIds = [...new Set(Data.CONSTRUCTION_BUILDABLES.flatMap(buildable => buildable.objectIds.filter(id => id >= 0)))];
+const furnitureObjectIds = [...new Set([
+  ...Data.CONSTRUCTION_BUILDABLES.flatMap(buildable => buildable.objectIds.filter(id => id >= 0)),
+  ...Object.values(Instance.CURTAIN_WALL_DECO),
+])];
 
 function attach(api) {
   EstateAgent.attachEstateAgents(api);

@@ -437,7 +437,9 @@ function rakeStep(player, work) {
 function rake(player, patch) {
     const state = stateFor(player, patch);
     if (state.crop || state.scarecrow || !state.weeds) return false;
-    if (!give(player, Data.itemId("Weeds"))) return false;
+    // A full inventory does not stop the rake: the weed is lost without a message, the XP is still given
+    // (rsprox capture 2026-12-17, two Civitas illa Fortis allotments, ticks 162-194; GardenOfTraquility ticks 196, 200).
+    if (!player.getInventory().isFull()) give(player, Data.itemId("Weeds"));
     state.weeds--;
     state.nextAt = Model.nextGrowth(Date.now(), Data.FORMULAS.growth.tickMinutes, farmFor(player).offset, 1);
     award(player, 4, patch);

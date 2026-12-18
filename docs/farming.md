@@ -15,7 +15,7 @@ Ticks count from the player's arrival at the patch.
 
 | Action | Tick 0 | Later | Lines |
 | --- | --- | --- | --- |
-| Rake | | swing `farming_raking` (2273) + sound 2442 at +2, then every 4 ticks; each swing after the first pulls a weed | none; no rake: "You need a rake to weed a farming patch." |
+| Rake | | swing `farming_raking` (2273) + sound 2442 at +2, then every 4 ticks; each swing after the first pulls a weed for 4 XP; with a full inventory the weed is lost and raking goes on (recorded 2026-12-17, two allotments) | none, full inventory included; no rake: "You need a rake to weed a farming patch." |
 | Plant a seed | `farming_seed_dibbing` (2291), bare-handed `farming_seed_dibbing_nodib` (10721), sound 2432, seeds removed | +3: patch, XP, line | spam "You plant a tarromin seed in the herb patch.", "You plant 3 potato seeds in the allotment.", "You plant a Bittercap mushroom spore in the bittercap mushroom patch." |
 | Plant a sapling | `human_dig` (830), sound 1470 | +1: sapling for an empty pot, patch, XP, line | spam "You plant the yew sapling in the tree patch.", "the magic tree sapling", "the palm tree sapling in the fruit tree patch.", hardwood: "You plant the plantpot in the hardwood tree patch.", "You plant the Spirit Tree sapling." |
 | Compost | `farming_pour_water` (2283), sound 2427 | +2: bucket emptied, patch, XP, line | game "You treat the tree patch with ultracompost." (the patch's name, the compost's name) |

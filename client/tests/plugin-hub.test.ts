@@ -20,7 +20,7 @@ async function main(): Promise<void> {
     const defaults = new ConfigManager();
     const fresh = new PluginManager(new EventBus(), defaults);
     const on = ["Gameframe 317", "Ground Markers", "NPC Indicators", "Clue Scroll"];
-    const off = ["Menu Entry Swapper", "GPU", "Tile Indicators", "Ground Items", "Anti-Drag", "Entity Hider", "Idle Notifier"];
+    const off = ["Menu Entry Swapper", "GPU", "117 HD", "Tile Indicators", "Ground Items", "Anti-Drag", "Entity Hider", "Idle Notifier"];
     assert.deepEqual(HUB_PLUGINS.filter(entry => fresh.isInstalled(entry)).map(entry => entry.descriptor.name).sort(),
         [...on, ...off].sort());
     assert.deepEqual(HUB_PLUGINS.filter(entry => entry.descriptor.enabledByDefault).map(entry => entry.descriptor.name).sort(), on.sort());
@@ -66,6 +66,7 @@ async function main(): Promise<void> {
     assert.equal(fresh.needsReload(graphics), true, "HD needs graphics pipelines on first enable");
     assert.equal(fresh.getPlugin(graphics)?.isStarted(), false);
     await fresh.remove(graphics);
+    assert.equal(restart.isInstalled(graphics), false, "removing default HD persists");
     assert.equal(fresh.needsReload(graphics), false);
     let downloads = 0;
     let constructed = 0;

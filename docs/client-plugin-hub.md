@@ -1,7 +1,7 @@
 # Client plugin hub
 
-The hub starts with eleven installed plugins. Gameframe 317, Ground Markers, NPC Indicators and Clue Scroll
-start enabled. Menu Entry Swapper, GPU, Tile Indicators, Ground Items, Anti-Drag, Entity Hider
+The hub starts with twelve installed plugins. Gameframe 317, Ground Markers, NPC Indicators and Clue Scroll
+start enabled. 117 HD, Menu Entry Swapper, GPU, Tile Indicators, Ground Items, Anti-Drag, Entity Hider
 and Idle Notifier start disabled. Gameframe 317 only draws when the desktop layout
 requests it, including a host selection of `317-fixed` or `317-resizable`. Mobile stays
 on the standard gameframe.

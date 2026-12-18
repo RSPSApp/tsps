@@ -91,10 +91,10 @@ const loaders: Record<string, () => Promise<PluginClass>> = {
     "wilderness-player-alarm": () => import(/* webpackChunkName: "plugin-wilderness-player-alarm" */ "../../../game/plugins/wildernessplayeralarm/WildernessPlayerAlarmPlugin").then(m => m.WildernessPlayerAlarmPlugin),
 };
 
-// Presence means installed. The value is the initial switch, matching TSPS main.
+// Presence means installed. The value is the initial switch.
 const starterPlugins = new Map([
     ["game-frame317", true], ["ground-marker", true], ["npc-indicators", true], ["clue-scroll", true],
-    ["menu-swapper", false], ["gpu", false], ["tile-markers", false],
+    ["menu-swapper", false], ["gpu", false], ["hd", false], ["tile-markers", false],
     ["ground-items", false], ["idle-notifier", false],
     ["anti-drag", false], ["entity-hider", false],
 ]);

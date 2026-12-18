@@ -1221,7 +1221,7 @@
   },
   "read_objectSites": {
     "signature": "sdk.read.objectSites(query = {})",
-    "description": "Where objects with this name are placed, anywhere in the world, as the wiki's map lists them: `{ name, id, x, y, z }` each (and `distance` with `near`; `quests` on a site the game refuses until those quests are done, such as Doric's anvils). `query`: `name` (the object's name, or a RegExp), `near` ({ x, y, z? }) with `radius`, `limit` (default 50). Static placement (a bank booth, an anvil, a range, an altar); it does not say what is there now. Read live from the world's map.",
+    "description": "Where objects with this name are placed, anywhere in the world, as the wiki's map lists them: `{ name, id, x, y, z }` each (and `distance` with `near`; `quests` on a site the game refuses until those quests are done, such as Doric's anvils). `query`: `name` (the object's name, or a RegExp), `near` ({ x, y, z? }) with `radius`, `limit` (default 50). Static placement (a bank booth, an anvil, a range, an altar); it does not say what is there now. Read live from the world's map. An exact `name` also finds a loc with no option that a player uses items on (the Cauldron of Thunder); a RegExp finds clickable ones.",
     "section": "read"
   },
   "read_objectsNamed": {

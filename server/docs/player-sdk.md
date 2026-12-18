@@ -636,6 +636,8 @@ A player looks up where things are on the wiki's map, so `sdk.read.objectSites({
 banks, anvils, ranges, altars. It is static placement read from the server's own map, so it is always current.
 A site the game refuses until a quest is done carries `quests` (Doric's anvil and whetstone: `["Doric's Quest"]`), from
 `LOC_QUESTS` in `WorldLocations.PlayerSdk.js`; `tests/player-sdk-object-sites.test.cjs` keeps it in step with the quest plugin's gate.
+An exact `name` also finds a loc that has no option but that a player uses items on (the Cauldron of Thunder in Taverley
+Dungeon): the first such query scans the map once for that name and the answer is kept. A RegExp reads only clickable locs.
 
 
 

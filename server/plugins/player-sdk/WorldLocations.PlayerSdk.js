@@ -3,7 +3,8 @@
 // Where things are in the world, as a player looks them up on the wiki or the world map: every placed object that has a name and
 // something to click, anywhere (a bank booth, an anvil, an altar, a fishing-guild range), and the world map's icons. The positions
 // come from the server's own map (the region templates), so they are always the world's current ones, never a copy. Static: it
-// says where a thing is placed, not whether it is there now. Built once, on first use (a few seconds), then kept in memory.
+// says where a thing is placed, not whether it is there now. Built once, on first use (a few seconds), then kept in memory. A named
+// loc with nothing to click (one a player uses an item on) is found by its exact name, on request (unclickableSites).
 
 const { CacheDefinitions } = require("../../src/main/typescript/elvarg/game/cache/CacheDefinitions");
 
@@ -29,6 +30,24 @@ function clickable(id, cache) {
   return found;
 }
 
+/** Every placed loc in every region's map template, as `visit(id, x, y, z)` (z corrected for bridges). */
+function eachLoc(source, visit) {
+  for (const regionId of source.RegionManager.regions.keys()) {
+    const template = source.readTemplateRegion(regionId);
+    if (!template) continue;
+    const absX = (regionId >> 8) * 64;
+    const absY = (regionId & 0xff) * 64;
+    for (const chunk of template.chunks) {
+      for (const loc of chunk) {
+        const bridge = template.settings[(1 << 12) | (loc.localX << 6) | loc.localY] & 2;
+        const z = loc.plane - (bridge ? 1 : 0);
+        if (z < 0 || z > 3) continue;
+        visit(loc.id, absX + loc.localX, absY + loc.localY, z);
+      }
+    }
+  }
+}
+
 /** Scans every region's map template once. `api` is the plugin API (its region manager and core). */
 function build(api, markerIds) {
   if (built) return built;
@@ -40,39 +59,26 @@ function build(api, markerIds) {
   const cells = new Map();
   const markers = new Map();
   const cache = new Map();
-  for (const regionId of RegionManager.regions.keys()) {
-    const template = readTemplateRegion(regionId);
-    if (!template) continue;
-    const absX = (regionId >> 8) * 64;
-    const absY = (regionId & 0xff) * 64;
-    for (const chunk of template.chunks) {
-      for (const loc of chunk) {
-        const isMarker = wanted.has(loc.id);
-        const info = isMarker ? null : clickable(loc.id, cache);
-        if (!isMarker && !info) continue;
-        const bridge = template.settings[(1 << 12) | (loc.localX << 6) | loc.localY] & 2;
-        const z = loc.plane - (bridge ? 1 : 0);
-        if (z < 0 || z > 3) continue;
-        const x = absX + loc.localX;
-        const y = absY + loc.localY;
-        if (isMarker) {
-          const list = markers.get(loc.id) ?? [];
-          list.push({ x, y, z });
-          markers.set(loc.id, list);
-          continue;
-        }
-        const key = lower(info.name);
-        const sites = byName.get(key) ?? [];
-        sites.push({ id: loc.id, x, y, z });
-        byName.set(key, sites);
-        const cell = cellKey(x, y, z);
-        const inCell = cells.get(cell) ?? [];
-        inCell.push({ name: info.name, x, y, z });
-        cells.set(cell, inCell);
-      }
+  const source = { RegionManager, readTemplateRegion };
+  eachLoc(source, (id, x, y, z) => {
+    if (wanted.has(id)) {
+      const list = markers.get(id) ?? [];
+      list.push({ x, y, z });
+      markers.set(id, list);
+      return;
     }
-  }
-  built = { byName, cells, markers, names: new Map([...byName].map(([key, sites]) => [key, CacheDefinitions.getObject(sites[0].id)?.name ?? key])) };
+    const info = clickable(id, cache);
+    if (!info) return;
+    const key = lower(info.name);
+    const sites = byName.get(key) ?? [];
+    sites.push({ id, x, y, z });
+    byName.set(key, sites);
+    const cell = cellKey(x, y, z);
+    const inCell = cells.get(cell) ?? [];
+    inCell.push({ name: info.name, x, y, z });
+    cells.set(cell, inCell);
+  });
+  built = { source, unclickable: new Map(), byName, cells, markers, names: new Map([...byName].map(([key, sites]) => [key, CacheDefinitions.getObject(sites[0].id)?.name ?? key])) };
   api?.log?.("world_locations_built", { names: byName.size, markers: markers.size, durationMs: Date.now() - started });
   return built;
 }
@@ -112,13 +118,36 @@ function within(sites, query) {
 // keeps the table in step with the quest plugin.
 const LOC_QUESTS = Object.freeze({ 2031: ["Doric's Quest"], 10641: ["Doric's Quest"] });
 
+// A loc a player uses an item on but has no option to click (the Cauldron of Thunder: Druidic Ritual's meats are used on it) is not
+// in the clickable index. Asked for by its exact name, it is found by one scan of the map (about as long as the build) and kept, and
+// so is a name with no such loc, so a name is scanned at most once. A RegExp query reads the clickable index only.
+const UNCLICKABLE_NAMES_KEPT = 200;
+function unclickableSites(key) {
+  if (built.unclickable.has(key)) return built.unclickable.get(key);
+  const named = new Map();
+  const sites = [];
+  eachLoc(built.source, (id, x, y, z) => {
+    if (!named.has(id)) {
+      const definition = CacheDefinitions.getObject(id);
+      const name = definition?.name ? String(definition.name).replace(/<[^>]*>/g, "").trim() : "";
+      named.set(id, name && lower(name) === key ? name : null);
+    }
+    if (named.get(id)) sites.push({ id, x, y, z });
+  });
+  if (sites.length) built.names.set(key, named.get(sites[0].id));
+  built.unclickable.set(key, sites);
+  if (built.unclickable.size > UNCLICKABLE_NAMES_KEPT) built.unclickable.delete(built.unclickable.keys().next().value);
+  return sites;
+}
+
 function objectSites(query = {}) {
   if (!built) return [];
   // A script's RegExp comes from another realm, so `instanceof` fails for it.
   const pattern = Object.prototype.toString.call(query.name) === "[object RegExp]" ? query.name : null;
   const wanted = pattern ? null : lower(query.name);
   const out = [];
-  for (const [key, sites] of built.byName) {
+  const entries = pattern || !wanted || built.byName.has(wanted) ? built.byName : new Map([[wanted, unclickableSites(wanted)]]);
+  for (const [key, sites] of entries) {
     if (pattern ? !pattern.test(built.names.get(key)) : key !== wanted) continue;
     for (const site of within(sites, query)) out.push({ name: built.names.get(key), id: site.id, x: site.x, y: site.y, z: site.z, ...(LOC_QUESTS[site.id] ? { quests: [...LOC_QUESTS[site.id]] } : {}), ...(query.near ? { distance: site.distance } : {}) });
   }

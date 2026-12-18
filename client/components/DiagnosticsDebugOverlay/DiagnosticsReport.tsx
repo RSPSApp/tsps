@@ -53,9 +53,18 @@ function Summary({ session }: { session: DiagnosticsSessionData }): JSX.Element 
     return (
         <div style={{ display: "grid", gap: 4 }}>
             {summaryLines(session).map(([label, value]) => (
-                <div key={label} style={{ display: "flex", gap: 8, fontSize: 12.5, lineHeight: 1.35 }}>
-                    <span style={{ color: colors.muted, flex: "0 0 132px" }}>{label}</span>
-                    <span style={{ wordBreak: "break-word" }}>{value}</span>
+                <div
+                    key={label}
+                    style={{
+                        display: "grid",
+                        gridTemplateColumns: "minmax(84px, 132px) minmax(0, 1fr)",
+                        gap: 8,
+                        fontSize: 12.5,
+                        lineHeight: 1.35,
+                    }}
+                >
+                    <span style={{ color: colors.muted }}>{label}</span>
+                    <span style={{ wordBreak: "break-word", minWidth: 0 }}>{value}</span>
                 </div>
             ))}
         </div>

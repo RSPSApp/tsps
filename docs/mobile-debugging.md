@@ -6,6 +6,9 @@ bundle load, so the previous page's data is still available after a crash and a 
 
 ## Viewing the data
 
+- **Sidebar Diagnostics tab** — the sidebar rail has a **Diagnostics** tab (next to the plugin
+  buttons, including on mobile). It opens the same viewer in the sidebar; a red dot on its icon
+  means crash data is saved. `::diagnostics` or `::diag` opens it from chat.
 - **`?debug`** — normal debug mode (existing Leva controls) plus a **Diagnostics** button at the
   bottom-right of the game/login screen. Tap it to open the viewer. If a previous page crashed, the
   button shows **Diagnostics · crash saved** and the viewer opens on a red crash notice.

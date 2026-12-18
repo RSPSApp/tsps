@@ -19,6 +19,7 @@ const { MapObjects } = require("../../src/main/typescript/elvarg/game/entity/imp
 const { Location } = require("../../src/main/typescript/elvarg/game/model/Location");
 const { ItemIdentifiers } = require("../../src/main/typescript/elvarg/util/ItemIdentifiers");
 
+let core;
 const MAX_FLOUR = 30;
 /** Varbit on the flour bin loc that selects its empty/full ("has flour") model. */
 const FLOUR_STATE_VARBIT = 5325;
@@ -26,6 +27,8 @@ const FLOUR_STATE_VARBIT = 5325;
 const FLOUR_COUNT_VARBIT = 4920;
 const CORNFLOUR_COUNT_VARBIT = 4923;
 
+const HOPPER_DELAY = 2;
+const HOPPER_SOUND = 2576;
 const HOPPER_ATTRIBUTE = "windmill:hopper";
 const FLOUR_ATTRIBUTE = "windmill:flour";
 const FLOUR_KIND_ATTRIBUTE = "windmill:flour-kind";
@@ -136,9 +139,28 @@ function fillHopper(event) {
   }
   player.getInventory().deleteNumber(ItemIdentifiers.GRAIN, 1);
   setHopperGrain(player, true);
-  player.sendMessage(
-    "You put the grain in the hopper. You should now pull the lever nearby to operate the hopper."
-  );
+  // Live (rsprox 3181, 1718): the grain goes on the op tick, the message and sound 2576 two ticks later, and the
+  // player's next step comes the tick after the message.
+  const queue = player.getMovementQueue();
+  queue.reset().setBlockMovement(true);
+  const hold = queue.getBlockMovementGeneration();
+  let ticks = 0;
+  core.TaskManager.submit(new (class extends core.Task {
+    constructor() { super(1, player, false); }
+    execute() {
+      if (!player.isRegistered()) return this.stop();
+      if (++ticks < HOPPER_DELAY) return;
+      if (ticks > HOPPER_DELAY) return this.stop();
+      player.getPacketSender().sendSound(HOPPER_SOUND, 1, 0);
+      player.sendMessage(
+        "You put the grain in the hopper. You should now pull the lever nearby to operate the hopper."
+      );
+    }
+    stop() {
+      super.stop();
+      if (queue.getBlockMovementGeneration() === hold) queue.setBlockMovement(false);
+    }
+  })());
 }
 
 function fillSweetcornHopper(event, api) {
@@ -218,6 +240,7 @@ module.exports = {
   name: "Windmill",
   description: "Windmill milling: fill the hopper with grain, operate the controls and empty the flour bin into a pot, as in Cook's Assistant.",
   register(api) {
+    core = api.core;
     api.persistAttribute(HOPPER_ATTRIBUTE);
     api.persistAttribute(FLOUR_ATTRIBUTE);
     api.persistAttribute(FLOUR_KIND_ATTRIBUTE);

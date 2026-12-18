@@ -17,6 +17,9 @@ const CLIENT_NAME = "RSPS.app";
 const HUB_URL = `https://raw.githubusercontent.com/RSPSApp/tsps-client-plugins/${revision}`;
 const MISSING_ICON = `${HUB_URL}/missingicon.png`;
 
+const hubDetails = new Map(catalogue.plugins.map(plugin => [plugin.configKey, plugin]));
+const hubCategories = [...new Set(catalogue.plugins.map(plugin => plugin.category))].sort();
+
 type View = { kind: "list" } | { kind: "client" } | { kind: "plugin"; pluginClass: PluginClass };
 
 function matches(pluginClass: PluginClass, needle: string): boolean {
@@ -48,6 +51,7 @@ export function PluginListPanel({
     );
     const [search, setSearch] = useState("");
     const [hubSearch, setHubSearch] = useState("");
+    const [hubCategory, setHubCategory] = useState("");
     const [installedOnly, setInstalledOnly] = useState(false);
     const hub = useRef<HTMLDialogElement>(null);
     const [view, setView] = useState<View>(() => {
@@ -106,7 +110,10 @@ export function PluginListPanel({
                 needle,
             ),
         );
-    const listings = classes.filter(entry => entry.load && !entry.descriptor.hidden && matches(entry, hubSearch.trim().toLowerCase()))
+    const hubNeedle = hubSearch.trim().toLowerCase();
+    const listings = classes.filter(entry => entry.load && !entry.descriptor.hidden
+        && (!hubCategory || hubDetails.get(pluginManager.keyOf(entry))?.category === hubCategory)
+        && matches(entry, hubNeedle))
         .sort((a, b) => a.descriptor.name.localeCompare(b.descriptor.name));
     const showClientRow = !installedOnly && (!needle || CLIENT_NAME.toLowerCase().includes(needle));
 
@@ -153,7 +160,7 @@ export function PluginListPanel({
                     <option value="installed">Installed</option>
                 </select>
                 <button type="button" className="rl-sidebar-text-button" aria-haspopup="dialog"
-                    onClick={() => { setHubSearch(""); hub.current?.showModal(); }}>Plugin hub</button>
+                    onClick={() => { setHubSearch(""); setHubCategory(""); hub.current?.showModal(); }}>Plugin hub</button>
             </div>
             <dialog ref={hub} className="rl-hub" aria-labelledby="rl-hub-title"
                 onKeyDown={event => event.stopPropagation()}>
@@ -162,14 +169,21 @@ export function PluginListPanel({
                     <button type="button" aria-label="Close plugin hub" onClick={() => hub.current?.close()}>×</button>
                 </header>
                 <p>Install plugins here, then turn them on in Configuration.</p>
-                <input type="search" aria-label="Search plugin hub" placeholder="Search plugin hub"
-                    value={hubSearch} onChange={event => setHubSearch(event.target.value)} />
+                <div className="rl-hub-filters">
+                    <input type="search" aria-label="Search plugin hub" placeholder="Search plugin hub"
+                        value={hubSearch} onChange={event => setHubSearch(event.target.value)} />
+                    <select aria-label="Plugin category" value={hubCategory}
+                        onChange={event => setHubCategory(event.target.value)}>
+                        <option value="">All categories</option>
+                        {hubCategories.map(category => <option key={category}>{category}</option>)}
+                    </select>
+                </div>
                 <div className="rl-hub-grid rl-sidebar-scrollable">
                     {!listings.length && <p>No matching plugins.</p>}
                     {listings.map(entry => {
                         const key = pluginManager.keyOf(entry);
                         const { name, description } = entry.descriptor;
-                        const details = catalogue.plugins.find(plugin => plugin.configKey === key);
+                        const details = hubDetails.get(key);
                         const installed = pluginManager.isInstalled(entry);
                         const loading = pluginManager.getState(entry) === "loading";
                         const failure = pluginManager.getFailure(entry);

@@ -56,12 +56,27 @@
     flex-direction: column;
 }
 
-.rl-hub > input {
+.rl-hub-filters {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 12px;
+}
+
+.rl-hub-filters input {
+    flex: 1;
+    min-width: 0;
+}
+
+.rl-hub-filters select {
+    cursor: pointer;
+    color-scheme: dark;
+}
+
+.rl-hub-filters input, .rl-hub-filters select {
     background: var(--rl-darker-gray);
     border: 1px solid var(--rl-medium-gray);
     color: var(--rl-text);
     padding: 8px;
-    margin-bottom: 12px;
 }
 
 .rl-hub::backdrop {
@@ -115,6 +130,8 @@
 }
 
 @media (max-width: 540px) {
+    .rl-hub-filters { flex-direction: column; }
+    .rl-hub-filters input { flex: none; }
     .rl-hub-grid { grid-template-columns: minmax(0, 1fr); }
 }
 

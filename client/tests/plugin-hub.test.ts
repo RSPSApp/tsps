@@ -50,6 +50,25 @@ async function main(): Promise<void> {
         assert.deepEqual(Array.from(tabs, t => t.getAttribute("aria-label")), ["All plugins", "Plugin hub"]);
         if (hub) flushSync(() => tabs[1].click());
         assert.equal(tabs[Number(hub)].getAttribute("aria-selected"), "true");
+        if (pluginManager === fresh) {
+            const dots = container.querySelector<HTMLButtonElement>('[aria-label="Plugin categories"]')!;
+            flushSync(() => dots.click());
+            const options = Array.from(container.querySelectorAll<HTMLButtonElement>('[role="menuitem"]'));
+            const categories = options.map(option => option.textContent);
+            assert.equal(categories.includes("Camera"), hub);
+            assert.equal(categories.filter(name => name === "Items").length, 1);
+            flushSync(() => options.find(option => option.textContent === "Items")!.click());
+            const input = container.querySelector("input")!;
+            assert.equal(input.value, "Items");
+            assert.equal(input.selectionStart, 0);
+            assert.equal(input.selectionEnd, 5);
+            assert.equal(container.querySelector('[role="menu"]'), null);
+            assert.ok(container.textContent!.includes("Ground Items"));
+            assert.ok(!container.textContent!.includes("117 HD"));
+            flushSync(() => container.querySelector<HTMLButtonElement>('[aria-label="Clear search"]')!.click());
+            assert.equal(input.value, "");
+            assert.ok(container.querySelector('[aria-label="Plugin categories"]'));
+        }
         const html = container.innerHTML;
         root.unmount();
         return html;
@@ -72,11 +91,9 @@ async function main(): Promise<void> {
     await restart.install(starter);
     assert.equal(restart.isInstalled(starter), true);
     assert.equal(restart.isEnabled(starter), false);
-    assert.match(catalogue, /aria-label="Plugin tag"/);
-    assert.match(catalogue, />All tags<\/option>/);
+    assert.match(catalogue, /aria-label="Plugin categories"/);
     assert.equal(new Set(HUB_PLUGINS.flatMap(entry => entry.descriptor.tags ?? [])).size, 13);
-    assert.equal(catalogue.match(/>Camera<\/option>/g)?.length, 1);
-    assert.doesNotMatch(catalogue, />vertical<\/option>|Plugin category/);
+    assert.doesNotMatch(catalogue, /<select/);
     assert.deepEqual(HUB_PLUGINS.find(entry => entry.descriptor.configKey === "cameraplugin")?.descriptor.tags,
         ["Camera", "Controls"]);
     const graphics = HUB_PLUGINS.find(entry => entry.descriptor.configKey === "hdplugin")!;

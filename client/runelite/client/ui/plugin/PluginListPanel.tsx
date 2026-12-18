@@ -7,6 +7,7 @@ import { RuneLiteConfig } from "@runelite/client/config/RuneLiteConfig";
 import revision from "../../../../game/plugins/hub-revision.json";
 import catalogue from "../../../../game/plugins/hub-catalogue.json";
 import { PluginConfigView } from "./PluginConfigView";
+import { PluginSearch } from "./PluginSearch";
 import { PluginListItem } from "./PluginListItem";
 import { comparePlugins, getPinnedPlugins, setPluginPinned } from "./pinnedPlugins";
 import { runeliteImage } from "@runelite/client/ui/runeliteImages";
@@ -58,7 +59,6 @@ export function PluginListPanel({
     );
     const [listSearch, setListSearch] = useState("");
     const [hubSearch, setHubSearch] = useState("");
-    const [hubTag, setHubTag] = useState("");
     const [tab, setTab] = useState(0);
     const inHub = tab === 1;
     const openSettings = async (pluginClass: PluginClass) => {
@@ -109,13 +109,15 @@ export function PluginListPanel({
 
     const search = inHub ? hubSearch : listSearch;
     const setSearch = inHub ? setHubSearch : setListSearch;
-    const needle = listSearch.trim().toLowerCase();
+    const needle = search.trim().toLowerCase();
     const pinned = getPinnedPlugins(configManager);
     const classes = pluginManager.getPluginClasses();
     const installed = new Set(classes.filter(entry => entry.load && pluginManager.isInstalled(entry)));
-    const pluginClasses = inHub ? [] : classes
-        .filter((pluginClass) => !pluginClass.descriptor.hidden && matches(pluginClass, needle)
-            && (!pluginClass.load || installed.has(pluginClass)))
+    const visible = classes.filter(entry => !entry.descriptor.hidden &&
+        (inHub ? entry.load : !entry.load || installed.has(entry)));
+    const categories = new Set(visible.flatMap(entry => entry.descriptor.tags ?? []).map(tag => tag.toLowerCase()));
+    const results = visible.filter(entry => matches(entry, needle));
+    const pluginClasses = inHub ? [] : results
         .sort((a, b) =>
             comparePlugins(
                 { name: a.descriptor.name, pinned: pinned.has(a.descriptor.name) },
@@ -123,13 +125,10 @@ export function PluginListPanel({
                 needle,
             ),
         );
-    const hubNeedle = hubSearch.trim().toLowerCase();
-    const listings = !inHub ? [] : classes.filter(entry => entry.load && !entry.descriptor.hidden
-        && (!hubTag || entry.descriptor.tags?.includes(hubTag))
-        && matches(entry, hubNeedle))
+    const listings = inHub ? results
         .sort((a, b) => Number(installed.has(b)) - Number(installed.has(a))
-            || a.descriptor.name.localeCompare(b.descriptor.name));
-    const showClientRow = !needle || CLIENT_NAME.toLowerCase().includes(needle);
+            || a.descriptor.name.localeCompare(b.descriptor.name)) : [];
+    const showClientRow = CLIENT_NAME.toLowerCase().includes(needle);
 
     return (
         <div className="rl-plugin-list">
@@ -158,44 +157,9 @@ export function PluginListPanel({
                     Install plugins here, then enable them in All plugins.{" "}
                     <a href={repo} target="_blank" rel="noreferrer">Learn more</a>
                 </p>}
-                <div className="rl-plugin-search-bar">
-                    <label className="rl-plugin-search">
-                        <img
-                            className="rl-plugin-search-icon"
-                            src={runeliteImage("search.png")}
-                            alt=""
-                            width={24}
-                            height={24}
-                        />
-                        <input
-                            type="search"
-                            value={search}
-                            aria-label={inHub ? "Search plugin hub" : "Search plugins"}
-                            onChange={(event) => setSearch(event.target.value)}
-                            onKeyDown={(event) => {
-                                if (event.key === "Escape" && search) {
-                                    event.stopPropagation();
-                                    setSearch("");
-                                }
-                            }}
-                        />
-                        {search ? (
-                            <button
-                                type="button"
-                                className="rl-plugin-search-clear"
-                                aria-label="Clear search"
-                                onClick={() => setSearch("")}
-                            >
-                                ×
-                            </button>
-                        ) : null}
-                    </label>
-                    {inHub && <select aria-label="Plugin tag" title={hubTag || "All tags"} value={hubTag}
-                        onChange={event => setHubTag(event.target.value)}>
-                        <option value="">All tags</option>
-                        {hubTags.map(tag => <option key={tag}>{tag}</option>)}
-                    </select>}
-                </div>
+                <PluginSearch key={tab} label={inHub ? "Search plugin hub" : "Search plugins"}
+                    text={search} setText={setSearch}
+                    categories={hubTags.filter(tag => categories.has(tag.toLowerCase()))} />
                 {inHub ? (
                     <div className="rl-hub rl-sidebar-scrollable">
                         {!listings.length && <p>No matching plugins.</p>}
@@ -278,7 +242,7 @@ export function PluginListPanel({
                             />
                         ))}
                         {pluginClasses.length === 0 && !showClientRow ? (
-                            <p className="rl-sidebar-panel-copy">{needle ? `No plugins match “${search}”.` : "Find plugins to install in the Plugin hub."}</p>
+                            <p className="rl-sidebar-panel-copy">{search ? `No plugins match “${search}”.` : "Find plugins to install in the Plugin hub."}</p>
                         ) : null}
                     </div>
                 )}

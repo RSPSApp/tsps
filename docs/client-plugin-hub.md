@@ -15,8 +15,10 @@ choices keep plugins installed. Removing a default plugin stores `removed` so it
 removed on refresh. No startup migration or reset is needed.
 
 The two tabs at the top of **Configuration** are **All plugins** (bundled and installed)
-and **Plugin hub** (the full catalogue). Search the hub or filter by tag, select
-**Install**, then enable the plugin in **All plugins**. The hub
+and **Plugin hub** (the full catalogue). Select **…** in an empty search box to
+fill it with a category. **All plugins** suggests categories in your current list.
+**Plugin hub** suggests categories across the catalogue. Edit the text or clear it
+with **×**. Select **Install** in the hub, then enable the plugin in **All plugins**. The hub
 lists installed plugins first. Its question mark opens the plugin documentation and
 the cog opens settings. **Remove** stops a plugin and preserves its settings.
 

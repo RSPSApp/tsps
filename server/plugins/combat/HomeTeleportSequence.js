@@ -144,7 +144,10 @@ function startHomeTeleport(core, player, destination, onArrival, cast = chosenCa
   return startCast(core, player, destination, onArrival, cast, false);
 }
 
-/** An item's short cast commits immediately, stopping an existing walk rather than refusing it. */
+/**
+ * An item's short cast commits immediately, stopping an existing walk rather than refusing it, and
+ * plays its tick 0 as it starts, on the pick's own tick as live does (every recorded Evil eye cast).
+ */
 function startItemTeleport(core, player, destination, onArrival, cast) {
   return startCast(core, player, destination, onArrival, cast, true);
 }
@@ -178,8 +181,10 @@ function startCast(core, player, destination, onArrival, cast, itemCast) {
   }
   const task = new (class extends core.Task {
     constructor() {
-      // Not immediate: the first run is this tick's task pass, tick 0.
-      super(1, player, false);
+      // An item's cast runs tick 0 at once, on the pick's own tick: a click is handled after the
+      // tick's task pass, so its first task pass is already the next tick. The home teleport's
+      // tick 0 is that pass.
+      super(1, player, itemCast);
     }
 
     /** Locked and not yet landed; after landing only the last animation reset is left. */

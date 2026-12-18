@@ -81,6 +81,9 @@ function initialize(coreApi) {
 
 function playResolvedHitSound({ attacker, target, hit }) {
   if (!target.isPlayer()) return;
+  // A hit a plugin marks `silentImpact` makes no hit sound: live plays one only together with a splat, and the Maggot King's
+  // blows that miss their tile have none (48 block sounds in one tick at a carrion impact here, none on live).
+  if (hit.silentImpact === true) return;
   const player = target.getAsPlayer();
   const capturedBody = (attacker.isNpc() || attacker.isPlayer())
     && player.getNpcTransformationId() < 0;

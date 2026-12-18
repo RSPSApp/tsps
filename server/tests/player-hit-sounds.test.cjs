@@ -114,6 +114,14 @@ test('final mitigation to zero produces no hurt sound, while a resolved zero ret
   c.CombatFactory.executeHit(f.hit([0]));f.tick();
   assert.deepEqual(f.frames,[legacy(511)]);assert.deepEqual(f.spectator.frames,[]);
 });
+test('a hit a plugin marks silentImpact (a blow that missed its tile) plays no block sound, an unmarked one still does',t=>{
+  const f=fixture(t);
+  const missed=f.hit([0]).withoutHitsplat();missed.silentImpact=true;
+  c.CombatFactory.executeHit(missed);f.tick();
+  assert.deepEqual(f.frames,[],'no splat and no sound');
+  c.CombatFactory.executeHit(f.hit([0]));f.tick();
+  assert.deepEqual(f.frames,[legacy(511)],'a resolved zero still blocks');
+});
 test('delayed multipart damage waits through a real hit-queue stall and speaks per positive applied part',t=>{
   const f=fixture(t);t.mock.method(Math,'random',()=>0);
   let hold=-1;t.mock.method(f.p.getCombat(),'getIncomingHitCycle',()=>hold);

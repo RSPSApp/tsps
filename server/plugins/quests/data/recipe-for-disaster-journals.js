@@ -92,12 +92,11 @@ module.exports = {
     [20, "I freed Sir Amik Varze with a creme brulee supreme."],
   ],
   "King Awowogei": [
+    // Stages as live sets hundred_ilm_quest (RFD-KingAwowogei: 5, 10, 20, 30, 40, 50); the quest builds the journal itself.
     [0, "I need to inspect King Awowogei in the Lumbridge Castle dining room."],
-    [1, "I should ask King Awowogei on Ape Atoll about his favourite food."],
-    [5, "King Awowogei will not tell me his favourite food. I should ask the three wise monkeys."],
-    [10, "I should bring a banana and monkey nuts to the three wise monkeys to find out the real recipe."],
-    [15, "I need a large snake corpse, a red banana and tchiki monkey nuts. The three wise monkeys can explain where to find them."],
-    [20, "I need to stuff the snake with sliced red banana and tchiki nut paste."],
+    [5, "Aris has told me to find the King Awowogei and find out his favourite food."],
+    [10, "King Awowogei will not tell me his favourite food. He mentioned that three Monkeys know."],
+    [20, "Mizaru, Kikazaru & Iwazaru said I need to prepare a Giant Snake, stuffed with a Banana and Monkey nut paste."],
     [30, "I need to cook the stuffed snake on the hot rocks in the Ape Atoll dungeon while disguised as a zombie monkey."],
     [40, "I need to use the cooked stuffed snake on King Awowogei in the dining room."],
     [50, "I freed King Awowogei with a stuffed snake."],

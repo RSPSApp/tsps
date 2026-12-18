@@ -1108,6 +1108,7 @@ test('Awowogei QH stages follow imported dialogue and earned meal items', () => 
   const h = harness();
   const p = dialoguePlayer();
   const itemId = core.ItemIdentifiers;
+  const random = Math.random;
   try {
     h.quest.setStage(p, 4);
     const sync = custom(h, 'player:bootstrap-complete').find(handler => handler.name === 'syncQuestState'
@@ -1115,37 +1116,42 @@ test('Awowogei QH stages follow imported dialogue and earned meal items', () => 
     sync({ player: p });
     assertLatestVarbit(p, 1914, 0);
 
+    // RFD-KingAwowogei: 5 on Aris's inspect line (tick 44), 10 once the King has refused (562), 20 once
+    // the monkeys have told the recipe (701).
+    runImportedVariant(h, p, core.NpcIdentifiers.ARIS_3,
+      'Recipe for Disaster/Freeing King Awowogei', 'starting-out-inspecting-king-awowogei');
+    assertLatestVarbit(p, 1914, 5);
     runImportedVariant(h, p, core.NpcIdentifiers.AWOWOGEI,
       'Recipe for Disaster/Freeing King Awowogei', 'ape-atoll-king-awowogei');
-    assertLatestVarbit(p, 1914, 5);
-    runImportedVariant(h, p, core.NpcIdentifiers.MIZARU,
-      'Recipe for Disaster/Freeing King Awowogei', 'ape-atoll-talking-to-the-three-wise-monkeys',
-      ['Do you know anything about the King\'s favourite dish?', "That's all for the moment."]);
     assertLatestVarbit(p, 1914, 10);
-
     p.equipment.set(core.Equipment.AMULET_SLOT, itemId.MSPEAK_AMULET);
+    const talk = h.npcInteraction.find(([name]) => name === 'Mizaru')?.[1]?.['Talk-to'];
+    assert.ok(talk);
+    runRegisteredTranscript(h, p, core.NpcIdentifiers.MIZARU, talk,
+      ['Who are you?', 'So What exactly are you doing here?', "That's all for the moment."]);
+    assertLatestVarbit(p, 1914, 20);
+
+    // Ticks 706-906: a Talk-to with the ordinary banana, then the nuts, plays each showing; both are kept.
     p.items.set(itemId.BANANA, 1);
     p.items.set(itemId.MONKEY_NUTS, 1);
-    const offer = h.itemOnNpc.find(handler => handler.name === 'handleAwowogeiOffer');
-    assert.ok(offer);
-    offer({ player: p, npcId: core.NpcIdentifiers.MIZARU, itemId: itemId.BANANA, handled: false });
-    offer({ player: p, npcId: core.NpcIdentifiers.MIZARU, itemId: itemId.MONKEY_NUTS, handled: false });
-    assertLatestVarbit(p, 1914, 15, 'both canonical ingredient handovers reveal the recipe');
+    runRegisteredTranscript(h, p, core.NpcIdentifiers.MIZARU, talk);
     assertLatestVarbit(p, 1915, 10);
+    runRegisteredTranscript(h, p, core.NpcIdentifiers.MIZARU, talk);
     assertLatestVarbit(p, 1916, 10);
+    assertLatestVarbit(p, 1914, 20);
+    assert.deepEqual([p.items.get(itemId.BANANA), p.items.get(itemId.MONKEY_NUTS)], [1, 1]);
 
     const death = h.npcDeath.find(handler => handler.name === 'handleBigSnakeDeath');
     death({ killer: p, npcId: core.NpcIdentifiers.BIG_SNAKE });
-    assertLatestVarbit(p, 1914, 20);
     assertLatestVarbit(p, 1917, 10, 'the source-named snake fact survives independently of inventory');
-    // The death gives the carried corpse; the recipe still needs both fillings.
-    assert.equal(p.items.get(itemId.SNAKE_CORPSE), 1);
+    assert.ok(h.ground.some(([, item]) => item.getId() === itemId.SNAKE_CORPSE), 'the corpse drops on the ground (tick 3884)');
+    p.items.set(itemId.SNAKE_CORPSE, 1);
     p.items.set(itemId.SLICED_RED_BANANA, 1);
-    p.items.set(itemId.TCHIKI_NUT_PASTE, 1);
     const items = h.itemOnItem.find(handler => handler.name === 'handleAwowogeiItems');
     items({ player: p, usedItemId: itemId.SNAKE_CORPSE, usedWithItemId: itemId.SLICED_RED_BANANA, handled: false });
     assertLatestVarbit(p, 1914, 20, 'one ingredient alone does not complete the recipe');
-    items({ player: p, usedItemId: itemId.SNAKE_CORPSE, usedWithItemId: itemId.TCHIKI_NUT_PASTE, handled: false });
+    p.items.set(itemId.TCHIKI_NUT_PASTE, 1);
+    items({ player: p, usedItemId: itemId.SNAKE_CORPSE, usedWithItemId: itemId.SLICED_RED_BANANA, handled: false });
     assertLatestVarbit(p, 1914, 30);
 
     p.equipment.set(core.Equipment.WEAPON_SLOT, itemId.ZOMBIE_MONKEY_GREEGREE);
@@ -1153,12 +1159,15 @@ test('Awowogei QH stages follow imported dialogue and earned meal items', () => 
     const roast = h.objectInteraction.find(([handler]) => handler.name === 'handleAwowogeiObjects')?.[0];
     const roastEvent = { player: p, objectId: 16077, itemId: itemId.RAW_STUFFED_SNAKE,
       object: { getDefinition: () => ({ getName: () => 'Hot rocks', getExamine: () => 'Hot cooking rocks' }) }, handled: false };
+    Math.random = () => 0;
     roast(roastEvent);
     assert.equal(roastEvent.handled, true);
+    for (let tick = 0; tick < 4; tick++) core.TaskManager.process();
     assertLatestVarbit(p, 1914, 40);
     sync({ player: p });
     assertLatestVarbit(p, 1914, 40, 'prepared-dish progress is durable across login replay');
   } finally {
+    Math.random = random;
     h.restoreTranscripts();
   }
 });
@@ -1286,28 +1295,40 @@ test('RFD Rantz yields to Big Chompy until the Skrach prerequisite is complete',
   }
 });
 
-test('Amik black dragon yields the token before the brulee exists and never loses it on a full bag', () => {
+test('Amik black dragon drops the token with its loot, and 1912 is set as it is picked up (RFD-SirAmikVarze 1493-1499)', () => {
   const h = harness();
   try {
     const p = makePlayer();
     h.quest.setStage(p, 4);
     p.attrs.set('recipe-for-disaster:amik-state', 1);
     p.setLocation(2461, 4367, 0);
+    const verdict = (itemId) => {
+      const request = { player: p, npc: {}, npcId: core.NpcIdentifiers.BLACK_DRAGON, itemId, allowed: undefined };
+      h.custom['npc-drops:quest-item'].forEach(handler => handler(request));
+      return request.allowed;
+    };
+    assert.equal(verdict(core.ItemIdentifiers.DRAGON_TOKEN), true, 'the lair dragon table drops the token');
     const death = h.npcDeath.find(handler => handler.name === 'handleAmikCombatDrop');
-    assert.ok(death);
-    const dragon = { getId: () => core.NpcIdentifiers.BLACK_DRAGON };
-    death({ killer: p, npc: dragon, npcId: core.NpcIdentifiers.BLACK_DRAGON });
-    assert.equal(p.items.get(core.ItemIdentifiers.DRAGON_TOKEN), 1);
-    assertLatestVarbit(p, 1912, 1, 'the dragon-drop auxiliary state survives independently of pickup');
-    assert.equal(p.items.get(core.ItemIdentifiers.BRULEE_3) ?? 0, 0);
+    death({ killer: p, npc: { getId: () => core.NpcIdentifiers.BLACK_DRAGON }, npcId: core.NpcIdentifiers.BLACK_DRAGON });
+    assert.equal(p.items.get(core.ItemIdentifiers.DRAGON_TOKEN) ?? 0, 0, 'the kill itself gives nothing');
+    assert.equal(h.ground.length, 0);
 
-    p.items.delete(core.ItemIdentifiers.DRAGON_TOKEN);
+    const pickup = h.groundPickup.find(handler => handler.name === 'handleAmikPickup');
     p.setFull(true);
-    death({ killer: p, npc: dragon, npcId: core.NpcIdentifiers.BLACK_DRAGON });
-    assert.equal(p.items.get(core.ItemIdentifiers.DRAGON_TOKEN) ?? 0, 0);
-    assert.equal(h.ground.length, 1);
-    assert.equal(h.ground[0][1].getId(), core.ItemIdentifiers.DRAGON_TOKEN);
-    assert.ok(core.World.getItems().includes(h.ground[0][3]), 'the real manager registers a recoverable ground item');
+    pickup({ player: p, groundItemId: core.ItemIdentifiers.DRAGON_TOKEN, handled: false });
+    assert.notEqual(p.attrs.get('recipe-for-disaster:amik-dragon-drop'), true, 'a full bag picks nothing up');
+    p.setFull(false);
+    pickup({ player: p, groundItemId: core.ItemIdentifiers.DRAGON_TOKEN, handled: false });
+    assertLatestVarbit(p, 1912, 1, 'chickenquest_dragon_drop on pickup');
+    pickup({ player: p, groundItemId: core.ItemIdentifiers.EVIL_CHICKENS_EGG, handled: false });
+    assertLatestVarbit(p, 1913, 1, 'chickenquest_chicken_dead on the egg\'s pickup');
+
+    p.items.set(core.ItemIdentifiers.DRAGON_TOKEN, 1);
+    assert.equal(verdict(core.ItemIdentifiers.DRAGON_TOKEN), false, 'no second token while one is owned');
+    p.setLocation(2900, 9800, 0);
+    p.items.delete(core.ItemIdentifiers.DRAGON_TOKEN);
+    assert.equal(verdict(core.ItemIdentifiers.DRAGON_TOKEN), false, 'not outside the lair');
+    assert.equal(verdict(core.ItemIdentifiers.EVIL_CHICKENS_EGG), true, 'the egg follows the subquest');
   } finally {
     h.restoreTranscripts();
   }
@@ -1598,16 +1619,26 @@ test('the Awowogei snake pit entrance moves the player and the rope exit climbs 
   try {
     const p = makePlayer();
     h.quest.setStage(p, 4);
-    p.setLocation(2922, 2722, 0);
+    p.setLocation(2922, 2720, 0);
     const handler = h.objectInteraction.find(([name]) => typeof name === 'function' && name.name === 'handleAwowogeiSnakePit')?.[0];
     assert.ok(handler);
     const enter = { player: p, objectId: core.ObjectIdentifiers.PIT_3, clickType: 1,
       definition: { getActions: () => ['Enter'] }, handled: false };
     assert.equal(handler(enter), true);
     assert.equal(enter.handled, true);
-    assert.deepEqual(p.moves.at(-1), [3019, 5485, 0]);
+    // RFD-KingAwowogei ticks 3817-3821: the warning menu first, then the pit at 3023,5488.
+    const [, , , , variant, select] = h.transcriptCalls.at(-1);
+    assert.equal(variant, 'ape-atoll-snake-dungeon');
+    const steps = select(runtime.getTranscript?.('Recipe for Disaster/Freeing King Awowogei', 'ape-atoll-snake-dungeon')
+      ?? [{ type: 'action', text: 'The player enters the dungeon.', id: '4To5Fe' }]);
+    assert.ok(JSON.stringify(steps).includes('recipe-for-disaster:awowogei-snake-pit'));
+    const action = custom(h, 'npc-dialogue:action').find(handler => handler.name === 'handleAwowogeiAction');
+    const entering = { player: p, action: 'recipe-for-disaster:awowogei-snake-pit', handled: false };
+    action(entering);
+    assert.equal(entering.handled, true);
+    assert.deepEqual(p.moves.at(-1), [3023, 5488, 0]);
     p.setLocation(3024, 5489, 0);
-    // The exit is Ladders' rope climb (#5846): animation, then the move and the line on arrival.
+    // The exit is Ladders' rope climb (#5846): animation, then the move and the box on arrival.
     const climbs = [];
     h.api.onCustomEvent('ladders:climbUp', event => climbs.push(event));
     const exit = { player: p, objectId: core.ObjectIdentifiers.ROPE_21, clickType: 1,
@@ -1617,10 +1648,9 @@ test('the Awowogei snake pit entrance moves the player and the rope exit climbs 
     assert.equal(climbs.length, 1);
     assert.equal(climbs[0].player, p);
     const to = climbs[0].destination;
-    assert.deepEqual([to.getX(), to.getY(), to.getZ()], [2922, 2722, 0]);
-    assert.deepEqual(p.moves.at(-1), [3019, 5485, 0], 'no instant move');
-    climbs[0].onArrival();
-    assert.ok(p.messages.includes('You climb up the rope and out of the snake pit.'));
+    assert.deepEqual([to.getX(), to.getY(), to.getZ()], [2922, 2720, 0], 'tick 3960');
+    assert.deepEqual(p.moves.at(-1), [3023, 5488, 0], 'no instant move');
+    assert.equal(typeof climbs[0].onArrival, 'function');
   } finally {
     h.restoreTranscripts();
   }

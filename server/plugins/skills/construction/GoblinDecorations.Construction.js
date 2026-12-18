@@ -24,8 +24,11 @@ const House = require("./House.Construction");
  * The item stays in the inventory (user): it is not consumed on use and not returned on remove.
  * Applying or removing on one piece updates every compatible piece of that category in the house
  * (curtains, fireplaces, pools, spirit trees) — one walk of furnitureEntries, fine for a POH.
+ * Both need building mode (260: "You must be in building mode to try installing furniture." /
+ * "You can only remove this kit in building mode."). Each one then reloads the house behind
+ * poh_loading with that style's loading jingle, the same as a room build (260/261).
  *
- * Not covered: animate/tick timing (not decoded from the binaries), lighting a decorated fireplace.
+ * Not covered: the decorate animation itself, lighting a decorated fireplace.
  */
 
 const ITEM = Ids.obj("xmas20_decor");
@@ -84,6 +87,7 @@ const CATEGORY_KEYS = {
 const DECORATE = (name) => `You decorate the ${name} using your goblin decorations.`;
 const REMOVE = (name) => `You carefully remove the decorations from the ${name}.`;
 const CLAY_REFUSAL = "Only ordinary logs can be used to light the fireplace.";
+const INSTALL_BUILDING_MODE = "You must be in building mode to try installing furniture.";
 const REMOVE_BUILDING_MODE = "You can only remove this kit in building mode.";
 const REMOVE_PROMPT = "Remove decorations?";
 const REMOVE_YES = "Yes - remove it.";
@@ -139,15 +143,18 @@ function applyCategory(house, category) {
     if (loc != null) furniture.displayObjectId = loc;
   }
   House.saveHouse(house);
-  house.redrawFurniture();
   syncVarbits(house);
 }
 
 function clearCategory(house, category) {
   for (const furniture of categoryPieces(house, category)) delete furniture.displayObjectId;
   House.saveHouse(house);
-  house.redrawFurniture();
   syncVarbits(house);
+}
+
+/** The message and varbits are already sent. The house then reloads behind the loading screen. */
+function reloadHouse(player, house) {
+  House.rebuildRooms(player, house);
 }
 
 function furnitureAt(event) {
@@ -163,7 +170,10 @@ function useDecorations(event) {
   if (!found) return false;
   const { player } = event;
   const { house, furniture } = found;
-  if (house.owner !== player) return true;
+  if (house.owner !== player || !House.isBuildingMode(player)) {
+    player.sendMessage(INSTALL_BUILDING_MODE);
+    return true;
+  }
 
   if (furniture.buildableKey === CLAY_FIREPLACE) {
     player.sendMessage(CLAY_REFUSAL);
@@ -178,6 +188,7 @@ function useDecorations(event) {
   if (!player.getInventory().contains(ITEM)) return true;
   applyCategory(house, category);
   player.sendMessage(DECORATE(plainName(event.objectId)));
+  reloadHouse(player, house);
   return true;
 }
 
@@ -202,6 +213,7 @@ function removeDecorations(event) {
     if (!categoryPieces(house, category).some(piece => DECORATED.has(piece.displayObjectId))) return;
     clearCategory(house, category);
     player.sendMessage(REMOVE(name));
+    reloadHouse(player, house);
   }, REMOVE_NO, () => {});
   return true;
 }
@@ -237,6 +249,7 @@ Object.assign(module.exports, {
   DECORATE,
   REMOVE,
   CLAY_REFUSAL,
+  INSTALL_BUILDING_MODE,
   REMOVE_BUILDING_MODE,
   REMOVE_PROMPT,
 });

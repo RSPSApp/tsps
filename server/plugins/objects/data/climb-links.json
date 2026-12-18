@@ -142,8 +142,13 @@
     }
   ],
   "messages": {
-    "$comment": "Game messages a climb sends as the player lands, by loc id (Rum Deal capture RumDeal.bin: every climb of the brewery's Wooden Stairs).",
+    "$comment": "Game messages a climb sends as the player lands, by loc id (Rum Deal capture RumDeal.bin: every climb of the brewery's Wooden Stairs; Monkey Madness I's bamboo ladders on Ape Atoll, rsprox capture local 1003132: 4780 at tick 2586, 4772 at tick 3760, 4778 at tick 3777, 4775 at tick 8014 and 4776 at tick 8048).",
     "10136": "You climb up the stairs.",
-    "10137": "You climb down the stairs."
+    "10137": "You climb down the stairs.",
+    "4772": "You climb up the ladder.",
+    "4775": "You climb up the ladder.",
+    "4776": "You climb down the ladder.",
+    "4778": "You climb down the ladder.",
+    "4780": "You climb down the ladder."
   }
 }

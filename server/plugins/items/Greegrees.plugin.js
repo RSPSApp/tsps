@@ -75,6 +75,8 @@ const RUN_VARP = 173;
 const IN_COMBAT_MESSAGE = "You cannot use this whilst in combat.";
 const MONKEY_ATTACK_MESSAGE = "You can't attack while you're a monkey.";
 const WRENCHED_MESSAGE = "The Monkey Greegree wrenches itself from your hand as its power begins to fade...";
+// RFD-KingAwowogei ticks 3978, 3982: wielding a greegree off Ape Atoll (the Karamjan 4031 and the small ninja 4024, on Crash Island).
+const NOTHING_HAPPENS_MESSAGE = "You attempt to use the Monkey Greegree but nothing happens.";
 
 /** Ape Atoll's two map squares by two, every plane, and the dungeons under it; the zoo pen. */
 const APE_ATOLL = { minX: 2688, maxX: 2815, minY: 2688, maxY: 2815 };
@@ -234,7 +236,7 @@ function canEquipGreegree(event) {
   }
   if (!canTransformAt(player.getLocation())) {
     event.allow = false;
-    player.sendMessage(WRENCHED_MESSAGE);
+    player.sendMessage(NOTHING_HAPPENS_MESSAGE);
   }
 }
 

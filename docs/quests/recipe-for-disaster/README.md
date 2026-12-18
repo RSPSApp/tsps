@@ -17,6 +17,7 @@ The opening (Another Cook's Quest, the feast and the frozen room) was played on 
 
 ## Findings
 
+- **fixed** Freeing Sir Amik Varze follows the live recording RFD-SirAmikVarze, played start to finish on `5ef4393f23` (see [the run below](#freeing-sir-amik-varze-parity--16-december-2026)). The Wise Old Man's lair warning (1919 = 1) used to need a flag that the chat box cleared before the first choice, so it never fired in play; the transcript page alone gates it now. [Wiki transcript](https://oldschool.runescape.wiki/w/Transcript:Recipe_for_Disaster/Freeing_Sir_Amik_Varze?oldid=15320992).
 - **fixed** Freeing the Goblin generals now follows a full live recording (RFD-GoblinGenerals, 1,669 ticks). Mudknuckles's explosion plays as a scene in copies of the kitchen, the village and the burnt kitchen instead of chat boxes; `100goblin_explosion` (1868) is 2, 55 ticks in, when the cauldron goes up; the village ladder reaches the intact kitchen until then. The generals and village goblins speak their RFD lines; 1867 is 10 on the charcoal line; the slop comes in an item box (35); the ingredients keep their slots and live messages (spice kept, jug or bucket of water); knife on an orange opens the cut menu. The generals' first menu has "So how is life for the goblins?" and "What? Why?" has three answers, as recorded (ticks 549, 555, 583; osrsreboxed-db#212), and the green goblin says "Ah. That'd be Mudknuckles again then." (tick 921). Code commit c44a88d1a3.
 - **fixed** The opening against the RFD-Start capture (a full live run): the feast is now live's timed cutscene, tick for tick (camera, chat boxes, history, overheads, walks, the kick), and Continue no longer skips it. The player lands on live's tile. Aris's Talk-to is her own conversation, with no invented rescue menu. Inspect milestones are set on live's lines (Pirate Pete 1895=10 added). The Cook's time-bubble talk sets 1854 once. The quest-start message and the "Honestly, you must go…" message come where live sends them.
 - **open** Transcript (osrsreboxed-db) differences from the capture: the Cook's "Angry! It makes me angry!" answer ends the chat (its `continue` jump has no body); the ingredient line loses its line breaks; the Cook's greeting and the end of his first-time time-bubble talk differ; Aris's "Who are you?" is missing live's extra lines.
@@ -24,7 +25,6 @@ The opening (Another Cook's Quest, the feast and the frozen room) was played on 
 - **open** The frozen room keeps its 24-tile offset from live's.
 - **fixed** After a Pirate Pete inspect, the Cook's first talk after the feast skipped his first-time time-bubble lines and went straight to the recap menu (his talk came from the pirate page's copy, which has none). Live plays them (RFD-Start ticks 1006, 1242, 1256); the pirate page's copy now serves only later talks.
 
-- **fixed** Sir Amik Varze's Wise Old Man briefing is accepted only after the canonical Strange beasts → The Evil Chicken lair warning. The unrelated generic-jobs option does not grant this quest milestone; cancellation leaves it available. Verified through imported transcript tests; no new whole-quest completion claim. [Wiki transcript](https://oldschool.runescape.wiki/w/Transcript:Recipe_for_Disaster/Freeing_Sir_Amik_Varze?oldid=15320992).
 
 - **fixed** The Pirate Pete subquest claimed every Murphy, so the copies on the Fishing Trawler at sea (5608-5610) lost their own dialogue and the crew could not bail out. Only the Port Khazard Murphy (5607) is claimed now; the at-sea Murphy plays his standard at-sea dialogue and his wreck action ends the voyage as sunk. [Transcript:Murphy](https://oldschool.runescape.wiki/w/Transcript:Murphy). Fixed in #3796.
 - **fixed** The opening feast and the dining dimension ([#3839](https://github.com/RSPSApp/tsps/issues/3839)): the Lumbridge kitchen door (`hundred_lumbridge_door`) now enters the same dimension as the large doors and the dimension's kitchen door (`elfdoor`) leads back to the kitchen; the feast camera frames each Wiki stage direction instead of staying on the hidden player; the frozen room shows the cache's time-bubble walls, doorway barriers (Pass-through leads out) and the rings on the Culinaromancer. No recording covers this cutscene, so the camera framing is ours.
@@ -158,6 +158,85 @@ Differences left as they are:
 - Journal lines for stages the recording does not show are authored (marked `// ours`).
 
 Tests: `qh728-q094`, `quest-helper-rfd`, `rock-cake`, `dialogue-handouts`, `dialogue-handouts-talk`, `barcrawl-drinks`.
+
+## Freeing Sir Amik Varze parity — 16 December 2026
+
+Played start to finish on `5ef4393f23` (agent, claude-opus-5-5, slot 9, headless MCP). The account had the Legends' Quest requirements, the opening feast seen and the other six rescues done. Checked against the live recording RFD-SirAmikVarze and the [Wiki transcript](https://oldschool.runescape.wiki/w/Transcript:Recipe_for_Disaster/Freeing_Sir_Amik_Varze?oldid=15320992).
+
+| Step | Varbits after (1910 / 1911 / 1912 / 1913 / 1919) | Matches the recording |
+| --- | --- | --- |
+| Inspect Sir Amik: Aris's briefing | 5 / 0 / 0 / 0 / 0 | yes, 1910 moves as "To protect this noble knight…" shows |
+| Inspect again | unchanged | yes, "Could you give me that recipe again, please?" / "Certainly, forgetful hero." and the full briefing (ticks 288-302); rechecked on the merge with main |
+| Cook's recap: "Protecting Sir Amik Varze" | 10 | yes, after main's time-bubble talk; 1910 is 10 as "Oh yeah... I remember now..." shows (tick 599). Rechecked on the merge with main |
+| Wise Old Man: Strange beasts, The Evil Chicken | 10 / 0 / 0 / 0 / 1 | yes, 1919 is 1 as "I would start in the lands of the fairies…" shows (tick 771) |
+| Raw chicken on the shrine | … / 2 | yes, into the lair (tick 1121) |
+| Kill the Evil Chicken: bones, raw chicken, feathers and the egg on the ground; take the egg | 10 / 0 / 0 / 1 / 2 | yes, 1913 on pickup (tick 1354) |
+| Kill a black dragon: bones, hide and the token on the ground; take the token | 10 / 0 / 1 / 1 / 2 | yes, 1912 on pickup (tick 1499) |
+| Milk + cream, cornflour (bucket back), vanilla, egg, ground dramen, cinnamon | 1911 1 → 5 | yes, messages and sounds as recorded; each mix plays human_herbing_vial (363) and the grind human_herbing_grind (364), added after review |
+| Rub the token in the castle cellar | unchanged | yes, "doesn't seem to work here" |
+| Rub in the kitchen: fade, scene, K'klik's entrance, horse / xp / keep the token | unchanged | yes, rebuild 3 ticks in, first line 8 ticks in, back on the rub tile with the token |
+| Rub again: "Please flambe this creme brulee for me." | 1911 6 | yes, token gone and brulee supreme 7 ticks after the continue, home 6 ticks after the message |
+| Hand-in: subquest scroll, QP +1, Cooking and Hitpoints +4,000 | 20 / 0 / 1 / 1 / 2 | yes; 1852 and Aris's "one council member" line come after the scroll closes; rechecked on the merge with main |
+| Relog | 20, Sir Amik gone | yes |
+
+The recording is rev 243.1 (its header). After merging main (with the opening, the Cook's time-bubble talk and the other rescues), the Cook's recap, Inspect again and the hand-in were played again on slot 9. The Cook's "If the player has inspected Sir Amik Varze" condition had no answer, so he always took Aris's time-paradox warning; it is now answered from 1910 (5 once Aris has briefed).
+
+Edge cases checked (unit tests unless said):
+- K'klik's scene: the rub tile is saved from the rub and the quest's own login handler restores it, so a logout or a server stop anywhere in the scene comes back there (no second login handler). A move, teleport or death during the 3-tick fade cancels the scene and gives the controls back. A second rub does nothing. Delayed steps check that their scene is still the one playing.
+- Any close of K'klik's conversation, not only Continue, sends him off; the flambe swaps the token and brulee in one step, so no save lands between them.
+- Full bag: the brulee steps never need a free slot (cornflour gives the bucket back in the pot's place); the egg and token are only flagged once picked up.
+- Old saves: 1911 comes from the furthest brulee carried or banked, 1919 is 2 once the Evil Chicken is dead, and any later progress means the Cook's recap (10). Values only go up.
+- Double hand-in is refused by the rescue flag, which is set before the scroll opens.
+
+Differences left as they are:
+- Dumper fixes for the RFD quest line come together in one osrsreboxed-db PR after the whole quest line is merged. Until then these lines are known differences: the "again" briefing's two missing Aris lines ("Not just any creme brulee..." and "Although I happen to know..."; the player hears them because the first briefing is replayed), and the hand-in variant's "Congratulations, you have saved Sir Amik Varze." message, which live does not send (`amikFinish` plays Aris's line instead).
+- The Cook goes straight into "Can we talk about what happened in the dining room?"; the recording opens with his "Hello there…" menu first (opening scope).
+- Cinnamon's 1-tick delay is not copied. With ice gloves the flambe's fire lands as the recorded 0 hitsplat (+2) and 0 block (+8).
+- The lair portal (12260) and rope (12255) did not take the player out in play; the recording also left by teleport.
+- The no-gloves flambe is Wiki-only (the recording has gloves): the fire hits for up to 50, or up to 5 behind any shield the dragons count against dragonfire (anti-dragon, dragonfire shield or ward, ancient wyvern), with "Your shield absorbs most of the dragon fire!". The roll, and the +8 block without gloves, are ours. A death in the scene leaves the grave on the rub tile.
+
+Tests: `qh728-q094`, `quest-plugins`, `quest-helper-rfd`, `recipe-for-disaster-dragon-token`, `rfd-dragon-token-bank`, `npc-drops-dragon-token-gate`, `rfd-kklik-scene`, `rfd-kklik-flambe`.
+
+## Freeing King Awowogei parity — 16 December 2026
+
+Played start to finish on `e7fe4f6d90` (agent, claude-opus-5-5, slot 10, headless MCP). The account had Monkey Madness I done, the opening feast seen and the other seven rescues flagged, so this was the last rescue. `travel_to` was used on the island and in Lumbridge. Ape Atoll and the snake pit island have no route it can plan, so those legs used `::tele`. Checked against the live recording RFD-KingAwowogei and [Freeing King Awowogei](https://oldschool.runescape.wiki/w/Recipe_for_Disaster/Freeing_King_Awowogei).
+
+| Step | 1914 after | Matches the recording |
+| --- | --- | --- |
+| Inspect Awowogei in the dining room (Aris) | 5 | yes |
+| King Awowogei: "favourite dish" talk | 10 | yes |
+| The three monkeys: first talk, "Who are you?" then "So What exactly...", up to the recipe; stage directions are boxes | 20 | yes, line for line |
+| Show the ordinary banana and monkey nuts: both clues, items kept | 20 | yes |
+| Red banana tree with the rope: gorilla greegree pulls it down, banana 3 ticks later; any other greegree gets "You're just not that great an ape!" | 20 | yes |
+| Tchiki course (ninja greegree), vine hole, bush, "already have one" | 20 | yes |
+| Greegree off the island: "You attempt to use the Monkey Greegree but nothing happens." | 20 | yes |
+| Snake pit warning menu, pit at 3023,5488, snake drops a corpse, rope out with its box | 20 | yes |
+| Slice, grind, stuff in one step | 30 | yes |
+| Crack with the zombie greegree to 3068,5485, scripted walk across the coals, cook on the rock | 40 | yes |
+| Hand-in: lines, fade around "it will take a while to explain...", scroll before Aris (red banana, zoom 400) | 50 | yes |
+| All eight freed: Aris restarts time; the Culinaromancer leaves through the portal; out to 3211,3223 | 1850 4, 1852 8 | yes, each line within a tick or two of the recording |
+| Rewards: 1 QP, Cooking and Agility +10,000 | | yes |
+| Relog | 50, in Lumbridge | yes |
+
+The recording is rev 243.1 (its header). On 17 December 2026 main was merged in (the opening, the shared rescue scroll and the other seven rescues). The scroll is main's code with Awowogei's own row; the all-freed scene now takes the place of Aris's count after the last scroll, and the count says "one council member" when one is left, as the Sir Amik recording does. 1914 is 5 on Aris's "Yes, of course." from Inspect, as main does for the other rescues. The Cook's "If the player has inspected King Awowogei" condition had no answer; it is now answered from 1914 (5 once inspected).
+
+Edge cases checked (unit tests unless said):
+- All-freed scene: the exit is saved as the scene starts and the quest's own login handler puts the player there, so a logout or a server stop anywhere in it comes back in Lumbridge (no second login handler). A move, teleport or death during the opening fade hands the controls back where the player is. A second start does nothing.
+- The cook on the hot rock: the snake is remembered until it comes off, so a logout gives the raw snake back; a full bag puts the cooked one on the ground. One snake at a time.
+- The walk across the coals runs on its own task, so a logout or a teleport mid-walk cannot leave the coal walls hidden or the player held.
+- The hand-in keeps main's refusal with a full bag for the last council member. A double hand-in is refused by the rescue flag, set before the scroll opens.
+- Old saves: 15 (both ordinary ingredients shown) reads as 20, the briefing and King bits stand for 20 and 10, and a corpse half-stuffed under main's one-filling-at-a-time stuffing keeps its filling. Values only go up.
+- Wiki requirements: the greegree checks take every variant id of each greegree; the M'speak amulet is checked worn or carried.
+Differences left as they are:
+- Dumper fixes for the RFD quest line come together in one osrsreboxed-db PR after the whole quest line is merged. Until then these lines are known differences: the wise monkeys' first talk through "Who are you?" ends in a missing step where live goes on to the recipe (`fillMonkeyBriefing` copies it in at runtime), and the hand-in has an unavailable marker after the King's spell line (skipped at runtime).
+- No route from the rope landing to the crack (pre-existing on main): from the rope at 2807,9202 the click walks south to 2807,9194 and stops. Live walks round by the north to 2804,9199. A second click from there works.
+- After all eight, the Lumbridge dining room doors still open the empty frozen room. The recording stops before this.
+- Not implemented: the empty chairs, `100monkeyvisible`, the music changes, the type-115 chat echo of boxes, and the agility rope's fail and jail.
+- Journal lines for stages the recording does not show are authored (marked `// ours`).
+
+- **Review 1 (tsps#8187):** an ordinary banana or monkey nuts used on a wise monkey before the briefing now plays the first conversation, as Talk-to does (in the recording both showings come after the recipe, ticks 701, 706). One clue bit alone no longer reads as briefed. Checked in game: at 1914 10 the banana on Mizaru played the first conversation, 1914 went to 20 only with the recipe, and the banana then played its showing (1915 10). `rfd-awowogei-all-freed.test.cjs` plays the eighth hand-in, the scroll and the all-freed scene in a headless world, plus a logout mid-scene. `monkey-madness-greegrees-native` checks the off-island greegree message with the recording's Karamjan (4031) and small ninja (4024) greegrees. After a burn with no raw snake left, the journal says to stuff another (ours).
+
+Tests: `quest-plugins` (Awowogei, RFD), `quest-helper-rfd`, `rfd-snake-pit-rope`, `rfd-wise-monkeys-first-talk`, `rfd-awowogei-all-freed`, `qh728-q094`, `monkey-madness-greegrees-native`, `npc-dialogue-event-entrypoints`.
 
 ## Pirate Pete diving route — 10 December 2026
 

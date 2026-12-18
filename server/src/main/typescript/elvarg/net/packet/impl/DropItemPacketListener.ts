@@ -109,7 +109,11 @@ export class DropItemPacketListener {
       PluginManager.emitCustomEvent("item:dropping", { player, item, itemId: id, slot: itemSlot });
       if (dropEvent.dropToGround !== false) {
         const toFloor = item.clone();
-        if (Wilderness.isIn(player)) {
+        if (dropEvent.ground) {
+          // A policy's own floor options; the Wilderness still shows the stack to everyone at once.
+          ItemOnGroundManager.registerLocation(player, toFloor, player.getLocation().clone(), player.getPrivateArea(),
+            { ...dropEvent.ground, public: Wilderness.isIn(player) });
+        } else if (Wilderness.isIn(player)) {
           ItemOnGroundManager.registerGlobal(player, toFloor);
         } else {
           ItemOnGroundManager.registers(player, toFloor);

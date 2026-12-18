@@ -2,6 +2,7 @@
 
 const { api, Animation, DialogueChainBuilder, ActionDialogue, NpcDialogue, PlayerDialogue, OptionDialogue } = require("./Core.Construction");
 const Ids = require("./Ids.Construction");
+const Data = require("./Data.Construction");
 const House = require("./House.Construction");
 
 // The superior garden's spirit tree and fairy ring are the world networks' own: the furniture
@@ -12,8 +13,9 @@ const House = require("./House.Construction");
 // "You must be in building mode to try rotating the tree." In building mode the chat asks
 // "Which direction would you like to rotate the tree?" with "Clockwise." / "Anti-clockwise." /
 // "180 degrees." The first time, the tree objects through the long dialogue while the player digs
-// (human_dig); after that, varbit poh_spirit_tree_uprooted is set and the short "Oh please no..."
-// dialogue plays. The turn is stored apart from the hotspot face, so removing the tree still finds it.
+// (human_dig); after that, the house save's spiritTreeUprooted (and varbit poh_spirit_tree_uprooted)
+// makes the short "Oh please no..." dialogue play, including after a relog. The turn is stored
+// apart from the hotspot face, so removing the tree still finds it.
 // The tree is 2x2, so the turn does not move its tile or the house landing.
 
 function inHouse(event) {
@@ -81,6 +83,7 @@ function dig(player, house, furniture, delta) {
         player.performAnimation(new Animation(DIG));
         if (delta != null && House.isBuildingMode(player)) {
           furniture.turn = ((furniture.turn || 0) + delta) & 3;
+          house.save.spiritTreeUprooted = true;
           player.getPacketSender().sendVarbit(UPROOTED, 1);
           House.saveHouse(house);
           house.redrawFurniture();
@@ -107,7 +110,7 @@ function chooseDirection(player, house, furniture, option) {
     player.getPacketSender().sendInterfaceRemoval();
     return;
   }
-  const lines = player.getPacketSender().getVarbit(UPROOTED) === 1 ? AGAIN_LINES : FIRST_LINES;
+  const lines = house.save.spiritTreeUprooted ? AGAIN_LINES : FIRST_LINES;
   rotateDialogue(player, house, furniture, delta, lines);
 }
 
@@ -132,7 +135,18 @@ function onSpade(event) {
   if (useSpade(event)) event.handled = true;
 }
 
+/** The uprooted flag lives on the house save. Login and entering the house send the varbit again. */
+function syncSpiritTreeUprooted(player) {
+  const saved = player.getAttribute(Data.HOUSE_ATTRIBUTE);
+  if (saved?.spiritTreeUprooted) player.getPacketSender().sendVarbit(UPROOTED, 1);
+}
+
+function onHouseEnter(player, house) {
+  if (house?.owner === player) syncSpiritTreeUprooted(player);
+}
+
 function attachSuperiorGarden(api) {
+  api.onPlayerLogin(({ player }) => syncSpiritTreeUprooted(player));
   api.onItemOnObject(onSpade, { noted: false });
   api.onObjectInteraction("Spirit Tree", { Travel: SPIRIT_TREE, "Last-destination": SPIRIT_TREE_LAST });
   // Goblin decorations: Christmas-Spirit Tree (xmas20_poh_spirit_tree) keeps Travel / Last-destination.
@@ -144,4 +158,4 @@ function attachSuperiorGarden(api) {
   });
 }
 
-Object.assign(module.exports, { attachSuperiorGarden });
+Object.assign(module.exports, { attachSuperiorGarden, onHouseEnter });

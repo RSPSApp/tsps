@@ -787,6 +787,8 @@ class PlayerHouseInstance extends PrivateArea {
       for (const object of this.furnitureObjects) player.getPacketSender().sendObject(object);
       return;
     }
+    // A category chosen on the house save is drawn on every piece, including one saved plain.
+    require("./GoblinDecorations.Construction").applySavedDecorations(this);
     const gridOffset = Math.floor((Palette.HOUSE_SCENE_CHUNKS - this.gridSize) / 2);
     for (let plane = 0; plane < 3; plane++) {
       for (let x = 0; x < this.gridSize; x++) {

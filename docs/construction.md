@@ -686,7 +686,9 @@ fireplace/..." Evidence: rsprox.net
 (limestone fireplace), rev 229; marble, pools and spirit trees match that pattern (no separate
 public capture; user). The item is not consumed (user). One use or remove updates every
 compatible piece of that category in the house (all curtains, all stone/marble fireplaces, all
-pools, all spirit trees). Varbits `xmas20_curtain` / `xmas20_fireplace` / `xmas20_pool` /
+pools, all spirit trees). The choice is saved on the house as `goblinDecorations`
+(`curtain`, `fireplace`, `pool`, `tree`). A piece of a chosen category is drawn with that look,
+including one that was built or loaded without it. Varbits `xmas20_curtain` / `xmas20_fireplace` / `xmas20_pool` /
 `xmas20_tree` follow whether that category is decorated. Decorating and removing then reload the
 house behind `poh_loading` with that style's loading jingle. Frozen pools keep Drink;
 Christmas-Spirit Tree keeps Travel. Not done: the decorate animation, lighting a decorated fireplace.

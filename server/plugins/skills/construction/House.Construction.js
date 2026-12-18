@@ -1619,6 +1619,7 @@ function completeFurniture(player, house, target, buildable, materials) {
 /** The piece goes in and the house redraws (what a build does once its costs are paid). */
 function placeFurniture(player, house, target, buildable) {
   house.setFurniture(target, buildable);
+  GoblinDecorations.inheritDecorations(house, buildable.savesAs ?? buildable.key);
   // `key` and `hotspot` flat, for triggers that match a field ("OAK_LARDER" on a kitchen's hotspot).
   if (!isCreative(player)) api.emitCustomEvent("construction:furniture-built", { player, buildable, key: buildable.key, hotspot: target.hotspotKey });
   // Keyed to the house, so a click straight after the build doesn't cancel the redraw.

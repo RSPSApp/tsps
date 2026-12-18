@@ -1278,7 +1278,8 @@ Their teleports share the standard animation (Demonic Pacts' Map of alacrity: it
 hotfoot_grace_teleport with spotanim leagues_6_hotfoot, inferred from the Wiki's video and the
 cache's names; the Evil eye: its own recorded cast), their item's Wilderness limit, and the league's
 areas. An item's own cast is not ended by combat (rsprox.net 1137 ticks 6238-6254: hit, the Evil Eye
-cast, a block mid-cast, the landing); walking still ends it before it locks. On the league's
+cast, a block mid-cast, the landing), and starts on the pick's own tick, as live's (`startItemTeleport`
+plays its tick 0 at once); walking still ends it before it locks. On the league's
 areas: a destination in an area the character has not unlocked is refused (`league:area-at`
 and `league:areas`, answered by the league's area unlocks; with nobody answering, everywhere is
 open). A tile that content gates is refused with that content's message, and struck through on
@@ -1345,8 +1346,8 @@ that live reads the completion rather than the cape is inferred, as both changed
   Evil Eye's data lists the Abyssal Sire). No recording shows the relic's own menu: every Leagues VI
   upload is one player, who took Evil Eye. The cast is the relic's own, as other players' casts show
   it in rsprox.net 1104 (rev 237; ticks 7141, 11484): bank_heist01 on the caster and map_anim
-  leagues_6_bank_heist on their tile, no area sound, the move four ticks later; the pick a tick before
-  the cast (as the Evil eye's) and the caster's own synths are not seen from outside. The varp is
+  leagues_6_bank_heist on their tile, no area sound, the move four ticks later; the pick (on
+  the cast's own tick, as the Evil eye's) and the caster's own synths are not seen from outside. The varp is
   league_bank_heist_last_destination, as in Raging Echoes (no recording shows which one Demonic Pacts
   sets).
 - **Evil Eye** (Demonic Pacts tier 3): the Evil eye's Teleport (an area submenu in the cache,
@@ -1364,8 +1365,8 @@ that live reads the completion rather than the cape is inferred, as both changed
   Inferno, TzHaar-Ket-Rak) is refused before, as above, and Amoxliatl until The Heart of Darkness is
   complete (live strikes it until then: rsprox.net 1098-1140, opening in 1140 straight after the
   quest). The cast is the
-  eye's own, as 237/04057 records it: evil_eye_cast01 and spotanim leagues_6_evil_eye a tick after
-  the pick, with the caster's synths 11467 and 11466 (delays 36 and 76; every recorded cast), the
+  eye's own: evil_eye_cast01 and spotanim leagues_6_evil_eye on the pick's own
+  tick (all 298 recorded menu picks; the click may be transcribed a tick early), with the caster's synths 11467 and 11466 (delays 36 and 76; every recorded cast), the
   move four ticks later, and varp league_default_teleport_last_destination set to the
   tile (packed z << 28 | x << 14 | y). Live's menus are interface 187's (script 217): "Select a
   region" with locked areas struck through, then "Evil Eye teleports - <area>" with live's own

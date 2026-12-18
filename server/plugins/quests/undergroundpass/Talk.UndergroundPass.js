@@ -422,7 +422,7 @@ function register(api, common) {
     return talking.get(event.player) ?? null;
   }
   const named = (name) => (typeof name === "string" && name && name !== "null" ? name : undefined);
-  const ours = (event) => !event.playing || event.playing.page === PAGE;
+  const ours = (event) => event.playing?.page === PAGE;
 
   function handleLine(request) {
     const { player } = request;

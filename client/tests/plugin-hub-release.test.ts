@@ -33,7 +33,7 @@ async function main() {
     const item = { id: "test", configKey: "test", directory: "test", entry: "TestPlugin",
         name: "Test", description: "", version: "1", author: "", tags: [], keywords: [],
         icon: false, hasConfig: false, deps: [] as string[], sha256 };
-    const data = { api: 1, build: "a".repeat(40), revision: "b".repeat(40), plugins: [item] };
+    const data = { api: 2, build: "a".repeat(40), revision: "b".repeat(40), plugins: [item] };
     const { publicKey, privateKey } = generateKeyPairSync("ec", { namedCurve: "prime256v1" });
     const key = publicKey.export({ format: "jwk" });
     const signature = sign("sha256", Buffer.from(JSON.stringify(data)), {

@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { mat4 } from "gl-matrix";
 import { Frustum } from "../game/Frustum";
 import { actorBoundsVisible, packedActorBounds } from "../render/ActorVisibility";
-import { ACTOR_AUTHORED_MATERIAL_OFFSET, ACTOR_VERTEX_STRIDE } from "../render/buffer/ActorNormals";
+import { actorMaterialOffset, ACTOR_NATIVE_AMBIENT_FLAGS_OFFSET, ACTOR_NATIVE_NORMAL_OFFSET, ACTOR_VERTEX_STRIDE, NATIVE_ACTOR_VERTEX_STRIDE, type ActorVertexStride } from "../render/buffer/ActorNormals";
 
 function frustum(x = 0): Frustum {
     const f = new Frustum();
@@ -11,19 +11,26 @@ function frustum(x = 0): Frustum {
     return f;
 }
 
-function vertex(x: number, y: number, z: number): Uint8Array {
-    const bytes = new Uint8Array(ACTOR_VERTEX_STRIDE), view = new DataView(bytes.buffer);
+function vertex(x: number, y: number, z: number, stride: ActorVertexStride): Uint8Array {
+    const bytes = new Uint8Array(stride), view = new DataView(bytes.buffer);
     const fraction = (v: number) => Math.round((v - Math.floor(v)) * 1024);
     view.setUint32(0, (Math.floor(x) + 16384) << 17, true);
     view.setUint32(4, Math.floor(y) + 16384, true);
     view.setUint32(8, (Math.floor(z) + 16384) << 17, true);
     view.setUint32(16, fraction(x) | (fraction(y) << 10) | (fraction(z) << 20), true);
-    view.setUint32(ACTOR_AUTHORED_MATERIAL_OFFSET, 0xe1b94090, true);
+    if (stride === NATIVE_ACTOR_VERTEX_STRIDE) {
+        view.setUint32(ACTOR_NATIVE_NORMAL_OFFSET, 0x8111a549, true);
+        view.setUint32(ACTOR_NATIVE_AMBIENT_FLAGS_OFFSET, 0xc0000309, true);
+    }
+    view.setUint32(actorMaterialOffset(stride), 0xe1b94090, true);
     return bytes;
 }
 
 test("actor bounds cover final opaque/alpha geometry and fractional positions under every yaw", () => {
-    const bounds = packedActorBounds(vertex(3.5, -256.25, 4.5), vertex(-640.5, 32.5, 128.25))!;
+    const getBounds = (stride: ActorVertexStride) => packedActorBounds(vertex(3.5, -256.25, 4.5, stride),
+        vertex(-640.5, 32.5, 128.25, stride), stride)!;
+    const bounds = getBounds(ACTOR_VERTEX_STRIDE);
+    assert.deepEqual(getBounds(NATIVE_ACTOR_VERTEX_STRIDE), bounds);
     assert.equal(bounds[1], -32.5);
     assert.equal(bounds[2], 256.25);
     assert.equal(bounds[0], Math.hypot(-640.5, 128.25));

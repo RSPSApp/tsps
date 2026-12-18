@@ -24,7 +24,9 @@ export const ACTOR_EXTENSION_FIRST_LOCATION = 5;
  * WGSL for one shader family. Vertex slot scope: world `vertex`, `modelInfo`, `localPos`,
  * `viewPos`, `out`; actor `vertex`, `localPos`, `viewPos`, `out`, `actorRotation`,
  * `actorHslOverride`, `extraWord` (the 4th u32 of actor vertices) and
- * `poseLinear` (the GPU pose's rotation, identity when posed on the CPU). Fragment slot scope:
+ * `poseLinear` (the GPU pose's rotation, identity when posed on the CPU). Actor projection
+ * overrides receive `unlayeredViewPos`, `unlayeredDepthViewPos` (including the floor clamp),
+ * and `a_positionFraction` with the packed depth-priority mode. Fragment slot scope:
  * `input`, `front_facing`, `textureColor`, `alpha`, `material`, `paletteColor`, `surface`, `fog`,
  * `fogColor` (and, in the world shader, `isFloorWater`).
  */
@@ -116,6 +118,8 @@ export interface WebGPUSceneFrameTargets {
 
 export interface WebGPUSceneExtension {
     shaders: WebGPUSceneShaders;
+    /** Translucent world colour pipeline depth writes. Defaults to true; opaque, actor and depth-only pipelines keep their own policy. */
+    transparentWorldDepthWrite?: boolean;
     layoutEntries: GPUBindGroupLayoutEntry[];
     bindGroupEntries: GPUBindGroupEntry[];
     /** group(1) entries while drawing depth: a pass cannot sample its own depth attachment. */
@@ -134,12 +138,14 @@ export interface WebGPUSceneExtension {
     authoredAlphaReady?(slot: number): boolean;
     /** Refresh settings-dependent resources before drawing. Return true when binding entries changed. */
     updateBindings?(): boolean;
+    /** Optional native underworld/background geometry drawn before the ordinary world. */
+    underwaterEnabled?(): boolean;
     /** Prepare the current shadow volume before actor poses; absent volumes disable actor culling. */
     prepareActorVisibility?(renderer: WebGPURenderer): Frustum | undefined;
     /** Runs on active, logged-in frames before the scene pass, in the frame's encoder. */
     beforeScene?(renderer: WebGPURenderer, encoder: GPUCommandEncoder): void;
-    /** Draw an extension background within the active scene viewport before world geometry. */
-    drawBackground?(renderer: WebGPURenderer, pass: GPURenderPassEncoder, sampleCount: number): void;
+    /** Draws the background. Returns true when the extension owns the sky for this frame. */
+    drawBackground?(renderer: WebGPURenderer, pass: GPURenderPassEncoder, sampleCount: number): boolean;
     /** Whether afterScene reads or depth-tests against world depth. Defaults to retaining it. */
     needsSceneDepth?(renderer: WebGPURenderer, worldDrawn: boolean): boolean;
     /**

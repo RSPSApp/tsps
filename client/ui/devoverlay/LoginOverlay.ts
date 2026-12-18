@@ -1,3 +1,4 @@
+import { isLiveLoginScene } from "../../game/login/LoginScreenPresentation";
 import { isMapProfileEnabled } from "../../render/render/mapLoadProfile";
 import {
     DrawCall,
@@ -380,7 +381,7 @@ export class LoginOverlay implements Overlay {
 
         // Keep drawing the last texture between 20 ms fire ticks.
         // Skip when world select is open since fire is hidden behind it
-        if (isLoginScreenWithFire && loginRenderer.showLoginFlames !== false && !loginState.worldSelectOpen) {
+        if (isLoginScreenWithFire && loginRenderer.showLoginFlames !== false && !loginState.presentation?.hideFlames && !loginState.worldSelectOpen) {
             const fireAnim = loginRenderer.getFireAnimation();
             if (fireAnim) {
                 const fireCanvas = fireAnim.updateAndGetCanvas(loginRenderer.cycle);
@@ -516,7 +517,10 @@ export class LoginOverlay implements Overlay {
 
         // Draw UI background first
         if (this.uiDrawCall && this.uiTexture) {
-            this.app.disable(PicoGL.BLEND);
+            if (isLiveLoginScene(this.osrsClient)) {
+                this.app.enable(PicoGL.BLEND);
+                this.gl.blendFunc(PicoGL.SRC_ALPHA, PicoGL.ONE_MINUS_SRC_ALPHA);
+            } else this.app.disable(PicoGL.BLEND);
             this.uiDrawCall.draw();
         }
         if (this.editorLoadingStatus) return;
@@ -527,7 +531,7 @@ export class LoginOverlay implements Overlay {
         const showFire =
             this.gameState >= GameState.LOGIN_SCREEN ||
             (this.gameState === GameState.LOADING && fireAnimAvailable);
-        if (showFire && loginRenderer.showLoginFlames !== false && !loginState.worldSelectOpen && this.fireDrawCall && this.fireTexture) {
+        if (showFire && loginRenderer.showLoginFlames !== false && !loginState.presentation?.hideFlames && !loginState.worldSelectOpen && this.fireDrawCall && this.fireTexture) {
             // Enable alpha blending for fire
             this.app.enable(PicoGL.BLEND);
             this.gl.blendFunc(PicoGL.SRC_ALPHA, PicoGL.ONE_MINUS_SRC_ALPHA);

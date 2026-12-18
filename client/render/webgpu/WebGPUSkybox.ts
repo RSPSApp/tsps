@@ -46,7 +46,7 @@ export class WebGPUSkybox {
     private readonly uniformGroup: GPUBindGroup;
     private readonly layout: GPUPipelineLayout;
     private readonly shader: GPUShaderModule;
-    private readonly pipelines = new Map<GPUTextureFormat, ScenePipeline>();
+    private readonly pipelines = new Map<string, ScenePipeline>();
 
     constructor(private readonly device: GPUDevice, private readonly loaders: () => SkyboxLoaders) {
         this.uniformBuffer = device.createBuffer({
@@ -72,7 +72,7 @@ export class WebGPUSkybox {
         this.releaseGeometry();
     }
 
-    draw(pass: GPURenderPassEncoder, camera: Camera, format: GPUTextureFormat, sampleCount: number): void {
+    draw(pass: GPURenderPassEncoder, camera: Camera, format: GPUTextureFormat, sampleCount: number, linear: boolean): void {
         if (this.modelId < 0 || !this.ensureGeometry() || !this.positions || !this.colors) return;
         this.uniforms.set(camera.viewProjMatrix);
         this.uniforms[16] = camera.getPosX();
@@ -80,7 +80,7 @@ export class WebGPUSkybox {
         this.uniforms[18] = camera.getPosZ();
         this.device.queue.writeBuffer(this.uniformBuffer, 0, this.uniforms);
 
-        pass.setPipeline(withSampleCount(this.pipeline(format), sampleCount));
+        pass.setPipeline(withSampleCount(this.pipeline(format, linear), sampleCount));
         pass.setBindGroup(0, this.uniformGroup);
         pass.setVertexBuffer(0, this.positions);
         pass.setVertexBuffer(1, this.colors);
@@ -93,8 +93,9 @@ export class WebGPUSkybox {
         this.pipelines.clear();
     }
 
-    private pipeline(format: GPUTextureFormat): ScenePipeline {
-        let pipeline = this.pipelines.get(format);
+    private pipeline(format: GPUTextureFormat, linear: boolean): ScenePipeline {
+        const key = `${format}:${linear}`;
+        let pipeline = this.pipelines.get(key);
         if (!pipeline) {
             const blend: GPUBlendComponent = { srcFactor: "src-alpha", dstFactor: "one-minus-src-alpha" };
             pipeline = createScenePipeline(this.device, {
@@ -110,13 +111,13 @@ export class WebGPUSkybox {
                 },
                 fragment: {
                     module: this.shader,
-                    entryPoint: format === "rgba16float" ? "fs_hdrSkybox" : "fs_skybox",
+                    entryPoint: linear ? "fs_hdrSkybox" : "fs_skybox",
                     targets: [{ format, blend: { color: blend, alpha: blend } }],
                 },
                 primitive: { topology: "triangle-list", cullMode: "none" },
                 depthStencil: { format: SCENE_DEPTH_FORMAT, depthWriteEnabled: false, depthCompare: "always" },
             });
-            this.pipelines.set(format, pipeline);
+            this.pipelines.set(key, pipeline);
         }
         return pipeline;
     }

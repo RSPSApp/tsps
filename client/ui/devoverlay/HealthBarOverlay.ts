@@ -19,6 +19,7 @@ import { HealthBarDefinition } from "../../rs/config/healthbar/HealthBarDefiniti
 import { ArchiveHealthBarDefinitionLoader } from "../../rs/config/healthbar/HealthBarDefinitionLoader";
 import { IndexedSprite } from "../../rs/sprite/IndexedSprite";
 import { SpriteLoader } from "../../rs/sprite/SpriteLoader";
+import { SpriteOverrideTextures } from "../../widgets/gl/spriteOverrides";
 import {
     HealthBarEntry,
     Overlay,
@@ -62,6 +63,10 @@ export class HealthBarOverlay implements Overlay {
     private defaultDefId: number = 0;
 
     private spriteTextures: Map<number, SpriteTexture> = new Map();
+    private readonly overrideTextures = new SpriteOverrideTextures(
+        (pixels, width, height) => this.createPixelTexture(pixels, width, height),
+        texture => texture.delete(),
+    );
     private fallbackTexture?: SpriteTexture;
 
     private screenSize: Float32Array = new Float32Array(2);
@@ -102,6 +107,7 @@ export class HealthBarOverlay implements Overlay {
     }
 
     private destroyTextures(): void {
+        this.overrideTextures.clear();
         for (const sprite of this.spriteTextures.values()) {
             try {
                 sprite.tex.delete?.();
@@ -220,7 +226,12 @@ export class HealthBarOverlay implements Overlay {
             pixels[di + 2] = b;
             pixels[di + 3] = a;
         }
-        const tex = this.app.createTexture2D(pixels, width, height, {
+        const tex = this.createPixelTexture(pixels, width, height);
+        return { tex, w: width, h: height };
+    }
+
+    private createPixelTexture(pixels: Uint8Array, width: number, height: number): Texture {
+        return this.app.createTexture2D(pixels, width, height, {
             internalFormat: PicoGL.RGBA8,
             type: PicoGL.UNSIGNED_BYTE,
             minFilter: PicoGL.NEAREST,
@@ -228,7 +239,6 @@ export class HealthBarOverlay implements Overlay {
             wrapS: PicoGL.CLAMP_TO_EDGE,
             wrapT: PicoGL.CLAMP_TO_EDGE,
         });
-        return { tex, w: width, h: height };
     }
 
     update(args: OverlayUpdateArgs): void {
@@ -286,8 +296,15 @@ export class HealthBarOverlay implements Overlay {
             center[2] = entry.worldZ;
 
             const definition = this.resolveDefinition(entry.defId);
-            const back = this.textureFromSprite(definition?.backSpriteId);
-            const front = this.textureFromSprite(definition?.frontSpriteId);
+            const backOverride = this.overrideTextures.get(definition?.backSpriteId);
+            const frontOverride = this.overrideTextures.get(definition?.frontSpriteId);
+            const texturedPair = backOverride && frontOverride;
+            const back = texturedPair
+                ? { tex: backOverride.texture, w: backOverride.width, h: backOverride.height }
+                : this.textureFromSprite(definition?.backSpriteId);
+            const front = texturedPair
+                ? { tex: frontOverride.texture, w: frontOverride.width, h: frontOverride.height }
+                : this.textureFromSprite(definition?.frontSpriteId);
             const groupKey = typeof entry.groupKey === "number" ? entry.groupKey | 0 : undefined;
             let var18 = (groupKey !== undefined ? stacks.get(groupKey) : undefined) ?? -2;
 
@@ -307,7 +324,7 @@ export class HealthBarOverlay implements Overlay {
             let pad = 0;
             let usable: number;
             if (back && front) {
-                const padding = (definition?.widthPadding ?? 0) | 0;
+                const padding = ((texturedPair ? frontOverride.healthBarPadding : undefined) ?? definition?.widthPadding ?? 0) | 0;
                 if (padding * 2 < front.w) {
                     pad = padding;
                 }

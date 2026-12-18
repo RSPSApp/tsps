@@ -2,8 +2,10 @@ import type { WeatherObjectTopData } from "./WeatherObjectTopData";
 import { CollisionData } from "../../rs/scene/CollisionMap";
 import { DrawRange } from "../DrawRange";
 import { LocAnimatedData } from "../loc/LocAnimatedData";
+import type { ActorVertexStride } from "../buffer/ActorNormals";
 import { NpcData } from "../npc/NpcData";
 import type { SdMapLoaderInput } from "./SdMapLoaderInput";
+import type { TerrainShadowMask } from "./TerrainShadowMask";
 
 /**
  * Minimap icon entry: position + sprite ID for dynamic rendering
@@ -66,6 +68,9 @@ export type LocGeometryData = {
 };
 
 export type SdMapData = {
+    terrainShadow?: TerrainShadowMask;
+    /** Native visual underworld, drawn separately before ordinary world geometry. */
+    underwater?: { geometry: LocGeometryData; background: LocGeometryData; columns: Float32Array; columnSize: number };
     farOnly?: boolean;
     mapX: number;
     mapY: number;
@@ -122,6 +127,7 @@ export type SdMapData = {
     loc: LocGeometryData;
     doorVertices: Uint8Array;
     doorIndices: Int32Array;
+    npcVertexStride: ActorVertexStride;
     npcVertices: Uint8Array;
     npcIndices: Int32Array;
 

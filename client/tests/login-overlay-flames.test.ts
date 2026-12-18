@@ -51,10 +51,11 @@ test("WebGL stops an uploaded flame texture on world changes and resumes when en
         let programCount = 0;
         let fireDraws = 0;
         let uiDraws = 0;
+        let blendCalls = 0;
         let uiUploads = 0;
         let fireUploads = 0;
         const app = {
-            gl: { blendFunc() {} }, enable() {}, disable() {},
+            gl: { blendFunc() { blendCalls++; } }, enable() {}, disable() {},
             createProgram: () => ++programCount,
             createVertexBuffer: () => ({ data() {} }),
             createVertexArray() { return { vertexAttributeBuffer() { return this; } }; },

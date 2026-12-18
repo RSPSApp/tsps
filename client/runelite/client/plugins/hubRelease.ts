@@ -144,11 +144,11 @@ export async function fetchHubRelease() {
     if (preview) {
         data = await (await download(local + "/catalogue.json", 3000)).json();
     } else {
-        const signed = await (await download(RAW_HUB + "/packages-v1/release.json", 3000)).json();
+        const signed = await (await download(RAW_HUB + "/packages-v2/release.json", 3000)).json();
         await verifyRelease(signed.data, signed.signature, publicKey);
         data = signed.data;
     }
-    if (data.api !== 1 || !data.plugins?.length) throw new Error("Unsupported plugin release");
+    if (data.api !== 2 || !data.plugins?.length) throw new Error("Unsupported plugin release");
     const base = preview ? local : RAW_HUB + "/" + data.build;
     return { ...data, base, preview, load: packageLoader(data.plugins, base, preview) };
 }

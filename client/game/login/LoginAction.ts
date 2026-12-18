@@ -18,7 +18,7 @@ export type LoginAction =
     | { type: "toggle_remember" }
     | { type: "toggle_hide_username" }
     | { type: "play" }
-    | { type: "forget_remembered_login" }
+    | { type: "forget_remembered_login"; openLoginForm?: true }
     | { type: "toggle_trust" }
     | { type: "open_server_list" }
     | { type: "close_server_list" }
@@ -33,6 +33,7 @@ export type LoginAction =
     | { type: "world_page_right" }
     | { type: "world_sort"; column: number }
     | { type: "toggle_music" }
+    | { type: "set_title_music_volume"; volume: number }
     | { type: "field_click"; field: number };
 
 

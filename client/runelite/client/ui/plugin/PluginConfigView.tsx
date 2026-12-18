@@ -2,6 +2,9 @@ import { useEffect, useState, type ReactNode } from "react";
 import type { ConfigGroupDescriptor } from "@runelite/client/config/ConfigItem";
 import type { ConfigManager } from "@runelite/client/config/ConfigManager";
 import { ConfigPanel } from "../config/ConfigPanel";
+import type { PluginAssetOffer } from "../../../../common/plugins/PluginAssets";
+import { pluginAssetStore } from "../../../../game/plugins/assets/PluginAssetStore";
+import { PluginAssetsPanel } from "./PluginAssetsPanel";
 import { PluginToggleButton } from "./PluginToggleButton";
 
 /**
@@ -21,6 +24,12 @@ export function PluginConfigView({
     onBack,
     onReset,
     children,
+    assetPackId,
+    assetPack,
+    requiresAssets,
+    checkAssetsReady,
+    onAssetsDownloaded,
+    onAssetsRemoved,
 }: {
     name: string;
     description?: string;
@@ -32,6 +41,12 @@ export function PluginConfigView({
     onBack: () => void;
     onReset?: () => void;
     children?: ReactNode;
+    assetPackId?: string;
+    assetPack?: PluginAssetOffer;
+    requiresAssets?: boolean;
+    checkAssetsReady?: () => boolean;
+    onAssetsDownloaded?: () => Promise<void>;
+    onAssetsRemoved?: () => Promise<void>;
 }): JSX.Element {
     // Redraw on the group's changes only when its labels may depend on them.
     const [, setVersion] = useState(0);
@@ -42,6 +57,25 @@ export function PluginConfigView({
         });
     }, [configManager, descriptor]);
 
+    const [assetsReady, setAssetsReady] = useState(false);
+    useEffect(() => {
+        if (!requiresAssets || !assetPackId) return;
+        let active = true, revision = 0;
+        setAssetsReady(false);
+        const stop = pluginAssetStore.subscribe(assetPackId, installed => {
+            revision++;
+            if (active) setAssetsReady(checkAssetsReady?.() ?? installed);
+        });
+        void pluginAssetStore.current(assetPackId).then(pack => {
+            if (active && revision === 0) setAssetsReady(checkAssetsReady?.() ?? !!pack);
+        }).catch(() => { if (active && revision === 0) setAssetsReady(false); });
+        return () => { active = false; stop(); };
+    }, [assetPackId, requiresAssets, checkAssetsReady]);
+    const locked = !!requiresAssets && !assetsReady;
+    const imported = async (): Promise<void> => {
+        if (descriptor.resetOnAssetImport) configManager.setDefaultConfiguration(descriptor, true);
+        await onAssetsDownloaded?.();
+    };
     const labels = descriptor.viewLabels?.() ?? {};
     const reset = (): void => {
         const question = labels.resetConfirm?.(name) ?? `Reset every ${name} setting to its default?`;
@@ -51,7 +85,7 @@ export function PluginConfigView({
     };
     const footer = (
         <div className="rl-plugin-config-buttons">
-            <button type="button" className="rl-sidebar-text-button" onClick={reset}>
+            <button type="button" className="rl-sidebar-text-button" disabled={locked} onClick={reset}>
                 {labels.reset ?? "Reset"}
             </button>
             <button type="button" className="rl-sidebar-text-button" onClick={onBack}>
@@ -76,16 +110,22 @@ export function PluginConfigView({
                 <span className="rl-plugin-config-title" title={description ? `${name}:\n${description}` : name}>
                     {name}
                 </span>
-                {onToggle ? <PluginToggleButton name={name} enabled={enabled !== false} onToggle={onToggle} /> : null}
+                {onToggle && !locked ? <PluginToggleButton name={name} enabled={enabled !== false} onToggle={onToggle} /> : null}
             </div>
             <div className="rl-sidebar-scrollable rl-plugin-config-body">
+                {assetPackId && <PluginAssetsPanel pluginId={assetPackId} offer={assetPack}
+                    appliesLive={descriptor.assetsApplyLive && !requiresAssets}
+                    onDownloaded={onAssetsDownloaded || descriptor.resetOnAssetImport ? imported : undefined} onRemoved={onAssetsRemoved} />}
+                {locked && <div className="rl-plugin-cache-locked-notice" role="status">
+                    All settings are locked. {name} doesn't work until the cache is imported.
+                </div>}
                 {children != null ? (
                     <div className="rl-config-panel">
                         {children}
                         {footer}
                     </div>
                 ) : (
-                    <ConfigPanel descriptor={descriptor} configManager={configManager} footer={footer} />
+                    <ConfigPanel locked={locked} descriptor={descriptor} configManager={configManager} footer={footer} />
                 )}
             </div>
         </div>

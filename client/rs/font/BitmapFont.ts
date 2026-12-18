@@ -88,38 +88,7 @@ export class BitmapFont {
 
             // Load sprite buffer arrays for this font ID (re-using SpriteLoader)
             if (!SpriteLoader.loadFromIndex(sprites, fontId)) return undefined;
-            const font = new BitmapFont();
-            // Copy metrics (based on AbstractFont.readMetrics in the client)
-            font.readMetrics(metrics.data);
-            // Transfer glyph pixel planes + palette from SpriteLoader statics
-            const count = SpriteLoader.spriteCount;
-            const widths = SpriteLoader.widths!;
-            const heights = SpriteLoader.heights!;
-            const xOffs = SpriteLoader.xOffsets!;
-            const yOffs = SpriteLoader.yOffsets!;
-            const pixels = SpriteLoader.pixels!;
-            const palette = SpriteLoader.palette!;
-            font.glyphPalettes = palette;
-            for (let i = 0; i < count && i < 256; i++) {
-                font.widths[i] = widths[i] | 0;
-                font.heights[i] = heights[i] | 0;
-                font.leftBearings[i] = xOffs[i] | 0;
-                font.topBearings[i] = yOffs[i] | 0;
-                font.glyphPixels[i] = pixels[i];
-            }
-            // Compute ascent/descent like client
-            let minTop = Number.MAX_SAFE_INTEGER;
-            let maxBottom = Number.MIN_SAFE_INTEGER;
-            for (let i = 0; i < 256; i++) {
-                if (font.heights[i] !== 0) {
-                    if (font.topBearings[i] < minTop) minTop = font.topBearings[i];
-                    if (font.topBearings[i] + font.heights[i] > maxBottom)
-                        maxBottom = font.topBearings[i] + font.heights[i];
-                }
-            }
-            font.maxAscent = font.ascent - minTop;
-            font.maxDescent = maxBottom - font.ascent;
-            return font;
+            return BitmapFont.fromLoadedSprites(metrics.data);
         } catch (e) {
             console.warn("Failed to load bitmap font", e);
             // Last resort: sprites-only
@@ -130,6 +99,51 @@ export class BitmapFont {
                 return undefined;
             }
         }
+    }
+
+    /** Decode a font supplied as separate cache sprite and metric files. */
+    static fromSpriteData(sprites: Int8Array, metrics: Int8Array): BitmapFont {
+        try {
+            SpriteLoader.load(sprites);
+            return BitmapFont.fromLoadedSprites(metrics);
+        } finally {
+            SpriteLoader.reset();
+        }
+    }
+
+    private static fromLoadedSprites(metrics: Int8Array): BitmapFont {
+        const font = new BitmapFont();
+        // Copy metrics (based on AbstractFont.readMetrics in the client)
+        font.readMetrics(metrics);
+        // Transfer glyph pixel planes + palette from SpriteLoader statics
+        const count = SpriteLoader.spriteCount;
+        const widths = SpriteLoader.widths!;
+        const heights = SpriteLoader.heights!;
+        const xOffs = SpriteLoader.xOffsets!;
+        const yOffs = SpriteLoader.yOffsets!;
+        const pixels = SpriteLoader.pixels!;
+        const palette = SpriteLoader.palette!;
+        font.glyphPalettes = palette;
+        for (let i = 0; i < count && i < 256; i++) {
+            font.widths[i] = widths[i] | 0;
+            font.heights[i] = heights[i] | 0;
+            font.leftBearings[i] = xOffs[i] | 0;
+            font.topBearings[i] = yOffs[i] | 0;
+            font.glyphPixels[i] = pixels[i];
+        }
+        // Compute ascent/descent like client
+        let minTop = Number.MAX_SAFE_INTEGER;
+        let maxBottom = Number.MIN_SAFE_INTEGER;
+        for (let i = 0; i < 256; i++) {
+            if (font.heights[i] !== 0) {
+                if (font.topBearings[i] < minTop) minTop = font.topBearings[i];
+                if (font.topBearings[i] + font.heights[i] > maxBottom)
+                    maxBottom = font.topBearings[i] + font.heights[i];
+            }
+        }
+        font.maxAscent = font.ascent - minTop;
+        font.maxDescent = maxBottom - font.ascent;
+        return font;
     }
 
     private static tryLoadFromSpritesOnly(

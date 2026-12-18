@@ -30,6 +30,10 @@ export class MapFileLoader {
         );
     }
 
+    hasRegionReplacement(mapX: number, mapY: number): boolean {
+        return this.regionReplacements.has((mapX << 8) | mapY);
+    }
+
     getTerrainData(mapX: number, mapY: number, xteasMap?: XteaMap): Int8Array | undefined {
         const replacement = this.regionReplacements.get((mapX << 8) | mapY);
         if (replacement) return replacement.terrainData;

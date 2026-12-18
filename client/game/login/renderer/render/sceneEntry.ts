@@ -34,9 +34,10 @@ export function drawDownload(host: LoginRendererHost, state: LoginState, width: 
         }
 
         withRenderTransform(host, ctx, () => {
-            // Draw title background if available (may not be during early download)
-            drawTitleBackgroundToCtx(host, ctx);
-            drawLogoToCtx(host, ctx, state.serverWorldFlags);
+            if (!state.loadingPresentation?.hideTitleArt) {
+                drawTitleBackgroundToCtx(host, ctx);
+                drawLogoToCtx(host, ctx, state.serverWorldFlags);
+            }
 
             // Draw download progress bar
             drawDownloadBarToCtx(host, ctx, state);
@@ -61,15 +62,17 @@ export function drawInitial(host: LoginRendererHost, state: LoginState, width: n
         }
 
         withRenderTransform(host, ctx, () => {
-            // Draw title background
-            drawTitleBackgroundToCtx(host, ctx);
-            drawLogoToCtx(host, ctx, state.serverWorldFlags);
+            const hideTitleArt = state.loadingPresentation?.hideTitleArt;
+            if (!hideTitleArt) {
+                drawTitleBackgroundToCtx(host, ctx);
+                drawLogoToCtx(host, ctx, state.serverWorldFlags);
+            }
 
             // Draw loading bar
             drawLoadingBarToCtx(host, ctx, state);
 
             // OSRS title loading state shows the music toggle before the welcome buttons appear.
-            drawTitleMuteButton(host, ctx, state.titleMusicDisabled);
+            if (!hideTitleArt && !state.presentation?.hideTitleControls) drawTitleMuteButton(host, ctx, state.titleMusicDisabled);
         });
     
 }

@@ -4,6 +4,7 @@ import type { CacheIndex } from "../rs/cache/CacheIndex";
 import { ItemIconRenderer } from "../ui/item/ItemIconRenderer";
 import type { GLRenderer } from "../widgets/gl/renderer";
 import { TextureCache } from "../widgets/gl/texture-cache";
+import { invalidateVisualAssetRevision } from "../common/cache/VisualAssetRevision";
 
 // Item icons are keyed by quantity: a bank or shop stack that keeps changing made a new GL
 // texture and sprite canvas for every count, and none was ever freed.
@@ -37,6 +38,11 @@ assert.ok(textures.has("item:946:1:0:0:2"), "the icon drawn every frame is kept"
 assert.ok(!textures.has("item:1517:2:0:0:1"), "old stack counts are evicted");
 assert.ok(textures.has("item:1517:3000:0:0:1"), "the newest stack count is kept");
 assert.ok(deleted.every((key) => key.startsWith("item:1517:")), "evicted textures are deleted from GL");
+
+const oldIcon = cache.getItemIconById(946, 1);
+invalidateVisualAssetRevision();
+assert.notEqual(cache.getItemIconById(946, 1), oldIcon, "same-ID icons must be regenerated after changing optional asset mode");
+assert.equal(textures.size, 1, "superseded mode textures are released instead of accumulating");
 
 // The software sprite cache behind it is capped the same way.
 const renderer = Object.create(ItemIconRenderer.prototype) as any;

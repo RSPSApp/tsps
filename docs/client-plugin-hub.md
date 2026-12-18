@@ -31,6 +31,14 @@ disabled. It retains the `pluginHub.isometriccamera` preference and `isometricca
 An existing enabled preference downloads the guide at startup. Disabled profiles
 download none of its implementation, panel or quest data.
 
+## HDPS
+
+[HDPS by t-Ghost-t](https://github.com/RSPSApp/tsps-client-plugins/tree/main/plugins/hdps) is opt-in.
+Install it, open its settings and import a compatible cache ZIP. Reload after the first import.
+HDPS and 117 HD are mutually exclusive. The hub supplies the effects, login screens and settings.
+The client validates and mounts the cache and builds the geometry used by both renderers.
+The catalogue uses API 2 so older clients can continue using their existing API 1 packages.
+
 ## Optional activity plugins
 
 These plugins work from the client scene, cache and game messages. They require no
@@ -53,7 +61,7 @@ additional service. Their individual READMEs describe supported settings and lim
 
 GitHub Actions checks and packages [tsps-client-plugins](https://github.com/RSPSApp/tsps-client-plugins).
 Successful builds on main publish to GitHub Releases and the same repository's
-`packages-v1` branch. The browser reads the [signed catalogue](https://raw.githubusercontent.com/RSPSApp/tsps-client-plugins/packages-v1/release.json)
+`packages-v2` branch. The browser reads the [signed catalogue](https://raw.githubusercontent.com/RSPSApp/tsps-client-plugins/packages-v2/release.json)
 from the raw GitHub mirror because direct release downloads lack browser CORS support.
 
 On refresh the client checks the catalogue signature against `releaseKey.json`, validates

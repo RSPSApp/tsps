@@ -34,6 +34,12 @@ export class CustomNpcTypeLoader implements NpcTypeLoader {
         clone.modelIds = models;
         const type = override.type;
         if (type?.models) clone.modelIds = type.models.map((model) => model | 0);
+        if (clone.modelIds.length !== baseType.modelIds?.length ||
+            clone.modelIds.some((model, slot) => model !== baseType.modelIds[slot])) {
+            // A server-supplied body does not inherit the translated mesh's native rig.
+            clone.visualIdleSequenceId = undefined;
+            clone.visualWalkSequenceId = undefined;
+        }
         if (type?.recolours) {
             clone.recolorFrom = type.recolours.map((pair) => pair.from | 0);
             clone.recolorTo = type.recolours.map((pair) => pair.to | 0);

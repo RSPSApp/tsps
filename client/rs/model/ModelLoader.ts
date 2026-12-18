@@ -9,6 +9,7 @@ import { ModelData } from "./ModelData";
 
 export interface ModelLoader {
     getModel(id: number): ModelData | undefined;
+    nativeActorLighting?: boolean;
     /** Optional content generation for loaders whose models can be replaced at runtime. */
     revision?: number;
     /**

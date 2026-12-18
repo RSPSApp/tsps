@@ -4,7 +4,7 @@ import { ModelData } from "./ModelData";
 const uvTemp = new Float32Array(2);
 
 export function computeTextureCoords(
-    textureLoader: TextureLoader,
+    textureLoader: Pick<TextureLoader, "isSd">,
     model: ModelData,
 ): Float32Array | undefined {
     const faceTextures = model.faceTextures;

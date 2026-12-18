@@ -9,6 +9,7 @@ import {
     withSampleCount,
 } from "../render/webgpu/multisample";
 import { WorldResources } from "../render/webgpu/WorldResources";
+import { VertexBuffer } from "../render/buffer/VertexBuffer";
 
 type Pending = { descriptor: GPURenderPipelineDescriptor; resolve(): void; reject(): void };
 
@@ -170,12 +171,16 @@ test("selecting the frame's world pipelines builds none of them", () => {
     const pair = (label: string) =>
         [createScenePipeline(device, descriptor(label)), createScenePipeline(device, descriptor(`${label} alpha`))];
     const world = Object.create(WorldResources.prototype) as WorldResources;
+    const base = { pipelines: pair("base"), punchPipelines: pair("punch") };
+    const compact = { pipelines: pair("compact"), punchPipelines: pair("compact punch") };
+    const extended = { pipelines: pair("extended"), punchPipelines: pair("extended punch"), depthPipelines: pair("depth") };
     Object.assign(world, {
-        basePipelines: pair("base"), extendedPipelines: pair("extended"),
-        basePunchPipelines: pair("punch"), extendedPunchPipelines: pair("extended punch"),
-        depthPipelines: pair("depth"),
-        compactPipelines: { base: pair("compact"), punch: pair("compact punch") },
-        worldTextureBindGroup: {}, extensionTextureBindGroup: {},
+        baseMapPipelines: (stride: number) => stride === VertexBuffer.STRIDE ? compact : base,
+        extensionResources: [{
+            extension: { isActive: () => false }, refreshBindings() {}, textureBindGroup: {},
+            mapPipelinesForStride: (stride: number) => stride === VertexBuffer.STRIDE ? compact : extended,
+        }],
+        worldTextureBindGroup: {},
     });
     // The renderer selects on every frame, the title screen's included.
     world.selectExtension(true, WEBGPU_MSAA_SAMPLES);
@@ -184,15 +189,17 @@ test("selecting the frame's world pipelines builds none of them", () => {
     assert.equal(sync.length, 0, "selection alone compiles nothing");
 
     const label = (pipeline: GPURenderPipeline | undefined) => pipeline?.label;
-    assert.equal(label(world.opaquePipeline), "extended");
-    assert.equal(label(world.alphaPipeline), "extended alpha");
-    assert.equal(label(world.mapPipeline(16, false, false, true)), "extended punch");
-    assert.equal(label(world.mapPipeline(16, true, true)), "depth alpha");
-    assert.equal(label(world.mapPipeline(12, false)), "compact");
+    const hd = VertexBuffer.HD_STRIDE;
+    const opaque = world.mapPipeline(hd, false);
+    assert.equal(label(opaque), "extended");
+    assert.equal(label(world.mapPipeline(hd, true)), "extended alpha");
+    assert.equal(label(world.mapPipeline(hd, false, false, true)), "extended punch");
+    assert.equal(label(world.mapPipeline(hd, true, true)), "depth alpha");
+    assert.equal(label(world.mapPipeline(VertexBuffer.STRIDE, false)), "compact");
     assert.equal(sync.length, 5, "each pipeline is built by the draw that reads it");
-    assert.equal(world.mapPipeline(16, false), world.opaquePipeline, "and reused afterwards");
+    assert.equal(world.mapPipeline(hd, false), opaque, "and reused afterwards");
 
     world.selectExtension(true, WEBGPU_MSAA_SAMPLES);
-    assert.equal(label(world.opaquePipeline), "extended msaa");
-    assert.equal(label(world.mapPipeline(16, true, true)), "depth alpha", "the depth pass stays single-sampled");
+    assert.equal(label(world.mapPipeline(hd, false)), "extended msaa");
+    assert.equal(label(world.mapPipeline(hd, true, true)), "depth alpha", "the depth pass stays single-sampled");
 });

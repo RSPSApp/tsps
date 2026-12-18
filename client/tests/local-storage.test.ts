@@ -39,6 +39,11 @@ try {
     };
     setWindow({ localStorage: storage });
     assert.equal(canUseLocalStorage(), true);
+    assert.equal(loadClientPreferences().titleMusicVolume, 1);
+    updateClientPreferences({ titleMusicDisabled: true, titleMusicVolume: 0.25 });
+    resetClientPreferencesCache();
+    assert.equal(loadClientPreferences().titleMusicDisabled, true);
+    assert.equal(loadClientPreferences().titleMusicVolume, 0.25);
     assert.equal(readLocalStorageItem("missing"), undefined);
     assert.equal(writeLocalStorageItem("empty", ""), true);
     assert.equal(readLocalStorageItem("empty"), "");

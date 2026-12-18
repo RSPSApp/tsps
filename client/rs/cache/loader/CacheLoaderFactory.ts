@@ -26,6 +26,9 @@ import { detectCacheType } from "../CacheType";
 import { Dat2CacheLoaderFactory } from "./Dat2CacheLoaderFactory";
 import { DatCacheLoaderFactory } from "./DatCacheLoaderFactory";
 import { LegacyCacheLoaderFactory } from "./LegacyCacheLoaderFactory";
+import type { VisualAssetBundle } from "../../../common/cache/VisualAssetBundle";
+import { withVisualAssets } from "./VisualAssetLoaders";
+import type { VisualFileReader } from "../../../common/cache/VisualFile";
 
 export interface CacheLoaderFactory {
     getUnderlayTypeLoader(): FloorTypeLoader;
@@ -69,15 +72,18 @@ export interface CacheLoaderFactory {
 export function getCacheLoaderFactory(
     cacheInfo: CacheInfo,
     cacheSystem: CacheSystem,
+    visualAssets?: VisualAssetBundle,
+    visualFileReader?: VisualFileReader,
 ): CacheLoaderFactory {
     const cacheType = detectCacheType(cacheInfo);
+    const wrap = (factory: CacheLoaderFactory) => visualAssets ? withVisualAssets(factory, cacheInfo, visualAssets, visualFileReader) : factory;
     switch (cacheType) {
         case "legacy":
-            return new LegacyCacheLoaderFactory(cacheInfo, cacheSystem);
+            return wrap(new LegacyCacheLoaderFactory(cacheInfo, cacheSystem));
         case "dat":
-            return new DatCacheLoaderFactory(cacheInfo, cacheType, cacheSystem);
+            return wrap(new DatCacheLoaderFactory(cacheInfo, cacheType, cacheSystem));
         case "dat2":
-            return new Dat2CacheLoaderFactory(cacheInfo, cacheType, cacheSystem);
+            return wrap(new Dat2CacheLoaderFactory(cacheInfo, cacheType, cacheSystem));
     }
     throw new Error("Not implemented");
 }

@@ -21,8 +21,9 @@ import type { SceneChunkCache } from "../../render/loader/SceneChunkCache";
  * 33: combine the shared HD ground and shoreline layout with Real Weather coverage and wind.
  * 34: combine native actor tile surface metadata with Real Weather coverage and wind.
  * 35: combine foreground loc chunk seeding and animation offsets with weather geometry.
+ * 40: native visual cache and actor layouts with weather and chunk seeding.
  */
-export const CACHE_FORMAT = 35;
+export const CACHE_FORMAT = 40;
 // Desktop HD scenes can cover 64 squares before walking into the next scene.
 // Retain several scene windows rather than evicting the previous login's squares.
 // The Performance preset overrides this through setMapSquareCacheLimit (handhelds cap at 64).
@@ -105,7 +106,8 @@ export function fnv(text: string): string {
 }
 
 /** "<cache identity>|<hash of every input that changes the output>". */
-export function cacheKey(info: CacheInfo, input: SdMapLoaderInput, npcsHash: string, definitionArchiveKey = ""): string {
+export function cacheKey(info: CacheInfo, input: SdMapLoaderInput, npcsHash: string, definitionArchiveKey = "",
+    visualAssetKey = "", hdpsMountIdentity = ""): string {
     const prefix = `${info.game}/${info.environment}/${info.name}/${info.revision}/${info.timestamp}/${info.size}/v${CACHE_FORMAT}`;
     const fields = [
         input.mapX,
@@ -122,6 +124,10 @@ export function cacheKey(info: CacheInfo, input: SdMapLoaderInput, npcsHash: str
         input.loadNpcs ? npcsHash : "",
         ...(getCustomDefinitionKey() ? [`customDefinitions:${getCustomDefinitionKey()}`] : []),
         ...(definitionArchiveKey ? [`definitionArchives:${definitionArchiveKey}`] : []),
+        ...(visualAssetKey ? [`visualAssets:${visualAssetKey}`] : []),
+        ...(hdpsMountIdentity ? [`hdpsMount:${hdpsMountIdentity}`] : []),
+        ...(input.titleScenery ? ["titleScenery"] : []),
+        ...(input.sceneryDecorations ? ["sceneryDecorations"] : []),
         // Only when on, so squares cached before this option keep their keys.
         ...(input.smoothLocAnimations ? [`smoothLocAnimations:${input.smoothLocAnimationSteps ?? 4}`] : []),
     ];

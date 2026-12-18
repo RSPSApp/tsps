@@ -5,6 +5,7 @@ import { getCacheLoaderFactory } from "../rs/cache/loader/CacheLoaderFactory";
 import { loadCache, loadCacheInfos, loadCacheList } from "../scripts/cache/load-util";
 import { Model2DRenderer } from "../ui/model/Model2DRenderer";
 import { InputManager } from "../game/InputManager";
+import { Model } from "../rs/model/Model";
 
 // OSRS draws widget models straight into the frame, so a translucent face shows what is behind
 // the widget. The fairy ring dials (interface 398) rely on it: the selected letters show through
@@ -53,6 +54,27 @@ assert.ok(bar.translucent > 1000, "its three windows stay translucent");
 
 const dial = coverage(16240, 0);
 assert.equal(dial.translucent, 0, "a model without translucent faces is unchanged");
+
+// Native chathead hair and eyelashes use partial texture coverage. Treating every
+// nonzero texel alpha as opaque exposes the pale fringe around those cutouts.
+for (const textureAlpha of [0, 64, 128, 192, 255]) {
+    const pixels = new Int32Array(128 * 128).fill((textureAlpha << 24) | 0x80a0c0);
+    const texturedRenderer: any = new Model2DRenderer({} as any, {} as any,
+        { getPixelsArgb: () => pixels } as any);
+    const textured = Object.assign(new Model(), {
+        verticesCount: 3, usedVertexCount: 3, faceCount: 1,
+        verticesX: Int32Array.of(-32, -32, 32), verticesY: Int32Array.of(-32, 32, -32), verticesZ: new Int32Array(3),
+        indices1: Int32Array.of(0), indices2: Int32Array.of(1), indices3: Int32Array.of(2),
+        faceColors1: Int32Array.of(126), faceColors2: Int32Array.of(126), faceColors3: Int32Array.of(126),
+        faceTextures: Int16Array.of(1), faceAlphas: Int8Array.of(64),
+        uvs: [0, 0, 0, 1, 1, 0],
+    });
+    const rgba: Uint8ClampedArray = texturedRenderer.renderModelSoftwareToPixels(textured,
+        { id: 1, xan2d: 0, yan2d: 0, zan2d: 0, zoom2d: 512, offsetX2d: 0, offsetY2d: 0 }, 128, 128);
+    const alphas = new Set(Array.from(rgba).filter((_value, index) => index % 4 === 3 && rgba[index] > 0));
+    assert.deepEqual([...alphas], textureAlpha ? [Math.round(textureAlpha * 191 / 255)] : [],
+        `texture alpha${textureAlpha} must multiply face coverage rather than become fully opaque`);
+}
 
 console.log("widget-model-translucency: ok");
 

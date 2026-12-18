@@ -167,7 +167,7 @@ export class PlayerChatheadFactory {
                             });
                             continue;
                         }
-                        const it = this.objTypeLoader.load(cand);
+                        const it = (this.objTypeLoader.loadWearable?.(cand) ?? this.objTypeLoader.load(cand));
                         const headPresent =
                             (it?.maleHeadModel ?? -1) >= 0 ||
                             (it?.maleHeadModel2 ?? -1) >= 0 ||
@@ -206,7 +206,7 @@ export class PlayerChatheadFactory {
                     // Unnote / unplaceholder to get real wearable definition
                     try {
                         if (foundItem.noteTemplate !== -1 && foundItem.unnotedId >= 0) {
-                            const base = this.objTypeLoader.load(foundItem.unnotedId);
+                            const base = (this.objTypeLoader.loadWearable?.(foundItem.unnotedId) ?? this.objTypeLoader.load(foundItem.unnotedId));
                             if (base) {
                                 console.log("[PlayerChatheadFactory] Unnoting head item", {
                                     resolvedItemId,
@@ -220,7 +220,7 @@ export class PlayerChatheadFactory {
                             }
                         }
                         if (foundItem.placeholderTemplate !== -1 && foundItem.placeholder !== -1) {
-                            const base = this.objTypeLoader.load(foundItem.placeholder);
+                            const base = (this.objTypeLoader.loadWearable?.(foundItem.placeholder) ?? this.objTypeLoader.load(foundItem.placeholder));
                             if (base) {
                                 console.log("[PlayerChatheadFactory] Unplaceholder head item", {
                                     resolvedItemId,
@@ -382,7 +382,7 @@ export class PlayerChatheadFactory {
             }
         }
 
-        let model = merged.light(this.textureLoader, 64 + 64, 850, -30, -50, -30);
+        const model = merged.light(this.textureLoader, 64, 768, -50, -10, -50);
         this.cache.set(key, model);
         return model;
     }

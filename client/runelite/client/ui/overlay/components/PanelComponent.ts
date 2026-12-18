@@ -1,9 +1,10 @@
-import type { Color } from "@runelite/awt/Color";
+import { Color } from "@runelite/awt/Color";
 import { type Graphics2D, RecordingGraphics2D } from "@runelite/awt/Graphics2D";
 import { type Dimension, type Point, Rectangle } from "@runelite/awt/Shapes";
 import { BackgroundComponent } from "./BackgroundComponent";
 import { ComponentConstants } from "./ComponentConstants";
 import type { LayoutableRenderableEntity } from "./LayoutableRenderableEntity";
+import type { OverlayPanelPaint } from "../../../../../widgets/WidgetAppearance";
 
 export const ComponentOrientation = { VERTICAL: "VERTICAL", HORIZONTAL: "HORIZONTAL" } as const;
 export type ComponentOrientation = (typeof ComponentOrientation)[keyof typeof ComponentOrientation];
@@ -18,6 +19,7 @@ export class PanelComponent implements LayoutableRenderableEntity {
     private preferredLocation: Point = { x: 0, y: 0 };
     private preferredSize: Dimension = { width: ComponentConstants.STANDARD_WIDTH, height: 0 };
     private backgroundColor: Color | null = ComponentConstants.STANDARD_BACKGROUND_COLOR;
+    private paint?: OverlayPanelPaint;
     private readonly children: LayoutableRenderableEntity[] = [];
     private orientation: ComponentOrientation = ComponentOrientation.VERTICAL;
     private wrap = false;
@@ -53,6 +55,8 @@ export class PanelComponent implements LayoutableRenderableEntity {
         this.backgroundColor = color;
     }
 
+    setPaint(paint?: OverlayPanelPaint): void { this.paint = paint; }
+
     setOrientation(orientation: ComponentOrientation): void {
         this.orientation = orientation;
     }
@@ -83,7 +87,13 @@ export class PanelComponent implements LayoutableRenderableEntity {
         if (this.backgroundColor) {
             const background = new BackgroundComponent();
             background.setRectangle(new Rectangle(this.preferredLocation.x, this.preferredLocation.y, dimension.width, dimension.height));
-            background.setBackgroundColor(this.backgroundColor);
+            const paint = ComponentConstants.STANDARD_BACKGROUND_COLOR.equals(this.backgroundColor) ? this.paint : undefined;
+            const color = paint?.background === undefined ? this.backgroundColor : Color.fromArgb(paint.background);
+            background.setBackgroundColor(color);
+            if (paint?.border !== undefined) background.setBorderColor(Color.fromArgb(paint.border));
+            else if (paint?.background !== undefined) {
+                background.setBorderColor(new Color(color.getRed() * 1.5, color.getGreen() * 1.5, color.getBlue() * 1.5));
+            }
             background.render(graphics);
         }
         this.childDimensions = this.layoutChildren(graphics);

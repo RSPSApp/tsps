@@ -23,6 +23,7 @@ import {
 } from "../preferences/ClientPreferences";
 import { canUseLocalStorage, readLocalStorageJson, removeLocalStorageItem } from "../../common/utils/localStorage";
 import type { LoginScreenExtension } from "./LoginScreenExtension";
+import type { LoginLoadingPresentation, LoginScreenPresentation } from "./LoginScreenPresentation";
 import type { ServerListEntry } from "./renderer/types";
 import { LoginIndex } from "./GameState";
 
@@ -88,6 +89,7 @@ export class LoginState {
     /** Load settings that should persist between sessions */
     private loadPersistedSettings(): void {
         this.titleMusicDisabled = getClientPreference("titleMusicDisabled");
+        this.titleMusicVolume = getClientPreference("titleMusicVolume");
         const config = getClientConfig();
         if (!config.restoreLastServer) {
             const server = config.defaultServer;
@@ -196,9 +198,9 @@ export class LoginState {
         } catch { /* Older servers and offline worlds retain their configured or remembered name. */ }
     }
 
-    /** Save title music disabled setting to localStorage */
+    /** Save the title music level and mute state together. */
     saveTitleMusicSetting(): void {
-        setClientPreference("titleMusicDisabled", this.titleMusicDisabled);
+        updateClientPreferences({ titleMusicDisabled: this.titleMusicDisabled, titleMusicVolume: this.titleMusicVolume });
     }
 
     private supportsPersistedLoginState(): boolean {
@@ -481,6 +483,9 @@ export class LoginState {
 
     /** A plugin-provided login screen, when one is active. */
     extension?: LoginScreenExtension;
+    /** Optional decoration; it never takes over form input or remembered accounts. */
+    presentation?: LoginScreenPresentation;
+    loadingPresentation?: LoginLoadingPresentation;
 
     // ========== World Select ==========
 
@@ -526,6 +531,7 @@ export class LoginState {
 
     /** Title music disabled */
     titleMusicDisabled: boolean = false;
+    titleMusicVolume: number = 1;
 
     // ========== Loading State ==========
 

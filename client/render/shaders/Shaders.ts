@@ -29,7 +29,7 @@ export function createProgram(
 }
 
 export function createMainProgram(discardAlpha: boolean, multiDraw: boolean): ProgramSource {
-    return createProgram(mainVertShader, mainFragShader, discardAlpha, multiDraw);
+    return createProgram(mainVertShader, mainFragShader, discardAlpha, multiDraw, ["WORLD_GEOMETRY"]);
 }
 
 export function createNpcProgram(discardAlpha: boolean, multiDraw: boolean): ProgramSource {

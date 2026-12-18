@@ -307,6 +307,7 @@ function loaderFixture() {
         instances: { hasPendingWork: () => false },
         instanceActive: false,
         osrsClient: {
+            isLoggedIn: () => true, loginState: {},
             workerPool: { queueLoad: (_loader: unknown, input: { weatherGround: boolean }) => {
                 weatherRequests.push(input.weatherGround);
                 return completion;

@@ -10,15 +10,21 @@ import { ObjTypeLoader } from "./ObjTypeLoader";
 export class ObjModelLoader {
     modelCache: Map<number|string, Model>;
     private customRevision = -1;
+    private readonly modelTextures: Pick<TextureLoader, "isSd">;
 
     constructor(
         readonly objTypeLoader: ObjTypeLoader,
         readonly modelLoader: ModelLoader,
         readonly textureLoader: TextureLoader,
+        presentation: "world" | "software" = "world",
+        private readonly nativeWorldLighting?: () => boolean,
     ) {
         this.objTypeLoader = objTypeLoader;
         this.modelLoader = modelLoader;
         this.textureLoader = textureLoader;
+        this.modelTextures = presentation === "software"
+            ? { isSd: id => textureLoader.isSoftwareTexture?.(id) ?? textureLoader.isSd(id) }
+            : textureLoader;
         this.modelCache = new Map();
     }
 
@@ -87,12 +93,13 @@ export class ObjModelLoader {
         }
 
         model = modelData.light(
-            this.textureLoader,
+            this.modelTextures,
             objType.ambient + 64,
             objType.contrast + 768,
             -50,
             -10,
             -50,
+            this.nativeWorldLighting?.() ? "world" : false,
         );
         this.modelCache.set(key, model);
         while(this.modelCache.size>256)this.modelCache.delete(this.modelCache.keys().next().value!);

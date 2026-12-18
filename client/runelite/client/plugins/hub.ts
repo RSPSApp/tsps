@@ -1,3 +1,4 @@
+import { hdpsCacheOffer, hdpsCacheReady } from "../../../game/plugins/hdps/src/HdpsCacheOffer";
 import { fetchHubRelease, type ListingDetails } from "./hubRelease";
 import { readHubState } from "../config/ConfigManager";
 import { defaultConfigStorage } from "../config/ConfigStorage";
@@ -18,6 +19,10 @@ export let packageBase = "";
 function listing(item: ListingDetails, load: () => Promise<PluginClass>): PluginClass {
     return class Listing extends Plugin {
         static descriptor = {
+            ...(item.id === "hdps" ? {
+                assetPackId: "hdps", assetPack: hdpsCacheOffer(), requiresAssets: true,
+                assetsReady: hdpsCacheReady, conflicts: ["117 HD"],
+            } : {}),
             name: item.name,
             description: item.description,
             configKey: item.configKey,
@@ -26,7 +31,7 @@ function listing(item: ListingDetails, load: () => Promise<PluginClass>): Plugin
         };
         static installedByDefault = starterPlugins.has(item.id);
         static hasConfig = item.hasConfig;
-        static requiresRendererInit = item.id === "hd";
+        static requiresRendererInit = item.id === "hd" || item.id === "hdps";
         static load = load;
     };
 }

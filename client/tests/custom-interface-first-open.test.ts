@@ -122,8 +122,8 @@ const fetchInterfaceDefinition = (groupId: number) => {
     return new Promise((resolve) => { deliver = resolve; });
 };
 const handle = new Function("fetchInterfaceDefinition", "setCustomInterface", "markWidgetsLoaded", "markWidgetInteractionDirty",
-    "VARBIT_POPOUT_OPEN", "VARBIT_POPOUT_PANEL_DESKTOP_DISABLED", compile(`return ${handlerSource}`)).call(client,
-    fetchInterfaceDefinition, setCustomInterface, () => {}, markWidgetInteractionDirty, 13090, 13982);
+    "VARBIT_POPOUT_OPEN", "VARBIT_POPOUT_PANEL_DESKTOP_DISABLED", "diagMark", "diagFlush", compile(`return ${handlerSource}`)).call(client,
+    fetchInterfaceDefinition, setCustomInterface, () => {}, markWidgetInteractionDirty, 13090, 13982, () => {}, () => {});
 client.handleWidgetPayload = handle;
 // As OsrsClient wires them up.
 wm.onInterfaceClose = (groupId: number) => client.customInterfaces.onInterfaceClosed(groupId);

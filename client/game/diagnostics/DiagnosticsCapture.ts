@@ -44,10 +44,10 @@ export function collectEnvironment(): Record<string, unknown> {
         deviceMemoryGb: safe(() => nav.deviceMemory),
         jsHeapLimitMB: memory !== undefined ? Math.round((memory / 1_048_576) * 10) / 10 : undefined,
         dpr: safe(() => window.devicePixelRatio),
-        screen: safe(() => ({ w: screen.width, h: screen.height, orientation: screen.orientation?.type })),
+        screen: safe(() => ({ w: window.screen.width, h: window.screen.height, orientation: window.screen.orientation?.type })),
         window: safe(() => ({ w: window.innerWidth, h: window.innerHeight })),
         visualViewport: visual,
-        url: safe(() => `${location.pathname}${location.search}`),
+        url: safe(() => `${window.location.pathname}${window.location.search}`),
     };
 }
 

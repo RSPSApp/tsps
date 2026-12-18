@@ -1798,6 +1798,9 @@ function raidFixture(t, players, { def = { key: 'SCABARAS_PUZZLE', spawn: { x: 3
   const raid = new State.Raid(party, players[0]);
   for (const player of players) raid.add(player);
   t.after(() => {
+    // Every member's pending tasks go with the raid: a wipe's fade outlives the test that started it
+    // otherwise, and runs its revival inside whatever test is on the queue five ticks later.
+    for (const each of players) PluginManager.getCoreApi().TaskManager.cancelTasks(each);
     raid.dispose();
     party.disband();
   });

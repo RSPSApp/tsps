@@ -1,6 +1,13 @@
 # Client plugin hub
 
-New profiles start with no optional plugins. Saved choices still apply.
+The hub starts with ten installed plugins. Ground Markers, NPC Indicators and Clue Scroll
+start enabled. Menu Entry Swapper, GPU, Tile Indicators, Ground Items, Anti-Drag, Entity Hider
+and Idle Notifier start disabled.
+
+The client reads these defaults only when a plugin has no saved choice. Saved on/off
+choices keep plugins installed. Removing a default plugin stores `removed` so it stays
+removed on refresh. No startup migration or reset is needed.
+
 Open **Configuration → Plugin hub** and select **Install** on a plugin card.
 Turn it on in Configuration. **All plugins** shows bundled and installed plugins.
 **Installed** shows only plugins added from the hub. **Remove** stops the plugin

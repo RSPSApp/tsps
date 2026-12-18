@@ -1262,6 +1262,7 @@ export class WebGPUActors {
         const npcEcs = client.npcEcs;
         npcEcs.forEachActive((ecsId) => {
             if ((npcEcs.getWorldViewId(ecsId) | 0) !== entityIndex) return;
+            if (client.clientPlugins?.hideActor?.("npc", ecsId)) return;
             this.packNpc(state, map, ecsId | 0, NPC_MODEL_Y_OFFSET - deckHeight);
         });
     }

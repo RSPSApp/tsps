@@ -264,6 +264,8 @@ export type ScriptCallbackEvent = { eventName: string; vm: Cs2Vm };
 export type WidgetDragEvent = { source: any; target: any };
 
 export interface ClientPlugin {
+    itemDragDelay?(keys: readonly number[]): number;
+    hideActor?(kind: "player" | "npc", index: number): boolean;
     /** Cache and renderer initialization completed successfully. */
     clientReady?(signal: AbortSignal): void;
     scenerySettings?(): ScenerySettings | undefined;
@@ -471,6 +473,17 @@ export class ClientPluginManager {
         let plugins = this.implementers.get(hook);
         if (!plugins) this.implementers.set(hook, (plugins = this.plugins.filter((plugin) => plugin[hook] !== undefined)));
         return plugins;
+    }
+
+    itemDragDelay(keys: readonly number[]): number {
+        let delay = 0;
+        for (const plugin of this.implementing("itemDragDelay")) delay = Math.max(delay, plugin.itemDragDelay!(keys));
+        return delay;
+    }
+
+    hideActor(kind: "player" | "npc", index: number): boolean {
+        for (const plugin of this.implementing("hideActor")) if (plugin.hideActor!(kind, index)) return true;
+        return false;
     }
 
     beforeLoginHandshake(sendHandshake: () => void): boolean {

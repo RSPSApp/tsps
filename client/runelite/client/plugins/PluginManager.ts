@@ -77,7 +77,8 @@ export class PluginManager {
 
     // An explicit off preference keeps an installed plugin in the list across sessions.
     isInstalled(pluginClass: PluginClass): boolean {
-        return this.configManager.getConfiguration(ENABLED_GROUP, this.keyOf(pluginClass)) !== undefined;
+        const saved = this.configManager.getConfiguration(ENABLED_GROUP, this.keyOf(pluginClass));
+        return saved === undefined ? pluginClass.installedByDefault === true : saved !== "removed";
     }
 
     private download(pluginClass: PluginClass): Promise<PluginClass> {
@@ -128,7 +129,10 @@ export class PluginManager {
     async remove(pluginClass: PluginClass): Promise<void> {
         if (!pluginClass.load || !this.isInstalled(pluginClass)) return;
         await this.setPluginEnabled(pluginClass, false);
-        this.configManager.unsetConfiguration(ENABLED_GROUP, this.keyOf(pluginClass));
+        // Clearing a starter's key would install it again on refresh.
+        const key = this.keyOf(pluginClass);
+        if (pluginClass.installedByDefault) this.configManager.setConfiguration(ENABLED_GROUP, key, "removed");
+        else this.configManager.unsetConfiguration(ENABLED_GROUP, key);
         this.notify();
     }
 

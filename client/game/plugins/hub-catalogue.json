@@ -1578,6 +1578,49 @@
         "Camera"
       ],
       "icon": false
+    },
+    {
+      "id": "anti-drag",
+      "name": "Anti-Drag",
+      "author": "TSPS",
+      "version": "1.0.0",
+      "description": "Require a longer hold before dragging an item.",
+      "directory": "antidrag",
+      "configKey": "antidragplugin",
+      "entry": "AntiDragPlugin",
+      "keywords": [
+        "antidrag",
+        "inventory",
+        "delay"
+      ],
+      "tags": [
+        "Controls",
+        "Quality of Life (QoL)"
+      ],
+      "hasConfig": true,
+      "icon": false
+    },
+    {
+      "id": "entity-hider",
+      "name": "Entity Hider",
+      "author": "TSPS",
+      "version": "1.0.0",
+      "description": "Hide other players, your own character or NPCs in the scene.",
+      "directory": "entityhider",
+      "configKey": "entityhiderplugin",
+      "entry": "EntityHiderPlugin",
+      "keywords": [
+        "entity",
+        "hide",
+        "players",
+        "npcs"
+      ],
+      "tags": [
+        "Graphics",
+        "Quality of Life (QoL)"
+      ],
+      "hasConfig": true,
+      "icon": false
     }
   ]
 }

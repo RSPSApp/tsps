@@ -17,13 +17,24 @@ async function main(): Promise<void> {
     const bus = new EventBus();
     const config = new ConfigManager(bus);
     const manager = new PluginManager(bus, config);
-    const fresh = new PluginManager(new EventBus(), new ConfigManager());
+    const defaults = new ConfigManager();
+    const fresh = new PluginManager(new EventBus(), defaults);
+    const on = ["Ground Markers", "NPC Indicators", "Clue Scroll"];
+    const off = ["Menu Entry Swapper", "GPU", "Tile Indicators", "Ground Items", "Anti-Drag", "Entity Hider", "Idle Notifier"];
+    assert.deepEqual(HUB_PLUGINS.filter(entry => fresh.isInstalled(entry)).map(entry => entry.descriptor.name).sort(),
+        [...on, ...off].sort());
+    assert.deepEqual(HUB_PLUGINS.filter(entry => entry.descriptor.enabledByDefault).map(entry => entry.descriptor.name).sort(), on.sort());
+    assert.deepEqual(defaults.getConfigurationKeys("runelite."), [], "no first-run writes");
+    // No engine in this test. Keep saved switches off while rendering the full list.
+    for (const entry of HUB_PLUGINS) {
+        if (entry.descriptor.enabledByDefault) defaults.setConfiguration("runelite", fresh.keyOf(entry), false);
+    }
     fresh.loadCorePlugins(HUB_PLUGINS);
     assert.ok(HUB_PLUGINS.length >= 72);
     assert.equal(new Set(HUB_PLUGINS.map(entry => fresh.keyOf(entry))).size, HUB_PLUGINS.length);
     for (const entry of HUB_PLUGINS) {
         assert.equal(typeof entry.load, "function", entry.descriptor.name);
-        assert.equal(fresh.isInstalled(entry), false, entry.descriptor.name);
+        assert.equal(fresh.isInstalled(entry), entry.installedByDefault, entry.descriptor.name);
         assert.equal(fresh.getState(entry), "disabled", entry.descriptor.name);
     }
     const catalogue = renderToStaticMarkup(createElement(PluginListPanel, {
@@ -32,7 +43,17 @@ async function main(): Promise<void> {
     assert.equal((catalogue.match(/<article/g) ?? []).length, HUB_PLUGINS.length);
     assert.match(catalogue, /raw\.githubusercontent\.com\/RSPSApp\/tsps-client-plugins\/[a-f0-9]{40}\/plugins\/hd\/icon.png/);
     assert.match(catalogue, /\/missingicon.png/);
-    assert.doesNotMatch(catalogue, /role="switch"/);
+    assert.match(catalogue, /Remove Ground Markers/);
+    assert.match(catalogue, /Enable Anti-Drag/);
+    const starter = HUB_PLUGINS.find(entry => entry.descriptor.name === "Ground Markers")!;
+    await fresh.remove(starter);
+    const restart = new PluginManager(new EventBus(), defaults);
+    restart.loadCorePlugins([starter]);
+    assert.equal(restart.isInstalled(starter), false);
+    assert.equal(restart.isEnabled(starter), false);
+    await restart.install(starter);
+    assert.equal(restart.isInstalled(starter), true);
+    assert.equal(restart.isEnabled(starter), false);
     assert.match(catalogue, /aria-label="Plugin tag"/);
     assert.match(catalogue, />All tags<\/option>/);
     assert.equal(new Set(HUB_PLUGINS.flatMap(entry => entry.descriptor.tags ?? [])).size, 13);

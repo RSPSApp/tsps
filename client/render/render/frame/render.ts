@@ -977,6 +977,7 @@ export function render(host: WebGLOsrsRendererHost, time: number, deltaTime: num
             try {
                 const ne = host.osrsClient.npcEcs;
                 ne.forEachActive((ecsId: number) => {
+                    if (host.osrsClient.clientPlugins?.hideActor?.("npc", ecsId)) return;
                     const chatState = ne.getOverheadText(ecsId);
                     if (!chatState) return;
                     if (overheadTexts.length >= overheadTextMaxEntries) return;
@@ -1097,6 +1098,7 @@ export function render(host: WebGLOsrsRendererHost, time: number, deltaTime: num
             try {
                 const ne = host.osrsClient.npcEcs;
                 ne.forEachActive((ecsId: number) => {
+                    if (host.osrsClient.clientPlugins?.hideActor?.("npc", ecsId)) return;
                     if (overheadPrayers.length >= overheadPrayerMaxEntries) return;
                     const type = host.getEffectiveNpcType(ne.getNpcTypeId(ecsId) | 0);
                     // Icons the server set (the Hunllef's protection) win over the type's own.
@@ -1144,7 +1146,7 @@ export function render(host: WebGLOsrsRendererHost, time: number, deltaTime: num
                             break;
                         }
                         // Every player's splats draw, not only the one whose model the tile shows.
-                        if (pe.getIsHidden(i)) continue;
+                        if (pe.getIsHidden(i) || host.osrsClient.clientPlugins?.hideActor?.("player", i)) continue;
 
                         // Get server ID for this player
                         const serverId = pe.getServerIdForIndex?.(i);
@@ -1245,6 +1247,7 @@ export function render(host: WebGLOsrsRendererHost, time: number, deltaTime: num
                 try {
                     const npcEcs = host.osrsClient.npcEcs;
                     const emitNpcOverlays = (ecsId: number, worldViewId: number): void => {
+                        if (host.osrsClient.clientPlugins?.hideActor?.("npc", ecsId)) return;
                         const localX = npcEcs.getX(ecsId) | 0;
                         const localY = npcEcs.getY(ecsId) | 0;
                         const serverId = npcEcs.getServerId(ecsId) | 0;

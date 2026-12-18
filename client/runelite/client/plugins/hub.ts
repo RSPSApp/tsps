@@ -77,7 +77,17 @@ const loaders: Record<string, () => Promise<PluginClass>> = {
     "wiki": () => import(/* webpackChunkName: "plugin-wiki" */ "../../../game/plugins/wiki/WikiPlugin").then(m => m.WikiPlugin),
     "optimal-quest-guide": () => import(/* webpackChunkName: "plugin-optimal-quest-guide" */ "../../../game/plugins/optimalquestguide/GuidePlugin").then(m => m.GuidePlugin),
     "isometric-camera": () => import(/* webpackChunkName: "plugin-isometric-camera" */ "../../../game/plugins/isometric/IsometricCameraPlugin").then(m => m.IsometricCameraPlugin),
+    "anti-drag": () => import(/* webpackChunkName: "plugin-anti-drag" */ "../../../game/plugins/antidrag/AntiDragPlugin").then(m => m.AntiDragPlugin),
+    "entity-hider": () => import(/* webpackChunkName: "plugin-entity-hider" */ "../../../game/plugins/entityhider/EntityHiderPlugin").then(m => m.EntityHiderPlugin),
 };
+
+// Presence means installed. The value is the initial switch, matching TSPS main.
+const starterPlugins = new Map([
+    ["ground-marker", true], ["npc-indicators", true], ["clue-scroll", true],
+    ["menu-swapper", false], ["gpu", false], ["tile-markers", false],
+    ["ground-items", false], ["idle-notifier", false],
+    ["anti-drag", false], ["entity-hider", false],
+]);
 
 export const HUB_PLUGINS: readonly PluginClass[] = catalogue.plugins.map(item => {
     class Listing extends Plugin {
@@ -86,8 +96,9 @@ export const HUB_PLUGINS: readonly PluginClass[] = catalogue.plugins.map(item =>
             description: item.description,
             configKey: item.configKey,
             tags: item.tags,
-            enabledByDefault: false,
+            enabledByDefault: starterPlugins.get(item.id) ?? false,
         };
+        static installedByDefault = starterPlugins.has(item.id);
         static hasConfig = item.hasConfig;
         static requiresRendererInit = item.id === "hd";
         static load = loaders[item.id];
@@ -101,7 +112,9 @@ export async function prepareHubPlugins(): Promise<void> {
     const storage = defaultConfigStorage();
     await Promise.all(HUB_PLUGINS.map(async listing => {
         try {
-            if (storage.getItem(CONFIG_PREFIX + "runelite." + listing.descriptor.configKey) !== "true") return;
+            const key = listing.descriptor.configKey!;
+            const saved = storage.getItem(CONFIG_PREFIX + "runelite." + key);
+            if (saved === null ? !listing.descriptor.enabledByDefault : saved !== "true") return;
             listing.implementation = await listing.load!();
             listing.config = listing.implementation.config;
         } catch {

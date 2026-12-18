@@ -11,12 +11,12 @@ const OP = Object.freeze({
   WIDGET_SET_TEXT: 105, WIDGET_SET_HIDDEN: 106, WIDGET_SET_ITEM: 107, WIDGET_SET_NPC_HEAD: 108, WIDGET_SET_FLAGS_RANGE: 109,
   WIDGET_RUN_SCRIPT: 110, WIDGET_SET_FLAGS: 111, WIDGET_SET_FLAGS_RANGE_V2: 112, WIDGET_SET_ANGLE: 113, WIDGET_SET_ANIMATION: 114,
   WIDGET_SET_PLAYER_HEAD: 115, WIDGET_SET_ROTATE_SPEED: 116, WIDGET_SET_MODEL: 117, WIDGET_SET_POSITION: 118, WIDGET_SET_COLOUR: 119,
-  HIDE_NPC_OPS: 148, HIDE_OBJ_OPS: 149, WIDGET_SET_ACTIONS: 171,
+  HIDE_NPC_OPS: 148, HIDE_OBJ_OPS: 149, RUN_CLIENT_SCRIPT: 170, WIDGET_SET_ACTIONS: 171,
   SHOP_OPEN: 150, SHOP_CLOSE: 152, TRADE_OPEN: 155, TRADE_UPDATE: 156, TRADE_CLOSE: 157,
 });
 
 // Packets with a length prefix: 1 byte (-1) or 2 bytes (-2); every other widget packet has a fixed length.
-const VARIABLE = new Map([[OP.INVENTORY_SLOT, 1], [OP.WIDGET_OPEN_SUB, 2], [OP.WIDGET_SET_TEXT, 2], [OP.WIDGET_RUN_SCRIPT, 2], [OP.WIDGET_SET_ACTIONS, 2], [OP.SHOP_OPEN, 2], [OP.TRADE_OPEN, 2], [OP.TRADE_UPDATE, 2], [OP.TRADE_CLOSE, 1]]);
+const VARIABLE = new Map([[OP.INVENTORY_SLOT, 1], [OP.WIDGET_OPEN_SUB, 2], [OP.WIDGET_SET_TEXT, 2], [OP.WIDGET_RUN_SCRIPT, 2], [OP.RUN_CLIENT_SCRIPT, 2], [OP.WIDGET_SET_ACTIONS, 2], [OP.SHOP_OPEN, 2], [OP.TRADE_OPEN, 2], [OP.TRADE_UPDATE, 2], [OP.TRADE_CLOSE, 1]]);
 
 const MAX_SCRIPTS = 50;
 
@@ -147,6 +147,8 @@ function apply(state, frame, tick = 0) {
     case OP.WIDGET_SET_POSITION: widgets.position.set(p.readInt32BE(0), { x: p.readInt16BE(4), y: p.readInt16BE(6) }); break;
     case OP.WIDGET_SET_COLOUR: widgets.colour.set(p.readInt32BE(0), p.readUInt16BE(4)); break;
     case OP.WIDGET_RUN_SCRIPT: { const read = readArgs(p, 4); widgets.scripts.push({ tick, scriptId: p.readInt32BE(0), args: read.args, when: "now" }); break; }
+    // PacketSender.sendClientScript: the same arguments after a u16 script id (an options dialogue is script 58 sent this way).
+    case OP.RUN_CLIENT_SCRIPT: { const read = readArgs(p, 2); widgets.scripts.push({ tick, scriptId: p.readUInt16BE(0), args: read.args, when: "now" }); break; }
     case OP.SHOP_OPEN: {
       const id = cString(p, 0), name = cString(p, id.next);
       let cursor = name.next;

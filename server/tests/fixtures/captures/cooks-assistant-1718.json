@@ -6,7 +6,7 @@
   "worldActivity": "Leagues V",
   "ticks": [
    7068,
-   7097
+   7098
   ],
   "firstChatboxTick": 7072,
   "varpsBefore": {
@@ -2071,6 +2071,14 @@
    "op": "xp",
    "stat": 7,
    "delta": 1500
+  },
+  {
+   "t": 26,
+   "op": "closesub",
+   "target": [
+    164,
+    16
+   ]
   }
  ]
 }

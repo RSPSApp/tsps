@@ -5,8 +5,8 @@
 // (`ops`), and for clicks on the world the player's tile each tick, sounds and changes to the clicked
 // locs. The server side is recorded here, at the packet encoders, so whatever path a plugin takes to
 // the client is seen the same way. Both go through one normaliser into events (a chat line, a menu, an
-// item box, a quest scroll, a message, a jingle, a varp change, an inventory or XP delta, a sound, a
-// loc change, a step onto a tile) and are diffed in order.
+// item box, a quest scroll, an interface opened or closed outside the chatbox, a message, a jingle, a varp
+// change, an inventory or XP delta, a sound, a loc change, a step onto a tile) and are diffed in order.
 const assert = require("node:assert/strict");
 const Protocol = require("../dist/net/protocol/ClientProtocol");
 
@@ -25,6 +25,8 @@ const ENCODERS = {
   encodeWidgetSetAnimation: (uid, anim) => ({ op: "anim", widget: uidOf(uid), anim }),
   encodeWidgetSetItem: (uid, obj) => ({ op: "item", widget: uidOf(uid), obj }),
   encodeRunClientScript: (id, args = []) => ({ op: "script", id, args: [...args] }),
+  // PacketSender.sendInterfaceScript's path (WIDGET_RUN_SCRIPT): the same script, so either path is compared.
+  encodeWidgetRunScript: (id, args = []) => ({ op: "script", id, args: [...args] }),
   encodeChatMessage: (kind, text, from, prefix, playerId, chatType) =>
     kind === "game" ? { op: "message", type: chatType ?? 0, text: String(text ?? "") } : null,
   encodePlayJingle: (id) => ({ op: "jingle", id }),
@@ -153,6 +155,11 @@ function normalise(ops, {
   const varp = new Map(Object.entries(varpsBefore).map(([k, v]) => [Number(k), v]));
   let box = null, scroll = null;
   const close = () => { box = null; };
+  // Interfaces opened outside the chatbox (the quest scroll, any other modal), by the target they were opened into.
+  // Their opening and closing are compared by group and tick: the target's id differs between revisions (live 227
+  // opens the scroll into 164:16, this server into 161:16), and a close names only the target.
+  const modals = new Map();
+  const modal = (t, group, open) => events.push({ t, kind: "modal", group, open });
   const varbit = new Map(Object.entries(varbitsBefore).map(([k, v]) => [Number(k), v]));
   const varbitEvent = (t, id, value, before) => deltaVarbits.includes(id)
     ? { t, kind: "varbit", id, delta: value - (before ?? 0) }
@@ -168,6 +175,19 @@ function normalise(ops, {
     if (op.op === "opensub" && CHATBOX[op.group]) {
       box = { t: op.t, kind: CHATBOX[op.group], group: op.group };
       events.push(box); // filled in by the ops that follow
+      continue;
+    }
+    if (op.op === "opensub" && op.into[0] !== 162) {
+      const key = op.into.join(":");
+      if (modals.has(key)) modal(op.t, modals.get(key), false); // opening into a target replaces what was there
+      modals.set(key, op.group);
+      modal(op.t, op.group, true);
+      continue;
+    }
+    if (op.op === "closesub" && modals.has(op.target.join(":"))) {
+      const key = op.target.join(":");
+      modal(op.t, modals.get(key), false);
+      modals.delete(key);
       continue;
     }
     const [group, child] = op.widget ?? op.target ?? [];
@@ -239,7 +259,7 @@ function normalise(ops, {
   }
   closeScroll();
   // Within a tick the order packets go out in is not compared: sort each tick's events by kind and content.
-  const rank = (e) => ["tile", "loc_del", "loc_add", "loc_anim", "varp", "varbit", "inv", "xp", "sound", "jingle", "scroll", "npc", "player", "options", "itembox", "messagebox", "message", "script"].indexOf(e.kind);
+  const rank = (e) => ["tile", "loc_del", "loc_add", "loc_anim", "varp", "varbit", "inv", "xp", "sound", "jingle", "modal", "scroll", "npc", "player", "options", "itembox", "messagebox", "message", "script"].indexOf(e.kind);
   return events
     .map((e, i) => ({ e, i }))
     .sort((a, b) => a.e.t - b.e.t || rank(a.e) - rank(b.e) || identity(a.e).localeCompare(identity(b.e)) || a.i - b.i)
@@ -260,6 +280,7 @@ const identity = (e) => {
     case "jingle": return `jingle:${e.id}`;
     case "script": return `script:${e.id}`;
     case "sound": return `sound:${e.id}`;
+    case "modal": return `modal:${e.group}:${e.open ? "open" : "close"}`;
     // A step onto another tile, or a change to another loc, is a different event: one that only moved in time is a tick.
     case "tile": case "loc_add": case "loc_del": case "loc_anim": return `${e.kind}:${e.x},${e.z},${e.level}`;
     default: return e.kind;

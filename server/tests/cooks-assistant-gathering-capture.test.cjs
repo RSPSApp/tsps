@@ -16,7 +16,9 @@ const { MapObjects } = require("../dist/game/entity/impl/object/MapObjects");
 const { ObjectManager } = require("../dist/game/entity/impl/object/ObjectManager");
 const capture = require("./fixtures/captures/cooks-assistant-1718-gathering.json");
 
-// See cooks-assistant-capture.test.cjs: a click this close to a tick's flush was read the tick after.
+// A click this close to a tick's flush was read the tick after. The cut-off moves with how long the server's tick took
+// (cooks-assistant-capture.test.cjs): here the second pot's click, 68 ms before the flush (t52), was answered at t53,
+// and the first hopper click, 157 ms before (t22), on its own tick.
 const LATE_MS = 100;
 // FLOUR (203) holds mill_flour (bits 0-4); MILLCHECK_MULTI (695) holds the bin's full/empty bit (5325) among others.
 // Live sends the varps, this server the varbits: every varbit on them is compared.

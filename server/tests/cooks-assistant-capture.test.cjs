@@ -1,6 +1,7 @@
 // From server/: node --test tests/cooks-assistant-capture.test.cjs (after yarn build).
 // Cook's Assistant against live OSRS. RSProx recording 1718 (revision 227, a Leagues V world), ticks
-// 7068-7097: the quest started and finished in one conversation with all three ingredients carried.
+// 7068-7098: the quest started and finished in one conversation with all three ingredients carried, and the
+// completion scroll closed.
 // fixtures/captures/cooks-assistant-1718.json holds the recorded clicks and what the server sent; this
 // plays the same clicks through the native packet path on the same ticks and diffs the two.
 const assert = require("node:assert/strict");
@@ -14,9 +15,12 @@ const MILK = 1927, FLOUR = 1933, EGG = 1944, COOK = 4626;
 const QUEST_VARP = 29, QP_VARP = 101;
 const LEAGUES_XP = 5; // Leagues V multiplied XP by 5 before relics; the scroll still says 300.
 const CHATBOX_TRANSPARENCY = 4608; // the recorder's chatbox was transparent: the quest links are 0ab0ff
-// A click that reached the proxy this close to a tick's flush was too late for that tick's input. 1718's clicks
-// settle it to between 8 ms (read the next tick: the menu answer at t4) and 288 ms (read that tick).
-const LATE_MS = 100;
+// A click that reached the proxy this close to a tick's flush was too late for that tick's input. The cut-off moves
+// with how long the server's tick took. This stretch puts it between 194 ms (the scroll's close at t25, answered at
+// t26) and 288 ms (read that tick); the menu answer at t4 (8 ms) was read the tick after too. Elsewhere in 1718, CLOSE_MODAL
+// clicks up to 228 ms before the flush were answered the tick after and from 233 ms the same tick; in rsprox 75, up to
+// 151 ms and from 143 ms.
+const LATE_MS = 230;
 const SkillManager = require("../dist/game/content/skill/SkillManager").SkillManager;
 const { Skill } = require("../dist/game/model/Skill");
 const { ChatTextLayout } = require("../dist/game/model/dialogues/ChatTextLayout");
@@ -107,6 +111,8 @@ test("the recording's own events are what the docs say live does", () => {
   assert.deepEqual(live.filter((e) => e.kind === "inv").map((e) => [e.t, e.obj, e.delta]), [[18, MILK, -1], [18, FLOUR, -1], [18, EGG, -1]]);
   assert.deepEqual(live.find((e) => e.kind === "scroll"), { t: 23, kind: "scroll", title: "You have completed Cook's Assistant!", item: 1891, lines: ["1 Quest Point", "300 Cooking XP"] });
   assert.deepEqual(live.filter((e) => e.kind === "xp"), [{ t: 23, kind: "xp", stat: 7, delta: 300 }]);
+  // The scroll stays open until the player closes it (CLOSE_MODAL at t25, read at t26).
+  assert.deepEqual(live.filter((e) => e.kind === "modal").map((e) => [e.t, e.group, e.open]), [[23, 153, true], [26, 153, false]]);
 });
 
 // Differences from live that are understood. Each one is a line here with why; anything else fails the test,
@@ -122,7 +128,9 @@ const KNOWN = [
   { type: "tick", event: /^script:600$/, live: 15, ours: 14 },
   // The completion scroll opens a tick after the quest completes: showCompletedScroll (QuestRuntime.js) waits so the
   // dialogue's interface removal cannot wipe it. Live closes the chatbox and opens the scroll in the same tick (#8279).
+  // Its close is compared too: a scroll wiped on the tick it opens fails the test.
   { type: "tick", event: /^scroll$/, live: 23, ours: 24 },
+  { type: "tick", event: /^modal:153:open$/, live: 23, ours: 24 },
 ];
 const known = (d) => KNOWN.find((k) => k.type === d.type && k.event.test(d.event) && k.live === d.live && k.ours === d.ours);
 

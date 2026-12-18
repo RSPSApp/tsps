@@ -9,7 +9,7 @@ no world host, account hash or client name, and the player's display name is wri
 ```json
 {
   "source": { "recording": 1718, "sha256": "...", "revision": 227, "worldActivity": "Leagues V",
-              "ticks": [7068, 7097], "firstChatboxTick": 7072,
+              "ticks": [7068, 7098], "firstChatboxTick": 7072,
               "varpsBefore": { "101": 47 }, "levelsBefore": { "7": 50 } },
   "actions": [ { "t": 2, "type": "resume", "widget": [231, 5], "sub": -1, "msBeforeFlush": 301 } ],
   "ops": [ { "t": 0, "op": "opensub", "group": 231, "into": [162, 565] } ]
@@ -54,7 +54,7 @@ of ticks counted from its first tick:
 
 | File | Recording | Ticks | What |
 | --- | --- | --- | --- |
-| `cooks-assistant-1718.json` | rsprox.net 1718 (rev 227, Leagues V) | 7068-7097 | Cook's Assistant started and finished in one conversation, all three ingredients carried |
+| `cooks-assistant-1718.json` | rsprox.net 1718 (rev 227, Leagues V) | 7068-7098 | Cook's Assistant started and finished in one conversation, all three ingredients carried, the scroll closed |
 | `cooks-assistant-1718-gathering.json` | rsprox.net 1718 (rev 227, Leagues V) | 1986-2005, 2132-2216 | Two wheat picks; the windmill's ladders, hopper and controls twice each, two pots of flour, the dairy cow |
 
 Made by a converter outside this repository (`capture_events.py events <recording.bin> <rsprox protocol src>

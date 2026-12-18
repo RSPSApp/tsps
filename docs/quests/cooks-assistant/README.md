@@ -82,8 +82,9 @@ last line, scroll item 1891, 1 quest point, 300 Cooking XP.
 
 `tests/cooks-assistant-capture.test.cjs` checks this automatically: it replays 1718's clicks on the
 recorded ticks and compares every chat box (chathead, animation, name, text, drawn lines), menu, item
-box, game message, script 600, jingle, quest varps and varbits, inventory and XP change, and the scroll
-with what live sent (46 events). Two tick differences are allow-listed: the scroll above, and a held
+box, game message, script 600, jingle, quest varps and varbits, inventory and XP change, the scroll, and
+the scroll's opening and closing with what live sent (48 events, besides script 600). Live keeps the
+scroll open until the player closes it (1718 tick 7098), so a scroll wiped on the tick it opens fails. Two tick differences are allow-listed: the scroll above, and a held
 space bar at tick 7085, after which live, reading only so many client packets a tick, continued a tick
 later than this server. The walk to the Cook is not compared.
 

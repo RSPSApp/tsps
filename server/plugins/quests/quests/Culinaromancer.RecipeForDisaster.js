@@ -32,34 +32,38 @@
  *   tile they went in from. The tally stays, and the next visit summons the next minion.
  * - The prayer tab: on arrival the side tab is closed and its stone button loses its ops (tick 140); every way back
  *   opens it again with OP1/OP2 (tick 326).
- * - Agrith-Na-Na pulls a player who is not beside him: on 4 of his 20 fire blasts the player is teleported next to him
- *   (spotanim abyssal_demon_teleport 409, area sound golem_teleport 1851) on the cast tick or the next, and that blast
- *   splashes (ticks 164, 176, 259, 271).
+ * - Agrith-Na-Na pulls a player who is not beside him with a telegrab of his own (ticks 160, 172, 254, 266): in place of
+ *   a fire blast he casts (3502) projectile telegrab_travel (143) with area sound telegrab_all (192), and no hit. When
+ *   it lands (4-5 ticks later: 164, 176, 259, 271) the player is teleported next to him (spotanim abyssal_demon_teleport
+ *   409, area sound golem_teleport 1851). 4 of his 20 casts were telegrabs.
  * - Karamel's every cast (ticks 797, 927): she says "Semolina-Go!", every stat but Hitpoints drops by 3, special
  *   attack and run energy go to 0 (run turns off as the player next moves) and "The freezing magic saps your
  *   abilities!"; the player stands still for two ticks. Dessourt says "Hssssssssssss" with his magic
  *   attack (dessourt_tot_attack, tick 1092). The Gelatinnoth Mother's colour cycle starts as she appears (spawn
  *   1809, first change 1839); GelatinnothMother.plugin.js says her lines.
  *
- * Agrith's attacks: he stands and casts fire blast (agrith_nana_ranged_attack 3502, projectile 130 from cycle 51, sound
- * 155) at a player who is not beside him and hits beside him (3501); a splash shows failedspell_impact (85) with 227.
+ * Agrith's attacks: every 4 ticks he stands and casts fire blast (agrith_nana_ranged_attack 3502, projectile 130 from
+ * cycle 51 to 46 + 10 a tile from his nearest edge, sound 155) at a player who is not beside him, and hits beside him
+ * (3501); a splash shows failedspell_impact (85) with 227.
  *
  * Karamel's attacks: she casts (zaros_vertical_casting 1979, ice_cast 171) every 3 ticks from where she stands; the player
- * shows ice_barrage_impact (369) and their tile icebeam_impact (359); every hit in the recording is 7.
+ * shows ice_barrage_impact (369) and their tile icebeam_impact (359); every hit in the recording is 7. Beside the player
+ * she uses her ranged attack instead (the Wiki: max 20, very inaccurate, Karil's crossbow animation 2075, as the
+ * generated npc-animations has it), which does not drain; the recording never stood next to her.
  *
  * Ours: the desserts at +15 are not thrown (the camera still moves); the death sequence's offsets count from the
  * death hook (after the death animation), not from the killing hit. A death in the dimension leaves the grave on
- * the tile the player went in from. Agrith's pull is rolled at 1 in 5 on the cast tick (the recording's rate); the
- * blast's projectile follows the player instead of flying to the tile they left. Agrith's flight time is fitted to
- * the recording's three distances (cycle 51 + 7 a tile + 4), and his fire blast impact (131) and max hit (16) are the
- * Wiki's: every cast in the recording splashed. Karamel's four legends_lightbeam (353) tile projectiles are not sent,
+ * the tile the player went in from. Agrith's telegrab is rolled at 1 in 5 of his casts (the recording's rate), and it
+ * lands the player on the free tile beside him nearest them (the recording's land on his west side, once a tile
+ * further out); the pull comes round(flight / 30) + 1 ticks after the cast, which matches all four. His fire blast
+ * impact (131) and max hit (16) are the Wiki's: every cast in the recording splashed. Karamel's ranged attack sends
+ * no projectile (none is recorded or named), and its accuracy is the engine's roll from her dump stats. Karamel's four legends_lightbeam (353) tile projectiles are not sent,
  * and her hit lands a tick after the cast (the recording's land 0-6 ticks after).
  *
  * The tally is kept in the old `recipe-for-disaster:culinaromancer-wave` attribute so older saves carry on: the
  * wave is the tally + 1 once Aris has given her warning (1856), nothing or -1 before.
  */
 const { createQuestScenes } = require("../QuestScenes");
-const { resolveGameframeRoot } = require("../../../src/main/typescript/elvarg/net/protocol/ClientProtocol");
 
 const PORTAL = 12354; // hundred_portal_multi
 const PORTAL_TILE = [3209, 3218, 0];
@@ -121,7 +125,7 @@ const AGRITH_ATTACK = {
   maxHit: 16, // the Wiki's max hit
   range: 10, // the usual magic reach; the recording's longest cast was from 7 tiles
 };
-/** Karamel's freezing cast (RFD-Finish ticks 797, 927-1005): she only ever casts, every 3 ticks; each hit is 7. */
+/** Karamel's freezing cast (RFD-Finish ticks 797, 927-1005): every 3 ticks from range; each hit is 7. */
 const KARAMEL_ATTACK = {
   anim: 1979, // zaros_vertical_casting
   castSound: 171, // ice_cast
@@ -130,9 +134,11 @@ const KARAMEL_ATTACK = {
   impactSound: { id: 168, delay: 10 }, // ice_barrage_impact
   damage: 7, // all 24 of the recording's hits
   range: 10,
+  ranged: { anim: 2075, maxHit: 20 }, // beside the player (Wiki; barrows_repeating_crossbow_fire)
 };
-/** Agrith's pull: 4 of 20 casts in RFD-Finish. */
+/** Agrith's telegrab: 4 of his 20 casts in RFD-Finish (ticks 160, 172, 254, 266). */
 const PULL_CHANCE = 1 / 5;
+const TELEGRAB = { id: 143, sound: 192 }; // telegrab_travel, telegrab_all
 const PULL_GRAPHIC = 409; // abyssal_demon_teleport
 const PULL_SOUND = 1851; // golem_teleport
 
@@ -263,7 +269,7 @@ module.exports = function createCulinaromancer(api, { canBegin, allFreed, isComp
   }
 
   function stonePrayerUid(player) {
-    const root = resolveGameframeRoot(player);
+    const root = api.core.resolveGameframeRoot(player);
     return (root << 16) | (STONE_PRAYER_CHILD[root] ?? STONE_PRAYER_CHILD[161]);
   }
 
@@ -516,32 +522,30 @@ module.exports = function createCulinaromancer(api, { canBegin, allFreed, isComp
     return tiles.find((tile) => !api.core.RegionManager?.blocked?.(tile, null)) ?? null;
   }
 
-  /**
-   * Agrith-Na-Na's pull (ticks 164, 176, 259, 271): some fire blasts at a player who is not beside him teleport the
-   * player next to him instead, and that blast splashes.
-   */
-  function agrithPull(event) {
-    const { attacker, target, combatType } = event;
-    if (!attacker?.isNpc?.() || attacker.getId() !== AGRITH || !target?.isPlayer?.() || minionOf(target) !== attacker) return;
-    if (combatType !== api.core.CombatType.MAGIC || beside(attacker, target) || Math.random() >= PULL_CHANCE) return;
-    const tile = pullTile(attacker, target);
+  /** The telegrab lands (ticks 164, 176, 259, 271): the player is teleported beside Agrith, if both are still there. */
+  function telegrabLands(npc, player) {
+    if (minionOf(player) !== npc || npc.isRegistered?.() === false || npc.getHitpoints?.() <= 0) return;
+    if (player.getHitpoints?.() <= 0 || beside(npc, player)) return;
+    const tile = pullTile(npc, player);
     if (!tile) return;
-    target.getMovementQueue?.().reset?.();
-    target.moveTo(tile);
-    target.performGraphic(new Graphic(PULL_GRAPHIC));
-    const at = attacker.getLocation();
-    api.core.Sounds.playAreaSound({ soundId: PULL_SOUND, source: attacker, x: at.getX(), y: at.getY(), level: at.getZ(), radius: 10 });
-    event.accurate = false;
-    event.damage?.setDamage?.(0);
+    player.getMovementQueue?.().reset?.();
+    player.moveTo(tile);
+    player.performGraphic(new Graphic(PULL_GRAPHIC));
+    const at = npc.getLocation();
+    api.core.Sounds.playAreaSound({ soundId: PULL_SOUND, source: npc, x: at.getX(), y: at.getY(), level: at.getZ(), radius: 10 });
   }
 
-  /** Agrith-Na-Na fights as the recording shows: fire blast from where he stands, melee beside the player. */
+  /**
+   * Agrith-Na-Na fights as the recording shows: fire blast from where he stands, melee beside the player, and on 1 in 5
+   * casts a telegrab that queues no hit and pulls the player beside him when it lands.
+   */
   function agrithMethod() {
     const { Animation, CombatFactory, CombatMethod, CombatType, PendingHit, Projectile } = api.core;
     return class AgrithNaNaCombat extends CombatMethod {
       constructor() {
         super();
         this.style = CombatType.MAGIC;
+        this.telegrab = false;
         this.landing = 0;
       }
 
@@ -551,25 +555,31 @@ module.exports = function createCulinaromancer(api, { canBegin, allFreed, isComp
 
       start(npc, target) {
         this.style = beside(npc, target) ? CombatType.MELEE : CombatType.MAGIC;
+        this.telegrab = false;
         if (this.style === CombatType.MELEE) {
           npc.performAnimation(new Animation(AGRITH_ATTACK.melee));
           return;
         }
+        this.telegrab = target.isPlayer?.() === true && minionOf(target) === npc && Math.random() < PULL_CHANCE;
         npc.performAnimation(new Animation(AGRITH_ATTACK.magic));
         const p = AGRITH_ATTACK.projectile;
-        this.landing = p.start + 7 * Math.max(1, distanceTo(npc, target)) + 4;
-        Projectile.createProjectile(npc, target, p.id, p.start, this.landing, p.startHeight, p.endHeight)
+        // RFD-Finish: every blast and telegrab ends at 46 + 10 a tile from his nearest edge (76 at 3 ... 136 at 9).
+        this.landing = 46 + 10 * Math.max(1, distanceTo(npc, target));
+        Projectile.createProjectile(npc, target, this.telegrab ? TELEGRAB.id : p.id, p.start, this.landing, p.startHeight, p.endHeight)
           .withAngle(p.angle).sendProjectile();
         const at = npc.getLocation();
-        api.core.Sounds.playAreaSound({ soundId: AGRITH_ATTACK.castSound, source: npc, x: at.getX(), y: at.getY(), level: at.getZ(), radius: 10 });
+        api.core.Sounds.playAreaSound({ soundId: this.telegrab ? TELEGRAB.sound : AGRITH_ATTACK.castSound, source: npc,
+          x: at.getX(), y: at.getY(), level: at.getZ(), radius: 10 });
+        // 96 → 4 ticks, 86 → 4, 116 → 5: the recording's four pulls.
+        if (this.telegrab) later(target, Math.round(this.landing / 30) + 1, () => telegrabLands(npc, target));
       }
 
       hits(npc, target) {
+        if (this.telegrab) return []; // the telegrab queues no hit (ticks 160, 172, 254, 266)
         const melee = this.style === CombatType.MELEE;
         const hit = new PendingHit(npc, target, this, melee ? 1 : Math.max(1, Math.ceil(this.landing / 30)));
         CombatFactory.applyStyleDamage(hit, AGRITH_ATTACK.maxHit);
         if (!melee && target.isPlayer?.()) {
-          // After the damage hook: a pulled blast has been made a splash there.
           const splashed = hit.isAccurate?.() === false;
           const look = splashed ? AGRITH_ATTACK.splash : AGRITH_ATTACK.impact;
           target.performGraphic(Graphic.delayed(look.graphic, this.landing, look.height));
@@ -584,11 +594,22 @@ module.exports = function createCulinaromancer(api, { canBegin, allFreed, isComp
   function karamelMethod() {
     const { Animation, CombatFactory, CombatMethod, CombatType, PendingHit } = api.core;
     return class KaramelCombat extends CombatMethod {
-      type() { return CombatType.MAGIC; }
+      constructor() {
+        super();
+        this.style = CombatType.MAGIC;
+      }
+
+      type() { return this.style; }
 
       attackDistance() { return KARAMEL_ATTACK.range; }
 
       start(npc, target) {
+        // The Wiki: beside the player she uses her ranged attack, which does not drain.
+        this.style = beside(npc, target) ? CombatType.RANGED : CombatType.MAGIC;
+        if (this.style === CombatType.RANGED) {
+          npc.performAnimation(new Animation(KARAMEL_ATTACK.ranged.anim));
+          return;
+        }
         npc.performAnimation(new Animation(KARAMEL_ATTACK.anim));
         const at = npc.getLocation();
         api.core.Sounds.playAreaSound({ soundId: KARAMEL_ATTACK.castSound, source: npc, x: at.getX(), y: at.getY(), level: at.getZ(), radius: 10 });
@@ -602,7 +623,8 @@ module.exports = function createCulinaromancer(api, { canBegin, allFreed, isComp
 
       hits(npc, target) {
         const hit = new PendingHit(npc, target, this, 1);
-        CombatFactory.applyStyleDamage(hit, KARAMEL_ATTACK.damage, { minHit: KARAMEL_ATTACK.damage });
+        if (this.style === CombatType.RANGED) CombatFactory.applyStyleDamage(hit, KARAMEL_ATTACK.ranged.maxHit);
+        else CombatFactory.applyStyleDamage(hit, KARAMEL_ATTACK.damage, { minHit: KARAMEL_ATTACK.damage });
         return [hit];
       }
     };
@@ -623,7 +645,6 @@ module.exports = function createCulinaromancer(api, { canBegin, allFreed, isComp
   api.onObjectInteraction("Portal", { Use: useExitPortal }); // 12356, ObjectIdentifiers.PORTAL_38
   api.onNpcDeath(handleNpcDeath);
   api.onCombatHitPrepare(minionSwing);
-  api.onCombatHitDamage(agrithPull);
   api.onCustomEvent("gravestones:grave-location", graveAtExit);
 
   return {

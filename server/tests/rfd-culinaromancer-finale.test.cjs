@@ -207,7 +207,7 @@ test("a save from the old private room comes back beside the portal, and a defea
   assert.equal(s.sdk.read.getVarbit(1850), 5);
 });
 
-test("inside the dimension: no Prayer, and Karamel's casts sap every stat", async (t) => {
+test("inside the dimension: no Prayer, Karamel's casts sap every stat, and beside her she shoots", async (t) => {
   const s = await ready(t, { [WAVE]: 3 });
   assert.equal(PluginManager.emitPrayerDisabled(s.player, null), null, "outside, no one refuses Prayer");
   await clickPortal(s);
@@ -245,51 +245,27 @@ test("inside the dimension: no Prayer, and Karamel's casts sap every stat", asyn
   for (let i = 0; i < 8 && !shown.includes(1979); i++) await s.ticks(1);
   assert.ok(shown.includes(1979), "zaros_vertical_casting (RFD-Finish tick 797)");
   assert.equal(Math.floor(s.player.getRunEnergy()), 0, "her real cast drains run energy too");
-});
 
-test("Agrith-Na-Na pulls a player who is not beside him, and that blast splashes", async (t) => {
-  const s = await ready(t, { [WAVE]: 1 });
-  await clickPortal(s);
-  for (let i = 0; i < 3; i++) await continueLine(s).catch(() => {});
-  await s.ticks(5);
-  if (s.sdk.read.getDialog()) await continueLine(s);
+  // Beside her she uses her ranged attack instead (the Wiki: Karil's crossbow animation, max 20), with no drain.
+  await s.ticks(3);
+  const at = karamel.getLocation();
+  s.player.setAutoRetaliate(false);
+  s.player.moveTo(new s.core.Location(at.getX(), at.getY() - 1, at.getZ()));
   await s.ticks(2);
-  const agrith = owned(s).find((npc) => npc.getId() === 4880);
-  assert.ok(agrith, "Agrith-Na-Na is summoned");
-  const { CombatType, HitDamage, HitMask } = s.core;
-  const random = Math.random;
-  t.after(() => { Math.random = random; });
-  const hit = (roll) => {
-    Math.random = () => roll;
-    const damage = new HitDamage(12, HitMask?.RED ?? 1);
-    const event = { attacker: agrith, target: s.player, combatType: CombatType.MAGIC, hit: null, damage, accurate: true };
-    PluginManager.emitCombatHitDamage(event);
-    Math.random = random;
-    return event;
-  };
-  const near = (a, b) => {
-    const at = a.getLocation(), size = a.size(), p = b.getLocation();
-    const dx = p.getX() < at.getX() ? at.getX() - p.getX() : Math.max(0, p.getX() - (at.getX() + size - 1));
-    const dy = p.getY() < at.getY() ? at.getY() - p.getY() : Math.max(0, p.getY() - (at.getY() + size - 1));
-    return Math.max(dx, dy) === 1;
-  };
-  // Across the room, five tiles south of his south edge (his own casts may have pulled the player already).
-  const at0 = agrith.getLocation();
-  s.player.moveTo(new s.core.Location(at0.getX() + 1, at0.getY() - 5, at0.getZ()));
-  assert.equal(near(agrith, s.player), false, "the player starts across the room");
-  const kept = hit(0.9);
-  assert.equal(kept.accurate, true, "most blasts land as rolled (16 of 20)");
-  assert.equal(near(agrith, s.player), false);
-  const pulled = hit(0.1);
-  assert.equal(near(agrith, s.player), true, "the player is teleported beside him (ticks 164, 176, 259, 271)");
-  assert.equal(pulled.accurate, false, "and the blast splashes");
-  assert.equal(pulled.damage.getDamage(), 0);
-  const beside = tileOf(s.player);
-  hit(0.1);
-  assert.deepEqual(tileOf(s.player), beside, "no pull when he already stands beside the player");
+  s.player.setRunEnergy(60);
+  const sapped = () => s.sdk.read.getChat().filter((line) => /freezing magic saps/.test(line.text ?? line)).length;
+  const sappedBefore = sapped();
+  shown.length = 0;
+  if (!karamel.getCombat().getTarget?.()) karamel.getCombat().attack(s.player);
+  for (let i = 0; i < 8 && !shown.includes(2075); i++) await s.ticks(1);
+  assert.ok(shown.includes(2075), "barrows_repeating_crossbow_fire beside the player");
+  assert.ok(!shown.includes(1979), "no freezing cast beside the player");
+  assert.equal(Math.floor(s.player.getRunEnergy()), 60, "her ranged attack does not drain");
+  assert.equal(sapped(), sappedBefore, "and sends no freezing message");
 });
 
-test("Agrith-Na-Na casts fire blast at a player across the room, and his cast can pull them in", async (t) => {
+/** Into the scene with Agrith-Na-Na summoned, the player five tiles south of his south edge (tick 152). */
+async function facingAgrith(t) {
   const s = await ready(t, { [WAVE]: 1 });
   await clickPortal(s);
   for (let i = 0; i < 3; i++) await continueLine(s).catch(() => {});
@@ -298,24 +274,62 @@ test("Agrith-Na-Na casts fire blast at a player across the room, and his cast ca
   await s.ticks(1);
   const agrith = owned(s).find((npc) => npc.getId() === 4880);
   assert.ok(agrith, "Agrith-Na-Na is summoned and comes for the player");
-  // Five tiles south of his south edge, as the recording's player stood (tick 152, 1906,5366 from 1899,5361).
-  const at0 = agrith.getLocation();
-  s.player.moveTo(new s.core.Location(at0.getX() + 1, at0.getY() - 5, at0.getZ()));
-  await s.ticks(2);
-  agrith.getCombat().attack(s.player);
   const shown = [];
   const perform = agrith.performAnimation.bind(agrith);
   agrith.performAnimation = (animation) => { shown.push(animation.getId()); return perform(animation); };
-  const start = tileOf(s.player);
+  const sent = [];
+  const { Projectile } = s.core;
+  const create = Projectile.createProjectile;
+  Projectile.createProjectile = function (source, victim, id, ...rest) {
+    if (source === agrith) sent.push({ id, end: rest[1] });
+    return create.call(this, source, victim, id, ...rest);
+  };
   const random = Math.random;
-  t.after(() => { Math.random = random; });
-  Math.random = () => 0.05; // every roll low: the pull's 1 in 5 always comes up
+  t.after(() => { Projectile.createProjectile = create; Math.random = random; });
+  Math.random = () => 0.99; // no telegrab is in flight while the test sets up
+  const at0 = agrith.getLocation();
+  s.player.moveTo(new s.core.Location(at0.getX() + 1, at0.getY() - 5, at0.getZ()));
+  await s.ticks(2);
+  shown.length = 0;
+  sent.length = 0;
+  agrith.getCombat().attack(s.player);
+  const gap = () => {
+    const at = agrith.getLocation(), p = s.player.getLocation(), size = agrith.size();
+    const dx = p.getX() < at.getX() ? at.getX() - p.getX() : Math.max(0, p.getX() - (at.getX() + size - 1));
+    const dy = p.getY() < at.getY() ? at.getY() - p.getY() : Math.max(0, p.getY() - (at.getY() + size - 1));
+    return Math.max(dx, dy);
+  };
+  return { s, agrith, shown, sent, gap, random };
+}
+
+test("Agrith-Na-Na casts fire blast at a player across the room, and a blast never moves them", async (t) => {
+  const { s, agrith, shown, sent, gap, random } = await facingAgrith(t);
+  Math.random = () => 0.99; // no telegrab
+  s.player.setAutoRetaliate(false); // the player stays put, so only a pull could move them
+  const start = tileOf(s.player);
   for (let i = 0; i < 12 && !shown.includes(3502); i++) await s.ticks(1);
-  Math.random = random;
   assert.ok(shown.includes(3502), "agrith_nana_ranged_attack from where he stands (RFD-Finish tick 148)");
-  assert.notDeepEqual(tileOf(s.player), start, "the cast pulled the player");
-  const at = agrith.getLocation(), p = s.player.getLocation(), size = agrith.size();
-  const dx = p.getX() < at.getX() ? at.getX() - p.getX() : Math.max(0, p.getX() - (at.getX() + size - 1));
-  const dy = p.getY() < at.getY() ? at.getY() - p.getY() : Math.max(0, p.getY() - (at.getY() + size - 1));
-  assert.equal(Math.max(dx, dy), 1, "to a tile beside him");
+  assert.equal(sent[0]?.id, 130, "fireblast_travel");
+  assert.equal(sent[0]?.end, 46 + 10 * gap(), "flight 46 + 10 a tile (96 from five tiles, tick 152)");
+  await s.ticks(6);
+  Math.random = random;
+  assert.deepEqual(tileOf(s.player), start, "a fire blast pulls nobody (ticks 148-156, 164, 168)");
+});
+
+test("Agrith-Na-Na's telegrab queues no hit and pulls the player beside him when it lands", async (t) => {
+  const { s, shown, sent, gap, random } = await facingAgrith(t);
+  const hitpoints = s.player.getHitpoints();
+  const start = tileOf(s.player);
+  Math.random = () => 0.05; // the 1 in 5 comes up
+  for (let i = 0; i < 12 && !shown.includes(3502); i++) await s.ticks(1);
+  Math.random = () => 0.99; // the next casts are fire blasts
+  assert.ok(shown.includes(3502), "the telegrab is cast with 3502 (tick 160)");
+  assert.equal(sent[0]?.id, 143, "telegrab_travel, not fire blast");
+  assert.equal(sent[0]?.end, 96, "from five tiles it ends at cycle 96, as at tick 160");
+  await s.ticks(3);
+  assert.deepEqual(tileOf(s.player), start, "not moved before the telegrab lands");
+  assert.equal(s.player.getHitpoints(), hitpoints, "the telegrab queues no hit");
+  for (let i = 0; i < 2 && gap() !== 1; i++) await s.ticks(1);
+  Math.random = random;
+  assert.equal(gap(), 1, "teleported beside him when it lands, 4 ticks after the cast (160 → 164)");
 });

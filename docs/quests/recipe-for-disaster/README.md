@@ -96,8 +96,10 @@ Played on `7c116796bd` (agent, claude-opus-5-5, slot 15, headless MCP). The acco
 | "You DARE come HERE?!?!", then Agrith-Na-Na summoned (book 4872 → 4873) | | yes |
 | Agrith killed: "NOOOooo...", Flambeed summoned | 1855 1 | yes |
 | Inside, the prayer tab is closed and its button disabled; it comes back on every way out | | yes (review 1) |
-| Agrith casts fire blast across the room; a cast pulls the player beside him and splashes | | yes (review 1) |
+| Agrith casts fire blast across the room (flight 46 + 10 a tile) | | yes (review 2) |
+| Agrith's telegrab (143, sound 192) queues no hit and pulls the player beside him when it lands | | yes (review 2) |
 | Karamel casts every 3 ticks: every stat but Hitpoints −3, special and run energy 0, a 2-tick stun | | yes (review 1) |
+| Beside the player Karamel shoots (2075, max 20) and does not drain (Wiki) | | yes (review 2) |
 | Exit portal (12356): back to 3210,3218; tally kept | 1855 1 | yes |
 | Later visit at tally 5: no warning, "I still have a few tricks left!", the Mother | | yes |
 | The Mother changes colour every 30 ticks with "The Gelatinnoth changes to blue..." and her sound | | yes |
@@ -106,7 +108,7 @@ Played on `7c116796bd` (agent, claude-opus-5-5, slot 15, headless MCP). The acco
 | Continue: back on the way-in tile; four ticks later the quest completes, lamp and scroll | 1850 5 | yes |
 | The portal after completion does nothing | | yes (shown only while 1850 is 4) |
 
-Tests: `rfd-culinaromancer-finale` (a real world: the first visit, the last visit through completion, an old save in the old private room, prayer, Karamel's casts, Agrith's casts and pull), `quest-plugins` (RFD, Gelatinnoth), `qh728-q094`, `quest-helper-rfd`, `gelatinnoth-mother`, `gelatinnoth-mother-engine`, `npc-dialogue-event-entrypoints` (RFD).
+Tests: `rfd-culinaromancer-finale` (a real world: the first visit, the last visit through completion, an old save in the old private room, prayer, Karamel's casts and ranged attack, Agrith's fire blast and telegrab), `quest-plugins` (RFD, Gelatinnoth), `qh728-q094`, `quest-helper-rfd`, `gelatinnoth-mother`, `gelatinnoth-mother-engine`, `npc-dialogue-event-entrypoints` (RFD).
 
 Edge cases:
 - The exit tile is saved before the fade; a logout or server stop inside comes back beside the portal, and a move, teleport or death during the fade cancels it. A save from the old private room (1889-1910, 5345-5366, plane 2) comes back to 3208,3218; a save that killed the Culinaromancer but never completed completes on login.
@@ -117,8 +119,9 @@ Differences left as they are:
 - The desserts thrown during the death camera (+15) are not shown; the camera still moves.
 - The death sequence's offsets count from the death hook (after the death animation), not from the killing hit.
 - A grave from a death inside goes on the tile the player went in from.
-- Agrith's pull is rolled at 1 in 5 of his fire blasts (4 of 20 in the recording), and the pulled blast's projectile follows the player rather than flying to the tile they left. His flight time is fitted to the recording; his fire blast impact (131) and max hit (16) are the Wiki's, since every cast in the recording splashed.
+- Agrith's telegrab is rolled at 1 in 5 of his casts (4 of 20 in the recording). It puts the player on the free tile beside him nearest them; the recording's four pulls land on his west side, once a tile further out. His fire blast impact (131) and max hit (16) are the Wiki's, since every cast in the recording splashed.
 - Karamel's four lightbeam tile projectiles are not sent, and her hit lands a tick after the cast (0-6 in the recording).
+- Karamel's ranged attack beside the player is from the Wiki (the recording never stood next to her): it sends no projectile, since none is recorded or named, and its accuracy is the engine's roll from her dump stats rather than the Wiki's "very inaccurate".
 - The Cook's menus at 1850 4 and after the quest are not changed. Both add the generic "Could you give me some cooking advice?" talk, which main has at no stage. Their recorded lines are in the dumper corrections list.
 - On completion this server also unlocks four RFD music tracks the recording's account did not get (it most likely had them already).
 - Dumper fixes for the RFD quest line come together in one osrsreboxed-db PR after the whole quest line is merged. Until then, these lines are known differences: Aris's "Take care, I suspect the culinaromancer..." (live is lowercase), the Mother's summon line ("You've been lucky so far... but no more!" live), and the Cook's "Defeating" lines.

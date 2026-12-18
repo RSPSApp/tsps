@@ -29,7 +29,7 @@ function newWidgets() {
   };
 }
 
-/** Forgets what a group's widgets held (its mount went away, or was mounted afresh). */
+/** Forgets what a group's widgets held (its mount went away: the client unloads it). */
 function clearGroup(widgets, state, group) {
   for (const map of [widgets.text, widgets.actions, widgets.colour, widgets.model, widgets.position, widgets.angle, widgets.rotateSpeed,
     widgets.flags, widgets.npcHead, widgets.animation, state.widgetItems, state.hidden]) {
@@ -99,7 +99,8 @@ function apply(state, frame, tick = 0) {
       const target = p.readInt32BE(0), group = p.readUInt16BE(4), type = p[6];
       for (const [mounted, mount] of widgets.mounts) if (mount.targetUid === target || mounted === group) { widgets.mounts.delete(mounted); clearGroup(widgets, state, mounted); }
       widgets.mounts.set(group, { targetUid: target, type });
-      clearGroup(widgets, state, group);
+      // Opening keeps what was sent to the group before it opened (the diary journal's lines): if_settext loads a group
+      // and opening it does not reload it; only a close unloads it (client WidgetManager.closeSubInterface).
       // The packet also carries the varps and varbits the interface opens with, and widgets to hide.
       const varps = readPairs(p, 7, true);
       const bits = readPairs(p, varps.next, true);

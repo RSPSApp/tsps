@@ -19,7 +19,7 @@ async function main(): Promise<void> {
     const manager = new PluginManager(bus, config);
     const defaults = new ConfigManager();
     const fresh = new PluginManager(new EventBus(), defaults);
-    const on = ["Ground Markers", "NPC Indicators", "Clue Scroll"];
+    const on = ["Gameframe 317", "Ground Markers", "NPC Indicators", "Clue Scroll"];
     const off = ["Menu Entry Swapper", "GPU", "Tile Indicators", "Ground Items", "Anti-Drag", "Entity Hider", "Idle Notifier"];
     assert.deepEqual(HUB_PLUGINS.filter(entry => fresh.isInstalled(entry)).map(entry => entry.descriptor.name).sort(),
         [...on, ...off].sort());

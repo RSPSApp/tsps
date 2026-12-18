@@ -1621,6 +1621,238 @@
       ],
       "hasConfig": true,
       "icon": false
+    },
+    {
+      "id": "sailing",
+      "name": "Sailing",
+      "author": "TSPS",
+      "version": "1.0.0",
+      "description": "Track navigation, sail trims, rapids and sea chart progress.",
+      "directory": "sailing",
+      "configKey": "sailingplugin",
+      "entry": "SailingPlugin",
+      "keywords": [
+        "sailing",
+        "charting",
+        "sea",
+        "chart",
+        "sails",
+        "luff"
+      ],
+      "tags": [
+        "Skills",
+        "Navigation",
+        "Activities"
+      ],
+      "hasConfig": true,
+      "icon": true
+    },
+    {
+      "id": "guardians-of-the-rift-helper",
+      "name": "Guardians of the Rift Helper",
+      "author": "TSPS",
+      "version": "1.0.0",
+      "description": "Highlights active guardians and portals, tracks energy and shows rift timers.",
+      "directory": "guardiansoftherift",
+      "configKey": "guardiansoftheriftplugin",
+      "entry": "GuardiansOfTheRiftPlugin",
+      "keywords": [
+        "minigame",
+        "overlay",
+        "guardians of the rift"
+      ],
+      "tags": [
+        "Activities",
+        "Skills",
+        "Indicators"
+      ],
+      "hasConfig": true,
+      "icon": false
+    },
+    {
+      "id": "tombs-of-amascut",
+      "name": "Tombs of Amascut",
+      "author": "TSPS",
+      "version": "1.0.0",
+      "description": "Raid tools for Apmeken, Akkha and Kephri, plus quick room transitions.",
+      "directory": "toa",
+      "configKey": "tombsofamascutplugin",
+      "entry": "TombsOfAmascutPlugin",
+      "keywords": [
+        "toa",
+        "raid",
+        "3",
+        "invocation",
+        "preset"
+      ],
+      "tags": [
+        "Activities",
+        "Combat",
+        "Indicators"
+      ],
+      "hasConfig": true,
+      "icon": true
+    },
+    {
+      "id": "the-gauntlet",
+      "name": "The Gauntlet",
+      "author": "TSPS",
+      "version": "1.0.0",
+      "description": "Track preparation time and supplies, highlight resources and bosses.",
+      "directory": "gauntlet",
+      "configKey": "gauntletplugin",
+      "entry": "GauntletPlugin",
+      "keywords": [
+        "the",
+        "gauntlet",
+        "corrupted"
+      ],
+      "tags": [
+        "Activities",
+        "Combat",
+        "Indicators"
+      ],
+      "hasConfig": true,
+      "icon": true
+    },
+    {
+      "id": "zulrah-helper",
+      "name": "Zulrah Plugin",
+      "author": "TSPS",
+      "version": "1.0.0",
+      "description": "Follow Zulrah’s rotation and see the possible next phase.",
+      "directory": "zulrah",
+      "configKey": "zulrahplugin",
+      "entry": "ZulrahPlugin",
+      "keywords": [
+        "zulrah",
+        "pvm"
+      ],
+      "tags": [
+        "Combat",
+        "Indicators"
+      ],
+      "hasConfig": true,
+      "icon": true
+    },
+    {
+      "id": "mahogany-homes",
+      "name": "Mahogany Homes",
+      "author": "TSPS",
+      "version": "1.0.0",
+      "description": "Track your contract, see remaining materials, and highlight furniture and clients.",
+      "directory": "mahoganyhomes",
+      "configKey": "mahoganyhomesplugin",
+      "entry": "MahoganyHomesPlugin",
+      "keywords": [
+        "con",
+        "construction"
+      ],
+      "tags": [
+        "Skills",
+        "Activities"
+      ],
+      "hasConfig": true,
+      "icon": true
+    },
+    {
+      "id": "tempoross",
+      "name": "Tempoross",
+      "author": "TSPS",
+      "version": "1.0.0",
+      "description": "Highlights Tempoross hazards and fishing spots, tracks timers and shows permit counts.",
+      "directory": "tempoross",
+      "configKey": "temporossplugin",
+      "entry": "TemporossPlugin",
+      "keywords": [
+        "tempoross",
+        "fishing",
+        "fishing boss"
+      ],
+      "tags": [
+        "Activities",
+        "Skills",
+        "Combat"
+      ],
+      "hasConfig": true,
+      "icon": true
+    },
+    {
+      "id": "easy-giantsfoundry",
+      "name": "Easy Giants' Foundry",
+      "author": "TSPS",
+      "version": "1.0.0",
+      "description": "See mould recommendations, crucible contents and which tool or heat adjustment you need.",
+      "directory": "giantsfoundry",
+      "configKey": "giantsfoundryplugin",
+      "entry": "GiantsFoundryPlugin",
+      "keywords": [
+        "smithing",
+        "giant",
+        "foundry",
+        "giantsfoundry",
+        "minigame",
+        "ez",
+        "easy",
+        "smith"
+      ],
+      "tags": [
+        "Skills",
+        "Activities"
+      ],
+      "hasConfig": true,
+      "icon": true
+    },
+    {
+      "id": "mastering-mixology",
+      "name": "Mastering Mixology",
+      "author": "TSPS",
+      "version": "1.0.0",
+      "description": "See potion recipes, follow station cues and find mature digweed in the lab.",
+      "directory": "masteringmixology",
+      "configKey": "masteringmixologyplugin",
+      "entry": "MasteringMixologyPlugin",
+      "keywords": [
+        "herblore",
+        "herb",
+        "minigame",
+        "herbtodt",
+        "herbloretodt",
+        "mastering",
+        "mixology"
+      ],
+      "tags": [
+        "Skills",
+        "Activities"
+      ],
+      "hasConfig": true,
+      "icon": true
+    },
+    {
+      "id": "wilderness-player-alarm",
+      "name": "Wilderness Player Alarm",
+      "author": "TSPS",
+      "version": "1.0.0",
+      "description": "Flash the screen when another player comes near you in the Wilderness.",
+      "directory": "wildernessplayeralarm",
+      "configKey": "wildernessplayeralarmplugin",
+      "entry": "WildernessPlayerAlarmPlugin",
+      "keywords": [
+        "wilderness",
+        "alert",
+        "alarm",
+        "detector",
+        "rat",
+        "pk",
+        "players"
+      ],
+      "tags": [
+        "Combat",
+        "Indicators",
+        "Utilities"
+      ],
+      "hasConfig": true,
+      "icon": true
     }
   ]
 }

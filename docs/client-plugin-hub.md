@@ -1,8 +1,14 @@
 # Client plugin hub
 
-The hub starts with ten installed plugins. Ground Markers, NPC Indicators and Clue Scroll
+The hub starts with eleven installed plugins. Gameframe 317, Ground Markers, NPC Indicators and Clue Scroll
 start enabled. Menu Entry Swapper, GPU, Tile Indicators, Ground Items, Anti-Drag, Entity Hider
-and Idle Notifier start disabled.
+and Idle Notifier start disabled. Gameframe 317 only draws when the desktop layout
+requests it, including a host selection of `317-fixed` or `317-resizable`. Mobile stays
+on the standard gameframe.
+
+Installation alone does not download a default plugin's implementation. An enabled
+plugin loads at startup. Opening settings can also load a disabled plugin's code.
+117 HD requires a reload on first enable to initialise the graphics pipelines.
 
 The client reads these defaults only when a plugin has no saved choice. Saved on/off
 choices keep plugins installed. Removing a default plugin stores `removed` so it stays
@@ -20,6 +26,24 @@ disabled. It retains the `runelite.isometriccamera` preference and `isometriccam
 `runelite.guideplugin` preference and `optimal-quest-guide` settings are preserved.
 An existing enabled preference downloads the guide at startup. Disabled profiles
 download none of its implementation, panel or quest data.
+
+## Optional activity plugins
+
+These plugins work from the client scene, cache and game messages. They require no
+additional service. Their individual READMEs describe supported settings and limits.
+
+| Plugin | What players get | Limits |
+| --- | --- | --- |
+| [Sailing](../client/game/plugins/sailing/README.md) | Navigation, trim prompts, rapids, chart markers and menu options | The chart shows starting locations. Weather and duck solvers are not included. |
+| [Guardians of the Rift](../client/game/plugins/guardiansoftherift/README.md) | Altar, energy and portal timers, highlights and alerts | Portal timing arrives when the portal opens. |
+| [Tombs of Amascut](../client/game/plugins/toa/README.md) | Apmeken, Kephri and Akkha aids, Quick Proceed and raid timing | Shadow health comes from visible bars. Puzzle solvers are not included. |
+| [The Gauntlet](../client/game/plugins/gauntlet/README.md) | Preparation timer, resource count, minimap markers and NPC outlines | A timer needs the run-start event. |
+| [Zulrah](../client/game/plugins/zulrah/README.md) | Rotation tracking, next phase and prayer prompts | Forecasts need the opening phase. No manual route diagrams. |
+| [Mahogany Homes](../client/game/plugins/mahoganyhomes/README.md) | Assignment, furniture, remaining materials and hand-in guidance | The work list arrives near the house. After a restart, request a reminder. |
+| [Tempoross](../client/game/plugins/tempoross/README.md) | Encounter panel, wave warnings, hazard and double-spot highlights | First sighting can be later than spawn, so timings are estimates. |
+| [Easy Giants' Foundry](../client/game/plugins/giantsfoundry/README.md) | Mould recommendations, alloy, heat and machine guidance | Remaining action counts depend on cooling and bonuses. |
+| [Mastering Mixology](../client/game/plugins/masteringmixology/README.md) | Recipes, lever and station highlights, digweed and quick-action cues | Inventory updates omit finished potion processing modifiers. |
+| [Wilderness Player Alarm](../client/game/plugins/wildernessplayeralarm/README.md) | Range-based flash and notifications with social filters | Only visible players can trigger alerts. |
 
 ## Packaging and lifecycle
 

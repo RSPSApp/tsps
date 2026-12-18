@@ -79,11 +79,21 @@ const loaders: Record<string, () => Promise<PluginClass>> = {
     "isometric-camera": () => import(/* webpackChunkName: "plugin-isometric-camera" */ "../../../game/plugins/isometric/IsometricCameraPlugin").then(m => m.IsometricCameraPlugin),
     "anti-drag": () => import(/* webpackChunkName: "plugin-anti-drag" */ "../../../game/plugins/antidrag/AntiDragPlugin").then(m => m.AntiDragPlugin),
     "entity-hider": () => import(/* webpackChunkName: "plugin-entity-hider" */ "../../../game/plugins/entityhider/EntityHiderPlugin").then(m => m.EntityHiderPlugin),
+    "sailing": () => import(/* webpackChunkName: "plugin-sailing" */ "../../../game/plugins/sailing/SailingPlugin").then(m => m.SailingPlugin),
+    "guardians-of-the-rift-helper": () => import(/* webpackChunkName: "plugin-guardians-of-the-rift-helper" */ "../../../game/plugins/guardiansoftherift/GuardiansOfTheRiftPlugin").then(m => m.GuardiansOfTheRiftPlugin),
+    "tombs-of-amascut": () => import(/* webpackChunkName: "plugin-tombs-of-amascut" */ "../../../game/plugins/toa/TombsOfAmascutPlugin").then(m => m.TombsOfAmascutPlugin),
+    "the-gauntlet": () => import(/* webpackChunkName: "plugin-the-gauntlet" */ "../../../game/plugins/gauntlet/GauntletPlugin").then(m => m.GauntletPlugin),
+    "zulrah-helper": () => import(/* webpackChunkName: "plugin-zulrah-helper" */ "../../../game/plugins/zulrah/ZulrahPlugin").then(m => m.ZulrahPlugin),
+    "mahogany-homes": () => import(/* webpackChunkName: "plugin-mahogany-homes" */ "../../../game/plugins/mahoganyhomes/MahoganyHomesPlugin").then(m => m.MahoganyHomesPlugin),
+    "tempoross": () => import(/* webpackChunkName: "plugin-tempoross" */ "../../../game/plugins/tempoross/TemporossPlugin").then(m => m.TemporossPlugin),
+    "easy-giantsfoundry": () => import(/* webpackChunkName: "plugin-easy-giantsfoundry" */ "../../../game/plugins/giantsfoundry/GiantsFoundryPlugin").then(m => m.GiantsFoundryPlugin),
+    "mastering-mixology": () => import(/* webpackChunkName: "plugin-mastering-mixology" */ "../../../game/plugins/masteringmixology/MasteringMixologyPlugin").then(m => m.MasteringMixologyPlugin),
+    "wilderness-player-alarm": () => import(/* webpackChunkName: "plugin-wilderness-player-alarm" */ "../../../game/plugins/wildernessplayeralarm/WildernessPlayerAlarmPlugin").then(m => m.WildernessPlayerAlarmPlugin),
 };
 
 // Presence means installed. The value is the initial switch, matching TSPS main.
 const starterPlugins = new Map([
-    ["ground-marker", true], ["npc-indicators", true], ["clue-scroll", true],
+    ["game-frame317", true], ["ground-marker", true], ["npc-indicators", true], ["clue-scroll", true],
     ["menu-swapper", false], ["gpu", false], ["tile-markers", false],
     ["ground-items", false], ["idle-notifier", false],
     ["anti-drag", false], ["entity-hider", false],

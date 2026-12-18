@@ -8,7 +8,8 @@
  *   woodcutting  Woodcutting.plugin TREES            mining      Mining.plugin ROCKS
  *   fishing      Fishing.plugin SPOT_TOOLS_BY_OPTIONS firemaking  Firemaking LIGHTABLE_LOGS
  *   cooking      data/cooking.json cookables       smithing    smithing/Data.Smithing (smelting; anvil from the cache's enums)
- *   herblore     data/herblore.json                prayer      data/bones.json (burying)
+ *   herblore     data/herblore.json                prayer      data/bones.json (burying), data/bone-altars.json
+ *                                                              (offering), the Ectofuntus (grinder, slime, worship)
  *   thieving     data/pickpocketing.json           agility     the courses (Courses.Agility)
  *   fletching    data/fletching.json               crafting    data/crafting.json (glassblowing, spinning, pottery)
  *   runecrafting Runecrafting.plugin altars()      hunter      hunter/Data.Hunter creatures
@@ -19,7 +20,8 @@
  *
  * A method: `{ skill, kind, name, level, xp, tools, inputs, outputs, at, members }`. `kind`: "gather" (click a loc or NPC until the
  * inventory fills), "make" (inputs into outputs, at `at` or from the inventory), "use" (an item's own option), "lap" (an Agility
- * course). `tools`: item names, any one of each entry (`["Bronze axe", ...]` means an axe). `inputs`: `[{ name, count }]` used per
+ * course), "offer" (an input used on a loc and used up there for the XP, no outputs: bones on an altar; `spareChance`, when there is
+ * one, the chance an offering keeps the input; `at.tile`, the altar's own tile where another loc shares its name). `tools`: item names, any one of each entry (`["Bronze axe", ...]` means an axe). `inputs`: `[{ name, count }]` used per
  * action (`any`: any one of these names). `outputs`: item names. `at`: `{ locs, npcs, option }`: what to click, by name (find it with read.objectSites or
  * read.npcClusters), or null when it is done from the inventory. Where the source has no level or XP the field is null. `quests`:
  * the quests the row needs first, by name, only on a gated row: the skill's own (Herblore: Druidic Ritual, as the skill guide says) and the
@@ -131,10 +133,47 @@ function build(core) {
       ...(quests.length ? { quests } : {}) });
   }
 
-  for (const bone of require("../skills/data/bones.json").bones ?? []) {
+  const bones = require("../skills/data/bones.json");
+  for (const bone of bones.bones ?? []) {
     if (!named(bone.obj)) continue;
-    add({ skill: "prayer", kind: "use", name: named(bone.obj), level: 1, xp: bone.xp ?? null, inputs: [{ name: named(bone.obj), count: 1 }],
+    add({ skill: "prayer", kind: "use", name: named(bone.obj), level: bone.level ?? 1, xp: bone.xp ?? null, inputs: [{ name: named(bone.obj), count: 1 }],
       at: null, option: "Bury" });
+  }
+  // Bones offered on an altar (BoneAltars: every bone that can be buried, at the altar's xpScale of its burying XP, used on the altar).
+  // Bones handled only on the ground (bones.json `groundOnly`) are not offered. House altars need a house and its burners: not listed.
+  const locName = (id) => (Number.isInteger(id) ? core.ObjectDefinition?.forId?.(id)?.getName?.() ?? null : null);
+  const handled = bones.bones.filter((bone) => !bone.groundOnly && named(bone.obj));
+  const altarsMembers = require("../skills/BoneAltars.plugin").members === true;
+  for (const altar of require("../skills/data/bone-altars.json").altars ?? []) {
+    const altarName = locName(core.CacheDefinitions.getLocId?.(altar.loc));
+    if (!altarName) continue;
+    for (const bone of handled) {
+      add({ skill: "prayer", kind: "offer", name: named(bone.obj) + " on the " + altarName, level: bone.level ?? 1, xp: bone.xp != null ? bone.xp * altar.xpScale : null,
+        inputs: [{ name: named(bone.obj), count: 1 }], at: { locs: [altarName], npcs: [], use: named(bone.obj), tile: { x: altar.x, y: altar.y, z: altar.z ?? 0 } },
+        ...(altar.spareChance ? { spareChance: altar.spareChance } : {}), members: altarsMembers });
+    }
+  }
+  // The Ectofuntus (skills/ectofuntus): a bone used on the grinder's loader is ground into a pot of bonemeal (an empty pot in the bag),
+  // a bucket used on the pool of slime fills with slime, and the bonemeal and slime used on the Ectofuntus are worshipped for the
+  // bonemeal's XP (bones.json `bonemeal`), leaving the empty pot and bucket. Grinding and filling give no XP.
+  const ectoMembers = require("../skills/Ectofuntus.plugin").members === true;
+  const ids = core.ObjectIdentifiers ?? {};
+  const loader = locName(ids.LOADER), pool = locName(ids.POOL_OF_SLIME), ectofuntus = locName(ids.ECTOFUNTUS);
+  // The items the Ectofuntus units take and give (ItemIdentifiers POT, BUCKET, BUCKET_OF_SLIME, as the units use them).
+  const pot = itemName(core.ItemIdentifiers?.POT), bucket = itemName(core.ItemIdentifiers?.BUCKET), slime = itemName(core.ItemIdentifiers?.BUCKET_OF_SLIME);
+  if (loader && pool && ectofuntus && pot && bucket && slime) {
+    for (const bone of handled.filter((b) => b.bonemeal && named(b.bonemeal))) {
+      add({ skill: "prayer", kind: "make", name: named(bone.bonemeal), level: 1, xp: 0, inputs: [{ name: named(bone.obj), count: 1 }, { name: pot, count: 1 }],
+        outputs: [named(bone.bonemeal)], at: { locs: [loader], npcs: [], use: named(bone.obj) }, members: ectoMembers });
+    }
+    add({ skill: "prayer", kind: "make", name: slime, level: 1, xp: 0, inputs: [{ name: bucket, count: 1 }], outputs: [slime],
+      at: { locs: [pool], npcs: [], use: bucket }, members: ectoMembers });
+    for (const meal of bones.bonemeal ?? []) {
+      if (!named(meal.obj)) continue;
+      add({ skill: "prayer", kind: "make", name: "Worship with " + named(meal.obj), level: meal.level ?? 1, xp: meal.xp ?? null,
+        inputs: [{ name: named(meal.obj), count: 1 }, { name: slime, count: 1 }], outputs: [pot, bucket],
+        at: { locs: [ectofuntus], npcs: [], use: named(meal.obj) }, members: ectoMembers });
+    }
   }
 
   for (const target of require("../skills/data/pickpocketing.json").targets ?? []) {

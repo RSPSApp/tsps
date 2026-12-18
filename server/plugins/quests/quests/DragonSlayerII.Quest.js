@@ -2522,7 +2522,8 @@ module.exports = function registerDragonSlayerII(api) {
       // cache milestones (the shared varbit has individual 15/16/17 stages).
       if (stage(p) === S.TUNNEL && progress === 20) progress = 16;
       if (stage(p) === S.TUNNEL && progress === 25) progress = 17;
-      if (progress !== Number(p.getAttribute(ATTR_CRANDOR_BLOCKAGE_PROGRESS))) {
+      // Unset (stage set directly, not by Dallas) stays unset: NaN can't be saved.
+      if (Number.isFinite(progress) && progress !== Number(p.getAttribute(ATTR_CRANDOR_BLOCKAGE_PROGRESS))) {
         p.setAttribute(ATTR_CRANDOR_BLOCKAGE_PROGRESS, progress);
       }
       if ([15, 16, 17, 22, 25, 30].includes(progress)) p.getPacketSender?.().sendVarbit?.(6104, progress);

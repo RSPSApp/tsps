@@ -21,8 +21,13 @@
  * inventory fills), "make" (inputs into outputs, at `at` or from the inventory), "use" (an item's own option), "lap" (an Agility
  * course). `tools`: item names, any one of each entry (`["Bronze axe", ...]` means an axe). `inputs`: `[{ name, count }]` used per
  * action (`any`: any one of these names). `outputs`: item names. `at`: `{ locs, npcs, option }`: what to click, by name (find it with read.objectSites or
- * read.npcClusters), or null when it is done from the inventory. Where the source has no level or XP the field is null.
+ * read.npcClusters), or null when it is done from the inventory. Where the source has no level or XP the field is null. `quests`:
+ * the quests the skill needs first, by name, only on a gated skill (Herblore: Druidic Ritual, as the skill guide says).
  */
+
+// Skills the game refuses until a quest is done, as TSPS gates them: herblore/Common.Herblore canUseHerblore checks druidic_ritual
+// ("You must complete the Druidic Ritual quest to unlock the Herblore skill."). tests/player-sdk-skill-methods.test.cjs keeps the two in step.
+const SKILL_QUESTS = Object.freeze({ herblore: ["Druidic Ritual"] });
 
 let cached = null;
 
@@ -214,7 +219,7 @@ function build(core) {
   } catch { /* no Sailing content in this build */ }
   for (const [name, level] of wrecks) add({ skill: "sailing", kind: "gather", name, level, xp: null, at: { salvage: name } });
 
-  return methods.filter((method) => method.name);
+  return methods.filter((method) => method.name).map((method) => (SKILL_QUESTS[method.skill] ? { ...method, quests: [...SKILL_QUESTS[method.skill]] } : method));
 }
 
 /** The monsters a player trains its combat skills on, from the NPCs the world spawns (their combat level and hitpoints). */
@@ -244,4 +249,4 @@ function skillMethods(core, { skill, level } = {}) {
     .sort((a, b) => (a.level ?? 0) - (b.level ?? 0));
 }
 
-module.exports = { skillMethods, _reset: () => { cached = null; } };
+module.exports = { skillMethods, SKILL_QUESTS, _reset: () => { cached = null; } };

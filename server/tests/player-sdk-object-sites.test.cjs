@@ -41,3 +41,17 @@ test("objectSites: the Lumbridge Castle range carries Cook's Assistant, as Cooke
   const others = bot.sdk.read.objectSites({ name: /^range$/i, near: { x: 3019, y: 3237, z: 0 }, radius: 2 });
   assert.ok(others.length > 0 && others.every((site) => site.quests === undefined), "Port Sarim's range is open to all");
 });
+
+// A multiloc (a loc whose look follows a varbit or varp) is named by its variants: its base type is often called "null" (the Restless
+// Ghost's altar, 2146, shows the skull altar or the bare one). The client's cache holds the variants, so the map lists the loc under
+// each variant's name and options, as the wiki does; whether a player sees one now is the scene's to say, not the map's.
+test("objectSites: a multiloc whose base type has no name is listed under its variants' names (the Restless Ghost's altar)", async (t) => {
+  const { CacheDefinitions } = require("../src/main/typescript/elvarg/game/cache/CacheDefinitions");
+  const bot = await scenario(t, { at: [3222, 3218, 0] });
+  const base = CacheDefinitions.getObject(2146);
+  assert.ok(Array.isArray(base?.transforms) && base.transforms.length > 0, "2146 is a multiloc");
+  const names = [...new Set(base.transforms.filter((id) => id >= 0).map((id) => CacheDefinitions.getObject(id)?.name).filter((n) => n && n !== "null"))];
+  assert.ok(names.length > 0, "a variant has a name: " + JSON.stringify(base.transforms));
+  const sites = bot.sdk.read.objectSites({ name: names[0], limit: 500 }).filter((s) => s.id === 2146);
+  assert.ok(sites.length > 0, "the altar is listed under " + names[0]);
+});

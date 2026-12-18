@@ -34,6 +34,34 @@ function clickable(id, cache) {
   return found && found.options.length ? found : null;
 }
 
+// A multiloc (its look follows a varbit or varp) whose base type has no name, as the Restless Ghost's altar (2146): the cache the client
+// holds lists its variants, so the loc is known by each variant's name and options, as the wiki lists it. Which one a player sees now is
+// the scene's to say (the client resolves it from its own vars), not the map's. A multiloc with a name of its own keeps that name.
+function variants(id, cache) {
+  const own = describe(id, cache);
+  if (own) return [own];
+  const key = "variants:" + id;
+  if (cache.has(key)) return cache.get(key);
+  const transforms = CacheDefinitions.getObject(id)?.transforms ?? [];
+  const byName = new Map();
+  for (const variant of transforms) {
+    if (variant == null || variant < 0 || variant === id) continue;
+    const found = describe(variant, cache);
+    if (!found) continue;
+    const kept = byName.get(lower(found.name));
+    if (kept) for (const option of found.options) { if (!kept.options.includes(option)) kept.options.push(option); }
+    else byName.set(lower(found.name), { name: found.name, options: [...found.options] });
+  }
+  const list = [...byName.values()];
+  cache.set(key, list);
+  return list;
+}
+
+/** The name a site is listed under: the loc's own cache name, or (a multiloc with none) the variant's that the key came from. */
+function displayName(id, key, cache) {
+  return describe(id, cache) ? CacheDefinitions.getObject(id)?.name ?? key : variants(id, cache).find((v) => lower(v.name) === key)?.name ?? key;
+}
+
 /** Every placed loc in every region's map template, as `visit(id, x, y, z)` (z corrected for bridges). */
 function eachLoc(source, visit) {
   for (const regionId of source.RegionManager.regions.keys()) {
@@ -72,27 +100,24 @@ function build(api, markerIds) {
       markers.set(id, list);
       return;
     }
-    const info = clickable(id, cache);
-    if (!info) {
-      // A named loc with no option: only its name and id are kept (not its placements), so a query for a name no loc has answers at once.
-      const named = describe(id, cache);
-      if (named) {
-        const key = lower(named.name);
+    for (const info of variants(id, cache)) {
+      const key = lower(info.name);
+      if (!info.options.length) {
+        // A named loc with no option: only its name and id are kept (not its placements), so a query for a name no loc has answers at once.
         if (!optionless.has(key)) optionless.set(key, new Set());
         optionless.get(key).add(id);
+        continue;
       }
-      return;
+      const sites = byName.get(key) ?? [];
+      sites.push({ id, x, y, z });
+      byName.set(key, sites);
+      const cell = cellKey(x, y, z);
+      const inCell = cells.get(cell) ?? [];
+      inCell.push({ name: info.name, x, y, z });
+      cells.set(cell, inCell);
     }
-    const key = lower(info.name);
-    const sites = byName.get(key) ?? [];
-    sites.push({ id, x, y, z });
-    byName.set(key, sites);
-    const cell = cellKey(x, y, z);
-    const inCell = cells.get(cell) ?? [];
-    inCell.push({ name: info.name, x, y, z });
-    cells.set(cell, inCell);
   });
-  built = { source, optionless, unclickable: new Map(), byName, cells, markers, names: new Map([...byName].map(([key, sites]) => [key, CacheDefinitions.getObject(sites[0].id)?.name ?? key])) };
+  built = { source, optionless, unclickable: new Map(), byName, cells, markers, names: new Map([...byName].map(([key, sites]) => [key, displayName(sites[0].id, key, cache)])) };
   api?.log?.("world_locations_built", { names: byName.size, markers: markers.size, durationMs: Date.now() - started });
   return built;
 }
@@ -146,7 +171,7 @@ function unclickableSites(key) {
   eachLoc(built.source, (id, x, y, z) => {
     if (ids.has(id)) sites.push({ id, x, y, z });
   });
-  if (sites.length) built.names.set(key, CacheDefinitions.getObject(sites[0].id)?.name ?? key);
+  if (sites.length) built.names.set(key, displayName(sites[0].id, key, new Map()));
   built.unclickable.set(key, sites);
   if (built.unclickable.size > UNCLICKABLE_NAMES_KEPT) built.unclickable.delete(built.unclickable.keys().next().value);
   return sites;

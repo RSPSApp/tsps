@@ -645,6 +645,9 @@ A site the game refuses until a quest is done carries `quests` (Doric's anvil an
 An exact `name` that no clickable loc has also finds locs with no option that a player uses items on (the Cauldron of Thunder in
 Taverley Dungeon). The index build records which names such locs have, so a name no loc has answers `[]` at once; the first query
 for a real one walks the map once for its ids and the answer is kept. A RegExp reads only clickable locs.
+A multiloc whose base type has no name (its look follows a varbit or varp, as the Restless Ghost's altar, 2146) is listed under
+each of its variants' names and options, which the client's cache holds as the wiki does; which variant a player sees now is the
+scene's to say, not the map's. A multiloc with a name of its own keeps it.
 
 
 

@@ -87,21 +87,24 @@ const INDEX_BY_WORLD = new WeakMap();
 /**
  * The NPC types a client may draw for a type id. A multi-NPC (its form chosen by a varbit or varp, as `npcDefinitionFor` in
  * ClientWorld resolves it for one player) has a nameless parent: Thessalia spawns as 534, whose cache name is "null", and is drawn
- * as 10477 or 10478. A static index serves every player, so it holds every form a player could see; any other type is itself.
+ * as 10477 or 10478. A static index serves every player, so it holds every form a player could see (`forms` "all"); any other type
+ * is itself. With `forms` "default" only the form a fresh account sees (its variable at 0: `transforms[0]`, none when that is -1):
+ * the kinds that send a player to fight there must not count a quest boss or a guard hidden until one quest stage (Elvarg 816).
  */
-function formsOf(core, id, fallback = null) {
+function formsOf(core, id, fallback = null, forms = "all") {
   const transforms = id == null ? null : core.CacheDefinitions?.getNpc?.(id)?.transforms;
   if (!transforms?.length) return [fallback ?? (id == null ? null : core.NpcDefinition.forId(id))].filter(Boolean);
-  return [...new Set(transforms.filter((form) => form !== -1))].map((form) => core.NpcDefinition.forId(form)).filter(Boolean);
+  const shown = forms === "default" ? transforms.slice(0, 1) : transforms;
+  return [...new Set(shown.filter((form) => form !== -1))].map((form) => core.NpcDefinition.forId(form)).filter(Boolean);
 }
 
 /**
  * The group keys of an NPC type: its own (a shop or store that lists the parent id still finds it; its "null" name is no name) and
  * each form's, each once.
  */
-function keysFor(core, keyOf, id, fallback = null) {
+function keysFor(core, keyOf, id, fallback = null, forms = "all") {
   const own = fallback ?? (id == null ? null : core.NpcDefinition.forId(id));
-  return keysOf(keyOf, [own, ...formsOf(core, id, fallback)].filter(Boolean));
+  return keysOf(keyOf, [own, ...formsOf(core, id, fallback, forms)].filter(Boolean));
 }
 
 /** The group keys of some NPC types, each once. */
@@ -116,7 +119,7 @@ function keysOf(keyOf, definitions) {
  * cage and a harpoon); null skips the NPC. `cacheKey`
  * names that grouping so each caller's index is built once.
  */
-function npcClustersFor(world, cacheKey, keyOf) {
+function npcClustersFor(world, cacheKey, keyOf, { forms = "all" } = {}) {
   let byKey = INDEX_BY_WORLD.get(world);
   if (!byKey) {
     INDEX_BY_WORLD.set(world, (byKey = new Map()));
@@ -130,7 +133,7 @@ function npcClustersFor(world, cacheKey, keyOf) {
   const spawns = NpcSpawnDefinition?.all() ?? [];
   for (const spawn of spawns) {
     const at = spawn.getPosition();
-    for (const key of keysFor(world.core, keyOf, spawn.getId())) {
+    for (const key of keysFor(world.core, keyOf, spawn.getId(), null, forms)) {
       entries.push({ key, x: at.getX(), y: at.getY(), z: at.getZ() });
     }
   }
@@ -140,7 +143,7 @@ function npcClustersFor(world, cacheKey, keyOf) {
     }
     const spawn = npc.getSpawnPosition?.() ?? npc.getLocation();
     const definition = npc.getDefinition?.();
-    for (const key of keysFor(world.core, keyOf, definition?.getId?.() ?? null, definition)) {
+    for (const key of keysFor(world.core, keyOf, definition?.getId?.() ?? null, definition, forms)) {
       entries.push({ key, x: spawn.getX(), y: spawn.getY(), z: spawn.getZ() });
     }
   }

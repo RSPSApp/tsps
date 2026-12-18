@@ -14,6 +14,28 @@
     padding: 10px 10px 0;
 }
 
+.rl-plugin-filters {
+    display: flex;
+    gap: 5px;
+    padding: 8px 10px 0;
+}
+
+.rl-plugin-filters button {
+    flex: 1;
+}
+
+.rl-plugin-filters button[aria-pressed="true"] {
+    color: var(--rl-orange);
+    border-color: var(--rl-orange);
+}
+
+.rl-plugin-item-status {
+    padding-left: 24px;
+    font-family: var(--rl-font-small);
+    color: var(--rl-light-gray);
+    font-size: 11px;
+}
+
 .rl-plugin-search {
     display: flex;
     align-items: center;

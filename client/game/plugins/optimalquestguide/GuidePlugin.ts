@@ -7,15 +7,16 @@
 import type { Client } from "@runelite/api/Client";
 import { GameState } from "@runelite/api/GameState";
 import { Quest } from "@runelite/api/Quest";
-import type { ConfigChanged, GameTick } from "@runelite/api/events";
+import type { ConfigChanged, GameTick, PluginChanged } from "@runelite/api/events";
 import { ConfigManager } from "@runelite/client/config/ConfigManager";
-import { Plugin, type PluginDescriptor } from "@runelite/client/plugins/Plugin";
+import { Plugin } from "@runelite/client/plugins/Plugin";
 import { CLIENT_TOKEN, inject } from "@runelite/client/plugins/PluginInjector";
 import { ClientToolbar } from "@runelite/client/ui/ClientToolbar";
 import type { NavigationButton } from "@runelite/client/ui/NavigationButton";
 import { ClientImpl } from "../../../runelite/impl/ClientImpl";
 import type { OsrsClient } from "../../OsrsClient";
 import { GuideConfig } from "./GuideConfig";
+import { GuideDescriptor } from "./GuideDescriptor";
 import { createGuideNavigationButton } from "./GuidePanel";
 import type { GuideView } from "./GuideView";
 import { loadQuestInfos, playerLevel, type QuestData, type QuestInfo } from "./QuestInfo";
@@ -27,13 +28,7 @@ import questData from "./quests.json";
  * every game tick.
  */
 export class GuidePlugin extends Plugin {
-    static descriptor: PluginDescriptor = {
-        name: "Optimal Quest Guide",
-        description: "I wanted this so now you get this as well. OSRS Wiki Optimal Quest Guide.",
-        tags: ["quest", "guide", "optimal"],
-        enabledByDefault: false,
-        configKey: "guideplugin",
-    };
+    static descriptor = GuideDescriptor;
 
     static config = GuideConfig;
 
@@ -73,6 +68,13 @@ export class GuidePlugin extends Plugin {
     protected async shutDown(): Promise<void> {
         if (this.navButton) this.toolbar?.removeNavigation(this.navButton);
         this.navButton = undefined;
+    }
+
+    // Manual toggles post PluginChanged after startup. Restoring preferences does not.
+    onPluginChanged(event: PluginChanged): void {
+        if (event.getPlugin() === this && event.isEnabled() && this.navButton) {
+            this.toolbar?.openPanel(this.navButton);
+        }
     }
 
     onConfigChanged(event: ConfigChanged): void {

@@ -72,7 +72,6 @@ import { TilePacksPlugin } from "../../../game/plugins/tilepacks/TilePacksPlugin
 import { XpTrackerPlugin } from "../../../game/plugins/xptracker/XpTrackerPlugin";
 import { XpGlobesPlugin } from "../../../game/plugins/xpglobes/XpGlobesPlugin";
 import { CustomXpDropsPlugin } from "../../../game/plugins/customxpdrops/CustomXpDropsPlugin";
-import { GuidePlugin } from "../../../game/plugins/optimalquestguide/GuidePlugin";
 import { ShortestPathPlugin } from "../../../game/plugins/shortestpath/ShortestPathPlugin";
 import { AgilityTrackerPlugin } from "../../../game/plugins/agilitytracker/AgilityTrackerPlugin";
 import { GatheringTrackerPlugin } from "../../../game/plugins/gatheringtracker/GatheringTrackerPlugin";
@@ -162,7 +161,6 @@ export const CORE_PLUGINS: ReadonlyArray<PluginClass> = [
     AgilityTrackerPlugin,
     GatheringTrackerPlugin,
     SlayerTrackerPlugin,
-    GuidePlugin,
     ShortestPathPlugin,
     // After VoiceChatPlugin: while voice chat holds the chatbox Report button, its clicks are voice's.
     BugReportPlugin,

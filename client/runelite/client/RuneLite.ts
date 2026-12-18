@@ -25,6 +25,8 @@ import { WorldMapPointManager } from "./ui/overlay/worldmap/WorldMapPointManager
 import { bindOverlayFonts } from "./ui/overlay/OverlayFonts";
 import { CLIENT_TOKEN } from "./plugins/PluginInjector";
 import { CORE_PLUGINS, LEGACY_CONFIG_MIGRATIONS } from "./plugins";
+import { HUB_PLUGINS } from "./plugins/hub";
+import type { Plugin } from "./plugins/Plugin";
 import { toRuneLiteGameState } from "../impl/GameStateMapping";
 import { bindChatEvents } from "../impl/ChatEventSource";
 import { bindNpcEvents } from "../impl/NpcEventSource";
@@ -155,12 +157,19 @@ export class RuneLite {
         migrateTileMarkersConfig(this.configManager);
         // Resolve Auto/Low/Medium/High before anything reads worker counts or map budgets.
         initPerformancePolicy(this.configManager);
-        this.pluginManager.loadCorePlugins(CORE_PLUGINS);
+        this.pluginManager.loadCorePlugins([...CORE_PLUGINS, ...HUB_PLUGINS]);
 
         // Engine hooks (shader, camera, gameframe) follow each loaded plugin.
-        for (const plugin of this.pluginManager.getPlugins()) {
-            this.client.clientPlugins.add(plugin);
-        }
+        const attached = new Set<Plugin>();
+        const attachPlugins = (): void => {
+            for (const plugin of this.pluginManager.getPlugins()) {
+                if (attached.has(plugin)) continue;
+                attached.add(plugin);
+                this.client.clientPlugins.add(plugin);
+            }
+        };
+        attachPlugins();
+        this.pluginManager.subscribe(attachPlugins);
         if (getDesktopProfile()) this.client.clientPlugins.add(new DesktopPlugin());
         // Last, so its outlines and snap corners draw over every overlay.
         this.client.clientPlugins.add(this.overlayRenderer);

@@ -5,6 +5,8 @@ A port of the RuneLite Plugin Hub plugin
 Oswald; BSD-2, see `LICENSE`), at its Hub commit `b801ca1`. Turn it on in the plugin list; it
 is off on fresh installs. Its sidebar button is "Optimal Quest Guide".
 
+The guide works without the Quest Helper bridge or a live wiki connection. Only opening a wiki link needs access to the wiki.
+
 ## Using it
 
 The panel lists the quests in the OSRS Wiki's

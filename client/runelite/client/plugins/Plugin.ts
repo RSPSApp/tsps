@@ -27,6 +27,8 @@ export type PluginClass<T extends Plugin = Plugin> = (new () => T) & {
     descriptor: PluginDescriptor;
     /** Config group this plugin owns, for the generated settings panel. */
     config?: ConfigGroupDescriptor;
+    /** Optional plugins expose metadata now and download their implementation on first enable. */
+    load?: () => Promise<PluginClass<T>>;
 };
 
 /**

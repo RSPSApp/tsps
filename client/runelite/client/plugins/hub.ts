@@ -1,0 +1,15 @@
+import { GuideConfig } from "../../../game/plugins/optimalquestguide/GuideConfig";
+import { GuideDescriptor } from "../../../game/plugins/optimalquestguide/GuideDescriptor";
+import { Plugin, type PluginClass } from "./Plugin";
+
+/** Listings are local; only reviewed, release-matched imports can execute in the client. */
+class GuideHubPlugin extends Plugin {
+    static descriptor = GuideDescriptor;
+    static config = GuideConfig;
+    static load = () => import(
+        /* webpackChunkName: "plugin-optimal-quest-guide" */
+        "../../../game/plugins/optimalquestguide/GuidePlugin"
+    ).then(module => module.GuidePlugin);
+}
+
+export const HUB_PLUGINS: ReadonlyArray<PluginClass> = [GuideHubPlugin];

@@ -7,7 +7,7 @@ import { TooltipManager, tooltipManager } from "../ui/overlay/tooltip/TooltipMan
 import { type Plugin, type PluginClass, type PluginDescriptor } from "./Plugin";
 import { PluginInjector } from "./PluginInjector";
 
-export type PluginState = "enabled" | "disabled" | "failed";
+export type PluginState = "enabled" | "disabled" | "loading" | "failed";
 
 const ENABLED_GROUP = "runelite";
 
@@ -26,6 +26,9 @@ export class PluginManager {
     private readonly enabled = new Map<PluginClass, boolean>();
     private readonly failures = new Map<PluginClass, string>();
     private readonly lifecycleVersions = new Map<PluginClass, number>();
+    private readonly downloads = new Map<PluginClass, Promise<PluginClass>>();
+    private readonly loading = new Set<PluginClass>();
+    private readonly loaded = new Set<PluginClass>();
     private readonly listeners = new Set<() => void>();
     private readonly injector: PluginInjector;
 
@@ -74,7 +77,7 @@ export class PluginManager {
         if (!pluginClass) return;
         if (!enabled && pluginClass.descriptor.toggleable === false) return;
         const current = this.enabled.get(pluginClass) ?? false;
-        if (current === enabled) return;
+        if (current === enabled && !(enabled && this.failures.has(pluginClass))) return;
         this.enabled.set(pluginClass, enabled);
         this.configManager.setConfiguration(ENABLED_GROUP, this.keyOf(pluginClass), String(enabled));
         const plugin = this.plugins.get(pluginClass);
@@ -84,7 +87,7 @@ export class PluginManager {
         const version = this.lifecycleVersions.get(pluginClass);
         await operation;
         if (this.lifecycleVersions.get(pluginClass) !== version || this.enabled.get(pluginClass) !== enabled) return;
-        this.eventBus.post(new PluginChanged(plugin as Plugin, enabled));
+        this.eventBus.post(new PluginChanged(this.plugins.get(pluginClass) as Plugin, enabled));
         this.notify();
     }
 
@@ -97,6 +100,7 @@ export class PluginManager {
         const pluginClass = this.toClass(pluginOrClass);
         if (!pluginClass) return "disabled";
         if (this.failures.has(pluginClass)) return "failed";
+        if (this.loading.has(pluginClass) && this.isEnabled(pluginClass)) return "loading";
         return this.isEnabled(pluginClass) ? "enabled" : "disabled";
     }
 
@@ -142,30 +146,65 @@ export class PluginManager {
     }
 
     private async startPlugin(pluginClass: PluginClass): Promise<void> {
-        const plugin = this.plugins.get(pluginClass);
+        let plugin = this.plugins.get(pluginClass);
         if (!plugin || plugin.isStarted()) return;
         const version = (this.lifecycleVersions.get(pluginClass) ?? 0) + 1;
         this.lifecycleVersions.set(pluginClass, version);
         try {
+            if (pluginClass.load && !this.loaded.has(pluginClass)) {
+                this.loading.add(pluginClass);
+                this.failures.delete(pluginClass);
+                this.notify();
+                let download = this.downloads.get(pluginClass);
+                if (!download) {
+                    download = pluginClass.load().catch(error => {
+                        this.downloads.delete(pluginClass);
+                        throw error;
+                    });
+                    this.downloads.set(pluginClass, download);
+                }
+                const implementation = await download;
+                if (this.lifecycleVersions.get(pluginClass) !== version || !this.isEnabled(pluginClass)) return;
+                const previous = plugin;
+                plugin = this.injector.runWith(() => new implementation());
+                plugin.setEnabledState(true);
+                this.plugins.set(pluginClass, plugin);
+                this.pluginClasses.delete(previous);
+                this.pluginClasses.set(plugin, pluginClass);
+                this.loaded.add(pluginClass);
+            }
             await plugin.start();
             if (this.lifecycleVersions.get(pluginClass) !== version || !plugin.isStarted() || !this.isEnabled(pluginClass)) return;
             this.eventBus.register(plugin);
             this.failures.delete(pluginClass);
         } catch (error) {
             if (this.lifecycleVersions.get(pluginClass) !== version) return;
+            try {
+                await plugin.stop();
+            } catch (stopError) {
+                console.error(`[PluginManager] ${pluginClass.descriptor.name} cleanup failed`, stopError);
+            }
+            if (this.lifecycleVersions.get(pluginClass) !== version) return;
             this.failures.set(
                 pluginClass,
                 error instanceof Error ? error.message : String(error),
             );
             console.error(`[PluginManager] ${pluginClass.descriptor.name} failed to start`, error);
+        } finally {
+            if (this.lifecycleVersions.get(pluginClass) === version) {
+                this.loading.delete(pluginClass);
+                this.downloads.delete(pluginClass);
+            }
         }
         this.notify();
     }
 
     private async stopPlugin(pluginClass: PluginClass): Promise<void> {
+        this.lifecycleVersions.set(pluginClass, (this.lifecycleVersions.get(pluginClass) ?? 0) + 1);
+        this.loading.delete(pluginClass);
+        this.failures.delete(pluginClass);
         const plugin = this.plugins.get(pluginClass);
         if (!plugin || !plugin.isStarted()) return;
-        this.lifecycleVersions.set(pluginClass, (this.lifecycleVersions.get(pluginClass) ?? 0) + 1);
         this.eventBus.unregister(plugin);
         try {
             await plugin.stop();

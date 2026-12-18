@@ -43,6 +43,7 @@ export function PluginListPanel({
         [configManager],
     );
     const [search, setSearch] = useState("");
+    const [onDemandOnly, setOnDemandOnly] = useState(false);
     const [view, setView] = useState<View>(() => {
         const requested = takePendingConfiguration();
         return requested ? { kind: "plugin", pluginClass: requested } : { kind: "list" };
@@ -90,7 +91,8 @@ export function PluginListPanel({
     const pinned = getPinnedPlugins(configManager);
     const pluginClasses = pluginManager
         .getPluginClasses()
-        .filter((pluginClass) => !pluginClass.descriptor.hidden && matches(pluginClass, needle))
+        .filter((pluginClass) => !pluginClass.descriptor.hidden && matches(pluginClass, needle)
+            && (!onDemandOnly || pluginClass.load))
         .sort((a, b) =>
             comparePlugins(
                 { name: a.descriptor.name, pinned: pinned.has(a.descriptor.name) },
@@ -98,7 +100,7 @@ export function PluginListPanel({
                 needle,
             ),
         );
-    const showClientRow = !needle || CLIENT_NAME.toLowerCase().includes(needle);
+    const showClientRow = !onDemandOnly && (!needle || CLIENT_NAME.toLowerCase().includes(needle));
 
     return (
         <div className="rl-plugin-list">
@@ -136,6 +138,12 @@ export function PluginListPanel({
                     ) : null}
                 </label>
             </div>
+            <div className="rl-plugin-filters" role="group" aria-label="Plugin source">
+                <button type="button" className="rl-sidebar-text-button" aria-pressed={!onDemandOnly}
+                    onClick={() => setOnDemandOnly(false)}>All plugins</button>
+                <button type="button" className="rl-sidebar-text-button" aria-pressed={onDemandOnly}
+                    onClick={() => setOnDemandOnly(true)}>On demand</button>
+            </div>
             <div className="rl-sidebar-scrollable rl-plugin-list-items">
                 {showClientRow ? (
                     <PluginListItem
@@ -150,6 +158,8 @@ export function PluginListPanel({
                         name={pluginClass.descriptor.name}
                         description={pluginClass.descriptor.description}
                         failure={pluginManager.getFailure(pluginClass)}
+                        status={pluginManager.getState(pluginClass) === "loading" ? "Downloading…" :
+                            pluginClass.load ? "On demand · downloads when first enabled" : undefined}
                         pinned={pinned.has(pluginClass.descriptor.name)}
                         onPin={(pin) =>
                             setPluginPinned(configManager, pluginClass.descriptor.name, pin)

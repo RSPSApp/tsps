@@ -4,6 +4,7 @@
  *
  * Ported to TypeScript. BSD 2-Clause License, see ./LICENSE.
  */
+import "./GuidePanel.css";
 import { useCallback, useEffect, useState, useSyncExternalStore, type MouseEvent } from "react";
 
 import { NavigationButton } from "@runelite/client/ui/NavigationButton";

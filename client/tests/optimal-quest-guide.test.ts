@@ -16,6 +16,7 @@ import { ClientToolbar } from "@runelite/client/ui/ClientToolbar";
 import { GuideConfig } from "../game/plugins/optimalquestguide/GuideConfig";
 import { GuidePanel } from "../game/plugins/optimalquestguide/GuidePanel";
 import { GuidePlugin } from "../game/plugins/optimalquestguide/GuidePlugin";
+import { HUB_PLUGINS } from "@runelite/client/plugins/hub";
 import {
     cssColor,
     isQuestShown,
@@ -192,21 +193,27 @@ const set = (key: string, value: unknown) => configManager.setConfiguration(Guid
 async function main(): Promise<void> {
     // CORE_PLUGINS pulls in WebGL plugins Node can't load, so read the list's source.
     const corePlugins = readFileSync(new URL("../runelite/client/plugins/index.ts", import.meta.url), "utf8");
-    assert.match(corePlugins, /^\s+GuidePlugin,$/m, "listed in the plugin hub");
+    assert.doesNotMatch(corePlugins, /import .*GuidePlugin/, "guide code is absent from core imports");
+    const listing = HUB_PLUGINS.find(plugin => plugin.descriptor.configKey === "guideplugin")!;
+    assert.ok(listing.load, "listed as an on-demand plugin");
+    assert.equal(await listing.load(), GuidePlugin);
     const pluginManager = new PluginManager(bus, configManager);
     const injector = pluginManager.getInjector();
     const toolbar = injector.get<ClientToolbar>(ClientToolbar);
     injector.provide(CLIENT_TOKEN, engine);
-    pluginManager.loadCorePlugins([GuidePlugin]);
+    const opened: string[] = [];
+    toolbar.onOpenPanel(button => opened.push(button.tooltip));
+    pluginManager.loadCorePlugins([listing]);
     await settle();
     const tooltips = () => toolbar.getNavigations().map((button) => button.tooltip);
     assert.deepEqual(tooltips(), [], "off on fresh installs");
 
-    await pluginManager.setPluginEnabled(GuidePlugin, true);
+    await pluginManager.setPluginEnabled(listing, true);
     assert.equal(configManager.getConfiguration("runelite", "guideplugin"), "true", "RuneLite's enabled key");
     const button = toolbar.getNavigations().find((b) => b.tooltip === "Optimal Quest Guide");
     assert.ok(button, "the sidebar button");
     assert.equal(button!.getPriority(), 7);
+    assert.deepEqual(opened, ["Optimal Quest Guide"], "enabling the guide opens its panel");
     const plugin = pluginManager.getPlugins().find((p) => p instanceof GuidePlugin) as GuidePlugin;
     assert.ok(plugin?.isStarted());
 
@@ -255,9 +262,13 @@ async function main(): Promise<void> {
     engine.gameState = ENGINE_LOGGED_IN;
     unsubscribe();
 
-    await pluginManager.setPluginEnabled(GuidePlugin, false);
+    await pluginManager.setPluginEnabled(listing, false);
     assert.deepEqual(tooltips(), [], "the button goes when turned off");
     varManager.setVarp(COOKS_ASSISTANT_VARP, 0);
+    const stoppedView = plugin.getView();
+    bus.post(new GameTick());
+    set("showCompletedQuests", true);
+    assert.equal(plugin.getView(), stoppedView, "disabled guide does no tick or config work");
     console.log("optimal-quest-guide: ok");
 }
 

@@ -1,0 +1,15 @@
+{
+  "format": 1,
+  "plugins": [
+    {
+      "id": "optimal-quest-guide",
+      "name": "Optimal Quest Guide",
+      "author": "cesoun",
+      "category": "Quests",
+      "version": "1.0.0",
+      "description": "Follow the OSRS Wiki quest order and check your progress and skill requirements.",
+      "directory": "optimalquestguide",
+      "configKey": "guideplugin"
+    }
+  ]
+}

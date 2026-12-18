@@ -107,6 +107,11 @@ function within(sites, query) {
  * Where objects with this name are placed (and can be clicked), anywhere in the world: `{ name, id, x, y, z }` each. `name` is
  * the object's name or a RegExp; `near` ({ x, y, z? }) with `radius` narrows and sorts nearest first; `limit` (default 50).
  */
+// Locs the game refuses until a quest is done, as TSPS gates them: quests/DoricsQuest.Quest.js answers Doric's anvil (2031) and whetstone
+// (10641) with his chat until Doric's Quest is complete. A site of one of these ids carries `quests`; tests/player-sdk-object-sites.test.cjs
+// keeps the table in step with the quest plugin.
+const LOC_QUESTS = Object.freeze({ 2031: ["Doric's Quest"], 10641: ["Doric's Quest"] });
+
 function objectSites(query = {}) {
   if (!built) return [];
   // A script's RegExp comes from another realm, so `instanceof` fails for it.
@@ -115,7 +120,7 @@ function objectSites(query = {}) {
   const out = [];
   for (const [key, sites] of built.byName) {
     if (pattern ? !pattern.test(built.names.get(key)) : key !== wanted) continue;
-    for (const site of within(sites, query)) out.push({ name: built.names.get(key), id: site.id, x: site.x, y: site.y, z: site.z, ...(query.near ? { distance: site.distance } : {}) });
+    for (const site of within(sites, query)) out.push({ name: built.names.get(key), id: site.id, x: site.x, y: site.y, z: site.z, ...(LOC_QUESTS[site.id] ? { quests: [...LOC_QUESTS[site.id]] } : {}), ...(query.near ? { distance: site.distance } : {}) });
   }
   if (query.near) out.sort((a, b) => a.distance - b.distance);
   return out.slice(0, Math.max(1, Math.min(query.limit ?? 50, 500)));
@@ -139,4 +144,4 @@ function nameElements(markersByElement) {
   return names;
 }
 
-module.exports = { build, objectSites, nameElements, markersOf: (id) => built?.markers.get(id) ?? [], isBuilt: () => built != null };
+module.exports = { build, objectSites, LOC_QUESTS, nameElements, markersOf: (id) => built?.markers.get(id) ?? [], isBuilt: () => built != null };

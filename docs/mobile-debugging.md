@@ -21,6 +21,7 @@ bundle load, so the previous page's data is still available after a crash and a 
   __osrsDiagnostics.current;          // this page's session
   __osrsDiagnostics.previous;         // the prior page (clean or crashed)
   __osrsDiagnostics.lastCrash;        // most recent uncleanly-ended session
+  __osrsDiagnostics.crashes;          // last 5 crashes, newest first
   __osrsDiagnostics.exportJson();     // full handoff payload as JSON text
   __osrsDiagnostics.copy();           // copy JSON to clipboard
   __osrsDiagnostics.download();       // download osrs-diagnostics-<time>.json
@@ -28,8 +29,9 @@ bundle load, so the previous page's data is still available after a crash and a 
   __osrsDiagnostics.clearSavedSessions();
   ```
 
-The viewer has tabs for **Current**, **Previous** and **Last crash**, and buttons for **Copy JSON**,
-**Download JSON**, **Flush now** and **Clear saved sessions**.
+The viewer has tabs for **Current**, **Previous**, **Last crash** and older retained crashes
+(**Crash 2** … **Crash 5**), plus buttons for **Copy JSON**, **Download JSON**, **Flush now** and
+**Clear saved sessions**.
 
 ## What is recorded
 
@@ -64,13 +66,14 @@ Storage keys are under `osrs.mobilediag.v1.*` in `localStorage`:
   page is killed by the OS/browser, the last heartbeat shows how far it got and how long it was
   silent.
 - `previous` — the session from the prior page (clean or unclean).
-- `lastCrash` — kept until a newer unclean session replaces it or the user clears saved sessions, so
-  a second reload does not erase the crash.
+- `crashes` — a ring of up to 5 unclean sessions, newest first. A new crash never erases the older
+  ones until the ring is full; each snapshot is trimmed and the oldest is dropped first if storage
+  is tight. The legacy single `lastCrash` key is migrated on first load.
 
 A session is marked **ended cleanly** on `pagehide` (navigation/reload/close). If the next load finds
 an active session with `ended: false`, it is flagged in `recovery` with `reason:
-"unclean-shutdown"`, its last heartbeat and silent time, copied to `lastCrash` and shown in the
-viewer. `pageshow` restores a bfcache session (`session-resume`). Main-thread stalls longer than 2 s
+"unclean-shutdown"`, its last heartbeat and silent time, added to the front of `crashes` and shown
+in the viewer. `pageshow` restores a bfcache session (`session-resume`). Main-thread stalls longer than 2 s
 are logged as `hang` events while the page is still running; frame gaps and long tasks are recorded
 separately. If `localStorage` is blocked or full, recording continues in memory and the summary marks
 `persisted: false` without breaking startup.
@@ -84,7 +87,9 @@ separately. If `localStorage` is blocked or full, recording continues in memory 
   "exportedAt": "2026-12-18T...",
   "current": { "v": 1, "id": "...", "startedAt": 0, "env": {}, "phases": [], "events": [], "samples": [], "summary": {}, "heartbeat": {} },
   "previous": { "...": "same shape" },
-  "lastCrash": { "recovery": { "detectedAt": 0, "reason": "unclean-shutdown", "lastHeartbeatAt": 0, "lastElapsedMs": 0, "silentMs": 0 } }
+  "crashes": [
+    { "v": 1, "id": "...", "recovery": { "detectedAt": 0, "reason": "unclean-shutdown", "lastHeartbeatAt": 0, "lastElapsedMs": 0, "silentMs": 0 } }
+  ]
 }
 ```
 

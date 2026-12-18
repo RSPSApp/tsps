@@ -10,8 +10,6 @@ import {
 import type { DiagnosticsSessionData } from "../../game/diagnostics/DiagnosticsTypes";
 import { eventText, fmtMs, fmtNum, fmtTime, summaryLines } from "./format";
 
-type View = "current" | "previous" | "lastCrash";
-
 const colors = {
     bg: "rgba(12, 14, 24, 0.97)",
     panel: "rgba(255,255,255,0.055)",
@@ -194,23 +192,26 @@ export function DiagnosticsReport({ store }: { store: DiagnosticsStore }): JSX.E
     const subscribe = useCallback((listener: () => void) => store.subscribe(listener), [store]);
     const getSnapshot = useCallback(() => store.getVersion(), [store]);
     useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
-    const [view, setView] = useState<View>("current");
+    const [view, setView] = useState<string>("current");
     const [notice, setNotice] = useState("");
     const current = store.getSession();
     const previous = store.getPrevious();
-    const lastCrash = store.getLastCrash();
-    const session =
-        view === "lastCrash" && lastCrash
-            ? lastCrash
-            : view === "previous" && previous
-              ? previous
-              : current;
+    const crashes = store.getCrashes();
+    const crashIndex = view.startsWith("crash-") ? Number(view.slice(6)) : -1;
+    const selectedCrash = crashIndex >= 0 ? crashes[crashIndex] : undefined;
+    const session = selectedCrash ?? (view === "previous" && previous ? previous : current);
+    const activeView = selectedCrash ? view : view === "previous" && previous ? "previous" : "current";
 
-    const tabs: Array<[View, string, boolean]> = [
+    const tabs: Array<[string, string, boolean]> = [
         ["current", "Current", true],
         ["previous", previous ? `Previous${previous.recovery ? " (crash)" : ""}` : "Previous", !!previous],
-        ["lastCrash", lastCrash ? "Last crash" : "Last crash", !!lastCrash],
+        ...crashes.map((_crash, index): [string, string, boolean] => [
+            `crash-${index}`,
+            index === 0 ? "Last crash" : `Crash ${index + 1}`,
+            true,
+        ]),
     ];
+    const lastCrash = crashes[0];
 
     const doAction = async (label: string, action: () => boolean | Promise<boolean>): Promise<void> => {
         try {
@@ -233,7 +234,7 @@ export function DiagnosticsReport({ store }: { store: DiagnosticsStore }): JSX.E
                         style={{
                             ...buttonStyle,
                             opacity: enabled ? 1 : 0.35,
-                            background: view === id ? "rgba(142,167,255,0.38)" : buttonStyle.background,
+                            background: activeView === id ? "rgba(142,167,255,0.38)" : buttonStyle.background,
                         }}
                     >
                         {label}
@@ -256,7 +257,9 @@ export function DiagnosticsReport({ store }: { store: DiagnosticsStore }): JSX.E
                     {lastCrash.recovery?.silentMs !== undefined
                         ? ` (${fmtMs(lastCrash.recovery.silentMs)} before reload)`
                         : ""}
-                    . Select “Last crash” and copy/download the JSON for handoff.
+                    . {crashes.length > 1
+                        ? `${crashes.length} crashes are retained; use the crash tabs to view them. `
+                        : "Select “Last crash” and copy/download the JSON for handoff."}
                 </div>
             )}
             <Summary session={session} />

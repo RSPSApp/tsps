@@ -107,7 +107,8 @@ export type DiagnosticsExport = {
     exportedAt: string;
     current: DiagnosticsSessionData;
     previous?: DiagnosticsSessionData;
-    lastCrash?: DiagnosticsSessionData;
+    /** Uncleanly-ended sessions, newest first (up to MAX_RETAINED_CRASHES). */
+    crashes: DiagnosticsSessionData[];
 };
 
 export type DiagnosticsStorage = {
@@ -118,9 +119,12 @@ export type DiagnosticsStorage = {
 
 export const DIAG_VERSION = 1 as const;
 export const DIAG_KEY_PREFIX = "osrs.mobilediag.v1";
+export const MAX_RETAINED_CRASHES = 5;
 export const DIAG_KEYS = {
     active: `${DIAG_KEY_PREFIX}.active`,
     heartbeat: `${DIAG_KEY_PREFIX}.heartbeat`,
     previous: `${DIAG_KEY_PREFIX}.previous`,
+    crashes: `${DIAG_KEY_PREFIX}.crashes`,
+    /** Legacy single-crash key, still read once when migrating old stored data. */
     lastCrash: `${DIAG_KEY_PREFIX}.lastCrash`,
 } as const;

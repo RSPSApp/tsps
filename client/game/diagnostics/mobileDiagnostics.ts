@@ -131,6 +131,9 @@ function exposeDebugApi(diagnostics: DiagnosticsStore): void {
         get lastCrash() {
             return diagnostics.getLastCrash();
         },
+        get crashes() {
+            return diagnostics.getCrashes();
+        },
         exportData: () => diagnostics.exportData(),
         exportJson: (pretty = true) => diagnostics.exportJson(pretty),
         download: () => downloadDiagnostics(),

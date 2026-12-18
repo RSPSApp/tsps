@@ -3,6 +3,7 @@ import { DistantWorldPlugin } from "../../../game/plugins/distantworld/DistantWo
 import { CharactersPlugin } from "../../../game/plugins/characters/CharactersPlugin";
 import { AnimationSmoothingConfig } from "../../../game/plugins/animationsmoothing/AnimationSmoothingConfig";
 import { BugReportPlugin } from "../../../game/plugins/bugreport/BugReportPlugin";
+import { DiagnosticsPlugin } from "../../../game/plugins/diagnostics/DiagnosticsPlugin";
 import { VoiceChatPlugin } from "../../../game/plugins/voice/VoiceChatPlugin";
 import { AnimationSmoothingPlugin } from "../../../game/plugins/animationsmoothing/AnimationSmoothingPlugin";
 import { BankPlugin } from "../../../game/plugins/bank/BankPlugin";
@@ -166,6 +167,7 @@ export const CORE_PLUGINS: ReadonlyArray<PluginClass> = [
     ShortestPathPlugin,
     // After VoiceChatPlugin: while voice chat holds the chatbox Report button, its clicks are voice's.
     BugReportPlugin,
+    DiagnosticsPlugin,
     MouseHighlightPlugin,
     WikiPlugin,
     // Last: draws the tooltips the plugins above add (RuneLite's TooltipOverlay).

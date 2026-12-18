@@ -5,6 +5,8 @@ import { DiagnosticsStore } from "../game/diagnostics/DiagnosticsStore";
 import type { DiagnosticsStorage } from "../game/diagnostics/DiagnosticsTypes";
 import { RenderMonitor } from "../game/diagnostics/RenderMonitor";
 import { RenderStats } from "../game/render/RenderStats";
+import { createDiagnosticsNavigationButton } from "../game/plugins/diagnostics/DiagnosticsPanel";
+import { DiagnosticsPlugin } from "../game/plugins/diagnostics/DiagnosticsPlugin";
 
 class MemoryStorage implements DiagnosticsStorage {
     readonly values = new Map<string, string>();
@@ -226,6 +228,17 @@ test("render monitor emits one sample per second with slow-frame counts", () => 
     assert.equal(samples[0].loadedMaps, 5);
     assert.equal(samples[0].sw, 400);
     assert.equal(store.getSession().summary.slowFrames, 25);
+});
+
+test("diagnostics plugin adds the sidebar tab and is always on", () => {
+    assert.equal(DiagnosticsPlugin.descriptor.name, "Diagnostics");
+    assert.equal(DiagnosticsPlugin.descriptor.enabledByDefault, true);
+    assert.equal(DiagnosticsPlugin.descriptor.toggleable, false);
+    assert.equal(DiagnosticsPlugin.descriptor.hidden, true);
+    const button = createDiagnosticsNavigationButton();
+    assert.equal(button.tooltip, "Diagnostics");
+    assert.equal(button.priority, 99);
+    assert.equal(typeof button.panel, "function");
 });
 
 test("export payload carries current, previous and last crash", () => {

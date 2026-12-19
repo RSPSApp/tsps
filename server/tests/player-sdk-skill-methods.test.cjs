@@ -101,6 +101,19 @@ test("skillMethods: a gated skill names its quest, as TSPS gates it (Herblore: D
   assert.match(src, /function canUseHerblore\(player\) \{\s*if \(questDone\(player, "druidic_ritual"\)\)/);
 });
 
+test("skillMethods: a fletching recipe names the quest TSPS gates it on (fletching.json quest: ogre arrows, brutal arrows)", async (t) => {
+  const bot = await scenario(t, { at: [3222, 3218, 0] });
+  const fletch = bot.sdk.data.server.skillMethods({ skill: "fletching" });
+  const questsOf = (name) => fletch.find((m) => m.name === name)?.quests;
+  assert.deepEqual(questsOf("Ogre arrow shaft"), ["Big Chompy Bird Hunting"]);
+  assert.deepEqual(questsOf("Flighted ogre arrow"), ["Big Chompy Bird Hunting"]);
+  assert.deepEqual(questsOf("Bronze brutal"), ["Zogre Flesh Eaters"]);
+  assert.equal(questsOf("Arrow shaft"), undefined, "an ungated recipe has no quests field");
+  // The gate is TSPS's own: Shared.Fletching refuses a recipe whose quest state the player lacks.
+  const src = require("node:fs").readFileSync(require("node:path").join(__dirname, "../plugins/skills/fletching/Shared.Fletching.js"), "utf8");
+  assert.match(src, /if \(recipe\.quest && !questState\(player, recipe\.quest\)\) return false;/);
+});
+
 test("skillMethods: Prayer lists the altar offerings and the Ectofuntus chain from TSPS's own data, not only burying", async (t) => {
   const bot = await scenario(t, { at: [3222, 3218, 0] });
   const prayer = bot.sdk.data.server.skillMethods({ skill: "prayer" });

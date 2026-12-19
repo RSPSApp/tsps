@@ -28,7 +28,8 @@
  * `at.watch`, on a stall, who catches a thief there: `{ owners, guards, radius, safeUnderOwner? }` (see the stall rows below). Where
  * the source has no level or XP the field is null. `quests`:
  * the quests the row needs first, by name, only on a gated row: the skill's own (Herblore: Druidic Ritual, as the skill guide says) and the
- * recipe's (Herblore's Mixing.chooseRecipe: Sanfew serum needs Zogre Flesh Eaters, Extended super antifire Dragon Slayer II). A recipe
+ * recipe's (Herblore's Mixing.chooseRecipe: Sanfew serum needs Zogre Flesh Eaters, Extended super antifire Dragon Slayer II;
+ * Shared.Fletching's recipe quest: ogre arrows need Big Chompy Bird Hunting, brutal arrows Zogre Flesh Eaters). A recipe
  * that needs a quest only started, or a quest stage, lists the quest (done first is enough). `unlock` gates (Barbarian Training) are not
  * quests and are not listed.
  */
@@ -36,7 +37,7 @@
 // Skills the game refuses until a quest is done, as TSPS gates them: herblore/Common.Herblore canUseHerblore checks druidic_ritual
 // ("You must complete the Druidic Ritual quest to unlock the Herblore skill."). tests/player-sdk-skill-methods.test.cjs keeps the two in step.
 const SKILL_QUESTS = Object.freeze({ herblore: ["Druidic Ritual"] });
-// A recipe's quest key (herblore.json `quest`, "key" or "key:started", or `questKey` with `questStage`) as the quest's name, the name
+// A recipe's quest key (herblore.json or fletching.json `quest`, "key" or "key:started", or `questKey` with `questStage`) as the quest's name, the name
 // questComplete reads back (QuestRuntime.questNamed); a quest TSPS has not registered under that key is left out. Found by key, not by a
 // name made from the key, which loses an apostrophe ("eadgars ruse" is not "Eadgar's Ruse").
 function questNamesOf(keys) {
@@ -235,6 +236,8 @@ function build(core) {
   const fletching = require("../plugins/skills/data/fletching.json");
   for (const recipe of fletching.recipes ?? []) {
     const group = fletching.groups?.[recipe.group] ?? {};
+    // fletching.json `quest` ([key, "started"]), as Shared.Fletching refuses the recipe without it: ogre and brutal arrows.
+    const quests = questNamesOf([recipe.quest?.[0]]);
     const tools = group.tool ? [(fletching.tools?.[group.tool] ?? [group.tool]).map(named).filter(Boolean)] : [];
     add({ skill: "fletching", kind: "make", name: named(recipe.output), level: recipe.level ?? null, xp: recipe.xp ?? null, tools,
       inputs: (recipe.materials ?? []).map(([gameval, count]) => {
@@ -242,7 +245,7 @@ function build(core) {
         const any = [fletching.alternatives?.[gameval] ?? gameval].flat().map((entry) => named(entry?.item ?? entry)).filter(Boolean);
         return any.length > 1 ? { name: any[0], count, any } : { name: any[0] ?? named(gameval), count };
       }), outputs: [named(recipe.output)].filter(Boolean),
-      at: null, members: recipe.members === true });
+      at: null, members: recipe.members === true, ...(quests.length ? { quests } : {}) });
   }
 
   const crafting = require("../plugins/skills/data/crafting.json");

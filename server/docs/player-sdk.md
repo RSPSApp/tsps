@@ -224,7 +224,7 @@ TSPS's own definitions (static) or the packets the client is sent:
    (rows built by `scripts/player-sdk-skill-methods.cjs` and written to `plugins/player-sdk/data/skill-methods.json` by `scripts/player-sdk-data.cjs`; Prayer lists burying, the Chaos altar's offerings as `kind: "offer"` rows from `bone-altars.json`,
    and the Ectofuntus chain: grinding bonemeal at the loader, filling slime at the pool, worship; Magic lists each combat spell's runes
    as `inputs` and the normal and Ancient teleports from `SpellTeleports`, with `at: { spell, spellbook, teleport: { x, y, z } }`, the centre of the 5x5 square it lands in, null for Teleport to House, and `members` and `quests` as the game gates each cast; Crafting lists soft clay, clay used
-   with any container of water as `Pottery.Crafting.js` makes it, `xp: 0`); `npcClusters("options", ["bank"])` finds NPCs by what they offer; `sdk.client.queries.unmetRequirements`
+   with any container of water as `Pottery.Crafting.js` makes it, `xp: 0`; a gated row names its `quests`: Herblore's Druidic Ritual and its recipes', and the fletching recipes TSPS refuses without a quest, ogre arrows on Big Chompy Bird Hunting and brutal arrows on Zogre Flesh Eaters); `npcClusters("options", ["bank"])` finds NPCs by what they offer; `sdk.client.queries.unmetRequirements`
    checks skills, items, quests and varbits as `planTravel` checks a transport.
 2. **Teleports in `planTravel`: spells and home teleports done.** `planTravel(..., { teleports: true })` and `walkTo(..., { teleports:
    true })` start a route with a spell or home teleport the player can cast (runes, levels, spellbook, Wilderness level), imported from

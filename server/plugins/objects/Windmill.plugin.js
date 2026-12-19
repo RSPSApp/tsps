@@ -35,6 +35,15 @@ const FLOUR_ATTRIBUTE = "windmill:flour";
 const FLOUR_KIND_ATTRIBUTE = "windmill:flour-kind";
 /** `qip_cook_hopper_leaver`: the player pulls the hopper controls. */
 const LEVER_ANIMATION = 3571;
+/**
+ * The controls shown swapped to `inactivehopperlevers` when pulled. `hopperlevers1` (24964, Lumbridge mill) is the one
+ * recorded swapping. `hopperlevers6` (2484, Hosidius), `hopperlevers3` (24965, Zanaris) and `hopperlevers4` (24966,
+ * Ardougne) are our inference, unrecorded: they share 24964's model (1381), and 24967 (model 1382) is the cache's only
+ * pulled controls. The model-25318 controls (2607 Cooks' Guild, 36592 Prifddinas, 52592 Civitas illa Fortis, 55402
+ * Aldarin) have no pulled variant, and 2607 is recorded pulled with no loc change (rsprox 232/03181 ticks 4810-4813 and
+ * 5342, normal world): they get the pull and sounds without a swap.
+ */
+const SWAPPING_LEVERS = new Set([24964, 2484, 24965, 24966]);
 /** `inactivehopperlevers`: the pulled controls (no options), shown for two ticks before `hopperlevers1` is back. */
 const PULLED_LEVER = 24967;
 const PULLED_LEVER_TICKS = 2;
@@ -151,7 +160,7 @@ function useGrainOnHopper(event) {
  */
 function pullLever(player, object) {
   player.performAnimation(new core.Animation(LEVER_ANIMATION));
-  if (!object) return;
+  if (!object || !SWAPPING_LEVERS.has(object.getId())) return;
   const area = object.getPrivateArea?.() ?? null;
   const current = core.MapObjects.get(object.getId(), object.getLocation(), area);
   // Someone else's pull may already show the pulled controls.

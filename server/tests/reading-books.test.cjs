@@ -24,7 +24,7 @@ const CacheDefinitions = {
   },
 };
 const api = new Proxy({
-  core: { Animation, Graphic: class { constructor(id) { this.id = id; } }, CacheDefinitions },
+  core: { DialogueChainBuilder: class { constructor() { this.entries = []; } add(entry) { this.entries.push(entry); return this; } }, PlayerDialogue: class { constructor(index, text, head) { this.text = text; this.head = head; } }, ActionDialogue: class { constructor(index, action) { this.action = action; } }, Animation, Graphic: class { constructor(id) { this.id = id; } }, CacheDefinitions },
   onItemAction: (name, actions) => itemActions.set(name, actions),
   onInterfaceActionButton: (ids, handler) => ids.forEach((id) => buttons.set(id, handler)),
   onCustomEvent: (name, handler) => events.set(name, [...(events.get(name) ?? []), handler]),
@@ -46,6 +46,7 @@ function reader() {
     sendItemOnInterfaces: (id, item, zoom) => { state.objects.set(id, { item, zoom }); return sender; },
     sendInterfaceScript: (id, args) => { state.order.push(["script", id, args]); return sender; },
     sendConfig: () => sender,
+    closeChatForPlayerAction: () => { state.order.push(["close-chat"]); return sender; },
     sendVarbit: (id, value) => { state.varbits.push([id, value]); state.order.push(["varbit", id, value]); return sender; },
     sendInterfaceRemoval: () => { state.open = -1; return sender; },
   };
@@ -53,6 +54,7 @@ function reader() {
     getPacketSender: () => sender,
     performAnimation: (animation) => state.animations.push(animation.id),
     performGraphic: () => {},
+    getDialogueManager: () => ({ startDialogues: (chain) => { state.chain = chain.entries; } }),
   };
   return { player, state };
 }
@@ -431,4 +433,83 @@ test("another indexed book replacing the open Cocktail guide still clears busy a
   for (const handler of events.get("interface:closed") ?? []) handler({ player, interfaceId: INDEXED });
   assert.deepEqual(state.varbits.at(-1), [BUSY, 0], "busy is cleared once the replacing book closes");
   assert.equal(state.animations.at(-1), -1, "the reading pose is cleared too");
+});
+
+// The PR author's RSProx capture of reading the Moonclan manual (2026-12-19, stream 303, ticks 1377-1403): the player says
+// the words are missing, then Continue opens the book and closes the chatbox (Basics of Magic, eight spreads, 16 pages, the
+// right page of the last one blank). The blanked names are as sent: "V", "V-" and "J--".
+test("the Moonclan manual has the player comment first, then opens Basics of Magic (#783)", () => {
+  const { player, state } = reader();
+  itemActions.get("Moonclan manual").Read({ player });
+  assert.equal(state.open, -1, "the book waits for Continue");
+  assert.equal(state.chain[0].text, "Hmmm, seems some of the words are missing from this book...");
+  assert.equal(state.chain[0].head, 555);
+  state.chain[1].action.execute();
+  assert.equal(state.open, BOOK);
+  assert.deepEqual(state.order.filter(([kind]) => kind === "open" || kind === "close-chat").slice(-2), [["open", BOOK], ["close-chat"]],
+    "the book opens, then the line leaves the chatbox");
+  assert.equal(state.texts.get(uid(6)), "Basics of Magic");
+  assert.equal(state.texts.get(uid(44)), "The Basics of Magic");
+  assert.equal(state.texts.get(uid(60)), "This primer has been collated");
+  assert.deepEqual(state.varbits, [[BUSY, 1]]);
+  for (let i = 0; i < 7; i++) press(player, 77);
+  assert.equal(state.texts.get(uid(9)), "15");
+  assert.equal(state.texts.get(uid(44)), "By regular concentrated");
+  assert.equal(state.texts.get(uid(60)), "");
+});
+
+// rsprox capture of Gianne's cook book (rev 303): a contents page of thirteen links in three groups, then a spread per
+// dish with its picture on line 5 (Tangled Toad's Legs is spread 2, pages 5-6).
+test("Gianne's cook book opens its contents and a spread per dish (#783)", () => {
+  const { player, state } = reader();
+  itemActions.get("Gianne's cook book").Read({ player });
+  assert.equal(state.open, INDEXED);
+  assert.equal(state.texts.get(indexed(6)), "Gianne's Cook Book");
+  assert.equal(state.texts.get(indexed(45)), "<col=000080>Gnome Bowls");
+  assert.equal(state.texts.get(indexed(80)), "Tangled Toad's Legs");
+  assert.equal(state.texts.get(indexed(97)), "Cheese & Tomato Batta");
+
+  pressIndexed(player, 80); // Tangled Toad's Legs
+  assert.equal(state.texts.get(indexed(10)), "5");
+  assert.equal(state.texts.get(indexed(45)), "<col=000080>Tangled Toad's Legs");
+  assert.deepEqual(state.objects.get(indexed(17)), { item: 2187, zoom: 300 });
+  assert.equal(state.texts.get(indexed(53)), "Shape a portion of fresh");
+  assert.equal(state.texts.get(indexed(67)), "Tangled Toads Legs was a");
+
+  pressIndexed(player, 110); // next: Worm Hole
+  assert.equal(state.texts.get(indexed(45)), "<col=000080>Worm Hole");
+  pressIndexed(player, 9); // contents
+  pressIndexed(player, 99); // Vegetable Batta, the last spread
+  assert.equal(state.texts.get(indexed(10)), "27");
+  assert.deepEqual(state.objects.get(indexed(17)), { item: 2281, zoom: 300 });
+  assert.equal(state.hidden.get(indexed(110)), true, "next is hidden on the last spread");
+});
+
+// Capture of the Security book: a contents spread (Chapters on the left, Account Tips on the right) and three more
+// spreads, pages 1-8; the next button leaves on the last, the contents button shows past the first (#783).
+test("the Security book opens Account Security with its contents and three more spreads (#783)", () => {
+  const { player, state } = reader();
+  itemActions.get("Security book").Read({ player });
+  assert.equal(state.open, INDEXED);
+  assert.equal(state.texts.get(indexed(6)), "Account Security");
+  assert.equal(state.texts.get(indexed(10)), "1");
+  assert.equal(state.texts.get(indexed(11)), "2");
+  assert.equal(state.texts.get(indexed(45)), "<col=00007f>Chapters</col>");
+  assert.equal(state.texts.get(indexed(79)), "Account Tips");
+  assert.equal(state.texts.get(indexed(82)), "Stronghold of Security");
+  assert.equal(state.texts.get(indexed(63)), "Upgrade to a <col=7f0000>Jagex Account</col>,");
+  assert.equal(state.hidden.get(indexed(108)), true, "previous is hidden on the first spread");
+  assert.equal(state.hidden.get(indexed(9)), true, "the contents button is hidden on the first spread");
+
+  pressIndexed(player, 110); // next: Password Tips, pages 3-4
+  assert.equal(state.texts.get(indexed(10)), "3");
+  assert.equal(state.texts.get(indexed(45)), "<col=00007f>Password Tips</col>");
+  assert.equal(state.texts.get(indexed(47)), "A good password should be");
+  pressIndexed(player, 110);
+  pressIndexed(player, 110); // pages 7-8
+  assert.equal(state.texts.get(indexed(45)), "<col=00007f>Stronghold of Security</col>");
+  assert.equal(state.texts.get(indexed(74)), "<col=7f0000>equipment</col> though!");
+  assert.equal(state.hidden.get(indexed(110)), true, "next is hidden on the last spread");
+  pressIndexed(player, 9); // back to the contents
+  assert.equal(state.texts.get(indexed(10)), "1");
 });

@@ -24,6 +24,7 @@ import { GameConstants } from "../../../GameConstants";
 import { Animation } from "../../../model/Animation";
 import { PluginManager } from "../../../../plugins/PluginManager";
 import type { NpcSpawnLineage } from "./NpcSpawnLineage";
+import { measuredRegenTicks } from "./NpcRegenRates";
 import type { NpcTypeCustomisationView } from "../../../../net/protocol/ClientProtocol";
 
 /**
@@ -215,6 +216,8 @@ export class NPC extends Mobile {
     private hitpointRegenClock = 0;
     /** Ticks per level a drained stat, or a hitpoint, comes back; a boss can restore faster (the Corporeal Beast). */
     private statRestoreTicks = NPC.STAT_RESTORE_TICKS;
+    /** The cycle regeneration was paused at (pauseRegeneration), or null while it runs. */
+    private regenerationPausedAt: number | null = null;
 
     constructor(id: number, position: Location) {
         super(position)
@@ -225,6 +228,10 @@ export class NPC extends Mobile {
             this.setHitpoints(this.hitpoints = 10);
         } else {
             this.setHitpoints(this.getDefinition().getHitpoints());
+            // A monster with a measured regen interval (Greater Nechryael 5, lesser demon 20...);
+            // an encounter plugin may still set its own after spawn.
+            const measured = measuredRegenTicks(this.getDefinition().getName());
+            if (measured !== undefined) this.statRestoreTicks = measured;
         }
     }
     private static NPC_IMPLEMENTATION_MAP: Map<number, any>;
@@ -462,9 +469,12 @@ export class NPC extends Mobile {
             // doing - fighting, walking home or idle - so a reset monster keeps its damage. The
             // interval is the stat one: measured NPC regen rates list the same hitpoint and stat
             // rate for every NPC that regenerates both, 100 ticks unless listed (Wiki,
-            // User:Orion/Regen; Monster: "All monsters will recover hitpoints fairly slowly").
+            // User:Orion/Regen; Monster: "All monsters will recover hitpoints fairly slowly"); the
+            // listed ordinary monsters are in data/definitions/npc-regen-rates.json, encounter
+            // rates in their plugins.
             // "combat:no-regen": an NPC that doesn't regenerate hitpoints (Nex, Vet'ion's hounds).
-            if (++this.hitpointRegenClock >= this.statRestoreTicks) {
+            // A paused NPC (pauseRegeneration: Zulrah under the swamp) keeps its clock where it stopped.
+            if (this.regenerationPausedAt === null && ++this.hitpointRegenClock >= this.statRestoreTicks) {
                 this.hitpointRegenClock = 0;
                 if (this.hitpoints > 0 && !this.hitpointsLocked && !this.hasFlag("combat:no-regen")
                     && this.hitpoints < this.getMaxHitpoints()) {
@@ -680,7 +690,7 @@ export class NPC extends Mobile {
         const base = this.getMaxLevel(skill);
         const drained = this.drainedLevels.get(skill);
         if (!drained) return base;
-        const restored = Math.max(0, Math.floor((World.getProcessCycle() - drained.cycle) / this.statRestoreTicks));
+        const restored = Math.max(0, Math.floor((this.regenerationCycle() - drained.cycle) / this.statRestoreTicks));
         drained.level = Math.min(base, drained.level + restored);
         drained.cycle += restored * this.statRestoreTicks;
         if (drained.level === base) this.drainedLevels.delete(skill);
@@ -706,7 +716,7 @@ export class NPC extends Mobile {
         const base = this.getMaxLevel(skill);
         if (this.statDrainImmune && level < base) return;
         this.getCurrentLevel(skill);
-        const cycle = this.drainedLevels.get(skill)?.cycle ?? World.getProcessCycle();
+        const cycle = this.drainedLevels.get(skill)?.cycle ?? this.regenerationCycle();
         level = this.previewCurrentLevel(skill, level);
         if (level === base) this.drainedLevels.delete(skill);
         else this.drainedLevels.set(skill, { level, cycle });
@@ -739,6 +749,32 @@ export class NPC extends Mobile {
 
     public setStatRestoreTicks(ticks: number): void {
         this.statRestoreTicks = Math.max(1, Math.trunc(ticks));
+    }
+
+    /**
+     * Stops hitpoint and drained-stat regeneration where it stands until resumeRegeneration,
+     * which carries on from the same point (Wiki, User:Orion/Regen: Zulrah's regen pauses
+     * during its phase transitions). Pausing twice keeps the first pause.
+     */
+    public pauseRegeneration(): void {
+        if (this.regenerationPausedAt === null) this.regenerationPausedAt = World.getProcessCycle();
+    }
+
+    /** Resumes regeneration: drained stats owe nothing for the paused cycles. */
+    public resumeRegeneration(): void {
+        if (this.regenerationPausedAt === null) return;
+        const paused = Math.max(0, World.getProcessCycle() - this.regenerationPausedAt);
+        for (const drained of this.drainedLevels.values()) drained.cycle += paused;
+        this.regenerationPausedAt = null;
+    }
+
+    public isRegenerationPaused(): boolean {
+        return this.regenerationPausedAt !== null;
+    }
+
+    /** The cycle drained stats restore against: the pause's own while regeneration is paused. */
+    private regenerationCycle(): number {
+        return this.regenerationPausedAt ?? World.getProcessCycle();
     }
 
     /** Wiki NPC damage formula; configured caps still bound scripted attacks. */

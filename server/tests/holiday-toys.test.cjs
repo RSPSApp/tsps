@@ -155,3 +155,11 @@ test('snow will not fall in Soul Wars\' waiting area (Wiki, Snow: Prohibited are
  assert.equal(Snow._test.piles.size,1,'snow falls just outside the waiting area');
  tick(30);
 });
+test('every colour of toy horsey plays its sequence with the Wiki overhead (#783)',()=>{
+ for(const colour of ['black','brown','grey','white']){
+  const {p,container,slot,log}=player(`horsey_${colour}`);
+  click(p,container,slot,'Play-with');
+  assert.deepEqual(log.anims,[c.getSeqId(`human_playhorsey_${colour}`)],colour);
+  assert.deepEqual(log.says,['Just say neigh to gambling!'],colour);
+ }
+});

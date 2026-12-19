@@ -655,6 +655,7 @@ export class Player extends Mobile {
         if (this.getHitpoints() > 0) {
             timed("stats", () => this.processStatRestoration(World.getProcessCycle()));
         }
+        this.getPacketSender().flushAfterInterfaceRemoval();
     }
 
     /**

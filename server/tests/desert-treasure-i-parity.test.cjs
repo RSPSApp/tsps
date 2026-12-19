@@ -1505,7 +1505,7 @@ test('completion: the scroll holds the last line; closing it brings the Ancient 
   assert.equal(h.quest.getStage(p), 15);
   assert.ok(!said(p, "I should go and let Eblis know what's happened here..."), 'the player line waits');
   runTicks(h, 1);
-  assert.equal(runtime.completionScrollKey(p), 'desert_treasure_i', 'the scroll opens a tick later');
+  assert.equal(runtime.completionScrollKey(p), 'desert_treasure_i', 'the scroll opened on the hand-in tick');
   fire(h.events['interface:closed'], { player: p, interfaceId: 153 });
   assert.equal(p.book, 'ancient');
   assert.equal(p.messages.at(-1), 'A strange wisdom has filled your mind...');

@@ -484,6 +484,7 @@ module.exports = function registerMonkeyMadnessIIQuest(api) {
 
   let quest;
   let gloughEncounter;
+  let dukeTraining;
 
   // ==========================================================================
   // Small helpers
@@ -1083,6 +1084,7 @@ module.exports = function registerMonkeyMadnessIIQuest(api) {
       return;
     }
     if (optionOf(event) !== "Talk-to") return;
+    if (dukeTraining.handleTalk(event)) return;
     if (NARNODE_IDS.has(npcId) && handleNarnodeTalk(event)) return;
     if (ANITA_IDS.has(npcId) && handleAnitaTalk(event)) return;
     if (LORI_IDS.has(npcId) && handleLoriTalk(event)) return;
@@ -2279,6 +2281,11 @@ module.exports = function registerMonkeyMadnessIIQuest(api) {
   });
 
   gloughEncounter = require("../monkeymadnessii/Scene.MonkeyMadnessII").attach(api, { stageOf });
+
+  dukeTraining = require("../monkeymadnessii/Training.MonkeyMadnessII")(api, {
+    isComplete: player => quest.isComplete(player),
+    experienceWithheld: player => quest.experienceWithheld(player),
+  });
 
   require("../monkeymadnessii/Dungeon.MonkeyMadnessII").attach(api, {
     hasAccess: player => stageOf(player) >= STAGE_ARCHER_ASKED,

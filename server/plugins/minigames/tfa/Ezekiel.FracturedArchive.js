@@ -79,6 +79,8 @@ const DAMAGE = {
   MELEE: 35, MELEE_TANK_PRAYED: 0.3, MAGIC: 25, STAR: 25, SWORD: 45, SWORD_MAX: 70, SWORD_ON_HIM: 30, SWORD_ON_HIM_BONUS: 120,
   BARRAGE: 40, BARRAGE_PRAYED: 0.5, HEAL_SHARE: 0.05,
 };
+/** Wiki (The Fractured Archive/Strategies): a flying sword deals its damage "and inflicting a bleed starting at 2 damage". */
+const SWORD_BLEED = 2;
 const STAR_DELAYS = [34, 64, 94];
 const SWORD_TIMER = { id: 87, fill: 60, cycles: 390 };
 const SWORD_CHARGE = { id: 42, width: 30, full: 32 };
@@ -295,6 +297,7 @@ class EzekielRoom extends Raid.Room {
     for (const player of this.fighters()) {
       if (!this.inLane(state, Shared.standingOn(player)) || this.rollOut(player, state)) continue;
       Shared.damage(player, Shared.random(Math.floor(damage / 2), damage));
+      Shared.api().emitCustomEvent("combat:bleed", { target: player, damage: SWORD_BLEED });
     }
     this.later(TIME.SWORDS_GONE, () => {
       this.swords.delete(sword);
@@ -628,4 +631,4 @@ module.exports = function registerEzekiel(api) {
   // A click mid-roll chains the next roll at once (user: no delay between them).
 };
 
-Object.assign(module.exports, { EzekielRoom, LAYOUT, HITPOINTS, TIME, DAMAGE });
+Object.assign(module.exports, { EzekielRoom, LAYOUT, HITPOINTS, TIME, DAMAGE, SWORD_BLEED });

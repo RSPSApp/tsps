@@ -613,18 +613,19 @@ export class MovementQueue {
             this.beforeStep = { cycle: World.getProcessCycle(), at: this.character.getLocation(),
                 followX: this.followX, followY: this.followY, moving: this.isMoving };
         }
+        if (this.externalMovementUntil > Date.now()) {
+            // A stepWhileHeld step waits here and is taken once the external movement ends.
+            this.isMoving = this.getMobility().canMove();
+            this.movedThisCycle = this.isMoving;
+            if (this.isMoving) this.lastMoveCycle = World.getProcessCycle();
+            return;
+        }
         const heldStep = this.heldStep;
         this.heldStep = null;
         if (heldStep) {
             this.points.clear();
             this.points.push(new Point(this.character.getLocation().transform(heldStep.dx, heldStep.dy),
                 Direction.fromDeltas(heldStep.dx, heldStep.dy)));
-        }
-        if (this.externalMovementUntil > Date.now()) {
-            this.isMoving = this.getMobility().canMove();
-            this.movedThisCycle = this.isMoving;
-            if (this.isMoving) this.lastMoveCycle = World.getProcessCycle();
-            return;
         }
         const ownerLabel = this.ownerLabel();
         if (

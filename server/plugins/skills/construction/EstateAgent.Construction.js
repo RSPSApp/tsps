@@ -60,7 +60,7 @@ function pay(event, amount, refusal = `You need ${amount.toLocaleString("en-US")
 function giveGuide(event) {
   if (!stillAtAgent(event)) return;
   const inventory = event.player.getInventory();
-  if (inventory.contains(Items.CONSTRUCTION_GUIDE) || event.player.getBanks().some(bank => bank?.contains(Items.CONSTRUCTION_GUIDE))) {
+  if (api.core.Bank.owns(event.player, Items.CONSTRUCTION_GUIDE)) { // a bank placeholder (amount 0) is no guide
     say(event, "You already have a Construction guide.");
   } else if (inventory.getFreeSlots() === 0) {
     say(event, "Make some space in your inventory and I can give you a Construction guide.");

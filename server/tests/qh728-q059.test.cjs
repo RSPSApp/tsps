@@ -147,6 +147,7 @@ function setup({ barcrawl = true } = {}) {
         moveTo(at) { this.movedTo = [at.getX(), at.getY(), at.getZ()]; },
         forceChat(text) { (this.overheads ??= []).push(text); },
         setFlag(flag) { (this.flags ??= new Set()).add(flag); },
+        removeFlag(flag) { this.flags?.delete(flag); },
         setVisible(value) { this.visible = value; },
         getSize: () => 1,
         isRegistered: () => true,
@@ -362,7 +363,8 @@ test('q059 mandatory handler route: start gate, bridge, key, door, light, wall, 
   const junior = h.spawned.at(-1);
   assert.equal(junior.getId(), 979);
   assert.equal(junior.transformationId, 976, 'it appears as horror_dagannoth_jr1');
-  assert.deepEqual([junior.def.x, junior.def.y], [2509, 4637]);
+  // #7645: one of the three recorded tiles (local 1002632 and 1003149, 1002955, 1003193).
+  assert.ok(['2509,4637', '2506,4643', '2507,4646'].includes(`${junior.def.x},${junior.def.y}`), `it rises on ${junior.def.x},${junior.def.y}`);
   const forms = [];
   for (let tick = 0; tick < 8; tick++) {
     h.process();

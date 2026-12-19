@@ -440,6 +440,10 @@ function rewardLines(quest, player) {
 
 /** The key of the quest whose completion scroll each player last opened (completionScrollKey). */
 const completionScrolls = new WeakMap();
+/** A completion scroll waiting for the open chatbox to close, by player: { quest, questPoints }. */
+const pendingCompletedScrolls = new WeakMap();
+/** Players whose completion rewards are being applied just before their completion scroll opens. */
+const preparingCompletionScrolls = new WeakSet();
 
 /**
  * Which quest's completion scroll the player has (or last had) open: a quest that acts once its
@@ -497,32 +501,80 @@ function chatboxOpen(player) {
 
 /**
  * Completion scroll entry point. Rewards, jingle and message fire immediately in
- * complete(); the scroll has to wait when the completion happens inside an open
- * chatbox, because the hand-in dialogue closes the interface right after the
- * action returns (sendInterfaceRemoval) and would wipe it. Polls a tick at a time
- * until the dialogue/prompt is gone, then opens it. A player who logs out while
- * waiting gets no scroll.
+ * complete(); when no chatbox is open the scroll opens immediately too, in the same
+ * tick. During a conversation the hand-in dialogue closes the interface right after
+ * the action returns (sendInterfaceRemoval), which would wipe a scroll opened inside
+ * it, so the scroll waits for that close: the sender's after-removal queue opens it
+ * once the turn's interface changes have settled (still that tick), with a one-tick
+ * poll fallback for callers whose chatbox is not a real packet sender. A player who
+ * logs out while waiting gets no scroll.
  */
 function showCompletedScroll(player, quest, questPoints) {
   if (player.isRegistered?.() === false) return;
-  const { CountdownTask, TaskManager } = coreApi ?? {};
-  // Always defer at least a tick: during a hand-in action the dialogue manager already
-  // reports inactive, but NpcDialogues still sends sendInterfaceRemoval right after the
-  // action returns and would wipe a scroll opened now.
-  if (!CountdownTask || !TaskManager) {
+  if (!chatboxOpen(player)) {
+    pendingCompletedScrolls.delete(player);
     openCompletedScroll(player, quest, questPoints);
     return;
   }
-  TaskManager.submit(
+  const pending = { quest, questPoints };
+  pendingCompletedScrolls.set(player, pending);
+  const sender = player.getPacketSender?.();
+  if (typeof sender?.afterInterfaceRemoval === "function") {
+    sender.afterInterfaceRemoval(() => openPendingCompletedScroll(player));
+  }
+  const { CountdownTask, TaskManager } = coreApi ?? {};
+  if (!CountdownTask || !TaskManager) {
+    if (typeof sender?.afterInterfaceRemoval !== "function") {
+      pendingCompletedScrolls.delete(player);
+      openCompletedScroll(player, quest, questPoints);
+    }
+    return;
+  }
+  const poll = () => TaskManager.submit(
     new CountdownTask(player, 1, () => {
-      if (player.isRegistered?.() === false) return;
-      if (chatboxOpen(player)) {
-        showCompletedScroll(player, quest, questPoints);
+      if (pendingCompletedScrolls.get(player) !== pending) return;
+      if (player.isRegistered?.() === false) {
+        pendingCompletedScrolls.delete(player);
         return;
       }
+      if (chatboxOpen(player)) {
+        poll();
+        return;
+      }
+      pendingCompletedScrolls.delete(player);
       openCompletedScroll(player, quest, questPoints);
     })
   );
+  poll();
+}
+
+/** Open a completion scroll queued behind a chatbox once its interface removal has run. */
+function openPendingCompletedScroll(player) {
+  const pending = pendingCompletedScrolls.get(player);
+  if (!pending) return;
+  if (chatboxOpen(player)) {
+    const sender = player.getPacketSender?.();
+    if (typeof sender?.afterInterfaceRemoval === "function") {
+      sender.afterInterfaceRemoval(() => openPendingCompletedScroll(player));
+    }
+    return;
+  }
+  pendingCompletedScrolls.delete(player);
+  if (player.isRegistered?.() === false) return;
+  openCompletedScroll(player, pending.quest, pending.questPoints);
+}
+
+/**
+ * skill-level-up:hold: live keeps a quest reward's level-up (message, graphic and pop-up)
+ * back while its completion scroll is being opened, queued or up, announcing it the tick
+ * after the player closes the scroll (rsprox 243/921981 t795->t797->t798, 922261
+ * t714->t716->t717, 922415 t679->t681->t682).
+ */
+function holdLevelUpForCompletionScroll(request) {
+  const player = request?.player;
+  if (!player) return;
+  if (preparingCompletionScrolls.has(player) || pendingCompletedScrolls.has(player)
+    || player.getInterfaceId?.() === COMPLETED_GROUP) request.hold = true;
 }
 
 /**
@@ -626,6 +678,7 @@ function registerQuestWidgets(api) {
   // SideJournalDefaults asks for the list when it mounts the quest tab.
   api.onCustomEvent("quest:list-refresh", ({ player }) => refreshQuestList(player, true));
   api.onPlayerLevelUp?.(refreshQuestRequirements);
+  api.onCustomEvent("skill-level-up:hold", holdLevelUpForCompletionScroll);
   api.onCustomEvent("quest:is-complete", answerIsComplete);
   api.onCustomEvent("quest:is-started", answerIsStarted);
   api.onCustomEvent("quest:get-stage", answerGetStage);
@@ -943,7 +996,17 @@ function registerQuest(api, def) {
       player.setAttribute(QUEST_POINTS_ATTRIBUTE, points | 0);
       player.getPacketSender().sendConfig(QUEST_POINTS_VARP, points | 0);
 
-      if (def.onReward) def.onReward(player, quest, options);
+      if (def.onReward) {
+        // A reward's XP may level a skill: hold that level-up until the scroll below has been
+        // shown and closed, as live does, rather than opening a pop-up that the scroll wipes.
+        const scrollPending = options.scroll !== false;
+        if (scrollPending) preparingCompletionScrolls.add(player);
+        try {
+          def.onReward(player, quest, options);
+        } finally {
+          if (scrollPending) preparingCompletionScrolls.delete(player);
+        }
+      }
       // A plain add would clamp at a capped stack; giveReward's forceAdd floors what does not fit.
       if (def.rewardItemId !== undefined) giveReward(player, def.rewardItemId, 1);
       quest.announceCompletion(player, options);

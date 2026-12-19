@@ -825,6 +825,66 @@ test('the chest with both pieces already carried or worn opens, shuts and finds 
   }
 });
 
+test('two chest clicks in one tick play one opening and one box (912123 tick 11338: one oploc, one opening)', () => {
+  const { quest, cleanup } = registerQuestPlugin();
+  const swaps = [];
+  const replaceInPlace = core.ObjectManager.replaceInPlace;
+  core.ObjectManager.replaceInPlace = (from, to) => swaps.push([from.getId(), to.getId()]);
+  try {
+    const location = new core.Location(2613, 3189, 0);
+    const chest = { getId: () => core.ObjectIdentifiers.CHEST, getLocation: () => location, getType: () => 10, getFace: () => 0 };
+    const click = (player) => PluginManager.emitObjectInteraction({
+      player, objectId: core.ObjectIdentifiers.CHEST, object: chest,
+      definition: { getName: () => 'Chest', getInteractions: () => ['Search'] }, clickType: 1, handled: false,
+    });
+    const openSeq = { id: core.CacheDefinitions.getSeqId('human_openchest'), delay: 10 };
+
+    // Both pieces held: the empty search.
+    const held = playerFixture(inventoryFixture(new Map([[I().KHAZARD_HELMET, 1]])));
+    held.equipment.set(core.Equipment.BODY_SLOT, I().KHAZARD_ARMOUR);
+    quest.setStage(held, 2);
+    const boxes = held.boxes.length;
+    click(held);
+    click(held);
+    assert.deepEqual(held.animations, [openSeq], 'one opening animation');
+    assert.deepEqual(held.sounds, [{ id: 52, delay: 10 }], 'one open sound');
+    core.TaskManager.process();
+    assert.equal(held.boxes.length, boxes + 1, 'one box');
+    assert.deepEqual(held.sounds.slice(1), [{ id: 51, delay: 45 }], 'one close sound');
+    core.TaskManager.process();
+    core.TaskManager.process();
+    PluginManager.emitCustomEvent('interface:closed', { player: held, interfaceId: 229 });
+
+    // The hand-over: one opening, the pieces once.
+    const inventory = inventoryFixture();
+    const fresh = playerFixture(inventory);
+    quest.setStage(fresh, 1);
+    click(fresh);
+    click(fresh);
+    assert.deepEqual(fresh.animations, [openSeq], 'one opening animation on the hand-over');
+    assert.deepEqual(fresh.sounds, [{ id: 52, delay: 10 }]);
+    core.TaskManager.process();
+    assert.equal(inventory.getAmount(I().KHAZARD_HELMET), 1);
+    assert.equal(inventory.getAmount(I().KHAZARD_ARMOUR), 1);
+
+    // Once the opening has played, a later click searches again.
+    click(held);
+    assert.equal(held.animations.length, 2, 'a click on a later tick opens again');
+
+    // A cancelTasks(player) before the search fires (cutscenes, bot movement resets) must not strand the guard.
+    const cancelled = playerFixture(inventoryFixture());
+    quest.setStage(cancelled, 1);
+    click(cancelled);
+    core.TaskManager.cancelTasks(cancelled);
+    for (let i = 0; i < 8; i++) core.TaskManager.process();
+    click(cancelled);
+    assert.equal(cancelled.animations.length, 2, 'the chest opens again after the search task was cancelled');
+  } finally {
+    core.ObjectManager.replaceInPlace = replaceInPlace;
+    cleanup();
+  }
+});
+
 test('searching the chest with the set already held still leaves the armour leg', () => {
   // Fixture start: stage 1 with both pieces (for example from a previous save or
   // another source) and a full-ish inventory.

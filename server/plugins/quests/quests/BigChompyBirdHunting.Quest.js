@@ -94,6 +94,12 @@ module.exports = function registerBigChompyBirdHuntingQuest(api) {
   // MULTI_CHOMPYBIRD_SPITROAST_ENTITY has no generated ObjectIdentifiers entry.
   const CHOMPY_SPIT_ROAST = 6895;
 
+  /** chompy_bird_obj, the item the post-quest Check kills box shows; it has no generated ItemIdentifiers entry. */
+  const CHOMPY_BIRD_OBJ = 2884;
+  /** Claim-hats: skillmulti (270) mode 33 "Which hat would you like?" (rsprox 243/923350 t2079). */
+  const HAT_MENU_MODE = 33;
+  const HAT_MENU_TITLE = "Which hat would you like?";
+
   const SWAMP_TOAD = NpcIdentifiers.SWAMP_TOAD;
   const CHOMPY_BIRD = NpcIdentifiers.CHOMPY_BIRD;
   const DEAD_CHOMPY = NpcIdentifiers.CHOMPY_BIRD_2;
@@ -894,12 +900,47 @@ module.exports = function registerBigChompyBirdHuntingQuest(api) {
     return ask?.steps?.filter((step) => step.type === "condition") ?? null;
   }
 
-  /** The cache's Claim-hats option uses the same bow/kill/space checks as showing him a bow. */
-  function claimHats({ player, npc, npcId }) {
-    if (!quest.isComplete(player)) return false;
+  /**
+   * Rantz's hat dialogue: a bow used on him after the quest (capture tick 1643), and Claim-hats' refusals (no bow,
+   * too few kills, no space), which are unrecorded, so ours replays the dialogue for them.
+   */
+  function hatDialogue(player, npc, npcId) {
     const request = { player, npc, npcId, variant: page(RANTZ_PAGE, "after-big-chompy-bird-hunting"), select: hatClaimSteps };
     api.emitCustomEvent("npc-dialogue:start", request);
     return request.handled === true;
+  }
+
+  /**
+   * Claim-hats (rsprox 243/923350 t2079-2086, 243/923857 the same): skillmulti mode 33 "Which hat would you
+   * like?" listing every hat the kills have earned, the free slots as its count (18, then 17). A pick gives the hat
+   * with an objectbox naming its rank, and the menu opens again once the box is continued.
+   */
+  function claimHats({ player, npc, npcId }) {
+    if (!quest.isComplete(player)) return false;
+    const kills = chompyKills(player);
+    const earned = CHOMPY_HATS.filter((hat) => kills >= hat.kills).sort((a, b) => a.kills - b.kills);
+    if (!hasChompyBow(player) || freeSlots(player) <= 0 || earned.length === 0) return hatDialogue(player, npc, npcId);
+    const items = earned.map((hat) => hat.item);
+    player.getPacketSender().sendCreationMenu(new api.core.CreationMenu(HAT_MENU_TITLE, items, {
+      execute: (itemId) => pickHat(player, npc, npcId, earned.find((hat) => hat.item === itemId)),
+    }, { mode: HAT_MENU_MODE, maxAmount: freeSlots(player) }));
+    return true;
+  }
+
+  function pickHat(player, npc, npcId, hat) {
+    if (!hat) return;
+    const before = hatsClaimed(player);
+    grantHat(player, hat.label);
+    // Picking a hat already claimed (or losing the bow or the space meanwhile) is unrecorded: ours, the dialogue.
+    if (hatsClaimed(player) === before) {
+      hatDialogue(player, npc, npcId);
+      return;
+    }
+    const rank = hat.label.replace(/\b[a-z]/g, (c) => c.toUpperCase());
+    player.getDialogueManager().startDialogues(new api.core.DialogueChainBuilder()
+      .add(new ItemStatementDialogue(0, hat.item, "<col=0000ff>~ Rantz gives you the hat ~<br><col=0000ff>~ as a reward for"
+        + ` your chompy bird kill total. ~<br><col=000080>~ This is the hat for <col=800000>${rank} <col=000080>~`))
+      .add(new api.core.ActionDialogue(1, { execute: () => claimHats({ player, npc, npcId }) })));
   }
 
   /** RFD already offers this topic; its transcript leaves the continuation to the main quest. */
@@ -933,7 +974,7 @@ module.exports = function registerBigChompyBirdHuntingQuest(api) {
     if (event.itemId === OGRE_BOW || (CHOMPY_BOWS.has(event.itemId) && quest.isComplete(player))) {
       if (quest.isComplete(player)) {
         // The capture's bow on Rantz after the quest (tick 1643): straight to "You show Rantz the marks on your bow.".
-        if (claimHats({ player, npc: event.target, npcId })) event.handled = true;
+        if (hatDialogue(player, event.target, npcId)) event.handled = true;
       } else if (stage >= STAGE_RANTZ_MISSED && stage < STAGE_KILLED_CHOMPY) {
         play("talking-to-rantz-after-he-failed-using-the-ogre-bow-on-rantz");
       }
@@ -1154,11 +1195,31 @@ module.exports = function registerBigChompyBirdHuntingQuest(api) {
     }
   }
 
-  /** Both bows show the shared kill marks; the pre-quest refusal is captured at ticks 1089, 1358. */
+  /**
+   * Both bows show the shared kill marks; the pre-quest refusal is captured at ticks 1089, 1358. After the quest one
+   * tick sends the total, a rank line and an objectbox with the chompy bird, the box ending "<br><col=0000ff>" + rank.
+   * Recorded ranks: 0 kills "<col=0000ff>You've not even started." (rsprox 243/923344 t423, 243/923855 t520) and the
+   * Ogre Expert band "~ You're an Ogre Expert! ~" (243/950003 t386, comp ogre bow at 1016 kills).
+   */
+  function checkKillsRank(kills) {
+    if (kills === 0) return "<col=0000ff>You've not even started.";
+    const band = CHOMPY_HATS.reduce((best, hat) => (kills >= hat.kills && (!best || hat.kills > best.kills) ? hat : best), null);
+    // 1-29 kills (no hat band): no rank line (ours; unrecorded).
+    if (!band) return null;
+    const rank = band.label.replace(/\b[a-z]/g, (c) => c.toUpperCase());
+    // Only Ogre Expert is recorded; every other band follows its pattern, with "a"/"an" by the rank's first letter (ours).
+    return `~ You're ${/^[AEIOU]/.test(rank) ? "an" : "a"} ${rank}! ~`;
+  }
+
   function checkKills(event) {
-    if (quest.isComplete(event.player)) {
-      // shortcut: completed-count wording is unrecorded; replace it when a post-quest Check capture is available.
-      event.player.sendMessage(`You've scratched up ${chompyKills(event.player)} kills!`);
+    const { player } = event;
+    if (quest.isComplete(player)) {
+      const kills = chompyKills(player);
+      const rank = checkKillsRank(kills);
+      player.sendMessage(`You've scratched up a total of ${kills} chompy bird kills so far!`);
+      if (rank) player.sendMessage(rank);
+      itemBox(player, CHOMPY_BIRD_OBJ, `You've killed a total of <col=7f0000>${kills}</col> chompy birds so far!`
+        + (rank ? `<br><col=0000ff>${rank}` : ""));
       return true;
     }
     // The capture breaks the line between the two sentences (ticks 1089, 1358).

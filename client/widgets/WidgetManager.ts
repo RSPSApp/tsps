@@ -263,6 +263,15 @@ export class WidgetManager {
     private loader: WidgetLoader;
     private groups: Map<number, WidgetGroupInstance> = new Map();
     private widgetByUid: Map<number, WidgetNode> = new Map();
+    /**
+     * Every script-created child (CC) of a static component, by its child index, however deeply
+     * it is nested in the component's layers: OSRS keeps them in one flat array per component,
+     * so cc_find(component, n) is a direct lookup there. Without this, a CC made inside a layer
+     * (cc_createchild/cc_createsibling) is found only by walking the whole tree, and a script
+     * that builds thousands of them (the Grid Master grid, script 8093) spends most of a
+     * second doing it.
+     */
+    private ccByComponent: Map<number, Map<number, WidgetNode>> = new Map();
     /** The model (type-6) widgets in widgetByUid; dropped whenever widgetByUid changes. */
     private modelWidgets?: WidgetNode[];
     private readonly timerWidgets = new Map<number, WidgetNode>();
@@ -1744,12 +1753,51 @@ export class WidgetManager {
         return this.serverOwnedWidgets.has(widgetUid | 0);
     }
 
+    private indexComponentChild(widget: WidgetNode): void {
+        const childIndex = typeof widget.childIndex === "number" ? widget.childIndex | 0 : -1;
+        const component = typeof (widget as any).id === "number" ? (widget as any).id | 0 : -1;
+        if (childIndex < 0 || component === -1) return;
+        let byIndex = this.ccByComponent.get(component);
+        if (!byIndex) this.ccByComponent.set(component, (byIndex = new Map()));
+        byIndex.set(childIndex, widget);
+    }
+
+    private unindexComponentChild(widget: WidgetNode | null | undefined): void {
+        if (!widget) return;
+        const component = typeof (widget as any).id === "number" ? (widget as any).id | 0 : -1;
+        const byIndex = this.ccByComponent.get(component);
+        if (!byIndex || byIndex.get((widget.childIndex ?? -1) | 0) !== widget) return;
+        byIndex.delete((widget.childIndex ?? -1) | 0);
+        if (byIndex.size === 0) this.ccByComponent.delete(component);
+    }
+
+    /**
+     * The CC with `childIndex` among a static component's script-created children, at any depth
+     * of its layers, or undefined. Only a CC that is still registered and still sits under
+     * `component` (the same object) is returned; anything else is for the caller's own search.
+     */
+    findComponentChild(component: WidgetNode, childIndex: number): WidgetNode | undefined {
+        if (((component.childIndex ?? -1) | 0) !== -1 || typeof component.uid !== "number") return undefined;
+        const found = this.ccByComponent.get(component.uid | 0)?.get(childIndex | 0);
+        if (!found || this.widgetByUid.get(found.uid) !== found) return undefined;
+        // Each layer up to the component must still hold the one below at its child index.
+        let child = found;
+        for (let depth = 0; depth < 64; depth++) {
+            const parent = this.widgetByUid.get((child.parentUid ?? -1) | 0);
+            if (!parent || parent.children?.[(child.childIndex ?? -1) | 0] !== child) return undefined;
+            if (parent === component) return found;
+            child = parent;
+        }
+        return undefined;
+    }
+
     /**
      * Register a dynamically created widget (via CC_CREATE) so it can be found by UID
      */
     registerWidget(widget: WidgetNode): void {
         if (widget && typeof widget.uid === "number") {
             this.widgetByUid.set(widget.uid, widget);
+            this.indexComponentChild(widget);
             this.structureVersion++;
             this.modelWidgets = undefined;
             this.updateTimerWidget(widget);
@@ -1764,6 +1812,7 @@ export class WidgetManager {
     unregisterWidget(uid: number): void {
         const widget = this.widgetByUid.get(uid);
         this.maybeInvalidateDynamicChildrenCache(widget);
+        this.unindexComponentChild(widget);
         this.widgetByUid.delete(uid);
         this.structureVersion++;
         this.modelWidgets = undefined;
@@ -1778,6 +1827,7 @@ export class WidgetManager {
     unregisterWidgetTree(widget: WidgetNode): void {
         if (!widget) return;
         this.maybeInvalidateDynamicChildrenCache(widget);
+        this.unindexComponentChild(widget);
         if (typeof widget.uid === "number") {
             this.widgetByUid.delete(widget.uid);
             this.structureVersion++;
@@ -1845,6 +1895,7 @@ export class WidgetManager {
         this.structureVersion++;
         this.groups.clear();
         this.widgetByUid.clear();
+        this.ccByComponent.clear();
         this.modelWidgets = undefined;
         this.timerWidgets.clear();
         this.shortcutWidgets.clear();
@@ -2222,6 +2273,11 @@ export class WidgetManager {
         }
         for (const uid of this.shortcutWidgets.keys()) {
             if ((uid >>> 16) === (groupId | 0)) this.shortcutWidgets.delete(uid);
+        }
+        // The group's components are unloaded or replaced: their CCs go with them (a closed grid
+        // would otherwise keep its ~3,800 CCs alive until it is built again).
+        for (const component of this.ccByComponent.keys()) {
+            if ((component >>> 16) === (groupId | 0)) this.ccByComponent.delete(component);
         }
         const tracked = this.widgetUidsByGroup.get(groupId);
         if (!tracked) {

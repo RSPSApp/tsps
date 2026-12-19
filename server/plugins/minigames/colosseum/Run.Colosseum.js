@@ -578,6 +578,13 @@ class ColosseumRun {
       });
       this.refreshIn = Shared.MUSIC_REFRESH_TICKS;
     }
+    // Volatility keeps the Solarflare orbs past Sol's kill, and live they keep walking until the
+    // chest tick (231/911282 t11392-t11398, removed with the chest at t11399): the wave's clock runs
+    // on for them alone - the wave's and run's durations were already counted on the kill tick.
+    if (this.stage === "won" && this.solarflare) {
+      this.waveTicks++;
+      Hazards.tendKeptSolarflare(this);
+    }
     if (this.stage !== "wave") return true;
     this.waveTicks++;
     for (const npc of [...this.npcs]) {
@@ -787,6 +794,10 @@ class ColosseumRun {
     Hazards.cleared(this);
     Hazards.removeSolGib(this);
     Sol.cleared(this);
+    // Every recorded way out hides the boss bar's hp and empties its container (2249) on the exit
+    // tick, with or without a bar up: deaths at 231/911282 t3791 and t7285 (the teleport tick), the
+    // leave at 243/930008 t5403 (the confirm) and t5405 (the teleport).
+    Shared.api().emitCustomEvent("boss-hud:reset", { player });
     Effects.ended(this);
     this.removeMinimus();
     if (this.sol) Shared.api().removeNpc(this.sol);
@@ -818,6 +829,7 @@ class ColosseumRun {
       player.getSession?.()?.setCurrentMusicTrack?.(Shared.MUSIC.COLOSSEUM);
       Shared.fadeMove(player, () => {
         player.moveTo(Shared.loc(Shared.LOBBY_RESPAWN));
+        Shared.api().emitCustomEvent("boss-hud:reset", { player });
         Shared.sound(player, Shared.SOUND.MODIFIER_GLORY);
         // Capture (R1 5407): civitas_illa_fortis_2 (811) three times on the way out - once
         // without fades, then twice fading out and in - and nothing else (no 782, no 787).

@@ -729,6 +729,15 @@ test("the shortcut data refuses unknown kinds, scripts, animations and keys", ()
   assert.throws(() => build({ ...base, steps: [], colour: "red" }, 0), /unknown key "colour"/);
 });
 
+test("the shortcut data checks a quest requirement's message at load, as it does levelMessage", () => {
+  const base = { name: "Test", object: ObjectIds.STILE, level: 1, steps: [] };
+  const requires = (quest) => [{ skills: { agility: 1 }, quest }];
+  assert.throws(() => build({ ...base, requires: requires({ key: "watchtower", message: { npc: { text: "no id" } } }) }, 0), /quest message needs/);
+  assert.throws(() => build({ ...base, requires: requires([{ key: "grand_tree", message: "ok" }, { key: "tree_gnome_village" }]) }, 0), /quest message needs/);
+  assert.doesNotThrow(() => build({ ...base, requires: requires({ key: "watchtower", message: { npc: { id: 4373, text: "Use the path!", then: "Finish Watchtower." } } }) }, 0));
+  assert.doesNotThrow(() => build({ ...base, requires: requires([{ key: "grand_tree", message: "a" }, { key: "tree_gnome_village", message: "b" }]) }, 0));
+});
+
 test("cache-rotated Kandarin stiles route to the near side and cross their long footprint (#2871)", () => {
   const { RegionManager } = require("../dist/game/collision/RegionManager");
   const { MapObjects } = require("../dist/game/entity/impl/object/MapObjects");

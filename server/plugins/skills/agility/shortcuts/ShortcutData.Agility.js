@@ -192,6 +192,8 @@ function requirementsOf(spec, where) {
     for (const key of Object.keys(alternative)) {
       if (!REQUIREMENT_KEYS.has(key)) throw new Error(`agility-shortcuts.json: unknown requirement "${key}" (${where})`);
     }
+    // A quest's refusal goes to ObstacleRunner.sendMessage like levelMessage, so it is checked the same way.
+    for (const quest of [].concat(alternative.quest ?? [])) levelMessageOf(quest?.message, where, "quest message");
     return alternative.steps ? { ...alternative, steps: template(alternative.steps, where) } : alternative;
   });
 }
@@ -212,16 +214,16 @@ function refusalOf(spec, where) {
 /**
  * The message a player below `level` gets instead of the generic one: a game message, `{ spam }`,
  * `{ mesbox }`, `{ itembox: { item, text } }` or `{ npc: { id, text, ... } }`, or a list of them sent in turn, played by
- * ObstacleRunner.sendMessage.
+ * ObstacleRunner.sendMessage. A quest requirement's `message` takes the same forms.
  */
-function levelMessageOf(spec, where) {
+function levelMessageOf(spec, where, label = "levelMessage") {
   const one = (line) => typeof line === "string"
     || typeof line?.spam === "string"
     || typeof line?.mesbox === "string"
     || (Number.isInteger(line?.itembox?.item) && typeof line.itembox.text === "string")
     || (Number.isInteger(line?.npc?.id) && typeof line.npc.text === "string");
   const valid = Array.isArray(spec) ? spec.length > 0 && spec.every(one) : one(spec);
-  if (!valid) throw new Error(`agility-shortcuts.json: "${where}" levelMessage needs a message, spam, mesbox, itembox { item, text } or npc { id, text }, or a list of them`);
+  if (!valid) throw new Error(`agility-shortcuts.json: "${where}" ${label} needs a message, spam, mesbox, itembox { item, text } or npc { id, text }, or a list of them`);
   return spec;
 }
 

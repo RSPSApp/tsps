@@ -43,6 +43,7 @@ type CombatStats = {
         magic?: number;
         ranged?: number;
     };
+    meleeStrengthBonus?: number;
     defenceBonuses?: {
         stab?: number;
         slash?: number;
@@ -296,11 +297,13 @@ export class NpcDefinitionLoader extends DefinitionLoader {
                     : undefined,
             attackBonuses: {
                 // Accuracy only - damage comes from maxHit, so the dump's
-                // strength/magic/ranged damage bonuses are deliberately unread.
+                // magic and ranged damage bonuses are deliberately unread.
                 melee: monster.attack_bonus,
                 magic: monster.attack_magic,
                 ranged: monster.attack_ranged,
             },
+            // The combat XP bonus formula needs it (NPC.getCombatXpMultiplier).
+            meleeStrengthBonus: monster.strength_bonus,
             defenceBonuses: {
                 stab: monster.defence_stab,
                 slash: monster.defence_slash,
@@ -553,7 +556,7 @@ export class NpcDefinitionLoader extends DefinitionLoader {
                 for (const [index, value] of [
                     [0, stat.attackLevel], [1, stat.strengthLevel], [2, stat.defenceLevel],
                     [3, stat.rangedLevel], [4, stat.magicLevel],
-                    [5, stat.attackBonuses?.melee], [7, stat.attackBonuses?.magic],
+                    [5, stat.attackBonuses?.melee], [6, stat.meleeStrengthBonus], [7, stat.attackBonuses?.magic],
                     [9, stat.attackBonuses?.ranged],
                     [10, stat.defenceBonuses?.stab], [11, stat.defenceBonuses?.slash],
                     [12, stat.defenceBonuses?.crush], [13, stat.defenceBonuses?.magic],

@@ -482,6 +482,9 @@ function beforeDeath(event) {
     fight.clearTentacles();
     Specials.clear(fight);
     const restored = fight.awakened?.enrageHitpoints ?? 140;
+    // The enrage's hitpoints are a phase, not her own pool, so she keeps the combat XP bonus of her
+    // full hitpoints (docs/combat-xp-bonus.md).
+    fight.boss.setCombatXpMultiplier(fight.boss.getCombatXpMultiplier());
     fight.boss.setMaxHitpoints(restored);
     fight.boss.setHitpoints(restored);
     // Capture 3281 (2729): the restoration shows as a 140 heal splat.

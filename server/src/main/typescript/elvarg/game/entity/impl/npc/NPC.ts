@@ -203,8 +203,8 @@ export class NPC extends Mobile {
     private hitpointsLocked: boolean = false;
     /** The headbar (healthbar config id and its width) shown over this NPC, when not the default. */
     private healthBarOverride: { id: number; width: number } | null = null;
-    /** Scales the combat XP players get for damaging this NPC (OSRS gives some bosses less). */
-    private combatXpMultiplier: number = 1;
+    /** A plugin's own combat XP multiplier for this NPC, in place of getCombatXpMultiplier's default; null for none. */
+    private combatXpMultiplier: number | null = null;
     private readonly drainedLevels = new Map<Skill, { level: number; cycle: number }>();
     private statDrainImmune = false;
     /** Optional encounter-owned minimum combat levels; the default remains zero. */
@@ -1403,12 +1403,28 @@ export class NPC extends Mobile {
         return this.healthBarOverride;
     }
 
-    public setCombatXpMultiplier(multiplier: number): void {
+    /** Replaces this NPC's default combat XP multiplier (never multiplies it); null goes back to the default. */
+    public setCombatXpMultiplier(multiplier: number | null): void {
         this.combatXpMultiplier = multiplier;
     }
 
+    /**
+     * What the per-damage combat and Hitpoints XP a player gets for damaging this NPC is multiplied
+     * by (docs/combat-xp-bonus.md): a plugin's own value, else the Wiki's formula on the stats of
+     * this NPC's current form (Combat, revision 15419318, "PvM bonus experience", Mod Ash's
+     * correction of 19 April 2025). A result below 1 becomes 1: the Wiki gives 0% to the weak
+     * monsters whose result is negative, Cow (Nightmare Zone) Hard Mode (-2.5% if truncated) too.
+     * Levels and bonuses are the form's own, or its combat override's; drains do not change them.
+     */
     public getCombatXpMultiplier(): number {
-        return this.combatXpMultiplier;
+        if (this.combatXpMultiplier !== null) return this.combatXpMultiplier;
+        const stats = this.getCurrentDefinition()?.getStats();
+        if (!stats) return 1;
+        const level = (slot: number) => stats[slot] ?? 0;
+        const averageLevel = Math.floor((level(0) + level(1) + level(2) + Math.min(this.getMaxHitpoints(), 2000)) / 4);
+        const averageDefenceBonus = Math.floor((level(10) + level(11) + level(12)) / 3);
+        const steps = Math.floor((39 * averageLevel * (averageDefenceBonus + level(6) + level(5))) / 200000);
+        return steps > 0 ? 1 + steps / 40 : 1;
     }
 
     /**

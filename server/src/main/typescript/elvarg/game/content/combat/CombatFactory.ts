@@ -1386,7 +1386,7 @@ export class CombatFactory {
         // hitpoints 1.33 (4/3), defensive-autocast magic 1.33 (4/3) and
         // defensive-autocast defence 1 (4/4). addExperience keeps the tenths
         // (1 damage is 1.3 hitpoints XP), so nothing is floored here.
-        // Some NPCs give less (the Gemstone Crab 87.5%: 3.5 per damage).
+        // An NPC's combat XP multiplier scales all of these (docs/combat-xp-bonus.md).
         const target = hit.getTarget?.();
         const OSRS_DAMAGE_XP = 4 * (target?.isNpc?.() ? target.getAsNpc().getCombatXpMultiplier?.() ?? 1 : 1);
         // A spell's base XP is paid once per cast by MagicCombatMethod.hits (a splash

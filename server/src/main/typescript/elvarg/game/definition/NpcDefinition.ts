@@ -27,9 +27,10 @@ export class NpcDefinition {
      * Slot layout, populated by NpcDefinitionLoader from monsters-complete.json:
      *   0-4   combat levels: attack, strength, defence, ranged, magic
      *   5,7,9 accuracy bonuses: melee, magic, ranged
+     *   6     melee strength bonus (NPC.getCombatXpMultiplier and NPC.getCurrentMaxHit)
      *   10-14 defence bonuses, in BonusManager.DEFENCE_* order
      *         (stab, slash, crush, magic, ranged)
-     * Slots 6, 8 and 15-17 are unused - damage comes from maxHit directly.
+     * Slot 8 (ranged strength, read by NPC.getCurrentMaxHit) and slots 15-17 are not loaded.
      */
     private static DEFAULT_STATS: number[] = [1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
     private static DEFAULT: NpcDefinition = new NpcDefinition();

@@ -109,7 +109,8 @@ test("a hit in her weakness pays the XP for its damage (orange 6374, melee)", (t
   const hp = npc.getHitpoints();
   meleeHit(player, npc);
   const after = xp(player);
-  assert.equal(after.attack - before.attack, 80, "4 XP a damage");
+  // Her Wiki infobox has no XP bonus, so the formula's +7.5% applies (240 hitpoints, 150 defence bonuses).
+  assert.equal(after.attack - before.attack, 86, "4 XP a damage at the formula's +7.5%");
   assert.ok(after.hitpoints - before.hitpoints >= 26, `Hitpoints XP: ${after.hitpoints - before.hitpoints}`);
   for (let i = 0; i < 3; i++) tick();
   assert.equal(npc.getHitpoints(), hp - 20);
@@ -173,7 +174,7 @@ test("white 6373 takes an air spell, with its Magic XP, and blocks a water spell
   const hp = npc.getHitpoints();
   let before = magic();
   assert.equal(spellHit(player, npc, "WIND_STRIKE").getTotalDamage(), 20);
-  assert.equal(magic() - before, 40, "2 Magic XP a damage");
+  assert.equal(magic() - before, 43, "2 Magic XP a damage at the formula's +7.5%");
   before = magic();
   assert.equal(spellHit(player, npc, "WATER_STRIKE").getTotalDamage(), 0);
   assert.equal(magic(), before, "none for the blocked water spell");

@@ -22,6 +22,7 @@ beforeEach(t => {
 });
 before(async () => {
     await CachePipeline.initialize(require('node:path').resolve(__dirname, '..'));
+    new (require('../dist/game/definition/loader/impl/NpcDefinitionLoader').NpcDefinitionLoader)().load(); // the monsters' own stats and bonuses, as the server loads them
     core = PluginManager.getCoreApi();
     core.RegionManager.init();
     Common.init({ core, emitCustomEvent() { }, removeNpc() { } });
@@ -384,6 +385,14 @@ test('normal lethal blow enters 140 HP enrage and only final lethal damage ends 
     assert.equal(end.preventDeath, false);
     assert.equal(f.fight.over, true);
     assert.equal(f.fight.sanity, 100);
+});
+test('the enrage keeps the combat XP bonus of her full hitpoints', () => {
+    const f = fixture();
+    assert.equal(f.boss.getCombatXpMultiplier(), 1.825, 'the formula on her 900 hitpoints');
+    beforeDeath({ npc: f.boss, preventDeath: false });
+    assert.equal(f.boss.getMaxHitpoints(), 140);
+    // The formula on the enrage's 140 would give 1.45.
+    assert.equal(f.boss.getCombatXpMultiplier(), 1.825);
 });
 test('special incoming damage reduction uses current realm and soul vulnerability', () => {
     const f = fixture();

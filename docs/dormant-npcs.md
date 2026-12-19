@@ -21,13 +21,13 @@ It replaces the old rock-crab-only plugin.
 | Sandy Boulder | King Sand Crab | 7267→7266 |
 | Ice block | Frost Crab | 13790→13789, 13792→13791 |
 
-The Ruins of Tapoyauik's Frost Crabs use the same rise and sink: cache ids 13790/13792 are the hidden Ice blocks and 13789/13791 the awake small and large Frost Crabs. Their model is the horror crab skeleton (`walkanim=horror_crab_walk`, `readyanim=horror_crab_*`), so they use 1316/1314 like the other crabs; the recordings' transform tick shows no sequence, so the rise animation is inferred from that shared skeleton rather than captured.
+The Ruins of Tapoyauik's Frost Crabs: cache ids 13790/13792 are the hidden Ice blocks and 13789/13791 the awake small and large Frost Crabs. Their model is the horror crab skeleton (`walkanim=horror_crab_walk`, `readyanim=horror_crab_*`). Unlike the other crabs they rise with no sequence and take their first step the tick after the transform (rsprox 226/01695 tick 4400, first step on 4401), so `revealAnim` is null and `revealTicks` is 2, which lets it attack the tick after the transform (the count includes the transform tick). The sink is not captured; it uses the skeleton's 1314 like the other crabs.
 
 **Waking.** A player who steps next to a disguise wakes it, unless the crab has become tolerant of them: per the Wiki, crabs can only be fought while they're aggressive.
 Diagonal counts as next to.
-1. Every crab beside the player rises (seq 1316) as its crab form.
+1. Every crab beside the player rises (seq 1316; none for frost crabs) as its crab form.
 2. It takes that form's hitpoints, so a giant rock crab has 180, not its Boulder's 10.
-3. It stands still while it rises: 1316 lasts 74 client cycles, so 3 ticks.
+3. It stands still while it rises: 1316 lasts 74 client cycles, so 3 ticks (frost crabs: attack the tick after).
 4. Then it attacks. Whether each crab may attack (single-way or multi) is the normal combat rules' call.
 
 **Coastal multicombat.** The shipped `world.json` covers Rellekka's rock-crab

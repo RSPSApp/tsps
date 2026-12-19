@@ -189,6 +189,7 @@ test('pulling the controls plays seq 3571 and shows the pulled controls for two 
   m.add(Items.GRAIN);
   assert.equal(m.use(Items.GRAIN), true);
   for (let tick = 0; tick < 3; tick++) core.TaskManager.process();
+  animations.length = 0; // the hopper fill's own seq 3572 is the first test's
 
   // 3181 t1961-1963: the line, seq 3571 and loc 24967 on the click tick, hopperlevers1 back two ticks later.
   assert.equal(pull(), true);

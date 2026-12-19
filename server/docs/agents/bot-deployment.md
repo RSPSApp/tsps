@@ -284,6 +284,27 @@ deployed, removed and asked.
 **Change the engine** (how plans run, keep rows full, ask): `player-sdk/plan/`. Add a call
 to `Plan.PlayerSdk.js`, then to `Control.Bots.js` (an action) and the surfaces that need it.
 
+**What happens when a bot dies: `onDeath` (the plan's, never the script's).** A row, or the plan as the default for every row without its
+own, may list what to do once a bot of the run is back up after dying (respawned, not dying), in order:
+
+| Action | What the plan does |
+| --- | --- |
+| `"regear"` | applies the row's `setup` again (`sdk.plan.setup`) |
+| `{ "restock": { ...an account setup } }` | applies that setup: top up items, coins, supplies (e.g. `{ "restock": { "items": [["Shark", 10]] } }`) |
+| `"return"` | teleports the bot back to the row's `location` (or where the plan was deployed) |
+| `"stop"` | the bot leaves the run (logged out, or its script stopped for a named player); must be last |
+
+```json
+{ "id": "pk_squad", "onDeath": ["return"], "rows": [
+  { "script": "pvp_fighter", "count": 4, "setup": { "kit": "rune" }, "onDeath": ["regear", { "restock": { "items": [["Shark", 10]] } }, "return"] } ] }
+```
+
+Without `onDeath` a death changes nothing, exactly as before. The machinery is `Plans.deathActions` / `Plans.runDeath` in
+`plan/Plans.PlayerSdk.js`, run by the plan keeper on the world's `player:defeated` event; a script never sets itself up and never gets
+`sdk.plan` (`tests/plan-on-death.test.cjs`). Bots no longer have a currency veto: a bot kill pays and a bot's carried coins and blood money
+drop to a bot killer as they do to any player (the old `Bots.plugin.js` handler is gone). Not changed: the pvp_fighter host's own
+"refill after a kill" (`Host.Bots.js`) stays until its loadout moves into a plan row.
+
 **Saved bot accounts (persistent rows).** A row with `persistent: true` logs in *saved players*: the
 accounts of the script's pool (`bots:pool`, set when an account is made) that are offline and match the
 script's `traits` come back as themselves, where they left, with no setup; only

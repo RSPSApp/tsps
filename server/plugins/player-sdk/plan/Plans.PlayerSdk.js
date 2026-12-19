@@ -3,8 +3,8 @@
 // The plan store and engine behind sdk.plan (Plan.PlayerSdk): named sets of deployments started and
 // stopped together. A plan is
 //
-//   { id, name, description?, variables?, trigger?, auto?,
-//     rows: [{ script, count, params?, location?, setup?, prefix?, keep?, near?, persistent?, brain? }
+//   { id, name, description?, variables?, trigger?, auto?, onDeath?,
+//     rows: [{ script, count, params?, location?, setup?, prefix?, keep?, near?, persistent?, brain?, onDeath? }
 //          | { script, players: [names], params? }] }
 //
 // A row with `players` runs the script on players already online (real ones too); a row with
@@ -452,6 +452,27 @@ function normalizeTrigger(given, id, known = {}, variables) {
   return { id: trigger, ask: askRef ?? spec.ask === true, ...(question ? { question } : {}), ...(args ? { args } : {}) };
 }
 
+/** What a plan may do when a bot of it dies (`onDeath`, on a row or as the plan's default), in order. */
+const ON_DEATH = Object.freeze(["regear", "restock", "return", "stop"]);
+
+/**
+ * `onDeath` checked: a list of "regear" (the row's `setup` again), "return" (back to the row's location), "stop" (the bot leaves the
+ * run; last) and `{ restock: <an account setup> }` (top up through sdk.plan.setup, e.g. `{ restock: { items: [...] } }`).
+ * A single entry may be given bare. Nothing given: undefined, and a death changes nothing.
+ */
+function normalizeOnDeath(given, where) {
+  if (given === undefined || given === null || given === false) return undefined;
+  const list = Array.isArray(given) ? given : [given];
+  if (!list.length || list.length > 8) fail(`${where}: onDeath is 1-8 actions (${ON_DEATH.join(", ")})`);
+  const out = list.map((entry) => {
+    if (entry === "regear" || entry === "return" || entry === "stop") return entry;
+    if (entry && typeof entry === "object" && !Array.isArray(entry) && Object.keys(entry).join() === "restock" && entry.restock && typeof entry.restock === "object" && !Array.isArray(entry.restock)) return { restock: { ...entry.restock } };
+    return fail(`${where}: onDeath action ${JSON.stringify(entry)} is not one of regear, return, stop or { restock: { ...an account setup } }`);
+  });
+  if (out.includes("stop") && out.indexOf("stop") !== out.length - 1) fail(`${where}: onDeath "stop" must be last`);
+  return out;
+}
+
 /** One script row checked and tidied (`declared(value, where)` says whether a "$name" is declared in the row's scope). */
 function normalizeLeaf(row, where, known, declared) {
   const params = row?.params ?? {};
@@ -469,7 +490,8 @@ function normalizeLeaf(row, where, known, declared) {
     if (row.brain != null && row.brain !== false) {
       try { brain = Llm.normalizePolicy(row.brain); } catch (error) { fail(`${where}: ${error.message}`); }
     }
-    return { script, count: players.length, params: { ...params }, players: [...new Set(players)], ...(row.setup ? { setup: row.setup } : {}), ...(brain ? { brain } : {}) };
+    const onDeath = normalizeOnDeath(row.onDeath, where);
+    return { script, count: players.length, params: { ...params }, players: [...new Set(players)], ...(row.setup ? { setup: row.setup } : {}), ...(brain ? { brain } : {}), ...(onDeath ? { onDeath } : {}) };
   }
   const counted = declared(row.count, where);
   const count = counted ? row.count : Number(row.count ?? 1);
@@ -486,6 +508,8 @@ function normalizeLeaf(row, where, known, declared) {
   const location = tileVar ? row.location : checkTile(row.location ?? row.at, where);
   if (location) out.location = location;
   if (row.setup) out.setup = row.setup;
+  const onDeath = normalizeOnDeath(row.onDeath, where);
+  if (onDeath) out.onDeath = onDeath;
   if (row.prefix) out.prefix = String(row.prefix).slice(0, 8);
   if (Array.isArray(row.names) && row.names.length) out.names = row.names.map(String).slice(0, max);
   if (row.activity) out.activity = String(row.activity).slice(0, 32);
@@ -507,6 +531,7 @@ function normalize(given, known = {}) {
   if (!rows.length) fail(`Plan ${id} needs 1-${MAX_ROWS} rows`);
   const variables = normalizeVariables(given.variables, id);
   const trigger = normalizeTrigger(given.trigger, id, known, variables);
+  const onDeath = normalizeOnDeath(given.onDeath, `Plan ${id}`);
   if (given.category !== undefined && given.category !== null && !CATEGORIES.includes(given.category)) fail(`Plan ${id}: category must be one of ${CATEGORIES.join(", ")}`);
   const scopes = new Set();
   const tidy = (list, scope, prefix, depth) => list.map((row, index) => {
@@ -544,6 +569,7 @@ function normalize(given, known = {}) {
     id, name, description: String(given.description ?? "").slice(0, 200), ...(given.category ? { category: given.category } : {}), ...(variables ? { variables } : {}),
     ...(given.auto === true ? { auto: true } : {}),
     ...(trigger ? { trigger } : {}),
+    ...(onDeath ? { onDeath } : {}),
     rows: tidied,
   };
 }
@@ -720,7 +746,7 @@ function deploy(id, { location, deploy: deployBots, play, setup: setUp = null, s
   const name = nextInstanceName(plan);
   if (state.deployed.has(name)) fail(`Plan ${plan.name} is already deployed; stop it first`);
   // rows, rowOf (bot -> row index), nearAt (bot -> when a player was last near it) and source are the keeper's.
-  const record = { template: plan.id, bots: [], players: [], setUp: [], at: location ?? null, values, rows: plan.rows, rowOf: new Map(), nearAt: new Map(), source: `${source}:${name}`, trigger: trigger ? { ...trigger } : null };
+  const record = { template: plan.id, bots: [], players: [], setUp: [], at: location ?? null, values, rows: plan.rows, rowOf: new Map(), nearAt: new Map(), source: `${source}:${name}`, trigger: trigger ? { ...trigger } : null, onDeath: plan.onDeath ?? null };
   const problems = [];
   // A run with a trigger waits: nothing logs in until the trigger sees what it waits for.
   if (trigger) {
@@ -1032,7 +1058,7 @@ function applyRowsTo(record, name, newRows, deps, { trigger } = {}) {
   return done;
 }
 
-const keeper = { died: new Set() };
+const keeper = { died: new Set(), dead: new Map() };
 const regionKey = (tile) => `${tile.z ?? 0}:${tile.x >> 6}:${tile.y >> 6}`;
 
 /** The map squares (and the squares around them) a real player in the Wilderness is in. */
@@ -1126,9 +1152,75 @@ function keepPlans(S, deps, nowMs = Date.now()) {
 function startKeeper(S, deps) {
   S.on("player:defeated", ({ victim }) => {
     const name = victim ? S.name(victim) : null;
-    if (name) keeper.died.add(name.toLowerCase());
+    if (!name) return;
+    keeper.died.add(name.toLowerCase());
+    if (deathActions(name)) keeper.dead.set(name.toLowerCase(), { name, victim, since: Date.now() });
   });
-  return S.every(KEEP_EVERY_TICKS, () => keepPlans(S, deps));
+  const stopKeeping = S.every(KEEP_EVERY_TICKS, () => keepPlans(S, deps));
+  // onDeath: once the player is back up (respawned, not dying), the plan's actions run, as a trigger's would.
+  const stopDeaths = S.every(2, () => {
+    for (const [key, death] of [...keeper.dead]) {
+      const { victim } = death;
+      if (victim?.isRegistered?.() === false || Date.now() - death.since > 60000) { keeper.dead.delete(key); continue; }
+      if ((victim?.getHitpoints?.() ?? 1) <= 0 || victim?.isDyingReturn?.()) continue;
+      keeper.dead.delete(key);
+      try {
+        runDeath(death.name, deps);
+      } catch (error) {
+        S.log("plan_ondeath_failed", { player: death.name, error: error.message });
+      }
+    }
+  });
+  return () => { stopKeeping?.(); stopDeaths?.(); };
+}
+
+/**
+ * What the plan does when `username` dies: `{ run, record, row, actions }`, where each action is `{ type, setup? }` (regear: the row's
+ * setup; restock: the listed setup; return: a teleport to the row's location, or where the plan was deployed; stop: leave the run), or
+ * null when the player is in no run, or the run says nothing (no `onDeath`: a death changes nothing, as before).
+ */
+function deathActions(username) {
+  const key = String(username).toLowerCase();
+  for (const [run, record] of state.deployed) {
+    const bot = [...(record.bots ?? []), ...(record.players ?? [])].find((name) => name.toLowerCase() === key);
+    if (!bot) continue;
+    let row = record.rowOf.get(bot);
+    if (typeof row === "number") row = record.rows[row];
+    row ??= record.rows.find((each) => each.players?.some((name) => name.toLowerCase() === key));
+    const list = row?.onDeath ?? record.onDeath;
+    if (!list?.length) return null;
+    const home = row?.location ?? record.at;
+    const actions = [];
+    for (const action of list) {
+      if (action === "regear") { if (row?.setup) actions.push({ type: "regear", setup: row.setup }); }
+      else if (action === "return") { if (home && typeof home === "object") actions.push({ type: "return", setup: { teleport: { x: home.x, y: home.y, z: home.z ?? 0 } } }); }
+      else if (action === "stop") actions.push({ type: "stop" });
+      else actions.push({ type: "restock", setup: action.restock });
+    }
+    return { run, record, row, bot, actions };
+  }
+  return null;
+}
+
+/**
+ * Carries out a death's actions through `deps` (`setup({ username, setup, script, params })`, `removeBot(name)`, `unplay(name)`):
+ * the same machinery a trigger uses; a script is never involved. Returns the action types that ran.
+ */
+function runDeath(username, deps) {
+  const found = deathActions(username);
+  if (!found) return [];
+  const { record, row, bot, actions } = found;
+  const ran = [];
+  for (const action of actions) {
+    if (action.type === "stop") {
+      if (record.bots.includes(bot)) { deps.removeBot(bot); record.bots = record.bots.filter((name) => name !== bot); record.rowOf.delete(bot); }
+      else unplayIfMine(record, bot, deps.unplay);
+    } else {
+      deps.setup({ username: bot, setup: action.setup, script: row?.script, params: row?.params });
+    }
+    ran.push(action.type);
+  }
+  return ran;
 }
 
 function reset() {
@@ -1144,6 +1236,6 @@ function reset() {
 module.exports = {
   useShipped, useSolo, isSolo, CATEGORIES, instancesOf, defaults, get DEFAULTS() { return defaults(); }, addAuto, dropAuto, pruneAutoPlayers,
   coerceVariables, resolveVariables, substitute, refOf, pathValue, pathSpec, expand, expandRows, triggerOf, chosen, leaves, isGroup, scopedVariables, allSpecs, triggerWith, MAX_ROWS, list, get, save, remove, deploy, onPlayers, preview, stop, forget,
-  triggered, applyRows,
+  triggered, applyRows, deathActions, runDeath, normalizeOnDeath, ON_DEATH,
   normalize, reset, startKeeper, keepPlans, _state: state, _keeper: keeper,
 };

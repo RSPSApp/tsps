@@ -115,16 +115,6 @@ module.exports = {
     Control.registerControl(api);
     api.onPlayerDefeated(Host.onDefeated);
     api.onCombatHitPrepare(Host.onIncomingAttack);
-    // Currency can also be paid directly by item conversions and kill streaks.
-    const { COINS, BLOOD_MONEY } = api.core.ItemIdentifiers;
-    const botCurrency = (player, killer, id) => (id === COINS || id === BLOOD_MONEY) &&
-      player?.isPlayerBot?.() && killer?.isPlayerBot?.();
-    api.onCustomEvent("player-death:allow-loot", (event) => {
-      if (botCurrency(event.player, event.killer, event.itemId)) event.allow = false;
-    });
-    api.onPlayerDeathItemDrop((event) => {
-      if (event.dropEligible && botCurrency(event.player, event.killer, event.item.getId())) event.handled = true;
-    });
     api.onServerStartup(startServer);
     api.onPlayerLogout(Host.onLogout);
     api.onCustomEvent("sdk:run-started", Host.noteRun);

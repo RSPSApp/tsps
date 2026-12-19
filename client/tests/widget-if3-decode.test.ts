@@ -77,7 +77,7 @@ function decodeModelWidget(revision: number, modelIdBytes: 2 | 4): any {
     const data = encodeModelWidget(modelIdBytes);
     const index = {
         getFileIds: () => new Int32Array([0]),
-        getFile: () => ({ data }),
+        getArchive: () => ({ getFile: () => ({ data }) }),
     };
     const cache = new CacheSystem(
         [undefined, undefined, undefined, index as never],

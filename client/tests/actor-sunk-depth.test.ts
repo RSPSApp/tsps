@@ -6,7 +6,6 @@ import { test } from "node:test";
 import { mat3, mat4, vec2, vec3, vec4 } from "gl-matrix";
 
 import { Camera } from "../game/Camera";
-import { HD_SCENE_SHADERS } from "../game/plugins/hd/webgpu/hdSceneShaders";
 import { CacheSystem } from "../rs/cache/CacheSystem";
 import { getCacheLoaderFactory } from "../rs/cache/loader/CacheLoaderFactory";
 import { LocModelLoader } from "../rs/config/loctype/LocModelLoader";
@@ -266,33 +265,31 @@ test("WebGL actor shaders take sunk vertices' depth from actorFloorViewPos", () 
 });
 
 test("WebGPU npc and player entries take sunk vertices' depth from actorFloorViewPos", () => {
-    for (const ext of [undefined, HD_SCENE_SHADERS]) {
-        let code = "";
-        createActorShaderModule({
-            createShaderModule: (descriptor: GPUShaderModuleDescriptor) => {
-                code = descriptor.code;
-                return {};
-            },
-        } as GPUDevice, { alpha: false, ext });
-        for (const step of MARCH_STEPS) assert.ok(code.includes(step), step);
-        assert.ok(code.includes("const ACTOR_FLOOR_MARCH_STEP: f32 = 8.0;\nconst ACTOR_FLOOR_MARCH_STEPS: i32 = 128;\nconst ACTOR_FLOOR_BISECTIONS: i32 = 6;"));
-        assert.ok(code.includes("return -getHeightInterp(xz, plane) + groundOffset;"));
-        const entries = ["gfx", "player", "npc", "projectile"].map((kind) => [kind, code.indexOf(`fn ${actorVertexEntry(kind as any, false)}(`)] as const);
-        for (const [kind, start] of entries) {
-            assert.ok(start >= 0, kind);
-            const next = entries.map(([, s]) => s).filter((s) => s > start).sort((a, b) => a - b)[0] ?? code.length;
-            const body = code.slice(start, next);
-            // Spot animations (gfx) sink too, under a floor with a clearance
-            // (tests/gfx-floor-depth.test.ts); only projectiles keep their own depth.
-            if (kind === "npc" || kind === "player" || kind === "gfx") {
-                const offset = kind === "npc" ? "-actorU.u_modelYOffset"
-                    : kind === "gfx" ? "gfxGroundOffset(actorU.u_modelYOffset)" : "actorU.u_modelYOffset";
-                assert.ok(body.includes(`actorU.u_modelYOffset;\n    localPos.y -= info.elevation;\n    let groundedPos = localPos;`), kind);
-                assert.ok(body.includes(`actorFloorViewPos(viewPos, groundedPos, info.plane, ${offset},`), kind);
-                assert.match(body, /clipPosition = vec4<f32>\(clip\.x, clip\.y, \((floorZ|playerZ) \+ clip\.w\)/, kind);
-            } else {
-                assert.ok(!body.includes("groundedPos"), `${kind} keeps its own depth`);
-            }
+    let code = "";
+    createActorShaderModule({
+        createShaderModule: (descriptor: GPUShaderModuleDescriptor) => {
+            code = descriptor.code;
+            return {};
+        },
+    } as GPUDevice, { alpha: false });
+    for (const step of MARCH_STEPS) assert.ok(code.includes(step), step);
+    assert.ok(code.includes("const ACTOR_FLOOR_MARCH_STEP: f32 = 8.0;\nconst ACTOR_FLOOR_MARCH_STEPS: i32 = 128;\nconst ACTOR_FLOOR_BISECTIONS: i32 = 6;"));
+    assert.ok(code.includes("return -getHeightInterp(xz, plane) + groundOffset;"));
+    const entries = ["gfx", "player", "npc", "projectile"].map((kind) => [kind, code.indexOf(`fn ${actorVertexEntry(kind as any, false)}(`)] as const);
+    for (const [kind, start] of entries) {
+        assert.ok(start >= 0, kind);
+        const next = entries.map(([, s]) => s).filter((s) => s > start).sort((a, b) => a - b)[0] ?? code.length;
+        const body = code.slice(start, next);
+        // Spot animations (gfx) sink too, under a floor with a clearance
+        // (tests/gfx-floor-depth.test.ts); only projectiles keep their own depth.
+        if (kind === "npc" || kind === "player" || kind === "gfx") {
+            const offset = kind === "npc" ? "-actorU.u_modelYOffset"
+                : kind === "gfx" ? "gfxGroundOffset(actorU.u_modelYOffset)" : "actorU.u_modelYOffset";
+            assert.ok(body.includes(`actorU.u_modelYOffset;\n    localPos.y -= info.elevation;\n    let groundedPos = localPos;`), kind);
+            assert.ok(body.includes(`actorFloorViewPos(viewPos, groundedPos, info.plane, ${offset},`), kind);
+            assert.match(body, /clipPosition = vec4<f32>\(clip\.x, clip\.y, \((floorZ|playerZ) \+ clip\.w\)/, kind);
+        } else {
+            assert.ok(!body.includes("groundedPos"), `${kind} keeps its own depth`);
         }
     }
 });

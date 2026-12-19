@@ -1,12 +1,12 @@
 {
   "env": { "TSPS_RESTARTER": "nodemon" },
   "ignore": [
+    "plugins/tools/worldadmin/panel/**",
     "plugins/imported/**",
     ".plugin-upload-*/**",
     "data/saves/**",
     "caches/**",
     "plugins/world/data/**",
-    "plugins/bots/data/**",
     "data/npc-spawns*.json",
     "data/definitions/npc-spawns*.json",
     "data/definitions/object-spawns*.json",

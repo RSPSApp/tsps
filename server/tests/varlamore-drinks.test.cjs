@@ -1,6 +1,6 @@
 // Run after `yarn build`: node --test tests/varlamore-drinks.test.cjs
 //
-// Varlamore wines, ales (Trapper's tipple included) and liquor had a Drink op that did nothing. They drink like the other bar
+// Varlamore wines, ales (Trapper's tipple included), liquor and Shayzien's Lizardkicker had a Drink op that did nothing. They drink like the other bar
 // drinks through Potions.plugin.js, clicked as the inventory widget op the cache gives "Drink".
 //
 // rsprox capture (rsprox.net 4101, tick 1138, Blackbird red at 99s): human_eat, sound 2401, "You drink
@@ -236,4 +236,22 @@ test("a second wine waits for the drink delay", async t => {
   await drink(f, 1);
   assert.equal(slotId(f, 0), NOTHING);
   assert.equal(slotId(f, 1), I.ECLIPSE_RED, "the second wine is refused while the timer runs");
+});
+
+// Lizardkicker (Shayzien's ale, sold at The Cloak and Stagger) drinks through the same bar-drink path.
+// Wiki item page and Ale table: heals 0, Ranged +4, Strength and Magic -(2 + 4%), one message line.
+test("Lizardkicker: Ranged +4, Strength and Magic -(2 + 4%), no heal, nothing left", async t => {
+  assert.equal(I.LIZARDKICKER, 25826);
+  assert.equal(core.CacheDefinitions.getItem(25826).name, "Lizardkicker");
+  const f = actor(t, { strength: 99, hitpointsCurrent: 80, levels: { RANGED: 90, MAGIC: 50 } });
+  f.inv.setItem(2, new core.Item(I.LIZARDKICKER, 1));
+  await drink(f, 2);
+  assert.equal(slotId(f, 2), NOTHING);
+  assert.equal(level(f, "RANGED"), 94);
+  assert.equal(level(f, "STRENGTH"), 99 - 5, "2 + floor(4% of 99)");
+  assert.equal(level(f, "MAGIC"), 50 - 4, "2 + floor(4% of 50)");
+  assert.equal(f.p.getHitpoints(), 80);
+  assert.deepEqual(f.spam, ["You drink the Lizardkicker. It tastes like swampwater, but you feel like your eyesight has improved slightly."]);
+  assert.deepEqual(f.game, []);
+  assert.deepEqual(f.animations, [829]);
 });

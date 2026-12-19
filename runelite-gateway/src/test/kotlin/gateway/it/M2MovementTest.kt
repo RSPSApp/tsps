@@ -2,10 +2,10 @@ package gateway.it
 
 import gateway.headless.HeadlessClient
 import net.rsprox.protocol.common.CoordGrid
-import net.rsprox.protocol.game.outgoing.model.info.playerinfo.PlayerInfo
+import net.rsprox.protocol.game.outgoing.model.info.playerinfo.PlayerInfoV2
 import net.rsprox.protocol.game.outgoing.model.info.playerinfo.PlayerUpdateType
 import net.rsprox.protocol.game.outgoing.model.map.RebuildLoginV2
-import net.rsprox.protocol.game.outgoing.model.map.RebuildNormalV2
+import net.rsprox.protocol.game.outgoing.model.map.RebuildNormalV3
 import net.rsprox.protocol.game.outgoing.model.map.RebuildRegionV2
 import net.rsprox.protocol.game.outgoing.model.misc.player.MessageGame
 import net.rsprox.protocol.game.outgoing.model.misc.player.SetMapFlagV2
@@ -20,8 +20,8 @@ class M2MovementTest {
 
     @Test
     fun `a walk click sets the map flag and moves the player there`() {
-        login(LiveGateway.newAccount("gwwalk")).use { game ->
-            val start = game.expect<RebuildLoginV2>().playerInfoInitBlock.localPlayerCoord
+        login(developer()).use { game ->
+            val start = game.prepareWalking()
             val target = CoordGrid(start.level, start.x + WALK_DISTANCE, start.z)
             game.walk(target.x, target.z)
             // Login resets the flag (16383, 16383) first.
@@ -34,8 +34,8 @@ class M2MovementTest {
 
     @Test
     fun `a click reaches tsps within a tick`() {
-        login(LiveGateway.newAccount("gwlag")).use { game ->
-            val start = game.expect<RebuildLoginV2>().playerInfoInitBlock.localPlayerCoord
+        login(developer()).use { game ->
+            val start = game.prepareWalking()
             val latencies =
                 (1..CLICKS).map { click ->
                     val x = start.x + click
@@ -59,7 +59,7 @@ class M2MovementTest {
             val stops = if (start.x == LUMBRIDGE.first && start.z == LUMBRIDGE.second) listOf(EDGEVILLE, LUMBRIDGE) else listOf(LUMBRIDGE, EDGEVILLE)
             for ((x, z) in stops) {
                 game.command("tele $x $z 0")
-                val rebuild = game.expectOrNull<RebuildNormalV2>()
+                val rebuild = game.expectOrNull<RebuildNormalV3>()
                 val tile = game.localMovementUntil { it.x == x && it.z == z }
                 assertEquals(CoordGrid(0, x, z), tile)
                 if (rebuild != null) assertEquals((x ushr 3) to (z ushr 3), rebuild.zoneX to rebuild.zoneZ)
@@ -83,8 +83,20 @@ class M2MovementTest {
             val zones = (0 until 4).flatMap { level -> (0 until 13).flatMap { x -> (0 until 13).map { z -> rebuild.buildArea[level, x, z] } } }
             assertTrue(zones.any { !it.invalid }, "instance with no zones")
             game.command("tele ${LUMBRIDGE.first} ${LUMBRIDGE.second} 0")
-            game.expect<RebuildNormalV2>(limit = 2_000)
+            game.expect<RebuildNormalV3>(limit = 2_000)
         }
+    }
+
+    /** Movement tests use open terrain, independent of a world's new-account tutorial flow. */
+    private fun HeadlessClient.Game.prepareWalking(): CoordGrid {
+        expect<RebuildLoginV2>()
+        val start = CoordGrid(0, 3222, 3218)
+        // First move elsewhere so even repeated tests receive a movement update on arrival.
+        command("tele 3093 3493 0")
+        localMovementUntil { it.x == 3093 && it.z == 3493 }
+        command("tele ${start.x} ${start.z} 0")
+        localMovementUntil { it == start }
+        return start
     }
 
     private fun login(name: String): HeadlessClient.Game = LiveGateway.login(name)
@@ -99,7 +111,7 @@ class M2MovementTest {
     /** Reads PLAYER_INFO until the local player moves to a tile matching [done]. */
     private fun HeadlessClient.Game.localMovementUntil(done: (CoordGrid) -> Boolean): CoordGrid {
         repeat(MOVEMENT_PACKETS) {
-            val info = expect<PlayerInfo>()
+            val info = expect<PlayerInfoV2>()
             val coord = (info.updates[index] as? PlayerUpdateType.HighResolutionMovement)?.coord ?: return@repeat
             if (done(coord)) return coord
         }

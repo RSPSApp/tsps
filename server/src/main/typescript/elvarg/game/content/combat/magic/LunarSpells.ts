@@ -636,7 +636,8 @@ export class LunarSpells {
             // Raw2796: immediate radius10 sound is at the caster, not the graphic on the recipient.
             Sounds.playAreaSoundAt(player, Sound.VENGEANCE_OTHER, 10);
             EffectSpells.startVengeanceCooldown(player);
-            target.performGraphic(new Graphic(725, GraphicHeight.HIGH));
+            // rsprox 239/930011, 930012 (normal world): six receipts, 725 at height 92 on the recipient.
+            target.performGraphic(new Graphic(725, GraphicHeight.SPELL_CAST));
             target.sendMessage("You have the power of vengeance!");
         });
     }

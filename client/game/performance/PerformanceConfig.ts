@@ -8,15 +8,6 @@ export enum PerformanceMode {
     HIGH = "high",
 }
 
-/** True when the active client renderer is WebGPU; used to mark scene resolution unsupported. */
-export function isWebGPURendererActive(): boolean {
-    try {
-        return (globalThis as any)?.__osrsClient?.renderer?.type === "webgpu";
-    } catch {
-        return false;
-    }
-}
-
 /**
  * One place for every low-end switch. The old Low-end Device plugin is migrated into `mode`
  * (see PerformancePolicy); the old GPU draw-distance/FPS/AA settings remain explicit
@@ -27,8 +18,9 @@ export const PerformanceConfig = ConfigGroup("performance", {
         name: "Graphics preset",
         description:
             "Auto picks a preset from the device and a small startup GPU probe. Low keeps the scene " +
-            "at half resolution, one render worker and 30 FPS. Medium is a balanced desktop preset. " +
-            "High uses the normal desktop resolution and limits. Phone/tablet memory caps still apply " +
+            "at half resolution, one render worker and 30 FPS, and on a phone draws at no more " +
+            "than twice the CSS resolution (softer text, less GPU work). Medium is a balanced desktop preset. " +
+            "High uses the normal desktop resolution and limits. Phone/tablet cache and pixel limits apply " +
             "on High. Changing the worker count, cache budgets or map-building mode needs a reload; " +
             "scene resolution, draw distance, FPS, AA and HUD limits apply immediately.",
         position: 1,
@@ -43,17 +35,13 @@ export const PerformanceConfig = ConfigGroup("performance", {
     sceneResolution: ConfigItem({
         name: "Scene resolution",
         description:
-            "Override the preset's 3D resolution (50-100%). 0 follows the preset. The UI stays sharp. " +
-            "WebGL only: the WebGPU renderer has no scene-resolution scaling yet.",
+            "Set the 3D scene resolution (50–100%). Lower values reduce GPU work while keeping the interface sharp. " +
+            "Use 0 to follow the preset. Mobile pixel limits still apply.",
         position: 2,
         units: "%",
         range: { min: 0, max: 100 },
         step: 5,
         default: 0,
-        disabled: isWebGPURendererActive,
-        disabledReason:
-            "Unsupported by the WebGPU renderer. Use WebGL for scene-resolution scaling; " +
-            "WebGPU support is follow-up work.",
     }),
     drawDistance: ConfigItem({
         name: "Draw distance",

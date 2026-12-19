@@ -1,6 +1,8 @@
 package gateway.it
 
 import com.google.gson.JsonParser
+import gateway.cache.LocTypes
+import gateway.cache.NpcTypes
 import gateway.cache.Container
 import gateway.cache.DiskStore
 import gateway.cache.GroupFiles
@@ -12,8 +14,8 @@ import net.rsprox.protocol.game.outgoing.model.info.npcinfo.NpcInfo
 import net.rsprox.protocol.game.outgoing.model.info.npcinfo.NpcUpdateType
 import net.rsprox.protocol.game.outgoing.model.map.RebuildLoginV2
 import net.rsprox.protocol.game.outgoing.model.misc.client.ServerTickEnd
-import net.rsprox.protocol.game.outgoing.model.zone.header.UpdateZonePartialEnclosed
-import net.rsprox.protocol.game.outgoing.model.zone.payload.LocAddChangeV2
+import net.rsprox.protocol.game.outgoing.model.zone.header.UpdateZonePartialEnclosedV2
+import net.rsprox.protocol.game.outgoing.model.zone.payload.LocAddChangeV4
 import org.junit.jupiter.api.Assertions.assertArrayEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Assumptions.assumeTrue
@@ -32,14 +34,20 @@ class ArchivedDefinitionsLiveTest {
         .asJsonObject.getAsJsonArray("files")?.map { it.asJsonObject }.orEmpty()
 
     @Test
-    fun `js5 serves every archived definition tsps installed, byte for byte`() {
+    fun `js5 serves every archived definition with current client model encodings`() {
         assumeTrue(files.isNotEmpty(), "tsps has installed no archived definitions")
         val served = Served(LiveGateway.client())
         for (file in files) {
             val kind = file.get("kind").asString
             val id = file.get("id").asInt
             val bytes = served.files(GROUPS.getValue(kind))[id]
-            assertArrayEquals(Base64.getDecoder().decode(file.get("dataBase64").asString), bytes, "$kind $id")
+            val source = Base64.getDecoder().decode(file.get("dataBase64").asString)
+            val expected = when (kind) {
+                "npc" -> NpcTypes.forCurrentClient(source)
+                "loc" -> LocTypes.forCurrentClient(source)
+                else -> source
+            }
+            assertArrayEquals(expected, bytes, "$kind $id")
         }
     }
 
@@ -60,8 +68,8 @@ class ArchivedDefinitionsLiveTest {
             while (ticks < TICKS) {
                 when (val message = game.next() ?: error("stream ended")) {
                     is ServerTickEnd -> ticks++
-                    is LocAddChangeV2 -> seen += "loc" to message.id
-                    is UpdateZonePartialEnclosed -> message.packets.filterIsInstance<LocAddChangeV2>().forEach { seen += "loc" to it.id }
+                    is LocAddChangeV4 -> seen += "loc" to message.id
+                    is UpdateZonePartialEnclosedV2 -> message.packets.filterIsInstance<LocAddChangeV4>().forEach { seen += "loc" to it.id }
                     is NpcInfo ->
                         message.updates.values.filterIsInstance<NpcUpdateType.LowResolutionToHighResolution>().forEach { seen += "npc" to it.id }
                 }

@@ -10,11 +10,14 @@
  *   immunity, which counts back up by 1 every 30 ticks.
  * Wiki: the drained skill is any but Hitpoints and Prayer, all equally likely; one already at 1
  * takes the damage on Hitpoints instead (so disease can kill). Reapplying resets it to the source's
- * value. An inoculation bracelet stops the drain and the damage, but does not cure. Death cures it.
+ * value. An inoculation bracelet stops 275 points of drain and damage (per
+ * player, the Check and crumble lines are ours), then crumbles; it does not cure. Death cures it.
  * A delay (Player.delayFor) halts the clock and a drain due at 0 until it ends; the step then runs and
  * the period starts again (osrs-docs: Timers, toxins are a normal timer).
  *
- *   "disease:inflict" { player, value }               diseases a player who isn't immune
+ *   "disease:inflict" { player, value, keepClock? }   diseases a player who isn't immune; `keepClock`
+ *                                                     leaves a disease's running clock be, for a source
+ *                                                     that reapplies it faster than it drains
  *   "disease:cure"    { player, amount?, immunity? }   takes `amount` off (all when absent); once
  *                                                     cured, leaves `immunity` steps of immunity
  *                                                     (sets `cured`)
@@ -26,6 +29,9 @@ const STRENGTH_STEP = 5;
 /** The cache's hitsplat 4 (unnamed), recorded on every disease drain. */
 const DISEASE_SPLAT = 4;
 const INOCULATION_BRACELET = "Inoculation bracelet";
+/** Wiki (Inoculation bracelet): "protects the wearer from a total of 275 disease damage". */
+const INOCULATION_ATTRIBUTE = "inoculation-bracelet:left";
+const INOCULATION_MAX = 275;
 const DISEASED_LINE = "You have become diseased!";
 
 let core = null;
@@ -104,9 +110,35 @@ function wearsBracelet(player) {
     && core.CacheDefinitions.getItem(item.getId())?.name === INOCULATION_BRACELET);
 }
 
+function inoculationLeft(player) {
+  const value = player.getAttribute(INOCULATION_ATTRIBUTE);
+  return Number.isInteger(value) && value > 0 ? Math.min(value, INOCULATION_MAX) : INOCULATION_MAX;
+}
+
+/** Takes what a worn bracelet can of `amount` and returns the rest. */
+function inoculate(player, amount) {
+  if (!wearsBracelet(player)) return amount;
+  const left = inoculationLeft(player);
+  const taken = Math.min(amount, left);
+  player.setAttribute(INOCULATION_ATTRIBUTE, left - taken || INOCULATION_MAX);
+  if (taken === left) {
+    const equipment = player.getEquipment();
+    equipment.setItem(core.Equipment.HANDS_SLOT, new core.Item(-1, 0));
+    equipment.refreshItems();
+    player.sendMessage("Your inoculation bracelet crumbles to dust.");
+  }
+  return amount - taken;
+}
+
+function checkBracelet({ player }) {
+  const left = inoculationLeft(player);
+  player.sendMessage(`Your inoculation bracelet can protect against ${left} more ${left === 1 ? "point" : "points"} of disease damage.`);
+}
+
 /** One skill (not Hitpoints or Prayer) drops by `amount`; one at 1 passes it to Hitpoints. */
 function drain(player, amount) {
-  if (wearsBracelet(player)) {
+  amount = inoculate(player, amount);
+  if (amount <= 0) {
     player.showHitsplat(0, { mine: DISEASE_SPLAT, others: DISEASE_SPLAT });
     return;
   }
@@ -123,13 +155,18 @@ function drain(player, amount) {
   player.showHitsplat(amount, { mine: DISEASE_SPLAT, others: DISEASE_SPLAT });
 }
 
-function inflict({ player, value }) {
+function inflict({ player, value, keepClock }) {
   const amount = Math.trunc(Number(value));
   if (!player?.isPlayer?.() || !(amount > 0) || valueOf(player) < 0) return;
   const status = { target: player, kind: "disease", allow: true };
   emit("combat:status-apply", status);
   if (status.allow === false) return;
   const was = valueOf(player);
+  if (keepClock && was > 0) {
+    player.setAttribute(DISEASE_ATTRIBUTE, amount);
+    player.getPacketSender().sendConfig(core.CacheDefinitions.getVarpId("disease"), amount);
+    return;
+  }
   set(player, amount);
   if (was <= 0) player.sendMessage(DISEASED_LINE);
 }
@@ -182,6 +219,8 @@ module.exports = {
     core = api.core;
     emit = (name, payload) => api.emitCustomEvent?.(name, payload);
     api.persistAttribute(DISEASE_ATTRIBUTE, 0);
+    api.persistAttribute(INOCULATION_ATTRIBUTE, INOCULATION_MAX);
+    api.onItemAction(INOCULATION_BRACELET, { Check: checkBracelet });
     api.onCustomEvent("disease:inflict", inflict);
     api.onCustomEvent("disease:cure", cure);
     api.onCustomEvent("disease:state", state);

@@ -37,6 +37,8 @@ export interface LoginRendererHost {
     xPadding: number;
     canvasWidth: number;
     canvasHeight: number;
+    /** Notch, corner and home-indicator insets inside the login canvas, in layout pixels. */
+    safeInsets: { top: number; right: number; bottom: number; left: number };
     renderScale: number;
     renderOffsetX: number;
     renderOffsetY: number;
@@ -47,6 +49,7 @@ export interface LoginRendererHost {
     loginBoxCenter: number;
     titleBackgroundImage: ImageBitmap | undefined;
     customTitleBackgroundImage?: ImageBitmap;
+    readonly loginAppearancePending?: boolean;
     showLoginFlames?: boolean;
     showClientLogo?: boolean;
     /** The title art is the cache's (drawn whole), not the bundled image (which covers the viewport). */

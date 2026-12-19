@@ -110,7 +110,7 @@ function dieInArchive(event) {
  */
 function useTransporter(event) {
   const raid = raidIn(event.player);
-  const room = raid?.room;
+  const room = raid && Raid.roomOf(event.player);
   const tile = room?.def.transporter;
   if (!tile) return false;
   const member = raid.member(event.player);
@@ -155,7 +155,8 @@ const LEAVE_COMPONENT = 1;
 
 /**
  * Back after a logout: into the party's room if the raid is still on. If it isn't, a logout
- * mid-challenge loses the items as the wipe would have; anyone in the Archive goes to the lobby.
+ * mid-challenge loses the items as the wipe would have, unless that challenge was won since (the
+ * raid saved it as no longer a fall); anyone in the Archive goes to the lobby.
  */
 function returnAfterLogout({ player }) {
   const left = player.getAttribute(Raid.ATTR_LOGOUT);
@@ -173,6 +174,19 @@ function returnAfterLogout({ player }) {
     }
   }
   if (Shared.inArchive(player.getLocation())) player.moveTo(Shared.loc(Shared.TILE.LEAVE));
+}
+
+/**
+ * A logout that no area of the raid sees, as the player still stands in the lobby: a member in the fade into the Archive,
+ * or a spectator on the way in. Any other logout has left the raid by now.
+ */
+function leaveOnLogout({ player }) {
+  Raid.watchedBy(player)?.removeWatcher(player);
+  const raid = Raid.raidOf(player);
+  if (!raid) return;
+  const arrived = raid.member(player).roomKey !== null;
+  raid.remove(player);
+  if (!arrived) raid.dropFromRoster(player);
 }
 
 // ---------------------------------------------------------------- room hooks
@@ -203,6 +217,7 @@ module.exports = function registerRaid(api) {
   api.onPlayerDeath(dieInArchive);
   api.onInterfaceActionClick(spectateClick);
   api.onPlayerLogin(returnAfterLogout);
+  api.onPlayerLogout(leaveOnLogout);
   api.onNpcHitModify(roomModifiesHit);
   api.onNpcBeforeDeath(roomHoldsOn);
   api.onNpcDeath(roomNpcDied);

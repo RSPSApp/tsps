@@ -219,8 +219,9 @@ module.exports = function registerQueenOfThievesQuest(api) {
     deathTicks: 2, deathAnimation: 836, deathSound: 512,
     stageTicks: 4, boxTicks: 5,
   };
-  // The Wiki's four (Conrad King, Trivia). The capture's one shout reads "Oh wow!" (tick 4037).
-  const CONRAD_LAST_WORDS = ["I'm coming Elizabeth!", "Here I go!", "Not like this!", "Oh, wow!"];
+  // The Wiki's four (Conrad King, Trivia), with the capture's wording for the one it recorded: "Oh wow!" (rsprox
+  // 243/923730, line 14576), not the Wiki's "Oh, wow!".
+  const CONRAD_LAST_WORDS = ["I'm coming Elizabeth!", "Here I go!", "Not like this!", "Oh wow!"];
   const COMPLETION_JINGLE = 152; // capture tick 4759
   // The scroll shows the letter, placed by if_setposition (capture tick 4759).
   const SCROLL_ITEM_POSITION = [78, 128];

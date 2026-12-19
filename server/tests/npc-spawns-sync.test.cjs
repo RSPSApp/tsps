@@ -203,6 +203,29 @@ test("the actual CLI leaves out the Wiki's quest-form Eyatlalli at the Ancient S
   assert.match(output, /to add: 0/);
 });
 
+test("the actual CLI leaves out the Wiki's surface pin for ghostly Azzanadra (npc-spawn-sync.json)", t => {
+  const fs = require('node:fs'), os = require('node:os'), cp = require('node:child_process');
+  const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'npc-spawn-azzanadra-'));
+  assert.equal(path.dirname(temp), path.resolve(os.tmpdir()));
+  t.after(() => fs.rmSync(temp, { recursive: true, force: true }));
+  const wiki = { loclines: [], monsters: [], npcs: [
+      { page_name: 'Azzanadra', page_name_sub: 'Ghostly', npc_id: [730] },
+      { page_name: 'Azzanadra', page_name_sub: 'Skeletal', npc_id: [12305, 12306, 12307, 12308] },
+    ],
+    npcMaps: { Azzanadra: '|id1 = 730\n|id2 = 12305,12306,12307,12308\n|map1 = {{Map|name=Azzanadra|x=3233|y=2889|plane=0|r=2|mtype=square}}\n|map2 = No' }, locLineText: {} };
+  const source = '[\n  {"level":0,"name":"Azzanadra","x":3233,"y":9317,"id":1973}\n]\n';
+  const file = path.join(temp, 'spawns.json'), wikiFile = path.join(temp, 'wiki.json');
+  fs.writeFileSync(file, source); fs.writeFileSync(wikiFile, JSON.stringify(wiki));
+  const output = cp.execFileSync(process.execPath, [require.resolve('ts-node/dist/bin.js'),
+    'scripts/sync-npc-spawns.ts', '--spawns', file, '--wiki', wikiFile,
+    '--box', '3233,2889,3233,2889,0', '--write'], {
+    cwd: path.resolve(__dirname, '..'), encoding: 'utf8',
+    env: { ...process.env, TS_NODE_COMPILER_OPTIONS: '{"target":"es2020"}' },
+  });
+  assert.equal(fs.readFileSync(file, 'utf8'), source, 'nothing re-added');
+  assert.match(output, /to add: 0/);
+});
+
 test("reads the Wiki's coordinate forms", () => {
   assert.deepEqual(parsePoint('x:2580,y:8589'), { x: 2580, y: 8589 });
   assert.deepEqual(parsePoint('2615,8625'), { x: 2615, y: 8625 });

@@ -305,18 +305,18 @@ test("Bloodthirsty: superiors 1 in 25, a quarter bloodthirsty; points and six (n
   const { drops: variantDrops, rolls: variantRolls } = rewards(who.relic, variant);
   assert.equal(variantRolls, 6, "six more rolls");
   assert.equal(variantRolls + ownRolls(variant), 9, "nine rolls in all");
-  // A superior whose table exports no `rolls` (King kurask) is rolled once, so the relic adds five and eight.
+  // The King kurask's table now exports rolls=3 (its Wiki page), so like the Nechryarch the relic adds three and six.
   const kuraskOf = () => { try { return npcOf("King kurask"); } catch { return npcOf("King Kurask"); } };
   const kurask = kuraskOf();
-  assert.equal(ownRolls(kurask), 1, "a King kurask kill rolls its table once");
+  assert.equal(ownRolls(kurask), 3, "a King kurask kill rolls its own table three times");
   const plainKurask = rewards(who.relic, kurask);
-  assert.equal(plainKurask.rolls, 5, "five more rolls");
+  assert.equal(plainKurask.rolls, 3, "three more rolls");
   assert.equal(plainKurask.rolls + ownRolls(kurask), 6, "six rolls in all");
   const variantKurask = kuraskOf();
   Math.random = () => 0.1;
   emit("slayer:superior-spawned", { player: who.relic, npc: npcOf("Kurask"), superior: variantKurask });
   const variantKuraskRolls = rewards(who.relic, variantKurask).rolls;
-  assert.equal(variantKuraskRolls, 8, "eight more rolls");
+  assert.equal(variantKuraskRolls, 6, "six more rolls");
   assert.equal(variantKuraskRolls + ownRolls(variantKurask), 9, "nine rolls in all");
   const table = new Set(require("../plugins/modes/data/league-relics.json").effects.bloodthirsty.uniqueTable.rows.map((row) => row.item));
   assert.ok(variantDrops.some((drop) => [...table].some((name) => [I[name], core.ItemDefinition.forId(I[name]).getNoteId()].includes(drop.itemId))));
@@ -460,13 +460,37 @@ test("Slayer Master: every Slayer monster on task (XP, no count), free rewards, 
   const beforeSuperior = slayerXp(who.relic);
   hooks.onNpcDeath({ killer: who.relic, npc: greater });
   assert.equal(slayerXp(who.relic) - beforeSuperior, greater.getDefinition().getHitpoints() * 10);
-  // No Brimstone or Larran's key from a kill that only counts as on task.
+  // The keys: Brimstone with Great Kourend unlocked, Larran's with the Wilderness, from any kill (Wiki); none for others.
   const placed = [];
-  const place = (request) => placed.push(request);
-  custom["npc-drops:place"] = [place, ...(custom["npc-drops:place"] ?? [])];
-  require("../plugins/skills/slayer/Keys.Slayer").taskKill({ player: who.relic, npc: demon, offTask: true }, () => 0);
-  assert.equal(placed.length, 0, "no key");
-  custom["npc-drops:place"] = custom["npc-drops:place"].filter((handler) => handler !== place);
+  const place = (request) => placed.push(request.drops[0].itemId);
+  const realPlace = custom["npc-drops:place"];
+  custom["npc-drops:place"] = [place];
+  const Keys = require("../plugins/skills/slayer/Keys.Slayer");
+  custom["league:areas"] = [(query) => { query.unlocked = query.player.getAttribute("league:areas") ?? []; }];
+  const keyIds = ["konar_key", "slayer_wilderness_key"].map((name) => core.CacheDefinitions.getObjId(name));
+  const roll = (player) => { placed.length = 0; Keys.taskKill({ player, npc: demon, offTask: true }, () => 0); return [...placed]; };
+  assert.deepEqual(roll(who.relic), [], "neither area unlocked");
+  who.relic.setAttribute("league:areas", [...(who.relic.getAttribute("league:areas") ?? []), 20]);
+  assert.deepEqual(roll(who.relic), [keyIds[0]], "Great Kourend: a Brimstone key");
+  who.relic.setAttribute("league:areas", [...(who.relic.getAttribute("league:areas") ?? []), 11]);
+  assert.deepEqual(roll(who.relic), keyIds, "and the Wilderness: Larran's too");
+  for (const player of others(who)) {
+    player.setAttribute("league:areas", [20, 11]);
+    assert.deepEqual(roll(player), [], `${player.getUsername()}: no relic`);
+  }
+  // A kill the player's own task covers rolls the relic's keys as well (Wiki: "killing monsters"), once each.
+  who.relic.setAttribute("league:areas", [20, 11]);
+  const SlayerTasks = require("../plugins/skills/slayer/Tasks.Slayer");
+  const realCurrent = SlayerTasks.current;
+  for (const master of [6, 7, 8]) {
+    SlayerTasks.current = () => ({ masterId: master });
+    placed.length = 0;
+    Keys.taskKill({ player: who.relic, npc: demon, offTask: false }, () => 0);
+    assert.deepEqual([...new Set(placed)].sort(), [...keyIds].sort(), `master ${master}: both keys on task`);
+    assert.equal(placed.length, new Set(placed).size, `master ${master}: no key twice`);
+  }
+  SlayerTasks.current = realCurrent;
+  custom["npc-drops:place"] = realPlace;
 
   // The 100th kill of a monster.
   const kills = require("../plugins/modes/leaguerelics/SlayerMaster.LeagueRelics").KILLS_ATTRIBUTE;

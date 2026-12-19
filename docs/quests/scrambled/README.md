@@ -21,11 +21,22 @@ client. Four notes below are open.
 
 Newest first.
 
+- **fixed** (#8253) "Take the nails." on the workbench gave nothing: the cart's nail helper had the
+  same function name and replaced the workbench's. It gives the 20 iron nails again.
+- **fixed** (#8253) The egg jigsaw locked a piece on any trigger, and the client sends one for a
+  click on Rotate as well as a drop, so clicking a piece placed it. A piece now locks only upright
+  and within 10 px of its spot on each axis: recordings 3072 and 1106 lock all 52 of their pieces at
+  angle 0 and at most 10 px off, and leave drops 11 px off, and turned pieces, where they lie.
+- **fixed** (#8253) In the ending a running player overtook Alan on the way back to the steps and
+  blocked him a tile short; he posed and fell from there, with the player below him facing back up.
+  He now leads, and the player follows a tick behind at walking pace, as in recording 3072 (ticks
+  3146-3149). He poses a tick after his last step, faced down the steps, because his new type
+  re-adds him.
 - **open** Asked directly (no citizen first), King lacks the recorded greeting, the "Nothing,
   thanks." reply and her recorded wording. The words are generated data: the correction is in
   the dialogue dumper and still has to be imported.
-- **open** The jaguar warning follows the Wiki transcript ("one of its eggs"); both recordings say
-  "one of the eggs". The Wiki wins until a maintainer accepts the recorded line.
+- The jaguar warning follows the recording ("one of the eggs", rsprox 3072 tick 1548), not the Wiki
+  transcript's "its eggs".
 - **open** Not backed by a capture or the Wiki: what the pre-quest egg on the wall says, the
   workbench after its nails are taken, a second search of an egg pile, how far a guardian
   follows, and the "Empty" messages for damiana water and tea.
@@ -63,6 +74,18 @@ Newest first.
 - Cache contract: quest DB row 5191, endstate 30.
 
 ## Runs
+
+### 2026-12-18 · agent
+
+- **Start:** local server on fix/scrambled-8253, one account set up by account setup at each stage.
+- **Route:** at stage 14, Search on the workbench (1210,3112), then "Take the nails."; at stage 24,
+  Fix on the egg and the jigsaw's own trigger sent for drops and Rotate clicks; at stage 26, the
+  ending with run switched on, with the server's sync views logged each tick.
+- **Result:** 20 iron nails. Pieces locked only for the upright drops on their spots. Alan walked
+  (1247,3166) to (1247,3162) over four ticks and the player (1246,3167) to (1247,3164) over three,
+  starting a tick later. Alan posed on the top step, facing south, and the player ended facing
+  south. Run was back on after the scene.
+- **Not checked:** the jigsaw by dragging pieces in a client, and the ending in a client.
 
 ### 2026-12-01 · agent · claude-sonnet-5-5
 

@@ -10,20 +10,38 @@ The Edgeville Dungeon's monsters, spawns, kill drops and agility shortcuts come 
   - entering the shed with and without the brass key;
   - Obor's gate, his fight and his chest;
   - Bryophyta's gate, her fight (with growthlings and the logs' axe) and three chest opens;
-  - the Bryophyta gate's Check-Count (rsprox.net rec 3275).
+  - the Bryophyta gate's Check-Count (rsprox.net rec 3275);
+  - the odd looking wall pushed both ways (rsprox.net rec 321).
 - **The Wiki:** both bosses' stats and max hits; the chest tables (Chest (Obor's lair), Chest (Bryophyta's lair)); the growthling rules; giant bones' 150 Prayer XP.
 - **The cache's map:** the gates, rocks, chests, exits and logs.
 
 ## The brass key door
 
+From the rats' room (west, ticks 1187-1190):
+
 | Tick | What happens |
 | --- | --- |
-| The click, without the key | "The door is locked." |
-| The click, with the key | "You unlock the door." and sound 2402 |
-| +1 | An invisible wall (38848) replaces the door and the open door (1539) appears beside it. Sound 62, and the player steps through |
-| +3 | The door is shut again |
+| The Push, beside the wall | Nothing yet |
+| +1 | Invisible walls (38848) replace both leaves, the open leaves (openoddwall_l 1737, openoddwall_r 1735) appear on the tiles west, and scrape (2410) plays |
+| +2 | The player is across (live: on +1, the swap tick) |
+| +3 | The wall is shut again |
 
-The key is kept. The capture went in; the way out is assumed to work the same.
+From the dungeon (east, ticks 172-177) the player first stands on the clicked leaf's own tile (3094,9895 or 3094,9896).
+Live the player walks from 3094,9894 onto 3094,9895 at t173. A player who stops beside the wall's end, on the tile
+north or south of it, steps onto the leaf's tile on the tick after the Push, so they never cross diagonally.
+Clicks that would walk them elsewhere are ignored from the Push until the hold (inventory clicks such as Eat still
+run), so that step is always taken:
+
+| Tick | What happens |
+| --- | --- |
+| On the leaf's tile | Scrape (2410) plays |
+| +2 | The swap, and the player steps west on the same tick (t175) |
+| +4 | The wall is shut again (t177) |
+
+Recorded differences: from the west, the player crosses one tick after the swap, not on it. Every walk-over gate
+here does this, because its step is queued after that tick's movement. From the east, a player who stops on 3094,9894
+reaches 3094,9895 two ticks after arriving there; live they walk straight on (t172-173), because the client's route
+ends on the leaf's tile.
 
 ## The lairs
 

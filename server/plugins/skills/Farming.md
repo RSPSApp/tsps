@@ -62,7 +62,7 @@ stops for 40 minutes), not twice its normal cycle.
 Master world asks its mode for 5 through `farming:growth-rate`) divides
 every crop cycle, regrowth (bushes, fruit trees, cacti..., a willow's branches),
 the anima's lifetime and a watered seedling's wait by that number, on the same
-grid and offset. Weeds, compost bins and Tithe Farm keep their speed. A farm
+grid and offset. A league's farming ticks (Raging Echoes and Demonic Pacts tier 1, the Botanist relic) multiply that per player through `farming:player-growth-rate`, applied as each player's farm is read (`Patches.farmFor`; delayed actions read it first). Weeds, compost bins and Tithe Farm keep their speed. A farm
 saved at another rate is brought onto the new one the first time it is read
 after a restart: each crop keeps the growth it has done, and the rest of its
 stage is rescaled (a stage already overdue rescales its overdue time too, so

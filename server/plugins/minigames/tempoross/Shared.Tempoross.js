@@ -120,6 +120,8 @@ const ANIM = {
   STUNNED: 848,
   /** Cache `human_knockdown_loop`: the wave's knockdown, as the rev 241/242 captures show it. */
   KNOCKDOWN: 7211,
+  /** Cache `human_getup` (seq 534, a one-shot): live plays it on the knocked-down player 2 ticks after the hit, 60/60 in rev 241/242 captures. */
+  GETUP: 534,
   CANNON_FIRING: 8871,
   CANNON_FIRING_MIRROR: 8872,
   BOSS_TIDAL_WAVE: 8902,

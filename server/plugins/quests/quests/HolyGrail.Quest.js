@@ -31,9 +31,9 @@
  * - The Black Knight Titan holds the one-tile bridge (his tile is cache-blocked)
  *   and never leaves it (Wiki; idle on 2791,4722 through the whole fight).
  *   He regenerates unless the killing blow lands while Excalibur is wielded; a
- *   valid kill carries the player past him, and he is back 5 ticks after his
- *   removal (Wiki respawn 5; the capture removes him at tick 2390 and adds him
- *   at 2394). Every crossing needs a kill until the realm is restored.
+ *   valid kill carries the player past him, and he is back 4 ticks after his
+ *   removal (the capture removes him at tick 2390 and adds him at 2394; it
+ *   beats the Wiki's respawn 5). Every crossing needs a kill until the realm is restored.
  * - The crone appears beside the High Priest as her first line opens (tick
  *   740: added at 2851,3342 facing south, then N, N, NW, N to stand beside the
  *   player, ticks 741-745). She is the player's own, and one only.

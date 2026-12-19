@@ -409,8 +409,9 @@ export function processWidgetClickInput(
                     // OSRS opens the menu instead of running the top entry when that entry is a
                     // low-priority op, or in one-button mode when there is a choice to make.
                     if (primaryAction.opensMenu && deps.openWidgetMenuAt) {
-                        const menuX = input.leftClickX;
-                        const menuY = input.leftClickY;
+                        // The press was consumed above, so input.leftClickX/Y already read -1.
+                        const menuX = widgetInteraction.dragClickX;
+                        const menuY = widgetInteraction.dragClickY;
                         widgetInteraction.clickedWidget = null;
                         widgetInteraction.clickedWidgetParent = null;
                         input.clickMode3 = ClickMode.NONE;
@@ -639,7 +640,12 @@ export function processWidgetClickInput(
                                 transmitFlagWidget?.flags ??
                                 0;
                             const opMask = getWidgetOpMask(transmitFlagWidget);
-                            const opId = payload.opId ?? 0;
+                            // A click with no op of its own goes out as op 1 (sendWidgetAction), so it
+                            // needs op 1's transmit bit like any other op. The OSRS client sends a
+                            // widget op only when its bit is in the op mask (r241 Client
+                            // widgetDefaultMenuAction); without this a click on a bare chatbox
+                            // container (162:37, under the dialogue box) sent IF_BUTTON1.
+                            const opId = payload.opId ?? 1;
                             const actionIndex = opId > 0 ? opId - 1 : -1;
                             if (
                                 actionIndex >= 0 &&

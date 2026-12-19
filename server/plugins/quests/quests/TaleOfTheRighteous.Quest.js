@@ -194,6 +194,12 @@ module.exports = function registerTaleOfTheRighteousQuest(api) {
   let quest;
   const phileasSpawns = new Map();
   const caveEncounters = new Map();
+  const caveBoulders = require("./Quidamortem.TaleOfTheRighteous").createCaveBoulders(api, {
+    zone: CAVE_ZONE,
+    outside: CREVICE_SURFACE_TILE,
+    onClose: player => clearCaveNpcs(player),
+    active: player => quest.getStage(player) >= STAGE_ROPE_ATTACHED && quest.getStage(player) < STAGE_LIZARD_KILLED,
+  });
   /** Players who have just attached the rope and are being asked to enter. */
   const pendingCreviceEntry = new WeakSet();
 
@@ -239,6 +245,7 @@ module.exports = function registerTaleOfTheRighteousQuest(api) {
   // ==========================================================================
 
   function selectVariant({ npcId, player }) {
+    if (caveBoulders.retrievalOnly(player)) return null;
     const stage = quest.getStage(player);
     if (PHILEAS_NPC_IDS.has(npcId)) {
       if (stage <= 0) return "getting-started-talking-to-phileas";
@@ -317,6 +324,7 @@ module.exports = function registerTaleOfTheRighteousQuest(api) {
   }
 
   function handleDialogueLine(event) {
+    if (caveBoulders.retrievalOnly(event.player)) return;
     const { player, npcId, text } = event;
     const stage = quest.getStage(player);
     if (PHILEAS_NPC_IDS.has(npcId)) {
@@ -351,6 +359,7 @@ module.exports = function registerTaleOfTheRighteousQuest(api) {
   }
 
   function handleAction(event) {
+    if (caveBoulders.retrievalOnly(event.player)) return;
     const { player, stepId } = event;
     switch (stepId) {
       case SKELETON_WRITING_MESSAGE_ID: // message: the writing beside the skeleton
@@ -379,6 +388,7 @@ module.exports = function registerTaleOfTheRighteousQuest(api) {
   }
 
   function handleChoice(event) {
+    if (caveBoulders.retrievalOnly(event.player)) return;
     const { player, npcId, option } = event;
     const choice = normText(option);
     if (npcId === PAGIDA_NPC_ID && choice === "yesplease") {
@@ -401,15 +411,16 @@ module.exports = function registerTaleOfTheRighteousQuest(api) {
 
   function enterCave(player) {
     if (quest.getStage(player) < STAGE_ROPE_ATTACHED || quest.isComplete(player)) return;
+    caveBoulders.enter(player);
     moveTo(player, CAVE_LANDING_TILE);
     ensureCaveNpcs(player);
   }
 
   function ensureCaveNpcs(player) {
-    if (!player || player.isPlayerBot?.() === true) return;
+    if (!player) return;
     const stage = quest.getStage(player);
     const active = stage >= STAGE_ROPE_ATTACHED && stage < STAGE_LIZARD_KILLED;
-    if (!active) {
+    if (!active || !caveBoulders.owns(player)) {
       clearCaveNpcs(player);
       return;
     }
@@ -423,6 +434,7 @@ module.exports = function registerTaleOfTheRighteousQuest(api) {
       owner: player,
       ownerOnly: true,
     });
+    caveBoulders.attach(player, lizard);
     caveEncounters.set(player, { lizard });
   }
 
@@ -438,7 +450,8 @@ module.exports = function registerTaleOfTheRighteousQuest(api) {
     const owner = event.killer?.isPlayer?.() ? event.killer : null;
     if (!owner) return;
     const tracked = caveEncounters.get(owner);
-    if (!tracked || tracked.lizard !== event.npc) return;
+    if (!tracked || tracked.lizard !== event.npc || !caveBoulders.owns(owner)
+      || event.npc.getPrivateArea() !== owner.getPrivateArea()) return;
     tracked.lizard = null;
     const stage = quest.getStage(owner);
     if (stage >= STAGE_ROPE_ATTACHED && stage < STAGE_LIZARD_KILLED) {
@@ -460,6 +473,7 @@ module.exports = function registerTaleOfTheRighteousQuest(api) {
 
   function handleCaveZoneExit({ player }) {
     clearCaveNpcs(player);
+    caveBoulders.leave(player);
   }
 
   // ==========================================================================
@@ -467,7 +481,7 @@ module.exports = function registerTaleOfTheRighteousQuest(api) {
   // ==========================================================================
 
   function ensurePhileas(player) {
-    if (!player || player.isPlayerBot?.() === true) return;
+    if (!player) return;
     if (quest.getStage(player) >= STAGE_LORD_TOLD) {
       removePhileas(player);
       return;
@@ -504,6 +518,8 @@ module.exports = function registerTaleOfTheRighteousQuest(api) {
   // ==========================================================================
 
   function handleObjectInteraction(event) {
+    caveBoulders.interact(event);
+    if (event.handled) return;
     const { player } = event;
     const locId = event.definition?.id ?? event.objectId;
     switch (locId) {
@@ -660,6 +676,7 @@ module.exports = function registerTaleOfTheRighteousQuest(api) {
 
   function handleLogin({ player }) {
     ensurePhileas(player);
+    caveBoulders.login(player);
     if (inZone(CAVE_ZONE, player.getLocation())) ensureCaveNpcs(player);
     sendRewardVarbit(player);
     refreshQuestList(player);
@@ -673,6 +690,7 @@ module.exports = function registerTaleOfTheRighteousQuest(api) {
     pendingCreviceEntry.delete(player);
     removePhileas(player);
     clearCaveNpcs(player);
+    caveBoulders.leave(player);
   }
 
   quest = registerQuest(api, {
@@ -708,6 +726,8 @@ module.exports = function registerTaleOfTheRighteousQuest(api) {
   api.onZoneEnter(CAVE_ZONE, handleCaveZoneEnter);
   api.onZoneExit(CAVE_ZONE, handleCaveZoneExit);
   api.onCustomEvent("player:bootstrap-complete", handleBootstrapComplete);
+  api.onCustomEvent("player:dying", caveBoulders.playerDying);
+  api.onCustomEvent("gravestones:grave-location", caveBoulders.graveLocation);
   api.onPlayerLogin(handleLogin);
   api.onPlayerLogout(handleLogout);
 };

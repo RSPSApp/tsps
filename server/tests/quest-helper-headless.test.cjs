@@ -70,6 +70,28 @@ test('a native route still answers when the bridge never started',async()=>{
  assert.equal(calls.length,0,'the bridge is never asked');
 });
 
+test('the agent tool reports a quest finished while helped as complete, not closed',async()=>{
+ const quest={key:'recipe_for_disaster',name:'Recipe for Disaster',varpId:1850,getStage:()=>4,isStarted:()=>true,isComplete:()=>false,varpValue:()=>4};
+ let reply='active';
+ const runtime=new QuestHelperRuntime({getQuests:()=>[quest],bridge:{catalog:async()=>({quests:[]}),evaluate:async()=>{throw new Error('unreachable');},close:async()=>{}},send:()=>{},nativeResult:()=>({status:reply,activeStep:reply==='active'?{id:'rfd',text:['Rescue Pirate Pete']}:null,panels:[],diagnostics:[]})});
+ const player={getAttribute:()=>0,getInventory:()=>({getItems:()=>[]}),getEquipment:()=>({getItems:()=>[]}),getLocation:()=>({getX:()=>3206,getY:()=>3213,getZ:()=>0}),getUsername:()=>'Fixture'};
+ const call=()=>runtime.evaluateHeadless(player,{questKey:quest.key,snapshot:{localPlayer:{}}});
+ assert.equal((await call()).status,'active');
+ reply='complete';
+ const done=await call();
+ assert.equal(done.status,'complete',`documented statuses only: ${done.status}`);
+ assert.deepEqual(done.activeStep.text,['Quest completed!']);
+ assert.equal((await call()).status,'complete');
+});
+
+test('a bridge helper shut down on finishing is reopened once for the agent tool',async()=>{
+ const f=fixture();const sessions=[];
+ f.bridge.evaluate=async request=>{sessions.push(request.session);return sessions.length===1?{...bridgeResult(request),status:'closed',activeStep:null}:{...bridgeResult(request),status:'complete',activeStep:{id:'done',text:['Quest completed!'],targets:[]}};};
+ const result=await headless(f,'cooks_assistant');
+ assert.equal(result.status,'complete');
+ assert.equal(sessions.length,2);assert.notEqual(sessions[0],sessions[1],'the reopen uses a fresh engine session');
+});
+
 test('the client result is tapped without changing what the browser receives',async()=>{
  const f=fixture();
  await f.send({type:'catalog'});
@@ -173,6 +195,27 @@ test('targets resolve against the cache, the scene and the containers',()=>{
   ['npc','on-tile','known'],['object','on-tile','known'],['object','absent','known'],
   ['item','carried','known'],['item','on-ground','missing'],['item','absent','missing'],['tile','n/a','n/a'],
  ]);
+});
+
+test('an object target is on-tile anywhere on the loc footprint, as the client matches it',()=>{
+ const objects=[
+  {id:1,x:10,y:10,plane:0,type:10,orientation:0},
+  {id:2,x:20,y:20,plane:0,type:10,orientation:1},
+  {id:3,x:30,y:30,plane:0,type:0,orientation:0},
+  {id:4,x:40,y:40,plane:1,type:11,orientation:0},
+  {id:5,x:50,y:50,plane:0,type:10,orientation:3},
+ ];
+ const sizes={1:[3,3],2:[1,2],3:[3,3],4:[2,2],5:[1,2]};
+ const scene=targets=>resolveTargets(targets,{localPlayer:{x:10,y:10,plane:0},objects},()=>true,id=>sizes[id]).map(t=>t.scene);
+ assert.deepEqual(scene([
+  {kind:'object',id:1,x:12,y:12,plane:0},
+  {kind:'object',id:1,x:13,y:12,plane:0},
+  {kind:'object',id:2,x:21,y:20,plane:0},
+  {kind:'object',id:2,x:20,y:21,plane:0},
+  {kind:'object',id:3,x:31,y:30,plane:0},
+  {kind:'object',id:4,x:41,y:41,plane:0},
+  {kind:'object',id:5,x:51,y:50,plane:0},
+ ]),['on-tile','nearby','on-tile','nearby','nearby','nearby','on-tile']);
 });
 
 const {contractFor,contractState}=require('../plugins/quests/questhelper/Contract.QuestHelper');

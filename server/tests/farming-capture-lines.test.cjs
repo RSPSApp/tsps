@@ -88,7 +88,23 @@ test('a sapling is dug in and named the next tick; hardwood saplings are "the pl
         assert.deepEqual([f.anims, f.sounds], [[830], [1470]], sapling);
         ticks(1);
         assert.deepEqual(f.said, [['spam', line]], sapling);
-        assert.equal(f.player.getInventory().getAmount(Data.itemId('Plant pot')), 1, sapling);
+        assert.equal(f.player.getInventory().getAmount(Data.itemId('Empty plant pot')), 1, sapling);
+    }
+});
+
+test('the pot a sapling leaves is the crafted empty plant pot, and it can be filled again at an empty patch', t => {
+    assert.equal(Data.itemId('Empty plant pot'), 5350, 'plantpot_empty, as rsprox local 1001562 (rev 241) returns');
+    // 5356 "Plant pot" is what planting used to return; pots already in a save still fill.
+    for (const pot of ['Empty plant pot', 'Plant pot']) {
+        const f = fixture(t, 'TREE', ['Gardening trowel', pot]);
+        f.use(pot);
+        assert.deepEqual(f.anims, [11121], pot);
+        ticks(1);
+        assert.equal(f.player.getInventory().getAmount(Data.itemId(pot)), 1, `${pot}: not yet filled`);
+        ticks(1);
+        assert.equal(f.player.getInventory().getAmount(Data.itemId(pot)), 0, pot);
+        assert.equal(f.player.getInventory().getAmount(5354), 1, `${pot}: filled`);
+        assert.deepEqual(f.said, [], pot);
     }
 });
 
@@ -248,6 +264,28 @@ test('raking swings two ticks after the click and pulls a weed every four ticks 
     ticks(4);
     assert.equal(f.state.weeds, 0);
     assert.equal(f.anims.length, 2);
+});
+
+test('raking with a full inventory clears the patch for XP, silently losing the weeds that do not fit', t => {
+    for (const free of [0, 1]) {
+        const f = fixture(t, 'ALLOTMENT', ['Rake', ...Array(27 - free).fill('Spade')]);
+        const inventory = f.player.getInventory(), skills = f.player.getSkillManager();
+        const full = t.mock.method(inventory, 'full');
+        const before = skills.getExperience(core.Skill.FARMING);
+        f.state.weeds = 3;
+        f.click('Rake');
+        ticks(2);
+        for (const left of [2, 1, 0]) {
+            ticks(4);
+            assert.equal(f.state.weeds, left);
+        }
+        assert.equal(f.anims.filter(id => id === 2273).length, 3);
+        assert.equal(inventory.getAmount(Data.itemId('Weeds')), free);
+        assert.equal(inventory.getAmount(Data.itemId('Spade')), 27 - free);
+        assert.ok(skills.getExperience(core.Skill.FARMING) > before);
+        assert.equal(full.mock.callCount(), 0);
+        assert.deepEqual(f.said, []);
+    }
 });
 
 test('an allotment harvest says it begins, digs every three ticks and says when it is empty', t => {

@@ -8,6 +8,7 @@ import { setPacketSocket } from "../../packet";
 import {
     DEFAULT_URL,
     KEEPALIVE_INTERVAL_MS,
+    LOGIN_FLAG_RECONNECT,
     RECONNECT_DELAY_INITIAL_MS,
     WS_GLOBAL_KEY,
     WS_SUPPRESS_RECONNECT_KEY,
@@ -118,7 +119,8 @@ export function initServerConnection(url: string = DEFAULT_URL): void {
                         username: state.sessionUsername,
                         password: state.sessionPassword,
                         revision: state.sessionRevision,
-                        flags: state.sessionLoginFlags,
+                        // A first login whose connection failed before the server answered is still a login.
+                        flags: state.sessionLoginFlags | (state.hasLoggedIn ? LOGIN_FLAG_RECONNECT : 0),
                     },
                 } as any);
             }

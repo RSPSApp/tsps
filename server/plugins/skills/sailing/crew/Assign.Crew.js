@@ -275,7 +275,7 @@ function workTile(boat, owned, position) {
  */
 function startJob(player, boat, member, { resumed = false } = {}) {
   const owned = ownedAboard(player, boat);
-  if (!owned || member.position === POSITION.IDLE) return;
+  if (!owned || member.position === POSITION.IDLE || member.position === POSITION.PANIC) return;
   const tile = workTile(boat, owned, member.position);
   const begin = () => {
     member.walk = undefined;

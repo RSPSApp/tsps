@@ -102,6 +102,7 @@ async function start(t, env = {}, opts = {}) {
     getPluginConfig: (_key, fallback) => opts.playerTools ?? fallback,
     onServerStartup: (h) => { hooks.startup = h; },
     onServerShutdown: (h) => { hooks.shutdown = h; },
+    onCustomEvent: () => {},
     emitCustomEvent: (name, payload) => {
       state.events.push({ name, payload });
       opts.onCustomEvent?.(name, payload);
@@ -958,7 +959,7 @@ test("restart with players online runs the countdown, writes nothing, and can be
   assert.equal((await restart(port, { seconds: 60 })).status, 409, "one restart at a time");
   assert.equal((await apply(port, { changes: {}, localHash: "hash-1" })).status, 409);
   const cat = await request(port, { path: "/api/catalog", headers: auth });
-  assert.deepEqual(cat.json.pending, { kind: "countdown", seconds: 300 });
+  assert.deepEqual(cat.json.pending, { kind: "countdown", seconds: 300, restart: true });
 
   const cancel = await request(port, { method: "POST", path: "/api/cancel", headers: auth, body: {} });
   assert.equal(cancel.json.cancelled, true);
@@ -973,6 +974,8 @@ test("restart with nobody online shuts down at once as a restart, not a config s
   await tick();
   assert.equal(state.shutdowns.length, 1);
   assert.equal(state.shutdowns[0].reason, "restart");
+  const cat = await request(port, { path: "/api/catalog", headers: auth });
+  assert.deepEqual(cat.json.pending, { kind: "now", restart: true });
   assert.equal(state.shutdowns[0].options.exitCode, 0);
   assert.equal(state.events.filter((e) => e.name === "GameUpdate:start").length, 0);
 
@@ -987,6 +990,29 @@ test("restart with nobody online shuts down at once as a restart, not a config s
   }
   const marker = JSON.parse(fs.readFileSync(path.join(dir, "data", "definitions", "world-admin.restart.json"), "utf8"));
   assert.ok(!Number.isNaN(Date.parse(marker.restartedAt)));
+});
+
+test("a cancelled restart's failure doesn't talk about a config write", async (t) => {
+  const { port, state } = await start(t, { TSPS_SUPERVISED: "1" }, { online: 0 });
+  assert.equal((await restart(port)).status, 202);
+  await tick();
+  state.shutdowns[0].options.onCancelled("a save failed");
+  const cat = await request(port, { path: "/api/catalog", headers: auth });
+  assert.equal(cat.json.pending, null);
+  assert.equal(cat.json.lastFailure.message, "Restart cancelled: a save failed.");
+});
+
+test("the page's countdown banner tells a plain restart from an Apply", () => {
+  const page = fs.readFileSync(path.join(__dirname, "../plugins/tools/worldadmin/panel/page.html"), "utf8");
+  const source = /function countdownMessage\([\s\S]*?\n {2}\}/.exec(page)?.[0];
+  assert.ok(source, "page.html words the banner with countdownMessage");
+  const countdownMessage = new Function(`${source}; return countdownMessage;`)();
+  for (const kind of ["countdown", "now"]) {
+    assert.doesNotMatch(countdownMessage({ kind, restart: true }, 30), /apply|world\.local\.json/i);
+    assert.match(countdownMessage({ kind, restart: false }, 30), /apply your changes/);
+  }
+  assert.match(countdownMessage({ kind: "countdown", restart: true }, 30), /30 s/);
+  assert.match(countdownMessage(null, 30), /started in game/);
 });
 
 test("restart is refused where nothing would start the server again, and checks its input and access", async (t) => {

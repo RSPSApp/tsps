@@ -122,8 +122,8 @@ function player(stage = 0) {
 test('optional surface conversations use exact quest pages and preserve fallthrough', async t => {
   let h, p, other;
   try {
-  assert.equal(PluginManager.registerPluginCandidate({ pluginPath: 'NpcDialogues.plugin.js', pluginName: 'NpcDialoguesOptionalTour',
-    plugin: require('../plugins/npcs/NpcDialogues.plugin'), dependsOn: [] }), true);
+  assert.ok(PluginManager.registerPluginCandidate({ pluginPath: 'NpcDialogues.plugin.js', pluginName: 'NpcDialoguesOptionalTour',
+    plugin: require('../plugins/npcs/NpcDialogues.plugin'), dependsOn: [] }));
   h = harness(); p = player(2); other = player(2);
   require('../plugins/quests/quests/RestlessGhost.Quest')(PluginManager.createApi('OptionalTourRestlessGhost'));
   h.login(p);
@@ -175,7 +175,7 @@ test('optional surface conversations use exact quest pages and preserve fallthro
       assert.ok(pending, `the transcript's closing menu is offered for ${id}; trace ${trace.join(' ')}; last spoken ${JSON.stringify(spoken.filter(line => line.player === p).slice(-2).map(line => line.text))}`);
       assert.deepEqual(pending.options, choice.options.map(option => option.text), `the menu offers the transcript's options for ${id}`);
     } else {
-      assert.equal(p.manager.getCurrent(), undefined, 'conversation completes within 30 advances');
+      assert.ok(p.manager.getCurrent() === undefined, 'conversation completes within 30 advances');
     }
     // A transcript line can carry the player's name ("[player name]"): only its fixed ends are compared.
     assert.ok(spoken.some(line => line.player === p && (kind === 'name' ? line.text.endsWith(last) : line.text === last)), `final quest line for ${id}`);

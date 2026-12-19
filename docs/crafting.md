@@ -75,7 +75,14 @@ Recording ids refer to the capture database at https://rsprox.net/database.
   A `spinningwheel` loc animation two tiles away in 2 windows is a nearby wheel, not the loom. Building the Fossil Island loom (recording 73: oak plank, "You build the loom.",
   varbit fossil_loom 0→1) is not implemented.
 - **Gold jewellery** (recordings 1102, 1104, 1105): human_furnace and 2725 play on the click, and the item
-  comes 2 ticks later. The click also sets varbit crafting_gold_item_lasttype (recording 1851) to
+  comes 2 ticks later. Both gold and silver menus read the make quantity from varp 2224
+  (scripts 3599, 2928); an All click writes its 28 cap (script 2930), while 0 selects X and shows its "?"
+  (script 2929). Opening on All writes min(28, carried bars), as live does (rsprox 1001757,
+  1002732, 1001630), while a 'perfect' gold bar with no plain gold bar opens on 1 (rsprox 1002252
+  t1561, 1002185 t9330). A menu opens on its last chosen quantity, or on All when none has been chosen,
+  and remembers that choice for the session ([Update: Halloween 2017 & Make-All](https://oldschool.runescape.wiki/w/Update:Halloween_2017_%26_Make-All);
+  the per-menu memory until disconnect follows Smithing's anvil). The click also sets varbit
+  crafting_gold_item_lasttype (recording 1851) to
   the button's value in enum 4318, which the menu's script (`crafting_gold_checkgem`) reads to
   highlight the last item.
 - **Silver jewellery** (recording 102): a silver bar on a furnace opens silver_crafting in the main modal.

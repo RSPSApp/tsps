@@ -173,6 +173,24 @@ test('an event needs an eligible tree, a kit, enough chopping, and none nearby; 
   assert.equal(Spawns.active.size, 1, 'none within 30 tiles of another');
 });
 
+test('no random event within 30 tiles of a Forestry event, on its plane, until it ends (Wiki, 12 July 2023)', () => {
+  const query = (x, y, z = 0, following = false) => {
+    const request = { player: fakePlayer({ at: new Location(x, y, z) }), kind: 'genie', following, allowed: null };
+    for (const fn of hooks.events.get('random-events:eligibility')) fn(request);
+    return request.allowed;
+  };
+  assert.equal(query(WILLOW.x, WILLOW.y), null, 'no event, no exclusion');
+  const event = startEvent('sapling', [fakePlayer()]);
+  assert.ok(event);
+  assert.equal(query(WILLOW.x + 1, WILLOW.y), false, 'beside the event');
+  assert.equal(query(WILLOW.x + 30, WILLOW.y - 30), false, 'its 30-tile range includes the edge');
+  assert.equal(query(WILLOW.x + 31, WILLOW.y), null, 'outside the range is untouched');
+  assert.equal(query(WILLOW.x, WILLOW.y, 1), null, 'another plane is untouched');
+  assert.equal(query(WILLOW.x + 2, WILLOW.y, 0, true), false, 'an invitation following the player in ends too');
+  Spawns.ended(event);
+  assert.equal(query(WILLOW.x + 1, WILLOW.y), null, 'released once the event is over');
+});
+
 test('an equipped Forestry kit also enables events', () => {
   const p = fakePlayer({ kit: false });
   p.getEquipment = () => ({ contains: (id) => id === 28136 });

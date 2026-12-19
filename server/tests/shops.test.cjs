@@ -277,6 +277,31 @@ test("the quantity buttons set what an item's left-click buys, and the choice is
   assert.equal(player.getInventory().getAmount(BRONZE_AXE), 2, "buys up to 5, capped at the 2 in stock");
 });
 
+test("the sell inventory is a side modal, so the shop never replaces the inventory tab", () => {
+  // rsprox 235/03438 t79: 300 on the main modal and 301 on the side modal (164:71, which is
+  // 161:74), both type 0. Closing the shop closes both; the inventory tab is never touched.
+  const { PacketSender } = require("../dist/net/packet/PacketSender");
+  const MAIN_MODAL = (161 << 16) | 16, SIDE_MODAL = (161 << 16) | 74, INVENTORY_TAB = (161 << 16) | 79;
+  loadShops();
+  const player = createPlayer();
+  player.getFrameUpdater = () => ({ clear() {}, clearGroup() {} });
+  const sender = new PacketSender(player);
+  sender.sendVarbit = () => sender; // varbits need the cache, which this file doesn't load
+  player.getPacketSender = () => sender;
+  sender.sendSubInterface(INVENTORY_TAB, 149, 1); // as login mounts it
+  const mounts = () => [MAIN_MODAL, SIDE_MODAL, INVENTORY_TAB].map((target) => sender.getSubInterfaceAt(target)?.groupId);
+  const open = [ShopManager.MAIN_INTERFACE_ID, ShopManager.SIDE_INTERFACE_ID, 149];
+
+  ShopManager.open(player, AXE_SHOP);
+  assert.deepEqual(sender.getSubInterfaceAt(SIDE_MODAL), { targetUid: SIDE_MODAL, groupId: ShopManager.SIDE_INTERFACE_ID, type: 0 });
+  assert.deepEqual(mounts(), open);
+  // A quantity button reopens the shop to rebuild each item's left-click: the same places.
+  ShopManager.handleWidgetAction(player, { groupId: ShopManager.MAIN_INTERFACE_ID, childId: 10, buttonNum: 1, option: undefined });
+  assert.deepEqual(mounts(), open);
+  sender.sendInterfaceRemoval();
+  assert.deepEqual(mounts(), [undefined, undefined, 149]);
+});
+
 test("a currency with a unit uses OSRS's wording: costs, buy-back and too few", () => {
   const STICKS = 6306;
   DEFINITIONS[STICKS] = { name: "Trading sticks", stackable: true, value: 1 };

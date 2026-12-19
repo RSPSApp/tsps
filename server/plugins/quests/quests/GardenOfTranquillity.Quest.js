@@ -48,9 +48,9 @@
  *   pages carry no variants), so before the garden phase they play their
  *   quest first-talk variant with the "not wearing the ring" answer instead of
  *   the unnamed generic gardener dialogue.
- * - The Elstan/Lyra/Kragen crop checks use the plugin's own planting timers
- *   (the Wiki's 20/40/40 minutes) rather than the Farming plugin's private
- *   state. Growth is skipped with the agent:advance-time event.
+ * - Elstan/Lyra/Kragen query Farming's actual grown patches and remember a
+ *   successful harvest. Configured farming growth rates therefore apply to
+ *   their requests too; elapsed wall-clock time alone never proves growth.
  * - The Wiki's "teleporting away after using the trolley can reset your
  *   progress" isn't modelled: only the recapture and a logout reset a haul.
  * - Locs' ops aren't hidden during the cutscenes (no server packet, #590).
@@ -295,8 +295,7 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
   const WHITE_TREE_FRUIT_TIMER = "wt"; // saves from before: when the fruit last changed, the next due 5 minutes on
   const WHITE_TREE_FRUIT_DUE = "wtd"; // the growth tick the next fruit comes on
   const WHITE_TREE_FRUIT_AREA = { x1: 3228, y1: 3473, x2: 3230, y2: 3475 };
-  const MARIGOLD_GROWTH_MS = 20 * 60 * 1000;
-  const CROP_GROWTH_MS = 40 * 60 * 1000; // onions/cabbages at Lyra/Kragen
+  // Gardener crop readiness comes from Farming snapshots, not fixed growth timers.
   const SAPLING_GROWTH_MS = 5 * 60 * 1000; // potted, watered shoot -> sapling
 
   // ==========================================================================
@@ -370,7 +369,7 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
   // ==========================================================================
 
   const GARDEN_CONDITION_IDS = new Set([
-    "gtIDel", "gtISnw", "gtIVin", "gtITre", "gtIRsP", "gtIRsR", "gtIRsW",
+    "gtIDel", "gtISnw", "gtIVin", "gtITre", "gtIRsP", "gtIRsR", "gtIRsW", "L1i0Z2", "LrmNsG",
     "-GHnLE", "-McVRu", "-O8CtU", "-T8hZe", "-_9mwd", "0NoXjB", "15eFr0", "1Jm_e8",
     "2SAIrr", "2bZE3g", "5m3Bor", "6Ke5IK", "6vva1d", "747GEi", "7BOj2X", "7O53gr",
     "7rSFk_", "82BstK", "8f8ovQ", "96Yxsb", "9jX7Nq", "A1V4Dc", "C2l964", "CEvbLN",
@@ -406,7 +405,7 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
   const ACTIVATION_MESSAGE_IDS = new Set(["6vLrcE", "vOan_E"]);
   /** The gardeners' "... gives you some ... seeds." message steps -> the seed their item box shows. */
   const HANDOVER_BOXES = new Map([
-    ["sWFA0M", DELPHINIUM_SEED], ["Raq_4r", DELPHINIUM_SEED],
+    ["sWFA0M", DELPHINIUM_SEED], ["Raq_4r", DELPHINIUM_SEED], ["3FmHZQ", DELPHINIUM_SEED],
     ["hLjGgR", ORCHID_PINK_SEED], ["JSfexn", ORCHID_PINK_SEED],
     ["1ewWmi", SNOWDROP_SEED], ["wLOu67", SNOWDROP_SEED],
     ["v8VvTZ", VINE_SEED], ["gf5dNV", VINE_SEED],
@@ -600,34 +599,73 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
     return false;
   }
 
+  const CROP_TASKS = [
+    { key: "elstan", crop: "MARIGOLD", area: ELSTAN_PATCH_AREA, varbit: VARBIT_ELSTAN },
+    { key: "lyra", crop: "ONION", area: LYRA_PATCH_AREA, varbit: VARBIT_LYRA },
+    { key: "kragen", crop: "CABBAGE", area: KRAGEN_PATCH_AREA, varbit: VARBIT_KRAGEN },
+  ];
+
+  function cropTaskReady(player, task) {
+    if (stage(player) < STAGE_BUILDING || vget(player, task.varbit) < 1) return false;
+    if (flag(player, `${task.key}-grown`)) return true;
+    // Old saves used the delivered onion/cabbage reminder as persistent growth credit.
+    // Elstan has no corresponding reminder state.
+    if (task.key !== "elstan" && vget(player, task.varbit) >= 2) return true;
+    // Existing saves recorded sowing attempts, not agreement times. Keep that lower bound
+    // for migration, but never treat elapsed time alone as evidence of a successful crop.
+    const since = timerOf(player, `${task.key}-accepted`) || timerOf(player, task.key);
+    if (!since) {
+      // An old save may have missed the planting hook entirely. Establish a safe
+      // lower bound so replanting can recover instead of permanently locking it.
+      setTimer(player, `${task.key}-accepted`, Date.now());
+      return false;
+    }
+    const request = { player, patches: [] };
+    api.emitCustomEvent("farming:query-patches", request);
+    // Growth can be recorded synchronously before Overgrown replants the patch.
+    if (flag(player, `${task.key}-grown`)) return true;
+    const grown = request.patches.some(patch => patch.crop === task.crop && patch.z === 0 &&
+      inArea(patch, task.area) && patch.status === "grown" && patch.plantedAt >= since);
+    if (grown) setFlag(player, `${task.key}-grown`, true);
+    return grown;
+  }
+
+  function rememberGrownQuestCrop({ player, crop, patch, plantedAt }) {
+    const task = CROP_TASKS.find(task => task.crop === crop && patch?.z === 0 && inArea(patch, task.area));
+    if (!task || stage(player) < STAGE_BUILDING || vget(player, task.varbit) < 1) return;
+    const since = timerOf(player, `${task.key}-accepted`) || timerOf(player, task.key);
+    if (since > 0 && plantedAt >= since) setFlag(player, `${task.key}-grown`, true);
+  }
+
+  function harvestedQuestCrop({ player, crop, patch }) {
+    const task = CROP_TASKS.find(task => task.crop === crop && patch?.z === 0 && inArea(patch, task.area));
+    // Farming emits this after a successful pick, before clearing the final crop life.
+    if (task) cropTaskReady(player, task);
+  }
+
   function marigoldReady(player) {
-    return elapsedSince(player, "elstan", MARIGOLD_GROWTH_MS) && held(player, MARIGOLDS);
+    return cropTaskReady(player, CROP_TASKS[0]) && held(player, MARIGOLDS);
   }
 
-  function onionsGrown(player) {
-    return elapsedSince(player, "lyra", CROP_GROWTH_MS);
-  }
-
-  function cabbagesGrown(player) {
-    return elapsedSince(player, "kragen", CROP_GROWTH_MS);
-  }
+  function onionsGrown(player) { return cropTaskReady(player, CROP_TASKS[1]); }
+  function cabbagesGrown(player) { return cropTaskReady(player, CROP_TASKS[2]); }
 
   /** player -> the pending crop reminder. */
   const cropNotices = new WeakMap();
 
-  /** Schedules noticeCrops for the earlier of Lyra's and Kragen's 40 minutes still to come. */
+  /** Observe Farming's actual growth, including configured growth rates and harvests. */
   function scheduleCropNotice(player) {
     cropNotices.get(player)?.stop?.();
     cropNotices.delete(player);
-    const waits = [["lyra", VARBIT_LYRA], ["kragen", VARBIT_KRAGEN]]
-      .filter(([key, varbit]) => vget(player, varbit) === 1 && timerOf(player, key) > 0)
-      .map(([key]) => timerOf(player, key) + CROP_GROWTH_MS - Date.now());
-    if (!waits.length) return;
-    const ticks = Math.max(1, Math.ceil(Math.min(...waits) / 600));
+    const pending = CROP_TASKS.some((task) => vget(player, task.varbit) === 1 &&
+      (task.key !== "elstan" || !flag(player, `${task.key}-grown`)));
+    if (!pending) return;
+    const ticks = 1;
     const task = new CountdownTask(player, ticks, () => {
       if (cropNotices.get(player) !== task) return;
       cropNotices.delete(player);
       if (player.isRegistered?.() === false) return;
+      for (const task of CROP_TASKS) cropTaskReady(player, task);
       noticeCrops(player);
       scheduleCropNotice(player);
     });
@@ -638,14 +676,14 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
   /**
    * Once Lyra's onions or Kragen's cabbages have grown: the reminder and varbit 968/971 = 2 (recording ticks 4684,
    * 5678). Live sends it as the crops finish (32-38 minutes after planting there, on the farming clock); the Wiki's
-   * condition is 40 minutes, which onionsGrown/cabbagesGrown use.
+   * readiness follows the Farming service rather than a separate wall-clock timer.
    */
   function noticeCrops(player) {
-    if (vget(player, VARBIT_LYRA) === 1 && timerOf(player, "lyra") > 0 && onionsGrown(player)) {
+    if (vget(player, VARBIT_LYRA) === 1 && onionsGrown(player)) {
       player.sendMessage("Perhaps I should check the onions that I planted for Lyra...");
       vset(player, VARBIT_LYRA, 2);
     }
-    if (vget(player, VARBIT_KRAGEN) === 1 && timerOf(player, "kragen") > 0 && cabbagesGrown(player)) {
+    if (vget(player, VARBIT_KRAGEN) === 1 && cabbagesGrown(player)) {
       player.sendMessage("Perhaps I should check the cabbages that I planted for Kragen...");
       vset(player, VARBIT_KRAGEN, 2);
     }
@@ -1031,8 +1069,8 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
       case "PJG3SE": return !wearingCharosA(player);
       case "FE6n_t": return wearingCharosA(player);
       case "XHGLQ6": case "kCvVHW": return held(player, MARIGOLDS);
-      case "tv25x9": return !marigoldReady(player);
-      case "SMBSOR": return marigoldReady(player);
+      case "tv25x9": case "L1i0Z2": return !marigoldReady(player);
+      case "SMBSOR": case "LrmNsG": return marigoldReady(player);
       case "n0vCAB": return false;
       case "xx4rzY": return !held(player, DELPHINIUM_SEED);
       case "-GHnLE": return inventory.isFull();
@@ -1250,15 +1288,27 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
       return;
     }
     if (npcId === ELSTAN_NPC_ID && text.includes("grow you some marigolds")) {
-      if (vget(player, VARBIT_ELSTAN) === 0) vset(player, VARBIT_ELSTAN, 1);
+      if (vget(player, VARBIT_ELSTAN) === 0) {
+        setTimer(player, "elstan-accepted", Date.now());
+        vset(player, VARBIT_ELSTAN, 1);
+        scheduleCropNotice(player);
+      }
       return;
     }
     if (npcId === LYRA_NPC_ID && text.includes("grow a patch of onions")) {
-      if (vget(player, VARBIT_LYRA) === 0) vset(player, VARBIT_LYRA, 1);
+      if (vget(player, VARBIT_LYRA) === 0) {
+        setTimer(player, "lyra-accepted", Date.now());
+        vset(player, VARBIT_LYRA, 1);
+        scheduleCropNotice(player);
+      }
       return;
     }
     if (npcId === KRAGEN_NPC_ID && text.includes("cabbages are ready")) {
-      if (vget(player, VARBIT_KRAGEN) === 0) vset(player, VARBIT_KRAGEN, 1);
+      if (vget(player, VARBIT_KRAGEN) === 0) {
+        setTimer(player, "kragen-accepted", Date.now());
+        vset(player, VARBIT_KRAGEN, 1);
+        scheduleCropNotice(player);
+      }
       return;
     }
     if (npcId === DANTAERA_NPC_ID && text.includes("she will die anyway")) {
@@ -1465,10 +1515,13 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
         if (!held(player, TROLLEY)) give(player, TROLLEY, 1);
         setFlag(player, "trolley", true);
         return;
-      case "StZldH": case "jkEsoU":
+      case "StZldH": case "jkEsoU": case "TrqkBK":
         event.handled = true;
-        give(player, DELPHINIUM_SEED, 4);
+        if (vget(player, VARBIT_ELSTAN) >= 4) return;
+        // The current transcript's receive step follows the grown-in-this-patch branch.
+        if (stepId === "TrqkBK" && !marigoldReady(player)) return;
         if (held(player, MARIGOLDS)) player.getInventory().deleteNumber(MARIGOLDS, 1);
+        give(player, DELPHINIUM_SEED, 4);
         vset(player, VARBIT_ELSTAN, 4);
         return;
       case "Raq_4r":
@@ -1530,8 +1583,15 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
       z: 0,
       owner: player,
       ownerOnly: true,
+      wanderRadius: 0,
     });
-    if (npc) trolleys.set(player, npc);
+    if (npc) {
+      npc.setScriptedMovement?.(true);
+      // A pulled trolley finishes on the player's tile. It obeys map clipping,
+      // but is movable scenery rather than a monster blocked by other actors.
+      npc.setFlag(api.core.NPC.WALK_THROUGH_ENTITIES_FLAG);
+      trolleys.set(player, npc);
+    }
     return npc;
   }
 
@@ -2112,8 +2172,8 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
   falador = createFaladorScene(api, {
     onSeen: (player) => vset(player, VARBIT_CUTSCENE_SEEN, 1),
     onTrolley: (player) => {
-      player.getInventory().deleteNumber(TROLLEY, 1);
-      spawnTrolley(player, STATUE_SARADOMIN.source.x, STATUE_SARADOMIN.source.y);
+      const npc = spawnTrolley(player, STATUE_SARADOMIN.source.x, STATUE_SARADOMIN.source.y);
+      if (npc) player.getInventory().deleteNumber(TROLLEY, 1);
     },
     // Cut short (a logout or death): the trolley NPC goes; Ellamaria hands out another trolley.
     onAbort: (player) => removeTrolley(player),
@@ -2166,6 +2226,8 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
   api.onCustomEvent("npc-dialogue:menu", dantaeraMenu);
   api.onCustomEvent("npc-dialogue:choice", handleDialogueChoice);
   api.onItemOnObject(handleItemOnObject, { noted: false });
+  api.onCustomEvent("farming:harvested", harvestedQuestCrop);
+  api.onCustomEvent("farming:crop-grown", rememberGrownQuestCrop);
   api.onItemOnItem(handleItemOnItem);
   api.onItemOnNpc(handleItemOnNpc);
   api.onObjectInteraction(handleObjectInteraction);
@@ -2184,6 +2246,7 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
   api.onPlayerDisconnect(handleDisconnect);
 
   module.exports._test = {
+    cropTaskReady, CROP_TASKS, marigoldReady, onionsGrown, cabbagesGrown,
     WHITE_TREE_MAX_FRUIT, takeWhiteTreeFruit, patches: () => patches,
     VARBIT_WHITE_TREE, WHITE_TREE_FRUIT_TIMER, WHITE_TREE_FRUIT_DUE, whiteTreeFruitCount, refreshWhiteTreeFruit,
     pickWhiteTreeFruit, whiteTreeNextFruitDelayTicks, ensureWhiteTreeFruitTask,

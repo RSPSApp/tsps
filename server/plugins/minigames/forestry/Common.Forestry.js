@@ -130,10 +130,18 @@ function track(player, npcId, items, key = undefined) {
   api.emitCustomEvent("loot-tracker:add-npc", { player, npcId, items, key });
 }
 
+/**
+ * An item reward: into the pack when it fits, else on the ground under the player. The reward is
+ * recorded in the collection log either way, as live records an event's unique drop when it is
+ * awarded (237/01104 tick 3479: sturdy beehive parts).
+ */
 function give(player, id, amount) {
+  if (!(amount > 0)) return 0;
   const item = new core.Item(id, amount);
   if (player.getInventory().getAddableAmount(item) >= amount) player.getInventory().add(item, true);
   else core.ItemOnGroundManager.registers(player, item);
+  api.emitCustomEvent("collection-log:obtain", { player, itemId: id, amount });
+  return amount;
 }
 
 /** An owner-only stack on the player's tile, never turning public; `despawnDelay` in ticks (else the default). */

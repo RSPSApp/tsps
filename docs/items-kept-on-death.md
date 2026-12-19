@@ -8,6 +8,8 @@ How `PlayerDeathTask` (`server/src/main/typescript/elvarg/game/task/impl/PlayerD
 - **Which:** the most valuable items carried, **tradeable and untradeable alike**. An untradeable item among them takes one of the slots. Before, untradeable items were left out of the ranking, so a cheaper tradeable item took the slot: with Protect Item and a skull, a 125k light ballista was kept over a 4.6m volatile Nightmare staff.
 - **Ranked by:** each item's Grand Exchange guide price (`item-prices.json`), or its high alchemy value when it has no price (Wiki: "the highest value determined first by effective Grand Exchange value, and then by alchemy value"). A stack is ranked by one item's price, as before. Before, items were ranked by their cache store value, which can run the other way: unskulled with a rune platebody, platelegs and kiteshield (store 54,400-65,000) and ranger boots, a berserker ring and dragon boots (store 200-20,000, but each worth more on the Grand Exchange), a death kept the rune armour.
 - **Untradeable items outside the kept ones** go to the player's grave on a PvM death ([gravestones](gravestones.md)). On a PvP death, or with graves turned off, they are still kept, as before, unless they split (below), break ([broken items](broken-items.md)), are never kept (below, on any unsafe death), or are quest rewards that become coins for the killer: barrows gloves and the barrelchest anchor (Quest rewards that become coins, below).
+- **Moon equipment** (`MoonEquipment.plugin.js`; Wiki: Items Kept on Death, degradeable items): an unkept new or used piece goes to a player killer in the Wilderness as its broken form; after a PvM death nothing breaks, and an unkept used piece goes to the grave ([Moon equipment](moon-equipment.md)).
+- **Barrows equipment** (`BarrowsEquipment.plugin.js`): an unkept piece, new or degraded, goes to a player killer in the Wilderness as its broken form, and the Wilderness preview shows it lost; a PvM death, or one that keeps everything, breaks nothing.
 - **Ornamented items** are kept beyond the count on a non-PvP death outside the Wilderness unless the player turns "Death protection from cosmetics" off ([settings](settings.md#death-protection-from-cosmetics-row-386)).
 - **Preset items** (from `::presets`, flagged with item metadata) are always lost and never take a kept slot. That's by design: they're free.
 
@@ -45,6 +47,12 @@ The harmonised, volatile and eldritch Nightmare staffs are untradeable. When one
 - **When:** the death's killer is a player (`Combat.getKiller`), the victim is in the Wilderness (`Wilderness.isIn`), and the staff isn't one of the kept items. The components then go through the normal drop, so they land on the floor for the killer, or in a loot key.
 - **Never for preset items:** they're deleted first, so a killer can't get a free staff and orb from spawned gear.
 - **Everywhere else** (PvM deaths, minigames that handle their own deaths) the staff is kept as before.
+
+## Bonecrusher necklace (Wiki)
+
+The bonecrusher necklace is untradeable. When an unkept one is lost to a player in the Wilderness, the killer gets the hydra tail and the dragonbone necklace, and the bonecrusher stays with the victim (untradeable, so it is kept).
+
+- **Data:** `deathComponents` `[13116, 22111, 22988]` on item 22986 in `item-gameplay.json`, the same field as the Nightmare staffs, so the same conditions apply: a player killer, the Wilderness, not one of the kept items, never a preset item. Elsewhere it is kept whole as before.
 
 ## Cleaning-cloth weapon recolours (Wiki and cache)
 

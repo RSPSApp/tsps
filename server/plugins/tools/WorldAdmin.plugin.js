@@ -7,6 +7,7 @@ const { createRequestHandler, HttpError, send } = require("./worldadmin/Http.Wor
 const { playerRoutes } = require("./worldadmin/Players.WorldAdmin");
 const { PLAYER_TOOLS_CONFIG } = require("./worldadmin/PlayerTools.WorldAdmin");
 const { botRoutes } = require("./worldadmin/Bots.WorldAdmin");
+const { scriptBotRoutes, registerBotScripts } = require("./worldadmin/BotScripts.WorldAdmin");
 const { readPluginZip, downloadPluginRelease, savePluginZip, deletePluginZip } = require("./worldadmin/PluginZip.WorldAdmin");
 
 // The world config page's own HTTP listener (spec "Saving", "Restart", "Access").
@@ -38,7 +39,8 @@ let httpServer = null;
 let access = null;
 let boundPort = null;
 let stopCertificateWatch = null;
-// The accepted Apply waiting for its restart: { id, kind: "countdown" | "now", seconds? }.
+// The accepted Apply or plain restart on its way: { id, kind: "countdown" | "now", seconds?, restart }.
+// `restart` is true for /api/restart, which has no config to write.
 let pendingApply = null;
 // Why the last accepted Apply did not happen: { at, message }. Cleared when a new one is accepted.
 let lastFailure = null;
@@ -158,7 +160,7 @@ function catalogAction() {
         scheduled: status.scheduled === true,
         available: status.remainingSeconds !== undefined,
       },
-      pending: pending ? { kind: pending.kind, seconds: pending.seconds } : null,
+      pending: pending ? { kind: pending.kind, seconds: pending.seconds, restart: pending.restart } : null,
       lastFailure,
     },
   };
@@ -201,8 +203,10 @@ function writeError(err) {
 }
 
 function recordFailure(id, reason) {
+  const plainRestart = pendingApply?.id === id && pendingApply.restart;
   if (pendingApply?.id === id) pendingApply = null;
-  lastFailure = { at: new Date().toISOString(), message: `Restart cancelled: ${reason}. Nothing was written.` };
+  const message = `Restart cancelled: ${reason}.${plainRestart ? "" : " Nothing was written."}`;
+  lastFailure = { at: new Date().toISOString(), message };
 }
 
 /**
@@ -267,8 +271,8 @@ function restartCancelled(id) {
   };
 }
 
-function restartNow(id, shutdownOptions, reason = "worldConfig") {
-  pendingApply = { id, kind: "now" };
+function restartNow(id, shutdownOptions, reason) {
+  pendingApply = { id, kind: "now", restart: reason === "restart" };
   return {
     status: 202,
     body: { applied: "restarting" },
@@ -303,7 +307,7 @@ function scheduleRestart(id, seconds, shutdownOptions, reason) {
     if (start.error) return { status: 409, body: { error: start.error } };
     if (start.accepted === true) {
       lastFailure = null;
-      pendingApply = { id, kind: "countdown", seconds };
+      pendingApply = { id, kind: "countdown", seconds, restart: reason === "restart" };
       return { status: 202, body: { applied: "countdown", seconds } };
     }
     // Nothing answered: GameUpdate is switched off, so there is no countdown.
@@ -391,11 +395,7 @@ const actions = {
       send(response, 202, { stopping: true });
       return true;
     }
-    if (url.pathname === "/bot-editor" || url.pathname === "/bot-graph") {
-      if (request.method !== "GET") throw new HttpError(405, "Method not allowed");
-      send(response, 302, "", { Location: "/?view=bots&edit=1" });
-      return true;
-    }
+    if (await scriptBotRoutes(request, response, url, pluginApi)) return true;
     if (await botRoutes(request, response, url, pluginApi)) return true;
     return playerRoutes(request, response, url, pluginApi);
   },
@@ -484,6 +484,7 @@ module.exports = {
   register(api) {
     pluginApi = api;
     api.onServerStartup(startWorldAdmin);
+    registerBotScripts(api);
   },
   _test: { stop: stopWorldAdmin, reloadCertificate: () => reloadCertificate(httpServer, access.tls) },
 };

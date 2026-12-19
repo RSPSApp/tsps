@@ -28,6 +28,7 @@ const { fade, MOVE_MODE, VARBIT } = require("../SailingContent.Sailing");
 const { BoatMoveMode } = require("../../../../src/main/typescript/elvarg/game/content/sailing/Boat");
 const OVERLAY_ATMOSPHERE = (161 << 16) | 1;
 const helm = require("../Helm.Sailing");
+const { clearTrimExtension } = require("../Trim.Helm");
 
 const HUD_GROUP = 931;
 const HUD_RESET = 7;
@@ -122,6 +123,7 @@ function placeBoat(player, run) {
   common.core().BoatManager.teleport(boat, run.trial.start);
   // Moored at the start: the way it had under full sail is lost, or it drifts before the timer starts.
   boat.velocity = 0;
+  clearTrimExtension(boat);
   common.clearSpeed(boat);
 }
 

@@ -153,3 +153,13 @@ for (const [god, itemId, grantId, unlockBit] of [
     assert.equal(f.player.getAttribute('jossik:unlocked-books'), unlockBit);
   });
 }
+
+test('refusals use the live messages: the fee line without coins, the incomplete-copy line when one is held (rsprox 930073)',async t=>{
+  const f=fixture(t),inv=f.player.getInventory(),said=[];
+  const send=f.player.sendMessage.bind(f.player); f.player.sendMessage=(text,...rest)=>{said.push(text);return send(text,...rest);};
+  inv.adds(995,4999); rewards(f); await click(f,3);
+  assert.deepEqual(said,['Jossik charges 5,000 coins for the books that he salvages.']);
+  said.length=0; inv.adds(995,1); await click(f,3); assert.equal(inv.getAmount(12607),1); assert.deepEqual(said,[]);
+  await click(f,3); assert.equal(inv.getAmount(12607),1); assert.equal(inv.getAmount(995),0);
+  assert.deepEqual(said,['You already have an incomplete copy of that book.']);
+});

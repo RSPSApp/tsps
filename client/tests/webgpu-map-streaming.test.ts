@@ -299,12 +299,20 @@ function loaderFixture() {
     maps.loadingMapIds.add(mapId);
     let target = true;
     maps.isMapInTargetGrid = () => target;
+    const weatherRequests: boolean[] = [];
+    let weatherEnabled = false;
     const renderer: any = {
         pendingMapBuilds: 0, mapLoadEpoch: 0, sceneBuilds: new Map(), mapManager: maps, mapsToLoad: new Denque(),
         stats: { frameCount: 10 },
         instances: { hasPendingWork: () => false },
         instanceActive: false,
-        osrsClient: { workerPool: { queueLoad: () => completion }, clientPlugins: { objectSettings: () => undefined } },
+        osrsClient: {
+            workerPool: { queueLoad: (_loader: unknown, input: { weatherGround: boolean }) => {
+                weatherRequests.push(input.weatherGround);
+                return completion;
+            } },
+            clientPlugins: { objectSettings: () => undefined, realWeather: () => weatherEnabled ? { weather: true } : undefined },
+        },
         locUpdates: { applyGamemode() {}, version: () => 0 },
         getExtraLocs: () => undefined,
         getPlayerRawPlane: () => 0,
@@ -312,12 +320,14 @@ function loaderFixture() {
         cancelObsoleteSceneBuilds: WebGPURenderer.prototype.cancelObsoleteSceneBuilds,
         applyQueuedMap: WebGPURenderer.prototype.applyQueuedMap,
     };
-    return { renderer, resolve, reject, mapId, maps, leaveTarget: () => { target = false; } };
+    return { renderer, resolve, reject, mapId, maps, weatherRequests,
+        enableWeather: () => { weatherEnabled = true; }, leaveTarget: () => { target = false; } };
 }
 
 test("new object state cancels obsolete worker builds instead of waiting several build times", async (t) => {
     const { Pool } = require("threads");
     const { RenderDataWorkerPool } = require("../game/worker/RenderDataWorkerPool");
+    const { SdMapDataLoader } = require("../render/loader/SdMapDataLoader");
     const { LocUpdates } = require("../render/webgpu/locUpdates");
     const treeId = 1276, stumpId = 1342, fireId = 26185;
     t.mock.timers.enable({ apis: ["setTimeout"] });
@@ -361,6 +371,7 @@ test("new object state cancels obsolete worker builds instead of waiting several
         const pool = Pool(() => Promise.resolve(worker), 1);
         const r = f.renderer;
         Object.assign(r, {
+            dataLoader: new SdMapDataLoader(),
             locOverrides: new Map(), locSpawns: new Map(), addedLocs: new Map(),
             terrainOverrides: new Map(), mapRegionReplacements: new Map(), worldEntityOverlays: new Map(),
             loadMapData: WebGPURenderer.prototype.loadMapData,
@@ -415,6 +426,7 @@ test("WebGPU stays busy while workers build or finished maps await upload", asyn
     f.maps.loadingMapIds.clear();
     assert.equal(busy(), false);
     const build = f.renderer.loadSceneData({ mapX: 48, mapY: 55 });
+    assert.deepEqual(f.weatherRequests, [false], "the stock worker does not request weather terrain");
     assert.equal(busy(), true, "direct instance, boat and loc builds must count before any result arrives");
     f.resolve({ mapX: 48, mapY: 55 });
     const data = await build;
@@ -425,12 +437,26 @@ test("WebGPU stays busy while workers build or finished maps await upload", asyn
     assert.equal(busy(), false);
 
     const failed = loaderFixture();
+    failed.enableWeather();
     const failure = failed.renderer.loadSceneData({ mapX: 48, mapY: 55 });
+    assert.deepEqual(failed.weatherRequests, [true], "a worker build after enabling requests weather terrain");
     failed.reject(new Error("worker failed"));
     await assert.rejects(failure, /worker failed/);
     assert.equal(failed.renderer.pendingMapBuilds, 0, "failed builds release their pending count");
     f.renderer.instances.hasPendingWork = () => true;
     assert.equal(busy(), true, "composed instance scenes awaiting upload are still busy");
+});
+
+test("a stale streamed replacement releases its marker while the old map remains drawable", () => {
+    const { renderer, maps, mapId } = loaderFixture();
+    const resident = maps.getMap(48, 55);
+    renderer.world = {};
+    renderer.locUpdates.isCurrent = () => false;
+    renderer.mapsToLoad.push({ mapData: { mapX: 48, mapY: 55 }, streamGeneration: 1, locVersion: 0 });
+    WebGPURenderer.prototype.applyReadyMaps.call(renderer, 10);
+    assert.equal(renderer.mapsToLoad.length, 0);
+    assert.equal(maps.loadingMapIds.has(mapId), false);
+    assert.equal(maps.getMap(48, 55), resident);
 });
 
 test("WebGPU does not report idle while a required region waits for retry backoff", async () => {

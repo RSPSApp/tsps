@@ -143,10 +143,11 @@ test("a fire streak waits 3 ticks on its start tile, then crosses 2 tiles a tick
   assert.equal(running, 11);
 });
 
-test("a set of fire streaks is 6 to 9 on distinct rows, each from an end its row has", () => {
+// Live (rev 243, 940002:227 and 940004:315): 54 sets, one of 5 and one of 10 streaks, neither under a contract.
+test("a set of fire streaks is 5 to 10 on distinct rows, each from an end its row has", () => {
   const fight = fakeFight([0, 0]);
   const counts = new Set();
-  for (let i = 0; i < 200; i++) {
+  for (let i = 0; i < 400; i++) {
     fight.streaks = [];
     Hazards.streaks(fight);
     counts.add(fight.streaks.length);
@@ -156,7 +157,23 @@ test("a set of fire streaks is 6 to 9 on distinct rows, each from an end its row
       assert.ok(lane.includes(streak.start) && streak.start != null);
     }
   }
-  assert.deepEqual([...counts].sort(), [6, 7, 8, 9]);
+  assert.deepEqual([...counts].sort((a, b) => a - b), [5, 6, 7, 8, 9, 10]);
+});
+
+// Live: 5 and 10 were 2 of 54 sets, 7 or 8 were 33 of 54; a uniform draw gave 5 and 10 a third of the time.
+test("a set's size is drawn by the live counts: 5 and 10 are rare, 7 and 8 common", () => {
+  const fight = fakeFight([0, 0]);
+  const seen = new Map();
+  const draws = 6000;
+  for (let i = 0; i < draws; i++) {
+    fight.streaks = [];
+    Hazards.streaks(fight);
+    seen.set(fight.streaks.length, (seen.get(fight.streaks.length) ?? 0) + 1);
+  }
+  const share = (...sizes) => sizes.reduce((sum, size) => sum + (seen.get(size) ?? 0), 0) / draws;
+  assert.ok(seen.get(5) > 0 && seen.get(10) > 0, "5 and 10 still occur");
+  assert.ok(share(5, 10) < 0.08, `5 or 10 ${share(5, 10)}`);
+  assert.ok(share(7, 8) > 0.5, `7 or 8 ${share(7, 8)}`);
 });
 
 test("a streak on a one-way lane (no far start) ends at the floor's edge instead of running on", () => {
@@ -168,6 +185,20 @@ test("a streak on a one-way lane (no far start) ends at the floor's edge instead
   assert.equal(fight.streaks.length, 0, "the streak ends");
   assert.ok(ticks < 20, `after ${ticks} ticks`);
   assert.ok(Hazards.onFloor(1506, 10068) && !Hazards.onFloor(1507, 10068));
+});
+
+// Live (940001:2187-2202): off-floor tiles keep their place in the timing but get no map animation.
+test("a fire streak draws only its floor tiles, keeping its timing across the gaps", () => {
+  // Row 10088 from the east (1519): floor 1498-1507, so nothing until 1507 and 1506, 9 ticks in, then on to 1498.
+  const east = runStreak({ y: 10088, start: 1519, dir: -1, far: 1497 }, 16);
+  assert.deepEqual(east.slice(0, 3), [[[1519, 15]], [[1519, 15]], [[1519, 15]]]);
+  assert.deepEqual(east.slice(3, 9), [[], [], [], [], [], []]);
+  assert.deepEqual(east[9], [[1507, 15], [1506, 30]]);
+  assert.deepEqual(east[13], [[1499, 15], [1498, 30]]);
+  assert.deepEqual(east.slice(14), [[], []]);
+  // Row 10086 from the west (1491): floor 1492 and 1495-1515, so 1492, a tick with nothing (1493, 1494), then 1495 on.
+  const west = runStreak({ y: 10086, start: 1491, dir: 1, far: 1516 }, 6);
+  assert.deepEqual(west.slice(3), [[[1492, 30]], [], [[1495, 15], [1496, 30]]]);
 });
 
 test("a fire streak's hit stuns the player: damage and a bind of 3 ticks", () => {
@@ -824,24 +855,66 @@ test("a surge walking through a player who jumps past it does no damage, one tha
   assert.equal(hits.filter(([kind]) => kind === "damage").length, 1);
 });
 
-test("the Judge's first fireball comes the tick the player reaches the platform, aimed at the tile they stood on before", () => {
+test("the Judge's first cast on the platform is a fireball, aimed at the tile they stood on before", () => {
   hits.length = 0;
   const projectiles = [];
   const keepProjectile = Hits.projectile;
   Hits.projectile = (_fight, _from, to) => projectiles.push(to);
   Common.core.Animation = class { constructor(id) { this.id = id; } };
-  const fight = judgeFight([1479, 10094]);
+  const fight = judgeFight([1479, 10092]);
+  // Mid-crossing: surges cast on 2 and 6, the next cast due on 10.
   fight.judge.tick = 8;
+  fight.judge.nextCast = 10;
   fight.tick = 8;
   fight.step();
   const surgesCast = fight.judge.casts;
-  fight.player.tile = [1480, 10096];
+  fight.player.tile = [1479, 10094];
   fight.step();
   Hits.projectile = keepProjectile;
   // Not a third surge but a fireball, on the tile of the tick before.
   assert.equal(fight.judge.casts, surgesCast);
   assert.equal(projectiles.length, 1);
-  assert.deepEqual([projectiles[0].getX(), projectiles[0].getY()], [1479, 10094]);
+  assert.deepEqual([projectiles[0].getX(), projectiles[0].getY()], [1479, 10092]);
+});
+
+// Live (940001:2242-2293): the challenger leaves the platform after the fireball at 29 and comes back to (1479, 10094).
+test("the Judge's casts are one clock, 4 ticks after a surge cast and 5 after a fireball, its kind by the tile (platform from y 10094)", () => {
+  hits.length = 0;
+  const keepProjectile = Hits.projectile;
+  const keepShake = Hits.shake;
+  const fireballs = [];
+  Hits.projectile = () => fireballs.push(true);
+  Hits.shake = () => {};
+  Common.core.Animation = class { constructor(id) { this.id = id; } };
+  // The challenger's y at the end of each tick from the landing (0) to 52, as recorded.
+  const ys = [
+    10077, 10077, 10077, 10079, 10082, 10085, 10088, 10091, 10094, 10096, 10096, 10096, 10098, 10098, 10098, 10098, 10098,
+    10098, 10098, 10098, 10097, 10098, 10098, 10098, 10098, 10098, 10098, 10098, 10098, 10096, 10094, 10094, 10091, 10088,
+    10085, 10088, 10088, 10088, 10085, 10085, 10085, 10088, 10088, 10091, 10091, 10094, 10094, 10096, 10096, 10096, 10098,
+    10098, 10098,
+  ];
+  // The Judge's count is 1 on the landing tick, so the step for tick `i` after the landing is its i + 1.
+  const fight = judgeFight([1479, ys[0]]);
+  // Off the line of fire: only the cast clock is under test here.
+  fight.judge.npc.getLocation = () => at([1400, 10000]);
+  const casts = [];
+  try {
+    ys.forEach((y, i) => {
+      fight.player.tile = [1479, y];
+      const surges = fight.judge.casts;
+      const thrown = fireballs.length;
+      fight.step();
+      if (fight.judge.casts > surges) casts.push(`${i} surges`);
+      if (fireballs.length > thrown) casts.push(`${i} fireball`);
+    });
+  } finally {
+    Hits.projectile = keepProjectile;
+    Hits.shake = keepShake;
+  }
+  assert.deepEqual(casts, [
+    "1 surges", "5 surges", "9 fireball", "14 fireball", "19 fireball", "24 fireball", "29 fireball",
+    "34 surges", "38 surges", "42 surges", "46 fireball", "51 fireball",
+  ]);
 });
 
 test("the burn hits at once and every 4 ticks with its own splat, the varbit counting down from the second hit", () => {
@@ -876,7 +949,8 @@ test("the unprotected phase 1 specials hit within what 24 unprotected tanks show
   assert.ok(spike.minHit <= 34 && spike.minHit >= 28 && spike.maxHit >= 49);
 });
 
-test("challenged after a fight, Yama sometimes says a line of that result's own list (the Wiki's)", () => {
+// Live (rev 243): a death at 940003:478, then the next Challenge (940003:666) said an escaped-list line.
+test("challenged after a fight, Yama sometimes says a line of that result's list, a death's from the escaped list", () => {
   const { challengeLines } = Common.data;
   const attributes = new Map();
   const player = { getAttribute: (key) => attributes.get(key), setAttribute: (key, value) => attributes.set(key, value) };
@@ -885,14 +959,14 @@ test("challenged after a fight, Yama sometimes says a line of that result's own 
     // Nothing to say before a first fight.
     Math.random = () => 0;
     assert.equal(Throne.challengeLine(player), null);
-    for (const [result, list] of [["victorious", challengeLines.victorious], ["escaped", challengeLines.escaped], ["defeated", challengeLines.defeated]]) {
+    for (const [result, list] of [["victorious", challengeLines.victorious], ["escaped", challengeLines.escaped], ["defeated", challengeLines.escaped]]) {
       attributes.set(Common.LAST_RESULT_ATTRIBUTE, result);
       Math.random = () => 0;
       assert.equal(Throne.challengeLine(player), list[0], result);
       // Said (or not) once: the result is spent either way.
       assert.equal(attributes.get(Common.LAST_RESULT_ATTRIBUTE), null);
     }
-    // Not every time (captured: 4 of 6).
+    // Not every time (captured: 6 of 9).
     attributes.set(Common.LAST_RESULT_ATTRIBUTE, "victorious");
     Math.random = () => 0.99;
     assert.equal(Throne.challengeLine(player), null);
@@ -900,8 +974,9 @@ test("challenged after a fight, Yama sometimes says a line of that result's own 
     Math.random = keepRandom;
   }
   assert.ok(challengeLines.escaped.includes("Back for more? Well, you can always escape again I suppose."));
-  assert.ok(challengeLines.defeated.includes("Your donation is greatly appreciated."));
-  assert.equal(challengeLines.defeated.some((line) => challengeLines.escaped.includes(line)), false);
+  assert.equal(challengeLines.defeated, "escaped");
+  // Live wording (940001:2609).
+  assert.ok(challengeLines.victorious.includes("Back again I see. I can see how you would find these bouts exhilarating, being such a feeble opponent."));
   assert.ok(challengeLines.victorious.includes("Your victories mount. You are getting better at this."));
 });
 
@@ -1152,4 +1227,27 @@ test("a shifted wave reaches a tile a column later, and the wave remembers it", 
   const fight = fakeFight([1500, 10080]);
   Hazards.wave(fight, "southEast", -1);
   assert.equal(fight.waves[0].shift, -1);
+});
+
+// Live (rev 243): 10 returns from the Judge, (1504,10086) x3, (1502,10086) x2, (1503,10085), (1503,10086), (1502,10085),
+// (1504,10085), (1503,10087) (940001:567, 940002:688).
+test("back from the Judge, the player lands on a random tile within 1 of (1503, 10086), all on the arena floor", () => {
+  const keepRandom = Math.random;
+  const seen = new Set();
+  try {
+    for (const roll of [0, 0.34, 0.5, 0.67, 0.99]) {
+      for (const second of [0, 0.5, 0.99]) {
+        let call = 0;
+        Math.random = () => (call++ === 0 ? roll : second);
+        const [x, y] = Judge.returnTile();
+        assert.ok(Math.abs(x - 1503) <= 1 && Math.abs(y - 10086) <= 1, `${x}, ${y}`);
+        assert.ok(Hazards.onFloor(x, y), `${x}, ${y} on the floor`);
+        seen.add(`${x},${y}`);
+      }
+    }
+  } finally {
+    Math.random = keepRandom;
+  }
+  assert.equal(seen.size, 9);
+  for (const tile of ["1504,10086", "1502,10086", "1503,10085", "1503,10087", "1502,10085", "1504,10085"]) assert.ok(seen.has(tile), tile);
 });

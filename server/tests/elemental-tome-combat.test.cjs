@@ -87,6 +87,17 @@ test('rune-saving does not create a second charge decision or prevent the paid t
  assert.equal(f.commit(),true);assert.equal(Common.read(f.book).charges,2);assert.equal(f.p.getInventory().getAmount(rune),before);
  f.hit();assert.equal(Common.read(f.book).charges,2);
 });
+test('an ordinary combat spell passes its actual target to the rune-saving hook', t => {
+ const f = fixture(t);
+ const seen = [];
+ const emit = PluginManager.emitCustomEvent;
+ t.mock.method(PluginManager, 'emitCustomEvent', (name, event) => {
+  if (name === 'magic:rune-saving' && event.player === f.p) seen.push(event.target);
+  return emit.call(PluginManager, name, event);
+ });
+ assert.equal(new core.MagicCombatMethod().canAttack(f.p, f.target), true);
+ assert.deepEqual(seen, [f.target]);
+});
 test('a spell counted as water by an effect gets the Tome of Water bonus',t=>{
  const f=fixture(t,{element:'water',spellName:'ICE_BARRAGE',weakness:0});
  const before=f.preview().maximum;

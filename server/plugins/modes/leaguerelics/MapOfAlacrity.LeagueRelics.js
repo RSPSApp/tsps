@@ -11,10 +11,9 @@
  * hotfoot_grace_teleport with spotanim leagues_6_hotfoot, the move as the seq ends. No recording
  * of the map in use; inferred from the Wiki's video and the cache's names (data `_cast`).
  *
- * The shortcuts (data/league-map-of-alacrity.json) are the Wiki map's that the server's Agility
- * shortcuts have, each landing on the tile of the shortcut's own end nearest the Wiki's pin; the
- * data lists the Wiki's rows left out and why (no such shortcut here, or no side the data and
- * the pin agree on).
+ * The destinations (data/league-map-of-alacrity.json) are every row of the Wiki's map, each on open
+ * floor at the Wiki's pin or at the end of the server's shortcut by it; a row's `note` says when the
+ * pin does not settle the side.
  */
 const Common = require("./Common.LeagueRelics");
 const Teleports = require("./Teleports.LeagueRelics");

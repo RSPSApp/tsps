@@ -277,7 +277,7 @@ test('the charge trail runs to two tiles past the player, as captured in 3128, a
   assert.deepEqual(chargeTrail(L(1716, 9707), L(1717, 9709), null).at(-1), [1718, 9710]);
 });
 
-test('bleed: "You have started bleeding!" with synth 7081, then 1 (hitsplat 67) 2, 6, 11 and 16 ticks on', (t) => {
+test('bleed: the shared bleed, "You have started bleeding!" with synth 7081, then 1 (hitsplat 67) 6, 11 and 16 ticks on standing still', (t) => {
   fixedRandom(t, 0.5); // no bleed until the charge's own roll
   t.mock.method(core.PendingHit.prototype, 'isAccurate', () => true);
   const f = fixture(t, { at: [1715, 9706, 0] });
@@ -291,12 +291,15 @@ test('bleed: "You have started bleeding!" with synth 7081, then 1 (hitsplat 67) 
   tick(1);
   assert.deepEqual(f.messages.filter(([, text]) => text === BLEED_MESSAGE), [[shout + 3, BLEED_MESSAGE]]);
   assert.deepEqual(f.sounds.filter(([, id]) => id === 7081), [[shout + 3, 7081, 0]]);
-  // Keep him off the player so only the bleed hits.
+  // Keep him off the player so only the bleed hits, and the player standing still.
   e.npc.getMovementQueue().setBlockMovement(true);
   f.player.setLocation(new core.Location(1711, 9704, 0));
+  f.player.getMovementQueue().reset();
+  f.player.getMovementQueue().setBlockMovement(true);
   while (f.now() < shout + 3 + 18) tick();
   const bleed = f.hits.filter(([, , splat]) => splat === 67);
-  assert.deepEqual(bleed, [2, 6, 11, 16].map((offset) => [shout + 3 + offset, 1, 67]), '3128 701 -> 703, 707, 712, 717');
+  // 3128 701: hits at 707, 712 and 717 (703 follows a run step, which this player does not take).
+  assert.deepEqual(bleed, [6, 11, 16].map((offset) => [shout + 3 + offset, 1, 67]));
 });
 
 test('the room: prayers, gear and teleports are refused while he fights the player, with the captured lines', (t) => {

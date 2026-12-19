@@ -188,7 +188,10 @@ const PART_FOUND = "<col=229628>You find a rare piece of the creature! You shoul
 const PART_DROPPED = "<col=229628>You find a rare piece of the creature! Though without space in your inventory, it drops to the ground.";
 const PITY_FULL = "Free an inventory slot to receive the rare creature part on your next catch.";
 const PART_SOUND = 2655, PART_DESPAWN_TICKS = 200;
-function success({player,npcId,method,creature}) {
+/** "hunter:success": a trap that rolls its part ahead of its dismantle lines (Traps) says so with `partRolled`. */
+function success(event) { if(!event.partRolled)rollPart(event); }
+/** Counts a catch of the rumour's creature and rolls its rare part. */
+function rollPart({player,npcId,method,creature}) {
   if(method === "herbiboar-tracking")return;
   const s=state(player),a=s.assignments[s.active];if(!a)return;
   const task=tasks[a.task];if(creature ? task.npc!==creature : H.core.NpcIdentifiers[task.npc]!==npcId || npcId===undefined)return;
@@ -271,6 +274,7 @@ function open({player,itemId}) {
     if(id===I.TORN_ENHANCED_QUETZAL_WHISTLE_BLUEPRINT)s.tornEnhanced=true;if(id===I.TORN_PERFECTED_QUETZAL_WHISTLE_BLUEPRINT)s.tornPerfected=true;
     if([I.GUILD_HUNTER_HEADWEAR,I.GUILD_HUNTER_TOP,I.GUILD_HUNTER_LEGS,I.GUILD_HUNTER_BOOTS].includes(id))s.outfit++;}
   pending.delete(itemId);
+  H.api.emitCustomEvent("hunter:sack-opened",{player,tier}); // a league's "Open an Adept Hunter's Loot Sack"
   if(['expert','master'].includes(tier))H.api.emitCustomEvent("hunter:success",{player,skill:H.core.Skill.HUNTER,npcId:H.core.NpcIdentifiers.QUETZIN,method:"rumour-sack",petChance:QUETZIN_SACK_CHANCE});
   return true;
 }
@@ -328,4 +332,4 @@ function verityIntroduction(request){
   if(request.done===true)s.unlocked=true;
   request.introduced=s.unlocked===true;
 }
-module.exports={ATTRIBUTE,state,VERITY_TUTORIAL,masters,interact,rumour,partPhrase,OFFERS,verity,check,success,open,assign,sackRewards,tasks,completedCount,milestoneCondition,milestoneReward,verityIntroduction};
+module.exports={rollPart,ATTRIBUTE,state,VERITY_TUTORIAL,masters,interact,rumour,partPhrase,OFFERS,verity,check,success,open,assign,sackRewards,tasks,completedCount,milestoneCondition,milestoneReward,verityIntroduction};

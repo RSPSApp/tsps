@@ -103,7 +103,10 @@ function makePlayer(username = 'tourist-test') {
     moveTo: next => { location = next; moves.push([next.getX(), next.getY(), next.getZ()]); },
     performAnimation: noop,
     sendMessage: text => messages.push(text),
-    isRegistered: () => true,
+    getHitpoints: () => 10,
+    // False once a test is over, so the guards drop a scene it started.
+    online: true,
+    isRegistered() { return this.online; },
   };
 }
 
@@ -155,6 +158,13 @@ function object(h, npcName, option, event) {
   return event;
 }
 
+/** A click on the camp gate, as Doors.plugin asks about it: true when the gate may swing. */
+function gateOpens(h, p, objectId = 2673) {
+  const request = { player: p, objectId, handled: false };
+  h.events['door:toggle'].forEach(handler => handler(request));
+  return !request.handled;
+}
+
 function action(h, event) {
   h.events['npc-dialogue:action'].forEach(handler => handler(event));
   return event;
@@ -162,6 +172,19 @@ function action(h, event) {
 
 function hook(h, event) {
   h.events['npc-dialogue:hook'].forEach(handler => handler(event));
+  return event;
+}
+
+function confirmedForge(h,p) {
+  const before=h.transcripts.length;
+  const event={player:p,objectId:2672,itemId:core.ItemIdentifiers.BRONZE_BAR,handled:false};
+  h.itemOnObject.forEach(handler=>handler(event));
+  if(h.transcripts.length!==before){
+    const playing=h.transcripts.at(-1);
+    const msg={player:p,kind:'message',playing};
+    action(h,{...msg,stepId:'4C6v3n'});
+    action(h,{...msg,stepId:'Zb3uu7'});
+  }
   return event;
 }
 
@@ -306,24 +329,19 @@ test('the registered runner plays the female overhead transcript rather than the
   assert.match(maleCurrent.getText(), /You look like a new 'recruit'/, 'male slave uses the quest transcript');
 });
 
-test('the gate and mine door only let a keyed, dressed player through', () => {
+test('the gate wants the key, and the mine door the slave clothes', () => {
   const h = harness();
   const p = makePlayer();
   const K = core.ItemIdentifiers;
   seedStage(h, p, 2);
+  p.setLocation(3273, 3029, 0);
+  assert.equal(gateOpens(h, p, 2674), false);
+  assert.ok(p.messages.includes('This gate needs a key in order to be opened.'));
+  assert.equal(stage(h, p), 2);
   p.items.set(K.METAL_KEY, 1);
-  p.items.set(K.DESERT_SHIRT, 1);
-  p.items.set(K.DESERT_ROBE, 1);
-  p.items.set(K.DESERT_BOOTS, 1);
-  const gate = object(h, 'Gate', 'Open', { player: p, objectId: 2673, handled: false });
-  assert.equal(gate.handled, true);
+  assert.equal(gateOpens(h, p), true, 'the key alone opens it: no source asks for desert clothes');
   assert.equal(stage(h, p), 4);
-
-  p.items.delete(K.DESERT_SHIRT);
-  p.setLocation(3271, 3029, 0);
-  const refused = object(h, 'Gate', 'Open', { player: p, objectId: 2674, handled: false });
-  assert.equal(refused.handled, true);
-  assert.ok(p.messages.some(text => text.includes('desert clothes')));
+  p.setLocation(3301, 3036, 0);
 
   p.items.set(K.SLAVE_SHIRT, 1);
   p.items.set(K.SLAVE_ROBE, 1);
@@ -332,6 +350,7 @@ test('the gate and mine door only let a keyed, dressed player through', () => {
   const carriedOnly = object(h, 'Mine door entrance', 'Open', { player: p, objectId: 2675, handled: false });
   assert.equal(carriedOnly.handled, true);
   assert.equal(p.moves.length, moveCountBeforeMine, 'carrying the slave clothes does not satisfy the mine disguise check');
+  p.online = false;
   p.equip(K.SLAVE_SHIRT, E.BODY_SLOT);
   p.equip(K.SLAVE_ROBE, E.LEG_SLOT);
   p.equip(K.SLAVE_BOOTS, E.FEET_SLOT);
@@ -347,11 +366,14 @@ test('both mine exits return to the mine front and preserve exit-stage and entry
       const p = makePlayer();
       seedStage(h, p, initialStage);
       p.setLocation(3279, 9427);
+      p.equip(core.ItemIdentifiers.SLAVE_SHIRT, E.BODY_SLOT);
+      p.equip(core.ItemIdentifiers.SLAVE_ROBE, E.LEG_SLOT);
+      p.equip(core.ItemIdentifiers.SLAVE_BOOTS, E.FEET_SLOT);
       const event = object(h, 'Mine door entrance', 'Open', { player: p, objectId, handled: false });
       assert.equal(event.handled, true);
       assert.deepEqual(p.moves.at(-1), [3301, 3036, 0]);
       assert.notDeepEqual(p.moves.at(-1), [3279, 3029, 0], 'exit is not the camp-gate landing');
-      assert.equal(stage(h, p), initialStage >= 8 && initialStage < 12 ? Math.max(initialStage, 9) : initialStage);
+      assert.equal(stage(h, p), initialStage);
     }
   }
   for (const objectId of [2675, 2676]) {
@@ -361,7 +383,8 @@ test('both mine exits return to the mine front and preserve exit-stage and entry
     object(h, 'Mine door entrance', 'Open', { player: p, objectId, handled: false });
     assert.equal(p.moves.length, 0);
     assert.equal(stage(h, p), 2);
-    assert.ok(p.messages.includes('Only slaves may go down there.'));
+    assert.ok(p.messages.includes("Guard: Hey, they're interesting clothes!"), 'the guards notice');
+    p.online = false;
     p.equip(core.ItemIdentifiers.SLAVE_SHIRT, E.BODY_SLOT);
     p.equip(core.ItemIdentifiers.SLAVE_ROBE, E.LEG_SLOT);
     p.equip(core.ItemIdentifiers.SLAVE_BOOTS, E.FEET_SLOT);
@@ -371,7 +394,7 @@ test('both mine exits return to the mine front and preserve exit-stage and entry
   }
 });
 
-test('the Desert Clothes trade requires the carried set, while worn desert gear still passes the camp gate', () => {
+test('the Desert Clothes trade requires the carried set, and the camp gate wants only the key', () => {
   const h = harness();
   const p = makePlayer();
   const K = core.ItemIdentifiers;
@@ -383,9 +406,8 @@ test('the Desert Clothes trade requires the carried set, while worn desert gear 
   assert.equal(p.items.get(K.SLAVE_SHIRT) ?? 0, 0, 'worn desert clothes are not consumed by the trade');
 
   p.items.set(K.METAL_KEY, 1);
-  const gate = object(h, 'Gate', 'Open', { player: p, objectId: 2673, handled: false });
-  assert.equal(gate.handled, true);
-  assert.deepEqual(p.moves.at(-1), [3274, 3029, 0], 'the worn desert set counts as the entry outfit');
+  p.setLocation(3273, 3029, 0);
+  assert.equal(gateOpens(h, p), true);
 });
 
 test('a failed inventory insert does not consume the prototype dart or advance the pineapple leg', () => {
@@ -505,14 +527,18 @@ test('the mine guard conversation advances the route and the camp can be left fo
 
   action(h, { player: p, npcId: 4667, stepId: 'jZJCvV' });
   assert.equal(stage(h, p), 8);
+  action(h, { player: p, npcId: 4667, stepId: 'CxRIlB' });
+  assert.equal(stage(h, p), 9, 'the pineapple request, not the mine exit, advances this milestone');
 
   object(h, 'Mine door entrance', 'Open', { player: p, objectId: 2690, handled: false });
   assert.equal(stage(h, p), 9);
   assert.deepEqual(p.moves.at(-1), [3301, 3036, 0]);
 
-  const gate = object(h, 'Gate', 'Open', { player: p, objectId: 2673, handled: false });
-  assert.equal(gate.handled, true);
-  assert.deepEqual(p.moves.at(-1), [3272, 3029, 0]);
+  // Dressed as a slave the guards stop the player first; out of the slave clothes the gate just opens.
+  p.setLocation(3274, 3029, 0);
+  assert.equal(gateOpens(h, p), false);
+  assert.equal(gateOpens(h, p), true, 'clicking again gets through');
+  p.online = false;
 });
 
 test('Al Shabim, Siad, the chest, the anvil and the feathers build the prototype dart and pineapple', (t) => {
@@ -542,7 +568,8 @@ test('Al Shabim, Siad, the chest, the anvil and the feathers build the prototype
   p.items.set(K.HAMMER, 1);
   p.items.set(K.BRONZE_BAR, 2);
   p.items.set(K.FEATHER, 10);
-  const anvil = object(h, 'An experimental anvil', 'Use', { player: p, objectId: 2672, handled: false });
+  authorizeAnvil(h, p);
+  const anvil = confirmedForge(h,p);
   assert.equal(anvil.handled, true);
   assert.equal(p.items.get(K.BRONZE_BAR), 1, 'one bronze bar is spent (Wiki)');
   assert.equal(p.items.get(K.PROTOTYPE_DART_TIP), 1);
@@ -679,6 +706,7 @@ test('the guard distraction, barrel route and escape reach the Shantay Pass with
   assert.equal(p.items.get(K.TENTI_PINEAPPLE), 0);
   assert.equal(stage(h, p), 17);
 
+  p.setLocation(3280, 9414);
   object(h, 'Mine cave', 'Walk through', { player: p, objectId: 2698, handled: false });
   assert.equal(stage(h, p), 18);
 
@@ -961,14 +989,16 @@ test('the dart tip and the dart can fail, and the dart gives 10 Fletching XP', (
   p.items.set(K.TECHNICAL_PLANS, 1);
   p.items.set(K.HAMMER, 1);
   p.items.set(K.BRONZE_BAR, 1);
+  p.items.set(K.FEATHER, 20);
+  authorizeAnvil(h, p);
   let roll = 0.999;
   t.mock.method(Math, 'random', () => roll);
-  object(h, 'An experimental anvil', 'Use', { player: p, objectId: 2672, handled: false });
+  confirmedForge(h,p);
   assert.equal(p.items.get(K.PROTOTYPE_DART_TIP) ?? 0, 0, 'a failed smith makes no tip');
   assert.equal(p.items.get(K.BRONZE_BAR), 1, 'and keeps the bar');
   assert.equal(stage(h, p), 12);
   roll = 0;
-  object(h, 'An experimental anvil', 'Use', { player: p, objectId: 2672, handled: false });
+  confirmedForge(h,p);
   assert.equal(p.items.get(K.PROTOTYPE_DART_TIP), 1);
   assert.equal(p.items.get(K.BRONZE_BAR), 0);
 
@@ -1008,7 +1038,7 @@ test('the prototype dart hand-in keeps the technical plans the anvil needs', () 
     'the-quest-for-tenti-s-talking-to-al-shabim-while-holding-the-technical-plans',
     'the plans are still held, so the canonical plans dialogue stays reachable');
 
-  const anvil = object(h, 'An experimental anvil', 'Use', { player: p, objectId: 2672, handled: false });
+  const anvil = confirmedForge(h,p);
   assert.equal(anvil.handled, true);
   assert.equal(p.items.get(K.PROTOTYPE_DART_TIP), 1, 'the dart tip can be forged again');
 });
@@ -1022,13 +1052,15 @@ test('dart crafting enforces the actual Smithing and Fletching requirements with
   p.items.set(K.TECHNICAL_PLANS, 1);
   p.items.set(K.HAMMER, 1);
   p.items.set(K.BRONZE_BAR, 3);
+  p.items.set(K.FEATHER, 10);
+  authorizeAnvil(h, p);
   p.setSkillLevel(core.Skill.SMITHING, 19);
-  h.objectActions.get('An experimental anvil').Use({ player: p, objectId: 2672, handled: false });
+  confirmedForge(h,p);
   assert.equal(p.items.get(K.BRONZE_BAR), 3, 'low Smithing leaves the bars intact');
   assert.equal(stage(h, p), 12);
 
   p.setSkillLevel(core.Skill.SMITHING, 20);
-  h.objectActions.get('An experimental anvil').Use({ player: p, objectId: 2672, handled: false });
+  confirmedForge(h,p);
   assert.equal(p.items.get(K.PROTOTYPE_DART_TIP), 1);
   assert.equal(p.items.get(K.BRONZE_BAR), 2, 'one bar is used (Wiki)');
   p.items.set(K.FEATHER, 10);
@@ -1066,18 +1098,17 @@ test('a lost slave outfit is recovered the canonical way', () => {
   assert.ok(dialogueData['The Tourist Trap'].variants['inside-the-camp-talking-to-the-male-slave-after-losing-the-slave-clothes']);
 
   // The gate lets the player out of the camp again.
-  p.setLocation(3280, 3029, 0);
-  const leave = object(h, 'Gate', 'Open', { player: p, objectId: 2673, handled: false });
-  assert.equal(leave.handled, true);
-  assert.deepEqual(p.moves.at(-1), [3272, 3029, 0], 'the player leaves the camp');
+  p.setLocation(3274, 3029, 0);
+  assert.equal(gateOpens(h, p), true, 'the player leaves the camp');
+  p.setLocation(3273, 3029, 0);
 
   // A new desert outfit from the Shantay Pass shop, then the trade again.
   p.items.set(K.DESERT_SHIRT, 1);
   p.items.set(K.DESERT_ROBE, 1);
   p.items.set(K.DESERT_BOOTS, 1);
-  const enter = object(h, 'Gate', 'Open', { player: p, objectId: 2673, handled: false });
-  assert.equal(enter.handled, true);
-  assert.deepEqual(p.moves.at(-1), [3274, 3029, 0], 'the player gets back into the camp');
+  p.items.set(K.METAL_KEY, 1);
+  assert.equal(gateOpens(h, p), true, 'the player gets back into the camp');
+  p.setLocation(3301, 3036, 0);
 
   choice(h, { player: p, npcId: core.NpcIdentifiers.MALE_SLAVE, option: "Yes, I'll trade." });
   assert.equal(p.items.get(K.DESERT_SHIRT), 0);
@@ -1090,7 +1121,8 @@ test('a lost slave outfit is recovered the canonical way', () => {
   // The traded outfit is carried until it is equipped.
   const mine = object(h, 'Mine door entrance', 'Open', { player: p, objectId: 2675, handled: false });
   assert.equal(mine.handled, true);
-  assert.deepEqual(p.moves.at(-1), [3274, 3029, 0], 'the carried outfit alone does not enter the mine');
+  assert.equal(p.moves.length, 0, 'the carried outfit alone does not enter the mine');
+  p.online = false;
   p.equip(K.SLAVE_SHIRT, E.BODY_SLOT);
   p.equip(K.SLAVE_ROBE, E.LEG_SLOT);
   p.equip(K.SLAVE_BOOTS, E.FEET_SLOT);
@@ -1257,3 +1289,11 @@ test('captain key auto-collection ignores other actors and an unstarted quest', 
     assert.equal(context.handledItemIds.has(core.ItemIdentifiers.METAL_KEY),false);
   }
 });
+
+function authorizeAnvil(h, p) {
+  const event = line(h, { player: p, npcId: core.NpcIdentifiers.AL_SHABIM,
+    text: "You have the plans and all the items needed. You should be able to complete the item on your own. Please bring me the item when it is finished." });
+  assert.equal(typeof event.after, 'function');
+  event.after();
+  assert.equal(p.getAttribute('the-tourist-trap:tent-permission'), true);
+}

@@ -19,6 +19,8 @@ const transcripts = require('../data/definitions/npc-dialogues.json');
 const core = PluginManager.getCoreApi();
 const I = core.ItemIdentifiers, N = core.NpcIdentifiers, O = core.ObjectIdentifiers;
 let nextIndex = 1;
+/** Ticks run by any harness, so fakes can say when something happened. */
+let worldTick = 0;
 const noop = () => {};
 afterEach(() => { for (const ship of StaticShips.all()) StaticShips.dispose(ship); });
 before(async () => { await CachePipeline.initialize(path.resolve(__dirname, '..')); new NpcDefinitionLoader().load(); });
@@ -45,14 +47,15 @@ function harness(name) {
     sendMultiChatboxPrompt(p, title, ...pairs) { p.prompt = { title, options: pairs.filter((_, i) => i % 2 === 0), pairs }; return true; },
     spawnNpc(definition) {
       let location = new core.Location(definition.x, definition.y, definition.z), area = null;
-      const npc = { ...definition, animations: [], graphics: [], getId: () => definition.id, getIndex: () => npc.index,
+      const npc = { ...definition, animations: [], graphics: [], trail: [], getId: () => definition.id, getIndex: () => npc.index,
         index: nextIndex++, setForceMovement: movement => { npc.forceMovement = movement; }, getLocation: () => location, moveTo: to => { location = to; },
         getArea: () => area, setArea: value => { area = value; }, isNpc: () => true, isPlayer: () => false, getAsNpc: () => npc,
         isRegistered: () => !npc.removed, setPositionToFace: noop, forceChat: text => { npc.said = text; },
-        performAnimation: animation => npc.animations.push(animation.getId()), performGraphic: graphic => npc.graphics.push(graphic.id),
-        getMovementQueue: () => ({ reset() { return this; }, addSteps: to => { npc.walkingTo = to; }, addCheckpoint: to => { location = to; return this; } }),
+        performAnimation: animation => { npc.animations.push(animation.getId()); npc.trail.push([worldTick, 'animation', animation.getId()]); }, performGraphic: graphic => npc.graphics.push(graphic.id),
+        getMovementQueue: () => ({ reset() { return this; }, addSteps: to => { npc.walkingTo = to; }, addCheckpoint: to => { location = to; npc.trail.push([worldTick, 'walk', to]); return this; } }),
         exactMove: (to, options) => { npc.exact = options; location = to; },
-        setFollowing: target => { npc.following = target; }, setMobileInteraction: noop, setNpcTransformationId: noop,
+        setFollowing: target => { npc.following = target; }, setMobileInteraction: noop, setNpcTransformationId: id => npc.trail.push([worldTick, 'type', id]),
+        setFace: face => npc.trail.push([worldTick, 'face', face]),
         setPet: noop, setOwner: noop, getOwner: () => definition.owner,
         setCombatXpMultiplier: value => { npc.multiplier = value; },
         getCombat: () => ({ attack: player => { npc.target = player; } }),
@@ -71,7 +74,7 @@ function harness(name) {
     line(p, npcId, text) { const event = { player: p, npcId, text }; h.emit('npc-dialogue:line', event); return event; },
     action(p, npcId, stepId) { const event = { player: p, npcId, stepId }; h.emit('npc-dialogue:action', event); return event; },
     talk(p, npcId) { const choice = (hooks.onNpcDialogueVariant ?? []).map(fn => fn({ player: p, npcId })).find(Boolean); assert.ok(choice, `no variant for ${npcId}`); runtime.startTranscript(api, p, npcId, typeof choice === 'string' ? h.quest.name : choice.page, typeof choice === 'string' ? choice : choice.variant); },
-    tick(count) { while (count-- > 0) [...tasks].forEach(task => task.tick()); },
+    tick(count) { while (count-- > 0) { worldTick++; [...tasks].forEach(task => task.tick()); } },
     choose(p, text) { const prompt = p.prompt; assert.ok(prompt, `no menu for ${text}`); const index = prompt.options.findIndex(label => label === text); if (index < 0) assert.fail(`missing ${text} in ${JSON.stringify(prompt)}`); p.prompt = null; prompt.pairs[index * 2 + 1](); },
     continueUntil(p, predicate, limit = 120) { while (!predicate()) { assert.ok(limit-- > 0, `dialogue stalled at ${p.text}`); assert.ok(p.manager.getCurrent(), `dialogue ended at ${p.text}`); p.manager.advance(); } },
     continueToMenu(p, limit = 120) { h.continueUntil(p, () => Boolean(p.prompt), limit); },
@@ -111,7 +114,8 @@ function player() {
     getSession: () => ({ sendClientPacket: frame => { log.push(['frame', Buffer.from(frame)]); return true; } }), getPacketSender: () => packet, getDialogueManager: () => p.manager, getUpdateFlag: () => ({ flag: noop }),
     getSkillManager: () => ({ addExperiences: (skill, amount) => xp.push([skill.getIndex(), amount]), getCombatLevel: () => p.combat ?? 3, getCurrentLevel: () => p.magic ?? 99, getMaxLevel: () => p.level ?? 99 }),
     getPrayerActive: () => new Array(30).fill(false), getQuickPrayers: () => ({ checkActive: noop }),
-    getMovementQueue: () => ({ reset() { return this; }, setBlockMovement(value) { p.blocked = value; return this; }, addSteps(to) { location = to; return this; }, addCheckpoint(to) { location = to; return this; }, isBlockMovement: () => Boolean(p.blocked) }),
+    getMovementQueue: () => ({ reset() { return this; }, setBlockMovement(value) { p.blocked = value; log.push(['blocked', value, worldTick]); return this; }, addSteps(to) { location = to; return this; }, addCheckpoint(to) { location = to; log.push(['walk', to, worldTick]); return this; }, isBlockMovement: () => Boolean(p.blocked) }),
+    setWalkOnly: (source, value) => log.push(['walkOnly', source, value, worldTick]),
     setUntargetable: value => { p.untargetable = value; }, setForceMovement: movement => { p.forceMovement = movement; }, getLocation: () => location, moveTo: to => { location = to; },
     getArea: () => area, getPrivateArea: () => area, setArea: value => { area = value; }, getIndex: () => p.index,
     isPlayer: () => true, isNpc: () => false, getAsPlayer: () => p, isRegistered: () => true,
@@ -130,6 +134,25 @@ const search = (h, p, objectId) => {
   return event;
 };
 const MEN_ATTRIBUTES = ['acatzin', 'nezketi', 'kauayotl'].map(key => `scrambled:man-${key}`);
+/** Each jigsaw piece's spot, as captures 3072 and 1106 lock it (script 7970's x, y). */
+const JIGSAW_SPOTS = [
+  [194, 121], [217, 27], [260, 22], [250, 41], [175, 58], [198, 60],
+  [288, 71], [231, 71], [231, 99], [257, 113], [273, 115], [306, 119],
+  [243, 149], [309, 160], [269, 177], [297, 217], [252, 213], [244, 255],
+  [199, 248], [222, 199], [187, 210], [149, 179], [209, 160], [165, 141],
+  [157, 103], [196, 105],
+];
+/** A script trigger's ints as the client packs them (zigzag varints): the jigsaw sends [piece, x, y, angle]. */
+const triggerArgs = (...ints) => Buffer.from(ints.flatMap(value => {
+  const bytes = [];
+  let v = ((value << 1) ^ (value >> 31)) >>> 0;
+  while (v > 0x7f) { bytes.push((v & 0x7f) | 0x80); v >>>= 7; }
+  bytes.push(v);
+  return bytes;
+}));
+const jigsawDrop = (p, piece, x, y, angle = 0) => ({
+  player: p, groupId: 922, childId: 7, slot: piece, scriptTrigger: true, handled: false, argsData: triggerArgs(piece, x, y, angle),
+});
 const eggVarbits = p => [16766, 16769, 16770].map(id => p.varbits.get(id));
 const spoke = (p, words) => p.log.some(row => row[0] === 'text' && String(row[2]).replace(/<br>/g, ' ').includes(words));
 
@@ -281,9 +304,9 @@ test('Scrambled first egg set up is stage 19, the third plays the judging, then 
 
   assert.ok(p.log.some(row => row[0] === 'sendInterfaceFlagsRange' && row[1] === ((922 << 16) | 7) && row[4] === (1 << 23)));
   const trigger = h.hooks.onInterfaceActionClick[0];
-  const event = piece => ({ player: p, groupId: 922, childId: 7, slot: piece, scriptTrigger: true, handled: false });
+  const event = piece => jigsawDrop(p, piece, ...JIGSAW_SPOTS[piece]);
   trigger({ ...event(3), scriptTrigger: false });
-  trigger(event(99));
+  trigger(jigsawDrop(p, 99, 0, 0));
   assert.equal(p.attrs.get('scrambled:jigsaw'), undefined);
   for (let piece = 0; piece < 26; piece++) trigger(event(piece));
   trigger(event(0));
@@ -345,7 +368,8 @@ test('Scrambled egg piles wake a guardian that points itself out, and give the e
 
   p.attrs.set('scrambled:egg-jaguar', 1);
   search(h, p, 56932);
-  assert.ok(p.messages.includes("A nearby jaguar doesn't take kindly to you trying to take one of its eggs."), "the Wiki's jaguar wording");
+  assert.ok(p.messages.includes("A nearby jaguar doesn't take kindly to you trying to take one of the eggs."), 'rsprox 3072 tick 1548 jaguar wording');
+  assert.ok(!p.messages.includes("A nearby jaguar doesn't take kindly to you trying to take one of its eggs."));
   h.logout(p); h.login(p);
   assert.equal(p.varbits.get(16766), 1, 'a guardian left out goes back to its eggs');
 });
@@ -908,6 +932,64 @@ test('Scrambled resumes a partly solved jigsaw with its locks and does not reope
   assert.equal(p.configs.get(4749), 0b101);
 });
 
+test('Scrambled jigsaw locks a piece only when it is dropped upright on its spot, not on a click (#8253)', () => {
+  const h = harness('Scrambled'), p = player();
+  h.quest.setStage(p, 24);
+  const trigger = h.hooks.onInterfaceActionClick[0];
+  const locks = () => p.log.filter(row => row[0] === 'sendInterfaceScript' && row[1] === 7970).map(row => row[2][1]);
+  const drop = (...args) => { const event = jigsawDrop(p, ...args); trigger(event); return event; };
+
+  // Capture 3072, piece 14: Rotate clicks where it lay (triggers like a drop), then one at angle 0 that locked.
+  assert.equal(drop(14, 188, 171, 1024).handled, true, 'the click is the jigsaw\'s, even when nothing locks');
+  drop(14, 272, 181, 1536);
+  drop(14, 272, 181, 1792);
+  assert.deepEqual(locks(), [], 'a click on Rotate does not place a piece');
+  drop(14, 272, 181, 0);
+  assert.deepEqual(locks(), [14]);
+  assert.deepEqual(p.log.filter(row => row[0] === 'sendInterfaceScript' && row[1] === 7970)[0][2], [5397, 14, 269, 177]);
+
+  // On its spot but turned, and upright but too far off: live left both where they lay.
+  drop(13, 309, 160, 256);
+  drop(1, 219, 16, 0); // 2, -11
+  drop(6, 288, 82, 0); // 0, 11
+  drop(25, 209, 114, 0); // 13, 9
+  drop(14, 269, 177, 0); // already locked
+  trigger({ ...jigsawDrop(p, 9, 257, 113, 0), argsData: undefined });
+  assert.deepEqual(locks(), [14]);
+
+  // The furthest drops live locked: (-5, -10) and (9, 4).
+  drop(2, 255, 12, 0);
+  drop(23, 174, 145, 0);
+  assert.deepEqual(locks(), [14, 2, 23]);
+  assert.equal(p.attrs.get('scrambled:jigsaw'), (1 << 14) | (1 << 2) | (1 << 23));
+  assert.equal(h.quest.getStage(p), 24);
+});
+
+test('Scrambled workbench gives its twenty iron nails once (#8253)', () => {
+  const h = harness('Scrambled'), p = player();
+  const search = h.namedObjects.get('Workbench').Search;
+  h.quest.setStage(p, 12);
+  search({ player: p, objectId: 56945, handled: false });
+  assert.equal(p.prompt, null, 'nothing to take before the King sends you to her men');
+  assert.ok(p.messages.includes('You find nothing of interest.'));
+
+  h.quest.setStage(p, 14);
+  search({ player: p, objectId: 56945, handled: false });
+  assert.equal(p.prompt.title, 'There are some iron nails on the workbench.');
+  h.choose(p, 'Take the nails.');
+  assert.equal(p.items.get(I.IRON_NAILS), 20);
+  assert.equal(p.varbits.get(16995), 1, 'the workbench shows its nails gone');
+  assert.ok(spoke(p, 'You take some iron nails from the workbench.'));
+
+  p.messages.length = 0;
+  search({ player: p, objectId: 56945, handled: false });
+  assert.equal(p.prompt, null);
+  assert.ok(p.messages.includes('You find nothing of interest.'));
+  h.login(p);
+  assert.equal(p.varbits.get(16995), 1, 'still taken after a relog');
+  assert.equal(p.items.get(I.IRON_NAILS), 20);
+});
+
 test('Red Reef spawns the owner-private Zenith with Spencer on deck, boards and returns cleanly', () => {
   const h = harness('RedReef'), p = player();
   try {
@@ -978,6 +1060,27 @@ test("Scrambled stage 26 plays the ending when a King's man is spoken to, and co
   assert.equal(event.handled, true);
   h.drive(p, () => h.quest.getStage(p) === 30, 800);
   const rewards = p.xp.slice();
+
+  // #8253: Alan leads the way back to the top step and poses there, facing down the steps; the
+  // player follows two tiles behind at walking pace (capture 3072, ticks 3146-3149).
+  const alan = h.npcs.find(npc => npc.id === 14476);
+  const topStep = new core.Location(alan.x, alan.y, alan.z);
+  const [walkedAt, , walkedTo] = alan.trail.filter(row => row[1] === 'walk').at(-1);
+  assert.ok(walkedTo.equals(topStep), 'Alan walks back to the top of the steps he came up');
+  const playerWalk = p.log.find(row => row[0] === 'walk' && row[2] >= walkedAt);
+  assert.equal(playerWalk[2], walkedAt + 2, 'the player sets off behind him, not with him');
+  assert.deepEqual([playerWalk[1].getX(), playerWalk[1].getY()], [topStep.getX(), topStep.getY() + 2]);
+  const since = (row, tick) => row.at(-1) >= tick;
+  const walkOnly = p.log.filter(row => row[0] === 'walkOnly');
+  assert.deepEqual(walkOnly.slice(0, 2).map(row => row.slice(2)), [[true, walkedAt + 2], [false, walkedAt + 5]],
+    'at walking pace, whatever the run setting');
+  assert.equal(walkOnly.at(-1)[2], false, 'and the end of the scene leaves it off');
+  assert.deepEqual(p.log.filter(row => row[0] === 'blocked' && since(row, walkedAt)).map(row => row.slice(1)).slice(0, 2),
+    [[false, walkedAt + 2], [true, walkedAt + 5]], 'held again only once they are both there');
+  const pose = alan.trail.filter(row => row[0] === walkedAt + 5).map(row => row.slice(1));
+  assert.deepEqual(pose, [['face', core.Direction.SOUTH], ['type', 14477], ['animation', 12316]],
+    'he poses standing on the top step, faced down it (the new type re-adds him facing that way)');
+  assert.ok(!alan.trail.some(row => row[1] === 'type' && row[0] < walkedAt + 5));
   assert.deepEqual(rewards, [
     [core.Skill.CONSTRUCTION.getIndex(), 5000],
     [core.Skill.COOKING.getIndex(), 5000],

@@ -64,8 +64,13 @@ function pointsChanged({ player }) {
 function panelMounted({ player, groupId }) {
   const { journal } = Common.data;
   if (groupId !== journal.sidePanel || !Common.isLeagueProfile(player)) return;
+  panelOpen.add(player);
   const text = journal.buttonText.byLeague[Common.leagueOf(player)];
   if (text !== undefined) player.getPacketSender().sendString(text, uid(journal.sidePanel, journal.buttonText.child));
+}
+
+function panelClosed({ player, interfaceId }) {
+  if (interfaceId === Common.data.journal.sidePanel) panelOpen.delete(player);
 }
 
 module.exports = function attach(api) {
@@ -74,5 +79,6 @@ module.exports = function attach(api) {
   api.onCustomEvent("side-journal:restore-tab", restoreTab);
   api.onCustomEvent("journal:tab-mounted", tabMounted);
   api.onCustomEvent("interface:opened", panelMounted);
+  api.onCustomEvent("interface:closed", panelClosed);
   api.onCustomEvent("league:points-changed", pointsChanged);
 };

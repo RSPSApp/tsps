@@ -71,6 +71,8 @@ function character(t, tier) {
   player.needsPlacement = false;
   player.setProfile("league");
   player.setAttribute("league:type", 6);
+  // Cerberus's Lair is an Asgarnia square since #8134, so the Varlamore-only default would lock the arena.
+  player.setAttribute("league:areas", [require("../plugins/modes/leagueareas/Regions.LeagueAreaUnlocks").areaAt(6, 1309, 1269)]);
   player.getSkillManager().setMaxLevels(core.Skill.SLAYER, 91, false);
   if (tier > 0) player.setAttribute("league:relics", Object.fromEntries(Array.from({ length: tier }, (_, index) => [index, 1])));
   t.after(() => { player.setRegistered(false); core.TaskManager.cancelTasks(player); });

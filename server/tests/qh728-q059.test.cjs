@@ -257,14 +257,16 @@ test('q059 mandatory handler route: start gate, bridge, key, door, light, wall, 
   const N = h.core.NpcIdentifiers;
   const SKILL = h.core.Skill;
 
-  // Fresh stage 0: 35 Agility is required before the start hook advances.
-  h.skills.set(SKILL.AGILITY, 34);
-  const underLevel = h.emit('npc-dialogue:hook', {
+  // Fresh stage 0: Wiki {{Questreqstart|no}} for 35 Agility (boostable, needed at the Barbarian Outpost pipe).
+  h.skills.set(SKILL.AGILITY, 1);
+  const lowAgility = setup();
+  lowAgility.skills.set(SKILL.AGILITY, 1);
+  const started = lowAgility.emit('npc-dialogue:hook', {
     npcId: N.LARRISSA, hook: 'quest:horror-from-the-deep:start',
   });
-  assert.equal(underLevel.end, true, 'refused start stops the transcript');
-  assert.equal(h.quest.getStage(h.player), 0, 'under-leveled start stays at stage 0');
-  assert.ok(h.messages.some((text) => /Agility level of at least 35/.test(text)));
+  assert.notEqual(started.end, true, 'a low Agility level does not stop the transcript');
+  assert.equal(lowAgility.quest.getStage(lowAgility.player), 1, 'a start below 35 Agility works');
+  assert.ok(!lowAgility.messages.some((text) => /Agility level of at least 35/.test(text)));
 
   h.skills.set(SKILL.AGILITY, 35);
   const noBarcrawl = setup({ barcrawl: false });

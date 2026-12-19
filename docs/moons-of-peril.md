@@ -351,7 +351,7 @@ sends unprotected items to a grave outside, and anything left on the arena floor
 | Exit stairs (`pmoon_boss_exit_stairs`, 53003; Quick-escape / Escape) | Leaves the arena, used from where the player stands (capture 2278 tick 335: from 8 tiles). Quick-escape is the default since 3 April 2024 (Wiki). Ours: an approach range of 10. | capture (rev 228, 4 attempts); Wiki |
 | Tunnels (`pmoon_telebox`, `_3x3`, `_diagonal`, `_cave`, 51375-51378, Pass-through) | `fade_overlay` [0, 255, 0, 0, 15], the boss HUD cleared, the move about 2 ticks later with spam "You follow a long and winding tunnel before emerging on the other side.", then fade back in [0, 0, 0, 255, 15], `busy` 1 meanwhile, and music 785 (Lost to Time). Destinations from captures: (1439, 9509, 1), (1440, 9615, 1), (1423, 9615, 1), (1513, 9596, 0), (1510, 9675, 0), (1355, 9538, 0). | capture (126 attempts) |
 | Moon rooms (#6937) | The Blood Moon's doorway is two stacked locs, 51375 at (1388, 9589) and (1388, 9591); both lead to (1418, 9632). Blue (1404, 9703) leads to (1440, 9653) and Eclipse (1509, 9673) to (1461, 9632). The ways back: (1419, 9631) to (1387, 9591), (1439, 9650) to (1403, 9704), (1458, 9631) to (1510, 9675). | rsprox 1104, 1135, 1137, 1140, 1150, 1693, 2278, 3276 |
-| Between the caverns (#6937) | (1521, 9720) to (1390, 9676); (1345, 9590) to (1374, 9667) and (1373, 9664) to (1347, 9590); (1512, 9597) to (1526, 9671). A cavern's exit comes up beside its antechamber door: (1423, 9615, 1) from the Ancient Prison, (1457, 9649, 1) from Streambound, and for Earthbound (1423, 9649, 1), which no capture shows. | rsprox 1104, 1162, 1693, 3128, 3276 |
+| Between the caverns (#6937) | (1521, 9720) to (1390, 9676); (1345, 9590) to (1374, 9667) and (1373, 9664) to (1347, 9590); (1512, 9597) to (1526, 9671). A cavern's exit comes up beside its antechamber door: (1423, 9615, 1) from the Ancient Prison, (1457, 9649, 1) from Streambound, and for Earthbound (1423, 9649, 1) (1693, tick 1503). | rsprox 1104, 1162, 1693, 3128, 3276 |
 
 ## The quest's camp caverns
 
@@ -381,7 +381,7 @@ and the moss lizard traps (below) are the Hunter plugin's.
 | Supply crates (`pmoon_supply_crate`, 51371) | The Fishing, Hunting and Herblore kits hand over the tools the player lacks, and two vials of water every time, in an object box: "You take a knife and a big net from the crates.", "You take some rope and a butterfly net from the crates.", "You take a pestle and mortar and some vials of water from the crates."; `human_pickuptable_walkmerge`, sound 2582. Take-from asks which kit (estimate: no response was captured). | capture |
 | Grubby sapling (`pmoon_grub_sapling`, 51365) Collect-from | One click keeps collecting every two ticks after the first two-tick delay, until movement, logout, an inventory or attack action, a full stop, another Moons action, or a full inventory; each yield plays `hunting_searching_bushes_norestart` (13149) and sound 7925, and gives a moonlight grub (sometimes two, with "Your hunting knowledge allows you to find an extra grub.") and 0.05 Hunter xp per level for each grub. Any number of grubs may be held. "Your inventory is too full to hold any more grubs." | Official OSRS videos [4:15](https://www.youtube.com/watch?v=LNKOF0IkXJ4&t=255s) and [1:44](https://www.youtube.com/watch?v=cR9LPjTR_xM&t=104s) show repeated yields; issue #7030 video. Rec 1693 tick 2062 shows the first yield. Rec 1104 (rev 237, Leagues VI) ticks 25280-25282 and 26605-26607 shows no second yield despite free slots; this conflicts with the videos. Their world, date and revision are unknown. Wiki (xp) |
 | Pestle and mortar on a grub | `human_herbing_grind_restart`, sound 2608 (delay 25), paste; sometimes two grubs at once, "Your herblore knowledge allows you to crush an extra grub." | capture |
-| Paste on a vial of water | 38 Herblore: `human_herbing_vial` (363), sound 2608, a Moonlight potion of 2 doses, or 3 / 4 with "Your potion making knowledge allows you to squeeze out an extra dose!" / "...two extra doses!" (no xp, Wiki). | capture (11 makes) |
+| Paste on a vial of water | 38 Herblore: `human_herbing_vial` (363), sound 2608, a Moonlight potion of 2 doses, or 3 / 4 with "Your potion making knowledge allows you to squeeze out an extra dose!" / "...two extra doses!" (no xp, Wiki). One use keeps mixing, a potion every 2 ticks (Wiki recipe) until the paste or vials run out; movement or another action stops it. | capture (11 makes); Wiki. Rec 1104 shows potions a tick apart, but that player held the Friendly Forager relic ("All items are processed at once") |
 | River fishing (`river_fishing_spot` 62193 at (1501, 9698) and (1521, 9689)) | 20 Fishing and a big fishing net. Fish sets `river_fishing_is_fishing` (15454), `river_fishing_dir` (15453) to the middle lane and plays `human_largenet_looping`; the spot and the stream's click zones (`river_fishing_clickzone` 62191) turn into "Stream" tiles to Align-net in, which sets the lane without walking. Fish (`pmoon_fish`, spotanim 2799) set off every 2 ticks in two legs (90 and 80 cycles), the second 3 ticks after the first, starting, turning and ending each in a column picked on its own (capture 1693; the southern spot's river bends, so its first leg starts 4 columns east of the lanes); the end column is the fish's lane, and one reaching the net's lane is a raw bream (3 xp), a second on a skilling roll (7-35 xp by level, Wiki) with "You manage to catch an additional fish!". Walking, a full inventory or 30 seconds without a click stop it. | capture (rev 237's click zones; 1693's fish); Wiki; the rev 241 locs and varbits; the catch tick and the roll's odds: estimates |
 | Food | `food.json`: cooked bream heals the lower of Cooking/3 and Fishing/3, to the nearest ("You eat the bream.", capture); cooked moss lizard the lower of Cooking/3 and Hunter/2, rounded down. | Wiki; capture |
 | Moonlight potion (`Potions.plugin.js`) | Prayer: the greater of 7 + 25% Prayer and 7 + 30% Herblore (none below 38 Herblore). Attack, Strength, Defence: 3 + 10% from 33 Herblore, 5 + 15% from 45 / 55 / 66; Defence 7 + 20% from 70, held like a divine potion's for five minutes without its damage. | Wiki |
@@ -390,7 +390,7 @@ and the moss lizard traps (below) are the Hunter plugin's.
 Cooking commits at most one action per player per world tick, including a stove re-click after
 the automatic cook on that tick. Re-clicking keeps automatic cooking going. The existing
 Cooking-level chances still determine a second bream or extra lizard meat; two fish are not
-guaranteed. This addresses #7050 item 1 only; potion batching and river timing/lanes remain open.
+guaranteed. This addressed #7050 item 1; potion batching (item 2) is described in the camps table. River timing/lanes remain open.
 The packet/repeater regression is in `server/tests/perilous-moons-camp-instance.test.cjs`.
 
 ## Moss lizard traps
@@ -422,7 +422,7 @@ and 3088); that is not implemented.
 
 | Tick | What happens |
 | ---: | --- |
-| 1 | Every `<moon>_dead` varbit back to 0. "Your Lunar Chest count is: <col=ff0000>N</col>." through Combat Achievements' "Moons of Peril" kill count (varp `total_pmoon_chests`, 4186). The loc shows `chest_sun01_open01` (51347) to the player. `pmoon_rewardinv` (847) is filled and `pmoon_reward` (868) opens as a modal, with sound 2655 and `interface_inv_init` on `reward_inv` (868:5, "Withdraw-1" / "Withdraw-all", ops 1, 2, 10). |
+| 1 | Every `<moon>_dead` varbit back to 0. "Your Lunar Chest count is: <col=ff0000>N</col>." through Combat Achievements' "Moons of Peril" kill count (varp `total_pmoon_chests`, 4186). The loc shows `chest_sun01_open01` (51347) to the player for 4 ticks, then `chest_sun01_default01` again, whether or not the reward window is still open (1693 tick 3604-3608; 1104 ticks 24762-24766, 26839-26843, 27157-27161; 3276 ticks 30822-30826). `pmoon_rewardinv` (847) is filled and `pmoon_reward` (868) opens as a modal, with sound 2655 and `interface_inv_init` on `reward_inv` (868:5, "Withdraw-1" / "Withdraw-all", ops 1, 2, 10). |
 | - | Withdraw-1 / Withdraw-all ("You take the items from the chest." once it is empty). `bank_all` (868:20): "You deposit your items into the bank." Uniques and loot go to the collection log as they are rolled. Loot left in the chest waits for the next Claim. |
 
 With nothing subdued: "You need to subdue at least one of the Moons before you can claim a
@@ -441,6 +441,7 @@ Loot (Wiki):
   - Blood: dual macuahuitl and Blood Moon helm, chestplate, tassets.
   - Blue: Blue Moon spear and helm, chestplate, tassets.
   - Eclipse: Eclipse atlatl and Eclipse Moon helm, chestplate, tassets.
+- The armour's wear, Check, breaking and repair are in [Moon equipment](moon-equipment.md).
 
 Eyatlalli (Wiki): a Moon armour piece used on her asks "Sacrifice your <item>?" and, on Yes, is a
 1/50 chance at any of the twelve pieces, the same one too, with no duplicate protection;
@@ -498,7 +499,7 @@ Built and checked with the agent MCP:
 - **The reward room:** claiming, the loot, withdrawing and banking, the kill count, Eyatlalli's
   sacrifice and essence.
 
-Bloodrager: the dual macuahuitl rolls two splats with the maximum divided between them; a missed first ordinary splat makes the second miss. Each accurate splat with the full Blood Moon set (including broken armour) has a 33% chance to bring the next attack one tick earlier, capped at one tick per attack. Blood Infusion rolls each splat independently with 25% more accuracy and maximum hit and guarantees that effect if either is accurate. The engine uses one tick between splats for both NPC and player targets; player-target spacing follows the general equipment description and is not capture-verified. The effect is evaluated when the attack is launched; exact retail proc timing has not been captured here.
+Bloodrager: the dual macuahuitl rolls two splats with the maximum divided between them; a missed first ordinary splat makes the second miss. Each accurate splat with the full Blood Moon set (including broken armour) has a 33% chance to bring the next attack one tick earlier, capped at one tick per attack. Blood Infusion rolls each splat independently with 25% more accuracy and maximum hit and guarantees that effect if either is accurate. The engine uses one tick between splats for both NPC and player targets; player-target spacing follows the general equipment description and is not capture-verified. The effect is evaluated when the attack is launched. rsprox captures 3929 and 3932 match that: a proc shows `special_dual_macuahuitl_spotanim` (2792) in slot 1 on the swing that procs, before its hits land, and the next swing comes 3 ticks later (see weapon-data.md, "Dual macuahuitl").
 
 Frostweaver (Blue Moon set effect) is documented in `blue-moon-spear.md`.
 
@@ -556,9 +557,9 @@ From capture 1693 and the Wiki, in `PerilousMoons.Quest.js`:
   the ritual (stage 27): the monolith (51379) animates 11052 then 11053, with a camera shake and
   sound 1678.
 - **The Moons:** a kill plays no conversation; two ticks later "Eyatlalli's voice echoes through the
-  surrounding earth." as a game message and Eyatlalli's overhead line for that Moon (another once
-  all three are dead). The words are the Wiki transcript's; rec 1693 ends the message "..."
-  instead. The stage stays 29 after the last kill, and the journal moves on to the trio then. The first of the trio's last lines after the kills sets 30; once Jessamine's and Zuma's have both
+  surrounding earth..." as a game message and Eyatlalli's overhead line for that Moon (another once
+  all three are dead). Recs 226/01693 (three times) and 228/02278 end the message "..."; the Wiki prints a full stop.
+  The stage stays 29 after the last kill, and the journal moves on to the trio then. The first of the trio's last lines after the kills sets 30; once Jessamine's and Zuma's have both
   been heard it is 31.
   Completion fades out and in before the scroll.
 

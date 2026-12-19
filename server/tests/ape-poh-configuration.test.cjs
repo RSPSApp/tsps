@@ -194,7 +194,9 @@ async function nexusReady(f, id) {
   await f.conn.dispatch([{ type: 'widget_drag', sourceWidgetId: from, targetWidgetId: to,
     sourceSlot: row, targetSlot: 1, sourceItemId: -1, targetItemId: -1 }]);
   f.conn.processTurnPackets();
-  assert.equal(f.p.getPacketSender().getVarbit(core.CacheDefinitions.getVarbitId('poh_nexus_tele_1_temp')), id);
+  // An added destination takes the first free slot, whichever row it was dropped on (rsprox 230/02894).
+  const free = (f.p.getAttribute('construction:nexus')?.slots ?? []).length + 1;
+  assert.equal(f.p.getPacketSender().getVarbit(core.CacheDefinitions.getVarbitId(`poh_nexus_tele_${free}_temp`)), id);
   assertContext(f);
   const before = structuredClone(f.p.getAttribute('construction:nexus'));
   const done = core.CacheDefinitions.getComponentId('telenexus:telenexus_donebutton');
@@ -335,6 +337,63 @@ test('nexus: Arceuus Ape Atoll Dungeon is a distinct configuration', async t => 
   await nexusReady(f, 30); await nexusConfirm(f);
   assert.ok((f.p.getAttribute('construction:nexus')?.slots ?? []).includes(30));
   for (const [id] of cost) assert.equal(f.p.getInventory().getAmount(id), 0);
+});
+
+test('nexus: a destination dropped on the slotted panel (no row) is added after the last slot', async t => {
+  const f = actor(t, 'nexus');
+  nexusOpen(f);
+  const rowOf = id => [...core.CacheDefinitions.getEnumValues(1375)].find(([, value]) => value === id)?.[0];
+  const [first, second] = [...core.CacheDefinitions.getEnumValues(1375).values()];
+  const from = core.CacheDefinitions.getComponentId('telenexus:non_slotted_list');
+  const panel = core.CacheDefinitions.getComponentId('telenexus:list2');
+  const temp = n => f.p.getPacketSender().getVarbit(core.CacheDefinitions.getVarbitId(`poh_nexus_tele_${n}_temp`));
+  // A live client dragging onto an empty nexus reports the list's panel and no slot (65535).
+  for (const id of [second, first]) {
+    await f.conn.dispatch([{ type: 'widget_drag', sourceWidgetId: from, targetWidgetId: panel,
+      sourceSlot: rowOf(id), targetSlot: 65535, sourceItemId: -1, targetItemId: -1 }]);
+    f.conn.processTurnPackets();
+  }
+  assert.equal(temp(1), second);
+  assert.equal(temp(2), first);
+});
+
+// rsprox 230/02894: drops on rows 10, 8, 9 and 10 each filled the first free slot, not the row dropped on.
+test('nexus: a destination dropped on a slotted row with no gap open goes in the first free slot', async t => {
+  const f = actor(t, 'nexus');
+  const values = [...core.CacheDefinitions.getEnumValues(1375).values()];
+  const [a, b, c, d] = values;
+  f.p.setAttribute('construction:nexus', { slots: [a, b, c], left: 0 });
+  nexusOpen(f);
+  const rowOf = id => [...core.CacheDefinitions.getEnumValues(1375)].find(([, value]) => value === id)?.[0];
+  const from = core.CacheDefinitions.getComponentId('telenexus:non_slotted_list');
+  const to = core.CacheDefinitions.getComponentId('telenexus:slotted_list');
+  const temp = n => f.p.getPacketSender().getVarbit(core.CacheDefinitions.getVarbitId(`poh_nexus_tele_${n}_temp`));
+  await f.conn.dispatch([{ type: 'widget_drag', sourceWidgetId: from, targetWidgetId: to,
+    sourceSlot: rowOf(d), targetSlot: 1, sourceItemId: -1, targetItemId: -1 }]);
+  f.conn.processTurnPackets();
+  assert.deepEqual([temp(1), temp(2), temp(3), temp(4)], [a, b, c, d]);
+});
+
+// rsprox 238/04248 line 9437 and 230/02894 ticks 849-850, 927: a slotted row dropped on the
+// non-slotted panel (list1) empties that temp slot, the rows after it stay, and Confirm closes the gap.
+test('nexus: a slotted destination dropped on the non-slotted panel is removed', async t => {
+  const f = actor(t, 'nexus');
+  const [a, b, c] = [...core.CacheDefinitions.getEnumValues(1375).values()];
+  f.p.setAttribute('construction:nexus', { slots: [a, b, c], left: 0 });
+  nexusOpen(f);
+  const from = core.CacheDefinitions.getComponentId('telenexus:slotted_list');
+  const panel = core.CacheDefinitions.getComponentId('telenexus:list1');
+  const temp = n => f.p.getPacketSender().getVarbit(core.CacheDefinitions.getVarbitId(`poh_nexus_tele_${n}_temp`));
+  for (let i = 0; i < 2; i++) { // a second drop of the emptied row changes nothing
+    await f.conn.dispatch([{ type: 'widget_drag', sourceWidgetId: from, targetWidgetId: panel,
+      sourceSlot: 1, targetSlot: 65535, sourceItemId: -1, targetItemId: -1 }]);
+    f.conn.processTurnPackets();
+    assert.deepEqual([temp(1), temp(2), temp(3)], [0, b, c]);
+  }
+  await nexusConfirm(f);
+  assert.deepEqual(f.p.getAttribute('construction:nexus').slots, [b, c]);
+  assert.deepEqual([temp(1), temp(2), temp(3)], [b, c, 0]);
+  assert.equal(f.p.getPacketSender().getVarbit(core.CacheDefinitions.getVarbitId('poh_nexus_tele_1')), b);
 });
 
 test('nexus: reordering an already saved Marim does not require a new unlock', async t => {

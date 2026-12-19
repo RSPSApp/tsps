@@ -176,7 +176,7 @@ function register(api, common, talk) {
 
   /** t1087: two tiles north-east of the player, walking up to the tile north of them; he speaks two ticks on. */
   function meetIdris(player, anywhere = false) {
-    if (player.isPlayerBot?.() === true || stage(player) !== STAGE.STARTED || elves.has(player)) return;
+    if (stage(player) !== STAGE.STARTED || elves.has(player)) return;
     const at = player.getLocation();
     if (!anywhere && !inExitArea(at)) return;
     const idris = spawn(player, NPC.IDRIS, [at.getX() + 2, at.getY() + 2, 0]);
@@ -431,6 +431,7 @@ function register(api, common, talk) {
         { sound: SOUND.jump, delay: 20 },
         { wait: 2 },
         { msg: "You safely jump across." },
+        { run: () => api.emitCustomEvent("regicide:trap-passed", { player, trap: "jump" }) },
       ], { busyVarbit: true, agility: true });
       return;
     }
@@ -481,7 +482,7 @@ function register(api, common, talk) {
     }
   }
   function walkedOntoLeaves({ player }) {
-    if (ObstacleRunner.isBusy?.(player) || player.isPlayerBot?.() === true) return;
+    if (ObstacleRunner.isBusy?.(player)) return;
     // The tile stepped on from: back along this tick's last step.
     const [x, y, z] = xy(player.getLocation());
     const run = player.getRunningDirection?.();
@@ -534,6 +535,8 @@ function register(api, common, talk) {
       common.run(player, [
         { walk: path },
         { msg: "You manage to skillfully pass the trap." },
+        // 237/01103 t1152: the league's "Cross a Trap in Isafdar" is awarded with this message.
+        { run: () => api.emitCustomEvent("regicide:trap-passed", { player, trap: "pass" }) },
       ], { busyVarbit: true, agility: true });
       return;
     }

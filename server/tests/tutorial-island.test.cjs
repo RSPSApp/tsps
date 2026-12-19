@@ -49,7 +49,7 @@ function tutorialPlayer(progress, x = 3102, y = 3095) {
   const player = new Player(null);
   player.setUsername("tutorial");
   player.setLocation(new core.Location(x, y, 0));
-  const sent = { messages: [], varps: new Map(), varbits: new Map(), scripts: [] };
+  const sent = { messages: [], varps: new Map(), varbits: new Map(), scripts: [], interfaces: [] };
   const sender = new Proxy({}, {
     get: (_, key) => (...args) => {
       // Unset vars read 0: Adam (311) resolves his name through a varbit transform from rev 242.
@@ -58,6 +58,8 @@ function tutorialPlayer(progress, x = 3102, y = 3095) {
       if (key === "sendConfig") sent.varps.set(args[0], args[1]);
       if (key === "sendVarbit") sent.varbits.set(args[0], args[1]);
       if (key === "sendClientScript") sent.scripts.push(args);
+      if (key === "sendInterface") sent.interfaces.push(args[0]);
+      if (key === "sendInterfaceRemoval") sent.interfaces.push(-1);
       return sender;
     },
   });
@@ -99,6 +101,21 @@ function clickNpc(player, npc, clickType) {
 
 function ticks(count) {
   for (let i = 0; i < count; i++) TaskManager.process();
+}
+
+/** Click a mode button, Proceed on its popup, and enter the new PIN twice through the keypad. */
+function chooseModeWithPin(player, child, pin = "1234") {
+  click(player, child);
+  const popup = player.getEnteredAmountAction();
+  assert.ok(popup, "the mode confirmation waits");
+  popup.execute(1);
+  const first = player.getEnteredAmountAction();
+  assert.ok(first, "Proceed asks for the new PIN");
+  first.execute(Number(pin));
+  ticks(1);
+  const second = player.getEnteredAmountAction();
+  assert.ok(second, "the keypad asks for the PIN again");
+  second.execute(Number(pin));
 }
 
 const amount = (player, id) => player.getInventory().getAmount(id);
@@ -188,12 +205,25 @@ test("a save from before the varp values migrates to the step its stage showed",
   assert.equal(player.getAttribute("tutorial.island.stage"), null);
 });
 
-test("the Ironman tutor's setup sets the mode on Proceed; off the island Adam only downgrades", () => {
+test("the Ironman tutor's setup sets the mode after the PIN; off the island Adam only downgrades", () => {
   const { player, sent } = tutorialPlayer(671, 3132, 3085);
   PluginManager.emitCustomEvent("ironman:open-setup", { player, upgrades: true, handled: false });
   click(player, IRONMAN_SETUP_HARDCORE);
+  assert.ok(sent.scripts.some((args) => String(args[1]).includes("set a PIN")), "the captured PIN confirmation");
   player.getEnteredAmountAction().execute(1);
+  assert.notEqual(player.getAttribute("ironman:mode"), "hardcore", "Proceed waits for the new PIN");
+  const first = player.getEnteredAmountAction();
+  assert.ok(first, "the PIN keypad opens");
+  first.execute(1234);
+  ticks(1);
+  const second = player.getEnteredAmountAction();
+  assert.ok(second, "the keypad asks for the PIN again");
+  second.execute(1234);
   assert.equal(player.getAttribute("ironman:mode"), "hardcore");
+  assert.ok(String(player.getDialogueManager().getCurrent()?.getText?.()).includes("your new PIN is now in effect"));
+  const pin = require("../plugins/interface/bankpin/Common.BankPin");
+  assert.equal(pin.hasPin(player), true, "the new PIN is active at once");
+  assert.equal(pin.hash(player, "1234"), pin.get(player, "hash"));
   const query = { player, mode: "none" };
   PluginManager.emitCustomEvent("ironman:mode", query);
   assert.equal(query.label, "Hardcore Ironman");
@@ -291,7 +321,7 @@ test("the past-experience answer sets its option defaults, saved like a Settings
   assert.equal(returning.varbits.has(13772) || returning.varbits.has(6091) || returning.varbits.has(4180), false);
 });
 
-test("a new account skips the welcome screen, designs its character, then gets the experience screen", async () => {
+test("a new account skips welcome and waits for appearance and account setup before Past Experience", async t => {
   const { player, sent } = tutorialPlayer(undefined, 3094, 3104);
   player.setAttribute(PROGRESS, undefined);
   const roots = [];
@@ -327,8 +357,17 @@ test("a new account skips the welcome screen, designs its character, then gets t
   assert.ok(sent.scripts.some(([id, text]) => id === 1974 && String(text).includes("Setting your appearance")));
   assert.notEqual(interfaceId, 929, "the experience screen waits for the design");
 
-  // Confirming the design closes it; the experience screen follows.
+  let held = true;
+  const emit = PluginManager.emitCustomEvent;
+  t.mock.method(PluginManager, "emitCustomEvent", (name, event) => {
+    if (name === "account:creation-pending" && event.player === player && held) event.pending = true;
+    return emit.call(PluginManager, name, event);
+  });
   sender.sendInterfaceRemoval();
+  ticks(1);
+  assert.notEqual(interfaceId, 929, "account setup can defer Past Experience after appearance");
+  held = false;
+  PluginManager.emitCustomEvent("account:creation-complete", { player });
   ticks(1);
   assert.equal(interfaceId, 929);
   assert.ok(sent.scripts.some(([id, text]) => id === 1974 && String(text).includes("Past Experience")));
@@ -479,6 +518,75 @@ test("arriving in Lumbridge clears the worn items completely: the weapon interfa
   assert.equal(player.getWeapon(), WeaponInterfaces.UNARMED, "fights unarmed, not with the bow");
 });
 
+test("arriving in Lumbridge gives the OSRS starter kit unless the world sets its own", (t) => {
+  const BRONZE_AXE = 1351, SHORTBOW = 841, COINS = 995, ABYSSAL_WHIP = 4151;
+  const { player: osrs } = tutorialPlayer(680, 3222, 3218);
+  PluginManager.emitPlayerProcess({ player: osrs });
+  assert.equal(amount(osrs, BRONZE_AXE), 1, "the captured kit by default");
+  assert.equal(amount(osrs, SHORTBOW), 1);
+  assert.equal(amount(osrs, 882), 25, "25 bronze arrows");
+
+  let kit;
+  const readConfig = PluginManager.getPluginConfig.bind(PluginManager);
+  t.mock.method(PluginManager, "getPluginConfig", (key, fallback) => key === "TutorialIsland:starterKit" ? kit : readConfig(key, fallback));
+
+  kit = [
+    { id: ABYSSAL_WHIP }, { id: "coins", amount: 5000 }, { id: 99999999 }, { id: "NOT_AN_ITEM" }, { id: BRONZE_AXE, amount: 0 },
+    { id: null }, { id: true }, { amount: 3 }, // not items 0 and 1
+  ];
+  const { player: custom } = tutorialPlayer(680, 3222, 3218);
+  const warn = console.warn;
+  console.warn = () => {};
+  try { PluginManager.emitPlayerProcess({ player: custom }); } finally { console.warn = warn; }
+  assert.equal(amount(custom, ABYSSAL_WHIP), 1, "amount defaults to 1");
+  assert.equal(amount(custom, COINS), 5000, "an ItemIdentifiers name works too");
+  assert.equal(amount(custom, BRONZE_AXE), 0, "nothing of the OSRS kit, and bad entries are skipped");
+  assert.equal(custom.getInventory().getValidItems().length, 2);
+  assert.equal(custom.getBank(0).getAmount(COINS), 25, "the bank coins are still given");
+
+  kit = [{ id: ABYSSAL_WHIP, amount: 30 }];
+  const { player: overflow } = tutorialPlayer(680, 3222, 3218);
+  PluginManager.emitPlayerProcess({ player: overflow });
+  assert.equal(amount(overflow, ABYSSAL_WHIP), 28, "a full inventory");
+  assert.equal(overflow.getBank(0).getAmount(ABYSSAL_WHIP), 2, "the rest goes to the bank");
+
+  const LOBSTER = 379, NOTED_LOBSTER = 380;
+  kit = [...Array(28).fill({ id: ABYSSAL_WHIP }), { id: NOTED_LOBSTER, amount: 5 }];
+  const { player: noted } = tutorialPlayer(680, 3222, 3218);
+  PluginManager.emitPlayerProcess({ player: noted });
+  assert.equal(noted.getBank(0).getAmount(LOBSTER), 5, "noted overflow is banked un-noted");
+  assert.equal(noted.getBank(0).getAmount(NOTED_LOBSTER), 0, "the bank holds no notes");
+
+  kit = [{ id: ABYSSAL_WHIP, amount: 30 }, { id: COINS, amount: 100 }];
+  const { player: ultimate } = tutorialPlayer(680, 3222, 3218);
+  ultimate.setUsername("tutorial-uim");
+  ultimate.setAttribute("ironman:mode", "ultimate");
+  PluginManager.emitPlayerProcess({ player: ultimate });
+  const dropped = [...core.World.getItems().values()].filter((g) => g && !g.isPendingRemoval() && g.getOwner() === "tutorial-uim");
+  assert.equal(ultimate.getBank(0).getAmount(ABYSSAL_WHIP), 0, "an Ultimate Ironman's overflow isn't banked");
+  assert.equal(amount(ultimate, ABYSSAL_WHIP), 28);
+  assert.deepEqual(dropped.map((g) => [g.getItem().getId(), g.getItem().getAmount()]).sort((a, b) => a[0] - b[0] || a[1] - b[1]),
+    [[COINS, 100], [ABYSSAL_WHIP + 1, 2]], "dropped at their feet as stacks: the whips noted");
+  for (const g of dropped) assert.ok(core.Location.isSameTile(g.getPosition(), ultimate.getLocation()), "where they arrived");
+  for (const g of dropped) core.ItemOnGroundManager.deregister(g);
+
+  kit = [...Array(28).fill({ id: ABYSSAL_WHIP }), { id: COINS, amount: 3000000000 }, { id: COINS, amount: 2147483647 }];
+  const { player: huge } = tutorialPlayer(680, 3222, 3218);
+  huge.setUsername("tutorial-uim-huge");
+  huge.setAttribute("ironman:mode", "ultimate");
+  console.warn = () => {};
+  try { PluginManager.emitPlayerProcess({ player: huge }); } finally { console.warn = warn; }
+  const hugeDrops = [...core.World.getItems().values()].filter((g) => g && !g.isPendingRemoval() && g.getOwner() === "tutorial-uim-huge");
+  assert.deepEqual(hugeDrops.map((g) => [g.getItem().getId(), g.getItem().getAmount()]), [[COINS, 2147483647]],
+    "an amount above the stack limit is skipped; the limit itself is allowed");
+  for (const g of hugeDrops) core.ItemOnGroundManager.deregister(g);
+
+  kit = [];
+  const { player: empty } = tutorialPlayer(680, 3222, 3218);
+  PluginManager.emitPlayerProcess({ player: empty });
+  assert.equal(empty.getInventory().getValidItems().length, 0, "an empty list gives nothing");
+});
+
 test("a Group Ironman's rowboat ends the tutorial at The Node, before the Magic Instructor; others stay", () => {
   const { STEP } = require("../plugins/areas/tutorialisland/Common.TutorialIsland");
   const { player } = tutorialPlayer(STEP.MAGIC_TALK, 3133, 3089); // past the Ironman tutor
@@ -504,8 +612,7 @@ test("skipping the island as an Ironman opens the setup with every mode, then en
   Leave.finishSkip(player, true);
   ticks(2);
   assert.equal(progress(player), STEP.GIELINOR_TALK, "the setup comes first: the welcome box and quest scroll would close it");
-  click(player, IRONMAN_SETUP_HARDCORE);
-  player.getEnteredAmountAction().execute(1);
+  chooseModeWithPin(player, IRONMAN_SETUP_HARDCORE);
   assert.equal(player.getAttribute("ironman:mode"), "hardcore", "an upgrade is allowed, as on the island");
   ticks(2);
   assert.equal(progress(player), STEP.GIELINOR_TALK, "the mode-updated statement is still up");
@@ -540,6 +647,71 @@ test("skipping the island as an Ironman opens the setup with every mode, then en
   assert.equal(progress(declined), STEP.COMPLETED);
   click(declined, IRONMAN_SETUP_HARDCORE);
   assert.notEqual(declined.getAttribute("ironman:mode"), "hardcore", "no setup was opened");
+});
+
+test("continuing the 'new PIN is now in effect' message shows the setup again (rsprox 241/900087, ticks 857-862)", () => {
+  const { player, sent } = tutorialPlayer(671, 3132, 3085);
+  PluginManager.emitCustomEvent("ironman:open-setup", { player, upgrades: true, handled: false });
+  chooseModeWithPin(player, IRONMAN_SETUP_HARDCORE, "2468");
+  assert.equal(player.getAttribute("ironman:mode"), "hardcore");
+  assert.ok(dialogueTexts(player).includes("your new PIN is now in effect"));
+  const before = sent.interfaces.length;
+  player.getDialogueManager().advance();
+  assert.equal(player.getDialogueManager().isActive(), false, "the message box is gone");
+  assert.equal(sent.interfaces.at(-1), 890, "the setup is shown again");
+  assert.ok(sent.interfaces.slice(before).includes(890));
+  click(player, IRONMAN_SETUP_HARDCORE);
+  assert.ok(sent.messages.includes("Your mode is already Hardcore Ironman."), "the reopened setup still answers");
+  // Still the island's setup: an upgrade from Hardcore is allowed, now without asking for a PIN.
+  click(player, (890 << 16) | 23);
+  assert.ok(player.getEnteredAmountAction(), "Ultimate asks for confirmation");
+  player.getEnteredAmountAction().execute(1);
+  assert.equal(player.getAttribute("ironman:mode"), "ultimate");
+  assert.ok(!dialogueTexts(player).includes("new PIN"), "no PIN asked the second time");
+});
+
+test("a setup requester waiting for the close gets no second setup after the PIN message", () => {
+  const { player, sent } = tutorialPlayer(671, 3132, 3085);
+  let closed = 0;
+  PluginManager.emitCustomEvent("ironman:open-setup", { player, upgrades: true, handled: false, onClosed: () => closed++ });
+  chooseModeWithPin(player, IRONMAN_SETUP_IRONMAN, "2468");
+  assert.equal(closed, 1, "the requester was told once the choice finished");
+  const before = sent.interfaces.length;
+  player.getDialogueManager().advance();
+  assert.equal(sent.interfaces.slice(before).includes(890), false);
+  assert.equal(closed, 1);
+});
+
+test("cancelling the keypad, a mismatched PIN or closing it leaves the setup choice unset", async () => {
+  const flush = () => new Promise((resolve) => setImmediate(resolve));
+  const { player, sent } = tutorialPlayer(671, 3132, 3085);
+  PluginManager.emitCustomEvent("ironman:open-setup", { player, upgrades: true, handled: false });
+  click(player, IRONMAN_SETUP_HARDCORE);
+  player.getEnteredAmountAction().execute(1);
+  player.getEnteredAmountAction().execute(12345); // Exit on the keypad
+  await flush();
+  assert.equal(player.getAttribute("ironman:mode") ?? "none", "none");
+  assert.equal(require("../plugins/interface/bankpin/Common.BankPin").hasPin(player), false);
+  assert.equal(sent.interfaces.at(-1), 890, "the setup comes back after Exit");
+  assert.equal(player.getDialogueManager().getCurrent?.() ?? null, null, "no mode-updated statement");
+
+  click(player, IRONMAN_SETUP_HARDCORE);
+  player.getEnteredAmountAction().execute(1);
+  player.getEnteredAmountAction().execute(1234);
+  ticks(1);
+  player.getEnteredAmountAction().execute(5678);
+  await flush();
+  assert.equal(player.getAttribute("ironman:mode") ?? "none", "none");
+  assert.equal(require("../plugins/interface/bankpin/Common.BankPin").hasPin(player), false);
+  assert.ok(sent.messages.includes("Those numbers did not match. Your PIN has not been set."));
+  assert.equal(sent.interfaces.at(-1), 890, "the setup comes back after a mismatch");
+
+  click(player, IRONMAN_SETUP_HARDCORE);
+  player.getEnteredAmountAction().execute(1);
+  PluginManager.emitCustomEvent("interface:closed", { player, interfaceId: 213 });
+  await flush();
+  assert.equal(player.getAttribute("ironman:mode") ?? "none", "none");
+  assert.equal(sent.interfaces.at(-1), 890, "the setup comes back after closing the keypad");
 });
 
 test("the setup's None button leaves Ironman mode, after its own confirmation", () => {

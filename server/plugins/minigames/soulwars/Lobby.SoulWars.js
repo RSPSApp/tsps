@@ -27,10 +27,8 @@ let lobbyArea = null;
 /** Who's in the lobby (the area's players; a test can swap it). */
 const source = { players: () => lobbyArea?.getPlayers?.() ?? [] };
 let countdown = null;
-/** Bots (when a world seeds them): who they are, and filling the queue. */
-const bots = { isBot: () => false, seed: () => {}, filterWaiting: players => players, fit: players => players, team: () => null };
 
-/** Never request more players (including seeded bots) than the world can register. */
+/** Never request more players than the world can register. */
 function minPlayers() {
   const configured = Number(Common.api.getPluginConfig?.(MIN_PLAYERS_CONFIG, Common.data.minPlayers));
   const requested = Number.isFinite(configured) ? Math.floor(configured) : Common.data.minPlayers;
@@ -49,6 +47,11 @@ function inLobby(player) {
 function waiting(player) {
   const at = player.getLocation();
   return at.getZ() === 0 && Common.inBox(at, Common.data.lobby.waiting) && !Match.gameOf(player);
+}
+
+/** Wiki, Snow: snow cannot fall in Soul Wars' waiting area or in a game ("snow:allowed" from the holiday toys). */
+function noSnow(request) {
+  if (Match.gameOf(request.player) || (request.location.getZ() === 0 && Common.inBox(request.location, Common.data.lobby.waiting))) request.allowed = false;
 }
 
 function waitingPlayers() {
@@ -145,8 +148,7 @@ function closeHud(player) {
 
 function tick() {
   const min = minPlayers();
-  bots.seed(waitingPlayers(), min, source.players());
-  const queued = bots.filterWaiting(waitingPlayers());
+  const queued = waitingPlayers();
   if (!Match.current && queued.length >= min && countdown === null) countdown = Common.data.countdownTicks;
   if (countdown !== null && (queued.length < min || Match.current)) countdown = null;
   if (countdown !== null) {
@@ -155,14 +157,14 @@ function tick() {
     if (countdown <= 0) {
       countdown = null;
       // Whatever they've put on or picked up while waiting is checked again (a cape would be lost).
-      const ready = bots.fit(queued.filter((player) => {
-        const refused = bots.isBot(player) ? null : refusal(player);
+      const ready = queued.filter((player) => {
+        const refused = refusal(player);
         if (refused) player.sendMessage(refused);
         return !refused;
-      }));
+      });
       if (ready.length >= min) {
         for (const player of ready) closeHud(player);
-        new Match.Game(ready, bots.team).start();
+        new Match.Game(ready).start();
       }
     }
   }
@@ -225,7 +227,8 @@ function attachLobby(api) {
   api.onPlayerLogout(forget);
   api.onCustomEvent("bounty-hunter:weapon-area", allowBountyHunterWeapons);
   api.onCustomEvent("combat:safe-pvp", describeSafePvp);
+  api.onCustomEvent("snow:allowed", noSnow);
   Common.every(tick);
 }
 
-module.exports = { attachLobby, tick, refusal, restrictedItems, barrier, countdownText, waitingPlayers, minPlayers, source, bots };
+module.exports = { attachLobby, tick, refusal, restrictedItems, barrier, countdownText, waitingPlayers, minPlayers, source };

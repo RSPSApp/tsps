@@ -227,6 +227,7 @@ export class BoatManager {
 
     /** Whether a viewer is shown a boat: any boat, except another player's owner-only one. */
     public static canSeeBoat(viewer: Mobile, boat: Boat): boolean {
+        if (boat.mooredFor !== undefined) return boat.mooredFor === viewer.getIndex?.();
         return !boat.ownerOnly || boat.ownerPlayerId === viewer.getIndex?.();
     }
 

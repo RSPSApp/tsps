@@ -37,7 +37,7 @@ const ESSENCES = [
   { type: 1, item: "blankrune", name: "rune essence" },
   { type: 2, item: "blankrune_high", name: "pure essence" },
   { type: 3, item: "blankrune_daeyalt", name: "daeyalt essence" },
-  { type: 4, item: "gotr_guardian_essence", name: "guardian essence" },
+  { type: 4, item: "gotr_guardian_essence", name: "guardian essence", bankable: false },
 ];
 const GUARDIAN_ESSENCE_TYPE = 4;
 const SOUND_INVENTORY_FULL = 2277;
@@ -283,6 +283,33 @@ function empty(event) {
   return true;
 }
 
+function bankEmptyContainers({ player }) {
+  const { Bank, Item } = core;
+  if (!Bank.isOpen(player)) return;
+  const processed = new Set();
+  let moved = 0;
+  for (const container of player.getInventory().getValidItems()) {
+    const pouch = pouchFor(container.getId());
+    if (!pouch || processed.has(pouch)) continue;
+    processed.add(pouch);
+    const state = stateOf(player, pouch);
+    const essence = essenceOfType(state.type);
+    if (!essence || essence.bankable === false || !Number.isSafeInteger(state.amount) || state.amount <= 0) continue;
+    if (core.PluginManager.emitCanUseItem(player, container.getId(), "action", "Empty") === false) continue;
+    const id = objId(essence.item);
+    if (id == null) continue;
+    const item = new Item(id, state.amount);
+    if (pluginApi.emitCanBankItem(player, item, { quiet: true }) === false) continue;
+    const bank = player.getBank(Bank.getTabForItem(player, id));
+    const accepted = bank.getAddableAmount(item);
+    if (accepted <= 0) continue;
+    bank.add(item.setAmount(accepted), false);
+    save(player, pouch, { ...state, amount: state.amount - accepted });
+    moved += accepted;
+  }
+  if (moved > 0) player.getBank(player.getCurrentBankTab()).refreshItems();
+}
+
 // ------------------------------------------------------------------ decay and repair
 
 function wearsRunecraftCape(player) {
@@ -461,6 +488,7 @@ function attach(api) {
   api.onItemOnItem("Abyssal needle", "Large pouch", stitch);
   api.onItemOnItem("Abyssal needle", "Giant pouch", stitch);
   api.onCustomEvent("runecrafting:repair-pouches", repairPouches);
+  api.onCustomEvent("bank:empty-containers", bankEmptyContainers);
   api.onCustomEvent("storage:death-containers", (query) => query.containers.push(deathContainer));
   api.onNpcInteraction("Dark Mage", { Repairs: darkMageRepairs });
   api.onNpcDialogueCondition(darkMageCondition);

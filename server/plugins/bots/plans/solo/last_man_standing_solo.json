@@ -1,0 +1,18 @@
+{
+  "id": "last_man_standing_solo",
+  "name": "Last Man Standing solo",
+  "description": "One bot on Last Man Standing: it runs on a new bot, on you or on another player.",
+  "category": "minigames",
+  "requires": {
+    "scripts": [
+      "last_man_standing"
+    ]
+  },
+  "rows": [
+    {
+      "script": "last_man_standing",
+      "count": 1,
+      "params": {}
+    }
+  ]
+}

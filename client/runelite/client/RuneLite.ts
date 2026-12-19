@@ -22,9 +22,11 @@ import { PluginManager } from "./plugins/PluginManager";
 import { ClientToolbar } from "./ui/ClientToolbar";
 import { OverlayRenderer } from "./ui/overlay/OverlayRenderer";
 import { WorldMapPointManager } from "./ui/overlay/worldmap/WorldMapPointManager";
+import { bindPortraitSettings } from "../../game/plugins/portraitmode/PortraitLayout";
 import { bindOverlayFonts } from "./ui/overlay/OverlayFonts";
 import { CLIENT_TOKEN } from "./plugins/PluginInjector";
-import { CORE_PLUGINS, LEGACY_CONFIG_MIGRATIONS } from "./plugins";
+import { CORE_PLUGINS, LEGACY_CONFIG_MIGRATIONS, TooltipPlugin } from "./plugins";
+import { HUB_PLUGINS } from "./plugins/hub";
 import { toRuneLiteGameState } from "../impl/GameStateMapping";
 import { bindChatEvents } from "../impl/ChatEventSource";
 import { bindNpcEvents } from "../impl/NpcEventSource";
@@ -33,7 +35,7 @@ import { bindContainerEvents, WidgetSourceBinder } from "../impl/ContainerEventS
 import { runLegacyConfigMigrations } from "../impl/LegacyConfigMigration";
 import { initPerformancePolicy } from "../../game/performance/PerformancePolicy";
 import { migrateTileMarkersConfig } from "../../game/plugins/tilemarkers/migrateTileMarkers";
-import { migrateTimersConfig } from "../../game/plugins/statustimer/TimersPlugin";
+import { migrateTimersConfig } from "../../game/plugins/statustimer/migrateTimers";
 
 /**
  * Boots the RuneLite-shaped plugin runtime around an OsrsClient: singletons,
@@ -67,6 +69,7 @@ export class RuneLite {
         this.worldMapPointManager = new WorldMapPointManager(() => syncWorldMapPoints(client, this.worldMapPointManager));
         this.widgetSources = new WidgetSourceBinder(client, (event) => this.eventBus.post(event));
         bindOverlayFonts(this.configManager);
+        bindPortraitSettings(this.configManager);
         this.pluginManager = new PluginManager(this.eventBus, this.configManager);
         this.clientToolbar = this.pluginManager.getInjector().get(ClientToolbar);
         this.overlayRenderer = new OverlayRenderer(client, this.configManager);
@@ -155,15 +158,21 @@ export class RuneLite {
         migrateTileMarkersConfig(this.configManager);
         // Resolve Auto/Low/Medium/High before anything reads worker counts or map budgets.
         initPerformancePolicy(this.configManager);
-        this.pluginManager.loadCorePlugins(CORE_PLUGINS);
+        // Draw tooltips after the plugins that contribute them.
+        this.pluginManager.loadCorePlugins([...CORE_PLUGINS, ...HUB_PLUGINS, TooltipPlugin]);
 
-        // Engine hooks (shader, camera, gameframe) follow each loaded plugin.
-        for (const plugin of this.pluginManager.getPlugins()) {
-            this.client.clientPlugins.add(plugin);
-        }
-        if (getDesktopProfile()) this.client.clientPlugins.add(new DesktopPlugin());
-        // Last, so its outlines and snap corners draw over every overlay.
-        this.client.clientPlugins.add(this.overlayRenderer);
+        // Keep engine hooks in registration order, including after a late install or removal.
+        const desktop = getDesktopProfile() ? [new DesktopPlugin()] : [];
+        const attachPlugins = (): void => {
+            this.client.clientPlugins.replace([
+                // Graphics plugins must also unwind shader changes after they stop.
+                ...this.pluginManager.getPlugins().filter(plugin => plugin.isStarted() || plugin.sceneProgramsReady),
+                ...desktop,
+                this.overlayRenderer,
+            ]);
+        };
+        attachPlugins();
+        this.pluginManager.subscribe(attachPlugins);
         this.overlayRenderer.start();
     }
 }

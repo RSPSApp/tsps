@@ -20,6 +20,7 @@ module.exports = function registerANightAtTheTheatre(api) {
   const STONE_SOUND = 2461;
   const STONE_SEQ = 741;
   const BARK_SOUND = 2414;
+  const BARK_TICKS = 4; // 1695: swing from 10764, bark at 10768
   const EGG_SAC_SOUNDS = [[2401, 0], [4524, 20]]; // 1695 tick 10224
   const NOTE_INTERFACE = 291;
   const NOTE_FIRST_LINE = 5;
@@ -414,7 +415,31 @@ module.exports = function registerANightAtTheTheatre(api) {
     TaskManager.submit(new ForceMovementTask(player, 2, new ForceMovement(start, new Location(x - start.getX(), 0, 0), 15, 45, 1, STONE_SEQ)));
     player.getPacketSender().sendSound(STONE_SOUND, 1, 15);
   }
-  function chop({ player, objectId }) {
+  /** Players whose bark swing is playing: a repeat Chop in those ticks starts nothing. */
+  const choppingBark = new WeakSet();
+  function chopBark(player, axe, object) {
+    // 1695 ticks 10763-10768: the axe swings from the tick after the click; the bark, its
+    // sound and item box come four ticks into the swing, which then stops.
+    if (choppingBark.has(player)) return;
+    choppingBark.add(player);
+    const at = player.getLocation().clone?.() ?? player.getLocation();
+    const target = object?.getLocation?.();
+    if (target) player.setPositionToFace?.(target);
+    player.performAnimation(new api.core.Animation(axe.animationId));
+    later(player, BARK_TICKS, () => {
+      choppingBark.delete(player);
+      // Walking away (or a teleport) ends the swing without bark, as live woodcutting does.
+      if (!player.getLocation().equals?.(at)) return;
+      player.performAnimation(new api.core.Animation(-1));
+      if (stage(player) < 44 || stage(player) >= 48 || held(player, I.HESPORI_BARK)) return;
+      if (!player.getInventory().getFreeSlots()) { player.sendMessage("Your inventory is too full to do that."); return; }
+      player.getInventory().adds(I.HESPORI_BARK, 1);
+      player.getPacketSender().sendSound(BARK_SOUND, 1, 0);
+      advance(player, STAGE_BARK_CHOPPED);
+      chat(player, itemBox(I.HESPORI_BARK, "You chop some bark from the hespori."));
+    });
+  }
+  function chop({ player, objectId, object }) {
     if (![HESPORI, WILD_HESPORI, DEAD_HESPORI].includes(objectId)) return false;
     if (stage(player) < 40 || stage(player) >= 48) return true;
     const request = { player, axe: null }; api.emitCustomEvent("woodcutting:axe", request);
@@ -423,10 +448,7 @@ module.exports = function registerANightAtTheTheatre(api) {
     if (stage(player) >= 44) {
       if (held(player, I.HESPORI_BARK)) { player.sendMessage("You already have some hespori bark."); return true; }
       if (!player.getInventory().getFreeSlots()) { player.sendMessage("Your inventory is too full to do that."); return true; }
-      player.getInventory().adds(I.HESPORI_BARK, 1);
-      player.getPacketSender().sendSound(BARK_SOUND, 1, 0);
-      advance(player, STAGE_BARK_CHOPPED);
-      chat(player, itemBox(I.HESPORI_BARK, "You chop some bark from the hespori."));
+      chopBark(player, request.axe, object);
       return true;
     }
     if (!(player.getArea() instanceof QuestHesporiArea)) { player.sendMessage("Cross the stepping stone to reach the hespori."); return true; }
@@ -441,6 +463,9 @@ module.exports = function registerANightAtTheTheatre(api) {
     // 1695 tick 9718: the key is an untradeable drop on the vyrewatch's tile, picked up at 9720.
     if (!CRYPT_VYRES.includes(npcId) || held(player, I.CRYPT_KEY) || value(player, GATE_ATTRIBUTE)) return;
     api.core.ItemOnGroundManager.registerLocation(player, new api.core.Item(I.CRYPT_KEY, 1), new Location(location.x, location.y, location.z ?? 0));
+    // Its "<col=ef1020>Untradeable drop: Crypt key</col>" follows on the same tick: the loot
+    // notification (ValueWarnings), which the drop table never hears for this scripted drop.
+    api.emitCustomEvent("drops:received", { player, source: PAGE, drops: [{ itemId: I.CRYPT_KEY, amount: 1 }] });
   }
   function itemAction(event) {
     const { player, itemId, option } = event;
@@ -491,6 +516,9 @@ module.exports = function registerANightAtTheTheatre(api) {
     // conversation from "Did you manage to get any useful memories from Verzik?".
     event.end = true;
     advance(player, 78);
+    // 1695 ticks 10954 and 10958: script 948 dims to alpha 200 with the box, then back in four ticks later.
+    Scenes.fade(player, true, 50, 200);
+    later(player, 4, () => Scenes.fade(player, false, 50, 200));
     chat(player, statement(SKIP_STATEMENT), then(() => startTranscript(api, player, npcId, PAGE, FINAL_MEMORY_VARIANT, finalMemorySteps)));
   }
   function finalMemorySteps(raw) {

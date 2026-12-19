@@ -12,6 +12,7 @@ const DesertHeat = require("../plugins/areas/DesertHeat.plugin");
 const Waterskins = require("../plugins/items/Waterskins.plugin");
 
 let core, login, logout;
+const events = {};
 
 before(async () => {
   await CachePipeline.initialize();
@@ -23,7 +24,7 @@ before(async () => {
     onPlayerLogin: (handler) => { login = handler; },
     onPlayerMapSquareChange() {},
     onPlayerLogout: (handler) => { logout = handler; },
-    onCustomEvent() {},
+    onCustomEvent: (name, handler) => { events[name] = handler; },
     emitCustomEvent() {},
   });
   for (const handler of startup) {
@@ -54,6 +55,7 @@ test("the heat reaches every tile a captured strike landed on", () => {
     [3325, 2761, 0], // outside Sophanem's walls
     [3196, 2842, 0], // east of the Ruins of Unkah
     [3306, 2730, 0], // the Necropolis
+    [3158, 3060, 0], [3176, 3062, 0], // the desert's north-west coast, across the sea from Tutorial Island
     [3359, 2832, 1], [3364, 2849, 2], [3048, 4694, 2], // the Agility Pyramid
   ]) {
     assert.equal(inHeat(at(x, y, z)), true, `${x},${y},${z}`);
@@ -68,6 +70,7 @@ test("towns, the Shantay Pass and the world outside the desert stay cool", () =>
     [3220, 2760, 0], // Menaphos
     [3170, 2841, 0], // the Ruins of Unkah
     [3169, 3045, 0], // the Bedabin Camp
+    [3140, 3090, 0], [3152, 3082, 0], [3136, 3132, 0], // Tutorial Island's east side (issue 785)
     [3304, 3117, 0], [3303, 3126, 0], // the Shantay Pass, north of its gate
     [3222, 3218, 0], // Lumbridge
     [3234, 9316, 0], // a dungeon under the desert
@@ -185,4 +188,21 @@ test("sipping, pouring into and cactus-filling a waterskin keep each item's own 
   Waterskins._test.finishCut(player, cactus, 2671, 911);
   assert.equal(inventory.getItems()[0].getId(), id("WATERSKIN_2_"), "topped up from the cactus");
   assert.ok(isPreset(0), "the topped-up skin is still preset");
+});
+
+test("what counts as carrying heat protection, for the sunbaked seas: drinks, the amulet or any worn desert clothing (Wiki)", () => {
+  const carries = (carried, ...worn) => {
+    const player = {
+      getInventory: () => ({ contains: (item) => item === id(carried) }),
+      getEquipment: () => ({ ...wearing(...worn).getEquipment(), contains: (item) => worn.some((name) => id(name) === item) }),
+    };
+    const request = { player, found: false };
+    events["desert-heat:carries-protection"](request);
+    return request.found;
+  };
+  for (const item of ["WATERSKIN_1_", "WATERSKIN_4_", "CHOC_ICE"]) assert.equal(carries(item), true, item);
+  for (const item of ["DESERT_AMULET_4", "DESERT_ROBE", "FEZ", "CIRCLET_OF_WATER"]) assert.equal(carries("COINS", item), true, item);
+  assert.equal(carries("WATERSKIN_0_"), false, "an empty skin");
+  assert.equal(carries("DESERT_ROBE"), false, "not worn");
+  assert.equal(carries("COINS", "RUNE_PLATEBODY"), false);
 });

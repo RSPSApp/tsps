@@ -18,6 +18,7 @@ module.exports = {
     api.onCustomEvent("player:interaction-cleared", stopCraftingOnInteractionCleared);
     require("./crafting/Leather.Crafting")(api);
     require("./crafting/PheasantCostume.Crafting")(api);
+    require("./crafting/ClothesPouch.Crafting")(api);
     require("./crafting/Gems.Crafting")(api);
     require("./crafting/Snelms.Crafting")(api);
     require("./crafting/Limestone.Crafting")(api);

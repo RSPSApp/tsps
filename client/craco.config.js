@@ -17,6 +17,7 @@ const path = require("path");
 const { execFileSync } = require("child_process");
 
 const JsonMinimizerPlugin = require("json-minimizer-webpack-plugin");
+const { shouldShowRuntimeError } = require("./config/devRuntimeErrors");
 const evalSourceMapMiddleware = require("react-dev-utils/evalSourceMapMiddleware");
 const noopServiceWorkerMiddleware = require("react-dev-utils/noopServiceWorkerMiddleware");
 const redirectServedPath = require("react-dev-utils/redirectServedPathMiddleware");
@@ -139,6 +140,10 @@ module.exports = {
                 webpackConfig.plugins = webpackConfig.plugins.filter(
                     (plugin) => plugin.constructor.name !== "ForkTsCheckerWebpackPlugin",
                 );
+            } else if (webpackConfig.mode === "production") {
+                // The full client exceeds the checker's default 2048 MiB heap in release builds.
+                const checker = webpackConfig.plugins.find((plugin) => plugin.constructor.name === "ForkTsCheckerWebpackPlugin");
+                if (checker) checker.options.typescript.memoryLimit = 3072;
             }
 
             webpackConfig.module.rules.push({
@@ -149,6 +154,27 @@ module.exports = {
                 resourceQuery: /source/,
                 type: "asset/source",
             });
+
+            // The packet decoder and shared landscape planner use require(), while
+            // the rest of the client imports pako. Bundle one build for both styles.
+            // Dependencies such as JSZip must still resolve their own pako version.
+            const pakoModule = require.resolve("pako/dist/pako.esm.mjs");
+            webpackConfig.module.rules.push({
+                include: appRoot,
+                exclude: /node_modules/,
+                resolve: { alias: { "pako$": pakoModule } },
+            });
+            // The game and workers have separate entry points. Give them the same
+            // cacheable script instead of embedding the module in each vendor chunk.
+            const split = (webpackConfig.optimization.splitChunks ??= {});
+            split.cacheGroups ??= {};
+            split.cacheGroups.pako = {
+                test: (module) => module.resource === pakoModule,
+                name: "pako",
+                chunks: "all",
+                enforce: true,
+                priority: 20,
+            };
 
             webpackConfig.resolve.fallback = {
                 fs: false,
@@ -217,12 +243,7 @@ module.exports = {
                     ...devServerConfig.client?.overlay,
                     errors: true,
                     warnings: false,
-                    runtimeErrors: (error) => {
-                        if (error instanceof DOMException && error.name === "AbortError") {
-                            return false;
-                        }
-                        return true;
-                    },
+                    runtimeErrors: shouldShowRuntimeError,
                 },
             },
             setupMiddlewares: (middlewares, devServer) => {
@@ -231,6 +252,7 @@ module.exports = {
                 }
 
                 devServer.app.use(evalSourceMapMiddleware(devServer));
+                devServer.app.use("/plugin-preview", express.static(path.join(appRoot, ".plugin-preview")));
 
                 if (fs.existsSync(paths.proxySetup)) {
                     require(paths.proxySetup)(devServer.app);

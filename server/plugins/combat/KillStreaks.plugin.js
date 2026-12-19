@@ -1,8 +1,12 @@
+const { PlayerDeathTask } = require("../../src/main/typescript/elvarg/game/task/impl/PlayerDeath");
 const { Flag } = require("../../src/main/typescript/elvarg/game/model/Flag");
 const { Wilderness } = require("../../src/main/typescript/elvarg/game/content/wilderness/Wilderness");
 const { Item } = require("../../src/main/typescript/elvarg/game/model/Item");
 const { ItemIdentifiers } = require("../../src/main/typescript/elvarg/util/ItemIdentifiers");
 const Presets = require("../modes/pvp/Presets.PvpMode");
+
+/** The host address every bot shares (plugins/bots/Spawn.Bots.js sets it at login). */
+const BOT_HOST = "bot";
 
 const GLOW_PRESET_ATTRIBUTE = "visual:glow-preset";
 const GLOW_INTENSITY_ATTRIBUTE = "visual:glow-intensity";
@@ -122,8 +126,9 @@ function sayKillDeathRatio({ player }) {
   return true;
 }
 
+/** Any player, a bot included: a bot's kills and deaths follow the player rules (the repeat-kill guard applies to all). */
 function isEligibleKillstreakPlayer(player) {
-  return player?.isPlayer?.() === true && player?.isPlayerBot?.() !== true;
+  return player?.isPlayer?.() === true;
 }
 
 function resolveColorTier(killstreak) {
@@ -217,16 +222,6 @@ function formatThresholdAnnouncement(player, tier, streak) {
   return `@red@[Killstreak] @whi@${username} has reached ${tier.messageColorTag}${tier.label}@whi@ status with ${streak} kills in a row!`;
 }
 
-function shouldIncrementForBotKill(killer, victim) {
-  return (
-    isEligibleKillstreakPlayer(killer) &&
-    victim?.isPlayerBot?.() === true &&
-    killer !== victim &&
-    Wilderness.isIn?.(killer) === true &&
-    Wilderness.isIn?.(victim) === true
-  );
-}
-
 function updatePvpInterface(player) {
   if (!isEligibleKillstreakPlayer(player)) {
     return;
@@ -245,16 +240,30 @@ function persistKillstreak(player) {
   pluginApi.emitCustomEvent("pvp:stats-changed", { player });
 }
 
+/**
+ * Who a kill was on, for the repeat-kill guard: a player's host address, so alts on one connection count as one target. Every
+ * account on the shared bot host is keyed by its account instead: two bots are two targets, and the same bot twice
+ * is one.
+ */
+function guardKey(player) {
+  const host = player?.getHostAddress?.() || undefined;
+  if (host === BOT_HOST) {
+    const username = player.getUsername?.();
+    return username ? `bot:${String(username).toLowerCase()}` : undefined;
+  }
+  return host;
+}
+
 function trackRecentKill(killer, victim) {
-  const victimHost = victim?.getHostAddress?.();
-  if (!killer || !victimHost) {
+  const victimKey = guardKey(victim);
+  if (!killer || !victimKey) {
     return;
   }
   const kills = recentKills(killer);
   if (kills.length >= RECENT_KILL_TARGET_LIMIT) {
     kills.shift();
   }
-  kills.push(victimHost);
+  kills.push(victimKey);
 }
 
 function shouldRewardPlayerKill(killer, victim) {
@@ -262,13 +271,13 @@ function shouldRewardPlayerKill(killer, victim) {
     return false;
   }
 
-  const killerHost = killer.getHostAddress?.();
-  const victimHost = victim.getHostAddress?.();
-  if (killerHost && victimHost && killerHost === victimHost) {
+  const killerKey = guardKey(killer);
+  const victimKey = guardKey(victim);
+  if (killerKey && victimKey && killerKey === victimKey) {
     return false;
   }
 
-  if (victimHost && recentKills(killer).includes(victimHost)) {
+  if (victimKey && recentKills(killer).includes(victimKey)) {
     return false;
   }
 
@@ -406,6 +415,7 @@ function awardKillstreakScaledReward(killer, victim, streak, options = {}) {
     return;
   }
 
+  if (!PlayerDeathTask.allowsLoot(victim, killer, ItemIdentifiers.BLOOD_MONEY)) return;
   awardBloodMoney(killer, victim, totalReward);
   const sender = killer.getPacketSender?.();
   if (!sender) {
@@ -486,9 +496,7 @@ function playerDefeated({ killer, victim }) {
   const eligibility = { killer, victim, allow: true };
   pluginApi.emitCustomEvent("pvp:count-stats", eligibility);
   if (eligibility.allow === false) return;
-  const botKill = shouldIncrementForBotKill(killer, victim);
   const playerKill = isEligiblePlayerKill(killer, victim);
-  if (botKill) applyKillstreakProgressAndAnnouncements(killer);
   handleVictimDefeat(victim, { countDeath: playerKill });
   if (playerKill) handlePlayerKill(killer, victim);
 }

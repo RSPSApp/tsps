@@ -1,8 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
+import { ClickMode, InputManager } from "../game/InputManager";
 import { processWidgetClickInput } from "../game/widgets/input/widgetClickInput";
 import { createPrimaryWidgetActionResolver } from "../game/widgets/input/widgetPrimaryAction";
+import { ensureInputBridge, openWidgetMenuAt } from "../widgets/gl/ui-input";
 
 // OSRS: a left click runs the top menu entry, except that it opens the menu when that entry is a
 // low-priority op (index above the component's target priority, opcode 1007), or when "Mouse
@@ -40,11 +42,27 @@ test("the click then opens the menu where it landed and runs no op", () => {
         executeScriptListener: () => undefined, getTransmitCycles: () => ({ cycleCntr: 0 }),
         getLeftClickOpensMenu: () => false, openWidgetMenuAt: (x: number, y: number) => opened.push([x, y]),
     };
-    const frame: any = { input: { leftClickX: 12, leftClickY: 14 }, collectFromAllRoots: () => [w], getWidgetFlags: flagsOf };
+    // The real input: its leftClickX/Y read -1 once the press is consumed.
+    const input = new InputManager();
+    input.clickMode3 = ClickMode.LEFT;
+    input.saveClickX = 12;
+    input.saveClickY = 14;
+    const frame: any = { input, collectFromAllRoots: () => [w], getWidgetFlags: flagsOf };
     const interaction: any = { clickedWidget: null, clickedWidgetParent: null, clickedWidgetHandled: false,
         resolveClickedWidgetParent: () => null, handleTradeRequestChatClick: () => false, isWidgetDraggable: () => false };
     processWidgetClickInput(deps, { cachedHoverHits: null } as any, frame, widgetManager, interaction, resolver(false), true);
     assert.deepEqual(opened, [[12, 14]]);
     assert.deepEqual(ran, []);
     assert.equal(interaction.clickedWidget, null);
+});
+
+test("the menu opens through the widget canvas's bridge, not the world canvas", () => {
+    // WidgetsOverlay draws the widgets to an off-screen canvas of its own.
+    const worldCanvas: any = {};
+    const widgetCanvas: any = { __uiInputScaleX: 2, __uiInputScaleY: 2 };
+    const opened: number[][] = [];
+    ensureInputBridge({ canvas: widgetCanvas } as any).setMenuHandler((x, y) => opened.push([x, y]));
+    openWidgetMenuAt({ canvas: worldCanvas, getWidgetsGLCanvas: () => widgetCanvas }, 12, 14);
+    assert.deepEqual(opened, [[24, 28]]);
+    assert.doesNotThrow(() => openWidgetMenuAt({ canvas: worldCanvas, getWidgetsGLCanvas: () => undefined }, 12, 14));
 });

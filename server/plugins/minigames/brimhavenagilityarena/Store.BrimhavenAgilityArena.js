@@ -96,9 +96,14 @@ function describe(request) {
   if (request.shop === STORE && DESCRIPTION[request.stock]) request.description = DESCRIPTION[request.stock];
 }
 
-/** Agility XP hands over no item, so it needs no inventory space. */
+/** Agility XP hands over no item, so it needs no inventory space; the tickets stay when the XP can't land. */
 function canBuy(request) {
-  if (request.shop === STORE && request.stock === STOCK.XP) request.unlock = true;
+  if (request.shop !== STORE || request.stock !== STOCK.XP) return;
+  request.unlock = true;
+  if (!request.player.getSkillManager().canGainExperience(Shared.core().Skill.AGILITY, TICKET_XP)) {
+    request.player.sendMessage("You cannot gain experience in that skill right now.");
+    request.cancel = true;
+  }
 }
 
 /** Buy 5/10/50 on Agility XP spends that many tickets. */

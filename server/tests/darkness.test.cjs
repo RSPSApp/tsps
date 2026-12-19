@@ -22,6 +22,7 @@ test("light sources and the darkness timer follow the OSRS Wiki", () => {
   Darkness.register({
     registerArea: () => {},
     onItemDropPolicy: () => {},
+    onCanAttack: () => {},
     log: () => {},
     core: { Area: class {} },
     emitCustomEvent(name, request) {
@@ -60,8 +61,12 @@ test("light sources and the darkness timer follow the OSRS Wiki", () => {
   // Worn lamps only work while equipped.
   assert.equal(hasLightSource(fakePlayer({ inventory: [I.MINING_HELMET] })), false);
   assert.equal(hasLightSource(fakePlayer({ equipment: [I.MINING_HELMET] })), true);
-  assert.equal(hasLightSource(fakePlayer({ inventory: [I.KANDARIN_HEADGEAR_1] })), false);
-  assert.equal(hasLightSource(fakePlayer({ equipment: [I.KANDARIN_HEADGEAR_1] })), true);
+
+  // Every Kandarin headgear tier lights a dark area worn or carried (issue 8214).
+  for (const id of [I.KANDARIN_HEADGEAR_1, I.KANDARIN_HEADGEAR_2, I.KANDARIN_HEADGEAR_3, I.KANDARIN_HEADGEAR_4]) {
+    assert.equal(hasLightSource(fakePlayer({ inventory: [id] })), true);
+    assert.equal(hasLightSource(fakePlayer({ equipment: [id] })), true);
+  }
   assert.equal(hasLightSource(fakePlayer()), false);
 
   // 9s warning, 18s swarm, then 1 damage per tick.
@@ -89,6 +94,7 @@ test("the caves warn, swarm and damage an unlit player until a light is lit", as
     core,
     registerArea: (registered) => { areas.push(registered); },
     onItemDropPolicy: () => {},
+    onCanAttack: () => {},
     log: () => {},
     emitCustomEvent: () => {},
   });
@@ -156,10 +162,10 @@ test('A sapphire lantern is assembled, fuelled at its still, lit and extinguishe
  currentCraft=30;maxCraft=19;pair(I.SAPPHIRE,I.BULLSEYE_LANTERN_EMPTY_);assert(inv.contains(I.SAPPHIRE),'finished lantern lens swap is unboostable');
  maxCraft=20;pair(I.SAPPHIRE,I.BULLSEYE_LANTERN_EMPTY_);assert(inv.contains(I.SAPPHIRE_LANTERN));assert(inv.contains(I.LANTERN_LENS));assert(!inv.contains(I.SAPPHIRE));
  fuel(I.SAPPHIRE_LANTERN);assert(inv.contains(I.SAPPHIRE_LANTERN),'empty still gives no fuel');
- fuel(I.SWAMP_TAR);assert(!inv.contains(I.SWAMP_TAR));fuel(I.SAPPHIRE_LANTERN,2901);assert(inv.contains(I.SAPPHIRE_LANTERN),'oil stays in its own still');fuel(I.SAPPHIRE_LANTERN);assert(inv.contains(I.SAPPHIRE_LANTERN_2));
+ fuel(I.SWAMP_TAR);assert(!inv.contains(I.SWAMP_TAR));fuel(I.SAPPHIRE_LANTERN,2901);assert(inv.contains(I.SAPPHIRE_LANTERN_2),'the stills share their oil');
  pair(I.TINDERBOX,I.SAPPHIRE_LANTERN_2);assert(inv.contains(I.SAPPHIRE_LANTERN_2),'lighting requires 49 Firemaking');fire=49;pair(I.TINDERBOX,I.SAPPHIRE_LANTERN_2);assert(inv.contains(I.SAPPHIRE_LANTERN_3));assert(inv.contains(I.TINDERBOX));
  assert.deepEqual(events,[{name:'oil-lights:lit',player,itemId:I.SAPPHIRE_LANTERN_3}],'only the successful lighting emits the event');
- assert.deepEqual(lines,[[core.ChatType.SPAM,'You light the lantern.']]);assert.deepEqual(sounds,[3226]);
+ assert.deepEqual(lines,[[core.ChatType.GAME,'You refine some swamp tar into lamp oil.'],[core.ChatType.SPAM,'You put some oil in the lantern.'],[core.ChatType.SPAM,'You light the lantern.']]);assert.deepEqual(sounds,[3226]);
  assert(require('../plugins/world/Darkness.plugin').hasLightSource(player));hooks.actions.get('Sapphire lantern').Extinguish({player,item:items.find(i=>i.getId()===I.SAPPHIRE_LANTERN_3)});assert(inv.contains(I.SAPPHIRE_LANTERN_2));assert(!require('../plugins/world/Darkness.plugin').hasLightSource(player));assert.equal(events.length,1,'extinguishing adds no lighting event');
  attrs.set('oil-lights:distilled-oil','2937,3210,0');hooks.login({player});assert.equal(bits.get(281),1);attrs.set('oil-lights:distilled-oil',0);hooks.login({player});assert.equal(bits.get(281),0);
  maxCraft=49;pair(I.LANTERN_LENS,I.SAPPHIRE_LANTERN_2);assert(inv.contains(I.BULLSEYE_LANTERN));assert(inv.contains(I.SAPPHIRE));
@@ -196,7 +202,9 @@ test("the Mole Hole is dark until its Fire of Eternal Light is built", async () 
   const Darkness = require("../plugins/world/Darkness.plugin");
   const core = PluginManager.getCoreApi();
   const areas = [];
-  Darkness.register({ core, registerArea: (registered) => areas.push(registered), onItemDropPolicy: () => {}, log: () => {}, emitCustomEvent: () => {} });
+  let attackHook;
+  Darkness.register({ core, registerArea: (registered) => areas.push(registered), onItemDropPolicy: () => {}, onCanAttack: (fn) => { attackHook = fn; }, log: () => {}, emitCustomEvent: () => {} });
+  const attack = (attacker, target) => { const event = { attacker, target, allow: null }; attackHook(event); return event.allow; };
   const moleHole = areas.find((registered) => registered.getName() === "Mole Hole");
   assert.ok(moleHole, "Mole Hole registered");
   const entrance = new core.Location(1752, 5236, 0);
@@ -214,14 +222,14 @@ test("the Mole Hole is dark until its Fire of Eternal Light is built", async () 
   player.sendMessage = (text) => messages.push(text);
   player.setLocation(entrance);
   const target = { isPlayer: () => false };
-  assert.equal(moleHole.canAttack(player, target), false, "no attacking in the dark");
+  assert.equal(attack(player, target), false, "no attacking in the dark");
   for (let tick = 0; tick < 15; tick++) moleHole.process(player);
   assert.deepEqual(messages, ["You hear tiny insects skittering over the ground..."]);
 
   built = 1;
   moleHole.process(player);
   assert.equal(player.getAttribute("darkness:no-light-ticks"), undefined, "the fire lights it for good");
-  assert.equal(moleHole.canAttack(player, target), null);
+  assert.equal(attack(player, target), null);
   for (let tick = 0; tick < 40; tick++) moleHole.process(player);
   assert.equal(messages.length, 1);
 });
@@ -232,7 +240,9 @@ test("Mos Le'Harmless Cave requires light unless its own eternal fire is built",
   const { PluginManager } = require("../dist/plugins/PluginManager");
   const Darkness = require("../plugins/world/Darkness.plugin");
   const core = PluginManager.getCoreApi(), areas = [], dropHooks = [];
-  Darkness.register({ core, registerArea: area => areas.push(area), onItemDropPolicy: fn => dropHooks.push(fn), log() {}, emitCustomEvent() {} });
+  let attackHook;
+  Darkness.register({ core, registerArea: area => areas.push(area), onItemDropPolicy: fn => dropHooks.push(fn), onCanAttack: fn => { attackHook = fn; }, log() {}, emitCustomEvent() {} });
+  const attack = attacker => { const event = { attacker, target: {}, allow: null }; attackHook(event); return event.allow; };
   const cave = areas.find(area => area.getName() === "Mos Le'Harmless Cave");
   assert.ok(cave, "the Cave Horrors dungeon is registered as dark");
   const tiles = [[3712,9344],[3775,9407],[3712,9408],[3839,9471]];
@@ -250,7 +260,7 @@ test("Mos Le'Harmless Cave requires light unless its own eternal fire is built",
     getInventory:()=>({getItems:()=>inventory}),getEquipment:()=>({getItems:()=>equipment}),
     getPacketSender:()=>({getVarbit:id=>bits.get(id)??0}),sendMessage:m=>messages.push(m),
     getCombat:()=>({getHitQueue:()=>({addPendingDamage:hits=>damage.push(...hits)})}) };
-  assert.equal(cave.canAttack(player),false,"another cave's fire does not light this cave");
+  assert.equal(attack(player),false,"another cave's fire does not light this cave");
   for(let i=0;i<29;i++) cave.process(player);
   assert.deepEqual(messages,["You hear tiny insects skittering over the ground..."]);
   assert.equal(damage.length,0);
@@ -261,17 +271,24 @@ test("Mos Le'Harmless Cave requires light unless its own eternal fire is built",
   inventory.push(candle);
   cave.process(player);
   assert.equal(attributes.get("darkness:no-light-ticks"),undefined);
-  assert.equal(cave.canAttack(player),null,"a carried light restores combat");
+  assert.equal(attack(player),null,"a carried light restores combat");
   const drop = {player,item:candle,itemId:candle.getId()};
   for(const fn of dropHooks) fn(drop);
   assert.equal(drop.handled,true,"cannot drop the last light in this cave");
   inventory.length=0;
+  const headgear = new core.Item(core.ItemIdentifiers.KANDARIN_HEADGEAR_1);
+  inventory.push(headgear);
+  assert.equal(attack(player),null,"carried Kandarin headgear lights the cave");
+  const headgearDrop = {player,item:headgear,itemId:headgear.getId()};
+  for(const fn of dropHooks) fn(headgearDrop);
+  assert.equal(headgearDrop.handled,true,"cannot drop Kandarin headgear as the last light");
+  inventory.length=0;
   equipment.push(new core.Item(core.ItemIdentifiers.KANDARIN_HEADGEAR_1));
-  assert.equal(cave.canAttack(player),null,"an equipped light works");
+  assert.equal(attack(player),null,"an equipped light works");
   equipment.length=0;
   bits.set(fire,1);
   for(let i=0;i<40;i++) cave.process(player);
-  assert.equal(cave.canAttack(player),null,"its eternal fire removes the light requirement");
+  assert.equal(attack(player),null,"its eternal fire removes the light requirement");
   assert.equal(damage.length,1,"the fire prevents further darkness damage");
   bits.set(fire,0);
   cave.process(player);

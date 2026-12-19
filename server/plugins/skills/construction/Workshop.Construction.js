@@ -139,7 +139,7 @@ function paint(player, entry) {
   if (needs.some((id) => !player.getInventory().contains(id))) {
     if (entry.missing) return say(player, entry.missing);
     const item = ItemDefinition.forId(needs[0]).getName().toLowerCase();
-    return player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new ItemStatementDialogue(0, needs[0], `You need a ${item}.`)));
+    return player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new ItemStatementDialogue(0, needs[0], `You need ${/^[aeiou]/.test(item) ? "an" : "a"} ${item}.`)));
   }
   player.performAnimation(new Animation(entry.seq));
   for (const id of needs) player.getInventory().delete(id, 1);
@@ -151,11 +151,10 @@ function paint(player, entry) {
   }));
 }
 
-// Armour repair stand: Bob's repair, cheaper with Smithing (Wiki: cost x (1 - Smithing / 200)).
+// Armour repair stand: EquipmentRepair's menu at the stand's price (cheaper with Smithing) and experience.
 function repairAtStand(event) {
   if (event.object?.getDefinition?.()?.getName() !== "Armour repair stand" || !House.houseFor(event.player)) return;
-  const smithing = event.player.getSkillManager().getCurrentLevel(Skill.SMITHING);
-  api.emitCustomEvent("barrows:repair", { player: event.player, itemId: event.itemId, costMultiplier: 1 - smithing / 200 });
+  api.emitCustomEvent("equipment-repair:stand", { player: event.player, item: event.item });
   event.handled = true;
 }
 

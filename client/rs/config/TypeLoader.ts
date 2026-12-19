@@ -100,9 +100,14 @@ export abstract class BaseTypeLoader<T extends Type> implements TypeLoader<T> {
     load(id: number): T {
         const cached = this.cache.get(id);
         if (cached) {
-            // Touch for LRU semantics
-            this.cache.delete(id);
-            this.cache.set(id, cached);
+            // Touch for LRU semantics, once the cache is near full: only then can an entry be
+            // evicted, and the delete and re-insert on every hit (each actor, loc and varbit lookup,
+            // every frame) costs more than the lookup. An entry in use is touched long before
+            // the cache fills the last quarter.
+            if (this.cache.size > this.maxCacheSize - (this.maxCacheSize >> 2)) {
+                this.cache.delete(id);
+                this.cache.set(id, cached);
+            }
             return cached;
         }
         const type = new this.typeConstructor(id, this.cacheInfo);

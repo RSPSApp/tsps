@@ -22,6 +22,7 @@ const SCRIPTS = {
   ...require("./Karamja.Agility"),
   ...require("./Desert.Agility"),
   ...require("./Fremennik.Agility"),
+  ...require("./Kandarin.Agility"),
   ...require("./Kourend.Agility"),
   ...require("./Wilderness.Agility"),
   ...require("./Wyrmscraig.Agility"),
@@ -57,7 +58,7 @@ const COORDINATES = {
   "object.z": (scope) => scope.obj.z,
 };
 const ENTRY_KEYS = new Set([
-  "name", "object", "at", "level", "levelMessage", "refusalTiming", "xp", "option", "start", "end", "render", "route", "refuse", "keepAnimation", "busy", "confirm",
+  "name", "object", "at", "level", "levelMessage", "refusalTiming", "xp", "option", "start", "end", "render", "route", "refuse", "keepAnimation", "busy", "confirm", "refuseFirst",
   "steps", "between", "stile", "script", "params", "fail", "requires", "unverified", "note",
 ]);
 const FAIL_KEYS = new Set([
@@ -264,6 +265,8 @@ function build(raw, index) {
   if (raw.keepAnimation === true) entry.keepAnimation = true;
   // The client's BUSY varbit is on while the crossing plays (a course obstacle always sets it).
   if (raw.busy === true) entry.busy = true;
+  // Check the entry's precondition (where it can be used from) before its level and gear requirements.
+  if (raw.refuseFirst === true) entry.refuseFirst = true;
   const fail = failOf(raw.fail, where);
   if (fail) entry.fail = fail;
   const requires = requirementsOf(raw.requires, where);

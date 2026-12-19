@@ -2,6 +2,7 @@ import { colourIdToHex } from "../../../common/chat/chatFormatting";
 import { getCustomModIconCanvas, getCustomModIconsRevision } from "../../../common/gamemode/GamemodeContentStore";
 import type { CacheIndex } from "../../../rs/cache/CacheIndex";
 import { IndexType } from "../../../rs/cache/IndexType";
+import { splitEscapedBracketsOsrs } from "../../../rs/chat/ChatText";
 import { BitmapFont } from "../../../rs/font/BitmapFont";
 import { IndexedSprite } from "../../../rs/sprite/IndexedSprite";
 import { SpriteLoader } from "../../../rs/sprite/SpriteLoader";
@@ -351,7 +352,8 @@ export class OverheadTextLayer {
             if (match.index > lastIndex) {
                 const slice = text.substring(lastIndex, match.index);
                 const cleaned = this.stripFormatting(slice);
-                if (cleaned.length > 0) segments.push({ type: "text", text: cleaned });
+                // A typed < or > comes as <lt> or <gt>, read once the tags are: it draws as itself.
+                for (const piece of splitEscapedBracketsOsrs(cleaned)) segments.push({ type: "text", text: piece });
             }
             const iconIdx = parseInt(match[1], 10);
             segments.push({ type: "icon", iconIndex: iconIdx });
@@ -359,8 +361,7 @@ export class OverheadTextLayer {
         }
         if (lastIndex < text.length || segments.length === 0) {
             const tail = this.stripFormatting(text.substring(lastIndex));
-            if (tail.length > 0 || segments.length === 0)
-                segments.push({ type: "text", text: tail });
+            for (const piece of splitEscapedBracketsOsrs(tail)) segments.push({ type: "text", text: piece });
         }
         let writeIdx = 0;
         for (let i = 0; i < segments.length; i++) {

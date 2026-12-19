@@ -60,7 +60,10 @@ function sendRuneday(player) {
 const items = (player) => ({ ...(player.getAttribute(ITEMS_ATTRIBUTE) ?? {}) });
 const counts = (player) => ({ ...(player.getAttribute(COUNTS_ATTRIBUTE) ?? {}) });
 const recent = (player) => [...(player.getAttribute(RECENT_ATTRIBUTE) ?? [])];
-const obtained = (player, itemId) => Number(items(player)[itemId]) || 0;
+function obtained(player, itemId) {
+  const logged = Data.logItemId(itemId);
+  return logged == null ? 0 : Number(items(player)[logged]) || 0;
+}
 
 function uniqueCount(player, inTab = null) {
   return Object.entries(items(player)).filter(([id, amount]) =>
@@ -210,7 +213,9 @@ function announce(player, itemId) {
  * `silent` skips the message and popup. True when the item was new to the log.
  */
 function obtain(player, itemId, amount = 1, { ensure = false, silent = false } = {}) {
-  if (!Data.isLogged(itemId) || !(amount > 0)) return false;
+  const loggedId = Data.logItemId(Number(itemId));
+  if (loggedId == null || !(amount > 0)) return false;
+  itemId = loggedId;
   const all = items(player);
   const before = Number(all[itemId]) || 0;
   if (ensure && before > 0) return false;
@@ -246,6 +251,7 @@ function reset(player) {
   player.getPacketSender().sendConfig(VARP.UNSYNCED, 0);
   sendCounts(player);
   sendRecent(player);
+  pluginApi?.emitCustomEvent("collection-log:reset", { player });
 }
 
 module.exports = function attachProgress(api) {

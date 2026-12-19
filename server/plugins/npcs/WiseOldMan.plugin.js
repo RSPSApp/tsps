@@ -1,5 +1,6 @@
 /**
- * The Wise Old Man's Recycling Centre (Wiki: Wise Old Man/Recycling Centre).
+ * The Wise Old Man's Recycling Centre (Wiki: Wise Old Man/Recycling Centre); his item tasks are
+ * wiseoldman/Tasks.WiseOldMan.js.
  *
  * Talk-to is the Wiki transcript. This unit answers the world conditions in its
  * "More..." menu and runs the cleanup option, which the transcript exports as
@@ -15,6 +16,7 @@
  * show. The members quest enum is skipped on a free-to-play world.
  */
 const QuestRuntime = require("../quests/QuestRuntime");
+const Tasks = require("./wiseoldman/Tasks.WiseOldMan");
 
 const RECYCLING_INTERFACE = 371;
 const RECYCLING_TARGET = "Wise Old Man's Recycling Center";
@@ -210,6 +212,7 @@ function handleRecyclingItem(event) {
 
 function attachWiseOldMan(api) {
   pluginApi = api;
+  Tasks.attach(api);
   api.onNpcDialogueCondition(answerCondition);
   api.onCustomEvent("npc-dialogue:menu", filterCapeOptions);
   api.onCustomEvent("npc-dialogue:action", handleDialogueAction);
@@ -219,7 +222,7 @@ function attachWiseOldMan(api) {
 
 module.exports = {
   name: "WiseOldMan",
-  description: "The Wise Old Man's world conditions and Recycling Centre cleanup.",
+  description: "The Wise Old Man's item tasks (members), world conditions and Recycling Centre cleanup.",
   register(api) {
     attachWiseOldMan(api);
   },

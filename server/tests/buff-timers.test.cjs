@@ -216,11 +216,10 @@ test('logout forgets the player, so the next login resends everything', t => {
   assert.equal(Object.keys(f.bits()).length, 5);
 });
 
-test('player bots get no timer varps', t => {
+test('player bots are sent timer varps like any player', t => {
   const f = fixture();
   f.player.isPlayerBot = () => true;
   f.hooks.login({ player: f.player });
   f.hooks.process({ player: f.player });
-  assert.deepEqual(f.sent(), {});
-  assert.deepEqual(f.bits(), {});
+  assert.notDeepEqual({ ...f.sent(), ...f.bits() }, {});
 });

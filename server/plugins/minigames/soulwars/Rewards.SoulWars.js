@@ -141,12 +141,17 @@ function buyXp({ player, slot }) {
   const claim = { player, minigame: "soul-wars", allow: true };
   Common.api.emitCustomEvent("minigame:xp-reward", claim);
   if (!claim.allow) {
-    player.sendMessage("You can't claim experience rewards on this character.");
+    player.sendMessage(claim.message ?? "You can't claim experience rewards on this character.");
     return true;
   }
   const [skill] = rewards().xpRows[row];
-  Common.addVarp(player, "zeal_tokens", -cost);
   const xp = per * cost;
+  // The tokens stay when the experience can't land (::lockxp, a world mode, the cap).
+  if (!player.getSkillManager().canGainExperience(Common.core.Skill[skill], xp)) {
+    player.sendMessage("You cannot gain experience in that skill right now.");
+    return true;
+  }
+  Common.addVarp(player, "zeal_tokens", -cost);
   player.getSkillManager().addExperience(Common.core.Skill[skill], xp, true);
   const name = skill.charAt(0) + skill.slice(1).toLowerCase();
   player.sendMessage(message("xp", { xp: xp.toLocaleString("en-GB"), skill: name }));

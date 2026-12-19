@@ -26,7 +26,8 @@ function fixture(t, type = 'COMPOST', count = 3, tier = 4) {
   p.setAttribute('bot-skip-persistence',true);
   p.getSkillManager().setMaxLevels(core.Skill.FARMING,99,false).setCurrentLevels(core.Skill.FARMING,99,false);
   const patch = Data.CACHE.patches.find(p => p.type === type && (type === 'BIG_COMPOST' || p.x === 3056));
-  p.setLocation(new core.Location(patch.x - 1,patch.y,patch.z));
+  // The side each bin's access mask leaves open (#7942): Falador's 7836 (face 0) the south, the guild's 34631 (face 1) the west.
+  p.setLocation(patch.type === 'BIG_COMPOST' ? new core.Location(patch.x - 1,patch.y,patch.z) : new core.Location(patch.x,patch.y - 1,patch.z));
   const state = Patches.stateFor(p,patch);
   state.bin = { count,super:0,tomatoes:tier === 4 ? count : 0,tier,closedAt:1,open:true };
   Patches.syncPatch(p,patch);
@@ -76,8 +77,8 @@ test('native walking and interface removal cancel Dump; logout cannot discard co
   for(const interrupt of ['walk','close','logout']) {
     const f=fixture(t);await dump(f);
     if(interrupt==='walk') {
-      await input(f,{type:'move',worldX:f.patch.x-1,worldY:f.patch.y+1,modifierFlags:0});
-      assert.equal(f.p.getLocation().getY(),f.patch.y+1,'native walking reached its destination');
+      await input(f,{type:'move',worldX:f.patch.x,worldY:f.patch.y-2,modifierFlags:0});
+      assert.equal(f.p.getLocation().getY(),f.patch.y-2,'native walking reached its destination');
     }
     if(interrupt==='close') f.p.getPacketSender().sendInterfaceRemoval();
     if(interrupt==='logout') {PM.emitPlayerLogout({player:f.p,username:f.p.getUsername()});f.p.setRegistered(false);}

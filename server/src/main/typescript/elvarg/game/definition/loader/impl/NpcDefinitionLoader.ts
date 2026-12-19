@@ -84,15 +84,17 @@ const BROAD_FAMILIES = new Set(["human"]);
 let animationFamilies: Map<string, { id: number; name: string; words: string[]; role: CombatAnimationRole }[]> | null = null;
 
 /**
- * Each role's animation for an NPC that nothing else covers, from the family its stand animation
+ * Each missing role's animation for an NPC that nothing else covers, from the family its stand animation
  * names: `npc_kraken01_idle01` gives `npc_kraken01_melee01` and `npc_kraken01_death01`,
  * `zombie_update_ready_weapon` gives `zombie_update_attack_weapon`. A role first takes an
  * animation numbered like the stand's family words, since the number can be another model
  * (`npc_custodian_stalker04` does not move like `stalker02`), then the one with the fewest extra
  * words, so a weapon variant may differ from live; an animation of the right creature still beats
- * the human default.
+ * the human default. A name can also match another creature (`elemental_idle` and
+ * `elemental_fire_attack`), so an animation on another frame map than the stand's is never taken:
+ * it would distort the model. A role with only such animations gets -1, not the human default.
  */
-function familyRoles(standAnimation: number): NonNullable<CombatAnimation["anims"]> {
+function familyRoles(standAnimation: number, missing: CombatAnimationRole[]): NonNullable<CombatAnimation["anims"]> {
     const standName = standAnimation >= 0 ? CacheDefinitions.getSeqName(standAnimation) : null;
     if (!standName) return {};
     const family = animationWords(standName).filter((word) => !MOTION_WORDS.has(word) && !/^(ready|idle)/.test(word));
@@ -109,22 +111,39 @@ function familyRoles(standAnimation: number): NonNullable<CombatAnimation["anims
         }
     }
     const numbered = standName.split("_").filter((word) => /\D\d+$/.test(word) && family.includes(word.replace(/\d+$/, "")));
-    const best: Partial<Record<CombatAnimationRole, { id: number; own: number; extra: number }>> = {};
+    const candidates: Record<CombatAnimationRole, { id: number; own: number; extra: number }[]> = { attack: [], block: [], death: [] };
     for (const { id, name, words, role } of animationFamilies.get(family[0]) ?? []) {
         if (!family.every((word) => words.includes(word))) continue;
         const extra = words.length - family.length + (words.some((word) => VARIANT_WORDS.has(word)) ? 3 : 0);
         if (extra > 2) continue;
         const raw = name.split("_");
         const own = numbered.filter((word) => raw.includes(word)).length;
-        const current = best[role];
-        if (!current || own > current.own
-            || (own === current.own && (extra < current.extra || (extra === current.extra && id < current.id)))) {
-            best[role] = { id, own, extra };
-        }
+        candidates[role].push({ id, own, extra });
     }
     const roles: NonNullable<CombatAnimation["anims"]> = {};
-    for (const role of ["attack", "block", "death"] as const) {
-        if (best[role]) roles[role] = best[role]!.id;
+    for (const role of missing) {
+        if (candidates[role].length === 0) continue;
+        candidates[role].sort((a, b) => b.own - a.own || a.extra - b.extra || a.id - b.id);
+        // The family's own words, numbers and just the role (`elemental_death`) name this creature.
+        // Reading frames is slow (bzip2), so only a looser match is checked, best first.
+        roles[role] = candidates[role].find(({ id, own, extra }) => (extra <= 1 && own === numbered.length)
+            || !CacheDefinitions.haveDifferentFrameMaps(standAnimation, id))?.id ?? -1;
+    }
+    return roles;
+}
+
+/**
+ * The human defaults an NPC must not keep: -1 for each missing attack or death when its stand
+ * animation is on another frame map than the human one, which cannot move its model.
+ */
+function nonHumanRoles(npcId: number, standAnimation: number, missing: CombatAnimationRole[]): NonNullable<CombatAnimation["anims"]> {
+    const roles: NonNullable<CombatAnimation["anims"]> = {};
+    const definition = NpcDefinition.forId(npcId);
+    for (const role of missing) {
+        // The block default is already human only on a human rig (NpcDefinition.hydrateFromCache).
+        if (role === "block") continue;
+        const human = role === "attack" ? definition.getAttackAnim() : definition.getDeathAnim();
+        if (CacheDefinitions.haveDifferentFrameMaps(standAnimation, human)) roles[role] = -1;
     }
     return roles;
 }
@@ -487,10 +506,15 @@ export class NpcDefinitionLoader extends DefinitionLoader {
             const cached = CacheDefinitions.getNpc(id);
             if (!cached?.actions?.some((action) => action === "Attack")) continue;
             const current = animations[id]?.anims ?? {};
-            if (current.attack !== undefined && current.block !== undefined && current.death !== undefined) continue;
-            const family = familyRoles(cached.idleSeqId);
-            const filled = { ...family, ...current };
-            familyAnimations += Object.keys(filled).length - Object.keys(current).length;
+            const missing = (["attack", "block", "death"] as const).filter((role) => current[role] === undefined);
+            if (missing.length === 0) continue;
+            const family = familyRoles(cached.idleSeqId, missing);
+            familyAnimations += Object.keys(family).length;
+            const filled = {
+                ...nonHumanRoles(id, cached.idleSeqId, missing.filter((role) => family[role] === undefined)),
+                ...family,
+                ...current,
+            };
             if (Object.keys(filled).length > Object.keys(current).length) {
                 animations[id] = { ...animations[id], anims: filled };
             }

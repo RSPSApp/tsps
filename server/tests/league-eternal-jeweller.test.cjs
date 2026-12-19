@@ -48,7 +48,7 @@ test("the relic grants the Wiki's six pieces, as real items", () => {
 
 test("the covered pieces are free for the relic's owner only; burning amulets are not covered", () => {
   const owner = character(2, 2);
-  for (const key of ["dueling", "returning", "games", "skills", "passage", "slayer", "glory", "digsite", "combat", "wealth"]) assert.equal(charged(owner, key), false, key);
+  for (const key of ["dueling", "returning", "games", "skills", "passage", "slayer", "glory", "digsite", "combat", "wealth", "scroll_book"]) assert.equal(charged(owner, key), false, key);
   assert.equal(charged(owner, "burning"), true);
   assert.equal(charged(character(2, 1), "dueling"), true, "another tier 2 relic");
   assert.equal(charged(character(4, 2), "dueling"), true, "Trailblazer Reloaded has no such relic");
@@ -82,10 +82,9 @@ test("Unnatural Selection offers every task with the master's own count, and sup
 });
 
 test("Fluid Strikes cuts non-fatal damage taken by 15% and quadruples hitpoints regen (not on top of a cape), for its owner only", () => {
-  let incoming;
   const lists = {};
   let cape = false;
-  const api = new Proxy({ core, onCustomEvent: (name, handler) => (lists[name] = handler), registerIncomingDamageModifier: (fn) => (incoming = fn),
+  const api = new Proxy({ core, onCustomEvent: (name, handler) => (lists[name] = handler),
     emitCustomEvent: (name, event) => { if (name === "skillcape:has-perk") event.result = cape; } },
     { get: (target, key) => (key in target ? target[key] : () => {}) });
   require("../plugins/modes/leaguerelics/Trailblazer2020.LeagueRelics")(api);
@@ -93,10 +92,12 @@ test("Fluid Strikes cuts non-fatal damage taken by 15% and quadruples hitpoints 
   leagueOfPlayers.set(owner, 2);
   owner.setAttribute("league:relics", { 2: 2 });
   owner.getSkillManager().setCurrentLevel(core.Skill.HITPOINTS, 99, false);
+  owner.setHitpoints = () => owner;
+  const incoming = (target, hit) => lists["combat:damage-apply"]({ target, hit });
   const hit = { damage: 20, getDamage() { return this.damage; }, setDamage(v) { this.damage = v; } };
   incoming(owner, hit);
   assert.equal(hit.damage, 17);
-  const hitpoints = owner.getSkillManager().getCurrentLevel(core.Skill.HITPOINTS);
+  const hitpoints = owner.getHitpoints();
   const fatal = { damage: hitpoints, getDamage() { return this.damage; }, setDamage(v) { this.damage = v; } };
   incoming(owner, fatal);
   assert.equal(fatal.damage, hitpoints, "a fatal hit is not reduced (Wiki, 4 November 2020)");
@@ -131,6 +132,12 @@ test("The Botanist: four-dose potions, 95% secondary saving, no boost decay, for
   const notMine = { player: character(2, 1), amount: 3 };
   fire("farming:pick", notMine);
   assert.equal(notMine.amount, 3);
+  const grows = { player: owner, rate: 1 };
+  fire("farming:player-growth-rate", grows);
+  assert.equal(grows.rate, 5, "farming ticks every minute instead of five");
+  const slow = { player: character(2, 1), rate: 1 };
+  fire("farming:player-growth-rate", slow);
+  assert.equal(slow.rate, 1);
   const other = { player: character(2, 1), allowed: true };
   fire("stats:boost-decay", other);
   assert.equal(other.allowed, true);
@@ -163,4 +170,18 @@ test("the ring of wealth keeps its charge for the relic's owner (RingOfWealth as
   };
   assert.equal(spent(character(2, 2)), 11980, "the owner's ring stays (5)");
   assert.equal(spent(character(2, 1)), 11982, "another tier 2 relic loses a charge");
+});
+
+test("Treasure Seeker (2020) drops every clue as a scroll box, without a limit, for its owner only (Wiki)", () => {
+  const lists = {};
+  require("../plugins/modes/leaguerelics/TreasureSeeker2020.LeagueRelics")({ onCustomEvent: (name, handler) => (lists[name] = handler) });
+  const relic = Common.data.effects.treasureSeeker2020;
+  const tiers = Common.catalog(2).tiers;
+  const tier = tiers.findIndex((each) => each.relics.some((r) => r.key === relic.key));
+  const owner = new Player(null);
+  leagueOfPlayers.set(owner, 2);
+  owner.setAttribute("league:relics", { [tier]: tiers[tier].relics.findIndex((r) => r.key === relic.key) + 1 });
+  const boxes = (player) => { const r = { player, unlocked: false, capacity: null }; lists["treasure-trails:scroll-boxes"](r); return r; };
+  assert.deepEqual(boxes(owner), { player: owner, unlocked: true, capacity: Infinity });
+  assert.equal(boxes(new Player(null)).unlocked, false);
 });

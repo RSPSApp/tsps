@@ -151,4 +151,40 @@ overlay.commitWidgetOverlayRects();
     assert.equal(draws[0].clip, undefined, "unclipped in a full pass, as before");
 }
 
+// While the Choose Option menu is open and nothing else changes, only the menu is drawn: over
+// itself, with the overlays above the tree put back over it, and presented when it looks different.
+{
+    const MENU = { x: 60, y: 20, w: 100, h: 80 }, SUB = { x: 160, y: 40, w: 60, h: 40 };
+    const presented: Rect[][] = [];
+    overlay.presentOverlayCanvas = (full: boolean, rects: Rect[]) => { assert.equal(full, false); presented.push(rects.slice()); };
+    overlay.currentWidgetOverlays = [statusBars, panel];
+    overlay.aboveOverlayRects = [{ x: 10, y: 10, w: 101, h: 41 }];
+    const rt: any = { openSubMenuIndex: -1, menuScroll: 0, submenuScroll: 0 };
+    // No menu entries here, so the menu itself draws nothing; its runtime state is this one.
+    overlay.glRenderer.canvas.__ui = { get __menuRt() { return rt; }, set __menuRt(_value) {} };
+    overlay.updateMenuRects(MENU);
+    assert.deepEqual(overlay.menuRects, [MENU]);
+
+    draws.length = 0;
+    overlay.drawMenuAlone(widgetManager, undefined, false);
+    assert.deepEqual(draws, [{ name: "panel", clip: MENU }], "the overlay above the menu comes back, clipped to it; nothing else draws");
+    assert.equal(presented.length, 0, "an unchanged menu is not presented");
+    overlay.drawMenuAlone(widgetManager, undefined, true);
+    assert.deepEqual(presented, [[MENU]], "a changed one is, in its own rect");
+
+    rt.openSubMenuIndex = 0; rt.subRect = SUB;
+    overlay.updateMenuRects(MENU);
+    assert.deepEqual(overlay.menuRects, [MENU, SUB], "an open submenu counts");
+    assert.equal(overlay.menuNeedsRestore, false);
+    rt.openSubMenuIndex = -1; rt.subRect = undefined;
+    overlay.updateMenuRects(MENU);
+    assert.deepEqual(overlay.menuRects, [MENU, SUB], "a closed one is still on the canvas");
+    assert.equal(overlay.menuNeedsRestore, true, "so the next pass redraws what it covered");
+    overlay.updateMenuRects(MENU);
+    assert.deepEqual(overlay.menuRects, [MENU], "once");
+    assert.equal(overlay.menuNeedsRestore, false);
+    overlay.updateMenuRects(undefined);
+    assert.deepEqual(overlay.menuRects, []);
+}
+
 console.log("widget overlay partial redraw (anchored + before-menu) test passed");

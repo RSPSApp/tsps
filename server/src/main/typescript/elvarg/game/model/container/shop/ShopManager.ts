@@ -566,8 +566,11 @@ export class ShopManager {
         player.setInterfaceId(this.MAIN_INTERFACE_ID);
         player.setStatus(PlayerStatus.SHOPPING);
         sender.sendVarbit(this.QUANTITY_VARBIT, this.quantityMode(player));
+        // The sell inventory is a side modal, like the bank's, not the inventory tab's content
+        // (rsprox 235/03438 t79, a normal world: 300 on 164:16 and 301 on 164:71 = 161:74, both
+        // type 0, and t96 closes both).
         sender.sendSubInterface(targetUid, this.MAIN_INTERFACE_ID, 0)
-            .sendSubInterface((161 << 16) | 79, this.SIDE_INTERFACE_ID, 1)
+            .sendSubInterface((161 << 16) | 74, this.SIDE_INTERFACE_ID, 0)
             // shop_main_init(inv, title, obj, int, boolean): every recorded call passes obj -1 and
             // int 0 (no highlighted item, no extra "Buy N"); the boolean adds "Buy 50", which
             // only the infinite-stock shops leave out (Farming Supplies, The Pandemonium).

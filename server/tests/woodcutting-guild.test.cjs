@@ -87,6 +87,7 @@ function createPlayer(x, y, { level = 99, items = [], axe = true, npcs = [] } = 
     sendMessage: (message) => log.push(message),
     performAnimation: (animation) => log.push(`anim ${animation.getId()}`),
     setWalkingDirection() {},
+    getSkillAnimation: () => -1,
     setSkillAnimation() {},
     setForceMovement() {},
     getForceMovement: () => null,
@@ -345,10 +346,11 @@ test("core: an npc whose death handler leaves remains stays, then goes and respa
   const submit = TaskManager.submit;
   const killer = createPlayer(1590, 9890);
   const npc = {
+    isRegistered: () => true,
     getMovementQueue: () => ({ setBlockMovement() { return { reset() {} }; }, getLastMoveCycle: () => -1 }),
-    getCombat: () => ({ getKiller: () => killer, getRecentDamagers: () => [killer], reset() {}, setUnderAttack() {} }),
+    getCombat: () => ({ getKiller: () => killer, getLastDamager: () => null, getRecentDamagers: () => [killer], reset() {}, setUnderAttack() {} }),
     performAnimation() {},
-    getCurrentDefinition: () => ({ getDeathAnim: () => 12508, getDeathSound: () => 0, getDeathTicks: () => 2 }),
+    getCurrentDefinition: () => ({ getId: () => 7234, getDeathAnim: () => 12508, getDeathSound: () => 0, getDeathTicks: () => 2 }),
     getDefinition: () => ({ getRespawn: () => 25 }),
     setMobileInteraction() {},
     getId: () => 7234,

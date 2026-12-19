@@ -1,7 +1,7 @@
 const Layout = require('./monsterexamine/Layout.MonsterExamine');
 const { buildDrops, groupRows, splitRows, plain } = require('./monsterexamine/Drops.MonsterExamine');
 const { combatFacts, summary } = require('./monsterexamine/Facts.MonsterExamine');
-const { canOpen } = require('./monsterexamine/Access.MonsterExamine');
+const { canOpen, BESTIARY_GROUP_ID } = require('./monsterexamine/Access.MonsterExamine');
 const lastRequest = new WeakMap();
 const viewed = new WeakMap();
 const REQUEST_INTERVAL_MS = 500;
@@ -10,6 +10,11 @@ const REQUEST_INTERVAL_MS = 500;
 const MAINMODAL_BACKGROUND_SCRIPT = 917;
 const EXPANDED_MODAL_SIZE = -3;
 const CLOSE_ON_INTERFACE_CLOSE_ATTRIBUTE = 'interface:close-on-interface-close';
+
+function hasBestiary(api) {
+  // The installed and enabled companion registers its native catalogue on startup.
+  return Boolean(api.core.CustomInterfaceRegistry.get(BESTIARY_GROUP_ID));
+}
 
 function examine(api, event) {
   const { player, npc } = event;
@@ -40,6 +45,10 @@ function show(api, player, npc, definition, dropNpc = npc) {
     postScripts: [{ scriptId: MAINMODAL_BACKGROUND_SCRIPT, args: [-1, EXPANDED_MODAL_SIZE] },
       { scriptId: 227, args: [Layout.uid(Layout.C.FRAME), plain(definition.getName())] }],
   });
+  const bestiaryAvailable = hasBestiary(api);
+  for (const component of Layout.BESTIARY_COMPONENTS) {
+    sender.sendInterfaceDisplayState(Layout.uid(component), !bestiaryAvailable);
+  }
   sender.sendNpcHeadOnInterface(definition.getId(), Layout.uid(Layout.C.MODEL));
   sender.sendInterfaceAnimation(Layout.uid(Layout.C.MODEL), api.core.CacheDefinitions.getNpc(definition.getId()).idleSeqId ?? -1);
   sender.sendString(summary(npc, definition), Layout.uid(Layout.C.SUMMARY));
@@ -51,7 +60,7 @@ function show(api, player, npc, definition, dropNpc = npc) {
   sender.sendString('', Layout.uid(Layout.C.INPUT));
   Layout.DATA_COMPONENTS.forEach((component, index) => sender.sendString(JSON.stringify(parts[index] ?? []), Layout.uid(component)));
   viewed.set(player, npcId);
-  api.emitCustomEvent('bestiary:view', { player, npcId });
+  if (bestiaryAvailable) api.emitCustomEvent('bestiary:view', { player, npcId });
 }
 function openDefinition(api, event) {
   const { player, npcId, fromGroupId, location } = event;
@@ -70,25 +79,28 @@ function openDefinition(api, event) {
 function navigation(api, event) {
   const { player, buttonId } = event;
   if (event.handled || player.getInterfaceId() !== Layout.GROUP_ID || !canOpen(api.core, player, [Layout.GROUP_ID])) return;
+  const npcId = viewed.get(player);
+  if (npcId === undefined || !hasBestiary(api)) return;
   const c = buttonId & 0xffff;
   const name = [Layout.C.BACK, Layout.C.BACK_TEXT].includes(c) ? 'bestiary:open'
     : [Layout.C.FIND, Layout.C.FIND_TEXT].includes(c) ? 'bestiary:find' : 'bestiary:clear';
-  const request = { player, npcId: viewed.get(player), handled: false };
+  const request = { player, npcId, handled: false };
   api.emitCustomEvent(name, request);
-  if (!request.handled) player.getPacketSender().sendMessage('Bestiary is disabled. Enable it in Ghost Plugins to browse or find creatures.');
+  if (!request.handled && name === 'bestiary:find') {
+    player.getPacketSender().sendMessage('The Bestiary has no known spawn locations for this creature.');
+  }
   event.handled = true;
 }
 function forget({ player }) { lastRequest.delete(player); viewed.delete(player); }
 module.exports = {
   name: 'MonsterExamine',
   category: '@ Ghost Plugins @',
-  description: 'Examine attackable NPCs in a native game window with live combat stats and searchable effective drop sources.',
+  description: 'Right-click a monster and choose Examine to see its combat stats, your estimated hit chance and searchable drop tables.',
   register(api) {
     api.registerCustomInterface(Layout.DEFINITION);
     api.onCustomEvent('world:npc-examine', examine.bind(null, api));
     api.onCustomEvent('monster-examine:open-definition', openDefinition.bind(null, api));
-    api.onInterfaceActionButton([Layout.C.BACK, Layout.C.BACK_TEXT, Layout.C.FIND, Layout.C.FIND_TEXT,
-      Layout.C.CLEAR, Layout.C.CLEAR_TEXT].map(Layout.uid), navigation.bind(null, api));
+    api.onInterfaceActionButton(Layout.BESTIARY_COMPONENTS.map(Layout.uid), navigation.bind(null, api));
     api.onPlayerLogout(forget);
     api.onPlayerDisconnect(forget);
   },

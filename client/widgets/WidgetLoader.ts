@@ -614,10 +614,13 @@ export class WidgetLoader {
                 return undefined;
             }
 
+            // Read the archive once: index.getFile decompresses the whole group for every file.
+            const archive = this.interfacesIndex.getArchive(groupId);
+
             // Decode each widget file
             for (const fileId of fileIds) {
                 try {
-                    const file = this.interfacesIndex.getFile(groupId, fileId);
+                    const file = archive.getFile(fileId);
                     if (!file) {
                         continue;
                     }

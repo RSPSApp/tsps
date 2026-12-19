@@ -2,8 +2,10 @@
 //
 // #2386. Standing under Elvarg: she has to move before she can hit again (Wiki: Dragon Slayer I,
 // "You may consider standing under Elvarg while eating, as it takes her a moment to move and hit you again").
-// It's the combat core's rule for every large NPC now (Wiki, Aggressiveness: "The tile underneath the NPC
+// It's the combat core's rule for every NPC now (Wiki, Aggressiveness: "The tile underneath the NPC
 // itself is not part of the attack range"): boxed in, she waits rather than fighting on from under the player.
+// Each tick she picks a cardinal direction at random and steps it if she can (large-npc-under-target.test.cjs);
+// here her pick is held east, open in her lair, so the ticks to clear are known.
 //
 // Native fixture: the real plugins, Combat and movement, the real elvarg:enter and lair area, and a real move
 // packet. Ticks are driven by hand, and the quest stage is set directly. No client ran. The tick figures follow from her size
@@ -19,6 +21,7 @@ const { PluginManager: PM } = require("../dist/plugins/PluginManager");
 const { Player } = require("../dist/game/entity/impl/player/Player");
 const { PlayerSession } = require("../dist/net/PlayerSession");
 const { ClientConnection } = require("../dist/net/NetworkBuilder");
+const { Combat } = require("../dist/game/content/combat/Combat");
 const QuestRuntime = require("../plugins/quests/QuestRuntime");
 
 const WALL = [2847, 9636];
@@ -43,6 +46,7 @@ after(() => PM.emitServerShutdown({}));
 
 function fixture(t, [x, y]) {
   let cycle = 1000;
+  t.mock.method(Combat, "pickStepOffDirection", () => [1, 0]);
   t.mock.method(core.World, "getProcessCycle", () => cycle);
   const channel = {
     kind: "test", remoteAddress: "127.0.0.1", isOpen: () => true, send: () => true,
@@ -135,7 +139,7 @@ test("Elvarg: under her she stops attacking and moves, then attacks again once c
   assert.equal(hitWhileUnder, 0, "no attack while the player is under her");
   assert.notDeepEqual(at(f.npc), start, "she moved");
   assert.ok(clearedAfter > 0, "she came clear of the player");
-  assert.ok(clearedAfter <= 4, `promptly, by the shortest way, as a random walk needn't: ${clearedAfter}`);
+  assert.equal(clearedAfter, 2, `a tile a tick east, two to clear the player: ${clearedAfter}`);
   assert.ok(attacks(f.seen) > 0, "and attacks again");
 });
 

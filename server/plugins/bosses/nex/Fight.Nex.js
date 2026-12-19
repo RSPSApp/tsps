@@ -151,6 +151,10 @@ class Fight {
     this.boss.faceTile(this.tile(chamber.entry));
     this.boss.__nexFight = this;
     this.boss.setFlag("combat:no-retaliate");
+    // Routefinds (Combat.SMART_PATHING_FLAG): her recorded chase is the route finder's, step for step
+    // (docs/smart-pathing.md, the public captures); the flag stays across her forms, which only change
+    // the NPC's id.
+    this.boss.setFlag("combat:smart-pathing");
     // Nex doesn't regenerate hitpoints (Wiki, User:Orion/Regen: HP "N/A").
     this.boss.setFlag("combat:no-regen");
     // She faces her target at any range (her spells reach 10 tiles; the engine lets go sooner).

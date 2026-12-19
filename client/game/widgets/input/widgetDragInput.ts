@@ -1,3 +1,4 @@
+import { HapticEvent, haptic } from "../../input/Haptics";
 import type { ScriptEvent } from "../../../rs/cs2/Cs2Vm";
 import { clientDisplayState } from "../../../rs/cs2/ClientDisplayState";
 import {
@@ -87,6 +88,7 @@ export function processWidgetDragInput(
             if (typeof heldItemId === "number" && (heldItemId | 0) >= 0) {
                 const varManager = deps.getVarManager?.();
                 const codes: number[] = frame.input?.keyDownCodes ?? deps.getInputManager?.()?.keyDownCodes ?? [];
+                threshold = Math.max(threshold, deps.getItemDragDelay?.(codes) ?? 0);
                 const fromSetting = varManager
                     ? antiDragHoldCycles(
                         varManager.getVarbit(VARBIT_ANTIDRAG_ENABLED) | 0,
@@ -102,6 +104,7 @@ export function processWidgetDragInput(
             }
 
             if (widgetInteraction.widgetDragDuration > threshold && dist > zone) {
+                if (!widgetInteraction.isDraggingWidget) haptic(HapticEvent.DRAG);
                 widgetInteraction.isDraggingWidget = true;
                 // A new drag owes one cycle, not the cycles since this widget was last dragged.
                 (widgetInteraction.clickedWidget as any)._lastDragEventCycle = undefined;

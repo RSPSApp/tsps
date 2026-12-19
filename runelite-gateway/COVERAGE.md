@@ -1,6 +1,6 @@
 # Coverage
 
-Every tsps message, and the revision-242 packet it becomes. **State** is `mapped`, `dropped`
+Every tsps message, and the revision-243 packet it becomes. **State** is `mapped`, `dropped`
 (never reaches the official client; counted at runtime) or `todo`. **M** is the milestone that
 maps it. A row only becomes `mapped` with a test that decodes the result.
 
@@ -9,7 +9,7 @@ sessions, so the browser wire format doesn't change.
 
 ## tsps → client
 
-| tsps message | 242 packet(s) | State | M | Notes |
+| tsps message | 243 packet(s) | State | M | Notes |
 | --- | --- | --- | --- | --- |
 | 0 WELCOME | — | dropped | 1 | browser clock sync |
 | 1 TICK | SERVER_TICK_END | mapped | 1 | tsps sends it first; the gateway flushes the tick and ends with it |
@@ -18,7 +18,7 @@ sessions, so the browser wire format doesn't change.
 | 4 LOGOUT_RESPONSE | LOGOUT / MESSAGE_GAME | mapped | 4 | a refusal becomes a game message |
 | 6 PLUGIN_MESSAGE | — | dropped | 1 | plugin features (quest helper, voice, pest control) |
 | 20 PLAYER_SYNC | PLAYER_INFO | mapped | 2–3 | every player tsps shows gets an avatar in the session's world; update blocks become extended info; worn slots hide by the cache's wearpos2/3 |
-| 21 NPC_INFO | NPC_INFO | mapped | 3, 8 | tsps's remove-and-re-add (jump, type change) becomes a teleport/setId of the same avatar; rsprot's own range culling is off, tsps decides visibility. Model customisation: tsps's per-slot overrides are applied to the type's models from the cache (an empty list resets). Type customisation (mask 0x40000, an Echo boss): its models become the body customisation's list, its recolour pairs one destination per source colour of the type (a source it doesn't name keeps its own colour, so an empty list clears the type's recolours), its name and level the name and combat level changes; no fields resets all three. Tint: tsps sends NPC tint (mask 0x100) as it does for players. Hit delays and exact-move pass through |
+| 21 NPC_INFO | NPC_INFO | mapped | 3, 8 | tsps's remove-and-re-add (jump, type change) becomes a teleport/setId of the same avatar; rsprot's own range culling is off, tsps decides visibility. Model customisation: tsps's per-slot overrides are applied to the type's models from the cache (an empty list resets). Type customisation (mask 0x40000, an Echo boss): its models become the body customisation's list, its recolour pairs one destination per source colour of the type (a source it doesn't name keeps its own colour, so an empty list clears the type's recolours), its name and level the name and combat level changes; the no-options flag (0x10, Yama's fire surges) sets the visible ops to 0 as live's enabled ops do; no fields resets all three. Tint: tsps sends NPC tint (mask 0x100) as it does for players. Hit delays and exact-move pass through |
 | 22 ANIM | — | dropped | 1 | base anims are in appearance |
 | 23 MOVEMENT_POSITION | — | dropped | 2 | sub-tile movement has no OSRS form |
 | 24 / 25 NPC_ANIM_SPECIFIC / NPC_SPOTANIM_SPECIFIC | NPC_ANIM_SPECIFIC / NPC_SPOTANIM_SPECIFIC | mapped | — | observer-local one-shot effects after NPC info; delay, height, slot and reset sentinel pass through. Unknown targets are discarded. Deck NPCs select their session world and restore the root before flushing |
@@ -43,7 +43,7 @@ sessions, so the browser wire format doesn't change.
 | 105–108, 113–115, 117–119 WIDGET_SET_* | IF_SETTEXT / HIDE / OBJECT / NPCHEAD / ANGLE / ANIM / PLAYERHEAD / MODEL / POSITION / COLOUR | mapped | 4 | colour splits tsps's 15-bit RGB into its channels |
 | 109 / 111 / 112 WIDGET_SET_FLAGS* | IF_SETEVENTS_V2 | mapped | 4 | old op bits 1–10 move to events2; the inventory (149:0) gets live's target events (bits 11-16 and 21) in all three forms, see IF_BUTTONT |
 | 110 WIDGET_RUN_SCRIPT | VARP_*, UPDATE_INV_FULL, RUNCLIENTSCRIPT | mapped | 4–5 | script -1 = vars and inventories only |
-| 120 CHAT_MESSAGE | MESSAGE_GAME, PLAYER_INFO chat, MESSAGE_PRIVATE(_ECHO), MESSAGE_FRIENDCHANNEL, MESSAGE_CLANCHANNEL | mapped | 3–6, 12 | public: one PLAYER_INFO chat block (overhead copy suppressed, crown from `<img=N>`) with the colour, effect and pattern tsps appends, and the autotyper flag for autochat; game/system types → MESSAGE_GAME; private in/out, friends chat and clan chat (41 own clan, 44 guest clan: clan types 0 and -1) → their packets with a gateway message counter and world 1. Clan notices 43 and 46 stay MESSAGE_GAME, as the live intro notice is; live's MESSAGE_CLANCHANNEL_SYSTEM is for broadcasts, which tsps doesn't send. Mod private (7) has no tsps source |
+| 120 CHAT_MESSAGE | MESSAGE_GAME, PLAYER_INFO chat, MESSAGE_PRIVATE(_ECHO), MESSAGE_FRIENDCHANNEL, MESSAGE_CLANCHANNEL | mapped | 3–6, 12 | public: one PLAYER_INFO chat block (overhead copy suppressed, crown from `<img=N>`, tsps's `<lt>`/`<gt>` turned back into the brackets, which the client escapes itself) with the colour, effect and pattern tsps appends, and the autotyper flag for autochat; game/system types → MESSAGE_GAME; private in/out, friends chat and clan chat (41 own clan, 44 guest clan: clan types 0 and -1) → their packets with a gateway message counter and world 1. Clan notices 43 and 46 stay MESSAGE_GAME, as the live intro notice is; live's MESSAGE_CLANCHANNEL_SYSTEM is for broadcasts, which tsps doesn't send. Mod private (7) has no tsps source |
 | 124 CLAN_SETTINGS_FULL | CLANSETTINGS_FULL | mapped | — | display names, no hashes (flags 2), as live; a null clan is the leave form. Loot and coin share ranks are 0, which tsps doesn't have. The owner and replacement slots are dropped: the packet has no field for them. Kept per clan type, with each delta applied, for CLANSETTINGS_FULL_REQUEST |
 | 125 CLAN_CHANNEL_FULL | CLANCHANNEL_FULL | mapped | — | display names, no version, as live; a null channel is the leave form. Kept per clan type, with each delta applied, for CLANCHANNEL_FULL_REQUEST |
 | 126 CLAN_CHANNEL_DELTA | CLANCHANNEL_DELTA | mapped | — | add and delete user. Live's update number is the count the delta applies on top of, tsps's the count after it, so the gateway counts from the last full update and ignores tsps's. Dropped when no channel with that key is up |
@@ -56,7 +56,7 @@ sessions, so the browser wire format doesn't change.
 | 132 PLAY_JINGLE / 133 PLAY_SONG | MIDI_JINGLE / MIDI_SONG_V2 | mapped | 7 | |
 | 134 / 135 / 136 LOC_ADD_CHANGE / DEL / ANIM | LOC_ADD_CHANGE_V2 / LOC_DEL behind UPDATE_ZONE_PARTIAL_FOLLOWS; LOC_ANIM_SPECIFIC | mapped | 7 | tsps replays the scene's loc changes itself after a rebuild. The official client keeps its own across a rebuild that still covers them, so after each REBUILD_REGION the gateway resets (UPDATE_ZONE_FULL_FOLLOWS) every zone it sent loc changes to, before tsps's replay and the ground items; otherwise a removed POH chair stayed until the player left the house |
 | 137 CAMERA_CONTROL | CAM_* | mapped | 7 | easings remapped to OSRS ids; skybox (sub 14) is CAM_SKYBOX; plain instant/animated moves use rates 100/100 and 2/10; translate dropped, a tile glide becomes a tile target, trackTarget dropped: rev 241 has no form for them (no target tracking during a timed move, no timed tile glide, no shift of a running shot), and imitating them would need guessed camera state |
-| 138 LOC_MERGE | — | dropped | 7 | the 242 client reads LOC_MERGE and discards its bytes (rsprot has no 242 layout) |
+| 138 LOC_MERGE | — | dropped | 7 | the 243 client reads LOC_MERGE and discards its bytes (rsprot has no 243 layout) |
 | 140 / 141 REBUILD_REGION / NORMAL | REBUILD_REGION_V2 / REBUILD_LOGIN_V2 / REBUILD_NORMAL_V2 | mapped | 1–2 | the scene before login becomes REBUILD_LOGIN (an instance follows as REBUILD_REGION); tsps's template chunks are rsprot ReferenceZones. tsps's rebuilds of a scene that still covers the player (it moves an instance's scene every zone or two) are dropped, as the client would reload. In a private area on the real map (the Fractured Archive) tsps sends none, so the gateway sends REBUILD_NORMAL itself once the player is 16 tiles from the scene's edge, tsps's own rule |
 | 142 / 143 REBUILD_WORLDENTITY / WORLDENTITY_INFO | REBUILD_WORLDENTITY_V4 / WORLDENTITY_INFO_V7, SET_ACTIVE_WORLD_V2 | mapped | 13 | each boat is a world-entity avatar (fine coords and angle as tsps sends them; owner 0, which tsps doesn't send and rsprot doesn't need: the world the player is on goes first). Its deck scene is REBUILD_WORLDENTITY_V4 from tsps's template grid, sent inside the boat's world when rsprot adds it. tsps keeps everything on a deck at real instance coordinates, as rsprot does: deck locs and animations go to the boat's world relative to the deck (held until that world is active), deck NPCs are placed from the deck's corner, and players and NPCs aboard are lifted to the deck's level 1, where OSRS has them (tsps keeps them on 0 for its browser renderer); boats get session-local world ids, as rsprot takes ids below 2048 and tsps numbers boats from 3000. Tick order: boats, then each boat's world (scene, zones, NPCs), then the main world. Boarding, the helm and sailing work in RuneLite |
 | 144 / 147 REGION_REPLACEMENT / _COMPRESSED | — | dropped | 2 | server map data the client can't load |
@@ -75,7 +75,7 @@ sessions, so the browser wire format doesn't change.
 
 ## Client → tsps
 
-| 242 packet | tsps opcode | State | M | Notes |
+| 243 packet | tsps opcode | State | M | Notes |
 | --- | --- | --- | --- | --- |
 | login block | 204 LOGIN, 202 HANDSHAKE | mapped | 1 | X-Real-IP; native bit; token logins rejected |
 | NO_TIMEOUT | 201 PING | mapped | 1 | sent by the gateway every 5 s while ticks arrive |
@@ -92,7 +92,7 @@ sessions, so the browser wire format doesn't change.
 | logout button | 203 LOGOUT | mapped | 4 | logout tab 182:8 and world switcher 69:25 |
 | OPPLAYER1–8 / OPPLAYERT | 44… / 32 or 65 | mapped | 3, 5 | ops 2 and 4 swapped back (`PlayerOps`): a trade request clicked in the chatbox sends OPPLAYER4 (scripts 84, 86, 7822); `T` from the inventory (149:0) is item use (65), otherwise a spell (32) |
 | OPNPC1–5 / OPNPC6 / OPNPCT | 76, 12, 34, 70, 57 / 9 / 75 or 36 | mapped | 3, 5 | subop dropped; `T` split as for players |
-| OPLOC1–5 (V2, V3) / OPLOC6 (V1, V2) / OPLOCT (V1, V2) | 96, 28, 42, 38, 51 / 85 / 2 or 86 | mapped | 5 | subop dropped; the 242 client sends the V3/V2 forms (three-byte loc id) |
+| OPLOC1–5 (V2, V3) / EXAMINE_LOC (V1, V2) / OPLOCT (V2, V3) | 96, 28, 42, 38, 51 / 85 / 2 or 86 | mapped | 5 | subop dropped; the 243 client sends the V3 forms (three-byte loc id) |
 | OPOBJ1–5 / OPOBJ6 / OPOBJT | 102, 43, 103, 56, 82 / 104 / 94 or 79 | mapped | 5 | |
 | OPWORLDENTITY1–5 | 220–224 | mapped | 9 | (boats aren't drawn yet, see 142/143) |
 | OPWORLDENTITY6 | — | dropped | 9 | the client sends a type id, tsps reads an index |

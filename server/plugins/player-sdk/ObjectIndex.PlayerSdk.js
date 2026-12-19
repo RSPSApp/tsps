@@ -745,9 +745,11 @@ function createObjectIndex(api, options = {}) {
   }
 
   /**
-   * Nearest indexed tile of any of `objectIds` within `regionRadius` regions,
-   * straight from the index: far regions are never loaded or scanned. A walk
-   * target for when nothing is in live range; `accept(id, x, y, z)` filters.
+   * Nearest indexed tile of any of `objectIds` within `regionRadius` regions, else
+   * anywhere in the index (`options.anywhere === false` keeps to the radius), straight
+   * from the index: no region is loaded. Near first, so an object in the far corner of
+   * the radius box wins over a closer one just outside it. A walk target for when
+   * nothing is in live range; `accept(id, x, y, z)` filters.
    */
   function findNearestIndexedLocation(player, objectIds, options = {}) {
     const loc = ownLocation(player);

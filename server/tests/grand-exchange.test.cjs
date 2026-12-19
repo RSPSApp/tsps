@@ -398,7 +398,7 @@ function exchange(t, config = {}, realSender = null, { members = true, membersIt
     return timers.length;
   });
   plugin.register(new Proxy({
-    core: { WorldDefinition: { isMembersWorld: () => members } },
+    core: { WorldDefinition: { isMembersWorld: () => members }, PlayerRights: require('../dist/game/model/rights/PlayerRights').PlayerRights },
     getPluginConfig: (key, defaultValue) => Object.hasOwn(config, key) ? config[key] : defaultValue,
     emitCustomEvent: emitEvent,
     onCustomEvent: (eventName, handler) => {
@@ -843,9 +843,11 @@ test('the reminder lists items after coins and says nothing for an empty box', t
 test('register persists offers, limits, and history', () => {
   const persisted = new Map();
   const api = new Proxy({}, {
-    get: (_, key) => key === 'persistAttribute'
-      ? (attribute, value) => persisted.set(attribute, value)
-      : () => {},
+    get: (_, key) => key === 'core'
+      ? { PlayerRights: require('../dist/game/model/rights/PlayerRights').PlayerRights }
+      : key === 'persistAttribute'
+        ? (attribute, value) => persisted.set(attribute, value)
+        : () => {},
   });
   plugin.register(api);
   assert.deepEqual([...persisted.keys()], [OFFERS_ATTRIBUTE, LIMITS_ATTRIBUTE, HISTORY_ATTRIBUTE, REMINDERS_ATTRIBUTE, REMINDED_AT_ATTRIBUTE]);

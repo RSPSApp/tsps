@@ -534,6 +534,8 @@ function register(api, common, talk) {
       common.run(player, [
         { walk: path },
         { msg: "You manage to skillfully pass the trap." },
+        // 237/01103 t1152: the league's "Cross a Trap in Isafdar" is awarded with this message.
+        { run: () => api.emitCustomEvent("regicide:trap-passed", { player, trap: "pass" }) },
       ], { busyVarbit: true, agility: true });
       return;
     }

@@ -120,6 +120,21 @@ test("sticks: passed with the message, or sprung (t1178-t1184)", async (t) => {
   assert.ok(sprung.player.getHitpoints() < 40);
 });
 
+test("a passed stick trap emits regicide:trap-passed for the league's trap task, a sprung one does not (237/01103 t1152)", async (t) => {
+  const passed = [];
+  h.PM.createApi("regicide sticks test").onCustomEvent("regicide:trap-passed", ({ trap }) => passed.push(trap));
+  t.mock.method(Math, "random", () => 0);
+  const f = actor(t, [2235, 3182, 0]);
+  await click(f, 3922, 2235, 3181);
+  assert.ok(texts(f).includes("You manage to skillfully pass the trap."), texts(f).join(" | "));
+  assert.deepEqual(passed, ["pass"]);
+  t.mock.restoreAll();
+  t.mock.method(Math, "random", () => 0.999);
+  const sprung = actor(t, [2235, 3182, 0]);
+  await click(sprung, 3922, 2235, 3181);
+  assert.deepEqual(passed, ["pass"], "a sprung trap is no crossing");
+});
+
 test("the log balance crosses at 45 Agility and refuses below (Wiki)", async (t) => {
   const f = actor(t, [2202, 3237, 0]);
   await click(f, 3931, 2201, 3237, 12);

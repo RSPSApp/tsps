@@ -261,6 +261,27 @@ async function main() {
         assert.equal(docListeners.size, 0);
     }
 
+    // Review of #6755: an input filter that is consuming mouse moves stops the camera turning from
+    // outside the canvas too, as it does over the canvas.
+    {
+        const { input } = setup(false);
+        let consuming = false;
+        const remove = input.addInputFilter((type) => consuming && type === "mouseMoved");
+        mouse("mousedown", 1, 600, 100);
+        outsideMouse("mousemove", 1, 700, 100, 4);
+        assert.equal(input.getDeltaCameraX(), -100, "unfiltered, the outside move turns the camera");
+        input.consumeCameraDrag();
+        consuming = true;
+        outsideMouse("mousemove", 1, 760, 100, 4);
+        assert.equal(input.getDeltaCameraX(), 0, "a filtered outside move doesn't turn the camera");
+        mouse("mousemove", 1, 620, 100);
+        assert.equal(input.getDeltaCameraX(), 0, "nor does a filtered move over the canvas");
+        consuming = false;
+        remove();
+        outsideMouse("mouseup", 1, 760, 100, 0);
+        assert.equal(input.isCameraDragging(), false);
+    }
+
     console.log("right-drag-camera ok");
 }
 

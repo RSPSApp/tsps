@@ -1,3 +1,5 @@
+import { recorder } from "../common/debug/FrameRecorder";
+import { ProfileWidget } from "../components/ProfileWidget";
 import { Suspense, useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 
 import { RenderStatsOverlay } from "../components/RenderStatsOverlay";
@@ -500,6 +502,8 @@ export function GameContainer({ osrsClient, protocolNotice }: OsrsContainerProps
                     mobile={mobileGameframe}
                 />
             )}
+
+            {recorder && <ProfileWidget recorder={recorder} />}
 
             {/* Debug controls sidebar (Leva) - top-left corner, ?debug only */}
 

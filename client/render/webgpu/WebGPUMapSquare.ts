@@ -1,3 +1,4 @@
+import { recorder } from "../../common/debug/FrameRecorder";
 import { HEIGHT_MAP_LAYERS } from "../../game/scene/TileSurface";
 import { roofRangeVisible, type RoofCutaway } from "../RoofCutaway";
 import { VertexBuffer } from "../buffer/VertexBuffer";
@@ -1156,6 +1157,10 @@ export class WebGPUMapSquare implements MapSquare {
                 }
                 // One animated loc must not invalidate the rest of a large scenery batch.
                 const bundle = (bundles[first >>> 5] ??= new SceneryDrawBundle());
+                if (recorder) {
+                    recorder.add("batches", this.transformCount);
+                    recorder.add("triangles", elements * instances * this.transformCount / 3);
+                }
                 for (let copy = 0; copy < this.transformCount; copy++) {
                     bundle.add(
                         (copy * batch.uniformEntries + batch.uniformBase + first) * MAP_UNIFORM_STRIDE,

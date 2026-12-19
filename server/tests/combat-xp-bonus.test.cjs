@@ -324,3 +324,14 @@ test("the awakened Whisperer keeps her bonuses: the formula gives the Wiki's sta
   assert.equal(whisperer.getDefenceBonus(1), 300, 'her slash defence counts in combat again');
   assert.equal(whisperer.getCombatXpMultiplier(), 2.5);
 });
+
+test("the plugins' former hand-set values come from the data now, and Demonic Brutus from the formula", t => {
+  const multiplier = id => spawn(t, id).getCombatXpMultiplier();
+  assert.equal(multiplier(core.NpcIdentifiers.SULPHUR_NAGUA_2), 1.05, 'Sulphur Nagua: the formula gives the Wiki\'s 5%');
+  assert.equal(multiplier(core.NpcIdentifiers.BRUTUS), 2, 'Brutus: +100%, rsprox 4153 (revision 238, ticks 545-605) shows 4 Magic XP per damage from a powered staff');
+  assert.equal(multiplier(core.NpcIdentifiers.DEMONIC_BRUTUS), 1.325, 'Demonic Brutus: no infobox value, so the formula');
+  assert.equal(multiplier(core.NpcIdentifiers.GEMSTONE_CRAB), 0.875);
+  assert.equal(multiplier(core.NpcIdentifiers.SKELETON_16), 0.025);
+  assert.equal(multiplier(core.NpcIdentifiers.COUNT_DRAYNOR), 0.025);
+  for (let id = 1861; id <= 1866; id++) assert.equal(multiplier(id), 0.025, `Enchanted Valley tree spirit ${id}`);
+});

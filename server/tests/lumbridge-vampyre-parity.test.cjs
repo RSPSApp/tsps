@@ -373,7 +373,7 @@ test('Count coffin controls the private fight, garlic drains, restoration, candl
   assert.deepEqual(count.anims, [3115]);
   assert.equal(count.target, undefined, 'the rising Count does not swing on its spawn tick');
   run(11);
-  assert.equal(count.target, p); assert.equal(count.xpRate, 0.025);
+  assert.equal(count.target, p); assert.equal(count.xpRate, undefined, 'his -97.5% comes from npc-combat-xp-bonuses.json');
 
   p.items.set(I.GARLIC, 1);
   const tick = () => p.area.process(count);

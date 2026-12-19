@@ -16,6 +16,11 @@ const FLOWER_FACES = [0, 2];
 const FLOWER_SHAPE = 10;
 const ACTIVE_FLOWER_SEQUENCE = "nature_ent01_trail01_active_idle";
 const INACTIVE_FLOWER_SEQUENCE = "nature_ent01_trail01_inactive_idle";
+// 243/923340 (normal world): every viewer sees spawn_to_idle with each flower's loc_add and despawn one tick
+// before its loc_del; a player whose flower is open also gets active_despawn that tick (242/900262 t866).
+const SPAWN_FLOWER_SEQUENCE = "nature_ent01_trail01_inactive_spawn_to_idle";
+const DESPAWN_FLOWER_SEQUENCE = "nature_ent01_trail01_inactive_despawn";
+const OPEN_DESPAWN_FLOWER_SEQUENCE = "nature_ent01_trail01_active_despawn";
 const BLOOM_GRAPHIC = "druidicspirit_bloom_spotanim";
 // Live sends these with the stepped flower's animation and with the completing step's bloom (232/03127, 242/900262).
 const STEP_SOUND = 10393;
@@ -49,6 +54,9 @@ function step(player, pair, part) {
   const current = previous | (1 << part);
   if (current === previous) return;
   progress.set(player, current);
+  // The flower each player opened last in this pair, for its active_despawn (243/923074 t4209). Ours, inferred:
+  // stepAt drops it when another pair is started, as that flower was reset to inactive_idle.
+  (pair.lastSteps ??= new Map()).set(player, part);
   // "vale-totems:ent-trail-stepped" { player }: a step onto an ent's flower.
   Shared.api().emitCustomEvent("vale-totems:ent-trail-stepped", { player });
   if (current !== COMPLETE_PAIR) return current;
@@ -97,7 +105,7 @@ function tileKey(location) {
 }
 
 function placeFlower(pair, part, location) {
-  const { GameObject, ObjectManager } = Shared.core();
+  const { Animation, CacheDefinitions, GameObject, ObjectManager } = Shared.core();
   const key = tileKey(location);
   // Two routes can cross. Keep the first live flower on a tile until its own pair expires.
   if (visibleFlowers.has(key)) return;
@@ -105,6 +113,21 @@ function placeFlower(pair, part, location) {
   ObjectManager.register(flower, true);
   pair.parts[part] = flower;
   visibleFlowers.set(key, { pair, part });
+  const spawn = CacheDefinitions.getSeqId(SPAWN_FLOWER_SEQUENCE);
+  if (spawn != null) flower.performAnimation(new Animation(spawn));
+}
+
+/** The tick before removePair: the public despawn, and active_despawn on each player's open flower. */
+function despawnPair(pair) {
+  const { Animation, CacheDefinitions } = Shared.core();
+  const despawn = CacheDefinitions.getSeqId(DESPAWN_FLOWER_SEQUENCE);
+  if (despawn != null) for (const flower of pair.parts) flower?.performAnimation(new Animation(despawn));
+  const open = CacheDefinitions.getSeqId(OPEN_DESPAWN_FLOWER_SEQUENCE);
+  if (open == null) return;
+  for (const [player, part] of pair.lastSteps ?? []) {
+    const flower = pair.parts[part];
+    if (flower && player.isRegistered()) player.getPacketSender().sendObjectAnimation(flower, new Animation(open));
+  }
 }
 
 function removePair(pair) {
@@ -114,6 +137,7 @@ function removePair(pair) {
     visibleFlowers.delete(tileKey(flower.getLocation()));
     ObjectManager.deregister(flower, true);
   }
+  pair.lastSteps?.clear();
 }
 
 function stepAt(player, location) {
@@ -128,6 +152,7 @@ function stepAt(player, location) {
   if (opened && opened.pair !== flower.pair) {
     // Only unfinished pairs are tracked in openedFlowers.
     opened.pair.progress.delete(player);
+    opened.pair.lastSteps.delete(player);
     const previous = opened.pair.parts[opened.part];
     // Only reset the same live flower. A new trail may have occupied this tile since it opened.
     if (visibleFlowers.get(tileKey(previous.getLocation())) === opened) {
@@ -206,6 +231,6 @@ function persistentValue(name, value) {
 }
 
 module.exports = {
-  attach, step, placeFlower, removePair, offeringMultiplier, updateEntIndicators, grantFletchingXp,
+  attach, step, placeFlower, despawnPair, removePair, offeringMultiplier, updateEntIndicators, grantFletchingXp,
   persistentValue,
 };

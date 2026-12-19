@@ -440,6 +440,8 @@ function rewardLines(quest, player) {
 
 /** The key of the quest whose completion scroll each player last opened (completionScrollKey). */
 const completionScrolls = new WeakMap();
+/** A completion scroll waiting for the open chatbox to close, by player: { quest, questPoints }. */
+const pendingCompletedScrolls = new WeakMap();
 
 /**
  * Which quest's completion scroll the player has (or last had) open: a quest that acts once its
@@ -497,32 +499,67 @@ function chatboxOpen(player) {
 
 /**
  * Completion scroll entry point. Rewards, jingle and message fire immediately in
- * complete(); the scroll has to wait when the completion happens inside an open
- * chatbox, because the hand-in dialogue closes the interface right after the
- * action returns (sendInterfaceRemoval) and would wipe it. Polls a tick at a time
- * until the dialogue/prompt is gone, then opens it. A player who logs out while
- * waiting gets no scroll.
+ * complete(); when no chatbox is open the scroll opens immediately too, in the same
+ * tick. During a conversation the hand-in dialogue closes the interface right after
+ * the action returns (sendInterfaceRemoval), which would wipe a scroll opened inside
+ * it, so the scroll waits for that close: the sender's after-removal queue opens it
+ * once the turn's interface changes have settled (still that tick), with a one-tick
+ * poll fallback for callers whose chatbox is not a real packet sender. A player who
+ * logs out while waiting gets no scroll.
  */
 function showCompletedScroll(player, quest, questPoints) {
   if (player.isRegistered?.() === false) return;
-  const { CountdownTask, TaskManager } = coreApi ?? {};
-  // Always defer at least a tick: during a hand-in action the dialogue manager already
-  // reports inactive, but NpcDialogues still sends sendInterfaceRemoval right after the
-  // action returns and would wipe a scroll opened now.
-  if (!CountdownTask || !TaskManager) {
+  if (!chatboxOpen(player)) {
+    pendingCompletedScrolls.delete(player);
     openCompletedScroll(player, quest, questPoints);
     return;
   }
-  TaskManager.submit(
+  const pending = { quest, questPoints };
+  pendingCompletedScrolls.set(player, pending);
+  const sender = player.getPacketSender?.();
+  if (typeof sender?.afterInterfaceRemoval === "function") {
+    sender.afterInterfaceRemoval(() => openPendingCompletedScroll(player));
+  }
+  const { CountdownTask, TaskManager } = coreApi ?? {};
+  if (!CountdownTask || !TaskManager) {
+    if (typeof sender?.afterInterfaceRemoval !== "function") {
+      pendingCompletedScrolls.delete(player);
+      openCompletedScroll(player, quest, questPoints);
+    }
+    return;
+  }
+  const poll = () => TaskManager.submit(
     new CountdownTask(player, 1, () => {
-      if (player.isRegistered?.() === false) return;
-      if (chatboxOpen(player)) {
-        showCompletedScroll(player, quest, questPoints);
+      if (pendingCompletedScrolls.get(player) !== pending) return;
+      if (player.isRegistered?.() === false) {
+        pendingCompletedScrolls.delete(player);
         return;
       }
+      if (chatboxOpen(player)) {
+        poll();
+        return;
+      }
+      pendingCompletedScrolls.delete(player);
       openCompletedScroll(player, quest, questPoints);
     })
   );
+  poll();
+}
+
+/** Open a completion scroll queued behind a chatbox once its interface removal has run. */
+function openPendingCompletedScroll(player) {
+  const pending = pendingCompletedScrolls.get(player);
+  if (!pending) return;
+  if (chatboxOpen(player)) {
+    const sender = player.getPacketSender?.();
+    if (typeof sender?.afterInterfaceRemoval === "function") {
+      sender.afterInterfaceRemoval(() => openPendingCompletedScroll(player));
+    }
+    return;
+  }
+  pendingCompletedScrolls.delete(player);
+  if (player.isRegistered?.() === false) return;
+  openCompletedScroll(player, pending.quest, pending.questPoints);
 }
 
 /**

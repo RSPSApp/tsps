@@ -40,7 +40,8 @@ function attach(api) {
     const { player, usedItemId, usedWithItemId } = event;
     const swamp = ids().SWAMP_TAR;
     if (usedItemId !== swamp && usedWithItemId !== swamp) return;
-    const recipe = recipeFor(usedItemId === swamp ? usedWithItemId : usedItemId);
+    const clicked = usedItemId === swamp ? usedWithItemId : usedItemId;
+    const recipe = recipeFor(clicked);
     if (!recipe) return;
     event.handled = true;
     Common.core.TaskManager.cancelTasks(player.getIndex());
@@ -50,7 +51,8 @@ function attach(api) {
       return;
     }
     const inventory = player.getInventory();
-    const herbId = ids()[recipe.herbs.find((name) => Common.plainAmount(inventory, ids()[name]) > 0)] ?? -1;
+    // The herb used is the one spent: ground guam on the tar takes the ground guam, even with a guam leaf carried.
+    const herbId = Common.plainAmount(inventory, clicked) > 0 ? clicked : -1;
     if (inventory.getAmount(ids().PESTLE_AND_MORTAR) <= 0) {
       pestleBox(player);
       return;

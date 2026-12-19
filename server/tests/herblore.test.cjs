@@ -1120,4 +1120,11 @@ test("15 swamp tar and a herb make 15 herb tar after 3 ticks, and set the skilli
   ticks(4);
   assert.equal(few.inv.getAmount(ids.GUAM_TAR), 0);
   assert.deepEqual(delays, [3], "a refused make does not touch the timer");
+  for (const [used, kept] of [["ground_guam", "guam_leaf"], ["guam_leaf", "ground_guam"]]) {
+    const both = player(swampTar([["guam_leaf"], ["ground_guam"], ["pestle_and_mortar"]]));
+    use(both, used, "swamp_tar");
+    ticks(4);
+    assert.equal(both.inv.getAmount(ids.GUAM_TAR), 15);
+    assert.deepEqual([both.inv.count(used), both.inv.count(kept)], [0, 1], `${used} on the tar spends the ${used}`);
+  }
 });

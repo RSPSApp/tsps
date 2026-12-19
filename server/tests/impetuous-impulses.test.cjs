@@ -283,15 +283,21 @@ test("the wheat branch asks the question that matches the current toggle", () =>
   const p = player();
 
   // Off by default, so he offers to turn it on.
-  assert.equal(wheatCondition({ player: p, npcId: ELNOCK_NPC_ID, text: WHEAT_ON_CONDITION }), false);
-  assert.equal(wheatCondition({ player: p, npcId: ELNOCK_NPC_ID, text: WHEAT_OFF_CONDITION }), true);
+  assert.equal(wheatCondition({ player: p, npcId: ELNOCK_NPC_ID, stepId: WHEAT_ON_CONDITION }), false);
+  assert.equal(wheatCondition({ player: p, npcId: ELNOCK_NPC_ID, stepId: WHEAT_OFF_CONDITION }), true);
 
   plugin._test.setXpEnabled(p, true);
-  assert.equal(wheatCondition({ player: p, npcId: ELNOCK_NPC_ID, text: WHEAT_ON_CONDITION }), true);
-  assert.equal(wheatCondition({ player: p, npcId: ELNOCK_NPC_ID, text: WHEAT_OFF_CONDITION }), false);
+  assert.equal(wheatCondition({ player: p, npcId: ELNOCK_NPC_ID, stepId: WHEAT_ON_CONDITION }), true);
+  assert.equal(wheatCondition({ player: p, npcId: ELNOCK_NPC_ID, stepId: WHEAT_OFF_CONDITION }), false);
 
-  assert.equal(wheatCondition({ player: p, npcId: 1, text: WHEAT_ON_CONDITION }), null, "another NPC is left alone");
-  assert.equal(wheatCondition({ player: p, npcId: ELNOCK_NPC_ID, text: "Something else:" }), null);
+  assert.equal(wheatCondition({ player: p, npcId: 1, stepId: WHEAT_ON_CONDITION }), null, "another NPC is left alone");
+  assert.equal(wheatCondition({ player: p, npcId: ELNOCK_NPC_ID, stepId: "not-a-step" }), null);
+
+  // The ids are the export's: his menu's wheat answer and the shared wheat branch carry the same two.
+  const el = require("../data/definitions/npc-dialogues.json")["Elnock Inquisitor"];
+  const ids = (node) => JSON.stringify(node).match(/"id":"(RLcgCm|i24PKa)"/g) ?? [];
+  assert.equal(ids(el.variants[plugin._test.elnock.AFTER_LEARNING]).length, 2);
+  assert.equal(ids(el.branches["jump-8cde8726abc3899c"]).length, 2);
 });
 
 test("Elnock plays the \"before learning\" transcript until he has taught the player", () => {
@@ -334,7 +340,9 @@ test("his spare equipment answer is the Wiki's: two conditions, the hand-over af
   const remind = menu.options.find((option) => option.text === "Can you remind me how to catch implings again?");
   const spare = remind.steps.at(-1).options.find((option) => option.text === "Do you have some spare equipment I can use?");
   const conditions = spare.steps.filter((step) => step.type === "condition");
-  assert.deepEqual(conditions.map((step) => step.text), [KIT_CONDITION, KIT_CLAIMED_CONDITION]);
+  assert.deepEqual(conditions.map((step) => step.id), [KIT_CONDITION, KIT_CLAIMED_CONDITION]);
+  assert.deepEqual(conditions.map((step) => step.text), ["If the player has not received free equipment from Elnock before:",
+    "If the player has already received free equipment from Elnock before:"]);
   assert.equal(conditions[0].steps.at(-1).id, KIT_STEP);
   assert.ok(!JSON.stringify(el).includes("does not have enough inventory space"), "no full-inventory branch on the Wiki");
 });
@@ -351,7 +359,7 @@ test("Talk-to is left to his transcript", () => {
 test("his spare equipment answer follows the claim", () => {
   const { kitCondition, ELNOCK_NPC_ID, KIT_CONDITION, KIT_CLAIMED_CONDITION } = plugin._test.elnock;
   const answers = (p) => [KIT_CLAIMED_CONDITION, KIT_CONDITION]
-    .map((text) => kitCondition({ player: p, npcId: ELNOCK_NPC_ID, text }));
+    .map((stepId) => kitCondition({ player: p, npcId: ELNOCK_NPC_ID, stepId }));
 
   assert.deepEqual(answers(player()), [false, true]);
   assert.deepEqual(answers(player({ items: { [ItemIds.BABY_IMPLING_JAR]: 25 } })), [false, true], "free space is not a transcript condition");
@@ -364,7 +372,7 @@ test("his spare equipment answer follows the claim", () => {
   plugin._test.gift(later);
   plugin._test.elnock.variant({ player: later, npcId: ELNOCK_NPC_ID });
   assert.deepEqual(answers(later), [true, false], "a new Talk-to answers from the claim");
-  assert.equal(kitCondition({ player: player(), npcId: 1, text: KIT_CONDITION }), null, "another NPC is left alone");
+  assert.equal(kitCondition({ player: player(), npcId: 1, stepId: KIT_CONDITION }), null, "another NPC is left alone");
 });
 
 test("the hand-over step gives the kit once, with no game message", () => {
@@ -380,63 +388,69 @@ test("the hand-over step gives the kit once, with no game message", () => {
   assert.deepEqual(p.messages, []);
 });
 
-test("his scroll offer no longer plays at every Talk-to (Varlamore: Part One, 20 March 2024)", () => {
-  const { wheatCondition, ELNOCK_NPC_ID } = plugin._test.elnock;
-  const text = "If the player has an Impling scroll in their inventory:";
-  const withScroll = player({ items: { [core.ItemIdentifiers.IMPLING_SCROLL]: 1 } });
-  const without = player();
-  for (const p of [withScroll, without]) p.setAttribute(plugin._test.GIFT_ATTRIBUTE, true);
+test("his scroll option answers from the inventory alone, claimed or not", () => {
+  const { scrollCondition, ELNOCK_NPC_ID, NO_SCROLL_CONDITION, HAS_SCROLL_CONDITION } = plugin._test.elnock;
+  const answers = (p) => [NO_SCROLL_CONDITION, HAS_SCROLL_CONDITION]
+    .map((stepId) => scrollCondition({ player: p, npcId: ELNOCK_NPC_ID, stepId }));
+  const claimedWithout = player();
+  claimedWithout.setAttribute(plugin._test.GIFT_ATTRIBUTE, true);
+  assert.deepEqual(answers(player()), [true, false], "no scroll: he gives one");
+  assert.deepEqual(answers(claimedWithout), [true, false], "a claimed player who lost theirs gets a replacement");
+  assert.deepEqual(answers(player({ items: { [core.ItemIdentifiers.IMPLING_SCROLL]: 1 } })), [false, true], "one carried: refused");
+  assert.equal(scrollCondition({ player: player(), npcId: 1, stepId: NO_SCROLL_CONDITION }), null, "another NPC is left alone");
 
-  // Both of the offer's answers end the conversation, so it would lock his menu for anyone who says
-  // "No, thanks."; the Wiki's Changes table records that it was streamlined away.
-  assert.equal(wheatCondition({ player: withScroll, npcId: ELNOCK_NPC_ID, text }), false,
-    "holding the scroll skips the offer and reaches his menu");
-  assert.equal(wheatCondition({ player: without, npcId: ELNOCK_NPC_ID, text }), false,
-    "without one, too");
-  assert.equal(wheatCondition({ player: player(), npcId: ELNOCK_NPC_ID, text }), false, "and before the kit is claimed");
+  // The export's option: the two conditions, the hand-over box under the first, and no scroll prompt left.
+  const el = require("../data/definitions/npc-dialogues.json")["Elnock Inquisitor"];
+  const after = el.variants[plugin._test.elnock.AFTER_LEARNING];
+  const menu = after.find((step) => step.type === "choice");
+  const option = menu.options.find((entry) => entry.text === "Can I have an impling collector's scroll, please?");
+  const conditions = option.steps.filter((step) => step.type === "condition");
+  assert.deepEqual(conditions.map((step) => step.id), [NO_SCROLL_CONDITION, HAS_SCROLL_CONDITION]);
+  assert.equal(conditions[0].steps[0].id, plugin._test.elnock.SCROLL_STEP);
+  assert.ok(!JSON.stringify(after).includes("Do you want an impling collector's scroll?"), "the 2023 every-visit offer is gone");
 });
 
-test("accepting the scroll offer actually hands one over", () => {
+test("the scroll hand-over gives one in a box, or nothing with a full inventory", () => {
   const { dialogueAction, ELNOCK_NPC_ID, SCROLL_STEP } = plugin._test.elnock;
-  const p = player();
   const scroll = core.ItemIdentifiers.IMPLING_SCROLL;
-  assert.equal(p.getInventory().getAmount(scroll), 0);
-
-  const event = { player: p, npcId: ELNOCK_NPC_ID, stepId: SCROLL_STEP };
+  const p = player();
+  const event = { player: p, npcId: ELNOCK_NPC_ID, stepId: SCROLL_STEP, kind: "message" };
   dialogueAction(event);
   assert.equal(event.handled, true);
-  assert.equal(p.getInventory().getAmount(scroll), 1, "the narration alone gave nothing before");
-  // Handled steps stop the engine sending their own line, so the plugin has to say it.
-  assert.match(p.messages.at(-1), /gives you a scroll/);
+  assert.equal(p.getInventory().getAmount(scroll), 1);
+  assert.deepEqual(event.box, { items: [scroll] }, "the transcript's box with the scroll's picture");
+  assert.deepEqual(p.messages, []);
+
+  const full = player({ items: { [ItemIds.BABY_IMPLING_JAR]: 28 } });
+  const none = { player: full, npcId: ELNOCK_NPC_ID, stepId: SCROLL_STEP, kind: "message" };
+  dialogueAction(none);
+  assert.equal(none.handled, true, "his words, which would claim a scroll, are not shown");
+  assert.equal(none.box, undefined);
+  assert.equal(full.getInventory().getAmount(scroll), 0);
+  assert.deepEqual(full.messages, ["You don't have enough inventory space."]);
 });
 
-test("the export's textless prompt marker no longer ends the wheat branch", () => {
-  // The bare "Turn wheat Strengh XP ON?" line came out of the export as an `unavailable` marker,
-  // which ends playback. Handling it continues the branch, so the Yes/No behind it still plays.
-  const { dialogueAction, ELNOCK_NPC_ID, PROMPT_GAP_STEP } = plugin._test.elnock;
-  const event = { player: player(), npcId: ELNOCK_NPC_ID, stepId: PROMPT_GAP_STEP };
-  dialogueAction(event);
-  assert.equal(event.handled, true, "handled carries on with the rest of the branch");
-  assert.equal(event.end, undefined, "and must not close the dialogue");
-});
-
-test("confirming either wheat outcome sets the toggle", () => {
-  const { dialogueAction, ELNOCK_NPC_ID, WHEAT_XP_ON_STEP, WHEAT_XP_OFF_STEP } = plugin._test.elnock;
+test("Yes to either wheat prompt sets the toggle; No and other menus leave it", () => {
+  const { onChoice, ELNOCK_NPC_ID, WHEAT_XP_ON_PROMPT, WHEAT_XP_OFF_PROMPT } = plugin._test.elnock;
   const p = player();
-
-  const on = { player: p, npcId: ELNOCK_NPC_ID, stepId: WHEAT_XP_ON_STEP };
-  dialogueAction(on);
-  assert.equal(plugin._test.xpEnabled(p), true);
-  assert.equal(on.handled, true);
-
-  const off = { player: p, npcId: ELNOCK_NPC_ID, stepId: WHEAT_XP_OFF_STEP };
-  dialogueAction(off);
+  onChoice({ player: p, npcId: ELNOCK_NPC_ID, option: "No", prompt: WHEAT_XP_ON_PROMPT });
   assert.equal(plugin._test.xpEnabled(p), false);
-  assert.equal(off.handled, true);
+  onChoice({ player: p, npcId: ELNOCK_NPC_ID, option: "Yes", prompt: WHEAT_XP_ON_PROMPT });
+  assert.equal(plugin._test.xpEnabled(p), true);
+  onChoice({ player: p, npcId: ELNOCK_NPC_ID, option: "Yes", prompt: "Would you like to buy some impling jars?" });
+  assert.equal(plugin._test.xpEnabled(p), true, "another Yes/No is left alone");
+  onChoice({ player: p, npcId: ELNOCK_NPC_ID, option: "No", prompt: WHEAT_XP_OFF_PROMPT });
+  assert.equal(plugin._test.xpEnabled(p), true);
+  onChoice({ player: p, npcId: ELNOCK_NPC_ID, option: "Yes", prompt: WHEAT_XP_OFF_PROMPT });
+  assert.equal(plugin._test.xpEnabled(p), false);
+  onChoice({ player: p, npcId: 1, option: "Yes", prompt: WHEAT_XP_ON_PROMPT });
+  assert.equal(plugin._test.xpEnabled(p), false, "another NPC is left alone");
 
-  const other = { player: p, npcId: ELNOCK_NPC_ID, stepId: "not-a-step" };
-  dialogueAction(other);
-  assert.equal(other.handled, undefined, "an unrelated step is left for its own handler");
+  // The prompts are the export's, in his menu's wheat answer and the shared wheat branch.
+  const el = JSON.stringify(require("../data/definitions/npc-dialogues.json")["Elnock Inquisitor"]);
+  for (const prompt of [WHEAT_XP_ON_PROMPT, WHEAT_XP_OFF_PROMPT]) {
+    assert.equal(el.split(JSON.stringify(prompt)).length - 1, 2, prompt);
+  }
 });
 
 test("Elnock's gift is once per account and needs room", () => {
@@ -1109,6 +1123,13 @@ test("no jars change hands for 0, No, too few coins or too little room", (t) => 
   none.choose("No");
   assert.equal(none.lines.at(-1), refused);
   assert.deepEqual([none.jars(), none.coins()], [0, 100000]);
+
+  // Not even one jar's worth: the Wiki's line before the prompt, and the talk ends.
+  const broke = jarBuyer(t, { coins: 1999 });
+  broke.ask();
+  assert.equal(broke.prompts.length, 0, "no count prompt");
+  assert.equal(broke.lines.at(-1), "I will sell these jars for 2,000 coins each. How many would you like to purchase?");
+  assert.deepEqual([broke.jars(), broke.coins()], [0, 1999]);
 
   const poor = jarBuyer(t, { coins: 3999 });
   poor.ask();

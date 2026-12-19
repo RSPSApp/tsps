@@ -6,7 +6,8 @@
  * impling scroll, as the Elnock Inquisitor and Impetuous Impulses Wiki pages list it; the
  * transcript's action line names only the net and jars), and the four jar exchanges from Impetuous Impulses
  * (https://oldschool.runescape.wiki/w/Impetuous_Impulses#Elnock's_Exchange). No normal-world
- * recording has him talk, so the Wiki transcript decides (osrsreboxed-db#221).
+ * recording has him talk, so the Wiki transcript decides (Transcript:Elnock Inquisitor, Wiki revision
+ * 15420201, imported from osrsreboxed-db#221 and #225).
  *
  * Trade opens Elnock's Exchange (interface 540), as rsprox captures (rev 237) show: the four
  * offers are shop_frame (540:4) slots 0, 3, 6 and 9, a click sets varbit ii_elnex (3729) to
@@ -18,9 +19,14 @@
  *
  * His "Can you tell me about the wheat?" branch is the Strength XP toggle players were opted out
  * of on 1 March 2023: it offers to turn XP off when it is on, and on when it is off. The branch's
- * lines and conditions are already in the transcript, so this plugin only answers the two
- * conditions and sets the flag the wheat reads
+ * lines, conditions and Yes/No are in the transcript, whose "Yes" just ends the talk, so this plugin
+ * answers the two conditions and sets the flag the wheat reads on "Yes"
  * (https://oldschool.runescape.wiki/w/Elnock_Inquisitor).
+ *
+ * "Can I have an impling collector's scroll, please?" hands one over when none is in the inventory,
+ * whether or not the kit was claimed, and otherwise refuses. The transcript's two conditions name the
+ * inventory only, and he points a player who lost theirs back to him ("You can always get replacements
+ * from me if you lost it."), so a scroll in the bank does not count.
  */
 const Wheat = require("./Wheat.ImpetuousImpulses");
 const JarGenerator = require("./JarGenerator.ImpetuousImpulses");
@@ -48,27 +54,21 @@ const AFTER_LEARNING = "standard-dialogue-after-learning-how-to-catch-implings-f
 /** Persisted: the player has asked him how to catch implings. */
 const TAUGHT_ATTRIBUTE = "impetuous-impulses:taught";
 const TEACH_OPTION = "Can I catch these implings";
-/** The wheat branch's two outcome steps; the source spells "Strengh" and these must match it. */
-const WHEAT_XP_OFF_STEP = "0SHgjt";
-const WHEAT_XP_ON_STEP = "tkBmXQ";
-const WHEAT_ON_CONDITION = "If the player turned Strengh XP on for pushing wheat:";
-const WHEAT_OFF_CONDITION = "If the player turned Strengh XP off for pushing wheat:";
-/** His "spare equipment" answer: the two conditions, as the export words them, and the hand-over step. */
-const KIT_CLAIMED_CONDITION = "If the player has already recieved free equiment from Elnock before:";
-const KIT_CONDITION = "If the player has not recieved free equipment from Elnock before:";
-const KIT_STEP = "YbxoJ0";
-const SCROLL_CONDITION = "If the player has an Impling scroll in their inventory:";
-/** The "Yes, please" outcome of his scroll offer, and the line the transcript attaches to it. */
-const SCROLL_STEP = "ttn9iM";
-const SCROLL_MESSAGE = "Elnock gives you a scroll. If you check it whilst in the maze, you will see " +
-  "how many of each impling you have captured.";
-/**
- * The export turned the bare prompt line "Turn wheat Strengh XP ON?" into a textless `unavailable`
- * marker, which ends playback by default. Handling it here is what lets the Yes/No that follows
- * play — the alternative would be teaching the shared dialogue engine to skip every such marker,
- * and 816 of them exist, most of which really do hide missing content.
- */
-const PROMPT_GAP_STEP = "-azHS5";
+/** The wheat branch's two conditions (step ids), and its two Yes/No prompts as the export words them. */
+const WHEAT_ON_CONDITION = "RLcgCm";
+const WHEAT_OFF_CONDITION = "i24PKa";
+const WHEAT_XP_OFF_PROMPT = "Turn wheat Strength XP OFF?";
+/** The source still spells this one "Strengh"; it must match. */
+const WHEAT_XP_ON_PROMPT = "Turn wheat Strengh XP ON?";
+/** His "spare equipment" answer: the two conditions and the hand-over step (step ids). */
+const KIT_CLAIMED_CONDITION = "1qUXOp";
+const KIT_CONDITION = "4Su830";
+const KIT_STEP = "m0LY6U";
+/** "Can I have an impling collector's scroll, please?": no scroll in the inventory / one carried (step ids). */
+const NO_SCROLL_CONDITION = "Axj97G";
+const HAS_SCROLL_CONDITION = "r8nOlr";
+/** The hand-over box under NO_SCROLL_CONDITION ({{tbox|pic=Impling scroll.png|…}}). */
+const SCROLL_STEP = "7FNKzx";
 
 const EXCHANGE_INTERFACE = 540;
 const SHOP_FRAME_UID = (EXCHANGE_INTERFACE << 16) | 4;
@@ -219,9 +219,9 @@ function gift(player) {
 }
 
 /** Which of his two "spare equipment" answers applies. */
-function kitCondition({ player, npcId, text }) {
+function kitCondition({ player, npcId, stepId }) {
   if (npcId !== ELNOCK_NPC_ID) return null;
-  if (text === KIT_CLAIMED_CONDITION) {
+  if (stepId === KIT_CLAIMED_CONDITION) {
     // The Wiki's two answers are exclusive: right after the hand-over he does not also say he has
     // already given it.
     if (player.getAttribute(JUST_CLAIMED_ATTRIBUTE) === true) {
@@ -230,7 +230,17 @@ function kitCondition({ player, npcId, text }) {
     }
     return claimed(player);
   }
-  if (text === KIT_CONDITION) return !claimed(player);
+  if (stepId === KIT_CONDITION) return !claimed(player);
+  return null;
+}
+
+const carriesScroll = (player) => player.getInventory().getAmount(core.ItemIdentifiers.IMPLING_SCROLL) > 0;
+
+/** His scroll option's two answers, from the inventory alone (the bank does not count). */
+function scrollCondition({ player, npcId, stepId }) {
+  if (npcId !== ELNOCK_NPC_ID) return null;
+  if (stepId === NO_SCROLL_CONDITION) return !carriesScroll(player);
+  if (stepId === HAS_SCROLL_CONDITION) return carriesScroll(player);
   return null;
 }
 
@@ -271,49 +281,47 @@ function variant({ player, npcId }) {
   return taught(player) ? AFTER_LEARNING : BEFORE_LEARNING;
 }
 
-/** Asking how to catch them is the point the "after learning" text becomes the one he plays. */
-function onChoice({ player, npcId, option }) {
-  if (npcId !== ELNOCK_NPC_ID || taught(player)) return;
-  if (String(option ?? "").startsWith(TEACH_OPTION)) player.setAttribute(TAUGHT_ATTRIBUTE, true);
+/**
+ * Asking how to catch them is the point the "after learning" text becomes the one he plays. "Yes" to
+ * either wheat prompt flips the toggle: the transcript's Yes and No both just end the talk.
+ */
+function onChoice({ player, npcId, option, prompt }) {
+  if (npcId !== ELNOCK_NPC_ID) return;
+  if (option === "Yes" && prompt === WHEAT_XP_OFF_PROMPT) Wheat.setXpEnabled(player, false);
+  else if (option === "Yes" && prompt === WHEAT_XP_ON_PROMPT) Wheat.setXpEnabled(player, true);
+  else if (!taught(player) && String(option ?? "").startsWith(TEACH_OPTION)) player.setAttribute(TAUGHT_ATTRIBUTE, true);
 }
 
 /** Answers the wheat branch, which offers to turn XP off when it is on and on when it is off. */
-function wheatCondition({ player, npcId, text }) {
+function wheatCondition({ player, npcId, stepId }) {
   if (npcId !== ELNOCK_NPC_ID) return null;
-  if (text === WHEAT_ON_CONDITION) return Wheat.xpEnabled(player);
-  if (text === WHEAT_OFF_CONDITION) return !Wheat.xpEnabled(player);
-  // The cached transcript (Wiki revision 14385708, 2023) offers an impling scroll at every Talk-to,
-  // and both answers end the conversation. Varlamore: Part One (20 March 2024, Elnock Inquisitor's
-  // Changes table) streamlined his dialogue so that it no longer prompts for a scroll every time he
-  // is spoken to, so the offer is skipped and his menu follows. The scroll comes with the kit.
-  if (text === SCROLL_CONDITION) return false;
+  if (stepId === WHEAT_ON_CONDITION) return Wheat.xpEnabled(player);
+  if (stepId === WHEAT_OFF_CONDITION) return !Wheat.xpEnabled(player);
   return null;
 }
 
-const HANDLED_STEPS = new Set([WHEAT_XP_OFF_STEP, WHEAT_XP_ON_STEP, SCROLL_STEP, PROMPT_GAP_STEP, KIT_STEP]);
-
-/** Confirming either wheat outcome sets the toggle; the kit, the scroll and the prompt gap are handled too. */
+/** The kit hand-over and the scroll hand-over box. */
 function dialogueAction(event) {
-  if (event.npcId !== ELNOCK_NPC_ID || !HANDLED_STEPS.has(event.stepId)) return;
-  if (event.stepId === WHEAT_XP_OFF_STEP) Wheat.setXpEnabled(event.player, false);
-  else if (event.stepId === WHEAT_XP_ON_STEP) Wheat.setXpEnabled(event.player, true);
-  else if (event.stepId === SCROLL_STEP) giveScroll(event.player);
-  else if (event.stepId === KIT_STEP) gift(event.player);
-  // PROMPT_GAP_STEP needs no work of its own: marking it handled is the whole fix, because a
-  // handled action carries on with the rest of the branch instead of ending it.
+  if (event.npcId !== ELNOCK_NPC_ID) return;
+  if (event.stepId === KIT_STEP) gift(event.player);
+  else if (event.stepId === SCROLL_STEP) giveScroll(event);
+  else return;
   event.handled = true;
 }
 
-/** His scroll offer (skipped since 2024, see wheatCondition) only narrates the hand-over; the item itself is this. */
-function giveScroll(player) {
+/**
+ * The scroll option's hand-over: the transcript's box (with the scroll's picture) once the scroll is in
+ * the inventory. With no free slot nothing is given, the box is left out (its words would claim a
+ * scroll) and the player gets the kit's no-room message; either way his menu follows.
+ */
+function giveScroll(event) {
+  const { player } = event;
   if (player.getInventory().getFreeSlots() < 1) {
-    player.sendMessage("You need more free inventory space for the impling scroll.");
+    player.sendMessage("You don't have enough inventory space.");
     return;
   }
   player.getInventory().adds(core.ItemIdentifiers.IMPLING_SCROLL, 1);
-  // Handled steps stop the engine sending their own line, so the narration is ours to send. That
-  // also keeps it honest in the no-room case, where the transcript's line would claim a scroll.
-  player.sendMessage(SCROLL_MESSAGE);
+  event.box = { items: [core.ItemIdentifiers.IMPLING_SCROLL] };
 }
 
 function registerElnock(api) {
@@ -324,6 +332,7 @@ function registerElnock(api) {
   api.onCustomEvent("npc-dialogue:choice", onChoice);
   api.onNpcDialogueCondition(wheatCondition);
   api.onNpcDialogueCondition(kitCondition);
+  api.onNpcDialogueCondition(scrollCondition);
   api.onCustomEvent("npc-dialogue:action", dialogueAction);
   api.onNpcInteraction("Elnock Inquisitor", { Trade: openExchange });
   api.onInterfaceActionButton(SHOP_FRAME_UID, selectOffer);
@@ -338,8 +347,8 @@ Object.assign(module.exports, {
     init, gift, trade, kitCondition, openExchange, selectOffer, confirmOffer, OFFERS, SELECTED_VARBIT,
     MISSING_JARS_MESSAGE, wheatCondition, dialogueAction, ELNOCK_NPC_ID,
     KIT_CLAIMED_CONDITION, KIT_CONDITION, KIT_STEP, JUST_CLAIMED_ATTRIBUTE,
-    WHEAT_ON_CONDITION, WHEAT_OFF_CONDITION, WHEAT_XP_ON_STEP, WHEAT_XP_OFF_STEP,
+    WHEAT_ON_CONDITION, WHEAT_OFF_CONDITION, WHEAT_XP_ON_PROMPT, WHEAT_XP_OFF_PROMPT,
     variant, onChoice, taught, TAUGHT_ATTRIBUTE, BEFORE_LEARNING, AFTER_LEARNING, TEACH_OPTION,
-    SCROLL_CONDITION, SCROLL_STEP, SCROLL_MESSAGE, PROMPT_GAP_STEP, giveScroll, HANDLED_STEPS,
+    scrollCondition, NO_SCROLL_CONDITION, HAS_SCROLL_CONDITION, SCROLL_STEP, giveScroll,
   },
 });

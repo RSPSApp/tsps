@@ -1,6 +1,8 @@
 // Elnock Inquisitor's Talk-to, driven through the real dialogue engine and packets with a real
-// Player: the scroll offer is skipped (Varlamore: Part One, 20 March 2024), and claiming the free
-// kit does not also play his "already given" answer in the same conversation.
+// Player, on the current Wiki transcript (revision 15420201, osrsreboxed-db #225): the new greeting
+// leads straight to his menu, "Can I have an impling collector's scroll, please?" gives one only when
+// none is carried, Yes to the wheat prompt flips the Strength XP toggle, and claiming the free kit
+// does not also play his "already given" answer in the same conversation.
 //
 // From server/ after `yarn build`: node --test tests/impetuous-impulses-elnock-talk.test.cjs
 process.env.DISABLE_PLAYER_BOTS = "1";
@@ -25,6 +27,14 @@ const REMIND = "Can you remind me how to catch implings again?";
 const SPARE = "Do you have some spare equipment I can use?";
 const ALREADY = "I have already given you some equipment.";
 const THERE_YOU_GO = "There you go. You have everything you need now.";
+const GREETING = "Ah, good day, it's you again. Would you like to trade, or get an impling collector's scroll? " +
+  "Or can I help you some other way?";
+const SCROLL_OPTION = "Can I have an impling collector's scroll, please?";
+const ALREADY_CARRYING = "You've already got one with you - carrying more won't help! You can always get " +
+  "replacements from me if you lost it.";
+const WHEAT_OPTION = "Can you tell me about the wheat?";
+const WHEAT_XP = "impetuous-impulses:wheat-xp";
+const MORE = "More...";
 
 before(async () => {
   await CachePipeline.initialize(path.resolve(__dirname, ".."));
@@ -87,8 +97,13 @@ async function play(f) {
 }
 
 async function choose(f, option) {
-  const pending = MultiChatboxPrompt.getPending(f.player);
+  let pending = MultiChatboxPrompt.getPending(f.player);
   assert.ok(pending, "a menu is open");
+  // His later menu has seven options: the last ones are on the page behind "More...".
+  if (!pending.options.includes(option) && pending.options.includes(MORE)) {
+    await choose(f, MORE);
+    pending = MultiChatboxPrompt.getPending(f.player);
+  }
   const slot = pending.options.indexOf(option);
   assert.ok(slot >= 0, `menu offers ${option}: ${JSON.stringify(pending.options)}`);
   await f.connection.dispatch([{ type: "dialogue_continue", widgetId: MultiChatboxPrompt.OPTIONS_WIDGET_ID, childIndex: slot + 1 }]);
@@ -112,17 +127,74 @@ async function askForKit(f) {
 
 const held = (f, id) => f.player.getInventory().getAmount(id);
 
-test("without a scroll his later Talk-to goes straight to his menu, and No-thanks can no longer lock it", async (t) => {
+test("his new greeting leads straight to his menu, with no scroll offer", async (t) => {
   const f = fixture(t);
   f.player.setAttribute(TAUGHT, true);
   for (let round = 0; round < 2; round++) {
     talk(f);
     const menu = await play(f);
     assert.ok(menu, `talk ${round + 1} reaches a menu`);
+    assert.deepEqual(f.lines, [GREETING], `talk ${round + 1} plays only the greeting first`);
     assert.ok(menu.options.includes(REMIND), `talk ${round + 1} shows his menu: ${JSON.stringify(menu.options)}`);
     assert.ok(!menu.options.includes("No, thanks."), "no scroll offer");
   }
   assert.equal(held(f, core.ItemIdentifiers.IMPLING_SCROLL), 0);
+});
+
+test("the scroll option gives one when none is carried, claimed or not, and refuses when one is", async (t) => {
+  const f = fixture(t);
+  const scroll = core.ItemIdentifiers.IMPLING_SCROLL;
+  f.player.setAttribute(TAUGHT, true);
+  // A player who claimed the kit long ago and lost the (untradeable) scroll.
+  f.player.setAttribute(CLAIMED, true);
+
+  talk(f);
+  await play(f);
+  await choose(f, SCROLL_OPTION);
+  const back = await play(f);
+  assert.equal(held(f, scroll), 1, "a replacement scroll");
+  assert.ok(f.lines.some((line) => line.includes("Elnock gives you a scroll.")), `the hand-over box: ${JSON.stringify(f.lines)}`);
+  assert.ok(back?.options.includes(REMIND), "then his menu again (the Wiki's {{tact|initial}})");
+
+  f.lines.length = 0;
+  await choose(f, SCROLL_OPTION);
+  const again = await play(f);
+  assert.ok(f.lines.includes(ALREADY_CARRYING), `refused while carrying one: ${JSON.stringify(f.lines)}`);
+  assert.equal(held(f, scroll), 1, "no second scroll");
+  assert.ok(again?.options.includes(REMIND), "then his menu again");
+});
+
+test("Yes to his wheat question turns the Strength XP on, and the next time off", async (t) => {
+  const f = fixture(t);
+  f.player.setAttribute(TAUGHT, true);
+  assert.notEqual(f.player.getAttribute(WHEAT_XP), true, "off by default since 1 March 2023");
+
+  talk(f);
+  await play(f);
+  await choose(f, WHEAT_OPTION);
+  const on = await play(f);
+  assert.equal(on?.title, "Turn wheat Strengh XP ON?");
+  assert.ok(f.lines.includes("I want to become stronger pushing through the wheat."), JSON.stringify(f.lines));
+  await choose(f, "Yes");
+  assert.equal(await play(f), null, "the Wiki's Yes ends the talk");
+  assert.equal(f.player.getAttribute(WHEAT_XP), true);
+
+  talk(f);
+  await play(f);
+  await choose(f, WHEAT_OPTION);
+  await play(f);
+  assert.ok(f.lines.includes("What if I didn't want to become stronger pushing through the wheat?"), JSON.stringify(f.lines));
+  await choose(f, "No");
+  assert.equal(await play(f), null);
+  assert.equal(f.player.getAttribute(WHEAT_XP), true, "No leaves it on");
+
+  talk(f);
+  await play(f);
+  await choose(f, WHEAT_OPTION);
+  await play(f);
+  await choose(f, "Yes");
+  await play(f);
+  assert.equal(f.player.getAttribute(WHEAT_XP), false);
 });
 
 test("claiming the kit plays only the hand-over; a later conversation says it was already given", async (t) => {

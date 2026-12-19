@@ -415066,47 +415066,7 @@
       ],
       "standard-dialogue-after-learning-how-to-catch-implings-from-elnock": [
         {
-          "npc": "Ah, good day, it's you again. What can I do for you?"
-        },
-        {
-          "type": "condition",
-          "text": "If the player has an Impling scroll in their inventory:",
-          "steps": [
-            {
-              "npc": "Ah, I notice you don't own an impling collector's scroll."
-            },
-            {
-              "type": "choice",
-              "prompt": "Do you want an impling collector's scroll?",
-              "options": [
-                {
-                  "text": "Yes, please",
-                  "steps": [
-                    {
-                      "type": "message",
-                      "text": "Elnock gives you a scroll. If you check it whilst in the maze, you will see how many of each impling you have captured.",
-                      "id": "ttn9iM"
-                    },
-                    {
-                      "type": "end"
-                    }
-                  ]
-                },
-                {
-                  "text": "No, thanks.",
-                  "steps": [
-                    {
-                      "player": "No thanks."
-                    },
-                    {
-                      "type": "end"
-                    }
-                  ]
-                }
-              ]
-            }
-          ],
-          "id": "gwksRe"
+          "npc": "Ah, good day, it's you again. Would you like to trade, or get an impling collector's scroll? Or can I help you some other way?"
         },
         {
           "type": "choice",
@@ -415121,7 +415081,7 @@
                   "npc": "Certainly."
                 },
                 {
-                  "npc": "Firstly you will need a butterfly net in which to catch them and at least one special impling jar to store an impling."
+                  "npc": "Firstly you will need an insect net in which to catch them and at least one special impling jar to store an impling."
                 },
                 {
                   "npc": "You will also require some experience as a Hunter since these creatures are elusive. The more immature implings require less experience, but some of the rarer implings are extraordinarily hard to find and catch."
@@ -415170,6 +415130,35 @@
                         },
                         {
                           "npc": "Well I may be able to let you have a few - if it means you will start hunting these implings - although I do not have an infinite supply."
+                        },
+                        {
+                          "npc": "Would you like to buy some?"
+                        },
+                        {
+                          "type": "choice",
+                          "prompt": "Would you like to buy some impling jars?",
+                          "options": [
+                            {
+                              "text": "Yes",
+                              "steps": [
+                                {
+                                  "type": "jump",
+                                  "reference": "below",
+                                  "id": "VFlOPl"
+                                }
+                              ]
+                            },
+                            {
+                              "text": "No",
+                              "steps": [
+                                {
+                                  "type": "jump",
+                                  "reference": "previous",
+                                  "id": "ClzAgm"
+                                }
+                              ]
+                            }
+                          ]
                         }
                       ]
                     },
@@ -415187,6 +415176,11 @@
                         },
                         {
                           "npc": "I have some impling deterrent which I may trade if you prove that you can catch implings well."
+                        },
+                        {
+                          "type": "jump",
+                          "reference": "previous",
+                          "id": "r2RVa4"
                         }
                       ]
                     },
@@ -415206,13 +415200,18 @@
                           "npc": "steal jarred implings from you."
                         },
                         {
-                          "npc": "Secondly, I have magical butterfly nets. If you bring me three gourmet implings, two earth implings and one essence impling I will give you a new net. It will help you catch both implings and butterflies."
+                          "npc": "Secondly, I have magical insect nets. If you bring me three gourmet implings, two earth implings and one essence impling I will give you a new net. It will help you catch both implings and butterflies."
                         },
                         {
                           "npc": "Lastly, I have magical jar generators. If you bring me three essence implings, two eclectic implings and one nature impling I will give you a jar generator. This object will create either butterfly or impling jars (up to"
                         },
                         {
                           "npc": "a limited number of charges) without having to carry a pack full of them."
+                        },
+                        {
+                          "type": "jump",
+                          "reference": "previous",
+                          "id": "upSEyN"
                         }
                       ]
                     },
@@ -415221,7 +415220,7 @@
                       "steps": [
                         {
                           "type": "condition",
-                          "text": "If the player has not recieved free equipment from Elnock before:",
+                          "text": "If the player has not received free equipment from Elnock before:",
                           "steps": [
                             {
                               "npc": "Yes! I have some spare equipment for you."
@@ -415231,27 +415230,77 @@
                             },
                             {
                               "type": "action",
-                              "text": "(Elnock gives the player one Butterfly net and seven Impling jars.)",
-                              "id": "YbxoJ0"
+                              "text": "(Elnock gives the player one Insect net and seven Impling jars.)",
+                              "id": "m0LY6U"
                             }
                           ],
-                          "id": "lGubNC"
+                          "id": "4Su830"
                         },
                         {
                           "type": "condition",
-                          "text": "If the player has already recieved free equiment from Elnock before:",
+                          "text": "If the player has already received free equipment from Elnock before:",
                           "steps": [
                             {
                               "npc": "I have already given you some equipment."
                             }
                           ],
-                          "id": "pthpXb"
+                          "id": "1qUXOp"
                         },
                         {
                           "npc": "If you are ready to start hunting implings, then enter the main part of the maze."
                         },
                         {
                           "npc": "Just push through the wheat that surrounds the centre of the maze and get catching!"
+                        },
+                        {
+                          "type": "choice",
+                          "prompt": "What would you like to say?",
+                          "options": [
+                            {
+                              "text": "Can you tell me about the wheat?",
+                              "steps": [
+                                {
+                                  "player": "Can you tell me about the wheat?"
+                                },
+                                {
+                                  "type": "jump",
+                                  "id": "AxM-qE",
+                                  "steps": [
+                                    {
+                                      "type": "call",
+                                      "branch": "jump-abf90851addfbdfe"
+                                    }
+                                  ]
+                                }
+                              ]
+                            },
+                            {
+                              "text": "Thanks, I'll get going",
+                              "steps": [
+                                {
+                                  "player": "Thanks, I'll get going"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "text": "Can I buy a few impling jars?",
+                      "steps": [
+                        {
+                          "player": "Can I buy a few impling jars?"
+                        },
+                        {
+                          "type": "jump",
+                          "id": "gZOGII",
+                          "steps": [
+                            {
+                              "type": "call",
+                              "branch": "jump-8a63ab4246549b62"
+                            }
+                          ]
                         }
                       ]
                     }
@@ -415300,6 +415349,78 @@
                 },
                 {
                   "npc": "Just push through the wheat that surrounds the centre of the maze and get catching!"
+                },
+                {
+                  "type": "choice",
+                  "prompt": "What would you like to say?",
+                  "options": [
+                    {
+                      "text": "Can you tell me about the wheat?",
+                      "steps": [
+                        {
+                          "player": "Can you tell me about the wheat?"
+                        },
+                        {
+                          "type": "jump",
+                          "id": "8_Lfqj",
+                          "steps": [
+                            {
+                              "type": "call",
+                              "branch": "jump-8cde8726abc3899c"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "text": "Thanks, I'll get going",
+                      "steps": [
+                        {
+                          "player": "Thanks, I'll get going"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "text": "Can I have an impling collector's scroll, please?",
+              "steps": [
+                {
+                  "player": "Can I have an impling collector's scroll, please?"
+                },
+                {
+                  "type": "condition",
+                  "text": "If the player doesn't have an impling scroll in their inventory",
+                  "steps": [
+                    {
+                      "type": "message",
+                      "text": "Elnock gives you a scroll. If you check it whilst in the maze you will see how many of each impling you have captured.",
+                      "id": "7FNKzx"
+                    },
+                    {
+                      "type": "jump",
+                      "reference": "initial",
+                      "id": "J1elPz"
+                    }
+                  ],
+                  "id": "Axj97G"
+                },
+                {
+                  "type": "condition",
+                  "text": "If the player has an impling scroll in their inventory",
+                  "steps": [
+                    {
+                      "npc": "You've already got one with you - carrying more won't help! You can always get replacements from me if you lost it."
+                    },
+                    {
+                      "type": "jump",
+                      "reference": "initial",
+                      "id": "eUhm_h"
+                    }
+                  ],
+                  "id": "r8nOlr"
                 }
               ]
             },
@@ -415310,14 +415431,14 @@
                   "player": "Can you tell me about the wheat?"
                 },
                 {
-                  "npc": "The wheat here can be hard to push through and pushing through it definitely makes you stronger. I found it easier to push through it for about half an hour just after coming through a temporary crop circle."
+                  "npc": "The wheat here can be hard to push through and pushing through it can make you stronger. I found it easier to push through it for about half an hour just after coming through a temporary crop circle. I call it"
                 },
                 {
-                  "npc": "I call it the Farmer's Affinity."
+                  "npc": "the Farmer's Affinity."
                 },
                 {
                   "type": "condition",
-                  "text": "If the player turned Strengh XP on for pushing wheat:",
+                  "text": "If the player turned Strength XP on for pushing wheat:",
                   "steps": [
                     {
                       "player": "What if I didn't want to become stronger pushing through the wheat?"
@@ -415327,15 +415448,13 @@
                     },
                     {
                       "type": "choice",
-                      "prompt": "Turn wheat Strengh XP OFF?",
+                      "prompt": "Turn wheat Strength XP OFF?",
                       "options": [
                         {
                           "text": "Yes",
                           "steps": [
                             {
-                              "type": "action",
-                              "text": "You will no longer get Strength XP pushing through the wheat.",
-                              "id": "0SHgjt"
+                              "type": "end"
                             }
                           ]
                         },
@@ -415350,34 +415469,22 @@
                       ]
                     }
                   ],
-                  "id": "sGUF9g"
+                  "id": "RLcgCm"
                 },
                 {
                   "type": "condition",
-                  "text": "If the player turned Strengh XP off for pushing wheat:",
+                  "text": "If the player turned Strength XP off for pushing wheat:",
                   "steps": [
                     {
-                      "player": "You gave me oil to stop me getting stronger. What if I changed my mind?"
-                    },
-                    {
-                      "npc": "I could lend you a cloth to wipe it off. That should let you become strong while pushing through the wheat."
-                    },
-                    {
-                      "type": "unavailable",
-                      "id": "-azHS5"
+                      "player": "I want to become stronger pushing through the wheat."
                     },
                     {
                       "type": "choice",
+                      "prompt": "Turn wheat Strengh XP ON?",
                       "options": [
                         {
                           "text": "Yes",
-                          "steps": [
-                            {
-                              "type": "action",
-                              "text": "You will once again get Strength XP pushing through the wheat.",
-                              "id": "tkBmXQ"
-                            }
-                          ]
+                          "steps": []
                         },
                         {
                           "text": "No",
@@ -415386,7 +415493,7 @@
                       ]
                     }
                   ],
-                  "id": "AttdzK"
+                  "id": "i24PKa"
                 }
               ]
             },
@@ -415414,6 +415521,20 @@
                 },
                 {
                   "npc": "I will sell these jars for 2,000 coins each. How many would you like to purchase?"
+                },
+                {
+                  "type": "condition",
+                  "text": "If the player doesn't have enough coins on them",
+                  "steps": [
+                    {
+                      "player": "I haven't got enough coins to buy any at the moment."
+                    },
+                    {
+                      "type": "unavailable",
+                      "id": "5Xogzk"
+                    }
+                  ],
+                  "id": "U0X7HU"
                 },
                 {
                   "type": "input",
@@ -415521,6 +415642,233 @@
               ]
             }
           ]
+        }
+      ]
+    },
+    "branches": {
+      "jump-abf90851addfbdfe": [
+        {
+          "type": "jump",
+          "id": "8_Lfqj",
+          "steps": [
+            {
+              "type": "call",
+              "branch": "jump-8cde8726abc3899c"
+            }
+          ]
+        }
+      ],
+      "jump-8a63ab4246549b62": [
+        {
+          "type": "condition",
+          "text": "If the player already purchased 10 jars for the day:",
+          "steps": [
+            {
+              "npc": "You've already purchased 10 jars today, that's enough. Please come back tomorrow if you'd like to buy more."
+            },
+            {
+              "type": "end"
+            }
+          ],
+          "id": "_D5iJJ"
+        },
+        {
+          "npc": "I usually prefer trading these jars for implings, but if you desperately need them I'm willing to sell you up to 10 jars per day."
+        },
+        {
+          "npc": "I will sell these jars for 2,000 coins each. How many would you like to purchase?"
+        },
+        {
+          "type": "condition",
+          "text": "If the player doesn't have enough coins on them",
+          "steps": [
+            {
+              "player": "I haven't got enough coins to buy any at the moment."
+            },
+            {
+              "type": "unavailable",
+              "id": "5Xogzk"
+            }
+          ],
+          "id": "U0X7HU"
+        },
+        {
+          "type": "input",
+          "text": "How many jars would you like to purchase? (1-[number of available jars])",
+          "id": "nXXs7J"
+        },
+        {
+          "type": "condition",
+          "text": "If the input is 0:",
+          "steps": [
+            {
+              "npc": "My time is valuable, please give me a serious offer next time."
+            },
+            {
+              "type": "end"
+            }
+          ],
+          "id": "53Ut-5"
+        },
+        {
+          "type": "condition",
+          "text": "If the input is between 1 and the number of available jars:",
+          "steps": [
+            {
+              "npc": "So you would like to purchase [number] [jar/jars], costing you a total of [number] coins. Is that correct?"
+            },
+            {
+              "type": "choice",
+              "options": [
+                {
+                  "text": "Yes",
+                  "steps": [
+                    {
+                      "type": "condition",
+                      "text": "If the player does not have enough coins:",
+                      "steps": [
+                        {
+                          "npc": "You don't seem to have brought enough coins, please come back with [number] coins if you'd like to buy the jars."
+                        },
+                        {
+                          "type": "end"
+                        }
+                      ],
+                      "id": "HTtzLX"
+                    },
+                    {
+                      "type": "condition",
+                      "text": "If the player has enough coins:",
+                      "steps": [
+                        {
+                          "npc": "Here you go. You can come back if you need more and tomorrow I will have another 10 jars ready for purchase."
+                        },
+                        {
+                          "type": "end"
+                        }
+                      ],
+                      "id": "S43wnV"
+                    },
+                    {
+                      "type": "condition",
+                      "text": "If the input is the amount of jars available:",
+                      "steps": [
+                        {
+                          "npc": "Here you go. If you need some more I'll have 10 new jars ready for purchase tomorrow."
+                        },
+                        {
+                          "type": "end"
+                        }
+                      ],
+                      "id": "P-dOXi"
+                    }
+                  ]
+                },
+                {
+                  "text": "No",
+                  "steps": [
+                    {
+                      "npc": "My time is valuable, please give me a serious offer next time."
+                    },
+                    {
+                      "type": "end"
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "id": "RAupkr"
+        },
+        {
+          "type": "condition",
+          "text": "If the input is more than the amount of jars available:",
+          "steps": [
+            {
+              "npc": "That's too many, I can let you purchase a maximum of [number] jars for a total of [number] coins today."
+            },
+            {
+              "type": "action",
+              "text": "(Continues from input prompt above.)",
+              "id": "HFK9OP"
+            }
+          ],
+          "id": "gY5Fr3"
+        }
+      ],
+      "jump-8cde8726abc3899c": [
+        {
+          "npc": "The wheat here can be hard to push through and pushing through it can make you stronger. I found it easier to push through it for about half an hour just after coming through a temporary crop circle. I call it"
+        },
+        {
+          "npc": "the Farmer's Affinity."
+        },
+        {
+          "type": "condition",
+          "text": "If the player turned Strength XP on for pushing wheat:",
+          "steps": [
+            {
+              "player": "What if I didn't want to become stronger pushing through the wheat?"
+            },
+            {
+              "npc": "I could give you oil to rub on you to reduce friction. Still as hard to push but you don't get stronger."
+            },
+            {
+              "type": "choice",
+              "prompt": "Turn wheat Strength XP OFF?",
+              "options": [
+                {
+                  "text": "Yes",
+                  "steps": [
+                    {
+                      "type": "end"
+                    }
+                  ]
+                },
+                {
+                  "text": "No",
+                  "steps": [
+                    {
+                      "type": "end"
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "id": "RLcgCm"
+        },
+        {
+          "type": "condition",
+          "text": "If the player turned Strength XP off for pushing wheat:",
+          "steps": [
+            {
+              "player": "I want to become stronger pushing through the wheat."
+            },
+            {
+              "type": "choice",
+              "prompt": "Turn wheat Strengh XP ON?",
+              "options": [
+                {
+                  "text": "Yes",
+                  "steps": [
+                    {
+                      "type": "end"
+                    }
+                  ]
+                },
+                {
+                  "text": "No",
+                  "steps": [
+                    {
+                      "type": "end"
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "id": "i24PKa"
         }
       ]
     }

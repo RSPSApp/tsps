@@ -151,7 +151,7 @@ test('Garden solves tablets 3 and 4 in the captured 106172/105966 orders without
 });
 // rsprox 922418 and 922698 (rev 243, normal worlds): tablet 4 is read on the last of these orders, 922418 without Big or
 // Mind and 922698 without Mind, so neither Siua nor Yoka is required.
-test('Garden solves tablet 4 in the captured 922418/922698 orders without Big or Mind',()=>{
+test('Garden solves tablet 4 in the captured 922418 (no Big or Mind) and 922698 (no Mind) orders',()=>{
   for(const fourth of [['few','death','moon','home','life','air','sun','fire'],['home','death','air','few','big','fire','sun','life','moon']]){
     const h=harness('GardenOfDeath'),p=player();h.quest.setStage(p,48);p.items.set(I.WORD_TRANSLATIONS,1);
     p.attrs.set('garden-of-death:translations','island|water|time|vessel|north|west|poison|body|food|earth|make|yes|no|move|arrive|east|south');

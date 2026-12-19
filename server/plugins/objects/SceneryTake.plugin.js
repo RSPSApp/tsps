@@ -14,8 +14,9 @@
  * haven't got room to hold that." (tick 496), even with a spade carried. The empty loc came back 77
  * ticks after the take (tick 326), the one sample; the Wiki's "roughly 30 seconds" (50 ticks) is not
  * followed, since the recording is normal-world and the Wiki lists no later change. The Wiki (Spade
- * (scenery)) gives a spade only to a player without one in the inventory. Ours: "You already have a spade." for a player who has one, after the Wiki's "You already
- * have an axe." (Transcript:Logs (bronze axe)); no source has the spade's own line. The loc also
+ * (scenery)) gives a spade only to a player without one in the inventory. Ours: "You already have
+ * a spade." for a player who has one, after the Wiki's "You already have an axe." (Transcript:Logs
+ * (bronze axe)); no source has the spade's own line. The loc also
  * stands at Battlefront and in Civitas illa Fortis (the Wiki), and is handled the same there; rsprox
  * 237/01105 shows its empty version in Civitas.
  */

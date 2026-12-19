@@ -146,14 +146,26 @@ function shadowBurn(fight) {
 
 // ------------------------------------------------------------------ fire streaks
 
+/** A set's size from `fewest` to `most`, drawn by the weights seen live (a size with none is never drawn). */
+function setSize(fewest, most, weights) {
+  const sizes = [];
+  for (let size = fewest; size <= most; size++) sizes.push([size, weights?.[size] ?? 1]);
+  let roll = Math.random() * sizes.reduce((sum, [, weight]) => sum + weight, 0);
+  for (const [size, weight] of sizes) {
+    roll -= weight;
+    if (roll < 0) return size;
+  }
+  return most;
+}
+
 /**
  * One set of streaks: 5 to 10 on distinct rows, each from the west or east start tile its row has
  * (captured: the start is a tile outside the floor, lit for `warnTicks`).
  */
 function streaks(fight) {
-  const { warnTicks, count, lanes } = Common.data.hazards.streak;
+  const { warnTicks, count, countWeights, lanes } = Common.data.hazards.streak;
   const [fewest, most] = count;
-  const how = fewest + Math.floor(Math.random() * (most - fewest + 1));
+  const how = setSize(fewest, most, countWeights);
   for (const [y, west, east] of shuffled(lanes).slice(0, how)) {
     const fromWest = east == null || (west != null && Math.random() < 0.5);
     const start = fromWest ? west : east;

@@ -160,6 +160,22 @@ test("a set of fire streaks is 5 to 10 on distinct rows, each from an end its ro
   assert.deepEqual([...counts].sort((a, b) => a - b), [5, 6, 7, 8, 9, 10]);
 });
 
+// Live: 5 and 10 were 2 of 54 sets, 7 or 8 were 33 of 54; a uniform draw gave 5 and 10 a third of the time.
+test("a set's size is drawn by the live counts: 5 and 10 are rare, 7 and 8 common", () => {
+  const fight = fakeFight([0, 0]);
+  const seen = new Map();
+  const draws = 6000;
+  for (let i = 0; i < draws; i++) {
+    fight.streaks = [];
+    Hazards.streaks(fight);
+    seen.set(fight.streaks.length, (seen.get(fight.streaks.length) ?? 0) + 1);
+  }
+  const share = (...sizes) => sizes.reduce((sum, size) => sum + (seen.get(size) ?? 0), 0) / draws;
+  assert.ok(seen.get(5) > 0 && seen.get(10) > 0, "5 and 10 still occur");
+  assert.ok(share(5, 10) < 0.08, `5 or 10 ${share(5, 10)}`);
+  assert.ok(share(7, 8) > 0.5, `7 or 8 ${share(7, 8)}`);
+});
+
 test("a streak on a one-way lane (no far start) ends at the floor's edge instead of running on", () => {
   const fight = fakeFight([1503, 10078]);
   fight.lastTile = [1503, 10078];

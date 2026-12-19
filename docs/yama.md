@@ -54,7 +54,7 @@ The throne NPC (123) shows Yama (124: Talk-to, Challenge) while varbit `yama_thr
 | Signed, after a fight | After battle: victorious, defeated or escaped, once. |
 | Signed | "Welcome, [name]. Have you come to challenge me?" |
 
-The contract is offered once Yama says "Sign right here.", signed when he answers the second "Yes." ("Excellent... Challenge me when you are ready"). Challenge before signing plays the "right-click Challenge" variant. Challenge after a fight: now and then (4 of 6 captured clicks) the throne says a line of the Wiki's after-battle list for how it ended, as an overhead and a chat head with no continue button, and the fight starts the tick after (captured; the lists are the Wiki's, but a death draws from the escaped list, as live did after a death in a rev 243 recording and in a private sample: "Back for more? Well, you can always escape again I suppose."). "Do you keep any record of our fights?" ends without the hiscores interface (not in tsps).
+The contract is offered once Yama says "Sign right here.", signed when he answers the second "Yes." ("Excellent... Challenge me when you are ready"). Challenge before signing plays the "right-click Challenge" variant. Challenge after a fight: now and then (6 of 9 captured clicks) the throne says a line of the Wiki's after-battle list for how it ended, as an overhead and a chat head with no continue button, and the fight starts the tick after (captured; the lists are the Wiki's, but a death draws from the escaped list, as live did after a death in a rev 243 recording and in a private sample: "Back for more? Well, you can always escape again I suppose."). "Do you keep any record of our fights?" ends without the hiscores interface (not in tsps).
 
 ## The fight
 

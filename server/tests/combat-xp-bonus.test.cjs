@@ -335,3 +335,18 @@ test("the plugins' former hand-set values come from the data now, and Demonic Br
   assert.equal(multiplier(core.NpcIdentifiers.COUNT_DRAYNOR), 0.025);
   for (let id = 1861; id <= 1866; id++) assert.equal(multiplier(id), 0.025, `Enchanted Valley tree spirit ${id}`);
 });
+
+test("against a player the bonus is the Wiki's PvP one: 2.5% per 20 of their combat levels, at most 12.5%", t => {
+  const player = newPlayer(t);
+  const opponent = newPlayer(t);
+  const fight = (levels) => {
+    for (const skill of core.Skill.values()) opponent.getSkillManager().setMaxLevel(skill, skill === core.Skill.HITPOINTS ? Math.max(10, levels) : levels);
+    return gained(player, ['ATTACK', 'HITPOINTS'], () => land(player, opponent, 'melee', 10, ['ATTACK']));
+  };
+  assert.deepEqual(fight(1), { ATTACK: 40, HITPOINTS: 13.3 }, 'combat level 3: +0%');
+  assert.equal(opponent.getSkillManager().getCombatLevel(), 3);
+  assert.deepEqual(fight(40), { ATTACK: 42, HITPOINTS: 14 }, 'combat level 51: +5%');
+  assert.equal(opponent.getSkillManager().getCombatLevel(), 51);
+  assert.deepEqual(fight(99), { ATTACK: 45, HITPOINTS: 15 }, 'combat level 126: +12.5%, the cap');
+  assert.equal(opponent.getSkillManager().getCombatLevel(), 126);
+});

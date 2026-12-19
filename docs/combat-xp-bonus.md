@@ -178,6 +178,15 @@ with hitpoints (naming Zebak). The formula on the instance's own stats follows t
 - A plugin's own value (`NPC.setCombatXpMultiplier`) replaces the default for that NPC; it never
   multiplies it. A respawn starts from the default again.
 
+## Against players
+
+From the same Combat page ("PvP bonus experience", from Mod Ash on 30 August 2018: "in PvP it's based
+off 4.0 for a low-level opponent scaling up to 4.5 for a high-level one"): against a player the
+multiplier is `min(1 + floor(combatLevel / 20) / 40, 1.125)`, from the opponent's combat level, so +0%
+under level 20 and +12.5% from level 100. `CombatFactory.combatXpMultiplier` applies it wherever
+`rewardExp` pays XP for hitting a player; whether a mode pays combat XP for that at all (Ironman
+does not) is still decided elsewhere. No recording shows it.
+
 ## Not covered or not verified
 
 - XP that does not go through `rewardExp` keeps its own rate: the dwarf multicannon, the Saradomin

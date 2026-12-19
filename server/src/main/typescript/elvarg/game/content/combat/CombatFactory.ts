@@ -1386,9 +1386,9 @@ export class CombatFactory {
         // hitpoints 1.33 (4/3), defensive-autocast magic 1.33 (4/3) and
         // defensive-autocast defence 1 (4/4). addExperience keeps the tenths
         // (1 damage is 1.3 hitpoints XP), so nothing is floored here.
-        // An NPC's combat XP multiplier scales all of these (docs/combat-xp-bonus.md).
+        // The target's combat XP bonus scales all of these (docs/combat-xp-bonus.md).
         const target = hit.getTarget?.();
-        const OSRS_DAMAGE_XP = 4 * (target?.isNpc?.() ? target.getAsNpc().getCombatXpMultiplier?.(player) ?? 1 : 1);
+        const OSRS_DAMAGE_XP = 4 * CombatFactory.combatXpMultiplier(target, player);
         // A spell's base XP is paid once per cast by MagicCombatMethod.hits (a splash
         // gets only that), so each target's hit adds just its per-damage Magic XP.
         if (hit.getCombatType() === CombatType.MAGIC) {
@@ -1430,6 +1430,18 @@ export class CombatFactory {
             }
             CombatFactory.awardCombatExperience(player, target, skill, (hitDamage * OSRS_DAMAGE_XP) / exp.length);
         }
+    }
+
+    /**
+     * The bonus on the per-damage combat XP for hitting `target`: an NPC's own, or against a player
+     * the Wiki's PvP bonus (Combat, revision 15419318, "PvP bonus experience", from Mod Ash on
+     * 30 August 2018): min(1 + floor(their combat level / 20) / 40, 1.125).
+     */
+    private static combatXpMultiplier(target: Mobile | undefined, player: Player): number {
+        if (target?.isNpc?.()) return target.getAsNpc().getCombatXpMultiplier?.(player) ?? 1;
+        if (!target?.isPlayer?.()) return 1;
+        const level = target.getAsPlayer()?.getSkillManager?.()?.getCombatLevel?.();
+        return Number.isFinite(level) ? Math.min(1 + Math.floor(level / 20) / 40, 1.125) : 1;
     }
 
     public static awardCombatExperience(player: Player, target: Mobile, skill: Skill, experience: number): void {

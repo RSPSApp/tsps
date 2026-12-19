@@ -702,7 +702,7 @@ Every file in `plugins/player-sdk/` has one job. There is no "server" layer any 
 
 What a script is handed is a **view** of `sdk` (`scriptView`, `Script.PlayerSdk.js`): `sdk.player()`, `sdk.core`, `sdk.owner` and `sdk.queryEngine` throw, so the server's
 own player object is out of reach. Reads that were rebuilt from the mirror and the cache: `bestTool` (worn and carried items, skill levels, the tool tables,
-members items from the cache), `canTeleport` (busy, held in place, Wilderness level, teleblock; the destination's own rules answer when the player tries),
+members items from the cache; `{ among: ids }` answers for tools it could get, a shop's stock, held or not), `canTeleport` (busy, held in place, Wilderness level, teleblock; the destination's own rules answer when the player tries),
 `fishingOption` (the spot's cache definition), `inWilderness`, `questComplete`, the transport requirements (levels, items, variables, quests and the Karamja diary from the packets). `agilityLap` is gone (a script counts what it crossed itself).
 
 Shared script modules (the PvP engine) ask `server()` for the turn's reads: for a script that is its own `sdk` view, so only client reads,

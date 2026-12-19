@@ -445,8 +445,8 @@
     "section": "queries"
   },
   "queries_bestTool": {
-    "signature": "sdk.queries.bestTool(handle, kind)",
-    "description": "The best tool (\"axe\", \"pickaxe\") the bot can use at its level on this world, by item id, or null.",
+    "signature": "sdk.queries.bestTool(handle, kind, { among = null } = {})",
+    "description": "The best tool (\"axe\", \"pickaxe\") the bot can use at its level on this world, by item id, or null. Of the tools it holds (worn or carried); with `{ among: [itemIds] }`, of those instead, held or not: which of the tools it could get (a shop's stock) it could use, as a player reads the wiki's tool table before buying (a level-36 woodcutter buys an adamant axe, not a bronze one).",
     "section": "queries"
   },
   "queries_canAttack": {

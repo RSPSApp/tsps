@@ -78,6 +78,9 @@ blockage...", sets the busy varbit and plays the pickaxe's mining animation. Fou
 ticks later "...and successfully mine through it." follows, busy clears, the
 animation stops, the boulder goes and `mine_ore` (3600) plays. Push sends "You push
 the boulder out of the way." with `human_push` (810) and the boulder goes at once.
-The recordings also show the pushed boulder rolling south as an NPC and resting as
-a new loc; that roll is not shown here.
+The pushed boulder then rolls south (923028 ticks 2983-2991, 923982 from 10357,
+923341, 921179): NPC 8188 appears on its tile, steps one tile south each of the next 6
+ticks with `rumbling` (1678, range 6) at x+1 of the tile it leaves, and 2 ticks after
+the last step it is replaced by loc 32505 at (1200, 9953). Both actions face (x+1, y+1)
+of the boulder's origin.
 This is not a new full-quest playthrough or a claim of retail instance parity.

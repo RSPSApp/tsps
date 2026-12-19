@@ -873,6 +873,24 @@ test("Zahur does not clean a preset grimy herb into a plain one", () => {
   assert.equal(who.inv.count("coins"), 800, "and are not charged for");
 });
 
+test("Zahur does not make an unfinished potion from a preset herb or vial", () => {
+  world.diaries.add("desert:hard");
+  const who = player([["ranarr_weed"], ["ranarr_weed"], ["vial_water"], ["vial_water"], ["coins", 1000]], 1);
+  const items = who.inv.getItems();
+  items[0].setMetaValue(core.Item.PRESET_META, true);
+  items[3].setMetaValue(core.Item.PRESET_META, true);
+  Zahur._test.makeUnfinished({ player: who, npcId: 4753 });
+  assert.equal(who.inv.count("ranarrvial"), 1, "one plain herb with one plain vial makes one");
+  assert.equal(who.inv.count("ranarr_weed"), 1, "the preset herb is kept");
+  assert.equal(who.inv.count("vial_water"), 1, "the preset vial is kept");
+  assert.equal(who.inv.count("coins"), 800, "and is not charged for");
+  const onlyPreset = player([["ranarr_weed"], ["vial_water"], ["coins", 1000]], 1);
+  onlyPreset.inv.getItems().slice(0, 2).forEach((item) => item.setMetaValue(core.Item.PRESET_META, true));
+  Zahur._test.makeUnfinished({ player: onlyPreset, npcId: 4753 });
+  assert.equal(onlyPreset.inv.count("ranarrvial"), 0);
+  assert.equal(onlyPreset.inv.count("coins"), 1000);
+});
+
 test("Zahur's unfinished potions tell the league how many he made (Have Zahur make 1,000 Unfinished Potions)", () => {
   world.diaries.add("desert:hard");
   const made = [];

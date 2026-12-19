@@ -194,7 +194,15 @@ function requirementsOf(spec, where) {
     }
     // Each refusal goes to ObstacleRunner.sendMessage like levelMessage, so it is checked the same way:
     // a missing one would make unmet() return nothing and let the player through.
-    for (const quest of [].concat(alternative.quest ?? [])) levelMessageOf(quest?.message, where, "quest message");
+    for (const quest of [].concat(alternative.quest ?? [])) {
+      // unmet() asks "quest:is-started" for "started" and "quest:is-complete" for anything else, so a typo'd
+      // stage would silently become a completion check; a blank key would match no quest.
+      if (typeof quest?.key !== "string" || quest.key.length === 0) throw new Error(`agility-shortcuts.json: "${where}" quest key must be a non-empty string`);
+      if (quest.stage !== undefined && quest.stage !== "started" && quest.stage !== "complete") {
+        throw new Error(`agility-shortcuts.json: "${where}" quest stage must be "started" or "complete", not ${JSON.stringify(quest.stage)}`);
+      }
+      levelMessageOf(quest.message, where, "quest message");
+    }
     for (const item of [].concat(alternative.equipped ?? [])) levelMessageOf(item?.message, where, "equipped message");
     for (const item of [].concat(alternative.items ?? [])) levelMessageOf(item?.message, where, "items message");
     if (alternative.diary) levelMessageOf(alternative.diary.message, where, "diary message");

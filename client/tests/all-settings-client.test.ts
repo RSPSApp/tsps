@@ -9,7 +9,7 @@ import {
     viewDistanceTiles,
 } from "../game/settings/allSettingsClient";
 
-assert.equal(minimenuLongPressMs(0), 450, "an empty long-press stays at 450 ms");
+assert.equal(minimenuLongPressMs(0), 600, "an empty long-press stays at 600 ms");
 assert.equal(minimenuLongPressMs(200), 200, "a saved hold is used");
 assert.equal(minimenuLongPressMs(5000), 1023, "the hold stays inside the 10-bit setting");
 
@@ -37,7 +37,7 @@ assert.equal(afkLogoutMinutes(7), 5, "a value off the row stays at 5 minutes");
 {
     const input = new InputManager();
     input.setMinimenuLongPressMs(0);
-    assert.equal((input as any).touchAdapter.recognizer.getConfig().holdMs, 450);
+    assert.equal((input as any).touchAdapter.recognizer.getConfig().holdMs, 600);
     input.setMinimenuLongPressMs(320);
     assert.equal((input as any).touchAdapter.recognizer.getConfig().holdMs, 320);
 

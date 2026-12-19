@@ -56,6 +56,7 @@ function index() {
       linesByUsed: row.linesByUsed === undefined ? undefined
         : new Map(Object.entries(row.linesByUsed).map(([name, lines]) => [obj(name), lines])),
       tools: (row.tools ?? []).map(tool),
+      wornTools: (row.wornTools ?? []).map(obj),
       xp: row.xp ?? 0,
       timing: row.timing ?? [1, 2],
       // The loop a production relic batches ("skills:actions-per-cycle"): pies and pizzas are their own.
@@ -232,6 +233,10 @@ function run(player, step) {
     constructor() { super(1, player.getIndex(), false); }
     execute() {
       if (!player.isRegistered() || player.getHitpoints() <= 0 || step(++tick) === false) this.stop();
+    }
+    stop() {
+      super.stop();
+      api.emitCustomEvent("skills:production-ended", { player });
     }
   })());
 }

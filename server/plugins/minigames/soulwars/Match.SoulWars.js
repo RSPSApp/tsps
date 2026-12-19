@@ -379,7 +379,7 @@ class Game {
 function clearGameItems(player) {
   player.setAttribute(IN_GAME_ATTRIBUTE, false);
   const { items, barricades } = Common.data;
-  const ids = [items.fragment, items.bones, items.bandages, ...items.potions, items.capes.blue, items.capes.red,
+  const ids = [items.fragment, items.bones, items.bandages, items.explosive, ...items.potions, items.capes.blue, items.capes.red,
     barricades.items.blue, barricades.items.red];
   const inventory = player.getInventory();
   for (const id of ids) {

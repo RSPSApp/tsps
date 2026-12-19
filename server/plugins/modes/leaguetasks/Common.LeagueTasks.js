@@ -22,7 +22,7 @@ let api = null;
 let core = null;
 let data = null;
 let leagues = null;
-/** League type -> { key, fromCache, tasks, slots (list positions), byId }. */
+/** League type -> { key, fromCache, hiddenRows (the cache rows a `fromCache` league never had), tasks, slots (list positions), byId }. */
 const catalogs = new Map();
 /** The named places triggers give (a guild, a dungeon, an island): key -> { name, rects: [minX, minY, maxX, maxY] }. */
 let places = {};
@@ -46,7 +46,7 @@ function init(pluginApi) {
       return { ...task, index: Number.isInteger(task.position) ? task.position : index, trigger };
     });
     const slots = tasks.reduce((most, task) => Math.max(most, task.index + 1), 0);
-    catalogs.set(Number(type), { key: league.key, fromCache: league.fromCache === true, tasks, slots, byId: new Map(tasks.map((task) => [task.id, task])) });
+    catalogs.set(Number(type), { key: league.key, fromCache: league.fromCache === true, hiddenRows: league.hiddenRows ?? [], tasks, slots, byId: new Map(tasks.map((task) => [task.id, task])) });
   }
   addGridCatalog(JSON.parse(fs.readFileSync(path.join(dir, "..", "gridmaster", "data", "tile-triggers.json"), "utf8")));
 }
@@ -121,6 +121,28 @@ function inPlace(key, x, y) {
   return (places[key]?.rects ?? []).some(([minX, minY, maxX, maxY]) => x >= minX && x <= maxX && y >= minY && y <= maxY);
 }
 
+/**
+ * The map tile a tile stands for: a tile inside the entity's templated instance (a private boss
+ * fight, x >= 8192) is the tile of the chunk it copies, so the areas and places a task names (the
+ * source map's) apply there too - but only in an instance that opts in with `countsAsSourceMap()`
+ * returning true (a private copy of the very place the tasks name, such as the Hueycoatl's arena or
+ * Amoxliatl's chamber). Other templates borrow a map square that is not where they are (the
+ * Nightmare Zone dream copies the King Black Dragon's lair, in the Wilderness), so their tiles, like
+ * any other, are returned as they are.
+ */
+function sourceTile(entity, x, y, z = 0) {
+  const area = entity?.getPrivateArea?.();
+  if (typeof area?.getChunk !== "function" || area.countsAsSourceMap?.() !== true) return { x, y };
+  const at = new core.Location(x, y, z);
+  if (!area.contains?.(at)) return { x, y };
+  const localX = x - area.getBaseX();
+  const localY = y - area.getBaseY();
+  const chunk = area.getChunk(z, localX >> 3, localY >> 3);
+  if (!chunk) return { x, y };
+  const [fromX, fromY] = core.rotateChunkTile(localX & 7, localY & 7, (4 - chunk.rotation) & 3);
+  return { x: chunk.sourceChunkX * 8 + fromX, y: chunk.sourceChunkY * 8 + fromY };
+}
+
 /** The DB row id the client reads a task from. */
 function rowId(type, index) {
   return data.virtualRowBase + Number(type) * 10000 + index;
@@ -140,7 +162,7 @@ function message(key, values = {}) {
 }
 
 module.exports = {
-  init, leagueOf, types, catalog, task, league, completedIds, rowId, tierName, colourOf, message, inPlace,
+  init, leagueOf, types, catalog, task, league, completedIds, rowId, tierName, colourOf, message, inPlace, sourceTile,
   FILTERS_ATTRIBUTE, KILLS_ATTRIBUTE, GRID_TYPE,
   get data() { return data; },
   get api() { return api; },

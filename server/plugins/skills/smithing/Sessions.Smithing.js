@@ -55,6 +55,7 @@ function stop(player, resetAnimation = true) {
   const session = SESSIONS.get(player);
   if (!session) return;
   SESSIONS.delete(player);
+  Core.api.emitCustomEvent("skills:production-ended", { player });
   session.onStop?.(player);
   if (resetAnimation) player.performAnimation(Core.Animation.DEFAULT_RESET_ANIMATION);
 }

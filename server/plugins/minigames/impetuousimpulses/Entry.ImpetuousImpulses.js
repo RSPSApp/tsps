@@ -1,8 +1,8 @@
 "use strict";
 
 /**
- * Puro-Puro's way in and out. The Zanaris crop circle (object 24991 at 2427,4446) needs
- * Hunter 17, non-boostable. It remembers the field the player entered from, which the exit
+ * Puro-Puro's way in and out. The Zanaris crop circle (object 24991 at 2427,4446), or the roaming
+ * one's centre (24988, Gate), needs Hunter 17, non-boostable. It remembers the field the player entered from, which the exit
  * portal (object 25014) and a logout inside Puro-Puro return them to.
  *
  * Entering plays as rsprox database 92, 95, 163, 543, 1104, 1749, 1850 and 1858 all do: the
@@ -124,7 +124,7 @@ function registerEntry(api) {
   init(api);
   // By id: other crop circles share the name, and "Portal" is everywhere.
   const O = core.ObjectIdentifiers;
-  api.onObjectClick([O.CENTRE_OF_CROP_CIRCLE_2], 1, enterCropCircle);
+  api.onObjectClick([O.CENTRE_OF_CROP_CIRCLE_2, O.CENTRE_OF_CROP_CIRCLE], 1, enterCropCircle);
   api.onObjectClick([O.PORTAL_64], 1, portalOption);
   api.onObjectClick([O.PORTAL_64], 2, portalOption);
 }

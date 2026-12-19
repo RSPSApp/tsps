@@ -79,6 +79,7 @@ function welcomeHarness({ mobile = false, wilderness = false, bot = false, newAc
     sendMessage: text => { if (!bot) messages.push(text); },
     getAttribute: key => key === MOBILE_CLIENT_ATTRIBUTE ? mobile : key === 'client-layout-root' ? root : false,
     getSession: () => ({ sendClientPacket: packet => packets.push(['frame', packet]) }),
+    getDialogueManager: () => ({ refreshCurrent() {} }),
     getPacketSender: () => ({
       sendTypedMessage: (type, text) => { if (!bot) messages.push(text); messageTypes.push(type); },
       sendRootInterface: id => packets.push(['root', id]),
@@ -128,12 +129,12 @@ test('welcome screen waits for synchronous login initialization and restores the
       // The banner (7c430c3a6): its click flags, then its fallback script.
       h.packets[3], h.packets[4]]);
     assert.deepEqual(h.packets.slice(3).map(row => row[0]), ['flags', 'script']);
-    // `welcome-screen:skip` asks whether a plugin answers this login without the screen; nothing does here.
-    assert.deepEqual(h.events, ['welcome-screen:greeting', 'welcome-screen:greeted', 'welcome-screen:skip', 'welcome-screen:shown']);
+    // `welcome-screen:skip` asks whether a plugin answers this login without the screen, and `account:creation-pending` whether account setup still holds it; nothing does either here.
+    assert.deepEqual(h.events, ['welcome-screen:greeting', 'welcome-screen:greeted', 'welcome-screen:skip', 'account:creation-pending', 'welcome-screen:shown']);
     h.hooks.play({ player: h.player });
     h.hooks.play({ player: h.player });
     assert.deepEqual(h.packets.slice(5).map(row => row[1]), encodeGameframeBootstrap('WelcomeTester', root, false, 'REGULAR', true, 4321));
-    assert.deepEqual(h.events, ['welcome-screen:greeting', 'welcome-screen:greeted', 'welcome-screen:skip', 'welcome-screen:shown', 'gameframe:ready']);
+    assert.deepEqual(h.events, ['welcome-screen:greeting', 'welcome-screen:greeted', 'welcome-screen:skip', 'account:creation-pending', 'welcome-screen:shown', 'gameframe:ready']);
     assert.deepEqual(h.messages, ['Welcome to Old School RuneScape.'], 'Play does not send it again');
   }
 });
@@ -144,12 +145,12 @@ test('the message of the week scroll takes the world config text', async () => {
   assert.deepEqual(h.packets.find(row => row[0] === 'text'), ['text', (378 << 16) | 6, 'Double XP this weekend!']);
 });
 
-test('new, mobile, bot and Wilderness logins keep the immediate gameframe, and players get the login line', async () => {
-  for (const options of [{ newAccount:true }, { mobile:true }, { bot:true }, { wilderness:true }]) {
+test('new, mobile and Wilderness logins keep the immediate gameframe, and players get the login line', async () => {
+  for (const options of [{ newAccount:true }, { mobile:true }, { wilderness:true }]) {
     const h = welcomeHarness(options);
     await Promise.resolve();
     assert.deepEqual(h.packets, []);
-    assert.deepEqual(h.messages, options.bot ? [] : ['Welcome to Old School RuneScape.'], JSON.stringify(options));
+    assert.deepEqual(h.messages, ['Welcome to Old School RuneScape.'], JSON.stringify(options));
   }
 });
 

@@ -108,7 +108,8 @@ function lastJadDown(player, challenge) {
   let unlocked = false;
   if (count === 1 && number < Common.SIX) {
     const next = data.ordinals[number];
-    unlocked = number + 1 < data.infernoChallenge || Common.defeatedZuk(player);
+    // In a league the third and up need no Inferno (Challenge.refusal).
+    unlocked = number + 1 < data.infernoChallenge || Common.defeatedZuk(player) || Common.inLeague(player);
     player.sendMessage(Common.message(unlocked ? "unlocked" : "needInferno", { next }));
   }
   const variant = number !== Common.SIX ? Dialogue.VARIANT.completed

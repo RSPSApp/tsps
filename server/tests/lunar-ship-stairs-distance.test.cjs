@@ -207,7 +207,7 @@ test("CONTROL (base, green expected): an adjacent click on STAIRS_62 climbs; the
   const branch = p.getPrivateArea() ? "private area" : "main map (no private area)";
   const start = entryOf(p, 0, stairs.bottom);
   new ObjectActionPacketListener().executeAction(p, STAIRS_BOTTOM, s.getX(), s.getY(), 0, names.bottom);
-  const r = run(p, stairs.bottom, 3, start);
+  const r = run(p, stairs.bottom, 8, start);
   report.push(`# C1 adjacent at=${adj.getX()},${adj.getY()} option=${names.bottom} branch=${branch} start=${JSON.stringify(start)} zAfterClick=${r.zAfterClick} promptPending=${promptPending(p)} climbFrom=${JSON.stringify(r.climbFrom)} final=${JSON.stringify(r.final)}`);
   assert.ok(r.climbFrom, "the adjacent click climbs");
   assert.ok(r.climbFrom.d <= 1, `the adjacent climb starts from distance <= 1 (got ${r.climbFrom.d})`);
@@ -240,9 +240,44 @@ test("Z3 CONTROL (base, green expected): an adjacent STAIRS_64 click descends to
   const p = actor({ x: adj.getX(), y: adj.getY(), z: 3 });
   const start = entryOf(p, 0, stairs.top);
   new ObjectActionPacketListener().executeAction(p, STAIRS_TOP, s.getX(), s.getY(), 0, names.top);
-  const r = run(p, stairs.top, 3, start);
+  const r = run(p, stairs.top, 8, start);
   report.push(`# Z3 adjacent at=${adj.getX()},${adj.getY()} option=${names.top} start=${JSON.stringify(start)} zAfterClick=${r.zAfterClick} promptPending=${promptPending(p)} climbFrom=${JSON.stringify(r.climbFrom)} final=${JSON.stringify(r.final)}`);
   assert.ok(r.climbFrom, "the adjacent click descends");
   assert.ok(r.climbFrom.d <= 1, `the descent starts from distance <= 1 (got ${r.climbFrom.d})`);
   assert.equal(r.final.z, 2, "the z3 top stair descends to z2");
+});
+
+test("Z3 FAR CLICK (tsps#7786 item 3): the forecastle's stair is walked to before it is climbed down", () => {
+  const s = stairs.top.getLocation();
+  const far = new Location(s.getX() + 5, s.getY() - 1, 3);
+  assert.equal(RegionManager.blocked(far, null), false, "precondition (setup): the far forecastle tile is walkable");
+  const p = actor({ x: far.getX(), y: far.getY(), z: 3 });
+  const start = entryOf(p, 0, stairs.top);
+  new ObjectActionPacketListener().executeAction(p, STAIRS_TOP, s.getX(), s.getY(), 0, names.top);
+  const r = run(p, stairs.top, 20, start);
+  assert.ok(r.climbFrom, "the far click descends");
+  assert.ok(r.climbFrom.d <= 1, `the descent starts from distance <= 1 (got ${r.climbFrom.d})`);
+  assert.deepEqual([r.final.z, r.final.at], [2, `${s.getX()},${s.getY() + 2}`]);
+});
+
+test("every ship and dock stair at Pirates' Cove and Lunar Isle has its landing, so none prompts (tsps#7786 items 2 and 7)", () => {
+  const rows = new Map(require("../plugins/world/data/loc-teleports.json").locs.map((row) => [`${row.id}:${row.x},${row.y},${row.z}`, row]));
+  const ids = [16945, 16946, 16947, 16948, 16959, 16960, 16961, 16962];
+  const missing = [];
+  let seen = 0;
+  for (const [x0, y0, x1, y1] of [[2205, 3780, 2235, 3820], [2110, 3884, 2150, 3920]]) {
+    RegionManager.loadMapFiles(x0, y0); RegionManager.loadMapFiles(x1, y1); RegionManager.loadMapFiles(x0, y1); RegionManager.loadMapFiles(x1, y0);
+    for (let z = 0; z <= 3; z++) for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) {
+      for (const object of MapObjects.getObjectsAt(new Location(x, y, z), null)) {
+        if (!ids.includes(object.getId())) continue;
+        seen++;
+        const key = `${object.getId()}:${x},${y},${z}`;
+        const row = rows.get(key);
+        if (!row) { missing.push(key); continue; }
+        if (RegionManager.blocked(new Location(...row.to), null)) missing.push(`${key} lands on a blocked tile`);
+      }
+    }
+  }
+  assert.ok(seen > 30, `the map has its stairs (${seen})`);
+  assert.deepEqual(missing, []);
 });

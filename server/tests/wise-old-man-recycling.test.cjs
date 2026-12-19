@@ -37,6 +37,9 @@ const api = {
   onNpcDialogueCondition() {},
   onInterfaceActionButton() {},
   onInterfaceActionClick() {},
+  // The item tasks (wiseoldman/Tasks.WiseOldMan.js), covered by wise-old-man.test.cjs.
+  persistAttribute() {},
+  onBeforeNpcInteraction() {},
 };
 WiseOldMan.register(api);
 const {

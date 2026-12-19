@@ -84,6 +84,13 @@ function firstBook({ player, itemId }) {
   if (index < 0) return;
   player.setAttribute(UNLOCKED_ATTRIBUTE, (Number(player.getAttribute(UNLOCKED_ATTRIBUTE) ?? 0) & 63) | (1 << index));
 }
+function bookCompleted({ player, itemId }) {
+  const index = BOOKS.findIndex(([, full]) => full === itemId);
+  if (index < 0) return;
+  const bit = 1 << index;
+  player.setAttribute(UNLOCKED_ATTRIBUTE, (Number(player.getAttribute(UNLOCKED_ATTRIBUTE) ?? 0) & 63) | bit);
+  player.setAttribute(COMPLETED_ATTRIBUTE, (Number(player.getAttribute(COMPLETED_ATTRIBUTE) ?? 0) & 63) | bit);
+}
 function chooseBook(event) {
   const { player, buttonId } = event;
   const index = (buttonId & 65535) - 3;
@@ -94,10 +101,16 @@ function chooseBook(event) {
   const bit = 1 << index;
   const [damaged, full] = BOOKS[index];
   const inventory = player.getInventory();
-  if (!(completed & bit) && owns(player, damaged)) { refresh(player); return true; }
+  if (!(completed & bit) && owns(player, damaged)) {
+    // rsprox 930073 ticks 2561 and 2728 (rev 243).
+    player.sendMessage("You already have an incomplete copy of that book.");
+    refresh(player);
+    return true;
+  }
   const fee = unlocked & bit ? 0 : PRICE;
   if (inventory.getAmount(api.core.ItemIdentifiers.COINS) < fee) {
-    player.sendMessage("You need 5,000 coins to unlock this book.");
+    // rsprox 930073 ticks 2555-2560 (rev 243).
+    player.sendMessage("Jossik charges 5,000 coins for the books that he salvages.");
     refresh(player);
     return true;
   }
@@ -124,6 +137,7 @@ module.exports = {
     pluginApi.onNpcInteraction("Jossik", { Rewards: rewards });
     pluginApi.onCustomEvent("npc-dialogue:action", dialogueAction);
     pluginApi.onCustomEvent("jossik:book-claimed", firstBook);
+    pluginApi.onCustomEvent("jossik:book-completed", bookCompleted);
     pluginApi.onCustomEvent("player:interaction-cleared", interrupted);
     pluginApi.onCustomEvent("player:world-input", interrupted);
     pluginApi.onPlayerLogout(interrupted);

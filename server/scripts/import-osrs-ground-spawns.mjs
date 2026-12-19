@@ -53,9 +53,6 @@ const OWNED_EXACT = new Map([
   ["2349:1466:9573:0", "TheFinalDawn.Quest.js Teumo's basement barrels"],
   ["946:1646:3095:0", "TheFinalDawn.Quest.js safehouse loot"],
   ["307:1331:3330:0", "ShadowsOfCustodia.Quest.js definition provider"],
-  ["2347:1207:3108:0", "Scrambled.Quest.js per-player hammer"],
-  ["8794:1212:3093:0", "Scrambled.Quest.js per-player saw"],
-  ["960:1238:3076:0", "Scrambled.Quest.js per-player planks"],
   ["245:3018:10353:0", "WineOfZamorak.plugin.js Deep Wilderness Dungeon wine"],
   // Its 7-tick respawn is taken from the Deep Wilderness Dungeon page and captures (4abb2bfb7).
   ["23489:3018:10353:0", "WineOfZamorak.plugin.js Deep Wilderness Dungeon wine"],
@@ -95,6 +92,13 @@ const CAPTURE_CONFIRMED_REPLACEMENTS = new Map([
   ["1895:2691:3218:0", 1891],
   // Half a redberry pie, listed as the whole pie
   ["2333:3042:3952:0", 2325],
+]);
+// Wiki tiles that live recordings place one tile away (a normal-world recording beats the Wiki,
+// docs/quests/clock-tower/README.md): the white cog is added on 2577,9655 in rsprox 242/912009 (tick 10872, five
+// more adds and the pickup at 11471), 242/912116 and 242/912233, the Wiki lists it on 2578,9655.
+// Keyed by the source row, valued by the tile the spawn takes; the legacy definition moves with it.
+const CAPTURE_CONFIRMED_TILES = new Map([
+  ["20:2578:9655:0", { x:2577, y:9655 }],
 ]);
 // Rows inside instanced areas whose plugins build the floor per player or party.
 const OWNED_LOCATIONS = [
@@ -182,6 +186,11 @@ function conflictingCaseAliases(rows) {
 // mapID in row_parameters; its x/y are the Wiki display positions. Map 42's cache
 // sections provide the actual Hive planes/tiles. Other maps await their own audit.
 const PROJECTED_MAP_IDS = new Set([42]);
+// Live recording 224/01511 (world 448) places this cactus 2 tiles north of the cache projection
+// (obj_add at 3470,9502). Keyed by the projected tile; applied after the cache projection.
+const PROJECTED_TILE_CORRECTIONS = new Map([
+  ["3138:3470:9500:0", { x:3470, y:9502, plane:0 }],
+]);
 
 export function projectMapSpawns(source, existing, areas) {
   const moves = new Map();
@@ -192,10 +201,13 @@ export function projectMapSpawns(source, existing, areas) {
     if (!area) throw new Error("Missing audited map area " + parameters[0].value);
     const tile = area.coord(row.x, row.y);
     if (!tile) throw new Error("Unmapped display coordinate: " + rowKey(row));
-    const projected = { ...row, x: tile.x, y: tile.y, plane: tile.plane };
+    const fix = PROJECTED_TILE_CORRECTIONS.get([row.id,tile.x,tile.y,tile.plane].join(":"));
+    const projected = { ...row, x: fix?.x ?? tile.x, y: fix?.y ?? tile.y, plane: fix?.plane ?? tile.plane };
     const key = rowKey(row);
     if (moves.has(key) && rowKey(moves.get(key)) !== rowKey(projected)) throw new Error("Ambiguous map projection: " + key);
     moves.set(key, projected);
+    // A definition already sitting on the uncorrected projected tile moves with the correction.
+    if (fix) moves.set(keyOf(row.id, tile.x, tile.y, tile.plane), projected);
     return projected;
   });
   // Move only exact rows imported from these source positions. Their unrelated
@@ -238,6 +250,14 @@ export function importSpawns(source, existing) {
   if (source.schema !== 1 || !Array.isArray(source.rows) || !Array.isArray(existing)) {
     throw new Error("Expected source schema1 and an array of existing definitions");
   }
+  source = { ...source, rows: source.rows.map(row => {
+    const tile = CAPTURE_CONFIRMED_TILES.get(rowKey(row));
+    return tile ? { ...row, ...tile, wikiTile:{ x:row.x, y:row.y } } : row;
+  }) };
+  existing = existing.map(d => {
+    const tile = CAPTURE_CONFIRMED_TILES.get(definitionKey(d));
+    return tile ? { ...d, location:{ ...d.location, ...tile } } : d;
+  });
   const aliasConflicts = conflictingCaseAliases(source.rows);
   const reconciled = reconcilePickupReplacements(source.rows.filter(row => !aliasConflicts.has(row)), existing);
   existing = reconciled.definitions;

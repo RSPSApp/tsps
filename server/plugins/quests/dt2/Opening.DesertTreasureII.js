@@ -18,6 +18,7 @@
  *
  * Not played: the vault's walk-in camera beyond its first shot.
  */
+const CameraShake = require("../../interface/CameraShake.plugin");
 const { setCutsceneInterface } = require("../QuestScenes");
 
 const OPENING_STEP = "desert-treasure-ii:opening-step";
@@ -376,7 +377,7 @@ module.exports = function createOpening(api, ctx) {
           }
         }
         sender.sendAreaSound?.(GUARDIAN.rockSound, centre.x, centre.y, centre.z, 1, GUARDIAN.rockSoundDelay, 3);
-        for (const slot of [0, 1, 2]) sender.sendCameraShake?.(slot, 5, 0, 0);
+        for (const slot of [0, 1, 2]) CameraShake.send(sender, "combat", slot, 5, 0, 0);
         sender.sendSoundEffect(GUARDIAN.rockShake, 5, 0, 255);
       });
     } else {

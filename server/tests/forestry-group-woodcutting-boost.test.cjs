@@ -68,6 +68,15 @@ test('players chopping the same willow each get +1 per player at it; a lone play
   assert.equal(bonus(b, session(b)), 2);
 });
 
+test('players on two willows of the same id do not count each other', (t) => {
+  const a = chopper(t, 0, 0), b = chopper(t, 12, 0);
+  const first = tree(t, core.ObjectIdentifiers.WILLOW_TREE_11, AT[0]);
+  const second = tree(t, core.ObjectIdentifiers.WILLOW_TREE_11, AT[0] + 12);
+  chop(a, first); chop(b, second);
+  assert.equal(bonus(a, session(a)), 1, 'different trees share the id but not the tile');
+  assert.equal(bonus(b, session(b)), 1);
+});
+
 test('a normal tree gives no group bonus', (t) => {
   const normal = tree(t, core.ObjectIdentifiers.TREE, AT[0] + 3);
   const a = chopper(t, 3, 0);

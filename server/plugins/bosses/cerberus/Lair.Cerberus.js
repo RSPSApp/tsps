@@ -15,6 +15,8 @@ const Common = require("./Common.Cerberus");
 const Fight = require("./Fight.Cerberus");
 const FireWall = require("./FireWall.Cerberus");
 
+/** Hitpoint and stat regen interval, measured (Wiki, User:Orion/Regen: Cerberus 20/20). */
+const STAT_RESTORE_TICKS = 20;
 /** Every arena, in the data's order. */
 const arenas = [];
 
@@ -94,7 +96,7 @@ function createArea(arena) {
     postEnter(mobile) {
       if (mobile.isNpc?.() && Common.isCerberus(mobile)) {
         arena.cerberus = mobile;
-        mobile.setFlag?.("combat:no-regen");
+        mobile.setStatRestoreTicks?.(STAT_RESTORE_TICKS);
       }
     }
 

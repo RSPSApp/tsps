@@ -117,11 +117,26 @@ function blockBorderObject(event) {
   event.handled = true;
 }
 
+/**
+ * The map tile a player stands on: inside a templated instance (a quest's scene, a boss room), the
+ * tile its chunk copies, so a copy of free land is free land. The chunk's turn is left out: it moves
+ * the tile only within its own 8x8 chunk.
+ */
+function mapTile(player, location) {
+  const area = player.getPrivateArea?.();
+  if (!(area instanceof core.TemplatedInstanceArea) || !area.contains(location)) return [location.getX(), location.getY()];
+  const localX = location.getX() - area.getBaseX();
+  const localY = location.getY() - area.getBaseY();
+  const chunk = area.getChunk(location.getZ(), localX >> 3, localY >> 3);
+  if (!chunk) return [location.getX(), location.getY()];
+  return [chunk.sourceChunkX * 8 + (localX & 7), chunk.sourceChunkY * 8 + (localY & 7)];
+}
+
 // Catch-all for any route the border objects miss (ladders, boats, npc dialogue).
 // isMembersArea is one map-square lookup, so running it per player per tick is cheap.
 function evictFromMembersArea({ player }) {
   const location = player.getLocation();
-  if (inF2pLand(location.getX(), location.getY())) return;
+  if (inF2pLand(...mapTile(player, location))) return;
   // world.json spawn; startup validation guarantees it is free land.
   const spawn = core.WorldDefinition.WORLD_SPAWN;
   player.moveTo(new core.Location(spawn.getX(), spawn.getY(), spawn.getZ()));
@@ -134,6 +149,7 @@ module.exports = {
   description: "Switches this world to free-to-play. The spawn must be inside a free-to-play area.",
   ITEM_MESSAGE,
   refuseItem,
+  _test: { evictFromMembersArea },
   register(api) {
     // Members worlds need none of these hooks.
     if (api.core.WorldDefinition.isMembersWorld()) return;

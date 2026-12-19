@@ -5,9 +5,25 @@ const Patches = require("./Patches.Farming");
 const Tools = require("./Tools.Farming");
 const Gardeners = require("./Gardeners.Farming");
 
-// Every gardener stands within 7 tiles of its patch; Ceto (drift nets, 20 tiles from the
+// Nearly every gardener stands within 7 tiles of its patch; Ceto (drift nets, 20 tiles from the
 // underwater seaweed) and Cap'n Izzy No-Beard (agility arena, 12) also advertise Pay.
 const GARDENER_RANGE = 10;
+/**
+ * Gardeners whose patches lie beyond GARDENER_RANGE, by cache name: a wider reach bound to the patch types they look
+ * after. Alan (Farming Guild) "can be paid to look after crops planted in the allotment, cactus and bush patches"
+ * (Wiki: Alan (Farming Guild)); from his spawn (1265, 3734), wandering 2, the cactus (1264, 3747) is up to 15 tiles
+ * away and the southern allotment (1267, 3723) up to 13. His "which patch" question and its four options, in order,
+ * are Transcript:Alan (Farming Guild)'s; `labels` are patch corners.
+ */
+const GARDENER_REACH = {
+    Alan: {
+        range: 15, types: ["ALLOTMENT", "CACTUS", "BUSH"], which: "I might - which patch were you thinking of?",
+        labels: [[1264, 3747, "The Cactus Patch"], [1267, 3732, "The Northern Allotment Patch"],
+            [1267, 3723, "The Southern Allotment Patch"], [1260, 3733, "The Bush Patch"]],
+    },
+};
+const reachOf = (npc, definition) => GARDENER_REACH[(definition ?? npc.getDefinition?.())?.getName?.()] ?? null;
+const rangeOf = (npc, definition) => reachOf(npc, definition)?.range ?? GARDENER_RANGE;
 // Cache OC_ITEM_OP1; equipment op1 removes, op2 starts the item's worn options.
 const WORN_OPTION_PARAM = 451;
 /** All Settings > Gameplay: "Automatically smash empty plant pots", the same switch Otto toggles. */
@@ -743,7 +759,8 @@ function farmingNpc(event) {
     }
     if (!isGardenerPayment(action) && action !== "pay-fare" && action !== "talk-to") return;
     const pos = npc.getLocation();
-    const patches = Data.CACHE.patches.filter(p => p.z === pos.getZ() && Math.abs(p.x - pos.getX()) <= GARDENER_RANGE && Math.abs(p.y - pos.getY()) <= GARDENER_RANGE);
+    const range = rangeOf(npc, definition);
+    const patches = Data.CACHE.patches.filter(p => p.z === pos.getZ() && Math.abs(p.x - pos.getX()) <= range && Math.abs(p.y - pos.getY()) <= range);
     // A "Pay" option alone does not make an NPC a gardener: Bonzo (contest fee), Saniboch
     // (Brimhaven entrance) and the Blast Furnace foreman all advertise Pay. A gardener only
     // exists where a patch does, so never claim an NPC with no patch nearby.
@@ -791,15 +808,17 @@ const PAY_PATCH_TYPES = { "tree patch": "TREE", "fruit tree": "FRUIT_TREE", "red
 const actionsOf = (npc, definition) => (definition ?? npc.getDefinition?.())?.getActions?.() ?? [];
 function namedPatchTypes(npc, definition) {
     return actionsOf(npc, definition)
-        .map(action => PAY_PATCH_TYPES[/^pay \((.+)\)$/i.exec(action ?? "")?.[1]?.toLowerCase()]).filter(Boolean);
+        .map(action => PAY_PATCH_TYPES[/^pay \((.+)\)$/i.exec(action ?? "")?.[1]?.toLowerCase()]).filter(Boolean)
+        .concat(reachOf(npc, definition)?.types ?? []);
 }
-const withinRange = (npc, p) => {
+const withinRange = (npc, p, definition) => {
     const pos = npc.getLocation();
-    return p.z === pos.getZ() && Math.abs(p.x - pos.getX()) <= GARDENER_RANGE && Math.abs(p.y - pos.getY()) <= GARDENER_RANGE;
+    const range = rangeOf(npc, definition);
+    return p.z === pos.getZ() && Math.abs(p.x - pos.getX()) <= range && Math.abs(p.y - pos.getY()) <= range;
 };
 /** Could `npc` look after `p`: a gardener (a Pay option) near it, whose named patch types (if any) include it. */
 function couldGarden(npc, p, definition) {
-    if (!actionsOf(npc, definition).some(isGardenerPayment) || !withinRange(npc, p)) return false;
+    if (!actionsOf(npc, definition).some(isGardenerPayment) || !withinRange(npc, p, definition)) return false;
     const named = namedPatchTypes(npc, definition);
     return !named.length || named.includes(p.type);
 }
@@ -830,6 +849,9 @@ const COMPASS = { north: "northern", south: "southern", east: "eastern", west: "
  * one. Ours: a patch other than an allotment is "the <type> patch", and one with no Pay direction is named by type.
  */
 function patchLabels(npc, patches, definition) {
+    const labelled = reachOf(npc, definition)?.labels
+        ?.map(([x, y, text]) => [text, patches.find(p => p.x === x && p.y === y)]).filter(([, p]) => p);
+    if (labelled?.length === patches.length) return labelled;
     const directions = actionsOf(npc, definition)
         .map(action => /^pay \((.+)\)$/i.exec(action ?? "")?.[1]?.toLowerCase()).filter(Boolean);
     const noun = p => p.type === "ALLOTMENT" ? "allotment" : `${p.type.toLowerCase().replace(/_/g, " ")} patch`;
@@ -916,7 +938,7 @@ function gardenerTalkAction(event) {
     const ask = mine.filter(p => !grownTree(player, p) || mine.length === 1);
     if (!ask.length) return;
     if (ask.length === 1) { Gardeners.play(player, npc, event.definition, lookAfterSteps(player, npc, ask[0])); return; }
-    Gardeners.play(player, npc, event.definition, [{ npc: "I might - which one were you thinking of?" }, { type: "choice",
+    Gardeners.play(player, npc, event.definition, [{ npc: reachOf(npc, event.definition)?.which ?? "I might - which one were you thinking of?" }, { type: "choice",
         options: patchLabels(npc, ask, event.definition).map(([text, p]) => ({ text, steps: [{ type: "action", action: LOOK_AFTER_ACTION, target: Data.patchKey(p) }] })) }]);
 }
 function gardenerProtection(event) {
@@ -1011,7 +1033,6 @@ function settingClicked(request) {
  * protection confirmation setting once.
  */
 function settingsLogin({ player }) {
-    if (player.isPlayerBot?.() === true) return;
     const farm = Patches.farmFor(player);
     if (farm.barbarian?.autoSmash) player.getPacketSender().sendVarbit(AUTO_SMASH_POTS_VARBIT, 1);
     if (farm.gardenerNoAsk !== undefined) {

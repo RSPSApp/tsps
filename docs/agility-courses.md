@@ -54,6 +54,34 @@ tick 1985, rec 3248 tick 728). Talk-to's "Can I see how many laps I've completed
 scroll on the tick the player continues past their line, closing the chatbox with it (rec 3248
 tick 699): its transcript ends in `open_interface` "Agility course counter".
 
+## Grace's Graceful Clothing
+
+`plugins/npcs/GracesGracefulClothing.plugin.js` opens the revision 243 cache's two omnishops, both named
+"Grace's Graceful Clothing":
+
+- `rooftops_shop_data`: the six pieces for marks of grace (hood 35, top 55, legs 60, gloves 30,
+  boots 40, cape 40) and the amylase pack for 10.
+- `rooftops_shop_data_coins`: the same pieces for coins (60,000, 90,000, 100,000, 50,000, 65,000,
+  65,000; 430,000 for the outfit) and the amylase pack for marks.
+
+The cache also sets one piece per purchase and makes the pieces unsellable, so Grace no longer buys
+them back (Wiki, Graceful outfit, 25 November 2026). The amylase pack still sells, at 80%.
+
+Coins unlock once all six pieces are in the collection log ("green-logged"; Wiki,
+[Update:The Graveyard and TFA Tweaks](https://oldschool.runescape.wiki/w/Update:The_Graveyard_and_TFA_Tweaks),
+1 December 2026). Until then Trade and Talk-to's "Can I see what you're selling?" open the marks
+shop. After that Grace asks "Select an option": "Buy Graceful with Marks." / "Buy Graceful with
+Coins." (the live screenshot in issue #7545). The info panel shows the item's examine, as live does
+for the hood ("A sign of your grace.").
+
+Not recorded, so ours:
+- **Locked coin shop:** no message, Trade opens the marks shop.
+- **Unlock varbits:** the per-piece `rooftop_graceful_*_unlocked` varbits (varp `rooftop_general`)
+  are not used. No client script reads them; the collection log is the unlock.
+  A world with the CollectionLog plugin turned off never unlocks the coin shop.
+- **Older purchases:** pieces bought before the collection log counted Grace's shop (PR #7562) are
+  not in the log, so those players buy each piece once with marks first.
+
 ## Rooftop timing
 
 The captures' patterns, counted from the tick the player arrives (the runner's steps start the
@@ -534,10 +562,32 @@ The uncaptured second north/south pair uses the same cache geometry and rotation
 one. Earlier occupancy that ended before the transition is not latched. No normal-world visual
 recording was available, and the absolute phase of the cycle is recording-relative.
 
+## Penguin Agility Course
+
+Cold War's course under the iceberg (in the penguin suit, from quest stage 100),
+built from the user's ColdWar.bin capture (rev 243.1, t2785-3058) in
+`server/plugins/quests/coldwar/Course.ColdWar.js`. A lap is four sections counted by
+`peng_agility_state` (varbit 3305), saved as `cold-war:penguin-lap-state` so a relog keeps it:
+
+| Section | Capture | Ends with | XP |
+| --- | --- | --- | --- |
+| The crusher pool: off the ledge, swim to 2629,4057; a crusher landing on you hits 4 | t2864-2897 | state 1 | 55 |
+| The jump stones (21126, 21128-21133) | t2899-2914 | state 2 on the last | 80 |
+| The icicle pillars (21134, Tread-softly), on either of a pillar's two tiles along the clicked row (recording 1858); a fall hits 2 | t2928-2956 | | 40 each |
+| The slippery ice (21148-21156); a slip hits 2 and puts you a tile back | t2957-3011 | state 3 on 21155 | 180 |
+| The slide (21156): three jumps to 2657,4042, then on to 2657,4038 | t3014-3038 | | |
+| The fence gate (21172), westward with state 3 | t3056-3058 | "Your Penguin Agility lap count is: N." | 65 |
+
+Sounds (the same capture; delays in client cycles): a jump 2461 (10), an icicle crossed 3357 (5), an
+icicle's fall 3377 (10), a slip 3371 (2), each slide jump 3370 (10) and 3369, a hit one of 518-521 (20).
+
+The gate is a pass-through gate in `Doors.plugin.js` (inviswall, open leaf 21173, synth 1860); the
+quest answers its `door:toggle` (locked before stage 105, "It's locked."; the lap westward). The
+count is `cold-war:penguin-laps`; the lap-count scroll above does not read it yet, so its Penguin
+row stays 0 (ours).
+
 ## Courses not built
 
 - **Dorgesh-Kaan Agility Course** (70 Agility, Death to the Dorgeshuun): the locs are in the rev-241
   cache and rsprox 1843 (Leagues V) has 23 clicks on it.
-- **Penguin Agility Course:** only Cold War's simplified hops (`ColdWar.Quest.js`), with no XP or
-  failures.
 - **Werewolf Skullball.**

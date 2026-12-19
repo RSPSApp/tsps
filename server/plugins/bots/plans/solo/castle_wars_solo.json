@@ -1,0 +1,18 @@
+{
+  "id": "castle_wars_solo",
+  "name": "Castle Wars solo",
+  "description": "One bot on Castle Wars: it runs on a new bot, on you or on another player.",
+  "category": "minigames",
+  "requires": {
+    "scripts": [
+      "castle_wars"
+    ]
+  },
+  "rows": [
+    {
+      "script": "castle_wars",
+      "count": 1,
+      "params": {}
+    }
+  ]
+}

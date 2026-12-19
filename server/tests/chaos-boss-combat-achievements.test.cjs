@@ -21,12 +21,14 @@ const Derived = require('../plugins/achievements/combatachievements/DerivedRules
 const Elemental = require('../plugins/bosses/ChaosElemental.plugin');
 const Fanatic = require('../plugins/bosses/ChaosFanatic.plugin');
 const FanaticTasks = require('../plugins/achievements/combatachievements/tasks/ChaosFanatic.CombatAchievements');
+const GiantsTasks = require('../plugins/achievements/combatachievements/tasks/Giants.CombatAchievements');
 
 let processCycle = 1000;
 const hooks = new Map();
 const custom = new Map();
 const submitted = [];
 const persisted = new Map();
+const commands = new Map();
 const testCore = {
   ...core,
   World: { ...core.World, getProcessCycle: () => processCycle },
@@ -47,6 +49,7 @@ const api = new Proxy({
   onPlayerDealtDamage: on('dealt'),
   onCombatHitResolved: on('hitResolved'),
   persistAttribute: (key, value) => persisted.set(key, value),
+  registerCommand: (name, handler) => commands.set(name, handler),
   onCustomEvent: (name, handler) => custom.set(name, [...(custom.get(name) ?? []), handler]),
   emitCustomEvent: (name, request) => (custom.get(name) ?? []).forEach((handler) => handler(request)),
 }, { get: (target, key) => target[key] ?? (() => {}) });
@@ -341,4 +344,15 @@ test('Praying to the Gods: only the killer counts the kill', () => {
   const helper = createPlayer();
   for (let i = 0; i < 10; i++) kill(fanatic(), killer, [killer, helper]);
   assert.deepEqual([done(killer, 'Praying to the Gods'), done(helper, 'Praying to the Gods')], [true, false]);
+});
+
+test('::ca reset starts the Praying to the Gods count over with the rest of the progress', () => {
+  const player = createPlayer();
+  for (let i = 0; i < 9; i++) kill(fanatic(), player);
+  player.setAttribute(GiantsTasks.KILLED_ATTRIBUTE, ['hill', 'moss']);
+  commands.get('ca')({ player, parts: ['ca', 'reset'] });
+  assert.equal(prayingKills(player), 0);
+  assert.deepEqual(player.getAttribute(GiantsTasks.KILLED_ATTRIBUTE), [], "the Giants' Den kills start over too");
+  kill(fanatic(), player);
+  assert.equal(done(player, 'Praying to the Gods'), false, 'one kill after the reset is not ten in a row');
 });

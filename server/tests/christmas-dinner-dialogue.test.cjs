@@ -16,6 +16,9 @@ before(async()=>{
   require('../plugins/world/DefinitionArchives.plugin').register(PM.createApi('DefinitionArchives'));
   require('../plugins/npcs/NpcDialogues.plugin').register(PM.createApi('NpcDialogues'));
   const request={bundles:[source.bundle]};PM.emitCustomEvent('definition-archives:install',request);assert.equal(request.handled,true);
+  // Production loads BirthdayAnniversary before ChristmasDinner. Its condition hook used to
+  // answer the cook's Christmas "inventory space" line because that NPC also speaks the anniversary page.
+  require('../plugins/world/BirthdayAnniversary.plugin').register(PM.createApi('BirthdayAnniversaryEvents'));
   require('../plugins/world/ChristmasDinner.plugin').register(api);
   require('../plugins/interface/DestroyItem.plugin').register(PM.createApi('DestroyItem'));
   Dialogue.activate({key:'christmas-2025',active:true});

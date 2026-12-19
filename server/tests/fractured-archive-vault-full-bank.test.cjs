@@ -53,6 +53,9 @@ function fillBank(p) {
   return tab;
 }
 
+/** What the lobby's Loot Wheelbarrow shows: 1 while loot is owed. */
+const claimable = (p) => p.getPacketSender().getVarbit(core.CacheDefinitions.getVarbitId("tfa_has_claimable_loot"));
+
 function vaultWith(p, entries) {
   return { loot: new Map([[p.getUsername(), { entries }]]) };
 }
@@ -76,10 +79,13 @@ test("with a full bank and a full inventory the rest is kept and given at the ne
   const room = vaultWith(f.p, [{ id: I.DRAGON_BONES, amount: 10 }]);
   Vault.VaultRoom.prototype.bankUnclaimed.call(room, f.p);
   assert.equal(dropped.length, 0, "nothing on the floor");
+  assert.equal(claimable(f.p), 1, "owed");
+  f.p.getPacketSender().sendVarbit(core.CacheDefinitions.getVarbitId("tfa_has_claimable_loot"), 0); // As a new login starts.
   assert.deepEqual(f.p.getAttribute(Vault.HELD_ATTRIBUTE), [{ id: I.DRAGON_BONES, amount: 10 }]);
   assert.equal(f.messages.at(-1), "Your bank couldn't hold all of your unclaimed rewards from the Archive; the rest will be given to you when you have space.");
   PM.emitPlayerLogin({ player: f.p, username: f.p.getUsername() });
   assert.deepEqual(f.p.getAttribute(Vault.HELD_ATTRIBUTE), [{ id: I.DRAGON_BONES, amount: 10 }], "still no room: still kept");
+  assert.equal(claimable(f.p), 1, "still owed");
   tab.resetItems?.();
   for (let slot = 0; slot < 28; slot++) f.inv.setItem(slot, new core.Item(-1, 0));
   PM.emitPlayerLogin({ player: f.p, username: f.p.getUsername() });
@@ -87,6 +93,7 @@ test("with a full bank and a full inventory the rest is kept and given at the ne
   const banked = f.p.getBank(core.Bank.getTabForItem(f.p, I.DRAGON_BONES)).getAmount(I.DRAGON_BONES);
   const carried = f.inv.getAmount(I.DRAGON_BONES) + f.inv.getAmount(I.DRAGON_BONES + 1);
   assert.equal(banked + carried, 10, "all ten delivered");
+  assert.equal(claimable(f.p), 0, "nothing owed");
 });
 
 test("a second vault's overflow joins rewards already held", (t) => {

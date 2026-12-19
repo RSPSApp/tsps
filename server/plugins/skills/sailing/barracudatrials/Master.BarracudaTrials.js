@@ -70,6 +70,7 @@ function refusal(player, trial) {
   if ((stats.crystalFleckedResistance ?? 0) < (needs.crystalFleckedResistance ?? 0)) {
     return "Your boat's keel isn't strong enough for the crystal-flecked waters here.";
   }
+  if ((stats.fetidWaterResistance ?? 0) < (needs.fetidWaterResistance ?? 0)) return "Your boat needs an inoculation station for the fetid waters here.";
   return undefined;
 }
 

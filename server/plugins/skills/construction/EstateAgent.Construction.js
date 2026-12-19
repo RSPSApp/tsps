@@ -13,6 +13,8 @@ const KOUREND_VISITED_VARBIT = Ids.varbit("zeah_playerhasvisited");
 const VARLAMORE_VISITED_VARBIT = Ids.varbit("varlamore_visited");
 const SONG_OF_THE_ELVES_VARBIT = Ids.varbit("sote");
 const CHRISTMAS_STYLE_VARBIT = Ids.varbit("xmas20_poh_wallkit");
+const CHRISTMAS_STYLE = Estate.HOUSE_STYLES.findIndex(style => style.holiday === "Christmas");
+const CHRISTMAS_EVENT = "christmas-2025";
 const DEADMAN_STYLE_VARBIT = Ids.varbit("deadman_2026_poh_ornament_unlocked");
 /**
  * The Wilderness theme's hand-in, rsprox_transcripts/236/03950.txt:21806-21822: on Yes the unlock varbit goes 0 -> 1, the
@@ -95,7 +97,10 @@ function buyHouse(event) {
 }
 
 function offerHouse(event) {
-  say(event, `I can sell you a starting house in ${starterLocation(event.player).name} for 1000 coins. As your Construction level increases, you can have it moved to other areas and redecorated in other styles.`, () =>
+  const town = starterLocation(event.player);
+  // Live league offers (rsprox 237/01098 t15331, 227/01723 t10889; Wiki "Leagues Varlamore" variant) are the one sentence.
+  const more = town.name === STARTER_LOCATION ? " As you increase your construction skill you will be able to have your house moved to other areas and redecorated in other styles." : "";
+  say(event, `I can sell you a starting house in ${town.name} for 1000 coins.${more}`, () =>
     api.sendMultiChatboxPrompt(event.player, "Do you want to buy a starter house?",
       "Yes please!", () => buyHouse(event), "No thanks", () => {}));
 }
@@ -145,8 +150,33 @@ const TWISTED_STYLE = 7;
 const LOCKED_COLOUR = "5f5f5f";
 
 function styleUnlocked(player, saved, index) {
-  return saved.unlockedStyles?.includes(index) || (index === 9 && player.getPacketSender().getVarbit(CHRISTMAS_STYLE_VARBIT) === 1)
+  return saved.unlockedStyles?.includes(index) || (index === CHRISTMAS_STYLE && player.getPacketSender().getVarbit(CHRISTMAS_STYLE_VARBIT) === 1)
     || (index === WILDERNESS_STYLE && player.getPacketSender().getVarbit(DEADMAN_STYLE_VARBIT) === 1);
+}
+
+/** Completing the Christmas event unlocks Cosy cabin (xmas20_poh_wallkit) and keeps it on the house save. */
+function unlockChristmasStyle(player) {
+  if (!player || CHRISTMAS_STYLE < 0) return;
+  const saved = House.houseStateFor(player);
+  if (!saved.unlockedStyles?.includes(CHRISTMAS_STYLE)) {
+    saved.unlockedStyles = [...new Set([...(saved.unlockedStyles ?? []), CHRISTMAS_STYLE])];
+    player.setAttribute(Data.HOUSE_ATTRIBUTE, saved);
+  }
+  if (player.getPacketSender().getVarbit(CHRISTMAS_STYLE_VARBIT) !== 1) {
+    player.getPacketSender().sendVarbit(CHRISTMAS_STYLE_VARBIT, 1);
+  }
+}
+
+function onChristmasCompletion(event) {
+  if (event?.completion !== CHRISTMAS_EVENT) return;
+  unlockChristmasStyle(event.player);
+}
+
+/** A save that already finished the event still has the style after login. */
+function syncChristmasUnlock({ player }) {
+  const request = { player, completion: CHRISTMAS_EVENT, completed: false };
+  api.emitCustomEvent("events:completed", request);
+  if (request.completed || House.houseStateFor(player).unlockedStyles?.includes(CHRISTMAS_STYLE)) unlockChristmasStyle(player);
 }
 
 /** Whether a style can be picked now: unlocked, or its blueprints carried (Twisted always takes them). */
@@ -377,7 +407,9 @@ function attachEstateAgents(api) {
   api.onNpcInteraction("Alwyn", { "Talk-to": talk, Relocate: relocate, Redecorate: redecorate });
   api.onNpcDialogueCondition(nigelCondition);
   api.onCustomEvent("npc-dialogue:line", nigelThanks);
+  api.onCustomEvent("events:completion-recorded", onChristmasCompletion);
   api.onPlayerLogin(syncWildernessUnlock);
+  api.onPlayerLogin(syncChristmasUnlock);
 }
 
 Object.assign(module.exports, { attachEstateAgents });

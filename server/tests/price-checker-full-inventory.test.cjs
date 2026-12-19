@@ -117,6 +117,39 @@ function reloaded(t, f, username) {
   return g;
 }
 
+test("price checker sends a fixed unit price and a linear total for noted Spice", async (t) => {
+  const f = actor(t, "checkerspice");
+  const spice = new core.Item(I.SPICE_2, 390);
+  t.mock.method(spice.getDefinition(), "getGrandExchangeValue", () => 39);
+  f.inv.setItem(0, spice);
+
+  const sender = f.p.getPacketSender();
+  let unitPrices;
+  let displayedTotal;
+  const sendInterfaceScript = sender.sendInterfaceScript.bind(sender);
+  const sendString = sender.sendString.bind(sender);
+  t.mock.method(sender, "sendInterfaceScript", (script, args) => {
+    if (script === 785) unitPrices = args;
+    return sendInterfaceScript(script, args);
+  });
+  t.mock.method(sender, "sendString", (value, uid) => {
+    if (uid === ((PRICE_CHECKER_INTERFACE << 16) | 12)) displayedTotal = value;
+    return sendString(value, uid);
+  });
+
+  await send(f, widget(OPEN_PRICE_CHECKER));
+  await send(f, widget(PRICE_CHECKER_INVENTORY, { slot: 0, itemId: I.SPICE_2, buttonNum: 2 }));
+  assert.equal(f.inv.getAmount(I.SPICE_2), 385);
+  assert.equal(unitPrices[0], 39n);
+  assert.equal(unitPrices[1], 0n);
+  assert.match(displayedTotal, />195<\/col>$/);
+
+  await send(f, widget(PRICE_CHECKER_INVENTORY, { slot: 0, itemId: I.SPICE_2, buttonNum: 4 }));
+  assert.equal(f.inv.getAmount(I.SPICE_2), 0);
+  assert.equal(unitPrices[0], 39n);
+  assert.match(displayedTotal, />15,210<\/col>$/);
+});
+
 test("logs filling the inventory while the price checker is open don't strand the item in it", async (t) => {
   oak(t);
 

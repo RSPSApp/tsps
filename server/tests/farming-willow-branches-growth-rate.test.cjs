@@ -39,7 +39,7 @@ function willow(t, rate, sinceCut, savedRate = rate) {
         return cutting;
     };
     const branches = () => player.getInventory().getAmount(Data.itemId('Willow branch'));
-    return { messages, cut, branches };
+    return { messages, cut, branches, player };
 }
 
 test('at 1x a cut-bare willow has no branch 30 seconds later, and one after 5 minutes', (t) => {
@@ -69,4 +69,21 @@ test('a rate change keeps the willow branch progress since its last cut', (t) =>
     assert.equal(slower.cut(), true, JSON.stringify(slower.messages));
     assert.equal(slower.cut(), false);
     assert.equal(slower.branches(), 2);
+});
+
+test("another player's farm read during the cut's three ticks cannot change the cut player's branch count", (t) => {
+    const plain = willow(t, 1, 9.5 * 60_000);
+    const league = new Player(null);
+    league.setAttribute(Patches.FARM_ATTRIBUTE, { offset: 0, tools: {}, autoWeed: false, patches: {} });
+    const real = PluginManager.emitCustomEvent;
+    t.mock.method(PluginManager, 'emitCustomEvent', (name, request) => {
+        if (name === 'farming:player-growth-rate' && request.player === league) request.rate = 5;
+        return real.call(PluginManager, name, request);
+    });
+    const state = () => Patches.stateFor(plain.player, tree);
+    assert.ok(Patches.cure(plain.player, tree, true, Data.itemId('Secateurs')));
+    Patches.farmFor(league); // the module's growth rate is now the league player's x5
+    for (let i = 0; i < 3; i++) Patches.tick();
+    assert.equal(plain.branches(), 1, 'one branch cut');
+    assert.equal(state().branches, 0, 'and none grown from the other player\'s rate');
 });

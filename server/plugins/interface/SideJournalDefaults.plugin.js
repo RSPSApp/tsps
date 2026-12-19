@@ -106,7 +106,6 @@ function mountRequested(event) {
 // Welcome's Play button rebuilds the gameframe with the cache's default mounts.
 // Restore the selected journal through the same resolver used by normal tab clicks.
 function restoreSelectedJournal({ player }) {
-  if (player.isPlayerBot?.()) return;
   const tabIndex = player.getPacketSender().getVarbit(VARBIT_SIDE_JOURNAL_SELECTED_TAB);
   const groupId = DEFAULT_CONTENT_GROUP_BY_TAB[tabIndex];
   if (groupId !== undefined) mountSideJournalContent(player, groupId, tabIndex);

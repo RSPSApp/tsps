@@ -457,6 +457,45 @@ test('leaving the lobby tells members once and withdraws applicants quietly', (t
   assert.equal(raider.messages.includes('You have left the lobby, so you have been removed from your party.'), false);
 });
 
+test('leaving the lobby or a disband resets varp 1740 (tob_mycontroller) after the message (224/01431 tick 14, 224/01430 tick 22)', (t) => {
+  const sent = (player) => {
+    const log = [];
+    const sender = player.getPacketSender();
+    const config = sender.sendConfig;
+    t.mock.method(sender, 'sendConfig', function (id, value) {
+      if (id === 1740) log.push(['varp', value]);
+      return config.apply(this, arguments);
+    });
+    const message = player.sendMessage;
+    t.mock.method(player, 'sendMessage', function (text) {
+      log.push(['message', text]);
+      return message.apply(this, arguments);
+    });
+    return log;
+  };
+  const makeParty = (player) => Lobby.resumeButton({ player, buttonId: (364 << 16) | 3, action: 1 });
+
+  const leaver = realReader(t, 'VarpLeaver');
+  t.after(() => Parties.partyOf(leaver)?.dispose());
+  makeParty(leaver);
+  assert.ok(Parties.partyOf(leaver));
+  const leaverLog = sent(leaver);
+  hooks.zoneExits[0]({ player: leaver });
+  assert.equal(Parties.partyOf(leaver), null);
+  assert.deepEqual(leaverLog, [
+    ['message', 'You have left the lobby, so you have been removed from your party.'],
+    ['varp', -1],
+  ]);
+
+  const leader = realReader(t, 'VarpLeader');
+  t.after(() => Parties.partyOf(leader)?.dispose());
+  makeParty(leader);
+  const leaderLog = sent(leader);
+  Lobby.resumeButton({ player: leader, buttonId: 50 << 16, action: 5 });
+  assert.equal(Parties.partyOf(leader), null);
+  assert.deepEqual(leaderLog.slice(0, 2), [['message', 'Your party has disbanded.'], ['varp', -1]]);
+});
+
 for (const status of ['disbanded', 'inside the Theatre']) {
   test(`refreshing a party ${status} closes its details and offers the list after the message`, (t) => {
     const viewer = realReader(t, 'Viewer');
@@ -1013,9 +1052,15 @@ test('the vault loot reaches the collection log once, and the category answers t
   Rewards.openLoot(solo);
   const obtained = hooks.custom.filter((entry) => entry.name === 'collection-log:obtain').map((entry) => entry.payload.itemId);
   assert.deepEqual(obtained.sort(), [I.HOLY_ORNAMENT_KIT, I.SANGUINE_DUST].sort(), 'the uniques/tertiaries log; Lil\' Zik goes through the pet delivery');
+  const tracked = hooks.custom.filter((entry) => entry.name === 'loot-tracker:add');
+  assert.equal(tracked.length, 1);
+  assert.equal(tracked[0].payload.source, 71);
+  assert.equal(tracked[0].payload.category, 3);
+  assert.deepEqual(tracked[0].payload.items.map(([id]) => id).sort(), [I.HOLY_ORNAMENT_KIT, I.SANGUINE_DUST].sort());
   hooks.custom = [];
   Rewards.openLoot(solo);
   assert.equal(hooks.custom.filter((entry) => entry.name === 'collection-log:obtain').length, 0, 'reopening adds nothing');
+  assert.equal(hooks.custom.filter((entry) => entry.name === 'loot-tracker:add').length, 0, 'reopening tracks nothing');
   Rewards.setLoot(solo, [{ id: I.VIAL_OF_BLOOD_2, amount: 8, loggedAmount: 5 }]);
   hooks.custom = [];
   Rewards.logLoot(solo);

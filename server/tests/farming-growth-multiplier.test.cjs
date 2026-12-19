@@ -30,6 +30,16 @@ function withRate(t, rate) {
     t.after(() => Model.setGrowthMultiplier(1));
 }
 
+test('a player own rate multiplies the world rate, and a crop grows five times as fast for them only', (t) => {
+    t.after(() => { Model.setGrowthMultiplier(1); Model.setPlayerGrowthRate(1); });
+    Model.setPlayerGrowthRate(5);
+    assert.equal(Model.growthDuration(20), 4 * Model.MINUTE);
+    Model.setGrowthMultiplier(2);
+    assert.equal(Model.growthDuration(20), 2 * Model.MINUTE, 'world 2x and league 5x');
+    Model.setPlayerGrowthRate(1);
+    assert.equal(Model.growthDuration(20), 10 * Model.MINUTE, 'the next player is back on the world rate');
+});
+
 test('the default rate keeps the Wiki cycles and leaves a saved farm as it is', () => {
     assert.equal(Model.growthDuration(20), 20 * Model.MINUTE);
     const saved = { patches: { [key]: { crop: 'RANARR', status: 'growing', nextAt: now + 20 * Model.MINUTE } } };
@@ -86,6 +96,17 @@ test('a farm saved at another rate keeps its growth and runs the rest of the sta
     Model.applyGrowthRate(farm, now);
     assert.equal(farm.patches[key].nextAt, now + 20 * Model.MINUTE);
     assert.equal('growthMultiplier' in farm, false, 'back at 1 the farm saves as before');
+});
+
+test('farmFor reads the player\'s own rate (a league\'s farming ticks) as the farm is read', (t) => {
+    t.mock.method(Date, 'now', () => now);
+    t.after(() => { Model.setGrowthMultiplier(1); Model.setPlayerGrowthRate(1); });
+    t.mock.method(PluginManager, 'emitCustomEvent', (name, request) => { if (name === 'farming:player-growth-rate' && request.player.fast) request.rate = 5; });
+    const farm = () => new Map([[Patches.FARM_ATTRIBUTE, { offset: 0, tools: {}, patches: {
+        [key]: { crop: 'RANARR', status: 'growing', nextAt: now + 20 * Model.MINUTE } } }]]);
+    const make = (fast) => { const attributes = farm(); return { fast, getAttribute: (name) => attributes.get(name), setAttribute: (name, value) => attributes.set(name, value) }; };
+    assert.equal(Patches.farmFor(make(true)).patches[key].nextAt, now + 4 * Model.MINUTE);
+    assert.equal(Patches.farmFor(make(false)).patches[key].nextAt, now + 20 * Model.MINUTE, 'the next player is on the world rate');
 });
 
 test('farmFor brings a player\'s farm onto the configured rate, read from world.json', (t) => {
@@ -155,4 +176,14 @@ test('extreme growth is bounded by the millisecond clock, including produce regr
     vm.runInNewContext('advance()', { advance: () => Model.advanceFarm(farm, end, () => 1) }, { timeout: 1000 });
     assert.equal(state.lives, Model.startingLives(crop));
     assert.ok(Number.isFinite(state.nextAt) && state.nextAt > end);
+});
+
+test("the shared due-bucket clock ignores the last player's own growth rate", (t) => {
+    t.after(() => { Model.setGrowthMultiplier(1); Model.setPlayerGrowthRate(1); });
+    Model.setGrowthMultiplier(1);
+    Model.setPlayerGrowthRate(5);
+    assert.equal(Model.growthDuration(1), Model.MINUTE / 5, "this player's clock");
+    assert.equal(Model.worldGrowthDuration(1), Model.MINUTE, "the world's clock, whoever was read last");
+    Model.setGrowthMultiplier(2);
+    assert.equal(Model.worldGrowthDuration(1), Model.MINUTE / 2);
 });

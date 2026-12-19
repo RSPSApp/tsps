@@ -779,6 +779,52 @@ test('the chest search plays as live: open, hand-over, shut', () => {
   }
 });
 
+test('the chest with both pieces already carried or worn opens, shuts and finds nothing of interest', () => {
+  // rsprox 923214 ticks 379-380 and 923418 ticks 586-587 (rev 243): open animation and sound on the click, then
+  // the open chest, the close sound and a message box a tick later.
+  const { quest, cleanup } = registerQuestPlugin();
+  const swaps = [];
+  const replaceInPlace = core.ObjectManager.replaceInPlace;
+  core.ObjectManager.replaceInPlace = (from, to) => swaps.push([from.getId(), to.getId()]);
+  try {
+    const inventory = inventoryFixture(new Map([[I().KHAZARD_HELMET, 1]]));
+    const player = playerFixture(inventory);
+    player.equipment.set(core.Equipment.BODY_SLOT, I().KHAZARD_ARMOUR);
+    quest.setStage(player, 2);
+    const location = new core.Location(2613, 3189, 0);
+    const chest = { getId: () => core.ObjectIdentifiers.CHEST, getLocation: () => location, getType: () => 10, getFace: () => 0 };
+    const busy = core.CacheDefinitions.getVarbitId('busy');
+    const boxes = player.boxes.length;
+    PluginManager.emitObjectInteraction({
+      player, objectId: core.ObjectIdentifiers.CHEST, object: chest,
+      definition: { getName: () => 'Chest', getInteractions: () => ['Search'] }, clickType: 1, handled: false,
+    });
+    assert.deepEqual(player.animations, [{ id: core.CacheDefinitions.getSeqId('human_openchest'), delay: 10 }]);
+    assert.deepEqual(player.sounds, [{ id: 52, delay: 10 }]);
+    assert.equal(player.boxes.length, boxes, 'nothing shown on the click tick');
+    assert.deepEqual(swaps, []);
+    // 923214 tick 380 / 923418 tick 587: busy comes with the box, a tick after the click.
+    assert.deepEqual(player.varbits.filter((v) => v.id === busy), [], 'not busy on the click tick');
+
+    core.TaskManager.process();
+    assert.equal(player.boxes.at(-1), 'You search the chest, but find nothing of interest.');
+    assert.deepEqual(player.varbits.filter((v) => v.id === busy).map((v) => v.value), [1], 'busy with the box');
+    assert.deepEqual(player.messages, [], 'no chat line');
+    assert.deepEqual(player.sounds.slice(1), [{ id: 51, delay: 45 }], 'the close sound only, no take sound');
+    assert.deepEqual(swaps, [[core.ObjectIdentifiers.CHEST, core.ObjectIdentifiers.CHEST_2]]);
+    assert.equal(inventory.getAmount(I().KHAZARD_HELMET), 1);
+    assert.equal(inventory.getAmount(I().KHAZARD_ARMOUR), 0, 'nothing handed out');
+    core.TaskManager.process();
+    core.TaskManager.process();
+    assert.deepEqual(swaps.at(-1), [core.ObjectIdentifiers.CHEST_2, core.ObjectIdentifiers.CHEST], 'shut again');
+    PluginManager.emitCustomEvent('interface:closed', { player, interfaceId: 229 });
+    assert.deepEqual(player.varbits.filter((v) => v.id === busy).map((v) => v.value), [1, 0], 'busy clears with the box');
+  } finally {
+    core.ObjectManager.replaceInPlace = replaceInPlace;
+    cleanup();
+  }
+});
+
 test('searching the chest with the set already held still leaves the armour leg', () => {
   // Fixture start: stage 1 with both pieces (for example from a previous save or
   // another source) and a full-ish inventory.
@@ -791,6 +837,7 @@ test('searching the chest with the set already held still leaves the armour leg'
     const player = playerFixture(inventory);
     quest.setStage(player, 1);
     assert.equal(searchChest(player), true);
+    core.TaskManager.process(); // the chest opens a tick after the click
     assert.equal(quest.getStage(player), 2, 'holding the set cannot soft-lock the brew leg');
 
     assert.equal(

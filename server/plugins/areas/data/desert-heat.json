@@ -12,14 +12,15 @@
     ]
   },
   "towns": {
-    "about": "Shaded towns inside the heat, plane 0: [minX, maxX, minY, maxY].",
+    "about": "Cool places inside the heat's boxes, plane 0: [minX, maxX, minY, maxY]. The shaded towns, and Tutorial Island's east side.",
     "boxes": {
       "Nardah": [3398, 3452, 2875, 2942],
       "Pollnivneach": [3330, 3380, 2958, 3010],
       "Sophanem": [3274, 3324, 2748, 2806],
       "Menaphos": [3196, 3262, 2742, 2806],
       "Ruins of Unkah": [3136, 3194, 2805, 2880],
-      "Bedabin Camp": [3160, 3190, 3020, 3055]
+      "Bedabin Camp": [3160, 3190, 3020, 3055],
+      "Tutorial Island": [3136, 3165, 3061, 3132]
     }
   },
   "armour": {

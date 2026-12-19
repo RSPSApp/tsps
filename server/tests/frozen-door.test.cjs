@@ -242,6 +242,29 @@ test('the messenger: one delivery, the letter in the backpack, and he does not c
   assert.equal(spawned.length, 1);
 });
 
+test('Asgarnia unlocked in a league stands in for Desert Treasure I (Wiki, Areas/Asgarnia): Reloaded, Echoes and Pacts, not Trailblazer 2020 or a locked Asgarnia', (t) => {
+  const tasks = captureTasks(t);
+  const { spawned } = captureNpcs(t);
+  let areas = null;
+  const real = PluginManager.emitCustomEvent.bind(PluginManager);
+  t.mock.method(PluginManager, 'emitCustomEvent', (name, payload) => {
+    const result = real(name, payload);
+    if (name === 'league:areas' && areas) Object.assign(payload, areas);
+    return result;
+  });
+  const sent = (league, unlocked) => {
+    areas = { league, unlocked };
+    const player = makePlayer(t, { stage: 0, desert: false });
+    login(player); runAll(tasks);
+    return spawned.length;
+  };
+  assert.equal(sent(2, [1, 2, 3]), 0, 'Trailblazer 2020 has no such rule');
+  assert.equal(sent(4, [1, 2]), 0, 'Asgarnia still locked');
+  assert.equal(sent(4, [1, 2, 3]), 1, 'Reloaded with Asgarnia');
+  assert.equal(sent(5, [1, 3]), 2, 'Echoes with Asgarnia');
+  assert.equal(sent(6, [3]), 3, 'Demonic Pacts with Asgarnia');
+});
+
 test('destroying the unread letter brings the messenger back with the next line each time (varbit 13181)', (t) => {
   const tasks = captureTasks(t);
   const { spawned } = captureNpcs(t);

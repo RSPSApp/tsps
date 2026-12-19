@@ -102,7 +102,7 @@ test("Cruor's Vow heals 3 Hitpoints and drains 3 Prayer on a kill", (t) => {
   assert.equal(prayer(killer), 96);
 });
 
-test("Vindication is Redemption's: below 10% Hitpoints after the damage, a quarter of the base Prayer level heals and every prayer goes off", (t) => {
+test("Vindication is Redemption's: below 10% Hitpoints after the damage, a quarter of the base Prayer level heals and it goes off", (t) => {
   const { CombatFactory } = require("../dist/game/content/combat/CombatFactory");
   const victim = on(on(fighter(t, 80), PrayerHandler.VINDICATION), PrayerHandler.RAPID_HEAL);
   const skills = victim.getSkillManager();
@@ -114,7 +114,7 @@ test("Vindication is Redemption's: below 10% Hitpoints after the damage, a quart
   CombatFactory.handleRedemption(victim);
   assert.equal(prayer(victim), 0);
   assert.equal(skills.getCurrentLevel(Skill.HITPOINTS), 29);
-  assert.equal(PrayerHandler.isActivated(victim, PrayerHandler.VINDICATION), false, "the prayers switch off");
+  assert.equal(PrayerHandler.isActivated(victim, PrayerHandler.VINDICATION), false, "the prayer switches off");
 });
 
 test("Ruinous Grace spends a Prayer point per 100 run energy units and no run energy", (t) => {

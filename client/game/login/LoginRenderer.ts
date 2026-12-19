@@ -52,6 +52,7 @@ export class LoginRenderer implements LoginRendererHost {
     containerHeight = LOGIN_LAYOUT.MAX_BG_HEIGHT;
     xPadding = 0;
     canvasWidth = this.SCENE_WIDTH;
+    safeInsets = { top: 0, right: 0, bottom: 0, left: 0 };
     canvasHeight = this.SCENE_HEIGHT;
     renderScale = 1;
     renderOffsetX = 0;
@@ -293,15 +294,21 @@ export class LoginRenderer implements LoginRendererHost {
     ): number {
         return getMobileWorldIndexAtPosition(this, state, x, y, width, height);
     }
+    get loginAppearancePending(): boolean {
+        return !!this.titleBackgroundRequest;
+    }
+
     async refreshClientBackground(): Promise<void> {
         this.titleBackgroundRequest?.abort();
-        this.showLoginFlames = true;
-        this.showClientLogo = true;
+        this.showLoginFlames = false;
+        this.showClientLogo = false;
+        let showFlames = true;
+        let showLogo = true;
         this.customTitleBackgroundImage?.close();
         this.customTitleBackgroundImage = undefined;
         const controller = new AbortController();
         this.titleBackgroundRequest = controller;
-        const timeout = setTimeout(() => controller.abort(), 3000);
+        const timeout = setTimeout(() => controller.abort(), 30_000);
         const aborted = new Promise<undefined>(resolve => {
             controller.signal.addEventListener("abort", () => resolve(undefined), { once: true });
         });
@@ -321,15 +328,23 @@ export class LoginRenderer implements LoginRendererHost {
                     }),
                     aborted,
                 ]);
-                if (!image) return;
+                if (!image || controller.signal.aborted) {
+                    image?.close();
+                    return;
+                }
                 this.customTitleBackgroundImage = image;
             }
-            this.showLoginFlames = appearance.showFlames !== false;
-            this.showClientLogo = appearance.showLogo !== false;
+            showFlames = appearance.showFlames !== false;
+            showLogo = appearance.showLogo !== false;
         } catch (error) {
             if (!controller.signal.aborted) console.debug("[LoginRenderer] World background unavailable", error);
         } finally {
             clearTimeout(timeout);
+            if (this.titleBackgroundRequest === controller) {
+                this.titleBackgroundRequest = undefined;
+                this.showLoginFlames = showFlames;
+                this.showClientLogo = showLogo;
+            }
         }
     }
 

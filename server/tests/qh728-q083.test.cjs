@@ -204,7 +204,7 @@ test('completion uses the cache threshold on varbit 12276 and keeps stage-80 sav
   // The client stores this quest's progress on the native even grid; the durable
   // mid-conversation stages 31, 33, 35 and 41 are values OSRS never sends.
   const NATIVE = { 10: 10, 14: 14, 20: 20, 22: 22, 30: 30, 31: 32, 32: 32, 33: 34, 35: 36,
-    40: 40, 41: 42, 44: 44, 48: 48, 50: 50, 52: 52, 56: 56, 78: 78 };
+    40: 40, 41: 42, 44: 44, 48: 48, 50: 50, 52: 52, 56: 56, 78: 78, 79: 80 };
   for (const [durable, native] of Object.entries(NATIVE)) {
     h.quest.setStage(p, Number(durable));
     assert.equal(h.wire(p), native, `durable stage ${durable} is sent as native ${native}`);
@@ -406,6 +406,8 @@ test('registered mandatory handlers carry a fixture-started route to completion'
   assert.equal(h.quest.getStage(p), 44);
 
   h.fireObject(42592, 'Chop', p);
+  assert.equal(p.items.get(I.HESPORI_BARK) ?? 0, 0, 'the bark comes after the swing, not on the click');
+  h.state.tasks.splice(0).forEach(task => task.callback?.());
   assert.equal(p.items.get(I.HESPORI_BARK) ?? 0, 1, 'chopping the dead hespori yields bark');
   assert.equal(h.quest.getStage(p), 46, 'the chopped bark is native stage 46');
   h.fireAction({ player: p, npcId: STRANGER, stepId: 'iMEbae' });
@@ -646,8 +648,20 @@ test('skipping the Theatre with a completion goes straight to the final memory',
   const choice = { player: p, npcId: STRANGER, option: 'Yes.' };
   h.events['npc-dialogue:choice'].forEach(handler => handler(choice));
   assert.equal(choice.end, true, 'the skip takes over the closed menu');
-  assert.equal(h.quest.getStage(p), 78);
+  assert.equal(h.quest.getStage(p), 79);
+  assert.equal(h.wire(p), 80, 'the skip sends native stage 80 (1695 tick 10957)');
   assert.match(h.chatText(p)[0], /^You guide the Mysterious Stranger through the Theatre of Blood/);
+  // 1695 tick 10954: fade_overlay (174) with script 948 [0, 200, 0, 0, 50] on the choice tick;
+  // tick 10958: script 948 [0, 0, 0, 200, 50] fades it back in.
+  const fades = () => p.log.filter(row => row[0] === 'mountSubInterface' && row[2] === 174).map(row => row[4].postScripts[0]);
+  assert.deepEqual(fades(), [{ scriptId: 948, args: [0, 200, 0, 0, 50] }], 'the screen dims on the choice tick');
+  const fadeIn = h.state.tasks.find(task => task.player === p && task.delay === 4);
+  assert.ok(fadeIn, 'the fade back in is four ticks later');
+  fadeIn.callback();
+  assert.deepEqual(fades(), [{ scriptId: 948, args: [0, 200, 0, 0, 50] }, { scriptId: 948, args: [0, 0, 0, 200, 50] }]);
+  h.fireAction({ player: p, npcId: STRANGER, stepId: 'dUYNsb' });
+  assert.equal(h.quest.isComplete(p), true, 'the final conversation still completes the quest after the skip');
+  assert.equal(h.wire(p), 86);
 });
 
 test('entering the spider cave after the first memory opens the nest leg (native stage 22)', () => {
@@ -685,4 +699,86 @@ test('a repeat coffin Search during the head removal gives no second head', () =
   assert.equal(p.chains.length, 0, 'the repeat Search starts nothing');
   h.runChains(p);
   assert.equal(p.items.get(I.RANIS_HEAD) ?? 0, 1);
+});
+
+test('the hespori bark comes four ticks into an axe swing, as recorded (1695 ticks 10763-10768)', () => {
+  const h = harness();
+  const p = makePlayer();
+  const anims = [];
+  p.performAnimation = animation => anims.push(animation.getId());
+  h.state.axe = false;
+  const axeAsked = event => { event.axe = { id: I.DRAGON_AXE, animationId: 2846 }; };
+  (h.events['woodcutting:axe'] ??= []).push(axeAsked);
+  h.quest.setStage(p, 44);
+  p.setLocation(3509, 3356, 0);
+
+  h.fireObject(42592, 'Chop', p);
+  assert.deepEqual(anims, [2846], 'human_woodcutting_dragon_axe starts at once');
+  assert.equal(p.items.get(I.HESPORI_BARK) ?? 0, 0, 'no bark on the click');
+  assert.equal(h.quest.getStage(p), 44);
+  assert.deepEqual(h.chatText(p), []);
+  h.fireObject(42592, 'Chop', p);
+  assert.equal(h.state.tasks.length, 1, 'a repeat Chop mid-swing starts nothing');
+  assert.equal(h.state.tasks[0].delay, 4);
+  h.state.tasks.splice(0).forEach(task => task.callback());
+  assert.deepEqual(anims, [2846, -1], 'the swing stops with the bark');
+  assert.equal(p.items.get(I.HESPORI_BARK), 1);
+  assert.equal(h.quest.getStage(p), 46);
+  assert.ok(p.log.some(row => row[0] === 'sendSound' && row[1] === 2414), 'synth 2414 with the bark');
+  assert.deepEqual(h.chatText(p), ['You chop some bark from the hespori.']);
+
+  // Walking away mid-swing gives nothing.
+  const q = makePlayer();
+  q.performAnimation = noop;
+  h.quest.setStage(q, 44);
+  q.setLocation(3509, 3356, 0);
+  h.fireObject(42592, 'Chop', q);
+  q.setLocation(3512, 3356, 0);
+  h.state.tasks.splice(0).forEach(task => task.callback());
+  assert.equal(q.items.get(I.HESPORI_BARK) ?? 0, 0);
+  assert.equal(h.quest.getStage(q), 44);
+  // ...and a fresh Chop after that swings again.
+  h.fireObject(42592, 'Chop', q);
+  assert.equal(h.state.tasks.length, 1);
+
+  // A bag filled during the swing gets the full-inventory line, not the bark.
+  const r = makePlayer();
+  r.performAnimation = noop;
+  h.quest.setStage(r, 44);
+  r.setLocation(3509, 3356, 0);
+  h.state.tasks.length = 0;
+  h.fireObject(42592, 'Chop', r);
+  r.setFull(true);
+  h.state.tasks.splice(0).forEach(task => task.callback());
+  assert.equal(r.items.get(I.HESPORI_BARK) ?? 0, 0);
+  assert.ok(r.messages.includes('Your inventory is too full to do that.'));
+});
+
+test('a crypt vyrewatch kill sends the red "Untradeable drop: Crypt key" line (1695 tick 9718)', () => {
+  const h = harness();
+  // The real loot notifications plugin hears the drop; the account has untradeable notifications on, as recorded.
+  require('../plugins/interface/ValueWarnings.plugin').register({ core, onCustomEvent: (key, handler) => (h.events[key] ??= []).push(handler) });
+  const p = makePlayer();
+  const varbits = { 5399: 1, 5402: 1 };
+  const sender = p.getPacketSender();
+  p.getPacketSender = () => new Proxy(sender, { get: (target, prop) => (prop === 'getVarbit' ? id => varbits[id] ?? 0 : target[prop]) });
+  h.quest.setStage(p, 10);
+  const registerLocation = core.ItemOnGroundManager.registerLocation;
+  const order = [];
+  core.ItemOnGroundManager.registerLocation = (owner, item) => { order.push(`drop ${item.getId()}`); };
+  const send = p.sendMessage;
+  p.sendMessage = text => { order.push(text); send(text); };
+  try {
+    h.npcDeaths.forEach(handler => handler({ killer: p, npcId: core.NpcIdentifiers.VYREWATCH_76, location: { x: 3680, y: 9640 } }));
+  } finally { core.ItemOnGroundManager.registerLocation = registerLocation; }
+  assert.deepEqual(order, [`drop ${I.CRYPT_KEY}`, '<col=ef1020>Untradeable drop: Crypt key</col>'], 'the line follows the key, as recorded');
+
+  // With untradeable loot notifications off, the key still drops but no line is sent.
+  varbits[5402] = 0;
+  p.messages.length = 0;
+  core.ItemOnGroundManager.registerLocation = noop;
+  try {
+    h.npcDeaths.forEach(handler => handler({ killer: p, npcId: core.NpcIdentifiers.VYREWATCH_76, location: { x: 3680, y: 9640 } }));
+  } finally { core.ItemOnGroundManager.registerLocation = registerLocation; }
+  assert.deepEqual(p.messages, []);
 });

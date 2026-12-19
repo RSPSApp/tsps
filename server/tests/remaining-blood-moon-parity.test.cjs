@@ -548,6 +548,15 @@ test('final victory resumes at 172 after death and cannot be confirmed twice', (
   assert.equal(h.removed.length, once);
 });
 
+test("the Wyrd's ear protection counts an unworn slayer helmet (slayer:helmet, Culling Spree)", () => {
+  const h = harness();
+  const { hasWyrdEarProtection } = require('../plugins/quests/quests/TheBloodMoonRises.Quest')._test;
+  const bare = { getEquipment: () => ({ get: () => null }) };
+  assert.equal(hasWyrdEarProtection(bare), false);
+  h.api.onCustomEvent('slayer:helmet', (request) => { request.worn = 'imbued'; });
+  assert.equal(hasWyrdEarProtection(bare), true);
+});
+
 test('repeated gather input spawns one boss and logout cleans every actor', () => {
   const h = harness(), p = player();
   enablePrereqs(h, new Set(PREREQS));
@@ -1154,6 +1163,7 @@ test('Paterdomus fight is reached through the captured side trapdoor, cellar lad
   const { RsmodRouteFinding } = require('../dist/game/model/movement/path/RsmodRouteFinding');
   const { Sounds } = require('../dist/game/Sounds');
   const { Task } = require('../dist/game/task/Task');
+  const { CountdownTask } = require('../dist/game/task/impl/CountdownTask');
   const { ObjectIdentifiers } = require('../dist/util/ObjectIdentifiers');
   const { Sound } = require('../dist/game/Sound');
   const { Animation } = require('../dist/game/model/Animation');
@@ -1192,7 +1202,7 @@ test('Paterdomus fight is reached through the captured side trapdoor, cellar lad
   const custom = new Map(), generic = [], named = new Map();
   const pluginApi = {
     core: { CacheDefinitions, GameObject, Location, MapObjects,
-      Sounds, ObjectIdentifiers, ObjectDefinition, Sound, Task, TaskManager, Animation,
+      Sounds, ObjectIdentifiers, ObjectDefinition, Sound, Task, CountdownTask, TaskManager, Animation,
       DialogueChainBuilder, StatementDialogue, NpcDialogue, ObjectManager },
     getObjectManager: () => ObjectManager,
     getTaskManager: () => TaskManager,

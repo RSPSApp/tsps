@@ -52,7 +52,35 @@ test('black lobster, head beer, impling surprise and medium clue give actual usa
  const f=captain(t);apply(f,'black_lobster');assert.equal(f.p.getInventory().getAmount(c.ItemIdentifiers.RARE_BLACK_LOBSTER),1);
  apply(f,'drunk_impling');assert.equal(f.p.getInventory().getFreeSlots(),26);
  apply(f,'comp_kvass');assert.equal(f.p.getInventory().getFreeSlots(),25);
- apply(f,'headless_unicornman');assert.equal(f.p.getInventory().getFreeSlots(),0);
+ apply(f,'headless_unicornman');ticks(8);assert.equal(f.p.getInventory().getFreeSlots(),0);
+});
+test('heady beer blacks out, hands the heads over under the dark and wakes the player, per recording 948 tick 2802',t=>{
+ const f=captain(t),out=f.p.getPacketSender(),start=c.World.processCycle,fades=[],free=[],lines=[];
+ const sub=out.sendSubInterface.bind(out);t.mock.method(out,'sendSubInterface',(...args)=>{if(args[0]===((161<<16)|1)&&args[1]===174&&args[3]?.postScripts?.[0]?.scriptId===948)fades.push([c.World.processCycle-start,args[3].postScripts[0].args]);return sub(...args);});
+ const script=out.sendInterfaceScript.bind(out);t.mock.method(out,'sendInterfaceScript',(id,args)=>{if(id===948)fades.push([c.World.processCycle-start,args]);return script(id,args);});
+ const send=f.p.sendMessage;f.p.sendMessage=text=>{lines.push([c.World.processCycle-start,text]);return send(text);};
+ const minimap=[],mid=c.CacheDefinitions.getVarbitId('minimap_state'),vb=out.sendVarbit.bind(out);t.mock.method(out,'sendVarbit',(id,value)=>{if(id===mid)minimap.push([c.World.processCycle-start,value]);return vb(id,value);});
+ apply(f,'headless_unicornman');
+ for(let i=0;i<=8;i++){free.push(f.p.getInventory().getFreeSlots());assert.equal(f.p.getMovementQueue().isMovementBlocked(),i<8,'held until +8');ticks(1);}
+ assert.deepEqual(minimap,[[1,2],[6,0]],'minimap off at +1, back on at +6 (recording 948 ticks 2803 and 2808)');
+ assert.deepEqual(fades,[[0,[0,255,0,0,50]],[6,[0,0,0,255,50]]]);
+ assert.deepEqual(free,[28,28,28,0,0,0,0,0,0],'the heads arrive on tick +3');
+ assert.deepEqual(lines.filter(([,text])=>/black out|wake up/.test(text)),[[2,'You black out...'],[6,'And wake up exactly where you were, wondering what happened.']]);
+ assert.equal(scenes.states.has(f.p),false);assert.equal(f.p.getAttribute('charting:drink-cinematic')??null,null);
+});
+for(const [name,cut] of [['logout',f=>PM.emitPlayerLogout({player:f.p,username:f.p.getUsername()})],['death',f=>PM.emitPlayerBeforeDeath({player:f.p})],['boat teleport',f=>{f.boat.teleportCount++;}]])test(`heady beer cut short by ${name} at +1 still hands over the heads and restores the minimap`,t=>{
+ const f=captain(t),out=f.p.getPacketSender(),mid=c.CacheDefinitions.getVarbitId('minimap_state'),minimap=[],vb=out.sendVarbit.bind(out);
+ t.mock.method(out,'sendVarbit',(id,value)=>{if(id===mid)minimap.push(value);return vb(id,value);});
+ apply(f,'headless_unicornman');ticks(2);assert.equal(f.p.getInventory().getFreeSlots(),28);assert.deepEqual(minimap,[2]);
+ cut(f);ticks(10);
+ assert.equal(f.p.getInventory().getFreeSlots(),0,'heads given once');assert.deepEqual(minimap.filter(v=>v===2),[2]);assert.equal(minimap.at(-1),0,'minimap restored');
+ assert.equal(f.p.getMovementQueue().isMovementBlocked(),false);assert.equal(f.p.getAttribute('charting:drink-cinematic')??null,null);assert.equal(scenes.states.has(f.p),false);
+});
+test('heady beer cut short at +0 gives the heads without ever turning the minimap off',t=>{
+ const f=captain(t),out=f.p.getPacketSender(),mid=c.CacheDefinitions.getVarbitId('minimap_state'),minimap=[],vb=out.sendVarbit.bind(out);
+ t.mock.method(out,'sendVarbit',(id,value)=>{if(id===mid)minimap.push(value);return vb(id,value);});
+ apply(f,'headless_unicornman');PM.emitPlayerLogout({player:f.p,username:f.p.getUsername()});ticks(10);
+ assert.equal(f.p.getInventory().getFreeSlots(),0);assert.equal(minimap.includes(2),false);
 });
 test('goldless ale removes at most100 carried coins and leaves bank coins untouched',t=>{
  const f=captain(t),id=c.ItemIdentifiers.COINS;f.p.getInventory().adds(id,60);f.p.getBank(0).adds(id,1000);apply(f,'goldless_ale');assert.equal(f.p.getInventory().getAmount(id),0);assert.equal(f.p.getBank(0).getAmount(id),1000);
@@ -256,7 +284,7 @@ test('temporary control flags are cleared on relog without replaying the old sce
  PM.emitPlayerLogin({player:f.p,username:f.p.getUsername(),isNewAccount:false});
  assert.equal(f.p.getAttribute('charting:drink-cinematic'),null);assert.equal(f.p.getAttribute('charting:fishtongue-active'),null);assert.equal(scenes.states.has(f.p),false);
 });
-for(const key of ['slug_balm','way_home','elven_wine','kgp_martini','winter_sun','portal_perry','sea_shandy','exiles_welcome','bankers_draught','sea_spray','alco_sol','endless_night','mango_gin','fishtongue_tonic','crocodile_tears'])test(`delayed ${key} finishes or cancels without leaving a control lock`,t=>{
+for(const key of ['slug_balm','way_home','elven_wine','kgp_martini','winter_sun','portal_perry','sea_shandy','exiles_welcome','bankers_draught','sea_spray','alco_sol','endless_night','mango_gin','fishtongue_tonic','crocodile_tears','headless_unicornman'])test(`delayed ${key} finishes or cancels without leaving a control lock`,t=>{
  const f=captain(t),errors=[];t.mock.method(console,'error',(...args)=>errors.push(args.map(String).join(' ')));
  apply(f,key);ticks(140);assert.equal(scenes.states.has(f.p),false);assert.equal(f.p.getAttribute('charting:drink-cinematic')??null,null);assert.equal(errors.length,0,errors.join('\n'));
 });

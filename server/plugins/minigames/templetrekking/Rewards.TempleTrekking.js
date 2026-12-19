@@ -142,6 +142,11 @@ function readTome(event) {
   for (const [skill, ids] of Object.entries(tomes.items)) {
     const tier = ids.indexOf(itemId);
     if (tier < 0) continue;
+    const [least] = tomes.xp[tier];
+    if (!player.getSkillManager().canGainExperience(Common.core.Skill[skill], least, true)) {
+      player.sendMessage("You cannot gain experience in that skill right now.");
+      return true;
+    }
     const inventory = player.getInventory();
     if (inventory.getItems()[slot]?.getId?.() === itemId) inventory.setItem(slot, new Common.core.Item(-1, 0));
     else inventory.deleteNumber(itemId, 1);

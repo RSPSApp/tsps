@@ -31,6 +31,9 @@
 // is) if it read no NpcInfo or no SynthSound lines, or built no NPCs: a plain `>` redirect would empty
 // the table when the input is in another format.
 //
+// `--check-table` reads no captures and exits 1 when a committed entry is a sound the scan would drop
+// (run by tests/mine-npc-combat-sounds.test.cjs).
+//
 // Live sends an NPC's combat sounds as private synths (SynthSound) to the player in the fight, in
 // the same tick as the NPC's own update: a hit sound when the NPC is hit, an attack sound when it
 // plays an attack animation, a death sound when it plays its death animation. The packet names no
@@ -65,6 +68,13 @@ const MIN_SPECIFIC = 0.3;
 // A variant no capture shows fighting sounds as the same monster that one does (variant -> that id): the
 // Wilderness Slayer Cave's abyssal demon (11239) and jelly (11241), only ever recorded walking past or not at all.
 const SOUNDS_AS = new Map([[11239, 415], [11241, 437]]);
+/**
+ * A variant the captures miss some of the kinds of, taken from the monster it is a form of (variant -> that
+ * id); what it already has of its own is kept. The Inferno's summoned Jal-Xil, Jal-Zek and JalTok-Jad
+ * (7702-7704) are only ever met inside TzKal-Zuk's fight, which no public capture reaches, so none of the
+ * three is seen dying - live plays the death sound the same monster plays in the waves.
+ */
+const SOUNDS_LIKE = new Map([[7702, 7698], [7703, 7699], [7704, 7700]]);
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 
@@ -128,10 +138,12 @@ function knownSounds() {
         }
     };
     for (const dir of ["src", "plugins"]) walk(path.join(here, "..", dir));
-    // JSON data beside the plugins: numbers under any key containing "sound".
+    // JSON data beside the plugins: numbers under any key containing "sound", but not one that names a
+    // property of a sound (grotesque-guardians.json's `"soundDelay": 230` is a delay, not sound 230).
+    const isSoundKey = (k) => /sound/i.test(k) && !/sounds?_?(delay|range|radius|ticks|step|points|attenuation|at)$/i.test(k);
     const json = (value, inSound) => {
         if (Array.isArray(value)) value.forEach((v) => json(v, inSound));
-        else if (value && typeof value === "object") for (const [k, v] of Object.entries(value)) json(v, inSound || /sound/i.test(k));
+        else if (value && typeof value === "object") for (const [k, v] of Object.entries(value)) json(v, inSound || isSoundKey(k));
         else if (typeof value === "number" && inSound) known.add(value);
     };
     const walkJson = (dir) => {
@@ -147,14 +159,65 @@ function knownSounds() {
 const known = knownSounds();
 /**
  * Sounds a plugin plays for some NPCs only: left out for those, kept for every other NPC that makes them.
- * An empty list is a send tied to no NPC's own hit, attack or death (a projectile landing, a cloud fading).
+ * An empty list is a send that never goes with the combat hooks' own for any NPC this table names: one
+ * tied to no NPC's own hit, attack or death (a projectile landing, a cloud fading, a trap), or one a
+ * scripted fight sends from its own script while its NPC never attacks through the combat hooks.
+ *
+ * Every sound the scan finds that this table still sends needs a line here: `--check-table` (run by
+ * tests/mine-npc-combat-sounds.test.cjs) fails on any table entry the scan would drop on the next run, so
+ * a plugin that starts playing one of the table's sounds cannot quietly make the table unreproducible.
  */
 const SCOPED_SOUNDS = new Map([
     [4020, [13671]], // the Araxxor Mirrorback's hit (bosses/araxxor); Nylocas and other araxytes keep it
-    [3403, [8059, 8061]], // Vorkath's ranged shot landing (bosses/vorkath); Jal-Ak keeps its attack
+    // Vorkath's ranged shot landing (bosses/vorkath), then the Inferno's four, whose plugin sends the
+    // rock, magic and arrow sounds itself, the arrow 50 cycles late (plugins/minigames/inferno).
+    [3403, [8059, 8061, 7693, 7694, 7695]], // the rock landing: Vorkath, Jal-Ak, Jal-AkRek-Mej, Jal-AkRek-Xil
+    [595, [7693, 7694, 7695]], // the blob's magic: Jal-Ak, Jal-AkRek-Mej, Jal-AkRek-Xil; Jal-AkRek-Ket keeps it
+    [598, [7698]], // Jal-Xil's shot; Jal-Zek and every other shooter keep it
     [795, []], [796, []], // Zulrah's toxic cloud fading (bosses/zulrah)
+    // Akkha's own hit reaction: the Path of Het's boss room sends toa_akkha_defend_01 itself, as live
+    // does - an area sound of range 10 at the NPC, where this table's sounds are private synths on
+    // the attacker. Live's rev 227 and rev 243 captures both carry it as a sound_area_v2 on the hit
+    // tick, so nothing here should send it as a synth again; every other NPC keeps it.
+    [5688, [
+        11789, 11790, 11791, 11792, 11793, 11794, 11795, 11796, 11797, 11798, 11799, // Akkha's forms, then his shadows
+    ]],
+    // Mage Arena I's Kolodion (minigames/magearena) plays his own: a death sound per form and a cast sound
+    // per god spell. Giants keep their hit 451, the NPCs that make 399 keep it, the battle mages their casts.
+    [451, [1606]], [399, [1609]], // KOLODION_4's and KOLODION_7's deaths
+    [1652, [1605, 1606, 1607, 1608, 1609]], [1654, [1605, 1606, 1607, 1608, 1609]], // Claws of Guthix, Flames of Zamorak
+    [448, [8736]], // the Iorwerth moss giant's attack (npcs/IorwerthMossGiants); other giants keep it
+    [600, [12818]], // the Colosseum Manticore's hit, an area sound (minigames/colosseum); the TzHaar keep it
+    [822, [7859]], // Derwen's summon (Mage Arena II followers); the tanglefoot keeps it
+    [274, [5867, 5868, 5869]], // Cerberus's summoned souls leaving (bosses/data/cerberus.json); spectres keep it
+    [312, []], // Darkmeyer Frank's petting sound (npcs/DarkmeyerFrank)
+    [606, []], [607, []], // the Hunter lizard trap's spook and escape (skills/hunter/Dungeon.Hunter)
+    [882, []], // a juvenile vampyre dusting when cured (npcs/vampyrejuveniles), not a combat death
+    // Scripted fights whose sounds the combat hooks don't add: the Echo Dusk's cone, on the same id (7888) the
+    // normal Grotesque Guardians fight attacks with (its hook swing says it plays its own sounds); Kephri's
+    // throw, her room resetting her combat;
+    // Ba-Ba's boulder wave and rockfall, area sounds of her room's script (the Wardens' Ba-Ba keeps 6014).
+    [428, []], [1471, []], [6435, []], [5960, []], [6014, []],
 ]);
 const isKnown = (sound, npc) => known.has(sound) && (SCOPED_SOUNDS.get(sound)?.includes(npc) ?? true);
+// `--check-table`: read no captures; list every entry of the committed table that this scan would leave out
+// on the next run (exit 1 if any), so the table stays what a rerun on the same captures writes.
+if (process.argv.includes("--check-table")) {
+    const table = JSON.parse(fs.readFileSync(path.join(here, "../data/definitions/npc-combat-sounds.json"), "utf8")).npcs;
+    const dropped = [];
+    for (const [npc, kinds] of Object.entries(table)) {
+        for (const [kind, list] of Object.entries(kinds)) {
+            for (const [sound] of list) if (isKnown(sound, Number(npc))) dropped.push(`${npc} ${kind} ${sound}`);
+        }
+    }
+    if (dropped.length) {
+        console.error(`mine-npc-combat-sounds: ${dropped.length} table entries are sounds the server already plays and `
+            + `would be left out on the next run; scope them in SCOPED_SOUNDS (or leave them out of the table):\n  ${dropped.join("\n  ")}`);
+        process.exit(1);
+    }
+    console.log("mine-npc-combat-sounds: the table agrees with the already-played scan.");
+    process.exit(0);
+}
 const captured = JSON.parse(fs.readFileSync(path.join(here, "../data/definitions/npc-captured-animations.json"), "utf8")).npcs;
 const animKind = new Map();
 for (const [id, npc] of Object.entries(captured)) {
@@ -389,6 +452,11 @@ for (const [sound, list] of candidates) {
 }
 for (const npc of Object.values(npcs)) for (const list of Object.values(npc)) list.sort((a, b) => a[0] - b[0]);
 for (const [variant, id] of SOUNDS_AS) if (!npcs[variant] && npcs[id]) npcs[variant] = npcs[id];
+for (const [variant, id] of SOUNDS_LIKE) {
+    if (!npcs[id]) continue;
+    const npc = (npcs[variant] ??= {});
+    for (const [kind, list] of Object.entries(npcs[id])) npc[kind] ??= [...list];
+}
 
 // Fixed key order, so a rerun on the same captures gives the same bytes whatever order rg read the files in.
 const ordered = (npc) => Object.fromEntries(["hit", "attack", "death"].filter((kind) => npc[kind]).map((kind) => [kind, npc[kind]]));

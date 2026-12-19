@@ -23,9 +23,13 @@ const SLOW_STEPS = [0, ...RAMP];
 const MAX_TEMPERATURE = 1000;
 const PASSIVE_PERIOD = 2;
 
+// rsprox 923357 (rev 243, members world) ticks 2782 and 3056: the tick after a run reaches 1000 or 0 plays the dip
+// once more, without its sound or a change, and opens this message box.
 const SOURCE = {
-  LAVA: { direction: 1, anim: 827, sound: 1019 },
-  WATERFALL: { direction: -1, anim: 832, sound: 1006 },
+  LAVA: { direction: 1, anim: 827, sound: 1019,
+    done: "The preform is already hot enough. You'll gain nothing from heating it further." },
+  WATERFALL: { direction: -1, anim: 832, sound: 1006,
+    done: "The preform is already cold enough. You'll gain nothing from cooling it further." },
 };
 
 function start(player, source, steps) {
@@ -64,6 +68,14 @@ function stop(player) {
   Shared.animate(player, -1);
 }
 
+/** A run that reached its limit ends with one more dip and the "already hot/cold enough" box. */
+function finish(player, source) {
+  Shared.setWork(player, null);
+  Shared.animate(player, source.anim);
+  const { DialogueChainBuilder, StatementDialogue } = Shared.core();
+  player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new StatementDialogue(0, source.done)));
+}
+
 function change(player, delta) {
   const temperature = Shared.get(player, Shared.VARBIT.TEMPERATURE);
   Shared.set(player, Shared.VARBIT.TEMPERATURE, Math.max(0, Math.min(MAX_TEMPERATURE, temperature + delta)));
@@ -84,7 +96,7 @@ function tick(player, now) {
   const temperature = Shared.get(player, Shared.VARBIT.TEMPERATURE);
   const done = state.source.direction > 0 ? reachedMax || temperature >= MAX_TEMPERATURE : temperature <= 0;
   if (done) {
-    stop(player);
+    finish(player, state.source);
     return;
   }
   const step = state.steps[Math.min(state.step, state.steps.length - 1)];

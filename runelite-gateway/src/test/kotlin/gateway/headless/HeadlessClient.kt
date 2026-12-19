@@ -15,8 +15,8 @@ import net.rsprox.cache.api.type.NpcType
 import net.rsprox.cache.api.type.VarBitType
 import net.rsprox.protocol.session.AttributeMap
 import net.rsprox.protocol.session.Session
-import net.rsprox.protocol.v242.ServerPacketDecoderServiceV242
-import net.rsprox.protocol.v242.game.outgoing.decoder.prot.GameServerProt
+import net.rsprox.protocol.v243.ServerPacketDecoderServiceV243
+import net.rsprox.protocol.v243.game.outgoing.decoder.prot.GameServerProt
 import java.io.DataInputStream
 import java.io.DataOutputStream
 import java.io.EOFException
@@ -44,6 +44,7 @@ class HeadlessClient(private val host: String, private val port: Int) {
             check(status == 0) { "JS5 handshake refused: $status" }
             out.writeByte(JS5_URGENT_REQUEST)
             out.writeByte(archive)
+            out.writeByte(group ushr 16)
             out.writeShort(group)
             out.flush()
             readJs5Response(input, archive, group)
@@ -179,8 +180,8 @@ class HeadlessClient(private val host: String, private val port: Int) {
                 OPNPC1,
                 Unpooled.buffer().toJagByteBuf().apply {
                     p1Alt3(0) // ctrl
-                    p2(index)
-                    p1Alt2(0) // subop
+                    p2Alt3(index)
+                    p1Alt1(0) // subop
                 }.buffer.let { it.array().copyOf(it.writerIndex()) },
             )
 
@@ -189,8 +190,8 @@ class HeadlessClient(private val host: String, private val port: Int) {
             sendFixed(
                 RESUME_PAUSEBUTTON,
                 Unpooled.buffer().toJagByteBuf().apply {
-                    p2Alt2(sub)
-                    p4Alt3((interfaceId shl 16) or componentId)
+                    p4Alt1((interfaceId shl 16) or componentId)
+                    p2Alt3(sub)
                 }.buffer.let { it.array().copyOf(it.writerIndex()) },
             )
 
@@ -206,12 +207,12 @@ class HeadlessClient(private val host: String, private val port: Int) {
             sendFixed(
                 IF_BUTTONT,
                 Unpooled.buffer().toJagByteBuf().apply {
-                    p4(target)
-                    p2Alt2(selectedObj)
-                    p4Alt2(selected)
-                    p2Alt2(selectedSub)
-                    p2Alt1(targetSub)
+                    p2Alt3(targetSub)
+                    p4Alt1(target)
+                    p2Alt1(selectedSub)
+                    p4(selected)
                     p2(targetObj)
+                    p2(selectedObj)
                 }.buffer.let { it.array().copyOf(it.writerIndex()) },
             )
 
@@ -220,9 +221,9 @@ class HeadlessClient(private val host: String, private val port: Int) {
             sendFixed(
                 OPNPC2,
                 Unpooled.buffer().toJagByteBuf().apply {
-                    p1Alt3(0) // ctrl
-                    p2Alt1(index)
                     p1Alt1(0) // subop
+                    p2Alt1(index)
+                    p1Alt2(0) // ctrl
                 }.buffer.let { it.array().copyOf(it.writerIndex()) },
             )
 
@@ -231,10 +232,10 @@ class HeadlessClient(private val host: String, private val port: Int) {
             sendVarShort(
                 IF_SCRIPT_TRIGGER,
                 Unpooled.buffer().toJagByteBuf().apply {
-                    p2Alt2(0xFFFF) // obj
-                    p4Alt1(0) // crc
-                    p4Alt1((interfaceId shl 16) or componentId)
+                    p2(0xFFFF) // obj
                     p2Alt2(0xFFFF) // sub
+                    p4Alt3((interfaceId shl 16) or componentId)
+                    p4Alt2(0) // crc
                     var zigzag = (argument shl 1) xor (argument shr 31)
                     while (zigzag and 0x7F.inv() != 0) {
                         p1((zigzag and 0x7F) or 0x80)
@@ -249,25 +250,25 @@ class HeadlessClient(private val host: String, private val port: Int) {
             sendFixed(
                 IF_BUTTOND,
                 Unpooled.buffer().toJagByteBuf().apply {
-                    p2(toObj)
-                    p2Alt3(fromSub)
-                    p2Alt2(fromObj)
-                    p4((toInterface shl 16) or toComponent)
+                    p4Alt3((toInterface shl 16) or toComponent)
                     p2Alt2(toSub)
-                    p4Alt2((fromInterface shl 16) or fromComponent)
+                    p4Alt1((fromInterface shl 16) or fromComponent)
+                    p2Alt1(toObj)
+                    p2Alt2(fromSub)
+                    p2Alt3(fromObj)
                 }.buffer.let { it.array().copyOf(it.writerIndex()) },
             )
 
-        /** OPLOC1_V3: a loc's first op, with the three-byte loc id the rev 242 client sends. */
+        /** OPLOC1_V3: a loc's first op, with the three-byte loc id the rev 243 client sends. */
         fun opLoc1(id: Int, x: Int, z: Int) =
             sendFixed(
                 OPLOC1_V3,
                 Unpooled.buffer().toJagByteBuf().apply {
                     p1Alt3(0) // subop
-                    p2(z)
-                    p2Alt3(x)
+                    p2(x)
                     p3(id)
                     p1(0) // control key
+                    p2Alt3(z)
                 }.buffer.let { it.array().copyOf(it.writerIndex()) },
             )
 
@@ -276,8 +277,8 @@ class HeadlessClient(private val host: String, private val port: Int) {
             sendFixed(
                 OPPLAYER4,
                 Unpooled.buffer().toJagByteBuf().apply {
-                    p1Alt1(0) // ctrl
-                    p2(index)
+                    p2Alt2(index)
+                    p1Alt2(0) // ctrl
                 }.buffer.let { it.array().copyOf(it.writerIndex()) },
             )
 
@@ -312,16 +313,22 @@ class HeadlessClient(private val host: String, private val port: Int) {
             sendVarByte(
                 MOVE_GAMECLICK,
                 Unpooled.buffer().toJagByteBuf().apply {
-                    p1Alt2(keys)
                     p2(x)
-                    p2Alt2(z)
+                    p2Alt3(z)
+                    p1Alt1(keys)
                 }.buffer.let { it.array().copyOf(it.writerIndex()) },
             )
-        private val decoder = ServerPacketDecoderServiceV242(huffman, CacheProvider { NoCache })
+        private val decoder = ServerPacketDecoderServiceV243(huffman, CacheProvider { NoCache })
         private val session = Session(index, AttributeMap())
+
+        private val prefetched = java.util.ArrayDeque<IncomingMessage>()
+
+        /** Restore setup observations so each test still sees the complete login stream. */
+        fun unread(messages: List<IncomingMessage>) { messages.asReversed().forEach(prefetched::addFirst) }
 
         /** The next packet, or null on timeout or a closed stream. */
         fun next(): IncomingMessage? {
+            if (prefetched.isNotEmpty()) return prefetched.removeFirst()
             val prot =
                 try {
                     var opcode = (input.readUnsignedByte() - cipher.nextInt()) and 0xFF
@@ -431,7 +438,7 @@ class HeadlessClient(private val host: String, private val port: Int) {
     private fun net.rsprot.buffer.JagByteBuf.liveCrcs() = repeat(LIVE_CRC_COUNT) { p4(0) }
 
     private fun readJs5Response(input: DataInputStream, archive: Int, group: Int): ByteArray {
-        check(input.readUnsignedByte() == archive && input.readUnsignedShort() == group) { "JS5 answered another group" }
+        check(input.readUnsignedByte() == archive && ((input.readUnsignedByte() shl 16) or input.readUnsignedShort()) == group) { "JS5 answered another group" }
         val out = java.io.ByteArrayOutputStream()
         val compression = input.readUnsignedByte()
         val length = input.readInt()
@@ -439,7 +446,7 @@ class HeadlessClient(private val host: String, private val port: Int) {
         out.write(compression)
         out.writeBytes(BigInteger.valueOf(length.toLong()).toByteArray().let { ByteArray(4 - it.size) + it })
         var written = 5
-        var blockOffset = 8 // archive, group and the container header already read
+        var blockOffset = 9 // archive, 24-bit group and the container header already read
         while (written < total) {
             if (blockOffset == JS5_BLOCK) {
                 check(input.readUnsignedByte() == 0xFF) { "missing JS5 block marker" }
@@ -453,7 +460,7 @@ class HeadlessClient(private val host: String, private val port: Int) {
     }
 
     private companion object {
-        const val REVISION = 242
+        const val REVISION = 243
         const val TIMEOUT_MS = 15_000
         const val INIT_GAME_CONNECTION = 14
         const val INIT_JS5REMOTE_CONNECTION = 15
@@ -461,7 +468,7 @@ class HeadlessClient(private val host: String, private val port: Int) {
         const val JS5_URGENT_REQUEST = 1
         const val JS5_BLOCK = 512
         const val LOGIN_OK = 2
-        // Client opcodes follow rsprot's revision; the payloads below are laid out as its 242 decoders read them.
+        // Client opcodes follow rsprot's revision; the payloads below are laid out as its 243 decoders read them.
         val MOVE_GAMECLICK = GameClientProt.MOVE_GAMECLICK.opcode
         val OPPLAYER4 = GameClientProt.OPPLAYER4.opcode
         val IF_BUTTOND = GameClientProt.IF_BUTTOND.opcode

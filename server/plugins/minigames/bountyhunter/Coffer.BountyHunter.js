@@ -41,12 +41,6 @@ function playerMinimumDeposit(player) {
   return minimumDeposit(player.getSkillManager().getCombatLevel());
 }
 
-/** Bot supplies cover the entry fee again after a death. */
-function fundToMinimum(player) {
-  const minimum = playerMinimumDeposit(player);
-  if (balance(player) < minimum) player.setAttribute(COFFER_ATTRIBUTE, minimum);
-}
-
 function coins(player) {
   return player.getInventory().getAmount(core.ItemIdentifiers.COINS);
 }
@@ -116,7 +110,7 @@ function died({ player, killer, skulled }) {
   // coins stay in the victim's coffer. This paid the killer directly, so an Ironman got another player's coins.
   if (core.PlayerDeathTask.lootOwner(player, killer) !== killer) return;
   const cost = deathCost(player, skulled);
-  if (cost <= 0) return;
+  if (cost <= 0 || !core.PlayerDeathTask.allowsLoot(player, killer, core.ItemIdentifiers.COINS)) return;
   player.setAttribute(COFFER_ATTRIBUTE, balance(player) - cost);
   killer.getInventory().forceAdd(killer, new core.Item(core.ItemIdentifiers.COINS, cost));
 }
@@ -149,4 +143,4 @@ module.exports = function attachBountyHunterCoffer(api) {
   api.onCustomEvent("bounty-hunter:coffer-balance", answerBalance);
   api.onCustomEvent("bounty-hunter:minimum-deposit", answerMinimumDeposit);
 };
-Object.assign(module.exports, { balance, minimumDeposit, playerMinimumDeposit, fundToMinimum, deathCost, deposit, withdraw, died });
+Object.assign(module.exports, { balance, minimumDeposit, playerMinimumDeposit, deathCost, deposit, withdraw, died });

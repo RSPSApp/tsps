@@ -114,6 +114,7 @@ test("dismissing the real welcome screen restores the custom summary after its s
   sender.sendRootInterface = id => { root = id; return sender; };
   sender.sendInterfaceFlags = () => sender;
   p.getUsername = () => "Test Player";
+  p.getDialogueManager = () => ({ refreshCurrent() {} });
   p.getSession = () => ({
     sendClientPacket(packet) {
       p.mounts.push([packet.targetUid, packet.groupId]);
@@ -414,7 +415,7 @@ test("the countBotKills world setting adds bot kills and deaths to the player to
   wilderness = false;
   death(f, player({}, true), p);
   assert.equal(f.query(p).playerKills, 8, "outside the Wilderness, only an area that claims the fight counts");
-  f.api.onCustomEvent("pvp:bot-fight-counts", request => { request.allowed = true; });
+  f.api.onCustomEvent("pvp:wilderness-fight", request => { request.allowed = true; });
   death(f, player({}, true), p);
   assert.equal(f.query(p).playerKills, 9, "a claimed area (the Bounty Hunter crater) counts");
   f.api.onCustomEvent("pvp:count-stats", event => { event.allow = false; });

@@ -23,7 +23,7 @@ function botFightCountsAsPvp(killer, victim) {
   const { Wilderness } = pluginApi.core;
   if (Wilderness.isGeographicPvp(killer?.getLocation?.()) && Wilderness.isGeographicPvp(victim?.getLocation?.())) return true;
   const request = { killer, victim, allowed: false };
-  pluginApi.emitCustomEvent("pvp:bot-fight-counts", request);
+  pluginApi.emitCustomEvent("pvp:wilderness-fight", request);
   return request.allowed === true;
 }
 

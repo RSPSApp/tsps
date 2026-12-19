@@ -14,8 +14,7 @@
 const Common = require("./Common.GroupIronman");
 const Store = require("./Store.GroupIronman");
 
-function unsafeArea(player) {
-  const area = player.getArea?.();
+function unsafeArea(area) {
   return !!area && Common.data.hardcoreUnsafeAreas.plugins.includes(area.pluginName);
 }
 
@@ -39,11 +38,15 @@ function hardcoreRecord(group) {
   return record?.variant === "hardcore" && record.formed ? record : null;
 }
 
-/** onPlayerDeath: a member's dangerous or Hardcore-unsafe death. */
+/**
+ * "player:died" { player, itemsLost, area }: a member's dangerous or Hardcore-unsafe death. Every death
+ * reaches it (`onPlayerDeath` stops at the first handler that takes the respawn, as most of the unsafe
+ * areas do), with the area died in: by now the player may have been moved out of it.
+ */
 function death(event) {
-  const { player, itemsLost } = event;
+  const { player, itemsLost, area } = event;
   if (Common.modeOf(player) !== Common.modeOfVariant("hardcore")) return;
-  if (itemsLost !== true && !unsafeArea(player)) return;
+  if (itemsLost !== true && !unsafeArea(area)) return;
   const { group } = Common.groupOf(player);
   const record = hardcoreRecord(group);
   if (record) loseLife(record, group, player.getDisplayName?.() ?? player.getUsername(), "lifeLost");

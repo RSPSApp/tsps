@@ -11,8 +11,9 @@
  * - Priest statues strike a checkerboard in front of them: a 2-tick stun, no damage.
  * - Strange tiles push the player on (forward) or back (backward) along their travel, 3-7 tiles.
  *
- * A hit: the damage by tier, the death animation 2 ticks later and the fade, then the player is
- * back at the checkpoint of the corridor they were hit in. The timer doesn't stop.
+ * A hit: the damage by tier, the death animation 2 ticks later (1 for a hit taken standing still)
+ * and the fade, then the player is back at the checkpoint of the corridor they were hit in. The
+ * timer doesn't stop.
  *
  * Everything is found in the floor's own instance from the cache map's locs; tiles here are
  * template tiles, turned into the instance's with `area.at`.
@@ -271,11 +272,11 @@ function tickFires(run, danger) {
       const f = mod(t - ready, trap.period);
       if (f < fire.statue.length && (frame == null || f < frame)) frame = f;
     }
+    // Recorded (104062): the statue and its blast are sent every tick, idle between attacks.
+    const idle = fire.statue.length - 1;
+    locAnim(run, trap.statue, fire.statue[frame ?? idle], trap.at);
+    locAnim(run, trap.blast, fire.blastSeqs[frame ?? idle] ?? fire.blastSeqs[idle], trap.at);
     if (frame == null) continue;
-    const previous = frame > 0 ? fire.statue[frame - 1] : null;
-    if (fire.statue[frame] !== previous) locAnim(run, trap.statue, fire.statue[frame], trap.at);
-    const blastSeq = fire.blastSeqs[frame];
-    if (blastSeq && blastSeq !== fire.blastSeqs[frame - 1]) locAnim(run, trap.blast, blastSeq, trap.at);
     if (frame === fire.hitStart) danger.standing.push(...trap.tiles.map((tile) => [tile, trap.tier]));
     if (frame >= fire.hitStart && frame <= fire.hitEnd) danger.entering.push(...trap.tiles.map((tile) => [tile, trap.tier]));
   }
@@ -294,9 +295,12 @@ function tickCrossbows(run, danger) {
         [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
       }
       statue.fired = shuffled.slice(0, crossbow.lanesFired[String(statue.tier)]);
-      for (const lane of statue.lanes) locAnim(run, lane.object, crossbow.seqs[0], lane.tile);
-    } else if (f < crossbow.seqs.length) {
-      for (const lane of statue.fired) locAnim(run, lane.object, crossbow.seqs[f], lane.tile);
+    }
+    // Recorded (104062): every lane each tick of the attack, the fired ones its frame and the
+    // rest idle; nothing on a 6-tick cycle's last tick.
+    if (f < crossbow.seqs.length) {
+      const idle = crossbow.seqs[crossbow.seqs.length - 1];
+      for (const lane of statue.lanes) locAnim(run, lane.object, statue.fired.includes(lane) ? crossbow.seqs[f] : idle, lane.tile);
     }
     if (f !== 2) continue;
     for (const lane of statue.fired) {
@@ -466,10 +470,22 @@ function wearingHallowedRing(player) {
   return ring === ItemIdentifiers.HALLOWED_RING || ring === ItemIdentifiers.HALLOWED_RING_2;
 }
 
-function hit(run, tier, tile) {
+/**
+ * A trap's hit at template `tile`. `standing`: taken standing still, whose death, move, fade and
+ * HUD come a tick sooner than a hit stepped into (recorded in all four runs).
+ */
+function hit(run, tier, tile, standing = false) {
   const { player } = run;
   const { HitDamage, HitMask } = Common.core;
-  const respawn = T().respawn;
+  const recorded = T().respawn;
+  const sooner = standing ? recorded.standingSooner : 0;
+  const respawn = {
+    ...recorded,
+    deathAt: recorded.deathAt - sooner,
+    moveAt: recorded.moveAt - sooner,
+    fadeInAt: recorded.fadeInAt - sooner,
+    hudAt: recorded.hudAt - sooner,
+  };
   const traps = run.traps;
   traps.recovering = true;
   traps.pendingHit = null;
@@ -506,6 +522,7 @@ function hit(run, tier, tile) {
     traps.here = to;
     traps.prev = to;
     player.performAnimation(new Common.core.Animation(-1));
+    Common.clearGraphic(player);
   });
   run.schedule(respawn.fadeInAt, () => Common.fade(player, false));
   run.schedule(respawn.hudAt, () => {
@@ -526,6 +543,8 @@ function stunPlayer(run) {
   player.getMovementQueue().setBlockMovement?.(true);
   run.traps.stunned = true;
   const traps = run.traps;
+  // Recorded: the stun's spotanim is cleared 2 ticks on.
+  run.schedule(lightning.stunTicks, () => Common.clearGraphic(player));
   run.schedule(lightning.stunTicks + 1, () => {
     traps.stunned = false;
     if (!traps.recovering) player.getMovementQueue().setBlockMovement?.(false);
@@ -584,7 +603,7 @@ function tick(run) {
   } else if (!moved) {
     const struck = danger.standing.find(([tile]) => tileKey(...tile) === key);
     if (struck) {
-      hit(run, struck[1], here);
+      hit(run, struck[1], here, true);
       return;
     }
   } else {

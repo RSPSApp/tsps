@@ -29,7 +29,13 @@ function tileFactsOf(player) {
   if (cached && location && cached.x === location.x && cached.y === location.y && cached.z === location.z) {
     return cached;
   }
-  const tile = Location.readTile(location);
+  const facts = factsOfTile(Location.readTile(location));
+  if (facts) tileFacts.set(player, facts);
+  return facts;
+}
+
+/** The Wilderness facts of a tile, from the map alone (what a client works out from the minimap and the map). */
+function factsOfTile(tile) {
   if (!tile) {
     return null;
   }
@@ -48,10 +54,14 @@ function tileFactsOf(player) {
     inWilderness: pvpArea && !safe,
     pvpOverlay: needsPvpOverlay(tile),
     level: Wilderness.levelAt(tile.x, tile.y),
-    multiIcon: Wilderness.isMulti(tile.x, tile.y, tile.getZ()) ? 1 : 0,
   };
-  tileFacts.set(player, facts);
   return facts;
+}
+
+/** The Wilderness level at a tile as the attack rule counts it: 0 on safe ground and outside the Wilderness. */
+function wildernessLevelOfTile(location) {
+  const facts = factsOfTile(Location.readTile(location));
+  return !facts || facts.safe ? 0 : facts.inWilderness ? facts.level : 0;
 }
 
 // ---------------------------------------------------------------------------
@@ -154,8 +164,11 @@ function wildernessLevelOf(player) {
  * levelled tile keeps its +15 bonus and each unlevelled tile uses the configured range.
  */
 function wildernessAttackRange(attacker, target) {
-  const attackerLevel = wildernessLevelOf(attacker);
-  const targetLevel = wildernessLevelOf(target);
+  return attackRangeFor(wildernessLevelOf(attacker), wildernessLevelOf(target));
+}
+
+/** The range rule on plain numbers (each side's Wilderness level), so a client can apply it to what it sees. */
+function attackRangeFor(attackerLevel, targetLevel) {
   if (hasGlobalWorldTag("pvp")) {
     const attackerRange = attackerLevel > 0 ? attackerLevel + PVP_WORLD_ATTACK_RANGE : unlevelledPvpRange;
     const targetRange = targetLevel > 0 ? targetLevel + PVP_WORLD_ATTACK_RANGE : unlevelledPvpRange;
@@ -170,15 +183,20 @@ function wildernessAttackRange(attacker, target) {
  * unattackable candidates before spending a tick pathing towards them.
  */
 function canAttackByWildernessLevel(attacker, target) {
-  const range = wildernessAttackRange(attacker, target);
+  return levelRangeAllows(wildernessLevelOf(attacker), wildernessLevelOf(target), combatLevelOf(attacker), combatLevelOf(target));
+}
+
+/** The level-range rule on plain numbers: Wilderness levels and combat levels of both sides. */
+function levelRangeAllows(attackerLevel, targetLevel, attackerCombat, targetCombat) {
+  const range = attackRangeFor(attackerLevel, targetLevel);
   if (range === 0 && !hasGlobalWorldTag("pvp")) {
     return true;
   }
-  return Math.abs(combatLevelOf(attacker) - combatLevelOf(target)) <= range;
+  return Math.abs(attackerCombat - targetCombat) <= range;
 }
 
 function sendThrottled(player, messages) {
-  if (!player || player?.isPlayerBot?.() === true) {
+  if (!player) {
     return;
   }
   const now = World.getProcessCycle();
@@ -190,17 +208,6 @@ function sendThrottled(player, messages) {
   for (const message of messages) {
     sender?.sendMessage?.(message);
   }
-}
-
-const CLAN_CHAT_ATTRIBUTE = "clan-chat:channel";
-
-function shareClanChat(attacker, target) {
-  if (!attacker || !target || attacker === target) {
-    return false;
-  }
-  const attackerClan = attacker.getAttribute?.(CLAN_CHAT_ATTRIBUTE);
-  const targetClan = target.getAttribute?.(CLAN_CHAT_ATTRIBUTE);
-  return attackerClan != null && attackerClan === targetClan;
 }
 
 // ---------------------------------------------------------------------------
@@ -229,7 +236,7 @@ const lastSafeBadgeVisible = new WeakMap();
 const lastLevelRowVisible = new WeakMap();
 
 function mountPvpIcons(player) {
-  if (!player || player?.isPlayerBot?.() === true) {
+  if (!player) {
     return;
   }
   const sender = player.getPacketSender();
@@ -273,7 +280,7 @@ function syncPvpIcons(player, visible) {
 // follows PvP ground, the crossed skull follows safe ground, and the level row only exists
 // where a level does.
 function syncOverlay(player, facts) {
-  if (!player || player?.isPlayerBot?.() === true) {
+  if (!player) {
     return;
   }
   syncPvpIcons(player, facts?.pvpOverlay === true);
@@ -293,7 +300,7 @@ function syncLevelRow(player, levelled) {
 }
 
 function syncSafeBadge(player, inSafeZone) {
-  if (!player || player?.isPlayerBot?.() === true || lastSafeBadgeVisible.get(player) === inSafeZone) {
+  if (!player || lastSafeBadgeVisible.get(player) === inSafeZone) {
     return;
   }
   lastSafeBadgeVisible.set(player, inSafeZone);
@@ -311,7 +318,9 @@ function syncWildernessState(player, inWilderness) {
 
 function syncPvpLayout(player, facts, force = false) {
   // Packed rather than a string: this runs every tick for everyone standing in the Wilderness.
-  const state = (facts.level << 16) | (combatLevelOf(player) << 1) | facts.multiIcon;
+  // Script 386 places the level block by the multi icon, which AreaManager sets before this runs
+  // (including a cave's own multi flag), so the layout follows the icon the client already has.
+  const state = (facts.level << 16) | (combatLevelOf(player) << 1) | (player.getMultiIcon() & 1);
   if (!force && lastPvpLayoutState.get(player) === state) {
     return;
   }
@@ -326,7 +335,7 @@ function syncPvpLayout(player, facts, force = false) {
 }
 
 function refreshWildernessUi(player, facts, inWilderness) {
-  if (!player || player?.isPlayerBot?.() === true || !facts) {
+  if (!player || !facts) {
     return;
   }
 
@@ -342,9 +351,6 @@ function refreshWildernessUi(player, facts, inWilderness) {
     if (player.getWildernessLevel() !== facts.level) {
       player.setWildernessLevel(facts.level);
     }
-    if (player.getMultiIcon() !== facts.multiIcon) {
-      player.setMultiIcon(facts.multiIcon);
-    }
     syncPvpLayout(player, facts);
     return;
   }
@@ -356,21 +362,16 @@ function refreshWildernessUi(player, facts, inWilderness) {
   if (player.getWildernessLevel() !== 0) {
     player.setWildernessLevel(0);
   }
-  if (player.getMultiIcon() !== facts.multiIcon) {
-    player.setMultiIcon(facts.multiIcon);
-  }
 }
 
 // ---------------------------------------------------------------------------
 // Hook handlers
 // ---------------------------------------------------------------------------
 
-function isRealPlayer(mobile) {
-  return mobile?.isPlayer?.() === true && mobile.isPlayerBot?.() !== true;
+function isPlayer(mobile) {
+  return mobile?.isPlayer?.() === true;
 }
 
-// Only real players in the area get here - bots never reach any of it, which is why the
-// combat rules derive a level from the tile instead of trusting the stored one.
 function processPlayer(state, player, api) {
   const facts = tileFactsOf(player);
   if (!facts) {
@@ -398,6 +399,16 @@ function processPlayer(state, player, api) {
 }
 
 /**
+ * "item:dropping" { player, inWilderness }: a dropped stack shows to everyone at once only on Wilderness
+ * ground (Wiki: Drop). Core's zone test knows world.json and the safe buildings; this plugin also knows
+ * the Ferox Enclave and its buffer, where a drop stays the dropper's for the usual minute (issue 8552).
+ */
+function markDropGround(event) {
+  const facts = tileFactsOf(event.player);
+  if (facts) event.inWilderness = facts.inWilderness;
+}
+
+/**
  * "wilderness:left" { player }: off Wilderness ground, where items can be lost (Ferox Enclave and
  * the safe buildings are off it). Walking, teleporting and dying all count; logging out doesn't.
  */
@@ -407,7 +418,7 @@ function emitLeft(api, player) {
 
 function enterWilderness(player, facts, wasInWilderness) {
   // Reassert wilderness UI while moving in wild; other interface/setup packets can clear
-  // the attack option after entry. This also stores the level and multi icon.
+  // the attack option after entry. This also stores the level; AreaManager owns the multi icon.
   refreshWildernessUi(player, facts, true);
   if (!wasInWilderness) {
     // Covers a login that lost the race with the client's gameframe bootstrap.
@@ -425,15 +436,12 @@ function leaveWilderness(player, facts, wasInWilderness) {
   if (player.getWildernessLevel() !== 0) {
     player.setWildernessLevel(0);
   }
-  if (player.getMultiIcon() !== facts.multiIcon) {
-    player.setMultiIcon(facts.multiIcon);
-  }
   syncWildernessState(player, false);
   lastPvpLayoutState.delete(player);
 }
 
 // What a player off PvP ground sees: no overlay, no level, no Attack option.
-const OFF_PVP_FACTS = Object.freeze({ pvpOverlay: false, safe: false, level: 0, multiIcon: 0, inWilderness: false });
+const OFF_PVP_FACTS = Object.freeze({ pvpOverlay: false, safe: false, level: 0, inWilderness: false });
 
 // Leaving the area is the exit edge. It is judged off the area, not the tile: an instance can
 // claim a player before moving them, so the tile may still be in the wild.
@@ -461,9 +469,6 @@ function remountIfOnline(player) {
 }
 
 function onPlayerLogin(state, api, player) {
-  if (player?.isPlayerBot?.() === true) {
-    return;
-  }
   // The mount is sent twice: now, and again once the client has had time to build its
   // gameframe - a login inside the wilderness otherwise shows no overlay at all.
   api.getTaskManager().submit(new api.core.CountdownTask({}, MOUNT_RETRY_TICKS, () => remountIfOnline(player)));
@@ -507,9 +512,6 @@ function canAttack(attacker, target, method) {
     return attackerInWild || targetInWild ? false : null;
   }
 
-  // Only bots: OSRS has no rule against attacking someone in your chat-channel.
-  if (attacker.isPlayerBot?.() && shareClanChat(attacker, target)) return false;
-
   if (!canAttackByWildernessLevel(attacker, target)) {
     sendThrottled(attacker, LEVEL_DIFFERENCE_MESSAGES);
     return false;
@@ -525,8 +527,7 @@ function canTeleport(player, wildernessLevelLimit) {
   const levelLimit = wildernessLevelLimit ?? TELEPORT_BLOCK_LEVEL;
   if (
     wildernessLevelOf(player) > levelLimit &&
-    player.getRights() !== PlayerRights.DEVELOPER &&
-    !(player.isPlayerBot?.() && hasGlobalWorldTag("pvp"))
+    player.getRights() !== PlayerRights.DEVELOPER
   ) {
     player.sendMessage("Teleport spells are blocked in this level of Wilderness.");
     player.sendMessage(
@@ -549,13 +550,13 @@ function npcAggressionTolerance(player) {
 function wildernessRules(api, state) {
   return {
     process(mobile) {
-      if (isRealPlayer(mobile)) processPlayer(state, mobile, api);
+      if (isPlayer(mobile)) processPlayer(state, mobile, api);
     },
     postEnter(mobile) {
-      if (isRealPlayer(mobile)) processPlayer(state, mobile, api);
+      if (isPlayer(mobile)) processPlayer(state, mobile, api);
     },
     postLeave(mobile, logout) {
-      if (isRealPlayer(mobile)) playerLeft(api, state, mobile, logout);
+      if (isPlayer(mobile)) playerLeft(api, state, mobile, logout);
     },
     canAttack,
     canTeleport,
@@ -616,6 +617,9 @@ function registerWildernessArea(api, state) {
 // turns into the slashed one two ticks later and grows back 99 ticks after that.
 const WEB_OBJECT_ID = 733; // web
 const SLASHED_WEB_OBJECT_ID = 734; // slashed web
+const MM2_WEB_OBJECT_ID = 28789; // mm2_web
+const MM2_SLICED_WEB_OBJECT_ID = 28790; // mm2_sliced_web
+const SLASHED_WEB_IDS = new Map([[WEB_OBJECT_ID, SLASHED_WEB_OBJECT_ID], [MM2_WEB_OBJECT_ID, MM2_SLICED_WEB_OBJECT_ID]]);
 const KNIFE_SLASH_ANIMATION = 911; // human_knife_chop
 const WEB_SLASH_SOUND = 2500; // played on a cut and on a failed one alike
 const WEB_SLASHED_DELAY_TICKS = 2;
@@ -709,9 +713,9 @@ function webKey(object) {
 function turnWebSlashed(api, object, key) {
   websBeingSlashed.delete(key);
   const objects = api.getObjectManager();
-  const web = MapObjects.get(WEB_OBJECT_ID, object.getLocation(), object.getPrivateArea());
+  const web = MapObjects.get(object.getId(), object.getLocation(), object.getPrivateArea());
   if (!web) return;
-  const slashed = new GameObject(SLASHED_WEB_OBJECT_ID, object.getLocation().clone(), object.getType(), object.getFace(), object.getPrivateArea());
+  const slashed = new GameObject(SLASHED_WEB_IDS.get(object.getId()), object.getLocation().clone(), object.getType(), object.getFace(), object.getPrivateArea());
   objects.deregister(web, true);
   objects.register(slashed, true);
   api.getTaskManager().submit(new api.core.CountdownTask({}, WEB_REGROW_TICKS, () => regrowWeb(api, web, slashed)));
@@ -719,17 +723,17 @@ function turnWebSlashed(api, object, key) {
 
 function regrowWeb(api, web, slashed) {
   const objects = api.getObjectManager();
-  const current = MapObjects.get(SLASHED_WEB_OBJECT_ID, slashed.getLocation(), slashed.getPrivateArea());
+  const current = MapObjects.get(slashed.getId(), slashed.getLocation(), slashed.getPrivateArea());
   if (current) objects.deregister(current, true);
   objects.register(web, true);
 }
 
 function slashWeb(api, event, usedItem) {
-  if (event.objectId !== WEB_OBJECT_ID) return false;
+  if (!SLASHED_WEB_IDS.has(event.objectId)) return false;
   event.handled = true;
   const { player, object } = event;
   const key = webKey(object);
-  if (player.busy() || websBeingSlashed.has(key) || !MapObjects.get(WEB_OBJECT_ID, object.getLocation(), object.getPrivateArea())) return;
+  if (player.busy() || websBeingSlashed.has(key) || !MapObjects.get(object.getId(), object.getLocation(), object.getPrivateArea())) return;
   // Wiki (Web, Aranea boots): the boots "pass through webs" with no tool. Slash then wades, as recorded at the
   // Forthos web; using a blade on the web still slashes it.
   if (!usedItem && wearsAraneaBoots(api, player)) {
@@ -766,7 +770,7 @@ module.exports = {
       help: "Maximum combat level difference on unlevelled PvP ground on PvP worlds. Levelled Wilderness tiles keep their usual range.",
     },
   },
-  _test: { canAttack, webCutChance, webTool, webSlashAnimation, slashWeb, websBeingSlashed },
+  _test: { canAttack, webCutChance, webTool, webSlashAnimation, slashWeb, websBeingSlashed, markDropGround },
   register(api) {
     require("./wilderness/Statistics.Wilderness")(api, isInWilderness);
     require("./wilderness/Diary.Wilderness")(api);
@@ -779,6 +783,7 @@ module.exports = {
 
     api.onServerStartup(() => registerWildernessArea(api, state));
     api.onCustomEvent("wilderness:rules", (request) => answerRules(api, state, request));
+    api.onCustomEvent("item:dropping", markDropGround);
     api.onPlayerLogin(({ player }) => onPlayerLogin(state, api, player));
     api.onPlayerDisconnect(({ player }) => onPlayerDisconnect(state, player));
     api.onObjectInteraction("Web", { Slash: (event) => slashWeb(api, event) });
@@ -791,5 +796,7 @@ module.exports = {
   },
   // Shared with bot target selection so the rule has one home.
   canAttackByWildernessLevel,
+  levelRangeAllows,
+  wildernessLevelOfTile,
   wildernessAttackRange,
 };

@@ -1,12 +1,12 @@
 {
   "meta": {
-    "generated": "2026-12-10",
+    "generated": "2026-12-19",
     "source": "https://oldschool.runescape.wiki",
     "license": "CC BY-NC-SA 3.0 \u2014 content from the Old School RuneScape Wiki",
     "id_space": "osrs cache ids (item and npc ids from the osrsreboxed databases)",
-    "npc_count": 3237,
-    "table_count": 1150,
-    "table_refs": 3269,
+    "npc_count": 3243,
+    "table_count": 1153,
+    "table_refs": 3275,
     "wiki_pages_scanned": 1663,
     "shared_tables": [
       "combatHerb",
@@ -39911,6 +39911,29 @@
           ]
         }
       ]
+    },
+    "bork": {
+      "table_id": "bork",
+      "label": "Drops",
+      "table_name": "Bork Drops",
+      "wiki_page": "Bork",
+      "entries": [
+        {
+          "item_id": 532,
+          "name": "Big bones",
+          "quantity": [
+            1,
+            1
+          ],
+          "always": true,
+          "rarity_raw": "Always",
+          "section": "100%",
+          "notes": [
+            "Big bones are only dropped for the MVP in the fight, and only if Bork is defeated after the Smorks."
+          ]
+        }
+      ],
+      "tertiary": []
     },
     "borrokar": {
       "table_id": "borrokar",
@@ -195553,294 +195576,8 @@
       "label": "Zaros",
       "table_name": "Spiritual mage Zaros",
       "wiki_page": "Spiritual mage",
-      "main_max_roll": 128,
+      "main_max_roll": 5120,
       "entries": [
-        {
-          "item_id": 556,
-          "name": "Air rune",
-          "quantity": [
-            250,
-            250
-          ],
-          "weight": 7,
-          "out_of": 128,
-          "rarity": 0.0546875,
-          "section": "Runes"
-        },
-        {
-          "item_id": 9075,
-          "name": "Astral rune",
-          "quantity": [
-            38,
-            98
-          ],
-          "weight": 15,
-          "out_of": 128,
-          "rarity": 0.1171875,
-          "section": "Runes"
-        },
-        {
-          "item_id": 565,
-          "name": "Blood rune",
-          "quantity": [
-            25,
-            25
-          ],
-          "weight": 2,
-          "out_of": 128,
-          "rarity": 0.015625,
-          "section": "Runes"
-        },
-        {
-          "item_id": 4699,
-          "name": "Lava rune",
-          "quantity": [
-            30,
-            60
-          ],
-          "weight": 9,
-          "out_of": 128,
-          "rarity": 0.0703125,
-          "section": "Runes"
-        },
-        {
-          "item_id": 560,
-          "name": "Death rune",
-          "quantity": [
-            25,
-            25
-          ],
-          "weight": 4,
-          "out_of": 128,
-          "rarity": 0.03125,
-          "section": "Runes"
-        },
-        {
-          "item_id": 4698,
-          "name": "Mud rune",
-          "quantity": [
-            40,
-            70
-          ],
-          "weight": 7,
-          "out_of": 128,
-          "rarity": 0.0546875,
-          "section": "Runes"
-        },
-        {
-          "item_id": 4697,
-          "name": "Smoke rune",
-          "quantity": [
-            100,
-            150
-          ],
-          "weight": 2,
-          "out_of": 128,
-          "rarity": 0.015625,
-          "section": "Runes"
-        },
-        {
-          "item_id": 566,
-          "name": "Soul rune",
-          "quantity": [
-            25,
-            25
-          ],
-          "weight": 3,
-          "out_of": 128,
-          "rarity": 0.0234375,
-          "section": "Runes"
-        },
-        {
-          "item_id": 211,
-          "name": "Grimy avantoe",
-          "quantity": [
-            1,
-            1
-          ],
-          "weight": 3,
-          "out_of": 128,
-          "rarity": 0.0234375,
-          "section": "Herbs"
-        },
-        {
-          "item_id": 207,
-          "name": "Grimy ranarr weed",
-          "quantity": [
-            1,
-            1
-          ],
-          "weight": 3,
-          "out_of": 128,
-          "rarity": 0.0234375,
-          "section": "Herbs"
-        },
-        {
-          "item_id": 3051,
-          "name": "Grimy snapdragon",
-          "quantity": [
-            1,
-            1
-          ],
-          "weight": 3,
-          "out_of": 128,
-          "rarity": 0.0234375,
-          "section": "Herbs"
-        },
-        {
-          "item_id": 219,
-          "name": "Grimy torstol",
-          "quantity": [
-            1,
-            1
-          ],
-          "weight": 9,
-          "out_of": 128,
-          "rarity": 0.0703125,
-          "section": "Herbs"
-        },
-        {
-          "item_id": 995,
-          "name": "Coins",
-          "quantity": [
-            1300,
-            1337
-          ],
-          "weight": 6,
-          "out_of": 128,
-          "rarity": 0.046875,
-          "section": "Coins"
-        },
-        {
-          "item_id": 995,
-          "name": "Coins",
-          "quantity": [
-            6900,
-            6942
-          ],
-          "weight": 2,
-          "out_of": 128,
-          "rarity": 0.015625,
-          "section": "Coins"
-        },
-        {
-          "item_id": 163,
-          "name": "Super defence(3)",
-          "quantity": [
-            1,
-            1
-          ],
-          "weight": 2,
-          "out_of": 128,
-          "rarity": 0.015625,
-          "section": "Potions"
-        },
-        {
-          "item_id": 3026,
-          "name": "Super restore(3)",
-          "quantity": [
-            1,
-            1
-          ],
-          "weight": 9,
-          "out_of": 128,
-          "rarity": 0.0703125,
-          "section": "Potions"
-        },
-        {
-          "item_id": 26344,
-          "name": "Ancient brew(2)",
-          "quantity": [
-            1,
-            1
-          ],
-          "weight": 11,
-          "out_of": 128,
-          "rarity": 0.0859375,
-          "section": "Potions"
-        },
-        {
-          "item_id": 26342,
-          "name": "Ancient brew(3)",
-          "quantity": [
-            1,
-            1
-          ],
-          "weight": 4,
-          "out_of": 128,
-          "rarity": 0.03125,
-          "section": "Potions"
-        },
-        {
-          "item_id": 2361,
-          "name": "Adamantite bar",
-          "quantity": [
-            1,
-            4
-          ],
-          "weight": 8,
-          "out_of": 128,
-          "rarity": 0.0625,
-          "section": "Other",
-          "noted": true
-        },
-        {
-          "item_id": 26390,
-          "name": "Blood essence",
-          "quantity": [
-            1,
-            1
-          ],
-          "weight": 1,
-          "out_of": 128,
-          "rarity": 0.0078125,
-          "section": "Other"
-        },
-        {
-          "item_id": 453,
-          "name": "Coal",
-          "quantity": [
-            1,
-            10
-          ],
-          "weight": 8,
-          "out_of": 128,
-          "rarity": 0.0625,
-          "section": "Other",
-          "noted": true
-        },
-        {
-          "item_id": 26231,
-          "name": "Nihil shard",
-          "quantity": [
-            5,
-            9
-          ],
-          "weight": 1,
-          "out_of": 128,
-          "rarity": 0.0078125,
-          "section": "Other"
-        },
-        {
-          "item_id": 7936,
-          "name": "Pure essence",
-          "quantity": [
-            46,
-            46
-          ],
-          "weight": 8,
-          "out_of": 128,
-          "rarity": 0.0625,
-          "section": "Other",
-          "noted": true
-        },
-        {
-          "shared_table": "gem",
-          "weight": 1,
-          "out_of": 128,
-          "rarity": 0.0078125,
-          "section": "Gem drop table"
-        },
         {
           "item_id": 26225,
           "name": "Ancient ceremonial mask",
@@ -195848,11 +195585,11 @@
             1,
             1
           ],
-          "separate_roll": true,
-          "weight": 1,
-          "out_of": 640,
+          "weight": 8,
+          "out_of": 5120,
           "rarity": 0.0015625,
-          "section": "Ancient ceremonial robes"
+          "section": "Ancient ceremonial robes",
+          "published_rarity": "1/640"
         },
         {
           "item_id": 26221,
@@ -195861,11 +195598,11 @@
             1,
             1
           ],
-          "separate_roll": true,
-          "weight": 1,
-          "out_of": 640,
+          "weight": 8,
+          "out_of": 5120,
           "rarity": 0.0015625,
-          "section": "Ancient ceremonial robes"
+          "section": "Ancient ceremonial robes",
+          "published_rarity": "1/640"
         },
         {
           "item_id": 26223,
@@ -195874,11 +195611,11 @@
             1,
             1
           ],
-          "separate_roll": true,
-          "weight": 1,
-          "out_of": 640,
+          "weight": 8,
+          "out_of": 5120,
           "rarity": 0.0015625,
-          "section": "Ancient ceremonial robes"
+          "section": "Ancient ceremonial robes",
+          "published_rarity": "1/640"
         },
         {
           "item_id": 26227,
@@ -195887,11 +195624,11 @@
             1,
             1
           ],
-          "separate_roll": true,
-          "weight": 1,
-          "out_of": 640,
+          "weight": 8,
+          "out_of": 5120,
           "rarity": 0.0015625,
-          "section": "Ancient ceremonial robes"
+          "section": "Ancient ceremonial robes",
+          "published_rarity": "1/640"
         },
         {
           "item_id": 26229,
@@ -195900,11 +195637,320 @@
             1,
             1
           ],
-          "separate_roll": true,
-          "weight": 1,
-          "out_of": 640,
+          "weight": 8,
+          "out_of": 5120,
           "rarity": 0.0015625,
-          "section": "Ancient ceremonial robes"
+          "section": "Ancient ceremonial robes",
+          "published_rarity": "1/640"
+        },
+        {
+          "item_id": 556,
+          "name": "Air rune",
+          "quantity": [
+            250,
+            250
+          ],
+          "weight": 280,
+          "out_of": 5120,
+          "rarity": 0.0546875,
+          "section": "Runes",
+          "published_rarity": "7/128"
+        },
+        {
+          "item_id": 9075,
+          "name": "Astral rune",
+          "quantity": [
+            38,
+            98
+          ],
+          "weight": 600,
+          "out_of": 5120,
+          "rarity": 0.1171875,
+          "section": "Runes",
+          "published_rarity": "15/128"
+        },
+        {
+          "item_id": 565,
+          "name": "Blood rune",
+          "quantity": [
+            25,
+            25
+          ],
+          "weight": 80,
+          "out_of": 5120,
+          "rarity": 0.015625,
+          "section": "Runes",
+          "published_rarity": "2/128"
+        },
+        {
+          "item_id": 4699,
+          "name": "Lava rune",
+          "quantity": [
+            30,
+            60
+          ],
+          "weight": 360,
+          "out_of": 5120,
+          "rarity": 0.0703125,
+          "section": "Runes",
+          "published_rarity": "9/128"
+        },
+        {
+          "item_id": 560,
+          "name": "Death rune",
+          "quantity": [
+            25,
+            25
+          ],
+          "weight": 160,
+          "out_of": 5120,
+          "rarity": 0.03125,
+          "section": "Runes",
+          "published_rarity": "4/128"
+        },
+        {
+          "item_id": 4698,
+          "name": "Mud rune",
+          "quantity": [
+            40,
+            70
+          ],
+          "weight": 280,
+          "out_of": 5120,
+          "rarity": 0.0546875,
+          "section": "Runes",
+          "published_rarity": "7/128"
+        },
+        {
+          "item_id": 4697,
+          "name": "Smoke rune",
+          "quantity": [
+            100,
+            150
+          ],
+          "weight": 80,
+          "out_of": 5120,
+          "rarity": 0.015625,
+          "section": "Runes",
+          "published_rarity": "2/128"
+        },
+        {
+          "item_id": 566,
+          "name": "Soul rune",
+          "quantity": [
+            25,
+            25
+          ],
+          "weight": 120,
+          "out_of": 5120,
+          "rarity": 0.0234375,
+          "section": "Runes",
+          "published_rarity": "3/128"
+        },
+        {
+          "item_id": 211,
+          "name": "Grimy avantoe",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 125,
+          "out_of": 5120,
+          "rarity": 0.0244141,
+          "section": "Herbs",
+          "published_rarity": "3.125/128"
+        },
+        {
+          "item_id": 207,
+          "name": "Grimy ranarr weed",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 100,
+          "out_of": 5120,
+          "rarity": 0.0195312,
+          "section": "Herbs",
+          "published_rarity": "2.5/128"
+        },
+        {
+          "item_id": 3051,
+          "name": "Grimy snapdragon",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 100,
+          "out_of": 5120,
+          "rarity": 0.0195312,
+          "section": "Herbs",
+          "published_rarity": "2.5/128"
+        },
+        {
+          "item_id": 219,
+          "name": "Grimy torstol",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 355,
+          "out_of": 5120,
+          "rarity": 0.0693359,
+          "section": "Herbs",
+          "published_rarity": "8.875/128"
+        },
+        {
+          "item_id": 995,
+          "name": "Coins",
+          "quantity": [
+            1300,
+            1337
+          ],
+          "weight": 240,
+          "out_of": 5120,
+          "rarity": 0.046875,
+          "section": "Coins",
+          "published_rarity": "6/128"
+        },
+        {
+          "item_id": 995,
+          "name": "Coins",
+          "quantity": [
+            6900,
+            6942
+          ],
+          "weight": 80,
+          "out_of": 5120,
+          "rarity": 0.015625,
+          "section": "Coins",
+          "published_rarity": "2/128"
+        },
+        {
+          "item_id": 163,
+          "name": "Super defence(3)",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 80,
+          "out_of": 5120,
+          "rarity": 0.015625,
+          "section": "Potions",
+          "published_rarity": "2/128"
+        },
+        {
+          "item_id": 3026,
+          "name": "Super restore(3)",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 360,
+          "out_of": 5120,
+          "rarity": 0.0703125,
+          "section": "Potions",
+          "published_rarity": "9/128"
+        },
+        {
+          "item_id": 26344,
+          "name": "Ancient brew(2)",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 440,
+          "out_of": 5120,
+          "rarity": 0.0859375,
+          "section": "Potions",
+          "published_rarity": "11/128"
+        },
+        {
+          "item_id": 26342,
+          "name": "Ancient brew(3)",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 160,
+          "out_of": 5120,
+          "rarity": 0.03125,
+          "section": "Potions",
+          "published_rarity": "4/128"
+        },
+        {
+          "item_id": 2361,
+          "name": "Adamantite bar",
+          "quantity": [
+            1,
+            4
+          ],
+          "weight": 320,
+          "out_of": 5120,
+          "rarity": 0.0625,
+          "section": "Other",
+          "noted": true,
+          "published_rarity": "8/128"
+        },
+        {
+          "item_id": 26390,
+          "name": "Blood essence",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 40,
+          "out_of": 5120,
+          "rarity": 0.0078125,
+          "section": "Other",
+          "published_rarity": "1/128"
+        },
+        {
+          "item_id": 453,
+          "name": "Coal",
+          "quantity": [
+            1,
+            10
+          ],
+          "weight": 320,
+          "out_of": 5120,
+          "rarity": 0.0625,
+          "section": "Other",
+          "noted": true,
+          "published_rarity": "8/128"
+        },
+        {
+          "item_id": 26231,
+          "name": "Nihil shard",
+          "quantity": [
+            5,
+            9
+          ],
+          "weight": 40,
+          "out_of": 5120,
+          "rarity": 0.0078125,
+          "section": "Other",
+          "published_rarity": "1/128"
+        },
+        {
+          "item_id": 7936,
+          "name": "Pure essence",
+          "quantity": [
+            46,
+            46
+          ],
+          "weight": 320,
+          "out_of": 5120,
+          "rarity": 0.0625,
+          "section": "Other",
+          "noted": true,
+          "published_rarity": "8/128"
+        },
+        {
+          "shared_table": "gem",
+          "weight": 40,
+          "out_of": 5120,
+          "rarity": 0.0078125,
+          "section": "Gem drop table"
         }
       ],
       "tertiary": [
@@ -196263,266 +196309,8 @@
       "label": "Zaros",
       "table_name": "Spiritual ranger Zaros",
       "wiki_page": "Spiritual ranger",
-      "main_max_roll": 128,
+      "main_max_roll": 640,
       "entries": [
-        {
-          "item_id": 9143,
-          "name": "Adamant bolts",
-          "quantity": [
-            15,
-            15
-          ],
-          "weight": 7,
-          "out_of": 128,
-          "rarity": 0.0546875,
-          "section": "Runes and ammunition"
-        },
-        {
-          "item_id": 562,
-          "name": "Chaos rune",
-          "quantity": [
-            1,
-            1
-          ],
-          "weight": 3,
-          "out_of": 128,
-          "rarity": 0.0234375,
-          "section": "Runes and ammunition"
-        },
-        {
-          "item_id": 561,
-          "name": "Nature rune",
-          "quantity": [
-            1,
-            1
-          ],
-          "weight": 4,
-          "out_of": 128,
-          "rarity": 0.03125,
-          "section": "Runes and ammunition"
-        },
-        {
-          "item_id": 892,
-          "name": "Rune arrow",
-          "quantity": [
-            12,
-            12
-          ],
-          "weight": 2,
-          "out_of": 128,
-          "rarity": 0.015625,
-          "section": "Runes and ammunition"
-        },
-        {
-          "item_id": 892,
-          "name": "Rune arrow",
-          "quantity": [
-            50,
-            50
-          ],
-          "weight": 2,
-          "out_of": 128,
-          "rarity": 0.015625,
-          "section": "Runes and ammunition"
-        },
-        {
-          "item_id": 995,
-          "name": "Coins",
-          "quantity": [
-            1,
-            1
-          ],
-          "weight": 2,
-          "out_of": 128,
-          "rarity": 0.015625,
-          "section": "Coins"
-        },
-        {
-          "item_id": 995,
-          "name": "Coins",
-          "quantity": [
-            500,
-            500
-          ],
-          "weight": 9,
-          "out_of": 128,
-          "rarity": 0.0703125,
-          "section": "Coins"
-        },
-        {
-          "item_id": 995,
-          "name": "Coins",
-          "quantity": [
-            1300,
-            1337
-          ],
-          "weight": 6,
-          "out_of": 128,
-          "rarity": 0.046875,
-          "section": "Coins"
-        },
-        {
-          "item_id": 141,
-          "name": "Prayer potion(2)",
-          "quantity": [
-            1,
-            1
-          ],
-          "weight": 9,
-          "out_of": 128,
-          "rarity": 0.0703125,
-          "section": "Potions"
-        },
-        {
-          "item_id": 171,
-          "name": "Ranging potion(2)",
-          "quantity": [
-            1,
-            1
-          ],
-          "weight": 11,
-          "out_of": 128,
-          "rarity": 0.0859375,
-          "section": "Potions"
-        },
-        {
-          "item_id": 167,
-          "name": "Super defence(1)",
-          "quantity": [
-            1,
-            1
-          ],
-          "weight": 2,
-          "out_of": 128,
-          "rarity": 0.015625,
-          "section": "Potions"
-        },
-        {
-          "item_id": 2361,
-          "name": "Adamantite bar",
-          "quantity": [
-            1,
-            4
-          ],
-          "weight": 8,
-          "out_of": 128,
-          "rarity": 0.0625,
-          "section": "Other",
-          "noted": true
-        },
-        {
-          "item_id": 243,
-          "name": "Blue dragon scale",
-          "quantity": [
-            2,
-            2
-          ],
-          "weight": 7,
-          "out_of": 128,
-          "rarity": 0.0546875,
-          "section": "Other",
-          "noted": true
-        },
-        {
-          "item_id": 453,
-          "name": "Coal",
-          "quantity": [
-            1,
-            10
-          ],
-          "weight": 8,
-          "out_of": 128,
-          "rarity": 0.0625,
-          "section": "Other",
-          "noted": true
-        },
-        {
-          "item_id": 1135,
-          "name": "Green d'hide body",
-          "quantity": [
-            1,
-            1
-          ],
-          "weight": 7,
-          "out_of": 128,
-          "rarity": 0.0546875,
-          "section": "Other"
-        },
-        {
-          "item_id": 1299,
-          "name": "Mithril longsword",
-          "quantity": [
-            1,
-            1
-          ],
-          "weight": 15,
-          "out_of": 128,
-          "rarity": 0.1171875,
-          "section": "Other"
-        },
-        {
-          "item_id": 26231,
-          "name": "Nihil shard",
-          "quantity": [
-            2,
-            7
-          ],
-          "weight": 1,
-          "out_of": 128,
-          "rarity": 0.0078125,
-          "section": "Other"
-        },
-        {
-          "item_id": 7936,
-          "name": "Pure essence",
-          "quantity": [
-            23,
-            23
-          ],
-          "weight": 8,
-          "out_of": 128,
-          "rarity": 0.0625,
-          "section": "Other",
-          "noted": true
-        },
-        {
-          "item_id": 1617,
-          "name": "Uncut diamond",
-          "quantity": [
-            1,
-            1
-          ],
-          "weight": 4,
-          "out_of": 128,
-          "rarity": 0.03125,
-          "section": "Other"
-        },
-        {
-          "item_id": 385,
-          "name": "Shark",
-          "quantity": [
-            1,
-            1
-          ],
-          "weight": 1,
-          "out_of": 128,
-          "rarity": 0.0078125,
-          "section": "Other"
-        },
-        {
-          "shared_table": "gem",
-          "weight": 1,
-          "out_of": 128,
-          "rarity": 0.0078125,
-          "section": "Gem drop table"
-        },
-        {
-          "shared_table": "usefulHerb",
-          "weight": 10,
-          "out_of": 128,
-          "rarity": 0.078125,
-          "section": "Herbs"
-        },
         {
           "item_id": 26225,
           "name": "Ancient ceremonial mask",
@@ -196530,11 +196318,11 @@
             1,
             1
           ],
-          "separate_roll": true,
           "weight": 1,
           "out_of": 640,
           "rarity": 0.0015625,
-          "section": "Ancient ceremonial robes"
+          "section": "Ancient ceremonial robes",
+          "published_rarity": "1/640"
         },
         {
           "item_id": 26221,
@@ -196543,11 +196331,11 @@
             1,
             1
           ],
-          "separate_roll": true,
           "weight": 1,
           "out_of": 640,
           "rarity": 0.0015625,
-          "section": "Ancient ceremonial robes"
+          "section": "Ancient ceremonial robes",
+          "published_rarity": "1/640"
         },
         {
           "item_id": 26223,
@@ -196556,11 +196344,11 @@
             1,
             1
           ],
-          "separate_roll": true,
           "weight": 1,
           "out_of": 640,
           "rarity": 0.0015625,
-          "section": "Ancient ceremonial robes"
+          "section": "Ancient ceremonial robes",
+          "published_rarity": "1/640"
         },
         {
           "item_id": 26227,
@@ -196569,11 +196357,11 @@
             1,
             1
           ],
-          "separate_roll": true,
           "weight": 1,
           "out_of": 640,
           "rarity": 0.0015625,
-          "section": "Ancient ceremonial robes"
+          "section": "Ancient ceremonial robes",
+          "published_rarity": "1/640"
         },
         {
           "item_id": 26229,
@@ -196582,11 +196370,289 @@
             1,
             1
           ],
-          "separate_roll": true,
           "weight": 1,
           "out_of": 640,
           "rarity": 0.0015625,
-          "section": "Ancient ceremonial robes"
+          "section": "Ancient ceremonial robes",
+          "published_rarity": "1/640"
+        },
+        {
+          "item_id": 9143,
+          "name": "Adamant bolts",
+          "quantity": [
+            15,
+            15
+          ],
+          "weight": 35,
+          "out_of": 640,
+          "rarity": 0.0546875,
+          "section": "Runes and ammunition",
+          "published_rarity": "7/128"
+        },
+        {
+          "item_id": 562,
+          "name": "Chaos rune",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 15,
+          "out_of": 640,
+          "rarity": 0.0234375,
+          "section": "Runes and ammunition",
+          "published_rarity": "3/128"
+        },
+        {
+          "item_id": 561,
+          "name": "Nature rune",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 20,
+          "out_of": 640,
+          "rarity": 0.03125,
+          "section": "Runes and ammunition",
+          "published_rarity": "4/128"
+        },
+        {
+          "item_id": 892,
+          "name": "Rune arrow",
+          "quantity": [
+            12,
+            12
+          ],
+          "weight": 10,
+          "out_of": 640,
+          "rarity": 0.015625,
+          "section": "Runes and ammunition",
+          "published_rarity": "2/128"
+        },
+        {
+          "item_id": 892,
+          "name": "Rune arrow",
+          "quantity": [
+            50,
+            50
+          ],
+          "weight": 10,
+          "out_of": 640,
+          "rarity": 0.015625,
+          "section": "Runes and ammunition",
+          "published_rarity": "2/128"
+        },
+        {
+          "item_id": 995,
+          "name": "Coins",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 10,
+          "out_of": 640,
+          "rarity": 0.015625,
+          "section": "Coins",
+          "published_rarity": "2/128"
+        },
+        {
+          "item_id": 995,
+          "name": "Coins",
+          "quantity": [
+            500,
+            500
+          ],
+          "weight": 45,
+          "out_of": 640,
+          "rarity": 0.0703125,
+          "section": "Coins",
+          "published_rarity": "9/128"
+        },
+        {
+          "item_id": 995,
+          "name": "Coins",
+          "quantity": [
+            1300,
+            1337
+          ],
+          "weight": 30,
+          "out_of": 640,
+          "rarity": 0.046875,
+          "section": "Coins",
+          "published_rarity": "6/128"
+        },
+        {
+          "item_id": 141,
+          "name": "Prayer potion(2)",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 45,
+          "out_of": 640,
+          "rarity": 0.0703125,
+          "section": "Potions",
+          "published_rarity": "9/128"
+        },
+        {
+          "item_id": 171,
+          "name": "Ranging potion(2)",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 55,
+          "out_of": 640,
+          "rarity": 0.0859375,
+          "section": "Potions",
+          "published_rarity": "11/128"
+        },
+        {
+          "item_id": 167,
+          "name": "Super defence(1)",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 10,
+          "out_of": 640,
+          "rarity": 0.015625,
+          "section": "Potions",
+          "published_rarity": "2/128"
+        },
+        {
+          "item_id": 2361,
+          "name": "Adamantite bar",
+          "quantity": [
+            1,
+            4
+          ],
+          "weight": 40,
+          "out_of": 640,
+          "rarity": 0.0625,
+          "section": "Other",
+          "noted": true,
+          "published_rarity": "8/128"
+        },
+        {
+          "item_id": 243,
+          "name": "Blue dragon scale",
+          "quantity": [
+            2,
+            2
+          ],
+          "weight": 35,
+          "out_of": 640,
+          "rarity": 0.0546875,
+          "section": "Other",
+          "noted": true,
+          "published_rarity": "7/128"
+        },
+        {
+          "item_id": 453,
+          "name": "Coal",
+          "quantity": [
+            1,
+            10
+          ],
+          "weight": 40,
+          "out_of": 640,
+          "rarity": 0.0625,
+          "section": "Other",
+          "noted": true,
+          "published_rarity": "8/128"
+        },
+        {
+          "item_id": 1135,
+          "name": "Green d'hide body",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 35,
+          "out_of": 640,
+          "rarity": 0.0546875,
+          "section": "Other",
+          "published_rarity": "7/128"
+        },
+        {
+          "item_id": 1299,
+          "name": "Mithril longsword",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 75,
+          "out_of": 640,
+          "rarity": 0.1171875,
+          "section": "Other",
+          "published_rarity": "15/128"
+        },
+        {
+          "item_id": 26231,
+          "name": "Nihil shard",
+          "quantity": [
+            2,
+            7
+          ],
+          "weight": 5,
+          "out_of": 640,
+          "rarity": 0.0078125,
+          "section": "Other",
+          "published_rarity": "1/128"
+        },
+        {
+          "item_id": 7936,
+          "name": "Pure essence",
+          "quantity": [
+            23,
+            23
+          ],
+          "weight": 40,
+          "out_of": 640,
+          "rarity": 0.0625,
+          "section": "Other",
+          "noted": true,
+          "published_rarity": "8/128"
+        },
+        {
+          "item_id": 1617,
+          "name": "Uncut diamond",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 20,
+          "out_of": 640,
+          "rarity": 0.03125,
+          "section": "Other",
+          "published_rarity": "4/128"
+        },
+        {
+          "item_id": 385,
+          "name": "Shark",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 5,
+          "out_of": 640,
+          "rarity": 0.0078125,
+          "section": "Other",
+          "published_rarity": "1/128"
+        },
+        {
+          "shared_table": "gem",
+          "weight": 5,
+          "out_of": 640,
+          "rarity": 0.0078125,
+          "section": "Gem drop table"
+        },
+        {
+          "shared_table": "usefulHerb",
+          "weight": 50,
+          "out_of": 640,
+          "rarity": 0.078125,
+          "section": "Herbs"
         }
       ],
       "tertiary": [
@@ -205684,6 +205750,29 @@
           "always": true,
           "rarity_raw": "Always",
           "section": "100%"
+        }
+      ],
+      "tertiary": []
+    },
+    "the_smorks": {
+      "table_id": "the_smorks",
+      "label": "Drops",
+      "table_name": "The Smorks Drops",
+      "wiki_page": "The Smorks",
+      "entries": [
+        {
+          "item_id": 526,
+          "name": "Bones",
+          "quantity": [
+            1,
+            1
+          ],
+          "always": true,
+          "rarity_raw": "Always",
+          "section": "100%",
+          "notes": [
+            "Bones are only dropped for the MVP in the fight, and only if the Smorks are defeated after Bork was."
+          ]
         }
       ],
       "tertiary": []
@@ -228020,6 +228109,29 @@
       ],
       "tertiary": []
     },
+    "xarth": {
+      "table_id": "xarth",
+      "label": "Drops",
+      "table_name": "Xarth Drops",
+      "wiki_page": "Xarth",
+      "entries": [
+        {
+          "item_id": 25778,
+          "name": "Infernal ashes",
+          "quantity": [
+            1,
+            1
+          ],
+          "always": true,
+          "rarity_raw": "Always",
+          "section": "100%",
+          "notes": [
+            "Infernal ashes are only dropped for the MVP in the fight."
+          ]
+        }
+      ],
+      "tertiary": []
+    },
     "yadviga": {
       "table_id": "yadviga",
       "label": "Drops",
@@ -228494,7 +228606,7 @@
       "label": "Drops",
       "table_name": "Yama Drops",
       "wiki_page": "Yama",
-      "main_max_roll": 111,
+      "main_max_roll": 624,
       "entries": [
         {
           "item_id": 30771,
@@ -228704,89 +228816,19 @@
           "section": "Contract"
         },
         {
-          "item_id": 2301,
-          "name": "Pineapple pizza",
-          "quantity": [
-            3,
-            4
-          ],
-          "weight": 8,
-          "out_of": 111,
-          "rarity": 0.0720721,
-          "section": "Supplies"
-        },
-        {
-          "item_id": 7208,
-          "name": "Wild pie",
-          "quantity": [
-            3,
-            4
-          ],
-          "weight": 8,
-          "out_of": 111,
-          "rarity": 0.0720721,
-          "section": "Supplies"
-        },
-        {
-          "item_id": 139,
-          "name": "Prayer potion(3)",
-          "quantity": [
-            2,
-            2
-          ],
-          "weight": 8,
-          "out_of": 111,
-          "rarity": 0.0720721,
-          "section": "Supplies"
-        },
-        {
-          "item_id": 11493,
-          "name": "Super restore mix(2)",
-          "quantity": [
-            2,
-            2
-          ],
-          "weight": 8,
-          "out_of": 111,
-          "rarity": 0.0720721,
-          "section": "Supplies"
-        },
-        {
-          "item_id": 12701,
-          "name": "Super combat potion(1)",
-          "quantity": [
-            1,
-            1
-          ],
-          "weight": 8,
-          "out_of": 111,
-          "rarity": 0.0720721,
-          "section": "Supplies"
-        },
-        {
-          "item_id": 11521,
-          "name": "Zamorak mix(2)",
-          "quantity": [
-            1,
-            1
-          ],
-          "weight": 8,
-          "out_of": 111,
-          "rarity": 0.0720721,
-          "section": "Supplies"
-        },
-        {
           "item_id": 1113,
           "name": "Rune chainbody",
           "quantity": [
             8,
             8
           ],
-          "weight": 5,
-          "out_of": 111,
-          "rarity": 0.045045,
+          "weight": 40,
+          "out_of": 624,
+          "rarity": 0.0641026,
           "section": "Weapons and armour",
-          "noted": true
+          "noted": true,
+          "weight_basis": "conditional_pool",
+          "published_rarity": "5/95.11"
         },
         {
           "item_id": 1391,
@@ -228795,11 +228837,13 @@
             40,
             40
           ],
-          "weight": 4,
-          "out_of": 111,
-          "rarity": 0.036036,
+          "weight": 32,
+          "out_of": 624,
+          "rarity": 0.0512821,
           "section": "Weapons and armour",
-          "noted": true
+          "noted": true,
+          "weight_basis": "conditional_pool",
+          "published_rarity": "4/95.11"
         },
         {
           "item_id": 1127,
@@ -228808,11 +228852,13 @@
             8,
             8
           ],
-          "weight": 3,
-          "out_of": 111,
-          "rarity": 0.027027,
+          "weight": 24,
+          "out_of": 624,
+          "rarity": 0.0384615,
           "section": "Weapons and armour",
-          "noted": true
+          "noted": true,
+          "weight_basis": "conditional_pool",
+          "published_rarity": "3/95.11"
         },
         {
           "item_id": 4585,
@@ -228821,10 +228867,12 @@
             1,
             1
           ],
-          "weight": 2,
-          "out_of": 111,
-          "rarity": 0.018018,
-          "section": "Weapons and armour"
+          "weight": 16,
+          "out_of": 624,
+          "rarity": 0.025641,
+          "section": "Weapons and armour",
+          "weight_basis": "conditional_pool",
+          "published_rarity": "2/95.11"
         },
         {
           "item_id": 4087,
@@ -228833,10 +228881,12 @@
             1,
             1
           ],
-          "weight": 2,
-          "out_of": 111,
-          "rarity": 0.018018,
-          "section": "Weapons and armour"
+          "weight": 16,
+          "out_of": 624,
+          "rarity": 0.025641,
+          "section": "Weapons and armour",
+          "weight_basis": "conditional_pool",
+          "published_rarity": "2/95.11"
         },
         {
           "item_id": 565,
@@ -228845,10 +228895,12 @@
             400,
             400
           ],
-          "weight": 3,
-          "out_of": 111,
-          "rarity": 0.027027,
-          "section": "Runes"
+          "weight": 24,
+          "out_of": 624,
+          "rarity": 0.0384615,
+          "section": "Runes",
+          "weight_basis": "conditional_pool",
+          "published_rarity": "3/95.11"
         },
         {
           "item_id": 563,
@@ -228857,10 +228909,12 @@
             150,
             150
           ],
-          "weight": 3,
-          "out_of": 111,
-          "rarity": 0.027027,
-          "section": "Runes"
+          "weight": 24,
+          "out_of": 624,
+          "rarity": 0.0384615,
+          "section": "Runes",
+          "weight_basis": "conditional_pool",
+          "published_rarity": "3/95.11"
         },
         {
           "item_id": 4697,
@@ -228869,10 +228923,12 @@
             350,
             350
           ],
-          "weight": 2,
-          "out_of": 111,
-          "rarity": 0.018018,
-          "section": "Runes"
+          "weight": 16,
+          "out_of": 624,
+          "rarity": 0.025641,
+          "section": "Runes",
+          "weight_basis": "conditional_pool",
+          "published_rarity": "2/95.11"
         },
         {
           "item_id": 566,
@@ -228881,10 +228937,12 @@
             500,
             500
           ],
-          "weight": 2,
-          "out_of": 111,
-          "rarity": 0.018018,
-          "section": "Runes"
+          "weight": 16,
+          "out_of": 624,
+          "rarity": 0.025641,
+          "section": "Runes",
+          "weight_basis": "conditional_pool",
+          "published_rarity": "2/95.11"
         },
         {
           "item_id": 566,
@@ -228893,10 +228951,12 @@
             1000,
             1000
           ],
-          "weight": 2,
-          "out_of": 111,
-          "rarity": 0.018018,
-          "section": "Runes"
+          "weight": 16,
+          "out_of": 624,
+          "rarity": 0.025641,
+          "section": "Runes",
+          "weight_basis": "conditional_pool",
+          "published_rarity": "2/95.11"
         },
         {
           "item_id": 554,
@@ -228905,10 +228965,12 @@
             40000,
             40000
           ],
-          "weight": 1,
-          "out_of": 111,
-          "rarity": 0.009009,
-          "section": "Runes"
+          "weight": 8,
+          "out_of": 624,
+          "rarity": 0.0128205,
+          "section": "Runes",
+          "weight_basis": "conditional_pool",
+          "published_rarity": "1/95.11"
         },
         {
           "item_id": 21880,
@@ -228917,10 +228979,12 @@
             800,
             800
           ],
-          "weight": 1,
-          "out_of": 111,
-          "rarity": 0.009009,
-          "section": "Runes"
+          "weight": 8,
+          "out_of": 624,
+          "rarity": 0.0128205,
+          "section": "Runes",
+          "weight_basis": "conditional_pool",
+          "published_rarity": "1/95.11"
         },
         {
           "item_id": 30771,
@@ -228929,10 +228993,12 @@
             850,
             850
           ],
-          "weight": 7,
-          "out_of": 111,
-          "rarity": 0.0630631,
-          "section": "Other"
+          "weight": 56,
+          "out_of": 624,
+          "rarity": 0.0897436,
+          "section": "Other",
+          "weight_basis": "conditional_pool",
+          "published_rarity": "7/95.11"
         },
         {
           "item_id": 30773,
@@ -228941,10 +229007,12 @@
             90,
             90
           ],
-          "weight": 7,
-          "out_of": 111,
-          "rarity": 0.0630631,
-          "section": "Other"
+          "weight": 56,
+          "out_of": 624,
+          "rarity": 0.0897436,
+          "section": "Other",
+          "weight_basis": "conditional_pool",
+          "published_rarity": "7/95.11"
         },
         {
           "item_id": 30795,
@@ -228953,10 +229021,12 @@
             1,
             1
           ],
-          "weight": 5,
-          "out_of": 111,
-          "rarity": 0.045045,
-          "section": "Other"
+          "weight": 40,
+          "out_of": 624,
+          "rarity": 0.0641026,
+          "section": "Other",
+          "weight_basis": "conditional_pool",
+          "published_rarity": "5/95.11"
         },
         {
           "item_id": 30775,
@@ -228965,10 +229035,12 @@
             6,
             6
           ],
-          "weight": 4,
-          "out_of": 111,
-          "rarity": 0.036036,
-          "section": "Other"
+          "weight": 32,
+          "out_of": 624,
+          "rarity": 0.0512821,
+          "section": "Other",
+          "weight_basis": "conditional_pool",
+          "published_rarity": "4/95.11"
         },
         {
           "item_id": 1605,
@@ -228977,11 +229049,13 @@
             40,
             40
           ],
-          "weight": 3,
-          "out_of": 111,
-          "rarity": 0.027027,
+          "weight": 24,
+          "out_of": 624,
+          "rarity": 0.0384615,
           "section": "Other",
-          "noted": true
+          "noted": true,
+          "weight_basis": "conditional_pool",
+          "published_rarity": "3/95.11"
         },
         {
           "item_id": 1603,
@@ -228990,11 +229064,13 @@
             40,
             40
           ],
-          "weight": 3,
-          "out_of": 111,
-          "rarity": 0.027027,
+          "weight": 24,
+          "out_of": 624,
+          "rarity": 0.0384615,
           "section": "Other",
-          "noted": true
+          "noted": true,
+          "weight_basis": "conditional_pool",
+          "published_rarity": "3/95.11"
         },
         {
           "item_id": 1601,
@@ -229003,11 +229079,13 @@
             40,
             40
           ],
-          "weight": 3,
-          "out_of": 111,
-          "rarity": 0.027027,
+          "weight": 24,
+          "out_of": 624,
+          "rarity": 0.0384615,
           "section": "Other",
-          "noted": true
+          "noted": true,
+          "weight_basis": "conditional_pool",
+          "published_rarity": "3/95.11"
         },
         {
           "item_id": 9194,
@@ -229016,116 +229094,268 @@
             150,
             150
           ],
-          "weight": 1,
-          "out_of": 111,
-          "rarity": 0.009009,
-          "section": "Other"
+          "weight": 8,
+          "out_of": 624,
+          "rarity": 0.0128205,
+          "section": "Other",
+          "weight_basis": "conditional_pool",
+          "published_rarity": "1/95.11"
         },
         {
-          "item_id": 30759,
-          "name": "Soulflame horn",
+          "item_id": 2301,
+          "name": "Pineapple pizza",
           "quantity": [
-            1,
-            1
+            3,
+            4
           ],
-          "separate_roll": true,
-          "weight": 2,
-          "out_of": 600,
-          "rarity": 0.0033333,
-          "section": "Unique",
-          "notes": [
-            "Scales with contribution; rates and quantities are shown for 100% contribution."
+          "weight": 15,
+          "out_of": 624,
+          "rarity": 0.0240385,
+          "section": "Supplies",
+          "weight_basis": "conditional_pool",
+          "published_rarity": "1.875/95.11",
+          "bonus_drops": [
+            {
+              "item_id": 139,
+              "name": "Prayer potion(3)",
+              "quantity": [
+                2,
+                2
+              ]
+            },
+            {
+              "item_id": 12701,
+              "name": "Super combat potion(1)",
+              "quantity": [
+                1,
+                1
+              ]
+            }
           ]
         },
         {
-          "item_id": 30750,
-          "name": "Oathplate helm",
+          "item_id": 2301,
+          "name": "Pineapple pizza",
           "quantity": [
-            1,
-            1
+            3,
+            4
           ],
-          "separate_roll": true,
-          "weight": 1,
-          "out_of": 600,
-          "rarity": 0.0016667,
-          "section": "Unique",
-          "notes": [
-            "Scales with contribution; rates and quantities are shown for 100% contribution."
+          "weight": 15,
+          "out_of": 624,
+          "rarity": 0.0240385,
+          "section": "Supplies",
+          "weight_basis": "conditional_pool",
+          "published_rarity": "1.875/95.11",
+          "bonus_drops": [
+            {
+              "item_id": 139,
+              "name": "Prayer potion(3)",
+              "quantity": [
+                2,
+                2
+              ]
+            },
+            {
+              "item_id": 11521,
+              "name": "Zamorak mix(2)",
+              "quantity": [
+                1,
+                1
+              ]
+            }
           ]
         },
         {
-          "item_id": 30753,
-          "name": "Oathplate chest",
+          "item_id": 2301,
+          "name": "Pineapple pizza",
           "quantity": [
-            1,
-            1
+            3,
+            4
           ],
-          "separate_roll": true,
-          "weight": 1,
-          "out_of": 600,
-          "rarity": 0.0016667,
-          "section": "Unique",
-          "notes": [
-            "Scales with contribution; rates and quantities are shown for 100% contribution."
+          "weight": 15,
+          "out_of": 624,
+          "rarity": 0.0240385,
+          "section": "Supplies",
+          "weight_basis": "conditional_pool",
+          "published_rarity": "1.875/95.11",
+          "bonus_drops": [
+            {
+              "item_id": 11493,
+              "name": "Super restore mix(2)",
+              "quantity": [
+                2,
+                2
+              ]
+            },
+            {
+              "item_id": 12701,
+              "name": "Super combat potion(1)",
+              "quantity": [
+                1,
+                1
+              ]
+            }
           ]
         },
         {
-          "item_id": 30756,
-          "name": "Oathplate legs",
+          "item_id": 2301,
+          "name": "Pineapple pizza",
           "quantity": [
-            1,
-            1
+            3,
+            4
           ],
-          "separate_roll": true,
-          "weight": 1,
-          "out_of": 600,
-          "rarity": 0.0016667,
-          "section": "Unique",
-          "notes": [
-            "Scales with contribution; rates and quantities are shown for 100% contribution."
+          "weight": 15,
+          "out_of": 624,
+          "rarity": 0.0240385,
+          "section": "Supplies",
+          "weight_basis": "conditional_pool",
+          "published_rarity": "1.875/95.11",
+          "bonus_drops": [
+            {
+              "item_id": 11493,
+              "name": "Super restore mix(2)",
+              "quantity": [
+                2,
+                2
+              ]
+            },
+            {
+              "item_id": 11521,
+              "name": "Zamorak mix(2)",
+              "quantity": [
+                1,
+                1
+              ]
+            }
           ]
         },
         {
-          "item_id": 30803,
-          "name": "Dossier",
+          "item_id": 7208,
+          "name": "Wild pie",
           "quantity": [
-            1,
-            1
+            3,
+            4
           ],
-          "separate_roll": true,
-          "weight": 1,
-          "out_of": 12,
-          "rarity": 0.0833333,
-          "section": "Unique",
-          "notes": [
-            "Scales with contribution; rates and quantities are shown for 100% contribution."
+          "weight": 15,
+          "out_of": 624,
+          "rarity": 0.0240385,
+          "section": "Supplies",
+          "weight_basis": "conditional_pool",
+          "published_rarity": "1.875/95.11",
+          "bonus_drops": [
+            {
+              "item_id": 139,
+              "name": "Prayer potion(3)",
+              "quantity": [
+                2,
+                2
+              ]
+            },
+            {
+              "item_id": 12701,
+              "name": "Super combat potion(1)",
+              "quantity": [
+                1,
+                1
+              ]
+            }
           ]
         },
         {
-          "item_id": 30763,
-          "name": "Forgotten lockbox",
+          "item_id": 7208,
+          "name": "Wild pie",
           "quantity": [
-            1,
-            1
+            3,
+            4
           ],
-          "separate_roll": true,
-          "weight": 1,
-          "out_of": 33,
-          "rarity": 0.030303,
-          "section": "Unique"
+          "weight": 15,
+          "out_of": 624,
+          "rarity": 0.0240385,
+          "section": "Supplies",
+          "weight_basis": "conditional_pool",
+          "published_rarity": "1.875/95.11",
+          "bonus_drops": [
+            {
+              "item_id": 139,
+              "name": "Prayer potion(3)",
+              "quantity": [
+                2,
+                2
+              ]
+            },
+            {
+              "item_id": 11521,
+              "name": "Zamorak mix(2)",
+              "quantity": [
+                1,
+                1
+              ]
+            }
+          ]
         },
         {
-          "item_id": 30765,
-          "name": "Oathplate shards",
+          "item_id": 7208,
+          "name": "Wild pie",
           "quantity": [
-            12,
-            12
+            3,
+            4
           ],
-          "separate_roll": true,
-          "weight": 1,
-          "out_of": 17,
-          "rarity": 0.0588235,
-          "section": "Unique"
+          "weight": 15,
+          "out_of": 624,
+          "rarity": 0.0240385,
+          "section": "Supplies",
+          "weight_basis": "conditional_pool",
+          "published_rarity": "1.875/95.11",
+          "bonus_drops": [
+            {
+              "item_id": 11493,
+              "name": "Super restore mix(2)",
+              "quantity": [
+                2,
+                2
+              ]
+            },
+            {
+              "item_id": 12701,
+              "name": "Super combat potion(1)",
+              "quantity": [
+                1,
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "item_id": 7208,
+          "name": "Wild pie",
+          "quantity": [
+            3,
+            4
+          ],
+          "weight": 15,
+          "out_of": 624,
+          "rarity": 0.0240385,
+          "section": "Supplies",
+          "weight_basis": "conditional_pool",
+          "published_rarity": "1.875/95.11",
+          "bonus_drops": [
+            {
+              "item_id": 11493,
+              "name": "Super restore mix(2)",
+              "quantity": [
+                2,
+                2
+              ]
+            },
+            {
+              "item_id": 11521,
+              "name": "Zamorak mix(2)",
+              "quantity": [
+                1,
+                1
+              ]
+            }
+          ]
         },
         {
           "item_id": 30888,
@@ -229174,7 +229404,151 @@
             "Clue scrolls will drop as scroll boxes after the completion of X Marks the Spot."
           ]
         }
-      ]
+      ],
+      "reward_chain": {
+        "type": "ordered_exclusive",
+        "state_domain": "yama",
+        "stages": [
+          {
+            "key": "tradeable_uniques",
+            "weight": 1,
+            "out_of": 120,
+            "main_max_roll": 5,
+            "entries": [
+              {
+                "item_id": 30759,
+                "name": "Soulflame horn",
+                "quantity": [
+                  1,
+                  1
+                ],
+                "weight": 2,
+                "out_of": 5,
+                "rarity": 0.4,
+                "section": "Unique",
+                "published_rarity": "2/600",
+                "notes": [
+                  "Scales with contribution; rates and quantities are shown for 100% contribution."
+                ]
+              },
+              {
+                "item_id": 30750,
+                "name": "Oathplate helm",
+                "quantity": [
+                  1,
+                  1
+                ],
+                "weight": 1,
+                "out_of": 5,
+                "rarity": 0.2,
+                "section": "Unique",
+                "published_rarity": "1/600",
+                "notes": [
+                  "Scales with contribution; rates and quantities are shown for 100% contribution."
+                ]
+              },
+              {
+                "item_id": 30753,
+                "name": "Oathplate chest",
+                "quantity": [
+                  1,
+                  1
+                ],
+                "weight": 1,
+                "out_of": 5,
+                "rarity": 0.2,
+                "section": "Unique",
+                "published_rarity": "1/600",
+                "notes": [
+                  "Scales with contribution; rates and quantities are shown for 100% contribution."
+                ]
+              },
+              {
+                "item_id": 30756,
+                "name": "Oathplate legs",
+                "quantity": [
+                  1,
+                  1
+                ],
+                "weight": 1,
+                "out_of": 5,
+                "rarity": 0.2,
+                "section": "Unique",
+                "published_rarity": "1/600",
+                "notes": [
+                  "Scales with contribution; rates and quantities are shown for 100% contribution."
+                ]
+              }
+            ]
+          },
+          {
+            "key": "dossier",
+            "weight": 1,
+            "out_of": 12,
+            "main_max_roll": 1,
+            "entries": [
+              {
+                "item_id": 30803,
+                "name": "Dossier",
+                "quantity": [
+                  1,
+                  1
+                ],
+                "weight": 1,
+                "out_of": 1,
+                "rarity": 1.0,
+                "section": "Unique",
+                "published_rarity": "1/12.1",
+                "notes": [
+                  "Scales with contribution; rates and quantities are shown for 100% contribution."
+                ]
+              }
+            ]
+          },
+          {
+            "key": "forgotten_lockbox",
+            "weight": 1,
+            "out_of": 30,
+            "main_max_roll": 1,
+            "entries": [
+              {
+                "item_id": 30763,
+                "name": "Forgotten lockbox",
+                "quantity": [
+                  1,
+                  1
+                ],
+                "weight": 1,
+                "out_of": 1,
+                "rarity": 1.0,
+                "section": "Unique",
+                "published_rarity": "1/33"
+              }
+            ]
+          },
+          {
+            "key": "oathplate_shards",
+            "weight": 1,
+            "out_of": 15,
+            "main_max_roll": 1,
+            "entries": [
+              {
+                "item_id": 30765,
+                "name": "Oathplate shards",
+                "quantity": [
+                  12,
+                  12
+                ],
+                "weight": 1,
+                "out_of": 1,
+                "rarity": 1.0,
+                "section": "Unique",
+                "published_rarity": "1/17.07"
+              }
+            ]
+          }
+        ]
+      }
     },
     "yuri": {
       "table_id": "yuri",
@@ -266516,6 +266890,40 @@
         "outlaw_aruff_situation"
       ]
     },
+    "16640": {
+      "npc_id": 16640,
+      "name": "Bork",
+      "cache_name": "Bork",
+      "wiki_page": "Bork",
+      "tables": [
+        "bork"
+      ]
+    },
+    "16641": {
+      "npc_id": 16641,
+      "name": "The Smorks",
+      "cache_name": "The Smorks",
+      "wiki_page": "The Smorks",
+      "tables": [
+        "the_smorks"
+      ]
+    },
+    "16657": {
+      "npc_id": 16657,
+      "name": "Archive Guardian",
+      "wiki_page": "Archive Guardian",
+      "tables": [
+        "archive_guardian"
+      ]
+    },
+    "16658": {
+      "npc_id": 16658,
+      "name": "Archive Guardian",
+      "wiki_page": "Archive Guardian",
+      "tables": [
+        "archive_guardian"
+      ]
+    },
     "16659": {
       "npc_id": 16659,
       "name": "Archive Guardian",
@@ -266523,6 +266931,24 @@
       "wiki_page": "Archive Guardian",
       "tables": [
         "archive_guardian"
+      ]
+    },
+    "16660": {
+      "npc_id": 16660,
+      "name": "Archive Guardian",
+      "cache_name": "Archive Guardian",
+      "wiki_page": "Archive Guardian",
+      "tables": [
+        "archive_guardian"
+      ]
+    },
+    "16684": {
+      "npc_id": 16684,
+      "name": "Xarth",
+      "cache_name": "Xarth",
+      "wiki_page": "Xarth",
+      "tables": [
+        "xarth"
       ]
     },
     "16835": {

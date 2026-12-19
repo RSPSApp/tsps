@@ -1,4 +1,4 @@
-import { GameState } from "../../GameState";
+import { GameState, LoginIndex } from "../../GameState";
 import type { LoginState } from "../../LoginState";
 import type { LoginRendererHost } from "../host";
 import { getCanvas, getContext, isCaretVisible } from "../canvas";
@@ -12,7 +12,7 @@ import { drawServerListOverlay } from "./serverListOverlay";
 import { drawWorldSelectGridOnly } from "../world/worldSelectGridDraw";
 import { drawWorldSelectHoverOnly } from "../world/worldSelectHover";
 import { drawTitleMuteButton } from "../controls";
-import { drawLogoToCtx, drawSprite, drawCenteredText } from "./drawUtils";
+import { drawLogoToCtx, drawSprite, drawCenteredText, ellipsis } from "./drawUtils";
 
 export function computeTitleStateHash(
     host: LoginRendererHost,
@@ -25,11 +25,21 @@ export function computeTitleStateHash(
     skipFire: boolean,
 ): string {
 
-        return `${gameState}|${state.loginIndex}|${state.username.length}|${
+        const hasCaret = !state.serverListOpen && !state.worldSelectOpen && (
+            state.extension ? !!state.extension.textInput?.() :
+                state.loginIndex === LoginIndex.LOGIN_FORM ||
+                state.loginIndex === LoginIndex.AUTHENTICATOR ||
+                state.loginIndex === LoginIndex.FORGOT_PASSWORD
+        );
+        const showName = state.loginIndex === LoginIndex.FORGOT_PASSWORD ||
+            (state.loginIndex === LoginIndex.LOGIN_FORM && !state.isUsernameHidden);
+        const text = JSON.stringify([showName ? state.username : state.username.length,
+            state.response0, state.response1, state.response2, state.response3]);
+        return `${gameState}|${state.loginIndex}|${text}|${
             state.password.length
         }|${state.otp.length}|${state.currentLoginField}|${state.onMobile}|${
             state.virtualKeyboardVisible
-        }|${state.serverListOpen}|${state.hoveredServerIndex}|${state.serverSwitchConfirm?.name ?? ""}|${state.serverName}|${state.serverWorldFlags}|${host.probing}|${
+        }|${state.serverListOpen}|${state.hoveredServerIndex}|${state.serverListPage}|${state.serverSwitchConfirm?.name ?? ""}|${state.serverName}|${state.serverWorldFlags}|${host.probing}|${
             host.probed
         }|${host.serverList.map((s) => s.playerCount).join(",")}|${state.worldSelectOpen}|${
             state.worldSelectPage
@@ -39,7 +49,7 @@ export function computeTitleStateHash(
             state.worldId
         }|${width}|${height}|${layoutWidth}|${layoutHeight}|${skipFire}|${host.showLoginFlames}|${host.showClientLogo}|${host.worldSortOption}|${
             host.worldSortDirection
-        }|${isCaretVisible(host)}|${getViewportTransformStateHash(host)}|${getTitleAssetStateHash(host)}|${
+        }|${hasCaret && isCaretVisible(host)}|${getViewportTransformStateHash(host)}|${getTitleAssetStateHash(host)}|${
             state.extension?.hash() ?? ""
         }`;
     
@@ -173,7 +183,8 @@ export function drawTitle(host: LoginRendererHost, state: LoginState, gameState:
                             drawCenteredText(host,
                                 ctx,
                                 buttonFont,
-                                state.serverName,
+                                // A long world name ran over both ends of the button.
+                                ellipsis(host, state.serverName, buttonSprite.subWidth - 8, buttonFont),
                                 buttonPos.x + (buttonSprite.subWidth >> 1),
                                 buttonPos.y + 22,
                                 0xffffff,

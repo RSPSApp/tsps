@@ -211,6 +211,21 @@ test('transcript conditions read real quest state, the 20th Anniversary absence 
     assert.equal(ask('If the player has completed the 25th Anniversary event:', 'Wizard Grayzag'), true, 'his ordinary page remembers it');
     assert.equal(ask('An unmodelled condition:'), false, 'no guessed truth');
     assert.equal(ask('If Imp Catcher has been completed:', 'Some other page'), undefined, 'other pages are left alone');
+    const cookPages = [
+      { page: 'Cook (Blue Moon Inn)' },
+      { page: '2025 Christmas event' },
+      { page: Data.PAGE },
+      { page: 'Below Ice Mountain' },
+    ];
+    assert.equal(Dialogue.condition(api, {
+      player: p,
+      text: "If the player doesn't have a serving platter and has no free inventory space:",
+      pages: cookPages,
+      playing: { page: '2025 Christmas event', variant: 'starting-the-event-talking-to-the-cook' },
+    }), undefined, 'the Christmas cook talk is not the anniversary reward check');
+    assert.equal(Dialogue.condition(api, {
+      player: p, text: 'If the player has no inventory space:', pages: cookPages, playing: { page: Data.PAGE },
+    }), true, 'the anniversary conversation still answers its own inventory check');
   } finally { setActive(false); }
 });
 

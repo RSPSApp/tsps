@@ -224,3 +224,46 @@ test('unobtainable cache combinations refuse without consuming the bag', () => {
   open(p);
   assert.equal(inv.getAmount(bag), 1);
 });
+
+test('opening coin and reward bags sends no chat message; the drop takes the first free slot (rsprox 1002482 t4847)', () => {
+  const coinBag = id('port_task_lootsack_t0_coins');
+  const { p, inv, messages, bag } = fixture();
+  inv.setItem(0, new core.Item(coinBag, 1));
+  inv.setItem(1, new core.Item(bag, 1));
+  inv.setItem(2, new core.Item(id('coins'), 100));
+  random([0, 0.999999, 0, 0], () => { open(p, 0); open(p, 1); });
+  assert.deepEqual(messages, []);
+  assert.equal(inv.getAmount(coinBag), 0);
+  assert.equal(inv.getAmount(bag), 0);
+  assert.equal(inv.getItems()[2].getAmount(), 900, 'the coins stack onto the held coins');
+  assert.equal(inv.getItems()[0].getId(), id('cert_casket'), 'the drop lands in the first free slot');
+  assert.equal(inv.getItems()[1]?.getId() ?? -1, -1, 'the reward bag slot empties');
+});
+
+function coinBagWithFree(free) {
+  const coinBag = id('port_task_lootsack_t0_coins');
+  const { p, inv, messages } = fixture();
+  inv.setItem(0, new core.Item(coinBag, 1));
+  inv.setItem(1, new core.Item(id('coins'), 100));
+  for (let slot = 2; slot < 28 - free; slot++) inv.setItem(slot, new core.Item(id('knife')));
+  const boxes = [];
+  p.getDialogueManager().startDialogues = chain => boxes.push(chain);
+  return { p, inv, messages, boxes, coinBag };
+}
+
+test('a coin bag at 0 free slots is refused with an objectbox (rsprox 1002482 t8550/t9721)', () => {
+  const { p, inv, messages, boxes, coinBag } = coinBagWithFree(0);
+  random([0], () => open(p));
+  assert.equal(inv.getAmount(coinBag), 1);
+  assert.equal(inv.getAmount(id('coins')), 100);
+  assert.equal(boxes.length, 1);
+  assert.deepEqual(messages, []);
+});
+
+test('a coin bag opens at 1 free slot (rsprox 1002482 t8987)', () => {
+  const { p, inv, boxes, coinBag } = coinBagWithFree(1);
+  random([0], () => open(p));
+  assert.equal(inv.getAmount(coinBag), 0);
+  assert.equal(inv.getAmount(id('coins')), 900);
+  assert.equal(boxes.length, 0);
+});

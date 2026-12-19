@@ -3,7 +3,7 @@ import { Server } from "../../../../Server";
 import { RegionManager } from "../../../collision/RegionManager";
 import { Location } from "../../Location";
 import { PluginManager } from "../../../../plugins/PluginManager";
-import { RsmodRouteFinding } from "./RsmodRouteFinding";
+import { RsmodRouteFinding, type RsmodRouteResult } from "./RsmodRouteFinding";
 import { isNoclip } from "../Noclip";
 import * as fs from "fs";
 import * as path from "path";
@@ -186,7 +186,8 @@ export class PathFinder {
             yLength?: number;
             direction?: number;
             blockingMask?: number;
-        } = {}
+        } = {},
+        preparedRoute?: RsmodRouteResult
     ): number {
         // A recalculation replaces the final stretch from the actor's live tile.
         entity.getMovementQueue().reset(false);
@@ -198,7 +199,7 @@ export class PathFinder {
         const srcY = entity.getLocation().getY();
         const regionBaseX = entity.getLocation().getRegionX() << 3;
         const regionBaseY = entity.getLocation().getRegionY() << 3;
-        const route = PathFinder.routeFinder(entity).findRoute({
+        const route = preparedRoute ?? PathFinder.routeFinder(entity).findRoute({
             level: height,
             srcX,
             srcY,
@@ -269,6 +270,31 @@ export class PathFinder {
             locShape: -2,
             privateArea: PathFinder.clipAreaOf(entity),
         });
+    }
+
+    /**
+     * One tile from `target` with the corners in it: what an interaction acts from when the
+     * client lets a player work the diagonal tile beside an NPC (a jug pushed from the corner
+     * the player already stands on). The four sides are `reachedEntity`'s own; a corner counts
+     * only when the two tiles beside it can both be walked onto, which is what a diagonal step
+     * needs. The route is untouched, so a player further out still walks to a side tile.
+     */
+    public static reachedEntityWithinTile(entity: Mobile, target: Mobile): boolean {
+        if (PathFinder.reachedEntity(entity, target)) return true;
+        // Only a single-tile actor stands on a corner; a larger one is measured by its sides.
+        if (Math.max(entity.getSize(), 1) !== 1) return false;
+        const from = entity.getLocation();
+        const to = target.getLocation();
+        if (from.getZ() !== to.getZ()) return false;
+        const size = Math.max(target.getSize(), 1);
+        const toEast = from.getX() === to.getX() - 1;
+        const toWest = from.getX() === to.getX() + size;
+        const toNorth = from.getY() === to.getY() - 1;
+        const toSouth = from.getY() === to.getY() + size;
+        if (!(toEast || toWest) || !(toNorth || toSouth)) return false;
+        const area = PathFinder.clipAreaOf(entity);
+        return (toEast ? !RegionManager.blockedEast(from, area) : !RegionManager.blockedWest(from, area))
+            && (toNorth ? !RegionManager.blockedNorth(from, area) : !RegionManager.blockedSouth(from, area));
     }
 
     public static reachedObject(
@@ -368,7 +394,8 @@ export class PathFinder {
         const srcX = location.getX();
         const srcY = location.getY();
         const level = location.getZ();
-        let best: { destination: Location; cost: number } | null = null;
+        const mapLoadRevision = RegionManager.getMapLoadRevision();
+        let best: { destination: Location; cost: number; route: RsmodRouteResult } | null = null;
 
         for (const destination of destinations) {
             if (destination.getZ() !== level) continue;
@@ -395,17 +422,18 @@ export class PathFinder {
                 fromX = waypoint.x;
                 fromY = waypoint.y;
             }
-            if (!best || cost < best.cost) best = { destination, cost };
+            if (!best || cost < best.cost) best = { destination, cost, route };
         }
 
         if (!best) {
             player.getMovementQueue().reset();
             return 0;
         }
-        // Re-run once to install the selected route in the movement queue.
+        // A search can load a cold region whose objects add clipping across the map boundary.
+        const route = mapLoadRevision === RegionManager.getMapLoadRevision() ? best.route : undefined;
         return PathFinder.applyRsmodRoute(player, best.destination.getX(), best.destination.getY(), {
             moveNear: false,
-        });
+        }, route);
     }
 
     /** OpenRune's footprint-aware destination for one-step NPC pursuit. */
@@ -451,6 +479,29 @@ export class PathFinder {
             targetLocation.getX() + offsetX,
             targetLocation.getY() + offsetY,
             targetLocation.getZ()
+        );
+    }
+
+    /**
+     * A smart-pathing NPC's pursuit: the route finder's route to its target's footprint, from
+     * the NPC's live tile. Recorded live behaviour: the target's tile is read one tick stale in
+     * the pre-movement phase, the route is rebuilt every tick (a lazier "only when the queue
+     * runs dry" rebuild mispredicts), and the movement queue walks the returned waypoints one
+     * step a tick. The entity reach shape (-2) stops the search wherever the two footprints are
+     * adjacent, which is the observed stop rule, and moveNear walks as close as possible when
+     * no route exists. Combat.SMART_PATHING_FLAG decides whether an NPC pursues this way.
+     */
+    static calculateSmartPursuit(source: Mobile, target: Mobile): number {
+        return PathFinder.applyRsmodRoute(
+            source,
+            target.getLocation().getX(),
+            target.getLocation().getY(),
+            {
+                destWidth: Math.max(target.getSize() | 0, 1),
+                destLength: Math.max(target.getSize() | 0, 1),
+                locShape: -2,
+                moveNear: true,
+            }
         );
     }
 

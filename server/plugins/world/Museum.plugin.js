@@ -63,6 +63,8 @@ const WRONG_CASE_ANIMATION = 575;
 // rsprox 1723, 1757, 1843, local 100664, 101177: a placement's animation and sound, with an item box.
 const PLACE_ANIMATION = 832;
 const SOUND_PLACE = 2739;
+// Wiki (Clean necklace, Digsite pendant): Lvl-3 Enchant refuses a ruby necklace until an archaeologist teaches it.
+const RUBY_NECKLACE_ENCHANT_REFUSAL = "You have not yet discovered the secret to enchanting ruby necklaces.";
 
 const DIG_SITE_KEY = "the_dig_site";
 const WHAT_LIES_BELOW_KEY = "what_lies_below";
@@ -77,6 +79,7 @@ const DIGSITE_INTERFACE = 528; // cache gameval vm_digsite
 const TIMELINE_INTERFACE = 534; // cache gameval vm_timeline
 const DISPLAY_NUMBER_COMPONENT = Object.freeze({ [DIGSITE_INTERFACE]: 16, [TIMELINE_INTERFACE]: 84 });
 const DISPLAY_TEXT_COMPONENT = 2;
+const TIMELINE_MAP_TEXT_COMPONENT = 64; // cache gameval vm_timeline:vm_timeline_map_text
 const DISPLAY_STUDY_SEQUENCE = 6383;
 const DISPLAY_BUSY_VARBIT = 12393;
 const DISPLAY_SPINNER_SCRIPT = 65;
@@ -126,7 +129,8 @@ const ITEM = Object.freeze({
   OLD_CHIPPED_VASE: 11183,
   CLEAN_NECKLACE: 11195,
   BROKEN_ARROW: 687,
-  BROKEN_GLASS: 690,
+  // The common broken glass the Wiki's Uncleaned find page lists (690 is the Digsite's, removed in 2006).
+  BROKEN_GLASS: 1469,
   IRON_DAGGER: 1203,
   UNCUT_JADE: 1627,
   BONES: 526,
@@ -491,8 +495,40 @@ function answerHasKit(request) {
   if (request?.player) request.hasKit = hasCleaningTools(request.player);
 }
 
-// Reporter video Ex2EkL8Q4BE 12:28: inventory results are 3.6s apart on its in-game clock.
-const CLEANING_TICKS = 6;
+// The first result comes 5 ticks after the first swing, then one every 6 (rsprox 923136 ticks
+// 785, 790, 796, 802; 921773 ticks 18846, 18851, 18857, 18863).
+const CLEANING_FIRST_TICKS = 5, CLEANING_TICKS = 6;
+/**
+ * Each result's line (rsprox 923136, 921773: about 170 results). Every one is spam except the five
+ * unique finds, which are game messages; the crumble line is spam too.
+ */
+const CLEANING_LINES = new Map([
+  [ITEM.ARROWHEADS, "You find some ancient arrowheads, almost rusted away."],
+  [ITEM.POTTERY, "You find some pottery."],
+  [ITEM.JEWELLERY, "You find some very old jewelry."],
+  [ITEM.OLD_CHIPPED_VASE, "You find an old vase."],
+  [ITEM.BROKEN_GLASS, "You find some broken glass."],
+  [ITEM.IRON_DAGGER, "You find a dagger."],
+  [ITEM.BROKEN_ARROW, "You find a broken arrow."],
+  [ITEM.COINS, "You find some gold coins."],
+  [ITEM.UNCUT_JADE, "You find a gem within the rock!"],
+  [ITEM.BONES, "You find a small bone in the rock!"],
+]);
+const CLEANING_UNIQUE_LINES = new Map([
+  [ITEM.OLD_SYMBOL, "You find an old Saradomin symbol."],
+  [ITEM.ANCIENT_SYMBOL, "You find an ancient Saradomin symbol."],
+  [ITEM.OLD_COIN, "You find a shiny coin."], // 923136 line 22276, vm_saranthium_inv (11179)
+  [ITEM.ANCIENT_COIN, "You find a battered old coin."], // 923136 line 26842, vm_senntisten_inv (11180)
+  [ITEM.CLEAN_NECKLACE, "You find a necklace in remarkably good condition."],
+]);
+/**
+ * Each cleaning swing picks the rock pick or the brush afresh, with its spam line, sequence, dust
+ * spotanim and synth (rsprox 923136 ticks 785-850 and 921773; rev 243, normal worlds).
+ */
+const CLEANING_TOOLS = [
+  { message: "You clean the find with your rock pick.", seq: "vm_player_use_rockpick", spotanim: "vm_rockpick_dust_spotanim", sound: 3593 },
+  { message: "You clean the find with your brush.", seq: "vm_player_use_specimen_brush", spotanim: "vm_specimen_brush_dust_spotanim", sound: 3594 },
+];
 const cleaningActions = new WeakMap();
 
 function cancelCleaning({ player }) {
@@ -528,13 +564,21 @@ function startCleaning({ player, object, location }) {
   player.getPacketSender().sendInterfaceRemoval();
   const origin = player.getLocation().clone();
   const area = player.getPrivateArea();
-  const animate = () => player.performAnimation(new api.core.Animation(api.core.CacheDefinitions.getSeqId("vm_player_use_specimen_brush")));
+  const animate = () => {
+    const { Animation, CacheDefinitions, ChatType, Graphic } = api.core;
+    const tool = CLEANING_TOOLS[Math.floor(Math.random() * CLEANING_TOOLS.length)];
+    player.getPacketSender().sendTypedMessage(ChatType.SPAM, tool.message);
+    player.performGraphic(new Graphic(CacheDefinitions.getSpotanimId(tool.spotanim)));
+    player.performAnimation(new Animation(CacheDefinitions.getSeqId(tool.seq)));
+    player.getPacketSender().sendSoundEffect(tool.sound, 1, 0, 1);
+  };
   const valid = () => player.isRegistered() && player.getHitpoints() > 0 && player.getSkill() === action
     && player.getPrivateArea() === area && player.getLocation().equals(origin)
     && atSpecimenTable(player, object, location) && hasCleaningTools(player) && has(player, ITEM.UNCLEANED_FIND);
   const task = new (class extends api.core.Task {
-    constructor() { super(CLEANING_TICKS, player, false); }
+    constructor() { super(CLEANING_FIRST_TICKS, player, false); }
     execute() {
+      this.setDelay(CLEANING_TICKS);
       if (!valid()) return this.stop();
       resolveFind(player);
       if (valid()) animate(); else this.stop();
@@ -571,7 +615,7 @@ function cleanFind(event) {
 function resolveFind(player) {
   player.getInventory().delete(ITEM.UNCLEANED_FIND, 1);
   if (Math.random() < 0.14) {
-    player.sendMessage("The find crumbles to dust in your hands - oops! Better not let the professionals see that one!");
+    spam(player, "The find crumbles to dust in your hands - oops! Better not let the professionals see that one!");
     return;
   }
   const rolls = [];
@@ -595,14 +639,17 @@ function resolveFind(player) {
       if (inner < 0) { picked = entry; break; }
     }
     player.getInventory().adds(picked.itemId, picked.amount ?? 1);
-    player.sendMessage(picked.amount
-      ? `You find ${picked.amount} coins.`
-      : "You find something unremarkable.");
+    spam(player, CLEANING_LINES.get(picked.itemId));
     return;
   }
   player.getInventory().adds(picked.itemId, 1);
-  const name = [...ARTEFACTS.entries()].find(([id]) => id === picked.itemId)?.[1]?.name;
-  player.sendMessage(name ? `You find ${/^[aeiou]/i.test(name) ? "an" : "a"} ${name}.` : "You find something interesting.");
+  const unique = CLEANING_UNIQUE_LINES.get(picked.itemId);
+  if (unique) player.sendMessage(unique);
+  else spam(player, CLEANING_LINES.get(picked.itemId));
+}
+
+function spam(player, text) {
+  player.getPacketSender().sendTypedMessage(api.core.ChatType.SPAM, text);
 }
 
 function selectInteresting(steps) {
@@ -636,6 +683,21 @@ function showArtefact(event) {
   if (!page || (!ARTEFACTS.has(itemId) && itemId !== ITEM.CLEAN_NECKLACE)) return;
   event.handled = true;
   runtime.startTranscript(api, player, npcId, page, "standard-dialogue", selectAssessment(itemId));
+}
+
+/** The digsite pendant is discovered once The Dig Site is done and a clean necklace has been shown. */
+function pendantDiscovered(player) {
+  return isShown(player, ITEM.CLEAN_NECKLACE) && isQuestComplete(player, DIG_SITE_KEY);
+}
+
+/** Refuse Lvl-3 Enchant's ruby necklace recipe until the digsite pendant is discovered. */
+function blockUndiscoveredRubyNecklaceEnchant(recipe) {
+  const { ItemIds } = api.core;
+  if (recipe.declined || recipe.spellName !== "Lvl-3 Enchant"
+    || recipe.itemId !== ItemIds.RUBY_NECKLACE || recipe.resultId !== ItemIds.DIGSITE_PENDANT_5_) return;
+  if (pendantDiscovered(recipe.player)) return;
+  recipe.declined = true;
+  recipe.message = RUBY_NECKLACE_ENCHANT_REFUSAL;
 }
 
 /** The Wiki's three necklace tboxes, shown with the necklace model as in the reporter's capture. */
@@ -977,9 +1039,10 @@ function checkKudos({ player }) {
 }
 
 /**
- * Study on a museum display case (Digsite floor 528, timeline floor 534). The world object's
- * own model is what the interface shows, as The Golem's case 30 does (rsprox 1723 tick 14869
- * for the sibling Digsite display). Text and display number are the OSRS Wiki's.
+ * Study on a museum display case (Digsite floor 528, timeline floor 534), or the timeline's
+ * King Lathas painting (display 46). The world object's own model is what the interface shows,
+ * as The Golem's case 30 does (rsprox 1723 tick 14869 for the sibling Digsite display); an entry
+ * with `models` (the painting) sends those instead. Text and display number are the OSRS Wiki's.
  */
 function displayText(player, entry) {
   for (const variant of entry.variants ?? []) {
@@ -1009,8 +1072,15 @@ function studyDisplay({ player, objectId, location }) {
   }
   sender.sendString(displayText(player, entry), (group << 16) | DISPLAY_TEXT_COMPONENT);
   sender.sendString(String(entry.number), (group << 16) | numberComponent);
+  // rsprox local 1002305 ticks 670 and 936 (a case and the painting): the timeline hides its
+  // map caption (vm_timeline_map_text) before the models.
+  if (group === TIMELINE_INTERFACE) sender.sendInterfaceDisplayState((group << 16) | TIMELINE_MAP_TEXT_COMPONENT, true);
   const modelId = api.core.CacheDefinitions.getObject(objectId)?.models?.[0]?.[0];
-  if (modelId !== undefined) {
+  if (entry.models) {
+    // rsprox local 1002305 tick 936: the king's painting (display 46) fills its own 16 model
+    // components, consecutive from entry.component, and runs no spinner.
+    entry.models.forEach((model, i) => sender.sendInterfaceRawModel(modelUid + i, model));
+  } else if (modelId !== undefined) {
     sender.sendInterfaceRawModel(modelUid, modelId);
     sender.sendClientScript(DISPLAY_SPINNER_SCRIPT, 0, 5, 0, modelUid);
   }
@@ -1081,7 +1151,7 @@ function reshowKudosHud(player) {
 
 module.exports = {
   name: "Museum",
-  description: "Varrock Museum Kudos: the Dig Site cleaning activity, the finds storage crate, display cases, Historian Minas's quest timeline reports, Curator Haig Halen's salvaging relics, the Camdozaal relics, the fossil displays and the wall maps.",
+  description: "Varrock Museum Kudos: the Dig Site cleaning activity, the finds storage crate, display cases and the timeline's King Lathas painting, Historian Minas's quest timeline reports, Curator Haig Halen's salvaging relics and medallion, the Camdozaal relics, the fossil displays and the wall maps.",
   members: true,
   register(pluginApi) {
     api = pluginApi;
@@ -1097,6 +1167,7 @@ module.exports = {
     pluginApi.onCustomEvent("npc-dialogue:line", completeMinasLine);
     pluginApi.onCustomEvent("npc-dialogue:action", showMinasMessage);
     pluginApi.onCustomEvent("npc-dialogue:action", showNecklaceMessage);
+    pluginApi.onCustomEvent("magic:enchant-item-policy", blockUndiscoveredRubyNecklaceEnchant);
     pluginApi.onNpcDialogueCondition(answerMinasCondition);
     pluginApi.onNpcDialogueCondition(answerArtefactCondition);
     pluginApi.onObjectInteraction("Dig Site specimen rocks", { Take: takeFind });
@@ -1104,6 +1175,7 @@ module.exports = {
     pluginApi.onObjectInteraction("Specimen table", { Clean: cleanTable });
     pluginApi.onObjectInteraction("Information booth", { "Check Kudos": checkKudos });
     pluginApi.onObjectInteraction("Display case", { Study: studyDisplay });
+    pluginApi.onObjectInteraction("Painting", { Study: studyDisplay });
     pluginApi.onItemOnObject(cleanFind);
     pluginApi.onItemOnObject(placeArtefact);
     pluginApi.onItemOnNpc(showArtefact);
@@ -1115,6 +1187,7 @@ module.exports = {
     require("./museum/NaturalHistoryQuiz.Museum")(pluginApi);
     require("./museum/SalvagingRelics.Museum")(pluginApi);
     require("./museum/StorageCrate.Museum")(pluginApi);
+    require("./museum/Medallion.Museum")(pluginApi, pendantDiscovered);
     FossilDisplays(pluginApi);
     MuseumMap(pluginApi, reshowKudosHud);
   },

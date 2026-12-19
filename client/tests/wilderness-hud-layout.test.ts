@@ -1,3 +1,4 @@
+import { resolveTextTemplates } from "../rs/font/textTemplates";
 import assert from "node:assert/strict";
 
 import { applyWildernessHudLayout } from "../game/widgets/WildernessHud";
@@ -96,7 +97,7 @@ assert.deepEqual(completed, [386, 865], "nested layout completion must be observ
         vars.setVarbit(8376, kills);
         vars.setVarbit(8375, deaths);
         assert.equal(native.vm.invokeEventHandler(kd, "onVarTransmit"), true);
-        return kd.text;
+        return resolveTextTemplates(kd.text);
     }
     assert.equal(update(1, 1, 9, 2), "Kills: 9<br>Deaths: 2<br>K/D Ratio: 4.5");
     assert.equal(update(0, 1, 9, 2), "", "turning the board toggle off clears the text");

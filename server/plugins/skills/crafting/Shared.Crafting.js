@@ -75,7 +75,7 @@ function produced(player, itemId, amount, xp, kind = null, materials = null) {
 }
 
 function addCraftingXp(player, xp) {
-  player.getSkillManager().addExperiences(core.Skill.CRAFTING, xp);
+  player.getSkillManager().addExperiences(core.Skill.CRAFTING, SkillActions.actionExperience(api, player, "CRAFTING", null, xp));
 }
 
 function isMembersWorld() {
@@ -203,6 +203,7 @@ function startMaking(player, {
     }
     stop() {
       super.stop();
+      api.emitCustomEvent("skills:production-ended", { player });
       if (player.getAttribute(CRAFTING_TASK_ATTRIBUTE) === this) {
         player.setAttribute(CRAFTING_TASK_ATTRIBUTE, null);
       }

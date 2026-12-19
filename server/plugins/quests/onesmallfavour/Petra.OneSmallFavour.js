@@ -8,7 +8,9 @@
  *     prepare to cast the spell...", the wave cast (anim 727, spotanims 158/160, projectile 159, sound 1724).
  *     First cast (150): the rock pile becomes the Slagilith's birth (1364, sound 780) as the player's two shocked
  *     lines show without a continue; two ticks on a Slagilith (1362) the player alone sees rises in its place with a
- *     hint arrow, and the rock pile is back about five ticks later. Killing it: 152.
+ *     hint arrow, and the rock pile is back about five ticks later. Killing it: 152. Wiki (Slagilith): "The
+ *     Slagilith will disappear within 5 minutes after it is summoned." Ours: exactly five minutes, the longest
+ *     "within" allows; it goes as a logout takes it, and another cast brings a new one.
  *     Second cast (155): the impact on the wall; four ticks on Petra (1360) steps out facing west and talks; she walks
  *     to 2617,9836 during her second line and goes when the player's last line is continued. Her "Oh, right..." line
  *     sets 160.
@@ -44,6 +46,7 @@ module.exports = function attachPetra(api, osf) {
     [5, [2623, 9838, 150, 4, 4], [2620, 9832, 300, 4, 4]],
   ];
   const SCULPTURE_SCENE_TICKS = 9;
+  const SLAGILITH_LIFETIME_TICKS = 500; // five minutes
 
   const slagiliths = new WeakMap();
   const petras = new WeakMap();
@@ -220,6 +223,15 @@ module.exports = function attachPetra(api, osf) {
     slagiliths.set(player, npc);
     player.getPacketSender().sendEntityHint(npc);
     npc.getCombat().attack(player);
+    osf.later(player, SLAGILITH_LIFETIME_TICKS, () => expire(player, npc));
+  }
+
+  /** Five minutes on, a Slagilith still standing goes with its hint arrow. */
+  function expire(player, npc) {
+    if (slagiliths.get(player) !== npc || npc.getHitpoints() <= 0) return; // gone, or dying: the kill counts
+    slagiliths.delete(player);
+    player.getPacketSender().sendEntityHintRemoval(false);
+    api.removeNpc(npc);
   }
 
   function onNpcDeath(event) {

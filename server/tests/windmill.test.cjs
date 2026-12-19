@@ -24,8 +24,12 @@ function miller() {
   const player = new Player(null);
   const messages = [];
   const varbits = new Map();
+  const sounds = [];
+  player.setRegistered(true);
   const sender = new Proxy(
-    { sendVarbit: (id, value) => { varbits.set(id, value); return sender; } },
+    { sendVarbit: (id, value) => { varbits.set(id, value); return sender; },
+      sendSound: (id) => { sounds.push(id); return sender; },
+      sendTypedMessage: (_type, message) => { messages.push(message); return sender; } },
     { get: (target, key) => target[key] ?? (() => sender) }
   );
   player.getPacketSender = () => sender;
@@ -36,7 +40,7 @@ function miller() {
     return { player, object, objectId: id, location: { x: 3166, y: 3307, z: 2 }, handled: false };
   }
   return {
-    player, messages, inventory, varbits,
+    player, messages, inventory, varbits, sounds,
     add: (id, amount = 1) => inventory.add(new core.Item(id, amount), false),
     use(id, objectId = hopper) {
       const itemSlot = inventory.getSlotForItemId(id);
@@ -55,9 +59,23 @@ test('using grain fills the hopper once and permits the existing milling action'
   m.add(Items.GRAIN, 2);
   assert.equal(m.use(Items.GRAIN), true);
   assert.equal(m.inventory.getAmount(Items.GRAIN), 1);
+  // rsprox 3181/1718: the grain goes at once; the message and sound 2576 two ticks later, the next step a tick after.
+  const queue = m.player.getMovementQueue();
+  assert.deepEqual(m.messages, []);
+  assert.equal(queue.isMovementBlocked(), true);
+  assert.notEqual(m.player.getAnimation()?.getId(), 3572, 'no animation on the op tick');
+  core.TaskManager.process();
+  assert.deepEqual(m.messages, []);
+  // rsprox 3181 tick 1799, 911347 tick 619: qip_cook_hopper_grain (3572) one tick after the op.
+  assert.equal(m.player.getAnimation()?.getId(), 3572);
+  core.TaskManager.process();
   assert.deepEqual(m.messages, [
     'You put the grain in the hopper. You should now pull the lever nearby to operate the hopper.',
   ]);
+  assert.deepEqual(m.sounds, [2576]);
+  assert.equal(queue.isMovementBlocked(), true);
+  core.TaskManager.process();
+  assert.equal(queue.isMovementBlocked(), false);
   assert.equal(m.use(Items.GRAIN), true);
   assert.equal(m.inventory.getAmount(Items.GRAIN), 1, 'a full hopper does not consume more grain');
   assert.equal(m.messages.at(-1), 'There is already grain in the hopper.');
@@ -120,8 +138,12 @@ test('emptying the bin zeroes the count it wrote', () => {
   assert.equal(m.use(Items.GRAIN), true);
   assert.equal(m.click(controls, 'Operate'), true);
   assert.equal(m.varbits.get(4920), 1);
+  // rsprox 3181: from beside the controls, the count, sounds and spam line all come on the click tick.
+  assert.deepEqual(m.sounds.slice(-3), [2400, 2579, 2400]);
   const potOfFlour = m.inventory.getAmount(Items.POT_OF_FLOUR);
   assert.equal(m.click(bin, 'Empty'), true);
+  assert.equal(m.sounds.at(-1), 2584);
+  assert.equal(m.messages.at(-1), 'You fill a pot with the last of the flour in the bin.');
   assert.equal(m.inventory.getAmount(Items.POT_OF_FLOUR), potOfFlour + 1, 'a flour leaves the bin');
   assert.equal(m.varbits.get(4920), 0, 'the count returns to zero');
   assert.equal(m.varbits.get(5325), 0, 'and the bin flag with it');
@@ -150,4 +172,44 @@ test('a relog sends the saved flour count back on mill_flour and the bin flag (c
   corn.player.setAttribute('windmill:flour-kind', 'sweetcorn');
   PluginManager.emitPlayerLogin({ player: corn.player, username: 'miller2', isNewAccount: false });
   assert.equal(corn.varbits.get(4923), 2, 'cornflour on its own varbit');
+});
+
+test('pulling the controls plays seq 3571 and shows the pulled controls for two ticks (rsprox 3181, 911347)', () => {
+  const m = miller();
+  const animations = [];
+  m.player.performAnimation = animation => animations.push(animation.getId());
+  const at = new core.Location(3166, 3305, 2);
+  core.ObjectManager.register(new core.GameObject(controls, at.clone(), 10, 3, null), true);
+  const shown = () => core.MapObjects.getType(at.clone(), 10, null);
+  const pull = () => PluginManager.emitObjectInteraction({
+    player: m.player, object: shown(), objectId: controls, location: { x: 3166, y: 3305, z: 2 },
+    option: 'Operate', clickType: 1, handled: false,
+  });
+  assert.equal(core.CacheDefinitions.getLocId('inactivehopperlevers'), 24967);
+  m.add(Items.GRAIN);
+  assert.equal(m.use(Items.GRAIN), true);
+  for (let tick = 0; tick < 3; tick++) core.TaskManager.process();
+  animations.length = 0; // the hopper fill's own seq 3572 is the first test's
+
+  // 3181 t1961-1963: the line, seq 3571 and loc 24967 on the click tick, hopperlevers1 back two ticks later.
+  assert.equal(pull(), true);
+  assert.equal(m.messages.at(-1), 'You operate the hopper. The grain slides down the chute.');
+  assert.deepEqual(animations, [3571]);
+  assert.equal(shown().getId(), 24967);
+  core.TaskManager.process();
+  assert.equal(shown().getId(), 24967);
+  core.TaskManager.process();
+  assert.equal(shown().getId(), controls);
+  assert.equal(shown().getFace(), 3);
+
+  // 3181 t1389: the empty hopper's line comes with the same pull and one sound 2400.
+  const sounds = m.sounds.length;
+  assert.equal(pull(), true);
+  assert.equal(m.messages.at(-1), 'You operate the empty hopper. Nothing interesting happens.');
+  assert.deepEqual(animations, [3571, 3571]);
+  assert.deepEqual(m.sounds.slice(sounds), [2400]);
+  assert.equal(shown().getId(), 24967);
+  core.TaskManager.process();
+  core.TaskManager.process();
+  assert.equal(shown().getId(), controls);
 });

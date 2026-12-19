@@ -4,7 +4,7 @@ import gateway.tsps.TspsPacket
 import gateway.tsps.TspsServerPacket
 import net.rsprot.protocol.game.outgoing.specific.NpcAnimSpecific
 import net.rsprot.protocol.game.outgoing.specific.NpcHeadIconSpecific
-import net.rsprot.protocol.game.outgoing.specific.NpcSpotAnimSpecific
+import net.rsprot.protocol.game.outgoing.specific.NpcSpotAnimSpecificV2
 import net.rsprot.protocol.game.outgoing.worldentity.SetActiveWorldV2
 import net.rsprot.protocol.message.OutgoingGameMessage
 
@@ -28,7 +28,7 @@ class NpcSpecificEffects(
             // Native per-slot mutation; preserve the unsigned 65535 clear sentinels.
             TspsServerPacket.NPC_HEADICON_SPECIFIC -> NpcHeadIconSpecific(nativeIndex, reader.u8(), reader.u16(), reader.u16())
             TspsServerPacket.NPC_ANIM_SPECIFIC -> NpcAnimSpecific(nativeIndex, reader.u16(), reader.u8())
-            else -> NpcSpotAnimSpecific(nativeIndex, reader.u16(), reader.u8(), reader.u16(), reader.u16())
+            else -> NpcSpotAnimSpecificV2(nativeIndex, reader.u16(), reader.u8(), reader.u16(), reader.u16())
         }
         val world = worlds(index)
         world?.let { send(it.first) }

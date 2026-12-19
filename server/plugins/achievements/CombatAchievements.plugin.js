@@ -23,7 +23,8 @@
  *   api.emitCustomEvent("combat-achievements:open", { player, collectionLogCategory? })
  *                                       the account summary's row; a collection log boss's button
  *   answer "combat-achievements:summary" { player }  -> completed (tasks done), speed (speed tasks
- *                                       done), points (Combat Achievement points), monsters (names of the monsters with every task done)
+ *                                       done), points (Combat Achievement points), monsters (all finished categories),
+ *                                       bosses (finished categories from the native boss list)
  *   api.emitCustomEvent("combat-achievements:failed", { player, task: "Perfect Zebak", reason })
  *                                       "You have failed <task>: <reason>", as the player's
  *                                       failure settings allow
@@ -31,7 +32,8 @@
  *
  *   ::ca complete <task name|id>   finish a task through the real path
  *   ::ca kc <monster> <n>           set a monster's kill count
- *   ::ca reset                      clear every task, claim and kill count
+ *   ::ca reset                      clear every task, claim and kill count, and the task units'
+ *                                   saved progress (Praying to the Gods kills, Giants' Den kills)
  */
 const Data = require("./combatachievements/Data.CombatAchievements");
 const Progress = require("./combatachievements/Progress.CombatAchievements");
@@ -39,6 +41,8 @@ const Kills = require("./combatachievements/Kills.CombatAchievements");
 const Interface = require("./combatachievements/Interface.CombatAchievements");
 const Rewards = require("./combatachievements/Rewards.CombatAchievements");
 const Fights = require("./combatachievements/Fights.CombatAchievements");
+const ChaosFanaticTasks = require("./combatachievements/tasks/ChaosFanatic.CombatAchievements");
+const GiantsTasks = require("./combatachievements/tasks/Giants.CombatAchievements");
 
 const USAGE = "Usage: ::ca complete <task name|id> | ::ca kc <monster> <n> | ::ca reset";
 
@@ -89,9 +93,11 @@ function onSummary(request) {
   request.completed = done.length;
   request.speed = done.filter((task) => task.type === Data.TYPE.SPEED).length;
   request.points = Progress.points(player);
-  request.monsters = [...Data.monsters().values()]
-    .filter((monster) => monster.tasks.length > 0 && Progress.monsterCount(player, monster) === monster.tasks.length)
-    .map((monster) => monster.name);
+  const finished = [...Data.monsters().values()].filter((monster) =>
+    monster.tasks.length > 0 && Progress.monsterCount(player, monster) === monster.tasks.length);
+  request.monsters = finished.map((monster) => monster.name);
+  const bosses = new Set(Data.bossList().map((entry) => entry.monster));
+  request.bosses = finished.filter((monster) => bosses.has(monster)).map((monster) => monster.name);
 }
 
 function onOpen({ player, collectionLogCategory }) {
@@ -125,6 +131,8 @@ function caCommand({ player, parts }) {
     case "reset":
       Kills.reset(player);
       Progress.reset(player);
+      player.setAttribute(ChaosFanaticTasks.PRAYING_KILLS_ATTRIBUTE, 0);
+      player.setAttribute(GiantsTasks.KILLED_ATTRIBUTE, []);
       player.sendMessage("Your Combat Achievements have been cleared.");
       return true;
     default:

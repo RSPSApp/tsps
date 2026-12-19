@@ -69,6 +69,12 @@ export class Boat {
     readonly static: boolean;
     /** Shown only to its owner (a boat in the shipyard), with anyone aboard it. */
     ownerOnly = false;
+    /**
+     * Set on a boat left at its mooring with nobody aboard: the index of the player whose boat
+     * it is, the only one shown it. Such a boat has no owner aboard (ownerPlayerId -1), so
+     * nothing that looks for a player's boat at sea takes it for one.
+     */
+    mooredFor?: number;
     readonly deckRegionX: number;
     readonly deckRegionY: number;
     readonly sizeX: number;

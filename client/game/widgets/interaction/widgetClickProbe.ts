@@ -71,14 +71,25 @@ export function getWorldClickBlockingWidgetAtPoint(
     const blockingHits = hostsWithoutContent.size === 0
         ? hits
         : hits.filter((widget) => !hostsWithoutContent.has((widget?.uid ?? 0) | 0));
-    if (blockingHits.length === 0) {
-        return null;
-    }
-    return findBlockingWidgetInHits(blockingHits, {
+    const blocker = blockingHits.length === 0 ? null : findBlockingWidgetInHits(blockingHits, {
         isInputCaptureWidget: (uid) => isInputCaptureWidget(widgetManager, uid),
         getWidgetFlags: (widget) => widgetManager?.getWidgetFlags(widget) ?? 0,
         getWidgetByUid: (uid) => widgetManager?.getWidgetByUid(uid),
     });
+    if (blocker || hostsWithoutContent.size === 0) return blocker;
+    // A modal pane cuts every widget drawn before it out of the hit stack. Where the click
+    // missed the modal's content that cut also removed the frame under it: a side modal
+    // (trade, shop) sits on the side panel's background, which still takes the click, as
+    // OSRS draws it with no-click-through whatever is open. Widgets under a modal stay
+    // inactive; only their no-click-through surface keeps the world from the click.
+    const under = collectInputWidgetsAtPoint(widgetManager, px, py, hostsWithoutContent);
+    for (let i = under.length - 1; i >= 0; i--) {
+        const widget = under[i];
+        if (!widget?.noClickThrough || hostsWithoutContent.has((widget.uid ?? 0) | 0)) continue;
+        if (chatClickThrough && isChatMessageAreaWidget(widget)) continue;
+        return widget;
+    }
+    return null;
 }
 
 function isInputCaptureWidget(widgetManager: WidgetManager, uid: number): boolean {
@@ -86,11 +97,15 @@ function isInputCaptureWidget(widgetManager: WidgetManager, uid: number): boolea
     return !!parent && (parent.type | 0) === 0;
 }
 
-/** Widgets under a point across every input root, bottom to top, as input picking sees them. */
+/**
+ * Widgets under a point across every input root, bottom to top, as input picking sees them.
+ * `passThrough` names modal panes that do not cut off the widgets drawn before them.
+ */
 export function collectInputWidgetsAtPoint(
     widgetManager: WidgetManager,
     px: number,
     py: number,
+    passThrough?: ReadonlySet<number>,
 ): any[] {
     const allRoots = widgetManager.getInputRoots();
     if (allRoots.length === 0) {
@@ -111,7 +126,7 @@ export function collectInputWidgetsAtPoint(
         visibleMap,
         getStaticChildren,
         getInterfaceParentRoots,
-        (uid) => isInputCaptureWidget(widgetManager, uid),
+        (uid) => !passThrough?.has(uid) && isInputCaptureWidget(widgetManager, uid),
     );
 }
 

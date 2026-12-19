@@ -82,8 +82,7 @@
  *    checked; Enlightened Journey completion stands in for it.
  *  - The jungle-grass trapdoor now reaches the start of the real agility dungeon;
  *    the player reaches Kruk through the cache's cavern entrance after traversing
- *    it. The cached hazards, maze routes and shortcut are left to their normal
- *    world interactions and have not been verified in a live run. The lab passage
+ *    it. Dungeon.MonkeyMadnessII handles its obstacles, falls and shortcuts. The lab passage
  *    now leads to the stunted-gorilla interaction; its climb starts the encounter,
  *    and the holding-area Use action is required before the device can be reached.
  *    Airship satchels are filled at the barrel and each ship target consumes a
@@ -1416,11 +1415,10 @@ module.exports = function registerMonkeyMadnessIIQuest(api) {
     }
     if (objectId === CANDLES_ID && option === "Investigate") {
       event.handled = true;
-      if (hasItem(player, MYSTERIOUS_NOTE_LEMON_ITEM)) {
-        heatLemonNote(player);
-      } else {
-        player.sendMessage("A candle burns on the table.");
-      }
+      // Wiki (Candles): Investigate burns, whatever is carried; the note must be used on them.
+      player.forceChat("Ow!");
+      player.getCombat().getHitQueue().addPendingDamage([new api.core.HitDamage(2, api.core.HitMask.RED)]);
+      player.sendMessage("You deduce that the candles are hot.");
       return;
     }
     if ((objectId === JUNGLE_GRASS_ID || objectId === JUNGLE_GRASS_MULTI_ID) && option === "Investigate") {
@@ -1727,7 +1725,7 @@ module.exports = function registerMonkeyMadnessIIQuest(api) {
   function heatLemonNote(player) {
     player.getInventory().deleteNumber(MYSTERIOUS_NOTE_LEMON_ITEM, 1);
     addItem(player, MYSTERIOUS_NOTE_HEATED_ITEM);
-    player.sendMessage("You hold the note over the candle; hidden writing starts to brown.");
+    player.sendMessage("You carefully heat the paper over the heat from a candle.");
   }
 
   function handleItemOnNpc(event) {
@@ -2281,6 +2279,11 @@ module.exports = function registerMonkeyMadnessIIQuest(api) {
   });
 
   gloughEncounter = require("../monkeymadnessii/Scene.MonkeyMadnessII").attach(api, { stageOf });
+
+  require("../monkeymadnessii/Dungeon.MonkeyMadnessII").attach(api, {
+    hasAccess: player => stageOf(player) >= STAGE_ARCHER_ASKED,
+    entry: DUNGEON_ENTRY,
+  });
 
   api.onCustomEvent("monkey-madness-ii:zooknock-ownership", answerZooknockOwnership);
   api.onNpcDialogueVariant(selectNarnodeVariant);

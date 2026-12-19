@@ -50,7 +50,8 @@ function player({ at = new Location(3123, 3629, 0), teleblocked = false } = {}) 
   let location = at;
   let dialogue = null;
   const levels = new Map();
-  const sender = {
+  // Packets the test doesn't record (the Wilderness overlay, now sent to bots too) are accepted silently.
+  const sender = new Proxy({
     sendVarbit: (id, value) => (varbits.set(id, value), log(`varbit ${id}=${value}`), sender),
     sendConfig: (id, value) => (log(`varp ${id}=${value}`), sender),
     sendSoundEffect: (id, loops, delay) => (log(`sound ${id} x${loops} delay ${delay}`), sender),
@@ -58,7 +59,7 @@ function player({ at = new Location(3123, 3629, 0), teleblocked = false } = {}) 
     sendRunEnergy: () => sender,
     sendSubInterface: (uid, id) => (log(`overlay ${id}`), sender),
     closeSubInterface: () => (log("overlay closed"), sender),
-  };
+  }, { get: (target, key) => target[key] ?? (() => sender) });
   const p = {
     ticks, varbits,
     getPacketSender: () => sender,
@@ -240,19 +241,39 @@ function enclaveWorld(t) {
   let index = 0;
   function actor(at, teleblocked = false) {
     const p = player({ at, teleblocked });
-    let area = null, multi = 0;
+    let area = null, multi = 0, wildernessLevel = 0;
     const id = ++index;
     Object.assign(p, {
       isPlayerBot: () => true, isNpc: () => false, getAsPlayer: () => p, getIndex: () => id,
       getArea: () => area, setArea: (value) => { area = value; }, getPrivateArea: () => null,
       getMultiIcon: () => multi, setMultiIcon: (value) => { multi = value; },
+      getWildernessLevel: () => wildernessLevel, setWildernessLevel: (value) => { wildernessLevel = value; },
+      getSkillManager: () => ({ getMaxLevel: () => 99, getCurrentLevel: () => 99, getCombatLevel: () => 126, setCurrentLevels() {} }),
+      getRights: () => null, getUsername: () => `ferox${id}`, getUpdateFlag: () => ({ flag() {} }),
     });
     AreaManager.process(p);
     return p;
   }
   const on = (name, handler) => custom.set(name, [...(custom.get(name) ?? []), handler]);
-  return { core, actor, global, on, area: AreaManager.areas.find((area) => area.getName() === 'FeroxEnclaveArea') };
+  const emit = (name, event) => { for (const handler of custom.get(name) ?? []) handler(event); };
+  return { core, actor, global, on, emit, area: AreaManager.areas.find((area) => area.getName() === 'FeroxEnclaveArea') };
 }
+
+test("a drop in the town or its buffer stays the dropper's for a minute; outside it shows to everyone (issue 8552)", (t) => {
+  const { core, actor, emit } = enclaveWorld(t);
+  // The core zone test alone counts the town as Wilderness ground: Ferox is a plugin, not a world.json safe zone.
+  assert.equal(core.Wilderness.isIn(actor(new Location(3123, 3629, 0))), true);
+  const dropShowsAtOnce = (x, y) => {
+    const p = actor(new Location(x, y, 0));
+    const event = { player: p, inWilderness: core.Wilderness.isIn(p) };
+    emit('item:dropping', event);
+    return event.inWilderness;
+  };
+  assert.equal(dropShowsAtOnce(3123, 3629), false, 'inside the town');
+  assert.equal(dropShowsAtOnce(3122, 3629), false, 'the safe buffer by a barrier');
+  assert.equal(dropShowsAtOnce(3109, 3629), true, 'Wilderness ground west of the town');
+  assert.equal(dropShowsAtOnce(3130, 3631), false, 'the middle of the town');
+});
 
 test('Ferox has no global combat/process hooks and does no work for distant players', (t) => {
   const { core, actor, global, area } = enclaveWorld(t);

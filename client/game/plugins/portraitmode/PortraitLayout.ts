@@ -1,4 +1,4 @@
-import { CONFIG_PREFIX } from "@runelite/client/config/ConfigManager";
+import { type ConfigManager, HUB_STATE_GROUP, readHubState } from "@runelite/client/config/ConfigManager";
 import { alignPosition, alignSize, type WidgetLike } from "../../../widgets/layout/WidgetLayout";
 
 /**
@@ -54,22 +54,35 @@ export function portraitBottomHudTop(frameH: number): number {
 
 type LayoutNode = WidgetLike & { uid?: number; parentUid?: number; spriteAngle?: number };
 
-/** PortraitModePlugin's configKey; its enabled flag lives under the `runelite` config group. */
-export const PORTRAIT_MODE_CONFIG_KEY = "portraitmode";
-
+// Orientation and the first layout run before the client settings listener starts.
 function readStoredEnabled(): boolean {
     try {
-        return typeof localStorage !== "undefined" &&
-            localStorage.getItem(`${CONFIG_PREFIX}runelite.${PORTRAIT_MODE_CONFIG_KEY}`) === "true";
+        const saved = typeof localStorage === "undefined" ? undefined : readHubState(localStorage, "portraitmode");
+        return saved === undefined || saved === "true";
     } catch {
-        return false;
+        return true;
     }
 }
 
-/**
- * Whether the Portrait Mode plugin is on. Read from its stored enabled flag at load, because
- * the landscape lock and the first layout run before plugins start; the plugin keeps it current.
- */
+export function bindPortraitSettings(config: ConfigManager): () => void {
+    // Keep the original runelite key, bringing over any newer hub choice once.
+    const hub = config.getConfiguration(HUB_STATE_GROUP, "portraitmode");
+    if (hub !== undefined) {
+        config.setConfiguration("runelite", "portraitmode", hub === "true");
+        config.unsetConfiguration(HUB_STATE_GROUP, "portraitmode");
+    }
+    const load = () => {
+        const saved = config.getConfiguration("runelite", "portraitmode");
+        setPortraitModeEnabled(saved === undefined || saved === "true");
+        setPortraitLeftHanded(config.getConfiguration("portraitmode", "leftHanded") === "true");
+    };
+    load();
+    return config.addListener(event => {
+        if ((event.getGroup() === "runelite" && event.getKey() === "portraitmode") ||
+            (event.getGroup() === "portraitmode" && event.getKey() === "leftHanded")) load();
+    });
+}
+
 let enabled = readStoredEnabled();
 const enabledListeners = new Set<() => void>();
 

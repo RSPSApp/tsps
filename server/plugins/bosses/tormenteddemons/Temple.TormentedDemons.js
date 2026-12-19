@@ -105,6 +105,9 @@ const respawning = new Set();
 function arrive(npc) {
   const { Animation, TimerKey } = Shared.core();
   npc.setMultiCombat(true);
+  // Wiki, Tormented Demon: they "possess the ability to routefind, allowing them to move around
+  // objects" - the pillars here safespot a naive chase (Combat.SMART_PATHING_FLAG).
+  npc.setFlag?.("combat:smart-pathing");
   Shared.setPrayer(npc, Shared.prayerOf(npc));
   if (!respawning.delete(Shared.spawnKey(npc))) return;
   npc.setModelCustomisation?.(null);

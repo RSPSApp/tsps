@@ -201,7 +201,7 @@ export function resolveEffectiveLodThresholdTiles(host: WebGLOsrsRendererHost, f
         const renderDistance = host.getFrameRenderDistanceTiles() | 0;
         // The GPU plugin's draw distance keeps everything but its last 2 tiles in full detail.
         const gpu = host.osrsClient.clientPlugins.gpuSettings();
-        const hd = host.osrsClient.clientPlugins.hdSettings();
+        const hd = host.osrsClient.clientPlugins.hdSettings?.();
         const base = clamp(hd?.detailDistance ?? (gpu ? gpu.drawDistance - 2 : host.osrsClient.lodDistance | 0), 0,
             renderDistance);
         if ((host.effectiveLodThresholdFrame | 0) === (frameId | 0)) {

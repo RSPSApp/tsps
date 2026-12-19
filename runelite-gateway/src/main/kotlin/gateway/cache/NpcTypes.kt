@@ -9,7 +9,7 @@ import java.util.logging.Logger
  * overrides or a whole type customisation, and the OSRS block carries the whole model list and
  * one destination colour per source colour of the type.
  *
- * The opcode table follows the browser client's NpcType decoder for old school revision 241;
+ * The opcode table covers old school revision 242 and the legacy u16 model lists of archived NPCs;
  * every opcode is consumed, since the models (opcode 1, or 61 with int ids) can come anywhere.
  */
 class NpcTypes(private val cache: Cache) {
@@ -45,79 +45,110 @@ class NpcTypes(private val cache: Cache) {
     /** [id]'s models, throwing when its config doesn't decode to its last byte. */
     internal fun decodeStrict(id: Int): List<Int> = decode(ByteBuffer.wrap(files.getValue(id))).models
 
-    /** Reads the whole config, so a bad table shows up as an error rather than wrong models. */
-    private fun decode(buffer: ByteBuffer): Body {
-        var models = emptyList<Int>()
-        var recolourSources = emptyList<Int>()
-        while (true) {
-            when (val opcode = buffer.u8()) {
-                0 -> {
-                    check(!buffer.hasRemaining()) { "${buffer.remaining()} bytes after the end" }
-                    return Body(models, recolourSources)
-                }
-                1 -> models = List(buffer.u8()) { buffer.u16() }
-                61 -> models = List(buffer.u8()) { buffer.int }
-                2, 3 -> buffer.string()
-                12, 128, 140, 163, 165, 168 -> buffer.skip(1)
-                13, 14, 15, 16, 18, 42, 44, 45, 74, 75, 76, 77, 78, 79, 95, 97, 98, 103, 114, 116, 124, 126, 127, 137,
-                138, 139, 142, 144, 146,
-                -> buffer.skip(2)
-                in 170..175 -> buffer.skip(2)
-                17, 115, 117, 134 -> buffer.skip(8)
-                in 30..34, in 150..154 -> buffer.string()
-                40 -> {
-                    val count = buffer.u8()
-                    recolourSources = List(count) { buffer.u16().also { buffer.skip(2) } }
-                }
-                41 -> buffer.skip(buffer.u8() * 4)
-                60 -> buffer.skip(buffer.u8() * 2)
-                62 -> buffer.skip(buffer.u8() * 4)
-                93, 99, 107, 109, 111, 112, 122, 123, 130, 141, 143, 145, 147, 158, 159, 161, 162 -> Unit
-                100, 101, 119, 125 -> buffer.skip(1)
-                102 -> {
-                    var mask = buffer.u8()
-                    while (mask != 0) {
-                        if (mask and 1 != 0) {
-                            buffer.bigSmart()
-                            buffer.smartMin1()
+    companion object {
+        /** Reads the whole config, so a bad table shows up as an error rather than wrong models. */
+        private fun decode(buffer: ByteBuffer, visit: ((Int, ByteArray) -> Unit)? = null): Body {
+            var models = emptyList<Int>()
+            var recolourSources = emptyList<Int>()
+            while (true) {
+                val start = buffer.position()
+                val opcode = buffer.u8()
+                when (opcode) {
+                    0 -> {
+                        check(!buffer.hasRemaining()) { "${buffer.remaining()} bytes after the end" }
+                        return Body(models, recolourSources)
+                    }
+                    1 -> models = List(buffer.u8()) { buffer.u16() }
+                    61 -> models = List(buffer.u8()) { buffer.int }
+                    2, 3 -> buffer.string()
+                    12, 128, 140, 163, 165, 168 -> buffer.skip(1)
+                    13, 14, 15, 16, 18, 42, 44, 45, 74, 75, 76, 77, 78, 79, 95, 97, 98, 103, 114, 116, 124, 126, 127, 137,
+                    138, 139, 142, 144, 146,
+                    -> buffer.skip(2)
+                    in 170..175 -> buffer.skip(2)
+                    17, 115, 117, 134 -> buffer.skip(8)
+                    in 30..34, in 150..154 -> buffer.string()
+                    40 -> {
+                        val count = buffer.u8()
+                        recolourSources = List(count) { buffer.u16().also { buffer.skip(2) } }
+                    }
+                    41 -> buffer.skip(buffer.u8() * 4)
+                    60 -> buffer.skip(buffer.u8() * 2)
+                    62 -> buffer.skip(buffer.u8() * 4)
+                    93, 99, 107, 109, 111, 112, 122, 123, 130, 141, 143, 145, 147, 158, 159, 161, 162 -> Unit
+                    100, 101, 119, 125 -> buffer.skip(1)
+                    102 -> {
+                        var mask = buffer.u8()
+                        while (mask != 0) {
+                            if (mask and 1 != 0) {
+                                buffer.bigSmart()
+                                buffer.smartMin1()
+                            }
+                            mask = mask ushr 1
                         }
-                        mask = mask ushr 1
                     }
-                }
-                106, 118 -> {
-                    buffer.skip(if (opcode == 118) 6 else 4)
-                    buffer.skip((buffer.u8() + 1) * 2)
-                }
-                113 -> buffer.skip(4)
-                121 -> buffer.skip(buffer.u8() * 4)
-                135, 136 -> buffer.skip(3)
-                155 -> buffer.skip(4)
-                160 -> buffer.skip(buffer.u8() * 2)
-                164 -> buffer.skip(4)
-                249 ->
-                    repeat(buffer.u8()) {
-                        val isString = buffer.u8() == 1
-                        buffer.skip(3)
-                        if (isString) buffer.string() else buffer.skip(4)
+                    106, 118 -> {
+                        buffer.skip(if (opcode == 118) 6 else 4)
+                        buffer.skip((buffer.u8() + 1) * 2)
                     }
-                251 -> {
-                    buffer.skip(2)
-                    buffer.string()
+                    113 -> buffer.skip(4)
+                    121 -> buffer.skip(buffer.u8() * 4)
+                    135, 136 -> buffer.skip(3)
+                    155 -> buffer.skip(4)
+                    160 -> buffer.skip(buffer.u8() * 2)
+                    164 -> buffer.skip(4)
+                    249 ->
+                        repeat(buffer.u8()) {
+                            val isString = buffer.u8() == 1
+                            buffer.skip(3)
+                            if (isString) buffer.string() else buffer.skip(4)
+                        }
+                    251 -> {
+                        buffer.skip(2)
+                        buffer.string()
+                    }
+                    252 -> {
+                        buffer.skip(1 + 2 + 2 + 4 + 4)
+                        buffer.string()
+                    }
+                    253 -> {
+                        buffer.skip(1 + 2 + 2 + 2 + 4 + 4)
+                        buffer.string()
+                    }
+                    else -> error("unknown opcode $opcode")
                 }
-                252 -> {
-                    buffer.skip(1 + 2 + 2 + 4 + 4)
-                    buffer.string()
+                visit?.let { callback ->
+                    val segment = ByteArray(buffer.position() - start)
+                    buffer.duplicate().position(start).get(segment)
+                    callback(opcode, segment)
                 }
-                253 -> {
-                    buffer.skip(1 + 2 + 2 + 2 + 4 + 4)
-                    buffer.string()
-                }
-                else -> error("unknown opcode $opcode")
             }
         }
-    }
 
-    private companion object {
+
+        /** Rev 242 removed NPC opcodes 1/60. Archived pre-242 types still use u16 model lists.
+         * Rewrite only those lists to the native int forms (61/62), preserving all other bytes.
+         * Walking the complete config prevents opcode-looking bytes in names/models being edited.
+         */
+        internal fun forCurrentClient(data: ByteArray): ByteArray {
+            val output = java.io.ByteArrayOutputStream()
+            decode(ByteBuffer.wrap(data)) { opcode, segment ->
+                if (opcode == 1 || opcode == 60) {
+                    output.write(if (opcode == 1) 61 else 62)
+                    val count = segment[1].toInt() and 0xff
+                    output.write(count)
+                    repeat(count) { index ->
+                        output.write(0)
+                        output.write(0)
+                        output.write(segment[2 + index * 2].toInt() and 0xff)
+                        output.write(segment[3 + index * 2].toInt() and 0xff)
+                    }
+                } else output.write(segment)
+            }
+            output.write(0)
+            return output.toByteArray()
+        }
+
         const val CONFIG_ARCHIVE = 2
         const val NPC_GROUP = 9
         val EMPTY = Body(emptyList(), emptyList())

@@ -45,3 +45,125 @@ checkout.
 To fix GitHub issues unattended (claim, fix, verify in game, PR, next), follow
 [the repo-owned bugfix skill](.agents/skills/tsps-bugfix-loop/SKILL.md).
 Its helpers are in `scripts/agents/`; [docs/bug-loop.md](docs/bug-loop.md) is the docs entry point.
+
+## Bots act as players do (THE design principle; read before touching a bot script)
+
+**`sdk` is exactly what a client could see and do, and nothing else.** (One named exception: `sdk.llm`, a model the plan grants to a saved script, which acts only through that bot's client groups; see below.) A bot script sees what a client shows and does
+what a client clicks, so a bot test tells you whether *a player* can do the thing. Anything outside that makes the test
+lie: a script that can reset its own combat state, push itself a route, read a fact no player could know or give itself
+items will use it, because it is easier than playing.
+
+**Everything a player could not do is the plan's, through `sdk.plan`** (the orchestrator, which a script never gets):
+
+| Need | Who does it | How |
+| --- | --- | --- |
+| Items, levels, tools, a boat, a PvP kit at login | the plan | a row's `setup`, or the script's default plan `plans/default/default-<script>.json` |
+| Items or levels *during* a run | the plan | `sdk.plan.setup` / a plan **trigger** firing mid-run |
+| Several bots working together, who goes where and when | the plan | rows, variables, triggers (`sdk.plan`) |
+| Information a player could not know (where the other bot is, what the leader decided) | the plan | handed in as a parameter, or sent to the bots **through game channels** (chat, clan chat, a trade), which they read as a player reads them |
+| Teleport, equip, re-gear, walk, fight | the script | client actions: cast the spell, click Wield, the presets interface, a walk click, an attack click |
+
+Rules that follow, all enforced by tests:
+
+- **There are no server hacks left in any script, and they cannot come back.** Every own-player action that is not a
+  client click (`resetCombat`, `setFollowing`, `queueRoute`, `holdMovement`, `approachObject`, ...) **throws for a script**
+  (`HACKS` in `Queries.PlayerSdk.js`; the agent MCP and the bot host are not scripts). Walk, follow, attack and stand still
+  are client clicks (`PvpEffects.walkToward / follow / attack / stand`).
+  `tests/bot-scripts-no-server-hacks.test.cjs` also fails on any call in a script file (its fixture is `{}`).
+- **There is no `sdk.server`.** A script is given `sdk` and nothing else; the reads it needs are `sdk.read.*` and `sdk.queries.*` (where things are on the map `sdk.read.objectSites(query)`, `sdk.read.salvageSites()`, `sdk.read.location(h)`, `sdk.read.inventory(h)`, `sdk.read.hitpoints(h)`, `sdk.queries.canAttack(h)`, ...), and the SDK has only
+  what a client could see or work out, plus the client's actions. `sdk.plan` throws for a script; `sdk.admin` (setup,
+  spawning, acting on any player) belongs to the agent MCP's code alone and throws for a script. Which names are
+  client reads is `CLIENT_READS` in `server/plugins/player-sdk/Reads.PlayerSdk.js`; **add a new read to `sdk`
+  only if a player could see it** (a test classifies every method). `tests/player-sdk-surface.test.cjs` fails when a
+  script names `sdk.plan`, `sdk.admin`, `sdk.server` or an own-player hack, and when a ClientQueries method is not classified.
+- **Facts no client could know** (is that player a bot, which instance, where a wreck rose, a contract's work list) are
+  `PLAN_READS`: **not on `sdk`, and no script can read them. There are no hidden reads and no debt.** Only the plan's side (the bots
+  host, `plugins/bots/Briefing.Bots.js`) reads them, to write the script's **briefing** parameter. **Order of choice (prefer the earliest):
+  (1) a client read from `sdk`; (2) a script-side memory built from client reads** (`DamageMemory`, `FreezeMemory`: hitsplats, who
+  targets whom, health bars, overhead prayers, worn gear, chat; a script knows only the fights it saw, as a player does); **(3) a plan
+  parameter or briefing field, only for what no client could ever see, each field registered with a one-line reason in `FIELDS` (`Briefing.Bots.js`; a test fails without one), and tuning values are plain parameters, not fields; (4) a game channel (chat, trade).** Never add a server read to
+  `sdk`. A player is on screen or unknown to the script: `playerNamed`/`online` do not look anyone up across the world, another player's
+  private state throws or answers "no". **When a read is borderline, restrict it** (the test: *could a player get this by looking at
+  the screen, or by asking another player?*; the grey cases and decisions are in bot-scripts.md and next to `CLIENT_READS`).
+- **Who may call which namespace** (saved script, saved plan, `define_script` draft, agent MCP): [the access table in API.md](server/plugins/player-sdk/API.md#who-may-call-what); drafts follow the saved-file rules, `execute_code` is the route for admin. **What each namespace may and must never do** (read, queries, write, actions, plan, admin), the decision table and the open debt: [server/docs/player-sdk.md](server/docs/player-sdk.md#the-namespaces-what-is-and-is-not-allowed); a ratchet (`tests/player-sdk-debt.test.cjs`) holds the debt and it only goes down.
+- **A bot that thinks with a model: the plan grants, the script asks.** `sdk.llm` is the one group of `sdk` that is not a client's: a server capability the plan grants (`sdk.plan.brain`, a plan row's `brain`), for saved scripts only, absent elsewhere (a script feature-detects it). **Two mirror-image hard limits, both tested:** the model acts only through that bot's own `read`/`queries`/`write`/`actions` (never `sdk.admin`, `sdk.plan`, `sdk.llm`, the server, or the script's own notebook, log or raw messages, whatever the plan's policy lists), within the plan's tools and limits, never types a `::` command (checked as the server reads chat, tags stripped), and fails closed; `sdk.plan.brain` is the plan's side only and never reaches the model's call, a client group or `sdk.admin` ([bot-deployment.md](server/docs/agents/bot-deployment.md#giving-a-bot-an-llm-brain-sdkllm-and-sdkplanbrain)). Every method is audited by `tests/player-sdk-audit.test.cjs`.
+- **Extending any namespace** (read, queries, write, actions, admin, plan): every method needs a recorded reason in `server/plugins/player-sdk/Reasons.PlayerSdk.js` (a method without one fails the build); the four questions per namespace are in [How to extend each namespace](server/docs/player-sdk.md#how-to-extend-each-namespace).
+- **The agent MCP's plan tool is one tool, `bot_plan`**: `op: "run"` (a saved plan, an inline plan or one script; `location`, `variables`, `trigger`, `ask`, `players`, `setup`), `op: "save"` (refuses drafts), `stop`, `get`, `update`, ... There is no separate `run_plan` or `save_plan`. `execute_code` and `bot_plan` run may use `sdk.admin` and `sdk.plan` (to prototype orchestration, a new trigger say; extend `sdk.plan` as in [bot-deployment.md](server/docs/agents/bot-deployment.md#extending-sdkplan-adding-a-trigger-or-an-orchestration-function)); a saved script, a saved plan, a `define_script` draft and a sandboxed run never do (`tests/bot-scripts-no-admin.test.cjs`).
+- **Every `sdk` method lives in one of four groups** (generated into `server/plugins/player-sdk/API.md`, a test fails on an unclassified one): **`sdk.read.*`** (raw: the packets the server sent, the cache and map, the script's own notes, each with its source), **`sdk.queries.*`** (derived reads: only reads and other queries), **`sdk.write.*`** (raw writes: one client message each) and **`sdk.actions.*`** (derived writes: writes, queries and waits composed, including `waitForTicks`). Dependencies point one way (`tests/player-sdk-groups.test.cjs`). The old flat names and the separate `actions` object are gone.
+- **Where a read comes from: what the server sent the client, or what a client has locally (hard rule).** Live state must be built on **the
+  packets the server sends the client** (the `ClientView` mirror: inventory, chat, varbits, interfaces; a client can never see more than
+  it was sent), and static world knowledge on **the cache and the map** (coordinates of things, names, collision, wiki-style lookups:
+  `sdk.read.objectSites`, `sdk.read.npcClusters`, `sdk.read.salvageSites`, read from the server's own map so they are always current).
+  `READ_SOURCES` in `Reads.PlayerSdk.js` classifies every client read as `packets`, `static`, `rule` or `own`; the old `server` category (live reads of the
+  server's objects) is **empty and stays empty**: the test allows none (`tests/player-sdk-read-sources.test.cjs`). **The read side of `sdk` is extended only from
+  the packets the server sends the client (add the packet to the `ClientView` mirror or the field to the client scene) or from the cache and the map; never
+  from a server object.** A `rule` is not a loophole: its inputs are only other packet-built or static reads (or constants), never a server object. Today the own inventory, worn equipment, skills, run energy, special bar, prayers and retaliate setting are packet-built, and other players and NPCs are read from the **client scene** (`ClientScene.PlayerSdk.js`: only the entities in view, only the fields a client draws: tile, name, health bar, who it faces, head icons, death/teleport/freeze).
+- **The write side is covered the same way.** Every message a client can send in play has a click in the SDK (`Messages.PlayerSdk.js` builder + `sdk.write.*`), or a named reason it has none; `tests/player-sdk-click-coverage.test.cjs` fails on a new `ClientMessage` type (`ClientProtocol.ts`) with neither. A new click sends exactly the message a client sends, nothing more (`sdk.send(message)` is the generic fallback).
+- **The briefing is the last resort, not a convenience.** A new script declares no `briefing` unless it needs a fact no client could ever see (today only the plan's bot roster and a minigame instance). Before adding a field ask *"could the script read this from `sdk`, or remember it from what it saw (chat, shouts, hitsplats, nearby locs)?"*; if yes, do that instead. Scripts that once had briefing fields now read the game as a player does. A field is added only with a registered reason (`FIELDS`), and a reviewer should reject one that is a convenience.
+- **A plan talks to a running script**: `sdk.plan` changes a running script's arguments (`bot_plan params`, a row's
+  `params` on a live edit with `applyToRuns`), and a script that declares `onParams`/`liveParams` takes them mid-run without restarting (any other restarts; `restart: true` forces it; `tests/live-params.test.cjs`); the plan also sends chat, clan chat and trades. That is
+  how hidden information, a new target or a changed goal reaches a script without the script being able to ask the server.
+- **Need insider knowledge? Extend `sdk.plan` and hand it to the script as an argument. Never put it in `sdk`.** The core
+  `sdk` is *purely* what a client can see and do; it must stay that way. When a script needs a fact only the server has (which
+  players are the plan's bots, which private instance a minigame runs in, another bot's decision), the **plan** (which
+  may know anything) works it out and gives it to the script: as a **parameter** the script declares and reads from `ctx.params`
+  (a plan can change it while the script runs: `onParams`/`liveParams`, so it can keep it current), or through a **game channel** the script reads as a
+  player does (chat, clan chat, a trade). If the plan engine cannot compute or deliver what you need, extend `sdk.plan` with a
+  general optional capability other plans could use (backward compatible, a test, docs), never a new `sdk` read and never a script
+  reaching into the server. Recipe: [bot-scripts.md, "Insider knowledge"](server/docs/agents/bot-scripts.md#insider-knowledge-the-plan-knows-the-script-is-told).
+- `sdk.admin.setup` throws for scripts: a script never changes its account. It checks what it carries and fails or waits.
+- A script that wants something only a hack gives: **do not write the hack.** Move it to the plan (setup, a trigger, a
+  parameter), or make the script play to get it. If neither is possible, the feature does not belong in a bot yet.
+
+Details, the script-vs-plan table and the migration recipe:
+[server/docs/agents/bot-scripts.md](server/docs/agents/bot-scripts.md#bots-act-as-players-do-no-server-hacks) and
+[bot-deployment.md](server/docs/agents/bot-deployment.md).
+
+## Bot scripts
+
+Anything a player (a bot or a real account) does on its own is a bot script, built on the
+player SDK only, and it lives only in `plugins/bots`: content (minigames, quests, skills)
+never gets bot brains, bot hooks, bot checks or bot spawning; bots play it as players do.
+**One script = one player's brain**: a script reads anything but acts only on the player it runs on
+(enforced: a script's own-player server throws on another player), so every script also works on your own
+player; bots that cooperate share data and each acts on its own turn.
+**Deployment lives only in plans and `sdk.plan`** (hard rule): who runs what, where and when is a
+plan (its data and its trigger), carried out by `sdk.plan` (`server/plugins/player-sdk/plan/`); the
+shipped plans and triggers are data in `server/plugins/bots/plans/`. No content plugin logs
+bots in, runs a plan, asks a player about bots, sets players up for bots or decides when
+bots should come, and **a script never gets `sdk.plan`** (it throws there). **Trigger logic lives in
+the plan, never in the script**: *when* bots log in is a plan's trigger, run now or waiting; *what* a
+player does is its script, which therefore runs the same on new bots, on a plan run now and on
+existing players. **Every login is a plan's**: running one script makes an automatic plan. Tests
+enforce all of it: [server/docs/agents/bot-deployment.md](server/docs/agents/bot-deployment.md).
+**Plans are the unit, and naming keeps it so (hard rule)**: a thing that runs is a *plan*, never a "script" in the
+UI, docs or messages. A plan of exactly one bot is a **solo plan** and is named `<script>_solo` (`woodcutting_solo`,
+shown as "Woodcutting solo"); every script has one, and it is how you run one script on a new bot, on yourself or on
+another player. **Only a solo plan has the `Run on` argument** (new bot, you, one player); a plan of several bots has
+none and always logs new bots in (enforced in `sdk.plan`: `players` on a plan of more than one bot throws). **Only plans
+have categories** (`category`: skilling, combat, quests, minigames, world, tools): a script file declares none, and the
+lists in `::bots` and the panel group plans by it. A new script ships its `<script>_solo` plan, with its category, in
+`plans/solo/` (one plan per file; tests check the shape and that no script declares a `group`).
+**The boundary (hard rule; full version and the "make me a skilling bot" recipe in
+[bot-scripts.md](server/docs/agents/bot-scripts.md#where-does-it-go-the-boundary-read-this-before-you-write-anything))**: a
+*script* (JS, `plugins/bots/bot-scripts`) is what one player does, reactively; a *plan* is **JSON only**, one file per plan in
+`plugins/bots/plans` (who plays what, how many, where, with what setup, when: rows, variables, a `trigger` that uses the built-in
+`fill-areas` with its `args`); *`sdk.plan`* is the machinery that runs plans; `sdk.read/write/queries/actions.*` is what a script may call (and nothing else).
+No `.js` beside a plan, no plan logic in a script, no bot-playing logic in a trigger. Most new bots are data or parameters of an
+existing script, not new code. **Extend the SDK only when nothing existing can be composed to do it, once, in the one right part, by
+extending an existing call before adding a near copy, and always backward compatible** (every existing script, plan and saved plan keeps
+working), with a test and a regenerated `API.md`. When the plan engine cannot say what you need (follow a named player, a second wave after
+half the first is gone), extend `sdk.plan` with a general optional argument other plans could use, never a script, never code beside the plan.
+**Where a call belongs**: `sdk.*` is what a client sees and clicks (there is no `sdk.server`), `sdk.plan` is everything
+about who plays what, where and when (bot orchestration, setup mid-run, params and chat to running scripts), `sdk.admin` is the
+agent MCP's; never plan logic in `sdk`, and scripts stay reactive
+([the table](server/docs/agents/bot-scripts.md#when-to-extend-the-sdk-and-which-part)).
+**No bot state in separate files (hard rule)**: a bot's account, levels and a player's
+favourites are saved players and persisted player attributes (a plan row with `persistent: true`, a setup
+`generate`), never a JSON file of their own; the only bot files are the plans (`plans.json`, `bot-plans.json`),
+enforced by `tests/bot-scripts-sdk-only.test.cjs`. Who logs in is the plan's, never a script's.
+**Creating a bot starts at the checklist** in [server/docs/agents/bot-scripts.md](server/docs/agents/bot-scripts.md#creating-a-new-bot-the-checklist):
+try it over the agent MCP, write the script, add its `<script>_solo` plan (with a category), then a starting
+account or a trigger only if it needs one. How to write, extend the SDK for, try and deploy them is in the same file.
+Skills: start at [`tsps-bot-scripts`](.agents/skills/tsps-bot-scripts/SKILL.md) (which path to take, every resource), then
+`tsps-bot-scripts-mcp` (create/test/deploy with the agent MCP) or `tsps-bot-script-from-rsprox` (build a script from an RSProx log).

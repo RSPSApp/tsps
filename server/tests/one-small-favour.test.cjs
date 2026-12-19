@@ -199,7 +199,7 @@ test("every condition and action of the page is answered here or played where it
   const elsewhere = new Map([
     ...["F7ULNK", "NaGkyt", "bc12Bc"].map((id) => [id, "named shop: NpcDialogues opens it"]),
     ...["4kcivD", "bMfkaS", "WsCsbT", "83sE3M", "Ga-EA_", "WUXHEJ", "_-vloh", "b-i7IK", "2FpbvQ", "N62aqF"]
-      .map((id) => [id, "Aggie's dyes and insults: handed to her own page (Prince Ali Rescue, DialogueHandouts)"]),
+      .map((id) => [id, "Aggie's dyes and insults: handed to her own page (AggieDyes, DialogueHandouts)"]),
     ...["oQuAx0", "Y5kbOg", "wnm-1i"].map((id) => [id, "Cromperty's essence claim: handed to his own page"]),
     ...["i0LfuV", "iH7IEM", "T_EyeN"].map((id) => [id, "the landing lights' boxes: played by the Lights unit"]),
   ]);
@@ -326,6 +326,58 @@ test("Captain Shanks's empty boat-trip option at 10 and 15 is handed back to his
     const asked = { player: p, passing: false };
     for (const handler of handlers["one-small-favour:handing-over"]) handler(asked);
     assert.equal(asked.passing, false, "outside the hand-over the quest claims nothing");
+  } finally {
+    handlers["npc-dialogue:start"] = [];
+  }
+});
+
+test("a pick in another page's conversation is not the quest's, though its page reaches the NPC (the Apothecary)", () => {
+  // `pages` lists every transcript that reaches the NPC; `playing` is the one being played. Claiming these picks
+  // restarted the Apothecary's talk, so Romeo & Juliet stuck at 40 and his Potions never opened.
+  const pages = ["Apothecary", "One Small Favour", "Romeo & Juliet"].map((page) => ({ page }));
+  const started = [];
+  (handlers["npc-dialogue:start"] ??= []).push((request) => started.push(request));
+  try {
+    for (const stage of [0, osf.STAGE.HORVIK, osf.STAGE.POT_SMASHED]) {
+      for (const [option, stepId] of [["Talk about Romeo & Juliet.", "VLEiRD"], ["Can you make potions for me?", undefined]]) {
+        const p = player(stage);
+        const event = { player: p, npcId: osf.NPC.APOTHECARY, option, stepId, pages, playing: { page: "Apothecary", variant: "standard-dialogue" } };
+        for (const handler of handlers["npc-dialogue:choice"]) handler(event);
+        assert.equal(started.length, 0, `stage ${stage}: "${option}" stays in his own talk`);
+        assert.equal(event.end, undefined);
+        assert.equal(p.getAttribute(STAGE_ATTRIBUTE), stage);
+      }
+    }
+    // The same pick in the quest's own section is still handed back to his talk.
+    const event = { player: player(osf.STAGE.HORVIK), npcId: osf.NPC.APOTHECARY, option: "Can you make potions for me?", pages,
+      playing: { page: PAGE, variant: "the-various-favours-are-asked-asking-the-apothecary-for-medicine" } };
+    for (const handler of handlers["npc-dialogue:choice"]) handler(event);
+    assert.equal(started.length, 1);
+    assert.equal(event.end, true);
+  } finally {
+    handlers["npc-dialogue:start"] = [];
+  }
+});
+
+test("a pick handed back plays the NPC's own option under a condition or one menu down (the Apothecary)", () => {
+  // His menu follows his Combat path voucher check, and Romeo & Juliet's option is under "Talk about something else.":
+  // not found, the hand-over replayed his whole talk and the player had to pick again.
+  const pages = require("../data/definitions/npc-dialogues.json");
+  const own = pages.Apothecary.variants["standard-dialogue"];
+  const romeo = pages["Romeo & Juliet"].variants["making-the-cadava-potion-talking-to-the-apothecary"];
+  const variant = "the-various-favours-are-asked-asking-the-apothecary-for-medicine";
+  const started = [];
+  (handlers["npc-dialogue:start"] ??= []).push((request) => started.push(request));
+  try {
+    const handBack = (option) => {
+      const event = { player: player(osf.STAGE.HORVIK), npcId: osf.NPC.APOTHECARY, option, pages: [{ page: PAGE }], playing: { page: PAGE, variant } };
+      for (const handler of handlers["npc-dialogue:choice"]) handler(event);
+      assert.equal(event.end, true, `"${option}" is handed back`);
+      return started.at(-1).select;
+    };
+    assert.equal(handBack("Can you make potions for me?")(own)[0].player, "Can you make potions for me?");
+    assert.match(handBack("Talk about Romeo & Juliet.")(romeo)[0].player, /^Apothecary, Father Lawrence sent me/);
+    assert.equal(handBack("Talk about Romeo & Juliet.")(own)[0].type, "reference");
   } finally {
     handlers["npc-dialogue:start"] = [];
   }

@@ -171,10 +171,17 @@ function tickHiddenGhast(trek, npc) {
   ghastSwing(trek, npc, target);
 }
 
+/** A juvinate the Retainer special attack holds stands still and attacks nobody (VampyreJuveniles). */
+function held(npc) {
+  const request = { npc, held: false };
+  Common.api.emitCustomEvent("vampyres:held", request);
+  return request.held;
+}
+
 function tickCombat(trek, room) {
   for (const npc of room.monsters) {
     if (!npc.isRegistered?.() || npc.getHitpoints() <= 0 || npc.isDyingFunction?.()) continue;
-    if (trek.tickCount < npc.__trekReadyAt) continue;
+    if (trek.tickCount < npc.__trekReadyAt || held(npc)) continue;
     if (hiddenGhast(trek, npc)) {
       tickHiddenGhast(trek, npc);
       continue;
@@ -293,6 +300,22 @@ function pouchOnGhast(event) {
   target.getCombat().attack(player);
 }
 
+/**
+ * Guthix balance on a held juvinate ("vampyres:guthix-balance" from VampyreJuveniles): one that dies
+ * or turns human leaves the room as a kill does (worth the route's kill points), and the human
+ * stands in its place in the trek's instance. A feral one is fought and dies as any monster.
+ */
+function guthixBalance(event) {
+  const { npc } = event;
+  const trek = npc?.__templeTrek;
+  if (!trek || trek.ended || !trek.room?.monsters?.has(npc)) return;
+  event.handled = true;
+  const tile = trek.area.templateOf(npc.getLocation());
+  monsterDied(trek, npc);
+  trek.despawn(npc);
+  if (event.outcome === "human") event.human = trek.spawn(event.humanId, tile, { wanderRadius: event.wanderRadius, face: event.face });
+}
+
 /** The ground options NpcDrops gives a kill's loot ("npc-drops:ground-options": the Wiki's 200-tick tradeable lifetime). */
 function lootOptions(player, itemId, area) {
   const request = { player, itemId, area, options: {} };
@@ -352,9 +375,10 @@ function attachCombat(api) {
   api.onNpcBeforeDeath(beforeDeath);
   api.onCombatHitResolved(hitResolved);
   api.onItemOnNpc(pouchOnGhast);
+  api.onCustomEvent("vampyres:guthix-balance", guthixBalance);
   api.onCustomEvent("npc-drops:generated", snakeRemains);
   api.onNpcDeath(nailBeastDrops);
   api.onNpcInteraction("Swamp snake", { Skin: skinSnake });
 }
 
-module.exports = { attachCombat, eventRoom, monsterDied, pickTarget, spawnTiles };
+module.exports = { attachCombat, eventRoom, monsterDied, pickTarget, spawnTiles, tickCombat };

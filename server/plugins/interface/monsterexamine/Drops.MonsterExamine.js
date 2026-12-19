@@ -1,4 +1,5 @@
 // A display of effective source rows, never a simulation of death scripts or reward selectors.
+const { stateful } = require('../../npcs/OrderedRewards.NpcDrops');
 const MAX_ROWS = 600;
 const MAX_VISITS = 4000;
 const GROUPS = { guaranteed: 'Guaranteed', main: 'Main table', shared: 'Shared tables', tertiary: 'Tertiary rolls', conditional: 'Conditional rewards' };
@@ -122,8 +123,10 @@ function buildDrops(source, itemName) {
     if (!Number.isInteger(entry.item_id) || entry.item_id < 0) { incomplete = true; return; }
     if (entry.progression) reasons.push('Requires reward progress built up over earlier kills.');
     const eligible = context.group === 'tertiary' && probability >= 1;
+    // The first `context.neutral` reasons explain where the rate comes from; they don't make the row conditional.
+    const ownReasons = () => reasons.length - (context.neutral ?? 0);
     if (eligible && !reasons.length) reasons.push('Only awarded when the matching quest or clue requirement is met; the source does not specify which step.');
-    const conditional = reasons.length > 0 && !context.section;
+    const conditional = ownReasons() > 0 && !context.section;
     const always = entry.always && !context.path?.length && !conditional;
     const category = context.path?.length ? context.sourceGroup ?? context.group ?? 'shared'
       : always ? 'guaranteed' : context.group === 'main' && conditional ? 'conditional' : context.group ?? 'main';
@@ -140,13 +143,13 @@ function buildDrops(source, itemName) {
     if (context.path?.length) information.push(`Source: ${context.path.map(part => part.name).join(' / ')}.`);
     if (context.group === 'shared') information.push('Base chance before ring effects, drop boosts or encounter rewards.');
     rows.push({ id: rows.length + 1, icon: entry.item_id, name,
-      detail: `x${quantity(entry)}${entry.noted ? ' noted' : ''} | ${always ? 'Always' : `${reasons.length ? 'Conditional; ' : ''}base ${rateText(probability)}`}`,
+      detail: `x${quantity(entry)}${entry.noted ? ' noted' : ''} | ${always ? 'Always' : `${ownReasons() ? 'Conditional; ' : ''}base ${rateText(probability)}`}`,
       terms: `${GROUPS[category]} ${section} ${reasons.join(' ')}`, group: category,
       panel: { quantity: `<col=b9ab96>Qty:</col> ${quantity(entry)}${entry.noted ? '<br><col=b9ab96>noted</col>' : ''}`,
-        rate: ratePanel(probability, { always, eligible, missing, conditional: reasons.length > 0 }),
+        rate: ratePanel(probability, { always, eligible, missing, conditional: ownReasons() > 0 }),
         source: plain(explanation, 800), rules: rules.length ? panelInfo(name, rules).info : '',
         ...panelInfo(name, [`Amount: ${quantity(entry)}${entry.noted ? ' noted' : ''}.`, ...information]) },
-      _rate: probability, _pool: reasons.length || entry.quest_requirement || entry.progression || eligible ? null : context.pool,
+      _rate: probability, _pool: ownReasons() || entry.quest_requirement || entry.progression || eligible ? null : context.pool,
       _family: family(name), _noted: !!entry.noted, _path: context.path ?? [], _mean: range ? (range[0] + range[1]) / 2 : null, _range: range });
     each(entry.bonus_drops, bonus => visit(bonus, probability,
       { group: 'conditional', path: context.path, sourceGroup: context.sourceGroup,
@@ -158,23 +161,50 @@ function buildDrops(source, itemName) {
   }
   const table = source?.table;
   if (!table) return { rows, note: 'Drop source unavailable. Encounter loot may apply.' };
+  // A chain that keeps no state has fixed per-kill chances: each stage is rolled only if every earlier
+  // one missed, and the standard table only if all of them did.
+  const chain = table.reward_chain;
+  const fixedChain = chain && !stateful(chain);
+  const stageChances = [];
+  let missed = 1;
+  if (fixedChain) {
+    for (const stage of chain.stages ?? []) {
+      const rate = rateOf(stage);
+      stageChances.push(rate === null ? null : missed * rate);
+      missed = rate === null ? null : missed * (1 - rate);
+      if (missed === null) break;
+    }
+  }
   each(table.entries, entry => {
     const reasons = [];
+    const inMain = !entry.always && !entry.pre_roll && !entry.separate_roll;
+    if (!entry.always && chain) reasons.push('Only rolled if the earlier ordered rewards are missed.');
     if (entry.pre_roll) reasons.push('Rolled before the main drops; a success replaces a main roll.');
     if (entry.roll_group) reasons.push('One reward is chosen from a shared reward roll.');
-    if (!entry.always && table.reward_chain) reasons.push('Only rolled if the earlier ordered rewards are missed.');
-    const probability = entry.always ? 1 : !entry.pre_roll && !entry.separate_roll && table.main_max_roll > 0
-      ? entry.weight / table.main_max_roll : rateOf(entry);
+    const perRoll = entry.always ? 1 : inMain && table.main_max_roll > 0 ? entry.weight / table.main_max_roll : rateOf(entry);
+    const probability = fixedChain && !entry.always && perRoll !== null ? (missed === null ? null : missed * perRoll) : perRoll;
+    // In a fixed chain the standard table is still one exclusive roll, its chance per kill already reduced.
     visit(entry, Number.isFinite(probability) ? probability : null,
-      { group: 'main', reasons, pool: !entry.always && !entry.pre_roll && !entry.separate_roll && !table.reward_chain ? 'main' : null });
+      { group: 'main', reasons, neutral: fixedChain && reasons.length ? 1 : 0,
+        pool: inMain && (!chain || fixedChain) ? 'main' : null });
   });
   each(table.tertiary, entry => visit(entry, rateOf(entry), { group: 'tertiary' }));
   each(table.tertiary_groups, group => each(group.entries, entry => visit(entry, rateOf(entry),
     { group: 'tertiary', reasons: ['One reward is chosen from this extra reward roll.'] })));
-  each(table.reward_chain?.stages, stage => each(stage.entries, entry => visit(entry, null,
-    { group: 'conditional', progression: true, reasons: ['Only available after the earlier ordered reward rolls are missed.'] })));
+  if (fixedChain) {
+    (chain.stages ?? []).forEach((stage, index) => each(stage.entries, entry => {
+      const chance = stageChances[index];
+      visit(entry, chance == null || !(stage.main_max_roll > 0) ? null : chance * entry.weight / stage.main_max_roll,
+        { group: 'main', neutral: 1, reasons: [index === 0
+          ? 'Rolled first, before the standard table; a success replaces it.'
+          : 'Rolled only if the earlier ordered rewards are missed; a success replaces the standard table.'] });
+    }));
+  } else {
+    each(chain?.stages, stage => each(stage.entries, entry => visit(entry, null,
+      { group: 'conditional', progression: true, reasons: ['Only available after the earlier ordered reward rolls are missed.'] })));
+  }
   rows.sort((a, b) => (b._rate ?? -1) - (a._rate ?? -1) || a.name.localeCompare(b.name));
-  return { rows, note: `${truncated ? 'List capped. ' : ''}${incomplete ? 'Some shared sources are missing. ' : ''}Base chances per roll${table.rolls > 1 ? `; ${table.rolls} main rolls per kill` : ''}, before boosts. Hover a reward for its conditions.` };
+  return { rows, note: `${truncated ? 'List capped. ' : ''}${incomplete ? 'Some shared sources are missing. ' : ''}Base chances per ${fixedChain ? 'kill' : 'roll'}${table.rolls > 1 ? `; ${table.rolls} main rolls per kill` : ''}, before boosts. Hover a reward for its conditions.` };
 }
 function groupRows(rows) {
   let nextId = MAX_ROWS + 1;

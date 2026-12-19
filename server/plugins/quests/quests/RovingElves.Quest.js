@@ -480,7 +480,7 @@ module.exports = function registerRovingElvesQuest(api) {
   }
 
   function spawnRovingElves(player) {
-    if (!player || player.isPlayerBot?.() === true) return;
+    if (!player) return;
     if (rovingNpcsByPlayer.has(player)) return;
     if (!questComplete(player, "regicide")) return;
     const spawned = [

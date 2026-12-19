@@ -1,0 +1,173 @@
+"use strict";
+// sdk.read.skillMethods: the skill catalogue read from TSPS's own skill tables, and npcClusters("options"): NPCs by what they offer.
+const assert = require("node:assert/strict");
+const { test } = require("node:test");
+const { scenario } = require("./helpers/scenario.cjs");
+
+const SKILLS = ["attack", "strength", "defence", "ranged", "prayer", "magic", "runecrafting", "construction", "hitpoints", "agility",
+  "herblore", "thieving", "crafting", "fletching", "slayer", "hunter", "mining", "smithing", "fishing", "cooking", "firemaking",
+  "woodcutting", "farming", "sailing"];
+
+test("skillMethods: all 24 skills have methods, each named, with what to use and make", async (t) => {
+  const bot = await scenario(t, { at: [3222, 3218, 0] });
+  // The scenario world has no spawn table: one man in it, so the combat skills have a monster (the world's own spawns otherwise).
+  const { NpcSpawnDefinition } = bot.core, spawnsOf = NpcSpawnDefinition.all;
+  NpcSpawnDefinition.all = () => [...spawnsOf.call(NpcSpawnDefinition), { getId: () => 3106 }];
+  t.after(() => { NpcSpawnDefinition.all = spawnsOf; });
+  const { result } = await bot.run(async (sdk) => ({ all: sdk.read.skillMethods(), attack: sdk.read.skillMethods({ skill: "attack" }) }), { maxTicks: 10 });
+  const all = result.all;
+  assert.equal(SKILLS.length, 24);
+  for (const skill of SKILLS) assert.ok(all.some((m) => m.skill === skill || m.trains?.includes(skill)), `${skill} has methods`);
+  assert.ok(result.attack.some((m) => m.kind === "fight" && m.name === "Man"), "attack trains on the man");
+  assert.deepEqual(all.filter((m) => !m.name || m.inputs.some((i) => !i.name) || m.outputs.some((o) => !o)).map((m) => `${m.skill}:${m.name}`), []);
+});
+
+test("skillMethods: the facts are the game's own (oak, bronze bar, shrimps, a bronze dagger at the anvil)", async (t) => {
+  const bot = await scenario(t, { at: [3222, 3218, 0] });
+  const { result } = await bot.run(async (sdk) => {
+    const all = sdk.read.skillMethods();
+    return {
+      oak: all.find((m) => m.skill === "woodcutting" && m.outputs.includes("Oak logs")),
+      bar: all.find((m) => m.at?.option === "Smelt" && m.name === "Bronze bar"),
+      shrimps: all.find((m) => m.skill === "fishing" && m.name === "Raw shrimps"),
+      dagger: all.find((m) => m.name === "Bronze dagger"),
+      cook: all.find((m) => m.skill === "cooking" && m.name === "Shrimps"),
+    };
+  }, { maxTicks: 10 });
+  assert.equal(result.oak.level, 15);
+  assert.equal(result.oak.xp, 37.5);
+  assert.ok(result.oak.tools[0].includes("Bronze axe"));
+  assert.equal(result.oak.at.option.toLowerCase().replace("-", " "), "chop down");
+  assert.deepEqual(result.bar.inputs.map((i) => i.name).sort(), ["Copper ore", "Tin ore"]);
+  assert.ok(result.bar.at.locs.includes("Furnace"));
+  assert.equal(result.shrimps.level, 1);
+  assert.deepEqual(result.shrimps.tools, [["Small fishing net"]]);
+  assert.deepEqual(result.dagger.inputs, [{ name: "Bronze bar", count: 1 }]);
+  assert.deepEqual(result.dagger.tools, [["Hammer"]]);
+  assert.deepEqual(result.cook.inputs, [{ name: "Raw shrimps", count: 1 }]);
+});
+
+test("skillMethods: one skill, only what a level allows, lowest first", async (t) => {
+  const bot = await scenario(t, { at: [3222, 3218, 0] });
+  const { result } = await bot.run(async (sdk) => sdk.read.skillMethods({ skill: "mining", level: 15 }), { maxTicks: 10 });
+  assert.ok(result.length > 0);
+  assert.ok(result.every((m) => m.skill === "mining" && m.level <= 15));
+  assert.ok(result.some((m) => m.outputs.includes("Iron ore")));
+  assert.ok(!result.some((m) => m.outputs.includes("Coal")), "coal needs 30");
+  assert.deepEqual(result.map((m) => m.level), [...result.map((m) => m.level)].sort((a, b) => a - b));
+});
+
+test("npcClusters(\"options\"): NPCs by what they offer: bankers whatever their name (Arnold Lydspor, Jade)", async (t) => {
+  const bot = await scenario(t, { at: [2331, 3689, 0] });
+  // The scenario world spawns no NPCs of its own: these two, at their own tiles (npc-spawns.json), before the clusters are built.
+  for (const [id, x, y] of [[4293, 2330, 3691], [2472, 2841, 3543]]) {
+    const npc = bot.core.PluginManager.spawnNpc({ id, x, y, z: 0, wanderRadius: 0 }, "SkillMethodsTest");
+    t.after(() => npc?.isRegistered?.() && bot.core.PluginManager.removeNpc(npc));
+  }
+  const { result } = await bot.run(async (sdk) => ({
+    bank: sdk.read.npcClusters("options", ["bank"], { x: 2331, y: 3689, z: 0 }),
+    keys: sdk.read.npcClusterKeys("options"),
+  }), { maxTicks: 10 });
+  assert.ok(result.keys.includes("bank"), result.keys.join(", "));
+  assert.equal(result.bank.length, 2, JSON.stringify(result.bank));
+  assert.ok(result.bank[0].distance < 5, "the nearest is Arnold Lydspor");
+});
+
+test("skillMethods: an NPC inside another player's private instance is not listed (Vorkath spawned in an instance)", async (t) => {
+  const bot = await scenario(t, { at: [3222, 3218, 0] });
+  const before = (await bot.run(async (sdk) => sdk.read.skillMethods({ skill: "attack" }).map((m) => m.name), { maxTicks: 5 })).result;
+  const vorkath = bot.core.PluginManager.spawnNpc({ id: 8061, x: 2272, y: 4065, z: 0, wanderRadius: 0 }, "SkillMethodsTest");
+  t.after(() => vorkath?.isRegistered?.() && bot.core.PluginManager.removeNpc(vorkath));
+  vorkath.getPrivateArea = () => ({ isDestroyed: () => false });
+  const after = (await bot.run(async (sdk) => sdk.read.skillMethods({ skill: "attack" }).map((m) => m.name), { maxTicks: 5 })).result;
+  assert.ok(!before.includes("Vorkath"));
+  assert.deepEqual(after, before);
+});
+
+test("skillMethods: a gated skill names its quest, as TSPS gates it (Herblore: Druidic Ritual)", async (t) => {
+  const bot = await scenario(t, { at: [3222, 3218, 0] });
+  const { result } = await bot.run(async (sdk) => ({ herb: sdk.read.skillMethods({ skill: "herblore" }), wc: sdk.read.skillMethods({ skill: "woodcutting" }) }), { maxTicks: 10 });
+  assert.ok(result.herb.length > 0);
+  assert.ok(result.herb.every((m) => m.quests?.[0] === "Druidic Ritual"), "every Herblore method needs Druidic Ritual first");
+  // A recipe's own quest too, as Mixing.chooseRecipe refuses it (herblore.json quest / questKey + questStage).
+  const questsOf = (name) => result.herb.find((m) => m.name === name)?.quests;
+  assert.deepEqual(questsOf("Sanfew serum(4)"), ["Druidic Ritual", "Zogre Flesh Eaters"]);
+  assert.deepEqual(questsOf("Extended super antifire(4)"), ["Druidic Ritual", "Dragon Slayer II"]);
+  assert.deepEqual(questsOf("Divine super attack potion(4)"), ["Druidic Ritual", "Song of the Elves"]);
+  assert.deepEqual(questsOf("Attack potion(3)"), ["Druidic Ritual"], "an ungated recipe has only the skill's quest");
+  assert.ok(result.wc.every((m) => m.quests === undefined), "an ungated skill has no quests field");
+  // The gate is TSPS's own: canUseHerblore checks druidic_ritual. If that changes, SKILL_QUESTS must change with it.
+  const src = require("node:fs").readFileSync(require("node:path").join(__dirname, "../plugins/skills/herblore/Common.Herblore.js"), "utf8");
+  assert.match(src, /function canUseHerblore\(player\) \{\s*if \(questDone\(player, "druidic_ritual"\)\)/);
+});
+
+test("skillMethods: Prayer lists the altar offerings and the Ectofuntus chain from TSPS's own data, not only burying", async (t) => {
+  const bot = await scenario(t, { at: [3222, 3218, 0] });
+  const prayer = bot.sdk.read.skillMethods({ skill: "prayer" });
+  const bones = require("../plugins/skills/data/bones.json");
+  const altar = require("../plugins/skills/data/bone-altars.json").altars[0];
+  const buryXp = bones.bones.find((b) => b.obj === "bones").xp;
+  // The Chaos altar (BoneAltars): the bone used on it for xpScale times its burying XP, on the altar's own tile, members.
+  const offer = prayer.find((m) => m.kind === "offer" && m.name === "Bones on the Chaos altar");
+  assert.ok(offer, "an offer row per bone and altar");
+  // The XP the game awards: SkillManager floors to tenths (bone-altars.test.cjs pins bones at 15.7, bat bones at 18.5).
+  assert.equal(offer.xp, Math.floor(buryXp * altar.xpScale * 10 + 1e-6) / 10);
+  assert.equal(offer.xp, 15.7);
+  assert.equal(prayer.find((m) => m.kind === "offer" && m.name === "Bat bones on the Chaos altar").xp, 18.5);
+  for (const row of prayer.filter((m) => m.xp != null)) assert.equal(row.xp, Math.floor(row.xp * 10 + 1e-6) / 10, `${row.name}: XP in tenths`);
+  assert.deepEqual(offer.at, { locs: ["Chaos altar"], npcs: [], use: "Bones", tile: { x: altar.x, y: altar.y, z: altar.z } });
+  assert.deepEqual([offer.inputs, offer.outputs, offer.spareChance, offer.members], [[{ name: "Bones", count: 1 }], [], altar.spareChance, true]);
+  // A bone's Prayer level (bones.json `level`) gates burying and offering it alike: superior dragon bones at 70.
+  const superior = bones.bones.find((b) => b.obj === "dragon_bones_superior");
+  assert.deepEqual(prayer.filter((m) => m.inputs[0]?.name === "Superior dragon bones" && m.kind !== "make").map((m) => [m.kind, m.level]), [["use", superior.level], ["offer", superior.level]]);
+  // Bones handled only on the ground are never offered (bones.json groundOnly).
+  const groundOnly = bones.bones.filter((b) => b.groundOnly).length;
+  assert.ok(groundOnly > 0);
+  assert.equal(prayer.filter((m) => m.kind === "offer").length, bones.bones.length - groundOnly);
+  // The Ectofuntus: bone + pot at the loader makes bonemeal, a bucket at the pool fills with slime, both used on the Ectofuntus worship.
+  const grind = prayer.find((m) => m.name === "Bonemeal" && m.kind === "make");
+  assert.deepEqual([grind.inputs.map((i) => i.name), grind.outputs, grind.at.locs, grind.at.use, grind.xp], [["Bones", "Pot"], ["Bonemeal"], ["Loader"], "Bones", 0]);
+  const slime = prayer.find((m) => m.name === "Bucket of slime");
+  assert.deepEqual([slime.inputs.map((i) => i.name), slime.outputs, slime.at.locs], [["Bucket"], ["Bucket of slime"], ["Pool of Slime"]]);
+  const worship = prayer.find((m) => m.name === "Worship with Bonemeal");
+  assert.equal(worship.xp, bones.bonemeal.find((b) => b.obj === "pot_bonemeal").xp);
+  assert.deepEqual([worship.inputs.map((i) => i.name), worship.outputs, worship.at.locs, worship.members], [["Bonemeal", "Bucket of slime"], ["Pot", "Bucket"], ["Ectofuntus"], true]);
+  // The catalogue's locs are placed on the map, so a script finds them with read.objectSites.
+  for (const name of ["Loader", "Pool of Slime", "Ectofuntus"]) assert.ok(bot.sdk.read.objectSites({ name, limit: 1 }).length, name + " is on the map");
+  assert.ok(bot.sdk.read.objectSites({ name: "Chaos altar", near: altar, radius: 2 }).length, "the offering altar is at its tile");
+});
+
+test("skillMethods: Magic casts list their runes, and the spellbook teleports are there with where they land", async (t) => {
+  const bot = await scenario(t, { at: [3222, 3218, 0] });
+  const { result } = await bot.run(async (sdk) => sdk.read.skillMethods({ skill: "magic" }).filter((m) => m.kind === "cast"), { maxTicks: 10 });
+  const named = (name) => result.find((m) => m.name === name);
+  // Wind Strike: 1 Air rune and 1 Mind rune (the game's spell table).
+  assert.deepEqual(named("Wind Strike").inputs.map((i) => `${i.count} ${i.name}`).sort(), ["1 Air rune", "1 Mind rune"]);
+  assert.deepEqual(result.filter((m) => !m.inputs.length).map((m) => m.name), [], "every cast takes runes");
+  // Varrock Teleport: level 25, 35 XP, 1 Law, 3 Air, 1 Fire, landing in Varrock's square.
+  const varrock = named("Varrock Teleport");
+  assert.equal(varrock.level, 25);
+  assert.equal(varrock.xp, 35);
+  assert.deepEqual(varrock.inputs.map((i) => `${i.count} ${i.name}`).sort(), ["1 Fire rune", "1 Law rune", "3 Air rune"]);
+  assert.deepEqual(varrock.at, { spell: "Varrock Teleport", spellbook: "normal", teleport: { x: 3213, y: 3424, z: 0 } });
+  assert.equal(named("Teleport to House")?.at.spellbook, "normal");
+  assert.equal(named("Teleport to House").at.teleport, null, "it lands in or outside the player's own house, not one tile");
+  assert.equal(named("Lassar Teleport")?.at.spellbook, "ancient");
+  // Wiki: Varrock, Lumbridge and Falador are the free teleports; the rest, and Wind Strike's members-only cousins, are members.
+  assert.deepEqual(result.filter((m) => m.at.teleport !== undefined && !m.members).map((m) => m.name).sort(),
+    ["Falador Teleport", "Lumbridge Teleport", "Varrock Teleport"]);
+  assert.equal(named("Wind Strike").members, false);
+  // Combat spells: the free ones of the normal book are free (Bind and Snare, as standard-binding-spells pins, and Tele Block, free-to-play
+  // since 6 June 2019 per the Wiki); every Ancient and Arceuus spell is members (Wiki), and so are the waves.
+  assert.deepEqual(["Fire Blast", "Crumble Undead", "Bind", "Snare", "Teleblock"].map((n) => named(n).members), [false, false, false, false, false]);
+  assert.deepEqual(["Wind Wave", "Ice Barrage", "Smoke Rush", "Ghostly Grasp", "Dark Lure"].map((n) => named(n).members), [true, true, true, true, true]);
+  assert.equal(varrock.quests, undefined, "an ungated cast names no quest");
+  // The quests the game checks before the cast (SpellTeleports' QUEST_LOCKED_SPELLS, Watchtower, Ape Atoll, the Ancient book).
+  assert.deepEqual(named("Ardougne Teleport").quests, ["Plague City"]);
+  assert.deepEqual(named("Kourend Castle Teleport").quests, ["Client of Kourend"]);
+  assert.deepEqual(named("Trollheim Teleport").quests, ["Eadgar's Ruse"]);
+  assert.deepEqual(named("Watchtower Teleport").quests, ["Watchtower"]);
+  assert.deepEqual(named("Ape Atoll Teleport").quests, ["Recipe for Disaster"]);
+  assert.deepEqual(named("Lassar Teleport").quests, ["Desert Treasure I"]);
+  assert.equal(named("Lassar Teleport").members, true);
+});

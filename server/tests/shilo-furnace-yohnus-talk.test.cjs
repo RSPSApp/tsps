@@ -37,12 +37,13 @@ test("Talk-to: the fee line, then the coffer menu with the coffer's amount (9300
   ]);
 });
 
-test("Talk-to Empty coffer withdraws the coffer", async (t) => {
+test("Talk-to Empty coffer withdraws the coffer, then the menu comes back (Wiki Transcript:Yohnus)", async (t) => {
   const f = actor(t, { coffer: 400 });
   await h.converse(f, () => h.talk(f, yohnus(f)), ["Empty coffer"]);
   assert.equal(coinsOf(f), 400);
   assert.equal(f.player.getAttribute(COFFER), 0);
   assert.ok(h.lines(f).includes("You withdraw 400 coins."), JSON.stringify(h.lines(f)));
+  assert.equal(h.shown(f)?.title, "Furnace coffer: 0 coins");
 });
 
 test("Talk-to Empty coffer on an empty coffer: It's already empty.", async (t) => {
@@ -50,6 +51,7 @@ test("Talk-to Empty coffer on an empty coffer: It's already empty.", async (t) =
   await h.converse(f, () => h.talk(f, yohnus(f)), ["Empty coffer"]);
   assert.equal(coinsOf(f), 0);
   assert.ok(h.lines(f).includes("It's already empty."), JSON.stringify(h.lines(f)));
+  assert.equal(h.shown(f)?.title, "Furnace coffer: 0 coins");
 });
 
 test("Talk-to Deposit coins asks the amount and deposits whole uses", async (t) => {

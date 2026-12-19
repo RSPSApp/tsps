@@ -51,4 +51,3 @@ Rev 227 (Leagues V) recordings local 1000217, 1000230, 1000262, 1000334, 1000359
 - In "don't ask again" an item use is charged without a message: the recordings show no message,
   and the Wiki charges every use.
 - A full coffer's Deposit coins reopens the menu (not recorded).
-- Empty coffer closes the chat; the Wiki transcript goes back to the menu (not recorded).

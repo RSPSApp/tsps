@@ -233,27 +233,31 @@ function depositAndReopen(player, amount) {
   if (deposit(player, amount)) openCoffer({ player });
 }
 
+/** Wiki Transcript:Yohnus: the coffer menu comes back after the refusal. */
 function refuseDeposit(player) {
   closeChatbox(player);
   player.sendMessage(ELITE_DEPOSIT_MESSAGE);
+  openCoffer({ player });
 }
 
-/** Wiki transcript: all of it comes out, "You withdraw [number] coins."; empty, "It's already empty." */
+/**
+ * Wiki transcript: all of it comes out, "You withdraw [number] coins."; empty, "It's already empty."
+ * Each message is followed by the coffer menu again (Wiki Transcript:Yohnus).
+ */
 function emptyCoffer(player) {
   closeChatbox(player);
+  player.sendMessage(withdrawFromCoffer(player));
+  openCoffer({ player });
+}
+
+function withdrawFromCoffer(player) {
   const coffer = cofferOf(player);
-  if (coffer <= 0) {
-    player.sendMessage(ALREADY_EMPTY_MESSAGE);
-    return;
-  }
+  if (coffer <= 0) return ALREADY_EMPTY_MESSAGE;
   const count = player.getInventory().getAddableAmount(new core.Item(core.ItemIdentifiers.COINS, coffer));
-  if (count <= 0) {
-    player.sendMessage("You don't have enough inventory space.");
-    return;
-  }
+  if (count <= 0) return "You don't have enough inventory space.";
   setCoffer(player, coffer - count);
   player.getInventory().addItem(new core.Item(core.ItemIdentifiers.COINS, count));
-  player.sendMessage(`You withdraw ${format(count)} coins.`);
+  return `You withdraw ${format(count)} coins.`;
 }
 
 // --- Helpers.

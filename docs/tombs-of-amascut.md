@@ -222,11 +222,11 @@ also come from the captures in `227/01845` and `227/01852`.
 
 **The puzzle room's sounds are positioned, not on the player.** Live plays a puzzle sound as a
 `sound_area_v2` at the plate, the obelisk or the falling rock and only the player's own ones on the
-player: 6561 range 5 at a lights plate, a flashed memory tile or a struck obelisk; 6561 range 3 at
+player: 6561 range 5 at a flashed memory tile or a struck obelisk; 6561 range 3 at
 each tile of a pair that matched; 6554 range 3 at each tile that flipped back down; the rockfall's
 4459 (range 3, delay 155), 6575 (range 6) and 6556 (range 6, delay 180) at the falling tiles. This
 room sent all of them as synths on the player (6561 36 times, 0 as an area sound). 6553 (a tile
-turned up), 2655, 6549, 6559, 6557/6558, 1678 and 6548 stay on the player, as live has them.
+turned up), 2655, 6549, 6559, 6557/6558, 1678 and 6548 stay on the player, as live has them, and so does 6561 at a lights plate: live sends it there as a synth on the player (608 and 609 of the reference raid, the second beside 2655). The addition plates keep the synth they always sent, which no capture here measures: the addition puzzle of `227/01852` completes on a 6548 with no 6561 around it.
 
 **Puzzle 5's completion is its pair, not `found_gem`.** Live sends no 2655 when the last pair
 matches (5 of 5 captures): the two positioned 6561s are the completion sound, and `found_gem` is
@@ -292,7 +292,7 @@ form, 21 for the enraged one and 17 for the three overlords, drawn at the cache'
 **Her shield has its own splat, and the bar empties before she goes down.** Damage on the shield forms
 takes splat 18 (44 on a max hit) where the enrage form takes the plain 16: live's 82 samples against
 this room's 34 of 16. The breaking hit goes out with `headbar id=13 fill 0` and HUD hp 0, and the new
-form, the stun and hp 1 all land a tick later (73 -> 74, 200 -> 201; the final hit at 457, the death
+form, the stun and hp 1 all land a tick later (73 -> 74, 199 -> 200; the final hit at 457, the death
 at 458 and the challenge complete at 461). At the third shield live sends `headbar id=13
 removed=true` (rel 399) and shows the enraged bar 21 only with the next hit (404), and the boss HUD's
 three bar components are teal while the shield forms are up — `health_bar_back` 132, `_sliding` 623,
@@ -317,13 +317,14 @@ the east wall (y 5402-5406), four along the west (5402-5405), and the north and 
 room had them. A trio sits on three consecutive tiles of its band; a single swarm takes any tile of
 it. (One kill: a second would be worth having before the north and south bands are widened to match.)
 
-**The exploding scarab is one graphic.** Live draws 2148 once per bomber (8 for 8 bombers) where the
-room drew it on all nine tiles of its 3x3 (171) — only the shadows belong on every tile. The
-fireball's blast keeps its per-tile graphic, as live has it.
+**The exploding scarab is two graphics on one tile.** Live draws 2148 once per bomber (8 for 8 bombers), with
+one of the four bursts 2156-2159 on the same tile a tick later at the same height (8 of 8), where the room drew
+2148 on all nine tiles of its 3x3 (171) — only the shadows belong on every tile. The fireball's blast keeps its
+per-tile graphic, as live has it.
 
 **The exploding scarabs come only while she sleeps.** All eight of live's are inside the two sleeps:
-the first eight ticks into one (74 -> 82, 200 -> 208), then every twelve, four per sleep and the last
-bursting on the wake tick. This room kept sending them through her wake, 14 of its 22 while she was
+the first eight ticks into one (74 -> 82, 200 -> 208), then every twelve, four per sleep, the last of the first
+sleep bursting three ticks before she wakes (828, the wake at 831) and the last of the second on the wake tick (954). This room kept sending them through her wake, 14 of its 22 while she was
 up; the countdown is armed at every down and cleared at the wake.
 
 **The soldier scarab paths smartly.** Her first throw walls off the north-east, so live's soldier walks

@@ -4102,7 +4102,7 @@ function roomFixture(module, key, players = []) {
   return { room, hooks, Shared, players };
 }
 
-test('a puzzle plate’s sound goes out at the plate, not on the player (Path of Scabaras)', (t) => {
+test('a lights plate’s 6561 is a synth on the player who stepped on it, not a positioned sound (Path of Scabaras)', (t) => {
   const Scabaras = require('../plugins/minigames/toa/Scabaras.TombsOfAmascut');
   const player = roomPlayer('puzzler', 3540, 5284);
   const { room, Shared } = roomFixture(Scabaras, 'SCABARAS_PUZZLE', [player]);
@@ -4116,10 +4116,36 @@ test('a puzzle plate’s sound goes out at the plate, not on the player (Path of
   player.sent.length = 0;
   const plate = { getX: () => 3540, getY: () => 5284, getZ: () => 0 };
   assert.equal(room.stepLight(player, plate, false), true);
-  const area = player.sent.filter(([key]) => key === 'sendAreaSound');
-  assert.deepEqual(area, [['sendAreaSound', 6561, 3540, 5284, 0, 1, 0, 5]],
-    'sound_area_v2 6561 at the plate, range 5 (the capture’s form), not a synth on the player');
-  assert.equal(player.sent.filter(([key]) => key === 'sendSound').length, 0, 'and nothing on the player');
+  // Live: `synth_sound 6561` at the lights plate (243/930108 ticks 608 and 609, the second beside the
+  // completion's 2655); the positioned 6561s belong to the memory flash, the obelisk and the matched pair.
+  assert.equal(player.sent.filter(([key]) => key === 'sendAreaSound').length, 0, 'nothing positioned at the plate');
+  assert.equal(player.sent.filter(([key, id]) => key === 'sendSound' && id === 6561).length, 1,
+    'one synth 6561 on the player who stepped');
+});
+
+test('an addition plate keeps its synth 6561 on the player, which no capture here measures (Path of Scabaras)', (t) => {
+  const Scabaras = require('../plugins/minigames/toa/Scabaras.TombsOfAmascut');
+  const player = roomPlayer('adder', 3540, 5284);
+  const { room } = roomFixture(Scabaras, 'SCABARAS_PUZZLE', [player]);
+  Object.assign(room, {
+    completed: [false, false, false, false],
+    rotation: ['LIGHT', 'MEMORY', 'SUM', 'PILLAR'],
+    canUse: () => true,
+    complete: () => {},
+    setSumLights: () => {},
+    sum: 0,
+    sumGoal: 3,
+  });
+  const base = room.base('SUM');
+  // SUM_OFFSETS[0] is the value-1 plates and [1] the value-2 ones: 1 is a step short of 3, then 2 completes it.
+  const plate = (dx, dy) => ({ getX: () => base.x + dx, getY: () => base.y + dy, getZ: () => 0 });
+  player.sent.length = 0;
+  assert.equal(room.stepSum(player, plate(1, 1)), true);
+  assert.equal(room.stepSum(player, plate(2, 2)), true);
+  assert.equal(room.sum, 3, 'the second step reached the goal');
+  assert.equal(player.sent.filter(([key]) => key === 'sendAreaSound').length, 0, 'nothing positioned at either plate');
+  assert.equal(player.sent.filter(([key, id]) => key === 'sendSound' && id === 6561).length, 2,
+    'the synth main always sent, for each of the two steps: no capture here has a 6561 at an addition plate');
 });
 
 test('a matched pair plays 6561 at both its tiles, and the last pair sends no found_gem', (t) => {
@@ -4509,7 +4535,7 @@ test('her auto plays 6435, and the fall 5896 as a positioned sound at her centre
     [[5896, 3551, 5408, 12]], 'the falling fireball’s sound at her centre, range 12');
 });
 
-test('an explosion’s sound plays once per event, and a bomber draws one graphic (Kephri)', (t) => {
+test('an explosion’s sound plays once per event, and a bomber draws its 2148 with one of the four bursts (Kephri)', (t) => {
   const Kephri = require('../plugins/minigames/toa/Kephri.TombsOfAmascut');
   const player = roomPlayer('bombed', 3550, 5410);
   const { room } = roomFixture(Kephri, 'SCABARAS_BOSS', [player]);
@@ -4520,7 +4546,7 @@ test('an explosion’s sound plays once per event, and a bomber draws one graphi
   room.raid.failTask = () => {};
   room.fireballHit = () => {};
   const graphics = [];
-  room.graphic = (id, tile, delay, height) => graphics.push([id, tile.x, tile.y, height]);
+  room.graphic = (id, tile, delay, height) => graphics.push([id, tile.x, tile.y, height, delay]);
   room.later = (ticks, action) => { action(); return action; };
 
   room.falling(() => ({ from: { x: 3551, y: 5408, z: 0 }, id: 2266, cycles: 90, startHeight: 62, endHeight: 2 }),
@@ -4534,9 +4560,16 @@ test('an explosion’s sound plays once per event, and a bomber draws one graphi
   player.sent.length = 0;
   room.aerialAssault = true;
   room.bombers();
-  assert.deepEqual(blasts().map(([id]) => id), [2148],
-    'the bomber’s explosion is one graphic for the event, where tsps drew it on all nine tiles');
-  assert.equal(graphics.length, 10, 'the nine shadows stay: only the blast is one');
+  // Live pairs every bomber's 2148 with one of 2156-2159 on the same tile, delay 1, height 38 (243/930108
+  // ticks 792, 804, 816, 828, 918, 930, 942 and 954, all eight), and nothing on the eight tiles round it.
+  const [kamikaze, burst, ...rest] = blasts();
+  assert.equal(rest.length, 0, 'two graphics for the event, where tsps drew one on all nine tiles');
+  assert.equal(kamikaze[0], 2148);
+  assert.ok([2156, 2157, 2158, 2159].includes(burst[0]), 'one of the four bursts');
+  assert.deepEqual([burst[1], burst[2], burst[3], burst[4]], [kamikaze[1], kamikaze[2], 38, 1],
+    'on the bomber’s tile, at its height, a tick later');
+  assert.equal(kamikaze[3], 38);
+  assert.equal(graphics.length, 11, 'the nine shadows stay: only the blast is two');
   assert.equal(player.sent.filter(([key, id]) => key === 'sendAreaSound' && id === 6475).length, 1,
     'and one impact sound');
 });

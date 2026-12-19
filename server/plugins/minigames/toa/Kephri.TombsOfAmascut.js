@@ -746,10 +746,14 @@ class KephriRoom extends Raid.Room {
       const centreKeys = new Set(centres);
       for (const tile of tiles.values()) {
         const centre = centreKeys.has(`${tile.x},${tile.y}`);
-        // The fireball's blast is drawn on every tile of its 3x3; the bomber's is one graphic for the
-        // whole event (live: 8 exploding scarabs, 8 kamikaze explosions, against tsps's 171).
+        // The fireball's blast is drawn on every tile of its 3x3; the bomber's is two graphics on one tile for
+        // the whole event - 2148 and, a tick later at the same height, one of 2156-2159 (live: 8 exploding
+        // scarabs, each with its 2148 and one of the four, against tsps's 171).
         if (explosion) {
-          if (centre) this.graphic(explosion, tile, 0, EXPLOSION_HEIGHT);
+          if (centre) {
+            this.graphic(explosion, tile, 0, EXPLOSION_HEIGHT);
+            this.graphic(Shared.randomOf(GRAPHIC.EXPLOSIONS), tile, 1, EXPLOSION_HEIGHT);
+          }
         } else {
           this.graphic(Shared.randomOf(GRAPHIC.EXPLOSIONS), tile, 0, centre && !this.aerialAssault ? EXPLOSION_HEIGHT : 0);
         }

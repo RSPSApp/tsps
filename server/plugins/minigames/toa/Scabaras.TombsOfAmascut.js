@@ -363,7 +363,8 @@ class ScabarasPuzzleRoom extends Raid.Room {
   /**
    * One of the room's own sounds, at its tile: live plays every puzzle sound as a positioned
    * `sound_area_v2` at the plate, the obelisk or the falling rock, heard within `range`, and only the
-   * player's own ones (a tile turning up, a puzzle completed, the tablet) on the player.
+   * player's own ones (a tile turning up, a puzzle completed, the tablet, a lights plate; the addition plates'
+   * are unmeasured and keep the synth) on the player.
    */
   soundAt(id, tile, range, options) {
     Shared.areaSound(this, id, tile, { range, ...options });
@@ -463,7 +464,7 @@ class ScabarasPuzzleRoom extends Raid.Room {
     const index = LIGHT_OFFSETS.findIndex(([dx, dy]) => base.x + dx === tile.getX() && base.y + dy === tile.getY());
     if (index === -1) return false;
     if (!this.canUse(player, PUZZLE.LIGHT)) return true;
-    this.soundAt(SOUND.PRESSURE, tile, SOUND_RANGE.PUZZLE);
+    Shared.sound(player, SOUND.PRESSURE);
     this.toggleLight(base, index);
     if (!flipOnly) {
       this.toggleLight(base, (index + this.lights.length - 1) % this.lights.length);
@@ -510,7 +511,7 @@ class ScabarasPuzzleRoom extends Raid.Room {
         if (!this.canUse(player, PUZZLE.SUM)) return true;
         this.sum += value + 1;
         if (this.sum === this.sumGoal) {
-          this.soundAt(SOUND.PRESSURE, tile, SOUND_RANGE.PUZZLE);
+          Shared.sound(player, SOUND.PRESSURE);
           this.complete(PUZZLE.SUM);
           this.setSumLights(true);
         } else if (this.sum > this.sumGoal) {
@@ -519,7 +520,7 @@ class ScabarasPuzzleRoom extends Raid.Room {
           this.sum = 0;
         } else {
           this.setObject(SUM_LIGHTS[value], at(base, dx, dy), OBJECT_SHAPE, FX_FACE);
-          this.soundAt(SOUND.PRESSURE, tile, SOUND_RANGE.PUZZLE);
+          Shared.sound(player, SOUND.PRESSURE);
         }
         return true;
       }

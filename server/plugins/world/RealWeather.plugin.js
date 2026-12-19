@@ -9,16 +9,19 @@
 // everyone in a region then sees the same weather and time of day. How it looks stays the player's
 // (quality, fog, sounds, reduced effects). "World weather" fixes the weather instead of following
 // the forecast. Other plugins set it for an event with the custom event `real-weather:set`
-// { preset } (a blizzard for a boss), and "Automatic" hands it back. See docs/real-weather.md.
+// { preset } (a blizzard for a boss), and "Automatic" hands it back. An event's weather is shared
+// while it lasts even with the setting off, so it also switches the plugin on for players who have
+// made no choice. The two settings are read when the server starts: a change on the host panel
+// applies after the restart that follows it. See docs/real-weather.md.
 const DATASET = "worldWeather";
 const SHARED_CONFIG = "RealWeather:shared";
 const PRESET_CONFIG = "RealWeather:preset";
-// The plugin's presets (plugins/realweather/WeatherConfig.ts, Weather), by saved value.
-const PRESETS = [
-  "Automatic", "Clear", "Overcast", "Windy", "Gale", "Heatwave", "Pollen drift", "Drizzle", "Rain", "Sun shower",
-  "Hail", "Freezing rain", "Storm", "Thunderstorm", "Hurricane", "Fog", "Extreme fog", "Light snow", "Snow",
-  "Heavy snow", "Blizzard", "Thundersnow", "Diamond dust", "Sandstorm", "Dust devils", "Arcane aurora", "Fey lights",
-];
+// The hub plugin this is for, by its config key. The client switches on whichever plugin the row
+// names, for players who have made no choice about it; it knows nothing about Real Weather itself.
+const PLUGIN = "realweatherplugin";
+// The forecast. Every other preset is the hub plugin's to know (its WeatherConfig.ts, Weather): a
+// name is passed through as it is, and the plugin follows the forecast for one it does not have.
+const AUTOMATIC = "Automatic";
 
 let api = null;
 let core = null;
@@ -27,11 +30,17 @@ let eventPreset = null;
 /** What each player was last sent, so an unchanged state sends nothing. */
 const sent = new WeakMap();
 
+/** A preset name as it is sent: trimmed, and the forecast for anything that is not one. */
+function presetOf(value) {
+  const preset = typeof value === "string" ? value.trim() : "";
+  return preset || AUTOMATIC;
+}
+
 function state() {
   const shared = api.getPluginConfig(SHARED_CONFIG, false) === true;
-  const configured = String(api.getPluginConfig(PRESET_CONFIG, "Automatic"));
-  const preset = eventPreset ?? (PRESETS.includes(configured) ? configured : "Automatic");
-  return { shared: shared || eventPreset !== null, preset };
+  const preset = eventPreset ?? presetOf(api.getPluginConfig(PRESET_CONFIG, AUTOMATIC));
+  // An event's weather is shared for as long as it lasts, even on a world with the setting off.
+  return { plugin: PLUGIN, shared: shared || eventPreset !== null, preset };
 }
 
 function send(player) {
@@ -48,11 +57,13 @@ function sendAll() {
   core.World.getPlayers().forEach((player) => { if (player) send(player); });
 }
 
-/** `real-weather:set` { preset }: one of PRESETS; "Automatic" or nothing ends the event. */
+/**
+ * `real-weather:set` { preset }: the weather for everyone, until it is set again. "Automatic", an
+ * empty name or no name ends it, and the world's own settings apply again.
+ */
 function set(request) {
-  const preset = String(request?.preset ?? "Automatic");
-  if (!PRESETS.includes(preset)) return;
-  eventPreset = preset === "Automatic" ? null : preset;
+  const preset = presetOf(request?.preset);
+  eventPreset = preset === AUTOMATIC ? null : preset;
   if (request) request.handled = true;
   sendAll();
 }
@@ -66,9 +77,8 @@ module.exports = {
       help: "Real Weather is switched on for players who haven't chosen otherwise, and everyone with it on sees the same forecast and time of day. Off leaves the weather to each player's own plugin and settings.",
     },
     [PRESET_CONFIG]: {
-      type: "enum", label: "World weather", default: "Automatic",
-      values: PRESETS.map((value) => ({ value, label: value })),
-      help: "With shared weather on: Automatic follows the regional forecast; anything else is the weather everywhere, all the time.",
+      type: "string", label: "World weather", default: AUTOMATIC,
+      help: "With shared weather on: Automatic follows the regional forecast. A Real Weather preset by name (Rain, Storm, Blizzard, Fog, Sandstorm, ...) is the weather everywhere, all the time.",
     },
   },
   register(pluginApi) {
@@ -77,8 +87,5 @@ module.exports = {
     api.onPlayerLogin(({ player }) => { sent.delete(player); send(player); });
     api.onCustomEvent("real-weather:set", set);
     api.onCustomEvent("real-weather:get", (request) => { if (request) Object.assign(request, state()); });
-    // A setting changed on the host panel reaches players already online within a few seconds.
-    const timer = setInterval(sendAll, 5000);
-    timer.unref?.();
   },
 };

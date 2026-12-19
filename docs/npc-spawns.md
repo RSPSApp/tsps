@@ -403,8 +403,8 @@ tick of its first `add` there. Recordings are normal worlds unless marked.
 - **Auburn Valley Mountain Guide (#8257):** one guide (14529) at each end, `wanderRadius` 1: 1360,3309 (`rsprox:1108`)
   and 1487,3231 (`rsprox:1105`, moved from 1488,3232). The Wiki's two drop-off pins (1361,3309 and 1486,3232) are
   removed. 242/900263 adds the Nemus Retreat guide at 1360,3310 (tick 46), seen on x 1359-1361, y 3308-3310.
-  243/920737 adds the gorge guide at 1488,3231 (tick 21092). Leagues VI 237/01105 (tick 6221) and 237/01108 (tick
-  8993) show one index at each end.
+  243/920737 adds the gorge guide at 1488,3231 (tick 21092). Leagues VI 237/01105 adds one guide at the gorge end
+  (tick 6221) and one at Nemus (tick 2319), and 237/01108 adds one at the Nemus end (tick 7259).
 - **Aub (#8263):** the Nemus Retreat tree gardener (14514) moved from the Wiki's pin 1366,3321, the centre of her solid
   patch, to 1364,3318, keeping `wanderRadius` 3. 242/900263 adds her at 1363,3320 (tick 31), seen on x 1362-1366,
   y 3316-3320. 241/911547 adds her at 1362,3316 (tick 2516), seen on x 1361-1364, y 3315-3321. Seven Leagues VI

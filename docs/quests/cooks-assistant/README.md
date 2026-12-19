@@ -20,10 +20,12 @@ answer of the "Where do I find..." menu has a capture (105335); the other answer
 
 ## Findings
 
-- **fixed** A return visit carrying any ingredient opened on the Cook's "How are you getting on with
+- **fixed** A return visit carrying all three ingredients opened on the Cook's "How are you getting on with
   finding the ingredients?". Live skips it and opens on the first "Here's a ..." line (rsprox 100656
   tick 2495, 105335 tick 2452, 105381 tick 1506). The Wiki transcript puts the question before both
-  conditions; the captures are followed here.
+  conditions; the captures are followed here. Every capture carries all three ingredients, so the
+  skip applies only to that case; a return with one or two (or with the rest after an earlier
+  hand-in) has no capture and keeps the Wiki's question.
 - **fixed** On a return visit each ingredient left the inventory when the player continued past its
   "Here's a ..." line. Live removes it on the tick the line opens (105335 ticks 2452/2454/2455,
   100656 ticks 2495-2497).

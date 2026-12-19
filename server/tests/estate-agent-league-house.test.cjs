@@ -95,7 +95,7 @@ async function relocate(f, id) {
 test("a main character's starter house is in Rimmington", async (t) => {
   const f = actor(t);
   await buy(f);
-  assert.match(said(f), /starting house in Rimmington for 1000/);
+  assert.match(said(f), /starting house in Rimmington for 1000 coins\. As your Construction level increases/);
   assert.equal(House.houseStateFor(f.p).location, RIMMINGTON);
   assert.match(said(f), /Go through the Rimmington house portal/);
 });
@@ -103,7 +103,8 @@ test("a main character's starter house is in Rimmington", async (t) => {
 test("a Demonic Pacts character's starter house is in Aldarin, as recorded (237/01098)", async (t) => {
   const f = actor(t, { leagueType: 6 });
   await buy(f);
-  assert.match(said(f), /I can sell you a starting house in Aldarin for 1000/);
+  assert.match(said(f), /I can sell you a starting house in Aldarin for 1000 coins\./);
+  assert.doesNotMatch(said(f), /As your Construction level increases/, "live says one sentence (237/01098 t15331)");
   const saved = House.houseStateFor(f.p);
   assert.equal(saved.owned, true);
   assert.equal(saved.location, ALDARIN, "poh_house_location 0 -> 13");
@@ -116,7 +117,8 @@ test("a Demonic Pacts character's starter house is in Aldarin, as recorded (237/
 test("a Raging Echoes character buys a starter house in Brimhaven (227/01723 and 227/1000359)", async (t) => {
   const f = actor(t, { leagueType: 5, areas: [MISTHALIN, KARAMJA] });
   await buy(f);
-  assert.match(said(f), /I can sell you a starting house in Brimhaven for 1000/);
+  assert.match(said(f), /I can sell you a starting house in Brimhaven for 1000 coins\./);
+  assert.doesNotMatch(said(f), /As your Construction level increases/, "live says one sentence (227/01723 t10889)");
   const saved = House.houseStateFor(f.p);
   assert.equal(saved.owned, true);
   assert.equal(saved.location, BRIMHAVEN, "poh_house_location 0 -> 5");

@@ -9,6 +9,8 @@
  *   the bar's colours, the open script and an optional fade in.
  * - "boss-hud:update" { player, npcId?, current?, maximum?, colours?, force? } - any of them; new
  *   colours are redrawn (the Doom's shield turns the bar blue).
+ * - "boss-hud:reopen" { player } - re-sends the bar's colours and open script while a boss bar
+ *   shows (Sol Heredit's, every fight tick in 243/930008 and 231/911282).
  * - "boss-hud:fade" { player, fadeIn } - fades it in or out and leaves it there.
  * - "boss-hud:hide" { player, fade = true, afterTicks = 4 } - fades it out, then (as captured, 4
  *   ticks later) clears the values and hides it. A show before then cancels it. With no delay the
@@ -130,6 +132,15 @@ function updateHud({ player, npcId, current, maximum, colours, force = false }) 
     state.colours = colours;
     player.getPacketSender().sendInterfaceScript(REDRAW_SCRIPT, [...REDRAW_COMPONENTS, 1]);
   }
+}
+
+/** The colours and open script again, as the last show sent them; nothing unless a boss bar shows. */
+function reopenHud({ player }) {
+  if (!player) return;
+  const state = stateOf(player);
+  if (state.mode !== "boss" || state.hiding) return;
+  sendColours(player, state.colours ?? COLOURS);
+  player.getPacketSender().sendInterfaceScript(OPEN_SCRIPT, OPEN_COMPONENTS);
 }
 
 function fadeHud({ player, fadeIn }) {
@@ -304,6 +315,7 @@ module.exports = {
     bind(api);
     api.onCustomEvent("boss-hud:show", showHud);
     api.onCustomEvent("boss-hud:update", updateHud);
+    api.onCustomEvent("boss-hud:reopen", reopenHud);
     api.onCustomEvent("boss-hud:fade", fadeHud);
     api.onCustomEvent("boss-hud:hide", hideHud);
     api.onCustomEvent("boss-hud:reset", resetHud);

@@ -1896,15 +1896,22 @@ function hudEvents(player) {
   return hooks.emitted.filter(([name, payload]) => name.startsWith('boss-hud:') && payload.player === player);
 }
 
+/** The boss-hud events one call (usually one tick) emits. */
+function hudEventsDuring(player, action) {
+  const before = hudEvents(player).length;
+  action();
+  return hudEvents(player).slice(before);
+}
+
 test('Sol shows his own health bar two ticks after landing and keeps it on his hitpoints', () => {
   const { player, run, sol } = solRun('SolHud');
   try {
     ticks(1);
-    assert.deepEqual(hudEvents(player), [], '237/1150 ticks 14765–14766: no bar on landing or the next tick');
+    assert.deepEqual(hudEvents(player), [], '243/930008 ticks 4922–4923: no bar on landing or the next tick');
     ticks(1);
     assert.deepEqual(hudEvents(player), [
       ['boss-hud:show', { player, npcId: Sol.SOL, current: 1500, maximum: 1500, fadeIn: false }],
-    ], '237/1150 tick 14767: Sol shows at full health in boss mode');
+    ], '243/930008 tick 4924: Sol shows at full health in boss mode, the open script once on the show tick');
 
     for (const current of [1474, 1468]) {
       sol.setHitpoints(current);
@@ -1913,73 +1920,88 @@ test('Sol shows his own health bar two ticks after landing and keeps it on his h
     assert.deepEqual(hudEvents(player).slice(1), [
       ['boss-hud:update', { player, current: 1474 }],
       ['boss-hud:update', { player, current: 1468 }],
-    ], '237/1150 tick 14777: two hits in one tick each update the bar');
+    ], '237/1150 tick 14777 (Leagues VI, corroboration only): two hits in one tick each update the bar');
 
     sol.setHitpoints(1500);
-    ticks(1);
-    assert.deepEqual(hudEvents(player).at(-1), ['boss-hud:update', { player, current: 1500 }], 'the bar also follows healing');
-    ticks(1);
-    assert.equal(hudEvents(player).length, 4, 'unchanged HP sends no redundant update');
+    assert.deepEqual(hudEventsDuring(player, () => ticks(1)), [
+      ['boss-hud:update', { player, current: 1500 }],
+      ['boss-hud:reopen', { player }],
+    ], 'the bar also follows healing, before the tick\'s re-open');
+    assert.deepEqual(hudEventsDuring(player, () => ticks(1)), [
+      ['boss-hud:reopen', { player }],
+    ], 'unchanged HP sends no redundant update');
   } finally {
     run.end('left');
   }
 });
 
-test('Sol refreshes his health bar after a phase change and keeps it through the end of the fight', () => {
+test('Sol re-opens his health bar every fight tick, refreshes it after a phase change and from the kill-message tick', () => {
   const { player, run, sol } = solRun('SolHudTimings');
-  const fades = () => hudEvents(player).filter(([name]) => name === 'boss-hud:fade').map(([, payload]) => payload.fadeIn);
   const hides = () => hudEvents(player).filter(([name]) => name === 'boss-hud:hide');
+  const reopen = ['boss-hud:reopen', { player }];
+  const fade = ['boss-hud:fade', { player, fadeIn: true }];
   try {
     ticks(2);
-    sol.setHitpoints(1350);
-    Sol.attack(sol); // the transition is his next attack
-    assert.deepEqual(fades(), [], 'the phase line comes first');
-    for (let count = 1; count <= 5; count++) {
-      ticks(1);
-      assert.deepEqual(fades(), Array(count).fill(true), '237/1150 ticks 14798–14802: refresh each tick');
+    for (let tick = 1; tick <= 3; tick++) {
+      assert.deepEqual(hudEventsDuring(player, () => ticks(1)), [reopen],
+        '243/930008 t4925–5357, 231/911282 t10962–11387: colours and 2376 again on every fight tick');
     }
-    ticks(1);
-    assert.equal(fades().length, 5, 'the phase refresh is over');
+    sol.setHitpoints(1350);
+    assert.deepEqual(hudEventsDuring(player, () => Sol.attack(sol)), [], 'the phase line comes first'); // the transition is his next attack
+    assert.deepEqual(hudEventsDuring(player, () => ticks(1)), [['boss-hud:update', { player, current: 1350 }], fade],
+      '243/930008 t4988: a refresh tick re-sends no colours or open script');
+    for (let count = 2; count <= 5; count++) {
+      assert.deepEqual(hudEventsDuring(player, () => ticks(1)), [fade], '243/930008 ticks 4988–4992: refresh after the phase line');
+    }
+    assert.deepEqual(hudEventsDuring(player, () => ticks(1)), [reopen], 'the phase refresh is over and the re-opens resume');
 
     sol.setHitpoints(0);
     sol.registered = false;
-    ticks(1);
+    assert.deepEqual(hudEventsDuring(player, () => ticks(1)), [['boss-hud:update', { player, current: 0 }], fade],
+      '243/930008 t5358, 231/911282 t11388: the refresh starts on the kill-message tick (+0) and the re-opens stop');
     assert.equal(run.stage, 'won');
-    assert.deepEqual(hudEvents(player).at(-1), ['boss-hud:update', { player, current: 0 }], 'zero HP on the kill tick');
     for (let count = 1; count <= 8; count++) {
-      ticks(1);
-      assert.equal(fades().length, 5 + count, '237/1150 ticks 14992–14999: refresh after the kill');
+      assert.deepEqual(hudEventsDuring(player, () => ticks(1)), [fade], '243/930008 t5359–5366: refresh through kill +8');
     }
-    ticks(4);
-    assert.equal(fades().length, 13, 'no more refreshes');
+    assert.deepEqual(hudEventsDuring(player, () => ticks(4)), [], 'no more refreshes or re-opens');
     assert.deepEqual(hides(), [], 'no fade-out by kill +12');
     ticks(1);
     assert.deepEqual(hides(), [
       ['boss-hud:hide', { player, clearContainer: true }],
-    ], '237/1150 ticks 15004 and 15008: fade at +13 and empty the container when the bar clears');
+    ], '243/930008 t5371 and t5375: fade at +13 and empty the container when the bar clears');
   } finally {
     run.end('left');
   }
 });
 
-test('Sol drops the health bar on player death and never opens it after a player leaves', () => {
+test('Sol drops the health bar on player death and the arena exit always empties its container', () => {
+  const reset = (player) => ['boss-hud:reset', { player }];
   const { player, run } = solRun('SolHudDeath');
   try {
     ticks(2);
     assert.equal(hudEvents(player).at(-1)?.[0], 'boss-hud:show', 'the player has a bar to hide');
     Arena.dyingInRun({ player });
     assert.deepEqual(hudEvents(player).at(-1), ['boss-hud:hide', { player, fade: false, afterTicks: 0 }]);
-    run.end('death');
+    ticks(1);
+    assert.equal(hudEvents(player).at(-1)?.[0], 'boss-hud:hide', 'a dying player gets no re-open');
+    assert.deepEqual(hudEventsDuring(player, () => run.end('death')), [reset(player)],
+      '231/911282 t3791 and t7285: the death\'s teleport tick hides hp and runs 2249 on the container');
     ticks(17);
-    assert.equal(hudEvents(player).length, 2, 'clearing the run does not hide the bar a second time');
+    assert.equal(hudEvents(player).filter(([name]) => name === 'boss-hud:hide').length, 1, 'clearing the run does not hide the bar a second time');
   } finally {
     run.end('left');
   }
 
   const early = solRun('SolHudEarlyLeave');
-  early.run.end('teleported');
+  assert.deepEqual(hudEventsDuring(early.player, () => early.run.end('teleported')), [reset(early.player)],
+    'the container is emptied on the way out even with no bar showing');
   ticks(2);
-  assert.deepEqual(hudEvents(early.player), [], 'a delayed show cannot survive the end of the run');
+  assert.deepEqual(hudEvents(early.player), [reset(early.player)], 'a delayed show cannot survive the end of the run');
+
+  const left = solRun('SolHudLeave');
+  assert.deepEqual(hudEventsDuring(left.player, () => left.run.end('left')), [reset(left.player)], '243/930008 t5403: on the confirm tick');
+  assert.deepEqual(hudEventsDuring(left.player, () => ticks(1)), []);
+  assert.deepEqual(hudEventsDuring(left.player, () => ticks(1)), [reset(left.player)], '243/930008 t5405: and again on the teleport tick');
 });
 
 test("Sol's weapon and footwork achievements track attacks and actual run steps", () => {

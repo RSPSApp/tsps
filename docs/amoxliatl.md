@@ -61,7 +61,7 @@ After every 2-4 standard attacks (Wiki) she uses a special: the first at random,
 
 ### The kill
 
-As captured: her death (11532) and the pools going on the killing blow; 2 ticks later (`deathTicks`) "Your Amoxliatl kill count is: N." (varp 4403), "Fight duration: m:ss.cc" (timed from her rising, so the capture's 0:24.00 kill was 40 ticks), and the loot on her middle tile. The HUD fades 4 ticks after that. While the player stays, she rises at (1362, 4510), facing east with animation 11527, 28 ticks after the kill count and 30 ticks after the death animation (R1140, kill-to-rise intervals 7945–7973 and 8058–8086).
+As captured: her death (11532) and the pools going on the killing blow; 2 ticks later (`deathTicks`) "Your Amoxliatl kill count is: N." (varp 4403), "Fight duration: m:ss.cc" (timed from her rising, so the capture's 0:24.00 kill was 40 ticks), and the loot on her middle tile. The HUD fades 4 ticks after that. While the player stays, she rises at (1362, 4510), facing east with animation 11527, 28 ticks after the kill count and 30 ticks after the death animation (Leagues VI R1140, corroboration only: kill-to-rise intervals 7945–7973 and 8058–8086, with her removed on the kill-count tick). The Wiki's infobox gives a respawn of 29 ticks without saying what it counts from; no main-world recording shows a post-quest kill (R1695 has only the quest fight, where she doesn't die), so the recorded 28 stays until one does. [Wiki revision 15401516](https://oldschool.runescape.wiki/w/Special:PermanentLink/15401516)
 
 Loot (NpcDrops, the Wiki's table): two rolls on her table and one frozen tear roll per kill (Wiki), the tears one roll of 10 (2-4 at 6, 5-10 at 3, 10-20 at 1) rather than the three separate rolls the export lists.
 
@@ -103,6 +103,7 @@ grave).
 - How the block shape grows. Growing it through free tiles fits R1140's block counts and distances; R1140 tick 12177's shape is the one that isn't connected, and the tile that would join it is the player's own or off the floor.
 - The capture's Exit prompt opened with the player a few tiles from the blockage; here the player walks up to it first.
 - The multiway indicator comes on with the move in (tick 2), not with the fade back (tick 4).
+- The respawn interval: 28 ticks from the kill count comes from Leagues VI R1140 alone (corroboration only); the Wiki's 29 has no stated starting point. A main-world post-quest kill would settle it.
 
 ## The quest's fight
 

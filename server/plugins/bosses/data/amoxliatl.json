@@ -34,7 +34,7 @@
   },
   "music": 807,
   "spawn": {
-    "about": "Respawn ticks are counted from the kill-count message (R1140).",
+    "about": "Respawn ticks are counted from the kill-count message (R1140, Leagues VI, corroboration only; the Wiki infobox gives 29, counted from an unstated point).",
     "tile": [1362, 4510, 0],
     "direction": "EAST",
     "afterArrivalTicks": 5,

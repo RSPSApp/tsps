@@ -58,3 +58,19 @@ test("a save holding 0 Hitpoints loads with 1, and a fresh account still has 10"
   assert.equal(fresh.getCurrentLevel(Skill.HITPOINTS), 10);
   assert.equal(fresh.getMaxLevel(Skill.HITPOINTS), 10);
 });
+
+test("a drained Prayer of 0 survives a save and login; a fresh account still starts at 1", () => {
+  // rsprox 243/923325 tick 0 (normal world): stat=prayer, level=0, experience=422,562.
+  const drained = player("zeroprayer");
+  const skills = drained.getSkillManager();
+  skills.skills.experience[Skill.PRAYER.getIndex()] = 422562;
+  skills.skills.maxLevel[Skill.PRAYER.getIndex()] = 64;
+  skills.skills.level[Skill.PRAYER.getIndex()] = 0;
+  const after = relog(drained);
+  assert.equal(after.getCurrentLevel(Skill.PRAYER), 0);
+  assert.equal(after.getMaxLevel(Skill.PRAYER), 64);
+
+  const fresh = relog(player("freshprayer"));
+  assert.equal(fresh.getCurrentLevel(Skill.PRAYER), 1);
+  assert.equal(fresh.getCurrentLevel(Skill.COOKING), 1);
+});

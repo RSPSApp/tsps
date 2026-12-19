@@ -415,7 +415,8 @@ export class SkillManager {
             if (skill === Skill.HITPOINTS) {
                 continue;
             }
-            updated = this.applyMinimumSkill(skill, 1) || updated;
+            // Drained Prayer persists too: the same login shows prayer level 0 at 422,562 xp.
+            updated = this.applyMinimumSkill(skill, 1, undefined, skill === Skill.PRAYER ? 0 : 1) || updated;
         }
 
         if (updated && this.player) {

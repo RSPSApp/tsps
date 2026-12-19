@@ -1,8 +1,8 @@
 // Run after `yarn build`: node --test tests/fractured-archive-miniquest.test.cjs
 //
-// The Fractured Archive miniquest (#8061). Wiki: "Players need to complete a full run of the Fractured Archive raid in
-// order to complete the miniquest." Completed is tfa_miniquest (16426) at 8, the cache quest row's endstate, and one
-// more in the quest list's completed miniquests (14162).
+// The Fractured Archive miniquest (#8061): a full run does not complete it by itself. rsprox 241/900111 changes neither
+// tfa_miniquest (16426) nor the completed miniquests (14162) at the completion message, and the account still logs in at
+// 4 afterwards. See docs/fractured-archive.md, "Not done yet".
 // Real: the player, the raid object and its finish(), login and every plugin. No fight is played.
 const assert = require("node:assert/strict");
 const path = require("node:path");
@@ -64,41 +64,18 @@ function finishRaid(players) {
   raid.finish();
 }
 
-test("entering the Archive does not complete the miniquest; finishing the raid does, for everyone in it, once", (t) => {
+test("finishing the raid counts the run but leaves the miniquest at 4, then and at the next login", (t) => {
   const players = [actor(t), actor(t)];
   const counts = players.map((player) => varbit(player, MINIQUESTS_COMPLETED));
   for (const player of players) PM.emitCustomEvent("fractured-archive:miniquest-stage", { player, stage: Entry.STAGE.ENTERED });
-  assert.deepEqual(players.map((player) => varbit(player, MINIQUEST)), [4, 4]);
-  assert.deepEqual(players.map((player) => varbit(player, MINIQUESTS_COMPLETED)), counts);
 
   finishRaid(players);
-  assert.deepEqual(players.map((player) => varbit(player, MINIQUEST)), [8, 8]);
-  assert.deepEqual(players.map((player) => varbit(player, MINIQUESTS_COMPLETED)), counts.map((count) => count + 1));
-
-  // Later runs enter at 4 again and finish again.
-  for (const player of players) PM.emitCustomEvent("fractured-archive:miniquest-stage", { player, stage: Entry.STAGE.ENTERED });
-  finishRaid(players);
-  assert.deepEqual(players.map((player) => varbit(player, MINIQUEST)), [8, 8]);
-  assert.deepEqual(players.map((player) => varbit(player, MINIQUESTS_COMPLETED)), counts.map((count) => count + 1));
-});
-
-test("the completion is saved, and a login shows and counts it", (t) => {
-  const player = actor(t);
-  const count = varbit(player, MINIQUESTS_COMPLETED);
-  finishRaid([player]);
-  const back = actor(t, { save: player });
-  assert.equal(varbit(back, MINIQUEST), 8);
-  assert.equal(varbit(back, MINIQUESTS_COMPLETED), count + 1);
-});
-
-test("a player whose records already have a full run completes it at login; one with only attempts does not", (t) => {
-  for (const [completions, stage] of [[1, 8], [0, 4]]) {
-    const old = actor(t);
-    old.setAttribute(Entry.ATTR.MINIQUEST, Entry.STAGE.ENTERED);
-    old.setAttribute(Records.ATTR, { overall: { attempts: 3, completions, time: {} } });
-    const count = varbit(old, MINIQUESTS_COMPLETED);
-    const back = actor(t, { save: old });
-    assert.equal(varbit(back, MINIQUEST), stage);
-    assert.equal(varbit(back, MINIQUESTS_COMPLETED), count + (stage === 8 ? 1 : 0));
+  for (const [index, player] of players.entries()) {
+    assert.equal(player.getAttribute(Records.ATTR).overall.completions, 1);
+    const back = actor(t, { save: player });
+    for (const seen of [player, back]) {
+      assert.equal(varbit(seen, MINIQUEST), 4);
+      assert.equal(varbit(seen, MINIQUESTS_COMPLETED), counts[index]);
+    }
   }
 });

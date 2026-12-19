@@ -70,6 +70,8 @@ function furnitureFacing(furniture, roomRotation) {
 }
 
 class PlayerHouseInstance extends PrivateArea {
+  /** Construction's code, whichever plugin opened it (a house tab, a portal); Group Ironman's unsafe areas match it. */
+  pluginName = "Construction";
   owner = null;
   buildingMode = false;
   /** Lit chapel lamps: furniture to the cycle it goes out at (Infinity for torches and candlesticks). */

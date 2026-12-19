@@ -121,6 +121,7 @@ function pick(who, shown, option) {
 }
 
 const otto = { getLocation: () => ({}) };
+const INTRO_OPENING = "Good day! You seem a hearty warrior. Maybe even some barbarian blood in that body of yours?";
 const NOTES = "Do you have anything for me?";
 const SPIRITS = "Could you tell me more of these spirits you continually refer to?";
 
@@ -130,6 +131,8 @@ function talk(who) {
   for (const handler of hooks.before) handler(event);
   assert.equal(event.handled, true);
   const greeting = read(who);
+  // A new player hears the first-time introduction; "You think so?" leads to the topics.
+  if (greeting.said[0] === INTRO_OPENING) return pick(who, greeting, T.INTRO.youThinkSo);
   assert.deepEqual(greeting.said, ["Good day to you, hearty warrior! May the spirits guide you."]);
   return greeting;
 }
@@ -290,6 +293,47 @@ test("brut_miniquest counts every section told to Otto, the Farming two included
   farmingFirst.setAttribute("farming:state", { barbarian: { planting: 1, smashing: 0, autoSmash: false } });
   api.emitCustomEvent("barbarian-training:farming-stage", { player: farmingFirst });
   assert.equal(farmingFirst.sent.varbits.get(T.MINIQUEST_VARBIT), 1, "begun with Farming: 1");
+});
+
+// Normal-world rsprox 243/920851 tick 215 (and 242/920531): brut_miniquest 0 to 1 as Otto's
+// first-time "These secrets must, however, wait until you have mastered the basics." opens.
+test("Otto's first-time introduction sets brut_miniquest to 1, and it stays 1 with no section begun", () => {
+  const who = player();
+  const miniquest = () => who.sent.varbits.get(T.MINIQUEST_VARBIT) ?? 0;
+  const definition = core.NpcDefinition.forId(core.NpcIdentifiers.OTTO_GODBLESSED);
+  const event = () => ({ player: who, npc: otto, npcId: core.NpcIdentifiers.OTTO_GODBLESSED, definition, clickType: 1, handled: false });
+  const open = () => { const e = event(); for (const handler of hooks.before) handler(e); return read(who); };
+
+  let shown = open();
+  assert.deepEqual(shown.said, [INTRO_OPENING]);
+  assert.deepEqual(shown.options, [T.INTRO.youThinkSo, T.INTRO.whoAreYou, T.INTRO.notRelated, T.INTRO.tooBusy]);
+  shown = pick(who, shown, T.INTRO.tooBusy);
+  assert.deepEqual(shown.said, [T.INTRO.tooBusy, "Well then, we will talk when you learn to be less impetuous."]);
+  assert.equal(miniquest(), 0, "turned away: still 0");
+  shown = pick(who, open(), T.INTRO.notRelated);
+  assert.deepEqual(shown.said, [T.INTRO.notRelated, "Your scepticism will be your loss."]);
+  assert.equal(miniquest(), 0, "sceptical: still 0");
+
+  shown = open();
+  shown = pick(who, shown, T.INTRO.whoAreYou);
+  assert.deepEqual(shown.options, [T.INTRO.youThinkSo]);
+  // Closed before the last line: not yet.
+  who.chain = null;
+  shown.menu.execute(1);
+  const chain = who.chain;
+  who.chain = null;
+  assert.ok(chain, "the introduction started");
+  assert.equal(miniquest(), 0, "left before \"These secrets must...\": still 0");
+
+  shown = pick(who, open(), T.INTRO.youThinkSo);
+  assert.equal(shown.said.at(-1), "These secrets must, however, wait until you have mastered the basics.");
+  assert.equal(miniquest(), 1, "set as the line opens");
+  assert.deepEqual(shown.options, [T.TOPIC.harpoon, T.TOPIC.firemaking, T.TOPIC.rod, T.TOPIC.farming, T.TOPIC.leave]);
+  pick(who, shown, T.TOPIC.leave);
+
+  T.loggedIn({ player: who });
+  assert.equal(miniquest(), 1, "no section begun: 1 at login");
+  assert.deepEqual(talk(who).said, ["Good day to you, hearty warrior! May the spirits guide you."], "the introduction only once");
 });
 
 test("a full inventory leaves the rod under the bed", () => {

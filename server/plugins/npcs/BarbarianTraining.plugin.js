@@ -4,6 +4,10 @@
  * Barbarian Training's firemaking, fishing, Herblore and spear/hasta smithing sections (Wiki:
  * Barbarian Training).
  *
+ * A new player first hears Otto's first-time introduction (the transcript's "Starting off -
+ * Talking to Otto for the first time"); after it, or once any section has begun, his ordinary
+ * greeting and topics follow.
+ *
  * Otto Godblessed teaches rod fishing first: the rod is under his bed, and a leaping fish caught
  * with it completes the section once Otto hears of it. Herblore comes after rod fishing. Otto
  * asks for an attack mix (an attack potion(2) with roe), and handing it over completes the
@@ -44,7 +48,9 @@ const STATE_ATTRIBUTE = "barbarian-training";
  */
 const VARBITS = { harpoon: 3757, fishingRod: 3758, firemaking: 3759, herblore: 3761, spear: 3762, hasta: 3763, pyreShips: 3764 };
 /**
- * brut_miniquest (9613): 0 untouched, 1 once training has begun, then one more for each section
+ * brut_miniquest (9613): 0 untouched, 1 once Otto's first introduction has reached "These secrets
+ * must, however, wait until you have mastered the basics." (normal-world rsprox 243/920851 tick 215,
+ * 242/920531: set as that line opens) or a section has begun, then one more for each section
  * told to Otto, the two Farming sections included (brut_farming_planting 9609 and
  * brut_farming_smashing 9610, kept by skills/farming in its "farming:state" barbarian record).
  * Normal-world rsprox 243/923998 (world 532): +1 on the tick of every section's 2 to 3 (harpoon:
@@ -66,6 +72,7 @@ const MIN_SMITHING_LEVEL = 5;
 const OTTO = "Otto Godblessed";
 const BED = "Barbarian bed";
 const TRANSCRIPT = {
+  intro: "starting-off-talking-to-otto-for-the-first-time",
   first: "starting-off-after-speaking-to-him-once",
   again: "starting-off-after-speaking-to-him-once-talking-to-otto-again-without-doing-as-he-asks",
   fishing: "fishing",
@@ -110,6 +117,13 @@ const SMITHING_FINAL_REPLY = {
   },
 };
 const GREETING = "Good day to you, hearty warrior! May the spirits guide you.";
+/** The first-time conversation's menu (Wiki transcript). */
+const INTRO = {
+  youThinkSo: "You think so?",
+  whoAreYou: "Who are you and why do you live all the way out here?",
+  notRelated: "I really don't think I'm related to any barbarian.",
+  tooBusy: "Sorry, I'm too busy to talk about genealogy today.",
+};
 const MORE = "I seek more knowledge.";
 const NO_MORE = "I have no more questions at this time.";
 /** rsprox recording 1533, after "I have no more questions at this time.". */
@@ -135,6 +149,7 @@ function state(player) {
   current.pyreShips = stage(current.pyreShips);
   current.spear = stage(current.spear);
   current.hasta = stage(current.hasta);
+  current.introduced = current.introduced === true;
   if (saved !== current) player.setAttribute(STATE_ATTRIBUTE, current);
   return current;
 }
@@ -148,7 +163,7 @@ function miniquestStage(player) {
   const current = state(player);
   const farming = player.getAttribute(FARMING_ATTRIBUTE)?.barbarian;
   const stages = [...Object.keys(VARBITS).map((section) => current[section]), stage(farming?.planting), stage(farming?.smashing)];
-  if (!stages.some((value) => value >= TASKED)) return 0;
+  if (!current.introduced && !stages.some((value) => value >= TASKED)) return 0;
   return 1 + stages.filter((value) => value === TOLD).length;
 }
 
@@ -635,6 +650,52 @@ function opening(player, talk) {
   ask(player, options);
 }
 
+/** The first-time conversation's option `text`: its spoken lines up to its own menu (jumps skipped). */
+function introLines(player, talk, text) {
+  let found = null;
+  api.emitCustomEvent("npc-dialogue:start", { player, npc: talk.npc, npcId: talk.npcId, variant: TRANSCRIPT.intro, exact: true,
+    handled: false, select: (steps) => { found = steps; return []; } });
+  const option = findOption(found ?? [], text);
+  const lines = [];
+  for (const step of option?.steps ?? []) {
+    if (step?.type === "choice") break;
+    if (typeof step?.player === "string") lines.push({ player: step.player });
+    else if (step?.type === "line" && typeof step.text === "string") lines.push({ npc: step.text });
+  }
+  return { found, lines };
+}
+
+/** "You think so?": Otto's introduction, then his topics. brut_miniquest becomes 1 as its last line opens. */
+function introYouThinkSo(player, talk) {
+  const { lines } = introLines(player, talk, INTRO.youThinkSo);
+  if (!near(player, talk.npc) || lines.length < 2) { player.getPacketSender().sendInterfaceRemoval(); return; }
+  play(player, talk.npcId, lines.slice(0, -1), () => {
+    if (!near(player, talk.npc)) { player.getPacketSender().sendInterfaceRemoval(); return; }
+    state(player).introduced = true;
+    sendMiniquest(player);
+    play(player, talk.npcId, lines.slice(-1), () => menu(player, talk));
+  });
+}
+
+/** Wiki transcript "Starting off - Talking to Otto for the first time", until brut_miniquest is set. */
+function introduction(player, talk) {
+  const { found } = introLines(player, talk, INTRO.youThinkSo);
+  const opening = found?.find((step) => step?.type === "line" && typeof step.text === "string");
+  if (!opening) return false;
+  const spoken = (text, next = null) => () => {
+    const { lines } = introLines(player, talk, text);
+    if (!near(player, talk.npc) || !lines.length) { player.getPacketSender().sendInterfaceRemoval(); return; }
+    play(player, talk.npcId, lines, next);
+  };
+  play(player, talk.npcId, [{ npc: opening.text }], () => ask(player, [
+    [INTRO.youThinkSo, () => introYouThinkSo(player, talk)],
+    [INTRO.whoAreYou, spoken(INTRO.whoAreYou, () => ask(player, [[INTRO.youThinkSo, () => introYouThinkSo(player, talk)]]))],
+    [INTRO.notRelated, spoken(INTRO.notRelated)],
+    [INTRO.tooBusy, spoken(INTRO.tooBusy)],
+  ]));
+  return true;
+}
+
 function talkToOtto(event) {
   if (event.handled) return;
   const definition = event.definition ?? event.npc?.getCurrentDefinition?.(event.player);
@@ -642,6 +703,8 @@ function talkToOtto(event) {
   event.handled = true;
   const { player } = event;
   const talk = { event, npc: event.npc, npcId: event.npcId ?? definition.getId?.() ?? core.NpcIdentifiers.OTTO_GODBLESSED };
+  // A carried hasta keeps the top menu's hastae service (rsprox 1529) rather than the introduction.
+  if (miniquestStage(player) === 0 && !hastae.offered(player).length && introduction(player, talk)) return;
   play(player, talk.npcId, [{ npc: GREETING }], () => opening(player, talk));
 }
 
@@ -744,5 +807,5 @@ module.exports = {
   dependsOn: ["NpcDialogues", "Farming", "TreasureTrails"],
   register: attach,
   _test: { hastae: () => hastae, STATE_ATTRIBUTE, VARBITS, TOPIC, TASKED, DONE, TOLD, LEARNED, ROD_TAKEN, ROD_NO_SPACE, state, topics, topicLines, answerUnlock, answerBarehand, talkToOtto,
-    searchBed, caughtFish, madePotion, setStage, builtPyre, stockVisible, ALCHEMY_SHOP, MINIQUEST_VARBIT, loggedIn },
+    searchBed, caughtFish, madePotion, setStage, builtPyre, stockVisible, ALCHEMY_SHOP, MINIQUEST_VARBIT, loggedIn, INTRO },
 };

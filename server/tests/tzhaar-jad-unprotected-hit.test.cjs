@@ -36,6 +36,9 @@ function fires(attacker, target, h, during = () => {}) {
   assert.equal(emitted.length, 0, "nothing on the hit's own tick");
   cycle += 1;
   register.tick(target);
+  assert.equal(emitted.length, 0, "nothing on the tick after the hitsplat");
+  cycle += 1;
+  register.tick(target);
   register.tick(target);
   return emitted.filter(([name]) => name === "fight-caves:jad-hit-unprotected").length;
 }

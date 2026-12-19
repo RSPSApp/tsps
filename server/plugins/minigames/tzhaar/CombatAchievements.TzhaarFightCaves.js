@@ -51,7 +51,7 @@ function dealt({ player, hit }) {
   if (run && typeName(hit) !== "MELEE") run.nonMelee = true;
 }
 
-/** Players hit by Jad with no protection against that hit, and the cycle it landed on: counted once that tick is over and they still live. */
+/** Players hit by Jad with no protection against that hit, and the cycle it landed on: counted once two ticks have passed and they still live. */
 const unprotected = new WeakMap();
 
 /**
@@ -68,10 +68,10 @@ function unprotectedHit(attacker, target, hit) {
   unprotected.set(target, tick());
 }
 
-/** The hit's tick is over: every other hit that tick has landed, so a player still alive survived it. */
+/** Two ticks after the hitsplat (as live): a player still alive survived it. */
 function settleUnprotected(player) {
   const landed = unprotected.get(player);
-  if (landed === undefined || tick() <= landed) return;
+  if (landed === undefined || tick() <= landed + 1) return;
   unprotected.delete(player);
   if (player.getHitpoints() > 0) api.emitCustomEvent("fight-caves:jad-hit-unprotected", { player });
 }

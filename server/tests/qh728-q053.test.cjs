@@ -272,6 +272,7 @@ function setup() {
     otherPlayer,
     groundItems, xp, variant, condition, line, choice, action, object, onObject, onNpc, useItems,
     playNote,
+    emit: (name, event) => api.emitCustomEvent(name, event),
     drink: (itemId) => itemActions.get('Shrink-me-quick').Drink({ player, itemId }),
     setLocation(x, y, z = 0) { location = new core.Location(x, y, z); },
     getLocation: () => location,
@@ -774,6 +775,63 @@ test('the cache map pendant multiloc is answered by its shown child and no dupli
   assert.equal(h.quest.getStage(h.player), 6);
   definition = core.ObjectDefinition.forPlayer(pendant.getId(), cachePlayer);
   assert.equal(definition.id, PENDANT_ROCK_OBJECT_ID, 'after the hand-in the map copy stays a rock');
+});
+
+// Wiki (Miazrqa's pendant, destroy text): "You will need to try and find another pendant in the mouse hole if you
+// destroy this." The cache gives the pendant iop5=Destroy, so it never lands on the floor.
+test('Grim Tales: a pendant destroyed at stage 5 shows at the mouse-hole spot again and can be taken again', async () => {
+  const path = require('node:path');
+  const { CachePipeline } = require('../dist/game/cache/CachePipeline');
+  const { RegionManager } = require('../dist/game/collision/RegionManager');
+  const { MapObjects } = require('../dist/game/entity/impl/object/MapObjects');
+  await CachePipeline.initialize(path.resolve(__dirname, '..'));
+  RegionManager.init();
+  RegionManager.loadMapFiles(PENDANT_TILE.x, PENDANT_TILE.y, false);
+  const h = setup();
+  h.login();
+  h.quest.setStage(h.player, 4);
+  const pendant = MapObjects.get(PENDANT_MULTI_OBJECT_ID, new core.Location(PENDANT_TILE.x, PENDANT_TILE.y, PENDANT_TILE.z), null);
+  const cachePlayer = { getPacketSender: () => ({
+    getVarbit: id => h.varbits.get(id) ?? 0,
+    getVarp: id => h.configs.get(id) ?? 0,
+  }) };
+  const shown = () => core.ObjectDefinition.forPlayer(pendant.getId(), cachePlayer);
+  h.setLocation(PENDANT_TILE.x, PENDANT_TILE.y - 1, PENDANT_TILE.z);
+  h.object(pendant.getId(), { definition: shown(), location: pendant.getLocation() });
+  assert.equal(h.quest.getStage(h.player), 5);
+  assert.equal(shown().id, PENDANT_ROCK_OBJECT_ID);
+
+  // Destroy it (DestroyItem.plugin.js deletes it, then emits destroy-item:destroyed).
+  h.itemAmounts.set(I.MIAZRQAS_PENDANT, 0);
+  h.emit('destroy-item:destroyed', { player: h.player, itemId: I.MIAZRQAS_PENDANT, amount: 1 });
+  assert.equal(h.varbits.get(3721), 0, 'grim_have_pendant clears as soon as the pendant is destroyed');
+  assert.equal(shown().id, O.PENDANT, 'the mouse-hole spot shows the pendant again');
+
+  const event = h.object(pendant.getId(), { definition: shown(), location: pendant.getLocation() });
+  assert.equal(event.handled, true);
+  assert.equal(h.itemAmounts.get(I.MIAZRQAS_PENDANT), 1, 'the pendant is taken again');
+  assert.equal(h.quest.getStage(h.player), 5);
+  assert.equal(h.varbits.get(3721), 1);
+  assert.equal(shown().id, PENDANT_ROCK_OBJECT_ID);
+
+  // Still holding it, a second take gives nothing more.
+  h.varbits.set(3721, 0);
+  h.object(pendant.getId(), { definition: shown(), location: pendant.getLocation() });
+  assert.equal(h.itemAmounts.get(I.MIAZRQAS_PENDANT), 1, 'no second pendant while one is held');
+});
+
+test('Grim Tales: a banked pendant keeps the spot a rock and is not taken twice', () => {
+  const h = setup();
+  h.quest.setStage(h.player, 4);
+  h.setLocation(PENDANT_TILE.x, PENDANT_TILE.y - 1, PENDANT_TILE.z);
+  h.object(O.PENDANT, { location: PENDANT_TILE });
+  assert.equal(h.itemAmounts.get(I.MIAZRQAS_PENDANT), 1);
+  h.itemAmounts.set(I.MIAZRQAS_PENDANT, 0);
+  h.player.getBanks = () => [{ getAmount: (id) => (id === I.MIAZRQAS_PENDANT ? 1 : 0) }];
+  h.login();
+  assert.equal(h.varbits.get(3721), 1, 'a banked pendant still counts as found');
+  h.object(O.PENDANT, { location: PENDANT_TILE });
+  assert.equal(h.itemAmounts.get(I.MIAZRQAS_PENDANT), 0, 'no duplicate pendant while one is banked');
 });
 
 // Normal-world login snapshots of finished accounts send grim_have_pendant (3721) = 1 with grim_quest = 60:

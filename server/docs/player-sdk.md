@@ -219,7 +219,8 @@ The clicks cover most skills; a bot still lacks what a player learns from the ma
 TSPS's own definitions (static) or the packets the client is sent:
 
 1. **Done:** `sdk.read.skillMethods({ skill, level })`, every method of all 24 skills from the skill plugins' own tables
-   (SkillMethods.PlayerSdk.js); `npcClusters("options", ["bank"])` finds NPCs by what they offer; `sdk.queries.unmetRequirements`
+   (SkillMethods.PlayerSdk.js; Prayer lists burying, the Chaos altar's offerings as `kind: "offer"` rows from `bone-altars.json`,
+   and the Ectofuntus chain: grinding bonemeal at the loader, filling slime at the pool, worship); `npcClusters("options", ["bank"])` finds NPCs by what they offer; `sdk.queries.unmetRequirements`
    checks skills, items, quests and varbits as `planTravel` checks a transport.
 2. **Teleports in `planTravel`: spells and home teleports done.** `planTravel(..., { teleports: true })` and `walkTo(..., { teleports:
    true })` start a route with a spell or home teleport the player can cast (runes, levels, spellbook, Wilderness level), imported from
@@ -477,6 +478,7 @@ The PvP bots are a bot script, `pvp_fighter`
 | `hotspot` | `any`, `roaming` or a hotspot id | where it looks for fights |
 | `until` | `forever`, `fight over` | `fight over` ends once the fight does (the overlay) |
 | `fightsPerHour` | empty or a number | how often it starts a fight; empty for its hotspot's |
+| `retreatChance` | empty or 0–100 | chance (percent) it tries to teleport when it retreats out of food; empty for the world's `Bots:retreatTeleportChance` (25), which the host hands the script and keeps current when the setting changes |
 
 `any` keeps what the bot was given when it spawned, or draws one.
 

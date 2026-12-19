@@ -5,6 +5,7 @@
 module.exports = function registerRecipeForDisasterQuest(api) {
   const { CombatType, ItemIdentifiers, NpcIdentifiers, ObjectIdentifiers, Skill } = api.core;
   const { registerQuest, QUEST_POINTS_ATTRIBUTE, refreshQuestList, loadTranscripts, questStartMessage } = require("../QuestRuntime");
+  const CameraShake = require("../../interface/CameraShake.plugin");
 
   const PAGE = "Recipe for Disaster/Another Cook's Quest";
   const QUEST = "recipe_for_disaster";
@@ -1710,7 +1711,7 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   function boatShot(player) {
     const sender = player.getPacketSender();
     PirateBoat.camera(player, [1886, 4821, 900], [1886, 4827, 100], { rate: 232, rate2: 232 });
-    sender.sendCameraShake(1, 0, 5, 5);
+    CameraShake.send(sender, "atmospheric", 1, 0, 5, 5);
     PirateBoat.fade(player, false);
     sender.sendJingle(PIRATE_BOAT_JINGLE);
   }
@@ -1731,7 +1732,7 @@ module.exports = function registerRecipeForDisasterQuest(api) {
       });
       at(6, () => pirateChat(player, "player", "Ok, see you soon Murphy!", 588));
       at(9, () => pirateChat(player, "murphy", "Good luck, I'll weigh anchor. Climb up the chain to get<br>aboard.", 589));
-      at(12, () => { PirateBoat.face(player, [1887, 4828]); player.getPacketSender().sendCameraShake(1, 0, 5, 5); });
+      at(12, () => { PirateBoat.face(player, [1887, 4828]); CameraShake.send(player.getPacketSender(), "atmospheric", 1, 0, 5, 5); });
       at(14, () => { closePirateChat(player); PirateBoat.fade(player, true); });
       at(15, () => {
         // The dive: a slide off the deck north-west (exactmove 28-50 cycles, facing north) with the bomb-dive.

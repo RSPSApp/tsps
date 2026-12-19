@@ -50,8 +50,15 @@ class ActorBlock {
      * (an empty list clears the type's), name and combat level; null fields keep the type's, and
      * all four null resets it.
      */
-    class TypeCustomisation(val models: List<Int>?, val recolours: List<Pair<Int, Int>>?, val name: String?, val combatLevel: Int?) {
-        val isReset get() = models == null && recolours == null && name == null && combatLevel == null
+    class TypeCustomisation(
+        val models: List<Int>?,
+        val recolours: List<Pair<Int, Int>>?,
+        val name: String?,
+        val combatLevel: Int?,
+        /** Flag 0x10: the NPC shows no options at all (live's enabled ops 0), as Yama's fire surges. */
+        val noOps: Boolean = false,
+    ) {
+        val isReset get() = models == null && recolours == null && name == null && combatLevel == null && !noOps
     }
 }
 
@@ -112,6 +119,7 @@ object ActorBlocks {
     private const val TYPE_RECOLOURS = 0x2
     private const val TYPE_NAME = 0x4
     private const val TYPE_COMBAT_LEVEL = 0x8
+    private const val TYPE_NO_OPS = 0x10
 
     private const val HEADBAR_REMOVE = 32767
     private const val NO_ENTITY = 0xFFFFFF
@@ -201,7 +209,7 @@ object ActorBlocks {
         val recolours = if (flags and TYPE_RECOLOURS != 0) List(reader.u8()) { reader.u16() to reader.u16() } else null
         val name = if (flags and TYPE_NAME != 0) reader.string() else null
         val combatLevel = if (flags and TYPE_COMBAT_LEVEL != 0) reader.u16() else null
-        return ActorBlock.TypeCustomisation(models, recolours, name, combatLevel)
+        return ActorBlock.TypeCustomisation(models, recolours, name, combatLevel, flags and TYPE_NO_OPS != 0)
     }
 
     private fun hits(reader: BlockReader, block: ActorBlock, npc: Boolean) {

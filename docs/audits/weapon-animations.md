@@ -192,7 +192,7 @@ magic shortbow `1074`, Osmumten's fang `11222`, rosewood blowpipe `13145`, rune 
 | Dorgeshuun crossbow - Snipe | uses the normal crossbow fire; no separate sequence exists. |
 | Dragon crossbow - Annihilate | uses the normal crossbow fire; no separate sequence exists. |
 | Rune claws - Impale | uses the normal claws attack; no separate sequence exists. |
-| Purging staff - Scatter Ashes | uses the normal staff attack; the plugin has a TODO. |
+| Purging staff - Scatter Ashes | a demonbane spell cast: `8977 HUMAN_SPELLCAST_DEMONBANE` with the chosen spell's cast graphic (1865/1867/1869) and impact (1866/1868/1870); a killing hit adds `2812 vfx_ignite_staff_01_2x2` on the demon, no separate special sequence. |
 | Dual macuahuitl | normal attack plus `11054` spotanim; no player special sequence. |
 | Vesta's longsword - Feint | `412 HUMAN_STAFF_SPIKE` (the normal lunge); the cache has no Feint sequence. |
 | Dragon harpoon / dragon pickaxe | already per-variant (7393/7394/8333/11823/11824 and 7138/334/8330/3410/7267/8329/11821/11822). |

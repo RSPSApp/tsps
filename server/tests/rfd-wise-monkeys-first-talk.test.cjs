@@ -538,6 +538,13 @@ test('Awowogei accepts the zoo monkey for MM1 despite the completed RFD introduc
     p.items.set(core.ItemIdentifiers.MONKEY, 1);
     talkToAwowogei(h, p);
     assert.deepEqual(h.transcripts.at(-1), ['Monkey Madness I', 'chapter-3-bringing-awowogei-a-monkey']);
+    // MM1 hands the monkey over on the player's "Yes, I have." line (#8188), not when the talk opens.
+    assert.equal(p.getAttribute('quest.monkey_madness_i.monkey-delivered'), undefined);
+    assert.equal(p.items.get(core.ItemIdentifiers.MONKEY), 1);
+    // The hand-over runs when the player continues past that line (event.after).
+    const line = { player: p, npcId: core.NpcIdentifiers.AWOWOGEI_3, text: 'Yes, I have.' };
+    custom(h, 'npc-dialogue:line').forEach(handler => handler(line));
+    line.after?.();
     assert.equal(p.getAttribute('quest.monkey_madness_i.monkey-delivered'), true);
     assert.equal(p.items.get(core.ItemIdentifiers.MONKEY), 0);
   } finally { h.restoreTranscripts(); }

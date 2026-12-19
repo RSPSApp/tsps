@@ -971,7 +971,7 @@ export class WidgetManager {
 
     /** Update canvas dimensions used for root widget sizing. */
     resize(width: number, height: number): void {
-        // Portrait Mode plugin: an upright phone rearranges the mobile gameframe (601).
+        // Portrait Mode: an upright phone rearranges the mobile gameframe (601).
         const mobile = this.rootInterface === 601;
         const portrait = mobile && isPortraitModeEnabled();
         setWidgetLayoutAdjuster(mobile ? this.adjustMobileHud : null);

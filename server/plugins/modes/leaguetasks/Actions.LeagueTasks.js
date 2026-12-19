@@ -256,9 +256,11 @@ function inArea(player, type, task, location) {
   if (task.trigger.area === undefined && task.trigger.place === undefined) return true;
   const at = location ?? player.getLocation?.();
   if (!at) return false;
-  if (task.trigger.place !== undefined && !Common.inPlace(task.trigger.place, at.getX(), at.getY())) return false;
+  // A private fight's instance tile counts as the map tile it copies.
+  const tile = Common.sourceTile(player, at.getX(), at.getY(), at.getZ?.() ?? 0);
+  if (task.trigger.place !== undefined && !Common.inPlace(task.trigger.place, tile.x, tile.y)) return false;
   if (task.trigger.area === undefined) return true;
-  const query = { x: at.getX(), y: at.getY(), league: type, area: null };
+  const query = { x: tile.x, y: tile.y, league: type, area: null };
   Common.api.emitCustomEvent("league:area-at", query);
   return query.area === task.trigger.area;
 }

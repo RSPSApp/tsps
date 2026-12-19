@@ -292,8 +292,9 @@
     },
     "21": {
       "key": "varlamore",
-      "_comment": "Varlamore (Civitas illa Fortis, the Fortis Colosseum, the Hunter Guild, Sunset Coast, Aldarin, the Locus Oasis, Cam Torum, Tal Teklan, Ralos' Rise, Auburnvale, Darkfrost, the Moons of Peril); the Stranglewood on a Raging Echoes world.",
-      "rects": [[17, 44, 29, 52], [21, 151, 22, 152]]
+      "_comment": "Varlamore (Civitas illa Fortis, the Fortis Colosseum, the Hunter Guild, Sunset Coast, Aldarin, the Locus Oasis, Cam Torum, Tal Teklan, Ralos' Rise, Auburnvale, Darkfrost, the Moons of Peril); the Stranglewood on a Raging Echoes world. Map square 21,70 (5446) is Amoxliatl's chamber beneath the Ruins of Tapoyauik, which her private instance copies (bosses/data/amoxliatl.json); the Wiki's Varlamore area lists Amoxliatl and the Ruins of Tapoyauik (Raging_Echoes_League/Areas/Varlamore).",
+      "rects": [[17, 44, 29, 52], [21, 151, 22, 152]],
+      "squares": [[21, 70]]
     }
   }
 }

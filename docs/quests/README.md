@@ -5,7 +5,7 @@ Every quest the server registers, with the latest result recorded in its page he
 test a quest is in [server/docs/agents/quest-testing.md](https://github.com/RSPSApp/tsps/blob/main/server/docs/agents/quest-testing.md);
 how to record the result is in [_template/README.md](_template/README.md).
 
-202 quests · ✅ passed: 25 · ⚠️ passed with issues: 31 · 🔄 in progress: 16 · ❌ failed: 0 · 🔁 needs recheck: 76 · untested: 54
+202 quests · ✅ passed: 24 · ⚠️ passed with issues: 31 · 🔄 in progress: 16 · ❌ failed: 0 · 🔁 needs recheck: 77 · untested: 54
 
 "Needs recheck" means the quest's plugin has changed since the commit its result was proven on.
 
@@ -34,7 +34,7 @@ how to record the result is in [_template/README.md](_template/README.md).
 | [Children of the Sun](children-of-the-sun/README.md) | 🔁 needs recheck | 2026-12-09 | agent | claude-opus-5-5 | 3 |
 | [Client of Kourend](client-of-kourend/README.md) | ✅ passed | 2026-10-23 | agent |  | 1 |
 | [Clock Tower](clock-tower/README.md) | ✅ passed | 2026-12-09 | agent | claude-opus-5-5 | 1 |
-| [Cold War](cold-war/README.md) | ✅ passed | 2026-12-18 | agent | claude-opus-5-5 | 1 |
+| [Cold War](cold-war/README.md) | 🔁 needs recheck | 2026-12-18 | agent | claude-opus-5-5 | 1 |
 | [Contact!](contact/README.md) | 🔁 needs recheck | 2026-12-09 | agent | claude-opus-5-5 |  |
 | [Cook's Assistant](cooks-assistant/README.md) | ✅ passed | 2026-12-09 | agent | claude-opus-5-5 | 3 |
 | [Crab Quest](crab-quest/README.md) | ⚠️ passed with issues | 2026-11-09 | agent | claude-opus-5-5 | 2 |

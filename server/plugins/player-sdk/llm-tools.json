@@ -466,7 +466,7 @@
   },
   "queries_canPray": {
     "signature": "sdk.queries.canPray(handle, prayerId)",
-    "description": "Whether the player could switch a prayer (by id) on now: it has Prayer points, the level, and whatever else the prayer asks (a quest, an unlock, the world's rules).",
+    "description": "Whether the player could switch a prayer (by id) on now: it has Prayer points, the Prayer and Defence levels, and the unlock its slot needs as the prayer book shows it (the Knight Waves, a prayer scroll).",
     "section": "queries"
   },
   "queries_canReachEntity": {
@@ -1366,7 +1366,7 @@
   },
   "read_skillMethods": {
     "signature": "sdk.read.skillMethods(query = {})",
-    "description": "The skill catalogue: every way to train a skill TSPS's skill content defines (trees, rocks, fish, logs, food, bars and anvil products, herbs and potions, bones, pickpockets, Agility courses), with level, XP, tools, inputs, outputs and what to click (SkillMethods.PlayerSdk.js). `{ skill, level }` keeps one skill and what that level allows.",
+    "description": "The skill catalogue: every way to train a skill TSPS's skill content defines (trees, rocks, fish, logs, food, bars and anvil products, herbs and potions, bones buried, offered on an altar or worshipped at the Ectofuntus, pickpockets, Agility courses), with level, XP, tools, inputs, outputs and what to click (SkillMethods.PlayerSdk.js). `{ skill, level }` keeps one skill and what that level allows.",
     "section": "read"
   },
   "read_slayerTaskMonsters": {

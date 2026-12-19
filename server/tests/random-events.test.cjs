@@ -2797,6 +2797,33 @@ test('Maze chest at 1% potential waits for its box before the timeout', t => {
   assert.equal(p.rewards.length, 1, 'only the chest item, no shrine reward');
 });
 
+// At 0% a held box keeps the session open, but a re-closed chest gives nothing more and the
+// player still goes home once the box closes.
+test('Maze chest at 0% potential gives nothing again and the player goes home', t => {
+  const h = harness(t), p = audited(h), npc = h.spawn(p, 19);
+  const session = enterMaze(h, p, npc);
+  const tick = (n = 1) => { for (let i = 0; i < n; i++) { h.advance(600); h.emit('PlayerProcess', { player: p }); } };
+  p.dialogue = null;
+  session.data.startedAt -= 5 * 99;
+  tick();
+  const open = () => h.hooks['object:Chest'].Open({ player: p, handled: false,
+    object: { getId: () => 14986, getType: () => 10, getFace: () => 0, getPrivateArea: () => null,
+      getLocation: () => new Location(2890, 4599, 0) } });
+  open();
+  assert.equal(p.rewards.length, 1);
+  tick(101);
+  assert.equal(session.data.chests.size, 0, 'the chest re-closed');
+  assert.ok(p.dialogue, 'the box is still held');
+  open();
+  assert.equal(p.rewards.length, 1, 'no second item at 0%');
+  assert.equal(session.data.chestCost, 1);
+  tick(3);
+  assert.equal(session.data.potential, 0, 'never below 0');
+  p.dialogue = null;
+  tick();
+  assert.equal(Teleports.sessionOf(p), undefined, 'sent home once the box closes');
+});
+
 test('Maze gates put the player through, and 14981 refuses from the junction side', t => {
   const h = harness(t), p = audited(h), npc = h.spawn(p, 19);
   enterMaze(h, p, npc);

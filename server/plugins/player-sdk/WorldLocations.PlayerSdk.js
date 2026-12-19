@@ -128,9 +128,10 @@ function within(sites, query) {
  * the object's name or a RegExp; `near` ({ x, y, z? }) with `radius` narrows and sorts nearest first; `limit` (default 50).
  */
 // Locs the game refuses until a quest is done, as TSPS gates them: quests/DoricsQuest.Quest.js answers Doric's anvil (2031) and whetstone
-// (10641) with his chat until Doric's Quest is complete. A site of one of these ids carries `quests`; tests/player-sdk-object-sites.test.cjs
-// keeps the table in step with the quest plugin.
-const LOC_QUESTS = Object.freeze({ 2031: ["Doric's Quest"], 10641: ["Doric's Quest"] });
+// (10641) with his chat until Doric's Quest is complete; skills/cooking/Cookers.Cooking.js refuses the Lumbridge Castle cooking range
+// (ObjectIdentifiers.COOKING_RANGE, 114) until Cook's Assistant is ("You need to complete Cook's Assistant to use this range."). A site of
+// one of these ids carries `quests`; tests/player-sdk-object-sites.test.cjs keeps the table in step with those plugins.
+const LOC_QUESTS = Object.freeze({ 114: ["Cook's Assistant"], 2031: ["Doric's Quest"], 10641: ["Doric's Quest"] });
 
 // A loc a player uses an item on but has no option to click (the Cauldron of Thunder: Druidic Ritual's meats are used on it) is not
 // in the clickable index, which keeps placements only for locs with an option. The build records the names and ids of optionless

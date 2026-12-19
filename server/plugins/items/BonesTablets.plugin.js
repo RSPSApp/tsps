@@ -54,6 +54,7 @@ function breakTablet({ player, itemId }, fruit) {
 
 module.exports = {
   name: "Bones tablets",
+  description: "Bones to bananas and Bones to peaches tablets: Break uses up one tablet and turns each bone carried that the spell accepts (bones, big, bat, wolf and similar; not dragon bones) into fruit, without the spell's level or runes, or tells the player they hold no bones.",
   members: true,
   breakTablet,
   register(api) {

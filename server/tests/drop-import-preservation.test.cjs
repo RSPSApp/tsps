@@ -20,8 +20,10 @@ test('the conditional-quantity import preserves upstream table identities and NP
     // RSPSApp/osrsreboxed-db#189 gives Alomone its four ids.
     // A row's own dropversion splits six pages' tables by version (six more tables) and leaves
     // Damis' first form and four of the Scar's lesser demons, with no row of their own, no table.
-    assert.equal(Object.keys(dump.tables).length, 1148);
-    assert.equal(Object.keys(dump.npcs).length, 3236);
+    // #7295's regenerated export (1be854a5cd) adds the Gorak, goblin-village, Ankou, experiment, ghost,
+    // hill-giant and icefiend tables and drops six stale NPC ids: 1150 tables, 3237 NPCs.
+    assert.equal(Object.keys(dump.tables).length, 1150);
+    assert.equal(Object.keys(dump.npcs).length, 3237);
     for (const id of [8058, 8060, 13686]) assert.ok(dump.npcs[id], `upstream variant ${id}`);
     for (const id of [8058, 8060, 13686]) assert.deepEqual(dump.npcs[id].tables, [], `quest variant ${id} has no normal boss loot`);
     for (const id of [8059, 8061, 13685]) assert.ok(dump.npcs[id].tables.length > 0, `post-quest variant ${id} retains its table`);

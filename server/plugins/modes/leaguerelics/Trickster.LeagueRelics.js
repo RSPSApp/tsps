@@ -62,6 +62,8 @@ module.exports = function attach(api) {
   api.onCustomEvent("thieving:pickpocket-target", pickpocketTarget);
   api.onCustomEvent("thieving:loot", loot);
   api.onCustomEvent("thieving:done", pickpocketAgain);
+  // Only the chart roll (Ape Atoll's stalls); level, inventory and access refusals stay with the stall.
+  api.onCustomEvent("thieving:stall-roll", succeeds);
   api.onCustomEvent("agility:roll", succeeds);
   api.onCustomEvent("hunter:catch-chance", catchChance);
   api.onCustomEvent("hunter:rewards", boxRewards);

@@ -468,6 +468,11 @@ test("traps, the moon chest, a Rellekka cow bell and Sophanem pottery, only wher
   assert.equal(done(away, "successfully-hop-over-the-tripwire-in-tirannwn"), false, "a stick trap is no tripwire");
   emit(away, "regicide:trap-passed", { trap: "tripwire" });
   assert.equal(done(away, "successfully-hop-over-the-tripwire-in-tirannwn"), true);
+  // A leaves jump on its own (fresh character, so the stick pass above cannot have done it).
+  const leaves = pactsCharacter(t);
+  emit(leaves, "regicide:trap-passed", { trap: "jump" });
+  assert.equal(done(leaves, "cross-a-trap-in-isafdar"), true, "a leaves jump crosses a trap");
+  assert.equal(done(leaves, "successfully-hop-over-the-tripwire-in-tirannwn"), false, "a leaves jump is no tripwire");
   emit(away, "chests:opened", { chest: "Grubby Chest", key: "grubby" });
   assert.equal(done(away, "open-the-varlamore-moon-chest"), false);
   emit(away, "chests:opened", { chest: "Chest", key: "moon" });

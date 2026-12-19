@@ -511,7 +511,7 @@ This table lists bundled plugins that have a description. The world config page 
 | `KourendWoodland` | KourendWoodland | areas | yes | The Old Memorial in the Kourend Woodland: Inspect shows King Kharedst IV's inscription, then offers book recharging. (members only) |
 | `LizardmanTempleBarriers` | LizardmanTempleBarriers | areas | yes | Lizardman Temple mystical barriers: Pass into the shamans' chambers, with the barrier heating up on repeated passes. (members only) |
 | `McGruborsWood` | McGruborsWood | areas | yes | Keeps McGrubor's Wood's main gate locked, so the wood is entered by the loose railing or a fairy ring. |
-| `MemoriamCrystals` | MemoriamCrystals | areas | yes | Finds Prifddinas' memoriam crystals and adds them to the Memoriam Device. |
+| `MemoriamCrystals` | MemoriamCrystals | areas | yes | Finds Prifddinas' memoriam crystals and adds them to the Memoriam Device. (members only) |
 | `MiningGuild` | MiningGuild | areas | yes | Mining Guild entry needs 60 Mining; its members' area gives an invisible +7 Mining level, halves rock respawn times and rolls unidentified minerals; Belona combines mining gloves into Expert mining gloves. |
 | `Misthalin` | Misthalin | areas | yes | Misthalin area interactions: the Edgeville dungeon ladder and trapdoor, Varrock's manhole to the sewers and the West Bank's locked back door, the Wizards' Tower basement, and the Lumbridge Swamp Caves dark hole and wall markers. |
 | `MorUiRek` | MorUiRek | areas | yes | Mor Ul Rek (the TzHaar city): its cave exit back to the Karamja volcano and its hot vent doors. (members only) |
@@ -520,7 +520,7 @@ This table lists bundled plugins that have a description. The world config page 
 | `MuseumEntrance` | MuseumEntrance | areas | yes | Guards entry to the Varrock Museum cleaning area, including on free worlds. |
 | `MythsGuild` | MythsGuild | areas | yes | The Myths' Guild's statue down to its basement, the guild dog's Pet, its top floor's edges, its three guild portals and Primula's super antifire lesson. (members only) |
 | `MythsGuildBarrier` | MythsGuildBarrier | areas | yes | The Myths' Guild magical barriers (bridge and basement) and the Lithkren Vault barriers: open after Dragon Slayer II. (members only) |
-| `ParamayaInn` | ParamayaInn | areas | yes | Kaleb Paramaya's dormitory tickets, bought through his dialogue. |
+| `ParamayaInn` | ParamayaInn | areas | yes | Kaleb Paramaya's dormitory tickets, bought through his dialogue and spent at the dormitory ladder. (members only) |
 | `PortPhasmatysBarrier` | PortPhasmatysBarrier | areas | yes | Port Phasmatys energy barriers and Ghost guards: a 2 ecto-token toll before Ghosts Ahoy, free passage after. (members only) |
 | `PortPhasmatysGhosts` | PortPhasmatysGhosts | areas | yes | Port Phasmatys ghosts: understood only through ghostspeak; the ghost bankers' quick-bank (and collect) without it. (members only) |
 | `RangingGuild` | RangingGuild | areas | yes | Lets players through the Ranging Guild door only with 40 Ranged, the doorman turning others away. (members only) |
@@ -829,7 +829,7 @@ This table lists bundled plugins that have a description. The world config page 
 | `NeitiznotFaceguard` | NeitiznotFaceguard | items | yes | Handles the Basilisk jaw: Olaf the Bard's story, then attaching it to a Helm of Neitiznot to make the faceguard, and dismantling it again. (members only) |
 | `NeverKeptOnDeath` | NeverKeptOnDeath | items | yes | Destroys the items that are never kept on death (the clue box, League trophies, the Chronicle, items with no ground state) on an unsafe death, instead of keeping, dropping or graving them. (members only) |
 | `NightmareStaffOrbs` | NightmareStaffOrbs | items | yes | Adds the Harmonised, Eldritch and Volatile orbs to the Nightmare staff, and dismantles the Eldritch and Volatile staves back into the staff and orb. (members only) |
-| `NoveltyUses` | NoveltyUses | items | yes | Consuming Saradomin's light, a gold ring in the Volcanic Forge, a herring on the Grand Tree and sweets for a ghast. |
+| `NoveltyUses` | NoveltyUses | items | yes | Consuming Saradomin's light, a gold ring in the Volcanic Forge and a herring on the Grand Tree. |
 | `NoxiousHalberd` | NoxiousHalberd | items | yes | Combine the noxious point, blade, and pommel into the noxious halberd. (members only) |
 | `Obligator` | Obligator | items | yes | Adds the Obligator chain mace's multi-roll Thrust with reach behind the target and single-target Smash, plus charging with shards and runes. (members only) |
 | `OilLights` | OilLights | items | yes | Handles oil lamps and lanterns: assembling them, distilling lamp oil at the Rimmington still, lighting with a tinderbox and extinguishing them. (members only) |
@@ -982,7 +982,7 @@ This table lists bundled plugins that have a description. The world config page 
 | `Amrod` | Amrod | npcs | yes | Amrod exchanges unnoted crystal seeds for crystal shards in Prifddinas. (members only) |
 | `Apothecary` | Apothecary | npcs | yes | Gives the Varrock Apothecary's Potions interface: strength, energy and antipoison potions made from the player's own ingredients, feeding the Varrock diary. Half the time he gives a free potion to a player who asks. |
 | `Asyff` | Asyff | npcs | yes | Adds Asyff and Pellem's Custom Fur Clothing: the Wiki's kebbit, camo, Larupia, Graahk and Kyatt sets, gloves and capes for their fur and coin fees. (members only) |
-| `BanditInsults` | BanditInsults | npcs | yes | Desert bandits shout at players wearing Saradomin or Zamorak items. (members only) |
+| `BanditInsults` | BanditInsults | npcs | yes | Desert bandits attack and shout at players wearing Saradomin or Zamorak items. (members only) |
 | `Baraek` | Baraek | npcs | yes | Makes Baraek in Varrock sell fur for 20 coins, or 18 as the fallback, taking the coins and giving the fur from his dialogue. |
 | `BarbarianTraining` | BarbarianTraining | npcs | yes | Adds Otto's Barbarian Training lessons and progression for fishing, firemaking, Herblore and spear/hasta smithing, and his hastae service (Zamorakian spear/hasta conversion, broken dragon hasta repair). (members only) |
 | `Bardur` | Bardur | npcs | yes | Trades a shark for Fremennik helms, blades and shields used on Bardur after The Fremennik Trials. (members only) |

@@ -646,6 +646,43 @@ function defineDoorData({ ObjectIdentifiers: O, Sound }) {
       closeTicks: 2,
       openSoundId: 1860,
     }),
+    // Heroes' Quest (the user's revision 243.1 captures HeroesQuest-PhoenixGangPt1/Pt2): inviswall in each doorway,
+    // the open leaf on the tile across, and the door back two ticks later. HeroesQuest.Quest.js decides who may pass
+    // (door:toggle, and its own Push and key handlers for the panel and the side door).
+    // The Heroes' Guild's double door (Pt2 ticks 1738-1740 out, 1741-1745 and 1746-1749 in): both leaves, nicedoor_open.
+    Object.freeze({
+      closed: [
+        [core.CacheDefinitions.getLocId("herodoor_r"), 2902, 3511, 0, 0],
+        [core.CacheDefinitions.getLocId("herodoor_l"), 2902, 3510, 0, 0],
+      ],
+      opened: [
+        [NAMELESS_DOOR_LEAF_IDS.INVISWALL, 2902, 3511, 0, 0],
+        [core.CacheDefinitions.getLocId("inaccastledoubledoorr"), 2901, 3511, 0, 1],
+        [NAMELESS_DOOR_LEAF_IDS.INVISWALL, 2902, 3510, 0, 0],
+        [core.CacheDefinitions.getLocId("inaccastledoubledoorl"), 2901, 3510, 0, 3],
+      ],
+      crossX: 2902,
+      walkOver: true,
+      closeTicks: 2,
+      openSoundId: 81,
+    }),
+    // The Shrimp and Parrot's kitchen door (Pt2 ticks 77-81), the kitchen's panel into Mr Olbors' garden (Push,
+    // ticks 145-148) and Scarface Pete's locked side door (the miscellaneous key, ticks 160-162), all door_open.
+    ...[
+      ["herokitchendoor", 2788, 3189, 1, "inactiveposhdoor", 2788, 3190, 2, { crossY: 3190 }],
+      ["herokitchenpanel", 2787, 3190, 0, "inactivesecretdoor", 2786, 3190, 1, { crossX: 2787 }],
+      ["pete_sidedoor", 2781, 3197, 3, "inactiveposhdoor", 2781, 3196, 0, { crossY: 3197 }],
+    ].map(([door, x, y, face, leaf, leafX, leafY, leafFace, cross]) => Object.freeze({
+      closed: [[core.CacheDefinitions.getLocId(door), x, y, 0, face]],
+      opened: [
+        [NAMELESS_DOOR_LEAF_IDS.INVISWALL, x, y, 0, face],
+        [core.CacheDefinitions.getLocId(leaf), leafX, leafY, 0, leafFace],
+      ],
+      ...cross,
+      walkOver: true,
+      closeTicks: 2,
+      openSoundId: 62,
+    })),
     // Haunted Mine crane-room door: public rsprox1768 (227.1),5898-5899/6033-6034.
     // The closed wall stays in place; only its opener walks one tile across, with sound62.
     Object.freeze({

@@ -158,22 +158,24 @@ class PlayerActions {
    * shortcuts, boats and other transports this player meets the requirements of (sdk.planTravel),
    * and clicks each. Arrives within `tolerance` tiles, on floor `z` (default: this one). With `teleports`, the route may start with
    * a teleport this player can cast (a spell or home teleport, its levels met and its runes in the bag or from a worn staff; a rune pouch is not counted) when that is quicker; off by default.
+   * With `stopOnQuestion`, a door or gate whose click asks a question (Femi at the Tree Gnome Stronghold's gate) stops the walk with
+   * `dialogue`, as a transport's question does: answer it (navigateDialog), then walk on. Off by default: the walk closes it and goes another way.
    */
-  async walkTo(x, y, tolerance = 3, { timeoutTicks = 500, run, z, teleports = false } = {}) {
+  async walkTo(x, y, tolerance = 3, { timeoutTicks = 500, run, z, teleports = false, stopOnQuestion = false } = {}) {
     if (!Number.isFinite(x) || !Number.isFinite(y)) return fail("bad_args", `walkTo needs numeric coordinates, got (${x}, ${y})`);
     if (z !== undefined && (!Number.isInteger(z) || z < 0 || z > 3)) return fail("bad_args", `walkTo's z is a floor, 0-3, got ${z}`);
     const deadline = this.sdk.read.tick() + timeoutTicks;
     if (run !== undefined && this.sdk.read.getPlayer().running !== run) this.sdk.write.setRun(run);
     await this.dismissBlockingUI();
-    if (teleports) return this.#travel(x, y, z ?? this.sdk.read.getPlayer().z, tolerance, deadline, { teleports });
-    if (z !== undefined && z !== this.sdk.read.getPlayer().z) return this.#travel(x, y, z, tolerance, deadline);
-    const walked = await this.#walkOnFloor(x, y, tolerance, deadline);
+    if (teleports) return this.#travel(x, y, z ?? this.sdk.read.getPlayer().z, tolerance, deadline, { teleports, stopOnQuestion });
+    if (z !== undefined && z !== this.sdk.read.getPlayer().z) return this.#travel(x, y, z, tolerance, deadline, { stopOnQuestion });
+    const walked = await this.#walkOnFloor(x, y, tolerance, deadline, { stopOnQuestion });
     if (walked.success || !["cant_reach", "stuck"].includes(walked.reason)) return walked;
-    return this.#travel(x, y, this.sdk.read.getPlayer().z, tolerance, deadline);
+    return this.#travel(x, y, this.sdk.read.getPlayer().z, tolerance, deadline, { stopOnQuestion });
   }
 
   /** walkTo on this floor: the route planner, doors and gates opened on the way. */
-  async #walkOnFloor(x, y, tolerance, deadline) {
+  async #walkOnFloor(x, y, tolerance, deadline, { stopOnQuestion = false } = {}) {
     let doorTries = 0;
     for (let leg = 0; leg < MAX_WALK_LEGS; leg++) {
       const here = this.sdk.read.getPlayer();
@@ -197,6 +199,13 @@ class PlayerActions {
         }
         this.sdk.write.interactLoc(door.x, door.y, door.id, door.option);
         await this.sdk.actions.waitForSettle(20);
+        if (stopOnQuestion) {
+          const dialog = await this.#throughStatements();
+          if (dialog?.kind === "options") {
+            const name = this.sdk.read.getNearbyLoc(door.x, door.y, door.id)?.name ?? "The door";
+            return fail("dialogue", `${name} asks a question: answer it, then walk on`, { clicked: door, dialog });
+          }
+        }
         const beyond = route.waypoints[doorAt + 1] ?? route.waypoints[doorAt];
         this.sdk.write.walk(beyond.x, beyond.y);
         await this.sdk.actions.waitForSettle(30, beyond);
@@ -237,7 +246,7 @@ class PlayerActions {
     }
   }
 
-  async #travel(x, y, z, tolerance, deadline, { teleports = false } = {}) {
+  async #travel(x, y, z, tolerance, deadline, { teleports = false, stopOnQuestion = false } = {}) {
     const avoid = new Set();
     const legs = []; // what was taken, for the result
     const taken = new Set();
@@ -296,7 +305,7 @@ class PlayerActions {
         continue;
       }
       taken.add(next.key);
-      const crossed = await this.#takeTransport(next, deadline);
+      const crossed = await this.#takeTransport(next, deadline, { stopOnQuestion });
       legs.push({ transport: next.transport.menu, ...(crossed.success ? {} : { failed: crossed.message }) });
       if (crossed.reason === "dialogue") return done(crossed);
       if (!crossed.success) avoid.add(next.key);
@@ -337,6 +346,17 @@ class PlayerActions {
     return fail("timeout", `Ran out of time walking to (${tiles[last].x}, ${tiles[last].y}, ${tiles[last].z})`);
   }
 
+  /** Click through what is only said (no choice to make) and return the question that follows, or null when none is asked. */
+  async #throughStatements() {
+    for (let i = 0; i < 10; i++) {
+      const dialog = this.sdk.read.getDialog();
+      if (!dialog || dialog.kind === "options") return dialog ?? null;
+      this.sdk.write.continueDialog();
+      await this.sdk.actions.waitForTicks(1);
+    }
+    return this.sdk.read.getDialog();
+  }
+
   /** waitForCondition, false on its timeout; a stop or abort still throws. */
   async #waitUntil(predicate, ticks) {
     try {
@@ -348,7 +368,7 @@ class PlayerActions {
   }
 
   /** Click a planned transport and wait to land near where it goes. */
-  async #takeTransport({ transport, arrive }, deadline) {
+  async #takeTransport({ transport, arrive }, deadline, { stopOnQuestion = false } = {}) {
     // A short hop (a door, a wall) lands on its one tile; longer rides (boats, stairs) land loosely.
     const from = { x: transport.from[0], y: transport.from[1], z: transport.from[2] };
     const reach = from.z === arrive.z && chebyshev(from, arrive) <= TRANSPORT_ARRIVE_REACH ? 0 : TRANSPORT_ARRIVE_REACH;
@@ -362,7 +382,8 @@ class PlayerActions {
       if (clicked.error) return fail("blocked", clicked.error);
       await this.#waitUntil(() => landed() || !!this.sdk.read.getDialog(), ride);
       if (landed()) return ok(`${clicked.option} ${clicked.name}`, { clicked });
-      const dialog = this.sdk.read.getDialog();
+      // With stopOnQuestion, what is only said first is clicked through, so a question after it (Femi's) stops the walk too.
+      const dialog = stopOnQuestion ? await this.#throughStatements() : this.sdk.read.getDialog();
       if (dialog?.kind === "options") return fail("dialogue", `${clicked.name} asks a question: answer it, then walk on`, { clicked, dialog });
       if (dialog) {
         await this.dismissBlockingUI();

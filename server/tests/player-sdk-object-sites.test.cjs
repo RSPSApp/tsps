@@ -41,3 +41,42 @@ test("objectSites: the Lumbridge Castle range carries Cook's Assistant, as Cooke
   const others = bot.sdk.read.objectSites({ name: /^range$/i, near: { x: 3019, y: 3237, z: 0 }, radius: 2 });
   assert.ok(others.length > 0 && others.every((site) => site.quests === undefined), "Port Sarim's range is open to all");
 });
+
+// A multiloc (a loc whose look follows a varbit or varp) is named by its variants: its base type is often called "null" (the Restless
+// Ghost's altar, 2146, shows the skull altar or the bare one). The client's cache holds the variants, so the map lists the loc under
+// each variant's name and options, as the wiki does; whether a player sees one now is the scene's to say, not the map's.
+test("objectSites: a multiloc whose base type has no name is listed under its variants' names (the Restless Ghost's altar)", async (t) => {
+  const { CacheDefinitions } = require("../src/main/typescript/elvarg/game/cache/CacheDefinitions");
+  const bot = await scenario(t, { at: [3222, 3218, 0] });
+  const base = CacheDefinitions.getObject(2146);
+  assert.ok(Array.isArray(base?.transforms) && base.transforms.length > 0, "2146 is a multiloc");
+  const names = [...new Set(base.transforms.filter((id) => id >= 0).map((id) => CacheDefinitions.getObject(id)?.name).filter((n) => n && n !== "null"))];
+  assert.ok(names.length > 0, "a variant has a name: " + JSON.stringify(base.transforms));
+  const sites = bot.sdk.read.objectSites({ name: names[0], limit: 500 }).filter((s) => s.id === 2146);
+  assert.ok(sites.length > 0, "the altar is listed under " + names[0]);
+});
+
+test("map icons are still named by objects with a name of their own, not by a multiloc's variants", async (t) => {
+  // With variant names beside the markers, 29 icons changed name (element 1270 "Shelves" to "Blood", 829 "Bookcase" to "Bed").
+  const { CacheDefinitions } = require("../src/main/typescript/elvarg/game/cache/CacheDefinitions");
+  const bot = await scenario(t, { at: [3222, 3218, 0] });
+  bot.sdk.read.objectSites({ name: "Anvil" });
+  const markers = new Map();
+  for (const { id, element } of CacheDefinitions.getMapIconObjects()) markers.set(element, [...(markers.get(element) ?? []), id]);
+  const names = WorldLocations.nameElements(markers);
+  assert.equal(names.get(1270), "Shelves");
+  assert.equal(names.get(829), "Bookcase");
+  assert.equal(names.get(44), "Pottery Oven");
+});
+
+test("objectSites: Cam Torum's Forge carries Perilous Moons from furnaces.json, as QuestFurnaces.Smithing refuses it; other furnaces none", async (t) => {
+  const src = fs.readFileSync(path.join(__dirname, "../plugins/skills/smithing/QuestFurnaces.Smithing.js"), "utf8");
+  assert.match(src, /if \(!gate \|\| Core\.questComplete\(player, gate\.quest\)\) return null;/);
+  assert.deepEqual(require("../plugins/skills/data/furnaces.json").quests.Forge.quest, "perilous_moons");
+  const bot = await scenario(t, { at: [3222, 3218, 0] });
+  const forges = bot.sdk.read.objectSites({ name: "Forge" });
+  assert.ok(forges.length > 0, "the Forge is on the map");
+  for (const site of forges) assert.deepEqual(site.quests, ["Perilous Moons"], site.x + "," + site.y);
+  const lumbridge = bot.sdk.read.objectSites({ name: "Furnace", near: { x: 3226, y: 3254, z: 0 }, radius: 10 });
+  assert.ok(lumbridge.length > 0 && lumbridge.every((site) => site.quests === undefined), "the Lumbridge furnace is open to all");
+});

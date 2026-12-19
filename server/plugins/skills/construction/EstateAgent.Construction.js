@@ -97,7 +97,10 @@ function buyHouse(event) {
 }
 
 function offerHouse(event) {
-  say(event, `I can sell you a starting house in ${starterLocation(event.player).name} for 1000 coins. As your Construction level increases, you can have it moved to other areas and redecorated in other styles.`, () =>
+  const town = starterLocation(event.player);
+  // Live league offers (rsprox 237/01098 t15331, 227/01723 t10889; Wiki "Leagues Varlamore" variant) are the one sentence.
+  const more = town.name === STARTER_LOCATION ? " As you increase your construction skill you will be able to have your house moved to other areas and redecorated in other styles." : "";
+  say(event, `I can sell you a starting house in ${town.name} for 1000 coins.${more}`, () =>
     api.sendMultiChatboxPrompt(event.player, "Do you want to buy a starter house?",
       "Yes please!", () => buyHouse(event), "No thanks", () => {}));
 }

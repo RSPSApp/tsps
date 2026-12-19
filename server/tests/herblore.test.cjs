@@ -1113,9 +1113,18 @@ test("15 swamp tar and a herb make 15 herb tar after 3 ticks, and set the skilli
   use(noPestle, "swamp_tar", "harralander");
   ticks(4);
   assert.equal(noPestle.inv.getAmount(ids.HARRALANDER_TAR), 0, "no pestle and mortar, rsprox 2348 tick 93");
+  assert.match(noPestle.sent.dialogue, new RegExp(`"itemId":${obj("pestle_and_mortar")}\\b`), "the object box shows the pestle and mortar");
+  assert.match(noPestle.sent.dialogue, /"You need a pestle & mortar to mix the herb into the swamp tar\."/);
   const few = player([["swamp_tar", 14], ["guam_leaf"], ["pestle_and_mortar"]]);
   use(few, "swamp_tar", "guam_leaf");
   ticks(4);
   assert.equal(few.inv.getAmount(ids.GUAM_TAR), 0);
   assert.deepEqual(delays, [3], "a refused make does not touch the timer");
+  for (const [used, kept] of [["ground_guam", "guam_leaf"], ["guam_leaf", "ground_guam"]]) {
+    const both = player(swampTar([["guam_leaf"], ["ground_guam"], ["pestle_and_mortar"]]));
+    use(both, used, "swamp_tar");
+    ticks(4);
+    assert.equal(both.inv.getAmount(ids.GUAM_TAR), 15);
+    assert.deepEqual([both.inv.count(used), both.inv.count(kept)], [0, 1], `${used} on the tar spends the ${used}`);
+  }
 });

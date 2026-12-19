@@ -202,8 +202,10 @@ test("boss drops (Wiki): the capture book for those without it, the trophy for t
   const { Room } = require('../plugins/minigames/toa/RaidState.TombsOfAmascut');
   const core = PluginManager.getCoreApi();
   const dropped = [];
+  const events = [];
   Shared.bind({
     core: { ...core, ItemOnGroundManager: { registerLocation: (player, item) => dropped.push([player.name, item.getId()]) } },
+    emitCustomEvent: (name, event) => events.push({ name, ...event }),
   });
   const player = (name, { varbit = 0, banked = false } = {}) => {
     const none = { contains: () => false };
@@ -228,6 +230,11 @@ test("boss drops (Wiki): the capture book for those without it, the trophy for t
   room.dropBossLoot();
   // Crondis' capture (27308) to a only (b banked it, c read it); the Fang (27219) to b, the top damager.
   assert.deepEqual(dropped, [['a', 27308], ['b', 27219]]);
+  // Each drop is announced like live's: the untradeable line and the loot tracker's NPC entry.
+  const lines = events.filter((event) => event.name === 'drops:received').map((event) => event.drops.map((drop) => drop.itemId));
+  assert.deepEqual(lines, [[27308], [27219]]);
+  assert.deepEqual(events.filter((event) => event.name === 'loot-tracker:add-npc')
+    .map((event) => [event.npcId, ...event.items[0]]), [[11733, 27308, 1], [11733, 27219, 1]]);
   Shared.bind({ core });
 });
 
@@ -1612,7 +1619,7 @@ function wardensReadyUp(t, size) {
   require('../plugins/minigames/toa/Wardens.TombsOfAmascut')(api);
   const begin = calls.find(({ name, args }) => name === 'onNpcInteraction' && args[0] === 'Osmumten').args[1].Begin;
   let tick = 100;
-  Shared.bind({ core: { ...api.core, World: { getProcessCycle: () => tick } } });
+  Shared.bind({ core: { ...api.core, World: { getProcessCycle: () => tick } }, emitCustomEvent: () => {} });
 
   const players = Array.from({ length: size }, (_, i) => boardPlayer(`Member${i + 1}`));
   for (const player of players) {
@@ -1744,4 +1751,1280 @@ test('On a Diet refuses food, all but the corrupted shark (Wiki)', (t) => {
   const eats = (itemId) => { const event = { player, itemId, allow: true }; onADiet(event); return event.allow; };
   assert.equal(eats(CacheDefinitions.getObjId('shark')), false);
   assert.equal(eats(CacheDefinitions.getObjId('event_corrupted_shark')), true);
+});
+
+// ---------------------------------------------------------------------------------------------
+// The raid's shared layer: what every room sends through it, and the party and chest boundaries.
+
+const P6_VIEW_DISTANCE = 64;
+
+/** A board player that can stand in a raid: hitpoints, a ghost's transformation, a view distance. */
+function raidPlayer(name, { roomKey = 'SCABARAS_PUZZLE', hitpoints = 99 } = {}) {
+  const player = boardPlayer(name);
+  const distances = [];
+  Object.assign(player, {
+    roomKey,
+    distances,
+    getHitpoints: () => hitpoints,
+    getInventory: () => ({ contains: () => false, getValidItems: () => [], getFreeSlots: () => 0, adds() {}, delete() {} }),
+    getNpcTransformationId: () => -1,
+    setNpcTransformationId() {},
+    setUntargetable() {},
+    setNpcViewDistance(distance) { distances.push(distance); },
+    moveTo() {},
+    resetAttributes() {},
+    getAsPlayer() { return player; },
+    isPlayer() { return true; },
+    getArea: () => null,
+    setArea() {},
+    performGraphic() {},
+    getCombat: () => ({ reset() {}, getHitQueue: () => ({ addPendingDamage() {} }) }),
+    getSkillManager: () => ({ getMaxLevel: () => 99, getCombatLevel: () => 126 }),
+  });
+  return player;
+}
+
+/** A Raid with its members and rooms, off the real prototype and nothing else. */
+function raidFixture(t, players, { def = { key: 'SCABARAS_PUZZLE', spawn: { x: 3575, y: 5280, z: 0 } } } = {}) {
+  const { PluginManager } = require('../dist/plugins/PluginManager');
+  const State = require('../plugins/minigames/toa/RaidState.TombsOfAmascut');
+  const Shared = require('../plugins/minigames/toa/Shared.TombsOfAmascut');
+  const Parties = require('../plugins/minigames/toa/Parties.TombsOfAmascut');
+  CachePipeline.initialize();
+  const events = [];
+  Shared.bind({ core: PluginManager.getCoreApi(), emitCustomEvent: (name, event) => events.push({ name, ...event }) });
+  const party = Parties.createParty(players[0]);
+  for (const player of players.slice(1)) party.addPlayer(player);
+  const raid = new State.Raid(party, players[0]);
+  for (const player of players) raid.add(player);
+  t.after(() => {
+    // Every member's pending tasks go with the raid: a wipe's fade outlives the test that started it
+    // otherwise, and runs its revival inside whatever test is on the queue five ticks later.
+    for (const each of players) PluginManager.getCoreApi().TaskManager.cancelTasks(each);
+    raid.dispose();
+    party.disband();
+  });
+  const room = new State.Room(raid, def);
+  raid.rooms.set(room.key, room);
+  raid.roomKey = room.key;
+  for (const player of players) raid.member(player).roomKey = room.key;
+  return { raid, room, party, events, State, Shared };
+}
+
+test('a raid widens how far its NPCs are sent, and puts the distance back on leaving', (t) => {
+  const player = raidPlayer('raider');
+  const { raid } = raidFixture(t, [player]);
+  raid.area.postEnter(player);
+  assert.deepEqual(player.distances, [P6_VIEW_DISTANCE], 'Zebak is added at 41 tiles and its tail at 50: not the world 15');
+  raid.area.postLeave(player, false);
+  assert.deepEqual(player.distances, [P6_VIEW_DISTANCE, null], 'the world distance comes back');
+});
+
+test('a challenge start zeroes the room counters, marks the client busy and empties the boss bar', (t) => {
+  const player = raidPlayer('starter');
+  const { room, events, Shared, State } = raidFixture(t, [player]);
+  const { TaskManager } = require('../dist/plugins/PluginManager').PluginManager.getCoreApi();
+  player.sent.length = 0;
+  room.start();
+  const varbits = player.sent.filter(([key]) => key === 'sendVarbit').map(([, id, value]) => [id, value]);
+  assert.deepEqual(varbits, [
+    [Shared.VARBIT.DAMAGE_DONE_CURRENT, 0], [Shared.VARBIT.DAMAGE_TAKEN_CURRENT, 0], [Shared.VARBIT.BUSY, 1],
+  ], 'both room counters and the busy flag, in live’s order');
+  assert.ok(events.some((event) => event.name === 'boss-hud:reset' && event.player === player), 'hpbar_hud is emptied');
+  TaskManager.process();
+  TaskManager.process();
+  assert.deepEqual(player.sent.filter(([key]) => key === 'sendVarbit').map(([, id, value]) => [id, value]).at(-1),
+    [Shared.VARBIT.BUSY, 0], 'and busy clears a tick later');
+  assert.equal(State.STAGE.STARTED, room.stage);
+});
+
+test('the challenge’s damage counters count from its own start, beside the raid’s totals', (t) => {
+  const { raid, room, npc, player, sent, hooks, attack, land, Shared } = creditFixture(t, { hitpoints: 500 });
+  const member = raid.member(player);
+  // Live, Ba-Ba at 314: the room counter 0 -> 56 -> 58 while the total goes 815 -> 871 -> 873.
+  member.damageDone = 815;
+  member.damageTaken = 40;
+  room.start();
+  sent.length = 0;
+  land(attack(56));
+  land(attack(2));
+  hooks.hit({ target: player, attacker: npc, hit: { getTotalDamage: () => 7 } });
+  const values = (id) => sent.filter(([key, varbit]) => key === 'sendVarbit' && varbit === id).map(([, , value]) => value);
+  assert.deepEqual(values(Shared.VARBIT.DAMAGE_DONE), [871, 873], 'the raid’s total keeps counting');
+  assert.deepEqual(values(Shared.VARBIT.DAMAGE_DONE_CURRENT), [56, 58], 'the challenge’s counter starts from 0, not from the total');
+  assert.deepEqual(values(Shared.VARBIT.DAMAGE_TAKEN), [47]);
+  assert.deepEqual(values(Shared.VARBIT.DAMAGE_TAKEN_CURRENT), [7]);
+});
+
+test('the client’s raid clock (6580) holds at 0 until the first path, counts from it and keeps sending the frozen total', (t) => {
+  const player = raidPlayer('clocker');
+  const { raid, Shared } = raidFixture(t, [player]);
+  const { PluginManager: PM } = require('../dist/plugins/PluginManager');
+  let cycle = 70;
+  Shared.bind({ core: { ...PM.getCoreApi(), World: { getProcessCycle: () => cycle } }, emitCustomEvent: () => {} });
+  player.sent.length = 0;
+  const clock = () => player.sent.filter(([key]) => key === 'sendClientScript').map(([, id, ...args]) => [id, ...args]);
+  const kicked = () => player.sent.filter(([key, id]) => key === 'sendVarbit' && id === Shared.VARBIT.KICKED_FROM_RAID).map(([, , value]) => value);
+  // Live: entered at 64, [0, true] from 70 to 80, the timer and 3211 at 84, the clock 4 at 88.
+  raid.tickClock();
+  assert.deepEqual(clock(), [[Shared.SCRIPT.HUD_TIMER, 0, 1]], 'held at 0, flag set, before the first path');
+  assert.deepEqual(kicked(), [], 'TOA_KICKED_FROM_RAID waits for the timer, not the entry');
+  cycle = 84;
+  raid.startTimer();
+  assert.deepEqual(kicked(), [1], '3211 goes to 1 as the timer starts');
+  raid.startTimer();
+  assert.equal(raid.startCycle, 84, 'and only the first path starts it');
+  assert.deepEqual(kicked(), [1], 'once');
+  cycle = 88;
+  raid.tickClock();
+  assert.deepEqual(clock().at(-1), [Shared.SCRIPT.HUD_TIMER, 4, 0], 'counting from the timer’s start, as live’s 4 at 88');
+  // The completion freezes the clock on the same base: 3214 = 3298 - 84 in the capture.
+  cycle = 129;
+  raid.setCompletion();
+  assert.equal(raid.totalTicks, 45, 'the total counts from the first path, not from the entry');
+  raid.tickClock();
+  assert.deepEqual(clock().at(-1), [Shared.SCRIPT.HUD_TIMER, 45, 1], 'the finished run’s total, frozen');
+  // Live sends [3214, true] on every tick from 3298 to 3357: 55 sends, not one.
+  cycle = 200;
+  for (let i = 0; i < 3; i++) raid.tickClock();
+  assert.deepEqual(clock().slice(-3), Array(3).fill([Shared.SCRIPT.HUD_TIMER, 45, 1]),
+    'and it keeps sending on every tick until the party leaves, as live’s 55 sends do');
+});
+
+test('room and completion durations print whole seconds, as rev 243 does', (t) => {
+  const player = raidPlayer('timer');
+  const { room, Shared } = raidFixture(t, [player], { def: { key: 'SCABARAS_PUZZLE', puzzle: true, path: 'SCABARAS', spawn: { x: 3575, y: 5280, z: 0 } } });
+  const hundredths = t.mock.method(Shared, 'formatTicksHundredths', () => {
+    throw new Error('hundredths');
+  });
+  room.startCycle = 0;
+  const { PluginManager: PM2 } = require('../dist/plugins/PluginManager');
+  Shared.bind({ core: { ...PM2.getCoreApi(), World: { getProcessCycle: () => 120 } }, emitCustomEvent: () => {} });
+  room.complete();
+  assert.equal(hundredths.mock.callCount(), 0, 'no hundredths formatter is reached');
+  assert.ok(player.messages.some((message) => message === 'Challenge complete: Path of Scabaras. Duration: <col=ef1020>1:12</col>. Total: <col=ef1020>1:12</col>'),
+    'm:ss');
+});
+
+test('a coloured line is a client highlight tag, not a hard-coded colour id', () => {
+  const Shared = require('../plugins/minigames/toa/Shared.TombsOfAmascut');
+  assert.equal(Shared.highlight('gre', 'Your party beat it!'), '@mes_hl_gre@Your party beat it!');
+  assert.equal(Shared.highlight('red'), '@mes_hl_red@');
+});
+
+test('each raid NPC gets live’s health bar, at the width its cache definition gives it', () => {
+  const Shared = require('../plugins/minigames/toa/Shared.TombsOfAmascut');
+  const bars = new Map([
+    ['HET_SEAL', { id: 10, width: 100 }], ['CRONDIS_PALM', { id: 11, width: 120 }],
+    ['AKKHA_SHADOW', { id: 12, width: 70 }], ['KEPHRI_SHIELDED', { id: 13, width: 140 }],
+    ['KEPHRI_OVERLORD', { id: 17, width: 60 }], ['AKKHA', { id: 19, width: 100 }],
+    ['ZEBAK', { id: 20, width: 120 }], ['KEPHRI_ENRAGED', { id: 21, width: 140 }],
+    ['WARDENS', { id: 36, width: 100 }], ['WARDENS_OBELISK', { id: 20, width: 120 }],
+    ['WARDENS_ELIDINIS', { id: 38, width: 140 }], ['WARDENS_EXPOSED', { id: 21, width: 140 }],
+  ]);
+  for (const [key, bar] of bars) {
+    assert.deepEqual(Shared.HEALTH_BAR[key], bar, key);
+    let applied = null;
+    Shared.setHealthBar({ setHealthBar: (value) => { applied = value; } }, Shared.HEALTH_BAR[key]);
+    assert.deepEqual(applied, bar, `${key} is sent with its definition's width`);
+  }
+});
+
+test("a clicked object's player turns to it, so the click is not left facing the walk", () => {
+  const { PluginManager } = require('../dist/plugins/PluginManager');
+  const Shared = require('../plugins/minigames/toa/Shared.TombsOfAmascut');
+  const core = PluginManager.getCoreApi();
+  Shared.bind({ core });
+  const handlers = [];
+  Shared.onObject({ onObjectInteraction: (handler) => handlers.push(handler) }, 'Continue', () => true);
+  const faced = [];
+  const player = {
+    location: new core.Location(3582, 5278, 0),
+    getLocation() { return this.location; },
+    forcePositionToFace: (tile) => { faced.push([tile.getX(), tile.getY()]); return player; },
+  };
+  const tile = new core.Location(3582, 5279, 0);
+  const object = { getLocation: () => tile };
+  const event = { player, object, clickType: 2, definition: { getName: () => 'Continue', getInteractions: () => ['Continue'] } };
+  handlers[0](event);
+  assert.deepEqual(faced, [[3582, 5279]], 'the click turns the player to the object, not to its last walk step');
+  assert.equal(event.handled, true);
+  core.TaskManager.process();
+  assert.deepEqual(faced, [[3582, 5279], [3582, 5279]], 'and once more on the next tick, the player still standing on the click’s tile');
+  core.TaskManager.process();
+  core.TaskManager.process();
+  assert.equal(faced.length, 2, 'the turn is the click and the tick after it, and nothing more');
+});
+
+test("the funnel's turn is ToA's alone: no angle for a click it does not answer, nor for one that places the player", () => {
+  const { PluginManager } = require('../dist/plugins/PluginManager');
+  const Shared = require('../plugins/minigames/toa/Shared.TombsOfAmascut');
+  const core = PluginManager.getCoreApi();
+  Shared.bind({ core });
+  const turned = [];
+  const makePlayer = (x, y, z) => ({
+    location: new core.Location(x, y, z),
+    getLocation() { return this.location; },
+    forcePositionToFace: (tile) => { turned.push([tile.getX(), tile.getY()]); return this; },
+  });
+  const barrier = { getLocation: () => new core.Location(3796, 5281, 0) };
+  const click = (player, name = 'Exit') => ({
+    player, object: barrier, clickType: 2,
+    definition: { getName: () => name, getInteractions: () => [name] },
+  });
+
+  // The names are generic: another plugin's "Exit", outside the tombs, keeps its own visit.
+  const decliners = [];
+  Shared.onObject({ onObjectInteraction: (handler) => decliners.push(handler) }, 'Exit', () => false);
+  const elsewhere = makePlayer(2827, 10064, 2);
+  const theirs = click(elsewhere);
+  decliners[0](theirs);
+  assert.equal(turned.length, 0, 'no turn towards an object ToA does not own');
+  assert.notEqual(theirs.handled, true, 'and the click is still the other handler’s');
+  core.TaskManager.process();
+  assert.equal(turned.length, 0, 'nor one a tick later');
+
+  // A handler that places the player by hand - the barrier's own walk - keeps the facing it cleared.
+  const crossers = [];
+  Shared.onObject({ onObjectInteraction: (handler) => crossers.push(handler) }, 'Barrier', (event) => {
+    event.player.location = new core.Location(3797, 5281, 0);
+    event.player.setPositionToFace?.(null);
+    return true;
+  });
+  const raider = makePlayer(3795, 5281, 0);
+  crossers[0](click(raider, 'Barrier'));
+  assert.equal(turned.length, 1, 'the click itself faces the barrier');
+  core.TaskManager.process();
+  assert.equal(turned.length, 1, 'a turn from the far tile would point back the way they crossed');
+});
+
+test("the Akkha arena's entry lands on the one tile live uses", () => {
+  const { ROOMS } = require('../plugins/minigames/toa/Shared.TombsOfAmascut');
+  assert.deepEqual({ ...ROOMS.HET_BOSS.spawn, spread: ROOMS.HET_BOSS.spread },
+    { x: 3696, y: 5407, z: 1, spread: { x: 0, y: 0 } },
+    'live teleports the party to (3696,5407) and nowhere else, so no spread moves them off it');
+});
+
+test('a positioned sound goes out at its tile, with the capture’s range and delay', () => {
+  const Shared = require('../plugins/minigames/toa/Shared.TombsOfAmascut');
+  const { PluginManager: PM3 } = require('../dist/plugins/PluginManager');
+  Shared.bind({ core: PM3.getCoreApi() });
+  const player = boardPlayer('listener');
+  Shared.soundAt(player, 6561, { x: 3541, y: 5285, z: 0 }, { range: 5 });
+  Shared.soundAt(player, 4459, { x: 3541, y: 5285, z: 0 }, { range: 3, delay: 155 });
+  const sent = player.sent.filter(([key]) => key === 'sendAreaSound');
+  assert.deepEqual(sent, [
+    ['sendAreaSound', 6561, 3541, 5285, 0, 1, 0, 5],
+    ['sendAreaSound', 4459, 3541, 5285, 0, 1, 155, 3],
+  ]);
+  const other = boardPlayer('other');
+  Shared.areaSound({ players: [player, other] }, 6561, { x: 3541, y: 5285, z: 0 }, { range: 5 });
+  assert.equal(other.sent.filter(([key]) => key === 'sendAreaSound').length, 1, 'the whole party hears it');
+});
+
+test('a projectile can start part-way along its tile, as live’s progress field does', () => {
+  const Shared = require('../plugins/minigames/toa/Shared.TombsOfAmascut');
+  const sent = [];
+  class FakeProjectile {
+    constructor(...args) { this.args = args; }
+    withAngle(angle) { this.angle = angle; return this; }
+    withProgress(progress) { this.progress = progress; return this; }
+    sendProjectile() { sent.push(this); }
+  }
+  FakeProjectile.centreOf = (entity) => entity.getLocation();
+  const { PluginManager: PM4 } = require('../dist/plugins/PluginManager');
+  Shared.bind({ core: { ...PM4.getCoreApi(), Projectile: FakeProjectile } });
+  const from = { getLocation: () => ({ getX: () => 3544, getY: () => 5408, getZ: () => 0, getDistance: () => 0 }) };
+  const tile = { x: 3550, y: 5408, z: 0 };
+  Shared.tileProjectile(null, from, tile, 1481, { progress: 0 });
+  Shared.tileProjectile(null, from, tile, 2165, { progress: 96 });
+  Shared.tileProjectile(null, from, tile, 2152);
+  assert.deepEqual(sent.map((projectile) => projectile.progress), [0, 96, 64], 'a fireball’s rise at 0, an egg at 96, a straight shot at the engine’s 64');
+});
+
+test('entering the tombs closes the party overlay; only the way back reopens it', (t) => {
+  const { PluginManager } = require('../dist/plugins/PluginManager');
+  const Lobby = require('../plugins/minigames/toa/Lobby.TombsOfAmascut');
+  const Parties = require('../plugins/minigames/toa/Parties.TombsOfAmascut');
+  const State = require('../plugins/minigames/toa/RaidState.TombsOfAmascut');
+  const Shared = toaApi();
+  CachePipeline.initialize();
+  const objects = [];
+  const noop = () => {};
+  const api = new Proxy({ core: PluginManager.getCoreApi(), emitCustomEvent: noop }, {
+    get: (target, key) => key in target ? target[key]
+      : key === 'onObjectInteraction' ? (handler) => objects.push(handler) : noop,
+  });
+  let started = null;
+  const begin = t.mock.method(State, 'begin', () => started);
+  t.after(() => toaApi());
+  Lobby(api);
+  const player = Object.assign(raidPlayer('entrant'), { where: IN_LOBBY });
+  player.getAttribute = ((original) => (key) => (key === 'toa:entry-warned' ? 1 : original(key)))(player.getAttribute);
+  const party = Parties.createParty(player);
+  t.after(() => party.disband());
+  t.mock.method(Shared, 'inLobby', () => true);
+  const entry = {
+    player, location: { getX: () => IN_LOBBY.x, getY: () => IN_LOBBY.y, getZ: () => 0 },
+    definition: { getName: () => 'Entry', getInteractions: () => ['Enter'] }, clickType: 1,
+  };
+  const closed = () => player.sent.some(([key, uid]) => key === 'closeSubInterface' && uid === Shared.OVERLAY_HUD_UID);
+  for (const handler of objects) handler(entry);
+  assert.equal(begin.mock.callCount(), 1, 'the entry ran');
+  assert.ok(!closed(), 'a start the raid refused leaves the player in the lobby, overlay and all');
+  started = { add() {}, enterRoom() {}, room: null };
+  for (const handler of objects) handler({ ...entry, handled: false });
+  assert.equal(begin.mock.callCount(), 2);
+  assert.ok(closed(), 'the party overlay (773) is the lobby’s and closes on the way in');
+});
+
+test('after a completion the party stays listed, and nobody walks back into the finished raid', (t) => {
+  const { PluginManager } = require('../dist/plugins/PluginManager');
+  const Lobby = require('../plugins/minigames/toa/Lobby.TombsOfAmascut');
+  const Parties = require('../plugins/minigames/toa/Parties.TombsOfAmascut');
+  const State = require('../plugins/minigames/toa/RaidState.TombsOfAmascut');
+  const Shared = toaApi();
+  CachePipeline.initialize();
+  const objects = [];
+  const noop = () => {};
+  const api = new Proxy({ core: PluginManager.getCoreApi(), emitCustomEvent: noop }, {
+    get: (target, key) => key in target ? target[key]
+      : key === 'onObjectInteraction' ? (handler) => objects.push(handler) : noop,
+  });
+  const begin = t.mock.method(State, 'begin', () => null);
+  t.after(() => toaApi());
+  Lobby(api);
+  t.mock.method(Shared, 'inLobby', () => true);
+  const warned = (player) => {
+    player.getAttribute = ((original) => (key) => (key === 'toa:entry-warned' ? 1 : original(key)))(player.getAttribute);
+    return player;
+  };
+  const leaver = warned(Object.assign(raidPlayer('leaver'), { where: IN_LOBBY }));
+  const looter = warned(raidPlayer('looter'));
+  const party = Parties.createParty(leaver);
+  party.addPlayer(looter);
+  t.after(() => party.disband());
+  const raid = new State.Raid(party, leaver);
+  raid.totalTicks = 1000;
+  raid.leave(leaver, { teleport: false, completed: true });
+  assert.equal(party.raid, raid, 'the raid stays the party’s while somebody is still in the vault');
+  const statements = t.mock.method(Shared, 'statement', noop);
+  const add = t.mock.method(raid, 'add');
+  const entry = {
+    player: leaver, location: { getX: () => IN_LOBBY.x, getY: () => IN_LOBBY.y, getZ: () => 0 },
+    definition: { getName: () => 'Entry', getInteractions: () => ['Enter'] }, clickType: 1,
+  };
+  for (const handler of objects) handler(entry);
+  assert.equal(add.mock.callCount(), 0, 'the entrance does not put a departed raider back in the finished raid');
+  assert.equal(begin.mock.callCount(), 0, 'nor start another run while a teammate is still inside');
+  assert.equal(statements.mock.callCount(), 1, 'it says why instead');
+  raid.leave(looter, { teleport: false, completed: true });
+  assert.equal(party.raid, null, 'the last one out ends the raid');
+  assert.ok(Parties.listed(party), 'and the party is still on the board, as live’s row at 3374');
+  assert.deepEqual(party.players, [leaver, looter]);
+});
+
+test('a completed run keeps the party; an abandon clears it', (t) => {
+  const { PluginManager } = require('../dist/plugins/PluginManager');
+  const State = require('../plugins/minigames/toa/RaidState.TombsOfAmascut');
+  const Parties = require('../plugins/minigames/toa/Parties.TombsOfAmascut');
+  const Shared = require('../plugins/minigames/toa/Shared.TombsOfAmascut');
+  CachePipeline.initialize();
+  Shared.bind({ core: PluginManager.getCoreApi(), emitCustomEvent: () => {} });
+  for (const completed of [true, false]) {
+    const player = raidPlayer(completed ? 'finished' : 'abandoning');
+    const party = Parties.createParty(player);
+    const raid = new State.Raid(party, player);
+    assert.equal(PartyStatus(player), 1, 'in a party');
+    if (completed) raid.totalTicks = 500;
+    player.sent.length = 0;
+    raid.leave(player, { teleport: false, completed });
+    assert.equal(Parties.listed(party), completed, completed ? 'still on the board' : 'off the board');
+    if (completed) {
+      assert.deepEqual(party.players, [player], 'the party outlives a completed run');
+      assert.ok(!player.sent.some(([key, id, value]) => key === 'sendVarbit' && id === Shared.VARBIT.PARTY_STATUS && value === 0),
+        'and its status never goes back to 0');
+      assert.equal(raid.lobby.raid, null, 'the raid itself is over');
+    } else {
+      assert.deepEqual(party.players, [], 'an abandoned run clears the party');
+      assert.ok(player.sent.some(([key, id, value]) => key === 'sendVarbit' && id === Shared.VARBIT.PARTY_STATUS && value === 0));
+    }
+    // Both exits write live's four: 3211, the two totals and the controller. The room counters
+    // (14374/14375) are left for the next challenge start, as live leaves them.
+    for (const [id, value] of [[Shared.VARBIT.KICKED_FROM_RAID, 0], [Shared.VARBIT.DAMAGE_DONE, 0],
+      [Shared.VARBIT.DAMAGE_TAKEN, 0]]) {
+      assert.ok(player.sent.some(([key, sent, sentValue]) => key === 'sendVarbit' && sent === id && sentValue === value), `${id} -> ${value}`);
+    }
+    for (const id of [Shared.VARBIT.DAMAGE_DONE_CURRENT, Shared.VARBIT.DAMAGE_TAKEN_CURRENT]) {
+      assert.ok(!player.sent.some(([key, sent]) => key === 'sendVarbit' && sent === id),
+        `${id} is not written on the way out`);
+    }
+    assert.ok(player.sent.some(([key, id, value]) => key === 'sendConfig' && id === Shared.VARP.MYCONTROLLER && value === -1),
+      'the raid controller varp goes to -1');
+    raid.dispose();
+    party.disband();
+  }
+});
+
+function PartyStatus(player) {
+  const { VARBIT } = require('../plugins/minigames/toa/Shared.TombsOfAmascut');
+  const sent = player.sent.filter(([key, id]) => key === 'sendVarbit' && id === VARBIT.PARTY_STATUS);
+  return sent.length === 0 ? 1 : sent.at(-1)[2];
+}
+
+test('abandoning a raid shows the warning box, waits for its continue, and only then asks', (t) => {
+  const { PluginManager } = require('../dist/plugins/PluginManager');
+  const { MultiChatboxPrompt } = require('../dist/game/model/menu/MultiChatboxPrompt');
+  const Raid = require('../plugins/minigames/toa/Raid.TombsOfAmascut');
+  const State = require('../plugins/minigames/toa/RaidState.TombsOfAmascut');
+  const Shared = require('../plugins/minigames/toa/Shared.TombsOfAmascut');
+  CachePipeline.initialize();
+  const core = PluginManager.getCoreApi();
+  const objects = [];
+  Shared.bind({ core, emitCustomEvent: () => {} });
+  const prompts = [];
+  const customs = new Map();
+  const api = new Proxy({
+    core,
+    onObjectInteraction: (handler) => objects.push(handler),
+    onCustomEvent: (name, handler) => customs.set(name, handler),
+    sendMultiChatboxPrompt: (player, title, ...pairs) => {
+      prompts.push({ player, title, pairs });
+      return MultiChatboxPrompt.showPrompt('TombsOfAmascut', player, title, pairs);
+    },
+  }, { get: (target, key) => target[key] ?? (() => {}) });
+  Raid(api);
+  const player = raidPlayer('leaver');
+  // As the real DialogueManager: opening a chain sends its first entry.
+  let chain = null;
+  player.getDialogueManager = () => ({
+    startDialogues: (builder) => {
+      chain = builder;
+      [...builder.getDialogues().values()][0].send(player);
+    },
+  });
+  const left = [];
+  t.mock.method(State, 'raidOf', () => ({
+    players: [player], member: () => ({ ghost: false }), roomFor: () => null,
+    leave: (who, options) => left.push(options),
+  }));
+  t.mock.method(Shared, 'inTombs', () => true);
+  const event = { player, objectId: 45844, definition: { getName: () => 'Exit', getInteractions: () => ['Exit'] }, clickType: 1 };
+  for (const handler of objects) handler(event);
+  assert.equal(event.handled, true, 'the exit handler took the click');
+
+  // What the player sees first: held, then the warning in messagebox 229 with its continue.
+  assert.deepEqual(player.sent[0], ['sendVarbit', Shared.VARBIT.BUSY, 1], 'busy 1 with the box, as live at 562');
+  const warning = player.sent.find(([key, text, uid]) => key === 'sendString' && uid === ((229 << 16) | 3));
+  assert.ok(warning && warning[1].includes('<col=ad2800>abandon the raid</col>')
+    && warning[1].includes('<col=ad2800>will not</col>'), 'the box carries live’s warning with its emphasis');
+  assert.ok(player.sent.some(([key, text, uid]) => key === 'sendString' && text === 'Click here to continue' && uid === ((229 << 16) | 4)),
+    'and its "Click here to continue"');
+  assert.ok(!player.sent.some(([key, id]) => key === 'sendChatboxInterface' && id === 219),
+    'the menu is not opened over the box: a multi prompt resets the chain and the warning would never show');
+  assert.deepEqual(player.messages, [], 'and it is no longer a chat line');
+
+  // The continue click, as the manager's next step: the two-option menu opens - after the box,
+  // never over it - and the box closing (the core's interface:closed for 229) releases the player.
+  const released = () => player.sent.some(([key, id, value]) => key === 'sendVarbit' && id === Shared.VARBIT.BUSY && value === 0);
+  [...chain.getDialogues().values()][1].send(player);
+  assert.ok(player.sent.some(([key, id]) => key === 'sendChatboxInterface' && id === 219), 'chatmenu 219 opens on the continue');
+  assert.ok(!released(), 'busy holds until the box has actually closed');
+  customs.get('interface:closed')({ player, interfaceId: 229 });
+  assert.ok(released(), 'the player is released as the box goes');
+  assert.deepEqual(player.sent.find(([key, id]) => key === 'sendClientScript' && id === 58).slice(2),
+    ['Abandon the raid?', 'Yes, abandon the raid.|No, I want to stay.'], 'with live’s title and both options');
+
+  // Choosing to abandon: live’s line, and the way out.
+  const [abandon] = prompts;
+  assert.equal(abandon.title, 'Abandon the raid?');
+  abandon.pairs[1]();
+  assert.deepEqual(player.messages, ['You abandon the raid and leave the Tombs of Amascut.']);
+  assert.equal(left.length, 1, 'and the raid is left');
+
+  // Walking away from the box instead of continuing: the chain never reaches its action, and the
+  // close alone must bring busy down, once.
+  player.sent.length = 0;
+  for (const handler of objects) handler({ ...event, handled: false });
+  assert.deepEqual(player.sent[0], ['sendVarbit', Shared.VARBIT.BUSY, 1]);
+  customs.get('interface:closed')({ player, interfaceId: 229 });
+  customs.get('interface:closed')({ player, interfaceId: 229 });
+  assert.equal(player.sent.filter(([key, id, value]) => key === 'sendVarbit' && id === Shared.VARBIT.BUSY && value === 0).length, 1,
+    'a box walked away from still releases the player');
+});
+
+/** The proxy api these unit files register through, with every handler kept by name. */
+function handlerApi(extra = {}) {
+  const handlers = { custom: new Map(), objects: [], npcs: [], buttons: new Map() };
+  const noop = () => {};
+  const api = new Proxy({ ...extra }, {
+    get: (target, key) => {
+      if (key in target) return target[key];
+      if (key === 'onCustomEvent') return (name, handler) => handlers.custom.set(name, handler);
+      if (key === 'onObjectInteraction') return (...args) => handlers.objects.push(args.length === 1 ? args[0] : args);
+      if (key === 'onNpcInteraction') return (name, options) => handlers.npcs.push([name, options]);
+      if (key === 'onInterfaceActionButton') return (uid, handler) => handlers.buttons.set(uid, handler);
+      return noop;
+    },
+  });
+  return { api, handlers };
+}
+
+test('the reward chest sends only its filled slots, opens its lid, and announces what it held', (t) => {
+  const { PluginManager } = require('../dist/plugins/PluginManager');
+  const Rewards = require('../plugins/minigames/toa/Rewards.TombsOfAmascut');
+  const State = require('../plugins/minigames/toa/RaidState.TombsOfAmascut');
+  const Shared = require('../plugins/minigames/toa/Shared.TombsOfAmascut');
+  CachePipeline.initialize();
+  const events = [];
+  Shared.bind({ core: PluginManager.getCoreApi(), emitCustomEvent: (name, event) => events.push({ name, ...event }) });
+  const { api, handlers } = handlerApi({ core: PluginManager.getCoreApi(), emitCustomEvent: (name, event) => events.push({ name, ...event }) });
+  Rewards(api);
+  const player = raidPlayer('looter');
+  player.setAttribute('toa:loot', [{ id: 1615, amount: 46 }, { id: 1603, amount: 188 }]);
+  const set = [];
+  const room = {
+    key: 'REWARD', destroyed: false,
+    setObject: (...args) => set.push(args),
+    objectAt: () => ({ getId: () => 29994 }),
+    lootTaken() {},
+    roomPlayers: () => [player],
+  };
+  t.mock.method(State, 'raidOf', () => ({ players: [player], roomFor: () => room, area: null, chestSlots: new Map([[player, 0]]) }));
+  const object = { getId: () => 29994, getLocation: () => ({ getX: () => 3686, getY: () => 5145, getZ: () => 0 }), getType: () => 10, getFace: () => 1 };
+  player.sent.length = 0;
+  for (const handler of handlers.objects) handler({ player, objectId: 29994, object, clickTarget: 'object' });
+  const inventory = player.sent.find(([key, id]) => key === 'sendInventory' && id === 811);
+  assert.deepEqual(inventory, ['sendInventory', 811, 2, [{ id: 1615, amount: 46 }, { id: 1603, amount: 188 }]],
+    'the two filled slots, as live’s update_inv_full carries them');
+  assert.ok(player.sent.some(([key, script, ...args]) => key === 'sendClientScript' && script === 2524 && args[0] === -1),
+    'toplevel_mainmodal_open before the interface');
+  assert.ok(player.sent.some(([key, sound, volume, delay]) => key === 'sendSound' && sound === 52 && volume === 1 && delay === 20),
+    'chest_open, 20 cycles late');
+  assert.deepEqual(set[0], [44788, { x: 3686, y: 5145, z: 0 }, 10, 1], 'the open chest loc');
+  assert.ok(player.sent.some(([key, id, value]) => key === 'sendConfig' && id === 3606 && value === 0),
+    'TOA_PERSONAL_CONTRIBUTION back to 0');
+  const announced = events.filter((event) => event.name === 'drops:received');
+  assert.deepEqual(announced.map((event) => event.drops), [[{ itemId: 1615, amount: 46 }, { itemId: 1603, amount: 188 }]],
+    'the Valuable drop lines are the generic notification plugin’s, handed the stacks');
+
+  // Closed and opened again (a partial take, or the lobby's niche later): the lines went out once.
+  handlers.custom.get('interface:closed')({ player, interfaceId: Shared.INTERFACE.LOOT });
+  assert.deepEqual(set.at(-1), [29994, { x: 3686, y: 5145, z: 0 }, 10, 1], 'the lid goes back as the loot closes');
+  for (const handler of handlers.objects) handler({ player, objectId: 29994, object, clickTarget: 'object' });
+  assert.equal(events.filter((event) => event.name === 'drops:received').length, 1, 'a reopened chest announces nothing again');
+  handlers.custom.get('interface:closed')({ player, interfaceId: Shared.INTERFACE.LOOT });
+
+  // An emptied chest says so and keeps its lid shut: no loot interface would ever close it.
+  player.setAttribute('toa:loot', []);
+  set.length = 0;
+  player.sent.length = 0;
+  for (const handler of handlers.objects) handler({ player, objectId: 29994, object, clickTarget: 'object' });
+  assert.deepEqual(set, [], 'no open chest loc on an empty chest');
+  assert.ok(!player.sent.some(([key, sound]) => key === 'sendSound' && sound === 52), 'and no lid sound');
+  assert.ok(!player.sent.some(([key, id]) => key === 'sendConfig' && id === 3606), 'nor a contribution reset');
+});
+
+test('a boss’s book and trophy are dropped by the room alone, not by the NPC table as well', () => {
+  const State = require('../plugins/minigames/toa/RaidState.TombsOfAmascut');
+  const Shared = require('../plugins/minigames/toa/Shared.TombsOfAmascut');
+  Shared.bind({ core: require('../dist/plugins/PluginManager').PluginManager.getCoreApi() });
+  const room = { key: 'APMEKEN_BOSS' };
+  const event = {
+    npc: { __toaRoom: room },
+    drops: [{ itemId: 27304, amount: 1 }, { itemId: 27221, amount: 1 }, { itemId: 526, amount: 1 }],
+  };
+  State.suppressBossTableDrops(event);
+  assert.deepEqual(event.drops, [{ itemId: 526, amount: 1 }], 'Apmeken’s capture and the Big banana are the room’s');
+  const notRaid = { npc: {}, drops: [{ itemId: 27304, amount: 1 }] };
+  State.suppressBossTableDrops(notRaid);
+  assert.equal(notRaid.drops.length, 1, 'an NPC outside a raid keeps its table');
+});
+
+test('the helpful spirit offers its packs on one click: the first meeting’s box, then the packs on its continue', (t) => {
+  const { PluginManager } = require('../dist/plugins/PluginManager');
+  const Nexus = require('../plugins/minigames/toa/Nexus.TombsOfAmascut');
+  const State = require('../plugins/minigames/toa/RaidState.TombsOfAmascut');
+  const Shared = require('../plugins/minigames/toa/Shared.TombsOfAmascut');
+  CachePipeline.initialize();
+  Shared.bind({ core: PluginManager.getCoreApi(), emitCustomEvent: () => {} });
+  const rooms = new Map();
+  t.mock.method(State, 'registerRoom', (key, Room) => rooms.set(key, Room));
+  const { api, handlers } = handlerApi({ core: PluginManager.getCoreApi() });
+  Nexus(api);
+  const room = new (rooms.get('MAIN_HALL'))({ area: null, original: new Set(['claimant']) }, { key: 'MAIN_HALL', spawn: { x: 3550, y: 5161, z: 0 } });
+  room.packs = [[[1, 1]], [[2, 1]], [[3, 1]]];
+  const player = raidPlayer('claimant');
+  const raid = { players: [player], member: (who) => { const member = { canClaimSupplies: true }; raid.members.set(who, member); return member; }, members: new Map(), area: null };
+  t.mock.method(State, 'roomOf', () => room);
+  t.mock.method(State, 'raidOf', () => raid);
+  const claim = handlers.npcs.find(([name]) => name === 'Helpful Spirit')[1].Claim;
+  // As the real DialogueManager: opening a chain sends its first entry.
+  let chain = null;
+  player.getDialogueManager = () => ({
+    startDialogues: (builder) => {
+      chain = builder;
+      [...builder.getDialogues().values()][0].send(player);
+    },
+  });
+  const packs = () => player.sent.filter(([key, id]) => key === 'sendInterface' && id === 777).length;
+  // The first meeting (public captures: the click, ITT_MET_TRADER and the box, the packs on its continue).
+  player.sent.length = 0;
+  claim({ player });
+  assert.ok(player.sent.some(([key, id, value]) => key === 'sendVarbit' && id === Shared.VARBIT.MET_TRADER && value === 1),
+    'ITT_MET_TRADER goes to 1 with the box');
+  assert.ok(player.sent.some(([key, text]) => key === 'sendString' && /looks at you without saying a word/.test(text)), 'the spirit’s line');
+  assert.equal(packs(), 0, 'not over the box');
+  [...chain.getDialogues().values()][1].send(player);
+  assert.equal(packs(), 1, 'the packs open on the box’s continue - no second click on the spirit');
+  // Met already (rev 243, ticks 1179-1180): the click opens them, with no box.
+  chain = null;
+  player.sent.length = 0;
+  claim({ player });
+  assert.equal(chain, null, 'no box once met');
+  assert.equal(packs(), 1, 'the packs open at once');
+});
+
+test('the nexus deposit pot stands where live puts it', (t) => {
+  const { PluginManager } = require('../dist/plugins/PluginManager');
+  const Nexus = require('../plugins/minigames/toa/Nexus.TombsOfAmascut');
+  const State = require('../plugins/minigames/toa/RaidState.TombsOfAmascut');
+  const Shared = require('../plugins/minigames/toa/Shared.TombsOfAmascut');
+  CachePipeline.initialize();
+  Shared.bind({ core: PluginManager.getCoreApi(), emitCustomEvent: () => {} });
+  const rooms = new Map();
+  t.mock.method(State, 'registerRoom', (key, Room) => rooms.set(key, Room));
+  const { api } = handlerApi({ core: PluginManager.getCoreApi() });
+  Nexus(api);
+  const set = [];
+  const room = new (rooms.get('MAIN_HALL'))({ area: null, original: new Set(['claimant']) }, { key: 'MAIN_HALL', spawn: { x: 3550, y: 5161, z: 0 } });
+  Object.assign(room, {
+    eligibleForSupplies: new Set(),
+    raid: { original: new Set(['claimant']), settings: { supplyFactor: () => 1, raidLevel: 355, isActive: () => false } },
+    setObject: (...args) => set.push(args),
+    spawn: () => ({ getMovementQueue: () => ({ setBlockMovement() {} }) }),
+  });
+  room.offerSupplies();
+  assert.deepEqual(set[0].slice(1), [{ x: 3547, y: 5154, z: 0 }, 10, 2], 'toa_pottery_bankdeposit, shape 10 turned twice');
+  assert.equal(set[0][0], Shared.core().ObjectIdentifiers.DEPOSIT_POT);
+});
+
+test('a solo death says nothing about respawning; a wipe’s attempts line is ef1020', (t) => {
+  const { PluginManager } = require('../dist/plugins/PluginManager');
+  const Shared = require('../plugins/minigames/toa/Shared.TombsOfAmascut');
+  CachePipeline.initialize();
+  const solo = raidPlayer('lonely');
+  const { raid, room } = raidFixture(t, [solo]);
+  Shared.bind({ core: PluginManager.getCoreApi(), emitCustomEvent: () => {} });
+  room.stage = 'started';
+  room.challengePlayers = () => [solo];
+  solo.sent.length = 0;
+  raid.onPlayerDied(solo);
+  assert.deepEqual(solo.messages, ['You have died. Total deaths: <col=ff0000>1</col>.'],
+    'no "You will respawn" line in solo (live sends it only when a teammate stands)');
+
+  const first = raidPlayer('first');
+  const second = raidPlayer('second');
+  const pair = raidFixture(t, [first, second]);
+  pair.room.stage = 'started';
+  // The line is about the room's fight: a teammate still standing in it keeps it.
+  pair.room.challengePlayers = () => [first, second];
+  first.sent.length = 0;
+  pair.raid.onPlayerDied(first);
+  assert.ok(first.messages.some((message) => message.includes('You will respawn when your party')), 'the party line when someone else stands');
+
+  // A wipe: nobody in the room is left standing, so an attempt is spent.
+  const fallen = [raidPlayer('fallen1', { hitpoints: 0 }), raidPlayer('fallen2', { hitpoints: 0 })];
+  const wipe = raidFixture(t, fallen);
+  wipe.room.stage = 'started';
+  wipe.raid.teamDeaths = 0;
+  wipe.raid.permittedTeamDeaths = 3;
+  for (const player of fallen) player.messages.length = 0;
+  wipe.raid.checkTeamWipe(wipe.room);
+  assert.ok(fallen[0].messages.some((message) => message === 'Your party failed to complete the challenge. You have <col=ef1020>2</col> attempts remaining...'),
+    'ef1020, not red (live’s first wipe says 2 of 3 left)');
+});
+
+test('crossing a barrier is a walk with the face reset, not a run facing back at it', (t) => {
+  const { PluginManager } = require('../dist/plugins/PluginManager');
+  const { Player } = require('../dist/game/entity/impl/player/Player');
+  const { PlayerSession } = require('../dist/net/PlayerSession');
+  const core = PluginManager.getCoreApi();
+  CachePipeline.initialize();
+  const Shared = require('../plugins/minigames/toa/Shared.TombsOfAmascut');
+  const State = require('../plugins/minigames/toa/RaidState.TombsOfAmascut');
+  Shared.bind({ core });
+  const channel = { kind: 'test', remoteAddress: '127.0.0.1', isOpen: () => true, send: () => true, close() {}, onData() {}, onError() {}, onClose() {} };
+  const player = new Player(new PlayerSession(channel), new core.Location(3795, 5281, 0));
+  player.setIndex(1301);
+  player.setUsername('crossing');
+  player.setNeedsPlacement(false);
+  player.setRegistered(true);
+  // The click faces the barrier's tile, and live carries that as `facing type=reset`, not an angle.
+  player.setPositionToFace(new core.Location(3796, 5281, 0));
+  t.after(() => player.setRegistered(false));
+  State.walkThrough(player, { getLocation: () => new core.Location(3796, 5281, 0) });
+  assert.deepEqual([player.getLocation().getX(), player.getLocation().getY()], [3797, 5281], 'the far tile, both steps taken at once');
+  assert.equal(player.isNeedsPlacement(), false, 'no placement: that is what the encoder sends as a teleport');
+  assert.equal(player.getTemporaryMovementType(), 1, 'live reads the two-tile move as a walk');
+  assert.equal(player.getWalkingDirection(), core.Direction.fromDeltas(1, 0), 'a walk step, which is the movement type the update block carries');
+  assert.equal(player.getRunningDirection().getId(), -1, 'and no run step beside it');
+  assert.equal(player.getPositionToFace(), null, 'the click’s face is cleared, so the block carries no backwards angle');
+});
+
+test('crossing through the funnel keeps that cleared face, on the crossing tick and the one after', (t) => {
+  const { PluginManager } = require('../dist/plugins/PluginManager');
+  const { Player } = require('../dist/game/entity/impl/player/Player');
+  const { PlayerSession } = require('../dist/net/PlayerSession');
+  const core = PluginManager.getCoreApi();
+  CachePipeline.initialize();
+  const Shared = require('../plugins/minigames/toa/Shared.TombsOfAmascut');
+  const State = require('../plugins/minigames/toa/RaidState.TombsOfAmascut');
+  Shared.bind({ core });
+  // The real funnel, as the click arrives: it faces the object, then the barrier's own walk runs.
+  const handlers = [];
+  Shared.onObject({ onObjectInteraction: (handler) => handlers.push(handler) }, 'Barrier', (event) => {
+    State.walkThrough(event.player, event.object);
+    return true;
+  });
+  const channel = { kind: 'test', remoteAddress: '127.0.0.1', isOpen: () => true, send: () => true, close() {}, onData() {}, onError() {}, onClose() {} };
+  const player = new Player(new PlayerSession(channel), new core.Location(3795, 5281, 0));
+  player.setIndex(1302);
+  player.setUsername('crosser');
+  player.setNeedsPlacement(false);
+  player.setRegistered(true);
+  t.after(() => player.setRegistered(false));
+  handlers[0]({
+    player, object: { getLocation: () => new core.Location(3796, 5281, 0) }, clickType: 2,
+    definition: { getName: () => 'Barrier', getInteractions: () => ['Pass'] },
+  });
+  assert.deepEqual([player.getLocation().getX(), player.getLocation().getY()], [3797, 5281]);
+  assert.equal(player.getPositionToFace(), null, 'the crossing tick carries no angle');
+  core.TaskManager.process();
+  assert.equal(player.getPositionToFace(), null, 'and the funnel does not put one back on the tick after it');
+});
+
+// ---------------------------------------------------------------------------------------------
+// Round 2: points credited where they land, the completion's order, and the core seams ToA needs.
+
+/**
+ * A raid's damage as the client sees it: a real player, a real NPC and the raid's own hook. `attack`
+ * is what core fires when the attack is queued (`onPlayerDealtDamage`, with the PendingHit), `land`
+ * is the impact: the PendingHit's own parts through the target's hit queue, so HitQueue ->
+ * decrementHealth -> onApplied is the path the credit takes.
+ */
+function creditFixture(t, { hitpoints = 500, points = 1 } = {}) {
+  const { PluginManager } = require('../dist/plugins/PluginManager');
+  const { Player } = require('../dist/game/entity/impl/player/Player');
+  const { PlayerSession } = require('../dist/net/PlayerSession');
+  const { NPC } = require('../dist/game/entity/impl/npc/NPC');
+  const Shared = require('../plugins/minigames/toa/Shared.TombsOfAmascut');
+  const State = require('../plugins/minigames/toa/RaidState.TombsOfAmascut');
+  const Parties = require('../plugins/minigames/toa/Parties.TombsOfAmascut');
+  const core = PluginManager.getCoreApi();
+  CachePipeline.initialize();
+  new NpcDefinitionLoader().load();
+  Shared.bind({ core, emitCustomEvent: () => {} });
+  const channel = { kind: 'test', remoteAddress: '127.0.0.1', isOpen: () => true, send: () => true, close() {}, onData() {}, onError() {}, onClose() {} };
+  const player = new Player(new PlayerSession(channel), new core.Location(3544, 5408, 0));
+  player.setIndex(9001);
+  player.setUsername('toahitter');
+  player.setRegistered(true);
+  player.setNeedsPlacement(false);
+  player.setHitpoints(99);
+  const sent = [];
+  const sender = new Proxy({}, {
+    get: (target, key) => target[key] ?? ((...args) => { sent.push([key, ...args]); return sender; }),
+  });
+  player.getPacketSender = () => sender;
+  const party = Parties.createParty(player);
+  const raid = new State.Raid(party, player);
+  raid.add(player);
+  const room = new State.Room(raid, {
+    key: 'SCABARAS_BOSS', spawn: { x: 3535, y: 5408, z: 0 },
+    bounds: { minX: 3543, minY: 5400, maxX: 3559, maxY: 5416, z: 0 },
+  });
+  raid.rooms.set(room.key, room);
+  raid.roomKey = room.key;
+  raid.member(player).roomKey = room.key;
+  room.stage = State.STAGE.STARTED;
+  const npc = NPC.create(Npcs.SOLDIER_SCARAB, new core.Location(3545, 5408, 0));
+  npc.setIndex(9002);
+  npc.setRegistered(true);
+  npc.setNeedsPlacement(false);
+  npc.setMaxHitpoints(hitpoints);
+  npc.setHitpoints(hitpoints);
+  npc.__toaRoom = room;
+  npc.__toaPoints = points;
+  const hooks = {};
+  const { api } = handlerApi({
+    core,
+    onPlayerDealtDamage: (handler) => { hooks.dealt = handler; },
+    onCombatHitResolved: (handler) => { hooks.hit = handler; },
+  });
+  require('../plugins/minigames/toa/Raid.TombsOfAmascut')(api);
+  const method = new (class extends core.CombatMethod { type() { return core.CombatType.MELEE; } })();
+  let cycle = 500;
+  const attack = (damage) => {
+    const pending = new core.PendingHit(player, npc, method,
+      { delay: 0, damage, rollAccuracy: false, experience: false, handleAfterHitEffects: false });
+    hooks.dealt({ player, target: npc, hit: pending });
+    return pending;
+  };
+  const land = (pending) => {
+    const queue = npc.getCombat().getHitQueue();
+    queue.addPendingDamage(pending.getHits());
+    queue.process(cycle++);
+  };
+  t.after(() => {
+    npc.setRegistered(false);
+    player.setRegistered(false);
+    raid.dispose();
+    party.disband();
+  });
+  return { player, sent, raid, room, npc, hooks, attack, land, Shared, State, core };
+}
+
+test('room points are credited for the health a hit lands for, not for the roll it was queued with', (t) => {
+  const { raid, npc, player, attack, land } = creditFixture(t, { hitpoints: 40 });
+  const member = raid.member(player);
+  // Two hits in flight on a 40-hitpoint boulder: each one was capped at the 40 hitpoints standing
+  // when it was queued, so crediting at the attack paid 80 for 40 damage.
+  const first = attack(100);
+  const second = attack(100);
+  assert.equal(member.roomPoints, 0, 'nothing is credited at the attack');
+  land(first);
+  land(second);
+  assert.equal(npc.getHitpoints(), 0);
+  assert.equal(member.roomPoints, 40, 'the health both hits took, once');
+  assert.equal(member.damageDone, 40, 'and the counter live shows says 40 too');
+});
+
+test('a hit the room cuts credits only what it takes, and an immune one credits nothing', (t) => {
+  const { raid, room, npc, player, attack, land, State } = creditFixture(t, { hitpoints: 500 });
+  const member = raid.member(player);
+  // The room cuts the part in place at the impact, as Akkha's floor does (`clampToFloor`) and the
+  // Wardens' filter does (`zeroHit`); the PendingHit is never replaced.
+  const floored = attack(100);
+  for (const part of floored.getHits()) part.setDamage(20);
+  floored.updateTotalDamage();
+  land(floored);
+  assert.equal(member.roomPoints, 20, 'the 20 the floor left, not the 100 that was rolled');
+  const immune = attack(80);
+  for (const part of immune.getHits()) part.setDamage(0);
+  immune.updateTotalDamage();
+  land(immune);
+  assert.equal(member.roomPoints, 20, 'an immune hit pays nothing');
+  assert.equal(npc.getHitpoints(), 480);
+  // A hit still in flight when the room completes: its points were settled with the room.
+  const late = attack(30);
+  room.stage = State.STAGE.COMPLETED;
+  land(late);
+  assert.equal(member.roomPoints, 20, 'and a hit landing after the room completed pays nothing either');
+});
+
+test('the damage counters leave out an NPC worth no points, as live’s do', (t) => {
+  const { raid, npc, player, sent, attack, land, Shared } = creditFixture(t, { points: 0 });
+  const member = raid.member(player);
+  land(attack(30));
+  const counters = sent.filter(([key, id]) => key === 'sendVarbit'
+    && (id === Shared.VARBIT.DAMAGE_DONE || id === Shared.VARBIT.DAMAGE_DONE_CURRENT));
+  assert.deepEqual(counters, [], 'the Wardens’ core takes splats with no counter');
+  assert.equal(member.damageDone, 0, 'nor does it count towards the raid’s total');
+  assert.equal(member.roomPoints, 0, 'and it is worth nothing');
+  assert.equal(npc.__toaDamageBy.get(player), 30, 'but the NPC still remembers who hit it');
+});
+
+test('a completion sends the path’s rumbling before the drop, which stays on the boss and lasts', (t) => {
+  const { PluginManager } = require('../dist/plugins/PluginManager');
+  const Shared = require('../plugins/minigames/toa/Shared.TombsOfAmascut');
+  const State = require('../plugins/minigames/toa/RaidState.TombsOfAmascut');
+  const core = PluginManager.getCoreApi();
+  CachePipeline.initialize();
+  const order = [];
+  Shared.bind({
+    core: {
+      ...core,
+      World: { getProcessCycle: () => 100 },
+      ItemOnGroundManager: {
+        registerLocation: (player, item, tile, area, options) => order.push(['drop', item.getId(), tile, options]),
+      },
+    },
+    emitCustomEvent: (name) => order.push([name]),
+  });
+  const player = raidPlayer('dropper');
+  // The book is already read, as live's account had it: only the trophy drops, as at tick 573.
+  player.getPacketSender = () => ({ getVarbit: () => 1 });
+  player.sendMessage = (message) => order.push(['say', message]);
+  const raid = Object.assign(Object.create(State.Raid.prototype), {
+    settings: { isActive: (key) => key === 'WALK_THE_PATH' },
+    pathsCompleted: [], pathLevels: [0, 0, 0, 0], pathKey: null, results: [],
+    players: [player], original: new Set(['dropper']), area: null,
+    sendPathLevels: () => {},
+    completeRoomPoints: () => {}, revive: () => {}, sendCompletionMessages: () => {},
+    member: () => ({ points: 5000, roomPoints: 0, roomScores: [], tallies: {} }),
+  });
+  const room = Object.assign(Object.create(State.Room.prototype), {
+    raid, def: { key: 'APMEKEN_BOSS', boss: 'Ba-Ba', path: 'APMEKEN', spawn: { x: 3792, y: 5408, z: 0 } },
+    stage: State.STAGE.STARTED, startCycle: 100, teamSize: 1, diedHere: new Set(), npcs: new Set(), objects: new Map(),
+    taskKey: {}, failed: false, destroyed: false,
+    roomPlayers: () => [player],
+    inChallenge: () => true,
+    cancelTasks: () => {}, closeBossHud: () => {}, onComplete: () => {},
+    lootSource: () => ({ __toaDamageBy: new Map([[player, 300]]) }),
+  });
+  t.after(() => Shared.bind({ core }));
+  room.complete();
+  // Live, tick 573: the completion, the two rumblings, then the banana and its line.
+  assert.equal(order[0][0], 'say');
+  assert.ok(order[0][1].startsWith('Challenge complete: Ba-Ba.'), order[0][1]);
+  for (const index of [1, 2]) {
+    assert.equal(order[index][0], 'say');
+    assert.match(order[index][1], /^You hear a mysterious rumbling coming from the Path of \w+\.<\/col>$/,
+      'live’s rumbling line closes a colour: it ends in </col>');
+  }
+  assert.equal(order[3][0], 'drop');
+  assert.equal(order[3][1], 27221, 'the trophy');
+  assert.deepEqual({ x: order[3][2].getX(), y: order[3][2].getY(), z: order[3][2].getZ() },
+    { x: 3812, y: 5407, z: 0 }, 'on the boss’s body');
+  assert.deepEqual({ ...order[3][3] }, { goesGlobal: false, despawnDelay: 18000 },
+    'with live’s long despawn');
+  assert.deepEqual(order.slice(4).map(([name]) => name), ['drops:received', 'loot-tracker:add-npc'],
+    'and its two lines after the object, as live sends them');
+});
+
+test('replacing a map object with a non-blocking one frees its tiles to walk', (t) => {
+  const { PluginManager } = require('../dist/plugins/PluginManager');
+  const { RegionManager } = require('../dist/game/collision/RegionManager');
+  const { Location } = require('../dist/game/model/Location');
+  const { MapObjects } = require('../dist/game/entity/impl/object/MapObjects');
+  const { GameObject } = require('../dist/game/entity/impl/object/GameObject');
+  const core = PluginManager.getCoreApi();
+  CachePipeline.initialize();
+  RegionManager.init();
+  const player = raidPlayer('walker');
+  const { raid, room, Shared } = raidFixture(t, [player]);
+  const tiles = [5279, 5280, 5281].map((y) => new Location(3820, y, 0));
+  const blocked = () => tiles.map((tile) => RegionManager.blocked(tile, raid.area));
+  // The map store fills as regions load, and a test process need not have this one's: put the map's
+  // own copy of the exit barrier (id, shape, face and its clipping) where the cache would have it.
+  for (const tile of tiles) {
+    if (MapObjects.getType(tile, 10, null)) continue;
+    MapObjects.add(new GameObject(45135, tile, 10, 1, null).markMapOriginal());
+  }
+  assert.deepEqual(blocked(), [true, true, true]);
+  // As Apmeken's completion replaces each tile with live's invisible non-blocking form (29733).
+  for (const tile of tiles) room.setObject(29733, { x: tile.getX(), y: tile.getY(), z: 0 }, 10, 1);
+  assert.deepEqual(blocked(), [false, false, false], 'the map’s copy stopped clipping with the replacement');
+  assert.deepEqual(tiles.map((tile) => room.objectAt({ x: tile.getX(), y: tile.getY(), z: 0 }, 10).getId()),
+    [29733, 29733, 29733], 'and the client is shown the open form');
+  assert.ok(Shared.floorFree(raid.area, tiles[1]), 'so the player can step from (3819,5280) to (3821,5280)');
+  room.resetObjects();
+  assert.deepEqual(blocked(), [true, true, true], 'the closed barrier comes back with its clipping');
+});
+
+test('the raid’s music is the room’s, and a room without one keeps the area’s ambience', (t) => {
+  const { raid, room, State } = raidFixture(t, [raidPlayer('listener')]);
+  assert.equal(State.Room.prototype.getMusicTrack(), null, 'a room with no track of its own says nothing');
+  assert.equal(raid.area.getMusicTrack(raid.players[0]), null, 'so the area leaves the ambience playing');
+  room.getMusicTrack = (player) => (room.isStarted() ? 741 : null);
+  assert.equal(raid.area.getMusicTrack(raid.players[0]), null, 'a boss’s track waits for its challenge');
+  room.start();
+  assert.equal(raid.area.getMusicTrack(raid.players[0]), 741, 'and the area asks the player’s room for it');
+});
+
+test('the Apmeken arena’s entry lands on the one tile live uses', () => {
+  const { ROOMS } = require('../plugins/minigames/toa/Shared.TombsOfAmascut');
+  assert.deepEqual({ ...ROOMS.APMEKEN_BOSS.spawn, spread: ROOMS.APMEKEN_BOSS.spread },
+    { x: 3792, y: 5408, z: 0, spread: { x: 0, y: 0 } },
+    'live teleports the party to (3792,5408) and nowhere else (rev 243 capture, tick 309)');
+});
+
+// ---------------------------------------------------------------------------------------------
+// The five core seams this patch adds for the room patches: each plugin-facing name, driven.
+
+test('an NPC route can reach a diagonal tile, and a wall on the way still refuses it', (t) => {
+  const { PluginManager } = require('../dist/plugins/PluginManager');
+  const { Player } = require('../dist/game/entity/impl/player/Player');
+  const { PlayerSession } = require('../dist/net/PlayerSession');
+  const { NPC } = require('../dist/game/entity/impl/npc/NPC');
+  const { PathFinder } = require('../dist/game/model/movement/path/PathFinder');
+  const { RegionManager } = require('../dist/game/collision/RegionManager');
+  const core = PluginManager.getCoreApi();
+  CachePipeline.initialize();
+  RegionManager.init();
+  new NpcDefinitionLoader().load();
+  const channel = { kind: 'test', remoteAddress: '127.0.0.1', isOpen: () => true, send: () => true, close() {}, onData() {}, onError() {}, onClose() {} };
+  const player = new Player(new PlayerSession(channel), new core.Location(3544, 5408, 0));
+  player.setIndex(1310);
+  player.setUsername('diagonal');
+  player.setNeedsPlacement(false);
+  player.setRegistered(true);
+  const npc = NPC.create(Npcs.SOLDIER_SCARAB, new core.Location(3545, 5409, 0));
+  npc.setRegistered(true);
+  npc.setNeedsPlacement(false);
+  t.after(() => { npc.setRegistered(false); player.setRegistered(false); });
+  assert.equal(PathFinder.reachedEntity(player, npc), false, 'the route finder’s own one-tile reach has no corners');
+  assert.equal(PathFinder.reachedEntityWithinTile(player, npc), true, 'the corner beside it counts');
+  // Zebak's jug push sets `reachDiagonal` on the NPC route event; the route itself is untouched.
+  const fired = [];
+  player.getMovementQueue().walkToEntity(npc, () => fired.push('pushed'), 1, false, false, 1, true);
+  assert.deepEqual(fired, ['pushed'], 'the push fires from the corner, with no step first');
+  // A corner the map does not let them step through does not count: (3691,5280) is a wall, so the
+  // diagonal from (3690,5280) to (3691,5281) is refused.
+  player.setLocation(new core.Location(3690, 5280, 0));
+  npc.setLocation(new core.Location(3691, 5281, 0));
+  assert.equal(PathFinder.reachedEntityWithinTile(player, npc), false, 'no wall between them, either');
+});
+
+test('an exact move can end past the tile the NPC stands on, as a spawn that glides out does', (t) => {
+  const { PluginManager } = require('../dist/plugins/PluginManager');
+  const { NPC } = require('../dist/game/entity/impl/npc/NPC');
+  const { PlayerSession } = require('../dist/net/PlayerSession');
+  const core = PluginManager.getCoreApi();
+  CachePipeline.initialize();
+  new NpcDefinitionLoader().load();
+  const spawn = new core.Location(3808, 5166, 1);
+  const npc = NPC.create(Npcs.ZEBAK, spawn);
+  npc.setRegistered(true);
+  npc.setNeedsPlacement(false);
+  t.after(() => npc.setRegistered(false));
+  npc.exactMove(spawn, { endOffsetX: 1, endOffsetY: 0, angle: 512 });
+  assert.deepEqual([npc.getLocation().getX(), npc.getLocation().getY()], [3808, 5166], 'its own tile stays where it is');
+  const move = npc.getExactMove();
+  assert.deepEqual([move.endOffsetX, move.endOffsetY, move.angle], [1, 0, 512]);
+  const view = PlayerSession.prototype.exactMoveView.call({}, move, npc.getLocation());
+  assert.equal(view.startDeltaX, 0, 'the glide starts on its own tile');
+  assert.deepEqual([view.endDeltaX, view.endDeltaY], [1, 0], 'and ends one tile out on the client');
+  // Without an offset nothing changes for the ordinary glide.
+  npc.exactMove(new core.Location(3810, 5166, 1));
+  const plain = PlayerSession.prototype.exactMoveView.call({}, npc.getExactMove(), npc.getLocation());
+  assert.deepEqual([plain.startDeltaX, plain.endDeltaX], [-2, 0], 'the old two-tile glide, as before');
+});
+
+test('an NPC can be sent with no overhead hitpoints bar, and a head bar can be taken away', (t) => {
+  const { PluginManager } = require('../dist/plugins/PluginManager');
+  const { Player } = require('../dist/game/entity/impl/player/Player');
+  const { PlayerSession } = require('../dist/net/PlayerSession');
+  const { NPC } = require('../dist/game/entity/impl/npc/NPC');
+  const core = PluginManager.getCoreApi();
+  CachePipeline.initialize();
+  new NpcDefinitionLoader().load();
+  const channel = { kind: 'test', remoteAddress: '127.0.0.1', isOpen: () => true, send: () => true, close() {}, onData() {}, onError() {}, onClose() {} };
+  const session = new PlayerSession(channel);
+  const player = new Player(session);
+  session.setPlayer(player);
+  player.setIndex(1320);
+  player.setUsername('bars');
+  player.setNeedsPlacement(false);
+  player.setRegistered(true);
+  const npc = NPC.create(Npcs.SOLDIER_SCARAB, new core.Location(3545, 5408, 0));
+  npc.setRegistered(true);
+  npc.setNeedsPlacement(false);
+  npc.setMaxHitpoints(100);
+  npc.setHitpoints(100);
+  t.after(() => { npc.setRegistered(false); player.setRegistered(false); });
+  const view = () => PlayerSession.prototype.createActorUpdates.call(session, npc, npc.getMaxHitpoints(), false);
+  npc.showHitsplat(10, null, undefined, player);
+  assert.deepEqual(view().health, { current: 100, max: 100, bar: undefined }, 'a hit sends the hitpoints bar as usual');
+  // The Wardens’ core: every splat, no bar over its head.
+  npc.setHealthBarVisible(false);
+  npc.showHitsplat(10, null, undefined, player);
+  const bare = view();
+  assert.ok(bare.hits?.length, 'the splat still goes out');
+  assert.equal(bare.health, undefined, 'with no hitpoints bar');
+  npc.setHealthBarVisible(true);
+  // Kephri’s phase three takes her bar away: `removeHeadbar` marks it removed, which `npcViews`
+  // passes on and the encoder writes as the client's own removed form (duration 32767).
+  npc.removeHeadbar(13);
+  assert.deepEqual(npc.getHeadbars(), [{ id: 13, remove: true }]);
+});
+
+test('a splat the room sets keeps its type, and a max hit takes its max-hit form', (t) => {
+  const { PluginManager } = require('../dist/plugins/PluginManager');
+  const { Player } = require('../dist/game/entity/impl/player/Player');
+  const { PlayerSession } = require('../dist/net/PlayerSession');
+  const { NPC } = require('../dist/game/entity/impl/npc/NPC');
+  const core = PluginManager.getCoreApi();
+  CachePipeline.initialize();
+  new NpcDefinitionLoader().load();
+  const channel = { kind: 'test', remoteAddress: '127.0.0.1', isOpen: () => true, send: () => true, close() {}, onData() {}, onError() {}, onClose() {} };
+  const session = new PlayerSession(channel);
+  const player = new Player(session);
+  session.setPlayer(player);
+  player.setIndex(1330);
+  player.setUsername('splats');
+  player.setNeedsPlacement(false);
+  player.setRegistered(true);
+  const npc = NPC.create(Npcs.KEPHRI, new core.Location(3555, 5408, 0));
+  npc.setRegistered(true);
+  npc.setNeedsPlacement(false);
+  npc.setMaxHitpoints(220);
+  npc.setHitpoints(220);
+  t.after(() => { npc.setRegistered(false); player.setRegistered(false); });
+  const type = () => PlayerSession.prototype.createActorUpdates.call(session, npc, npc.getMaxHitpoints(), false).hits[0].type;
+  // Kephri’s shield, splat 18 (19 for everyone else), and 44 on a max hit, as 16 is 43.
+  npc.showHitsplat(30, { mine: 18, others: 19 }, undefined, player);
+  assert.equal(type(), 18, 'a room’s own splat is left alone');
+  npc.resetUpdating();
+  npc.showHitsplat(48, { mine: 18, others: 19 }, undefined, player, 48);
+  assert.equal(type(), 44, 'the max-hit form of 18 is 44');
+});
+
+/** Attributes the two hands of the seam test: the one whose click asks to resolve on arrival. */
+const ARRIVAL_TAG = 'toa:operate-on-arrival';
+
+test('an object operation that opts in is answered on the tick the player arrives, not the next', (t) => {
+  // The Scabaras matching plate: on live a click made from a distance turns the tile on the tick
+  // the player steps beside it, and here a tick later. Real cache locs on the room's own floor, the
+  // real click entry, the real pursuit/step/walk-to order, and the loc the client is sent.
+  const { PluginManager } = require('../dist/plugins/PluginManager');
+  const { Player } = require('../dist/game/entity/impl/player/Player');
+  const { PlayerSession } = require('../dist/net/PlayerSession');
+  const { RegionManager } = require('../dist/game/collision/RegionManager');
+  const { ObjectManager } = require('../dist/game/entity/impl/object/ObjectManager');
+  const { MapObjects } = require('../dist/game/entity/impl/object/MapObjects');
+  const { GameObject } = require('../dist/game/entity/impl/object/GameObject');
+  const { Location } = require('../dist/game/model/Location');
+  const { ObjectActionPacketListener } = require('../dist/net/packet/impl/ObjectActionPacketListener');
+  const core = PluginManager.getCoreApi();
+  const { TaskManager, World } = core;
+  CachePipeline.initialize();
+  RegionManager.init();
+  RegionManager.loadMapFiles(3569, 5286);
+  // The board's own locs: 45380 is the floor tile under one, 45356-45364 the down faces and
+  // 45365-45373 the up face each shows when turned.
+  const BACKDROP = 45380;
+  const spots = [{ down: 45356, up: 45365, x: 3569, y: 5286 }, { down: 45357, up: 45366, x: 3569, y: 5274 }];
+  const placed = [];
+  const place = (id, x, y) => {
+    const object = new GameObject(id, new Location(x, y, 0), 22, 1, null);
+    ObjectManager.register(object, true);
+    placed.push(object);
+  };
+  for (const { down, x, y } of spots) place(down, x, y);
+  t.after(() => {
+    for (const object of placed) ObjectManager.deregister(object, true);
+    for (const { x, y } of spots) MapObjects.add(new GameObject(BACKDROP, new Location(x, y, 0), 22, 1, null).markMapOriginal());
+  });
+  // The room's own handler, plus the one line this seam adds at the route.
+  const turned = [];
+  const api = PluginManager.createApi('ArrivalContractTest');
+  api.onObjectRoute((event) => {
+    if (event.player.getAttribute(ARRIVAL_TAG) === true) event.operateOnArrival = true;
+  });
+  api.onObjectInteraction((event) => {
+    if (event.handled) return;
+    const spot = spots.find(({ down }) => down === event.objectId);
+    if (!spot) return;
+    place(spot.up, spot.x, spot.y);
+    turned.push(event.player.getUsername());
+    event.handled = true;
+  });
+
+  let now = 0;
+  const seen = new Map();
+  const make = (name, x, y, optsIn) => {
+    const channel = { kind: 'test', remoteAddress: '127.0.0.1', isOpen: () => true, send: () => true, close() {}, onData() {}, onError() {}, onClose() {} };
+    const session = new PlayerSession(channel);
+    const player = new Player(session, new Location(x, y, 0));
+    session.setPlayer(player);
+    player.setIndex(1350 + seen.size);
+    player.setUsername(name);
+    player.setAttribute('bot-skip-persistence', true);
+    player.setAttribute(ARRIVAL_TAG, optsIn);
+    player.setNeedsPlacement(false);
+    player.setRegistered(true);
+    // A test session has replayed no scene; the loc changes go out as a logged-in player's would.
+    t.mock.method(session, 'isTileInScene', () => true);
+    const record = { sent: [], tiles: [] };
+    seen.set(name, record);
+    t.mock.method(player.getPacketSender(), 'sendObject', (object) => {
+      record.sent.push({ tick: now, id: object.getId(), at: [object.getLocation().getX(), object.getLocation().getY()] });
+      return player.getPacketSender();
+    });
+    t.after(() => {
+      TaskManager.cancelTasks(player.getIndex());
+      player.setRegistered(false);
+    });
+    return player;
+  };
+  const asked = make('arrivalAsked', 3563, 5286, true);
+  const plain = make('arrivalPlain', 3563, 5274, false);
+  const raiders = [[asked, spots[0]], [plain, spots[1]]];
+  // The loc changes go to the players whose scene holds the tile: their own senders record them.
+  t.mock.method(World, 'forEachNetworkPlayer', (send) => { send(asked); send(plain); });
+  // One owner turn, in Player.process order: the pre-step pursuit, the step, then the walk-to pass.
+  const tickOnce = () => {
+    now++;
+    for (const [player] of raiders) {
+      const queue = player.getMovementQueue();
+      queue.beginCycle();
+      queue.processEntityPursuit();
+      if (queue.hasPendingWork()) queue.process();
+      TaskManager.processWalkTo(player.getIndex());
+    }
+    TaskManager.process();
+    for (const [player, spot] of raiders) {
+      const where = player.getLocation();
+      seen.get(player.getUsername()).tiles.push(Math.max(Math.abs(where.getX() - spot.x), Math.abs(where.getY() - spot.y)));
+      player.resetUpdating();
+    }
+  };
+  for (const [player, spot] of raiders) new ObjectActionPacketListener().executeAction(player, spot.down, spot.x, spot.y, 1);
+  assert.equal(asked.getMovementQueue().hasRoute(), true, 'the click walks the player to the board');
+  for (let i = 0; i < 8; i++) tickOnce();
+  const face = (player, id) => seen.get(player.getUsername()).sent.find((entry) => entry.id === id);
+  const arrival = (player) => seen.get(player.getUsername()).tiles.findIndex((distance) => distance <= 1) + 1;
+  const askedFace = face(asked, spots[0].up);
+  assert.deepEqual(askedFace.at, [3569, 5286], 'the up face goes into the tile that was clicked');
+  assert.equal(askedFace.tick, arrival(asked), 'an operation that opts in is answered on the arrival tick');
+  assert.equal(face(plain, spots[1].up).tick, arrival(plain) + 1, 'an ordinary one still waits for the following tick');
+  assert.deepEqual(turned, ['arrivalAsked', 'arrivalPlain'], 'both hands ran, each on its own tick');
+});
+
+test('the raid pins the Scabaras room’s scene and leaves every other room player-centred', (t) => {
+  const { PluginManager } = require('../dist/plugins/PluginManager');
+  const { Player } = require('../dist/game/entity/impl/player/Player');
+  const { PlayerSession } = require('../dist/net/PlayerSession');
+  const { World } = require('../dist/game/World');
+  const { RegionManager } = require('../dist/game/collision/RegionManager');
+  const { Location } = require('../dist/game/model/Location');
+  const core = PluginManager.getCoreApi();
+  CachePipeline.initialize();
+  RegionManager.init();
+  const { raid } = raidFixture(t, [raidPlayer('scenepin')]);
+  const channel = { kind: 'test', remoteAddress: '127.0.0.1', isOpen: () => true, send: () => true, close() {}, onData() {}, onError() {}, onClose() {} };
+  const session = new PlayerSession(channel);
+  const player = new Player(session);
+  session.setPlayer(player);
+  player.setIndex(1340);
+  player.setUsername('scenepin');
+  player.setNeedsPlacement(false);
+  player.setAttribute('bot-skip-persistence', true);
+  World.getPlayers().add(player);
+  const frames = [];
+  const send = session.sendClientPacket.bind(session);
+  session.sendClientPacket = (frame) => { frames.push(frame); return send(frame); };
+  let tick = 0;
+  // ServerPacketId.REBUILD_NORMAL is a const enum, erased at runtime (ServerPackets.ts: 141).
+  const zonesSeen = () => frames.filter((frame) => frame[0] === 141)
+    .map((frame) => [frame.readUInt16BE(3), frame.readUInt16BE(5)]);
+  const flushAt = (x, y) => {
+    player.setLocation(new Location(x, y, 0));
+    player.setArea(raid.area);
+    frames.length = 0;
+    session.flushClient(++tick);
+    return zonesSeen();
+  };
+  t.after(() => { player.setRegistered(false); World.getPlayers().remove(player); });
+  // Region 14162 is the Scabaras room: live's instance puts the scene at its region base - 16 tiles.
+  assert.deepEqual(flushAt(3522, 5279), [[444, 660]], 'entering the room rebuilds to live’s scene');
+  assert.deepEqual(flushAt(3540, 5290), [], 'and walking across it keeps that scene');
+  // Past this tile a player-centred base would move again: x 3540 -> 3580.
+  assert.deepEqual(flushAt(3580, 5300), [], 'including past the tile that used to move the base');
+  // The next region along is the Scabaras arena, which live does not pin.
+  // (3535,5408) centred on the player: ((3535-48)&~7, (5408-48)&~7) = (3480,5360) -> zone (441,676).
+  assert.deepEqual(flushAt(3535, 5408), [[441, 676]], 'the arena goes back to the player-centred base');
+  assert.deepEqual(flushAt(3540, 5408), [], 'which then behaves as it always did');
 });

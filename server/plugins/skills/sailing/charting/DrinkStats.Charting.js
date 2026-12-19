@@ -176,7 +176,7 @@ const HANDLERS = {
     goldless_ale: p => p.getInventory().deleteNumber(item('COINS'), Math.min(100, p.getInventory().getAmount(item('COINS')))),
     destructors_cocktail: p => cocktail(p, 'soul_cape_red'), creators_cocktail: p => cocktail(p, 'soul_cape_blue'),
     zogres_kiss: kisses, zul_rye: venom, crystal_water: water, fishtongue_tonic: p => boost(p, 'FISHING', 3), underground_milk: p => healthFraction(p, 2 / 3),
-    headless_unicornman: heads, soul_bottle: p => soul(p, 'soul_bottle'), soul_juice: p => soul(p, 'soul_juice'),
+    soul_bottle: p => soul(p, 'soul_bottle'), soul_juice: p => soul(p, 'soul_juice'),
     suqah_cola: cola, black_lobster: blackLobster, dwarvern_wizard: wizard,
     weiss_meltwater: p => { if (warm.warmItems(p, common.core()) < 4) {
         p.performGraphic(new (common.core().Graphic)(common.core().CacheDefinitions.getSpotanimId('ice_barrage_impact')));
@@ -186,4 +186,4 @@ const HANDLERS = {
 };
 function apply(player, spot) { const key = spot.key.replace(/^drink_crate_/, ''); HANDLERS[key]?.(player); }
 function attach(api) { common.init(api); api.persistAttribute(SOUL_ATTRIBUTE, ''); }
-module.exports = { attach, apply, HANDLERS, damage, healthFraction, reward, randomOf, item, base };
+module.exports = { attach, apply, HANDLERS, heads, damage, healthFraction, reward, randomOf, item, base };

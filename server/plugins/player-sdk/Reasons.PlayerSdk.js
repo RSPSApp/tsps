@@ -328,7 +328,7 @@ const REASONS = Object.freeze({
   "read.objectExists": "static: the map and the object catalogue (collision, object index, map icons)",
   "read.objectOnRoute": "static: the map and the object catalogue (collision, object index, map icons)",
   "read.objectOptions": "static: the map and the object catalogue (collision, object index, map icons)",
-  "read.objectSites": "static: the map and the object catalogue (collision, object index, map icons)",
+  "read.objectSites": "static: the map and the object catalogue (collision, object index, map icons); a site's quests from LOC_QUESTS and the skills' own gate data (furnaces.json quests), with quest names from the quest registry",
   "read.objectsNamed": "static: the map and the object catalogue (collision, object index, map icons), with the scene's loc packets for what changed",
   "read.onCooldown": "packets: the effect, animation and hitsplat packets the server sent (ClientView effects) and the client scene entry",
   "read.online": "packets: the client scene: the players and NPCs the player sync and NPC info packets put in view, the locs of the region rebuild and loc packets, the ground items of the object packets (Scene.PlayerSdk.js)",

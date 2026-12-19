@@ -227,7 +227,8 @@ test("Fire Sale: coin shops sell for nothing, noted when they can be; they buy n
   assert.equal(amount(who.relic, notedOf(I.STEEL_AXE)), 5, "five steel axes, noted, with no coins at all");
   assert.equal(amount(who.relic, I.STEEL_AXE), 0);
   buy(who.relic, COIN_SHOP, 0, I.STEEL_AXE);
-  assert.equal(amount(who.relic, notedOf(I.STEEL_AXE)), 5, "the stock still limits it: none left");
+  // Trailblazer Reloaded's shops restock after every transaction (leagues.json shopStock.keep), so five bought leave five.
+  assert.equal(amount(who.relic, notedOf(I.STEEL_AXE)), 6, "a league shop's stock never runs out");
   buy(who.relic, COIN_SHOP, 1, I.FIRE_RUNE, "Buy 50");
   assert.equal(amount(who.relic, I.FIRE_RUNE), 50, "runes have no note: they come as they are");
   buy(who.relic, TOKKUL_SHOP, 0, I.STEEL_AXE);
@@ -737,6 +738,19 @@ test("Overgrown: treated herbs mature online into bank and replant repeatedly fr
   matureHerb(player);
   assert.equal(bankAmount(player, herb), 12, "no vault seed means no later automatic harvest");
   assert.equal(farm.patches[key].status, "grown");
+});
+
+test("Overgrown: an automatic replant says the Leprechaun planted the seed, after the Botanical line when it is kept (rsprox 227/910264)", (t) => {
+  mockScenery(t);
+  for (const saveSeed of [true, false]) {
+    farmingRandom({ saveSeed });
+    const { player } = onlineHerb(t, `autoline${saveSeed}`, OVERGROWN, 2);
+    player.messages.length = 0;
+    matureHerb(player);
+    assert.deepEqual(player.messages, saveSeed
+      ? ["Botanical allows you to keep your guam seed.", "The Leprechaun planted your Guam seed."]
+      : ["The Leprechaun planted your Guam seed."]);
+  }
 });
 
 test("Overgrown: belladonna is replanted from the vault for its XP, with no nightshade", (t) => {

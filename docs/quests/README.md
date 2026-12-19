@@ -5,7 +5,7 @@ Every quest the server registers, with the latest result recorded in its page he
 test a quest is in [server/docs/agents/quest-testing.md](https://github.com/RSPSApp/tsps/blob/main/server/docs/agents/quest-testing.md);
 how to record the result is in [_template/README.md](_template/README.md).
 
-202 quests · ✅ passed: 24 · ⚠️ passed with issues: 31 · 🔄 in progress: 16 · ❌ failed: 0 · 🔁 needs recheck: 77 · untested: 54
+202 quests · ✅ passed: 24 · ⚠️ passed with issues: 31 · 🔄 in progress: 15 · ❌ failed: 0 · 🔁 needs recheck: 78 · untested: 54
 
 "Needs recheck" means the quest's plugin has changed since the commit its result was proven on.
 
@@ -82,7 +82,7 @@ how to record the result is in [_template/README.md](_template/README.md).
 | [Grim Tales](grim-tales/README.md) | untested |  |  |  |  |
 | [Haunted Mine](haunted-mine/README.md) | 🔁 needs recheck | 2026-12-07 | agent | claude-opus-5-5 | 1 |
 | [Hazeel Cult](hazeel-cult/README.md) | 🔁 needs recheck | 2026-12-05 | agent | claude-opus-5-5 |  |
-| [Heroes' Quest](heroes-quest/README.md) | 🔄 in progress | 2026-12-07 | agent | claude-opus-5-5 | 1 |
+| [Heroes' Quest](heroes-quest/README.md) | ⚠️ passed with issues | 2026-12-18 | agent | claude-opus-5-5 | 3 |
 | [His Faithful Servants](his-faithful-servants/README.md) | untested |  |  |  |  |
 | [Holy Grail](holy-grail/README.md) | 🔁 needs recheck | 2026-12-09 | agent | claude-opus-5-5 | 5 |
 | [Hopespear's Will](hopespears-will/README.md) | 🔁 needs recheck | 2026-11-29 | agent | claude-sonnet-5-5 | 3 |
@@ -135,9 +135,9 @@ how to record the result is in [_template/README.md](_template/README.md).
 | [Roving Elves](roving-elves/README.md) | untested |  |  |  |  |
 | [Royal Trouble](royal-trouble/README.md) | 🔁 needs recheck | 2026-11-05 | agent | DeepSeek V4.1 Flash |  |
 | [Rum Deal](rum-deal/README.md) | 🔄 in progress | 2026-11-19 | agent | claude-opus-5-5 |  |
-| [Rune Mysteries](rune-mysteries/README.md) | ⚠️ passed with issues | 2026-12-01 | agent | claude-sonnet-5-5 | 5 |
+| [Rune Mysteries](rune-mysteries/README.md) | 🔁 needs recheck | 2026-12-01 | agent | claude-sonnet-5-5 | 5 |
 | [Scorpion Catcher](scorpion-catcher/README.md) | 🔁 needs recheck | 2026-10-29 | agent | grok-4.7 | 5 |
-| [Scrambled!](scrambled/README.md) | 🔁 needs recheck | 2026-12-01 | agent | claude-sonnet-5-5 | 4 |
+| [Scrambled!](scrambled/README.md) | 🔁 needs recheck | 2026-12-01 | agent | claude-sonnet-5-5 | 3 |
 | [Sea Slug](sea-slug/README.md) | ✅ passed | 2026-11-10 | agent | claude-opus-5-5 | 3 |
 | [Secrets of the North](secrets-of-the-north/README.md) | 🔁 needs recheck | 2026-12-01 | agent | claude-sonnet-5-5 |  |
 | Shades of Mort'ton | untested |  |  |  |  |
@@ -196,7 +196,7 @@ how to record the result is in [_template/README.md](_template/README.md).
 | Throne of Miscellania | untested |  |  |  |  |
 | [Tower of Life](tower-of-life/README.md) | untested |  |  |  |  |
 | [Tree Gnome Village](tree-gnome-village/README.md) | 🔁 needs recheck | 2026-10-29 | agent | grok-4.7 |  |
-| [Tribal Totem](tribal-totem/README.md) | ✅ passed | 2026-11-30 | agent | claude-sonnet-5-5 | 3 |
+| [Tribal Totem](tribal-totem/README.md) | ✅ passed | 2026-11-30 | agent | claude-sonnet-5-5 | 2 |
 | [Troll Romance](troll-romance/README.md) | ⚠️ passed with issues | 2026-11-30 | agent | claude-sonnet-5-5 | 3 |
 | [Troll Stronghold](troll-stronghold/README.md) | untested |  |  |  |  |
 | [Troubled Tortugans](troubled-tortugans/README.md) | 🔁 needs recheck | 2026-11-30 | agent | claude-sonnet-5-5 | 4 |

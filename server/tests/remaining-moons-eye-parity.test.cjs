@@ -1011,7 +1011,7 @@ test('Perilous Moons completes naturally from Attala to the Moons on the real st
   assert.equal(stage(), 29);
   h.tick(2);
   const said = p.log.filter(row => row[0] === 'sendTypedMessage');
-  assert.ok(said.some(row => row[1] === core.ChatType.SPAM && row[2] === "Eyatlalli's voice echoes through the surrounding earth."));
+  assert.ok(said.some(row => row[1] === core.ChatType.SPAM && row[2] === "Eyatlalli's voice echoes through the surrounding earth..."));
   assert.ok(said.some(row => row[1] === core.ChatType.NPC_SAY && row[2] === 'Thank you, iknil. The Moons are sufficiently distracted. You should now return to me.'));
   assert.ok(!p.manager.getCurrent(), 'no conversation for a Moon');
   assert.ok(h.quest.buildJournal(p, h.quest).join(' ').includes('speak to Jessamine and Zuma'), 'the journal moves on at 29 once all three are down');

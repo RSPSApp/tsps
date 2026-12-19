@@ -1097,6 +1097,7 @@ test('a client flooding one turn with input is disconnected', async () => {
     getAttribute: () => undefined,
     getCombat: idleCombat,
     setDisconnectSource() {},
+    getDisconnectSource: () => null,
     getTrading: () => ({ closeTrade() {} }),
   };
   const originalSave = GameConstants.PLAYER_PERSISTENCE?.requestSave;

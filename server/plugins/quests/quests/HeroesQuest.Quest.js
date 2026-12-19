@@ -32,11 +32,28 @@
  * Deviation (decision approved 2026-11-15, docs/quests/heroes-quest/README.md): live needs a second player from the
  * other gang (the candlestick and misc. key hand-over). Here either gang's route is finished solo, because on a
  * low-population server a partner from the other gang is often not online and would block the quest.
+ *
+ * The Phoenix Gang's route, the hand-in and the Heroes' Guild door follow the user's revision 243.1 captures
+ * (HeroesQuest-PhoenixGangPt1 / HeroesQuest-PhoenixGangPt2+Unlocks, "Pt1"/"Pt2" below): the stage moves, which
+ * message steps are boxes, the kitchen door, the secret panel, the side door, Grip's keyring on the ground, the
+ * blamish oil and oily rod, the journal and the completion scroll. No capture covers the Black Arm Gang's route; it
+ * follows the Wiki's walkthrough (OSRS Wiki, Heroes' Quest) and the transcript's Black Arm variants, with the same
+ * door and box handling as the Phoenix side.
+ *
+ * Solo stand-ins (the deviation above):
+ * - Phoenix: the side room behind door 2622 is walled off from the rest of the mansion, so the keyring Grip drops
+ *   there (Pt2 tick 189, on his tile) is out of reach; live's Black Arm partner picks it up and brings a
+ *   candlestick. Live's own journal says so at the kill ("A rival gang member collected a candlestick for me after
+ *   I killed Grip"), so the killer who owns no candlestick is handed one there. The keyring still drops, for a Black
+ *   Arm player who is there. The side door, locked in live without the misc. key, opens for a Phoenix member at
+ *   stage 4 or 5, who has no Black Arm partner to get the key from.
+ * - Black Arm: the player kills Grip (stage 11) and picks up his keyring from the floor.
  */
 module.exports = function registerHeroesQuest(api) {
-  const { Area, Boundary, Equipment, HitDamage, HitMask, Skill, Item, ItemIdentifiers, NpcIdentifiers, ObjectIdentifiers, Location, GameObject, ForceMovement, ForceMovementTask, CacheDefinitions, Task, TaskManager } = api.core;
+  const { Area, Boundary, Equipment, HitDamage, HitMask, Skill, Item, ItemIdentifiers, NpcIdentifiers, Location, GameObject, ForceMovement, ForceMovementTask, CacheDefinitions, Task, TaskManager } = api.core;
   const { registerQuest, startTranscript, refreshQuestList, QUEST_POINTS_ATTRIBUTE } = require("../QuestRuntime");
   const Herblore = require("../../skills/herblore/Common.Herblore");
+  const { ItemStatementDialogue } = require("../../../src/main/typescript/elvarg/game/model/dialogues/entries/impl/ItemStatementDialogue");
 
   const PAGE = "Heroes' Quest";
   const REQUIRED_QUEST_POINTS = 55;
@@ -83,7 +100,28 @@ module.exports = function registerHeroesQuest(api) {
     FIREBIRD_NPC_ID,
   ]);
 
-  const CANDLESTICK_CHEST_IDS = [ObjectIdentifiers.CHEST_18, ObjectIdentifiers.CHEST_19];
+  const { buildJournal: journalLines } = require("./Journal.HeroesQuest");
+
+  /** The treasure room's chest (shutcandlechest / opencandlechest); Chests.plugin.js opens and shuts it. */
+  const CANDLESTICK_CHEST_OPEN = CacheDefinitions.getLocId("opencandlechest");
+  /** The Shrimp and Parrot's kitchen door (herokitchendoor at 2788,3189): the kitchen is north of it. */
+  const KITCHEN_DOOR = CacheDefinitions.getLocId("herokitchendoor");
+  const KITCHEN_Y = 3190;
+  /** The secret panel at the back of the kitchen (herokitchenpanel, "Wall", Push, at 2787,3190): the garden is west. */
+  const KITCHEN_PANEL = CacheDefinitions.getLocId("herokitchenpanel");
+  const KITCHEN_PANEL_X = 2787;
+  /** Scarface Pete's old side entrance (pete_sidedoor at 2781,3197): the walled-off side room is north of it. */
+  const SIDE_DOOR = CacheDefinitions.getLocId("pete_sidedoor");
+  const SIDE_ROOM_Y = 3197;
+  /** The treasure room's door (pete_treasuredoor at 2764,3197, rotation 0): the room is east of it. */
+  const TREASURE_DOOR = CacheDefinitions.getLocId("pete_treasuredoor");
+  const TREASURE_ROOM_X = 2764;
+  /** The Black Arm Gang's Brimhaven hideout door (2626 at 2811,3170, rotation 0): Grubor answers it. */
+  const HIDEOUT_DOOR = 2626;
+  const HIDEOUT_DOOR_X = 2811;
+  const SAMPLE_BOTTLE = ItemIdentifiers.SAMPLE_BOTTLE;
+  const VIAL = ItemIdentifiers.VIAL;
+  const DRAGON_BATTLEAXE = ItemIdentifiers.DRAGON_BATTLEAXE;
 
   const VARP_HEROES_QUEST = 188;
   const STAGE_STARTED = 1;
@@ -177,16 +215,14 @@ module.exports = function registerHeroesQuest(api) {
 
   /**
    * The gang steps are written on the answer that earns them (the choices and lines of the transcript), not when a
-   * conversation opens, so a wrong password or a declined mission moves nothing. Straven's variant has no menu and
-   * writes when it is picked.
+   * conversation opens, so a wrong password or a declined mission moves nothing. Straven's variant has no menu: its
+   * stage is written once the player continues past his last line (handleLine; Pt1 tick 778). Alfonse's lands with
+   * the "Alfonse winks at you." box after his gherkin answer (handleBoxes; Pt1 tick 1153) and Charlie's with the third
+   * line of his candlestick speech (handleLine; Pt2 tick 108).
    */
   function handleChoice({ player, npcId, option }) {
     const stage = quest.getStage(player);
-    if (npcId === ALFONSE_NPC_ID && stage === STAGE_PHOENIX_STRAVEN && option === "Do you sell Gherkins?") {
-      quest.setStage(player, STAGE_PHOENIX_ALFONSE);
-    } else if (npcId === CHARLIE_NPC_ID && stage === STAGE_PHOENIX_ALFONSE && option === "I want to steal Scarface Pete's candlesticks.") {
-      quest.setStage(player, STAGE_PHOENIX_CHARLIE);
-    } else if (npcId === KATRINE_NPC_ID && stage === STAGE_STARTED && gangOf(player) === GANG_BLACK_ARM && option === "Is there any way I can get the rank of master thief?") {
+    if (npcId === KATRINE_NPC_ID && stage === STAGE_STARTED && gangOf(player) === GANG_BLACK_ARM && option === "Is there any way I can get the rank of master thief?") {
       quest.setStage(player, STAGE_BLACK_KATRINE);
     } else if (npcId === GRUBOR_NPC_ID && stage === STAGE_BLACK_KATRINE && option === "Four leaved clover.") {
       quest.setStage(player, STAGE_BLACK_HQ);
@@ -215,6 +251,41 @@ module.exports = function registerHeroesQuest(api) {
    */
   function handleLine(request) {
     if (typeof request?.text !== "string") return;
+    if (ACHIETTIES_IDS.has(request.npcId) && request.text.startsWith("The three items required for entrance are")) {
+      // Pt1 tick 58: the quest starts as the player continues past this line, before the hints menu.
+      const { player } = request;
+      if (quest.getStage(player) === 0 && meetsRequirements(player)) {
+        request.after = () => {
+          if (quest.getStage(player) === 0) quest.setStage(player, STAGE_STARTED);
+        };
+      }
+      return;
+    }
+    if (request.npcId === STRAVEN_NPC_ID) {
+      const { player } = request;
+      // Pt1 tick 778: stage 2 lands as the player continues past Straven's last line, closing the chat.
+      if (request.text.startsWith("Use the secret word 'gherkin'") && isPhoenix(player) && quest.getStage(player) === STAGE_STARTED) {
+        request.after = () => {
+          if (quest.getStage(player) === STAGE_STARTED) quest.setStage(player, STAGE_PHOENIX_STRAVEN);
+        };
+      }
+      // The spare armband (Transcript: "Lucky for you I have a spare"): handed over as he says it.
+      if (request.text.startsWith("Lucky for you I have a spare")) {
+        request.after = () => {
+          if (!api.core.Bank.owns(player, ARMBAND)) player.getInventory().forceAdd(player, new Item(ARMBAND, 1));
+        };
+      }
+      return;
+    }
+    if (request.npcId === CHARLIE_NPC_ID && request.text.startsWith("Now, at the other side of Mr Olbors' garden")) {
+      const { player } = request;
+      if (isPhoenix(player) && quest.getStage(player) === STAGE_PHOENIX_ALFONSE) {
+        request.before = () => {
+          if (quest.getStage(player) === STAGE_PHOENIX_ALFONSE) quest.setStage(player, STAGE_PHOENIX_CHARLIE);
+        };
+      }
+      return;
+    }
     if (request.npcId === TROBERT_NPC_ID && request.text.startsWith("Good good. Here's the I.D. papers.")) {
       if (!has(request.player, ID_PAPERS)) request.skip = true;
       return;
@@ -230,28 +301,22 @@ module.exports = function registerHeroesQuest(api) {
     };
   }
 
+  /** The captured journal (Journal.HeroesQuest.js): the proofs carried, then the gang's progress. */
   function buildJournal(player, questHandle) {
-    const stage = questHandle.getStage(player);
-    if (stage >= STAGE_COMPLETE) {
-      return [
-        "<str>I proved myself worthy of the Heroes' Guild.</str>",
-        "",
-        "<col=ff0000>QUEST COMPLETE!</col>",
-      ];
-    }
-    if (stage === 0) {
-      return ["I can start this quest by talking to <col=800000>Achietties</col> by the entrance to the <col=800000>Heroes' Guild</col>, between <col=800000>Taverley</col> and <col=800000>Burthorpe</col>."];
-    }
-    return [
-      "Achietties requires three proofs:",
-      `${has(player, FIRE_FEATHER) ? "<str>" : ""}An Entranan firebird feather${has(player, FIRE_FEATHER) ? "</str>" : ""}`,
-      `${has(player, COOKED_LAVA_EEL) ? "<str>" : ""}A cooked lava eel${has(player, COOKED_LAVA_EEL) ? "</str>" : ""}`,
-      `${stage === STAGE_PHOENIX_ARMBAND || stage >= STAGE_BLACK_ARMBAND || has(player, ARMBAND) ? "<str>" : ""}A master thief's armband${stage === STAGE_PHOENIX_ARMBAND || stage >= STAGE_BLACK_ARMBAND || has(player, ARMBAND) ? "</str>" : ""}`,
-      "Work with your Shield of Arrav gang contacts in Brimhaven.",
-    ];
+    const held = {
+      feather: has(player, FIRE_FEATHER),
+      cookedEel: has(player, COOKED_LAVA_EEL),
+      rawEel: has(player, RAW_LAVA_EEL),
+      oilyRod: has(player, OILY_ROD),
+      slime: has(player, BLAMISH_SLIME) || has(player, BLAMISH_OIL),
+      armband: has(player, ARMBAND),
+    };
+    return journalLines(questHandle.getStage(player), held, isBlackArm(player));
   }
 
-  function grantReward(player) {
+  /** Wiki (Heroes' Quest, Rewards): 29,232 experience over twelve skills. */
+  function grantReward(player, _quest, options = {}) {
+    if (options.experience === false) return;
     const skills = player.getSkillManager();
     skills.addExperiences(Skill.ATTACK, 3075);
     skills.addExperiences(Skill.DEFENCE, 3075);
@@ -275,51 +340,52 @@ module.exports = function registerHeroesQuest(api) {
     return "the-greatest-heroes-of-the-land-talking-to-achietties-or-trying-to-enter-the-guild-again-without-the-three-items";
   }
 
+  /**
+   * Straven (Phoenix Gang). Pt1: at stage 1 his directions, which write stage 2 as the chat closes (handleLine); from
+   * stage 2 his "again" lines. Pt2: the candlestick hand-in at stage 5 takes it on "You hand Straven the candlestick."
+   * and gives the armband in an item box, writing stage 6 (handleBoxes); a lost armband is replaced by his spare.
+   * Selecting writes nothing.
+   */
   function stravenVariant(player) {
     const stage = quest.getStage(player);
     // Straven also fronts Shield of Arrav's Phoenix Gang; defer until Heroes' Quest begins.
-    if (stage < STAGE_STARTED) return null;
-    if (stage === STAGE_STARTED) {
-      if (gangOf(player) !== GANG_PHOENIX) return null;
-      quest.setStage(player, STAGE_PHOENIX_STRAVEN);
-      return "master-thieves-armband-phoenix-gang-talking-to-straven";
+    if (stage < STAGE_STARTED || !isPhoenix(player)) return null;
+    if (stage === STAGE_STARTED) return "master-thieves-armband-phoenix-gang-talking-to-straven";
+    if (stage >= STAGE_PHOENIX_ARMBAND) {
+      if (!api.core.Bank.owns(player, ARMBAND)) {
+        return "master-thieves-armband-phoenix-gang-talking-to-straven-after-the-quest-without-having-a-master-thief-armband";
+      }
+      return null;
     }
-    if (stage === STAGE_PHOENIX_GRIP && has(player, CANDLESTICK)) {
-      take(player, CANDLESTICK);
-      if (!has(player, ARMBAND)) give(player, ARMBAND);
-      quest.setStage(player, STAGE_PHOENIX_ARMBAND);
-      return "master-thieves-armband-phoenix-gang-handing-in-pete-s-candlestick";
-    }
-    if (stage === STAGE_PHOENIX_GRIP) {
-      return "master-thieves-armband-phoenix-gang-attempting-to-hand-in-pete-s-candlestick-if-you-ve-obtained-it-too-early";
-    }
-    if (stage >= STAGE_PHOENIX_ARMBAND && !has(player, ARMBAND)) {
-      return "master-thieves-armband-phoenix-gang-talking-to-straven-after-the-quest-without-having-a-master-thief-armband";
+    if (has(player, CANDLESTICK)) {
+      return stage === STAGE_PHOENIX_GRIP
+        ? "master-thieves-armband-phoenix-gang-handing-in-pete-s-candlestick"
+        : "master-thieves-armband-phoenix-gang-attempting-to-hand-in-pete-s-candlestick-if-you-ve-obtained-it-too-early";
     }
     return "master-thieves-armband-phoenix-gang-talking-to-straven-again";
   }
 
+  /**
+   * Katrine (Black Arm Gang), the Wiki's walkthrough: her request until Grubor's password, the candlestick hand-in at
+   * stage 12 (the armband box writes stage 13, handleBoxes), the "too early" lines for a candlestick before then.
+   */
   function katrineVariant(player) {
     const stage = quest.getStage(player);
     // Katrine also fronts Shield of Arrav's Black Arm Gang; defer until Heroes' Quest begins.
-    if (stage < STAGE_STARTED) return null;
-    if (stage === STAGE_BLACK_CANDLESTICK && has(player, CANDLESTICK)) {
-      take(player, CANDLESTICK);
-      if (!has(player, ARMBAND)) give(player, ARMBAND);
-      quest.setStage(player, STAGE_BLACK_ARMBAND);
-      return "master-thieves-armband-black-arm-gang-handing-in-pete-s-candlestick";
+    if (stage < STAGE_STARTED || !isBlackArm(player)) return null;
+    if (stage >= STAGE_BLACK_ARMBAND) return null;
+    if (has(player, CANDLESTICK)) {
+      return stage === STAGE_BLACK_CANDLESTICK
+        ? "master-thieves-armband-black-arm-gang-handing-in-pete-s-candlestick"
+        : "master-thieves-armband-black-arm-gang-attempting-to-hand-in-pete-s-candlestick-if-you-ve-obtained-it-too-early";
     }
-    if (stage === STAGE_BLACK_CANDLESTICK) {
-      return "master-thieves-armband-black-arm-gang-attempting-to-hand-in-pete-s-candlestick-if-you-ve-obtained-it-too-early";
-    }
-    if (gangOf(player) !== GANG_BLACK_ARM) return null;
     return "master-thieves-armband-black-arm-gang-katrine-s-request";
   }
 
   function selectVariant({ npcId, player }) {
     const stage = quest.getStage(player);
     if (ACHIETTIES_IDS.has(npcId)) {
-      if (stage >= STAGE_COMPLETE) return null; // no post-quest transcript (GAP)
+      if (stage >= STAGE_COMPLETE) return null; // Talk-to after the quest is talkToAchietties's greeting (Pt2)
       if (stage >= STAGE_STARTED) return achiettiesVariant(player);
       return "the-greatest-heroes-of-the-land-talking-to-achietties-or-trying-to-enter-the-guild";
     }
@@ -331,7 +397,8 @@ module.exports = function registerHeroesQuest(api) {
         : { page: "Alfonse the waiter", variant: "standard-dialogue" };
     }
     if (npcId === CHARLIE_NPC_ID) {
-      return stage === STAGE_PHOENIX_ALFONSE
+      // Pt2 ticks 81-100 and 114: the same greeting and menus at stage 3 and, after the candlestick answer, at stage 4.
+      return isPhoenix(player) && (stage === STAGE_PHOENIX_ALFONSE || stage === STAGE_PHOENIX_CHARLIE)
         ? "master-thieves-armband-phoenix-gang-talking-to-charlie"
         : null;
     }
@@ -421,35 +488,86 @@ module.exports = function registerHeroesQuest(api) {
 
   function handleStartHook({ player, npcId, hook }) {
     if (!ACHIETTIES_IDS.has(npcId) || hook !== START_HOOK) return;
-    if (!meetsRequirements(player)) {
-      if (quest.getStage(player) === 0) notifyRequirements(player);
-      return;
-    }
-    if (quest.getStage(player) < STAGE_STARTED) quest.setStage(player, STAGE_STARTED);
+    if (!meetsRequirements(player) && quest.getStage(player) === 0) notifyRequirements(player);
   }
 
-  function handleAction({ player, npcId, stepId }) {
+  function handleAction({ player, npcId, stepId, kind }) {
+    if (kind === "message") return;
     if (stepId === SLIME_ACTION_ID && npcId === GERRANT_NPC_ID) {
-      if (!has(player, BLAMISH_SLIME)) {
-        give(player, BLAMISH_SLIME);
-        player.sendMessage("Gerrant gives you a jar of blamish snail slime.");
-      }
-      return;
-    }
-    if (stepId === PAPERS_HANDED_OVER_ID && npcId === GRIP_NPC_ID) {
-      if (quest.getStage(player) === STAGE_BLACK_MANSION && has(player, ID_PAPERS)) {
-        take(player, ID_PAPERS);
-        quest.setStage(player, STAGE_BLACK_GRIP);
-      }
+      // Pt1: the slime arrives with Gerrant's "Aha!" line, with no chat line of its own.
+      if (!has(player, BLAMISH_SLIME)) give(player, BLAMISH_SLIME);
       return;
     }
     if (!ACHIETTIES_IDS.has(npcId) || stepId !== COMPLETE_ACTION_ID) return;
     if (quest.isComplete(player)) return;
     if (!hasAllProofs(player)) return;
+    // Pt2 tick 1513: the feather, the eel and the armband go; no item is given.
     take(player, FIRE_FEATHER);
     take(player, COOKED_LAVA_EEL);
     take(player, ARMBAND);
     quest.complete(player);
+  }
+
+  /** The transcript's message steps live shows in the chatbox's own boxes (Pt1, Pt2), and what each one hands over. */
+  const STATEMENT_STEPS = new Set([
+    "YffKS2", // Achietties: skill levels below the quest's
+    "4R_C6g", // Achietties: requirements not met
+    "PO-qdJ", // "Alfonse winks at you." (Pt1 tick 1153)
+    "7EvQZ8", // "This door is locked." (Pt2, the side door)
+    "AYm3A9", // "You hand Straven the candlestick." (Pt2)
+    "uhHLUr", // "Gerrant searches around a bit." (Pt1)
+    "34d0oa", // "You hear the door being unbarred from inside." (Grubor)
+    "7k6mux", // "You hand the ID papers over to Grip."
+    "i9QIkR", // "Grip laughs to himself at the thought."
+    "g5J0pQ", // "Perhaps you need another player's help...?"
+    "Fny0Oa", // the whiskey in Grip's cupboard
+    "5Tvb1E", // the two candlesticks in the chest
+  ]);
+
+  /**
+   * The armband takes the candlestick's slot, with the stage (Pt2 tick 469: one inventory update, slot 24, and varp 5
+   * to 6; none on "You hand Straven the candlestick." at 464). A chat closed before this box has changed nothing.
+   * Without the candlestick (dropped while the chat was open) nothing is paid.
+   */
+  function swapForArmband(player, nextStage) {
+    const inventory = player.getInventory();
+    const slot = inventory.getSlotForItemId(CANDLESTICK);
+    if (slot < 0) return false;
+    inventory.setItem(slot, new Item(ARMBAND, 1)).refreshItems();
+    quest.setStage(player, nextStage);
+    return true;
+  }
+
+  function handleBoxes(event) {
+    const { player, stepId, kind, playing } = event;
+    if (kind !== "message" || playing?.page !== PAGE) return;
+    const stage = quest.getStage(player);
+    if (stepId === "g_LN0-") {
+      // Pt2: "Straven hands you a Master Thief armband." in an item box, with stage 6.
+      event.handled = true;
+      if (stage === STAGE_PHOENIX_GRIP && swapForArmband(player, STAGE_PHOENIX_ARMBAND)) event.box = { items: [ARMBAND] };
+      return;
+    }
+    if (stepId === "8uo92y") {
+      // Ours, as Straven's (no Black Arm capture): "Katrine gives you a master thief armband." with stage 13.
+      event.handled = true;
+      if (stage === STAGE_BLACK_CANDLESTICK && swapForArmband(player, STAGE_BLACK_ARMBAND)) event.box = { items: [ARMBAND] };
+      return;
+    }
+    if (stepId === "d64tN5") {
+      // "Grip hands you a key.": the key itself comes with the receive action after it (receiveGripKey).
+      event.handled = true;
+      event.box = { items: [MISC_KEY] };
+      return;
+    }
+    if (!STATEMENT_STEPS.has(stepId)) return;
+    event.handled = true;
+    event.box = { statement: true };
+    if (stepId === "PO-qdJ" && stage === STAGE_PHOENIX_STRAVEN) quest.setStage(player, STAGE_PHOENIX_ALFONSE);
+    if (stepId === PAPERS_HANDED_OVER_ID && stage === STAGE_BLACK_MANSION && has(player, ID_PAPERS)) {
+      take(player, ID_PAPERS);
+      quest.setStage(player, STAGE_BLACK_GRIP);
+    }
   }
 
   /** Gerrant is not indexed for this page; replay the lava-eel conversation. */
@@ -481,11 +599,15 @@ module.exports = function registerHeroesQuest(api) {
       Herblore.mesbox(player, `You need a Herblore level of ${BLAMISH_OIL_LEVEL} to combine those.`);
       return;
     }
+    // Pt1 ticks 276-277: the slime's jar comes back as a sample bottle, the potion becomes the
+    // oil, and a filtered "You mix the slime into your potion." with the mixing animation (363).
     take(player, BLAMISH_SLIME);
     take(player, HARRALANDER_UNF);
     give(player, BLAMISH_OIL);
+    player.getInventory().forceAdd(player, new Item(SAMPLE_BOTTLE, 1));
     player.getSkillManager().addExperiences(Skill.HERBLORE, BLAMISH_OIL_XP);
-    player.sendMessage("You mix the slime into your potion.");
+    Herblore.spam(player, "You mix the slime into your potion.");
+    player.performAnimation(new api.core.Animation(363));
   }
 
   /** Blamish oil + fishing rod -> oily fishing rod. */
@@ -493,25 +615,42 @@ module.exports = function registerHeroesQuest(api) {
     const ids = [event.usedItemId, event.usedWithItemId];
     if (!ids.includes(BLAMISH_OIL) || !ids.includes(FISHING_ROD)) return;
     const { player } = event;
+    // Pt1 tick 284: the rod becomes the oily rod, the oil's vial is kept, and an item box shows the oily rod.
     take(player, BLAMISH_OIL);
     take(player, FISHING_ROD);
     give(player, OILY_ROD);
-    player.sendMessage("You rub the oil into the fishing rod.");
+    player.getInventory().forceAdd(player, new Item(VIAL, 1));
+    player.getDialogueManager().startDialogues(new api.core.DialogueChainBuilder()
+      .add(new ItemStatementDialogue(0, OILY_ROD, "You rub the oil into the fishing rod.")));
     event.handled = true;
   }
 
+  /**
+   * Grip's death. Pt2 tick 189: the Phoenix member's kill (stage 4, through the side room's arrowslit) writes stage 5
+   * and Grip's keyring falls on his tile for the killer, where live's Black Arm partner picks it up. The Black Arm
+   * member's own kill (stage 11, the solo deviation) drops it the same way, in reach. The Phoenix member who owns no
+   * candlestick is handed one (the solo stand-in for the partner's candlestick, see the header).
+   */
   function handleNpcDeath(event) {
     const player = event.killer ?? event.player;
     const { npcId } = event;
-    if (!player) return;
-    if (npcId === GRIP_NPC_ID) {
-      const stage = quest.getStage(player);
-      // Only this kill gives a keyring, and stage 4 moves on, so a lost one comes from him again.
-      const lost = stage === STAGE_PHOENIX_GRIP && !has(player, KEYRING) && !has(player, CANDLESTICK);
-      if (stage !== STAGE_PHOENIX_CHARLIE && stage !== STAGE_BLACK_GRIP && !lost) return;
-      // Wiki: "Once he dies, pick up Grip's keyring", so a full bag leaves it on the ground.
-      if (!has(player, KEYRING)) player.getInventory().forceAdd(player, new Item(KEYRING, 1));
-      if (stage === STAGE_PHOENIX_CHARLIE) quest.setStage(player, STAGE_PHOENIX_GRIP);
+    if (!player || npcId !== GRIP_NPC_ID) return;
+    const stage = quest.getStage(player);
+    const phoenix = isPhoenix(player) && (stage === STAGE_PHOENIX_CHARLIE || stage === STAGE_PHOENIX_GRIP);
+    const blackArm = isBlackArm(player) && stage === STAGE_BLACK_GRIP;
+    if (!phoenix && !blackArm) return;
+    const at = event.location
+      ? new Location(event.location.x, event.location.y, event.location.z)
+      : event.npc?.getLocation?.()?.clone?.();
+    if (at && !api.core.Bank.owns(player, KEYRING)) {
+      api.getItemOnGroundManager().registerLocation(player, new Item(KEYRING, 1), at);
+    }
+    if (!phoenix) return;
+    if (stage === STAGE_PHOENIX_CHARLIE) quest.setStage(player, STAGE_PHOENIX_GRIP);
+    if (!api.core.Bank.owns(player, CANDLESTICK)) {
+      player.getInventory().forceAdd(player, new Item(CANDLESTICK, 1));
+      // Ours (no capture: live's candlestick comes from the partner by trade), in the words of live's journal.
+      player.sendMessage("A rival gang member collects a candlestick from the Treasure Room for you.");
     }
   }
 
@@ -574,7 +713,10 @@ module.exports = function registerHeroesQuest(api) {
     if (event.groundItemId !== FIRE_FEATHER) return;
     if (noReasonToTake(player)) {
       event.handled = true;
-      player.sendMessage("It looks dangerously hot, and you have no reason to take it.");
+      // Pt2: with a feather already owned during the quest, live says this instead of the Wiki's pre-quest line.
+      const during = quest.getStage(player) >= STAGE_STARTED && quest.getStage(player) < STAGE_COMPLETE;
+      player.sendMessage(during ? "You already have one. You don't need another."
+        : "It looks dangerously hot, and you have no reason to take it.");
       return;
     }
     if (wearingIceGloves(player)) return;
@@ -603,24 +745,132 @@ module.exports = function registerHeroesQuest(api) {
     event.player.sendMessage("I can't use Telekinetic Grab on this object.");
   }
 
-  /** The candlestick chest opens with Grip's keyring. */
-  function handleChestItem(event) {
-    if (!CANDLESTICK_CHEST_IDS.includes(event.objectId) || event.itemId !== KEYRING) return;
+  /**
+   * Search on the treasure room's open chest (Wiki: "Search the chest to obtain two candlesticks", and the chest is
+   * empty if a candlestick is already in the inventory or bank; Transcript: "You find two candlesticks in the
+   * chest."). A Black Arm member who reported to Grip, or a Phoenix member past Grip, finds them; Black Arm moves to
+   * stage 12. Anyone else, or with a candlestick owned, finds nothing (Chests.plugin.js's line).
+   */
+  function searchCandlestickChest(event) {
+    if (event.objectId !== CANDLESTICK_CHEST_OPEN) return false;
     const { player } = event;
     const stage = quest.getStage(player);
-    // Only this chest gives a candlestick, and stage 11 moves on, so a lost one comes from it again.
-    const lost = stage === STAGE_BLACK_CANDLESTICK && !has(player, CANDLESTICK);
-    if (stage !== STAGE_PHOENIX_GRIP && stage !== STAGE_BLACK_GRIP && !lost) return;
-    if (!has(player, CANDLESTICK) && player.getInventory().getFreeSlots() < 1) {
-      // No capture of this: the wording is ours, as InAidOfTheMyreque's buy-back has it.
-      player.sendMessage("You don't have enough inventory space.");
+    const eligible = (isBlackArm(player) && (stage === STAGE_BLACK_GRIP || stage === STAGE_BLACK_CANDLESTICK))
+      || (isPhoenix(player) && stage === STAGE_PHOENIX_GRIP);
+    if (!eligible || api.core.Bank.owns(player, CANDLESTICK)) {
+      player.sendMessage("You search the chest but find nothing.");
+      return true;
+    }
+    if (player.getInventory().getFreeSlots() < 2) {
+      player.getInventory().full();
+      return true;
+    }
+    give(player, CANDLESTICK, 2);
+    if (stage === STAGE_BLACK_GRIP) quest.setStage(player, STAGE_BLACK_CANDLESTICK);
+    startTranscript(api, player, GRIP_NPC_ID, PAGE, "master-thieves-armband-black-arm-gang-searching-the-chest-with-the-candlesticks");
+    return true;
+  }
+
+  /** The player is on the far side of a wall door: north of `y`, or east of `x`. */
+  const northOf = (player, y) => player.getLocation().getY() >= y;
+  const eastOf = (player, x) => player.getLocation().getX() >= x;
+
+  /** Asks Doors.plugin.js to open (pass through) a door for a request this plugin has approved. */
+  function openDoor(player, object) {
+    const request = { player, object, handled: false };
+    api.emitCustomEvent("door:open", request);
+    return request.handled;
+  }
+
+  /** A locked door's message box (Pt2 shows "This door is locked." as one at the side door). */
+  function lockedBox(player) {
+    player.getDialogueManager().startDialogues(new api.core.DialogueChainBuilder()
+      .add(new api.core.StatementDialogue(0, "This door is locked.")));
+  }
+
+  /** The nearest live NPC with this id, for a chathead and facing when a door starts its conversation. */
+  function nearestNpc(npcId, player) {
+    let best = null;
+    for (const npc of api.getWorld()?.getNpcs?.() ?? []) {
+      if (npc?.getId?.() !== npcId) continue;
+      if (!best || npc.getLocation().getDistance(player.getLocation()) < best.getLocation().getDistance(player.getLocation())) best = npc;
+    }
+    return best;
+  }
+
+  /**
+   * door:toggle for the quest's doors (the generic Doors plugin asks before it opens any). Doors.plugin.js holds
+   * their captured pass-throughs; this decides who may pass.
+   */
+  function guardQuestDoors(event) {
+    if (event.handled) return;
+    const { player, objectId } = event;
+    const stage = quest.getStage(player);
+    if (objectId === KITCHEN_DOOR) {
+      // Pt2 ticks 77-81: a Phoenix member Alfonse has sent round the back walks through; the kitchen side may always
+      // leave. Anyone else gets Alfonse's "Hey! You can't go through there!" (Transcript).
+      if (northOf(player, KITCHEN_Y) || (isPhoenix(player) && stage >= STAGE_PHOENIX_ALFONSE)) return;
+      event.handled = true;
+      startTranscript(api, player, ALFONSE_NPC_ID, PAGE, "master-thieves-armband-phoenix-gang-trying-to-go-into-the-kitchen-early",
+        null, nearestNpc(ALFONSE_NPC_ID, player));
+      return;
+    }
+    if (objectId === SIDE_DOOR) {
+      // Pt2 tick 261: from the side room it opens. From the garden live wants the misc. key used on it (Pt2 ticks
+      // 160-162); without one, the Transcript's "This door is locked." The solo Phoenix member at stage 4 or 5 has
+      // no Black Arm partner to get the key from, so it opens for them (header).
+      if (northOf(player, SIDE_ROOM_Y)) return;
+      if (isPhoenix(player) && (stage === STAGE_PHOENIX_CHARLIE || stage === STAGE_PHOENIX_GRIP)) return;
+      event.handled = true;
+      startTranscript(api, player, CHARLIE_NPC_ID, PAGE,
+        "master-thieves-armband-phoenix-gang-attempting-to-enter-scarface-pete-s-mansion-without-using-the-key");
+      return;
+    }
+    if (objectId === TREASURE_DOOR) {
+      // Wiki: the treasure room's door opens with Grip's keyring. Leaving is free. The locked box is ours.
+      if (eastOf(player, TREASURE_ROOM_X) || has(player, KEYRING)) return;
+      event.handled = true;
+      lockedBox(player);
+      return;
+    }
+    if (objectId === HIDEOUT_DOOR) {
+      // Wiki: Grubor answers the Black Arm hideout's door; once he has had the password ("Four leaved clover",
+      // stage 8) a Black Arm member walks in. Leaving is free; anyone else talks to Grubor through the door.
+      if (eastOf(player, HIDEOUT_DOOR_X) || (isBlackArm(player) && stage >= STAGE_BLACK_HQ)) return;
+      event.handled = true;
+      startTranscript(api, player, GRUBOR_NPC_ID, PAGE, selectVariant({ npcId: GRUBOR_NPC_ID, player }), null,
+        nearestNpc(GRUBOR_NPC_ID, player));
+    }
+  }
+
+  /** The misc. key or Grip's keyring used on their doors (Pt2 ticks 160-162: the key on the side door). */
+  function handleKeyOnDoor(event) {
+    const { player, objectId, itemId, object } = event;
+    if (objectId === SIDE_DOOR && itemId === MISC_KEY && !northOf(player, SIDE_ROOM_Y)) {
+      openDoor(player, object);
       event.handled = true;
       return;
     }
-    if (!has(player, CANDLESTICK)) give(player, CANDLESTICK);
-    player.sendMessage("You unlock the chest and take Scarface Pete's candlestick.");
-    if (stage === STAGE_BLACK_GRIP) quest.setStage(player, STAGE_BLACK_CANDLESTICK);
-    event.handled = true;
+    if (objectId === TREASURE_DOOR && itemId === KEYRING && !eastOf(player, TREASURE_ROOM_X)) {
+      openDoor(player, object);
+      event.handled = true;
+    }
+  }
+
+  /**
+   * Push on the kitchen's secret panel (Pt2 ticks 145-148: a pass-through west into Mr Olbors' garden). Charlie shows
+   * a Phoenix member the way at stage 4; from the garden side it always lets the player back. Anyone else finds
+   * nothing (ours: the generic line).
+   */
+  function pushKitchenPanel(event) {
+    if (event.objectId !== KITCHEN_PANEL) return false;
+    const { player, object } = event;
+    if (player.getLocation().getX() < KITCHEN_PANEL_X || (isPhoenix(player) && quest.getStage(player) >= STAGE_PHOENIX_CHARLIE)) {
+      openDoor(player, object);
+      return true;
+    }
+    player.sendMessage("Nothing interesting happens.");
+    return true;
   }
 
   /** Cook a raw lava eel (the eel itself is obtained elsewhere). */
@@ -798,10 +1048,14 @@ module.exports = function registerHeroesQuest(api) {
       { skillId: Skill.MINING.getIndex(), amount: 2575, label: "Mining" },
       { skillId: Skill.HERBLORE.getIndex(), amount: 1325, label: "Herblore" },
     ],
-    rewardItemId: ARMBAND,
-    rewardItemLabel: "A master thief's armband",
-    otherRewards: ["Access to the Heroes' Guild", "Access to the Fountain of Heroes"],
+    // Pt2 tick 1513: no item reward; the scroll shows a dragon battleaxe (zoom 400 at 78,128) and these lines.
+    rewardText: ["1 Quest Point", "Access to the Heroes' Guild", " A total of 29,232 XP spread", "over twelve skills"],
+    scrollItemId: DRAGON_BATTLEAXE,
+    scrollItemZoom: 400,
+    scrollItemPosition: [78, 128],
     buildJournal,
+    // The captured journal lines are sent as written (their colour macros already resolved).
+    journalAsSent: true,
     onReward: grantReward,
   });
 
@@ -809,6 +1063,7 @@ module.exports = function registerHeroesQuest(api) {
   api.onNpcDialogueCondition(answerCondition);
   api.onCustomEvent("npc-dialogue:hook", handleStartHook);
   api.onCustomEvent("npc-dialogue:action", handleAction);
+  api.onCustomEvent("npc-dialogue:action", handleBoxes);
   api.onCustomEvent("npc-dialogue:action", receiveGripKey);
   api.onCustomEvent("npc-dialogue:choice", handleChoice);
   api.onCustomEvent("npc-dialogue:line", handleLine);
@@ -820,26 +1075,53 @@ module.exports = function registerHeroesQuest(api) {
   api.onCustomEvent("ground-items:take", handleFeatherTransfer);
   api.onCustomEvent("magic:can-telekinetic-grab", handleFeatherTelegrab);
   api.onCustomEvent("npc-drops:context", withholdFireFeather);
-  api.onItemOnObject(handleChestItem, { noted: false });
+  api.onItemOnObject(handleKeyOnDoor, { noted: false });
+  api.onObjectInteraction("Chest", { Search: searchCandlestickChest });
+  api.onObjectInteraction("Wall", { Push: pushKitchenPanel });
+  api.onNpcInteraction("Achietties", { "Talk-to": talkToAchietties });
   api.onItemAction(handleItemAction);
   api.onPlayerLogin(handleLogin);
   // The generic Doors plugin asks door:toggle before opening any door, as the Champions' Guild's does.
   api.onCustomEvent("door:toggle", guardGuildDoor);
   api.onCustomEvent("door:toggle", guardMansionDoor);
+  api.onCustomEvent("door:toggle", guardQuestDoors);
   api.onObjectRoute(routeMansionDoor);
   api.onBeforeNpcInteraction(clearPendingDoor);
   api.registerArea(new ScarfacePeteMansion(MANSION_BOUNDS));
 
+  /** The Achietties standing outside the guild, nearest the player. */
+  function achiettiesNpc(player) {
+    let best = null;
+    for (const npc of api.getWorld()?.getNpcs?.() ?? []) {
+      if (!ACHIETTIES_IDS.has(npc?.getId?.())) continue;
+      if (!best || npc.getLocation().getDistance(player.getLocation()) < best.getLocation().getDistance(player.getLocation())) best = npc;
+    }
+    return best;
+  }
+
   /**
-   * Wiki (Heroes' Guild): "The guild is only accessible to members who have completed the Heroes' Quest." Its door
-   * (2624/2625 at 2902,3510-3511) opened for anyone. Refused going in; anyone inside may always leave. TSPS wording
-   * for the line, as the Legends' Guild door's.
+   * The Heroes' Guild's double door (2624/2625 at 2902,3510-3511; Wiki, Heroes' Guild: "only accessible to members
+   * who have completed the Heroes' Quest"). Pt1 ticks 97-109: before the quest is complete, Open walks the player to
+   * the door and Achietties speaks, her conversation as for Talk-to. After it, the pass-through in Doors.plugin.js
+   * (Pt2 ticks 1738-1749). Anyone inside may always leave.
    */
   function guardGuildDoor(event) {
     if (!GUILD_DOORS.has(event.objectId) || event.handled) return;
     const { player } = event;
     if (quest.isComplete(player) || player.getLocation().getX() < GUILD_DOOR_X) return;
     event.handled = true;
-    player.sendMessage("You need to complete the Heroes' Quest before you can enter the Heroes' Guild.");
+    const npc = achiettiesNpc(player);
+    const npcId = npc?.getId?.() ?? NpcIdentifiers.ACHIETTIES;
+    startTranscript(api, player, npcId, PAGE, selectVariant({ npcId, player }), null, npc);
+  }
+
+  /** Pt2: after the quest, Achietties' Talk-to is her greeting alone, then the chat closes. */
+  function talkToAchietties(event) {
+    const { player, npcId } = event;
+    if (!ACHIETTIES_IDS.has(npcId) || !quest.isComplete(player)) return false;
+    event.handled = true;
+    startTranscript(api, player, npcId, PAGE, "the-greatest-heroes-of-the-land-talking-to-achietties-or-trying-to-enter-the-guild",
+      (steps) => steps.slice(0, 1), event.npc ?? null);
+    return true;
   }
 };

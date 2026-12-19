@@ -3838,9 +3838,14 @@ test("existing content: rite, Thurgo's pie, Jack's rod and a fast Corrupted Gaun
   f.player.getInventory().adds(995, 5);
   emit("npc-dialogue:action", { npcId: core.NpcIdentifiers.GRANDPA_JACK, stepId: "qkk2D3", kind: "message" });
   emit("gauntlet:timed", { corrupted: false, ticks: 400 });
-  emit("gauntlet:timed", { corrupted: true, ticks: 450 });
+  emit("gauntlet:timed", { corrupted: true, echo: true, ticks: 450 });
   assert.ok(!done(f, "complete-the-corrupted-gauntlet-in-4-30"), "4:30 flat is not less than 4:30");
-  emit("gauntlet:timed", { corrupted: true, ticks: 449 });
+  // Rsprox 237/01158 tick 9688: a normal Corrupted run of 4:24.00 (440 ticks) is not awarded.
+  emit("gauntlet:timed", { corrupted: true, echo: false, ticks: 440 });
+  emit("gauntlet:timed", { corrupted: true, ticks: 440 });
+  assert.ok(!done(f, "complete-the-corrupted-gauntlet-in-4-30"), "a normal Corrupted run does not count");
+  // Tick 10001: the Echo run of 1:38.40 (164 ticks) is.
+  emit("gauntlet:timed", { corrupted: true, echo: true, ticks: 164 });
   for (const id of ["read-the-rite-of-vile-transference", "give-thurgo-a-redberry-pie", "buy-jack-s-legendary-rod", "complete-the-corrupted-gauntlet-in-4-30"]) assert.ok(done(f, id), id);
 });
 
@@ -4402,8 +4407,17 @@ test("one-off uses: ring in the forge, herring on the Grand Tree, sweets to a gh
   assert.ok(done(f, "destroy-the-one-ring-to-rule-them-all"), `${f.messages}`);
   useOn(347, 1967);
   assert.ok(done(f, "use-a-herring-on-a-mighty-tree"));
+  // Using the sweets on a ghast does nothing (rsprox 237/01149 tick 2130): the item stays and nothing is awarded.
   inventory.adds(10476, 1);
-  PM.emitItemOnNpc({ player: f.player, target: {}, item: new core.Item(10476), itemId: 10476, definition: { getName: () => "Ghast" }, npcId: 945, slot: 0, handled: false });
+  const feed = { player: f.player, target: {}, item: new core.Item(10476), itemId: 10476, definition: { getName: () => "Ghast" }, npcId: 945, slot: 0, handled: false };
+  PM.emitItemOnNpc(feed);
+  assert.equal(feed.handled, false, "no plugin takes sweets used on a ghast");
+  assert.equal(inventory.getAmount(10476), 1);
+  assert.ok(!done(f, "feed-a-ghast-some-sweets"), "use alone is no feeding");
+  // Tick 2203: a ghast's backpack attack rots another food; the task waits for the sweets.
+  PM.emitCustomEvent("nature-spirit:food-rotted", { player: f.player, itemId: 379 });
+  assert.ok(!done(f, "feed-a-ghast-some-sweets"), "a rotted lobster is not the sweets");
+  PM.emitCustomEvent("nature-spirit:food-rotted", { player: f.player, itemId: 10476 });
   assert.ok(done(f, "feed-a-ghast-some-sweets"));
 });
 
@@ -4428,9 +4442,26 @@ test("a dense jungle cleared, a Paramaya ticket bought, mithril smelted at the V
   }
   assert.equal(f.player.getInventory().getAmount(619), 1, "a ticket");
   assert.equal(f.player.getInventory().getAmount(995), 65);
-  assert.ok(done(f, "sleep-in-paramaya-inn"));
+  assert.ok(!done(f, "sleep-in-paramaya-inn"), "buying the ticket is not sleeping (rsprox 237/01102 tick 13811 vs 13840)");
   PM.emitCustomEvent("skills:produced", { player: f.player, itemId: item("Mithril bar"), amount: 1 });
   assert.ok(!done(f, "smelt-a-mithril-bar-in-a-volcanic-fissure"), "no volcanic furnace here");
+});
+
+test("Paramaya Inn: the ticket is spent at the dormitory ladder, which awards the task (rsprox 242/930036 tick 6173)", async (t) => {
+  core.RegionManager.loadMapFiles(2861, 2995);
+  const ladder = core.CacheDefinitions.getLocId("paramayaladderup");
+  assert.equal(ladder, 2268);
+  assert.equal(require("../plugins/areas/ParamayaInn.plugin").members, true, "Shilo Village is members-only");
+  // With no ticket the ladder's own answer stands and nothing is awarded.
+  const none = pactsCharacter(t, [2861, 2995, 1]);
+  await objectOption(t, none, ladder, "Climb-up", 8);
+  assert.ok(!done(none, "sleep-in-paramaya-inn"), "no ticket, no award");
+  const f = pactsCharacter(t, [2861, 2995, 1]);
+  f.player.getInventory().adds(619, 2);
+  await objectOption(t, f, ladder, "Climb-up", 8);
+  assert.ok(done(f, "sleep-in-paramaya-inn"), `${f.messages}`);
+  assert.equal(f.player.getInventory().getAmount(619), 1, "one ticket taken, one kept");
+  assert.equal(f.player.getLocation().getZ(), 2, "the climb follows");
 });
 
 test("Kaleb refuses before the purchase message when coins or ticket space are missing", (t) => {
@@ -5496,8 +5527,8 @@ test("Leagues IV gaps 2: each deed event completes its task, and only the right 
   const f = pactsCharacter(t, [3222, 3218, 0], [1, 6, 20]);
   f.player.setAttribute("league:type", 4);
   const emit = (name, data) => PM.emitCustomEvent(name, { player: f.player, ...data });
-  emit("novelty:used", { use: "ghast-fed" });
-  assert.ok(!done(f, "use-a-herring-on-a-tree"), "another novelty use");
+  emit("nature-spirit:food-rotted", { itemId: 10476 });
+  assert.ok(!done(f, "use-a-herring-on-a-tree"), "another event");
   emit("queen-of-thieves:conrad-murdered", {});
   assert.ok(done(f, "brutally-murder-conrad-king"));
   emit("shantay-pass:port-sarim-jailed", {});
@@ -6047,7 +6078,7 @@ test("7455 Ent trail: walking over the reported pair grants task credit and acti
   const f = pactsCharacter(t, [...first, 0], [1, 21]);
   const charges = core.CacheDefinitions.getVarbitId("ent_totems_trail_xp_buff_actions");
   const sender = f.player.getPacketSender();
-  const { encodeLocAnim, encodeTileSpotAnim } = require("../dist/net/protocol/ClientProtocol");
+  const { encodeLocAnim, encodeSound, encodeTileSpotAnim } = require("../dist/net/protocol/ClientProtocol");
   const outgoing = t.mock.method(f.player.getSession(), "sendClientPacket");
   const animation = core.CacheDefinitions.getSeqId("nature_ent01_trail01_active_idle");
   const bloom = core.CacheDefinitions.getSpotanimId("druidicspirit_bloom_spotanim");
@@ -6059,6 +6090,11 @@ test("7455 Ent trail: walking over the reported pair grants task credit and acti
     const id = core.CacheDefinitions.getLocId(`ent_totems_trail_part_${part}`);
     const flower = core.ObjectManager.objectsAt(new core.Location(...tile, 0)).find((object) => object.getId() === id);
     const expected = encodeLocAnim(id, ...tile, 0, flower.getType(), flower.getFace(), sequence);
+    return outgoing.mock.calls.filter(({ arguments: [packet] }) => packet.equals(expected)).length;
+  };
+  // Live sends synth_sound 10393 with each step's animation and 10385 with the bloom (232/03127, 242/900262).
+  const soundsOf = (id) => {
+    const expected = encodeSound(id, { loops: 1, delay: 0 });
     return outgoing.mock.calls.filter(({ arguments: [packet] }) => packet.equals(expected)).length;
   };
   const bloomsAt = (tile) => {
@@ -6092,6 +6128,8 @@ test("7455 Ent trail: walking over the reported pair grants task credit and acti
   assert.equal(flowerAnimations(1, second), 0, "the other flower waits for its own step");
   assert.equal(bloomsAt(first), 0, "one flower does not play the activation bloom");
   assert.equal(bloomsAt(second), 0, "the bloom waits for the completing step");
+  assert.equal(soundsOf(10393), 1, "the first flower step plays its sound");
+  assert.equal(soundsOf(10385), 0, "no completion sound before the pair completes");
 
   const Trails = require("../plugins/minigames/valetotems/Trails.ValeTotems");
   const otherPair = { parts: [] };
@@ -6117,6 +6155,8 @@ test("7455 Ent trail: walking over the reported pair grants task credit and acti
   assert.ok(f.messages.some((message) => message.includes("You feel closer to the ent!")));
   assert.equal(flowerAnimations(0, first), 2, "stepping the reset flower reopens it");
   assert.equal(bloomsAt(first), 1, "the bloom is at the completing flower");
+  assert.equal(soundsOf(10393), 4, "every new step plays the step sound: first, other pair, restarted, completing");
+  assert.equal(soundsOf(10385), 1, "the completing step plays the completion sound with the bloom");
 
   await walk([1368, 3343]);
   await walk(otherFirst);

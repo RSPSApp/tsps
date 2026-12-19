@@ -59,6 +59,13 @@
  * - both cast 714 (delay 10), spotanim 111 and area sound 200, and land five ticks later on
  *   3785,2826 or 3678,2963. Varbit busy is 1 meanwhile (rsprox 1134 ticks 10307-10312,
  *   revision 237, a Leagues world; the older recordings have no such varbit);
+ * - with no anchor in the inventory or bank he first hands over a broken one (Transcript:Brother Tranquility
+ *   15255919, rsprox 3030 tick 4859). Ours: a worn one counts, and a full inventory puts it on the floor.
+ * Smith repairs the broken anchor for 230,000 coins (Wiki: Barrelchest anchor 15419327).
+ * - The hand-over line differs from the Wiki in punctuation only: the recording (rsprox 3030 tick 4859, revision 231,
+ *   world 367) has "This washed up on the beach earlier, I thought you could get it fixed by Smithing Smith in
+ *   Mos Le'Harmless." with a comma where the Wiki transcript (and so the generated dialogue data) has a period after
+ *   "earlier". Recorded wording wins (sources.md); the data is generated, so the period stays until it is regenerated.
  * - Ours: no recording shows Transport on Harmony or before the quest is complete. It skips
  *   the talk on Harmony too, as at Mos Le'Harmless, and is Talk-to before completion, as he
  *   then has only the quest's own trips to offer.
@@ -81,7 +88,7 @@ module.exports = function registerGreatBrainRobberyQuest(api) {
     TaskManager,
     TeleportHandler,
   } = api.core;
-  const { registerQuest, refreshQuestList, startTranscript } = require("../QuestRuntime");
+  const { registerQuest, refreshQuestList, startTranscript, loadTranscripts, giveReward } = require("../QuestRuntime");
   const ObstacleRunner = require("../../skills/agility/ObstacleRunner.Agility");
   ObstacleRunner.init(api);
   const doorWalks = new WeakMap();
@@ -166,6 +173,19 @@ module.exports = function registerGreatBrainRobberyQuest(api) {
   const CRATE_PART_ITEM_ID = ItemIdentifiers.CRATE_PART; // 10899
   const SKULL_STAPLE_ITEM_ID = ItemIdentifiers.SKULL_STAPLE; // 10904
   const BARRELCHEST_ANCHOR_ITEM_ID = ItemIdentifiers.BARRELCHEST_ANCHOR; // 10887
+  const BROKEN_ANCHOR_ITEM_ID = ItemIdentifiers.BARRELCHEST_ANCHOR_2; // 10888 brain_broken_anchor
+  const ANY_ANCHOR_ITEM_IDS = [BARRELCHEST_ANCHOR_ITEM_ID, BROKEN_ANCHOR_ITEM_ID,
+    ItemIdentifiers.BARRELCHEST_ANCHOR_BH_, ItemIdentifiers.BARRELCHEST_ANCHOR_BH__2];
+  const COINS_ITEM_ID = ItemIdentifiers.COINS; // 995
+  const ANCHOR_REPAIR_COST = 230000;
+  const SMITH_NPC_ID = NpcIdentifiers.SMITH; // 4018
+  /** The "does not have a barrelchest anchor" hand-over on page "Brother Tranquility". */
+  const ANCHOR_HANDOVER_CONDITION_ID = "bu9ECc";
+  const ANCHOR_RECEIVE_ID = "md-l9X";
+  /** Smith's "I have this anchor, can you fix it?" option. */
+  const ANCHOR_REPAIR_CONDITION_ID = "vSjF_-";
+  const ANCHOR_TOO_POOR_CONDITION_ID = "NRjQzR";
+  const ANCHOR_CAN_PAY_CONDITION_ID = "49cfrS";
   const BLESSED_LAMP_ITEM_ID = ItemIdentifiers.BLESSED_LAMP; // 10889
   const HAMMER_ITEM_ID = ItemIdentifiers.HAMMER; // 2347
   const PLANK_ITEM_ID = ItemIdentifiers.PLANK; // 960
@@ -743,7 +763,53 @@ module.exports = function registerGreatBrainRobberyQuest(api) {
       variant = "starting-off";
     }
     startTranscript(api, player, npcId, PAGE, variant,
-      stage >= STAGE_COMPLETE ? (steps) => resolvePostQuestTransport(steps, atMosLeHarmless(player)) : undefined);
+      stage >= STAGE_COMPLETE
+        ? (steps) => handOverAnchor(player, resolvePostQuestTransport(steps, atMosLeHarmless(player)))
+        : undefined);
+  }
+
+  function ownsAnchor(player) {
+    const containers = [player.getInventory(), player.getEquipment(), ...(player.getBanks?.() ?? [])];
+    return ANY_ANCHOR_ITEM_IDS.some((id) => containers.some((c) => (c?.getAmount?.(id) ?? 0) > 0));
+  }
+
+  /**
+   * With no anchor, the Wiki's hand-over takes the place of "Not really..." and his answer to it. The receive step
+   * goes before his line, so the anchor arrives on the tick the line shows (rsprox 3030 tick 4859).
+   */
+  function handOverAnchor(player, steps) {
+    if (ownsAnchor(player)) return steps;
+    const page = loadTranscripts(api)?.["Brother Tranquility"]?.variants?.["standard-dialogue-after-completing-the-great-brain-robbery"];
+    const handover = page?.find((step) => step.id === ANCHOR_HANDOVER_CONDITION_ID)?.steps;
+    if (!handover) return steps;
+    const [line, receive, thanks] = handover;
+    return [...steps.slice(0, 2), receive, line, thanks, ...steps.slice(4)];
+  }
+
+  function handleAnchorReceive(event) {
+    if (event.stepId !== ANCHOR_RECEIVE_ID || !TRANQUILITY_NPC_IDS.has(event.npcId)) return;
+    event.handled = true;
+    if (!ownsAnchor(event.player)) giveReward(event.player, BROKEN_ANCHOR_ITEM_ID);
+  }
+
+  function answerRepairCondition(event) {
+    if (event.npcId !== SMITH_NPC_ID) return null;
+    const { player, stepId } = event;
+    if (stepId === ANCHOR_REPAIR_CONDITION_ID) return held(player, BROKEN_ANCHOR_ITEM_ID);
+    if (stepId === ANCHOR_TOO_POOR_CONDITION_ID) return !held(player, COINS_ITEM_ID, ANCHOR_REPAIR_COST);
+    if (stepId === ANCHOR_CAN_PAY_CONDITION_ID) return held(player, COINS_ITEM_ID, ANCHOR_REPAIR_COST);
+    return null;
+  }
+
+  /** Smith's "Yes please." to the 230,000 coins; the anchor's slot takes the repaired one. */
+  function repairAnchor({ player, npcId, option }) {
+    if (npcId !== SMITH_NPC_ID || option !== "Yes please.") return;
+    if (!held(player, BROKEN_ANCHOR_ITEM_ID) || !held(player, COINS_ITEM_ID, ANCHOR_REPAIR_COST)) return;
+    const inventory = player.getInventory();
+    const slot = inventory.getSlotForItemId(BROKEN_ANCHOR_ITEM_ID);
+    inventory.deleteNumber(COINS_ITEM_ID, ANCHOR_REPAIR_COST);
+    inventory.setItem(slot, new Item(BARRELCHEST_ANCHOR_ITEM_ID, 1));
+    inventory.refreshItems();
   }
 
   /**
@@ -889,7 +955,7 @@ module.exports = function registerGreatBrainRobberyQuest(api) {
       if (event.location) {
         api
           .getItemOnGroundManager()
-          .registerLocation(player, new Item(BARRELCHEST_ANCHOR_ITEM_ID, 1), locationOf(event.location));
+          .registerLocation(player, new Item(BROKEN_ANCHOR_ITEM_ID, 1), locationOf(event.location));
       }
       return;
     }
@@ -1906,6 +1972,9 @@ module.exports = function registerGreatBrainRobberyQuest(api) {
   api.onCustomEvent("npc-dialogue:hook", handleDialogueHook);
   api.onCustomEvent("npc-dialogue:condition", handleDialogueCondition);
   api.onCustomEvent("npc-dialogue:action", handleDialogueAction);
+  api.onCustomEvent("npc-dialogue:action", handleAnchorReceive);
+  api.onNpcDialogueCondition(answerRepairCondition);
+  api.onCustomEvent("npc-dialogue:choice", repairAnchor);
   api.onCustomEvent("door:toggle", handleDoorToggle);
   api.onCustomEvent("ladders:climb", claimStairsClimb);
   api.onCustomEvent("quest:stage-changed", handleStageChanged);

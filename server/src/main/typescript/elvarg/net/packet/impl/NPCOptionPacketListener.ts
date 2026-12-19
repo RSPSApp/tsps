@@ -70,7 +70,7 @@ export class NPCOptionPacketListener {
     const routeEvent = {
       player, npc, definition, npcId: npc.getContentId(player), npcIndex: index, clickType,
       location: { x: npc.getLocation().getX(), y: npc.getLocation().getY(), z: npc.getLocation().getZ() },
-      handled: false, range: 1, ignoreProjectileClip: false,
+      handled: false, range: 1, ignoreProjectileClip: false, reachDiagonal: false,
     };
     PluginManager.emitNpcRoute(routeEvent);
     player.getMovementQueue().walkToEntity(npc, () => {
@@ -89,7 +89,8 @@ export class NPCOptionPacketListener {
         npc.setMobileInteraction?.(player);
         npc.setPositionToFace?.(player.getLocation());
       }
-    }, routeEvent.range, routeEvent.ignoreProjectileClip === true);
+    }, routeEvent.range, routeEvent.ignoreProjectileClip === true, false, routeEvent.range,
+    routeEvent.reachDiagonal === true);
   }
 
   private static operateAcross(player: any, npc: any, index: number, clickType: number): void {

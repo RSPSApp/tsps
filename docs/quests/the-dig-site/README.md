@@ -86,16 +86,21 @@ this change.
 
 ## Recorded game messages · 2026-12-19
 
-Recording 243/920849 (rev 243, a full quest run) supplies the lines main did not send. Terry's
-letter now comes with the Continue on his last talisman line, with "The expert hands you a
-letter." (tick 3469); a player who closes the chat sooner gets it from his existing lost-letter
-answer. Using the key on the chest says "You use the key in the chest." (tick 3741). The three
+Recording 243/920849 (rev 243, a full quest run) supplies the lines main did not send, and
+243/923068, 243/923198 and 243/923372 (normal worlds) show the same. Terry takes the talisman,
+hands over the letter, sets the letter flag and says "The expert hands you a letter." on the
+Continue of his last talisman line (920849 tick 3469, 923068 tick 13770, 923372 tick 5387); a
+player who closes the chat sooner keeps the talisman and can show it again. Using the key on the
+chest says "You use the key in the chest." with `locked` (2402), then `human_openchest` (536) and
+`chest_open` (52) a tick later, and the chest opens with the key used up a tick after that
+(920849 ticks 3741-3743; the same in the other three). This replaces the retained key of the
+2026-12-08 follow-up, which had no recording; Doug hands over another key to anyone without one.
+Open on the closed chest is not in any recording and is unchanged. The three
 mixes say their two lines each ("You mix the nitrate powder into the liquid." / "It has produced
 a foul mixture.", "You mix the charcoal into the liquid." / "It has produced an even fouler
 mixture.", "You mix the root into the mixture." / "You produce a potentially explosive
 compound.") with `human_herbing_vial` (363), `sizzle` (2412) for the first two and `grind`
-(2608) for the last (ticks 3885, 3893, 3899). The recording's chest also plays the opening
-animation over two ticks and takes the key; that is left as it was.
+(2608) for the last (ticks 3885, 3893, 3899).
 
 ## Runs
 

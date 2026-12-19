@@ -228,6 +228,20 @@ Two halves, and only these two:
 * **What a bot hears:** public chat reaches a bot the way it reaches a client, through the chat the server sends it. A bot is in the server's player update loops like any player, so a line said in view, by a real player or by another bot, reaches it with no extra flag (`STRESS_TEST_BOT_UPDATES` is not needed); a trade request arrives as a `request` chat line. Checked by `tests/player-sdk-client-options.test.cjs`.
 * **Tests:** `tests/player-sdk-llm.test.cjs` (grants, limits, providers, the key, `sdk.plan.brain`), `tests/player-sdk-llm-tools.test.cjs` (the boundary), `tests/player-sdk-llm-script.test.cjs` (`sdk.llm` in a saved script, drafts, injection, `::`, the review cases); the audit's `llm` namespace (`tests/player-sdk-audit.test.cjs`).
 
+## The host allowlist: what the bots host may do
+
+The bots host (`Host.Bots.js`, `Bots.plugin.js`, `Control.Bots.js`) is the hands of `sdk.plan`: it carries out what the plan asks and decides nothing. So that gameplay logic cannot settle there by accident, `tests/bot-host-allowlist.test.cjs` pins:
+
+- **The events it listens to** (server startup, logout, `sdk:run-started`, the two onboarding skips, `bots:control`): bookkeeping and surfaces. No combat, death, kill, hit or item hook; the plan keeper listens to `player:defeated` (`onDeath`, `onKill`), not the host.
+- **The primitives the plan drives** (`Plan.useHost` in `Control.Bots.js`): log in (`deployBots`), log out (`removeBot`), apply a setup (`setup`), restore a loadout (`restoreLoadout`, with `restoreWait` as a flag to the script), change a running script's parameters, run or stop a script on a player, and reads (`entries`, `scripts`, `runs`, `api`).
+- **A mutation ceiling**: the writes to inventory, equipment, hitpoints, teleports, run energy and the special bar in the bots plugin outside scripts (today `Host.Bots.js` 3, for `restoreLoadout`, and `Spawn.Bots.js` 2, for login placement). It only goes down; never raise it.
+- **No refill, restock or "after a kill" code** in the host or the plugin: that is the plan's `onKill`.
+- **Scripts require no server or core module** and hold no game object (also `tests/bot-scripts-sdk-only.test.cjs`).
+
+**Why the list is small:** everything a host primitive does is something the plan could be asked for by any plan; if the host decides *when*, a plan can no longer change it, the agent MCP cannot test it with a plan, and two features end up fighting over the same player. The host knows no PvP, no minigame and no skill.
+
+**How to add a primitive.** (1) Check that no plan option can already say it (`setup`, a trigger, `onDeath`, `onKill`, a parameter, a chat or trade message). (2) Add a **plan option** that uses it, in `sdk.plan` (`plan/Plans.PlayerSdk.js`, backward compatible, a test, documented here), so the *when* is the plan's data. (3) Add the primitive to `Plan.useHost` and the host, as small as possible: it performs one thing and checks nothing about the game. (4) Add its entry, with the reason, to `PRIMITIVES` in `tests/bot-host-allowlist.test.cjs` (a new event goes to `EVENTS`; a new write to a player's state is not allowed past the `CEILINGS`, which only go down, so it must replace an existing one). A primitive without a plan option that uses it, or one that decides when to act, is gameplay logic in the host and is rejected in review.
+
 ## Changing things
 
 **At runtime** (no code):

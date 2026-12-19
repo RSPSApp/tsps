@@ -88,3 +88,5 @@ When something goes wrong, the symptom table is [bot-scripts.md, "When a bot scr
 - Before pushing: `yarn test:player-sdk` from `server/` (it builds, then runs `player-sdk-api.cjs --check`, the audit, the coverage report and the player SDK, bot, plan and PvP tests, four files at a time; every step exits nonzero on a failure). Do not run the whole test suite with many workers while a server runs in the same
   worktree: use `--test-concurrency=4` and stop the server first.
 - `sdk.llm` is absent in drafts and `execute_code` by design; try a model-using script as a saved file.
+
+- **No gameplay logic in the host or a script:** a script does client actions only; when something happens (items mid-run, after a death or a kill, who goes where) is the plan's (`setup`, a trigger, `onDeath`, `onKill`); the host only carries it out. `tests/bot-host-allowlist.test.cjs` fails otherwise.

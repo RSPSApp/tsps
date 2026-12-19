@@ -753,6 +753,16 @@ Open questions, answered: `sdk.llm` gets `sdk.data` as read-only tools only when
 the script's own read called `client` keeps that name and is not `sdk.client` (its namespace is `sdk.client.read.client` after the rename);
 model tool names stay `<group>_<method>` with the group one of `read`, `queries`, `write`, `actions` (and `data_<bucket>_<name>` for the data tools), so the `NEVER` list in `LlmTools.PlayerSdk.js` stays valid.
 
+### Three layers: script, plan, host
+
+| Layer | Does | Never | Guard |
+|---|---|---|---|
+| **Script** (`plugins/bots/bot-scripts`) | Client actions only: reads, queries, clicks and waits on `sdk.client`, static facts from `sdk.data` | Touch a server or core module, give itself items, set itself up, call `sdk.plan` or `sdk.admin` | `bot-scripts-sdk-only`, `bot-scripts-no-server-hacks`, `bot-scripts-no-admin`, `bot-host-allowlist` (no server or core require) |
+| **Plan** (`sdk.plan`, `plans/*.json`) | Decides when anything happens: rows, `setup`, triggers, `onDeath`, `onKill`, parameters, briefings | Act as a bot, run inside a script | `plan-on-death`, `plan-on-kill`, the plan tests |
+| **Host** (`Host.Bots.js`, `Bots.plugin.js`, `Control.Bots.js`) | Carries out what the plan asks through the allowlisted primitives: log in, log out, apply a setup, restore a loadout | Listen to game events of its own, refill or restock, decide when, write to a player's state beyond its ceiling | `bot-host-allowlist` |
+
+Guard tests for this split: `tests/bot-host-allowlist.test.cjs` (the host's events and primitives, the mutation ceiling that only goes down, no kill refill in the host, no server or core module in a script), `tests/plan-on-kill.test.cjs` and `tests/plan-on-death.test.cjs` (the plan runs it), `tests/player-sdk-client-purity.test.cjs` (`sdk.client` stays client-based). The tests make drift visible and make the plan the cheapest route; they cannot see logic put where they do not look. Details: [bot-deployment.md, "The host allowlist"](agents/bot-deployment.md#the-host-allowlist-what-the-bots-host-may-do).
+
 ### The rule for `sdk.client`, as enforced
 
 `sdk.client` is what a client sees and does, built on the packets the server sent, the client scene and the script's own notes:

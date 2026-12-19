@@ -198,3 +198,5 @@ and say in the PR which MCP calls you ran and what you saw.
 6. `yarn test:player-sdk` from `server/` (it builds, then runs `player-sdk-api.cjs --check`, the audit, the coverage report and the player SDK, bot, plan and PvP tests, four files at a time; every step exits nonzero on a failure).
 
 Full version with a worked chop-and-drop script and the namespace rules: `server/docs/agents/bot-scripts.md` ("Building a bot with the agent MCP: the flow") and `server/docs/player-sdk.md` ("The namespaces: what is and is not allowed").
+
+- **No gameplay logic in the host or a script:** give items, regear or restock through the plan (`bot_plan` `setup`, a trigger, `onDeath`, `onKill`), never from the script or the bots host; `tests/bot-host-allowlist.test.cjs` fails otherwise.

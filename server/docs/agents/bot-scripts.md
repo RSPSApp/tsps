@@ -128,6 +128,8 @@ rewrite for a new `sdk.plan` feature; it needs a new *optional* field, and the o
 What the format cannot say yet (one trigger per plan; every row of a plan shares it; no row starts after another) is added this way
 when a plan needs it, as a general optional argument, never worked around with a script or code beside the plan.
 
+**The same rule in one worked example: a PvP bot needs supplies mid-run.** It is not the script's to give them to itself (`sdk.admin.setup` throws for a script, and no client could do it), and it is not the bots host's (the host has no event hooks of its own and no refill code; `tests/bot-host-allowlist.test.cjs` fails if one appears). It goes in the plan: the row's `setup` for the first kit, a trigger or `sdk.plan.setup` for a top-up while the run goes on, `onDeath` (`"regear"`, `"restore"`, `{ "restock": { ... } }`, `"return"`) after a death, `onKill` (`"restore"`, `{ "restock": { ... } }`) after a kill. The shipped PvP fighters are put back after a kill by `plans/default/default-pvp_fighter.json`'s `"onKill": ["restore"]`; the host only keeps what the bot logged in with and restores it when asked. If the plan engine cannot say what you need, extend `sdk.plan` with a general option; never write the logic in the script or the host.
+
 ## Changing a running plan
 
 `bot_plan { op: "update", id, changes, applyToRuns: true }` (`sdk.plan.update(id, changes, { applyToRuns: true })`) saves the plan and

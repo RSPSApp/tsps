@@ -1,0 +1,23 @@
+"use strict";
+// sdk.data.item(id).ranged: which ammunition a ranged weapon fires and how far it reaches, as the wiki lists them, read from TSPS's own
+// RangedData (the table ranged combat fires from), so a script can choose arrows for its bow before it wields it.
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const { scenario } = require("./helpers/scenario.cjs");
+
+test("sdk.data.item: a bow names the arrows it fires and its range; a thrown weapon is its own ammunition; a scimitar is no ranged weapon", async (t) => {
+  const bot = await scenario(t, { at: [3222, 3218, 0] });
+  const { item, items } = bot.sdk.data;
+  const shortbow = item(items.SHORTBOW).ranged;
+  assert.ok(shortbow.ammo.includes(items.BRONZE_ARROW) && shortbow.ammo.includes(items.IRON_ARROW));
+  assert.ok(!shortbow.ammo.includes(items.STEEL_ARROW), "a plain shortbow does not fire steel arrows");
+  assert.deepEqual([shortbow.distance, shortbow.selfAmmo], [7, false]);
+  assert.ok(item(items.OAK_SHORTBOW).ranged.ammo.includes(items.STEEL_ARROW));
+  assert.equal(item(items.LONGBOW).ranged.distance, 9);
+  assert.equal(item(items.BRONZE_DART).ranged.selfAmmo, true);
+  assert.equal(item(items.BRONZE_SCIMITAR).ranged, null);
+  // The same table the game fires from: RangedWeapon.forItem answers what getFor answers for the wielded item.
+  const { RangedWeapon } = require("../dist/game/content/combat/ranged/RangedData");
+  assert.equal(RangedWeapon.forItem(items.SHORTBOW), RangedWeapon.SHORTBOW);
+  assert.equal(RangedWeapon.forItem(items.BRONZE_SCIMITAR), undefined);
+});

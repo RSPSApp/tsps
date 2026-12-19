@@ -42,6 +42,23 @@ function specialRecord(core, special, weaponId) {
   });
 }
 
+/**
+ * A ranged weapon as the wiki describes it, from TSPS's own RangedData (the table its ranged combat fires from): `ammo`, the ids
+ * of the ammunition it fires (empty for none listed); `selfAmmo`, it is its own ammunition (darts, knives, thrown axes);
+ * `distance` and `longRange`, its attack range in tiles on the other styles and on Longrange. Null for an item that is not one.
+ */
+function rangedRecord(core, itemId) {
+  const weapon = core.RangedWeapon?.forItem?.(itemId);
+  if (!weapon) return null;
+  const type = weapon.getType?.();
+  return Object.freeze({
+    ammo: Object.freeze((weapon.getAmmunitionData?.() ?? []).map((ammo) => ammo.getItemId()).filter((id) => Number.isInteger(id))),
+    selfAmmo: Boolean(core.RangedWeapon.getSelfAmmo?.(itemId)),
+    distance: Number(type?.getDefaultDistance?.()) || null,
+    longRange: Number(type?.getLongRangeDistance?.()) || null,
+  });
+}
+
 /** A CombatType as its name ("melee", "ranged", "magic"), or null. */
 function styleName(core, type) {
   const { CombatType } = core;
@@ -143,7 +160,9 @@ function build(core) {
      * weaponInterface, value, actions, members }`. members is true for a members-only item;
      * actions are its inventory options ("Wield", "Eat"; null for an empty one); value is its Grand Exchange price; bonuses is the equipment stat line (stab, slash, crush, magic, ranged
      * attack; their defences; melee, ranged, magic strength; prayer); equipSlot is -1 for an item
-     * that is not worn; weaponInterface names a weapon's attack-style tab ("SHORTBOW"), else null.
+     * that is not worn; weaponInterface names a weapon's attack-style tab ("SHORTBOW"), else null; ranged is a ranged weapon's
+     * ammunition and range, as the wiki lists them (`{ ammo, selfAmmo, distance, longRange }`: a shortbow fires bronze and iron
+     * arrows), else null.
      */
     item(itemId) {
       // Read fresh: plugins fill definitions in (weapon interfaces) after the cache loads.
@@ -159,6 +178,7 @@ function build(core) {
         value: Number(definition.getGrandExchangeValue?.() ?? 0),
         actions: [...(core.CacheDefinitions.getItem(itemId)?.inventoryActions ?? [])],
         members: core.CacheDefinitions.getItem(itemId)?.isMembers === true,
+        ranged: rangedRecord(core, itemId),
       } : null;
     },
     /** Whether a wearer with these seven combat levels (attack ... magic) meets an item's wear requirements. */

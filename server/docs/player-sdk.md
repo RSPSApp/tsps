@@ -637,6 +637,14 @@ cache answers any read. How that is built:
 
 Limit: the model starts when a player is first tracked, so an interface opened before that is unknown. Bots are tracked from login.
 
+## `sdk.data`: static game data a client also has
+
+`sdk.data` is what the client's cache and the wiki say about things, read from TSPS's own definitions: items, combat spells,
+prayers, equipment slots, specials, food. `sdk.data.item(id)` gives an item's name, bonuses, slot, weapon tab, value, options
+and members flag; for a ranged weapon, `ranged` lists the ammunition it fires and its attack range (`{ ammo, selfAmmo, distance,
+longRange }`), from `RangedData`, the table ranged combat fires from: a script chooses arrows for a bow before it wields it, as a
+player reads the bow's wiki page. `tests/player-sdk-item-ranged.test.cjs` pins it.
+
 ## `sdk.read.objectSites`: where things are on the world map
 
 A player looks up where things are on the wiki's map, so `sdk.read.objectSites({ name, near, radius, limit })` returns

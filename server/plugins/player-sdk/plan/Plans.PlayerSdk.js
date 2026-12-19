@@ -477,6 +477,13 @@ function normalizeOnDeath(given, where) {
   return out;
 }
 
+/** `noBotDrops` checked: true or false (or nothing: undefined, the option is not set at that level). */
+function normalizeNoBotDrops(given, where) {
+  if (given === undefined || given === null) return undefined;
+  if (typeof given !== "boolean") fail(`${where}: noBotDrops is true or false`);
+  return given;
+}
+
 /**
  * `onKill` checked: what the plan does for a bot that has killed a player, once it has been out of combat for a while: "restore" (the
  * loadout it logged in with, at full health) and/or `{ restock: <an account setup> }`. Nothing given: undefined, a kill changes nothing.
@@ -511,7 +518,8 @@ function normalizeLeaf(row, where, known, declared) {
     }
     const onDeath = normalizeOnDeath(row.onDeath, where);
     const onKill = normalizeOnKill(row.onKill, where);
-    return { script, count: players.length, params: { ...params }, players: [...new Set(players)], ...(row.setup ? { setup: row.setup } : {}), ...(brain ? { brain } : {}), ...(onDeath ? { onDeath } : {}), ...(onKill ? { onKill } : {}) };
+    const noBotDrops = normalizeNoBotDrops(row.noBotDrops, where);
+    return { script, count: players.length, params: { ...params }, players: [...new Set(players)], ...(row.setup ? { setup: row.setup } : {}), ...(brain ? { brain } : {}), ...(onDeath ? { onDeath } : {}), ...(onKill ? { onKill } : {}), ...(noBotDrops !== undefined ? { noBotDrops } : {}) };
   }
   const counted = declared(row.count, where);
   const count = counted ? row.count : Number(row.count ?? 1);
@@ -532,6 +540,8 @@ function normalizeLeaf(row, where, known, declared) {
   if (onDeath) out.onDeath = onDeath;
   const onKill = normalizeOnKill(row.onKill, where);
   if (onKill) out.onKill = onKill;
+  const noBotDrops = normalizeNoBotDrops(row.noBotDrops, where);
+  if (noBotDrops !== undefined) out.noBotDrops = noBotDrops;
   if (row.prefix) out.prefix = String(row.prefix).slice(0, 8);
   if (Array.isArray(row.names) && row.names.length) out.names = row.names.map(String).slice(0, max);
   if (row.activity) out.activity = String(row.activity).slice(0, 32);
@@ -555,6 +565,7 @@ function normalize(given, known = {}) {
   const trigger = normalizeTrigger(given.trigger, id, known, variables);
   const onDeath = normalizeOnDeath(given.onDeath, `Plan ${id}`);
   const onKill = normalizeOnKill(given.onKill, `Plan ${id}`);
+  const noBotDrops = normalizeNoBotDrops(given.noBotDrops, `Plan ${id}`);
   if (given.category !== undefined && given.category !== null && !CATEGORIES.includes(given.category)) fail(`Plan ${id}: category must be one of ${CATEGORIES.join(", ")}`);
   const scopes = new Set();
   const tidy = (list, scope, prefix, depth) => list.map((row, index) => {
@@ -594,6 +605,7 @@ function normalize(given, known = {}) {
     ...(trigger ? { trigger } : {}),
     ...(onDeath ? { onDeath } : {}),
     ...(onKill ? { onKill } : {}),
+    ...(noBotDrops !== undefined ? { noBotDrops } : {}),
     rows: tidied,
   };
 }
@@ -770,7 +782,7 @@ function deploy(id, { location, deploy: deployBots, play, setup: setUp = null, s
   const name = nextInstanceName(plan);
   if (state.deployed.has(name)) fail(`Plan ${plan.name} is already deployed; stop it first`);
   // rows, rowOf (bot -> row index), nearAt (bot -> when a player was last near it) and source are the keeper's.
-  const record = { template: plan.id, bots: [], players: [], setUp: [], at: location ?? null, values, rows: plan.rows, rowOf: new Map(), nearAt: new Map(), source: `${source}:${name}`, trigger: trigger ? { ...trigger } : null, onDeath: plan.onDeath ?? null, onKill: plan.onKill ?? null };
+  const record = { template: plan.id, bots: [], players: [], setUp: [], at: location ?? null, values, rows: plan.rows, rowOf: new Map(), nearAt: new Map(), source: `${source}:${name}`, trigger: trigger ? { ...trigger } : null, onDeath: plan.onDeath ?? null, onKill: plan.onKill ?? null, noBotDrops: plan.noBotDrops ?? null };
   const problems = [];
   // A run with a trigger waits: nothing logs in until the trigger sees what it waits for.
   if (trigger) {
@@ -1208,6 +1220,13 @@ function startKeeper(S, deps) {
       deps.restoreWait?.(killerName, true);
     }
   });
+  // noBotDrops: the death's currency is not paid or dropped to a bot that kills a bot (the game's own two hooks, answered from the plan).
+  S.on("player-death:allow-loot", (event) => {
+    if (withholdsCurrency(S, event.killer, event.player, event.itemId)) event.allow = false;
+  }, { live: true });
+  S.on("player:death-item-drop", (event) => {
+    if (event.dropEligible && withholdsCurrency(S, event.killer, event.player, event.item.getId())) event.handled = true;
+  }, { live: true });
   // An attack on a bot that is waiting to be restored puts the wait back to the full quiet time.
   S.on("combat:hit-prepare", ({ target }) => {
     const pending = target ? keeper.kills.get(String(S.name(target)).toLowerCase()) : null;
@@ -1302,6 +1321,33 @@ function killActions(username) {
   return null;
 }
 
+/**
+ * `noBotDrops`: whether the run the bot `username` plays in withholds currency (coins, blood money) from bot-versus-bot kills: its row,
+ * else its plan, else the script's default plan. Off (false) when nothing says so.
+ */
+function noBotDrops(username) {
+  const key = String(username ?? "").toLowerCase();
+  for (const [, record] of state.deployed) {
+    const bot = [...(record.bots ?? [])].find((name) => name.toLowerCase() === key);
+    if (!bot) continue;
+    let row = record.rowOf.get(bot);
+    if (typeof row === "number") row = record.rows[row];
+    return (row?.noBotDrops ?? record.noBotDrops ?? scriptDefault(row?.script)?.noBotDrops) === true;
+  }
+  return false;
+}
+
+/**
+ * Whether a death's item is withheld: the victim and the killer are both bots, the item is coins or blood money, and the killer's run
+ * sets `noBotDrops`. Nothing else is ever withheld. `S` answers who is a bot and the currency ids.
+ */
+function withholdsCurrency(S, killer, victim, itemId) {
+  const { COINS, BLOOD_MONEY } = S.core.ItemIdentifiers;
+  if (itemId !== COINS && itemId !== BLOOD_MONEY) return false;
+  if (!killer || !victim || killer === victim || !S.isBot(killer) || !S.isBot(victim)) return false;
+  return noBotDrops(S.name(killer));
+}
+
 /** Carries out a kill's actions through `deps` (`restore(name)`, `setup(...)`), as a death's are. Returns the action types that ran. */
 function runKill(username, deps) {
   const found = killActions(username);
@@ -1327,6 +1373,6 @@ function reset() {
 module.exports = {
   useShipped, useSolo, isSolo, CATEGORIES, instancesOf, defaults, get DEFAULTS() { return defaults(); }, addAuto, dropAuto, pruneAutoPlayers,
   coerceVariables, resolveVariables, substitute, refOf, pathValue, pathSpec, expand, expandRows, triggerOf, chosen, leaves, isGroup, scopedVariables, allSpecs, triggerWith, MAX_ROWS, list, get, save, remove, deploy, onPlayers, preview, stop, forget,
-  triggered, applyRows, deathActions, runDeath, normalizeOnDeath, ON_DEATH, killActions, runKill, runKills, normalizeOnKill, ON_KILL, KILL_QUIET_TICKS,
+  triggered, applyRows, deathActions, runDeath, normalizeOnDeath, ON_DEATH, killActions, runKill, runKills, normalizeOnKill, normalizeNoBotDrops, noBotDrops, withholdsCurrency, ON_KILL, KILL_QUIET_TICKS,
   normalize, reset, startKeeper, keepPlans, _state: state, _keeper: keeper,
 };

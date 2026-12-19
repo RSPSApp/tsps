@@ -104,6 +104,31 @@ test("a bot killed in the Wilderness pays no blood money of its own", (t) => {
   assert.equal(killer.getInventory().getAmount(I.BLOOD_MONEY), 0);
 });
 
+test("bot-versus-bot currency: paid as a player's kill is, unless the killer's plan sets noBotDrops (then withheld, nothing else)", (t) => {
+  const Plans = require("../plugins/player-sdk/plan/Plans.PlayerSdk");
+  const [victim, killer, human] = [actor(t, { bot: true }), actor(t, { bot: true }), actor(t)];
+  const rowOf = new Map([[killer.getUsername(), { script: "pvp_fighter" }]]);
+  const run = (noBotDrops) => Plans._state.deployed.set("nbd_test", { bots: [killer.getUsername()], rowOf, rows: [], noBotDrops });
+  t.after(() => Plans._state.deployed.delete("nbd_test"));
+  const asks = (by, id) => PlayerDeathTask.allowsLoot(victim, by, id);
+  assert.equal(asks(killer, I.COINS), true, "no plan: paid as for a player");
+  run(false);
+  assert.equal(asks(killer, I.BLOOD_MONEY), true, "option off");
+  run(true);
+  assert.equal(asks(killer, I.COINS), false);
+  assert.equal(asks(killer, I.BLOOD_MONEY), false);
+  assert.equal(asks(killer, I.SHARK), true, "only currency");
+  assert.equal(asks(human, I.COINS), true, "a human killer");
+  const drop = (id, by) => {
+    const event = { player: victim, killer: by, item: new core.Item(id, 1), dropEligible: true, handled: false };
+    PM.emitPlayerDeathItemDrop(event);
+    return event.handled;
+  };
+  assert.equal(drop(I.COINS, killer), true);
+  assert.equal(drop(I.SHARK, killer), false);
+  assert.equal(drop(I.COINS, human), false);
+});
+
 test("an unprotected ornate maul pays 90% of the maul and handle only on eligible PvP deaths", (t) => {
   const value = id => core.ItemDefinition.forId(id).getGrandExchangeValue();
   const amount = Math.floor((value(I.GRANITE_MAUL) + value(I.ORNATE_MAUL_HANDLE)) * 0.9);

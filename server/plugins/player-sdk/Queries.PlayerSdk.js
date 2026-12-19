@@ -131,7 +131,7 @@ function eventApi() {
 }
 
 // Game events that are plugin hooks rather than custom events: sdk.admin.on's name for each.
-const CORE_EVENTS = Object.freeze({ "player:defeated": "onPlayerDefeated", "combat:hit-prepare": "onCombatHitPrepare" });
+const CORE_EVENTS = Object.freeze({ "player:defeated": "onPlayerDefeated", "combat:hit-prepare": "onCombatHitPrepare", "player:death-item-drop": "onPlayerDeathItemDrop" });
 
 const plain = (value) => value && typeof value === "object" &&
   (Array.isArray(value) || Object.getPrototypeOf(value) === Object.prototype || Object.getPrototypeOf(value) === null);
@@ -1558,12 +1558,15 @@ class ClientQueries {
    * Bot-only: calls `handler(payload)` on each of the game's events by that name: its custom events
    * ("combat:attack-started", "prayer:activated", "food:eaten", "player:dying") and "player:defeated"
    * ({ killer, victim }, once a player has died). Players and
-   * NPCs in the payload are handles; the payload is a copy, so the handler only reads it.
+   * NPCs in the payload are handles; the payload is a copy, so the handler only reads it. With `{ live: true }` the handler gets the
+   * game's own payload instead (players and NPCs as the game's objects) and may set the answer an event asks for
+   * ("player-death:allow-loot" `allow`, "player:death-item-drop" `handled`): for the plan engine's rules, never a script's.
    */
-  on(event, handler) {
+  on(event, handler, options = {}) {
+    const wrap = options.live ? (payload) => handler(payload) : (payload) => handler(payloadOf(payload));
     const hook = CORE_EVENTS[event];
-    if (hook) eventApi()[hook]((payload) => handler(payloadOf(payload)));
-    else subscribe()(event, (payload) => handler(payloadOf(payload)));
+    if (hook) eventApi()[hook](wrap);
+    else subscribe()(event, wrap);
   }
 
   /** Bot-only: runs `fn` every `ticks` game ticks, from the next one; returns a function that stops it. */

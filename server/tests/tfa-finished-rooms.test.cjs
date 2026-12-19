@@ -1074,3 +1074,57 @@ test("a member who logged out mid-fight in a raid the others won gets the loot a
     assert.ok(g.messages.some(({ text }) => text === "Your unclaimed rewards from the Archive have been sent to your bank."), "their loot was banked");
   });
 });
+
+// A logout in a fight counts as a fall, and a won fight brings its dead back: the raid ending before the vault
+// (everyone left after Ocellus, or gave up after a won room) is no wipe, so their login takes nothing.
+for (const [label, end] of [
+  ["Ocellus falls and the others log out before the vault is built", async (t, all, raid, first, second) => {
+    const room = finalStand(t, all, raid);
+    for (const name of WORN) second.player.getInventory().add(new core.Item(core.ItemIdentifiers[name], 1), false);
+    logout(second);
+    room.fall();
+    ticks([first], 4);
+    logout(first);
+  }],
+  ["Bork falls and the others give up", async (t, all, raid, first, second) => {
+    skipTo(all, raid, "BORK", 0);
+    const room = raid.rooms.get("BORK");
+    room.start();
+    for (const name of WORN) second.player.getInventory().add(new core.Item(core.ItemIdentifiers[name], 1), false);
+    logout(second);
+    room.complete();
+    raid.abandon(first.player);
+    ticks([first], 6);
+  }],
+]) {
+  test(`a member logged out mid-fight keeps their items when ${label}`, async (t) => {
+    const { all, first, second, raid } = pair(t);
+    const saves = new Map();
+    const persistence = core.GameConstants.PLAYER_PERSISTENCE;
+    // Their logout save, as the backend holds it, written as they leave.
+    const logoutOf = second.player;
+    const onLogout = logoutOf.onLogout.bind(logoutOf);
+    logoutOf.onLogout = () => {
+      onLogout();
+      saves.set(logoutOf.getUsername(), { attributes: { [Raid.ATTR_LOGOUT]: logoutOf.getAttribute(Raid.ATTR_LOGOUT) } });
+    };
+    t.mock.method(persistence, "updateOffline", async (name, update) => {
+      const save = saves.get(name);
+      if (!save) return false;
+      update(save);
+      return true;
+    });
+    await end(t, all, raid, first, second);
+    assert.equal(raid.over, true);
+    assert.equal(raid.rooms.has("VAULT"), false, "no vault was built");
+    await new Promise((resolve) => setImmediate(resolve));
+    const saved = saves.get(second.player.getUsername()).attributes[Raid.ATTR_LOGOUT];
+    assert.deepEqual(saved, { raid: raid.id, fight: false }, "the logout is kept, no longer as a fall");
+
+    second.player.setAttribute(Raid.ATTR_LOGOUT, saved);
+    login(t, second);
+    assert.equal(second.messages.some(({ text }) => /failed to survive/.test(text)), false, "no failure line");
+    assert.equal(second.player.getInventory().getValidItems().length, WORN.length, "keeps every item");
+    assert.equal(Shared.inArchive(second.player.getLocation()), false, "and is out of the Archive");
+  });
+}

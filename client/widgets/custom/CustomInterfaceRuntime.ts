@@ -40,6 +40,12 @@ export type CustomInterfaceDeclaration = {
     dockBesideSidePanel?: boolean;
     /** Retain public browser state while another custom interface is open. */
     preserveState?: boolean;
+    /**
+     * Components whose server text is their menu target, not drawn text: the name after their
+     * options ("Select <col=ff9040>Oak trees</col>"), as `cc_setopbase` sets it. For rows the
+     * server fills itself; empty text clears the target.
+     */
+    targetComponents?: number[];
     search?: {
         /** Text component the typed query is rendered into. */
         inputComponent: number;
@@ -589,6 +595,15 @@ export class CustomInterfaceRuntime {
 
     /** The server can drive the query too - prefill, clear, or correct it. */
     handleSetText(uid: number, text: string): boolean {
+        if (this.declaration?.targetComponents?.some((component) => uid === this.uid(component))) {
+            const widget = this.deps.widgetManager.getWidgetByUid(uid);
+            if (widget) {
+                const name = sanitize(text);
+                widget.opBase = name ? `<col=ff9040>${name}</col>` : "";
+                markWidgetInteractionDirty(widget);
+            }
+            return true;
+        }
         const search = this.declaration?.search;
         const socket = search?.socket;
         if (socket && uid === this.uid(socket.sessionComponent)) {

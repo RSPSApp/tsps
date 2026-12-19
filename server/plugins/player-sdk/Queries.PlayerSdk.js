@@ -1758,7 +1758,9 @@ class ClientQueries {
    * `distance` with `near`; `quests` on a site the game refuses until those quests are done, such as Doric's anvils, or Cam Torum's Forge before Perilous Moons). `query`: `name` (the object's name, or a RegExp), `near` ({ x, y, z? }) with `radius`, `limit` (default
    * 50). Static placement (a bank booth, an anvil, a range, an altar); it does not say what is there now. Read live from the world's map.
    * An exact `name` that no clickable loc has also finds locs with no option that a player uses items on (the Cauldron of Thunder);
-   * a RegExp finds clickable ones. A multiloc with no name of its own (the Restless Ghost's altar) is listed under its variants' names.
+   * a RegExp finds clickable ones. A multiloc with no name of its own (the Restless Ghost's altar) is listed under its variants' names,
+   * and a site listed by a look other than its default carries `variant: true`: a player may see another there (the Bush-or-Bank-chest
+   * at 3220,3217).
    */
   objectSites(query = {}) {
     return require("./MapIcons.PlayerSdk").objectSites(query);

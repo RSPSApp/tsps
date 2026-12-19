@@ -650,7 +650,10 @@ Taverley Dungeon). The index build records which names such locs have, so a name
 for a real one walks the map once for its ids and the answer is kept. A RegExp reads only clickable locs.
 A multiloc whose base type has no name (its look follows a varbit or varp, as the Restless Ghost's altar, 2146) is listed under
 each of its variants' names and options, which the client's cache holds as the wiki does; which variant a player sees now is the
-scene's to say, not the map's. A multiloc with a name of its own keeps it.
+scene's to say, not the map's. A site listed under a look other than the multiloc's default (its first variant, the varbit or varp at
+0) carries `variant: true`, so a caller can tell the look a player sees until something changes it from one they may never see: loc
+10586 in Lumbridge Castle's courtyard (3220,3217) is a Bush by default and a Bank chest only by its varbit. A multiloc booth whose
+default is "Bank booth" (27291, beside 18491 upstairs) carries none, nor does a loc with a name of its own.
 
 
 

@@ -56,6 +56,17 @@ test("objectSites: a multiloc whose base type has no name is listed under its va
   assert.ok(sites.length > 0, "the altar is listed under " + names[0]);
 });
 
+// Loc 10586 in Lumbridge Castle's courtyard is a Bush by default and a Bank chest by a varbit; a normal player sees the Bush. Listed as a
+// Bank chest it must say so, or a caller takes it for the nearest bank (a Living Player bot did). The castle's booths are a booth with
+// its own name (18491) and a multiloc whose default look is a booth (27291): neither carries the flag.
+test("objectSites: a site listed by a look other than the multiloc's default carries variant: true; default looks and own names none", async (t) => {
+  const bot = await scenario(t, { at: [3222, 3218, 0] });
+  const chest = bot.sdk.read.objectSites({ name: "Bank chest", near: { x: 3220, y: 3217, z: 0 }, radius: 0 });
+  assert.deepEqual(chest.map((s) => [s.id, s.variant]), [[10586, true]]);
+  const booths = bot.sdk.read.objectSites({ name: "Bank booth", near: { x: 3208, y: 3221, z: 2 }, radius: 4 });
+  assert.ok(booths.length > 0 && booths.every((s) => s.variant === undefined), JSON.stringify(booths) + " Lumbridge Castle's booths have a name of their own");
+});
+
 test("map icons are still named by objects with a name of their own, not by a multiloc's variants", async (t) => {
   // With variant names beside the markers, 29 icons changed name (element 1270 "Shelves" to "Blood", 829 "Bookcase" to "Bed").
   const { CacheDefinitions } = require("../src/main/typescript/elvarg/game/cache/CacheDefinitions");

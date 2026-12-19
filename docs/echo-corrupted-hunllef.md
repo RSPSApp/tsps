@@ -11,7 +11,7 @@ Tirannwn echo orb answers Yes at the Gauntlet's Enter or Enter-corrupted and fig
 Sources: the Wiki where it states a value; where it doesn't, the Echo captures (public rsprox.net 1158, rev 237,
 Leagues VI, 119 Echo entries and 111 kills; private captures 2000289, 2000290, 2000291, 2000295,
 2000485, 2000498, 2000597 and 2000661, rev 227, Leagues V, 38 kills, used for the
-Crystalline Severance and its triple prayer, which 1158's player never needed). Wiki pages:
+Crystalline Severance and its triple prayer, which 1158's player used once). Wiki pages:
 [Corrupted Hunllef (Echo)](https://oldschool.runescape.wiki/w/Corrupted_Hunllef_(Echo)),
 [Crystal dagger (perfected)](https://oldschool.runescape.wiki/w/Crystal_dagger_(perfected)), and for
 what the Echo shares, the normal Corrupted Hunllef ([Corrupted Hunllef](https://oldschool.runescape.wiki/w/Corrupted_Hunllef),
@@ -96,7 +96,10 @@ tornado appears a tick after (348 of 348). Wiki: it prays again "if this prayer 
 "at the player's next attack after the threshold is reached", and "damage from minion does not
 trigger triple prayers"; an orange tornado joins at each threshold. The recording agrees on the
 timing: 221 of 348 come on the crossing tick (1158's player attacked every tick), the rest 1-22 ticks
-later. With the prayer still up the server only adds the tornado (see the recorded difference).
+later. The Wiki's "if this prayer has been disabled" is not seen: 1158's player used the special once
+(tick 35328) and otherwise never took the prayer down, and the animation and head icon still came at
+every threshold (333 of 333, including the three thresholds after that one special) and the 6-tick delay
+at 331 of 333, so the server does them with the prayer up too.
 
 **The floor** starts 7 ticks into the fight (111 of 111). Each pattern starts as the last one
 clears (755 of 755): crimson then orange for 8 then 14 (the first, 118 of 118), 7 then 10 above
@@ -131,10 +134,6 @@ Ranged runs (66%), 19-38, the prayer drain equal to the damage (109 of 113). Lea
 (71%), 19-33 (80 hits). The server uses the recordings' chance (0.66) and drain (the damage), the
 Wiki's cap of 35 (1158's player had pacts, which may raise what it took) and the recordings' 19
 as the least it hits (the Wiki gives none).
-
-**The re-prayer with the prayer still up** (Wiki: only "if this prayer has been disabled").
-1158's player never took the triple prayer down, and `hunllef_spawn` and the 6-tick delay still came
-at every threshold (333 of 333). The server adds only the tornado then.
 
 **Its max hit** (Wiki: 85). The server uses 85 unarmoured and unprayed. In perfected armour Leagues
 V's hits top out at 7 with the right prayer and about 35 without, which the server uses; the Wiki

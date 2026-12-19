@@ -22,8 +22,8 @@
  *   lightning strike, and every hit lands until the player's next attack starts: it prays against
  *   that attack's style, and from there switches prayer every 6th off-prayer hit as normal. Once
  *   the player's hits take it to 75%, 50% and 25% of its hitpoints, at their next attack another
- *   orange tornado appears a tick later and, if the triple prayer is down, it prays all three
- *   again (its next attack 6 ticks later); other damage (a thrall's) doesn't count until the
+ *   orange tornado appears a tick later and it prays all three again, up or down (its next
+ *   attack 6 ticks later); other damage (a thrall's) doesn't count until the
  *   player hits again.
  * - Orange tornadoes never leave: one walks a fixed 88-tile loop round the arena's edge and both
  *   diagonals, and each new one joins it a quarter or half of the loop away, so four end up
@@ -299,14 +299,14 @@ class EchoHunllefFight extends HunllefFight {
 
   /**
    * At the player's next attack after a threshold: another orange tornado a tick after for each
-   * threshold, and, if its triple prayer is down, the prayer again with `hunllef_spawn` and its
-   * next attack 6 ticks later (Wiki: "if this prayer has been disabled").
+   * threshold, and the prayer again with `hunllef_spawn` and its next attack 6 ticks later, whether
+   * or not its triple prayer was down (Wiki: "if this prayer has been disabled"; recorded: every
+   * threshold in 237/01158, 333 of 333, with the prayer up).
    */
   reprays() {
     const crossed = this.pendingReprayers;
     this.pendingReprayers = 0;
     for (let i = 1; i <= crossed; i++) this.pendingOranges.push(this.ticks + i);
-    if (this.triple) return;
     this.prayAll();
     this.npc.performAnimation(new (Shared.core().Animation)(ids().seqs.spawn));
     this.nextAttack = this.ticks + REPRAY_ATTACK_TICKS;

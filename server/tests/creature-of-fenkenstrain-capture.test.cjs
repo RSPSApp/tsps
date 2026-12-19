@@ -425,10 +425,12 @@ test('the mausoleum door takes the key each time, unlocks the cavern and the bri
   from = f.tick();
   await f.clickLoc(door, 3510, 9957, 1);
   f.step(1);
+  assert.equal(f.amount(I().CAVERN_KEY), 1, 'the key stays until the crossing step lands');
+  assert.equal(f.varbit(V.CAVERN), 0);
+  assert.ok(f.since(from).some((e) => e[1] === 'sendSoundEffect' && e[2] === 2402), 'the lock\'s sound');
+  f.step(1);
   assert.equal(f.amount(I().CAVERN_KEY), 0);
   assert.deepEqual([f.varbit(V.CAVERN), f.varbit(V.BRIDGE_N), f.varbit(V.BRIDGE_S)], [1, 1, 1]);
-  assert.ok(f.since(from).some((e) => e[1] === 'sendSoundEffect' && e[2] === 2402), 'the lock\'s sound');
-  f.step(3);
   assert.equal(f.p.getLocation().getX(), 3510, 'stepped through');
 
   // The chest by the island's ladder: a key, then empty while one is carried (tick 1117; Wiki).
@@ -444,6 +446,25 @@ test('the mausoleum door takes the key each time, unlocks the cavern and the bri
   c.step(4);
   assert.ok(c.messages(from).includes('The chest is empty.'));
   assert.equal(c.amount(I().CAVERN_KEY), 1);
+});
+
+test('a cancelled mausoleum crossing keeps the key and the lock for another try', async (t) => {
+  const f = fixture(t, [3511, 9957, 0]);
+  setStage(f, 1);
+  f.give(I().CAVERN_KEY);
+  const door = locId('fenk_mausoleum_door');
+  await f.clickLoc(door, 3510, 9957, 1);
+  f.step(1); // the interaction opens the gate and queues the crossing
+  await f.send({ type: 'move', worldX: 3511, worldY: 9959, modifierFlags: 0 });
+  f.step(2);
+  assert.equal(f.amount(I().CAVERN_KEY), 1, 'a cancelled crossing does not consume the key');
+  assert.equal(f.varbit(V.CAVERN), 0, 'the cavern is not marked unlocked');
+  assert.ok(f.p.getLocation().getX() >= 3511, 'still east of the gate');
+  await f.clickLoc(door, 3510, 9957, 1);
+  f.step(2);
+  assert.equal(f.amount(I().CAVERN_KEY), 0, 'the key is consumed when the crossing lands');
+  assert.deepEqual([f.varbit(V.CAVERN), f.varbit(V.BRIDGE_N), f.varbit(V.BRIDGE_S)], [1, 1, 1]);
+  assert.equal(f.p.getLocation().getX(), 3510, 'the retry steps through');
 });
 
 test('the island graves: read as live words them, dug on the recorded tiles for the torso, arms and legs (ticks 1132-1173)', async (t) => {

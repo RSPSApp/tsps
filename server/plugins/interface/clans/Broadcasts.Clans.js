@@ -171,16 +171,21 @@ function petObtained({ player, itemId, npc, experience }) {
   const name = core.ItemDefinition?.forId?.(Number(itemId))?.getName?.() ?? "a pet";
   const male = player.getAppearance?.()?.isMale?.();
   const pronoun = male === true ? "he's" : male === false ? "she's" : "they're";
-  let at = "";
   const category = npc?.getDefinition?.()?.getName?.();
-  if (category) {
-    const query = { player, category, count: 0 };
-    emit("collection-log:kill-count", query);
-    if (query.count > 0) at = ` at ${query.count.toLocaleString("en-GB")} kills`;
-  } else if (Number.isFinite(experience) && experience > 0) {
-    at = ` at ${Math.floor(experience).toLocaleString("en-GB")} XP`;
-  }
-  tell(clan, LOOT_SETTING, `${player.getDisplayName()} has a funny feeling like ${pronoun} being followed: ${name}${at}.`);
+  // A dropped pet is told from inside the "npc-drops:roll" handlers, and CollectionLog.plugin.js counts the kill in a
+  // microtask queued from one of them; the count that includes this kill is read from a microtask queued after every
+  // handler's, the inner of two, whatever order the handlers ran in.
+  queueMicrotask(() => queueMicrotask(() => {
+    let at = "";
+    if (category) {
+      const query = { player, category, count: 0 };
+      emit("collection-log:kill-count", query);
+      if (query.count > 0) at = ` at ${query.count.toLocaleString("en-GB")} kills`;
+    } else if (Number.isFinite(experience) && experience > 0) {
+      at = ` at ${Math.floor(experience).toLocaleString("en-GB")} XP`;
+    }
+    tell(clan, LOOT_SETTING, `${player.getDisplayName()} has a funny feeling like ${pronoun} being followed: ${name}${at}.`);
+  }));
 }
 
 /** What "npc-drops:roll" reports, read as CollectionLog.plugin.js does: once its handlers have edited it. */

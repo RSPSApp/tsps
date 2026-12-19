@@ -234,6 +234,12 @@ test("a plan name with tags is drawn without them: row label, inspector title an
   assert.equal(text(player, K.ROW_BAND[slot]), "<col=ff0000>Evil</col><img=2><br>x", "the band's menu target is the full name (the client cleans it)");
   assert.equal(text(player, K.TITLE), "Evilx");
   for (const component of [K.ROW_LABEL[slot], K.TITLE, K.SUBTITLE, K.STATUS]) assert.doesNotMatch(text(player, component) ?? "", /[<>]/);
+  // The Rename and Copy prompts name the plan without its tags too.
+  ui.clickRow({ player, ...click(K.ROW_BAND[slot]) });
+  ui.clickButton({ player, ...button(L.TAB.PLANS, 5) });
+  assert.equal(player.prompt, "New name for Evilx:");
+  ui.clickButton({ player, ...button(L.TAB.PLANS, 4) });
+  assert.equal(player.prompt, "Name for the copy of Evilx:");
 });
 
 test("a solo plan has Run on: new bots, you, or a player; more than one bot takes the argument away", () => {

@@ -335,5 +335,5 @@ function buildInterface() {
 
 module.exports = {
   GROUP_ID, MAIN_MODAL_UID, FRAME_SCRIPT, PANEL, C, FONT, SPRITE, TABS, TAB, TAB_BOX, SEARCH, LIST, ROW, INSPECT, FIELD, STATUS, FOOTER,
-  BUTTONS, PAGE_BUTTONS, COMPONENT, uid, textWidth, lineCount, fit, clampLines, buildInterface,
+  BUTTONS, PAGE_BUTTONS, COMPONENT, uid, textWidth, lineCount, plain, fit, clampLines, buildInterface,
 };

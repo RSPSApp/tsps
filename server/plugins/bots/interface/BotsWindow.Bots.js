@@ -726,7 +726,7 @@ function makeHandlers(ctx) {
         return `Saved ${row.label}`;
       }
       case 4:
-        ask(player, state, `Name for the copy of ${row.label}:`, (answer) => {
+        ask(player, state, `Name for the copy of ${L.plain(row.label)}:`, (answer) => {
           const copy = planCopy(plan, draft, answer);
           control("plan-save", { plan: copy });
           state.selected[TAB.PLANS] = copy.id;
@@ -734,7 +734,7 @@ function makeHandlers(ctx) {
         });
         return "Type a name for the copy";
       case 5:
-        ask(player, state, `New name for ${row.label}:`, (answer) => {
+        ask(player, state, `New name for ${L.plain(row.label)}:`, (answer) => {
           if (!answer) throw new Error("Type a name");
           control("plan-update", { id: row.key, changes: { name: answer.slice(0, 48) } });
           state.status = `Renamed to ${answer}`;

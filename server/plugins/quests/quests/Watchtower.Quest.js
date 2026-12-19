@@ -50,6 +50,7 @@ module.exports = function registerWatchtowerQuest(api) {
 
   const LOCS = Object.freeze({
     TOWER_LADDER: 2833, // towerladder: the ground floor's ladder, guarded (t256)
+    TOWER_LADDER_TOP: 17122, // the first floor's ladder back down
     TOP_LADDER_UP: 2796, // watchladderup: to the top floor
     TRELLIS: 20056, // qip_watchtower_trellis_base
     BUSHES: Object.freeze(new Map([[2798, null], [2799, I.FINGERNAILS], [2800, I.DAMAGED_DAGGER], [2801, I.TATTERED_EYE_PATCH],
@@ -919,7 +920,7 @@ module.exports = function registerWatchtowerQuest(api) {
     climbTo(player, TILES.TOWER_FIRST_FLOOR);
   }
 
-  /** The climb: seq 828 and the floor a tick later (t2017-2018). */
+  /** The climb: seq 828 and the floor a tick later (t2017-2018). Live reaches for the ladder (828) going down too. */
   function climbTo(player, tile) {
     api.emitCustomEvent("ladders:climbUp", { player, destination: new Location(tile[0], tile[1], tile[2]) });
   }
@@ -949,8 +950,24 @@ module.exports = function registerWatchtowerQuest(api) {
     climbTo(player, TILES.TOP_FLOOR_COPY_LADDER);
   }
 
+  /**
+   * The first floor's ladder down (#8554): Ladders would play the pick-up sequence (827) and land
+   * on the map's tile; live plays the reach (828) and lands west of the ladder a tick later
+   * (rsprox 2991 t24-27, 295 t74-77, 1150 t10841-10844). The copy's ladder down (2797) is a
+   * captured loc teleport already (loc-teleports.json watchladderdown: 828, (2549,3112,1)).
+   */
+  function climbDownTowerLadder(event) {
+    const { player, object } = event;
+    if (event.objectId !== LOCS.TOWER_LADDER_TOP) return;
+    const at = object?.getLocation?.();
+    if (!at || at.getX() !== 2544 || at.getY() !== 3111 || at.getZ() !== 1) return;
+    event.handled = true;
+    climbTo(player, TILES.TOWER_GROUND_FLOOR);
+  }
+
   function claimLadder(event) {
     if (event.objectId === LOCS.TOWER_LADDER) climbTowerLadder(event);
+    else if (event.objectId === LOCS.TOWER_LADDER_TOP) climbDownTowerLadder(event);
     else if (event.objectId === LOCS.TOP_LADDER_UP) climbToTopFloor(event);
     else if (event.objectId === LOCS.TOBAN_LADDER) {
       event.handled = true;

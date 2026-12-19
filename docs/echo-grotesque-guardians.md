@@ -56,7 +56,7 @@ trapped in stone!" and `gargoyle_stoning_impact` on the player, on its landing t
 Protect from Missiles) and frozen 4 ticks, every 12 ticks, every
 6 from phase 2; a kick beside her; plain melee can't reach her.
 
-**Definitely Not Dusk** appears on the hit that takes Dusk below about 65% (16 of 19; the Wiki
+**Definitely Not Dusk** appears on the hit that takes Dusk below two thirds (the Wiki
 says 60%, from Leagues V): `gargboss_dusk_spawn`
 at (1685, 4573) named "Definitely Not Dusk", `gg_dusk_spawn`; 4 ticks on `gg_dusk_spawn_jump` and a
 tile east a tick to (1689, 4573), added facing east and held at angle 1593; 8 ticks after he appeared `gargboss_dusk_phase2_attacking` (level
@@ -120,7 +120,7 @@ Leagues VI elite clue comes as `league_clue_box_elite`, not the plain scroll.
 
 ## Ours
 
-- The thresholds are 90% (the Wiki's), about 65% and a third (recorded), each crossed by the hit
+- The thresholds are 90% (the Wiki's), two thirds and a third (recorded), each crossed by the hit
   that takes Dusk below it; the cone stays one hit in phase 2 and the flame wall is two (below).
 - Dawn and Definitely Not Dusk are added on their plinths (the Stone Plinth stands on the tile
   Definitely Not Dusk is added at), and their flight and jump sequences hold back a walk until they
@@ -146,9 +146,15 @@ Where the Wiki states a value and the Leagues VI recordings (237/01156, 237/0115
 recordings are used; the Wiki's Echo Guardians pages date from Leagues V (Raging Echoes) and still
 carry some of its text (Definitely Not Dusk's page gives Leagues V's Echo unique):
 
-- **Definitely Not Dusk's threshold:** about 65%, not the Wiki's 60%: he appears on the hit that
-  takes Dusk below it (16 of 19; his bar, 60 wide, at 37-39 afterwards, and 39-41 on the tick
-  before with no spawn).
+- **Definitely Not Dusk's threshold:** two thirds, not the Wiki's 60%: he appears on the hit that
+  takes Dusk below it. In the 19 recorded fights (237/01144, 01150, 01156) Dusk's bar, 60 wide and
+  rounded down, fits 1,098 hitpoints and no other value (439 of 439 hitsplats; ours keeps the Wiki's
+  1,080, and the line is a fraction either way). At exactly 732 left (two thirds) he did not come
+  (01144 t6158, the tick's first hitsplat); one hit leaving 727 (01144 t6703), 722 (01156 t8199) or 720 (01144 t5736) brought
+  him, so 65% would bring him a hit late there. In 4 fights a tick's second, smaller hitsplat took
+  Dusk from two thirds or more to 722-728 and he came on the next attack instead (01144 t5451, t6158,
+  t6504; 01156 t8624); ours checks once a tick after all of the tick's damage, so in such a tick he
+  comes an attack early.
 - **Phase 2's threshold:** a third (360 hitpoints), not the Wiki's 30% (324): on the hit that takes
   Dusk below it (19 of 19; his bar at 18-20 afterwards, 20-23 before).
 - **Phase 2's cone:** one hit of 25-34 (the Wiki's phase-2 maximum), not the Wiki's "hits three times

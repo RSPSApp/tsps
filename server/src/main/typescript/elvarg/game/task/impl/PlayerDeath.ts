@@ -55,6 +55,9 @@ export class PlayerDeathTask extends Task {
                     // Send death message with jingle 90 on the respawn tick, four ticks after animation 836
                     // starts (rsprox 426, 431, 732, 1084, 1085, 4028, 4037, 4041, 4095: message, jingle and map
                     // rebuild share one tick).
+                    // Lines that come just before the death line on its tick (Last Stand's cooldown ending:
+                    // rsprox 227/00543 t2155).
+                    PluginManager.emitCustomEvent("player:death-announce", { player: this.player });
                     if (this.announce) {
                         this.player.sendMessage(this.message);
                         this.player.getPacketSender().sendJingle(90);

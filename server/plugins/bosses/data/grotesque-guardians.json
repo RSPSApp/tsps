@@ -811,10 +811,10 @@
       "moveTicks": 4,
       "closeFadeTicks": 2
     },
-    "_phases": "The Wiki gives 90%, 60% and 30% (its Echo pages date from Leagues V). Recorded in Leagues VI (rsprox 237/01156 and 237/01150): Dawn appears on the hit that takes Dusk below 90% (14; the next hit in 5), Definitely Not Dusk on the hit that takes him below about 65% (his bar, 60 wide, at 37-39 after the hit, and 39-41 on the tick before with none), and phase 2 begins on the hit that takes him below a third (his bar at 18-20 after the hit, 20-23 before). The recordings are used (docs/echo-grotesque-guardians.md).",
+    "_phases": "The Wiki gives 90%, 60% and 30% (its Echo pages date from Leagues V). Recorded in Leagues VI (rsprox 237/01156 and 237/01150): Dawn appears on the hit that takes Dusk below 90% (14; the next hit in 5), Definitely Not Dusk on the hit that takes him below two thirds (0.6666, so exactly 2/3 is not enough: Dusk at 732 of 1,098, the hitpoints his bar fills fit, did not bring him in 237/01144 t6158 (the tick's first hitsplat); one hit at 727 did in 237/01144 t6703, and at 722 in 237/01156 t8199), and phase 2 begins on the hit that takes him below a third (his bar at 18-20 after the hit, 20-23 before). The recordings are used (docs/echo-grotesque-guardians.md).",
     "phases": {
       "dawnBelow": 0.9,
-      "dndBelow": 0.65,
+      "dndBelow": 0.6666,
       "phase2Below": 0.3333
     },
     "dusk": {

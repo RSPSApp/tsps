@@ -435,7 +435,7 @@ function attachUnits(api) {
   Settings.init(api.core, later);
   Management.init(Settings.open);
   Guests.init(api.core, later, Settings.openAsGuest, Screens.interestNames, Settings.runeDateText);
-  Broadcasts.init(api.core);
+  Broadcasts.init(api.core, api.emitCustomEvent);
   Hall.init(api);
   Screens.init(api.core, Settings.open, enumEntries, Management.showRankPopup, Settings.runeDateText);
   Core.setMembershipListeners(Broadcasts.joined, Broadcasts.left);
@@ -489,6 +489,7 @@ module.exports = {
     api.onCustomEvent("combat-achievements:completed", Broadcasts.combatTask);
     api.onCustomEvent("collection-log:new-item", Broadcasts.collectionLog);
     api.onCustomEvent("npc-drops:roll", Broadcasts.drops);
+    api.onCustomEvent("pets:obtained", Broadcasts.petObtained);
     api.onExperienceGained(Broadcasts.experience);
     api.onCustomEvent("boss:personal-best", Broadcasts.personalBest);
     api.onCustomEvent("diary:tier-complete", Broadcasts.diaryTier);

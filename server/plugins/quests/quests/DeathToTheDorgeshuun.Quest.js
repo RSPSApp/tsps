@@ -106,6 +106,8 @@ module.exports = function registerDeathToTheDorgeshuunQuest(api) {
     const id = player.getEquipment().get(slot)?.getId?.();
     return id > 0 ? id : undefined;
   };
+  /** Zanik as she follows the player: plain, robed, ready to fight (the cellar's 4507 is the NPC talked to). */
+  const ZANIK_FORMS = new Set([N.ZANIK_7, N.ZANIK_8, N.ZANIK_10]);
   const hamPieces = (player, piece) => HAM[piece].reduce((sum, id) => sum + player.getInventory().getAmount(id), 0);
 
   const ctx = {
@@ -128,7 +130,9 @@ module.exports = function registerDeathToTheDorgeshuunQuest(api) {
       api.emitCustomEvent("quest:is-complete", request);
       return request.complete === true;
     },
-    hasTwoRobeSets: (player) => PIECES.every((piece) => hamPieces(player, piece) >= 2),
+    // One set may be worn (issue #8247): the other, carried, is the one she takes.
+    hasTwoRobeSets: (player) => PIECES.every((piece) => hamPieces(player, piece) >= 1
+      && hamPieces(player, piece) + (HAM[piece].includes(equippedId(player, HAM_SLOTS[piece])) ? 1 : 0) >= 2),
     takeOneRobeSet(player) {
       const inventory = player.getInventory();
       for (const piece of PIECES) inventory.deleteNumber(HAM[piece].find((id) => inventory.getAmount(id) > 0), 1);
@@ -196,7 +200,29 @@ module.exports = function registerDeathToTheDorgeshuunQuest(api) {
     return null;
   }
 
+  /**
+   * The head a speaker's line shows (issue #8247): a scene's own (`state.heads`), and else Zanik's as she follows,
+   * plain, in her robes or ready to fight (captured at every stage: 1002637 ticks 367-2992, 1002638 ticks 182-654),
+   * whoever the player is talking to.
+   */
+  function head(request) {
+    const { player, step } = request;
+    if (request.speakerId !== undefined || step?.type !== "line" || !script.onPage(request)) return;
+    const scene = stagehand.get(player);
+    const named = scene?.heads?.[step.speaker];
+    if (named !== undefined) {
+      request.speakerId = named;
+      return;
+    }
+    if (step.speaker !== "Zanik") return;
+    const shown = [scene?.cast?.zanik, follower.npc(player)].find((npc) => npc?.isRegistered?.() && ZANIK_FORMS.has(npc.getContentId(player)));
+    const id = shown?.getContentId(player) ?? follower.formId(player);
+    const her = follower.npc(player);
+    if (request.definition?.getName?.() !== "Zanik" || (her != null && request.npc === her)) request.speakerId = id;
+  }
+
   function handleLine(request) {
+    head(request);
     script.handleLine(request);
     for (const part of [tour, hideout, tears, mill]) part.handleLine(request);
   }
@@ -340,7 +366,8 @@ module.exports = function registerDeathToTheDorgeshuunQuest(api) {
   api.onCustomEvent("loc-teleports:arrived", hideout.climbedOut);
   api.onCustomEvent("teleport:landed", follower.teleported);
   api.onCustomEvent("pets:can-drop", follower.refusePet);
-  api.onCustomEvent("player:widget-action", follower.call);
+  api.onCustomEvent("follower:call", follower.call);
+  api.onCustomEvent("movement:follow-blocked", follower.blocked);
   api.onCustomEvent("interface:close", stagehand.protect);
   api.onCustomEvent("player:world-input", stagehand.protect);
   api.onCustomEvent("player:bootstrap-complete", ({ player }) => sync(player));

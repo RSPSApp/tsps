@@ -6,7 +6,8 @@
 const assert = require("node:assert/strict");
 const path = require("node:path");
 const { before, test } = require("node:test");
-require("../dist/Server");
+const { Server } = require("../dist/Server");
+Server.installProductionPathResolver(); // Agility course files still require src/ paths
 const { CachePipeline } = require("../dist/game/cache/CachePipeline");
 const { PluginManager } = require("../dist/plugins/PluginManager");
 const { Player } = require("../dist/game/entity/impl/player/Player");
@@ -100,7 +101,9 @@ test("the other combat-tab restores (Temple Trekking, quest cutscenes) send the 
   Common.restoreTabs(trek.p);
   assert.deepEqual(trek.texts(), ["Category: Whip", "Category: Whip"], "once at assign, again after the restore");
 
-  const { restoreSideTabs } = require("../plugins/quests/QuestScenes");
+  const QuestScenes = require("../plugins/quests/QuestScenes");
+  QuestScenes.init(core);
+  const { restoreSideTabs } = QuestScenes;
   const scene = player(t);
   restoreSideTabs(scene.p);
   assert.deepEqual(scene.texts(), ["Category: Unarmed"]);
@@ -113,4 +116,20 @@ test("closing the autocast selector re-mounts the combat tab and sends the categ
   WeaponInterfaceManager.assign(caster.p);
   assert.equal(Autocasting.handleWidgetAction(caster.p, 201, 1, 0), true, "slot 0 closes the selector");
   assert.deepEqual(caster.texts(), ["Category: Staff", "Category: Staff"], "once at assign, again after the selector closes");
+});
+
+test("Agility alone (Quests plugin off) gives the shortcut tab restores their category line", (t) => {
+  // The River Lum raft (Misthalin.Agility.js) and the Kandarin shortcut call QuestScenes.restoreSideTabs; with the
+  // Quests plugin disabled only Agility's register can hand QuestScenes its core. Fresh modules, so no earlier init counts.
+  for (const file of ["../plugins/quests/QuestScenes", "../plugins/skills/Agility.plugin"]) delete require.cache[require.resolve(file)];
+  const QuestScenes = require("../plugins/quests/QuestScenes");
+  const noop = () => {};
+  const api = new Proxy({ core, log: noop, getItemOnGroundManager: () => ({}) }, {
+    get: (target, name) => (name in target ? target[name] : noop),
+  });
+  require("../plugins/skills/Agility.plugin").register(api);
+  QuestScenes.init(undefined); // a mock api without core does not clear it
+  const shortcutUser = player(t);
+  QuestScenes.restoreSideTabs(shortcutUser.p);
+  assert.deepEqual(shortcutUser.texts(), ["Category: Unarmed"]);
 });

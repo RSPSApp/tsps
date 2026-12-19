@@ -2,7 +2,8 @@
 
 World settings live in `server/data/definitions/world.json`. A deployment can override them in
 `server/data/definitions/world.local.json`; ordinary top-level values in the local file
-replace the shipped values, while `plugins` entries merge by key.
+replace the shipped values (a nested object replaces the shipped one whole), while `pluginConfig`
+and `plugins` merge by key.
 
 ## Plugin settings
 
@@ -419,7 +420,7 @@ After changing a plugin's `description` or `config`, run `yarn --cwd server worl
 
 | Key | Type | Default | Description |
 | --- | --- | --- | --- |
-| `DeadmanMode:enabled` | boolean | `false` | **Deadman source preparation.** Unfinished isolated character preparation. Blocks all XP and PvP; not a playable Deadman world. Restart to change. |
+| `DeadmanMode:enabled` | boolean | `false` | **Deadman source preparation.** Unfinished isolated character preparation. Applies the permanent Deadman XP rates; blocks PvP; not a playable Deadman world. Restart to change. |
 | `GridMaster:enabled` | boolean | `false` | **Grid Master world.** Runs this world as Grid Master: every login is the account's Grid Master character, kept apart from its other saves. Restart to change. |
 | `HardcoreWorld:enabled` | boolean | `false` | **Hardcore world.** Every character on this world is Hardcore, with its own save (docs/hardcore-worlds.md). |
 | `league:end` | date | *Not set* | **League end date.** When the league ends, as YYYY-MM-DD. The welcome message then shows how many days remain. |
@@ -486,7 +487,7 @@ This table lists bundled plugins that have a description. The world config page 
 | `ChampionsGuild` | ChampionsGuild | areas | yes | Lets players into the Champions' Guild in Varrock only with 32 Quest Points, with the Guildmaster's refusal and greeting. |
 | `CharredIsland` | CharredIsland | areas | yes | Charred Island's dark hole down to the Charred Dungeon (a rope tied once), and the dungeon's Old chest of Zamorakian paint, unlocked with the charred key. (members only) |
 | `ChasmOfFireLifts` | ChasmOfFireLifts | areas | yes | Reports which Chasm of Fire floor a lift ride ends on. (members only) |
-| `Chill` | Chill | areas | yes | The cold north of Trollheim: every ten ticks each skill drains by 1, and the first drain empties run and special attack energy. (members only) |
+| `Chill` | Chill | areas | yes | The cold north of Trollheim: every ten ticks each skill drains by 1 and the special attack energy empties, a hit of 1 follows, and the snow falls over the whole area. (members only) |
 | `ColossalWyrmAgility` | ColossalWyrmAgility | areas | yes | Colossal Wyrm Agility Course rewards: termites spawning on the course and scooped up, and Worm Tongue's Wares. (members only) |
 | `CooksGuild` | CooksGuild | areas | yes | Guards the Cooks' Guild door in Varrock (32 Cooking and a chef's hat, Cooking cape or Varrock armour, with the head chef's refusals) and its bank room door (hard Varrock Diary or 99 Cooking, members' worlds only). |
 | `CorsairCoveResourceArea` | CorsairCoveResourceArea | areas | yes | Haris's Corsair Cove Resource Area: entry after Dragon Slayer I and his permission, past him or over the dungeon's pillars. |
@@ -518,6 +519,7 @@ This table lists bundled plugins that have a description. The world config page 
 | `Keldagrim` | Keldagrim | areas | yes | Keldagrim: the cave exit to Rellekka, the cave-to-city passage, the house stairs, the ferrymen across the river and the Keldagrim tasks. (members only) |
 | `KillerwattPlane` | KillerwattPlane | areas | yes | Opens Professor Oddenstein's portal to the Killerwatt plane after Ernest the Chicken, with his warning for players without insulated boots, and the plane's Portal Home back. (members only) |
 | `KourendWoodland` | KourendWoodland | areas | yes | The Old Memorial in the Kourend Woodland: Inspect shows King Kharedst IV's inscription, then offers book recharging. (members only) |
+| `LeagueNavigator` | LeagueNavigator | areas | yes | The League Navigator's free trip between Quetzacalli Gorge and the Stranglewood on Raging Echoes and Demonic Pacts worlds. (members only) |
 | `LizardmanTempleBarriers` | LizardmanTempleBarriers | areas | yes | Lizardman Temple mystical barriers: Pass into the shamans' chambers, with the barrier heating up on repeated passes. (members only) |
 | `McGruborsWood` | McGruborsWood | areas | yes | Keeps McGrubor's Wood's main gate locked, so the wood is entered by the loose railing or a fairy ring. |
 | `MemoriamCrystals` | MemoriamCrystals | areas | yes | Finds Prifddinas' memoriam crystals and adds them to the Memoriam Device. (members only) |
@@ -903,6 +905,7 @@ This table lists bundled plugins that have a description. The world config page 
 | `TumekensShadow` | TumekensShadow | items | yes | Adds Tumeken's shadow as a built-in-spell powered staff that triples magic bonuses, quadruples them in the Tombs of Amascut, and cannot be used on players. (members only) |
 | `TwinflameStaff` | TwinflameStaff | items | yes | Twinflame staff: casts at speed 6, autocasts the spell of the target's elemental weakness instead, and fires a second spell for 40% of each elemental spell's damage. (members only) |
 | `TwistedBow` | TwistedBow | items | yes | Gives the twisted bow its accuracy and damage scaling from the target's Magic level, with a higher cap inside Chambers of Xeric. (members only) |
+| `TwistedRelicHunterCane` | TwistedRelicHunterCane | items | yes | The worn Twisted cane's Twisted Relic Emote: refused with the live message unless the full Twisted relic hunter (t3) outfit is worn, and refused in combat. (members only) |
 | `UgthankiDung` | UgthankiDung | items | yes | Ugthanki dung: the kebab seller's red hot sauce, the Pollnivneach trough's dung and the Camulet camels' dung. (members only) |
 | `VenatorBow` | VenatorBow | items | yes | Adds the venator bow and its echo version: charging with ancient essence and shots that ricochet to extra targets in multicombat. (members only) |
 | `VoidEquipment` | VoidEquipment | items | yes | Applies the Void Knight set bonuses for melee, ranged and magic, normal or elite, and redraws the combat tab when the set changes. (members only) |
@@ -974,7 +977,7 @@ This table lists bundled plugins that have a description. The world config page 
 | `ValeTotems` | ValeTotems | minigames | yes | Adds the Vale Totems Fletching minigame in the Auburn Valley: building and decorating totems, ent offerings, loot and research points. (members only) |
 | `VolcanicMine` | VolcanicMine | minigames | yes | Adds the Volcanic Mine on Fossil Island: Petrified Pete, vents, gas, lava, the boulder, hazards and the reward on exit. (members only) |
 | `Wintertodt` | Wintertodt | minigames | yes | Adds Wintertodt: the world-wide round behind the Doors of Dinh, the camp outside and its reward cart. (members only) |
-| `DeadmanMode` | DeadmanMode | modes | yes | Unfinished permanent Deadman character entry and protection preparation. XP and PvP are disabled. (members only) |
+| `DeadmanMode` | DeadmanMode | modes | yes | Unfinished permanent Deadman character entry and protection preparation. Permanent Deadman experience rates apply; PvP is disabled. (members only) |
 | `EchoBosses` | EchoBosses | modes | yes | Leagues VI Echo encounters using normal-mechanics placeholders. (members only) |
 | `FreeToPlay` | FreeToPlay | modes | no | Switches this world to free-to-play. The spawn must be inside a free-to-play area. |
 | `GridMaster` | GridMaster | modes | yes | Grid Master: its own character, the 7x7 task grid, tile and line rewards and the mode's rates. (members only) |
@@ -1166,7 +1169,7 @@ This table lists bundled plugins that have a description. The world config page 
 | `ShootingStars` | ShootingStars | skills | yes | Crashed stars land around the world on a timer; players mine them layer by layer for stardust and trade it with Dusuri, with an optional landing announcement. |
 | `Slayer` | Slayer | skills | yes | Slayer: tasks, masters, points and rewards, the Slayer Kill Log, co-op partners, superiors, finishers, wall beasts' grab, and the slaughter and expeditious bracelets, built on the cache's Slayer tables. (members only) |
 | `Smithing` | Smithing | skills | yes | Smelting at furnaces and smithing at anvils, plus cannonballs, godswords, dragon and visage shields, barbarian spears, Varrock armour and Superheat Item. |
-| `Thieving` | Thieving | skills | yes | Thieving: pickpocketing NPCs (with the Civitas urchins' distractions of the Wealthy citizens), opening coin pouches, stealing from stalls, blackjacking, the ham trapdoor, the H.A.M. Hideout's concussions and jail door, the Ardougne castle doors, Dorgesh-Kaan's rich and average chests, the Isle of Souls Dungeon chest, the Aldarin villa chests, the Sailing pirate chests, the Lizardman Temple chests, the lock-pick doors of the magic axe hut, Pirates' Hideout, East Ardougne and the Chaos Druid Tower, the Ardougne Sewers gate, the Crumbling Tower's Dark Chest and Civitas illa Fortis's house robbery (stealing valuables). (members only) |
+| `Thieving` | Thieving | skills | yes | Thieving: pickpocketing NPCs (with the Civitas urchins' distractions of the Wealthy citizens), opening coin pouches, stealing from stalls, blackjacking, the ham trapdoor, the H.A.M. Hideout's concussions and jail door, the Ardougne castle doors, Dorgesh-Kaan's rich and average chests, the Isle of Souls Dungeon chest, the Aldarin villa chests, the Sailing pirate chests, the Lizardman Temple chests, the lock-pick doors of the magic axe hut, Pirates' Hideout, East Ardougne and the Chaos Druid Tower, the Ardougne Sewers gate, the Crumbling Tower's Dark Chest, the Chaos Druid Tower dungeon's blood-rune chests and Civitas illa Fortis's house robbery (stealing valuables). (members only) |
 | `Woodcutting` | Woodcutting | skills | yes | Woodcutting: chopping trees with the Forestry despawn timer, stump respawns, the logs-chopped tracker, bird's nest and ring drops, and Varlamore's ent seeds. |
 | `AdminPanel` | AdminPanel | tools | yes | Native ::admin panel for Admin, Owner and Developer accounts: players, direct teleports, pictured items and NPCs, live player editing and cheats. |
 | `Authoring.CacheEditor` | CacheEditorAuthoring | tools | yes | Opens a loopback-only writable service for the cache editor that saves overlay rows and uploads, imports the Blender add-ons' exports and extracts cache models, animations and graphics, only when explicitly enabled for local development. |
@@ -1191,7 +1194,7 @@ This table lists bundled plugins that have a description. The world config page 
 | `CrossFloor` | CrossFloor | world | no | See nearby players, NPCs, ground items and temporary objects on lower floors. |
 | `CustomAnimations` | CustomAnimations | world | yes | Loads the cache editor's animation and graphic assets as custom animations and graphics, and sends them to players at login. |
 | `CustomSprites` | CustomSprites | world | yes | Serves the world's own sprites (data/sprites) to the browser client over the content API. |
-| `Darkness` | Darkness | world | yes | Makes Lumbridge Swamp Caves, the Mole Hole and Mos Le'Harmless Cave dark: without a lit light source you are warned, then bitten by insects every tick, and cannot attack; your last light cannot be dropped there. |
+| `Darkness` | Darkness | world | yes | Makes Lumbridge Swamp Caves, the Mole Hole, Mos Le'Harmless Cave and the Dorgesh-Kaan South Dungeon dark: without a lit light source you are warned, then bitten by insects every tick, and cannot attack; your last light cannot be dropped there. |
 | `DateMinutes` | DateMinutes | world | yes | Sends the client the current minute since 1970 on login and each new minute, so home and minigame teleport cooldown timers can display. |
 | `DefinitionArchives` | DefinitionArchives | world | yes | Installs bundled item, NPC and object definition changes at runtime, sends them to every client on login and when they change, and serves them at /api/definition-archives for the RuneLite gateway. |
 | `DesertTreasureScoreboards` | DesertTreasureScoreboards | world | yes | Unlocks the Desert Treasure II post-quest scoreboards for players who completed the quest, setting the shared scoreboard varbit on login and completion. (members only) |

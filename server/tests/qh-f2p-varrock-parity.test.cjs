@@ -178,7 +178,7 @@ function sceneSetup() {
       adds: (id, amount) => items.set(id, (items.get(id) ?? 0) + amount),
       deleteNumber: (id, amount) => items.set(id, Math.max(0, (items.get(id) ?? 0) - amount)), refreshItems() {} }),
     getBanks: () => [], getEquipment: () => ({ getItems: () => equipment, get: () => null, refreshItems() {} }),
-    getSpellbook: () => ({ getInterfaceId: () => 218 }),
+    getSpellbook: () => ({ getInterfaceId: () => 218 }), getWeapon: () => ({ getCategory: () => 0 }),
     getLocation: () => location, moveTo: (value) => { location = value; },
     getArea: () => area, setArea: (value) => { area = value; }, getPrivateArea: () => area instanceof core.PrivateArea ? area : null,
     getPacketSender: () => sender, getUsername: () => 'Scene tester', getDisplayName: () => 'Scene tester', getIndex: () => 1,

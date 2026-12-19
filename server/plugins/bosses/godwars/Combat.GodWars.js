@@ -132,6 +132,13 @@ function single(attack, reach) {
 const NO_RETREAT_FLAG = "combat:no-retreat";
 
 /**
+ * A general's hitpoint and stat regen interval where it is measured, by faction (Wiki,
+ * User:Orion/Regen: General Graardor 10/10, Commander Zilyana 10/10); Kree'arra and K'ril are not
+ * listed there and keep the NPC default of 100 ticks.
+ */
+const GENERAL_STAT_RESTORE_TICKS = { bandos: 10, saradomin: 10 };
+
+/**
  * The general and bodyguards attack whoever is in their chamber on sight (Wiki); ordinary
  * aggression only reaches a few tiles from their spawns. `npcs` are the chamber's candidates.
  *
@@ -141,7 +148,8 @@ const NO_RETREAT_FLAG = "combat:no-retreat";
  * the private chamber's own area does. The chamber's existing rules still end the fight - it
  * resets the general and bodyguards when the room empties (`Dungeon.resetChamber`) and the
  * private instance owns its copies. Followers are deliberately not flagged: the dungeon's
- * `npcAggression` rule makes them attack on sight, but they keep their normal leash.
+ * `npcAggression` rule makes them attack on sight, but they keep their normal leash. A general with
+ * a measured regen interval gets it here too, every tick a player is in its chamber.
  */
 function engage(player, faction, npcs) {
   const { CombatFactory } = Common.core;
@@ -149,6 +157,8 @@ function engage(player, faction, npcs) {
     if (!npc || npc.getHitpoints() <= 0 || npc.getPrivateArea() !== player.getPrivateArea()) continue;
     if (npc.getId() !== faction.general && !faction.bodyguards.includes(npc.getId())) continue;
     if (!npc.hasFlag(NO_RETREAT_FLAG)) npc.setFlag(NO_RETREAT_FLAG);
+    const restoreTicks = npc.getId() === faction.general ? GENERAL_STAT_RESTORE_TICKS[faction.key] : undefined;
+    if (restoreTicks) npc.setStatRestoreTicks?.(restoreTicks);
     if (CombatFactory.inCombat(npc) || npc.getCombat().getTarget()) continue;
     npc.getCombat().attack(player);
   }

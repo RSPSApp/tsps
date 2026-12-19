@@ -169,7 +169,8 @@ function setState(trap, state, creature = null, animatedId = null, ticks = TRAP_
   const base = trap.base;
   if (def.tree && (state === "idle" || state === "failed")) {
     // A set net trap stands as the set tree and its net. Since the 7 October 2026 update a missed one stands as the reset
-    // tree and net (Dismantle, Reset) for the same minute, then collapses: rsprox 241/911545, 242/911710, 242/912180.
+    // tree and net (Dismantle, Reset) two ticks after the failing loc (rsprox 241/911545, 242/911710, 242/912180), then
+    // collapses after the Wiki's minute (no recording shows the collapse).
     spawn(trap, state === "idle" ? def.idleTree : def.failTree, base.getLocation(), base.getType(), base.getFace());
     spawn(trap, id, netTile(trap), base.getType(), base.getFace());
   } else if (def.tree) {

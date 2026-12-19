@@ -35,8 +35,10 @@ export class DropItemPacketListener {
    * { player, item, itemId, slot, answered, warned, proceed } lets a plugin ask first: unless its
    * warning is in `answered` or another plugin already `warned`, it sets `warned` and calls
    * `proceed(name)` on the player's yes, which drops again so the next warning can ask. Once every
-   * warning is answered, "item:dropping" { player, item, itemId, slot } fires just before the item
-   * lands, for a change the drop itself makes to the item.
+   * warning is answered, "item:dropping" { player, item, itemId, slot, inWilderness } fires just before
+   * the item lands, for a change the drop itself makes to the item. `inWilderness` starts as the core
+   * zone test and decides whether the stack shows to everyone at once (Wiki: Drop); the Wilderness
+   * plugin corrects it for the safe ground only it knows (the Ferox Enclave, issue 8552).
    */
   public static drop(player: any, id: number, interfaceId: number, itemSlot: number, confirmed: boolean | readonly string[] = false): void {
     if (player == null || player.getHitpoints() <= 0) {
@@ -106,14 +108,15 @@ export class DropItemPacketListener {
       }
       // Every warning is answered and the item now leaves the inventory: what it turns into on the floor (a
       // Barrows piece breaks) changes here, not in the drop policy, so a cancelled warning leaves it as it was.
-      PluginManager.emitCustomEvent("item:dropping", { player, item, itemId: id, slot: itemSlot });
+      const dropping = { player, item, itemId: id, slot: itemSlot, inWilderness: Wilderness.isIn(player) };
+      PluginManager.emitCustomEvent("item:dropping", dropping);
       if (dropEvent.dropToGround !== false) {
         const toFloor = item.clone();
         if (dropEvent.ground) {
           // A policy's own floor options; the Wilderness still shows the stack to everyone at once.
           ItemOnGroundManager.registerLocation(player, toFloor, player.getLocation().clone(), player.getPrivateArea(),
-            { ...dropEvent.ground, public: Wilderness.isIn(player) });
-        } else if (Wilderness.isIn(player)) {
+            { ...dropEvent.ground, public: dropping.inWilderness });
+        } else if (dropping.inWilderness) {
           ItemOnGroundManager.registerGlobal(player, toFloor);
         } else {
           ItemOnGroundManager.registers(player, toFloor);

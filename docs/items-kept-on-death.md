@@ -50,7 +50,7 @@ The harmonised, volatile and eldritch Nightmare staffs are untradeable. When one
 
 ## Bonecrusher necklace (Wiki)
 
-The bonecrusher necklace is untradeable. When an unkept one is lost to a player in the Wilderness, the killer gets the hydra tail and the dragonbone necklace, and the bonecrusher stays with the victim (untradeable, so it is kept).
+The bonecrusher necklace is untradeable. When an unkept one is lost to a player in the Wilderness, it splits into a bonecrusher, a dragonbone necklace and a hydra tail. The killer gets the tradeable dragonbone necklace and hydra tail. The bonecrusher is untradeable, so it takes the same path as a plain bonecrusher: the victim keeps it, with its charges (they live on the player, not the item). A grave or a mode's own death rules (Ultimate Ironman) can take it instead, as they can any untradeable. The Wiki's Bonecrusher necklace page says the same: when unprotected, only the bonecrusher is kept with the charges, and the hydra tail and dragonbone necklace are dropped to the killer. A protected necklace is kept whole, with its charges.
 
 - **Data:** `deathComponents` `[13116, 22111, 22988]` on item 22986 in `item-gameplay.json`, the same field as the Nightmare staffs, so the same conditions apply: a player killer, the Wilderness, not one of the kept items, never a preset item. Elsewhere it is kept whole as before.
 

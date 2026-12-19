@@ -468,6 +468,11 @@ test("traps, the moon chest, a Rellekka cow bell and Sophanem pottery, only wher
   assert.equal(done(away, "successfully-hop-over-the-tripwire-in-tirannwn"), false, "a stick trap is no tripwire");
   emit(away, "regicide:trap-passed", { trap: "tripwire" });
   assert.equal(done(away, "successfully-hop-over-the-tripwire-in-tirannwn"), true);
+  // A leaves jump on its own (fresh character, so the stick pass above cannot have done it).
+  const leaves = pactsCharacter(t);
+  emit(leaves, "regicide:trap-passed", { trap: "jump" });
+  assert.equal(done(leaves, "cross-a-trap-in-isafdar"), true, "a leaves jump crosses a trap");
+  assert.equal(done(leaves, "successfully-hop-over-the-tripwire-in-tirannwn"), false, "a leaves jump is no tripwire");
   emit(away, "chests:opened", { chest: "Grubby Chest", key: "grubby" });
   assert.equal(done(away, "open-the-varlamore-moon-chest"), false);
   emit(away, "chests:opened", { chest: "Chest", key: "moon" });
@@ -4648,14 +4653,41 @@ test("headbang beside Ket'sal K'uk (emote slot 15)", async (t) => {
   assert.ok(done(f, "headbang-with-ket-sal-k-uk"));
 });
 
-test("a Penguin Agility lap needs all four sections in order", (t) => {
-  const f = pactsCharacter(t, [2634, 4054, 0], [8]);
-  const I = core.ObjectIdentifiers;
-  const hop = (id) => PM.emitObjectInteraction({ player: f.player, objectId: id, option: "Cross", clickType: 1, location: f.player.getLocation(), object: { getId: () => id, getDefinition: () => undefined, getLocation: () => f.player.getLocation() }, handled: false });
-  for (const id of [I.STEPPING_STONE_18, I.ICE, I.SNOW_JUMP]) hop(id);
-  assert.ok(!done(f, "complete-the-penguin-agility-course"), "the icicles were skipped");
-  for (const id of [I.STEPPING_STONE_18, I.STEPPING_STONE_19, I.ICICLES, I.ICE, I.SNOW_JUMP]) hop(id);
+test("a Penguin Agility lap needs its sections in order: the pool, the stones, the ice, then the fence door", async (t) => {
+  const f = pactsCharacter(t, [2653, 4039, 1], [8]);
+  f.player.setAttribute("quest.cold_war.stage", 105);
+  const at = (x, y, z = 1) => { f.player.moveTo(new core.Location(x, y, z)); f.player.needsPlacement = false; };
+  const click = (id, x, y) => PM.emitObjectInteraction({ player: f.player, objectId: id, option: "Cross", clickType: 1, location: { x, y, z: 1 },
+    object: { getId: () => id, getDefinition: () => undefined, getLocation: () => new core.Location(x, y, 1) }, handled: false });
+  // The fence gate is a pass-through gate in Doors, which asks the quest first (door:toggle).
+  const gate = () => PM.emitCustomEvent("door:toggle", { player: f.player, objectId: 21172, clickType: 1, location: { x: 2652, y: 4039, z: 1 },
+    object: { getId: () => 21172, getLocation: () => new core.Location(2652, 4039, 1) }, handled: false });
+  const random = Math.random;
+  Math.random = () => 0.99; // no slip
+  t.after(() => { Math.random = random; });
+  at(2653, 4039);
+  gate();
+  await ticks(f, 3);
+  assert.ok(!done(f, "complete-the-penguin-agility-course"), "the door alone is no lap");
+  // Out of the crusher pool's exit: section 1.
+  at(2630, 4057, 0);
+  const exit = new core.Location(2629, 4057, 0);
+  f.player.moveTo(exit);
+  PM.emitPlayerLocationChange({ player: f.player, previous: new core.Location(2630, 4057, 0), location: exit });
+  assert.equal(f.player.getLocation().getZ(), 1, `${f.player.getLocation()}`);
+  // The last jump stone: section 2.
+  at(2635, 4063);
+  click(21133, 2635, 4065);
+  await ticks(f, 4);
+  // The last glitter: section 3.
+  at(2665, 4070);
+  click(21155, 2664, 4070);
+  await ticks(f, 4);
+  at(2653, 4039);
+  gate();
+  await ticks(f, 3);
   assert.ok(done(f, "complete-the-penguin-agility-course"), `${f.messages.slice(-3)}`);
+  assert.equal(f.player.getAttribute("cold-war:penguin-laps"), 1);
 });
 
 test("an ent's flower stepped on; an ent seed exchanged for a nest", (t) => {

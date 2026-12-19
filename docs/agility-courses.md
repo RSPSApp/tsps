@@ -562,10 +562,32 @@ The uncaptured second north/south pair uses the same cache geometry and rotation
 one. Earlier occupancy that ended before the transition is not latched. No normal-world visual
 recording was available, and the absolute phase of the cycle is recording-relative.
 
+## Penguin Agility Course
+
+Cold War's course under the iceberg (in the penguin suit, from quest stage 100),
+built from the user's ColdWar.bin capture (rev 243.1, t2785-3058) in
+`server/plugins/quests/coldwar/Course.ColdWar.js`. A lap is four sections counted by
+`peng_agility_state` (varbit 3305), saved as `cold-war:penguin-lap-state` so a relog keeps it:
+
+| Section | Capture | Ends with | XP |
+| --- | --- | --- | --- |
+| The crusher pool: off the ledge, swim to 2629,4057; a crusher landing on you hits 4 | t2864-2897 | state 1 | 55 |
+| The jump stones (21126, 21128-21133) | t2899-2914 | state 2 on the last | 80 |
+| The icicle pillars (21134, Tread-softly), on either of a pillar's two tiles along the clicked row (recording 1858); a fall hits 2 | t2928-2956 | | 40 each |
+| The slippery ice (21148-21156); a slip hits 2 and puts you a tile back | t2957-3011 | state 3 on 21155 | 180 |
+| The slide (21156): three jumps to 2657,4042, then on to 2657,4038 | t3014-3038 | | |
+| The fence gate (21172), westward with state 3 | t3056-3058 | "Your Penguin Agility lap count is: N." | 65 |
+
+Sounds (the same capture; delays in client cycles): a jump 2461 (10), an icicle crossed 3357 (5), an
+icicle's fall 3377 (10), a slip 3371 (2), each slide jump 3370 (10) and 3369, a hit one of 518-521 (20).
+
+The gate is a pass-through gate in `Doors.plugin.js` (inviswall, open leaf 21173, synth 1860); the
+quest answers its `door:toggle` (locked before stage 105, "It's locked."; the lap westward). The
+count is `cold-war:penguin-laps`; the lap-count scroll above does not read it yet, so its Penguin
+row stays 0 (ours).
+
 ## Courses not built
 
 - **Dorgesh-Kaan Agility Course** (70 Agility, Death to the Dorgeshuun): the locs are in the rev-241
   cache and rsprox 1843 (Leagues V) has 23 clicks on it.
-- **Penguin Agility Course:** only Cold War's simplified hops (`ColdWar.Quest.js`), with no XP or
-  failures.
 - **Werewolf Skullball.**

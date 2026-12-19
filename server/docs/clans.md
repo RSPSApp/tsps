@@ -142,7 +142,8 @@ Built:
 
 - Broadcasts, in the words of rsprox's `MessageClanChannelSystem` lines, sent as type 43 to channel
   members at each Notifications rank: level-ups (with the 10s, 5s and 1s thresholds), quests, combat
-  tasks, new collection log items, drops over the value threshold, joining and leaving. A PK is
+  tasks, new collection log items (pets too), drops over the value threshold, new pets (the Loot row, "at N kills" or
+  "at N XP" as recorded; no value gate), joining and leaving. A PK is
   told only when the death lost items worth the PK value row or more, at the items' store value.
 - Clan Hall: the hub portal (41724) into the cache's own map at 1728-1791, 5440-5503, as a private
   area per clan with Enter, Enter-member, Enter-guest and the rank check, and the exit (41617). Arrival

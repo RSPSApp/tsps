@@ -130,6 +130,7 @@ module.exports = function registerTrollStrongholdQuest(api) {
   const CELL_KEY_2_ITEM_ID = ItemIdentifiers.CELL_KEY_2;
   const CLIMBING_BOOTS_ITEM_ID = ItemIdentifiers.CLIMBING_BOOTS;
   const SPIKED_BOOTS_ITEM_ID = ItemIdentifiers.SPIKED_BOOTS;
+  const IRON_BAR_ITEM_ID = ItemIdentifiers.IRON_BAR;
   const COINS_ITEM_ID = ItemIdentifiers.COINS;
 
   // Godric's locked cell door (3767) takes Cell key 1, Eadgar's (3765) Cell
@@ -689,6 +690,18 @@ module.exports = function registerTrollStrongholdQuest(api) {
     return null;
   }
 
+  /** An iron bar and climbing boots into spiked boots, in place (setId keeps the boots' meta). */
+  function spikeClimbingBoots(player) {
+    const inventory = player.getInventory();
+    inventory.deleteNumber(IRON_BAR_ITEM_ID, 1);
+    const boots = inventory.getItems?.().find((item) => item?.getId() === CLIMBING_BOOTS_ITEM_ID);
+    if (boots) boots.setId(SPIKED_BOOTS_ITEM_ID);
+    else { inventory.deleteNumber(CLIMBING_BOOTS_ITEM_ID, 1); inventory.adds(SPIKED_BOOTS_ITEM_ID, 1); }
+    inventory.refreshItems?.();
+    player.sendMessage("You give Dunstan an iron bar and the climbing boots.");
+    player.sendMessage("Dunstan has given you the spiked boots.");
+  }
+
   /** Answer the page's prose conditions. */
   function answerCondition({ player, npc, npcId, text }) {
     const value = String(text).toLowerCase();
@@ -710,6 +723,14 @@ module.exports = function registerTrollStrongholdQuest(api) {
     }
     if (value.includes("has 12 gp")) return has(COINS_ITEM_ID, 12);
     if (value.includes("does not have enough money")) return !has(COINS_ITEM_ID, 12);
+    // Dunstan's spikes: the page's one branch is the refusal, so the hand-over happens as the
+    // condition is answered (an iron bar and climbing boots become spiked boots, as the Death
+    // Plateau page does on its hand-over box; its lines are sent as messages here).
+    if (npcId === DUNSTAN_NPC_ID && value.includes("doesn't have an iron bar in their inventory")) {
+      if (!has(IRON_BAR_ITEM_ID) || !has(CLIMBING_BOOTS_ITEM_ID)) return true;
+      spikeClimbingBoots(player);
+      return false;
+    }
     if (value.includes("does not have level 15 agility")) return agilityLevel(player) < 15;
     if (value.includes("does not have the climbing boots equipped")) {
       return agilityLevel(player) >= 15 && !has(CLIMBING_BOOTS_ITEM_ID) && !has(SPIKED_BOOTS_ITEM_ID);

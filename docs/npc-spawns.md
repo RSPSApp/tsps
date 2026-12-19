@@ -456,6 +456,20 @@ tick of its first `add` there. Recordings are normal worlds unless marked.
   (`rsprox:RFD-Finish`), in the Lumbridge dining room. The user's RFD-Finish recording (revision 243.1, indexed as
   243/930084) adds her at 3212,3226 (tick 66), 3209,3226 (326) and 3209,3225 (616). See
   [Recipe for Disaster](quests/recipe-for-disaster/README.md).
+- **Wandering dogs (#7698):** nine rows, one multinpc per lost dog: Border Collie (16399), Corgi (16401), Greyhound
+  (16403), Samoyed (16405), Bernese Mountain Dog (16407), Shiba (16409) and Yorkie (16413) from normal-world recordings of
+  revisions 241-243 and their Wiki rectangles, Chihuahua (16397) and Husky (16411) from their Wiki rectangles alone. Each
+  spawn is the centre of the dog's whole roaming area and its `wanderRadius` (25-45) half the longer side, so neither
+  matches a Wiki pin or the default. The bare visible dogs (the even ids) must not be added: they can't hide once rescued.
+  Tiles, ranges and recordings: [wandering-dogs.md](wandering-dogs.md).
+
+## Ice Path trolls (#8561)
+
+Three hand-set rows from the user's Desert Treasure I recording (243/930043): the Troll child (1968) at
+2836,3740 gets `wanderRadius` 0 (in view from tick 1429 and again 7905-8851, he never takes a step); the frozen
+Troll father (1969, 2825,3807) `direction` 6 and Troll mother (1970, 2825,3811) `direction` 1, the angles 1024 and 0
+their NpcInfo carries when they come into view (tick 8745). `direction` is the client's numbering (0 south-west,
+clockwise), so 6 is north and 1 south.
 
 ## Hunter area north of Falador (#6898, #6991)
 

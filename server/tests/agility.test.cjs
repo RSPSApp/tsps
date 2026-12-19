@@ -150,7 +150,7 @@ function createPlayer(x, y, z, level = 99, { skills = {}, worn = [], held = [], 
       sendTabInterface() {},
       sendGameframeTabSetup() {},
     }), { getVarbit: (id) => state.varbits.get(id) ?? 0 }),
-    getSpellbook: () => ({ getInterfaceId: () => 218 }),
+    getSpellbook: () => ({ getInterfaceId: () => 218 }), getWeapon: () => ({ getCategory: () => 0 }),
     getCombat: () => ({
       getHitQueue: () => ({ addPendingDamage: (damage) => {
         state.hits++;
@@ -727,6 +727,41 @@ test("the shortcut data refuses unknown kinds, scripts, animations and keys", ()
   assert.throws(() => build({ ...base, script: "nope" }, 0), /unknown script "nope"/);
   assert.throws(() => build({ ...base, steps: [{ anim: "NOT_AN_ANIM" }] }, 0)[0].steps, /unknown animation "NOT_AN_ANIM"/);
   assert.throws(() => build({ ...base, steps: [], colour: "red" }, 0), /unknown key "colour"/);
+});
+
+test("the shortcut data checks a quest requirement's message at load, as it does levelMessage", () => {
+  const base = { name: "Test", object: ObjectIds.STILE, level: 1, steps: [] };
+  const requires = (quest) => [{ skills: { agility: 1 }, quest }];
+  assert.throws(() => build({ ...base, requires: requires({ key: "watchtower", message: { npc: { text: "no id" } } }) }, 0), /quest message needs/);
+  assert.throws(() => build({ ...base, requires: requires([{ key: "grand_tree", message: "ok" }, { key: "tree_gnome_village" }]) }, 0), /quest message needs/);
+  assert.doesNotThrow(() => build({ ...base, requires: requires({ key: "watchtower", message: { npc: { id: 4373, text: "Use the path!", then: "Finish Watchtower." } } }) }, 0));
+  assert.doesNotThrow(() => build({ ...base, requires: requires([{ key: "grand_tree", message: "a" }, { key: "tree_gnome_village", message: "b" }]) }, 0));
+});
+
+test("the shortcut data checks a quest requirement's key and stage at load, and every shipped shortcut passes", () => {
+  const base = { name: "Test", object: ObjectIds.STILE, level: 1, steps: [] };
+  const requires = (quest) => [{ skills: { agility: 1 }, quest }];
+  // A typo'd stage used to fall through to a completion check in unmet().
+  assert.throws(() => build({ ...base, requires: requires({ key: "watchtower", stage: "start", message: "a" }) }, 0), /quest stage must be "started" or "complete"/);
+  assert.throws(() => build({ ...base, requires: requires([{ key: "grand_tree", message: "a" }, { key: "tree_gnome_village", stage: "completed", message: "b" }]) }, 0), /quest stage must be/);
+  assert.throws(() => build({ ...base, requires: requires({ key: "", message: "a" }) }, 0), /quest key must be a non-empty string/);
+  assert.throws(() => build({ ...base, requires: requires({ message: "a" }) }, 0), /quest key must be a non-empty string/);
+  assert.throws(() => build({ ...base, requires: requires({ key: 7, message: "a" }) }, 0), /quest key must be a non-empty string/);
+  assert.doesNotThrow(() => build({ ...base, requires: requires({ key: "watchtower", stage: "started", message: "a" }) }, 0));
+  assert.doesNotThrow(() => build({ ...base, requires: requires({ key: "watchtower", stage: "complete", message: "a" }) }, 0));
+  SHORTCUT_DATA.shortcuts.forEach((entry, index) => assert.doesNotThrow(() => build(entry, index), entry.name));
+});
+
+test("the shortcut data checks equipped, items and diary requirement messages at load", () => {
+  const base = { name: "Test", object: ObjectIds.STILE, level: 1, steps: [] };
+  const requires = (extra) => [{ skills: { agility: 1 }, ...extra }];
+  assert.throws(() => build({ ...base, requires: requires({ equipped: [{ slot: "cape", name: "x" }] }) }, 0), /equipped message needs/);
+  assert.throws(() => build({ ...base, requires: requires({ items: [{ ids: [1] }] }) }, 0), /items message needs/);
+  assert.throws(() => build({ ...base, requires: requires({ diary: { key: "falador", tier: "easy" } }) }, 0), /diary message needs/);
+  assert.throws(() => build({ ...base, requires: requires({ equipped: [{ slot: "feet", ids: [3105], message: "ok" }, { slot: "cape", name: "x", message: { npc: { text: "no id" } } }] }) }, 0), /equipped message needs/);
+  assert.doesNotThrow(() => build({ ...base, requires: requires({ equipped: [{ slot: "weapon", name: "crossbow", message: "You need a crossbow equipped to do that." }] }) }, 0));
+  assert.doesNotThrow(() => build({ ...base, requires: requires({ items: [{ ids: [1], message: { mesbox: "You need a rope." } }] }) }, 0));
+  assert.doesNotThrow(() => build({ ...base, requires: requires({ diary: { key: "falador", tier: "medium", claimed: true, message: "Finish the diary." } }) }, 0));
 });
 
 test("cache-rotated Kandarin stiles route to the near side and cross their long footprint (#2871)", () => {

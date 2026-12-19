@@ -1,5 +1,5 @@
 {
-  "$comment": "Phantom Muspah (docs/phantom-muspah.md). Tiles are in the lair's own map square (2816-2879, 4224-4287); the plugin turns them into each player's instance. Timings are ticks; projectile and graphic delays are client cycles. From rsprox captures unless marked: wiki, estimate.",
+  "$comment": "Phantom Muspah (docs/phantom-muspah.md). Tiles are in the lair's own map square (2816-2879, 4224-4287); the plugin turns them into each player's instance. Timings are ticks; projectile and graphic delays are client cycles. Unmarked values are from the Leagues V and Grid Master rsprox recordings (special-world, corroboration only: no normal-world recording of the boss exists; docs/phantom-muspah.md, Sources); others are marked wiki or estimate.",
   "npcs": {
     "ranged": 12077,
     "melee": 12078,

@@ -198,7 +198,7 @@ function player() {
     getPrivateArea: () => null, setLocation: to => { location = to; },
     // The cutscenes play in a copy of the map, which the player enters as an area.
     getArea: () => area, setArea: value => { area = value; }, getIndex: () => 2047, getAsPlayer: () => p,
-    getSpellbook: () => ({ getInterfaceId: () => 218 }),
+    getSpellbook: () => ({ getInterfaceId: () => 218 }), getWeapon: () => ({ getCategory: () => 0 }),
   };
   manager = new DialogueManager(p);
   Object.defineProperty(p, 'text', { get: () => text, set: value => { text = value; } });

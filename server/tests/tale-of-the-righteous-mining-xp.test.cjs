@@ -235,6 +235,39 @@ test('Mine swings for 4 busy ticks before the blockage goes; Push plays human_pu
   assert.deepEqual(log.map(e => e.slice(1)), [['anim', 810], ['msg', 'You push the boulder out of the way.']]);
   assert.equal(rock(f, 32504), null);
 });
+// 923028 ticks 2983-2991 (also 923982 from 10357, 923341, 921179): the push faces (1201, 9960), adds NPC 8188 on the
+// boulder's tile, steps it south one tile a tick for 6 ticks with rumbling (1678) at x+1 of the tile it leaves, and 2
+// ticks after the last step removes it and adds loc 32505 at (1200, 9953). The swing faces (1181, 9973).
+test('the pushed boulder rolls six tiles south with the rumbling sound and comes to rest as loc 32505', async t => {
+  const f = actor(t);
+  tool(f);
+  await enter(f);
+  const faces = [];
+  const face = f.p.setPositionToFace.bind(f.p);
+  t.mock.method(f.p, 'setPositionToFace', (l, ...r) => { if (l) faces.push([l.getX(), l.getY()]); return face(l, ...r); });
+  await mine(f);
+  assert.deepEqual(faces.at(-1), [1181, 9973], 'the swing faces one tile in from the origin');
+  await walk(f, 1201, 9962);
+  const sounds = [];
+  const sender = f.p.getPacketSender();
+  t.mock.method(sender, 'sendAreaSound', (id, x, y, level, loops, delay, radius) => (sounds.push([id, x, y, radius]), sender));
+  await f.c.dispatch([{ type: 'object_option', id: 32504, x: 1200, y: 9959, clickType: 1 }]);
+  const boulder = () => [...core.World.getNpcs()].find(n => n?.getId() === 8188 && n.getOwner() === f.p);
+  let pushed = -1;
+  const path = [];
+  for (let tick = 0; tick < 20; tick++) {
+    core.World.process();
+    if (pushed < 0 && rock(f, 32504) == null) pushed = tick;
+    if (pushed >= 0) path.push(boulder() ? boulder().getLocation().getY() : null);
+  }
+  assert.ok(pushed >= 0, 'pushed');
+  assert.deepEqual(faces.at(-1), [1201, 9960], 'the push faces (x+1, y+1) of the origin');
+  assert.deepEqual(path.slice(0, 9), [9959, 9958, 9957, 9956, 9955, 9954, 9953, 9953, null]);
+  assert.equal(boulder()?.getPrivateArea?.() ?? null, null);
+  assert.deepEqual(sounds, [9959, 9958, 9957, 9956, 9955, 9954].map(y => [1678, 1201, y, 6]));
+  const rest = core.MapObjects.get(32505, new core.Location(1200, 9953, 0), f.p.getPrivateArea());
+  assert.ok(rest, 'loc 32505 rests at (1200, 9953) in the visit');
+});
 test('a second Mine during the swing is ignored and the player is freed afterwards', async t => {
   const f = actor(t);
   tool(f);

@@ -386,12 +386,14 @@ class Fight {
   /** The kill has been counted: spikes sink, the HUD goes, and the next one is on its way. */
   finished() {
     this.spikes.clear();
-    // Captured: the HUD fades 4 ticks after the kill count and clears 4 ticks after that.
+    // Captured: the HUD fades 4 ticks after the kill count and clears 4 ticks after that. The hide
+    // names this Muspah's npc, so a boss HUD the player opened meanwhile is left alone.
     if (this.hud) {
       const { player } = this;
+      const { npcId } = this.hud;
       this.hud = null;
       Common.later(HUD_HIDE_DELAY_TICKS, () => {
-        if (player.isRegistered() && !this.session.fight?.hud) Common.api.emitCustomEvent("boss-hud:hide", { player });
+        if (player.isRegistered() && !this.session.fight?.hud) Common.api.emitCustomEvent("boss-hud:hide", { player, npcId });
       });
     }
     Common.overlayFade(this.player, this.data.overlay.clear);

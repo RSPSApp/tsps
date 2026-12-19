@@ -123,6 +123,10 @@ const NAMELESS_DOOR_LEAF_IDS = Object.freeze({
   // wydindooropen: Wydin's stock-room door (2069) while it lets the player through (the user's rev 242
   // capture PiratesTreasure ticks 937, 973); nameless in the cache, so ObjectIdentifiers has none.
   WYDIN_DOOR_OPEN: 2070,
+  // warguild_door_inactive_front: the Warriors' Guild front door (24318) while it lets the player through
+  // (242/911785 tick 24473, 243/921456 ticks 7342, 8619); actionless and nameless in the cache, so
+  // ObjectIdentifiers has none.
+  WARRIORS_GUILD_DOOR_OPEN: 24320,
 });
 
 let SELF_OPENING_DOOR_IDS, IN_PLACE_DOOR_IDS, OWN_TILE_DOOR_IDS, SINGLE_DOOR_OPEN_IDS, COMPOSITE_DOOR_OPENINGS, WOODEN_GATES, WOODEN_GATE_BY_ID;
@@ -1634,19 +1638,21 @@ function defineDoorData({ ObjectIdentifiers: O, Sound }) {
       closeTicks: 2,
       openSoundId: 46,
     }),
-    // Warriors' Guild's front door: cache warguild_door_front (24318, west edge) and
-    // warguild_dooropen_front (24319, same model). Keep the guild's existing three-tick
-    // crossing window; the requirement hook runs before opening, and the blocker stops followers.
+    // Warriors' Guild's front door (warguild_door_front 24318, west edge). Live, both ways in and out
+    // (243/921456 ticks 7342-7344 in, 8619-8621 out; 242/911785 ticks 24473-24475, 242/912107 ticks
+    // 35101-35103): INVISWALL on the doorway and the actionless warguild_door_inactive_front (24320,
+    // not the Close-able 24319) on the tile inside, with new_door_open (79), and the door is back two
+    // ticks later. Entrance.WarriorsGuild's requirement check runs before this (door:toggle).
     Object.freeze({
       closed: [[O.DOOR_485, 2877, 3546, 0, 0]],
       opened: [
         [NAMELESS_DOOR_LEAF_IDS.INVISWALL, 2877, 3546, 0, 0],
-        [O.DOOR_486, 2876, 3546, 0, 1],
+        [NAMELESS_DOOR_LEAF_IDS.WARRIORS_GUILD_DOOR_OPEN, 2876, 3546, 0, 1],
       ],
       crossX: 2877,
       walkOver: true,
-      closeTicks: 3,
-      silent: true,
+      closeTicks: 2,
+      openSoundId: 79,
     }),
     // Tower of Life's entrance (21814 tol_tower_wall_door, a south-edge wall, face 3, at 2649,3225; the
     // tower is south). The Wiki: the builder's outfit is needed to enter the tower at any time during the

@@ -48,6 +48,12 @@ The harmonised, volatile and eldritch Nightmare staffs are untradeable. When one
 - **Never for preset items:** they're deleted first, so a killer can't get a free staff and orb from spawned gear.
 - **Everywhere else** (PvM deaths, minigames that handle their own deaths) the staff is kept as before.
 
+## Bonecrusher necklace (Wiki)
+
+The bonecrusher necklace is untradeable. When an unkept one is lost to a player in the Wilderness, the killer gets the hydra tail and the dragonbone necklace, and the bonecrusher stays with the victim (untradeable, so it is kept).
+
+- **Data:** `deathComponents` `[13116, 22111, 22988]` on item 22986 in `item-gameplay.json`, the same field as the Nightmare staffs, so the same conditions apply: a player killer, the Wilderness, not one of the kept items, never a preset item. Elsewhere it is kept whole as before.
+
 ## Cleaning-cloth weapon recolours (Wiki and cache)
 
 An unprotected volcanic/frozen abyssal whip or painted dark bow lost to another player drops its base weapon and destroys the mix/paint. This follows [Items Kept on Death, revision 15403330](https://oldschool.runescape.wiki/w/Items_Kept_on_Death?oldid=15403330), under tradeable recolours. The existing death ranking, skull/Protect Item, safe-death and preset-item policies still decide whether a copy is lost; this does not change other ornament kits or Vesta's equipment.

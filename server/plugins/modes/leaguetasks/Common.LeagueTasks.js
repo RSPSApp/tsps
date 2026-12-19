@@ -121,6 +121,23 @@ function inPlace(key, x, y) {
   return (places[key]?.rects ?? []).some(([minX, minY, maxX, maxY]) => x >= minX && x <= maxX && y >= minY && y <= maxY);
 }
 
+/**
+ * The map tile a tile stands for: a tile inside the entity's templated instance (a private boss
+ * fight, x >= 8192) is the tile of the chunk it copies, so the areas and places a task names (the
+ * source map's) apply there too. Any other tile is returned as it is.
+ */
+function sourceTile(entity, x, y, z = 0) {
+  const area = entity?.getPrivateArea?.();
+  const at = new core.Location(x, y, z);
+  if (typeof area?.getChunk !== "function" || !area.contains?.(at)) return { x, y };
+  const localX = x - area.getBaseX();
+  const localY = y - area.getBaseY();
+  const chunk = area.getChunk(z, localX >> 3, localY >> 3);
+  if (!chunk) return { x, y };
+  const [fromX, fromY] = core.rotateChunkTile(localX & 7, localY & 7, (4 - chunk.rotation) & 3);
+  return { x: chunk.sourceChunkX * 8 + fromX, y: chunk.sourceChunkY * 8 + fromY };
+}
+
 /** The DB row id the client reads a task from. */
 function rowId(type, index) {
   return data.virtualRowBase + Number(type) * 10000 + index;
@@ -140,7 +157,7 @@ function message(key, values = {}) {
 }
 
 module.exports = {
-  init, leagueOf, types, catalog, task, league, completedIds, rowId, tierName, colourOf, message, inPlace,
+  init, leagueOf, types, catalog, task, league, completedIds, rowId, tierName, colourOf, message, inPlace, sourceTile,
   FILTERS_ATTRIBUTE, KILLS_ATTRIBUTE, GRID_TYPE,
   get data() { return data; },
   get api() { return api; },

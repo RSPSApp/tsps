@@ -979,6 +979,55 @@ test("a kill reported as \"Hueycoatl, The\" credits the tasks named \"The Hueyco
   assert.equal(league.getAttribute("league:task-kills")["defeat-hueycoatl-50-times"], 1);
 });
 
+test("a Hueycoatl kill in a private fight (an instance of the Varlamore arena) credits the Varlamore-area tasks, as in the public fight", () => {
+  const Common = require("../plugins/modes/leagueareas/Common.LeagueAreaUnlocks");
+  Common.init(api);
+  const Regions = require("../plugins/modes/leagueareas/Regions.LeagueAreaUnlocks");
+  const ids = ["1-hueycoatl-kill", "50-hueycoatl-kills", "150-hueycoatl-kills"];
+  const RE = catalog.leagues["5"].tasks;
+  for (const id of ids) assert.equal(RE.find((task) => task.id === id).trigger.area, 21, id);
+  const areaAt = custom["league:area-at"];
+  custom["league:area-at"] = [(query) => { query.area = Regions.areaAt(query.league, query.x, query.y); }];
+  const instance = new core.TemplatedInstanceArea(6, 5);
+  try {
+    for (let x = 0; x < 6; x++) for (let y = 0; y < 5; y++) instance.setChunk(0, x, y, { sourceChunkX: 187 + x, sourceChunkY: 408 + y, sourcePlane: 0, rotation: 0 });
+    worldLeague = 5;
+    const publicFight = character("hueypublic");
+    const privateFight = character("hueyprivate");
+    worldLeague = 4;
+    publicFight.setLocation(new core.Location(1528, 3284, 0));
+    privateFight.setArea(instance);
+    privateFight.setLocation(instance.tile(32, 20, 0)); // the copy of 1528,3284
+    assert.ok(privateFight.getLocation().getX() >= 8192, "an instance tile");
+    for (const player of [publicFight, privateFight]) {
+      creditedKill(player, "Hueycoatl, The");
+      hooks.onNpcDeath({ killer: player, npc: npc("Hueycoatl, The"), npcId: 0, location: { x: player.getLocation().getX(), y: player.getLocation().getY(), z: 0 } });
+    }
+    for (const player of [publicFight, privateFight]) {
+      assert.ok(completed(player).includes("1-hueycoatl-kill"), `${player.getUsername()} 1 kill`);
+      assert.ok((player.getAttribute("league:task-kills")["50-hueycoatl-kills"] ?? 0) >= 1, `${player.getUsername()} counts toward 50`);
+    }
+    assert.deepEqual(privateFight.getAttribute("league:task-kills"), publicFight.getAttribute("league:task-kills"));
+    // A kill in an instance copying somewhere else still gets that map's area, not Varlamore.
+    const elsewhere = new core.TemplatedInstanceArea(1, 1);
+    elsewhere.setChunk(0, 0, 0, { sourceChunkX: 356, sourceChunkY: 400, sourcePlane: 0, rotation: 0 }); // Karamja-side square, 2848,3200
+    worldLeague = 5;
+    const other = character("hueyother");
+    worldLeague = 4;
+    other.setArea(elsewhere);
+    other.setLocation(elsewhere.tile(0, 0, 0));
+    creditedKill(other, "Hueycoatl, The");
+    assert.ok(!completed(other).includes("1-hueycoatl-kill"), "the copied square is not Varlamore");
+    // A turned chunk: the tile maps back through the rotation.
+    const turned = new core.TemplatedInstanceArea(1, 1);
+    turned.setChunk(0, 0, 0, { sourceChunkX: 191, sourceChunkY: 410, sourcePlane: 0, rotation: 1 });
+    const [rx, ry] = core.rotateChunkTile(3, 5, 1);
+    assert.deepEqual(require("../plugins/modes/leaguetasks/Common.LeagueTasks").sourceTile({ getPrivateArea: () => turned }, turned.getBaseX() + rx, turned.getBaseY() + ry, 0), { x: 191 * 8 + 3, y: 410 * 8 + 5 });
+  } finally {
+    if (areaAt) custom["league:area-at"] = areaAt; else delete custom["league:area-at"];
+  }
+});
+
 test("a kill reported a few ticks after its death (Araxxor's corpse) still counts once; two deaths still count twice", (t) => {
   let cycle = 50000;
   t.mock.method(core.World, "getProcessCycle", () => cycle);

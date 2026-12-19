@@ -170,3 +170,42 @@ test('a relog sends the saved flour count back on mill_flour and the bin flag (c
   PluginManager.emitPlayerLogin({ player: corn.player, username: 'miller2', isNewAccount: false });
   assert.equal(corn.varbits.get(4923), 2, 'cornflour on its own varbit');
 });
+
+test('pulling the controls plays seq 3571 and shows the pulled controls for two ticks (rsprox 3181, 911347)', () => {
+  const m = miller();
+  const animations = [];
+  m.player.performAnimation = animation => animations.push(animation.getId());
+  const at = new core.Location(3166, 3305, 2);
+  core.ObjectManager.register(new core.GameObject(controls, at.clone(), 10, 3, null), true);
+  const shown = () => core.MapObjects.getType(at.clone(), 10, null);
+  const pull = () => PluginManager.emitObjectInteraction({
+    player: m.player, object: shown(), objectId: controls, location: { x: 3166, y: 3305, z: 2 },
+    option: 'Operate', clickType: 1, handled: false,
+  });
+  assert.equal(core.CacheDefinitions.getLocId('inactivehopperlevers'), 24967);
+  m.add(Items.GRAIN);
+  assert.equal(m.use(Items.GRAIN), true);
+  for (let tick = 0; tick < 3; tick++) core.TaskManager.process();
+
+  // 3181 t1961-1963: the line, seq 3571 and loc 24967 on the click tick, hopperlevers1 back two ticks later.
+  assert.equal(pull(), true);
+  assert.equal(m.messages.at(-1), 'You operate the hopper. The grain slides down the chute.');
+  assert.deepEqual(animations, [3571]);
+  assert.equal(shown().getId(), 24967);
+  core.TaskManager.process();
+  assert.equal(shown().getId(), 24967);
+  core.TaskManager.process();
+  assert.equal(shown().getId(), controls);
+  assert.equal(shown().getFace(), 3);
+
+  // 3181 t1389: the empty hopper's line comes with the same pull and one sound 2400.
+  const sounds = m.sounds.length;
+  assert.equal(pull(), true);
+  assert.equal(m.messages.at(-1), 'You operate the empty hopper. Nothing interesting happens.');
+  assert.deepEqual(animations, [3571, 3571]);
+  assert.deepEqual(m.sounds.slice(sounds), [2400]);
+  assert.equal(shown().getId(), 24967);
+  core.TaskManager.process();
+  core.TaskManager.process();
+  assert.equal(shown().getId(), controls);
+});

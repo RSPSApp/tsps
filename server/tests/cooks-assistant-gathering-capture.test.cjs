@@ -139,6 +139,13 @@ const KNOWN = [
       + " DairyCow.plugin.js) and plays no sound.",
     diffs: [tick("inv:1925", 79, 84), tick("inv:1927", 79, 84), tick("message:You milk the cow.", 79, 84), missing("sound:372", 79)],
   },
+  {
+    window: 2132,
+    why: "Hopper controls, pulled loc: 1718 (Leagues V, rev 227) sends seq 3571 but no loc. Every normal-world recording"
+      + " swaps the controls to inactivehopperlevers (24967) on the pull and back to 24964 two ticks later, as this server"
+      + " does: rsprox 3181 (rev 232, world 367) at 1961/1963 and 2225/2227, 911347 (rev 240) at 630/632.",
+    diffs: [extra("loc_add:3166,3305,2", 30), extra("loc_add:3166,3305,2", 32), extra("loc_add:3166,3305,2", 40), extra("loc_add:3166,3305,2", 42)],
+  },
 ];
 const knownDiffs = KNOWN.flatMap((group) => group.diffs.map((k) => ({ ...k, window: group.window })));
 const tickOf = (d) => (d.type === "missing" ? d.live.t : d.type === "extra" ? d.ours.t : d.t);

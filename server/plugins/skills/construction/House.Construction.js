@@ -2024,6 +2024,8 @@ function enterBuildingHouse(event, walked = walkedToPortal(event)) {
  * Wiki, Player-owned house: deaths anywhere in an active house keep items,
  * restore stats and leave by its portal, including player kills on PvP worlds.
  * CombatRings' earlier hook retains its separate in-house defeat behavior.
+ * Every "player:died" observer still hears it, as a safe death in the house: a Hardcore group loses
+ * a life there (Wiki, Ironman Mode: a house death "is NOT SAFE for Hardcore Group Ironman").
  */
 function safeHouseDeath(event) {
   const { player } = event;
@@ -2031,6 +2033,7 @@ function safeHouseDeath(event) {
   if (event.preventDeath || !house || house.isDestroyed() || !house.getPlayers().includes(player)) return;
   event.preventDeath = true;
   const combat = player.getCombat();
+  const killer = combat.getKiller?.(true) ?? null;
   combat.reset();
   combat.setUnderAttack(null);
   combat.getHitQueue().clear();
@@ -2039,6 +2042,7 @@ function safeHouseDeath(event) {
   World.getPlayers().forEach(other => { if (other !== player) other.getCombat().removeDamager(player); });
   player.setFollowing(null);
   player.resetAttributes();
+  api.emitCustomEvent("player:died", { player, killer, itemsLost: false, area: house });
   exitHouse(player);
 }
 

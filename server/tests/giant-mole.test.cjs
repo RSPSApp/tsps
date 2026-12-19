@@ -407,7 +407,7 @@ test('without a light source the dig is refused with the captured line: no anima
 test('with the Fire of Eternal Light built (my2arm_fire_mole) no light source is needed', t => {
   const s = scene(t);
   const Darkness = require('../plugins/world/Darkness.plugin');
-  Darkness.register({ core, registerArea() {}, onItemDropPolicy() {}, log() {}, emitCustomEvent() {} });
+  Darkness.register({ core, registerArea() {}, onItemDropPolicy() {}, onCanAttack() {}, log() {}, emitCustomEvent() {} });
   const fire = core.CacheDefinitions.getVarbitId('my2arm_fire_mole');
   assert.equal(fire, 6532);
   let built = 0;
@@ -621,7 +621,8 @@ test('a rented instance takes the fee from the bank and drops the player into a 
 
   // The instance is as dark as the public lair.
   s.p.getInventory().delete(core.ItemIdentifiers.LIT_CANDLE, 1);
-  assert.equal(instance.canAttack(s.p, mole), false, 'no attacking her in the dark');
+  // Darkness's attack refusal reads the tile, so it covers the private copy too.
+  assert.equal(require('../plugins/world/Darkness.plugin').canAttackInDarknessAt(s.p), false, 'no attacking her in the dark');
   for (let tick = 0; tick < 15; tick++) instance.process(s.p);
   assert.equal(s.messages.at(-1), 'You hear tiny insects skittering over the ground...');
 

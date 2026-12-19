@@ -235,8 +235,10 @@ function createRfdRenderer({core, getQuests}) {
       if (part === 'WARTFACE_AND_BENTNOZE') {
         const goblin = () => npc([N.GOBLIN_COOK, N.GOBLIN_COOK_2, N.GOBLIN_COOK_3]);
         if (!(number('goblin-state') & 2)) {
-          ingredient('Charcoal', I.CHARCOAL);
-          return step('goblin-charcoal', 'Talk to the goblin cook in the Goblin Village cellar. Bring charcoal and give it to him, or use it on the cauldron. The cellar entrance is the ladder at 2960,3507.', [goblin(), object(12389,2960,3507), item(I.CHARCOAL)]);
+          // Wiki (Recipe for Disaster/Freeing the Goblin generals): "Charcoal or ground charcoal".
+          need('Charcoal or ground charcoal', any([I.CHARCOAL, I.GROUND_CHARCOAL]), [I.CHARCOAL, I.GROUND_CHARCOAL]);
+          const charcoal = has(I.CHARCOAL) || !has(I.GROUND_CHARCOAL) ? I.CHARCOAL : I.GROUND_CHARCOAL;
+          return step('goblin-charcoal', 'Talk to the goblin cook in the Goblin Village cellar. Bring charcoal or ground charcoal and give it to him, or use it on the cauldron. The cellar entrance is the ladder at 2960,3507.', [goblin(), object(12389,2960,3507), item(charcoal)]);
         }
         if (!has(I.SOGGY_BREAD)) {
           ingredient('Bread',I.BREAD); ingredient('Bucket of water',I.BUCKET_OF_WATER);

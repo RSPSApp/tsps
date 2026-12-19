@@ -222,7 +222,8 @@ TSPS's own definitions (static) or the packets the client is sent:
 
 1. **Done:** `sdk.read.skillMethods({ skill, level })`, every method of all 24 skills from the skill plugins' own tables
    (SkillMethods.PlayerSdk.js; Prayer lists burying, the Chaos altar's offerings as `kind: "offer"` rows from `bone-altars.json`,
-   and the Ectofuntus chain: grinding bonemeal at the loader, filling slime at the pool, worship); `npcClusters("options", ["bank"])` finds NPCs by what they offer; `sdk.queries.unmetRequirements`
+   and the Ectofuntus chain: grinding bonemeal at the loader, filling slime at the pool, worship; Magic lists each combat spell's runes
+   as `inputs` and the normal and Ancient teleports from `SpellTeleports`, with `at: { spell, spellbook, teleport: { x, y, z } }`, the centre of the 5x5 square it lands in, null for Teleport to House, and `members` and `quests` as the game gates each cast); `npcClusters("options", ["bank"])` finds NPCs by what they offer; `sdk.queries.unmetRequirements`
    checks skills, items, quests and varbits as `planTravel` checks a transport.
 2. **Teleports in `planTravel`: spells and home teleports done.** `planTravel(..., { teleports: true })` and `walkTo(..., { teleports:
    true })` start a route with a spell or home teleport the player can cast (runes, levels, spellbook, Wilderness level), imported from
@@ -650,7 +651,10 @@ Taverley Dungeon). The index build records which names such locs have, so a name
 for a real one walks the map once for its ids and the answer is kept. A RegExp reads only clickable locs.
 A multiloc whose base type has no name (its look follows a varbit or varp, as the Restless Ghost's altar, 2146) is listed under
 each of its variants' names and options, which the client's cache holds as the wiki does; which variant a player sees now is the
-scene's to say, not the map's. A multiloc with a name of its own keeps it.
+scene's to say, not the map's. A site listed under a look other than the multiloc's default (its first variant, the varbit or varp at
+0) carries `variant: true`, so a caller can tell the look a player sees until something changes it from one they may never see: loc
+10586 in Lumbridge Castle's courtyard (3220,3217) is a Bush by default and a Bank chest only by its varbit. A multiloc booth whose
+default is "Bank booth" (27291, beside 18491 upstairs) carries none, nor does a loc with a name of its own.
 
 
 
@@ -702,7 +706,7 @@ Every file in `plugins/player-sdk/` has one job. There is no "server" layer any 
 
 What a script is handed is a **view** of `sdk` (`scriptView`, `Script.PlayerSdk.js`): `sdk.player()`, `sdk.core`, `sdk.owner` and `sdk.queryEngine` throw, so the server's
 own player object is out of reach. Reads that were rebuilt from the mirror and the cache: `bestTool` (worn and carried items, skill levels, the tool tables,
-members items from the cache), `canTeleport` (busy, held in place, Wilderness level, teleblock; the destination's own rules answer when the player tries),
+members items from the cache; `{ among: ids }` answers for tools it could get, a shop's stock, held or not), `canTeleport` (busy, held in place, Wilderness level, teleblock; the destination's own rules answer when the player tries),
 `fishingOption` (the spot's cache definition), `inWilderness`, `questComplete`, the transport requirements (levels, items, variables, quests and the Karamja diary from the packets). `agilityLap` is gone (a script counts what it crossed itself).
 
 Shared script modules (the PvP engine) ask `server()` for the turn's reads: for a script that is its own `sdk` view, so only client reads,

@@ -68,21 +68,31 @@ function moveTo(player, [x, y]) {
   player.moveTo(new S.shared.core.Location(x, y, 0));
 }
 
-/** Terry takes the talisman and writes the invitation. */
-function takeTalisman(player) {
-  S.takeOne(player, items().ANCIENT_TALISMAN);
-  S.give(player, items().INVITATION_LETTER);
-  S.setFlag(player, S.EXPERT_LETTER_ATTRIBUTE);
-}
+/** Terry's line that offers the letter. */
+const LETTER_OFFER = "You obviously have a keen eye.";
 
 const talismanDue = (player) => S.stageOf(player) === STAGE.TALISMAN && !expertLetterGiven(player) &&
   S.held(player, items().ANCIENT_TALISMAN);
 
+/**
+ * Recordings 243/920849 tick 3469, 243/923068 tick 13770 and 243/923372 tick 5387: the Continue on
+ * Terry's last line closes the chat, takes the talisman, gives the letter, sets the letter flag and
+ * says "The expert hands you a letter." A player who closes the chat sooner keeps the talisman.
+ */
+function letterLine(request) {
+  if (request.playing?.variant !== TERRY_TALISMAN || request.npcId !== TERRY_NPC_ID ||
+    !String(request.text ?? "").startsWith(LETTER_OFFER)) return;
+  const { player } = request;
+  request.after = () => {
+    if (!talismanDue(player) || !S.takeOne(player, items().ANCIENT_TALISMAN)) return;
+    S.setFlag(player, S.EXPERT_LETTER_ATTRIBUTE);
+    S.give(player, items().INVITATION_LETTER);
+    player.sendMessage("The expert hands you a letter.");
+  };
+}
+
 function terryVariant(player) {
-  if (talismanDue(player)) {
-    takeTalisman(player);
-    return TERRY_TALISMAN;
-  }
+  if (talismanDue(player)) return TERRY_TALISMAN;
   return S.stageOf(player) >= STAGE.SHAFTS ? TERRY_AFTER_INVITATION : TERRY_INTRO;
 }
 
@@ -165,7 +175,6 @@ function handleItemOnNpc(event) {
   if (targetId !== TERRY_NPC_ID) return;
   if (itemId === I.ANCIENT_TALISMAN && talismanDue(player)) {
     event.handled = true;
-    takeTalisman(player);
     play(player, targetId, TERRY_TALISMAN);
   } else if (itemId === I.INVITATION_LETTER) {
     event.handled = true;
@@ -326,6 +335,7 @@ function attach(api) {
   api.onCustomEvent("npc-dialogue:condition", handleChosenCondition);
   api.onCustomEvent("npc-dialogue:action", handleAction);
   api.onCustomEvent("npc-dialogue:line", buckleLine);
+  api.onCustomEvent("npc-dialogue:line", letterLine);
 }
 
 module.exports = { attach, selectVariant, answerCondition };

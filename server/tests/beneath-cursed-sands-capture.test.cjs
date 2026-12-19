@@ -946,9 +946,9 @@ test("Zahur's own options stay his during the quest: herb cleaning answers from 
 
 const fightTick = (f) => h.tick(f);
 
-test("the champion's specials come in its attack cycle, in the Wiki's order: burst, rift, burst, swarm", async (t) => {
-  // The Wiki: "Shadow Burst -> Shadow Rift -> Shadow Burst -> Shadow Flames -> Repeat" (the recording summoned the
-  // swarm first, t5121, then the rift, t5157).
+test("the champion's specials come in its attack cycle, as recorded: burst, swarm, burst, rift", async (t) => {
+  // Rev 243 (normal world): burst t5113, swarm t5121, rift t5157, then swarm and rift alternate to t5723. The
+  // recording wins over the Wiki's "Shadow Burst -> Shadow Rift -> Shadow Burst -> Shadow Flames".
   const f = await lowerTomb(t, C.STAGE.CHAMPION);
   goTo(f, [3433, 9248, 2]);
   await h.clickObject(f, C.LOC.DOOR_UPPER_OUTER, f.copy([3432, 9248, 2]));
@@ -967,19 +967,22 @@ test("the champion's specials come in its attack cycle, in the Wiki's order: bur
     assert.equal(d(), 1, "walked in");
   }
   champion.getCombat().attack(f.player);
-  for (let i = 0; i < 120 && !texts(f).some((m) => /strange rift/.test(m)); i++) fightTick(f);
-  assert.ok(texts(f).some((m) => /A strange rift appears!/.test(m)), "the rift");
-  assert.ok(!texts(f).some((m) => /A swarm of scarabs appears!/.test(m)), "the rift comes before the swarm");
+  for (let i = 0; i < 120 && !texts(f).some((m) => /A swarm of scarabs appears!/.test(m)); i++) {
+    f.player.setHitpoints?.(99);
+    fightTick(f);
+  }
+  assert.ok(texts(f).some((m) => /A swarm of scarabs appears!/.test(m)), "the swarm");
+  assert.ok(!texts(f).some((m) => /A strange rift appears!/.test(m)), "the swarm comes before the rift");
+  for (let i = 0; i < 150 && !texts(f).some((m) => /strange rift/.test(m)); i++) {
+    f.player.setHitpoints?.(99);
+    fightTick(f);
+  }
+  assert.ok(texts(f).some((m) => /A strange rift appears!/.test(m)), "then the rift");
   for (let i = 0; i < 4 && !npcsNear(f, C.NPC.CHAMPION_RIFT, 30).length; i++) h.tick(f);
   const [rift] = npcsNear(f, C.NPC.CHAMPION_RIFT, 30);
   const RIFT_TILES = [[3416, 9250, 2], [3416, 9246, 2], [3409, 9246, 2]].map((xyz) => f.copy(xyz).join(","));
   assert.ok(RIFT_TILES.includes(tile(rift).join(",")), `the rift on a captured tile (t5159-t5723): ${tile(rift)}`);
   assert.equal(rift.getMovementQueue().isMovementBlocked(), true, "rooted where it opens");
-  for (let i = 0; i < 150 && !texts(f).some((m) => /A swarm of scarabs appears!/.test(m)); i++) {
-    f.player.setHitpoints?.(99);
-    fightTick(f);
-  }
-  assert.ok(texts(f).some((m) => /A swarm of scarabs appears!/.test(m)), "then the swarm");
 });
 
 test("the swarm's fire burns 5 through the tomb's own tick, and is forgotten when the tomb is left by a logout", async (t) => {

@@ -829,7 +829,14 @@ test("Puro-Puro fixed implings use world spawns, cross wheat and return after a 
     assert.equal(outOfBounds.length, 0);
     assert.ok(worldSpawns.filter(npc => inRealm(npc.getSpawnPosition()) && !fixedIds.has(npc.getId()))
       .every(npc => !npc.hasFlag("movement:ignore-clipping")), "other world-spawned realm NPCs keep collision");
-    assert.ok(fixed.every(npc => npc.getMovementCoordinator().getRadius() <= 5), "no wander radius grows");
+    // The radius is the spawn row's measured wanderRadius (capture-set since 28 Nov); no impling may wander further than its row.
+    const rows = new Map(require("../data/definitions/npc-spawns.json")
+      .map(row => [`${row.id}:${row.x}:${row.y}:${row.level ?? 0}`, row.wanderRadius ?? 5]));
+    assert.ok(fixed.every(npc => {
+      const at = npc.getSpawnPosition();
+      const row = rows.get(`${npc.getId()}:${at.getX()}:${at.getY()}:${at.getZ()}`);
+      return row !== undefined && npc.getMovementCoordinator().getRadius() <= row;
+    }), "no wander radius grows past its spawn row");
   });
 
   await t.test("a world-spawned impling crosses cache wheat while ordinary actors remain clipped", sub => {

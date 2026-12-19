@@ -35,6 +35,13 @@ const RISING_SUN = {
   price: 3,
   drinks: { "an asgarnian ale": "ASGARNIAN_ALE", "a wizard's mind bomb": "WIZARDS_MIND_BOMB", "a dwarven stout": "DWARVEN_STOUT" },
   glasses: true,
+  // Each sale prints a spam line before the barmaid's thanks (rsprox 930088 tick 496, 922023; Mind Bomb and
+  // Stout: rev 240 911352 ticks 907 and 917).
+  bought: {
+    ASGARNIAN_ALE: "You buy an Asgarnian Ale.",
+    WIZARDS_MIND_BOMB: "You buy a Wizard's Mind Bomb.",
+    DWARVEN_STOUT: "You buy a Dwarven Stout.",
+  },
 };
 
 /** page -> { price, drinks: receive text (lower case) -> ItemIdentifiers key, messages?: message text -> key }. */
@@ -284,7 +291,10 @@ function onPubStep(event, pub) {
   const spec = pub.drinks[text];
   if (!spec) return;
   event.handled = true;
-  if (sell(player, spec, pub.price) && event.playing) justSold.add(event.playing);
+  if (!sell(player, spec, pub.price)) return;
+  if (event.playing) justSold.add(event.playing);
+  const bought = pub.bought?.[Array.isArray(spec) ? spec[0] : spec];
+  if (bought) player.getPacketSender().sendTypedMessage(core().ChatType.SPAM, bought);
 }
 
 function heal(player, { flat, percent }) {

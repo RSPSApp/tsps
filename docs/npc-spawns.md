@@ -364,6 +364,57 @@ Three rows from the Perilous Moons recording 226/01693 (a normal world), each on
 standing still: two Torum guards (13054) at (1434,3123,0) and (1437,3123,0), facing south, and a digsite worker
 (12871, shown as 12876) at (1435,3121,0), facing north. The quest's own scenes use them.
 
+
+## Rows set by hand from recordings (#7191 to #8264)
+
+Rows these PRs placed or moved by hand, because the sync can't express them. Each names the recording that backs it and the
+tick of its first `add` there. Recordings are normal worlds unless marked.
+- **The Red Reef (#7191):** two `rsprox` rows, both standing still, as the multinpc parents the quest shows and hides by `trr`.
+  The grove Floopa `trr_floopa_grove` (15011) at 3194,2490 (238/04152 tick 169, 241/900144 tick 541, facing south). The Last Light parrot
+  `sailing_islands_last_light_parrot` (15045) at 2860,2326,2, in place of the shown 15046 (238/04152 tick 1374,
+  241/900144 tick 4319). See [The Red Reef](quests/the-red-reef/README.md).
+- **Outer Fortis chickens (#7242):** 16 rows (`rsprox:1695`) by the cabbage patch, chickens 1173 and 1174 as recorded:
+  15 in the pen (1730-1741, 3051-3058, `wanderRadius` 3) and one to the east at 1763,3058 (5). 226/01695 adds 16 indices
+  there from tick 1264. Each tile is that chicken's median seen position and each radius its seen spread. 237/01098
+  (Leagues VI) has the same 16.
+- **Friendly Forester (#7320):** three `wiki` rows, id 12119 (the Forester multinpc on varbit 1777) with `wanderRadius` 0
+  as Draynor's: Seers' Village 2728,3478, Prifddinas 3303,6125, Nemus Retreat 1352,3298. The Wiki puts these pins in the
+  page's Locations section, not the infobox's `|map =` the sync reads, so they were added by hand. No recording was checked.
+- **Temple of Ikov (#7440):** Lucien's two world NPCs on `ikov_lucien_vis` (10753), `wanderRadius` 2: the inn Lucien
+  `ikov_lucien1` (13645) at 2574,3322 and the house Lucien `ikov_lucien2` (13644) at 3122,3484. They come from the quest's
+  revision 243 recording; 243/921155 adds 13645 at 2574,3323 (tick 4098) and 243/920610 adds 13644 at 3122,3484 (tick 319,
+  at 3118,3484 by 397). See [Temple of Ikov](quests/temple-of-ikov/README.md).
+- **Desert Treasure II (#7681):** the Mysterious Bandit `dt2_vault_bandit` (12412, shown as 12347) at 3289,6415,
+  `wanderRadius` 2 (`rsprox:3168`). 232/03168 adds him at 3290,6414 (tick 11097) and at 3287,6414 (11184).
+- **A Soul's Bane (#7860):** the training caves' 39 monster rows (hopeless creatures, angry animals, fear reapers,
+  confusion beasts; 4688-4695) moved from 3269-3323, 9796-9850 to the caves the recordings show, 3077-3131, 5253-5305.
+  The whole-quest recording (revision 243; indexed as 243/930041) adds them there from tick 3514, and 232/03226 from tick
+  10006. Launa (2009) at the rift has `wanderRadius` 0. See [A Soul's Bane](quests/a-souls-bane/README.md).
+- **Myreque's Rest and its brewery (#7900, #8090):** Vasile (15771) at 3493,9629,2 wandering two tiles, Veliaf Hurtz
+  (15876) at the Wiki's pin 3494,3227 facing north, and Dr Harlow (16276) at 3495,3231 wandering one tile. No recording
+  has a player past The Blood Moon Rises there; the tiles beyond the Wiki's pin are ours ([Brewing](brewing.md)).
+- **Primula (#8090):** the Myths' Guild herbalist (7953) at 2454,2853,1 now has `wanderRadius` 2. 242/900162 adds her at
+  2456,2852 (tick 253). 234/03279 (Grid Master) shows her on x 2452-2456 from tick 5606.
+- **Hunter Guild capybaras (#8133):** four rows (`rsprox:1098,1102,1104,1105,4046,4051`, Leagues VI). The submerged
+  `varlamore_capybara_submerged_west` (12967) at 1555,3054 facing west and `_south` (12965) at 1553,3055 facing south
+  stand still. The pup (12963) at 1548,3053 wanders 4 and the adult (12961) at 1548,3052 wanders 5. 242/912075 adds 12967
+  (tick 35456), 12965 (35457) and the pup at 1546,3050 (35461), seen on x 1546-1549, y 3050-3055. Only the Leagues VI
+  recordings back the adult's tile and radius.
+- **Auburn Valley Mountain Guide (#8257):** one guide (14529) at each end, `wanderRadius` 1: 1360,3309 (`rsprox:1108`)
+  and 1487,3231 (`rsprox:1105`, moved from 1488,3232). The Wiki's two drop-off pins (1361,3309 and 1486,3232) are
+  removed. 242/900263 adds the Nemus Retreat guide at 1360,3310 (tick 46), seen on x 1359-1361, y 3308-3310.
+  243/920737 adds the gorge guide at 1488,3231 (tick 21092). Leagues VI 237/01105 adds one guide at the gorge end
+  (tick 6221) and one at Nemus (tick 2319), and 237/01108 adds one at the Nemus end (tick 7259).
+- **Aub (#8263):** the Nemus Retreat tree gardener (14514) moved from the Wiki's pin 1366,3321, the centre of her solid
+  patch, to 1364,3318, keeping `wanderRadius` 3. 242/900263 adds her at 1363,3320 (tick 31), seen on x 1362-1366,
+  y 3316-3320. 241/911547 adds her at 1362,3316 (tick 2516), seen on x 1361-1364, y 3315-3321. Seven Leagues VI
+  recordings (237/01098, 1100, 1102, 1104, 1105, 1108, 1161) keep her within radius 3 of the tile. Her `source` lists
+  the recordings.
+- **Aris (#8264):** `hundred_aris2` (4848, shown as Aris 11890 at `hundred` 1850 = 4) at 3211,3225, `wanderRadius` 2
+  (`rsprox:RFD-Finish`), in the Lumbridge dining room. The user's RFD-Finish recording (revision 243.1, indexed as
+  243/930084) adds her at 3212,3226 (tick 66), 3209,3226 (326) and 3209,3225 (616). See
+  [Recipe for Disaster](quests/recipe-for-disaster/README.md).
+
 ## Hunter area north of Falador (#6898, #6991)
 
 Twelve rows on the Wiki's tiles with a hand-set `wanderRadius`: the six Copper longtails (5552, x 2981-2991,

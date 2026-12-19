@@ -155,7 +155,8 @@ const LEAVE_COMPONENT = 1;
 
 /**
  * Back after a logout: into the party's room if the raid is still on. If it isn't, a logout
- * mid-challenge loses the items as the wipe would have; anyone in the Archive goes to the lobby.
+ * mid-challenge loses the items as the wipe would have, unless that challenge was won since (the
+ * raid saved it as no longer a fall); anyone in the Archive goes to the lobby.
  */
 function returnAfterLogout({ player }) {
   const left = player.getAttribute(Raid.ATTR_LOGOUT);

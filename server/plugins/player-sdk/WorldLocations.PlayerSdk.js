@@ -49,8 +49,9 @@ function variants(id, cache) {
     const found = describe(variant, cache);
     if (!found) continue;
     const kept = byName.get(lower(found.name));
-    if (kept) for (const option of found.options) { if (!kept.options.includes(option)) kept.options.push(option); }
-    else byName.set(lower(found.name), { name: found.name, options: [...found.options] });
+    // `shown`: the default look (the first transform, the varbit or varp at 0), the one a player sees until something changes it.
+    if (kept) { for (const option of found.options) { if (!kept.options.includes(option)) kept.options.push(option); } kept.shown ||= variant === transforms[0]; }
+    else byName.set(lower(found.name), { name: found.name, options: [...found.options], shown: variant === transforms[0] });
   }
   const list = [...byName.values()];
   cache.set(key, list);
@@ -112,7 +113,8 @@ function build(api, markerIds) {
         continue;
       }
       const sites = byName.get(key) ?? [];
-      sites.push({ id, x, y, z });
+      // Listed by a look other than the multiloc's default: `variant`, so a caller knows a player may see another there (a Bush).
+      sites.push(ownName || info.shown ? { id, x, y, z } : { id, x, y, z, variant: true });
       byName.set(key, sites);
       if (!ownName) continue;
       const cell = cellKey(x, y, z);
@@ -201,7 +203,7 @@ function objectSites(query = {}) {
   for (const [key, sites] of entries) {
     if (pattern ? !pattern.test(built.names.get(key)) : key !== wanted) continue;
     const questsOf = (id) => { const quests = questsAt(id, built.names.get(key)); return quests ? { quests } : {}; };
-    for (const site of within(sites, query)) out.push({ name: built.names.get(key), id: site.id, x: site.x, y: site.y, z: site.z, ...questsOf(site.id), ...(query.near ? { distance: site.distance } : {}) });
+    for (const site of within(sites, query)) out.push({ name: built.names.get(key), id: site.id, x: site.x, y: site.y, z: site.z, ...questsOf(site.id), ...(site.variant ? { variant: true } : {}), ...(query.near ? { distance: site.distance } : {}) });
   }
   if (query.near) out.sort((a, b) => a.distance - b.distance);
   return out.slice(0, Math.max(1, Math.min(query.limit ?? 50, 500)));

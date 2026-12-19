@@ -733,30 +733,59 @@ module.exports = function registerFightArenaQuest(api) {
     setBusy(player, 0);
   }
 
-  /** The pieces handed over a tick after the opening, with the box and sounds live sends with them. */
-  function takeArmour(player, chest, missing, text) {
+  /**
+   * The search live plays on a click: the opening animation and sound, busy until the box closes, and `reveal` a tick
+   * later. `reveal` returns false when there is nothing to show after all. A hand-over is busy from the click (912123
+   * tick 11338); an empty search only from the box a tick later (`busyOnClick` false: 923214 tick 380, 923418 tick 587),
+   * and its `reveal` sets busy itself with `beginBusy`.
+   */
+  function beginBusy(player) {
+    searching.add(player);
+    setBusy(player, 1);
+  }
+
+  function searchChest(player, reveal, busyOnClick = true) {
     const { Animation, CacheDefinitions } = api.core;
     const sender = player.getPacketSender();
     player.performAnimation(new Animation(CacheDefinitions.getSeqId(CHEST_OPEN_SEQ), CHEST_OPEN_DELAY));
     sender.sendSound(CHEST_OPEN_SOUND, 1, CHEST_OPEN_DELAY);
-    searching.add(player);
-    setBusy(player, 1);
+    if (busyOnClick) beginBusy(player);
     player.getMovementQueue?.()?.reset?.();
     TaskManager.submit(new CountdownTask(player, 1, () => {
       if (player.isRegistered?.() === false) return;
+      if (reveal(sender) === false && !player.getDialogueManager().isActive?.()) chestBoxClosed({ player });
+    }));
+  }
+
+  /** The pieces handed over a tick after the opening, with the box and sounds live sends with them. */
+  function takeArmour(player, chest, missing, text) {
+    searchChest(player, (sender) => {
       // A second click in the same tick, or the bag filled meanwhile: nothing more is handed out.
       const still = missing.filter((itemId) => itemId === KHAZARD_HELMET ? !hasHelmet(player) : !hasArmour(player));
-      if (still.length === 0 || freeSlots(player) < still.length) {
-        if (!player.getDialogueManager().isActive?.()) chestBoxClosed({ player });
-        return;
-      }
+      if (still.length === 0 || freeSlots(player) < still.length) return false;
       for (const itemId of still) player.getInventory().adds(itemId, 1);
       if (quest.getStage(player) === STAGE_STARTED) quest.setStage(player, STAGE_OBTAINED_ARMOUR);
       openArmourChest(chest);
       sender.sendSound(CHEST_CLOSE_SOUND, 1, CHEST_CLOSE_SOUND_DELAY);
       sender.sendSound(TAKE_SOUND, 1, 0);
       box(player, text, still);
-    }));
+      return true;
+    });
+  }
+
+  /**
+   * Both pieces already held or worn: the same opening, then the chest opens and shuts with a message box (rsprox
+   * 923214 ticks 379-380 and 923418 ticks 586-587, rev 243).
+   */
+  function findNothing(player, chest) {
+    searchChest(player, (sender) => {
+      if (quest.getStage(player) === STAGE_STARTED) quest.setStage(player, STAGE_OBTAINED_ARMOUR);
+      openArmourChest(chest);
+      sender.sendSound(CHEST_CLOSE_SOUND, 1, CHEST_CLOSE_SOUND_DELAY);
+      beginBusy(player);
+      box(player, "You search the chest, but find nothing of interest.");
+      return true;
+    }, false);
   }
 
   /**
@@ -773,8 +802,7 @@ module.exports = function registerFightArenaQuest(api) {
     const helmet = hasHelmet(player);
     const armour = hasArmour(player);
     if (helmet && armour) {
-      player.sendMessage("You search the chest, but find nothing.");
-      if (stage === STAGE_STARTED) quest.setStage(player, STAGE_OBTAINED_ARMOUR);
+      findNothing(player, chest);
       return;
     }
     const missing = [];

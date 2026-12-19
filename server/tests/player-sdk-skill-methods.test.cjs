@@ -132,6 +132,18 @@ test("skillMethods: a smelted bar or anvil product names the quest TSPS gates it
   assert.match(lunar, /itemId === LUNAR_ORE && ObjectDefinition\.forId\(objectId\)\?\.getName\?\.\(\) === "Furnace"[\s\S]{0,300}You are not ready to work lunar ore yet/);
 });
 
+test("skillMethods: a pottery row names the label its make menu shows (the wheel's Set of cups is an Unfired cup)", async (t) => {
+  const bot = await scenario(t, { at: [3222, 3218, 0] });
+  const crafting = bot.sdk.data.server.skillMethods({ skill: "crafting" });
+  const menuOf = (name) => crafting.find((m) => m.name === name)?.at?.menu;
+  assert.equal(menuOf("Unfired cup"), "Set of cups", "the wheel shows the recipe's shapeLabel");
+  assert.equal(menuOf("Unfired pot"), "Pot", "else the recipe's name, capitalised");
+  assert.equal(menuOf("Empty cup"), "Cup", "the oven shows the recipe's name");
+  // The labels are Pottery.Crafting's own: if its make menu changes, this must change with it.
+  const src = require("node:fs").readFileSync(require("node:path").join(__dirname, "../plugins/skills/crafting/Pottery.Crafting.js"), "utf8");
+  assert.match(src, /label: \(!firing && recipe\.shapeLabel\) \|\| recipe\.name\[0\]\.toUpperCase\(\) \+ recipe\.name\.slice\(1\)/);
+});
+
 test("skillMethods: Prayer lists the altar offerings and the Ectofuntus chain from TSPS's own data, not only burying", async (t) => {
   const bot = await scenario(t, { at: [3222, 3218, 0] });
   const prayer = bot.sdk.data.server.skillMethods({ skill: "prayer" });

@@ -25,8 +25,9 @@
  * action (`any`: any one of these names). `outputs`: item names. `at`: `{ locs, npcs, option }`: what to click, by name (find it with sdk.data.cache.objectSites or
  * sdk.data.server.npcClusters), or null when it is done from the inventory; `at.locIds`, on a stall, the loc ids that give that row (a name the
  * cache reuses elsewhere for another stall, Port Roberts' "Silver stall", is that place's own row: match sdk.data.cache.objectSites' `id`);
- * `at.watch`, on a stall, who catches a thief there: `{ owners, guards, radius, safeUnderOwner? }` (see the stall rows below). Where
- * the source has no level or XP the field is null. `quests`:
+ * `at.watch`, on a stall, who catches a thief there: `{ owners, guards, radius, safeUnderOwner? }` (see the stall rows below);
+ * `at.menu`, the label the make menu shows when it is not the product's name (Pottery: the wheel's "Set of cups" makes an Unfired cup).
+ * Where the source has no level or XP the field is null. `quests`:
  * the quests the row needs first, by name, only on a gated row: the skill's own (Herblore: Druidic Ritual, as the skill guide says) and the
  * recipe's (Herblore's Mixing.chooseRecipe: Sanfew serum needs Zogre Flesh Eaters, Extended super antifire Dragon Slayer II;
  * Shared.Fletching's recipe quest: ogre arrows need Big Chompy Bird Hunting, brutal arrows Zogre Flesh Eaters; Smelting's and Anvil's:
@@ -277,10 +278,12 @@ function build(core) {
       inputs: [{ name: named("clay"), count: 1 }, { name: waters[0], count: 1, any: waters }], outputs: [named("soft_clay")], at: null, members: false });
   }
   for (const pot of crafting.pottery?.recipes ?? []) {
+    // `at.menu`: the label each make menu shows, as Pottery.Crafting builds it (the wheel's shapeLabel, "Set of cups", else the name).
+    const label = pot.name ? pot.name[0].toUpperCase() + pot.name.slice(1) : null;
     add({ skill: "crafting", kind: "make", name: named(pot.unfired), level: pot.level ?? null, xp: pot.shapingXp ?? null,
-      inputs: [{ name: named("soft_clay"), count: 1 }], outputs: [named(pot.unfired)].filter(Boolean), at: { locs: ["Potter's Wheel"], npcs: [], use: named("soft_clay") } });
+      inputs: [{ name: named("soft_clay"), count: 1 }], outputs: [named(pot.unfired)].filter(Boolean), at: { locs: ["Potter's Wheel"], npcs: [], use: named("soft_clay"), menu: pot.shapeLabel || label } });
     add({ skill: "crafting", kind: "make", name: named(pot.fired), level: pot.level ?? null, xp: pot.firingXp ?? null,
-      inputs: [{ name: named(pot.unfired), count: 1 }], outputs: [named(pot.fired)].filter(Boolean), at: { locs: ["Pottery Oven"], npcs: [], use: named(pot.unfired) } });
+      inputs: [{ name: named(pot.unfired), count: 1 }], outputs: [named(pot.fired)].filter(Boolean), at: { locs: ["Pottery Oven"], npcs: [], use: named(pot.unfired), menu: label } });
   }
 
   for (const [altarId, altar] of require("../plugins/skills/Runecrafting.plugin").altars()) {

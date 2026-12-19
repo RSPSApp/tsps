@@ -2226,7 +2226,7 @@ test('Volatility keeps the Solarflare orbs walking after Sol’s kill until the 
     }
     if (after === 7) {
       // Back where they stood before Sol's explosion at +9, which is not what this test is about.
-      assert.equal(player.damage.length, damageBefore, 'the orbs no longer hurt once Sol is dead');
+      assert.equal(player.damage.length, damageBefore, 'no damage after the kill (main\u2019s solarflareHit also drops it outside the wave; the prayer drain test covers harmless)');
       player.location = home;
     }
     if (after < 11) assert.ok(orbs.every(({ npc }) => npc.isRegistered()), `the orbs are still out at +${after}`);
@@ -4407,6 +4407,33 @@ test('tier III turns the protection prayer off on the step-off tick, with its li
     assert.equal(player.damage.length, 0, 'the hit is a tick behind the prayer going off');
     ticks(1);
     assert.equal(player.damage.length, 1);
+  } finally {
+    PrayerHandler.deactivatePrayer = real;
+  }
+});
+
+test('tier III: an orb kept after Sol\u2019s kill steps off the player without turning the protection prayer off', (t) => {
+  // 231/911282 shows the kept orbs crawling after the kill but never on the player; ours keeps them harmless,
+  // and the tier III prayer drain is the one step-off effect with no stage guard of its own.
+  const { PrayerHandler } = PluginManager.getCoreApi();
+  const { player, run } = runWith({ solarflare: 3 });
+  t.after(() => run.end('left'));
+  run.timer?.stop?.();
+  Hazards.waveStarted(run);
+  const orb = run.solarflare.orbs[0];
+  const turned = [];
+  const real = PrayerHandler.deactivatePrayer;
+  PrayerHandler.deactivatePrayer = (victim, id, audible) => { turned.push([id, audible]); victim.prayers[id] = false; };
+  try {
+    player.prayers[PrayerHandler.PROTECT_FROM_MELEE] = true;
+    orb.npc.location = new Location(1820, 3110, 0);
+    player.location = new Location(1820, 3110, 0);
+    run.waveTicks = 1;
+    run.stage = 'won';
+    Hazards.tendKeptSolarflare(run);
+    assert.deepEqual(turned, [], 'the protection prayer stays on');
+    assert.equal(player.prayers[PrayerHandler.PROTECT_FROM_MELEE], true);
+    assert.equal(player.messages.includes('@mes_hl_red@The Solar Flare disables your protection prayer!</col>'), false);
   } finally {
     PrayerHandler.deactivatePrayer = real;
   }

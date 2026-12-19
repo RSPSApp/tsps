@@ -3028,3 +3028,945 @@ test('the raid pins the Scabaras room’s scene and leaves every other room play
   assert.deepEqual(flushAt(3535, 5408), [[441, 676]], 'the arena goes back to the player-centred base');
   assert.deepEqual(flushAt(3540, 5408), [], 'which then behaves as it always did');
 });
+(() => {
+
+// ---------------------------------------------------------------- Path of Apmeken and Ba-Ba
+
+/** One of the two rooms' classes, from the plugin's own registration. */
+function toaRoomClass(modulePath, key) {
+  const Raid = require('../plugins/minigames/toa/RaidState.TombsOfAmascut');
+  const { PluginManager } = require('../dist/plugins/PluginManager');
+  const register = Raid.registerRoom;
+  let Room = null;
+  Raid.registerRoom = (name, room) => { if (name === key) Room = room; };
+  const noop = () => {};
+  try {
+    require(modulePath)(new Proxy({ core: PluginManager.getCoreApi() }, { get: (target, name) => (name in target ? target[name] : noop) }));
+  } finally {
+    Raid.registerRoom = register;
+  }
+  assert.ok(Room, `${key} is registered`);
+  return Room;
+}
+
+/** A player with a tile, hitpoints and a packet sender that records what a room sends it. */
+function roomPlayer(name, x, y, { hitpoints = 99, registered = true } = {}) {
+  const sent = { sounds: [], messages: [], graphics: [] };
+  const player = {
+    name, hitpoints, registered,
+    getLocation: () => new (require('../dist/game/model/Location').Location)(x, y, 0),
+    getX: () => x, getY: () => y,
+    getHitpoints() { return this.hitpoints; },
+    setHitpoints(value) { this.hitpoints = value; },
+    isRegistered: () => player.registered,
+    isPlayer: () => true,
+    isVenomed: () => player.venomed === true,
+    setVenomed(value) { player.venomed = value; },
+    setPoisonDamage() {},
+    getPoisonDamage: () => 0,
+    isPoisoned: () => false,
+    getDisplayName: () => name,
+    sendMessage: (message) => sent.messages.push(message),
+    performAnimation() {},
+    performGraphic() {},
+    getPacketSender: () => ({
+      sendSound: (id, loops, delay) => sent.sounds.push([id, delay]),
+      sendAreaSound: (id, sx, sy, z, loops, delay, range) => sent.sounds.push([id, delay, range, sx, sy]),
+      sendGlobalGraphic: (graphic, location) => sent.graphics.push([graphic.id, graphic.height, location.getX(), location.getY()]),
+    }),
+    getMovementQueue: () => ({ reset() {}, setBlockMovement() {}, size: () => 0 }),
+    getSkillManager: () => ({ decreaseCurrentLevel() {}, getMaxLevel: () => 99, getCurrentLevel: () => 99 }),
+    getCombat: () => ({ reset() {}, getHitQueue: () => ({ addPendingDamage() {} }), getTarget: () => null, attack() {} }),
+  };
+  player.sent = sent;
+  return player;
+}
+
+/**
+ * The hits a venom affliction deals, through the core's own effect rather than a rule of this test's: venom
+ * deals its stored damage and climbs two a hit to a cap of 20 (`CombatPoisonEffect.execute`). A non-player
+ * entity needs no poison clock, so the effect is stepped 30 ticks between hits by hand.
+ */
+function venomHits(stored, hits = 8) {
+  const { CombatPoisonEffect } = require('../dist/game/task/impl/CombatPoisonEffect');
+  const damage = [];
+  const entity = {
+    poisonDamage: stored,
+    isRegistered: () => true,
+    getHitpoints: () => 99,
+    isPlayer: () => false,
+    isVenomed: () => true,
+    isPoisoned: () => true,
+    getPoisonDamage() { return this.poisonDamage; },
+    setPoisonDamage(value) { this.poisonDamage = value; },
+    setVenomed() {},
+    getVenomGeneration: () => 0,
+    setLastVenomDamage() {},
+    getCombat: () => ({ getHitQueue: () => ({ addPendingDamage: (list) => damage.push(...list.map((hit) => hit.getDamage())) }) }),
+  };
+  const effect = new CombatPoisonEffect(entity);
+  for (let hit = 0; hit < hits; hit++) for (let tick = 0; tick < 30; tick++) effect.execute();
+  return damage;
+}
+
+test('a venom pool leaves venom that ramps as the core’s does, and is gone 30 ticks after it was laid', () => {
+  const Apmeken = toaRoomClass('../plugins/minigames/toa/Apmeken.TombsOfAmascut', 'APMEKEN_PUZZLE');
+  const { PluginManager } = require('../dist/plugins/PluginManager');
+  const Shared = require('../plugins/minigames/toa/Shared.TombsOfAmascut');
+  Shared.bind({ core: PluginManager.getCoreApi(), emitCustomEvent: () => {} });
+  const poisonEntity = PluginManager.getCoreApi().CombatFactory.poisonEntity;
+  const applied = [];
+  PluginManager.getCoreApi().CombatFactory.poisonEntity = (entity, severity, kind) => { applied.push([severity, kind]); return true; };
+  try {
+    const player = roomPlayer('venomed', 3806, 5278);
+    const timers = [];
+    const objects = [];
+    const room = Object.assign(Object.create(Apmeken.prototype), {
+      raid: { players: [], settings: { raidLevel: 300, isActive: () => false }, completeTask() {}, failTask() {}, refreshHudStates() {}, damageFactor: () => 1.5 },
+      pools: new Map([['3806,5278', { x: 3806, y: 5278, z: 0 }]]),
+      corrupted: new Set(), roofTicks: 0, nextCorruptedGlow: 0, ending: false,
+      isStarted: () => true,
+      challengePlayers: () => [player],
+      later: (ticks, action) => { timers.push([ticks, action]); },
+      complete: () => {},
+      setObject: (...args) => objects.push(args),
+      failPerfect() {},
+      hurt: (target, amount) => Shared.damage(target, room.maxHit ? amount : amount),
+      maxHit: (base) => Math.floor(base * 1.5),
+      graphic() {},
+      tickBaboons() {},
+      tickEnding() {},
+    });
+    room.tick();
+    assert.equal(applied.length, 1, 'the pool venoms through the core path rather than setting the bare flag');
+    const [severity, kind] = applied[0];
+    assert.equal(kind, 2, 'the venom form of the call, which is the one the core makes for a venomous monster');
+    assert.equal(player.venomed, undefined, 'the flag is left to the core: `isVenomed` is the flag AND a stored damage');
+    // What the player then takes, through the core's own effect. Live's venom hitsplat on a pool reads 6-8, so
+    // the stored value is the bottom of that window: the top of the pool's own per-tick range would be a
+    // shorter ramp with two hits clamped at the cap, which is a venom live never shows.
+    assert.deepEqual(venomHits(severity), [6, 8, 10, 12, 14, 16, 18, 20], 'venom deals its stored damage and climbs two a hit to 20');
+    assert.deepEqual(venomHits(8), [8, 10, 12, 14, 16, 18, 20, 20], 'where the top of the pool’s own range is not the start');
+    room.placePool(new (require('../dist/game/model/Location').Location)(3804, 5280, 0));
+    assert.equal(timers[timers.length - 1][0], 30, '514 of 514 live pools go 30 ticks after they are laid');
+  } finally {
+    PluginManager.getCoreApi().CombatFactory.poisonEntity = poisonEntity;
+  }
+});
+
+/** `invisible_type8` of the map's own end barrier at (3820,5279-5281), which blocks until the room opens it. */
+const BARRIER_ID = 45135;
+
+test('the Path of Apmeken end barrier leaves its three tiles walkable, not merely relabelled', () => {
+  const Apmeken = toaRoomClass('../plugins/minigames/toa/Apmeken.TombsOfAmascut', 'APMEKEN_PUZZLE');
+  const { PluginManager } = require('../dist/plugins/PluginManager');
+  const core = PluginManager.getCoreApi();
+  const Shared = require('../plugins/minigames/toa/Shared.TombsOfAmascut');
+  CachePipeline.initialize();
+  // The cache's map files are read once per process (a second initialize leaves the map index on a closed store),
+  // so the barrier the map has at these three tiles is registered here instead: id 45135, shape 10, rotation 1,
+  // which is what the cache's own map gives at (3820,5279-5281).
+  core.RegionManager.init();
+  // The raid's own area clips the map's objects per party; this one records the clipping a party sees.
+  const clips = new Map();
+  const area = {
+    entities: [],
+    getObjects: () => [],
+    add(entity) { entity.setArea(area); this.entities.push(entity); },
+    detach(entity) { this.entities = this.entities.filter((entry) => entry !== entity); },
+    removeTemplateObject() {}, restoreTemplateObject() {},
+    hasClip: (location) => clips.has(`${location.getX()},${location.getY()},${location.getZ()}`),
+    getClip: (location) => clips.get(`${location.getX()},${location.getY()},${location.getZ()}`) ?? 0,
+    setClip: (location, mask) => clips.set(`${location.getX()},${location.getY()},${location.getZ()}`, mask | 0),
+  };
+  const room = Object.assign(Object.create(Apmeken.prototype), {
+    teamSize: 1, startCycle: 0,
+    def: Shared.ROOMS.APMEKEN_PUZZLE,
+    objects: new Map(),
+    raid: { area, completeTask() {}, failTask() {}, refreshHudStates() {} },
+    challengePlayers: () => [], roomPlayers: () => [],
+    later: () => {}, complete: () => {},
+    pools: new Map(),
+    setSight() {},
+  });
+  // The map's own barrier blocks: that is what the player could not pass.
+  const barrierTiles = [5279, 5280, 5281].map((y) => new core.Location(3820, y, 0));
+  for (const tile of barrierTiles) core.ObjectManager.register(new core.GameObject(BARRIER_ID, tile, 10, 1, null).markBaseMap(), true);
+  for (const tile of barrierTiles) {
+    assert.equal(Shared.floorFree(area, tile), false, `(${tile.getX()}, ${tile.getY()}) starts blocked`);
+  }
+  room.onComplete();
+  // What the client sees, tile by tile: the map's barrier gone and the invisible non-blocking form in its
+  // place, at the rotation live sends. One instance of each, in that order.
+  const barrier = [...room.objects.entries()].filter(([key]) => key.startsWith('3820,'));
+  assert.deepEqual(barrier.map(([, entry]) => [entry.current?.getId() ?? null, entry.base?.id]),
+    [[29733, BARRIER_ID], [29733, BARRIER_ID], [29733, BARRIER_ID]], 'the open form over each base tile');
+  assert.deepEqual(barrier.map(([, entry]) => entry.current.getFace()), [1, 1, 1], 'live’s rotation 1');
+  // And the tiles themselves: a player standing west of them may step east into each, which is the walk live's
+  // player makes from (3818,5281) to (3822,5281) without clicking the barrier.
+  for (const y of [5279, 5280, 5281]) {
+    assert.equal(Shared.floorFree(area, new core.Location(3820, y, 0)), true, `(${3820}, ${y}) is walkable`);
+    assert.equal(core.RegionManager.blockedEast(new core.Location(3819, y, 0), area), false, `a step east from 3819 crosses it at ${y}`);
+    assert.equal(Shared.floorFree(area, new core.Location(3822, y, 0)), true, `and the far side at ${y}`);
+  }
+});
+
+test('a dead baboon’s body waits three ticks, and Ba-Ba’s four, as live’s does', () => {
+  CachePipeline.initialize();
+  new NpcDefinitionLoader().load();
+  // `npc-combat-defs.json` had no row, so the engine's default of 2 applied and every corpse - and the room's
+  // completion, which waits on the last one's removal - left a tick early.
+  for (const id of [11709, 11710, 11711, 11712, 11713, 11714, 11715, 11716, 11717, 11718]) {
+    assert.equal(NpcDefinition.forId(id).getDeathTicks(), 3, `${id}: 9755 to the \`del\` is +3 in 37 of 37 live baboon deaths`);
+  }
+  // n is per NPC, not per animation: the Ba-Ba room's own baboons wait one longer on the same 9755, and Ba-Ba
+  // one longer again on 9754.
+  assert.equal(NpcDefinition.forId(11781).getDeathTicks(), 4, 'the Ba-Ba room’s baboon: +4 on the same 9755');
+  for (const id of [11778, 11779, 11780]) {
+    assert.equal(NpcDefinition.forId(id).getDeathTicks(), 4, `${id}: 9754 to the \`del\` is +4 in about 20 live kills`);
+  }
+});
+
+test('a volatile explodes one tile from a player, on the 3x3 NPC live draws its blast on', () => {
+  const Apmeken = toaRoomClass('../plugins/minigames/toa/Apmeken.TombsOfAmascut', 'APMEKEN_PUZZLE');
+  const { PluginManager } = require('../dist/plugins/PluginManager');
+  const Shared = require('../plugins/minigames/toa/Shared.TombsOfAmascut');
+  const { Location } = require('../dist/game/model/Location');
+  const core = PluginManager.getCoreApi();
+  Shared.bind({ core, emitCustomEvent: () => {} });
+  const player = roomPlayer('near', 3808, 5282);
+  const animations = [];
+  const spawns = [];
+  const graphics = [];
+  const baboon = {
+    __toaBaboon: { kind: 'volatile', blastTicks: 0 },
+    getLocation: () => new Location(3805, 5282, 0),
+    getHitpoints: () => 8,
+    isRegistered: () => true,
+    performAnimation(animation) { animations.push(animation.getId?.() ?? animation.id); },
+    setUntargetable() {},
+    getCombat: () => ({ reset() {}, attack() {}, getTarget: () => null }),
+    getMovementQueue: () => ({ setBlockMovement() {} }),
+  };
+  const room = Object.assign(Object.create(Apmeken.prototype), {
+    raid: { players: [player], settings: { raidLevel: 300, isActive: () => false }, failTask() {}, completeTask() {}, damageFactor: () => 1 },
+    baboons: new Set([baboon]),
+    challengePlayers: () => [player],
+    roomPlayers: () => [player],
+    pools: new Map(),
+    later: (ticks, action) => { timers.push([ticks, action]); },
+    setObject() {},
+    spawn: (id, tile) => { spawns.push([id, tile.x, tile.y]); return { performGraphic: (graphic) => graphics.push(graphic.id), __toaScripted: false }; },
+    despawn() {},
+    graphic: (...args) => graphics.push(args[0]),
+    hurt() {},
+    failPerfect() {},
+  });
+  const timers = [];
+  room.tickBaboons([player]);
+  assert.deepEqual(animations, [], 'three tiles away is not close enough to arm it');
+  player.getLocation = () => new Location(3806, 5282, 0);
+  room.tickBaboons([player]);
+  assert.deepEqual(animations, [9756], 'one tile away starts the explode animation');
+  assert.equal(baboon.__toaBaboon.blastTicks, 2, 'the blast lands two ticks later');
+  room.tickBaboons([player]);
+  room.tickBaboons([player]);
+  assert.deepEqual(spawns, [[11745, 3804, 5281]], 'the 3x3 NPC, one tile south-west of the volatile');
+  assert.ok(graphics.includes(2249), 'the body graphic goes on the NPC');
+  assert.ok(graphics.includes(131), 'and the fire on the volatile’s own tile');
+  assert.deepEqual(player.sent.sounds.filter(([id]) => id === 156), [[156, 5, 6, 3805, 5282]], 'an area sound, range 6, five cycles late');
+});
+
+test("a baboon's shot flies at the tile, with live's arc, and its magic hit sounds at the victim", () => {
+  const Apmeken = toaRoomClass('../plugins/minigames/toa/Apmeken.TombsOfAmascut', 'APMEKEN_PUZZLE');
+  const { PluginManager } = require('../dist/plugins/PluginManager');
+  const Shared = require('../plugins/minigames/toa/Shared.TombsOfAmascut');
+  const { Location } = require('../dist/game/model/Location');
+  Shared.bind({ core: PluginManager.getCoreApi(), emitCustomEvent: () => {} });
+  const player = roomPlayer('target', 3804, 5282);
+  const shots = [];
+  const tileProjectile = Shared.tileProjectile;
+  Shared.tileProjectile = (area, from, to, id, options) => { shots.push({ to, id, options }); return 3; };
+  try {
+    const npc = (id, x = 3800) => ({
+      __toaBaboon: { kind: 'ranged' },
+      getId: () => id,
+      getLocation: () => new Location(x, 5282, 0),
+      getDefinition: () => ({ getMaxHit: () => 4 }),
+      performAnimation() {},
+    });
+    const room = Object.assign(Object.create(Apmeken.prototype), {
+      raid: { players: [player] }, roomPlayers: () => [player], challengePlayers: () => [player],
+      baboons: new Set(),
+      styledHit: () => ({ isAccurate: () => true, getTotalDamage: () => 0 }),
+      later: () => {},
+    });
+    room.baboonAttack(npc(11710), player, {});
+    assert.ok(shots[0].to instanceof Location, 'the tile, not the entity: live’s shot does not follow the player');
+    assert.equal(shots[0].id, 2242, 'the first thrower');
+    assert.equal(shots[0].options.progress, 32, 'live’s arc for a thrown baboon shot');
+    room.baboonAttack(npc(11713), player, {});
+    assert.equal(shots[1].id, 2243, 'and the second thrower’s own');
+    // The mage three tiles off the target: live's landings in 234/03280 are 62 cycles after the send, which is
+    // 30 cycles out, 20 of flight and 4 a tile over three tiles.
+    const magic = { ...npc(11711, 3801), __toaBaboon: { kind: 'magic' } };
+    room.baboonAttack(magic, player, {});
+    assert.equal(shots[2].options.progress, 50, 'live’s arc for a baboon’s magic');
+    assert.equal(shots[2].options.angle, 15, 'angle 15, not the engine’s 16');
+    const impact = player.sent.sounds.filter(([id]) => id === 158);
+    assert.deepEqual(impact, [[158, 62, 4, 3804, 5282]], 'the hit sounds at the victim’s tile, live’s 62 cycles after the send');
+    // And it is the flight, not a constant: a tile further out is four cycles later.
+    room.baboonAttack({ ...npc(11711), __toaBaboon: { kind: 'magic' } }, player, {});
+    assert.deepEqual(player.sent.sounds.filter(([id]) => id === 158)[1], [158, 66, 4, 3804, 5282], 'a four-tile flight is four cycles longer');
+  } finally {
+    Shared.tileProjectile = tileProjectile;
+  }
+});
+
+test('every wave faces its baboons one of eight ways, not two by row', () => {
+  const Apmeken = toaRoomClass('../plugins/minigames/toa/Apmeken.TombsOfAmascut', 'APMEKEN_PUZZLE');
+  const { PluginManager } = require('../dist/plugins/PluginManager');
+  const Shared = require('../plugins/minigames/toa/Shared.TombsOfAmascut');
+  Shared.bind({ core: PluginManager.getCoreApi(), emitCustomEvent: () => {} });
+  const faces = [];
+  let draws = 0;
+  const room = Object.assign(Object.create(Apmeken.prototype), {
+    teamSize: 1, wave: 0, baboons: new Set(), raid: { settings: { raidLevel: 0, isActive: () => false } },
+    challengePlayers: () => [],
+    later: () => {},
+    // The draw itself, one per spawn: live's 34 adds show all eight directions and vary the same tile between
+    // waves, which a per-wave or per-row pick cannot do.
+    spawnFace: () => (draws++ % 8),
+    spawn: (id, tile, options) => { faces.push(options.face); return { setRollFactor() {}, setFlag() {} }; },
+    engage() {},
+  });
+  const table = { waves: [[1, 1, 1], [-1, -1, -1], [1, 1, 1], [1, 1, 1], [1, 1, 1], [1, 1, 1], [1, 1, 1], [1, 1, 1]], special: [1], extra: [1] };
+  for (let wave = 0; wave < 8; wave++) {
+    room.wave = wave;
+    room.spawnWave(table);
+  }
+  assert.equal(faces.length, 24);
+  assert.equal(draws, 24, 'a direction is drawn for every baboon, not once a wave');
+  assert.deepEqual(faces, Array.from({ length: 24 }, (_, index) => index % 8),
+    'each spawn keeps its own draw - eight directions, varying on the same tile between waves');
+});
+
+test("the Path of Apmeken ends on the last baboon's removal tick, not at its last hitpoint", () => {
+  const Apmeken = toaRoomClass('../plugins/minigames/toa/Apmeken.TombsOfAmascut', 'APMEKEN_PUZZLE');
+  let completed = 0;
+  const corpse = { isRegistered: () => true };
+  const room = Object.assign(Object.create(Apmeken.prototype), {
+    ending: true, endingAt: 100, lastDown: corpse, complete: () => { completed += 1; },
+  });
+  // A shaman's thrall is hooked on the same death event, and it dying after the last baboon must not become
+  // the corpse the room watches - that is the two-ticks-early completion over again.
+  const thrall = { __toaBaboon: { kind: 'thrall' }, isRegistered: () => false };
+  room.baboons = new Set([corpse, thrall]);
+  room.baboonDied(thrall);
+  assert.equal(room.lastDown, corpse, 'a thrall is never the corpse the room ends on');
+  room.tickEnding(102);
+  assert.equal(completed, 0, 'the death animation is still running');
+  corpse.isRegistered = () => false;
+  room.tickEnding(103);
+  assert.equal(completed, 1, 'the `del` tick is live’s completion tick');
+});
+
+/** A Ba-Ba room instance, off its own prototype, with the timers under the test's control. */
+function babaFixture(overrides = {}) {
+  const BaBa = toaRoomClass('../plugins/minigames/toa/BaBa.TombsOfAmascut', 'APMEKEN_BOSS');
+  const { PluginManager } = require('../dist/plugins/PluginManager');
+  const Shared = require('../plugins/minigames/toa/Shared.TombsOfAmascut');
+  Shared.bind({ core: PluginManager.getCoreApi(), emitCustomEvent: () => {} });
+  const timers = [];
+  const objects = [];
+  const graphics = [];
+  const sounds = [];
+  // `Room.settings` and `.area` are getters off the raid, so the raid carries them.
+  const room = Object.assign(Object.create(BaBa.prototype), {
+    settingsCache: { gap: true, shaking: false, dash: false, japes: false, faith: false },
+    raid: { players: [], settings: { raidLevel: 300, isActive: () => false }, completeTask() {}, failTask() {}, damageFactor: () => 1 },
+    state: { boulders: false, script: [], scriptDelay: 0, slam: null, rockDue: 0, rockImpactAt: 0, fallAt: 0, baboonAt: 0, target: null, underneath: 2, shadowCycle: 3, lastHp: 99, phasesWaiting: 0 },
+    baboons: [null, null],
+    sarcophagi: [],
+    boulders: new Set(),
+    contacts: new Map(),
+    rockTiles: [],
+    rubbleAt: 0,
+    rubble: [null, null],
+    nextRubble: [null, null],
+    peels: new Map(),
+    dying: false,
+    later: (ticks, action) => { timers.push([ticks, action]); },
+    setObject: (...args) => objects.push(args),
+    graphic: (...args) => graphics.push(args),
+    despawn: () => { room.despawned += 1; },
+    despawned: 0,
+    failPerfect() {},
+    maxHit: (base) => base,
+    damageFactor: () => 1,
+    isStarted: () => true,
+    challengePlayers: () => room.players ?? [],
+    roomPlayers: () => room.players ?? [],
+    ...overrides,
+  });
+  room.timers = timers;
+  room.objects = objects;
+  room.graphics = graphics;
+  room.sounds = sounds;
+  return room;
+}
+
+test('a destroyed boulder rolls its last tile and is gone on the next tick', () => {
+  const { Location } = require('../dist/game/model/Location');
+  const Shared = require('../plugins/minigames/toa/Shared.TombsOfAmascut');
+  const walked = [];
+  const walkStraight = Shared.walkStraight;
+  Shared.walkStraight = (npc, tile) => walked.push([tile.getX(), tile.getY()]);
+  try {
+    const boulder = {
+      __toaBoulder: { cracked: true, life: 9 },
+      getHitpoints: () => 0,
+      isRegistered: () => true,
+      setFlag() {},
+      getLocation: () => new Location(3807, 5407, 0),
+    };
+    const room = babaFixture();
+    room.boulders.add(boulder);
+    room.tickBoulders([]);
+    assert.deepEqual(walked, [[3806, 5407]], 'it takes the step live’s boulder takes after the killing hit');
+    assert.equal(room.boulders.size, 0, 'and it is off the field the tick after the hit, not five');
+    assert.equal(room.despawned, 1);
+  } finally {
+    Shared.walkStraight = walkStraight;
+  }
+});
+
+test('one boulder contact is one hit, and its box is the three tiles its model covers', () => {
+  const { Location } = require('../dist/game/model/Location');
+  const knockbacks = [];
+  const Shared = require('../plugins/minigames/toa/Shared.TombsOfAmascut');
+  const knockback = Shared.knockback;
+  Shared.knockback = (player, dx, dy) => knockbacks.push([player.name, dx, dy]);
+  const damage = Shared.damage;
+  const hurt = [];
+  Shared.damage = (target, amount) => hurt.push([target.name, amount]);
+  try {
+    // Live's hit: a size-3 boulder anchored at 3809 covering x 3809-3811 and a player on its own column.
+    const boulder = {
+      __toaBoulder: { cracked: false, life: 9 },
+      getHitpoints: () => 25,
+      isRegistered: () => true,
+      setFlag() {},
+      getMovementQueue: () => ({ setBlockMovement() {}, reset() {}, addSteps() {}, size: () => 0 }),
+      getLocation: () => new Location(3809, 5407, 0),
+    };
+    const room = babaFixture();
+    room.boulders.add(boulder);
+    const player = roomPlayer('pushed', 3809, 5409);
+    room.players = [player];
+    room.tickBoulders([player]);
+    const after = knockbacks.length;
+    assert.equal(after, 1, 'the knockback');
+    assert.deepEqual(knockbacks[0], ['pushed', -5, 0], 'live pushes five tiles');
+    room.players = [roomPlayer('east', 3811, 5409)];
+    room.tickBoulders(room.players);
+    assert.equal(knockbacks.length, after + 1, 'the east column of its three is inside the box');
+    // The same contact on the next tick is not a second hit, even if the player is still inside the box.
+    room.tickBoulders(room.players);
+    assert.equal(knockbacks.length, after + 1, 'a contact is tested once, so a boulder does not chain');
+    // And neither is the boulder one wave behind, which is the chain live does not have: the player it threw
+    // stays where he is thrown, so a second boulder inside the grace is not a second hit either.
+    const behind = { ...boulder, getLocation: () => new Location(3811, 5407, 0) };
+    room.boulders.clear();
+    room.boulders.add(behind);
+    room.tickBoulders(room.players);
+    assert.equal(knockbacks.length, after + 1, 'the wave behind does not hit him on the next tick');
+    room.forgetContacts(1e9);
+    room.tickBoulders(room.players);
+    assert.equal(knockbacks.length, after + 2, 'once the grace is up a later wave hits him again');
+  } finally {
+    Shared.knockback = knockback;
+    Shared.damage = damage;
+  }
+});
+
+test('the pit needs the wall column: one tile past it, the line and the hit three ticks later', () => {
+  const { Location } = require('../dist/game/model/Location');
+  const knocked = [];
+  const Shared = require('../plugins/minigames/toa/Shared.TombsOfAmascut');
+  const knockback = Shared.knockback;
+  Shared.knockback = (player, dx) => knocked.push([player.name, dx]);
+  try {
+    const boulder = {
+      __toaBoulder: { cracked: false, life: 9 },
+      getHitpoints: () => 25,
+      isRegistered: () => true,
+      setFlag() {},
+      getMovementQueue: () => ({ setBlockMovement() {}, reset() {}, addSteps() {}, size: () => 0 }),
+      getLocation: () => new Location(3797, 5407, 0),
+    };
+    // Standing on the wall column: live pushes him one tile past it (3798 -> 3797).
+    const room = babaFixture();
+    room.boulders.add(boulder);
+    const onWall = roomPlayer('onwall', 3798, 5408);
+    room.tickBoulders([onWall]);
+    assert.deepEqual(knocked, [['onwall', -1]], 'one tile west, onto 3797');
+    assert.deepEqual(room.timers.map(([ticks]) => ticks), [3], 'and the fall resolves three ticks later');
+    // Six tiles out, the same capture's surviving case: the push is clamped to the wall and nothing falls.
+    const second = babaFixture();
+    second.boulders.add({ ...boulder, getLocation: () => new Location(3802, 5407, 0) });
+    const far = roomPlayer('far', 3803, 5408);
+    second.tickBoulders([far]);
+    assert.deepEqual(knocked[1], ['far', -5], 'clamped at the wall, as live’s 39-damage knockback was');
+    assert.deepEqual(second.timers.map(([ticks]) => ticks), [1], 'an ordinary boulder hit, no pit');
+    // The fall itself: the line, its sound and a hit for what is left, with no animation.
+    const pit = babaFixture();
+    const victim = roomPlayer('falling', 3797, 5408, { hitpoints: 6 });
+    const animations = [];
+    victim.performAnimation = (animation) => animations.push(animation);
+    const SharedDamage = Shared.damage;
+    const hitFor = [];
+    Shared.damage = (target, amount) => { hitFor.push([target.name, amount]); target.hitpoints -= amount; };
+    try {
+      pit.fallIntoPit(victim);
+    } finally {
+      Shared.damage = SharedDamage;
+    }
+    assert.deepEqual(hitFor, [['falling', 6]], 'the hit is for what the player has left, not a fixed number');
+    assert.deepEqual(victim.sent.messages, ['@mes_hl_red@You\'re pushed straight into a deep pit! Ouch!</col>']);
+    assert.deepEqual(victim.sent.sounds, [[519, 0]], 'the hit’s own sound, which live plays');
+    assert.deepEqual(animations, [], 'live plays no fall animation at all');
+    assert.equal(victim.hitpoints, 0, 'the hit takes the player’s remaining hitpoints');
+  } finally {
+    Shared.knockback = knockback;
+  }
+});
+
+test('Ba-Ba is targetable in her digging body from the first throw, and only melee ends the block', () => {
+  const { PluginManager } = require('../dist/plugins/PluginManager');
+  const Raid = require('../plugins/minigames/toa/RaidState.TombsOfAmascut');
+  const BaBa = toaRoomClass('../plugins/minigames/toa/BaBa.TombsOfAmascut', 'APMEKEN_BOSS');
+  // The plugin's own combat method and its hit hook, from a second registration under a recording proxy.
+  const noop = () => {};
+  const registered = [];
+  const hooks = {};
+  require('../plugins/minigames/toa/BaBa.TombsOfAmascut')(new Proxy({
+    core: PluginManager.getCoreApi(),
+    onNpcHitModify: (handler) => { hooks.hit = handler; },
+    registerNpcCombatMethodProvider: (ids, method) => registered.push(method),
+  }, { get: (target, name) => (name in target ? target[name] : noop) }));
+  // The room registers hers and then her baboons' method: hers is the one on the six-tick cycle.
+  const methods = registered.find((method) => new method().attackSpeed() === 6);
+  assert.ok(methods && hooks.hit, 'the combat method and the hit hook are registered');
+  let ended = 0;
+  const room = Object.assign(Object.create(BaBa.prototype), {
+    state: { boulders: true, script: [[1, () => {}]], slam: null },
+    isStarted: () => true,
+    endBoulders: () => { ended += 1; },
+  });
+  const baba = { __toaRoom: room, __toaBaba: true, getLocation: () => ({ getX: () => 3810, getY: () => 5406, getZ: () => 0 }) };
+  assert.equal(new methods().canAttack(baba), true, "live's digging form carries the Attack option");
+  const { CombatType } = PluginManager.getCoreApi();
+  const hit = (type) => ({ getAttacker: () => ({ isPlayer: () => true }), getCombatType: () => type });
+  hooks.hit({ npc: baba, hit: hit(CombatType.MAGIC) });
+  hooks.hit({ npc: baba, hit: hit(CombatType.RANGED) });
+  assert.equal(ended, 0, 'magic and ranged fire leaves the boulders rolling and her in the digging body');
+  hooks.hit({ npc: baba, hit: hit(CombatType.MELEE) });
+  assert.equal(ended, 1, 'melee is what interrupts them');
+  // And she does not swing out of a block either: the block's own script owns her. The target here is a real
+  // player in the arena, so this is the block's own refusal and not the challenge-area one.
+  const inArena = roomPlayer('down', 3800, 5408);
+  room.challengePlayers = () => [inArena];
+  assert.deepEqual(room.attack(inArena, Raid.styleMethod('melee')), [], 'no swing while a boulder phase runs');
+});
+
+test("Ba-Ba's aggro is the descent: the arena's own bounds decide who she takes", () => {
+  const { Location } = require('../dist/game/model/Location');
+  const { Room } = require('../plugins/minigames/toa/RaidState.TombsOfAmascut');
+  const Raid = require('../plugins/minigames/toa/RaidState.TombsOfAmascut');
+  const Shared = require('../plugins/minigames/toa/Shared.TombsOfAmascut');
+  // The rule is the room's own challenge area, so run `challengePlayers` for real: APMEKEN_BOSS's bounds start
+  // at x=3796, the descent lands a player at 3800 and the upper platform is 3790.
+  const arenaOf = (players) => {
+    const holder = Object.create(Room.prototype);
+    holder.def = Shared.ROOMS.APMEKEN_BOSS;
+    holder.raid = { players, member: () => ({ ghost: false }), roomFor: () => holder };
+    return holder.challengePlayers();
+  };
+  const upTop = roomPlayer('uptop', 3790, 5407);
+  const down = Object.assign(roomPlayer('down', 3800, 5408), { isPlayer: () => false });
+  assert.deepEqual(arenaOf([upTop, down]).map((player) => player.name), ['down'],
+    'a player still on the upper platform is outside the challenge area');
+  const targeted = [];
+  const resets = [];
+  const baba = {
+    getLocation: () => new Location(3815, 5406, 0),
+    performAnimation() {},
+    getCombat: () => ({
+      getTarget: () => room.currentTarget ?? null,
+      attack: (player) => { targeted.push(player.name); room.currentTarget = player; },
+      reset: () => { resets.push(1); room.currentTarget = null; },
+    }),
+  };
+  const room = babaFixture();
+  room.baba = baba;
+  room.styledHit = () => 'a swing';
+  room.challengePlayers = () => arenaOf([upTop, down]);
+  room.takeTarget(room.challengePlayers());
+  assert.deepEqual(targeted, ['down'], 'the descent is what arms her, and an attacker up top cannot pull her');
+  room.takeTarget(room.challengePlayers());
+  assert.deepEqual(targeted, ['down'], 'and she keeps the target she has');
+  assert.deepEqual(room.attack(upTop, Raid.styleMethod('melee')), [], 'no swing at a player who has not descended');
+  assert.deepEqual(room.attack(down, Raid.styleMethod('melee')), ['a swing'], 'and a swing at one who has');
+  // A target who leaves the arena is dropped rather than kept.
+  baba.getCombat = () => ({
+    getTarget: () => room.currentTarget ?? null,
+    attack: (player) => { targeted.push(player.name); room.currentTarget = player; },
+    reset: () => { resets.push(1); room.currentTarget = null; },
+  });
+  room.challengePlayers = () => arenaOf([upTop]);
+  room.takeTarget(room.challengePlayers());
+  assert.equal(resets.length >= 1, true, 'she lets go of a player who is no longer down there');
+});
+
+test('a solo raid gets two baboons, and a party of eight the six live sends', () => {
+  const room = babaFixture({ resetSarcophagi() {}, teamSize: 1 });
+  room.build();
+  assert.equal(room.baboons.length, 2, 'live sends two in a solo raid (352 and 564); ours sent one');
+  assert.deepEqual([3, 6, 8].map((size) => {
+    const other = babaFixture({ resetSarcophagi() {}, teamSize: size });
+    other.build();
+    return other.baboons.length;
+  }), [3, 4, 6], 'and 3, 4 and 6 at party sizes 3, 6 and 8');
+});
+
+test('the slam landing covers its inner rings’ corners and only the tips of its last', () => {
+  const { Location } = require('../dist/game/model/Location');
+  const Shared = require('../plugins/minigames/toa/Shared.TombsOfAmascut');
+  const floorFree = Shared.floorFree;
+  Shared.floorFree = () => true;
+  const landing = (overrides = {}) => {
+    const room = babaFixture(overrides);
+    room.baba = { performAnimation() {}, getCombat: () => ({ reset() {}, attack() {} }) };
+    room.state.slam = { centre: new Location(3806, 5408, 0), fast: false, target: null, at: 0 };
+    const tiles = [];
+    room.graphic = (id, tile, options) => tiles.push([tile.getX(), tile.getY(), options?.delay]);
+    room.slam([]);
+    return tiles;
+  };
+  try {
+    // The five-by-five slam: a solid block, corners included.
+    const small = landing();
+    assert.equal(small.length, 25, 'the whole five-by-five square: live covers a solid block');
+    assert.ok(small.some(([x, y]) => x === 3804 && y === 5406), 'its far corner included');
+    // Shaking Things Up's seven-by-seven: rings 1 and 2 solid, ring 3 only the four cardinal tips, which is how
+    // live draws it (delay 18 is 2 to 4 tiles over 23 public slams and never a corner).
+    const large = landing({ settingsCache: { gap: true, shaking: true, dash: false, japes: false, faith: false } });
+    assert.equal(large.length, 29, 'the seven-by-seven square less the twenty non-cardinal tiles of its border');
+    const tips = large.filter(([, , delay]) => delay === 18).map(([x, y]) => [x - 3806, y - 5408]);
+    assert.deepEqual(tips, [[-3, 0], [0, -3], [0, 3], [3, 0]], 'only the four cardinal tips at delay 18');
+    assert.ok(!large.some(([x, y, delay]) => delay === 18 && x !== 3806 && y !== 5408), 'and never a corner of it');
+    assert.equal(large.filter(([, , delay]) => delay === 12).length, 16, 'ring 2 stays a solid square with its corners');
+  } finally {
+    Shared.floorFree = floorFree;
+  }
+});
+
+test("Ba-Ba's lines are client colour tags, and her Perfect line names the player as every raid room's does", () => {
+  const room = babaFixture();
+  const player = roomPlayer('unprayed', 3800, 5408);
+  player.isPlayer = () => true;
+  player.getPrayerActive = () => [];
+  let failed = [];
+  room.failPerfect = (reason) => failed.push(reason);
+  room.baba = { performAnimation() {}, getCombat: () => ({ reset() {}, attack() {} }) };
+  room.styledHit = () => ({ getTotalDamage: () => 0 });
+  room.challengePlayers = () => [player];
+  room.throwRock([player]);
+  assert.deepEqual(player.sent.messages, ['@mes_hl_mag@Ba-Ba throws a large boulder at you.</col>'],
+    'the client resolves the colour, as live’s `@mes_hl_mag@` does');
+  const Shared = require('../plugins/minigames/toa/Shared.TombsOfAmascut');
+  const knockback = Shared.knockback;
+  Shared.knockback = () => {};
+  try {
+    room.knockToWall();
+  } finally {
+    Shared.knockback = knockback;
+  }
+  assert.equal(player.sent.messages[1], '@mes_hl_mag@Ba-Ba screams and knocks you back!</col>');
+  room.attack(player, {});
+  const { displayName } = require('../plugins/minigames/toa/Shared.TombsOfAmascut');
+  assert.ok(displayName(player), 'the fixture player has a name to print');
+  assert.deepEqual(failed, [`${displayName(player)} didn't pray against a melee attack.`],
+    'the named form the raid rooms print ("<name> lost water from their container", "<name> was hit by an orb")');
+});
+
+test('the first block ends in her own body and the second in the coffin form, where she stays', () => {
+  const transforms = [];
+  const room = babaFixture({
+    baba: {
+      getCombat: () => ({ reset() {} }),
+      getMovementQueue: () => ({ setBlockMovement() {} }),
+      performAnimation() {},
+      setUntargetable() {},
+      setNpcTransformationId: (id) => transforms.push(id),
+    },
+  });
+  room.state.phasesDone = 0; // the room's own start state
+  for (let block = 0; block < 2; block++) {
+    room.state.boulders = true;
+    room.endBoulders();
+    assert.equal(room.state.boulders, false, 'the block is over');
+  }
+  // Live's block-end transformations in one fight are `toa_baba` (11778) at the first and `toa_baba_coffin`
+  // (11779) at the second, and she is 11779 from there to her death: 409 then 514 in a rev 243 Expert raid,
+  // the same order in 234/03280, 234/00844, 235/03429 and 227/00553.
+  assert.deepEqual(transforms, [Npcs.BA_BA, Npcs.BA_BA_2], 'her own body after the first block, the coffin after the second');
+});
+
+test('her death is the coffin form, and the room is over on the removal tick', () => {
+  const transforms = [];
+  let registered = true;
+  let started = true;
+  let completed = 0;
+  const room = babaFixture({
+    baba: { getHitpoints: () => 0, setNpcTransformationId: (id) => transforms.push(id), isRegistered: () => registered },
+    isStarted: () => started,
+    complete: () => { completed += 1; started = false; },
+  });
+  room.died();
+  assert.deepEqual(transforms, [11779], 'live’s `toa_baba_coffin`');
+  assert.deepEqual(room.timers, [], 'no timer of ours: the room ends on her body’s removal');
+  room.tick();
+  assert.equal(completed, 0, 'still on the field with her death animation to run');
+  registered = false;
+  room.tick();
+  assert.equal(completed, 1, 'live’s `del` and “Challenge complete” share a tick');
+  room.tick();
+  assert.equal(completed, 1, 'and the room completes once');
+});
+
+test('a boulder a player’s shot will destroy stops colliding, as the player’s rule from live has it', () => {
+  const { Location } = require('../dist/game/model/Location');
+  const Shared = require('../plugins/minigames/toa/Shared.TombsOfAmascut');
+  const knockbacks = [];
+  const knockback = Shared.knockback;
+  Shared.knockback = (player, dx) => knockbacks.push([player.name, dx]);
+  try {
+    // The shot is rolled when it is cast: 25 is what a weak boulder dies to on live (25 of 25), and it is still
+    // in the air when the player is inside the boulder's box.
+    const boulderWith = (pending) => ({
+      __toaBoulder: { cracked: false, life: 9 },
+      getHitpoints: () => 25,
+      isRegistered: () => true,
+      setFlag() {},
+      getMovementQueue: () => ({ setBlockMovement() {}, reset() {}, addSteps() {}, size: () => 0 }),
+      getLocation: () => new Location(3809, 5407, 0),
+      getCombat: () => ({
+        getHitQueue: () => ({
+          getPendingHitsFrom: (player) => (player.name === 'shooter' ? pending.map((damage) => ({ getTotalDamage: () => damage })) : []),
+        }),
+      }),
+    });
+    const player = roomPlayer('shooter', 3810, 5407);
+    const room = babaFixture();
+    room.players = [player];
+    room.boulders.add(boulderWith([25]));
+    room.tickBoulders([player]);
+    assert.deepEqual(knockbacks, [], 'the boulder is already dead: no knockback and no splat, as on live');
+    // One point short of it and the boulder is still alive, so the contact happens as before.
+    const short = babaFixture();
+    short.players = [player];
+    short.boulders.add(boulderWith([24]));
+    short.tickBoulders([player]);
+    assert.deepEqual(knockbacks, [['shooter', -5]], 'a shot that does not kill it leaves it colliding');
+  } finally {
+    Shared.knockback = knockback;
+  }
+});
+
+test('the rock throw, the slam and the rockfall land on live’s tick, not a tick early', (t) => {
+  const { Location } = require('../dist/game/model/Location');
+  const { PluginManager } = require('../dist/plugins/PluginManager');
+  const core = PluginManager.getCoreApi();
+  const Shared = require('../plugins/minigames/toa/Shared.TombsOfAmascut');
+  // The clock is the room's own: a countdown armed in the attack phase used to be decremented by the same
+  // cycle's room phase and lose its first tick, which put every one of these a tick early.
+  let cycle = 1000;
+  t.mock.method(core.World, 'getProcessCycle', () => cycle);
+  const damage = Shared.damage;
+  const floorFree = Shared.floorFree;
+  const landed = [];
+  Shared.damage = (player, amount) => landed.push([cycle, player.name, amount]);
+  Shared.floorFree = () => true;
+  const ticking = (overrides = {}) => {
+    const room = babaFixture(overrides);
+    // The room's real challenge area, so the slam's own return to a target in the arena is the real one.
+    room.def = Shared.ROOMS.APMEKEN_BOSS;
+    room.baba = {
+      getHitpoints: () => 500, getMaxHitpoints: () => 500,
+      getLocation: () => new Location(3815, 5406, 0),
+      getSize: () => 4,
+      getCombat: () => ({ getTarget: () => null, reset() {}, attack() {} }),
+      getMovementQueue: () => ({ reset() {}, setBlockMovement() {}, size: () => 0 }),
+      getAnimation: () => null,
+      performAnimation() {}, setUntargetable() {}, setNpcTransformationId() {}, isRegistered: () => true,
+    };
+    return room;
+  };
+  const run = (room, from, to) => { for (cycle = from; cycle <= to; cycle++) room.tick(); };
+  try {
+    // The rock throw: live's message and its impact are 7 ticks apart (3 of 3 main game, 25 of 31 public).
+    const rock = ticking();
+    const target = roomPlayer('rocked', 3800, 5408);
+    rock.players = [target];
+    cycle = 1000;
+    rock.throwRock([target]);
+    run(rock, 1000, 1010);
+    assert.deepEqual(landed.filter(([tick]) => tick >= 1000), [[1007, 'rocked', 39]], 'message + 7');
+    // The slam: its shadows go out on the swing and the landing follows them 5 ticks on with Shaking Things Up.
+    const slam = ticking({ settingsCache: { gap: true, shaking: true, dash: false, japes: false, faith: false } });
+    const slammed = roomPlayer('slammed', 3800, 5408);
+    slam.players = [slammed];
+    slam.state.shadowCycle = 1;
+    cycle = 2000;
+    slam.attack(slammed, {});
+    run(slam, 2000, 2010);
+    assert.deepEqual(landed.filter(([tick]) => tick >= 2000), [[2005, 'slammed', 24]], 'its shadows + 5');
+    // The rockfall: the mark is followed by the fall 6 ticks on in the path-0 room.
+    const fall = ticking({ pathLevel: () => 0 });
+    const under = roomPlayer('under-rock', 3800, 5408);
+    fall.players = [under];
+    // Two piles already down, so the fall marks the player's tile alone and nothing new is spawned.
+    fall.rubble = [{ __toaCover: { pending: 0 } }, { __toaCover: { pending: 0 } }];
+    fall.state.fallAt = 3000;
+    run(fall, 3000, 3010);
+    assert.deepEqual(landed.filter(([tick]) => tick >= 3000).map(([tick, name]) => [tick, name]), [[3006, 'under-rock']],
+      'the mark + 6');
+  } finally {
+    Shared.damage = damage;
+    Shared.floorFree = floorFree;
+  }
+});
+
+test('a rock that lands behind cover draws the cover’s impact, not the rock’s, on the player', () => {
+  const { Location } = require('../dist/game/model/Location');
+  const Shared = require('../plugins/minigames/toa/Shared.TombsOfAmascut');
+  const damage = Shared.damage;
+  const hits = [];
+  Shared.damage = (player, amount) => hits.push([player.name, amount]);
+  try {
+    const room = babaFixture();
+    const player = roomPlayer('sheltered', 3800, 5408);
+    const graphics = [];
+    player.performGraphic = (graphic) => graphics.push([graphic.id, graphic.height]);
+    const rubble = {
+      __toaCover: { kind: 'rubble', pending: 0 },
+      getLocation: () => new Location(3800, 5409, 0),
+      getSize: () => 1,
+      getHitpoints: () => 10,
+      setHitpoints() {},
+    };
+    room.rubble[0] = rubble;
+    room.graphic = (id, tile) => graphics.push([id, tile.getX(), tile.getY()]);
+    room.landRock([player]);
+    assert.deepEqual(graphics, [[1605, 50], [1463, 3800, 5409]],
+      'the shared attack’s impact on the player, the rock’s own on the rubble');
+    assert.deepEqual(hits, [], 'the cover takes it, so the player takes nothing');
+  } finally {
+    Shared.damage = damage;
+  }
+});
+
+test('the boulder knockback is live’s delayed knockdown, and a boulder spawns facing west', () => {
+  const { Location } = require('../dist/game/model/Location');
+  const { PluginManager } = require('../dist/plugins/PluginManager');
+  const Shared = require('../plugins/minigames/toa/Shared.TombsOfAmascut');
+  const knockback = Shared.knockback;
+  Shared.knockback = () => {};
+  try {
+    const animations = [];
+    const player = roomPlayer('knocked', 3807, 5407);
+    player.performAnimation = (animation) => animations.push([animation.getId(), animation.getDelay()]);
+    const boulder = {
+      __toaBoulder: { cracked: false, life: 9 },
+      getHitpoints: () => 25,
+      isRegistered: () => true,
+      getLocation: () => new Location(3805, 5407, 0),
+    };
+    const room = babaFixture();
+    room.players = [player];
+    room.collide(boulder, [player], boulder.getLocation(), 100);
+    assert.deepEqual(animations, [[7210, 20]], '`human_knockdown` (7210) with live’s delay of 20');
+  } finally {
+    Shared.knockback = knockback;
+  }
+  // The spawn angle: every live boulder add carries `spawnangle=west` before it rolls.
+  const spawned = [];
+  const room = babaFixture({ spawn: (id, _tile, options) => { spawned.push([id, options?.face]); return null; } });
+  room.rollBoulder({ x: 3813, y: 5407 }, false);
+  assert.deepEqual(spawned.map(([, face]) => face), [PluginManager.getCoreApi().Direction.WEST.getId()],
+    'west, as every live boulder add is');
+});
+
+test('her track plays from the challenge start over the raid’s ambience, and the path has its own', (t) => {
+  const BaBa = toaRoomClass('../plugins/minigames/toa/BaBa.TombsOfAmascut', 'APMEKEN_BOSS');
+  const Apmeken = toaRoomClass('../plugins/minigames/toa/Apmeken.TombsOfAmascut', 'APMEKEN_PUZZLE');
+  const Shared = require('../plugins/minigames/toa/Shared.TombsOfAmascut');
+  const player = raidPlayer('listener');
+  const { raid, room } = raidFixture(t, [player], { def: Shared.ROOMS.APMEKEN_BOSS });
+  // The area asks the player's room once a tick, so that is the path driven here: each room off the plugin's own
+  // class, in place of the fixture's generic one. Live's ambience (730) plays from the walk in, so a boss room that
+  // answered null would leave the arena's own map area - her track - running before her challenge.
+  const baba = Object.create(BaBa.prototype);
+  baba.stage = 'idle';
+  raid.rooms.set(room.key, baba);
+  assert.equal(raid.area.getMusicTrack(player), 730, 'the raid’s ambience until her challenge starts');
+  baba.stage = 'started';
+  assert.equal(raid.area.getMusicTrack(player), 740, 'Ape-ex Predator, the arena’s own track, from the start');
+  baba.stage = 'completed';
+  assert.equal(raid.area.getMusicTrack(player), 730, 'and the ambience again once the room is over');
+  // The path is one of the rooms with a track of its own (741, Test of Companionship); the ambience is the other half.
+  const puzzle = Object.create(Apmeken.prototype);
+  puzzle.stage = 'idle';
+  raid.rooms.set(room.key, puzzle);
+  assert.equal(raid.area.getMusicTrack(player), 730, 'the Path of Apmeken opens on the ambience');
+  puzzle.stage = 'started';
+  assert.equal(raid.area.getMusicTrack(player), 741, 'and plays Test of Companionship while its challenge runs');
+  puzzle.stage = 'completed';
+  assert.equal(raid.area.getMusicTrack(player), 730, 'the ambience once the path is over');
+  raid.rooms.set(room.key, room); // the fixture's own room back, for its teardown
+});
+
+test('Ba-Ba routefinds: the body her room creates carries the smart-pathing flag', () => {
+  // The engine's own name for it, so the test does not restate the string a plugin might mistype.
+  const { Combat } = require('../dist/game/content/combat/Combat');
+  const { Location } = require('../dist/game/model/Location');
+  const spawned = [];
+  const room = babaFixture({
+    openBossHud() {},
+    spawnSounds() {},
+    spawn: (id, tile, options) => {
+      const flags = new Set();
+      const npc = {
+        id, options,
+        getLocation: () => new Location(tile.x, tile.y, tile.z ?? 0),
+        getHitpoints: () => 100,
+        getCombat: () => ({ getTarget: () => null }),
+        getMovementQueue: () => ({ reset() {}, setBlockMovement() {} }),
+        performAnimation() {},
+        setFlag: (key, value = true) => flags.add(`${key}=${value}`),
+        hasFlag: (key) => flags.has(`${key}=true`),
+      };
+      spawned.push(npc);
+      return npc;
+    },
+  });
+  room.onStart();
+  assert.equal(spawned.length, 1, 'her room creates one body, and it is the one flagged');
+  assert.equal(spawned[0].options?.points, 2, 'the body under test is hers');
+  assert.equal(spawned[0].hasFlag(Combat.SMART_PATHING_FLAG), true,
+    'which chases through the route finder, rebuilt every tick, so what stands in her lane is walked round '
+    + 'instead of stopping the engine’s one-checkpoint chase against it');
+});
+})();

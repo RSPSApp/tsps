@@ -855,24 +855,66 @@ test("a surge walking through a player who jumps past it does no damage, one tha
   assert.equal(hits.filter(([kind]) => kind === "damage").length, 1);
 });
 
-test("the Judge's first fireball comes the tick the player reaches the platform, aimed at the tile they stood on before", () => {
+test("the Judge's first cast on the platform is a fireball, aimed at the tile they stood on before", () => {
   hits.length = 0;
   const projectiles = [];
   const keepProjectile = Hits.projectile;
   Hits.projectile = (_fight, _from, to) => projectiles.push(to);
   Common.core.Animation = class { constructor(id) { this.id = id; } };
-  const fight = judgeFight([1479, 10094]);
+  const fight = judgeFight([1479, 10092]);
+  // Mid-crossing: surges cast on 2 and 6, the next cast due on 10.
   fight.judge.tick = 8;
+  fight.judge.nextCast = 10;
   fight.tick = 8;
   fight.step();
   const surgesCast = fight.judge.casts;
-  fight.player.tile = [1480, 10096];
+  fight.player.tile = [1479, 10094];
   fight.step();
   Hits.projectile = keepProjectile;
   // Not a third surge but a fireball, on the tile of the tick before.
   assert.equal(fight.judge.casts, surgesCast);
   assert.equal(projectiles.length, 1);
-  assert.deepEqual([projectiles[0].getX(), projectiles[0].getY()], [1479, 10094]);
+  assert.deepEqual([projectiles[0].getX(), projectiles[0].getY()], [1479, 10092]);
+});
+
+// Live (940001:2242-2293): the challenger leaves the platform after the fireball at 29 and comes back to (1479, 10094).
+test("the Judge's casts are one clock, 4 ticks after a surge cast and 5 after a fireball, its kind by the tile (platform from y 10094)", () => {
+  hits.length = 0;
+  const keepProjectile = Hits.projectile;
+  const keepShake = Hits.shake;
+  const fireballs = [];
+  Hits.projectile = () => fireballs.push(true);
+  Hits.shake = () => {};
+  Common.core.Animation = class { constructor(id) { this.id = id; } };
+  // The challenger's y at the end of each tick from the landing (0) to 52, as recorded.
+  const ys = [
+    10077, 10077, 10077, 10079, 10082, 10085, 10088, 10091, 10094, 10096, 10096, 10096, 10098, 10098, 10098, 10098, 10098,
+    10098, 10098, 10098, 10097, 10098, 10098, 10098, 10098, 10098, 10098, 10098, 10098, 10096, 10094, 10094, 10091, 10088,
+    10085, 10088, 10088, 10088, 10085, 10085, 10085, 10088, 10088, 10091, 10091, 10094, 10094, 10096, 10096, 10096, 10098,
+    10098, 10098,
+  ];
+  // The Judge's count is 1 on the landing tick, so the step for tick `i` after the landing is its i + 1.
+  const fight = judgeFight([1479, ys[0]]);
+  // Off the line of fire: only the cast clock is under test here.
+  fight.judge.npc.getLocation = () => at([1400, 10000]);
+  const casts = [];
+  try {
+    ys.forEach((y, i) => {
+      fight.player.tile = [1479, y];
+      const surges = fight.judge.casts;
+      const thrown = fireballs.length;
+      fight.step();
+      if (fight.judge.casts > surges) casts.push(`${i} surges`);
+      if (fireballs.length > thrown) casts.push(`${i} fireball`);
+    });
+  } finally {
+    Hits.projectile = keepProjectile;
+    Hits.shake = keepShake;
+  }
+  assert.deepEqual(casts, [
+    "1 surges", "5 surges", "9 fireball", "14 fireball", "19 fireball", "24 fireball", "29 fireball",
+    "34 surges", "38 surges", "42 surges", "46 fireball", "51 fireball",
+  ]);
 });
 
 test("the burn hits at once and every 4 ticks with its own splat, the varbit counting down from the second hit", () => {

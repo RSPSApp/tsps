@@ -41,6 +41,8 @@ const JUMP_REACH = 3;
  * `slide` passes any other angle (a diagonal) through as the raw client angle.
  */
 const CARDINAL_INDEX = { 1024: 0, 1536: 1, 0: 2, 512: 3 };
+/** The Judge's count on the tick after the landing, when it casts first (captured). */
+const FIRST_CAST_TICK = 2;
 
 function fade(player, out) {
   const args = out ? [0, 255, 0, 0, FADE_CYCLES] : [0, 0, 0, 255, FADE_CYCLES];
@@ -118,7 +120,7 @@ function begin(fight) {
       spawnJudge(fight);
     }, transition.fadeTicks - transition.fallTicks, transition.landHold);
   });
-  fight.judge = { npc: null, tick: 0, attacks: 0, casts: 0, cast: 0, surges: [], onPlatform: false, jumpTick: -1 };
+  fight.judge = { npc: null, tick: 0, attacks: 0, casts: 0, cast: 0, nextCast: FIRST_CAST_TICK, surges: [], onPlatform: false, jumpTick: -1 };
 }
 
 function spawnJudge(fight) {
@@ -140,8 +142,7 @@ function spawnJudge(fight) {
 /**
  * The Judge's turn, in two parts. `process` is the fight's own tick (before the players act): its count and the surges' walk.
  * `cast` runs once the player has acted (the domain's area process), so that what it decides reads where the player is
- * at the end of this tick, as live does (captured: 8 of 9 casts are a fireball exactly when the player has reached the platform
- * that tick, so a tick-perfect crossing gets the first fireball on arrival, not a surge and a fireball a tick later).
+ * at the end of this tick, as live does (captured: a cast is a fireball exactly when the player ends its tick on the platform, 84 of 84).
  */
 function process(fight) {
   const state = fight.judge;
@@ -150,22 +151,28 @@ function process(fight) {
   moveSurges(fight);
 }
 
+/**
+ * One clock for both kinds of cast (captured: 84 of 84 casts in 10 Judge phases): the first a tick after the landing,
+ * the next 4 ticks after a surge cast and 5 after a fireball, its kind chosen by where the player ends the tick it is
+ * due on (the platform from y `platformY`). A challenger who goes back onto the stones gets surges on that clock, and
+ * fireballs again once back on the platform (940001:2242: fireballs at 29, then surges at 34, 38 and 42, a fireball at 46).
+ */
 function cast(fight) {
   const state = fight.judge;
   if (!state?.npc || fight.state !== "judge" || !state.tick) return;
   const { judge } = Common.data;
   const [, py] = fight.session.worldTile(fight.player.getLocation());
   state.onPlatform = py >= judge.platformY;
-  if (!state.onPlatform) {
-    // Captured: the first cast a tick after the landing, then every 4.
-    if (state.tick > 1 && (state.tick - 2) % judge.surge.everyTicks === 0) sendSurges(fight);
-  } else {
-    state.platformTicks = (state.platformTicks ?? -1) + 1;
-    const { fireballEveryTicks, fireballs } = Common.rules(fight).judge;
-    if (state.platformTicks % fireballEveryTicks === 0) {
+  if (state.tick >= (state.nextCast ?? FIRST_CAST_TICK)) {
+    if (!state.onPlatform) {
+      sendSurges(fight);
+      state.nextCast = state.tick + judge.surge.everyTicks;
+    } else {
+      const { fireballEveryTicks, fireballs } = Common.rules(fight).judge;
       fireball(fight);
       // A contract's second fireball follows a tick later, at where the challenger is then.
       for (let extra = 1; extra < fireballs; extra++) fight.at(extra, () => fight.state === "judge" && fireball(fight, false));
+      state.nextCast = state.tick + fireballEveryTicks;
     }
   }
   // Where the player ended this tick: what the next fireball aims at (captured: the tile they stood on the tick before).

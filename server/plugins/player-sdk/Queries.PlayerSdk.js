@@ -1986,8 +1986,12 @@ class ClientQueries {
     return require("./ObjectCatalog.PlayerSdk").resolveCatalogObjectIds(spec);
   }
 
-  /** The best tool ("axe", "pickaxe") the bot can use at its level on this world, by item id, or null. */
-  bestTool(handle, kind) {
+  /**
+   * The best tool ("axe", "pickaxe") the bot can use at its level on this world, by item id, or null. Of the tools it holds (worn or
+   * carried); with `{ among: [itemIds] }`, of those instead, held or not: which of the tools it could get (a shop's stock) it could
+   * use, as a player reads the wiki's tool table before buying (a level-36 woodcutter buys an adamant axe, not a bronze one).
+   */
+  bestTool(handle, kind, { among = null } = {}) {
     // What the client has: the tool tables are the game's (wiki) data, the worn and carried items and the skill levels are what
     // the server sent it, members items need a members world (the cache says which items are).
     const table = kind === "axe" ? require("../skills/Woodcutting.plugin").AXES_BEST_FIRST
@@ -1997,7 +2001,8 @@ class ClientQueries {
     const held = new Set([...this.inventory(handle), ...Object.values(this.equipment(handle) ?? {})].filter(Boolean).map((item) => item.id));
     const level = (skill) => this.level(handle, skill);
     const members = this.membersWorld();
-    const useful = (tool) => held.has(tool.id)
+    const pool = Array.isArray(among) ? new Set(among.map(Number)) : held;
+    const useful = (tool) => pool.has(tool.id)
       && level(kind === "axe" ? "woodcutting" : "mining") >= tool.requiredLevel
       && level("agility") >= (tool.requiredAgility ?? 1)
       && level("firemaking") >= (tool.requiredFiremaking ?? 1)

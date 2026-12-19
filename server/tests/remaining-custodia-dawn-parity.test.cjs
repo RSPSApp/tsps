@@ -1081,6 +1081,7 @@ test('The Final Dawn claims only its Neypotzli realm transports through Perilous
   perilous(streambound);
   assert.equal(streambound.handled, true);
   assert.equal(h.quest.getStage(p), 40, 'actual Moons transport advances Dawn 39 -> 40');
+  h.tick(3); // the Moons transport fades out, moves a tick later and fades back in
   assert.deepEqual([p.getLocation().getX(), p.getLocation().getY(), p.getLocation().getZ()], [1481, 9669, 0]);
 
   const p2 = player();
@@ -1096,6 +1097,7 @@ test('The Final Dawn claims only its Neypotzli realm transports through Perilous
   p3.attrs.set('the-final-dawn:neypotzli-checkpoint', 1);
   const earthbound = click(p3, 51378, 1521, 9720, 0);
   perilous(earthbound);
+  h.tick(3);
   assert.deepEqual([p3.getLocation().getX(), p3.getLocation().getY(), p3.getLocation().getZ()], [1390, 9676, 0],
     'checkpoint1 transport lands on the captured Earthbound tile');
   assert.equal(h.quest.getStage(p3), 40, 'Earthbound keeps stage40');

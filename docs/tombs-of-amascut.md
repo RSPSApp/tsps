@@ -631,7 +631,7 @@ and the far half of a blast's damage, which no capture measures.
 
 Measured over **43 recorded Wardens fights**: 41 in the public archive (revs 223-235, each split at its own
 `Challenge started: The Wardens.` message - for example `227/00101`, whose Wardens room carries 154 of the pyramid
-despawns below), one rev-243 main-game solo Expert kill at raid level 355, and one kill on ours. Every number below
+despawns below), one rev-243 main-game solo Expert kill at raid level 355 (the reference raid, recording `243/930108`, which the review bot indexes and whose ticks are cited below), and one kill on ours. Every number below
 is re-derived over all of them; where one kill and the corpus disagree, the corpus wins, and every count here is the
 corpus's with the one sample it contradicts said out loud.
 
@@ -646,7 +646,8 @@ neither `setSplatTypes` nor `isMaxHit` - its `HitDamage` parts do - so setting i
 and none of 53, 55 or 12 reached a client until this was corrected.
 
 The **exposed body** is hit by nothing but the core's mirror: a hit on the core puts **43** of five times its damage
-on the kneeling Warden, in the same tick, 22 of 22 (`Elidinis' core 53 -> Warden 265`). Written through the hit queue
+on the kneeling Warden, in the same tick, 22 of 22 (`Elidinis' core 53 -> Warden 265`), and a 43 on the core's own hit
+with it (`243/930108` tick 2577: 43 of 53 beside 43 of 265). Written through the hit queue
 that mirror landed a tick later and with the engine's own 17, so the splat and the hitpoints are set together on the
 tick of the hit. The core itself sends no overhead bar at all; every other NPC of the room does, and live's ids are
 now on them - **20** on the obelisk, **36** on both phase-one wardens (driven by the platform's charge), **38** on
@@ -751,17 +752,18 @@ offsets are now named constants.
 and the next **18 ticks later in 37 of 39 gaps**. **How many rows fall is only how long the fight lasts** - 1 row in 17
 fights, 2 in 14, 3 in 6, 4 in 3, 5 in 1 - so there is no row count to implement, and the table simply runs out.
 
-- Each row is now heard: `enraged_tile_swoosh_01..04` (6247, 6153, 6124, 6219) once on each tick of its four-tick
-  fall, with delays of 0/30/60/90 cycles and at **range 9** as the capture sends them, and
-  `enraged_strong_wind1/2/3` (6160, 6216, 6107) under it. Which tile of the row carries them is not in the capture;
-  the room uses the row's middle.
+- Each row is now heard: `enraged_tile_swoosh_01..04` (6247, 6153, 6124, 6219) on the row's own tick, with delays of
+  0/30/60/90 cycles and at **range 9** at (3936, row) as the capture sends them (the tile the room uses), and
+  `enraged_strong_wind1/2/3` (6160, 6216, 6107) as `synth_sound`s with no position at the row minus 2, plus 4 and plus
+  10 (3226, 3232 and 3238 for the row at 3228, and the same every 18 ticks).
 - **Amascut herself:** her draining graphic (2229) rides the Warden's own 3-tick aura through the enrage, and her
-  enraged form changes with the 9718 animation plus `_enraged01` (2231) a cycle behind it. **2229's own source and
+  enraged form changes with the 9718 animation plus `_enraged01` (2231), both at delay 1 on the same tick. **2229's own source and
   cadence are not established:** 32 of them in a 76-tick enrage is faster than one every 3 ticks, so the aura pulse
   cannot be their only source - they are put on it as the nearest cue the room has. Her `_flash01` (2230) is left
   out: 3 events in a whole kill with no rule behind them.
-- The kill is carried by `full_wind1/2` (6143, 6044) and, 22 ticks later, by `amascut_despawn_03` (6051) with her
-  leave animation.
+- The kill is carried by `full_wind1/2` (6143, and 6044 at delay 330) a tick after the killing splat (3297 -> 3298) and,
+  22 ticks later (3320), by `amascut_despawn_03` (6051) and the glow `spotanim_amascut01_sucking01_glow01` (2232), both at
+  delay 30, with her leave animation 9719.
 
 **The phantoms.** Zebak's breaks in the air four ticks into each attack: live spawns its helper NPC, `SPOTANIM_ZEBAK_RANGED01_NPC` (11744), at **attack + 4** with `zebak_mage_split` (2186) or `zebak_ranged_split` (2185) **on that NPC at height 535**, alongside the fragments (2181/2187) and the impact sound - 457 of 473 attacks over six recordings, and never a graphic on the tile. The room drew **no split graphic at all** there: it sent the fragments and the impact but not the split. It now spawns the helper NPC at attack + 4 and puts the graphic on it at height 535 - on the NPC and not on the tile, because a tile graphic carries its height in one byte and 535 would arrive as **23**, on the floor. Its **damage lands 8 ticks after the animation, 45 of 47**, and it was going out at 7.
 
@@ -806,9 +808,8 @@ kill (12 of them the handover) against tsps's 20.
   end of the previous tick. Neither is a defect, and neither was touched.
 
 **Overclocked.** Slam speed is 7 normally, 4 with Overclocked 2 (10 slams of 10 on live) and 3 under Insanity; with
-Overclocked **alone** tsps says 5 and the Wiki says 6, and **no recording has Overclocked without Overclocked 2**.
-The number is left at 5 and that disagreement is the reason - changing it would be a Wiki-only edit with nothing to
-check it against.
+Overclocked **alone** tsps says 5, which is the Wiki's number (its invocation table: one tick faster, 5 ticks per
+slam), and **no recording has Overclocked without Overclocked 2**, so that 5 has nothing to check it against.
 
 **The revive between the two phases.** The fallen Warden's revival animation (9664) and graphic (2218) both go out
 with live's 120-cycle delay and always did. The capture showed neither, and of the two causes to check, one is ruled

@@ -6997,6 +6997,9 @@ test('each core hit puts live’s 43 on the exposed Warden in the same tick, fiv
   hitModify({ npc: struck, hit });
   const dealt = hit.getTotalDamage();
   assert.ok(dealt > 0);
+  // And the core's own splat is the 43 too, on both sides (930108 tick 2577: 43 of 53 beside 43 of 265).
+  assert.deepEqual(hit.getHits().map((part) => [part.getSplatType(true), part.getSplatType(false)]),
+    hit.getHits().map(() => [43, 43]), 'the core’s own hit carries live’s 43 for the attacker and for the others');
   assert.equal(moving.getHitpoints(), 6080 - dealt * 5, 'five times the core’s damage, on the tick of the hit');
   assert.deepEqual(moving.getTickHits().map((part) => [part.getDamage(), part.getSplatType(true)]), [[dealt * 5, 43]],
     'one 43 splat of five times that carries it, as each of live’s 22 core hits has it');
@@ -7173,17 +7176,26 @@ test('each pyramid’s lights go out with a sound of its own, at live’s offset
   assert.deepEqual([...new Set(despawn)], [2], 'at range 2, the range every one of them carries');
 });
 
-test('the last phase’s rows fall at +6 and every 18, are heard, and each carries Amascut’s winds', (t) => {
-  const { room, areaSounds } = wardensFixture(t, { room: 'WARDENS_P3' });
+test('the last phase’s rows fall at +6 and every 18, are heard, and the strong winds go out at the row -2, +4 and +10', (t) => {
+  const { room, areaSounds, players, runLater, queue } = wardensFixture(t, { room: 'WARDENS_P3' });
   room.phase = 3;
   room.warden = wardensNpc({ id: 11762, x: 3934, y: 5152, hitpoints: 40 });
   room.floorTicks = 6;
   room.floorIndex = 0;
   const starts = [];
+  const synth = (id) => players[0].sent.filter(([key, sound]) => key === 'sendSound' && sound === id).length;
+  const firstWind = [];
+  const laterTicks = [];
   for (let tick = 0; tick < 60; tick++) {
     const before = room.floorIndex;
+    const winds = synth(6160);
+    const queued = queue.length;
     room.tickCollapse();
-    if (room.floorIndex !== before) starts.push(tick);
+    if (synth(6160) > winds) firstWind.push(tick);
+    if (room.floorIndex !== before) {
+      starts.push(tick);
+      laterTicks.push(queue.slice(queued).map((entry) => entry.ticks));
+    }
   }
   assert.equal(starts[0] + 1, 6, 'the first row lands 6 ticks after the enrage animation: 41 of 41 in the corpus');
   assert.equal(starts[1] - starts[0], 18, 'and the next 18 later: 37 of 39 gaps');
@@ -7191,8 +7203,14 @@ test('the last phase’s rows fall at +6 and every 18, are heard, and each carri
     .map(([, id, , , , , delay, range]) => [id, delay, range]);
   assert.deepEqual(swoosh.slice(0, 4), [[6247, 0, 9], [6153, 30, 9], [6124, 60, 9], [6219, 90, 9]],
     'one swoosh on each tick of a row’s four-tick fall, at range 9');
-  assert.equal(areaSounds().filter(([, id]) => [6160, 6216, 6107].includes(id)).length, starts.length * 3,
-    'three strong winds under every row');
+  // Live: wind 1 at the row - 2, wind 2 at +4, wind 3 at +10 (3226, 3232 and 3238 for the row at 3228), as
+  // `synth_sound`s with no position, so none of them is an area sound.
+  assert.deepEqual(firstWind, starts.map((tick) => tick - 2), 'the first wind two ticks before every row');
+  assert.ok(laterTicks.every((ticks) => ticks.includes(4) && ticks.includes(10)), 'the other two at +4 and +10');
+  assert.equal(areaSounds().filter(([, id]) => [6160, 6216, 6107].includes(id)).length, 0, 'and none is positioned');
+  runLater();
+  assert.equal(synth(6216), starts.length, 'the second wind under every row');
+  assert.equal(synth(6107), starts.length, 'and the third');
 });
 
 test('the floor’s table is live’s rows and columns, a guard on data nothing here changes', () => {
@@ -7218,8 +7236,8 @@ test('the floor’s table is live’s rows and columns, a guard on data nothing 
   assert.deepEqual([Math.min(...wave.map(([, y]) => y)), Math.max(...wave.map(([, y]) => y))], [5157, 5165]);
 });
 
-test('the enrage shows Amascut and the kill is heard, with her despawn 22 ticks on', (t) => {
-  const { room, players, areaSounds, runLater } = wardensFixture(t, { room: 'WARDENS_P3' });
+test('the enrage shows Amascut and the kill is heard a tick after the killing hit, with her despawn 22 ticks after that', (t) => {
+  const { room, players, areaSounds, runLater, queue } = wardensFixture(t, { room: 'WARDENS_P3' });
   room.phase = 2;
   room.warden = wardensNpc({ id: 11762, x: 3934, y: 5152, hitpoints: 40 });
   room.warden.setMaxHitpoints(1000);
@@ -7229,17 +7247,28 @@ test('the enrage shows Amascut and the kill is heard, with her despawn 22 ticks 
   room.startLastPhase();
   assert.equal(room.phase, 3, 'the last phase starts at 5%');
   assert.deepEqual(room.amascut.graphics.map(({ id, delay }) => [id, delay]), [[2231, 1]],
-    'its enraged form 2231 goes out a cycle behind the animation, as live sends it');
+    'its enraged form 2231 goes out with the animation at delay 1, as live sends both (3222)');
   room.warden.setHitpoints(0);
   players[0].sent.length = 0;
   room.onComplete();
   // All three of the kill's sounds are `synth_sound` on live, so they carry no tile at all.
   const synth = (id) => players[0].sent.filter(([key, sound]) => key === 'sendSound' && sound === id);
-  assert.equal(synth(6143).length + synth(6044).length, 2, 'full_wind1/2 carry the kill');
+  // Live (3297 the killing splat): full_wind1 and full_wind2 (delay 330) at 3298, then at 3320 Amascut's exit 9719
+  // with the glow 2232 and amascut_despawn_03 (6051), the last two at delay 30.
+  assert.equal(synth(6143).length + synth(6044).length, 0, 'nothing on the killing tick itself');
+  const entry = (ticks) => queue.find((queued) => queued.ticks === ticks);
+  assert.ok(entry(1), 'the winds are queued a tick on');
+  assert.ok(entry(23), 'and her exit 22 ticks after the winds (3298 -> 3320)');
+  entry(1).action();
+  assert.equal(synth(6143).length, 1, 'full_wind1 carries the kill');
+  assert.deepEqual(synth(6044).map(([, , , delay]) => delay), [330], 'full_wind2 at delay 330');
   assert.deepEqual(areaSounds().filter(([, id]) => [6143, 6044].includes(id)), [], 'and neither is positioned');
-  runLater();
-  runLater();
-  assert.equal(synth(6051).length, 1, 'amascut_despawn 22 ticks later, unpositioned too');
+  assert.equal(room.amascut.graphics.some(({ id }) => id === 2232), false, 'her exit has not started');
+  entry(23).action();
+  assert.equal(synth(6051).length, 1, 'amascut_despawn_03, unpositioned too');
+  assert.deepEqual(synth(6051).map(([, , , delay]) => delay), [30], 'at delay 30');
+  assert.deepEqual(room.amascut.graphics.filter(({ id }) => id === 2232).map(({ delay }) => delay), [30],
+    'with the glow on her, also at delay 30');
 });
 
 test('Zebak’s Phantom is heard and his split drawn in the air; Ba-Ba’s boulders are heard and hit at +6', (t) => {
@@ -7327,7 +7356,7 @@ test('the P2 → P3 revive keeps live’s 120-cycle delay on the animation and i
     'and wakeup02 with it: the capture missed them on the view distance, not on the send');
 });
 
-test('the slam speed is live’s per invocation, and Overclocked alone is left where the Wiki disagrees', (t) => {
+test('the slam speed is live’s per invocation, and Overclocked alone is the Wiki’s 5 with nothing to check it against', (t) => {
   const speeds = {};
   for (const [key, invocations] of Object.entries({
     NONE: [], OVERCLOCKED: ['OVERCLOCKED'], OVERCLOCKED_2: ['OVERCLOCKED', 'OVERCLOCKED_2'], INSANITY: ['INSANITY'],
@@ -7337,8 +7366,8 @@ test('the slam speed is live’s per invocation, and Overclocked alone is left w
     speeds[key] = room.attackSpeed;
   }
   assert.deepEqual(speeds, { NONE: 7, OVERCLOCKED: 5, OVERCLOCKED_2: 4, INSANITY: 3 });
-  // Overclocked 2 measures 4 on live (10 slams of 10) and both sides agree there; nothing has
-  // Overclocked without it and the Wiki says 6, so 5 stays and the disagreement is documented.
+  // Overclocked 2 measures 4 on live (10 slams of 10) and the Wiki agrees; nothing has Overclocked without it,
+  // so its 5 is the Wiki's alone (the invocation table: one tick faster, 5 ticks per slam).
 });
 
 /**

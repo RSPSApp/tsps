@@ -233,7 +233,7 @@ const GRAPHIC = {
   INCOMING: 1447, ISOLATION: 2235, IMPRISON_MISS: 2212, PATH: 2196, PATH_END: 2158,
   FLOOR_BASE: 2220, EXPLOSIONS: [2156, 2157, 2158, 2159], THUNDER_INCOMING: 1446, FINAL_THUNDER: 2197,
   ZEBAK_MAGE: 131, ZEBAK_RANGED: 1103, ZEBAK_SPLIT: { magic: 2186, ranged: 2185 }, KEPHRI_EXPLODE: 2157,
-  RUBBLE: 2250, RUBBLE_FASTER: 2251,
+  RUBBLE: 2250, RUBBLE_FASTER: 2251, AMASCUT_LEAVE_GLOW: 2232,
   /**
    * Amascut's own pieces in the last phase: the draining aura, and its enraged form changing (the
    * spotanim 2231, not the NPC id `AMASCUT_ENRAGED`). Live's `_flash01` 2230 is left out: it
@@ -314,10 +314,9 @@ const DEATH_WARDEN_SPOTS = [5152, 5147, 5142, 5137, 5132].map((y) => ({ x: 3934,
 /**
  * Ticks between slams. The fast slam animations start at 4; their graphics a tick sooner.
  *
- * `OVERCLOCKED` is left at 5 against the Wiki's 6 on purpose: this raid has Overclocked 2 on and
- * measures 4 (10 of 10 slams), which both agree on, and no recording has Overclocked without
- * Overclocked 2. Changing 5 to 6 would be a Wiki-only edit with nothing to check it against, so
- * the number stays and the disagreement is recorded here and in the docs.
+ * The Wiki's invocation table gives Overclocked as 5 ticks per slam, Overclocked 2 as 4 and Insanity as 3. This
+ * raid has Overclocked 2 on and measures 4 (10 of 10 slams), which the Wiki agrees with, and no recording has
+ * Overclocked without Overclocked 2, so the 5 is the Wiki's alone and nothing here checks it.
  */
 const SLAM_SPEED = { NONE: 7, OVERCLOCKED: 5, OVERCLOCKED_2: 4, INSANITY: 3 };
 const FAST_SLAM_AT = 4;
@@ -335,6 +334,9 @@ const THRESHOLDS = [0.8, 0.6, 0.4, 0.2];
 const ENRAGE_AT = 0.05;
 const ENRAGE_HEAL = 0.2;
 const COLLAPSE = { FIRST: 6, EVERY: 18, EVERY_INSANITY: 12, TICKS: 4 };
+/** The row's second and third strong winds, in ticks after the row's own; the first is two ticks before it. */
+const ROW_WIND_AFTER = [4, 10];
+const ROW_WIND_BEFORE = 2;
 const THUNDER = { FIRST: 5, EVERY: 6, WARNING_TICKS: 3, LAND: 3, TILES_EARLY: 9, TILES_LATE: 20 };
 const FAILED_SIPHON_BASE = { NORMAL: 11, INSANITY: 33 };
 /**
@@ -346,7 +348,11 @@ const SIPHON_TIMER = { PER: 2, BASE: 4 };
 const SHOCKWAVE_LAND = 2;
 const CRYSTAL_AFTER = 13;
 const PHANTOMS_LEAVE = 3;
-const AMASCUT_LEAVES = 22;
+const KILL_WIND_AFTER = 1;
+const KILL_WIND_DELAY = 330;
+/** Amascut leaves 22 ticks after the winds, so 23 after the killing splat (3297 -> 3298 -> 3320). */
+const AMASCUT_LEAVES = 23;
+const AMASCUT_LEAVE_DELAY = 30;
 const AURA_EVERY = 3;
 /** Ticks between a phantom's attacks: [before, from the enrage]. Zebak and Akkha / Ba-Ba and Kephri. */
 const PHANTOM_SPEED = {
@@ -1303,7 +1309,8 @@ class WardensRoom extends WardenRoomBase {
   /**
    * Damage on the core passes to the kneeling Warden five-fold, on the tick the core is struck and
    * with live's own splat: each of the 22 core hits in the corpus puts a **43** of five times its
-   * damage on the exposed Warden in the same tick (core 53 -> Warden 265, 22 of 22).
+   * damage on the exposed Warden in the same tick (core 53 -> Warden 265, 22 of 22), and a 43 on the
+   * core itself with it - 24 pairs, 48 splats, in the reference raid.
    *
    * `Shared.damage` queues an unsourced hit, which the engine applies a tick later with its own
    * 17 - the "other" splat a hit with no source gets. So the splat and the hitpoints are written
@@ -1315,6 +1322,8 @@ class WardensRoom extends WardenRoomBase {
     if (!moving || !this.down) return;
     const damage = hit.getTotalDamage() * CORE_DAMAGE;
     if (damage <= 0) return;
+    // Live puts a 43 on the core's own hit too (2577: 43 of 53 on the core beside 43 of 265 on the Warden).
+    for (const part of hit.getHits()) part.setSplatTypes(SPLAT.CORE, SPLAT.CORE);
     moving.showHitsplat(damage, { mine: SPLAT.CORE, others: SPLAT.CORE });
     moving.setHitpoints(Math.max(0, moving.getHitpoints() - damage));
   }
@@ -1748,11 +1757,15 @@ class WardensFinalRoom extends WardenRoomBase {
     // The kill is heard: live carries it with two winds at the completion tick and Amascut's own
     // despawn 22 ticks later, with her leave animation. All three are `synth_sound` on live, with no
     // position, so they are sent to the party rather than from a tile.
-    for (const id of SOUND.KILL_WIND) this.soundAll(id);
+    // Live sends them the tick after the killing splat (3297 -> 3298), 6044 at delay 330.
+    this.later(KILL_WIND_AFTER, () => SOUND.KILL_WIND.forEach((id, index) => this.soundAll(id, index === 1 ? KILL_WIND_DELAY : 0)));
     this.later(CRYSTAL_AFTER, () => this.setObject(Shared.core().ObjectIdentifiers.TELEPORT_CRYSTAL_3, CRYSTAL_SPOT, 10, 0));
     this.later(AMASCUT_LEAVES, () => {
+      // Her exit sequence, the glow on her and the despawn sound go out together, the sound and the glow at
+      // delay 30 (3320: 9719, 2232 and 6051).
       this.amascut?.performAnimation(new Animation(ANIMATION.AMASCUT_LEAVE));
-      this.soundAll(SOUND.AMASCUT_DESPAWN);
+      this.amascut?.performGraphic(Shared.gfx(GRAPHIC.AMASCUT_LEAVE_GLOW, { delay: AMASCUT_LEAVE_DELAY }));
+      this.soundAll(SOUND.AMASCUT_DESPAWN, AMASCUT_LEAVE_DELAY);
     });
   }
 
@@ -2339,7 +2352,9 @@ class WardensFinalRoom extends WardenRoomBase {
    * are "no longer forced into unwalkable terrain" (1 Sep 2022).
    */
   tickCollapse() {
-    if (this.floorIndex >= Data.FLOOR_COLLAPSE.length || --this.floorTicks > 0) return;
+    if (this.floorIndex >= Data.FLOOR_COLLAPSE.length) return;
+    if (this.floorTicks === ROW_WIND_BEFORE + 1 && this.phase === 3) this.soundAll(SOUND.ROW_WIND[0]);
+    if (--this.floorTicks > 0) return;
     this.floorTicks = this.insanity ? COLLAPSE.EVERY_INSANITY : COLLAPSE.EVERY;
     const row = FLOOR_TOP_ROW - Math.floor(this.floorIndex / COLLAPSE.TICKS);
     this.rowSounds(row);
@@ -2362,16 +2377,17 @@ class WardensFinalRoom extends WardenRoomBase {
   }
 
   /**
-   * A row tearing away is heard: four swooshes, one on each tick of its four-tick fall, and three
-   * strong winds under it. Live sends `enraged_tile_swoosh_01..04` (6247, 6153, 6124, 6219) four
-   * times each with delays of 0, 30, 60 and 90 cycles and `enraged_strong_wind1/2/3` (6160, 6216,
-   * 6107) four times each - 4 rows x (4 + 3) - at the row's own tick. The tile
-   * is the row's middle; the capture does not say which tile of the row carries them.
+   * A row tearing away is heard: four swooshes, positioned on its tick, and three strong winds around
+   * it. Live sends `enraged_tile_swoosh_01..04` (6247, 6153, 6124, 6219) with delays of 0, 30, 60 and 90
+   * cycles as area sounds of range 9 at (3936, <row>), the tile this uses, on the row's own tick; the
+   * winds `enraged_strong_wind1/2/3` (6160, 6216, 6107) are `synth_sound`s with no position, at the row
+   * minus 2, plus 4 and plus 10 (3226, 3232 and 3238 for the row at 3228; the same every 18 ticks).
+   * Wind 1 is sent from `tickCollapse`, two ticks before the row; the other two are sent here.
    */
   rowSounds(row) {
     const at = tile(FLOOR_MIN.x + 10, row);
     SOUND.ROW_SWOOSH.forEach((id, index) => Shared.areaSound(this, id, at, { range: ROW_SOUND_RANGE, delay: index * 30 }));
-    for (const id of SOUND.ROW_WIND) Shared.areaSound(this, id, at, { range: ROW_SOUND_RANGE });
+    ROW_WIND_AFTER.forEach((after, index) => this.later(after, () => this.soundAll(SOUND.ROW_WIND[index + 1])));
   }
 
   /** Steps a player straight to the nearest floor south of the fallen row. */

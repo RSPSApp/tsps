@@ -18,6 +18,7 @@ One page that says which path to take and where everything is. It holds no rules
   script ships a solo plan `plans/solo/<script>_solo.json` with a `category`.
 - **`sdk.plan`** runs plans and **`sdk.admin`** sets players up; both are the agent MCP's and throw for a script.
 - A fact no client could see is a plan parameter or briefing field, never an `sdk` read.
+- **Model a new script on `gather` / `walk_to` / `roam`, never on the PvP engine.** A new script requires nothing from `plugins/player-sdk/`, passes its own `sdk` to its helpers, and never uses `read.client(handle)`, `turnView`, `handleOf`, `currentTurnServer` or `setMovementRules` (legacy in `bot-scripts/pvp/`, ratcheted by `tests/bot-scripts-legacy-side-doors.test.cjs`). [What not to copy, and what to do instead](../../../server/docs/agents/bot-scripts.md#building-a-new-script-the-shape-and-what-not-to-copy).
 
 ## Pick your path
 

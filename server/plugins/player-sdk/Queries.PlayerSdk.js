@@ -517,6 +517,8 @@ class ClientQueries {
   /**
    * Bot-only: the client SDK a server bot clicks through when its script has none bound (the
    * brain's support turn eating for any routine). Its clicks queue for the bot's turn, as a client's do.
+   * Legacy: only the PvP engine calls it. A new script never does; it uses the `sdk` it is given
+   * (tests/bot-scripts-legacy-side-doors.test.cjs).
    */
   client(handle) {
     const player = ClientQueries.playerOf(handle);

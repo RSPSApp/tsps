@@ -4437,6 +4437,7 @@ test("Paramaya Inn: the ticket is spent at the dormitory ladder, which awards th
   core.RegionManager.loadMapFiles(2861, 2995);
   const ladder = core.CacheDefinitions.getLocId("paramayaladderup");
   assert.equal(ladder, 2268);
+  assert.equal(require("../plugins/areas/ParamayaInn.plugin").members, true, "Shilo Village is members-only");
   // With no ticket the ladder's own answer stands and nothing is awarded.
   const none = pactsCharacter(t, [2861, 2995, 1]);
   await objectOption(t, none, ladder, "Climb-up", 8);

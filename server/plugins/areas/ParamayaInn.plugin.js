@@ -66,6 +66,7 @@ function claimLadder(request) {
 module.exports = {
   name: "ParamayaInn",
   description: "Kaleb Paramaya's dormitory tickets, bought through his dialogue and spent at the dormitory ladder.",
+  members: true,
   register(pluginApi) {
     api = pluginApi;
     core = pluginApi.core;

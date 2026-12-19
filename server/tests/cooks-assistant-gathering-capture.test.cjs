@@ -121,10 +121,7 @@ test("the recording's own events are what the docs say live does", () => {
 const tick = (event, live, ours) => ({ type: "tick", event, live, ours });
 const missing = (event, t) => ({ type: "missing", event, t });
 const extra = (event, t) => ({ type: "extra", event, t });
-const typeOf = (event, t, live, ours) => ({ type: "field", event, t, field: "type", live, ours });
 const GRAIN = "message:You pick some grain.";
-const CONTROLS = "message:You operate the hopper. The grain slides down the chute.";
-const BIN = "loc_add:3166,3306,0";
 const KNOWN = [
   {
     window: 1986,
@@ -133,32 +130,6 @@ const KNOWN = [
       + " four wheats it picks. 1718, a Leagues V world, picked this wheat twice and never removed it (rsprox 75, also"
       + " Leagues V, one wheat eight times), so here the wheat goes at t8 and the second pick finds none.",
     diffs: [extra("loc_del:3161,3292,0", 8), missing("inv:1947", 17), missing("sound:2581", 17), missing(GRAIN, 17)],
-  },
-  {
-    window: 2132,
-    why: "Hopper controls: live plays sounds 2400, 2579 and 2400 and sends the message as a spam line (type 105), as on a"
-      + " normal world (rsprox 3181 ticks 1961, 2225 and 5342). After a walk to the controls, as here, live sets the bin's"
-      + " full bit (varbit 5325) on the op tick and sends the flour count, sounds and message a tick later; clicked from"
-      + " beside them, all of it comes on the click tick (3181 ticks 1961 and 5342). This server sends it all on the op"
-      + " tick, without the sounds, as an ordinary game message.",
-    diffs: [
-      tick("varbit:4920", 30, 29), tick(CONTROLS, 30, 29), typeOf(CONTROLS, 30, 105, 0),
-      missing("sound:2400", 30), missing("sound:2400", 30), missing("sound:2579", 30),
-      tick("varbit:4920", 40, 39), tick(CONTROLS, 40, 39), typeOf(CONTROLS, 40, 105, 0),
-      missing("sound:2400", 40), missing("sound:2400", 40), missing("sound:2579", 40),
-    ],
-  },
-  {
-    window: 2132,
-    why: "Flour bin: live plays sound 2584 with each pot and sends both messages as spam lines (type 105), as on a normal"
-      + " world (rsprox 3181 ticks 3351 and 3419). Live sends no loc for the bin: the client shows it full or empty from"
-      + " varbit 5325 itself. This server re-sends the bin as the loc that varbit resolves to (Windmill.plugin.js"
-      + " refreshBinObject), after each pull and each pot.",
-    diffs: [
-      missing("sound:2584", 51), typeOf("message:You fill a pot with flour from the bin.", 51, 105, 0),
-      missing("sound:2584", 53), typeOf("message:You fill a pot with the last of the flour in the bin.", 53, 105, 0),
-      extra(BIN, 29), extra(BIN, 39), extra(BIN, 51), extra(BIN, 53),
-    ],
   },
   {
     window: 2132,

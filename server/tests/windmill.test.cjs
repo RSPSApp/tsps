@@ -28,7 +28,8 @@ function miller() {
   player.setRegistered(true);
   const sender = new Proxy(
     { sendVarbit: (id, value) => { varbits.set(id, value); return sender; },
-      sendSound: (id) => { sounds.push(id); return sender; } },
+      sendSound: (id) => { sounds.push(id); return sender; },
+      sendTypedMessage: (_type, message) => { messages.push(message); return sender; } },
     { get: (target, key) => target[key] ?? (() => sender) }
   );
   player.getPacketSender = () => sender;
@@ -134,8 +135,12 @@ test('emptying the bin zeroes the count it wrote', () => {
   assert.equal(m.use(Items.GRAIN), true);
   assert.equal(m.click(controls, 'Operate'), true);
   assert.equal(m.varbits.get(4920), 1);
+  // rsprox 3181: from beside the controls, the count, sounds and spam line all come on the click tick.
+  assert.deepEqual(m.sounds.slice(-3), [2400, 2579, 2400]);
   const potOfFlour = m.inventory.getAmount(Items.POT_OF_FLOUR);
   assert.equal(m.click(bin, 'Empty'), true);
+  assert.equal(m.sounds.at(-1), 2584);
+  assert.equal(m.messages.at(-1), 'You fill a pot with the last of the flour in the bin.');
   assert.equal(m.inventory.getAmount(Items.POT_OF_FLOUR), potOfFlour + 1, 'a flour leaves the bin');
   assert.equal(m.varbits.get(4920), 0, 'the count returns to zero');
   assert.equal(m.varbits.get(5325), 0, 'and the bin flag with it');

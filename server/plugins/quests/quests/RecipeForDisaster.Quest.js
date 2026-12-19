@@ -2917,7 +2917,7 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   /** The Rising Sun's three ales at 3 coins, sold in the talk itself (capture ticks 524-525). */
   const DWARF_BAR_SALES = {
     sDOJm1: [ItemIdentifiers.ASGARNIAN_ALE, "You buy an Asgarnian Ale."],
-    // rsprox 105340 / 105366: the Rising Sun's other two sale messages.
+    // rsprox 240/911352 ticks 907 and 917 (Emily, normal world): the Rising Sun's other two sale messages.
     HdmZhe: [ItemIdentifiers.WIZARDS_MIND_BOMB, "You buy a Wizard's Mind Bomb."],
     "6PAoLg": [ItemIdentifiers.DWARVEN_STOUT, "You buy a Dwarven Stout."],
   };

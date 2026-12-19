@@ -35,8 +35,8 @@ const RISING_SUN = {
   price: 3,
   drinks: { "an asgarnian ale": "ASGARNIAN_ALE", "a wizard's mind bomb": "WIZARDS_MIND_BOMB", "a dwarven stout": "DWARVEN_STOUT" },
   glasses: true,
-  // Each sale prints a spam line before the barmaid's thanks (rsprox 930088 tick 496, 922023; the other two as
-  // RecipeForDisaster's dwarf bar sales, rsprox 105340 / 105366).
+  // Each sale prints a spam line before the barmaid's thanks (rsprox 930088 tick 496, 922023; Mind Bomb and
+  // Stout: rev 240 911352 ticks 907 and 917).
   bought: {
     ASGARNIAN_ALE: "You buy an Asgarnian Ale.",
     WIZARDS_MIND_BOMB: "You buy a Wizard's Mind Bomb.",

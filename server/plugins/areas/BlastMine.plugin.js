@@ -13,6 +13,8 @@
  * ponytail: roll weights below 99 and the messages but the tinderbox box and the disintegration are ours (the damage
  * of 12-13 is four samples at Hitpoints 99, the formula is unknown); no full sack, diary or prospector bonuses.
  */
+const PlayerHitSounds = require("../combat/PlayerHitSounds.plugin");
+
 // Cache names (gameval); resolved in register().
 const ROCK_NAMES = ["blast_mining_wall_01", "blast_mining_wall_02"];
 const CAVITY_NAMES = ["blast_mining_wall_chiseled_01", "blast_mining_wall_chiseled_02"];
@@ -38,7 +40,7 @@ const CHISEL_SOUND = 1553;
 const LIGHT_SOUND = 2598;
 const FUSE_AREA_SOUND = 3470;
 const BLAST_AREA_SOUND = 163;
-const BLAST_SOUNDS = [[518, 20], [511, 0], [520, 20]];
+const SMOKE_AREA_SOUND = 1930;
 const EXCAVATE_TICKS = 7;
 const FUSE_TICKS = 7;
 const RESPAWN_TICKS = 69;
@@ -105,6 +107,11 @@ function later(ticks, run) {
   })());
 }
 
+function frontOf(rock, face) {
+  const [dx, dy] = FRONT[face & 3];
+  return new core.Location(rock.getX() + dx, rock.getY() + dy, rock.getZ());
+}
+
 function explode(player, lit, kind) {
   const at = lit.getLocation();
   const destroyed = swap(lit, DESTROYED[kind]);
@@ -112,6 +119,10 @@ function explode(player, lit, kind) {
   const blast = core.Graphic.atHeight(BLAST_SPOTANIM, 90);
   if (sender) sender.sendGlobalGraphic(blast, at);
   core.Sounds.playAreaSound({ soundId: BLAST_AREA_SOUND, x: at.getX(), y: at.getY(), level: at.getZ(), radius: 5, source: player });
+  // The smoke puff and its sound sit on the tile in front of the rock, on the blast tick (rsprox 228/00603, tick 1896).
+  const front = frontOf(at, lit.getFace?.() ?? 0);
+  if (sender) sender.sendGlobalGraphic(core.Graphic.delayed(SMOKE_SPOTANIM, 25, 10), front);
+  core.Sounds.playAreaSound({ soundId: SMOKE_AREA_SOUND, x: front.getX(), y: front.getY(), level: front.getZ(), delay: 25, radius: 4, source: player });
   later(RESPAWN_TICKS, () => {
     swap(destroyed, ROCKS[kind]);
     worked.delete(key(at));
@@ -121,8 +132,11 @@ function explode(player, lit, kind) {
   const here = player.getLocation();
   if (Math.abs(here.getX() - at.getX()) <= 1 && Math.abs(here.getY() - at.getY()) <= 1) {
     const damage = MIN_DAMAGE + Math.floor(Math.random() * (MAX_DAMAGE - MIN_DAMAGE + 1));
-    player.getCombat().getHitQueue().addPendingDamage([new core.HitDamage(damage, core.HitMask.RED)]);
-    for (const [sound, delay] of BLAST_SOUNDS) player.getPacketSender().sendSoundEffect(sound, 1, delay, 255);
+    // The hurt voice is the player's own (rsprox 228/00603: 518 or 520 per blast, never a fixed trio), so it follows the Hit sounds setting.
+    const hit = new core.HitDamage(damage, core.HitMask.RED).onApplied((taken) => {
+      if (taken > 0) PlayerHitSounds.playOwnHurtSound(player);
+    });
+    player.getCombat().getHitQueue().addPendingDamage([hit]);
   }
   later(1, () => dropOre(player, at, lit.getFace?.() ?? 0));
 }
@@ -130,10 +144,7 @@ function explode(player, lit, kind) {
 /** One blasted ore on the tile in front of the rock, rolled from the Mining level held now. */
 function dropOre(player, rock, face) {
   if (!player.isRegistered()) return;
-  const [dx, dy] = FRONT[face & 3];
-  const at = new core.Location(rock.getX() + dx, rock.getY() + dy, rock.getZ());
-  const smoke = core.Graphic.delayed(SMOKE_SPOTANIM, 25, 10);
-  player.getPacketSender().sendGlobalGraphic(smoke, at);
+  const at = frontOf(rock, face);
   const level = player.getSkillManager().getCurrentLevel(core.Skill.MINING);
   const batch = `${Date.now()}:${++nextBatch}`;
   const ore = new core.Item(BLASTED_ORE, 1, {

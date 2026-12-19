@@ -4407,8 +4407,17 @@ test("one-off uses: ring in the forge, herring on the Grand Tree, sweets to a gh
   assert.ok(done(f, "destroy-the-one-ring-to-rule-them-all"), `${f.messages}`);
   useOn(347, 1967);
   assert.ok(done(f, "use-a-herring-on-a-mighty-tree"));
+  // Using the sweets on a ghast does nothing (rsprox 237/01149 tick 2130): the item stays and nothing is awarded.
   inventory.adds(10476, 1);
-  PM.emitItemOnNpc({ player: f.player, target: {}, item: new core.Item(10476), itemId: 10476, definition: { getName: () => "Ghast" }, npcId: 945, slot: 0, handled: false });
+  const feed = { player: f.player, target: {}, item: new core.Item(10476), itemId: 10476, definition: { getName: () => "Ghast" }, npcId: 945, slot: 0, handled: false };
+  PM.emitItemOnNpc(feed);
+  assert.equal(feed.handled, false, "no plugin takes sweets used on a ghast");
+  assert.equal(inventory.getAmount(10476), 1);
+  assert.ok(!done(f, "feed-a-ghast-some-sweets"), "use alone is no feeding");
+  // Tick 2203: a ghast's backpack attack rots another food; the task waits for the sweets.
+  PM.emitCustomEvent("nature-spirit:food-rotted", { player: f.player, itemId: 379 });
+  assert.ok(!done(f, "feed-a-ghast-some-sweets"), "a rotted lobster is not the sweets");
+  PM.emitCustomEvent("nature-spirit:food-rotted", { player: f.player, itemId: 10476 });
   assert.ok(done(f, "feed-a-ghast-some-sweets"));
 });
 
@@ -5491,8 +5500,8 @@ test("Leagues IV gaps 2: each deed event completes its task, and only the right 
   const f = pactsCharacter(t, [3222, 3218, 0], [1, 6, 20]);
   f.player.setAttribute("league:type", 4);
   const emit = (name, data) => PM.emitCustomEvent(name, { player: f.player, ...data });
-  emit("novelty:used", { use: "ghast-fed" });
-  assert.ok(!done(f, "use-a-herring-on-a-tree"), "another novelty use");
+  emit("nature-spirit:food-rotted", { itemId: 10476 });
+  assert.ok(!done(f, "use-a-herring-on-a-tree"), "another event");
   emit("queen-of-thieves:conrad-murdered", {});
   assert.ok(done(f, "brutally-murder-conrad-king"));
   emit("shantay-pass:port-sarim-jailed", {});

@@ -156,3 +156,23 @@ test("Bast refuses a full inventory and takes nothing", async (t) => {
   assert.equal(inventory.getAmount(I.BEER), 0);
   assert.ok(lines.some((line) => /room/i.test(line ?? "")), `his refusal: ${JSON.stringify(lines)}`);
 });
+
+test("a Rising Sun barmaid's sale prints the live spam line, and a refused sale prints none", async (t) => {
+  // rsprox 930088 tick 496: "You buy an Asgarnian Ale." (spam) after "One Asgarnian Ale, please."
+  const I = core.ItemIdentifiers;
+  // Emily (1315) sells through this plugin; Kaylee's (1316) Asgarnian Ale step is also one of Recipe for
+  // Disaster's dwarf bar sales, so it must still sell and print once.
+  for (const [npcId, coins] of [[1315, 10], [1315, 2], [1316, 10]]) {
+    const f = fixture(t), inventory = f.player.getInventory(), typed = [];
+    const sender = f.player.getPacketSender(), send = sender.sendTypedMessage.bind(sender);
+    sender.sendTypedMessage = (type, text, ...rest) => { typed.push([type, text]); return send(type, text, ...rest); };
+    inventory.setItem(0, new core.Item(I.COINS, coins));
+    f.player.setLocation(new core.Location(2956, 3372));
+    const lines = await talk(f, npcId, new core.Location(2955, 3372));
+    lines.push(...(await converse(f, npcId === 1316 ? [/What ales/i, /Asgarnian/i] : [/Asgarnian/i])));
+    const bought = typed.filter(([, text]) => text === "You buy an Asgarnian Ale.");
+    assert.equal(inventory.getAmount(I.ASGARNIAN_ALE), coins >= 3 ? 1 : 0, `${npcId} ${coins} coins: ${JSON.stringify(lines)}`);
+    assert.equal(inventory.getAmount(I.COINS), coins >= 3 ? coins - 3 : coins, `${npcId} charged once`);
+    assert.deepEqual(bought, coins >= 3 ? [[core.ChatType.SPAM, "You buy an Asgarnian Ale."]] : [], JSON.stringify(typed));
+  }
+});

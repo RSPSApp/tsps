@@ -69,6 +69,8 @@ const NO_SCROLL_CONDITION = "Axj97G";
 const HAS_SCROLL_CONDITION = "r8nOlr";
 /** The hand-over box under NO_SCROLL_CONDITION ({{tbox|pic=Impling scroll.png|…}}). */
 const SCROLL_STEP = "7FNKzx";
+/** "Can I trade some jarred implings please?": the transcript's open_interface "Elnock's Exchange" (step id). */
+const TRADE_STEP = "5EprBl";
 
 const EXCHANGE_INTERFACE = 540;
 const SHOP_FRAME_UID = (EXCHANGE_INTERFACE << 16) | 4;
@@ -87,6 +89,8 @@ const OFFERS = Object.freeze(["repellent", "net", "generator", "jars"]);
 const MISSING_JARS_MESSAGE = "You don't have the required implings in jars to trade for this.";
 /** Session-only: which offer the open Exchange has selected (ii_elnex). */
 const SELECTED_ATTRIBUTE = "impetuous-impulses:elnex";
+/** The trade option's pending Exchange, opened a tick after the chat closes. */
+const pendingTrades = new WeakMap();
 
 let core;
 let trades;
@@ -300,13 +304,34 @@ function wheatCondition({ player, npcId, stepId }) {
   return null;
 }
 
-/** The kit hand-over and the scroll hand-over box. */
+/** The kit hand-over, the scroll hand-over box and the trade option's Exchange. */
 function dialogueAction(event) {
   if (event.npcId !== ELNOCK_NPC_ID) return;
   if (event.stepId === KIT_STEP) gift(event.player);
   else if (event.stepId === SCROLL_STEP) giveScroll(event);
+  else if (event.stepId === TRADE_STEP) return tradeFromChat(event);
   else return;
   event.handled = true;
+}
+
+/**
+ * "Can I trade some jarred implings please?" ends the chat and opens the Exchange a tick later, as his
+ * Trade option does, unless the player moved, started another chat or opened something meanwhile.
+ */
+function tradeFromChat(event) {
+  if (event.handled) return;
+  event.handled = true;
+  event.end = true;
+  const { player } = event;
+  const context = { location: player.getLocation().clone(), area: player.getPrivateArea() };
+  pendingTrades.set(player, context);
+  core.TaskManager.submit(new core.CountdownTask(player, 1, () => {
+    if (pendingTrades.get(player) !== context) return;
+    pendingTrades.delete(player);
+    if (!player.isRegistered() || player.getPrivateArea() !== context.area || !player.getLocation().equals(context.location)) return;
+    if (player.getDialogueManager().isActive() || player.getInterfaceId() >= 0) return;
+    openExchange({ player });
+  }));
 }
 
 /**

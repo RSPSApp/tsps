@@ -98,6 +98,13 @@ nothing is given, the box is left out and "You don't have enough inventory space
 The 2023 transcript's scroll offer at every Talk-to is gone from the Wiki (Varlamore: Part One,
 20 March 2024, streamlined it away).
 
+"Can I trade some jarred implings please?" closes the chat and opens Elnock's Exchange (interface
+540) a tick later, as his Trade option does (the transcript's open_interface step `5EprBl`).
+
+"Could you store some equipment for me?" plays its two lines, then closes the chat and opens his
+equipment storage (interface 661) a tick later through his Exchange option's path, so the Bank PIN
+still guards it (step `Kzan6f`).
+
 "Can you tell me about the wheat?" asks to turn the Strength XP for pushing wheat off when it is on,
 and on when it is off. The transcript's Yes and No both end the talk; the plugin sets the toggle on
 Yes (attribute `impetuous-impulses:wheat-xp`, unchanged).

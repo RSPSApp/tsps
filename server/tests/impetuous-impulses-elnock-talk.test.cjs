@@ -2,7 +2,8 @@
 // Player, on the current Wiki transcript (revision 15420201, osrsreboxed-db #225): the new greeting
 // leads straight to his menu, "Can I have an impling collector's scroll, please?" gives one only when
 // none is carried, Yes to the wheat prompt flips the Strength XP toggle, and claiming the free kit
-// does not also play his "already given" answer in the same conversation.
+// does not also play his "already given" answer in the same conversation. His menu's trade and storage
+// options open Elnock's Exchange (540) and his equipment storage (661) a tick after the chat closes.
 //
 // From server/ after `yarn build`: node --test tests/impetuous-impulses-elnock-talk.test.cjs
 process.env.DISABLE_PLAYER_BOTS = "1";
@@ -225,4 +226,28 @@ test("with eight free slots the kit does not fit: nothing given or claimed, and 
   assert.ok(!f.lines.includes(ALREADY), JSON.stringify(f.lines));
   assert.deepEqual([held(f, I.INSECT_NET), held(f, I.IMPLING_JAR), held(f, I.IMPLING_SCROLL)], [0, 0, 0]);
   assert.equal(f.player.getAttribute(CLAIMED), undefined);
+});
+
+test("his menu's trade option ends the chat and opens Elnock's Exchange a tick later", async (t) => {
+  const f = fixture(t);
+  f.player.setAttribute(TAUGHT, true);
+  talk(f);
+  await play(f);
+  await choose(f, "Can I trade some jarred implings please?");
+  assert.equal(await play(f), null, "the chat ends");
+  // play() has already processed the tick after the chat closed.
+  assert.equal(f.player.getInterfaceId(), 540, "Elnock's Exchange (the transcript's open_interface 5EprBl)");
+});
+
+test("his menu's storage option plays his lines, then opens his equipment storage a tick later", async (t) => {
+  const f = fixture(t);
+  f.player.setAttribute(TAUGHT, true);
+  talk(f);
+  await play(f);
+  await choose(f, "Could you store some equipment for me?");
+  assert.equal(await play(f), null, "the chat ends");
+  assert.deepEqual(f.lines, [GREETING, "Could you store some equipment for me?",
+    "I suppose I could keep hold of a net and a few empty jars for you. Just give me what you want me to hold."]);
+  // play() has already processed the tick after the chat closed.
+  assert.equal(f.player.getInterfaceId(), 661, "his equipment storage (the transcript's open_interface Kzan6f)");
 });

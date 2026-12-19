@@ -3912,7 +3912,8 @@
             "Collection is delegated - milk to DairyCow.plugin.js, flour to Windmill.plugin.js, egg to Pickable.plugin.js/ground spawns; the plugin only owns branching and hand-in.",
             "Verified path: talk to Cook, gather, hand in; refreshQuestList on login. No known gaps for the base quest.",
             "Main 3e9ee2d67 (11 November 2026) changes touching recorded implementation: #3772 Fix League flour task when collecting from a windmill. #3245 fix: the windmill's flour count is re-sent at login. #3225 Windmills: write the bin's flour count to the mill_flour varbit.",
-            "2026-11-24, main 74609edfe: The quest's start and completion chat links follow the chatbox background (https://github.com/RSPSApp/tsps/pull/5548). Verified by docs/quests/cooks-assistant/README.md and server/tests/quest-chat-link-colour.test.cjs. All tasks were already done; no status change."
+            "2026-11-24, main 74609edfe: The quest's start and completion chat links follow the chatbox background (https://github.com/RSPSApp/tsps/pull/5548). Verified by docs/quests/cooks-assistant/README.md and server/tests/quest-chat-link-colour.test.cjs. All tasks were already done; no status change.",
+            "2026-12-19, branch fix/windmill-hopper-grain-animation: filling a windmill hopper with grain now plays the grain animation (qip_cook_hopper_grain, seq 3572) one tick after the op, before the message and sound 2576; source rsprox_transcripts/232/03181.txt (normal members world 367) ticks 1798-1800 and 240/911347.txt (normal free world 301) ticks 618-620. Verified by server/tests/windmill.test.cjs. Limits: no live client run; sweetcorn fill unchanged (not checked against a recording). No status change."
           ],
           "taskDetails": [
             {

@@ -273,11 +273,14 @@ function findNestedDynamicChild(widget: WidgetNode, childIndex: number): WidgetN
  * every CC of a component in one flat `children` array, and this client nests them in their layer.
  */
 function slotOccupant(ctx: HandlerContext, component: WidgetNode, index: number): WidgetNode | null {
-    return (
-        (component.children?.[index] as WidgetNode | null | undefined) ??
-        ctx.widgetManager.findComponentChild?.(component, index) ??
-        findNestedDynamicChild(component, index)
-    );
+    const direct = component.children?.[index] as WidgetNode | null | undefined;
+    if (direct) return direct;
+    // Every CC is registered, and so indexed by its static component: a miss there is a free
+    // slot. Walking the tree on every free slot would make each create cost the whole tree again.
+    if (((component.childIndex ?? -1) | 0) === -1 && ctx.widgetManager.findComponentChild) {
+        return ctx.widgetManager.findComponentChild(component, index) ?? null;
+    }
+    return findNestedDynamicChild(component, index);
 }
 
 /** Removes a CC (and any CCs inside it) from its layer and the widget index: OSRS removeWidgetChildRecursive. */

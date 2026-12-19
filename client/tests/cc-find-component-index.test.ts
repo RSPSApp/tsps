@@ -200,3 +200,14 @@ test("cc_copy refuses a taken destination, a missing source and a layer", () => 
     ctx.intStackSize = 0;
     assert.equal(find(7002).found, 0);
 });
+
+test("creating into free slots checks them through the index, without walking the layers", () => {
+    const { run, ctx, layers, nested } = setup();
+    const counter = countWalks(layers);
+    run(Opcodes.CC_CREATE, COMPONENT, 4, 8000, 1);
+    ctx.setActiveWidget(layers[5]);
+    run(Opcodes.CC_CREATECHILD, 4, 8001);
+    for (let n = 8002; n < 8100; n++) run(Opcodes.CC_CREATESIBLING, 4, n);
+    run(Opcodes.CC_COPY, COMPONENT, nested[0].childIndex, 8100);
+    assert.equal(counter.walks, 0, `${counter.walks} layer walks for 101 creates`);
+});

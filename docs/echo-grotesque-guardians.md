@@ -113,10 +113,10 @@ rsprox.net 1754 and private captures 2000274, 2000276, 2000284, 2000285, 2000481
 | Echo unique | 1 in 19 Echo kills (Leagues VI) | 4.2% (Wiki 1/25) | yes |
 | Granite dust | 240 of 251 | every kill (Wiki: Always) | **no**: live left it out of 11 piles |
 
-The recorded characters' boosted rates fit the 5x of relic tier 4, not 1x or 2x. Two items
-differ in kind: live's Echo unique is `lithic_sceptre_uncharged`, where the generated Echo table
-(`npc-encounter-variants.json`) gives `lithic_sceptre_charged`; and a Leagues VI elite clue comes as
-`league_clue_box_elite`, not the plain scroll.
+The recorded characters' boosted rates fit the 5x of relic tier 4, not 1x or 2x. Live's Echo
+unique is `lithic_sceptre_uncharged` (33257), which the generated Echo table
+(`npc-encounter-variants.json`) gives since osrsreboxed-db#220. One item still differs in kind: a
+Leagues VI elite clue comes as `league_clue_box_elite`, not the plain scroll.
 
 ## Ours
 
@@ -162,6 +162,3 @@ carry some of its text (Definitely Not Dusk's page gives Leagues V's Echo unique
 
 - Slayer: live counts the Echo kill on a Guardians/gargoyle task and gives Slayer experience; here
   the Echo gives none, as before.
-- The Echo unique: live's drop is `lithic_sceptre_uncharged` (33257); the generated Echo table
-  (`npc-encounter-variants.json`, osrsreboxed-db) gives `lithic_sceptre_charged` (33255), so that is
-  what drops until its dumper is fixed.

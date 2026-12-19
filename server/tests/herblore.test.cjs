@@ -1113,6 +1113,8 @@ test("15 swamp tar and a herb make 15 herb tar after 3 ticks, and set the skilli
   use(noPestle, "swamp_tar", "harralander");
   ticks(4);
   assert.equal(noPestle.inv.getAmount(ids.HARRALANDER_TAR), 0, "no pestle and mortar, rsprox 2348 tick 93");
+  assert.match(noPestle.sent.dialogue, new RegExp(`"itemId":${obj("pestle_and_mortar")}\\b`), "the object box shows the pestle and mortar");
+  assert.match(noPestle.sent.dialogue, /"You need a pestle & mortar to mix the herb into the swamp tar\."/);
   const few = player([["swamp_tar", 14], ["guam_leaf"], ["pestle_and_mortar"]]);
   use(few, "swamp_tar", "guam_leaf");
   ticks(4);

@@ -478,7 +478,7 @@ The PvP bots are a bot script, `pvp_fighter`
 | `hotspot` | `any`, `roaming` or a hotspot id | where it looks for fights |
 | `until` | `forever`, `fight over` | `fight over` ends once the fight does (the overlay) |
 | `fightsPerHour` | empty or a number | how often it starts a fight; empty for its hotspot's |
-| `retreatChance` | empty or 0–100 | chance (percent) it tries to teleport when it retreats out of food; empty for the world's `Bots:retreatTeleportChance` (25), which the host fills in at deploy |
+| `retreatChance` | empty or 0–100 | chance (percent) it tries to teleport when it retreats out of food; empty for the world's `Bots:retreatTeleportChance` (25), which the host hands the script and keeps current when the setting changes |
 
 `any` keeps what the bot was given when it spawned, or draws one.
 

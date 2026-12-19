@@ -122,9 +122,9 @@ function setParams({ username, params = {}, replace = false, restart = false }) 
   const entry = Host.entryOf(username);
   const { resolveParams, applyLiveParams } = require("../player-sdk/Script.PlayerSdk");
   const current = entry.player.getAttribute(PARAMS_ATTRIBUTE) ?? {};
-  const next = Host.withWorldDefaults(entry.script, resolveParams(entry.script, replace ? params : { ...current, ...params }));
+  const next = resolveParams(entry.script, replace ? params : { ...current, ...params });
   entry.player.setAttribute(PARAMS_ATTRIBUTE, next);
-  const live = !restart && applyLiveParams(require("../player-sdk/Runner.PlayerSdk").current(entry.player.getUsername()), next);
+  const live = !restart && applyLiveParams(require("../player-sdk/Runner.PlayerSdk").current(entry.player.getUsername()), Host.withWorldDefaults(entry.script, next));
   if (!live) emit("sdk:stop", { username: entry.player.getUsername(), kind: "restart", message: "New parameters" });
   return { ...describe(entry), applied: live ? "live" : "restart" };
 }

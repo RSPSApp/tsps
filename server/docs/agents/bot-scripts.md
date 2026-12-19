@@ -820,4 +820,6 @@ A PvP bot (`pvp_fighter` and the minigame scripts) plays from what its client sh
 prayers, health-bar jumps for food, death animations), so avenge and jump-on-kill react to fights it was around for, a few ticks after
 they happen; an opponent's freeze is remembered from the frozen flag (`FreezeMemory`). Whether another player is a bot and which minigame
 instance a player is in come from the briefing (`bots`, `instance`). `retreatChance` is a `pvp_fighter` parameter; when a bot's is
-empty the host (`Host.withWorldDefaults`) fills in the world setting `Bots:retreatTeleportChance`, so the script never reads world config. Food detection is a health-bar jump heuristic, not the server's event.
+empty the host (`Host.withWorldDefaults`) fills the world setting `Bots:retreatTeleportChance` into the parameters it hands the
+script (never into the bot's stored `bots:params`), and a change to the setting reaches running bots on the next tick
+(`Host.refreshWorldDefaults`), so the script never reads world config. Food detection is a health-bar jump heuristic, not the server's event.

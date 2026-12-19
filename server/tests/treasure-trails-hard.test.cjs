@@ -176,6 +176,29 @@ test("every puzzle-box NPC hands over the box, refuses it unsolved and gives the
   }
 });
 
+test("clicks solve the box on the interface, not the first box in the inventory (issue 8558)", () => {
+  const f = fixture();
+  const [first, second] = steps().filter(entry => entry.puzzle);
+  f.place(first, { slot: 0 });
+  f.talk(first.npcIds[0]); f.finish();
+  f.place(second, { slot: 10 });
+  f.talk(second.npcIds[0]); f.finish();
+  const boxes = f.items.flatMap((item, slot) => item && C.getItem(item.getId())?.name === "Puzzle box (hard)" ? [slot] : []);
+  assert.equal(boxes.length, 2);
+  const [, later] = boxes;
+  const key = Runtime.metaKey(HARD);
+  f.actions.get("Puzzle box (hard)").Open({ player: f.player, slot: later });
+  const session = Puzzle.boards().get(f.player);
+  assert.equal(session.token, f.items[later].getMetaValue(key).token, "the opened box owns the board");
+  session.board.splice(0, 25, ...Puzzle.solvedBoard());
+  Puzzle.slide(session.board, 23);
+  f.sent.length = 0;
+  f.press(24);
+  assert.equal(f.items[later].getMetaValue(key).solved, true, "the opened box is solved");
+  assert.notEqual(f.items[boxes[0]].getMetaValue(key).solved, true, "the other box is untouched");
+  assert.ok(f.sent.some(([name, inv]) => name === "sendInventory" && inv === C.getInventoryId("trail_puzzleinv")), "the board is resent");
+});
+
 test("Brambickle speaks his own puzzle-box transcript, with the player's name", () => {
   const f = fixture();
   const step = steps().find(entry => entry.key === "cluehelper_anagram_hard_brambickle");

@@ -6910,7 +6910,7 @@
             {
               "name": "Implement dialogue branches",
               "steps": [
-                "Source the osrsreboxed transcript page \"The Restless Ghost\" in server/data/definitions/npc-dialogues.json (the dump NpcDialogues.plugin.js reads) and map each stage to a variant in onNpcDialogueVariant; Page \"The Restless Ghost\" keyed by speaker: Father Aereck, Father Urhney, the Ghost; start hook quest:the-restless-ghost:start; amulet ids Nn953X, TkNeQZ, z2bQM2.",
+                "Source the osrsreboxed transcript page \"The Restless Ghost\" in server/data/definitions/npc-dialogues.json (the dump NpcDialogues.plugin.js reads) and map each stage to a variant in onNpcDialogueVariant; Page \"The Restless Ghost\" keyed by speaker: Father Aereck, Father Urhney, the Ghost; start hook quest:the-restless-ghost:start; amulet ids -lD7kh, TkNeQZ, z2bQM2.",
                 "Answer the wiki prose conditions for Father Aereck, Father Urhney, the Restless Ghost, the Skeleton in onNpcDialogueCondition and advance state only from npc-dialogue:hook / :choice / :action slugs, so a cancelled conversation changes nothing.",
                 "Handle repeated conversations, lost quest-item recovery branches and post-quest dialogue."
               ],

@@ -979,6 +979,141 @@ test("a kill reported as \"Hueycoatl, The\" credits the tasks named \"The Hueyco
   assert.equal(league.getAttribute("league:task-kills")["defeat-hueycoatl-50-times"], 1);
 });
 
+/** Answers `league:area-at` from the areas plugin's real map while `body` runs. */
+function withRealAreaMap(body) {
+  const Common = require("../plugins/modes/leagueareas/Common.LeagueAreaUnlocks");
+  Common.init(api);
+  const Regions = require("../plugins/modes/leagueareas/Regions.LeagueAreaUnlocks");
+  const areaAt = custom["league:area-at"];
+  custom["league:area-at"] = [(query) => { query.area = Regions.areaAt(query.league, query.x, query.y); }];
+  try {
+    return body(Regions);
+  } finally {
+    if (areaAt) custom["league:area-at"] = areaAt; else delete custom["league:area-at"];
+  }
+}
+
+/** A stub plugin api for a boss unit's own module: the real core, every registration a no-op. */
+const unitApi = () => new Proxy({ core }, { get: (target, key) => target[key] ?? (() => {}) });
+
+test("a Hueycoatl kill in a private fight (an instance of the Varlamore arena) credits the Varlamore-area tasks, as in the public fight", () => {
+  const ids = ["1-hueycoatl-kill", "50-hueycoatl-kills", "150-hueycoatl-kills"];
+  const RE = catalog.leagues["5"].tasks;
+  for (const id of ids) assert.equal(RE.find((task) => task.id === id).trigger.area, 21, id);
+  const Area = require("../plugins/bosses/hueycoatl/Area.Hueycoatl");
+  Area.attach(unitApi());
+  withRealAreaMap(() => {
+    const instance = new Area._test.InstanceArea(); // the real private fight's copy of the arena
+    assert.equal(instance.countsAsSourceMap(), true);
+    worldLeague = 5;
+    const publicFight = character("hueypublic");
+    const privateFight = character("hueyprivate");
+    worldLeague = 4;
+    publicFight.setLocation(new core.Location(1528, 3284, 0));
+    privateFight.setArea(instance);
+    privateFight.setLocation(instance.tile(32, 20, 0)); // the copy of 1528,3284
+    assert.ok(privateFight.getLocation().getX() >= 8192, "an instance tile");
+    for (const player of [publicFight, privateFight]) {
+      creditedKill(player, "Hueycoatl, The");
+      hooks.onNpcDeath({ killer: player, npc: npc("Hueycoatl, The"), npcId: 0, location: { x: player.getLocation().getX(), y: player.getLocation().getY(), z: 0 } });
+    }
+    for (const player of [publicFight, privateFight]) {
+      assert.ok(completed(player).includes("1-hueycoatl-kill"), `${player.getUsername()} 1 kill`);
+      assert.ok((player.getAttribute("league:task-kills")["50-hueycoatl-kills"] ?? 0) >= 1, `${player.getUsername()} counts toward 50`);
+    }
+    assert.deepEqual(privateFight.getAttribute("league:task-kills"), publicFight.getAttribute("league:task-kills"));
+    // An opted-in instance copying somewhere else gets that map's area, not Varlamore.
+    class OptedIn extends core.TemplatedInstanceArea {
+      countsAsSourceMap() { return true; }
+    }
+    const elsewhere = new OptedIn(1, 1);
+    elsewhere.setChunk(0, 0, 0, { sourceChunkX: 356, sourceChunkY: 400, sourcePlane: 0, rotation: 0 }); // Karamja-side square, 2848,3200
+    worldLeague = 5;
+    const other = character("hueyother");
+    worldLeague = 4;
+    other.setArea(elsewhere);
+    other.setLocation(elsewhere.tile(0, 0, 0));
+    creditedKill(other, "Hueycoatl, The");
+    assert.ok(!completed(other).includes("1-hueycoatl-kill"), "the copied square is not Varlamore");
+    // A turned chunk: the tile maps back through the rotation.
+    const { sourceTile } = require("../plugins/modes/leaguetasks/Common.LeagueTasks");
+    const turned = new OptedIn(1, 1);
+    turned.setChunk(0, 0, 0, { sourceChunkX: 191, sourceChunkY: 410, sourcePlane: 0, rotation: 1 });
+    const [rx, ry] = core.rotateChunkTile(3, 5, 1);
+    assert.deepEqual(sourceTile({ getPrivateArea: () => turned }, turned.getBaseX() + rx, turned.getBaseY() + ry, 0), { x: 191 * 8 + 3, y: 410 * 8 + 5 });
+    // An instance that does not opt in keeps its own tiles, whatever it copies.
+    const plain = new core.TemplatedInstanceArea(1, 1);
+    plain.setChunk(0, 0, 0, { sourceChunkX: 191, sourceChunkY: 410, sourcePlane: 0, rotation: 0 });
+    const at = plain.tile(3, 5, 0);
+    assert.deepEqual(sourceTile({ getPrivateArea: () => plain }, at.getX(), at.getY(), 0), { x: at.getX(), y: at.getY() });
+  });
+});
+
+test("an Amoxliatl kill in her chamber (the private copy of map square 5446) credits the Varlamore-area kill tasks", () => {
+  const RE = catalog.leagues["5"].tasks;
+  const DP = catalog.leagues["6"].tasks;
+  for (const id of ["1-amoxliatl-kill", "50-amoxliatl-kills", "150-amoxliatl-kills"]) assert.equal(RE.find((task) => task.id === id).trigger.area, 21, id);
+  assert.equal(DP.find((task) => task.id === "defeat-amoxliatl-1-time").trigger.area, 21);
+  const AmoxCommon = require("../plugins/bosses/amoxliatl/Common.Amoxliatl");
+  AmoxCommon.init(unitApi());
+  const Chamber = require("../plugins/bosses/amoxliatl/Chamber.Amoxliatl");
+  withRealAreaMap((Regions) => {
+    // The square she is fought in, in every league that offers Varlamore.
+    for (const league of [5, 6]) assert.equal(Regions.areaAt(league, 1362, 4510), 21, `league ${league}`);
+    const { sourceChunkX, sourceChunkY, chunks } = AmoxCommon.data.instance;
+    const chamber = () => {
+      // As Chamber.Amoxliatl's Session builds it.
+      const area = new Chamber._test.AreaClass();
+      area.copySquare(chunks, sourceChunkX, sourceChunkY, 0, 0, 0, 0, 0);
+      return area;
+    };
+    const [spawnX, spawnY] = AmoxCommon.data.spawn.tile;
+    const fights = [];
+    for (const league of [5, 6]) {
+      worldLeague = league;
+      const player = character(`amox${league}`);
+      worldLeague = 4;
+      const area = chamber();
+      player.setArea(area);
+      player.setLocation(area.tile(spawnX - sourceChunkX * 8, spawnY - sourceChunkY * 8, 0));
+      assert.ok(player.getLocation().getX() >= 8192, "an instance tile");
+      creditedKill(player, "Amoxliatl");
+      hooks.onNpcDeath({ killer: player, npc: npc("Amoxliatl"), npcId: 0, location: { x: player.getLocation().getX(), y: player.getLocation().getY(), z: 0 } });
+      fights.push(player);
+    }
+    const [echoes, pacts] = fights;
+    assert.ok(completed(echoes).includes("1-amoxliatl-kill"), "Raging Echoes: 1 Amoxliatl Kill");
+    assert.ok((echoes.getAttribute("league:task-kills")?.["50-amoxliatl-kills"] ?? 0) >= 1, "counts toward 50");
+    assert.ok(completed(pacts).includes("defeat-amoxliatl-1-time"), "Demonic Pacts: Defeat Amoxliatl 1 Time");
+  });
+});
+
+test("a Nightmare Zone dream (a copy of the King Black Dragon's lair) is not the Wilderness: the Wilderness equip tasks stay open there", () => {
+  const nmz = require("../plugins/minigames/data/nightmare-zone.json");
+  const DP = catalog.leagues["6"].tasks;
+  assert.deepEqual(DP.find((task) => task.id === "equip-a-pair-of-dragon-boots-in-the-wilderness").trigger, { kind: "equip", items: ["Dragon boots"], area: 11 });
+  withRealAreaMap((Regions) => {
+    const [startX, startY] = nmz.arena.start;
+    assert.equal(Regions.areaAt(6, startX, startY), 11, "the template's own square is the Wilderness");
+    // As Dream.NightmareZone builds it: the arena's chunks, unturned, and no countsAsSourceMap.
+    const dream = new core.TemplatedInstanceArea(nmz.arena.size[0], nmz.arena.size[1]);
+    for (let x = 0; x < nmz.arena.size[0]; x++) for (let y = 0; y < nmz.arena.size[1]; y++) dream.setChunk(0, x, y, { sourceChunkX: nmz.arena.chunk[0] + x, sourceChunkY: nmz.arena.chunk[1] + y, sourcePlane: 0, rotation: 0 });
+    worldLeague = 6;
+    const dreamer = character("nmzdreamer");
+    const wildy = character("nmzwildy");
+    worldLeague = 4;
+    dreamer.setArea(dream);
+    dreamer.setLocation(dream.tile(startX - nmz.arena.chunk[0] * 8, startY - nmz.arena.chunk[1] * 8, 0));
+    wildy.setLocation(new core.Location(startX, startY, 0));
+    for (const player of [dreamer, wildy]) {
+      player.getEquipment = () => ({ getItems: () => [{ getId: () => itemId("Dragon boots") }] });
+      emit("equipment:changed", { player });
+    }
+    assert.ok(completed(wildy).includes("equip-a-pair-of-dragon-boots-in-the-wilderness"), "the real Wilderness tile counts");
+    assert.ok(!completed(dreamer).includes("equip-a-pair-of-dragon-boots-in-the-wilderness"), "the dream does not");
+  });
+});
+
 test("a kill reported a few ticks after its death (Araxxor's corpse) still counts once; two deaths still count twice", (t) => {
   let cycle = 50000;
   t.mock.method(core.World, "getProcessCycle", () => cycle);

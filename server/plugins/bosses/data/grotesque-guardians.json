@@ -829,7 +829,7 @@
         "min": 25,
         "max": 32,
         "rowDelay": 10,
-        "_phase2": "Wiki: from phase 2 the cone \"hits three times per attack\", 25-34 each (its infobox keeps 32). Recorded in Leagues VI (237/01156 t8074, t8086; 01156 and 01150, 9 flame-cone-flame ticks): one hit, 29-37 (29, 29, 30, 31, 32, 33, 37, 37, 37), with the flame wall's two beside it, so one hit with the Wiki's phase-2 maximum of 34; the recorded 33 and 37 may be pact-boosted.",
+        "_phase2": "Wiki: from phase 2 the cone \"hits three times per attack\", 25-34 each (its infobox keeps 32). Recorded in Leagues VI (237/01156 t8074, t8086; 01156 and 01150, 11 flame-cone-flame ticks): one hit, 29-37 (29, 29, 29, 30, 31, 32, 33, 34, 37, 37, 37), with the flame wall's two beside it, so one hit with the Wiki's phase-2 maximum of 34; the recorded 33 and 37 may be pact-boosted.",
         "phase2": { "hits": 1, "max": 34 },
         "sounds": [
           [428, 15],

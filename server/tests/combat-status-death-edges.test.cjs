@@ -329,6 +329,38 @@ test('a praying player on 1 health dies to another player\'s hit through the hit
   assert.equal(p.getHitpoints(), 0, 'the hit kills');
 });
 
+test('a full Justiciar wearer on 1 health dies to a larger hit: the reduction comes off the roll, not the capped hit', t => {
+  // Wiki (Justiciar armour): incoming damage is reduced by bonus/3000 of it, a minimum of 1. A 20 rolled at 1
+  // health was capped to 1 at the roll, and the minimum 1 off that left every larger hit doing nothing.
+  const { p } = impactFixture(t);
+  const Effects = require('../dist/game/content/combat/EquipmentEffects');
+  const justiciar = require('../plugins/combat/effects/JusticiarArmour.EquipmentEffects');
+  justiciar({ registerIncomingDamageModifier: Effects.registerIncomingDamageModifier, onCustomEvent: () => {} });
+  const { Item } = require('../dist/game/model/Item');
+  for (const [slot, id] of [[Equipment.HEAD_SLOT, ItemIdentifiers.JUSTICIAR_FACEGUARD],
+    [Equipment.BODY_SLOT, ItemIdentifiers.JUSTICIAR_CHESTGUARD], [Equipment.LEG_SLOT, ItemIdentifiers.JUSTICIAR_LEGGUARDS]]) {
+    p.getEquipment().setItem(slot, new Item(id));
+  }
+  p.getBonusManager?.()?.update?.(p);
+  const attacker = require('../dist/game/entity/impl/npc/NPC').NPC.create(
+    require('../dist/util/NpcIdentifiers').NpcIdentifiers.MAN, p.getLocation().clone());
+  attacker.setIndex(nextImpactIndex++); attacker.setRegistered(true);
+  t.after(() => attacker.setRegistered(false));
+  let cycle = 2000;
+  const land = (damage) => {
+    const hit = new PendingHit(attacker, p, method,
+      { damage, rollAccuracy: false, experience: false, handleAfterHitEffects: false });
+    CombatFactory.executeHit(hit);
+    p.getCombat().getHitQueue().process(cycle++);
+  };
+  p.setHitpoints(50);
+  land(20);
+  assert.ok(p.getHitpoints() > 30 && p.getHitpoints() < 50, `a 20 is reduced, not removed: ${p.getHitpoints()}`);
+  p.setHitpoints(1);
+  land(20);
+  assert.equal(p.getHitpoints(), 0, 'a reduced 20 is still lethal on 1 health');
+});
+
 test('a Rondache wearer on 2 health dies to a larger hit: its flat armour comes off the roll, not the capped hit', t => {
   // Wiki (Rondache): +2 flat armour. A 20 rolled at 2 health was capped to 2 at the roll, and
   // taking 2 off that capped amount left every larger hit doing nothing.

@@ -63,3 +63,25 @@ test("with auto-retaliate on, being hit in the dark refuses the retaliation with
   assert.equal(said(f).length, 0, JSON.stringify(f.messages));
   assert.notEqual(f.player.getCombat().getTarget(), horror, "no retaliation in the dark");
 });
+
+// The retaliation a hit queues runs after a click on the next tick; it must not turn the player's own Attack into a
+// passive one and swallow its refusal line (review of this PR: 1 click in 4 was silent).
+test("with auto-retaliate on, an Attack click on the tick after a hit still says you can't see", async (t) => {
+  const { f } = setup(t);
+  const horror = h.spawn(f, CAVE_HORROR, [3739, 9374, 0]);
+  f.player.setAutoRetaliate(true);
+  horror.getCombat().attack(f.player);
+  let clicks = 0;
+  for (let tick = 0; tick < 40 && clicks < 4; tick++) {
+    const hp = f.player.getHitpoints();
+    turn(f);
+    if (f.player.getHitpoints() < hp) {
+      clicks++;
+      const before = said(f).length;
+      await f.connection.dispatch([attack(horror)]);
+      turn(f);
+      assert.equal(said(f).length, before + 1, `click ${clicks}, the tick after a hit: ${JSON.stringify(f.messages)}`);
+    }
+  }
+  assert.ok(clicks >= 2, `hit ${clicks} times`);
+});

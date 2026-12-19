@@ -206,7 +206,7 @@ test("a refused hand-out or sale ends the talk before its thanks", async (t) => 
 });
 
 test("the Silk trader is paid on the \"You buy some silk\" box; a full pack refuses before it", async (t) => {
-  // rsprox 232/03169 (world 367): "You buy some silk for 3 gp." and the silk arrive in the same tick (3945).
+  // rsprox 232/03169 (world 367): "You buy some silk for 3 gp." at 3945, the coins and silk at 3947 after its continue.
   const I = core.ItemIdentifiers;
   for (const full of [false, true]) {
     const f = fixture(t), inventory = f.player.getInventory();

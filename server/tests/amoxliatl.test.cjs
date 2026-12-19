@@ -437,19 +437,34 @@ test("the spikes hurt a player still on one when they come up, not one who stepp
   assert.equal(hits.length, 1, "stepped off: no damage");
 });
 
-test("her next attack comes 9 ticks after Icicle Crash and 7 after Unstable Ice", (t) => {
+test("Icicle Crash comes on her turn and Unstable Ice a tick later; her next attack 9 and 7 ticks after them", (t) => {
   const launch = UnstableIce.launch;
   t.after(() => { UnstableIce.launch = launch; });
-  UnstableIce.launch = () => {};
+  const cast = [];
+  UnstableIce.launch = () => cast.push(["unstableIce", fight.tick]);
   const delays = [];
   const fight = {
-    attacks: 3, nextSpecial: "icicle", rollAttacksBeforeSpecial: () => 2,
-    onPath: () => false, playerTile: () => [1365, 4511], icicleCrash() {},
-    boss: { getCombat: () => ({ setAttackDelay: (ticks) => delays.push(ticks) }) },
+    tick: 0, events: [], attacks: 3, nextSpecial: "icicle", rollAttacksBeforeSpecial: () => 2,
+    onPath: () => false, playerTile: () => [1365, 4511], icicleCrash: () => cast.push(["icicle", fight.tick]),
+    at: Fight.prototype.at, poolDamage() {}, prayerPoints: () => 0, updateHud() {},
+    boss: { getCombat: () => ({ setAttackDelay: (ticks) => delays.push(ticks), getLastAttack: () => ({ reset() {} }) }) },
   };
+  // Each special() call is her 8-tick turn (R1695: 4863 to Icicle Crash 4871, 4896 to Unstable Ice 4905).
   assert.deepEqual(Fight.prototype.special.call(fight), []);
+  assert.deepEqual(cast, [["icicle", 0]]);
   Fight.prototype.special.call(fight);
-  assert.deepEqual(delays, [9, 7]);
+  assert.deepEqual(cast, [["icicle", 0]], "Unstable Ice waits a tick");
+  Fight.prototype.process.call(fight);
+  assert.deepEqual(cast, [["icicle", 0], ["unstableIce", 1]]);
+  // From her turn: 9 after Icicle Crash; 1 + 7 after Unstable Ice, so 7 after its cast.
+  assert.deepEqual(delays, [9, 8]);
+
+  fight.over = true;
+  fight.nextSpecial = "unstableIce";
+  fight.attacks = 3;
+  Fight.prototype.special.call(fight);
+  Fight.prototype.process.call(fight);
+  assert.equal(cast.length, 2, "no Unstable Ice once she is down");
 });
 
 test("each tick on an icy pool hurts with the pool's sound", () => {

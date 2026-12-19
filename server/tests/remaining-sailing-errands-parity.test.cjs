@@ -168,7 +168,7 @@ function makeHarness(pluginFile, levels = {}, extraPlugins = []) {
     getPacketSender: () => sender, getFrameUpdater: () => null, sendMessage(message) { messages.push(message); },
     getInventory: () => inventoryApi,
     getEquipment: () => ({ get: (slot) => ({ getId: () => equipped.get(slot) ?? -1 }), getItems: () => [], hasItem: () => equipped.size > 0, refreshItems() {} }),
-    getSpellbook: () => ({ getInterfaceId: () => 218 }),
+    getSpellbook: () => ({ getInterfaceId: () => 218 }), getWeapon: () => ({ getCategory: () => 0 }),
     getSailing: () => sailing,
     getMovementQueue: () => movement,
     setUntargetable() {},
@@ -522,6 +522,9 @@ test('Prying Times writes the real port task and only advances when the crate is
   assert.equal(CacheDefinitions.resolveNpc(14967, { getVarbit: () => 19, getVarp: () => 0 }).id, 14969);
   assert.equal(h.hooks.variants[0]({ player: h.player, npcId: N.SQUAWKING_STEVE_BEANIE }), 'starting-off');
 
+  // rsprox 3455 tick 512 (normal world): Steve's log line sits beside the captain's log (31986).
+  assert.deepEqual(h.action(N.SQUAWKING_STEVE_BEANIE, 'tTzJQN', { kind: 'message' }).box, { items: [I.CAPTAINS_LOG_2] });
+  assert.deepEqual(h.action(N.SQUAWKING_STEVE_BEANIE, '6GZSFd', { kind: 'message' }).box, { items: [I.CAPTAINS_LOG_2] });
   h.action(N.SQUAWKING_STEVE_BEANIE, 'nbTB-L');
   assert.equal(h.quest.getStage(h.player), 5);
   const slots = h.attrs.get('port-tasks:slots');

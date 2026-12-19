@@ -181,6 +181,10 @@ test("Zanaris Market charges only after its frozen opener's crossing is accepted
   f.player.getInventory().add(new core.Item(diamond, 1));
   f.player.getTimers().registers(core.TimerKey.FREEZE, 10);
   const door = core.MapObjects.getPrivateArea(f.player, market.id, new core.Location(market.x, market.y, market.z));
+  const messages = [];
+  const send = f.player.sendMessage.bind(f.player);
+  t.mock.method(f.player, "sendMessage", (message, ...rest) => { messages.push(message); return send(message, ...rest); });
+  const payment = "You give the doorman a diamond.";
   const openAndPay = async () => {
     await f.connection.dispatch([{ type: "object_option", id: market.id, x: market.x, y: market.y, clickType: 1 }]);
     core.World.process();
@@ -192,6 +196,7 @@ test("Zanaris Market charges only after its frozen opener's crossing is accepted
   const refused = await openAndPay();
   assert.equal(refused.handled, true, "the toll dialogue consumes its final action");
   assert.equal(f.player.getInventory().getAmount(diamond), 1, "a refused crossing keeps the diamond");
+  assert.equal(messages.includes(payment), false, "a refused crossing sends no payment line");
   assert.equal(core.MapObjects.getPrivateArea(f.player, market.id, new core.Location(market.x, market.y, market.z)), door,
     "the closed market door remains in place while frozen");
   assert.deepEqual(at(f.player), [market.x, market.y]);
@@ -203,6 +208,8 @@ test("Zanaris Market charges only after its frozen opener's crossing is accepted
   const accepted = await openAndPay();
   assert.equal(accepted.handled, true);
   assert.equal(f.player.getInventory().getAmount(diamond), 0, "the retry charges one diamond");
+  // rsprox 232/00424 (rev 232, members world) tick 12980.
+  assert.deepEqual(messages.filter((m) => m === payment), [payment], "the accepted crossing sends the payment line once");
   core.World.process();
   assert.deepEqual(at(f.player), [market.x + 1, market.y], "the accepted crossing enters the market");
 });

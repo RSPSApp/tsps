@@ -109,7 +109,7 @@ function player() {
   }, { get: (t, key) => t[key] ?? ((...args) => { log.push([key, ...args]); return packet; }) });
   const p = { setEnteredAmountAction: action => { p.amountAction = action; }, attrs, items, configs, varbits, log, xp, messages: [], animations: [], prompt: null, text: '', index: nextIndex++,
     getAttribute: key => attrs.get(key), setAttribute: (key, value) => attrs.set(key, value), getInventory: () => inv,
-    getBanks: () => [{ getAmount: id => p.bank?.get(id) ?? 0 }], getSpellbook: () => ({ getInterfaceId: () => 218 }),
+    getBanks: () => [{ getAmount: id => p.bank?.get(id) ?? 0 }], getSpellbook: () => ({ getInterfaceId: () => 218 }), getWeapon: () => ({ getCategory: () => 0 }),
     getEquipment: () => ({ refreshItems: noop, get: () => p.amulet ? { getId: () => p.amulet } : null, getItems: () => p.amulet ? [{ getId: () => p.amulet }] : [] }),
     getSession: () => ({ sendClientPacket: frame => { log.push(['frame', Buffer.from(frame)]); return true; } }), getPacketSender: () => packet, getDialogueManager: () => p.manager, getUpdateFlag: () => ({ flag: noop }),
     getSkillManager: () => ({ addExperiences: (skill, amount) => xp.push([skill.getIndex(), amount]), getCombatLevel: () => p.combat ?? 3, getCurrentLevel: () => p.magic ?? 99, getMaxLevel: () => p.level ?? 99 }),
@@ -199,6 +199,7 @@ test('Scrambled citizen and King lines point the way and rally the men', () => {
   h.line(p, N.KING, 'Nezketi should be in the temple just south of here, Kauayotl will most likely be just outside.');
   assert.equal(h.quest.getStage(p), 14);
   assert.equal(h.npcs.length, 0, 'the men are world spawns the cache varbits show, not plugin spawns');
+  assert.equal(h.ground.length, 0, 'the hammer, saw and planks are world spawns too, not owner-only drops (#8550)');
   h.line(p, N.NEZKETI, "I think I can, but I'm going to need to be on top of my game. In other words, I'm going to need some tea.");
   assert.equal(p.varbits.get(16759), 1);
   h.emit('npc-dialogue:choice', { player: p, npcId: N.NEZKETI, option: 'I can get you some tea.' });
@@ -706,6 +707,7 @@ test('Scrambled whetstone and cart repairs use the real locs, take their time an
   assert.equal(p.items.get(I.ACATZINS_AXE_2), 1);
   h.itemActions.get("Acatzin's axe").Wield({ player: p, itemId: I.ACATZINS_AXE_2 });
   assert.ok(p.manager.getCurrent(), 'wielding the repaired axe is refused with a box');
+  assert.equal(p.text, 'This axe feels a little much for unfamiliar hands to wield it.');
   p.manager.reset();
 
   p.attrs.set('scrambled:man-kauayotl', 2);
@@ -963,6 +965,28 @@ test('Scrambled jigsaw locks a piece only when it is dropped upright on its spot
   assert.deepEqual(locks(), [14, 2, 23]);
   assert.equal(p.attrs.get('scrambled:jigsaw'), (1 << 14) | (1 << 2) | (1 << 23));
   assert.equal(h.quest.getStage(p), 24);
+});
+
+test('Scrambled damaged axe answers Inspect with the Wiki line, the repaired one does not (#8550)', () => {
+  const h = harness('Scrambled'), p = player();
+  const axe = h.itemActions.get("Acatzin's axe");
+  assert.equal(axe.Inspect({ player: p, itemId: I.ACATZINS_AXE_2 }), false, 'the repaired axe has no Inspect option');
+  assert.ok(!p.manager.getCurrent());
+  axe.Inspect({ player: p, itemId: I.ACATZINS_AXE });
+  assert.ok(p.manager.getCurrent(), 'the damaged axe shows a box');
+  assert.equal(p.text, 'The axe is damaged and needs repairing on a whetstone.');
+});
+
+test("Scrambled's hammer, saw and planks are permanent Tal Teklan spawns (#8550)", () => {
+  const spawns = require('../data/definitions/ground-items.json');
+  const at = (id, x, y) => spawns.filter(spawn => spawn.id === id && spawn.location.x === x && spawn.location.y === y && spawn.location.z === 0);
+  // Captures 3072 (tick 452, before the quest) and 1106 (ticks 4485-4935) send these on every zone load, public and permanent.
+  for (const [id, x, y] of [[I.SAW, 1212, 3093], [I.HAMMER, 1207, 3108], [I.PLANK, 1238, 3076], [I.PLANK, 1235, 3074]]) {
+    const found = at(id, x, y);
+    assert.equal(found.length, 1, `item ${id} at ${x},${y}`);
+    assert.equal(found[0].respawn, 100);
+    assert.equal(found[0].members, true);
+  }
 });
 
 test('Scrambled workbench gives its twenty iron nails once (#8253)', () => {

@@ -114,6 +114,7 @@ module.exports = function registerEthicallyAcquiredAntiquitiesQuest(api) {
   const STOREROOM_KEY_ITEM_ID = ItemIdentifiers.STOREROOM_KEY_3; // 29906
   const DIADEM_ITEM_ID = 29907; // gameval eaa_diadem: the crate box and completion scroll model
   const TOOLS_ITEM_ID = 29908; // gameval eaa_tools: the tools box model
+  const TAI_BWO_SHIELD_ITEM_ID = ItemIdentifiers.BROODOO_SHIELD_5; // 6279, gameval broodoo_combatshield: the crate shield box
 
   const EMPTY_DISPLAY_OBJECT_ID = ObjectIdentifiers.EMPTY_DISPLAY_5; // 54693
   const DIADEM_DISPLAY_OBJECT_ID = ObjectIdentifiers.XERNAS_DIADEM; // 54694
@@ -320,11 +321,19 @@ module.exports = function registerEthicallyAcquiredAntiquitiesQuest(api) {
     [TOOLS_STEP]: TOOLS_ITEM_ID,
     [DISPLAY_AGAIN_STEP]: null,
     "1wx5TB": TATTERED_SAILS_ITEM_ID,
+    "-1DZ27": TATTERED_SAILS_ITEM_ID,
+    "123zW4": TATTERED_SAILS_ITEM_ID,
     [SAILS_REPAIRED_STEP]: SAILS_ITEM_ID,
+    [SAILS_REPLACED_STEP]: SAILS_ITEM_ID,
     [SAILS_RETURNED_STEP]: SAILS_ITEM_ID,
     zLd3nC: BETTYS_NOTES_ITEM_ID,
+    "9CiLQ7": BETTYS_NOTES_ITEM_ID,
+    /** The two-crate search's shield find (rsprox 243/920838 objectbox); the book and label finds have no capture. */
+    "1W8l53": TAI_BWO_SHIELD_ITEM_ID,
     [PICKPOCKET_STEP]: STOREROOM_KEY_ITEM_ID,
     [CRATE_SEARCH_STEP]: DIADEM_ITEM_ID,
+    /** The start refusal below 25 base Thieving: a text box on the Wiki transcript, not chat. */
+    jJSphm: null,
   };
 
   const VISITOR_QUESTION_LINE = "I was wondering if you'd seen anything unusual around the museum lately?";

@@ -146,6 +146,18 @@ module.exports = function registerPurgingStaffSpecialAttack(api) {
       super.start(character, target);
     }
 
+    /**
+     * Every special carries on with the weapon's normal attack afterwards. The magic cast teardown would reset
+     * combat for a player who is not autocasting (live 235/03323 tick 6418: the staff swings in melee), so only
+     * the temporary cast is cleared and recorded.
+     */
+    finished(character) {
+      const combat = character.getCombat();
+      const current = combat.getCastSpell();
+      combat.setCastSpell(null);
+      combat.setPreviousCast(current);
+    }
+
     hits(character, target) {
       const hits = super.hits(character, target);
       const player = character.isPlayer() ? character.getAsPlayer() : null;

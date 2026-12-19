@@ -4099,47 +4099,128 @@ test("blast mining on a real rock: one light per pot, ore rolled at the spawn's 
   const interact = (object, option) => PM.emitObjectInteraction({ player: f.player, objectId: object.getId(), option, clickType: 1, location: at,
     object, definition: core.CacheDefinitions.getObject(object.getId()) && { id: object.getId(), getName: () => core.CacheDefinitions.getObject(object.getId()).name, getInteractions: () => [option] }, handled: false });
   const use = (id, option) => { standing = core.MapObjects.get(id, at, null) ?? standing; interact(standing, option); };
+  const tick = (n) => { for (let i = 0; i < n; i++) core.TaskManager.process(); };
+  const dropped = t.mock.method(core.ItemOnGroundManager, "registerLocation");
+  const blast = () => {
+    use(28579, "Excavate"); tick(7);
+    use(28581, "Load"); tick(1);
+    use(28583, "Light"); tick(1 + 7 + 1);
+  };
+  const collect = () => PM.emitNpcInteraction({ player: f.player, npc: npcAt(t, f, "Operator", 1, 0), npcId: 7072,
+    definition: { getName: () => "Operator", getActions: () => ["Talk-to", null, "Collect"] }, clickType: 3, handled: false });
+  const sack = () => interact({ getId: () => 28592, getLocation: () => at }, "Deposit");
   use(28579, "Excavate");
+  assert.ok(core.MapObjects.get(28579, at, null), "the rock stands until the chisel animation is done");
+  tick(7);
   assert.ok(!core.MapObjects.get(28579, at, null), "the rock left the map");
   use(28581, "Load");
+  assert.equal(inventory.getAmount(13573), 1, "the dynamite goes in a tick later");
+  tick(1);
   assert.equal(inventory.getAmount(13573), 0, "dynamite loaded");
-  const dropped = t.mock.method(core.ItemOnGroundManager, "registerLocation");
   use(28583, "Light");
+  tick(1);
   assert.ok(!core.MapObjects.get(28583, at, null), "a second Light has nothing to click");
-  for (let i = 0; i < 8; i++) core.TaskManager.process();
-  assert.equal(dropped.mock.calls.length, 3);
-  assert.deepEqual([dropped.mock.calls[0].arguments[2].getX(), dropped.mock.calls[0].arguments[2].getY()], [1471, 3870], "at the rock");
+  tick(7 + 1);
+  assert.equal(dropped.mock.calls.length, 1, "one blasted ore per blast");
+  assert.deepEqual([dropped.mock.calls[0].arguments[2].getX(), dropped.mock.calls[0].arguments[2].getY()], [1472, 3870], "in front of the rock (this one faces east)");
+  tick(69);
+  assert.ok(core.MapObjects.get(28579, at, null), "the hard rock is back 69 ticks after the blast");
+  inventory.adds(13573, 1);
+  blast();
+  assert.equal(dropped.mock.calls.length, 2);
   skills.setCurrentLevel(core.Skill.MINING, 43); // the level at spawn counts, not this
-  for (const call of dropped.mock.calls.slice(0, 2)) inventory.add(call.arguments[1].clone());
-  interact({ getId: () => 28592, getLocation: () => at }, "Deposit");
+  for (const call of dropped.mock.calls) inventory.add(call.arguments[1].clone());
+  sack();
   assert.equal(inventory.getAmount(13575), 0);
-  PM.emitNpcInteraction({ player: f.player, npc: npcAt(t, f, "Operator", 1, 0), npcId: 7072,
-    definition: { getName: () => "Operator", getActions: () => ["Talk-to", null, "Collect"] }, clickType: 3, handled: false });
+  collect();
   assert.equal(inventory.getAmount(452), 2, `${f.messages.slice(-4)}`);
   assert.ok(done(f, "obtain-runite-ore-at-the-blast-mine"));
-  inventory.add(dropped.mock.calls[2].arguments[1].clone());
-  for (let i = 0; i < 100; i++) core.TaskManager.process();
+  tick(69);
   inventory.adds(13573, 1);
-  use(28579, "Excavate"); use(28581, "Load"); use(28583, "Light");
-  for (let i = 0; i < 8; i++) core.TaskManager.process();
-  assert.equal(dropped.mock.calls.length, 6);
-  for (const call of dropped.mock.calls.slice(3)) inventory.add(call.arguments[1].clone());
-  core.ItemOnGroundManager.registers(f.player, dropped.mock.calls[0].arguments[1].clone()); // first batch, dropped again
-  const batch = dropped.mock.calls[0].arguments[1].getMetaValue("blast-mine:batch");
+  blast();
+  assert.equal(dropped.mock.calls.length, 3);
+  inventory.add(dropped.mock.calls[2].arguments[1].clone());
+  tick(100);
+  inventory.adds(13573, 1);
+  blast();
+  assert.equal(dropped.mock.calls.length, 4);
+  inventory.add(dropped.mock.calls[3].arguments[1].clone());
+  core.ItemOnGroundManager.registers(f.player, dropped.mock.calls[2].arguments[1].clone()); // first batch, dropped again
+  const batch = dropped.mock.calls[2].arguments[1].getMetaValue("blast-mine:batch");
   const lying = () => core.World.getItems().filter((g) => !g.isPendingRemoval() && g.getItem().getMetaValue("blast-mine:batch") === batch).length;
   assert.ok(lying() > 0, "the re-dropped ore is on the ground");
-  for (let i = 0; i < 192; i++) core.TaskManager.process();
-  assert.equal(inventory.getAmount(13575), 3, "the later blast does not refresh the first batch's expiry");
+  tick(192);
+  assert.equal(inventory.getAmount(13575), 1, "the later blast does not refresh the first batch's expiry");
   assert.equal(lying(), 0, "re-dropped ore disintegrates with its batch");
   skills.setCurrentLevel(core.Skill.MINING, 75);
-  interact({ getId: () => 28592, getLocation: () => at }, "Deposit");
-  PM.emitNpcInteraction({ player: f.player, npc: npcAt(t, f, "Operator", 1, 0), npcId: 7072,
-    definition: { getName: () => "Operator", getActions: () => ["Talk-to", null, "Collect"] }, clickType: 3, handled: false });
+  sack();
+  collect();
   assert.equal(inventory.getAmount(452), 2, "boosting at deposit cannot turn an earlier low-level blast into runite");
-  assert.equal(inventory.getAmount(448), 3);
+  assert.equal(inventory.getAmount(448), 1);
   inventory.add(dropped.mock.calls[3].arguments[1].clone());
   PM.emitPlayerLogout({ player: f.player, username: f.player.getUsername() });
   assert.equal(inventory.getAmount(13575), 0, "logout destroys held blasted ore");
+});
+
+test("blast mining follows the live recording: animations, sounds, fuse, damage, graphics, respawn", (t) => {
+  core.RegionManager.loadMapFiles(1471, 3870);
+  const f = pactsCharacter(t, [1470, 3870, 0], [20]);
+  const player = f.player;
+  const inventory = player.getInventory();
+  const sender = player.getPacketSender();
+  const seqs = [], sounds = [], graphics = [], hits = [];
+  t.mock.method(player, "performAnimation", (animation) => seqs.push(animation.getId?.() ?? animation.id));
+  t.mock.method(sender, "sendSoundEffect", (id) => (sounds.push(id), sender));
+  t.mock.method(sender, "sendGlobalGraphic", (graphic, location) => (graphics.push([graphic.id, location.getX(), location.getY()]), sender));
+  t.mock.method(player.getCombat().getHitQueue(), "addPendingDamage", (list) => hits.push(...list.map((h) => h.getDamage())));
+  const dropped = t.mock.method(core.ItemOnGroundManager, "registerLocation");
+  player.getSkillManager().setCurrentLevel(core.Skill.MINING, 99);
+  for (const id of [1755, 590, 13573]) inventory.adds(id, 1);
+  const at = new core.Location(1471, 3870, 0);
+  let standing = core.MapObjects.get(28579, at, null);
+  const use = (id, option) => {
+    standing = core.MapObjects.get(id, at, null) ?? standing;
+    PM.emitObjectInteraction({ player, objectId: id, option, clickType: 1, location: at, object: standing,
+      definition: { id, getName: () => core.CacheDefinitions.getObject(id).name, getInteractions: () => [option] }, handled: false });
+  };
+  const tick = (n) => { for (let i = 0; i < n; i++) core.TaskManager.process(); };
+  const stands = (id) => !!core.MapObjects.get(id, at, null);
+  use(28579, "Excavate"); use(28579, "Excavate"); // a double click is one excavation
+  assert.deepEqual(seqs, [3102]);
+  assert.deepEqual(sounds, [1553]);
+  tick(6);
+  assert.ok(stands(28579) && player.getSkillManager().getExperience(core.Skill.MINING) === 0);
+  tick(1);
+  assert.ok(stands(28581), "the cavity appears seven ticks after the chisel starts");
+  use(28581, "Load");
+  assert.equal(seqs.at(-1), 832);
+  assert.ok(stands(28581));
+  tick(1);
+  assert.ok(stands(28583));
+  use(28583, "Light");
+  assert.deepEqual([seqs.at(-1), sounds.at(-1)], [3687, 2598]);
+  tick(1);
+  assert.ok(stands(28585));
+  const firemaking = player.getSkillManager().getExperience(core.Skill.FIREMAKING);
+  assert.ok(firemaking >= 50);
+  tick(6);
+  assert.ok(stands(28585) && hits.length === 0, "the fuse burns seven ticks");
+  tick(1);
+  assert.ok(stands(28587) && !stands(28579), "the rock is destroyed, not restored");
+  assert.ok(hits.length === 1 && hits[0] >= 12 && hits[0] <= 13, `${hits}`);
+  assert.deepEqual(sounds.slice(-3), [518, 511, 520]);
+  assert.deepEqual(graphics.at(-1).slice(0, 1), [157]);
+  assert.equal(dropped.mock.calls.length, 0, "the ore lands a tick later");
+  tick(1);
+  assert.equal(dropped.mock.calls.length, 1);
+  const ore = dropped.mock.calls[0].arguments;
+  assert.equal(ore[1].getAmount(), 1);
+  assert.deepEqual([ore[2].getX(), ore[2].getY()], [1472, 3870], "in front of the rock");
+  assert.deepEqual(graphics.at(-1), [86, 1472, 3870]);
+  tick(67);
+  assert.ok(stands(28587), "still destroyed 68 ticks after the blast");
+  tick(1);
+  assert.ok(stands(28579), "the hard rock is back 69 ticks after the blast");
 });
 
 test("a jar stored in the boss lair display", (t) => {

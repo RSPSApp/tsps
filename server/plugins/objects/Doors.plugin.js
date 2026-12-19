@@ -634,17 +634,22 @@ function defineDoorData({ ObjectIdentifiers: O, Sound }) {
       closeTicks: 2,
       openSoundId: 62,
     })),
-    // Haunted Mine crane-room door: public rsprox1768 (227.1),5898-5899/6033-6034.
-    // The closed wall stays in place; only its opener walks one tile across, with sound62.
+    // Haunted Mine crane-room door (hauntedmine_boss_door 4962), rev 243 normal-world recordings
+    // 923562 ticks 1415-1418 (east to west) and 1919-1922 (west to east), 923328 ticks 1269-1272: inviswall on the
+    // doorway, inactivepoordoor (1539) rotation 1 a tile west, door_open (62) as the opener steps
+    // across the tick after arriving, and the closed door back two ticks later.
     Object.freeze({
-      closed: [[core.ObjectIdentifiers.DOOR_137, 2799, 4453, 0, 0]],
-      opened: [],
+      closed: [[core.CacheDefinitions.getLocId("hauntedmine_boss_door"), 2799, 4453, 0, 0]],
+      opened: [
+        [NAMELESS_DOOR_LEAF_IDS.INVISWALL, 2799, 4453, 0, 0],
+        [core.CacheDefinitions.getLocId("inactivepoordoor"), 2798, 4453, 0, 1],
+      ],
       crossX: 2799,
       walkOver: true,
       strictCrossing: true,
-      retainClosed: true,
       operateBeforeMovement: true,
       faceTowardDoorOnCross: true,
+      closeTicks: 2,
       openSoundId: 62,
     }),
     // Haunted Mine's crystal door (hauntedmine_rewarddoor_l/_r 4963/4964), rev 243 run local 1002619
@@ -3207,14 +3212,6 @@ function handlePassThroughGate(player, objectId, location, object = null, outcom
     // `delayedSound` [id, cycles]: a second synth sent with the opening one, delayed (Bea's gate's gate_close).
     if (gate.delayedSound) core.Sounds.sendSound(player, new core.Sound(gate.delayedSound[0], 1, gate.delayedSound[1], 0));
   };
-  // Some doors are a retained blocker, not an open/close swap. Reuse the same scoped
-  // ordinary step and cleanup without inventing an open leaf or an auto-close timer.
-  if (gate.retainClosed) {
-    const accepted = stepThroughGate(player, gate, x, y, z);
-    if (outcome) outcome.crossingAccepted = accepted;
-    if (accepted) sendOpenSound();
-    return true;
-  }
   // standOnRow: an opener beside the wall's end (in reach, off the clicked row) first steps onto the
   // clicked leaf's tile on their side, so the crossing is straight along the row. The step is queued
   // on the next tick (the interaction runs after this turn's movement) and the gate's hold starts with it.

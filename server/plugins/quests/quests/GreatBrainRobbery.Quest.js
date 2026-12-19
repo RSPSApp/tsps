@@ -39,8 +39,8 @@
  * of the stairs are loc-teleports.json's.
  *
  * Gaps:
- * - the statue goes straight from Pull to Climb-down: how long 22352, the state between, shows is not
- *   recorded. The library ladder's two ends are inferred from the map; no recording climbs it;
+ * - the statue goes straight from Pull to Climb-down: 22352, the state between, is never shown.
+ *   The library ladder's two ends are inferred from the map, not checked against a recording;
  * - the plugin registers the peephole (22097) on the map's own (multiloc 22102) on login, and
  *   the crate hotspot (22457) only from Rufus's crate parts on (crateObjectIdFor); the
  *   cache's own brain_fenk_crate multiloc there (22489) is hidden at brain_crate 0. The tinderbox

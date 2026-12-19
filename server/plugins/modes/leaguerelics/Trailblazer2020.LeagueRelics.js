@@ -84,15 +84,36 @@ function bindsLand(roll) {
   roll.forceAccurate = true;
 }
 
+/** Fluid Strikes: 15% less damage (rounded to nearest) on a hit that is not fatal against `hitpoints`. */
+function cutUnlessFatal(entity, hit, hitpoints) {
+  if (!entity?.isPlayer?.() || !(hit?.getDamage?.() > 0) || !Common.effectActive(entity, fluid)) return;
+  if (hit.getDamage() >= hitpoints) return;
+  hit.setDamage(Math.round(hit.getDamage() * fluid.damageTakenMultiplier));
+}
+
 /**
- * Fluid Strikes: 15% less damage from every source (poison, recoil, queued typeless hits as well as combat hits,
- * rounded to nearest), but not a fatal one (Wiki, 4 November 2020). Taken where every hit lands, against the
- * hitpoints left at that moment, after any prayer or equipment cut.
+ * Combat hits the relic has already judged. A combat hit is cut where main's incoming-damage modifiers run
+ * (its roll, or its impact for a PendingHit), so everything that reads the hit before it lands (ring of
+ * recoil, Vengeance, Smite, the attacker's XP, the escape crystal) sees the cut damage; it is then left
+ * alone where it lands. A hit judged fatal stays uncut there too, as on main.
+ */
+const judged = new WeakSet();
+
+/** Fluid Strikes on a combat hit (Wiki, 4 November 2020: not a fatal one). */
+function combatDamageTaken(entity, hit) {
+  if (!hit || judged.has(hit)) return;
+  if (!entity?.isPlayer?.() || !Common.effectActive(entity, fluid)) return;
+  judged.add(hit);
+  cutUnlessFatal(entity, hit, entity.getSkillManager().getCurrentLevel(core.Skill.HITPOINTS));
+}
+
+/**
+ * Fluid Strikes on every other hit: "15% less damage from all sources" (poison, venom, recoil, queued typeless
+ * hits), but not a fatal one (Wiki, 4 November 2020). Taken where the hit lands, against the hitpoints left then.
  */
 function damageTaken({ target, hit }) {
-  if (!target?.isPlayer?.() || !(hit?.getDamage?.() > 0) || !Common.effectActive(target, fluid)) return;
-  if (hit.getDamage() >= target.getHitpoints()) return;
-  hit.setDamage(Math.round(hit.getDamage() * fluid.damageTakenMultiplier));
+  if (!hit || judged.has(hit)) return;
+  cutUnlessFatal(target, hit, target?.getHitpoints?.());
 }
 
 /**
@@ -112,6 +133,7 @@ function regen(event) {
 module.exports = function attach(api) {
   core = api.core;
   emitEvent = (name, payload) => api.emitCustomEvent(name, payload);
+  api.registerIncomingDamageModifier(combatDamageTaken);
   api.onCustomEvent("combat:damage-apply", damageTaken);
   api.onCustomEvent("stats:hitpoints-regen", regen);
   ({ quickShot: quick, fluidStrikes: fluid, doubleCast: cast } = Common.data.effects);

@@ -196,7 +196,8 @@ At 0 hitpoints, seq 9941. Five ticks later "Your Phantom Muspah kill count is: N
 `total_muspah_kills` 3752), the fight's length against the personal best ("Fight duration: m:ss.SS
 (new personal best)" or "... Personal best: ..."; m:ss to the nearest second with precise timing
 off, as Grid Master's "0:35"), and the loot on its centre tile. capture. The HUD fades 4 ticks
-after the kill count and clears 4 ticks after that (capture).
+after the kill count and clears 4 ticks after that (capture). Ours: that late hide names the Muspah's
+npc, so a boss HUD the player opened in those 4 ticks stays.
 The next Muspah spawns 30 seconds later (Wiki; the Leagues and Grid Master captures show the next
 one 20 ticks after the kill count, 25 after seq 9941).
 

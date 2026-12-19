@@ -26,6 +26,10 @@ const NO_JAR_MESSAGE = "You don't have an empty impling jar in which to keep an 
 // Matthias's transcript (npc-dialogues.json): the line that shows the falcon landing on the lent glove.
 const GLOVE_HAND_OUT = "The falconer gives you a large leather glove";
 const LOST_PREY_MESSAGE = "Your falcon has left its prey. You see it heading back toward the falconer.";
+// The yellow arrow over the falcon with its catch (Wiki, Falconry; rsprox 920669, rev 243, t5812/t5818):
+// current_hint_arrow 5, a reset and the NPC arrow when it settles; 0 and a reset when it is retrieved.
+const HINT_ARROW_VARBIT = "current_hint_arrow";
+const HINT_ARROW_NPC = 5;
 const NO_SPACE_MESSAGE = "You'll need to clear some space in your pack to catch this impling without a jar.";
 // A barehanded butterfly or moth (rsprox captures 95, 1634, 3279, 4051) or one netted without a jar
 // (capture 1001961, rev 242): the grab or throw, the creature's out-of-hands graphic and sound 7870
@@ -219,8 +223,27 @@ function retrieve({ player, npc }) {
   return true;
 }
 
+function pointAtFalcon(state) {
+  const sender = state.player.getPacketSender();
+  const varbit = H.core.CacheDefinitions.getVarbitId(HINT_ARROW_VARBIT);
+  if (varbit != null) sender.sendVarbit(varbit, HINT_ARROW_NPC);
+  sender.clearHintArrow();
+  sender.sendEntityHint(state.falcon);
+  state.hinted = true;
+}
+
+function clearFalconHint(state) {
+  if (!state.hinted) return;
+  state.hinted = false;
+  const sender = state.player.getPacketSender();
+  const varbit = H.core.CacheDefinitions.getVarbitId(HINT_ARROW_VARBIT);
+  if (varbit != null) sender.sendVarbit(varbit, 0);
+  sender.clearHintArrow();
+}
+
 function removeFalcon(state) {
   caught.delete(state.falcon); falcons.delete(state.player);
+  clearFalconHint(state);
   H.api.removeNpc(state.falcon);
   state.falcon.getPrivateArea()?.detach(state.falcon);
   if (hasFalcon(state.player)) gloves(state.player, H.core.ItemIdentifiers.FALCONERS_GLOVE_2);
@@ -611,6 +634,7 @@ function process() {
     if (state.appearAt !== undefined && H.tick >= state.appearAt && state.falcon.isRegistered()) {
       state.falcon.setVisible(true);
       state.appearAt = undefined;
+      pointAtFalcon(state);
     }
     if (H.tick < state.due && state.falcon.isRegistered()) continue;
     if (H.tick >= state.due) state.player.sendMessage(LOST_PREY_MESSAGE);

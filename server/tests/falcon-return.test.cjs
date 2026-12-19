@@ -149,3 +149,72 @@ test("retrieving a caught falcon sends no return flight", (t) => {
     recording.restore();
   }
 });
+
+/** Records the hint-arrow packets the falconry sends this player (the real PacketSender still sends them). */
+function recordHints(player) {
+  const sender = player.getPacketSender();
+  const log = [];
+  const varbit = core.CacheDefinitions.getVarbitId("current_hint_arrow");
+  for (const name of ["sendEntityHint", "clearHintArrow", "sendVarbit"]) {
+    const original = sender[name].bind(sender);
+    sender[name] = (...args) => {
+      if (name === "sendEntityHint") log.push(["arrow", args[0]]);
+      else if (name === "clearHintArrow") log.push(["reset"]);
+      else if (args[0] === varbit) log.push(["varbit", args[1]]);
+      return original(...args);
+    };
+  }
+  return log;
+}
+
+function catchOne(player, tick) {
+  const kebbit = spawnKebbit();
+  Catching.catchNpc({ player, npc: kebbit, npcId: spotted.npc });
+  for (let i = 0; i < 4; i++) tick();
+  const falcon = [...core.World.getNpcs()].find((npc) => npc?.getId() === spotted.falcon && npc.getOwner?.() === player);
+  assert.ok(falcon?.isVisible(), "the falcon settled on the prey");
+  return falcon;
+}
+
+// Wiki (Falconry): "A yellow arrow marks the location of the falcon with its catch." rsprox 920669 (rev 243,
+// normal world): current_hint_arrow 5, a reset and the NPC arrow on the catch (t5812); 0 and a reset on retrieve (t5818).
+test("a caught falcon gets the yellow hint arrow, cleared when it is retrieved", (t) => {
+  const { player, tick } = harness(t);
+  const random = Math.random;
+  const recording = recordProjectiles();
+  Math.random = () => 0;
+  try {
+    const log = recordHints(player);
+    const falcon = catchOne(player, tick);
+    assert.deepEqual(log, [["varbit", 5], ["reset"], ["arrow", falcon]]);
+    log.length = 0;
+    player.setLocation(new core.Location(falcon.getLocation().getX() - 1, falcon.getLocation().getY(), 0));
+    Catching.retrieve({ player, npc: falcon });
+    for (let i = 0; i < 2; i++) tick();
+    assert.equal(falcon.isRegistered(), false, "the falcon was retrieved");
+    assert.deepEqual([...log], [["varbit", 0], ["reset"]]);
+  } finally {
+    Math.random = random;
+    recording.restore();
+  }
+});
+
+test("the hint arrow is cleared when the falcon leaves its prey", (t) => {
+  const { player, tick } = harness(t);
+  const random = Math.random;
+  const recording = recordProjectiles();
+  Math.random = () => 0;
+  try {
+    const log = recordHints(player);
+    const falcon = catchOne(player, tick);
+    log.length = 0;
+    for (let i = 0; i < 100 && falcon.isRegistered(); i++) tick();
+    assert.equal(falcon.isRegistered(), false, "the falcon flew off");
+    // Other plugins may reset this player's arrow during the 100 ticks; the falconry's own clear is varbit 0 then a reset.
+    assert.deepEqual(log.slice(-2), [["varbit", 0], ["reset"]], JSON.stringify(log.map(([kind, value]) => [kind, typeof value === "object" ? "npc" : value])));
+    assert.equal(log.filter(([kind]) => kind !== "reset").length, 1, "one clear, no arrow sent again");
+  } finally {
+    Math.random = random;
+    recording.restore();
+  }
+});

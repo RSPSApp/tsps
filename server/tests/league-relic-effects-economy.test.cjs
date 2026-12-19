@@ -414,7 +414,11 @@ test("Golden God: automatic recasts execute with the original item and reject a 
   assert.equal(amount(player, I.COINS), value * 2, "a same-id replacement is never borrowed by a stale cast");
 });
 
-test("Golden God: the automatic recast keeps going after a spellbook switch, and leaves a Spellbook Swap alone (Wiki: Golden God)", (t) => {
+// Leagues V recordings 227/00075 (world 368: Lunar on at tick 10720, 43 automatic casts of 517,500 coins until tick
+// 10941) and 227/00086 (world 367: Lunar ticks 11716-11860) show the loop running on Lunar; Wiki, Golden God: "Automatic
+// alching will keep going if you switch spellbooks". 227/00086 tick 11349: a Spellbook Swap to the standard book ends,
+// back to Lunar, on the tick an automatic High Alchemy lands, and the loop carries on.
+test("Golden God: the automatic recast keeps going after a spellbook switch and ends a Spellbook Swap (rsprox 227/00075, 227/00086)", (t) => {
   const tasks = [];
   t.mock.method(core.TaskManager, "submit", (task) => tasks.push(task));
   const player = character("autorecastbook", "league", GOLDEN_GOD, 5);
@@ -423,16 +427,22 @@ test("Golden God: the automatic recast keeps going after a spellbook switch, and
   Math.random = () => 0.5;
   alch(player, I.RUNE_PLATEBODY);
   assert.equal(amount(player, I.COINS), value);
-  // Switched to Lunar mid-loop, with a Spellbook Swap pending from another cast.
+  // Switched to Lunar mid-loop.
   core.MagicSpellbook.changeSpellbook(player, core.MagicSpellbook.LUNAR, true);
-  player.setAttribute("lunar:spellbook-swap", true);
   cycle += 5;
   tasks.at(-1).execute();
   assert.equal(amount(player, I.COINS), value * 2, "the automatic cast still runs on the Lunar book");
   assert.equal(player.getSpellbook(), core.MagicSpellbook.LUNAR);
-  assert.equal(player.getAttribute("lunar:spellbook-swap"), true, "the recast is not the swap's one spell");
   assert.equal(player.getAttribute("magic:alchemy-queued")?.itemId, I.RUNE_PLATEBODY, "and it keeps recasting");
-  player.setAttribute("lunar:spellbook-swap", null);
+  // A Spellbook Swap to the standard book: the next automatic cast is its one spell.
+  core.MagicSpellbook.changeSpellbook(player, core.MagicSpellbook.NORMAL, true);
+  player.setAttribute("lunar:spellbook-swap", true);
+  cycle += 5;
+  tasks.at(-1).execute();
+  assert.equal(amount(player, I.COINS), value * 3, "the automatic cast runs during the swap");
+  assert.ok(!player.getAttribute("lunar:spellbook-swap"), "the automatic cast ends the swap");
+  assert.equal(player.getSpellbook(), core.MagicSpellbook.LUNAR, "back to Lunar");
+  assert.equal(player.getAttribute("magic:alchemy-queued")?.itemId, I.RUNE_PLATEBODY, "and the loop carries on");
   player.setAttribute("magic:alchemy-queued", null);
 
   // A clicked cast still needs the standard spellbook.

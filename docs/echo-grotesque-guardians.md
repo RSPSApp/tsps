@@ -151,8 +151,10 @@ carry some of its text (Definitely Not Dusk's page gives Leagues V's Echo unique
   before with no spawn).
 - **Phase 2's threshold:** a third (360 hitpoints), not the Wiki's 30% (324): on the hit that takes
   Dusk below it (19 of 19; his bar at 18-20 afterwards, 20-23 before).
-- **Phase 2's cone:** one 25-32 hit, not the Wiki's "hits three times per attack": a player in the
-  cone and on the flames took three hits in all (237/01156 t8074: 18, 29, 19; t8086: 20, 32, 16).
+- **Phase 2's cone:** one hit of 25-34 (the Wiki's phase-2 maximum), not the Wiki's "hits three times
+  per attack": a player in the cone and on the flames took three hits in all (237/01156 t8074: 18, 29,
+  19; t8086: 20, 32, 16). The cone hits in the 9 flame-cone-flame ticks of 01156 and 01150 were 29, 29,
+  30, 31, 32, 33, 37, 37, 37; the 33 and 37 may be pact-boosted.
 - **The flame wall:** two hits of 15-20, not the infobox's "20 x 4" (four hits of up to 20): the
   same two hits beside the cone's one.
 

@@ -323,9 +323,13 @@ test('phase 2 on the hit that takes Dusk below a third (recorded): he leaps sout
   const line = player.tileGraphics.filter((g) => g.id === ids.spotanims.line);
   assert.equal(line.length, 8, 'straight down: one tile a step');
   assert.equal(player.damage.length, 0);
-  ticks(fight, player, 1);
+  const rolls = [];
+  const roll = Common.randomInt;
+  Common.randomInt = (a, b) => { rolls.push([a, b]); return roll(a, b); };
+  try { ticks(fight, player, 1); } finally { Common.randomInt = roll; }
+  assert.ok(rolls.some(([a, b]) => a === 25 && b === 34), 'the phase-2 cone rolls up to 34 (237/01156 hits 29-37)');
   assert.equal(player.damage.length, 3, "in the cone and on the line: the cone's one hit and two flames (237/01156 t8074: 18, 29, 19)");
-  assert.ok(player.damage[0] >= 25 && player.damage[0] <= 32, 'the cone: 25-32');
+  assert.ok(player.damage[0] >= 25 && player.damage[0] <= 34, 'the cone: 25-34 in phase 2 (Wiki)');
   assert.ok(player.damage.slice(1).every((d) => d >= 15 && d <= 20), 'the flames: 15-20 each');
   // On the line but out of the cone: the flames alone.
   player.damage.length = 0;

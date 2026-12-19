@@ -660,6 +660,7 @@ export function render(host: WebGLOsrsRendererHost, time: number, deltaTime: num
         host.frameFogHeight = fogEnd > 0 ? fogOptions.fogHeight : 0;
         const fogBaseHeight = host.frameFogHeight > 0
             ? host.sampleHeightAtExactPlane(playerX, playerZ, host.getPlayerBasePlane()) : 0;
+        host.frameFogBaseHeight = fogBaseHeight;
 
         // Update scene uniform buffer
         profiler.startPhase("sceneUbo");

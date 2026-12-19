@@ -54,7 +54,8 @@ function step(player, pair, part) {
   const current = previous | (1 << part);
   if (current === previous) return;
   progress.set(player, current);
-  // The flower each player opened last in this pair, for its active_despawn.
+  // The flower each player opened last in this pair, for its active_despawn (243/923074 t4209). Ours, inferred:
+  // stepAt drops it when another pair is started, as that flower was reset to inactive_idle.
   (pair.lastSteps ??= new Map()).set(player, part);
   // "vale-totems:ent-trail-stepped" { player }: a step onto an ent's flower.
   Shared.api().emitCustomEvent("vale-totems:ent-trail-stepped", { player });

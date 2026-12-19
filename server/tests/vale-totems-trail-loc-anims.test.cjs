@@ -4,7 +4,8 @@
 // viewer a public nature_ent01_trail01_inactive_spawn_to_idle loc_anim with each flower's loc_add and
 // nature_ent01_trail01_inactive_despawn one tick before both flowers' loc_del; 242/900262 t866/867,
 // 243/923644 t790/791 and 243/923225 t3500 show active_despawn sent to the player who opened a flower, on
-// that same tick. Real Players, PlayerSession and ClientConnection, the production ents and a real move packet.
+// that same tick, and 243/923074 (world 567) tick 4209 shows it only on the last-opened flower of a completed
+// pair. Real Players, PlayerSession and ClientConnection, the production ents and a real move packet.
 const assert = require("node:assert/strict");
 const path = require("node:path");
 const { before, after, test } = require("node:test");
@@ -56,6 +57,29 @@ function actor(t, at) {
   return { player, connection, sent };
 }
 
+const animPacket = (flower, sequence) => {
+  const at = flower.getLocation();
+  return encodeLocAnim(flower.getId(), at.getX(), at.getY(), at.getZ(), flower.getType(), flower.getFace(), sequence);
+};
+const count = (who, flower, sequence) => {
+  const expected = animPacket(flower, sequence);
+  return who.sent.filter((packet) => Buffer.isBuffer(packet) && packet.equals(expected)).length;
+};
+
+/** A real move packet to a tile, the player's movement and the trail area, until they stand on it. */
+async function walk(who, [x, y]) {
+  who.player.needsPlacement = false; // the World add queues a placement, as after login
+  await who.connection.dispatch([{ type: "move", worldX: x, worldY: y, modifierFlags: 0, run: false }]);
+  who.connection.processTurnPackets();
+  const on = () => who.player.getLocation().getX() === x && who.player.getLocation().getY() === y;
+  for (let n = 0; n < 5 && !on(); n++) {
+    core.TaskManager.processWalkTo(who.player.getIndex());
+    who.player.getMovementQueue().process();
+    AreaManager.process(who.player);
+  }
+  assert.deepEqual([who.player.getLocation().getX(), who.player.getLocation().getY()], [x, y], `walked to ${x},${y}`);
+}
+
 test("ent trail flowers play the recorded public spawn/despawn and the opener's active_despawn", async (t) => {
   const seq = (name) => core.CacheDefinitions.getSeqId(name);
   const SPAWN = seq("nature_ent01_trail01_inactive_spawn_to_idle");
@@ -69,14 +93,6 @@ test("ent trail flowers play the recorded public spawn/despawn and the opener's 
   const flowerAt = (part) => {
     const id = core.CacheDefinitions.getLocId(`ent_totems_trail_part_${part}`);
     return core.ObjectManager.objectsAt(new core.Location(...tiles[part], 0)).find((object) => object.getId() === id);
-  };
-  const animPacket = (flower, sequence) => {
-    const at = flower.getLocation();
-    return encodeLocAnim(flower.getId(), at.getX(), at.getY(), at.getZ(), flower.getType(), flower.getFace(), sequence);
-  };
-  const count = (who, flower, sequence) => {
-    const expected = animPacket(flower, sequence);
-    return who.sent.filter((packet) => Buffer.isBuffer(packet) && packet.equals(expected)).length;
   };
   const tick = () => {
     for (const who of [stepper, watcher]) who.sent.length = 0;
@@ -97,16 +113,7 @@ test("ent trail flowers play the recorded public spawn/despawn and the opener's 
   const flowers = [flowerAt(0), flowerAt(1)];
 
   // A real move packet onto the first flower opens it for this player only.
-  stepper.player.needsPlacement = false; // the World add queues a placement, as after login
-  await stepper.connection.dispatch([{ type: "move", worldX: tiles[0][0], worldY: tiles[0][1], modifierFlags: 0, run: false }]);
-  stepper.connection.processTurnPackets();
-  const on = () => stepper.player.getLocation().getX() === tiles[0][0] && stepper.player.getLocation().getY() === tiles[0][1];
-  for (let n = 0; n < 3 && !on(); n++) {
-    core.TaskManager.processWalkTo(stepper.player.getIndex());
-    stepper.player.getMovementQueue().process();
-    AreaManager.process(stepper.player);
-  }
-  assert.deepEqual([stepper.player.getLocation().getX(), stepper.player.getLocation().getY()], tiles[0]);
+  await walk(stepper, tiles[0]);
   assert.equal(count(stepper, flowers[0], seq("nature_ent01_trail01_active_idle")), 1, "the step opened the first flower");
 
   let despawnTick = -1;
@@ -131,4 +138,42 @@ test("ent trail flowers play the recorded public spawn/despawn and the opener's 
   assert.ok(removedTick > 0, "the pair was removed");
   assert.equal(despawnTick, removedTick - 1, "the despawn animations play one tick before removal");
   assert.equal(removedTick - placed[0], 73, "first flower: removed 73 ticks after it was placed (243/923340)");
+});
+
+/** A pair placed by Trails itself on the given tiles; removed when the test ends. */
+function pairOn(t, tiles) {
+  const Trails = require("../plugins/minigames/valetotems/Trails.ValeTotems");
+  const pair = { ent: { destination: 1 }, parts: [] };
+  tiles.forEach((tile, part) => tile && Trails.placeFlower(pair, part, new core.Location(...tile, 0)));
+  tiles.forEach((tile, part) => tile && assert.ok(pair.parts[part], `flower ${part} placed on ${tile}`));
+  t.after(() => Trails.removePair(pair));
+  return pair;
+}
+
+test("a completed pair's active_despawn goes only on the flower opened last (243/923074 tick 4209)", async (t) => {
+  const Trails = require("../plugins/minigames/valetotems/Trails.ValeTotems");
+  const OPEN_DESPAWN = core.CacheDefinitions.getSeqId("nature_ent01_trail01_active_despawn");
+  const stepper = actor(t, [1370, 3350]);
+  const pair = pairOn(t, [[1371, 3350], [1372, 3350]]);
+  await walk(stepper, [1371, 3350]);
+  await walk(stepper, [1372, 3350]);
+  stepper.sent.length = 0;
+  Trails.despawnPair(pair);
+  assert.equal(count(stepper, pair.parts[0], OPEN_DESPAWN), 0, "the first-opened flower gets no active_despawn");
+  assert.equal(count(stepper, pair.parts[1], OPEN_DESPAWN), 1, "the last-opened flower gets active_despawn");
+});
+
+test("ours (inferred): a flower closed by starting another pair gets no active_despawn", async (t) => {
+  const Trails = require("../plugins/minigames/valetotems/Trails.ValeTotems");
+  const OPEN_DESPAWN = core.CacheDefinitions.getSeqId("nature_ent01_trail01_active_despawn");
+  const stepper = actor(t, [1373, 3350]);
+  const abandoned = pairOn(t, [[1374, 3350], null]);
+  const started = pairOn(t, [[1375, 3350], null]);
+  await walk(stepper, [1374, 3350]);
+  await walk(stepper, [1375, 3350]);
+  stepper.sent.length = 0;
+  Trails.despawnPair(abandoned);
+  Trails.despawnPair(started);
+  assert.equal(count(stepper, abandoned.parts[0], OPEN_DESPAWN), 0, "the closed flower of the abandoned pair gets none");
+  assert.equal(count(stepper, started.parts[0], OPEN_DESPAWN), 1, "the newly opened flower gets active_despawn");
 });

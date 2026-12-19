@@ -15,7 +15,7 @@ const I = {
 };
 class Item { constructor(id, amount) { this.id = id; this.amount = amount; } }
 const HITPOINTS = { name: "hitpoints" };
-T.setApi({ core: { Item, ItemIdentifiers: I, Skill: { HITPOINTS } } });
+T.setApi({ core: { Item, ItemIdentifiers: I, Skill: { HITPOINTS }, ChatType: { SPAM: "spam" } } });
 
 function player({ coins = 0, glasses = 0, hp = 10, maxHp = 50, items = [] } = {}) {
   const held = new Map();
@@ -31,6 +31,7 @@ function player({ coins = 0, glasses = 0, hp = 10, maxHp = 50, items = [] } = {}
     getAttribute: (key) => attributes.get(key),
     setAttribute: (key, value) => attributes.set(key, value),
     sendMessage: (text) => messages.push(text),
+    getPacketSender: () => ({ sendTypedMessage: (type, text) => messages.push(`${type}:${text}`) }),
     getInventory: () => ({
       getAmount: (id) => held.get(id) ?? 0,
       contains: (id) => (held.get(id) ?? 0) > 0,
@@ -112,6 +113,7 @@ test("the Rising Sun barmaids sell at 3 coins and buy back empty glasses at 2 ea
   action(p, "Kaylee", { type: "action", action: "receive", text: "a Wizard's mind bomb", id: "HdmZhe" });
   assert.equal(p.held.get(I.WIZARDS_MIND_BOMB), 1);
   assert.equal(p.held.get(I.COINS), 2);
+  assert.deepEqual(p.messages, ["spam:You buy a Wizard's Mind Bomb."]);
   action(p, "Kaylee", { type: "action", text: "All empty beer glasses are removed from the player's inventory.", id: "wJMf6s" });
   action(p, "Kaylee", { type: "action", action: "receive", text: "2 coins per empty beer glass", id: "0Iu3I4" });
   assert.equal(p.held.get(I.BEER_GLASS), 0);

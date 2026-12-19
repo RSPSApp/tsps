@@ -2111,7 +2111,7 @@ is `select_button` 512:84 and the unlock `confirm_button` 512:62 (rev 227's echo
   at login and after an unlock, which the one capture of it did not show). The slots' task counts
   go to the client as `structOverrides` of structs 5971-5975 (param 1010, read by script 3682),
   through LeagueMode's content packet. Shield, teleport and confirm clicks count only after View
-  Areas opened the interface.
+  Areas opened the interface, until it closes.
 - **The teleport** (512:82 on an unlocked area): the modal closes and a home-teleport cast lands
   the player within two tiles of the area's hub, as captured (Lumbridge, Brimhaven, Rellekka,
   Canifis, Al Kharid; the other hubs are the table's). No cooldown (some ninety casts in one

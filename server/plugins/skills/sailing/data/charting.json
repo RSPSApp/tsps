@@ -1,5 +1,5 @@
 {
-  "_sources": "Per spot (keyed by its cache row in table 154, without sailing_charting_ and _core): flavour = the lines live sends with the charting (rsprox captures, rev 235); location, location2 (a current duck's end, a weather troll's station spot) and a mermaid riddle's answer = the OSRS Wiki's Sea charting task list; drink.repeatable = the drinks the Wiki's Sealed crate table marks Repeatable. XP: rsprox (recordings from 2025-11-26 on; launch-day ones paid less) and the Wiki.",
+  "_sources": "Per spot (keyed by its cache row in table 154, without sailing_charting_ and _core): flavour = the lines live sends with the charting (rsprox captures, rev 235); location, location2 (a current duck's end, a weather troll's station spot) and a mermaid riddle's answer = the OSRS Wiki's Sea charting task list; drink.repeatable = the drinks the Wiki's Sealed crate table marks Repeatable. XP: rsprox (recordings from 2025-11-26 on; launch-day ones paid less) and the Wiki. seasWithoutRapids = the seas whose completion sends no rapids line (rsprox 939, 948; the other 67 seas send it in 907-948, 3455, 3467, 3792 and rev 243 922114, 922260), used while the cache's sailing_sea table carries no has_charting_rapids.",
   "xp": {
     "generic": 35,
     "spyglass": 50,
@@ -33,6 +33,7 @@
     "miscellaneous": 15000
   },
   "fullBonusXp": 100000,
+  "seasWithoutRapids": ["backwater", "porth_gwenith", "the_storm_tempor"],
   "spots": {
     "generic_board_port_sarim": {"uid": 0, "flavour": ["You note the position and contents of this port task board in your charts."], "location": [3030, 3198]},
     "generic_salvage_station_port_sarim": {"uid": 1, "flavour": ["This station is perfect for sorting any salvage you can pull up from shipwrecks. You make a note of it."], "location": [3029, 3207]},

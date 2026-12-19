@@ -53,9 +53,13 @@ function applyJusticiarDamage(entity, hitDamage, context = {}) {
   }
   const index = defenceBonusIndex(context);
   const bonus = Math.max(0, Number(player.getBonusManager?.()?.getDefenceBonus?.()?.[index] ?? 0));
+  // The reduction comes off the roll (Wiki: of the incoming damage, a minimum of 1): a hit cut to the health left
+  // (HitDamage.capTo) is reduced from its uncapped roll and capped again, so a 20 on 1 health still deals 1.
   const damage = hitDamage.getDamage();
-  const reduction = Math.max(1, Math.floor((damage * bonus) / 3000));
-  hitDamage.setDamage(Math.max(0, damage - reduction));
+  const rolled = hitDamage.getUncappedDamage?.() ?? damage;
+  const reduction = Math.max(1, Math.floor((rolled * bonus) / 3000));
+  hitDamage.setDamage(Math.max(0, rolled - reduction));
+  if (rolled > damage) hitDamage.capTo(damage);
 }
 
 module.exports = function registerJusticiarEffects(api) {

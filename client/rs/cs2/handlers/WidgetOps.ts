@@ -326,7 +326,10 @@ function initWidgetQuery(
     }
 
     const anchor =
-        anchorWidget ?? (anchorIndex === -1 ? root : findNestedDynamicChild(root, anchorIndex));
+        anchorWidget ??
+        (anchorIndex === -1
+            ? root
+            : (ctx.widgetManager.findComponentChild?.(root, anchorIndex) ?? findNestedDynamicChild(root, anchorIndex)));
     if (anchor) collect(anchor, mode === 2);
     return query;
 }
@@ -359,6 +362,7 @@ function getWidgetByUidAndChild(
     if (parent.children && childIndex >= 0) {
         const child =
             (parent.children[childIndex] as WidgetNode | null) ??
+            ctx.widgetManager.findComponentChild?.(parent, childIndex) ??
             findNestedDynamicChild(parent, childIndex);
         if (child) return child;
     }
@@ -561,7 +565,10 @@ export function registerWidgetOps(handlers: HandlerMap): void {
             // Direct index lookup - this is how OSRS works
             // Static widgets from cache are at their array index
             // Dynamic widgets created via CC_CREATE also go at their specified index
-            w = parent.children[childIndex] ?? findNestedDynamicChild(parent, childIndex);
+            w =
+                parent.children[childIndex] ??
+                ctx.widgetManager.findComponentChild?.(parent, childIndex) ??
+                findNestedDynamicChild(parent, childIndex);
         }
 
         //  (class28): only update scriptActiveWidget/scriptDotWidget on success.

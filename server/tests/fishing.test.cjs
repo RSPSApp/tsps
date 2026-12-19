@@ -423,8 +423,9 @@ test("the infernal harpoon cooks a third of its catch, runs on 5,000 charges and
   assert.equal(Guild.invisibleBoost({ getLocation: () => new Location(...Guild.OUTSIDE, 0) }), 0);
   assert.equal(Guild.invisibleBoost({ getLocation: () => new Location(...Guild.INSIDE, 0) }), 7);
 
-  // A dragon harpoon recharges an uncharged one.
-  const recharge = itemOnItem.find(([a, b]) => a === "Dragon harpoon" && b === "Infernal harpoon (uncharged)")[2];
+  // A dragon harpoon recharges an uncharged one (InfernalTools.js registers an any-item handler).
+  const recharge = (event) => itemOnItem.filter(([handler]) => typeof handler === "function")
+    .forEach(([handler]) => event.handled || handler(event));
   const owner = player({ inventory: [I.DRAGON_HARPOON, I.INFERNAL_HARPOON_UNCHARGED_] });
   recharge(use(owner));
   assert.deepEqual(owner.items.map((item) => item.getId()), [I.INFERNAL_HARPOON]);

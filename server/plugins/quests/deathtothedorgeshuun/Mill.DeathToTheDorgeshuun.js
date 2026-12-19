@@ -10,6 +10,8 @@ const { inside } = require("./Tour.DeathToTheDorgeshuun");
 const { createFight } = require("./Fight.DeathToTheDorgeshuun");
 
 const MILL = { minX: 3215, maxX: 3245, minY: 3272, maxY: 3296 };
+/** After the quest, the empty crates by the mill (rsprox 232/03179 tick 13286). */
+const EMPTY_CRATE_AFTER = "The crate is empty.";
 /** Ours: no source shows the trapdoor tried before the mill. */
 const LOCKED = "The trapdoor is locked.";
 const TRAPDOOR = [3230, 3286];
@@ -141,6 +143,13 @@ function createMill(api, ctx) {
 
   function searchCrate(event, empty) {
     const { player } = event;
+    if (empty && ctx.stage(player) >= STAGE.COMPLETE) {
+      // rsprox 232/03179 tick 13286 (dttd_main 13, complete): an empty crate at the mill, no Zanik line.
+      // Before the quest is unrecorded and keeps the plain crate line.
+      event.handled = true;
+      player.sendMessage(EMPTY_CRATE_AFTER);
+      return;
+    }
     if (!chapter(player) || !atMill(player)) return;
     event.handled = true;
     if (ctx.hasBit(player, BIT.CRATE) || stagehand.isPlaying(player)) return;

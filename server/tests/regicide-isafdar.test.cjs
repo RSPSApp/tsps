@@ -79,6 +79,54 @@ test("a chat closed mid-ambush: Talk-to on a scout resumes the scene, never anot
   assert.ok(x >= 2296 && x <= 2326 && y >= 3200 && y <= 3232, `still by the cave, not Eluned's Lletya teleport: ${x},${y}`);
 });
 
+// Audit of #7551: the ambush's delayed lines checked the stage only, so a teleport or death in the wait opened them
+// at the respawn or in Varrock. Either drops the scene; coming back to the exit starts it again.
+const LEAVE = {
+  teleport: (f) => f.player.moveTo(new core.Location(3213, 3424, 0)),
+  death: (f) => f.player.getSkillManager().setCurrentLevel(core.Skill.HITPOINTS, 0, false),
+};
+const elvesOf = (f) => Array.from(core.World.getNpcs()).filter((npc) => npc && [3414, 3415, 3416].includes(npc.getId())
+  && npc.getOwner?.() === f.player);
+for (const [how, leave] of Object.entries(LEAVE)) {
+  test(`Idris's challenge never opens after a ${how} in the two ticks before it`, async (t) => {
+    const f = actor(t, "exit", { bits: 1 << 1 });
+    h.PM.emitPlayerLogin({ player: f.player, username: f.player.getUsername() });
+    for (let i = 0; i < 12 && elvesOf(f).length === 0; i++) h.tick(f);
+    assert.equal(elvesOf(f).length, 1, "Idris has appeared");
+    assert.equal(h.shown(f), null, "and has not spoken yet");
+    leave(f);
+    h.ticks(f, 6);
+    assert.equal(h.shown(f), null, "no chat away from the scene");
+    assert.equal(elvesOf(f).length, 0, "the scene is dropped");
+    assert.equal(h.stage(f), 2);
+  });
+
+  test(`the scouts' part never opens after a ${how} while Idris goes down`, async (t) => {
+    const f = actor(t, "exit", { bits: 1 << 1 });
+    h.PM.emitPlayerLogin({ player: f.player, username: f.player.getUsername() });
+    for (let i = 0; i < 12 && !h.shown(f); i++) h.tick(f);
+    await h.continueLine(f);
+    await h.continueLine(f);
+    assert.equal(h.shown(f), null, "the scouts are shooting");
+    leave(f);
+    h.ticks(f, 10);
+    assert.equal(h.shown(f), null, "no chat away from the scene");
+    assert.equal(elvesOf(f).length, 0, "the scene is dropped");
+    assert.equal(h.stage(f), 2);
+  });
+}
+
+test("back at the exit after a teleport out of the ambush, Idris comes again", async (t) => {
+  const f = actor(t, "exit", { bits: 1 << 1 });
+  h.PM.emitPlayerLogin({ player: f.player, username: f.player.getUsername() });
+  for (let i = 0; i < 12 && elvesOf(f).length === 0; i++) h.tick(f);
+  LEAVE.teleport(f);
+  h.ticks(f, 6);
+  f.player.moveTo(new core.Location(...AT.exit));
+  for (let i = 0; i < 12 && !h.shown(f); i++) h.tick(f);
+  assert.equal(h.shown(f)?.text, "Halt human! What are you doing here?");
+});
+
 async function stepOver(t, roll) {
   const f = actor(t, "wire", { stage: 8 });
   t.mock.method(Math, "random", () => roll);

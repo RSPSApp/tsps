@@ -592,6 +592,27 @@ async function nativeRantzOp(f, npc, option) {
   await f.connection.dispatch(packets);
   for (let i = 0; i < 20 && !h.shown(f); i++) h.tick(f);
 }
+const CHOMPY_BIRD_OBJ = 2884;
+const HAT_BOX = (rank) => `<col=0000ff>~ Rantz gives you the hat ~<br><col=0000ff>~ as a reward for your chompy bird kill total. ~<br><col=000080>~ This is the hat for <col=800000>${rank} <col=000080>~`;
+/** The objectbox showing, with its raw text. */
+function box(f) {
+  const current = f.player.getDialogueManager().getCurrent?.();
+  return typeof current?.getItemId === 'function' ? { item: current.getItemId(), text: current.getText() } : null;
+}
+/** Records the Claim-hats skillmulti: each menu and each clientscript 2046 argument list. */
+function watchHatMenus(f) {
+  const menus = [], setups = [];
+  const sender = f.player.getPacketSender();
+  const send = sender.sendCreationMenu.bind(sender), script = sender.sendInterfaceScript.bind(sender);
+  sender.sendCreationMenu = (menu) => { menus.push(menu); return send(menu); };
+  sender.sendInterfaceScript = (id, args, ...rest) => { if (id === 2046) setups.push(args); return script(id, args, ...rest); };
+  return { menus, setups };
+}
+/** A click on the skillmulti's slot, as the client resumes it (270:15 + slot). */
+async function pickHatSlot(f, slot) {
+  await f.connection.dispatch([{ type: 'dialogue_continue', widgetId: (270 << 16) | (15 + slot), childIndex: 1 }]);
+  h.tick(f);
+}
 async function hatMenu(f) {
   for (let i = 0; i < 15 && h.shown(f)?.who !== 'menu'; i++) await h.continueLine(f);
   assert.equal(h.shown(f)?.who, 'menu', JSON.stringify(f.said.slice(-5)));
@@ -636,14 +657,18 @@ test('6551 native: postquest Claim-hats reaches the existing award branch', asyn
   const f = actor(t, { stage: 65, items: [[I.COMP_OGRE_BOW, 1]], attributes: { 'big-chompy-bird-hunting:chompy-kills': 30 } });
   const npc = h.spawn(f, RANTZ_PARENT, RANTZ_AT);
   assert.equal(npc.getContentId(f.player), 14794);
-  await nativeRantzOp(f, npc, 'Claim-hats'); await finishHatLines(f);
+  const watch = watchHatMenus(f);
+  await nativeRantzOp(f, npc, 'Claim-hats');
+  assert.equal(watch.menus.length, 1, 'Claim-hats opens the hat menu');
+  await pickHatSlot(f, 0);
   assert.equal(amount(f, OGRE_BOWMAN_HAT), 1, JSON.stringify(f.said.slice(-8)));
+  await finishHatLines(f);
   const claimed = f.player.getAttribute('big-chompy-bird-hunting:hats-claimed');
   assert.ok(claimed > 0);
   f.player.closeInterruptibleInterfaces();
   f.player.getInventory().deleteNumber(OGRE_BOWMAN_HAT, 1);
   f.player.getBank(0).add(new core.Item(OGRE_BOWMAN_HAT, 1), false);
-  await nativeRantzOp(f, npc, 'Claim-hats'); await finishHatLines(f);
+  await nativeRantzOp(f, npc, 'Claim-hats'); await pickHatSlot(f, 0); await finishHatLines(f);
   assert.equal(amount(f, OGRE_BOWMAN_HAT), 0, 'a claimed hat stored in the bank is not given again');
   assert.equal(f.player.getBank(0).getAmount(OGRE_BOWMAN_HAT), 1);
   assert.equal(f.player.getAttribute('big-chompy-bird-hunting:hats-claimed'), claimed);
@@ -688,10 +713,51 @@ for (const bow of ['OGRE_BOW', 'COMP_OGRE_BOW']) {
       .find(option => option === 'Check' || option === 'Check kills');
     assert.ok(option);
     await itemOp(f, I[bow], option);
-    assert.ok(messages(f).some(text => /125/.test(text) && /kills/.test(text)), JSON.stringify(messages(f)));
+    // The recorded total line with the count, then the Marksman band's rank line (ours, on 243/950003's pattern).
+    assert.deepEqual(messages(f).slice(-3), [
+      "You've scratched up a total of 125 chompy bird kills so far!",
+      "~ You're a Marksman! ~",
+      "You've killed a total of <col=7f0000>125</col> chompy birds so far! <col=0000ff>~ You're a Marksman! ~",
+    ]);
+    assert.deepEqual(box(f), { item: CHOMPY_BIRD_OBJ, text: "You've killed a total of <col=7f0000>125</col> chompy birds so far!<br><col=0000ff>~ You're a Marksman! ~" });
     assert.equal(amount(f, I[bow]), 1); assert.equal(stage(f), 65);
   });
 }
+
+test("post-quest Check kills at 1016 kills: total, Ogre Expert rank line and box (rsprox 243/950003 t386)", async (t) => {
+  const f = actor(t, { stage: 65, items: [[I.COMP_OGRE_BOW, 1]], attributes: { 'big-chompy-bird-hunting:chompy-kills': 1016 } });
+  // 950003 clicks op4 on the comp ogre bow (zogre_bow 4827).
+  assert.equal(ItemActionPacketListener.resolveInventoryWidgetAction(I.COMP_OGRE_BOW, 4)?.option?.startsWith('Check'), true);
+  await itemOp(f, I.COMP_OGRE_BOW, ItemActionPacketListener.resolveInventoryWidgetAction(I.COMP_OGRE_BOW, 4).option);
+  const text = "You've killed a total of <col=7f0000>1016</col> chompy birds so far!<br><col=0000ff>~ You're an Ogre Expert! ~";
+  assert.deepEqual(f.messages.map((m) => String(m.text)).slice(-3), [
+    "You've scratched up a total of 1016 chompy bird kills so far!",
+    "~ You're an Ogre Expert! ~",
+    "You've killed a total of <col=7f0000>1016</col> chompy birds so far! <col=0000ff>~ You're an Ogre Expert! ~",
+  ]);
+  assert.deepEqual(box(f), { item: CHOMPY_BIRD_OBJ, text });
+});
+
+test("post-quest Check kills between 1 and 29 kills sends no rank line (ours)", async (t) => {
+  const f = actor(t, { stage: 65, items: [[I.OGRE_BOW, 1]], attributes: { 'big-chompy-bird-hunting:chompy-kills': 29 } });
+  await itemOp(f, I.OGRE_BOW, "Check kills");
+  assert.deepEqual(f.messages.map((m) => String(m.text)).slice(-2), [
+    "You've scratched up a total of 29 chompy bird kills so far!",
+    "You've killed a total of <col=7f0000>29</col> chompy birds so far!",
+  ]);
+});
+
+test("post-quest Check kills at 0 kills: total, rank line and the chompy bird box (rsprox 243/923344 t423)", async (t) => {
+  const f = actor(t, { stage: 65, items: [[I.OGRE_BOW, 1]] });
+  await itemOp(f, I.OGRE_BOW, "Check kills");
+  const text = "You've killed a total of <col=7f0000>0</col> chompy birds so far!<br><col=0000ff><col=0000ff>You've not even started.";
+  assert.deepEqual(f.messages.map((m) => String(m.text)).slice(-3), [
+    "You've scratched up a total of 0 chompy bird kills so far!",
+    "<col=0000ff>You've not even started.",
+    text.replace("<br>", " "),
+  ]);
+  assert.deepEqual(box(f), { item: CHOMPY_BIRD_OBJ, text });
+});
 
 
 test('6551 native: hat thresholds, missing bows and full packs keep items and unclaimed rewards', async t => {
@@ -706,8 +772,38 @@ test('6551 native: hat thresholds, missing bows and full packs keep items and un
     assert.deepEqual(f.player.getInventory().getItems().map(item => [item.getId(), item.getAmount()]), before);
     if (full) {
       f.player.closeInterruptibleInterfaces(); f.player.getInventory().deleteNumber(I.LOGS, 1);
-      await nativeRantzOp(f, npc, 'Claim-hats'); await finishHatLines(f);
+      await nativeRantzOp(f, npc, 'Claim-hats'); await pickHatSlot(f, 0); await finishHatLines(f);
       assert.equal(amount(f, OGRE_BOWMAN_HAT), 1, 'the refused hat can be claimed once there is room');
     }
   }
+});
+
+test('Claim-hats: the hat menu, the reward box and the menu again (rsprox 243/923350 t2079-2086)', async t => {
+  const f = actor(t, { stage: 65, items: [[I.OGRE_BOW, 1]], attributes: { 'big-chompy-bird-hunting:chompy-kills': 30 } });
+  const npc = h.spawn(f, RANTZ_PARENT, RANTZ_AT);
+  const watch = watchHatMenus(f);
+  const free = f.player.getInventory().getFreeSlots();
+  await nativeRantzOp(f, npc, 'Claim-hats');
+  assert.equal(watch.setups.length, 1, JSON.stringify(f.said.slice(-4)));
+  assert.deepEqual(watch.setups[0].slice(0, 4), [33, 'Which hat would you like?|Chompy bird hat', free, OGRE_BOWMAN_HAT]);
+  assert.equal(watch.setups[0].at(-1), free);
+  await pickHatSlot(f, 0);
+  assert.equal(amount(f, OGRE_BOWMAN_HAT), 1);
+  assert.deepEqual(box(f), { item: OGRE_BOWMAN_HAT, text: HAT_BOX('Ogre Bowman') });
+  assert.ok(messages(f).includes(HAT_BOX('Ogre Bowman').replace(/<br>/g, ' ')));
+  await h.continueLine(f); h.tick(f);
+  assert.equal(watch.setups.length, 2, 'the menu opens again after the box');
+  assert.deepEqual(watch.setups[1].slice(0, 4), [33, 'Which hat would you like?|Chompy bird hat', free - 1, OGRE_BOWMAN_HAT]);
+});
+
+test('Claim-hats lists every earned hat, lowest first, and names the picked rank', async t => {
+  const f = actor(t, { stage: 65, items: [[I.COMP_OGRE_BOW, 1]], attributes: { 'big-chompy-bird-hunting:chompy-kills': 125 } });
+  const npc = h.spawn(f, RANTZ_PARENT, RANTZ_AT);
+  const watch = watchHatMenus(f);
+  await nativeRantzOp(f, npc, 'Claim-hats');
+  assert.deepEqual(watch.menus[0].getItems(), [2978, 2979, 2980, 2981, 2982, 2983]);
+  await pickHatSlot(f, 5);
+  assert.equal(amount(f, 2983), 1);
+  assert.equal(amount(f, OGRE_BOWMAN_HAT), 0, 'only the picked hat');
+  assert.deepEqual(box(f), { item: 2983, text: HAT_BOX('Marksman') });
 });

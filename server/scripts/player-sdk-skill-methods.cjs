@@ -257,6 +257,13 @@ function build(core) {
       inputs: [{ name: materials[0], count: recipe.amount ?? 1, any: materials }], outputs: [named(recipe.item)].filter(Boolean),
       at: { locs: ["Spinning wheel"], npcs: [], option: "Spin" }, members: recipe.members === true });
   }
+  // Soft clay: clay used with a container of water (Pottery.Crafting.js makeSoftClay, any of pottery.waterContainers), no XP. Without
+  // it the only soft clay a script could know came from soft clay rocks at Mining 70.
+  const waters = (crafting.pottery?.waterContainers ?? []).map(([full]) => named(full)).filter(Boolean);
+  if (waters.length && named("soft_clay")) {
+    add({ skill: "crafting", kind: "make", name: named("soft_clay"), level: 1, xp: 0, tools: [],
+      inputs: [{ name: named("clay"), count: 1 }, { name: waters[0], count: 1, any: waters }], outputs: [named("soft_clay")], at: null, members: false });
+  }
   for (const pot of crafting.pottery?.recipes ?? []) {
     add({ skill: "crafting", kind: "make", name: named(pot.unfired), level: pot.level ?? null, xp: pot.shapingXp ?? null,
       inputs: [{ name: named("soft_clay"), count: 1 }], outputs: [named(pot.unfired)].filter(Boolean), at: { locs: ["Potter's Wheel"], npcs: [], use: named("soft_clay") } });

@@ -171,3 +171,17 @@ test("skillMethods: Magic casts list their runes, and the spellbook teleports ar
   assert.deepEqual(named("Lassar Teleport").quests, ["Desert Treasure I"]);
   assert.equal(named("Lassar Teleport").members, true);
 });
+
+test("skillMethods: Crafting lists soft clay, clay softened with a container of water, as Pottery.Crafting.js makes it", async (t) => {
+  // A potter's soft clay came only from soft clay rocks (Mining 70), so a script with clay and a bucket of water knew no way to it.
+  const bot = await scenario(t, { at: [3222, 3218, 0] });
+  const soft = bot.sdk.data.server.skillMethods({ skill: "crafting" }).find((m) => m.name === "Soft clay" && m.kind === "make");
+  assert.ok(soft, "a soft clay row");
+  const waters = require("../plugins/skills/data/crafting.json").pottery.waterContainers;
+  assert.deepEqual([soft.level, soft.xp, soft.at, soft.tools], [1, 0, null, []]);
+  assert.deepEqual(soft.inputs[0], { name: "Clay", count: 1 });
+  assert.equal(soft.inputs[1].count, 1);
+  assert.equal(soft.inputs[1].any.length, waters.length, "every container Pottery.Crafting.js accepts");
+  assert.ok(soft.inputs[1].any.includes("Bucket of water") && soft.inputs[1].any.includes(soft.inputs[1].name));
+  assert.deepEqual(soft.outputs, ["Soft clay"]);
+});

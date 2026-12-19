@@ -29,6 +29,8 @@
  * `at.menu`, the label the make menu shows when it is not the product's name (Pottery: the wheel's "Set of cups" makes an Unfired cup).
  * `at: { ground: true }` when the item is clicked where it lies and never goes in the inventory (bull and giant bones, buried on the ground).
  * `at.npcIds`, when only some NPCs of those names count (a pickpocket target that claims only its ids: the H.A.M. storeroom guards).
+ * `at.entry`, on a rune behind Mysterious ruins, how its altar is entered: `{ locs, locIds, tile, use, wear }`, the ruins, the tile
+ * beside them, a talisman used on them or a tiara worn (any one of each).
  * Where the source has no level or XP the field is null. `quests`:
  * the quests the row needs first, by name, only on a gated row: the skill's own (Herblore: Druidic Ritual, as the skill guide says) and the
  * recipe's (Herblore's Mixing.chooseRecipe: Sanfew serum needs Zogre Flesh Eaters, Extended super antifire Dragon Slayer II;
@@ -305,11 +307,20 @@ function build(core) {
       inputs: [{ name: named(pot.unfired), count: 1 }], outputs: [named(pot.fired)].filter(Boolean), at: { locs: ["Pottery Oven"], npcs: [], use: named(pot.unfired), menu: label }, ...gate });
   }
 
-  for (const [altarId, altar] of require("../plugins/skills/Runecrafting.plugin").altars()) {
+  // An altar behind Mysterious ruins (Runecrafting.plugin ruinsEntries) says how it is entered, `at.entry`: the ruins (`locs`, `locIds`), the
+  // tile beside them (`tile`), a talisman used on them (`use`, any one) or a tiara worn (`wear`, any one). Kourend's Blood and Soul Altars,
+  // which bind dark essence fragments and stand in the open, and the Astral altar have none.
+  const Runecrafting = require("../plugins/skills/Runecrafting.plugin");
+  const entries = Runecrafting.ruinsEntries?.() ?? new Map();
+  const darkEssence = core.ItemIdentifiers?.DARK_ESSENCE_FRAGMENTS;
+  for (const [altarId, altar] of Runecrafting.altars()) {
     const essence = (altar.essence?.ids ?? []).map(itemName).filter(Boolean);
+    const ruins = (altar.essence?.ids ?? []).includes(darkEssence) ? null : entries.get(altar.runeId);
+    const entry = ruins ? { locs: ["Mysterious ruins"], locIds: ruins.ruinsIds, tile: ruins.outside, use: ruins.talismans.map(itemName).filter(Boolean),
+      wear: ruins.tiaras.map(itemName).filter(Boolean) } : null;
     add({ skill: "runecrafting", kind: "make", name: itemName(altar.runeId), level: altar.level ?? null, xp: altar.xp ?? null,
       inputs: essence.length ? [{ name: essence[0], count: 1, any: essence }] : [], outputs: [itemName(altar.runeId)].filter(Boolean),
-      at: { locs: [core.ObjectDefinition?.forId?.(altarId)?.getName?.() ?? "Altar"], npcs: [], option: "Craft-rune", locId: altarId } });
+      at: { locs: [core.ObjectDefinition?.forId?.(altarId)?.getName?.() ?? "Altar"], npcs: [], option: "Craft-rune", locId: altarId, ...(entry ? { entry } : {}) } });
   }
 
   const hunter = require("../plugins/skills/hunter/Data.Hunter").build(core);

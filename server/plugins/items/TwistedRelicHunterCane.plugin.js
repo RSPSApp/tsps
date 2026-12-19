@@ -26,6 +26,7 @@ const SPOTANIM = "league_twisted_relic_unlock_spot";
 const SOUNDS = [[4215, 8], [4211, 44], [4213, 80], [4212, 104]];
 
 let core;
+let api;
 
 function wearsFullSet(player) {
   const worn = new Set(player.getEquipment().getItems().map((item) => item?.getId?.() ?? -1));
@@ -33,12 +34,21 @@ function wearsFullSet(player) {
 }
 
 function relicEmote({ player }) {
+  // The Emotes tab's gates (Emotes.plugin.js performEmote): a click during a cape emote's stall is ignored, and
+  // busy or in combat refuses. The Wiki (Twisted cane): "This emote cannot be performed while in combat."
+  if (player.getCombat().isAnimationStalled()) return true;
+  if (player.busy() || api.getCombatFactory().inCombat(player)) {
+    player.sendMessage("You cannot do this right now.");
+    return true;
+  }
   if (!wearsFullSet(player)) {
     player.sendMessage(NOT_WEARING_SET);
     return true;
   }
   const { Animation, Graphic, GraphicHeight } = core;
+  player.getSkillManager().stopSkillable();
   player.getMovementQueue().reset();
+  player.setFollowing(null);
   player.performAnimation(new Animation(SEQUENCE));
   const spotanim = core.CacheDefinitions.getSpotanimId(SPOTANIM);
   if (spotanim !== null && spotanim !== undefined) player.performGraphic(Graphic.atHeight(spotanim, GraphicHeight.SPELL_CAST));
@@ -48,10 +58,11 @@ function relicEmote({ player }) {
 
 module.exports = {
   name: "TwistedRelicHunterCane",
-  description: "The worn Twisted cane's Twisted Relic Emote: refused with the live message unless the full Twisted relic hunter (t3) outfit is worn.",
+  description: "The worn Twisted cane's Twisted Relic Emote: refused with the live message unless the full Twisted relic hunter (t3) outfit is worn, and refused in combat.",
   members: true,
   _test: { relicEmote, NOT_WEARING_SET, SOUNDS },
-  register(api) {
+  register(pluginApi) {
+    api = pluginApi;
     core = api.core;
     api.onItemAction("Twisted cane", { "Twisted Relic Emote": relicEmote });
   },

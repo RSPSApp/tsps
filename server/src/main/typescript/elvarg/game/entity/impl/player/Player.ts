@@ -1046,7 +1046,7 @@ export class Player extends Mobile {
      * closes), a pending object/NPC route and the combat interaction end, the face target and the
      * animation reset, and a repeating skilling action stops (tsps also ends a make-X loop, which
      * live leaves unrecorded). Normal-world rsprox captures 238/01227 t514 and t805 (walk),
-     * 228/00603 t270 (route), sequence and spotanim -1 on every open (238/01227 t805). The face
+     * 228/00603 t270 (route), sequence and spotanim -1 on all 77 distinct normal-world opens in the index (238/01227 t805). The face
      * and skilling stops are recorded only in Leagues V (227/1000296 t5356, 227/1000507 t226,
      * corroboration only). docs/interface-interruption.md.
      */

@@ -25,7 +25,7 @@ On the open tick, live:
   the shortcut never runs, and the player clicks the tunnel again at t275. Leagues V, corroboration only: 227/1000561 t12352 (a rope); Leagues
   VI, corroboration only: 237/01107 t2052; Deadman, corroboration only: 241/1001440 t6213.
 - **Face target and animation:** cleared. `sequence -1` and `spotanim -1` are sent on the open
-  tick of all 80 normal-world opens in the index, even idle (224/01463 t659, 228/00603 t270,
+  tick of all 77 distinct opens on normal worlds in the index (80 open clicks), even idle (224/01463 t659, 228/00603 t270,
   238/01227 t805). `face_pathingentity` null is recorded only in Leagues V (227/1000296 t5356,
   corroboration only); tsps clears the face target with the combat interaction
   (`Player.stopAction`).

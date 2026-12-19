@@ -40,7 +40,7 @@
  *  - The Wiki lists each raw bone as a guaranteed drop only while the quest still wants it;
  *    this plugin answers `npc-drops:quest-item` for the rows in npc-drops.json, so the tables
  *    own the drop and it stops as soon as the bone is handed in or the quest completes.
- *  - No recording made after the update shows the cleaning: its pace and animation are ordinary
+ *  - The cleaning was not checked against a recording made after the update: its pace and animation are ordinary
  *    cooking's (Cookers.Cooking.js), and it sends no message.
  *  - The item's Empty option (the wiki's bone-loss warning) is not implemented, so bones cannot be
  *    destroyed here.

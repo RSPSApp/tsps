@@ -124,12 +124,17 @@ function inPlace(key, x, y) {
 /**
  * The map tile a tile stands for: a tile inside the entity's templated instance (a private boss
  * fight, x >= 8192) is the tile of the chunk it copies, so the areas and places a task names (the
- * source map's) apply there too. Any other tile is returned as it is.
+ * source map's) apply there too - but only in an instance that opts in with `countsAsSourceMap()`
+ * returning true (a private copy of the very place the tasks name, such as the Hueycoatl's arena or
+ * Amoxliatl's chamber). Other templates borrow a map square that is not where they are (the
+ * Nightmare Zone dream copies the King Black Dragon's lair, in the Wilderness), so their tiles, like
+ * any other, are returned as they are.
  */
 function sourceTile(entity, x, y, z = 0) {
   const area = entity?.getPrivateArea?.();
+  if (typeof area?.getChunk !== "function" || area.countsAsSourceMap?.() !== true) return { x, y };
   const at = new core.Location(x, y, z);
-  if (typeof area?.getChunk !== "function" || !area.contains?.(at)) return { x, y };
+  if (!area.contains?.(at)) return { x, y };
   const localX = x - area.getBaseX();
   const localY = y - area.getBaseY();
   const chunk = area.getChunk(z, localX >> 3, localY >> 3);

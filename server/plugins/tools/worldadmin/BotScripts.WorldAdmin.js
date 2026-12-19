@@ -229,8 +229,7 @@ function plans(api) {
 
 function savePlan(api, body) {
   if (body?.remove === true) {
-    const result = control(api, "plan-delete", { id: body.id });
-    forgetStartupPlan(result.removed);
+    const result = control(api, "plan-delete", { id: body.id }); // sdk.plan's "bots:plan-removed" takes it out of BOT_PLANS_RUN
     return { removed: result.removed };
   }
   const rows = (body?.rows ?? []).map(({ routine, script, team, ...row }) => ({ ...row, script: routine ?? script }));
@@ -422,7 +421,7 @@ function planSave(api, body) {
 }
 
 function planDelete(api, body) {
-  forgetStartupPlan(control(api, "plan-delete", { id: body?.id }).removed);
+  control(api, "plan-delete", { id: body?.id }); // sdk.plan's "bots:plan-removed" takes it out of BOT_PLANS_RUN
   return overview(api);
 }
 
@@ -525,8 +524,11 @@ function startupSet(api, body) {
   return startupGet(api);
 }
 
-/** A deleted plan leaves BOT_PLANS_RUN when the .env sets it (the built-in default is left alone). */
-function forgetStartupPlan(id) {
+/**
+ * "bots:plan-removed" (sdk.plan's remove, whichever surface deleted it): the plan leaves BOT_PLANS_RUN when the .env sets
+ * it (the built-in default is left alone).
+ */
+function forgetStartupPlan({ id } = {}) {
   if (!id) return;
   deletedPlans.add(id);
   const value = process.env[KEY];
@@ -671,4 +673,9 @@ async function scriptBotRoutes(request, response, url, api) {
   throw new HttpError(405, "Method not allowed");
 }
 
-module.exports = { scriptBotRoutes, catalogOf, snapshot, activities, groups, resolveActivity, useEnvFiles: (files) => { envFilesOverride = files; } };
+/** WorldAdmin's register: a plan deleted anywhere leaves BOT_PLANS_RUN. */
+function registerBotScripts(api) {
+  api.onCustomEvent("bots:plan-removed", forgetStartupPlan);
+}
+
+module.exports = { scriptBotRoutes, registerBotScripts, forgetStartupPlan, catalogOf, snapshot, activities, groups, resolveActivity, useEnvFiles: (files) => { envFilesOverride = files; } };

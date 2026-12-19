@@ -6,7 +6,7 @@ const { createRequestHandler, HttpError, send } = require("./worldadmin/Http.Wor
 const { playerRoutes } = require("./worldadmin/Players.WorldAdmin");
 const { PLAYER_TOOLS_CONFIG } = require("./worldadmin/PlayerTools.WorldAdmin");
 const { botRoutes } = require("./worldadmin/Bots.WorldAdmin");
-const { scriptBotRoutes } = require("./worldadmin/BotScripts.WorldAdmin");
+const { scriptBotRoutes, registerBotScripts } = require("./worldadmin/BotScripts.WorldAdmin");
 const { readPluginZip, downloadPluginRelease, savePluginZip, deletePluginZip } = require("./worldadmin/PluginZip.WorldAdmin");
 
 // The world config page's own HTTP listener (spec "Saving", "Restart", "Access").
@@ -423,6 +423,7 @@ module.exports = {
   register(api) {
     pluginApi = api;
     api.onServerStartup(startWorldAdmin);
+    registerBotScripts(api);
   },
   _test: { stop: stopWorldAdmin, reloadCertificate: () => reloadCertificate(httpServer, access.tls) },
 };

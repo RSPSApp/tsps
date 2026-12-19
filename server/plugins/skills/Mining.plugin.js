@@ -384,8 +384,19 @@ const ALL_ROCKS = [...ROCKS, ...ORE_VEINS, ...ESSENCE_ROCKS];
 const ROCK_BY_NAME = new Map(ALL_ROCKS.map((rock) => [rock.objectName, rock]));
 let activeSessions;
 const ACTIVE_MINERS = new Set();
-/** player -> consecutive successful rolls on one rock type ("mining:streak"); it outlives a rock running dry, so five gem rocks (one gem each) can add up. */
+/** player -> consecutive successful rolls on one rock type in one mine ("mining:streak"); it outlives a rock running dry, so five gem rocks (one gem each) can add up. */
 const ROLL_STREAKS = new Map();
+const MINE_SPAN = 64;
+
+/**
+ * Two rocks in one mine: within MINE_SPAN tiles, a dungeon tile (y 6400 up) folded onto the surface
+ * above it, so Shilo Village's surface and underground gem rocks are one mine and Lunar Isle's are
+ * another ("Mine 5 gem rocks in a row without failing in Shilo Village").
+ */
+function sameMine(a, b) {
+  const fold = (y) => (y >= 6400 ? y - 6400 : y);
+  return Math.abs(a.x - b.x) <= MINE_SPAN && Math.abs(fold(a.y) - fold(b.y)) <= MINE_SPAN;
+}
 // Ore taken so far from rocks that give several before going (`yield`), by the standing rock.
 const ROCK_YIELDS = new WeakMap();
 // Saves belong to the standing rock and are cleared when it is exhausted. Tracking the
@@ -1055,10 +1066,12 @@ class MiningTask extends Task {
       pluginApi.emitCustomEvent("mining:attempt", attempt);
       const landed = result ?? (attempt.success ? { outcome: state.rock.outcomes ? rollOutcome(state.rock) : null } : null);
       // "mining:streak" { player, rock, streak }: rolls landed in a row on one rock type, ended by a miss, a
-      // different rock or logging out; a rock running dry does not end it (a league's "Mine 5 gem rocks in a row without failing").
+      // different rock, another mine or logging out; a rock running dry does not end it (a league's "Mine 5 gem
+      // rocks in a row without failing in Shilo Village").
       const run = ROLL_STREAKS.get(player);
-      const streak = landed ? (run?.rock === state.rock.objectName ? run.streak : 0) + 1 : 0;
-      if (landed) ROLL_STREAKS.set(player, { rock: state.rock.objectName, streak });
+      const at = { x: rockObject.getLocation().getX(), y: rockObject.getLocation().getY() };
+      const streak = landed ? (run?.rock === state.rock.objectName && sameMine(run.at, at) ? run.streak : 0) + 1 : 0;
+      if (landed) ROLL_STREAKS.set(player, { rock: state.rock.objectName, streak, at });
       else ROLL_STREAKS.delete(player);
       if (landed) pluginApi.emitCustomEvent("mining:streak", { player, rock: state.rock.objectName, streak });
       if (!landed) continue;
@@ -1381,6 +1394,7 @@ module.exports = {
   swingAnimation,
   wearsBreathingFilter,
   rollOutcome,
+  sameMine,
   isMiningActive(player) {
     return ACTIVE_MINERS.has(player);
   },

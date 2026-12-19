@@ -60,7 +60,7 @@ shortcut-facing or full quest parity, nor a rendered retail comparison.
 ## Tower of Magic, Lord Trobin and Mount Karuulm — issue #5158 items 1-3, 5-7
 
 Facts from rsprox captures local 1002701, 1002734 (rev 242) and 1002943 (rev 243), three
-full runs of the tower, and the rsprox.net index for Mount Karuulm (about 100 climbs, rev 231-243).
+full runs of the tower, and the rsprox.net index for Mount Karuulm (`mount_karuulm_shortcut_rocks_low` 34397 in 25 recordings, `mount_karuulm_shortcut_rocks` 34396 in 10, rev 227-243).
 
 **Tower Mage (7052) at stage 3.** The talk is the player's "I need to speak to Lord Arceuus.",
 the mage's "We're currently facing an issue…", the player's "But it's important…" and the mage's

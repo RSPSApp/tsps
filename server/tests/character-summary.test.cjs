@@ -114,6 +114,7 @@ test("dismissing the real welcome screen restores the custom summary after its s
   sender.sendRootInterface = id => { root = id; return sender; };
   sender.sendInterfaceFlags = () => sender;
   p.getUsername = () => "Test Player";
+  p.getDialogueManager = () => ({ refreshCurrent() {} });
   p.getSession = () => ({
     sendClientPacket(packet) {
       p.mounts.push([packet.targetUid, packet.groupId]);

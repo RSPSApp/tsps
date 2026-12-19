@@ -176,7 +176,7 @@ function register(api, common, talk) {
 
   /** t1087: two tiles north-east of the player, walking up to the tile north of them; he speaks two ticks on. */
   function meetIdris(player, anywhere = false) {
-    if (stage(player) !== STAGE.STARTED || elves.has(player)) return;
+    if (stage(player) !== STAGE.STARTED || elves.has(player) || player.isDyingReturn?.() || player.getHitpoints() <= 0) return;
     const at = player.getLocation();
     if (!anywhere && !inExitArea(at)) return;
     const idris = spawn(player, NPC.IDRIS, [at.getX() + 2, at.getY() + 2, 0]);
@@ -185,6 +185,8 @@ function register(api, common, talk) {
     common.walkNpc(idris, [at.getX(), at.getY() + 1]);
     common.later(player, 2, () => {
       if (elves.get(player)?.idris !== idris || stage(player) !== STAGE.STARTED) return;
+      // Died or teleported in the wait: the scene is dropped, and coming back to the exit starts it again.
+      if (!common.present(player, idris)) return removeElves(player);
       idris.setPositionToFace?.(player.getLocation());
       talk.play(player, NPC.IDRIS, talk.V.ELVES, idris);
     });
@@ -247,7 +249,8 @@ function register(api, common, talk) {
       out.idris = null;
     });
     common.later(player, 5, () => {
-      if (stage(player) !== STAGE.STARTED) return;
+      if (stage(player) !== STAGE.STARTED || elves.get(player) !== out) return;
+      if (!common.present(player, morvran ?? essyllt)) return removeElves(player);
       for (const npc of [essyllt, morvran]) npc?.setPositionToFace?.(player.getLocation());
       talk.play(player, NPC.MORVRAN, talk.V.ELVES, morvran, (list) => {
         const index = list.findIndex((step) => step.id === talk.STEP.IDRIS_KILLED);
@@ -431,6 +434,7 @@ function register(api, common, talk) {
         { sound: SOUND.jump, delay: 20 },
         { wait: 2 },
         { msg: "You safely jump across." },
+        { run: () => api.emitCustomEvent("regicide:trap-passed", { player, trap: "jump" }) },
       ], { busyVarbit: true, agility: true });
       return;
     }
@@ -534,6 +538,8 @@ function register(api, common, talk) {
       common.run(player, [
         { walk: path },
         { msg: "You manage to skillfully pass the trap." },
+        // 237/01103 t1152: the league's "Cross a Trap in Isafdar" is awarded with this message.
+        { run: () => api.emitCustomEvent("regicide:trap-passed", { player, trap: "pass" }) },
       ], { busyVarbit: true, agility: true });
       return;
     }

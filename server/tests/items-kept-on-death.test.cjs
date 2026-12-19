@@ -45,7 +45,6 @@ const names = (items) => items.map((item) => item.getDefinition().getName());
 test('Bounty Hunter bots use normal death drops, including Protect Item', (t) => {
   const { PluginManager } = require('../dist/plugins/PluginManager');
   const { ItemOnGroundManager } = require('../dist/game/entity/impl/grounditem/ItemOnGroundManager');
-  const botLoot = require('../plugins/bots/DeathLoot.Bots');
   const at = new Location(3446, 4005);
   const whip = new Item(I.ABYSSAL_WHIP, 1);
   const sword = new Item(I.RUNE_SCIMITAR, 1);
@@ -69,14 +68,8 @@ test('Bounty Hunter bots use normal death drops, including Protect Item', (t) =>
     PluginManager.emitPlayerDeathItemDrop = emitItemDrop;
     ItemOnGroundManager.registerLocation = register;
   });
-  botLoot.initBotDeathLootCoreAccess({
-    getWorld: () => ({}),
-    getItemOnGroundManager: () => ({ registerNonGlobals: () => assert.fail('BH must use core drops') }),
-  });
-  PluginManager.emitPlayerDeathItemDrop = (event) => {
-    botLoot.handleBotDeathItemDrop(event);
-    return event.handled;
-  };
+  // No bot handler: a bot's drop takes the player route (nothing marks it handled).
+  PluginManager.emitPlayerDeathItemDrop = (event) => event.handled;
   ItemOnGroundManager.registerLocation = (owner, item, position) => {
     assert.equal(owner, killer);
     assert.equal(position, at);
@@ -453,6 +446,57 @@ test('an unkept upgraded staff splits into its staff and orb for a Wilderness ki
   preset.setMetaValue(Item.UNTRADEABLE_META, true);
   assert.deepEqual(split(fakePlayer({ items: [preset], location: WILDERNESS }), [preset]), ['Volatile Nightmare staff'],
     'a preset staff is deleted, never split into free components');
+});
+
+test('an unprotected Wilderness death of the bonecrusher necklace drops the tail and necklace for the killer and keeps the bonecrusher (Wiki)', (t) => {
+  const { PluginManager } = require('../dist/plugins/PluginManager');
+  const { ItemOnGroundManager } = require('../dist/game/entity/impl/grounditem/ItemOnGroundManager');
+  const emitItemDrop = PluginManager.emitPlayerDeathItemDrop;
+  const register = ItemOnGroundManager.registerLocation;
+  t.after(() => {
+    PluginManager.emitPlayerDeathItemDrop = emitItemDrop;
+    ItemOnGroundManager.registerLocation = register;
+  });
+  PluginManager.emitPlayerDeathItemDrop = (event) => event.handled;
+  const container = (items) => ({
+    getItems: () => items, getValidItems: () => items,
+    resetItems() { items.length = 0; return this; }, refreshItems() { return this; },
+  });
+  // `where` is the death spot; `worn` puts the necklace on (the amulet slot) instead of in the inventory.
+  const die = ({ where, skulled = false, protectItem = false, pvp = true, worn = false }) => {
+    const necklace = new Item(I.BONECRUSHER_NECKLACE, 1);
+    const inventory = container(worn ? [] : [necklace]);
+    const equipment = container(worn ? [necklace] : []);
+    const victim = {
+      ...fakePlayer({ items: [], skulled, protectItem, location: where }),
+      getInventory: () => inventory, getEquipment: () => equipment,
+      getUsername: () => 'Necklace', isPlayerBot: () => false, getDisplayName: () => 'Necklace',
+    };
+    const killer = pvp ? { getLocation: () => where, sendMessage() {}, isPlayer: () => true } : null;
+    const ground = [];
+    ItemOnGroundManager.registerLocation = (owner, item) => { ground.push(item); };
+    const kept = PlayerDeathTask.dropItems(victim, killer, where);
+    return { kept, ground, necklace };
+  };
+  for (const worn of [false, true]) {
+    const lost = die({ where: WILDERNESS, skulled: true, worn });
+    assert.deepEqual(names(lost.ground).sort(), ['Dragonbone necklace', 'Hydra tail'], `the killer's drop (worn: ${worn})`);
+    assert.deepEqual(names(lost.kept), ['Bonecrusher'], `only the bonecrusher stays (worn: ${worn})`);
+    assert.ok(!lost.kept.includes(lost.necklace) && !lost.ground.includes(lost.necklace), 'the necklace itself is gone');
+  }
+  // Protected: one of the kept items, so it stays whole (skulled with Protect Item keeps one item).
+  const protectedDeath = die({ where: WILDERNESS, skulled: true, protectItem: true });
+  assert.deepEqual(names(protectedDeath.kept), ['Bonecrusher necklace']);
+  assert.deepEqual(protectedDeath.ground, []);
+  const unskulled = die({ where: WILDERNESS });
+  assert.deepEqual(names(unskulled.kept), ['Bonecrusher necklace'], 'unskulled keeps three items');
+  // No player killer, or outside the Wilderness: whole, as before.
+  const pvm = die({ where: WILDERNESS, skulled: true, pvp: false });
+  assert.deepEqual(names(pvm.kept), ['Bonecrusher necklace']);
+  assert.deepEqual(pvm.ground, []);
+  const safe = die({ where: EDGEVILLE, skulled: true });
+  assert.deepEqual(names(safe.kept), ['Bonecrusher necklace']);
+  assert.deepEqual(safe.ground, []);
 });
 
 test('the Volatile and Eldritch specials show their cache graphics', () => {

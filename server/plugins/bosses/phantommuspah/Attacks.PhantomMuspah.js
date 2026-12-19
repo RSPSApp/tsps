@@ -1,5 +1,7 @@
 /**
- * The Phantom Muspah's attacks (docs/phantom-muspah.md), as captured:
+ * The Phantom Muspah's attacks, as the Leagues V and Grid Master recordings show
+ * (special-world, corroboration only: no normal-world recording of the boss exists;
+ * docs/phantom-muspah.md, Sources):
  * - Ranged (ranged, shielded and post-shield forms): seq 9922, projectile 2329, the hit two ticks
  *   later. Magic, about one attack in five: seq 9918 and spot 2319, the projectile (2327) two ticks
  *   later, the hit four ticks after the attack; Protect from Magic blocks it, else it corrupts.

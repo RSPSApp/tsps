@@ -6,6 +6,7 @@
  *
  * Passage names follow the quest file (`one` = the 2160 region, `two` = 1696, `three` = 1856).
  */
+const CameraShake = require("../../interface/CameraShake.plugin");
 const { createQuestScenes } = require("../QuestScenes");
 const { sendBossKillCount } = require("../../interface/BossKillCount.plugin");
 const LEVIATHAN_DATA = require("../../bosses/data/leviathan.json");
@@ -282,7 +283,7 @@ module.exports = function createScar(api, ctx) {
     if (level !== "full") return;
     sound(p, FULL_DISTURB_SOUND);
     const sender = p.getPacketSender();
-    for (let slot = 0; slot < 3; slot++) sender.sendCameraShake?.(slot, FULL_DISTURB_SHAKE, 0, 0);
+    for (let slot = 0; slot < 3; slot++) CameraShake.send(sender, "atmospheric", slot, FULL_DISTURB_SHAKE, 0, 0);
     later(p, 3, () => p.getPacketSender().sendCameraReset?.());
   }
 

@@ -994,8 +994,10 @@ test("Otto teaches bow firemaking and remembers an owned oak exercise through sa
     assert.ok(clickType > 0, "the active Otto definition offers Talk-to");
     await f.connection.dispatch([{ type: "npc_option", index: f.npc.getIndex(), clickType }]);
     for (let n=0; n<4; n++) turn(f);
-    const shown = await menu(f);
+    let shown = await menu(f);
     assert.ok(shown instanceof core.OptionDialogue, "registered Otto Talk-to reaches its actual native menu");
+    // A new player hears Otto's first-time introduction first (rsprox 243/920851).
+    if (shown.getOptions().includes("You think so?")) { await choose(f, shown, "You think so?"); shown = await menu(f); }
     return shown;
   }
   async function learn(f) {

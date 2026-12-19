@@ -2,7 +2,7 @@ const { z } = require("zod");
 // What a player's client was told (messages, client updates) and the scene it shows are the
 // player SDK's (plugins/player-sdk); the tools here read them the same way scripts do.
 const { track, takeMessages: takeTrackedMessages, takeClient: takeTrackedClient } = require("../../player-sdk/ClientView.PlayerSdk");
-const { scene, tile } = require("../../player-sdk/Scene.PlayerSdk");
+const { scene, tile } = require("./WorldLists.AgentMcp");
 
 // Shared helpers for the AgentMcp tool files: finding and driving players, waiting for them to
 // finish, and resolving things by name.
@@ -170,10 +170,11 @@ function createContext(core, server) {
     return status(find(username));
   };
 
-  const tool = (name, description, inputSchema, handler) =>
+  const tool = (name, description, inputSchema, handler, formatResult) =>
     server.registerTool(name, { description, inputSchema }, async (args) => {
       try {
-        return { content: [{ type: "text", text: JSON.stringify(await handler(args)) }] };
+        const result = await handler(args);
+        return formatResult?.(result, args) ?? { content: [{ type: "text", text: JSON.stringify(result) }] };
       } catch (error) {
         return { content: [{ type: "text", text: String(error?.message ?? error) }], isError: true };
       }

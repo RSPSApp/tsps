@@ -168,7 +168,7 @@ function player() {
     getNpcViewDistance: () => npcViewDistance,
     setNpcViewDistance: value => { npcViewDistance = value == null ? 15 : Math.max(1, Math.min(127, Math.trunc(value))); },
     getAttribute: key => attrs.get(key), setAttribute: (key, value) => attrs.set(key, value), getInventory: () => inv,
-    getBanks: () => [{ getAmount: id => p.bank?.get(id) ?? 0 }], getEquipment: () => ({ get: () => null, getItems: () => [], refreshItems: noop }), getSpellbook: () => ({ getInterfaceId: () => 218 }),
+    getBanks: () => [{ getAmount: id => p.bank?.get(id) ?? 0 }], getEquipment: () => ({ get: () => null, getItems: () => [], refreshItems: noop }), getSpellbook: () => ({ getInterfaceId: () => 218 }), getWeapon: () => ({ getCategory: () => 0 }),
     getSession: () => ({ sendClientPacket: frame => { log.push(['frame', Buffer.from(frame)]); return true; } }), getPacketSender: () => packet, getDialogueManager: () => p.manager, getUpdateFlag: () => ({ flag: noop }),
     getSkillManager: () => ({ addExperiences: (skill, amount) => xp.push([skill.getIndex(), amount]), addExperience: (skill, amount) => xp.push([skill.getIndex(), amount]), getCombatLevel: () => p.combat ?? 3, getCurrentLevel: () => p.magic ?? 99, getMaxLevel: () => p.level ?? 99 }),
     getMovementQueue: () => ({ reset() { return this; }, setBlockMovement(value) { p.blocked = value; return this; }, addSteps(to) { location = to; return this; }, addCheckpoint(to) { location = to; }, requestWalk(to) { location = to; return this; }, isBlockMovement: () => Boolean(p.blocked) }),
@@ -1011,7 +1011,7 @@ test('Perilous Moons completes naturally from Attala to the Moons on the real st
   assert.equal(stage(), 29);
   h.tick(2);
   const said = p.log.filter(row => row[0] === 'sendTypedMessage');
-  assert.ok(said.some(row => row[1] === core.ChatType.SPAM && row[2] === "Eyatlalli's voice echoes through the surrounding earth."));
+  assert.ok(said.some(row => row[1] === core.ChatType.SPAM && row[2] === "Eyatlalli's voice echoes through the surrounding earth..."));
   assert.ok(said.some(row => row[1] === core.ChatType.NPC_SAY && row[2] === 'Thank you, iknil. The Moons are sufficiently distracted. You should now return to me.'));
   assert.ok(!p.manager.getCurrent(), 'no conversation for a Moon');
   assert.ok(h.quest.buildJournal(p, h.quest).join(' ').includes('speak to Jessamine and Zuma'), 'the journal moves on at 29 once all three are down');
@@ -1543,10 +1543,16 @@ test('Perilous Moons tunnel gates use the expected destinations and leave the no
   assert.deepEqual([p.getLocation().getX(), p.getLocation().getY(), p.getLocation().getZ()], [1355, 9538, 0]);
   const messageCount = told();
   h.tick(5);
-  h.object(p, O.ENTRANCE_15, { x: 1356, y: 9536, z: 0 }, 1, ['Pass-through']);
+  h.object(p, O.ENTRANCE_15, { x: 1354, y: 9536, z: 0 }, 1, ['Pass-through']);
   h.tick(1);
   assert.deepEqual([p.getLocation().getX(), p.getLocation().getY(), p.getLocation().getZ()], [1512, 9563, 0]);
   assert.equal(told(), messageCount + 1);
+  h.tick(5);
+  p.moveTo(new core.Location(1355, 9538, 0));
+  h.object(p, O.ENTRANCE_15, { x: 1356, y: 9536, z: 0 }, 1, ['Pass-through']);
+  h.tick(1);
+  assert.deepEqual([p.getLocation().getX(), p.getLocation().getY(), p.getLocation().getZ()], [1512, 9563, 0]);
+  assert.equal(told(), messageCount + 2);
   h.tick(5);
   p.moveTo(new core.Location(1510, 9582, 0));
   h.object(p, O.ENTRANCE_17, { x: 1493, y: 9579, z: 0 }, 1, ['Pass-through']);
@@ -1594,6 +1600,7 @@ test('cache placements prove Perilous tunnel gates are real Pass-through objects
   const { RegionManager } = require('../dist/game/collision/RegionManager');
   RegionManager.init();
   for (const [id, x, y, z, lx, ly, lz] of [
+    [core.ObjectIdentifiers.ENTRANCE_15, 1354, 9536, 0, 1512, 9563, 0],
     [core.ObjectIdentifiers.ENTRANCE_15, 1356, 9536, 0, 1512, 9563, 0],
     [core.ObjectIdentifiers.ENTRANCE_17, 1527, 9670, 0, 1513, 9596, 0],
     [core.ObjectIdentifiers.ENTRANCE_17, 1512, 9560, 0, 1355, 9538, 0],

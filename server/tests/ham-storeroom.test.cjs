@@ -2094,3 +2094,74 @@ test('the guards already dead, as a count or as the bitmask an older save holds;
   assert.deepEqual(where(inside.p), [3166, 9623]);
   PM.emitPlayerLogout({ player: inside.p, username: inside.p.getUsername() });
 });
+
+test('Zanik walks to her shooting tile as recorded for each guard: shot with her last step, the tick after, or put there from a tile or two (#8247 item 7)', (t) => {
+  const api = { core };
+  const Scenes = require('../plugins/quests/QuestScenes').createQuestScenes(api);
+  const { createInfiltration } = require('../plugins/quests/deathtothedorgeshuun/Infiltration.DeathToTheDorgeshuun');
+  const SHOOT = 4206;
+  const f = actor(t, 2570, 5200, { stage: 5 });
+  // Only what fire() uses of the stagehand; its timers are the scenes' own, on the world's task clock.
+  const stagehand = {
+    Scenes,
+    at: (player, state, ticks, callback) => (ticks <= 0 ? callback() : Scenes.later(player, ticks, callback)),
+    anim: () => {}, projectile: () => {}, sound: () => {},
+  };
+  const marked = [];
+  const infiltration = createInfiltration(api, { script: {}, stagehand, setGuards: (player, index) => marked.push([player, index]) });
+  const npc = (id, x, y) => {
+    const made = core.NPC.create(id, at(x, y));
+    assert.equal(core.World.getNpcs().add(made), true);
+    t.after(() => core.World.getNpcs().removes(made));
+    return made;
+  };
+  /** Fires from (x, y) at a guard to the east, in `mode`; `inTask` fires from a scene timer, as guard 5 does. */
+  const run = (from, start, mode, inTask = false) => {
+    const zanik = npc(4509, ...start);
+    walkers.push(zanik);
+    t.after(() => walkers.splice(walkers.indexOf(zanik), 1));
+    // The guard only gives the facing and the bolt's end: off every path, so no case blocks another's.
+    const state = { cast: { zanik, guard9: npc(4518, 2590, 5230) } };
+    const trail = [];
+    // `trail[k]` is where she stands after tick k + 1; `shotAt` is k when the shot went out on tick k + 1.
+    let shotAt = null, afterAt = null;
+    marked.length = 0;
+    t.mock.method(zanik, 'performGraphic', () => { shotAt = trail.length; });
+    const go = () => infiltration.fire(f.p, state, 9, [...from, 0], [[2, () => { afterAt = trail.length; }]], mode);
+    if (inTask) Scenes.later(f.p, 1, go); else go();
+    for (let i = 0; i < 8; i++) { tick(); trail.push(where(zanik)); }
+    // The shot ran to its end: the guard is marked dead once, and what follows it comes on its tick.
+    assert.equal(marked.length, 1, `${mode}: one guard marked dead`);
+    assert.ok(marked[0][0] === f.p && marked[0][1] === 9, `${mode}: the guard she shot at`);
+    assert.equal(afterAt, shotAt + 2, `${mode}: the steps after the shot, counted from it`);
+    return { trail, shotAt };
+  };
+  const steps = (trail, start) => [start, ...trail].slice(1).map((tile, i, all) => {
+    const prev = i ? all[i - 1] : start;
+    return Math.max(Math.abs(tile[0] - prev[0]), Math.abs(tile[1] - prev[1]));
+  });
+
+  // Guard 3 (1002637 ticks 2245-2246): two tiles walked, the shot on the tick of the last step.
+  const third = run([2566, 5195], [2566, 5193], 'arrive');
+  assert.ok(steps(third.trail, [2566, 5193]).every((d) => d <= 1), `walked, never put: ${JSON.stringify(third.trail)}`);
+  const landed = third.trail.findIndex(([x, y]) => x === 2566 && y === 5195);
+  assert.equal(landed, 1);
+  assert.equal(third.shotAt, landed, 'the shot goes with her last step');
+  // Guard 5 (tick 2339): fired from a scene timer a step away, step and shot on one tick.
+  const fifth = run([2577, 5201], [2577, 5200], 'arrive', true);
+  assert.deepEqual(fifth.trail[0], [2577, 5201]);
+  assert.equal(fifth.shotAt, 0, 'with the step, on the timer\'s tick');
+  // Guard 1 (ticks 2176-2177): a step walked, the shot the tick after.
+  const first = run([2573, 5188], [2573, 5187], 'step', true);
+  assert.deepEqual(first.trail[0], [2573, 5188]);
+  assert.equal(first.shotAt, 1, 'a tick after the step');
+  // Guards 2 and 4 (ticks 2204, 2297): put there from a tile away, the shot the tick after; from further she walks all of it.
+  const second = run([2566, 5189], [2566, 5190], 'snap');
+  assert.deepEqual(second.trail[0], [2566, 5189]);
+  assert.equal(second.shotAt, 0);
+  const far = run([2577, 5195], [2573, 5195], 'snap');
+  assert.ok(steps(far.trail, [2573, 5195]).every((d) => d <= 1), `a long walk is not cut short: ${JSON.stringify(far.trail)}`);
+  const there = far.trail.findIndex(([x]) => x === 2577);
+  assert.ok(there > 0, `she gets there: ${JSON.stringify(far.trail)}`);
+  assert.equal(far.shotAt, there + 1, 'the tick after she gets there');
+});

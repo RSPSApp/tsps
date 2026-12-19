@@ -29,7 +29,7 @@ function magicLevel(player) {
   return player.getSkillManager().getCurrentLevel(Common.core.Skill.MAGIC);
 }
 
-/** The Enchanters Teleport: Magic 7 (boostable, Wiki). */
+/** The Enchanters Teleport: Magic 7 (boostable, Wiki), and no clue scrolls or caskets. */
 function enterEnchanting({ player, objectId }) {
   if (objectId !== Common.ids.locs.enchantPortal) return false;
   const { level, arrive } = Common.data.enchanting;
@@ -37,7 +37,10 @@ function enterEnchanting({ player, objectId }) {
     player.sendMessage(Common.message("level", { level, room: "Enchanting Chamber" }));
     return true;
   }
+  if (Common.refuseClues(player)) return true;
+  Common.warnIfCapped(player, "enchantment");
   player.moveTo(Common.toLocation(arrive));
+  Common.spam(player, Common.message("enchantingEntered"));
   return true;
 }
 

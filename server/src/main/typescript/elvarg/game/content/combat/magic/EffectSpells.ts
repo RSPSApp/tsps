@@ -103,7 +103,8 @@ export class EffectSpells extends Spell {
                 EffectSpells.startVengeanceCooldown(player);
                 player.performAnimation(new Animation(8316));
                 Sounds.playAreaSoundAt(player, Sound.VENGEANCE, 10);
-                player.performGraphic(new Graphic(726, GraphicHeight.HIGH));
+                // rsprox 236/911325 tick 8167 (normal world): seq 8316 with 726 at height 92.
+                player.performGraphic(new Graphic(726, GraphicHeight.SPELL_CAST));
                 player.getSkillManager().addExperiences(Skill.MAGIC, spell.baseExperience());
                 break;
         }

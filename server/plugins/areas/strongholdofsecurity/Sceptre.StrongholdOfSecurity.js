@@ -237,7 +237,8 @@ const hasSceptre = (player) => carries(player, ids.sceptre) || player.getEquipme
 // Wiki (Skull sceptre): Solztun imbues it with fancy, fighting or fancier boots "(equipped or in your inventory)".
 const hasBoots = (player, id) => carries(player, id) || player.getEquipment().contains(id);
 const carriesBoots = (player, boots = ids.boots) => boots.some((id) => hasBoots(player, id));
-const banksBoots = (player, boots) => boots.some((id) => player.getBanks().some((bank) => bank?.contains?.(id)));
+// Only ever or'd with carriesBoots; Bank.owns adds the bank tabs, a placeholder (amount 0) not counting.
+const banksBoots = (player, boots) => api.core.Bank.owns(player, boots);
 
 /**
  * Solztun's transcript conditions. The server has no RuneScape Authenticator, so the account

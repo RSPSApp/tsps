@@ -3,6 +3,8 @@ import fs from "node:fs";
 import { test } from "node:test";
 import { hdAuthoredFaceProfileIndex, resolveHdFaceProfile } from "../game/plugins/hd/HdFaceOverrides";
 import { ACTOR_VERTEX_STRIDE } from "../render/buffer/ActorNormals";
+import { Model } from "../rs/model/Model";
+import { measureNpcGroundContact, posedNpcGroundContact } from "../render/npc/NpcGroundContact";
 
 require.extensions[".glsl"] = (module, file) => { module.exports = fs.readFileSync(file, "utf8"); };
 for (const ext of [".png", ".jpg", ".webp"]) require.extensions[ext] = (module, file) => { module.exports = file; };
@@ -88,6 +90,51 @@ test("WebGPU batches keep extended, MSAA and depth player pipelines and label bi
     f.actors.drawDepth(f.pass);
     assert.deepEqual(f.draws.map(draw => draw.entries), [[0, 1], [0], [1]]);
     assert.ok(f.draws.every(draw => draw.pipeline === depth));
+});
+
+test("WebGPU snow reads the submitted opaque and alpha bodies, including every instanced NPC", () => {
+    const g = geometry(), npc = {}, player = {};
+    const model = Object.assign(new Model(), {
+        usedVertexCount: 9,
+        verticesX: Int32Array.of(-6, 6, 0, -25, 25, 0, -3, 3, 0),
+        verticesY: Int32Array.of(0, 0, -20, 0, 0, 0, 0, 0, 0),
+        verticesZ: Int32Array.of(0, 0, 5, -25, -25, 25, -2, -2, 3),
+        faceCount: 3,
+        indices1: Int32Array.of(0, 3, 6),
+        indices2: Int32Array.of(1, 4, 7),
+        indices3: Int32Array.of(2, 5, 8),
+        faceColors3: Int32Array.of(0, 0, 0),
+        faceAlphas: Int8Array.of(0, -48, 0),
+    });
+    const npcContact = measureNpcGroundContact(model);
+    assert.equal(npcContact?.width, 12, "the body, rather than its shadow, sets the width");
+    const airborne = posedNpcGroundContact(model, Int32Array.of(0, 0, 0, -1, -1, -1, -1, -1, -1),
+        Float32Array.of(1, 0, 0, 0, 0, 1, 0, -30, 0, 0, 1, 0), 1, 1);
+    assert.equal(airborne?.bottom, -30, "an unmoving shadow and marker stay at the floor as the body lifts");
+    const npcLift = 10;
+    const f = harness([
+        state([
+            { geometry: g, pipeline: npc, entry: 0, npcEcsId: 10, npcContact, npcLift },
+            { geometry: g, pipeline: npc, entry: 1, npcEcsId: 11, npcContact, npcLift },
+            { geometry: g, pipeline: npc, entry: 2 },
+            { geometry: g, pipeline: npc, entry: 3, cosmetic: true },
+            { geometry: g, pipeline: npc, entry: 8, npcEcsId: 13, npcContact: airborne, npcLift },
+            { geometry: g, pipeline: npc, entry: 9, npcEcsId: 14, npcLift },
+            { geometry: g, pipeline: player, entry: 4, playerPid: 2 },
+        ], [
+            { geometry: g, pipeline: npc, entry: 1, npcEcsId: 11, npcContact, npcLift },
+            { geometry: g, pipeline: npc, entry: 5, npcEcsId: 12, npcContact, npcLift },
+            { geometry: g, pipeline: player, entry: 6, playerPid: 7 },
+        ]),
+        { ...state([{ geometry: g, pipeline: npc, entry: 0, npcEcsId: 99, npcContact, npcLift }]), uniforms: { bindGroupFor: () => undefined } },
+    ]);
+    const snowActors = { players: new Set<number>(), npcs: new Map() };
+    f.actors.drawOpaque(f.pass, snowActors);
+    f.actors.drawAlpha(f.pass, snowActors);
+
+    assert.deepEqual(f.draws[0].entries, [0, 1, 2]);
+    assert.deepEqual([...snowActors.npcs.keys()], [10, 11, 12]);
+    assert.deepEqual([...snowActors.players], [2, 7]);
 });
 
 test("WebGPU a spot effect shares one actor record between opaque and alpha geometry", () => {

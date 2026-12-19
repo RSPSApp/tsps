@@ -1,3 +1,4 @@
+import { recorder } from "../common/debug/FrameRecorder";
 import type { PerformanceProfilerSnapshot } from "../common/debug/PerfSnapshot";
 
 /**
@@ -98,12 +99,14 @@ export class PerformanceProfiler {
     }
 
     startPhase(name: string): void {
+        recorder?.mark(name);
         if (!this.enabled) return;
         this.currentPhase = name;
         this.phaseStartTime = performance.now();
     }
 
     endPhase(): void {
+        recorder?.mark();
         if (!this.enabled || !this.currentPhase) return;
 
         const elapsed = performance.now() - this.phaseStartTime;

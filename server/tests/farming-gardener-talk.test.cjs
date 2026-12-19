@@ -22,7 +22,7 @@ const SELL_REPLY = "That depends on whether I have it to sell. What is it that y
 
 let N;
 before(async () => {
-  await h.setup([[3193, 3233], [3055, 3305], [1235, 3752]]);
+  await h.setup([[3193, 3233], [3055, 3305], [1235, 3752], [1364, 3318]]);
   // The game builder's shops, which the harness does not load: shops.json and the plugins' own.
   new ShopDefinitionLoader().load();
   ShopManager.initialize();
@@ -234,4 +234,44 @@ test("a deal whose payment left at the menu: the Wiki's no-payment answer, nothi
   assert.deepEqual(said.slice(-2), ["PLAYER: I'm afraid I don't have any of those at the moment.", "Fayeth: Well, I'm not wasting my time for free."]);
   assert.equal(state.protected, false);
   assert.notEqual(f.player.getPacketSender().getVarbit(98), 1);
+});
+
+// Leagues VI recordings 1098, 1100, 1102, 1104, 1105, 1108 and 1161 (rev 237): Aub is only ever on x 1361-1367,
+// y 3315-3321, one NPC index throughout. The Wiki's map pin (1366, 3321) is inside her tree patch.
+test("Aub spawns beside the Nemus Retreat tree patch, not in it, and wanders where she is recorded", () => {
+  const spawns = require("../data/definitions/npc-spawns.json").filter((spawn) => spawn.id === N.AUB);
+  assert.equal(spawns.length, 1);
+  const [{ x, y, level, wanderRadius }] = spawns;
+  const { RegionManager } = require("../dist/game/collision/RegionManager");
+  const blocked = (tileX, tileY) => RegionManager.blocked(new h.core.Location(tileX, tileY, level), null);
+  assert.ok(blocked(1366, 3321), "the tree patch is loaded and solid");
+  assert.ok(!blocked(x, y), "she stands on open ground");
+  assert.deepEqual([x - wanderRadius, x + wanderRadius, y - wanderRadius, y + wanderRadius], [1361, 1367, 3315, 3321]);
+});
+
+// Wiki, Alan (Farming Guild): "He can be paid to look after crops planted in the allotment, cactus and bush patches."
+// His spawn is (1265, 3734), wandering 2: the cactus (1264, 3747) is up to 15 tiles away, the southern allotment
+// (1267, 3723) up to 13, beyond the 10 the other gardeners reach.
+const ALAN = 8535;
+test("Farming Guild: Alan protects the cactus from the south edge of his wander (Wiki: Alan (Farming Guild))", async (t) => {
+  const f = h.actor(t, { at: [1264, 3740, 0], stage: 100, farming: 99 });
+  const cactus = guildPatch(1264, 3747);
+  assert.equal(cactus?.type, "CACTUS");
+  const state = Object.assign(Patches.stateFor(f.player, cactus), { crop: "CACTUS", status: "growing", stage: 1, protected: false });
+  const [[berries, count]] = Data.CROPS.get("CACTUS").payment;
+  f.player.getInventory().add(new h.core.Item(berries, count), false);
+  const alan = h.spawn(f, ALAN, [1265, 3732, 0]);
+  const said = await h.converse(f, () => h.talk(f, alan), ["Would you look after my crops for me?", "The Cactus Patch", "Okay, it's a deal."]);
+  assert.ok(said.at(-1)?.startsWith("Alan: That'll do nicely"), JSON.stringify(said));
+  assert.equal(state.protected, true);
+  assert.equal(f.player.getInventory().getAmount(berries), 0);
+});
+
+test("Farming Guild: Alan's 'which patch' names both allotments from the north edge of his wander (Transcript:Alan (Farming Guild))", async (t) => {
+  const f = h.actor(t, { at: [1264, 3736, 0], stage: 100, farming: 99 });
+  const alan = h.spawn(f, ALAN, [1265, 3736, 0]);
+  const said = await h.converse(f, () => h.talk(f, alan), ["Would you look after my crops for me?", "The Southern Allotment Patch"]);
+  assert.deepEqual(said.slice(1), ["PLAYER: Would you look after my crops for me?", "Alan: I might - which patch were you thinking of?",
+    "MENU[Select an option]: The Cactus Patch|The Northern Allotment Patch|The Southern Allotment Patch|The Bush Patch",
+    "Alan: You don't have any seeds planted in that patch. Plant some and I might agree to look after it for you."]);
 });

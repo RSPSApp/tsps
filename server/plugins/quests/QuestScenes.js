@@ -50,6 +50,13 @@ const COMBAT_TAB = [76, 593];
 const MAGIC_TAB = 82;
 const TABS = [[77, 320], [78, 629], [79, 149], [80, 387], [81, 541], [87, 116], [88, 216]];
 
+/** `api.core`, kept by `init` and every factory so the module-level tab helpers (also used outside quests) can reach it. */
+let core = null;
+
+function init(coreApi) {
+  if (coreApi) core = coreApi; // a mock api without core must not clear it
+}
+
 /**
  * cutscene_status and the gravestone marker, with NPC and ground item menus hidden while it is on.
  * Live toggles hidenpcops, hidelocops and hideobjops with cutscene_status in the same tick
@@ -78,6 +85,8 @@ function restoreSideTabs(player) {
   const sender = player.getPacketSender();
   const spellbook = player.getSpellbook().getInterfaceId();
   sender.sendTabInterface(0, COMBAT_TAB[1]).sendGameframeTabSetup(COMBAT_TAB[1]);
+  // Live sends 593:5 "Category: <name>" after every combat-tab mount; a bare re-mount leaves it blank.
+  core?.WeaponInterfaceManager?.sendCategoryText(player);
   sender.sendTabInterface(6, spellbook).sendGameframeTabSetup(spellbook);
   for (const [slot, group] of TABS) sender.sendTabInterface(slot, group).sendGameframeTabSetup(group);
   player.getInventory().refreshItems();
@@ -97,6 +106,7 @@ function setCutsceneInterface(player, on) {
 }
 
 function createQuestScenes(api, { onEnd, recoveryAttribute } = {}) {
+  init(api.core);
   const {
     ActionDialogue, Boundary, CountdownTask, DialogueChainBuilder, GameObject, Location, MultiChatboxPrompt,
     PrivateArea, StatementDialogue, TaskManager, TemplatedInstanceArea,
@@ -470,4 +480,4 @@ function createQuestScenes(api, { onEnd, recoveryAttribute } = {}) {
   };
 }
 
-module.exports = { createQuestScenes, CAMERA_RATES, setCutsceneInterface, hideSideTabs, restoreSideTabs };
+module.exports = { init, createQuestScenes, CAMERA_RATES, setCutsceneInterface, hideSideTabs, restoreSideTabs };

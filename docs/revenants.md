@@ -21,10 +21,14 @@
 - **Attack sounds:** only the captured ones play (hellhound 3717, pyrefiend 696).
 - **Ranged animation:** a revenant without a ranged animation in its cache list uses its attack animation for Ranged; no capture shows its own.
 - **Hit delays:** melee lands on the attack tick; Magic and Ranged use the player formulas for their distance (Magic `1 + ⌊(1 + d) / 3⌋`, Ranged `1 + ⌊(3 + d) / 6⌋`).
+- **Attack range 12:** in rsprox 1681 (revision 226, world 367, a normal world) tick 98, a revenant hobgoblin on 3241,10093 casts revenant magic (projectile 1415) at the player 12 tiles away on 3242,10081. That is the player's tile when the cast starts: every projectile's destination is the target's tile at the end of the tick before. 1679 tick 269 shows the same cast from another player. In the 16 normal-world recordings 1674–1689, all 21 attacks on the recorder have it in sight from its own side (as `CombatRange` checks an NPC's sight) and within 12 tiles. Apart from closing in to melee (in-sight steps at 2–5 tiles that end next to the player), a revenant steps toward its target only when it has no sight (at 8, 11, 12 and 13 tiles), so nothing there caps the range. The Wiki gives none. With the default max range of 7, a revenant keeps a target standing up to 19 tiles from its spawn (Wiki: Aggressiveness), and lets go of one further out. Since no revenant sets its own hunt range, it also notices a player up to 12 tiles from where it stands (`NpcDefinition.getHuntRangeFor`).
+- **Knight safespot (#8361):** from the knight spawn at 3228,10221, the guides lure the knight east along row 10225 and stand on 3244,10225, past the rock at 3243,10225. Two videos show this: "QUICKEST Rev Knight Safespot GUIDE" (youtube.com/watch?v=SCu8IOK0TTA, 0:06–0:12) and "Perfect Rev Knight Safespot". Their minimaps were matched to this cache's clipping. The knight stops at 3242,10225 with no line of sight. That tile is 16 tiles from the spawn. With the old attack range of 8 (aggression range 15), the knight let go of the player as they reached it and walked home. `revenant-knight-safespot.test.cjs` runs the scene with every plugin loaded.
+- **Retreating (not done):** later in the first guide, the player steps further from the spawn. The knight does not walk home but ends up against the rocks south of the spot (0:13–0:21), which looks like OSRS's retreat away from the attacker (osrs-docs: Retreat). Ours walks home by the shortest path, as every NPC here does.
 
 ## Bracelet of ethereum
 - **Charging:** use revenant ether on it, up to 16,000. Charging and "Check" send "The bracelet has 100 (<col=007f00>0.6%</col>) charges, it will not absorb ether from defeated revenants." (captured).
 - **Toggle-absorption:** "Your bracelet will now automatically absorb ether from defeated revenants." / "…will no longer…" (captured). It's saved per player. With it on, a defeated revenant's ether goes into the worn bracelet; otherwise it drops.
+- **Worn options:** both the charged and the uncharged bracelet offer "Check" and "Toggle absorption" (no hyphen) in the equipment tab (cache params 451-452); they do what the inventory's Check and Toggle-absorption do.
 - **While worn charged:**
   - each revenant attack keeps 25% of its damage and costs a charge (Wiki: −75%; the rounding down is ours);
   - revenants don't start fights with the wearer (tolerant), but fight back.
@@ -42,7 +46,7 @@
   - **blighted secondary:** `100/(250 − combat)`;
   - **looting bag**, and the imp, goblin and hobgoblin champion scrolls (1/5000).
 - **Ether:** always, 2 to `(⌊√combat⌋ + 1) × 2`, in even amounts.
-- **Placement:** drops land under the revenant for the killer. An amulet of avarice notes everything that can be noted.
+- **Placement:** drops land under the revenant for the killer, put down by NpcDrops (`npc-drops:place`) like any other kill's loot, so a worn ring of wealth with Currency collection on takes the coins into the pack (#8338). An amulet of avarice notes everything that can be noted.
 - **Not included:**
   - the Wilderness Slayer tertiaries (keys, totems);
   - the Ironman "most damage" rule.
@@ -86,7 +90,6 @@
 - **Ghosts:** five uninteractable ghosts (NPC 10474, no name or options), at the middle of where each was seen wandering in the captures. Their wander radius matches the observed spread (3–12 tiles). The Wiki only says "numerous ghosts", so these positions and the count are approximate.
 
 ## Follow-ups
-- singles-plus combat;
 - the Forinthry surge skull icon, and passing the surge on by killing a surged player;
 - the revenant weapons' ether charges;
 - the drop delay: OSRS shows the loot 5 ticks after the death animation, and our NPC death task uses 2.

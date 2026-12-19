@@ -19,6 +19,13 @@ function areaClass() {
     getName() {
       return 'Sunken Cathedral';
     }
+    /**
+     * The doorway cathedral plays its silence track from arrival (rsprox 20261209T204010). Resolved as the area's music,
+     * the selection falls back to the surrounding area's track when the player leaves instead of staying silent.
+     */
+    getMusicTrack() {
+      return this.session?.doorway ? Common.data.entrySong : null;
+    }
     isMulti() {
       return true;
     }
@@ -252,6 +259,7 @@ function enter(player, awakened = false) {
       return;
     const session = new Session(player);
     session.awakened = awakened;
+    session.doorway = true;
     sessions.set(player, session);
     session.area.enter(player);
     player.setAttribute(Common.INSIDE_ATTRIBUTE, true);
@@ -259,7 +267,6 @@ function enter(player, awakened = false) {
     player.moveTo(Common.location(Common.data.site.arrival));
     respawn(session);
     session.entrance(Common.data.objects.exit);
-    player.getPacketSender().sendSong(Common.data.entrySong);
   }, () => {
     if (sessionOf(player) && !sessionOf(player).ended)
       player.getPacketSender().sendSubInterface(Common.data.sanity.helper, Common.data.sanity.interface, 1);

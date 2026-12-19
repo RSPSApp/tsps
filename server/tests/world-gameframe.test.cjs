@@ -445,6 +445,7 @@ test('generic chests load on free-to-play worlds without members-only chest plug
     'plugins/Chests.plugin.js': fs.readFileSync(require.resolve('../plugins/objects/Chests.plugin.js'), 'utf8'),
     'plugins/ArriveDelay.js': fs.readFileSync(require.resolve('../plugins/objects/ArriveDelay.js'), 'utf8'),
     'plugins/HeldOpen.js': fs.readFileSync(require.resolve('../plugins/objects/HeldOpen.js'), 'utf8'),
+    'plugins/LocRevert.js': fs.readFileSync(require.resolve('../plugins/objects/LocRevert.js'), 'utf8'),
   };
   for (const name of ['Quests', 'Clans', 'RandomEvents', 'GiantLairs']) {
     files[`plugins/${name}.plugin.js`] = plugin(name);

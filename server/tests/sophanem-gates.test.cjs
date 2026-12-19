@@ -90,6 +90,11 @@ function nativeActor(t, from, running) {
   connection.player = player;
   session.setPlayer(player);
   session.setTurnPacketProcessor(() => connection.processTurnPackets());
+  // Since #6941 the gates refuse during Icthlarin's Little Helper's quarantine (until stage 15, PREPARATIONS:
+  // docs/sophanem-gates.md); these tests cross as a player the High Priest lets come and go.
+  const icthlarin = require("../plugins/quests/QuestRuntime").getRegisteredQuests().find((q) => q.key === "ictlharins_little_helper");
+  assert.ok(icthlarin, "Icthlarin's Little Helper is registered");
+  icthlarin.setStage(player, 15);
   player.setRunning(running);
   for (let turns = 0; turns < 3; turns++) core.World.process();
   player.setRunEnergyUnits(9000);

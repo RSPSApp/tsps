@@ -203,6 +203,27 @@ test("no minigame script carries trigger logic: when bots come is a plan's busin
   }
 });
 
+test("the top Bounty Hunter band draws eligible builds and still honours an explicit index", async t => {
+  require("./helpers/sdk-core.cjs");
+  await require("../dist/game/cache/CachePipeline").CachePipeline.initialize(SERVER);
+  const { stateKitSetup } = require(DIR + "../pvp/PvpLoadoutPolicy.BotScripts");
+  const { rows } = require("../plugins/bots/plans/bounty-hunter.json");
+  const row = rows.find(row => row.params.band === "121-126");
+  const roll = t.mock.method(Math, "random", () => 0);
+  function build(style, random, index = row.params.index) {
+    roll.mock.mockImplementation(() => random);
+    const state = { home: centre(BH.FORT), pvp: {} };
+    BH.bountyHunter.prepare({ state, params: { ...row.params, profile: "tier", style, index } });
+    const setup = stateKitSetup(state, BH.bountyHunter.adjustKit);
+    return { kit: state.pvp.kitId, gear: setup.equipment };
+  }
+  assert.notEqual(build("hybrid", 0).kit, build("hybrid", 0.99).kit);
+  assert.equal(build("hybrid", 0, 0).kit, build("hybrid", 0.99, 0).kit);
+  for (const style of ["melee", "range"]) {
+    assert.notDeepEqual(build(style, 0.4).gear, build(style, 0.99).gear);
+  }
+});
+
 test("Castle Wars login leaves food, headgear and capes out without requesting another preset", async () => {
   require("./helpers/sdk-core.cjs");
   await require("../dist/game/cache/CachePipeline").CachePipeline.initialize(SERVER);
@@ -219,12 +240,13 @@ test("Castle Wars login leaves food, headgear and capes out without requesting a
 
 test("Castle Wars roles leave spawn using only the player's visible surroundings", () => {
   for (const [team, { cloak, spawn }] of Object.entries(CW.TEAMS)) {
-    const sdk = {
+    const flat = {
       self: () => 1, location: () => centre(spawn, 1), healthRatio: () => 1, dying: () => false,
       data: { slots: { cape: 1, weapon: 3 } }, equipment: () => [null, { id: cloak }],
       target: () => null, attacker: () => null, nearbyPlayers: () => [1, 2],
       isPlayer: () => true, online: () => true, canAttack: () => false,
     };
+    const sdk = { ...require('./helpers/grouped.cjs')(flat), data: flat.data };
     for (const role of ["guard", "flag", "attacker", "doorman"]) {
       const order = CW._test.play({ sdk, params: { role }, minigame: { memo: {} } }, 1000);
       const [x, y] = (role === "guard" ? ROUTES[team].guardUp : ROUTES[team].flagOut)[0].stand;

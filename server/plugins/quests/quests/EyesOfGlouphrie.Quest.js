@@ -31,7 +31,8 @@
  *   Retail unlocking-disc disposition and relog behaviour are not established.
  * - all four activation controls validate the complete six-disc puzzle; retail
  *   per-row button behaviour is not established.
- * - Exchanger offers are random valid combinations; retail weighting is not established.
+ * - Exchanger offers follow the recorded draw (exchangeOffer); the exact retail script is
+ *   inferred from 180 recorded exchanges, not read.
  * - the six spies are spawned per player (ownerOnly) when the machine activates, at
  *   fixed tiles; the cute-creature models, the Brimstail-kills-his-creature case and
  *   the entrance re-spawn are not simulated.
@@ -140,7 +141,15 @@ module.exports = function registerEyesOfGlouphrieQuest(api) {
   // Wiki: Brimstail gives neither circles nor red shapes. The exchanger cannot produce yellow circles.
   const BRIMSTAIL_DISCS = COLOUR_DISCS.slice(1).flatMap((row) => row.slice(1));
   const EXCHANGE_DISCS = [...DISC_VALUE_BY_ITEM.keys()].filter((id) => id !== ItemIdentifiers.YELLOW_CIRCLE);
-  const offersByValue = new Map();
+  /** The exchangeable discs of each value, red to violet. */
+  const EXCHANGE_DISCS_BY_VALUE = new Map();
+  for (const id of EXCHANGE_DISCS) {
+    const value = DISC_VALUE_BY_ITEM.get(id);
+    EXCHANGE_DISCS_BY_VALUE.set(value, [...(EXCHANGE_DISCS_BY_VALUE.get(value) ?? []), id]);
+  }
+  /** What the exchanger pays out for the last 1-4 points: always these discs in the recordings. */
+  const SMALL_EXCHANGE_DISCS = [null, ItemIdentifiers.RED_CIRCLE, ItemIdentifiers.ORANGE_CIRCLE,
+    ItemIdentifiers.RED_TRIANGLE, ItemIdentifiers.GREEN_CIRCLE];
 
   const UNLOCK_VALUE = 4; // red square
   const OPERATE_SLOTS = [1, 2, 3];
@@ -953,25 +962,30 @@ module.exports = function registerEyesOfGlouphrieQuest(api) {
     playVariant(player, BRIMSTAIL_SPAWN_NPC_ID, TRANSCRIPT_ACTIVATION);
   }
 
-  /** Enumerate value-conserving offers within the cache's four output slots. */
-  function exchangeOffers(inputs) {
-    const total = inputs.reduce((sum, { id }) => sum + DISC_VALUE_BY_ITEM.get(id), 0);
-    if (offersByValue.has(total)) return offersByValue.get(total);
-    const offers = [];
-    function visit(remaining, start, offer) {
-      if (remaining === 0) {
-        offers.push(offer);
-        return;
-      }
-      if (offer.length === 4) return;
-      for (let i = start; i < EXCHANGE_DISCS.length; i++) {
-        const id = EXCHANGE_DISCS[i], value = DISC_VALUE_BY_ITEM.get(id);
-        if (value <= remaining) visit(remaining - value, i, [...offer, id]);
-      }
+  /**
+   * One Exchange press. Recordings 243/923400, 922103, 921319 and 923583 (180 presses, each
+   * matching this): while more than 4 points remain, a value is drawn from those a disc has
+   * between half the remaining points plus one (rounded up) and all of them, then one of that
+   * value's discs; the last 1-4 points are always the same disc. The eyeglo_temp1 and
+   * eyeglo_maxloops2 varps sent with each press trace these draws. An offer is at most four discs
+   * and can be the input disc itself (243/923400 tick 1736: violet pentagon -> indigo square,
+   * orange square, red triangle).
+   */
+  function exchangeOffer(inputs) {
+    const random = api.core.Misc.getRandom;
+    let remaining = inputs.reduce((sum, { id }) => sum + DISC_VALUE_BY_ITEM.get(id), 0);
+    const offer = [];
+    while (remaining > 4) {
+      const low = Math.ceil(remaining / 2) + 1;
+      const values = [...EXCHANGE_DISCS_BY_VALUE.keys()].filter((value) => value >= low && value <= remaining)
+        .sort((a, b) => a - b);
+      const value = values[random(values.length - 1)];
+      const discs = EXCHANGE_DISCS_BY_VALUE.get(value);
+      offer.push(discs[random(discs.length - 1)]);
+      remaining -= value;
     }
-    visit(total, 0, []);
-    offersByValue.set(total, offers);
-    return offers;
+    if (remaining > 0) offer.push(SMALL_EXCHANGE_DISCS[remaining]);
+    return offer;
   }
 
   function exchangerButton(player, state, child) {
@@ -997,8 +1011,7 @@ module.exports = function registerEyesOfGlouphrieQuest(api) {
         playVariant(player, BRIMSTAIL_SPAWN_NPC_ID, TRANSCRIPT_EXCHANGER_NO_DISC);
         return;
       }
-      const offers = exchangeOffers(state.inputs);
-      state.offer = offers.length ? offers[api.core.Misc.getRandom(offers.length - 1)] : [];
+      state.offer = exchangeOffer(state.inputs);
     } else if (child === 17) {
       if (!state.offer.length || !state.inputs.length) return;
       const reserved = new Map();

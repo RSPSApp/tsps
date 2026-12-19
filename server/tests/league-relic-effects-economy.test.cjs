@@ -227,7 +227,8 @@ test("Fire Sale: coin shops sell for nothing, noted when they can be; they buy n
   assert.equal(amount(who.relic, notedOf(I.STEEL_AXE)), 5, "five steel axes, noted, with no coins at all");
   assert.equal(amount(who.relic, I.STEEL_AXE), 0);
   buy(who.relic, COIN_SHOP, 0, I.STEEL_AXE);
-  assert.equal(amount(who.relic, notedOf(I.STEEL_AXE)), 5, "the stock still limits it: none left");
+  // Trailblazer Reloaded's shops restock after every transaction (leagues.json shopStock.keep), so five bought leave five.
+  assert.equal(amount(who.relic, notedOf(I.STEEL_AXE)), 6, "a league shop's stock never runs out");
   buy(who.relic, COIN_SHOP, 1, I.FIRE_RUNE, "Buy 50");
   assert.equal(amount(who.relic, I.FIRE_RUNE), 50, "runes have no note: they come as they are");
   buy(who.relic, TOKKUL_SHOP, 0, I.STEEL_AXE);
@@ -413,6 +414,45 @@ test("Golden God: automatic recasts execute with the original item and reject a 
   assert.equal(amount(player, I.COINS), value * 2, "a same-id replacement is never borrowed by a stale cast");
 });
 
+// Leagues V recordings 227/00075 (world 368: Lunar on at tick 10720, 43 automatic casts of 517,500 coins until tick
+// 10941) and 227/00086 (world 367: Lunar ticks 11716-11860) show the loop running on Lunar; Wiki, Golden God: "Automatic
+// alching will keep going if you switch spellbooks". 227/00086 tick 11349: a Spellbook Swap to the standard book ends,
+// back to Lunar, on the tick an automatic High Alchemy lands, and the loop carries on.
+test("Golden God: the automatic recast keeps going after a spellbook switch and ends a Spellbook Swap (rsprox 227/00075, 227/00086)", (t) => {
+  const tasks = [];
+  t.mock.method(core.TaskManager, "submit", (task) => tasks.push(task));
+  const player = character("autorecastbook", "league", GOLDEN_GOD, 5);
+  const value = Math.floor(core.ItemDefinition.forId(I.RUNE_PLATEBODY).getHighAlchValue() * 115 / 100);
+  player.getInventory().add(new Item(I.RUNE_PLATEBODY, 1), false);
+  Math.random = () => 0.5;
+  alch(player, I.RUNE_PLATEBODY);
+  assert.equal(amount(player, I.COINS), value);
+  // Switched to Lunar mid-loop.
+  core.MagicSpellbook.changeSpellbook(player, core.MagicSpellbook.LUNAR, true);
+  cycle += 5;
+  tasks.at(-1).execute();
+  assert.equal(amount(player, I.COINS), value * 2, "the automatic cast still runs on the Lunar book");
+  assert.equal(player.getSpellbook(), core.MagicSpellbook.LUNAR);
+  assert.equal(player.getAttribute("magic:alchemy-queued")?.itemId, I.RUNE_PLATEBODY, "and it keeps recasting");
+  // A Spellbook Swap to the standard book: the next automatic cast is its one spell.
+  core.MagicSpellbook.changeSpellbook(player, core.MagicSpellbook.NORMAL, true);
+  player.setAttribute("lunar:spellbook-swap", true);
+  cycle += 5;
+  tasks.at(-1).execute();
+  assert.equal(amount(player, I.COINS), value * 3, "the automatic cast runs during the swap");
+  assert.ok(!player.getAttribute("lunar:spellbook-swap"), "the automatic cast ends the swap");
+  assert.equal(player.getSpellbook(), core.MagicSpellbook.LUNAR, "back to Lunar");
+  assert.equal(player.getAttribute("magic:alchemy-queued")?.itemId, I.RUNE_PLATEBODY, "and the loop carries on");
+  player.setAttribute("magic:alchemy-queued", null);
+
+  // A clicked cast still needs the standard spellbook.
+  const clicked = character("clickedbook", "league", GOLDEN_GOD, 5);
+  clicked.getInventory().add(new Item(I.RUNE_PLATEBODY, 1), false);
+  core.MagicSpellbook.changeSpellbook(clicked, core.MagicSpellbook.LUNAR, true);
+  alch(clicked, I.RUNE_PLATEBODY);
+  assert.equal(amount(clicked, I.COINS), 0, "no clicked High Alchemy from the Lunar book");
+});
+
 test("Golden God: another plugin's alchemy (a cast worth no coins) keeps only the free runes and the level", () => {
   const who = cases(GOLDEN_GOD, 5);
   const policy = { player: who.relic, itemId: I.RUNE_PLATEBODY, allowed: true, coins: 0, requiredLevel: 55, freeRunes: false, keepItem: false, recast: false };
@@ -577,7 +617,7 @@ test("Farmer's Fortune: a 20% chance to keep the seed, grown at once and free of
   }
 });
 
-test("Overgrown: 75% to keep the seed, crops never die; the vault opens the seed vault anywhere", (t) => {
+test("Overgrown: 75% to keep the seed, crops never die or catch disease; the vault opens the seed vault anywhere", (t) => {
   mockScenery(t);
   const patch = HERB_PATCH();
   const guam = Data.itemId("Guam seed");
@@ -589,11 +629,12 @@ test("Overgrown: 75% to keep the seed, crops never die; the vault opens the seed
   assert.deepEqual(who.relic.messages.slice(-2), ["You plant a guam seed in the herb patch.", "Botanical allows you to keep your guam seed."], "after the planting's own line");
   assert.equal(state.status, "growing", "no instant growth");
   assert.equal(state.undying, true);
+  assert.equal(state.diseaseFree, true, "never catches disease (OSRS Leagues Discord, 2024-12-12)");
 
   const farm = who.relic.getAttribute(Patches.FARM_ATTRIBUTE);
   Object.assign(state, { status: "diseased", stage: 2, nextAt: Date.now() - 1 });
   Model.advanceFarm(farm, Date.now() + 60 * 60 * 1000);
-  assert.equal(state.status, "diseased", "the disease waits for a cure; it does not kill");
+  assert.equal(state.status, "diseased", "a crop already diseased (an older save) waits for a cure; it does not kill");
 
   const seedVault = core.CacheDefinitions.getInterfaceId?.("seed_vault") ?? null;
   who.relic.setNeedsPlacement(false); // the farm's move to the patch has been placed
@@ -736,6 +777,19 @@ test("Overgrown: treated herbs mature online into bank and replant repeatedly fr
   matureHerb(player);
   assert.equal(bankAmount(player, herb), 12, "no vault seed means no later automatic harvest");
   assert.equal(farm.patches[key].status, "grown");
+});
+
+test("Overgrown: an automatic replant says the Leprechaun planted the seed, after the Botanical line when it is kept (rsprox 227/910264)", (t) => {
+  mockScenery(t);
+  for (const saveSeed of [true, false]) {
+    farmingRandom({ saveSeed });
+    const { player } = onlineHerb(t, `autoline${saveSeed}`, OVERGROWN, 2);
+    player.messages.length = 0;
+    matureHerb(player);
+    assert.deepEqual(player.messages, saveSeed
+      ? ["Botanical allows you to keep your guam seed.", "The Leprechaun planted your Guam seed."]
+      : ["The Leprechaun planted your Guam seed."]);
+  }
 });
 
 test("Overgrown: belladonna is replanted from the vault for its XP, with no nightshade", (t) => {
@@ -891,6 +945,24 @@ test("Overgrown: no matching seed and no relic leave a grown patch for manual ha
     assert.equal(harvestEvents.get(player)["farming:harvested"], 1, "observer sees the manual event");
   }
 });
+
+for (const [name, picks, noted] of [["alone", { 4: 3 }, false], ["with Nature's Accord through Reloaded", { 4: 3, 6: 2 }, true]]) {
+  test(`Soul Harvest: a picked herb is kept and its shards come as well, ${name}`, (t) => {
+    const Common = require("../plugins/modes/leaguerelics/Common.LeagueRelics");
+    mockScenery(t);
+    farmingRandom();
+    const { player, patch, herb } = onlineHerb(t, "soulharvest", picks, 0, HERB_PATCH(), "Ultracompost", "league", 6);
+    if (noted) player.setAttribute(Common.RELOADED_ATTRIBUTE, { tier: 4, slot: 1 });
+    matureHerb(player);
+    pick(player, patch);
+    const given = noted ? Common.noted(herb) : herb;
+    assert.equal(amount(player, given), noted ? 10 : 1, "the herb is in the inventory");
+    // Wiki, Soul Harvest Notes: the shards go "off the base experience of the plant ... prior to XP multipliers"
+    // and "Does not stack with Nature's Accord": one pick of guam pays its base XP's shards either way, not ten times.
+    const baseXp = Data.CROPS.get("GUAM").harvest;
+    assert.equal(amount(player, core.ItemIdentifiers.SOUL_SHARD), Math.floor(baseXp / 4), "and so are the shards, from the base XP");
+  });
+}
 
 test("Overgrown: full bank defers without losing seed, herbs or XP", (t) => {
   mockScenery(t);

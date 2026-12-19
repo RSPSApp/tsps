@@ -29,6 +29,11 @@ journal, hand-in, rewards, scroll, post-quest dialogue, anvil access and relog a
   and the full-pack pickaxe drop turned public after 100 ticks instead of staying owner-only for
   200 (review of #7481).
 - **fixed** Completion scroll lacked "180 Coins" and wrote "anvils" in lower case (105413 tick 959).
+- **fixed** Coin reward raised from 180 to 400: 921392 (rev 243, normal world 603, tick 2245) shows
+  `tracking_coins_gained` +400, 400 coins in the inventory and the scroll line "400 Coins". 911386
+  (rev 241, normal world 662, tick 5347) still paid 180, so the amount changed between those
+  revisions. The Wiki's Doric's Quest page says 180 coins and lists no update for it; the recording
+  wins (sources.md). The 2026-12-07 run below predates it.
 
 ## Runs
 

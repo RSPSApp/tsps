@@ -45,10 +45,16 @@ export const FXAA_WGSL = `
 @group(0) @binding(0) var t_scene: texture_2d<f32>;
 @group(0) @binding(1) var s_scene: sampler;
 
+struct FullscreenVertex {
+    @builtin(position) position: vec4<f32>,
+    @location(0) uv: vec2<f32>,
+}
+
 @vertex
-fn vs_fullscreen(@builtin(vertex_index) index: u32) -> @builtin(position) vec4<f32> {
+fn vs_fullscreen(@builtin(vertex_index) index: u32) -> FullscreenVertex {
     let positions = array<vec2<f32>, 3>(vec2<f32>(-1.0, -1.0), vec2<f32>(3.0, -1.0), vec2<f32>(-1.0, 3.0));
-    return vec4<f32>(positions[index], 0.0, 1.0);
+    let p = positions[index];
+    return FullscreenVertex(vec4<f32>(p, 0.0, 1.0), p * vec2<f32>(0.5, -0.5) + 0.5);
 }
 
 fn sampleColor(uv: vec2<f32>) -> vec3<f32> {
@@ -56,9 +62,13 @@ fn sampleColor(uv: vec2<f32>) -> vec3<f32> {
 }
 
 @fragment
-fn fs_fxaa(@builtin(position) pixel: vec4<f32>) -> @location(0) vec4<f32> {
+fn fs_upscale(@location(0) uv: vec2<f32>) -> @location(0) vec4<f32> {
+    return vec4<f32>(sampleColor(uv), 1.0);
+}
+
+@fragment
+fn fs_fxaa(@location(0) uv: vec2<f32>) -> @location(0) vec4<f32> {
     let texel = 1.0 / vec2<f32>(textureDimensions(t_scene, 0));
-    let uv = pixel.xy * texel;
     let nw = sampleColor(uv + vec2<f32>(-1.0, -1.0) * texel);
     let ne = sampleColor(uv + vec2<f32>(1.0, -1.0) * texel);
     let sw = sampleColor(uv + vec2<f32>(-1.0, 1.0) * texel);

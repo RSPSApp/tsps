@@ -13,7 +13,7 @@ function scorePvpCandidate(sourceEntry, candidateEntry) {
   }
 
   const sourceProfile = getPvpProfile(sourceState?.pvp?.profileId);
-  const distance = tileDistance(server().location(sourcePlayer), server().location(candidatePlayer));
+  const distance = tileDistance(server().read.location(sourcePlayer), server().read.location(candidatePlayer));
   let score = 100 - distance * 6;
 
   if (sourceState.pvp?.hotspotId && sourceState.pvp.hotspotId === candidateState.pvp?.hotspotId) {
@@ -97,7 +97,7 @@ function pickPvpOpponent({
     ) {
       continue;
     }
-    const distance = tileDistance(server().location(sourcePlayer), server().location(other.player));
+    const distance = tileDistance(server().read.location(sourcePlayer), server().read.location(other.player));
     if (distance > pvpMaxDistanceTiles) {
       continue;
     }

@@ -8,6 +8,7 @@ module.exports = function registerDesertTreasureII(api) {
     if (typeof inventory.getAddableAmount === "function") return inventory.getAddableAmount(new Item(itemId, 1)) >= 1;
     return (inventory.getFreeSlots?.() ?? 1) > 0;
   }
+  const CameraShake = require("../../interface/CameraShake.plugin");
   const { registerQuest, startTranscript, questStartMessage, openLongScroll } = require("../QuestRuntime");
   const PAGE = "Desert Treasure II - The Fallen Empire";
   const { findBestPickaxe } = require("../../skills/Mining.plugin");
@@ -2071,7 +2072,7 @@ module.exports = function registerDesertTreasureII(api) {
     boss.__dt2KasondeShockwaves = { waves, due: 4, x: b.x, y: b.y };
     // rsprox 1703 t17808: the slam shakes the camera (types 0-2, amplitude 5) for three ticks.
     const camera = player.getPacketSender();
-    for (const slot of [0, 1, 2]) camera.sendCameraShake?.(slot, 5, 0, 0);
+    for (const slot of [0, 1, 2]) CameraShake.send(camera, "combat", slot, 5, 0, 0);
     nextTicks(player, 3, () => camera.sendCameraReset?.());
     finalWightGraphic(player, 2315, finalWightTile(area, b.x, b.y)); // DT2_WIGHT_SLAM_IMPACT
   }
@@ -7042,26 +7043,30 @@ module.exports = function registerDesertTreasureII(api) {
     request.inside = [ScarArea, ScarMazeOneArea, ScarMazeTwoArea, ScarMazeThreeArea]
       .some(Scar => area instanceof Scar && !area.isDestroyed());
   }
+  function isUltimateIronman(player) {
+    const query = { player, mode: "none" };
+    api.emitCustomEvent("ironman:mode", query);
+    return query.mode === "ultimate" || player.getAttribute?.("ironman:mode") === "ultimate";
+  }
   /**
    * Gives confiscated gear back around what the player now holds: saved items return to their old
    * slots where free, worn items swap back with the displaced ones going to the bag, and anything
    * that will not fit goes to the bank. Items in `takenBack` leave the bag. Moves nothing and
    * returns null if the overflow cannot be banked; otherwise returns the banked overflow.
    */
-  function isUltimateIronman(player) {
-    const query = { player, mode: "none" };
-    api.emitCustomEvent("ironman:mode", query);
-    return query.mode === "ultimate" || player.getAttribute?.("ironman:mode") === "ultimate";
-  }
   function returnStoredGear(player, gear, takenBack = new Set()) {
     if (!Array.isArray(gear?.inventory) || !Array.isArray(gear?.equipment)) return null;
     const inventory = player.getInventory(), equipment = player.getEquipment();
     const bag = inventory.getItems().map(item => takenBack.has(item.getId()) ? new Item(-1, 0) : item.clone());
     const worn = equipment.getItems().map(item => item.clone());
     const overflow = [];
+    // A bank placeholder (amount 0) that another form of the item fills, as Bank.add and getTabForItem see it.
+    const sharesPlaceholder = (slot, id) => slot.getId() >= 0 && slot.getAmount() <= 0
+      && api.core.Bank.sharesPlaceholder(slot.getId(), id);
     const sameStack = (slot, item) => slot.getId() === item.getId() && slot.getAmount() > 0
       && JSON.stringify(slot.getMeta() ?? null) === JSON.stringify(item.getMeta() ?? null);
-    const place = (items, item, stackable) => {
+    // `room` is the real bank's open space ({ left }); the bag and test containers have none to count.
+    const place = (items, item, stackable, room = null) => {
       if (item.getId() <= 0 || item.getAmount() <= 0) return true;
       const matching = stackable ? items.find(slot => sameStack(slot, item)) : null;
       if (matching) {
@@ -7070,9 +7075,18 @@ module.exports = function registerDesertTreasureII(api) {
         matching.setAmount(matching.getAmount() + item.getAmount());
         return true;
       }
-      const empty = items.findIndex(slot => slot.getId() <= 0 || slot.getAmount() <= 0);
+      // The item's own bank placeholder first, then (in the bank, as Bank.add does) a placeholder of
+      // its family (a Barrows degrade stage, a charge), then a truly empty slot: another item's
+      // placeholder stays, and a full tab grows by one while the bank has room.
+      let own = items.findIndex(slot => slot.getId() === item.getId() && slot.getAmount() <= 0);
+      if (own < 0 && room) own = items.findIndex(slot => sharesPlaceholder(slot, item.getId()));
+      if (own >= 0) { items[own] = item.clone(); return true; }
+      if (room && room.left <= 0) return false;
+      let empty = items.findIndex(slot => slot.getId() <= 0);
+      if (empty < 0 && room && items.length < room.max) { items.push(new Item(-1, 0)); empty = items.length - 1; }
       if (empty < 0) return false;
       items[empty] = item.clone();
+      if (room) room.left--;
       return true;
     };
     const recover = item => {
@@ -7113,19 +7127,42 @@ module.exports = function registerDesertTreasureII(api) {
       return null;
     }
     const bank = overflow.length ? player.getBank(0) : null;
-    const bankItems = bank?.getItems().map(item => item.clone());
+    const { Bank } = api.core;
+    const room = bank && typeof bank.freeSlot === "function"
+      ? { left: Bank.freeSlots(player), max: Bank.MAX_SLOTS } : null;
+    // Working copies of the tabs the overflow touches, committed together or not at all.
+    const tabs = new Map();
+    const tabItems = tab => {
+      if (!tabs.has(tab)) tabs.set(tab, player.getBank(tab).getItems().map(item => item.clone()));
+      return tabs.get(tab);
+    };
+    const holds = (items, id) => items.some(slot => slot.getId() === id);
+    const holdsOrFamily = (items, id) => items.some(slot => slot.getId() === id || sharesPlaceholder(slot, id));
+    // The tab already holding the item (a stack or its own placeholder), else one holding a family
+    // placeholder (Bank.getTabForItem's order), else tab 0.
+    const tabFor = id => {
+      if (!room) return 0;
+      for (const [tab, items] of tabs) if (holds(items, id)) return tab;
+      const tab = Bank.getTabForItem(player, id);
+      return tab !== 0 && tab !== Bank.BANK_SEARCH_TAB_INDEX
+        && holdsOrFamily(tabs.get(tab) ?? player.getBank(tab).getItems(), id) ? tab : 0;
+    };
     for (const item of overflow) {
       // The bank keeps items unnoted.
       const unnoted = item.getDefinition().unNote();
       const banked = unnoted === item.getId() ? item : new Item(unnoted, item.getAmount(), item.getMeta?.() ?? null);
-      if (!place(bankItems, banked, true)) {
+      if (!place(tabItems(tabFor(banked.getId())), banked, true, room)) {
         player.sendMessage("Make room in your bank before recovering your belongings. Nothing has been moved.");
         return null;
       }
     }
     inventory.setItems(bag);
     equipment.setItems(worn);
-    if (bank) { bank.setItems(bankItems); bank.refreshItems(); }
+    // Every tab is looked up before any refresh: refreshItems closes up empty tabs, which would move
+    // a later tab's index under its working copy.
+    const targets = [...tabs].map(([tab, items]) => [player.getBank(tab), items]);
+    for (const [target, items] of targets) target.setItems(items);
+    for (const [target] of targets) target.refreshItems();
     inventory.refreshItems();
     equipment.refreshItems();
     return overflow;

@@ -19,6 +19,12 @@ const { decodeClientPackets, MAIN_INVENTORY_WIDGET_UID } = require('../dist/net/
 const { ClientPacketId } = require('../dist/net/protocol/NativeClientPackets');
 let core, Common, Instance, Fight;
 const Rewards = require("../plugins/bosses/maggotking/Rewards.MaggotKing");
+const Supplies = require("../plugins/bosses/maggotking/Supplies.MaggotKing");
+const Scoreboard = require("../plugins/bosses/maggotking/Scoreboard.MaggotKing");
+const fs = require("node:fs");
+const os = require("node:os");
+/** Every kill in this file would otherwise write the real world records in data/saves. */
+const SCOREBOARD_FILE = path.join(os.tmpdir(), `maggot-scoreboard-${process.pid}.json`);
 const rolledDamage = new WeakMap();
 const finalDamage = [];
 const beforeDefence = new WeakMap();
@@ -30,11 +36,12 @@ const sailingAmenityLogins = [];
 const originalError = console.error;
 const QUEST_ATTRIBUTE = 'quest.the_blood_moon_rises.stage';
 const QUEST_COMPLETE = 110;
-const ARENA = { minX: 2904, maxX: 2918, minY: 8033, maxY: 8036, wallY: 8037 };
+const ARENA = { minX: 2904, maxX: 2918, minY: 8033, maxY: 8036 };
 const RANGED_ANIMATION = 13933;
 
 before(async () => {
   console.error = (...args) => { errors.push(args); originalError(...args); };
+  Scoreboard._useFile(SCOREBOARD_FILE);
   await CachePipeline.initialize(path.resolve(__dirname, '..'));
   core = PM.getCoreApi();
   core.ObjectDefinition.init();
@@ -82,7 +89,7 @@ before(async () => {
   core.RegionManager.loadMapFiles(...Common.data.entrance.slice(0, 2));
 });
 after(() => {
-  try { PM.emitServerShutdown({}); }
+  try { fs.rmSync(SCOREBOARD_FILE, { force: true }); PM.emitServerShutdown({}); }
   finally { console.error = originalError; assert.deepEqual(errors, [], 'no caught runtime/plugin errors'); }
 });
 
@@ -139,6 +146,8 @@ function claimCorpse(p, session) {
   const corpse = session.corpse;
   assert.ok(corpse, "the kill left a corpse");
   assert.equal(Rewards.takeEggs({ player: p, npc: corpse }), true);
+  // The corpse stays for RELOAD_DELAY_TICKS after the claim, then the respawn countdown starts.
+  for (let tick = 0; tick < Instance.RELOAD_DELAY_TICKS; tick++) core.TaskManager.process();
   assert.ok(session.respawnTask?.isRunning(), "using the corpse schedules the respawn");
 }
 
@@ -156,6 +165,9 @@ function enter(p) {
     sourceLocation: { x: at.getX(), y: at.getY(), z: at.getZ() }, handled: false }), true);
   const session = Instance.sessionOf(p);
   if (!session) return null; // quest refusal is an expected ordinary entry result
+  // The entry cutscene places the player three ticks after the click and spawns the boss a tick later.
+  for (let tick = 0; tick < 4; tick++) core.World.process();
+  assert.ok(session.boss, 'the cutscene has spawned the boss four ticks after the click');
   // Enter and Fight.start place actors. Complete their ordinary sync/reset turn before input.
   assert.equal(session.boss.hasFlag('combat:no-retaliate'), true, 'controller keeps native retaliation from resetting its queue');
   const before = { ownerPlacement: p.isNeedsPlacement(), bossPlacement: session.boss.isNeedsPlacement(),
@@ -170,7 +182,7 @@ function enter(p) {
   return session;
 }
 
-function mapped(area, [x, y]) { return area.tile(x - 2888, y - 8032, 0); }
+function mapped(area, [x, y]) { return area.tile(x - Common.data.sourceMin[0], y - Common.data.sourceMin[1], 0); }
 
 function maggotCountModules() {
   const Data = require('../plugins/achievements/combatachievements/Data.CombatAchievements');
@@ -366,49 +378,32 @@ test('the kill-count message shows the shared count when it is ahead of the save
     ['Your Maggot King kill count is: <col=ff0000>41</col>.'], 'one message, with the shared count');
 });
 
-test('active cache identifies the separated lair floor, bone wall, head definition and projectile LOS', () => {
+test('active cache copies the lair map with its own exit tree, a clear player floor and the boss rows', () => {
   const region = readTemplateRegion((45 << 8) | 125);
-  assert.ok(region, 'actual cache242 region45_125 loads');
+  assert.ok(region, 'actual cache region45_125 loads');
   const locs = region.chunks.flat().filter(loc => loc.plane === 0)
-    .map(loc => ({ id: loc.id, x: 2880 + loc.localX, y: 8000 + loc.localY, type: loc.type, face: loc.face }));
-  const bones = locs.filter(loc => loc.y === ARENA.wallY && loc.id >= 61051 && loc.id <= 61055);
-  assert.equal(bones.length, 17, 'actual named Bones occupy the seventeen-tile separator');
-  for (const id of new Set(bones.map(loc => loc.id))) {
-    const def = core.ObjectDefinition.forId(id);
-    assert.equal(def.getName(), 'Bones');
-    assert.equal(def.isSolid(), true);
-    assert.equal(def.isImpenetrable(), false, 'walking blocked, projectiles allowed');
-  }
-  const head = core.ObjectDefinition.forId(core.ObjectIdentifiers.COL_FFFF00_MAGGOT_KING_HEAD_COL);
-  assert.equal(head.getSizeX(), 3);
-  assert.equal(head.getSizeY(), 4);
-  assert.ok(head.getInteractions().includes('Strike'));
-  const area = new core.TemplatedInstanceArea(5, 2);
+    .map(loc => ({ id: loc.id, x: Common.data.sourceMin[0] + loc.localX, y: Common.data.sourceMin[1] + loc.localY, type: loc.type }));
+  const exits = locs.filter(loc => loc.id === Common.data.exit.id);
+  assert.deepEqual(exits.map(loc => [loc.x, loc.y]), [[2910, 8028]], 'the copied map carries the lair exit tree');
+  assert.equal(core.ObjectDefinition.forId(Common.data.exit.id).getName(), 'Darkwood trees');
+  assert.equal(locs.filter(loc => loc.id === 61994).length, 0, 'no static escape Cave in this region');
+  const [chunksX, chunksY] = Common.data.instanceChunks;
+  const area = new core.TemplatedInstanceArea(chunksX, chunksY);
   try {
-    for (let x = 0; x < 5; x++) for (let y = 0; y < 2; y++) {
-      area.setChunk(0, x, y, { sourceChunkX: (2888 >> 3) + x, sourceChunkY: (8032 >> 3) + y,
-        sourcePlane: 0, rotation: 0 });
+    for (let x = 0; x < chunksX; x++) for (let y = 0; y < chunksY; y++) {
+      area.setChunk(0, x, y, { sourceChunkX: (Common.data.sourceMin[0] >> 3) + x,
+        sourceChunkY: (Common.data.sourceMin[1] >> 3) + y, sourcePlane: 0, rotation: 0 });
     }
-    const floor = [];
-    for (let y = ARENA.minY; y <= ARENA.maxY; y++) {
-      const row = [];
-      for (let x = ARENA.minX; x <= ARENA.maxX; x++) {
-        const tile = mapped(area, [x, y]);
-        assert.equal(area.getClip(tile) & core.RegionManager.BLOCKED_MASK, 0, `arena floor ${x},${y} clear`);
-        row.push(x);
-      }
-      floor.push({ y, xs: row });
+    const blocked = [];
+    for (let y = ARENA.minY; y <= ARENA.maxY; y++) for (let x = ARENA.minX; x <= ARENA.maxX; x++) {
+      if (area.getClip(mapped(area, [x, y])) & core.RegionManager.BLOCKED_MASK) blocked.push([x, y]);
     }
-    const wall = mapped(area, [2911, ARENA.wallY]);
-    assert.notEqual(area.getClip(wall) & core.RegionManager.BLOCKED_MASK, 0, 'native copied separator blocks walking');
-    const from = mapped(area, [2911, 8036]);
-    const to = mapped(area, [2911, 8038]);
-    const projectile = core.RegionManager.canProjectileMove(from.getX(), from.getY(), to.getX(), to.getY(), 0, 1, 1, area);
-    assert.equal(projectile, true, 'real native projectile ray crosses bone barrier');
+    const arrival = mapped(area, Common.data.arrival);
+    assert.equal(area.getClip(arrival) & core.RegionManager.BLOCKED_MASK, 0, 'the arrival tile is clear');
     console.log(JSON.stringify({ event: 'maggot-king-native-map', cache: CachePipeline.getActive().name,
-      sourceMin: [2888, 8032], chunks: [5, 2], bones, floor, projectile,
-      staticExitCaveCount: locs.filter(loc => loc.id === 61994).length,
-      limitation: 'native copied-map/collision receipt; body/head/exit placement and retail timing not inferred' }));
+      sourceMin: Common.data.sourceMin, chunks: [chunksX, chunksY], blockedFloorTiles: blocked,
+      limitation: 'native copied-map/collision receipt only' }));
+    assert.deepEqual(blocked, [], 'the whole player floor is walkable');
   } finally { area.destroy(); }
 });
 
@@ -502,6 +497,13 @@ function input(p, action) {
   p.getSession().setTurnPacketProcessor(() => {});
   assert.equal(used, true, 'supplied input ran in the native player input phase');
 }
+const EXIT_TILE = [2910, 8028, 0];
+/** The lair's own Darkwood tree, copied from the map. */
+function exitTree(session) {
+  const tree = session.area.getTemplateObjects(session.tile(EXIT_TILE)).find(object => object.getId() === Common.data.exit.id);
+  assert.ok(tree, 'the copied lair map has its exit tree');
+  return tree;
+}
 function ticks(count) { for (let i = 0; i < count; i++) core.World.process(); }
 function attack(p, npc) {
   const option = npc.getCurrentDefinition(p).getActions().findIndex(action => action?.toLowerCase() === 'attack') + 1;
@@ -529,19 +531,17 @@ function until(predicate, limit, description) {
   const passed = predicate();
   if (!passed) console.log(JSON.stringify({ event: 'maggot-native-unreached-boundary', description,
     sessions: [...Instance.sessions.values()].map(session => {
-      const boss = session.boss, fight = session.fight, queue = boss?.getMovementQueue();
-      return { phase: fight?.phase, tick: fight?.tick, winding: fight?.winding,
-        boss: boss && { registered: boss.isRegistered(), placement: boss.isNeedsPlacement(),
-          tile: session.worldTile(boss.getLocation()), hitpoints: boss.getHitpoints(),
-          destination: queue.getDestination() && session.worldTile(queue.getDestination()),
-          mobility: queue.getMobility().canMove(), blocked: queue.isStepBlocked(), size: boss.getSize(),
-          route: queue.hasRoute(), lastDestination: [queue.lastDestX, queue.lastDestY],
-          replyTarget: boss.getCombat().getTarget() === session.player,
-          requestedClose: session.worldTile(fight.posture(session.worldTile(session.player.getLocation())[0], 8038)) },
-        owner: { placement: session.player.isNeedsPlacement(), tile: session.worldTile(session.player.getLocation()) } };
+      const boss = session.boss, fight = session.fight;
+      return { phase: fight?.phase, tick: fight?.tick, nextAttack: fight?.nextAttack, attacksLeft: fight?.attacksLeft,
+        boss: boss && { tile: session.worldTile(boss.getLocation()), hitpoints: boss.getHitpoints() },
+        owner: { tile: session.worldTile(session.player.getLocation()) } };
     }) }));
   assert.ok(passed, description);
 }
+/** Park the boss's own scheduler so a probe observes only what it sets up. */
+function quiet(fight) { fight.nextAttack = Number.MAX_SAFE_INTEGER; }
+/** Cast the next attack on the next boss tick. */
+function castNext(fight) { fight.nextAttack = fight.tick + 1; }
 function objectInput(p, object, option) {
   const definition = core.ObjectDefinition.forId(object.getId());
   const at = object.getLocation();
@@ -551,92 +551,117 @@ function objectInput(p, object, option) {
     location: { x: at.getX(), y: at.getY(), z: at.getZ() }, handled: false });
 }
 
-test('ranged impact reads current prayer and lays consumed bile on the impact tile', t => {
+test('a ranged spit poisons on the cast tick; its three bile pools appear five ticks after the cast', t => {
   const p = player(t);
   const session = enter(p);
   const fight = session.fight;
   ranged(p);
-  input(p, () => attack(p, session.boss));
-  assert.equal(fight.phase, 'ranged');
-  // Move before impact; this is supplied standing, separately from native movement coverage below.
   const landing = session.tile([2913, 8035, 0]);
   p.moveTo(landing);
-  p.setNeedsPlacement(false); // supplied before-impact standing, not a teleport still being placed
+  p.setNeedsPlacement(false);
   input(p, () => core.PrayerHandler.activatePrayerPrayerId(p, core.PrayerHandler.PROTECT_FROM_MISSILES));
-  assert.equal(p.getHitpoints(), 99, 'impact prayer blocks the ranged hit before later floor contact');
-  const poisonTiles = [...fight.floor.values()].filter(object => object.getId() === Fight.BILE_POISON);
-  // Area processing consumes the owner's impact tile in the same turn; adjacent pools remain.
-  assert.equal(poisonTiles.length, 2);
-  assert.ok(poisonTiles.every(object => fight.adjacent(landing).some(tile => tile.equals(object.getLocation()))));
-  ticks(1);
-  assert.ok(p.getHitpoints() >= 95 && p.getHitpoints() <= 97, 'stepping/standing on bile applies its bounded floor damage once');
-  assert.equal(fight.floor.has(fight.key(landing)), false, 'contact consumes the impact tile');
+  let cast = null;
+  const spit = fight.spit.bind(fight);
+  t.mock.method(fight, 'spit', () => { cast = fight.tick; return spit(); });
+  fight.phase = 'ranged';
+  castNext(fight);
+  let placed = null;
+  for (let i = 0; i < 12 && placed === null; i++) {
+    core.World.process();
+    if (cast !== null && fight.floor.size > 0) placed = fight.tick;
+  }
+  assert.notEqual(cast, null, 'the spit was cast');
+  assert.equal(placed - cast, 5, 'the pools are placed five ticks after the cast (impact +2, pools +3)');
+  assert.ok(p.getPoisonDamage() > 0, 'the ranged spit poisoned on its cast tick');
+  const pools = [...fight.floor.values()];
+  assert.ok(pools.length >= 1 && pools.length <= 2, 'the impact tile is consumed by the standing player; neighbours stay');
+  assert.ok(pools.every(object => object.getId() === Fight.BILE_POISON));
+  assert.ok(pools.every(object => fight.neighbours(2913, 8035).some(([x, y]) => session.tile([x, y, 0]).equals(object.getLocation()))));
+  assert.equal(p.getHitpoints() < 99, true, 'the pool landing on the standing player hit at once');
 });
 
-test('screech reacts to prayer changes each tick, restores defence and alternates to magic', t => {
+test('screech reacts to prayer, pulses on +3/+4/+5, restores defence and alternates to magic', t => {
   const p = player(t);
   const session = enter(p);
-  invulnerable(p);
+  const fight = session.fight;
   ranged(p);
-  input(p, () => attack(p, session.boss));
-  until(() => session.fight.phase === 'screech', 60, 'ordinary opening rotation reaches screech');
-  assert.equal(session.boss.getDefenceLevel(), 100);
-  // Health is ordinary for this bounded impact observation; keep away from the three carrion targets.
-  p.setAttribute(Player.INFINITE_HEALTH_ATTRIBUTE, false);
-  p.setHitpoints(99);
-  // Remove the opening spit's existing poison to isolate this bounded prayer/screech observation.
-  p.setPoisonDamage(0); p.setVenomed(false);
+  p.moveTo(session.tile([2906, 8034, 0]));
+  p.setNeedsPlacement(false);
   input(p, () => core.PrayerHandler.activatePrayerPrayerId(p, core.PrayerHandler.PROTECT_FROM_MISSILES));
-  const first = p.getHitpoints();
-  assert.ok(first >= 74 && first <= 84, 'one screech pulse deals15..25 with a protection prayer');
-  input(p, () => core.PrayerHandler.deactivatePrayer(p, core.PrayerHandler.PROTECT_FROM_MISSILES));
-  assert.equal(p.getHitpoints(), first, 'turning prayer off blocks the next screech pulse');
-  invulnerable(p);
-  until(() => session.fight.phase !== 'screech', 8, 'screech completes without a stuck phase');
-  assert.equal(session.fight.phase, 'magic');
-  assert.equal(session.boss.getDefenceLevel(), 200);
-  assert.equal(session.fight.screeched, true);
-  console.log(JSON.stringify({ event: 'maggot-native-screech', firstDamage: 99 - first, phase: session.fight.phase,
-    limit: 'native prayer input/ticks; carrion RNG and timing are documented implementation tuning' }));
+  fight.phase = 'ranged';
+  fight.attacksLeft = 0;
+  castNext(fight);
+  const hpBefore = p.getHitpoints();
+  const prayerBefore = p.getSkillManager().getCurrentLevel(core.Skill.PRAYER);
+  until(() => fight.phase === 'screech', 3, 'the rotation ends in a screech');
+  assert.equal(session.boss.getDefenceLevel(), 100, 'defence halves on the screech');
+  const startTick = fight.tick;
+  const messages = [];
+  t.mock.method(p, 'sendMessage', text => { messages.push(text); });
+  until(() => fight.tick >= startTick + 6, 8, 'six ticks of screech');
+  assert.equal(fight.phase, 'magic', 'a ranged rotation is followed by magic');
+  assert.equal(session.boss.getDefenceLevel(), 200, 'defence is restored at +3');
+  const loss = hpBefore - p.getHitpoints();
+  assert.ok(loss >= 28 && loss <= 40, `three pulses under a protection prayer total 28..40 (was ${loss})`);
+  assert.ok(prayerBefore - p.getSkillManager().getCurrentLevel(core.Skill.PRAYER) >= 12, 'each pulse drains half its damage in prayer');
+  assert.equal(messages.filter(text => text.includes('screech')).length <= 1, true, 'the first-pulse line is sent once');
+  assert.equal(fight.screeched, true);
+});
+
+test('screech does nothing to a player without a protection prayer', t => {
+  const p = player(t);
+  const session = enter(p);
+  const fight = session.fight;
+  p.moveTo(session.tile([2906, 8034, 0]));
+  p.setNeedsPlacement(false);
+  fight.attacksLeft = 0;
+  castNext(fight);
+  const startHp = p.getHitpoints();
+  until(() => fight.phase === 'screech', 3, 'screech starts');
+  const startTick = fight.tick;
+  until(() => fight.tick >= startTick + 6, 8, 'six ticks of screech');
+  assert.equal(p.getHitpoints(), startHp, 'no pulse lands without an active protection prayer');
 });
 
 test('sticky contact follows native walking, consumes the pool, drains a combat stat and delays attacks', t => {
   const p = player(t);
   const session = enter(p);
   const fight = session.fight;
+  quiet(fight);
+  p.moveTo(session.tile([2912, 8035, 0]));
+  p.setNeedsPlacement(false);
   const destination = session.tile([2912, 8036, 0]);
-  // A targeted hazard checkpoint, not evidence of a naturally selected magic splash.
   fight.placeFloor(destination, Fight.BILE_STICKY);
   const skills = [core.Skill.ATTACK, core.Skill.STRENGTH, core.Skill.DEFENCE];
   for (const skill of skills) p.getSkillManager().setMaxLevels(skill, 99, false).setCurrentLevels(skill, 99, false);
   const beforeStats = skills.map(skill => p.getSkillManager().getCurrentLevel(skill));
   p.getCombat().setAttackDelay(10);
-  input(p, () => {
-    // The opening ranged impact is due during this bounded sticky observation.
-    core.PrayerHandler.activatePrayerPrayerId(p, core.PrayerHandler.PROTECT_FROM_MISSILES);
-    p.getMovementQueue().requestWalk(destination);
-  });
+  input(p, () => p.getMovementQueue().requestWalk(destination));
   assert.ok(p.getLocation().equals(destination), 'native movement actually stepped onto the pool');
-  assert.equal(fight.floor.has(fight.key(destination)), false);
+  ticks(1);
+  assert.equal(fight.floor.has(fight.key(destination)), false, 'contact consumes the pool');
   ticks(1);
   const drains = beforeStats.map((level, i) => level - p.getSkillManager().getCurrentLevel(skills[i]));
-  assert.equal(drains.filter(amount => amount > 0).length, 1);
+  assert.equal(drains.filter(amount => amount > 0).length, 1, 'one of attack/strength/defence is drained');
   assert.ok(drains.reduce((a, b) => a + b, 0) >= 2 && drains.reduce((a, b) => a + b, 0) <= 4);
-  assert.equal(p.getCombat().getAttackDelay(), 9, 'two native elapsed ticks plus one sticky delay');
+  assert.ok(p.getCombat().getAttackDelay() >= 8, 'the sticky acid adds one tick to the weapon delay');
   assert.ok(p.getHitpoints() >= 95 && p.getHitpoints() <= 97);
 });
 
 test('airborne standard bow Attack kills the owned larva and overwrites an existing cooldown', t => {
   const p = player(t);
   const session = enter(p);
+  const fight = session.fight;
+  quiet(fight);
   invulnerable(p);
-  // Threshold is supplied. The opening rotation and screech which launch the larva remain native.
   session.boss.setHitpoints(1200);
-  until(() => session.fight.larvae.size > 0, 60, 'threshold encounter launches a larva during screech');
-  const larva = [...session.fight.larvae][0];
-  assert.equal(session.worldTile(larva.npc.getLocation())[0], Fight.FLOOR.minX, 'first larva launches west');
-  assert.ok(session.fight.tick < larva.airborneUntil);
-  // A held real larva target checks method selection without committing a synthetic attack.
+  fight.spawnLarvae();
+  const larva = [...fight.larvae][0];
+  assert.ok(larva, 'a larva launched');
+  const [lx, ly] = session.worldTile(larva.npc.getLocation());
+  assert.equal(lx, 2907, 'the first larva launches from the west anchor');
+  assert.ok(ly === 8043 || ly === 8044, 'larvae spawn on the northern rows');
+  assert.equal(larva.flying, true);
   p.getCombat().attack(larva.npc);
   equip(p, core.ItemIdentifiers.ELDER_MAUL, core.WeaponInterfaces.MAUL);
   assert.equal(core.CombatFactory.getMethod(p).type(), core.CombatType.MELEE,
@@ -647,11 +672,13 @@ test('airborne standard bow Attack kills the owned larva and overwrites an exist
   equip(p, core.ItemIdentifiers.MAGIC_SHORTBOW, core.WeaponInterfaces.SHORTBOW, core.ItemIdentifiers.RUNE_ARROW);
   assert.equal(core.WeaponProfiles.ranged(p).rangedDefenceType ?? 'standard', 'standard',
     'ordinary bow inherits native standard ranged defence when its optional subtype is absent');
-  const at = session.worldTile(larva.npc.getLocation());
-  p.moveTo(session.tile([at[0] + 2, at[1], 0]));
+  p.moveTo(session.tile([2909, 8036, 0]));
   p.setNeedsPlacement(false);
   p.getCombat().setAttackDelay(20);
   const ammoBefore = p.getEquipment().get(core.Equipment.AMMUNITION_SLOT).getAmount();
+  const splats = [];
+  const addTickHit = larva.npc.addTickHit.bind(larva.npc);
+  t.mock.method(larva.npc, 'addTickHit', hit => { splats.push(hit); return addTickHit(hit); });
   input(p, () => attack(p, larva.npc));
   assert.equal(p.getCombat().getTarget(), larva.npc, 'ordinary input retains the real target');
   assert.equal(larva.npc.getCombat().getHitQueue().hasPendingHitFrom(p), true,
@@ -659,112 +686,144 @@ test('airborne standard bow Attack kills the owned larva and overwrites an exist
   assert.ok(p.getEquipment().get(core.Equipment.AMMUNITION_SLOT).getAmount() < ammoBefore,
     'the fast kill still pays real ammunition');
   assert.ok(p.getCombat().getAttackDelay() > 0 && p.getCombat().getAttackDelay() <= 4,
-    'native weapon cooldown replaces the prior20ticks');
-  ticks(1); // NPC targets retain CombatFactory's one processing tick even for zero projectile delay
-  assert.equal(larva.npc.getHitpoints(), 0, 'committed no-extra-flight bow hit lands on the native reveal turn');
+    'native weapon cooldown replaces the prior 20 ticks');
   ticks(1);
-  assert.equal(session.fight.larvae.has(larva), false);
+  assert.equal(larva.npc.getHitpoints(), 0, 'committed no-extra-flight bow hit lands on the native reveal turn');
+  assert.equal(splats.length, 1, 'one splat');
+  assert.equal(splats[0].getSplatType(true), 43, 'the scripted one-shot shows splat 43, as live does (60+ kills), not the weapon\'s own');
+  assert.equal(splats[0].getSplatType(false), 43);
+  ticks(1);
+  assert.equal(fight.larvae.has(larva), false);
 });
 
-test('landed larvae traverse their row, eat carrion, heal actual contact loss and reset after stepping off', t => {
+test('larvae fly to a landing row, eat carrion, heal their actual contact damage and reset after stepping off', t => {
   const p = player(t);
   const session = enter(p);
+  const fight = session.fight;
+  quiet(fight);
   invulnerable(p);
   session.boss.setHitpoints(1200);
-  until(() => session.fight.larvae.size > 0, 60, 'natural rotation reaches larva launch');
-  const larva = [...session.fight.larvae][0];
-  until(() => session.fight.tick >= larva.airborneUntil, 5, 'larva naturally lands');
+  fight.spawnLarvae();
+  const larva = [...fight.larvae][0];
+  const spawnRow = session.worldTile(larva.npc.getLocation())[1];
+  until(() => !larva.flying, 14, 'the larva lands');
   const [x, y] = session.worldTile(larva.npc.getLocation());
+  assert.equal(y, larva.landingRow, 'it lands on its chosen row');
+  assert.ok(y >= 8033 && y <= 8036 && y < spawnRow);
   const food = session.tile([x + larva.direction, y, 0]);
-  session.fight.placeFloor(food, Fight.CARRION);
+  fight.placeFloor(food, Fight.CARRION);
   const before = session.boss.getHitpoints();
-  ticks(1);
-  assert.ok(larva.npc.getLocation().equals(food));
-  assert.equal(session.fight.floor.has(session.fight.key(food)), false);
-  assert.equal(session.boss.getHitpoints(), before + 1, 'eaten carrion restores1HP');
-  const approach = food.transform(0, y === Fight.FLOOR.maxY ? -1 : 1, 0);
-  p.moveTo(approach);
-  p.setNeedsPlacement(false); // supplied adjacent standing; actual contact begins with native walking
-  // Fight/larva task movement precedes this cycle's client input. Walk to its LIVE tile,
-  // one diagonal step from the supplied approach, after that native movement has occurred.
-  input(p, () => p.getMovementQueue().requestWalk(larva.npc.getLocation().clone()));
-  assert.ok(p.getLocation().equals(larva.npc.getLocation()), 'ordinary movement reaches the live landed larva');
-  // The intervening native walking turn can feed the larva more carrion.
-  // Measure contact healing from contact entry, separately from that movement.
-  const contactBefore = session.boss.getHitpoints();
-  assert.equal(session.fight.larvae.size, 1, 'one real larva owns the contact probe');
+  until(() => larva.npc.getLocation().equals(food), 4, 'the larva crawls onto the carrion');
+  until(() => !fight.floor.has(fight.key(food)), 3, 'the carrion is eaten');
+  assert.equal(session.boss.getHitpoints(), before + 1, 'eaten carrion restores 1HP');
+  p.moveTo(larva.npc.getLocation().clone());
+  p.setNeedsPlacement(false);
   p.setAttribute(Player.INFINITE_HEALTH_ATTRIBUTE, false);
   p.setHitpoints(99);
+  const bossBefore = session.boss.getHitpoints();
   ticks(1);
-  console.log(JSON.stringify({ event: 'maggot-native-larva-contact-boundary', cycle: core.World.getProcessCycle(),
-    afterKnownFood: before + 1, beforeContact: contactBefore, afterFirstContact: session.boss.getHitpoints(),
-    playerAfterFirstContact: p.getHitpoints(), contact: larva.contact }));
-  assert.equal(p.getHitpoints(), 96);
-  assert.equal(session.boss.getHitpoints(), contactBefore + 3, 'contact heals the actual3HP lost');
+  const first = 99 - p.getHitpoints();
+  assert.ok(first >= 1 && first <= 3, `first contact tick deals 1..3 (was ${first})`);
+  assert.equal(session.boss.getHitpoints(), bossBefore + first, 'the boss heals exactly the damage dealt');
+  const mid = p.getHitpoints();
   ticks(1);
-  assert.equal(p.getHitpoints(), 92);
-  assert.equal(session.boss.getHitpoints(), contactBefore + 7);
-  const off = food.transform(0, y === Fight.FLOOR.maxY ? -1 : 1, 0);
-  input(p, () => p.getMovementQueue().addFirstStep(off));
+  const second = mid - p.getHitpoints();
+  assert.ok(second >= 2 && second <= 4, `second contact tick deals 2..4 (was ${second})`);
+  assert.ok(larva.contact >= 2);
+  p.moveTo(session.tile([x, y === 8036 ? 8035 : 8036, 0]));
+  p.setNeedsPlacement(false);
   ticks(1);
-  assert.equal(larva.contact, 0, 'ordinary movement breaks contact and resets its escalating damage');
+  assert.equal(larva.contact, 0, 'stepping off resets the escalating damage');
 });
 
-test('edge slams keep body footprints clear; fresh same-tick melee input grants one punish', t => {
+test('a fresh click on the boss on its slam tick is the punish: one 1.5x hit, previous deadline kept', t => {
   const p = player(t);
   const session = enter(p);
-  invulnerable(p);
-  session.boss.setHitpoints(900); // disclosed threshold checkpoint
-  until(() => session.fight.phase === 'melee', 70, 'native rotation introduces melee below its threshold');
   const fight = session.fight;
+  invulnerable(p);
+  session.boss.setHitpoints(900);
+  fight.phase = 'melee';
+  fight.windup = true; // a melee-bound screech's walk to the player's column
+  fight.row = Fight.ROWS?.melee ?? 8037;
+  fight.attacksLeft = 6;
   equip(p, core.ItemIdentifiers.ELDER_MAUL, core.WeaponInterfaces.MAUL);
   for (const edge of [Fight.FLOOR.minX, Fight.FLOOR.maxX]) {
     p.moveTo(session.tile([edge, Fight.FLOOR.maxY, 0]));
     p.setNeedsPlacement(false);
     p.getCombat().setAttackDelay(30);
+    fight.punishSpent = -1;
+    fight.windup = true; // the slam of the previous edge ended the walk
+    // Let the boss walk to the player's column on the melee row first, without casting.
+    quiet(fight);
+    until(() => { const [bx, by] = session.worldTile(session.boss.getLocation()); return by === 8037 && Math.abs(bx - (edge - 2)) <= 1; }, 30, 'the boss reaches the melee row');
     const beforeRows = finalDamage.length;
     let clicked = false;
     let oldDelay;
-    let removedFloor;
     p.getSession().setTurnPacketProcessor(() => {
-      if (clicked || !fight.head || fight.slamCycle !== core.World.getProcessCycle()) return;
+      if (clicked || fight.impactCycle !== core.World.getProcessCycle()) return;
       clicked = true;
-      // Supplied no-floor checkpoint for this timing probe: the actual slam can
-      // place sticky bile before input, whose later area contact adds a separate tick.
-      removedFloor = [...fight.floor.values()].map(object => ({ id: object.getId(), tile: session.worldTile(object.getLocation()) }));
       for (const object of [...fight.floor.values()]) fight.removeFloor(object.getLocation());
       oldDelay = p.getCombat().getAttackDelay();
-      if (edge === Fight.FLOOR.minX) attack(p, session.boss);
-      else {
-        const at = fight.head.getLocation();
-        new ObjectActionPacketListener().executeAction(p, fight.head.getId(), at.getX(), at.getY(), 1, 'Strike');
-      }
+      attack(p, session.boss);
     });
-    until(() => clicked, 20, 'native input observes an actual head extension after the body finishes walking');
+    castNext(fight);
+    until(() => clicked, 20, 'native input observes a slam tick');
     p.getSession().setTurnPacketProcessor(() => {});
-    console.log(JSON.stringify({ event: 'maggot-native-punish-deadline-boundary', edge,
-      cycle: core.World.getProcessCycle(), removedFloor, before: oldDelay, after: p.getCombat().getAttackDelay() }));
-    assert.equal(fight.floor.size, 0, 'timing probe excludes concurrent floor contact');
     assert.ok(oldDelay > 0, 'punish actually crosses an outstanding weapon deadline');
-    assert.equal(fight.punishSpent, core.World.getProcessCycle(), 'ordinary fresh Attack commits the extension punish');
+    assert.equal(fight.punishSpent, core.World.getProcessCycle(), 'ordinary fresh Attack commits the punish');
     assert.equal(p.getCombat().getAttackDelay(), oldDelay, 'punish keeps the prior deadline');
     const parts = finalDamage.slice(beforeRows).filter(row => row.attacker === p);
     assert.ok(parts.length > 0, 'native melee really rolled a hit');
     assert.equal(parts[0].punish, true);
     assert.equal(parts[0].after, Math.floor(parts[0].before * 1.5));
-    const bossAt = session.boss.getLocation();
-    for (let dx = 0; dx < 5; dx++) for (let dy = 0; dy < 5; dy++) {
-      assert.equal(session.area.getClip(bossAt.transform(dx, dy, 0)) & core.RegionManager.BLOCKED_MASK, 0,
-        `edge${edge}: actual5x5body remains on clear northern tiles`);
-    }
-    assert.ok(fight.head);
-    const headX = session.worldTile(fight.head.getLocation())[0];
-    assert.ok(headX >= Fight.FLOOR.minX && headX + 2 <= Fight.FLOOR.maxX, 'projected head stays within arena');
     const spent = fight.punishSpent;
     ticks(1);
-    assert.equal(fight.punishSpent, spent, 'held target does not manufacture another fresh punish');
+    assert.equal(fight.punishSpent, spent, 'a held target does not manufacture another fresh punish');
     p.getCombat().reset();
+    quiet(fight);
   }
+});
+
+test('only a click on the impact tick, two ticks after the cast, is the punish: the cast tick and the ticks around it are ordinary attacks', t => {
+  const p = player(t);
+  const session = enter(p);
+  const fight = session.fight;
+  invulnerable(p);
+  session.boss.setHitpoints(900);
+  fight.phase = 'melee';
+  fight.row = Fight.ROWS?.melee ?? 8037;
+  fight.attacksLeft = 6;
+  equip(p, core.ItemIdentifiers.ELDER_MAUL, core.WeaponInterfaces.MAUL);
+  const outcome = {};
+  for (const offset of [0, 1, 2, 3]) {
+    p.moveTo(session.tile([Fight.FLOOR.minX, Fight.FLOOR.maxY, 0]));
+    p.setNeedsPlacement(false);
+    p.getCombat().reset();
+    p.getCombat().setAttackDelay(30);
+    fight.punishSpent = -1;
+    fight.windup = true;
+    quiet(fight);
+    until(() => { const [bx, by] = session.worldTile(session.boss.getLocation()); return by === 8037 && Math.abs(bx - (Fight.FLOOR.minX - 2)) <= 1; }, 30, 'the boss reaches the melee row');
+    let cast = -1;
+    let clicked = false;
+    p.getSession().setTurnPacketProcessor(() => {
+      if (cast < 0 || clicked || core.World.getProcessCycle() !== cast + offset) return;
+      clicked = true;
+      for (const object of [...fight.floor.values()]) fight.removeFloor(object.getLocation());
+      attack(p, session.boss);
+    });
+    fight.impactCycle = -1;
+    castNext(fight);
+    cast = core.World.getProcessCycle() + 1; // the next world tick casts
+    until(() => clicked, 6, `the click at cast + ${offset}`);
+    assert.equal(fight.impactCycle - 2, cast, 'the slam was cast on the predicted tick');
+    outcome[offset] = fight.punishSpent === core.World.getProcessCycle();
+    p.getSession().setTurnPacketProcessor(() => {});
+    p.getCombat().reset();
+    quiet(fight);
+    ticks(4);
+  }
+  assert.deepEqual(outcome, { 0: false, 1: false, 2: true, 3: false });
 });
 
 test('whole1500HP encounter traverses rotations and thresholds through real ranged hits, then cleans up and retries', t => {
@@ -844,7 +903,6 @@ test('whole1500HP encounter traverses rotations and thresholds through real rang
   assert.equal(fight.events.length, 0);
   assert.equal(fight.floor.size, 0);
   assert.equal(fight.larvae.size, 0);
-  assert.equal(fight.head, null);
   const kills = p.getAttribute('maggot-king:kills');
   assert.equal(kills, 1, 'native killer receives one kill credit');
   claimCorpse(p, session);
@@ -860,15 +918,16 @@ test('ordinary owned Escape removes all encounter actors and pending effects; a 
   const session = enter(p);
   invulnerable(p);
   session.boss.setHitpoints(250);
-  until(() => session.fight.larvae.size === 4, 60, 'ending screech launches at most four larvae');
+  session.fight.attacksLeft = 0;
+  castNext(session.fight);
+  until(() => session.fight.larvae.size === 4, 20, 'ending screech launches at most four larvae');
   const fight = session.fight;
   const boss = session.boss;
   const actors = [...fight.larvae].map(larva => larva.npc);
-  const exit = session.exit;
-  assert.equal(exit.getDefinition().getName(), 'Cave');
-  assert.equal(exit.getFace(), 1);
-  input(p, () => assert.equal(objectInput(p, exit, 'Quick-escape'), true));
-  assert.equal(Instance.sessionOf(p), null);
+  const exit = exitTree(session);
+  assert.equal(exit.getDefinition().getName(), 'Darkwood trees');
+  input(p, () => assert.equal(objectInput(p, exit, 'Quick-exit'), true));
+  until(() => Instance.sessionOf(p) === null, 6, 'the exit cutscene leaves the lair two ticks after the click');
   assert.equal(session.area.isDestroyed(), true);
   assert.equal(fight.stopped, true);
   assert.equal(fight.events.length, 0);
@@ -906,8 +965,8 @@ test('native paid ammunition lands in the player arena and delayed drops cannot 
   // A second real shot is left in flight as the owner escapes.
   p.getCombat().setAttackDelay(0);
   input(p, () => attack(p, session.boss));
-  input(p, () => objectInput(p, session.exit, 'Quick-escape'));
-  assert.equal(oldArea.isDestroyed(), true);
+  input(p, () => objectInput(p, exitTree(session), 'Quick-exit'));
+  until(() => oldArea.isDestroyed(), 6, 'the exit cutscene leaves the lair');
   ticks(8);
   assert.equal(core.World.getItems().some(item => item.getPrivateArea() === oldArea), false,
     'normal delayed ammo cannot repopulate a destroyed room or follow the owner into their new scene');
@@ -939,36 +998,35 @@ test('dangerous native death leaves the grave outside, returns to Vampyrium and 
 });
 
 
-test('native Cave menu input walks to the eastern recovery prop and escapes', t => {
+test('native Darkwood tree menu input walks to the lair exit and leaves', t => {
   const p = player(t);
   const session = enter(p);
   session.campingKills = 11; // supplied near-completion checkpoint; this case measures reset, not eleven kills
   invulnerable(p);
-  // Supplied standing two columns from the cave; the final approach and operation are native.
-  p.moveTo(session.tile([2917, 8034, 0]));
-  p.setNeedsPlacement(false);
-  const cave = session.exit;
-  const at = cave.getLocation();
-  const mask = core.ObjectDefinition.forId(cave.getId()).getBlockingMask() & 15;
-  const rotation = cave.getFace();
-  const rotated = ((mask << rotation) | (mask >> (4 - rotation))) & 15;
-  assert.equal(rotated & 8, 0, 'cache side-access mask permits the west arena approach');
+  quiet(session.fight);
+  const tree = exitTree(session);
+  const at = tree.getLocation();
+  const definition = core.ObjectDefinition.forId(tree.getId());
+  const click = definition.getInteractions().findIndex(action => action?.toLowerCase() === 'quick-exit') + 1;
+  assert.ok(click > 0, 'cache exposes Quick-exit on the lair tree');
   const old = p.getLocation().clone();
-  input(p, () => new ObjectActionPacketListener().executeAction(p, cave.getId(), at.getX(), at.getY(), 2, 'Quick-escape'));
-  until(() => Instance.sessionOf(p) === null, 6, 'actual ordinary object route reaches and operates the cave');
+  input(p, () => new ObjectActionPacketListener().executeAction(p, tree.getId(), at.getX(), at.getY(), click, 'Quick-exit'));
+  until(() => Instance.sessionOf(p) === null, 40, 'actual ordinary object route reaches and operates the tree');
   assert.equal(session.area.isDestroyed(), true);
   assert.ok(p.getLocation().equals(Common.loc(Common.data.outside)));
-  console.log(JSON.stringify({ event: 'maggot-native-cave-route', sourceStanding: [2917, 8034],
-    cave: Common.data.exit, leftSuppliedTile: !p.getLocation().equals(old), policyPlacement: true }));
+  assert.ok(!p.getLocation().equals(old));
   const retry = enter(p);
-  assert.ok(retry, 'ordinary registered entrance permits retry after native Cave escape');
-  assert.equal(retry.campingKills, 0, 'Quick-escape retires the old Camping run');
+  assert.ok(retry, 'ordinary registered entrance permits retry after leaving by the tree');
+  assert.equal(retry.campingKills, 0, 'Quick-exit retires the old Camping run');
 });
 
-test('poisonous-bile walking contact removes45seconds from a nonboundary dose without moving the status pulse', t => {
+test('poisonous-bile walking contact removes 36 seconds from a nonboundary dose without moving the status pulse', t => {
   const p = player(t);
   const session = enter(p);
   const clock = p.getCombat().getPoisonClock();
+  quiet(session.fight);
+  p.moveTo(session.tile([2912, 8035, 0]));
+  p.setNeedsPlacement(false);
   clock.restore({ counter: 10, ticksUntilPulse: 20 }); // supplied dose checkpoint
   const destination = session.tile([2912, 8036, 0]);
   session.fight.placeFloor(destination, Fight.BILE_POISON);
@@ -976,7 +1034,7 @@ test('poisonous-bile walking contact removes45seconds from a nonboundary dose wi
   assert.ok(p.getLocation().equals(destination));
   assert.equal(session.fight.floor.has(session.fight.key(destination)), false);
   assert.equal(clock.snapshot().ticksUntilPulse, 19, 'only the one elapsed native tick changed the shared phase');
-  assert.equal(clock.secondsRemaining(), 129, '173.4remainingseconds minus45, displayed rounded up');
+  assert.equal(clock.secondsRemaining(), 138, '173.4 remaining seconds minus 36, displayed rounded up');
 });
 
 function ordinaryRoom(t, p) {
@@ -1080,7 +1138,9 @@ test('real twin crush attacks boost only the first splat and first defence roll;
   const other = enter(q);
   invulnerable(p); invulnerable(q);
   session.boss.setHitpoints(900); other.boss.setHitpoints(900); // supplied threshold checkpoints
-  until(() => session.fight.phase === 'melee' && other.fight.phase === 'melee', 75, 'both independent native rotations reach melee');
+  for (const f of [session.fight, other.fight]) { f.phase = 'melee'; f.row = 8037; f.attacksLeft = 6; quiet(f); }
+  until(() => [session, other].every(x => x.worldTile(x.boss.getLocation())[1] === 8037), 20, 'both bosses reach the melee row');
+  for (const f of [session.fight, other.fight]) castNext(f);
   for (const who of [p, q]) equip(who, core.ItemIdentifiers.TORAGS_HAMMERS, core.WeaponInterfaces.WARHAMMER);
   const fight = session.fight;
   assert.equal(core.CombatFactory.getMethod(p).type(), core.CombatType.MELEE);
@@ -1102,14 +1162,14 @@ test('real twin crush attacks boost only the first splat and first defence roll;
     core.CanAttackResponse.INVALID_TARGET, 'native cross-private-scene validation refuses the foreign target before area policy');
   p.getCombat().setAttackDelay(30);
   p.getSession().setTurnPacketProcessor(() => {
-    if (clicked || !fight.head || fight.slamCycle !== core.World.getProcessCycle()) return;
+    if (clicked || fight.impactCycle !== core.World.getProcessCycle()) return;
     clicked = true;
     attack(p, session.boss);
   });
   // Each actor supplies input in its own native turn; rotating PID must not decide whether
   // the negative control commits before its damage/accuracy observers are inspected.
   q.getSession().setTurnPacketProcessor(() => {
-    if (otherClicked || !fight.head || fight.slamCycle !== core.World.getProcessCycle()) return;
+    if (otherClicked || fight.impactCycle !== core.World.getProcessCycle()) return;
     otherClicked = true;
     // Held-target setup does not manufacture a fresh NPC menu click stamp.
     q.getCombat().setAttackDelay(0);
@@ -1136,28 +1196,15 @@ test('real twin crush attacks boost only the first splat and first defence roll;
 });
 
 
-test('native object lookup rejects another session cave and a retracted head', t => {
+test('native object lookup rejects another session exit tree', t => {
   const p = player(t), q = player(t);
   const session = enter(p), other = enter(q);
   invulnerable(p); invulnerable(q);
-  const listener = new ObjectActionPacketListener();
-  const foreign = other.exit.getLocation();
-  input(p, () => listener.executeAction(p, other.exit.getId(), foreign.getX(), foreign.getY(), 2, 'Quick-escape'));
-  ticks(2);
-  assert.equal(Instance.sessionOf(p), session, 'foreign private object cannot operate owner recovery');
+  quiet(session.fight); quiet(other.fight);
+  input(p, () => objectInput(p, exitTree(other), 'Quick-exit'));
+  ticks(4);
+  assert.equal(Instance.sessionOf(p), session, 'a foreign private object cannot operate the owner exit');
   assert.equal(Instance.sessionOf(q), other);
-  session.boss.setHitpoints(900); // supplied threshold checkpoint
-  until(() => session.fight.phase === 'melee' && session.fight.head, 90, 'natural rotation exposes a real head');
-  const head = session.fight.head;
-  const at = head.getLocation().clone();
-  until(() => session.fight.head !== head, 3, 'native next turn retracts the one-tick head');
-  p.getCombat().reset();
-  const stamp = session.fight.clickCycle;
-  const spent = session.fight.punishSpent;
-  input(p, () => listener.executeAction(p, head.getId(), at.getX(), at.getY(), 1, 'Strike'));
-  assert.equal(session.fight.clickCycle, stamp, 'removed object never reaches the Strike handler');
-  assert.equal(session.fight.punishSpent, spent);
-  assert.equal(p.getCombat().getTarget(), null);
 });
 
 test('native incoming-hit auto-retaliation and a held target never mint a fresh extension punish', t => {
@@ -1173,12 +1220,16 @@ test('native incoming-hit auto-retaliation and a held target never mint a fresh 
   until(() => p.getCombat().getTarget() === session.boss, 5, 'actual incoming hit schedules auto-retaliation');
   random.mock.restore();
   assert.equal(session.fight.clickCycle, -1, 'retaliation was never an NPC menu click');
+  const fight = session.fight;
+  quiet(fight);
   session.boss.setHitpoints(900); // supplied phase checkpoint
-  until(() => session.fight.phase === 'melee', 75, 'normal rotation reaches melee');
+  fight.phase = 'melee'; fight.row = 8037; fight.attacksLeft = 6;
   equip(p, core.ItemIdentifiers.ELDER_MAUL, core.WeaponInterfaces.MAUL);
   p.getCombat().setAttackDelay(30);
   const spent = session.fight.punishSpent;
-  until(() => session.fight.head !== null, 20, 'native extension arrives while the target is held');
+  until(() => session.worldTile(session.boss.getLocation())[1] === 8037, 20, 'the boss reaches the melee row');
+  castNext(fight);
+  until(() => fight.impactCycle === core.World.getProcessCycle(), 6, 'a slam happens while the target is held');
   assert.equal(p.getCombat().getTarget(), session.boss);
   assert.equal(session.fight.punishSpent, spent, 'retaliation target cannot cross the weapon deadline as a fresh click');
   assert.ok(p.getCombat().getAttackDelay() > 0);
@@ -1251,7 +1302,9 @@ test('native encounter death claims deferred generic loot after session markers 
 
 test('native poisonous-bile walking exhaustion delivers one end line through the real Effect', t => {
   const p = player(t), session = enter(p), clock = p.getCombat().getPoisonClock(), lines = [];
-  session.fight.nextAttack = 1000; // bounded isolation of concurrent spit/affliction, not a controller bypass
+  quiet(session.fight); // bounded isolation of concurrent spit/affliction, not a controller bypass
+  p.moveTo(session.tile([2912, 8035, 0]));
+  p.setNeedsPlacement(false);
   clock.restore({ counter: 2, ticksUntilPulse: 20 }); // supplied short-dose checkpoint from the review
   t.mock.method(p, 'sendMessage', line => lines.push(line));
   const destination = session.tile([2912, 8036, 0]);
@@ -1955,6 +2008,9 @@ async function drinkBilePotion(f, id = core.ItemIdentifiers.ANTI_VENOM_4__3, nex
 function bileContact(f, immune, local = [2912, 8036, 0]) {
   const destination = f.session.tile(local), beforeHp = f.p.getHitpoints(), before = f.clock.secondsRemaining();
   assert.equal(beforeHp, 99, 'contact uses an ordinary native 99HP actor');
+  quiet(f.session.fight);
+  f.p.moveTo(f.session.tile([local[0], local[1] - 1, 0]));
+  f.p.setNeedsPlacement(false);
   assert.equal(f.p.getLocation().equals(destination), false, 'the pool is reached by a real queued step');
   f.session.fight.placeFloor(destination, Fight.BILE_POISON);
   assert.equal(f.session.fight.floor.get(f.session.fight.key(destination)).getId(), Fight.BILE_POISON);
@@ -1964,11 +2020,11 @@ function bileContact(f, immune, local = [2912, 8036, 0]) {
   ticks(1); // settle native incoming damage, not a replacement HP oracle
   const damage = beforeHp - f.p.getHitpoints(), lost = before - f.clock.secondsRemaining();
   if (immune) {
-    assert.equal(damage, 0); assert.ok(lost >= 0 && lost <= 2, 'only ordinary native time elapsed, no 45-second drain');
+    assert.equal(damage, 0); assert.ok(lost >= 0 && lost <= 2, 'only ordinary native time elapsed, no 36-second drain');
     assert.equal(f.clock.snapshot().protectionTicksRemaining, undefined, 'no synchronous reduction was installed');
   } else {
     assert.ok(damage >= 2 && damage <= 4, `unprotected native contact applies bounded damage: ${damage}`);
-    if (before > 60) assert.ok(lost >= 45 && lost <= 47, `native protection loses 45 seconds plus elapsed time: ${lost}`);
+    if (before > 60) assert.ok(lost >= 36 && lost <= 38, `native protection loses 36 seconds plus elapsed time: ${lost}`);
   }
 }
 
@@ -2066,11 +2122,14 @@ test("the corpse's open-stomach choice rolls the imported open-stomach table", t
   until(() => session.corpse, 25, 'the native death leaves the corpse');
   const loot = [];
   const observer = PM.createApi('MaggotCorpseLoot');
-  observer.onCustomEvent('npc-drops:roll', event => { if (event.player === owner) loot.push(...event.drops); });
+  observer.onCustomEvent('npc-drops:roll', event => { if (event.player === owner) { loot.push(...event.drops); } });
   try {
     assert.equal(Rewards.openStomach({ player: owner, npc: session.corpse }), true);
+    for (let tick = 0; tick < Rewards.LOOT_DELAY_TICKS; tick++) core.TaskManager.process();
     assert.ok(loot.length > 0, 'the generated open-stomach table resolves through NpcDrops');
-    assert.equal(session.corpse, null);
+    assert.equal(session.corpseClaimed, true);
+    for (let tick = 0; tick < Instance.RELOAD_DELAY_TICKS; tick++) core.TaskManager.process();
+    assert.ok(session.corpse === null, 'the corpse is removed four ticks after it is used');
   } finally { session.area.leave(owner, false); }
 });
 
@@ -2084,6 +2143,67 @@ test('another session walking its own floor cannot consume an owner pool or inhe
   assert.ok(other.p.getLocation().equals(foreign)); assert.equal(other.p.getHitpoints(), 99);
   assert.equal(owner.session.fight.floor.get(owner.session.fight.key(pool)).getId(), Fight.BILE_POISON);
   assert.equal(owner.p.getHitpoints(), 99); assert.equal(helmProtection(other.p), false); assert.equal(plusProtection(other.p), false);
+});
+
+test('Combat Achievement failures: the weapon check at the start, the back row and 40 tiles walked', t => {
+  const p = player(t);
+  const failures = [];
+  const emit = PM.emitCustomEvent.bind(PM);
+  t.mock.method(PM, 'emitCustomEvent', (name, event) => {
+    if (name === 'combat-achievements:failed' && event?.player === p) failures.push(event.task);
+    return emit(name, event);
+  });
+  equip(p, core.ItemIdentifiers.RUNE_CROSSBOW, core.WeaponInterfaces.CROSSBOW, core.ItemIdentifiers.RUNITE_BOLTS);
+  const session = enter(p);
+  assert.deepEqual(failures, ['Trying to fit in'], 'a crossbow is not a Vampyrium weapon');
+  quiet(session.fight);
+  invulnerable(p);
+  ticks(3);
+  assert.deepEqual(failures, ['Trying to fit in'], 'the arrival tile is on the back row (y8033): no failure');
+  p.moveTo(session.tile([2911, 8034, 0]));
+  p.setNeedsPlacement(false);
+  ticks(1);
+  assert.deepEqual(failures, ['Trying to fit in', 'Cordoned Off'], 'the first step beyond the back row fails the task once (live: y8034)');
+  ticks(3);
+  assert.equal(failures.filter(task => task === 'Cordoned Off').length, 1);
+  for (let step = 0; step < 45; step++) {
+    p.moveTo(session.tile([step % 2 ? 2905 : 2918, 8035, 0]));
+    p.setNeedsPlacement(false);
+    ticks(1);
+  }
+  assert.equal(failures.filter(task => task === 'Digging in').length, 1, 'more than 40 tiles walked fails Digging in once');
+});
+
+test('the kill shows the fight duration after the kill count, with a personal best only when it is one', t => {
+  const p = player(t);
+  const session = enter(p);
+  invulnerable(p);
+  const lines = [];
+  t.mock.method(p, 'sendMessage', text => { lines.push(text); });
+  quiet(session.fight);
+  ticks(98); // roughly a minute of fight
+  const boss = session.boss;
+  core.CombatFactory.addPendingHit(new core.PendingHit(p, boss, core.CombatFactory.RANGED_COMBAT,
+    { damage: 1500, delay: 0, rollAccuracy: false, experience: false }));
+  until(() => session.boss === null, 30, 'the boss dies');
+  const durations = lines.filter(text => text.startsWith('Fight duration:'));
+  assert.equal(durations.length, 1);
+  assert.match(durations[0], /^Fight duration: <col=ff0000>\d+:\d\d<\/col> \(new personal best\)$/);
+  assert.ok(lines.findIndex(text => text.includes('kill count is')) < lines.indexOf(durations[0]), 'after the kill count');
+  assert.ok(p.getAttribute('maggot-king:best-ticks') > 0, 'the best time is stored');
+  claimCorpse(p, session);
+  until(() => session.boss && session.boss !== boss, 30, 'the boss returns');
+  const best = p.getAttribute('maggot-king:best-ticks');
+  lines.length = 0;
+  quiet(session.fight);
+  ticks(150); // a slower second kill
+  core.CombatFactory.addPendingHit(new core.PendingHit(p, session.boss, core.CombatFactory.RANGED_COMBAT,
+    { damage: 1500, delay: 0, rollAccuracy: false, experience: false }));
+  until(() => session.boss === null, 30, 'the second boss dies');
+  const second = lines.filter(text => text.startsWith('Fight duration:'));
+  assert.equal(second.length, 1);
+  assert.match(second[0], /^Fight duration: <col=ff0000>\d+:\d\d<\/col>\. Personal best: \d+:\d\d$/);
+  assert.equal(p.getAttribute('maggot-king:best-ticks'), best, 'a slower kill keeps the best');
 });
 
 test('Camping the King completes once on the twelfth native owner death in one session', t => {
@@ -2143,16 +2263,17 @@ test('Camping the King completes once on the twelfth native owner death in one s
     limitation: 'supplied survival/quest/equipment/lethal hits; real deaths/respawns, no natural twelve-kill supply acquisition' }));
 });
 
-test('Camping resets on native Escape and owned logout/teleport retirement boundaries', t => {
+test('Camping resets on native Exit and owned logout/teleport retirement boundaries', t => {
   const p = player(t);
   invulnerable(p);
   let session = enter(p);
   session.campingKills = 11; // supplied reset checkpoint throughout, not eleven kills per route
   p.moveTo(session.tile([2917, 8034, 0]));
   p.setNeedsPlacement(false);
-  const at = session.exit.getLocation();
-  input(p, () => new ObjectActionPacketListener().executeAction(p, session.exit.getId(), at.getX(), at.getY(), 1, 'Escape'));
-  until(() => Instance.sessionOf(p) === null, 6, 'normal Escape menu walks and leaves');
+  const tree = exitTree(session);
+  const at = tree.getLocation();
+  input(p, () => new ObjectActionPacketListener().executeAction(p, tree.getId(), at.getX(), at.getY(), 1, 'Exit'));
+  until(() => Instance.sessionOf(p) === null, 6, 'the Exit menu option leaves');
   assert.equal(session.area.isDestroyed(), true);
   session = enter(p);
   assert.equal(session.campingKills, 0);
@@ -2670,4 +2791,689 @@ test('optional Maggot chest shutdown cancels pending payment and leaves no delay
   const f = resupplyActor(t); resupplyClick(t, f); ticks(2);
   const before = resupplySnapshot(f.p);
   PM.emitServerShutdown({}); ticks(4); resupplyAssertNoCost(f, before); resupplyAssertBuilt(f.p, false);
+});
+
+
+test('the entry cutscene runs on the ticks live implies, counted from the click', t => {
+  const p = player(t);
+  const log = [];
+  const sender = p.getPacketSender();
+  const base = core.World.getProcessCycle();
+  const stamp = (...what) => log.push([core.World.getProcessCycle() - base, ...what]);
+  t.mock.method(sender, 'sendVarbit', (id, value) => { stamp('varbit', id, value); return sender; });
+  t.mock.method(sender, 'sendSong', id => { stamp('song', id); return sender; });
+  t.mock.method(sender, 'closeSubInterface', () => { stamp('close'); return sender; });
+  const session = enter(p);
+  ticks(2);
+  const at = (tick, ...what) => log.filter(entry => entry[0] === tick && what.every((value, i) => entry[i + 1] === value));
+  assert.equal(at(1, 'varbit', Common.BUSY_VARBIT, 1).length, 1, 'busy and the fade-out come a tick after the click (live click+1)');
+  assert.equal(at(2, 'varbit', Common.MINIMAP_STATE_VARBIT, 2).length, 1, 'the minimap goes off a tick later');
+  assert.equal(session.spawnCycle - base, 4, 'the rebuild and teleport come three ticks after the click, the boss one tick after them');
+  assert.equal(at(4, 'varbit', Common.MINIMAP_STATE_VARBIT, 0).length, 1);
+  assert.equal(at(4, 'varbit', Common.BUSY_VARBIT, 0).length, 1, 'busy ends with the fade back in');
+  assert.equal(at(4, 'song', Instance.MUSIC_TRACK).length, 2, 'the track is sent twice in one tick');
+  assert.equal(at(6, 'close').length, 1, 'the overlay closes six ticks after the click');
+});
+
+test('a screech resumes attacks at +11 around a melee phase and +13 between ranged and magic', t => {
+  const gap = (hp, phase) => {
+    const p = player(t);
+    const session = enter(p);
+    const fight = session.fight;
+    invulnerable(p);
+    quiet(fight);
+    session.boss.setHitpoints(hp);
+    fight.phase = phase;
+    fight.previousStyle = phase === 'melee' ? 'ranged' : phase;
+    fight.previousPhase = null;
+    const start = fight.tick;
+    fight.screech();
+    until(() => fight.phase !== 'screech', 6, 'the screech ends');
+    return { next: fight.nextAttack - start, phase: fight.phase };
+  };
+  assert.deepEqual(gap(1200, 'ranged'), { next: 13, phase: 'magic' });
+  assert.deepEqual(gap(1200, 'magic'), { next: 13, phase: 'ranged' });
+  assert.deepEqual(gap(900, 'ranged'), { next: 11, phase: 'melee' }, 'into melee');
+  assert.deepEqual(gap(900, 'melee'), { next: 11, phase: 'magic' }, 'out of melee (previousStyle ranged)');
+  assert.deepEqual(gap(250, 'melee'), { next: 11, phase: 'melee' }, 'melee to melee at the end');
+});
+
+test('larva launches: singles alternate, batches of 2, 3 and 4 spawn that many tiles in pairs', t => {
+  const p = player(t);
+  const session = enter(p);
+  const fight = session.fight;
+  const near = (x, anchor) => Math.abs(x - anchor) <= 1;
+  for (let round = 0; round < 40; round++) {
+    for (const count of [2, 3, 4]) {
+      const tiles = fight.larvaSpawnTiles(count, true);
+      assert.equal(tiles.length, count, `a batch of ${count} spawns ${count} larvae`);
+      assert.equal(new Set(tiles.map(tile => tile.join())).size, count, 'on distinct tiles');
+      assert.ok(tiles.every(([x]) => near(x, 2907) || near(x, 2917)));
+      assert.ok(tiles.some(([x]) => x === 2907) && tiles.some(([x]) => x === 2917), 'both anchors are used');
+      if (count === 3) {
+        const west = tiles.filter(([x]) => x < 2910).length;
+        assert.ok(west === 1 || west === 2, 'three = one pair and one single, either side');
+      }
+    }
+  }
+  fight.west = true;
+  assert.deepEqual(fight.larvaSpawnTiles(1, false).map(([x]) => x), [2907]);
+  assert.deepEqual(fight.larvaSpawnTiles(1, false).map(([x]) => x), [2917]);
+});
+
+test('every Vampyrium weapon name resolves to an item id', () => {
+  assert.equal(Fight.VAMPYRIUM_WEAPONS.length, 18, 'the Wiki lists 18 weapons for Trying to fit in');
+  const unresolved = Fight.VAMPYRIUM_WEAPONS.filter(key => !Number.isInteger(core.ItemIdentifiers[key]));
+  assert.deepEqual(unresolved, []);
+});
+
+test('a bile pool placed the tick a player arrives on it hits on the next tick; the exit cutscene runs once', t => {
+  const p = player(t);
+  const session = enter(p);
+  const fight = session.fight;
+  quiet(fight);
+  p.moveTo(session.tile([2910, 8034, 0]));
+  p.setNeedsPlacement(false);
+  ticks(2);
+  const target = session.tile([2911, 8034, 0]);
+  const hp = p.getHitpoints();
+  Common.later(1, () => fight.placePool(target, Fight.BILE_POISON));
+  input(p, () => p.getMovementQueue().addFirstStep(target));
+  assert.ok(p.getLocation().equals(target), 'the player arrived on the placement tick');
+  assert.equal(p.getHitpoints(), hp, 'the contact has not hit yet');
+  ticks(1);
+  assert.ok(p.getHitpoints() < hp, 'the contact hits on the next tick');
+  const fades = [];
+  t.mock.method(Common, 'fade', (player, out) => { fades.push(out); });
+  session.leaveThroughExit();
+  session.leaveThroughExit();
+  ticks(6);
+  assert.deepEqual(fades, [true, false], 'a second click does not queue a second cutscene');
+});
+
+test('the boss holds its column far away, aligns in the windup only, and stands still between slams (live rule)', t => {
+  const p = player(t);
+  const session = enter(p);
+  const fight = session.fight;
+  invulnerable(p);
+  quiet(fight);
+  const bossTile = () => session.worldTile(session.boss.getLocation()).slice(0, 2);
+  const place = (bx, by, px) => {
+    session.boss.moveTo(session.tile([bx, by, 0]));
+    session.boss.setNeedsPlacement?.(false);
+    p.moveTo(session.tile([px, 8035, 0]));
+    p.setNeedsPlacement(false);
+  };
+  // Ranged: centre 2908. A player four tiles off does not move it; five tiles off does, one tile.
+  fight.phase = 'ranged'; fight.row = 8039; fight.windup = false;
+  place(2906, 8039, 2912);
+  fight.track();
+  assert.deepEqual(bossTile(), [2906, 8039], 'four tiles off the centre: held');
+  place(2906, 8039, 2913);
+  fight.track();
+  assert.deepEqual(bossTile(), [2907, 8039], 'five tiles off: one step towards the player');
+  place(2910, 8039, 2908);
+  fight.track();
+  assert.deepEqual(bossTile(), [2910, 8039], 'four tiles west of the centre: held');
+  // Melee after the first slam: never walks along the row, however the player moves.
+  fight.phase = 'melee'; fight.row = 8037; fight.windup = false;
+  place(2906, 8037, 2916);
+  fight.track();
+  assert.deepEqual(bossTile(), [2906, 8037], 'between slams the boss stays put');
+  // Melee windup: walks one tile a tick until its centre is on the player's column, then stops.
+  fight.windup = true;
+  place(2906, 8037, 2910);
+  fight.track();
+  assert.deepEqual(bossTile(), [2907, 8037]);
+  fight.track(); fight.track();
+  assert.deepEqual(bossTile(), [2908, 8037], 'centre (2910) is on the player');
+  fight.track();
+  assert.deepEqual(bossTile(), [2908, 8037]);
+  // The first slam ends the windup.
+  fight.slam();
+  assert.equal(fight.windup, false);
+});
+
+test('one larva batch per fight: the first launch at 299 hit points or fewer, singles before and after', t => {
+  const p = player(t);
+  const session = enter(p);
+  const fight = session.fight;
+  invulnerable(p);
+  quiet(fight);
+  const launch = hp => {
+    for (const larva of [...fight.larvae]) fight.removeLarva(larva);
+    session.boss.setHitpoints(hp);
+    fight.spawnLarvae();
+    return fight.larvae.size;
+  };
+  assert.equal(launch(1100), 1);
+  assert.equal(launch(400), 1);
+  assert.equal(launch(280), 4, 'the batch');
+  assert.equal(launch(150), 1, 'back to one');
+  assert.equal(launch(60), 1);
+});
+
+test('the exit puts the player on the tile live does, not on the doorway', () => {
+  assert.deepEqual(Common.data.outside, [2679, 7850, 0]);
+  assert.notDeepEqual(Common.data.outside, Common.data.entrance);
+});
+
+test('the scoreboard lists the personal and world figures in live order', t => {
+  const file = path.join(os.tmpdir(), `maggot-scoreboard-${process.pid}-${Date.now()}.json`);
+  Scoreboard._useFile(file);
+  try {
+    const p = player(t);
+    Scoreboard.died(p);
+    Scoreboard.killed(237);
+    Scoreboard.killed(120);
+    const text = Scoreboard.lines(p, { kills: 1234, best: 237, format: ticks => Rewards && require('../plugins/bosses/maggotking/Recovery.MaggotKing').formatDuration(ticks) });
+    const C = Scoreboard.COMPONENT;
+    assert.equal(text.get(C.title), 'Maggot King Statistics');
+    assert.equal(text.get(C.kills), '1,234');
+    assert.equal(text.get(C.deaths), '1');
+    assert.equal(text.get(C.best), '2:22');
+    assert.equal(text.get(C.worldKills), '2');
+    assert.equal(text.get(C.worldDeaths), '1');
+    assert.equal(text.get(C.worldBest), '1:12');
+    for (const name of Object.values(C)) assert.ok(core.CacheDefinitions.getComponentId(`${Scoreboard.INTERFACE_NAME}:${name}`) > 0, name);
+    assert.ok(core.CacheDefinitions.getLocId(Scoreboard.SCOREBOARD_LOC) === 61105);
+    assert.equal(core.ObjectDefinition.forId(61105).getName(), Scoreboard.SCOREBOARD_NAME,
+      'the hook is registered by the loc\'s own display name');
+  } finally {
+    Scoreboard._useFile(SCOREBOARD_FILE);
+    fs.rmSync(file, { force: true });
+  }
+});
+
+test('using the corpse plays the picking animation on the click and gives the loot two ticks later', t => {
+  const owner = player(t), session = enter(owner);
+  invulnerable(owner);
+  core.CombatFactory.addPendingHit(new core.PendingHit(owner, session.boss, core.CombatFactory.RANGED_COMBAT,
+    { damage: 1500, delay: 0, rollAccuracy: false, experience: false }));
+  until(() => session.corpse, 25, 'the native death leaves the corpse');
+  const animations = [];
+  t.mock.method(owner, 'performAnimation', animation => animations.push(animation.getId()));
+  let rolled = 0;
+  const observer = PM.createApi('MaggotCorpseLootDelay');
+  observer.onCustomEvent('npc-drops:roll', event => { if (event.player === owner) rolled++; });
+  assert.equal(Rewards.openStomach({ player: owner, npc: session.corpse }), true);
+  assert.deepEqual(animations, [Rewards.PICKING_ANIMATION]);
+  assert.equal(rolled, 0, 'nothing is given on the click tick');
+  for (let tick = 0; tick < Rewards.LOOT_DELAY_TICKS; tick++) core.TaskManager.process();
+  assert.equal(rolled, 1);
+});
+
+test('a Logout click between the corpse click and the loot tick keeps the harvest: the real removal delivers it before the save', t => {
+  const owner = player(t), session = enter(owner);
+  invulnerable(owner);
+  core.CombatFactory.addPendingHit(new core.PendingHit(owner, session.boss, core.CombatFactory.RANGED_COMBAT,
+    { damage: 1500, delay: 0, rollAccuracy: false, experience: false }));
+  until(() => session.corpse, 25, 'the native death leaves the corpse');
+  let rolled = 0;
+  const observer = PM.createApi('MaggotCorpseLogout');
+  observer.onCustomEvent('npc-drops:roll', event => { if (event.player === owner) rolled++; });
+  const held = () => owner.getInventory().getItems().filter(item => item && item.getId() > 0).length;
+  const before = held();
+  assert.equal(Rewards.openStomach({ player: owner, npc: session.corpse }), true);
+  // Player.onLogout: the area's leave, the logout hooks, then the save; observe the state at the hooks' end.
+  core.World.getPlayers().remove(owner);
+  assert.equal(rolled, 1, 'the roll was made before the save');
+  assert.ok(held() > before, 'and the harvest is in the pack');
+  for (let tick = 0; tick < Rewards.LOOT_DELAY_TICKS + 2; tick++) core.TaskManager.process();
+  assert.equal(rolled, 1, 'the scheduled delivery does not roll again');
+});
+
+test('a Logout click in the loot window with a full pack leaves the overflow outside the lair, where it outlives the destroyed copy', t => {
+  const owner = player(t), session = enter(owner);
+  invulnerable(owner);
+  core.CombatFactory.addPendingHit(new core.PendingHit(owner, session.boss, core.CombatFactory.RANGED_COMBAT,
+    { damage: 1500, delay: 0, rollAccuracy: false, experience: false }));
+  until(() => session.corpse, 25, 'the native death leaves the corpse');
+  const inventory = owner.getInventory();
+  for (let slot = 0; slot < 28; slot++) inventory.adds(core.ItemIdentifiers.SHARK, 1);
+  assert.equal(inventory.getFreeSlots(), 0, 'the pack is full');
+  assert.equal(Rewards.openStomach({ player: owner, npc: session.corpse }), true);
+  core.World.getPlayers().remove(owner);
+  for (let tick = 0; tick < 6; tick++) core.TaskManager.process();
+  assert.equal(session.area.isDestroyed(), true, 'the lair copy is gone');
+  const outside = Common.loc(Common.data.outside);
+  const username = owner.getUsername();
+  const left = [...core.World.getItems()].filter(entry => entry && entry.getOwner() === username);
+  assert.ok(left.length > 0, 'the overflow is still in the world');
+  assert.ok(left.every(entry => entry.getPosition().equals(outside) && entry.privateArea == null),
+    "this player's overflow is on the exit tile outside, in no private area, not in the destroyed copy");
+});
+
+test('the boss bar opens two ticks after the first boss, follows its hitpoints and fades four ticks after the kill', t => {
+  const p = player(t);
+  const events = [];
+  const emit = PM.emitCustomEvent.bind(PM);
+  t.mock.method(PM, 'emitCustomEvent', (name, event) => {
+    if (name.startsWith('boss-hud:') && event?.player === p) events.push([core.World.getProcessCycle(), name, event]);
+    return emit(name, event);
+  });
+  const session = enter(p);
+  const spawn = session.spawnCycle;
+  invulnerable(p);
+  quiet(session.fight);
+  ticks(3);
+  const shown = events.filter(([, name]) => name === 'boss-hud:show');
+  assert.equal(shown.length, 1);
+  assert.equal(shown[0][0] - spawn, 2, 'two ticks after the boss is added');
+  assert.equal(shown[0][2].npcId, core.NpcIdentifiers.MAGGOT_KING);
+  assert.equal(shown[0][2].maximum, 1500);
+  session.boss.setHitpoints(1400);
+  ticks(1);
+  assert.deepEqual(events.filter(([, name]) => name === 'boss-hud:update').map(([, , e]) => e.current), [1400]);
+  core.CombatFactory.addPendingHit(new core.PendingHit(p, session.boss, core.CombatFactory.RANGED_COMBAT,
+    { damage: 1500, delay: 0, rollAccuracy: false, experience: false }));
+  until(() => session.corpse, 25, 'the native death leaves the corpse');
+  const removed = core.World.getProcessCycle();
+  ticks(4);
+  const hide = events.find(([, name]) => name === 'boss-hud:hide');
+  assert.ok(hide, 'the bar is hidden');
+  assert.ok(hide[0] - removed >= 0 && hide[0] - removed <= 4);
+});
+
+test('a carrion impact, fragment, slam or larva that misses shows no hitsplat at all; one that touches shows its damage', t => {
+  const p = player(t);
+  const session = enter(p);
+  const fight = session.fight;
+  invulnerable(p);
+  quiet(fight);
+  const splats = spec => {
+    const hit = new core.PendingHit(session.boss, p, core.CombatFactory.MELEE_COMBAT,
+      { delay: 0, rollAccuracy: false, experience: false, damage: 0, bypassProtectionPrayer: true });
+    fight.landBlow(hit, spec);
+    return hit.getHits().length;
+  };
+  const elsewhere = session.tile([2905, 8036, 0]);
+  p.moveTo(session.tile([2911, 8033, 0]));
+  assert.equal(splats({ kind: 'carrion', location: elsewhere, range: [10, 18] }), 0, 'carrion two tiles away: nothing');
+  assert.equal(splats({ kind: 'fragment', location: elsewhere, range: [3, 6] }), 0);
+  assert.equal(splats({ kind: 'slam', minX: 2905, maxX: 2907 }), 0, 'outside the slam columns');
+  assert.equal(splats({ kind: 'screech', slot: 0 }), 0, 'no protection prayer: no pulse');
+  const missed = new core.PendingHit(session.boss, p, core.CombatFactory.MELEE_COMBAT,
+    { delay: 0, rollAccuracy: false, experience: false, damage: 0, bypassProtectionPrayer: true });
+  fight.landBlow(missed, { kind: 'carrion', location: elsewhere, range: [10, 18] });
+  assert.equal(missed.silentImpact, true, 'a blow with no splat is marked silent: the player\'s block sound does not play for it');
+  const touched = new core.PendingHit(session.boss, p, core.CombatFactory.MELEE_COMBAT,
+    { delay: 0, rollAccuracy: false, experience: false, damage: 0, bypassProtectionPrayer: true });
+  fight.landBlow(touched, { kind: 'carrion', location: p.getLocation().clone(), range: [10, 18] });
+  assert.notEqual(touched.silentImpact, true, 'a blow that touches keeps its sound');
+  assert.equal(splats({ kind: 'carrion', location: p.getLocation().clone(), range: [10, 18] }), 1, 'under the carrion: a splat');
+  assert.equal(splats({ kind: 'slam', minX: 2910, maxX: 2912 }), 1, 'in the slam columns: a splat');
+});
+
+test('a larva appears on its spawn row and takes its first step the tick after', t => {
+  const p = player(t);
+  const session = enter(p);
+  const fight = session.fight;
+  quiet(fight);
+  invulnerable(p);
+  session.boss.setHitpoints(1200);
+  fight.at(1, () => fight.spawnLarvae());
+  ticks(1);
+  const larva = [...fight.larvae][0];
+  assert.ok(larva, 'launched on the fight tick');
+  const spawnRow = session.worldTile(larva.npc.getLocation())[1];
+  assert.ok(spawnRow === 8043 || spawnRow === 8044);
+  ticks(1);
+  assert.equal(session.worldTile(larva.npc.getLocation())[1], spawnRow - 1, 'one tile south the tick after the add');
+});
+
+test('the screech graphics ride the boss\'s own update (slots 10 then 15), not a viewer packet a tick behind', t => {
+  const p = player(t);
+  const session = enter(p);
+  const fight = session.fight;
+  quiet(fight);
+  invulnerable(p);
+  const sent = [];
+  t.mock.method(p.getPacketSender(), 'sendNpcSpotAnimationSpecific', (...args) => { sent.push(args); return p.getPacketSender(); });
+  fight.screech();
+  assert.equal(session.boss.getSlotGraphics().get(10)?.getId(), 3793, 'slot 10 with the screech animation');
+  ticks(1); ticks(1);
+  fight.screechAftermath([]);
+  assert.equal(session.boss.getSlotGraphics().get(15)?.getId(), 3794, 'slot 15 three ticks after');
+  assert.deepEqual(sent, [], 'no standalone packet');
+});
+
+test('a carrion pile or fleck on the player never splats 0: big 10-18, small 3-6', t => {
+  const p = player(t);
+  const session = enter(p);
+  const fight = session.fight;
+  invulnerable(p);
+  quiet(fight);
+  p.moveTo(session.tile([2911, 8033, 0]));
+  const rolls = (kind, range) => {
+    const seen = [];
+    for (let i = 0; i < 400; i++) {
+      const hit = new core.PendingHit(session.boss, p, core.CombatFactory.MELEE_COMBAT,
+        { delay: 0, rollAccuracy: false, experience: false, damage: 0, bypassProtectionPrayer: true });
+      fight.landBlow(hit, { kind, location: p.getLocation().clone(), range });
+      assert.equal(hit.getHits().length, 1);
+      seen.push(hit.getHits()[0].getDamage());
+    }
+    return seen;
+  };
+  const big = rolls('carrion', Fight.CARRION_DAMAGE);
+  const small = rolls('fragment', Fight.FRAGMENT_DAMAGE);
+  assert.deepEqual([Math.min(...big), Math.max(...big)], [10, 18]);
+  assert.deepEqual([Math.min(...small), Math.max(...small)], [3, 6]);
+});
+
+test('a due slam waits while the player is outside the three middle columns; the boss steps towards them, one tile a tick', t => {
+  const p = player(t);
+  const session = enter(p);
+  const fight = session.fight;
+  invulnerable(p);
+  quiet(fight);
+  const bossX = () => session.worldTile(session.boss.getLocation())[0];
+  fight.phase = 'melee'; fight.row = 8037; fight.windup = false; fight.attacksLeft = 6;
+  session.boss.moveTo(session.tile([2906, 8037, 0]));
+  session.boss.setNeedsPlacement?.(false);
+  p.moveTo(session.tile([2912, 8033, 0]));
+  p.setNeedsPlacement(false);
+  castNext(fight);
+  fight.process();
+  assert.equal(fight.attacksLeft, 6, 'no slam while the player is outside the middle columns (2907..2909)');
+  assert.equal(bossX(), 2907);
+  fight.process();
+  assert.equal(bossX(), 2908);
+  assert.equal(fight.attacksLeft, 6);
+  fight.process();
+  assert.equal(bossX(), 2909, 'the player (x2912) is now under its third middle column');
+  assert.equal(fight.attacksLeft, 6, 'the step that gets there still delays the slam');
+  fight.process();
+  assert.equal(fight.attacksLeft, 5, 'the slam');
+  assert.equal(bossX(), 2909, 'and it does not walk afterwards');
+});
+
+test('the dying boss shoves a player standing in front of its three middle columns clear, with the strafe animation', t => {
+  const shove = (px, py) => {
+    const p = player(t);
+    const session = enter(p);
+    invulnerable(p);
+    quiet(session.fight);
+    p.moveTo(session.tile([px, py, 0]));
+    p.setNeedsPlacement(false);
+    session.shoveClearOfCorpse(2907, 8037);
+    return { at: session.worldTile(p.getLocation()), movement: p.getForceMovement() };
+  };
+  assert.deepEqual(shove(2908, 8036).at, [2907, 8036], 'anchor+1: west, to the outer column');
+  assert.deepEqual(shove(2910, 8036).at, [2911, 8036], 'anchor+3: east');
+  const centre = shove(2909, 8036);
+  assert.deepEqual(centre.at, [2909, 8034], 'the middle column: two tiles back');
+  assert.equal(centre.movement.getAnimation(), 14239);
+  assert.equal(centre.movement.getReverseSpeed(), 16);
+  assert.deepEqual(shove(2907, 8036).at, [2907, 8036], 'the outer column is left alone');
+  assert.deepEqual(shove(2909, 8035).at, [2909, 8035], 'only the row against the boss');
+});
+
+test('the boss faces south from its add and a hit on it never turns it to the player', t => {
+  const p = player(t);
+  const session = enter(p);
+  invulnerable(p);
+  quiet(session.fight);
+  const boss = session.boss;
+  assert.deepEqual(boss.getFaceAngle(), { angle: 0, instant: true }, 'live: south (angle 0) from the add');
+  p.moveTo(session.tile([2905, 8034, 0]));
+  boss.setMobileInteraction(p);
+  ticks(6);
+  assert.equal(boss.getInteractingMobile?.() ?? null, null, 'nothing makes the boss look at the player');
+  assert.deepEqual(boss.getFaceAngle(), { angle: 0, instant: true }, 'still south six ticks later');
+});
+
+test('a slam always pools the middle-front tile and never the tile the player stands on', t => {
+  const p = player(t);
+  const session = enter(p);
+  const fight = session.fight;
+  invulnerable(p);
+  quiet(fight);
+  const [bx] = fight.source(session.boss.getLocation());
+  const targets = [];
+  t.mock.method(fight, 'mapProjectile', (_projectile, _sx, _sy, tx, ty) => { targets.push([tx, ty]); });
+  t.mock.method(fight, 'at', () => {});
+  const stands = [[bx + 1, 8036], [bx + 2, 8036], [bx + 3, 8035], [bx + 2, 8035], [bx + 3, 8036], [bx, 8036]];
+  for (const [x, y] of stands) {
+    p.moveTo(session.tile([x, y, 0]));
+    for (let i = 0; i < 40; i++) {
+      targets.length = 0;
+      fight.slam();
+      assert.equal(targets.length, 3, 'three pool tiles');
+      assert.equal(new Set(targets.map(([tx, ty]) => `${tx},${ty}`)).size, 3, 'on three different tiles');
+      assert.ok(targets.some(([tx, ty]) => tx === bx + 2 && ty === 8036), 'the front tile of the middle column is always one');
+      if (!(x === bx + 2 && y === 8036)) assert.ok(!targets.some(([tx, ty]) => tx === x && ty === y), `never the player's tile (${x},${y})`);
+      assert.ok(targets.every(([tx, ty]) => tx >= bx + 1 && tx <= bx + 3 && ty >= 8035 && ty <= 8036), 'inside the slam, on the two front rows');
+    }
+  }
+});
+
+test('each falling rock starts in its own target column, one column either side at most (live, 680 rocks)', t => {
+  const p = player(t);
+  const session = enter(p);
+  const fight = session.fight;
+  quiet(fight);
+  session.boss.setHitpoints(1500);
+  const flights = [];
+  t.mock.method(fight, 'mapProjectile', (projectile, sx, sy, tx, ty) => { if (projectile === 3796) flights.push([sx, sy, tx, ty]); });
+  t.mock.method(fight, 'mapAnim', () => {});
+  const piles = [[2904, 8034], [2918, 8035], [2910, 8033], [2905, 8036], [2917, 8033]];
+  for (let i = 0; i < 60; i++) fight.screechAftermath(piles);
+  assert.equal(flights.length, 60 * piles.length);
+  const seen = new Set();
+  for (const [sx, sy, tx] of flights) {
+    assert.ok(Math.abs(sx - tx) <= 1, `a rock for column ${tx} starts in column ${sx}`);
+    assert.ok(sx >= 2904 && sx <= 2918, 'never outside the arena columns');
+    assert.ok(sy >= 8039 && sy <= 8045, 'from the boss rows');
+    seen.add(sx - tx);
+  }
+  assert.deepEqual([...seen].sort(), [-1, 0, 1], 'all three offsets occur');
+});
+
+test('a carrion that lands under a standing larva is eaten from the next tick, not the one it lands on', t => {
+  const p = player(t);
+  const session = enter(p);
+  const fight = session.fight;
+  quiet(fight);
+  invulnerable(p);
+  session.boss.setHitpoints(1200);
+  fight.spawnLarvae();
+  const larva = [...fight.larvae][0];
+  until(() => !larva.flying, 14, 'the larva lands');
+  const at = larva.npc.getLocation().clone();
+  fight.placeFloor(at, Fight.CARRION);
+  fight.processLarvae();
+  assert.ok(fight.floor.has(fight.key(at)), 'the tick it lands it is still there (live: 0 of 110 meals on the landing tick)');
+  fight.tick++;
+  fight.processLarvae();
+  assert.ok(!fight.floor.has(fight.key(at)), 'the next tick it is eaten');
+});
+
+function inventoryItem(p, id) {
+  p.getInventory().adds(id, 1);
+  return p.getInventory().getItems().findIndex(item => item?.getId?.() === id);
+}
+function clickOption(p, id, slot, option) {
+  const action = core.CacheDefinitions.getItem(id).inventoryActions.findIndex(name => name === option);
+  assert.ok(action >= 0, `the cache offers ${option}`);
+  let handled;
+  input(p, () => { handled = ItemActionPacketListener.handleAction(p, core.Inventory.INTERFACE_ID, id, slot, action + 1); });
+  return handled;
+}
+
+test('Stymphike tartare heals 26 in the lair, delays the next attack 4 ticks and the next bite 1', t => {
+  const p = player(t);
+  const session = enter(p);
+  quiet(session.fight);
+  const id = core.ItemIdentifiers.STYMPHIKE_TARTARE;
+  p.removeAttribute?.(Player.INFINITE_HEALTH_ATTRIBUTE);
+  const sent = [];
+  t.mock.method(p.getPacketSender(), 'sendTypedMessage', (type, text) => { sent.push(text); });
+  const delays = [];
+  const delay = p.getCombat().delayAttack.bind(p.getCombat());
+  t.mock.method(p.getCombat(), 'delayAttack', ticks => { delays.push(ticks); return delay(ticks); });
+  p.setHitpoints(50);
+  const slot = inventoryItem(p, id);
+  clickOption(p, id, slot, 'Eat');
+  assert.equal(p.getHitpoints(), 76, 'heals 26');
+  assert.deepEqual(sent, ["Your stomach doesn't like it... but it heals some health."], 'the one line, as live');
+  assert.equal(p.getInventory().getItems()[slot]?.getId?.() ?? -1, -1, 'the tartare is used up');
+  assert.deepEqual(delays, [4], 'each tartare delays the next attack 4 ticks');
+  const food = require('../plugins/items/data/food.json').foods?.find(entry => entry.name === 'Stymphike tartare')
+    ?? require('../plugins/items/data/food.json').find?.(entry => entry.name === 'Stymphike tartare');
+  assert.equal(food.eatDelay, 1, 'a 1 tick eat delay: the next tartare may be eaten a tick later');
+});
+
+test('a Stymphike tartare eaten outside Vampyrium rots and is not eaten', t => {
+  const p = player(t);
+  p.moveTo(new core.Location(3222, 3218, 0));
+  const id = core.ItemIdentifiers.STYMPHIKE_TARTARE;
+  const messages = [];
+  t.mock.method(p, 'sendMessage', text => { messages.push(text); });
+  p.setHitpoints(50);
+  const first = inventoryItem(p, id);
+  const second = inventoryItem(p, id);
+  clickOption(p, id, first, 'Eat');
+  assert.equal(p.getHitpoints(), 50, 'nothing healed');
+  assert.deepEqual(messages.filter(text => !text.startsWith('You have unlocked')), ['On closer inspection, it looks like that meat is rotten.']);
+  const rotten = core.ItemIdentifiers.ROTTEN_STYMPHIKE_TARTARE;
+  assert.equal(p.getInventory().getItems()[first].getId(), rotten);
+  assert.equal(p.getInventory().getItems()[second].getId(), rotten, 'every tartare in the pack rots');
+});
+
+test('a polished medal outside Vampyrium falls apart with no effect', t => {
+  const p = player(t);
+  p.moveTo(new core.Location(3222, 3218, 0));
+  ticks(3);
+  const id = core.ItemIdentifiers.DULL_ANCIENT_MEDAL;
+  const messages = [];
+  t.mock.method(p, 'sendMessage', text => { messages.push(text); });
+  const slot = inventoryItem(p, id);
+  clickOption(p, id, slot, 'Polish');
+  assert.deepEqual(messages.filter(text => !text.startsWith('You have unlocked')), ['The medal falls apart as you polish it.']);
+  assert.equal(p.getInventory().getItems()[slot]?.getId?.() ?? -1, -1);
+  assert.equal(Supplies._test.effects.has(p), false);
+});
+
+for (const boosted of [false, true]) test(`a polished medal in the lair restores 8 Prayer every 6 ticks, 20 times${boosted ? ', and boosts combat' : ' (the 4 in 7 without the boost)'}`, t => {
+  {
+    const p = player(t);
+    const session = enter(p);
+    invulnerable(p);
+    quiet(session.fight);
+    const skills = p.getSkillManager();
+    skills.setCurrentLevel(core.Skill.PRAYER, 10, false);
+    const varbits = [];
+    const varps = [];
+    t.mock.method(p.getPacketSender(), 'sendVarbit', function(id, value) { varbits.push([id, value]); return this; });
+    t.mock.method(p.getPacketSender(), 'sendConfig', function(id, value) { varps.push([id, value]); return this; });
+    const messages = [];
+    t.mock.method(p, 'sendMessage', text => { messages.push(text); });
+    // 0..2 of 7: the boost; the first roll decides.
+    const random = t.mock.method(Math, 'random', () => (boosted ? 0 : 0.99));
+    for (const skill of ['ATTACK', 'STRENGTH', 'DEFENCE', 'RANGED', 'MAGIC']) {
+      skills.setMaxLevels(core.Skill[skill], 99, false).setCurrentLevels(core.Skill[skill], 99, false);
+    }
+    const id = core.ItemIdentifiers.DULL_ANCIENT_MEDAL;
+    const slot = inventoryItem(p, id);
+    clickOption(p, id, slot, 'Polish');
+    random.mock.restore();
+    const { PRAYER_START_VARP, PRAYER_STEPS_VARBIT, MAGIC_START_VARP, MAGIC_STEPS_VARBIT } = Supplies._test;
+    assert.deepEqual(messages.filter(text => !text.startsWith('You have unlocked')), [boosted ? Supplies.MESSAGES.boosted : Supplies.MESSAGES.prayerOnly]);
+    assert.ok(varbits.some(([i, v]) => i === PRAYER_STEPS_VARBIT && v === 20));
+    assert.equal(varbits.some(([i, v]) => i === MAGIC_STEPS_VARBIT && v === 16), boosted);
+    assert.equal(varps.some(([i]) => i === MAGIC_START_VARP), boosted);
+    assert.ok(varps.some(([i, v]) => i === PRAYER_START_VARP && v > 0));
+    const levels = ['ATTACK', 'STRENGTH', 'DEFENCE', 'RANGED', 'MAGIC'].map(skill => skills.getCurrentLevel(core.Skill[skill]));
+    assert.deepEqual(levels, boosted ? [118, 118, 118, 112, 109] : [99, 99, 99, 99, 99], 'live: 118/118/118/112/109 at level 99');
+    ticks(5);
+    assert.equal(skills.getCurrentLevel(core.Skill.PRAYER), 10, 'nothing before the 6th tick');
+    ticks(1);
+    assert.equal(skills.getCurrentLevel(core.Skill.PRAYER), 18, '+8 on the 6th tick');
+    assert.ok(varbits.some(([i, v]) => i === PRAYER_STEPS_VARBIT && v === 19));
+    ticks(114);
+    assert.equal(skills.getCurrentLevel(core.Skill.PRAYER), 99, '20 steps of 8 reach the cap');
+    assert.ok(varbits.some(([i, v]) => i === PRAYER_STEPS_VARBIT && v === 0));
+    assert.ok(messages.includes(Supplies.MESSAGES.prayerEnd), 'the blessing dissipates at 120 ticks');
+    assert.equal(messages.includes(Supplies.MESSAGES.boostEnd), false, 'the boost has 400 ticks');
+    if (boosted) {
+      ticks(280);
+      assert.ok(messages.includes(Supplies.MESSAGES.boostEnd), 'the boost ends at 400 ticks');
+    }
+    assert.equal(Supplies._test.effects.has(p), false, 'the effect is over');
+  }
+});
+
+test('the medal boost is 3 + a share of the base level, +19/+19/+19/+13/+10 at 99', t => {
+  const p = player(t);
+  const skills = p.getSkillManager();
+  const base = skill => Supplies._test.boostAmount(p, core.Skill[skill], Supplies._test.BOOSTS.find(([name]) => name === skill)[1]);
+  for (const skill of ['ATTACK', 'STRENGTH', 'DEFENCE', 'RANGED', 'MAGIC']) skills.setMaxLevels(core.Skill[skill], 99, false);
+  assert.deepEqual(['ATTACK', 'STRENGTH', 'DEFENCE', 'RANGED', 'MAGIC'].map(base), [19, 19, 19, 13, 10]);
+});
+
+test('a death in the lair respawns the player inside Vampyrium, and the medal\'s effects carry over it', t => {
+  const p = player(t);
+  const session = enter(p);
+  invulnerable(p);
+  quiet(session.fight);
+  const skills = p.getSkillManager();
+  skills.setCurrentLevel(core.Skill.PRAYER, 10, false);
+  t.mock.method(Math, 'random', () => 0.99);
+  const id = core.ItemIdentifiers.DULL_ANCIENT_MEDAL;
+  clickOption(p, id, inventoryItem(p, id), 'Polish');
+  assert.equal(Supplies._test.effects.has(p), true, 'the polish started the prayer effect');
+  const event = { player: p, handled: false };
+  require('../plugins/bosses/maggotking/Recovery.MaggotKing').death(event);
+  assert.equal(event.handled, true);
+  const landed = p.getLocation();
+  assert.deepEqual([landed.getX(), landed.getY(), landed.getZ()], [2529, 7837, 0], 'live: the teleport after "Oh dear, you are dead!"');
+  assert.equal(Supplies.inVampyrium(p), true, 'the respawn tile is Vampyrium\'s own map, not the main-map castle');
+  ticks(7);
+  assert.equal(Supplies._test.effects.has(p), true, 'the effect carries over the death (Wiki)');
+  assert.ok(skills.getCurrentLevel(core.Skill.PRAYER) > 10, 'and keeps restoring Prayer after the respawn');
+});
+
+test('after a real death the medal forgets the boost it gave, so leaving Vampyrium leaves a later potion alone', t => {
+  const p = player(t);
+  const session = enter(p);
+  quiet(session.fight);
+  const skills = p.getSkillManager();
+  for (const skill of ['ATTACK', 'STRENGTH', 'DEFENCE', 'RANGED', 'MAGIC']) {
+    skills.setMaxLevels(core.Skill[skill], 99, false).setCurrentLevels(core.Skill[skill], 99, false);
+  }
+  t.mock.method(Math, 'random', () => 0); // the first roll decides: the boost
+  const id = core.ItemIdentifiers.DULL_ANCIENT_MEDAL;
+  clickOption(p, id, inventoryItem(p, id), 'Polish');
+  assert.equal(skills.getCurrentLevel(core.Skill.ATTACK), 118, 'the medal boosted Attack');
+  p.setHitpoints(0);
+  until(() => Instance.sessionOf(p) === null, 20, 'the native death reaches the recovery handler');
+  until(() => !p.isDying && p.getHitpoints() > 0, 8, 'the native death restoration finishes');
+  assert.equal(skills.getCurrentLevel(core.Skill.ATTACK), 99, 'the death took the boost back');
+  assert.equal(Supplies._test.effects.has(p), true, 'the effect carries over the death');
+  skills.setCurrentLevel(core.Skill.ATTACK, 118, false); // a super combat drunk after the respawn
+  p.moveTo(new core.Location(3222, 3218, 0));
+  ticks(2);
+  assert.equal(Supplies._test.effects.has(p), false, 'leaving Vampyrium ends the effect');
+  assert.equal(skills.getCurrentLevel(core.Skill.ATTACK), 118, 'and does not take the dose\'s share off');
+});
+
+test('Vampyrium\'s own Castle Drakan counts as Vampyrium, the main-map castle does not', t => {
+  const p = player(t);
+  const at = (x, y, z) => { p.moveTo(new core.Location(x, y, z)); return Supplies.inVampyrium(p); };
+  assert.equal(at(2529, 7837, 0), true, 'the death respawn');
+  assert.equal(at(2503, 7840, 3), true, 'the castle roof in Vampyrium');
+  assert.equal(at(2322, 7370, 0), false, 'the quest castle on the main map is outside');
+});
+
+test('the whole Vampyrium map counts as Vampyrium for its supplies, nothing outside it', t => {
+  const p = player(t);
+  const at = (x, y, z = 0) => { p.moveTo(new core.Location(x, y, z)); return p; };
+  for (const [x, y, z] of [[2679, 7850, 0], [2368, 7680, 0], [2815, 8063, 3], [2900, 7600, 0], [3071, 7935, 0], [2950, 7810, 1]]) {
+    assert.equal(Supplies.inVampyrium(at(x, y, z)), true, `${x},${y},${z} is Vampyrium`);
+  }
+  for (const [x, y, z] of [[3222, 3218, 0], [2367, 7680, 0], [2816, 8063, 0], [2679, 7850, 0 + 4]]) {
+    assert.equal(Supplies.inVampyrium(at(x, y, z)), false, `${x},${y},${z} is not`);
+  }
 });

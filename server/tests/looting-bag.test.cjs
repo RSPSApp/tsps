@@ -606,6 +606,19 @@ test("a confirmed Destroy in the Wilderness drops coins and noted items, not foo
   assert.equal(dropped.length, after);
 });
 
+test("a confirmed Destroy inside the Ferox Enclave loses everything, though the core Wilderness test counts it (Wiki)", () => {
+  const FEROX = [3130, 3631];
+  const p = player({ at: FEROX, items: [bagWith(OPEN_BAG, [{ id: COINS, amount: 5 }, { id: FIRE_RUNE, amount: 13 }])] });
+  const { Wilderness } = require("../dist/game/content/wilderness/Wilderness");
+  assert.equal(Wilderness.isIn(p), true, "the core test treats the town as Wilderness");
+  const before = dropped.length;
+  const confirmed = { player: p, item: p.inv.getItems()[0], dropToGround: false, handled: false };
+  hooks.dropPolicy(confirmed);
+  assert.equal(confirmed.handled, true);
+  assert.equal(p.inv.getItems()[0], null);
+  assert.equal(dropped.length, before, "nothing drops to the floor");
+});
+
 test("on death the killer gets everything but food and potions (Wiki)", () => {
   const bag = bagWith(OPEN_BAG, [{ id: COINS, amount: 5 }, { id: 1963, amount: 2 }]);
   const victim = player({ items: [bag] });

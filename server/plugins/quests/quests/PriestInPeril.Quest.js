@@ -20,7 +20,7 @@ module.exports = function registerPriestInPerilQuest(api) {
     Skill, ItemIdentifiers, NpcIdentifiers, ObjectIdentifiers, Location,
     StatementDialogue, ItemStatementDialogue, DoubleItemStatementDialogue, DialogueChainBuilder,
     HitDamage, HitMask, Item, ItemDefinition,
-    CombatMethod, MeleeCombatMethod, MagicCombatMethod, CombatSpells, Projectile, Animation, Graphic, GraphicHeight,
+    CombatType, CombatMethod, MeleeCombatMethod, MagicCombatMethod, CombatSpells, Projectile, Animation, Graphic, GraphicHeight,
     Sounds, Sound,
   } = api.core;
   const { registerQuest, startTranscript, startDialogue, refreshQuestList } = require("../QuestRuntime");
@@ -1111,19 +1111,34 @@ module.exports = function registerPriestInPerilQuest(api) {
   }
 
   /**
+   * An attack that actually uses Magic. A staff's remembered autocast and a hand cast both
+   * count; a default spell kept after equipping another weapon is only remembered, not cast
+   * (Autocasting.isActive), so a bow or melee weapon still reaches the guardian.
+   */
+  function isMagicAttack(player, method) {
+    if (typeof method?.type === "function") return method.type() === CombatType.MAGIC;
+    const combat = player.getCombat();
+    if (typeof combat.getCastSpell === "function" || typeof combat.getAutocastSpell === "function") {
+      return combat.getCastSpell?.() != null
+        || (combat.getAutocastSpell?.() != null && api.core.Autocasting.isActive(player));
+    }
+    return Boolean(combat.getSelectedSpell?.());
+  }
+
+  /**
    * The temple guardian before the quest, and against spells (Transcript:Priest in Peril):
    * "You have no reason to do that!" and "Your spells do not seem to affect it."
    */
   class GuardianRoomArea extends api.core.Area {
     getName() { return "Paterdomus mausoleum"; }
-    canAttack(attacker, target) {
+    canAttack(attacker, target, method) {
       if (!attacker?.isPlayer?.() || !TEMPLE_GUARDIAN_NPC_IDS.has(target?.getId?.())) return null;
       const player = attacker.getAsPlayer();
       if (!quest.isStarted(player)) {
         player.sendMessage("You have no reason to do that!");
         return false;
       }
-      if (player.getCombat().getSelectedSpell()) {
+      if (isMagicAttack(player, method)) {
         player.sendMessage("Your spells do not seem to affect it.");
         return false;
       }

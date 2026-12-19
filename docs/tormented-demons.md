@@ -132,6 +132,24 @@ the menu when both an Arclight and a battlestaff are carried. Live takes the bow
 battlestaff and iron bar at the click; ours takes them with the synapse at the result, so a
 walk-away keeps them.
 
+## Smouldering gland
+
+`tormenteddemons/Gland.TormentedDemons.js`. The gland (29587) has no Take, only Crush on the ground
+(op 3 in the cache). Telekinetic Grab can't lift it. All eleven crushes in rsprox.net 1756 (rev 227)
+play the same way:
+- On the crush, the gland goes. Seq 11420, spotanim 2112 (delay 15) and synths 2698 (delay 5) and
+  4265 (delay 10) play, with "You crush the gland, releasing its unholy blessing.". Varbit 10945
+  (restores left) goes to 20 and the first restore lands.
+- Every 4 ticks after that, 10945 counts down and another restore lands, 20 restores in all.
+- Four ticks after the last restore, 10945 reaches 0 with "The gland's unholy blessing dissipates.".
+
+Each restore is a whole number from the Wiki's "10–15 prayer points", picked evenly (the Wiki gives no
+rule), capped at the base level. Recorded difference: 1756 is a Leagues V world and restores 8 at
+99 Prayer. For main-game content a league recording ranks below the Wiki
+(`server/docs/agents/sources.md`), and no normal-world recording exists. Per the Wiki, teleporting
+ends the blessing. Ours ends it, without a message, on any teleport's landing (`teleport:landed`).
+Ladders and walking don't end it. A logout drops it.
+
 ## Not done
 
 - A melee demon that can't reach its target switching to range is built but untested.

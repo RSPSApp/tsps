@@ -385,9 +385,9 @@ function register(api, common) {
     // Lathas: t35 and t5958.
     add(SHOWN, "lathas", lineOf(V.LATHAS_START, /^There's only one way to find out/), start);
     add(AFTER, "lathas", lineOf(V.LATHAS_FINISH, /^For now, I thank you/), complete);
-    // Koftik outside: t182 (and his other answer, which ends the same conversation).
+    // Koftik outside: t182 (and his answer to "I'll take my chances.", 243/923505 t619, which ends the same conversation).
     add(SHOWN, "koftik", lineOf(V.KOFTIK_OUTSIDE, /^Anyway, head on in/), meetKoftik);
-    add(SHOWN, "koftik", lineOf(V.KOFTIK_OUTSIDE, /^Okay traveller, I'll catch up/), meetKoftik);
+    add(SHOWN, "koftik", lineOf(V.KOFTIK_OUTSIDE, /^Very well adventurer/), meetKoftik);
     // Koftik in the lair: t3911 (the "again" lines end the same way).
     add(SHOWN, "koftik", lineOf(V.KOFTIK_LAIR, /^Head south and through the tunnel/), (player) => common.setBit(player, BIT.KOFTIK_CHAT));
     // Niloof: t4104.
@@ -422,7 +422,7 @@ function register(api, common) {
     return talking.get(event.player) ?? null;
   }
   const named = (name) => (typeof name === "string" && name && name !== "null" ? name : undefined);
-  const ours = (event) => !event.playing || event.playing.page === PAGE;
+  const ours = (event) => event.playing?.page === PAGE;
 
   function handleLine(request) {
     const { player } = request;

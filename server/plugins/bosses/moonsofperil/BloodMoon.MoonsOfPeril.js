@@ -15,7 +15,8 @@
  * - 43: the sigils fade, 45 the jaguars stop, 49 they go.
  * Blood Rain (Full Moon):
  * - 3: the player is thrown to a random tile; 4: blood fire rings the arena; 8 the Moon fades and
- *   leaves at 10. 7-25: blood pools rain down every tick, lasting 5 ticks; up to 9, healing the
+ *   leaves at 10. 7-25: blood pools rain down every tick; each explodes 4 ticks after it lands
+ *   (despawn animation) and goes a tick later; up to 9, healing the
  *   Moon twice that. Every 4 ticks the Moon loses a hitpoint (Wiki: off the pools chips it).
  * - 26: the Moon comes back. The fire and the pools go when the special ends.
  */
@@ -264,8 +265,10 @@ function rainTick(fight, offset) {
   if (offset === s.throwAt) Pieces.knockBack(fight, rainTile());
   if (offset === s.fireAt) addFire(fight);
   if (offset === s.soundsAt) for (const id of s.areaSounds) Common.areaSound(fight.player, Common.tileAt(fight.moon, [2, 2]), [id, 0], 20);
-  if (offset >= s.poolsFrom && offset <= s.poolsTo) rainPools(fight, offset);
+  // Age the standing pools before this tick's rain falls: a pool is age 0 on the tick it lands,
+  // so it explodes 4 ticks later and goes on the 5th (rsprox 1104, 3276, 1693: every rain pool).
   ageRain(fight);
+  if (offset >= s.poolsFrom && offset <= s.poolsTo) rainPools(fight, offset);
   if (offset >= s.poolsFrom && offset <= s.poolsTo && ++fight.state.chip % s.chipEvery === 0) fight.selfDamage(1);
 }
 

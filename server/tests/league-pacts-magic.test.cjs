@@ -501,10 +501,14 @@ test("Regenerated air rune prayer is capped at the base level", () => {
   assert.equal(level(pacts, core.Skill.PRAYER), 99);
 });
 
-test("Regenerated water runes heal 1 each", () => {
+test("Regenerated water runes heal 1 each and show a heal splat", () => {
   const { pacts, others } = cast("waterregen", "talent_waterrune_regen_healing");
+  pacts.setHitpoints(50);
   regen(pacts, "rune", I().WATER_RUNE, 4);
   regen(pacts, "rune", I().FIRE_RUNE, 4);
+  assert.equal(pacts.getHitpoints(), 54);
+  assert.deepEqual(pacts.getTickHits().filter((each) => each.getSplatType(true) === 6).map((each) => each.getDamage()), [4],
+    "the water-rune healing shows one heal splat for the healed amount");
   for (const other of others) regen(other, "rune", I().WATER_RUNE, 4);
   assert.deepEqual(heals.map(({ player, amount }) => [player, amount]), [[pacts, 4]]);
 });

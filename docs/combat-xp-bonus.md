@@ -194,3 +194,13 @@ does not) is still decided elsewhere. No recording shows it.
   live applies the bonus there.
 - Shared XP, longrange and defensive Defence XP and the unmultiplied spell base XP follow the Wiki; no
   recording shows them.
+- Raid scaling (raid levels, party sizes and Theatre of Blood team sizes), Colosseum modifiers and the
+  awakened Duke follow the formula or the infobox without a recording. The values the Chambers of Xeric
+  plugins set (the Vanguard's melee form and Normal magic form, the Challenge Mode Ice demon) are the
+  Wiki's for a solo raider with maxed combat stats and hold at every party size, while the formula's
+  grow with it: scaled to five, a Normal raid's melee Vanguard gives 7.5% where the formula would give
+  22.5%, and the Normal Ice demon gives 5%. No source says what a larger party gets there.
+- An Echo boss is its normal boss with the Echo's stats, so the normal boss's hand-set value applies:
+  the Echo Kalphite Queen's airborne form gets the normal form's 5%, where its own blank infobox means
+  the formula's 7.5%.
+- Thralls, recoil, vengeance and other hits that pay no XP still pay none.

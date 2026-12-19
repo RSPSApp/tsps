@@ -48,7 +48,8 @@ if [[ ! -f server/plugins/imported/content-builders/ContentBuilders.plugin.js ]]
   exit 1
 fi
 # The file can be installed but switched off in world.json / world.local.json (read like the server does).
-if ! node - <<'JS'
+plugin_state=0
+node - <<'JS' || plugin_state=$?
 const fs = require('node:fs');
 const read = file => fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : {};
 const key = name => name.toLowerCase().replace(/[^a-z0-9]/g, '');
@@ -64,12 +65,17 @@ const shipped = read('server/data/definitions/world.json');
 const local = read('server/data/definitions/world.local.json');
 // A legacy disabledPlugins list replaces the plugins map, as PluginManager reads it.
 const legacy = local.disabledPlugins ?? shipped.disabledPlugins;
-const enabled = Array.isArray(legacy)
-  ? !legacy.some(name => typeof name === 'string' && key(name) === 'contentbuilders')
-  : ({ ...switches(shipped), ...switches(local) }.contentbuilders ?? true);
-process.exit(enabled ? 0 : 1);
+if (Array.isArray(legacy)) {
+  // 2: switched off by the legacy list, which makes the server ignore "plugins".
+  process.exit(legacy.some(name => typeof name === 'string' && key(name) === 'contentbuilders') ? 2 : 0);
+}
+process.exit(({ ...switches(shipped), ...switches(local) }.contentbuilders ?? true) ? 0 : 1);
 JS
-then
+if [[ $plugin_state -eq 2 ]]; then
+  echo "Creator is installed but switched off by the legacy \"disabledPlugins\" list, which makes the server ignore \"plugins\"." >&2
+  echo "Remove ContentBuilders from disabledPlugins, or enable it in WorldAdmin (which migrates the list), then run this script again." >&2
+  exit 1
+elif [[ $plugin_state -ne 0 ]]; then
   echo "Creator is installed but switched off. Set \"ContentBuilders\": true under \"plugins\" in server/data/definitions/world.local.json," >&2
   echo "or enable it in WorldAdmin, then run this script again." >&2
   exit 1

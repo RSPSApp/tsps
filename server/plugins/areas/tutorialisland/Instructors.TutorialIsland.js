@@ -327,10 +327,10 @@ function onDialogueAction(event) {
     return;
   }
   if (step.action === "open_interface" && step.target === "Ironman" && event.kind === undefined) {
-    // End the talk first: closing it closes every interface, the setup included.
+    // Hold the talk while the setup is up: closing it (not a choice) plays his next line, "Make sure
+    // you've got your Ironman settings all sorted...", as live does (rsprox 241/900087, tick 864).
     event.handled = true;
-    event.end = true;
-    queueMicrotask(() => T.api.emitCustomEvent("ironman:open-setup", { player, upgrades: true, handled: false }));
+    event.wait = (resume) => T.api.emitCustomEvent("ironman:open-setup", { player, upgrades: true, handled: false, onDismissed: resume });
     return;
   }
   if (step.type === "missing" && step.id === JON_BOX_STEP && event.kind === undefined) {

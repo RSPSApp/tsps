@@ -34,9 +34,11 @@ const TASK_THRESHOLD = 101;
 const TIERS = ["easy", "medium", "hard", "elite", "master", "grandmaster"];
 
 let core = null;
+let emit = () => {};
 
-function init(apiCore) {
+function init(apiCore, emitCustomEvent) {
   core = apiCore;
+  if (typeof emitCustomEvent === "function") emit = emitCustomEvent;
 }
 
 function clanFor(player) {
@@ -155,6 +157,29 @@ function dropLine(player, item, source, value) {
   return `${player.getDisplayName()} received a drop: ${amount}${name} (${value.toLocaleString("en-GB")} coins)${from}.`;
 }
 
+/**
+ * "pets:obtained": a new pet is loot (the Wiki's Loot broadcasts row: "a valuable drop or pet"), told whatever
+ * the value row says, at the kill count of the NPC that dropped it or the skilling pet's experience. The line
+ * is the one clan channels print; a pet the player already owns is never obtained, so never told.
+ */
+function petObtained({ player, itemId, npc, experience }) {
+  const clan = clanFor(player);
+  if (!clan) return;
+  const name = core.ItemDefinition?.forId?.(Number(itemId))?.getName?.() ?? "a pet";
+  const male = player.getAppearance?.()?.isMale?.();
+  const pronoun = male === true ? "he's" : male === false ? "she's" : "they're";
+  let at = "";
+  const category = npc?.getDefinition?.()?.getName?.();
+  if (category) {
+    const query = { player, category, count: 0 };
+    emit("collection-log:kill-count", query);
+    if (query.count > 0) at = ` at ${query.count.toLocaleString("en-GB")} killcount`;
+  } else if (Number.isFinite(experience) && experience > 0) {
+    at = ` at ${Math.floor(experience).toLocaleString("en-GB")} experience`;
+  }
+  tell(clan, LOOT_SETTING, `${player.getDisplayName()} has a funny feeling like ${pronoun} being followed: ${name}${at}.`);
+}
+
 /** What "npc-drops:roll" reports, read as CollectionLog.plugin.js does: once its handlers have edited it. */
 function drops(request) {
   const { player } = request ?? {};
@@ -203,5 +228,6 @@ module.exports = {
   lootKey,
   noteCombat,
   personalBest,
+  petObtained,
   questCompleted,
 };

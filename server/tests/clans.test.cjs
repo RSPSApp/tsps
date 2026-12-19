@@ -368,6 +368,7 @@ beforeEach(() => {
       hooks.emitted.push([name, payload]);
       if (name === 'ironman:mode') payload.mode = payload.player.ironman ?? 'none';
       if (name === 'bank-pin:guard' && payload.player.pinLocked) payload.locked = true;
+      if (name === 'collection-log:kill-count') payload.count = payload.category === 'Artio' ? 1234 : 0;
       // SideChannels mounting the panel at once, as it does when the tab is up.
       if (name === 'side-channels:replace-your-clan') payload.onMount?.();
     },
@@ -1738,6 +1739,23 @@ test('quests, tasks, log items, drops and PKs are told', async () => {
   const lost = (id) => [{ getId: () => id, getAmount: () => 1 }];
   hooks.deathDrops({ killer: owner, player: player('Rival'), items: lost(200000), untradeables: [] });
   assert.deepEqual(member.notices.at(-1), [43, 'Owner has defeated Rival and received (200,000 coins) worth of loot!']);
+});
+
+test('a new pet is told under the Loot row, at its kill count or experience, whatever the value row says', () => {
+  const { owner, member, clan } = clanOfThree();
+  const npc = { getDefinition: () => ({ getName: () => 'Artio' }) };
+  hooks.custom.get('pets:obtained')({ player: owner, itemId: 7, npc });
+  assert.deepEqual(member.notices.at(-1), [43, "Owner has a funny feeling like they're being followed: Item 7 at 1,234 killcount."]);
+  owner.getAppearance = () => ({ isMale: () => true });
+  hooks.custom.get('pets:obtained')({ player: owner, itemId: 8, skill: 'Fishing', experience: 2345678 });
+  assert.deepEqual(member.notices.at(-1), [43, "Owner has a funny feeling like he's being followed: Item 8 at 2,345,678 experience."]);
+  owner.getAppearance = () => ({ isMale: () => false });
+  hooks.custom.get('pets:obtained')({ player: owner, itemId: 9, npc: { getDefinition: () => ({ getName: () => 'Nobody' }) } });
+  assert.deepEqual(member.notices.at(-1), [43, "Owner has a funny feeling like she's being followed: Item 9."], 'no count known, no suffix');
+  clan.permissions = { ...clan.permissions, 29: 100 };
+  const heard = member.notices.length;
+  hooks.custom.get('pets:obtained')({ player: owner, itemId: 7, npc });
+  assert.equal(member.notices.length, heard, 'the Loot row gates it');
 });
 
 test('drops a handler edits away are never told', async () => {

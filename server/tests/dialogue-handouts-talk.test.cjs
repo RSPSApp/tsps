@@ -176,3 +176,31 @@ test("a Rising Sun barmaid's sale prints the live spam line, and a refused sale 
     assert.deepEqual(bought, coins >= 3 ? [[core.ChatType.SPAM, "You buy an Asgarnian Ale."]] : [], JSON.stringify(typed));
   }
 });
+
+test("a refused hand-out or sale ends the talk before its thanks", async (t) => {
+  const I = core.ItemIdentifiers;
+  // Hunting expert: with room the kit comes and the player thanks him; with a full pack nothing is given
+  // and the talk stops at the refusal instead of playing "Thanks! I will put this to good use."
+  for (const full of [false, true]) {
+    const f = fixture(t), inventory = f.player.getInventory();
+    if (full) { inventory.setItem(0, new core.Item(I.LOGS, 1)); fill(inventory); }
+    f.player.setLocation(new core.Location(2525, 2916));
+    const lines = await talk(f, 1504, new core.Location(2525, 2917));
+    lines.push(...(await converse(f, [/traps/i])));
+    const thanked = lines.some((line) => /Thanks! I will put this to good use/.test(line ?? ""));
+    assert.equal(inventory.getAmount(I.HUNTER_KIT), full ? 0 : 1, `full=${full}: ${JSON.stringify(lines)}`);
+    assert.equal(thanked, !full, `full=${full}: ${JSON.stringify(lines)}`);
+    assert.ok(!f.player.getDialogueManager().getCurrent(), "the talk has ended");
+    assert.equal(f.player.getAttribute("dialogue-handouts:hunter-kit-received") === true, !full);
+  }
+  // Emily's sale with a full pack (no room branch in her transcript): no ale, no coins taken, no "Thanks, Emily."
+  const f = fixture(t), inventory = f.player.getInventory();
+  inventory.setItem(0, new core.Item(I.COINS, 10));
+  fill(inventory);
+  f.player.setLocation(new core.Location(2956, 3372));
+  const lines = await talk(f, 1315, new core.Location(2955, 3372));
+  lines.push(...(await converse(f, [/Asgarnian/i])));
+  assert.equal(inventory.getAmount(I.ASGARNIAN_ALE), 0, JSON.stringify(lines));
+  assert.equal(inventory.getAmount(I.COINS), 10);
+  assert.ok(!lines.some((line) => /Thanks, Emily/.test(line ?? "")), JSON.stringify(lines));
+});

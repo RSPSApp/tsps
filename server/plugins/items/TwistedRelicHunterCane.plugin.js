@@ -7,9 +7,10 @@
  *
  * Live (rsprox_transcripts/229/00688.txt, normal world 367, flags 1): at tick 3438 the cane is worn without the
  * rest of the set, and the worn option (IF_BUTTON2 on wornitems:slot3) only sends the game message below, with no
- * animation. The same recording's Raging echoes cane plays human_relic_unlock (8524) with its league's relic
- * spotanim from the same option at tick 4220; no capture of the Twisted emote itself exists, so the full-set
- * path uses that animation with the cache's league_twisted_relic_unlock_spot.
+ * animation. The Twisted emote itself (rsprox_transcripts/230/02843.txt tick 80, normal world 367, flags 1, from the
+ * emote tab) plays human_relic_unlock (8524) with league_twisted_relic_unlock_spot (1749) at height 92 and the synth
+ * sounds 4215, 4211, 4213 and 4212 at delays 8, 44, 80 and 104; 229/00688 tick 4220 has the Raging echoes cane's worn
+ * option play the same animation, height and sounds with its own league's spotanim.
  */
 
 const NOT_WEARING_SET = "You must be wearing the full set of Twisted Relic hunter (T3) to use this emote.";
@@ -21,6 +22,8 @@ const SET_NAMES = [
 ];
 const SEQUENCE = 8524; // human_relic_unlock
 const SPOTANIM = "league_twisted_relic_unlock_spot";
+/** [synth id, delay] as 230/02843 t80 sends them. */
+const SOUNDS = [[4215, 8], [4211, 44], [4213, 80], [4212, 104]];
 
 let core;
 
@@ -34,11 +37,12 @@ function relicEmote({ player }) {
     player.sendMessage(NOT_WEARING_SET);
     return true;
   }
-  const { Animation, Graphic } = core;
+  const { Animation, Graphic, GraphicHeight } = core;
   player.getMovementQueue().reset();
   player.performAnimation(new Animation(SEQUENCE));
   const spotanim = core.CacheDefinitions.getSpotanimId(SPOTANIM);
-  if (spotanim !== null && spotanim !== undefined) player.performGraphic(new Graphic(spotanim));
+  if (spotanim !== null && spotanim !== undefined) player.performGraphic(Graphic.atHeight(spotanim, GraphicHeight.SPELL_CAST));
+  for (const [id, delay] of SOUNDS) player.getPacketSender().sendSound(id, 1, delay);
   return true;
 }
 
@@ -46,7 +50,7 @@ module.exports = {
   name: "TwistedRelicHunterCane",
   description: "The worn Twisted cane's Twisted Relic Emote: refused with the live message unless the full Twisted relic hunter (t3) outfit is worn.",
   members: true,
-  _test: { relicEmote, NOT_WEARING_SET },
+  _test: { relicEmote, NOT_WEARING_SET, SOUNDS },
   register(api) {
     core = api.core;
     api.onItemAction("Twisted cane", { "Twisted Relic Emote": relicEmote });

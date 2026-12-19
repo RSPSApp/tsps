@@ -35,7 +35,10 @@ function actor(t, names) {
   const animations = [];
   const graphics = [];
   t.mock.method(player, "performAnimation", (animation) => animations.push(animation.getId()));
-  t.mock.method(player, "performGraphic", (graphic) => graphics.push(graphic.getId()));
+  const heights = [];
+  t.mock.method(player, "performGraphic", (graphic) => { graphics.push(graphic.getId()); heights.push(graphic.getHeight()); });
+  const sounds = [];
+  t.mock.method(player.getPacketSender(), "sendSound", (id, volume, delay) => { sounds.push([id, delay]); return player.getPacketSender(); });
   for (const name of names) {
     const id = core.CacheDefinitions.getObjId(name);
     const cached = core.CacheDefinitions.getItem(id);
@@ -49,7 +52,7 @@ function actor(t, names) {
   const click = (buttonNum) => connection.dispatch([{ type: "widget_action", widgetId: WORN_SLOT3,
     groupId: 387, childId: 18, buttonNum, slot: -1, itemId: -1 }], true);
   t.after(() => player.setRegistered(false));
-  return { player, messages, animations, graphics, click };
+  return { player, messages, animations, graphics, heights, sounds, click };
 }
 
 const SET = ["twisted_relic_hunter_hat_t3", "twisted_relic_hunter_top_t3", "twisted_relic_hunter_legs_t3",
@@ -61,6 +64,7 @@ test("the cane's worn Twisted Relic Emote without the full t3 set sends the live
     await h.click(2);
     assert.deepEqual(h.messages, ["You must be wearing the full set of Twisted Relic hunter (T3) to use this emote."]);
     assert.deepEqual(h.animations, []);
+    assert.deepEqual(h.sounds, []);
     assert.equal(h.player.getEquipment().getItems()[core.Equipment.WEAPON_SLOT]?.getId(), core.CacheDefinitions.getObjId("twisted_cane"));
   }
 });
@@ -71,4 +75,7 @@ test("with the full t3 set worn the option plays the relic unlock emote and send
   assert.deepEqual(h.messages, []);
   assert.deepEqual(h.animations, [core.CacheDefinitions.getSeqId("human_relic_unlock")]);
   assert.deepEqual(h.graphics, [core.CacheDefinitions.getSpotanimId("league_twisted_relic_unlock_spot")]);
+  // rsprox 230/02843 t80 (normal world): the spotanim at height 92 and four synth sounds.
+  assert.deepEqual(h.heights, [92]);
+  assert.deepEqual(h.sounds, [[4215, 8], [4211, 44], [4213, 80], [4212, 104]]);
 });

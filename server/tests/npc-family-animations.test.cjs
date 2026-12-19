@@ -148,3 +148,19 @@ test("the POH dungeon guards and the reanimated hellhound die with their own ani
     assert.equal(CacheDefinitions.getSeqFrameMapId(death), stand, `${id}: ${death}`);
   }
 });
+
+// Removal delay and sounds: 131 and 135 from rsprox_transcripts/230/02877.txt (guard dog removed 5 ticks after the
+// death animation, hellhound 4), 139 from steel dragon 274 (5 ticks, 410/409), 11463 from hellhound 105 (3719/3718).
+test("the POH dungeon guards and the reanimated hellhound keep their death ticks and sounds", () => {
+  for (const [id, ticks, hit, death] of [
+    [131, 5, 3719, 3718],
+    [135, 4, 3719, 3718],
+    [139, 5, 410, 409],
+    [11463, 4, 3719, 3718],
+  ]) {
+    const definition = NpcDefinition.forId(id);
+    assert.equal(definition.getDeathTicks(), ticks, `${id} death ticks`);
+    assert.equal(definition.getHitSound(), hit, `${id} hit sound`);
+    assert.equal(definition.getDeathSound(), death, `${id} death sound`);
+  }
+});

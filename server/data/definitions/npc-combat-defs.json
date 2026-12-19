@@ -1184,10 +1184,10 @@
     "14666": {"name": "Guard", "projectile": 9, "launchGraphic": 18, "anims": {"attack": 426}},
     "15742": {"name": "Maggot King", "anims": {"attack": -1, "block": -1, "death": 13936}, "deathTicks": 7, "sounds": {"hit": 11820}, "$comment": "Maggot King: no generic attack or block animation; death 13936 lasts 7 ticks before removal at one kill per 7-tick death animation (docs/maggot-king.md)"},
     "15743": {"name": "Ur-maggot larvae", "anims": {"attack": -1, "block": -1, "death": 1272}, "sounds": {"hit": 603, "death": 602}, "$comment": "Ur-maggot larvae: leechdeath 1272, leech_hit 603 and leech_death 602 (docs/maggot-king.md)"},
-    "131": {"name": "Guard dog", "anims": {"death": 6564}, "$comment": "POH dungeon guard dog: dog_update_medium_dog_death from its own skeleton (no death in the recordings)"},
-    "135": {"name": "Hellhound", "anims": {"death": 6576}, "$comment": "POH dungeon hellhound: dog_update_hellhound_godwars_death 6576, as live sends for hellhound 105 and 7256 on the same rig"},
-    "139": {"name": "Steel dragon", "anims": {"death": 92}, "$comment": "POH dungeon steel dragon: dragon_death 92, as live sends for steel dragon 274"},
-    "11463": {"name": "Reanimated hellhound", "anims": {"death": 6576}, "$comment": "Arceuus reanimated hellhound: dog_update_hellhound_godwars_death 6576, as live sends for hellhound 105 and 7256 on the same rig"}
+    "131": {"name": "Guard dog", "anims": {"death": 6564}, "deathTicks": 5, "sounds": {"hit": 3719, "death": 3718}, "$comment": "POH dungeon guard dog: death 6564 and 5 ticks to removal, hit 3719 and death 3718 (rsprox_transcripts/230/02877.txt ticks 1282-1288)"},
+    "135": {"name": "Hellhound", "anims": {"death": 6576}, "sounds": {"hit": 3719, "death": 3718}, "$comment": "POH dungeon hellhound: death 6576 at tick 5952, removed 4 ticks later, hit 3719 and death 3718 (rsprox_transcripts/230/02877.txt ticks 5951-5956)"},
+    "139": {"name": "Steel dragon", "anims": {"death": 92}, "deathTicks": 5, "sounds": {"hit": 410, "death": 409}, "$comment": "POH dungeon steel dragon: dragon_death 92, 5 ticks and sounds 410/409 inferred from steel dragon 274 on the same rig (no recording of 139 dying)"},
+    "11463": {"name": "Reanimated hellhound", "anims": {"death": 6576}, "sounds": {"hit": 3719, "death": 3718}, "$comment": "Arceuus reanimated hellhound: death 6576 (4 ticks) and sounds 3719/3718 inferred from hellhound 105 and 7256 on the same rig (no recording of 11463 dying)"}
   },
   "refs": {
     "$comment": "Additional NPC combat sequences inferred from cache-backed reference sequence names.",

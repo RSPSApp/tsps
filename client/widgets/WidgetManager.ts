@@ -649,6 +649,9 @@ export class WidgetManager {
     /** Bumped as a script starts a rebuild: a hit test taken before then names deleted children. */
     childRebuildCount = 0;
 
+    /** Bumped by every scroll (invalidateScroll): a hit test taken before then may name rows that moved. */
+    scrollCount = 0;
+
     /** Called before a script clears a widget's dynamic children. */
     beginChildRebuild(parent: WidgetNode): void {
         const uid = (parent.uid ?? -1) | 0;
@@ -902,6 +905,7 @@ export class WidgetManager {
      * This avoids expensive layout cascade when scrolling.
      */
     invalidateScroll(w: WidgetNode): void {
+        this.scrollCount++;
         // Only need render invalidation - children's layout is still valid
         this.invalidateWidgetRender(w, "scroll");
     }

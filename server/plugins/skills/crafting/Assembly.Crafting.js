@@ -47,12 +47,25 @@ function data() {
   return (table = { recipes });
 }
 
+/**
+ * A recipe behind a Recipe for Disaster rescue answers from that rescue's stage, or once it is done: crab armour
+ * from Pirate Pete's 80, when Nung opens the crab pen (Wiki: "Partial completion of Freeing Pirate Pete").
+ */
+function rescueReached(player, recipe) {
+  if (!recipe.rescue) return true;
+  const [rescue, stage] = recipe.rescue;
+  const request = { player, rescue, complete: false, stage: 0 };
+  Shared.getApi().emitCustomEvent("recipe-for-disaster:rescue-status", request);
+  return request.complete === true || (Number(request.stage) || 0) >= stage;
+}
+
 /** The recipe a use of `used` on `usedWith` makes: its key with one of its tools or materials, in either order. */
-function recipeFor(usedId, usedWithId) {
+function recipeFor(player, usedId, usedWithId) {
   return Shared.available(data().recipes).find((recipe) => {
     const other = usedId === recipe.key ? usedWithId : usedWithId === recipe.key ? usedId : null;
     if (other === null) return false;
-    return recipe.tools.some((ids) => ids.includes(other)) || recipe.materials.some(([ids]) => ids.includes(other));
+    return (recipe.tools.some((ids) => ids.includes(other)) || recipe.materials.some(([ids]) => ids.includes(other))) &&
+      rescueReached(player, recipe);
   });
 }
 
@@ -138,7 +151,7 @@ function tooLow(player, recipe) {
 
 function assemble(event) {
   const { player } = event;
-  const recipe = recipeFor(event.usedItemId, event.usedWithItemId);
+  const recipe = recipeFor(player, event.usedItemId, event.usedWithItemId);
   if (!recipe) return;
   event.handled = true;
   Shared.stopCrafting(player);

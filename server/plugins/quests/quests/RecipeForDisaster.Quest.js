@@ -876,6 +876,13 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     }[rescue];
     // A finished quest means every rescue, as the subquest stage readers above already treat it.
     if (player && flag !== undefined) event.complete = quest.isComplete(player) || hasFlag(player, flag);
+    // `stage`: the rescue's own stage, as its journal reads it (Pirate Pete: 80 once Nung opens the crab pen, 110 freed).
+    const read = journalStages.get({
+      "mountain-dwarf": "Mountain Dwarf", goblins: "Wartface & Bentnoze", "pirate-pete": "Pirate Pete",
+      "lumbridge-guide": "Lumbridge Guide", "evil-dave": "Evil Dave", "skrach-uglogwee": "Skrach Uglogwee",
+      "sir-amik": "Sir Amik Varze", "king-awowogei": "King Awowogei",
+    }[rescue]);
+    if (player && read) event.stage = read(player);
   }
   /**
    * A rescue by its Wiki name: "Recipe for Disaster/Freeing Pirate Pete", "Freeing Pirate Pete", or

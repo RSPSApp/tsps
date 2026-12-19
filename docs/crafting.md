@@ -168,7 +168,13 @@ Recording ids refer to the capture database at https://rsprox.net/database.
   `Assembly.Crafting.js`, data `assembly`). Each product's Wiki page and Creation table, revisions read 2026-12-19:
   - Crab helmet (15381216) and crab claw (15381218): a chisel on a fresh crab shell or claw, Crafting 15, 32.5 XP,
     3 ticks. A failed roll gives a broken crab shell (15184774) or claw (15184773) and no XP. The chance is the
-    skilling curve at 40/240, which Mod Ash gives as 15% at level 1 and 94% at 99.
+    skilling curve at 40/240, which Mod Ash gives as 15% at level 1 and 94% at 99. Both Creation tables note
+    "Partial completion of Freeing Pirate Pete", and Fresh crab shell (15304632) says that is what opens the
+    Mogre Camp, whose crabs drop the shells and claws (they are untradeable). So the chisel answers from
+    Pirate Pete's stage 80, when Nung opens the crab pen (Freeing Pirate Pete 15431181), or once Pete is freed.
+    The stage comes from Recipe for Disaster's `recipe-for-disaster:rescue-status` query, which now answers each
+    rescue's `stage` too. Before it the use gets the default answer, as a needle on cured yak-hide does before The
+    Fremennik Isles' stage: no capture shows a refusal line.
   - Serpentine helm (15421762): a chisel on a serpentine visage, 52, 120 XP, 1 tick.
   - Narwhal horn knife (15368275): a chisel on a narwhal horn, 51, 73 XP, 0 ticks. It does a knife's work here.
   - Sinew (15303474): a knife on a damaged monkey tail, 10, 15 XP, 1 tick.
@@ -195,7 +201,8 @@ Recording ids refer to the capture database at https://rsprox.net/database.
 - `tests/crafting-assembly.test.cjs` loads every plugin and uses each pair of items of every Wiki Crafting recipe
   made from carried items alone (`tests/fixtures/crafting-item-on-item-wiki.json`, from the Wiki's Bucket API) on
   each other. It lists the ones nothing answers, with the reason: quest steps answered only at their stage, Lunar
-  spells, the fishing crane object, and the two below.
+  spells, the fishing crane object, and the two below. Its player has no quest progress, so the quest-gated
+  recipes on that list, crab armour among them, also check that their gates hold.
 
 ## Other plugins touched
 

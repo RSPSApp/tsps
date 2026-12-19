@@ -19,6 +19,7 @@ let core, I, next = 3870;
 const bots = process.env.DISABLE_PLAYER_BOTS;
 
 // Recipes nothing answers here, and why. The player has started no quest and is not in a bank.
+// A quest-gated recipe stays on this list, so the test also checks that its gate holds.
 const UNANSWERED = new Map([
   ...['Balloon structure', 'Origami balloon', 'Black balloon', 'Blue balloon', 'Green balloon', 'Orange balloon',
     'Pink balloon', 'Purple balloon', 'Red balloon', 'Yellow balloon']
@@ -30,6 +31,8 @@ const UNANSWERED = new Map([
   ['Deconstructed onyx', 'Monkey Madness II, at its stage (MonkeyMadnessII.Quest.js)'],
   ...['Lunar boots', 'Lunar gloves', 'Lunar legs', 'Lunar torso'].map((name) => [name, "Lunar Diplomacy's clothes task only (LunarDiplomacy.Quest.js)"]),
   ...['Yak-hide armour (legs)', 'Yak-hide armour (top)'].map((name) => [name, 'The Fremennik Isles, from its stage (TheFremennikIsles.Quest.js)']),
+  ...['Crab claw', 'Crab helmet', 'Broken crab claw', 'Broken crab shell']
+    .map((name) => [name, "Freeing Pirate Pete, from its crab pen (stage 80; Assembly.Crafting.js, tested below)"]),
   ...['Archer icon', 'Berserker icon', 'Seers icon', 'Warrior icon'].map((name) => [name, 'after Desert Treasure II (AncientRingCrafting.plugin.js)']),
   ['Bow string', 'the Spin Flax spell, not an item on an item'],
   ['Molten glass', 'the Superglass Make spell, not an item on an item'],
@@ -65,12 +68,16 @@ function withRandom(t, value) {
   Math.random = () => value;
 }
 
-/** A crafter carrying `items` ([id, amount] or id), with every skill at `level` and Crafting at `crafting`. */
-function crafter(t, items, { crafting = 99, level = 99 } = {}) {
+/**
+ * A crafter carrying `items` ([id, amount] or id), with every skill at `level` and Crafting at `crafting`, and
+ * Freeing Pirate Pete at stage `pirate` (80: Nung has opened the crab pen).
+ */
+function crafter(t, items, { crafting = 99, level = 99, pirate = 0 } = {}) {
   const channel = { kind: 'test', remoteAddress: '127.0.0.1', isOpen: () => true, send: () => true, close() {}, onData() {}, onError() {}, onClose() {} };
   const p = new Player(new PlayerSession(channel));
   p.setIndex(next++); p.setUsername('assembler' + next); p.setRegistered(true);
   p.setLocation(new core.Location(3222, 3218, 0)); p.needsPlacement = false;
+  if (pirate) p.setAttribute('recipe-for-disaster:pirate-stage', pirate);
   const skills = p.getSkillManager();
   const xpFor = (lvl) => skills.constructor.EXP_ARRAY[lvl - 1];
   for (const skill of core.Skill.values()) {
@@ -162,7 +169,7 @@ test('every Wiki Crafting recipe made by using one carried item on another gets 
 test('a chisel on a fresh crab shell makes a crab helmet the tick after, for 32.5 XP, keeping the chisel (#8342)', (t) => {
   members(t, true);
   withRandom(t, 0);
-  const { p, sent, held, xp } = crafter(t, [I.CHISEL, I.FRESH_CRAB_SHELL], { crafting: 15 });
+  const { p, sent, held, xp } = crafter(t, [I.CHISEL, I.FRESH_CRAB_SHELL], { crafting: 15, pirate: 80 });
   const start = xp();
   assert.equal(use(p, I.CHISEL, I.FRESH_CRAB_SHELL).handled, true);
   assert.equal(sent.menu, null, 'one shell needs no menu');
@@ -178,7 +185,7 @@ test('a chisel on a fresh crab shell makes a crab helmet the tick after, for 32.
 test('a fresh crab claw makes a crab claw, used either way round, and a jeweller\'s chisel will do', (t) => {
   members(t, true);
   withRandom(t, 0);
-  const { p, sent, held } = crafter(t, [I.JEWELLERS_CHISEL, I.FRESH_CRAB_CLAW], { crafting: 15 });
+  const { p, sent, held } = crafter(t, [I.JEWELLERS_CHISEL, I.FRESH_CRAB_CLAW], { crafting: 15, pirate: 80 });
   assert.equal(use(p, I.FRESH_CRAB_CLAW, I.JEWELLERS_CHISEL).handled, true);
   ticks(sent, 1);
   assert.equal(held(I.CRAB_CLAW), 1);
@@ -189,7 +196,7 @@ test('a failed roll breaks the shell or claw and gives no XP; the roll follows t
   members(t, true);
   // At level 15 the curve gives (1 + floor(40 * 84/98 + 240 * 14/98 + 0.5)) / 256 = 70/256.
   withRandom(t, 70 / 256);
-  const shell = crafter(t, [I.CHISEL, I.FRESH_CRAB_SHELL], { crafting: 15 });
+  const shell = crafter(t, [I.CHISEL, I.FRESH_CRAB_SHELL], { crafting: 15, pirate: 80 });
   const start = shell.xp();
   use(shell.p, I.CHISEL, I.FRESH_CRAB_SHELL);
   assert.deepEqual(ticks(shell.sent, 1)[1], ['You mis-hit the chisel and break the shell.']);
@@ -198,13 +205,13 @@ test('a failed roll breaks the shell or claw and gives no XP; the roll follows t
   assert.equal(shell.xp(), start);
 
   Math.random = () => 69.99 / 256;
-  const claw = crafter(t, [I.CHISEL, I.FRESH_CRAB_CLAW], { crafting: 15 });
+  const claw = crafter(t, [I.CHISEL, I.FRESH_CRAB_CLAW], { crafting: 15, pirate: 80 });
   use(claw.p, I.CHISEL, I.FRESH_CRAB_CLAW);
   ticks(claw.sent, 1);
   assert.equal(claw.held(I.CRAB_CLAW), 1, 'just under the chance succeeds');
 
   Math.random = () => 0.999;
-  const broken = crafter(t, [I.CHISEL, I.FRESH_CRAB_CLAW], { crafting: 15 });
+  const broken = crafter(t, [I.CHISEL, I.FRESH_CRAB_CLAW], { crafting: 15, pirate: 80 });
   use(broken.p, I.CHISEL, I.FRESH_CRAB_CLAW);
   assert.deepEqual(ticks(broken.sent, 1)[1], ['You mis-hit the chisel and break the claw.']);
   assert.equal(broken.held(I.BROKEN_CRAB_CLAW), 1);
@@ -213,7 +220,7 @@ test('a failed roll breaks the shell or claw and gives no XP; the roll follows t
 test('several shells open the make menu and make one every 3 ticks from the tick after the choice', (t) => {
   members(t, true);
   withRandom(t, 0);
-  const { p, sent, held } = crafter(t, [I.CHISEL, I.FRESH_CRAB_SHELL, I.FRESH_CRAB_SHELL, I.FRESH_CRAB_SHELL]);
+  const { p, sent, held } = crafter(t, [I.CHISEL, I.FRESH_CRAB_SHELL, I.FRESH_CRAB_SHELL, I.FRESH_CRAB_SHELL], { pirate: 80 });
   use(p, I.FRESH_CRAB_SHELL, I.CHISEL);
   assert.ok(sent.menu, 'a menu');
   assert.deepEqual(sent.menu.getItems(), [I.CRAB_HELMET]);
@@ -224,7 +231,7 @@ test('several shells open the make menu and make one every 3 ticks from the tick
 
 test('below level 15 the tick after the click brings the level box and nothing is made', (t) => {
   members(t, true);
-  const { p, sent, held } = crafter(t, [I.CHISEL, I.FRESH_CRAB_SHELL], { crafting: 14 });
+  const { p, sent, held } = crafter(t, [I.CHISEL, I.FRESH_CRAB_SHELL], { crafting: 14, pirate: 80 });
   assert.equal(use(p, I.CHISEL, I.FRESH_CRAB_SHELL).handled, true);
   assert.deepEqual(sent.boxes, []);
   ticks(sent, 2);
@@ -234,11 +241,11 @@ test('below level 15 the tick after the click brings the level box and nothing i
 
 test('free-to-play worlds leave crab armour alone; a preset shell is refused', (t) => {
   members(t, false);
-  const free = crafter(t, [I.CHISEL, I.FRESH_CRAB_SHELL]);
+  const free = crafter(t, [I.CHISEL, I.FRESH_CRAB_SHELL], { pirate: 80 });
   assert.equal(use(free.p, I.CHISEL, I.FRESH_CRAB_SHELL).handled, false);
 
   members(t, true);
-  const preset = crafter(t, [I.CHISEL]);
+  const preset = crafter(t, [I.CHISEL], { pirate: 80 });
   const shell = new core.Item(I.FRESH_CRAB_SHELL, 1);
   shell.setMetaValue(core.Item.PRESET_META, true);
   preset.p.getInventory().add(shell, false);
@@ -246,6 +253,30 @@ test('free-to-play worlds leave crab armour alone; a preset shell is refused', (
   assert.deepEqual(preset.sent.chat, ['Preset items cannot be used for this.']);
   ticks(preset.sent, 2);
   assert.equal(preset.held(I.CRAB_HELMET), 0);
+});
+
+test("crab armour waits for Freeing Pirate Pete's crab pen (stage 80) or a freed Pete; before that the chisel does nothing", (t) => {
+  // Wiki (Crab helmet, Crab claw): "Partial completion of Freeing Pirate Pete". Fresh crab shell: the partial
+  // completion is what opens the Mogre Camp, whose crab pen the shells and claws come from.
+  members(t, true);
+  withRandom(t, 0);
+  const early = crafter(t, [I.CHISEL, I.FRESH_CRAB_SHELL, I.FRESH_CRAB_CLAW], { pirate: 70 });
+  assert.equal(use(early.p, I.CHISEL, I.FRESH_CRAB_SHELL).handled, false);
+  assert.equal(use(early.p, I.FRESH_CRAB_CLAW, I.CHISEL).handled, false);
+  ticks(early.sent, 4);
+  assert.deepEqual([early.held(I.FRESH_CRAB_SHELL), early.held(I.FRESH_CRAB_CLAW), early.held(I.CRAB_HELMET), early.held(I.CRAB_CLAW)], [1, 1, 0, 0]);
+  assert.deepEqual(early.sent.chat, []);
+
+  const pen = crafter(t, [I.CHISEL, I.FRESH_CRAB_CLAW], { pirate: 80 });
+  assert.equal(use(pen.p, I.CHISEL, I.FRESH_CRAB_CLAW).handled, true);
+  ticks(pen.sent, 2);
+  assert.equal(pen.held(I.CRAB_CLAW), 1);
+
+  const freed = crafter(t, [I.CHISEL, I.FRESH_CRAB_SHELL]);
+  freed.p.setAttribute('recipe-for-disaster:rescues', 4);
+  assert.equal(use(freed.p, I.CHISEL, I.FRESH_CRAB_SHELL).handled, true);
+  ticks(freed.sent, 2);
+  assert.equal(freed.held(I.CRAB_HELMET), 1);
 });
 
 // --- Other chisel and knife work (Wiki: Serpentine helm, Narwhal horn knife, Sinew)

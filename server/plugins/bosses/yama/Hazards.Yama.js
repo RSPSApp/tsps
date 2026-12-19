@@ -4,7 +4,7 @@
  *   south-west, 2 tiles a tick, every tile's map animation sent at once with its delay. A
  *   player on a tile as it passes takes up to 20 and loses their protection prayers (Wiki).
  * - Fire streaks (captured): lanes lit from a start tile outside the floor at the east or west
- *   edge for 3 ticks, then crossing at 2 tiles a tick (lanes in sets, 6-9 streaks in phase 2).
+ *   edge for 3 ticks, then crossing at 2 tiles a tick (lanes in sets, 5-10 streaks in phase 2).
  *   Walking through is safe; standing in one burns and binds for 3 ticks (player-reported).
  * - Shadow Crash (phase 3, captured): three rocks in a line through the player, their shadows
  *   closing in on the middle one in a bowtie 3 ticks later (a diagonal one's: the two quadrants on the rock line); a player on it as the shadows appear takes
@@ -146,14 +146,26 @@ function shadowBurn(fight) {
 
 // ------------------------------------------------------------------ fire streaks
 
+/** A set's size from `fewest` to `most`, drawn by the weights seen live (a size with no weight counts 1; 0 is never drawn). */
+function setSize(fewest, most, weights) {
+  const sizes = [];
+  for (let size = fewest; size <= most; size++) sizes.push([size, weights?.[size] ?? 1]);
+  let roll = Math.random() * sizes.reduce((sum, [, weight]) => sum + weight, 0);
+  for (const [size, weight] of sizes) {
+    roll -= weight;
+    if (roll < 0) return size;
+  }
+  return most;
+}
+
 /**
- * One set of streaks: 6 to 9 on distinct rows, each from the west or east start tile its row has
+ * One set of streaks: 5 to 10 on distinct rows, each from the west or east start tile its row has
  * (captured: the start is a tile outside the floor, lit for `warnTicks`).
  */
 function streaks(fight) {
-  const { warnTicks, count, lanes } = Common.data.hazards.streak;
+  const { warnTicks, count, countWeights, lanes } = Common.data.hazards.streak;
   const [fewest, most] = count;
-  const how = fewest + Math.floor(Math.random() * (most - fewest + 1));
+  const how = setSize(fewest, most, countWeights);
   for (const [y, west, east] of shuffled(lanes).slice(0, how)) {
     const fromWest = east == null || (west != null && Math.random() < 0.5);
     const start = fromWest ? west : east;

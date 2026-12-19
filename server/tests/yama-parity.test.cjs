@@ -143,10 +143,11 @@ test("a fire streak waits 3 ticks on its start tile, then crosses 2 tiles a tick
   assert.equal(running, 11);
 });
 
-test("a set of fire streaks is 6 to 9 on distinct rows, each from an end its row has", () => {
+// Live (rev 243, 940002:227 and 940004:315): 54 sets, one of 5 and one of 10 streaks, neither under a contract.
+test("a set of fire streaks is 5 to 10 on distinct rows, each from an end its row has", () => {
   const fight = fakeFight([0, 0]);
   const counts = new Set();
-  for (let i = 0; i < 200; i++) {
+  for (let i = 0; i < 400; i++) {
     fight.streaks = [];
     Hazards.streaks(fight);
     counts.add(fight.streaks.length);
@@ -156,7 +157,23 @@ test("a set of fire streaks is 6 to 9 on distinct rows, each from an end its row
       assert.ok(lane.includes(streak.start) && streak.start != null);
     }
   }
-  assert.deepEqual([...counts].sort(), [6, 7, 8, 9]);
+  assert.deepEqual([...counts].sort((a, b) => a - b), [5, 6, 7, 8, 9, 10]);
+});
+
+// Live: 5 and 10 were 2 of 54 sets, 7 or 8 were 33 of 54; a uniform draw gave 5 and 10 a third of the time.
+test("a set's size is drawn by the live counts: 5 and 10 are rare, 7 and 8 common", () => {
+  const fight = fakeFight([0, 0]);
+  const seen = new Map();
+  const draws = 6000;
+  for (let i = 0; i < draws; i++) {
+    fight.streaks = [];
+    Hazards.streaks(fight);
+    seen.set(fight.streaks.length, (seen.get(fight.streaks.length) ?? 0) + 1);
+  }
+  const share = (...sizes) => sizes.reduce((sum, size) => sum + (seen.get(size) ?? 0), 0) / draws;
+  assert.ok(seen.get(5) > 0 && seen.get(10) > 0, "5 and 10 still occur");
+  assert.ok(share(5, 10) < 0.08, `5 or 10 ${share(5, 10)}`);
+  assert.ok(share(7, 8) > 0.5, `7 or 8 ${share(7, 8)}`);
 });
 
 test("a streak on a one-way lane (no far start) ends at the floor's edge instead of running on", () => {
@@ -932,7 +949,8 @@ test("the unprotected phase 1 specials hit within what 24 unprotected tanks show
   assert.ok(spike.minHit <= 34 && spike.minHit >= 28 && spike.maxHit >= 49);
 });
 
-test("challenged after a fight, Yama sometimes says a line of that result's own list (the Wiki's)", () => {
+// Live (rev 243): a death at 940003:478, then the next Challenge (940003:666) said an escaped-list line.
+test("challenged after a fight, Yama sometimes says a line of that result's list, a death's from the escaped list", () => {
   const { challengeLines } = Common.data;
   const attributes = new Map();
   const player = { getAttribute: (key) => attributes.get(key), setAttribute: (key, value) => attributes.set(key, value) };
@@ -941,14 +959,14 @@ test("challenged after a fight, Yama sometimes says a line of that result's own 
     // Nothing to say before a first fight.
     Math.random = () => 0;
     assert.equal(Throne.challengeLine(player), null);
-    for (const [result, list] of [["victorious", challengeLines.victorious], ["escaped", challengeLines.escaped], ["defeated", challengeLines.defeated]]) {
+    for (const [result, list] of [["victorious", challengeLines.victorious], ["escaped", challengeLines.escaped], ["defeated", challengeLines.escaped]]) {
       attributes.set(Common.LAST_RESULT_ATTRIBUTE, result);
       Math.random = () => 0;
       assert.equal(Throne.challengeLine(player), list[0], result);
       // Said (or not) once: the result is spent either way.
       assert.equal(attributes.get(Common.LAST_RESULT_ATTRIBUTE), null);
     }
-    // Not every time (captured: 4 of 6).
+    // Not every time (captured: 6 of 9).
     attributes.set(Common.LAST_RESULT_ATTRIBUTE, "victorious");
     Math.random = () => 0.99;
     assert.equal(Throne.challengeLine(player), null);
@@ -956,8 +974,9 @@ test("challenged after a fight, Yama sometimes says a line of that result's own 
     Math.random = keepRandom;
   }
   assert.ok(challengeLines.escaped.includes("Back for more? Well, you can always escape again I suppose."));
-  assert.ok(challengeLines.defeated.includes("Your donation is greatly appreciated."));
-  assert.equal(challengeLines.defeated.some((line) => challengeLines.escaped.includes(line)), false);
+  assert.equal(challengeLines.defeated, "escaped");
+  // Live wording (940001:2609).
+  assert.ok(challengeLines.victorious.includes("Back again I see. I can see how you would find these bouts exhilarating, being such a feeble opponent."));
   assert.ok(challengeLines.victorious.includes("Your victories mount. You are getting better at this."));
 });
 

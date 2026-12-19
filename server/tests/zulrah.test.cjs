@@ -530,6 +530,32 @@ test('leaving the shrine ends the fight and takes everything with it', () => {
   assert.equal(fight.hazards.clouds.length, 0);
 });
 
+test('a hurt Zulrah regains 1 hitpoint every 5 ticks, in every form (Wiki, User:Orion/Regen: Zulrah 5/5)', (t) => {
+  const core = PluginManager.getCoreApi();
+  const { player, fight } = startedFight();
+  t.after(() => fight.end());
+  let zulrah = null;
+  fight.spawnNpc = (id, tile) => {
+    zulrah = core.NPC.create(id, new Location(tile.x, tile.y, 0));
+    zulrah.isRegistered = () => true;
+    zulrah.setNeedsPlacement(false);
+    return zulrah;
+  };
+  player.dialogueActive = false;
+  ticks(1);
+  assert.equal(fight.zulrah, zulrah, 'the real NPC rose');
+  zulrah.setMobileInteraction(null);
+  zulrah.setHitpoints(400);
+  for (let turn = 0; turn < 4; turn++) zulrah.process();
+  assert.equal(zulrah.getHitpoints(), 400, 'not before the 5th tick');
+  zulrah.process();
+  assert.equal(zulrah.getHitpoints(), 401);
+  // Its form changes on the same NPC (resurface): the rate stays.
+  zulrah.setNpcTransformationId(Shared.NPC.BLUE);
+  for (let turn = 0; turn < 5; turn++) zulrah.process();
+  assert.equal(zulrah.getHitpoints(), 402, 'the blue form keeps the 5-tick rate');
+});
+
 // ------------------------------------------------------------------ hazards
 
 test('a cloud hurts 1-4 on its 3x3 tiles for 30 ticks', () => {

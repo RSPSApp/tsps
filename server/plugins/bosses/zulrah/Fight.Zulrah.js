@@ -38,6 +38,14 @@ const DIVE_HOLDS_HITS_TICKS = 6;
 /** rsprox: a run of barrages or orbs takes a tick more before an attack or the dive. */
 const SPIT_RUN_EXTRA_TICKS = 1;
 const BLUE_RANGED_CHANCE = 0.3;
+/**
+ * Its hitpoint and stat regen interval, measured (Wiki, User:Orion/Regen: Zulrah 5/5). Set once on
+ * the one NPC that changes form, so every form keeps it. rsprox 241/911521 (normal world) agrees:
+ * across 835 ticks between hits that did no damage its 120-wide health bar (500 hitpoints) rose 27
+ * times, about 1 hitpoint per 7 ticks with its dives included; the 100-tick default would give 2.
+ * The Wiki's note that its regen pauses while it changes phase is not modelled.
+ */
+const STAT_RESTORE_TICKS = 5;
 /** Three minutes of game time; after this, green-form attacks may use either style (Wiki). */
 const LONG_FIGHT_TICKS = 300;
 /**
@@ -233,6 +241,7 @@ class ZulrahFight {
       return;
     }
     const npc = this.zulrah;
+    npc.setStatRestoreTicks?.(STAT_RESTORE_TICKS);
     npc.setFlag?.("combat:no-retaliate");
     npc.setFlag?.("interaction:keep");
     npc.getMovementQueue().setBlockMovement(true);

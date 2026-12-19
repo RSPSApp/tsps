@@ -49,6 +49,7 @@ test("client version works without git, selects the same files, and skips depend
         write("client/node_modules/dep/index.js", "dependency");
         write("client/build/main.js", "output");
         write("client/public/browser-host/interfaces/1.json", "generated");
+        write("server/.yarn/install-state.gz", "yarn install state");
         assert.equal(clientVersion(root), withoutGit, "dependencies, build output and non-listed files are ignored");
         write("client/deep/more.ts", "changed\n");
         assert.notEqual(clientVersion(root), withoutGit, "listed files still change the version");
@@ -57,9 +58,14 @@ test("client version works without git, selects the same files, and skips depend
         assert.notEqual(clientVersion(root), withoutGit, "glob-listed files are included");
         write("server/tsconfig.build.json", "{}\n");
         assert.equal(clientVersion(root), withoutGit);
-        // A clone ignores the same paths through the repository's .gitignore and must give the same identifier.
-        write(".gitignore", "node_modules\nbuild\n/client/public/browser-host/interfaces/\n");
+        // .gitignore anchors "build" and "node_modules" to one directory, so a source folder of that name is hashed.
+        write("client/game/build/step.ts", "source\n");
+        const withSourceBuild = clientVersion(root);
+        assert.notEqual(withSourceBuild, withoutGit, "a nested source folder called build is part of the client");
+        // A clone ignores the same paths through the repository's .gitignore files and must give the same identifier.
+        write(".gitignore", "/client/node_modules\n/client/build\n/client/public/browser-host/interfaces/\n");
+        write("server/.gitignore", "node_modules\n.yarn/*\n");
         execFileSync("git", ["init", "--quiet", root]);
-        assert.equal(clientVersion(root), withoutGit, "git and the file walk agree");
+        assert.equal(clientVersion(root), withSourceBuild, "git and the file walk agree");
     } finally { rmSync(root, { recursive: true, force: true }); }
 });

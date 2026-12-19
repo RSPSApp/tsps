@@ -6,10 +6,29 @@ import { fileURLToPath } from "node:url";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 
-// Directories that are never source: dependencies, build output and generated interface files.
-// A download without .git cannot ask git which files are ignored, so these stand in for .gitignore.
-const SKIPPED_DIRECTORIES = new Set([".git", "node_modules", "build"]);
-const SKIPPED_PATHS = new Set(["client/public/browser-host/interfaces"]);
+// Directories that are never source: dependencies, build output, Yarn state and generated interface files.
+// A download without .git cannot ask git which files are ignored, so these stand in for .gitignore and
+// keep its anchoring: the root file's "/node_modules", "/client/build" and the rest name one directory each,
+// so a tracked source folder called "build" elsewhere is hashed, as git hashes it.
+const SKIPPED_PATHS = new Set([
+    ".git",
+    "node_modules",
+    "build",
+    "client/node_modules",
+    "client/build",
+    "client/.yarn",
+    "client/.plugin-preview",
+    "client/tests/artifacts",
+    "client/public/browser-host/interfaces",
+    // server/.gitignore: ".yarn/*" (install-state.gz after every yarn install).
+    "server/.yarn",
+    ".github/scripts/client-release/node_modules",
+]);
+
+function skippedDirectory(path, name) {
+    // server/.gitignore's "node_modules" has no slash, so it matches at any depth below server/.
+    return SKIPPED_PATHS.has(path) || (name === "node_modules" && path.startsWith("server/"));
+}
 
 // The release workflow lists plain files, "dir/", "dir/**" and "name*.ext" patterns.
 function pathPattern(spec) {
@@ -34,7 +53,7 @@ function listFilesWithoutGit(repositoryRoot, paths) {
         for (const entry of entries) {
             const child = relative ? posix.join(relative, entry.name) : entry.name;
             if (entry.isDirectory()) {
-                if (!SKIPPED_DIRECTORIES.has(entry.name) && !SKIPPED_PATHS.has(child)) walk(child);
+                if (!skippedDirectory(child, entry.name)) walk(child);
             } else if (entry.isFile() && patterns.some(pattern => pattern.test(child))) {
                 found.add(child);
             }
@@ -47,7 +66,9 @@ function listFilesWithoutGit(repositoryRoot, paths) {
         const parent = posix.dirname(fixed);
         return parent === "." ? "" : parent;
     }));
-    for (const start of starts) walk(start);
+    for (const start of starts) {
+        if (!skippedDirectory(start, posix.basename(start))) walk(start);
+    }
     return [...found];
 }
 

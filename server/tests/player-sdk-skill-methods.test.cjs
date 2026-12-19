@@ -151,5 +151,19 @@ test("skillMethods: Magic casts list their runes, and the spellbook teleports ar
   assert.deepEqual(varrock.inputs.map((i) => `${i.count} ${i.name}`).sort(), ["1 Fire rune", "1 Law rune", "3 Air rune"]);
   assert.deepEqual(varrock.at, { spell: "Varrock Teleport", spellbook: "normal", teleport: { x: 3213, y: 3424, z: 0 } });
   assert.equal(named("Teleport to House")?.at.spellbook, "normal");
+  assert.equal(named("Teleport to House").at.teleport, null, "it lands in or outside the player's own house, not one tile");
   assert.equal(named("Lassar Teleport")?.at.spellbook, "ancient");
+  // Wiki: Varrock, Lumbridge and Falador are the free teleports; the rest, and Wind Strike's members-only cousins, are members.
+  assert.deepEqual(result.filter((m) => m.at.teleport !== undefined && !m.members).map((m) => m.name).sort(),
+    ["Falador Teleport", "Lumbridge Teleport", "Varrock Teleport"]);
+  assert.equal(named("Wind Strike").members, false);
+  assert.equal(varrock.quests, undefined, "an ungated cast names no quest");
+  // The quests the game checks before the cast (SpellTeleports' QUEST_LOCKED_SPELLS, Watchtower, Ape Atoll, the Ancient book).
+  assert.deepEqual(named("Ardougne Teleport").quests, ["Plague City"]);
+  assert.deepEqual(named("Kourend Castle Teleport").quests, ["Client of Kourend"]);
+  assert.deepEqual(named("Trollheim Teleport").quests, ["Eadgar's Ruse"]);
+  assert.deepEqual(named("Watchtower Teleport").quests, ["Watchtower"]);
+  assert.deepEqual(named("Ape Atoll Teleport").quests, ["Recipe for Disaster"]);
+  assert.deepEqual(named("Lassar Teleport").quests, ["Desert Treasure I"]);
+  assert.equal(named("Lassar Teleport").members, true);
 });

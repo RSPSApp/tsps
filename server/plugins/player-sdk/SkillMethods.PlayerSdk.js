@@ -34,13 +34,12 @@
 // ("You must complete the Druidic Ritual quest to unlock the Herblore skill."). tests/player-sdk-skill-methods.test.cjs keeps the two in step.
 const SKILL_QUESTS = Object.freeze({ herblore: ["Druidic Ritual"] });
 // A recipe's quest key (herblore.json `quest`, "key" or "key:started", or `questKey` with `questStage`) as the quest's name, the name
-// questComplete reads back (QuestRuntime.questNamed); a quest TSPS has not registered under that key is left out.
+// questComplete reads back (QuestRuntime.questNamed); a quest TSPS has not registered under that key is left out. Found by key, not by a
+// name made from the key, which loses an apostrophe ("eadgars ruse" is not "Eadgar's Ruse").
 function questNamesOf(keys) {
-  const Runtime = require("../quests/QuestRuntime");
-  return [...new Set(keys.filter(Boolean).map((key) => String(key).split(":")[0]).map((key) => {
-    const quest = Runtime.questNamed?.(key.replace(/_/g, " "));
-    return quest && quest.key === key ? quest.name : null;
-  }).filter(Boolean))];
+  const registered = require("../quests/QuestRuntime").getRegisteredQuests?.() ?? [];
+  return [...new Set(keys.filter(Boolean).map((key) => String(key).split(":")[0])
+    .map((key) => registered.find((quest) => quest.key === key)?.name ?? null).filter(Boolean))];
 }
 
 let cached = null;
@@ -246,22 +245,36 @@ function build(core) {
     .map((item) => ({ name: itemName(item.getId?.() ?? item.id), count: Number(item.getAmount?.() ?? item.amount ?? 1) }))
     .filter((rune) => rune.name);
   const Data = require("./Data.PlayerSdk");
+  // The quests a cast needs, as the game checks them: a locked book's (SpellbookLocks: Desert Treasure I for the Ancients), a standard
+  // teleport's (the SpellTeleports plugin's QUEST_LOCKED_SPELLS), Watchtower's own (Watchtower.Quest mayCastWatchtower) and Ape Atoll's
+  // (King Awowogei's rescue in Recipe for Disaster, the plugin's mayCastApeAtoll; started is enough, so the quest is named).
+  const bookQuest = (book) => core.SpellbookLocks?.SPELLBOOK_QUESTS?.get?.(book)?.key ?? null;
+  const teleportLocks = require("../combat/SpellTeleports.plugin").QUEST_LOCKED_SPELLS ?? new Map();
+  const TELEPORT_QUESTS = { "watchtower teleport": "watchtower", "ape atoll teleport": "recipe_for_disaster" };
+  const gated = (keys) => { const quests = questNamesOf(keys); return quests.length ? { quests } : {}; };
+  // Wiki (Varrock, Lumbridge and Falador Teleport): the free-to-play teleports; every other teleport, and the Ancient book, is members only.
+  const FREE_TELEPORTS = new Set(["varrock teleport", "lumbridge teleport", "falador teleport"]);
   for (const name of Data.combatSpellNames?.() ?? []) {
     const spell = Data.combatSpellObject(name);
     const level = Number(spell?.levelRequired?.());
     if (!Number.isFinite(level)) continue;
     let runes = [];
     try { runes = spell.itemsRequired?.(null) ?? []; } catch { runes = []; }
-    add({ skill: "magic", kind: "cast", name, level, xp: Number(spell.baseExperience?.()) || null, inputs: runesOf(runes), at: { spell: name } });
+    add({ skill: "magic", kind: "cast", name, level, xp: Number(spell.baseExperience?.()) || null, inputs: runesOf(runes), at: { spell: name },
+      members: spell.members === true, ...gated([bookQuest(spell.getSpellbook?.())]) });
   }
   // The teleports of the normal and Ancient spellbooks (SpellTeleports): runes, level, experience, and where each lands, as the
-  // spellbook's tooltip and the wiki give them.
+  // spellbook's tooltip and the wiki give them. `teleport` is the centre of the 5x5 square a standard teleport lands in (the
+  // SpellTeleports plugin's landing); Teleport to House has none, as it lands in or outside the player's own house.
   const spellTitle = (key) => key.replace(/\b[a-z]/g, (c) => c.toUpperCase()).replace(/\b(To|Illa)\b/g, (w) => w.toLowerCase());
   for (const teleport of core.SpellTeleports?.getTeleportDestinations?.() ?? []) {
     const name = spellTitle(teleport.name);
     const to = teleport.destination;
+    const house = teleport.name === "teleport to house";
     add({ skill: "magic", kind: "cast", name, level: teleport.level ?? null, xp: teleport.experience ?? null, inputs: runesOf(teleport.runes),
-      at: { spell: name, spellbook: Data.spellbookName(core, teleport.spellbook), teleport: to ? { x: to.getX(), y: to.getY(), z: to.getZ() } : null } });
+      members: !FREE_TELEPORTS.has(teleport.name),
+      ...gated([bookQuest(teleport.spellbook), teleportLocks.get(teleport.name)?.key, TELEPORT_QUESTS[teleport.name]]),
+      at: { spell: name, spellbook: Data.spellbookName(core, teleport.spellbook), teleport: to && !house ? { x: to.getX(), y: to.getY(), z: to.getZ() } : null } });
   }
 
   // The cache's furniture table (Data.Construction: name, level, materials), as the build menu shows it.

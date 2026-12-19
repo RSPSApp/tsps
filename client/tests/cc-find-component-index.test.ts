@@ -199,6 +199,8 @@ test("cc_copy refuses a taken destination, a missing source and a layer", () => 
     assert.throws(() => run(Opcodes.CC_COPY, COMPONENT, layers[0].childIndex, 7002), /RuntimeException/);
     ctx.intStackSize = 0;
     assert.equal(find(7002).found, 0);
+    assert.throws(() => run(Opcodes.CC_COPY, COMPONENT, source.childIndex, -1), /RuntimeException/);
+    ctx.intStackSize = 0;
 });
 
 test("creating into free slots checks them through the index, without walking the layers", () => {

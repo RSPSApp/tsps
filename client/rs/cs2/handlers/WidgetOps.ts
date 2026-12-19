@@ -740,7 +740,7 @@ export function registerWidgetOps(handlers: HandlerMap): void {
     //
     // PARITY: Argument count depends on client revision, NOT stack contents.
     // - Older revisions (< 200): 3 args [parentUid, type, childIndex]
-    // - Modern revisions (>= 200): 4 args [parentUid, type, childIndex, isNested]
+    // - Modern revisions (>= 200): 4 args [parentUid, type, childIndex, failIfOccupied]
     handlers.set(Opcodes.CC_CREATE, (ctx, intOp) => {
         // PARITY: Argument count is deterministic based on revision
         const IS_MODERN = ctx.clientRevision >= 200;
@@ -890,7 +890,8 @@ export function registerWidgetOps(handlers: HandlerMap): void {
         // r241 opcode 105: the source is the component's slot (any layer), never a layer itself, and
         // the destination slot must be free; the copy joins the source's layer.
         const src = srcIndex >= 0 ? slotOccupant(ctx, parent, srcIndex) : null;
-        if (!src || ((src.type ?? 0) | 0) === 0) {
+        // A negative destination is out of the array's bounds in OSRS.
+        if (!src || ((src.type ?? 0) | 0) === 0 || dstIndex < 0) {
             throw new Error("RuntimeException");
         }
         ensureSlot(ctx, parent, dstIndex, true);

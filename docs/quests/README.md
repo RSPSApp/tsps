@@ -5,7 +5,7 @@ Every quest the server registers, with the latest result recorded in its page he
 test a quest is in [server/docs/agents/quest-testing.md](https://github.com/RSPSApp/tsps/blob/main/server/docs/agents/quest-testing.md);
 how to record the result is in [_template/README.md](_template/README.md).
 
-202 quests · ✅ passed: 24 · ⚠️ passed with issues: 30 · 🔄 in progress: 16 · ❌ failed: 0 · 🔁 needs recheck: 77 · untested: 55
+202 quests · ✅ passed: 24 · ⚠️ passed with issues: 31 · 🔄 in progress: 15 · ❌ failed: 0 · 🔁 needs recheck: 77 · untested: 55
 
 "Needs recheck" means the quest's plugin has changed since the commit its result was proven on.
 
@@ -82,7 +82,7 @@ how to record the result is in [_template/README.md](_template/README.md).
 | [Grim Tales](grim-tales/README.md) | untested |  |  |  |  |
 | [Haunted Mine](haunted-mine/README.md) | 🔁 needs recheck | 2026-12-07 | agent | claude-opus-5-5 | 1 |
 | [Hazeel Cult](hazeel-cult/README.md) | 🔁 needs recheck | 2026-12-05 | agent | claude-opus-5-5 |  |
-| [Heroes' Quest](heroes-quest/README.md) | 🔄 in progress | 2026-12-07 | agent | claude-opus-5-5 | 1 |
+| [Heroes' Quest](heroes-quest/README.md) | ⚠️ passed with issues | 2026-12-18 | agent | claude-opus-5-5 | 3 |
 | [His Faithful Servants](his-faithful-servants/README.md) | untested |  |  |  |  |
 | [Holy Grail](holy-grail/README.md) | 🔁 needs recheck | 2026-12-09 | agent | claude-opus-5-5 | 5 |
 | [Hopespear's Will](hopespears-will/README.md) | 🔁 needs recheck | 2026-11-29 | agent | claude-sonnet-5-5 | 3 |

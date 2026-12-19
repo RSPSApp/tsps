@@ -693,6 +693,8 @@ class NpcUpdateDecoder {
       if (mask & 0x80) mask |= (stream.readUnsignedByte() | 0) << 8;
       if (mask & 0x4000) mask |= (stream.readUnsignedByte() | 0) << 16;
       const block = {};
+      // ENABLED_OPS (0x2): one byte straight after the mask (as client NpcUpdateDecoder reads it).
+      if (mask & 0x2) block.enabledOps = stream.readUnsignedByteA() & 0x1f;
       if (mask & 0x8) {
         let target = stream.readUnsignedShortLEA() & 0xffff;
         target |= stream.readUnsignedByteA() << 16;

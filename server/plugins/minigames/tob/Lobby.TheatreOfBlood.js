@@ -119,6 +119,8 @@ function leaveParty(player, { leftLobby = false } = {}) {
   pendingApplicantHud.delete(player);
   // 227/01779 tick 13028 and 234/03299 tick 10627.
   if (leftLobby) player.sendMessage("You have left the lobby, so you have been removed from your party.");
+  // Varp 1740 (tob_mycontroller) goes back to -1 right after: 227/01779 tick 13028, 234/03299 tick 10627.
+  player.getPacketSender().sendConfig(VARP.HAS_PARTY, -1);
   refreshParty(party);
   if (!leftLobby) refreshHud(player);
 }
@@ -271,6 +273,8 @@ function primaryAction(player, party) {
     party.dispose();
     for (const member of members) {
       member.sendMessage("Your party has disbanded.");
+      // Then varp 1740 (tob_mycontroller) to -1: 224/01430 tick 22, 224/01431 tick 14.
+      member.getPacketSender().sendConfig(VARP.HAS_PARTY, -1);
       refreshHud(member);
       if (isViewing(member, party)) openOverview(member);
     }

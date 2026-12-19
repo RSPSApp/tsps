@@ -53,7 +53,6 @@ items, NPCs and obstacles); anything with neither source is marked **Ours** belo
 
 ## Not built
 
-- Telekinetic Grab on a placed gem (needs a spell on ground item hook).
 - Holy water weakening Nezikchened, a breaking lockpick, Enchant-Vials' amount prompt and breaking charcoal: the Wiki
   mentions them without numbers or texts.
 - A failed blessing (Wiki: drains 5 Prayer points): no source has its chance or its text. The long rope rock's refusal.

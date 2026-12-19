@@ -213,7 +213,11 @@ function register(api, common) {
   function arrive(player) {
     common.despawn(player, NPC.VIYELDI);
     common.despawn(player, NPC.ECHNED_ZEKIN);
-    ownLocs.clearAll(player);
+    // Only this unit's: the player's Yommi tree in the jungle stays as it is.
+    for (const id of [LOC.RECESS_FULL, LOC.SOURCE_POOL]) {
+      const tile = ownLocs.tileOf(player, id);
+      if (tile) ownLocs.clear(player, tile);
+    }
   }
 
   function hatTaken(event) {
@@ -374,7 +378,8 @@ function register(api, common) {
   function talkToHero(player, npc, hero) {
     if (!owed(player, hero)) return npc.forceChat(hero.spent);
     npc.forceChat(hero.challenge);
-    if (challenged.get(npc) === player) return;
+    // A fight he has already opened; one the player left is opened again.
+    if (challenged.get(npc) === player && npc.getCombat().getTarget() === player) return;
     common.later(player, 1, () => {
       if (!alive(npc) || distance(xy(player.getLocation()), xy(npc.getLocation())) > 2) return;
       open(player, npc, hero);
@@ -420,7 +425,21 @@ function register(api, common) {
   const placed = (player) => PIECES.filter((_, index) => common.hasFlag(player, ATTR.CRYSTALS, 1 << index)).length;
   const compartment = (player) => [TEXT.FURNACE_EMPTY, TEXT.FURNACE_TWO, TEXT.FURNACE_ONE][Math.min(placed(player), 2)];
 
+  /** All three pieces in and no heart crystal yet: a box closed on the way, or a save of the older plugin. */
+  const ready = (player) => common.attr(player, ATTR.CRYSTALS) === ALL_PIECES && stage(player) < STAGE.RECESS
+    && ![ITEM.HEART_CRYSTAL, ITEM.HEART_CRYSTAL_GLOWING].some((id) => ownsAnywhere(player, id));
+
+  function heat(player) {
+    common.anim(player, SEQ.FURNACE);
+    common.mesbox(player, TEXT.FINAL, () => {
+      common.anim(player, SEQ.FURNACE);
+      common.mesbox(player, TEXT.HEAT, fuse);
+    });
+  }
+
   function searchFurnace(player) {
+    // Ours: the search goes on where the last piece's boxes were closed.
+    if (ready(player)) return heat(player);
     common.chain(player, [{ text: TEXT.FURNACE_SEARCH }, { text: compartment(player) }]);
   }
 
@@ -436,16 +455,12 @@ function register(api, common) {
       common.take(player, itemId);
       common.setFlag(player, ATTR.CRYSTALS, bit);
       if (common.attr(player, ATTR.CRYSTALS) !== ALL_PIECES) return common.mesbox(player, compartment(player));
-      common.anim(player, SEQ.FURNACE);
-      common.mesbox(player, TEXT.FINAL, () => {
-        common.anim(player, SEQ.FURNACE);
-        common.mesbox(player, TEXT.HEAT, fuse);
-      });
+      heat(player);
     });
   }
 
   function fuse(player) {
-    if (common.attr(player, ATTR.CRYSTALS) !== ALL_PIECES) return;
+    if (!ready(player)) return;
     common.setAttr(player, ATTR.CRYSTALS, 0);
     common.advance(player, STAGE.HEART_CRYSTAL);
     common.give(player, ITEM.HEART_CRYSTAL);

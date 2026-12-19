@@ -71,17 +71,25 @@ test("the fire wall: each possessed line shows ungadulu_bad's head under his own
   assert.equal(L.stage(f), STAGE.MET_UNGADULU, "stage 7 is set once");
 });
 
-test("the fire wall says nothing before the caves are found, from inside, or once the demon is out; Talk-to from outside says nothing (t1539)", async (t) => {
+test("the fire wall says nothing before the caves are found or once the demon is out; Talk-to from outside says nothing (t1539)", async (t) => {
   const early = shaman(t, { stage: STAGE.AGREED, at: OUTSIDE });
   assert.equal(L.talk.investigateFireWall(early.f.player), false);
-  const inside = shaman(t, { stage: STAGE.MET_UNGADULU });
-  assert.equal(L.talk.investigateFireWall(inside.f.player), false);
   const freed = shaman(t, { stage: STAGE.DEMON_FIRE, at: OUTSIDE });
   assert.equal(L.talk.investigateFireWall(freed.f.player), false);
   const outside = L.actor(t, { stage: STAGE.MET_UNGADULU, at: OUTSIDE });
   const npc = L.npc(outside, NPC.UNGADULU, [2792, 9334, 0]);
   await h.talk(outside, npc);
   assert.equal(h.shown(outside), null);
+});
+
+test("the fire wall from inside: the Wiki's box and menu; attracting his attention opens the usual conversation", async (t) => {
+  const { f } = shaman(t, { stage: STAGE.MET_UNGADULU });
+  assert.equal(L.talk.investigateFireWall(f.player), true);
+  assert.match(h.shown(f).text, /The flames form a solid wall/);
+  await h.continueLine(f);
+  assert.equal(h.shown(f).who, "menu");
+  await h.choose(f, "Attract the shaman's attention.");
+  assert.equal(h.shown(f).text, "Please, come no closer! The flames will incinerate you.");
 });
 
 test("inside the octagram at stage 10: the two boxes, the change, then the scene with the chatbox closed on the capture's clock (t3362-3378)", async (t) => {

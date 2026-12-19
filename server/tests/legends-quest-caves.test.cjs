@@ -444,7 +444,6 @@ test("the seventh gem: the lift, the gems again, fifteen volleys, the book (t243
     [0, TEXT.GEM_CLOSER], [0, "The opal glows and starts spinning as it hovers above the rock."], [0, TEXT.GEM_FADE], [0, TEXT.FORCE],
   ]);
   assert.ok(!f.animations.some((a) => a.id === 832), "no reach on the last gem");
-  assert.equal(f.player.getAttribute(ATTR.GEMS), 0, "the rocks are bare again");
   H.ticks(f, 2);
   assert.deepEqual(at(f), Caves.GEM_CENTRE, "lifted to the middle two ticks on");
   assert.ok(f.animations.some((a) => a.id === 735 && a.tick === tick + 2));
@@ -468,6 +467,7 @@ test("the seventh gem: the lift, the gems again, fifteen volleys, the book (t243
   assert.deepEqual(msgs(f).at(-1), { tick: tick + 43, text: TEXT.BOOK_APPEARS });
   const book = registered.at(-1);
   assert.deepEqual([book.tick - tick, book.id], [43, ITEM.BINDING_BOOK]);
+  assert.equal(f.player.getAttribute(ATTR.GEMS), 0, "the rocks are bare again");
 });
 
 // ---- the Book of Binding and the bowl ----------------------------------------------------------------------

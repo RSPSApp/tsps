@@ -73,6 +73,7 @@ const RUNE_BOXES = Object.freeze([
 
 const GEM_CENTRE = Object.freeze([2764, 9296]); // t2440
 const BOOK_TILE = Object.freeze([2765, 9297, 0]); // t2481
+const GEM_ROOM_REACH = 20; // tiles from the book to the far rocks
 const GEM_TICKS = 8;
 const SHOW_GEM_TICKS = 30;
 const BOOK_TICKS = 500;
@@ -169,6 +170,7 @@ const TEXT = Object.freeze({
   // Wiki: Carved rock, with the Book of Binding held.
   GEM_BOOK: ["Nothing seems to happen...", "The 'Book of Binding' seems to vibrate in your inventory."],
   GEM_UNTOUCHABLE: "The gem seems untouchable, as if it wasn't even there.", // Wiki: Carved rock
+  GEM_GRAB: "The spell fizzles and dies for some unknown reason.",
   FORCE: "You feel a powerful force picking you up....",
   GEMS_APPEAR: "All the gems suddenly appear again...",
   LIGHT: "Suddenly the room is lit up with a brilliant light...",
@@ -534,6 +536,9 @@ function register(api, common) {
   /** The gem over its rock for a moment, for this player alone. */
   function showGem(player, rock, ticks) {
     const view = gemView(player);
+    // One gem a rock: the one shown before goes.
+    const before = view.lying.get(rock.bit);
+    if (before) ItemOnGroundManager.deregister(before);
     const lying = common.privateItem(player, rock.item, [...rock.tile, PLANE], ticks);
     view.lying.set(rock.bit, lying);
     return lying;
@@ -546,6 +551,7 @@ function register(api, common) {
   function searchRock({ player, object }) {
     const rock = rockAt(object);
     common.message(player, TEXT.ROCK_SEARCH);
+    if (bookDue(player)) return bookAppears(player);
     common.mesbox(player, TEXT.ROCK_INSCRIPTION, () => {
       if (!rock || !common.hasFlag(player, ATTR.GEMS, rock.bit) || gemView(player).show) return;
       common.message(player, `A barely visible ${rock.name} becomes visible again, spinning above the rock.`);
@@ -558,6 +564,7 @@ function register(api, common) {
     const rock = rockAt(object);
     if (!rock || common.isBusy(player) || gemView(player).show) return;
     common.message(player, TEXT.GEM_CLOSER);
+    if (bookDue(player)) return bookAppears(player);
     if (common.has(player, ITEM.BINDING_BOOK)) {
       for (const line of TEXT.GEM_BOOK) common.message(player, line);
       return;
@@ -577,8 +584,6 @@ function register(api, common) {
   function lift(player) {
     const view = gemView(player);
     view.show = true;
-    // The rocks are bare again whatever happens next (t2527: only the inscription).
-    common.setAttr(player, ATTR.GEMS, 0);
     common.message(player, TEXT.FORCE);
     common.anim(player, -1);
     const from = tile(player);
@@ -613,12 +618,39 @@ function register(api, common) {
     for (const [ticks, delay, height] of [[12, 10, 112], [22, 5, 117], [26, 3, 126], [30, 1, 125]]) {
       common.later(player, ticks, () => common.tileGfx(player, GFX.BOOK_EFFECT, BOOK_TILE, height, delay));
     }
-    common.later(player, 30, () => {
-      view.show = false;
-      view.lying.clear();
-      common.message(player, TEXT.BOOK_APPEARS);
-      common.privateItem(player, ITEM.BINDING_BOOK, BOOK_TILE, BOOK_TICKS);
-    });
+    common.later(player, 30, () => bookAppears(player));
+  }
+
+  /** The seven gems are spent as the book appears; the rocks are bare from then on (t2527: only the inscription). */
+  function bookAppears(player) {
+    const view = gemView(player);
+    view.show = false;
+    for (const lying of view.lying.values()) ItemOnGroundManager.deregister(lying);
+    view.lying.clear();
+    common.setAttr(player, ATTR.GEMS, 0);
+    common.message(player, TEXT.BOOK_APPEARS);
+    common.privateItem(player, ITEM.BINDING_BOOK, BOOK_TILE, BOOK_TICKS);
+  }
+
+  /**
+   * All seven gems are in and the show is not running: it was cut short (death, a teleport, a logout). Ours:
+   * the book then comes at the next login in the room, or as any rock is used.
+   */
+  const bookDue = (player) => !gemView(player).show && (common.attr(player, ATTR.GEMS) & ALL_GEMS) === ALL_GEMS;
+
+  function login({ player }) {
+    const here = player.getLocation();
+    const [x, y, z] = [here.getX(), here.getY(), here.getZ()];
+    if (z !== PLANE || Math.max(Math.abs(x - BOOK_TILE[0]), Math.abs(y - BOOK_TILE[1])) > GEM_ROOM_REACH) return;
+    if (bookDue(player)) common.later(player, 2, () => { if (bookDue(player)) bookAppears(player); });
+  }
+
+  /** Wiki (Carved rock): Telekinetic Grab on a gem over its rock; nothing is spent. */
+  function gemGrabbed(request) {
+    const { player, groundItem } = request;
+    if (request.allow === false || ![...(gemViews.get(player)?.lying.values() ?? [])].includes(groundItem)) return;
+    request.allow = false;
+    common.message(player, TEXT.GEM_GRAB);
   }
 
   /** Wiki: a gem lying on its rock can be taken back; during the light show it cannot. */
@@ -634,6 +666,8 @@ function register(api, common) {
         common.message(player, TEXT.GEM_UNTOUCHABLE);
         return;
       }
+      // The engine refuses a pick-up without room; the gem then stays the rock's.
+      if (common.freeSlots(player) < 1) return;
       view.lying.delete(bit);
       common.setAttr(player, ATTR.GEMS, common.attr(player, ATTR.GEMS) & ~bit);
       return;
@@ -895,6 +929,7 @@ function register(api, common) {
 
   function logout({ player }) {
     ownLocs.clearAll(player, { quiet: true });
+    for (const lying of gemViews.get(player)?.lying.values() ?? []) ItemOnGroundManager.deregister(lying);
     gemViews.delete(player);
   }
 
@@ -909,6 +944,8 @@ function register(api, common) {
   api.onItemOnItem(itemOnItem);
   api.onItemAction(itemOption);
   api.onGroundItemPickup(gemTaken);
+  api.onCustomEvent("magic:can-telekinetic-grab", gemGrabbed);
+  api.onPlayerLogin(login);
   api.onCustomEvent("smithing:anvil-smith", smithAtAnvil);
   api.onPlayerLogout(logout);
 

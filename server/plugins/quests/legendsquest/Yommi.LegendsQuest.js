@@ -168,9 +168,11 @@ function register(api, common) {
     if (form(player) && !sameTile(site(player), tile)) setForm(player, site(player), 0);
     common.message(player, TEXT.PLANT[0]);
     setForm(player, tile, LOC.YOMMI_BABY);
+    let sown = false;
     common.run(player, [
       { wait: 2 },
       { run: () => {
+        sown = true;
         common.message(player, TEXT.PLANT[1]);
         common.take(player, ITEM.YOMMI_SEEDS_GERMINATED, 1);
       } },
@@ -180,7 +182,10 @@ function register(api, common) {
         if (form(player) === LOC.YOMMI_BABY) setForm(player, tile, LOC.YOMMI_SAPLING);
       } },
       { wait: 2 },
-    ]);
+    ], { onFinish: (completed) => {
+      // Cut short (death, a teleport): the seed sown grows on as it would have, one still in the hand does not.
+      if (!completed && form(player) === LOC.YOMMI_BABY) setForm(player, tile, sown ? LOC.YOMMI_SAPLING : 0);
+    } });
   }
 
   function water(player, tile) {

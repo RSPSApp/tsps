@@ -514,6 +514,7 @@ function register(api, common, kit) {
     if (common.isBusy(player) || beyondOrbGate(player)) return;
     if (!common.has(player, ITEM.UNPOWERED_ORB)) return common.message(player, TEXT.ORB_NEEDED);
     if (!spell.canCast(player, false)) return;
+    let cast = false;
     common.run(player, [
       { walk: [ORB_STAND_BACK], arrive: true },
       { wait: 3 },
@@ -527,7 +528,14 @@ function register(api, common, kit) {
         if (spell.data.sound != null) common.sound(player, spell.data.sound);
         common.sound(player, SFX.SCRAPE);
         xp(player, "MAGIC", spell.data.xp);
+        cast = true;
       } },
+    ], { keepAnimation: true, onFinish: (completed) => { if (completed && cast) throughGate(player); } });
+  }
+
+  /** A run of its own: a logout lands a run at its end, and only a spell that was cast and paid for opens the gate. */
+  function throughGate(player) {
+    common.run(player, [
       { wait: 2 },
       { msg: TEXT.ORB_CHANGES },
       { anim: -1 },

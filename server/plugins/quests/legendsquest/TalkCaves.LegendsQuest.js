@@ -35,6 +35,13 @@ const P = {
   FREE: "freeing-ungadulu-", SUN: "metal-of-the-sun-", BOOK: "book-of-binding-", YOMMI: "growing-a-yommi-tree",
   CAVES: "into-the-viyeldi-caves-", SOURCE: "the-source-of-the-spring", GROW: "growing-the-yommi-tree-", END: "finishing-up",
 };
+/** Wiki: Transcript, "Investigating the fire wall from the inside". */
+const INSIDE = Object.freeze({
+  BOX: "The flames form a solid wall, rising straight up out of the ground. There's something odd about it...",
+  TITLE: "What would you like to do?",
+  LEAP: "Leap out of the flaming octagram.",
+  ATTRACT: "Attract the shaman's attention.",
+});
 const V = Object.freeze({
   FIRE_WALL: `${P.FREE}investigating-the-fire-wall`,
   POSSESSED: `${P.SUN}talking-to-ungadulu`,
@@ -326,6 +333,7 @@ function register(api, common) {
 
   /** Live changes the one Ungadulu for everyone; he is himself again once the conversation is gone. */
   const possessed = new WeakMap();
+  const SCENE_CHECKS = 5; // of two ticks each
   function transform(player, npc, bad) {
     if (!npc || typeof npc.setNpcTransformationId !== "function") return;
     if (!bad) {
@@ -336,12 +344,16 @@ function register(api, common) {
     npc.setNpcTransformationId(NPC.UNGADULU_POSSESSED);
     if (possessed.has(npc)) { possessed.set(npc, player); return; }
     possessed.set(npc, player);
+    // A scene between two boxes is a few ticks; one that another dialogue has cut off does not hold him for good.
+    let idle = 0;
     const watch = () => {
       const owner = possessed.get(npc);
       if (!owner) return;
       const state = talking.get(owner);
       const here = owner.isRegistered?.() !== false && state?.npc === npc;
-      const open = here && (state.scene || owner.getDialogueManager().getCurrent?.() || api.core.MultiChatboxPrompt?.getPending?.(owner));
+      const chat = here && (owner.getDialogueManager().getCurrent?.() || api.core.MultiChatboxPrompt?.getPending?.(owner));
+      idle = chat ? 0 : idle + 1;
+      const open = chat || (here && state.scene && idle <= SCENE_CHECKS);
       if (!open) return transform(owner, npc, false);
       common.worldLater(2, watch);
     };
@@ -511,10 +523,27 @@ function register(api, common) {
     return play(player, "ungadulu", ungaduluVariant(player), { npc });
   }
 
-  /** Investigate on the fire wall from outside, stages 6 to 11 (t1557, t1601, t1914). */
+  /**
+   * Wiki (Transcript, "Investigating the fire wall from the inside"): the way out without water. "Attract the
+   * shaman's attention." is the conversation from outside ("above"), from his first line on.
+   */
+  function investigateFromInside(player) {
+    common.mesbox(player, INSIDE.BOX, () => common.menu(player, INSIDE.TITLE, [
+      [INSIDE.LEAP, () => common.units.caves?.leapOut?.(player)],
+      [INSIDE.ATTRACT, () => play(player, "ungadulu", V.FIRE_WALL, {
+        npc: ungaduluNear(player),
+        select: (list) => list.slice(list.findIndex((step) => step.type === "line" && step.speaker === "Ungadulu")),
+      })],
+    ]));
+    return true;
+  }
+
+  /** Investigate on the fire wall, from outside at stages 6 to 11 (t1557, t1601, t1914). */
   function investigateFireWall(player) {
     const s = stage(player);
-    if (s < STAGE.FOUND_CAVE || s >= STAGE.DEMON_FIRE || insideOctagram(player)) return false;
+    if (s >= STAGE.DEMON_FIRE) return false;
+    if (insideOctagram(player)) return investigateFromInside(player);
+    if (s < STAGE.FOUND_CAVE) return false;
     return play(player, "ungadulu", V.FIRE_WALL, { npc: ungaduluNear(player) });
   }
 

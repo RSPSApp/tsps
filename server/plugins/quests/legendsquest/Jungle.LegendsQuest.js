@@ -224,6 +224,11 @@ function register(api, common) {
 
   function startMapping(player) {
     if (!common.has(player, ITEM.RADIMUS_NOTES)) return;
+    // Ours: every section is drawn but a box was closed before the notes were finished; they are finished now.
+    if ((common.attr(player, ATTR.MAP) & SECTION.ALL) === SECTION.ALL) {
+      sectionDrawn(player);
+      return;
+    }
     if (!inJungle(player)) {
       common.mesbox(player, TEXT.NOT_IN_JUNGLE);
       return;
@@ -465,17 +470,30 @@ function register(api, common) {
   /**
    * Gujuo steps out of the trees a few tiles off, facing south, and walks up (t1285: (2858,2924) for a
    * player at (2863,2928); t6107: (2771,2932) for (2776,2936); t6189: (2781,2935) for (2778,2931)).
-   * Ours: which tile, three to five tiles off on each axis and free to stand on.
+   * Ours: which tile, three to five tiles off on each axis, with a clear walk to the player; in a pocket of
+   * the jungle too small for that, the nearest free tile beside them.
    */
+  function clearWalk([x, y, z], [px, py]) {
+    while (Math.max(Math.abs(px - x), Math.abs(py - y)) > 1) {
+      const nx = x + Math.sign(px - x);
+      const ny = y + Math.sign(py - y);
+      if (!RegionManager.canMove(x, y, nx, ny, z, 1, 1, null)) return false;
+      x = nx;
+      y = ny;
+    }
+    // Within arm's reach of the player, not across a plant or a wall.
+    return RegionManager.canMove(x, y, px, py, z, 1, 1, null);
+  }
+
   function gujuoComes(player) {
     common.despawn(player, NPC.GUJUO);
     const [px, py, pz] = xyz(player.getLocation());
-    let tile = null;
-    for (let attempt = 0; attempt < 24 && !tile; attempt++) {
-      const offset = () => (3 + Math.floor(Math.random() * 3)) * (Math.random() < 0.5 ? -1 : 1);
-      const candidate = [px + offset(), py + offset(), pz];
-      if (!RegionManager.blocked(new Location(...candidate), null)) tile = candidate;
-    }
+    const offsets = [-5, -4, -3, 3, 4, 5];
+    const tiles = offsets.flatMap((dx) => offsets.map((dy) => [px + dx, py + dy, pz]))
+      .filter((candidate) => !RegionManager.blocked(new Location(...candidate), null) && clearWalk(candidate, [px, py]));
+    let tile = tiles[Math.floor(Math.random() * tiles.length)];
+    tile ??= [[0, -1], [0, 1], [-1, 0], [1, 0]].map(([dx, dy]) => [px + dx, py + dy, pz])
+      .find((beside) => !RegionManager.blocked(new Location(...beside), null) && clearWalk(beside, [px, py]));
     const npc = common.spawn(player, NPC.GUJUO, tile ?? [px, py - 1, pz], {});
     if (!npc) return;
     const walk = { npc, ticks: 0, firstMeeting: common.stage(player) < STAGE.MET_GUJUO };

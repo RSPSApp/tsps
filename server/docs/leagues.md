@@ -122,6 +122,7 @@ An account can own several characters ([character slots](../../docs/character-sl
 | `league:near-bank` | `{ player, distance? } -> { near }` (a bank loc or banker within `distance`, Shattered Relics' `bank.distance` unless given) | LeagueMode (NearBank) |
 | `league:teleport-cast` | `{ player } -> { cast: { steps, lockTick, landTick } \| null }` (the league's area-teleport cast, `teleportCast`) | Area unlocks |
 | `league:relic-triggered` | `{ player, relic }` when a once-in-a-while relic fires (Undying Retribution, Last Stand) | Relics emits |
+| `player:death-announce` | `{ player }` on a death's respawn tick, just before "Oh dear, you are dead!" (also when a plugin says its own line) (core, PlayerDeathTask) | Last Stand listens |
 | `ironman:set-mode` | `{ player, mode } -> { handled }` (the Ironman plugin's) | LeagueMode emits at a league login |
 | `ironman:change-mode` | `{ player, from, to, allowed, reason }` (the Ironman plugin asks before a setup choice) | LeagueMode refuses for a league character |
 
@@ -1026,7 +1027,7 @@ These relics have their effects (`leaguerelics/*.LeagueRelics.js`, numbers in th
   tick down to base + 15; when the window closes the player is
   healed by the damage their hits did as they landed in it (`HitDamage.onApplied`: an impact
   cancelled before it lands counts nothing), capped at their max (ours: the Wiki shows a bar over the
-  head and gives no formula; no bar here). Once every three minutes, reset by a real death
+  head and gives no formula; no bar here). Once every three minutes, reset by a real death, which says so the line before the death line (`player:death-announce`)
   (`league:last-stand-ready-at`). Not done: the Wiki's instant-kill exceptions (they are not
   hits here either), and the skills packet carries a boost as a byte, so the client's boost
   overlay for a 255 may read oddly while the level itself shows.

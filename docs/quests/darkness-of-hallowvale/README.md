@@ -256,7 +256,7 @@ Where they disagree on rules, the Wiki wins; where the capture shows exact text 
 
 Fix these in the dumper or its source overrides, then regenerate; none are patched here.
 
-- Veliaf start: double space in "We will need  their support" (t302). The start hook sits on "Yes."; live starts on the continue of "Once you're in..." (t334). `{{tact|other}}` (x_EXwv, 2VPOiB, tc6r9B) should drop the option just asked. oywUIB's `previous2` should land on the post-start menu (t359).
+- Veliaf start: double space in "We will need  their support" (t302). The start hook sits on "Yes."; live starts on the continue of "Once you're in..." (t334). oywUIB's `previous2` should land on the post-start menu (t359).
 - Object boxes: message steps lose their kind and `pic=`: jt4wVQ / 4_E5ML (objectbox_double plank + nails), the knife, key, ladder-top, message, rune, sketch, book and sealed-message boxes are objectboxes with items; the floorboard, latch, statue and cart lines are messageboxes.
 - Citizens: 58zgZf (the whisper's continue) jumps to "- More questions -"; live goes to the after-quietly menu (t603). Hi8J8E "I'm lost": live "Lost? Well I can tell you you're in sector one, if that helps." and the "Do you live here then?" chain (t608). KdbT2u: live "I'm really sorry, but I just cannot talk to you about that. I'm sorry.". 8AWZGY continues into the after-insisting menu. Sw2Gji is `unavailable`; live "Can you introduce me to Old Man Ral?" (t773). fWtmhR and iIsRzC are `unavailable`; their `{{main}}` targets are not followed.
 - Chathead expressions are absent from the dump.

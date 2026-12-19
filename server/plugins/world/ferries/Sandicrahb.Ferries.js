@@ -8,7 +8,8 @@
  *   the medium one is. The way back is free.
  * - The trips are ferries.json's "crabclaw-isle" and "crabclaw-isle-back" fade routes, as rsprox 3028 (revision
  *   231) recorded them for a player with the diary complete: ticks 935-940 and 1294-1298. After "That's a nice
- *   boat!" or "Who are you?" his menu comes back without that option (ticks 452 and 657).
+ *   boat!" or "Who are you?" his menu comes back without that option (ticks 452 and 657), as the dialogue engine plays
+ *   "other options".
  *
  * Ours, as no recording shows a paid trip, a refusal or a click on Travel:
  * - the line for 10,000 coins is the Wiki's for 5,000 with the other fare, as the Wiki marks it missing;
@@ -98,7 +99,7 @@ function answerCondition(event) {
   return fare === undefined ? null : fare === fareFor(event.player);
 }
 
-/** The fare's menu becomes his refusal without the coins; the opening menu comes back without the option just chosen. */
+/** The fare's menu becomes his refusal without the coins. */
 function shapeMenu(notice) {
   if (!isSandicrahb(notice)) return;
   const options = notice.options ?? [];
@@ -106,9 +107,7 @@ function shapeMenu(notice) {
     const refusal = { text: PAY_OPTION, steps: refusalSteps() };
     notice.options = [refusal];
     notice.select = refusal;
-    return;
   }
-  if (notice.via === "other" && notice.chosen) notice.options = options.filter((option) => option.text !== notice.chosen);
 }
 
 function dialogueAction(event) {

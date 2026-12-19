@@ -314,19 +314,6 @@ const stageOf = (h, p) => h.quest.getStage(p);
 // ------------------------------------------------------------------ the transcript and the cache
 
 // An unanswered condition plays whatever the runtime falls back to: the chest's "no room" branch.
-test("the report menu shown again leaves out the finding just given, as live's does", () => {
-  const h = harness();
-  const p = h.ready();
-  const options = ["I think that's everything.", 'The window was broken from the outside.', 'Ceril was stabbed from behind.',
-    'A hidden room above us was broken into.', 'I have to go.'].map((text) => ({ text }));
-  const menu = (via, chosen, npcId = 12045) => h.emit('npc-dialogue:menu', { player: p, npcId, via, chosen, options });
-  assert.equal(menu('other', 'Ceril was stabbed from behind.').options.length, 4);
-  assert.ok(!menu('other', 'Ceril was stabbed from behind.').options.some((option) => option.text.startsWith('Ceril')));
-  assert.equal(menu(null, 'Ceril was stabbed from behind.').options.length, 5, 'only an "other" jump');
-  assert.equal(menu('other', 'I have to go.').options.length, 5, 'only the three findings');
-  assert.equal(menu('other', 'Ceril was stabbed from behind.', 1199).options.length, 5, "only the guard's menu");
-});
-
 test("a line's stage hook waits for the line to be shown, not the run it is read with", () => {
   const h = harness();
   const p = h.ready();

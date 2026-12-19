@@ -866,8 +866,8 @@ module.exports = function registerDeathOnTheIsleQuest(api) {
 
   /**
    * The Costumer's question menu as captured (1106 ticks 6813-6842): after a question it comes back
-   * without the one just asked, and a repeat menu's exit reads "keep looking around" (the first, in
-   * 1695 tick 6843, "get looking around").
+   * without the one just asked (the dialogue engine's "other options"), and a repeat menu's exit reads
+   * "keep looking around" (the first, in 1695 tick 6843, "get looking around").
    */
   function costumerMenu(notice) {
     const { player } = notice;
@@ -876,7 +876,6 @@ module.exports = function registerDeathOnTheIsleQuest(api) {
     const repeat = notice.via === "other" || costumerRepeatTalk.has(player);
     if (!repeat) return;
     notice.options = notice.options
-      .filter(option => !(notice.via === "other" && option.text === notice.chosen))
       .map(option => option.text === COSTUMER_LEAVE_GET ? { ...option, text: COSTUMER_LEAVE_KEEP } : option);
   }
 

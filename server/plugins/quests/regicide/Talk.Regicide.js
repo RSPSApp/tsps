@@ -500,8 +500,8 @@ function register(api, common) {
     if (group !== "IORWERTH" || stage(player) !== STAGE.BOOK) return;
     const options = Array.isArray(notice.options) ? notice.options : [];
     if (!options.some((option) => /^I need (some|a) /.test(String(option.text)))) return;
-    // t2275-t2348: back from an answer, the option just asked is left out (five fit on one page).
-    if (notice.via === "other" && notice.chosen) notice.options = options.filter((option) => option.text !== notice.chosen);
+    // t2275-t2348: back from an answer, the option just asked is left out (the dialogue engine's "other options"), so
+    // five fit on one page.
     // t2261: all six show as three and "More options...".
     notice.pageSize = 3;
     notice.moreLabel = "More options...";

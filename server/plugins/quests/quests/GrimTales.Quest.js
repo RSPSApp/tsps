@@ -537,7 +537,8 @@ module.exports = function registerGrimTalesQuest(api) {
    * "I need a key for the house." is never reached. Fold the guesses back onto
    * the menu, let the correct guess continue into the question menu the
    * "first-cousin" answer reaches, and make the question menu's "previous"
-   * jumps replay itself rather than the guess menu.
+   * jumps replay itself rather than the guess menu. Both replay the menu whole
+   * ("same"): "other" would leave out the guess or question just picked.
    */
   function fixPendantSteps(steps) {
     const clone = JSON.parse(JSON.stringify(steps));
@@ -556,12 +557,12 @@ module.exports = function registerGrimTalesQuest(api) {
               const jump = (option.steps ?? []).findIndex((entry) => entry.type === "jump");
               if (jump === -1) continue;
               if (option === correct) option.steps.splice(jump, 1, JSON.parse(JSON.stringify(questions)));
-              else option.steps[jump] = { type: "jump", reference: "other" };
+              else option.steps[jump] = { type: "jump", reference: "same" };
             }
           }
           for (const option of step.options) {
             for (const entry of option.steps ?? []) {
-              if (entry.type === "jump" && entry.reference === "previous") entry.reference = "other";
+              if (entry.type === "jump" && entry.reference === "previous") entry.reference = "same";
             }
           }
         }

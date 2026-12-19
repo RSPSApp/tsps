@@ -14,7 +14,7 @@ const AL_KHARID = { where: "east of the Al Kharid mine", minX: 3305, maxX: 3340,
 const MUSA_POINT = { where: "west of Musa Point", minX: 2840, maxX: 2900, minY: 3130, maxY: 3185 };
 
 const CREATURES = [
-  { area: FALADOR, name: "Copper longtail", id: 5552, radius: 9, tiles: ["2981,3406", "2983,3401", "2985,3405", "2988,3401", "2988,3409", "2991,3404"] },
+  { area: FALADOR, name: "Copper longtail", id: 5552, radius: 10, tiles: ["2981,3406", "2983,3401", "2985,3405", "2988,3401", "2988,3409", "2991,3404"] },
   { area: FALADOR, name: "Ruby harvest", id: 5556, radius: 10, tiles: ["2985,3401", "2985,3409", "2988,3405", "2991,3407", "2994,3400", "2994,3403"] },
   { area: AL_KHARID, name: "Golden warbler", id: 5551, radius: 10, tiles: ["3321,3294", "3321,3298", "3323,3295", "3323,3301", "3325,3302", "3326,3294", "3327,3298"] },
   { area: MUSA_POINT, name: "Crimson swift", id: 5549, radius: 9, tiles: ["2882,3172", "2882,3175", "2884,3173", "2886,3172", "2886,3175"] },

@@ -414,3 +414,13 @@ tick of its first `add` there. Recordings are normal worlds unless marked.
   (`rsprox:RFD-Finish`), in the Lumbridge dining room. The user's RFD-Finish recording (revision 243.1, indexed as
   243/930084) adds her at 3212,3226 (tick 66), 3209,3226 (326) and 3209,3225 (616). See
   [Recipe for Disaster](quests/recipe-for-disaster/README.md).
+
+## Hunter area north of Falador (#6898, #6991)
+
+Twelve rows on the Wiki's tiles with a hand-set `wanderRadius`: the six Copper longtails (5552, x 2981-2991,
+y 3401-3409) at 10 and the six Ruby harvests (5556, x 2985-2994, y 3400-3409) at 10. The longtails' 10 comes from
+103 normal-world recordings of revisions 242 and 243, which put them 10 tiles beyond their outermost spawns on the
+west, east and north sides; the ruby harvests' 10 is half the widest single creature's 20-tile span in four revision
+242 recordings. The engine has only a square radius, and the ground south of the area is mostly wall (y 3390-3391), so
+on that side 10 adds only a few open tiles on y 3391 (x 2973-2977, 2981-2982 and 2985); 9 already reached row 3392,
+and no recording goes south of z 3393. Details and recordings: [npc-spawn-captures.md](npc-spawn-captures.md).

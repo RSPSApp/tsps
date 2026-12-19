@@ -11,6 +11,7 @@
  * of the crop (Wiki drop tables, 3/103 each). A seed sends its own pick line: "You pick a cabbage
  * seed." is recorded (rsprox local 1003006, rev 243, members world 508, tick 982); the other
  * three follow that pattern.
+ * Wheat (the data's stepOnto) is picked from its own tile, as live: the player steps onto it first.
  * Matched by object name + "Pick", so decorative variants without the option fall through.
  */
 const fs = require("fs");
@@ -121,7 +122,7 @@ class PickTask extends Task {
   execute() {
     this.stop();
     const { player, object, pickable } = this;
-    if (!player.isRegistered()) {
+    if (!player.isRegistered() || (pickable.stepOnto && !player.getLocation().equals(object.getLocation()))) {
       picked.delete(plantKey(object));
       return;
     }
@@ -158,12 +159,32 @@ function pick(event) {
     return true;
   }
   picked.add(key);
+  // Wheat (rsprox 3181 ticks 1623-1627, 1718 t5-t8): live reaches the tile beside it, then a tick later steps onto
+  // the wheat's own tile and picks there, so the grain comes the tick after that step. PickTask drops the pick if
+  // the player is not on the wheat by then.
+  const at = object.getLocation();
+  if (pickable.stepOnto && !player.getLocation().equals(at)) {
+    player.getMovementQueue().walkToTile(at.clone(), () => {});
+    TaskManager.submit(new (class extends Task {
+      constructor() { super(1, player, false); }
+      execute() {
+        this.stop();
+        if (player.isRegistered()) startPick(player, object, pickable);
+        else picked.delete(key);
+      }
+    })());
+    return true;
+  }
+  startPick(player, object, pickable);
+  return true;
+}
+
+function startPick(player, object, pickable) {
   player.setPositionToFace(object.getLocation());
   player.performAnimation(PICK_ANIMATION);
   // rsprox captures (nettles): sound 2581 with the animation as well as with the item.
   if (pickable.startSound) Sounds.sendSound(player, Sound.PICK);
   TaskManager.submit(new PickTask(player, object, pickable));
-  return true;
 }
 
 module.exports = {

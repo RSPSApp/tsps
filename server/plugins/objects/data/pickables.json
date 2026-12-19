@@ -5,8 +5,8 @@
       "name": "Wheat",
       "item": 1947, "itemName": "Grain",
       "message": "You pick some grain.",
-      "deplete": 1, "respawnTicks": 20,
-      "source": "capture (Varrock wheat field: removed on every pick, back 20 ticks after the pick started)"
+      "deplete": 1, "respawnTicks": 20, "stepOnto": true,
+      "source": "capture (Varrock wheat field: removed on every pick, back 20 ticks after the pick started); rsprox 3181 ticks 1623-1627: picked from the wheat's own tile, a tick after reaching the tile beside it"
     },
     {
       "name": "Potato",

@@ -170,6 +170,20 @@ test("a streak on a one-way lane (no far start) ends at the floor's edge instead
   assert.ok(Hazards.onFloor(1506, 10068) && !Hazards.onFloor(1507, 10068));
 });
 
+// Live (940001:2187-2202): off-floor tiles keep their place in the timing but get no map animation.
+test("a fire streak draws only its floor tiles, keeping its timing across the gaps", () => {
+  // Row 10088 from the east (1519): floor 1498-1507, so nothing until 1507 and 1506, 9 ticks in, then on to 1498.
+  const east = runStreak({ y: 10088, start: 1519, dir: -1, far: 1497 }, 16);
+  assert.deepEqual(east.slice(0, 3), [[[1519, 15]], [[1519, 15]], [[1519, 15]]]);
+  assert.deepEqual(east.slice(3, 9), [[], [], [], [], [], []]);
+  assert.deepEqual(east[9], [[1507, 15], [1506, 30]]);
+  assert.deepEqual(east[13], [[1499, 15], [1498, 30]]);
+  assert.deepEqual(east.slice(14), [[], []]);
+  // Row 10086 from the west (1491): floor 1492 and 1495-1515, so 1492, a tick with nothing (1493, 1494), then 1495 on.
+  const west = runStreak({ y: 10086, start: 1491, dir: 1, far: 1516 }, 6);
+  assert.deepEqual(west.slice(3), [[[1492, 30]], [], [[1495, 15], [1496, 30]]]);
+});
+
 test("a fire streak's hit stuns the player: damage and a bind of 3 ticks", () => {
   assert.equal(Common.data.hazards.streak.bindTicks, 3);
   const fight = fakeFight([1494, 10069]);
@@ -824,24 +838,66 @@ test("a surge walking through a player who jumps past it does no damage, one tha
   assert.equal(hits.filter(([kind]) => kind === "damage").length, 1);
 });
 
-test("the Judge's first fireball comes the tick the player reaches the platform, aimed at the tile they stood on before", () => {
+test("the Judge's first cast on the platform is a fireball, aimed at the tile they stood on before", () => {
   hits.length = 0;
   const projectiles = [];
   const keepProjectile = Hits.projectile;
   Hits.projectile = (_fight, _from, to) => projectiles.push(to);
   Common.core.Animation = class { constructor(id) { this.id = id; } };
-  const fight = judgeFight([1479, 10094]);
+  const fight = judgeFight([1479, 10092]);
+  // Mid-crossing: surges cast on 2 and 6, the next cast due on 10.
   fight.judge.tick = 8;
+  fight.judge.nextCast = 10;
   fight.tick = 8;
   fight.step();
   const surgesCast = fight.judge.casts;
-  fight.player.tile = [1480, 10096];
+  fight.player.tile = [1479, 10094];
   fight.step();
   Hits.projectile = keepProjectile;
   // Not a third surge but a fireball, on the tile of the tick before.
   assert.equal(fight.judge.casts, surgesCast);
   assert.equal(projectiles.length, 1);
-  assert.deepEqual([projectiles[0].getX(), projectiles[0].getY()], [1479, 10094]);
+  assert.deepEqual([projectiles[0].getX(), projectiles[0].getY()], [1479, 10092]);
+});
+
+// Live (940001:2242-2293): the challenger leaves the platform after the fireball at 29 and comes back to (1479, 10094).
+test("the Judge's casts are one clock, 4 ticks after a surge cast and 5 after a fireball, its kind by the tile (platform from y 10094)", () => {
+  hits.length = 0;
+  const keepProjectile = Hits.projectile;
+  const keepShake = Hits.shake;
+  const fireballs = [];
+  Hits.projectile = () => fireballs.push(true);
+  Hits.shake = () => {};
+  Common.core.Animation = class { constructor(id) { this.id = id; } };
+  // The challenger's y at the end of each tick from the landing (0) to 52, as recorded.
+  const ys = [
+    10077, 10077, 10077, 10079, 10082, 10085, 10088, 10091, 10094, 10096, 10096, 10096, 10098, 10098, 10098, 10098, 10098,
+    10098, 10098, 10098, 10097, 10098, 10098, 10098, 10098, 10098, 10098, 10098, 10098, 10096, 10094, 10094, 10091, 10088,
+    10085, 10088, 10088, 10088, 10085, 10085, 10085, 10088, 10088, 10091, 10091, 10094, 10094, 10096, 10096, 10096, 10098,
+    10098, 10098,
+  ];
+  // The Judge's count is 1 on the landing tick, so the step for tick `i` after the landing is its i + 1.
+  const fight = judgeFight([1479, ys[0]]);
+  // Off the line of fire: only the cast clock is under test here.
+  fight.judge.npc.getLocation = () => at([1400, 10000]);
+  const casts = [];
+  try {
+    ys.forEach((y, i) => {
+      fight.player.tile = [1479, y];
+      const surges = fight.judge.casts;
+      const thrown = fireballs.length;
+      fight.step();
+      if (fight.judge.casts > surges) casts.push(`${i} surges`);
+      if (fireballs.length > thrown) casts.push(`${i} fireball`);
+    });
+  } finally {
+    Hits.projectile = keepProjectile;
+    Hits.shake = keepShake;
+  }
+  assert.deepEqual(casts, [
+    "1 surges", "5 surges", "9 fireball", "14 fireball", "19 fireball", "24 fireball", "29 fireball",
+    "34 surges", "38 surges", "42 surges", "46 fireball", "51 fireball",
+  ]);
 });
 
 test("the burn hits at once and every 4 ticks with its own splat, the varbit counting down from the second hit", () => {
@@ -1152,4 +1208,27 @@ test("a shifted wave reaches a tile a column later, and the wave remembers it", 
   const fight = fakeFight([1500, 10080]);
   Hazards.wave(fight, "southEast", -1);
   assert.equal(fight.waves[0].shift, -1);
+});
+
+// Live (rev 243): 10 returns from the Judge, (1504,10086) x3, (1502,10086) x2, (1503,10085), (1503,10086), (1502,10085),
+// (1504,10085), (1503,10087) (940001:567, 940002:688).
+test("back from the Judge, the player lands on a random tile within 1 of (1503, 10086), all on the arena floor", () => {
+  const keepRandom = Math.random;
+  const seen = new Set();
+  try {
+    for (const roll of [0, 0.34, 0.5, 0.67, 0.99]) {
+      for (const second of [0, 0.5, 0.99]) {
+        let call = 0;
+        Math.random = () => (call++ === 0 ? roll : second);
+        const [x, y] = Judge.returnTile();
+        assert.ok(Math.abs(x - 1503) <= 1 && Math.abs(y - 10086) <= 1, `${x}, ${y}`);
+        assert.ok(Hazards.onFloor(x, y), `${x}, ${y} on the floor`);
+        seen.add(`${x},${y}`);
+      }
+    }
+  } finally {
+    Math.random = keepRandom;
+  }
+  assert.equal(seen.size, 9);
+  for (const tile of ["1504,10086", "1502,10086", "1503,10085", "1503,10087", "1502,10085", "1504,10085"]) assert.ok(seen.has(tile), tile);
 });

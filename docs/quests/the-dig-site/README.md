@@ -84,6 +84,19 @@ unrelated chest and the existing close/reopen timer. No new full quest run or re
 check was performed. This fixes only item 5; the other reported items in #7366 remain outside
 this change.
 
+## Recorded game messages · 2026-12-19
+
+Recording 243/920849 (rev 243, a full quest run) supplies the lines main did not send. Terry's
+letter now comes with the Continue on his last talisman line, with "The expert hands you a
+letter." (tick 3469); a player who closes the chat sooner gets it from his existing lost-letter
+answer. Using the key on the chest says "You use the key in the chest." (tick 3741). The three
+mixes say their two lines each ("You mix the nitrate powder into the liquid." / "It has produced
+a foul mixture.", "You mix the charcoal into the liquid." / "It has produced an even fouler
+mixture.", "You mix the root into the mixture." / "You produce a potentially explosive
+compound.") with `human_herbing_vial` (363), `sizzle` (2412) for the first two and `grind`
+(2608) for the last (ticks 3885, 3893, 3899). The recording's chest also plays the opening
+animation over two ticks and takes the key; that is left as it was.
+
 ## Runs
 
 ### 2026-11-28 · agent · claude-sonnet-5-5

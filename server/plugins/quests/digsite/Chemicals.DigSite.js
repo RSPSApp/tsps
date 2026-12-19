@@ -114,6 +114,8 @@ function itemOnBarrel(player, itemId) {
 
 function handleItemOnObject(event) {
   if (event.objectId === CHEST_SHUT_ID && event.itemId === items().CHEST_KEY_2) {
+    // 243/920849 tick 3741.
+    if (S.held(event.player, items().CHEST_KEY_2)) event.player.sendMessage("You use the key in the chest.");
     event.handled = openChest(event);
   } else if (BARREL_IDS.has(event.objectId)) {
     event.handled = itemOnBarrel(event.player, event.itemId);
@@ -144,13 +146,24 @@ function handleItemOnNpc(event) {
   event.handled = true;
 }
 
-/** Wiki (Mixed chemicals): the two reagents, then ground charcoal, then arcenia root. */
+/** human_herbing_vial, on every mix (243/920849 ticks 3885, 3893, 3899). */
+const MIX_ANIMATION = 363;
+const SIZZLE_SOUND = 2412;
+const GRIND_SOUND = 2608;
+
+/**
+ * Wiki (Mixed chemicals): the two reagents, then ground charcoal, then arcenia root. The lines and
+ * sounds are recording 243/920849's (ticks 3885, 3893 and 3899).
+ */
 function mixes() {
   const I = items();
   return [
-    { parts: [I.NITROGLYCERIN, I.AMMONIUM_NITRATE], product: I.MIXED_CHEMICALS, level: 6 },
-    { parts: [I.MIXED_CHEMICALS, I.GROUND_CHARCOAL], product: I.MIXED_CHEMICALS_2, level: 8 },
-    { parts: [I.MIXED_CHEMICALS_2, I.ARCENIA_ROOT], product: I.CHEMICAL_COMPOUND, level: 10 },
+    { parts: [I.NITROGLYCERIN, I.AMMONIUM_NITRATE], product: I.MIXED_CHEMICALS, level: 6, sound: SIZZLE_SOUND,
+      lines: ["You mix the nitrate powder into the liquid.", "It has produced a foul mixture."] },
+    { parts: [I.MIXED_CHEMICALS, I.GROUND_CHARCOAL], product: I.MIXED_CHEMICALS_2, level: 8, sound: SIZZLE_SOUND,
+      lines: ["You mix the charcoal into the liquid.", "It has produced an even fouler mixture."] },
+    { parts: [I.MIXED_CHEMICALS_2, I.ARCENIA_ROOT], product: I.CHEMICAL_COMPOUND, level: 10, sound: GRIND_SOUND,
+      lines: ["You mix the root into the mixture.", "You produce a potentially explosive compound."] },
   ];
 }
 
@@ -169,6 +182,9 @@ function handleItemOnItem(event) {
   inventory.setItem(usedItemSlot, new Item(-1, 0));
   inventory.setItem(usedWithItemSlot, new Item(mix.product, 1));
   inventory.refreshItems();
+  for (const line of mix.lines) player.sendMessage(line);
+  player.performAnimation(new S.shared.core.Animation(MIX_ANIMATION));
+  player.getPacketSender().sendSound(mix.sound, 1, 0);
   player.getSkillManager().addExperiences(Skill.HERBLORE, MIX_XP);
   if (mix.product === items().CHEMICAL_COMPOUND) playOwn(player, "adding-the-arcenia-root-to-the-mixed-chemicals");
 }

@@ -1034,10 +1034,13 @@ test("Zebak (Wiki, captures): rocks wear down, the first roar breaks the jugs, c
   const { Location } = require('../dist/game/model/Location');
   const hits = new Map();
   const mob = (name, x, y, hp = 100) => ({
-    name, hp, max: hp, loc: new Location(x, y, 0), transform: -1,
+    name, hp, max: hp, loc: new Location(x, y, 0), transform: -1, tick: [],
     getHitpoints() { return this.hp; }, setHitpoints(v) { this.hp = v; },
     getMaxHitpoints() { return this.max; }, getLocation() { return this.loc; },
     getCombat: () => ({ getHitQueue: () => ({ addPendingDamage: (list) => hits.set(name, (hits.get(name) ?? 0) + list.reduce((s, h) => s + h.getDamage(), 0)) }) }),
+    // A hit that lands on its own tick, as the engine's own decrementHealth + addTickHit pair.
+    decrementHealth(hit) { hit.setHealthLost(Math.min(this.hp, hit.getDamage())); this.hp = Math.max(0, this.hp - hit.getDamage()); return hit; },
+    addTickHit(hit) { this.tick.push(hit); },
     setNpcTransformationId(id) { this.transform = id; },
     getPrayerActive: () => [],
     performGraphic: noop,
@@ -1051,7 +1054,8 @@ test("Zebak (Wiki, captures): rocks wear down, the first roar breaks the jugs, c
   room.challengePlayers = () => [player];
   const player = mob('player', 3930, 5408, 99);
 
-  // Each roar wave takes 50 off every rock (Wiki); the first breaks every jug a tick later (223/00014 T+38).
+  // Each roar wave takes 50 off every rock (Wiki); the first shows every jug its 5 on its own tick
+  // and breaks it a tick later (223/00014 T+38).
   const rock = mob('rock', 3927, 5410, 150);
   const jug = mob('jug', 3935, 5410, 20);
   room.boulders = [rock];
@@ -1059,6 +1063,9 @@ test("Zebak (Wiki, captures): rocks wear down, the first roar breaks the jugs, c
   room.scream(true);
   room.scream(false);
   assert.equal(hits.get('rock'), 100);
+  assert.equal(jug.tick.length, 1, "the jug's 5 is on the wave's own tick, not queued behind it");
+  assert.equal(jug.tick[0].getDamage(), 5);
+  assert.equal(jug.tick[0].getSplatType(true), 17, "live's `hit id=17 value=5`");
   assert.equal(jug.broken, true);
 
   // A cloud loses 2 for each tile it moves.
@@ -5166,5 +5173,757 @@ test('the Path of Scabaras plays its own track from the challenge start (Path of
     'toa_path_scabaras from the start: live sends it with 601’s "Challenge started: Path of Scabaras."');
   room.stage = 'completed';
   assert.equal(raid.area.getMusicTrack(player), 730, 'and the ambience comes back with the room done (live 694)');
+});
+})();
+(() => {
+
+// ------------------------------------------------------- Path of Crondis and Zebak
+
+/**
+ * A room module's own class and the hooks it registered, run against the real prototype. `core` may
+ * be overridden where a test needs the map's clipping to say something (the dust, the pools).
+ */
+function roomUnit(modulePath, key, core = null) {
+  const { PluginManager } = require('../dist/plugins/PluginManager');
+  const State = require('../plugins/minigames/toa/RaidState.TombsOfAmascut');
+  const Shared = require('../plugins/minigames/toa/Shared.TombsOfAmascut');
+  CachePipeline.initialize();
+  const bound = core ?? PluginManager.getCoreApi();
+  Shared.bind({ core: bound, emitCustomEvent: () => {} });
+  const registered = new Map();
+  const hooks = {};
+  const original = State.registerRoom;
+  State.registerRoom = (roomKey, roomClass) => {
+    registered.set(roomKey, roomClass);
+    original(roomKey, roomClass);
+  };
+  const noop = () => {};
+  const api = new Proxy({ core: bound, emitCustomEvent: noop }, {
+    get: (target, name) => (name in target ? target[name] : (...args) => {
+      if (typeof name === 'string' && name.startsWith('on')) hooks[name] = args;
+      return noop();
+    }),
+  });
+  try {
+    require(modulePath)(api);
+  } finally {
+    State.registerRoom = original;
+  }
+  const Room = registered.get(key);
+  assert.ok(Room, `${key} is registered`);
+  return { Room, hooks, Shared, core: bound };
+}
+
+/** A player a room can read: its tile, its packets, the pose it holds and what hits it took. */
+function roomPlayerSeen(name, x, y) {
+  const { Location } = require('../dist/plugins/PluginManager').PluginManager.getCoreApi();
+  const player = boardPlayer(name, { x, y });
+  const seen = { animations: [], graphics: [], hits: 0, splats: [], drains: [] };
+  return Object.assign(player, {
+    seen,
+    isPlayer: () => true,
+    getLocation: () => new Location(x, y, 0),
+    getSize: () => 1,
+    getHitpoints: () => 99,
+    getBlockAnim: () => 424,
+    getPrayerActive: () => [],
+    performAnimation: (animation) => seen.animations.push(animation.getId()),
+    performGraphic: (graphic) => seen.graphics.push(graphic.getId()),
+    showHitsplat: (amount, splat) => seen.splats.push([amount, splat]),
+    getCombat: () => ({ reset() {}, getTarget: () => null, getHitQueue: () => ({ addPendingDamage: (list) => { seen.hits += list.reduce((sum, hit) => sum + hit.getDamage(), 0); } }) }),
+    getSkillManager: () => ({ decreaseCurrentLevel: (skill, amount) => seen.drains.push([skill, amount]), getCurrentLevel: () => 99, getMaxLevel: () => 99, getCombatLevel: () => 126 }),
+  });
+}
+
+/** An NPC a room can read and move: what it showed, where it went and what it took. */
+function roomNpcSeen(id, x, y) {
+  const { Location } = require('../dist/plugins/PluginManager').PluginManager.getCoreApi();
+  const seen = { animations: [], graphics: [], transforms: [], slides: [], glides: [], angles: [], teleports: [], steps: [], faced: [], bars: [], hits: 0, splats: [] };
+  const npc = {
+    id, seen,
+    __toa: true,
+    getIndex: () => 1,
+    getId: () => id,
+    getSize: () => 1,
+    isPlayer: () => false,
+    isRegistered: () => true,
+    getLocation: () => npc.where,
+    getHitpoints: () => npc.hp,
+    getMaxHitpoints: () => npc.max,
+    setHitpoints: (value) => { npc.hp = value; },
+    setMaxHitpoints: (value) => { npc.max = value; },
+    hp: 150, max: 150,
+    where: new Location(x, y, 0),
+    getMovementQueue: () => ({ size: () => 0, setBlockMovement() {}, reset() {}, addSteps: (tile) => seen.steps.push([tile.getX(), tile.getY()]) }),
+    getCombat: () => ({
+      reset() {}, getTarget: () => null, attack() {},
+      getHitQueue: () => ({
+        addPendingDamage: (list) => {
+          seen.hits += list.reduce((sum, hit) => sum + hit.getDamage(), 0);
+          for (const hit of list) seen.splats.push([hit.getDamage(), hit.getSplatType?.(true) ?? null]);
+        },
+      }),
+    }),
+    performAnimation: (animation) => seen.animations.push(animation.getId()),
+    performGraphic: (graphic) => seen.graphics.push(graphic.getId()),
+    setNpcTransformationId: (id) => seen.transforms.push(id),
+    getNpcTransformationId: () => seen.transforms.at(-1) ?? -1,
+    setUntargetable() {}, setFlag() {},
+    setPositionToFace: (tile) => seen.faced.push([tile.getX(), tile.getY()]),
+    holdFaceTile: (tile) => seen.faced.push([tile.getX(), tile.getY()]),
+    // The engine snaps a telejump, glides an exact move, and both land the NPC at once.
+    telejump: (tile) => { npc.where = tile; seen.teleports.push([tile.getX(), tile.getY()]); },
+    teleportInView: (tile) => { npc.where = tile; seen.teleports.push([tile.getX(), tile.getY()]); },
+    exactMove: (tile, options) => {
+      seen.glides.push({ from: [npc.where.getX(), npc.where.getY()], to: [tile.getX(), tile.getY()], ...options });
+      npc.where = tile;
+      seen.slides.push([tile.getX(), tile.getY()]);
+    },
+    setFaceAngle: (angle) => { npc.faceAngle = angle; seen.angles.push(angle); },
+    setHealthBar: (bar) => seen.bars.push(bar),
+    showHitsplat: (amount, splat) => seen.splats.push([amount, splat]),
+  };
+  return npc;
+}
+
+/** "later(n)" fires n ticks after the tick that registered it, nesting included (pinned above). */
+function roomTicks() {
+  const pending = [];
+  return {
+    current: 0,
+    pending,
+    later(ticks, action) {
+      pending.push({ at: this.current + ticks, action });
+      return { stop() {} };
+    },
+    run(limit = 500) {
+      let ran = 0;
+      while (pending.length > 0 && ran++ < limit) {
+        pending.sort((a, b) => a.at - b.at);
+        const next = pending.shift();
+        this.current = next.at;
+        next.action();
+      }
+    },
+  };
+}
+
+/** A core whose clipping says exactly what the test needs (the rooms ask `Shared.floorFree`). */
+function clippedCore(blocked = []) {
+  const { PluginManager } = require('../dist/plugins/PluginManager');
+  const core = PluginManager.getCoreApi();
+  const walls = new Set(blocked.map(([x, y]) => `${x},${y}`));
+  return { ...core, RegionManager: { ...core.RegionManager, blocked: (location) => walls.has(`${location.getX()},${location.getY()}`) } };
+}
+
+test('a spear hurts the whole row it covers, the trap’s own column and the far side alike', () => {
+  const { Room } = roomUnit('../plugins/minigames/toa/Crondis.TombsOfAmascut', 'CRONDIS_PUZZLE');
+  // (3929,5296) is the east spear of the row at x 3925 and the corridor runs 3927..3931; its five rows
+  // are 5293..5301. Live hits on the far side of a row as well as the trap's own column (25 of 42 classified
+  // hits are off it: 223/00014 tick 192, a player on x 3931).
+  const hitsAt = (x, y) => {
+    const player = roomPlayerSeen('c', x, y);
+    const room = Object.assign(Object.create(Room.prototype), {
+      recentHits: new Map(), water: new Map(), raid: { failTask() {} },
+      challengePlayers: () => [player], maxHit: (base) => base,
+      soundAt() {}, areaSound() {}, animateLoc() {}, later() {},
+    });
+    for (let phase = 0; phase < 10; phase++) {
+      player.seen.hits = 0;
+      room.tickSpears(phase);
+      if (player.seen.hits > 0) return true;
+    }
+    return false;
+  };
+  assert.equal(hitsAt(3929, 5296), true, "the trap's own column");
+  assert.equal(hitsAt(3931, 5296), true, 'four tiles along the row: live hits there too');
+  assert.equal(hitsAt(3926, 5296), false, 'outside the corridor');
+  assert.equal(hitsAt(3929, 5292), false, 'a y no trap row is on');
+});
+
+test("a trap's hit plays the pose of what the player is holding", () => {
+  const { Room } = roomUnit('../plugins/minigames/toa/Crondis.TombsOfAmascut', 'CRONDIS_PUZZLE');
+  const player = roomPlayerSeen('c', 3941, 5297);
+  const room = Object.assign(Object.create(Room.prototype), {
+    recentHits: new Map(), water: new Map([[player, 100]]), raid: { failTask() {} },
+    maxHit: (base) => base, later() {},
+  });
+  room.trapHit(player, 'spear');
+  assert.deepEqual(player.seen.animations, [424], 'the equipped block pose, as 52 live trap hits play');
+  assert.ok(player.seen.hits > 0, 'and it still hurts');
+});
+
+test('the Water option on the palm resolves a tick later than using the container does', () => {
+  const Raid = require('../plugins/minigames/toa/RaidState.TombsOfAmascut');
+  const { hooks, Room } = roomUnit('../plugins/minigames/toa/Crondis.TombsOfAmascut', 'CRONDIS_PUZZLE');
+  const watered = [];
+  const queued = [];
+  const room = Object.assign(Object.create(Room.prototype), {
+    destroyed: false,
+    waterPalm: (player) => watered.push(player.name),
+    later: (ticks, action) => queued.push({ ticks, action }),
+  });
+  const original = Raid.roomOf;
+  Raid.roomOf = () => room;
+  try {
+    const player = boardPlayer('c', { x: 3933, y: 5280 });
+    const palm = hooks.onNpcInteraction[1];
+    palm.Water({ player });
+    assert.deepEqual(watered, [], 'the click waters nothing on its own tick');
+    assert.equal(queued.length, 1, 'it is queued a tick behind');
+    assert.equal(queued[0].ticks, 1);
+    queued[0].action();
+    assert.deepEqual(watered, ['c'], 'and waters on the next');
+    hooks.onItemOnNpc[0]({ player, itemId: 27295, target: { __toaPalm: true }, handled: false });
+    assert.deepEqual(watered, ['c', 'c'], 'the container on the palm is still immediate');
+  } finally {
+    Raid.roomOf = original;
+  }
+});
+
+test('a spill is a filtered spam line, as live sends it in ten of ten captures', () => {
+  const { Room, core } = roomUnit('../plugins/minigames/toa/Crondis.TombsOfAmascut', 'CRONDIS_PUZZLE');
+  const player = roomPlayerSeen('c', 3940, 5300);
+  const room = Object.assign(Object.create(Room.prototype), {
+    water: new Map([[player, 100]]), later() {}, raid: { failTask() {} },
+  });
+  room.spill(player);
+  const typed = player.sent.filter(([name]) => name === 'sendTypedMessage');
+  assert.deepEqual(typed, [['sendTypedMessage', core.ChatType.SPAM, 'Water spills out of your container.']]);
+  assert.equal(room.waterOf(player), 50, 'half of it goes');
+});
+
+test("a roar's pools are the iteration's fixed tiles, wherever its rocks fell", () => {
+  const { Room, Shared } = roomUnit('../plugins/minigames/toa/Zebak.TombsOfAmascut', 'CRONDIS_BOSS', clippedCore());
+  const original = Shared.tileProjectile;
+  const thrown = [];
+  Shared.tileProjectile = (area, from, to, id) => { thrown.push({ id, tile: [to.getX(), to.getY()] }); return 5; };
+  try {
+    const room = Object.assign(Object.create(Room.prototype), {
+      roarsDone: 0, boulders: [], jugs: new Set(), later() {}, soundAt() {}, raid: { area: {}, players: [], failTask() {} },
+      freeTiles: () => [],
+      pickBoulders: () => [{ x: 3927, y: 5406 }, { x: 3927, y: 5408 }, { x: 3929, y: 5407 }],
+    });
+    room.throwBoulders();
+  } finally {
+    Shared.tileProjectile = original;
+  }
+  // At 1431 of the reference raid the first roar's sounded pools are exactly these six (plus nine at random),
+  // and the tiles east of its three rocks are wet only a tick later, by the pools' own spread.
+  const pools = thrown.filter(({ id }) => id !== 2172 && id !== 2173).map(({ tile }) => tile.join(',')).sort();
+  assert.deepEqual(pools, ['3929,5406', '3929,5409', '3929,5412', '3931,5405', '3931,5408', '3931,5411'],
+    'the six fixed tiles, and none of the tiles behind a rock');
+});
+
+test("the Great Roar plays live's thirteen sounds, not two", () => {
+  const { Room } = roomUnit('../plugins/minigames/toa/Zebak.TombsOfAmascut', 'CRONDIS_BOSS');
+  const player = roomPlayerSeen('c', 3930, 5408);
+  const queue = roomTicks();
+  const sounds = [];
+  const room = Object.assign(Object.create(Room.prototype), {
+    boulders: [], jugs: new Set(), busy: false, roaring: false, attackTicks: 0, roarsDone: 0, attackSpeed: 6,
+    challengePlayers: () => [player], later: queue.later.bind(queue),
+    throwBoulders: () => true, screamDust() {}, scream() {}, graphic() {}, shakeCameras() {},
+    zebak: roomNpcSeen(11730, 3918, 5404), tail: roomNpcSeen(11731, 3909, 5403),
+    soundAll: (id, delay = 0) => sounds.push([id, delay]),
+  });
+  room.boulderSpecial();
+  queue.run();
+  const ids = sounds.map(([id]) => id);
+  for (const id of [5860, 5836, 5845, 5904, 5838, 5851, 5863, 5829, 5881, 5888, 4089]) {
+    assert.ok(ids.includes(id), `${id} is a sound of the roar`);
+  }
+  // Each tremor goes out at delay 1 with the hydra's 4089 on the same tick: 930108 at 1459, 1461 and 1463,
+  // and again at 1584, 1586 and 1588. Live's 4089 is `loops=0`; the shared sound path sends loops 1, which
+  // this room does not change, and `soundAll` is stubbed here so the test does not see loops.
+  for (const id of [5829, 5881, 5888]) assert.deepEqual(sounds.find(([sent]) => sent === id), [id, 1], `${id} at delay 1`);
+  assert.equal(ids.filter((id) => id === 4089).length, 3, 'one 4089 with each tremor');
+  assert.equal(sounds.length, 13, 'the seven at the scream, the three tremors and their three 4089s');
+});
+
+test('blood spells start at S+40 and a special does not pause them', () => {
+  const { Room } = roomUnit('../plugins/minigames/toa/Zebak.TombsOfAmascut', 'CRONDIS_BOSS');
+  const player = roomPlayerSeen('c', 3930, 5408);
+  const casts = [];
+  const room = Object.assign(Object.create(Room.prototype), {
+    lastPhase: false, attackSpeed: 6, bloodTicks: -1, busy: true, attackTicks: 999,
+    swimmers: new Map(), clouds: new Set(), poison: new Map(), activePoison: new Set(), acidRamp: new Map(),
+    raid: {
+      area: {}, scale() {}, players: [player], failTask() {}, completeTask() {},
+      settings: { isActive: (key) => key === 'NOT_JUST_A_HEAD' },
+    },
+    zebak: roomNpcSeen(11730, 3918, 5404),
+    spawnCrocodiles() {}, openBossHud() {}, spawn() { return null; }, setObject() {},
+    challengePlayers: () => [player], tickCrocodiles() {}, tickBleeding() {}, tickPoison() {},
+    tickJugs() {}, tickWaves() {}, tickClouds() {}, isStarted: () => true,
+    bloodSpell: () => casts.push('cast'),
+    pathLevel: () => 2, def: { spawn: { z: 0 } },
+  });
+  room.onStart();
+  for (let tick = 1; tick < 40; tick++) room.tick();
+  assert.deepEqual(casts, [], 'nothing before S+40');
+  room.tick();
+  assert.deepEqual(casts, ['cast'], 'S+40, with a special holding him throughout');
+  assert.equal(room.bloodTicks, 45, 'and the fit\'s interval after it');
+});
+
+test('a blood barrage shows its heal on him, as a splat worth twice what landed', () => {
+  const { Room } = roomUnit('../plugins/minigames/toa/Zebak.TombsOfAmascut', 'CRONDIS_BOSS');
+  const player = roomPlayerSeen('c', 3930, 5408);
+  const zebak = roomNpcSeen(11730, 3918, 5404);
+  zebak.hp = 500;
+  zebak.max = 1000;
+  const room = Object.assign(Object.create(Room.prototype), {
+    zebak, arterialSpray: true, later(ticks, action) { action(); },
+    challengePlayers: () => [player], raid: { area: {}, players: [player], failTask() {} },
+  });
+  room.bloodBarrage([player]);
+  assert.ok(zebak.hp > 500, 'he heals');
+  assert.equal(zebak.seen.splats.length, 1, 'and the client is shown it');
+  assert.deepEqual(zebak.seen.splats[0][1], { mine: 6, others: 6 }, "live's heal splat id");
+  assert.equal(zebak.seen.splats[0][0], zebak.hp - 500, 'the amount that landed on his bar, not the barrage');
+  // One hit from full: the splat is what he could take, so the bar and the splat cannot disagree.
+  zebak.hp = 995;
+  zebak.seen.splats.length = 0;
+  room.bloodBarrage([player]);
+  assert.equal(zebak.hp, 1000, 'clamped at his maximum');
+  assert.equal(zebak.seen.splats[0][0], 5, 'and the heal splat says five');
+});
+
+test('a half-worn rock keeps its place until the crumble and the break graphic', () => {
+  const { Room, hooks } = roomUnit('../plugins/minigames/toa/Zebak.TombsOfAmascut', 'CRONDIS_BOSS');
+  const queue = roomTicks();
+  const rock = roomNpcSeen(11740, 3927, 5410);
+  rock.hp = 50;
+  const room = Object.assign(Object.create(Room.prototype), {
+    boulders: [rock], jugs: new Set(), roaring: true, later: queue.later.bind(queue), destroyed: false,
+    challengePlayers: () => [], push() {}, isSwimming: () => false, graphic() {}, setObject() {},
+    raid: { area: {}, players: [], failTask() {} },
+  });
+  rock.__toaRock = true;
+  rock.__toaRoom = room;
+  const before = { npc: rock, preventDeath: false };
+  hooks.onNpcBeforeDeath[0](before);
+  assert.equal(before.preventDeath, true, 'the engine does not kill it');
+  assert.equal(rock.getHitpoints(), 1, 'and it stands on its last hitpoint');
+  assert.deepEqual(room.boulders, [rock], 'the rock is still there');
+});
+
+test('a tidal wave row slides, faces its travel, and is never bloody at spawn', () => {
+  const { Room } = roomUnit('../plugins/minigames/toa/Zebak.TombsOfAmascut', 'CRONDIS_BOSS', clippedCore());
+  const spawned = [];
+  const room = Object.assign(Object.create(Room.prototype), {
+    waves: new Set(), jugs: new Set(), clouds: new Set(), poison: new Map(), activePoison: new Set(), splattered: new Set(),
+    raid: { area: {}, players: [], failTask() {} },
+    spawn: (id, tile, options) => { const npc = roomNpcSeen(id, tile.x, tile.y); npc.face = options.face; spawned.push(npc); return npc; },
+    // The arena's own scenery on shape 22 must not be mistaken for a bleeding player's splatter.
+    objectAt: () => ({ getId: () => 45530 }),
+    push() {}, isSwimming: () => false, removePoison() {},
+  });
+  room.spawnWave(true, 4, 2);
+  assert.equal(spawned.length, 19, '19 tiles of the 21-tile row');
+  assert.ok(spawned.every((wave) => wave.face === 1), 'a row that starts at the south water faces north');
+  const wave = spawned[3];
+  room.waves = new Set([wave]);
+  const tick = () => { room.tickWaves([roomPlayerSeen('c', 3999, 5408)]); };
+  tick();
+  assert.deepEqual(wave.seen.transforms, [], 'shape 22 scenery alone never bloodies a wave');
+  assert.deepEqual(wave.seen.steps, [], 'it is not walked');
+  assert.equal(wave.seen.teleports.length, 1, 'it slides one tile instead');
+  room.splattered.add(`${wave.getLocation().getX()},${wave.getLocation().getY()}`);
+  tick();
+  assert.deepEqual(wave.seen.transforms, [11739], 'a bleeding player\'s own splatter does');
+});
+
+test('a jug is pushed from a diagonal tile without the player stepping, and glides one tile diagonally', (t) => {
+  const { PluginManager } = require('../dist/plugins/PluginManager');
+  const { World } = require('../dist/game/World');
+  const { Player } = require('../dist/game/entity/impl/player/Player');
+  const { PlayerSession } = require('../dist/net/PlayerSession');
+  const { ClientConnection } = require('../dist/net/NetworkBuilder');
+  const { NPCOptionPacketListener } = require('../dist/net/packet/impl/NPCOptionPacketListener');
+  const { PathFinder } = require('../dist/game/model/movement/path/PathFinder');
+  const core = PluginManager.getCoreApi();
+  CachePipeline.initialize();
+  core.RegionManager.init();
+  // The room registered on the real plugin api, so the click below goes through its own two hooks:
+  // the route that asks for the diagonal reach, and the Push option.
+  const Raid = require('../plugins/minigames/toa/RaidState.TombsOfAmascut');
+  const registered = new Map();
+  const register = Raid.registerRoom;
+  Raid.registerRoom = (key, roomClass) => { registered.set(key, roomClass); register(key, roomClass); };
+  require('../plugins/minigames/toa/Zebak.TombsOfAmascut')(PluginManager.createApi('ZebakJugPush'));
+  Raid.registerRoom = register;
+  const Room = registered.get('CRONDIS_BOSS');
+  const channel = { kind: 'test', remoteAddress: '127.0.0.1', isOpen: () => true, send: () => true, close() {}, onData() {}, onError() {}, onClose() {} };
+  const player = new Player(new PlayerSession(channel));
+  player.setIndex(1301);
+  player.setUsername('jugpusher');
+  player.setRegistered(true);
+  player.setLocation(new core.Location(3930, 5413, 0)); // (-1,+1) of the jug, live's own tile at 1566
+  player.needsPlacement = false;
+  const jug = core.NPC.create(core.NpcIdentifiers.COL_00FFFF_JUG_COL, new core.Location(3931, 5412, 0));
+  jug.__toaJug = { direction: null };
+  World.getNpcs().add(jug);
+  const rock = core.NPC.create(core.NpcIdentifiers.COL_00FFFF_BOULDER_COL_4, new core.Location(3932, 5411, 0));
+  const broken = [];
+  const queue = roomTicks();
+  const room = Object.assign(Object.create(Room.prototype), {
+    boulders: [rock], jugs: new Set([jug]), roaring: false, jugPushes: 0, destroyed: false,
+    later: queue.later.bind(queue), breakJug: (npc) => broken.push(npc),
+    graphic() {}, setObject() {}, despawn() {}, raid: { area: {}, players: [player], failTask() {} },
+  });
+  jug.__toaRoom = room;
+  t.after(() => {
+    player.setRegistered(false);
+    World.getNpcs().remove(jug);
+  });
+  // The defect was the reach, not the push: a diagonal tile is outside the engine's ordinary
+  // one-tile entity reach, so the player was walked to a side tile before the push could run.
+  assert.equal(PathFinder.reachedEntity(player, jug), false, 'the diagonal tile is not the ordinary reach');
+  assert.equal(PathFinder.reachedEntityWithinTile(player, jug), true, 'and it is the reach the room asks the route for');
+  new NPCOptionPacketListener().executeOption(player, jug.getIndex(), 1);
+  assert.deepEqual([player.getLocation().getX(), player.getLocation().getY()], [3930, 5413], 'the player does not step first');
+  assert.equal(player.getMovementQueue().size(), 0, 'and nothing was queued for them');
+  assert.deepEqual(jug.__toaJug.direction, [1, -1], 'the push is diagonal');
+  room.tickJugs();
+  const glide = jug.getExactMove();
+  assert.deepEqual([glide.fromX, glide.fromY], [3931, 5412], 'the glide starts on the tile it stood on');
+  assert.deepEqual([jug.getLocation().getX(), jug.getLocation().getY()], [3932, 5411], 'and ends one diagonal tile on');
+  // Live's own exact_moves pin the convention (north 1024, west 512) and this diagonal reads 1791;
+  // the true 45 degrees is 1792, and one unit of 2048 is 0.18 degrees. Either is the same direction.
+  assert.ok(Math.abs(glide.angle - 1791) <= 1, 'it faces the way it travels');
+  assert.deepEqual(jug.getTickHits().map((hit) => [hit.getDamage(), hit.getSplatType(true)]), [[5, 17]],
+    "a rock takes its 5 off it on that tick: live's `hit id=17 value=5`");
+  queue.run();
+  assert.deepEqual(broken, [jug], 'and then it shatters');
+});
+
+test('the seventh acid look appears, so all seven of live\'s are in the room', () => {
+  const { Room } = roomUnit('../plugins/minigames/toa/Zebak.TombsOfAmascut', 'CRONDIS_BOSS');
+  const looks = new Set();
+  const room = Object.assign(Object.create(Room.prototype), {
+    poison: new Map(), activePoison: new Set(),
+    setObject: (id) => looks.add(id),
+    soundAt() {}, areaSound() {},
+  });
+  for (let i = 0; i < 200; i++) room.addPoison({ x: 3926 + (i % 17), y: 5398 + Math.floor(i / 17) }, false);
+  for (let id = 45570; id <= 45576; id++) assert.ok(looks.has(id), `${id} is one of the seven`);
+});
+
+test("his hit sound is heard ten tiles away, as live's is", () => {
+  const { Room, hooks } = roomUnit('../plugins/minigames/toa/Zebak.TombsOfAmascut', 'CRONDIS_BOSS');
+  const player = roomPlayerSeen('c', 3930, 5408);
+  const room = Object.assign(Object.create(Room.prototype), {
+    destroyed: false, raid: { players: [player], failTask() {}, damageFactor: () => 1 },
+    checkPhases() {},
+  });
+  const zebak = roomNpcSeen(11730, 3918, 5404);
+  zebak.__toaZebak = true;
+  zebak.__toaRoom = room;
+  const hit = { getTotalDamage: () => 12, getCombatMethod: () => ({ type: () => 'melee' }) };
+  hooks.onPlayerDealtDamage[0]({ target: zebak, hit, player });
+  const sounds = player.sent.filter(([name]) => name === 'sendAreaSound');
+  assert.equal(sounds.length, 1);
+  assert.equal(sounds[0][1], 6590, 'toa_zebak_defend_01');
+  assert.equal(sounds[0].at(-1), 10, 'across ten tiles, not fourteen');
+});
+
+test('the jugs and pools are thrown on the special’s own tick and land on the tail-slam tick', () => {
+  const { Room, Shared } = roomUnit('../plugins/minigames/toa/Zebak.TombsOfAmascut', 'CRONDIS_BOSS', clippedCore());
+  const player = roomPlayerSeen('c', 3930, 5408);
+  const queue = roomTicks();
+  const events = [];
+  const room = Object.assign(Object.create(Room.prototype), {
+    boulders: [], jugs: new Set(), busy: false, wavesDone: 0, wavesSouth: true, attackTicks: 0,
+    challengePlayers: () => [player], later: queue.later.bind(queue), raid: { area: {}, players: [player], failTask() {} },
+    pathLevel: () => 0, graphic() {}, soundAll() {}, shakeCameras() {}, setObject() {},
+    spawn: () => null,
+    zebak: roomNpcSeen(11730, 3918, 5404), tail: roomNpcSeen(11731, 3909, 5403),
+    freeTiles: () => [], addPoison: () => events.push(['pools', queue.current]),
+    spawnJugs: () => events.push(['jugs', queue.current]),
+  });
+  room.zebak.performAnimation = (animation) => events.push([animation.getId(), queue.current]);
+  const original = Shared.tileProjectile;
+  const thrown = [];
+  Shared.tileProjectile = () => { thrown.push(queue.current); return 5; };
+  try {
+    room.waveSpecial();
+    queue.run();
+  } finally {
+    Shared.tileProjectile = original;
+  }
+  // Rev 243: 9624, the projectiles and 5908 all on 1374, and the landing on the tail call at 1379 (again
+  // 1480 and 1485); 223 had the throws a tick after the animation.
+  const shoot = events.find(([what]) => what === 9624);
+  assert.ok(thrown.length > 0 && shoot, 'the special throws');
+  assert.deepEqual([...new Set(thrown)], [shoot[1]], 'every projectile on the animation’s own tick');
+  const call = events.find(([what]) => what === 9630);
+  const pools = events.find(([what]) => what === 'pools');
+  const jugs = events.find(([what]) => what === 'jugs');
+  assert.ok(call && pools && jugs, 'the call, the pools and the jugs all happen');
+  assert.equal(pools[1], call[1], 'the pools land with the call');
+  assert.equal(jugs[1], call[1], 'and so do the jugs');
+  assert.equal(call[1] - shoot[1], 5, 'five ticks after the throw');
+});
+
+test("the scream's dust covers the island's floor and nothing beyond it", () => {
+  const blocked = [[3926, 5398], [3942, 5418], [3930, 5398]];
+  const { Room } = roomUnit('../plugins/minigames/toa/Zebak.TombsOfAmascut', 'CRONDIS_BOSS', clippedCore(blocked));
+  const drawn = [];
+  const room = Object.assign(Object.create(Room.prototype), {
+    boulders: [], objectAt: () => null, raid: { area: {}, players: [], failTask() {} },
+    graphic: (id, tile) => drawn.push([tile.x, tile.y]),
+  });
+  room.screamDust();
+  assert.equal(drawn.length, 17 * 21 - blocked.length, 'the walkable tiles of the box, not all of it');
+  for (const [x, y] of blocked) assert.ok(!drawn.some(([dx, dy]) => dx === x && dy === y), `(${x},${y}) is not floor`);
+});
+
+test('Zebak is faced at the arena on his add tick, not at a compass point', () => {
+  const { Room } = roomUnit('../plugins/minigames/toa/Zebak.TombsOfAmascut', 'CRONDIS_BOSS');
+  const room = Object.assign(Object.create(Room.prototype), {
+    pathLevel: () => 2,
+    spawn: (id, tile, options) => { const npc = roomNpcSeen(id, tile.x, tile.y); npc.face = options.face; return npc; },
+    setObject() {}, def: { spawn: { z: 0 } },
+    raid: { area: {}, players: [], failTask() {}, settings: { isActive: () => false } },
+  });
+  room.build();
+  assert.deepEqual(room.zebak.seen.faced, [[3932, 5408]], "live's one facing, at the arena");
+  assert.deepEqual(room.tail.seen.faced, [[3923, 5407]], 'and one on the tail');
+  assert.equal(room.zebak.face, 4, 'the spawn angle stays east');
+});
+
+test('the dead form and the completion share a tick, and the bodies stay for the players to leave', () => {
+  const { Room } = roomUnit('../plugins/minigames/toa/Zebak.TombsOfAmascut', 'CRONDIS_BOSS');
+  const queue = roomTicks();
+  const zebak = roomNpcSeen(11730, 3918, 5404);
+  const tail = roomNpcSeen(11731, 3909, 5403);
+  const events = [];
+  const room = Object.assign(Object.create(Room.prototype), {
+    zebak, tail, dying: false, npcs: new Set([zebak, tail]), npcsRemoved: [],
+    later: queue.later.bind(queue),
+    despawn: (npc) => { room.npcs.delete(npc); events.push(['gone', queue.current]); },
+    shakeCameras() {}, complete: () => events.push(['complete', queue.current]),
+  });
+  room.died();
+  queue.run();
+  assert.ok(events.some(([what]) => what === 'complete'), 'the room completes');
+  assert.deepEqual(zebak.seen.transforms, [11733], "live's dead body");
+  assert.deepEqual(tail.seen.transforms, [11734], "and its dead tail");
+  // Live's `del` for both comes with the player's own exit (1717, three ticks after `opnpc3` at 1714, with
+  // the old instance's coordinates; 235/03431 the same), not from a timer six ticks after the completion.
+  assert.equal(events.some(([what]) => what === 'gone'), false, 'and nothing removes them on a timer');
+  assert.equal(room.npcs.size, 2, 'so a player still in the arena sees them');
+});
+
+test("a rolling jug's glide is a whole tile long, with the angle it travels", () => {
+  const { Room, core } = roomUnit('../plugins/minigames/toa/Zebak.TombsOfAmascut', 'CRONDIS_BOSS', clippedCore());
+  const { Location } = core;
+  // The room used to teleport the jug first and glide it after, so both ends of the exact_move were
+  // the same tile and the client snapped it there: every one of our own capture's 31 glide ticks had
+  // a zero length. Live glides it, from the tile it stood on, with the angle it travels.
+  const roll = (direction) => {
+    const jug = core.NPC.create(core.NpcIdentifiers.COL_00FFFF_JUG_COL, new Location(3931, 5412, 0));
+    jug.__toaJug = { direction, left: 11 };
+    const room = Object.assign(Object.create(Room.prototype), {
+      boulders: [], jugs: new Set([jug]), later() {}, breakJug() {}, graphic() {}, despawn() {},
+      raid: { area: {}, players: [], failTask() {} },
+    });
+    room.tickJugs();
+    return jug;
+  };
+  const north = roll([0, 1]);
+  const glide = north.getExactMove();
+  assert.ok(glide, 'the jug glides its tile');
+  assert.deepEqual([glide.fromX, glide.fromY], [3931, 5412], 'from the tile it stood on');
+  assert.deepEqual([north.getLocation().getX(), north.getLocation().getY()], [3931, 5413], 'to the one it rolls onto');
+  assert.deepEqual([glide.startCycles, glide.endCycles], [0, 30], 'over the whole tick');
+  assert.equal(glide.angle, 1024, "live's angle rolling north, on 14 of 14 of its glide ticks");
+  assert.deepEqual(north.getFaceAngle(), { angle: 1024, instant: true }, 'and the facing goes out with each glide');
+  assert.equal(roll([-1, 0]).getExactMove().angle, 512, 'west is 512, not the old 0 for every direction');
+});
+
+test('a jug driven into a rock shows its 5 on the collision tick, and breaks the one after', () => {
+  const { Room, core } = roomUnit('../plugins/minigames/toa/Zebak.TombsOfAmascut', 'CRONDIS_BOSS', clippedCore());
+  const { Location } = core;
+  const rock = core.NPC.create(core.NpcIdentifiers.COL_00FFFF_BOULDER_COL_4, new Location(3931, 5413, 0));
+  const jug = core.NPC.create(core.NpcIdentifiers.COL_00FFFF_JUG_COL, new Location(3931, 5412, 0));
+  jug.__toaJug = { direction: [0, 1], left: 11 };
+  const broken = [];
+  const queue = roomTicks();
+  const room = Object.assign(Object.create(Room.prototype), {
+    boulders: [rock], jugs: new Set([jug]), later: queue.later.bind(queue),
+    breakJug: (npc) => broken.push(npc), graphic() {}, despawn() {},
+    raid: { area: {}, players: [], failTask() {} },
+  });
+  room.tickJugs();
+  // Live shows `hit id=17 value=5` on the jug on the tick it hits the rock and `del`s it the next
+  // (1446, 1567). The room's pending damage landed a tick later, when the jug had already gone.
+  assert.deepEqual(jug.getTickHits().map((hit) => [hit.getDamage(), hit.getSplatType(true)]), [[5, 17]],
+    'the 5, on the collision tick');
+  assert.equal(jug.getHitpoints(), 1, 'it stands on its last hitpoint, so its death cannot hide the 5');
+  assert.ok(room.jugs.has(jug), 'it is still in the world for the tick its 5 shows');
+  assert.deepEqual(broken, [], 'nothing breaks before it');
+  queue.run();
+  assert.deepEqual(broken, [jug], 'and then it breaks, as live removes it the tick after');
+});
+
+test('the roar is a timer on the special: R+31 for the first, R+26 for the second', () => {
+  const { Room } = roomUnit('../plugins/minigames/toa/Zebak.TombsOfAmascut', 'CRONDIS_BOSS');
+  const runFor = (roarsDone, attackSpeed) => {
+    const queue = roomTicks();
+    const events = [];
+    const rock = roomNpcSeen(11737, 3927, 5406);
+    rock.performAnimation = (animation) => events.push([animation.getId(), queue.current]);
+    const room = Object.assign(Object.create(Room.prototype), {
+      roarsDone, attackSpeed, busy: false, roaring: false, attackTicks: 0, boulders: [rock],
+      later: queue.later.bind(queue), raid: { area: {}, players: [], failTask() {} },
+      throwBoulders: () => true, soundAll() {}, graphic() {}, removeBoulder: () => events.push(['cleared', queue.current]),
+      screamDust: () => events.push(['dust', queue.current]),
+      scream: (first) => events.push([first ? 'wave-1' : 'wave', queue.current]),
+      zebak: roomNpcSeen(11730, 3918, 5404), tail: roomNpcSeen(11731, 3909, 5403),
+    });
+    room.zebak.performAnimation = (animation) => events.push([animation.getId(), queue.current]);
+    room.boulderSpecial();
+    queue.run();
+    return { events, last: queue.current, room };
+  };
+  const roarAt = (run) => run.events.find(([what]) => what === 9628)[1];
+  // Interval 6 is tsps's at path 2-3, live's Expert one: 31 and 26 (19 and 9 samples), against the
+  // round-1 constant 33 for both. Interval 7 and 5 are live's own other speeds (33 and 29).
+  assert.equal(roarAt(runFor(0, 6)), 31, 'the first roar');
+  assert.equal(roarAt(runFor(1, 6)), 26, 'the second, three attacks after it rather than four');
+  assert.equal(roarAt(runFor(0, 7)), 33, "19 + 2 x interval, at live's 7-tick interval");
+  assert.equal(roarAt(runFor(0, 5)), 29, 'and at 5');
+  for (const run of [runFor(0, 6), runFor(1, 6)]) {
+    const at = roarAt(run);
+    const ticks = (what) => run.events.filter(([name]) => name === what).map(([, tick]) => tick);
+    assert.deepEqual(ticks('dust'), [at + 3, at + 5, at + 7], 'the dust follows the roar');
+    assert.deepEqual(ticks('wave-1'), [at + 4], 'and the first wave hits a tick after its dust');
+    assert.deepEqual(ticks('wave'), [at + 6, at + 8], 'then the other two');
+    assert.deepEqual(ticks(7717), [at + 9], 'the rock crumbles nine ticks after the roar');
+    assert.deepEqual(ticks('cleared'), [at + 12], 'and goes three later');
+    assert.equal(run.last, at + 25, 'the special ends 25 ticks after the roar, not 58 after its start');
+    assert.equal(run.room.busy, false);
+    assert.equal(run.room.roaring, false);
+  }
+});
+
+test('the second rock special throws on its own tick and lands all of it at R+5', () => {
+  const { Room, Shared } = roomUnit('../plugins/minigames/toa/Zebak.TombsOfAmascut', 'CRONDIS_BOSS', clippedCore());
+  const original = Shared.tileProjectile;
+  const runFor = (roarsDone) => {
+    const queue = roomTicks();
+    const events = [];
+    const projectiles = [];
+    Shared.tileProjectile = (area, from, to, id, options) => {
+      projectiles.push({ id, options, tick: queue.current });
+      return 5;
+    };
+    const room = Object.assign(Object.create(Room.prototype), {
+      roarsDone, attackSpeed: 6, busy: false, roaring: false, attackTicks: 0, boulders: [], jugs: new Set(),
+      objects: new Map(), def: { spawn: { z: 0 } },
+      later: queue.later.bind(queue), graphic() {}, setObject() {}, soundAt() {}, removePoison() {},
+      removeBoulder: () => {},
+      raid: { area: {}, players: [], failTask() {} },
+      freeTiles: () => [], challengePlayers: () => [],
+      pickBoulders: () => [{ x: 3927, y: 5406 }, { x: 3927, y: 5408 }, { x: 3929, y: 5407 }],
+      spawn: (id, tile) => { events.push(['rock', queue.current]); return roomNpcSeen(id, tile.x, tile.y); },
+      addPoison: () => { if (!events.some(([what]) => what === 'pools')) events.push(['pools', queue.current]); },
+      spawnJugs: () => events.push(['jugs', queue.current]),
+      zebak: roomNpcSeen(11730, 3918, 5404), tail: roomNpcSeen(11731, 3909, 5403),
+    });
+    room.zebak.performAnimation = () => {};
+    room.boulderSpecial();
+    queue.run();
+    return { projectiles, events };
+  };
+  try {
+    const first = runFor(0);
+    const second = runFor(1);
+    const rocks = (run) => run.projectiles.filter(({ id }) => id === 2172);
+    // Live 1426: thrown at R+1, the two quick rocks land at R+4 and the third at R+6 (two of three at 90
+    // cycles; one of two in 235/03431). 1555: thrown at R+0 and all three land with the jugs and pools
+    // at R+5 (round 1 reused the first's timing).
+    assert.deepEqual([...new Set(first.projectiles.map(({ tick }) => tick))], [1], 'the first throws a tick in');
+    assert.deepEqual([...new Set(second.projectiles.map(({ tick }) => tick))], [0], 'the second on its own tick');
+    assert.deepEqual(rocks(first).map(({ options }) => options.duration), [60, 60, 120], 'every rock but the last is quick, 90 cycles with the 30 delay');
+    assert.deepEqual(rocks(second).map(({ options }) => options.duration), [120, 120, 120], 'all three fly 150');
+    for (const run of [first, second]) {
+      for (const { options } of run.projectiles) {
+        assert.equal(options.progress, 100, "live's throw projectiles all start 100/128ths into the tile");
+        assert.equal(options.angle, 35);
+        assert.equal(options.delay, 30);
+      }
+    }
+    const landed = (run) => run.events.map(([what, tick]) => [what, tick]);
+    assert.deepEqual(landed(first), [['rock', 4], ['rock', 4], ['rock', 6], ['pools', 6], ['jugs', 6]],
+      'the first: the quick rocks at T+4, then the last with the jugs and pools at T+6');
+    assert.deepEqual(landed(second), [['rock', 5], ['rock', 5], ['rock', 5], ['pools', 5], ['jugs', 5]],
+      'the second: everything at once, at R+5');
+  } finally {
+    Shared.tileProjectile = original;
+  }
+});
+
+test("Zebak's overhead bar is live's 20, on the body and on the form he enrages into", () => {
+  const { Room, Shared } = roomUnit('../plugins/minigames/toa/Zebak.TombsOfAmascut', 'CRONDIS_BOSS');
+  const room = Object.assign(Object.create(Room.prototype), {
+    pathLevel: () => 2, def: { spawn: { z: 0 } }, setObject() {}, challengePlayers: () => [],
+    spawn: (id, tile, options) => { const npc = roomNpcSeen(id, tile.x, tile.y); npc.face = options.face; return npc; },
+    raid: { area: {}, players: [], failTask() {}, settings: { isActive: () => false } },
+  });
+  room.build();
+  // Live's headbar is id 20 on all 274 sends; ours went out as id 0 on all 69.
+  assert.deepEqual(room.zebak.seen.bars, [Shared.HEALTH_BAR.ZEBAK], 'bar 20 at 120 wide, on his add');
+  assert.equal(Shared.HEALTH_BAR.ZEBAK.id, 20);
+  const zebak = room.zebak;
+  zebak.getCurrentDefinition = () => ({ getStats: () => [0, 0, 99] });
+  zebak.getDefenceLevel = () => 99;
+  zebak.setDefenceLevel = () => {};
+  zebak.setHitpoints(20);
+  room.lastPhase = false; room.specialsDone = 4; room.queued = []; room.attackSpeed = 6; room.soundAll = () => {};
+  room.checkPhases();
+  assert.deepEqual(zebak.seen.transforms, [11732], 'he enrages into 11732');
+  assert.deepEqual(zebak.seen.bars, [Shared.HEALTH_BAR.ZEBAK], 'the same NPC transformed, so the one bar covers both');
+});
+
+test("Zebak's track takes over from the challenge start, over the ambience; Crondis keeps it", () => {
+  const { Room } = roomUnit('../plugins/minigames/toa/Zebak.TombsOfAmascut', 'CRONDIS_BOSS');
+  const room = Object.assign(Object.create(Room.prototype), { stage: 'idle' });
+  // The arena's own map music area is already toa_boss_zebak, so a null answer here would leave his track
+  // playing from the moment the player walks in (tsps 2201 for a 2206 start). Live is on toa_ambience
+  // until the challenge, which is why the room names it: live starts Zebak at 1309 and the boss track
+  // comes at 1311, the music manager's one-tick delay.
+  assert.equal(room.getMusicTrack({}), 730, 'toa_ambience before the challenge');
+  room.stage = 'started';
+  assert.equal(room.getMusicTrack({}), 736, 'toa_boss_zebak from the start');
+  room.stage = 'completed';
+  assert.equal(room.getMusicTrack({}), 730, 'and the ambience again once the fight is over');
+  const { Room: Puzzle } = roomUnit('../plugins/minigames/toa/Crondis.TombsOfAmascut', 'CRONDIS_PUZZLE');
+  assert.equal(Object.prototype.hasOwnProperty.call(Puzzle.prototype, 'getMusicTrack'), false,
+    'the Path of Crondis fills nothing in, unlike the Path of Scabaras');
+  assert.equal(Object.create(Puzzle.prototype).getMusicTrack({}), null,
+    "so the puzzle's own map area keeps toa_ambience, as live does");
+});
+
+test('the palm pays no room points for its water, only the puzzle completion', () => {
+  const { Room, core } = roomUnit('../plugins/minigames/toa/Crondis.TombsOfAmascut', 'CRONDIS_PUZZLE');
+  const player = roomPlayerSeen('c', 3933, 5280);
+  player.getInventory = () => ({ contains: () => true });
+  const points = [];
+  const room = Object.assign(Object.create(Room.prototype), {
+    water: new Map([[player, 300]]), goal: 400, watered: 0, isStarted: () => true,
+    palm: roomNpcSeen(core.NpcIdentifiers.COL_00FFFF_PALM_OF_RESOURCEFULNESS_COL, 3933, 5279), updatePalm() {},
+    raid: { area: {}, players: [player], failTask() {}, addPoints: (...args) => points.push(args) },
+  });
+  room.waterPalm(player);
+  // Live's Crondis room counter stays at 0 through the puzzle, and a user's run whose total only
+  // fits with no MVP there: paying for the water also made the waterer the room's most valuable
+  // player, worth 300 a player on top. The puzzle's own 400 completion points are the raid's.
+  assert.deepEqual(points, [], 'no room points for watering the palm');
+  assert.equal(room.watered, 300, 'the water still fills it');
+  assert.equal(room.waterOf(player), 0, 'and the container is emptied into it');
 });
 })();

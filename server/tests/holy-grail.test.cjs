@@ -705,7 +705,7 @@ test('Talk-to on the crone plays her part of the Grail talk', () => {
   assert.equal(h.talk('Crone', N.CRONE), false, 'not hers after the quest');
 });
 
-test('the Black Knight Titan never leaves his tile and is back 5 ticks after removal', () => {
+test('the Black Knight Titan never leaves his tile and is back 4 ticks after removal', () => {
   const h = harness();
   const titan = core.NPC.create(N.BLACK_KNIGHT_TITAN, new core.Location(2791, 4722, 0));
   assert.equal(titan.getMovementQueue().getMobility().canMove(), true);
@@ -719,6 +719,6 @@ test('the Black Knight Titan never leaves his tile and is back 5 ticks after rem
   const peasant = core.NPC.create(N.PEASANT, new core.Location(2787, 4722, 0));
   h.emit('npc:added', { npc: peasant });
   assert.equal(peasant.getMovementQueue().getMobility().canMove(), true);
-  // Wiki respawn 5 (the capture: removed tick 2390, added 2394).
-  assert.equal(core.NpcDefinition.forId(N.BLACK_KNIGHT_TITAN).getRespawn(), 5);
+  // The capture (243/930072): removed tick 2390, added 2394. It beats the Wiki's respawn 5.
+  assert.equal(core.NpcDefinition.forId(N.BLACK_KNIGHT_TITAN).getRespawn(), 4);
 });

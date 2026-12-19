@@ -47,6 +47,33 @@ if [[ ! -f server/plugins/imported/content-builders/ContentBuilders.plugin.js ]]
   echo "See tools/content-builders/README.md for the local ZIP build and import steps." >&2
   exit 1
 fi
+# The file can be installed but switched off in world.json / world.local.json (read like the server does).
+if ! node - <<'JS'
+const fs = require('node:fs');
+const read = file => fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : {};
+const key = name => name.toLowerCase().replace(/[^a-z0-9]/g, '');
+const switches = world => {
+  const result = {};
+  for (const [name, entry] of Object.entries(world.plugins ?? {})) {
+    const value = entry && typeof entry === 'object' ? entry.enabled : entry;
+    if (typeof value === 'boolean') result[key(name)] = value;
+  }
+  return result;
+};
+const shipped = read('server/data/definitions/world.json');
+const local = read('server/data/definitions/world.local.json');
+// A legacy disabledPlugins list replaces the plugins map, as PluginManager reads it.
+const legacy = local.disabledPlugins ?? shipped.disabledPlugins;
+const enabled = Array.isArray(legacy)
+  ? !legacy.some(name => typeof name === 'string' && key(name) === 'contentbuilders')
+  : ({ ...switches(shipped), ...switches(local) }.contentbuilders ?? true);
+process.exit(enabled ? 0 : 1);
+JS
+then
+  echo "Creator is installed but switched off. Set \"ContentBuilders\": true under \"plugins\" in server/data/definitions/world.local.json," >&2
+  echo "or enable it in WorldAdmin, then run this script again." >&2
+  exit 1
+fi
 if curl --silent --fail --max-time 2 --output /dev/null "http://localhost:${client_port}/"; then
   echo "This checkout's client is running, but Creator is unavailable." >&2
   echo "Stop that checkout's launcher, then run this script again to enable Creator." >&2

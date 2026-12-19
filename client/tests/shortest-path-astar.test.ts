@@ -133,3 +133,14 @@ test("exhausting a sealed region does not allocate duplicate walking arrivals", 
     // adjacent candidates on the closed side should be rejected before allocation.
     assert(result.nodesChecked < 2 * 32 * 64, String(result.nodesChecked));
 });
+
+test("delayed transports cannot settle on a missing plane in a visited region", () => {
+    const target = tile(30, 10, 2);
+    const request = { ...base, targets: [target], transportDestinations: [target],
+        transports: [{ ...edge(base.start, target, 3), delayedVisit: true }] };
+    const session = new SearchSession();
+    const legacy = session.create(map, { ...request, useAStar: false }).run();
+    const route = session.create(map, request).run();
+    assert.equal(route.reached, false);
+    assert.deepEqual(route.path, legacy.path);
+});

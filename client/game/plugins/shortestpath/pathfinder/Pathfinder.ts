@@ -154,7 +154,11 @@ export class Pathfinder {
     private poll(): number {
         if (this.astar) {
             const node = this.astar.poll();
-            if (node !== NO_NODE) this.visited.setNode(node, this.graph);
+            if (node === NO_NODE) return NO_NODE;
+            // Delayed transports bypass the visited check when queued. Apply
+            // the same map bounds and settlement check as the legacy heap.
+            if (this.graph.isTransport(node) && this.visited.getNode(node, this.graph)) return NO_NODE;
+            this.visited.setNode(node, this.graph);
             return node;
         }
         const graph = this.graph;

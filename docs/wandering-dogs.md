@@ -37,21 +37,26 @@ The plugin reads the visible id and varbit from the cache, so the table is for r
 ## Spawns
 
 Each dog spawns as its multinpc. The spawn tile is the centre of the dog's roaming area: the
-smallest box around both the tiles it was recorded on (rsprox `local` recordings) and its Wiki
-`map1` rectangle. The wander radius is half that box's longer side, since tsps wander boxes are
-square (`spawn ± radius`). Two dogs are off the centre: the Shiba by one tile, because the centre is
-blocked, and the Chihuahua by seven, because the centre is inside a walled ruin it can't walk out
-of. It spawns on the open shore east of the ruin instead.
+smallest box around both the tiles it was recorded on and its Wiki `map1` rectangle. The wander
+radius is half that box's longer side, since tsps wander boxes are square (`spawn ± radius`).
+Three dogs are off the centre: the Corgi and the Shiba by one tile, because the centre is blocked,
+and the Chihuahua by seven, because the centre is inside a walled ruin it can't walk out of. It
+spawns on the open shore east of the ruin instead.
 
-| Dog | Spawn | Radius | Recorded (recording) | Wiki rectangle |
+The recorded range is every tile the dog was seen on in all the normal-world recordings of
+revisions 241-243 that show it (rsprox `local` ids): 31 for the Border Collie, 172 for the Corgi,
+12 for the Greyhound, 33 for the Samoyed, 60 for the Bernese Mountain Dog, 18 for the Shiba and one
+for the Yorkie. The table names recordings that reach its edges.
+
+| Dog | Spawn | Radius | Recorded (recordings) | Wiki rectangle |
 | --- | --- | --- | --- | --- |
-| Border Collie | 2925,3300 | 40 | 2915-2950, 3281-3320 (1002189) | 2900-2940, 3260-3340 |
-| Corgi | 2625,3312 | 32 | 2609-2648, 3280-3318 (1002152) | 2602-2624, 3289-3343 |
-| Greyhound | 1627,3466 | 26 | 1604-1641, 3473-3491 (1002391) | 1602-1652, 3440-3490 |
+| Border Collie | 2937,3300 | 40 | 2904-2974, 3266-3330 (1001678, 1001768, 1002218) | 2900-2940, 3260-3340 |
+| Corgi | 2614,3306 | 41 | 2576-2655, 3268-3346 (1001862, 1001926, 1002082, 1002115) | 2602-2624, 3289-3343 |
+| Greyhound | 1631,3469 | 30 | 1602-1661, 3443-3499 (1002073, 1002969, 1003021) | 1602-1652, 3440-3490 |
 | Chihuahua | 3514,3050 | 31 | none | 3496-3518, 3020-3080 |
-| Samoyed | 2792,3097 | 36 | 2756-2827, 3070-3129 (1002282) | 2765-2825, 3065-3125 |
-| Bernese Mountain Dog | 2710,3699 | 32 | 2693-2727, 3667-3712 (1001812) | 2690-2730, 3670-3730 |
-| Shiba | 1625,2986 | 41 | 1598-1634, 2986-3017 (1002597) | 1586-1666, 2955-3005 |
+| Samoyed | 2800,3091 | 45 | 2756-2845, 3053-3129 (1002055, 1002270, 1002282) | 2765-2825, 3065-3125 |
+| Bernese Mountain Dog | 2717,3694 | 39 | 2691-2745, 3655-3733 (1001788, 1001824, 1002693, 1002813) | 2690-2730, 3670-3730 |
+| Shiba | 1625,2986 | 41 | 1598-1659, 2969-3018 (1002308, 1002597, 1002791, 1002874) | 1586-1666, 2955-3005 |
 | Husky | 1699,3945 | 25 | none | 1674-1724, 3920-3970 |
 | Yorkie | 3124,2412 | 30 | 3108-3121, 2414-2426 (1002456) | 3094-3154, 2387-2437 |
 

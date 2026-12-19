@@ -22075,7 +22075,9 @@
             "server/plugins/quests/quests/ARuffSituation.Quest.js",
             "server/plugins/quests/QuestRuntime.js",
             "server/plugins/quests/data/a-ruff-situation.json",
-            "docs/p2p-varlamore-pair-parity.md"
+            "docs/p2p-varlamore-pair-parity.md",
+            "server/plugins/npcs/WanderingDogs.plugin.js",
+            "docs/wandering-dogs.md"
           ],
           "devNotes": [
             "Main 4b1eac7f6: #1238 completes Baraek's paid fur sale used by the quest's shop route; #1240 records its verified route (25/106 scoped main routes).",
@@ -22083,7 +22085,8 @@
             "Remaining evidence gaps: the dog's exact follow-distance pause, alternate refusal branches, death recovery and puppy feeding/adulthood.",
             "Main 82657e165: #1593 a full run recorded.",
             "Main 281766303 (2 November 2026): #1689 prevents Gertrude dialogue being captured by an in-progress Gertrude's Cat quest.",
-            "2026-11-24, main 74609edfe: The fox fur menu's Small meat pouch option sews the pouch (https://github.com/RSPSApp/tsps/pull/5394). Verified by server/tests/crafting.test.cjs and server/tests/qh728-q099.test.cjs. All tasks were already done; no status change."
+            "2026-11-24, main 74609edfe: The fox fur menu's Small meat pouch option sews the pouch (https://github.com/RSPSApp/tsps/pull/5394). Verified by server/tests/crafting.test.cjs and server/tests/qh728-q099.test.cjs. All tasks were already done; no status change.",
+            "2026-12-19, https://github.com/RSPSApp/tsps/pull/7698: the nine lost dogs wander their recorded and Wiki areas, and Rescue works: refused with the recorded message before the quest; after it the dog's transcript plays, the dog leaves for that player only, stays gone after a relog, and its breed unlocks for adoption at the Dog Shelter. Evidence: docs/wandering-dogs.md; verified by server/tests/wandering-dogs.test.cjs. All tasks were already done; no status change. Remaining: no recording of a successful rescue (its tick, animation and sound are unknown), and the rescued dogs' copies at the Dog Shelter are not spawned."
           ],
           "taskDetails": [
             {

@@ -198,7 +198,7 @@ function operateHopperControls(event) {
   }
   setHopperGrain(player, false);
   player.setAttribute(FLOUR_KIND_ATTRIBUTE, contents);
-  // Live (rsprox 3181 ticks 1961, 5342; 1718 t29-30): the bin's full bit goes on the op tick. The pull, the count,
+  // Live (rsprox 3181 ticks 1961, 5342; 1718 t29-30, Leagues V, corroboration only): the bin's full bit goes on the op tick. The pull, the count,
   // sounds 2400/2579/2400 and the spam line come with it when clicked from beside the controls, a tick later after a walk.
   const amount = setFlourAmount(player, flourAmount(player) + 1, false);
   afterStep(player, () => {

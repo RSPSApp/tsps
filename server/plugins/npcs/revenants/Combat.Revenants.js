@@ -13,7 +13,13 @@
 const { REVENANT_IDS, STYLE_ANIMATIONS, ATTACK_SOUNDS, MAGIC, RANGED, HEAL } = require("./Data.Revenants");
 const Bracelet = require("./Bracelet.Revenants");
 
-const ATTACK_DISTANCE = 8;
+/**
+ * Attack range 10. In rsprox 3388, 3390 and 3395 a revenant dragon starts its attack with its target
+ * 8, 9 or 10 tiles away and never further. With the default max range (7), the aggression range is
+ * 17 tiles from the spawn: the knight safespot past the rock at 3243,10225 is 16 tiles from the
+ * spawn at 3228,10221 (#8361). An attack range of 8 left it 1 tile short, so the knight let go.
+ */
+const ATTACK_DISTANCE = 10;
 const FREEZE_IMMUNE_ATTRIBUTE = "revenants:freeze-immune-until";
 const FREEZE_IMMUNITY_TICKS = Math.ceil(MAGIC.freezeImmunityMs / 600);
 

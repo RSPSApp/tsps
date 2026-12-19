@@ -34,7 +34,7 @@ Newest first.
 - **fixed** The bookshelves gave tomes before the miniquest started.
 - **fixed** Aimeri answered "I don't know anything about that item" to the egg sac, grubby key, jar of eyes, cudgel, Sraracha, temple coin and temple key.
 - **fixed** Logosia's stop and start messages were chat lines, not the box with a moon and a sun page. "Something else." closed the chat instead of going on to her library talk.
-- **fixed** Brother Aimeri wandered. Seven recordings keep him on 1840,9926 facing north.
+- **fixed** Brother Aimeri wandered. Recordings keep him on 1840,9926, facing north in revisions 226-236 and east in revision 243 (923551), which the spawn follows.
 
 Not built, outside the miniquest: Aimeri's temple key, spider silk exchange and cursed altar answers.
 No recording shows, so the wording is ours: reading a tome with pages missing (it says what Check

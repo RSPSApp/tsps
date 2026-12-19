@@ -6707,7 +6707,8 @@
             "Transcript page is \"Rag and Bone Man I\"; the bones are drops from specific creatures - use npc-drops.json, and clean the quest-only bones on completion.",
             "Rag and Bone Man II is a separate follow-up quest; do not fold it in.",
             "Main 82657e165: #1620 the quest bones drop only during the quest.",
-            "Main 3e9ee2d67 (11 November 2026) changes touching recorded implementation: #4133 Keep the minimap steady when the pot-boiler changes."
+            "Main 3e9ee2d67 (11 November 2026) changes touching recorded implementation: #4133 Keep the minimap steady when the pot-boiler changes.",
+            "2026-12-19 (#8584): the update of 18 November 2026 replaced the pot-boiler with a fire, so bones in vinegar are now cleaned on any fire or range, every potted bone one by one from one use (Wiki). Pace and animation are ordinary cooking's, unsourced. Verified by server/tests/qh728-q091.test.cjs; not checked in a client."
           ],
           "taskDetails": [
             {
@@ -18590,7 +18591,8 @@
             "Transcript page \"Rag and Bone Man II\" is present in server/data/definitions/npc-dialogues.json (4 variants, first \"talking-to-the-odd-old-man-without-any-bones\"); npc-dialogue-index.json keys each cache npc id to that page/variant, so selectVariant must branch on npcId + quest stage.",
             "registerQuest needs varpId, startedValue and completionValue; this slice carries no varp ids, so read the quest's VarPlayer from RuneLite VarPlayerID or the cache before calling it (never reuse another quest's varp).",
             "Main 3e9ee2d67 (11 November 2026) changes touching recorded implementation: #3283 Allow Rag and Bone Man II to start before later skill requirements.",
-            "2026-11-24, main 74609edfe: The quest no longer needs Horror from the Deep to start (https://github.com/RSPSApp/tsps/pull/5008). Verified by server/tests/rag-bone-ii-start-native.test.cjs. Existing task statuses are unchanged."
+            "2026-11-24, main 74609edfe: The quest no longer needs Horror from the Deep to start (https://github.com/RSPSApp/tsps/pull/5008). Verified by server/tests/rag-bone-ii-start-native.test.cjs. Existing task statuses are unchanged.",
+            "2026-12-19 (#8584): the update of 18 November 2026 replaced the pot-boiler with a fire, so bones in vinegar are now cleaned on any fire or range, every potted bone one by one from one use (Wiki). Pace and animation are ordinary cooking's, unsourced. The bones' drop rate is still 1/4 in npc-drops.json (guaranteed since the update) and the finishing dialogue keeps its reward choice. Verified by server/tests/qh728-q092.test.cjs; not checked in a client."
           ],
           "taskDetails": [
             {

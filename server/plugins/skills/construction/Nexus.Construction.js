@@ -388,9 +388,12 @@ function drag(request) {
     if (!id || session.slots.includes(id)) return;
     if (session.slots.filter(Boolean).length >= session.tier.slots) return player.sendMessage(`This nexus can only hold ${session.tier.slots} destinations.`);
     // Without the destination's runes in the inventory the drop is refused and no slot changes
-    // (rsprox 238/04248 ticks 209 and 371, 230/02894 tick 277; normal world 367).
+    // (rsprox 238/04248 ticks 209 and 371, 230/02894 tick 277, 239/04260 tick 45; normal world 367).
+    // A destination already paid for on this nexus (removed and dropped back this session) costs
+    // nothing at Done, so it needs no runes here either.
     const destination = destinations().get(id);
-    const missing = missingRunes(player, destination);
+    const paid = stateOf(player, session.furniture).slots.includes(id);
+    const missing = paid ? [] : missingRunes(player, destination);
     if (missing.length) return player.sendMessage(runesRefusal(destination, missing));
     // It takes the first free slot whichever row it is dropped on (230/02894: drops on rows 10, 8, 9
     // and 10 each filled the first free slot). Ours: a removed slot's gap counts as free.

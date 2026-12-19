@@ -421,6 +421,30 @@ test('nexus: a destination dropped without its runes is refused and changes no s
   assert.deepEqual([temp(1), temp(2), temp(3)], [a, b, waterbirth.id]);
 });
 
+test('nexus: a saved destination removed and dropped back needs no runes (Done charges nothing for it)', async t => {
+  const f = actor(t, 'nexus');
+  const messages = [], send = f.p.sendMessage.bind(f.p);
+  t.mock.method(f.p, 'sendMessage', (...args) => { messages.push(args[0]); return send(...args); });
+  const waterbirth = [...Nexus.destinations().values()].find(d => d.name === 'Waterbirth Island');
+  const [a] = [...core.CacheDefinitions.getEnumValues(1375).values()];
+  f.p.setAttribute('construction:nexus', { slots: [a, waterbirth.id], left: 0 });
+  nexusOpen(f);
+  const rowOf = id => [...core.CacheDefinitions.getEnumValues(1375)].find(([, value]) => value === id)?.[0];
+  const slotted = core.CacheDefinitions.getComponentId('telenexus:slotted_list');
+  const unslotted = core.CacheDefinitions.getComponentId('telenexus:non_slotted_list');
+  const panel = core.CacheDefinitions.getComponentId('telenexus:list1');
+  const temp = n => f.p.getPacketSender().getVarbit(core.CacheDefinitions.getVarbitId(`poh_nexus_tele_${n}_temp`));
+  await f.conn.dispatch([{ type: 'widget_drag', sourceWidgetId: slotted, targetWidgetId: panel,
+    sourceSlot: 2, targetSlot: 65535, sourceItemId: -1, targetItemId: -1 }]);
+  f.conn.processTurnPackets();
+  assert.deepEqual([temp(1), temp(2)], [a, 0]);
+  await f.conn.dispatch([{ type: 'widget_drag', sourceWidgetId: unslotted, targetWidgetId: slotted,
+    sourceSlot: rowOf(waterbirth.id), targetSlot: 2, sourceItemId: -1, targetItemId: -1 }]);
+  f.conn.processTurnPackets();
+  assert.deepEqual(messages, []);
+  assert.deepEqual([temp(1), temp(2)], [a, waterbirth.id]);
+});
+
 // rsprox 238/04248 line 9437 and 230/02894 ticks 849-850, 927: a slotted row dropped on the
 // non-slotted panel (list1) empties that temp slot, the rows after it stay, and Confirm closes the gap.
 test('nexus: a slotted destination dropped on the non-slotted panel is removed', async t => {

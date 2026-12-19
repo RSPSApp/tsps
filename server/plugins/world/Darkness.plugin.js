@@ -78,6 +78,11 @@ const MOS_LE_HARMLESS_CAVE_BOUNDS = [
   new Boundary(3712, 3775, 9344, 9407, 0),
   new Boundary(3712, 3839, 9408, 9471, 0),
 ];
+// Dorgesh-Kaan South Dungeon (Wiki: "The dungeon is dark and requires the player to have a light source"): map square
+// (42,81), plane 0, which holds its cave bugs, frogs and slimes, the ladder down from the city (2715,5241), fairy ring AJQ
+// and the Blocked tunnel to the Kalphite Lair (2710,5206). The cache world map has no area for it. The agility course
+// on the planes above is not covered.
+const DORGESH_KAAN_SOUTH_DUNGEON_BOUNDS = [new Boundary(2688, 2751, 5184, 5247, 0)];
 
 /**
  * Each dark area, with the varbit of a Fire of Eternal Light that lights it for good, if any (Wiki: Fire of
@@ -87,6 +92,7 @@ const DARK_AREAS = [
   { name: "Lumbridge Swamp Caves", bounds: LUMBRIDGE_SWAMP_CAVES_BOUNDS, fireVarbit: "my2arm_fire_lumb" },
   { name: "Mole Hole", bounds: MOLE_HOLE_BOUNDS, fireVarbit: "my2arm_fire_mole" },
   { name: "Mos Le'Harmless Cave", bounds: MOS_LE_HARMLESS_CAVE_BOUNDS, fireVarbit: "my2arm_fire_horrors" },
+  { name: "Dorgesh-Kaan South Dungeon", bounds: DORGESH_KAAN_SOUTH_DUNGEON_BOUNDS },
 ];
 
 let pluginApi;
@@ -281,7 +287,7 @@ function createDarkArea(api, dark) {
 
 module.exports = {
   name: "Darkness",
-  description: "Makes Lumbridge Swamp Caves, the Mole Hole and Mos Le'Harmless Cave dark: without a lit light source you are warned, then bitten by insects every tick, and cannot attack; your last light cannot be dropped there.",
+  description: "Makes Lumbridge Swamp Caves, the Mole Hole, Mos Le'Harmless Cave and the Dorgesh-Kaan South Dungeon dark: without a lit light source you are warned, then bitten by insects every tick, and cannot attack; your last light cannot be dropped there.",
   hasLightSource,
   darkAreaAt,
   canSee,

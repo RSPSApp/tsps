@@ -686,3 +686,32 @@ test('a repeat coffin Search during the head removal gives no second head', () =
   h.runChains(p);
   assert.equal(p.items.get(I.RANIS_HEAD) ?? 0, 1);
 });
+
+test('a crypt vyrewatch kill sends the red "Untradeable drop: Crypt key" line (1695 tick 9718)', () => {
+  const h = harness();
+  // The real loot notifications plugin hears the drop; the account has untradeable notifications on, as recorded.
+  require('../plugins/interface/ValueWarnings.plugin').register({ core, onCustomEvent: (key, handler) => (h.events[key] ??= []).push(handler) });
+  const p = makePlayer();
+  const varbits = { 5399: 1, 5402: 1 };
+  const sender = p.getPacketSender();
+  p.getPacketSender = () => new Proxy(sender, { get: (target, prop) => (prop === 'getVarbit' ? id => varbits[id] ?? 0 : target[prop]) });
+  h.quest.setStage(p, 10);
+  const registerLocation = core.ItemOnGroundManager.registerLocation;
+  const order = [];
+  core.ItemOnGroundManager.registerLocation = (owner, item) => { order.push(`drop ${item.getId()}`); };
+  const send = p.sendMessage;
+  p.sendMessage = text => { order.push(text); send(text); };
+  try {
+    h.npcDeaths.forEach(handler => handler({ killer: p, npcId: core.NpcIdentifiers.VYREWATCH_76, location: { x: 3680, y: 9640 } }));
+  } finally { core.ItemOnGroundManager.registerLocation = registerLocation; }
+  assert.deepEqual(order, [`drop ${I.CRYPT_KEY}`, '<col=ef1020>Untradeable drop: Crypt key</col>'], 'the line follows the key, as recorded');
+
+  // With untradeable loot notifications off, the key still drops but no line is sent.
+  varbits[5402] = 0;
+  p.messages.length = 0;
+  core.ItemOnGroundManager.registerLocation = noop;
+  try {
+    h.npcDeaths.forEach(handler => handler({ killer: p, npcId: core.NpcIdentifiers.VYREWATCH_76, location: { x: 3680, y: 9640 } }));
+  } finally { core.ItemOnGroundManager.registerLocation = registerLocation; }
+  assert.deepEqual(p.messages, []);
+});

@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from "node:fs";
+import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import test from "node:test";
+import { fileURLToPath } from "node:url";
 import { clientVersion } from "../../../scripts/client-version.mjs";
 
 test("client version is deterministic, ignores server-only changes, and changes with release inputs", () => {
@@ -62,10 +63,24 @@ test("client version works without git, selects the same files, and skips depend
         write("client/game/build/step.ts", "source\n");
         const withSourceBuild = clientVersion(root);
         assert.notEqual(withSourceBuild, withoutGit, "a nested source folder called build is part of the client");
-        // A clone ignores the same paths through the repository's .gitignore files and must give the same identifier.
-        write(".gitignore", "/client/node_modules\n/client/build\n/client/public/browser-host/interfaces/\n");
-        write("server/.gitignore", "node_modules\n.yarn/*\n");
+        // .gitignore names without a slash match at any depth; a zip user makes these and git never lists them.
+        for (const path of [
+            "client/.env.local", "client/.env.development.local", "client/.DS_Store", "client/public/.DS_Store",
+            "client/yarn-error.log", "client/npm-debug.log", "client/yarn-debug.log.1", "client/lib/tool.jar",
+            "client/notes.discord.md", "client/deep/AGENTS.md", "client/tmp/scratch.ts", "client/logs/run.log",
+            "client/.idea/workspace.xml", "client/caches/main.dat", "client/.dev-notes/handoff.md",
+            "client/references/page.ts", "client/.vitepress/cache/deps.js", "server/.yarn/.DS_Store",
+        ]) write(path, "local\n");
+        assert.equal(clientVersion(root), withSourceBuild, "files .gitignore ignores at any depth do not change the version");
+        // "!.env.example" re-includes the tracked example.
+        write("client/.env.example", "EXAMPLE=1\n");
+        const withExample = clientVersion(root);
+        assert.notEqual(withExample, withSourceBuild, "client/.env.example is part of the client");
+        // A clone ignores the same paths through the repository's own .gitignore files and must give the same identifier.
+        const repository = fileURLToPath(new URL("../../../", import.meta.url));
+        write(".gitignore", readFileSync(join(repository, ".gitignore"), "utf8"));
+        write("server/.gitignore", readFileSync(join(repository, "server/.gitignore"), "utf8"));
         execFileSync("git", ["init", "--quiet", root]);
-        assert.equal(clientVersion(root), withSourceBuild, "git and the file walk agree");
+        assert.equal(clientVersion(root), withExample, "git and the file walk agree");
     } finally { rmSync(root, { recursive: true, force: true }); }
 });

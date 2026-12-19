@@ -24,6 +24,8 @@ passes every plan request to sdk.plan.
 
 ## The hard rules
 
+Namespaces, for orientation: a script gets `sdk.client` + `sdk.data` (+ `sdk.llm` when granted); a plan gets `sdk.plan` + `sdk.data`; there are no top-level `sdk.read|queries|write|actions` aliases ([charter](../player-sdk.md#the-namespace-charter)).
+
 1. **Deployment lives only in plans and sdk.plan.** A plan (its data and its trigger) says who runs
    what, where and when; sdk.plan carries it out. A content plugin (a minigame, a quest, a skill)
    never logs bots in, runs a plan, prompts a player about bots, sets players up for bots

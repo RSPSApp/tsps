@@ -1238,7 +1238,7 @@ class PvpController {
         Math.min(bounds.maxY, centerY + radius));
       const tile = { x, y, z: bounds.z ?? location.z };
       if (x === location.x && y === location.y) continue;
-      if (!S.client.queries.wildernessTile(tile) || S.client.queries.tileBlocked(player, tile) || S.client.queries.water(tile)) continue;
+      if (!S.client.queries.wildernessTile(tile) || S.client.queries.tileBlocked(player, tile) || S.data.cache.water(tile)) continue;
       const occupied = this.getEntries().some((entry) => {
         const other = entry.player ? S.client.read.location(entry.player) : null;
         return other?.x === x && other?.y === y && other?.z === tile.z;

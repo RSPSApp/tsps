@@ -728,8 +728,8 @@ old `sdk.client.read.<name>` paths of methods that moved to `sdk.data`, are gone
 
 | Namespace | Belongs here | Never here | Who gets it |
 |---|---|---|---|
-| `sdk.client.read` (today `sdk.client.read`) | What a client sees: state from packets, what is on screen, the script's own notes | Static catalogues, rules, anything a client could not see | scripts, drafts, MCP, `sdk.llm` |
-| `sdk.client.queries` | Rules worked out from client state and static data (`canWear`, `maxHit`, `tileBlocked`, `objectExists`, `questComplete`) | Lookup tables, live server reads | same |
+| `sdk.client.read` | What a client sees: state from packets, what is on screen, the script's own notes | Static catalogues, rules, anything a client could not see | scripts, drafts, MCP, `sdk.llm` |
+| `sdk.client.queries` | Rules derived only from `sdk.client.read` and constants (`canAttack`, `inLevelRange`, `questComplete`); a map or cache fact is reached through `sdk.data` | Lookup tables, live server reads, new direct reads of the cache or the collision map (ratchet: `tests/player-sdk-client-purity.test.cjs`) | same |
 | `sdk.client.write` | Raw client messages and clicks | Anything that skips a click's own checks (`write.send` is off the model's tool list) | same |
 | `sdk.client.actions` | Composed things a player does (walk, fish, bank), built from reads and writes | Server actions | same |
 | `sdk.data.cache` | What the client cache defines: definitions, gameval names, map icons, object index, widget layout | Anything the cache lacks | scripts, plans, MCP |
@@ -753,11 +753,31 @@ Open questions, answered: `sdk.llm` gets `sdk.data` as read-only tools only when
 the script's own read called `client` keeps that name and is not `sdk.client` (its namespace is `sdk.client.read.client` after the rename);
 model tool names stay `<group>_<method>` with the group one of `read`, `queries`, `write`, `actions` (and `data_<bucket>_<name>` for the data tools), so the `NEVER` list in `LlmTools.PlayerSdk.js` stays valid.
 
+### The rule for `sdk.client`, as enforced
+
+`sdk.client` is what a client sees and does, built on the packets the server sent, the client scene and the script's own notes:
+
+- **`read`**: server-sent state (the `ClientView` mirror, the client scene) and the script's own notes. No server object, no sending, no waiting (`player-sdk-read-sources`, `player-sdk-debt`, `player-sdk-groups`).
+- **`queries`**: derived only from `client.read` and constants. A map or cache fact is not a client query: it is `sdk.data.cache|db`. The few queries that still read a definition or the map directly are counted per method in `tests/player-sdk-client-purity.test.cjs`, each with its reason; a method not listed has a ceiling of zero, and a ceiling only goes down.
+- **`write`**: one client message each, built by a `Messages` builder, with no server lookups beyond the cache a client has too (counted in the same test).
+- **`actions`**: composed from `read`, `queries` and `write`, plus waits (`player-sdk-groups`).
+
+**Classification of what the audit found** (direct uses of `CacheDefinitions`, `ItemDefinition`, `NpcDefinition`, `ObjectDefinition`, `RegionManager` or the collision map in the implementation of a `read`, `queries` or `write` method; count today: read 5, queries 11, write 4, the `Messages` builders 9):
+
+| Kind | Methods | Verdict |
+|---|---|---|
+| A fact of the map alone | `water` | **Moved** to `sdk.data.cache.water` (no player, no layer). |
+| A map fact in the player's own map layer (an instance) | `tileBlocked`, `projectileClear`, `fireTileClear` | Stay queries: the answer depends on the layer the client loaded, so it is per player. Pinned. |
+| An item's stat or requirement combined with the player's own worn gear | `weaponInterface`, `staffEquipped`, `onCooldown`, `getCombatStyle`, `maxHit`, `strengthBonus`, `attackReach`, `canWear` | Stay: the player's own state is the input. To go to `sdk.data.db` item stats when the db carries the field. Pinned. |
+| A definition the client's cache also has | `canReachEntity`, `fishingOption`, `bestTool`, `getWorldEntities` | Stay, pinned; candidates for `sdk.data.cache`. |
+| The cache to pick the option index a click names | `sendInteractLoc`, `sendInteractNpc`, `sendBankWear`, the `Messages` builders | Stay: a client has the same cache when it builds the click. Pinned. |
+
 ### Status of the charter, and how to move an entry between buckets
 
 - **Built:** `sdk.data.cache|db|server` are real paths (`DataBuckets.PlayerSdk.js`); `sdk.data.server` answers from JSON that `scripts/player-sdk-data.cjs` exports (`plugins/player-sdk/data/`, `DataServer.PlayerSdk.js`), so nothing under `sdk.data` loads a content plugin at runtime for those entries; `tests/player-sdk-data.test.cjs` holds the freshness, the content-require ceilings and the server ceiling (31 entries, only down). `sdk.client` holds `read`, `queries`, `write` and `actions`; a script's `sdk` shows `client`, `data` and `llm` (when granted) and never `plan` or `admin`; a plan gets `sdk.plan` and `sdk.data`.
 - **No aliases:** there is no top-level `sdk.read`, `sdk.queries`, `sdk.write` or `sdk.actions`, and no deprecated path for a method that moved to `sdk.data` or `sdk.client.queries`; every call site in the repo (bot scripts, plans, tests, docs, skills) uses `sdk.client.<group>.<name>` and `sdk.data.<bucket>.<name>`. External scripts must migrate; the error a script gets names the new path.
 - **Moving an entry:** (1) to the cache or the db: implement it from the cache definitions or the osrsreboxed-db data, change its bucket in `DATA_METHODS` (`Reads.PlayerSdk.js`), rename its reason key `data.<bucket>.<name>`, regenerate (`node scripts/player-sdk-api.cjs`). (2) A new `server` entry needs an exporter case in `scripts/player-sdk-data.cjs`, a reason that says why neither cache nor db has it, and the ceiling in the test may not go up.
+- **Moving a client query to `sdk.data` (what `water` did):** add its name to `DATA_METHODS` (`Reads.PlayerSdk.js`), remove it from `CLIENT_READS` and `MOVED_TO_QUERIES`, move its reason key from `queries.<name>` to `data.<bucket>.<name>` in `Reasons.PlayerSdk.js`, change the call sites from `sdk.client.queries.<name>(...)` to `sdk.data.<bucket>.<name>(...)`, regenerate `API.md`, and lower the method's ceiling in `tests/player-sdk-client-purity.test.cjs`. There is no alias: the old path is gone.
 - **Why `server` stays small:** it is the one bucket that depends on our content; every entry there is a fact a fork's content could change, so each is exported, reviewed and counted, and the goal is none.
 
 ## The namespaces: what is and is not allowed
@@ -804,6 +824,10 @@ Setup, spawning, acting on any player, the server's own lists. Only the agent MC
 | `sdk.client.queries` | Could a client work it out from what it sees and the game's rules? | which reads and rules it is derived from | a classification, a test, `player-sdk-groups` | send, wait, read the server |
 | `sdk.client.write` | Could a client do it, as one click? | the one client message it sends | a `Messages` builder, a click-coverage entry (`player-sdk-click-coverage`), a classification, a test | send more than one message, wait, decide anything |
 | `sdk.client.actions` | Is it writes, queries and waits composed? | the writes, queries and waits it composes | a classification, a test, `player-sdk-groups` | reach the server, `sdk.plan` or `sdk.admin` |
+| `sdk.data.cache` | Does the client's cache define it? | the cache file or definition that answers it | an entry in `DATA_METHODS.cache`, a test, no live state | read a player, a live object or a content plugin |
+| `sdk.data.db` | Does osrsreboxed-db carry it? | the db table and field | an entry in `DATA_METHODS.db`, a test | be hand-edited |
+| `sdk.data.server` | Only if neither cache nor db has it | why neither has it | an exporter case in `scripts/player-sdk-data.cjs`; **the ceiling in `tests/player-sdk-data.test.cjs` may not go up** | require a content plugin at runtime |
+| `sdk.llm` | Is it the model a plan grants a saved script? | which plan grant it follows | `player-sdk-llm-tools`, `player-sdk-llm-script` | reach admin, plan, the server or a `::` command |
 | `sdk.admin` | Is it server-only, and for prototyping? | why only the server knows it, and what a script does instead | an entry in the generator's "use instead" map, a test, `bot-scripts-no-admin` | appear in a saved script or plan; a script gets a throw |
 | `sdk.plan` | Is it about who plays what, where and when? | why it is orchestration, and that it is optional and backward compatible | the rules and the "record the reason" step in [bot-deployment.md](agents/bot-deployment.md#extending-sdkplan-adding-a-trigger-or-an-orchestration-function), a test | be called from a saved script, plan, draft or sandbox |
 

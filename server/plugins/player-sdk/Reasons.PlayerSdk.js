@@ -421,7 +421,7 @@ const REASONS = Object.freeze({
   "write.worldEntityOption": "sends one `world_entity_option` client message",
   "queries.generalStoreShop": "a rule over the cache and the wiki-style game tables (static data a client also has)",
   "queries.tileBlocked": "a rule over the map and the object catalogue (collision, object index, map icons)",
-  "queries.water": "a rule over the map and the object catalogue (collision, object index, map icons)",
+  "data.cache.water": "cache: whether a tile is water, a fact of the map alone (no player, no instance layer), so a static fact and not a client query",
   "queries.nearestIndexedObject": "a rule over the map and the object catalogue (collision, object index, map icons)",
   "queries.objectExists": "a rule over the map and the object catalogue (collision, object index, map icons)",
   "queries.objectOptions": "a rule over the map and the object catalogue (collision, object index, map icons)",

@@ -553,7 +553,7 @@ build the same plan call, that is an `sdk.plan` function waiting to be written.
 
 ## Building a bot with the agent MCP: the flow
 
-Six steps, each with the exact call and what to check. The worked example is a woodcutter that chops a tree and drops the logs. The four `sdk.client` groups are `sdk.client.read` / `sdk.client.queries` / `sdk.client.write` / `sdk.client.actions` ([what each may do](../player-sdk.md#the-namespaces-what-is-and-is-not-allowed)); a script gets no `sdk.plan` and no `sdk.admin`.
+Six steps, each with the exact call and what to check. The worked example is a woodcutter that chops a tree and drops the logs. The four `sdk.client` groups are `sdk.client.read` / `sdk.client.queries` / `sdk.client.write` / `sdk.client.actions` ([what each may do](../player-sdk.md#the-namespaces-what-is-and-is-not-allowed)); a script gets `sdk.client` and `sdk.data` (and `sdk.llm` when its plan grants one), no `sdk.plan` and no `sdk.admin`; a plan gets `sdk.plan` and `sdk.data`. There are no top-level `sdk.read`, `sdk.queries`, `sdk.write` or `sdk.actions`. A static fact (a tile that is water, an item's drops) is `sdk.data.cache|db`, never a new `sdk.client` method.
 
 1. **Try one script with `execute_code` on a test player.** Put a player in place first (`bot_plan { op: "run", script: "walk_to", count: 1, location: {x,y,z}, params: {...} }` makes a bot; `execute_code` then runs beside it, or on your own player). Call:
    `execute_code { player: "Bot 3160", code: "<body>", params: {...} }`. Check `status: "finished"`, the `result` and `logs` (use `log(...)`), and `error: null`. Check each `sdk.client.actions.*` result's `success`, not only that nothing threw.

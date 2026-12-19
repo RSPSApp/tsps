@@ -45,7 +45,7 @@ const CLIENT_READS = [
   "prayerActive", "prayersOn", "hasVengeance", "vengeanceReady", "teleblocked", "canTeleport",
   "worldTag", "inWilderness", "wildernessTile", "wildernessLevel", "wildernessLevelAt", 
   // the map and objects a client sees
-  "tileBlocked", "water", "projectileClear", "movementBlocked", "moving", "animating", "onCooldown",
+  "tileBlocked", "projectileClear", "movementBlocked", "moving", "animating", "onCooldown",
   "findObjects", "objectOnRoute", "nearestIndexedObject", "objectExists", "objectOptions",
   "objectsNamed", "canReachObject", "canReachEntity", "routeExists", "npcsNear", "measure",
   "worldCycle", "inLevelRange",
@@ -87,7 +87,7 @@ const READ_SOURCES = {
 
   rule: [
     "canAttack", "canWear", "canCast", "canPray", "canTeleport", "canBurn", "bestTool", "cookable", "fishingOption", "fireTileClear",
-    "inLevelRange", "routeExists", "questComplete", "generalStoreShop", "tileBlocked", "water", "nearestIndexedObject", "objectExists", "objectOptions", "objectsNamed", "bankBooths", "worldTag", "findObjects", "objectOnRoute", "canReachObject", "canReachEntity", "projectileClear", "movementBlocked", "maxHit",
+    "inLevelRange", "routeExists", "questComplete", "generalStoreShop", "tileBlocked", "nearestIndexedObject", "objectExists", "objectOptions", "objectsNamed", "bankBooths", "worldTag", "findObjects", "objectOnRoute", "canReachObject", "canReachEntity", "projectileClear", "movementBlocked", "maxHit",
     "strengthBonus", "attackReach", "attackDelay", "attackReadyIn", "membersWorld", "membersArea", "inWilderness", "wildernessTile",
     "wildernessLevel", "wildernessLevelAt", "worldCycle", "measure", "inMulti",
   ],
@@ -100,7 +100,7 @@ const READ_SOURCES = {
 // resort, facts only server content knows, exported to committed JSON by scripts/player-sdk-data.cjs; a ceiling that only goes down
 // (tests/player-sdk-data.test.cjs). Each name is also the method of the query engine that answers it.
 const DATA_METHODS = Object.freeze({
-  cache: Object.freeze(["objectSites"]),
+  cache: Object.freeze(["objectSites", "water"]),
   db: Object.freeze(["drops", "shops", "itemValue"]),
   server: Object.freeze([
     "presetsLoadButton", "wildernessHotspots", "agilityCourses", "salvageSites", "sailingDock", "fishingTool", "fireNames", "logIds",
@@ -111,7 +111,7 @@ const DATA_NAMES = Object.freeze(Object.values(DATA_METHODS).flat());
 
 /** Client reads that became queries (rules over the map or the quests). They are `sdk.client.queries.<name>`; the old read path is gone. */
 const MOVED_TO_QUERIES = Object.freeze([
-  "generalStoreShop", "tileBlocked", "water", "nearestIndexedObject", "objectExists", "objectOptions", "objectsNamed", "bankBooths",
+  "generalStoreShop", "tileBlocked", "nearestIndexedObject", "objectExists", "objectOptions", "objectsNamed", "bankBooths",
   "worldTag", "findObjects", "objectOnRoute",
 ]);
 

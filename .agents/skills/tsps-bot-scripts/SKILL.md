@@ -13,7 +13,7 @@ One page that says which path to take and where everything is. It holds no rules
 
 - A **script** (`plugins/bots/bot-scripts/<Name>Script.plugin.js`) is one player's brain. It gets `sdk` and nothing
   else: `sdk.client.read` / `sdk.client.queries` (what a client sees or works out), `sdk.client.write` (one client click each),
-  `sdk.client.actions` (composed clicks and waits), and `sdk.llm` only when a plan granted the bot a model.
+  `sdk.client.actions` (composed clicks and waits), and `sdk.llm` only when a plan granted the bot a model. Static facts are `sdk.data.cache|db` (a plan gets `sdk.plan` + `sdk.data`). There are no top-level `sdk.read|queries|write|actions`; a new static fact is never a new `sdk.client` method (`tests/player-sdk-client-purity.test.cjs`).
 - A **plan** (JSON in `plugins/bots/plans/`) says who plays what, where, how many, with what setup and when. Every
   script ships a solo plan `plans/solo/<script>_solo.json` with a `category`.
 - **`sdk.plan`** runs plans and **`sdk.admin`** sets players up; both are the agent MCP's and throw for a script.

@@ -534,6 +534,8 @@ function attach(api) {
 }
 
 module.exports = attach;
-/** The mainland stalls (name, level, XP, rewards), read by sdk.read.skillMethods to list each stall as a Thieving method. */
+/** The stalls (level, XP, rewards), read by sdk.read.skillMethods to list each as a Thieving method: the mainland ones by name, and the
+ * ones that reuse a name, by cache loc name and place (stallFor picks these first). */
 module.exports.STALLS = STALLS;
+module.exports.LOC_STALLS_BY_PLACE = new Map([["Port Roberts", PORT_ROBERTS_STALLS], ["Mor Ul Rek", MOR_UL_REK_STALLS]]);
 module.exports._test = { handleStealFromStall, stealFromClothesStall, stealLine, successChance, STALLS, PORT_ROBERTS_STALLS, MOR_UL_REK_STALLS, depleted, emptyStallId, merchantInteraction, login, logout, THEFT_ATTRIBUTE };

@@ -23,7 +23,9 @@
  * course), "offer" (an input used on a loc and used up there for the XP, no outputs: bones on an altar; `spareChance`, when there is
  * one, the chance an offering keeps the input; `at.tile`, the altar's own tile where another loc shares its name). `tools`: item names, any one of each entry (`["Bronze axe", ...]` means an axe). `inputs`: `[{ name, count }]` used per
  * action (`any`: any one of these names). `outputs`: item names. `at`: `{ locs, npcs, option }`: what to click, by name (find it with read.objectSites or
- * read.npcClusters), or null when it is done from the inventory. Where the source has no level or XP the field is null. `quests`:
+ * read.npcClusters), or null when it is done from the inventory; `at.locIds`, on a stall, the loc ids that give that row (a name the
+ * cache reuses elsewhere for another stall, Port Roberts' "Silver stall", is that place's own row: match read.objectSites' `id`). Where
+ * the source has no level or XP the field is null. `quests`:
  * the quests the row needs first, by name, only on a gated row: the skill's own (Herblore: Druidic Ritual, as the skill guide says) and the
  * recipe's (Herblore's Mixing.chooseRecipe: Sanfew serum needs Zogre Flesh Eaters, Extended super antifire Dragon Slayer II). A recipe
  * that needs a quest only started, or a quest stage, lists the quest (done first is enough). `unlock` gates (Barbarian Training) are not
@@ -178,21 +180,47 @@ function build(core) {
     }
   }
 
+  // Thieving is a members skill (FreeToPlay.plugin.js MEMBERS_SKILLS refuses it on a free world), so every Thieving row is members.
   for (const target of require("../skills/data/pickpocketing.json").targets ?? []) {
     add({ skill: "thieving", kind: "gather", name: target.name, level: target.level ?? null, xp: target.xp ?? null,
-      at: { locs: [], npcs: target.npcs ?? [], option: "Pickpocket" } });
+      at: { locs: [], npcs: target.npcs ?? [], option: "Pickpocket" }, members: true });
   }
-  // The stalls (Stalls.Thieving STALLS: level, XP, what a theft gives), each a loc clicked with Steal-from. A name the cache spells two ways
-  // ("Gem stall", "Gem Stall"; Keldagrim's and Ape Atoll's Crafting stall, same level and loot) is one row with both. Ape Atoll's stalls
-  // want human form (the default; Stalls.Thieving refuses a monkey), and getting to the island is the route's question, not the row's.
+  // The stalls (Stalls.Thieving: level, XP, what a theft gives), each a loc clicked with Steal-from. `at.locIds`: the locs that give this
+  // row, as stallFor picks the table: Port Roberts' and Mor Ul Rek's stalls by their cache loc name first (they reuse the mainland names,
+  // "Silver stall", or share one, "Shop Counter", with other levels, XP and loot), every other loc by its name. A script matches
+  // read.objectSites' `id` against them. A name the cache spells two ways ("Gem stall", "Gem Stall"; Keldagrim's and Ape Atoll's
+  // Crafting stall, same level and loot) is one row with both. Ape Atoll's stalls want human form (the default; Stalls.Thieving refuses a
+  // monkey), and getting to the island is the route's question, not the row's.
+  const Stalls = require("../skills/thieving/Stalls.Thieving");
+  const loot = (stall) => [...new Set((stall.rewards ?? []).map(([gameval]) => named(gameval)).filter(Boolean))];
+  const stallLocNames = core.CacheDefinitions.getLocNames?.() ?? new Map();
+  const stallLocName = (id) => core.ObjectDefinition?.forId?.(id)?.getName?.() ?? null;
+  const placed = new Set();
+  const placeRows = [];
+  for (const [place, table] of Stalls.LOC_STALLS_BY_PLACE ?? []) {
+    const rows = [...table].map(([gameval, stall]) => ({ gameval, stall, id: core.CacheDefinitions.getLocId?.(gameval) ?? null }))
+      .filter((row) => Number.isInteger(row.id) && stallLocName(row.id));
+    for (const { gameval, stall, id } of rows) {
+      placed.add(id);
+      const name = stallLocName(id);
+      // Two of a place's stalls under one name (Mor Ul Rek's "Shop Counter"s) are told apart by the last word of their loc name (gem, ore).
+      const twin = rows.filter((row) => stallLocName(row.id) === name).length > 1;
+      placeRows.push({ skill: "thieving", kind: "gather", name: `${name} (${place}${twin ? ", " + gameval.split("_").pop() : ""})`, level: stall.level ?? null,
+        xp: stall.xp ?? null, outputs: loot(stall), at: { locs: [name], npcs: [], option: "Steal-from", locIds: [id] }, members: true });
+    }
+  }
   const stalls = new Map();
-  for (const [name, stall] of require("../skills/thieving/Stalls.Thieving").STALLS ?? []) {
+  for (const [name, stall] of Stalls.STALLS ?? []) {
     const kept = stalls.get(name.toLowerCase());
     if (kept) { kept.at.locs.push(name); continue; }
     stalls.set(name.toLowerCase(), { skill: "thieving", kind: "gather", name, level: stall.level ?? null, xp: stall.xp ?? null,
-      outputs: [...new Set((stall.rewards ?? []).map(([gameval]) => named(gameval)).filter(Boolean))], at: { locs: [name], npcs: [], option: "Steal-from" } });
+      outputs: loot(stall), at: { locs: [name], npcs: [], option: "Steal-from", locIds: [] }, members: true });
   }
-  for (const row of stalls.values()) add(row);
+  for (const id of stallLocNames.keys()) {
+    const name = placed.has(id) ? null : stallLocName(id);
+    if (name && Stalls.STALLS.has(name)) stalls.get(name.toLowerCase())?.at.locIds.push(id);
+  }
+  for (const row of [...stalls.values(), ...placeRows]) add(row);
 
   for (const course of require("../skills/agility/courses/Courses.Agility").COURSES ?? []) {
     const level = Math.max(...course.obstacles.map((obstacle) => Number(obstacle.level) || 1));

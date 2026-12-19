@@ -32,6 +32,11 @@ const ASKED = Object.freeze([
   `${H}Radimus Erkle${N} asked me to map the ${H}Kharazi jungle${N} and bring`,
   `${H}${N}back a ${H}gift${N} to display in the ${H}Legends' Guild${N}.`,
 ]);
+/** Not recorded: the quest list's overview reads its start sentence from here; the Wiki's start point, our wording. */
+const START = Object.freeze([
+  `${N}I can start this quest by speaking to the ${H}Legends' Guards${N}`,
+  `${N}just outside the ${H}Legends' Guild${N}.`,
+]);
 const NEED_JUNGLE = `${N}To get into the ${H}Kharazi jungle${N} I'll need:-`;
 const NEED_MAP = `${N}To map the ${H}Kharazi jungle${N} I'll need:`;
 const HAVE_JUNGLE = Object.freeze(["I have the Machete, Axe and Radimus notes which I need to", "get into the Kharazi jungle."]);
@@ -172,7 +177,7 @@ function createJournal(common) {
 
   function buildJournal(player, questHandle) {
     const stage = questHandle?.getStage?.(player) ?? common.stage(player);
-    if (stage <= STAGE.NOT_STARTED) return [];
+    if (stage <= STAGE.NOT_STARTED) return [...START];
     if (stage === STAGE.STARTED) return started(player);
     if (stage === STAGE.MAPPED) return [...ASKED, `<str>${MAPPED}`, ...MAKE_FRIENDS];
     return [...history(stage), ...open(player, stage)];

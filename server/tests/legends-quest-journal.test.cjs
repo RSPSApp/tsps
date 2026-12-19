@@ -321,8 +321,9 @@ test("stage 1: what is not held is asked for, what is held is struck; the map's 
   assert.equal(lines(t, STAGE.STARTED, [1275])[3], "<col=000080>An <col=800000>Axe<col=000080>.");
 });
 
-test("not started: nothing of the quest's own", (t) => {
-  assert.deepEqual(lines(t, STAGE.NOT_STARTED), []);
+test("not started: the sentence the quest list's overview shows", (t) => {
+  assert.deepEqual(lines(t, STAGE.NOT_STARTED).map((line) => line.replace(/<[^>]*>/g, "")),
+    ["I can start this quest by speaking to the Legends' Guards", "just outside the Legends' Guild."]);
 });
 
 test("unrecorded stages: recorded sentences only, a history that only grows, nothing told early", (t) => {

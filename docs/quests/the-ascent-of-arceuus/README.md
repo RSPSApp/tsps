@@ -103,6 +103,8 @@ deal with this!" on the same tick. Their beats are offset: the soul at 1582,3827
 tick 0, those at 1588,3817 and 1576,3825 on tick 1, the one at 1574,3812 on tick 2. The mages walk
 about and the souls keep beside them. A soul the player attacks fights back as any monster does.
 The stage goes 4 → 5 a tick after the fifth death.
+No recording leaves the copy by the door. Ours: stepping back out through the doorway ends the copy and
+puts the player on the real tile it stands for, so they are never left in an empty copy of the city.
 
 **Stairs.** At stage 4, "Climb" on the lower stairs sends the game message "You should deal with the
 tormented souls before going upstairs." and the player's chat line "I should probably deal with these

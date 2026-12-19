@@ -281,3 +281,17 @@ test('a logout inside the copy comes back outside the door', async t => {
     assert.equal(f.player.getPrivateArea() == null, true, 'the copy is left');
     assert.deepEqual(tile(f.player), [1597, 3819, 0], 'saved at the exit');
 });
+
+test('walking back out through the door leaves the copy for the real tile outside (Ours)', async t => {
+    const f = await enterCopy(t);
+    turns(f.core, 4);
+    const area = f.player.getPrivateArea();
+    assert.equal(sourceOf(f, f.player.getLocation()).getX(), 1595, 'inside');
+    const door = area.resolveObject(LEFT_DOOR, area.sourceTile(1596, 3819, 0));
+    await f.connection.dispatch([{ type: 'object_option', id: LEFT_DOOR, x: door.getLocation().getX(), y: door.getLocation().getY(), clickType: 1 }]);
+    turns(f.core, 6);
+    assert.equal(f.player.getPrivateArea() == null, true, 'out of the copy');
+    assert.deepEqual(tile(f.player), [1596, 3819, 0], 'on the real doorway tile outside');
+    assert.equal(sceneNpcs(f).length, 0, 'the cast is gone');
+    assert.equal(f.quest.getStage(f.player), 4);
+});

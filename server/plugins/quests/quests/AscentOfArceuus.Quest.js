@@ -632,7 +632,8 @@ module.exports = function registerAscentOfArceuusQuest(api) {
       });
       openTowerDoor(scene, row);
     });
-    Scenes.later(scene, 1, () => towerTick(scene, 1));
+    // The build tick is the fight's tick 0: the soul at 1582,3827 strikes on it (local 1002943 tick 1014).
+    towerTick(scene, 0);
   }
 
   /** The copy's leaf on `row`, opened by Doors as the tower's pass-through gate (door:open). */
@@ -663,6 +664,14 @@ module.exports = function registerAscentOfArceuusQuest(api) {
   /** Every tick of the copy: each soul still on its mage keeps beside it and strikes on its 4-tick beat. */
   function towerTick(scene, tick) {
     const player = scene.owner;
+    // Ours (no recording leaves by the door): stepping back out through the doorway leaves the copy for the real
+    // tile it stands for, so the player is never stranded outside in an empty copy of the city.
+    const here = Scenes.toSource(player);
+    if (here.getX() < TOWER_DOOR_X) scene.wentIn = true;
+    else if (scene.wentIn && Scenes.get(player) === scene) {
+      Scenes.end(player, false);
+      return;
+    }
     for (const soul of scene.fight?.souls ?? []) {
       const npc = soul.npc;
       if (!alive(npc)) continue;

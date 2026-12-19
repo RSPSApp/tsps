@@ -135,10 +135,12 @@ function knownSounds() {
         }
     };
     for (const dir of ["src", "plugins"]) walk(path.join(here, "..", dir));
-    // JSON data beside the plugins: numbers under any key containing "sound".
+    // JSON data beside the plugins: numbers under any key containing "sound", but not one that names a
+    // property of a sound (grotesque-guardians.json's `"soundDelay": 230` is a delay, not sound 230).
+    const isSoundKey = (k) => /sound/i.test(k) && !/sounds?_?(delay|range|radius|ticks|step|points|attenuation|at)$/i.test(k);
     const json = (value, inSound) => {
         if (Array.isArray(value)) value.forEach((v) => json(v, inSound));
-        else if (value && typeof value === "object") for (const [k, v] of Object.entries(value)) json(v, inSound || /sound/i.test(k));
+        else if (value && typeof value === "object") for (const [k, v] of Object.entries(value)) json(v, inSound || isSoundKey(k));
         else if (typeof value === "number" && inSound) known.add(value);
     };
     const walkJson = (dir) => {
@@ -154,7 +156,13 @@ function knownSounds() {
 const known = knownSounds();
 /**
  * Sounds a plugin plays for some NPCs only: left out for those, kept for every other NPC that makes them.
- * An empty list is a send tied to no NPC's own hit, attack or death (a projectile landing, a cloud fading).
+ * An empty list is a send that never goes with the combat hooks' own for any NPC this table names: one
+ * tied to no NPC's own hit, attack or death (a projectile landing, a cloud fading, a trap), or one a
+ * scripted fight sends from its own script while its NPC never attacks through the combat hooks.
+ *
+ * Every sound the scan finds that this table still sends needs a line here: `--check-table` (run by
+ * tests/mine-npc-combat-sounds.test.cjs) fails on any table entry the scan would drop on the next run, so
+ * a plugin that starts playing one of the table's sounds cannot quietly make the table unreproducible.
  */
 const SCOPED_SOUNDS = new Map([
     [4020, [13671]], // the Araxxor Mirrorback's hit (bosses/araxxor); Nylocas and other araxytes keep it
@@ -171,8 +179,41 @@ const SCOPED_SOUNDS = new Map([
     [5688, [
         11789, 11790, 11791, 11792, 11793, 11794, 11795, 11796, 11797, 11798, 11799, // Akkha's forms, then his shadows
     ]],
+    // Mage Arena I's Kolodion (minigames/magearena) plays his own: a death sound per form and a cast sound
+    // per god spell. Giants keep their hit 451, the NPCs that make 399 keep it, the battle mages their casts.
+    [451, [1606]], [399, [1609]], // KOLODION_4's and KOLODION_7's deaths
+    [1652, [1605, 1606, 1607, 1608, 1609]], [1654, [1605, 1606, 1607, 1608, 1609]], // Claws of Guthix, Flames of Zamorak
+    [448, [8736]], // the Iorwerth moss giant's attack (npcs/IorwerthMossGiants); other giants keep it
+    [600, [12818]], // the Colosseum Manticore's hit, an area sound (minigames/colosseum); the TzHaar keep it
+    [822, [7859]], // Derwen's summon (Mage Arena II followers); the tanglefoot keeps it
+    [274, [5867, 5868, 5869]], // Cerberus's summoned souls leaving (bosses/data/cerberus.json); spectres keep it
+    [312, []], // Darkmeyer Frank's petting sound (npcs/DarkmeyerFrank)
+    [606, []], [607, []], // the Hunter lizard trap's spook and escape (skills/hunter/Dungeon.Hunter)
+    [882, []], // a juvenile vampyre dusting when cured (npcs/vampyrejuveniles), not a combat death
+    // Scripted fights that never attack through the combat hooks: the Echo Dusk's cone, on the same id (7888)
+    // the normal Grotesque Guardians fight attacks with; Kephri's throw, her room resetting her combat;
+    // Ba-Ba's boulder wave and rockfall, area sounds of her room's script (the Wardens' Ba-Ba keeps 6014).
+    [428, []], [1471, []], [6435, []], [5960, []], [6014, []],
 ]);
 const isKnown = (sound, npc) => known.has(sound) && (SCOPED_SOUNDS.get(sound)?.includes(npc) ?? true);
+// `--check-table`: read no captures; list every entry of the committed table that this scan would leave out
+// on the next run (exit 1 if any), so the table stays what a rerun on the same captures writes.
+if (process.argv.includes("--check-table")) {
+    const table = JSON.parse(fs.readFileSync(path.join(here, "../data/definitions/npc-combat-sounds.json"), "utf8")).npcs;
+    const dropped = [];
+    for (const [npc, kinds] of Object.entries(table)) {
+        for (const [kind, list] of Object.entries(kinds)) {
+            for (const [sound] of list) if (isKnown(sound, Number(npc))) dropped.push(`${npc} ${kind} ${sound}`);
+        }
+    }
+    if (dropped.length) {
+        console.error(`mine-npc-combat-sounds: ${dropped.length} table entries are sounds the server already plays and `
+            + `would be left out on the next run; scope them in SCOPED_SOUNDS (or leave them out of the table):\n  ${dropped.join("\n  ")}`);
+        process.exit(1);
+    }
+    console.log("mine-npc-combat-sounds: the table agrees with the already-played scan.");
+    process.exit(0);
+}
 const captured = JSON.parse(fs.readFileSync(path.join(here, "../data/definitions/npc-captured-animations.json"), "utf8")).npcs;
 const animKind = new Map();
 for (const [id, npc] of Object.entries(captured)) {

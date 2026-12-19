@@ -672,15 +672,15 @@ export class PrayerHandler {
         if (prayers[PrayerHandler.REDEMPTION]) {
             return 5;
         }
-        // Ruinous Powers overheads: frames 12-21 of the cache's headicons_prayer (the sprite has 24; 15-17 are the
-        // two-style Dampen pairs, 22-23 are blank). Read from the sprite archive, no recording of the book exists.
+        // Ruinous Powers overheads: frames 10, 12-14 and 19-21 of the cache's headicons_prayer (the sprite has 24; 15-17 are the
+        // pre-release two-style Dampen art, 22-23 are empty purple discs). Read from the sprite archive, no recording of the book exists.
         if (prayers[PrayerHandler.DAMPEN_MELEE]) return 12;
         if (prayers[PrayerHandler.DAMPEN_RANGED]) return 13;
         if (prayers[PrayerHandler.DAMPEN_MAGIC]) return 14;
-        if (prayers[PrayerHandler.PURGE]) return 18;
+        if (prayers[PrayerHandler.PURGE]) return 20;
         if (prayers[PrayerHandler.REBUKE]) return 19;
-        if (prayers[PrayerHandler.VINDICATION]) return 20;
-        if (prayers[PrayerHandler.WRATH]) return 21;
+        if (prayers[PrayerHandler.VINDICATION]) return 21;
+        if (prayers[PrayerHandler.WRATH]) return 10;
         return -1;
     }
 
@@ -857,10 +857,10 @@ export class PrayerData {
     public static readonly DAMPEN_MELEE = new PrayerData(71, 14, -1, -1, [12], 7, "Dampen Melee");
     public static readonly TRINITAS = new PrayerData(72, 22, -1, -1, [], 3, "Trinitas");
     public static readonly BERSERKER = new PrayerData(74, 2, -1, -1, [], 15, "Berserker");
-    public static readonly PURGE = new PrayerData(75, 18, -1, -1, [18], 10, "Purge");
+    public static readonly PURGE = new PrayerData(75, 18, -1, -1, [20], 10, "Purge");
     public static readonly METABOLISE = new PrayerData(77, 12, -1, -1, [], 14, "Metabolise");
     public static readonly REBUKE = new PrayerData(78, 12, -1, -1, [19], 21, "Rebuke");
-    public static readonly VINDICATION = new PrayerData(80, 9, -1, -1, [20], 22, "Vindication");
+    public static readonly VINDICATION = new PrayerData(80, 9, -1, -1, [21], 22, "Vindication");
     public static readonly DECIMATE = new PrayerData(82, 28, -1, -1, [], 4, "Decimate");
     public static readonly ANNIHILATE = new PrayerData(84, 28, -1, -1, [], 5, "Annihilate");
     public static readonly VAPORISE = new PrayerData(86, 28, -1, -1, [], 6, "Vaporise");
@@ -868,7 +868,7 @@ export class PrayerData {
     public static readonly UMBRAS_VOW = new PrayerData(88, 14, -1, -1, [], 18, "Umbra's Vow");
     public static readonly CRUORS_VOW = new PrayerData(89, 14, -1, -1, [], 17, "Cruor's Vow");
     public static readonly GLACIES_VOW = new PrayerData(90, 14, -1, -1, [], 19, "Glacies' Vow");
-    public static readonly WRATH = new PrayerData(91, 3, -1, -1, [21], 13, "Wrath");
+    public static readonly WRATH = new PrayerData(91, 3, -1, -1, [10], 13, "Wrath");
     public static readonly INTENSIFY = new PrayerData(92, 28, -1, -1, [], 20, "Intensify");
 
     /**

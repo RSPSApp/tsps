@@ -4,7 +4,7 @@ import { CacheIndex } from "../../rs/cache/CacheIndex";
 import { CacheSystem } from "../../rs/cache/CacheSystem";
 import { BitmapFont } from "../../rs/font/BitmapFont";
 import { ClientState } from "../../game/ClientState";
-import { recorder, UI_REDRAW, uiFullReasonBits } from "../../common/debug/FrameRecorder";
+import { recorder, UI_FULL, UI_REDRAW } from "../../common/debug/FrameRecorder";
 import { getCanvasCssSize, isTouchDevice } from "../../common/utils/DeviceUtil";
 import { getPerformancePolicy } from "../../game/performance/PerformancePolicy";
 import { mobileHudScale } from "../../game/widgets/MobileHudLayout";
@@ -1092,18 +1092,17 @@ export class WidgetsOverlay implements Overlay {
             // Force a full redraw only for root set changes, and as the Choose Option menu opens
             // or closes. While it is open it draws over itself every frame, opaque, and the
             // widgets under it are only drawn again where something else changed.
-            let fullReasons = uiFullReasonBits({
-                firstFrame: !this.hasPresentedFrame,
-                rootsChanged: this.rootSetChanged,
-                menuToggled: (menuRect !== undefined) !== (this.menuRects.length > 0),
-                menuOverTradeAmount: menuRect !== undefined && tradeOverlaySignature !== "hidden",
-                tradeAmount: tradeOverlayDirty,
-                gameFrame: !!gameFrame,
-                overlaySet: overlaySetChanged,
-                overlayWithoutRects: overlayNeedsFullRedraw,
-                overlayFonts: overlayFontsChanged,
-                sceneClip: sceneClipChanged,
-            });
+            let fullReasons =
+                (this.hasPresentedFrame ? 0 : UI_FULL.firstFrame) |
+                (this.rootSetChanged ? UI_FULL.rootsChanged : 0) |
+                ((menuRect !== undefined) !== (this.menuRects.length > 0) ? UI_FULL.menuToggled : 0) |
+                (menuRect !== undefined && tradeOverlaySignature !== "hidden" ? UI_FULL.menuOverTradeAmount : 0) |
+                (tradeOverlayDirty ? UI_FULL.tradeAmount : 0) |
+                (gameFrame ? UI_FULL.gameFrame : 0) |
+                (overlaySetChanged ? UI_FULL.overlaySet : 0) |
+                (overlayNeedsFullRedraw ? UI_FULL.overlayWithoutRects : 0) |
+                (overlayFontsChanged ? UI_FULL.overlayFonts : 0) |
+                (sceneClipChanged ? UI_FULL.sceneClip : 0);
             const forceFullRedraw = fullReasons !== 0;
             // Before-menu overlays (tooltips, rune pouch) take part in partial passes: they are
             // drawn again inside each dirty rect, scissored to it (drawWidgetOverlaysBeforeMenu).
@@ -1172,7 +1171,7 @@ export class WidgetsOverlay implements Overlay {
                 if (!renderFull) {
                     if (dirtyRects.length === 0) {
                         renderFull = true;
-                        fullReasons |= uiFullReasonBits({ noRects: true });
+                        fullReasons |= UI_FULL.noRects;
                     } else {
                         dirtyRects = this.mergeDirtyRects(dirtyRects);
                     }

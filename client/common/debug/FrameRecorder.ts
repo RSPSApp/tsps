@@ -13,19 +13,24 @@ const fields = [
 ] as const;
 /** Values of `uiRedraw`: how much of the interface canvas a frame drew again. */
 export const UI_REDRAW = { none: 0, menu: 1, partial: 2, full: 3 } as const;
-/** Why a frame redrew the whole interface: the bits of `uiFullReasons`, lowest first. Exported with the file. */
-export const UI_FULL_REASONS = [
-    "firstFrame", "rootsChanged", "menuToggled", "menuOverTradeAmount", "tradeAmount", "gameFrame",
-    "overlaySet", "overlayWithoutRects", "overlayFonts", "sceneClip", "noRects",
-] as const;
-export type UiFullReason = typeof UI_FULL_REASONS[number];
-/** The bits of `uiFullReasons` for the reasons that hold; 0 when none does. */
-export function uiFullReasonBits(reasons: Partial<Record<UiFullReason, boolean>>): number {
-    let bits = 0;
-    for (let i = 0; i < UI_FULL_REASONS.length; i++) if (reasons[UI_FULL_REASONS[i]]) bits |= 1 << i;
-    return bits;
-}
-
+/**
+ * Why a frame redrew the whole interface: the bits of `uiFullReasons`. Plain numbers, because the
+ * overlay decides with them on every frame, recorder or not. Keep them in order, without gaps:
+ * the names are exported with the file by position.
+ */
+export const UI_FULL = {
+    firstFrame: 1 << 0,
+    rootsChanged: 1 << 1,
+    menuToggled: 1 << 2,
+    menuOverTradeAmount: 1 << 3,
+    tradeAmount: 1 << 4,
+    gameFrame: 1 << 5,
+    overlaySet: 1 << 6,
+    overlayWithoutRects: 1 << 7,
+    overlayFonts: 1 << 8,
+    sceneClip: 1 << 9,
+    noRects: 1 << 10,
+} as const;
 type Field = typeof fields[number];
 type TimedField = Extract<Field, `${string}Ms`>;
 const columns = new Map(fields.map((key, index) => [key, index]));
@@ -217,7 +222,7 @@ export class FrameRecorder {
                 if (to > from) events.push(event(name, ts + from, to - from));
             }
         }
-        return { traceEvents: events, tsps: { version: 1, renderer: this.backend, preset: this.preset, uiFullReasons: UI_FULL_REASONS,
+        return { traceEvents: events, tsps: { version: 1, renderer: this.backend, preset: this.preset, uiFullReasons: Object.keys(UI_FULL),
             build: process.env.REACT_APP_PROFILE_BUILD || process.env.REACT_APP_VERSION || "unknown" } };
     }
 }

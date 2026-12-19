@@ -11,7 +11,7 @@ Object.assign(globalThis, {
 
 type Rect = { x: number; y: number; w: number; h: number };
 async function main() {
-const { recorder, UI_REDRAW, uiFullReasonBits } = await import("../common/debug/FrameRecorder");
+const { recorder, UI_FULL, UI_REDRAW } = await import("../common/debug/FrameRecorder");
 const { overlayFontsVersion } = await import("../runelite/client/ui/overlay/OverlayFonts");
 const { clickCrossOverlay } = await import("../ui/ClickCross");
 const { RenderPhase } = await import("../ui/devoverlay/Overlay");
@@ -95,11 +95,11 @@ overlay.widgetEntries = [{ root: { rootIndex: 0, hidden: true }, renderOpts: { v
 args = frame();
 assert.equal(args.uiRedraw, UI_REDRAW.full);
 assert.equal(args.uiPixels, W * H);
-assert.equal(args.uiFullReasons, uiFullReasonBits({ noRects: true }));
+assert.equal(args.uiFullReasons, UI_FULL.noRects);
 assert.equal(args.uiTrees, 1);
 
 overlay.rootSetChanged = true;
-assert.equal(frame().uiFullReasons, uiFullReasonBits({ rootsChanged: true }));
+assert.equal(frame().uiFullReasons, UI_FULL.rootsChanged);
 
 console.log("The frame recorder notes how much of the interface was redrawn, and why");
 }

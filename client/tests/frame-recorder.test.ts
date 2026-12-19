@@ -5,7 +5,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { gzipSync } from "node:zlib";
-import { FrameRecorder, recorder, UI_REDRAW, uiFullReasonBits } from "../common/debug/FrameRecorder";
+import { FrameRecorder, recorder, UI_FULL, UI_REDRAW } from "../common/debug/FrameRecorder";
 import { RenderStats } from "../game/render/RenderStats";
 
 function frame(r: FrameRecorder, start: number, interval = 33, budget = 33) {
@@ -126,6 +126,11 @@ test("saving a recording leaves its own stutter out of the intervals", () => {
     assert.equal(r.triggered, false, "nor is it captured as a spike");
 });
 
+test("full redraw reasons are exported in bit order", () => {
+    Object.values(UI_FULL).forEach((bit, i) => assert.equal(bit, 1 << i));
+    assert.deepEqual(new FrameRecorder(1).snapshot().tsps.uiFullReasons, Object.keys(UI_FULL));
+});
+
 test("analyzer reports interface redraws with the reasons stored in the file", () => {
     const dir = mkdtempSync(join(tmpdir(), "tsps-profile-"));
     try {
@@ -142,8 +147,8 @@ test("analyzer reports interface redraws with the reasons stored in the file", (
             r.end(start + 4);
         };
         redraw(0, UI_REDRAW.partial, 250, 0);
-        redraw(10, UI_REDRAW.full, 1000, uiFullReasonBits({ overlaySet: true, noRects: true }));
-        redraw(20, UI_REDRAW.full, 1000, uiFullReasonBits({ noRects: true }));
+        redraw(10, UI_REDRAW.full, 1000, UI_FULL.overlaySet | UI_FULL.noRects);
+        redraw(20, UI_REDRAW.full, 1000, UI_FULL.noRects);
         const path = join(dir, "ui.json");
         writeFileSync(path, JSON.stringify(r.snapshot(30)));
         const result = execFileSync(process.execPath, [join(__dirname, "../../scripts/analyze-profile.mjs"), path], {encoding: "utf8"});

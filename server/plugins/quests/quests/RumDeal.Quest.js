@@ -578,9 +578,14 @@ module.exports = function registerRumDealQuest(api) {
     if (SWABS.has(npcId) && clickType === 3) return intimidate(event, player, npc, npcId);
   }
 
-  /** Intimidate: the Wiki's insult for each swab, once per swab. */
+  /**
+   * Intimidate: the Wiki's insult for each swab, once per swab. It "permanently stops them from attacking
+   * you" (Wiki Rum Deal), so a swab fighting the player drops the fight. Swabs are not aggressive
+   * (Wiki Zombie swab), so only a fight the player started can be running.
+   */
   function intimidate(event, player, npc, npcId) {
     event.handled = true;
+    if (npc && npc.getCombat().getTarget() === player) npc.getCombat().reset();
     let done = intimidated.get(player);
     if (!done) intimidated.set(player, done = new WeakSet());
     if (npc && done.has(npc)) {

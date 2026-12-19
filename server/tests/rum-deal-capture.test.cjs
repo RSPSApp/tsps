@@ -261,6 +261,19 @@ test("each brewer is the Wiki's numbered brewer the capture heard, before and af
   }
 });
 
+test("Intimidate stops a swab fighting the player, as it 'permanently stops them from attacking you' (Wiki Rum Deal)", async (t) => {
+  const f = actor(t, { at: [2160, 5070, 0], stage: S.SEEDS });
+  const swab = h.spawn(f, 619, [2161, 5070, 0]);
+  const other = actor(t, { at: [2162, 5070, 0], stage: S.SEEDS });
+  const bystander = h.spawn(f, 620, [2163, 5070, 0]);
+  swab.getCombat().attack(f.player);
+  bystander.getCombat().attack(other.player);
+  const lines = await play(f, () => h.talk(f, swab, 3));
+  assert.ok(lines.length > 0, "the insult played");
+  assert.equal(swab.getCombat().getTarget(), null, "the intimidated swab dropped its fight with the player");
+  assert.equal(bystander.getCombat().getTarget(), other.player, "another swab's fight with another player goes on");
+});
+
 // ------------------------------------------------------------------ The blindweed patch
 
 test("raking: a stage, a weed and 4 XP a swing, a swing every four ticks (ours: no misses), then the seed's line 3 ticks after it goes in (ticks 817-845)", async (t) => {

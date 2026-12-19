@@ -169,7 +169,6 @@ meaning isn't known.
 - The stairs at (2129,5094) and (2137,5088) and climbing up the ones at (2163,5088) were not captured; they
   land where the generic search puts them (in front of the head, as the captured ones do).
 
-- Zombie swabs keep attacking after Intimidate (the Wiki says they stop).
 - The protesters' and pirates' overhead chants, and the drunk pirates after stage 18.
 - Pete's "No reason." in the "Hello again!" talk is "(same as above)" on the Wiki and was not captured.
 

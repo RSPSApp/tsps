@@ -360,6 +360,14 @@ const NPC_CLUSTER_KINDS = {
     const options = (definition?.getActions?.() ?? []).filter(Boolean).map((option) => String(option).toLowerCase());
     return options.length ? [...new Set(options)] : null;
   },
+  // Any NPC by its lower-case name and one thing it offers, "name:option" ("guard:pickpocket"): the NPCs of a name that offer it. Several
+  // types share a name and not their options (Lumbridge Castle's Guards have no Pickpocket, Varrock's have; one of the Dig Site's three
+  // Students), so "names" alone sends a player to NPCs that cannot be clicked that way.
+  nameOptions: (definition) => {
+    const name = String(definition?.getName?.() ?? "").toLowerCase();
+    const options = (definition?.getActions?.() ?? []).filter(Boolean).map((option) => `${name}:${String(option).toLowerCase()}`);
+    return name && name !== "null" && options.length ? [...new Set(options)] : null;
+  },
   combatLevels: (definition) => {
     const level = definition?.getCombatLevel?.() ?? 0;
     return definition?.isAttackable?.() === true && level > 0 && !UNFIGHTABLE.has(String(definition.getName?.()).toLowerCase()) ? String(level) : null;
@@ -1754,7 +1762,7 @@ class ClientQueries {
 
   /**
    * The nearest clusters of an NPC kind's spawns: "fishingSpots" (keyed by the fishing tool they
-   * take), "generalStoreKeepers" (key "keeper") or "combatLevels" (attackable NPCs, keyed by combat level) or "attackableNames" (the same, keyed by lower-case name), or "names" (any NPC, by lower-case name) or "options" (any NPC, by what it offers: "bank", "trade", "pickpocket") or "shops" (shopkeepers, by the lower-case name of the shop they open: `read.shops`). `{ key, x, y, z, count, distance }` each, nearest first.
+   * take), "generalStoreKeepers" (key "keeper") or "combatLevels" (attackable NPCs, keyed by combat level) or "attackableNames" (the same, keyed by lower-case name), or "names" (any NPC, by lower-case name) or "options" (any NPC, by what it offers: "bank", "trade", "pickpocket") or "nameOptions" (any NPC, by its lower-case name and one thing it offers: "guard:pickpocket", the Guards that can be pickpocketed) or "shops" (shopkeepers, by the lower-case name of the shop they open: `read.shops`). `{ key, x, y, z, count, distance }` each, nearest first.
    * An NPC that changes form with a varbit (Thessalia, quest NPCs) is found by every form a player could see, as the client draws it;
    * the fighting kinds ("attackableNames", "combatLevels", "slayerTask") count only the form a fresh account sees (not a quest boss).
    */

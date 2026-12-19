@@ -566,7 +566,7 @@ function solarflareHit(run) {
   });
 }
 
-function tendSolarflare(run) {
+function tendSolarflare(run, { harmless = false } = {}) {
   const flare = run.solarflare;
   const level = SOLARFLARE[tier(run, "solarflare")];
   if (!flare || !level) return;
@@ -584,7 +584,7 @@ function tendSolarflare(run) {
       // The rest: the tick that just ended was a resting one with the player on the orb (not the
       // arrival tick, when the orb moved). R8: a 7-tick corner rest under the player,
       // six hits, one per resting tick.
-      if (shared && orb.movedAt !== run.waveTicks - 1) solarflareHit(run);
+      if (!harmless && shared && orb.movedAt !== run.waveTicks - 1) solarflareHit(run);
       continue;
     }
     orb.index = (orb.index + 1) % orb.path.length;
@@ -593,7 +593,7 @@ function tendSolarflare(run) {
     orb.movedAt = run.waveTicks;
     // Capture: four tiles a side at a two-tick interval, then seven ticks held on the corner.
     orb.nextStep = run.waveTicks + (next.corner && level.cornerRest > 0 ? level.cornerRest : level.moveEvery);
-    if (!shared) continue;
+    if (!shared || harmless) continue;
     // Capture (R9, four times): tier III turns the protection prayer off on the
     // step-off tick itself, one tick before the hitsplat, and only when one was on.
     if (level.disablesPrayer && disableProtectionPrayer(run)) {
@@ -921,6 +921,17 @@ function tick(run) {
   tendTotems(run);
 }
 
+/**
+ * Volatility's wave 12: the orbs kept past Sol's kill go on patrolling until the chest tick, when
+ * `cleared` removes them with everything else. 231/911282 (normal world, Solarflare I + Volatility I):
+ * kill t11388, the four orbs crawl on t11392/11394/11396/11398 (the corner hold, then a tile every
+ * two ticks) and all four are deleted with the chest (50741) on t11399. The recording never has the
+ * player on an orb after the kill, so whether one still burns is unknown: here they no longer hurt.
+ */
+function tendKeptSolarflare(run) {
+  tendSolarflare(run, { harmless: true });
+}
+
 /** A wave is over: swarms, the orbs and totems go, and so does any sand that isn't permanent. */
 function waveEnded(run, { keepSolarflare = false } = {}) {
   const kept = new Set(keepSolarflare ? (run.solarflare?.orbs ?? []).map((orb) => orb.npc) : []);
@@ -939,7 +950,7 @@ function cleared(run) {
 }
 
 module.exports = {
-  NPC, PILLARS, SOLARFLARE_RINGS, ARENA_MIDDLE, squareRing, startIndex, addSand, hasSand, javelinLanded, enemyDied, enemyLeft, waveStarted, tick, waveEnded, cleared, removeSolGib,
+  NPC, PILLARS, SOLARFLARE_RINGS, ARENA_MIDDLE, squareRing, startIndex, addSand, hasSand, javelinLanded, enemyDied, enemyLeft, waveStarted, tick, tendKeptSolarflare, waveEnded, cleared, removeSolGib,
 };
 
 module.exports.register = function registerColosseumHazards(api) {

@@ -311,30 +311,32 @@ test("Elnock plays the \"before learning\" transcript until he has taught the pl
   assert.equal(variant({ player: p, npcId: ELNOCK_NPC_ID }), AFTER_LEARNING);
 });
 
-test("the wheat question is on his first menu and his later one", () => {
+test("the wheat question is on his later menu only, as the Wiki transcript has it", () => {
   const el = require("../data/definitions/npc-dialogues.json")["Elnock Inquisitor"];
   const { BEFORE_LEARNING, AFTER_LEARNING } = plugin._test.elnock;
   const hasWheat = (name) => JSON.stringify(el.variants[name]).includes("Can you tell me about the wheat?");
 
   assert.equal(el.default, BEFORE_LEARNING, "his default transcript is the pre-learning one");
-  assert.equal(hasWheat(BEFORE_LEARNING), true, "rsprox database 67 and 1104 offer it before he has taught");
+  assert.equal(hasWheat(BEFORE_LEARNING), false, "the Wiki's first menu has no wheat question (osrsreboxed-db#221)");
   assert.equal(hasWheat(AFTER_LEARNING), true);
 });
 
-test("his first conversation leads to the equipment request", () => {
+test("his spare equipment answer is the Wiki's: two conditions, the hand-over after his lines", () => {
   const el = require("../data/definitions/npc-dialogues.json")["Elnock Inquisitor"];
-  const { BEFORE_LEARNING, KIT_CONDITION, KIT_NO_ROOM_CONDITION, KIT_CLAIMED_CONDITION, KIT_STEP } = plugin._test.elnock;
+  const { BEFORE_LEARNING, AFTER_LEARNING, KIT_CONDITION, KIT_CLAIMED_CONDITION, KIT_STEP } = plugin._test.elnock;
   const opening = el.variants[BEFORE_LEARNING].find((step) => step.type === "choice");
   const catching = opening.options.find((option) => option.text === "Can I catch these implings then?");
-  const followUp = catching.steps.at(-1);
-  assert.ok(followUp.options.some((option) => option.text === "Do you have some spare equipment I can use?"),
-    "live shows a follow-up menu, not the opening questions again");
+  assert.deepEqual(catching.steps.at(-1), { type: "jump", reference: "other", id: "kCxvOd" },
+    "the Wiki's {{tact|other}}: his first menu again; the later transcript plays from the next Talk-to");
 
   // The conditions and hand-over step the plugin answers are the ones the export carries.
-  const kit = el.branches["elnock:free-equipment"];
-  const conditions = kit.filter((step) => step.type === "condition");
-  assert.deepEqual(conditions.map((step) => step.text), [KIT_CLAIMED_CONDITION, KIT_NO_ROOM_CONDITION, KIT_CONDITION]);
-  assert.equal(conditions[2].steps[0].id, KIT_STEP);
+  const menu = el.variants[AFTER_LEARNING].find((step) => step.type === "choice" && step.options.length > 2);
+  const remind = menu.options.find((option) => option.text === "Can you remind me how to catch implings again?");
+  const spare = remind.steps.at(-1).options.find((option) => option.text === "Do you have some spare equipment I can use?");
+  const conditions = spare.steps.filter((step) => step.type === "condition");
+  assert.deepEqual(conditions.map((step) => step.text), [KIT_CONDITION, KIT_CLAIMED_CONDITION]);
+  assert.equal(conditions[0].steps.at(-1).id, KIT_STEP);
+  assert.ok(!JSON.stringify(el).includes("does not have enough inventory space"), "no full-inventory branch on the Wiki");
 });
 
 test("Talk-to is left to his transcript", () => {
@@ -346,17 +348,16 @@ test("Talk-to is left to his transcript", () => {
   assert.deepEqual(Object.keys(actions), ["Trade"]);
 });
 
-test("his spare equipment answer follows the claim and the free space", () => {
-  const { kitCondition, ELNOCK_NPC_ID, KIT_CONDITION, KIT_NO_ROOM_CONDITION, KIT_CLAIMED_CONDITION } = plugin._test.elnock;
-  const answers = (p) => [KIT_CLAIMED_CONDITION, KIT_NO_ROOM_CONDITION, KIT_CONDITION]
+test("his spare equipment answer follows the claim", () => {
+  const { kitCondition, ELNOCK_NPC_ID, KIT_CONDITION, KIT_CLAIMED_CONDITION } = plugin._test.elnock;
+  const answers = (p) => [KIT_CLAIMED_CONDITION, KIT_CONDITION]
     .map((text) => kitCondition({ player: p, npcId: ELNOCK_NPC_ID, text }));
 
-  assert.deepEqual(answers(player()), [false, false, true]);
-  assert.deepEqual(answers(player({ items: { [ItemIds.BABY_IMPLING_JAR]: 19 } })), [false, false, true], "9 free slots are enough");
-  assert.deepEqual(answers(player({ items: { [ItemIds.BABY_IMPLING_JAR]: 20 } })), [false, true, false]);
+  assert.deepEqual(answers(player()), [false, true]);
+  assert.deepEqual(answers(player({ items: { [ItemIds.BABY_IMPLING_JAR]: 25 } })), [false, true], "free space is not a transcript condition");
   const claimed = player();
   plugin._test.gift(claimed);
-  assert.deepEqual(answers(claimed), [true, false, false]);
+  assert.deepEqual(answers(claimed), [true, false]);
   assert.equal(kitCondition({ player: player(), npcId: 1, text: KIT_CONDITION }), null, "another NPC is left alone");
 });
 
@@ -369,7 +370,7 @@ test("the hand-over step gives the kit once, with no game message", () => {
   assert.equal(event.handled, true);
   assert.equal(p.getInventory().getAmount(ItemIds.INSECT_NET), 1);
   assert.equal(p.getInventory().getAmount(ItemIds.IMPLING_JAR), 7);
-  assert.equal(p.getInventory().getAmount(ItemIds.IMPLING_SCROLL), 1);
+  assert.equal(p.getInventory().getAmount(ItemIds.IMPLING_SCROLL), 0, "the Wiki's kit is the net and seven jars");
   assert.deepEqual(p.messages, []);
 });
 
@@ -387,8 +388,8 @@ test("the scroll question is answered from the inventory, or he offers one forev
     "holding the scroll skips the offer and reaches his menu");
   assert.equal(wheatCondition({ player: without, npcId: ELNOCK_NPC_ID, text }), true,
     "without one he offers it");
-  // Both answers to the offer end the talk: without the kit yet, it would hide the equipment option.
-  assert.equal(wheatCondition({ player: player(), npcId: ELNOCK_NPC_ID, text }), false);
+  // The kit has no scroll, so before it is claimed he offers one too, as the Wiki transcript reads.
+  assert.equal(wheatCondition({ player: player(), npcId: ELNOCK_NPC_ID, text }), true);
 });
 
 test("accepting the scroll offer actually hands one over", () => {
@@ -439,15 +440,17 @@ test("Elnock's gift is once per account and needs room", () => {
   assert.equal(plugin._test.gift(p), true);
   assert.equal(p.getInventory().getAmount(ItemIds.INSECT_NET), 1);
   assert.equal(p.getInventory().getAmount(ItemIds.IMPLING_JAR), 7);
-  assert.equal(p.getInventory().getAmount(ItemIds.IMPLING_SCROLL), 1);
+  assert.equal(p.getInventory().getAmount(ItemIds.IMPLING_SCROLL), 0);
   assert.equal(p.getAttribute(plugin._test.GIFT_ATTRIBUTE), true);
   assert.equal(plugin._test.gift(p), false);
   assert.equal(p.getInventory().getAmount(ItemIds.IMPLING_JAR), 7);
 
-  const full = player({ items: { [ItemIds.BABY_IMPLING_JAR]: 25 } });
-  assert.equal(plugin._test.gift(full), false);
-  assert.equal(full.getAttribute(plugin._test.GIFT_ATTRIBUTE), undefined);
+  const full = player({ items: { [ItemIds.BABY_IMPLING_JAR]: 21 } });
+  assert.equal(plugin._test.gift(full), false, "7 free slots are one short of the net and seven jars");
+  assert.equal(full.getAttribute(plugin._test.GIFT_ATTRIBUTE), undefined, "nothing claimed: he gives it on a later ask");
   assert.equal(full.getInventory().getAmount(ItemIds.INSECT_NET), 0);
+  assert.deepEqual(full.messages, ["You don't have enough inventory space."]);
+  assert.equal(plugin._test.gift(player({ items: { [ItemIds.BABY_IMPLING_JAR]: 20 } })), true, "8 free slots are enough");
 });
 
 test("Elnock equipment exchanges require and consume all three jar stacks", () => {
@@ -991,7 +994,8 @@ function jarBuyer(t, { coins = 100000, filled = 0 } = {}) {
     close: () => manager.reset(),
     start() {
       startTranscript(api, p, sales.ELNOCK_NPC_ID, sales.PAGE, sales.AFTER_LEARNING,
-        () => [{ type: "call", branch: "elnock:buy-jars" }]);
+        (steps) => steps.find((step) => step.type === "choice" && step.options.some((option) => option.text === sales.BUY_OPTION))
+          .options.find((option) => option.text === sales.BUY_OPTION).steps);
     },
     enter: (amount) => amountAction.execute(amount),
     jars: () => items.get(ItemIds.IMPLING_JAR) ?? 0,
@@ -1127,19 +1131,16 @@ test("no jars change hands for 0, No, too few coins or too little room", (t) => 
   assert.deepEqual([exact.jars(), exact.coins(), exact.messages], [1, 0, []]);
 });
 
-test("both follow-up menus offer the jar sales", () => {
+test("his later menu offers the jar sales; his first one does not", () => {
   const el = require("../data/definitions/npc-dialogues.json")["Elnock Inquisitor"];
   const { BEFORE_LEARNING } = plugin._test.elnock;
   const { BUY_OPTION, afterPrompt, AFTER_LEARNING, INPUT_STEP } = plugin._test.jarSales;
-  const opening = el.variants[BEFORE_LEARNING].find((step) => step.type === "choice");
-  const followUp = opening.options.find((option) => option.text === "Can I catch these implings then?").steps.at(-1);
-  const second = followUp.options.find((option) => option.text.startsWith("So what's this equipment")).steps.at(-1);
-  for (const menu of [followUp, second]) {
-    const buy = menu.options.find((option) => option.text === BUY_OPTION);
-    assert.deepEqual(buy.steps, [{ type: "call", branch: "elnock:buy-jars" }]);
-  }
+  assert.ok(!JSON.stringify(el.variants[BEFORE_LEARNING]).includes(BUY_OPTION), "the Wiki's first conversation has no jar sale");
+  const menu = el.variants[AFTER_LEARNING].find((step) => step.type === "choice" && step.options.some((option) => option.text === BUY_OPTION));
+  const buy = menu.options.find((option) => option.text === BUY_OPTION).steps;
+  assert.deepEqual(buy[0], { player: BUY_OPTION });
   // What follows the number prompt, replayed after "That's too many".
-  const branch = el.branches["elnock:buy-jars"];
-  const rest = branch.slice(branch.findIndex((step) => step.id === INPUT_STEP) + 1);
+  const rest = buy.slice(buy.findIndex((step) => step.id === INPUT_STEP) + 1);
+  assert.ok(rest.length > 0);
   assert.deepEqual(afterPrompt(el.variants[AFTER_LEARNING]), rest);
 });

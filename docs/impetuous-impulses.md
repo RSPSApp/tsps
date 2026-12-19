@@ -71,19 +71,21 @@ implemented.
 
 ## Elnock's conversation and free equipment
 
-`Elnock.ImpetuousImpulses.js`: Talk-to plays his transcript. The butterfly net, seven impling jars
-and impling scroll come from its "Do you have some spare equipment I can use?" option, once per
-account; with under nine free slots he says to clear some space. His later talk offers a lost scroll
-only once the kit has been claimed (rsprox database 1104 goes straight to the menu without either).
-The menus after "Can I catch these
-implings then?" are a dumper correction (osrsreboxed-db) from rsprox database 67 and 1104.
-What follows the jars and thieving-imps answers in the first conversation is not captured; it ends
-there, as the Wiki's later menu does.
+`Elnock.ImpetuousImpulses.js`: Talk-to plays his Wiki transcript. No normal-world recording has him
+talk (the ones that do are Leagues), so osrsreboxed-db#221 removed the earlier Leagues-based
+correction and the Wiki decides. "Can I catch these implings then?" returns to his first menu (the
+Wiki's "other options"); from the next Talk-to he plays the "after learning" transcript. Its
+"Do you have some spare equipment I can use?" (under "Can you remind me how to catch implings
+again?") hands over the butterfly net and seven impling jars once per account, after "There you go."
+as the transcript orders it. The transcript has no full-inventory line: with under eight free slots
+nothing is given or claimed, and the game message "You don't have enough inventory space." says why
+(ours). His later talk offers an impling scroll whenever the player has none. The menu's own
+"Do you have some spare equipment I can use?" says "I have already given you some equipment." as the
+Wiki writes it, whether or not the kit was claimed.
 
 ## Buying impling jars
 
-`JarSales.ImpetuousImpulses.js`: "Can I buy a few impling jars?" is on both follow-up menus and his
-later one. Jars are 2,000 coins each, up to ten a day (Wiki); the day is the UTC date.
+`JarSales.ImpetuousImpulses.js`: "Can I buy a few impling jars?" is on his later menu. Jars are 2,000 coins each, up to ten a day (Wiki); the day is the UTC date.
 
 The conversation is the transcript's. The plugin answers its number prompt and conditions, fills in
 its blanks and makes the sale on "Yes", on the tick the next line shows. Asking for more than is left

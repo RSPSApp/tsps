@@ -76,7 +76,12 @@ function until(condition, limit = 12) {
 
 const at = (player) => [player.getLocation().getX(), player.getLocation().getY()];
 const locAt = (id, x, y) => core.MapObjects.get(id, new core.Location(x, y, 0), null) != null;
-const click = (player, [id, x, y]) => new ObjectActionPacketListener().executeAction(player, id, x, y, 1);
+// As NetworkBuilder does for a world click: interruptible interfaces (the completion scroll quest.complete
+// opens on the same tick since #8665) close before the object action runs.
+const click = (player, [id, x, y]) => {
+  player.closeInterruptibleInterfaces();
+  new ObjectActionPacketListener().executeAction(player, id, x, y, 1);
+};
 
 test("the lighthouse doorway carries the player in through the Doors plugin and is back two ticks later", (t) => {
   tick(12);

@@ -7,7 +7,7 @@
  * Monkey Madness II (oldid 15430632): "You cannot be trained if you have not yet been trained by
  * Daero after completing Monkey Madness I."
  *
- * Gaps: no recording shows the training, so the length of the black screen is ours, the "combat-related
+ * Gaps: the training was not checked against a recording, so the length of the black screen is ours, the "combat-related
  * sound effects" are left out (the Wiki does not name them), and the line for a player Daero has not
  * trained is ours. Nothing says the same skill can't be picked twice, so it can.
  */

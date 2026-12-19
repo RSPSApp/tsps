@@ -68,4 +68,8 @@ test("WorldAdmin player tools use real item containers and persist levels, XP an
     writeHead() {}, end(json) { search = JSON.parse(json); },
   }, new URL("http://localhost/api/players/items?q=Bronze%20arrow"), api);
   assert.ok(search.items.some(item => item.id === I.BRONZE_ARROW && item.name === "Bronze arrow"));
+  toolRoutes({ method: "GET" }, {
+    writeHead() {}, end(json) { search = JSON.parse(json); },
+  }, new URL("http://localhost/api/players/items?q=an"), api);
+  assert.equal(search.items.length, 50, "a two-letter query must not return the whole catalogue");
 });

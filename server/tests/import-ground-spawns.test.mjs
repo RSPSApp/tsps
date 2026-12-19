@@ -344,6 +344,22 @@ test("a capture-confirmed tile swaps its legacy item in place; other occupants s
  assert.deepEqual(coins.definitions,[axe]);
 });
 
+test("a capture-confirmed tile moves the source row and its legacy spawn together, once",()=>{
+ const white=row({page:"White cog",id:20,x:2578,y:9655,quantity:1,members:true,location:"[[Clock Tower Dungeon]]"});
+ const legacy={id:20,location:{x:2578,y:9655,z:0},amt:1,respawn:100,members:true,description:"UNDIFINED"};
+ const result=importSpawns(source([white]),[legacy]);
+ assert.deepEqual(result.definitions,[{...legacy,location:{x:2577,y:9655,z:0}}]);
+ assert.equal(result.report.counts["existing-exact"],1);
+ assert.deepEqual(importSpawns(source([white]),result.definitions).definitions,result.definitions);
+ const elsewhere={...legacy,location:{x:2600,y:9655,z:0}};
+ assert.deepEqual(importSpawns(source([white]),[elsewhere]).definitions.find(d=>d.location.x===2600),elsewhere,"another tile is not moved");
+});
+
+test("committed white cog spawns where the recordings add it",()=>{
+ const data=JSON.parse(readFileSync(new URL("../data/definitions/ground-items.json",import.meta.url),"utf8"));
+ assert.deepEqual(data.filter(d=>d.id===20).map(d=>d.location),[{x:2577,y:9655,z:0}]);
+});
+
 test("committed swapped tiles hold only the item the captures show",()=>{
  const data=JSON.parse(readFileSync(new URL("../data/definitions/ground-items.json",import.meta.url),"utf8"));
  const at=(x,y,z=0)=>data.filter(d=>d.location.x===x&&d.location.y===y&&d.location.z===z).map(d=>d.id);
@@ -352,6 +368,13 @@ test("committed swapped tiles hold only the item the captures show",()=>{
  assert.deepEqual(at(2691,3203),[1895]);
  assert.deepEqual(at(2691,3218),[1895]);
  assert.deepEqual(at(3042,3952),[2333]);
+});
+
+test("committed Kalphite Hive cactus sits at 3470,9502 as recording 224/01511 shows, not 9500",()=>{
+ const data=JSON.parse(readFileSync(new URL("../data/definitions/ground-items.json",import.meta.url),"utf8"));
+ const at=(x,y,z=0)=>data.filter(d=>d.location.x===x&&d.location.y===y&&d.location.z===z).map(d=>d.id);
+ assert.deepEqual(at(3470,9502),[3138]);
+ assert.deepEqual(at(3470,9500),[]);
 });
 
 
@@ -374,12 +397,12 @@ test("audited dungeon display coordinates project before legacy matching, withou
 });
 
 
-test("rev242 map42 projects all eight Wiki potato cactus positions onto the Hive's real floors",async()=>{
+test("rev242 map42 projects all eight Wiki potato cactus positions onto the Hive's real floors (3470,9502 per recording 224/01511)",async()=>{
  const areas=await loadProjectedMapAreas();
  const display=[[3179,9421],[3182,9428],[3186,9437],[3191,9411],[3198,9445],[3172,9484],[3173,9480],[3177,9477]];
  const rows=display.map(([x,y])=>row({id:3138,x,y,plane:0,members:true,row_parameters:[{name:"mapID",value:"42"}]}));
  const result=projectMapSpawns(source(rows),[],areas);
  assert.deepEqual(result.source.rows.map(r=>[r.x,r.y,r.plane]),[
-  [3467,9493,0],[3470,9500,0],[3474,9509,0],[3479,9483,0],[3486,9517,0],
+  [3467,9493,0],[3470,9502,0],[3474,9509,0],[3479,9483,0],[3486,9517,0],
   [3460,9484,2],[3461,9480,2],[3465,9477,2]]);
 });

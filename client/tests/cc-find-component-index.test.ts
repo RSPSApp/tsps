@@ -118,6 +118,18 @@ test("a deleted nested CC is not found any more; one created in its place is", (
     for (const widget of inside) assert.equal(find(widget.childIndex).found, 0);
 });
 
+test("unloading the group drops its index entries, and a rebuild is found again", () => {
+    const first = setup();
+    first.manager.unloadGroup(GROUP);
+    assert.equal((first.manager as any).ccByComponent.size, 0, "a closed interface keeps none of its CCs alive");
+    // cc_create loads the group again, as the real client's getWidget does.
+    first.run(Opcodes.CC_CREATE, COMPONENT, 0, 0, 0);
+    first.run(Opcodes.CC_CREATECHILD, 4, 1);
+    const rebuilt = first.ctx.activeWidget;
+    assert.deepEqual(first.find(1), { found: 1, active: rebuilt });
+    assert.equal(first.manager.findComponentChild(first.manager.getWidgetByUid(COMPONENT)!, 1), rebuilt);
+});
+
 test("the index answers only for its own component", () => {
     const { manager, component, layers, nested } = setup();
     assert.equal(manager.findComponentChild(component, nested[0].childIndex), nested[0]);

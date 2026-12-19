@@ -2274,6 +2274,11 @@ export class WidgetManager {
         for (const uid of this.shortcutWidgets.keys()) {
             if ((uid >>> 16) === (groupId | 0)) this.shortcutWidgets.delete(uid);
         }
+        // The group's components are unloaded or replaced: their CCs go with them (a closed grid
+        // would otherwise keep its ~3,800 CCs alive until it is built again).
+        for (const component of this.ccByComponent.keys()) {
+            if ((component >>> 16) === (groupId | 0)) this.ccByComponent.delete(component);
+        }
         const tracked = this.widgetUidsByGroup.get(groupId);
         if (!tracked) {
             return;

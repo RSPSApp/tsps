@@ -43,9 +43,14 @@ const BLUE_RANGED_CHANCE = 0.3;
  * the one NPC that changes form, so every form keeps it. rsprox 241/911521 (normal world) agrees:
  * across 835 ticks between hits that did no damage its 120-wide health bar (500 hitpoints) rose 27
  * times, about 1 hitpoint per 7 ticks with its dives included; the 100-tick default would give 2.
- * The Wiki's note that its regen pauses while it changes phase is not modelled.
  */
 const STAT_RESTORE_TICKS = 5;
+/**
+ * Under the swamp between phases its regen pauses, then carries on from where it stopped rather
+ * than starting over (Wiki, User:Orion/Regen notes): an interval it cannot reach while it is down,
+ * and the NPC's regen clock put back as it was when it dived.
+ */
+const PAUSED_RESTORE_TICKS = 2 ** 30;
 /** Three minutes of game time; after this, green-form attacks may use either style (Wiki). */
 const LONG_FIGHT_TICKS = 300;
 /**
@@ -505,6 +510,7 @@ class ZulrahFight {
     this.surfaced = false;
     npc.performAnimation(new Animation(ANIM.DIVE));
     npc.setMobileInteraction?.(null);
+    this.pauseRegen(npc);
     // It cannot be attacked under the swamp: whoever is attacking it stops, and what is already
     // on its way lands together once it is back up (rsprox; the Wiki: "shortly after it resurfaces").
     if (this.player.getCombat().getTarget() === npc) this.player.getCombat().reset();
@@ -523,6 +529,7 @@ class ZulrahFight {
     if (npc.telejump) npc.telejump(to);
     else npc.moveTo(to);
     npc.setNpcTransformationId(FORM_ID[phase.form] === Shared.NPC.GREEN ? -1 : FORM_ID[phase.form]);
+    this.resumeRegen(npc);
     npc.performAnimation(new Animation(ANIM.RISE));
     Shared.sound(this.player, Shared.SOUND.RISE);
     this.surfaced = true;
@@ -530,6 +537,19 @@ class ZulrahFight {
     this.facePlayer();
     this.interactAt = this.ticks + INTERACT_AFTER_RISE;
     return RISE_TO_ACT_TICKS;
+  }
+
+  /** Stops its regen clock where it is for the dive (PAUSED_RESTORE_TICKS). */
+  pauseRegen(npc) {
+    if (typeof npc.hitpointRegenClock === "number") this.regenClockAtDive = npc.hitpointRegenClock;
+    npc.setStatRestoreTicks?.(PAUSED_RESTORE_TICKS);
+  }
+
+  /** Starts its regen clock again from where the dive stopped it. */
+  resumeRegen(npc) {
+    npc.setStatRestoreTicks?.(STAT_RESTORE_TICKS);
+    if (this.regenClockAtDive !== undefined) npc.hitpointRegenClock = this.regenClockAtDive;
+    this.regenClockAtDive = undefined;
   }
 
   form() {

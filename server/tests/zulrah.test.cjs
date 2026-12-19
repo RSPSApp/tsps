@@ -530,7 +530,7 @@ test('leaving the shrine ends the fight and takes everything with it', () => {
   assert.equal(fight.hazards.clouds.length, 0);
 });
 
-test('a hurt Zulrah regains 1 hitpoint every 5 ticks, in every form (Wiki, User:Orion/Regen: Zulrah 5/5)', (t) => {
+test('a hurt Zulrah regains 1 hitpoint every 5 ticks, in every form, paused while it dives (Wiki, User:Orion/Regen: Zulrah 5/5)', (t) => {
   const core = PluginManager.getCoreApi();
   const { player, fight } = startedFight();
   t.after(() => fight.end());
@@ -554,6 +554,19 @@ test('a hurt Zulrah regains 1 hitpoint every 5 ticks, in every form (Wiki, User:
   zulrah.setNpcTransformationId(Shared.NPC.BLUE);
   for (let turn = 0; turn < 5; turn++) zulrah.process();
   assert.equal(zulrah.getHitpoints(), 402, 'the blue form keeps the 5-tick rate');
+  // Wiki (User:Orion/Regen): its regen pauses during a phase change and does not start over.
+  for (let turn = 0; turn < 3; turn++) zulrah.process();
+  fight.dive();
+  for (let turn = 0; turn < 12; turn++) zulrah.process();
+  assert.equal(zulrah.getHitpoints(), 402, 'nothing while it is under the swamp');
+  fight.resurface({ at: 'east', form: 'red' });
+  zulrah.setMobileInteraction(null);
+  zulrah.process();
+  assert.equal(zulrah.getHitpoints(), 402, 'the clock goes on from 3, so not on the first tick back up');
+  zulrah.process();
+  assert.equal(zulrah.getHitpoints(), 403, 'but on the 5th tick counting the 3 before the dive');
+  for (let turn = 0; turn < 5; turn++) zulrah.process();
+  assert.equal(zulrah.getHitpoints(), 404, 'and every 5 ticks after');
 });
 
 // ------------------------------------------------------------------ hazards

@@ -25,7 +25,8 @@ Newest first.
   stage changed between 8 and 17, so a player who walked to the blacksmith later found no saw at
   1212,3093. Captures 3072 (tick 452, before the quest starts) and 1106 (ticks 4485-4935) send the
   saw, the hammer (1207,3108) and both planks (1235,3074 and 1238,3076) on every zone load, to
-  everyone: they are now permanent `ground-items.json` spawns with the Wiki's 100-tick respawn. The
+  everyone: the importer (`server/scripts/import-osrs-ground-spawns.mjs`) no longer lists them as the
+  plugin's, so the Wiki rows are imported like their neighbours, with the 100-tick infobox respawn. The
   damaged axe's Inspect had no handler; it now shows the Wiki transcript's "The axe is damaged and
   needs repairing on a whetstone." as an item box like the repaired axe's Wield refusal (no capture
   inspects the axe, so the box form is inferred). Covered by tests only, not replayed in game.

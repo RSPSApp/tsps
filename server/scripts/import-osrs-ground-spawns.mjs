@@ -53,9 +53,6 @@ const OWNED_EXACT = new Map([
   ["2349:1466:9573:0", "TheFinalDawn.Quest.js Teumo's basement barrels"],
   ["946:1646:3095:0", "TheFinalDawn.Quest.js safehouse loot"],
   ["307:1331:3330:0", "ShadowsOfCustodia.Quest.js definition provider"],
-  ["2347:1207:3108:0", "Scrambled.Quest.js per-player hammer"],
-  ["8794:1212:3093:0", "Scrambled.Quest.js per-player saw"],
-  ["960:1238:3076:0", "Scrambled.Quest.js per-player planks"],
   ["245:3018:10353:0", "WineOfZamorak.plugin.js Deep Wilderness Dungeon wine"],
   // Its 7-tick respawn is taken from the Deep Wilderness Dungeon page and captures (4abb2bfb7).
   ["23489:3018:10353:0", "WineOfZamorak.plugin.js Deep Wilderness Dungeon wine"],

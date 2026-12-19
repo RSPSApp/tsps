@@ -10,7 +10,7 @@
  *   cooking      data/cooking.json cookables       smithing    smithing/Data.Smithing (smelting; anvil from the cache's enums)
  *   herblore     data/herblore.json                prayer      data/bones.json (burying), data/bone-altars.json
  *                                                              (offering), the Ectofuntus (grinder, slime, worship)
- *   thieving     data/pickpocketing.json           agility     the courses (Courses.Agility)
+ *   thieving     data/pickpocketing.json, Stalls   agility     the courses (Courses.Agility)
  *   fletching    data/fletching.json               crafting    data/crafting.json (glassblowing, spinning, pottery)
  *   runecrafting Runecrafting.plugin altars()      hunter      hunter/Data.Hunter creatures
  *   farming      farming/Data.Farming CROPS        magic       the combat spells (Data.PlayerSdk)
@@ -182,6 +182,17 @@ function build(core) {
     add({ skill: "thieving", kind: "gather", name: target.name, level: target.level ?? null, xp: target.xp ?? null,
       at: { locs: [], npcs: target.npcs ?? [], option: "Pickpocket" } });
   }
+  // The stalls (Stalls.Thieving STALLS: level, XP, what a theft gives), each a loc clicked with Steal-from. A name the cache spells two ways
+  // ("Gem stall", "Gem Stall"; Keldagrim's and Ape Atoll's Crafting stall, same level and loot) is one row with both. Ape Atoll's stalls
+  // want human form (the default; Stalls.Thieving refuses a monkey), and getting to the island is the route's question, not the row's.
+  const stalls = new Map();
+  for (const [name, stall] of require("../skills/thieving/Stalls.Thieving").STALLS ?? []) {
+    const kept = stalls.get(name.toLowerCase());
+    if (kept) { kept.at.locs.push(name); continue; }
+    stalls.set(name.toLowerCase(), { skill: "thieving", kind: "gather", name, level: stall.level ?? null, xp: stall.xp ?? null,
+      outputs: [...new Set((stall.rewards ?? []).map(([gameval]) => named(gameval)).filter(Boolean))], at: { locs: [name], npcs: [], option: "Steal-from" } });
+  }
+  for (const row of stalls.values()) add(row);
 
   for (const course of require("../skills/agility/courses/Courses.Agility").COURSES ?? []) {
     const level = Math.max(...course.obstacles.map((obstacle) => Number(obstacle.level) || 1));

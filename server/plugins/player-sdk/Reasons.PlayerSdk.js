@@ -354,7 +354,7 @@ const REASONS = Object.freeze({
   "read.smeltingRecipe": "static: the cache and the wiki-style game tables (static data a client also has)",
   "read.shops": "static: the game's shop list (shops.json: each shop's keepers and stock), as the wiki lists it",
   "read.drops": "static: the wiki's monster drop tables (npc-drops.json and its shared tables), as a player looks them up",
-  "read.skillMethods": "static: the skill plugins' own tables and data (Woodcutting TREES, Mining ROCKS, the fishing spots, cooking, smithing, herblore, bones and the altars and Ectofuntus they are offered at, pickpocketing, Agility courses): the facts a player reads on the wiki",
+  "read.skillMethods": "static: the skill plugins' own tables and data (Woodcutting TREES, Mining ROCKS, the fishing spots, cooking, smithing, herblore, bones and the altars and Ectofuntus they are offered at, pickpocketing and the stalls, Agility courses): the facts a player reads on the wiki",
   "read.special": "packets: the equipment container packets and the varps the server set (ClientView)",
   "read.specialActive": "packets: the run energy, weight and varp packets (ClientView)",
   "read.specialEnergy": "packets: the run energy, weight and varp packets (ClientView)",

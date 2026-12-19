@@ -721,6 +721,38 @@ members items from the cache; `{ among: ids }` answers for tools it could get, a
 Shared script modules (the PvP engine) ask `server()` for the turn's reads: for a script that is its own `sdk` view, so only client reads,
 with the same guards, reach them (`server()` resolves to `{ read, queries }` of the turn's sdk); the agent MCP's code gets the full queries.
 
+## The namespace charter
+
+Who gets what, and what never goes where. This is the target layout; the code moves to it in steps and the old paths stay
+as aliases (one deprecation warning each, one release).
+
+| Namespace | Belongs here | Never here | Who gets it |
+|---|---|---|---|
+| `sdk.client.read` (today `sdk.read`) | What a client sees: state from packets, what is on screen, the script's own notes | Static catalogues, rules, anything a client could not see | scripts, drafts, MCP, `sdk.llm` |
+| `sdk.client.queries` | Rules worked out from client state and static data (`canWear`, `maxHit`, `tileBlocked`, `objectExists`, `questComplete`) | Lookup tables, live server reads | same |
+| `sdk.client.write` | Raw client messages and clicks | Anything that skips a click's own checks (`write.send` is off the model's tool list) | same |
+| `sdk.client.actions` | Composed things a player does (walk, fish, bank), built from reads and writes | Server actions | same |
+| `sdk.data.cache` | What the client cache defines: definitions, gameval names, map icons, object index, widget layout | Anything the cache lacks | scripts, plans, MCP |
+| `sdk.data.db` | Generated wiki knowledge (osrsreboxed-db): items, monsters, drops, shops, slayer, prayers, weapon stats | Hand-edited files, anything the fork lacks | scripts, plans, MCP |
+| `sdk.data.server` | Last resort: static facts only server content knows, exported to committed JSON by a script, with a written reason per entry | Live state, runtime content requires | scripts, plans, MCP; a ceiling that only goes down (goal: zero) |
+| `sdk.llm` | A saved script's model; its tools are its own bot's `sdk.client` groups | Admin, plan, server, network, filesystem | saved scripts with a plan grant |
+| `sdk.plan` | Orchestration: plans, triggers, deployment, `sdk.plan.brain` policy | Acting as a bot, calling the model | agent MCP only |
+| `sdk.admin` | Setup, spawning, own-player hacks | Anything a script may use | agent MCP only |
+
+Rules that make it enforceable:
+
+- A script gets `sdk.client` and `sdk.data` (plus `sdk.llm` where granted) and nothing else. A plan gets `sdk.plan` and `sdk.data`, never `sdk.client`.
+- `sdk.read` is client reads only: the `static` list in `READ_SOURCES` is empty and stays empty.
+- Nothing under `sdk.data` requires a content plugin at runtime. Only the exporter (`scripts/player-sdk-data.cjs`) loads content, and its output is committed
+  and checked for staleness by `tests/player-sdk-data.test.cjs`. The content requires still behind `sdk.data` are counted per file in `tests/player-sdk-data.test.cjs`; the count only goes down.
+- Live state never goes in `sdk.data`; it stays a plan-side briefing parameter.
+- A new fact goes in this order: a client read, script memory, a briefing or plan parameter, then `sdk.data`: cache, then db, then server (with a reason).
+- Moving an entry between `cache`, `db` and `server` changes its call path; the old path stays as an alias for one release.
+
+Open questions, answered: `sdk.llm` gets `sdk.data` as read-only tools only when a plan lists them (they are not on by default);
+the script's own read called `client` keeps that name and is not `sdk.client` (its namespace is `sdk.client.read.client` after the rename);
+model tool names stay `<group>_<method>` with the group one of `read`, `queries`, `write`, `actions` (and `data_<bucket>_<name>` for the data tools), so the `NEVER` list in `LlmTools.PlayerSdk.js` stays valid.
+
 ## The namespaces: what is and is not allowed
 
 `sdk` is purely what a client can see and do. Four groups are the client; `sdk.plan` and `sdk.admin` are not. `sdk.llm` is the one group of `sdk` that is not a client's: a granted server capability (`sdk.plan.brain`), for saved scripts only, absent elsewhere (a script feature-detects it), whose model reaches only the bot's own four groups. Each rule below has a test.

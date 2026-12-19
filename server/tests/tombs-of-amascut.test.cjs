@@ -5927,3 +5927,782 @@ test('the palm pays no room points for its water, only the puzzle completion', (
   assert.equal(room.waterOf(player), 0, 'and the container is emptied into it');
 });
 })();
+(() => {
+
+// --------------------------------------------------------------- Path of Het and Akkha
+
+/** A tile with the Location semantics a room's helpers use (transform, equals, distance). */
+const toaPoint = (x, y, z = 0) => new (require('../dist/game/model/Location').Location)(x, y, z);
+
+/** The raid a room reaches through: its members, its area and the points and tasks it writes. */
+function toaRaidStub(players, roomKey) {
+  const raid = {
+    players, original: new Set(players), pathLevels: [0, 0, 0, 0], results: [], settings: { isActive: () => false, mode: 'Normal' },
+    area: { add() {}, detach() {}, enter() {}, postEnter() {}, postLeave() {} },
+    member: () => ({ points: 0, roomPoints: 0, roomScores: [], tallies: {}, damageDone: 0, ghost: false, roomKey }),
+    roomFor: () => raid.room, addPoints() {}, tally() {}, revive() {}, failTask() {}, completeTask() {},
+    scale() {}, pathLevel: () => 0, damageFactor: () => 1, startChallengeState() {}, completeRoomPoints() {},
+    sendCompletionMessages() {}, completePath() {}, completeTaskFor() {},
+  };
+  return raid;
+}
+
+/** A stand-in NPC: the room tells it what to do and the test reads it back. */
+function toaFakeNpc({ id = 0, x = 3673, y = 5407, z = 1, hitpoints = 1000 } = {}) {
+  const npc = {
+    id, hitpoints, max: hitpoints, graphics: [], animations: [], healthBar: null, tints: [], transforms: [], jumps: [],
+    getLocation: () => toaPoint(x, y, z),
+    getId: () => id,
+    getHitpoints: () => npc.hitpoints,
+    setHitpoints: (value) => { npc.hitpoints = value; return npc; },
+    getMaxHitpoints: () => npc.max,
+    setMaxHitpoints: (value) => { npc.max = value; return npc; },
+    setHealthBar: (bar) => { npc.healthBar = bar; },
+    flags: [], moves: [],
+    setFlag: (name) => npc.flags.push(name),
+    hasFlag: (name) => npc.flags.includes(name),
+    getCurrentDefinition: () => ({}),
+    pet: false,
+    setUntargetable() {}, setVisible() {}, setEnabledOps: (mask) => { npc.enabledOps = mask; },
+    teleportInView: (location) => { npc.moves.push([location.getX(), location.getY()]); },
+    setNpcTransformationId: (form) => npc.transforms.push(form),
+    performAnimation: (animation) => npc.animations.push(animation?.getId?.() ?? animation),
+    performGraphic: (graphic) => npc.graphics.push(graphic),
+    tint: (tint) => npc.tints.push(tint),
+    telejump: (location) => npc.jumps.push(location),
+    moveTo() {},
+    getMovementQueue: () => ({ setBlockMovement() {}, reset() {}, size: () => 0 }),
+    getCombat: () => ({ reset() {}, attack() {}, getTarget: () => null, setAttackDelay: (ticks) => npc.attackDelays.push(ticks), getAttackDelay: () => 0, getHitQueue: () => ({ addPendingDamage() {} }) }),
+    attackDelays: [],
+    isRegistered: () => true,
+  };
+  return npc;
+}
+
+/** A Het room with its scheduling, graphics and spawns recorded; `runLater` runs what it queued. */
+function hetFixture(t, options = {}) {
+  const { PluginManager } = require('../dist/plugins/PluginManager');
+  const Shared = require('../plugins/minigames/toa/Shared.TombsOfAmascut');
+  const State = require('../plugins/minigames/toa/RaidState.TombsOfAmascut');
+  const Het = require('../plugins/minigames/toa/Het.TombsOfAmascut');
+  CachePipeline.initialize();
+  Shared.bind({ core: PluginManager.getCoreApi(), emitCustomEvent: () => {} });
+  const player = options.player ?? raidPlayer('het');
+  Object.assign(player, { performAnimation() {}, getLocation: () => toaPoint(3680, 5280, 0) });
+  const raid = toaRaidStub([player], 'HET_PUZZLE');
+  const room = new Het._test.HetPuzzleRoom(raid, Shared.ROOMS.HET_PUZZLE);
+  raid.room = room;
+  room.orbs = new Set();
+  room.layout = new Map();
+  room.miners = new Set();
+  room.lastStep = new Map();
+  room.previousTile = new Map();
+  const queue = [];
+  const graphics = [];
+  const despawned = [];
+  room.roomPlayers = () => [player];
+  room.challengePlayers = (filter) => [player].filter(filter ?? (() => true));
+  room.later = (ticks, action) => queue.push({ ticks, action });
+  room.repeat = (ticks, action) => queue.push({ ticks, action, repeat: true });
+  room.graphic = (id, tile, graphicOptions = {}) => graphics.push({ id, x: tile.x, y: tile.y, ...graphicOptions });
+  room.despawn = (npc) => despawned.push(npc);
+  const runLater = () => {
+    const pending = queue.splice(0);
+    for (const entry of pending) entry.action();
+    return pending.map((entry) => entry.ticks);
+  };
+  return { room, raid, player, State, Shared, Het, queue, graphics, despawned, runLater };
+}
+
+/** A stand-in orb of darkness rolling in `direction` from (x, y). */
+const hetOrb = (x, y, direction, born = -1) => ({ __toaOrb: direction, __toaBorn: born, getLocation: () => toaPoint(x, y) });
+
+test('the strike clears every orb of darkness, each bursting a tile along its direction', (t) => {
+  const { room, player, graphics, despawned } = hetFixture(t);
+  const east = hetOrb(3670, 5280, 'EAST');
+  const west = hetOrb(3689, 5280, 'WEST');
+  room.orbs = new Set([east, west]);
+  room.seal = toaFakeNpc({ id: 11706, x: 3679, y: 5279, z: 0 });
+  room.shakeCameras = () => {};
+  room.takeMirrors = () => {};
+  room.weaken();
+  assert.equal(room.orbs.size, 0, 'live deletes 175 of 175 orbs on the strike tick, none walk on');
+  assert.deepEqual(despawned, [east, west], 'both are gone');
+  // Live: 110 of the 175 strike bursts sit one tile along the orb's direction, 24 on its own tile.
+  assert.deepEqual(graphics.filter((graphic) => graphic.id === 379).map(({ x, y }) => [x, y]),
+    [[3671, 5280], [3688, 5280]], '379 one tile along each orb, not on the orb itself');
+  const bursts = player.sent.filter(([key, id]) => key === 'sendAreaSound' && id === 179);
+  assert.equal(bursts.length, 1, 'the burst sound is not per orb (47 of 175 on live), so it goes out once');
+});
+
+test('an orb of darkness is born on the warned tile and takes its first step a tick later', (t) => {
+  const { room, Shared } = hetFixture(t);
+  let now = 1000;
+  t.mock.method(Shared, 'cycle', () => now);
+  t.mock.method(Shared, 'floorFree', () => true);
+  const walked = [];
+  t.mock.method(Shared, 'walkStraight', (npc, tile) => walked.push([tile.getX(), tile.getY()]));
+  room.orbs = new Set([hetOrb(3670, 5280, 'EAST', 1000)]);
+  room.moveOrbs();
+  // Live: 1886 of 1886 adds sit on the warned tile and 1768 first steps are at add+1.
+  assert.deepEqual(walked, [], 'the orb it just added has not taken a step yet');
+  now = 1001;
+  room.moveOrbs();
+  assert.deepEqual(walked, [[3671, 5280]], 'it takes its own first step a tick later');
+  walked.length = 0;
+  room.orbs = new Set([hetOrb(3688, 5280, 'WEST', 900)]);
+  room.moveOrbs();
+  assert.deepEqual(walked, [[3687, 5280]], 'an orb from an earlier tick rolls on this one');
+});
+
+test('the strike and the completion shake the camera, and it comes back afterwards', (t) => {
+  const { room, player, runLater } = hetFixture(t);
+  room.seal = toaFakeNpc({ id: 11706, x: 3679, y: 5279, z: 0 });
+  room.takeMirrors = () => {};
+  player.sent.length = 0;
+  room.weaken();
+  assert.deepEqual(player.sent.filter(([key]) => key === 'sendCameraShake'), [['sendCameraShake', 2, 2, 10, 10]],
+    'axis 2, random 2, sine 10 at rate 10 on the strike');
+  assert.deepEqual(runLater(), [3], 'reset 3 ticks later');
+  assert.deepEqual(player.sent.filter(([key]) => key === 'sendCameraReset').length, 1);
+  // The completion's own shake, without walking the room's cleanup.
+  room.clearLayout = () => {};
+  room.takeMirrors = () => {};
+  room.setObject = () => {};
+  room.despawn = () => {};
+  room.miners = new Set();
+  room.raid.completeTask = () => {};
+  player.sent.length = 0;
+  room.onComplete();
+  assert.deepEqual(player.sent.filter(([key]) => key === 'sendCameraShake'), [['sendCameraShake', 0, 5, 15, 10]],
+    'axis 0, random 5, sine 15 on the completion');
+  assert.deepEqual(runLater(), [2], 'and back 2 ticks later');
+});
+
+test('the seal is struck from click+1 and hit from click+4, and the room closes a tick after the last hit', (t) => {
+  const { room, player, State, queue, runLater } = hetFixture(t);
+  const { ItemIdentifiers: Items } = require('../dist/util/ItemIdentifiers');
+  Object.assign(player, {
+    getSkillManager: () => ({ getMaxLevel: () => 99, getCombatLevel: () => 126, getCurrentLevel: () => 99, addExperiences() {} }),
+    getEquipment: () => ({ getItems: () => [] }),
+    getInventory: () => ({ contains: (id) => id === Items.RUNE_PICKAXE, getValidItems: () => [], getFreeSlots: () => 1, adds() {}, delete() {} }),
+    getMovementQueue: () => ({ size: () => 0 }),
+  });
+  room.stage = State.STAGE.STARTED;
+  room.weakenedTicks = 10;
+  room.sealHealth = 1;
+  room.seal = toaFakeNpc({ id: 11706, x: 3679, y: 5279, z: 0 });
+  room.complete = () => { room.completed = true; };
+  room.destroySeal(player);
+  assert.deepEqual(queue.map((entry) => entry.ticks).slice(0, 2), [1, 4],
+    'the swing message a tick after the click, the first hit 3 ticks after it');
+  assert.deepEqual(player.messages, [], 'nothing on the click tick itself');
+  assert.deepEqual(runLater(), [1, 4], 'the message, then the hit three ticks after it');
+  assert.ok(player.messages.includes('You swing your pick at the seal.'), 'the message lands with the +1');
+  assert.equal(room.sealHealth, 0, 'the swing lands on the seal');
+  assert.equal(queue[0].ticks, 1, 'the room completes 1 tick after the last hit (live 1800 -> 1801)');
+  runLater();
+  assert.equal(room.completed, true);
+});
+
+test('the rockfall draws six tiles from live’s ring, not from four small boxes', (t) => {
+  const { room, player, graphics } = hetFixture(t);
+  for (let strike = 0; strike < 400; strike++) room.dropRocks();
+  assert.equal(graphics.length, 400 * 6, 'six graphics a strike');
+  assert.ok(graphics.every((graphic) => graphic.id === 60 && graphic.delay === 15), 'rockfall (60) at delay 15');
+  const inRing = ({ x, y }) => x >= 3674 && x <= 3686 && y >= 5274 && y <= 5286
+    && !(x >= 3676 && x <= 3685 && y >= 5279 && y <= 5282);
+  assert.ok(graphics.every(inRing), 'every tile falls inside live’s ring and outside the statues’ block');
+  const seen = new Set(graphics.map(({ x, y }) => `${x},${y}`));
+  // Half of live's 528 rockfall tiles fell outside the four boxes the room used.
+  for (const tile of ['3678,5283', '3682,5274', '3685,5275', '3674,5279', '3686,5286']) {
+    assert.ok(seen.has(tile), `(${tile}) is a tile live drops rocks on`);
+  }
+  assert.equal(player.sent.filter(([key, id]) => key === 'sendAreaSound' && id === 6542).length, 400,
+    'the rockfall sound is an area sound at the room centre');
+});
+
+test('the room’s sounds are positioned, and the beam ends with windbolt_hit', (t) => {
+  const { room, player, Shared } = hetFixture(t);
+  room.layout = new Map();
+  room.blockerAt = (x, y) => (x === 3670 && y === 5280 ? { id: 45459, rotation: 0 } : null);
+  room.beamGraphic = () => {};
+  room.challengePlayers = () => [];
+  player.sent.length = 0;
+  room.fireBeam();
+  const sounds = player.sent.filter(([key]) => key === 'sendAreaSound');
+  assert.deepEqual(sounds[0], ['sendAreaSound', 6540, 3676, 5280, 0, 1, 0, 30],
+    'the beam is at the caster tile with range 30, not a positionless synth');
+  const ends = sounds.filter(([, id]) => id === 6546);
+  assert.deepEqual(ends, [['sendAreaSound', 6546, 3670, 5280, 0, 1, 0, 5]], 'the impact at range 5');
+  const wall = sounds.filter(([, id]) => id === 219);
+  assert.deepEqual(wall, [['sendAreaSound', 219, 3670, 5280, 0, 6, 5, 6]],
+    'windbolt_hit (219), six loops, range 6, on the impact graphic’s delay');
+  assert.equal(player.sent.filter(([key]) => key === 'sendSound').length, 0, 'the room sends no synth sound of its own');
+});
+
+test('a full inventory picking a mirror up says what live says, and the mirror stays', (t) => {
+  const { room, player } = hetFixture(t);
+  const tile = toaPoint(3675, 5271, 0);
+  room.layout = new Map([['3675,5271', { id: 45455, shape: 11, rotation: 1, x: 3675, y: 5271 }]]);
+  player.getInventory = () => ({ getFreeSlots: () => 0, adds() {}, getItems: () => [], getSlotForItemId: () => -1 });
+  room.useMirror(player, { getLocation: () => tile }, 'Pick-up');
+  assert.deepEqual(player.messages, ['You need more space to take this.'],
+    'live, 2 of 2: 227/01762 and 227/01852');
+  assert.ok(room.layout.has('3675,5271'), 'and the mirror is still on the floor');
+});
+
+test('the seal carries live’s headbar, type 10 at its definition’s width', (t) => {
+  const { room } = hetFixture(t);
+  const seal = toaFakeNpc({ id: 11706, x: 3679, y: 5279, z: 0 });
+  room.spawn = () => seal;
+  room.setObject = () => {};
+  room.build();
+  assert.deepEqual(seal.healthBar, { id: 10, width: 100 },
+    'type 10 in 20 of 20 live rooms: full while protected, then a block per pickaxe hit');
+});
+
+/** An Akkha room, built off the real class with its spawns, scheduling and graphics recorded. */
+function akkhaFixture(t) {
+  const { PluginManager } = require('../dist/plugins/PluginManager');
+  const Shared = require('../plugins/minigames/toa/Shared.TombsOfAmascut');
+  const State = require('../plugins/minigames/toa/RaidState.TombsOfAmascut');
+  const Akkha = require('../plugins/minigames/toa/Akkha.TombsOfAmascut');
+  CachePipeline.initialize();
+  Shared.bind({ core: PluginManager.getCoreApi(), emitCustomEvent: () => {} });
+  const player = raidPlayer('akkha', { roomKey: 'HET_BOSS' });
+  Object.assign(player, {
+    tint() {},
+    getPrayerActive: () => [],
+    getLocation: () => toaPoint(3673, 5407, 1),
+  });
+  const raid = toaRaidStub([player], 'HET_BOSS');
+  const room = new Akkha._test.AkkhaRoom(raid, Shared.ROOMS.HET_BOSS);
+  raid.room = room;
+  const queue = [];
+  const graphics = [];
+  const spawned = [];
+  room.spawn = (id, tileValue) => {
+    const npc = toaFakeNpc({ id, x: tileValue.x, y: tileValue.y, z: tileValue.z ?? 1, hitpoints: 1000 });
+    spawned.push(npc);
+    return npc;
+  };
+  room.despawn = () => {};
+  room.setObject = () => {};
+  room.setHourglass = () => {};
+  room.later = (ticks, action) => queue.push({ ticks, action });
+  room.repeat = (ticks, action) => queue.push({ ticks, action });
+  room.graphic = (id) => graphics.push(id);
+  room.roomPlayers = () => [player];
+  room.challengePlayers = (filter) => [player].filter(filter ?? (() => true));
+  const runLater = () => {
+    const pending = queue.splice(0);
+    for (const entry of pending) entry.action();
+    return pending.map((entry) => entry.ticks);
+  };
+  room.build();
+  room.akkha.__toaRoom = room;
+  return { room, raid, player, State, Shared, Akkha, queue, graphics, spawned, runLater };
+}
+
+/** A damage part of a hit, as the engine hands one to a hit-modify handler. */
+function hitPart(damage) {
+  const part = { damage, getDamage: () => part.damage, setDamage: (value) => { part.damage = value; } };
+  return part;
+}
+
+function damageHit(...damages) {
+  const hit = {
+    parts: damages.map(hitPart),
+    getHits() { return hit.parts; },
+    updateTotalDamage() { hit.updated = true; },
+  };
+  return hit;
+}
+
+test('the hit that crosses a health threshold stops on the floor, as live’s does', (t) => {
+  const { room } = akkhaFixture(t);
+  room.akkha.hitpoints = 850;
+  room.akkha.max = 1000;
+  // 80/60/40/20% of 1,000: live reaches 218/436/654/872 of 1,090 exactly, never past.
+  const crossing = damageHit(93);
+  room.clampToFloor(crossing);
+  assert.deepEqual(crossing.parts.map((part) => part.getDamage()), [50], 'the excess is discarded, 850 -> 800');
+  assert.equal(crossing.updated, true, 'the total is updated for the splat');
+  const under = damageHit(30);
+  room.clampToFloor(under);
+  assert.deepEqual(under.parts.map((part) => part.getDamage()), [30], 'a hit that stays above the floor is untouched');
+  room.akkha.hitpoints = 500;
+  const big = damageHit(150);
+  room.clampToFloor(big);
+  assert.deepEqual(big.parts.map((part) => part.getDamage()), [100], 'the next floor down is 400');
+  room.akkha.hitpoints = 850;
+  const spread = damageHit(60, 60);
+  room.clampToFloor(spread);
+  assert.deepEqual(spread.parts.map((part) => part.getDamage()), [0, 50], 'the clamp is spread over the hit’s parts');
+  const below = damageHit(20);
+  room.akkha.hitpoints = 200;
+  room.clampToFloor(below);
+  assert.deepEqual(below.parts.map((part) => part.getDamage()), [20], 'under the last threshold nothing is clamped');
+});
+
+test('his bar reads 0 at the final stand and after the killing blow, which close the room at +3', (t) => {
+  const { room, runLater } = akkhaFixture(t);
+  const Downed = require('../plugins/minigames/toa/Akkha.TombsOfAmascut')._test.akkhaDowned;
+  room.complete = () => { room.completed = true; };
+  room.finalStand();
+  assert.equal(room.akkha.hitpoints, 0, 'live’s bar reads 0 on the transition tick (2231), not 1');
+  assert.equal(room.standing, true);
+  assert.equal(room.falling, false, 'the transition flag is cleared again');
+  // The 0 hitpoints must not re-enter the fall: that would jump straight to the death.
+  room.falling = true;
+  Downed({ npc: room.akkha, preventDeath: false });
+  assert.equal(room.dying, false, 'writing 0 hitpoints does not start the death');
+  room.falling = false;
+  // Nor is a hit on the 0 a killing blow before the restore: he is untargetable for those two ticks.
+  Downed({ npc: room.akkha, preventDeath: false });
+  assert.equal(room.dying, false,
+    'a hit while the bar reads 0 does not close the room early (a defensive invariant: nothing can land there, '
+    + 'the engine drops a hit on a target at 0 hitpoints or one that is untargetable)');
+  runLater();
+  assert.equal(room.akkha.hitpoints, 200, 'and the 20% restore lands two ticks later (live 2234)');
+  assert.equal(room.standReady, true, 'from then a hit is the killing blow');
+  room.akkha.hitpoints = 0;
+  room.akkha.animations.length = 0;
+  room.finalDeath();
+  assert.deepEqual(room.akkha.animations, [], 'nothing on the killing tick');
+  assert.equal(room.akkha.hitpoints, 0, 'the killing blow leaves the bar at 0 (live 2275)');
+  assert.deepEqual(runLater(), [1, 3], 'the death animation at +1, the room over at +3');
+  assert.deepEqual(room.akkha.animations, [9792], 'npc_akkha_death_spear on him');
+  assert.equal(room.akkha.enabledOps, 0, 'his Attack option is cleared with it');
+  assert.equal(room.completed, true);
+});
+
+test('he attacks a full cycle after reappearing from the memory blast', (t) => {
+  const { room } = akkhaFixture(t);
+  room.memoryBlast();
+  const reappear = room.memory[room.memory.length - 1];
+  assert.equal(reappear[0], 0, 'the reappear step is the last of the memory');
+  reappear[1]();
+  assert.deepEqual(room.akkha.attackDelays, [6],
+    'live reappears at 2102 and attacks at 2108, one full cycle; tsps attacked 1-2 ticks later');
+});
+
+test('his hit reaction is the room’s own area sound at his feet, not a synth from the combat table', (t) => {
+  const { room, player } = akkhaFixture(t);
+  const sounds = require('../data/definitions/npc-combat-sounds.json').npcs;
+  for (const id of ['11789', '11790', '11791', '11795', '11797', '11798']) {
+    assert.equal(sounds[id], undefined, `${id} has no synth hit sound of its own`);
+  }
+  assert.deepEqual(sounds['16309'], { hit: [[5688, 0]] }, 'the other NPC that makes 5688 keeps it');
+  player.sent.length = 0;
+  room.hitReaction(room.akkha);
+  assert.deepEqual(player.sent.filter(([key]) => key === 'sendAreaSound'),
+    [['sendAreaSound', 5688, 3673, 5407, 1, 1, 0, 10]],
+    'toa_akkha_defend_01, an area sound of range 10 at the NPC (117 in one live room)');
+});
+
+test('the trailing orbs materialise around you, as live says', (t) => {
+  const { room, player } = akkhaFixture(t);
+  room.trailTicks = 21;
+  player.messages.length = 0;
+  room.tickTimers();
+  assert.deepEqual(player.messages, ['@mes_hl_pur@Magical orbs begin to materialise around you!</col>'],
+    'live 2046 and 2140; 227/00553 says the same, with the client’s purple tag');
+});
+
+test('the immune line goes out with the shadows, not on the crossing tick', (t) => {
+  const { room, player } = akkhaFixture(t);
+  player.messages.length = 0;
+  room.spawnShadows(true);
+  assert.equal(player.messages[0], '@mes_hl_mag@Akkha is currently immune to your attacks, but his shadows are still disrupted.</col>',
+    'both lines on the same tick, one after the hit (live 1867 -> 1868, 4 of 4)');
+  assert.equal(player.messages[1], '@mes_hl_mag@Shadows appear throughout the room!</col>');
+  player.messages.length = 0;
+  room.immune = false;
+  room.isImmune = () => true;
+  room.tickImmunity();
+  assert.deepEqual(player.messages, [], 'the tick loop no longer sends it on the crossing tick');
+});
+
+test('Stay Vigilant keeps his style when he has not attacked since the last special', (t) => {
+  const { room } = akkhaFixture(t);
+  room.stayVigilant = true;
+  const styles = t.mock.method(room, 'changeStyle', () => {});
+  room.autosLeft = 0;
+  room.changeStyleAtSpecial();
+  assert.equal(styles.mock.callCount(), 1, 'five autos landed since the last special: he switches');
+  assert.equal(room.autosLeft, 5, 'and the set is full again');
+  room.changeStyleAtSpecial();
+  assert.equal(styles.mock.callCount(), 1, 'none landed: he stays on his style, and the special still runs');
+  room.stayVigilant = false;
+  room.autosLeft = 7;
+  room.changeStyleAtSpecial();
+  assert.equal(styles.mock.callCount(), 2, 'without the invocation the style always changes');
+});
+
+test('an unstable orb that hits a player bursts and sounds where it hit', (t) => {
+  const { room, player, runLater } = akkhaFixture(t);
+  const orb = toaFakeNpc({ id: 11804, x: 3685, y: 5412, z: 1 });
+  orb.__toaDirection = 'NORTH';
+  room.unstableOrbs = new Set([orb]);
+  room.challengePlayers = () => [player];
+  player.getLocation = () => toaPoint(3685, 5412, 1);
+  player.sent.length = 0;
+  const despawned = t.mock.method(room, 'despawn', () => {});
+  room.moveUnstableOrbs();
+  assert.deepEqual(orb.graphics.map((graphic) => graphic.getId()), [2260], 'akkha_enrage_orb_impact');
+  assert.deepEqual(orb.graphics.map((graphic) => [graphic.delay, graphic.height]), [[10, 158]], 'delay 10, height 158');
+  assert.deepEqual(player.sent.filter(([key]) => key === 'sendAreaSound'),
+    [['sendAreaSound', 5735, 3685, 5412, 1, 1, 10, 4]],
+    'toa_akkha_unstable_orb_impact_01, range 4, delay 10 (live 2272)');
+  assert.equal(room.unstableOrbs.size, 0);
+  runLater();
+  assert.equal(despawned.mock.callCount(), 1, 'then it vanishes');
+});
+
+test('the style switch is an area sound at him, and the blast sounds once a tick', (t) => {
+  const { room, player, Shared } = akkhaFixture(t);
+  player.sent.length = 0;
+  room.changeStyle();
+  assert.deepEqual(player.sent.filter(([key]) => key === 'sendAreaSound'),
+    [['sendAreaSound', 5585, 3673, 5407, 1, 1, 0, 14]],
+    'bcs_akh_spawn_02 at range 14 (live 2044, 2080, 2138)');
+  let now = 500;
+  t.mock.method(Shared, 'cycle', () => now);
+  room.challengePlayers = () => [player];
+  player.sent.length = 0;
+  room.quadrantBlast(true, [0]);
+  room.quadrantBlast(true, [1]);
+  room.quadrantBlast(true, [2]);
+  assert.equal(player.sent.filter(([key, id]) => key === 'sendSound' && id === 5727).length, 1,
+    'three shadows slamming on one tick play one blast sound (live 2006)');
+  now = 501;
+  room.quadrantBlast(true, [3]);
+  assert.equal(player.sent.filter(([key, id]) => key === 'sendSound' && id === 5727).length, 2,
+    'the next tick has its own');
+});
+
+test('he stands in the arena in his spawn form and transforms on the challenge tick', (t) => {
+  const { room, State, spawned } = akkhaFixture(t);
+  assert.equal(spawned[0].id, Npcs.AKKHA, 'akkha_spawn (11789) is what the room adds');
+  room.stage = State.STAGE.STARTED;
+  room.onStart();
+  assert.deepEqual(room.akkha.transforms, [Npcs.AKKHA_2], 'and akkha_melee (11790) lands on the challenge tick');
+});
+
+test('his boss bar and his shadows’ bars are live’s', (t) => {
+  const { room } = akkhaFixture(t);
+  assert.deepEqual(room.akkha.healthBar, { id: 19, width: 100 }, 'bar 19 on every form of his');
+  room.spawnShadows(true);
+  const shadows = room.shadows.filter(Boolean);
+  assert.equal(shadows.length, 4);
+  for (const shadow of shadows) assert.deepEqual(shadow.healthBar, { id: 12, width: 70 }, 'bar 12 on his shadows');
+});
+
+test('his enrage hops are telejumps, so he never blinks out of view for a tick', (t) => {
+  const { room, runLater } = akkhaFixture(t);
+  const moves = [];
+  room.akkha.moveTo = (location) => moves.push(location);
+  room.finalStand();
+  runLater();
+  assert.equal(room.akkha.jumps.length, 1, 'the hop onto his stand is a telejump (live 2237)');
+  assert.deepEqual(moves, [], 'never a moveTo');
+  const fakes = [null, toaFakeNpc({ id: 11798 }), toaFakeNpc({ id: 11798 }), toaFakeNpc({ id: 11798 })];
+  room.fakes = fakes;
+  room.realTile = 0;
+  room.swapHits = 0;
+  room.finalHit(3);
+  runLater();
+  assert.ok(room.akkha.jumps.length >= 2, 'and so is each swap');
+  assert.deepEqual(moves, [], 'his model stays in view on the swap too');
+});
+
+/**
+ * Akkha's registered combat method, as the engine holds it: the plugin's own `register` run against
+ * a recording api, then the class it hands to `registerNpcCombatMethodProvider`.
+ */
+function akkhaCombatMethod(t) {
+  const { PluginManager } = require('../dist/plugins/PluginManager');
+  const { CombatFactory } = require('../dist/game/content/combat/CombatFactory');
+  const { Combat } = require('../dist/game/content/combat/Combat');
+  const Akkha = require('../plugins/minigames/toa/Akkha.TombsOfAmascut');
+  const providers = [];
+  Akkha({
+    core: PluginManager.getCoreApi(), emitCustomEvent: () => {},
+    onCustomEvent() {}, onNpcHitModify() {}, onNpcBeforeDeath() {}, onPlayerDealtDamage() {},
+    registerNpcCombatMethodProvider: (ids, ctor) => providers.push({ ids, ctor }),
+  });
+  const entry = providers[providers.length - 1];
+  return {
+    method: new entry.ctor(), ids: entry.ids, CombatFactory, Combat,
+    CanAttackResponse: require('../dist/game/content/combat/CombatFactory').CanAttackResponse,
+  };
+}
+
+test('he never swings on a tick he steps, and his reach is the corner tile and the tile under him', (t) => {
+  const { room, player, State } = akkhaFixture(t);
+  const { method, ids, CombatFactory, Combat, CanAttackResponse } = akkhaCombatMethod(t);
+  // The engine's own verdict on that refusal: the target is kept and the next tick re-tests reach.
+  const transient = (response) => Combat.prototype.isTransientDenial.call({}, response);
+  const asks = (npc, target) => CombatFactory.canAttack(npc, method, target, true, true);
+  for (const id of [Npcs.AKKHA, Npcs.AKKHA_2, Npcs.AKKHA_3, Npcs.AKKHA_7]) {
+    assert.ok(ids.includes(id), `${id} uses the room's mistakes`);
+  }
+  room.stage = State.STAGE.STARTED;
+  const akkha = room.akkha;
+  let stepped = false;
+  akkha.getMovementQueue = () => ({ steppedThisWorldCycle: () => stepped });
+  akkha.getSize = () => 1;
+  const at = (x, y) => () => toaPoint(x, y, 1);
+  akkha.getLocation = at(3673, 5407);
+  // Beside him, timer ready, and he stepped this tick: live never swings on that tick (0 of 1,399).
+  player.getLocation = at(3674, 5407);
+  stepped = true;
+  const denied = asks(akkha, player);
+  assert.equal(denied, CanAttackResponse.COMBAT_METHOD_NOT_ALLOWED, 'no swing on a tick he steps');
+  assert.equal(transient(denied), true,
+    'the engine keeps the target and the next tick re-tests reach against the player’s new tile');
+  // The same tiles on a tick he does not step: he swings.
+  stepped = false;
+  assert.equal(asks(akkha, player), CanAttackResponse.CAN_ATTACK, 'a tick he swings he does not move');
+  // Ranged and magic obey the same rule.
+  room.formIndex = 1;
+  stepped = true;
+  assert.equal(asks(akkha, player), CanAttackResponse.COMBAT_METHOD_NOT_ALLOWED, 'ranged too (0 of 1,399)');
+  room.formIndex = 1;
+  stepped = false;
+  assert.equal(asks(akkha, player), CanAttackResponse.CAN_ATTACK);
+  room.formIndex = 0;
+  // The corner tile: live swings at a player diagonal to his footprint (1977, 19 of 20).
+  player.getLocation = at(3674, 5408);
+  assert.equal(asks(akkha, player), CanAttackResponse.CAN_ATTACK, 'the corner is in his reach');
+  // The tile under him: live swings there too (2031, 9 of 10).
+  player.getLocation = at(3673, 5407);
+  assert.equal(asks(akkha, player), CanAttackResponse.CAN_ATTACK, 'so is the tile under him');
+  // Two tiles off is out of melee reach, even though the engine's own range is 2 tiles.
+  player.getLocation = at(3675, 5407);
+  assert.equal(asks(akkha, player), CanAttackResponse.COMBAT_METHOD_NOT_ALLOWED, 'but not two tiles off');
+  assert.equal(method.attackDistance(akkha), 2,
+    'melee asks for 2 so the engine’s shared-edge rule stops deciding the corner');
+  room.formIndex = 2;
+  assert.equal(method.attackDistance(akkha), 10, 'magic keeps its 10');
+  room.formIndex = 0;
+  // The cleave uses the same reach: the corner and the player beside him, not the one 2 tiles off.
+  const near = { getLocation: at(3674, 5407) };
+  const corner = { getLocation: at(3674, 5408) };
+  const far = { getLocation: at(3675, 5407) };
+  room.challengePlayers = () => [near, corner, far];
+  const landed = t.mock.method(room, 'landStyled', () => {});
+  room.cleave(near);
+  assert.deepEqual(landed.mock.calls.map((call) => call.arguments[0]), [near, corner],
+    'the cleave reaches one tile of his footprint, corner included');
+});
+
+test('a memory blast’s damage lands a tick after it is sent, so a step out of it is forgiven', (t) => {
+  const { room, player, queue } = akkhaFixture(t);
+  const hits = [];
+  player.getCombat = () => ({ reset() {}, getTarget: () => null,
+    getHitQueue: () => ({ addPendingDamage: (parts) => hits.push(parts[0].getDamage()) }) });
+  room.challengePlayers = () => [player];
+  room.applyEffect = () => {};
+  // The centre tile of quadrant 0, so the blast is at its nearest.
+  let here = toaPoint(3681, 5408, 1);
+  player.getLocation = () => here;
+  room.quadrantBlast(false, [0]);
+  assert.deepEqual(hits, [], 'nothing on the send tick: the player has that tick to move');
+  assert.deepEqual(queue.map((entry) => entry.ticks), [1, 2], 'the near half at +1, the far half at +2');
+  // Live: 6 of 6 players who left a blasted quadrant on the blast's own tick were not hit.
+  here = toaPoint(3673, 5407, 1);
+  for (const entry of queue.splice(0)) entry.action();
+  assert.deepEqual(hits, [], 'a step out of the blasted quadrant is not punished');
+  // A player who stays is hit a tick after the send (the one live hit landed at +1).
+  here = toaPoint(3681, 5408, 1);
+  room.quadrantBlast(false, [0]);
+  const staying = queue.splice(0);
+  staying[0].action();
+  assert.equal(hits.length, 1, 'standing still takes it at +1');
+  // The far half is the room's own model, not a measurement: no live hit landed on a far tile.
+  here = toaPoint(3690, 5409, 1);
+  room.quadrantBlast(false, [0]);
+  const [nearHalf, farHalf] = queue.splice(0);
+  nearHalf.action();
+  assert.equal(hits.length, 1, 'a far tile is not hit with the near half');
+  farHalf.action();
+  assert.equal(hits.length, 2, 'the far half lands at +2');
+});
+
+test('the living shadows do not block him, and he still holds his own tiles', (t) => {
+  const { room, Shared } = akkhaFixture(t);
+  const { NPC } = Shared.core();
+  assert.equal(NPC.WALK_THROUGH_NPCS_FLAG, 'movement:walk-through-npcs');
+  assert.ok(room.akkha.flags.includes(NPC.WALK_THROUGH_NPCS_FLAG),
+    'he steps onto NPCs (his footprint enters a shadow 9 times in a live kill)');
+  // The engine's own predicates, fed his flag set.
+  const engine = (name) => NPC.prototype[name].call({
+    pet: false,
+    hasFlag: (flag) => room.akkha.flags.includes(flag),
+    isOutsideEntityCollision: () => false,
+  });
+  assert.equal(engine('canWalkThroughNPCs'), true, 'so the engine lets him stand on a shadow’s own tile');
+  assert.equal(engine('holdsNpcFlag'), true, 'and he keeps his own NPC tiles');
+});
+
+test('the immune and shadow lines come one tick after the crossing hit, in the real tick order', (t) => {
+  const { room, player, State, queue } = akkhaFixture(t);
+  room.stage = State.STAGE.STARTED;
+  room.akkha.max = 1090;
+  room.akkha.hitpoints = 1090;
+  room.lastHp = 1090;
+  player.messages.length = 0;
+  room.tick();
+  assert.deepEqual(player.messages, [], 'no hit has crossed a threshold yet');
+  // The crossing hit lands after that tick and stops exactly on the floor (live 872 of 1,090).
+  room.akkha.hitpoints = 872;
+  room.tick();
+  assert.deepEqual(player.messages, ['@mes_hl_mag@Akkha is currently immune to your attacks, but his shadows are still disrupted.</col>',
+    '@mes_hl_mag@Shadows appear throughout the room!</col>'],
+  'both lines on the tick after the hit, as live (1867 -> 1868, 4 of 4)');
+  assert.equal(room.shadows.filter(Boolean).length, 4, 'and the shadows are there with them');
+  assert.equal(queue.filter((entry) => entry.ticks === 1).length, 0,
+    'nothing is deferred a further tick, which put the lines at +2');
+});
+
+test('an unstable orb slides, faces its own direction, and ends at a wall without a burst', (t) => {
+  const { room, player, Shared, queue, runLater } = akkhaFixture(t);
+  const { Direction } = Shared.core();
+  const FACING = { NORTH: Direction.NORTH, NORTH_EAST: Direction.NORTH_EAST, EAST: Direction.EAST,
+    SOUTH_EAST: Direction.SOUTH_EAST, SOUTH: Direction.SOUTH, SOUTH_WEST: Direction.SOUTH_WEST,
+    WEST: Direction.WEST, NORTH_WEST: Direction.NORTH_WEST };
+  const spawned = [];
+  room.spawn = (id, tile, options) => {
+    const npc = toaFakeNpc({ id, x: tile.x, y: tile.y, z: 1 });
+    spawned.push({ npc, options, tile });
+    return npc;
+  };
+  room.spawnUnstableOrbs();
+  assert.ok(spawned.length >= 3 && spawned.length <= 6, 'a batch of 3 to 6');
+  for (const { npc, options } of spawned) {
+    const facing = FACING[npc.__toaDirection];
+    // The client shows the spawnangle: it must be the direction the orb travels, not always south.
+    assert.deepEqual([Direction.valueOf(options.face).getX(), Direction.valueOf(options.face).getY()],
+      [facing.getX(), facing.getY()], `${npc.__toaDirection} spawns facing where it goes`);
+  }
+  // A rim start the floor check refuses still takes its first step: live starts orbs there too.
+  const orb = spawned[0].npc;
+  const start = orb.getLocation();
+  const stepped = FACING[orb.__toaDirection];
+  t.mock.method(Shared, 'floorFree', () => false);
+  room.unstableOrbs = new Set([orb]);
+  room.moveUnstableOrbs();
+  assert.deepEqual(orb.moves, [[start.getX() + stepped.getX(), start.getY() + stepped.getY()]],
+    'born on the rim, it moves inwards on its first tick (18 of 63 died here instead)');
+  // From the next step a wall ends it, silently: no 2260, no sound, and it is gone a tick later.
+  const despawned = t.mock.method(room, 'despawn', () => {});
+  const sounds = player.sent.length;
+  room.moveUnstableOrbs();
+  assert.equal(orb.moves.length, 1, 'it does not step into the wall');
+  assert.deepEqual(orb.graphics, [], 'a wall leaves no akkha_enrage_orb_impact (live: 57 of 58 end silently)');
+  assert.equal(player.sent.length - sounds, 0, 'and no sound');
+  assert.equal(room.unstableOrbs.size, 0);
+  assert.deepEqual(queue.map((entry) => entry.ticks), [1], 'it vanishes a tick later');
+  runLater();
+  assert.equal(despawned.mock.callCount(), 1, 'gone, silently');
+});
+
+test('the killing blow in the final stand does not count towards a hop', (t) => {
+  const { room, player, runLater, Shared } = akkhaFixture(t);
+  const filterDamage = require('../plugins/minigames/toa/Akkha.TombsOfAmascut')._test.filterDamage;
+  room.standing = true;
+  room.standReady = true;
+  room.fakes = [null, toaFakeNpc({ id: Npcs.AKKHAS_SHADOW_2 }), toaFakeNpc({ id: Npcs.AKKHAS_SHADOW_2 }),
+    toaFakeNpc({ id: Npcs.AKKHAS_SHADOW_2 })];
+  room.realTile = 0;
+  room.swapHits = 0;
+  const { CombatType } = Shared.core();
+  // A melee hit from the player, as the engine hands one to the hit-modify hook.
+  const hit = (damage) => Object.assign(damageHit(damage),
+    { getCombatType: () => CombatType.MELEE, getAttacker: () => player });
+  room.akkha.hitpoints = 21;
+  room.akkha.animations.length = 0;
+  filterDamage({ npc: room.akkha, hit: hit(21) });
+  assert.equal(room.swapHits, 0, 'the killing blow is not one of the hits that move him (live 2275)');
+  assert.deepEqual(room.akkha.animations, [], 'so there is no vanish on the kill tick');
+  runLater();
+  assert.deepEqual(room.akkha.jumps, [], 'and no hop: he dies where he stood');
+  // A hit that does not reach his hitpoints still counts, and three of them swap him.
+  room.akkha.hitpoints = 40;
+  room.akkha.jumps.length = 0;
+  filterDamage({ npc: room.akkha, hit: hit(5) });
+  filterDamage({ npc: room.akkha, hit: hit(5) });
+  filterDamage({ npc: room.akkha, hit: hit(5) });
+  assert.equal(room.swapHits, 0, 'three hits (2 + one more per player) are the swap');
+  assert.equal(room.akkha.jumps.length, 0, 'the hop is a tick later');
+  runLater();
+  assert.equal(room.akkha.jumps.length, 1, 'and it happens on a hit that is not the kill');
+});
+
+test('the room’s lines use the client’s highlight tags, and an orb’s spawn sound is at the orb', (t) => {
+  const { room, player, Shared } = akkhaFixture(t);
+  room.challengePlayers = () => [player];
+  player.messages.length = 0;
+  room.spawnShadows(true);
+  room.finalStand();
+  room.trailTicks = 21;
+  room.tickTimers();
+  room.trailTicks = 1;
+  room.tickTimers();
+  assert.ok(player.messages.every((message) => !message.includes('<col=')),
+    'live sends the client’s tags, never a hardcoded colour');
+  assert.deepEqual(player.messages.map((message) => message.match(/@mes_hl_\w+@/)?.[0]),
+    ['@mes_hl_mag@', '@mes_hl_mag@', '@mes_hl_mag@', '@mes_hl_pur@', '@mes_hl_gre@'],
+    'immune and the shadows magenta, the orbs purple and their end green');
+  // The trail orb's spawn sound 5722 is an area sound of range 4 at the orb, not a synth on the player.
+  t.mock.method(Shared, 'floorFree', () => true);
+  player.sent.length = 0;
+  room.trailOrbs = new Map();
+  room.spawnTrailOrb(toaPoint(3682, 5409, 1), player);
+  assert.deepEqual(player.sent.filter(([key]) => key === 'sendAreaSound'),
+    [['sendAreaSound', 5722, 3682, 5409, 1, 1, 0, 4]], 'toa_akkha_trail_orb_spawn at range 4');
+  assert.equal(player.sent.filter(([key]) => key === 'sendSound').length, 0, 'and not a synth');
+});
+
+test('his track takes over the arena’s ambience from the challenge start', (t) => {
+  const { room, player, State } = akkhaFixture(t);
+  const het = hetFixture(t);
+  // A puzzle room returns null, which keeps the area's own track: the Path of Het plays toa_path_het (732).
+  assert.equal(het.room.getMusicTrack(het.player), null, 'the Path of Het keeps its area’s track');
+  // The arena: the raid's ambience until the challenge, his own track from it, the ambience after the kill.
+  assert.equal(room.getMusicTrack(player), 730, 'toa_ambience before the challenge starts (live 1804-1829)');
+  room.stage = State.STAGE.STARTED;
+  assert.equal(room.getMusicTrack(player), 739, 'toa_boss_akkha from the start (live 1830 -> 1832)');
+  room.stage = State.STAGE.COMPLETED;
+  assert.equal(room.getMusicTrack(player), 730, 'and the ambience is back after the kill (live 2279)');
+});
+
+test('the seal’s mining damage reaches both of the raid’s damage counters', (t) => {
+  const { room, player, State, Shared, runLater } = hetFixture(t);
+  const member = { points: 0, roomPoints: 0, roomScores: [], tallies: {}, damageDone: 0, roomDamageDone: 0, ghost: false };
+  room.raid.member = () => member;
+  const { ItemIdentifiers: Items } = require('../dist/util/ItemIdentifiers');
+  Object.assign(player, {
+    getSkillManager: () => ({ getMaxLevel: () => 99, getCombatLevel: () => 126, getCurrentLevel: () => 99, addExperiences() {} }),
+    getEquipment: () => ({ getItems: () => [] }),
+    getInventory: () => ({ contains: (id) => id === Items.RUNE_PICKAXE, getValidItems: () => [], getFreeSlots: () => 1, adds() {}, delete() {} }),
+    getMovementQueue: () => ({ size: () => 0 }),
+  });
+  room.stage = State.STAGE.STARTED;
+  room.weakenedTicks = 10;
+  room.sealHealth = 5;
+  room.seal = toaFakeNpc({ id: 11706, x: 3679, y: 5279, z: 0 });
+  room.complete = () => {};
+  player.sent.length = 0;
+  room.destroySeal(player);
+  runLater();
+  assert.equal(member.damageDone > 0, true, 'the raid’s total counts the mining damage');
+  assert.equal(member.roomDamageDone, member.damageDone, 'and so does this challenge’s counter');
+  assert.deepEqual(player.sent.filter(([key]) => key === 'sendVarbit').map(([, id, value]) => [id, value]),
+    [[Shared.VARBIT.DAMAGE_DONE, member.damageDone], [Shared.VARBIT.DAMAGE_DONE_CURRENT, member.roomDamageDone]],
+    'both varbits go out, as they do for a landed hit');
+});
+})();

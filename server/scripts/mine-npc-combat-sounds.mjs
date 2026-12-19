@@ -164,6 +164,13 @@ const SCOPED_SOUNDS = new Map([
     [595, [7693, 7694, 7695]], // the blob's magic: Jal-Ak, Jal-AkRek-Mej, Jal-AkRek-Xil; Jal-AkRek-Ket keeps it
     [598, [7698]], // Jal-Xil's shot; Jal-Zek and every other shooter keep it
     [795, []], [796, []], // Zulrah's toxic cloud fading (bosses/zulrah)
+    // Akkha's own hit reaction: the Path of Het's boss room sends toa_akkha_defend_01 itself, as live
+    // does - an area sound of range 10 at the NPC, where this table's sounds are private synths on
+    // the attacker. Live's rev 227 and rev 243 captures both carry it as a sound_area_v2 on the hit
+    // tick, so nothing here should send it as a synth again; every other NPC keeps it.
+    [5688, [
+        11789, 11790, 11791, 11792, 11793, 11794, 11795, 11796, 11797, 11798, 11799, // Akkha's forms, then his shadows
+    ]],
 ]);
 const isKnown = (sound, npc) => known.has(sound) && (SCOPED_SOUNDS.get(sound)?.includes(npc) ?? true);
 const captured = JSON.parse(fs.readFileSync(path.join(here, "../data/definitions/npc-captured-animations.json"), "utf8")).npcs;

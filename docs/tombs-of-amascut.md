@@ -516,6 +516,112 @@ walks in - tsps sent it at 2201 for a 2206 start, where live is still on the amb
 answers nothing, because it plays no track of its own: its map area keeps `toa_ambience` through the puzzle,
 as live does (the Path of Scabaras is the one that names `toa_path_scabaras`).
 
+## Path of Het and Akkha
+
+Both rooms were compared tick by tick against a live rev-243 solo Expert raid, then every mechanic was re-measured over
+the public Het rooms in the capture set (20 rooms including the main-game one). Where a number below is a count, it is
+one of those measurements; the room's own comment block carries the ticks.
+
+### Test of Strength (Path of Het)
+
+- **The strike clears the orbs of darkness.** Over 88 strikes in 20 rooms (87 in the 19 public rooms and one in the
+  rev-243 raid), 175 of 175 orbs alive on the tick before the shield statue is struck are gone on the strike tick, and
+  none without a strike dies there. Each gets its `shadow_burst_impact` (379) a tile away from where it was: 110 one tile
+  along its direction of travel, 24 on the orb's own tile and 41 on another adjacent tile. The strike's burst sound (179)
+  accompanies 47 of the 175, so live sent one on at most 47 of the 88 strikes; the room sends one per strike, about twice
+  that, and it is the one number here that is modelled rather than measured. The orb cadence is not reset: warnings keep
+  their 7-tick grid across a strike.
+- **The camera shakes on the strike and on the completion**, and nowhere else in the room: axis 2, random 2, sine 10 at
+  rate 10 with the reset 3 ticks later on the strike (3 rooms, identical), and axis 0, random 5, sine 15 at rate 10
+  with the reset 2 ticks later on the completion. The room sends both through the `CameraShake` plugin, which is this
+  file's own pattern (Zebak's death shake goes the same way) - a choice about where a shake comes from, not a
+  measurement; both are combat shakes, so the player's display setting governs them.
+- **A newborn orb starts on the tile that was warned about.** All 1886 captured orb adds land on a 382 warning's tile
+  four ticks after it, and 1768 of their first steps are on the following tick. The room used to move an orb in the tick
+  it was born, which reported it one tile along.
+- **Mining the seal** runs from the click: the swing message a tick later, the first hit 3 ticks after the message (4
+  after the click), then one every 3 ticks, and the room closes the tick after the hit that empties the seal. It used to
+  run 2 ticks early and close 1 tick late.
+- **The rockfall** is 6 graphics at a delay of 15, drawn from the ring x 3674-3686 by y 5274-5286 less the block the
+  statues stand in. 528 captured rockfall tiles cover 123 of those 129; the four small boxes the room used reached 56 of
+  them, so half its bursts fell where live never draws one. Tiles repeat within a strike, as live's do.
+- **Every sound the room's mechanics make is positioned** (`sound_area_v2` at a tile with a range): the beam 6540 at
+  range 30 at the caster, 6538 at range 3 at a mirror, 6536 at range 15 a tile before the shield, the impact's 6546 at
+  range 5, `windbolt_hit` (219, six loops) at range 6 wherever the beam stopped (a wall, the caster, the seal or the
+  shield statue), and the orbs' 6545 and 179 at range 4. The pickaxe, mirror and item sounds stay synthesiser sounds on
+  the player, which is live's own form for them.
+- **A full inventory picking a mirror up** says `You need more space to take this.` (two live samples) and the mirror
+  stays on the floor.
+
+Left as they are: the wall layout order (live repeats a layout and skips in 20 of 74 risings, which the room's strict
+three-layout cycle cannot produce; the recording that would settle it is listed in the findings) and the pickaxe stand's
+full-inventory line, which no capture shows.
+
+### Akkha (Sands of Time)
+
+- **The hit that crosses a threshold stops on the floor.** Live reaches 218, 436, 654 and 872 of 1090 exactly, with the
+  cumulative damage matching each floor and the splat reporting the applied amount; the room used to let the crossing
+  hit run past it every time (877, 651, 398, 166), which brought every later phase, and the enrage, forward. The clamp is
+  applied before the hit lands, so the splat shows what was applied.
+- **His bar reads 0** on the final-stand transition and after the killing blow, as live's does. Writing 0 hitpoints does
+  not re-enter the fall: a flag marks the transition, so the death still comes from the last blow.
+- **A full attack cycle after the memory blast.** He reappears and attacks 6 ticks later (one cycle), where the room
+  attacked 1-2 ticks later, which is the "too fast after a special" a player feels.
+- **His hit reaction** is `toa_akkha_defend_01` (5688) as an area sound of range 10 at his feet, once per hit on him or
+  on a shadow (117 in one live room; a hit that rolls two parts is still one hitsplat). Both captures carry it on the hit
+  tick as an area sound and never as a synth on the attacker, so the shared combat-sound table never sends it for him:
+  the miner's scoped list keeps it for the other NPC that makes it and leaves it to the room.
+- **Wording and ordering:** the trailing orbs materialise *around* you, and the "Akkha is currently immune" line goes out
+  with the shadows a tick after the crossing hit (both live 4 of 4), not on the crossing tick.
+- **Stay Vigilant** keeps his style when he has not attacked since the last special: an auto landed is what lets the next
+  special switch him, and the special still runs either way. It is latent here, not demonstrable: the room only runs a
+  special once its autos are spent, so the no-attack case cannot arise. Live's specials are not gated on landing autos,
+  which is the open item and needs a kill where a special comes before he has attacked.
+- **The death** is a tick after the killing blow - `npc_akkha_death_spear` (9792) on him and all three enrage shadows,
+  their options and graphics cleared, the unstable orbs gone - and the room closes at +3, where it used to play the death
+  on the killing tick and close at +2.
+- **An unstable orb that hits a player** leaves `akkha_enrage_orb_impact` (2260, delay 10, height 158) and
+  `toa_akkha_unstable_orb_impact_01` (5735, range 4, delay 10) on its tile before it vanishes; it used to disappear
+  silently. The style switch's 5585 is an area sound of range 14 at him, and the blast's 5727 goes out once a tick
+  however many shadows slam together (13 blasts in a live kill, one sound each).
+- **His enrage hops are telejumps**: the model stays in view and swaps with the shadow beside it in the same update,
+  instead of dropping out for a tick. The fake beside him is telejumped with it, where live's shadows do not move at
+  all - the room's own model of the swap, disclosed rather than measured.
+- **Bars:** type 19 at width 100 on every form of his and type 12 at width 70 on his shadows, from the shared bar table.
+- **He decides before he moves.** 0 of 1,399 auto-attacks across 20 recordings land on a tick he stepped, and a tick he
+  swings he does not move, so a player who leaves his old tile is never hit: one live kill holds 42 ticks of that kiting
+  with no swing at all. The room stepped first and swung at the tile the player had not left yet - 8 of its 15 melee
+  ticks in one run, 5 of them hitting a player who had already stepped away. A swing already thrown is still not
+  cancelled by the player moving, which is live's too.
+- **His melee reach is one tile of his footprint**, the corner tiles and the tiles under him included (19 of 20 diagonal
+  ticks and 9 of 10 inside-footprint ticks across those recordings). The engine's shared-edge and overlap rules refuse
+  both, so melee asks for a two-tile range and the room's own reach check is what holds him to one tile.
+- **The living shadows do not stop him:** his footprint enters one 9 times in a live kill and he stands on a shadow's own
+  tile on 5 ticks. He walks through NPCs; he keeps his own tiles, and players still stop him.
+- **A threshold's two lines come one tick after the crossing hit** (the immune line, then the shadows; live 4 of 4). The
+  room's tick already sees the hit the tick after it landed and deferred the shadow spawn once more, which put both at +2.
+- **A blast's damage is taken a tick after it is sent**, from the tile the player stands on then: 6 of 6 steps out of a
+  blasted quadrant were not hit, where the room hit all 23 dodges in two runs on the send tick. The far half lands a
+  second tick later, which no capture measures: it is the room's own near/far split, shifted by one.
+- **The killing blow is not one of the hits that move him** in the final stand: live's kill plays no vanish and makes no
+  hop, where the room hopped him onto another tile as he died.
+- **An unstable orb** slides along by an in-view teleport instead of walking, spawns facing the direction it travels, and
+  ends silently at a wall - 57 of 58 in a live kill, where the room burst 32 of 63. Its 2260 impact stays for an orb that
+  hits a player. An orb born on the arena's rim, where live starts them too, takes its first step: 18 of 63 used to die
+  on that check without ever moving.
+- **His music.** The arena's own map area is `toa_boss_akkha` (739), so it used to start with the entry; live runs
+  `toa_ambience` (730) there until the challenge and brings his track in two ticks after it starts (730 throughout
+  1804-1829, 739 from 1832 for a start at 1830, 730 again at 2279 after the kill). The room returns both through
+  `getMusicTrack`, naming the ambience rather than returning null, and the Path of Het puzzle returns null and keeps
+  the area's own `toa_path_het` (732). The other four arenas' rooms need the same ambience-before-the-start line, which
+  is theirs to add, not this patch's.
+- **The room's lines use the client's own tags** - `@mes_hl_mag@`, `@mes_hl_pur@`, `@mes_hl_gre@`, `@mes_hl_red@` - as
+  the rest of the raid does, so the colour follows the player's chat settings, and the trail orb's spawn sound 5722 is an
+  area sound of range 4 at the orb rather than a synth on the player.
+
+Left as they are: the arena entry tile, whose spawn line lives in the shared room table rather than in this room's file,
+and the far half of a blast's damage, which no capture measures.
+
 ## Simplifications
 
 - **Logout and failure:** see `Raid.onLogout`, `Raid.rejoin` and `Retrieval.*` (built from the Wiki and 227/01762).

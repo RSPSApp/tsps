@@ -2112,12 +2112,14 @@ function refuseHouseVengeance(event) {
 }
 
 const hotspotIds = [...Data.HOTSPOT_BY_OBJECT_ID.keys()].filter(id => id >= 0);
-const furnitureObjectIds = [...new Set([
-  ...Data.CONSTRUCTION_BUILDABLES.flatMap(buildable => buildable.objectIds.filter(id => id >= 0)),
-  ...Object.values(Instance.CURTAIN_WALL_DECO),
-])];
 
 function attach(api) {
+  // Read at attach, not at load: Instance.Construction requires this module, so when it is loaded first its
+  // exports are still empty while this file runs.
+  const furnitureObjectIds = [...new Set([
+    ...Data.CONSTRUCTION_BUILDABLES.flatMap(buildable => buildable.objectIds.filter(id => id >= 0)),
+    ...Object.values(Instance.CURTAIN_WALL_DECO),
+  ])];
   EstateAgent.attachEstateAgents(api);
   Servants.attachServants(api);
   Menu.attachMenus(api);

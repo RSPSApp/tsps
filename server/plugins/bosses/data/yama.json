@@ -1663,7 +1663,7 @@
     ]
   },
   "judge": {
-    "about": "Captured: the Judge at the corridor's far end, praying Melee and Missiles (head icon 7; 6 is Missiles and Magic), casting (69) every 4 ticks while the player crosses: two fire surges at its end walk a tile a tick down the corridor (up to 30, Wiki; spot 1466). On the platform it throws a fireball at the player's tile every 5 ticks (about 20 there, 13-18 to itself if it lands under it, Wiki). It is one clock (rev 243 recordings, 74 of 74 casts in 10 phases): the next cast 4 ticks after a surge cast, 5 after a fireball, a fireball when the player ends the due tick at y 10094 or more (`platformY`: a fireball live at (1479, 10094), 940001:2288) and the cavern shakes on its 5th and 10th cast (5-7; the Wiki has the second around the 13th). Hits on it always land at their max (Wiki).",
+    "about": "Captured: the Judge at the corridor's far end, praying Melee and Missiles (head icon 7; 6 is Missiles and Magic), casting (69) every 4 ticks while the player crosses: two fire surges at its end walk a tile a tick down the corridor (up to 30, Wiki; spot 1466). On the platform it throws a fireball at the player's tile every 5 ticks (about 20 there, 13-18 to itself if it lands under it, Wiki). It is one clock (rev 243 recordings, 84 of 84 casts in 10 phases): the next cast 4 ticks after a surge cast, 5 after a fireball, a fireball when the player ends the due tick at y 10094 or more (`platformY`: a fireball live at (1479, 10094), 940001:2288) and the cavern shakes on its 5th and 10th cast (5-7; the Wiki has the second around the 13th). Hits on it always land at their max (Wiki).",
     "npc": 14180,
     "tile": [
       1478,

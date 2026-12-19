@@ -838,7 +838,7 @@ test("a surge walking through a player who jumps past it does no damage, one tha
   assert.equal(hits.filter(([kind]) => kind === "damage").length, 1);
 });
 
-test("the Judge's first fireball comes the tick the player reaches the platform, aimed at the tile they stood on before", () => {
+test("the Judge's first cast on the platform is a fireball, aimed at the tile they stood on before", () => {
   hits.length = 0;
   const projectiles = [];
   const keepProjectile = Hits.projectile;

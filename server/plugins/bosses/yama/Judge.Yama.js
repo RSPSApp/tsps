@@ -142,8 +142,7 @@ function spawnJudge(fight) {
 /**
  * The Judge's turn, in two parts. `process` is the fight's own tick (before the players act): its count and the surges' walk.
  * `cast` runs once the player has acted (the domain's area process), so that what it decides reads where the player is
- * at the end of this tick, as live does (captured: 8 of 9 casts are a fireball exactly when the player has reached the platform
- * that tick, so a tick-perfect crossing gets the first fireball on arrival, not a surge and a fireball a tick later).
+ * at the end of this tick, as live does (captured: a cast is a fireball exactly when the player ends its tick on the platform, 84 of 84).
  */
 function process(fight) {
   const state = fight.judge;
@@ -153,7 +152,7 @@ function process(fight) {
 }
 
 /**
- * One clock for both kinds of cast (captured: 74 of 74 casts in 10 Judge phases): the first a tick after the landing,
+ * One clock for both kinds of cast (captured: 84 of 84 casts in 10 Judge phases): the first a tick after the landing,
  * the next 4 ticks after a surge cast and 5 after a fireball, its kind chosen by where the player ends the tick it is
  * due on (the platform from y `platformY`). A challenger who goes back onto the stones gets surges on that clock, and
  * fireballs again once back on the platform (940001:2242: fireballs at 29, then surges at 34, 38 and 42, a fireball at 46).

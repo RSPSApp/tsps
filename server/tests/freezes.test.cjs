@@ -71,6 +71,17 @@ test("ice spells say 'You have been frozen!' in red as a spam message, and warn 
   }
 });
 
+test("an NPC's ice barrage says 'You have been frozen!' as a game message, not spam", (t) => {
+  // Live: the Lunar Isle Suqahs' ice barrage sends it as a gamemessage (rsprox 241/911550 t8739, 243/930045 t4470).
+  const target = player(t, 2079, 3886), w = world(t, target);
+  const suqah = new core.NPC(core.NpcIdentifiers.SUQAH, new core.Location(2079, 3884));
+  core.CombatSpells.ICE_BARRAGE.onHitCalc(iceHit(suqah, target.p));
+  assert.deepEqual(target.messages, [[core.ChatType.GAME, FROZEN]]);
+  assert.equal(target.p.getTimers().getTicks(core.TimerKey.FREEZE), 32);
+  for (let tick = 1; tick <= 32; tick++) w.tick();
+  assert.equal(target.messages.filter((m) => m === THAW).length, 1, "the thaw warning still follows");
+});
+
 test("bind-type spells land silently and warn that the holding effect is beginning to fade", (t) => {
   const caster = player(t, 3240, 3560), target = player(t, 3240, 3561), w = world(t, caster, target);
   core.CombatFactory.freezeTicks(target.p, 8, null, caster.p, "bind");

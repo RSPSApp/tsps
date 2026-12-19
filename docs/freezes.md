@@ -64,7 +64,10 @@ rsprox captures of Ice Barrage freezes in PvP: recordings 451, 604, 612, 623, 62
 and 2238 (revisions 228 and 233).
 
 - Ice spells: `<col=ef1020>You have been frozen!</col>` as a spam (filterable) game message,
-  sent in the same tick as the impact graphic and the projectile.
+  sent in the same tick as the impact graphic and the projectile. An NPC's ice barrage sends it
+  as a plain game message instead (the Lunar Isle Suqahs: normal-world recordings 241/911550
+  tick 8739 and 243/930045 tick 4470). Those are the only NPC casters recorded; other NPC ice
+  freezes (the Ice Troll King, Mage Arena followers, sea-charting trolls) follow them as ours.
 - `<col=ef1020>The freeze cast upon you is beginning to thaw.</col>` follows 29 ticks after it
   (604, 623 twice, 624, 2238 twice) or 30 ticks (451 twice, 612, 629, 2236 twice). The plugin
   sends it when the freeze has three ticks left as tasks see it, which gives 29 when the target

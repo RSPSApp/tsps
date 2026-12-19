@@ -8,7 +8,10 @@
 // - the Sire stun (3091): the client stamps its own clock and draws 30 seconds from it, whatever the value.
 // A value of 0 hides the buff (except the Sire stun, which runs out by itself).
 // Live starts poison and venom at each hit, with that tick's map_clock, 30 ticks apart, and sends no clear at a
-// cure. Ours: the freeze, Staff of the dead and Sire stun starts, which live has not been recorded sending.
+// cure. Live starts a player's ice barrage freeze with its end tick, map_clock + 32 (normal-world rsprox
+// 242/911931 t2223, 243/922282 t385, 241/911664 t15645), and sends no clear when it thaws. Ours: the clear at a
+// thaw; the start for an NPC's freeze too (the Lunar Isle Suqahs' freezes in 241/911550 and 243/930045 sent none);
+// and the Staff of the dead and Sire stun starts, which live has not been recorded sending.
 const BUFF_BAR_START_SCRIPT = 5931;
 const SIRE_STUN_STRUCT = 3091;
 const FREEZE_STRUCT = 3092;

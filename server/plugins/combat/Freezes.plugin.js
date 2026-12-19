@@ -1,6 +1,6 @@
 /**
  * What a freeze does after it lands (OSRS Wiki: Freeze; rsprox captures, docs/freezes.md):
- * ice spells say so in red, Ice and Bind-type freezes warn the frozen player shortly
+ * ice spells say so in red (spam from a player, a game message from an NPC), Ice and Bind-type freezes warn the frozen player shortly
  * before they end, and a freeze one player puts on another only holds while the two stay
  * within 10 tiles of each other (X and Y only, so a ladder keeps it).
  */
@@ -62,11 +62,22 @@ function watch(target, source, timer, warning) {
   return true;
 }
 
+/**
+ * Live sends "You have been frozen!" as spam when a player's ice spell lands (normal-world rsprox
+ * 243/922282 t384, 242/911931 t2222, 241/911664 t15645: Wilderness ice barrages) and as a game message
+ * when an NPC's does (the Lunar Isle Suqahs' ice barrage: 241/911550 t8739, 243/930045 t4470). Those are
+ * the only NPC casters recorded saying it; ours sends the game message for every NPC ice freeze (the Ice
+ * Troll King, Mage Arena followers, sea-charting trolls) the same way.
+ */
+function appliedChatType(source) {
+  return source?.isNpc?.() === true ? core.ChatType.GAME : core.ChatType.SPAM;
+}
+
 function frozen({ target, source, kind }) {
   if (!target?.isPlayer?.()) return;
   const messages = KINDS[kind] ?? null;
   if (messages?.applied) {
-    target.getPacketSender().sendTypedMessage(core.ChatType.SPAM, messages.applied);
+    target.getPacketSender().sendTypedMessage(appliedChatType(source), messages.applied);
   }
   const holder = heldByPlayer(target, source) ? source : null;
   const warning = messages?.warning ?? null;

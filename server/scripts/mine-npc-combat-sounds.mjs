@@ -31,6 +31,9 @@
 // is) if it read no NpcInfo or no SynthSound lines, or built no NPCs: a plain `>` redirect would empty
 // the table when the input is in another format.
 //
+// `--check-table` reads no captures and exits 1 when a committed entry is a sound the scan would drop
+// (run by tests/mine-npc-combat-sounds.test.cjs).
+//
 // Live sends an NPC's combat sounds as private synths (SynthSound) to the player in the fight, in
 // the same tick as the NPC's own update: a hit sound when the NPC is hit, an attack sound when it
 // plays an attack animation, a death sound when it plays its death animation. The packet names no
@@ -190,8 +193,9 @@ const SCOPED_SOUNDS = new Map([
     [312, []], // Darkmeyer Frank's petting sound (npcs/DarkmeyerFrank)
     [606, []], [607, []], // the Hunter lizard trap's spook and escape (skills/hunter/Dungeon.Hunter)
     [882, []], // a juvenile vampyre dusting when cured (npcs/vampyrejuveniles), not a combat death
-    // Scripted fights that never attack through the combat hooks: the Echo Dusk's cone, on the same id (7888)
-    // the normal Grotesque Guardians fight attacks with; Kephri's throw, her room resetting her combat;
+    // Scripted fights whose sounds the combat hooks don't add: the Echo Dusk's cone, on the same id (7888) the
+    // normal Grotesque Guardians fight attacks with (its hook swing says it plays its own sounds); Kephri's
+    // throw, her room resetting her combat;
     // Ba-Ba's boulder wave and rockfall, area sounds of her room's script (the Wardens' Ba-Ba keeps 6014).
     [428, []], [1471, []], [6435, []], [5960, []], [6014, []],
 ]);

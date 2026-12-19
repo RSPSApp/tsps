@@ -21590,6 +21590,73 @@ test('Desert Treasure II stored gear overflow uses a real Bank: empty slots, a g
 });
 
 
+test('Desert Treasure II stored gear overflow goes to the bank tab that already holds the item', () => {
+  const { api, handlers } = mockApi();
+  require('../plugins/quests/quests/DesertTreasureII.Quest')(api);
+  const { Item, Bank } = api.core;
+  const { Player } = require('../dist/game/entity/impl/player/Player');
+  const WHIP = 4151, LOGS = 1511, COINS = 995, SHARK = 385;
+  const recover = handlers.custom.get('dt2:sucellus-prison-return-stash')[0];
+  // Fresh item arrays: new banks start from shared defaults, so writing a slot in place would leak across tabs.
+  const put = (player, tab, slot, item) => {
+    const items = player.getBank(tab).getItems().map(held => held.clone());
+    items[slot] = item;
+    player.getBank(tab).setItems(items);
+  };
+  const run = (stored, arrange) => {
+    const player = new Player(null);
+    player.setRegistered(true);
+    player.getSession = () => ({ sendClientPacket: () => true, write() {} });
+    player.setAttribute('quest.desert_treasure_ii.stage', 9);
+    player.setAttribute('desert-treasure-ii:sucellus-prison-gear', { inventory: stored,
+      equipment: Array.from({ length: 14 }, () => [-1, 0, null]) });
+    const bag = player.getInventory().getItems();
+    for (let slot = 0; slot < bag.length; slot++) bag[slot] = new Item(LOGS);
+    player.sendMessage = () => {};
+    // Tabs hold something, as a real bank's do (an empty tab closes up on refresh).
+    for (let tab = 0; tab < 4; tab++) put(player, tab, 9, new Item(2000 + tab, 1));
+    arrange(player);
+    const request = { player, restored: false };
+    recover(request);
+    return { player, request };
+  };
+  const count = (player, id) => {
+    let stacks = 0, amount = 0;
+    for (let tab = 0; tab < Bank.TOTAL_BANK_TABS; tab++) for (const item of player.getBank(tab).getItems()) {
+      if (item.getId() === id) { stacks++; amount += item.getAmount(); }
+    }
+    return { stacks, amount };
+  };
+  // Its placeholder in tab 1 is filled; tab 0 gets no second copy.
+  let r = run([[WHIP, 1, null]], player => { put(player, 1, 0, new Item(WHIP, 0)); });
+  assert.equal(r.request.restored, true);
+  assert.deepEqual([r.player.getBank(1).getItems()[0].getId(), r.player.getBank(1).getItems()[0].getAmount()], [WHIP, 1]);
+  assert.deepEqual(count(r.player, WHIP), { stacks: 1, amount: 1 });
+  // A coin stack in tab 1 takes the stored coins as one stack.
+  r = run([[COINS, 500, null]], player => { put(player, 1, 3, new Item(COINS, 700)); });
+  assert.equal(r.request.restored, true);
+  assert.equal(r.player.getBank(1).getItems()[3].getAmount(), 1200);
+  assert.deepEqual(count(r.player, COINS), { stacks: 1, amount: 1200 });
+  // Two overflow items bound for different tabs: each lands where it is held, both commit together.
+  r = run([[WHIP, 1, null], [SHARK, 3, null]], player => {
+    put(player, 2, 0, new Item(WHIP, 0));
+    put(player, 3, 1, new Item(SHARK, 4));
+  });
+  assert.equal(r.request.restored, true);
+  assert.deepEqual(count(r.player, WHIP), { stacks: 1, amount: 1 });
+  assert.equal(r.player.getBank(2).getItems()[0].getAmount(), 1);
+  assert.equal(r.player.getBank(3).getItems()[1].getAmount(), 7);
+  // An item banked nowhere still goes to tab 0.
+  r = run([[WHIP, 1, null]], () => {});
+  assert.equal(r.player.getBank(0).getItems().filter(item => item.getId() === WHIP).length, 1);
+  // A stack that would pass the limit refuses and leaves every tab as it was.
+  r = run([[COINS, 2000000000, null]], player => { put(player, 1, 0, new Item(COINS, 2000000000)); });
+  assert.equal(r.request.restored, false);
+  assert.equal(r.player.getBank(1).getItems()[0].getAmount(), 2000000000);
+  assert.ok(r.player.getAttribute('desert-treasure-ii:sucellus-prison-gear'));
+});
+
+
 test('Song of the Elves disguise uses real message events and continues Edmond’s briefing', () => {
   const { api, handlers } = mockApi();
   require('../plugins/quests/quests/SongOfTheElves.Quest')(api);

@@ -7122,22 +7122,35 @@ module.exports = function registerDesertTreasureII(api) {
       return null;
     }
     const bank = overflow.length ? player.getBank(0) : null;
-    const bankItems = bank?.getItems().map(item => item.clone());
     const { Bank } = api.core;
     const room = bank && typeof bank.freeSlot === "function"
       ? { left: Bank.freeSlots(player), max: Bank.MAX_SLOTS } : null;
+    // Working copies of the tabs the overflow touches, committed together or not at all.
+    const tabs = new Map();
+    const tabItems = tab => {
+      if (!tabs.has(tab)) tabs.set(tab, player.getBank(tab).getItems().map(item => item.clone()));
+      return tabs.get(tab);
+    };
+    const holds = (items, id) => items.some(slot => slot.getId() === id);
+    // The tab already holding the item (a stack or its own placeholder), else tab 0.
+    const tabFor = id => {
+      if (!room) return 0;
+      for (const [tab, items] of tabs) if (holds(items, id)) return tab;
+      const tab = Bank.getTabForItem(player, id);
+      return tab !== 0 && tab !== Bank.BANK_SEARCH_TAB_INDEX && holds(player.getBank(tab).getItems(), id) ? tab : 0;
+    };
     for (const item of overflow) {
       // The bank keeps items unnoted.
       const unnoted = item.getDefinition().unNote();
       const banked = unnoted === item.getId() ? item : new Item(unnoted, item.getAmount(), item.getMeta?.() ?? null);
-      if (!place(bankItems, banked, true, room)) {
+      if (!place(tabItems(tabFor(banked.getId())), banked, true, room)) {
         player.sendMessage("Make room in your bank before recovering your belongings. Nothing has been moved.");
         return null;
       }
     }
     inventory.setItems(bag);
     equipment.setItems(worn);
-    if (bank) { bank.setItems(bankItems); bank.refreshItems(); }
+    for (const [tab, items] of tabs) { const target = player.getBank(tab); target.setItems(items); target.refreshItems(); }
     inventory.refreshItems();
     equipment.refreshItems();
     return overflow;

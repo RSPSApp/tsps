@@ -28,6 +28,7 @@ const Rewards = require("./Rewards.Colosseum");
 const { ModifierSet, byKey } = require("./Modifiers.Colosseum");
 const CombatAchievements = require("./CombatAchievements.Colosseum");
 const Scoreboard = require("./Scoreboard.Colosseum");
+const { sendBossKillCount } = require("../../interface/BossKillCount.plugin");
 
 const ATTR_RUN = "colosseum:run";
 const WAVE_START_DELAY = 5;
@@ -689,7 +690,7 @@ class ColosseumRun {
     const best = Number(player.getAttribute(Scoreboard.ATTR.BEST)) || 0;
     const waves = Number(player.getAttribute(Scoreboard.ATTR.WAVES)) || 0;
     const ticks = this.totalTicks;
-    player.sendMessage(`Your Sol Heredit kill count is: <col=ff0000>${kills}</col>.`);
+    sendBossKillCount(player, `Your Sol Heredit kill count is: <col=ff0000>${kills}</col>.`);
     // Live, in this order (1150 t14991): the lifetime kill count, the run time as the latest kill's
     // and, when it beats the previous one, as the best, then the lifetime wave count (wave 12's, the
     // one completeWave leaves out), and only then the lines.

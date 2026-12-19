@@ -466,25 +466,39 @@ test("powered staves attack 3 ticks faster, never below 1; a one-handed one's ma
   }
 });
 
-test("Regenerated air runes: a 15% chance to restore 1 prayer per rune", () => {
+test("Regenerated air runes: 15% per rune for one prayer point", () => {
   const { pacts, others } = cast("airregen", "talent_airrune_regen_prayer_restore");
   pacts.getSkillManager().setCurrentLevels(core.Skill.PRAYER, 50, false);
-  Math.random = () => 0.1;
+  Math.random = () => 0.29;
+  regen(pacts, "rune", I().AIR_RUNE, 2);
+  assert.equal(level(pacts, core.Skill.PRAYER), 51, "two runes give 30% to restore one");
+  Math.random = () => 0.44;
   regen(pacts, "rune", I().AIR_RUNE, 3);
-  assert.equal(level(pacts, core.Skill.PRAYER), 53);
+  assert.equal(level(pacts, core.Skill.PRAYER), 52, "three runes give 45% to restore one");
+  Math.random = () => 0;
+  regen(pacts, "rune", I().AIR_RUNE, 7);
+  assert.equal(level(pacts, core.Skill.PRAYER), 53, "multiple runes never restore more than one");
   regen(pacts, "rune", I().AIR_RUNE, 3, false);
   assert.equal(level(pacts, core.Skill.PRAYER), 53, "not a combat spell");
-  Math.random = () => 0.2;
+  Math.random = () => 0.9;
   regen(pacts, "rune", I().AIR_RUNE, 3);
-  assert.equal(level(pacts, core.Skill.PRAYER), 53, "outside 15%");
+  assert.equal(level(pacts, core.Skill.PRAYER), 53, "outside 45%");
   Math.random = () => 0;
   regen(pacts, "rune", I().SMOKE_RUNE, 2);
-  assert.equal(level(pacts, core.Skill.PRAYER), 55, "a smoke rune is an air rune");
+  assert.equal(level(pacts, core.Skill.PRAYER), 54, "a smoke rune is an air rune");
   for (const other of others) {
     other.getSkillManager().setCurrentLevels(core.Skill.PRAYER, 50, false);
     regen(other, "rune", I().AIR_RUNE, 3);
     assert.equal(level(other, core.Skill.PRAYER), 50);
   }
+});
+
+test("Regenerated air rune prayer is capped at the base level", () => {
+  const { pacts } = cast("airregencap", "talent_airrune_regen_prayer_restore");
+  pacts.getSkillManager().setCurrentLevels(core.Skill.PRAYER, 98, false);
+  Math.random = () => 0.1;
+  regen(pacts, "rune", I().AIR_RUNE, 3);
+  assert.equal(level(pacts, core.Skill.PRAYER), 99);
 });
 
 test("Regenerated water runes heal 1 each", () => {

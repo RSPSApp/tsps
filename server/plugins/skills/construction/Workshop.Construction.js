@@ -139,7 +139,7 @@ function paint(player, entry) {
   if (needs.some((id) => !player.getInventory().contains(id))) {
     if (entry.missing) return say(player, entry.missing);
     const item = ItemDefinition.forId(needs[0]).getName().toLowerCase();
-    return player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new ItemStatementDialogue(0, needs[0], `You need a ${item}.`)));
+    return player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new ItemStatementDialogue(0, needs[0], `You need ${/^[aeiou]/.test(item) ? "an" : "a"} ${item}.`)));
   }
   player.performAnimation(new Animation(entry.seq));
   for (const id of needs) player.getInventory().delete(id, 1);

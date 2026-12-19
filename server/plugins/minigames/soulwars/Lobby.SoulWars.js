@@ -49,6 +49,11 @@ function waiting(player) {
   return at.getZ() === 0 && Common.inBox(at, Common.data.lobby.waiting) && !Match.gameOf(player);
 }
 
+/** Wiki, Snow: snow cannot fall in Soul Wars' waiting area or in a game ("snow:allowed" from the holiday toys). */
+function noSnow(request) {
+  if (Match.gameOf(request.player) || (request.location.getZ() === 0 && Common.inBox(request.location, Common.data.lobby.waiting))) request.allowed = false;
+}
+
 function waitingPlayers() {
   return [...source.players()].filter((player) => player?.isRegistered?.() && waiting(player));
 }
@@ -222,6 +227,7 @@ function attachLobby(api) {
   api.onPlayerLogout(forget);
   api.onCustomEvent("bounty-hunter:weapon-area", allowBountyHunterWeapons);
   api.onCustomEvent("combat:safe-pvp", describeSafePvp);
+  api.onCustomEvent("snow:allowed", noSnow);
   Common.every(tick);
 }
 

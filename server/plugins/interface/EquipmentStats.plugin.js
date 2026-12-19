@@ -237,7 +237,8 @@ function update(player) {
 
 /**
  * Mid-teleport, mid-obstacle, held by a loc's delay (a ladder climb), mid forced move (a ditch
- * jump) or dying: live drops the click (rsprox 228/02229 t236-238, 227/1000370 t25076).
+ * jump) or dying: live drops the click. Recorded only in Leagues V (rsprox 228/02229 t236-238,
+ * 227/1000370 t25076; corroboration only).
  */
 function inDelayedAction(player) {
   const movement = player.getMovementQueue();
@@ -247,8 +248,9 @@ function inDelayedAction(player) {
 
 /**
  * An object or NPC clicked from in reach this tick, so it runs this cycle: live runs it and the
- * screen does not open (rsprox 228/02229 t236, a passageway clicked on the same tick). A route
- * with steps left is cancelled instead (227/1000561 t12352).
+ * screen does not open. A route with steps left is cancelled instead. Both are recorded only in
+ * Leagues V (rsprox 228/02229 t236, a passageway clicked on the same tick; 227/1000561 t12352;
+ * corroboration only). docs/interface-interruption.md.
  */
 function interactionDueNow(player) {
   const movement = player.getMovementQueue();

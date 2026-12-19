@@ -978,7 +978,7 @@ export class Combat {
 
     /**
      * An opponent (target or attacker) that has started dying: live still counts the fight until
-     * it is removed (rsprox 227/01885 t20818-20821, 240/1001355 t1962-1969). NPC.appendDeath notes it.
+     * it is removed (rsprox 240/1001355 t1962-1969; 227/01885 t20818-20821 is Leagues V, corroboration only). NPC.appendDeath notes it.
      */
     public noteDyingOpponent(opponent: Mobile): void {
         if (this.target === opponent || this.attacker === opponent) this.dyingOpponent = opponent;

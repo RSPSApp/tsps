@@ -635,7 +635,7 @@ function defineDoorData({ ObjectIdentifiers: O, Sound }) {
       openSoundId: 62,
     })),
     // Haunted Mine crane-room door (hauntedmine_boss_door 4962), rev 243 normal-world recordings
-    // 923562 ticks 1415-1418 (west) and 1919-1922 (east), 923328 ticks 1269-1272: inviswall on the
+    // 923562 ticks 1415-1418 (east to west) and 1919-1922 (west to east), 923328 ticks 1269-1272: inviswall on the
     // doorway, inactivepoordoor (1539) rotation 1 a tile west, door_open (62) as the opener steps
     // across the tick after arriving, and the closed door back two ticks later.
     Object.freeze({

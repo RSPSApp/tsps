@@ -125,8 +125,8 @@ doors: on Open the opener walks up, and the tick after arriving the doorway gets
 the player steps across (2799→2798 from the east, 2798→2799 from the west). The closed door is back
 two ticks later, so nobody else walks through an opening. The crystal doors 4963/4964 are unchanged.
 
-Source: rev 243 normal-world recordings 923562 ticks 1413–1418 (west) and 1918–1922 (east),
-923328 ticks 1268–1272 (west); 923508 and 930069 show the same swap. The earlier Leagues V
+Source: rev 243 normal-world recordings 923562 ticks 1413–1418 (Open from the east, crossing west) and 1918–1922 (Open from the west,
+crossing east), 923328 ticks 1268–1272 (from the east); 923508 and 930069 show the same swap. The earlier Leagues V
 recording 1768 (no swap) no longer decides it. Checks in
 `server/tests/haunted-mine-crystal-door.test.cjs` send real ClientConnection Open packets and cover
 approach timing in both directions, the swap and restore, a blocked opener, another player, a

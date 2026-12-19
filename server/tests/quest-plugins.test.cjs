@@ -12591,8 +12591,8 @@ test('Duradel’s notes can be reclaimed until read, are kept on Read and only g
  const {api}=mockApi(),attrs=new Map(),items=new Map(),dialogues=[];let xp=0;
  const {Player}=require('../dist/game/entity/impl/player/Player'),bank=new Player(null).getBank(0);
  const shown=()=>JSON.stringify([...(dialogues.at(-1)?.dialogues?.values?.()??[])]);
- const inventory={contains:id=>(items.get(id)||0)>0,getFreeSlots:()=>28,deleteNumber:(id,n)=>items.set(id,(items.get(id)||0)-n),adds:(id,n)=>items.set(id,(items.get(id)||0)+n)};
- const player={getInventory:()=>inventory,getBank:()=>bank,getAttribute:k=>attrs.get(k),setAttribute:(k,v)=>attrs.set(k,v),getSkillManager:()=>({getCurrentLevel:()=>70,getExperience:()=>0,canGainExperience:()=>true,addExperience:(skill,amount)=>{assert.equal(skill,api.core.Skill.SLAYER);xp+=amount;}}),getDialogueManager:()=>({startDialogues:c=>dialogues.push(c)}),sendMessage(){}};
+ const inventory={contains:id=>(items.get(id)||0)>0,getAmount:id=>items.get(id)||0,getFreeSlots:()=>28,deleteNumber:(id,n)=>items.set(id,(items.get(id)||0)-n),adds:(id,n)=>items.set(id,(items.get(id)||0)+n)};
+ const player={getInventory:()=>inventory,getEquipment:()=>({getAmount:()=>0}),getBank:()=>bank,getBanks:()=>[bank],getAttribute:k=>attrs.get(k),setAttribute:(k,v)=>attrs.set(k,v),getSkillManager:()=>({getCurrentLevel:()=>70,getExperience:()=>0,canGainExperience:()=>true,addExperience:(skill,amount)=>{assert.equal(skill,api.core.Skill.SLAYER);xp+=amount;}}),getDialogueManager:()=>({startDialogues:c=>dialogues.push(c)}),sendMessage(){}};
  const f=require('../plugins/quests/wgs/Rewards.WhileGuthixSleeps')({api,stage:()=>900,held:(p,id)=>inventory.contains(id),give:(p,id)=>{inventory.adds(id,1);return true;},val:(p,k)=>attrs.get(k)||0,ATTRIBUTES:[]});
  const condition=id=>f.condition({player,stepId:id,pages:[{page:'While Guthix Sleeps'}]});
  assert.equal(condition('omXWyi'),true);f.action({player,npcId:13623,stepId:'PGNPip'});assert.equal(items.get(29596),1);
@@ -12632,7 +12632,7 @@ test('WGS completed alliance talks stay post-quest and Silif only replaces missi
  const {api}=mockApi(),played=[],given=[];let slots=1;
  const {Player}=require('../dist/game/entity/impl/player/Player'),bank=new Player(null).getBank(0);
  bank.setItem(0,new api.core.Item(29568,1));bank.setItem(1,new api.core.Item(29570,0));
- const player={getLocation:()=>new api.core.Location(2990,3343),getEquipment:()=>({contains:id=>id===29566}),getBank:()=>bank,getInventory:()=>({getFreeSlots:()=>slots}),sendMessage(){}};
+ const player={getLocation:()=>new api.core.Location(2990,3343),getEquipment:()=>({contains:id=>id===29566,getAmount:id=>id===29566?1:0}),getBank:()=>bank,getBanks:()=>[bank],getInventory:()=>({getFreeSlots:()=>slots,getAmount:()=>0}),sendMessage(){}};
  const f=require('../plugins/quests/wgs/Alliance.WhileGuthixSleeps')({api,stage:()=>900,held:()=>false,give:(p,id)=>given.push(id),play:(p,id,variant)=>played.push(variant)});
  for(const npcId of[13540,13543,13511])assert.equal(f.group({player,npcId}),true);
  assert.deepEqual(played,['post-quest-dialogue-talking-to-idria','post-quest-dialogue-talking-to-akrisae','post-quest-dialogue-talking-to-thaerisk']);

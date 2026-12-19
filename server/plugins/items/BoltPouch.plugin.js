@@ -320,10 +320,9 @@ function isHirko(definition) {
   return definition?.getName?.() === HIRKO;
 }
 
-/** A pouch on the player or in a bank tab; a bank placeholder (the pouch's id at amount 0) owns nothing. */
+/** A pouch on the player or in a bank tab (Bank.owns: a bank placeholder, the pouch's id at amount 0, owns nothing). */
 function owns(player) {
-  const searchTab = core.Bank?.BANK_SEARCH_TAB_INDEX;
-  return hasPouch(player) || (player.getBanks?.() ?? []).some((bank, tab) => tab !== searchTab && (bank?.getAmount?.(core.ItemIdentifiers.BOLT_POUCH) ?? 0) > 0);
+  return hasPouch(player) || core.Bank.owns(player, core.ItemIdentifiers.BOLT_POUCH);
 }
 
 function canPay(player) {

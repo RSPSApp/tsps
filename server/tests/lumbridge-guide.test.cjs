@@ -29,8 +29,8 @@ function player({ unlocked = false, questDone = true, free = 1, ownedAt, ownedId
   const p = {
     questDone, messages: [],
     getAttribute: key => attributes.get(key), setAttribute: (key,value) => attributes.set(key,value),
-    getInventory: () => ({ contains: id => items.has(id), getFreeSlots: () => free, adds: (id,n) => { items.set(id,(items.get(id)||0)+n); return true; }, deleteNumber: id => items.delete(id) }),
-    getEquipment: () => ({ contains: id => ownedAt === 'equipment' && id === ownedId }),
+    getInventory: () => ({ contains: id => items.has(id), getAmount: id => items.get(id) ?? 0, getFreeSlots: () => free, adds: (id,n) => { items.set(id,(items.get(id)||0)+n); return true; }, deleteNumber: id => items.delete(id) }),
+    getEquipment: () => ({ contains: id => ownedAt === 'equipment' && id === ownedId, getAmount: id => (ownedAt === 'equipment' && id === ownedId ? 1 : 0) }),
     getBanks: () => ownedAt === 'bank' ? [{ contains: id => id === ownedId, getAmount: id => (id === ownedId ? 1 : 0) }] : [],
     getPacketSender: () => sender, sendMessage: text => p.messages.push(text), items,
   };

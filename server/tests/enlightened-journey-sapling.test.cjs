@@ -128,3 +128,19 @@ test('a planted sapling (the new record) is left alone at login', (t) => {
   assert.equal(f.p.getInventory().getAmount(AUGUSTES_SAPLING), 0);
   assert.deepEqual(f.p.getAttribute(SAPLING_KEY), planted);
 });
+
+test("Auguste's lost-item checks: a placeholder in a real bank (amount 0) is not owned, a banked item is", (t) => {
+  const f = actor(t, { items: [] });
+  const ask = (stepId) => PM.emitNpcDialogueCondition({ npcId: core.NpcIdentifiers.AUGUSTE, player: f.p, stepId });
+  const bank = f.p.getBank(0);
+  const I = core.ItemIdentifiers;
+  for (const [id, owned, lost] of [[AUGUSTES_SAPLING, 'kuyqhV', 'KYWowe'], [I.BOMBER_JACKET, 'h866A5', 'w_NjLo'], [I.BOMBER_CAP, 'bOybQz', 'oNjpBD']]) {
+    bank.setItem(0, new core.Item(id, 0));
+    assert.equal(bank.contains(id), true, 'the real bank keeps the amount-0 placeholder');
+    assert.deepEqual([ask(owned), ask(lost)], [false, true], `${id}: a placeholder is not owned`);
+    bank.setItem(0, new core.Item(id, 1));
+    assert.deepEqual([ask(owned), ask(lost)], [true, false], `${id}: banked is owned`);
+    bank.setItem(0, new core.Item(-1, 0));
+    f.p.getInventory().resetItems();
+  }
+});

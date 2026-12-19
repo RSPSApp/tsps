@@ -4687,6 +4687,44 @@ test("an ent's flower stepped on; an ent seed exchanged for a nest", (t) => {
   assert.ok(done(f, "exchange-an-ent-seed-with-an-ent"));
 });
 
+// Wiki (Ent seed): one of six results is a clue nest. It names no tier, so the nest is a beginner one; a player
+// who already owns that tier's clue gets another nest, and the other results still come at the other draws.
+test("an ent seed can be exchanged for a clue nest, or another nest for a player who owns that clue", (t) => {
+  const f = pactsCharacter(t);
+  const inventory = f.player.getInventory();
+  const I = core.ItemIdentifiers;
+  const ent = core.NPC.create(core.CacheDefinitions.getNpcId("ent_totems_ent_destination_1"), f.player.getLocation().clone());
+  const exchange = () => PM.emitItemOnNpc({ player: f.player, target: ent, item: new core.Item(31018), itemId: 31018,
+    definition: ent.getCurrentDefinition(f.player), npcId: ent.getContentId(f.player), slot: 0, handled: false });
+  const nests = () => [5074, 22798, 5070, 5071, 5072].filter((id) => inventory.getAmount(id) > 0);
+  const nestOrBox = () => [I.CLUE_NEST_BEGINNER_, I.SCROLL_BOX_BEGINNER_].filter((id) => inventory.getAmount(id) > 0);
+  const random = t.mock.method(Math, "random", () => 0.99);
+  inventory.adds(31018, 2);
+  exchange();
+  assert.equal(inventory.getAmount(31018), 1);
+  assert.equal(nestOrBox().length, 1, `the sixth result is a beginner clue nest or scroll box: ${inventory.getItems().map((i) => i?.getId())}`);
+  assert.deepEqual(nests(), [], "no other nest with it");
+  assert.ok(done(f, "exchange-an-ent-seed-with-an-ent"));
+  exchange();
+  assert.equal(inventory.getAmount(31018), 0);
+  assert.equal(nests().length, 1, "owning that tier's clue, the next clue-nest draw gives another nest");
+
+  // After X Marks the Spot the clue nest is a scroll box, and its empty nest falls to the ground.
+  inventory.resetItems();
+  inventory.adds(31018, 1);
+  const dropped = [];
+  const emit = PM.emitCustomEvent.bind(PM);
+  t.mock.method(PM, "emitCustomEvent", (name, payload) => {
+    emit(name, payload);
+    if (name === "quest:is-complete" && payload.key === "x_marks_the_spot") payload.complete = true;
+  });
+  t.mock.method(core.ItemOnGroundManager, "registers", (_player, item) => dropped.push(item.getId()));
+  exchange();
+  assert.deepEqual(nestOrBox(), [I.SCROLL_BOX_BEGINNER_]);
+  assert.deepEqual(dropped, [I.BIRD_NEST_6], "the empty nest drops");
+  random.mock.restore();
+});
+
 test("the Chasm of Fire's recorded lift rides down to the third level", async (t) => {
   core.RegionManager.loadMapFiles(1437, 10094);
   core.RegionManager.loadMapFiles(1458, 10075);

@@ -445,7 +445,7 @@ test("journal as captured at stages 7, 8, 9 and 10 (ticks 764, 1004, 1063, 1133)
   assert.equal(at(12).at(-1), "<col=ff0000>QUEST COMPLETE!");
 });
 
-test("post-quest: Apatura's rumour milestones are skipped until their notes and key exist (her menu at once, tick 1329)", async (t) => {
+test("post-quest: Apatura's menu comes at once (tick 1329) until a rumour milestone is due, then she offers it", async (t) => {
   const f = actor(t, { stage: 12, attributes: { "at-first-light:stage-version": 1, "hunter.rumours": { assignments: {}, active: null, completed: 0, outfit: 0 } } });
   const apatura = npcAt(f, NPC.APATURA, [1554, 3033, 0]);
   const said = await play(f, () => h.talk(f, apatura), []);
@@ -454,9 +454,13 @@ test("post-quest: Apatura's rumour milestones are skipped until their notes and 
     "PLAYER: Nilsal, Apatura.",
     "MENU[Select an option]: What do you do here?|I'd better be off.",
   ]);
+  // The milestone notes and key are implemented (Rumours.Hunter.js), so a veteran with 60 rumours is
+  // offered the 50-rumour note first; once it is claimed her menu comes at once again.
   const veteran = actor(t, { stage: 12, attributes: { "at-first-light:stage-version": 1, "hunter.rumours": { assignments: {}, active: null, completed: 60, outfit: 0 } } });
-  // Her milestone notes and key aren't implemented, so she skips the milestones for now.
-  const asked = await play(veteran, () => h.talk(veteran, apatura), []);
+  const offered = await play(veteran, () => h.talk(veteran, apatura), []);
+  assert.equal(offered[2], "Guildmaster Apatura: I see you've been doing a lot of work for the guild of late. Would you like to learn a bit more about our history?");
+  const claimed = actor(t, { stage: 12, attributes: { "at-first-light:stage-version": 1, "hunter.rumours": { assignments: {}, active: null, completed: 60, outfit: 0, milestones: { 50: true } } } });
+  const asked = await play(claimed, () => h.talk(claimed, apatura), []);
   assert.equal(asked[2], "MENU[Select an option]: What do you do here?|I'd better be off.");
 });
 

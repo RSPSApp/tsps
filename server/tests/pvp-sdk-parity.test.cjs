@@ -387,6 +387,31 @@ test("a PvP kit's style and free-to-play are read from its gear, and a hotspot d
   assert.equal(buildPvpMetadata({ hotspotId: "edge_mid", style: "range" }).preferredCombatStyle, "range");
 });
 
+test("canPray follows the unlocks the server enforces, so a bot falls back to a prayer it has", () => {
+  const { PvpCombatExecutionNode } = require("../plugins/bots/bot-scripts/pvp/PvpCombatExecutionNode.BotScripts");
+  const bot = fighter("lock");
+  const target = fighter("foe", 1);
+  try {
+    asTurn(playerServer(bot), () => {
+      const S = require("../plugins/bots/bot-scripts/pvp/Game.BotScripts").server();
+      // 99 Prayer and Defence, no Knight Waves and no scroll: the server refuses these.
+      assert.equal(S.queries.canPray(bot, PrayerHandler.PIETY), false);
+      assert.equal(S.queries.canPray(bot, PrayerHandler.RIGOUR), false);
+      assert.equal(S.queries.canPray(bot, PrayerHandler.ULTIMATE_STRENGTH), true);
+      bot.setAttribute("prayer:rigour-unlocked", true);
+      assert.equal(S.queries.canPray(bot, PrayerHandler.RIGOUR), true);
+      bot.setAttribute("prayer:rigour-unlocked", false);
+      const node = new PvpCombatExecutionNode({});
+      node.reviewPrayers(bot, { pvp: { hotspotId: "edge_mains" } }, target, Date.now(), { confidenceTier: 2 });
+      bot.getSession().processPackets();
+      assert.ok(!PrayerHandler.isActivated(bot, PrayerHandler.PIETY), "locked Piety stays off");
+      assert.ok(!PrayerHandler.isActivated(bot, PrayerHandler.RIGOUR), "locked Rigour stays off");
+    });
+  } finally {
+    cleanup([bot, target]);
+  }
+});
+
 test("a standard PvP bot activates an offensive prayer alongside Smite", () => {
   const { PvpCombatExecutionNode } = require("../plugins/bots/bot-scripts/pvp/PvpCombatExecutionNode.BotScripts");
   const bot = fighter("pray");

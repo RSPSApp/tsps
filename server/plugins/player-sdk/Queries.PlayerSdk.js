@@ -990,6 +990,10 @@ class ClientQueries {
   canPray(handle, prayerId) {
     const data = this.core.PrayerData.prayerData.get(prayerId);
     if (!data || this.level(handle, "prayer") <= 0) return false;
+    // The game's own check, quietly: level, Defence, the unlock a slot needs (Knight Waves, a
+    // prayer scroll), the world's rules and what the player is doing.
+    const player = this.#srv(handle);
+    if (player?.getSkillManager) return this.core.PrayerHandler.canUse(player, data, false) === true;
     if (this.maxLevel(handle, "prayer") < data.requirement) return false;
     const defence = data === this.core.PrayerData.CHIVALRY ? 65 : [this.core.PrayerData.PIETY, this.core.PrayerData.RIGOUR, this.core.PrayerData.AUGURY].includes(data) ? 70 : 0;
     return this.maxLevel(handle, "defence") >= defence;

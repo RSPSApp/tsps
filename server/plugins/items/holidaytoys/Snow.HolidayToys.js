@@ -7,7 +7,7 @@
  * cache's gub_reindeer_emote and the snowball-making animation the Christmas event's; neither is captured. Snow does
  * not fall on a tile that already holds scenery (fairy rings, the Puro-Puro portal ...; Wiki, Snow: Prohibited areas),
  * and the hat then says "This is not an appropriate place to play with your hat!". Ours: Soul Wars and the other
- * listed areas without such scenery are not checked. Take stops when the player leaves the pile's reach, as the
+ * listed areas without such scenery are not checked. Each landing also plays the snowfall graphic and area sound (recordings). Take stops when the player leaves the pile's reach, as the
  * Christmas dinner's snowball pile does (it shares that reach check).
  */
 const SkillActions = require("../../skills/SkillActions");
@@ -20,6 +20,10 @@ const LAST_TICKS = 24;
 const FIRST_BATCH_TICKS = 2;
 const BATCH_TICKS = 4;
 const BATCH = 3;
+const SNOWFALL_SPOTANIM = "gublinch_snow_spell";
+const SNOWFALL_HEIGHT = 100;
+const SNOWFALL_SOUND = 3295;
+const SNOWFALL_SOUND_RADIUS = 3;
 const MESSAGE = "You made some snow fall!";
 const HAT_REFUSAL = "This is not an appropriate place to play with your hat!";
 const SCENERY_TYPES = [10, 11];
@@ -59,6 +63,10 @@ function conjure(player, hat = false) {
     const pile = new core.GameObject(id, location, 10, Math.floor(Math.random() * 4), area);
     core.ObjectManager.register(pile, true);
     piles.add(pile);
+    // rsprox 223/01375, 237/04006, 242/912204: every landing sends map_anim 1249 (height 100) and sound_area 3295 range 3.
+    const spotanim = core.CacheDefinitions.getSpotanimId(SNOWFALL_SPOTANIM);
+    if (spotanim != null) pile.performGraphic(core.Graphic.atHeight(spotanim, SNOWFALL_HEIGHT));
+    core.Sounds.playAreaSound({ soundId: SNOWFALL_SOUND, x: location.getX(), y: location.getY(), level: location.getZ(), radius: SNOWFALL_SOUND_RADIUS, source: pile });
     player.sendMessage(MESSAGE);
     later(LAST_TICKS, () => {
       piles.delete(pile);

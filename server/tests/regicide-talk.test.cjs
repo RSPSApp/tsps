@@ -342,7 +342,13 @@ for (const [how, leave] of Object.entries({
     for (let i = 0; i < 14 && mine(f).length === 0; i++) h.tick(f);
     assert.equal(mine(f).length, 1, "she has appeared");
     assert.equal(h.shown(f), null, "and has not spoken yet");
+    // Her line is due on the fourth tick: leave just before it, so the countdown fires in the same tick as the
+    // teleport or death, ahead of the zone-exit pass that would otherwise remove her first.
+    h.ticks(f, 3);
+    assert.equal(h.shown(f), null, "still silent a tick before her line");
     leave(f);
+    h.tick(f);
+    assert.equal(h.shown(f), null, "her line does not open on the tick she would have spoken");
     h.ticks(f, 8);
     assert.equal(h.shown(f), null, "no chat away from the road");
     assert.equal(mine(f).length, 0, "she has gone");

@@ -82,6 +82,10 @@ outside the repo. `server/tests/big-chompy-capture.test.cjs` checks these agains
   three toads) keeps the old "You need an empty inventory slot for the bloated toad.".
 - Rantz's first seasoning line is rewritten to the player's own pick (the transcript's stage-50 page always says
   Onion; its repeat page picks at random).
+- Post-quest Check kills sends no rank line above 0 kills: only the 0-kill line "You've not even started." is
+  recorded (rsprox 243/923344 t423) and the Wiki lists none.
+- Claim-hats with no chompy bow, under 30 kills or a full pack, and a pick of a hat already claimed, play Rantz's
+  hat dialogue: no recording shows those refusals.
 
 ## Runs
 
@@ -115,3 +119,14 @@ outside the repo. `server/tests/big-chompy-capture.test.cjs` checks these agains
 - Supplied setup: quest/skill checkpoints, inventory and position; the blocked-tile control deliberately supplies
   a player standing on a real blocking object. No game client, preview server, new retail capture or rendered
   audio/visual check was used. No generated game data was edited.
+
+### 2026-12-19 · branch fix/chompy-post-quest-check-wording-unrecorded
+
+- Post-quest Check kills (both bows) follows rsprox 243/923344 t423 and 243/923855 t520 (normal worlds): the game
+  messages "You've scratched up a total of N chompy bird kills so far!" and, at 0 kills, "<col=0000ff>You've not
+  even started.", then an objectbox with chompy_bird_obj 2884 and the same total. This replaces the #6551 wording.
+- Claim-hats follows rsprox 243/923350 t2079-2086 and 243/923857: skillmulti 270 mode 33 "Which hat would you
+  like?" with every hat the kills have earned and the free slots as its count; a pick gives the hat, shows the
+  objectbox "~ Rantz gives you the hat ~ ... ~ This is the hat for <rank> ~" and opens the menu again. A bow used on
+  Rantz still plays the hat dialogue (capture tick 1643).
+- Verification: `big-chompy-capture.test.cjs` 39/39; six of its tests fail with main's quest file.

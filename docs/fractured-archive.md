@@ -21,7 +21,7 @@ Sources:
 | File | What it owns |
 | --- | --- |
 | `Shared.FracturedArchive.js` | Ids by gameval name, resolved through `CacheDefinitions` on first use. Also the tiles, the script numbers, and the helpers: fades, prompts, projectiles and timers. |
-| `Entry.*` | The Chasm of Tears shortcut, the lobby's exit back, the opening cutscene, and the saved `wgs_tfa_shortcut_unlocked` and `tfa_miniquest`. |
+| `Entry.*` | The Chasm of Tears shortcut, the lobby's exit back, the opening cutscene, and the saved `wgs_tfa_shortcut_unlocked` and `tfa_miniquest` (8 after a full run; at login too for a run already in the records). |
 | `Lobby.*` | The lobby `Area`: the party overlay (975) and leaving parties on the way out. Also Montoya's pronoun. |
 | `Gathering.*` | The Ascension rocks' rotation, mining, the gathering sprite and the builders' banter. One task runs all of it. |
 | `Parties.*` | The party model: up to eight members, applicants, rejections and the leader's preferences. |
@@ -569,6 +569,8 @@ What is left, and what a capture needs to show (as a fighter this time):
 | The items: Obligator's and Zorya's tome's weapon types, Leftovers, the Ascension crossbows and bolts, the elemental fragments, Horn of Bran and Zeal, the Archivist's folio, Rondache, the Living records, and what the shards are for | each item used |
 
 Also missing:
+- The miniquest's "Finishing up" conversation, its journal, and whatever live shows on completing it (no recording). A full run
+  sets `tfa_miniquest` to 8, the cache quest row's end state, and counts in the quest list's completed miniquests.
 - The banker's and the wizard apprentice's dialogue.
 - Mining experience.
 - Practice mode, out on live since 18 November 2026.

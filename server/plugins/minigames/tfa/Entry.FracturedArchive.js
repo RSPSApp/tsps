@@ -24,12 +24,13 @@ const { createQuestScenes } = require("../../quests/QuestScenes");
 
 const DATA = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "data", "fractured-archive.json"), "utf8")).intro;
 
-/** Saved: the shortcut, and the miniquest's stage as tfa_miniquest shows it (2 after the cutscene, 4 once in). */
+/** Saved: the shortcut, and the miniquest's stage as tfa_miniquest shows it (2 after the cutscene, 4 once in, 8 after a full run). */
 const ATTR = {
   SHORTCUT: "fractured-archive:shortcut-unlocked",
   MINIQUEST: "fractured-archive:miniquest",
 };
-const STAGE = { NOT_STARTED: 0, INTRO_SEEN: 2, ENTERED: 4 };
+/** COMPLETE is the cache quest row's endstate (miniquest_fracturedarchive); no recording shows it being set. */
+const STAGE = { NOT_STARTED: 0, INTRO_SEEN: 2, ENTERED: 4, COMPLETE: 8 };
 /** Captured: the move two ticks after the crawl starts, and the fade back the tick after. */
 const CRAWL_MOVE_TICKS = 2;
 const CRAWL_LOOPS = 4;
@@ -59,6 +60,17 @@ function advanceMiniquest({ player, stage }) {
   if ((Number(player.getAttribute(ATTR.MINIQUEST)) || 0) >= stage) return;
   player.setAttribute(ATTR.MINIQUEST, stage);
   player.getPacketSender().sendVarbit(Shared.id("varbit", "MINIQUEST"), stage);
+  if (stage >= STAGE.COMPLETE) Shared.api().emitCustomEvent("quest:list-refresh", { player });
+}
+
+/** A full run of the raid completes the miniquest (Wiki); its stage is past every other, so it is the last one set. */
+function completeMiniquest({ player }) {
+  advanceMiniquest({ player, stage: STAGE.COMPLETE });
+}
+
+/** The quest list's count of completed miniquests: this one keeps its own stage, outside QuestRuntime. */
+function countMiniquest(event) {
+  if ((Number(event.player.getAttribute(ATTR.MINIQUEST)) || 0) >= STAGE.COMPLETE) event.completed++;
 }
 
 // ---------------------------------------------------------------- the shortcut
@@ -197,6 +209,8 @@ module.exports = function registerEntry(api) {
   api.onPlayerMapSquareChange(unlockShortcut);
   api.onObjectInteraction("Opening", { "Crawl-through": crawlThrough, Enter: leaveToChasm });
   api.onCustomEvent("fractured-archive:miniquest-stage", advanceMiniquest);
+  api.onCustomEvent("fractured-archive:completed", completeMiniquest);
+  api.onCustomEvent("quest:count-miniquests", countMiniquest);
 };
 
 Object.assign(module.exports, { ATTR, STAGE, crawlThrough, playIntro, unlockShortcut, advanceMiniquest, sendVarbits });

@@ -136,6 +136,8 @@ function itemBox(player, itemId, lines) {
 
 function onLogin({ player }) {
   updateVisibility(player);
+  // A full run from before the miniquest could be finished still completes it.
+  if (completionsOf(player) > 0) Shared.api().emitCustomEvent("fractured-archive:completed", { player });
 }
 
 /** The key is consumed at the strange door; the unlock is permanent. */

@@ -801,6 +801,7 @@ class Raid {
       player.sendMessage(`The Fractured Archive: Total completion time: <col=ef1020>${formatTime(this.finishedTicks)}</col>`);
       Shared.api().emitCustomEvent("fractured-archive:record", { player, category: "overall", field: "completions" });
       Shared.api().emitCustomEvent("fractured-archive:record-time", { player, category: "overall", size: this.partySize(), ticks: this.finishedTicks });
+      Shared.api().emitCustomEvent("fractured-archive:completed", { player });
     }
   }
 

@@ -127,6 +127,7 @@ const INDEXED_BOOK_BUTTONS = [INDEXED_BOOK.previous, INDEXED_BOOK.next, INDEXED_
   ...Array.from({ length: INDEXED_BOOK_LINES }, (_, line) => INDEXED_BOOK.right.index + line)].map(indexedUid);
 let widgetsRegistered = false;
 let coreApi = null;
+let emitCustomEvent = null;
 
 function stageAttribute(questKey) {
   return `quest.${questKey}.stage`;
@@ -172,7 +173,10 @@ function sendQuestHeaderStats(player) {
   packet.sendVarbit(QUEST_POINTS_TOTAL_VARBIT, all.reduce((sum, row) => sum + questPoints(row), 0));
   packet.sendVarbit(QUESTS_COMPLETED_VARBIT, completed(0));
   packet.sendVarbit(QUESTS_TOTAL_VARBIT, main.length);
-  packet.sendVarbit(MINIQUESTS_COMPLETED_VARBIT, completed(1));
+  // A miniquest that keeps its own stage (The Fractured Archive) adds itself: { player, completed }.
+  const miniquests = { player, completed: completed(1) };
+  emitCustomEvent?.("quest:count-miniquests", miniquests);
+  packet.sendVarbit(MINIQUESTS_COMPLETED_VARBIT, miniquests.completed);
 }
 
 /**
@@ -595,6 +599,7 @@ function describeEncounters(quest, { npcIds }) {
 
 function registerQuestWidgets(api) {
   coreApi = api.core;
+  emitCustomEvent = (name, event) => api.emitCustomEvent?.(name, event);
   if (widgetsRegistered) return;
   widgetsRegistered = true;
 

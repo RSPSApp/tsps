@@ -256,7 +256,8 @@ export class MobileList<E extends Mobile> implements Iterable<E> {
     }
 
     public clear(): void {
-        this.characters.forEach(this.remove);
+        // Arrow, not `forEach(this.remove)`: the unbound method lost `this` and threw on the first mobile.
+        this.characters.forEach((item) => this.remove(item));
         this.characters = [] as E[];
         this.highestSlot = 0;
         this.size = 0;

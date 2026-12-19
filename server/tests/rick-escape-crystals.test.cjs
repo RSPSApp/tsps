@@ -2,7 +2,7 @@
 //
 // Rick (Wizards' Tower) sells escape crystals through the real Talk-to transcript: the generated
 // data's condition/action steps had no owner, so choosing "Yes" took no coins and gave no crystal.
-// Rick's price matches the generated transcript until the updated dialogue is imported.
+// Rick's price is the transcript's 10,000 coins (osrsreboxed-db#218).
 const assert = require("node:assert/strict");
 const path = require("node:path");
 const { before, after, test } = require("node:test");
@@ -101,7 +101,7 @@ async function answerAmount(f, amount) {
 
 const COINS = () => core.ItemIdentifiers.COINS;
 const CRYSTAL = () => core.CacheDefinitions.getObjId("tob_teleport");
-const PRICE = 75_000;
+const PRICE = 10_000;
 const UNLOCK_VARBIT = 13673;
 const MEMBERS_NOTICE = 805;
 const OPEN_BUY = "Can I buy an Escape crystal?";
@@ -131,7 +131,7 @@ test("the members menu offers only the escape-crystal route, at the transcript p
   assert.equal(f.player.getPacketSender().getVarbit(UNLOCK_VARBIT), 0);
 });
 
-test("Yes takes 75,000 coins and gives one crystal", async (t) => {
+test("Yes takes 10,000 coins and gives one crystal", async (t) => {
   withWorld(t, true);
   const f = fixture(t), inventory = f.player.getInventory();
   inventory.setItem(0, new core.Item(COINS(), PRICE));

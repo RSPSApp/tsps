@@ -65,6 +65,20 @@ test("a kill restores the bot after 50 quiet ticks, once; an attack on it restar
   assert.equal(log.filter((e) => e[0] === "restore").length, 1, "once per kill");
 });
 
+test("a restock that throws still releases the wait, once, and the kill is not retried", () => {
+  start({ onKill: [{ restock: { items: [["Shark", 5]] } }], rows: [{ script: "fighter", count: 1 }] });
+  const bot = player("Bot1"), victim = player("Victim");
+  const { S, handlers } = world();
+  const failing = { ...deps(), setup: () => { throw new Error("setup failed"); } };
+  Plans.startKeeper(S, failing);
+  handlers["player:defeated"]({ killer: bot, victim });
+  log.length = 0;
+  cycle = 1050; Plans.runKills(S, failing);
+  assert.deepEqual(log, [["wait", "Bot1", false]], "released although the restock threw");
+  cycle = 1200; Plans.runKills(S, failing);
+  assert.equal(log.length, 1, "the kill is gone: no second attempt, no second release");
+});
+
 test("it waits while the bot fights, is dying or has been hit lately", () => {
   start({ onKill: ["restore"], rows: [{ script: "fighter", count: 1 }] });
   let combat = { target: true, attacker: false, since: 999, hit: false };

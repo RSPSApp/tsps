@@ -1194,9 +1194,11 @@ function runKills(S, deps) {
     keeper.kills.delete(key);
     try {
       runKill(kill.name, deps);
-      deps.restoreWait?.(kill.name, false);
     } catch (error) {
       S.log("plan_onkill_failed", { player: kill.name, error: error.message });
+    } finally {
+      // A failed restock must not leave the fighter waiting: release it either way, once.
+      deps.restoreWait?.(kill.name, false);
     }
   }
 }

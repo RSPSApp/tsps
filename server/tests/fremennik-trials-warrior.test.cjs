@@ -218,7 +218,7 @@ test("Koschei appears 24-65 ticks into the arena even while walking, owner-only,
   const here = f.player.getLocation();
   const dx = Math.abs(npc.getLocation().getX() - here.getX());
   const dy = Math.abs(npc.getLocation().getY() - here.getY());
-  assert.ok(Math.max(dx, dy) === 1, "on a tile next to the player");
+  assert.ok(Math.max(dx, dy) >= 1 && Math.max(dx, dy) <= 2, "on a tile within 2 of the player");
   assert.equal(npc.getId(), FORMS[0]);
   assert.equal(npc.isOwnerOnly(), true);
   const name = f.player.getDisplayName?.() ?? f.player.getUsername();
@@ -250,10 +250,17 @@ test("Koschei can take up to 65 ticks to come (rsprox 243/922958 t5136 -> t5201,
   for (let i = 1; i < 58; i++) tick(f);
   assert.ok(!koschei(f), `not yet ${f.tick - entered} ticks in: live waited 65 ticks`);
   let npc;
+  // The spawn tile is any free one within 2 (242/920001 and 243/923876: 2 tiles from a standing player); the bottom
+  // roll takes the first, the outer-ring corner south-west of the entry (the entry's north and east sides are wall).
+  Math.random = () => 0;
   for (let i = 0; i < 12 && !(npc = koschei(f)); i++) tick(f);
+  Math.random = random;
   assert.ok(npc, "he comes by the longest recorded wait");
   const after = f.tick - entered;
   assert.ok(after >= 65 && after <= 67, `came ${after} ticks after entering`);
+  const here = f.player.getLocation();
+  const far = Math.max(Math.abs(npc.getLocation().getX() - here.getX()), Math.abs(npc.getLocation().getY() - here.getY()));
+  assert.equal(far, 2, "he can come 2 tiles away, not only next to the player");
 });
 
 test("one NPC transforms through the forms with each form's line; form 4 takes the prayer", async (t) => {

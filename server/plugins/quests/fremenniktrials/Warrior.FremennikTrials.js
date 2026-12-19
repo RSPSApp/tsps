@@ -395,17 +395,19 @@ module.exports = function attachFremennikTrialsWarrior(api, ctx) {
     endFight(player);
   }
 
-  /** Any free tile next to the player: diagonal in 1002236 and 1001646, straight north in 1002313 t4783. */
+  /**
+   * Any free tile within 2 of the player, all 24 alike: adjacent in 1002236, 1001646, 1002313 t4783 and 243/922958,
+   * 2 tiles away from a standing player in 242/920001 and 243/923876. Uniform is inferred from those six samples only.
+   */
+  const SPAWN_OFFSETS = [];
+  for (let dx = -2; dx <= 2; dx++) for (let dy = -2; dy <= 2; dy++) if (dx || dy) SPAWN_OFFSETS.push([dx, dy]);
   function spawnTile(player) {
     const here = player.getLocation();
     const area = player.getPrivateArea?.() ?? null;
-    const sides = [[1, 1], [1, -1], [-1, 1], [-1, -1], [0, 1], [0, -1], [1, 0], [-1, 0]].sort(() => Math.random() - 0.5);
-    for (const [dx, dy] of sides) {
-      const tile = new Location(here.getX() + dx, here.getY() + dy, here.getZ());
-      if (api.core.RegionManager.blocked(tile, area)) continue;
-      return tile;
-    }
-    return here.clone();
+    const free = SPAWN_OFFSETS
+      .map(([dx, dy]) => new Location(here.getX() + dx, here.getY() + dy, here.getZ()))
+      .filter((tile) => !api.core.RegionManager.blocked(tile, area));
+    return free.length ? free[Math.floor(Math.random() * free.length)] : here.clone();
   }
 
   function spawnKoschei(player, state) {

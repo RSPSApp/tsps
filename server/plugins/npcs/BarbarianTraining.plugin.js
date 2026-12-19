@@ -355,13 +355,10 @@ function holdsAttackMix(player) {
 function topics(player, talk) {
   const current = state(player);
   const list = [];
-  // The transcript's menus list the harpoon topic first.
+  // The transcript's menus list the harpoon topic first; the recordings put firemaking after the
+  // rod, Herblore and spear topics.
   if (current.harpoon === DONE) list.push([TOPIC.harpoonDone, () => harpoonDone(player, talk)]);
   else if (current.harpoon < DONE) list.push([TOPIC.harpoon, () => harpoonLesson(player, talk)]);
-  if (current.firemaking === DONE) list.push([TOPIC.firemakingDone, () => firemakingDone(player, talk)]);
-  else if (current.firemaking < TOLD) list.push([TOPIC.firemaking, () => firemakingLesson(player, talk)]);
-  else if (current.pyreShips === DONE) list.push([TOPIC.pyreShipDone, () => pyreShipDone(player, talk)]);
-  else list.push([TOPIC.pyreShips, () => pyreShipsLesson(player, talk)]);
   if (current.fishingRod === DONE) list.push([TOPIC.rodDone, () => rodDone(player, talk)]);
   else if (current.fishingRod < DONE) list.push([TOPIC.rod, () => rodLesson(player, talk)]);
   if (current.fishingRod === TOLD && current.herblore < TOLD) {
@@ -372,6 +369,12 @@ function topics(player, talk) {
     if (current.spear < TOLD) list.push([TOPIC.spear, () => spearTopic(player, talk)]);
     else list.push([TOPIC.hasta, () => hastaTopic(player, talk)]);
   }
+  // Firemaking after the rod, Herblore and spear topics (normal-world rsprox 243/920851, 243/923730,
+  // 243/923998).
+  if (current.firemaking === DONE) list.push([TOPIC.firemakingDone, () => firemakingDone(player, talk)]);
+  else if (current.firemaking < TOLD) list.push([TOPIC.firemaking, () => firemakingLesson(player, talk)]);
+  else if (current.pyreShips === DONE) list.push([TOPIC.pyreShipDone, () => pyreShipDone(player, talk)]);
+  else list.push([TOPIC.pyreShips, () => pyreShipsLesson(player, talk)]);
   list.push([TOPIC.farming, () => {
     player.getPacketSender().sendInterfaceRemoval();
     // Farming's modules need the server core when loaded, so this is required on first use.
@@ -689,7 +692,13 @@ function introduction(player, talk) {
   };
   play(player, talk.npcId, [{ npc: opening.text }], () => ask(player, [
     [INTRO.youThinkSo, () => introYouThinkSo(player, talk)],
-    [INTRO.whoAreYou, spoken(INTRO.whoAreYou, () => ask(player, [[INTRO.youThinkSo, () => introYouThinkSo(player, talk)]]))],
+    // After "Who are you...", the Wiki transcript's menu is "You think so?" and the refusal, whose
+    // anchor (9gMcto) nothing references in the data; it plays the top-level refusal's reply (Wiki;
+    // Leagues VI rsprox 237/01149 tick 8673 shows the same two options, corroboration only).
+    [INTRO.whoAreYou, spoken(INTRO.whoAreYou, () => ask(player, [
+      [INTRO.youThinkSo, () => introYouThinkSo(player, talk)],
+      [INTRO.notRelated, spoken(INTRO.notRelated)],
+    ]))],
     [INTRO.notRelated, spoken(INTRO.notRelated)],
     [INTRO.tooBusy, spoken(INTRO.tooBusy)],
   ]));

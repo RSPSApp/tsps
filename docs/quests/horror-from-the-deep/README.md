@@ -158,5 +158,10 @@ is not a whole-quest playthrough or a repair of the issue's other five visual re
   camera and walks one tile east with each new form: `airb` (981) at 2 ticks, `airc` (982) at 4, white (983)
   at 6 (local 1002955 ticks 14759-14767, 1003149 ticks 1639-1647). Local 1003193 (ticks 4200-4208) shows the
   same forms on a less regular path. She leaves the water 8 ticks in; ours lands her on 2517,4653, as local
-  1002632 tick 1592. Still different: live moves the camera a tick before she appears and the camera turns to
-  her; here all three happen on the same tick.
+  1002632 tick 1592. Still different:
+  - Live moves the camera a tick before she appears and the camera turns to her; here all three happen on the
+    same tick.
+  - Her landing probably depends on where the player stands. In local 1002632 the player was on 2528,4649. In
+    1002955, 1003149 and 1003193, with the player on 2517,4633, she comes back into view on 2519,4648 and
+    2518,4648 at tick 11 and 2517,4648 at tick 12; from 2517,4653 she couldn't be there by tick 11. Those
+    landings were out of the player's view, so the tile isn't recorded.

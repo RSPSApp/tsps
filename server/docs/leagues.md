@@ -2713,7 +2713,9 @@ animation and the completing flower also blooms. See [Vale Totems](../../docs/va
   Guild's 85 tier gate; the Sepulchre's fifth floor within 6:30 of the run's start; a trident enhanced by
   Lieve McCracken.
 - **One-off uses and places** (overlay): Saradomin's light consumed, a gold ring lost in the Volcanic
-  Forge, a herring on the Grand Tree, sweets to a ghast (`novelty:used`, `items/NoveltyUses`); a mithril
+  Forge, a herring on the Grand Tree (`novelty:used`, `items/NoveltyUses`); sweets fed to a ghast, awarded when a Mort Myre
+  ghast rots purple sweets in the pack (`nature-spirit:food-rotted` { player, itemId }, `NatureSpirit`; rsprox 237/01149 tick 2203,
+  where using them on a ghast only says "Nothing interesting happens." at tick 2130); a mithril
   bar at Mount Karuulm's Volcanic Furnace; a dense Tai Bwo Wannai jungle cut to its last stage; buying a
   Paramaya ticket (ours: no sleeping scene exists).
 - **NPC errands and Peer** (overlay): Arnold's cabbage, a beer at the Old Nite, 20 iron sheets sold to

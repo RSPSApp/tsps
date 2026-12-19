@@ -569,6 +569,38 @@ test('a hurt Zulrah regains 1 hitpoint every 5 ticks, in every form, paused whil
   assert.equal(zulrah.getHitpoints(), 404, 'and every 5 ticks after');
 });
 
+test('a stat drained before a dive regains nothing for the dive itself (Wiki, User:Orion/Regen)', (t) => {
+  const core = PluginManager.getCoreApi();
+  const { Skill } = core;
+  let cycle = 1000;
+  t.mock.method(core.World, 'getProcessCycle', () => cycle);
+  const { player, fight } = startedFight();
+  t.after(() => fight.end());
+  let zulrah = null;
+  fight.spawnNpc = (id, tile) => {
+    zulrah = core.NPC.create(id, new Location(tile.x, tile.y, 0));
+    zulrah.isRegistered = () => true;
+    zulrah.setNeedsPlacement(false);
+    return zulrah;
+  };
+  player.dialogueActive = false;
+  ticks(1);
+  const base = zulrah.getMaxLevel(Skill.DEFENCE);
+  zulrah.setCurrentLevels(Skill.DEFENCE, base - 20);
+  cycle += 3;
+  fight.dive();
+  assert.equal(zulrah.isRegenerationPaused(), true);
+  cycle += 30;
+  assert.equal(zulrah.getCurrentLevel(Skill.DEFENCE), base - 20, 'nothing comes back under the swamp');
+  fight.resurface({ at: 'east', form: 'red' });
+  assert.equal(zulrah.isRegenerationPaused(), false);
+  assert.equal(zulrah.getCurrentLevel(Skill.DEFENCE), base - 20, 'nor for the dive once it is back up');
+  cycle += 2;
+  assert.equal(zulrah.getCurrentLevel(Skill.DEFENCE), base - 19, 'the 5th tick counts the 3 before the dive');
+  cycle += 5;
+  assert.equal(zulrah.getCurrentLevel(Skill.DEFENCE), base - 18);
+});
+
 // ------------------------------------------------------------------ hazards
 
 test('a cloud hurts 1-4 on its 3x3 tiles for 30 ticks', () => {

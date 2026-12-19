@@ -2,11 +2,11 @@
 quest: Desert Treasure I
 key: desert_treasure_i
 status: passed-with-issues
-tested: 2026-12-08
+tested: 2026-12-19
 tester: agent
 model: claude-opus-5-5
-commit: 27989d79acc8
-cache: osrs-242_2026-11-03
+commit: 62f6d24795
+cache: osrs-243_2026-12-09
 start: fresh
 travel: travel_to
 ---
@@ -17,8 +17,9 @@ A 2026-12-06/07 agent run completed the quest from a fresh quest state with play
 Helper as the route and no teleport, item or stage command after the start. Quest Helper lost track of
 the diamond hunt and of the early stages; those findings are fixed below and checked live in game. A
 2026-12-08 pass against an rsprox capture of a full run (rev 243) added the mirrors' views, the Smoke
-Dungeon's torches and smoke, the bosses' combat rules and the Stranger; the pyramid's traps and a few
-transcript lines are still missing.
+Dungeon's torches and smoke, the bosses' combat rules and the Stranger. A 2026-12-19 pass against the
+same capture answered the player report in [#8561](https://github.com/RSPSApp/tsps/issues/8561):
+the chest, the four fights, the ice gates and blocks, the cold and the pyramid's traps (Wiki only).
 
 ## Findings
 
@@ -72,8 +73,8 @@ transcript lines are still missing.
 - **fixed** Closing the completion scroll switches to the Ancient spellbook, "A strange wisdom has filled
   your mind...", then the player's "I should go and let Eblis know what's happened here..." (capture ticks
   9953-9959); the line used to come before the scroll and the spellbook waited for the altar.
-- **open** The pyramid's traps: no capture or Wiki figure gives their chance or landing. Dessous'
-  teleports and Kamil's immunity to binding are not modelled.
+- **open** Kamil's immunity to binding is not modelled; the player report's "spiked boots can be removed
+on the trail" has no source and was left as it is.
 - **open** Eblis's "Thank you, that is all the molten glass that I will need for the spell." (capture
   tick 1177) and the transcript's "take a ready of this" are generated transcript issues, for the
   osrsreboxed-db dumper.
@@ -101,6 +102,48 @@ transcript lines are still missing.
   obelisks did not check 50 Magic; the Ancient staff was given at completion instead of sold by Eblis
   for 80,000 coins.
 
+- **fixed** ([#8561](https://github.com/RSPSApp/tsps/issues/8561), capture rev 243) The bandit chest
+  picks one lock a tick: the attempt line on the click, the lock's outcome the tick after, "You manage to
+  pick the final lock." (it said "pick final lock" three times at once), the lid's 537 and sound two ticks
+  on and the cross four ticks on; a failure adds the trap's graphic 184 and sound 1930 (ticks 5146-5155).
+- **fixed** (#8561) Damis: the voice from the walls, then he rises twelve ticks later two tiles west and
+  south of the player (ticks 3959-3971; he used to stand at a fixed tile), and his first form becomes the
+  second where it stands with full hitpoints and no death animation, "This armour... is for restraint,
+  not... protection..." and "Now I show... you... my true... power!" on the next two ticks (tick 3998).
+  His leash zone was widened south so the player's approach row no longer dismisses him.
+- **fixed** (#8561) Malak's blood: his swing of 1264 with the pot, a 5 with "Ow!" the tick after (ticks
+  7047-7048).
+- **fixed** (#8561) Dessous: the pour opens the tomb four ticks later with nine blood projectiles, he
+  rises on the seventh beside the player with the hint arrow and the tomb closes on the thirteenth (ticks
+  7083-7096); he swings 1264 every three ticks, and under Protect from Melee hisses and sends the bats
+  (1914, projectile 350, one 5 of Magic and one of Ranged three ticks later, ten ticks to recover: ticks
+  7109-7119); every ten ticks a player out of his reach is jumped to (graphic 86, sound 1931), and he
+  never gives his target up for distance. His combat is `dt1/Dessous.DesertTreasureI.js`.
+- **fixed** (#8561) Kamil rises nine ticks after "You can feel an evil presence nearby..." at 2856,3756
+  (ticks 8335-8344), walks in and closes to melee while casting (`combat:close-in`), so he swings his
+  sword from beside the player instead of casting at range for ever.
+- **fixed** (#8561) The ice gates are walked, not teleported through: the squeeze set (757/756 by the
+  troll valley, 755/754 on the path), onto the gate's tile and past it, the bars' sound 2451, the squeeze
+  sequence and the set back (ticks 8035-8040; 8648-8656 with the landing on the bridge at 2852,3809,2
+  eight ticks after the click).
+- **fixed** (#8561) The ice blocks are fought: Smash-ice starts the fight like Attack, a spell on one is
+  allowed once Kamil is dead (it said "You can't attack this npc."), the block never fights back, and the
+  parent is freed for this player as its hitpoints go, with their line at once (ticks 8762-8787); the
+  blocks face north and south as live (angles 1024 and 0) and the troll child stands still.
+- **fixed** (#8561) The cold empties the special attack energy on every drain, not only the first, and
+  starts its restore timer so it comes back once the player leaves (varp 300: 0 on each cold tick, 100,
+  200, ... afterwards; ticks 8306-8955); the hit of 1 lands the tick after the stats drain; the snow
+  overlay (167) is up over the whole troll area and sent again after a fade took its slot.
+- **fixed** (#8561) The Ice Path slips: each cold drain on the path or the bridge rolls Agility (the
+  Wiki chart's 50% at 1 to 100% at 99; 0.5 Agility xp when kept), a fall is 767, four held ticks and a 2
+  three ticks later (ticks 8571-8574; five slips in the run).
+- **fixed** (#8561, Wiki only) The pyramid's floor traps: on Levels 1-3 a trap may open under a stepping
+  player, Agility and Thieving decide whether they keep their footing (Mod Ash), and a fall puts them
+  outside on the pyramid's south side with no damage. The per-floor chances, the 50% ceiling for a maxed
+  thief-acrobat and the message are ours; the capture has no trap. `dt1/Pyramid.DesertTreasureI.js`.
+- **fixed** (#8561) Dunstan makes spiked boots on the Troll Stronghold page too: its one branch is the
+  refusal, so the hand-over happens as that condition is answered (he used to say nothing and keep the
+  boots as they were).
 - **fixed** (review of [#7475](https://github.com/RSPSApp/tsps/pull/7475)) The warm key opened Fareed's
   gate on every entry and was never used up. It is now taken on the first unlock and the gate stays open
   (varbit 386, sent again at login); the burnt chest then says "There is nothing inside the chest." (Wiki,

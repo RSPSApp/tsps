@@ -1171,6 +1171,8 @@ module.exports = function registerLegendsQuest(api) {
       if (roll >= 5) break;
       give(player, roll === 0 ? ItemIdentifiers.MAGIC_LOGS : LOGS, 1);
       player.sendMessage("You get some logs.");
+      // tracking_logs_chopped counts each log (243/930077 tick 7820: 9839 -> 9840 -> 9841).
+      api.emitCustomEvent("woodcutting:count-log", { player });
     }
   }
 

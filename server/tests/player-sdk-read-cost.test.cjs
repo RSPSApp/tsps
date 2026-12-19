@@ -1,6 +1,6 @@
 "use strict";
 
-// What two reads that scripts call every tick cost the server. Live (slot 5, 20 Living Player bots, 2026-12-19): ticks took 94 ms
+// What two reads that scripts call every tick cost the server. Live (a test server with 50 scripted bots, 2026-12-19): ticks took 94 ms
 // but started up to 3.6 s late, because the scripts' reads between ticks kept the process busy 94% of the time.
 // - npcClusters: its index is cached per bot world, and botWorld() made a new world object on every call, so every call rebuilt
 //   the whole index from every spawn and every live NPC (17% of the CPU, and much of the 21% spent collecting garbage).
@@ -32,6 +32,28 @@ test("npcClusters builds the NPC index once, not on every call", async (t) => {
   }, { maxTicks: 5 });
   assert.equal(result.again, result.first, "the same answer from the cached index");
   assert.ok(spawns.calls <= 1, `the spawn list was read ${spawns.calls} times for 7 queries (once at most: the first query builds it)`);
+});
+
+test("npcClusters follows NPCs a plugin spawns, moves and removes after the first query (review of #8692: the Gemstone Crab)", async (t) => {
+  const bot = await scenario(t, { at: [1300, 3100, 0] });
+  const PM = bot.core.PluginManager;
+  const spawned = [];
+  t.after(() => { for (const npc of spawned) if (npc?.isRegistered?.()) PM.removeNpc(npc); });
+  const crabs = async () => (await bot.run(async (sdk) => {
+    await sdk.actions.waitForTicks(2);
+    return sdk.read.npcClusters("names", ["gemstone crab"], { x: 1300, y: 3100, z: 0 }).map((c) => [c.x, c.y]);
+  }, { maxTicks: 10 })).result;
+  const before = await crabs();
+  const first = PM.spawnNpc({ id: 14779, x: 1300, y: 3090, z: 0, wanderRadius: 0 }, "ReadCostTest");
+  spawned.push(first);
+  assert.ok((await crabs()).some(([x, y]) => x === 1300 && y === 3090), "the crab that rose is found");
+  // It sinks and rises elsewhere, as GemstoneCrab.plugin moves its crab between mines (tiles away from the plugin's own crab's).
+  PM.removeNpc(first);
+  spawned.push(PM.spawnNpc({ id: 14779, x: 1330, y: 3140, z: 0, wanderRadius: 0 }, "ReadCostTest"));
+  const after = await crabs();
+  assert.ok(after.some(([x, y]) => x === 1330 && y === 3140), `the crab at its new mine is found: ${JSON.stringify(after)}`);
+  assert.ok(!after.some(([x, y]) => x === 1300 && y === 3090), `the crab that sank is gone: ${JSON.stringify(after)}`);
+  assert.equal(after.length, before.length + 1, "one crab more than before either rose");
 });
 
 test("getNearbyNpcs reads no map objects; getNearbyLocs still does", async (t) => {

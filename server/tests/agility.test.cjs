@@ -844,6 +844,46 @@ test("Tenzing's stile (3730) steps onto it, walks over it and steps off, both wa
   }
 });
 
+test("Mount Karuulm rocks face the mountain both ways; the climbs up are as captured (issue #5158)", () => {
+  const { RegionManager } = require("../dist/game/collision/RegionManager");
+  const { MapObjects } = require("../dist/game/entity/impl/object/MapObjects");
+  RegionManager.init();
+  RegionManager.loadMapFiles(1324, 3785);
+  const NORTH = 0; // ForceMovement direction 0 is exactmove angle 1024
+  const CLIMB_LOOP = CacheDefinitions.getSeqId("human_climbing_loop");
+  // rsprox local 1002943, 1002734 and 19 more (rev 231-243): every climb up is an exactmove at angle 1024.
+  for (const [name, id, at, from, to, moves, sounds] of [
+    ["lower, up", 34397, [1324, 3778, 0], [1324, 3777, 0], [1324, 3785, 0], [[[1324, 3777], [1324, 3785], 120]], [[2454, 5, 5]]],
+    ["lower, down", 34397, [1324, 3784, 0], [1324, 3785, 0], [1324, 3777, 0], [[[1324, 3785], [1324, 3777], 180]], []],
+    ["upper, up", 34396, [1324, 3788, 0], [1324, 3787, 0], [1324, 3795, 0],
+      [[[1324, 3787], [1324, 3790], 60], [[1324, 3791], [1324, 3795], 90]], [[2454, 3, 5], [2454, 4, 5]]],
+    ["upper, down", 34396, [1324, 3794, 0], [1324, 3795, 0], [1324, 3787, 0],
+      [[[1324, 3795], [1324, 3791], 90], [[1324, 3790], [1324, 3787], 60]], []],
+  ]) {
+    const object = MapObjects.get(id, new Location(...at), null);
+    assert.ok(object, `rocks ${id} at ${at}`);
+    const player = createPlayer(...from, 99);
+    const recorded = [];
+    const setForceMovement = player.setForceMovement;
+    player.setForceMovement = (value) => {
+      if (value) recorded.push([[value.getStart().getX(), value.getStart().getY()],
+        [value.getStart().getX() + value.getEnd().getX(), value.getStart().getY() + value.getEnd().getY()],
+        value.getReverseSpeed(), value.getDirection()]);
+      return setForceMovement(value);
+    };
+    assert.notEqual(operate(player, id, at, object.getFace()), false, name);
+    assert.deepEqual(tileOf(player), to, `${name} lands`);
+    assert.deepEqual(recorded.map(([, , , direction]) => direction), moves.map(() => NORTH), `${name}: every move faces north`);
+    assert.deepEqual(recorded.map(([start, end, cycles]) => [start, end, cycles]), moves, `${name}: the moves and their cycles`);
+    if (sounds.length) {
+      assert.deepEqual(player.state.soundDetails, sounds, `${name}: climbing_loop as captured`);
+      assert.ok(player.state.animations.includes(CLIMB_LOOP), `${name}: human_climbing_loop`);
+      assert.ok(player.state.varbitLog.some(([varbit, value]) => varbit === 12393 && value === 1), `${name}: busy while climbing`);
+      assert.equal(player.state.varbits.get(12393), 0, `${name}: busy clears`);
+    }
+  }
+});
+
 test("native Lizardman Canyon handholds enter and leave both crossings at level 1", () => {
   const { RegionManager } = require("../dist/game/collision/RegionManager");
   const { MapObjects } = require("../dist/game/entity/impl/object/MapObjects");

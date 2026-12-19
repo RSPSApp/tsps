@@ -1437,6 +1437,10 @@ function automaticHarvest(player, patch, state, expectedLives = state.lives) {
         plantExperiencePending: true };
     syncAutomaticPatch(player, patch);
     if (usedSeed) Vault.refreshOpen(player);
+    // Live (rsprox 227/910264): the relic's line, when the seed was kept, then the Leprechaun's, both spam, on the replant's tick.
+    if (typeof rules.message === "string") spam(player, rules.message);
+    const planted = core.ItemDefinition.forId(stock.id)?.getName?.();
+    if (planted) spam(player, `The Leprechaun planted your ${planted}.`);
 }
 
 function advanceFarm(player, now = Date.now()) {

@@ -255,7 +255,7 @@ module.exports = function registerANightAtTheTheatre(api) {
     if (stepId === "iMEbae" && s >= 44 && s < 48 && held(player, I.HESPORI_BARK)) { player.getInventory().deleteNumber(I.HESPORI_BARK, 1); advance(player, 48); }
     if (stepId === "MyJYx0" && s === 48) advance(player, 50);
     if (stepId === "BZhXee" && s === 50) advance(player, 52);
-    if (stepId === "dUYNsb" && s === 78) quest.complete(player);
+    if (stepId === "dUYNsb" && s >= 78 && s < 80) quest.complete(player);
   }
   function condition({ player, stepId, pages }) {
     const names = (pages ?? []).map(entry => String(entry.page ?? "").replace(/^Transcript:/, ""));
@@ -515,7 +515,9 @@ module.exports = function registerANightAtTheTheatre(api) {
     // 1695 ticks 10954-10961: the skip goes straight on, the "You guide..." box then the final
     // conversation from "Did you manage to get any useful memories from Verzik?".
     event.end = true;
-    advance(player, 78);
+    // 1695 tick 10957: the skip sets tobquest 12276 straight to 80 (82, 84 and 86 follow at ticks 11049,
+    // 11106 and 11112). Durable 79 is sent as native 80; durable 78 stays the real raid-completion stage.
+    advance(player, 79);
     // 1695 ticks 10954 and 10958: script 948 dims to alpha 200 with the box, then back in four ticks later.
     Scenes.fade(player, true, 50, 200);
     later(player, 4, () => Scenes.fade(player, false, 50, 200));

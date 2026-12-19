@@ -3940,7 +3940,7 @@
       "level": 77,
       "xp": 10,
       "unverified": "the movement and both ends (no capture; ends from the map)",
-      "between": {"ends":[[3333,10119,0],[3336,10119,0]],"cross":[{"use":"tunnel","args":["to"]}]}
+      "between": {"ends":[[3334,10118,0],[3334,10123,0]],"cross":[{"use":"tunnel","args":["to"]}]}
     },
     {
       "name": "Crevice (Wilderness Slayer Cave) (2)",
@@ -3958,7 +3958,7 @@
       "level": 77,
       "xp": 10,
       "unverified": "the movement and both ends (no capture; ends from the map)",
-      "between": {"ends":[[3342,10148,0],[3342,10153,0]],"cross":[{"use":"tunnel","args":["to"]}]}
+      "between": {"ends":[[3342,10148,0],[3342,10155,0]],"cross":[{"use":"tunnel","args":["to"]}]}
     },
     {
       "name": "Crevice (Wilderness Slayer Cave) (4)",
@@ -3976,7 +3976,7 @@
       "level": 77,
       "xp": 10,
       "unverified": "the movement and both ends (no capture; ends from the map)",
-      "between": {"ends":[[3434,10090,0],[3434,10093,0]],"cross":[{"use":"tunnel","args":["to"]}]}
+      "between": {"ends":[[3434,10090,0],[3434,10095,0]],"cross":[{"use":"tunnel","args":["to"]}]}
     },
     {
       "name": "Crevice (Wilderness Slayer Cave) (6)",
@@ -3994,7 +3994,7 @@
       "level": 77,
       "xp": 10,
       "unverified": "the movement and both ends (no capture; ends from the map)",
-      "between": {"ends":[[3434,10112,0],[3436,10112,0]],"cross":[{"use":"tunnel","args":["to"]}]}
+      "between": {"ends":[[3435,10111,0],[3435,10117,0]],"cross":[{"use":"tunnel","args":["to"]}]}
     },
     {
       "name": "Crevice (Wilderness Slayer Cave) (8)",

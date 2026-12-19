@@ -343,7 +343,8 @@ public final class SnapshotClient {
               (proxy, method, args) ->
                   guarded.answer(
                       new ProxyInvocation(proxy, method, args == null ? new Object[0] : args))));
-    return Mockito.mock(type, Mockito.withSettings().defaultAnswer(guarded));
+    // stubOnly: nothing verifies these mocks, so recording every call only grows a long session.
+    return Mockito.mock(type, Mockito.withSettings().stubOnly().defaultAnswer(guarded));
   }
 
   record ProxyInvocation(Object proxy, java.lang.reflect.Method method, Object[] args)

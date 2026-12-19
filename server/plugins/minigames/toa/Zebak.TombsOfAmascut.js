@@ -162,7 +162,11 @@ const SOUND_RADIUS = { ZEBAK_HIT: 10, JUGS: 15, BOULDER_LAND: 5, POISON_LAND: 15
 const ROAR_SOUNDS = [[5860, 16], [5836, 20], [5845, 32], [5904, 69], [5838, 70], [5851, 79], [5863, 260]];
 /** The three tremors after it [id, ticks after the scream], each at delay 1 beside `ROAR_TREMOR_RUMBLE` on its tick. */
 const ROAR_TREMORS = [[5829, 3], [5881, 5], [5888, 7]];
-/** The hydra's ranged-attack synth (4089, loops 0) live sends with each tremor: 13 sounds in a roar, not 10. */
+/**
+ * The hydra's ranged-attack synth (4089) live sends with each tremor: 13 sounds in a roar, not 10. Live sends it
+ * with `loops=0`; the shared sound path (`PacketSender.sendSoundEffect`) clamps loops to 1, so tsps sends loops 1
+ * and the difference is not reproduced here.
+ */
 const ROAR_TREMOR_RUMBLE = 4089;
 /**
  * The roar's own tick from the special's start: a timer, not a count of his attacks. Live's first
@@ -1122,9 +1126,9 @@ class ZebakRoom extends Raid.Room {
   // -------------------------------------------------------------- waves
 
   /**
-   * Waves: seq 9624 at T, jugs and acid thrown at T+1, the tail slam at T+5, landing at T+6, rocks
-   * falling (camera, pillars) at T+7, rows at T+14, T+21 and T+28, done at T+45. His next attack
-   * comes at T+15 (223/00014 T=390).
+   * Waves: seq 9624 at T with the jugs and acid thrown on the same tick (rev 243; 223 had them at T+1),
+   * the tail slam at T+5 with the landing on that tick, rocks falling (camera, pillars) at T+7, rows at
+   * T+14, T+21 and T+28, done at T+45. His next attack comes at T+15 (223/00014 T=390).
    */
   waveSpecial() {
     const { Animation } = Shared.core();

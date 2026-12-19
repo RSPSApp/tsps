@@ -5433,8 +5433,9 @@ test("the Great Roar plays live's thirteen sounds, not two", () => {
   for (const id of [5860, 5836, 5845, 5904, 5838, 5851, 5863, 5829, 5881, 5888, 4089]) {
     assert.ok(ids.includes(id), `${id} is a sound of the roar`);
   }
-  // Each tremor goes out at delay 1 with the hydra's 4089 (loops 0) on the same tick: 930108 at 1459, 1461
-  // and 1463, and again at 1584, 1586 and 1588.
+  // Each tremor goes out at delay 1 with the hydra's 4089 on the same tick: 930108 at 1459, 1461 and 1463,
+  // and again at 1584, 1586 and 1588. Live's 4089 is `loops=0`; the shared sound path sends loops 1, which
+  // this room does not change, and `soundAll` is stubbed here so the test does not see loops.
   for (const id of [5829, 5881, 5888]) assert.deepEqual(sounds.find(([sent]) => sent === id), [id, 1], `${id} at delay 1`);
   assert.equal(ids.filter((id) => id === 4089).length, 3, 'one 4089 with each tremor');
   assert.equal(sounds.length, 13, 'the seven at the scream, the three tremors and their three 4089s');

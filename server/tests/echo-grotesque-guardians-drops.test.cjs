@@ -185,6 +185,7 @@ test("the granite uniques follow the Wiki's rates, boosted 2x at relic tier 1 an
 test("the Lithic sceptre comes at 1/25 a kill, and by the 50th kill at the latest (Wiki)", () => {
   const sim = simulate(2500, 0, 99);
   const sceptre = name(require("../data/definitions/npc-encounter-variants.json").bosses["grotesque-guardians"].unique_table.entries[0].item_id);
+  assert.equal(sceptre, "lithic_sceptre_uncharged", "live drops it uncharged (237/01150 t6852; osrsreboxed-db#220)");
   const got = sim.seen.get(sceptre) ?? 0;
   const expected = 2500 / 25;
   assert.ok(Math.abs(got - expected) <= 4 * Math.sqrt(expected), `${got} in 2500`);

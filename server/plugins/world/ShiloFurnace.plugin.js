@@ -190,6 +190,30 @@ function cofferOnYohnus(event) {
   openCoffer(event);
 }
 
+// --- Talk-to: Yohnus' transcript (Wiki Transcript:Yohnus).
+
+const isYohnus = (event) => yohnusId != null && event.npcId === yohnusId;
+
+/** His talk branches on the elite Karamja Diary: the fee and coffer line, or the free-use line. */
+function yohnusCondition(event) {
+  if (!isYohnus(event)) return null;
+  const text = String(event.text ?? "");
+  if (!/completed the Karamja elite diary/.test(text)) return null;
+  const elite = eliteFree(event.player);
+  return /has not completed/.test(text) ? !elite : elite;
+}
+
+/**
+ * The talk's "Furnace coffer: [number] coins" menu is the coffer menu, wired to the coffer: after
+ * his fee line live opens the same menu as Coffer, with the coffer's amount (normal-world recording
+ * rev 242 930036 ticks [5937]-[5939]: "Furnace coffer: 0 coins", Deposit coins|Empty coffer|Cancel).
+ */
+function yohnusCofferMenu(notice) {
+  if (!isYohnus(notice) || !String(notice.prompt ?? "").startsWith("Furnace coffer:")) return;
+  notice.handled = true;
+  openCoffer(notice);
+}
+
 /** "How much do you wish to deposit? (20 - 40,000 coins)" (recording 1749 t+5): the coffer's room. */
 function askDeposit(player) {
   closeChatbox(player);
@@ -252,7 +276,7 @@ module.exports = {
   name: "ShiloFurnace",
   description: "Yohnus' furnace in Shilo Village: 20 coins a use from a coffer of up to 40,000 coins, free after the elite Karamja Diary.",
   members: true,
-  _test: { attach, resolveIds, gateSmelt, gateItem, openCoffer, askDeposit, depositAndReopen, emptyCoffer, COFFER_ATTRIBUTE, DONT_ASK_ATTRIBUTE },
+  _test: { attach, resolveIds, gateSmelt, gateItem, openCoffer, yohnusCondition, yohnusCofferMenu, askDeposit, depositAndReopen, emptyCoffer, COFFER_ATTRIBUTE, DONT_ASK_ATTRIBUTE },
   register(pluginApi) {
     attach(pluginApi);
     pluginApi.persistAttribute(COFFER_ATTRIBUTE, 0);
@@ -262,5 +286,7 @@ module.exports = {
     pluginApi.onItemOnObject(gateItem, { before: true });
     pluginApi.onObjectInteraction("Furnace", { Coffer: cofferOnFurnace });
     pluginApi.onNpcInteraction("Yohnus", { Coffer: cofferOnYohnus });
+    pluginApi.onNpcDialogueCondition(yohnusCondition);
+    pluginApi.onCustomEvent("npc-dialogue:menu", yohnusCofferMenu);
   },
 };

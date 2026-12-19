@@ -627,6 +627,210 @@ full-inventory line, which no capture shows.
 Left as they are: the arena entry tile, whose spawn line lives in the shared room table rather than in this room's file,
 and the far half of a blast's damage, which no capture measures.
 
+## The Wardens
+
+Measured over **43 recorded Wardens fights**: 41 in the public archive (revs 223-235, each split at its own
+`Challenge started: The Wardens.` message - for example `227/00101`, whose Wardens room carries 154 of the pyramid
+despawns below), one rev-243 main-game solo Expert kill at raid level 355 (the reference raid, recording `243/930108`, which the review bot indexes and whose ticks are cited below), and one kill on ours. Every number below
+is re-derived over all of them; where one kill and the corpus disagree, the corpus wins, and every count here is the
+corpus's with the one sample it contradicts said out loud.
+
+**Hitsplats.** Every hit that lands on a shield form is splat **53**, and a max hit **55**, for player and thrall
+alike: 53 appears in all 42 fights with a shield hit, 55 as the max hit in 22 of them, and the rev-243 kill alone is
+87 x 53 and 4 x 55. A hit that does nothing - the wrong style, or any hit while the siphons are up - is the block
+splat **12** (13 on the shield forms in one kill, 294 on the final Warden, 100 on a siphon over the corpus), not the
+red zero the engine draws when a hit's damage is zeroed.
+
+The splat goes on each **part** of the hit. What `onNpcHitModify` hands over is the `PendingHit` wrapper, which has
+neither `setSplatTypes` nor `isMaxHit` - its `HitDamage` parts do - so setting it on the wrapper was a silent no-op
+and none of 53, 55 or 12 reached a client until this was corrected.
+
+The **exposed body** is hit by nothing but the core's mirror: a hit on the core puts **43** of five times its damage
+on the kneeling Warden, in the same tick, 22 of 22 (`Elidinis' core 53 -> Warden 265`), and a 43 on the core's own hit
+with it (`243/930108` tick 2577: 43 of 53 beside 43 of 265). Written through the hit queue
+that mirror landed a tick later and with the engine's own 17, so the splat and the hitpoints are set together on the
+tick of the hit. The core itself sends no overhead bar at all; every other NPC of the room does, and live's ids are
+now on them - **20** on the obelisk, **36** on both phase-one wardens (driven by the platform's charge), **38** on
+Elidinis' two shield forms, **21** on the exposed Warden and on Tumeken's final body.
+
+- Against the Wiki: the Wiki's Warden pages give no splat ids at all, so these are the recording's.
+- **Not implemented, deliberately:** a second shield splat, **54**, appears 3794 times in the twenty rev-227 public
+  fights and never in rev 243 or rev 223. It is interleaved with 53 at the same values and the same player
+  animations, so it looks like a shield-soak splat, and it is left out because a rev-227-derived rule would invent
+  it. **16 also appears on the shield**, 443 times across 40 of the 42 fights, so "16 means we are wrong" is not a
+  rule either - the bulk is what is implemented. And **43 on the body is a rev-223/243 behaviour**, not a universal
+  one: the rev-227 fights mostly send plain 16/17 there.
+
+**The room's music.** The Wardens room is **silent** while it is idle and plays **`toa_boss_wardens` (735)** from
+the challenge: live sends silence (147) 0-2 ticks after the rebuild into the room, "Challenge started" is followed
+by the boss track 0-3 ticks later, and that first send has every fade at 0. The room answers the area's
+`getMusicTrack` hook, so the raid's own `TombsOfAmascutArea` passes it through and the music manager sends it a tick
+after the start, as it does for the other bosses. The silence is named rather than left to the ambience: the
+arena's map music is the boss track itself, so "no track" would start it on arrival, 54 ticks before the challenge.
+
+**The boss bar.** On a shield form live draws it blue - `if_setcolour` 303:14/15/16 = **5280 / 21088 / 28480**, in
+3 of 3 shield episodes - and the value it writes each tick is **its basehp minus the shield still standing**: with 8
+of the shield left the bar carries 332, and at none left it carries the full 340, so the bar fills as the shield is
+broken rather than emptying. The exposed form and Tumeken's final body use the HUD's own 25600 / 576 / 800.
+
+**The energy skulls (P1).** Orbs are added in pairs, one on each of live's two trough tiles, `(3805, 5154)` and
+`(3811, 5154)`, every 2 ticks: 1524 adds over 42 fights on those two tiles and nowhere else. tsps had them a tile in
+from that, which is why the tile a player learned to block from did nothing until the orb stepped onto it.
+
+- **A block is within one tile, not the exact tile.** Of 70 absorptions over 6 fights, 63 are on the orb's own tile
+  and 7 one tile **orthogonally** - never diagonally. "Within one tile" (Chebyshev 1) is what is implemented, so
+  four diagonal tiles are accepted that no recording has ever shown; the alternative is Manhattan distance, which
+  matches all 70 and is a stricter rule than any of them requires.
+- **A successful block is three things in two ticks**: `fx_wardens_energy_death01` (9735) as the orb's own
+  sequence, its 3 damage on that tick, and the orb gone on the next. 70 of 70 absorptions have all three. An orb
+  that would appear beside a player never comes at all - the player takes the 3 and no skull reaches the Warden.
+- **An orb moves the way live's do.** Every one of live's 1,017 steps is a teleport with its `exact_move`
+  (`delay2=30`), not a walk, so each step glides the skull from tile to tile.
+- **The tick an orb is added, it stays on its trough tile.** Live's add carries its own `exact_move` one tile
+  outward, and the server's tile does not move with it; so a player blocking one bursts it at **add + 1** (6 of 6
+  skulls blocked as they spawn) and an orb that gets through reaches its Warden at **add + 9** (123 of 123). Letting
+  the orb step on its add tick made both of those a tick early.
+- **The client's glide out of the trough** is live's too: a skull's add tick carries an `exactMove` over 30 cycles
+  whose end is offset to its first step while the server keeps it on the spawn tile, so a fresh skull slides off the
+  trough instead of appearing on it for a tick before its first step.
+- **Failing to block is a miss, not damage.** The other 1153 skulls in the corpus reach a Warden, play the same 9735
+  and touch nobody: there is no 3-splat, and the only feedback is the Warden's charge bar and the energy ball that
+  fills it.
+
+**The energy siphons (P3).** Each one is heard landing (6159, range 6: 22 a room) and on every 2-tick feeding (6230,
+range 7: 170 a room); tsps sent neither. They are added facing the tile **north** of themselves - 1316 of 1316 live
+adds look north out of the obelisk - and a damaged one turns the other way, to the tile **south** of itself, the
+Warden's side, on the same tick it goes red (1070 of 1070 hit siphons turn south, 18 of 18 in the rev-243 kill). Both
+directions were the wrong way round before. The turn is a face-coord on the wire rather than a transformation the
+transcript shows: live and tsps captures carry no `[transformation]` block at all.
+
+**The turn is one tick after the hit, and the pair never splits.** Over seven live recordings, 769 hit siphons: the
+turn and the red form are on **one tick** in all 679 that respond - the tick after the siphon's killing splat in 621,
+and on the splat's own tick in 58, which are the ones where two attacks resolve in that tick. The room sends both from
+one `later(1)`, so a tsps capture shows the turn at hit + 1 in 18 of 18 and the red form is in the same callback.
+
+A siphon is also worth the raid's own **1x** points. The room spawned them at `points: 0`, so a whole set of siphons
+paid nothing where live pays for the damage - about 90 points of one kill. One sample, kept as one.
+
+**The siphon countdown is 2N+4.** Live's sets expire after 12, 14, 16 and 18 ticks with 4, 5, 6 and 7 siphons left:
+exact in **6 of the 172 sets** in the corpus, and **no set anywhere exceeds it**, which is the stronger statement.
+152 of those 172 sets end when the players destroy the last siphon, so most cannot measure a countdown at all. tsps
+had 3N-3, and its wire ran a tick short of even that.
+
+- **Sets of 9 and up are unmeasured, not extrapolated.** Every group set in the corpus ends 1-5 ticks after the
+  players' last kill, so a group's countdown never fires; 2N+4 is applied there because nothing contradicts it, and
+  marked unmeasured.
+- **Insanity's branch (2N-2) has no sample at all** - no capture has Insanity on - so it keeps the file's own value.
+- Against the Wiki: the Energy Siphon page describes the mechanic but gives no tick count.
+
+**The failed set's shockwave.** One damaging tick per player standing on a tile the wave covers, two ticks after the
+set expires. Live's 130 sets that damage anybody at all are single-hit in **122** of them; tsps caught a standing
+player twice in one wave because damage rode the ring each tile sat in. The rings still travel visibly, but the
+damage no longer rides them. The tiles are the room's own 142 (x 3926-3946, y 5157-5165), so the arena's north band
+takes nothing - exactly as before, when the damage rode those same tiles.
+
+- **Unresolved, and left as one sample:** the tick itself is **+2 in three sets of the rev-243 raid and -1 in the
+  rev-223 Entry raid**, two main-game recordings that disagree, which is not a rule. The rev-243 number is what is
+  implemented.
+- **The damage base is left alone.** The one sample behind "raise 11 to live's 19" may point the wrong way: with base 11 tsps's
+  wire already delivered 26 where live delivered 19, and a tsps transcript prints every siphon as blue (no
+  transformations), so how many were actually left standing is unreadable there. Insanity's 33 is unverified too.
+
+**The pyramid special (P1).** The pieces land, their loaded forms follow a tick later, the strike animation is 4
+ticks in, the leave goes out at 8 with `toa_wardens_magic_ceiling_lights_despawn_01` (6077) **once per pyramid** -
+62 over the room's two specials, 30 and 32 pieces apiece, at **range 2** as the capture has it - and the tiles are
+cleared at 9. Only the sound was missing; the
+offsets are now named constants.
+
+- **Unresolved:** measured from its own loc tick, the tsps capture put the strike at +2, the leave at +6 and the
+  removal at +7, two ticks earlier than the code's own `later` schedule for all three. Nothing in the room explains a
+  2-tick shift on three of five tasks and not the others, so the offsets are left at live's and this needs a fresh
+  tsps recording of one blade special to settle.
+
+**The last phase's floor.** The rows fall in one fixed order and no other: `y=5165` first, then 5164, 5163, 5162,
+5161..., 21 columns from x 3926 to 3946, the first row **6 ticks after the enrage animation 9684 in 41 of 41 fights**
+and the next **18 ticks later in 37 of 39 gaps**. **How many rows fall is only how long the fight lasts** - 1 row in 17
+fights, 2 in 14, 3 in 6, 4 in 3, 5 in 1 - so there is no row count to implement, and the table simply runs out.
+
+- Each row is now heard: `enraged_tile_swoosh_01..04` (6247, 6153, 6124, 6219) on the row's own tick, with delays of
+  0/30/60/90 cycles and at **range 9** at (3936, row) as the capture sends them (the tile the room uses), and
+  `enraged_strong_wind1/2/3` (6160, 6216, 6107) as `synth_sound`s with no position at the row minus 2, plus 4 and plus
+  10 (3226, 3232 and 3238 for the row at 3228, and the same every 18 ticks).
+- **Amascut herself:** her draining graphic (2229) rides the Warden's own 3-tick aura through the enrage, and her
+  enraged form changes with the 9718 animation plus `_enraged01` (2231), both at delay 1 on the same tick. **2229's own source and
+  cadence are not established:** 32 of them in a 76-tick enrage is faster than one every 3 ticks, so the aura pulse
+  cannot be their only source - they are put on it as the nearest cue the room has. Her `_flash01` (2230) is left
+  out: 3 events in a whole kill with no rule behind them.
+- The kill is carried by `full_wind1/2` (6143, and 6044 at delay 330) a tick after the killing splat (3297 -> 3298) and,
+  22 ticks later (3320), by `amascut_despawn_03` (6051) and the glow `spotanim_amascut01_sucking01_glow01` (2232), both at
+  delay 30, with her leave animation 9719.
+
+**The phantoms.** Zebak's breaks in the air four ticks into each attack: live spawns its helper NPC, `SPOTANIM_ZEBAK_RANGED01_NPC` (11744), at **attack + 4** with `zebak_mage_split` (2186) or `zebak_ranged_split` (2185) **on that NPC at height 535**, alongside the fragments (2181/2187) and the impact sound - 457 of 473 attacks over six recordings, and never a graphic on the tile. The room drew **no split graphic at all** there: it sent the fragments and the impact but not the split. It now spawns the helper NPC at attack + 4 and puts the graphic on it at height 535 - on the NPC and not on the tile, because a tile graphic carries its height in one byte and 535 would arrive as **23**, on the floor. Its **damage lands 8 ticks after the animation, 45 of 47**, and it was going out at 7.
+
+Zebak's Phantom was also **silent**: five `synth_sound`s carry each of its 47 attacks, two of them delayed. The
+volley of the style it drew - 5823 magic, 5819 ranged - and the jug or projectile it redirects (5878, 5896) at the
+attack, the redirect 120 cycles behind it, and the split's impact (5884) with the split at +4, 90 cycles on. All
+five are unpositioned.
+
+Ba-Ba's boulders are heard as they leave (5949, at her animation) and as they land (6014, sent with `delay=150`
+cycles, both of them unpositioned as live sends them), and they **hit 6 ticks after the animation**: measured as "on
+the rubble tile at the end of anim + 5", 56 of 67 boulders hit there against 11 that did not, where anim + 4 reads 13
+on and 86 off. The `11 of 11 at +4` this section used to cite were the **12:0 block splats of Zebak's Phantom**
+landing on Ba-Ba's animation ticks, not her own hits. The Insanity pair (3 ticks) has no sample and is untouched.
+
+**Elidinis' Warden's reach is 4 tiles off its footprint.** It fired from up to 30 tiles with no distance test,
+hitting every player in a 26x24 arena from wherever it stood. The measure that matches live is **Chebyshev distance
+from the edge of its 5x5 footprint**, which is what the engine's own `CombatRange` bounds use: **1,023 Elidinis
+attacks over 20 recordings are edge 1 x8, 2 x829, 3 x116, 4 x67 and 5 x2, never more** (the two 5s are end-of-tick
+tiles, most likely a same-tick step). From its south-west tile those same launches read 4-8, mode 6 - the anchor the
+old reach of 10 was measured on, which was really 6-10 off the edge.
+
+- **It follows a player out.** Live steps 2 tiles away to edge 6 and the Warden walks two tiles in and fires from
+  edge 4. No pursuit was written for it: `attackDistance()` is the reach the engine's own follow closes to, so a
+  target outside 4 gets walked in, and the room's two-tile `pursue()` gate is what live's two stations show. The
+  previous pass read the same stations as "live does not pursue" and left the reach at 10 from the south-west tile.
+- **The 5s are unexplained but bounded:** two attacks in 1,023 land at edge 5, which no reach explains unless they
+  are a same-tick step's end tile. Nothing fires past that.
+
+**The slam cycle.** The first slam after a siphon set comes **9 ticks** on, and a set's ending chooses what it is
+counted from: from the release (9681) of a failed set, 9 in 4 of 4 - and 6 of 6 in the public archive - and from the
+stagger (9680) of a destroyed one, 9 in 133 of 133 over 18 recordings. Both were a tick early: the countdown is armed
+from a `later` and the room's own turn takes a tick off in the same cycle, so each arm now carries that tick back.
+The same arm puts the phase's own first slam at **+9** from the room starting, which is live's 21 from the phase-two
+kill (12 of them the handover) against tsps's 20.
+
+- **The skulls are sent on the slam cycle, one tick before the next slam**, not on the threshold crossing that starts
+  them: live's last slam to its `charge01` (9682) is the slam interval less one - **+3 at speed 4, +4 at 5, +6 at
+  7** - in about 100 measured sends (4 of 4 in the rev-243 main-game kill, and 16 of 16, 28 of 28 and 10 of 10 in
+  three of the public rooms). The send takes the next slam's slot; the room no longer slams on it.
+- **What already matched, and still does**: the failed set's shockwave hits at release + 2 (live 2894, 3072, 3168),
+  and the slam's own damage rolls on the tick its graphic reaches the tile, read against the player's tile at the
+  end of the previous tick. Neither is a defect, and neither was touched.
+
+**Overclocked.** Slam speed is 7 normally, 4 with Overclocked 2 (10 slams of 10 on live) and 3 under Insanity; with
+Overclocked **alone** tsps says 5, which is the Wiki's number (its invocation table: one tick faster, 5 ticks per
+slam), and **no recording has Overclocked without Overclocked 2**, so that 5 has nothing to check it against.
+
+**The revive between the two phases.** The fallen Warden's revival animation (9664) and graphic (2218) both go out
+with live's 120-cycle delay and always did. The capture showed neither, and of the two causes to check, one is ruled
+out by the code: `revived.npc` is the static Warden spawned once when the room is built, set untargetable and never
+nulled, and the same object carries the phase's own leg graphic. What is left is distance - the revived Warden
+stands 15 tiles from where the player was, exactly the NPC view distance tsps used to cull at - so the arena's view
+distance is the fix, not a line in the room.
+
+**Left out of this section, with the reason:**
+
+| What | Why |
+| --- | --- |
+| shield splat 54 (3794 hits, rev 227 only) | absent from rev 243 and rev 223; adding it would invent a splat from one revision |
+| the shockwave at expiry -1 | one main-game sample against three; two raids disagreeing is not a rule |
+| the failed siphons' damage base (11 against 19) | one live hurt value, and tsps's own wire already lands higher; a clean sample is needed |
+| the group siphon countdown (N >= 9) | every group set in the corpus ends before its wave fires |
+| the phase-three first slam's remaining tick | the room's own +9 is in (21 from the phase-two kill, live's number); the capture's "Warden's add to first slam" reads +4 against live's +6, and one of those two ticks is the room's, which is now fixed, while the other sits in where the NPC's add reaches the wire - one fresh capture settles it |
+| `_flash01` (2230) | 3 events in one kill, no rule |
+| the Warden's and the obelisk's hit sounds, and the room's other sound forms | the shared sound path, not this room |
+| the victory track at the kill | live plays `toa_victory` (731) at kill+0..2; it is the generic music manager's track and the room's own track still stands at the kill, so this needs the manager's hold, not a line here |
+
 ## Simplifications
 
 - **Logout and failure:** see `Raid.onLogout`, `Raid.rejoin` and `Retrieval.*` (built from the Wiki and 227/01762).

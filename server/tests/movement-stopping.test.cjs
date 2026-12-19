@@ -239,6 +239,24 @@ test('the NPC-only step policy never runs for a player sharing that area', t => 
   assert.ok(f.writes.length > 0, 'real player movement reaches the session write transport');
 });
 
+test('a stepWhileHeld step waits out external movement and is walked once it ends, hold still on', t => {
+  const f = stepActor(t, undefined, { player: true });
+  const target = f.start.transform(1, 0);
+  assert.equal(f.queue.canWalkTo(target), true);
+  let now = Date.now();
+  t.mock.method(Date, 'now', () => now);
+  f.queue.holdStepsFor(10);
+  assert.equal(f.queue.stepWhileHeld(1, 0), true);
+  f.queue.setExternalMovement(true);
+  f.queue.process();
+  assert.ok(f.mobile.getLocation().equals(f.start), 'no step while external movement runs');
+  now += 1000;
+  assert.equal(f.queue.hasPendingWork(), true, 'the held step is still pending');
+  f.queue.process();
+  assert.ok(f.mobile.getLocation().equals(target), 'the held step is walked after the external movement');
+  assert.equal(f.queue.isStepHeld(), true);
+});
+
 test('the inherited neutral area policy preserves ordinary and scripted queued NPC walking', t => {
   for (const scripted of [false, true]) {
     const f = stepActor(t);

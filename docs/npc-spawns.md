@@ -243,7 +243,7 @@ Twenty-four Tool Leprechaun rows from the original import stood one to thirteen 
 | 2797,3104 | 2800,3103 | 47 | 243/923864 tick 608 |
 | 2671,3368 | 2672,3381 | 815 | 243/930098 tick 518 |
 
-A handful of rev 230 recordings (local development servers and a few world-367 sessions) add four of them on the old tiles; every other recording, including all of revisions 241-243, agrees with the new ones. The other Tool Leprechaun rows already stood on their recorded tiles, as do 757 (2826,3685) and 8406 (2848,3930). The five Varlamore rows stood on their recorded tiles but had id 0; live adds them as `farming_tools_leprechaun_varlamore` (12765), so they now use that id (normal-world recordings, revisions 241-243):
+A handful of rev 230 recordings (local development servers and a few world-367 sessions) add four of them on the old tiles; every other recording, including all of revisions 241-243, agrees with the new ones. The other Tool Leprechaun rows already stood on their recorded tiles, as do 757 (2826,3685) and 8406 (2848,3930). The five Varlamore rows stood on their recorded tiles but had id 0; live adds them as `farming_tools_leprechaun_varlamore` (12765), so they now use that id (normal-world recordings, revisions 224-243; every one of revisions 241-243 agrees):
 
 | Tile | Recordings | Example |
 | --- | --- | --- |

@@ -170,10 +170,14 @@ give each destination's name, runes, Magic level and alternate). The player's sl
   the Grand Exchange, Seers' Village and Arceuus Library (captured view tiles) look from the
   landing tile.
 - **Configuration** opens `telenexus` (19). Dragging a slot onto the portal makes it the
-  left-click destination and its options pick it or its alternate; Done saves (captured). Adding
-  a destination (dragging it from the available list), reordering and removing slots aren't
-  captured: new destinations cost 1,000x the spell's runes from the inventory on Done and need
-  its Magic level, removing refunds nothing, and a nexus holds 4, 8 or 41 (Wiki).
+  left-click destination and its options pick it or its alternate; Done saves (captured). A
+  destination dragged from the available list goes in the first free slot, dragging one slot onto
+  another swaps them, and a slot dropped on the available list empties until Confirm closes the
+  slots up (recording 230/02894). Dropping a destination without its runes in the inventory prints
+  "To use X as a destination:" with a "You need 1000 x law runes." line per rune and changes no
+  slot (recording 238/04248; ours: only the runes short are listed). New destinations cost 1,000x
+  the spell's runes from the inventory on Done and need its Magic level, removing refunds
+  nothing, and a nexus holds 4, 8 or 41 (Wiki).
 - Older saves' destination lists on the nexus become the player's slots.
 - **Remove** (building mode) first opens a message box, "Warning: If you remove this nexus you
   will have to pay for your upgrades and teleports to be used again." (rsprox recording 2904 on

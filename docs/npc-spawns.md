@@ -234,16 +234,26 @@ Twenty-four Tool Leprechaun rows from the original import stood one to thirteen 
 | 2663,3521 | 2672,3521 | 162 | 243/930100 tick 695 |
 | 2573,3108 | 2571,3106 | 37 | 243/930047 tick 1260 |
 | 3196,3228 | 3189,3234 | 74 | 243/930090 tick 659 |
-| 2939,3219 | 2940,3225 | 238 | 243/950005 tick 35 |
+| 2939,3219 | 2940,3225 | 238 | 243/920588 tick 6965 |
 | 3792,2840 | 3797,2838 | 3 | 231/03032 tick 97 |
 | 3596,3524 | 3597,3522 | 638 | 243/930067 tick 1076 |
 | 2863,3432 | 2856,3435 | 138 | 243/930080 tick 3239 |
 | 2619,3221 | 2613,3226 | 56 | 243/930091 tick 166 |
-| 2773,3211 | 2769,3214 | 42 | 243/950004 tick 930 |
+| 2773,3211 | 2769,3214 | 42 | 243/920725 tick 372 |
 | 2797,3104 | 2800,3103 | 47 | 243/923864 tick 608 |
 | 2671,3368 | 2672,3381 | 815 | 243/930098 tick 518 |
 
-A handful of rev 230 recordings (local development servers and a few world-367 sessions) add four of them on the old tiles; every other recording, including all of revisions 241-243, agrees with the new ones. The other Tool Leprechaun rows already stood on their recorded tiles, as do 757 (2826,3685) and 8406 (2848,3930). `tool-leprechaun-spawns.test.cjs` checks every moved row.
+A handful of rev 230 recordings (local development servers and a few world-367 sessions) add four of them on the old tiles; every other recording, including all of revisions 241-243, agrees with the new ones. The other Tool Leprechaun rows already stood on their recorded tiles, as do 757 (2826,3685) and 8406 (2848,3930). The five Varlamore rows stood on their recorded tiles but had id 0; live adds them as `farming_tools_leprechaun_varlamore` (12765), so they now use that id (normal-world recordings, revisions 241-243):
+
+| Tile | Recordings | Example |
+| --- | --- | --- |
+| 1593,3099 | 347 | 243/920585 tick 5114 |
+| 1448,3355 | 13 | 243/922950 tick 1463 |
+| 1364,2943 | 6 | 242/930056 tick 3374 |
+| 1683,2971 | 6 | 243/923749 tick 189 |
+| 1369,3318 | 3 | 242/900262 tick 1461 |
+
+`tool-leprechaun-spawns.test.cjs` checks every moved row and the five Varlamore ids.
 
 ## Labelled and several maps on one line
 

@@ -24,12 +24,12 @@ const MOVED = [
   [0, [2663, 3521], [2672, 3521], '243/930100'],
   [0, [2573, 3108], [2571, 3106], '243/930047'],
   [0, [3196, 3228], [3189, 3234], '243/930090'],
-  [0, [2939, 3219], [2940, 3225], '243/950005'],
+  [0, [2939, 3219], [2940, 3225], '243/920588'],
   [0, [3792, 2840], [3797, 2838], '231/03032'],
   [0, [3596, 3524], [3597, 3522], '243/930067'],
   [0, [2863, 3432], [2856, 3435], '243/930080'],
   [0, [2619, 3221], [2613, 3226], '243/930091'],
-  [0, [2773, 3211], [2769, 3214], '243/950004'],
+  [0, [2773, 3211], [2769, 3214], '243/920725'],
   [0, [2797, 3104], [2800, 3103], '243/923864'],
   [0, [2671, 3368], [2672, 3381], '243/930098'],
 ];
@@ -48,4 +48,16 @@ test('each recorded Tool Leprechaun stands on its recorded tile, once, standing 
 
 test('no Tool Leprechaun is left on the old imported tiles', () => {
   for (const [, was] of MOVED) assert.equal(at(was).length, 0, `nothing left at ${was}`);
+});
+
+// Live adds the Varlamore leprechauns as farming_tools_leprechaun_varlamore (12765), not the generic id.
+const VARLAMORE = [[1593, 3099, '243/920585'], [1448, 3355, '243/922950'], [1364, 2943, '242/930056'],
+  [1683, 2971, '243/923749'], [1369, 3318, '242/900262']];
+
+test('the five Varlamore Tool Leprechauns use their own id 12765', () => {
+  for (const [x, y, rec] of VARLAMORE) {
+    const rows = at([x, y]);
+    assert.equal(rows.length, 1, `one Tool Leprechaun at ${x},${y} (rsprox ${rec})`);
+    assert.equal(rows[0].id, 12765, `the row at ${x},${y} is farming_tools_leprechaun_varlamore`);
+  }
 });

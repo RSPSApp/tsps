@@ -115,7 +115,7 @@ function createPlayer() {
     getPrivateArea: () => player.area,
     getPacketSender: () => sender,
     getMovementQueue: () => movement(player),
-    getSpellbook: () => ({ getInterfaceId: () => 218 }),
+    getSpellbook: () => ({ getInterfaceId: () => 218 }), getWeapon: () => ({ getCategory: () => 0 }),
     getInventory: () => ({ refreshItems() {} }),
     getEquipment: () => ({ refreshItems() {} }),
     getDialogueManager: () => ({

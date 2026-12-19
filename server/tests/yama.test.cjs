@@ -302,6 +302,24 @@ test("a cardinal Shadow Crash's shadows cover the captured bowtie", () => {
   assert.ok(!cells.some(({ dx, dy }) => dx === 1 && dy === 0));
 });
 
+// Live (940002:790 rocks at (1502, 10086), (1500, 10088) and (1504, 10084); 793 its 38 shadows, as x,y,delay).
+test("a diagonal Shadow Crash's shadows fill the rock line's two quadrants out to 5 steps, 6 cycles a step", () => {
+  const live = [
+    "1497,10086,0", "1498,10086,6", "1498,10087,0", "1499,10086,12", "1499,10087,6", "1499,10088,0", "1500,10086,18",
+    "1500,10087,12", "1500,10088,6", "1501,10086,24", "1501,10087,18", "1501,10088,12", "1501,10090,0", "1502,10081,0",
+    "1502,10082,6", "1502,10083,12", "1502,10084,18", "1502,10085,24", "1502,10086,30", "1502,10087,24", "1502,10088,18",
+    "1502,10090,6", "1502,10091,0", "1503,10082,0", "1503,10083,6", "1503,10084,12", "1503,10085,18", "1503,10086,24",
+    "1504,10083,0", "1504,10084,6", "1504,10085,12", "1504,10086,18", "1505,10084,0", "1505,10085,6", "1505,10086,12",
+    "1506,10085,0", "1506,10086,6", "1507,10086,0",
+  ];
+  const [cx, cy] = [1502, 10086];
+  const cells = Hazards.bowtie([1, -1], 2).filter(({ dx, dy }) => Hazards.onFloor(cx + dx, cy + dy));
+  assert.deepEqual(cells.map(({ dx, dy, delay }) => `${cx + dx},${cy + dy},${delay}`).sort(), [...live].sort());
+  // The mirror diagonal covers the other pair of quadrants.
+  const mirror = new Set(Hazards.bowtie([1, 1], 2).map(({ dx, dy }) => `${dx},${dy}`));
+  assert.ok(mirror.has("4,1") && mirror.has("-1,-4") && !mirror.has("1,-1"));
+});
+
 test("a shadow wave reaches each tile at its captured step", () => {
   // The south-east wave as captured: the east edge first, the north-west corner last.
   assert.equal(Hazards.waveStep("southEast", 1516, 10074), 10);
@@ -309,23 +327,27 @@ test("a shadow wave reaches each tile at its captured step", () => {
   assert.equal(Hazards.waveStep("southEast", 1499, 10093), 46);
   // The south-west one, as captured: a step behind the mirror of it.
   assert.equal(Hazards.waveStep("southWest", 1489, 10074), 11);
-  // A pair shifted a column east crosses a column further east.
-  const crossing = (shift) => {
+  // A pair crosses at the same column every time.
+  const crossing = () => {
     for (let x = 1480; x < 1530; x++) {
-      if (Hazards.waveStep("southEast", x, 10080, shift) === Hazards.waveStep("southWest", x, 10080, shift)) return x;
+      if (Hazards.waveStep("southEast", x, 10080) === Hazards.waveStep("southWest", x, 10080)) return x;
     }
     return null;
   };
-  assert.equal(crossing(1), crossing(0) + 1);
+  assert.equal(crossing(), 1502);
 });
 
-test("void flares stand in for one shadow special a phase, where the Wiki says", () => {
+test("void flares come before the 2nd or 3rd shadow special (1st or 2nd after fire), one roll a fight, and again every third shadow turn", () => {
   for (let i = 0; i < 50; i++) {
     const fight = {};
     const firstSpecial = Attacks.startRotation(fight);
-    const allowed = firstSpecial === "shadow" ? [3, 5] : [2, 4];
-    assert.ok(allowed.includes(fight.rotation.flareSlot), `${firstSpecial} first: slot ${fight.rotation.flareSlot}`);
+    const { flareShadow } = fight.rotation;
+    assert.ok((firstSpecial === "shadow" ? [2, 3] : [1, 2]).includes(flareShadow), `${firstSpecial} first: ${flareShadow}`);
     assert.equal(firstSpecial, Attacks.OTHER[fight.rotation.opening]);
+    // The next phase's rotation keeps the fight's roll.
+    const choice = fight.flareChoice;
+    Attacks.startRotation(fight);
+    assert.equal(fight.flareChoice, choice);
   }
 });
 
@@ -370,8 +392,9 @@ test("opening a Forgotten lockbox consumes it and gives its reward", () => {
 test("Yama's specials use the Wiki's damage numbers", () => {
   const { specials, judge } = Common.data;
   const flares = { damage: Common.rules(null).flares.fullDamage };
-  assert.equal(specials.rockfall.maxHit, 46);
-  assert.equal(specials.spike.maxHit, 46);
+  // The phase 1 specials are not in the Wiki: the rock 35-53 and the spike 33-50 fit 24 unprotected hits; the standard attacks' 46 is the Wiki's.
+  assert.deepEqual([specials.rockfall.minHit, specials.rockfall.maxHit], [35, 53]);
+  assert.deepEqual([specials.spike.minHit, specials.spike.maxHit], [33, 50]);
   assert.deepEqual(specials.meteor.byDistance, [[1, "kill"], [2, 80], [3, 40]]);
   assert.equal(specials.stomp.maxHit, 80);
   assert.deepEqual(flares.damage["1"], [42, 45]);

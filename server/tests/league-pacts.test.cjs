@@ -150,7 +150,7 @@ test('validated Echo encounters publish native counters and earn normal task Pac
 
 test('Echo progression ignores main/other leagues and stale/overflow credit; saved native displays clamp without wrapping', () => {
   const Progress=require('../plugins/modes/echobosses/Progress.EchoBosses');
-  const main=character('EchoMain','main'),other=character('EchoOther');other.setAttribute('league:type',5);
+  const main=character('EchoMain','main'),other=character('EchoOther');other.setAttribute('league:type',4);
   for(const player of [main,other]){Progress.credited({player,boss:'hespori',killCount:1,token:'invalid-profile'});assert.equal(player.getAttribute(Progress.PROGRESS_ATTRIBUTE),undefined);}
   const player=character('EchoBounds');
   for(const killCount of [-1,NaN,Infinity,2147483648])Progress.credited({player,boss:'cerberus',killCount,token:'overflow'});

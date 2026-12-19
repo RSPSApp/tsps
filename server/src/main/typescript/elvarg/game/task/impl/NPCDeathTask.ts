@@ -70,6 +70,15 @@ export class NPCDeathTask extends Task {
             case 1:
                 this.npc.performAnimation(new Animation(this.npc.getCurrentDefinition().getDeathAnim()));
                 NpcCombatSounds.death(this.npc, this.damagers.length > 0 ? this.damagers : this.killer ? [this.killer] : []);
+                PluginManager.emitNpcDeathAnimation({
+                    npc: this.npc,
+                    npcId: this.npc.getId(),
+                    location: {
+                        x: this.npc.getLocation().getX(),
+                        y: this.npc.getLocation().getY(),
+                        z: this.npc.getLocation().getZ(),
+                    },
+                });
                 this.setDelay(Math.max(1, this.npc.getCurrentDefinition().getDeathTicks()));
                 break;
             case 0:
@@ -147,7 +156,11 @@ export class NPCDeathTask extends Task {
         }
         this.npc.setDying(false);
         this.npc.setNpcTransformationId(-1);
-        const respawn = respawnTicks ?? this.npc.getDefinition().getRespawn();
+        let respawn = respawnTicks ?? this.npc.getDefinition().getRespawn();
+        // `npc:respawn-ticks` { npc, ticks }: content may shorten the wait (a league world's faster respawns).
+        const timing = { npc: this.npc, ticks: respawn };
+        PluginManager.emitCustomEvent("npc:respawn-ticks", timing);
+        if (Number.isFinite(timing.ticks) && respawn > 0) respawn = Math.max(1, timing.ticks);
         if (!skipDefaultRespawn && respawn > 0) {
             TaskManager.submit(new NPCRespawnTask(this.npc, respawn));
         }

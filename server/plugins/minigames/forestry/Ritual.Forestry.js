@@ -140,7 +140,14 @@ function end(event) {
     Common.sound(player, ritual.sounds.done);
     Common.bark(player, Math.round(ritual.lumpPerStep * steps), true);
     Common.xp(player, "WOODCUTTING", ritual.xp.perLevel * steps * Common.level(player, "WOODCUTTING") + ritual.xp.bonusPlus);
-    if (steps > 0) Common.api.emitCustomEvent("forestry:event-completed", { player, event: "ritual" });
+    if (steps > 0) {
+      Common.api.emitCustomEvent("forestry:event-completed", { player, event: "ritual" });
+      // Wiki (Petal garland): 1/30 on completing at least one step, for a player eligible for full rewards.
+      if (Math.random() < ritual.garlandChance) {
+        Common.give(player, ritual.items.garland, 1);
+        player.sendMessage(Common.message("garland"));
+      }
+    }
   }
   Spawns.ended(event);
 }

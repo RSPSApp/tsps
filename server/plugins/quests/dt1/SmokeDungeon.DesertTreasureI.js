@@ -84,8 +84,10 @@ module.exports = function createDesertTreasureISmokeDungeon(api, { quest, stageH
 
   function wearsBreathingFilter(player) {
     const head = player.getEquipment().get(Equipment.HEAD_SLOT);
-    if (!head || head.getId() <= 0) return false;
-    return BREATHING_FILTER.test(api.core.CacheDefinitions.getItem(head.getId())?.name ?? "");
+    if (head && head.getId() > 0 && BREATHING_FILTER.test(api.core.CacheDefinitions.getItem(head.getId())?.name ?? "")) return true;
+    const helmet = { player, worn: null }; // a league relic's helmet, unworn
+    api.emitCustomEvent?.("slayer:helmet", helmet);
+    return helmet.worn !== null;
   }
 
   /** Login: a player saved inside the dungeon is in the smoke again. */
@@ -179,7 +181,7 @@ module.exports = function createDesertTreasureISmokeDungeon(api, { quest, stageH
   return {
     BURN_TICKS, TORCH_NAMES, SMOKE_ZONE,
     torchLit, burnOut, forgetTorches, torchesAtLogin,
-    followSmoke, enterSmoke, smokeTick, choke, smokeLands, startSmoke, leaveSmoke,
+    followSmoke, enterSmoke, smokeTick, choke, wearsBreathingFilter, smokeLands, startSmoke, leaveSmoke,
     fareedMagic, fareedHeat, disarm,
   };
 };

@@ -98,13 +98,15 @@ function createPlayer({ x = 3500, y = 3500, z = 0, equipment = [], weapon = null
   }));
   if (weapon) items[Equipment.WEAPON_SLOT] = { getId: () => weapon.id, getDefinition: () => ({ getName: () => weapon.name }) };
   const sender = { sendVarbit: (id, value) => varbits.push([id, value]) };
+  const messages = [];
   const player = {
     varbits,
+    messages,
     getAttribute: (key) => attributes.get(key),
     setAttribute: (key, value) => attributes.set(key, value),
     getLocation: () => new Location(x, y, z),
     getPacketSender: () => sender,
-    sendMessage() {},
+    sendMessage(message) { messages.push(String(message)); },
     isRegistered: () => true,
     isPlayer: () => true,
     getDialogueManager: () => ({ startDialogues() {} }),
@@ -205,7 +207,6 @@ test("hard: advanced spike chain, the Salve rocks, farming patches, mithril and 
   emit("farming:harvested", { player, crop: "WATERMELON", patch: { id: 21950 } });
   emit("farming:harvested", { player, crop: "MUSHROOM", patch: { id: 8337 } });
   emit("farming:spell-fertilized", { player, spell: "fertile soil", patch: { id: 8153 } });
-  emit("mining:success", { player: createPlayer({ x: 3032, y: 9716 }), itemId: ItemIdentifiers.MITHRIL_ORE });
   emit("construction:portal", { player, destination: "kharyrll teleport" });
   assert.ok(has(player, "climb-the-advanced-spike-chain-within-slayer-tow"));
   assert.ok(has(player, "use-the-shortcut-to-get-to-the-bridge-over-the-s"));
@@ -223,13 +224,34 @@ test("hard: advanced spike chain, the Salve rocks, farming patches, mithril and 
   assert.ok(!has(other, "mine-some-mithril-ore-in-the-abandoned-mine"));
 });
 
+test("hard: mithril counts at the Abandoned Mine's veins, not at the Mining Guild's rocks", () => {
+  const TASK = "mine-some-mithril-ore-in-the-abandoned-mine";
+  // Cache placements of "Mithril ore vein": level 2 (2783-2788, 4596-4599) and the bottom level (2798-2807, 4438-4450).
+  for (const [x, y] of [[2784, 4597], [2787, 4598], [2799, 4450], [2805, 4439]]) {
+    const miner = createPlayer({ x, y });
+    emit("mining:success", { player: miner, itemId: ItemIdentifiers.MITHRIL_ORE });
+    assert.ok(has(miner, TASK), `${x},${y}`);
+  }
+  // The box the task used before: the Mining Guild's mithril rocks (3032-3053, 9714-9739).
+  for (const [x, y] of [[3032, 9716], [3047, 9733]]) {
+    const miner = createPlayer({ x, y });
+    emit("mining:success", { player: miner, itemId: ItemIdentifiers.MITHRIL_ORE });
+    assert.ok(!has(miner, TASK), `${x},${y} is not the Abandoned Mine`);
+  }
+  const coal = createPlayer({ x: 2784, y: 4597 });
+  emit("mining:success", { player: coal, itemId: ItemIdentifiers.COAL });
+  assert.ok(!has(coal, TASK));
+});
+
 test("hard: mahogany needs the chop before the burn, both on Mos Le'Harmless", () => {
   const player = createPlayer({ x: 3700, y: 3000 });
   emit("firemaking:success", { player, itemId: ItemIdentifiers.MAHOGANY_LOGS });
   assert.ok(!has(player, "chop-and-burn-some-mahogany-logs-on-mos-le-harml"), "burn alone does not count");
   emit("woodcutting:success", { player, logId: ItemIdentifiers.MAHOGANY_LOGS, logAmount: 1 });
+  assert.deepEqual(player.messages, ["<col=0040ff>Achievement Diary Stage Task - Current stage: 1.</col>"]);
   emit("firemaking:success", { player, itemId: ItemIdentifiers.MAHOGANY_LOGS });
   assert.ok(has(player, "chop-and-burn-some-mahogany-logs-on-mos-le-harml"));
+  assert.equal(player.messages.filter((message) => message.includes("Achievement Diary Stage Task")).length, 1);
 
   const elsewhere = createPlayer({ x: 3200, y: 3200 });
   emit("woodcutting:success", { player: elsewhere, logId: ItemIdentifiers.MAHOGANY_LOGS, logAmount: 1 });

@@ -1,5 +1,5 @@
-import { resolveRoofReferencePlane, type RoofTile } from "../../../game/roof/RoofVisibility";
-import { resolveBridgePromotedPlane } from "../../../game/scene/PlaneResolver";
+import type { RoofTile } from "../../../game/roof/RoofVisibility";
+import { clampPlane } from "../../../game/utils/PlaneUtil";
 import { getTileRenderFlagAt } from "../../../game/scene/TileRenderFlags";
 import { Scene } from "../../../rs/scene/Scene";
 import type { WebGLOsrsRendererHost } from "../hostInterface";
@@ -17,15 +17,10 @@ export function selectRoofCutaway(host: WebGLOsrsRendererHost): RoofTile[] | und
                 y: Math.floor(client.playerEcs.getY(index) / 128),
             };
             const rawPlane = client.playerEcs.getLevel(index);
-            return { ...tile, plane: resolveRoofReferencePlane(
-                host.mapManager,
-                resolveBridgePromotedPlane(host.mapManager, rawPlane, tile),
-                tile,
-            ) };
+            return { ...tile, plane: clampPlane(rawPlane) };
         },
         get playerPlane() {
-            const tile = host.getPlayerTileXY();
-            return resolveRoofReferencePlane(host.mapManager, host.getPlayerBasePlane(), tile);
+            return clampPlane(client.getCameraTargetPosition()?.level ?? host.getPlayerRawPlane());
         },
         hoverTile: () => pickRoofHover(host),
         tileFlags: (x, y, plane) => {

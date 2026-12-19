@@ -159,6 +159,13 @@ function init(pluginApi) {
   core = pluginApi.core;
 }
 
+/** A trap's roll as content may change it ("agility:roll", a league relic that makes Agility always succeed). */
+function trapRoll(player, kind, success) {
+  const request = { player, objectId: (kind === "DARTS" ? OBJECTS.DARTS_DISPENSER : OBJECTS[kind]) ?? -1, success };
+  api.emitCustomEvent("agility:roll", request);
+  return request.success;
+}
+
 function tileKey(x, y) {
   return `${x},${y}`;
 }
@@ -320,9 +327,9 @@ function rewardTag(player) {
   // Content that pays more vouchers but no more tickets (Corner Cutter) answers for the vouchers alone.
   const vouchers = { player, minigame: "brimhaven-vouchers", points: award.points };
   api.emitCustomEvent("minigame:points", vouchers);
-  // "brimhaven-agility-arena:streak" { player, tickets }: the run of clean tags so far, for a
-  // league's "Receive 30 Agility Arena Tickets without missing any pillars".
-  state.ticketStreak += count;
+  // "brimhaven-agility-arena:streak" { player, tickets }: the tickets awarded during the clean
+  // run, including bonuses to tickets. Voucher-only bonuses do not add to it.
+  state.ticketStreak += award.points;
   api.emitCustomEvent("brimhaven-agility-arena:streak", { player, tickets: state.ticketStreak });
   const laps = (Number(player.getAttribute(LAPS_ATTRIBUTE)) || 0) + 1;
   player.setAttribute(LAPS_ATTRIBUTE, laps);
@@ -360,7 +367,7 @@ function trapAt(x, y) {
 }
 
 module.exports = {
-  init,
+  init, trapRoll,
   core: () => core,
   setRandom: (fn) => { random = fn; },
   CYCLE_TICKS, CYCLE_TASK_KEY, ARENA_PLANE, ARENA, HUT, ENTRY, ENTRY_FEE, PAID_ATTRIBUTE, NPC,

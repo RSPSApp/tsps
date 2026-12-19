@@ -7,6 +7,7 @@ export interface Position {
 
 interface PathStep {
     position: Position;
+    /** The client cycle the step arrived on. */
     cycle: number;
 }
 
@@ -25,8 +26,13 @@ function createPathStep(): PathStep {
     return { position: createPosition(), cycle: 0 };
 }
 
-/** OSRS: worldEntityInterpolationDurationMs=600 / clientTickDurationMs=20 = 30, + 3 = 33. */
-const INTERPOLATION_DURATION_TICKS = 33;
+/**
+ * OSRS (LinearWorldEntityInterpolator.endOffset): worldEntityInterpolationDurationMs=600 /
+ * clientTickDurationMs=20 = 30, + 3 = 33. A move ends this many cycles after its step
+ * arrived, not after the move began: a step arrives every 30 cycles, so each move starts
+ * about 3 cycles after its step and takes 30, keeping pace with the server.
+ */
+const INTERPOLATION_END_OFFSET_CYCLES = 33;
 
 export class WorldEntity {
     readonly worldViewId: number;
@@ -76,15 +82,15 @@ export class WorldEntity {
      * outside the 104-tile scene; our server sends absolute world fine coordinates, so every
      * queued move interpolates.
      */
-    queuePosition(pos: Position): void {
+    queuePosition(pos: Position, cycle: number): void {
         if (!this.hasPosition) {
             this.setPosition(pos);
             return;
         }
-        this.enqueuePathStep(pos);
+        this.enqueuePathStep(pos, cycle);
     }
 
-    private enqueuePathStep(pos: Position): void {
+    private enqueuePathStep(pos: Position, cycle: number): void {
         if (this.pendingPathStepCount < 9) {
             this.pendingPathStepCount++;
         }
@@ -96,6 +102,7 @@ export class WorldEntity {
         }
 
         copyPosition(pos, this.pathSteps[0].position);
+        this.pathSteps[0].cycle = cycle;
     }
 
     interpolatePath(cycle: number, cycleFraction: number): void {
@@ -105,27 +112,29 @@ export class WorldEntity {
             return;
         }
 
-        if (!this.interpolationInitialized) {
-            if (this.hasInterpolated) {
-                this.interpolateAtCycleFloat(cycle - 1);
+        // A move that ends during this frame hands the rest of the frame to the next one; waiting
+        // for the next frame would hold the boat back for part of a frame every server tick.
+        while (this.pendingPathStepCount > 0) {
+            if (!this.interpolationInitialized) {
+                if (this.hasInterpolated) {
+                    this.interpolateAtCycleFloat(cycle - 1);
+                }
+                this.beginPathStepInterpolation(cycle);
+                this.interpolationInitialized = true;
             }
-            this.beginPathStepInterpolation(cycle);
-            this.interpolationInitialized = true;
-        }
+            this.hasInterpolated = true;
 
-        if (this.interpolateAtCycleFloat(cycle + cycleFraction)) {
+            if (!this.interpolateAtCycleFloat(cycle + cycleFraction)) return;
             this.pendingPathStepCount--;
             this.interpolationInitialized = false;
         }
-
-        this.hasInterpolated = true;
     }
 
     private beginPathStepInterpolation(cycle: number): void {
         copyPosition(this.position, this.interpStart);
         copyPosition(this.pathSteps[0].position, this.interpTarget);
         this.interpStartCycle = cycle - 1;
-        this.interpEndCycle = cycle + INTERPOLATION_DURATION_TICKS;
+        this.interpEndCycle = this.pathSteps[0].cycle + INTERPOLATION_END_OFFSET_CYCLES;
     }
 
     private interpolateAtCycleFloat(cycle: number): boolean {
@@ -162,13 +171,14 @@ function interpolatePosition(
 ): void {
     const t = Math.max(0, Math.min(1, progress));
 
-    out.x = start.x + (((target.x - start.x) * t) | 0);
-    out.z = start.z + (((target.z - start.z) * t) | 0);
+    // Not whole units: a boat covers only a few a frame, so rounding them makes its pace uneven.
+    out.x = start.x + (target.x - start.x) * t;
+    out.z = start.z + (target.z - start.z) * t;
 
     // Orientation wraparound: find shortest path around the 2048-unit circle
-    let angleDelta = (target.orientation - start.orientation) & 2047;
+    let angleDelta = (target.orientation - start.orientation + 2048) % 2048;
     if (angleDelta > 1024) {
         angleDelta = -(2048 - angleDelta);
     }
-    out.orientation = (start.orientation + ((angleDelta * t) | 0)) & 2047;
+    out.orientation = (start.orientation + angleDelta * t + 2048) % 2048;
 }

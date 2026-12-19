@@ -193,6 +193,14 @@ test("slayer: 5x task points from the first task, Bigger and Badder free and sup
   assert.deepEqual([already.unlocked, already.chance], [true, 10], "a better chance from elsewhere stands");
 });
 
+test("farming ticks every minute for Raging Echoes from tier 1, not for Reloaded or a main character", () => {
+  const rate = (player) => ask("farming:player-growth-rate", { player, rate: 1 }).rate;
+  assert.equal(rate(character("fe1", "league", 1, ECHOES)), 5);
+  assert.equal(rate(character("fe0", "league", 0, ECHOES)), 1, "no relic yet");
+  assert.equal(rate(character("ftr1", "league", 1)), 1, "Trailblazer Reloaded has no such passive");
+  assert.equal(rate(character("fmain", "main")), 1);
+});
+
 test("scroll boxes: unlocked without a limit from tier 1; a main character keeps the quest's rule", () => {
   const boxes = (player) => ask("treasure-trails:scroll-boxes", { player, unlocked: false, capacity: null });
   const tr1 = boxes(character("tr1", "league", 1));
@@ -812,7 +820,7 @@ test("combo boss drops: Raging Echoes and Demonic Pacts drop each part as its fi
   const players = { 4: character("combo4", "league", 0, TRAILBLAZER), 5: character("combo5", "league", 0, ECHOES), 6: character("combo6", "league", 0, 6) };
   const main = character("combomain", "main");
   const npcNamed = (name) => ({ getDefinition: () => ({ getName: () => name }) });
-  assert.equal(DATA.items.length, 19);
+  assert.equal(DATA.items.length, 20);
   for (const { source, part, finished, leagues, npcs } of DATA.items) {
     assert.ok(id(part) > 0 && id(finished) > 0, `${source}: ${part} and ${finished} are in the cache`);
     const npc = npcs ? npcNamed(npcs[0]) : undefined;

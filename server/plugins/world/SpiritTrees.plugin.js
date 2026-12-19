@@ -209,7 +209,7 @@ function sendPrevious(player) {
 }
 
 function restorePrevious({ player }) {
-  if (!player || player.isPlayerBot?.() === true) return;
+  if (!player) return;
   sendPrevious(player);
 }
 

@@ -137,7 +137,7 @@ beforeEach(() => {
   performance.now = () => clock;
   hooks = { commands: new Map(), custom: new Map(), buttons: new Map(), objects: new Map(), interfaces: [], persisted: new Map(), emitted: [] };
   Grouping.register({
-    core: { World, Misc, DisplayNames, SecondsTimer, Task, TaskManager },
+    core: { World, Misc, DisplayNames, SecondsTimer, Task, TaskManager, PlayerRights: require("../dist/game/model/rights/PlayerRights").PlayerRights },
     persistAttribute: (key, value) => hooks.persisted.set(key, value),
     registerCustomInterface: (definition) => hooks.interfaces.push(definition),
     registerCommand: (name, handler) => hooks.commands.set(name, handler),
@@ -316,12 +316,11 @@ test("ignored players can't be invited, and a refusal never says which rule hid 
   assert.equal(group(alice, "invite", "Bob"), MESSAGE.CANNOT_INVITE);
   bob.ignores.clear();
 
-  // Private chat off, friends-only without the friend, offline, a stranger, a bot, another profile: all the same words.
+  // Private chat off, friends-only without the friend, offline, a stranger, another profile: all the same words.
   const hidden = login(player("Hidden", { privacy: "off" }));
   const picky = login(player("Picky", { privacy: "friends" }));
-  login(player("Botty", { bot: true }));
   login(player("Leaguer", { profile: "league" }));
-  for (const name of ["Hidden", "Picky", "Nobody", "Botty", "Leaguer"]) {
+  for (const name of ["Hidden", "Picky", "Nobody", "Leaguer"]) {
     wait();
     assert.equal(group(alice, "invite", name), MESSAGE.CANNOT_INVITE, name);
   }
@@ -353,7 +352,6 @@ test("the Find tab lists only players the viewer may invite and know of", () => 
   login(player("Ignorer")).ignores.add(encoded("Alice"));
   login(player("Ignored"));
   alice.ignores.add(encoded("Ignored"));
-  login(player("Botty", { bot: true }));
   login(player("Leaguer", { profile: "league" }));
   const busy = login(player("Busy"));
   const pal = login(player("Pal"));

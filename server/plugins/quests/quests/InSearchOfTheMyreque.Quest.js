@@ -125,7 +125,9 @@ module.exports = function registerInSearchOfTheMyrequeQuest(api) {
 
   const ROPE_BRIDGE_ID = ObjectIdentifiers.ROPE_BRIDGE; // 5002, Cross
   const BRIDGE_TREE_PARENT_ID = 5003; // spooky_tree_base_forbridge, shown by varbit 3928 as 50787 (Climb) or 50788 (Cross-bridge)
-  const BRIDGE_TREE_IDS = new Set([ObjectIdentifiers.TREE_117, ObjectIdentifiers.TREE_118]); // 26248, 26249
+  // The tree's old ids. Rev 243 left 26248 nameless and gave 26249 to Bea's equipment crate (The Birds and the
+  // Wasps), so only 26248 stays here; the tree itself is BRIDGE_TREE_PARENT_ID.
+  const BRIDGE_TREE_IDS = new Set([ObjectIdentifiers.TREE_117]); // 26248
   const BROKEN_BRIDGE_IDS = new Set([
     ObjectIdentifiers.BROKEN_ROPE_BRIDGE_2, // 26244
     26245, // route_swampbridge_1, varbit 176

@@ -1,4 +1,11 @@
-import { getOrientation, isMobileMode, isTouchDevice } from "../../../../common/utils/DeviceUtil";
+import {
+    getAppSafeAreaInsets,
+    getOrientation,
+    getViewportSize,
+    isMobileMode,
+    isTouchDevice,
+    type SafeAreaInsets,
+} from "../../../../common/utils/DeviceUtil";
 import { LoginIndex } from "../../GameState";
 import type { LoginState } from "../../LoginState";
 import type { LoginRendererHost, LoginViewportMetrics, RenderContext } from "../host";
@@ -52,16 +59,34 @@ export function getRenderScale(host: LoginRendererHost) {
     
 }
 
+const assetIds = new WeakMap<object, number>();
+let nextAssetId = 1;
+
+/** A number for each loaded asset, so one asset replacing another changes the hash. 0 when absent. */
+function assetId(asset: object | null | undefined): number {
+    if (!asset) return 0;
+    let id = assetIds.get(asset);
+    if (id === undefined) assetIds.set(asset, (id = nextAssetId++));
+    return id;
+}
+
+/**
+ * The loaded title assets. They can arrive after a screen is first drawn (a world's own art once
+ * its server answers, the cache art after boot), and most login screens have no caret to redraw
+ * them, so each one changes the hash when it arrives or is replaced.
+ */
 export function getTitleAssetStateHash(host: LoginRendererHost) {
 
-        return `${host.logoImageLoaded ? 1 : 0}|${host.logoSprite ? 1 : 0}|${
-            host.titleBackgroundImage ? 1 : 0
-        }|${host.titleboxSprite ? 1 : 0}|${host.titlebuttonSprite ? 1 : 0}|${
+        return `${host.loginAppearancePending ? 1 : 0}|${host.logoImageLoaded ? 1 : 0}|${assetId(host.logoSprite)}|${
+            assetId(host.titleBackgroundImage)
+        }|${host.titleBackgroundFromCache ? 1 : 0}|${assetId(host.customTitleBackgroundImage)}|${
+            assetId(host.titleboxSprite)
+        }|${assetId(host.titlebuttonSprite)}|${
             host.titleMuteSprites?.length ?? 0
-        }|${host.fontBold12 ? 1 : 0}|${host.fontPlain11 ? 1 : 0}|${host.fontPlain12 ? 1 : 0}|${
-            host.loginScreenRunesAnimation ? 1 : 0
+        }|${assetId(host.fontBold12)}|${assetId(host.fontPlain11)}|${assetId(host.fontPlain12)}|${
+            assetId(host.loginScreenRunesAnimation)
         }`;
-    
+
 }
 
 export function syncMobileViewportState(host: LoginRendererHost, state: LoginState, keyboardFocused = false) {
@@ -75,13 +100,40 @@ export function syncMobileViewportState(host: LoginRendererHost, state: LoginSta
     
 }
 
+/**
+ * How far the notch, rounded corners and home indicator reach into the login canvas, in layout
+ * pixels. The canvas starts at the app's top left; whatever sits between it and the right or
+ * bottom edge of the screen (the plugin strip) already covers that much of the inset. Opened
+ * from the home screen there is no browser bar, so the canvas runs to every edge of the phone.
+ */
+export function loginSafeInsets(
+    app: SafeAreaInsets,
+    viewport: { width: number; height: number },
+    layoutWidth: number,
+    layoutHeight: number,
+): SafeAreaInsets {
+    const beside = Math.max(0, viewport.width - layoutWidth);
+    const below = Math.max(0, viewport.height - layoutHeight);
+    return {
+        top: Math.round(app.top),
+        left: Math.round(app.left),
+        right: Math.round(Math.max(0, app.right - beside)),
+        bottom: Math.round(Math.max(0, app.bottom - below)),
+    };
+}
+
+export function readLoginSafeInsets(layoutWidth: number, layoutHeight: number): SafeAreaInsets {
+    if (!isMobileMode) return { top: 0, right: 0, bottom: 0, left: 0 };
+    return loginSafeInsets(getAppSafeAreaInsets(), getViewportSize(), layoutWidth, layoutHeight);
+}
+
 export function getViewportTransformStateHash(host: LoginRendererHost) {
 
         return `${host.mobileKeyboardFocusActive ? 1 : 0}|${host.mobileKeyboardFocusField}|${
             host.renderScale
         }|${host.renderOffsetX}|${host.renderOffsetY}|${host.contentScale}|${
             host.contentSmoothing ? 1 : 0
-        }`;
+        }|${host.safeInsets.top},${host.safeInsets.right},${host.safeInsets.bottom},${host.safeInsets.left}`;
     
 }
 

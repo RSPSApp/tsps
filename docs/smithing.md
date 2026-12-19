@@ -36,7 +36,8 @@ Smelting at furnaces and smithing at anvils (`server/plugins/skills/Smithing.plu
 
 - **Smith** opens interface 312 on the bar the player used, or the best carried bar they can make something from, or the lowest carried bar. It sets varbit `smithing_bar_type` and varp `makexcrafting` to the quantity the server will use: the player's remembered choice, or All if they have not chosen one (recs 1102, 1610; [Halloween 2017 & Make-All](https://secure.runescape.com/m=news/halloween-2017--make-all?oldschool=1)). The client highlights All when `makexcrafting >= min(28, bars)` (script 2928), so sending the bar count preselects All while the server smiths one (issue #830).
 - **With no bar:** message box "You should select an item from your inventory and use it on the anvil." (recs 321, 1105, 1515, 3315, 4012).
-- **A click** sets `smithing_bar_lasttype` and `smithing_item_lasttype`, closes the interface and plays `human_smithing` (898) on the same tick. The first item comes 3 ticks later, then one every 5, each replaying `human_smithing` 15 client cycles into its tick (recs 96, 1106, 1610, 1757, 3461).
+- **A click** sets `smithing_bar_lasttype` and `smithing_item_lasttype`, closes the interface and plays `human_smithing` (898) on the same tick. The first item comes 3 ticks later, then one every 5, each but the last replaying `human_smithing` 15 client cycles into its tick (recs 96, 1106, 1610, 1757, 3461; no replay with the final item in 1098, 1102, 3461).
+- **Closing** 312 by any route is followed by client script 6123 (recs 100, 100725). Opening it sets varc 989, which keeps typing from chat and the searches while a main modal is open, and nothing else clears it (issue #775). The clan hall piano (698) sets the same varc and is closed the same way; no recording shows that one.
 - **Above the player's level:** the interface closes with a message box naming the product in title case: "You need a Smithing level of 7 to make a Bronze Full Helm." (rec 68, Leagues V).
 - **Messages:** "You hammer the steel and make ten dart tips.", on the spam channel. Captured (rev 237+): a platebody, a plateskirt, fifteen arrowtips, ten crossbow bolts, a two-handed sword, ten dart tips, a dagger, an axe, a full helm, a medium helm, a kite shield, a square shield, a pair of plate legs, some keel parts, a mithril grapple tip, a bullseye lantern. The other phrases follow the same style **(unverified)**.
 - **Experience** is the bar's rate times the bars used (Wiki: 12.5 bronze ... 75 runite, 60 lovakite). Keel parts take 5 bars (187.5 XP for steel); Shayzien armour (1)-(5) comes from lovakite.
@@ -128,3 +129,30 @@ Regression coverage is in the existing `server/tests/smithing.test.cjs`.
 ### Zombie axe repair recording (232/03227)
 
 Use the broken axe on an anvil, or Smith with it carried: confirm “Repair your zombie axe?” with Yes/No. Yes starts the eight-tick action; ordinary walk clicks are ignored, while logout, death, teleport or lost requirements cancel safely. Hammering is at +0/+4, sounds 2396 and 2384 (delay 25, range 1 at the anvil) at +6, and conversion plus 500 base XP and the success item box at +8. Inspect uses an item box showing the broken axe. The recorded missing-hammer line is used. Level/members refusal wording and Smith priority with both bars and a broken axe are not capture-verified; this implementation offers the axe repair first. No closes the prompt without smithing anything.
+
+## Broken zombie helmet and Belle's folly repairs
+
+Both are rows in the same `repairs` list and go through the same code as the zombie axe
+(`Repairs.Smithing.js`): a Yes/No prompt, the item swapped in its own slot, 500 base Smithing XP
+and the success item box. 70 Smithing is needed for both, and boosts count. The Inspect texts are
+the Wiki transcripts' (Transcript:Broken zombie helmet, Transcript:Belle's folly (tarnished)).
+
+- **[Broken zombie helmet](https://oldschool.runescape.wiki/w/Broken_zombie_helmet)** (Wiki): used
+  on an anvil with a hammer, it takes 8 ticks and gives a zombie helmet. The prompt is "Repair your
+  zombie helmet?" and the success line "You successfully repair your zombie helmet." (Transcript:Zombie
+  helmet). Ours: the missing-hammer line and the sounds are the zombie axe's recorded ones with the
+  helmet named. No recording has the helmet.
+- **[Belle's folly (tarnished)](https://oldschool.runescape.wiki/w/Belle%27s_folly_(tarnished))**
+  (Wiki): used on the Giants' Foundry polishing wheel (44621) after Sleeping Giants, with no hammer
+  needed, it becomes Belle's folly at once: the Wiki recipe gives 0 ticks. The prompt is "Repair
+  Belle's folly?" and the success line "You successfully repair Belle's folly." (Transcript:Belle's
+  folly). A recipe's `loc` names the object it is worked at. `Smithing.plugin.js` hands item-on-object
+  uses that aren't an anvil to `Repairs.useOnFacility`, which matches the recipe's `loc` to the
+  clicked object. Below 70 Smithing the wheel says "You need a Smithing level of 70 to repair this
+  item." (ours, as for the axe). Before the quest is done, the use is left to the foundry's own
+  polishing wheel handler. Ours: no animation or sound (no capture). Anvils and the grindstone don't
+  repair it.
+
+rsprox has no recording of any of these items: OBJ searches for 30324, 30325, 31245 and 31248, and
+game-message searches for "tarnished", "zombie helmet" and "repair the helmet", came back empty.
+Tests: `server/tests/broken-drop-repairs.test.cjs` (real plugins and packets).

@@ -5,6 +5,7 @@ Wyrms (Karuulm Slayer Dungeon, Wyrmscraig Cavern) and wyrmlings (Neypotzli, Wyrm
 | Family | Dormant → awake | Attacks |
 | --- | --- | --- |
 | Wyrm | 8610 → 8611 | melee (max 10) when beside you, magic (max 13) otherwise |
+| Shadow Wyrm (superior) | 10398 → 10399, bloodthirsty 12584 → 12585 | melee (max 28, bloodthirsty 41) when beside you, magic (max 25, bloodthirsty 37) otherwise |
 | Wyrmling | 13031 → 13032 (Neypotzli), 16297 → 16296 (Wyrmscraig) | melee only (max 5) |
 
 ## Before
@@ -18,9 +19,11 @@ The dormant and awake forms were never switched, and their combat animations wer
 ## Waking and sinking
 
 `DormantNpcs.plugin.js` ([dormant-npcs.md](dormant-npcs.md)), family trigger `attacked`:
-1. **A player attacks a dormant wyrm:** it becomes its awake form with that form's hitpoints and plays `wyrm_transition_up` (8268, 90 client cycles: 3 ticks). The player's attack goes ahead.
+1. **A player attacks a dormant wyrm:** the tick after the swing, shot or cast (hit or miss), it becomes its awake form with that form's hitpoints and plays `wyrm_transition_up` (8268). The attack goes ahead; a refused one (too low a Slayer level) doesn't wake it.
 2. **While it rises,** it doesn't move or attack.
-3. **Then** it attacks whoever woke it.
+3. **2 ticks after it starts to rise** it attacks whoever woke it, cutting the animation (90 client cycles) short. A hit landing meanwhile doesn't delay it.
+
+   rsprox 1150 (131 wyrmling rises): the swing came the tick before in 68 of the 69 rises that came with a hit, and the attack 2 ticks after in 105 of the 121 followed by one within 12. The reviewer's 1002438 shows the same for a wyrm and a superior Shadow Wyrm: swing, rise and hitsplat a tick later, attack 3 ticks after the swing. Ranged and magic from afar aren't recorded; they wake it the same way here.
 4. **Out of combat for 20 ticks,** it walks back to where it lay and sinks with `wyrm_transition_down` (8269, 60 cycles: 2 ticks), dormant again and healed.
 
 ## Combat
@@ -30,13 +33,14 @@ The dormant and awake forms were never switched, and their combat animations wer
 - **Max hits:** the hit is rolled up to the NPC's max hit (13, the magic one) with protection prayers applied, and a melee hit is scaled down to 10.
 - **Animations and graphics (cache names):** `wyrm_attack_melee` 8270, `wyrm_attack_magic` 8271, the projectile `wyrm_range_proj` 1634, the impact `wyrm_range_impact` 1635 (a missed cast splashes).
 - **Death and block:** `npc-combat-defs.json`: `wyrm_death` 8272 (120 cycles: `deathTicks` 4), no block animation. Wyrmlings share the wyrm's animations: their idle and walk are the same in the cache.
-- **Sounds** are in the animations themselves (rise 4127/4114, sink 4073, melee 4085, magic 4070), so the client plays them.
+- **The projectile:** starts at cycle 30 from the wyrm's centre, lands at 46 + 3 a tile from its south-west tile, heights 150 and 64 as sent. From a recording seen by the reviewer of RSPSApp/tsps#7866 (1002438, not public): all 120 wyrm and 25 superior Shadow Wyrm casts fit.
+- **Hit sound:** 4084, sent to whoever hits it (`npc-combat-defs.json`). It isn't a rise sound: in rsprox 1150 it comes with 287 of 323 ticks in which a wyrmling was hit, and with none of the 57 rises without a hit.
+- **Other sounds** are in the animations themselves (rise 4127/4114, sink 4073, melee 4085, magic 4070), so the client plays them.
 
 ## Estimates (no capture yet)
 
 - **When it sinks:** 20 ticks out of combat, as the crabs.
-- **The projectile's timing and start height:** the engine's usual magic values (leaves at cycle 51, 10 cycles a tile, starts at 43).
-- **Its end height:** 22, the drake's in the captures (sent as 90; tsps sends heights ×4). The engine's usual 31 ended above the player's head.
+- **The projectile's flight from afar:** the recorded casts were all 1 to 3 tiles from the wyrm's south-west tile; the same rule is used out to its full reach.
 - **Wyrmlings' rise, attack and death animations:** the wyrm's, inferred from their shared idle and walk.
 
 A capture would settle these. It should include: attacks on a wyrm from range, then letting it melee, then walking away until it sinks; and the same with a wyrmling.
@@ -45,6 +49,8 @@ A capture would settle these. It should include: attacks on a wyrm from range, t
 
 **The magic projectile jumps off its line a few times in flight.** Its graphic (`wyrm_range_proj` 1634) animates with `verzik_phase2_lightning_spot` (8115, 22 frames looping over all 22). The client's projectile code advances and loops those frames correctly. Either the lightning frames themselves shift the bolt sideways (and live OSRS looks the same), or our client draws this model's frames off the path. A capture or video of a wyrm casting will tell which.
 
-## Not covered
+## Superior wyrms
 
-- **Superior wyrms** (`superior_wyrm_transition_up` 8761, `superior_wyrm_range_proj` 1814).
+A Shadow Wyrm spawns in its dormant form and lies still until its player attacks it, unlike the other superiors, which go for the player (`slayer:superior-engages`). It then rises with its own `superior_wyrm_transition_up` (8761, 60 cycles: 2 ticks), the tick after the swing, and attacks when that is over. It casts `superior_wyrm_range_proj` (1814) and otherwise shares the wyrm's animations, impact and sink.
+
+The Wiki lists a single max hit (28; 41 bloodthirsty). The NPC max hit formula gives exactly that for their melee, and 25 (37) for their magic; it also gives the ordinary wyrm's known 10 and 13. The split is inferred. A recording seen by the reviewer of RSPSApp/tsps#7866 (1002438, not public) shows the rest: spawned burrowed, it did nothing for 14 ticks with the player 4 tiles away, rose the tick after their swing, first attacked 2 ticks later, and hit 28 in melee. Nothing is recorded of the bloodthirsty one; the Wiki lists both as not aggressive.

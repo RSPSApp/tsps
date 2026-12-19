@@ -18,8 +18,7 @@
  *     Sanfew's "Now go and talk to Kaqemeex..." line (not when the branch opens);
  *   - each dip is instant, with no animation or sound, and says
  *     "You dip the raw <meat> in the cauldron." (as the transcript's dipping page);
- *   - Sanfew's second option reads "Ok, I'll do that then." live; the export
- *     still says "Ok, I'll go do that then." and needs fixing in osrsreboxed-db;
+ *   - Sanfew's second option reads "Ok, I'll do that then." live (osrsreboxed-db#217);
  *   - the completion scroll shows a marrentill (obj 251) at (78, 128) and lists
  *     "Access to the Herblore Skill" before "250 Herblore XP".
  *
@@ -128,12 +127,12 @@ module.exports = function registerDruidicRitualQuest(api) {
     player.getSkillManager().addExperiences(Skill.HERBLORE, 250);
   }
 
-  /** One Small Favour asks Sanfew at stages 10, 11 and 30; leave him to its selector then. */
+  /** One Small Favour asks Sanfew at stage 75 and reports back at 200 (varp 416); leave him to its selector between. */
   function oneSmallFavourNeedsSanfew(player) {
     const osf = getRegisteredQuests().find((entry) => entry.key === "one_small_favour");
     if (!osf || !osf.isStarted(player) || osf.isComplete(player)) return false;
     const stage = osf.getStage(player);
-    return stage === 10 || stage === 11 || stage === 30;
+    return stage >= 75 && stage <= 200;
   }
 
   function selectVariant({ npcId, player }) {

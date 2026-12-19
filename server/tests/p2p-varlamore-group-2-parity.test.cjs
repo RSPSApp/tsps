@@ -221,9 +221,42 @@ test('EAA start needs 25 base Thieving: a boost from 24 does not count (Wiki: no
   const { h, p } = eaa(); at(p, 1720, 3165); p.level = 24; p.magic = 30;
   h.namedObjects.get('Empty display').Inspect({ player: p, definition: { id: core.ObjectIdentifiers.EMPTY_DISPLAY_5 } });
   h.tick(4);
+  const refusal = 'You do not meet all of the requirements to start the Ethically Acquired Antiquities quest.';
+  h.continueUntil(p, () => p.text === refusal || Boolean(p.prompt) || !p.manager.getCurrent());
+  // Wiki transcript: the refusal (step jJSphm) is a text box, not a chat message.
+  assert.equal(p.text, refusal, 'the refusal opens a statement box');
+  assert.ok(!p.messages.includes(refusal), 'the refusal is not sent to the chat log');
   h.continueUntil(p, () => Boolean(p.prompt) || !p.manager.getCurrent());
   try { h.choose(p, 'Yes.'); } catch {}
   assert.equal(h.quest.getStage(p), 0);
+});
+
+test('EAA crate shield and repeat hand-outs show object boxes, not chat (rsprox 243/920838)', () => {
+  const findStep = (node, id) => {
+    if (Array.isArray(node)) { for (const child of node) { const hit = findStep(child, id); if (hit) return hit; } return null; }
+    if (!node || typeof node !== 'object') return null;
+    if (node.id === id) return node;
+    for (const value of Object.values(node)) if (value && typeof value === 'object') { const hit = findStep(value, id); if (hit) return hit; }
+    return null;
+  };
+  const probe = eaa().h, variants = runtime.loadTranscripts(probe.api)[probe.quest.name].variants;
+  // [step, variant, speaker, item]: the capture's objectbox item for the same text (lines 468099, 461658, 463380, 466516).
+  for (const [stepId, variant, npcId, item] of [
+    ['1W8l53', 'in-varrock-museum-searching-the-two-crates', N.CURATOR_HAIG_HALEN, I.BROODOO_SHIELD_5],
+    ['-1DZ27', 'clues-in-civitas-illa-fortis-talking-to-trader-crewmember-after-agreeing-to-the-favour', 9312, I.TATTERED_SAILS],
+    ['123zW4', 'clues-in-civitas-illa-fortis-talking-to-trader-crewmember-after-agreeing-to-the-favour', 9312, I.TATTERED_SAILS],
+    ['6yZD0M', 'clues-in-civitas-illa-fortis-talking-to-artima-after-losing-the-repaired-sails', N.ARTIMA, I.SAILS],
+    ['9CiLQ7', 'clues-in-port-sarim-talking-to-betty-again', N.BETTY, I.BETTYS_NOTES],
+  ]) {
+    const { h, p } = eaa();
+    const step = findStep(variants[variant], stepId);
+    assert.ok(step && step.type === 'message', `${stepId} is a message step of ${variant}`);
+    assert.ok(runtime.startTranscript(h.api, p, npcId, h.quest.name, variant, () => [step]), `${stepId} plays`);
+    assert.equal(p.text, step.text, `${stepId} opens a box with its text`);
+    const box = p.log.findLast(row => row[0] === 'sendItemOnInterface' || row[0] === 'sendItemModelOnInterface' || row[0] === 'sendItemOnInterfaces');
+    assert.ok(box && box.includes(item), `${stepId} shows item ${item} in an object box (got ${JSON.stringify(box)})`);
+    assert.deepEqual(p.messages, [], `${stepId} is not sent to the chat log`);
+  }
 });
 
 test('EAA visitors: any museum Citizen/Tourist/Academic answers by kind; the informant alone moves the quest to 8', () => {
@@ -1814,6 +1847,8 @@ test('COTS delegation walks into the square and stops in the captured formation'
   h.quest.setStage(p, 2);
   const before = h.npcs.length;
   h.action(p, N.ALINA_2, 'wltzqo');
+  assert.equal(h.npcs.length, before, 'the delegation appears behind the fade, not before it');
+  h.tick(2); // 1637: the fade at 7759, the delegation at 7761
   const spawned = h.npcs.slice(before);
   assert.equal(spawned.length, 10, 'the delegation is ten NPCs, not just a camera move');
   const byId = new Map(spawned.map(npc => [npc.getId(), npc]));
@@ -1844,13 +1879,14 @@ test('COTS delegation walks into the square and stops in the captured formation'
   for (const [id, x, y] of origins) {
     const npc = byId.get(id);
     assert.ok(npc, `delegation member ${id} spawned`);
-    assert.deepEqual([npc.getLocation().getX(), npc.getLocation().getY()], [x, y], `delegation ${id} starts at the captured origin`);
+    assert.deepEqual([npc.x, npc.y], [x, y], `delegation ${id} spawns at the captured origin`);
     assert.ok(npc.getMovementQueue().hasPendingWork(), `delegation ${id} queues its walk instead of teleporting`);
     assert.equal(npc.scriptedMovement, true, `delegation ${id} keeps the wander coordinator off its route`);
   }
-  h.tick(1);
   const itzla = byId.get(N.PRINCE_ITZLA_ARKAN_2);
-  assert.deepEqual([itzla.getLocation().getX(), itzla.getLocation().getY()], [3232, 3430], 'the delegation advances one tile per tick');
+  assert.deepEqual([itzla.getLocation().getX(), itzla.getLocation().getY()], [3232, 3430], 'the walk starts on the tick it appears (7761)');
+  h.tick(1);
+  assert.deepEqual([itzla.getLocation().getX(), itzla.getLocation().getY()], [3231, 3430], 'the delegation advances one tile per tick');
   h.tick(20);
   for (const [id, x, y] of stops) {
     const npc = byId.get(id);
@@ -1886,7 +1922,8 @@ test('COTS door scene spawns the waiting bandits inside the house', () => {
   const event = { player: p, objectId: core.ObjectIdentifiers.DOOR_695, location: { x: 3259, y: 3400 }, handled: false };
   h.emit('door:toggle', event);
   assert.equal(event.handled, true);
-  assert.deepEqual([p.getLocation().getX(), p.getLocation().getY()], [3259, 3398], 'player stays outside the captured window');
+  h.tick(2); // the scene is set behind the fade
+  assert.deepEqual([p.getLocation().getX(), p.getLocation().getY()], [3254, 3397], 'player is placed where live walks them to the window from');
   const spawned = h.npcs.slice(before);
   assert.equal(spawned.length, 5, 'bag guard and four bandits appear for the eavesdrop');
   assert.deepEqual(spawned.map(npc => npc.getId()).sort(), [N.GUARD_186, N.BANDIT_16, N.BANDIT_17, N.BANDIT_18, N.BANDIT_19].sort());
@@ -1906,10 +1943,15 @@ test('COTS Unmark puts a marked guard back only while the guards are being marke
   assert.equal(p.getAttribute('quest.children_of_the_sun.guards'), 0b1111, 'the marks are left as they were');
 
   h.quest.setStage(p, 14);
+  assert.equal(Unmark({ player: p, npcId: N.GUARD_191 }), true);
+  assert.equal(h.npcs.length, before, 'the bandits are already arrested at 14');
+  assert.equal(p.getAttribute('quest.children_of_the_sun.guards'), 0b1111);
+
+  h.quest.setStage(p, 12);
   Unmark({ player: p, npcId: N.GUARD_191 });
   assert.equal(h.npcs.at(-1).getId(), N.GUARD_190, 'the guard offers Mark again');
   assert.equal(p.getAttribute('quest.children_of_the_sun.guards'), 0b1101);
-  assert.equal(h.quest.getStage(p), 12, 'a bandit is unmarked again');
+  assert.equal(h.quest.getStage(p), 12, 'marking stays at 12 until the arrest');
 });
 
 test('QuestScenes instances: the copy, translated tiles, and walking out, logout, death and a server stop all land on the real map', () => {

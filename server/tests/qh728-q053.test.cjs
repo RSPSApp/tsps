@@ -25,7 +25,9 @@ runtime.startTranscript = (_api, _player, npcId, page, variant) => {
 
 const PIANO_TILE = { x: 2907, y: 9870, z: 0 };
 const MUSIC_STAND_TILE = { x: 2900, y: 9875, z: 0 };
-const PENDANT_TILE = { x: 2262, y: 5516, z: 3 };
+const PENDANT_TILE = { x: 2279, y: 5555, z: 3 };
+const PENDANT_MULTI_OBJECT_ID = 24886;
+const PENDANT_ROCK_OBJECT_ID = 24781;
 const MOUSE_HOLE_ENTRY = { x: 2275, y: 5530, z: 0 };
 
 function setup() {
@@ -195,7 +197,8 @@ function setup() {
       },
       setCurrentLevel() {},
     }),
-    getEquipment: () => ({ get: () => weapon }),
+    getEquipment: () => ({ get: () => weapon, getAmount: (id) => (weapon && weapon.getId?.() === id ? weapon.getAmount?.() ?? 1 : 0) }),
+    getBanks: () => [],
     getLocation: () => location,
     moveTo(next) { location = next; },
     getUsername: () => 'qh728-q053',
@@ -270,6 +273,7 @@ function setup() {
     otherPlayer,
     groundItems, xp, variant, condition, line, choice, action, object, onObject, onNpc, useItems,
     playNote,
+    emit: (name, event) => api.emitCustomEvent(name, event),
     drink: (itemId) => itemActions.get('Shrink-me-quick').Drink({ player, itemId }),
     setLocation(x, y, z = 0) { location = new core.Location(x, y, z); },
     getLocation: () => location,
@@ -733,6 +737,151 @@ test('the actual cache piano parent opens the widget and exposes the solved sear
   assert.equal(definition.id, O.PIANO_6, 'only this player sees the searchable cache form');
   assert.equal(definition.getInteractions()[2], 'Search');
   assert.equal(h.object(piano.getId(), { definition, location: piano.getLocation(), clickType: 3 }).handled, true);
+});
+
+test('the cache map pendant multiloc is answered by its shown child and no duplicate is registered', async () => {
+  const path = require('node:path');
+  const { CachePipeline } = require('../dist/game/cache/CachePipeline');
+  const { RegionManager } = require('../dist/game/collision/RegionManager');
+  const { MapObjects } = require('../dist/game/entity/impl/object/MapObjects');
+  await CachePipeline.initialize(path.resolve(__dirname, '..'));
+  RegionManager.init();
+  RegionManager.loadMapFiles(PENDANT_TILE.x, PENDANT_TILE.y, false);
+  const h = setup();
+  h.login();
+  h.quest.setStage(h.player, 4);
+  const pendant = MapObjects.get(PENDANT_MULTI_OBJECT_ID, new core.Location(PENDANT_TILE.x, PENDANT_TILE.y, PENDANT_TILE.z), null);
+  assert.ok(pendant, 'the placed pendant is parent 24886 at 2279,5555,3');
+  assert.equal(h.registeredObjects.some((object) => object.getId() === O.PENDANT), false,
+    'the plugin leaves the pendant to the cache per-player multiloc');
+  const cachePlayer = { getPacketSender: () => ({
+    getVarbit: id => h.varbits.get(id) ?? 0,
+    getVarp: id => h.configs.get(id) ?? 0,
+  }) };
+  let definition = core.ObjectDefinition.forPlayer(pendant.getId(), cachePlayer);
+  assert.equal(definition.id, O.PENDANT);
+  assert.equal(definition.getInteractions()[0], 'Take');
+  h.setLocation(PENDANT_TILE.x, PENDANT_TILE.y - 1, PENDANT_TILE.z);
+  const event = h.object(pendant.getId(), { definition, location: pendant.getLocation() });
+  assert.equal(event.handled, true);
+  assert.equal(h.itemAmounts.get(I.MIAZRQAS_PENDANT), 1);
+  assert.equal(h.quest.getStage(h.player), 5);
+  definition = core.ObjectDefinition.forPlayer(pendant.getId(), cachePlayer);
+  assert.equal(definition.id, PENDANT_ROCK_OBJECT_ID, 'holding the pendant turns the map copy into a rock');
+  assert.equal(h.object(pendant.getId(), { definition, location: pendant.getLocation() }).handled, false);
+
+  // Handing the pendant to Miazrqa must not bring the map pendant back.
+  h.action(N.MIAZRQA, '6CrztP');
+  assert.equal(h.itemAmounts.get(I.MIAZRQAS_PENDANT) ?? 0, 0);
+  assert.equal(h.quest.getStage(h.player), 6);
+  definition = core.ObjectDefinition.forPlayer(pendant.getId(), cachePlayer);
+  assert.equal(definition.id, PENDANT_ROCK_OBJECT_ID, 'after the hand-in the map copy stays a rock');
+});
+
+// Wiki (Miazrqa's pendant, destroy text): "You will need to try and find another pendant in the mouse hole if you
+// destroy this." The cache gives the pendant iop5=Destroy, so it never lands on the floor.
+test('Grim Tales: a pendant destroyed at stage 5 shows at the mouse-hole spot again and can be taken again', async () => {
+  const path = require('node:path');
+  const { CachePipeline } = require('../dist/game/cache/CachePipeline');
+  const { RegionManager } = require('../dist/game/collision/RegionManager');
+  const { MapObjects } = require('../dist/game/entity/impl/object/MapObjects');
+  await CachePipeline.initialize(path.resolve(__dirname, '..'));
+  RegionManager.init();
+  RegionManager.loadMapFiles(PENDANT_TILE.x, PENDANT_TILE.y, false);
+  const h = setup();
+  h.login();
+  h.quest.setStage(h.player, 4);
+  const pendant = MapObjects.get(PENDANT_MULTI_OBJECT_ID, new core.Location(PENDANT_TILE.x, PENDANT_TILE.y, PENDANT_TILE.z), null);
+  const cachePlayer = { getPacketSender: () => ({
+    getVarbit: id => h.varbits.get(id) ?? 0,
+    getVarp: id => h.configs.get(id) ?? 0,
+  }) };
+  const shown = () => core.ObjectDefinition.forPlayer(pendant.getId(), cachePlayer);
+  h.setLocation(PENDANT_TILE.x, PENDANT_TILE.y - 1, PENDANT_TILE.z);
+  h.object(pendant.getId(), { definition: shown(), location: pendant.getLocation() });
+  assert.equal(h.quest.getStage(h.player), 5);
+  assert.equal(shown().id, PENDANT_ROCK_OBJECT_ID);
+
+  // Destroy it (DestroyItem.plugin.js deletes it, then emits destroy-item:destroyed).
+  h.itemAmounts.set(I.MIAZRQAS_PENDANT, 0);
+  h.emit('destroy-item:destroyed', { player: h.player, itemId: I.MIAZRQAS_PENDANT, amount: 1 });
+  assert.equal(h.varbits.get(3721), 0, 'grim_have_pendant clears as soon as the pendant is destroyed');
+  assert.equal(shown().id, O.PENDANT, 'the mouse-hole spot shows the pendant again');
+
+  const event = h.object(pendant.getId(), { definition: shown(), location: pendant.getLocation() });
+  assert.equal(event.handled, true);
+  assert.equal(h.itemAmounts.get(I.MIAZRQAS_PENDANT), 1, 'the pendant is taken again');
+  assert.equal(h.quest.getStage(h.player), 5);
+  assert.equal(h.varbits.get(3721), 1);
+  assert.equal(shown().id, PENDANT_ROCK_OBJECT_ID);
+
+  // Still holding it, a second take gives nothing more.
+  h.varbits.set(3721, 0);
+  h.object(pendant.getId(), { definition: shown(), location: pendant.getLocation() });
+  assert.equal(h.itemAmounts.get(I.MIAZRQAS_PENDANT), 1, 'no second pendant while one is held');
+});
+
+// Real bank tabs (a real Player's banks), read through Bank.owns: a normal tab owns the pendant;
+// the search tab (it only repeats the tabs) and a placeholder (the id at amount 0) do not.
+function bankedPendant(where) {
+  const { Player } = require('../dist/game/entity/impl/player/Player');
+  const { Item } = require('../dist/game/model/Item');
+  const { Bank } = require('../dist/game/model/container/impl/Bank');
+  const owner = new Player(null);
+  const tab = owner.getBank(where === 'search' ? Bank.BANK_SEARCH_TAB_INDEX : 3);
+  tab.add(new Item(I.MIAZRQAS_PENDANT, 1), false);
+  if (where === 'placeholder') tab.getItems().find((item) => item.getId() === I.MIAZRQAS_PENDANT).setAmount(0);
+  return owner.getBanks();
+}
+
+for (const [where, owned] of [['tab', true], ['search', false], ['placeholder', false]]) {
+  test(`Grim Tales: a pendant in a ${where === 'tab' ? 'bank tab' : where === 'search' ? 'stale search tab only' : 'bank placeholder'} ${owned ? 'keeps the spot a rock and is not taken twice' : 'is not owned, so it can be taken again'}`, () => {
+    const h = setup();
+    h.quest.setStage(h.player, 4);
+    h.setLocation(PENDANT_TILE.x, PENDANT_TILE.y - 1, PENDANT_TILE.z);
+    h.object(O.PENDANT, { location: PENDANT_TILE });
+    assert.equal(h.itemAmounts.get(I.MIAZRQAS_PENDANT), 1);
+    h.itemAmounts.set(I.MIAZRQAS_PENDANT, 0);
+    const banks = bankedPendant(where);
+    h.player.getBanks = () => banks;
+    h.login();
+    assert.equal(h.varbits.get(3721), owned ? 1 : 0, owned ? 'a banked pendant still counts as found' : 'not a real banked pendant');
+    h.object(O.PENDANT, { location: PENDANT_TILE });
+    assert.equal(h.itemAmounts.get(I.MIAZRQAS_PENDANT), owned ? 0 : 1, owned ? 'no duplicate pendant while one is banked' : 'the pendant can be taken again');
+  });
+}
+
+// Normal-world login snapshots of finished accounts send grim_have_pendant (3721) = 1 with grim_quest = 60:
+// rsprox_transcripts/241/900028.txt and 233/03243.txt, tick 0 (world flags 1).
+test('Grim Tales keeps grim_have_pendant set for every stage after the hand-in, on transitions and login', () => {
+  const h = setup();
+  for (let stage = 6; stage <= 14; stage++) {
+    h.varbits.clear();
+    h.quest.setStage(h.player, stage);
+    assert.equal(h.varbits.get(3721), 1, `stage ${stage} transition keeps the pendant taken`);
+    h.varbits.clear();
+    h.login();
+    assert.equal(h.varbits.get(3721), 1, `stage ${stage} login keeps the pendant taken`);
+  }
+});
+
+// The same finished-account snapshots send grim_dwarfquest (3694) = 30, not the hand-in value 25:
+// rsprox_transcripts/241/900028.txt and 233/03243.txt, tick 0 (world flags 1).
+test('Grim Tales sends grim_dwarfquest 30 at completion and keeps 25 before it', () => {
+  const h = setup();
+  prerequisites(h);
+  routeToCompletion(h);
+  assert.equal(h.quest.getStage(h.player), 14);
+  assert.equal(h.varbits.get(3694), 30, 'the real completion path sends the finished value');
+  h.varbits.clear();
+  h.login();
+  assert.equal(h.varbits.get(3694), 30, 'a finished account logs in with grim_dwarfquest = 30');
+
+  const fresh = setup();
+  for (let stage = 6; stage <= 13; stage++) {
+    fresh.quest.setStage(fresh.player, stage);
+    assert.equal(fresh.varbits.get(3694), 25, `stage ${stage} keeps the hand-in value`);
+  }
 });
 
 after(() => {

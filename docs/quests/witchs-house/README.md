@@ -23,7 +23,7 @@ Newest first. One line each, linked to its issue or PR when there is one.
 - **open** The Diary ground spawn (2408, at 2903,3471) has `respawn: 30` in `ground-items.json`. After it is taken it reappears 30 ticks later, so a player can carry several. The quest consumes all diaries on completion, so nothing breaks, but live OSRS behaviour is unverified; check against an RSProx capture before changing the spawn.
 - **open** After completion the front door (2861) refuses entry with "It would be rude to break into this house." (`WitchsHouse.Quest.js`, `handleObjectInteraction`). Unverified against live OSRS whether the house stays closed after the quest.
 - **open** Not checked by this run: the Boy's below-level-10 combat variant, the other shapeshifter death paths, the cupboard/box full-inventory paths, and reading the diary before the mouse step.
-- **open** (other code) `PlayerBots.plugin.js` fails to load in a fresh worktree with `Cannot find module 'standardwebhooks'`. Not quest code; the server still starts.
+- **gone** (other code) `PlayerBots.plugin.js` failed to load in a fresh worktree (`Cannot find module 'standardwebhooks'`); the plugin has since been removed. Not quest code.
 - **open** (travel_to / walk_to) `walk_to` stops at a closed door on the route (returns `stuck`); `travel_to` opens the same door. Recorded so the difference is known, not treated as a quest bug.
 
 ## Runs

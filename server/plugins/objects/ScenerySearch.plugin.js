@@ -33,6 +33,11 @@
  * (most recordings: one tick after the last step). The locs whose
  * recordings say something else (Falador, Varrock, the elid_ crates, the Wizards' Tower message
  * boxes, and the empty case of a few unhandled quest-area crates) are named in data/crate-search.json; docs/scenery-search.md lists the recording ids.
+ * Grim Tales' basement boxes (grim_basement_crate_many, rsprox 233/03246 ticks 1702-2209, 43 searches):
+ * 27 found nothing; 16 found an item, added with "You find <item> in the bottom of one of the boxes!" on
+ * the handler tick, no animation or sound: an old cabbage 5, a sewing needle 4, sewing thread 3, leather
+ * gloves 2, leather boots 2. Ours: those counts as the weights (the Wiki gives no rates); a find with no
+ * room for it gives the empty line (the recording never had a full inventory).
  * Ours: a "Box" loc, or a haystack's empty search, keeps "You search the <name>, but find nothing
  * of interest." (no capture of either).
  *
@@ -93,8 +98,26 @@ function searchedEmpty(event) {
   const own = Object.entries(CRATE_SEARCH.byLoc).find(([loc]) => locId(loc) === event.objectId)?.[1];
   const text = own?.text ?? CRATE_SEARCH.byName[name];
   if (!text) return searchedNothing(event);
+  if (own?.finds && foundInBoxes(event.player, own.finds)) return;
   if (own?.mesbox) return mesbox(event.player, text);
   event.player.sendMessage(text);
+}
+
+/**
+ * One roll of a crate's weighted finds table: an item goes into the inventory with its line, and
+ * true; the empty roll, or a find with no room for it (ours: no capture of a full inventory), false.
+ */
+function foundInBoxes(player, finds) {
+  const total = finds.nothing + finds.items.reduce((sum, find) => sum + find.weight, 0);
+  let roll = Math.random() * total - finds.nothing;
+  if (roll < 0) return false;
+  const find = finds.items.find((entry) => (roll -= entry.weight) < 0) ?? finds.items[finds.items.length - 1];
+  const id = core.CacheDefinitions.getObjId(find.obj);
+  const inventory = player.getInventory();
+  if (id === null || id === undefined || inventory.fullBoolean(id)) return false;
+  inventory.adds(id, 1);
+  player.sendMessage(finds.text.replace("{item}", find.item));
+  return true;
 }
 
 function produceCrateFor(objectId) {

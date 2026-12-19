@@ -33,25 +33,55 @@ const TREE_FALL_SOUND = 2734;
 const FLOAT_SOUND = 2731;
 /** Arrival, as the canoe sinks. */
 const ARRIVAL_SOUND = 2732;
-/** The ride (rsprox 4005, every ride): the river loop, played on rowing start, and the ride's camera variables. */
 const RIDE_SOUND = 2728;
-const RIDE_SOUND_LOOPS = 16;
 const RIDE_VARBITS = ["fov_clamp", "draw_distance_max_override"];
-const RIDE_TILE = [1817, 4515];
-/** Rowing faces west (face_angle 512). */
-const RIDE_FACE = [1816, 4515];
 const IGNORE_CLIPPING_FLAG = "movement:ignore-clipping";
 /**
- * The river scenery drifting past (rsprox 4005): each steps one tile north per tick, ignoring the map, to
- * `endY`; one tick after reaching it it is deleted and, `respawn.delay` ticks later, comes back at
- * `respawn.at` to drift again. scenery_2 stops at 4523 and stays for the rest of the ride.
+ * The two rowing scenes. Ticks count from the rowing start, when the player is moved to `tile` with the rowing animation,
+ * camera and river loop (`loops`): the fade clears on +1, the fade to black starts on `fadeOut` and the canoe arrives on
+ * `arrive`. Scenery pieces are NPCs that step one tile north per tick, ignoring the map, from `delay`
+ * ticks after the rowing starts: to `endY`, then (with `respawn`) one tick later they are deleted and come back
+ * `respawn.delay` ticks after that at `respawn.at` to drift again.
+ *
+ * - `river` (rsprox 4005, 4045, every ride but the Wilderness ones): the bullrushes; scenery_2 stops at 4523 and stays.
+ * - `cave` (rsprox local 1002252, 1002291, 1002297: five Ferox -> Edgeville rides, rev 242): the cave scenery, which
+ *   walks north until the ride ends. Live moves the player to the landing on +15, under the black fade, and ends the
+ *   cutscene on +21; here both happen on +21, as the river ride also lands in one step.
  */
-const RIDE_SCENERY = [
-  { name: "canoeing_bullrush", at: [1820, 4516], endY: 4522, respawn: { at: [1820, 4501], delay: 3 } },
-  { name: "canoeing_bullrush_leaf", at: [1819, 4516], endY: 4522, respawn: { at: [1819, 4505], delay: 3 } },
-  { name: "canoeing_scenery_1", at: [1822, 4516], endY: 4522, respawn: { at: [1821, 4500], delay: 0 } },
-  { name: "canoeing_scenery_2", at: [1821, 4503], endY: 4523 },
-];
+const RIDES = {
+  river: {
+    bounds: [1792, 1855, 4480, 4543, 0],
+    tile: [1817, 4515],
+    /** Rowing faces west (face_angle 512). */
+    face: [1816, 4515],
+    camera: [[1812, 4515, 255], [1817, 4515, 255]],
+    loops: 16,
+    fadeOut: 22,
+    arrive: 26,
+    scenery: [
+      { name: "canoeing_bullrush", at: [1820, 4516], endY: 4522, respawn: { at: [1820, 4501], delay: 3 } },
+      { name: "canoeing_bullrush_leaf", at: [1819, 4516], endY: 4522, respawn: { at: [1819, 4505], delay: 3 } },
+      { name: "canoeing_scenery_1", at: [1822, 4516], endY: 4522, respawn: { at: [1821, 4500], delay: 0 } },
+      { name: "canoeing_scenery_2", at: [1821, 4503], endY: 4523 },
+    ],
+  },
+  cave: {
+    bounds: [1832, 1855, 4480, 4511, 0],
+    tile: [1845, 4492],
+    face: [1844, 4492],
+    camera: [[1838, 4492, 275], [1845, 4492, 100]],
+    loops: 10,
+    fadeOut: 12,
+    arrive: 21,
+    scenery: [
+      { name: "canoeing_cave_scenery_1", at: [1842, 4489], endY: 4511, delay: 0 },
+      { name: "canoeing_cave_scenery_2", at: [1846, 4489], endY: 4511, delay: 1 },
+      { name: "canoeing_cave_scenery_1", at: [1842, 4483], endY: 4511, delay: 2 },
+      { name: "canoeing_cave_scenery_2", at: [1846, 4485], endY: 4511, delay: 3 },
+      { name: "canoeing_cave_scenery_3", at: [1846, 4481], endY: 4511, delay: 5 },
+    ],
+  },
+};
 const jobs = new WeakMap();
 let core;
 let api;
@@ -286,7 +316,12 @@ function arrive(player, from, to, type) {
   if (from.id === 1 && to.id === 4 && type.id === 4) api.emitCustomEvent("diary:task", { player, diary: "lumbridge", task: "travel-from-lumbridge-to-edgeville-on-a-waka-can" });
 }
 
-/** One drifting piece of river scenery; see RIDE_SCENERY. */
+function rideFor(from, to) {
+  // A trip that starts or ends at a station with `"ride": "cave"` (Ferox Enclave, the Wilderness pond) rows through the cave.
+  return RIDES[from.ride ?? to.ride ?? "river"];
+}
+
+/** One drifting piece of scenery; see RIDES. */
 function drift(scene, piece, [x, y]) {
   if (scenes.get(scene.owner) !== scene) return;
   const npc = scenes.actor(scene, core.CacheDefinitions.getNpcId(piece.name), [x, y, 0]);
@@ -309,20 +344,24 @@ function travel(player, from, to, type) {
   scenes.fade(player, true);
   later(player, 2, () => {
     // `canoe:departed` { player, from, to } (station ids of data/canoes.json), as the ride opens: live awards the
-    // league task (Take a Canoe to Champions Guild) on this tick, 26 ticks before the arrival (RSProx 227/1710 tick 6860).
+    // league task (Take a Canoe to Champions Guild) on this tick, `ride.arrive` ticks (26 river, 21 cave) before the arrival (RSProx 227/1710 tick 6860).
     api.emitCustomEvent("canoe:departed", { player, from: from.id, to: to.id });
-    const scene = scenes.open(player, "canoe", [[1792, 1855, 4480, 4543, 0]], { allowSummonPet: false, barsFollowers: true });
-    player.moveTo(new core.Location(...RIDE_TILE, 0));
+    const ride = rideFor(from, to);
+    const scene = scenes.open(player, "canoe", [ride.bounds], { allowSummonPet: false, barsFollowers: true });
+    player.moveTo(new core.Location(...ride.tile, 0));
     scenes.controls(player, true, true);
     for (const name of RIDE_VARBITS) setVar(player, name, 1);
     player.performAnimation(new core.Animation(core.CacheDefinitions.getSeqId("canoeing_rowing")));
-    scenes.face(player, RIDE_FACE);
-    scenes.camera(player, [1812, 4515, 255], [1817, 4515, 255], { rate: 100, rate2: 100 });
-    player.getPacketSender().sendSoundEffect(RIDE_SOUND, RIDE_SOUND_LOOPS, 0, 255);
-    for (const piece of RIDE_SCENERY) drift(scene, piece, piece.at);
+    scenes.face(player, ride.face);
+    scenes.camera(player, ...ride.camera, { rate: 100, rate2: 100 });
+    player.getPacketSender().sendSoundEffect(RIDE_SOUND, ride.loops, 0, 255);
+    for (const piece of ride.scenery) {
+      if (piece.delay > 0) scenes.later(scene, piece.delay, () => drift(scene, piece, piece.at));
+      else drift(scene, piece, piece.at);
+    }
     scenes.later(scene, 1, () => scenes.fade(player, false));
-    scenes.later(scene, 22, () => scenes.fade(player, true));
-    scenes.later(scene, 26, () => arrive(player, from, to, type));
+    scenes.later(scene, ride.fadeOut, () => scenes.fade(player, true));
+    scenes.later(scene, ride.arrive, () => arrive(player, from, to, type));
   });
 }
 
@@ -421,4 +460,4 @@ function attach(pluginApi) {
 }
 
 module.exports = attach;
-module.exports._test = { stations, TYPES, RIDE_SCENERY, RIDE_FACE, CHOP_DELAY_TICKS, chance, canTravel, chop, shape, carve, float, paddle, select, logout, restore, state, axeFor, storeAxe, answerStoredAxe };
+module.exports._test = { stations, TYPES, RIDES, rideFor, CHOP_DELAY_TICKS, chance, canTravel, chop, shape, carve, float, paddle, select, logout, restore, state, axeFor, storeAxe, answerStoredAxe };

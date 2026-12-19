@@ -234,16 +234,13 @@ test("a Hardcore group loses a life at a dangerous or unsafe death and when some
   const bob = account("bob", "group-hardcore");
   const carl = account("carl", "group-hardcore");
   formed(alice, bob, carl);
-  const die = (player, itemsLost) => {
-    for (const handler of hooks.get("onPlayerDeath")) handler({ player, itemsLost, handled: false });
-  };
+  const die = (player, itemsLost, area = null) => emit("player:died", { player, itemsLost, area });
   die(alice, true);
   assert.equal(recordOf(alice).lives, 2);
   assert.ok(bob.log.messages.includes(message("lifeLost", { name: "alice", lives: 2, livesWord: "lives" })));
   die(alice, false);
   assert.equal(recordOf(alice).lives, 2, "a safe death costs nothing");
-  bob.getArea = () => ({ pluginName: "PestControl", getName: () => "Pest Control" });
-  die(bob, false);
+  die(bob, false, { pluginName: "PestControl", getName: () => "Pest Control" });
   assert.equal(recordOf(alice).lives, 1, "Pest Control is unsafe for a Hardcore group");
 
   leaveAndSettle(carl);

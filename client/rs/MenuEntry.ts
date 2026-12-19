@@ -35,6 +35,8 @@ export interface OsrsMenuEntry extends MenuEntry {
     onClick?: (entry?: MenuEntry, e?: MouseEvent, ctx?: unknown) => void;
     /** Rows of this option's sub-menu (a loc's cache sub-ops, e.g. a fairy ring's favourites). */
     subEntries?: OsrsMenuEntry[];
+    /** A sub-menu row's own cache sub-op (1-based; rows with no name are left out of the menu). */
+    subOp?: number;
     // Optional coordinates captured when building the entry
     tile?: { tileX: number; tileY: number; plane?: number };
     /** The scene's own left-click choice (a helm's "Set heading" over the sea). */

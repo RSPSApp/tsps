@@ -76,6 +76,7 @@ export function shouldRenderServerNpc(
     const ecs = client.npcEcs;
     if (!ecs.isActive(ecsId) || !ecs.isLinked(ecsId)) return false;
     if ((ecs.getWorldViewId(ecsId) | 0) >= 0) return false;
+    if (client.clientPlugins?.hideActor?.("npc", ecsId)) return false;
     if (!getEffectiveNpcType(client, ecs.getNpcTypeId(ecsId) | 0)) return false;
     return (
         (ecs.getMapX(ecsId) | 0) === (map.mapX | 0) && (ecs.getMapY(ecsId) | 0) === (map.mapY | 0)
@@ -287,7 +288,7 @@ export function getRenderPlayersForMap(
         const pid = activePid | 0;
         if (!renderSelf && controlledPid !== undefined && pid === controlledPid) continue;
         if ((pe.getWorldViewId(pid) | 0) >= 0) continue;
-        if (pe.getIsHidden(pid)) continue;
+        if (pe.getIsHidden(pid) || client.clientPlugins?.hideActor?.("player", pid)) continue;
 
         const px = pe.getX(pid) | 0;
         const py = pe.getY(pid) | 0;
@@ -935,7 +936,7 @@ export class ActorTileSelection {
         if (!renderSelf && controlledPid !== undefined && (pid | 0) === (controlledPid | 0)) {
             return false;
         }
-        if (pe.getIsHidden(pid | 0)) {
+        if (pe.getIsHidden(pid | 0) || client.clientPlugins?.hideActor?.("player", pid)) {
             return false;
         }
         if (!isPlayerSceneTileMarkerCandidate(client, pid)) {
@@ -1052,7 +1053,7 @@ export class ActorTileSelection {
 
     private registerPlayer(client: OsrsClient, pid: number, priority: number): void {
         const pe = client.playerEcs;
-        if (pe.getIsHidden(pid | 0)) return;
+        if (pe.getIsHidden(pid | 0) || client.clientPlugins?.hideActor?.("player", pid)) return;
         this.register(
             "player",
             pid | 0,

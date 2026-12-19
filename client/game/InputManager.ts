@@ -1,3 +1,4 @@
+import { HapticEvent, haptic, setHapticTouchSource } from "./input/Haptics";
 import { vec2 } from "gl-matrix";
 
 import { TouchInputAdapter } from "./input/TouchInputAdapter";
@@ -267,6 +268,13 @@ export interface InputMouseHandler {
  * - keyArray[128]: Key states (1=pressed, 0=released)
  * - charQueue: Queue of typed characters
  */
+/**
+ * UI frames a tap keeps its pointer position after the finger lifts: long enough for the press,
+ * the release and a menu the tap opens to be handled where it landed. The mobile client clears
+ * its active touch position on the input pass after the release in the same way.
+ */
+export const TOUCH_HOVER_RELEASE_FRAMES = 4;
+
 export class InputManager {
     private static readonly SYNTHETIC_MOUSE_SUPPRESS_MS = 700;
 
@@ -488,6 +496,13 @@ export class InputManager {
     /** A stationary tap inside the real touchend event, where iOS permits keyboard focus. */
     onCanvasTouchTap?: (x: number, y: number) => void;
     /**
+     * True while something anchored at the pointer still needs it after a tap (an open menu
+     * closes when the pointer leaves it). Set by the client.
+     */
+    keepsTouchHover?: () => boolean;
+    /** UI frames until a lifted tap stops hovering where it landed; 0 when none is pending. */
+    private touchHoverReleaseAfterFrames = 0;
+    /**
      * True when the gesture starting here can open the soft keyboard. Its touch default is kept
      * so the browser delivers the compatibility click that Safari 27 requires for keyboard focus.
      */
@@ -544,6 +559,7 @@ export class InputManager {
     }
 
     init(element: HTMLElement) {
+        setHapticTouchSource(() => this.isTouch);
         if (this.element) {
             this.cleanUp();
         }
@@ -622,6 +638,7 @@ export class InputManager {
         // Hold LEFT for one UI frame so onPointerDown/Up both fire (see onFrameEnd).
         this.clickMode2 = ClickMode.LEFT;
         this.touchTapReleaseAfterFrames = 1;
+        this.touchHoverReleaseAfterFrames = TOUCH_HOVER_RELEASE_FRAMES;
         this.mouseX = x;
         this.mouseY = y;
     }
@@ -641,9 +658,13 @@ export class InputManager {
         // A quick tap may begin and end between UI frames; preserve its press for one frame.
         if (this.clickMode1 === ClickMode.LEFT) this.touchTapReleaseAfterFrames = 1;
         else this.clickMode2 = ClickMode.NONE;
+        // A tap on a draggable item ends here, not in applyTouchTap.
+        this.touchHoverReleaseAfterFrames = TOUCH_HOVER_RELEASE_FRAMES;
     }
 
     applyTouchLongPress(x: number, y: number): void {
+        // The long-press opens the minimenu on the next UI frame.
+        haptic(HapticEvent.MINIMENU_OPEN);
         this.clickX = x;
         this.clickY = y;
         this.clickTime = Date.now();
@@ -677,6 +698,7 @@ export class InputManager {
     }
 
     endTouchCameraDrag(): void {
+        this.touchHoverReleaseAfterFrames = TOUCH_HOVER_RELEASE_FRAMES;
         this.mouseWheelDown = false;
         this._dragStartX = -1;
         this._dragStartY = -1;
@@ -967,7 +989,7 @@ export class InputManager {
         this.idleLogoutMs = afkLogoutMinutes(minutes) * 60_000;
     }
 
-    /** Minimenu long-press. 0 keeps the 450 ms hold. */
+    /** Minimenu long-press. 0 keeps the 600 ms hold. */
     setMinimenuLongPressMs(ms: number): void {
         this.touchAdapter.setConfig({ holdMs: minimenuLongPressMs(ms) });
     }
@@ -1133,11 +1155,17 @@ export class InputManager {
 
     /**
      * A move with the right button up while its gesture is still on means its release never
-     * reached us: end the gesture so hovering doesn't turn the camera.
+     * reached us: end the gesture so hovering doesn't turn the camera. The same goes for a
+     * middle-button drag (not a touch drag, which reuses the camera grab).
      */
     private checkRightButtonHeld(event: MouseEvent): void {
-        if (!this.isRightCameraDrag() || typeof event.buttons !== "number") return;
-        if ((event.buttons & 2) === 0) this.cancelRightGesture();
+        if (typeof event.buttons !== "number") return;
+        if (this.isRightCameraDrag()) {
+            if ((event.buttons & 2) === 0) this.cancelRightGesture();
+        } else if (this.mouseWheelDown && !this.isTouch && (event.buttons & 4) === 0) {
+            this.mouseWheelDown = false;
+            if (this.clickMode2 === ClickMode.NONE) this.removeDocumentGrab();
+        }
     }
 
     /** A held-back right press moved far enough: it turns the camera instead of clicking. */
@@ -1256,6 +1284,10 @@ export class InputManager {
         if (!this.element) return;
         // If the event target is within our element, the element's own onMouseMove handles it.
         if (this.element.contains(event.target as Node)) return;
+        // The same gates as the canvas's own moves: an input filter (an overlay drag) or a
+        // touch's synthetic mouse events must not turn the camera from outside the canvas either.
+        if (this.filterInput("mouseMoved", event)) return;
+        if (this.shouldSuppressSyntheticMouse()) return;
 
         const [x, y] = getMousePos(this.element, event);
         this.idleTime = 0;
@@ -1352,6 +1384,7 @@ export class InputManager {
         this.lastInputTimeMs = this.nowMs();
         this.lastTouchInputTimeMs = this.lastInputTimeMs;
         this.isTouch = true;
+        this.touchHoverReleaseAfterFrames = 0;
 
         const game = this.gameTouches(event);
 
@@ -1390,6 +1423,8 @@ export class InputManager {
             keepsDefault = this.onCanvasTapKeepsDefault?.(x, y) ?? false;
         } catch {}
         this.keyboardClickPending = keepsDefault && widgetDrag === false;
+        const uiScale = (this.element as { __uiRenderScale?: number } | undefined)?.__uiRenderScale;
+        this.touchAdapter.setConfig({ pointerScale: typeof uiScale === "number" && uiScale > 0 ? uiScale : 1 });
         this.touchAdapter.onFingerDown(x, y, this.lastInputTimeMs, false, widgetDrag);
         if (!this.keyboardClickPending) event.preventDefault();
     };
@@ -1767,6 +1802,16 @@ export class InputManager {
             this.touchTapReleaseAfterFrames--;
             if (this.touchTapReleaseAfterFrames === 0 && this.clickMode2 === ClickMode.LEFT) {
                 this.clickMode2 = ClickMode.NONE;
+            }
+        }
+
+        // A finger that has lifted is not a resting cursor: without this the tapped button's
+        // mouse-over (its tooltip, its highlight) stayed until the next touch somewhere else.
+        if (this.touchHoverReleaseAfterFrames > 0 && --this.touchHoverReleaseAfterFrames === 0) {
+            const held = this.clickMode2 !== ClickMode.NONE || this.mouseWheelDown || this.touchWidgetDragging;
+            if (this.isTouch && !held && !this.keepsTouchHover?.()) {
+                this.mouseX = -1;
+                this.mouseY = -1;
             }
         }
 

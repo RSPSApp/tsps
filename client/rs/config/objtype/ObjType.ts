@@ -5,8 +5,6 @@ import { ParamsMap, Type } from "../Type";
 import { ObjStackability } from "./ObjStackability";
 import { ObjTypeLoader } from "./ObjTypeLoader";
 
-const SPELL_WIDGET_PARAM = 596;
-const SPELL_QUEST_REQUIREMENT_PARAM = 1189;
 const THRALL_SPELL_IDS = new Set([25506, 25507, 25508, 25509, 25510, 25511, 25512, 25513, 25514]);
 const BOOK_OF_THE_DEAD = 25818;
 
@@ -522,9 +520,6 @@ export class ObjType extends Type {
     }
 
     override post(): void {
-        if (this.params?.has(SPELL_WIDGET_PARAM)) {
-            this.params.delete(SPELL_QUEST_REQUIREMENT_PARAM);
-        }
         if (this.params && THRALL_SPELL_IDS.has(this.id)) {
             const thirdRune = this.params.get(369);
             const thirdRuneAmount = this.params.get(370);

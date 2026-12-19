@@ -1,3 +1,5 @@
+import { recorder } from "../common/debug/FrameRecorder";
+import { ProfileWidget } from "../components/ProfileWidget";
 import { Suspense, useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 
 import { RenderStatsOverlay } from "../components/RenderStatsOverlay";
@@ -23,9 +25,11 @@ import {
     isPortraitLeftHanded, subscribePortraitHandedness, PORTRAIT_COMPONENTS,
 } from "./plugins/portraitmode/PortraitLayout";
 import { isDisplayFpsOn } from "./performance/DisplayFps";
-import { FirstPersonPlugin } from "./plugins/firstperson/FirstPersonPlugin";
+import type { Plugin } from "@runelite/client/plugins/Plugin";
 import { ProtocolNoticeBanner } from "./ProtocolNoticeBanner";
 import type { ProtocolNotice } from "../network/serverConnection/protocolCompatibility";
+
+type FirstPersonPlugin = Plugin & { isActive(): boolean; exitCameraMode(): void };
 
 interface OsrsContainerProps {
     osrsClient: OsrsClient;
@@ -116,7 +120,7 @@ export function GameContainer({ osrsClient, protocolNotice }: OsrsContainerProps
         const safezone = manager.getWidgetByUid(PORTRAIT_COMPONENTS.safezone);
         if (safezone) manager.invalidateWidget(safezone, "portrait settings");
     }, [osrsClient, leftHanded, allowPortrait]);
-    const closeCamera = osrsClient.runeLite.pluginManager.getPlugin(FirstPersonPlugin);
+    const closeCamera = osrsClient.runeLite.pluginManager.getPluginByKey<FirstPersonPlugin>("firstpersonplugin");
     const [closeCameraActive, setCloseCameraActive] = useState(() => closeCamera?.isActive() ?? false);
     const [renderer, setRenderer] = useState<GameRenderer>(osrsClient.renderer);
 
@@ -159,7 +163,7 @@ export function GameContainer({ osrsClient, protocolNotice }: OsrsContainerProps
                     const fps = shown ? String(Math.round(renderer.stats.frameTimeFps)) : "";
                     if (fpsCounter.textContent !== fps) fpsCounter.textContent = fps;
                 }
-                setCloseCameraActive(osrsClient.runeLite.pluginManager.getPlugin(FirstPersonPlugin)?.isActive() ?? false);
+                setCloseCameraActive(osrsClient.runeLite.pluginManager.getPluginByKey<FirstPersonPlugin>("firstpersonplugin")?.isActive() ?? false);
                 if (!hideUi && osrsClient.hoverOverlayEnabled) {
                     forceStatsOverlayRefresh(renderer.stats.frameCount | 0);
                 }
@@ -498,6 +502,8 @@ export function GameContainer({ osrsClient, protocolNotice }: OsrsContainerProps
                     mobile={mobileGameframe}
                 />
             )}
+
+            {recorder && <ProfileWidget recorder={recorder} />}
 
             {/* Debug controls sidebar (Leva) - top-left corner, ?debug only */}
 

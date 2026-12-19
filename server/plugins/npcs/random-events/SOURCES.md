@@ -110,7 +110,6 @@ the surrounding towns do not inherit this rule. Underwater and the Kalphite Lair
 use the Wiki's explicit reduced pools, including the Drill Demon exception in
 the latter. Managed Giants' Foundry, the public dark caves, Slayer Tower basement
 and Creature Creation no longer suppress events simply because they are Areas.
-The passive `DogQuestArea` covering Varrock's public streets is also allowed.
 These permissions identify the Area itself: other arenas owned by the shared
 Quests plugin remain excluded, and public-area permission does not bypass banks.
 Other unclassified managed areas remain excluded.
@@ -126,8 +125,10 @@ disabled random events around crashed stars. Shooting Stars answers the same cus
 eligibility event from its current star state, after the crash and until removal,
 on that star's plane. Its existing 15-tile vicinity is used; the live-OSRS radius is
 unverified. The permission is queried live, so no copied landing rectangles or stale
-star zones remain after removal. There is no Forestry-event runtime in this checkout
-(only Forestry tree timers and item storage), hence no active Forestry event to query.
+star zones remain after removal. The [12 July 2023 Forestry update](https://oldschool.runescape.wiki/w/Update:Forestry:_Part_One_-_Further_Changes)
+stopped random events "in range of Forestry events"; `Spawns.Forestry.js` answers the
+same eligibility event while an event (or one about to appear) stands within its own
+30-tile range on the player's plane. The Wiki gives no distance, so that range is ours.
 
 Limits: cache landscape and creature habitats are **not** captured live-OSRS
 server-zone boundaries. Roofless/chest zone edges and the original Hunter edges
@@ -144,7 +145,7 @@ on bank entry, retaining Genie on entry while refusing a fresh bank invitation,
 Feldip's Mime refusal/Genie acceptance, and Mime invitations inside Ferox and the
 managed Giants' Foundry. Advancing the natural scheduler at Lumbridge produced a
 Beekeeper invitation without moving the player. Further live checks covered GE
-plaza refusal versus adjacent grass permission inside `DogQuestArea`, removing a
+plaza refusal versus adjacent grass permission, removing a
 following Genie on entry to the paving, refusing invitations by a crashed star,
 allowing them beyond its vicinity, and releasing the old exclusion on replacement.
 The targeted Random Events,
@@ -398,6 +399,17 @@ takes five exercises in both recordings (1846, 1852), though the Wiki says four.
 | Evil Bob, Prison Pete, Evil twin, Maze | 73, 1718; 4067, 555; 1104, 1105, 75; 1764 |
 | Mime, Surprise Exam, Beekeeper, Kiss the frog | 1855, 1104, 1885, 1098, 127, 75; 4051, 571, 1104, 1843, 553, 91; 1875; 1702, 1723 |
 
+### Prison Pete balloon pops
+
+In rsprox 4067 (cycles 5096/5097, 5142/5143, 5166/5167) and 555 (6068/6069, 6107/6108,
+6148/6149) clicking Pop sends the burst graphic 524 and sound 2384 on the clicked tile, then the
+key message and a telejump of that same balloon to another tile of the cage on the next tick. It
+is not deleted and respawned; it keeps wandering from the new tile. The six landings there are
+7-14 Chebyshev tiles from the popped balloon, and three further local recordings (1000410,
+1000454, 1002489) show the same pattern (15 landings, all 7-14). Those recordings also land at
+(2078, 4459) and (2087, 4472), so the plugin uses the room's walkable floor x 2078-2093,
+y 4459-4472 and keeps at least 7 tiles from the balloon.
+
 Not settled by any recording, so Wiki text or nothing is used:
 
 - Wrong answers and failures: Capt' Arnav, Pillory keys, Drill exercises, Pinball posts,
@@ -409,7 +421,21 @@ Not settled by any recording, so Wiki text or nothing is used:
 - Surprise Exam's pool holds only the 16 questions seen; live has more on the server.
 - Gravedigger coffin 7587's contents are by elimination, on 7588's layout.
 - Varrock and Seers' pillory cage tiles are inferred; all three recordings are Yanille.
-- Maze chests: no recording, so no dialogue text and no timer pause while one is open.
+- Maze chests: rsprox local 1000149 (rev 227) opens three. Each sends the objectbox (193) with
+  the item and "You've found some bolts!" (tick 1524), "...water runes!" (1573) and "...earth
+  runes!" (1595) in the tick the item is added and the chest turns 14988; no animation or sound.
+  The other seven lines are LostCity's (macro_event_maze.rs2), whose three captured ones match.
+  Wiki Maze/Chest (Maze): a full inventory banks the item (an Ultimate Ironman's, or one with
+  no bank room, drops under the player), and the potential drain doesn't count down while a
+  dialogue is held open (a walk click closes it, as live); a chest that takes the last 1% waits
+  for its box to close before the player goes home (Ours). A chest's 60-second re-close keeps
+  running, so holding the box lets it be looted again (Wiki Maze). No message is sent for a
+  banked item (Ours). In 1000149 the drain runs every 5 ticks (1516, 1521, 1526 ...): the box
+  held 1524-1526 doesn't move it, and the 1596 drop held by the 1595-1597 box lands at 1597
+  then 1602, so live fires a drop that falls due under a box when it closes; ours shifts the
+  schedule by the held ticks (at most a few ticks per box). The same three opens drop no 1%
+  outside the drain; the Wiki's 1% chest cost is kept. Not done: LostCity's "Awww, it's empty!" for Search on an
+  open chest and for a chest at 0% potential.
 
 Known differences from live, needing engine work:
 

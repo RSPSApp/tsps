@@ -39,7 +39,8 @@ async function open(f,room,slot=0){
 }
 async function button(f,name){const uid=core.CacheDefinitions.getComponentId("tob_chests:"+name);await f.c.dispatch([{type:"widget_action",widgetId:uid,groupId:uid>>>16,childId:uid&65535,buttonNum:1,slot:0}]);f.c.processTurnPackets();}
 async function outsideClaim(t,f){
-  f.p.setLocation(new core.Location(3677,3217,0));f.p.needsPlacement=false;f.p.getPacketSender().sendInterfaceRemoval();
+  // South of the chest: the side its access mask (41437: 27, face 0) leaves open (#7942).
+  f.p.setLocation(new core.Location(3678,3216,0));f.p.needsPlacement=false;f.p.getPacketSender().sendInterfaceRemoval();
   const object=new core.GameObject(core.CacheDefinitions.getLocId("tob_rewards_chest_lobby_multi"),new core.Location(3678,3217,0),10,0);
   core.ObjectManager.register(object,true);t.after(()=>core.ObjectManager.deregister(object,true));
   const display=core.ObjectDefinition.forPlayer(object.getId(),f.p).id;

@@ -342,12 +342,17 @@ function loot(fight, drops) {
 function noStandardLoot(event) {
   const fight = event.npc?.__yamaFight;
   if (!fight?.contract || fight.rules.loot !== "reward") return;
+  uniqueRowsOnly(event);
+}
+
+/** Cuts the roll to the table's reward chain and tertiary rows (Grid Master: "Yama ONLY rolls drops from the unique table"). */
+function uniqueRowsOnly(event) {
   const request = { player: event.player, npc: event.npc, npcId: event.npcId, source: null };
   Common.api.emitCustomEvent("npc-drops:describe", request);
   const table = request.source?.table;
-  const { keepSections } = Common.data.contracts;
+  // The ordered uniques (the table's reward chain) and the tertiary drops.
   const kept = new Set([
-    ...(table?.entries ?? []).filter((entry) => keepSections.includes(entry.section)),
+    ...(table?.reward_chain?.stages ?? []).flatMap((stage) => stage.entries),
     ...(table?.tertiary ?? []),
   ].map((entry) => entry.item_id));
   const rows = event.drops.filter((row) => kept.has(row.itemId));
@@ -521,5 +526,5 @@ function attachContracts(api) {
 
 module.exports = {
   attachContracts, byItem, fightOf, read, take, strengthen, process, hurt, fulfil, loot, showOverlay, closeOverlay, afterFade,
-  burning, missingPercent, drainRate, noStandardLoot, lessHealing, lessPrayer, consuming, consumed, delayedHeal, assembleSigil, challengerDamage,
+  burning, missingPercent, drainRate, noStandardLoot, uniqueRowsOnly, lessHealing, lessPrayer, consuming, consumed, delayedHeal, assembleSigil, challengerDamage,
 };

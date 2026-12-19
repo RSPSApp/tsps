@@ -1,0 +1,24 @@
+{
+  "_source": "https://oldschool.runescape.wiki/w/Wesley (Calculator); lava scales give 3 shards each (Transcript:Wesley).",
+  "fee": 50,
+  "crushes": [
+    { "item": "guam_leaf", "product": "ground_guam" },
+    { "item": "unicorn_horn", "product": "unicorn_horn_dust" },
+    { "item": "chocolate_bar", "product": "chocolate_dust" },
+    { "item": "blue_dragon_scale", "product": "dragon_scale_dust" },
+    { "item": "huntingbeast_sabreteeth", "product": "huntingbeast_sabreteeth_dust" },
+    { "item": "fairytale2_gorak_claws", "product": "fairytale2_ground_gorak_claws" },
+    { "item": "bird_nest_empty", "product": "crushed_bird_nest" },
+    { "item": "desert_goat_horn", "product": "ground_desert_goat_horn" },
+    { "item": "charcoal", "product": "ground_charcoal" },
+    { "item": "rune_shards", "product": "rune_dust" },
+    { "item": "ashes", "product": "war_strength_fine_ashes" },
+    { "item": "tbwt_raw_karambwan", "product": "tbwt_raw_karambwan_paste" },
+    { "item": "tbwt_poorly_cooked_karambwan", "product": "tbwt_poisonous_karambwan_paste" },
+    { "item": "tbwt_cooked_karambwan", "product": "tbwt_cooked_karambwan_paste" },
+    { "item": "lava_scale", "product": "lava_shard", "amount": 3, "variant": "using-lava-scales-on-him" },
+    { "item": "dragon_bones_superior", "product": "crushed_dragon_bones" },
+    { "item": "nihil_shard", "product": "nihil_dust" },
+    { "item": "coconut", "product": "coconut_half" }
+  ]
+}

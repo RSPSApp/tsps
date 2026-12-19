@@ -80,10 +80,10 @@ test("the tradeable ids carry the cache numbers players actually hold", () => {
   );
 });
 
-test("other items and player bots are not gated", () => {
+test("other items are not gated, and bots are held to the boss kills like any player", () => {
   kills = {};
   assert.equal(equip(ItemIdentifiers.BERSERKER_RING).event.allow, null);
-  assert.equal(equip(ItemIdentifiers.ULTOR_RING, { bot: true }).event.allow, null);
+  assert.equal(equip(ItemIdentifiers.ULTOR_RING, { bot: true }).event.allow, false);
 });
 
 test("disabling quest equipment requirements bypasses every ancient ring boss gate", () => {

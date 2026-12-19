@@ -5,8 +5,10 @@
 //   sailing_sea, sailing_sea_secondary, give_repeat_xp (current ducks), charting_type (the type's
 //   table, 155-160). Seas: table 201 (sailing_sea): unique_id, ocean_id, name, type (0 sea,
 //   1 ocean, 2 bonus group, 3 the Miscellaneous groups' "ocean"), ocean, required_level, xp_level,
-//   has_charting_rapids. Per spot, data/charting.json adds what the cache leaves out.
+//   has_charting_rapids (absent from the cache's rows: data/charting.json seasWithoutRapids stands in).
+//   Per spot, data/charting.json adds what the cache leaves out.
 const DATA = require("../data/charting.json");
+const { actionExperience } = require("../../SkillActions");
 
 const CORE_TABLE = 154;
 const SEA_TABLE = 201;
@@ -77,20 +79,27 @@ function allSeas() {
   const cols = Object.fromEntries(["unique_id", "ocean_id", "name", "type", "ocean", "required_level", "xp_level",
     "has_charting_rapids"].map((name) => [name, column(name)]));
   seas = new Map();
-  for (const row of definitions.getDbTableRows(SEA_TABLE)) {
+  const rows = definitions.getDbTableRows(SEA_TABLE);
+  // The gamevals name has_charting_rapids but the cache's rows leave it out; until they carry
+  // it, every sea has rapids but the few whose completion live sends no rapids line.
+  const cachedRapids = rows.some((row) => row.column(cols.has_charting_rapids).length > 0);
+  const withoutRapids = new Set(DATA.seasWithoutRapids ?? []);
+  for (const row of rows) {
     const rowName = definitions.getDbRowName(row.id) ?? "";
+    const key = rowName.replace(/^sailing_sea_/, "");
+    const type = row.int(cols.type, SEA_TYPE.SEA);
     seas.set(row.id, {
       row: row.id,
       uid: row.int(cols.unique_id, -1),
       oceanId: row.int(cols.ocean_id, -1),
-      key: rowName.replace(/^sailing_sea_/, ""),
+      key,
       varbitPrefix: rowName,
       name: row.string(cols.name) ?? "",
-      type: row.int(cols.type, SEA_TYPE.SEA),
+      type,
       oceanRow: row.int(cols.ocean, -1),
       level: row.int(cols.required_level, 1),
       xpLevel: row.int(cols.xp_level, -1),
-      rapids: row.int(cols.has_charting_rapids, 0) === 1,
+      rapids: cachedRapids ? row.int(cols.has_charting_rapids, 0) === 1 : type === SEA_TYPE.SEA && !withoutRapids.has(key),
       spots: [],
     });
   }
@@ -249,7 +258,7 @@ function complete(player, spot, { lines = spot.flavour ?? [], xp = xpFor(spot) }
   const before = chartedSet(player);
   if (before.has(spot.uid)) {
     for (const line of lines) player.sendMessage(line);
-    if (spot.repeatXp) addXp(player, xp);
+    if (spot.repeatXp) addXp(player, actionExperience(pluginApi, player, "SAILING", null, xp));
     return false;
   }
   updateProgress(player, (saved) => { saved.charted = [...saved.charted, spot.uid].sort((a, b) => a - b); });
@@ -312,7 +321,7 @@ function complete(player, spot, { lines = spot.flavour ?? [], xp = xpFor(spot) }
     }
   }
   sender.sendSoundEffect(SOUND_CHARTED, 1, 0);
-  addXp(player, xp + bonus);
+  addXp(player, actionExperience(pluginApi, player, "SAILING", null, xp) + bonus);
   pluginApi.emitCustomEvent("charting:complete", { player, spot: spot.key, uid: spot.uid, type: spot.type });
   return true;
 }

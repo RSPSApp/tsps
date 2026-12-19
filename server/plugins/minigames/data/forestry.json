@@ -1,7 +1,7 @@
 {
   "_about": "Forestry (https://oldschool.runescape.wiki/w/Forestry). Recorded values are from rsprox 227/00083, 01723, 01850, 01855 and 237/01098 (Leagues worlds, so their XP and bark are inflated and not used); Wiki values are marked; calibrated ones are guesses.",
 
-  "items": { "bark": 28134, "kit": 28136, "mulch": [28648, 28649, 28650] },
+  "items": { "bark": 28134, "kit": 28136, "mulch": [28648, 28649, 28650], "goldenEgg": 28663, "foxWhistle": 28626, "petalGarland": 28655 },
 
   "_trees": "Wiki: overworld trees except regular, burnt, hollow, player-grown, blisterwood and the Woodcutting Guild's. Achey and Dramen trees are left out too (calibrated).",
   "trees": {
@@ -78,18 +78,21 @@
   },
 
   "pheasant": {
-    "_recorded": "rsprox 227/00083 t19147-19347, 01855 t7421-7621, 237/01104: the Freaky Forester, three pheasants and four nests (nest01 49936 / nest02 49937, each flipping every 8 or 12 ticks), Retrieve-egg on a nest with the pickup seq, one egg at a time, half the time a feather too, the attack and stun, the hand-in, 'These pheasants will be finding new nesting grounds soon.' at 181 ticks, all gone at 200. Wiki: 8-9 bark an egg (9 at 9/10), Woodcutting 1.0-1.2 x level and Thieving 0.5 x level an egg. Inferred: nest01 is the occupied form; clicking it, or the nest a pheasant is flying to, brings the attack.",
+    "_recorded": "rsprox 227/00083 t19147-19347, 01855 t7421-7621, 237/01104: the Freaky Forester, three pheasants and four nests (nest01 49936 / nest02 49937), Retrieve-egg on a nest with the pickup seq, one egg at a time, half the time a feather too, the attack and stun, the hand-in, 'These pheasants will be finding new nesting grounds soon.' at 181 ticks, all gone at 200. 237/01104: every launch is 20 ticks after the last (first at 2819, then 2839, 2859 ... 2999), the land seq is 5 ticks after the launch (2819 -> 2824), and the attack lands 3 ticks after the land (2824 -> 2827); the same on the other two events (7300/7305/... and 1098 20119/20124). The attack hits players next to the nest at land + 3 (both stunned players step next to it on the landing tick; 1098 20442 was adjacent at the land and moved away by +2: no stun). Wiki: 8-9 bark an egg (9 at 9/10), Woodcutting 1.0-1.2 x level and Thieving 0.5 x level an egg. The occupied nest's form is delayed to land + 3; taking an egg from it is not itself an immediate stun (1104 7445 took one after the land and was not stunned).",
     "npcs": { "forester": 12536, "pheasant": 12537 },
     "nests": { "occupied": 49936, "empty": 49937 },
-    "items": { "egg": 28661, "feathers": 28624 },
+    "items": { "egg": 28661, "feathers": 28624, "goldenEgg": 28663 },
     "seqs": { "launch": 10620, "land": 10621, "pickup": 827, "block": 397 },
     "graphics": { "land": 2581, "stun": 245, "stunHeight": 124, "spawn": 2572 },
-    "sounds": { "egg": 7542, "attack": [2727, 2727] },
+    "sounds": { "egg": 7542, "takeoff": 7550, "land": 7534, "radius": 8, "attack": [2727, 2727], "noEgg": 7532 },
     "range": 3,
-    "flightTicks": 2,
-    "cycle": [8, 12],
+    "firstFlight": 1,
+    "flightTicks": 5,
+    "landToOccupied": 3,
+    "cycleTicks": 20,
     "featherChance": 0.5,
-    "stunTicks": 5,
+    "goldenEggChance": 0.0006666666666666666,
+    "stunTicks": 8,
     "lifeTicks": 200,
     "warnAt": 181,
     "bark": [[0.9, 9], [1, 8]],
@@ -99,6 +102,8 @@
   "poachers": {
     "_recorded": "rsprox 227/01855 (six runs), 00083, 237/01100, 01101, 01108: the fox and three poachers with their spawn sounds; the first trap 4-8 ticks in, then one every 10-17, set on the arming poacher's own tile 2 ticks after its seq (map_anim 2343, sound 2386); the fox crawls (a tile every 2 ticks) to the oldest trap and springs one it has stood on for 2 ticks unless it is being disarmed (the fox's defend seq, a 34 hitsplat, sounds 7541 and 2387 a tick later, the trap gone 2 ticks after); the disarm (9 ticks, synth 2387 at the start and end, the trap's seq and a poacher's complaint a tick before the end, the end line as spam); the end at 200 ticks with the poachers' lines, sounds 7538 and 2386 at the tree, synth 7531, and the lump a tick after the saved line. Wiki: up to 15 traps, a sprung trap takes 33-34 of the fox's 100 HP, 11 bark a trap, Woodcutting 1.5 x level and Hunter 0.5 x level a trap, 160 bark and 400 + 14.45 x level Woodcutting XP at the end, and the failure line.",
     "npcs": { "fox": 12559, "poachers": [12553, 12554, 12555], "trap": 12541 },
+    "items": { "foxWhistle": 28626 },
+    "foxWhistleChance": 0.03333333333333333,
     "seqs": { "spawn": 10535, "arm": 10554, "disarm": 10551, "disarmEnd": 10552, "trapDisarmed": 10557, "trapSprung": 10556, "foxDefend": 6569, "leave": 10536 },
     "graphics": { "spawn": 2571, "leave": 2369, "trapSet": 2343 },
     "sounds": {
@@ -133,6 +138,8 @@
   "ritual": {
     "_recorded": "rsprox 227/01850 t6292-6535 (8 of 8 steps), 01855, 01723 (4 steps): the Dryad, five ritual circles within 3 tiles a step, the odd one (its colour and its shape both unique among the five) to stand on, a step every 30 ticks scored at 27, the end after eight. Wiki: 20-21 bark a step, 2 x level + 60 XP a step, 2 x steps x level + 55 at the end; recorded lumps 143/144 for 8 steps and 72 for 4 (about 18 a step). 01850 also: sound 7540 at the Dryad as she comes and goes, each circle's spotanim (2583-2598) as a map_anim where it appears with sound 7549 at the tree, headbar 17 on the Dryad every 5 ticks and as a step is scored (fills 0-60 over eight steps), the scorer's circle spotanim and synth 7535 with the step's bark, synth 7531 at the end; chatheads chatquiz1 (player) and chathap2 (Dryad).",
     "npc": 12519,
+    "items": { "garland": 28655 },
+    "garlandChance": 0.03333333333333333,
     "circles": [[12520, 12521, 12522, 12523], [12524, 12525, 12526, 12527], [12528, 12529, 12530, 12531], [12532, 12533, 12534, 12535]],
     "spotanims": [[2583, 2584, 2585, 2586], [2587, 2588, 2589, 2590], [2591, 2592, 2593, 2594], [2595, 2596, 2597, 2598]],
     "seqs": { "circleGone": 10546, "leave": 10543 },
@@ -302,10 +309,12 @@
     "stunRefused": "You're stunned!",
     "handIn": "I have an egg for you.",
     "pheasantsLeaving": "These pheasants will be finding new nesting grounds soon.",
+    "goldenEgg": "<col=ef1020>You feel a connection to the pheasants as if one wishes to travel with you...</col>",
     "startDisarm": "You start disarming the trap...",
     "disarmed": "You successfully disarm the trap.",
     "foxSaved": "<col=3366ff>Well done, you've saved the fox from the poachers! The fox has left you a gift...</col>",
     "foxSavedNoGift": "<col=3366ff>Well done, you've saved the fox from the poachers!</col>",
+    "foxWhistle": "<col=ef1020>You feel a connection to the fox as if it wishes to travel with you...</col>",
     "foxLost": "<col=ff3045>Unfortunately you weren't able to save the fox from the poachers...</col>",
     "poacherLeaving": "We'll get you next time, fox!",
     "poachersLeaving": "Let's get out of here!",
@@ -340,6 +349,7 @@
     "luck": "You use your leprechaun's luck to gather some Anima-infused bark.",
     "lastLuck": "You use the last of your leprechaun's luck to gather some Anima-infused bark.",
     "cantBank": "Some of your items cannot be stored in the bank from here.",
-    "ritualDone": "<col=3366ff>Well done, you completed {steps} steps of the ritual! The Dryad has left you a gift...</col>"
+    "ritualDone": "<col=3366ff>Well done, you completed {steps} steps of the ritual! The Dryad has left you a gift...</col>",
+    "garland": "The Dryad also hands you a Petal garland."
   }
 }

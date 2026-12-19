@@ -78,3 +78,11 @@ bank producers through decoded client inputs, plus full inventory, relocation, c
 XP refusal and real PlayerSave application. This is a bounded post-quest reward check, not another
 full quest playthrough. Perdu/Lumbridge Guide retroactive claims and the other quests in #5610 remain
 outside this partial repair; the issue stays open.
+
+## Sir Prysin's replacement sword (#7649)
+
+After Shadow of the Storm is complete, Sir Prysin's existing lost/borrow/pay conversation returns Darklight for 1,000 coins. Before that quest is complete it still returns Silverlight for 500 coins. The [Darklight](https://oldschool.runescape.wiki/w/Darklight), [Silverlight](https://oldschool.runescape.wiki/w/Silverlight) and [Sir Prysin](https://oldschool.runescape.wiki/w/Sir_Prysin) articles establish the item and fee. His spoken name “Silverlight” is intentional. The canonical transcript's inconsistent 500-coin markers are interpreted by the existing authored condition and receive handlers; generated dialogue remains unchanged.
+
+Inventory, worn and banked sword-family ownership includes Arclight (active or inactive) and Emberlight. The STASH owner answers a separate read-only item-ownership question, so a stored upgrade also prevents another sword. Built-empty units and a mounted sword are not stored outfit ownership; legitimate loss can still be reclaimed without a permanent entitlement flag. Payment rechecks funds, free space, quest completion and the current living, nearby Prysin context. A full bag refuses the purchase and preserves coins for retry.
+
+Verification uses the real canonical menu through ClientConnection, live item containers, and the accepted master STASH outfit deposit/withdraw producer. It covers both quest states, insufficient funds, capacity/retry, family ownership, stale receipt conditions and repeat/lost replacement. Native checks use supplied quest completion, placement and coins, then the natural Sir Prysin's ordinary Talk-to choices; this is a reclaim checkpoint, not a whole quest playthrough.

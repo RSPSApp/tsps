@@ -47,6 +47,15 @@ const KASONDE_CUTSCENE_STEP = "O69Wrh";
 const TEMPLE_TOP = 39;
 /** rsprox 1703 [2633], [2890]: the guards' overhead lines, in the npc say colour. */
 const AMBUSH_RANGE = 6;
+/** Kasonde's building's south-east stone chest, "Dt2 Stranglewood Stinkbomb Chest" (cache loc 49550). */
+const STINK_BOMB_CHEST = 49550;
+const STINK_BOMB_CHEST_TILE = [1196, 3404];
+const STINK_BOMBS_PER_SEARCH = 5; // ours: the Wiki says only "some"
+const STINK_BOMB_RANGE = 10;
+const CHEST_SEARCH_ANIM = 827;
+const CHEST_FOUND_SOUND = 2582;
+/** The Strangled of the forest and the temple (cache 12268-12290), as Infection.DesertTreasureII.js. */
+const STRANGLED_IDS = new Set(Array.from({ length: 23 }, (_, i) => 12268 + i));
 const AMBUSH = {
   herb: { npc: 12289, say: "<col=ff7373>Squeee!</col>", offset: [-1, -4] },
   berries: { npc: 12290, say: "<col=ff7373>Hiss!</col>", offset: [3, 0] },
@@ -372,6 +381,7 @@ module.exports = function createStranglewood(api, ctx) {
   const FIGURE = 12298;
   const FIGURE_TILE = [3506, 2971, 0];
   const MEETING_EXIT = [3499, 2971, 0];
+  const FIGURE_EXIT = { anim: 714, animDelay: 18, spot: 111, spotDelay: 19, spotHeight: 92, sound: 200, soundDelay: 18 };
   const MEETING_PENDING = "desert-treasure-ii:first-medallion-meeting-pending";
   function startPursuerMeeting(p, { talk, setCutscene }) {
     const previous = owned(p).meetingFigure;
@@ -392,9 +402,10 @@ module.exports = function createStranglewood(api, ctx) {
     if (stepId !== "NoRYcT" || !p.getAttribute(MEETING_PENDING)) return false;
     p.setAttribute(MEETING_PENDING, false);
     const figure = owned(p).meetingFigure;
-    figure?.performAnimation?.(new api.core.Animation(714));
-    figure?.performGraphic?.(new api.core.Graphic(111));
-    p.getPacketSender().sendSound(200, 0, 0);
+    // rsprox 1703 [4290]: anim 714 (delay 18), spot anim 111 (delay 19, height 92), sound 200 (delay 18).
+    figure?.performAnimation?.(new api.core.Animation(FIGURE_EXIT.anim, FIGURE_EXIT.animDelay));
+    figure?.performGraphic?.(api.core.Graphic.delayed(FIGURE_EXIT.spot, FIGURE_EXIT.spotDelay, FIGURE_EXIT.spotHeight));
+    ghorrock.sound(p, FIGURE_EXIT.sound, FIGURE_EXIT.soundDelay);
     nextTicks(p, 2, () => {
       if (figure?.isRegistered?.()) api.removeNpc(figure);
       owned(p).meetingFigure = null;
@@ -409,8 +420,64 @@ module.exports = function createStranglewood(api, ctx) {
     return true;
   }
 
+  // ------------------------------------------------------------------ stink bombs
+
+  /**
+   * The south-east stone chest in Kasonde's building (49550 at 1196,3404). Wiki (Desert Treasure II -
+   * The Fallen Empire, Breaking The Stranglehold): "take some stink bombs from the south-east stone
+   * chest"; Update:Desert Treasure II - Tweaks and Drop Rates: "Within this chest you'll find some Stink
+   * bombs". No capture has it: the search is the hideout's open chests' (anim 827, "You search through
+   * the chest...", the find and sound 2582 the next tick); how many, and the find's wording, are ours.
+   */
+  function searchStinkBombChest(event) {
+    const { player: p, objectId, location } = event;
+    if (objectId !== STINK_BOMB_CHEST || location?.x !== STINK_BOMB_CHEST_TILE[0] || location?.y !== STINK_BOMB_CHEST_TILE[1]) return false;
+    if (!inChapter(p, "vardorvis") || !p.getAttribute(keys.STRANGLEWOOD_CITY_ENTERED)) return false;
+    if (!has(p, I.STINK_BOMB) && p.getInventory().getFreeSlots() < 1) {
+      p.sendMessage("You don't have enough inventory space to hold that item.");
+      return true;
+    }
+    p.performAnimation?.(new api.core.Animation(CHEST_SEARCH_ANIM));
+    p.sendMessage("You search through the chest...");
+    nextTicks(p, 1, () => {
+      if (!has(p, I.STINK_BOMB) && p.getInventory().getFreeSlots() < 1) return;
+      p.getInventory().adds(I.STINK_BOMB, STINK_BOMBS_PER_SEARCH);
+      p.sendMessage("Inside you find some <col=06600c>Stink bombs</col>.");
+      ghorrock.sound(p, CHEST_FOUND_SOUND);
+    });
+    return true;
+  }
+
+  /**
+   * Stink bomb "Set-off" (Wiki, Stink bomb): "You set off a stink bomb. It smells as bad as you'd
+   * expect."; it "will attract the nearest strangled to the location it was set off", within ten
+   * squares (a 21x21 area centred on the bomb). The Strangled drops its fight and walks there.
+   */
+  function setOffStinkBomb(event) {
+    const p = event.player;
+    if (event.itemId !== I.STINK_BOMB || !has(p, I.STINK_BOMB)) return false;
+    p.getInventory().deleteNumber(I.STINK_BOMB, 1);
+    p.sendMessage("You set off a stink bomb. It smells as bad as you'd expect.");
+    const at = p.getLocation();
+    const distance = (npc) => {
+      const l = npc.getLocation?.();
+      return l && l.getZ() === at.getZ() ? Math.max(Math.abs(l.getX() - at.getX()), Math.abs(l.getY() - at.getY())) : Infinity;
+    };
+    const strangled = (p.getLocalNpcs?.() ?? [])
+      .filter((npc) => STRANGLED_IDS.has(npc?.getId?.()) && npc.getHitpoints?.() > 0 && distance(npc) <= STINK_BOMB_RANGE)
+      .sort((a, b) => distance(a) - distance(b))[0];
+    if (!strangled) return true;
+    strangled.getCombat?.()?.reset?.();
+    strangled.setMobileInteraction?.(null);
+    strangled.getMovementQueue?.()?.reset?.();
+    api.core.PathFinder?.calculateWalkRoute?.(strangled, at.getX(), at.getY());
+    return true;
+  }
+
   api.onCustomEvent("vardorvis:quest-killed", questKilled);
   api.onCustomEvent("npc-drops:roll", templeKeyDrop);
+  api.onObjectInteraction("Stone chest", { Search: searchStinkBombChest });
+  api.onItemAction("Stink bomb", { "Set-off": setOffStinkBomb });
 
   return {
     STEP, KEY_GIVEN, setStep, stepValue, keyGiven, inCutscene: (p) => p.__dt2KasondeScene === true,

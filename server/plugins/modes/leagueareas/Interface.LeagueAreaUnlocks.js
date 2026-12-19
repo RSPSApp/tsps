@@ -3,7 +3,7 @@
  * as the main modal (busy and script 2524 first, rev 237) with the click events on its menu frame; a shield, a name or the name header
  * records the area viewed (varbit league_area_last_viewed) and runs the client's details script
  * with the area's state; the details' button teleports to an unlocked area; confirm unlocks the
- * viewed one. Clicks count only after View Areas opened the interface.
+ * viewed one. Clicks count only after View Areas opened the interface, until it closes.
  */
 const Common = require("./Common.LeagueAreaUnlocks");
 const Unlock = require("./Unlock.LeagueAreaUnlocks");
@@ -121,6 +121,15 @@ function confirmClicked({ player }) {
   return true;
 }
 
+/**
+ * Closed by any route (its close button, Teleport, walking away): the panel forgets the viewed area, so its
+ * buttons count again only after View Areas reopens it (Leagues VI rev 237/01103: closed at tick 317, reopened
+ * at 323 with no area shown until a shield click at 325).
+ */
+function closed({ player, interfaceId }) {
+  if (interfaceId === ui().group) viewing.delete(player);
+}
+
 module.exports = function attach(api) {
   const { group, openButton, nameHeader, teleportButton, echoBossButton, confirm } = ui();
   // A locked player (mid-teleport, on an obstacle) is told to finish first, and nothing opens.
@@ -132,6 +141,7 @@ module.exports = function attach(api) {
   api.onInterfaceActionButton(Common.uid(group, confirm), confirmClicked);
   api.onInterfaceActionButton(Common.uid(group, echoBossButton), echoBossLocateClicked);
   api.onCustomEvent("league:teleport-cast", Teleport.answerTeleportCast);
+  api.onCustomEvent("interface:closed", closed);
 };
 
 Object.assign(module.exports, { open });

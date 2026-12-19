@@ -47,6 +47,11 @@ module.exports = function registerEadgarsRuseQuest(api) {
   const PARROTY_PETE_NPC_ID = NpcIdentifiers.PARROTY_PETE; // 4769
   const THISTLE_NPC_ID = NpcIdentifiers.THISTLE; // 4767
   const PARROT_NPC_ID = NpcIdentifiers.PARROT; // 1827, rack transcript chathead
+  const PARROT_CHATHEAD_NPC_ID = NpcIdentifiers.PARROT_3; // 3853, the cache Parrot with a chathead
+  const FAKE_MAN_CHATHEAD_NPC_ID = NpcIdentifiers.FAKE_MAN; // 4770, the cache Fake Man with a chathead
+  /** Conversations whose typed "Parrot" / "Fake man" lines borrow those chatheads. */
+  const PARROT_SPEAKER_NPC_IDS = new Set([EADGAR_NPC_ID, BURNTMEAT_NPC_ID, PARROTY_PETE_NPC_ID, PARROT_NPC_ID]);
+  const FAKE_MAN_SPEAKER_NPC_IDS = new Set([EADGAR_NPC_ID, BURNTMEAT_NPC_ID]);
   const GUARD_NPC_IDS = new Set([
     NpcIdentifiers.GUARD_52, // 4148
     NpcIdentifiers.GUARD_53,
@@ -504,12 +509,12 @@ module.exports = function registerEadgarsRuseQuest(api) {
     return "finding-eadgar-talking-to-burntmeat";
   }
 
-  /** One Small Favour owns Sanfew while it asks him (10-11) and reports back (30). */
+  /** One Small Favour owns Sanfew from its ask (75) to the report back (200), varp 416. */
   function oneSmallFavourNeedsSanfew(player) {
     const osf = getRegisteredQuests().find((entry) => entry.key === "one_small_favour");
     if (!osf || !osf.isStarted(player) || osf.isComplete(player)) return false;
     const stage = osf.getStage(player);
-    return stage === 10 || stage === 11 || stage === 30;
+    return stage >= 75 && stage <= 200;
   }
 
   function selectSanfewVariant(player, stage) {
@@ -699,6 +704,9 @@ module.exports = function registerEadgarsRuseQuest(api) {
 
   function handleDialogueLine(event) {
     if (typeof event.text !== "string") return;
+    const speaker = event.step?.speaker;
+    if (speaker === "Parrot" && PARROT_SPEAKER_NPC_IDS.has(event.npcId)) event.speakerId = PARROT_CHATHEAD_NPC_ID;
+    else if (speaker === "Fake man" && FAKE_MAN_SPEAKER_NPC_IDS.has(event.npcId)) event.speakerId = FAKE_MAN_CHATHEAD_NPC_ID;
     if (event.npcId === EADGAR_NPC_ID) return handleEadgarLine(event);
     if (event.npcId === BURNTMEAT_NPC_ID) return handleBurntmeatLine(event);
   }

@@ -7,6 +7,7 @@ const { ItemIds, NpcIds } = require("../../src/main/typescript/elvarg/util/IdEnu
 const WorldDefinition = require("../../src/main/typescript/elvarg/game/definition/WorldDefinition");
 const { CacheDefinitions } = require("../../src/main/typescript/elvarg/game/cache/CacheDefinitions");
 const QuestRuntime = require("../quests/QuestRuntime");
+const Storage = require("../items/storage/Common.StorageItems");
 const InfernalHarpoon = require("./fishing/InfernalHarpoon.Fishing");
 const CrystalHarpoon = require("./fishing/CrystalHarpoon.Fishing");
 const Guild = require("./fishing/Guild.Fishing");
@@ -17,7 +18,7 @@ const SpiritFlakes = require("./fishing/SpiritFlakes.Fishing");
 const KarambwanVessel = require("./fishing/Karambwan.Fishing");
 const ClueBottles = require("./fishing/ClueBottles.Fishing");
 const Relocation = require("./fishing/Relocation.Fishing");
-const { pauseForLevelUp, modalPause } = require("./SkillActions");
+const { pauseForLevelUp, modalPause, actionExperience, giveBonusItem } = require("./SkillActions");
 const SkillingTimer = require("./SkillingTimer");
 
 // Ticks per resource roll (Wiki: Game tick/Action lengths): rods 5, net, cage and harpoon
@@ -49,6 +50,14 @@ const ANIM = Object.freeze({
 const FULL_INVENTORY_STATEMENT = "You can't carry any more fish.";
 const FULL_INVENTORY_SOUND = 2277;
 
+// tracking_fish_caught: one per item a catch lands, by its amount (rsprox captures 227/00075 and
+// 1000407: karambwanji +12..+18 a catch; 227/01718 t4253: big net boots and mackerel +1 each; 241/1001563
+// and 242/1001799: harpoonfish and its extra +2; 227/01710 t849: a league-relic auto-cooked catch +1).
+// Clue bottles and scroll boxes never move it (227/00101, 234/00789). Sent at login like the logs and
+// ore ones. Ours: a catch the infernal harpoon cooks away counts too, as that cooked catch did.
+const FISH_CAUGHT_VARP = "tracking_fish_caught";
+const FISH_CAUGHT_ATTRIBUTE = "fishing:fish-caught";
+
 // Start lines (rsprox captures): nets 7 recordings, harpoons 12, rods 8, lobster pots 6.
 const CAST_NET = "You cast out your net...";
 const CAST_LINE = "You cast out your line...";
@@ -59,8 +68,13 @@ const START_BAREHAND = "You start to lure the fish.";
 
 // Missing bait is a message box (rsprox captures 75, 1149, 1710, 1718, 1757, 1858, 3275).
 const NO_FISHING_BAIT = "You don't have any fishing bait.";
-const NO_FEATHERS = "You don't have any feathers left.";
+const NO_FEATHERS = "You don't have any suitable feathers left.";
 const NO_BARBARIAN_BAIT = "You don't have any suitable bait left.";
+// Ours: no capture or Wiki quote has the refusal at a lantern spot without a lit lantern, or at a boat
+// spot from off a boat or from a boat bigger than the raft it needs.
+const NO_LIT_LANTERN = "You need a lit lantern to fish here.";
+const NOT_ON_BOAT = "You need to be on a boat to fish here.";
+const NOT_ON_RAFT = "You need to be on a raft to fish here.";
 // The level gate names the option (rsprox captures 1102 for the harpoon, 1718 for bait).
 const harpoonLevel = (level) => `You need to be at least level ${level} Fishing to harpoon these fish.`;
 const baitLevel = (level) => `You need at least level ${level} Fishing to bait these fish.`;
@@ -130,6 +144,8 @@ class FishingTool {
    * table: a spot that lands one item off a drop table a catch, not its fish charts: { rolls, preRoll,
    * weighted, tertiary } (see rollTable). `fish` then lists every item on it.
    * levelStatement: the message box (given the level) shown below the tool's level.
+   * lantern: a lit lantern must be carried or worn too (lantern harpooning).
+   * haste: after a catch, the chance that the next roll comes a tick sooner (diabolic worms).
    */
   constructor({
     id, level, animation, loopAnimation = animation, catchAnimation = null, fish, variants, bait = [], worn = [], quest = null, multi = false,
@@ -137,6 +153,7 @@ class FishingTool {
     requires = [], interval = FISHING_ACTION_INTERVAL_TICKS, firstRoll = null, animateOnRoll = true, unboostable = false, spot = null,
     vessel = null, stationary = false, moveTicks = null, startMessage = "You begin to fish..", followMessage = null, missMessage = null,
     noToolStatement = null, noBaitStatement = null, noToolMessage = null, levelStatement = null, table = null, barehand = false, clueBase = null,
+    lantern = false, haste = 0,
   }) {
     this.id = id;
     this.level = level;
@@ -170,6 +187,8 @@ class FishingTool {
     this.noBaitStatement = noBaitStatement;
     this.levelStatement = levelStatement;
     this.barehand = barehand;
+    this.lantern = lantern;
+    this.haste = haste;
   }
 }
 
@@ -288,6 +307,15 @@ const FISH = Object.freeze({
   }),
   SACRED_EEL: new Fish({ id: ItemIds.SACRED_EEL, level: 87, rolls: [[0, 60]], xp: 105, caught: "a sacred eel", petBase: 99000 }),
   ANGLERFISH: new Fish({ id: ItemIds.RAW_ANGLERFISH, level: 82, rolls: [[3, 36]], xp: 120, caught: "a raw anglerfish", petBase: 78649 }),
+  // Wiki (Raw anglerfish, rev 15411021): diabolic worms roll 13-100 and give 79.2 XP a catch.
+  ANGLERFISH_DIABOLIC: new Fish({ id: ItemIds.RAW_ANGLERFISH, level: 82, rolls: [[13, 100]], xp: 79.2, caught: "a raw anglerfish", petBase: 78649 }),
+  // Lantern harpooning (Wiki: Lantern harpooning, rev 15382089): swordtip squid from 52 (55 XP), jumbo squid from 69
+  // (75 XP). The Wiki has no chart (Fishing spot (lantern), rev 15242555, is in "Needs skilling success chart"), so
+  // ours are fitted to what it observed: about 31% of catches jumbo at 69, 380 in 1,000 at 91, and about 400 squid an
+  // hour at 86 with a crystal harpoon. These give 33% at 69, 38% at 91, and at 86 with a crystal harpoon 441 squid from
+  // an hour's 1,000 rolls, about 400 with a tenth of the hour spent banking. No Heron rate is known for squid: no pet roll.
+  JUMBO_SQUID: new Fish({ id: ItemIds.RAW_JUMBO_SQUID, level: 69, rolls: [[4, 36]], xp: 75, caught: "a raw jumbo squid" }),
+  SWORDTIP_SQUID: new Fish({ id: ItemIds.RAW_SWORDTIP_SQUID, level: 52, rolls: [[48, 64]], xp: 55, caught: "a raw swordtip squid" }),
   // Wiki (Raw dark crab), Mod Ash: "The standard roll is 3-40", but with the elite Wilderness Diary "you roll 13-55",
   // and "If that fails, you still do the standard roll" (16% to 34% at 99).
   DARK_CRAB: Object.assign(new Fish({ id: ItemIds.RAW_DARK_CRAB, level: 85, rolls: [[3, 40]], xp: 130, caught: "a raw dark crab", petBase: 149434 }),
@@ -350,6 +378,31 @@ const BAIT_ROD = { ...ROD, startMessage: CAST_LINE, noBaitStatement: NO_FISHING_
 const EEL_MOVE_TICKS = Object.freeze([100, 300]);
 const ANGLERFISH_MOVE_TICKS = Object.freeze([8, 830]);
 
+// Wiki (Lantern harpooning, rev 15382089): any lit lantern, carried or worn: candle (white or black), oil, bug,
+// bullseye, sapphire, emerald or abyssal. An abyssal lantern gives light only with logs in it (Darkness.plugin.js).
+const LIT_LANTERNS = new Set([
+  ItemIds.CANDLE_LANTERN_3, // lit white candle lantern
+  ItemIds.CANDLE_LANTERN_6, // lit black candle lantern
+  ItemIds.OIL_LANTERN_3, // lit oil lantern
+  ItemIds.LIT_BUG_LANTERN,
+  ItemIds.BULLSEYE_LANTERN_3, // lit bullseye lantern
+  ItemIds.SAPPHIRE_LANTERN_3, // lit sapphire lantern
+  ItemIds.EMERALD_LANTERN_2, // lit emerald lantern
+  ItemIds.ABYSSAL_LANTERN_NORMAL_LOGS_,
+  ItemIds.ABYSSAL_LANTERN_BLUE_LOGS_,
+  ItemIds.ABYSSAL_LANTERN_RED_LOGS_,
+  ItemIds.ABYSSAL_LANTERN_WHITE_LOGS_,
+  ItemIds.ABYSSAL_LANTERN_PURPLE_LOGS_,
+  ItemIds.ABYSSAL_LANTERN_GREEN_LOGS_,
+  ItemIds.ABYSSAL_LANTERN_OAK_LOGS_,
+  ItemIds.ABYSSAL_LANTERN_WILLOW_LOGS_,
+  ItemIds.ABYSSAL_LANTERN_MAPLE_LOGS_,
+  ItemIds.ABYSSAL_LANTERN_YEW_LOGS_,
+  ItemIds.ABYSSAL_LANTERN_BLISTERWOOD_LOGS_,
+  ItemIds.ABYSSAL_LANTERN_MAGIC_LOGS_,
+  ItemIds.ABYSSAL_LANTERN_REDWOOD_LOGS_,
+]);
+
 const TOOLS = Object.freeze({
   NET: new FishingTool({
     id: ItemIds.SMALL_FISHING_NET, level: 1, animation: ANIM.NET, fish: [FISH.ANCHOVY, FISH.SHRIMP],
@@ -378,6 +431,12 @@ const TOOLS = Object.freeze({
   HARPOON: new FishingTool({
     id: ItemIds.HARPOON, level: 35, animation: ANIM.HARPOON, fish: [FISH.SWORDFISH, FISH.TUNA], variants: HARPOONS,
     interval: NET_CAGE_HARPOON_INTERVAL_TICKS, ...HARPOON,
+  }),
+  // Wiki (Lantern harpooning): any harpoon (barehanded fishing does not work) and a lit lantern, a six-tick action.
+  // No recording fishes here, so the start line and first roll are the other harpoons'.
+  LANTERN_HARPOON: new FishingTool({
+    id: ItemIds.HARPOON, level: 52, animation: ANIM.HARPOON, fish: [FISH.JUMBO_SQUID, FISH.SWORDTIP_SQUID], variants: HARPOONS,
+    interval: NET_CAGE_HARPOON_INTERVAL_TICKS, ...HARPOON, lantern: true,
   }),
   SHARK_HARPOON: new FishingTool({
     id: ItemIds.HARPOON, level: 76, animation: ANIM.HARPOON, fish: [FISH.SHARK], variants: HARPOONS,
@@ -441,6 +500,13 @@ const TOOLS = Object.freeze({
   ANGLERFISH_ROD: new FishingTool({
     id: ItemIds.FISHING_ROD, level: 82, fish: [FISH.ANGLERFISH],
     variants: FISHING_RODS, bait: [ItemIds.SANDWORMS], ...BAIT_ROD, noBaitStatement: null, moveTicks: ANGLERFISH_MOVE_TICKS,
+  }),
+  // An anglerfish spot's Bait with diabolic worms (getSpotTool). Wiki (Diabolic worms, rev 15324649): "upon its
+  // consumption, the player's next 'catch' roll has a 50% chance to occur a tick faster".
+  ANGLERFISH_DIABOLIC_ROD: new FishingTool({
+    id: ItemIds.FISHING_ROD, level: 82, fish: [FISH.ANGLERFISH_DIABOLIC],
+    variants: FISHING_RODS, bait: [ItemIds.DIABOLIC_WORMS], ...BAIT_ROD, noBaitStatement: null, moveTicks: ANGLERFISH_MOVE_TICKS,
+    haste: 0.5,
   }),
   DARK_CRAB_POT: new FishingTool({
     id: ItemIds.LOBSTER_POT, level: 85, animation: ANIM.CAGE, fish: [FISH.DARK_CRAB], bait: [ItemIds.DARK_FISHING_BAIT], ...CAGE,
@@ -573,6 +639,31 @@ const SPOT_TOOLS_BY_NPC = new Map([
   [NpcIds.FISHING_SPOT_101, { Cast: TOOLS.PARK_NET }],
   // The Stranglewood's dock (Desert Treasure II's Fishing spot, "Cast").
   [NpcIds.FISHING_SPOT_96, { Cast: TOOLS.STRANGLEWOOD_ROD }],
+  // Lantern harpooning, one id an island (the cache names each by its map square): the Onyx Crest
+  // (0_46_35_lanternfish), Wintumber Island (0_32_40), Laguna Aurorae (0_18_42) and Buccaneers' Haven (0_32_57).
+  [NpcIds.FISHING_SPOT_116, { Harpoon: TOOLS.LANTERN_HARPOON }],
+  [NpcIds.FISHING_SPOT_120, { Harpoon: TOOLS.LANTERN_HARPOON }],
+  [NpcIds.FISHING_SPOT_123, { Harpoon: TOOLS.LANTERN_HARPOON }],
+  [NpcIds.FISHING_SPOT_127, { Harpoon: TOOLS.LANTERN_HARPOON }],
+  // Boat spots whose options mean other fish than ashore (Wiki: Fishing spots, "Boat fishing spots", rev 15396235).
+  // The Bay of Sarim's, Rimmington Strait's and Catherby Bay's go by their options, as the shore spots do.
+  [NpcIds.FISHING_SPOT_137, { Fish: TOOLS.KARAMBWAN_VESSEL }], // Mudskipper Sound
+  [NpcIds.FISHING_SPOT_138, { Bait: TOOLS.ANGLERFISH_ROD }], // Gulf of Kourend
+  [NpcIds.FISHING_SPOT_139, { Net: TOOLS.MONKFISH_NET, Harpoon: TOOLS.HARPOON }], // Fremennik Strait, as Piscatoris
+]);
+
+// Lookups by option ignore case: the boat spots spell "Small net" and "Big net" (cache 16338, 16339).
+const SPOT_TOOLS_BY_OPTION_LIST = new Map([...SPOT_TOOLS_BY_OPTIONS].map(([options, tools]) => [options.toLowerCase(), tools]));
+
+// Boat fishing spots (Wiki: Fishing spots, "Boat fishing spots", rev 15396235): fished from a boat's deck
+// only, and they never move. Most need a raft; `anyBoat` lists the tools a skiff or sloop fishes with too.
+const BOAT_SPOTS = new Map([
+  [NpcIds.FISHING_SPOT_134, { anyBoat: [TOOLS.FISHING_ROD] }], // Bay of Sarim: small net from a raft, bait from any boat
+  [NpcIds.FISHING_SPOT_135, { anyBoat: [] }], // Rimmington Strait: big net, harpoon
+  [NpcIds.FISHING_SPOT_136, { anyBoat: [] }], // Catherby Bay: cage, harpoon
+  [NpcIds.FISHING_SPOT_137, { anyBoat: [] }], // Mudskipper Sound: karambwan
+  [NpcIds.FISHING_SPOT_138, { anyBoat: [TOOLS.ANGLERFISH_ROD, TOOLS.ANGLERFISH_DIABOLIC_ROD] }], // Gulf of Kourend
+  [NpcIds.FISHING_SPOT_139, { anyBoat: [] }], // Fremennik Strait: small net (monkfish), harpoon
 ]);
 
 // Clue bottle bases are the documented heron bases for these catches. Other catches with no
@@ -581,13 +672,14 @@ const CLUE_BOTTLE_FISH = new Set([
   FISH.SHRIMP, FISH.ANCHOVY, FISH.SARDINE, FISH.HERRING, FISH.TROUT, FISH.SALMON, FISH.RAINBOW_FISH,
   FISH.PIKE, FISH.TUNA, FISH.LOBSTER, FISH.SWORDFISH, FISH.SHARK, FISH.SHARK_BAREHAND, FISH.TUNA_BAREHAND, FISH.SWORDFISH_BAREHAND,
   FISH.MACKEREL, FISH.COD, FISH.BASS, FISH.MONKFISH, FISH.CAVE_EEL, FISH.INFERNAL_EEL,
-  FISH.SACRED_EEL, FISH.ANGLERFISH, FISH.DARK_CRAB, FISH.KARAMBWANJI, FISH.KARAMBWAN,
+  FISH.SACRED_EEL, FISH.ANGLERFISH, FISH.ANGLERFISH_DIABOLIC, FISH.DARK_CRAB, FISH.KARAMBWANJI, FISH.KARAMBWAN,
   FISH.MINNOW, FISH.LEAPING_TROUT, FISH.LEAPING_SALMON, FISH.LEAPING_STURGEON,
 ]);
 const PARK_CLUE_BASE = 152120; // Wiki: Fortis park uses the catfish base.
 
 const FISHING_SPOT_NAMES = ["Fishing spot", "Rod Fishing spot"];
-const FISHING_SPOT_OPTIONS = ["Small Net", "Net", "Big Net", "Bait", "Lure", "Cage", "Harpoon", "Use-rod", "Fish", "Cast"];
+// Options are hooked by their exact text, so the boat spots' lower-case nets are listed too.
+const FISHING_SPOT_OPTIONS = ["Small Net", "Small net", "Net", "Big Net", "Big net", "Bait", "Lure", "Cage", "Harpoon", "Use-rod", "Fish", "Cast"];
 
 const TOOL_NAMES = new Map(Object.entries(TOOLS).map(([name, tool]) => [tool, name]));
 
@@ -618,14 +710,74 @@ function getSpotTool(npcId, definition, clickType, player = null) {
   const actions = definition?.getActions?.() ?? [];
   const option = actions[clickType - 1];
   const tools = SPOT_TOOLS_BY_NPC.get(npcId) ??
-    SPOT_TOOLS_BY_OPTIONS.get(actions.filter(Boolean).join("/"));
-  const tool = option ? tools?.[option] : undefined;
+    SPOT_TOOLS_BY_OPTION_LIST.get(actions.filter(Boolean).join("/").toLowerCase());
+  const tool = option && tools ? Object.entries(tools).find(([key]) => key.toLowerCase() === option.toLowerCase())?.[1] : undefined;
   // No harpoon carried or wielded: the harpoon option falls back to Barbarian barehanding, once
   // Otto has taught it (otherwise the harpoon's own "no harpoon" refusal).
   if (tool === TOOLS.SHARK_HARPOON && player && !hasHarpoon(player) && barehandTaught(player)) return TOOLS.BAREHAND_SHARK;
   if (tool === TOOLS.HARPOON && player && !hasHarpoon(player) && barehandTaught(player)) return TOOLS.BAREHAND_HARPOON;
   if (tool === TOOLS.FLY_FISHING_ROD && player && luresRainbowFish(player)) return TOOLS.RAINBOW_FLY_ROD;
+  if (tool === TOOLS.ANGLERFISH_ROD && player) return anglerfishRod(tool, player);
   return tool;
+}
+
+/**
+ * Whether an anglerfish spot's Bait uses diabolic worms: some are carried (inventory or tackle box). With sandworms
+ * too, the worms go first. Ours: nothing says which bait live takes when both are carried; the worms are the
+ * Wiki's "superior alternative to sandworms", and a player who brings them means to use them.
+ */
+function baitsDiabolicWorms(player) {
+  const usableHere = WorldDefinition.isMembersWorld() || CacheDefinitions.getItem(ItemIds.DIABOLIC_WORMS)?.isMembers !== true;
+  return usableHere && (player.getInventory().contains(ItemIds.DIABOLIC_WORMS) || storedAmount(player, ItemIds.DIABOLIC_WORMS) > 0);
+}
+
+/**
+ * The anglerfish rod for the bait carried now: diabolic worms while any are left, then sandworms. A session re-picks
+ * it before every check, so one that uses up its worms goes on with sandworms, and with neither left it stops on the
+ * anglerfish rod's usual no-bait line. Ours, as is the worms-first order: no recording or Wiki line says what live
+ * does when the worms run out mid-session. Any other tool is returned as it is.
+ */
+function anglerfishRod(tool, player) {
+  if (tool !== TOOLS.ANGLERFISH_ROD && tool !== TOOLS.ANGLERFISH_DIABOLIC_ROD) return tool;
+  return baitsDiabolicWorms(player) ? TOOLS.ANGLERFISH_DIABOLIC_ROD : TOOLS.ANGLERFISH_ROD;
+}
+
+/** A lit lantern carried or worn, for lantern harpooning. */
+function hasLitLantern(player) {
+  const has = (id) => player.getInventory().contains(id) || player.getEquipment?.()?.contains(id);
+  return [...LIT_LANTERNS].some(has);
+}
+
+/**
+ * Why the player can't fish this boat spot with this tool, or null if they can: off a boat, or on a skiff or
+ * sloop where the tool needs a raft (BOAT_SPOTS). Other spots never refuse here.
+ */
+function boatRefusal(player, npcId, tool) {
+  const spot = BOAT_SPOTS.get(npcId);
+  if (!spot) return null;
+  const { BoatManager } = pluginApi.core;
+  const boat = BoatManager.getBoatAboard(player);
+  if (!boat) return NOT_ON_BOAT;
+  if (spot.anyBoat.includes(tool)) return null;
+  return BoatManager.getSpec(boat)?.type === "raft" ? null : NOT_ON_RAFT;
+}
+
+/**
+ * Whether the player is still by the spot: within 2 tiles of any of its tiles. Boat spots are 5x5 and fished from a
+ * deck, whose own tiles lie elsewhere, so there it is the sea tile under the player that counts, and the reach is the
+ * deck click's: MovementQueue.reachedProjectedNpc takes the spot from its size (range 1, plus the size less one) of
+ * its south-west tile. Measured from any of the spot's tiles here, so a session the click started never ends at once.
+ */
+function nearSpot(player, npc) {
+  const aboard = BOAT_SPOTS.has(npc.getId());
+  const at = aboard ? pluginApi.core.BoatManager.rootLocation(player) : player.getLocation();
+  const spot = npc.getLocation();
+  if (at.getZ() !== spot.getZ()) return false;
+  const size = Math.max(1, npc.getSize?.() ?? 1);
+  const reach = aboard ? size : 2;
+  const dx = Math.max(0, spot.getX() - at.getX(), at.getX() - (spot.getX() + size - 1));
+  const dy = Math.max(0, spot.getY() - at.getY(), at.getY() - (spot.getY() + size - 1));
+  return dx <= reach && dy <= reach;
 }
 
 /**
@@ -692,7 +844,7 @@ function findTool(player, tool) {
   const found = tool.variants.find((variant) => variant.level <= level && agility >= (variant.agility ?? 1) &&
     (variant.ids.length === 0 || variant.ids.some(has))) ?? null;
   if (found) return found;
-  // Content may stand in for the tool ("fishing:tool", a league relic's harpoon that fishes as any of them).
+  // Content may stand in for the tool ("fishing:tool") and supply its own start and loop sequences.
   const request = { player, variants: tool.variants, variant: null };
   pluginApi?.emitCustomEvent("fishing:tool", request);
   return request.variant;
@@ -703,6 +855,19 @@ function catchInterval(player, tool) {
   const request = { player, ticks: rollInterval(tool), tool };
   pluginApi?.emitCustomEvent("fishing:interval", request);
   return Math.max(1, request.ticks | 0);
+}
+
+/**
+ * What a miss turned into a catch lands (a relic's second chance): one of the fish the player can
+ * land, each as likely, not the highest; a table's roll on it. The Wiki's chart for Barbarian
+ * Gathering (Module:Echo skill success xp chart, echoInterp: standard + echo / count) splits the
+ * second chance evenly, so at 77 a harpoon spot still lands slightly more tuna than swordfish.
+ */
+function rescuedCatch(player, tool, random = Math.random) {
+  if (tool.table) return rollTable(tool.table, random);
+  const landable = tool.fish.filter((fish) => !fish.junk && getFishingLevel(player) >= fish.level && meetsLevels(player, fish.requires) &&
+    (WorldDefinition.isMembersWorld() || CacheDefinitions.getItem(fish.id)?.isMembers !== true));
+  return landable.length ? [landable[Math.floor(random() * landable.length)]] : [];
 }
 
 /** The best fish the player can land with this tool (the tool lists them highest first); a table's roll on it. */
@@ -724,7 +889,15 @@ function storedAmount(player, itemId) {
   return request.amount;
 }
 
-function useBait(player, bait) {
+function useBait(player, bait, regularCatch) {
+  if (regularCatch && (bait === ItemIds.FISHING_BAIT || bait === ItemIds.FEATHER)) {
+    const request = { player, itemId: bait, consume: true };
+    pluginApi.emitCustomEvent("fishing:bait-consumption", request);
+    if (request.consume === false) {
+      spam(player, "You save some bait.");
+      return;
+    }
+  }
   if (player.getInventory().contains(bait)) {
     player.getInventory().deleteNumber(bait, 1);
     return;
@@ -741,12 +914,16 @@ function storageRoom(player, itemId) {
 }
 
 /** An open container takes the catch first ("storage:gather"); the rest goes to the inventory. */
-function giveCatch(player, itemId, amount, xp = 0, tool = null) {
-  const request = { player, itemId, amount, stored: 0, skill: Skill.FISHING, xp, tool };
+function giveCatch(player, itemId, amount, xp = 0, tool = null, after = undefined) {
+  const request = { player, itemId, amount, stored: 0, skill: Skill.FISHING, xp, tool, after };
   pluginApi?.emitCustomEvent("storage:gather", request);
-  if (amount > request.stored) {
-    player.getInventory().addItem(new Item(itemId, amount - request.stored));
-  }
+  const stored = Math.max(0, Math.min(amount, request.stored));
+  if (amount === stored) return stored;
+  const inventory = player.getInventory();
+  const item = new Item(itemId, amount - stored);
+  const accepted = inventory.getAddableAmount?.(item) ?? item.getAmount();
+  inventory.addItem(item);
+  return stored + accepted;
 }
 
 /** Messages and returns null when the player can't fish with this tool, else the variant. */
@@ -788,6 +965,11 @@ function hasToolRequirements(player, tool) {
 
   if (tool.worn.length > 0 && !tool.worn.some((id) => player.getEquipment().contains(id))) {
     player.sendMessage("You need to wear ice gloves to handle these eels.");
+    return null;
+  }
+
+  if (tool.lantern && !hasLitLantern(player)) {
+    player.sendMessage(NO_LIT_LANTERN);
     return null;
   }
 
@@ -870,6 +1052,29 @@ function rollCatch(player, tool, random = Math.random, bonus = 100) {
   return caught;
 }
 
+/** One more `amount` for tracking_fish_caught. This plugin is its only writer ("fishing:count-fish"). */
+function countFish(player, amount = 1) {
+  if (!player || !(amount > 0)) return;
+  const caught = (Number(player.getAttribute(FISH_CAUGHT_ATTRIBUTE)) || 0) + amount;
+  player.setAttribute(FISH_CAUGHT_ATTRIBUTE, caught);
+  player.getPacketSender().sendConfig(CacheDefinitions.getVarpId(FISH_CAUGHT_VARP), caught);
+}
+
+/** Catches landed outside a fishing spot session (Tempoross, the Gauntlet's ponds) count the same. */
+function countCaughtFish({ player, amount = 1 }) {
+  countFish(player, amount);
+}
+
+/** The counter for whoever shows it ("fishing:fish-caught"). */
+function answerFishCaught(query) {
+  query.count = Number(query.player?.getAttribute(FISH_CAUGHT_ATTRIBUTE)) || 0;
+}
+
+function sendFishCaught({ player }) {
+  const caught = Number(player.getAttribute(FISH_CAUGHT_ATTRIBUTE)) || 0;
+  if (caught > 0) player.getPacketSender().sendConfig(CacheDefinitions.getVarpId(FISH_CAUGHT_VARP), caught);
+}
+
 /** Fishing's chat lines go on the spam channel, as every recorded one does. */
 function spam(player, text) {
   player.getPacketSender().sendTypedMessage(pluginApi.core.ChatType.SPAM, text);
@@ -914,16 +1119,18 @@ function inventoryBlocks(player, tool) {
  * catch, so big net junk doubles. Rada's blessing stays fish-only except at Stranglewood,
  * whose Wiki page explicitly includes non-fish items.
  */
-function landExtra(player, tool, variant, fish, amount, flaked) {
+function landExtra(player, tool, variant, fish, amount, flaked, after = undefined) {
   const source = RadasBlessing.rollExtraFish(player, flaked ? SpiritFlakes.EXTRA_FISH_CHANCE : 0);
   if (!source || (source === "blessing" && fish.junk && tool !== TOOLS.STRANGLEWOOD_ROD)) return;
   const message = source === "blessing" ? RadasBlessing.EXTRA_FISH_MESSAGE : null;
   if (variant.infernal && InfernalHarpoon.tryCookFish(player, fish.id)) {
+    countFish(player, amount);
     if (message) spam(player, message);
     return;
   }
   if (!hasRoom(player, fish)) return;
-  giveCatch(player, fish.id, amount, 0, tool);
+  giveCatch(player, fish.id, amount, 0, tool, after);
+  countFish(player, amount);
   if (message) spam(player, message);
 }
 
@@ -932,30 +1139,40 @@ function landCatch(player, tool, variant, caught, spotId = null) {
   // Each fish needs a free slot, its own stack or room in an open fish barrel. Holy Lake shrimps
   // are lost to a full inventory that still takes karambwanji (Wiki: Fishing spot (karambwanji)).
   const landed = [];
+  // Storage listeners' lines (a relic's "You bank the ..."), after the catch lines and fishing:success's.
+  const after = [];
   for (const kind of caught) {
     const fish = bigOrFish(kind);
     if (!hasRoom(player, fish)) break;
     const amount = fish.amount(player);
-    landed.push({ fish, kind, amount, flaked: tool !== TOOLS.PARK_NET && SpiritFlakes.consumeFlake(player) });
+    const flaked = tool !== TOOLS.PARK_NET && SpiritFlakes.consumeFlake(player);
+    const regularCatch = !fish.junk && spotId !== NpcIds.FISHING_SPOT_43;
+    const xp = fish.experience * xpMultiplier;
+    let credited = 0;
     if (!variant.infernal || !InfernalHarpoon.tryCookFish(player, fish.id)) {
-      giveCatch(player, fish.id, amount, fish.experience * xpMultiplier, tool);
+      credited = giveCatch(player, fish.id, amount, xp, tool, after);
       spam(player, fish.message(amount));
       // Junk (a casket, an old boot) is no fish, so it is its own event: "fishing:junk"
       // { player, itemId, amount }, for a league's "Obtain a Casket from Fishing" or an old boot.
       // `place` names the spot with a table of its own: "stranglewood" or "fortis-park".
       if (fish.junk) pluginApi.emitCustomEvent("fishing:junk", { player, itemId: fish.id, amount, place: tool === TOOLS.STRANGLEWOOD_ROD ? "stranglewood" : tool === TOOLS.PARK_NET ? "fortis-park" : undefined });
     }
+    // Ours: a catch the infernal harpoon cooks away still counts (see FISH_CAUGHT_VARP).
+    countFish(player, amount);
+    landed.push({ fish, kind, amount, flaked, credited, regularCatch });
     if (variant.crystal) {
       CrystalHarpoon.tryUseCharge(player);
     }
-    player.getSkillManager().addExperiences(Skill.FISHING, fish.experience * xpMultiplier);
+    player.getSkillManager().addExperiences(Skill.FISHING, regularCatch
+      ? actionExperience(pluginApi, player, "FISHING", fish.id, xp) : xp);
     for (const [skill, xp] of fish.extraXp) {
       player.getSkillManager().addExperiences(skill, xp);
     }
   }
   // Rada's blessing and the flakes roll once for each fish, after the whole catch has its slots.
   for (const { fish, amount, flaked } of landed) {
-    landExtra(player, tool, variant, fish, amount, flaked);
+    // The extra's storage lines queue behind the catch's, so a banked total only goes up.
+    landExtra(player, tool, variant, fish, amount, flaked, after);
   }
   // One bottle roll set per natural catch batch; Rada's extra is not another action.
   // The tutorial pond is outside the supported scope; no retail exclusion is inferred.
@@ -975,17 +1192,30 @@ function landCatch(player, tool, variant, caught, spotId = null) {
     pluginApi.emitCustomEvent("fishing:success", event);
     if (event.stop) stop = true;
   }
+  Storage.sendAfter(after);
 
   // Bait and feathers are only used up by a catch, one per cast.
   const bait = variant.baitless ? undefined : findBait(player, tool);
   if (bait !== undefined) {
-    useBait(player, bait);
+    useBait(player, bait, landed.some(({ regularCatch }) => regularCatch));
+  }
+  for (const { fish, kind, amount, credited, regularCatch } of landed) {
+    if (regularCatch && fish === kind && amount === 1 && credited === 1
+        && CacheDefinitions.getItem(fish.id)?.isTradable && giveBonusItem(pluginApi, player, "FISHING", fish.id)) {
+      spam(player, "You catch an extra fish.");
+    }
   }
   return stop;
 }
 
 function startFishing(player, npc, tool, activeSessions) {
-  if (!hasToolRequirements(player, tool)) {
+  const refusal = boatRefusal(player, npc.getId(), tool);
+  if (refusal) {
+    player.sendMessage(refusal);
+    return true;
+  }
+  const variant = hasToolRequirements(player, tool);
+  if (!variant) {
     return true;
   }
 
@@ -1012,7 +1242,7 @@ function startFishing(player, npc, tool, activeSessions) {
 
   spam(player, tool.startMessage);
 
-  player.performAnimation(new Animation(tool.animationId));
+  player.performAnimation(new Animation(variant.animationId ?? tool.animationId));
   return true;
 }
 
@@ -1094,11 +1324,12 @@ class FishingTask extends Task {
         continue;
       }
 
-      if (!player.getLocation().isWithinDistance(npc.getLocation(), 2)) {
+      if (!nearSpot(player, npc)) {
         stopFishing(this.activeSessions, player);
         continue;
       }
 
+      session.tool = anglerfishRod(session.tool, player);
       const variant = hasToolRequirements(player, session.tool);
       if (!variant) {
         stopFishing(this.activeSessions, player);
@@ -1121,15 +1352,16 @@ class FishingTask extends Task {
 
       if (this.cycle === session.followMessageTick) {
         spam(player, session.tool.followMessage);
-        player.performAnimation(new Animation(session.tool.animationId));
+        player.performAnimation(new Animation(variant.animationId ?? session.tool.animationId));
       }
 
       // rsprox captures: the animation restarts on every roll, caught or not.
       const { animateOnRoll, barehand } = session.tool;
+      const loopAnimationId = variant.loopAnimationId ?? session.tool.loopAnimationId;
       if (barehand) {
-        if (this.cycle < session.nextCatchTick) player.performAnimation(new Animation(session.tool.loopAnimationId));
+        if (this.cycle < session.nextCatchTick) player.performAnimation(new Animation(loopAnimationId));
       } else if (!animateOnRoll && this.cycle >= session.nextAnimationTick) {
-        player.performAnimation(new Animation(session.tool.loopAnimationId));
+        player.performAnimation(new Animation(loopAnimationId));
         session.nextAnimationTick = this.cycle + FISHING_ANIMATION_INTERVAL_TICKS;
       }
 
@@ -1138,13 +1370,13 @@ class FishingTask extends Task {
       }
       session.nextCatchTick = this.cycle + catchInterval(player, session.tool);
       SkillingTimer.roll(player, session.nextCatchTick, this.cycle);
-      if (animateOnRoll && !barehand) player.performAnimation(new Animation(session.tool.loopAnimationId));
+      if (animateOnRoll && !barehand) player.performAnimation(new Animation(loopAnimationId));
 
       let caught = rollCatch(player, session.tool, Math.random, variant.bonus);
-      // Content may turn a miss into a catch ("fishing:attempt", a league relic's second chance): the best fish the player can land.
+      // Content may turn a miss into a catch ("fishing:attempt", a league relic's second chance): any fish the player can land, evenly.
       const attempt = { player, success: caught.length > 0 };
       pluginApi.emitCustomEvent("fishing:attempt", attempt);
-      if (caught.length === 0 && attempt.success) caught = bestCatch(player, session.tool);
+      if (caught.length === 0 && attempt.success) caught = rescuedCatch(player, session.tool);
       // A vessel's bait goes with every attempt, caught or not (Wiki: Raw karambwan).
       session.tool.vessel?.useBait(player);
       if (caught.length === 0) {
@@ -1162,11 +1394,18 @@ class FishingTask extends Task {
       const catchRequest = { player, npcId: session.npcId, caught };
       pluginApi.emitCustomEvent("fishing:catch", catchRequest);
       const stopAfterCatch = landCatch(player, session.tool, variant, catchRequest.caught, session.npcId);
+      // A catch uses up a diabolic worm, and the next roll may come a tick sooner (`haste`).
+      if (session.tool.haste > 0 && Math.random() < session.tool.haste) {
+        session.nextCatchTick -= 1;
+        SkillingTimer.roll(player, session.nextCatchTick, this.cycle);
+      }
+      // That catch may have used the last diabolic worm: carry on with sandworms (anglerfishRod).
+      session.tool = anglerfishRod(session.tool, player);
 
       // ponytail: spots on no captured site (Relocation.Fishing) still stop at random instead of
-      // moving. A full inventory waits for the next tick's check, which says so.
+      // moving; boat spots never move (BOAT_SPOTS). A full inventory waits for the next tick's check, which says so.
       if (stopAfterCatch || !hasToolRequirements(player, session.tool) ||
-          (!session.tool.spot && !session.tool.stationary && !Relocation.isRelocating(npc) &&
+          (!session.tool.spot && !session.tool.stationary && !BOAT_SPOTS.has(session.npcId) && !Relocation.isRelocating(npc) &&
             Misc.getRandom(90) === 0 && !continuesFishing(player))) {
         stopFishing(this.activeSessions, player);
       }
@@ -1208,9 +1447,14 @@ function endFishingSession({ player }) {
 
 module.exports = {
   name: "Fishing",
-  description: "Fishing at all spot types: nets, cages, harpoons, rods and karambwan vessels, with tool animations, rolls and catches.",
+  SPOT_TOOLS_BY_OPTIONS,
+  description: "Fishing at all spot types: nets, cages, harpoons, rods and karambwan vessels, with tool animations, rolls, catches and the fish-caught tracker.",
   register(api) {
     pluginApi = api;
+    api.persistAttribute(FISH_CAUGHT_ATTRIBUTE, 0);
+    api.onPlayerLogin(sendFishCaught);
+    api.onCustomEvent("fishing:count-fish", countCaughtFish);
+    api.onCustomEvent("fishing:fish-caught", answerFishCaught);
     TaskManager = api.getTaskManager();
     World = api.getWorld();
     const activeSessions = new Map();
@@ -1255,6 +1499,7 @@ module.exports = {
   rollInterval,
   pikeInterval,
   rollCatch,
+  rescuedCatch,
   rollTable,
   findTool,
   catchInterval,

@@ -334,21 +334,35 @@ test('a crater full of ground items goes as a snapshot and deltas, each inside o
   assert.equal(frames.at(-1)[0], 54, 'an empty view still clears the client');
 });
 
-test('a spellbook re-mount keeps the quest stages that share the spell unlock varps', async () => {
+test('spellbook mounts publish the world bypass and preserve quest stages in both modes', async (t) => {
   require('../dist/Server').Server.installProductionPathResolver();
   await require('../dist/game/cache/CachePipeline').CachePipeline.initialize(process.cwd());
   const { Player } = require('../dist/game/entity/impl/player/Player');
   const { PlayerSession } = require('../dist/net/PlayerSession');
-  const session = new PlayerSession({ isOpen: () => true, send: () => {} });
-  const player = new Player(session); session.setPlayer(player);
-  const sender = player.getPacketSender();
-  const MM_MAIN = 365, NORMAL_SPELLBOOK = 1151;
-  sender.sendTabInterface(6, NORMAL_SPELLBOOK);
-  assert.equal(sender.getVarp(MM_MAIN), 0x7fffffff, 'the login mount unlocks the Ape Atoll Dungeon Teleport');
-  sender.sendConfig(MM_MAIN, 3); // Monkey Madness I re-sends its stage after the bootstrap
-  sender.sendTabInterface(6, NORMAL_SPELLBOOK); // unwielding a greegree, a ferry, a spellbook change
-  assert.equal(sender.getVarp(MM_MAIN), 3, 'a later mount does not mark the quest complete again');
-  assert.equal(sender.getVarbit(4070), 0, 'the mount still publishes the spellbook');
+  const { PluginManager } = require('../dist/plugins/PluginManager');
+  const { VARP_BYPASS_SPELL_QUEST_REQUIREMENTS } = require('../dist/net/packet/PacketSender');
+  let enforce = true;
+  const config = PluginManager.getPluginConfig.bind(PluginManager);
+  t.mock.method(PluginManager, 'getPluginConfig', (key, fallback) =>
+    key === 'quests:equipment-requirements' ? enforce : config(key, fallback));
+  const stages = [[68, 0], [165, 30], [365, 3], [440, 15], [1003, 68]];
+  for (const requirementsEnabled of [true, false]) {
+    // Check the first mount in each mode as well as a subsequent mount.
+    enforce = requirementsEnabled;
+    const session = new PlayerSession({ isOpen: () => true, send: () => {} });
+    const player = new Player(session); session.setPlayer(player);
+    const sender = player.getPacketSender();
+    for (const [id, stage] of stages) sender.sendConfig(id, stage);
+    sender.sendVarbit(18314, 50);
+    for (const spellbook of [1151, 12855]) {
+      sender.sendTabInterface(6, spellbook);
+      for (const [id, stage] of stages) assert.equal(sender.getVarp(id), stage);
+      assert.equal(sender.getVarbit(18314), 50, 'Pandemonium remains complete');
+      assert.equal(sender.getVarbit(1505), 1, 'Bones to Peaches stays unlocked');
+      assert.equal(sender.getVarp(VARP_BYPASS_SPELL_QUEST_REQUIREMENTS), Number(!enforce));
+      assert.equal(sender.getVarbit(4070), spellbook === 12855 ? 1 : 0);
+    }
+  }
 });
 
 // #6420: live moves Motherlode Mine pay-dirt with an in-view NPC teleport whose jump flag is clear
@@ -368,6 +382,39 @@ test('an NPC moved in view without a jump is re-added with the teleport bit clea
   };
   assert.equal(teleportBit(undefined), 1, 'a telejump or other move snaps');
   assert.equal(teleportBit(false), 0, 'teleportInView: clients walk it');
+});
+
+// An NPC that stepped earlier in the tick and is then telejumped (or moved in view) must go out as a
+// re-add at its new tile: the encoder writes a walk direction ahead of a changed tile, so a step left
+// on it sent a one-tile walk and clients kept the NPC where it was.
+test('a telejump after a step in the same tick is re-added, not sent as the step', () => {
+  require('../dist/Server').Server.installProductionPathResolver();
+  const { createNpcSyncState, encodeNpcSync } = require('../dist/net/protocol/ClientProtocol');
+  const { PlayerSession } = require('../dist/net/PlayerSession');
+  const { NPC } = require('../dist/game/entity/impl/npc/NPC');
+  const { Location } = require('../dist/game/model/Location');
+  const { Direction } = require('../dist/game/model/Direction');
+  const direction = (dir) => PlayerSession.prototype.clientDirection.call(null, dir);
+  const local = { x:2655, y:6382, level:0 };
+  const entryType = (move) => {
+    const npc = new NPC(12204, new Location(2655, 6371, 0));
+    const view = () => ({ index:9, typeId:12204, rotation:0, x:npc.getLocation().getX(), y:npc.getLocation().getY(), level:0,
+      walkDirection:direction(npc.getWalkingDirection()), runDirection:direction(npc.getRunningDirection()) });
+    const state = createNpcSyncState();
+    encodeNpcSync(1, local, [view()], state);
+    // Its step this tick, as MovementQueue.process leaves it.
+    npc.setLocation(new Location(2655, 6370, 0));
+    npc.setWalkingDirection(Direction.SOUTH);
+    move(npc);
+    const body = encodeNpcSync(2, local, [view()], state).subarray(3).subarray(11);
+    // count8, then the entry's update bit and its 2-bit type (1 walk, 3 removal for the re-add).
+    return { update: (body[1] >> 7) & 1, type: (body[1] >> 5) & 3, direction: npc.getWalkingDirection().getId() };
+  };
+  assert.deepEqual(entryType((npc) => npc.telejump(new Location(2399, 6370, 0))), { update:1, type:3, direction:-1 },
+    'a telejump 256 tiles away is re-added there');
+  assert.deepEqual(entryType((npc) => npc.teleportInView(new Location(2655, 6368, 0))), { update:1, type:3, direction:-1 },
+    'an in-view teleport is re-added too');
+  assert.deepEqual(entryType(() => {}), { update:1, type:1, direction:Direction.SOUTH.getId() }, 'the step alone is a walk');
 });
 
 // Live lets the Abyssal Sire be attacked, and hit, on its walks (the rev 243 recording), which are in-view

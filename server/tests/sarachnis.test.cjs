@@ -191,8 +191,9 @@ test("every fourth attack is the web, with the captured heal, sounds and freeze"
   assert.equal(Common.BOOTS_MESSAGE, "Your Aranea boots let you avoid the spider-based attack.");
   assert.equal(Common.LEECH_MESSAGE, "Sarachnis leeches some health as she damages you.");
   assert.equal(Common.SOUND.ranged, 555);
-  assert.deepEqual([...Common.SOUND.melee], [543, 541]);
-  assert.equal(Common.SOUND.web, 543);
+  assert.deepEqual([...Common.SOUND.melee], [541]);
+  assert.equal(Common.SOUND.web, 541);
+  assert.deepEqual([...Common.SOUND.deathSynth], [542]);
   assert.ok(Common.ARANEA_BOOT_IDS.includes(29806));
 });
 
@@ -378,7 +379,7 @@ test("the web comes after four standards, then the count restarts", () => {
     setScriptedMovement: () => {},
     setFlag: () => {},
     removeFlag: () => {},
-    moveTo: (to) => moves.push([to.getX(), to.getY()]),
+    teleportInView: (to) => moves.push([to.getX(), to.getY()]),
     setAttribute: () => {},
     getAttribute: () => null,
   };
@@ -395,6 +396,51 @@ test("the web comes after four standards, then the count restarts", () => {
   assert.equal(Fight.stateOf(npc).attacks, 0);
   runTicks(6);
   assert.ok(moves.length > 0);
+});
+
+test("her sprint hops stay in view, as the captured jump-less teleports do", (t) => {
+  // Submission 3932: every sprint hop is a teleport with the jump flag clear and no del/add.
+  // A plain moveTo drops her from the player's NPCs each hop, so she flickers while she runs.
+  const { Player } = require("../dist/game/entity/impl/player/Player");
+  const { PlayerSession } = require("../dist/net/PlayerSession");
+  const channel = { kind: "test", remoteAddress: "127.0.0.1", isOpen: () => true, send: () => true,
+    close() {}, onData() {}, onError() {}, onClose() {} };
+  const player = new Player(new PlayerSession(channel));
+  player.setIndex(6402);
+  player.setUsername("SarachnisSprintTest");
+  player.setLocation(Common.location([1840, 9899, 0])); // mid-lair: every corner within 15 tiles
+  player.setNeedsPlacement(false);
+  const npc = new core.NPC(Common.BOSS_ID, Common.location(Common.SPAWN_TILE));
+  assert.equal(core.World.getNpcs().add(npc), true);
+  npc.setNeedsPlacement(false);
+  npc.getPlayersWithinDistance = () => []; // nobody to web or re-engage: only the sprint runs
+  // The sprint's task is run here, tick by tick, never on the shared TaskManager.
+  const tasks = [];
+  t.mock.method(core.TaskManager, "submit", (task) => { tasks.push(task); });
+  Fight.reset(npc);
+  t.after(() => {
+    Fight.reset(npc);
+    if (npc.isRegistered()) core.World.getNpcs().remove(npc);
+  });
+  core.World.updateLocalNpcs(player, [npc]);
+  assert.ok(player.getLocalNpcs().includes(npc), "in view before the web");
+  Fight.webRoom(npc);
+  const sprint = tasks.find((task) => Fight.stateOf(npc).sprint && typeof task.execute === "function");
+  assert.ok(sprint, "the web starts her sprint");
+  let hops = 0;
+  for (let tick = 0; tick < 14 && Fight.stateOf(npc).sprint; tick++) {
+    const from = npc.getLocation().clone();
+    sprint.execute();
+    if (npc.getLocation().equals(from)) continue;
+    hops++;
+    core.World.updateLocalNpcs(player, [npc]);
+    assert.ok(player.getLocalNpcs().includes(npc), `still in view on hop ${hops}`);
+    assert.equal(npc.isTeleportingWithoutJump(), true, `hop ${hops} goes out with the jump flag clear`);
+    npc.resetUpdating();
+    npc.setNeedsPlacement(false);
+  }
+  assert.ok(hops > 0, "she sprinted");
+  assert.equal(Fight.stateOf(npc).sprint, null, "she arrived at a corner");
 });
 
 test("an emptied room starts the next group fresh, without stale minions", () => {
@@ -634,4 +680,40 @@ test("a death in a rented instance leaves its grave outside the thick web (Wiki,
   assert.equal(rented.feeMultiplier, 1, "normal death fees apply");
   assert.equal(ask(null).tile, null, "the public lair: the grave stays where the player died");
   assert.equal(ask({ owner }).tile, null, "another plugin's instance is not hers");
+});
+
+test("Sarachnis hit sound is 543 and death area sounds play at minion corpses only", () => {
+  assert.equal(core.NpcDefinition.forId(Common.BOSS_ID).getHitSound(), 543);
+  const synths = [];
+  const areas = [];
+  const player = {
+    getLocation: () => new Location(1840, 9900, 0),
+    getPrivateArea: () => null,
+    getHitpoints: () => 99,
+    getPacketSender: () => ({
+      sendSound: (id) => synths.push(id),
+      sendAreaSound: (id, x, y, z) => areas.push([id, x, y, z]),
+    }),
+  };
+  let minionHp = 30;
+  const minion = {
+    isRegistered: () => true,
+    getLocation: () => new Location(1846, 9902, 0),
+    getHitpoints: () => minionHp,
+    setHitpoints: (hp) => { minionHp = hp; },
+  };
+  const boss = {
+    getId: () => Common.BOSS_ID,
+    getLocation: () => new Location(1844, 9904, 0),
+    getPrivateArea: () => null,
+    getPlayersWithinDistance: () => [player],
+  };
+  Fight.reset(boss);
+  Fight.stateOf(boss).minions.push(minion);
+  Fight.onBossDeath({ npc: boss });
+  assert.equal(minionHp, 0);
+  assert.deepEqual(synths, [542]);
+  assert.deepEqual(areas, [[539, 1846, 9902, 0]]);
+  runTicks(1);
+  assert.deepEqual(areas, [[539, 1846, 9902, 0], [538, 1846, 9902, 0]]);
 });

@@ -427,3 +427,46 @@ test('Echo entry keeps 93 Slayer but does not require a task, isolates players a
     assert.equal(a.area.destroyed,true);
   } finally {Common.init(api);}
 });
+
+test('Echo entry sends "You enter the Smokey Cave." again at the fade-in, unless the player left first', () => {
+  // Leagues VI, rsprox.net 1161 (Echo content exists only in Leagues): the line at the orb's Yes and
+  // again 3 ticks later, the tick after the region rebuild, on 32 of 32 entries.
+  class PrivateArea {
+    enter(player){player.area=this;}
+    add(){}
+    destroy(){}
+    postLeave(){}
+  }
+  const tasks=[];
+  let now=0;
+  const tick=(n=1)=>{for(let i=0;i<n;i++){now++;for(const task of tasks.splice(0)){if(task.isRunning()&&task.tick()!==false&&task.isRunning())tasks.push(task);}}};
+  const makeCombat=()=>({reset(){},getHitQueue:()=>({clear(){}})});
+  const echoApi={
+    core:{...core,PrivateArea,TaskManager:{submit(task){task.setRunning(true);tasks.push(task);}}},
+    spawnNpc:()=>null,
+    emitCustomEvent(name,event){if(name==='echo-boss:claim')event.token='thermy';},
+  };
+  const handlers={};
+  Echo.attach(new Proxy({},{get:(target,key)=>(handler)=>{handlers[key]=handler;}}));
+  const makePlayer=()=>{const combat=makeCombat();const p={lines:[],getSkillManager:()=>({getMaxLevel:()=>99}),setAttribute(){},getAttribute(){},getCombat:()=>combat,
+    moveTo(){},setLocation(){},sendMessage(){},getPrivateArea:()=>p.area,getHitpoints:()=>99,isRegistered:()=>true,
+    getPacketSender:()=>({sendTypedMessage(type,text){p.lines.push([now,type,text]);}})};return p;};
+  Common.init(echoApi);
+  try {
+    const stays=makePlayer(), logsOut=makePlayer(), leaves=makePlayer();
+    for (const player of [stays,logsOut,leaves]) Echo.start({player,boss:'thermonuclear-smoke-devil'});
+    tick(1);
+    handlers.onPlayerLogout({player:logsOut});
+    tick(1);
+    assert.ok(leaves.area,'moved in at 2');
+    leaves.area.postLeave(leaves,false);
+    tick(3);
+    const line=[core.ChatType.MESBOX,'You enter the Smokey Cave.'];
+    assert.deepEqual(stays.lines,[[0,...line],[3,...line]],'at the Yes and again at the fade-in (3)');
+    assert.deepEqual(logsOut.lines,[[0,...line]],'not after a logout');
+    assert.deepEqual(leaves.lines,[[0,...line]],'not after leaving the room');
+  } finally {
+    handlers.onServerShutdown?.();
+    Common.init(api);
+  }
+});

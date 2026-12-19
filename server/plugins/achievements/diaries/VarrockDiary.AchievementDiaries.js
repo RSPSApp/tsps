@@ -60,6 +60,8 @@ const COOKING_GUILD = { minX: 3136, maxX: 3153, minY: 3446, maxY: 3460, z: 1 };
 
 /** The Grand Exchange's spirit tree is the one "north of Varrock". */
 const GRAND_EXCHANGE_TREE = [3184, 3509];
+/** shops.json: "Thessalia's Fine Clothes." */
+const THESSALIA_SHOP_ID = 1344;
 const NEWSPAPER_PRICE = 50;
 const HAIG_KUDOS = 50;
 const ORLANDO_KUDOS = 153;
@@ -105,7 +107,7 @@ function chopped({ player, object, success }) {
   } else if (name === "Yew tree" && publicAt(player, VARROCK_CITY)) {
     if (player.getAttribute(YEW_CHOPPED_ATTRIBUTE) !== true) {
       player.setAttribute(YEW_CHOPPED_ATTRIBUTE, true);
-      DiaryProgress.notifyTaskProgress(player, DIARY_DATA, TASK.yewBurn);
+      DiaryProgress.notifyTaskProgress(player, DIARY_DATA, TASK.yewBurn, 1);
     }
   }
 }
@@ -132,7 +134,7 @@ function potteryMade({ player, itemId, kind }) {
   const ids = api.core.ItemIdentifiers;
   if (itemId === ids.UNFIRED_BOWL && player.getAttribute(BOWL_SPUN_ATTRIBUTE) !== true) {
     player.setAttribute(BOWL_SPUN_ATTRIBUTE, true);
-    DiaryProgress.notifyTaskProgress(player, DIARY_DATA, TASK.bowl);
+    DiaryProgress.notifyTaskProgress(player, DIARY_DATA, TASK.bowl, 1);
   }
   if (itemId === ids.BOWL && player.getAttribute(BOWL_SPUN_ATTRIBUTE) === true) {
     player.setAttribute(BOWL_SPUN_ATTRIBUTE, false);
@@ -140,12 +142,14 @@ function potteryMade({ player, itemId, kind }) {
   }
 }
 
+/** Her Trade option and her dialogue both open the shop, so both end here. */
+function shopOpened({ player, shopId }) {
+  if (shopId === THESSALIA_SHOP_ID) done(player, TASK.browseThessalia);
+}
+
 function dialogueAction(event) {
-  const { player, action, target } = event;
+  const { player, action } = event;
   if (!player) return;
-  if (action === "open_shop" && target === "Thessalia's Fine Clothes.") {
-    done(player, TASK.browseThessalia);
-  }
   if (action === "receive" && event.npcId === api.core.NpcIdentifiers.BENNY && /newspaper/i.test(event.text ?? "")) {
     buyNewspaper(event);
   }
@@ -221,7 +225,7 @@ function emote({ player, slot }) {
   seen.add(slot);
   player.setAttribute(SOS_EMOTES_ATTRIBUTE, [...seen]);
   if (seen.size === STRONGHOLD_EMOTES.size) done(player, TASK.emotes);
-  else if (!alreadySeen) DiaryProgress.notifyTaskProgress(player, DIARY_DATA, TASK.emotes);
+  else if (!alreadySeen) DiaryProgress.notifyTaskProgress(player, DIARY_DATA, TASK.emotes, seen.size);
 }
 
 function burned({ player, itemId }) {
@@ -261,10 +265,11 @@ function countDarts(player, attribute, amount = 1) {
   const previous = Number(player.getAttribute(attribute)) || 0;
   const next = Math.min(DART_TARGET, (Number(player.getAttribute(attribute)) || 0) + amount);
   player.setAttribute(attribute, next);
-  const complete = (Number(player.getAttribute(DART_TIPS_ATTRIBUTE)) || 0) >= DART_TARGET
-    && (Number(player.getAttribute(DARTS_ATTRIBUTE)) || 0) >= DART_TARGET;
+  const tips = Number(player.getAttribute(DART_TIPS_ATTRIBUTE)) || 0;
+  const darts = Number(player.getAttribute(DARTS_ATTRIBUTE)) || 0;
+  const complete = tips >= DART_TARGET && darts >= DART_TARGET;
   if (complete) done(player, TASK.runeDarts);
-  else if (next > previous) DiaryProgress.notifyTaskProgress(player, DIARY_DATA, TASK.runeDarts);
+  else if (next > previous) DiaryProgress.notifyTaskProgress(player, DIARY_DATA, TASK.runeDarts, tips + darts);
 }
 
 /** Plank Make's repeat task: one event per genuine log conversion, an end event on interruption. */
@@ -276,7 +281,7 @@ function lunarPlank({ player, plankId }) {
     done(player, TASK.lunarPlanks);
   } else {
     player.setAttribute(LUNAR_PLANKS_ATTRIBUTE, made);
-    DiaryProgress.notifyTaskProgress(player, DIARY_DATA, TASK.lunarPlanks);
+    DiaryProgress.notifyTaskProgress(player, DIARY_DATA, TASK.lunarPlanks, made);
   }
 }
 
@@ -304,6 +309,7 @@ module.exports = {
     api.onCustomEvent("agility:obstacle", fenceJumped);
     api.onCustomEvent("runecrafting:success", runesCrafted);
     api.onCustomEvent("skills:produced", potteryMade);
+    api.onCustomEvent("shop:opened", shopOpened);
     api.onCustomEvent("npc-dialogue:action", dialogueAction);
     api.onCustomEvent("npc-dialogue:line", spoken);
     api.onNpcDialogueCondition(dialogueCondition);

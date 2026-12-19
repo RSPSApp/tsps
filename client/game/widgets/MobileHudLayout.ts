@@ -3,11 +3,18 @@ import { getCanvasCssSize } from "../../common/utils/DeviceUtil";
 import { alignPosition, alignSize, type WidgetLike } from "../../widgets/layout/WidgetLayout";
 import type { OsrsClient } from "../OsrsClient";
 import { RENDER_CONSTANTS } from "../../render/render/constants";
-import { TimersPlugin } from "../plugins/statustimer/TimersPlugin";
+import type { Plugin } from "@runelite/client/plugins/Plugin";
 import { adjustMobilePortraitWidget, isMobilePortraitLayoutActive } from "../plugins/portraitmode/PortraitLayout";
 import { TimersPosition } from "../plugins/statustimer/TimersConfig";
 import { packTimers, timersScale } from "../plugins/statustimer/TimersLayout";
+import { adjustMobileMainModalHost } from "./MobileMainModalFit";
+import { adjustMobileWorldMapWidget } from "./MobileWorldMapLayout";
 import { loadGameframePaneRedirect, STANDARD_GAMEFRAME_ROOT, SIDE_MODAL_CHILD } from "./gameframePanes";
+
+type TimersPlugin = Plugin & {
+    visibleInfoboxCount(before: number): number;
+    config: { position(): TimersPosition; scale(): number };
+};
 
 const MOBILE_ROOT = 601;
 const PVP_GROUP = 90;
@@ -37,7 +44,7 @@ export function mobileHudScale(
 
 /** Count only enabled, visible timers so inactive effects leave no empty slots. */
 export function combatTimerCount(client: OsrsClient, before = 7): number {
-    return client.runeLite?.pluginManager.getPlugin(TimersPlugin)?.visibleInfoboxCount(before) ?? 0;
+    return client.runeLite?.pluginManager.getPluginByKey<TimersPlugin>("timersplugin")?.visibleInfoboxCount(before) ?? 0;
 }
 
 function nativeCombatStatusAnchor(client: OsrsClient):
@@ -106,7 +113,7 @@ function timerLayout(client: OsrsClient, anchor: CombatAnchor) {
     const canvas = client.renderer!.canvas;
     const css = getCanvasCssSize(canvas);
     const manager = client.widgetManager;
-    const plugin = client.runeLite?.pluginManager.getPlugin(TimersPlugin);
+    const plugin = client.runeLite?.pluginManager.getPluginByKey<TimersPlugin>("timersplugin");
     const configured = plugin?.config.position();
     const position = Object.values(TimersPosition).includes(configured!) ? configured : TimersPosition.COMBAT_ROW;
     const scale = mobileHudScale(manager.rootInterface, css.width, manager.canvasWidth) * timersScale(plugin?.config.scale() ?? 100);
@@ -333,6 +340,10 @@ export function adjustMobileHudWidget(
     manager: MobileHudManager,
 ): void {
     adjustMobilePortraitWidget(node, parentW, parentH);
+    // After Portrait Mode: an open world map takes the screen whichever way the phone is held.
+    if (adjustMobileWorldMapWidget(node, parentW, parentH, manager)) return;
+    // A phone too narrow for the main modal next to the side panel.
+    adjustMobileMainModalHost(node, parentW, manager);
     const uid = (node as WidgetLike & { uid?: number }).uid;
     if (uid === MOBILE_MAIN_MODAL) {
         const allSettingsOpen = manager.getSubInterface?.(MOBILE_MAIN_MODAL)?.group === ALL_SETTINGS_GROUP;

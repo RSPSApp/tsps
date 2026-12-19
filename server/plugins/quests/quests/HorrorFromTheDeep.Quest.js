@@ -53,11 +53,32 @@ module.exports = function registerHorrorFromTheDeepQuest(api) {
     [4, NpcIdentifiers.DAGANNOTH_10], // 978
     [6, DAGANNOTH_JR_ID],
   ]);
-  const DAGANNOTH_JR_TILE = { x: 2509, y: 4637, z: 0 };
+  // Where it rises, from five recorded scenes (rsprox captures, rev 243, the player on 2517,4633 each time):
+  // local 1002632 ticks 922 and 1403 and 1003149 tick 1514 on 2509,4637, where it stays until it lands;
+  // 1002955 tick 14631 on 2506,4643 and 1003193 tick 4063 on 2507,4646, where it walks three tiles east,
+  // ashore, on ticks 3, 4 and 6. Ours: which of the three it takes is an even pick.
+  const DAGANNOTH_JR_EMERGENCES = [
+    { x: 2509, y: 4637, z: 0, walks: false },
+    { x: 2506, y: 4643, z: 0, walks: true },
+    { x: 2507, y: 4646, z: 0, walks: true },
+  ];
+  const DAGANNOTH_JR_WALK_TICKS = new Set([3, 4, 6]);
   const DAGANNOTH_JR_ARRIVAL_TICKS = 8;
-  // Ticks 1583-1592: the camera moves over the cave, then the mother appears at 2517,4653 8 ticks later.
+  const IGNORE_CLIPPING_FLAG = "movement:ignore-clipping"; // MovementQueue.IGNORE_CLIPPING_FLAG
+  // Ticks 1583-1592: the camera moves over the cave, then the mother lands at 2517,4653 8 ticks later.
   const MOTHER_TILE = { x: 2517, y: 4653, z: 0 };
   const MOTHER_ARRIVAL_TICKS = 8;
+  // Before that she climbs out of the water in front of the camera (#7645): she rises on 2506,4642 as
+  // horror_dagganoth_aira (980) and walks a tile east with each new form, airb (981) at 2 ticks, airc (982) at
+  // 4 and white (983) at 6 (rsprox captures, rev 243: local 1002955 ticks 14759-14767, 1003149 ticks 1639-1647).
+  const MOTHER_EMERGE_TILE = { x: 2506, y: 4642, z: 0 };
+  const MOTHER_EMERGE_FORMS = new Map([
+    [0, NpcIdentifiers.DAGANNOTH_MOTHER], // 980
+    [2, NpcIdentifiers.DAGANNOTH_MOTHER_2], // 981
+    [4, NpcIdentifiers.DAGANNOTH_MOTHER_3], // 982
+    [6, NpcIdentifiers.DAGANNOTH_MOTHER_4], // 983, white
+  ]);
+  const MOTHER_WALK_TICKS = new Set([2, 4, 6]);
   const DAGANNOTH_ARRIVAL_SOUND = 1618; // dagganoth_chitters
   const MOTHER_ARRIVAL_SOUND = 2582; // pick2
   // Tick 1584: dagganoth_chitters from 2506,4642 as her scene starts; tick 1620 on: dagganoth_changes
@@ -208,6 +229,16 @@ module.exports = function registerHorrorFromTheDeepQuest(api) {
   const WALL_PLACE_ACTION_ID = "quest:horror-from-the-deep:place-in-wall";
   const WALL_OPENED_SOUND = 1627;
   const METAL_DOOR_INTERFACE = 142; // horror_metaldoor
+  // Its slots' models, empty and filled (capture HorrorFromTheDeep ticks 763 with none in, 796 with air and
+  // water, 827 with all six). The sword goes in horror_melee and the arrow in horror_ranging.
+  const METAL_DOOR_SLOTS = [
+    { component: 2, bit: FLAG_WALL_FIRE, empty: 4513, filled: 4514 }, // horror_fire
+    { component: 5, bit: FLAG_WALL_WATER, empty: 4520, filled: 4521 }, // horror_water
+    { component: 4, bit: FLAG_WALL_EARTH, empty: 4511, filled: 4512 }, // horror_earth
+    { component: 3, bit: FLAG_WALL_AIR, empty: 4509, filled: 4510 }, // horror_air
+    { component: 7, bit: FLAG_WALL_SWORD, empty: 4516, filled: 4517 }, // horror_melee
+    { component: 6, bit: FLAG_WALL_ARROW, empty: 4518, filled: 4519 }, // horror_ranging
+  ];
   /** The offering waiting on the player's Yes. */
   const pendingWallPieces = new WeakMap();
   const WALL_RUNES = [
@@ -621,6 +652,13 @@ module.exports = function registerHorrorFromTheDeepQuest(api) {
     player.getPacketSender().sendEntityHintRemoval();
   }
 
+  /** The arrival task has ended during a fight; an ordinary teleport still ends that encounter. */
+  function clearBossAfterOwnerExit({ player }) {
+    if (!bossesByPlayer.has(player) || staysInScene(player)) return;
+    clearBoss(player);
+    player.getPacketSender().sendEntityHintRemoval();
+  }
+
   function prayerbookStatus(request) {
     request.claimed = quest.isComplete(request.player) && hasFlag(request.player, FLAG_BOOK_CLAIMED);
   }
@@ -656,11 +694,6 @@ module.exports = function registerHorrorFromTheDeepQuest(api) {
     const { player, npcId, hook } = event;
     if (!LARRISSA_NPC_IDS.has(npcId) || hook !== START_HOOK) return;
     if (quest.getStage(player) >= STAGE_STARTED) return;
-    if (player.getSkillManager().getMaxLevel(Skill.AGILITY) < 35) {
-      event.end = true;
-      player.sendMessage("You need an Agility level of at least 35 to start this quest.");
-      return;
-    }
     if (!barcrawlComplete(player)) {
       event.end = true;
       player.sendMessage("You need to complete Alfred Grimhand's Barcrawl to start this quest.");
@@ -711,7 +744,7 @@ module.exports = function registerHorrorFromTheDeepQuest(api) {
    * `arrivalTicks`. The scene, its boss and the hold end at once if the player dies, leaves the cave copy
    * (a teleport, Death's office) or logs out, and when a new scene replaces it.
    */
-  function runScene(player, arrivalTicks, { onTick, arrive }) {
+  function runScene(player, arrivalTicks, { onTick, arrive, engage }) {
     const scene = { held: true, task: null };
     scenesByPlayer.set(player, scene);
     holdPlayer(player, true);
@@ -732,6 +765,9 @@ module.exports = function registerHorrorFromTheDeepQuest(api) {
         arrive();
         return false;
       }
+      // The boss attacks a tick after it lands (ticks 931 and 1593): the landing's move leaves it awaiting
+      // placement for that tick, and combat drops a target taken by an NPC not yet placed.
+      engage?.();
       endScene(player);
       return true;
     });
@@ -749,25 +785,29 @@ module.exports = function registerHorrorFromTheDeepQuest(api) {
 
   /**
    * Capture HorrorFromTheDeep ticks 922-931 (and 1403-1412): once Jossik's talk ends a dagannoth
-   * (976) appears at 2509,4637 with a hint arrow and its chittering, and the camera follows it a tile
-   * east every 2 ticks while it takes its next forms (977, 978, then 979 at 6). 8 ticks later it lands
-   * near the player and attacks; the camera is given back the tick after.
+   * (976) rises from the water (DAGANNOTH_JR_EMERGENCES) with a hint arrow and its chittering, and the
+   * camera looks at that tile, then a tile further east every 2 ticks, while it walks ashore and takes its
+   * next forms (977, 978, then 979 at 6). 8 ticks in it lands near the player and attacks; the camera is
+   * given back the tick after.
    */
   function spawnDagannoth(player) {
     // A stale spawn (logged out mid-fight, interrupted conversation) must not
     // leave two dagannoths in the room; replace everything tracked for them.
     clearBoss(player);
-    const npc = spawnOwned(player, DAGANNOTH_JR_ID, DAGANNOTH_JR_TILE);
+    const rises = DAGANNOTH_JR_EMERGENCES[Math.floor(Math.random() * DAGANNOTH_JR_EMERGENCES.length)];
+    const npc = spawnOwned(player, DAGANNOTH_JR_ID, rises);
     if (!npc) return;
+    setEmerging(npc, true);
     npc.setNpcTransformationId?.(DAGANNOTH_JR_SPAWN_ID);
     bossesByPlayer.set(player, npc);
     const sender = player.getPacketSender();
     sender.sendEntityHint(npc);
     sender.sendSoundEffect(DAGANNOTH_ARRIVAL_SOUND, 1, 0);
-    const followCamera = (tick) => sender.sendCameraLookAt(DAGANNOTH_JR_TILE.x + tick / 2, DAGANNOTH_JR_TILE.y, 10, CAMERA_RATES);
+    const followCamera = (tick) => sender.sendCameraLookAt(rises.x + tick / 2, rises.y, 10, CAMERA_RATES);
     followCamera(0);
     runScene(player, DAGANNOTH_JR_ARRIVAL_TICKS, {
       onTick(tick) {
+        if (rises.walks && DAGANNOTH_JR_WALK_TICKS.has(tick)) stepAshore(npc);
         if (tick % 2 !== 0) return;
         followCamera(tick);
         const form = DAGANNOTH_JR_FORMS.get(tick);
@@ -775,10 +815,10 @@ module.exports = function registerHorrorFromTheDeepQuest(api) {
       },
       arrive() {
         followCamera(DAGANNOTH_JR_ARRIVAL_TICKS);
-        const landing = dagannothLanding(player, npc);
-        if (landing) npc.moveTo?.(landing);
-        npc.getCombat?.()?.attack(player);
+        // With no free tile near the player it comes ashore where it stands, not left in the scene's hold.
+        land(npc, dagannothLanding(player, npc) ?? npc.getLocation());
       },
+      engage: () => npc.getCombat?.()?.attack(player),
     });
   }
 
@@ -816,33 +856,63 @@ module.exports = function registerHorrorFromTheDeepQuest(api) {
   /**
    * Capture ticks 1583-1593: after Jossik's "That was one of its babies...", the camera moves over
    * the cave (2514,4645, height 500) looking at 2509,4644, the chittering sounds from 2506,4642 and the
-   * hint arrow marks the mother, spawned (as 983) at 2517,4653 but not shown. 8 ticks later she shows,
-   * white, and attacks; the camera is given back a tick later.
+   * hint arrow marks the mother. She walks out of the water there in her emerge forms (see
+   * MOTHER_EMERGE_FORMS), and 8 ticks later lands at 2517,4653, white (983), and attacks; the camera is
+   * given back a tick later.
    */
   function summonMother(player) {
     clearBoss(player);
     const sender = player.getPacketSender();
     sender.sendCameraMoveTo(2514, 4645, 500, CAMERA_RATES);
-    const npc = spawnOwned(player, DAGANNOTH_MOTHER_ID, MOTHER_TILE);
+    const npc = spawnOwned(player, DAGANNOTH_MOTHER_ID, MOTHER_EMERGE_TILE);
     if (npc) {
-      // Hidden, she is in no player's view, so she can be neither seen nor aggressive until she shows.
-      npc.setVisible?.(false);
+      setEmerging(npc, true);
+      npc.setNpcTransformationId?.(MOTHER_EMERGE_FORMS.get(0));
       bossesByPlayer.set(player, npc);
       sender.sendEntityHint(npc);
     }
     sender.sendAreaSound(MOTHER_SCENE_SOUND.id, MOTHER_SCENE_SOUND.x, MOTHER_SCENE_SOUND.y, MOTHER_TILE.z, 1, 0, AREA_SOUND_RADIUS);
     sender.sendCameraLookAt(2509, 4644, 100, CAMERA_RATES);
-    runScene(player, MOTHER_ARRIVAL_TICKS, { arrive: () => npc && motherArrives(player, npc) });
+    runScene(player, MOTHER_ARRIVAL_TICKS, {
+      onTick(tick) {
+        if (npc && MOTHER_WALK_TICKS.has(tick)) stepAshore(npc);
+        const form = MOTHER_EMERGE_FORMS.get(tick);
+        if (form !== undefined) npc?.setNpcTransformationId?.(form);
+      },
+      arrive: () => npc && motherArrives(player, npc),
+      engage: () => npc?.getCombat?.()?.attack(player),
+    });
   }
 
   function motherArrives(player, npc) {
-    npc.setVisible?.(true);
+    land(npc, new Location(MOTHER_TILE.x, MOTHER_TILE.y, MOTHER_TILE.z));
     const state = { npc, ticks: 0, next: MOTHER_FIRST_PHASE_TICKS, phase: 0, task: null };
     motherPhasesByPlayer.set(player, state);
     npc.setNpcTransformationId?.(MOTHER_PHASES[state.phase].npcId);
     player.getPacketSender().sendSoundEffect(MOTHER_ARRIVAL_SOUND, 1, 0);
-    npc.getCombat?.()?.attack(player);
     startMotherPhaseTask(player, state);
+  }
+
+  /**
+   * While a boss climbs out of the water the scene alone moves it: the map blocks the cave's water to every
+   * walker, so its steps ignore collision, and it neither walks home nor fights.
+   */
+  function setEmerging(npc, emerging) {
+    npc.setScriptedMovement?.(emerging);
+    if (emerging) npc.setFlag?.(IGNORE_CLIPPING_FLAG, true);
+    else npc.removeFlag?.(IGNORE_CLIPPING_FLAG);
+  }
+
+  /** One tile east, toward the shore; it goes out with the form set on the same tick, as recorded. */
+  function stepAshore(npc) {
+    npc.getMovementQueue?.()?.walkStep?.(1, 0);
+  }
+
+  /** A boss's landing beside the fight: its spawn tile moves too, so aggression and retreat are measured from there. */
+  function land(npc, tile) {
+    setEmerging(npc, false);
+    npc.moveTo?.(tile);
+    npc.setSpawnPosition?.(tile);
   }
 
   function clearBoss(player) {
@@ -1294,10 +1364,20 @@ module.exports = function registerHorrorFromTheDeepQuest(api) {
     }
   }
 
-  /** Study: the wall's metal door close up (capture ticks 763-827, horror_metaldoor). */
+  /**
+   * Study: the wall's metal door close up (horror_metaldoor). Capture HorrorFromTheDeep ticks 763, 796 and
+   * 827: before each open, every slot's model is set, empty until its offering is in (#7645: the cache's
+   * own models are the filled ones, so without this every slot showed lit).
+   */
   function studyStrangeWall(event) {
     event.handled = true;
-    event.player.getPacketSender().sendInterface(METAL_DOOR_INTERFACE);
+    const { player } = event;
+    const sender = player.getPacketSender();
+    for (const slot of METAL_DOOR_SLOTS) {
+      sender.sendInterfaceRawModel((METAL_DOOR_INTERFACE << 16) | slot.component,
+        hasFlag(player, slot.bit) ? slot.filled : slot.empty);
+    }
+    sender.sendInterface(METAL_DOOR_INTERFACE);
   }
 
   function handleItemOnObject(event) {
@@ -1362,6 +1442,7 @@ module.exports = function registerHorrorFromTheDeepQuest(api) {
   api.onItemOnObject(handleItemOnObject, { noted: false });
   api.onPlayerLogout(handleLogout);
   api.onPlayerDeath(handlePlayerDeath);
+  api.onPlayerLocationChange(clearBossAfterOwnerExit);
   api.onPlayerLogin(handleLogin);
   api.onCustomEvent("jossik:book-status", prayerbookStatus);
   api.onCanSpawnNpc(vetoLighthouseJossik);

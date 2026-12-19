@@ -10,8 +10,13 @@ Plugin: `server/plugins/events/SeasonalRares.plugin.js`. Data: `server/plugins/e
 
 While a rare's event window is open, `::rares` opens a chat menu of the rares that player can still
 claim, e.g. "Santa hat (1 left for you)", with Cancel on every page and "More..." when they need
-more than one. Picking one puts it in the inventory. Logging in during a window, or being online when one opens, gives a one-line notice.
-Outside every window `::rares` says nothing is being given out.
+more than one. Picking one puts it in the inventory. Outside every window `::rares` says nothing is
+being given out.
+
+Nothing is announced by default, so players on a world that has not chosen this feature are not
+told about it. A world that wants the notice sets `pluginConfig` `"SeasonalRares:announce": true`;
+then logging in during a window, or being online when one opens, gives the line "Seasonal rares are
+being given out. Type ::rares to claim yours." to each player with something left to claim.
 
 Claims are refused on a league character ("Seasonal rares can only be claimed on your main
 character.") and while the player is in an area (minigames such as LMS and the Gauntlet replace the

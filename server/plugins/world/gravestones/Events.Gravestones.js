@@ -8,6 +8,8 @@
  *   a grave (handled by Death.Gravestones); default false if the plugin is disabled.
  * - `gravestones:state` { player } -> grave ({ items, fee, officeFee } or null), office
  *   (120 slots of { id, amount, fee } or null), coffer, style, metDeath, inTutorial, ironman.
+ * - `world-map:markers` { player } -> grave: the { x, y, z } the world map marks (the grave's own
+ *   tile, not the death's), left null without a grave.
  * - `gravestones:expire` { player }: the grave collapses now (Death collecting it early).
  * - `gravestones:forfeit` { player }: the grave and Death's Office's items are destroyed.
  * - `gravestones:pay-fee` { player, amount, office } -> source ("coffer", "inventory", "bank" or
@@ -41,6 +43,7 @@ function state(query) {
   const held = Storage.grave(player);
   query.grave = held
     ? {
+      location: { x: held.x, y: held.y, z: held.z },
       items: held.items.map((entry) => ({ ...entry })),
       fee: Grave.fee(player, held),
       officeFee: held.items.reduce((sum, { id, amount }) => sum + Fees.officeFee(id, iron) * amount, 0),
@@ -52,6 +55,11 @@ function state(query) {
   query.metDeath = Storage.metDeath(player);
   query.inTutorial = Storage.inTutorial(player);
   query.ironman = Common.ironmanMode(player);
+}
+
+function worldMapMarkers(markers) {
+  const held = Storage.grave(markers.player);
+  if (held) markers.grave = { x: held.x, y: held.y, z: held.z };
 }
 
 function expire({ player }) {
@@ -132,6 +140,7 @@ function attach(api) {
   Common.bind(api);
   api.onCustomEvent("gravestones:fee", feeFor);
   api.onCustomEvent("gravestones:state", state);
+  api.onCustomEvent("world-map:markers", worldMapMarkers);
   api.onCustomEvent("gravestones:expire", expire);
   api.onCustomEvent("gravestones:forfeit", forfeit);
   api.onCustomEvent("gravestones:pay-fee", payFee);

@@ -29,6 +29,13 @@ function validateState(state, stages) {
     }
 }
 /**
+ * Whether a chain keeps anything between kills. One that doesn't (Yama's: each kill's order is its
+ * own) asks no state provider, and its stages have fixed per-kill chances.
+ */
+function stateful(chain) {
+    return (chain?.stages ?? []).some(stage => stage.eligibility || stage.record_first_received || stage.source_scaling || stage.entries?.some(row => row.progression));
+}
+/**
  * The first stage that hits, and one of its rows. `multiplier(rate, stage)` scales a stage's
  * chance; `rowWeight(row, stage)` scales a row's share of its stage (a boosted row is picked more
  * often, the stage's chance growing with it through `multiplier`).
@@ -53,9 +60,15 @@ function select(table, player, api, random = Math.random, multiplier = () => 1, 
         }
     }
     const request = { player, tableId: table.table_id, wikiPage: table.wiki_page, domain: chain.state_domain, state: null, handled: false };
-    api?.emitCustomEvent('npc-drops:reward-state', request);
-    if (!request.handled)
-        throw new Error('Missing ordered reward state provider');
+    const keepsState = stateful(chain);
+    if (keepsState) {
+        api?.emitCustomEvent('npc-drops:reward-state', request);
+        if (!request.handled)
+            throw new Error('Missing ordered reward state provider');
+    }
+    else {
+        request.state = {};
+    }
     validateState(request.state, chain.stages);
     const state = { ...request.state };
     for (const stage of chain.stages) {
@@ -88,6 +101,8 @@ function select(table, player, api, random = Math.random, multiplier = () => 1, 
         if (stage.record_first_received)
             state[stage.record_first_received.state_key] = true;
         return { entry, commit() {
+                if (!keepsState)
+                    return;
                 const commit = { ...request, state, committed: false };
                 api.emitCustomEvent('npc-drops:reward-state-commit', commit);
                 if (!commit.committed)
@@ -118,4 +133,4 @@ function group(entries, multiplier, random = Math.random) {
     }
     return null;
 }
-module.exports = { select, group, validKey, record };
+module.exports = { select, stateful, group, validKey, record };

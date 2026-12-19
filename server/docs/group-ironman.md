@@ -51,7 +51,7 @@ Node's portal to the mainland, or picks Ranked after leaving a group.
 
 A formed Hardcore group has a life per member it was formed with. A member's dangerous death
 costs one; so does a death in an activity that is safe for others but not for Hardcore groups
-(`hardcoreUnsafeAreas`: matched by the plugin that owns the area), and a member leaving or being
+(`hardcoreUnsafeAreas`: matched by the plugin that owns the area died in, which `player:died` carries), and a member leaving or being
 removed. The members online are told. At none the group is a ranked Group Ironman group, its
 members Group Ironmen. Nightmare Zone counts. The Camelot training room (Knight Waves) and the PvM
 Arena don't exist here; a death in Lunar Diplomacy's Dream World is an ordinary one here (no safe

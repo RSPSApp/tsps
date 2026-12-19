@@ -11,7 +11,9 @@
  * The gathering gameplay is supplied here: chopping the leprechaun tree spawns
  * Shamus, chopping the Dramen tree spawns the tree spirit then yields a branch,
  * a knife carves the branch into a staff, and opening the Zanaris shed door while
- * wielding the staff teleports to Zanaris and completes the quest.
+ * wielding the staff teleports to Zanaris and completes the quest. Without the staff or
+ * diary the door is an ordinary pass-through door (Doors.plugin); the elite Lumbridge &
+ * Draynor Diary or the easy "Dance in the shack" clue change what Open does (Wiki).
  *
  * Stages (varp 147): 1 started, 2 spoken to Shamus, 3 spirit defeated,
  * 4 branch chopped, 5 staff made, 6 complete.
@@ -32,8 +34,8 @@ module.exports = function registerLostCityQuest(api) {
     ObjectIdentifiers,
     Equipment,
     Location,
-    Animation, Graphic, Sound, TeleportType, TeleportHandler, Task, TaskManager, Direction,
-    DialogueChainBuilder, NpcDialogue, StatementDialogue,
+    Animation, Graphic, Sound, TeleportType, TeleportHandler, Task, TaskManager,
+    DialogueChainBuilder, NpcDialogue, StatementDialogue, OptionDialogue,
   } = api.core;
   const { registerQuest, startTranscript } = require("../QuestRuntime");
 
@@ -47,6 +49,7 @@ module.exports = function registerLostCityQuest(api) {
   const TREE_SPIRIT_NPC_ID = NpcIdentifiers.TREE_SPIRIT;
   const CAVE_MONK_NPC_ID = NpcIdentifiers.CAVE_MONK;
   const TOOL_LEPRECHAUN_NPC_IDS = new Set([
+    NpcIdentifiers.TOOL_LEPRECHAUN,
     NpcIdentifiers.TOOL_LEPRECHAUN_3,
     NpcIdentifiers.TOOL_LEPRECHAUN_4,
     NpcIdentifiers.TOOL_LEPRECHAUN_5,
@@ -82,11 +85,17 @@ module.exports = function registerLostCityQuest(api) {
   const LEPRECHAUN_TREE_LOC_ID = ObjectIdentifiers.TREE_12;
   const DRAMEN_TREE_LOC_ID = ObjectIdentifiers.DRAMEN_TREE;
   const ZANARIS_DOOR_LOC_ID = ObjectIdentifiers.DOOR_72;
+  // Clue scroll (easy) - Dance in the shack in Lumbridge Swamp (cache row 2104).
+  const SHACK_CLUE_SCROLL_ITEM_ID = ItemIdentifiers.CLUE_SCROLL_EASY__69;
+  const IGNORE_CLIPPING_FLAG = "movement:ignore-clipping";
+  const ZANARIS_FORCE_TITLE = "A magical force calls you to Zanaris.";
+  const ZANARIS_FORCE_OPTIONS = ["Let it transport you to Zanaris.", "Just enter the shed."];
 
   const SHAMUS_TILE = { x: 3139, y: 3211, z: 0 };
   const TREE_SPIRIT_TILE = { x: 2860, y: 9737, z: 0 };
   const ZANARIS_TILE = { x: 2452, y: 4473, z: 0 };
   const SHED_ENTRY_TILE = new Location(3202, 3169, 0);
+  const SHED_INNER_TILE = new Location(3203, 3169, 0);
   const pendingEntries = new WeakMap();
   // RSProx 3173, entry twice: 3265(delay 30 client ticks)/569/1098, then arrival +3 game ticks.
   // Use the existing cancellable teleport task; no fairy-ring dials, busy varbit or destination log.
@@ -287,7 +296,11 @@ module.exports = function registerLostCityQuest(api) {
       case CAVE_MONK_NPC_ID:
         return { page: "Cave monk", variant: "standard-dialogue" };
       default:
-        if (TOOL_LEPRECHAUN_NPC_IDS.has(npcId)) return "talking-to-a-tool-leprechaun";
+        // Wiki (Tool Leprechaun, Trivia): during Lost City the player can ask any of the
+        // Tool Leprechauns about Zanaris. The question leaves the menu once the quest ends.
+        if (TOOL_LEPRECHAUN_NPC_IDS.has(npcId) && stage >= STAGE_STARTED && stage < STAGE_COMPLETE) {
+          return "talking-to-a-tool-leprechaun";
+        }
         return null;
     }
   }
@@ -413,54 +426,174 @@ module.exports = function registerLostCityQuest(api) {
     event.handled = true;
   }
 
-  /** The shed door only opens for a wielded Dramen staff. */
-  function handleZanarisDoor(event) {
-    if (event.objectId !== ZANARIS_DOOR_LOC_ID) return;
-    const { player } = event;
-    const wielded = player.getEquipment().get(Equipment.WEAPON_SLOT)?.getId?.();
-    if (wielded !== DRAMEN_STAFF_ITEM_ID) return;
-    if (quest.getStage(player) < STAGE_STAFF_MADE) {
-      player.sendMessage("The staff does not yet respond to this doorway.");
-      event.handled = true;
-      return;
+  function eliteLumbridgeDiary(player) {
+    const request = { player, diary: "lumbridge", tier: "elite", complete: false };
+    pluginApi.emitCustomEvent("diary:is-complete", request);
+    return request.complete === true;
+  }
+
+  function releaseEntryHold(player, state) {
+    if (state.needsStep && !state.previousClipping) player.removeFlag?.(IGNORE_CLIPPING_FLAG);
+    const queue = player.getMovementQueue();
+    if (state.needsStep) queue.clearHeldStep?.();
+    if (!state.wasBlocked && (state.hold === undefined || queue.getBlockMovementGeneration?.() === state.hold)) {
+      queue.setBlockMovement(false).reset();
     }
-    event.handled = true;
-    if (pendingEntries.has(player) || player.isTeleportingReturn()) return;
+  }
+
+  /**
+   * The Zanaris shed entry shared by the staff, elite diary and clue choices: the message on
+   * the click tick, a forced step onto the shed tile on the next (rsprox 3173 ticks 6684-6685),
+   * then the recorded vanish/teleport on the tick after the step (6686 -> arrival 6689).
+   */
+  function beginZanarisEntry(player, { completesQuest = false, requiresStaff = false } = {}) {
+    if (pendingEntries.has(player) || player.isTeleportingReturn?.()) return;
     const at = player.getLocation();
     if (at.getZ() !== SHED_ENTRY_TILE.getZ()
       || Math.max(Math.abs(at.getX() - SHED_ENTRY_TILE.getX()), Math.abs(at.getY() - SHED_ENTRY_TILE.getY())) > 1) return;
-    // Normal object routing has already approached the door. Step onto its tile before effects,
-    // as FairyRings does for a solid ring; don't count the earlier OPLOC approach as teleport time.
-    player.getMovementQueue().reset();
-    if (!at.equals(SHED_ENTRY_TILE)) {
-      player.setLocation(SHED_ENTRY_TILE.clone());
-      player.setWalkingDirection(Direction.fromDeltas(SHED_ENTRY_TILE.getX() - at.getX(), SHED_ENTRY_TILE.getY() - at.getY()));
-      player.getMovementQueue().handleRegionChange();
+    const privateArea = player.getPrivateArea?.() ?? null;
+    const teleportSerial = player.getTeleportSerial?.();
+    player.sendMessage("The world starts to shimmer...");
+
+    // Normal routing brought the player to the door's side. Force the step onto the doorway
+    // tile first instead of snapping them there; no click or walk can leave during the hold.
+    const queue = player.getMovementQueue();
+    queue.reset();
+    const wasBlocked = queue.isMovementBlocked?.() === true;
+    queue.setBlockMovement(true);
+    const hold = queue.getBlockMovementGeneration?.();
+    const needsStep = !at.equals(SHED_ENTRY_TILE);
+    const previousClipping = player.hasFlag?.(IGNORE_CLIPPING_FLAG) === true;
+    if (needsStep) {
+      player.setFlag?.(IGNORE_CLIPPING_FLAG, true);
+      const dx = SHED_ENTRY_TILE.getX() - at.getX();
+      const dy = SHED_ENTRY_TILE.getY() - at.getY();
+      if (typeof queue.stepWhileHeld === "function") queue.stepWhileHeld(dx, dy);
+      else queue.addSteps(SHED_ENTRY_TILE.clone());
     }
-    player.getMovementQueue().setBlockMovement(true);
+    const state = { wasBlocked, hold, needsStep, previousClipping };
+    let waitedForStep = false;
     const entry = new (class extends Task {
       constructor() { super(1, player, false); }
       stop() {
         super.stop();
         if (pendingEntries.get(player) === this) {
           pendingEntries.delete(player);
-          player.getMovementQueue().setBlockMovement(false).reset();
+          releaseEntryHold(player, state);
         }
       }
       execute() {
-        const valid = player.isRegistered() && player.getLocation().equals(SHED_ENTRY_TILE)
-          && player.getEquipment().get(Equipment.WEAPON_SLOT)?.getId?.() === DRAMEN_STAFF_ITEM_ID;
+        const valid = player.isRegistered?.() !== false && (player.getHitpoints?.() ?? 1) > 0
+          && (player.getPrivateArea?.() ?? null) === privateArea
+          && (teleportSerial === undefined || player.getTeleportSerial?.() === teleportSerial)
+          && (!requiresStaff || player.getEquipment().get(Equipment.WEAPON_SLOT)?.getId?.() === DRAMEN_STAFF_ITEM_ID);
+        if (!valid) {
+          this.stop();
+          return;
+        }
+        // From an walked-approach click the interaction runs after this tick's movement, so the
+        // forced step is taken on the next turn and the vanish starts on the turn after it.
+        // From an in-reach click the step shares the click turn and the vanish starts next turn.
+        if (!player.getLocation().equals(SHED_ENTRY_TILE)) {
+          if (waitedForStep) {
+            this.stop();
+            return;
+          }
+          waitedForStep = true;
+          return;
+        }
+        if (needsStep && !previousClipping) player.removeFlag?.(IGNORE_CLIPPING_FLAG);
+        // TeleportHandler owns the movement hold from here until landing.
+        pendingEntries.delete(player);
         this.stop();
-        if (!valid) return;
-        player.sendMessage("The world starts to shimmer...");
         TeleportHandler.teleport(player, new Location(ZANARIS_TILE.x, ZANARIS_TILE.y, ZANARIS_TILE.z), SHED_TELEPORT, false, () => {
-          if (!quest.isComplete(player)) quest.complete(player);
+          if (completesQuest && !quest.isComplete(player)) quest.complete(player);
           reapTrackedNpcs(player);
         });
       }
     })();
     pendingEntries.set(player, entry);
     TaskManager.submit(entry);
+  }
+
+  function openCluePrompt(player, options) {
+    player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(
+      new OptionDialogue(0, {
+        executeOption(choice) {
+          player.getPacketSender().sendInterfaceRemoval();
+          if (Number(choice) === 1) beginZanarisEntry(player, options);
+          else if (Number(choice) === 2) player.moveTo(SHED_INNER_TILE.clone());
+        },
+      }, ...ZANARIS_FORCE_OPTIONS).setTitle(ZANARIS_FORCE_TITLE),
+    ));
+  }
+
+  /** Doors.plugin owns the Door/Open hook; answer its door:toggle request before its pass-through gate. */
+  function handleZanarisDoor(event) {
+    if (!event || event.handled || !event.player) return;
+    const objectId = event.objectId ?? event.object?.getId?.();
+    if (objectId !== ZANARIS_DOOR_LOC_ID) return;
+    const location = event.location ?? event.object?.getLocation?.();
+    if (location) {
+      const x = location.x ?? location.getX?.();
+      const y = location.y ?? location.getY?.();
+      const z = location.z ?? location.getZ?.();
+      if (x !== SHED_ENTRY_TILE.getX() || y !== SHED_ENTRY_TILE.getY() || z !== SHED_ENTRY_TILE.getZ()) return;
+    }
+    const { player } = event;
+    // From inside the shed Open always lets the player out as an ordinary pass-through door.
+    if (player.getLocation().getX() >= SHED_ENTRY_TILE.getX()) return;
+    const staffWielded = player.getEquipment().get(Equipment.WEAPON_SLOT)?.getId?.() === DRAMEN_STAFF_ITEM_ID;
+    const stage = quest.getStage(player);
+    const diary = eliteLumbridgeDiary(player);
+    const staffAccess = staffWielded && stage >= STAGE_STAFF_MADE;
+    const access = diary || staffAccess;
+    if (access && hasItem(player, SHACK_CLUE_SCROLL_ITEM_ID)) {
+      event.handled = true;
+      if (pendingEntries.has(player) || player.isTeleportingReturn?.()) return;
+      openCluePrompt(player, { completesQuest: stage >= STAGE_STAFF_MADE, requiresStaff: staffAccess && !diary });
+      return;
+    }
+    if (staffWielded && stage < STAGE_STAFF_MADE && !diary) {
+      player.sendMessage("The staff does not yet respond to this doorway.");
+      event.handled = true;
+      return;
+    }
+    // Without the staff or the diary this is an ordinary pass-through door (Doors.plugin).
+    if (!access) return;
+    event.handled = true;
+    beginZanarisEntry(player, {
+      completesQuest: stage >= STAGE_STAFF_MADE,
+      requiresStaff: staffAccess && !diary,
+    });
+  }
+
+  /**
+   * Doors.plugin marks its pass-through gate for operate-before-movement. For the staff/diary/clue
+   * claims the in-reach click must share its turn with the forced step (rsprox 3173 t6703), while a
+   * walked approach stays post-movement so the line is t6684 and the step t6685.
+   */
+  function routeZanarisDoor(event) {
+    if (!event || event.objectId !== ZANARIS_DOOR_LOC_ID || !event.player) return;
+    const location = event.object?.getLocation?.();
+    if (!location || location.getX() !== SHED_ENTRY_TILE.getX() || location.getY() !== SHED_ENTRY_TILE.getY()
+      || location.getZ() !== SHED_ENTRY_TILE.getZ()) return;
+    const { player } = event;
+    const source = event.sourceLocation ?? player.getLocation();
+    const x = source.x ?? source.getX?.();
+    const y = source.y ?? source.getY?.();
+    const z = source.z ?? source.getZ?.();
+    // Inside the shed the gate keeps its own routing so Open walks the player out.
+    if (x >= SHED_ENTRY_TILE.getX()) return;
+    const staffWielded = player.getEquipment().get(Equipment.WEAPON_SLOT)?.getId?.() === DRAMEN_STAFF_ITEM_ID;
+    const diary = eliteLumbridgeDiary(player);
+    if (!staffWielded && !diary) return;
+    event.operateBeforeMovement = z === SHED_ENTRY_TILE.getZ()
+      && Math.max(Math.abs(x - SHED_ENTRY_TILE.getX()), Math.abs(y - SHED_ENTRY_TILE.getY())) <= 1;
+  }
+
+  function registerZanarisDoorRoutes() {
+    pluginApi.onObjectRoute(routeZanarisDoor);
   }
 
   /** Shamus directions and the Cave monk's one-way descent. */
@@ -492,6 +625,10 @@ module.exports = function registerLostCityQuest(api) {
       || at.getZ() !== ENTRANA_LADDER_TILE.z) return;
     request.handled = true;
     startTranscript(pluginApi, request.player, CAVE_MONK_NPC_ID, "Cave monk", "when-trying-to-go-down-the-ladder");
+  }
+
+  function cancelPendingEntry({ player }) {
+    if (player) pendingEntries.get(player)?.stop();
   }
 
   function handleLogout({ player }) {
@@ -534,8 +671,10 @@ module.exports = function registerLostCityQuest(api) {
   api.onCustomEvent("woodcutting:success", handleWoodcuttingSuccess);
   api.onNpcDeath(handleTreeSpiritDeath);
   api.onPlayerLogout(handleLogout);
+  api.onPlayerDeath(cancelPendingEntry);
+  api.onServerStartup(registerZanarisDoorRoutes);
   api.onObjectInteraction(handleTreeChop);
   api.onObjectInteraction(handleDramenTreeChop);
-  api.onObjectInteraction(handleZanarisDoor);
+  api.onCustomEvent("door:toggle", handleZanarisDoor);
   api.onItemOnItem(handleStaffCraft);
 };

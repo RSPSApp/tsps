@@ -5,6 +5,8 @@ The delve boss beneath the Ruins of Mokhaiotl (`server/plugins/bosses/DoomOfMokh
 - `doom.txt`: the ruins and about a minute of delve 1.
 - `doom-wave1-5.txt`: delves 1 to 4 completed, then death at delve 5 from a melee-charge beam.
 
+The car phase from delve 6 and the larvae's crawl also come from rsprox recordings 1164 and 1168 (rev 237, delves 6 to 8).
+
 Anything from neither source is listed under [Guesses](#guesses). That covers the reward screen's claiming and chest views, delves 6+, and parts of the Wiki the captures didn't show.
 
 ## Status
@@ -144,7 +146,7 @@ The Doom's own combat does nothing; the run attacks on its own timer. None of it
 - **Larvae** (capture):
   - **When:** with about one attack in three at delve 1, one in six deeper. They drop about four tiles past the player, away from the Doom, two side by side from delve 5. They show graphic 3417 and anim 12458.
   - **Prayers:** half pray Melee at delves 1–2 (headicon 0); any prayer at delve 3 (0–2). From delve 4 they are coloured: Melee (14713, headicon 6), Magic (14712, 7) and Ranged (14711, 8). Each takes only its own style, and Melee ones come only during the shield.
-  - **Crawl:** a tile every 2 ticks (Melee ones often every tick) to the Doom's centre. Every step is sent as an NPC crawl (`npc.setCrawling`), which clients play at half walking speed, so a larva keeps moving instead of walking a tile and waiting. They path around rocks (seen in game), over the arena floor, and go into the Doom over the last stretch. There the charge varbit 17758 goes up, the player takes graphic 3426 and a hit of the charge, at most 12 (20 from delve 8, 30 for a giant; seen in game), and the Doom heals 9 plus the charge, shown as a heal hitsplat (type 6).
+  - **Crawl:** a tile every 2 ticks, melee ones too (every larva step in rsprox 1164, 1168, 3285, 3340 and 3342), to the Doom's centre. Every step is sent as an NPC crawl (`npc.setCrawling`), which clients play at half walking speed, so a larva keeps moving instead of walking a tile and waiting. They path around rocks (seen in game), over the arena floor, and go into the Doom over the last stretch. There the charge varbit 17758 goes up, the player takes graphic 3426 and a hit of the charge, at most 12 (20 from delve 8, 30 for a giant; seen in game), and the Doom heals 9 plus the charge, shown as a heal hitsplat (type 6).
   - **Killed:** they play 12459 with graphic 3374 over their 3×3, with area sound 163 (range 7), and go the next tick. Wiki: up to 21 to the player, or 5–10 to the Doom instead (a type-17 hitsplat in the capture).
   - **Hit with the style they pray:** "The demonic larva seems resistant to your attack."
   - **Demons** (Wiki): demonbane spells are cast on them, so `monsters-complete.json` lists them (14710–14713, giants 14788/14789) with the demon attribute; without it the spells were refused.
@@ -184,9 +186,13 @@ The Doom's own combat does nothing; the run attacks on its own timer. None of it
   - Attacks while burrowed are 100% accurate (Wiki), and any hit restarts the charge.
   - The next eye comes 9 ticks after it stops. After the second zoom it surfaces 5 ticks later, into volatile earth and the shockwave.
   - Trample: 10 at delve 5 (seen), 20/30/40 at 6/7/8+ (Wiki).
-- **Delve 6+** (Wiki): three zooms, each followed by 1–3 orbs and a car slam.
-  - The slam breaks every rock within 15 tiles that no other rock shelters, and hits the player unless a rock is in the way.
-  - A rock under its centre (rockblock) stops the slam, and only that rock breaks.
+- **Delve 6+** (Wiki; timings from rsprox 1164 and 1168): three zooms, each followed by a car slam.
+  - Speed: 4 tiles a tick at delves 5–6, 6 at delve 7, 8 from delve 8.
+  - Orbs (1–3 a zoom): no anim. A projectile from the centre it stood on at the tick's start (cycles 0–90, height 387 to 100, angle 30, progress 147), with its launch sound undelayed, on every odd tick counted from the transform. Only zoom ticks and the slam tick fire, so a slam tick on an even count has no orb.
+  - The slam is the tick after it stops: anim 12419 and graphic 3373, both delayed 120 cycles.
+  - 6 ticks later the floor ripples (3405–3407, picked at random per tile) over every free floor tile within 15 that no rock shelters, each delayed by its distance minus 2, and an unsheltered player is hit then. Unsheltered rocks within 15 break the tick after (2699).
+  - A rock under its centre (rockblock, Wiki) stops the slam, and only that rock breaks.
+  - The next eye comes 10 ticks after the slam (the next zoom 13 after). After the third slam it surfaces 6 ticks after it, as the slam lands.
 - **Rotation from delve 5** (Wiki): shield, burrow, the shockwave, two attacks, the shield again.
 
 **NPC view distance:** the capture uses the large NPC update throughout the fight (554 of 556), so in the arena NPCs are seen 32 tiles out (`player.setNpcViewDistance`, back to 15 on leaving), the whole floor; their projectiles reach as far.
@@ -236,8 +242,8 @@ The scoreboard (57288) opens interface 920, filled with strings:
 - **Delves 6+:** orb timings (cycle 115), rock pieces (one more a delve) and rock-orb timings from delve 7 (from cycle 30).
 - **Burrowing:**
   - 24–28 rocks at delves 5–7 (24 and 26 seen), 16 from delve 8, never on the player's tile, and 3 ticks of grace;
-  - speeds of 5/5/8 tiles a tick at delves 6/7/8+;
-  - the car slam's damage (26–42) and its orbs (one per 5 tiles travelled).
+  - speeds from delve 9 (8, as at delve 8);
+  - the car slam's damage (26–42; 1168 shows hits up to 37).
 - **Larvae:** a giant one in three at delve 8, adding one charge.
 - **Holy water:** seven projectiles (holy water's, 192) up to four tiles from the Doom's centre, landing a tick apart.
 - **Larvae walled in by rocks** crawl straight on, through them.

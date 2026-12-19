@@ -7,6 +7,11 @@
  * other 93-123.
  */
 const TAB_STRUCTS = [471, 472, 473, 474, 475];
+/** The cache fields that make two ids the same physical item, not two items with a shared name. */
+const IDENTITY_FIELDS = [
+  "examine", "price", "weight", "model", "resizeX", "resizeY", "resizeZ", "ambient", "contrast",
+  "isTradable", "isUntradable", "note", "notedId", "unnotedId", "wearPos", "wearPos2",
+];
 
 let CacheDefinitions;
 let data = null;
@@ -45,14 +50,62 @@ function load() {
     tab.items = new Set(tab.categories.flatMap((category) => category.items).filter((item) => !counted.has(item)));
     tab.items.forEach((item) => counted.add(item));
   }
+  // A cache can carry older or unused copies of the same item (a second "Coal bag", 764, before the
+  // real 12019). An id that is not itself a log slot, but whose name belongs to exactly one slot and
+  // whose cache definition is otherwise identical (model, examine, price, weight and so on), is that
+  // slot's alias, so content that grants the copy still fills the log. Names shared by several slots
+  // (the many "Chompy bird hat" ids) are left alone, and placeholders own nothing.
+  const loggedByName = new Map();
+  for (const itemId of categoriesByItem.keys()) {
+    const name = CacheDefinitions.getItem(itemId)?.name;
+    if (!name || name === "null") continue;
+    loggedByName.set(name, [...(loggedByName.get(name) ?? []), itemId]);
+  }
+  const aliasById = new Map();
+  for (let itemId = 0; itemId < CacheDefinitions.getCounts().items; itemId++) {
+    if (categoriesByItem.has(itemId)) continue;
+    const item = CacheDefinitions.getItem(itemId);
+    if (!item || !item.name || item.name === "null" || item.placeholderTemplate >= 0) continue;
+    // A noted copy links to its unnoted item through `note`; that item may itself be an alias.
+    if (item.noteTemplate >= 0) {
+      const base = item.note;
+      const slot = categoriesByItem.has(base) ? base : aliasById.get(base);
+      if (slot != null) aliasById.set(itemId, slot);
+      continue;
+    }
+    const logged = loggedByName.get(item.name);
+    if (logged?.length !== 1) continue;
+    // A released item with its own bank placeholder is not a copy, except a pet variant, which is
+    // the same collection-log slot as the base pet.
+    if (item.placeholder >= 0) {
+      const categories = categoriesByItem.get(logged[0]) ?? [];
+      const petSlot = categories.some((category) => category.name === "All Pets" || category.name === "Skilling Pets");
+      if (!petSlot) continue;
+    }
+    const slot = CacheDefinitions.getItem(logged[0]);
+    if (slot && IDENTITY_FIELDS.every((field) => item[field] === slot[field])) aliasById.set(itemId, logged[0]);
+  }
   const maxCategorySize = Math.max(...tabs.flatMap((tab) => tab.categories.map((category) => category.items.length)));
-  data = { tabs, categoriesByStruct, categoriesByItem, categoryTotal: offset, itemTotal: categoriesByItem.size, maxCategorySize };
+  data = {
+    tabs, categoriesByStruct, categoriesByItem, aliasById,
+    categoryTotal: offset, itemTotal: categoriesByItem.size, maxCategorySize,
+  };
   return data;
 }
 
 const tabs = () => load().tabs;
-const isLogged = (itemId) => load().categoriesByItem.has(itemId);
-const categoriesOf = (itemId) => load().categoriesByItem.get(itemId) ?? [];
+/** The log slot an item fills: its own id, a same-named variant's id, or null when it isn't logged. */
+function logItemId(itemId) {
+  const id = Number(itemId);
+  const loaded = load();
+  return loaded.categoriesByItem.has(id) ? id : loaded.aliasById.get(id) ?? null;
+}
+const isLogged = (itemId) => logItemId(itemId) != null;
+/** The categories of an item, aliases included. */
+function categoriesOf(itemId) {
+  const id = logItemId(itemId);
+  return id == null ? [] : load().categoriesByItem.get(id) ?? [];
+}
 const categoryByKey = (tab, key) => tab.categories.find((category) => category.key === key) ?? null;
 const globalIndex = (category) => category.tab.offset + category.key;
 /** The category a search result's global number points to, or null. */
@@ -70,4 +123,4 @@ function itemName(itemId) {
   return CacheDefinitions.getItem(itemId)?.name;
 }
 
-Object.assign(module.exports, { TAB_STRUCTS, itemName, load, tabs, isLogged, categoriesOf, categoryByKey, globalIndex, categoryByGlobal });
+Object.assign(module.exports, { TAB_STRUCTS, itemName, load, tabs, logItemId, isLogged, categoriesOf, categoryByKey, globalIndex, categoryByGlobal });

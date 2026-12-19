@@ -3,7 +3,8 @@
  * Data (cache products + data/smithing.json), Sessions (the make-X loops), Smelting, Anvil,
  * Cannonballs, Gear (ring of forging, Varrock armour), Godswords, DragonShields (dragon and
  * visage shields, the dragon forge), Spears (the barbarian anvil), CalcifiedDeposit,
- * Superheat and QuestFurnaces (furnaces a quest opens).
+ * Superheat, QuestFurnaces (furnaces a quest opens) and Repairs (broken drops, at an anvil or
+ * the Giants' Foundry polishing wheel).
  * docs/smithing.md has the sources.
  */
 const Core = require("./smithing/Core.Smithing");
@@ -31,6 +32,8 @@ function useItemOnObject(event) {
     Repairs.useOnAnvil(event) || CalcifiedDeposit.useOnAnvil(event) || Godswords.useOnAnvil(event) || DragonShields.useOnAnvil(event) || Anvil.useOnAnvil(event);
   }
   else if (event.objectId === Core.CacheDefinitions.getLocId(DragonShields.SHIELD_MACHINE)) DragonShields.useOnShieldMachine(event);
+  // Repairs worked somewhere other than an anvil (Belle's folly at the Giants' Foundry polishing wheel).
+  else Repairs.useOnFacility(event);
 }
 
 function disconnect({ player }) {
@@ -41,10 +44,6 @@ function disconnect({ player }) {
 /** An inventory action or an attack (auto-retaliate too) replaces the smelting or smithing. */
 function interrupt({ player }) {
   Sessions.stop(player);
-}
-
-function startBotSmelting(player, recipe, amount) {
-  return Smelting.startSmelting(player, recipe, amount);
 }
 
 module.exports = {
@@ -61,7 +60,6 @@ module.exports = {
   resolveCatalyst: Smelting.resolveCatalyst,
   /** Fills SMELTING_RECIPES for a plugin that needs them before Smithing registers. */
   loadData: Data.load,
-  startBotSmelting,
   isSmeltingActive: Smelting.isSmeltingActive,
   register(api) {
     Core.init(api);

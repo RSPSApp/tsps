@@ -20,7 +20,8 @@ Each entry in `agility-shortcuts.json`'s `shortcuts`:
 | `at` | Optional: the loc's tile, or a list of tiles, when one id is several shortcuts |
 | `level`, `xp` | Agility level and experience (Wiki) |
 | `levelMessage` | Optional: what a player below `level` gets instead of the generic "You need an Agility level of at least ..." game message; a message, `{ "spam": text }`, `{ "mesbox": text }` or `{ "itembox": { "item": id, "text": text } }`, or a list of them sent in turn |
-| `refusalTiming` | Optional `"click"`: a player below `level` is refused from where they are as soon as the loc is in reach (within 10 tiles with a clear line), an approach op, instead of on arrival; captured for the Fremennik Slayer Dungeon and Taverley Dungeon strange floors and the Shilo Village stepping stone. `"arrival"` (the default) refuses at the obstacle |
+| `refusalTiming` | Optional `"click"`: a player below `level` (or missing a requirement's gear or item) is refused from where they are as soon as the loc is in reach (within 10 tiles with a clear line), an approach op, instead of on arrival; captured for the Fremennik Slayer Dungeon and Taverley Dungeon strange floors, the Shilo Village stepping stone and Catherby Rocks. `"arrival"` (the default) refuses at the obstacle |
+| `refuseFirst` | Optional `true`: check the entry's precondition (the script's "can't do that from here" check) before its level and gear requirements |
 | `busy` | Optional `true`: the client's BUSY varbit (12393) is 1 while the crossing plays, as captured, and 0 as it ends |
 | `keepAnimation` | Optional `true`: the last animation plays out after a successful crossing instead of being reset on landing |
 | `start`, `end` | Optional messages at the start and on success |
@@ -64,7 +65,7 @@ With `low` and `high`, success is the OSRS skilling roll the Wiki's success char
 ### Steps
 
 The runner's steps (see the top of `ObstacleRunner.Agility.js`): `anim`, `render`, `walk`, `move`, `tele`,
-`wait`, `face`, `faceDir`, `hit`, `msg`, `sound`, `areaSound`, `gfx`, `objAnim`, `varbit`, `fade` (`"out"` or `"in"`: the screen fade, closed as the crossing ends), `complete`. A `msg`,
+`wait`, `face`, `faceDir`, `hit`, `msg`, `sound`, `areaSound`, `gfx`, `objAnim`, `varbit`, `fade` (`"out"` or `"in"`: the screen fade, closed as the crossing ends), `xp` (Agility XP part-way through, on top of the entry's `xp` at the end; paid too when a logout fast-forwards the crossing), `complete`. A `msg`,
 and an obstacle's `start` and `end`, is a game message, or `{ "spam": text }` or `{ "mesbox": text }`. A requirement's
 `message` may also be `{ "npc": { "id": npc, "name": text, "text": text, "expression": seq, "then": message } }`: a line
 said by that NPC's chathead (Gu'Tanoth's guards), with `then` sent once the player continues it. In the data:

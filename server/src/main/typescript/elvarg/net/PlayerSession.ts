@@ -4,7 +4,7 @@ import type { NPC } from "../game/entity/impl/npc/NPC";
 import { PluginManager } from "../plugins/PluginManager";
 import { MAX_GAME_MESSAGE_BYTES } from "./BinaryChannel";
 import { BoatManager } from "../game/content/sailing/BoatManager";
-import { TemplatedInstanceArea } from "../game/model/areas/impl/TemplatedInstanceArea";
+import { TemplatedInstanceArea, encodeIdentityScene } from "../game/model/areas/impl/TemplatedInstanceArea";
 import { WorldEntitySync } from "../game/content/sailing/WorldEntitySync";
 import { Packet } from "./packet/Packet";
 import { PacketBuilder } from "./packet/PacketBuilder";
@@ -12,6 +12,7 @@ import { NetworkConstants } from "./NetworkConstants";
 import type { Player } from "../game/entity/impl/player/Player";
 import type { NpcExactMove } from "../game/entity/impl/npc/NPC";
 import { Location } from "../game/model/Location";
+import { Direction } from "../game/model/Direction";
 import { Appearance } from "../game/model/Appearance";
 import { Flag } from "../game/model/Flag";
 import {
@@ -32,11 +33,13 @@ import {
   ForcedMovementView,
   GraphicView,
   NpcSyncState,
+  NpcView,
   PlayerSyncState,
   PlayerView,
   SONG_NO_FADES,
   SongFades,
 } from "./protocol/ClientProtocol";
+import { ServerPacketId } from "./protocol/ServerPackets";
 import { Music } from "../game/Music";
 import { Skill } from "../game/model/Skill";
 import { HitMask } from "../game/content/combat/hit/HitMask";
@@ -87,14 +90,18 @@ export function sceneCentreZone(sceneBase: number): number {
  * the client is leaving a templated instance: it stays in instance mode until a `normal`
  * rebuild arrives, and would otherwise show nothing at the new tile.
  */
+function drawnAsInstance(area: PrivateArea | null): boolean {
+  return area instanceof TemplatedInstanceArea || (area?.identityInstanceRegions?.()?.length ?? 0) > 0;
+}
+
 export function sceneRebuildFor(
   area: PrivateArea | null,
   replayedArea: PrivateArea | null,
   sceneChanged: boolean,
 ): "region" | "normal" | null {
   if (!sceneChanged) return null;
-  if (area instanceof TemplatedInstanceArea) return "region";
-  if (area == null || replayedArea instanceof TemplatedInstanceArea) return "normal";
+  if (drawnAsInstance(area)) return "region";
+  if (area == null || drawnAsInstance(replayedArea)) return "normal";
   return null;
 }
 
@@ -109,6 +116,9 @@ export function appearanceSkillLevel(player: Player): number {
   return (GameConstants.WORLD_TYPE.flags & SKILL_TOTAL_WORLD_FLAG) !== 0 ? player.getSkillManager().getTotalLevel() : 0;
 }
 
+/** Gets every frame a session is sent; `onRestart` says its stream starts again, as at a login, on this new session. */
+export type FrameTap = ((frame: Buffer) => void) & { onRestart?: (session: PlayerSession) => void };
+
 export class PlayerSession {
   /**
    * The interacting-entity field (24 bits in npc/player info) marks a player by adding this to
@@ -116,9 +126,20 @@ export class PlayerSession {
    * decodes it with the same offset (client/rs/interaction/InteractionIndex.ts).
    */
   public static readonly PLAYER_INTERACTION_OFFSET = 0x10000;
+  /**
+   * Player attribute: while true the area music does not follow the player into a new area, so a
+   * plugin can stage a scene whose song goes out a tick after the rebuild (the Maggot King's entry
+   * and exit). Plugins read the key from here; releasing it lets the area change through as usual.
+   */
+  public static readonly MUSIC_HOLD_ATTRIBUTE = "music:hold";
   /** HitsplatID DAMAGE_MAX_ME and its yellow twin: the client swaps them for the ordinary splat by varbit 14196. */
   private static readonly DAMAGE_MAX_ME = 43;
   private static readonly DAMAGE_MAX_ME_YELLOW = 46;
+  /**
+   * The max hit twin of a splat the content chose, which `getSplatType` would otherwise send as it
+   * is. The client's own pairs: 16/43 (damage me) and 18/44 (a shield, so the Tombs' Kephri).
+   */
+  private static readonly MAX_HIT_SPLAT_VARIANTS = new Map<number, number>([[18, 44]]);
   /** settings_hitsplat_threshold: max hits below it keep the ordinary splat. */
   private static readonly MAX_HIT_THRESHOLD_VARBIT = 14195;
   private channel: SessionChannel;
@@ -136,6 +157,8 @@ export class PlayerSession {
   private replayedSceneBaseY = -1;
   private replayedSceneLevel = -1;
   private replayedPrivateArea: PrivateArea | null = null;
+  /** Whether the base the client was last given was one its area pins (see `PrivateArea.pinnedSceneBase`). */
+  private replayedScenePinned = false;
   private replayedSceneVersion = 0;
   private hasReplayedScene = false;
   private playerSyncState?: PlayerSyncState;
@@ -228,13 +251,21 @@ export class PlayerSession {
 
   /** Set by the client connection: acts on the packets received since the player's last turn. */
   private turnPacketProcessor?: () => void;
+  /** Set with it: whether input is waiting for the player's next turn. */
+  private turnInputPending?: () => boolean;
 
   constructor(channel: SessionChannel) {
     this.channel = channel;
   }
 
-  public setTurnPacketProcessor(processor: () => void): void {
+  public setTurnPacketProcessor(processor: () => void, pending?: () => boolean): void {
     this.turnPacketProcessor = processor;
+    this.turnInputPending = pending;
+  }
+
+  /** Input is waiting for this player's next turn (a server bot's SDK clicks, for one). */
+  public hasPendingTurnInput(): boolean {
+    return this.turnInputPending?.() === true;
   }
 
   /** Runs at the start of the player's turn: client input comes first, as in live OSRS. */
@@ -301,7 +332,108 @@ export class PlayerSession {
     );
   }
 
+  /** Whether a Player binds this session when it is made (a bot's, which has no login handshake); a client's is bound at login. */
+  public readonly bindsPlayerOnCreate: boolean = false;
+  private frameTaps: FrameTap[] = [];
+
+  /**
+   * Hands every client frame this session is sent to `tap` (the player SDK's mirror decodes them). A session with a tap is
+   * "watched": it is sent what a client is, such as ground items, whatever the connection is.
+   */
+  public addFrameTap(tap: FrameTap): void {
+    this.frameTaps.push(tap);
+    // A session already streaming (a connected client, or a bot whose updates started before its tap) is mid-stream: the tap could not
+    // decode its sync from here, so it is sent a stream of its own from the next flush, as a second client watching this player would be
+    // (flushTapStream).
+    if (this.playerSyncState && !this.tapStream) this.restartTapStream();
+  }
+
+  /**
+   * The player's taps follow it to this session (Player.setSession: someone starts or stops watching or controlling it), with a
+   * fresh stream: this session's own encoders are for its own client, or were left behind when the player moved off it.
+   */
+  public takeFrameTapsFrom(previous: PlayerSession): void {
+    const taps = previous.frameTaps;
+    if (previous === this || taps.length === 0) return;
+    previous.frameTaps = [];
+    previous.tapStream = null;
+    this.frameTaps.push(...taps);
+    this.lastGroundItemRegion = -1;
+    this.restartTapStream();
+    for (const tap of taps) tap.onRestart?.(this);
+  }
+
+  /**
+   * Sends the taps a fresh stream of their own from the next flush, starting as a login does (the scene, then the first sync). A tap
+   * that lost its place in the stream (a frame it could not decode) asks for this instead of failing every frame after.
+   */
+  public restartTapStream(): void {
+    this.tapStream = { npcSync: createNpcSyncState(), viewer: {} };
+  }
+
+  /** The sync stream of a tap that joined mid-stream (its own encoder state); null when the taps share the main stream. */
+  private tapStream: { playerSync?: PlayerSyncState; npcSync: NpcSyncState; viewer: object; appearanceSent?: boolean } | null = null;
+  private tapFailureLogged = false;
+  /** While set, frames go to the taps only (the tap stream), not to the connection. */
+  private tapOnly = false;
+  /** Frames a tap with its own stream gets from that stream only (their encoders keep state per client); the rest are shared. */
+  private static readonly TAP_STREAM_OPCODES = new Set<number>([
+    ServerPacketId.PLAYER_SYNC, ServerPacketId.NPC_INFO, ServerPacketId.WORLDENTITY_INFO, ServerPacketId.REBUILD_WORLDENTITY,
+  ]);
+
+  public hasFrameTap(): boolean {
+    return this.frameTaps.length > 0;
+  }
+
+  /**
+   * Something receives what this session is sent: a client on a connection, or a frame tap (the player SDK's mirror of a
+   * bot). An observed session gets every client packet and the per-tick world update, and its player wakes regions.
+   */
+  public isObserved(): boolean {
+    return this.hasNetworkClient() || this.hasFrameTap();
+  }
+
+  /**
+   * A frame of the main stream, for the taps: all of it, except the sync frames a tap with a stream of its own gets from that stream
+   * only (their encoders keep state per client, so the main stream's copies would desync it).
+   */
+  protected tapMainFrame(frame: Buffer): void {
+    if (this.frameTaps.length === 0) return;
+    if (this.tapOnly || !(this.tapStream && PlayerSession.TAP_STREAM_OPCODES.has(frame[0]))) this.tapFrame(frame);
+  }
+
+  protected tapFrame(frame: Buffer): void {
+    ServerPerf.measurePhase("network.frame_taps", () => this.runFrameTaps(frame));
+  }
+
+  private runFrameTaps(frame: Buffer): void {
+    for (const tap of this.frameTaps) {
+      try { tap(frame); } catch (error) {
+        // Once per session: a tap that keeps failing must not flood the log every tick.
+        if (!this.tapFailureLogged) console.warn("[PlayerSession] frame tap failed", error);
+        this.tapFailureLogged = true;
+      }
+    }
+  }
+
+  /** Sends the ground items of the player's region when it changed since the last send (`force` sends them again). */
+  public refreshGroundItemRegion(force = false): void {
+    const player = this.player;
+    if (!player) return;
+    const sceneLocation = BoatManager.rootLocation(player);
+    const level = player.getLocation().getZ();
+    const region = ((sceneLocation.getX() >> 6) << 8) | (sceneLocation.getY() >> 6);
+    if (!force && region === this.lastGroundItemRegion && level === this.lastGroundItemLevel) return;
+    this.lastGroundItemRegion = region;
+    this.lastGroundItemLevel = level;
+    require("../game/entity/impl/grounditem/ItemOnGroundManager").ItemOnGroundManager.onRegionChange(player);
+  }
+
   public sendClientPacket(frame: Buffer): boolean {
+    if (this.tapOnly) {
+      this.tapFrame(frame);
+      return true;
+    }
     if (!this.isBinaryChannelOpen() || typeof this.channel.send !== "function") {
       return false;
     }
@@ -314,6 +446,7 @@ export class PlayerSession {
     if (this.pendingPacketBytes + frame.length > MAX_GAME_MESSAGE_BYTES && !this.flushPackets()) {
       return false;
     }
+    this.tapMainFrame(frame);
     this.pendingPackets.push(frame);
     this.pendingPacketBytes += frame.length;
     if (!this.packetFlushScheduled) {
@@ -374,6 +507,9 @@ export class PlayerSession {
     const specificEffects = this.npcSpecificEffects.take();
     const player = this.player;
     if (!player || !this.isBinaryChannelOpen()) return;
+    // No world slot yet (a bot whose mirror started as it was spawned): a sync encoded now would be for index 0, and its encoder
+    // state would stay wrong for the whole session. The first flush after the world adds the player starts the stream, as a login's does.
+    if (typeof player.getIndex === "function" && !((player.getIndex() as number | undefined) ?? 0)) return;
     if (this.getBufferedAmount() >= NetworkConstants.OUTBOUND_WS_BUFFER_CRITICAL_BYTES) {
       this.closeBackpressuredWebSocket("critical_buffered_amount");
       return;
@@ -400,12 +536,7 @@ export class PlayerSession {
       const tileArea = musicTile ? Music.tracksAt(musicTile.x, musicTile.y, musicTile.plane, Music.classic(audio)) : NO_TRACKS;
       // A tile with no music area (a gap between areas, an unmapped spot) keeps the one the player came from.
       const musicArea = tileArea.length === 0 && this.lastMusicArea ? this.lastMusicArea : tileArea;
-      if (groundItemRegion !== this.lastGroundItemRegion || current.level !== this.lastGroundItemLevel) {
-        this.lastGroundItemRegion = groundItemRegion;
-        this.lastGroundItemLevel = current.level;
-        require("../game/entity/impl/grounditem/ItemOnGroundManager")
-          .ItemOnGroundManager.onRegionChange(player);
-      }
+      this.refreshGroundItemRegion();
       const musicMode = audio?.[Music.MODE_VARP] ?? Music.AREA_MODE;
       const replay = Music.setting(audio, Music.LOOP_BIT) === 1;
       const areaTrack = typeof privateArea?.getMusicTrack === "function"
@@ -418,7 +549,10 @@ export class PlayerSession {
       const selectionChanged = !sameTracks(tracks, this.lastResolvedMusicTracks);
       // Area and Shuffle play one track after another; Single keeps the one chosen.
       const timed = musicMode === Music.AREA_MODE || musicMode === Music.SHUFFLE_MODE;
-      if (musicArea !== this.lastMusicArea || musicMode !== this.lastMusicMode || selectionChanged) {
+      // A plugin holds the area music back (attribute "music:hold") while it stages a scene, as the Maggot King's
+      // entry and exit do: live sends the new area's song a tick after the rebuild. Released, the change is seen as usual.
+      const musicHeld = player.getAttribute?.(PlayerSession.MUSIC_HOLD_ATTRIBUTE) === true;
+      if (!musicHeld && (musicArea !== this.lastMusicArea || musicMode !== this.lastMusicMode || selectionChanged)) {
         const areaChanged = musicArea !== this.lastMusicArea;
         const previousMusicMode = this.lastMusicMode;
         this.lastMusicArea = musicArea;
@@ -477,6 +611,15 @@ export class PlayerSession {
       // inherit the previous world's cutscene state; the client keeps the booleans across logins.
       this.sendClientPacket(encodeHideNpcOps(false));
       this.sendClientPacket(encodeHideObjOps(false));
+    }
+    const privateArea = BoatManager.syncArea(player);
+    // An area can pin its scene (an instance whose centre never moves): keep that base, and let the
+    // area's arrival or departure show up as the base change that rebuilds the scene below.
+    const pinned = privateArea?.pinnedSceneBase?.(sceneTile.x, sceneTile.y) ?? null;
+    if (pinned) {
+      this.sceneBaseX = pinned.x;
+      this.sceneBaseY = pinned.y;
+    } else if (initialSync) {
       this.sceneBaseX = Math.max(0, (sceneTile.x - 48) & ~7);
       this.sceneBaseY = Math.max(0, (sceneTile.y - 48) & ~7);
     } else {
@@ -485,7 +628,6 @@ export class PlayerSession {
       if (localX < 16 || localX >= 88) this.sceneBaseX = Math.max(0, (sceneTile.x - 48) & ~7);
       if (localY < 16 || localY >= 88) this.sceneBaseY = Math.max(0, (sceneTile.y - 48) & ~7);
     }
-    const privateArea = BoatManager.syncArea(player);
     // A templated instance is drawn from its own palette, streamed like the normal map.
     const templated = privateArea instanceof TemplatedInstanceArea ? privateArea : null;
     const sceneVersion = templated?.getSceneVersion() ?? 0;
@@ -495,13 +637,16 @@ export class PlayerSession {
       || this.replayedSceneLevel !== sceneTile.level
       || this.replayedPrivateArea !== privateArea
       || this.replayedSceneVersion !== sceneVersion;
+    // A pinned base is a scene the client has to be given: walking into or out of a pinned area moves
+    // the base with no area or palette change to rebuild for, so ask for the ordinary rebuild here.
+    const pinChanged = (pinned != null) !== this.replayedScenePinned;
     const rebuild = sceneRebuildFor(privateArea, this.replayedPrivateArea, (
       !this.hasReplayedScene
       || this.replayedSceneBaseX !== this.sceneBaseX
       || this.replayedSceneBaseY !== this.sceneBaseY
       || this.replayedPrivateArea !== privateArea
       || this.replayedSceneVersion !== sceneVersion
-    ));
+    )) ?? (pinChanged ? "normal" : null);
     if (rebuild) {
       // A rebuild centres the whole scene on the player, as live's does, so the base moves on both
       // axes with it. The base above moves one axis at a time; a rebuild for one axis (or for a new
@@ -509,13 +654,19 @@ export class PlayerSession {
       // a scene centred on the player. A client that builds only the 104x104 scene it is sent (the
       // official client, through the RuneLite gateway) was then up to five zones off the scene the
       // next rebuild is judged against, and the player walked off it onto black (Chambers of Xeric).
-      this.sceneBaseX = Math.max(0, (sceneTile.x - 48) & ~7);
-      this.sceneBaseY = Math.max(0, (sceneTile.y - 48) & ~7);
+      // An area that pins its scene keeps the pinned base here too: the rebuild is for the area
+      // change, not for re-centring on the player.
+      if (!pinned) {
+        this.sceneBaseX = Math.max(0, (sceneTile.x - 48) & ~7);
+        this.sceneBaseY = Math.max(0, (sceneTile.y - 48) & ~7);
+      }
     }
     const sceneZoneX = sceneCentreZone(this.sceneBaseX);
     const sceneZoneY = sceneCentreZone(this.sceneBaseY);
     if (rebuild && !(rebuild === "region"
-      ? this.sendClientPacket(templated!.encodeScene(sceneZoneX, sceneZoneY))
+      ? this.sendClientPacket(templated
+        ? templated.encodeScene(sceneZoneX, sceneZoneY)
+        : encodeIdentityScene(privateArea!.identityInstanceRegions()!, sceneZoneX, sceneZoneY))
       : this.sendRebuildNormal(sceneZoneX, sceneZoneY, this.replayedPrivateArea != null))) {
       return;
     }
@@ -567,44 +718,16 @@ export class PlayerSession {
     // Boats first, so a player on a deck refers to a boat the client already has. Built before
     // the NPC views: an NPC on a deck is sent only once the client has its boat (#6599).
     const worldEntities = ServerPerf.measurePhase("network.flush.world_entities", () => WorldEntitySync.flush(player));
-    const npcViews = ServerPerf.measurePhase("network.flush.build_npc_views", () =>
-      player.getLocalNpcs().filter((npc) => WorldEntitySync.showsActor(player, npc)).map((npc) => {
-        const location = npc.getLocation();
-        const npcBoat = BoatManager.getBoatAboard(npc);
-        const face = npc.getFace()?.getDirection?.();
-        const positionToFace = npc.getUpdateFlag().flagged(Flag.FACE_POSITION)
-          ? npc.getPositionToFace()
-          : null;
-        return {
-          ...this.createActorUpdates(npc, npc.getMaxHitpoints(), false),
-          interactionIndex: this.interactionIndex(npc.getInteractingMobile()),
-          index: npc.getIndex(),
-          typeId: npc.getId(),
-          worldView: npcBoat?.entityIndex,
-          headIcon: npc.getHeadIcon(),
-          x: location.getX(),
-          y: location.getY(),
-          level: location.getZ(),
-          rotation: this.clientDirection(face),
-          walkDirection: this.clientDirection(npc.getWalkingDirection()),
-          runDirection: this.clientDirection(npc.getRunningDirection()),
-          exactMove: this.exactMoveView(npc.getExactMove?.(), location),
-          bars: npc.getHeadbars?.().length ? npc.getHeadbars() : undefined,
-          faceTile: npc.getFaceTile?.() ?? (positionToFace
-            ? { x: positionToFace.getX(), y: positionToFace.getY() }
-            : undefined),
-          heldFaceTile: npc.getHeldFaceTile?.() ?? undefined,
-          faceAngle: npc.getFaceAngle?.() ?? undefined,
-          crawl: npc.isCrawling?.() || undefined,
-          jump: npc.isTeleportingWithoutJump?.() ? false : undefined,
-          modelCustomisation: npc.getModelCustomisationForUpdate?.() ?? undefined,
-          typeCustomisation: npc.getTypeCustomisationForUpdate?.() ?? undefined,
-          baseAnimations: npc.getBaseAnimationsForUpdate?.() ?? undefined,
-          transparency: npc.getTransparency?.() ?? undefined,
-          tint: npc.getTint?.() ?? undefined,
-        };
-      })
-    );
+    // Built once per NPC this tick: a frame tap's stream (flushTapStream) filters by the boats it has, which can differ.
+    const builtNpcViews = new Map<NPC, NpcView>();
+    const npcViewsFor = (viewer: object): NpcView[] => player.getLocalNpcs()
+      .filter((npc) => WorldEntitySync.showsActor(viewer, npc))
+      .map((npc) => {
+        let view = builtNpcViews.get(npc);
+        if (!view) builtNpcViews.set(npc, view = this.createNpcView(npc));
+        return view;
+      });
+    const npcViews = ServerPerf.measurePhase("network.flush.build_npc_views", () => npcViewsFor(player));
     // Observers consume exactly the views prepared for this session, before update flags
     // reset. The initial login frame has no actor views; observers start next cycle.
     if (observerViews) {
@@ -631,10 +754,7 @@ export class PlayerSession {
       () => encodeNpcSync(
         tick, npcLocal, npcViews, this.npcSyncState,
         boatAboard ? current : undefined,
-        (worldView) => {
-          const boat = BoatManager.getBoat(worldView);
-          return boat ? { x: boat.deckBaseX, y: boat.deckBaseY, level: 0 } : undefined;
-        },
+        PlayerSession.deckBase,
         CrossFloor.enabled(),
       )
     );
@@ -655,6 +775,8 @@ export class PlayerSession {
       return true;
     });
     if (!syncSent) return;
+    if (this.tapStream && !this.flushTapStream(tick, current, observerViews, npcViewsFor, npcLocal, boatAboard ? current : undefined,
+      templated, sceneZoneX, sceneZoneY)) return;
 
     // Both clients must know the actor before applying its viewer-specific effects.
     // Keep object identity as well as index: a removed NPC's replacement inherits nothing.
@@ -682,16 +804,103 @@ export class PlayerSession {
       this.replayedSceneBaseY = this.sceneBaseY;
       this.replayedSceneLevel = sceneTile.level;
       this.replayedPrivateArea = privateArea;
+      this.replayedScenePinned = pinned != null;
       this.replayedSceneVersion = sceneVersion;
       this.hasReplayedScene = true;
     }
   }
 
+  /** What a client is sent about an NPC in its view this tick. */
+  private createNpcView(npc: NPC): NpcView {
+    const location = npc.getLocation();
+    const npcBoat = BoatManager.getBoatAboard(npc);
+    const face = npc.getFace()?.getDirection?.();
+    const positionToFace = npc.getUpdateFlag().flagged(Flag.FACE_POSITION)
+      ? npc.getPositionToFace()
+      : null;
+    return {
+      ...this.createActorUpdates(npc, npc.getMaxHitpoints(), false),
+      interactionIndex: this.interactionIndex(npc.getInteractingMobile()),
+      index: npc.getIndex(),
+      typeId: npc.getId(),
+      worldView: npcBoat?.entityIndex,
+      headIcon: npc.getHeadIcon(),
+      x: location.getX(),
+      y: location.getY(),
+      level: location.getZ(),
+      rotation: this.clientDirection(face),
+      walkDirection: this.clientDirection(npc.getWalkingDirection()),
+      runDirection: this.clientDirection(npc.getRunningDirection()),
+      exactMove: this.exactMoveView(npc.getExactMove?.(), location),
+      bars: npc.getHeadbars?.().length ? npc.getHeadbars() : undefined,
+      faceTile: npc.getFaceTile?.() ?? (positionToFace
+        ? { x: positionToFace.getX(), y: positionToFace.getY() }
+        : undefined),
+      heldFaceTile: npc.getHeldFaceTile?.() ?? undefined,
+      faceAngle: npc.getFaceAngle?.() ?? undefined,
+      crawl: npc.isCrawling?.() || undefined,
+      // An exact move's teleport goes out without the jump flag too (live: rsprox `teleport`, never
+      // `telejump`): with it the client snaps the NPC to the end tile, then slides it back to the
+      // start over the move's start delay.
+      jump: npc.isTeleportingWithoutJump?.() || npc.getExactMove?.() ? false : undefined,
+      modelCustomisation: npc.getModelCustomisationForUpdate?.() ?? undefined,
+      typeCustomisation: npc.getTypeCustomisationForUpdate?.() ?? undefined,
+      enabledOps: npc.getEnabledOps?.() ?? undefined,
+      baseAnimations: npc.getBaseAnimationsForUpdate?.() ?? undefined,
+      transparency: npc.getTransparency?.() ?? undefined,
+      tint: npc.getTint?.() ?? undefined,
+    };
+  }
+
+  private static deckBase(worldView: number): { x: number; y: number; level: number } | undefined {
+    const boat = BoatManager.getBoat(worldView);
+    return boat ? { x: boat.deckBaseX, y: boat.deckBaseY, level: 0 } : undefined;
+  }
+
+  /**
+   * The stream of a tap that joined mid-stream (the agent MCP mirroring a connected player): what a second client watching this
+   * player would be sent, from its login scene on, with encoder state of its own, so the connection's stream is untouched. The
+   * scene rebuilds, locs, ground items and every other frame are shared; only the sync frames (TAP_STREAM_OPCODES) are its own.
+   */
+  private flushTapStream(
+    tick: number, current: { x: number; y: number; level: number }, views: PlayerView[] | undefined, npcViewsFor: (viewer: object) => NpcView[],
+    npcLocal: { x: number; y: number; level: number }, deckLocal: { x: number; y: number; level: number } | undefined,
+    templated: TemplatedInstanceArea | null, zoneX: number, zoneY: number,
+  ): boolean {
+    const stream = this.tapStream!;
+    const player = this.player!;
+    const login = !stream.playerSync;
+    if (!login && !views) return true;
+    this.tapOnly = true;
+    try {
+      if (login) {
+        if (templated) this.sendClientPacket(templated.encodeScene(zoneX, zoneY));
+        else this.sendRebuildNormal(zoneX, zoneY, false);
+      }
+      for (const packet of WorldEntitySync.flush(player, stream.viewer)) this.sendClientPacket(packet);
+      if (login) {
+        this.sendClientPacket(encodeInitialPlayerSync(player.getIndex(), current.x, current.y, current.level, tick));
+        stream.playerSync = createPlayerSyncState(player.getIndex(), current);
+      } else {
+        // Its first update after login carries the player's own appearance, as a client's does.
+        const sent = !stream.appearanceSent ? [this.createPlayerView(player, true), ...views!.slice(1)] : views!;
+        stream.appearanceSent = true;
+        this.sendClientPacket(encodePlayerSync(player.getIndex(), this.sceneBaseX, this.sceneBaseY, tick, sent, stream.playerSync!));
+      }
+      this.sendClientPacket(encodeNpcSync(tick, npcLocal, npcViewsFor(stream.viewer), stream.npcSync, deckLocal, PlayerSession.deckBase, CrossFloor.enabled()));
+      // The locs changed in the scene it was just sent, as a client logging in is sent them.
+      if (login) ObjectManager.onRegionChange(player, this.sceneBaseX, this.sceneBaseY);
+    } finally {
+      this.tapOnly = false;
+    }
+    return this.isBinaryChannelOpen();
+  }
+
   private createPlayerView(player: Player, forceAppearance = false): PlayerView {
     const location = player.getLocation();
+    const newlyVisible = !this.playerSyncState?.lastTiles.has(player.getIndex());
     // Equipment may have changed while this player was outside the observer's view.
-    const dirty = forceAppearance || !this.playerSyncState?.lastTiles.has(player.getIndex())
-      || player.getUpdateFlag().flagged(Flag.APPEARANCE);
+    const dirty = forceAppearance || newlyVisible || player.getUpdateFlag().flagged(Flag.APPEARANCE);
     const cached = this.appearanceCache.get(player.getIndex());
     let payload = cached?.player === player && !dirty ? cached.payload : undefined;
     if (!payload) {
@@ -795,7 +1004,8 @@ export class PlayerSession {
       appearanceDirty: dirty,
       faceDirection: player.getUpdateFlag().flagged(Flag.FACE_POSITION) && positionToFace
         ? this.faceDirection(location, positionToFace)
-        : undefined,
+        // RSProx 1102 t501 and t5539 carry the actor's angle on the first visible update.
+        : newlyVisible && player !== this.player ? player.getFacingAngle() : undefined,
       forcedMovement: forceMovementDirty && forceMovement
         ? {
             startDeltaX: forceMovement.getStart().getX() - location.getX(),
@@ -821,14 +1031,14 @@ export class PlayerSession {
     return view;
   }
 
-  /** An NPC's glide, from the tile it left to the one it stands on. */
+  /** An NPC's glide, from the tile it left to the one it ends on (its own, unless offset). */
   private exactMoveView(move: NpcExactMove | null | undefined, location: Location): ForcedMovementView | undefined {
     if (!move) return undefined;
     return {
       startDeltaX: move.fromX - location.getX(),
       startDeltaY: move.fromY - location.getY(),
-      endDeltaX: 0,
-      endDeltaY: 0,
+      endDeltaX: move.endOffsetX ?? 0,
+      endDeltaY: move.endOffsetY ?? 0,
       startCycleOffset: move.startCycles,
       endCycleOffset: move.endCycles,
       direction: move.angle,
@@ -858,6 +1068,7 @@ export class PlayerSession {
         ? hits.map((hit: any) => this.hitView(hit, mine))
         : undefined,
       health: (hits.length > 0 || actor.isHealthBarShown?.()) && !actor.isHealthBarHidden?.()
+        && actor.isHealthBarVisible?.() !== false
         ? actor.getDisplayedHealth?.()
           ?? { current: actor.getHitpoints(), max: maxHitpoints, bar: actor.getHealthBar?.() ?? undefined }
         : undefined,
@@ -879,12 +1090,15 @@ export class PlayerSession {
   /**
    * A hitsplat as this player sees it: their own (bright) type for hits on them
    * and hits they dealt, the darker "other" type for everyone else's (RuneLite
-   * HitsplatID DAMAGE_ME / DAMAGE_OTHER).
+   * HitsplatID DAMAGE_ME / DAMAGE_OTHER). A splat the content set keeps its own type, and its
+   * max hit form when the roll is one.
    */
   private hitView(hit: any, onMe: boolean): { type: number; damage: number } {
     const own = onMe || (this.player != null && hit.getSource?.() === this.player);
+    const set = hit.getSplatType?.(own) ?? null;
+    const max = this.maxHitsplatType(hit, onMe, set);
     return {
-      type: hit.getSplatType?.(own) ?? this.maxHitsplatType(hit, onMe) ?? this.hitsplatType(hit.getHitmask(), own),
+      type: max ?? set ?? this.hitsplatType(hit.getHitmask(), own),
       damage: hit.getDamage(),
     };
   }
@@ -892,11 +1106,13 @@ export class PlayerSession {
   /**
    * The max hit variant of a hit this player dealt, when it met the "Max hit hitsplats threshold"
    * setting. The client shows it or the ordinary splat by the "Max hit hitsplats" setting; only
-   * damage from a weapon or spell roll counts.
+   * damage from a weapon or spell roll counts. `mine` is a splat type the content chose, whose own
+   * max hit form applies instead of the hitmask's.
    */
-  private maxHitsplatType(hit: any, onMe: boolean): number | null {
+  private maxHitsplatType(hit: any, onMe: boolean, mine: number | null = null): number | null {
     if (onMe || this.player == null || hit.getSource?.() !== this.player || hit.isMaxHit?.() !== true) return null;
     if (hit.getDamage() < this.player.getPacketSender().getVarbit(PlayerSession.MAX_HIT_THRESHOLD_VARBIT)) return null;
+    if (mine != null) return PlayerSession.MAX_HIT_SPLAT_VARIANTS.get(mine) ?? null;
     const mask = hit.getHitmask();
     if (mask === HitMask.RED) return PlayerSession.DAMAGE_MAX_ME;
     if (mask === HitMask.YELLOW) return PlayerSession.DAMAGE_MAX_ME_YELLOW;
@@ -915,9 +1131,7 @@ export class PlayerSession {
   }
 
   private faceDirection(from: any, to: any): number {
-    const dx = from.getX() - to.getX();
-    const dy = from.getY() - to.getY();
-    return dx === 0 && dy === 0 ? 0 : (Math.atan2(dx, dy) * (1024 / Math.PI)) & 2047;
+    return Direction.angleFromDeltas(to.getX() - from.getX(), to.getY() - from.getY());
   }
 
   private clientDirection(direction: { getX(): number; getY(): number } | null | undefined): number {

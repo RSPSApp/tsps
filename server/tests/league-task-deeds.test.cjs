@@ -43,6 +43,9 @@ function item(name) {
   return id;
 }
 
+/** Every league area id (league-areas.json): the default unlocks of a deed's character. */
+const EVERY_AREA = [21, 1, 2, 3, 4, 5, 6, 7, 8, 11, 20];
+
 /** A new Demonic Pacts character, logged in through the real hooks, its tutorial done. */
 function pactsCharacter(t, at = [1666, 3136, 0], areas = null) {
   const channel = { kind: "test", remoteAddress: "127.0.0.1", isOpen: () => true, send: () => true, close() {}, onData() {}, onError() {}, onClose() {} };
@@ -62,7 +65,11 @@ function pactsCharacter(t, at = [1666, 3136, 0], areas = null) {
   player.setAttribute("league:tutorial-stage", 14); // Leagues VI's tutorial over
   // A league character is bounced out of any area it has not unlocked, so a deed in
   // another area needs it unlocked before the final placing (docs/leagues.md, Areas).
-  if (areas) player.setAttribute("league:areas", areas);
+  // A task completes only with its area unlocked (docs/leagues.md, Tasks), so a deed test that does
+  // not name its areas has every area of every league; one that names them tests what they allow.
+  player.setAttribute("league:areas", areas ?? EVERY_AREA);
+  // Unlocked long ago: their quests and diaries were given then, not at this character's next login.
+  player.setAttribute("league:area-content", [...(areas ?? EVERY_AREA)]);
   player.moveTo(new core.Location(...at));
   player.needsPlacement = false;
   player.getInventory().resetItems();
@@ -92,7 +99,7 @@ async function send(f, packet, count = 10) {
   await ticks(f, count);
 }
 
-test("League Yama return greetings play one rank-appropriate line and reopen all four topics", async (t) => {
+test("League Yama return greetings: one rank-appropriate line; only the last reopens the topics (Wiki: tact above)", async (t) => {
   const spawn = [1500, 5609, 0];
   const f = pactsCharacter(t, [1503, 5608, 0]);
   f.player.setAttribute("league:type", 6);
@@ -144,17 +151,29 @@ test("League Yama return greetings play one rank-appropriate line and reopen all
       talk();
       const expectedGreeting = alternative.steps[0].npc.replace("[player name]", f.player.getDisplayName());
       assert.deepEqual((await readLines()).map(line => line.replace(/<br>/g, " ")), [expectedGreeting]);
-      assert.deepEqual(options(), expectedTopics, "return greeting must leave all four topics available");
-      if (index === 0) {
-        await choose("What have you done to the Sage?");
-        assert.ok((await readLines()).length > 0);
-        assert.deepEqual(options(), expectedTopics, "lore topics return to the menu");
+      if (index < alternatives.length - 1) {
+        assert.deepEqual(options(), [], "a greeting without {{tact|above}} ends the conversation");
+        assert.ok(!f.player.getDialogueManager().getCurrent(), "and closes the dialogue");
+        continue;
       }
+      assert.deepEqual(options(), expectedTopics, "the last greeting continues to the topics above");
+      await choose("What have you done to the Sage?");
+      assert.ok((await readLines()).length > 0);
+      assert.deepEqual(options(), expectedTopics, "lore topics return to the menu");
       await choose("Goodbye.");
-      await readLines();
+      const farewell = await readLines();
+      // Wiki: "I await your return." was seen at Mithril, Rune and Dragon rank only.
+      assert.ok(!farewell.includes("I await your return."), `no farewell line at rank ${rank}`);
       assert.deepEqual(options(), []);
     }
   }
+  f.player.setAttribute("league:tasks", { "test-yama-rank": thresholds[3] });
+  const higher = variants[prefix + "subsequent-dialogue-at-steel-or-higher-rank"][0].options;
+  roll = (higher.length - 0.5) / higher.length;
+  talk();
+  await readLines();
+  await choose("Goodbye.");
+  assert.ok((await readLines()).includes("I await your return."), "Mithril rank hears the farewell");
 });
 
 function completed(f) {
@@ -215,8 +234,8 @@ async function chop(t, f, x, y, treeDx = 1) {
   const tree = new core.GameObject(core.ObjectIdentifiers.MAGIC_TREE, new core.Location(x + treeDx, y, 0), 10, 0, null);
   core.ObjectManager.register(tree, true);
   t.after(() => core.ObjectManager.deregister(tree, true));
-  // Every roll succeeds but the bird's nest's (a nest takes a log's place).
-  t.mock.method(Math, "random", () => (new Error().stack.includes("maybeDropBirdNest") ? 0.99 : 0));
+  // Every roll succeeds but the bird's nest's (a nest takes a log's place) and the ent seed's (a seed does too).
+  t.mock.method(Math, "random", () => (/maybeDropBirdNest|maybeGiveEntSeed/.test(new Error().stack) ? 0.99 : 0));
   await send(f, { type: "object_option", id: tree.getId(), x: x + treeDx, y, action: "Chop down" }, 12);
   return f.player.getInventory().getAmount(item("Magic logs"));
 }
@@ -243,7 +262,7 @@ test("bird-nest: a nest falls from a tree being chopped (Obtain a Bird Nest)", a
   const tree = new core.GameObject(core.ObjectIdentifiers.MAGIC_TREE, new core.Location(1667, 3136, 0), 10, 0, null);
   core.ObjectManager.register(tree, true);
   t.after(() => core.ObjectManager.deregister(tree, true));
-  t.mock.method(Math, "random", () => 0); // every roll succeeds, the nest's too
+  t.mock.method(Math, "random", () => (new Error().stack.includes("maybeGiveEntSeed") ? 0.99 : 0)); // every roll succeeds, the nest's too, but no ent seed in a log's place
   await send(f, { type: "object_option", id: tree.getId(), x: 1667, y: 3136, action: "Chop down" }, 12);
   assert.ok(done(f, "obtain-a-bird-nest"), `the real Woodcutting drops a nest: ${f.messages}`);
 });
@@ -449,6 +468,11 @@ test("traps, the moon chest, a Rellekka cow bell and Sophanem pottery, only wher
   assert.equal(done(away, "successfully-hop-over-the-tripwire-in-tirannwn"), false, "a stick trap is no tripwire");
   emit(away, "regicide:trap-passed", { trap: "tripwire" });
   assert.equal(done(away, "successfully-hop-over-the-tripwire-in-tirannwn"), true);
+  // A leaves jump on its own (fresh character, so the stick pass above cannot have done it).
+  const leaves = pactsCharacter(t);
+  emit(leaves, "regicide:trap-passed", { trap: "jump" });
+  assert.equal(done(leaves, "cross-a-trap-in-isafdar"), true, "a leaves jump crosses a trap");
+  assert.equal(done(leaves, "successfully-hop-over-the-tripwire-in-tirannwn"), false, "a leaves jump is no tripwire");
   emit(away, "chests:opened", { chest: "Grubby Chest", key: "grubby" });
   assert.equal(done(away, "open-the-varlamore-moon-chest"), false);
   emit(away, "chests:opened", { chest: "Chest", key: "moon" });
@@ -975,7 +999,8 @@ test("deed: a bucket filled from a compost bin of supercompost (Fill a Bucket Wi
   core.RegionManager.loadMapFiles(bin.x, bin.y);
   const f = pactsCharacter(t);
   f.player.setAttribute("league:areas", [21, 3]); // Varlamore and Asgarnia
-  f.player.moveTo(new core.Location(bin.x - 1, bin.y, bin.z));
+  // South of it: the side the bin's access mask (7836: 27, face 0) leaves open (#7942).
+  f.player.moveTo(new core.Location(bin.x, bin.y - 1, bin.z));
   f.player.needsPlacement = false;
   // A bin rotted to supercompost and opened, as the bin's own state keeps it.
   Patches.stateFor(f.player, bin).bin = { count: 3, super: 3, tomatoes: 0, tier: 2, closedAt: 1, open: true };
@@ -1343,6 +1368,25 @@ test("burn: logs lit for a fire (Burn Some Normal Logs)", async (t) => {
   await send(f, { type: "inventory_use_on", itemId: item("Tinderbox"), slot: 0, target: { kind: "inventory", slot: 1 } }, 10);
   assert.equal(f.player.getInventory().getAmount(item("Logs")), 0, `the real Firemaking lights it: ${f.messages}`);
   assert.ok(done(f, "burn-some-normal-logs"));
+});
+
+test("burn: logs Woodsman burns as they are chopped count, Endless Harvest's doubled set too, none banked", async (t) => {
+  const f = pactsCharacter(t);
+  // Demonic Pacts' Endless Harvest (tier 1, slot 1) and Woodsman (tier 2, slot 3), their toggles on (the default).
+  f.player.setAttribute("league:relics", { 0: 1, 1: 3 });
+  const skills = f.player.getSkillManager();
+  skills.setMaxLevel(core.Skill.FIREMAKING, 99);
+  skills.setCurrentLevel(core.Skill.FIREMAKING, 99);
+  const firemaking = skills.getExperience(core.Skill.FIREMAKING);
+  const burnt = [];
+  PM.createApi("WoodsmanBurnObserver").onCustomEvent("league:log-burnt", (event) => event.player === f.player && burnt.push(event.amount));
+  assert.equal(await chop(t, f, 1666, 3136), 0, `the logs are burnt, not carried: ${f.messages}`);
+  const logs = burnt.reduce((sum, amount) => sum + amount, 0);
+  assert.ok(logs > 0 && logs % 2 === 0, `each chop burns two logs (Endless Harvest's doubled set): ${JSON.stringify(burnt)}`);
+  const magic = item("Magic logs");
+  assert.equal(f.player.getBank(core.Bank.getTabForItem(f.player, magic)).getAmount(magic), 0, "nothing banked");
+  assert.ok(skills.getExperience(core.Skill.FIREMAKING) > firemaking, "the Firemaking XP");
+  assert.ok(done(f, "burn-some-magic-logs"), `Burn Some Magic Logs: ${JSON.stringify(f.player.getAttribute("league:task-progress"))}`);
 });
 
 test("burn-food: food burnt on a fire (Burn Some Food)", async (t) => {
@@ -1867,7 +1911,7 @@ for (const row of [
     t.after(()=>{observing=false;});
     t.mock.method(Math,"random",()=>{
       const stack=new Error().stack;
-      if(stack.includes("maybeDropBirdNest")) return 0.99;
+      if(stack.includes("maybeDropBirdNest")||stack.includes("maybeGiveEntSeed")) return 0.99;
       if(stack.includes("fellingChop")) return row.draw;
       return 0;
     });
@@ -1960,17 +2004,50 @@ test("equip-count: distinct echo items, the same one twice is no new one (Equip 
   const { EquipPacketListener } = require("../dist/net/packet/impl/EquipPacketListener");
   const f = pactsCharacter(t);
   const skills = f.player.getSkillManager();
-  skills.setMaxLevel(core.Skill.ATTACK, 99);
-  skills.setCurrentLevel(core.Skill.ATTACK, 99);
-  await wearAll(f, ["Echo axe"], "Wield");
+  for (const skill of [core.Skill.ATTACK, core.Skill.STRENGTH, core.Skill.DEFENCE]) { skills.setMaxLevel(skill, 99); skills.setCurrentLevel(skill, 99); }
+  await wearAll(f, ["Infernal tecpatl"], "Wield");
   assert.ok(done(f, "equip-one-unique-echo-item"), f.messages.join(" | "));
   assert.ok(!done(f, "equip-2-unique-echo-items"), "one is not two");
   assert.equal(EquipPacketListener.unequip(f.player, core.Equipment.WEAPON_SLOT), true);
-  await wearAll(f, ["Echo axe"], "Wield");
-  assert.ok(!done(f, "equip-2-unique-echo-items"), "the same axe worn twice is still one unique item");
-  await wearAll(f, ["Echo pickaxe"], "Wield");
+  await wearAll(f, ["Infernal tecpatl"], "Wield");
+  assert.ok(!done(f, "equip-2-unique-echo-items"), "the same tecpatl worn twice is still one unique item");
+  await wearAll(f, ["V's helm"]);
   assert.ok(done(f, "equip-2-unique-echo-items"), f.messages.join(" | "));
   assert.ok(!done(f, "equip-3-unique-echo-items"));
+});
+
+test("equip-count: items merely named Echo are not Demonic Pacts echo items (Echo boots, the Raging Echoes tools)", async (t) => {
+  const f = pactsCharacter(t);
+  const skills = f.player.getSkillManager();
+  for (const skill of [core.Skill.ATTACK, core.Skill.DEFENCE]) { skills.setMaxLevel(skill, 99); skills.setCurrentLevel(skill, 99); }
+  await wearAll(f, ["Echo boots"]);
+  await wearAll(f, ["Echo axe"], "Wield");
+  assert.equal(done(f, "equip-one-unique-echo-item"), false, "Echo boots are the Colosseum's and the Echo axe a Raging Echoes relic tool");
+  const tasks = require("../plugins/modes/data/league-tasks.json").leagues[6].tasks.filter((task) => /^Equip .* unique Echo Items?$/i.test(task.name));
+  assert.equal(tasks.length, 4);
+  const uniques = ["Infernal tecpatl", "Fang of the hound", "Shadowflame quadrant", "Devil's element", "Nature's recurve", "V's helm", "King's barrage", "Lithic sceptre", "Drygore blowpipe", "Crystal blessing"];
+  for (const task of tasks) assert.deepEqual([...task.trigger.items].sort(), [...uniques].sort(), task.name);
+});
+
+test("equip-each/count: progress is kept by item, and an older save's index keys move to their items or, for the changed echo lists, are dropped", async (t) => {
+  const f = pactsCharacter(t);
+  const skills = f.player.getSkillManager();
+  for (const skill of [core.Skill.ATTACK, core.Skill.DEFENCE]) { skills.setMaxLevel(skill, 99); skills.setCurrentLevel(skill, 99); }
+  // An older save: indexes into the lists. Echo index 3 was Echo boots in the old 23-entry list (Devil's element's place now);
+  // the godswords' list is unchanged, so indexes 0-3 are still the Armadyl, Bandos, Saradomin and Zamorak godswords.
+  f.player.setAttribute("league:task-worn", {
+    "equip-2-unique-echo-items": { 3: 1 },
+    "equip-every-godsword": { 0: 1, 1: 1, 2: 1, 3: 1 },
+  });
+  await wearAll(f, ["Infernal tecpatl"], "Wield");
+  assert.ok(done(f, "equip-one-unique-echo-item"), f.messages.join(" | "));
+  assert.equal(done(f, "equip-2-unique-echo-items"), false, "the old Echo boots index is not a second echo item");
+  assert.deepEqual(Object.keys(f.player.getAttribute("league:task-worn")["equip-2-unique-echo-items"]), ["infernal tecpatl"], "kept by item name");
+  const swords = f.player.getAttribute("league:task-worn")["equip-every-godsword"];
+  assert.equal(Object.keys(swords).length, 4, "the four godswords moved to their keys");
+  assert.ok(Object.keys(swords).every((stored) => !/^\d+$/.test(stored)), Object.keys(swords).join(", "));
+  await wearAll(f, ["Ancient godsword"], "Wield");
+  assert.ok(done(f, "equip-every-godsword"), f.messages.join(" | "));
 });
 
 test("Raging Echoes unique-equipment tasks use its own catalog and real equip packets", async t => {
@@ -1981,7 +2058,7 @@ test("Raging Echoes unique-equipment tasks use its own catalog and real equip pa
     f.player.getSkillManager().setCurrentLevel(skill, 99);
   }
   await wearAll(f, ["Echo axe"], "Wield");
-  assert.equal(done(f, "equip-one-unique-echo-item"), false, "Demonic Pacts echo tools are not Raging Echoes equipment");
+  assert.equal(done(f, "equip-one-unique-echo-item"), false, "the Echo axe is not one of Raging Echoes' echo items");
   await wearAll(f, ["Amulet of the monarchs"]);
   assert.ok(done(f, "equip-one-unique-echo-item"), f.messages.join(" | "));
   await wearAll(f, ["Amulet of the monarchs"]);
@@ -2047,10 +2124,10 @@ async function objectOption(t, f, objectId, option, count = 6) {
 
 test("object-op: a chest credits only a real open, from its own success event (Open a Bronze Chest)", async (t) => {
   core.RegionManager.loadMapFiles(3511, 9724);
-  const f = pactsCharacter(t, [3510, 9723, 0]);
+  const f = pactsCharacter(t, [3510, 9723, 0], [21, 5]); // Varlamore and Morytania (Mort'ton)
   // Shades of Mort'ton: a bronze chest needs its own key; the wrong key (here none) is a refusal.
   const bronzeKey = 3450; // shadekey_bronze_bloodred
-  await objectOption(t, f, 4111, "Open", 4);
+  const chest = await objectOption(t, f, 4111, "Open", 4);
   assert.match(f.messages.join(" | "), /key/i, "the real chest complains of the key");
   assert.ok(!done(f, "open-a-bronze-chest"), `a wrong key is no open: ${f.messages.join(" | ")}`);
   // The click pipeline's own event is not the chest's success, either.
@@ -2058,7 +2135,9 @@ test("object-op: a chest credits only a real open, from its own success event (O
   assert.ok(!done(f, "open-a-bronze-chest"), "an object:operated click is not a chest:opened success");
 
   f.player.getInventory().add(new core.Item(bronzeKey), true);
-  await objectOption(t, f, 4111, "Open", 4);
+  // The same chest again (the refused open walked the player up to it, Morytania being unlocked).
+  const open = [...core.ObjectDefinition.forId(4111).getInteractions()].findIndex((action) => String(action).toLowerCase() === "open") + 1;
+  await send(f, { type: "object_option", id: 4111, x: chest.getLocation().getX(), y: chest.getLocation().getY(), clickType: open }, 4);
   assert.equal(f.player.getInventory().getAmount(bronzeKey), 0, `the real chest takes the key: ${f.messages}`);
   assert.ok(done(f, "open-a-bronze-chest"), f.messages.join(" | "));
   assert.ok(!done(f, "open-a-black-chest") && !done(f, "open-a-gold-chest"), "another metal's chest is another task");
@@ -2423,7 +2502,7 @@ test("colosseum-glory: a run\u2019s Glory reaches 40,000 and then 58,000", (t) =
 });
 
 test("motherlode-nuggets: 20 nuggets sum from the sack", (t) => {
-  const f = pactsCharacter(t, [1666, 3136, 0], [21, 2]); // Varlamore and Asgarnia (the Motherlode Mine)
+  const f = pactsCharacter(t, [1666, 3136, 0], [21, 3]); // Varlamore and Asgarnia (the Motherlode Mine)
   PM.emitCustomEvent("motherlode:nuggets", { player: f.player, amount: 19 });
   assert.ok(!done(f, "obtain-20-golden-nuggets"), "19 is short");
   PM.emitCustomEvent("motherlode:nuggets", { player: f.player, amount: 1 });
@@ -3080,6 +3159,8 @@ test("spells and item teleports: their own events complete their tasks; Degrime 
   emit("basalt:teleported", { itemId: item("Icy basalt") });
   assert.ok(done(f, "use-some-icy-basalt-to-teleport-to-weiss"));
 
+  emit("runecrafting:success", { runeId: item("Mist rune"), rolls: 4, combination: true, amountPerEssence: 1, runeAmount: 244, extractRunes: 240 });
+  assert.ok(!done(f, "craft-200-essence-into-runes"), "a runic extract's runes are not essence");
   for (const [rune, essence] of [["Air rune", 150], ["Mist rune", 50]]) emit("runecrafting:success", { runeId: item(rune), rolls: essence, amountPerEssence: 1 });
   assert.ok(done(f, "craft-any-combination-rune"), "a mist rune");
   assert.ok(done(f, "craft-200-essence-into-runes"), "200 essence, whatever the rune");
@@ -3225,7 +3306,7 @@ test("Asgarnia, Kandarin and Fremennik deeds through their plugins: lockbox, glo
 
   // The Warriors' Guild: kegs picked up one by one in Jimmy's room, the fifth completes.
   const Kegs = require("../plugins/areas/warriors-guild/Kegs.WarriorsGuild")._test;
-  player.setAttribute("league:areas", [21, 3]); // Varlamore and Asgarnia
+  player.setAttribute("league:areas", [21, 3, 4, 8]); // Varlamore and Asgarnia
   player.setLocation(new core.Location(2865, 3540, 1));
   for (const [index, keg] of [15669, 15670, 15671, 15672, 15673].entries()) {
     if (index === 4) assert.ok(!done(f, "balance-5-barrels-on-your-head"), "four kegs");
@@ -3258,6 +3339,61 @@ test("deed: the dusty key's gate opened through the real door (Unlock a gate in 
   f.player.getInventory().add(new core.Item(core.ItemIdentifiers.DUSTY_KEY), true);
   await objectOption(t, f, core.ObjectIdentifiers.GATE_57, "Open", 4);
   assert.ok(done(f, "unlock-a-gate-in-taverley-dungeon"), f.messages.join(" | "));
+});
+
+test("Barbarian Gathering: a shark caught with bare hands is a barehanded one (Barehand Catch a Shark); a harpoon's is not", (t) => {
+  const Fishing = require("../plugins/skills/Fishing.plugin");
+  const tool = Fishing.TOOLS.SHARK_HARPOON;
+  const shark = tool.fish.find((fish) => fish.id === item("Raw shark"));
+  t.mock.method(Math, "random", () => 0.99); // no big shark in place of the raw one
+  const fisher = () => {
+    const f = pactsCharacter(t);
+    f.player.setAttribute("league:relics", { 0: 2 }); // Demonic Pacts' Barbarian Gathering
+    f.player.getSkillManager().setMaxLevel(core.Skill.FISHING, 99);
+    f.player.getSkillManager().setCurrentLevel(core.Skill.FISHING, 99);
+    return f;
+  };
+  const harpooned = fisher();
+  harpooned.player.getInventory().add(new core.Item(item("Harpoon")), true);
+  Fishing.landCatch(harpooned.player, tool, Fishing.hasToolRequirements(harpooned.player, tool), [shark]);
+  assert.equal(harpooned.player.getInventory().getAmount(item("Raw shark")), 1, "a harpooned shark");
+  assert.ok(!done(harpooned, "barehand-catch-a-shark"), "a harpoon is no bare hand");
+  const bare = fisher();
+  const hands = Fishing.hasToolRequirements(bare.player, tool);
+  assert.equal(hands?.barehand, true, "no harpoon: the relic's bare hands");
+  Fishing.landCatch(bare.player, tool, hands, [shark]);
+  assert.equal(bare.player.getInventory().getAmount(item("Raw shark")), 1, `caught by hand: ${bare.messages}`);
+  assert.ok(done(bare, "barehand-catch-a-shark"), "Barehand Catch a Shark");
+});
+
+test("Barbarian Gathering: only a harpoon spot's hand catch is barehanded; a netted shrimp leaves Otto's harpoon lesson open, a tuna finishes it", (t) => {
+  const Fishing = require("../plugins/skills/Fishing.plugin");
+  t.mock.method(Math, "random", () => 0.99); // no big fish
+  const TASKED = 1, DONE = 2;
+  const fisher = () => {
+    const f = pactsCharacter(t);
+    f.player.setAttribute("league:relics", { 0: 2 }); // Barbarian Gathering
+    f.player.setAttribute("barbarian-training", { harpoon: TASKED }); // Otto asked about harpoons
+    for (const skill of [core.Skill.FISHING, core.Skill.STRENGTH]) {
+      f.player.getSkillManager().setMaxLevel(skill, 99);
+      f.player.getSkillManager().setCurrentLevel(skill, 99);
+    }
+    return f;
+  };
+  const lesson = (f) => f.player.getAttribute("barbarian-training")?.harpoon;
+  const netted = fisher();
+  const net = Fishing.TOOLS.NET;
+  const hands = Fishing.hasToolRequirements(netted.player, net);
+  assert.equal(hands?.barehand, false, "a net spot's hands are not barehanded");
+  Fishing.landCatch(netted.player, net, hands, [net.fish.find((fish) => fish.id === item("Raw shrimps"))]);
+  assert.equal(netted.player.getInventory().getAmount(item("Raw shrimps")), 1, "the shrimp is caught");
+  assert.equal(lesson(netted), TASKED, "a shrimp is no harpoon lesson");
+  const harpooned = fisher();
+  const harpoon = Fishing.TOOLS.HARPOON;
+  const tunaHands = Fishing.hasToolRequirements(harpooned.player, harpoon);
+  assert.equal(tunaHands?.barehand, true, "a harpoon spot's hands are barehanded");
+  Fishing.landCatch(harpooned.player, harpoon, tunaHands, [harpoon.fish.find((fish) => fish.id === item("Raw tuna"))]);
+  assert.equal(lesson(harpooned), DONE, "a barehanded tuna finishes the lesson (Wiki: relic holders can)");
 });
 
 test("Asgarnia, Kandarin and Fremennik deeds through their events: minnows, Castle Wars, the dusty key, the pyre ship, barehanded sharks", (t) => {
@@ -3719,9 +3855,14 @@ test("existing content: rite, Thurgo's pie, Jack's rod and a fast Corrupted Gaun
   f.player.getInventory().adds(995, 5);
   emit("npc-dialogue:action", { npcId: core.NpcIdentifiers.GRANDPA_JACK, stepId: "qkk2D3", kind: "message" });
   emit("gauntlet:timed", { corrupted: false, ticks: 400 });
-  emit("gauntlet:timed", { corrupted: true, ticks: 450 });
+  emit("gauntlet:timed", { corrupted: true, echo: true, ticks: 450 });
   assert.ok(!done(f, "complete-the-corrupted-gauntlet-in-4-30"), "4:30 flat is not less than 4:30");
-  emit("gauntlet:timed", { corrupted: true, ticks: 449 });
+  // Rsprox 237/01158 tick 9688: a normal Corrupted run of 4:24.00 (440 ticks) is not awarded.
+  emit("gauntlet:timed", { corrupted: true, echo: false, ticks: 440 });
+  emit("gauntlet:timed", { corrupted: true, ticks: 440 });
+  assert.ok(!done(f, "complete-the-corrupted-gauntlet-in-4-30"), "a normal Corrupted run does not count");
+  // Tick 10001: the Echo run of 1:38.40 (164 ticks) is.
+  emit("gauntlet:timed", { corrupted: true, echo: true, ticks: 164 });
   for (const id of ["read-the-rite-of-vile-transference", "give-thurgo-a-redberry-pie", "buy-jack-s-legendary-rod", "complete-the-corrupted-gauntlet-in-4-30"]) assert.ok(done(f, id), id);
 });
 
@@ -3767,7 +3908,7 @@ test("deed: redwood arrow shafts count per log in League IV and per shaft in VI,
   assert.ok(done(four, task));
 
   const f = pactsCharacter(t);
-  f.player.setAttribute("league:areas", [1, 2]);
+  f.player.setAttribute("league:areas", [1, 2, 20]);
   fletch(f, "Magic logs");
   fletch(f, "Redwood logs");
   fletch(f, "Redwood logs");
@@ -3951,15 +4092,15 @@ test("memoriam crystals fill the device; its rematch with the Fragment counts as
   f.player.appendDeath();
   for (let i = 0; i < 8; i++) core.TaskManager.process();
   for (const name of ["Lobster", "Abyssal whip", "Rune platebody", "Coins", "Shark"]) assert.equal(f.player.getInventory().getAmount(item(name)), 1, `${name} kept`);
-  assert.deepEqual([f.player.getLocation().getX(), f.player.getLocation().getY()], [3264, 6076], "a safe death beside the device");
+  assert.deepEqual([f.player.getLocation().getX(), f.player.getLocation().getY()], [3264, 6075], "a safe death beside the device");
   PM.emitPlayerLogout({ player: f.player });
-  assert.deepEqual([f.player.getLocation().getX(), f.player.getLocation().getY()], [3264, 6076]);
+  assert.deepEqual([f.player.getLocation().getX(), f.player.getLocation().getY()], [3264, 6075]);
   use(36491);
   const boss = f.player.getArea().getNpcs().find((npc) => npc.getDefinition().getName() === "Fragment of Seren");
   assert.ok(boss, "the Fragment stands in the arena");
   PM.emitNpcDeath({ killer: f.player, npc: boss });
   assert.ok(done(f, "defeat-the-memory-of-seren"), `${f.messages.slice(-3)}`);
-  assert.deepEqual([f.player.getLocation().getX(), f.player.getLocation().getY()], [3264, 6076]);
+  assert.deepEqual([f.player.getLocation().getX(), f.player.getLocation().getY()], [3264, 6075]);
 });
 
 test("blast mining on a real rock: one light per pot, ore rolled at the spawn's level, disintegrating", (t) => {
@@ -3980,47 +4121,136 @@ test("blast mining on a real rock: one light per pot, ore rolled at the spawn's 
   const interact = (object, option) => PM.emitObjectInteraction({ player: f.player, objectId: object.getId(), option, clickType: 1, location: at,
     object, definition: core.CacheDefinitions.getObject(object.getId()) && { id: object.getId(), getName: () => core.CacheDefinitions.getObject(object.getId()).name, getInteractions: () => [option] }, handled: false });
   const use = (id, option) => { standing = core.MapObjects.get(id, at, null) ?? standing; interact(standing, option); };
+  const tick = (n) => { for (let i = 0; i < n; i++) core.TaskManager.process(); };
+  const dropped = t.mock.method(core.ItemOnGroundManager, "registerLocation");
+  const blast = () => {
+    use(28579, "Excavate"); tick(7);
+    use(28581, "Load"); tick(1);
+    use(28583, "Light"); tick(1 + 7 + 1);
+  };
+  const collect = () => PM.emitNpcInteraction({ player: f.player, npc: npcAt(t, f, "Operator", 1, 0), npcId: 7072,
+    definition: { getName: () => "Operator", getActions: () => ["Talk-to", null, "Collect"] }, clickType: 3, handled: false });
+  const sack = () => interact({ getId: () => 28592, getLocation: () => at }, "Deposit");
   use(28579, "Excavate");
+  assert.ok(core.MapObjects.get(28579, at, null), "the rock stands until the chisel animation is done");
+  tick(7);
   assert.ok(!core.MapObjects.get(28579, at, null), "the rock left the map");
   use(28581, "Load");
+  assert.equal(inventory.getAmount(13573), 1, "the dynamite goes in a tick later");
+  tick(1);
   assert.equal(inventory.getAmount(13573), 0, "dynamite loaded");
-  const dropped = t.mock.method(core.ItemOnGroundManager, "registerLocation");
   use(28583, "Light");
+  tick(1);
   assert.ok(!core.MapObjects.get(28583, at, null), "a second Light has nothing to click");
-  for (let i = 0; i < 8; i++) core.TaskManager.process();
-  assert.equal(dropped.mock.calls.length, 3);
-  assert.deepEqual([dropped.mock.calls[0].arguments[2].getX(), dropped.mock.calls[0].arguments[2].getY()], [1471, 3870], "at the rock");
+  tick(7 + 1);
+  assert.equal(dropped.mock.calls.length, 1, "one blasted ore per blast");
+  assert.deepEqual([dropped.mock.calls[0].arguments[2].getX(), dropped.mock.calls[0].arguments[2].getY()], [1472, 3870], "in front of the rock (this one faces east)");
+  tick(69);
+  assert.ok(core.MapObjects.get(28579, at, null), "the hard rock is back 69 ticks after the blast");
+  inventory.adds(13573, 1);
+  blast();
+  assert.equal(dropped.mock.calls.length, 2);
   skills.setCurrentLevel(core.Skill.MINING, 43); // the level at spawn counts, not this
-  for (const call of dropped.mock.calls.slice(0, 2)) inventory.add(call.arguments[1].clone());
-  interact({ getId: () => 28592, getLocation: () => at }, "Deposit");
+  for (const call of dropped.mock.calls) inventory.add(call.arguments[1].clone());
+  sack();
   assert.equal(inventory.getAmount(13575), 0);
-  PM.emitNpcInteraction({ player: f.player, npc: npcAt(t, f, "Operator", 1, 0), npcId: 7072,
-    definition: { getName: () => "Operator", getActions: () => ["Talk-to", null, "Collect"] }, clickType: 3, handled: false });
+  collect();
   assert.equal(inventory.getAmount(452), 2, `${f.messages.slice(-4)}`);
   assert.ok(done(f, "obtain-runite-ore-at-the-blast-mine"));
-  inventory.add(dropped.mock.calls[2].arguments[1].clone());
-  for (let i = 0; i < 100; i++) core.TaskManager.process();
+  tick(69);
   inventory.adds(13573, 1);
-  use(28579, "Excavate"); use(28581, "Load"); use(28583, "Light");
-  for (let i = 0; i < 8; i++) core.TaskManager.process();
-  assert.equal(dropped.mock.calls.length, 6);
-  for (const call of dropped.mock.calls.slice(3)) inventory.add(call.arguments[1].clone());
-  core.ItemOnGroundManager.registers(f.player, dropped.mock.calls[0].arguments[1].clone()); // first batch, dropped again
-  const batch = dropped.mock.calls[0].arguments[1].getMetaValue("blast-mine:batch");
+  blast();
+  assert.equal(dropped.mock.calls.length, 3);
+  inventory.add(dropped.mock.calls[2].arguments[1].clone());
+  tick(100);
+  inventory.adds(13573, 1);
+  blast();
+  assert.equal(dropped.mock.calls.length, 4);
+  inventory.add(dropped.mock.calls[3].arguments[1].clone());
+  core.ItemOnGroundManager.registers(f.player, dropped.mock.calls[2].arguments[1].clone()); // first batch, dropped again
+  const batch = dropped.mock.calls[2].arguments[1].getMetaValue("blast-mine:batch");
   const lying = () => core.World.getItems().filter((g) => !g.isPendingRemoval() && g.getItem().getMetaValue("blast-mine:batch") === batch).length;
   assert.ok(lying() > 0, "the re-dropped ore is on the ground");
-  for (let i = 0; i < 192; i++) core.TaskManager.process();
-  assert.equal(inventory.getAmount(13575), 3, "the later blast does not refresh the first batch's expiry");
+  tick(192);
+  assert.equal(inventory.getAmount(13575), 1, "the later blast does not refresh the first batch's expiry");
   assert.equal(lying(), 0, "re-dropped ore disintegrates with its batch");
   skills.setCurrentLevel(core.Skill.MINING, 75);
-  interact({ getId: () => 28592, getLocation: () => at }, "Deposit");
-  PM.emitNpcInteraction({ player: f.player, npc: npcAt(t, f, "Operator", 1, 0), npcId: 7072,
-    definition: { getName: () => "Operator", getActions: () => ["Talk-to", null, "Collect"] }, clickType: 3, handled: false });
+  sack();
+  collect();
   assert.equal(inventory.getAmount(452), 2, "boosting at deposit cannot turn an earlier low-level blast into runite");
-  assert.equal(inventory.getAmount(448), 3);
+  assert.equal(inventory.getAmount(448), 1);
   inventory.add(dropped.mock.calls[3].arguments[1].clone());
   PM.emitPlayerLogout({ player: f.player, username: f.player.getUsername() });
   assert.equal(inventory.getAmount(13575), 0, "logout destroys held blasted ore");
+});
+
+test("blast mining follows the live recording: animations, sounds, fuse, damage, graphics, respawn", (t) => {
+  core.RegionManager.loadMapFiles(1471, 3870);
+  const f = pactsCharacter(t, [1470, 3870, 0], [20]);
+  const player = f.player;
+  const inventory = player.getInventory();
+  const sender = player.getPacketSender();
+  const seqs = [], sounds = [], graphics = [], hits = [], voices = [], areaSounds = [], hitObjects = [];
+  const PlayerHitSounds = require("../plugins/combat/PlayerHitSounds.plugin");
+  t.mock.method(PlayerHitSounds, "playOwnHurtSound", (who) => voices.push(who));
+  t.mock.method(core.Sounds, "playAreaSound", (s) => areaSounds.push([s.soundId, s.x, s.y, s.delay ?? 0, s.radius]));
+  t.mock.method(player, "performAnimation", (animation) => seqs.push(animation.getId?.() ?? animation.id));
+  t.mock.method(sender, "sendSoundEffect", (id) => (sounds.push(id), sender));
+  t.mock.method(sender, "sendGlobalGraphic", (graphic, location) => (graphics.push([graphic.id, location.getX(), location.getY()]), sender));
+  t.mock.method(player.getCombat().getHitQueue(), "addPendingDamage", (list) => (hitObjects.push(...list), hits.push(...list.map((h) => h.getDamage()))));
+  const dropped = t.mock.method(core.ItemOnGroundManager, "registerLocation");
+  player.getSkillManager().setCurrentLevel(core.Skill.MINING, 99);
+  for (const id of [1755, 590, 13573]) inventory.adds(id, 1);
+  const at = new core.Location(1471, 3870, 0);
+  let standing = core.MapObjects.get(28579, at, null);
+  const use = (id, option) => {
+    standing = core.MapObjects.get(id, at, null) ?? standing;
+    PM.emitObjectInteraction({ player, objectId: id, option, clickType: 1, location: at, object: standing,
+      definition: { id, getName: () => core.CacheDefinitions.getObject(id).name, getInteractions: () => [option] }, handled: false });
+  };
+  const tick = (n) => { for (let i = 0; i < n; i++) core.TaskManager.process(); };
+  const stands = (id) => !!core.MapObjects.get(id, at, null);
+  use(28579, "Excavate"); use(28579, "Excavate"); // a double click is one excavation
+  assert.deepEqual(seqs, [3102]);
+  assert.deepEqual(sounds, [1553]);
+  tick(6);
+  assert.ok(stands(28579) && player.getSkillManager().getExperience(core.Skill.MINING) === 0);
+  tick(1);
+  assert.ok(stands(28581), "the cavity appears seven ticks after the chisel starts");
+  use(28581, "Load");
+  assert.equal(seqs.at(-1), 832);
+  assert.ok(stands(28581));
+  tick(1);
+  assert.ok(stands(28583));
+  use(28583, "Light");
+  assert.deepEqual([seqs.at(-1), sounds.at(-1)], [3687, 2598]);
+  tick(1);
+  assert.ok(stands(28585));
+  const firemaking = player.getSkillManager().getExperience(core.Skill.FIREMAKING);
+  assert.ok(firemaking >= 50);
+  tick(6);
+  assert.ok(stands(28585) && hits.length === 0, "the fuse burns seven ticks");
+  tick(1);
+  assert.ok(stands(28587) && !stands(28579), "the rock is destroyed, not restored");
+  assert.ok(hits.length === 1 && hits[0] >= 12 && hits[0] <= 13, `${hits}`);
+  assert.ok(!sounds.some((id) => [518, 511, 520].includes(id)), "no fixed hurt/block trio");
+  assert.equal(voices.length, 0, "the hurt voice plays when the hit lands");
+  hitObjects[0].notifyApplied(12);
+  assert.equal(voices.length, 1, "the own hurt voice, through the hit-sound setting, once the hit lands");
+  assert.deepEqual(graphics.map((g) => g.slice(0, 1)).slice(-2), [[157], [86]]);
+  assert.deepEqual(graphics.at(-1), [86, 1472, 3870], "the smoke puff is on the blast tick, in front of the rock");
+  assert.deepEqual(areaSounds.slice(-2), [[163, 1471, 3870, 0, 5], [1930, 1472, 3870, 25, 4]]);
+  assert.equal(dropped.mock.calls.length, 0, "the ore lands a tick later");
+  tick(1);
+  assert.equal(dropped.mock.calls.length, 1);
+  const ore = dropped.mock.calls[0].arguments;
+  assert.equal(ore[1].getAmount(), 1);
+  assert.deepEqual([ore[2].getX(), ore[2].getY()], [1472, 3870], "in front of the rock");
+  assert.equal(graphics.filter((g) => g[0] === 86).length, 1, "the smoke is not repeated with the ore");
+  tick(67);
+  assert.ok(stands(28587), "still destroyed 68 ticks after the blast");
+  tick(1);
+  assert.ok(stands(28579), "the hard rock is back 69 ticks after the blast");
 });
 
 test("a jar stored in the boss lair display", (t) => {
@@ -4194,8 +4424,17 @@ test("one-off uses: ring in the forge, herring on the Grand Tree, sweets to a gh
   assert.ok(done(f, "destroy-the-one-ring-to-rule-them-all"), `${f.messages}`);
   useOn(347, 1967);
   assert.ok(done(f, "use-a-herring-on-a-mighty-tree"));
+  // Using the sweets on a ghast does nothing (rsprox 237/01149 tick 2130): the item stays and nothing is awarded.
   inventory.adds(10476, 1);
-  PM.emitItemOnNpc({ player: f.player, target: {}, item: new core.Item(10476), itemId: 10476, definition: { getName: () => "Ghast" }, npcId: 945, slot: 0, handled: false });
+  const feed = { player: f.player, target: {}, item: new core.Item(10476), itemId: 10476, definition: { getName: () => "Ghast" }, npcId: 945, slot: 0, handled: false };
+  PM.emitItemOnNpc(feed);
+  assert.equal(feed.handled, false, "no plugin takes sweets used on a ghast");
+  assert.equal(inventory.getAmount(10476), 1);
+  assert.ok(!done(f, "feed-a-ghast-some-sweets"), "use alone is no feeding");
+  // Tick 2203: a ghast's backpack attack rots another food; the task waits for the sweets.
+  PM.emitCustomEvent("nature-spirit:food-rotted", { player: f.player, itemId: 379 });
+  assert.ok(!done(f, "feed-a-ghast-some-sweets"), "a rotted lobster is not the sweets");
+  PM.emitCustomEvent("nature-spirit:food-rotted", { player: f.player, itemId: 10476 });
   assert.ok(done(f, "feed-a-ghast-some-sweets"));
 });
 
@@ -4206,6 +4445,7 @@ test("a dense jungle cleared, a Paramaya ticket bought, mithril smelted at the V
   assert.ok(!done(f, "fully-clear-a-dense-jungle"));
   jungle("dense");
   assert.ok(done(f, "fully-clear-a-dense-jungle"), `${f.messages}`);
+  assert.ok(f.messages.some((line) => line.includes("completed a medium task: <col=FE206A>Fully clear a dense jungle</col>")), `the line names the task as the list does: ${f.messages}`);
   f.player.getInventory().adds(995, 100);
   const kaleb = npcAt(t, f, "Kaleb Paramaya", 1, 0);
   PM.emitNpcInteraction({ player: f.player, npc: kaleb, npcId: kaleb.getId(), definition: kaleb.getDefinition(), clickType: 1, handled: false });
@@ -4219,9 +4459,26 @@ test("a dense jungle cleared, a Paramaya ticket bought, mithril smelted at the V
   }
   assert.equal(f.player.getInventory().getAmount(619), 1, "a ticket");
   assert.equal(f.player.getInventory().getAmount(995), 65);
-  assert.ok(done(f, "sleep-in-paramaya-inn"));
+  assert.ok(!done(f, "sleep-in-paramaya-inn"), "buying the ticket is not sleeping (rsprox 237/01102 tick 13811 vs 13840)");
   PM.emitCustomEvent("skills:produced", { player: f.player, itemId: item("Mithril bar"), amount: 1 });
   assert.ok(!done(f, "smelt-a-mithril-bar-in-a-volcanic-fissure"), "no volcanic furnace here");
+});
+
+test("Paramaya Inn: the ticket is spent at the dormitory ladder, which awards the task (rsprox 242/930036 tick 6173)", async (t) => {
+  core.RegionManager.loadMapFiles(2861, 2995);
+  const ladder = core.CacheDefinitions.getLocId("paramayaladderup");
+  assert.equal(ladder, 2268);
+  assert.equal(require("../plugins/areas/ParamayaInn.plugin").members, true, "Shilo Village is members-only");
+  // With no ticket the ladder's own answer stands and nothing is awarded.
+  const none = pactsCharacter(t, [2861, 2995, 1]);
+  await objectOption(t, none, ladder, "Climb-up", 8);
+  assert.ok(!done(none, "sleep-in-paramaya-inn"), "no ticket, no award");
+  const f = pactsCharacter(t, [2861, 2995, 1]);
+  f.player.getInventory().adds(619, 2);
+  await objectOption(t, f, ladder, "Climb-up", 8);
+  assert.ok(done(f, "sleep-in-paramaya-inn"), `${f.messages}`);
+  assert.equal(f.player.getInventory().getAmount(619), 1, "one ticket taken, one kept");
+  assert.equal(f.player.getLocation().getZ(), 2, "the climb follows");
 });
 
 test("Kaleb refuses before the purchase message when coins or ticket space are missing", (t) => {
@@ -4396,14 +4653,41 @@ test("headbang beside Ket'sal K'uk (emote slot 15)", async (t) => {
   assert.ok(done(f, "headbang-with-ket-sal-k-uk"));
 });
 
-test("a Penguin Agility lap needs all four sections in order", (t) => {
-  const f = pactsCharacter(t, [2634, 4054, 0], [8]);
-  const I = core.ObjectIdentifiers;
-  const hop = (id) => PM.emitObjectInteraction({ player: f.player, objectId: id, option: "Cross", clickType: 1, location: f.player.getLocation(), object: { getId: () => id, getDefinition: () => undefined, getLocation: () => f.player.getLocation() }, handled: false });
-  for (const id of [I.STEPPING_STONE_18, I.ICE, I.SNOW_JUMP]) hop(id);
-  assert.ok(!done(f, "complete-the-penguin-agility-course"), "the icicles were skipped");
-  for (const id of [I.STEPPING_STONE_18, I.STEPPING_STONE_19, I.ICICLES, I.ICE, I.SNOW_JUMP]) hop(id);
+test("a Penguin Agility lap needs its sections in order: the pool, the stones, the ice, then the fence door", async (t) => {
+  const f = pactsCharacter(t, [2653, 4039, 1], [8]);
+  f.player.setAttribute("quest.cold_war.stage", 105);
+  const at = (x, y, z = 1) => { f.player.moveTo(new core.Location(x, y, z)); f.player.needsPlacement = false; };
+  const click = (id, x, y) => PM.emitObjectInteraction({ player: f.player, objectId: id, option: "Cross", clickType: 1, location: { x, y, z: 1 },
+    object: { getId: () => id, getDefinition: () => undefined, getLocation: () => new core.Location(x, y, 1) }, handled: false });
+  // The fence gate is a pass-through gate in Doors, which asks the quest first (door:toggle).
+  const gate = () => PM.emitCustomEvent("door:toggle", { player: f.player, objectId: 21172, clickType: 1, location: { x: 2652, y: 4039, z: 1 },
+    object: { getId: () => 21172, getLocation: () => new core.Location(2652, 4039, 1) }, handled: false });
+  const random = Math.random;
+  Math.random = () => 0.99; // no slip
+  t.after(() => { Math.random = random; });
+  at(2653, 4039);
+  gate();
+  await ticks(f, 3);
+  assert.ok(!done(f, "complete-the-penguin-agility-course"), "the door alone is no lap");
+  // Out of the crusher pool's exit: section 1.
+  at(2630, 4057, 0);
+  const exit = new core.Location(2629, 4057, 0);
+  f.player.moveTo(exit);
+  PM.emitPlayerLocationChange({ player: f.player, previous: new core.Location(2630, 4057, 0), location: exit });
+  assert.equal(f.player.getLocation().getZ(), 1, `${f.player.getLocation()}`);
+  // The last jump stone: section 2.
+  at(2635, 4063);
+  click(21133, 2635, 4065);
+  await ticks(f, 4);
+  // The last glitter: section 3.
+  at(2665, 4070);
+  click(21155, 2664, 4070);
+  await ticks(f, 4);
+  at(2653, 4039);
+  gate();
+  await ticks(f, 3);
   assert.ok(done(f, "complete-the-penguin-agility-course"), `${f.messages.slice(-3)}`);
+  assert.equal(f.player.getAttribute("cold-war:penguin-laps"), 1);
 });
 
 test("an ent's flower stepped on; an ent seed exchanged for a nest", (t) => {
@@ -4433,6 +4717,44 @@ test("an ent's flower stepped on; an ent seed exchanged for a nest", (t) => {
   assert.equal(inventory.getAmount(31018), 0);
   assert.ok([5074, 22798, 5070, 5071, 5072].some((id) => inventory.getAmount(id) === 1));
   assert.ok(done(f, "exchange-an-ent-seed-with-an-ent"));
+});
+
+// Wiki (Ent seed): one of six results is a clue nest. It names no tier, so the nest is a beginner one; a player
+// who already owns that tier's clue gets another nest, and the other results still come at the other draws.
+test("an ent seed can be exchanged for a clue nest, or another nest for a player who owns that clue", (t) => {
+  const f = pactsCharacter(t);
+  const inventory = f.player.getInventory();
+  const I = core.ItemIdentifiers;
+  const ent = core.NPC.create(core.CacheDefinitions.getNpcId("ent_totems_ent_destination_1"), f.player.getLocation().clone());
+  const exchange = () => PM.emitItemOnNpc({ player: f.player, target: ent, item: new core.Item(31018), itemId: 31018,
+    definition: ent.getCurrentDefinition(f.player), npcId: ent.getContentId(f.player), slot: 0, handled: false });
+  const nests = () => [5074, 22798, 5070, 5071, 5072].filter((id) => inventory.getAmount(id) > 0);
+  const nestOrBox = () => [I.CLUE_NEST_BEGINNER_, I.SCROLL_BOX_BEGINNER_].filter((id) => inventory.getAmount(id) > 0);
+  const random = t.mock.method(Math, "random", () => 0.99);
+  inventory.adds(31018, 2);
+  exchange();
+  assert.equal(inventory.getAmount(31018), 1);
+  assert.equal(nestOrBox().length, 1, `the sixth result is a beginner clue nest or scroll box: ${inventory.getItems().map((i) => i?.getId())}`);
+  assert.deepEqual(nests(), [], "no other nest with it");
+  assert.ok(done(f, "exchange-an-ent-seed-with-an-ent"));
+  exchange();
+  assert.equal(inventory.getAmount(31018), 0);
+  assert.equal(nests().length, 1, "owning that tier's clue, the next clue-nest draw gives another nest");
+
+  // After X Marks the Spot the clue nest is a scroll box, and its empty nest falls to the ground.
+  inventory.resetItems();
+  inventory.adds(31018, 1);
+  const dropped = [];
+  const emit = PM.emitCustomEvent.bind(PM);
+  t.mock.method(PM, "emitCustomEvent", (name, payload) => {
+    emit(name, payload);
+    if (name === "quest:is-complete" && payload.key === "x_marks_the_spot") payload.complete = true;
+  });
+  t.mock.method(core.ItemOnGroundManager, "registers", (_player, item) => dropped.push(item.getId()));
+  exchange();
+  assert.deepEqual(nestOrBox(), [I.SCROLL_BOX_BEGINNER_]);
+  assert.deepEqual(dropped, [I.BIRD_NEST_6], "the empty nest drops");
+  random.mock.restore();
 });
 
 test("the Chasm of Fire's recorded lift rides down to the third level", async (t) => {
@@ -4670,7 +4992,7 @@ test("Trailblazer Reloaded: Resurrect Crops completes its task only when the cro
   const spell = core.CacheDefinitions.getSpellByName("Resurrect Crops");
   const patch = Data.CACHE.patches.find((each) => each.type === Data.CROPS.get("RANARR").type);
   const setup = (status) => {
-    const f = pactsCharacter(t, [patch.x, patch.y, patch.z], [1, 2, 4, 7]);
+    const f = pactsCharacter(t, [patch.x, patch.y, patch.z], [1, 2, 4, 7, 20]);
     f.player.setAttribute("league:type", 4);
     const skills = f.player.getSkillManager();
     skills.setMaxLevels(core.Skill.MAGIC, 99, false).setExperiences(core.Skill.MAGIC, 13034431, false).setCurrentLevels(core.Skill.MAGIC, 78, false);
@@ -4713,7 +5035,7 @@ test("Trailblazer Reloaded shares the deeds of its identical Demonic Pacts tasks
   const leagues = require("../plugins/modes/data/league-tasks.json").leagues;
   const theirs = (id) => [6, 5].map((n) => triggers[n][id] ?? leagues[n].tasks.find((task) => task.id === id)?.trigger).find(Boolean);
   for (const id of shared) assert.deepEqual(triggers[4][id], theirs(id), id);
-  const f = pactsCharacter(t, [2650, 3400, 0], [1, 2, 4, 7]);
+  const f = pactsCharacter(t, [2650, 3400, 0], [1, 2, 4, 7, 3, 5, 8, 11, 20]);
   f.player.setAttribute("league:type", 4);
   PM.emitCustomEvent("fishing-guild:entered", { player: f.player });
   PM.emitCustomEvent("penguin-agility:lap", { player: f.player });
@@ -4841,7 +5163,7 @@ test("Trailblazer Reloaded, Varrock: pet a stray dog (rsprox 1723 tick 10337), r
 });
 
 test("Trailblazer Reloaded siblings of Demonic Pacts deeds: Sepulchre 8:00, Farming Guild mid tier, Blast Mine adamantite", (t) => {
-  const f = pactsCharacter(t, [2650, 3400, 0], [1, 2, 4, 7]);
+  const f = pactsCharacter(t, [2650, 3400, 0], [1, 2, 4, 7, 5, 8, 20]);
   f.player.setAttribute("league:type", 4);
   const emit = (name, payload) => PM.emitCustomEvent(name, { player: f.player, ...payload });
   emit("hallowed-sepulchre:floor-completed", { floor: 5, time: 801 });
@@ -5117,7 +5439,7 @@ test("native public Scurrius death gives the helper its explicit non-MVP table",
 
 
 test("Leagues IV gaps 4: Barrows sets worn together over time, and a kill in Karuulm without protective boots", (t) => {
-  const f = pactsCharacter(t, [3222, 3218, 0], [1, 20]);
+  const f = pactsCharacter(t, [3222, 3218, 0], [1, 20, 5]);
   f.player.setAttribute("league:type", 4);
   f.player.moveTo(new core.Location(1300, 10200, 0));
   f.player.needsPlacement = false;
@@ -5149,7 +5471,7 @@ test("Leagues IV gaps 4: Barrows sets worn together over time, and a kill in Kar
 
 test("Trailblazer Reloaded: transform into Uri, flex by The Guns", async (t) => {
   core.RegionManager.loadMapFiles(3210, 3420);
-  const f = pactsCharacter(t, [3210, 3420, 0], [1]);
+  const f = pactsCharacter(t, [3210, 3420, 0], [1, 4]);
   f.player.setAttribute("league:type", 4);
   const sender = f.player.getPacketSender();
   sender.sendVarbit(core.CacheDefinitions.getVarbitId("emote_uri_transform"), 1);
@@ -5164,7 +5486,7 @@ test("Trailblazer Reloaded: transform into Uri, flex by The Guns", async (t) => 
 });
 
 test("Leagues IV gaps 3: a Clueless scroll read, the Keep lever's Edgeville pull that lands, the last lighthouse jump and a matching tribal mask and Broodoo shield", async (t) => {
-  const f = pactsCharacter(t, [3153, 3922, 0], [1, 11, 8]);
+  const f = pactsCharacter(t, [3153, 3922, 0], [1, 11, 8, 2]);
   f.player.setAttribute("league:type", 4);
   const inventory = f.player.getInventory();
 
@@ -5218,7 +5540,7 @@ test("Leagues IV gaps 3: a Clueless scroll read, the Keep lever's Edgeville pull
 });
 
 test("Leagues IV gaps 5: Open on bone seeds raises a Skeleton Mage beside the player that dies a few ticks later", async (t) => {
-  const f = pactsCharacter(t, [3222, 3218, 0], [1]);
+  const f = pactsCharacter(t, [3222, 3218, 0], [1, 4]);
   f.player.setAttribute("league:type", 4);
   const inventory = f.player.getInventory();
   inventory.adds(7950, 1);
@@ -5241,14 +5563,14 @@ test("Leagues IV gaps 5: Open on bone seeds raises a Skeleton Mage beside the pl
 });
 
 test("Leagues IV gaps 5: a cat sold to a West Ardougne civilian", (t) => {
-  const f = pactsCharacter(t, [3222, 3218, 0], [1]);
+  const f = pactsCharacter(t, [3222, 3218, 0], [1, 4]);
   f.player.setAttribute("league:type", 4);
   PM.emitCustomEvent("civilian-cats:sold", { player: f.player, itemId: core.ItemIdentifiers.PET_CAT, price: 100 });
   assert.ok(done(f, "trade-in-a-cat-for-death-runes"), f.messages.join(" | "));
 });
 
 test("Leagues IV gaps 5: a chaos core bound at the Chaos Altar", (t) => {
-  const f = pactsCharacter(t, [3222, 3218, 0], [1]);
+  const f = pactsCharacter(t, [3222, 3218, 0], [1, 3]);
   f.player.setAttribute("league:type", 4);
   PM.emitCustomEvent("runecrafting:cores-bound", { player: f.player, itemId: 26000, cores: 1, runeAmount: 11 });
   assert.ok(!done(f, "craft-a-chaos-rune-using-a-chaos-core"), "some other item");
@@ -5257,11 +5579,11 @@ test("Leagues IV gaps 5: a chaos core bound at the Chaos Altar", (t) => {
 });
 
 test("Leagues IV gaps 2: each deed event completes its task, and only the right one", (t) => {
-  const f = pactsCharacter(t, [3222, 3218, 0], [1]);
+  const f = pactsCharacter(t, [3222, 3218, 0], [1, 6, 20]);
   f.player.setAttribute("league:type", 4);
   const emit = (name, data) => PM.emitCustomEvent(name, { player: f.player, ...data });
-  emit("novelty:used", { use: "ghast-fed" });
-  assert.ok(!done(f, "use-a-herring-on-a-tree"), "another novelty use");
+  emit("nature-spirit:food-rotted", { itemId: 10476 });
+  assert.ok(!done(f, "use-a-herring-on-a-tree"), "another event");
   emit("queen-of-thieves:conrad-murdered", {});
   assert.ok(done(f, "brutally-murder-conrad-king"));
   emit("shantay-pass:port-sarim-jailed", {});
@@ -5279,7 +5601,7 @@ test("Leagues IV gaps 2: each deed event completes its task, and only the right 
 });
 
 test("Leagues IV gaps 2: a herring on a real tree, not a stump, patch or spirit tree; Molch's altar while poisoned; Ponts's last line", (t) => {
-  const f = pactsCharacter(t, [3222, 3218, 0], [1, 20]);
+  const f = pactsCharacter(t, [3222, 3218, 0], [1, 20, 4]);
   f.player.setAttribute("league:type", 4);
   const inventory = f.player.getInventory();
   inventory.adds(core.ItemIdentifiers.RAW_HERRING, 1);
@@ -5445,6 +5767,8 @@ test("deed: the Revenant Caves' Emblem Trader buys an ancient medallion for coin
   assert.equal(inventory.getAmount(MEDALLION), 2, "the crater's trader and a log buy nothing");
   assert.ok(!done(f, "trade-with-the-emblem-trader"));
   await send(f, { type: "item_on_npc", targetIndex: trader.getIndex(), itemId: MEDALLION, slot: 27, widgetId: 149 << 16 }, 4);
+  assert.ok(!done(f, "trade-with-the-emblem-trader"), "nothing is traded before the confirmation");
+  core.MultiChatboxPrompt.handleInterfaceActionClick({ player: f.player, buttonId: core.MultiChatboxPrompt.OPTIONS_WIDGET_ID, groupId: 219, slot: 1, action: 1 });
   assert.equal(inventory.get(26)?.getId(), MEDALLION, "the first medallion stays when the second slot is sold");
   assert.equal(inventory.get(27)?.getId(), core.ItemIdentifiers.COINS, "the coins reuse the clicked slot");
   assert.equal(inventory.getAmount(MEDALLION), 1, "one medallion is sold and the other stays");
@@ -5453,13 +5777,17 @@ test("deed: the Revenant Caves' Emblem Trader buys an ancient medallion for coin
   assert.ok(done(f, "trade-with-the-emblem-trader"), `${f.messages}`);
 });
 
-for (const sessions of [1, 2, 3]) {
+for (const inProgress of [false, true]) for (const sessions of [1, 2, 3]) {
   for (const offered of [24999, 25000]) {
-    test(`Atlas post-quest Talk-to retraining: ${sessions} earlier sessions and ${offered} coins`, async t => {
+    test(`Atlas ${inProgress ? "mid-quest" : "post-quest"} Talk-to retraining: ${sessions} earlier sessions and ${offered} coins`, async t => {
       const f = pactsCharacter(t, [3029, 3464, 0], [1, 3]);
       f.player.setAttribute("league:type", 4);
       const quest = require("../plugins/quests/QuestRuntime").questNamed("Below Ice Mountain");
-      quest.setStage(f.player, quest.completionValue);
+      if (inProgress) {
+        // Below Ice Mountain started, Checkal's errand past Atlas's first workout (15).
+        quest.setStage(f.player, 1);
+        f.player.setAttribute("quest.below_ice_mountain.checkal", 15);
+      } else quest.setStage(f.player, quest.completionValue);
       f.player.setAttribute("quest.below_ice_mountain.atlas-sessions", sessions);
       const inventory = f.player.getInventory();
       inventory.add(new core.Item(core.ItemIdentifiers.COINS, offered), false);
@@ -5784,45 +6112,201 @@ test('7455 Hotfoot: actual Fishing delivery counts accepted cooked swordfish, in
   assert.equal(done(noRecipe,task),false,'no cooked recipe is no cooked swordfish');
 });
 
-test('7455 Ent trail: production startup ent creates a flower and native movement/area processing credits its step', t => {
-  const flowerIds=['ent_totems_trail_part_0','ent_totems_trail_part_1'].map(name=>core.CacheDefinitions.getLocId(name));
-  assert.ok(flowerIds.every(Number.isInteger));
-  const flowers=[];
-  const register=core.ObjectManager.register.bind(core.ObjectManager);
-  t.mock.method(core.ObjectManager,'register',(object,...args)=>{
-    if(flowerIds.includes(object.getId()))flowers.push(object);
-    return register(object,...args);
-  });
-  for(let tick=0;tick<80&&!flowers.length;tick++)core.TaskManager.process();
-  assert.ok(flowers.length,'the real startup ent task registers its visible flowers');
-  const at=flowers[0].getLocation();
-  const f=pactsCharacter(t,[at.getX(),at.getY(),at.getZ()],[1,21]);
-  assert.equal(done(f,'step-onto-an-ent-trail'),false,'standing/teleporting on the tile is not a step');
-  core.RegionManager.loadMapFiles(at.getX(),at.getY());
-  const queue=f.player.getMovementQueue();
-  let moved=false;
-  for(const [dx,dy] of [[-1,0],[1,0],[0,-1],[0,1],[-1,-1],[1,1]]){
-    f.player.setLocation(at.transform(dx,dy));f.player.needsPlacement=false;f.player.setArea(null);
-    queue.reset();queue.beginCycle();queue.addSteps(at);queue.process();
-    if(f.player.getLocation().equals(at)&&queue.didMoveThisCycle()){
-      require('../dist/game/model/areas/AreaManager').AreaManager.process(f.player);moved=true;break;
-    }
+test("Hotfoot: its cooked fish count as food cooked (Successfully Cook 5 Pieces of Food), each fish once", (t) => {
+  const Fishing = require("../plugins/skills/Fishing.plugin");
+  const f = pactsCharacter(t);
+  f.player.setAttribute("league:relics", { 1: 1 });
+  f.player.getEquipment().setItem(core.Equipment.FEET_SLOT, new core.Item(core.ItemIdentifiers.SEARING_BOOTS));
+  for (const skill of [core.Skill.COOKING, core.Skill.FISHING]) {
+    f.player.getSkillManager().setMaxLevel(skill, 99);
+    f.player.getSkillManager().setCurrentLevel(skill, 99);
   }
-  assert.equal(moved,true,'a real adjacent native movement step reaches the flower');
-  assert.equal(f.player.getArea()?.constructor.name,'AuburnValleyTrails');
-  assert.equal(done(f,'step-onto-an-ent-trail'),true,'actual native step reaches the canonical task event');
+  const progress = () => (f.player.getAttribute("league:task-progress") ?? {})["successfully-cook-5-pieces-of-food"] ?? 0;
+  for (let i = 0; i < 4; i++) Fishing.giveCatch(f.player, item("Raw shrimps"), 1, 10);
+  assert.equal(f.player.getInventory().getAmount(item("Shrimps")), 4, "the boots cook the catch");
+  assert.equal(progress(), 4, "one a fish");
+  assert.ok(!done(f, "successfully-cook-5-pieces-of-food"), "four cooked");
+  Fishing.giveCatch(f.player, item("Raw shrimps"), 1, 10);
+  assert.ok(done(f, "successfully-cook-5-pieces-of-food"), "five cooked by the boots");
 });
 
+test("7455 Ent trail: walking over the reported pair grants task credit and activates the perk", async (t) => {
+  const first = [1369, 3344];
+  const second = [1367, 3342];
+  const task = "step-onto-an-ent-trail";
+  const f = pactsCharacter(t, [...first, 0], [1, 21]);
+  const charges = core.CacheDefinitions.getVarbitId("ent_totems_trail_xp_buff_actions");
+  const sender = f.player.getPacketSender();
+  const { encodeLocAnim, encodeSound, encodeTileSpotAnim } = require("../dist/net/protocol/ClientProtocol");
+  const outgoing = t.mock.method(f.player.getSession(), "sendClientPacket");
+  const animation = core.CacheDefinitions.getSeqId("nature_ent01_trail01_active_idle");
+  const bloom = core.CacheDefinitions.getSpotanimId("druidicspirit_bloom_spotanim");
+  assert.equal(animation, 12346, "cache sequence named in the recording");
+  assert.equal(bloom, 263, "cache bloom graphic named in the recording");
+  const inactive = core.CacheDefinitions.getSeqId("nature_ent01_trail01_inactive_idle");
+  assert.equal(inactive, 12344, "cache sequence used when another trail opens");
+  const flowerAnimations = (part, tile, sequence = animation) => {
+    const id = core.CacheDefinitions.getLocId(`ent_totems_trail_part_${part}`);
+    const flower = core.ObjectManager.objectsAt(new core.Location(...tile, 0)).find((object) => object.getId() === id);
+    const expected = encodeLocAnim(id, ...tile, 0, flower.getType(), flower.getFace(), sequence);
+    return outgoing.mock.calls.filter(({ arguments: [packet] }) => packet.equals(expected)).length;
+  };
+  // Live sends synth_sound 10393 with each step's animation and 10385 with the bloom (232/03127, 242/900262).
+  const soundsOf = (id) => {
+    const expected = encodeSound(id, { loops: 1, delay: 0 });
+    return outgoing.mock.calls.filter(({ arguments: [packet] }) => packet.equals(expected)).length;
+  };
+  const bloomsAt = (tile) => {
+    const expected = encodeTileSpotAnim(bloom, ...tile, 0, 0, 0);
+    return outgoing.mock.calls.filter(({ arguments: [packet] }) => packet.equals(expected)).length;
+  };
+  core.RegionManager.loadMapFiles(...first);
 
-test('7455 Tlati boundary: real Woodcutting task uses the tree tile, not the adjacent player', async t => {
-  const id='chop-a-tree-in-the-tlati-rainforest';
-  const outside=pactsCharacter(t,[1321,3166,0],[1,21]);
-  assert.ok(await chop(t,outside,1321,3166)>0,'logs really awarded from tree on existing authored boundary');
-  assert.equal(done(outside,id),true,'tree 1322,3166 is in the existing hardwood-derived bounds');
-  const inside=pactsCharacter(t,[1322,3166,0],[1,21]);
-  assert.ok(await chop(t,inside,1322,3166,-1)>0,'logs really awarded from tree outside that boundary');
-  assert.equal(done(inside,id),false,'player inside cannot make an outside tree count');
+  for (const [part, tile] of [first, second].entries()) {
+    const id = core.CacheDefinitions.getLocId(`ent_totems_trail_part_${part}`);
+    const at = new core.Location(...tile, 0);
+    const flowerExists = () => core.ObjectManager.objectsAt(at).some((object) => object.getId() === id);
+    for (let tick = 0; tick < 80 && !flowerExists(); tick++) core.TaskManager.process();
+    assert.ok(flowerExists(), "the production Ent places the flower from the report");
+  }
+
+  f.player.process();
+  assert.equal(done(f, task), false, "standing on a flower does not count as stepping");
+  const walk = async ([worldX, worldY], run = false) => {
+    await send(f, { type: "move", worldX, worldY, modifierFlags: 0, run }, 0);
+    f.player.process();
+    assert.deepEqual([f.player.getLocation().getX(), f.player.getLocation().getY()], [worldX, worldY]);
+  };
+
+  await walk([1370, 3344]);
+  await walk([1368, 3344], true);
+  assert.equal(f.player.getMovementQueue().didRunThisCycle(), true, "the first flower was the intermediate run tile");
+  assert.equal(done(f, task), true, "the real movement packet grants the task after one flower");
+  assert.equal(sender.getVarbit(charges), 0, "one flower alone grants no XP perk");
+  assert.equal(flowerAnimations(0, first), 1, "the first flower plays the active sequence");
+  assert.equal(flowerAnimations(1, second), 0, "the other flower waits for its own step");
+  assert.equal(bloomsAt(first), 0, "one flower does not play the activation bloom");
+  assert.equal(bloomsAt(second), 0, "the bloom waits for the completing step");
+  assert.equal(soundsOf(10393), 1, "the first flower step plays its sound");
+  assert.equal(soundsOf(10385), 0, "no completion sound before the pair completes");
+
+  const Trails = require("../plugins/minigames/valetotems/Trails.ValeTotems");
+  const otherPair = { parts: [] };
+  const otherFirst = [1367, 3343];
+  Trails.placeFlower(otherPair, 0, new core.Location(...otherFirst, 0));
+  Trails.placeFlower(otherPair, 1, new core.Location(1366, 3343, 0));
+  t.after(() => Trails.removePair(otherPair));
+
+  await walk(otherFirst);
+  assert.equal(flowerAnimations(0, first, inactive), 1, "switching trails closes the first flower");
+  assert.equal(flowerAnimations(0, otherFirst), 1, "the newly stepped flower opens on the same tick");
+  assert.equal(sender.getVarbit(charges), 0, "steps on different trails do not grant the perk");
+
+  await walk(second);
+  assert.equal(flowerAnimations(0, otherFirst, inactive), 1, "returning to the first trail closes the other half-open flower");
+  assert.equal(sender.getVarbit(charges), 0, "the reset flower no longer counts toward completion");
+  assert.equal(flowerAnimations(1, second), 1, "the second flower opens as a new first step");
+  assert.equal(bloomsAt(second), 0, "the restarted pair has not bloomed yet");
+
+  await walk([1368, 3343]);
+  await walk(first);
+  assert.equal(sender.getVarbit(charges), 4, "stepping both flowers again activates the perk");
+  assert.ok(f.messages.some((message) => message.includes("You feel closer to the ent!")));
+  assert.equal(flowerAnimations(0, first), 2, "stepping the reset flower reopens it");
+  assert.equal(bloomsAt(first), 1, "the bloom is at the completing flower");
+  assert.equal(soundsOf(10393), 4, "every new step plays the step sound: first, other pair, restarted, completing");
+  assert.equal(soundsOf(10385), 1, "the completing step plays the completion sound with the bloom");
+
+  await walk([1368, 3343]);
+  await walk(otherFirst);
+  assert.equal(flowerAnimations(0, otherFirst), 2, "the other unfinished pair also restarts");
+  assert.equal(sender.getVarbit(charges), 4, "starting a new pair preserves earned charges");
+  await walk(second);
+  assert.equal(flowerAnimations(1, second), 1, "a completed pair stays complete after switching");
+  assert.equal(bloomsAt(second), 0, "a completed pair does not bloom again");
+  assert.equal(bloomsAt(first), 1, "the original pair blooms once");
 });
+
+test("Civitas workshop: both cache ovens count only after a piece is fired there", async (t) => {
+  const id = core.ObjectIdentifiers.POTTERY_OVEN_2;
+  const task = "use-the-pottery-oven-in-civitas";
+  const unfired = item("Unfired bowl");
+  const { CREATION_MENU_GROUP_ID, CREATION_MENU_FIRST_ITEM_COMPONENT } = require("../dist/net/packet/PacketSender");
+  const fire = async (f, x, y, itemOnOven) => {
+    const inventory = f.player.getInventory();
+    const option = { type: "object_option", id, x, y, action: "Fire" };
+    await send(f, option, 3);
+    assert.equal(done(f, task), false, "a click with no pottery earns no credit");
+    assert.ok(!f.player.getCreationMenu());
+    f.player.getSkillManager().setCurrentLevel(core.Skill.CRAFTING, 30);
+    inventory.add(new core.Item(unfired), true);
+    const packet = itemOnOven
+      ? { type: "item_on_object", itemId: unfired, slot: inventory.getSlotForItemId(unfired), widgetId: 149 << 16, objectId: id, x, y }
+      : option;
+    await send(f, packet, 4);
+    assert.equal(done(f, task), false, "opening the firing menu earns no credit");
+    const index = f.player.getCreationMenu()?.getItems().indexOf(unfired) ?? -1;
+    assert.ok(index >= 0, f.messages.join(" | "));
+    const widgetId = (CREATION_MENU_GROUP_ID << 16) | (CREATION_MENU_FIRST_ITEM_COMPONENT + index);
+    await send(f, { type: "dialogue_continue", widgetId, childIndex: 1 }, 10);
+    assert.equal(inventory.getAmount(item("Bowl")), 1, "the normal Crafting action fires a bowl");
+  };
+
+  for (const x of [1764, 1767]) {
+    const y = 3094;
+    const f = pactsCharacter(t, [x, y + 1, 0], [1, 21]);
+    assert.ok(core.MapObjects.get(id, new core.Location(x, y, 0), null), "use the city oven from the cache");
+    await fire(f, x, y, x === 1767);
+    assert.equal(done(f, task), true);
+  }
+  const away = pactsCharacter(t, [1666, 3136, 0], [1, 21]);
+  const otherOven = new core.GameObject(id, new core.Location(1667, 3136, 0), 10, 0, null);
+  core.ObjectManager.register(otherOven, true);
+  t.after(() => core.ObjectManager.deregister(otherOven, true));
+  await fire(away, 1667, 3136, false);
+  assert.equal(done(away, task), false, "the same oven ID away from the workshop does not count");
+});
+
+test("7455 Tlati: chopping the rainforest's actual ordinary tree counts outside the old hardwood bounds", async (t) => {
+  const task = "chop-a-tree-in-the-tlati-rainforest";
+  const treeId = core.ObjectIdentifiers.TREE_168;
+  const f = pactsCharacter(t, [1329, 3099, 0], [1, 21]);
+  f.player.getSkillManager().setCurrentLevel(core.Skill.WOODCUTTING, 99);
+  f.player.getInventory().add(new core.Item(item("Rune axe")), true);
+  core.RegionManager.loadMapFiles(1330, 3099);
+  assert.ok(core.MapObjects.get(treeId, new core.Location(1330, 3099, 0), null), "the cache places a normal tree outside the old boxes");
+  t.mock.method(Math, "random", () => (/maybeDropBirdNest|maybeGiveEntSeed/.test(new Error().stack) ? 0.99 : 0));
+  await send(f, { type: "object_option", id: treeId, x: 1330, y: 3099, action: "Chop down" }, 12);
+  assert.ok(f.player.getInventory().getAmount(item("Logs")) > 0, "the genuine rainforest tree yields logs");
+  assert.equal(done(f, task), true);
+
+  const outside = pactsCharacter(t, [1399, 3100, 0], [1, 21]);
+  assert.ok(await chop(t, outside, 1399, 3100) > 0, "a successful chop at the outer edge");
+  assert.equal(done(outside, task), false, "the outside tree does not count even when the player is inside");
+
+  const valley = pactsCharacter(t, [1357, 3184, 0], [1, 21]);
+  valley.player.getSkillManager().setCurrentLevel(core.Skill.WOODCUTTING, 99);
+  valley.player.getInventory().add(new core.Item(item("Rune axe")), true);
+  core.RegionManager.loadMapFiles(1358, 3184);
+  await send(valley, { type: "object_option", id: core.ObjectIdentifiers.DEAD_TREE, x: 1358, y: 3184, action: "Chop down" }, 12);
+  assert.ok(valley.player.getInventory().getAmount(item("Logs")) > 0, "the cache-placed Auburn Valley dead tree yields logs");
+  assert.equal(done(valley, task), false, "an Auburn Valley chop does not count as a Tlati Rainforest chop");
+
+  // Cache trees on opposite sides of the southern cut. Both are in the old task area.
+  for (const [x, y, id, expected] of [
+    [1274, 2989, treeId, true],
+    [1383, 2980, core.ObjectIdentifiers.TREE_3, false],
+  ]) {
+    const coast = pactsCharacter(t, [x - 1, y, 0], [1, 21]);
+    coast.player.getSkillManager().setCurrentLevel(core.Skill.WOODCUTTING, 99);
+    coast.player.getInventory().add(new core.Item(item("Rune axe")), true);
+    assert.ok(core.MapObjects.get(id, new core.Location(x, y, 0), null), `cache tree at ${x}, ${y}`);
+    await send(coast, { type: "object_option", id, x, y, action: "Chop down" }, 12);
+    assert.ok(coast.player.getInventory().getAmount(item("Logs")) > 0, `successful chop at ${x}, ${y}`);
+    assert.equal(done(coast, task), expected, `Tlati task credit at ${x}, ${y}`);
+  }
+});
+
 
 test('7455 Hotfoot Knapsack: accepted cooked output counts once; partial/full/kind refusals never invent products', t => {
   const Fishing=require('../plugins/skills/Fishing.plugin');
@@ -5885,4 +6369,157 @@ test('7455 Hotfoot Knapsack: accepted cooked output counts once; partial/full/ki
     assert.equal(progress(refused),0,closed?'closed Knapsack':'fourth-kind refusal');
     assert.equal(done(refused,task),false);
   }
+});
+
+test("Amulet of the Eye worn under the Al Kharid portal, not away from it", async (t) => {
+  for (const [at, expected] of [[[3345, 3292, 0], true], [[3345, 3270, 0], false]]) {
+    const f = pactsCharacter(t, at, [1, 6]);
+    f.player.setAttribute("league:type", 4);
+    f.player.setAttribute("league:areas", [1, 6]);
+    f.player.moveTo(new core.Location(...at));
+    assert.equal(f.player.getLocation().getY(), at[1], "stands where the test puts it");
+    f.player.getInventory().add(new core.Item(item("Amulet of the Eye")), true);
+    await inventoryOption(f, "Amulet of the Eye", "Wear", 2, 2);
+    assert.equal(done(f, "equip-the-amulet-of-the-eye-under-the-portal"), expected, `${at}: ${f.messages.join(" | ")}`);
+  }
+});
+
+test("Leagues V: the north Lumbridge staircase, a Varrock cabbage, a Gorak's gem, a gang boss and the Hunters' loot sacks", async (t) => {
+  const at5 = (at) => {
+    const f = pactsCharacter(t);
+    f.player.setAttribute("league:type", 5);
+    f.player.setAttribute("league:areas", [1, 2, 3]);
+    f.player.moveTo(new core.Location(...at));
+    f.player.needsPlacement = false;
+    return f;
+  };
+  const climb = async (y, action = "Climb-up", z = 1) => {
+    core.RegionManager.loadMapFiles(3206, y);
+    const f = at5([3206, y, 0]);
+    await send(f, { type: "object_option", id: 56230, x: 3204, y, action }, 12);
+    assert.equal(f.player.getLocation().getZ(), z, `climbed at ${y} ${f.player.getLocation().toString()} ${f.messages}`);
+    return f;
+  };
+  assert.ok(!done(await climb(3207), "use-the-northern-staircase-in-lumbridge"), "the south staircase");
+  assert.ok(done(await climb(3229), "use-the-northern-staircase-in-lumbridge"));
+  assert.ok(done(await climb(3229, "Top-floor", 2), "use-the-northern-staircase-in-lumbridge"), "Top-floor goes up from the bottom floor too");
+
+  core.RegionManager.loadMapFiles(3227, 3386);
+  const picker = at5([3226, 3386, 0]);
+  await send(picker, { type: "object_option", id: 1161, x: 3227, y: 3386, action: "Pick" }, 6);
+  assert.ok(done(picker, "pick-a-cabbage-in-varrock"), `${picker.messages}`);
+
+  const f = pactsCharacter(t);
+  f.player.setAttribute("league:type", 5);
+  const roll = (npcId, name) => PM.emitCustomEvent("npc-drops:roll", { player: f.player, npc: null, npcId, drops: [{ itemId: item(name), amount: 1 }], countKill: false });
+  roll(core.NpcIdentifiers.GOBLIN, "Uncut ruby");
+  roll(1834, "Iron halberd");
+  assert.ok(!done(f, "get-a-gem-from-a-gorak"), "a goblin's ruby and a Gorak's halberd");
+  roll(1834, "Uncut ruby");
+  assert.ok(done(f, "get-a-gem-from-a-gorak"));
+  killWith(f, "Gang boss");
+  assert.ok(done(f, "defeat-a-gang-boss"));
+  for (const tier of ["adept", "master"]) {
+    const sack = core.ItemIdentifiers[`HUNTERS_LOOT_SACK_${tier.toUpperCase()}_`];
+    f.player.getInventory().resetItems();
+    f.player.getInventory().adds(sack, 1);
+    const id = `open-${tier === "adept" ? "an-adept" : "a-master"}-hunter-s-loot-sack`;
+    assert.ok(!done(f, id), `${tier} unopened`);
+    assert.ok(PM.emitItemAction({ player: f.player, itemId: sack, item: f.player.getInventory().getItems()[0], slot: 0, clickType: 1, option: "Open", handled: false }));
+    assert.ok(done(f, id), `${tier} opened: ${f.messages}`);
+  }
+});
+
+test("Have a conversation with a cat: a grown cat understood (catspeak amulet), not a kitten or a purr", async (t) => {
+  const cases = [["Cat", "Catspeak amulet", true], ["Cat", "Catspeak amulet(e)", true], ["Cat", null, false], ["Kitten", "Catspeak amulet", false]];
+  for (const [name, amulet, expected] of cases) {
+    const f = pactsCharacter(t);
+    f.player.setAttribute("league:type", 4);
+    if (amulet) f.player.getEquipment().setItem(core.Equipment.AMULET_SLOT, new core.Item(amulet.endsWith("(e)") ? core.ItemIdentifiers.CATSPEAK_AMULET_E_ : core.ItemIdentifiers.CATSPEAK_AMULET, 1));
+    let id = core.NpcIdentifiers.CAT_2;
+    if (name === "Kitten") for (id = 5591; core.NpcDefinition.forId(id).getName() !== "Kitten"; id++);
+    assert.equal(core.NpcDefinition.forId(id).getName(), name);
+    const at = f.player.getLocation();
+    const cat = core.NPC.create(id, new core.Location(at.getX() + 1, at.getY(), at.getZ()));
+    core.World.getNpcs().add(cat);
+    t.after(() => core.World.getNpcs().remove(cat));
+    await send(f, { type: "npc_option", index: cat.getIndex(), clickType: 3 }, 4);
+    assert.equal(done(f, "have-a-conversation-with-a-cat"), expected, `${name} ${amulet}: ${f.messages.join(" | ")} active=${f.player.getDialogueManager().isActive()}`);
+  }
+});
+
+test("deed (Raging Echoes): the Certer kebab, Shayzien (5) smithing and the Charos rum line (Wiki: Certer, Shayzien armour, Transcript:Customs officer)", (t) => {
+  const f = pactsCharacter(t);
+  f.player.setAttribute("league:type", 5);
+  const kebab = core.ItemIdentifiers.KEBAB;
+  PM.emitCustomEvent("random-events:reward", { player: f.player, itemId: kebab, amount: 1, source: null });
+  assert.ok(!done(f, "obtain-a-kebab-from-the-certer-brothers"), "another event's kebab");
+  PM.emitCustomEvent("random-events:reward", { player: f.player, itemId: kebab, amount: 1, source: "certer" });
+  assert.ok(done(f, "obtain-a-kebab-from-the-certer-brothers"));
+  PM.emitCustomEvent("skills:produced", { player: f.player, itemId: 13357, amount: 1 });
+  assert.ok(!done(f, "smith-shayzien-5"), "a (1) piece");
+  PM.emitCustomEvent("skills:produced", { player: f.player, itemId: 13381, amount: 1 });
+  assert.ok(done(f, "smith-shayzien-5"));
+  const line = (npcId) => { const e = { player: f.player, step: { player: f.player }, npcId, text: "This is not the Karamja rum we are looking for." }; PM.emitCustomEvent("npc-dialogue:line", e); e.after?.(); };
+  line(1);
+  assert.ok(!done(f, "smuggle-some-rum"));
+  line(14984);
+  assert.ok(done(f, "smuggle-some-rum"));
+  assert.ok(!done(f, "stun-a-monster"));
+  PM.emitCustomEvent("thieving:blackjack-knockout", { player: f.player, npcId: 3549 });
+  assert.ok(!done(f, "stun-a-monster"), "a Knock-Out is not the combat stun (rsprox 1757: two Knock-Outs award nothing)");
+  PM.emitCustomEvent("combat:blackjack-stun", { player: f.player, ticks: 2 });
+  assert.ok(done(f, "stun-a-monster"), "a blackjack's combat stun (rsprox 1757 t21614)");
+});
+
+test("deed (Raging Echoes): Capture 10 sandworms counts ten sandworm catches", (t) => {
+  const f = pactsCharacter(t);
+  f.player.setAttribute("league:type", 5);
+  const catchOne = (method) => PM.emitCustomEvent("hunter:success", { player: f.player, method, xp: 10 });
+  for (let i = 0; i < 9; i++) catchOne("sandworms");
+  catchOne("herbiboar");
+  assert.ok(!done(f, "capture-10-sandworms"));
+  catchOne("sandworms");
+  assert.ok(done(f, "capture-10-sandworms"));
+});
+
+test("deed: Get a chair to follow you completes in Trailblazer Reloaded and Raging Echoes on chair:followed", (t) => {
+  for (const league of [4, 5]) {
+    const f = pactsCharacter(t);
+    f.player.setAttribute("league:type", league);
+    assert.ok(!done(f, "get-a-chair-to-follow-you"));
+    PM.emitCustomEvent("chair:followed", { player: f.player });
+    assert.ok(done(f, "get-a-chair-to-follow-you"), `league ${league}`);
+  }
+});
+
+test("deed (Raging Echoes): Grandpa Jack's rod and Meztlan's banishment are credited at their lines (RSProx 4182 t4039; Wiki: Grandpa Jack)", (t) => {
+  const f = pactsCharacter(t);
+  f.player.setAttribute("league:type", 5);
+  const line = (npcId, text) => { const e = { player: f.player, step: { player: f.player }, npcId, text }; PM.emitCustomEvent("npc-dialogue:line", e); e.after?.(); };
+  const said = "I used to work downstairs... but I started using the lab after hours for my own projects and the supervisor found out. Now I've been assigned to rooftop duty to look after the plants.";
+  line(1, said);
+  assert.ok(!done(f, "investigate-meztlan"), "another NPC");
+  line(13922, said);
+  assert.ok(done(f, "investigate-meztlan"));
+  assert.ok(!done(f, "obtain-jack-s-legendary-rod"));
+  PM.emitCustomEvent("fishing-contest:rod-bought", { player: f.player });
+  assert.ok(done(f, "obtain-jack-s-legendary-rod"));
+});
+
+test("Trailblazer League (2020): Daeyalt shards, 60 clean agility tickets and the Prince Awowogei back", (t) => {
+  const f = pactsCharacter(t);
+  const { player } = f;
+  player.setAttribute("league:type", 2);
+  PM.emitCustomEvent("daeyalt:converted", { player, amount: 1999 });
+  assert.equal(done(f, "convert-2-000-daeyalt-shards-into-essence"), false, "1999 is short");
+  PM.emitCustomEvent("daeyalt:converted", { player, amount: 2000 });
+  assert.equal(done(f, "convert-2-000-daeyalt-shards-into-essence"), true);
+  PM.emitCustomEvent("brimhaven-agility-arena:streak", { player, tickets: 59 });
+  assert.equal(done(f, "receive-60-agility-arena-tickets-with-no-mistakes"), false, "59 is short");
+  PM.emitCustomEvent("brimhaven-agility-arena:streak", { player, tickets: 60 });
+  assert.equal(done(f, "receive-60-agility-arena-tickets-with-no-mistakes"), true);
+  player.getEquipment().setItem(core.Equipment.CAPE_SLOT, new core.Item(item("Princely monkey"), 1));
+  PM.emitCustomEvent("equipment:changed", { player });
+  assert.equal(done(f, "equip-a-prince-awowogei-monkey-back"), true);
 });

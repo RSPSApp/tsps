@@ -203,7 +203,10 @@ module.exports = {
     }, undefined, "Open the store");
 
     api.registerCommand("timeplayed", ({ player }) => {
-      player.forceChat(`I've been playing for ${Misc.getFormattedPlayTime(player)}.`);
+      // The Character Summary's Time Played: the saved total plus this session.
+      const time = { player, milliseconds: 0 };
+      api.emitCustomEvent("account:play-time", time);
+      player.forceChat(`I've been playing for ${Misc.getFormattedPlayTime(time.milliseconds)}.`);
       return true;
     }, undefined, "Say your play time");
 

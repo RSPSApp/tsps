@@ -39,6 +39,8 @@ const SCRIPT_QJ_RESET = 5240;
 const SCRIPT_QJ_SCROLL = 2523;
 // Journal text is navy, names and places dark red; the line widgets default to black.
 const JOURNAL_TEXT_COLOUR = "<col=000080>";
+/** The dark red of a journal's key words (the client's @qj_highlight@). */
+const JOURNAL_HIGHLIGHT_COLOUR = "<col=800000>";
 /** latest_quest_journal: the quest table row of the journal or overview last opened. */
 const LATEST_QUEST_JOURNAL_VARP = 3679;
 
@@ -61,6 +63,8 @@ const SCRIPT_QJ_OVERVIEW_SETUP = 6821;
 /** "I can start this quest by " is written by the setup script; the file holds the rest. */
 const START_TEXT = require("./data/quest-start-text.json");
 const START_SENTENCE = /^I can start this (?:mini)?quest by (.+)$/;
+/** A colour tag a journal line opens on, before "I can start this quest by". */
+const LEADING_COLOUR = /^\s*<col=[0-9a-f]{6}>/i;
 
 // "Show on Map": the world map, marking the quest's start (script3331 on worldmap:map_noclick).
 const WORLD_MAP_NOCLICK = (595 << 16) | 3;
@@ -211,14 +215,6 @@ function refreshQuestRequirements({ player }) {
   refreshQuestList(player);
 }
 
-/**
- * The login bootstrap's sendTabInterface(6) sends the all-spells-unlocked varps
- * after the player-login hooks, clobbering cache NPC transform varps that share
- * storage with quest varps (e.g. Drezel's varp 302). sendQuestVarps (below) is
- * bound to player:bootstrap-complete to re-send the real stages.
- */
-
-
 function journalLines(quest, player, row) {
   return typeof quest.buildJournal === "function" ? quest.buildJournal(player, quest, { row }) : [];
 }
@@ -326,18 +322,32 @@ function journalWidgets(quest, player) {
 /**
  * How the overview says the quest starts, after "I can start this quest by": from the data file
  * (Wiki journal transcripts and live captures), else from the quest's own not-started journal
- * line, which may wrap over several lines. Null when neither has one.
+ * line, which may wrap over several lines. That line may open on its own colour tag (navy, as live
+ * writes journal lines); the setup script colours the sentence itself. Null when neither has one.
  */
 function startSentence(row, lines) {
   const known = START_TEXT[row.displayname?.[0]];
   if (known) return known;
   const plain = (line) => String(line ?? "").replace(/<[^>]*>/g, "");
-  const first = lines.findIndex((line) => START_SENTENCE.test(String(line ?? "")));
+  const coloured = (line) => String(line ?? "").replace(/@qj_normal@/g, JOURNAL_TEXT_COLOUR)
+    .replace(/@qj_highlight@/g, JOURNAL_HIGHLIGHT_COLOUR);
+  const bare = (line) => coloured(line).replace(LEADING_COLOUR, "");
+  const first = lines.findIndex((line) => START_SENTENCE.test(bare(line)));
   if (first < 0) return null;
   let last = first;
   while (last < lines.length - 1 && !/[.!?]\s*$/.test(plain(lines[last])) && plain(lines[last + 1])) last++;
-  const sentence = lines.slice(first, last + 1).join(" ").replace(/\s+/g, " ").trim();
-  return START_SENTENCE.exec(sentence.replace(/<\/col>/g, JOURNAL_TEXT_COLOUR))[1];
+  const sentence = bare(lines.slice(first, last + 1).map(coloured).join(" ").replace(/\s+/g, " ").trim())
+    .replace(/<\/col>/g, JOURNAL_TEXT_COLOUR)
+    // A tag followed by another (a wrapped line opening on its own colour) is never seen.
+    .replace(/<col=[0-9a-f]{6}>(\s*)(<col=[0-9a-f]{6}>)/gi, "$2$1");
+  // Nor one repeating the colour already in effect (navy where a wrapped line reopens on it).
+  let current = JOURNAL_TEXT_COLOUR;
+  const tidy = sentence.replace(/<col=[0-9a-f]{6}>/gi, (tag) => {
+    if (tag.toLowerCase() === current) return "";
+    current = tag.toLowerCase();
+    return tag;
+  });
+  return START_SENTENCE.exec(tidy)[1];
 }
 
 /** Players' open quest overview: player -> the quest's cache row, for "Show on Map". */
@@ -430,6 +440,10 @@ function rewardLines(quest, player) {
 
 /** The key of the quest whose completion scroll each player last opened (completionScrollKey). */
 const completionScrolls = new WeakMap();
+/** A completion scroll waiting for the open chatbox to close, by player: { quest, questPoints }. */
+const pendingCompletedScrolls = new WeakMap();
+/** Players whose completion rewards are being applied just before their completion scroll opens. */
+const preparingCompletionScrolls = new WeakSet();
 
 /**
  * Which quest's completion scroll the player has (or last had) open: a quest that acts once its
@@ -462,7 +476,8 @@ function openCompletedScroll(player, quest, questPoints) {
     ? quest.scrollItemId(player)
     : quest.scrollItemId ?? quest.rewardItemId;
   if (scrollItemId !== undefined) {
-    packet.sendItemOnInterfaces((COMPLETED_GROUP << 16) | COMPLETED_REWARD_ITEM_CHILD, scrollItemId, 1);
+    // `scrollItemZoom`: the model's recorded zoom, when live sets one (Recipe for Disaster: 400).
+    packet.sendItemOnInterfaces((COMPLETED_GROUP << 16) | COMPLETED_REWARD_ITEM_CHILD, scrollItemId, quest.scrollItemZoom ?? 1);
     // `scrollItemPosition`: where live places the model for this quest (if_setposition), when captured.
     const position = quest.scrollItemPosition;
     if (position) packet.sendInterfacePosition?.((COMPLETED_GROUP << 16) | COMPLETED_REWARD_ITEM_CHILD, position[0], position[1]);
@@ -486,32 +501,80 @@ function chatboxOpen(player) {
 
 /**
  * Completion scroll entry point. Rewards, jingle and message fire immediately in
- * complete(); the scroll has to wait when the completion happens inside an open
- * chatbox, because the hand-in dialogue closes the interface right after the
- * action returns (sendInterfaceRemoval) and would wipe it. Polls a tick at a time
- * until the dialogue/prompt is gone, then opens it. A player who logs out while
- * waiting gets no scroll.
+ * complete(); when no chatbox is open the scroll opens immediately too, in the same
+ * tick. During a conversation the hand-in dialogue closes the interface right after
+ * the action returns (sendInterfaceRemoval), which would wipe a scroll opened inside
+ * it, so the scroll waits for that close: the sender's after-removal queue opens it
+ * once the turn's interface changes have settled (still that tick), with a one-tick
+ * poll fallback for callers whose chatbox is not a real packet sender. A player who
+ * logs out while waiting gets no scroll.
  */
 function showCompletedScroll(player, quest, questPoints) {
   if (player.isRegistered?.() === false) return;
-  const { CountdownTask, TaskManager } = coreApi ?? {};
-  // Always defer at least a tick: during a hand-in action the dialogue manager already
-  // reports inactive, but NpcDialogues still sends sendInterfaceRemoval right after the
-  // action returns and would wipe a scroll opened now.
-  if (!CountdownTask || !TaskManager) {
+  if (!chatboxOpen(player)) {
+    pendingCompletedScrolls.delete(player);
     openCompletedScroll(player, quest, questPoints);
     return;
   }
-  TaskManager.submit(
+  const pending = { quest, questPoints };
+  pendingCompletedScrolls.set(player, pending);
+  const sender = player.getPacketSender?.();
+  if (typeof sender?.afterInterfaceRemoval === "function") {
+    sender.afterInterfaceRemoval(() => openPendingCompletedScroll(player));
+  }
+  const { CountdownTask, TaskManager } = coreApi ?? {};
+  if (!CountdownTask || !TaskManager) {
+    if (typeof sender?.afterInterfaceRemoval !== "function") {
+      pendingCompletedScrolls.delete(player);
+      openCompletedScroll(player, quest, questPoints);
+    }
+    return;
+  }
+  const poll = () => TaskManager.submit(
     new CountdownTask(player, 1, () => {
-      if (player.isRegistered?.() === false) return;
-      if (chatboxOpen(player)) {
-        showCompletedScroll(player, quest, questPoints);
+      if (pendingCompletedScrolls.get(player) !== pending) return;
+      if (player.isRegistered?.() === false) {
+        pendingCompletedScrolls.delete(player);
         return;
       }
+      if (chatboxOpen(player)) {
+        poll();
+        return;
+      }
+      pendingCompletedScrolls.delete(player);
       openCompletedScroll(player, quest, questPoints);
     })
   );
+  poll();
+}
+
+/** Open a completion scroll queued behind a chatbox once its interface removal has run. */
+function openPendingCompletedScroll(player) {
+  const pending = pendingCompletedScrolls.get(player);
+  if (!pending) return;
+  if (chatboxOpen(player)) {
+    const sender = player.getPacketSender?.();
+    if (typeof sender?.afterInterfaceRemoval === "function") {
+      sender.afterInterfaceRemoval(() => openPendingCompletedScroll(player));
+    }
+    return;
+  }
+  pendingCompletedScrolls.delete(player);
+  if (player.isRegistered?.() === false) return;
+  openCompletedScroll(player, pending.quest, pending.questPoints);
+}
+
+/**
+ * skill-level-up:hold: live keeps a quest reward's level-up (message, graphic and pop-up)
+ * back while its completion scroll is being opened, queued or up, announcing it the tick
+ * after the player closes the scroll (rsprox 243/921981 t795->t797->t798, 922261
+ * t714->t716->t717, 922415 t679->t681->t682).
+ */
+function holdLevelUpForCompletionScroll(request) {
+  const player = request?.player;
+  if (!player) return;
+  if (preparingCompletionScrolls.has(player) || pendingCompletedScrolls.has(player)
+    || player.getInterfaceId?.() === COMPLETED_GROUP) request.hold = true;
 }
 
 /**
@@ -615,6 +678,7 @@ function registerQuestWidgets(api) {
   // SideJournalDefaults asks for the list when it mounts the quest tab.
   api.onCustomEvent("quest:list-refresh", ({ player }) => refreshQuestList(player, true));
   api.onPlayerLevelUp?.(refreshQuestRequirements);
+  api.onCustomEvent("skill-level-up:hold", holdLevelUpForCompletionScroll);
   api.onCustomEvent("quest:is-complete", answerIsComplete);
   api.onCustomEvent("quest:is-started", answerIsStarted);
   api.onCustomEvent("quest:get-stage", answerGetStage);
@@ -675,7 +739,7 @@ function closeBook(player) {
   const book = openBooks.get(player);
   if (!book) return;
   openBooks.delete(player);
-  if (!book.indexed) {
+  if (!book.indexed || book.reading) {
     player.getPacketSender().sendVarbit?.(BUSY_VARBIT, 0);
     // The reset stops the reading pose, not an animation the closing action has just started.
     const current = player.getAnimation?.();
@@ -730,11 +794,20 @@ function showBookPage(player) {
 /**
  * The cache's indexed book (680), as live sends it for Atlax's Diary: `spreads` are [left, right]
  * line lists; a `{ index }` line is a contents entry that opens `spreadOf(index)` when clicked.
- * The index-jump button (shown past the first spread) returns to the contents.
+ * The index-jump button (shown past the first spread) returns to the contents. `reading` sets busy and the
+ * reading pose while it is open, as the Cocktail guide does (cleared on close); the diaries do neither.
  */
-function openIndexedBook(player, { title, spreads, spreadOf }, onClose) {
+function openIndexedBook(player, { title, spreads, spreadOf, reading }, onClose) {
   if (!spreads.length) return;
-  openBooks.set(player, { indexed: true, title, spreads, spreadOf, page: 0, onClose });
+  closeOtherModal(player, INDEXED_BOOK_GROUP);
+  // Another indexed book shares interface 680, so opening over the guide closes nothing and no
+  // interface:closed fires; the replacing book inherits the duty to clear busy and the pose.
+  const wasReading = openBooks.get(player)?.reading === true;
+  openBooks.set(player, { indexed: true, reading: reading === true || wasReading, title, spreads, spreadOf, page: 0, onClose });
+  if (reading) {
+    player.getPacketSender().sendVarbit?.(BUSY_VARBIT, 1);
+    readingAnimation(player, BOOK_READ_ANIMATION);
+  }
   showIndexedBookPage(player);
 }
 
@@ -825,8 +898,7 @@ function turnBookPage(event) {
  * Sends each quest's saved stage in its varp on login. The client reads them for more than the
  * quest list: the cache shows locs and NPCs by quest progress (the Grand Exchange spirit tree
  * only has Travel once Tree Gnome Village's varp says complete). setStage sends a varp only
- * when it changes, so without this a relog left them all at 0. Stage 0 is sent too: the login
- * bootstrap clobbers shared varps, so unstarted quests must be reset to 0 as well.
+ * when it changes, so a relog needs to publish every stage, including stage 0.
  */
 function sendQuestVarps({ player }) {
   const sender = player.getPacketSender();
@@ -854,7 +926,7 @@ function sendQuestVarps({ player }) {
  *               xpRewards?, rewardItemId?, rewardItemLabel?, otherRewards? (lines, or a function of player), rewardText? (the scroll's lines after
  *               "You are awarded:", in place of the generated ones),
  *               rewardOrder? (the scroll's groups after the points: "xp", "item", "other"),
- *               scrollItemId? (item id or function of player),
+ *               scrollItemId? (item id or function of player), scrollItemZoom?, scrollItemPosition? ([x, y]),
  *               buildJournal?(player, quest, { row }?), onReward?(player, quest),
  *               hideEmptyJournal? (open nothing while not started with no start text or journal lines),
  *               varpValue?(stage, player) }
@@ -924,7 +996,17 @@ function registerQuest(api, def) {
       player.setAttribute(QUEST_POINTS_ATTRIBUTE, points | 0);
       player.getPacketSender().sendConfig(QUEST_POINTS_VARP, points | 0);
 
-      if (def.onReward) def.onReward(player, quest, options);
+      if (def.onReward) {
+        // A reward's XP may level a skill: hold that level-up until the scroll below has been
+        // shown and closed, as live does, rather than opening a pop-up that the scroll wipes.
+        const scrollPending = options.scroll !== false;
+        if (scrollPending) preparingCompletionScrolls.add(player);
+        try {
+          def.onReward(player, quest, options);
+        } finally {
+          if (scrollPending) preparingCompletionScrolls.delete(player);
+        }
+      }
       // A plain add would clamp at a capped stack; giveReward's forceAdd floors what does not fit.
       if (def.rewardItemId !== undefined) giveReward(player, def.rewardItemId, 1);
       quest.announceCompletion(player, options);
@@ -1066,7 +1148,9 @@ function startTranscript(api, player, npcId, page, variant, select, npc = null, 
   const context = { player, npc, npcId, definition, pages: [{ page, variants: [variant] }], speakerIdByName: transcriptSpeakers,
     pageOptions: options.byText, pageOptionList: options.list, pageLines: collectPageLines(record),
     pageMenuBefore: collectMenuBefore(record, variant),
-    pageInitialMenu: collectMenuBefore(record, variant, { initial: true, callerName: definition.getName() }) };
+    pageInitialMenu: collectMenuBefore(record, variant, { initial: true, callerName: definition.getName() }),
+    // The transcript being played, as NpcDialogues' own resolution names it for hooks (npc-dialogue:choice/line).
+    playing: Object.freeze({ page, variant }) };
   playDialogue(api, event, steps, record.branches, context);
   return true;
 }

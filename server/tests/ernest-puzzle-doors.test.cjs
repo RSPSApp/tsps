@@ -15,6 +15,16 @@ const { PluginManager } = require('../dist/plugins/PluginManager');
 const { RegionManager } = require('../dist/game/collision/RegionManager');
 const { MapObjects } = require('../dist/game/entity/impl/object/MapObjects');
 
+// These tests check the door geometry and the route/handler contract; the captured walk, the
+// 1553 gate swap and its ticks are covered by tests/draynor-manor-locs.test.cjs.
+const PassThroughLoc = require('../plugins/objects/PassThroughLoc');
+const { Location: TestLocation } = require('../dist/game/model/Location');
+PassThroughLoc.walk = (_api, player, tiles) => {
+  const last = tiles[tiles.length - 1];
+  player.moveTo(new TestLocation(last[0], last[1], last[2] ?? player.getLocation().getZ()));
+};
+PassThroughLoc.swapLocs = () => () => {};
+
 const LEVERS_ATTRIBUTE = 'ernest-the-chicken.levers';
 const DOOR_IDS = [137, 138, 139, 140, 141, 142, 143, 144, 145];
 const DOOR_TILES = [[3105, 9765], [3100, 9765], [3105, 9760], [3100, 9760], [3100, 9755], [3102, 9763], [3097, 9763], [3108, 9758], [3102, 9758]];

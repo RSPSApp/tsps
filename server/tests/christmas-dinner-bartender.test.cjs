@@ -8,13 +8,14 @@ const {PlayerSession}=require('../dist/net/PlayerSession');
 const {ClientConnection}=require('../dist/net/NetworkBuilder');
 const {MultiChatboxPrompt}=require('../dist/game/model/menu/MultiChatboxPrompt');
 const Progress=require('../plugins/world/seasonal/Progress.ChristmasDinner');
-let api,c,bartenderId;
+let api,c,bartenderId,barcrawl;
 before(async()=>{
   await CachePipeline.initialize(path.resolve(__dirname,'..'));api=PM.createApi('ChristmasDinner');c=api.core;c.RegionManager.init();
   require('../plugins/world/DefinitionArchives.plugin').register(PM.createApi('DefinitionArchives'));
   require('../plugins/npcs/NpcDialogues.plugin').register(PM.createApi('NpcDialogues'));
   require('../plugins/npcs/Bartenders.plugin').register(PM.createApi('Bartenders'));
   require('../plugins/world/ChristmasDinner.plugin').register(api);
+  barcrawl=require('../plugins/quests/quests/AlfredGrimhandsBarcrawl.Quest')(PM.createApi('AlfredGrimhandsBarcrawl'));
   bartenderId=c.CacheDefinitions.getNpcId('bluemoon_bartender');assert.ok(bartenderId!==null);
 });
 function fixture(t){
@@ -83,6 +84,18 @@ test('annual greeting preserves real native beer purchase, exact-price last-slot
     await resume(f,1);assert.equal(inventory.getAmount(c.ItemIdentifiers.BEER),beer,'a stale choice cannot repeat the purchase');
     await close(f);
   }
+});
+
+test('the Barcrawl option another plugin adds to the annual menu plays its own branch (issue 7628)',async t=>{
+  const f=fixture(t),inventory=f.player.getInventory();
+  assert.equal(barcrawl.startCrawl(f.player),true);inventory.adds(c.ItemIdentifiers.COINS,50);
+  await talk(f);assert.match(text(f),/festive rush/);await resume(f);
+  const options=MultiChatboxPrompt.getPending(f.player)?.options??[];
+  const index=options.indexOf("I'm doing Alfred Grimhand's Barcrawl.");
+  assert.ok(index>=0,'the Barcrawl option joins the annual menu: '+options.join(' | '));
+  await resume(f,index+1);assert.equal(text(f),"I'm doing Alfred Grimhand's Barcrawl.");
+  await resume(f);assert.match(text(f),/barbarian barcrawls cause too much damage/);
+  await resume(f);assert.match(text(f),/pay 50 gold for the Uncle Humphrey's Gutrot/);
 });
 
 test('a retained annual session cannot override a bartender after the real actor becomes privately owned',async t=>{

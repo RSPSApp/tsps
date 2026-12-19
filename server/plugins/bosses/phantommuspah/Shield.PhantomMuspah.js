@@ -1,5 +1,7 @@
 /**
- * The shockwave and the prayer shield (docs/phantom-muspah.md), as captured:
+ * The shockwave and the prayer shield, as the Leagues V and Grid Master recordings show
+ * (special-world, corroboration only: no normal-world recording of the boss exists;
+ * docs/phantom-muspah.md, Sources):
  * - Below 127 hitpoints the Muspah teleports to the arena's centre (the purple message, seq 9928
  *   and spot 2332; three ticks later seq 9932 and spot 2334), winds up two ticks after (seq 9925,
  *   spot 2322, eight sounds) and five ticks after that lets the shockwave go (spot 2323, sound

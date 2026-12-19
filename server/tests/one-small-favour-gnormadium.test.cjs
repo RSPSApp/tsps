@@ -16,7 +16,7 @@ const { PluginManager } = require("../dist/plugins/PluginManager");
 const { Player } = require("../dist/game/entity/impl/player/Player");
 
 const STAGE_ATTRIBUTE = "quest.one_small_favour.stage";
-const STAGE_RANTZ = 18;
+const STAGE_RANTZ = 115; // live varp 416: Rantz asked the player to help Gnormadium
 const VARIANT = "the-various-favours-are-asked-helping-gnormadium-with-the-gnome-glider";
 const GNORMADIUM_IDS = [7516, 7517, 10445, 10446, 10447, 10448, 10450, 10451];
 

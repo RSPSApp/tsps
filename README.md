@@ -34,7 +34,9 @@ Running several branches at once, one worktree each on its own ports: see [docs/
 ### Local world settings
 
 Create `server/data/definitions/world.local.json` with the settings you want to override from
-`world.json`; omitted settings keep their shipped values. This file is gitignored, so local
+`world.json`; omitted top-level settings keep their shipped values. A nested object you set
+replaces the shipped one whole, except `pluginConfig` and `plugins`, which merge by key (a single
+`plugins` or `pluginConfig` entry is still replaced whole). This file is gitignored, so local
 customizations survive updates without changing tracked files. Restart the server after edits.
 Every setting is listed in [docs/world-configuration.md](docs/world-configuration.md).
 

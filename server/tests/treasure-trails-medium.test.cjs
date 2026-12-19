@@ -482,3 +482,25 @@ test("Uri displays the casket after a final emote joins an existing stack", () =
   f.finish();
   assert.equal(f.box().getItemId(), casket);
 });
+
+test("crate maps accept the crate the cache places on their tile, with the option the game sends", () => {
+  // The clue helper names crate 366 for both, but the Clock Tower's crate is 354 and McGrubor's Wood's is 357.
+  core.RegionManager.init();
+  for (const key of ["cluehelper_map_medium_4", "cluehelper_map_medium_2"]) {
+    const f = fixture(), step = steps().find(s => s.key === key);
+    core.RegionManager.loadMapFiles(step.location.x, step.location.y);
+    const objects = core.MapObjects.mapObjects.get(core.MapObjects.getHash(step.location.x, step.location.y, step.location.z)) ?? [];
+    const object = objects.find(o => o.getDefinition().getName() === "Crate");
+    assert.ok(object, `${key}: a crate placed by the cache at the clue tile`);
+    assert.equal(step.locIds.includes(object.getId()), false, `${key}: reproduces the stale helper loc id`);
+    f.place(step);
+    const at = object.getLocation(), definition = object.getDefinition();
+    // As ObjectActionPacketListener emits it: the menu option lower-cased.
+    const event = { player: f.player, object, definition, objectId: object.getId(), clickType: 1, option: definition.getInteractions()[0]?.toLowerCase(),
+      location: { x: at.getX(), y: at.getY(), z: at.getZ() }, handled: false };
+    assert.equal(event.option, "search");
+    Runtime.search(event);
+    assert.equal(event.handled, true, key);
+    assert.equal(f.state().completed, 1, key);
+  }
+});

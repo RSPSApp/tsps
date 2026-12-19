@@ -49,6 +49,12 @@ export class PlayerSave {
         bankCustomQuantity: Player.BANK_CUSTOM_QUANTITY_ATTRIBUTE,
         bankPlaceholders: Player.BANK_PLACEHOLDERS_ATTRIBUTE,
     };
+    /**
+     * Movement privileges borrowed for one crossing are live state, not account state. A save
+     * taken mid-crossing must not bring free walking back at login (and an old save that has it
+     * is cleaned on load).
+     */
+    private static readonly TRANSIENT_FLAGS = new Set(["movement:ignore-clipping"]);
     /** Core state kept as attributes: logging out doesn't reset aggression tolerance (Wiki). */
     private static readonly persistentAttributeKeys = new Set<string>([
         ...Object.values(PlayerSave.LEGACY_FIELD_ATTRIBUTES),
@@ -56,6 +62,7 @@ export class PlayerSave {
         CREATION_MENU_LAST_ITEM_ATTRIBUTE,
         LOGIN_TOKENS_ATTRIBUTE,
         Player.STAT_RESTORE_LEFT_ATTRIBUTE,
+        COMBAT_STYLE_BY_CATEGORY_ATTRIBUTE,
     ]);
 
     /** JSON of each attribute's default: a value equal to it isn't saved, and a save without the key loads it. */
@@ -63,6 +70,7 @@ export class PlayerSave {
         ["ring-of-recoil:damage", "0"],
         [LOGIN_TOKENS_ATTRIBUTE, "[]"],
         [Player.STAT_RESTORE_LEFT_ATTRIBUTE, String(Player.STAT_RESTORE_TICKS)],
+        [COMBAT_STYLE_BY_CATEGORY_ATTRIBUTE, "{}"],
     ]);
 
     public static persistAttribute(key: string, defaultValue?: unknown): void {
@@ -153,6 +161,8 @@ export class PlayerSave {
     private spellBook;
     private fightType;
     private autocastSpellId: number;
+    /** The variant the spell was set with: the shield button casts defensively, for Defence XP. */
+    private autocastDefensive: boolean;
     private autoRetaliate: boolean;
     private audioSettings: Record<number, number>;
     private hasVengeance: boolean;
@@ -539,7 +549,7 @@ export class PlayerSave {
                 continue;
             }
             const normalized = raw.trim();
-            if (normalized.length === 0 || seen.has(normalized)) {
+            if (normalized.length === 0 || seen.has(normalized) || PlayerSave.TRANSIENT_FLAGS.has(normalized)) {
                 continue;
             }
             seen.add(normalized);
@@ -657,6 +667,7 @@ export class PlayerSave {
                 ? CombatSpells.getCombatSpell(this.autocastSpellId)
                 : null
         );
+        player.getCombat().setAutocastDefensive(this.autocastDefensive === true);
         player.getCombat().setCastSpell(null);
         player.setAutoRetaliate(this.autoRetaliate);
         player.setAudioSettings(this.audioSettings);
@@ -775,6 +786,7 @@ export class PlayerSave {
         playerSave.spellBook = swapping ? MagicSpellbook.LUNAR : player.getSpellbook();
         playerSave.fightType = player.getFightType();
         playerSave.autocastSpellId = swapping ? -1 : player.getCombat().getAutocastSpell()?.spellId?.() ?? -1;
+        playerSave.autocastDefensive = swapping ? false : player.getCombat().isAutocastDefensive();
         playerSave.autoRetaliate = player.autoRetaliateReturn();
         playerSave.audioSettings = { ...player.getAudioSettings() };
         playerSave.hasVengeance = player.hasVengeanceReturn();
@@ -816,7 +828,6 @@ export class PlayerSave {
         PlayerSave.persistAttribute(Player.BANK_QUANTITY_MODE_ATTRIBUTE, 0);
         PlayerSave.persistAttribute(Player.BANK_CUSTOM_QUANTITY_ATTRIBUTE, 0);
         PlayerSave.persistAttribute(Player.BANK_PLACEHOLDERS_ATTRIBUTE, false);
-        PlayerSave.persistAttribute(COMBAT_STYLE_BY_CATEGORY_ATTRIBUTE, {});
         playerSave.inventory = inventory.getCopiedItems();
         playerSave.equipment = player.getEquipment().getCopiedItems();
         playerSave.appearance = PlayerSave.sanitizeAppearance(player.getAppearance().getLook());

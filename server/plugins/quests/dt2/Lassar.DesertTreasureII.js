@@ -94,23 +94,28 @@ module.exports = function registerLassar(api, ctx) {
   }
   function askToDescend(p) {
     yesNo(p, "Climb down the rope?", () => descend(p));
-    return true;
   }
-  // rsprox 1703, 240388-240600: fade and the Lassar Undercity title, the landing 16 ticks later,
-  // the ring taken two ticks after that.
+  // rsprox 1703, 240388-240600: the first descent fades, shows the Lassar Undercity title at +3 and
+  // lands at +16, the ring taken two ticks after that. A later climb (291096-291351, ticks
+  // 15628-15641) has no title: the fade, the landing at +3, the fade in at +5 and the overlay gone at +7.
+  const FIRST_DESCENT = { land: 16, done: 18 }, RETURN_DESCENT = { land: 3, fadeIn: 5, done: 7 };
   function descend(p) {
-    if (descending.has(p) || !stateOf(p).ropeTied) return;
+    const state = stateOf(p);
+    if (descending.has(p) || !state.ropeTied) return;
     descending.add(p);
+    const first = !state.entered;
+    const timing = first ? FIRST_DESCENT : RETURN_DESCENT;
     freeze(p, true);
     fade(p, true);
     minimap(p, true);
-    nextTicks(p, 3, () => showChapterTitle(p, "Lassar Undercity"));
-    nextTicks(p, 16, () => {
+    if (first) nextTicks(p, 3, () => showChapterTitle(p, "Lassar Undercity"));
+    nextTicks(p, timing.land, () => {
       p.moveTo(new core.Location(ARRIVAL[0], ARRIVAL[1], 0));
       update(p, { entered: true, inShadow: false, sanity: 100 });
-      fade(p, false);
+      if (first) fade(p, false);
     });
-    nextTicks(p, 18, () => {
+    if (!first) nextTicks(p, timing.fadeIn, () => { fade(p, false); minimap(p, false); });
+    nextTicks(p, timing.done, () => {
       descending.delete(p);
       freeze(p, false);
       minimap(p, false);
@@ -156,6 +161,7 @@ module.exports = function registerLassar(api, ctx) {
   function switchRealm(p, toShadow, destination, patch = {}) {
     if (switching.has(p)) return;
     switching.add(p);
+    postKillHud.delete(p); // the transition takes the overlay
     const s = sender(p);
     s.sendSubInterface?.(OVERLAY, TRANSITION, 1);
     s.sendClientScript?.(2893, (TRANSITION << 16) | 1, (TRANSITION << 16) | 2, 38743, 0, -1, -1);
@@ -542,13 +548,16 @@ module.exports = function registerLassar(api, ctx) {
     });
     return true;
   }
+  const IDOL_RESTORE = 50;
   function useIdol(p, x, y) {
     const state = stateOf(p);
     const tile = key(x + SHADOW, y);
     if (!state.inShadow || state.placed?.[tile] !== I.REVITALISING_IDOL || state.idolUsed?.[tile]) return false;
     p.sendMessage("The Revitalising Idol restores some of your sanity.");
     sound(p, 4723);
-    syncDevices(p, update(p, { sanity: 100, idolUsed: { ...(state.idolUsed ?? {}), [tile]: true } }));
+    // Wiki and rsprox 1703 (14423: 35 -> 85; 56 and 52 -> 100): 50 back, capped at 100.
+    const sanity = Math.min(100, Number(state.sanity ?? 100) + IDOL_RESTORE);
+    syncDevices(p, update(p, { sanity, idolUsed: { ...(state.idolUsed ?? {}), [tile]: true } }));
     return true;
   }
 
@@ -607,7 +616,7 @@ module.exports = function registerLassar(api, ctx) {
     }
     const options = items.flatMap((item) => [`Take the ${item.name}.`, () => { close(); take(p, [item]); }]);
     api.sendMultiChatboxPrompt(p, "There's a selection of items on the workbench.", ...options,
-      "Take everything.", () => { close(); take(p, items); });
+      "Take everything.", () => { close(); take(p, items); }, "Leave the items.", close); // rsprox 1703, 292462
     return true;
   }
 
@@ -830,6 +839,8 @@ module.exports = function registerLassar(api, ctx) {
   // fight starts at +27. The capture's cutscene is its own instance; the figure stands on the boss's
   // tile (2655,6368) with the player 1 east and 8 north of it, as in the capture (tile inferred).
   const CUTSCENE_NPC = 12213, CUTSCENE_SEQ = 10228, CUTSCENE_TILE = [2655, 6368], CUTSCENE_PLAYER = [2656, 6376];
+  // 15829: the player 1 east and 14 north of the Odd Figure (2655,6368), as the boss plugin's site.arrival.
+  const FIGHT_LANDING = [2656, 6382];
   const cutsceneNpcs = new WeakMap();
   function clearCutscene(p) {
     const npc = cutsceneNpcs.get(p);
@@ -854,19 +865,29 @@ module.exports = function registerLassar(api, ctx) {
       if (core.Animation) npc.performAnimation?.(new core.Animation(CUTSCENE_SEQ));
     });
     nextTicks(p, 10, () => showChapterTitle(p, "The Whisperer"));
-    nextTicks(p, 25, () => fade(p, true));
+    // 15827 (+25): dt2_lassar 42 with the fade out.
+    nextTicks(p, 25, () => {
+      update(p, { cathedralEntered: true });
+      fade(p, true);
+    });
     nextTicks(p, 27, () => {
       clearCutscene(p);
-      update(p, { cathedralEntered: true });
       ctx.markBossStarted(p);
-      p.moveTo(new core.Location(2656, 6380, 0));
+      p.moveTo(new core.Location(FIGHT_LANDING[0], FIGHT_LANDING[1], 0));
+    });
+    // 15830-15833: the fade in and the minimap at +28, the overlay closed at +30 and the sanity HUD
+    // (834) opened in its place at +31, before the Odd Figure is disturbed.
+    nextTicks(p, 28, () => {
+      scenes.delete(p);
+      freeze(p, false);
       fade(p, false);
       minimap(p, false);
     });
-    nextTicks(p, 29, () => {
-      scenes.delete(p);
-      freeze(p, false);
-      sender(p).closeSubInterface?.(OVERLAY);
+    // A fight started in between already holds the HUD there; only the fade is closed.
+    const fadeShown = () => [undefined, FADE].includes(sender(p).getSubInterfaceAt?.(OVERLAY)?.groupId);
+    nextTicks(p, 30, () => { if (fadeShown()) sender(p).closeSubInterface?.(OVERLAY); });
+    nextTicks(p, 31, () => {
+      if (!stateOf(p).whispererDefeated && fadeShown()) sender(p).sendSubInterface?.(OVERLAY, SANITY_HUD, 1);
     });
   }
   function processCathedral(p, state, position) {
@@ -895,6 +916,19 @@ module.exports = function registerLassar(api, ctx) {
     if (!p || !inChapter(p)) return;
     const state = update(p, { whispererDefeated: true, whispererStarted: true, remains: [x, y], inShadow: false });
     ctx.syncWhispererRemains(p, state);
+    // rsprox 1703, 16251-16273: the fight's HUD goes, and six ticks after the kill the sanity HUD comes
+    // back on the overlay until the player leaves Lassar.
+    nextTicks(p, POST_KILL_HUD_DELAY, () => {
+      if (!inLassar(here(p)) || inside(p) || switching.has(p)) return;
+      sender(p).sendSubInterface?.(OVERLAY, SANITY_HUD, 1);
+      postKillHud.add(p);
+    });
+  }
+  const POST_KILL_HUD_DELAY = 6;
+  const postKillHud = new WeakSet();
+  function closePostKillHud(p) {
+    if (!postKillHud.delete(p)) return;
+    if ((sender(p).getSubInterfaceAt?.(OVERLAY)?.groupId ?? SANITY_HUD) === SANITY_HUD) sender(p).closeSubInterface?.(OVERLAY);
   }
 
   // ---- Scene ------------------------------------------------------------------------------------
@@ -922,7 +956,9 @@ module.exports = function registerLassar(api, ctx) {
   }
 
   function process({ player: p }) {
-    if (!p || p.isPlayerBot?.() === true || !inChapter(p)) return;
+    if (!p) return;
+    if (postKillHud.has(p) && !inLassar(here(p))) closePostKillHud(p);
+    if (!inChapter(p)) return;
     const state = stateOf(p);
     if (!state.entered) return;
     const position = here(p);
@@ -951,7 +987,16 @@ module.exports = function registerLassar(api, ctx) {
       case "45ZEIK":
         event.box = { items: [I.STRANGE_ICON_2] };
         return;
-      case "foYwmu": case "sBouA5":
+      case "foYwmu": {
+        // The came-to talk's ring branch ends in a Wiki "continue" jump the runner can't follow; live
+        // goes straight on into the ring talk (rsprox 1703, 245738-245785), so its box and lines play here.
+        const ringTalk = ringTalkSteps();
+        if (ringTalk) { event.steps = ringTalk; return; }
+        event.box = { items: [I.RING_OF_VISIBILITY] };
+        if (has(p, I.RING_OF_VISIBILITY)) update(p, { ringShown: true });
+        return;
+      }
+      case "sBouA5":
         event.box = { items: [I.RING_OF_VISIBILITY] };
         if (has(p, I.RING_OF_VISIBILITY)) update(p, { ringShown: true });
         return;
@@ -991,6 +1036,17 @@ module.exports = function registerLassar(api, ctx) {
         return;
       default:
     }
+  }
+  // "the-whisperer-talking-to-ketla-with-the-ring-of-visibility" from its ring box (sBouA5) on.
+  const DIALOGUE_PAGE = "Desert Treasure II - The Fallen Empire", RING_TALK = "the-whisperer-talking-to-ketla-with-the-ring-of-visibility";
+  let ringTalk;
+  function ringTalkSteps() {
+    if (ringTalk === undefined) {
+      const steps = require("../../../data/definitions/npc-dialogues.json")[DIALOGUE_PAGE]?.variants?.[RING_TALK] ?? [];
+      const from = steps.findIndex((step) => step.id === "sBouA5");
+      ringTalk = from >= 0 ? steps.slice(from) : null;
+    }
+    return ringTalk && structuredClone(ringTalk);
   }
   function handInSchematic(p, event) {
     event.box = { items: [I.SHADOW_BLOCKER_SCHEMATIC] }; // the live box shows 28377 for every schematic
@@ -1051,7 +1107,8 @@ module.exports = function registerLassar(api, ctx) {
     const state = stateOf(p);
     if (x === SINKHOLE[0] && y === SINKHOLE[1] && z === 0 && SINKHOLE_LOCS.includes(visibleId)) {
       if (option === "attach-rope") return tieRope(p) || true;
-      if (option === "climb-rope" || option === "climb-down") return state.ropeTied ? askToDescend(p) : true;
+      // Only attaching the rope asks "Climb down the rope?"; Climb-rope goes straight down (1703, 15628).
+      if (option === "climb-rope" || option === "climb-down") { if (state.ropeTied) descend(p); return true; }
       return null;
     }
     if (!state.entered) return null;
@@ -1123,6 +1180,7 @@ module.exports = function registerLassar(api, ctx) {
     clearCutscene(p);
     whispers.delete(p);
     picking.delete(p);
+    postKillHud.delete(p);
   }
 
   [I.SHADOW_BLOCKER, I.REVITALISING_IDOL, I.ANIMA_PORTAL, I.BASIC_SHADOW_TORCH, I.SUPERIOR_SHADOW_TORCH, I.PERFECTED_SHADOW_TORCH]

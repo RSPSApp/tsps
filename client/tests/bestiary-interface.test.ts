@@ -159,8 +159,8 @@ test('the card stays highlighted across its thumbnail, text and buttons, and red
     for (const component of [C.CARD, C.MODEL, C.NAME, C.STATS, C.FIND_TEXT, C.EXAMINE_TEXT]) {
         const widget = f.widget(component);
         clicks.register({ id: `widget:${widget.uid}`, widgetUid: widget.uid, priority: 100,
-            rect: { x: 900, y: 700, w: 20, h: 20 } });
-        clicks.onPointerMove(905, 705);
+            rect: { x: card._absX, y: card._absY, w: 20, h: 20 } });
+        clicks.onPointerMove(card._absX + 5, card._absY + 5);
         dirty.length = 0; overlay.invalidateHoverVisuals(f.wm);
         assert.deepEqual(draw(), [0x49 / 255, 0x3d / 255, 0x2b / 255], `hover on component ${component} keeps the whole card highlighted`);
         assert.ok(dirty.includes(card.uid), 'the card redraws, including static previews');

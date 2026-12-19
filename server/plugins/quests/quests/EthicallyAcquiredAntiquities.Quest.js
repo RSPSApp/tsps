@@ -114,6 +114,7 @@ module.exports = function registerEthicallyAcquiredAntiquitiesQuest(api) {
   const STOREROOM_KEY_ITEM_ID = ItemIdentifiers.STOREROOM_KEY_3; // 29906
   const DIADEM_ITEM_ID = 29907; // gameval eaa_diadem: the crate box and completion scroll model
   const TOOLS_ITEM_ID = 29908; // gameval eaa_tools: the tools box model
+  const TAI_BWO_SHIELD_ITEM_ID = ItemIdentifiers.BROODOO_SHIELD_5; // 6279, gameval broodoo_combatshield: the crate shield box
 
   const EMPTY_DISPLAY_OBJECT_ID = ObjectIdentifiers.EMPTY_DISPLAY_5; // 54693
   const DIADEM_DISPLAY_OBJECT_ID = ObjectIdentifiers.XERNAS_DIADEM; // 54694
@@ -154,6 +155,9 @@ module.exports = function registerEthicallyAcquiredAntiquitiesQuest(api) {
   const BIT_CREWMEMBER_FAVOUR_ASKED = 1 << 5;
   const BIT_CRAFTING_FAVOUR_ASKED = 1 << 6;
   const BIT_BETTY_TOLD = 1 << 7;
+  // Her standard page's one-time option after the quest, and its condition's step id in the dialogue export.
+  const BETTY_DECIPHER_OPTION = "I managed to decipher those notes.";
+  const BETTY_DECIPHER_OPTION_ID = "G1IsnU";
   const BIT_GIVEN_SAILS = 1 << 8;
   const BIT_FIXED_SAILS = 1 << 9;
   const BIT_GIVEN_NOTES = 1 << 10;
@@ -320,11 +324,19 @@ module.exports = function registerEthicallyAcquiredAntiquitiesQuest(api) {
     [TOOLS_STEP]: TOOLS_ITEM_ID,
     [DISPLAY_AGAIN_STEP]: null,
     "1wx5TB": TATTERED_SAILS_ITEM_ID,
+    "-1DZ27": TATTERED_SAILS_ITEM_ID,
+    "123zW4": TATTERED_SAILS_ITEM_ID,
     [SAILS_REPAIRED_STEP]: SAILS_ITEM_ID,
+    [SAILS_REPLACED_STEP]: SAILS_ITEM_ID,
     [SAILS_RETURNED_STEP]: SAILS_ITEM_ID,
     zLd3nC: BETTYS_NOTES_ITEM_ID,
+    "9CiLQ7": BETTYS_NOTES_ITEM_ID,
+    /** The two-crate search's shield find (rsprox 243/920838 objectbox); the book and label finds have no capture. */
+    "1W8l53": TAI_BWO_SHIELD_ITEM_ID,
     [PICKPOCKET_STEP]: STOREROOM_KEY_ITEM_ID,
     [CRATE_SEARCH_STEP]: DIADEM_ITEM_ID,
+    /** The start refusal below 25 base Thieving: a text box on the Wiki transcript, not chat. */
+    jJSphm: null,
   };
 
   const VISITOR_QUESTION_LINE = "I was wondering if you'd seen anything unusual around the museum lately?";
@@ -550,6 +562,11 @@ module.exports = function registerEthicallyAcquiredAntiquitiesQuest(api) {
 
   /** Answers the wiki prose conditions from the player's quest state. */
   function answerCondition(event) {
+    // Betty's standard page: "I managed to decipher those notes." (Transcript:Betty: "One time after Ethically Acquired
+    // Antiquities:"); rsprox 226/01698 t2773 and 230/02884 t7361 offer it with the quest done. Choosing it sets 11202.
+    if (event.npcId === NpcIdentifiers.BETTY && event.stepId === BETTY_DECIPHER_OPTION_ID) {
+      return quest.isComplete(event.player) && !hasFlag(event.player, BIT_BETTY_TOLD);
+    }
     if (!isQuestPage(event.pages)) return null;
     const { player, stepId } = event;
     switch (stepId) {
@@ -612,6 +629,9 @@ module.exports = function registerEthicallyAcquiredAntiquitiesQuest(api) {
 
   function handleChoice(event) {
     const { player, npcId, option } = event;
+    if (npcId === NpcIdentifiers.BETTY && option === BETTY_DECIPHER_OPTION && quest.isComplete(player)) {
+      setFlag(player, BIT_BETTY_TOLD, BETTY_TOLD_VARBIT);
+    }
     if (isCrew(npcId) && quest.getStage(player) === STAGE_CREW && option === "Not right now.") {
       player.setAttribute(DECLINED_FAVOUR_ATTRIBUTE, true);
     }
@@ -1425,7 +1445,7 @@ module.exports = function registerEthicallyAcquiredAntiquitiesQuest(api) {
 
   /** Mirrors the side flags. Older saves set the diadem early; it returns only on completion. */
   function syncSideVarbits({ player }) {
-    if (!player || player.isPlayerBot?.() === true) return;
+    if (!player) return;
     const complete = quest.isComplete(player);
     if (hasFlag(player, BIT_DIADEM) !== complete) {
       player.setAttribute(FLAGS_ATTRIBUTE, complete ? flags(player) | BIT_DIADEM : flags(player) & ~BIT_DIADEM);

@@ -30,7 +30,8 @@ function fixture(t, type = 'COMPOST', count = 3, tier = 4) {
   p.setAttribute('bot-skip-persistence',true);
   p.getSkillManager().setMaxLevels(core.Skill.FARMING,99,false).setCurrentLevels(core.Skill.FARMING,99,false);
   const patch = Data.CACHE.patches.find(p => p.type === type && (type === 'BIG_COMPOST' || p.x === 3056));
-  p.setLocation(new core.Location(patch.x - 1,patch.y,patch.z));
+  // The side each bin's access mask leaves open (#7942): Falador's 7836 (face 0) the south, the guild's 34631 (face 1) the west.
+  p.setLocation(patch.type === 'BIG_COMPOST' ? new core.Location(patch.x - 1,patch.y,patch.z) : new core.Location(patch.x,patch.y - 1,patch.z));
   const state = Patches.stateFor(p,patch);
   state.bin = { count,super:0,tomatoes:tier === 4 ? count : 0,tier,closedAt:1,open:true };
   Patches.syncPatch(p,patch);
@@ -70,7 +71,7 @@ test('full/mismatched/noted buckets refuse, skip to eligible ones, and cap exhau
 });
 test('full inventory still collects charges; native walking prevents output; tomatoes never charge a bucket',async t=>{
  const f=fixture(t,'COMPOST',3,2);bottomless(f);stock(f,'Rake',27);await take(f);ticks(11);assert.equal(f.state.bin.count,0);assert.equal(f.inv.getFreeSlots(),0);assert.equal(f.inv.getValidItems()[0].getMetaValue('farming:charges'),6);
- const g=fixture(t,'COMPOST',3,1);bottomless(g);await take(g);ticks(1);await input(g,{type:'move',worldX:g.patch.x-1,worldY:g.patch.y+1,modifierFlags:0});assert.equal(g.p.getLocation().getY(),g.patch.y+1);ticks(10);assert.equal(g.bin.count,3);assert.equal(g.inv.getValidItems()[0].getMetaValue('farming:charges'),0);
+ const g=fixture(t,'COMPOST',3,1);bottomless(g);await take(g);ticks(1);await input(g,{type:'move',worldX:g.patch.x,worldY:g.patch.y-2,modifierFlags:0});assert.equal(g.p.getLocation().getY(),g.patch.y-2);ticks(10);assert.equal(g.bin.count,3);assert.equal(g.inv.getValidItems()[0].getMetaValue('farming:charges'),0);
  const h=fixture(t,'COMPOST',3,4);bottomless(h);await take(h);ticks(11);assert.equal(amount(h,'Rotten tomato'),3);assert.equal(h.inv.getValidItems()[0].getMetaValue('farming:charges'),0);
 });
 

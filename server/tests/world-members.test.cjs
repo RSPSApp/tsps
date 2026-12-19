@@ -117,6 +117,47 @@ test('Falador multicombat follows the city boundary and excludes the ground-floo
   }
 });
 
+test('The Fremennik Isles troll cave is multicombat down to the rope bridge', () => {
+  const { AreaManager } = require('../dist/game/model/areas/AreaManager');
+  const { Location } = require('../dist/game/model/Location');
+  const multi = (x, y, z = 1) => AreaManager.inMulti({ getArea: () => null, getLocation: () => new Location(x, y, z) });
+  // Walkable corners and the frenzied trolls' spawns (#6715 item 5, Wiki: Ice Troll Caves).
+  for (const [x, y] of [[2374, 10287], [2410, 10290], [2394, 10300], [2395, 10264], [2393, 10280],
+    // The regular trolls' side, behind rock, reached by the western entrance.
+    [2415, 10284], [2406, 10259], [2405, 10265], [2410, 10277]]) {
+    assert.equal(multi(x, y), true, `${x},${y}`);
+  }
+  assert.equal(multi(2394, 10252), false, "across the bridge, the Ice Troll King's lair");
+  assert.equal(multi(2393, 10280, 0), false, 'the plane below');
+});
+
+test('Barbarian Village and the Varrock Sewers are multicombat up to their captured edges', () => {
+  const { AreaManager } = require('../dist/game/model/areas/AreaManager');
+  const { Wilderness } = require('../dist/game/content/wilderness/Wilderness');
+  const { Location } = require('../dist/game/model/Location');
+  // #7969. Pairs either side of an edge where rsprox captures saw multiway_indicator turn on or off;
+  // the rest of each outline follows the Wiki multicombat map (revision 15119386).
+  const samples = [
+    [3082, 3423, true], // where #7969 was reported
+    [3134, 3417, true], [3136, 3417, false], // east, captured
+    [3086, 3455, true], [3086, 3457, false], // north, captured
+    [3056, 3425, true], [3054, 3425, false], // west, captured
+    [3100, 3392, true], [3100, 3391, false], // south
+    [3048, 3400, true], [3047, 3400, false], [3055, 3408, false], [3056, 3408, true], // west steps
+    [3063, 3440, false], [3064, 3440, true], [3071, 3448, false], [3072, 3448, true],
+    [3135, 3455, true], [3135, 3456, false],
+    [3237, 9858, true], // the Varrock Sewers manhole landing
+    [3283, 9871, true], [3229, 9904, true], [3155, 9906, true], // the far east, the north ladder, past the obstacle pipe
+    [3153, 9903, true], [3151, 9890, false], [3149, 9906, false], // the sewers' west wall and Edgeville Dungeon beyond it
+    [3286, 9880, true], [3288, 9880, false], [3237, 9855, false], [3200, 9920, false],
+  ];
+  for (const [x, y, multi] of samples) {
+    const location = new Location(x, y, 0);
+    assert.equal(AreaManager.inMulti({ getArea: () => null, getLocation: () => location }), multi, `${x},${y}`);
+    assert.equal(Wilderness.isPvpArea(location), false, `${x},${y} is not PvP`);
+  }
+});
+
 test('allow hooks: first answer wins, no answer is null', () => {
   const api = PluginManager.createApi('MembersHookTest');
   // Experience gains also carry a multiplier (a league profile's rate), so the answer is a pair.

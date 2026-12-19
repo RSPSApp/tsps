@@ -1,7 +1,7 @@
 // From server/: node --test tests/qh728-q091.test.cjs (after yarn build).
 // Focused Rag and Bone Man I contracts: the whole durable stage graph through
 // the registered handlers, the canonical varp 714 wire mapping (cache quest DB
-// row 114 completes at 4), the eight-bone cleaning hand-in, and boiler recovery.
+// row 114 completes at 4), the eight-bone cleaning hand-in on the fire, and old boiler saves.
 const assert = require('node:assert/strict');
 const { test, before } = require('node:test');
 const path = require('node:path');
@@ -18,26 +18,28 @@ const noop = () => {};
 const VARP = 714;
 const ODD_OLD_MAN = core.NpcIdentifiers.ODD_OLD_MAN;
 const FORTUNATO = core.NpcIdentifiers.FORTUNATO;
-const POT_BOILER = 14004;
+// Revision 243's map: the fire that replaced the pot-boiler (loc 14004).
+const FIRE = 26185;
+const FIRE_TILE = new core.Location(3360, 3505, 0);
 const START_HOOK = 'quest:rag-and-bone-man-i:start';
 const COMPLETE_ACTION = 'TzmM_e';
 
 const BONES = [
-  { raw: core.ItemIdentifiers.GOBLIN_SKULL, vinegar: core.ItemIdentifiers.BONE_IN_VINEGAR,
+  { raw: core.ItemIdentifiers.GOBLIN_SKULL, vinegar: core.ItemIdentifiers.GOBLIN_SKULL_IN_VINEGAR,
     cleaned: core.ItemIdentifiers.GOBLIN_SKULL_2, npcId: 3045, npcName: 'Goblin' },
-  { raw: core.ItemIdentifiers.BEAR_RIBS, vinegar: core.ItemIdentifiers.BONE_IN_VINEGAR_2,
+  { raw: core.ItemIdentifiers.BEAR_RIBS, vinegar: core.ItemIdentifiers.BEAR_RIBS_IN_VINEGAR,
     cleaned: core.ItemIdentifiers.BEAR_RIBS_2, npcId: 2839, npcName: 'Black bear' },
-  { raw: core.ItemIdentifiers.BIG_FROG_LEG, vinegar: core.ItemIdentifiers.BONE_IN_VINEGAR_33,
+  { raw: core.ItemIdentifiers.BIG_FROG_LEG, vinegar: core.ItemIdentifiers.BIG_FROG_LEG_IN_VINEGAR,
     cleaned: core.ItemIdentifiers.BIG_FROG_LEG_2, npcId: 8701, npcName: 'Big frog' },
-  { raw: core.ItemIdentifiers.RAM_SKULL, vinegar: core.ItemIdentifiers.BONE_IN_VINEGAR_3,
+  { raw: core.ItemIdentifiers.RAM_SKULL, vinegar: core.ItemIdentifiers.RAM_SKULL_IN_VINEGAR,
     cleaned: core.ItemIdentifiers.RAM_SKULL_2, npcId: 1261, npcName: 'Ram' },
-  { raw: core.ItemIdentifiers.UNICORN_BONE, vinegar: core.ItemIdentifiers.BONE_IN_VINEGAR_4,
+  { raw: core.ItemIdentifiers.UNICORN_BONE, vinegar: core.ItemIdentifiers.UNICORN_BONE_IN_VINEGAR,
     cleaned: core.ItemIdentifiers.UNICORN_BONE_2, npcId: 2837, npcName: 'Unicorn' },
-  { raw: core.ItemIdentifiers.MONKEY_PAW, vinegar: core.ItemIdentifiers.BONE_IN_VINEGAR_15,
+  { raw: core.ItemIdentifiers.MONKEY_PAW, vinegar: core.ItemIdentifiers.MONKEY_PAW_IN_VINEGAR,
     cleaned: core.ItemIdentifiers.MONKEY_PAW_2, npcId: 2848, npcName: 'Monkey' },
-  { raw: core.ItemIdentifiers.GIANT_RAT_BONE, vinegar: core.ItemIdentifiers.BONE_IN_VINEGAR_5,
+  { raw: core.ItemIdentifiers.GIANT_RAT_BONE, vinegar: core.ItemIdentifiers.GIANT_RAT_BONE_IN_VINEGAR,
     cleaned: core.ItemIdentifiers.GIANT_RAT_BONE_2, npcId: 2856, npcName: 'Giant rat' },
-  { raw: core.ItemIdentifiers.GIANT_BAT_WING, vinegar: core.ItemIdentifiers.BONE_IN_VINEGAR_6,
+  { raw: core.ItemIdentifiers.GIANT_BAT_WING, vinegar: core.ItemIdentifiers.GIANT_BAT_WING_IN_VINEGAR,
     cleaned: core.ItemIdentifiers.GIANT_BAT_WING_2, npcId: 2834, npcName: 'Giant bat' },
 ];
 const ALL_BONES = (1 << BONES.length) - 1;
@@ -46,6 +48,8 @@ before(async () => {
   await CachePipeline.initialize(path.resolve(__dirname, '..'));
   new NpcDefinitionLoader().load();
   RegionManager.init();
+  RegionManager.loadMapFiles(FIRE_TILE.getX(), FIRE_TILE.getY());
+  require('../plugins/skills/cooking/Common.Cooking').init({ core, emitCustomEvent: noop });
 });
 
 function makePlayer() {
@@ -78,7 +82,7 @@ function makePlayer() {
   const proxy = new Proxy(sender, {
     get: (target, prop) => target[prop] ?? ((...args) => { calls.push([String(prop), ...args]); return proxy; }),
   });
-  return {
+  const p = {
     attrs, items, messages, xp, calls, varbits,
     getAttribute: key => attrs.get(key),
     setAttribute: (key, value) => attrs.set(key, value),
@@ -87,9 +91,10 @@ function makePlayer() {
       addExperiences: (skill, amount) => xp.set(skill, (xp.get(skill) ?? 0) + amount),
     }),
     getUsername: () => 'ragbone1-test',
+    getHitpoints: () => 10,
     getPacketSender: () => proxy,
     getDialogueManager: () => ({ isActive: () => false, startDialogues: noop, reset: noop }),
-    getLocation: () => new core.Location(3362, 3502, 0),
+    getLocation: () => p.location ?? new core.Location(3361, 3505, 0),
     isRegistered: () => true,
     isPlayer: () => true,
     sendMessage: text => messages.push(text),
@@ -101,6 +106,7 @@ function makePlayer() {
       return undefined;
     },
   };
+  return p;
 }
 
 function harness() {
@@ -113,6 +119,7 @@ function harness() {
   const objectInteraction = {};
   const shops = [];
   const ground = [];
+  const loops = [];
   class ImmediateCountdownTask {
     constructor(_player, ticks, run) { this.ticks = ticks; this.run = run; }
     execute() { this.run(); }
@@ -120,7 +127,7 @@ function harness() {
   const testCore = {
     ...core,
     CountdownTask: ImmediateCountdownTask,
-    TaskManager: { submit: task => task.execute() },
+    TaskManager: { submit: task => task instanceof ImmediateCountdownTask ? task.execute() : (task.setRunning(true), loops.push(task)) },
     ShopManager: { open: (player, id) => shops.push([player, id]) },
   };
   const api = new Proxy({
@@ -143,6 +150,8 @@ function harness() {
   return {
     api, quest, variants, custom, npcDeath, logins, itemOnItem, itemOnObject, objectInteraction,
     shops, ground,
+    tick: (count = 1) => { for (let i = 0; i < count; i++) for (const task of loops) if (task.isRunning()) task.tick(); },
+    cleaning: () => loops.some(task => task.isRunning()),
     variant: player => variants[0]({ player, npcId: ODD_OLD_MAN }),
     start: player => (custom['npc-dialogue:hook'][0])({ player, npcId: ODD_OLD_MAN, hook: START_HOOK }),
     line: (player, text) => (custom['npc-dialogue:line'][0])({ player, npcId: ODD_OLD_MAN, text }),
@@ -159,7 +168,11 @@ function harness() {
   };
 }
 
-const objectEvent = (player, itemId) => ({ player, itemId, objectId: POT_BOILER, handled: false });
+function useOnFire(player, itemId) {
+  const object = core.MapObjects.get(FIRE, FIRE_TILE, null);
+  assert.ok(object, 'the revision 243 map has a fire where the pot-boiler was');
+  return { player, object, objectId: FIRE, itemId, location: FIRE_TILE, handled: false };
+}
 
 test('fresh stage 0, decline and accept follow the start contract on wire 1', () => {
   const h = harness();
@@ -177,7 +190,21 @@ test('fresh stage 0, decline and accept follow the start contract on wire 1', ()
   assert.equal(h.quest.getStage(p), 1);
 });
 
-test('mandatory route: eight drops, vinegar, boiler cleaning, hand-in and completion on wire 4', () => {
+test('revision 243: the start reaches the quest through the named variant 16895, the id interactions carry', () => {
+  // 1259 is a nameless multinpc on varbit 16877 since revision 243; NPC.getContentId gives its child.
+  const variant = core.NpcIdentifiers.ODD_OLD_MAN_2;
+  assert.equal(variant, 16895);
+  const h = harness();
+  const p = makePlayer();
+  assert.equal(h.variants[0]({ player: p, npcId: variant }), 'starting-off');
+  (h.custom['npc-dialogue:choice'][0])({ player: p, npcId: variant, option: 'No' });
+  assert.equal(p.getAttribute('quest.rag_and_bone_man_i.declined'), 1);
+  (h.custom['npc-dialogue:hook'][0])({ player: p, npcId: variant, hook: START_HOOK });
+  assert.equal(h.quest.getStage(p), 1);
+  assert.equal(p.lastConfig(VARP), 1);
+});
+
+test('mandatory route: eight drops, vinegar, cleaning on the fire, hand-in and completion on wire 4', () => {
   const h = harness();
   const p = makePlayer();
   h.start(p);
@@ -219,25 +246,18 @@ test('mandatory route: eight drops, vinegar, boiler cleaning, hand-in and comple
   }
   assert.equal(p.items.get(core.ItemIdentifiers.POT_OF_VINEGAR) ?? 0, 0);
 
-  p.items.set(core.ItemIdentifiers.LOGS, 8);
-  p.items.set(core.ItemIdentifiers.TINDERBOX, 1);
+  const event = useOnFire(p, BONES[3].vinegar);
+  h.itemOnObject[0](event);
+  assert.equal(event.handled, true);
+  h.tick(2);
+  assert.equal(p.items.get(BONES[3].cleaned), 1, 'the bone used is cleaned first');
+  assert.equal(BONES.filter(bone => p.items.get(bone.cleaned)).length, 1, 'one at a time');
+  h.tick(4 * 7);
   for (const bone of BONES) {
-    const logs = objectEvent(p, core.ItemIdentifiers.LOGS);
-    h.itemOnObject[0](logs);
-    assert.equal(logs.handled, true);
-    const boneEvent = objectEvent(p, bone.vinegar);
-    h.itemOnObject[0](boneEvent);
-    assert.equal(boneEvent.handled, true);
     assert.equal(p.items.get(bone.vinegar) ?? 0, 0);
-    h.itemOnObject[0](objectEvent(p, core.ItemIdentifiers.TINDERBOX)); // immediate countdown
-    h.objectInteraction['Pot-boiler']['Remove-Bone']({ player: p });
-    assert.equal(p.items.get(bone.cleaned), 1);
+    assert.equal(p.items.get(bone.cleaned), 1, 'one use cleans every potted bone');
   }
-  assert.equal(p.items.get(core.ItemIdentifiers.LOGS) ?? 0, 0);
-  assert.deepEqual(p.calls.filter(([packet, id]) => packet === 'sendVarbit' && id === 2046)
-    .map(([, , value]) => value), BONES.flatMap(() => [1, 2, 3, 4, 0]));
-  assert.equal(p.calls.some(([packet]) => packet === 'sendObject'), false,
-    'the cache loc morphs through its varbit without a replacement packet');
+  assert.equal(h.cleaning(), false);
 
   assert.equal(h.variant(p), 'finishing-up');
   h.line(p, "That's the last of them!");
@@ -310,24 +330,39 @@ test('hand-in consumes cleaned bones and partial runs stay in progress', () => {
   assert.equal(p.lastConfig(VARP), 1);
 });
 
-test('boiler recovery: full bag keeps the bone, relog refunds the vinegar bone', () => {
+test('cleaning stops when the player clicks away or is no longer at the fire, and needs a cooker', () => {
   const h = harness();
   const p = makePlayer();
   h.start(p);
-  p.items.set(core.ItemIdentifiers.LOGS, 1);
-  p.items.set(core.ItemIdentifiers.BONE_IN_VINEGAR, 1);
-  p.items.set(core.ItemIdentifiers.TINDERBOX, 1);
-  h.itemOnObject[0](objectEvent(p, core.ItemIdentifiers.LOGS));
-  h.itemOnObject[0](objectEvent(p, core.ItemIdentifiers.BONE_IN_VINEGAR));
-  h.itemOnObject[0](objectEvent(p, core.ItemIdentifiers.TINDERBOX));
-  for (let i = 0; i < 28; i++) p.items.set(900000 + i, 1);
-  h.objectInteraction['Pot-boiler']['Remove-Bone']({ player: p });
-  assert.ok(p.messages.includes("You don't have enough inventory space."));
+  for (const bone of BONES) p.items.set(bone.vinegar, 1);
+  const cleaned = () => BONES.filter(bone => p.items.get(bone.cleaned)).length;
+  h.itemOnObject[0](useOnFire(p, BONES[0].vinegar));
+  h.tick(2);
+  (h.custom['player:interaction-cleared'][0])({ player: p });
+  h.tick(20);
+  assert.equal(cleaned(), 1);
 
-  // The relog hand-back uses the persisted pending-bone attribute.
-  p.items.clear();
-  p.attrs.set('quest.rag_and_bone_man_i.boiler', core.ItemIdentifiers.BONE_IN_VINEGAR);
+  h.itemOnObject[0](useOnFire(p, BONES[1].vinegar));
+  h.tick(2);
+  p.location = new core.Location(3370, 3505, 0);
+  h.tick(20);
+  assert.equal(cleaned(), 2);
+  assert.equal(h.cleaning(), false);
+
+  p.location = undefined;
+  const wishList = { ...useOnFire(p, BONES[2].vinegar), definition: core.ObjectDefinition.forId(14010) };
+  h.itemOnObject[0](wishList);
+  assert.equal(wishList.handled, false);
+  const range = { ...useOnFire(p, BONES[2].vinegar), definition: core.ObjectDefinition.forId(core.ObjectIdentifiers.COOKING_RANGE) };
+  h.itemOnObject[0](range);
+  assert.equal(range.handled, true, 'a range cleans them too');
+});
+
+test('a bone an older save left in the pot-boiler comes back at login', () => {
+  const h = harness();
+  const p = makePlayer();
+  p.attrs.set('quest.rag_and_bone_man_i.boiler', core.ItemIdentifiers.GOBLIN_SKULL_IN_VINEGAR);
   h.logins[0]({ player: p });
-  assert.equal(p.items.get(core.ItemIdentifiers.BONE_IN_VINEGAR), 1);
+  assert.equal(p.items.get(core.ItemIdentifiers.GOBLIN_SKULL_IN_VINEGAR), 1);
   assert.equal(p.getAttribute('quest.rag_and_bone_man_i.boiler'), 0);
 });

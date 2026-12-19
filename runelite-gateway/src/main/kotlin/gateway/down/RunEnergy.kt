@@ -1,7 +1,7 @@
 package gateway.down
 
 import gateway.tsps.TspsPacket
-import net.rsprot.protocol.game.outgoing.misc.player.UpdateRunEnergy
+import net.rsprot.protocol.game.outgoing.misc.player.UpdateRunEnergyV2
 import net.rsprot.protocol.game.outgoing.misc.player.UpdateRunWeight
 import net.rsprot.protocol.message.OutgoingGameMessage
 
@@ -21,7 +21,7 @@ class RunEnergy(
         val reader = packet.reader()
         reader.u8() // percent; the exact units follow
         val running = reader.u8()
-        send(UpdateRunEnergy(reader.u16()))
+        send(UpdateRunEnergyV2(reader.u16()))
         val kilograms = reader.s16()
         if (kilograms != weight) {
             weight = kilograms

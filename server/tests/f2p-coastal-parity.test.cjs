@@ -71,6 +71,8 @@ function register(name, key) {
   };
 }
 function player() {
+  let generation = 0;
+  const movement = { reset() { return this; }, setBlockMovement() { generation++; return this; }, getBlockMovementGeneration: () => generation, addSteps: (value) => { location = value; } };
   const attributes = new Map(), items = new Map(), bank = new Map(), packets = [], messages = [], equipment = [], xp = [];
   let location = new core.Location(3228, 3369, 0), area = null, transform = -1, running = false;
   const index = actorIndex++;
@@ -103,7 +105,7 @@ function player() {
     getSkillManager: () => ({ getCombatLevel: () => 20, getCurrentLevel: () => 1, addExperiences: (skill, amount) => xp.push([skill.getIndex(), amount]) }),
     sendMessage: (message) => messages.push(message), isPlayer: () => true, isNpc: () => false,
     getAsPlayer: () => p, getIndex: () => index, getArea: () => area, setArea: (value) => { area = value; },
-    moveTo: (value) => { location = value; }, getMovementQueue: () => ({ reset() { return this; }, setBlockMovement() {}, addSteps: (value) => { location = value; } }),
+    moveTo: (value) => { location = value; }, getMovementQueue: () => movement, isDyingReturn: () => false,
     isRunningReturn: () => running, setRunning: (value) => { running = value; },
     setUntargetable() {}, setNpcTransformationId: (value) => { transform = value; },
     getNpcTransformationId: () => transform, performAnimation() {}, performGraphic() {},

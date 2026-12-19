@@ -7,6 +7,10 @@
  * (events.json), how many one account may claim (perAccount) and an optional world-wide cap (stock). Nothing is
  * sold, so no price exists here. No shop stocks them either: the configured rares are not in custom-shops.json.
  *
+ * The chat notices (on login during a window, and to everyone online when a window opens) are off unless the world
+ * sets pluginConfig "SeasonalRares:announce" to true, so a world that has not chosen this feature does not advertise
+ * it. ::rares works either way.
+ *
  * ::rares lists what the player may claim right now. Window state is always asked of the scheduler
  * ("events:status"), at listing and again at the pick, so a closed window (or ::forceevent off) leaves nothing to
  * claim, and calendar changes are data only. Claims are keyed by row, so every window of an event shares one
@@ -30,6 +34,8 @@ const CLAIMS_ATTRIBUTE = "seasonal-rares:claims";
 const MAIN_PROFILE = "main";
 const MENU_SIZE = 5;
 const KEY_PATTERN = /^[a-z][a-z0-9-]*$/;
+const ANNOUNCE_CONFIG = "SeasonalRares:announce";
+const NOTICE = "Seasonal rares are being given out. Type ::rares to claim yours.";
 
 let api = null;
 let rows = [];
@@ -204,18 +210,20 @@ function openMenu({ player }) {
   return true;
 }
 
-/** A newly opened window is announced to everyone online who has something to claim from it. */
+const announcing = () => api.getPluginConfig(ANNOUNCE_CONFIG, false) === true;
+
+/** A newly opened window is announced to everyone online who has something to claim from it, when the world asks. */
 function announce({ key, active }) {
-  if (!active || !rows.some((row) => row.event === key)) return;
+  if (!active || !rows.some((row) => row.event === key) || !announcing()) return;
   for (const player of api.core.World.getPlayers()) {
     if (player && rows.some((row) => row.event === key && remaining(player, row) > 0)) {
-      player.sendMessage("Seasonal rares are being given out. Type ::rares to claim yours.");
+      player.sendMessage(NOTICE);
     }
   }
 }
 
 function greet({ player }) {
-  if (api && claimable(player).length > 0) player.sendMessage("Seasonal rares are being given out. Type ::rares to claim yours.");
+  if (api && announcing() && claimable(player).length > 0) player.sendMessage(NOTICE);
 }
 
 function start(pluginApi) {
@@ -227,6 +235,12 @@ module.exports = {
   name: "SeasonalRares",
   description: "Hands out discontinued seasonal rares during the world's own event windows, with ::rares to list what a player can claim.",
   CLAIMS_ATTRIBUTE,
+  config: {
+    [ANNOUNCE_CONFIG]: {
+      type: "boolean", label: "Announce seasonal rares in chat", default: false,
+      help: "On, players are told about ::rares when they log in during an event window and when a window opens. Off, nothing is announced; ::rares still works.",
+    },
+  },
   /** Tests: point the world file elsewhere, load other rows, and read what a player may claim. */
   testing: {
     setStoreFile(file) { storeFile = file; },

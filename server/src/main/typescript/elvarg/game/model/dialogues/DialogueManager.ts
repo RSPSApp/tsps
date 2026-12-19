@@ -8,6 +8,7 @@ import { OptionDialogue } from "./entries/impl/OptionDialogue";
 import { ActionDialogue } from "./entries/impl/ActionDialogue";
 import { EndDialogue } from "./entries/impl/EndDialogue";
 import { MultiChatboxPrompt } from "../menu/MultiChatboxPrompt";
+import { ItemStatementDialogue } from "./entries/impl/ItemStatementDialogue";
 import { DialogueIdentifiers } from "../../../util/DialogueIdentifiers";
 
 interface StaticDialogueDefinition {
@@ -90,6 +91,10 @@ export class DialogueManager {
             return true;
         }
         if (!this.isActive()) return this.closeUnownedBox(widgetId);
+        // An item box with buttons of its own ("No|Yes") answers with the pressed button's slot.
+        if (current instanceof ItemStatementDialogue && current.hasButtons()) {
+            return ItemStatementDialogue.isUniverse(widgetId) && current.press(childIndex);
+        }
         if (!this.canContinue(widgetId)) return false;
         // An overhead line or a held moment leaves the previous chatbox up; held Space
         // would otherwise end the chain under its timer.

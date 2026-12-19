@@ -5,7 +5,7 @@
  * and post-quest reclaim/exchange conversations, the "Odd Old Man" page
  * (npc-dialogues.json). This plugin owns the variant selector, the prose-condition
  * answers, the 27-bone wish list, the hand-in, the 1/4 drop rolls, the
- * vinegar/pot-boiler cleaning chain and the reward.
+ * vinegar and cleaning chain and the reward.
  *
  * Durable stages stay 1 started / 2 complete. The cache's progress reader
  * (script 4024) reads varp 714 for this quest, and the quest DB row (115,
@@ -21,9 +21,10 @@
  * the monster ids on the Wiki, while the quest is in progress and the bone has not been handed
  * in. This plugin answers the table's quest condition (`npc-drops:quest-item`), so the rows are
  * the single source of the drop and nothing drops before the quest starts or after it ends.
- * The pot-boiler is the map object 14004 at 3360,3505,0 (its client
- * states are 14005-14009); the Wish-list is object 14010 at 3361,3507,0 and the
- * Odd Old Man is npc 1259 at 3361,3505,0.
+ * The Wish-list is object 14010 at 3361,3507,0 and the Odd Old Man is npc 1259 at 3361,3505,0.
+ *
+ * Cleaning (OSRS Wiki, oldid 15413780; the update of 18 November 2026 removed the pot-boiler):
+ * "Use the bone on any fire or range to clean it."
  *
  * Rewards (OSRS Wiki): 1 Quest point, 5,000 Prayer XP, and a bonesack and/or a ram
  * skull helm chosen in the transcript's finishing dialogue. The post-quest
@@ -36,16 +37,17 @@
  *   claim replays the right page/variant through QuestRuntime.startTranscript.
  *   The claim defers while Bone Voyage's Odd Old Man lucky-charm step is active,
  *   so BoneVoyage.Quest.js's variant selector keeps NPC 1259.
- * - RagAndBoneManI.Quest.js owns the shared pot-boiler state machine. This quest
- *   passes its vinegar/clean bone ids to that handler, so both quests use the
- *   normal put-bone, light, wait, Remove-Bone and logout-refund lifecycle. The
- *   shared Wish-list object's Read is also theirs; after Rag and Bone Man I it
- *   lists this quest's species, so no separate handler is registered here.
+ * - RagAndBoneManI.Quest.js cleans both quests' bones on a fire or range: this quest passes its
+ *   vinegar/clean bone ids to it. The shared Wish-list object's Read is also theirs; after Rag and
+ *   Bone Man I it lists this quest's species, so no separate handler is registered here.
+ * - The same update made the bones a guaranteed drop; npc-drops.json still has them at 1/4.
+ * - The Wiki's walkthrough gives both rewards at once since that update, but its transcript still
+ *   has the choice and is marked unchecked, so the choice ("both" included) stays.
  * - npc-drops.json writes the Wiki's quest condition for each bone as free text; the plugin
  *   answers it rather than rolling a second drop, so a kill cannot drop the bone twice.
  * - Post-quest replacement/reward ownership counts inventory, equipment and the
  *   bank; an exchange removes the item from whichever container holds it.
- * - Pot-boiler/action messages are this plugin's wording; the transcript has none.
+ * - Action messages are this plugin's wording; the transcript has none.
  *
  * Source: https://oldschool.runescape.wiki/w/Rag_and_Bone_Man_II and
  * https://oldschool.runescape.wiki/w/Transcript:Rag_and_Bone_Man_II
@@ -54,7 +56,10 @@ module.exports = function registerRagAndBoneManIIQuest(api) {
   const { Item, ItemIdentifiers, NpcIdentifiers, Skill } = api.core;
   const { registerQuest, refreshQuestList, startTranscript } = require("../QuestRuntime");
 
-  const ODD_OLD_MAN_NPC_ID = NpcIdentifiers.ODD_OLD_MAN; // 1259
+  const ODD_OLD_MAN_NPC_ID = NpcIdentifiers.ODD_OLD_MAN; // 1259, the spawn; nameless since revision 243
+  // Revision 243: 1259 is a multinpc (varbit 16877) and interactions carry the named variant, 16895.
+  const ODD_OLD_MAN_IDS = new Set([ODD_OLD_MAN_NPC_ID, NpcIdentifiers.ODD_OLD_MAN_2]);
+  const isOddOldMan = (id) => ODD_OLD_MAN_IDS.has(id);
   const ODD_OLD_MAN_NPC_NAME = "Odd Old Man";
   const PAGE = "Rag and Bone Man II";
   const ODD_OLD_MAN_PAGE = "Odd Old Man";
@@ -69,7 +74,7 @@ module.exports = function registerRagAndBoneManIIQuest(api) {
   const STAGE_STARTED = 1;
   const STAGE_COMPLETE = 2;
   const PRAYER_XP = 5000;
-  const LOAD_SHARED_VINEGAR_BONE_EVENT = "rag-and-bone-man-i:load-vinegar-bone";
+  const CLEAN_BONES_EVENT = "rag-and-bone-man-i:clean-bones";
 
   const BONES_ATTRIBUTE = "quest.rag_and_bone_man_ii.bones";
   const REWARDS_ATTRIBUTE = "quest.rag_and_bone_man_ii.rewards";
@@ -111,37 +116,37 @@ module.exports = function registerRagAndBoneManIIQuest(api) {
 
   /**
    * The 27 wish-list species in cache id order: the dirty bone the monsters drop, and the bone
-   * in vinegar / polished bone the pot-boiler makes of it. The drop sources themselves are the
+   * in vinegar / polished bone a fire or range makes of it. The drop sources themselves are the
    * quest-conditioned rows in npc-drops.json (see the header).
    */
   const SPECIES = [
-    { label: "Wolf bone", dirty: ItemIdentifiers.WOLF_BONE, vinegar: ItemIdentifiers.BONE_IN_VINEGAR_7, clean: ItemIdentifiers.WOLF_BONE_2 },
-    { label: "Bat wing", dirty: ItemIdentifiers.BAT_WING, vinegar: ItemIdentifiers.BONE_IN_VINEGAR_8, clean: ItemIdentifiers.BAT_WING_2 },
-    { label: "Rat bone", dirty: ItemIdentifiers.RAT_BONE, vinegar: ItemIdentifiers.BONE_IN_VINEGAR_9, clean: ItemIdentifiers.RAT_BONE_2 },
-    { label: "Baby dragon bone", dirty: ItemIdentifiers.BABY_DRAGON_BONE, vinegar: ItemIdentifiers.BONE_IN_VINEGAR_10, clean: ItemIdentifiers.BABY_DRAGON_BONE_2 },
-    { label: "Ogre ribs", dirty: ItemIdentifiers.OGRE_RIBS, vinegar: ItemIdentifiers.BONE_IN_VINEGAR_11, clean: ItemIdentifiers.OGRE_RIBS_2 },
-    { label: "Jogre bone", dirty: ItemIdentifiers.JOGRE_BONE, vinegar: ItemIdentifiers.BONE_IN_VINEGAR_12, clean: ItemIdentifiers.JOGRE_BONE_2 },
-    { label: "Zogre bone", dirty: ItemIdentifiers.ZOGRE_BONE, vinegar: ItemIdentifiers.BONE_IN_VINEGAR_13, clean: ItemIdentifiers.ZOGRE_BONE_2 },
-    { label: "Mogre bone", dirty: ItemIdentifiers.MOGRE_BONE, vinegar: ItemIdentifiers.BONE_IN_VINEGAR_14, clean: ItemIdentifiers.MOGRE_BONE_2 },
-    { label: "Dagannoth ribs", dirty: ItemIdentifiers.DAGANNOTH_RIBS, vinegar: ItemIdentifiers.BONE_IN_VINEGAR_16, clean: ItemIdentifiers.DAGANNOTH_RIBS_2 },
-    { label: "Snake spine", dirty: ItemIdentifiers.SNAKE_SPINE, vinegar: ItemIdentifiers.BONE_IN_VINEGAR_17, clean: ItemIdentifiers.SNAKE_SPINE_2 },
-    { label: "Zombie bone", dirty: ItemIdentifiers.ZOMBIE_BONE, vinegar: ItemIdentifiers.BONE_IN_VINEGAR_18, clean: ItemIdentifiers.ZOMBIE_BONE_2 },
-    { label: "Werewolf bone", dirty: ItemIdentifiers.WEREWOLF_BONE, vinegar: ItemIdentifiers.BONE_IN_VINEGAR_19, clean: ItemIdentifiers.WEREWOLF_BONE_2 },
-    { label: "Moss giant bone", dirty: ItemIdentifiers.MOSS_GIANT_BONE, vinegar: ItemIdentifiers.BONE_IN_VINEGAR_20, clean: ItemIdentifiers.MOSS_GIANT_BONE_2 },
-    { label: "Fire giant bone", dirty: ItemIdentifiers.FIRE_GIANT_BONE, vinegar: ItemIdentifiers.BONE_IN_VINEGAR_21, clean: ItemIdentifiers.FIRE_GIANT_BONE_2 },
-    { label: "Ice giant ribs", dirty: ItemIdentifiers.ICE_GIANT_RIBS, vinegar: ItemIdentifiers.BONE_IN_VINEGAR_22, clean: ItemIdentifiers.ICE_GIANT_RIBS_2 },
-    { label: "Terrorbird wing", dirty: ItemIdentifiers.TERRORBIRD_WING, vinegar: ItemIdentifiers.BONE_IN_VINEGAR_23, clean: ItemIdentifiers.TERRORBIRD_WING_2 },
-    { label: "Ghoul bone", dirty: ItemIdentifiers.GHOUL_BONE, vinegar: ItemIdentifiers.BONE_IN_VINEGAR_24, clean: ItemIdentifiers.GHOUL_BONE_2 },
-    { label: "Troll bone", dirty: ItemIdentifiers.TROLL_BONE, vinegar: ItemIdentifiers.BONE_IN_VINEGAR_25, clean: ItemIdentifiers.TROLL_BONE_2 },
-    { label: "Seagull wing", dirty: ItemIdentifiers.SEAGULL_WING, vinegar: ItemIdentifiers.BONE_IN_VINEGAR_26, clean: ItemIdentifiers.SEAGULL_WING_2 },
-    { label: "Undead cow ribs", dirty: ItemIdentifiers.UNDEAD_COW_RIBS, vinegar: ItemIdentifiers.BONE_IN_VINEGAR_27, clean: ItemIdentifiers.UNDEAD_COW_RIBS_2 },
-    { label: "Experiment bone", dirty: ItemIdentifiers.EXPERIMENT_BONE, vinegar: ItemIdentifiers.BONE_IN_VINEGAR_28, clean: ItemIdentifiers.EXPERIMENT_BONE_2 },
-    { label: "Rabbit bone", dirty: ItemIdentifiers.RABBIT_BONE, vinegar: ItemIdentifiers.BONE_IN_VINEGAR_29, clean: ItemIdentifiers.RABBIT_BONE_2 },
-    { label: "Basilisk bone", dirty: ItemIdentifiers.BASILISK_BONE, vinegar: ItemIdentifiers.BONE_IN_VINEGAR_30, clean: ItemIdentifiers.BASILISK_BONE_2 },
-    { label: "Desert lizard bone", dirty: ItemIdentifiers.DESERT_LIZARD_BONE, vinegar: ItemIdentifiers.BONE_IN_VINEGAR_31, clean: ItemIdentifiers.DESERT_LIZARD_BONE_2 },
-    { label: "Cave goblin skull", dirty: ItemIdentifiers.CAVE_GOBLIN_SKULL, vinegar: ItemIdentifiers.BONE_IN_VINEGAR_32, clean: ItemIdentifiers.CAVE_GOBLIN_SKULL_2 },
-    { label: "Vulture wing", dirty: ItemIdentifiers.VULTURE_WING, vinegar: ItemIdentifiers.BONE_IN_VINEGAR_34, clean: ItemIdentifiers.VULTURE_WING_2 },
-    { label: "Jackal bone", dirty: ItemIdentifiers.JACKAL_BONE, vinegar: ItemIdentifiers.BONE_IN_VINEGAR_35, clean: ItemIdentifiers.JACKAL_BONE_2 },
+    { label: "Wolf bone", dirty: ItemIdentifiers.WOLF_BONE, vinegar: ItemIdentifiers.WOLF_BONE_IN_VINEGAR, clean: ItemIdentifiers.WOLF_BONE_2 },
+    { label: "Bat wing", dirty: ItemIdentifiers.BAT_WING, vinegar: ItemIdentifiers.BAT_WING_IN_VINEGAR, clean: ItemIdentifiers.BAT_WING_2 },
+    { label: "Rat bone", dirty: ItemIdentifiers.RAT_BONE, vinegar: ItemIdentifiers.RAT_BONE_IN_VINEGAR, clean: ItemIdentifiers.RAT_BONE_2 },
+    { label: "Baby dragon bone", dirty: ItemIdentifiers.BABY_DRAGON_BONE, vinegar: ItemIdentifiers.BABY_DRAGON_BONE_IN_VINEGAR, clean: ItemIdentifiers.BABY_DRAGON_BONE_2 },
+    { label: "Ogre ribs", dirty: ItemIdentifiers.OGRE_RIBS, vinegar: ItemIdentifiers.OGRE_RIBS_IN_VINEGAR, clean: ItemIdentifiers.OGRE_RIBS_2 },
+    { label: "Jogre bone", dirty: ItemIdentifiers.JOGRE_BONE, vinegar: ItemIdentifiers.JOGRE_BONE_IN_VINEGAR, clean: ItemIdentifiers.JOGRE_BONE_2 },
+    { label: "Zogre bone", dirty: ItemIdentifiers.ZOGRE_BONE, vinegar: ItemIdentifiers.ZOGRE_BONE_IN_VINEGAR, clean: ItemIdentifiers.ZOGRE_BONE_2 },
+    { label: "Mogre bone", dirty: ItemIdentifiers.MOGRE_BONE, vinegar: ItemIdentifiers.MOGRE_BONE_IN_VINEGAR, clean: ItemIdentifiers.MOGRE_BONE_2 },
+    { label: "Dagannoth ribs", dirty: ItemIdentifiers.DAGANNOTH_RIBS, vinegar: ItemIdentifiers.DAGANNOTH_RIBS_IN_VINEGAR, clean: ItemIdentifiers.DAGANNOTH_RIBS_2 },
+    { label: "Snake spine", dirty: ItemIdentifiers.SNAKE_SPINE, vinegar: ItemIdentifiers.SNAKE_SPINE_IN_VINEGAR, clean: ItemIdentifiers.SNAKE_SPINE_2 },
+    { label: "Zombie bone", dirty: ItemIdentifiers.ZOMBIE_BONE, vinegar: ItemIdentifiers.ZOMBIE_BONE_IN_VINEGAR, clean: ItemIdentifiers.ZOMBIE_BONE_2 },
+    { label: "Werewolf bone", dirty: ItemIdentifiers.WEREWOLF_BONE, vinegar: ItemIdentifiers.WEREWOLF_BONE_IN_VINEGAR, clean: ItemIdentifiers.WEREWOLF_BONE_2 },
+    { label: "Moss giant bone", dirty: ItemIdentifiers.MOSS_GIANT_BONE, vinegar: ItemIdentifiers.MOSS_GIANT_BONE_IN_VINEGAR, clean: ItemIdentifiers.MOSS_GIANT_BONE_2 },
+    { label: "Fire giant bone", dirty: ItemIdentifiers.FIRE_GIANT_BONE, vinegar: ItemIdentifiers.FIRE_GIANT_BONE_IN_VINEGAR, clean: ItemIdentifiers.FIRE_GIANT_BONE_2 },
+    { label: "Ice giant ribs", dirty: ItemIdentifiers.ICE_GIANT_RIBS, vinegar: ItemIdentifiers.ICE_GIANT_RIBS_IN_VINEGAR, clean: ItemIdentifiers.ICE_GIANT_RIBS_2 },
+    { label: "Terrorbird wing", dirty: ItemIdentifiers.TERRORBIRD_WING, vinegar: ItemIdentifiers.TERRORBIRD_WING_IN_VINEGAR, clean: ItemIdentifiers.TERRORBIRD_WING_2 },
+    { label: "Ghoul bone", dirty: ItemIdentifiers.GHOUL_BONE, vinegar: ItemIdentifiers.GHOUL_BONE_IN_VINEGAR, clean: ItemIdentifiers.GHOUL_BONE_2 },
+    { label: "Troll bone", dirty: ItemIdentifiers.TROLL_BONE, vinegar: ItemIdentifiers.TROLL_BONE_IN_VINEGAR, clean: ItemIdentifiers.TROLL_BONE_2 },
+    { label: "Seagull wing", dirty: ItemIdentifiers.SEAGULL_WING, vinegar: ItemIdentifiers.SEAGULL_WING_IN_VINEGAR, clean: ItemIdentifiers.SEAGULL_WING_2 },
+    { label: "Undead cow ribs", dirty: ItemIdentifiers.UNDEAD_COW_RIBS, vinegar: ItemIdentifiers.UNDEAD_COW_RIBS_IN_VINEGAR, clean: ItemIdentifiers.UNDEAD_COW_RIBS_2 },
+    { label: "Experiment bone", dirty: ItemIdentifiers.EXPERIMENT_BONE, vinegar: ItemIdentifiers.EXPERIMENT_BONE_IN_VINEGAR, clean: ItemIdentifiers.EXPERIMENT_BONE_2 },
+    { label: "Rabbit bone", dirty: ItemIdentifiers.RABBIT_BONE, vinegar: ItemIdentifiers.RABBIT_BONE_IN_VINEGAR, clean: ItemIdentifiers.RABBIT_BONE_2 },
+    { label: "Basilisk bone", dirty: ItemIdentifiers.BASILISK_BONE, vinegar: ItemIdentifiers.BASILISK_BONE_IN_VINEGAR, clean: ItemIdentifiers.BASILISK_BONE_2 },
+    { label: "Desert lizard bone", dirty: ItemIdentifiers.DESERT_LIZARD_BONE, vinegar: ItemIdentifiers.DESERT_LIZARD_BONE_IN_VINEGAR, clean: ItemIdentifiers.DESERT_LIZARD_BONE_2 },
+    { label: "Cave goblin skull", dirty: ItemIdentifiers.CAVE_GOBLIN_SKULL, vinegar: ItemIdentifiers.CAVE_GOBLIN_SKULL_IN_VINEGAR, clean: ItemIdentifiers.CAVE_GOBLIN_SKULL_2 },
+    { label: "Vulture wing", dirty: ItemIdentifiers.VULTURE_WING, vinegar: ItemIdentifiers.VULTURE_WING_IN_VINEGAR, clean: ItemIdentifiers.VULTURE_WING_2 },
+    { label: "Jackal bone", dirty: ItemIdentifiers.JACKAL_BONE, vinegar: ItemIdentifiers.JACKAL_BONE_IN_VINEGAR, clean: ItemIdentifiers.JACKAL_BONE_2 },
   ];
 
   SPECIES.forEach((species, index) => {
@@ -149,7 +154,8 @@ module.exports = function registerRagAndBoneManIIQuest(api) {
   });
   const ALL_BONES_MASK = (1 << SPECIES.length) - 1;
   const SPECIES_BY_DIRTY_ID = new Map(SPECIES.map((species) => [species.dirty, species]));
-  const SPECIES_BY_VINEGAR_ID = new Map(SPECIES.map((species) => [species.vinegar, species]));
+  const VINEGAR_BONES = SPECIES.map((species) => ({ vinegar: species.vinegar, cleaned: species.clean }));
+  const VINEGAR_BONE_IDS = new Set(SPECIES.map((species) => species.vinegar));
 
   let quest;
   const rewardChoices = new WeakMap();
@@ -311,7 +317,7 @@ module.exports = function registerRagAndBoneManIIQuest(api) {
   }
 
   function selectVariant({ npcId, player }) {
-    if (npcId !== ODD_OLD_MAN_NPC_ID) return null;
+    if (!isOddOldMan(npcId)) return null;
     if (!ragAndBoneManIComplete(player)) return null;
     return wishListVariant(player);
   }
@@ -331,7 +337,7 @@ module.exports = function registerRagAndBoneManIIQuest(api) {
   }
 
   function answerCondition({ npcId, player, stepId }) {
-    if (npcId !== ODD_OLD_MAN_NPC_ID) return null;
+    if (!isOddOldMan(npcId)) return null;
     if (stepId === INVENTORY_FULL_CONDITION_ID) {
       return player.getInventory().getFreeSlots() < 2;
     }
@@ -362,7 +368,7 @@ module.exports = function registerRagAndBoneManIIQuest(api) {
   }
 
   function handleDialogueLine(event) {
-    if (event.npcId !== ODD_OLD_MAN_NPC_ID) return;
+    if (!isOddOldMan(event.npcId)) return;
     if (event.text !== HAND_IN_LOOK_LINE) return;
     if (!questActive(event.player)) return;
     if (!pendingHandIn.has(event.player)) return;
@@ -372,7 +378,7 @@ module.exports = function registerRagAndBoneManIIQuest(api) {
 
   function handleAction(event) {
     const { player, stepId } = event;
-    if (event.npcId !== ODD_OLD_MAN_NPC_ID) return;
+    if (!isOddOldMan(event.npcId)) return;
     const choice = COMPLETION_ACTIONS.get(stepId);
     if (!choice) return;
     event.handled = true;
@@ -384,7 +390,7 @@ module.exports = function registerRagAndBoneManIIQuest(api) {
 
   function handleConditionEffect(event) {
     const { player, stepId } = event;
-    if (event.npcId !== ODD_OLD_MAN_NPC_ID) return;
+    if (!isOddOldMan(event.npcId)) return;
     if (!quest.isComplete(player)) return;
     if (stepId === REPLACEMENT_HELM_CONDITION_ID) {
       if (!hasItem(player, RAM_SKULL_HELM_ITEM_ID)) giveItem(player, RAM_SKULL_HELM_ITEM_ID);
@@ -415,7 +421,7 @@ module.exports = function registerRagAndBoneManIIQuest(api) {
 
   function handleChoice(event) {
     const { player, option } = event;
-    if (event.npcId !== ODD_OLD_MAN_NPC_ID || !quest.isComplete(player)) return;
+    if (!isOddOldMan(event.npcId) || !quest.isComplete(player)) return;
     if (option === EXCHANGE_HELM_FOR_BONESACK_OPTION) {
       exchangeReward(player, RAM_SKULL_HELM_ITEM_ID, BONESACK_ITEM_ID, BIT_REWARD_BONESACK);
       return;
@@ -460,16 +466,10 @@ module.exports = function registerRagAndBoneManIIQuest(api) {
     player.sendMessage("You put the bone in the pot of vinegar.");
   }
 
-  /** The first quest's boiler handler owns logs, tinderbox, timer, Remove-Pot and Remove-Bone. */
+  /** Rag and Bone Man I's plugin cleans the bones of both quests on a fire or range. */
   function handleItemOnObject(event) {
-    const { player, itemId } = event;
-    const species = SPECIES_BY_VINEGAR_ID.get(itemId);
-    if (!species) return;
-    if (!questActive(player)) return;
-    api.emitCustomEvent(LOAD_SHARED_VINEGAR_BONE_EVENT, {
-      event,
-      bone: { vinegar: species.vinegar, cleaned: species.clean },
-    });
+    if (!VINEGAR_BONE_IDS.has(event.itemId) || !questActive(event.player)) return;
+    api.emitCustomEvent(CLEAN_BONES_EVENT, { event, bones: VINEGAR_BONES });
   }
 
   function buildJournal(player, questHandle) {
@@ -490,7 +490,7 @@ module.exports = function registerRagAndBoneManIIQuest(api) {
       for (const species of SPECIES) {
         lines.push(hasBit(player, species.bit) ? `<str>${species.label}</str>` : species.label);
       }
-      lines.push("", "I should clean the bones in his pot-boiler and", "bring them back to him.");
+      lines.push("", "I should put each bone in a pot of vinegar, clean it on", "a fire or range, and bring it back to him.");
       return lines;
     }
     return [

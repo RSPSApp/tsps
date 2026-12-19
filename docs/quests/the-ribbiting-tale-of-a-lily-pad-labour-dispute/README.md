@@ -36,6 +36,11 @@ stay on the Wiki transcript.
 - **open** The love letter's "Read" shows three chat lines; no recording shows how live displays it.
   The bed search and its message were also not recorded (plain message here, a plushy-style item box
   is likely).
+- **fixed** In the hop-off the player kept facing the way they stood when talking to Sue, and on RuneLite each
+  hopping frog showed on the lily pad for a moment before its hop (issue 8250). Live turns the player west as they
+  land on (1696, 2983), and to Gary at "I'm sorry, what?!"; Gary turns back to answer, and Sue looks at where
+  Cuthbert sank. The frogs' moves go out as a teleport without the jump flag (1695, rev 226, ticks 9104-9127; the
+  Leagues recording 1102, ticks 5861-5884, agrees).
 - **fixed** Talking to Sue and Gary as the unnamed "Frog" (12938, 12946; transform parents 13402,
   13404) answered with Kiss the Frog's "Hurrah for the frog prince!", because the dialogue index has
   no entry for that form. The quest could not get past its first frog conversation. Recorded:

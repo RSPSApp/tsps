@@ -1,8 +1,11 @@
 /** Wiki oil lamps and sapphire lanterns: assemble, distil fuel, light and extinguish; the emerald lens and lantern's oil. */
 const Darkness=require('../world/Darkness.plugin');
 const OIL_ATTRIBUTE='oil-lights:distilled-oil';
-const RIMMINGTON_STILL_LOCATION='2937,3210,0',RIMMINGTON_OIL_VARBIT=281;
-// Separate still contents; retaining existing oil is a conservative server policy (retail collision not captured).
+const RIMMINGTON_STILL_LOCATION='2937,3210,0',STILL_OIL_VARBIT=281;
+// Both stills share one load of oil, as live keeps it in one varbit (281, lamp_oil_still_state) that each still sets
+// and clears: rsprox 3189 at Dorgesh-Kaan, 468 and 3308 at Rimmington. Carrying oil from one to the other is inferred
+// from that varbit, not captured. Saves from before hold the still's location instead of OIL; any of them is oil.
+const OIL='oil';
 // Synth sound 3226, played when a lantern is lit (rsprox captures, all lantern lightings).
 const LIGHT_SOUND=3226;
 const REPELLENT_STATE=RIMMINGTON_STILL_LOCATION+':repellent';
@@ -35,13 +38,16 @@ function extinguish({player,item}){
  if(f.lantern)player.getPacketSender().sendTypedMessage(f.extinguishType,'You extinguish the lantern.');
  return true;
 }
-function syncOil({player}){player.getPacketSender().sendVarbit(RIMMINGTON_OIL_VARBIT,player.getAttribute(OIL_ATTRIBUTE)===RIMMINGTON_STILL_LOCATION?1:0);}
+function hasOil(p){const held=p.getAttribute(OIL_ATTRIBUTE);return Boolean(held)&&held!==REPELLENT_STATE;}
+function syncOil({player}){player.getPacketSender().sendVarbit(STILL_OIL_VARBIT,hasOil(player)?1:0);}
+// Each still's own lines: Dorgesh-Kaan rsprox 3189 t1392-t1901, Rimmington 468 t5536-t5545 and 3308 t400-t402. They
+// differ in the refining line's type and the already-full line. The imp repellent lines are ours.
 function fuel(e){
  const p=e.player,I=core.ItemIdentifiers,name=core.ObjectDefinition.forPlayer(e.objectId??e.object.getId(),p)?.getName();if(!['Lamp oil still','Lamp still'].includes(name))return;
  const f=empty.get(e.itemId),isRepellent=e.itemId===I.IMP_REPELLENT,isJar=e.itemId===I.BUTTERFLY_JAR;
  if(e.itemId!==I.SWAMP_TAR&&!f&&!isRepellent&&!isJar)return;
- const l=e.object.getLocation(),still=l.getX()+','+l.getY()+','+l.getZ();
- if((isRepellent||isJar)&&(e.handled||still!==RIMMINGTON_STILL_LOCATION))return;
+ const l=e.object.getLocation(),rimmington=l.getX()+','+l.getY()+','+l.getZ()===RIMMINGTON_STILL_LOCATION;
+ if((isRepellent||isJar)&&(e.handled||!rimmington))return;
  e.handled=true;
  if(isRepellent||isJar){
   const inv=p.getInventory(),item=e.item,slot=e.itemSlot;
@@ -55,28 +61,31 @@ function fuel(e){
   item.setId(I.IMPLING_JAR);p.setAttribute(OIL_ATTRIBUTE,0);refresh(p);return;
  }
  if(e.itemId===I.SWAMP_TAR&&p.getAttribute(OIL_ATTRIBUTE)===REPELLENT_STATE){p.sendMessage('The still already contains something.');return;}
- if(e.itemId===I.SWAMP_TAR){if(p.getAttribute(OIL_ATTRIBUTE)===still){p.sendMessage('The still already contains lamp oil.');return;}if(!p.getInventory().contains(I.SWAMP_TAR))return;p.getInventory().deleteNumber(I.SWAMP_TAR,1);p.setAttribute(OIL_ATTRIBUTE,still);syncOil({player:p});p.sendMessage('You distil the swamp tar into lamp oil.');return;}
- if(p.getAttribute(OIL_ATTRIBUTE)!==still){p.sendMessage('Use swamp tar on the still to make lamp oil first.');return;}
+ if(e.itemId===I.SWAMP_TAR){if(hasOil(p)){p.sendMessage(rimmington?'There is already lamp oil in the still.':'There is already oil in the still.');return;}if(!p.getInventory().contains(I.SWAMP_TAR))return;p.getInventory().deleteNumber(I.SWAMP_TAR,1);p.setAttribute(OIL_ATTRIBUTE,OIL);syncOil({player:p});p.getPacketSender().sendTypedMessage(rimmington?core.ChatType.SPAM:core.ChatType.GAME,'You refine some swamp tar into lamp oil.');return;}
+ if(!hasOil(p)){p.sendMessage('You will have to make some oil in the still first.');return;}
  const item=p.getInventory().getItems().find(i=>i?.getId()===e.itemId);if(!item)return;
- item.setId(f.filled);p.setAttribute(OIL_ATTRIBUTE,0);syncOil({player:p});refresh(p);p.sendMessage('You fill the lantern with lamp oil.');
+ item.setId(f.filled);p.setAttribute(OIL_ATTRIBUTE,0);syncOil({player:p});refresh(p);
+ p.getPacketSender().sendTypedMessage(core.ChatType.SPAM,e.itemId===I.EMPTY_OIL_LAMP?'You put some oil in the lamp.':'You put some oil in the lantern.');
 }
 // Lunar Diplomacy's emerald lens (rsprox capture of a full run, rev 243): into the cabin boy's unfinished frame it
 // makes the unfuelled emerald lantern; into a filled bullseye lantern it swaps out the glass lens. Both lines are spam.
 // The lens into an empty bullseye lantern is the same swap without the oil (Ours: not captured).
 function emeraldLens(e){
  const p=e.player,I=core.ItemIdentifiers,ids=[e.usedItemId,e.usedWithItemId];if(!ids.includes(I.EMERALD_LENS))return false;
- const id=ids.find(id=>id!==I.EMERALD_LENS),recipe=[[I.BULLSEYE_LANTERN_UNF_,I.EMERALD_LANTERN_3,0],[I.BULLSEYE_LANTERN_EMPTY_,I.EMERALD_LANTERN_3,I.LANTERN_LENS],[I.BULLSEYE_LANTERN,I.EMERALD_LANTERN,I.LANTERN_LENS]].find(r=>r[0]===id);
+ const id=ids.find(id=>id!==I.EMERALD_LENS),recipe=[[I.BULLSEYE_LANTERN_UNF_,I.EMERALD_LANTERN_3,0],[I.BULLSEYE_LANTERN_EMPTY_,I.EMERALD_LANTERN_3,I.LANTERN_LENS],[I.BULLSEYE_LANTERN,I.EMERALD_LANTERN,I.LANTERN_LENS],[I.SAPPHIRE_LANTERN,I.EMERALD_LANTERN_3,I.SAPPHIRE],[I.SAPPHIRE_LANTERN_2,I.EMERALD_LANTERN,I.SAPPHIRE]].find(r=>r[0]===id);
  if(!recipe)return false;e.handled=true;
  const item=[e.usedItem,e.usedWithItem].find(i=>i?.getId()===id);if(!item||!p.getInventory().contains(I.EMERALD_LENS))return true;
  p.getInventory().deleteNumber(I.EMERALD_LENS,1);item.setId(recipe[1]);if(recipe[2])p.getInventory().adds(recipe[2],1);refresh(p);
- p.getPacketSender().sendTypedMessage(core.ChatType.SPAM,recipe[2]?'You replace the lantern lens with the emerald lens.':'You put the emerald lens into the lantern.');
+ p.getPacketSender().sendTypedMessage(core.ChatType.SPAM,recipe[2]?(recipe[2]===I.SAPPHIRE?'You replace the sapphire with the emerald lens.':'You replace the lantern lens with the emerald lens.'):'You put the emerald lens into the lantern.');
  return true;
 }
+// Wiki (Bullseye lantern): the glass lens, the sapphire and the emerald lens "can be swapped with each other when
+// the lantern is finished and unlit", so a lit lantern must be put out first.
 function lens(e){
  if(emeraldLens(e))return;
  const p=e.player,I=core.ItemIdentifiers,ids=[e.usedItemId,e.usedWithItemId],sapphire=ids.includes(I.SAPPHIRE),glass=ids.includes(I.LANTERN_LENS);
  if(!sapphire&&!glass)return;const insert=sapphire?I.SAPPHIRE:I.LANTERN_LENS,id=ids.find(id=>id!==insert);
- const choices=sapphire?[[I.BULLSEYE_LANTERN_UNF_,I.SAPPHIRE_LANTERN,0],[I.BULLSEYE_LANTERN_EMPTY_,I.SAPPHIRE_LANTERN,I.LANTERN_LENS],[I.BULLSEYE_LANTERN,I.SAPPHIRE_LANTERN_2,I.LANTERN_LENS]]:[[I.BULLSEYE_LANTERN_UNF_,I.BULLSEYE_LANTERN_EMPTY_,0],[I.SAPPHIRE_LANTERN,I.BULLSEYE_LANTERN_EMPTY_,I.SAPPHIRE],[I.SAPPHIRE_LANTERN_2,I.BULLSEYE_LANTERN,I.SAPPHIRE]];
+ const choices=sapphire?[[I.BULLSEYE_LANTERN_UNF_,I.SAPPHIRE_LANTERN,0],[I.BULLSEYE_LANTERN_EMPTY_,I.SAPPHIRE_LANTERN,I.LANTERN_LENS],[I.BULLSEYE_LANTERN,I.SAPPHIRE_LANTERN_2,I.LANTERN_LENS],[I.EMERALD_LANTERN_3,I.SAPPHIRE_LANTERN,I.EMERALD_LENS],[I.EMERALD_LANTERN,I.SAPPHIRE_LANTERN_2,I.EMERALD_LENS]]:[[I.BULLSEYE_LANTERN_UNF_,I.BULLSEYE_LANTERN_EMPTY_,0],[I.SAPPHIRE_LANTERN,I.BULLSEYE_LANTERN_EMPTY_,I.SAPPHIRE],[I.SAPPHIRE_LANTERN_2,I.BULLSEYE_LANTERN,I.SAPPHIRE],[I.EMERALD_LANTERN_3,I.BULLSEYE_LANTERN_EMPTY_,I.EMERALD_LENS],[I.EMERALD_LANTERN,I.BULLSEYE_LANTERN,I.EMERALD_LENS]];
  const recipe=choices.find(r=>r[0]===id);if(!recipe)return;e.handled=true;
  const level=sapphire?20:49,manager=p.getSkillManager(),actual=id===I.BULLSEYE_LANTERN_UNF_?manager.getCurrentLevel(core.Skill.CRAFTING):manager.getMaxLevel(core.Skill.CRAFTING);
  if(actual<level){p.sendMessage('You need '+level+' Crafting to fit this lens.');return;}

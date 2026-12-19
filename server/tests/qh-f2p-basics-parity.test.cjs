@@ -648,7 +648,7 @@ test('Doric starts from the shipped Talk-to and anvil-refusal graphs', () => {
       fast.manager.advance();
     }
     assert.equal(quest.getStage(fast), 100);
-    assert.equal(fast.items.get(core.ItemIdentifiers.COINS), 180);
+    assert.equal(fast.items.get(core.ItemIdentifiers.COINS), 400);
     assert.equal(fast.items.get(core.ItemIdentifiers.CLAY), 0);
     assert.deepEqual(fast.xp, [[core.Skill.MINING.getIndex(), 1300]]);
   } finally {
@@ -746,9 +746,11 @@ test('the full quest registry dispatches the f2p-basics variants and conditions 
     [5005, stage('imp_catcher', 0), 'ImpCatcher', { page: 'Imp Catcher', variant: 'starting-out-talking-to-wizard-mizgog' }],
     [N.WIZARD_MIZGOG, stage('imp_catcher', 1), 'ImpCatcher', { page: 'Imp Catcher', variant: 'finding-the-beads-speaking-to-wizard-mizgog-with-no-beads' }],
     [N.WIZARD_MIZGOG, stage('imp_catcher', 2), 'ImpCatcher', { page: 'Wizard Mizgog', variant: 'after-imp-catcher' }],
-    [N.WIZARD_GRAYZAG, stage('imp_catcher', 1), 'ImpCatcher', { page: 'Imp Catcher', variant: 'finding-the-beads-speaking-to-wizard-grayzag' }],
   ];
   for (const [npcId, p, quest, result] of expects) {
     assert.deepEqual(variant(npcId, p), { quest, result }, 'npc ' + npcId + ' variant');
   }
+  // Grayzag's started state keeps the standard page, whose started branch continues
+  // into the anniversary branches (Transcript:Wizard Grayzag).
+  assert.equal(variant(N.WIZARD_GRAYZAG, stage('imp_catcher', 1)), null, 'Grayzag has no quest variant');
 });

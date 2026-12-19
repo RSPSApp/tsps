@@ -29,7 +29,7 @@ const NO_ROOM = "You haven't got room to hold that.";
 const HAVE_SPADE = "You already have a spade.";
 const COOP_EGG = "You search the coop and find an egg.";
 const COOP_FULL = "You search the coop and find an egg but you don't have room to take it.";
-const SPADE_RESPAWN_TICKS = 50;
+const SPADE_RESPAWN_TICKS = 77; // rsprox 233/00468: taken on tick 249, back on 326
 
 let core;
 let next = 9300;
@@ -324,7 +324,7 @@ test("a coop with a full inventory: the no-room line a tick after the arrival, n
   assert.deepEqual(sinceArrival(f), [`+1 message ${COOP_FULL}`]);
 });
 
-test("the spade: pickuptable, spade, sound 2733, empty loc two ticks after arrival; back 50 ticks later", async (t) => {
+test("the spade: pickuptable, spade, sound 2733, empty loc two ticks after arrival; back 77 ticks later", async (t) => {
   core.RegionManager.loadMapFiles(SPADE_TILE[0], SPADE_TILE[1]);
   assert.equal(spadeLoc(), SPADE_LOC);
   const f = actor(t, [2979, 3238, 0]);

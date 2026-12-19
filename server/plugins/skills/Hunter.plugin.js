@@ -12,6 +12,7 @@ const MagicBoxes = require("./hunter/MagicBoxes.Hunter");
 const Rabbits = require("./hunter/Rabbits.Hunter");
 const Herbiboar = require("./hunter/Herbiboar.Hunter");
 const Crabs = require("./hunter/Crabs.Hunter");
+const Sandworms = require("./hunter/Sandworms.Hunter");
 const DriftNets = require("./hunter/DriftNets.Hunter");
 const Dungeon = require("./hunter/Dungeon.Hunter");
 const Rumours = require("./hunter/Rumours.Hunter");
@@ -41,6 +42,7 @@ module.exports = {
     api.persistAttribute(Tracking.ATTRIBUTE);
     api.persistAttribute(Aerial.ATTRIBUTE);
     api.persistAttribute("hunter.herbiboars");
+    api.persistAttribute(Herbiboar.IGNORE_WARNING_ATTRIBUTE, false);
     api.persistAttribute(Matthias.ATTRIBUTE, false);
     api.persistAttribute(ImplingTracker.TOTALS_ATTRIBUTE, {});
     api.onCustomEvent("hunter:success", Rumours.success);
@@ -62,9 +64,10 @@ module.exports = {
     api.onItemAction("Bird snare", { Lay: Traps.activate });
     api.onItemAction("Box trap", { Lay: Traps.activate });
     api.onItemAction("Rabbit snare", { Lay: Traps.activate });
+    api.onObjectInteraction("Sandworm castings", { Dig: Sandworms.dig });
     api.onObjectInteraction("Rabbit snare", { Check: Traps.check, Dismantle: Traps.dismantle, Reset: Traps.reset });
     api.onObjectInteraction("Rabbit hole", { Flush: Rabbits.flush });
-    for (const name of ["Butterfly net", "Magic butterfly net"])
+    for (const name of ["Insect net", "Magic insect net"])
       api.onItemAction(name, { "Check totals": ImplingTracker.checkTotals, "Check Totals": ImplingTracker.checkTotals });
     api.onItemAction("Ring of pursuit", { Check: Tracking.checkRing, Break: Tracking.breakRing });
     api.onNpcInteraction("Herbiboar", { Harvest: Herbiboar.harvest });
@@ -82,7 +85,7 @@ module.exports = {
     api.onObjectInteraction("Roots", { "Take-log": Supplies.takeRootLog });
     api.onObjectInteraction("Spiked pit", { Jump: Pitfalls.jump, Dismantle: Traps.dismantle });
     for (const name of ["Burrow", "Bush", "Plant", "Snow drift", "Disturbed sand", "Tunnel", "Hollow log", "Cactus", "Rockslide", "Jungle plant", "Rock", "Mushroom", "Smelly mushroom", "Muddy patch", "Seaweed", "Driftwood"])
-      api.onObjectInteraction(name, { Inspect: Runtime.inspect, Search: Runtime.inspect, Attack: Runtime.attack });
+      api.onObjectInteraction(name, { Inspect: Runtime.inspect, Search: Runtime.inspect, Attack: Runtime.attack, "Check count": Herbiboar.checkCount, "Toggle warning": Herbiboar.toggleWarning });
     api.onObjectInteraction("Space", { Build: Birdhouses.build });
     for (const name of ["Birdhouse", "Oak birdhouse", "Willow birdhouse", "Teak birdhouse", "Maple birdhouse", "Mahogany birdhouse", "Yew birdhouse", "Magic birdhouse", "Redwood birdhouse", "Birdhouse (empty)", "Oak birdhouse (empty)", "Willow birdhouse (empty)", "Teak birdhouse (empty)", "Maple birdhouse (empty)", "Mahogany birdhouse (empty)", "Yew birdhouse (empty)", "Magic birdhouse (empty)", "Redwood birdhouse (empty)"])
       api.onObjectInteraction(name, { Interact: Birdhouses.interact, Empty: Birdhouses.empty, Reset: Birdhouses.reset, Seeds: Birdhouses.seeds, Dismantle: Birdhouses.dismantle });

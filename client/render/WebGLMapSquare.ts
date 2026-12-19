@@ -409,6 +409,8 @@ export class WebGLMapSquare {
             if (pending.app === app) this.cancelPreparedLoad(data);
         }
     }
+    /** Identity of the CPU scene data. Replace when refreshing locs or terrain in place. */
+    sceneDataVersion = Symbol();
     readonly locDataChangedListeners = new Set<() => void>();
     tileOverlays?: Int16Array[][];
     tileGroundMaterials?: Uint8Array[][];
@@ -445,6 +447,7 @@ export class WebGLMapSquare {
     drawCallNpc?: DrawCallRange;
 
     objSurfaceHeights?: Int16Array[][];
+    weatherObjectTops?: SdMapData["weatherObjectTops"];
 
     npcEntityIds: number[] = [];
     npcIdleFrames: AnimationFrames[] = [];
@@ -1069,6 +1072,7 @@ export class WebGLMapSquare {
         );
         mapSquare.roofLocPlanes = mapData.roofLocPlanes;
         mapSquare.objSurfaceHeights = mapData.objSurfaceHeights;
+        mapSquare.weatherObjectTops = mapData.weatherObjectTops;
         mapSquare.tileOverlays = mapData.tileOverlays;
         mapSquare.tileGroundMaterials = mapData.groundMaterials;
         // Initialize occupancy counters to match initial flags
@@ -1920,6 +1924,7 @@ export class WebGLMapSquare {
         this.tilePresenceByLevel = mapData.tilePresenceByLevel;
         this.roofLocPlanes = mapData.roofLocPlanes;
         if (this.tileLocOffsetsByLevel && this.tileLocIdsByLevel && this.tileLocTypeRotByLevel) {
+            this.sceneDataVersion = Symbol();
             this.tileLocOffsetsByLevel.length = 0;
             this.tileLocIdsByLevel = mapData.tileLocIdsByLevel;
             this.tileLocTypeRotByLevel.length = 0;
@@ -1954,6 +1959,7 @@ export class WebGLMapSquare {
 
         this.refreshLocSceneMetadata(mapData);
         this.objSurfaceHeights = mapData.objSurfaceHeights;
+        this.weatherObjectTops = mapData.weatherObjectTops;
         this.clearLocGeometry();
 
         const loadTime = time ?? this.timeLoaded;
@@ -2242,12 +2248,13 @@ export class WebGLMapSquare {
             return;
         }
 
+        this.sceneDataVersion = Symbol();
         this.heightMapData.set(mapData.heightMapTextureData);
         this.heightMapTexture.data(withSurfaceLayers(mapData.heightMapTextureData, this.heightMapSize));
         this.waterMaskTexture.data(mapData.waterMaskTextureData);
         this.tileOverlays = mapData.tileOverlays;
         this.tileGroundMaterials = mapData.groundMaterials;
-        this.tileOverlays = mapData.tileOverlays;
+        this.weatherObjectTops = mapData.weatherObjectTops;
         this.terrainPickTileOffsets = mapData.terrainPickTileOffsets;
         this.terrainPickVertices = mapData.terrainPickVertices;
         this.terrainPickPlanes = mapData.terrainPickPlanes;

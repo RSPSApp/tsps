@@ -11,8 +11,9 @@
  *   it deals 6-10 a tick to anyone on it (Wiki) and stays until she dies.
  * - After every 2-4 standard attacks (Wiki) a special, the first at random and then in turn:
  *   Icicle Crash (Fight here) and Unstable Ice (UnstableIce.Amoxliatl). With the player on the
- *   path to her platform she has no room for Unstable Ice and only uses Icicle Crash. Her next
- *   attack comes 9 ticks after Icicle Crash and 7 after Unstable Ice (R1140, R1695).
+ *   path to her platform she has no room for Unstable Ice and only uses Icicle Crash. Icicle Crash
+ *   comes on her usual turn, Unstable Ice a tick later (R1695). Her next attack comes 9 ticks after
+ *   Icicle Crash and 7 after Unstable Ice (R1140, R1695).
  * - Icicle Crash (11531): turn active prayers off and announce the attack, then an icicle that lands 5 ticks
  *   later for up to 34; Protect from Magic turned back on in time negates it (Wiki).
  */
@@ -198,13 +199,18 @@ class Fight {
     return new PendingHit(this.boss, this.player, magicStyle(), 0);
   }
 
-  /** Spikes on the floor around the player, thinning out with distance (as captured): their tiles. */
+  /**
+   * Spikes on the floor around the player, by ring (as captured): always the player's own tile,
+   * most of the 8 around it, a third or less further out. Never on a pool or a standing ice block
+   * (R1140: 0 of 12,775). Their tiles.
+   */
   spikes(px, py) {
     const { spotanim, reach, chance } = Common.data.spikes;
+    const blocked = new Set([...this.blocks].map((block) => key(...this.session.worldTile(block.getLocation()))));
     const spiked = new Set();
     for (const [x, y] of floorTiles()) {
       const distance = Math.max(Math.abs(x - px), Math.abs(y - py));
-      if (distance > reach) continue;
+      if (distance > reach || this.pools.has(key(x, y)) || blocked.has(key(x, y))) continue;
       if (Math.random() < chance[Math.min(distance, chance.length - 1)]) {
         Common.tileGraphic(this.player, this.session.tile([x, y, 0]), spotanim);
         spiked.add(key(x, y));
@@ -232,10 +238,17 @@ class Fight {
     // From the path she has no room for Unstable Ice (Wiki); the turn order goes on regardless.
     const kind = this.onPath(this.playerTile()) ? ICICLE : this.nextSpecial;
     this.nextSpecial = this.nextSpecial === ICICLE ? UNSTABLE_ICE : ICICLE;
-    if (kind === ICICLE) this.icicleCrash();
-    else UnstableIce.launch(this);
-    // The engine has already set her usual 8 ticks; the specials take their own (R1140).
-    this.boss.getCombat().setAttackDelay(Common.data.specials.nextAttackTicks[kind]);
+    const { castDelayTicks, nextAttackTicks } = Common.data.specials;
+    const castDelay = castDelayTicks[kind];
+    // Unstable Ice comes a tick after her usual turn, 9 ticks after the standard attack (R1695).
+    const cast = () => (kind === ICICLE ? this.icicleCrash() : UnstableIce.launch(this));
+    if (castDelay > 0) {
+      this.at(castDelay, () => {
+        if (!this.over) cast();
+      });
+    } else cast();
+    // The engine has already set her usual 8 ticks; the specials take their own, counted from the cast (R1140).
+    this.boss.getCombat().setAttackDelay(castDelay + nextAttackTicks[kind]);
     return [];
   }
 

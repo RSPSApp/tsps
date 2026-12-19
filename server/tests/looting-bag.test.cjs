@@ -606,6 +606,19 @@ test("a confirmed Destroy in the Wilderness drops coins and noted items, not foo
   assert.equal(dropped.length, after);
 });
 
+test("a confirmed Destroy inside the Ferox Enclave loses everything, though the core Wilderness test counts it (Wiki)", () => {
+  const FEROX = [3130, 3631];
+  const p = player({ at: FEROX, items: [bagWith(OPEN_BAG, [{ id: COINS, amount: 5 }, { id: FIRE_RUNE, amount: 13 }])] });
+  const { Wilderness } = require("../dist/game/content/wilderness/Wilderness");
+  assert.equal(Wilderness.isIn(p), true, "the core test treats the town as Wilderness");
+  const before = dropped.length;
+  const confirmed = { player: p, item: p.inv.getItems()[0], dropToGround: false, handled: false };
+  hooks.dropPolicy(confirmed);
+  assert.equal(confirmed.handled, true);
+  assert.equal(p.inv.getItems()[0], null);
+  assert.equal(dropped.length, before, "nothing drops to the floor");
+});
+
 test("on death the killer gets everything but food and potions (Wiki)", () => {
   const bag = bagWith(OPEN_BAG, [{ id: COINS, amount: 5 }, { id: 1963, amount: 2 }]);
   const victim = player({ items: [bag] });
@@ -833,6 +846,17 @@ test('native bank container button and bag Deposit loot preserve notes, metadata
     assert.equal(stored(f.bag)[0].amount, 3);
     assert.equal(f.p.getBank(0).getAmount(base), 0);
     PluginManager.emitCanBankItem.mock.restore();
+  });
+  await t.test('a blocked first stack does not stop later stacks with room', async () => {
+    const f = actor([{ id: FIRE_RUNE, amount: 5 }, { id: COINS, amount: 3 }]);
+    f.p.getBank(0).add(item(COINS, 1), false);
+    t.mock.method(real.Bank, 'freeSlots', () => 0);
+    await f.send('bankside:lootingbag_bankall');
+    assert.equal(f.p.getBank(0).getAmount(COINS), 1, 'Deposit loot still stops at the blocked stack');
+    await f.send('bankmain:depositcontainers');
+    assert.deepEqual(stored(f.bag), [{ id: FIRE_RUNE, amount: 5 }]);
+    assert.equal(f.p.getBank(0).getAmount(COINS), 4);
+    real.Bank.freeSlots.mock.restore();
   });
   await t.test('ordinary items, closed banks and non-container bank actions do not empty a bag', async () => {
     const f = actor([{ id: MITHRIL_PLATELEGS_NOTE, amount: 3 }]);

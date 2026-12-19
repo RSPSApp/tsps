@@ -10,7 +10,11 @@ const ALREADY_CHARTED = "You have already charted this and can get no further in
 const NO_ROOM = "You don't have enough inventory space.";
 /** Locs whose gameval name differs from their task's row name. */
 const LOC_NAMES = Object.freeze({ generic_rowboat_port_khazard: "sailing_charting_generic_rowboat_strait_of_khazard" });
-/** The two tasks charted by using a Port Sarim loc (the Wiki: the board at 3030,3198, the station at 3029,3207). */
+/**
+ * The two tasks charted by using a Port Sarim loc (the Wiki: the board at 3030,3198, the station at
+ * 3029,3207). The object listener lower-cases the option it hands hooks; bot and plugin callers
+ * build the event themselves, so the option is compared without case.
+ */
 const USED_AT_PORT_SARIM = Object.freeze([
   { key: "generic_board_port_sarim", name: "Notice board", option: "Inspect" },
   { key: "generic_salvage_station_port_sarim", name: "Salvaging station", option: "Sort-salvage" },
@@ -99,11 +103,15 @@ function onLoc(event) {
 /** The board's Inspect and the station's Sort-salvage chart their task first, then go on as usual. */
 function onPortSarimLoc(event) {
   const name = event.definition?.getName?.();
-  const used = USED_AT_PORT_SARIM.find((each) => each.name === name && each.option === event.option);
+  const option = String(event.option ?? "").toLowerCase();
+  const used = USED_AT_PORT_SARIM.find((each) => each.name === name && each.option.toLowerCase() === option);
   if (!used) return;
   const spot = common.spotByKey(used.key);
-  const [x, y] = spot?.location ?? [];
-  if (!spot || Math.max(Math.abs(event.location.x - x), Math.abs(event.location.y - y)) > PORT_SARIM_REACH) return;
+  const location = spot?.location;
+  if (!Array.isArray(location) || location.length < 2) return;
+  const [x, y] = location;
+  if (!Number.isFinite(x) || !Number.isFinite(y)) return;
+  if (Math.max(Math.abs(event.location.x - x), Math.abs(event.location.y - y)) > PORT_SARIM_REACH) return;
   if (!common.isCharted(event.player, spot)) common.complete(event.player, spot);
 }
 

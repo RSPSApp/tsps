@@ -12,10 +12,10 @@ const { HitMask } = require("../../src/main/typescript/elvarg/game/content/comba
 const { Graphic } = require("../../src/main/typescript/elvarg/game/model/Graphic");
 const { WeaponInterfaceManager } = require("../../src/main/typescript/elvarg/game/content/combat/WeaponInterfaceManager");
 const ValueWarning = require("../interface/ValueWarning");
+const { attachCombatWear } = require("./CombatWear");
 
 const META_KEY = "barrows";
 const MAX_DURABILITY = 1000;
-const TICKS_PER_DEGRADE = 90;
 const WORN_OPTION_PARAM = 451;
 const FIRST_WORN_OPTION_CLICK = 2;
 const REPAIR_COSTS = [60, 100, 90, 80]; // helm, weapon, body, legs
@@ -80,6 +80,24 @@ function checkDurability(event) {
     ? `${name}: This item is pristine.`
     : `${name}: ${percent}% remaining until the next degradation.`);
   event.handled = true;
+}
+
+/** The used amulet's durability: an amulet with no saved count has all of it (the full amulet's first use). */
+function damnedAmuletRemaining(item) {
+  return Math.max(0, Math.min(MAX_DURABILITY, Math.floor(Number(item?.getMetaValue?.(META_KEY)?.remaining) || MAX_DURABILITY)));
+}
+
+/**
+ * Check on the used Amulet of the Damned, in the inventory and worn (Wiki infobox: options "Wear, Check, Destroy",
+ * worn option "Check"). It "will degrade at the same rate as any other barrows armour, but once it fully degrades,
+ * it will turn to dust", so it has one stage: the percentage is of its whole durability. Ours: the wording, after
+ * the Barrows pieces' "<name>: N% remaining ..." line; no recording Checks the amulet.
+ */
+function checkDamnedAmulet({ player, item }) {
+  if (item?.getId?.() !== Barrows.AMULET_OF_THE_DAMNED) return false;
+  const percent = Math.ceil(damnedAmuletRemaining(item) * 100 / MAX_DURABILITY);
+  player.sendMessage(`Amulet of the Damned: ${percent}% remaining until it crumbles to dust.`);
+  return true;
 }
 
 /**
@@ -152,7 +170,7 @@ function degradeEquipment(player) {
 
   const amulet = player.getEquipment().get(Equipment.AMULET_SLOT);
   if (amulet?.getId?.() === Barrows.AMULET_OF_THE_DAMNED_FULL || amulet?.getId?.() === Barrows.AMULET_OF_THE_DAMNED) {
-    const remaining = Math.max(0, Math.min(MAX_DURABILITY, Math.floor(Number(amulet.getMetaValue?.(META_KEY)?.remaining) || MAX_DURABILITY))) - 1;
+    const remaining = damnedAmuletRemaining(amulet) - 1;
     if (remaining <= 0) {
       player.getEquipment().set(Equipment.AMULET_SLOT, new Item(-1));
       player.sendMessage("Your amulet of the damned crumbles to dust.");
@@ -164,85 +182,6 @@ function degradeEquipment(player) {
   }
   if (changed) refresh(player, weaponChanged);
   return changed;
-}
-
-/**
- * Each player's current fight: `cycle`, when its first swing (theirs or one at them) started, and `seen`, once the
- * player was in combat after it. `outgoing` preserves a genuine first use when manual spell teardown clears the
- * target before the next task. Cleared when a seen fight ends.
- */
-const engagedCycles = new WeakMap();
-/**
- * How long a swing at a player keeps its record before the player is in combat. The defender only gets an attacker
- * when the hit lands (CombatFactory sets under-attack on impact), a turn or more after the swing, and their task can
- * run in between; ranged and magic hits land up to several ticks later. Ours: 10 ticks covers the longest of those.
- */
-const PENDING_SWING_TICKS = 10;
-
-function processCycle() {
-  return Number(pluginApi?.core?.World?.getProcessCycle?.()) || 0;
-}
-
-/**
- * "combat:attack-started": a swing, the player's own or one at them, is what puts them in combat for their gear. A
- * target picked with Attack and still being run at is not (issue 6061): rsprox 2600 attacks an NPC (OpNpc) on tick
- * 2669, walks, swings (seq 2068) on 2671 and the pristine Torag's hammers turn 100 on 2672, the tick after the swing.
- */
-function swingStarted({ attacker, target }) {
-  for (const entity of [attacker, target]) {
-    if (!entity?.isPlayer?.()) continue;
-    let engaged = engagedCycles.get(entity);
-    if (!engaged) {
-      engaged = { cycle: processCycle(), seen: false, outgoing: false };
-      engagedCycles.set(entity, engaged);
-    }
-    if (entity === attacker && !engaged.seen && !engaged.outgoing) {
-      engaged.outgoing = true;
-      engaged.cycle = processCycle();
-    }
-  }
-}
-
-function startDegradation(player, TaskManager, CombatFactory, tasks) {
-  if (tasks.has(player)) return;
-  let inCombat = false;
-  let ticks = 0;
-  const task = new (class extends Task {
-    constructor() { super(1, player); }
-    execute() {
-      if (player.isRegistered?.() === false) {
-        tasks.delete(player);
-        this.stop();
-        return;
-      }
-      const engaged = engagedCycles.get(player);
-      // A hand-cast's real swing is already a use, even though MagicCombatMethod.finished resets its target.
-      // Incoming-only records still wait for impact; this does not extend the existing combat-exit policy.
-      const outgoingFirstUse = engaged?.outgoing && !engaged.seen && processCycle() > engaged.cycle;
-      if (!CombatFactory.inCombat(player) && !outgoingFirstUse) {
-        // A swing at the player whose hit has not landed yet keeps its record (PR 6072 review): only a fight they
-        // were in, or a swing that never connected, ends here.
-        if (engaged?.seen || (engaged && processCycle() - engaged.cycle > PENDING_SWING_TICKS)) engagedCycles.delete(player);
-        inCombat = false;
-        ticks = 0;
-        return;
-      }
-      if (engaged === undefined || processCycle() <= engaged.cycle) return;
-      engaged.seen = true;
-      if (!inCombat) {
-        inCombat = true;
-        ticks = TICKS_PER_DEGRADE;
-        degradeEquipment(player);
-        return;
-      }
-      if (--ticks <= 0) {
-        ticks = TICKS_PER_DEGRADE;
-        degradeEquipment(player);
-      }
-    }
-  })();
-  tasks.set(player, task);
-  TaskManager.submit(task);
 }
 
 /** This warning's name in "item:drop-warning"'s `answered`. */
@@ -281,27 +220,19 @@ function breakOnDrop({ item }) {
   if (Barrows.isBarrowsItem(item?.getId?.())) setDurability(item, 0);
 }
 
-/** Repairs every damaged piece; returns false when it refuses (nothing to fix, or too few coins). */
-function repairAll(player, costMultiplier = 1, announce = true) {
+/** Repairs every damaged piece; returns false, silently, when it refuses (nothing to fix, or too few coins). */
+function repairAll(player) {
   const items = barrowsItems(player);
-  const cost = Math.floor(items.reduce((total, item) => total + repairCost(item), 0) * costMultiplier);
-  if (cost <= 0) {
-    player.sendMessage("You have no damaged Barrows equipment to repair.");
-    return false;
-  }
-  if (player.getInventory().getAmount(995) < cost) {
-    player.sendMessage(`You need ${cost.toLocaleString("en-US")} coins to repair your Barrows equipment.`);
-    return false;
-  }
+  const cost = items.reduce((total, item) => total + repairCost(item), 0);
+  if (cost <= 0 || player.getInventory().getAmount(995) < cost) return false;
   player.getInventory().deleteNumber(995, cost);
   let weaponChanged = false;
   for (const item of items) {
     const base = Barrows.baseItemId(item.getId());
     weaponChanged ||= BARROWS_WEAPONS.has(base);
-    item.setId(base).setMetaValue(META_KEY, undefined);
+    restore(item);
   }
   refresh(player, weaponChanged);
-  if (announce) player.sendMessage(`Your Barrows equipment has been repaired for ${cost.toLocaleString("en-US")} coins.`);
   return true;
 }
 
@@ -316,10 +247,11 @@ function chance(probability = 0.25) {
   return Math.random() < probability;
 }
 
+/** Scales each splat's roll from before the hitpoints cap, so a rule cutting from that roll (the Slagilith) still has it. */
 function applyAhrimDamage(hit, target) {
   let remaining = target.getHitpoints();
   for (const damage of hit.getHits()) {
-    damage.setDamage(Math.min(remaining, Math.floor(damage.getDamage() * 1.3)));
+    damage.multiplyDamage(1.3, remaining);
     remaining -= damage.getDamage();
   }
   hit.updateTotalDamage();
@@ -351,17 +283,26 @@ function defilerDamage({ attacker, target, damage }) {
 }
 
 /**
- * `barrows:repair` { player, itemId, costMultiplier }: a repair somewhere other than an NPC (a
- * player-owned house's armour repair stand, which charges less with Smithing).
+ * "items:lost-to-pvp-killer": the Wilderness preview shows a degraded piece (untradeable) lost, as a player kill there
+ * gives it to the killer broken (the death hook below).
  */
-function repairElsewhere({ player, itemId, costMultiplier = 1 }) {
-  if (!Barrows.isBarrowsItem(itemId)) return;
-  const cost = Math.floor(barrowsItems(player).reduce((total, item) => total + repairCost(item), 0) * costMultiplier);
-  if (cost <= 0) {
-    player.sendMessage("You have no damaged Barrows equipment to repair.");
-    return;
+function lostToPvpKiller(query) {
+  if (Number(query?.wildernessLevel) > 0 && Barrows.isBarrowsItem(query.item?.getId?.())) query.lost = true;
+}
+
+/**
+ * "equipment-repair:pieces": every damaged piece in the inventory at its NPC price, for EquipmentRepair's menu (worn
+ * pieces are not repaired there: rsprox 2600 tick 1649). A repaired piece is its family's undamaged item.
+ */
+function repairPieces(request) {
+  for (const item of request.player.getInventory().getItems()) {
+    const cost = Barrows.isBarrowsItem(item?.getId?.()) ? repairCost(item) : 0;
+    if (cost > 0) request.pieces.push({ item, cost, repair: () => restore(item) });
   }
-  pluginApi.sendMultiChatboxPrompt(player, `Repair all Barrows equipment for ${cost.toLocaleString("en-US")} coins?`, "Repair", () => repairAll(player, costMultiplier), "Cancel", () => {});
+}
+
+function restore(item) {
+  item.setId(Barrows.pristineItemId(item.getId())).setMetaValue(META_KEY, undefined);
 }
 
 /**
@@ -385,22 +326,6 @@ function placeholderIdentity(event) {
   if (partial.some((stageId) => pluginApi.core.ItemDefinition.forId(stageId).getPlaceholderId() >= 0)) return;
   event.placeholderId = pristine;
   event.itemIds = [...new Set([pristine, ...partial])];
-}
-
-function repairEquipment(event) {
-  const { player } = event;
-  const cost = barrowsItems(player).reduce((total, item) => total + repairCost(item), 0);
-  if (cost <= 0) {
-    // Talk-to must fall through so the NPC apostrophe-s own dialogue (e.g. Troll Stronghold Dunstan) plays;
-    // only the Repair option answers when there is nothing to fix.
-    if (Number(event.clickType) <= 1) return false;
-    player.sendMessage("You have no damaged Barrows equipment to repair.");
-    event.handled = true;
-    return true;
-  }
-  pluginApi.sendMultiChatboxPrompt(player, `Repair all Barrows equipment for ${cost.toLocaleString("en-US")} coins?`, "Repair", () => repairAll(player), "Cancel", () => {});
-  event.handled = true;
-  return true;
 }
 
 /**
@@ -452,28 +377,39 @@ function blacksmithMenu(notice) {
 function blacksmithChoice(choice) {
   if (!isCivitasBlacksmith(choice.npcId) || !String(choice.option ?? "").startsWith("Repair that item:")) return;
   const quoted = Number(String(choice.option).replace(/\D/g, ""));
-  if (blacksmithCost(choice.player) !== quoted || !repairAll(choice.player, 1, false)) choice.end = true;
+  if (blacksmithCost(choice.player) !== quoted || !repairAll(choice.player)) choice.end = true;
 }
 
-/** The right-click Repair option, only on the Civitas blacksmith. */
+/**
+ * The repair branch of Transcript:Blacksmith (15029102). Ours: without the player's "Can you repair something for
+ * me?", as Bob's recorded Repair option opens on his menu with no line of the player's (rsprox 2600 tick 2792).
+ */
+function repairBranch(steps) {
+  const menu = steps.find((step) => step.type === "choice");
+  const option = menu?.options?.find((entry) => entry.text === "Can you repair something for me?");
+  return (option?.steps ?? []).filter((step) => step.player == null);
+}
+
+/** The right-click Repair option, only on the Civitas blacksmith: the repair branch his Talk-to plays. */
 function civitasRepair(event) {
   if (!isCivitasBlacksmith(event.npcId)) return false;
-  return repairEquipment(event);
+  const request = { player: event.player, npc: event.npc, npcId: event.npcId, select: repairBranch, handled: false };
+  pluginApi.emitCustomEvent("npc-dialogue:start", request);
+  return request.handled === true;
 }
 
 module.exports = {
   name: "BarrowsEquipment",
   description: "Barrows armour and weapons: durability that degrades over time, repairs, and the Dharok, Guthan, Verac, Torag and Karil set-effect combat modifiers.",
   members: true,
-  _test: { addSetTexts, durability, setDurability, stageFor, degradeEquipment, repairAll, refresh, placeholderIdentity, dropWarning, breakOnDrop, swingStarted, pieceName, DROP_WARNING_TEXT,
-    blacksmithCost, blacksmithCondition, blacksmithLine, blacksmithMenu, blacksmithChoice, civitasRepair },
+  _test: { addSetTexts, durability, setDurability, stageFor, degradeEquipment, repairAll, refresh, placeholderIdentity, dropWarning, breakOnDrop, pieceName, DROP_WARNING_TEXT,
+    blacksmithCost, blacksmithCondition, blacksmithLine, blacksmithMenu, blacksmithChoice, civitasRepair, checkDamnedAmulet },
   register(api) {
     pluginApi = api;
     BonusManager = api.getBonusManager();
-    const tasks = new WeakMap();
-    const TaskManager = api.getTaskManager();
     const CombatFactory = api.getCombatFactory();
 
+    attachCombatWear(api, degradeEquipment, Task);
     api.registerBonusProvider({
       apply({ player, bonuses }) {
         if (Barrows.hasDamnedSet(player, "veracs")) bonuses[13] += 7 * Barrows.damnedMultiplier(player);
@@ -492,7 +428,9 @@ module.exports = {
     api.onCombatHitRoll(defilerRoll);
     api.onCombatHitDamage(defilerDamage);
     api.onPlayerDealtDamage(({ player, target, hit }) => {
-      if (!hit.getHandleAfterHitEffects() || !hit.isAccurate()) return;
+      // A burst or barrage's caught victims (isPrimaryTarget false) carry no set effect: only the hit on the
+      // target the spell was cast on.
+      if (!hit.getHandleAfterHitEffects() || !hit.isPrimaryTarget() || !hit.isAccurate()) return;
       if (hit.getCombatType() === CombatType.MAGIC && Barrows.hasDamnedSet(player, "ahrims") && chance(0.25 * Barrows.damnedMultiplier(player))) {
         applyAhrimDamage(hit, target);
       }
@@ -508,10 +446,12 @@ module.exports = {
       }
     });
     api.onCombatHitResolved(({ attacker, target, hit }) => {
-      if (!hit.getHandleAfterHitEffects() || !hit.isAccurate()) return;
+      // A burst or barrage's caught victims (isPrimaryTarget false) carry no set effect: only the hit on the
+      // target the spell was cast on.
+      if (!hit.getHandleAfterHitEffects() || !hit.isPrimaryTarget() || !hit.isAccurate()) return;
       const damage = hit.getTotalDamage();
       if (target.isPlayer?.() && damage > 0 && Barrows.hasDamnedSet(target.getAsPlayer(), "dharoks") && chance(0.25 * Barrows.damnedMultiplier(target.getAsPlayer()))) {
-        attacker.getCombat().getHitQueue().addPendingDamage([new HitDamage(Math.floor(damage * 0.15), HitMask.RED).setSource(target)]);
+        attacker.getCombat().getHitQueue().addPendingDamage([new HitDamage(Math.floor(damage * 0.15), HitMask.RED).markReflected().setSource(target)]);
       }
       if (!chance((attacker.isNpc() && CombatFactory.fullAhrims(attacker) ? 0.2 : 0.25) * Barrows.damnedMultiplier(attacker))) return;
       const player = attacker.isPlayer() ? attacker.getAsPlayer() : null;
@@ -533,8 +473,6 @@ module.exports = {
       }
     });
 
-    api.onPlayerLogin(({ player }) => startDegradation(player, TaskManager, CombatFactory, tasks));
-    api.onPlayerLogout(({ player }) => tasks.delete(player));
     api.onCanEquip((event) => {
       if (Barrows.isBroken(event.item?.getId?.())) {
         event.allow = false;
@@ -550,9 +488,10 @@ module.exports = {
     api.onPlayerDeathItemDrop((event) => {
       // Wiki (Items Kept on Death): an unprotected piece goes to the grave unbroken after a PvM death, and to the
       // PKer as its broken version; a protected piece is kept as it is. A PvP death is the one Death.BrokenItems
-      // breaks items on: a player killer, in the Wilderness or PvP-world ground (Wilderness.isIn).
+      // breaks items on: a player killer, in the Wilderness or PvP-world ground (Wilderness.isIn). A death that keeps
+      // everything (an owner's or a developer's) breaks no piece.
       const pvp = event.killer?.isPlayer?.() === true && event.killer !== event.player && api.core.Wilderness.isIn(event.player);
-      if (Barrows.isBarrowsItem(event.item?.getId?.()) && !event.kept && pvp) setDurability(event.item, 0);
+      if (Barrows.isBarrowsItem(event.item?.getId?.()) && !event.kept && event.shouldDropItems !== false && pvp) setDurability(event.item, 0);
       if (event.item?.getId?.() === Barrows.AMULET_OF_THE_DAMNED) {
         event.item.setId(-1);
         event.handled = true;
@@ -560,18 +499,15 @@ module.exports = {
     });
     api.onCustomEvent("item:drop-warning", dropWarning);
     api.onCustomEvent("item:dropping", breakOnDrop);
-    api.onCustomEvent("combat:attack-started", swingStarted);
     api.onItemAction(checkDurability);
-    api.onNpcInteraction("Bob", { Repair: repairEquipment });
-    api.onNpcInteraction("Aneirin", { Repair: repairEquipment });
-    api.onNpcInteraction("Dunstan", { "Talk-to": repairEquipment });
-    api.onNpcInteraction("Tindel Marchant", { "Talk-to": repairEquipment });
+    api.onItemAction("Amulet of the Damned", { Check: checkDamnedAmulet });
     api.onNpcInteraction("Blacksmith", { Repair: civitasRepair });
     api.onNpcDialogueCondition(blacksmithCondition);
     api.onCustomEvent("npc-dialogue:line", blacksmithLine);
     api.onCustomEvent("npc-dialogue:menu", blacksmithMenu);
     api.onCustomEvent("npc-dialogue:choice", blacksmithChoice);
-    api.onCustomEvent("barrows:repair", repairElsewhere);
+    api.onCustomEvent("equipment-repair:pieces", repairPieces);
+    api.onCustomEvent("items:lost-to-pvp-killer", lostToPvpKiller);
     api.onCustomEvent("equipment:effects", addSetTexts);
     api.onCustomEvent(api.core.Bank.PLACEHOLDER_IDENTITY_EVENT, placeholderIdentity);
   },

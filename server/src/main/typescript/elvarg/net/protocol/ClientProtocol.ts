@@ -203,6 +203,8 @@ export type NpcTypeCustomisationView = {
   recolours?: { from: number; to: number }[];
   name?: string;
   combatLevel?: number;
+  /** Shows no options at all (live's enabled ops 0): not Attack, not Talk-to; Examine stays. */
+  noOps?: boolean;
 };
 
 export type NpcView = Tile & ActorUpdateView & {
@@ -228,13 +230,18 @@ export type NpcView = Tile & ActorUpdateView & {
    * combat level. Each field is optional; an object with none resets them all.
    */
   typeCustomisation?: NpcTypeCustomisationView;
+  /**
+   * Which of the type's five menu options are enabled (live's npc `enabled_ops`): bit i set means
+   * option i+1 is clickable, 0x1f all of them. Absent: the type's own (all on).
+   */
+  enabledOps?: number;
   /** A fade of its model (OSRS npc transparency): `from` (-1 its current look) to `to`, 0 opaque to 255 invisible. */
   transparency?: { startCycles: number; endCycles: number; from: number; to: number };
   /** OSRS tinting, as for players: an HSL tint over client cycles. */
   tint?: { startCycle: number; endCycle: number; hue: number; saturation: number; lightness: number; weight: number };
   /** Its walk step is sent as a crawl (half walking speed on the client). */
   crawl?: boolean;
-  /** false: a move this tick is re-added without the jump flag, so clients walk it (NPC.teleportInView). */
+  /** false: a move this tick is re-added without the jump flag, so clients walk it (NPC.teleportInView) or glide it (NPC.exactMove). */
   jump?: boolean;
   /** The boat/static ship this NPC stands on (its deck) rather than the main world. */
   worldView?: number;
@@ -250,6 +257,7 @@ export type NpcSyncState = {
   headIcons: Map<number, number>;
   interactionIndices: Map<number, number>;
   worldViews: Map<number, number>;
+  enabledOps: Map<number, number>;
 };
 
 export type ProjectileView = {
@@ -1163,6 +1171,10 @@ export const CHAT_HIGHLIGHTS: Record<string, { opaque: string; transparent: stri
   pur: { opaque: "6800bf", transparent: "a53fff" },
   // Thralls' lines: ef0083 opaque (227/1000586.txt), ff289d with chatbox_transparency 1 (232/03153.txt, 227/01756.txt).
   pnk: { opaque: "ef0083", transparent: "ff289d" },
+  // Live's thrall lines since revision 243 arrive as @mes_hl_mag@ (24 samples across two recordings), the official
+  // client colouring the tag itself. UNVERIFIED: its own hex values are not in any capture, so the old thrall pink
+  // carries over for both backgrounds.
+  mag: { opaque: "ef0083", transparent: "ff289d" },
   // The quest links of the start and completion messages ("You've started a new quest: <col=..>Name</col>"): 0ab0ff on a
   // transparent chatbox, 081190 on an opaque one. The transcripts print the packet: rsprox_transcripts/227/01718.txt:192
   // `[varbit] id=chatbox_transparency (4608), old=0, new=1` at login, and that recording's Cook's Assistant links are 0ab0ff
@@ -2753,8 +2765,7 @@ export function resolveGameframeRoot(
   return STANDARD_GAMEFRAME_ROOTS.has(saved) ? saved : fallback;
 }
 
-// Minimap orbs: desktop `orbs`, and the mobile toplevel's own `orbs_osm`, laid out for the
-// mobile orb art (live's Android client mounts it at toplevel_osm:orbs).
+// The popout interface group (728): buttons for the desktop frame and for the mobile toplevel.
 export const POPOUT_GROUP_ID = 728;
 // popout:buttons (728:6), the desktop buttons: live enables op1 on its three right after the mount
 // (every rsprox capture, 227/02137.txt:3010). popout:osm_buttons (728:37) holds the mobile toplevel's,
@@ -2771,6 +2782,8 @@ function encodePopoutButtonEvents(): Buffer[] {
     encodeWidgetSetFlagsRange(POPOUT_OSM_BUTTONS_UID, 0, POPOUT_OSM_BUTTONS_LAST_SLOT, FIRST_OPTION_FLAG),
   ];
 }
+// Minimap orbs: desktop `orbs`, and the mobile toplevel's own `orbs_osm`, laid out for the
+// mobile orb art (live's Android client mounts it at toplevel_osm:orbs).
 export const ORBS_GROUP_ID = 160;
 export const MOBILE_ORBS_GROUP_ID = 897;
 
@@ -3075,7 +3088,7 @@ export function createPlayerSyncState(
 export function createNpcSyncState(): NpcSyncState {
   return {
     indices: [], lastTiles: new Map(), typeIds: new Map(), headIcons: new Map(),
-    interactionIndices: new Map(), worldViews: new Map(),
+    interactionIndices: new Map(), worldViews: new Map(), enabledOps: new Map(),
   };
 }
 
@@ -3184,6 +3197,7 @@ const NPC_MASK = {
   MODEL_CUSTOMISATION: 0x1000,
   BASE_ANIMATIONS: 0x2000,
   TRANSPARENCY: 0x8000,
+  ENABLED_OPS: 0x2,
   SPOT_ANIM: 0x20000,
   TINT: 0x100,
   TYPE_CUSTOMISATION: 0x40000,
@@ -3191,7 +3205,7 @@ const NPC_MASK = {
 } as const;
 
 /** TYPE_CUSTOMISATION's leading flags: which fields follow. None resets the customisation. */
-const NPC_TYPE_CUSTOMISATION = { MODELS: 0x1, RECOLOURS: 0x2, NAME: 0x4, COMBAT_LEVEL: 0x8 } as const;
+const NPC_TYPE_CUSTOMISATION = { MODELS: 0x1, RECOLOURS: 0x2, NAME: 0x4, COMBAT_LEVEL: 0x8, NO_OPS: 0x10 } as const;
 
 /** Overhead prayer icons (sprite group headicons_prayer); an NPC's head icon is an index in it. */
 const HEADICONS_PRAYER_ARCHIVE = 440;
@@ -3311,8 +3325,9 @@ function playerUpdateMask(
     (view.graphics?.length ? PLAYER_MASK.SPOT_ANIM : 0);
 }
 
-function npcUpdateMask(view: NpcView, writeInteraction: boolean, writeHeadIcon = false): number {
+function npcUpdateMask(view: NpcView, writeInteraction: boolean, writeHeadIcon = false, writeEnabledOps = false): number {
   return (writeInteraction ? NPC_MASK.FACE_ENTITY : 0) |
+    (writeEnabledOps ? NPC_MASK.ENABLED_OPS : 0) |
     (writeHeadIcon ? NPC_MASK.HEAD_ICONS : 0) |
     (view.animation ? NPC_MASK.ANIMATION : 0) |
     (view.hits || view.health || view.bars?.length ? NPC_MASK.HIT : 0) |
@@ -3330,9 +3345,9 @@ function npcUpdateMask(view: NpcView, writeInteraction: boolean, writeHeadIcon =
 
 /** A flags byte, then the flagged fields: model ids, recolour pairs, a name, a combat level. */
 function writeTypeCustomisation(bytes: number[], view: NpcTypeCustomisationView): void {
-  const { MODELS, RECOLOURS, NAME, COMBAT_LEVEL } = NPC_TYPE_CUSTOMISATION;
+  const { MODELS, RECOLOURS, NAME, COMBAT_LEVEL, NO_OPS } = NPC_TYPE_CUSTOMISATION;
   const flags = (view.models ? MODELS : 0) | (view.recolours ? RECOLOURS : 0) |
-    (view.name !== undefined ? NAME : 0) | (view.combatLevel !== undefined ? COMBAT_LEVEL : 0);
+    (view.name !== undefined ? NAME : 0) | (view.combatLevel !== undefined ? COMBAT_LEVEL : 0) | (view.noOps ? NO_OPS : 0);
   bytes.push(flags);
   if (view.models) {
     bytes.push(view.models.length & 0xff);
@@ -3409,10 +3424,13 @@ function writePlayerUpdateBlock(
   return Buffer.from(bytes);
 }
 
-function writeNpcUpdateBlock(view: NpcView, writeInteraction: boolean, writeHeadIcon = false): Buffer {
+function writeNpcUpdateBlock(view: NpcView, writeInteraction: boolean, writeHeadIcon = false, writeEnabledOps = false): Buffer {
   const bytes: number[] = [];
-  const mask = npcUpdateMask(view, writeInteraction, writeHeadIcon);
+  const mask = npcUpdateMask(view, writeInteraction, writeHeadIcon, writeEnabledOps);
   writeMask(bytes, mask);
+  // Our own mask bit (0x2), the byte straight after the mask, plus 128. The gateway re-encodes it
+  // into the real protocol's OPS block (mask 0x8000, the same byte); the web client only decodes it.
+  if (writeEnabledOps) byteA(bytes, view.enabledOps! & 0x1f);
   if (writeInteraction) {
     const target = (view.interactionIndex ?? -1) < 0 ? 0xffffff : view.interactionIndex! & 0xffffff;
     shortLEA(bytes, target);
@@ -3768,7 +3786,8 @@ export function encodeNpcSync(
     }
     const writeInteraction = state.interactionIndices.get(index) !== (view.interactionIndex ?? -1);
     const writeHeadIcon = (state.headIcons.get(index) ?? -1) !== (view.headIcon ?? -1);
-    const block = npcUpdateMask(view, writeInteraction, writeHeadIcon) !== 0;
+    const writeEnabledOps = view.enabledOps !== undefined && (state.enabledOps.get(index) ?? -1) !== view.enabledOps;
+    const block = npcUpdateMask(view, writeInteraction, writeHeadIcon, writeEnabledOps) !== 0;
     if (view.runDirection >= 0 && view.walkDirection >= 0) {
       writer.writeBits(1, 1);
       writer.writeBits(2, 2);
@@ -3805,7 +3824,7 @@ export function encodeNpcSync(
       readd.add(index);
     }
     if (block && nextIndices[nextIndices.length - 1] === index) {
-      updateBlocks.push(writeNpcUpdateBlock(view, writeInteraction, writeHeadIcon));
+      updateBlocks.push(writeNpcUpdateBlock(view, writeInteraction, writeHeadIcon, writeEnabledOps));
     }
   }
 
@@ -3838,7 +3857,8 @@ export function encodeNpcSync(
     const writeInteraction = interaction >= 0
       || (readd.has(view.index) && (state.interactionIndices.get(view.index) ?? -1) >= 0);
     const writeHeadIcon = (view.headIcon ?? -1) >= 0;
-    const block = npcUpdateMask(view, writeInteraction, writeHeadIcon) !== 0;
+    const writeEnabledOps = view.enabledOps !== undefined;
+    const block = npcUpdateMask(view, writeInteraction, writeHeadIcon, writeEnabledOps) !== 0;
     writer.writeBits(1, block ? 1 : 0);
     const worldView = view.worldView;
     writer.writeBits(1, worldView != null ? 1 : 0);
@@ -3851,7 +3871,7 @@ export function encodeNpcSync(
     if (crossFloor) writer.writeBits(2, view.level & 3);
     nextIndices.push(view.index);
     nextSet.add(view.index);
-    if (block) updateBlocks.push(writeNpcUpdateBlock(view, writeInteraction, writeHeadIcon));
+    if (block) updateBlocks.push(writeNpcUpdateBlock(view, writeInteraction, writeHeadIcon, writeEnabledOps));
   }
   writer.writeBits(16, 0xffff);
 
@@ -3861,6 +3881,7 @@ export function encodeNpcSync(
   state.headIcons.clear();
   state.interactionIndices.clear();
   state.worldViews.clear();
+  state.enabledOps.clear();
   for (const index of nextIndices) {
     const view = desired.get(index);
     if (view) {
@@ -3869,6 +3890,7 @@ export function encodeNpcSync(
       state.headIcons.set(index, view.headIcon ?? -1);
       state.interactionIndices.set(index, view.interactionIndex ?? -1);
       state.worldViews.set(index, view.worldView ?? -1);
+      if (view.enabledOps !== undefined) state.enabledOps.set(index, view.enabledOps);
     }
   }
   const sync = Buffer.concat([writer.toBuffer(), ...updateBlocks]);

@@ -13,8 +13,8 @@ const REFUSAL = "You need some logs and a knife to set a pitfall trap.";
 
 function owns(player) {
   const I = H.core.ItemIdentifiers;
-  return [I.BROAV, I.UNCONSCIOUS_BROAV].some(id => C.hasTool(player, id)
-    || Array.from({ length: H.core.Bank.TOTAL_BANK_TABS }, (_, tab) => player.getBank(tab)).some(bank => bank?.contains(id)))
+  // Bank.owns: a bank placeholder (the id at amount 0) is no broav.
+  return [I.BROAV, I.UNCONSCIOUS_BROAV].some(id => C.hasTool(player, id) || H.core.Bank.owns(player, id))
     || [...released.values()].includes(player);
 }
 

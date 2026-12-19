@@ -158,6 +158,17 @@ test("Hirko: one pouch at a time, a banked one included", (t) => {
   assert.equal(f.inv.getAmount(I.BOLT_POUCH), 0);
 });
 
+test("Hirko: a bolt pouch placeholder in the bank is no pouch, so he sells one", (t) => {
+  const f = actor(t);
+  f.inv.add(new core.Item(I.COINS, 2000), false);
+  f.p.getBank(0).setItem(0, new core.Item(I.BOLT_POUCH, 0));
+  assert.equal(f.p.getBank(0).contains(I.BOLT_POUCH), true, "the real bank keeps the amount-0 placeholder");
+  const lines = talk(f, BUY);
+  assert.ok(!lines.some((line) => /You can only have one at a time/.test(line)), lines.join("\n"));
+  assert.equal(f.inv.getAmount(I.BOLT_POUCH), 1);
+  assert.equal(f.inv.getAmount(I.COINS), 500);
+});
+
 test("Destroy warns how to get another pouch; the bolts come back with the next one from Hirko", (t) => {
   const f = actor(t);
   withPouch(f, [[I.RUNITE_BOLTS, 400], null, null, null]);

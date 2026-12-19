@@ -27,8 +27,10 @@ function inside(location, area) {
 
 function wearsBreathingFilter(player) {
   const head = player.getEquipment().get(core.Equipment.HEAD_SLOT);
-  if (!head || head.getId() <= 0) return false;
-  return BREATHING_FILTER_PATTERN.test(core.CacheDefinitions.getItem(head.getId())?.name ?? "");
+  if (head && head.getId() > 0 && BREATHING_FILTER_PATTERN.test(core.CacheDefinitions.getItem(head.getId())?.name ?? "")) return true;
+  const helmet = { player, worn: null }; // a league relic's helmet, unworn
+  pluginApi?.emitCustomEvent?.("slayer:helmet", helmet);
+  return helmet.worn !== null;
 }
 
 /** Clouds whose 3x3 square contains the player's tile. */

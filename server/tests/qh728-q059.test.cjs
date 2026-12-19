@@ -142,11 +142,12 @@ function setup({ barcrawl = true } = {}) {
         def,
         getId: () => def.id,
         getOwner: () => def.owner,
-        getLocation: () => new core.Location(def.x, def.y, def.z),
+        getLocation() { const [x, y, z] = this.movedTo ?? [def.x, def.y, def.z]; return new core.Location(x, y, z); },
         setNpcTransformationId(id) { this.transformationId = id; },
         moveTo(at) { this.movedTo = [at.getX(), at.getY(), at.getZ()]; },
         forceChat(text) { (this.overheads ??= []).push(text); },
         setFlag(flag) { (this.flags ??= new Set()).add(flag); },
+        removeFlag(flag) { this.flags?.delete(flag); },
         setVisible(value) { this.visible = value; },
         getSize: () => 1,
         isRegistered: () => true,
@@ -257,14 +258,16 @@ test('q059 mandatory handler route: start gate, bridge, key, door, light, wall, 
   const N = h.core.NpcIdentifiers;
   const SKILL = h.core.Skill;
 
-  // Fresh stage 0: 35 Agility is required before the start hook advances.
-  h.skills.set(SKILL.AGILITY, 34);
-  const underLevel = h.emit('npc-dialogue:hook', {
+  // Fresh stage 0: Wiki {{Questreqstart|no}} for 35 Agility (boostable, needed at the Barbarian Outpost pipe).
+  h.skills.set(SKILL.AGILITY, 1);
+  const lowAgility = setup();
+  lowAgility.skills.set(SKILL.AGILITY, 1);
+  const started = lowAgility.emit('npc-dialogue:hook', {
     npcId: N.LARRISSA, hook: 'quest:horror-from-the-deep:start',
   });
-  assert.equal(underLevel.end, true, 'refused start stops the transcript');
-  assert.equal(h.quest.getStage(h.player), 0, 'under-leveled start stays at stage 0');
-  assert.ok(h.messages.some((text) => /Agility level of at least 35/.test(text)));
+  assert.notEqual(started.end, true, 'a low Agility level does not stop the transcript');
+  assert.equal(lowAgility.quest.getStage(lowAgility.player), 1, 'a start below 35 Agility works');
+  assert.ok(!lowAgility.messages.some((text) => /Agility level of at least 35/.test(text)));
 
   h.skills.set(SKILL.AGILITY, 35);
   const noBarcrawl = setup({ barcrawl: false });
@@ -360,7 +363,8 @@ test('q059 mandatory handler route: start gate, bridge, key, door, light, wall, 
   const junior = h.spawned.at(-1);
   assert.equal(junior.getId(), 979);
   assert.equal(junior.transformationId, 976, 'it appears as horror_dagannoth_jr1');
-  assert.deepEqual([junior.def.x, junior.def.y], [2509, 4637]);
+  // #7645: one of the three recorded tiles (local 1002632 and 1003149, 1002955, 1003193).
+  assert.ok(['2509,4637', '2506,4643', '2507,4646'].includes(`${junior.def.x},${junior.def.y}`), `it rises on ${junior.def.x},${junior.def.y}`);
   const forms = [];
   for (let tick = 0; tick < 8; tick++) {
     h.process();
@@ -380,13 +384,19 @@ test('q059 mandatory handler route: start gate, bridge, key, door, light, wall, 
   h.action(N.JOSSIK_2, 'yh8sGI');
   const mother = h.spawned.at(-1);
   assert.equal(mother.getId(), 983, 'tick 1584: she is spawned with the scene');
-  assert.equal(mother.visible, false, 'but not shown');
-  for (let tick = 0; tick < 7; tick++) h.process();
-  assert.equal(mother.visible, false, 'the mother is not there yet');
-  h.process();
-  assert.equal(mother.visible, true, 'she appears 8 ticks later');
+  // #7645: she climbs out of the water in front of the camera, in her emerge forms (980-982), as jr1-jr3.
+  assert.notEqual(mother.visible, false, 'she is shown from the start of her scene');
+  assert.equal(mother.transformationId, 980, 'as horror_dagganoth_aira');
+  assert.deepEqual([mother.def.x, mother.def.y], [2506, 4642], 'where her scene\'s chittering sounds from');
+  const motherForms = [];
+  for (let tick = 0; tick < 8; tick++) {
+    assert.equal(mother.movedTo, undefined, 'she stays in the water until she lands');
+    h.process();
+    motherForms.push(mother.transformationId);
+  }
+  assert.deepEqual(motherForms, [980, 981, 981, 982, 982, 983, 983, 983], 'airb at 2 ticks, airc at 4, the white form at 6');
+  assert.deepEqual(mother.movedTo, [2517, 4653, 0], 'capture tick 1592: she lands at 2517,4653, 8 ticks in');
   assert.equal(mother.transformationId, 983, 'white');
-  assert.deepEqual([mother.def.x, mother.def.y], [2517, 4653]);
   assert.ok(mother.flags?.has('combat:keep-target'), 'she hunts her owner across the cave');
   h.deathContent({ getOwner: () => h.player }, 983);
   assert.equal(h.quest.getStage(h.player), 5, 'an untracked base-ID mother cannot complete the quest');
@@ -556,7 +566,7 @@ test('q059 both arrival scenes hold the player until the boss arrives, then give
   }
 });
 
-test('q059 the mother scene starts with the chittering and the hint arrow on her hidden spawn (tick 1584)', () => {
+test('q059 the mother scene starts with the chittering and the hint arrow on her (tick 1584)', () => {
   const h = setup();
   const N = h.core.NpcIdentifiers;
   h.quest.setStage(h.player, 5);
@@ -613,7 +623,7 @@ test('q059 talking to Jossik again mid-scene replaces it without the old scene r
   assert.ok(h.calls.slice(pan).every(([name]) => name !== 'sendCameraReset'), 'nothing resets the new pan');
   for (let tick = 0; tick < 8; tick++) h.process();
   assert.equal(h.calls.slice(pan).filter(([name]) => name === 'sendCameraReset').length, 0, 'no stale reset while the new scene runs');
-  assert.equal(second.visible, true, 'the new mother arrives on her own clock');
+  assert.deepEqual(second.movedTo, [2517, 4653, 0], 'the new mother lands on her own clock');
   h.process();
   assert.equal(h.calls.slice(pan).filter(([name]) => name === 'sendCameraReset').length, 1, 'one reset, the new scene\'s own');
   assert.equal(h.tasks.filter((task) => task.isRunning()).length, 1, 'only the new mother\'s phase task runs');

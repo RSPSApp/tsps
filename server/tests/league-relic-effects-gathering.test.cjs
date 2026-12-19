@@ -99,7 +99,7 @@ function character(name, profile, picks = {}, leagueType = 4) {
   player.setRegistered(true);
   const sender = new Proxy({}, { get: () => () => sender });
   player.getPacketSender = () => sender;
-  player.sendMessage = () => {};
+  player.messages = []; player.sendMessage = (text) => { player.messages.push(text); };
   if (profile === "league") {
     player.setAttribute("league:type", leagueType);
     player.setAttribute("league:relics", picks);
@@ -315,16 +315,15 @@ test("Power Miner: with the pickaxe, a second chance, four ores a rock, ore bank
   assert.equal(gather(who.relic, I.LOGS, 1, Skill.WOODCUTTING, 25).stored, 0, "not another skill's take");
 
   const toggle = itemActions.get("Echo pickaxe").Toggle;
-  toggle({ player: who.relic });
-  assert.equal(who.relic.getAttribute("league:power-miner-mode"), "smelt");
-  toggle({ player: who.relic });
-  assert.equal(who.relic.getAttribute("league:power-miner-mode"), "cut");
-  gather(who.relic, I.IRON_ORE, 1, Skill.MINING, 35);
-  assert.equal(banked(who.relic, I.IRON_ORE), 1, "cut only: the ore stays ore");
+  // A two-state switch, as live's (varbit 18103): the first press from the default is the recorded off line.
   toggle({ player: who.relic });
   assert.equal(who.relic.getAttribute("league:power-miner-mode"), "off");
+  assert.equal(who.relic.messages.at(-1), "Your Echo pickaxe will no longer smelt ores into bars and cut gems automatically when mined.", "rsprox 3275 tick 2452");
+  gather(who.relic, I.IRON_ORE, 1, Skill.MINING, 35);
+  assert.equal(banked(who.relic, I.IRON_ORE), 1, "off: the ore stays ore");
   toggle({ player: who.relic });
-  assert.equal(who.relic.getAttribute("league:power-miner-mode"), "smelt and cut", "round again");
+  assert.equal(who.relic.getAttribute("league:power-miner-mode"), "smelt and cut");
+  assert.equal(who.relic.messages.at(-1), "Your Echo pickaxe will smelt ores into bars and cut gems automatically when mined.", "rsprox 3275 tick 2456");
 
   who.relic.getInventory().deleteNumber(I.ECHO_PICKAXE, 1);
   assert.equal(attempt(who.relic, 0.2), false, "the pickaxe's effects need the pickaxe");
@@ -419,6 +418,7 @@ test("Lumberjack: with the axe, a second chance, logs burnt, fletched or banked 
   assert.ok(xp(who.relic, Skill.FIREMAKING) > firemaking, "the Firemaking XP");
   const toggle = itemActions.get("Echo axe").Toggle;
   toggle({ player: who.relic });
+  assert.equal(who.relic.messages.at(-1), "Your Echo axe will now fletch logs into arrowshafts when woodcutting.", "Wiki Transcript:Echo axe");
   const fletching = xp(who.relic, Skill.FLETCHING);
   assert.equal(gather(who.relic, I.LOGS, 1, Skill.WOODCUTTING, 25).stored, 1);
   assert.equal(banked(who.relic, I.ARROW_SHAFT), 15, "fletched into shafts for the bank");
@@ -426,6 +426,7 @@ test("Lumberjack: with the axe, a second chance, logs burnt, fletched or banked 
   assert.equal(gather(who.relic, I.TEAK_LOGS, 1, Skill.WOODCUTTING, 85).stored, 1);
   assert.equal(banked(who.relic, I.TEAK_LOGS), 1, "no shafts from teak: the log is banked");
   toggle({ player: who.relic });
+  assert.equal(who.relic.messages.at(-1), "Your Echo axe will no longer burn or fletch logs when woodcutting.", "rsprox 3275 tick 29719");
   assert.equal(gather(who.relic, I.LOGS, 1, Skill.WOODCUTTING, 25).stored, 1);
   assert.equal(banked(who.relic, I.LOGS), 1, "off: the log itself is banked");
   assert.equal(gather(who.relic, I.IRON_ORE, 1, Skill.MINING, 35).stored, 0, "not another skill's take");
@@ -481,6 +482,7 @@ test("Animal Wrangler: with the harpoon, any tool, a tick faster, a second chanc
   gather(who.relic, I.BIG_SHARK, 1, Skill.FISHING, 110);
   assert.equal(banked(who.relic, I.BIG_SHARK), 1, "a trophy fish is never cooked");
   itemActions.get("Echo harpoon").Toggle({ player: who.relic });
+  assert.equal(who.relic.messages.at(-1), "Your Echo harpoon will no longer cook fish automatically.", "rsprox 543 tick 394");
   rolls.push(0.2);
   gather(who.relic, I.RAW_SHRIMPS, 1, Skill.FISHING, 10);
   assert.equal(banked(who.relic, I.RAW_SHRIMPS), 2, "off: raw");
@@ -488,6 +490,7 @@ test("Animal Wrangler: with the harpoon, any tool, a tick faster, a second chanc
   assert.equal(emit("hunter:catch-chance", { player: who.relic, npcId: 1, chance: 0.3 }).chance, 1);
   assert.equal(emit("hunter:jar-kept", { player: who.relic, kept: false }).kept, true);
   assert.deepEqual(emit("hunter:rewards", { player: who.relic, kind: "box", npcId: 1, rewards: [[I.CHINCHOMPA, 1]], xp: 198.5 }).rewards, [[I.CHINCHOMPA, 2]]);
+  assert.equal(emit("hunter:rewards", { player: who.relic, kind: "box", npcId: 1, rewards: [[I.CHINCHOMPA, 1]], xp: 198.5, catches: 1 }).catches, 2, "the catch counts twice toward tasks (rsprox 120)");
   who.relic.getInventory().deleteNumber(I.ECHO_HARPOON, 1);
   assert.equal(temporossTicks(who.relic), 4, "the interval reduction requires the Echo harpoon");
   assert.equal(attempt(who.relic), false, "the harpoon's fishing effects need the harpoon");
@@ -610,6 +613,53 @@ for (const config of [
   if(succeeds)assert.equal(messages.some(text=>text.includes('miss your chance')),false);
   else if(!config.refused)assert.ok(messages.some(text=>text.includes('miss your chance')));
   if(config.level===64)assert.ok(messages.some(text=>text.includes('Thieving level of at least65')||text.includes('Thieving level of at least 65')));
+});
+
+// Trickster (Trailblazer Reloaded League; Wiki "Trickster": players always succeed at Thieving): the
+// Ape Atoll Magic Stall's random roll never misses for its owner, through the real stall plugin.
+for (const config of [
+  { label: "a roll of 0.5 still succeeds", roll: 0.5 },
+  { label: "a roll of 0.99 still succeeds", roll: 0.99 },
+  { label: "the highest roll still succeeds", roll: 0.999999 },
+  { label: "same-league without the relic still misses", roll: 0.99, control: "without" },
+  { label: "main profile still misses", roll: 0.99, control: "main" },
+]) test(`Trickster stall roll: ${config.label}`, (t) => {
+  core.RegionManager.init(); core.RegionManager.loadMapFiles(3200, 3200);
+  const who = cases(TRICKSTER), player = who[config.control ?? "relic"], inventory = player.getInventory();
+  player.setIndex(1641); player.getSkillManager().setCurrentLevel(Skill.THIEVING, 65);
+  const tasks = [], interactions = new Map(), messages = [];
+  const sender = player.getPacketSender();
+  t.mock.method(player, "sendMessage", (text) => messages.push(text));
+  t.mock.method(player, "getPacketSender", () => new Proxy(sender, { get(target, key) {
+    if (key === "sendTypedMessage") return (_type, text) => { messages.push(text); return target; };
+    return target[key];
+  } }));
+  const api = new Proxy({
+    core: { ...core, TaskManager: { submit(task) { task.setRunning(true); tasks.push(task); } } },
+    onObjectInteraction: (name, actions) => interactions.set(name, actions),
+    emitCustomEvent: (name, payload) => emit(name, payload),
+  }, { get: (target, key) => (key in target ? target[key] : () => {}) });
+  const Stalls = require("../plugins/skills/thieving/Stalls.Thieving"); Stalls(api);
+  const id = core.ObjectIdentifiers.MAGIC_STALL;
+  const object = new core.GameObject(id, new Location(3200, 3201), 10, 0, null);
+  t.mock.method(Math, "random", () => config.roll);
+  t.after(() => {
+    Stalls._test.logout({ player }); for (const task of tasks) task.stop();
+    for (const oid of [id, Stalls._test.emptyStallId(object)]) { const current = core.MapObjects.get(oid, object.getLocation(), null); if (current) core.ObjectManager.deregister(current, false); }
+  });
+  const free = inventory.getFreeSlots();
+  interactions.get("Magic Stall")["Steal from"]({ player, object, definition: { getName: () => "Magic Stall" } });
+  assert.equal(tasks.length, 1, "the theft starts");
+  tasks[0].tick();
+  const missed = messages.some((text) => text.includes("miss your chance"));
+  const runes = free - inventory.getFreeSlots();
+  if (config.control) {
+    assert.ok(missed, `${config.control} misses the losing roll`);
+    assert.equal(runes, 0);
+  } else {
+    assert.equal(missed, false, "Trickster never misses");
+    assert.equal(runes, 1, "the stall's reward lands");
+  }
 });
 
 const INFERNAL_GATHERING = { 4: 3 };

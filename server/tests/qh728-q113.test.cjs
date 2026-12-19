@@ -381,6 +381,31 @@ test('start is gated by 43 Quest Points and the first story variant is starting-
   assert.equal(h.variant(JUNA, player), 'starting-off-talking-to-her-before-making-the-stone-bowl');
 });
 
+// Wiki Tears_of_Guthix requirements: 43 Quest Points is "Questreqstart|yes"; 49 Firemaking,
+// 20 Crafting and 20 Mining are "Boostable|yes" "Questreqstart|no", so low skills do not stop the start.
+test('a real Player with 43 Quest Points and level-1 Firemaking, Mining and Crafting can start', (t) => {
+  const { Player } = require('../dist/game/entity/impl/player/Player');
+  const h = harness();
+  const player = new Player(null);
+  const messages = [];
+  const sender = new Proxy({}, { get: () => () => sender });
+  player.getPacketSender = () => sender;
+  player.sendMessage = (text) => messages.push(text);
+  player.setRegistered(true);
+  t.after(() => player.setRegistered(false));
+  const skills = player.getSkillManager();
+  for (const skill of [core.Skill.FIREMAKING, core.Skill.MINING, core.Skill.CRAFTING]) {
+    skills.setCurrentLevel(skill, 1, false).setMaxLevels(skill, 1, false);
+    assert.equal(skills.getMaxLevel(skill), 1);
+  }
+  player.setAttribute('quest.points', 43);
+
+  assert.equal(h.start(player).end, undefined, '"Yes." tells the story');
+  assert.equal(h.quest.getStage(player), 1, 'the pan step starts the quest');
+  assert.ok(!messages.some((text) => text.includes('level of at least')), messages.join(' | '));
+  assert.ok(messages.some((text) => text.startsWith("You've started a new quest: ")));
+});
+
 test('Juna story conditions query public quest state instead of private attributes', () => {
   const h = harness();
   const player = playerFixture({ attributes: {

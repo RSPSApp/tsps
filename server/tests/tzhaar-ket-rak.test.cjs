@@ -935,3 +935,62 @@ test('Leagues-only waves use recorded corners, small ImKots and six-tick delays,
   assert.equal(spawned.length, count, 'an exited challenge cannot spawn its pending wave');
   assert.deepEqual(next.waves, []);
 });
+
+// Wiki (TzHaar-Ket-Rak's Challenges): "In the Trailblazer Reloaded League, Raging Echoes League, and Demonic Pacts
+// League ... completion of the Inferno was not required to access the third challenge and beyond".
+test('in a league the third challenge and up need no Inferno, so the Sixth and the League-only Challenge can be reached', () => {
+  const emit = Common.api.emitCustomEvent;
+  Common.api.emitCustomEvent = (name, payload) => { if (name === 'league:profile') payload.league = 6; else emit.call(Common.api, name, payload); };
+  try {
+    const player = fakePlayer();
+    setCompleted(player, 1);
+    setCompleted(player, 2);
+    assert.equal(player.attributes['inferno:completions'] ?? 0, 0, 'no Inferno done');
+    assert.equal(Challenge.refusal(player, 3), null, 'the third is open to a league character');
+    for (let n = 3; n <= Common.SIX; n++) setCompleted(player, n);
+    assert.equal(Challenge.refusal(player, Common.SPECIAL), null, 'and the League-only Challenge after the Sixth');
+  } finally {
+    Common.api.emitCustomEvent = emit;
+  }
+  const outside = fakePlayer();
+  setCompleted(outside, 1);
+  setCompleted(outside, 2);
+  assert.equal(Challenge.refusal(outside, 3), 'needZuk', 'outside a league it still needs the Inferno');
+});
+
+// The Wiki names Trailblazer Reloaded (4), Raging Echoes (5) and Demonic Pacts (6), not Shattered Relics (3).
+test('only the leagues the Wiki names waive the Inferno and offer the League-only Challenge', () => {
+  const emit = Common.api.emitCustomEvent;
+  for (const [league, waived] of [[3, false], [4, true], [5, true], [6, true]]) {
+    Common.api.emitCustomEvent = (name, payload) => { if (name === 'league:profile') payload.league = league; else emit.call(Common.api, name, payload); };
+    try {
+      const player = fakePlayer();
+      setCompleted(player, 1);
+      setCompleted(player, 2);
+      assert.equal(Challenge.refusal(player, 3), waived ? null : 'needZuk', `league ${league}: the third`);
+      for (let n = 3; n <= Common.SIX; n++) setCompleted(player, n);
+      Dialogue.openMenu(player);
+      assert.equal(player.scripts.at(-1)[3].includes('League-only'), waived, `league ${league}: the League-only Challenge in the menu`);
+    } finally {
+      Common.api.emitCustomEvent = emit;
+    }
+  }
+});
+
+test('in a league the second completed the first time without TzKal-Zuk unlocks the third', () => {
+  const emit = Common.api.emitCustomEvent;
+  Common.api.emitCustomEvent = (name, payload) => { if (name === 'league:profile') payload.league = 6; else emit.call(Common.api, name, payload); };
+  try {
+    const player = fakePlayer();
+    setCompleted(player, 1);
+    const challenge = begin(player, 2);
+    player.messages = [];
+    spawned.forEach((npc) => { npc.hp = 0; });
+    tick(challenge);
+    assert.ok(!player.messages.some((m) => m.includes('complete the Inferno')), player.messages.join(' | '));
+    assert.equal(challenge.result.unlocked, true);
+    Challenge.end(player);
+  } finally {
+    Common.api.emitCustomEvent = emit;
+  }
+});

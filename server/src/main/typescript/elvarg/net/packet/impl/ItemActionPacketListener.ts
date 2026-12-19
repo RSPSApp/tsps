@@ -29,8 +29,8 @@ export class ItemActionPacketListener {
    * Whether an inventory click drops (or destroys) the item. The fifth option is Drop or Destroy
    * on most items, but not all (the Revenant cave teleport's is "Config", charged items'
    * "Uncharge"), so the option's name decides; the slot alone only when the click carries no
-   * option text. "Discard" (Nightmare Zone) and "Release" (toads, chinchompas) still drop, as
-   * nothing handles them yet.
+   * option text. "Discard" (Nightmare Zone) and "Release" (toads, chinchompas) drop too, unless an
+   * item hook answers them first.
    */
   public static isDropOption(option: string, optionIndex: number): boolean {
     if (option) return DROP_OPTIONS.has(option);
@@ -127,28 +127,6 @@ export class ItemActionPacketListener {
     // interface guard so the equipment-stats screen can remain open like OSRS.
     player.getPacketSender().sendInterfaceRemoval(true);
 
-    switch (itemId) {
-      case 9520:
-        player.sendMessage("You cannot use this in the Wilderness!");
-        break;
-
-      case 2545:
-        if (player.busy()) {
-          player.sendMessage("You cannot do that right now.");
-          return true;
-        }
-        if (player.getAttribute("bounty-hunter:target-teleport-unlocked") === true) {
-          player.sendMessage("You have already unlocked that teleport.");
-          return true;
-        }
-        break;
-      case 12873:
-      case 12875:
-      case 12879:
-      case 12881:
-      case 12883:
-      case 12877:
-    }
     return false;
   }
 }

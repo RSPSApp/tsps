@@ -1,5 +1,7 @@
 /**
- * Lightning clouds, the Phantom Muspah's teleport special (docs/phantom-muspah.md), as captured:
+ * Lightning clouds, the Phantom Muspah's teleport special, as the Leagues V and Grid Master recordings show
+ * (special-world, corroboration only: no normal-world recording of the boss exists;
+ * docs/phantom-muspah.md, Sources):
  * the purple message, seq 9928 with spot 2332, the overlay darkened; three ticks later the
  * teleporting form, and from the next tick a jump every tick through the same eight tiles, twenty
  * in all, each with seq 9930, spot 2333 and sound 6820, facing the arena's centre. It lands on
@@ -97,7 +99,8 @@ function process(fight) {
       continue;
     }
     cloud.tile = next;
-    cloud.npc.moveTo(fight.session.tile([next[0], next[1], 0]));
+    // Captured (1762, 3282): each step is a teleport with the jump flag clear, in view.
+    cloud.npc.teleportInView(fight.session.tile([next[0], next[1], 0]));
     if (next[0] === player[0] && next[1] === player[1] && Common.alive(fight.player)) {
       Hits.damage(fight.player, Common.randomInt(1, clouds.maxHit));
       dissipate(fight, cloud);

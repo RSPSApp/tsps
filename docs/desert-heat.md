@@ -25,6 +25,7 @@ Humidify (Lunar) already filled waterskins before this; choc-ice is already a fo
 The heat boxes and town boxes in `desert-heat.json` were drawn from the captures: every one of the 103 strikes lies inside the heat, and every stay of a full interval or longer in one small spot with no strike (and no Desert amulet 4) lies outside it.
 - **The desert:** x 3136–3519, y 2688–3115, plus y 3116 east of x 3330 and the strip up to y 3132 west of x 3231 (past the Lumbridge desert shortcut, where a captured timer started on arrival at 3214,3132). The Shantay Pass building itself (y 3116 and up at the gate) is outside.
 - **Shaded towns:** Nardah, Pollnivneach, Sophanem, Menaphos, the Ruins of Unkah and the Bedabin Camp. The Necropolis is not shaded: strikes were captured in it (the Wiki's trivia agrees, naming the tile in front of the Jaltevas pyramid).
+- **Tutorial Island:** the first box also spans the sea off the desert's north-west coast, and with it the island's east side (x 3136–3152). A cool box at 3136–3165, 3061–3132 takes the island out; the desert's own land there stops at y 3060.
 - **Upstairs:** the Agility Pyramid's floors (planes 1–3) and its top at 3036–3052, 4690–4702.
 - **Ours:** Pollnivneach and Menaphos have no capture of a long stay; their boxes keep clear of every captured strike. The Desert Mining Camp is left hot: there is no capture either way.
 

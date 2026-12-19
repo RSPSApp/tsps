@@ -437,18 +437,16 @@ test('Quest point cape skillcape emote requires every quest and uses its cache a
   assert.deepEqual(resolveSkillcapeEmote(player, musicApi), { sequence: 4751, graphic: 1239 });
 });
 
-test('disabled requirements and bots keep an unearned cape equipped without bypassing purchase eligibility', () => {
+test('disabled requirements keep an unearned cape equipped without bypassing purchase eligibility', () => {
   answers.quests = false;
   try {
-    for (const bot of [false, true]) {
-      answers.equipmentRequirements = bot;
-      const player = { isPlayerBot: () => bot };
-      const event = { player, item: { getId: () => api.core.ItemIdentifiers.QUEST_POINT_CAPE }, allow: true };
-      attachQuestCape._test.canEquip(event);
-      assert.equal(event.allow, true);
-      removeInvalidCape({ player }); // No equipment access or removal when bypassed.
-      assert.equal(allQuestsComplete(player), false);
-    }
+    answers.equipmentRequirements = false;
+    const player = {};
+    const event = { player, item: { getId: () => api.core.ItemIdentifiers.QUEST_POINT_CAPE }, allow: true };
+    attachQuestCape._test.canEquip(event);
+    assert.equal(event.allow, true);
+    removeInvalidCape({ player }); // No equipment access or removal when bypassed.
+    assert.equal(allQuestsComplete(player), false);
   } finally {
     answers.quests = true;
     answers.equipmentRequirements = true;

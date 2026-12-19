@@ -6,6 +6,7 @@
 | --- | --- |
 | `Shared.Crafting.js` | The skillmulti menu and common make-many loop |
 | `Leather.Crafting.js` | Needle on leather, hard leather, dragon leather, snakeskin, Xerician fabric and Hueycoatl hide; studs, kebbit claws, hide shields |
+| `PheasantCostume.Crafting.js` | Needle on pheasant tail feathers: the pheasant costume's hat, legs, boots and cape |
 | `Gems.Crafting.js` | Cutting gems (with crushing) and amethyst |
 | `Jewellery.Crafting.js` | Gold (446) and silver (6) jewellery at a furnace, 'perfect' jewellery, stringing amulets |
 | `Glassblowing.Crafting.js` | Glassblowing pipe on molten glass |
@@ -14,6 +15,7 @@
 | `Battlestaves.Crafting.js` | Charged orbs on battlestaves |
 | `Limestone.Crafting.js` | A chisel on limestone carves a limestone brick |
 | `WallOfFlame.Crafting.js` | Cut onyx and zenyte shards fused at the wall of flame (Temple of Marimbo) into uncut zenyte |
+| `Assembly.Crafting.js` | One item used with a tool or another item: crab armour (which can fail), the serpentine helm, the narwhal horn knife, sinew, Broodoo shields, the camphor crate, Bryophyta's staff, the accursed sceptre, oil lanterns, the strung rabbit foot, and blue dye on a black robe or wizard hat |
 
 The recipes are in `server/plugins/skills/data/crafting.json`, items by their generated
 `ItemIdentifiers` names (an unknown name throws at load).
@@ -49,6 +51,7 @@ interface or running out of materials stops it.
 | Potter's wheel | 0, "How many do you wish to make?" | 0 | 2 | 3 | human_potterywheel, 2588 | bowl/set-of-cups shaping message (spam) |
 | Pottery oven | 9, "What would you like to fire in the oven?" | 0 | 6 | 7 | potteryoven_quick, 2725 | bowl/cup put and remove messages (spam) |
 | Gold/silver furnace | interface 446 / 6 | 0 | 2 | 3 | human_furnace, 2725 | none |
+| Assembly, 2 ticks or more (ours) | 0, "How many would you like to make?", only when more than one can be made | - | 1 | the Wiki's ticks | the recipe's | "You make a crab helmet." (spam) |
 
 ## Captured facts (rsprox captures)
 
@@ -74,7 +77,14 @@ Recording ids refer to the capture database at https://rsprox.net/database.
   A `spinningwheel` loc animation two tiles away in 2 windows is a nearby wheel, not the loom. Building the Fossil Island loom (recording 73: oak plank, "You build the loom.",
   varbit fossil_loom 0→1) is not implemented.
 - **Gold jewellery** (recordings 1102, 1104, 1105): human_furnace and 2725 play on the click, and the item
-  comes 2 ticks later. The click also sets varbit crafting_gold_item_lasttype (recording 1851) to
+  comes 2 ticks later. Both gold and silver menus read the make quantity from varp 2224
+  (scripts 3599, 2928); an All click writes its 28 cap (script 2930), while 0 selects X and shows its "?"
+  (script 2929). Opening on All writes min(28, carried bars), as live does (rsprox 1001757,
+  1002732, 1001630), while a 'perfect' gold bar with no plain gold bar opens on 1 (rsprox 1002252
+  t1561, 1002185 t9330). A menu opens on its last chosen quantity, or on All when none has been chosen,
+  and remembers that choice for the session ([Update: Halloween 2017 & Make-All](https://oldschool.runescape.wiki/w/Update:Halloween_2017_%26_Make-All);
+  the per-menu memory until disconnect follows Smithing's anvil). The click also sets varbit
+  crafting_gold_item_lasttype (recording 1851) to
   the button's value in enum 4318, which the menu's script (`crafting_gold_checkgem`) reads to
   highlight the last item.
 - **Silver jewellery** (recording 102): a silver bar on a furnace opens silver_crafting in the main modal.
@@ -133,12 +143,66 @@ Recording ids refer to the capture database at https://rsprox.net/database.
   The costume needle needs no thread (Wiki: Costume needle, 2 October 2024 changelog). Ours:
   the menu's maximum (the fewer of bark and cloth), the animation, the "You make ..." line and a
   reel lasting five pieces follow leather; no recording shows splitbark being crafted.
+- **Pheasant costume** ([issue #7609](https://github.com/RSPSApp/tsps/issues/7609); Wiki:
+  [Pheasant costume](https://oldschool.runescape.wiki/w/Pheasant_costume),
+  [Pheasant tail feathers](https://oldschool.runescape.wiki/w/Pheasant_tail_feathers) and each
+  piece's Creation table): a needle with thread, or a costume needle with none, on pheasant tail
+  feathers opens one menu with the four pieces. Every piece takes 15 feathers, Crafting 2 and 15
+  XP, every 3 ticks. The menu order (Hat, Legs, Boots, Cape) is the issue's expected behaviour;
+  no Wiki page gives a make-x order. No recording shows the craft, so not captured for the
+  pheasant and following leather are the menu title, mode and maximum, the animation
+  (`human_leather_crafting`), the "You make ..." lines ("a pheasant hat", "a pair of pheasant
+  legs"), the five-piece thread reel, leather's 4-tick skilling delay, and the refusals for no
+  thread, fewer than 15 feathers, no inventory space and a members world (the anvil's line).
+  `pheasant` is its own make-x kind, so Production Prodigy does not batch costumes; its 25%
+  banked extra still applies to each produced piece. Each piece is a Forestry collection-log
+  item and is recorded as obtained when crafted. The Wiki's clip (`Crafting pheasant costume
+  pieces.mp4`) shows only the sewing pose.
 - The Lunar spells:
   - Spin Flax: up to 5 flax per cast, 15 Crafting XP each.
   - Tan Leather: up to 5 hides per cast, now including cowhide and snake hide.
   - Superglass Make: soda ash, seaweed, swamp weed or giant seaweed (giant seaweed counts as 6), 10 Crafting XP per sand. Bonus glass averages 1.3 per sand (1.6 with giant seaweed), and glass that doesn't fit is dropped.
 - Messages marked `ponytail:` in the code (low-level refusals, nothing to spin) are placeholders until
   captured.
+- **Items made by using one item with another** ([issue #8342](https://github.com/RSPSApp/tsps/issues/8342);
+  `Assembly.Crafting.js`, data `assembly`). Each product's Wiki page and Creation table, revisions read 2026-12-19:
+  - Crab helmet (15381216) and crab claw (15381218): a chisel on a fresh crab shell or claw, Crafting 15, 32.5 XP,
+    3 ticks. A failed roll gives a broken crab shell (15184774) or claw (15184773) and no XP. The chance is the
+    skilling curve at 40/240, which Mod Ash gives as 15% at level 1 and 94% at 99. Both Creation tables note
+    "Partial completion of Freeing Pirate Pete", and Fresh crab shell (15304632) says that is what opens the
+    Mogre Camp, whose crabs drop the shells and claws (they are untradeable). So the chisel answers from
+    Pirate Pete's stage 80, when Nung opens the crab pen (Freeing Pirate Pete 15431181), or once Pete is freed.
+    The stage comes from Recipe for Disaster's `recipe-for-disaster:rescue-status` query, which now answers each
+    rescue's `stage` too. Before it the use gets the default answer, as a needle on cured yak-hide does before The
+    Fremennik Isles' stage: no capture shows a refusal line.
+  - Serpentine helm (15421762): a chisel on a serpentine visage, 52, 120 XP, 1 tick.
+  - Narwhal horn knife (15368275): a chisel on a narwhal horn, 51, 73 XP, 0 ticks. It does a knife's work here.
+  - Sinew (15303474): a knife on a damaged monkey tail, 10, 15 XP, 1 tick.
+  - Broodoo shields (15261109): a hammer on a tribal mask with 2 snakeskins and 8 nails of any kind, 35, 100 XP,
+    0 ticks. The poison, disease and combat masks each make their shield with 10 charges, with that shield's
+    cache sequence (`human_shield_crafting_poison`, `_disease`, `_combat`).
+  - Camphor crate (15231354): a hammer or a chisel on camphor logs, with both carried (or an Imcando hammer
+    wielded) and 4 adamantite nails, 62, 50 XP, 2 ticks.
+  - Bryophyta's staff (15354514): Bryophyta's essence and a battlestaff, either way round, 62, no XP, 3 ticks.
+  - Accursed sceptre (15316849): the Skull of Vet'ion on Thammaron's sceptre (u), 85, no XP, 1 tick. On the
+    (au) sceptre it makes the (au) accursed sceptre: ours, the reverse of the sceptre's Dismantle.
+  - Oil lantern (15383178): an oil lantern frame with an oil lamp, or with an empty one for an empty lantern,
+    26, 50 XP, 2 ticks.
+  - Strung rabbit foot (15423839): a ball of wool on a rabbit foot, 37, 4 XP, 2 ticks.
+  - Blue wizard robe (15322365) and hat: blue dye on a black robe or a wizard hat, 1, 2.5 XP, free-to-play,
+    0 ticks.
+
+  No rsprox recording shows any of these being made (searched by each recipe's item ids and by chat words), so
+  these are ours: the chat lines, the level box (the snelm one), the "You need ..." refusals, and every sequence
+  but the shields'. A chisel uses `human_opalcutting`, as snelms do; the knife `human_fletching`, the crate
+  `human_woodcrafting_hammer`, the staff `human_battlestaff_crafting`; the sceptre, lanterns, rabbit foot and dye
+  none. A 0-tick recipe makes its item at once and a 1-tick one on the next tick. Longer ones make one every
+  that many ticks from the tick after the click, as gems do, with the make menu when more than one can be made.
+- `tests/crafting-assembly.test.cjs` loads every plugin and uses each pair of items of every Wiki Crafting recipe
+  made from carried items alone (`tests/fixtures/crafting-item-on-item-wiki.json`, from the Wiki's Bucket API) on
+  each other. It lists the ones nothing answers, with the reason: quest steps answered only at their stage, Lunar
+  spells, the fishing crane object, and the two below. Its player has no quest progress, so the quest-gated
+  recipes on that list, crab armour among them, also check that their gates hold.
 
 ## Other plugins touched
 
@@ -161,7 +225,10 @@ Recording ids refer to the capture database at https://rsprox.net/database.
   (1.5 XP), but nothing gives the rate or the line. The level-12 refusal line is ours.
 - Limestone bricks: two uses sent in one tick both carve on that tick. Recording 690 tick 302 answered
   the second one tick later; one capture, cause unknown.
-- Mixed hide armour, snelms, crab armour, and the Broodoo shields.
+- Confliction gauntlets: they must be made in a bank (recording 3342 shows the prompt and lines), and nothing
+  checks for a bank yet. The Medallion of the Deep needs Sailing's waterlogged journal.
+- Broodoo shields are made with their 10 charges, but the shields' effect in combat is not done.
+- Recipes made by using an item on an object (a facility) are not in the coverage test.
 - Pottery: the cup crack rate, exact crack messages, messages for other pottery types and
   full-inventory cup behaviour still need capture evidence. Cups retain their previous guaranteed
   firing success until their rate is established. Tassie's initial teaching dialogue still supplies

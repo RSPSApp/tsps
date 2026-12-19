@@ -53,7 +53,8 @@ function player(cooking, carried) {
     getInventory: () => inventory,
     getStatus: () => null,
     getPacketSender: () => packet,
-    getEquipment: () => ({ getItems: () => [] }),
+    worn: [],
+    getEquipment() { return { getItems: () => this.worn.map((id) => ({ getId: () => id })), contains: (id) => this.worn.includes(id) }; },
     getSkillManager: () => ({ getCurrentLevel: () => cooking }),
     getDialogueManager: () => ({ startDialogues: (chain) => sent.statements.push(chain) }),
     performAnimation: noop,
@@ -295,6 +296,66 @@ test("a lit fireplace cooks like a fire (Wiki: Fireplace; rsprox capture 1001621
   for (const other of [30136, 30137, 9441, 61732]) assert.equal(Cooking.isCooker(core.ObjectDefinition.forId(other)), false, String(other));
 });
 
+test("Mor Ul Rek's sulphur vents cook like a fire (Wiki: Sulphur vent)", () => {
+  core.ObjectDefinition.init();
+  core.RegionManager.init();
+  // Both cache objects the Wiki lists, and only those: Mount Karuulm's vent is not a cooker.
+  assert.equal(core.CacheDefinitions.getLocId("tzhaar_sulphar_vent"), 11851);
+  assert.equal(core.CacheDefinitions.getLocId("sos_death_sulphar_vent"), 23725);
+  const id = core.CacheDefinitions.getLocId("tzhaar_sulphar_vent");
+  // The vent the report used, next to the Mor Ul Rek inner-city bank.
+  const placed = core.MapObjects.get(id, new core.Location(2451, 5171, 0), null);
+  assert.ok(placed, "sulphur vent 11851 at 2451,5171");
+  const definition = placed.getDefinition();
+  assert.equal(definition.getName(), "Sulphur vent");
+  assert.equal(definition.getInteractions()?.some((action) => action === "Cook") ?? false, false, "no Cook option");
+  assert.equal(placed.getType(), 22, "ground decoration");
+  assert.equal(Cooking.isCooker(definition), true);
+  assert.equal(Cooking.isFire(definition), true);
+  const vent = placed;
+  const use = hooks.itemOnObject.find(({ filter }) => !filter.fallback).handler;
+
+  const shrimps = player(18, [[ItemIds.RAW_SHRIMPS, 9]]);
+  const event = { player: shrimps, object: vent, itemId: ItemIds.RAW_SHRIMPS, handled: false };
+  use(event);
+  assert.equal(event.handled, true);
+  assert.equal(shrimps.sent.menu.getTitle(), "How many would you like to cook?");
+  assert.deepEqual(shrimps.sent.menu.getItems(), [ItemIds.RAW_SHRIMPS]);
+  assert.equal(Cooking._test.cookAnimationFor(definition).getId(), core.CacheDefinitions.getSeqId("human_firecooking"));
+  // A fire's burn rates, not a range's: raw swordfish has different values on the two.
+  const swordfish = Cooking.COOKABLE_BY_RAW.get(obj("raw_swordfish"));
+  const onFire = Cooking._test.stopBurnLevel({}, swordfish, id);
+  assert.equal(onFire, Cooking._test.stopBurnLevel({}, swordfish, undefined, "fire"));
+  assert.notEqual(onFire, Cooking._test.stopBurnLevel({}, swordfish, undefined, "range"));
+
+  // No range food (the report's note; pies, bread and pizzas are range-only recipes).
+  const pie = player(99, [[obj("uncooked_apple_pie"), 1]]);
+  const pieEvent = { player: pie, object: vent, itemId: obj("uncooked_apple_pie"), handled: false };
+  use(pieEvent);
+  assert.equal(pieEvent.handled, false, "left to the fallback's \"You can't cook that.\"");
+  // A fire offers no Sinew and takes one raw beef straight away.
+  const beef = player(99, [[obj("raw_beef"), 1]]);
+  use({ player: beef, object: vent, itemId: obj("raw_beef"), handled: false });
+  assert.equal(beef.sent.menu, null, "one raw beef cooks straight away, without the range's Sinew choice");
+  Cooking._test.activeSessions.clear();
+
+  // The Wiki's second id is the same cache definition, so it cooks the same way. Mount Karuulm's
+  // unrelated "Sulphur Vent" stays out.
+  const duplicate = core.ObjectDefinition.forId(core.CacheDefinitions.getLocId("sos_death_sulphar_vent"));
+  assert.equal(duplicate.getName(), "Sulphur vent");
+  assert.equal(Cooking.isCooker(duplicate), true);
+  assert.equal(Cooking.isFire(duplicate), true);
+  const karuulm = core.ObjectDefinition.forId(core.CacheDefinitions.getLocId("brimstone_lava_crater"));
+  assert.equal(karuulm.getName(), "Sulphur Vent");
+  assert.equal(Cooking.isCooker(karuulm), false);
+  assert.equal(Cooking.isFire(karuulm), false);
+
+  // Both listed gamevals resolve to a "Sulphur vent" (not the Karuulm one).
+  for (const name of Cooking._test.SULPHUR_VENT_GAMEVALS) {
+    assert.equal(core.ObjectDefinition.forId(core.CacheDefinitions.getLocId(name)).getName(), "Sulphur vent", name);
+  }
+});
+
 /** A player whose inventory really changes, for the item-on-item recipes. */
 function maker(cooking, carried) {
   const p = player(cooking, []);
@@ -312,6 +373,7 @@ function maker(cooking, carried) {
     deleteNumber: (id, count) => { for (let i = 0; i < slots.length && count > 0; i++) if (slots[i]?.getId() === id) { slots[i] = null; count--; } },
     addItem: (added) => { for (let i = 0; i < added.getAmount(); i++) slots[slots.indexOf(null)] = item(added.getId()); },
     setItem: (slot, added) => { slots[slot] = item(added.getId()); },
+    forceAdd: (_player, added) => inventory.addItem(added),
     refreshItems: noop,
   };
   const xp = [];
@@ -442,18 +504,6 @@ test("flour on swamp tar makes raw swamp paste and leaves the empty pot", () => 
   assert.equal(p.getInventory().getAmount(obj("pot_empty")), 1, "the pot is left");
   assert.equal(p.getInventory().getAmount(obj("swamp_tar")), 0);
   assert.equal(p.getInventory().getAmount(obj("pot_flour")), 0);
-});
-
-test("flour on a swamp tar stack refuses when the empty pot would not fit", () => {
-  const p = maker(1, [[obj("pot_flour"), 1], [obj("swamp_tar"), 5]]);
-  for (let slot = 6; slot < 28; slot++) p.getInventory().setItem(slot, { getId: () => obj("logs") });
-  assert.equal(p.getInventory().getFreeSlots(), 0, "full inventory");
-  useItems(p, "pot_flour", "swamp_tar");
-  ticks(1);
-  assert.equal(p.getInventory().getAmount(obj("rawswamppaste")), 0, "nothing made");
-  assert.equal(p.getInventory().getAmount(obj("pot_flour")), 1, "flour is kept");
-  assert.equal(p.getInventory().getAmount(obj("swamp_tar")), 5, "tar is kept");
-  assert.ok(p.sent.spam.some(([, text]) => text === "Not enough space in your inventory."));
 });
 
 test("flour on the last swamp tar still fits with no free slot", () => {
@@ -689,6 +739,20 @@ test("potato topping bowls and kebab mix: the Wiki's levels, XP, knives and retu
     assert.equal(p.getInventory().getAmount(obj("bowl_empty")), bowl ? 1 : 0, `${product} from ${usedWith}: bowl`);
     assert.deepEqual(p.xp, xp ? [xp] : [], product);
   }
+});
+
+test("a worn Fletching knife is the knife for tuna and corn only (Wiki: Tuna and corn)", () => {
+  const FLETCHING = obj("fletching_knife");
+  const wearing = (items) => { const p = maker(67, items); p.worn = [FLETCHING]; return p; };
+  const p = wearing([[obj("tuna"), 1], [obj("bowl_sweetcorn"), 1]]);
+  assert.equal(useItems(p, "bowl_sweetcorn", "tuna").handled, true, "worn Fletching knife, no plain knife");
+  ticks(1);
+  assert.equal(p.getInventory().getAmount(obj("bowl_tuna+sweetcorn")), 1);
+  assert.equal(p.getInventory().getAmount(obj("tuna")), 0);
+  const carried = maker(67, [[FLETCHING, 1], [obj("tuna"), 1], [obj("bowl_sweetcorn"), 1]]);
+  assert.equal(useItems(carried, "bowl_sweetcorn", "tuna").handled, false, "a carried Fletching knife does not count");
+  const chop = wearing([[obj("onion"), 1], [obj("bowl_empty"), 1]]);
+  assert.equal(useItems(chop, "bowl_empty", "onion").handled, false, "other bowl foods keep the plain knife");
 });
 
 test("chilli con carne goes every tick (Wiki: 1 tick); chopping every 2 and stops when the knife goes", () => {

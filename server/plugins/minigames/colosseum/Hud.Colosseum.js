@@ -40,7 +40,7 @@ function update(run, hitpoints = run.solFight.npc.getHitpoints()) {
 /**
  * Every fight tick while the bar is up: the hitpoints if they changed, then either the phase
  * change's refresh (2887) or the colours and open script again - a refresh tick re-sends nothing
- * else in 243/930008 (25 of 28 refresh ticks; t4988, t4989) and most of 231/911282's (17 of 29).
+ * else in 243/930008 (25 of 28 refresh ticks; t4988, t4989) and most of 231/911282's (17 of 28).
  */
 function tick(run) {
   const hud = run.solFight?.hud;

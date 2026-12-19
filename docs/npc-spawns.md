@@ -213,6 +213,38 @@ The fix to the version pairing above, on the 60 spawns it affected (32 Wiki page
 
 Each Sailing port's shipwright is its own cache NPC, named by its dock (`sailing_shipwright_<dock>`, 15363-15377). RSProx recordings (revisions 231-238) add them on one tile each, facing one way, and never walk them, so the rows stand still there: Sam (Port Sarim, north), Sally (Musa Point, south), Sophie (Catherby, west), Steve (Brimhaven, south), Spencer (Port Piscarilius, west), Sennia (Civitas illa Fortis, north-west), Sigrun (Rellekka, south), Silas (Aldarin, south), Soraya (Corsair Cove, north), Sylvia (Red Rock, south), Silrien (Prifddinas, west) and Sasha (Land's End, north). Sennia and Silas moved from their Wiki tiles to the captured ones (1779, 3125 to 1780, 3125; 1446, 2965 to 1444, 2969). Sasha, Scott and Sornik already stood on their captured tiles; Sasha gained her captured facing. Shipwright Sarah (Port Khazard, 15367) has no recording and no coordinates on the Wiki, so she has no spawn.
 
+## Tool Leprechauns (#8163)
+
+Twenty-four Tool Leprechaun rows from the original import stood one to thirteen tiles from where live adds them. Normal-world RSProx recordings (revisions 223-243, 2,045 recordings checked) add each one on a single tile and never walk it, and the rows now use that tile. The Draynor Manor belladonna leprechaun (`farming_tools_leprechaun_draynor`, 12109), the Easy clue's target, moved from 3087,3352 to 3088,3357 (44 recordings, for example 243/921377). The others (`farming_tools_leprechaun`, 0) moved as follows, each with one recent recording that adds it:
+
+| Was | Now | Recordings | Example |
+| --- | --- | --- | --- |
+| 2941,3432 | 2934,3442 | 98 | 243/930088 tick 669 |
+| 2485,3178 | 2487,3183 | 15 | 243/923990 tick 912 |
+| 3008,3370 | 3005,3370 | 316 | 243/930093 tick 3005 |
+| 3182,3354 | 3181,3353 | 97 | 243/930077 tick 8644 |
+| 3064,3255 | 3060,3263 | 923 | 243/930100 tick 1528 |
+| 2815,3467 | 2815,3466 | 844 | 243/930067 tick 2120 |
+| 2596,3860 | 2595,3859 | 6 | 243/930081 tick 7924 |
+| 3232,3455 | 3229,3455 | 249 | 243/930097 tick 1427 |
+| 3222,3316 | 3233,3317 | 57 | 243/930080 tick 1890 |
+| 3454,3468 | 3451,3477 | 274 | 243/930054 tick 170 |
+| 2439,3414 | 2438,3419 | 349 | 243/930100 tick 1180 |
+| 2478,3444 | 2475,3449 | 191 | 243/930100 tick 1690 |
+| 2663,3521 | 2672,3521 | 162 | 243/930100 tick 695 |
+| 2573,3108 | 2571,3106 | 37 | 243/930047 tick 1260 |
+| 3196,3228 | 3189,3234 | 74 | 243/930090 tick 659 |
+| 2939,3219 | 2940,3225 | 238 | 243/950005 tick 35 |
+| 3792,2840 | 3797,2838 | 3 | 231/03032 tick 97 |
+| 3596,3524 | 3597,3522 | 638 | 243/930067 tick 1076 |
+| 2863,3432 | 2856,3435 | 138 | 243/930080 tick 3239 |
+| 2619,3221 | 2613,3226 | 56 | 243/930091 tick 166 |
+| 2773,3211 | 2769,3214 | 42 | 243/950004 tick 930 |
+| 2797,3104 | 2800,3103 | 47 | 243/923864 tick 608 |
+| 2671,3368 | 2672,3381 | 815 | 243/930098 tick 518 |
+
+A handful of rev 230 recordings (local development servers and a few world-367 sessions) add four of them on the old tiles; every other recording, including all of revisions 241-243, agrees with the new ones. The other Tool Leprechaun rows already stood on their recorded tiles, as do 757 (2826,3685) and 8406 (2848,3930). `tool-leprechaun-spawns.test.cjs` checks every moved row.
+
 ## Labelled and several maps on one line
 
 The sync read a map line only when it began with `{{Map}}`, and only its first map. Pages that label their places, or give several on one line, lost some or all of their spawns: 35 pages in the Wiki authoring cache gain maps (Cabin Boy Herbert, Veos, Zanik, Captain Barnaby, Jenny Blade, the Gamer and others). They show up on their next sync; none was synced with the fix.

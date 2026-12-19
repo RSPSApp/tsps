@@ -1,12 +1,12 @@
 {
   "meta": {
-    "generated": "2026-12-10",
+    "generated": "2026-12-19",
     "source": "https://oldschool.runescape.wiki",
     "license": "CC BY-NC-SA 3.0 \u2014 content from the Old School RuneScape Wiki",
     "id_space": "osrs cache ids (item and npc ids from the osrsreboxed databases)",
-    "npc_count": 3237,
-    "table_count": 1150,
-    "table_refs": 3269,
+    "npc_count": 3243,
+    "table_count": 1153,
+    "table_refs": 3275,
     "wiki_pages_scanned": 1663,
     "shared_tables": [
       "combatHerb",
@@ -39911,6 +39911,29 @@
           ]
         }
       ]
+    },
+    "bork": {
+      "table_id": "bork",
+      "label": "Drops",
+      "table_name": "Bork Drops",
+      "wiki_page": "Bork",
+      "entries": [
+        {
+          "item_id": 532,
+          "name": "Big bones",
+          "quantity": [
+            1,
+            1
+          ],
+          "always": true,
+          "rarity_raw": "Always",
+          "section": "100%",
+          "notes": [
+            "Big bones are only dropped for the MVP in the fight, and only if Bork is defeated after the Smorks."
+          ]
+        }
+      ],
+      "tertiary": []
     },
     "borrokar": {
       "table_id": "borrokar",
@@ -205731,6 +205754,29 @@
       ],
       "tertiary": []
     },
+    "the_smorks": {
+      "table_id": "the_smorks",
+      "label": "Drops",
+      "table_name": "The Smorks Drops",
+      "wiki_page": "The Smorks",
+      "entries": [
+        {
+          "item_id": 526,
+          "name": "Bones",
+          "quantity": [
+            1,
+            1
+          ],
+          "always": true,
+          "rarity_raw": "Always",
+          "section": "100%",
+          "notes": [
+            "Bones are only dropped for the MVP in the fight, and only if the Smorks are defeated after Bork was."
+          ]
+        }
+      ],
+      "tertiary": []
+    },
     "the_whisperer": {
       "table_id": "the_whisperer",
       "label": "Drops",
@@ -228058,6 +228104,29 @@
           "rarity_raw": "Always",
           "notes": [
             "No longer dropped after reading the book."
+          ]
+        }
+      ],
+      "tertiary": []
+    },
+    "xarth": {
+      "table_id": "xarth",
+      "label": "Drops",
+      "table_name": "Xarth Drops",
+      "wiki_page": "Xarth",
+      "entries": [
+        {
+          "item_id": 25778,
+          "name": "Infernal ashes",
+          "quantity": [
+            1,
+            1
+          ],
+          "always": true,
+          "rarity_raw": "Always",
+          "section": "100%",
+          "notes": [
+            "Infernal ashes are only dropped for the MVP in the fight."
           ]
         }
       ],
@@ -266821,6 +266890,40 @@
         "outlaw_aruff_situation"
       ]
     },
+    "16640": {
+      "npc_id": 16640,
+      "name": "Bork",
+      "cache_name": "Bork",
+      "wiki_page": "Bork",
+      "tables": [
+        "bork"
+      ]
+    },
+    "16641": {
+      "npc_id": 16641,
+      "name": "The Smorks",
+      "cache_name": "The Smorks",
+      "wiki_page": "The Smorks",
+      "tables": [
+        "the_smorks"
+      ]
+    },
+    "16657": {
+      "npc_id": 16657,
+      "name": "Archive Guardian",
+      "wiki_page": "Archive Guardian",
+      "tables": [
+        "archive_guardian"
+      ]
+    },
+    "16658": {
+      "npc_id": 16658,
+      "name": "Archive Guardian",
+      "wiki_page": "Archive Guardian",
+      "tables": [
+        "archive_guardian"
+      ]
+    },
     "16659": {
       "npc_id": 16659,
       "name": "Archive Guardian",
@@ -266828,6 +266931,24 @@
       "wiki_page": "Archive Guardian",
       "tables": [
         "archive_guardian"
+      ]
+    },
+    "16660": {
+      "npc_id": 16660,
+      "name": "Archive Guardian",
+      "cache_name": "Archive Guardian",
+      "wiki_page": "Archive Guardian",
+      "tables": [
+        "archive_guardian"
+      ]
+    },
+    "16684": {
+      "npc_id": 16684,
+      "name": "Xarth",
+      "cache_name": "Xarth",
+      "wiki_page": "Xarth",
+      "tables": [
+        "xarth"
       ]
     },
     "16835": {

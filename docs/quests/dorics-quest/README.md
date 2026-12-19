@@ -29,6 +29,8 @@ journal, hand-in, rewards, scroll, post-quest dialogue, anvil access and relog a
   and the full-pack pickaxe drop turned public after 100 ticks instead of staying owner-only for
   200 (review of #7481).
 - **fixed** Completion scroll lacked "180 Coins" and wrote "anvils" in lower case (105413 tick 959).
+- **fixed** Coin reward raised from 180 to 400 to match rev 243 (921392: tracking_coins_gained
+  +400 and scroll "400 Coins" at the hand-in); the 2026-12-07 run below predates it.
 
 ## Runs
 

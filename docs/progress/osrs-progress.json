@@ -4357,7 +4357,7 @@
               "name": "Implement journal, rewards and completion",
               "steps": [
                 "Add stage-specific buildJournal lines that state the next actionable objective for every stage.",
-                "Register the completion in registerQuest: 1 Quest point, 180 coins and 1,300 Mining XP; use of Doric's anvils - XP via xpRewards/onReward, quest points via questPoints, and any post-quest access or unlock.",
+                "Register the completion in registerQuest: 1 Quest point, 400 coins and 1,300 Mining XP; use of Doric's anvils - XP via xpRewards/onReward, quest points via questPoints, and any post-quest access or unlock.",
                 "Ensure complete() is idempotent and mirrors the final stage to the varp before opening the completion scroll."
               ],
               "acceptanceCriteria": [

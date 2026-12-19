@@ -442,6 +442,8 @@ function rewardLines(quest, player) {
 const completionScrolls = new WeakMap();
 /** A completion scroll waiting for the open chatbox to close, by player: { quest, questPoints }. */
 const pendingCompletedScrolls = new WeakMap();
+/** Players whose completion rewards are being applied just before their completion scroll opens. */
+const preparingCompletionScrolls = new WeakSet();
 
 /**
  * Which quest's completion scroll the player has (or last had) open: a quest that acts once its
@@ -563,6 +565,19 @@ function openPendingCompletedScroll(player) {
 }
 
 /**
+ * skill-level-up:hold: live keeps a quest reward's level-up (message, graphic and pop-up)
+ * back while its completion scroll is being opened, queued or up, announcing it the tick
+ * after the player closes the scroll (rsprox 243/921981 t795->t797->t798, 922261
+ * t714->t716->t717, 922415 t679->t681->t682).
+ */
+function holdLevelUpForCompletionScroll(request) {
+  const player = request?.player;
+  if (!player) return;
+  if (preparingCompletionScrolls.has(player) || pendingCompletedScrolls.has(player)
+    || player.getInterfaceId?.() === COMPLETED_GROUP) request.hold = true;
+}
+
+/**
  * quest:is-complete / quest:is-started { player, key | name, complete | started }: answered for
  * quests registered here, by each quest's own stage values, looked up by key or (as the cache's
  * music unlock hints name them) by name. An unknown quest is left unanswered (null).
@@ -663,6 +678,7 @@ function registerQuestWidgets(api) {
   // SideJournalDefaults asks for the list when it mounts the quest tab.
   api.onCustomEvent("quest:list-refresh", ({ player }) => refreshQuestList(player, true));
   api.onPlayerLevelUp?.(refreshQuestRequirements);
+  api.onCustomEvent("skill-level-up:hold", holdLevelUpForCompletionScroll);
   api.onCustomEvent("quest:is-complete", answerIsComplete);
   api.onCustomEvent("quest:is-started", answerIsStarted);
   api.onCustomEvent("quest:get-stage", answerGetStage);
@@ -980,7 +996,17 @@ function registerQuest(api, def) {
       player.setAttribute(QUEST_POINTS_ATTRIBUTE, points | 0);
       player.getPacketSender().sendConfig(QUEST_POINTS_VARP, points | 0);
 
-      if (def.onReward) def.onReward(player, quest, options);
+      if (def.onReward) {
+        // A reward's XP may level a skill: hold that level-up until the scroll below has been
+        // shown and closed, as live does, rather than opening a pop-up that the scroll wipes.
+        const scrollPending = options.scroll !== false;
+        if (scrollPending) preparingCompletionScrolls.add(player);
+        try {
+          def.onReward(player, quest, options);
+        } finally {
+          if (scrollPending) preparingCompletionScrolls.delete(player);
+        }
+      }
       // A plain add would clamp at a capped stack; giveReward's forceAdd floors what does not fit.
       if (def.rewardItemId !== undefined) giveReward(player, def.rewardItemId, 1);
       quest.announceCompletion(player, options);

@@ -82,10 +82,9 @@ function hitResolved({ attacker, target, hit }) {
   if (!run || !attacker?.isNpc?.()) return;
   const name = npcName(attacker);
   if (name === "Tz-Kih") run.kihAttacked = true;
-  if (name === "TzTok-Jad" && hit.getTotalDamage() > 0 && target.getHitpoints() > 0) {
-    const prayer = api.core.PrayerHandler[PROTECTION[typeName(hit)]];
-    if (!api.core.PrayerHandler.isActivated(target, prayer)) run.jadHitUnprayed = true;
-  }
+  // The prayer is read as Jad attacks and blocks the whole hit, so one that deals damage was not prayed against.
+  // The prayer on now, as it lands, says nothing: a player who prayed too late has it on and is hurt all the same.
+  if (name === "TzTok-Jad" && hit.getTotalDamage() > 0 && target.getHitpoints() > 0) run.jadHitUnprayed = true;
 }
 
 /** A Yt-MejKot healed itself or another while fighting this player. */

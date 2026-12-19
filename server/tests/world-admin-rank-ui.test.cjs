@@ -122,14 +122,17 @@ test("the Players preview shows the bundled cache icon on every skill tile, Sail
   assert.match(icons.skills[23], /^data:image\/png;base64,/);
   const png = Buffer.from(icons.skills[23].split(",")[1], "base64");
   assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [25, 25]);
-  // The save's maxLevel is indexed by Skill.getIndex (Construction 21, Hunter 22); the cache icons by client stat
-  // id (enum 255: Hunter 21, Construction 22). Each tile's name, level and icon must be the same skill.
-  for (const [saved, client, name] of [[21, 22, "Construction"], [22, 21, "Hunter"]]) {
+  // The save's maxLevel and skill-icons.json are both in saved order (Skill.getIndex: Construction 21, Hunter 22);
+  // only the client stat id differs (enum 255: Hunter is stat 21, sprite 220). Each tile's name, level and icon agree.
+  for (const [saved, name] of [[21, "Construction"], [22, "Hunter"]]) {
     const tile = tiles.find(found => found.title === name);
     assert.equal(tile.querySelector("strong").textContent, String(saved + 1), `${name}'s saved level`);
-    assert.equal(tile.querySelector("img").getAttribute("src"), icons.skills[client], `${name}'s icon`);
+    assert.equal(tile.querySelector("img").getAttribute("src"), icons.skills[saved], `${name}'s icon`);
     assert.equal(tile.querySelector("img").getAttribute("alt"), name);
   }
+  // Pin the picture: skills[22] is the Hunter paw, cache sprite 220 (enum 255 maps stat 21, Hunter, to it).
+  const sha = index => require("node:crypto").createHash("sha256").update(Buffer.from(icons.skills[index].split(",")[1], "base64")).digest("hex");
+  assert.equal(sha(22), "b084e49a2f2938a8a9c68baed19ffd6971fa635d7601f5b4a5a28128b7f0baaa", "skills[22] is the Hunter sprite 220");
   // The skills tab grid: Construction ends the first column, Hunter the second.
   assert.equal(tiles[7].title, "Construction");
   assert.equal(tiles[15].title, "Hunter");

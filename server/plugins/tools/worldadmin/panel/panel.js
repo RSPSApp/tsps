@@ -6,9 +6,6 @@ window.LocalPlayers = {
     const skillNames = ["Attack", "Defence", "Strength", "Hitpoints", "Ranged", "Prayer", "Magic", "Cooking", "Woodcutting",
       "Fletching", "Fishing", "Firemaking", "Crafting", "Smithing", "Mining", "Herblore", "Agility", "Thieving",
       "Slayer", "Farming", "Runecrafting", "Construction", "Hunter", "Sailing"];
-    // skillNames and skillOrder follow the save's skill index (Skill.getIndex: Construction 21, Hunter 22); the cache
-    // icons follow the client stat id (enum 255: Hunter 21, Construction 22), so the icon lookup swaps those two.
-    const iconOf = index => skillIcons[index === 21 ? 22 : index === 22 ? 21 : index];
     const skillOrder = [0, 2, 1, 4, 5, 6, 20, 21, 3, 16, 15, 17, 12, 9, 18, 22, 14, 13, 10, 7, 11, 8, 19, 23];
     let players = [];
     let ranks = [];
@@ -93,7 +90,7 @@ window.LocalPlayers = {
         skillOrder.filter(index => Number.isFinite(levels[index])).map(index => el("div", {
           className: "local-skill-tile", title: skillNames[index],
         }, [
-          iconOf(index) ? el("img", { src: iconOf(index), alt: skillNames[index] }) : skillNames[index],
+          skillIcons[index] ? el("img", { src: skillIcons[index], alt: skillNames[index] }) : skillNames[index],
           el("strong", { text: String(levels[index]) }),
         ]))) : null;
       const tools = window.LocalPlayerTools?.render(detail, running, el, api, flash, async id => {

@@ -144,6 +144,14 @@ test("a logout during the bards' song leaves the booth unguarded", async (t) => 
   assert.deepEqual(f.where(), [2662, 10396, 0]);
 });
 
+// Cold War's Larry hook is by name and now takes only its own Larrys (827, 828, 829, 1980); Falador's Larry
+// (10418) falls through to Mahogany Homes (mahogany-homes-contract-work.test.cjs covers his line).
+test("Talk-to on the zoo Larry still opens Cold War's conversation", async (t) => {
+  const f = character(t, { stage: 0, at: [2597, 3266, 0] });
+  f.talk(core.NpcIdentifiers.LARRY);
+  await f.until(() => MultiChatboxPrompt.getPending(f.player) || f.player.getDialogueManager().getCurrent(), "Larry's conversation");
+});
+
 test("a save stranded at the booth before this fix is freed at login", (t) => {
   assert.equal(character(t, { stage: 120, at: [2662, 10396, 0], attributes: { [KGP]: 1 } }).attr(KGP), 2);
   assert.equal(character(t, { stage: 115, at: [2662, 10396, 0], attributes: { [KGP]: 1 } }).attr(KGP), 1);

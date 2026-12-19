@@ -1,5 +1,5 @@
 {
-  "_source": "Spreads, lines, item pictures and page flow as live sends the Cocktail guide in the indexed book (680): rsprox recording of opening it and turning every page. 'index' maps a contents entry to the spread it opens.",
+  "_source": "Spreads, lines, item pictures and page flow as live sends the Cocktail guide in the indexed book (680): rsprox recording of opening it and turning every page. 'index' maps a contents entry to the spread it opens. The Security book (sos_security_book, 'Account Security') is from an rsprox-format capture of opening it and turning every page (rev 303 stream, ticks 166-190); its text is kept as sent, stray colour tags included.",
   "Cocktail guide": {
     "title": "The Blurberry Cocktail Guide",
     "index": {
@@ -332,6 +332,169 @@
           "",
           "",
           "",
+          ""
+        ]
+      ]
+    ]
+  },
+  "Security book": {
+    "title": "Account Security",
+    "index": {
+      "Account Tips": 0,
+      "Password Tips": 1,
+      "Other Security Tips": 2,
+      "Stronghold of Security": 3
+    },
+    "spreads": [
+      [
+        [
+          "<col=00007f>Chapters</col>",
+          "",
+          {
+            "index": "Account Tips"
+          },
+          {
+            "index": "Password Tips"
+          },
+          {
+            "index": "Other Security Tips"
+          },
+          {
+            "index": "Stronghold of Security"
+          },
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          ""
+        ],
+        [
+          "<col=00007f>Account Tips</col>",
+          "",
+          "Upgrade to a <col=7f0000>Jagex Account</col>,",
+          "</col>if you haven't already done",
+          "</col>so.",
+          "",
+          "These use <col=7f0000>two-factor",
+          "<col=7f0000>verification</col> to keep people out",
+          "</col>of your account, even if they",
+          "</col>somehow learn your",
+          "</col>password.",
+          "",
+          "Ensure your <col=7f0000>email account</col>",
+          "</col>is properly secure too, with",
+          "</col>its own <col=7f0000>two-factor verification</col>."
+        ]
+      ],
+      [
+        [
+          "<col=00007f>Password Tips</col>",
+          "",
+          "A good password should be",
+          "easy for <col=7f0000>you</col> to remember,",
+          "</col>but hard for <col=7f0000>anyone else</col> to",
+          "</col>guess.",
+          "",
+          "Choose a password containing",
+          "both <col=7f0000>letters</col> and <col=7f0000>numbers</col>, but",
+          "</col>don't make it so hard that",
+          "</col>you'll forget it!",
+          "",
+          "Never <col=7f0000>write</col> your password",
+          "</col>down or <col=7f0000>save it</col> in a text file",
+          "</col>on your device, as someone"
+        ],
+        [
+          "</col>could find it.",
+          "",
+          "Never give your password to",
+          "<col=7f0000>anyone</col>. This includes your",
+          "</col>friends, family and",
+          "</col>moderators in the game.",
+          "",
+          "Nor should you give anyone",
+          "your account info on <col=7f0000>social",
+          "<col=7f0000>media</col>, even if they claim",
+          "</col>they can help you with",
+          "</col>RuneScape.",
+          "",
+          "",
+          ""
+        ]
+      ],
+      [
+        [
+          "<col=00007f>Other Security Tips</col>",
+          "",
+          "Set a <col=7f0000>Bank PIN</col> to help",
+          "</col>protect your banked items, in",
+          "</col>case someone gets into your",
+          "</col>account.",
+          "",
+          "To set a Bank PIN, speak",
+          "to a <col=7f0000>banker</col> and ask to check",
+          "</col>your <col=7f0000>PIN settings</col>.",
+          "",
+          "Never leave your account",
+          "logged in while you're <col=7f0000>away",
+          "<col=7f0000>from your device</col>, as it only",
+          "</col>takes a few seconds to steal"
+        ],
+        [
+          "</col>or ruin your account!",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          ""
+        ]
+      ],
+      [
+        [
+          "<col=00007f>Stronghold of Security</col>",
+          "",
+          "The Stronghold of Security",
+          "is located under the",
+          "<col=7f0000><col=7f0000>Barbarian Village</col> in",
+          "</col>Misthalin, west of <col=7f0000>Varrock</col>.",
+          "",
+          "It was discovered by",
+          "accident, when a miner fell",
+          "through the ground into a",
+          "previously unexplored cave.",
+          "",
+          "The Stronghold contains",
+          "many challenges, both for",
+          "those who enjoy <col=7f0000>combat</col> and"
+        ],
+        [
+          "</col>for those who enjoy",
+          "</col>challenges of the <col=7f0000>mind</col>.",
+          "",
+          "This book's guidance may be",
+          "useful to you as you delve",
+          "into the Stronghold.",
+          "",
+          "You can find the Stronghold",
+          "of Security by looking for a",
+          "<col=7f0000><col=7f0000>hole</col> in the middle of the",
+          "<col=7f0000><col=7f0000>Barbarian Village</col>.",
+          "",
+          "Be sure to take your <col=7f0000>combat",
+          "<col=7f0000>equipment</col> though!",
           ""
         ]
       ]

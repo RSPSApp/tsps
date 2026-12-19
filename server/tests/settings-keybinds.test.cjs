@@ -56,7 +56,7 @@ function registered({persistAttribute = () => {}} = {}) {
     onCustomEvent: (name, handler) => events.set(name, handler),
     onPlayerLogin: (handler) => logins.push(handler),
     onInterfaceActionClick: (handler) => interfaceClicks.push(handler),
-    core: { CacheDefinitions, Skill: require('../dist/game/model/Skill').Skill, SkillManager: require('../dist/game/content/skill/SkillManager').SkillManager, orbsGroupFor: require('../dist/net/protocol/ClientProtocol').orbsGroupFor, dataOrbsHidden: require('../dist/net/protocol/ClientProtocol').dataOrbsHidden },
+    core: { CacheDefinitions, PlayerRights: require('../dist/game/model/rights/PlayerRights').PlayerRights, Skill: require('../dist/game/model/Skill').Skill, SkillManager: require('../dist/game/content/skill/SkillManager').SkillManager, orbsGroupFor: require('../dist/net/protocol/ClientProtocol').orbsGroupFor, dataOrbsHidden: require('../dist/net/protocol/ClientProtocol').dataOrbsHidden },
   };
   Settings.register(new Proxy(api, { get: (target, prop) => (prop in target ? target[prop] : () => {}) }));
   return { buttons, events, logins, interfaceClicks };

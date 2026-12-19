@@ -26,7 +26,7 @@ const DETRANSFORM_TICKS = 3;
 
 module.exports = function createSuit(api, ids, state, hooks = {}) {
   const { Animation, Equipment, Flag, Graphic, Item } = api.core;
-  const { NPC, ITEM, SEQ, GFX, IF, EMOTES } = ids;
+  const { NPC, ITEM, SEQ, GFX, SYNTH, IF, EMOTES } = ids;
   const { VARBIT } = require("./State.ColdWar");
   /** player -> { larry: npc|null, ready: boolean } */
   const suited = new Map();
@@ -82,6 +82,7 @@ module.exports = function createSuit(api, ids, state, hooks = {}) {
     state.varbit(player, VARBIT.TRANSMOG, 1);
     player.performGraphic(new Graphic(GFX.TRANSMOGRIFY));
     player.performAnimation(new Animation(SEQ.TRANSMOGRIFY));
+    player.getPacketSender().sendSoundEffect(SYNTH.INTO_PENGUIN, 1, 10);
     larry?.performAnimation?.(new Animation(SEQ.LARRY_CAST));
     player.getMovementQueue().reset();
     later(player, TRANSFORM_TICKS, () => {
@@ -138,6 +139,7 @@ module.exports = function createSuit(api, ids, state, hooks = {}) {
     state.varbit(player, VARBIT.TRANSMOG, 0);
     player.performGraphic(new Graphic(GFX.DETRANSMOGRIFY));
     player.performAnimation(new Animation(SEQ.DETRANSMOGRIFY));
+    player.getPacketSender().sendSoundEffect(SYNTH.INTO_HUMAN, 1, 10);
     if (how === "larry") (larry ?? suited.get(player)?.larry)?.performAnimation?.(new Animation(SEQ.LARRY_CAST));
     const entry = suited.get(player);
     if (entry) entry.leaving = true;
@@ -260,6 +262,21 @@ module.exports = function createSuit(api, ids, state, hooks = {}) {
     takeOff(player, "unequip");
   }
 
+  /**
+   * Nothing in the hands in the suit (recording 1858, tick 15815), and no cape over it (ours: the suit is worn in that
+   * slot).
+   */
+  function equip(event) {
+    const { player, slot } = event;
+    if (!inSuit(player)) return;
+    if (slot === Equipment.WEAPON_SLOT || slot === Equipment.SHIELD_SLOT) {
+      player.sendMessage("You can't hold anything in your hands in the penguin suit.");
+    } else if (slot === Equipment.CAPE_SLOT) {
+      player.sendMessage("You can't wear a cape over the penguin suit."); // ours
+    } else return;
+    event.allow = false;
+  }
+
   const emoteButtons = [1, 2, 3, 4, 5, 6, 7, 8].map((child) => (IF.PENGUIN_EMOTES << 16) | child);
 
   function register() {
@@ -279,6 +296,6 @@ module.exports = function createSuit(api, ids, state, hooks = {}) {
 
   return {
     inSuit, transformed, handsFree, capeFree, hasSuit, putOn, takeOff, drop, beginGreeting, cancelGreeting,
-    greetingActive: (player) => greetings.has(player), register, emote, moved,
+    greetingActive: (player) => greetings.has(player), register, emote, equip, moved,
   };
 };

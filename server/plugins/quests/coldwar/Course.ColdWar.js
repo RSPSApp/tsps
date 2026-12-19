@@ -9,10 +9,10 @@
  * 2. The jump stones (21126, 21128-21133, t2899-2914): each jumps to the stone (exactmove 30/45 cycles, 5691); the
  *    last (2635,4065) is state 2, 80 XP. "You are already there." on the stone they stand on, "You can't jump that
  *    far." beyond the next.
- * 3. The icicle pillars (21134 at 2644,4084 2652,4080 2658,4082 2662,4082, t2928-2956): from the tile west of one,
- *    past it to the tile east (exactmove 5/60, 5701 at 2 cycles), 40 XP each. A fall: the icicle (1014, height 2)
- *    drops on the pillar, "An icicle impales you!", back west (exactmove 30/60, 5702 at 5 cycles) and a hit of 2 two
- *    ticks on.
+ * 3. The icicle pillars (21134 at x 2644, 2652, 2658 and 2662, two tiles each, t2928-2956): along the clicked tile's
+ *    row (recording 1858 crosses on 4083) from the tile west of one to the tile east (exactmove 5/60, 5701 at 2
+ *    cycles), 40 XP each. A fall: the icicle (1014, height 2) drops on the pillar, "An icicle impales you!", back west
+ *    (exactmove 30/60, 5702 at 5 cycles) and a hit of 2 two ticks on.
  * 4. The slippery ice (21148-21156 down 2665/2664, t2957-3011): a tile at a time on the slippery walk (5703); a slip:
  *    "You slip on the ice!", a tile back (exactmove 20/50, 5704 at 2 cycles), a hit of 2. "I can't reach that!" for a
  *    tile not next to the player. Reaching 21155 is state 3, 180 XP. The last tile (21156) slides them down the slope
@@ -22,10 +22,13 @@
  * "Your Penguin Agility lap count is: N.", 65 XP, and "penguin-agility:lap" for the leagues' task. Before the physical
  * is passed it is "It's locked." (t2852, a chat line).
  *
+ * The sounds and their delays are the capture's, each on its move's tick (the hits' are one of human_hit_1-4).
+ *
  * Ours: the fall chances (no capture measured them; 2 icicle falls in 6 tries, 6 slips in 14 steps) and the
  * crushers' pattern (the capture's is random each tick).
  */
 const ObstacleRunner = require("../../skills/agility/ObstacleRunner.Agility");
+const { hurt } = require("../../skills/agility/Steps.Agility");
 
 const STATE_VARBIT = 3305;
 const POOL = { minX: 2628, maxX: 2636, minY: 4052, maxY: 4058, z: 0 };
@@ -34,7 +37,8 @@ const POOL_DROP = [2635, 4055, 0];
 const POOL_EXIT = [2629, 4057];
 const FIRST_STONE = [2630, 4057, 1];
 const STONE_PATH = [[2630, 4057], [2631, 4057], [2631, 4059], [2633, 4059], [2635, 4059], [2635, 4061], [2635, 4063], [2635, 4065]];
-const PILLARS = [[2644, 4084], [2652, 4080], [2658, 4082], [2662, 4082]];
+/** The pillars by x: the two rows each one's loc stands on (the cache's placements). */
+const PILLARS = new Map([[2644, [4083, 4084]], [2652, [4079, 4080]], [2658, [4082, 4083]], [2662, [4082, 4083]]]);
 const CRUSHER_ROWS = { 856: [4053, 4054], 858: [4053, 4054], 857: [4055, 4056], 859: [4055, 4056] };
 const SWIM = [5688, 5689, 5689, 5689, 5689, 5689, 5689];
 const SLIPPERY = [5703, 5703, 5703, 5703, 5703, 5703, 5703];
@@ -49,7 +53,7 @@ const LAP_UNLOCK_STAGE = 105;
 
 module.exports = function createCourse(api, ids, { stage, inSuit }) {
   const { Animation, DialogueChainBuilder, Graphic, Location, PlayerDialogue, Skill } = api.core;
-  const { LOC, SEQ, GFX } = ids;
+  const { LOC, SEQ, GFX, SYNTH } = ids;
   let crushers = null;
   let ticking = false;
 
@@ -147,6 +151,7 @@ module.exports = function createCourse(api, ids, { stage, inSuit }) {
     const to = [from.getX(), from.getY() + dy, 0];
     run(player, [
       { hit: 4 },
+      hurt(),
       { move: to, anim: SEQ.SWIM_BACKWARD, speed: [0, 29], dir: dy > 0 ? "north" : "south", ticks: 1 },
     ], { render: SWIM });
   }
@@ -172,6 +177,7 @@ module.exports = function createCourse(api, ids, { stage, inSuit }) {
     const last = target === STONE_PATH.length - 1;
     const dir = ObstacleRunner.directionBetween(here.getX(), here.getY(), tile[0], tile[1]);
     run(player, [
+      { sound: SYNTH.JUMP, delay: 10 },
       { move: [tile[0], tile[1], 1], anim: SEQ.JUMP, speed: [30, 45], dir, ticks: 2 },
       ...(last ? [{ run: () => {
         if (getState(player) === 1) {
@@ -188,10 +194,9 @@ module.exports = function createCourse(api, ids, { stage, inSuit }) {
   function icicle(event) {
     const { player } = event;
     if (event.objectId !== LOC.ICICLES) return false;
-    const pillar = PILLARS.find(([x, y]) => x === event.location?.x && y === event.location?.y)
-      ?? PILLARS.find(([x, y]) => Math.abs(x - at(player).getX()) <= 1 && y === at(player).getY());
-    if (!pillar) return false;
-    const [x, y] = pillar;
+    const x = event.location?.x;
+    const y = event.location?.y;
+    if (!PILLARS.get(x)?.includes(y)) return false;
     const west = [x - 1, y, 1];
     if (Math.random() < ICICLE_FALL_CHANCE) {
       run(player, [
@@ -199,14 +204,17 @@ module.exports = function createCourse(api, ids, { stage, inSuit }) {
         { run: () => player.getPacketSender().sendGlobalGraphic(Graphic.atHeight(GFX.ICICLE_FALL, 2), new Location(x, y, 1)) },
         { wait: 1 },
         { msg: "An icicle impales you!" },
-        { move: west, from: [x, y, 1], anim: SEQ.ICICLE_WALK_FAIL, speed: [30, 60], dir: "west", ticks: 2 },
+        { sound: SYNTH.ICICLE_HIT, delay: 10 },
+        { move: west, from: [x, y, 1], anim: SEQ.ICICLE_WALK_FAIL, delay: 5, speed: [30, 60], dir: "west", ticks: 2 },
         { hit: 2 },
+        hurt(),
       ]);
       return true;
     }
     run(player, [
       { walk: [[west[0], west[1]]] },
-      { move: [x + 1, y, 1], from: west, anim: SEQ.ICICLE_WALK, speed: [5, 60], dir: "east", ticks: 2 },
+      { sound: SYNTH.ICICLE_WALK, delay: 5 },
+      { move: [x + 1, y, 1], from: west, anim: SEQ.ICICLE_WALK, delay: 2, speed: [5, 60], dir: "east", ticks: 2 },
       { run: () => xp(player, XP.ICICLE) },
     ]);
     return true;
@@ -235,8 +243,10 @@ module.exports = function createCourse(api, ids, { stage, inSuit }) {
       const back = [here.getX() - dx, here.getY() - dy, 1];
       run(player, [
         { msg: "You slip on the ice!" },
-        { move: back, anim: SEQ.SLIPPERY_WALK_FAIL, speed: [20, 50], dir: ObstacleRunner.directionBetween(here.getX(), here.getY(), back[0], back[1]), ticks: 2 },
+        { sound: SYNTH.SLIP, delay: 2 },
+        { move: back, anim: SEQ.SLIPPERY_WALK_FAIL, delay: 2, speed: [20, 50], dir: ObstacleRunner.directionBetween(here.getX(), here.getY(), back[0], back[1]), ticks: 2 },
         { hit: 2 },
+        hurt(),
       ], { render: SLIPPERY });
       return true;
     }
@@ -254,21 +264,29 @@ module.exports = function createCourse(api, ids, { stage, inSuit }) {
 
   /** The slope (t3013-3036). */
   function slide(player, [x, y]) {
+    const sledJump = { sound: SYNTH.SLED_JUMP, delay: 10 };
+    const sledForward = { sound: SYNTH.SLED_FORWARD };
     const camera = (move, look, rate) => ({ run: () => player.getPacketSender()
       .sendCameraMoveTo(move[0], move[1], move[2], { rate, rate2: rate }).sendCameraLookAt(look[0], look[1], look[2], { rate, rate2: rate }) });
     run(player, [
       { walk: [[x, y]] },
       camera([2669, 4065, 1100], [2652, 4067, 25], 10),
       { walk: [[2664, 4068], [2663, 4067], [2663, 4066]] },
-      { move: [2663, 4062, 1], anim: SEQ.SLIDE_JUMP_A, speed: [30, 49], dir: "south", ticks: 2 },
+      sledJump,
+      { move: [2663, 4062, 1], anim: SEQ.SLIDE_JUMP_A, delay: 20, speed: [30, 49], dir: "south", ticks: 2 },
+      sledForward,
       camera([2669, 4062, 1200], [2650, 4067, 25], 5),
       { wait: 1 },
       camera([2670, 4049, 1075], [2643, 4063, 25], 5),
       { walk: [[2663, 4061], [2662, 4060], [2662, 4059]] },
-      { move: [2662, 4055, 1], anim: SEQ.SLIDE_JUMP_B, speed: [30, 49], dir: "south", ticks: 2 },
+      sledJump,
+      sledForward,
+      { move: [2662, 4055, 1], anim: SEQ.SLIDE_JUMP_B, delay: 20, speed: [30, 49], dir: "south", ticks: 2 },
       camera([2661, 4037, 400], [2643, 4063, 25], 5),
       { walk: [[2661, 4054], [2660, 4052], [2659, 4050], [2658, 4048], [2657, 4046]], tilesPerTick: 2 },
-      { move: [2657, 4042, 1], anim: SEQ.SLIDE_JUMP_B, speed: [30, 49], dir: "south", ticks: 2 },
+      sledJump,
+      sledForward,
+      { move: [2657, 4042, 1], anim: SEQ.SLIDE_JUMP_B, delay: 10, speed: [30, 49], dir: "south", ticks: 2 },
       // Off the slope, through its inviswalls, onto the finish (t3036-3038: 4042, 4040, 4038).
       { walk: [[2657, 4038]], tilesPerTick: 2 },
       { run: () => player.getPacketSender().sendCameraReset() },

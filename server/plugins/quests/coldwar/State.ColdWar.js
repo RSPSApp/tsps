@@ -173,6 +173,12 @@ function createState(api, quest) {
     return moves;
   }
 
+  /** The guard has left the booth once the bards have played: also for a song cut short by a logout or a crash. */
+  function guardGone(player) {
+    const stage = getStage(player);
+    if (stage >= STAGE.BARDS_PLAYED && stage < STAGE.COMPLETE && kgp(player) !== 2) setKgp(player, 2);
+  }
+
   const larryAtFarm = (stage) => stage >= STAGE.ZOO_REPORT && stage < STAGE.PHYSICAL;
 
   function sync(player) {
@@ -242,7 +248,7 @@ function createState(api, quest) {
   return {
     getStage, setStage, setting: () => setting, advance, varbit, hide, setHide, kgp, setKgp, farmer, setFarmer, flights, addFlight,
     suitTold, setSuitTold, pongChat, setPongChat, phraseAsked, setPhraseAsked, greeting, ensureGreeting,
-    larryAtFarm, sync, implied, migrate,
+    guardGone, larryAtFarm, sync, implied, migrate,
   };
 }
 

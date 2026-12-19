@@ -79,7 +79,7 @@ const WAR_PLANS = {
 
 module.exports = function createColdWarScenes(api, ids) {
   const { Animation, Graphic, Location } = api.core;
-  const { NPC, SEQ, GFX, IF } = ids;
+  const { NPC, SEQ, GFX, IF, SYNTH } = ids;
   const Scenes = createQuestScenes(api, { onEnd: sceneEnded, recoveryAttribute: EXIT_ATTRIBUTE });
 
   // The scenes' own tracks (live plays them as the copy goes up, unlocking them the first time): Penguin Plots for
@@ -98,13 +98,14 @@ module.exports = function createColdWarScenes(api, ids) {
   }
   /** Players who say "Urrrrrgh!" on their next step after a breach. */
   const groggy = new WeakSet();
+  /** player -> ending(logout): what a scene commits as it ends, whichever way (its last line, a logout). */
   const endings = new WeakMap();
 
   function sceneEnded(player, scene, logout) {
     player.getPacketSender().closeSubInterface(ATMOSPHERE_UID);
     const ending = endings.get(player);
     endings.delete(player);
-    if (logout && ending) ending(true);
+    ending?.(logout);
   }
 
   const toLocation = ([x, y, z = 0]) => new Location(x, y, z);
@@ -205,12 +206,13 @@ module.exports = function createColdWarScenes(api, ids) {
     });
   }
 
-  /** The bards' room (t3365-3373): `resume` carries the song on. */
-  function startBards(player, resume) {
+  /** The bards' room (t3365-3373): `resume` carries the song on; `ended` runs as the scene ends. */
+  function startBards(player, resume, ended) {
     Scenes.fade(player, true);
     Scenes.controls(player, true);
     Scenes.later(player, FADE_TICKS, () => {
       const scene = Scenes.open(player, "cold-war:bards", BARDS.bounds, {}, { instance: BARDS.instance, at: BARDS.at, exit: BARDS.exit });
+      if (ended) endings.set(player, ended);
       scene.ping = Scenes.actor(scene, NPC.PING_INSTRUMENT, BARDS.ping, [BARDS.at[0], BARDS.at[1]]);
       scene.pong = Scenes.actor(scene, NPC.PONG_INSTRUMENT, BARDS.pong, [BARDS.at[0], BARDS.at[1]]);
       Scenes.face(player, [BARDS.ping[0], BARDS.ping[1]]);
@@ -265,12 +267,13 @@ module.exports = function createColdWarScenes(api, ids) {
     });
   }
 
-  /** Pax's scene: `resume` carries the transcript on once the copy is up. */
-  function startCaught(player, resume) {
+  /** Pax's scene: `resume` carries the transcript on once the copy is up; `ended` runs as the scene ends. */
+  function startCaught(player, resume, ended) {
     Scenes.fade(player, true);
     Scenes.controls(player, true);
     Scenes.later(player, FADE_TICKS, () => {
       const scene = Scenes.open(player, "cold-war:caught", PAX.bounds, {}, { instance: PAX.instance, at: PAX.at, exit: PAX.pen });
+      if (ended) endings.set(player, ended);
       scene.pax = Scenes.actor(scene, NPC.PAX_CUTSCENE, PAX.pax, [PAX.at[0], PAX.at[1]]);
       PAX.guards.forEach((tile) => Scenes.actor(scene, NPC.KGP_CUTSCENE, tile, [PAX.at[0], PAX.at[1]]));
       Scenes.face(player, [PAX.pax[0], PAX.pax[1]]);
@@ -311,6 +314,7 @@ module.exports = function createColdWarScenes(api, ids) {
       guard.setPositionToFace(at);
       guard.forceChat("There's been a breach! Red alert!");
     }
+    player.getPacketSender().sendSoundEffect(SYNTH.PENGUIN_CALL, 1, 0);
     Scenes.controls(player, true);
     Scenes.later(player, 3, () => guard?.performAnimation(new Animation(SEQ.FLAP)));
     Scenes.later(player, 4, () => {
@@ -324,6 +328,7 @@ module.exports = function createColdWarScenes(api, ids) {
     });
     Scenes.later(player, 12, () => {
       player.performGraphic(Graphic.atHeight(GFX.STUNNED, 124));
+      player.getPacketSender().sendSoundEffect(SYNTH.STUNNED, 1, 0);
       Scenes.fade(player, false);
       Scenes.controls(player, false);
       groggy.add(player);
@@ -373,5 +378,6 @@ module.exports = function createColdWarScenes(api, ids) {
     Scenes, teleport, sail, startObservation, endObservation, startBards, bardsReady, bardsPlay, bardsGuard, endBards,
     startCaught, paxWaves, endCaught, breach, moved, warPlans, ICEBERG, RELLEKKA, ZOO,
     inScene: (player) => Scenes.get(player) != null,
+    inPen: (player) => player.getLocation().equals(toLocation(PAX.pen)),
   };
 };

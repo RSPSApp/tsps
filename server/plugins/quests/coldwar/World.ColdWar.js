@@ -12,7 +12,7 @@
  *   player walks through and it closes (5733); with the guard there: "Hey, get away from there!" (t2921).
  * - The Icelords' pen door (21167) opens from the first kill (t3535); the chasm (21035) is the way out: "You escape
  *   back to the surface." on 2630,4013,1 (t3567-3576). Before the kill: "The Ice Lords prevent your escape."
- * - The penguin bongos: the leather on a mahogany plank (t3254, seq 5140); the instruments outside the suit: "You must
+ * - The penguin bongos: the leather on a mahogany plank (t3254, seq 5140), at an unboosted 30 Crafting (the Wiki); the instruments outside the suit: "You must
  *   be wearing the penguin suit to play these." (t2156). The clockwork book opens its page (503, t603).
  */
 const ObstacleRunner = require("../../skills/agility/ObstacleRunner.Agility");
@@ -28,7 +28,11 @@ const PEN_EXIT = [[2639, 10424], [2638, 10424]];
 const BLAST_DOOR = [2656, 10409, 0];
 const BLAST_DOOR_WALK = [[2656, 10408], [2657, 10408], [2658, 10408], [2658, 10409], [2658, 10410]];
 const ESPIONAGE_TRACK = 216; // music-areas.json "Espionage"
+const PEN = [2645, 10424, 0];
+/** The Wiki: unboosted, for the bongos only (a boost starts the quest). */
+const BONGOS_CRAFTING = 30;
 const WEISS_BOAT = [2843, 3967];
+const ICEBERG = { minX: 2600, maxX: 2700, minY: 3960, maxY: 4100 };
 const OUTPOST = { minX: 2600, maxX: 2700, minY: 10360, maxY: 10440 };
 const COURSE = { minX: 2620, maxX: 2680, minY: 4030, maxY: 4090 };
 
@@ -65,20 +69,26 @@ module.exports = function createWorld(api, ids, state, suit, scenes, talk, cours
 
   // ------------------------------------------------------------------------------------------------- the hide
 
+  function hasHideMaterials(player) {
+    if (has(player, ITEM.OAK_PLANK, 10) && has(player, ITEM.STEEL_NAILS, 10) && has(player, ITEM.HAMMER)) return true;
+    player.sendMessage("You need 10 oak planks, 10 steel nails and a hammer to build the bird hide."); // ours
+    return false;
+  }
+
   function buildHide(event) {
     const { player } = event;
     if (stage(player) < STAGE.STARTED || state.hide(player) !== 0) return false;
-    if (!has(player, ITEM.OAK_PLANK, 10) || !has(player, ITEM.STEEL_NAILS, 10) || !has(player, ITEM.HAMMER)) {
-      player.sendMessage("You need 10 oak planks, 10 steel nails and a hammer to build the bird hide."); // ours
-      return true;
-    }
+    if (!hasHideMaterials(player)) return true;
     Scenes.controls(player, true);
     Scenes.fade(player, true);
     Scenes.later(player, 3, () => {
-      player.getInventory().deleteNumber(ITEM.OAK_PLANK, 10);
-      player.getInventory().deleteNumber(ITEM.STEEL_NAILS, 10);
-      state.setHide(player, 1);
-      player.sendMessage("You create the bird hide structure.");
+      // Again: the inventory stays usable during the fade.
+      if (state.hide(player) === 0 && hasHideMaterials(player)) {
+        player.getInventory().deleteNumber(ITEM.OAK_PLANK, 10);
+        player.getInventory().deleteNumber(ITEM.STEEL_NAILS, 10);
+        state.setHide(player, 1);
+        player.sendMessage("You create the bird hide structure.");
+      }
       Scenes.later(player, 2, () => {
         Scenes.fade(player, false);
         Scenes.controls(player, false);
@@ -287,6 +297,10 @@ module.exports = function createWorld(api, ids, state, suit, scenes, talk, cours
     if (!pair.has(ITEM.MAHOGANY_PLANK) || !pair.has(ITEM.LEATHER)) return;
     if (stage(player) < STAGE.STARTED) return;
     event.handled = true;
+    if (player.getSkillManager().getMaxLevel(api.core.Skill.CRAFTING) < BONGOS_CRAFTING) {
+      player.sendMessage(`You need a Crafting level of ${BONGOS_CRAFTING} to make penguin bongos.`); // ours
+      return;
+    }
     player.getInventory().deleteNumber(ITEM.MAHOGANY_PLANK, 1);
     player.getInventory().deleteNumber(ITEM.LEATHER, 1);
     player.getInventory().adds(ITEM.BONGOS, 1);
@@ -320,6 +334,11 @@ module.exports = function createWorld(api, ids, state, suit, scenes, talk, cours
   function moved(player) {
     scenes.moved(player);
     const location = player.getLocation();
+    // The Wiki: whoever teleports out of the pen before an Icelord is dead is sent back as they arrive on the iceberg.
+    if (stage(player) === STAGE.CAUGHT && location.getZ() === 1 && inside(location, ICEBERG) && !scenes.inScene(player)) {
+      player.moveTo(tile(PEN));
+      return;
+    }
     if (stage(player) !== STAGE.BARDS_PLAYED || location.getZ() !== 0) return;
     if (location.getX() < 2672 || location.getX() > 2680 || location.getY() < 10414 || location.getY() > 10422) return;
     if (scenes.inScene(player) || !suit.transformed(player)) return;

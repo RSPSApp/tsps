@@ -788,15 +788,12 @@ module.exports = function createTalk(api, ids, state, suit, scenes, quest) {
         take(player, ITEM.BONGOS);
         state.advance(player, STAGE.BARDS, STAGE.BARDS_PLAYED);
       })];
-      if (step.id === "t8caXS") return [wait((resume) => scenes.startBards(player, resume))];
+      if (step.id === "t8caXS") return [wait((resume) => scenes.startBards(player, resume, () => state.guardGone(player)))];
       if (step.id === "0lWcKb") return [run(() => scenes.bardsPlay(player))];
       if (step.id === "3d9zoD") return [wait((resume) => scenes.bardsGuard(player, resume))];
       if (step.type === "line" && step.speaker === "KGP Agent") return [];
       if (step.id === "5tHMGv") return [];
-      if (step.id === "imIvkM") return [wait((resume) => scenes.endBards(player, () => {
-        state.setKgp(player, 2);
-        resume();
-      }))];
+      if (step.id === "imIvkM") return [wait((resume) => scenes.endBards(player, resume))];
       if (textOf(step).startsWith("And a 1 and a 2")) return [run(() => scenes.bardsReady(player)), step];
       return undefined;
     });
@@ -840,6 +837,28 @@ module.exports = function createTalk(api, ids, state, suit, scenes, quest) {
     return true;
   }
 
+  /** The suit taken, worn and carried. */
+  function confiscate(player) {
+    suit.takeOff(player, "silent");
+    for (const id of [ITEM.SUIT, ITEM.SUIT_WOUND]) {
+      const amount = player.getInventory().getAmount(id);
+      if (amount > 0) take(player, id, amount);
+    }
+  }
+
+  /** In the Icelords' pen (t3479), also by a logout or a crash during the scene, which comes back there. */
+  function penned(player) {
+    if (stage(player) !== STAGE.BARDS_PLAYED) return;
+    confiscate(player);
+    player.setAttribute(ATTRIBUTE.ICELORD_KILLS, 0);
+    state.advance(player, STAGE.BARDS_PLAYED, STAGE.CAUGHT);
+  }
+
+  /** A crash inside Pax's scene: the scene's exit, where QuestScenes recovers the player, at the stage before it. */
+  function loggedIn(player) {
+    if (scenes.inPen(player)) penned(player);
+  }
+
   /** Pescaling Pax (t3450-3479). */
   function caught(player) {
     player.sendMessage("You are caught.");
@@ -847,21 +866,12 @@ module.exports = function createTalk(api, ids, state, suit, scenes, quest) {
       startTranscript(api, player, NPC.PAX_CUTSCENE, PAGE, "searching-for-the-secret-room-entering-the-secret-room", (steps) => mapSteps(steps, (step) => {
         if (step.id === "ValkHC") return [];
         if (step.id === "8BUDMn") return [run(() => suit.takeOff(player, "silent"))];
-        if (step.id === "1Swytg") return [run(() => {
-          for (const id of [ITEM.SUIT, ITEM.SUIT_WOUND]) {
-            const amount = player.getInventory().getAmount(id);
-            if (amount > 0) take(player, id, amount);
-          }
-        })];
+        if (step.id === "1Swytg") return [run(() => confiscate(player))];
         if (step.id === "ZjM_S1") return [];
-        if (step.id === "rTDnPW") return [wait((resume) => scenes.endCaught(player, () => {
-          player.setAttribute(ATTRIBUTE.ICELORD_KILLS, 0);
-          state.advance(player, STAGE.BARDS_PLAYED, STAGE.CAUGHT);
-          resume();
-        }))];
+        if (step.id === "rTDnPW") return [wait((resume) => scenes.endCaught(player, resume))];
         return undefined;
       }));
-    });
+    }, () => penned(player));
   }
 
   // ------------------------------------------------------------------------------------------------- hooks
@@ -918,7 +928,7 @@ module.exports = function createTalk(api, ids, state, suit, scenes, quest) {
 
   return {
     RUN_ID, talkLarry, tuxedoTime, travel, talkPenguin, talkSheep, talkFred, talkKgp, talkNoodle, talkBards,
-    talkInstructor, talkCommander, talkCow, observeFromHide, caught, handleAction, answerCondition, script, play, hooks,
+    talkInstructor, talkCommander, talkCow, observeFromHide, caught, loggedIn, handleAction, answerCondition, script, play, hooks,
     _test: { upTo, branch, from, mapSteps },
   };
 };

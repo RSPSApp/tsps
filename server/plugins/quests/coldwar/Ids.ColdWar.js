@@ -134,6 +134,20 @@ module.exports = function createIds(core) {
     STUNNED: 245, // stunned_thieving
   });
 
+  /** Sounds (the capture's synth_sound names). */
+  const SYNTH = Object.freeze({
+    INTO_PENGUIN: 3354, // human_into_penguin
+    INTO_HUMAN: 3372, // penguin_into_human
+    PENGUIN_CALL: 3362, // peng_penguin_call, the breach's guard
+    STUNNED: 2727, // stunned
+    JUMP: 2461, // jump
+    ICICLE_WALK: 3357, // peng_fall_snow
+    ICICLE_HIT: 3377, // slip_up
+    SLIP: 3371, // peng_slip_snow
+    SLED_JUMP: 3370, // peng_sled_jump
+    SLED_FORWARD: 3369, // peng_sled_forward
+  });
+
   const IF = Object.freeze({
     OBSERVER_EYES: 504, // peng_observer_eyes
     SHIP_JOURNEY: 505, // peng_ship_journey
@@ -158,5 +172,5 @@ module.exports = function createIds(core) {
     { name: "Flap", seq: 5699 },
   ]);
 
-  return { NPC, ITEM, LOC, SEQ, GFX, IF, EMOTES };
+  return { NPC, ITEM, LOC, SEQ, GFX, SYNTH, IF, EMOTES };
 };

@@ -20,8 +20,18 @@ Lumbridge and Rellekka were skipped with `::tele`, and the bards' and Pax's scen
 
 ## Findings
 
-Newest first.
+Newest first. The first group is from the review of PR 8307, checked by `server/tests/cold-war-play.test.cjs` (real
+players, every plugin), not replayed in the client.
 
+- **fixed** A logout during the bards' song left the guard in the booth for good (stage 120, 3299 = 1), and one during
+  Pax's scene left the player in the pen at 120 with no suit. Both scenes now commit what they end with however they end,
+  and a login repairs a save already caught in either.
+- **fixed** Leaving the Icelords' pen before killing one (stage 125) had no way back. The Wiki: they are sent back to the
+  cage as they arrive on the iceberg.
+- **fixed** The bird hide was built for free if the planks left the pack during the fade.
+- **fixed** The icicle pillars answered one of their two tiles; the course, the suit and the breach were silent.
+- **fixed** A weapon, shield or cape went on inside the suit; the bongos had no Crafting check; the suit's Wind and
+  Release did nothing.
 - **fixed** The scenes' tracks (Penguin Plots 219 at t403 and t3453, The Penguin Bards 218 at t3368) unlocked only on
   completion, as the instanced scenes have no music area. Each scene now plays and unlocks its own.
 - **fixed** The penguin suit's reach check took the suit off when the bards' scene moved the player into its instance,

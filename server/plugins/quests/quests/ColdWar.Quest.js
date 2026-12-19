@@ -69,6 +69,8 @@ module.exports = function registerColdWarQuest(api) {
 
   function login({ player }) {
     state.migrate(player);
+    state.guardGone(player);
+    talk.loggedIn(player);
     state.sync(player);
   }
 
@@ -95,6 +97,7 @@ module.exports = function registerColdWarQuest(api) {
 
   suit.register();
   course.register();
+  api.onCanEquip(suit.equip);
   api.onNpcDialogueCondition(talk.answerCondition);
   api.onCustomEvent("npc-dialogue:action", talk.handleAction);
   api.onCustomEvent("quest:stage-changed", stageChanged);

@@ -43,7 +43,7 @@ registry answers first**, and the gameval name list is only a fallback for an id
 proven absent.
 
 - `known` — the cache actually holds it (`CacheDefinitions.hasDefinition`), including real locs that
-  have no gameval name.
+  have no gameval name, and registered custom or sampled animations for `seq`.
 - `missing` — the archive proved it absent: a counted kind past the end (`loc`, `npc`, `item`) or an
   id with no file in `varbit`, `seq`, `spotanim`, `dbro`.
 - `unverified` — the target is not a decoded definition (models, sprites, sounds, frames) **or** its

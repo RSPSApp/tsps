@@ -1035,3 +1035,42 @@ test("a member still logged out when the raid ends is owed the loot, banked at t
     assert.ok(g.player.getBanks().some((bank) => bank?.getValidItems?.().length > 0), "and is there");
   });
 });
+
+test("a member who logged out mid-fight in a raid the others won gets the loot at login, and no wipe", (t) => {
+  const { first, second, raid } = pair(t);
+  const Vault = require(`${TFA}/Vault.FracturedArchive`);
+  const saves = new Map();
+  const persistence = core.GameConstants.PLAYER_PERSISTENCE;
+  t.mock.method(persistence, "updateOffline", async (name, update) => {
+    const save = saves.get(name) ?? { attributes: {} };
+    update(save);
+    saves.set(name, save);
+    return true;
+  });
+  raid.rooms.get("GUARDIAN").start();
+  for (const name of WORN) second.player.getInventory().add(new core.Item(core.ItemIdentifiers[name], 1), false);
+  logout(second);
+  const left = second.player.getAttribute(Raid.ATTR_LOGOUT);
+  assert.equal(left?.fight, true, "their logout counts as a fall in the fight");
+  // Their logout save, as the backend holds it.
+  saves.set(second.player.getUsername(), { attributes: { [Raid.ATTR_LOGOUT]: left } });
+  toVault([first], first, raid);
+  raid.leaveFinished(first.player);
+  ticks([first], 6);
+  assert.equal(raid.over, true);
+  return new Promise((resolve) => setImmediate(resolve)).then(() => {
+    const saved = saves.get(second.player.getUsername()).attributes;
+    assert.equal(saved[Vault.OWED_ATTRIBUTE], true, "owed in their save");
+    // Logged in again with what the save holds.
+    const old = second.player;
+    const g = h.actor(t, { at: at(second), done: [] });
+    g.player.setUsername(old.getUsername());
+    g.player.setRegistered(true);
+    for (const item of old.getInventory().getValidItems()) g.player.getInventory().add(item, false);
+    for (const [key, value] of Object.entries(saved)) g.player.setAttribute(key, value);
+    h.PM.emitPlayerLogin({ player: g.player, username: g.player.getUsername() });
+    assert.equal(g.messages.some(({ text }) => /failed to survive/.test(text)), false, "no failure line");
+    assert.equal(g.player.getInventory().getValidItems().length, WORN.length, "keeps every item");
+    assert.ok(g.messages.some(({ text }) => text === "Your unclaimed rewards from the Archive have been sent to your bank."), "their loot was banked");
+  });
+});

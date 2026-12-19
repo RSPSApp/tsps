@@ -24,6 +24,7 @@ import { GameConstants } from "../../../GameConstants";
 import { Animation } from "../../../model/Animation";
 import { PluginManager } from "../../../../plugins/PluginManager";
 import type { NpcSpawnLineage } from "./NpcSpawnLineage";
+import { measuredRegenTicks } from "./NpcRegenRates";
 import type { NpcTypeCustomisationView } from "../../../../net/protocol/ClientProtocol";
 
 /**
@@ -227,6 +228,10 @@ export class NPC extends Mobile {
             this.setHitpoints(this.hitpoints = 10);
         } else {
             this.setHitpoints(this.getDefinition().getHitpoints());
+            // A monster with a measured regen interval (Greater Nechryael 5, lesser demon 20...);
+            // an encounter plugin may still set its own after spawn.
+            const measured = measuredRegenTicks(this.getDefinition().getName());
+            if (measured !== undefined) this.statRestoreTicks = measured;
         }
     }
     private static NPC_IMPLEMENTATION_MAP: Map<number, any>;
@@ -464,7 +469,8 @@ export class NPC extends Mobile {
             // doing - fighting, walking home or idle - so a reset monster keeps its damage. The
             // interval is the stat one: measured NPC regen rates list the same hitpoint and stat
             // rate for every NPC that regenerates both, 100 ticks unless listed (Wiki,
-            // User:Orion/Regen; Monster: "All monsters will recover hitpoints fairly slowly").
+            // User:Orion/Regen; Monster: "All monsters will recover hitpoints fairly slowly"); the
+            // listed ordinary monsters are in NpcRegenRates, encounter rates in their plugins.
             // "combat:no-regen": an NPC that doesn't regenerate hitpoints (Nex, Vet'ion's hounds).
             // A paused NPC (pauseRegeneration: Zulrah under the swamp) keeps its clock where it stopped.
             if (this.regenerationPausedAt === null && ++this.hitpointRegenClock >= this.statRestoreTicks) {

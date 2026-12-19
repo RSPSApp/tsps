@@ -6744,3 +6744,789 @@ test('the seal’s mining damage reaches both of the raid’s damage counters', 
     'both varbits go out, as they do for a landed hit');
 });
 })();
+(() => {
+// ---------------------------------------------------------------------------------------------
+// The Wardens: the shield's splats, the obelisk's skulls, the siphons and their shockwave, the
+// last phase's floor and Amascut, and the three phantoms that were silent.
+
+/** A tile with the Location semantics the room's helpers use (transform, distance, equals). */
+const wardensPoint = (x, y, z = 1) => new (require('../dist/game/model/Location').Location)(x, y, z);
+
+/** A stand-in NPC: the room tells it what to do and the test reads it back. */
+function wardensNpc({ id = 0, x = 3797, y = 5152, z = 1, hitpoints = 1000 } = {}) {
+  const npc = {
+    id, hitpoints, max: hitpoints, x, y, z, bar: null, barShown: 0, points: 1,
+    graphics: [], animations: [], transforms: [], faced: [], steps: [], moves: [], took: [],
+    getLocation: () => wardensPoint(npc.x, npc.y, npc.z),
+    getId: () => id,
+    getSize: () => 1,
+    getHitpoints: () => npc.hitpoints,
+    setHitpoints: (value) => { npc.hitpoints = value; return npc; },
+    getMaxHitpoints: () => npc.max,
+    setMaxHitpoints: (value) => { npc.max = value; return npc; },
+    setDefenceLevel() {}, setDefenceBonusOverrides() {}, setUntargetable() {}, setFlag() {},
+    setNpcTransformationId: (form) => npc.transforms.push(form),
+    setHealthBar: (bar) => { npc.bar = bar; },
+    showHealthBar: () => { npc.barShown += 1; },
+    setHealthBarVisible: (visible) => { visible = visible !== false; npc.barVisible = visible; },
+    isHealthBarVisible: () => npc.barVisible !== false,
+    performAnimation: (animation) => npc.animations.push({ id: animation?.getId?.() ?? animation, delay: animation?.getDelay?.() ?? 0 }),
+    performGraphic: (graphic) => npc.graphics.push({ id: graphic?.getId?.() ?? graphic, height: graphic?.height ?? 0, delay: graphic?.delay ?? 0 }),
+    setPositionToFace: (location) => npc.faced.push([location?.getX?.(), location?.getY?.()]),
+    // A teleport with its glide: the tile moves at once and the client slides, as `NPC.exactMove`.
+    exactMove: (destination, options = {}) => {
+      const offsetX = options.endOffsetX ?? 0;
+      const offsetY = options.endOffsetY ?? 0;
+      npc.moves.push({
+        from: [npc.x, npc.y],
+        to: [destination.getX(), destination.getY()],
+        ends: [destination.getX() + offsetX, destination.getY() + offsetY],
+        options,
+      });
+      npc.x = destination.getX();
+      npc.y = destination.getY();
+      return npc;
+    },
+    getMovementQueue: () => ({ setBlockMovement() {}, reset() {}, addSteps: (location) => npc.steps.push(location) }),
+    getCombat: () => ({ reset() {}, getHitQueue: () => ({ addPendingDamage: (hits) => npc.took.push(...hits) }) }),
+    isRegistered: () => true,
+  };
+  return npc;
+}
+
+/** The raid a room reaches through: its players, its settings, and the writes it makes. */
+function wardensRaid(players, invocations = []) {
+  const raid = {
+    players, original: new Set(players), pathLevels: [0, 0, 0, 0],
+    settings: { isActive: (key) => invocations.includes(key), mode: 'Expert', raidLevel: 355 },
+    area: { add() {}, detach() {} },
+    member: () => ({ points: 0, roomPoints: 0, roomScores: [], tallies: {}, damageDone: 0, ghost: false }),
+    addPoints() {}, tally() {}, failTask() {}, completeTask() {}, startChallengeState() {},
+    scale() {}, hitpointFactor: () => 1, damageFactor: () => 1, refreshHudStates() {}, sendHud() {},
+    buildRoom: () => null, pathLevel: () => 0,
+  };
+  raid.roomFor = () => raid.room;
+  return raid;
+}
+
+/** A raider whose packets, damage and tile the room's calls land on. */
+function wardensPlayer(name, x, y) {
+  const player = boardPlayer(name, { x, y, z: 1 });
+  player.at = { x, y };
+  player.damage = [];
+  Object.assign(player, {
+    getHitpoints: () => 99,
+    getLocation: () => wardensPoint(player.at.x, player.at.y),
+    getSize: () => 1,
+    place: (nx, ny) => { player.at = { x: nx, y: ny }; },
+    performAnimation() {}, performGraphic() {}, resetAttributes() {},
+    setPositionToFace() {},
+    getCombat: () => ({
+      reset() {}, setAttackDelay() {},
+      getHitQueue: () => ({ addPendingDamage: (hits) => player.damage.push(hits.reduce((sum, hit) => sum + hit.getDamage(), 0)) }),
+    }),
+  });
+  return player;
+}
+
+/**
+ * One of the two Wardens rooms off its real prototype, with its scheduling, graphics, objects and
+ * spawns recorded so a test can drive it a tick at a time.
+ */
+function wardensFixture(t, { room = 'WARDENS_P1', players = 1, at = [3805, 5154], invocations = [], emits = () => {} } = {}) {
+  const { PluginManager } = require('../dist/plugins/PluginManager');
+  const Shared = require('../plugins/minigames/toa/Shared.TombsOfAmascut');
+  const State = require('../plugins/minigames/toa/RaidState.TombsOfAmascut');
+  const Wardens = require('../plugins/minigames/toa/Wardens.TombsOfAmascut');
+  CachePipeline.initialize();
+  // The plugin's own hooks, registered as the server registers them, so the hit tests drive the
+  // real `onNpcHitModify` handler rather than a copy of it.
+  const { api, calls } = recordingApi();
+  t.mock.method(State, 'registerRoom', () => {});
+  t.mock.method(State, 'onRaidArea', () => {});
+  Wardens(api);
+  const hitModify = calls.find(({ name }) => name === 'onNpcHitModify').args[0];
+  const combatMethods = calls.find(({ name }) => name === 'registerNpcCombatMethodProvider').args;
+  const clock = { cycle: 100 };
+  Shared.bind({
+    core: { ...PluginManager.getCoreApi(), World: { getProcessCycle: () => clock.cycle } },
+    emitCustomEvent: (name, event) => emits(name, event), removeNpc: () => {}, spawnNpc: () => null,
+  });
+  const members = Array.from({ length: players }, (_, index) => wardensPlayer(`Warden${index + 1}`, at[0] + index, at[1]));
+  const raid = wardensRaid(members, invocations);
+  const RoomClass = room === 'WARDENS_P1' ? Wardens._test.WardensRoom : Wardens._test.WardensFinalRoom;
+  const instance = new RoomClass(raid, Shared.ROOMS[room]);
+  raid.room = instance;
+  const queue = [];
+  const graphics = [];
+  const spawns = [];
+  const objects = [];
+  const animations = [];
+  instance.stage = State.STAGE.STARTED;
+  instance.diedBefore = new Set();
+  instance.roomPlayers = () => members;
+  instance.challengePlayers = (filter) => members.filter(filter ?? (() => true));
+  instance.later = (ticks, action) => queue.push({ ticks, action });
+  instance.repeat = (ticks, action) => queue.push({ ticks, action, repeat: true });
+  instance.graphic = (id, location, options = {}) => graphics.push({ id, x: location.x ?? location.getX(), y: location.y ?? location.getY(), ...options });
+  instance.animateTraps = (tiles, id, animation) => animations.push({ id, animation, count: tiles.length });
+  instance.setObject = (id, tile, type, face) => objects.push({ id, x: tile.x, y: tile.y, type, face });
+  instance.spawn = (id, tile, options = {}) => {
+    const npc = wardensNpc({ id, x: tile.x, y: tile.y, z: tile.z });
+    // As `Raid.Room.spawn`: what the room pays per damage on this NPC.
+    npc.points = options.points ?? 1;
+    npc.__toaPoints = options.points ?? 1;
+    spawns.push(npc);
+    return npc;
+  };
+  t.after(() => {
+    raid.players = [];
+    toaApi();
+  });
+  const runLater = () => {
+    const pending = queue.splice(0);
+    for (const entry of pending) entry.action();
+    return pending.map((entry) => entry.ticks);
+  };
+  const areaSounds = () => members.flatMap((player) => player.sent.filter(([key]) => key === 'sendAreaSound'));
+  return {
+    room: instance, raid, players: members, Shared, State, clock, queue, graphics, spawns, objects, animations,
+    runLater, areaSounds, hitModify, combatMethods, calls,
+  };
+}
+
+/**
+ * What the engine hands `onNpcHitModify`: a real `PendingHit` on real entities. Its parts are the
+ * only place `setSplatTypes` and `isMaxHit` exist - the wrapper has neither - so a stand-in hit
+ * here is exactly how the first version of these tests passed while the hook did nothing.
+ */
+function wardensRealHit(t, { damage, style, npcId, x = 3797, y = 5152, hitpoints = 1000 }) {
+  const { PluginManager } = require('../dist/plugins/PluginManager');
+  const core = PluginManager.getCoreApi();
+  const { Player } = require('../dist/game/entity/impl/player/Player');
+  CachePipeline.initialize();
+  new NpcDefinitionLoader().load();
+  const player = new Player(null, wardensPoint(x + 8, y));
+  player.getPacketSender = () => new Proxy({}, { get: () => () => {} });
+  player.setRegistered(true);
+  player.setHitpoints(99);
+  player.setNeedsPlacement(false);
+  const npc = core.NPC.create(npcId, wardensPoint(x, y));
+  npc.setRegistered(true);
+  npc.setNeedsPlacement(false);
+  // The hit is capped to what its target has left, so it needs hitpoints of its own.
+  npc.setMaxHitpoints(hitpoints);
+  npc.setHitpoints(hitpoints);
+  const method = new (class extends core.CombatMethod {
+    type() { return style; }
+  })();
+  const hit = new core.PendingHit(player, npc, method, {
+    delay: 0, damage, rollAccuracy: false, experience: false, handleAfterHitEffects: false,
+  });
+  t.after(() => {
+    npc.setRegistered(false);
+    player.setRegistered(false);
+  });
+  return { npc, hit, core };
+}
+
+test('a shield hit shows live’s splat 53 and a max hit 55, through the hit-modify event', (t) => {
+  const { room, Shared, hitModify } = wardensFixture(t);
+  const { NpcIdentifiers: Ids, CombatType } = Shared.core();
+  const { npc, hit } = wardensRealHit(t, { damage: 17, style: CombatType.MAGIC, npcId: Ids.ELIDINIS_WARDEN_3 });
+  room.moving = npc;
+  room.forms = { magic: Ids.ELIDINIS_WARDEN_3, ranged: Ids.ELIDINIS_WARDEN_4 };
+  room.down = false;
+  npc.__toaRoom = room;
+  hitModify({ npc, hit });
+  assert.deepEqual(hit.getHits().map((part) => [part.getSplatType(true), part.getSplatType(false)]), [[53, 16]],
+    '91 shield hits in live’s kill are 87 x 53 and 4 x 55, and 53 in 42 of 42 fights');
+  // A max hit is the part that rolled its own maximum, which is what the roll sets.
+  const { npc: other, hit: max } = wardensRealHit(t, { damage: 17, style: CombatType.MAGIC, npcId: Ids.ELIDINIS_WARDEN_3 });
+  max.getHits()[0].setRolledMaximum(17);
+  room.moving = other;
+  other.__toaRoom = room;
+  hitModify({ npc: other, hit: max });
+  assert.deepEqual(max.getHits().map((part) => [part.getSplatType(true), part.getSplatType(false)]), [[55, 16]],
+    'a max hit gets its own splat, which live sends in 22 of those fights');
+});
+
+test('a wrong style on the shield or a siphon is the block splat, and melee on a siphon is capped at 1', (t) => {
+  const { room, hitModify, Shared } = wardensFixture(t);
+  const { NpcIdentifiers: Ids, CombatType } = Shared.core();
+  const { npc, hit } = wardensRealHit(t, { damage: 17, style: CombatType.RANGED, npcId: Ids.ELIDINIS_WARDEN_3 });
+  room.moving = npc;
+  room.forms = { magic: Ids.ELIDINIS_WARDEN_3, ranged: Ids.ELIDINIS_WARDEN_4 };
+  room.down = false;
+  npc.__toaRoom = room;
+  hitModify({ npc, hit });
+  assert.equal(hit.getTotalDamage(), 0, 'a wrong style still does nothing');
+  assert.deepEqual(hit.getHits().map((part) => [part.getSplatType(true), part.getSplatType(false)]), [[12, 13]],
+    'and shows the block splat, not the engine’s red zero');
+
+  const { room: final, hitModify: siphonHit } = wardensFixture(t, { room: 'WARDENS_P3' });
+  const siphonId = Ids.COL_00FFFF_ENERGY_SIPHON_COL;
+  const { npc: siphon, hit: magic } = wardensRealHit(t, { damage: 9, style: CombatType.MAGIC, npcId: siphonId });
+  siphon.__toaSiphon = { location: wardensPoint(3933, 5162), spent: false };
+  siphon.__toaRoom = final;
+  siphonHit({ npc: siphon, hit: magic });
+  assert.equal(magic.getTotalDamage(), 0, 'only melee breaks a siphon');
+  assert.deepEqual(magic.getHits().map((part) => [part.getSplatType(true), part.getSplatType(false)]), [[12, 13]],
+    'live shows 12 on a siphon 100 times over 42 fights, beside 13 x62');
+  const { npc: struck, hit: melee } = wardensRealHit(t, { damage: 9, style: CombatType.MELEE, npcId: siphonId });
+  struck.__toaSiphon = { location: wardensPoint(3933, 5162), spent: false };
+  struck.__toaRoom = final;
+  siphonHit({ npc: struck, hit: melee });
+  assert.equal(melee.getTotalDamage(), 1, 'a siphon stands on one hitpoint');
+});
+
+test('each core hit puts live’s 43 on the exposed Warden in the same tick, five times the damage', (t) => {
+  const { room, hitModify, Shared } = wardensFixture(t);
+  const { NpcIdentifiers: Ids, CombatType } = Shared.core();
+  const { npc: moving } = wardensRealHit(t, { damage: 5, style: CombatType.MELEE, npcId: Ids.ELIDINIS_WARDEN_5 });
+  const { npc: struck, hit } = wardensRealHit(t, { damage: 5, style: CombatType.MELEE, npcId: Ids.COL_00FFFF_CORE_COL });
+  moving.setMaxHitpoints(6080);
+  moving.setHitpoints(6080);
+  room.moving = moving;
+  room.core = struck;
+  room.down = true;
+  room.realTotal = 6080;
+  room.realHp = 6080;
+  moving.__toaRoom = room;
+  struck.__toaRoom = room;
+  hitModify({ npc: struck, hit });
+  const dealt = hit.getTotalDamage();
+  assert.ok(dealt > 0);
+  assert.equal(moving.getHitpoints(), 6080 - dealt * 5, 'five times the core’s damage, on the tick of the hit');
+  assert.deepEqual(moving.getTickHits().map((part) => [part.getDamage(), part.getSplatType(true)]), [[dealt * 5, 43]],
+    'one 43 splat of five times that carries it, as each of live’s 22 core hits has it');
+  assert.equal(moving.getCombat().getHitQueue().getQueuedDamage(), 0,
+    'and nothing is left to land a tick later with the engine’s own 17');
+});
+
+test('the skulls spawn on live’s trough tiles and glide on, and a player one tile off bursts one a tick later', (t) => {
+  const { room, spawns, players } = wardensFixture(t, { at: [3806, 5154] });
+  const warden = () => ({ key: 'elidinis', npc: null, percent: 0, pause: 0, stage: -1, fullCharges: 0 });
+  room.phase = 0;
+  room.orbTicks = 1;
+  room.orbIndex = { elidinis: 0, tumeken: 0 };
+  room.orbs = new Set();
+  room.wardens = { elidinis: warden(), tumeken: { ...warden(), key: 'tumeken' } };
+  room.obelisk = wardensNpc({ id: 11751 });
+  room.tickOrbSpawns();
+  assert.deepEqual(spawns.map(({ x, y }) => [x, y]), [[3805, 5154], [3811, 5154]],
+    'both orbs are added on live’s trough tiles, not one tile in from them');
+  room.moveOrbs();
+  assert.deepEqual(players[0].damage, [],
+    'an orb holds its trough tile on its add tick: live glides it out and bursts a blocked one at +1');
+  // One glide on the add tick, ending a tile along the route while the orb's own tile stays put.
+  assert.deepEqual(spawns[0].moves.map(({ from, ends }) => [from, ends]),
+    [[[3805, 5154], [3804, 5155]]], 'the add carries an exact_move one tile out, and the server does not follow');
+  assert.deepEqual([spawns[0].x, spawns[0].y], [3805, 5154], 'the orb is still on its trough tile');
+  room.moveOrbs();
+  assert.deepEqual(players[0].damage, [3], 'a player one tile off bursts the orb beside them a tick later');
+  assert.deepEqual(spawns[0].animations.map(({ id }) => id), [9735],
+    'fx_wardens_energy_death01 as the orb’s own sequence, not a graphic on the tile');
+  assert.equal(room.orbs.size, 2, 'and it lives out the tick, as live deletes it a tick after the sequence');
+  room.moveOrbs();
+  assert.equal(room.orbs.size, 1, 'gone the tick after');
+  assert.deepEqual(players[0].damage, [3], 'without a second 3');
+});
+
+test('a skull that gets through is a miss: two tiles away is out of reach, and nothing punishes it', (t) => {
+  const { room, players } = wardensFixture(t, { at: [3809, 5154] });
+  const warden = () => ({ key: 'elidinis', npc: null, percent: 0, pause: 0, stage: -1, fullCharges: 0 });
+  room.phase = 0;
+  room.orbIndex = { elidinis: 0, tumeken: 0 };
+  room.wardens = { elidinis: warden(), tumeken: { ...warden(), key: 'tumeken' } };
+  const orb = wardensNpc({ id: 11769, x: 3806, y: 5154 });
+  room.orbs = new Set([{ npc: orb, path: [[3806, 5154]], index: 0, warden: room.wardens.elidinis, charged: false }]);
+  room.moveOrbs();
+  assert.deepEqual(players[0].damage, [], 'a player two tiles off is not in reach: live never absorbed past one');
+  assert.equal(orb.moves.length, 1, 'and the orb keeps to its route');
+  room.orbs = new Set([{ npc: orb, path: [], index: 0, warden: room.wardens.elidinis, charged: false }]);
+  room.moveOrbs();
+  room.moveOrbs();
+  assert.deepEqual(players[0].damage, [], '0 of live’s 1153 unblocked skulls touched a player');
+  // A player standing on the trough tile keeps the orb from coming at all.
+  const { room: other, spawns, players: [sitting] } = wardensFixture(t, { at: [3805, 5154] });
+  other.phase = 0;
+  other.orbs = new Set();
+  other.orbIndex = { elidinis: 0, tumeken: 0 };
+  other.wardens = { elidinis: warden(), tumeken: { ...warden(), key: 'tumeken' } };
+  other.obelisk = wardensNpc({ id: 11751 });
+  other.tickOrbSpawns();
+  assert.deepEqual(sitting.damage, [3], 'standing on the tile takes the 3');
+  assert.deepEqual(spawns.map(({ x, y }) => [x, y]), [[3811, 5154]], 'and that side sends no orb at all');
+});
+
+test('a siphon set of N stands for 2N+4 ticks, and its shockwave hits once, two ticks later', (t) => {
+  const { room, players, clock, runLater } = wardensFixture(t, { room: 'WARDENS_P3', at: [3936, 5161] });
+  room.phase = 2;
+  room.warden = wardensNpc({ id: 11762, x: 3934, y: 5152, hitpoints: 500 });
+  room.warden.setMaxHitpoints(1000);
+  room.skullAttack = true;
+  room.phantoms = [];
+  assert.deepEqual([4, 5, 6, 7].map((n) => room.siphonTicks(n)), [12, 14, 16, 18],
+    'live’s 12/14/16/18 for sets of 4/5/6/7: exact in 6 of 172 sets, and no set in the corpus exceeds it');
+  clock.cycle = 200;
+  room.spawnSiphons([[3933, 5162], [3936, 5164], [3939, 5162], [3936, 5160]].map(([x, y]) => wardensPoint(x, y)));
+  assert.equal(room.skullTimer, 12, 'twelve ticks for four siphons');
+  for (const siphon of room.siphons.slice(1)) siphon.__toaSiphon.spent = true;
+  runLater();
+  runLater();
+  clock.cycle = 211;
+  room.tick();
+  assert.deepEqual(players[0].damage, [], 'eleven ticks in, the set still stands');
+  clock.cycle = 212;
+  room.tick();
+  assert.deepEqual(players[0].damage, [], 'the wave fires at +12, and its damage is two ticks behind it');
+  clock.cycle = 214;
+  room.tick();
+  runLater();
+  assert.deepEqual(players[0].damage, [11], 'one wave deals one hit, as 122 of live’s 130 sets do');
+});
+
+test('a siphon is heard landing and on every feeding, faces north out of the obelisk, and turns south on the hit', (t) => {
+  const { room, runLater, areaSounds, players } = wardensFixture(t, { room: 'WARDENS_P3' });
+  room.phase = 2;
+  room.warden = wardensNpc({ id: 11762, x: 3934, y: 5152 });
+  room.skullAttack = true;
+  room.spawnSiphons([[3933, 5162], [3936, 5160]].map(([x, y]) => wardensPoint(x, y)));
+  const landed = areaSounds().filter(([, id]) => id === 6159)
+    .map(([, , x, y, , , , range]) => [x, y, range]);
+  assert.deepEqual(landed, [[3933, 5162, 6], [3936, 5160, 6]],
+    'blue_orb_landing at range 6 on each siphon’s own tile, 22 of them in one live room');
+  assert.deepEqual(room.siphons[0].faced, [[3933, 5163]],
+    'added facing the tile north of itself: 1316 of 1316 live adds do');
+  for (const player of players) player.sent.length = 0;
+  runLater();
+  runLater();
+  const pulses = areaSounds().filter(([, id]) => id === 6230).map(([, , x, y, , , , range]) => [x, y, range]);
+  assert.deepEqual(pulses, [[3933, 5162, 7], [3936, 5160, 7], [3933, 5162, 7], [3936, 5160, 7]],
+    'phase3_red_projectiles at range 7 on each siphon, once per feeding: 170 a live room, none before');
+  room.siphonBroken(room.siphons[0]);
+  assert.deepEqual(room.siphons[0].faced, [[3933, 5163]], 'the turn waits a tick, with the red transformation');
+  runLater();
+  assert.deepEqual(room.siphons[0].faced.at(-1), [3933, 5161],
+    'a damaged siphon turns to the Warden’s side, the tile south of it: 1070 of 1070 look that way');
+  assert.deepEqual(room.siphons[0].transforms, [11773], 'and goes red on the same tick');
+});
+
+test('a siphon is spawned for the raid’s own points, not zero', (t) => {
+  const { room, spawns, State, raid } = wardensFixture(t, { room: 'WARDENS_P3' });
+  room.phase = 2;
+  room.warden = wardensNpc({ id: 11762, x: 3934, y: 5152 });
+  room.skullAttack = true;
+  room.spawnSiphons([[3933, 5162], [3936, 5160]].map(([x, y]) => wardensPoint(x, y)));
+  const siphons = spawns.filter(({ id }) => id === room.siphons[0].id);
+  assert.equal(siphons.length, 2);
+  // One sample, kept as one: a siphon is worth the raid's own 1x, where the room paid 0 and cost a
+  // whole set's points.
+  assert.deepEqual(siphons.map((npc) => State.Room.prototype.pointsPerDamage.call(raid, npc)), [1, 1],
+    'a siphon pays the raid’s own points per damage');
+});
+
+test('a hit siphon keeps its north facing through the hit tick, then turns with its red form on the next one', (t) => {
+  // The room already did this before the round-3 note that asked for the turn a tick earlier, so
+  // this is a guard: it drives the engine's own before-death hook and the room's scheduler rather
+  // than `siphonBroken`, and it pins the pair to one tick. Live turns the siphon to the tile south
+  // of itself AND transforms it to red on the same tick, never on two: of 769 hit siphons over
+  // seven live recordings 679 respond, 621 a tick after the splat and 58 on the splat's own tick
+  // (the ones where two attacks resolve in that tick), and the two events are on one tick 679
+  // times out of 679.
+  const { room, runLater, calls } = wardensFixture(t, { room: 'WARDENS_P3' });
+  room.phase = 2;
+  room.warden = wardensNpc({ id: 11762, x: 3934, y: 5152 });
+  room.skullAttack = true;
+  room.spawnSiphons([[3933, 5162], [3936, 5160]].map(([x, y]) => wardensPoint(x, y)));
+  const siphon = room.siphons[0];
+  siphon.__toaRoom = room;
+  runLater();
+  const beforeDeath = calls.find(({ name }) => name === 'onNpcBeforeDeath').args[0];
+  // The hit lands: the engine floors the siphon's hitpoints and fires the hook.
+  const event = { npc: siphon, preventDeath: false, animateAtOnce: false };
+  siphon.setHitpoints(0);
+  beforeDeath(event);
+  assert.equal(event.preventDeath, true, 'a siphon is kept standing at 0 hitpoints, not killed');
+  assert.equal(siphon.hitpoints, 1, 'held on its one hitpoint, as live holds it');
+  assert.deepEqual(siphon.faced, [[3933, 5163]], 'the hit tick itself still faces north, as live’s does');
+  assert.deepEqual(siphon.transforms, [], 'and the siphon is still blue on the hit tick');
+  runLater();
+  assert.deepEqual(siphon.faced.at(-1), [3933, 5161], 'one tick on, it faces the tile south of itself');
+  assert.deepEqual(siphon.transforms, [11773], 'and goes red on that same tick, not a tick later');
+});
+
+test('each pyramid’s lights go out with a sound of its own, at live’s offsets', (t) => {
+  const { room, queue, areaSounds, animations, objects } = wardensFixture(t);
+  room.trapsLive = { elidinis: false, tumeken: false };
+  room.sendTraps('elidinis');
+  assert.deepEqual(queue.map((entry) => entry.ticks), [3, 4, 7, 11, 12],
+    'pieces +3, their loaded forms +1 later, the strike +4, the leave with its sound +8, the tiles cleared +9');
+  for (const entry of queue.splice(0)) entry.action();
+  assert.equal(objects[0].id, 45748, 'the pieces land first');
+  assert.equal(objects[29].id, 45748, 'all thirty of them');
+  assert.equal(objects[30].id, 45750, 'and their loaded forms a tick later');
+  assert.equal(animations[0].animation, 9524, 'the strike is loc +4');
+  const despawn = areaSounds().filter(([, id]) => id === 6077).map(([, , , , , , , range]) => range);
+  assert.equal(despawn.length, 30, 'live sends magic_ceiling_lights_despawn once per pyramid: 62 over two');
+  assert.deepEqual([...new Set(despawn)], [2], 'at range 2, the range every one of them carries');
+});
+
+test('the last phase’s rows fall at +6 and every 18, are heard, and each carries Amascut’s winds', (t) => {
+  const { room, areaSounds } = wardensFixture(t, { room: 'WARDENS_P3' });
+  room.phase = 3;
+  room.warden = wardensNpc({ id: 11762, x: 3934, y: 5152, hitpoints: 40 });
+  room.floorTicks = 6;
+  room.floorIndex = 0;
+  const starts = [];
+  for (let tick = 0; tick < 60; tick++) {
+    const before = room.floorIndex;
+    room.tickCollapse();
+    if (room.floorIndex !== before) starts.push(tick);
+  }
+  assert.equal(starts[0] + 1, 6, 'the first row lands 6 ticks after the enrage animation: 41 of 41 in the corpus');
+  assert.equal(starts[1] - starts[0], 18, 'and the next 18 later: 37 of 39 gaps');
+  const swoosh = areaSounds().filter(([, id]) => [6247, 6153, 6124, 6219].includes(id))
+    .map(([, id, , , , , delay, range]) => [id, delay, range]);
+  assert.deepEqual(swoosh.slice(0, 4), [[6247, 0, 9], [6153, 30, 9], [6124, 60, 9], [6219, 90, 9]],
+    'one swoosh on each tick of a row’s four-tick fall, at range 9');
+  assert.equal(areaSounds().filter(([, id]) => [6160, 6216, 6107].includes(id)).length, starts.length * 3,
+    'three strong winds under every row');
+});
+
+test('the floor’s table is live’s rows and columns, a guard on data nothing here changes', () => {
+  const Data = require('../plugins/minigames/toa/WardensData.TombsOfAmascut');
+  const tilesOf = (group) => group.map(([, , , x, y]) => [x, y]);
+  const rows = [];
+  for (let index = 0; index < Data.FLOOR_COLLAPSE.length; index += 4) {
+    const group = Data.FLOOR_COLLAPSE.slice(index, index + 4).flatMap(tilesOf);
+    rows.push({ y: 5165 - index / 4, columns: new Set(group.filter(([, y]) => y === 5165 - index / 4).map(([x]) => x)) });
+  }
+  assert.deepEqual(rows.map((row) => row.y), [5165, 5164, 5163, 5162, 5161, 5160, 5159, 5158],
+    'rows descend y 5165 to 5158 and never in any other order, as 41 of 41 live fights do');
+  assert.deepEqual([...rows[0].columns].sort((a, b) => a - b),
+    [3926, 3927, 3928, 3929, 3930, 3931, 3932, 3933, 3934, 3935, 3936, 3937, 3938, 3939, 3940, 3941, 3942, 3943, 3944, 3945, 3946],
+    'the first row is the same 21 columns live sends, x 3926 to 3946');
+  assert.ok(Data.FLOOR_COLLAPSE.length / 4 >= 4, 'and the table stops when the fight does: how many rows is fight length');
+  // The failed set's wave covers these, each once: 142 entries and 142 distinct tiles, which is what
+  // makes one hit per player possible without a duplicate tile doubling it.
+  const wave = Data.FULL_FLOOR_ATTACK.flat();
+  assert.equal(wave.length, 142);
+  assert.equal(new Set(wave.map(([x, y]) => `${x},${y}`)).size, 142, 'no tile of the wave appears twice');
+  assert.deepEqual([Math.min(...wave.map(([x]) => x)), Math.max(...wave.map(([x]) => x))], [3926, 3946]);
+  assert.deepEqual([Math.min(...wave.map(([, y]) => y)), Math.max(...wave.map(([, y]) => y))], [5157, 5165]);
+});
+
+test('the enrage shows Amascut and the kill is heard, with her despawn 22 ticks on', (t) => {
+  const { room, players, areaSounds, runLater } = wardensFixture(t, { room: 'WARDENS_P3' });
+  room.phase = 2;
+  room.warden = wardensNpc({ id: 11762, x: 3934, y: 5152, hitpoints: 40 });
+  room.warden.setMaxHitpoints(1000);
+  room.amascut = wardensNpc({ id: 11767, x: 3932, y: 5127 });
+  room.phantoms = [];
+  room.siphons = [];
+  room.startLastPhase();
+  assert.equal(room.phase, 3, 'the last phase starts at 5%');
+  assert.deepEqual(room.amascut.graphics.map(({ id, delay }) => [id, delay]), [[2231, 1]],
+    'its enraged form 2231 goes out a cycle behind the animation, as live sends it');
+  room.warden.setHitpoints(0);
+  players[0].sent.length = 0;
+  room.onComplete();
+  // All three of the kill's sounds are `synth_sound` on live, so they carry no tile at all.
+  const synth = (id) => players[0].sent.filter(([key, sound]) => key === 'sendSound' && sound === id);
+  assert.equal(synth(6143).length + synth(6044).length, 2, 'full_wind1/2 carry the kill');
+  assert.deepEqual(areaSounds().filter(([, id]) => [6143, 6044].includes(id)), [], 'and neither is positioned');
+  runLater();
+  runLater();
+  assert.equal(synth(6051).length, 1, 'amascut_despawn 22 ticks later, unpositioned too');
+});
+
+test('Zebak’s Phantom is heard and his split drawn in the air; Ba-Ba’s boulders are heard and hit at +6', (t) => {
+  const { room, players, graphics, areaSounds, queue, spawns } = wardensFixture(t, { room: 'WARDENS_P3' });
+  const { NpcIdentifiers: Ids } = require('../dist/plugins/PluginManager').PluginManager.getCoreApi();
+  room.phase = 2;
+  const zebak = wardensNpc({ id: Ids.ZEBAKS_PHANTOM, x: 3943, y: 5153 });
+  const phantom = { npc: zebak, id: Ids.ZEBAKS_PHANTOM, speeds: [8, 5], ticks: 8, magic: true, akkhaAttacks: 0, zebakLevelled: false };
+  room.zebakAttack(phantom);
+  // The break is live's own helper NPC, four ticks in, with the split on it: 457 of 473 attacks
+  // over six recordings, and never a graphic on the tile - a tile spotanim carries its height in
+  // one byte, so 535 goes out as 23 there, which is what this room used to send.
+  assert.deepEqual(graphics, [], 'nothing is drawn on the floor');
+  const attackSounds = players[0].sent.filter(([key]) => key === 'sendSound').map(([, id, , delay]) => [id, delay]);
+  assert.deepEqual(attackSounds, [[phantom.magic ? 5823 : 5819, 0], [phantom.magic ? 5878 : 5896, 120]],
+    'the volley and the redirected jug or projectile at 120 cycles, heard as he throws: 47 of 47 attacks');
+  assert.deepEqual(queue.map((entry) => entry.ticks), [4, 8], 'the break at attack + 4, the damage at + 8');
+  const spawned = spawns.length;
+  queue.shift().action();
+  const helper = spawns.at(-1);
+  assert.equal(spawns.length, spawned + 1);
+  assert.equal(helper.id, 11744, 'live adds its own 11744 helper at attack + 4');
+  assert.deepEqual(helper.graphics, [{ id: phantom.magic ? 2186 : 2185, height: 535, delay: 0 }],
+    'zebak_mage_split / zebak_ranged_split on it at height 535, in the air where the fragments leave');
+  assert.deepEqual(players[0].sent.filter(([key]) => key === 'sendSound').map(([, id, , delay]) => [id, delay]).at(-1),
+    [5884, 90], 'and the impact is heard with it, 90 cycles on: live sends it at attack + 4 in 456 of 473');
+  assert.deepEqual(areaSounds().filter(([, id]) => [5823, 5819, 5878, 5896, 5884].includes(id)), [],
+    'none of the five carries a tile');
+  assert.deepEqual(queue.map((entry) => entry.ticks), [8, 3], 'the helper leaves 3 ticks on, and the damage at + 8');
+
+  const baba = wardensNpc({ id: Ids.BA_BAS_PHANTOM, x: 3943, y: 5153 });
+  for (const player of players) player.sent.length = 0;
+  queue.length = 0;
+  room.babaAttack({ npc: baba, id: Ids.BA_BAS_PHANTOM, speeds: [8, 5], ticks: 8, magic: false, akkhaAttacks: 0, zebakLevelled: false });
+  assert.deepEqual(players[0].sent.filter(([key]) => key === 'sendSound').map(([, id, , delay]) => [id, delay]),
+    [[5949, 0], [6014, 150]], 'the rocks leaving at the animation, the impact 150 cycles behind it, both unpositioned');
+  assert.deepEqual(areaSounds().filter(([, id]) => [5949, 6014].includes(id)), [],
+    'neither carries a tile: live sends both as synth sounds');
+  assert.deepEqual(queue.map((entry) => entry.ticks), [6],
+    'and the damage at anim + 6: 56 of 67 boulders hit there against 13 at +4');
+});
+
+test('Elidinis’ Warden fires from 4 tiles off its footprint and no further, and follows a player in', (t) => {
+  const { room, combatMethods } = wardensFixture(t, { at: [3805, 5157] });
+  const { NpcIdentifiers: Ids } = require('../dist/plugins/PluginManager').PluginManager.getCoreApi();
+  room.phase = 1;
+  room.movingKey = 'elidinis';
+  room.movingCanAttack = true;
+  room.realHp = 1;
+  room.realTotal = 1;
+  room.canDoSpecial = false;
+  room.moving = wardensNpc({ id: Ids.ELIDINIS_WARDEN_3, x: 3797, y: 5152 });
+  // The footprint runs x 3797-3801 and y 5152-5156, so edge 4 is x 3805 and edge 5 x 3806.
+  const edge4 = wardensPlayer('edge4', 3805, 5157);
+  const edge5 = wardensPlayer('edge5', 3806, 5157);
+  room.challengePlayers = () => [edge5];
+  room.movingAttack(edge5);
+  assert.deepEqual(room.moving.animations, [],
+    'nothing is thrown at edge 5: 1,023 live attacks are 1-4 tiles off the footprint and never more');
+  room.challengePlayers = () => [edge4];
+  room.movingAttack(edge4);
+  assert.equal(room.moving.animations.length, 1, 'inside the reach the attack goes out as before');
+  // The method's own reach is the same number, and the engine measures footprints: stepping out to
+  // edge 6 makes the follow walk the Warden two tiles in, which is what live does.
+  const Method = combatMethods[1];
+  assert.equal(new Method().attackDistance(), 4, 'the reach the engine walks it in to');
+});
+
+test('the P2 → P3 revive keeps live’s 120-cycle delay on the animation and its graphic', (t) => {
+  const { room } = wardensFixture(t);
+  room.phase = 1;
+  room.down = true;
+  room.elidinisStart = true;
+  room.moving = wardensNpc({ id: 11753 });
+  room.wardens = {
+    tumeken: { key: 'tumeken', npc: wardensNpc({ id: 11755, x: 3820, y: 5152 }), legs: true, stage: -1, percent: 0, pause: 0 },
+    elidinis: { key: 'elidinis', npc: null, legs: false },
+  };
+  room.obelisk = wardensNpc({ id: 11751 });
+  room.killMovingWarden();
+  const revived = room.wardens.tumeken.npc;
+  assert.deepEqual(revived.animations.map(({ id, delay }) => [id, delay]), [[9664, 120]],
+    'npc_wardens_revived with live’s 120-cycle delay');
+  assert.deepEqual(revived.graphics.map(({ id, delay }) => [id, delay]), [[2218, 120]],
+    'and wakeup02 with it: the capture missed them on the view distance, not on the send');
+});
+
+test('the slam speed is live’s per invocation, and Overclocked alone is left where the Wiki disagrees', (t) => {
+  const speeds = {};
+  for (const [key, invocations] of Object.entries({
+    NONE: [], OVERCLOCKED: ['OVERCLOCKED'], OVERCLOCKED_2: ['OVERCLOCKED', 'OVERCLOCKED_2'], INSANITY: ['INSANITY'],
+  })) {
+    const { room } = wardensFixture(t, { room: 'WARDENS_P3', invocations });
+    room.build();
+    speeds[key] = room.attackSpeed;
+  }
+  assert.deepEqual(speeds, { NONE: 7, OVERCLOCKED: 5, OVERCLOCKED_2: 4, INSANITY: 3 });
+  // Overclocked 2 measures 4 on live (10 slams of 10) and both sides agree there; nothing has
+  // Overclocked without it and the Wiki says 6, so 5 stays and the disagreement is documented.
+});
+
+/**
+ * Runs the room until its next slam and answers how many ticks after the arming one it came. The
+ * first `tick` is the arming tick's own turn, which the server runs after its tasks: that is the
+ * tick the countdown loses, and the reason each arm above carries one more than live's number.
+ */
+function wardensCountToSlam(room) {
+  let ticks = -1;
+  while (room.floorRotation === 0 && ticks < 40) {
+    room.tick();
+    ticks += 1;
+  }
+  return ticks;
+}
+
+test('the first slam after a set comes nine ticks on, at live’s +9 and not +8', (t) => {
+  // A failed set: the last siphon is left standing and the wave fires (the release 9681).
+  const failed = wardensFixture(t, { room: 'WARDENS_P3' });
+  failed.room.phase = 2;
+  failed.room.attackSpeed = 7;
+  failed.room.nextThreshold = 4;
+  failed.room.floorRotation = 0;
+  failed.room.phantoms = [];
+  failed.room.warden = wardensNpc({ id: 11762, x: 3934, y: 5152, hitpoints: 900 });
+  failed.room.warden.max = 1000;
+  failed.room.skullAttack = true;
+  failed.room.spawnSiphons([[3933, 5162], [3936, 5160]].map(([x, y]) => wardensPoint(x, y)));
+  failed.room.siphons[1].__toaSiphon.spent = true;
+  failed.room.skullExpiry = failed.clock.cycle;
+  failed.queue.length = 0;
+  failed.room.skullsFailed();
+  const releaseArm = failed.queue.find(({ ticks }) => ticks === 4);
+  releaseArm.action();
+  // The task manager ran it in this cycle, and the room's own turn takes a tick off afterwards.
+  assert.equal(releaseArm.ticks + wardensCountToSlam(failed.room), 9,
+    'live: release 9681 to the first slam +9 in 4 of 4, and 6 of 6 in the public archive');
+
+  // A destroyed set: the stagger 9680 comes two ticks after the last siphon breaks.
+  const destroyed = wardensFixture(t, { room: 'WARDENS_P3' });
+  destroyed.room.phase = 2;
+  destroyed.room.attackSpeed = 7;
+  destroyed.room.nextThreshold = 4;
+  destroyed.room.floorRotation = 0;
+  destroyed.room.phantoms = [];
+  destroyed.room.warden = wardensNpc({ id: 11762, x: 3934, y: 5152, hitpoints: 900 });
+  destroyed.room.warden.max = 1000;
+  destroyed.room.skullAttack = true;
+  destroyed.room.spawnSiphons([[3933, 5162], [3936, 5160]].map(([x, y]) => wardensPoint(x, y)));
+  destroyed.queue.length = 0;
+  destroyed.room.siphonBroken(destroyed.room.siphons[0]);
+  destroyed.room.siphonBroken(destroyed.room.siphons[1]);
+  const stagger = destroyed.queue.find(({ ticks }) => ticks === 2);
+  stagger.action();
+  assert.equal(wardensCountToSlam(destroyed.room), 9,
+    'live: stagger 9680 to the first slam +9 in 133 of 133 over 18 recordings');
+
+  // And the phase's own first slam, which is where the phase-two handover's 12 ticks land on 21.
+  const phase = wardensFixture(t, { room: 'WARDENS_P3' });
+  phase.room.build();
+  phase.room.nextThreshold = 4;
+  phase.room.phantoms = [];
+  phase.room.warden = wardensNpc({ id: 11762, x: 3934, y: 5152, hitpoints: 900 });
+  phase.room.warden.max = 1000;
+  assert.equal(wardensCountToSlam(phase.room), 9,
+    'the room is built and prepared in one cycle and takes its first turn in it: +9, so +21 from the kill');
+});
+
+test('the skulls are sent on the slam cycle, one tick before the next slam', (t) => {
+  for (const speed of [7, 5, 4]) {
+    const { room, queue } = wardensFixture(t, { room: 'WARDENS_P3' });
+    room.phase = 2;
+    room.attackSpeed = speed;
+    room.floorRotation = 0;
+    room.skullAttack = false;
+    room.nextThreshold = 0;
+    room.phantoms = [];
+    room.siphons = [];
+    room.warden = wardensNpc({ id: 11762, x: 3934, y: 5152, hitpoints: 1000 });
+    room.warden.max = 1000;
+    room.attackTicks = speed + 1;
+    // The room's own cycle: it slams, then the players bring it under 80% a tick later.
+    assert.equal(wardensCountToSlam(room), speed, 'the slam of the phase, seven ticks at the normal speed');
+    queue.length = 0;
+    room.warden.setHitpoints(790);
+    room.tick();
+    const send = queue.find(({ ticks }) => ticks !== undefined);
+    assert.equal(1 + send.ticks, speed - 1,
+      `the crossing is one tick after the slam, so the send lands at the interval less one: ${speed - 1}`);
+    // Nothing is sent on the crossing itself: live waits for the slam cycle.
+    assert.equal(room.skullAttack, false, 'the skulls have not gone out yet');
+    for (let tick = 1; tick < send.ticks; tick += 1) room.tick();
+    assert.equal(room.floorRotation, 1, 'and no slam took the send’s tick');
+    send.action();
+    assert.equal(room.skullAttack, true, 'the skulls go out a tick before the slam would have');
+    const countdown = room.attackTicks;
+    room.tick();
+    assert.equal(room.attackTicks, countdown, 'and the slam that would have followed does not come');
+    assert.equal(room.floorRotation, 0, 'the skulls’ own fight takes the floor’s next rotation with them');
+  }
+});
+
+test('a shield form’s HUD is drawn blue and carries the shield already gone', (t) => {
+  let hud = () => {};
+  const { room, players: [player] } = wardensFixture(t, { emits: (name, event) => hud(name, event) });
+  const handlers = new Map();
+  require('../plugins/interface/BossHud.plugin').register({
+    core: require('../dist/plugins/PluginManager').PluginManager.getCoreApi(),
+    onCustomEvent: (name, handler) => handlers.set(name, handler),
+  });
+  hud = (name, event) => handlers.get(name)?.(event);
+
+  room.moving = wardensNpc({ id: 11753, x: 3797, y: 5152, hitpoints: 332 });
+  room.moving.max = 340;
+  room.forms = { magic: 11753, ranged: 11754 };
+  room.down = false;
+  room.openBossHud(room.moving);
+  const colours = () => player.sent.filter(([key]) => key === 'sendInterfaceColour').map(([, child, colour]) => [child, colour]);
+  assert.deepEqual(colours(), [[(303 << 16) | 14, 5280], [(303 << 16) | 15, 21088], [(303 << 16) | 16, 28480]],
+    'live draws a shield form’s bar blue: 303:14/15/16 are 5280/21088/28480 in 3 of 3 shield episodes');
+  const varbits = () => player.sent.filter(([key]) => key === 'sendVarbit').map(([, id, value]) => [id, value]);
+  assert.deepEqual(varbits().filter(([id]) => id === 6099 || id === 6100), [[6099, 8], [6100, 340]],
+    'and it carries 340 minus the shield standing — 8 left reads 8 of that subtraction’s low end');
+  // The value follows the shield down: with the shield gone the bar is full. The raid updates the HUD
+  // every tick, after the room's own turn.
+  room.moving.setHitpoints(0);
+  player.sent.length = 0;
+  room.updateBossHud();
+  assert.deepEqual(varbits().filter(([id]) => id === 6099), [[6099, 340]],
+    'at 0 shield left the HUD carries 340, as live’s 2567 does');
+  // The exposed Warden takes the HUD's own colours back.
+  room.down = true;
+  player.sent.length = 0;
+  room.openBossHud(room.moving);
+  assert.deepEqual(colours(), [[(303 << 16) | 14, 25600], [(303 << 16) | 15, 576], [(303 << 16) | 16, 800]],
+    'the exposed form and Tumeken use the default 25600/576/800');
+});
+
+test('the room’s NPCs carry live’s own overhead bars, and phase one’s charge drives one', (t) => {
+  const { room, Shared } = wardensFixture(t);
+  const bars = Shared.HEALTH_BAR;
+  room.build();
+  assert.deepEqual(room.obelisk.bar, { id: 20, width: 120 }, 'bar 20 on the obelisk, 55 sends in one kill');
+  assert.deepEqual(room.wardens.elidinis.npc.bar, { id: 36, width: 100 }, 'bar 36 on the phase-one wardens');
+  assert.deepEqual(room.wardens.tumeken.npc.bar, { id: 36, width: 100 });
+  room.addCharge(room.wardens.elidinis, 25);
+  assert.equal(room.wardens.elidinis.npc.getHitpoints(), 25, 'the charge is what its bar carries');
+  assert.equal(room.wardens.elidinis.npc.getMaxHitpoints(), 100, 'out of the bar’s own 100');
+  assert.equal(room.wardens.elidinis.npc.barShown, 1, 'and it is re-sent as the charge moves, as live does');
+
+  const final = wardensFixture(t, { room: 'WARDENS_P3' });
+  final.room.prepare({ startCycle: 0, wardenId: Shared.core().NpcIdentifiers.TUMEKENS_WARDEN_7, diedBefore: new Set() });
+  assert.deepEqual(final.room.warden.bar, { id: 21, width: 140 }, 'bar 21 on the final Warden, 163 sends');
+  assert.deepEqual(bars.WARDENS_EXPOSED, { id: 21, width: 140 });
+});
+
+test('the room is silent until the challenge and plays toa_boss_wardens from it', (t) => {
+  const { room, Shared, State } = wardensFixture(t);
+  const Music = Shared.core().Music;
+  assert.equal(Music.SILENCE_TRACK, 147);
+  room.stage = State.STAGE.IDLE;
+  // The area asks the player's room once a tick; a room's track replaces the arena's map music, and
+  // the Wardens' arena is mapped to the boss track - so the silence has to be named, not left over.
+  assert.equal(room.getMusicTrack(), Music.SILENCE_TRACK,
+    'silence (147) while the room is idle: live sends it 0-2 ticks after the rebuild');
+  room.stage = State.STAGE.STARTED;
+  assert.equal(room.getMusicTrack(), 735,
+    'toa_boss_wardens from the challenge, sent a tick after "Challenge started" as the other rooms’ are');
+  const final = wardensFixture(t, { room: 'WARDENS_P3' });
+  final.room.prepare({ startCycle: 0, wardenId: final.Shared.core().NpcIdentifiers.TUMEKENS_WARDEN_7, diedBefore: new Set() });
+  assert.equal(final.room.getMusicTrack(), 735, 'and the phase three room, which is always in its challenge');
+});
+
+test('the core shows no overhead bar, and every other NPC keeps live’s', (t) => {
+  const { room, spawns, Shared } = wardensFixture(t);
+  const Ids = Shared.core().NpcIdentifiers;
+  room.phase = 1;
+  room.down = true;
+  room.realTotal = 6080;
+  room.realHp = 6080;
+  room.forms = { magic: Ids.ELIDINIS_WARDEN_3, ranged: Ids.ELIDINIS_WARDEN_4, down: Ids.ELIDINIS_WARDEN_5, core: Ids.COL_00FFFF_CORE_COL };
+  room.moving = wardensNpc({ id: 11755, x: 3797, y: 5152, hitpoints: 6080 });
+  room.spawnCore(wardensPoint(3800, 5155));
+  assert.equal(room.core.isHealthBarVisible(), false,
+    'the core shows no bar at all: none of its 22 live hits sends one');
+  const coreNpc = spawns.at(-1);
+  assert.equal(coreNpc.isHealthBarVisible(), false);
+  // The room's other NPCs are untouched: they carry live's ids and keep their bars.
+  assert.equal(room.moving.isHealthBarVisible(), true);
+});
+})();

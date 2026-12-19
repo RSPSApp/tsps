@@ -313,8 +313,10 @@ of Xeric and Leechfin are excluded; those do not run through this loop.
   drops only at the park pond here.
 - When the feathers run out during a session, rsprox 1710 (revision 227) and five main-game
   recordings at revisions 241 and 242 (1001527, 1001787, 1001814, 1001941, and 1002090, as
-  reported) show "You don't have any suitable feathers left."; the loop keeps "You don't have any
-  feathers left.", which is the line at the click in 1710, 1718, and 1757.
+  reported) show "You don't have any suitable feathers left." after the last catch. A click with no
+  feathers at all is recorded only in the Leagues V recordings 1710, 1718 and 1757, which say "You
+  don't have any feathers left."; no main-game recording shows it, so it uses the same line as the
+  run-out.
 - Only one main-game recording shows a re-click with the timer running (105518, a fly rod; 1108
   t16426 agrees but is a Leagues VI world); nets, cages and harpoons follow it unrecorded, and
   Woodcutting's captures (docs/woodcutting.md). No recording shows 3-tick fishing, and

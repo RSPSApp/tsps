@@ -200,12 +200,14 @@ const BEAM_DAMAGE = [4, 8];
 const ORB_DAMAGE = [8, 12];
 const SEAL_GLOW_INTERVAL = 3;
 /**
- * Click -> "You swing your pick at the seal." +1 -> the first hit 3 ticks after the message, i.e. 4
- * ticks after the click (a rev-243 raid: 1778 -> 1779 -> 1782; 223/00014 1745 -> 1748), then a hit
- * every 3. The last hit -> "Challenge complete" +1.
+ * Click -> "You swing your pick at the seal." and the first swing animation +1 -> the first full swing (its
+ * animation, `mine_ore` and the Mining xp) +3, and the hit a tick after each swing, so the first hit is 4
+ * ticks after the click (a rev-243 raid: 1778 -> 1779 -> 1781 -> 1782; 223/00014 1745 -> 1748), then a
+ * swing and a hit every 3 (1781/1782, 1784/1785, ...). The last hit -> "Challenge complete" +1.
  */
-const SEAL_FIRST_SWING = 4;
+const SEAL_FIRST_SWING = 3;
 const SEAL_MESSAGE_DELAY = 1;
+const SEAL_HIT_DELAY = 1;
 const SEAL_SWING_INTERVAL = 3;
 const SEAL_BROKEN_DELAY = 1;
 const PHASE_FAILED_DELAY = 2;
@@ -783,9 +785,12 @@ class HetPuzzleRoom extends Raid.Room {
       Shared.statement(player, "You need a pickaxe to do that. You do not have a pickaxe which you have the Mining level to use.");
       return;
     }
-    // Click -> message a tick later -> the first hit 3 ticks after that (4 after the click).
-    this.later(SEAL_MESSAGE_DELAY, () => player.sendMessage("You swing your pick at the seal."));
-    player.performAnimation(sealSwing(pickaxe));
+    // Click -> the message and the opening swing animation a tick later -> the first full swing at +3 and its
+    // hit a tick after it.
+    this.later(SEAL_MESSAGE_DELAY, () => {
+      player.sendMessage("You swing your pick at the seal.");
+      player.performAnimation(sealSwing(pickaxe));
+    });
     if (this.miners.has(player)) return;
     this.miners.add(player);
     const swing = () => {
@@ -808,10 +813,16 @@ class HetPuzzleRoom extends Raid.Room {
     });
   }
 
+  /** The swing: its animation, sound and xp now, and the hit a tick after it, as live's are. */
   swingAtSeal(player, pickaxe) {
     player.performAnimation(sealSwing(pickaxe));
     Shared.sound(player, SOUND.SEAL_SWING);
     addMiningXp(player, MINING_XP_SEAL);
+    this.later(SEAL_HIT_DELAY, () => this.hitSeal(player, pickaxe));
+  }
+
+  hitSeal(player, pickaxe) {
+    if (!this.isStarted() || this.sealHealth <= 0) return;
     const dealt = Math.min(sealDamage(player, pickaxe), this.sealHealth);
     this.sealHealth -= dealt;
     Shared.damage(this.seal, dealt);

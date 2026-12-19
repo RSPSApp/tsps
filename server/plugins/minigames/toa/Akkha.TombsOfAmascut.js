@@ -74,8 +74,9 @@
  *   on the tile left, one a tick however far the run went (00553 8196-8197), and with Feeling
  *   Special another one tile ahead (00553 10320). Lives 7 ticks (every orb in 553/554).
  * - Detonate: message +2, tiles 8 after that (227/01753 1066-1074), 245-cycle white tint.
- * - Final stand: 9779 and 11793 at once, his bar reading 0 on that tick, 11794 and the heal at +2,
- *   vanish +4, 11795 and 11798s appear +5, orbs from +7 every 3 (03280 5908-5924). Each of his
+ * - Final stand: his bar reads 0 on the killing hit (2231), then 9779, 11793 and the line a tick on (2232),
+ *   11794 and the heal at +2, vanish +4, 11795 and 11798s appear +5 (2234, 2236, 2237), orbs from +7 every 3
+ *   (03280 5908-5924). Each of his
  *   hops is a telejump (2237, 2253, 2269): the model stays in view and the shadows do not move.
  * - The killing blow leaves the bar at 0, the death animation 9792 a tick later (him and all three
  *   shadows, their options and graphics cleared, the orbs gone), and the room over at +3 (2275-2278).
@@ -821,12 +822,12 @@ class AkkhaRoom extends Raid.Room {
     if (this.standing) return;
     const { NpcIdentifiers, Animation } = Shared.core();
     this.shadowsUp = true;
-    // Live sends the immune line and the shadows line on the same tick, one after the crossing hit
-    // (1867 hit -> 1868 messages, 4 of 4).
-    this.sayImmune();
+    // Live sends the shadows line and then the immune line, on the same tick one after the crossing hit
+    // (1867 hit -> 1868 messages, 4 of 4: 1868, 1925, 2017 and 2155).
     for (const player of this.challengePlayers()) {
       player.sendMessage(`${Shared.highlight("mag")}${first ? "Shadows appear throughout the room!" : "The shadows in the room are restored!"}</col>`);
     }
+    this.sayImmune();
     for (let i = 0; i < 4; i++) {
       if (this.shadows[i]) this.despawn(this.shadows[i]);
       const shadow = this.spawn(NpcIdentifiers.AKKHAS_SHADOW, { ...SHADOW_TILES[i], z: Z }, { points: 1 });
@@ -1109,13 +1110,22 @@ class AkkhaRoom extends Raid.Room {
     akkha.getCombat().reset();
     akkha.getMovementQueue().reset();
     akkha.getMovementQueue().setBlockMovement(true);
+    this.trailTicks = 0;
+    this.detonationTicks = 0;
+    // The transition itself is the tick after the hit: live's killing hit is 2231 (bar 0) and the message,
+    // 11793, 9779 and the shadows' 9792 are 2232, the heal 2234, the vanish 2236 and the hop 2237.
+    this.later(1, () => this.finalStandBegins());
+  }
+
+  /** The final stand's transition, a tick after the hit that took him to 0: the form, the line, the shadows' fall. */
+  finalStandBegins() {
+    const { Animation, NpcIdentifiers } = Shared.core();
+    const akkha = this.akkha;
     akkha.tint(TINT.NONE);
     akkha.setNpcTransformationId(NpcIdentifiers.AKKHA_5);
     akkha.performAnimation(new Animation(ANIMATION.FINAL_STAND));
     for (const player of this.challengePlayers()) player.sendMessage(`${Shared.highlight("mag")}Akkha makes his final stand!</col>`);
     for (const shadow of this.shadows) if (this.shadowAlive(shadow)) shadow.performAnimation(new Animation(ANIMATION.SHADOW_DEATH));
-    this.trailTicks = 0;
-    this.detonationTicks = 0;
     this.later(COLLAPSE_TICKS, () => {
       for (const shadow of this.shadows) if (shadow) this.despawn(shadow);
       this.shadows = [null, null, null, null];
@@ -1250,6 +1260,11 @@ function blockHit(hit) {
   hit.updateTotalDamage();
 }
 
+/** Live sends the hit reaction on a hitsplat that carries damage and never on a zero (0 of 30 zero-only ticks). */
+function dealsDamage(hit) {
+  return hit.getHits().reduce((sum, part) => sum + part.getDamage(), 0) > 0;
+}
+
 /** Immunities: the style he prays against, a shaded quadrant, immune shadows, the final stand. */
 function filterDamage(event) {
   const npc = event.npc;
@@ -1270,7 +1285,7 @@ function filterDamage(event) {
         // vanish and makes no hop, so a hit that reaches his remaining hitpoints does not count.
         if (landed > 0 && total < npc.getHitpoints()) room.finalHit(landed);
       }
-      room.hitReaction(npc);
+      if (dealsDamage(event.hit)) room.hitReaction(npc);
       return;
     }
     const prayed = { melee: CombatType.MELEE, ranged: CombatType.RANGED, magic: CombatType.MAGIC }[room.style];
@@ -1291,8 +1306,9 @@ function filterDamage(event) {
   } else {
     return;
   }
-  // toa_akkha_defend_01, an area sound of range 10 at his feet, once per hitsplat on him or a shadow.
-  room.hitReaction(npc);
+  // toa_akkha_defend_01, an area sound of range 10 at his feet, once per hitsplat on him or a shadow, and
+  // not on a hit that was blocked or clamped to nothing.
+  if (dealsDamage(event.hit)) room.hitReaction(npc);
 }
 
 function akkhaDowned(event) {

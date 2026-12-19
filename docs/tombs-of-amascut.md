@@ -526,7 +526,7 @@ one of those measurements; the room's own comment block carries the ticks.
 
 - **The strike clears the orbs of darkness.** Over 88 strikes in 20 rooms (87 in the 19 public rooms and one in the
   rev-243 raid), 175 of 175 orbs alive on the tick before the shield statue is struck are gone on the strike tick, and
-  none without a strike dies there. Each gets its `shadow_burst_impact` (379) a tile away from where it was: 110 one tile
+  none without a strike dies there. Each gets its `shadow_rush_impact` (379) a tile away from where it was: 110 one tile
   along its direction of travel, 24 on the orb's own tile and 41 on another adjacent tile. The strike's burst sound (179)
   accompanies 47 of the 175, so live sent one on at most 47 of the 88 strikes; the room sends one per strike, about twice
   that, and it is the one number here that is modelled rather than measured. The orb cadence is not reset: warnings keep
@@ -539,9 +539,11 @@ one of those measurements; the room's own comment block carries the ticks.
 - **A newborn orb starts on the tile that was warned about.** All 1886 captured orb adds land on a 382 warning's tile
   four ticks after it, and 1768 of their first steps are on the following tick. The room used to move an orb in the tick
   it was born, which reported it one tile along.
-- **Mining the seal** runs from the click: the swing message a tick later, the first hit 3 ticks after the message (4
-  after the click), then one every 3 ticks, and the room closes the tick after the hit that empties the seal. It used to
-  run 2 ticks early and close 1 tick late.
+- **Mining the seal** runs from the click: the swing message and the opening animation a tick later, the first full swing
+  (its animation, `mine_ore` and the Mining xp) 3 ticks after the click and its hit a tick after it (4 after the click),
+  then a swing and a hit every 3 ticks, and the room closes the tick after the hit that empties the seal (rev 243: click
+  1778, message 1779, swing 1781, hit 1782). It used to run 2 ticks early and close 1 tick late, with the swing's
+  animation and sound on the hit's tick.
 - **The rockfall** is 6 graphics at a delay of 15, drawn from the ring x 3674-3686 by y 5274-5286 less the block the
   statues stand in. 528 captured rockfall tiles cover 123 of those 129; the four small boxes the room used reached 56 of
   them, so half its bursts fell where live never draws one. Tiles repeat within a strike, as live's do.
@@ -563,12 +565,15 @@ full-inventory line, which no capture shows.
   cumulative damage matching each floor and the splat reporting the applied amount; the room used to let the crossing
   hit run past it every time (877, 651, 398, 166), which brought every later phase, and the enrage, forward. The clamp is
   applied before the hit lands, so the splat shows what was applied.
-- **His bar reads 0** on the final-stand transition and after the killing blow, as live's does. Writing 0 hitpoints does
-  not re-enter the fall: a flag marks the transition, so the death still comes from the last blow.
+- **His bar reads 0** on the hit that takes him down and after the killing blow, as live's does, and the final stand
+  itself - the line, the form and 9779 - comes the tick after that hit (2231 -> 2232; the heal 2234, the vanish 2236 and
+  the hop 2237). Writing 0 hitpoints does not re-enter the fall: a flag marks the transition, so the death still comes
+  from the last blow.
 - **A full attack cycle after the memory blast.** He reappears and attacks 6 ticks later (one cycle), where the room
   attacked 1-2 ticks later, which is the "too fast after a special" a player feels.
-- **His hit reaction** is `toa_akkha_defend_01` (5688) as an area sound of range 10 at his feet, once per hit on him or
-  on a shadow (117 in one live room; a hit that rolls two parts is still one hitsplat). Both captures carry it on the hit
+- **His hit reaction** is `toa_akkha_defend_01` (5688) as an area sound of range 10 at his feet, once per hitsplat that
+  carries damage on him or on a shadow (117 in one live room; a hit that rolls two parts is still one hitsplat, and a hit
+  blocked to a 0 sends none: 0 of 30 such ticks). Both captures carry it on the hit
   tick as an area sound and never as a synth on the attacker, so the shared combat-sound table never sends it for him:
   the miner's scoped list keeps it for the other NPC that makes it and leaves it to the room.
 - **Wording and ordering:** the trailing orbs materialise *around* you, and the "Akkha is currently immune" line goes out
@@ -598,7 +603,7 @@ full-inventory line, which no capture shows.
   both, so melee asks for a two-tile range and the room's own reach check is what holds him to one tile.
 - **The living shadows do not stop him:** his footprint enters one 9 times in a live kill and he stands on a shadow's own
   tile on 5 ticks. He walks through NPCs; he keeps his own tiles, and players still stop him.
-- **A threshold's two lines come one tick after the crossing hit** (the immune line, then the shadows; live 4 of 4). The
+- **A threshold's two lines come one tick after the crossing hit** (the shadows line, then the immune line; live 4 of 4). The
   room's tick already sees the hit the tick after it landed and deferred the shadow spawn once more, which put both at +2.
 - **A blast's damage is taken a tick after it is sent**, from the tile the player stands on then: 6 of 6 steps out of a
   blasted quadrant were not hit, where the room hit all 23 dodges in two runs on the send tick. The far half lands a

@@ -6079,7 +6079,7 @@ test('the strike and the completion shake the camera, and it comes back afterwar
   assert.deepEqual(runLater(), [2], 'and back 2 ticks later');
 });
 
-test('the seal is struck from click+1 and hit from click+4, and the room closes a tick after the last hit', (t) => {
+test('the seal swing starts on click+1, swings fully on click+3 and is hit a tick after, and the room closes a tick after the last hit', (t) => {
   const { room, player, State, queue, runLater } = hetFixture(t);
   const { ItemIdentifiers: Items } = require('../dist/util/ItemIdentifiers');
   Object.assign(player, {
@@ -6093,13 +6093,24 @@ test('the seal is struck from click+1 and hit from click+4, and the room closes 
   room.sealHealth = 1;
   room.seal = toaFakeNpc({ id: 11706, x: 3679, y: 5279, z: 0 });
   room.complete = () => { room.completed = true; };
+  const animations = [];
+  player.performAnimation = (animation) => animations.push(animation);
   room.destroySeal(player);
-  assert.deepEqual(queue.map((entry) => entry.ticks).slice(0, 2), [1, 4],
-    'the swing message a tick after the click, the first hit 3 ticks after it');
+  // Live (1778 click): the message and the opening 9481 at 1779, then 9481 + `mine_ore` at 1781 and the 19 at
+  // 1782 - the hit is the tick after the swing - and again 1784 -> 1785, every three.
+  assert.deepEqual(queue.map((entry) => entry.ticks).slice(0, 2), [1, 3],
+    'the swing message a tick after the click, the first full swing 3 after the click');
   assert.deepEqual(player.messages, [], 'nothing on the click tick itself');
-  assert.deepEqual(runLater(), [1, 4], 'the message, then the hit three ticks after it');
+  assert.equal(animations.length, 0, 'and no animation on the click tick: live sends 9481 with the message');
+  const mined = () => player.sent.filter(([key, id]) => key === 'sendSound' && id === 3600).length;
+  assert.deepEqual(runLater(), [1, 3], 'the message with its animation, then the first swing');
   assert.ok(player.messages.includes('You swing your pick at the seal.'), 'the message lands with the +1');
-  assert.equal(room.sealHealth, 0, 'the swing lands on the seal');
+  assert.equal(animations.length, 2, 'the opening animation with the message and the swing animation');
+  assert.equal(mined(), 1, 'the swing plays mine_ore on its own tick');
+  assert.equal(room.sealHealth, 1, 'but the hit is not on the swing tick');
+  assert.equal(queue[0].ticks, 1, 'it is a tick after it');
+  runLater();
+  assert.equal(room.sealHealth, 0, 'the swing lands on the seal a tick after the swing (live 1781 -> 1782)');
   assert.equal(queue[0].ticks, 1, 'the room completes 1 tick after the last hit (live 1800 -> 1801)');
   runLater();
   assert.equal(room.completed, true);
@@ -6251,7 +6262,7 @@ test('his bar reads 0 at the final stand and after the killing blow, which close
   const Downed = require('../plugins/minigames/toa/Akkha.TombsOfAmascut')._test.akkhaDowned;
   room.complete = () => { room.completed = true; };
   room.finalStand();
-  assert.equal(room.akkha.hitpoints, 0, 'live’s bar reads 0 on the transition tick (2231), not 1');
+  assert.equal(room.akkha.hitpoints, 0, 'live’s bar reads 0 on the killing hit (2231), not 1');
   assert.equal(room.standing, true);
   assert.equal(room.falling, false, 'the transition flag is cleared again');
   // The 0 hitpoints must not re-enter the fall: that would jump straight to the death.
@@ -6264,8 +6275,11 @@ test('his bar reads 0 at the final stand and after the killing blow, which close
   assert.equal(room.dying, false,
     'a hit while the bar reads 0 does not close the room early (a defensive invariant: nothing can land there, '
     + 'the engine drops a hit on a target at 0 hitpoints or one that is untargetable)');
+  assert.deepEqual(room.akkha.animations, [], 'the transition itself is not on the hit tick');
+  assert.deepEqual(runLater(), [1], 'it comes a tick after the hit that took him to 0 (live 2231 -> 2232)');
+  assert.deepEqual(room.akkha.animations, [9779], 'with 9779');
   runLater();
-  assert.equal(room.akkha.hitpoints, 200, 'and the 20% restore lands two ticks later (live 2234)');
+  assert.equal(room.akkha.hitpoints, 200, 'and the 20% restore lands two ticks after the transition (live 2234)');
   assert.equal(room.standReady, true, 'from then a hit is the killing blow');
   room.akkha.hitpoints = 0;
   room.akkha.animations.length = 0;
@@ -6315,9 +6329,10 @@ test('the immune line goes out with the shadows, not on the crossing tick', (t) 
   const { room, player } = akkhaFixture(t);
   player.messages.length = 0;
   room.spawnShadows(true);
-  assert.equal(player.messages[0], '@mes_hl_mag@Akkha is currently immune to your attacks, but his shadows are still disrupted.</col>',
-    'both lines on the same tick, one after the hit (live 1867 -> 1868, 4 of 4)');
-  assert.equal(player.messages[1], '@mes_hl_mag@Shadows appear throughout the room!</col>');
+  assert.equal(player.messages[0], '@mes_hl_mag@Shadows appear throughout the room!</col>',
+    'the shadows line first, both lines on the same tick, one after the hit (live 1867 -> 1868, 4 of 4)');
+  assert.equal(player.messages[1], '@mes_hl_mag@Akkha is currently immune to your attacks, but his shadows are still disrupted.</col>',
+    'and the immune line second (1868, 1925, 2017 and 2155)');
   player.messages.length = 0;
   room.immune = false;
   room.isImmune = () => true;
@@ -6405,6 +6420,7 @@ test('his enrage hops are telejumps, so he never blinks out of view for a tick',
   const moves = [];
   room.akkha.moveTo = (location) => moves.push(location);
   room.finalStand();
+  runLater();
   runLater();
   assert.equal(room.akkha.jumps.length, 1, 'the hop onto his stand is a telejump (live 2237)');
   assert.deepEqual(moves, [], 'never a moveTo');
@@ -6560,9 +6576,9 @@ test('the immune and shadow lines come one tick after the crossing hit, in the r
   // The crossing hit lands after that tick and stops exactly on the floor (live 872 of 1,090).
   room.akkha.hitpoints = 872;
   room.tick();
-  assert.deepEqual(player.messages, ['@mes_hl_mag@Akkha is currently immune to your attacks, but his shadows are still disrupted.</col>',
-    '@mes_hl_mag@Shadows appear throughout the room!</col>'],
-  'both lines on the tick after the hit, as live (1867 -> 1868, 4 of 4)');
+  assert.deepEqual(player.messages, ['@mes_hl_mag@Shadows appear throughout the room!</col>',
+    '@mes_hl_mag@Akkha is currently immune to your attacks, but his shadows are still disrupted.</col>'],
+  'both lines on the tick after the hit, the shadows line first, as live (1867 -> 1868, 4 of 4)');
   assert.equal(room.shadows.filter(Boolean).length, 4, 'and the shadows are there with them');
   assert.equal(queue.filter((entry) => entry.ticks === 1).length, 0,
     'nothing is deferred a further tick, which put the lines at +2');
@@ -6610,6 +6626,26 @@ test('an unstable orb slides, faces its own direction, and ends at a wall withou
   assert.equal(despawned.mock.callCount(), 1, 'gone, silently');
 });
 
+test('his hit reaction goes out on a hit that deals damage and never on one that was blocked to nothing', (t) => {
+  const { room, player, Shared } = akkhaFixture(t);
+  const filterDamage = require('../plugins/minigames/toa/Akkha.TombsOfAmascut')._test.filterDamage;
+  const { CombatType } = Shared.core();
+  const hit = (damage, type) => Object.assign(damageHit(damage), { getCombatType: () => type, getAttacker: () => player });
+  const reactions = () => player.sent.filter(([key, id]) => key === 'sendAreaSound' && id === 5688).length;
+  room.style = 'melee';
+  room.isImmune = () => false;
+  room.clampToFloor = () => {};
+  // Live (930108): 0 of the 30 ticks where he or a shadow took only a 0 carry 5688, 116 of the 128 with damage one.
+  player.sent.length = 0;
+  filterDamage({ npc: room.akkha, hit: hit(10, CombatType.MELEE) });
+  assert.equal(reactions(), 0, 'the prayed style is blocked to 0: no reaction');
+  filterDamage({ npc: room.akkha, hit: hit(10, CombatType.RANGED) });
+  assert.equal(reactions(), 1, 'another style lands: one reaction');
+  room.isImmune = () => true;
+  filterDamage({ npc: room.akkha, hit: hit(10, CombatType.RANGED) });
+  assert.equal(reactions(), 1, 'while he is immune the hit is a 0 and sends none');
+});
+
 test('the killing blow in the final stand does not count towards a hop', (t) => {
   const { room, player, runLater, Shared } = akkhaFixture(t);
   const filterDamage = require('../plugins/minigames/toa/Akkha.TombsOfAmascut')._test.filterDamage;
@@ -6643,11 +6679,12 @@ test('the killing blow in the final stand does not count towards a hop', (t) => 
 });
 
 test('the room’s lines use the client’s highlight tags, and an orb’s spawn sound is at the orb', (t) => {
-  const { room, player, Shared } = akkhaFixture(t);
+  const { room, player, Shared, runLater } = akkhaFixture(t);
   room.challengePlayers = () => [player];
   player.messages.length = 0;
   room.spawnShadows(true);
   room.finalStand();
+  runLater();
   room.trailTicks = 21;
   room.tickTimers();
   room.trailTicks = 1;
@@ -6698,6 +6735,7 @@ test('the seal’s mining damage reaches both of the raid’s damage counters', 
   room.complete = () => {};
   player.sent.length = 0;
   room.destroySeal(player);
+  runLater();
   runLater();
   assert.equal(member.damageDone > 0, true, 'the raid’s total counts the mining damage');
   assert.equal(member.roomDamageDone, member.damageDone, 'and so does this challenge’s counter');

@@ -1119,7 +1119,7 @@ This table lists bundled plugins that have a description. The world config page 
 | `RottenTomatoCrate` | RottenTomatoCrate | objects | yes | Opens Pelters' Veg Stall, the rotten tomato shop, from the crates by the pillories in Varrock, Seers' Village, Yanille and Hosidius. (members only) |
 | `SandPiles` | SandPiles | objects | yes | Look on a sand pile says whether it is large, medium or small. |
 | `ScenerySearch` | ScenerySearch | objects | yes | Searching haystacks and hay bales, which can hide a needle or prick you, plain crates, boxes, sacks, bookcases and book shelves, which hold nothing, Wydin's potato and cabbage crates in Port Sarim, which give one at a time, chicken coops, which give an egg on every search, and the Icyene Graveyard's mud mound, dug with a spade. |
-| `SceneryTake` | SceneryTake | objects | yes | Taking small fishing nets, which stay for the next taker, and the spade in Rimmington mine and its other places, which comes back after 30 seconds. |
+| `SceneryTake` | SceneryTake | objects | yes | Taking small fishing nets, which stay for the next taker, and the spade in Rimmington mine and its other places, which comes back 77 ticks after it is taken. |
 | `Signposts` | Signposts | objects | yes | Reading the guide signposts near Lumbridge, Draynor and Falador, opening the compass interface and moving the camera as the client expects. |
 | `StreakInfo` | StreakInfo | objects | yes | Reading Edgeville's Streak info noticeboard opens the Target World streaks board, with no hunter or rogue streak as there are no Target Worlds. |
 | `SwampBubbles` | SwampBubbles | objects | yes | Lets players Suck on swamp bubbles to fill their ogre bellows with swamp gas, as in Big Chompy Bird Hunting. (members only) |

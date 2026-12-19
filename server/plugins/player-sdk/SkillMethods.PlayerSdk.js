@@ -261,7 +261,10 @@ function build(core) {
     let runes = [];
     try { runes = spell.itemsRequired?.(null) ?? []; } catch { runes = []; }
     add({ skill: "magic", kind: "cast", name, level, xp: Number(spell.baseExperience?.()) || null, inputs: runesOf(runes), at: { spell: name },
-      members: spell.members === true, ...gated([bookQuest(spell.getSpellbook?.())]) });
+      // The spell's own flag (Iban Blast, the waves and surges, Tele Block; Bind and Snare are free, tests/standard-binding-spells.test.cjs), and every spell of another book (Wiki: the Ancient,
+      // Lunar and Arceuus spellbooks are members only), whose definitions do not set it.
+      members: spell.members === true || (spell.getSpellbook?.() ?? core.MagicSpellbook?.NORMAL) !== core.MagicSpellbook?.NORMAL,
+      ...gated([bookQuest(spell.getSpellbook?.())]) });
   }
   // The teleports of the normal and Ancient spellbooks (SpellTeleports): runes, level, experience, and where each lands, as the
   // spellbook's tooltip and the wiki give them. `teleport` is the centre of the 5x5 square a standard teleport lands in (the

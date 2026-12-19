@@ -157,6 +157,10 @@ test("skillMethods: Magic casts list their runes, and the spellbook teleports ar
   assert.deepEqual(result.filter((m) => m.at.teleport !== undefined && !m.members).map((m) => m.name).sort(),
     ["Falador Teleport", "Lumbridge Teleport", "Varrock Teleport"]);
   assert.equal(named("Wind Strike").members, false);
+  // Combat spells: the free ones of the normal book are free (Bind and Snare too, as standard-binding-spells pins); Tele Block and every
+  // Ancient and Arceuus spell are members (Wiki).
+  assert.deepEqual(["Fire Blast", "Crumble Undead", "Bind", "Snare"].map((n) => named(n).members), [false, false, false, false]);
+  assert.deepEqual(["Teleblock", "Ice Barrage", "Smoke Rush", "Ghostly Grasp", "Dark Lure"].map((n) => named(n).members), [true, true, true, true, true]);
   assert.equal(varrock.quests, undefined, "an ungated cast names no quest");
   // The quests the game checks before the cast (SpellTeleports' QUEST_LOCKED_SPELLS, Watchtower, Ape Atoll, the Ancient book).
   assert.deepEqual(named("Ardougne Teleport").quests, ["Plague City"]);

@@ -757,7 +757,7 @@ function defineDoorData({ ObjectIdentifiers: O, Sound }) {
       closeTicks: 3,
     }),
     // The fence gate east of Varrock by the quetzal platform (rsprox 232/3228 ticks 561-568, 642-644,
-    // 931-937; 232/3227 tick 4504; 232/3231 tick 288): vm_fencing_invisible_wall in the doorway, both
+    // 931-937; 232/3227 ticks 4502-4516; 232/3231 ticks 286-294): vm_fencing_invisible_wall in the doorway, both
     // leaves swung west, the player walks across the next tick and the gate is back two ticks after
     // it opened. No synth is sent for it.
     Object.freeze({

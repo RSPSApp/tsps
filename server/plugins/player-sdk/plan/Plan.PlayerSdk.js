@@ -123,6 +123,9 @@ function update(id, changes, { applyToRuns = false } = {}) {
     const values = Plans.resolveVariables(saved, Object.fromEntries(Object.entries(record.values ?? {}).filter(([name]) => specs[name])));
     const rows = Plans.expand(saved, values);
     const spec = record.trigger && saved.trigger ? triggerSpec(saved, undefined, undefined, values) : null;
+    record.onDeath = saved.onDeath ?? null;
+    record.onKill = saved.onKill ?? null;
+    record.noBotDrops = saved.noBotDrops ?? null;
     runs.push(Plans.applyRows(name, rows, {
       deployBots, removeBot: (bot) => need().removeBot(bot), setParams: (bot, params, replace) => need().setParams(bot, params, replace),
       play: (args) => need().play(args), unplay: (player) => need().unplay(player), setup: setUpPlayer,

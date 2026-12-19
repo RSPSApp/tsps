@@ -312,7 +312,7 @@ function activateSpecial(context, special) {
   if (!canSpecTarget(player, target, special) || !S.client.queries.canAttack(player, target)) return false;
   if (!S.client.read.specialActive(player)) {
     equipStyleGear(player, special.style);
-    if (S.client.read.autocastSpell(player) != null) S.client.read.client(player).write.autocastOff();
+    if (S.client.read.autocastSpell(player) != null) S.client.read.client(player).client.write.autocastOff();
     PvpEffects.specialAttack(player);
   }
   // Equipping clears the previous attack. The special and Attack clicks queue in order.

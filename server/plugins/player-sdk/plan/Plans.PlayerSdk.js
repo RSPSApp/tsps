@@ -1237,9 +1237,9 @@ function startKeeper(S, deps) {
   // onDeath: once the player is back up (respawned, not dying), the plan's actions run, as a trigger's would.
   const stopDeaths = S.every(2, () => {
     for (const [key, death] of [...keeper.dead]) {
-      const { victim } = death;
-      if (victim?.isRegistered?.() === false || Date.now() - death.since > 60000) { keeper.dead.delete(key); continue; }
-      if ((victim?.getHitpoints?.() ?? 1) <= 0 || victim?.isDyingReturn?.()) continue;
+      const victim = S.resolve(death.victim);
+      if (!victim || !victim.isRegistered() || Date.now() - death.since > 60000) { keeper.dead.delete(key); continue; }
+      if (victim.getHitpoints() <= 0 || victim.isDyingReturn()) continue;
       keeper.dead.delete(key);
       try {
         runDeath(death.name, deps);

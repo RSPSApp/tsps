@@ -28,7 +28,7 @@ function fightMonster(player, npc, state, nowMs) {
       PvpEffects.equip(player, melee.weaponId, melee.slot);
     } else {
       // A quest-locked switch can fail. Fight unarmed instead of retrying the same click.
-      S.client.read.client(player).write.useEquipmentItem(data().slots.weapon);
+      S.client.read.client(player).client.write.useEquipmentItem(data().slots.weapon);
     }
   } else {
     state.pvp.triedBackup = null;

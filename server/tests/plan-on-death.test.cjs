@@ -6,6 +6,7 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 require("./helpers/sdk-core.cjs");
+const { ClientQueries } = require("../plugins/player-sdk/Queries.PlayerSdk");
 const Plan = require("../plugins/player-sdk/plan/Plan.PlayerSdk");
 const Plans = require("../plugins/player-sdk/plan/Plans.PlayerSdk");
 
@@ -59,13 +60,16 @@ test("without onDeath a death changes nothing: no actions, no setup, the bot sta
 test("the keeper runs a death's actions once the player is back up, not while it is dying", () => {
   start({ rows: [{ script: "fighter", count: 1, setup: KIT, onDeath: ["regear"] }] });
   const handlers = {}; const timers = [];
-  const S = { on: (name, fn) => { handlers[name] = fn; }, every: (_n, fn) => { timers.push(fn); return () => {}; }, name: (p) => p.name, log: () => {}, players: () => [], location: () => null, realPlayersInWilderness: () => [] };
+  const S = { on: (name, fn) => { handlers[name] = fn; }, every: (_n, fn) => { timers.push(fn); return () => {}; }, name: (p) => p.name, resolve: ClientQueries.playerOf, log: () => {}, players: () => [], location: () => null, realPlayersInWilderness: () => [] };
   const stop = Plans.startKeeper(S, deps());
-  const victim = { name: "Bot1", hp: 0, dying: true, getHitpoints() { return this.hp; }, isDyingReturn() { return this.dying; }, isRegistered: () => true };
-  handlers["player:defeated"]({ victim });
+  const victim = { getUsername: () => "Bot1", hp: 0, dying: true, getHitpoints() { return this.hp; }, isDyingReturn() { return this.dying; }, isRegistered: () => true };
+  handlers["player:defeated"]({ victim: ClientQueries.handleOf(victim) });
   for (const tick of timers) tick();
   assert.deepEqual(log, [], "still dying: nothing yet");
-  victim.hp = 10; victim.dying = false;
+  victim.hp = 10;
+  for (const tick of timers) tick();
+  assert.deepEqual(log, [], "health restored but still dying");
+  victim.dying = false;
   for (const tick of timers) tick();
   assert.deepEqual(log, [["setup", "Bot1", JSON.stringify(KIT)]]);
   for (const tick of timers) tick();
@@ -85,4 +89,19 @@ test("restore puts the bot back as it logged in (the host's loadout), through th
   assert.deepEqual(Plans.runDeath("Bot1", { ...deps(), restore: (name) => restored.push(name) }), ["restore", "return"]);
   assert.deepEqual(restored, ["Bot1"]);
   assert.equal(JSON.parse(fs.readFileSync(path.join(__dirname, "../plugins/bots/plans/default/default-pvp_fighter.json"), "utf8")).onDeath, undefined);
+});
+
+test("live edits replace and clear plan defaults while keeping row overrides", () => {
+  start({ noBotDrops: true, rows: [{ script: "fighter", count: 1 }, { script: "fighter", count: 1, noBotDrops: true, onDeath: "stop" }] });
+  const live = { applyToRuns: true };
+  Plan.update("crew", { onDeath: "return", onKill: "restore", noBotDrops: false }, live);
+  assert.deepEqual(Plans.runDeath("Bot1", deps()), ["return"]);
+  assert.deepEqual(Plans.runKill("Bot1", deps()), ["restore"]);
+  assert.equal(Plans.noBotDrops("Bot1"), false);
+  assert.equal(Plans.noBotDrops("Bot2"), true);
+  Plan.update("crew", { onDeath: null, onKill: null, noBotDrops: true }, live);
+  assert.equal(Plans.deathActions("Bot1"), null);
+  assert.equal(Plans.killActions("Bot1"), null);
+  assert.equal(Plans.noBotDrops("Bot1"), true);
+  assert.deepEqual(Plans.runDeath("Bot2", deps()), ["stop"]);
 });

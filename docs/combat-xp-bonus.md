@@ -130,6 +130,27 @@ taken as such a value wherever the formula does not give it.
 
 ## Raids and other scaled NPCs
 
+The Wiki gives one NPC id different values where its stats scale (the large Muttadile, 7561: 20% in
+Normal and 32.5% in Challenge Mode), and Jagex's Bounty Hunter update above says NPC XP modifiers scale
+with hitpoints (naming Zebak). The formula on the instance's own stats follows that:
+
+- The Chambers of Xeric table (`Monsters.ChambersOfXeric.js`) now holds each monster's melee strength
+  bonus in slot 6, from the same source as its other bonuses (osrs-dps-calc `cdn/json/monsters.json`,
+  `offensive.str`). A solo raider on 99 Hitpoints and 126 combat scales Tekton to the Wiki's stats for
+  each version, and the formula gives the Wiki's four values.
+- The Theatre of Blood, the Tombs of Amascut and the Fractured Archive scale hitpoints only
+  (`setMaxHitpoints`), which the formula reads. rsprox 14 shows the Baboon Brawler's two versions at
+  their own stats (11709 x1.125, ticks 2701-2771; 11712 x1.175, ticks 2928-2979); no recording shows
+  scaled hitpoints moving the bonus.
+- The Theatre of Blood bosses' and Ocellus' fought forms have stats and follow the formula on their
+  scaled hitpoints. The Theatre of Blood bosses' infobox values match the formula at a team of five's
+  hitpoints, so a smaller team gets less: Normal Nylocas Vasilias gives 17.5% for teams of one to
+  three, where the Wiki gives 20%. The hand-set file's rows for these bosses sit on waiting, transition
+  and death forms that no XP-paying hit reaches, apart from Ocellus' second phase (16675 and 16676).
+- Plugins that give a boss other levels keep its bonuses from the definition: Leviathan, Vardorvis,
+  Yama's contracts (Yama keeps the Wiki's 82.5% from the hand-set file), Xarpus, TzHaar-Ket-Rak's
+  challenges and the Echo bosses (whose Wiki profiles carry the same melee strength bonus as the
+  normal boss). Vardorvis and Xarpus also change their levels during the fight (see above).
 - The awakened Whisperer's override held only her levels, which left her bonuses at 0 for the formula
   and in combat. It now keeps her own bonuses, which the Wiki's Awakened infobox (The Whisperer,
   revision 15432211) gives unchanged, so the formula gives 150% (82.5% post-quest; the Wiki leaves both

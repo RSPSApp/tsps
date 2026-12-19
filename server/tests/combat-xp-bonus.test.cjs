@@ -297,6 +297,22 @@ test('ids whose Wiki versions share one value keep it, ids the data has no stats
   }
 });
 
+test("Chambers of Xeric scaling: Tekton gives the Wiki's 35 / 52.5 / 50 / 77.5% at each version's stats", t => {
+  const Monsters = require('../plugins/minigames/cox/Monsters.ChambersOfXeric');
+  // A solo raider on 99 Hitpoints and 126 combat scales Tekton to the stats the Wiki lists for each version.
+  const solo = (challenge) => ({ size: 1, maxCombat: 126, maxHitpoints: 99, challenge });
+  for (const [challenge, normal, enraged] of [[false, 1.35, 1.525], [true, 1.5, 1.775]]) {
+    const tekton = spawn(t, core.NpcIdentifiers.TEKTON);
+    Monsters.apply(tekton, solo(challenge));
+    assert.equal(tekton.getCombatXpMultiplier(), normal, `Tekton (Normal${challenge ? ', Challenge Mode' : ''})`);
+    Monsters.restat(tekton, core.NpcIdentifiers.TEKTON_ENRAGED_, solo(challenge));
+    assert.equal(tekton.getCombatXpMultiplier(), enraged, `Tekton (Enraged${challenge ? ', Challenge Mode' : ''})`);
+  }
+  const party = spawn(t, core.NpcIdentifiers.TEKTON);
+  Monsters.apply(party, { size: 5, maxCombat: 126, maxHitpoints: 99, challenge: false });
+  assert.ok(party.getCombatXpMultiplier() > 1.35, 'a bigger party scales its stats and its bonus up');
+});
+
 test("the awakened Whisperer keeps her bonuses: the formula gives the Wiki's stats' 150%, post-quest 82.5%", t => {
   const Common = require('../plugins/bosses/whisperer/Common.Whisperer');
   Common.init(PluginManager.createApi('CombatXpBonusWhispererTest'));

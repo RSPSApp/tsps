@@ -192,8 +192,12 @@ function requirementsOf(spec, where) {
     for (const key of Object.keys(alternative)) {
       if (!REQUIREMENT_KEYS.has(key)) throw new Error(`agility-shortcuts.json: unknown requirement "${key}" (${where})`);
     }
-    // A quest's refusal goes to ObstacleRunner.sendMessage like levelMessage, so it is checked the same way.
+    // Each refusal goes to ObstacleRunner.sendMessage like levelMessage, so it is checked the same way:
+    // a missing one would make unmet() return nothing and let the player through.
     for (const quest of [].concat(alternative.quest ?? [])) levelMessageOf(quest?.message, where, "quest message");
+    for (const item of [].concat(alternative.equipped ?? [])) levelMessageOf(item?.message, where, "equipped message");
+    for (const item of [].concat(alternative.items ?? [])) levelMessageOf(item?.message, where, "items message");
+    if (alternative.diary) levelMessageOf(alternative.diary.message, where, "diary message");
     return alternative.steps ? { ...alternative, steps: template(alternative.steps, where) } : alternative;
   });
 }

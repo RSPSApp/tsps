@@ -902,7 +902,7 @@ function tick(run) {
     fight.npc.setFlag?.("interaction:keep", true);
     fight.npc.setMobileInteraction?.(run.player);
   }
-  Hud.update(run);
+  Hud.tick(run);
   if (fight.phase === ENRAGED && --fight.enragedSandIn <= 0) {
     fight.enragedSandIn = SAND.enragedEvery;
     placeSand(run, Patterns.sandTargets(tileOf(run.player), 1, run.random, (tile) => Hazards.hasSand(run, tile)));

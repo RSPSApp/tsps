@@ -1,6 +1,6 @@
 "use strict";
-// sdk.data.item(id).ranged: which ammunition a ranged weapon fires and how far it reaches, as the wiki lists them, read from TSPS's own
-// RangedData (the table ranged combat fires from), so a script can choose arrows for its bow before it wields it.
+// sdk.data.item(id).ranged: which ammunition a ranged weapon fires (TSPS's RangedData, the table ranged combat fires from) and how far it
+// reaches (as combat works it out, WeaponProfiles), so a script can choose arrows for its bow before it wields it.
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const { scenario } = require("./helpers/scenario.cjs");
@@ -13,7 +13,12 @@ test("sdk.data.item: a bow names the arrows it fires and its range; a thrown wea
   assert.ok(!shortbow.ammo.includes(items.STEEL_ARROW), "a plain shortbow does not fire steel arrows");
   assert.deepEqual([shortbow.distance, shortbow.selfAmmo], [7, false]);
   assert.ok(item(items.OAK_SHORTBOW).ranged.ammo.includes(items.STEEL_ARROW));
-  assert.equal(item(items.LONGBOW).ranged.distance, 9);
+  // The range combat uses (the cache's attack range): a longbow reaches 10 (Wiki), an Armadyl crossbow 8; Longrange adds 2, up to 10.
+  assert.deepEqual([item(items.LONGBOW).ranged.distance, item(items.LONGBOW).ranged.longRange], [10, 10]);
+  assert.deepEqual([item(items.ARMADYL_CROSSBOW).ranged.distance, shortbow.longRange], [8, 9]);
+  // A dragon-tier crossbow's bolts, each once.
+  const bolts = item(items.DRAGON_CROSSBOW).ranged.ammo;
+  assert.ok(bolts.length > 0 && new Set(bolts).size === bolts.length, "no bolt listed twice");
   assert.equal(item(items.BRONZE_DART).ranged.selfAmmo, true);
   assert.equal(item(items.BRONZE_SCIMITAR).ranged, null);
   // The same table the game fires from: RangedWeapon.forItem answers what getFor answers for the wielded item.

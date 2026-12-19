@@ -43,19 +43,21 @@ function specialRecord(core, special, weaponId) {
 }
 
 /**
- * A ranged weapon as the wiki describes it, from TSPS's own RangedData (the table its ranged combat fires from): `ammo`, the ids
- * of the ammunition it fires (empty for none listed); `selfAmmo`, it is its own ammunition (darts, knives, thrown axes);
- * `distance` and `longRange`, its attack range in tiles on the other styles and on Longrange. Null for an item that is not one.
+ * A ranged weapon as the wiki describes it: `ammo`, the distinct ids of the ammunition it fires (RangedData, the table ranged combat
+ * fires from; empty for none listed); `selfAmmo`, it is its own ammunition (darts, knives, thrown axes); `distance` and `longRange`,
+ * its attack range in tiles on the other styles and on Longrange, as combat works it out for the wielder (WeaponProfiles: the
+ * item's profile, the cache's attack range, its weapon type; Longrange adds 2, capped at 10). Null for an item that is not one.
  */
 function rangedRecord(core, itemId) {
   const weapon = core.RangedWeapon?.forItem?.(itemId);
   if (!weapon) return null;
-  const type = weapon.getType?.();
+  const distance = core.WeaponProfiles.itemAttackDistance(itemId, core.ItemDefinition.forId(itemId)?.getWeaponInterface?.(), 6);
   return Object.freeze({
-    ammo: Object.freeze((weapon.getAmmunitionData?.() ?? []).map((ammo) => ammo.getItemId()).filter((id) => Number.isInteger(id))),
+    // Several RangedWeapon entries share a bolt list (the dragon-tier crossbows), so an id can repeat: each is listed once.
+    ammo: Object.freeze([...new Set((weapon.getAmmunitionData?.() ?? []).map((ammo) => ammo.getItemId()).filter((id) => Number.isInteger(id)))]),
     selfAmmo: Boolean(core.RangedWeapon.getSelfAmmo?.(itemId)),
-    distance: Number(type?.getDefaultDistance?.()) || null,
-    longRange: Number(type?.getLongRangeDistance?.()) || null,
+    distance,
+    longRange: core.WeaponProfiles.longRangeDistance(distance),
   });
 }
 

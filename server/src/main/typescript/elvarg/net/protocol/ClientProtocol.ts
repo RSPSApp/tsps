@@ -241,7 +241,7 @@ export type NpcView = Tile & ActorUpdateView & {
   tint?: { startCycle: number; endCycle: number; hue: number; saturation: number; lightness: number; weight: number };
   /** Its walk step is sent as a crawl (half walking speed on the client). */
   crawl?: boolean;
-  /** false: a move this tick is re-added without the jump flag, so clients walk it (NPC.teleportInView). */
+  /** false: a move this tick is re-added without the jump flag, so clients walk it (NPC.teleportInView) or glide it (NPC.exactMove). */
   jump?: boolean;
   /** The boat/static ship this NPC stands on (its deck) rather than the main world. */
   worldView?: number;

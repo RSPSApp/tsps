@@ -2727,7 +2727,7 @@ animation and the completing flower also blooms. See [Vale Totems](../../docs/va
 - **Ents and penguins** (overlay): a step onto an ent trail flower; an ent seed exchanged with an ent for a
   nest; a Penguin Agility Course lap (the four sections in order).
 - **Chasm and bandits** (overlay): a recorded lift ride ending on the Chasm of Fire's third level
-  (`areas/ChasmOfFireLifts`); a desert bandit shouting at a Saradomin or Zamorak item (`npcs/BanditInsults`).
+  (`areas/ChasmOfFireLifts`); a desert bandit shouting at a Saradomin or Zamorak item as it attacks (`npcs/BanditInsults`; Wiki: aggressive to such a player, not recorded in a normal world).
   Gorak's parser prerequisite now resolves bare alternative versions and uniform version headers;
   its exported Full/Gems tables include the hard clue, long/curved bones and conditional location rows.
 - **Fishing Guild, own spirit trees, Inferior Demonbane** (overlay): coming in through the guild door

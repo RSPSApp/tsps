@@ -96,7 +96,9 @@ The source recordings and Wiki transcripts back these corrections:
   damage and “Ow!” at +4 when its shake ends, rather than immediate damage.
 
 - [Heady beer, recording948](https://rsprox.net/download/948), drink tick2802: the screen fades out at +0,
-  “You black out...” at +2, the heads arrive at +3 under the dark, and the wake-up line and fade-in come at +6.
+  the minimap turns off at +1, “You black out...” at +2, the heads arrive at +3 under the dark, and the wake-up line,
+  fade-in and minimap come back at +6 (the overlay closes at +8, tick2810). A logout, death or boat teleport before +3
+  still hands the heads over.
 
 ## Explicit source limitations
 

@@ -261,13 +261,27 @@ function endlessNight(s) {
     later(s, 3, () => fadeIn(s, 50));
     later(s, 5, () => end(s));
 }
-// Recording 948, tick 2802: fade out at +0, "You black out..." at +2 (charting.json), the heads arrive at +3 while
-// the screen is black, the wake-up line and fade-in at +6, the overlay closes at +8.
+// Recording 948, tick 2802: fade out at +0, the minimap goes off at +1 and back on at +6 (minimap_state 0->2->0, ticks
+// 2803 and 2808), "You black out..." at +2 (charting.json), the heads arrive at +3 while the screen is black, the
+// wake-up line and fade-in at +6, the overlay closes at +8. A scene cut short before +3 (logout, death, boat
+// teleport) still hands the heads over in cleanup, as they were given on the drink tick before the blackout existed.
 function headyBeer(s) {
+    const out = s.player.getPacketSender(), minimap = common.core().CacheDefinitions.getVarbitId('minimap_state');
+    let gave = false, minimapOff = false;
+    const give = () => { if (!gave) {
+        gave = true;
+        Stats.heads(s.player);
+    } };
     lock(s);
     fade(s, false, 50);
-    later(s, 3, () => Stats.heads(s.player));
+    s.cleanup.push(() => { if (minimapOff)
+        out.sendVarbit(minimap, 0); });
+    s.cleanup.push(give);
+    later(s, 1, () => { minimapOff = true; out.sendVarbit(minimap, 2); });
+    later(s, 3, give);
     later(s, 6, () => {
+        minimapOff = false;
+        out.sendVarbit(minimap, 0);
         s.player.sendMessage('And wake up exactly where you were, wondering what happened.');
         fadeIn(s, 50);
     });

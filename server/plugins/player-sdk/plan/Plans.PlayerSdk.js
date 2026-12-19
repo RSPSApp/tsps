@@ -457,7 +457,7 @@ const ON_DEATH = Object.freeze(["regear", "restock", "return", "stop"]);
 
 /**
  * `onDeath` checked: a list of "regear" (the row's `setup` again), "return" (back to the row's location), "stop" (the bot leaves the
- * run; last) and `{ restock: <an account setup> }` (top up through sdk.plan.setup, e.g. `{ restock: { items: [...] } }`).
+ * run; last) and `{ restock: <an account setup> }` (top up through sdk.plan.setup, e.g. `{ restock: { ensure: [...] } }`).
  * A single entry may be given bare. Nothing given: undefined, and a death changes nothing.
  */
 function normalizeOnDeath(given, where) {

@@ -290,13 +290,13 @@ own, may list what to do once a bot of the run is back up after dying (respawned
 | Action | What the plan does |
 | --- | --- |
 | `"regear"` | applies the row's `setup` again (`sdk.plan.setup`) |
-| `{ "restock": { ...an account setup } }` | applies that setup: top up items, coins, supplies (e.g. `{ "restock": { "items": [["Shark", 10]] } }`) |
+| `{ "restock": { ...an account setup } }` | applies that setup: top up items, coins, supplies (e.g. `{ "restock": { "ensure": [["Shark", 10]] } }`) |
 | `"return"` | teleports the bot back to the row's `location` (or where the plan was deployed) |
 | `"stop"` | the bot leaves the run (logged out, or its script stopped for a named player); must be last |
 
 ```json
 { "id": "pk_squad", "onDeath": ["return"], "rows": [
-  { "script": "pvp_fighter", "count": 4, "setup": { "kit": "rune" }, "onDeath": ["regear", { "restock": { "items": [["Shark", 10]] } }, "return"] } ] }
+  { "script": "pvp_fighter", "count": 4, "setup": { "kit": "rune" }, "onDeath": ["regear", { "restock": { "ensure": [["Shark", 10]] } }, "return"] } ] }
 ```
 
 Without `onDeath` a death changes nothing, exactly as before. The machinery is `Plans.deathActions` / `Plans.runDeath` in

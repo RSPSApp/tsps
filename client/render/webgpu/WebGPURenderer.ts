@@ -41,7 +41,7 @@ import { fogSettings, resolveFogRange, resolveTerrainCutoff, smoothBandingEnable
 import { WorldResources } from "./WorldResources";
 import { scenePipelinesCompiled } from "./multisample";
 import { WebGPUSkybox } from "./WebGPUSkybox";
-import { resolveHdResolutionScale, resolveSceneRenderSize } from "../SceneResolution";
+import { resolveSceneRenderSize } from "../SceneResolution";
 import { WebGPUActors } from "./actors/WebGPUActors";
 import { WebGPUInstances } from "./instances";
 import {
@@ -58,7 +58,7 @@ import {
 } from "./worldEntity";
 import { environmentAt, environmentSkyColor, environmentViewPlane } from "../render/environment";
 import { skyColorTarget } from "../render/environment";
-import { getCanvasResolutionScale, syncCameraViewportUnitScale } from "../render/quality";
+import { getCanvasResolutionScale, resolveSceneScale, syncCameraViewportUnitScale } from "../render/quality";
 import { getCameraViewportRect } from "../render/viewportRect";
 import { sceneryBuildOptions } from "../SceneryPolicy";
 import { SCENE_WEATHER_WIND_OFFSET, GPU_TEXTURE_USAGE, SCENE_DEPTH_FORMAT, SCENE_GROUP, WORLD_TEXTURES_GROUP } from "./bindings";
@@ -147,7 +147,7 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
     private msaaTargets?: SceneMsaaTargets;
     /** Exact MSAA level the Performance preset asks for when the GPU plugin is off. */
     private performanceMsaaSamples = 0;
-    private fxaa?: FxaaPass;
+    private scenePresent?: FxaaPass;
     /** The Shader Effects plugin's pass on the base path (117 HD runs its own in the HDR chain). */
     private shaderFxPass?: ShaderFxPass;
     private weatherPass?: WeatherPass;
@@ -1177,9 +1177,10 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
         // An active extension that declares sceneColorFormat renders the world into the HDR
         // target and composites to the canvas in afterScene (HDR tonemapping, bloom, SSAO).
         const sceneExtension = world.extension;
-        const scale = hd && useHdrTarget && loggedIn
-            ? resolveHdResolutionScale(hd.sceneResolutionScale, this.osrsClient.clientPlugins.sceneResolutionScale())
+        const scale = loggedIn
+            ? resolveSceneScale(this.osrsClient.clientPlugins.sceneResolutionScale(), useHdrTarget ? hd?.sceneResolutionScale : undefined)
             : 1;
+        this.osrsClient.mobileEffectiveResolutionScale = scale;
         const maxDimension = scale > 1 ? this.device.limits.maxTextureDimension2D : Infinity;
         const maxPixels = scale > 1 ? (isMobileMode ? 6_000_000 : 12_000_000) : Infinity;
         const { width: sceneWidth, height: sceneHeight } = resolveSceneRenderSize(width, height, scale, maxDimension, maxPixels);
@@ -1190,8 +1191,15 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
         const hdrTarget = useHdrTarget ? this.sceneColorView : undefined;
         const linearSceneColor = !!hdrTarget && sceneExtension?.sceneColorEncoding !== "display";
         const sceneFormat = hdrTarget ? sceneExtension!.sceneColorFormat! : this.format;
-        // Without the extension's target, FXAA has the world drawn into its own and presents it.
-        const fxaa = !hdrTarget && gpu?.fxaa ? (this.fxaa ??= new FxaaPass(this.device, this.format)) : undefined;
+        // Present the scaled world before the native HUD. FXAA can upscale in the same pass.
+        const antiAlias = !!gpu?.fxaa;
+        const needsPresent = !hdrTarget && (antiAlias || sceneWidth !== width || sceneHeight !== height);
+        if (this.scenePresent && (!needsPresent || this.scenePresent.antiAlias !== antiAlias)) {
+            this.scenePresent.dispose();
+            this.scenePresent = undefined;
+        }
+        if (needsPresent) this.scenePresent ??= new FxaaPass(this.device, this.format, antiAlias);
+        const displayTarget = this.scenePresent?.ensure(sceneWidth, sceneHeight) ?? canvasView;
         // The Shader Effects plugin without HD: the world draws into its own display-colour target,
         // and the effects run from there into FXAA's target or the canvas. Idle, nothing changes.
         const shaderFxPlugin = this.osrsClient.clientPlugins.shaderFx();
@@ -1213,7 +1221,7 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
         // The prayer aura follows the player's own model, so the silhouette is drawn first.
         const shaderFxMask = shaderFxActive && shaderFxRuntime?.wantsPlayerMask?.() === true;
         const sceneTarget = hdrTarget
-            ?? (shaderFxActive ? shaderFx!.ensureSource(width, height) : fxaa?.ensure(width, height) ?? canvasView);
+            ?? (shaderFxActive ? shaderFx!.ensureSource(sceneWidth, sceneHeight) : displayTarget);
         const weatherPass = weatherOptions ? (this.weatherPass ??= new WeatherPass(this.device)) : undefined;
         const worldTarget = weatherPass?.ensureSource(sceneWidth, sceneHeight, sceneFormat) ?? sceneTarget;
         const sceneClip = this.getSceneViewportClipRect();
@@ -1322,10 +1330,10 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
         }
         this.frameSnowActors = null;
         if (shaderFxActive) {
-            const mask = shaderFxMask ? this.encodePlayerMask(encoder, width, height) : undefined;
-            shaderFx!.encodeTo(encoder, shaderFx!.ensureSource(width, height), fxaa?.ensure(width, height) ?? canvasView, width, height, mask);
+            const mask = shaderFxMask ? this.encodePlayerMask(encoder, sceneWidth, sceneHeight) : undefined;
+            shaderFx!.encodeTo(encoder, sceneTarget, displayTarget, sceneWidth, sceneHeight, mask);
         }
-        fxaa?.encode(encoder, canvasView);
+        this.scenePresent?.encode(encoder, canvasView);
 
         if (hdrTarget) {
             sceneExtension!.afterScene!(this, encoder, {
@@ -1654,8 +1662,8 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
         this.scriptedSkybox = undefined;
         this.msaaTargets?.destroy();
         this.msaaTargets = undefined;
-        this.fxaa?.dispose();
-        this.fxaa = undefined;
+        this.scenePresent?.dispose();
+        this.scenePresent = undefined;
         this.shaderFxPass?.dispose();
         this.shaderFxPass = undefined;
         this.weatherPass?.dispose();

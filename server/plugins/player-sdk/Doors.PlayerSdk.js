@@ -40,13 +40,17 @@ function passOption(object, player) {
     return 0;
   }
   const options = definition.getInteractions?.() ?? [];
-  const tollIndex = options.findIndex((action) => TOLL_OPTION.test(String(action ?? "")));
-  if (tollIndex >= 0) {
-    return tollIndex + 1;
-  }
-  // Some gates (60760/60763 in the Lumbridge cow field) offer "Release" instead.
-  const openIndex = options.findIndex((action) => /^(open|release)$/i.test(String(action ?? "")));
-  return openIndex + 1;
+  return options.indexOf(passName(options)) + 1;
+}
+
+/**
+ * Of a door's or gate's options, the one that gets a player through: a toll ("Pay-toll(10gp)") before "Open",
+ * which on a toll gate starts a guard dialogue instead (Al Kharid lists Open first); else "Open", or "Release"
+ * (gates 60760/60763 in the Lumbridge cow field). undefined when it has none.
+ */
+function passName(options) {
+  const list = (options ?? []).map((action) => String(action ?? ""));
+  return list.find((action) => TOLL_OPTION.test(action)) ?? list.find((action) => /^(open|release)$/i.test(action));
 }
 
 /** Whether the object is a closed door or gate this player can get through. */
@@ -54,4 +58,4 @@ function isClosedDoor(object, player) {
   return passOption(object, player) > 0;
 }
 
-module.exports = { DOOR_NAMES, TOLL_OPTION, clientVars, definitionFor, passOption, isClosedDoor };
+module.exports = { DOOR_NAMES, TOLL_OPTION, clientVars, definitionFor, passOption, passName, isClosedDoor };

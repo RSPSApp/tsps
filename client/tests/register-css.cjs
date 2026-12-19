@@ -5,3 +5,8 @@
 require.extensions[".css"] = (module) => {
     module.exports = {};
 };
+
+// Mirror webpack's inline PNG imports in plugin component tests.
+require.extensions[".png"] = (module, filename) => {
+    module.exports = "data:image/png;base64," + require("node:fs").readFileSync(filename, "base64");
+};

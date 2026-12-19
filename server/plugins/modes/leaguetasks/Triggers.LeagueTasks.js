@@ -532,7 +532,8 @@ function credit(player, type, name, source, amount, tile = null, solo = false) {
 
 function tileOf(entity) {
   const location = entity?.getLocation?.();
-  return location ? { x: location.getX(), y: location.getY() } : null;
+  if (!location) return null;
+  return Common.sourceTile(entity, location.getX(), location.getY(), location.getZ?.() ?? 0);
 }
 
 /**
@@ -640,7 +641,9 @@ function npcDeath(event) {
   const player = event?.killer;
   if (!player?.isPlayer?.() && !player?.getPacketSender) return;
   const type = Common.leagueOf(player);
-  const at = event.location ? { x: Number(event.location.x ?? event.location.getX?.()), y: Number(event.location.y ?? event.location.getY?.()) } : tileOf(event.npc);
+  const at = event.location
+    ? Common.sourceTile(player, Number(event.location.x ?? event.location.getX?.()), Number(event.location.y ?? event.location.getY?.()), Number(event.location.z ?? event.location.getZ?.() ?? 0))
+    : tileOf(event.npc);
   if (type === null) return;
   const name = npcName(event.npc);
   // An Ironman (every league character, by default) gets no credit for a kill anyone else damaged.

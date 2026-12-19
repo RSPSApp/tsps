@@ -1458,6 +1458,12 @@ function getBuildMaterials(player, house, target, buildable) {
     return "That can only be built if the hotspot is empty.";
   }
   if (target && previous && existing !== previous) return "That can only be built by upgrading the previous piece of furniture.";
+  // Wiki (Portal nexus, Amulet space): "Only one of each amulet can be mounted." A `onePerRoom` piece already
+  // standing on another hotspot of the room shows as unavailable. Ours: the line (no recording of the refusal).
+  if (target && buildable.onePerRoom && Object.values(house.getRoom(target.position)?.furnitureByLocation ?? {})
+    .some(furniture => furniture.buildableKey === buildable.key && furniture.hotspotKey !== target.hotspotKey)) {
+    return "You can only mount one of those in this room.";
+  }
   if (creative) return new Map();
   const plantRefusal = GardenPlants.refusal(player, buildable);
   if (plantRefusal) return plantRefusal;
@@ -1619,6 +1625,7 @@ function completeFurniture(player, house, target, buildable, materials) {
 /** The piece goes in and the house redraws (what a build does once its costs are paid). */
 function placeFurniture(player, house, target, buildable) {
   house.setFurniture(target, buildable);
+  GoblinDecorations.inheritDecorations(house, buildable.savesAs ?? buildable.key);
   // `key` and `hotspot` flat, for triggers that match a field ("OAK_LARDER" on a kitchen's hotspot).
   if (!isCreative(player)) api.emitCustomEvent("construction:furniture-built", { player, buildable, key: buildable.key, hotspot: target.hotspotKey });
   // Keyed to the house, so a click straight after the build doesn't cancel the redraw.
@@ -2105,7 +2112,10 @@ function refuseHouseVengeance(event) {
 }
 
 const hotspotIds = [...Data.HOTSPOT_BY_OBJECT_ID.keys()].filter(id => id >= 0);
-const furnitureObjectIds = [...new Set(Data.CONSTRUCTION_BUILDABLES.flatMap(buildable => buildable.objectIds.filter(id => id >= 0)))];
+const furnitureObjectIds = [...new Set([
+  ...Data.CONSTRUCTION_BUILDABLES.flatMap(buildable => buildable.objectIds.filter(id => id >= 0)),
+  ...Object.values(Instance.CURTAIN_WALL_DECO),
+])];
 
 function attach(api) {
   EstateAgent.attachEstateAgents(api);

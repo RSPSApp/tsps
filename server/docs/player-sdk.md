@@ -219,7 +219,8 @@ The clicks cover most skills; a bot still lacks what a player learns from the ma
 TSPS's own definitions (static) or the packets the client is sent:
 
 1. **Done:** `sdk.read.skillMethods({ skill, level })`, every method of all 24 skills from the skill plugins' own tables
-   (SkillMethods.PlayerSdk.js); `npcClusters("options", ["bank"])` finds NPCs by what they offer; `sdk.queries.unmetRequirements`
+   (SkillMethods.PlayerSdk.js; Prayer lists burying, the Chaos altar's offerings as `kind: "offer"` rows from `bone-altars.json`,
+   and the Ectofuntus chain: grinding bonemeal at the loader, filling slime at the pool, worship); `npcClusters("options", ["bank"])` finds NPCs by what they offer; `sdk.queries.unmetRequirements`
    checks skills, items, quests and varbits as `planTravel` checks a transport.
 2. **Teleports in `planTravel`: spells and home teleports done.** `planTravel(..., { teleports: true })` and `walkTo(..., { teleports:
    true })` start a route with a spell or home teleport the player can cast (runes, levels, spellbook, Wilderness level), imported from
@@ -477,6 +478,7 @@ The PvP bots are a bot script, `pvp_fighter`
 | `hotspot` | `any`, `roaming` or a hotspot id | where it looks for fights |
 | `until` | `forever`, `fight over` | `fight over` ends once the fight does (the overlay) |
 | `fightsPerHour` | empty or a number | how often it starts a fight; empty for its hotspot's |
+| `retreatChance` | empty or 0–100 | chance (percent) it tries to teleport when it retreats out of food; empty for the world's `Bots:retreatTeleportChance` (25), which the host hands the script and keeps current when the setting changes |
 
 `any` keeps what the bot was given when it spawned, or draws one.
 
@@ -687,7 +689,7 @@ Every file in `plugins/player-sdk/` has one job. There is no "server" layer any 
 * own-player actions that are not client clicks (`HACKS`): they throw for a script.
 * the route planner's map questions (`canReachObject`, `canReachEntity`, `routeExists`, `projectileClear`, the transport finder behind `planTravel`): they take the
   tile the client shows and the map layer it loaded (a stand-in with only a tile, a size and that layer, never the server player), and ask the map's collision.
-  Doors and multi-locs (the Al Kharid toll gate) resolve from the varbits and varps the client was sent; a quest is complete when its varp or varbit has
+  Doors and multi-locs (the Al Kharid toll gate) resolve from the varbits and varps the client was sent, and a walk through a door clicks the option `Doors.passName` picks (a toll before Open: the toll gate lists Open first, which only starts the guard's dialogue); a quest is complete when its varp or varbit has
   reached the cache row's end state, a diary tier by its complete varbit. An unlock only the server keeps (the axe stored at a canoe station) is not known to
   a client, so those transports count as locked;
 * the client transport (`#dispatch`): a click is handed to the server's message queue, as a network read would.

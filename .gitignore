@@ -3,6 +3,7 @@
 # dependencies
 /node_modules
 /client/node_modules
+/client/.plugin-preview/
 /server/node_modules
 /.yarn/
 /client/.yarn/

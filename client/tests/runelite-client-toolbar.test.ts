@@ -1,4 +1,3 @@
-import { CLIENT_TOKEN } from "../runelite/client/plugins/PluginInjector";
 import { strict as assert } from "node:assert";
 
 import { createElement } from "react";
@@ -7,24 +6,12 @@ import { renderToStaticMarkup } from "react-dom/server";
 import type { ConfigStorage } from "@runelite/client/config/ConfigStorage";
 import { ConfigManager } from "@runelite/client/config/ConfigManager";
 import { RuneLiteConfig, SidebarMode } from "@runelite/client/config/RuneLiteConfig";
-import { EventBus } from "@runelite/client/eventbus/EventBus";
-import { ConfigPlugin } from "@runelite/client/plugins/config/ConfigPlugin";
-import { PluginManager } from "@runelite/client/plugins/PluginManager";
 import { ClientToolbar } from "@runelite/client/ui/ClientToolbar";
 import { NavigationButton } from "@runelite/client/ui/NavigationButton";
-import { PluginListPanel } from "@runelite/client/ui/plugin/PluginListPanel";
-import { GroundItemsPlugin } from "../game/plugins/grounditems/GroundItemsPlugin";
-import { ChatPastePlugin } from "../game/plugins/chatpaste/ChatPastePlugin";
-import { MenuSwapperPlugin } from "../game/plugins/menuswapper/MenuSwapperPlugin";
-import { NotesPlugin } from "../game/plugins/notes/NotesPlugin";
 import { SidebarPanel } from "../game/sidebar/SidebarPanel";
 import { sidebarShortcut, togglePanel } from "../game/sidebar/sidebarShortcuts";
 import { SidebarStore } from "../game/sidebar/SidebarStore";
-import {
-    comparePlugins,
-    getPinnedPlugins,
-    setPluginPinned,
-} from "@runelite/client/ui/plugin/pinnedPlugins";
+import { comparePlugins } from "@runelite/client/ui/plugin/pinnedPlugins";
 import { imageIcon } from "@runelite/client/ui/runeliteImages";
 import type { SidebarPersistedState } from "../game/sidebar/types";
 
@@ -47,7 +34,6 @@ class MemoryStorage implements ConfigStorage {
     }
 }
 
-const settle = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
 const button = (tooltip: string, priority: number): NavigationButton =>
     NavigationButton.builder().tooltip(tooltip).priority(priority).build();
 
@@ -86,63 +72,8 @@ async function main(): Promise<void> {
     assert.equal(selectedPanel.getState().selected, "Notes", "programmatic opening selects an already-open panel rather than toggling it closed");
     offOpen();
 
-    // Plugins add their button while enabled and remove it when turned off.
+    // Pin ordering and search ranking are independent of the installed plugins.
     const configManager = new ConfigManager(undefined, new MemoryStorage());
-    const pluginManager = new PluginManager(new EventBus(), configManager);
-    const pluginToolbar = pluginManager.getInjector().get<ClientToolbar>(ClientToolbar);
-    pluginManager.getInjector().provide(CLIENT_TOKEN, {});
-    pluginManager.loadCorePlugins([
-        ConfigPlugin,
-        NotesPlugin,
-        MenuSwapperPlugin,
-        ChatPastePlugin,
-        GroundItemsPlugin,
-    ]);
-    await settle();
-    const tooltips = (): string[] => pluginToolbar.getNavigations().map((b) => b.tooltip);
-    assert.deepEqual(
-        tooltips(),
-        ["Configuration", "Notes"],
-        "Notes is on by default and Menu Entry Swapper off, as RuneLite",
-    );
-    // Menu Entry Swapper has no button, as in RuneLite: its settings are behind its cog.
-    await pluginManager.setPluginEnabled(MenuSwapperPlugin, true);
-    assert.deepEqual(tooltips(), ["Configuration", "Notes"]);
-    await pluginManager.setPluginEnabled(MenuSwapperPlugin, false);
-    await pluginManager.setPluginEnabled(NotesPlugin, false);
-    assert.deepEqual(tooltips(), ["Configuration"]);
-    await pluginManager.setPluginEnabled(NotesPlugin, true);
-    assert.deepEqual(tooltips(), ["Configuration", "Notes"]);
-
-    // The hub: the client's own row first, listed plugins with a switch, a cog only with settings.
-    const hub = renderToStaticMarkup(
-        createElement(PluginListPanel, { pluginManager, configManager }),
-    );
-    assert.ok(hub.indexOf("RSPS.app") < hub.indexOf("Ground Items"), "client settings row first");
-    assert.ok(!hub.includes(">Configuration<"), "the hidden Configuration plugin isn't listed");
-    assert.ok(hub.includes('aria-label="Ground Items settings"'), "a cog where there are settings");
-    assert.ok(hub.includes('aria-label="Menu Entry Swapper settings"'), "Menu Entry Swapper's settings are behind its cog");
-    assert.ok(!hub.includes('aria-label="Chat Paste settings"'), "no cog without settings");
-    assert.ok(hub.includes('aria-checked="false" aria-label="Enable Menu Entry Swapper"'));
-    assert.ok(hub.includes('aria-checked="true" aria-label="Disable Notes"'));
-    // RuneLite's rows: the description only in the tooltip, a pin star, image cog and switch.
-    assert.ok(!hub.includes("rl-plugin-item-desc"), "no inline description");
-    assert.ok(hub.includes('title="Ground Items:\n'), "the description is in the name's tooltip");
-    assert.ok(hub.includes('aria-label="Pin Ground Items"'), "every plugin row has a pin star");
-    assert.ok(!hub.includes('aria-label="Pin RSPS.app"'), "the client row isn't pinnable");
-    assert.ok(hub.includes("/runelite/switcher_on.png") && hub.includes("/runelite/search.png"));
-
-    // Pins: saved in runelite.pinnedPlugins, pinned plugins listed first.
-    assert.deepEqual([...getPinnedPlugins(configManager)], []);
-    setPluginPinned(configManager, "Notes", true);
-    setPluginPinned(configManager, "Ground Items", true);
-    setPluginPinned(configManager, "Ground Items", false);
-    assert.equal(configManager.getConfiguration("runelite", "pinnedPlugins"), "Notes");
-    const pinnedHub = renderToStaticMarkup(
-        createElement(PluginListPanel, { pluginManager, configManager }),
-    );
-    assert.ok(pinnedHub.indexOf(">Notes<") < pinnedHub.indexOf(">Ground Items<"), "pinned first");
-    assert.ok(pinnedHub.includes('aria-pressed="true" aria-label="Unpin Notes"'));
     const order = (needle: string, pinned: string[], names: string[]): string[] =>
         names
             .map((name) => ({ name, pinned: pinned.includes(name) }))

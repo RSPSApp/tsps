@@ -65,6 +65,7 @@ export type WidgetInputControllerDeps = {
     getTransmitCycles: () => TransmitCycles;
     getRenderer: () => GameRenderer | undefined;
     getCs2Vm: () => Cs2Vm;
+    getItemDragDelay?: (keys: readonly number[]) => number;
     getVarManager: () => VarManager;
     getWorldMap: () => WorldMapController;
     /** Soft keyboard for chat (the hidden input the mobile layout's keyboard button uses). */

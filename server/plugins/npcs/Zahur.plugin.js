@@ -163,7 +163,9 @@ function herbsCarried(player) {
       const potion = unfinishedFor(player, herbId, baseId);
       if (potion) potions.set(baseId, potion);
     }
-    if (potions.size) herbs.set(herbId, { potions, unnoted: inventory.getAmount(herbId), noted: inventory.getAmount(notedOf(herbId)) });
+    const unnoted = plainAmount(inventory, herbId);
+    const noted = plainAmount(inventory, notedOf(herbId));
+    if (potions.size && unnoted + noted > 0) herbs.set(herbId, { potions, unnoted, noted });
   }
   return herbs;
 }
@@ -176,7 +178,7 @@ function makeUnfinished(event) {
   }
   const inventory = player.getInventory();
   const { ItemIdentifiers } = core;
-  const vials = new Map(bases().map((id) => [id, { unnoted: inventory.getAmount(id), noted: inventory.getAmount(notedOf(id)) }]));
+  const vials = new Map(bases().map((id) => [id, { unnoted: plainAmount(inventory, id), noted: plainAmount(inventory, notedOf(id)) }]));
   let affordable = Math.floor(inventory.getAmount(ItemIdentifiers.COINS) / COST);
   // rsprox_transcripts/232/03159.txt: Zahur's own refusals, as dialogue, for what is missing (no herbs, no vials, no
   // coins; 16028, 12090, 15340, with the chatsad1, chatsad2 and chatsad2 chatheads), and nothing said when she makes
@@ -202,8 +204,8 @@ function makeUnfinished(event) {
         const count = fitting(player, [[herbItem, wanted], [vialItem, wanted], [ItemIdentifiers.COINS, wanted * COST]], output, wanted);
         if (count < wanted) refused = true;
         if (count <= 0) continue;
-        inventory.deleteNumber(herbItem, count);
-        inventory.deleteNumber(vialItem, count);
+        takePlain(inventory, herbItem, count);
+        takePlain(inventory, vialItem, count);
         inventory.deleteNumber(ItemIdentifiers.COINS, count * COST);
         inventory.adds(output, count);
         held[kind] -= count;

@@ -1670,7 +1670,7 @@ class PlayerSDK {
       if (at.getX() !== x || at.getY() !== y || at.getZ() !== z) continue;
       const definition = ObjectDefinition.forPlayer(object.getId(), require("./Doors.PlayerSdk").clientVars(p, this.core.World, this.core.CacheDefinitions));
       const name = definition?.getName?.() ?? "";
-      const option = definition?.getInteractions?.()?.find((value) => /^(open|release|pay-toll\(\d+gp\))$/i.test(value ?? ""));
+      const option = require("./Doors.PlayerSdk").passName(definition?.getInteractions?.());
       if (/door|gate/i.test(name) && option) found.push({ id: object.getId(), name, option, x, y, z });
     }
     return found;

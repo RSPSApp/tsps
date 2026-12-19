@@ -84,6 +84,7 @@ const api = {
     DialogueChainBuilder: class { add(entry) { this.entry = entry; return this; } },
     TeleportHandler: { checkReqs: () => true, destinationAllowed: () => true, teleport: () => assert.fail("a ferry must not cast a teleport") },
     TeleportType: { NORMAL: "NORMAL" },
+    WeaponInterfaceManager: { assign: (player) => player.sent.tabs.push(["weapon", 0, null]) },
   },
   // Named hooks (Andras's Travel) are tested in andras-boat.test.cjs.
   sendMultiChatboxPrompt: (player, title, ...pairs) => prompts.push({ player, title, pairs }),
@@ -286,6 +287,12 @@ test("landing re-mounts each side tab on its slot, re-sends its setup and announ
   }
   assert.deepEqual(mounted, [320, 629, 149, 387, 182, 116, 216, 239],
     "one tab-mounted event per re-mounted content tab");
+  // rsprox 239/04283 tick 113: the deck re-opens combat_interface with its category text, so the
+  // combat tab comes back through the weapon interface, not a bare 593 mount without its text.
+  assert.equal(player.sent.tabs.filter(([kind]) => kind === "weapon").length, 1,
+    "the weapon interface (name, category, styles) is assigned once on landing");
+  assert.equal(player.sent.tabs.some(([kind, tab]) => kind === "mount" && tab === 0), false,
+    "no bare combat tab mount");
 });
 
 test("a back-to-back trip keeps its own fade when the previous trip's delayed close fires", () => {

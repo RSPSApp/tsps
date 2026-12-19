@@ -152,10 +152,12 @@ function closeShipTabs(player) {
  * gave each tab, so every re-mounted content tab gets its login setup again (the inventory's
  * `if_setevents 149:0 0-27` among them); otherwise its item options stop transmitting until a
  * relog. The tab-mounted event lets the plugins that own the other tabs restore their flags too.
+ * The combat tab comes back through the weapon interface, so its weapon name, category and styles
+ * are sent again as on the deck in rsprox 239/04283 (tick 113: the mount, then "Category: Unarmed").
  */
 function reopenShipTabs(player) {
   const out = sender(player);
-  out.sendTabInterface(0, 593);
+  Common.core.WeaponInterfaceManager.assign(player);
   out.sendTabInterface(5, 541);
   out.sendTabInterface(6, player.getSpellbook().getInterfaceId());
   for (const [slot, group] of SHIP_TABS) {

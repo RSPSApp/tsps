@@ -1164,15 +1164,14 @@ module.exports = function registerLegendsQuest(api) {
   }
 
   // Yommi tree main drops: a miss ends all remaining rolls.
+  // Live rev 243 (930077 tick 7820): one "You get some logs." per log received.
   function rollYommiLogs(player) {
-    let received = false;
     for (let i = 0; i < 3 && freeSlots(player) > 0; i++) {
       const roll = api.core.Misc.random(0, 9);
       if (roll >= 5) break;
       give(player, roll === 0 ? ItemIdentifiers.MAGIC_LOGS : LOGS, 1);
-      received = true;
+      player.sendMessage("You get some logs.");
     }
-    if (received) player.sendMessage("You get some logs.");
   }
 
   function chopYommiTree(player, object, expectedId, nextId, rottenId, preMessage, message) {

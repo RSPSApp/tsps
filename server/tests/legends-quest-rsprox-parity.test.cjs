@@ -323,6 +323,8 @@ test("Yommi tree grows in 4 ticks, rots after 50 ticks, dead sapling chops with 
   random.mock.restore();
   assert.equal(f.p.getInventory().getAmount(I.MAGIC_LOGS), 1);
   assert.equal(f.p.getInventory().getAmount(I.LOGS), 1);
+  // Live 243/930077 tick 7820: two logs, two "You get some logs." lines.
+  assert.equal(f.messages.filter((m) => m === "You get some logs.").length, 2, "one message per log");
 
   // Damaged earth refuses seeds
   const seedSlot2 = f.p.getInventory().getSlotForItemId(I.YOMMI_TREE_SEEDS_2);
@@ -386,6 +388,7 @@ test("Yommi tree full growth-to-totem happy path and 9-tick fertile soil recover
 
   random.mock.restore();
   assert.equal(f.p.getInventory().getAmount(I.MAGIC_LOGS), 3, "adult chop rolls at most three times, trimming gives none");
+  assert.equal(f.messages.filter((m) => m === "You get some logs.").length, 3, "one message per log");
   await f.c.dispatch([{ type: "object_option", id: 2954, x: 2778, y: 2916, clickType: 1 }]);
   tick(f, 3);
   assert.equal(f.p.getInventory().getAmount(I.YOMMI_TOTEM), 1);

@@ -790,6 +790,25 @@ test('Grim Tales keeps grim_have_pendant set for every stage after the hand-in, 
   }
 });
 
+// The same finished-account snapshots send grim_dwarfquest (3694) = 30, not the hand-in value 25:
+// rsprox_transcripts/241/900028.txt and 233/03243.txt, tick 0 (world flags 1).
+test('Grim Tales sends grim_dwarfquest 30 at completion and keeps 25 before it', () => {
+  const h = setup();
+  prerequisites(h);
+  routeToCompletion(h);
+  assert.equal(h.quest.getStage(h.player), 14);
+  assert.equal(h.varbits.get(3694), 30, 'the real completion path sends the finished value');
+  h.varbits.clear();
+  h.login();
+  assert.equal(h.varbits.get(3694), 30, 'a finished account logs in with grim_dwarfquest = 30');
+
+  const fresh = setup();
+  for (let stage = 6; stage <= 13; stage++) {
+    fresh.quest.setStage(fresh.player, stage);
+    assert.equal(fresh.varbits.get(3694), 25, `stage ${stage} keeps the hand-in value`);
+  }
+});
+
 after(() => {
   runtime.startTranscript = originalStartTranscript;
 });

@@ -285,7 +285,11 @@ module.exports = function registerGrimTalesQuest(api) {
     if (!quest) return;
     const stage = quest.getStage(player);
     let dwarfQuest = 0;
-    if (stage >= STAGE_RUPERT_FREED) dwarfQuest = 25;
+    // Finished accounts log in with grim_dwarfquest = 30 (rsprox_transcripts/241/900028.txt and
+    // 233/03243.txt, tick 0, normal worlds). No recording shows the step that sets it, so 30 is sent
+    // from completion only.
+    if (stage >= STAGE_COMPLETE) dwarfQuest = 30;
+    else if (stage >= STAGE_RUPERT_FREED) dwarfQuest = 25;
     else if (stage >= STAGE_PENDANT_TASK) dwarfQuest = 20;
     else if (stage >= STAGE_RUPERT_MET) dwarfQuest = 15;
     else if (hasBit(player, BIT_BEARD_DOWN)) dwarfQuest = 10;

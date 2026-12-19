@@ -68,3 +68,15 @@ test("map icons are still named by objects with a name of their own, not by a mu
   assert.equal(names.get(829), "Bookcase");
   assert.equal(names.get(44), "Pottery Oven");
 });
+
+test("objectSites: Cam Torum's Forge carries Perilous Moons from furnaces.json, as QuestFurnaces.Smithing refuses it; other furnaces none", async (t) => {
+  const src = fs.readFileSync(path.join(__dirname, "../plugins/skills/smithing/QuestFurnaces.Smithing.js"), "utf8");
+  assert.match(src, /if \(!gate \|\| Core\.questComplete\(player, gate\.quest\)\) return null;/);
+  assert.deepEqual(require("../plugins/skills/data/furnaces.json").quests.Forge.quest, "perilous_moons");
+  const bot = await scenario(t, { at: [3222, 3218, 0] });
+  const forges = bot.sdk.read.objectSites({ name: "Forge" });
+  assert.ok(forges.length > 0, "the Forge is on the map");
+  for (const site of forges) assert.deepEqual(site.quests, ["Perilous Moons"], site.x + "," + site.y);
+  const lumbridge = bot.sdk.read.objectSites({ name: "Furnace", near: { x: 3226, y: 3254, z: 0 }, radius: 10 });
+  assert.ok(lumbridge.length > 0 && lumbridge.every((site) => site.quests === undefined), "the Lumbridge furnace is open to all");
+});

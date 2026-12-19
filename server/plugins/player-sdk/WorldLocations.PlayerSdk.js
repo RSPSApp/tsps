@@ -159,8 +159,18 @@ function within(sites, query) {
 // Locs the game refuses until a quest is done, as TSPS gates them: quests/DoricsQuest.Quest.js answers Doric's anvil (2031) and whetstone
 // (10641) with his chat until Doric's Quest is complete; skills/cooking/Cookers.Cooking.js refuses the Lumbridge Castle cooking range
 // (ObjectIdentifiers.COOKING_RANGE, 114) until Cook's Assistant is ("You need to complete Cook's Assistant to use this range."). A site of
-// one of these ids carries `quests`; tests/player-sdk-object-sites.test.cjs keeps the table in step with those plugins.
+// one of these ids, or of a name gated in data (questsAt), carries `quests`; tests/player-sdk-object-sites.test.cjs keeps the table in step with those plugins.
 const LOC_QUESTS = Object.freeze({ 114: ["Cook's Assistant"], 2031: ["Doric's Quest"], 10641: ["Doric's Quest"] });
+// Locs gated by name in TSPS's own data, read from it rather than copied: skills/data/furnaces.json `quests`, which
+// skills/smithing/QuestFurnaces.Smithing.js checks before any option or item on a loc of that name (Cam Torum's Forge: Perilous Moons).
+// The quest's name is the registered quest's, the name questComplete reads back; a quest TSPS has not registered is left out.
+function questsAt(id, name) {
+  if (LOC_QUESTS[id]) return [...LOC_QUESTS[id]];
+  const gates = require("../skills/data/furnaces.json").quests ?? {};
+  const gate = Object.hasOwn(gates, name ?? "") ? gates[name] : null;
+  const quest = gate && require("../quests/QuestRuntime").getRegisteredQuests?.().find((entry) => entry.key === gate.quest);
+  return quest ? [quest.name] : null;
+}
 
 // A loc a player uses an item on but has no option to click (the Cauldron of Thunder: Druidic Ritual's meats are used on it) is not
 // in the clickable index, which keeps placements only for locs with an option. The build records the names and ids of optionless
@@ -190,7 +200,8 @@ function objectSites(query = {}) {
   const entries = pattern || !wanted || built.byName.has(wanted) ? built.byName : new Map([[wanted, unclickableSites(wanted)]]);
   for (const [key, sites] of entries) {
     if (pattern ? !pattern.test(built.names.get(key)) : key !== wanted) continue;
-    for (const site of within(sites, query)) out.push({ name: built.names.get(key), id: site.id, x: site.x, y: site.y, z: site.z, ...(LOC_QUESTS[site.id] ? { quests: [...LOC_QUESTS[site.id]] } : {}), ...(query.near ? { distance: site.distance } : {}) });
+    const questsOf = (id) => { const quests = questsAt(id, built.names.get(key)); return quests ? { quests } : {}; };
+    for (const site of within(sites, query)) out.push({ name: built.names.get(key), id: site.id, x: site.x, y: site.y, z: site.z, ...questsOf(site.id), ...(query.near ? { distance: site.distance } : {}) });
   }
   if (query.near) out.sort((a, b) => a.distance - b.distance);
   return out.slice(0, Math.max(1, Math.min(query.limit ?? 50, 500)));

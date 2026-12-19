@@ -4,40 +4,15 @@
 // orb) against the user's capture "Legends' Quest" (rev 243) and the Wiki: message text and kind, boxes
 // and menus, the tick each step lands on, tiles, loc changes, levels and XP. Clicks go through the real packet path. Ticks in the comments are the capture's.
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const Module = require("node:module");
 const { before, after, test } = require("node:test");
 const H = require("./between-a-rock-harness.cjs");
 const QuestRuntime = require("../plugins/quests/QuestRuntime");
-const { createCommon, STAGE, LOC, ITEM, ATTR, VARP } = require("../plugins/quests/legendsquest/Common.LegendsQuest");
-const Caves = require("../plugins/quests/legendsquest/Caves.LegendsQuest");
-const { PluginManager: PM } = require("../dist/plugins/PluginManager");
-
+const { STAGE, LOC, ITEM } = require("../plugins/quests/legendsquest/Common.LegendsQuest");
 const Trials = require("../plugins/quests/legendsquest/Trials.LegendsQuest");
+const { PluginManager: PM } = require("../dist/plugins/PluginManager");
 
 const { TEXT } = Trials;
 const BUSY = 12393;
-
-// Until the quest's entry file registers this unit, the test stands in for it: the old single-file plugin
-// would answer the same clicks. With the unit in the entry file, the real one is used as it is.
-const ENTRY = require.resolve("../plugins/quests/quests/LegendsQuest.Quest.js");
-const STAND_IN = !/legendsquest\/Caves\.LegendsQuest/.test(fs.readFileSync(ENTRY, "utf8"));
-let standInCommon = null;
-if (STAND_IN) {
-  const entry = new Module(ENTRY);
-  entry.filename = ENTRY;
-  entry.loaded = true;
-  entry.exports = function registerLegendsQuestStandIn(api) {
-    const common = createCommon(api);
-    common.setQuest(QuestRuntime.registerQuest(api, {
-      key: "legends_quest", name: "Legends' Quest", varpId: VARP, startedValue: STAGE.STARTED,
-      completionValue: STAGE.COMPLETE, questPoints: 4, buildJournal: () => [],
-    }));
-    Caves.register(api, common);
-    standInCommon = common;
-  };
-  require.cache[ENTRY] = entry;
-}
 
 let core;
 const quest = () => QuestRuntime.getRegisteredQuests().findLast((entry) => entry.key === "legends_quest");
@@ -54,8 +29,6 @@ function player(t, { stage = STAGE.VESSEL, at, items = [], attributes = {}, rand
   const f = H.actor(t, { at, items });
   f.spam = [];
   f.says = [];
-  f.talks = [];
-  f.arrivals = 0;
   f.sounds = [];
   const sender = f.player.getPacketSender();
   const typed = sender.sendTypedMessage.bind(sender);
@@ -82,10 +55,6 @@ function player(t, { stage = STAGE.VESSEL, at, items = [], attributes = {}, rand
   // A loc change goes to every client with the tile in its scene: here, this one.
   t.mock.method(core.World, "forEachNetworkPlayer", (visit) => visit(f.player));
   t.mock.method(f.player.getSession(), "isTileInScene", () => true);
-  if (STAND_IN) {
-    standInCommon.units.talk = { investigateFireWall: (who, object, context) => { if (who === f.player) f.talks.push({ tick: f.tick, id: object.getId(), ...context }); } };
-    standInCommon.units.lower = { arrive: (who) => { if (who === f.player) f.arrivals++; } };
-  }
   H.tick(f);
   return f;
 }
@@ -94,13 +63,12 @@ const at = (f) => H.xy(f.player.getLocation()).slice(0, 2);
 /** Game messages without the music tracks a first visit unlocks. */
 const msgs = (f) => f.messages.filter((m) => !m.text.startsWith("You have unlocked a new music track"));
 const texts = (f) => msgs(f).map((m) => m.text);
-const tickOf = (f, text) => msgs(f).find((m) => m.text === text)?.tick;
 const busyValues = (f) => H.callsNamed(f, "sendVarbit").filter((c) => c.args[0] === BUSY).map((c) => [c.tick, c.args[1]]);
 const shownLocs = (f) => H.callsNamed(f, "sendObject").map((c) => ({ tick: c.tick, id: c.args[0].getId(), at: H.xy(c.args[0].getLocation()).slice(0, 2), type: c.args[0].getType(), face: c.args[0].getFace() }));
 const count = (f, id) => f.player.getInventory().getAmount(id);
 const level = (f, name) => f.player.getSkillManager().getCurrentLevel(core.Skill[name]);
 const box = (f) => H.shown(f)?.text;
-const seen = (f) => msgs(f).length + f.spam.length + f.talks.length + f.animations.length + (H.shown(f) ? 1 : 0);
+const seen = (f) => msgs(f).length + f.spam.length + f.animations.length + (H.shown(f) ? 1 : 0);
 
 function clickType(id, option) {
   const options = core.ObjectDefinition.forId(id).getInteractions() ?? [];

@@ -578,21 +578,19 @@ function register(api, common) {
     player.getDialogueManager().reset?.();
     for (const line of TEXT.HOLY_FORCE) common.message(player, line);
     echnedLeaves(player);
-    common.units.demon?.summon?.(player, "spring", demonTile(player), { holyForce: true });
+    common.units.demon?.summon?.(player, "spring", boulderTile(player), { holyForce: true });
     return true;
   }
 
-  /** West of the Boulder the player stands by, as recorded: (2383,4690) for the Boulder at (2386,4689). */
-  function demonTile(player) {
+  /** The Boulder nearest the player; the Demon unit puts him west of it, (2383,4690) for (2386,4689) (t6872). */
+  function boulderTile(player) {
     const at = xy(player.getLocation());
     let nearest = null;
     for (const npc of api.core.World.getNpcs()) {
       if (!npc || npc.getId() !== NPC.BOULDER || !inCaves(npc.getLocation())) continue;
       if (!nearest || distance(at, xy(npc.getLocation())) < distance(at, xy(nearest.getLocation()))) nearest = npc;
     }
-    if (!nearest) return [at[0], at[1], 0];
-    const [bx, by] = xy(nearest.getLocation());
-    return [bx - 3, by + 1, 0];
+    return nearest ? [...xy(nearest.getLocation()), 0] : undefined;
   }
 
   function bowlOnPool(player) {
@@ -671,7 +669,7 @@ function register(api, common) {
     ownLocs.clearAll(player);
   }
 
-  common.units.lower = { arrive, viyeldiLeaves, echnedLeaves, holyForce };
+  common.units.lower = { arrive, viyeldiLeaves, echnedLeaves, holyForce, boulderTile };
 
   api.onBeforeObjectInteraction(objectClicked);
   api.onItemOnObject(itemOnObject);

@@ -6,14 +6,12 @@
 // before and after the fight. Clicks and uses go through the real packet path; ticks in the comments are
 // the capture's.
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const Module = require("node:module");
 const { before, after, test } = require("node:test");
 const H = require("./between-a-rock-harness.cjs");
 const QuestRuntime = require("../plugins/quests/QuestRuntime");
 const { PluginManager } = require("../dist/plugins/PluginManager");
-const { createCommon, STAGE, LOC, NPC, ITEM, VARP } = require("../plugins/quests/legendsquest/Common.LegendsQuest");
-const Jungle = require("../plugins/quests/legendsquest/Jungle.LegendsQuest");
+const { STAGE, LOC, NPC, ITEM } = require("../plugins/quests/legendsquest/Common.LegendsQuest");
+const { registeredCommon } = require("../plugins/quests/legendsquest/TalkGuild.LegendsQuest");
 const Yommi = require("../plugins/quests/legendsquest/Yommi.LegendsQuest");
 
 const { TEXT, TICKS, YOMMI_FORM_ATTRIBUTE, YOMMI_TILE_ATTRIBUTE } = Yommi;
@@ -25,40 +23,19 @@ const AXE_ANIM = 867;
 const SOIL = [2778, 2916];
 const POLE = [2852, 2917];
 
-// Until the quest's entry file registers this unit, the test stands in for it: the old single-file plugin
-// would answer the same clicks. With the unit in the entry file, the real one is used as it is.
-const ENTRY = require.resolve("../plugins/quests/quests/LegendsQuest.Quest.js");
-const STAND_IN = !/legendsquest\/Yommi\.LegendsQuest/.test(fs.readFileSync(ENTRY, "utf8"));
-let standInCommon = null;
-if (STAND_IN) {
-  const entry = new Module(ENTRY);
-  entry.filename = ENTRY;
-  entry.loaded = true;
-  entry.exports = function registerLegendsQuestStandIn(api) {
-    const common = createCommon(api);
-    common.setQuest(QuestRuntime.registerQuest(api, {
-      key: "legends_quest", name: "Legends' Quest", varpId: VARP, startedValue: STAGE.STARTED,
-      completionValue: STAGE.COMPLETE, questPoints: 4, buildJournal: () => [],
-    }));
-    Jungle.register(api, common);
-    Yommi.register(api, common);
-    standInCommon = common;
-  };
-  require.cache[ENTRY] = entry;
-}
-
 let core;
+let common;
 const quest = () => QuestRuntime.getRegisteredQuests().findLast((entry) => entry.key === "legends_quest");
 
 before(async () => {
   core = await H.boot();
+  common = registeredCommon();
   for (const [x, y] of [SOIL, POLE]) core.RegionManager.loadMapFiles(x, y);
 });
 after(() => H.shutdown());
 
 function player(t, { stage = STAGE.SOURCE_WATER, items = [], at = [2777, 2917, 0], levels = {}, attributes = {} } = {}) {
   const f = H.actor(t, { items, at });
-  f.calledOut = [];
   const skills = f.player.getSkillManager();
   for (const [name, value] of Object.entries({ HITPOINTS: 60, WOODCUTTING: 64, HERBLORE: 50, ...levels })) {
     skills.setMaxLevels(core.Skill[name], value);
@@ -66,13 +43,6 @@ function player(t, { stage = STAGE.SOURCE_WATER, items = [], at = [2777, 2917, 0
   }
   quest().setStage(f.player, stage);
   for (const [key, value] of Object.entries(attributes)) f.player.setAttribute(key, value);
-  if (STAND_IN) {
-    const mine = (who) => who === f.player;
-    standInCommon.units.talk = { gujuoTotem: (who, npc) => { if (mine(who)) f.calledOut.push({ tick: f.tick, name: "gujuoTotem", npc }); } };
-    standInCommon.units.demon = {
-      summon: (who, where, tile) => { if (mine(who)) f.calledOut.push({ tick: f.tick, name: "summon", where, tile: tile.slice(0, 2) }); },
-    };
-  }
   H.tick(f);
   return f;
 }
@@ -299,7 +269,9 @@ test("the totem on the pole: the box, then stage 32 and the demon called for at 
   await H.continueLine(f);
   assert.equal(stage(f), STAGE.DEMON_TOTEM);
   assert.equal(count(f, ITEM.YOMMI_TOTEM), 1);
-  if (STAND_IN) assert.deepEqual(f.calledOut, [{ tick: f.tick, name: "summon", where: "totem", tile: POLE }]);
+  const demon = common.findSpawn(f.player, NPC.NEZIKCHENED);
+  assert.deepEqual(H.xy(demon.getLocation()), [POLE[0], POLE[1] + 3, 0], "he is out on that tick, three tiles north of the pole");
+  assert.deepEqual(f.messages.at(-1), { tick: f.tick, text: "Nezikchened: And now thou seekst to defile my sanctuary..." });
 });
 
 test("after the fight: the box and the good pole, then a tick on stage 40, the totem gone and Gujuo (t8156-8159)", async (t) => {
@@ -312,11 +284,9 @@ test("after the fight: the box and the good pole, then a tick on stage 40, the t
   H.tick(f);
   assert.equal(stage(f), STAGE.REPLACED);
   assert.equal(count(f, ITEM.YOMMI_TOTEM), 0);
-  if (STAND_IN) {
-    const gujuo = standInCommon.findSpawn(f.player, NPC.GUJUO);
-    assert.deepEqual(H.xy(gujuo.getLocation()), [POLE[0] + 2, POLE[1] + 2, 0]);
-    assert.deepEqual(f.calledOut, [{ tick: f.tick, name: "gujuoTotem", npc: gujuo }]);
-  }
+  const gujuo = common.findSpawn(f.player, NPC.GUJUO);
+  assert.deepEqual(H.xy(gujuo.getLocation()), [POLE[0] + 2, POLE[1] + 2, 0]);
+  assert.equal(H.shown(f), null, "he waits to be talked to (t8161)");
   H.ticks(f, used + 20 - f.tick);
   assert.deepEqual(shown(f, used).slice(-1), [[19, LOC.TOTEM_POLE]]);
   const looked = await click(f, LOC.TOTEM_POLE, POLE);

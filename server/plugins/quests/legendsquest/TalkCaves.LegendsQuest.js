@@ -595,10 +595,10 @@ function register(api, common) {
     if (fades) common.message(player, textOf(V.ECHNED_AGAIN, STEP.FADES));
     common.despawn(player, NPC.ECHNED_ZEKIN);
   }
-  /** He shows himself: Echned goes and the Demon unit brings Nezikchened up by the boulder, with his opening. */
+  /** He shows himself: Echned goes and the Demon unit brings Nezikchened up by the nearest Boulder, with his opening. */
   function reveal(player, options) {
     echnedGoes(player, false);
-    common.units.demon?.summon?.(player, "spring", undefined, options);
+    common.units.demon?.summon?.(player, "spring", common.units.lower?.boulderTile?.(player), options);
   }
   function takeDagger(player) {
     common.advance(player, STAGE.DAGGER);

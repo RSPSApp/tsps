@@ -4,41 +4,22 @@
 // (rev 243) and the Wiki: messages and their kind, boxes, menus, animations, sounds, locs shown,
 // tiles, inventory, the stage and the tick each lands on. Clicks, uses and answers go through the
 // real packet path. Ticks in the comments are the capture's.
-//
-// The unit is registered here on its own, in place of the quest's entry file, so the test does not
-// depend on which units that file wires; the Talk and Demon units are recorded stand-ins.
 const assert = require("node:assert/strict");
 const { before, after, test } = require("node:test");
-const { createCommon, STAGE, NPC, ITEM, LOC, ATTR } = require("../plugins/quests/legendsquest/Common.LegendsQuest");
+const { STAGE, NPC, ITEM, LOC, ATTR } = require("../plugins/quests/legendsquest/Common.LegendsQuest");
+const { registeredCommon } = require("../plugins/quests/legendsquest/TalkGuild.LegendsQuest");
 const Lower = require("../plugins/quests/legendsquest/Lower.LegendsQuest");
 
 const { TEXT, HEROES } = Lower;
 const BUSY = 12393;
-let common;
-const calls = [];
-const ENTRY = require.resolve("../plugins/quests/quests/LegendsQuest.Quest.js");
-require.cache[ENTRY] = { id: ENTRY, filename: ENTRY, loaded: true, exports: function registerLowerOnly(api) {
-  const { registerQuest } = require("../plugins/quests/QuestRuntime");
-  common = createCommon(api);
-  common.setQuest(registerQuest(api, {
-    key: "legends_quest", name: "Legends' Quest", varpId: 139, startedValue: STAGE.STARTED, completionValue: STAGE.COMPLETE,
-    questPoints: 4, xpRewards: [], otherRewards: [], buildJournal: () => [], onReward: () => {},
-  }));
-  for (const key of Object.values(ATTR)) api.persistAttribute(key, 0);
-  common.units.talk = {
-    viyeldi: (player, npc) => calls.push({ unit: "talk.viyeldi", player, npc }),
-    echned: (player, npc) => calls.push({ unit: "talk.echned", player, npc }),
-  };
-  common.units.demon = { summon: (player, where, tile, options) => calls.push({ unit: "demon.summon", player, where, tile, options }) };
-  Lower.register(api, common);
-} };
-
 const H = require("./between-a-rock-harness.cjs");
 const { AreaManager } = require("../dist/game/model/areas/AreaManager");
 let core;
+let common;
 
 before(async () => {
   core = await H.boot();
+  common = registeredCommon();
   for (const [x, y] of [[2380, 4700], [2420, 4700], [2380, 4740], [2420, 4740], [2380, 4680], [2420, 4680], [2761, 9328]]) {
     core.RegionManager.loadMapFiles(x, y);
   }
@@ -86,7 +67,6 @@ const stage = (f) => common.stage(f.player);
 const busyValues = (f) => H.callsNamed(f, "sendVarbit").filter((c) => c.args[0] === BUSY).map((c) => c.args[1]);
 const objects = (f) => H.callsNamed(f, "sendObject").map((c) => ({ tick: c.tick, id: c.args[0].getId(), at: H.xy(c.args[0].getLocation()), type: c.args[0].getType() }));
 const removals = (f) => H.callsNamed(f, "sendObjectRemoval").map((c) => ({ tick: c.tick, id: c.args[0].getId(), at: H.xy(c.args[0].getLocation()) }));
-const called = (f, unit) => calls.filter((c) => c.unit === unit && c.player === f.player);
 
 async function click(f, id, tile, clickType = 1) {
   await f.connection.dispatch([{ type: "object_option", id, x: tile[0], y: tile[1], clickType }]);
@@ -307,7 +287,8 @@ test("taking the hat: Viyeldi a tick later, the step north, the box three ticks 
   assert.equal(f.said.at(-1).tick, taken + 4);
   assert.equal(count(f, ITEM.BLUE_HAT), 0, "the hat is never picked up");
   await proceed(f);
-  assert.deepEqual(called(f, "talk.viyeldi").map((c) => c.npc), [viyeldi]);
+  assert.deepEqual([box(f).who, box(f).npcId], ["NpcDialogue", NPC.VIYELDI], "he speaks as the box is continued");
+  assert.equal(common.findSpawn(f.player, NPC.VIYELDI), viyeldi);
 
   // The hat again while he is out (Wiki).
   await takeHat(f);
@@ -635,11 +616,13 @@ test("the first push: the box, Echned Zekin three tiles off on Continue, the mes
   const [ex, ey] = H.xy(echned.getLocation());
   assert.equal(Math.max(Math.abs(ex - 2388), Math.abs(ey - 4690)), 3);
   assert.equal(stage(f), STAGE.RECESS);
-  assert.deepEqual(called(f, "talk.echned"), []);
+  assert.equal(box(f), null);
   ticks(f, 1);
   assert.equal(texts(f).at(-1), "The shapeless form slowly floats towards you.");
   assert.equal(stage(f), STAGE.ECHNED);
-  assert.deepEqual(called(f, "talk.echned").map((c) => c.npc), [echned]);
+  assert.equal(common.findSpawn(f.player, NPC.ECHNED_ZEKIN), echned);
+  assert.equal(f.said.at(-1).tick, f.tick, "his conversation opens on that tick");
+  assert.deepEqual([box(f).who, box(f).text], ["StatementDialogue", "In a rasping, barely audible voice you hear the entity speak."]);
 
   common.units.lower.echnedLeaves(f.player, { fades: true });
   assert.equal(texts(f).at(-1), "The spirit slowly fades and then disappears.");
@@ -655,7 +638,8 @@ test("the first push: the box, Echned Zekin three tiles off on Continue, the mes
   await proceed(f);
   ticks(f, 1);
   assert.equal(stage(f), STAGE.DAGGER);
-  assert.equal(called(f, "talk.echned").length, 2);
+  assert.equal(f.said.at(-1).tick, f.tick);
+  assert.ok(box(f), "and speaks again");
 });
 
 test("a Boulder does not budge before the cavern is open or while the demon is out (Wiki)", async (t) => {
@@ -734,9 +718,11 @@ test("Holy force with Echned Zekin out: its two lines, he goes, the demon is sum
   ticks(f, 1);
   f.messages.length = 0;
   await H.itemOption(f, ITEM.HOLY_FORCE, "Cast Spell");
-  assert.deepEqual(texts(f), ["The spirit lets out an unearthly, blood-curdling scream.", "A terrible fear comes over you... "]);
+  assert.deepEqual(texts(f), ["The spirit lets out an unearthly, blood-curdling scream.", "A terrible fear comes over you... ",
+    "You feel a terrible sense of loss...", "The Holy Force spell seems to weaken the demon.", "Nezikchened: Perish, Vacu!",
+    "A sense of loss and dread comes over you."]);
   assert.equal(common.findSpawn(f.player, NPC.ECHNED_ZEKIN), null);
-  assert.deepEqual(called(f, "demon.summon").map((c) => [c.where, c.tile, c.options]), [["spring", [2383, 4690, 0], { holyForce: true }]]);
+  assert.deepEqual(H.xy(common.findSpawn(f.player, NPC.NEZIKCHENED).getLocation()), [2383, 4690, 0]);
   assert.equal(count(f, ITEM.HOLY_FORCE), 1);
 });
 

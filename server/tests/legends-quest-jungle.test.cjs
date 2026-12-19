@@ -6,14 +6,12 @@
 // menus, animations, sounds, loc changes, tiles, items, the stage and the tick each lands on. Clicks, uses
 // and answers go through the real packet path. Ticks in the comments are the capture's.
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const Module = require("node:module");
 const { before, after, test } = require("node:test");
 const H = require("./between-a-rock-harness.cjs");
 const QuestRuntime = require("../plugins/quests/QuestRuntime");
-const { createCommon, STAGE, LOC, NPC, ITEM, ATTR, VARP } = require("../plugins/quests/legendsquest/Common.LegendsQuest");
+const { STAGE, LOC, NPC, ITEM, ATTR } = require("../plugins/quests/legendsquest/Common.LegendsQuest");
+const { registeredCommon } = require("../plugins/quests/legendsquest/TalkGuild.LegendsQuest");
 const Jungle = require("../plugins/quests/legendsquest/Jungle.LegendsQuest");
-const Yommi = require("../plugins/quests/legendsquest/Yommi.LegendsQuest");
 
 const { TEXT, SEQ, SFX, statusSheet } = Jungle;
 const BUSY = 12393;
@@ -22,33 +20,13 @@ const OBJBOX_TEXT = (193 << 16) | 2;
 const DOUBLE_TEXT = (11 << 16) | 2;
 const RUNE_AXE = 1359;
 
-// Until the quest's entry file registers this unit, the test stands in for it: the old single-file plugin
-// would answer the same clicks. With the unit in the entry file, the real one is used as it is.
-const ENTRY = require.resolve("../plugins/quests/quests/LegendsQuest.Quest.js");
-const STAND_IN = !/legendsquest\/Jungle\.LegendsQuest/.test(fs.readFileSync(ENTRY, "utf8"));
-let standInCommon = null;
-if (STAND_IN) {
-  const entry = new Module(ENTRY);
-  entry.filename = ENTRY;
-  entry.loaded = true;
-  entry.exports = function registerLegendsQuestStandIn(api) {
-    const common = createCommon(api);
-    common.setQuest(QuestRuntime.registerQuest(api, {
-      key: "legends_quest", name: "Legends' Quest", varpId: VARP, startedValue: STAGE.STARTED,
-      completionValue: STAGE.COMPLETE, questPoints: 4, buildJournal: () => [],
-    }));
-    Jungle.register(api, common);
-    Yommi.register(api, common);
-    standInCommon = common;
-  };
-  require.cache[ENTRY] = entry;
-}
-
 let core;
+let common;
 const quest = () => QuestRuntime.getRegisteredQuests().findLast((entry) => entry.key === "legends_quest");
 
 before(async () => {
   core = await H.boot();
+  common = registeredCommon();
   for (const [x, y] of [[2798, 2940], [2866, 2938], [2781, 2936], [2772, 9341], [2837, 2915], [2863, 2928], [2728, 3349]]) {
     core.RegionManager.loadMapFiles(x, y);
   }
@@ -61,7 +39,6 @@ function player(t, { stage = STAGE.STARTED, items = [], at = [2863, 2928, 0], wo
   const f = H.actor(t, { items, at, worn });
   f.spam = [];
   f.sounds = [];
-  f.talks = [];
   const sender = f.player.getPacketSender();
   const typed = sender.sendTypedMessage.bind(sender);
   sender.sendTypedMessage = (type, text, ...rest) => {
@@ -80,16 +57,6 @@ function player(t, { stage = STAGE.STARTED, items = [], at = [2863, 2928, 0], wo
   }
   if (stage) quest().setStage(f.player, stage);
   for (const [key, value] of Object.entries(attributes)) f.player.setAttribute(key, value);
-  if (STAND_IN) {
-    const mine = (who) => who === f.player;
-    standInCommon.units.talk = {
-      gujuo: (who, npc, context) => { if (mine(who)) f.talks.push({ tick: f.tick, name: "gujuo", npc, context }); },
-      gujuoTotem: (who, npc) => { if (mine(who)) f.talks.push({ tick: f.tick, name: "gujuoTotem", npc }); },
-    };
-    standInCommon.units.demon = {
-      summon: (who, where, tile, context) => { if (mine(who)) f.talks.push({ tick: f.tick, name: "summon", where, tile, context }); },
-    };
-  }
   H.tick(f);
   return f;
 }
@@ -322,6 +289,39 @@ test("a tree that holds: the axe again two ticks in and then every four (t791-82
   assert.deepEqual(f.animations.filter((a) => a.id === 867).map((a) => a.tick - swing), [0, 2, 6, 10]);
 });
 
+test("a teleport mid-chop ends it: no crossing, the tree still standing, no wood and no XP", async (t) => {
+  let roll = 0.99; // every roll fails until the teleport, then every roll would get through with wood
+  random(t, () => roll);
+  const f = player(t, { items: KIT, at: [2798, 2944, 0] });
+  const swing = await click(f, LOC.JUNGLE_TREE_2, [2798, 2942]);
+  H.ticks(f, 4);
+  core.TeleportHandler.teleport(f.player, new core.Location(2728, 3349, 0), core.TeleportType.NORMAL, false);
+  roll = 0;
+  H.ticks(f, 12);
+  assert.deepEqual(at(f), [2728, 3349, 0]);
+  assert.deepEqual(texts(f), [TEXT.SWING_TREE]);
+  assert.deepEqual(f.animations.filter((a) => a.id === 867).map((a) => a.tick - swing), [0, 2]);
+  assert.deepEqual(locs(f, [LOC.JUNGLE_STUMP_2]), []);
+  assert.ok(core.MapObjects.get(LOC.JUNGLE_TREE_2, new core.Location(2798, 2942, 0), null), "the tree stands");
+  assert.equal(count(f, ITEM.LOGS), 0);
+  assert.deepEqual(f.xp, []);
+});
+
+test("placed elsewhere in one tick mid-chop (an admin's teleport): likewise, and not pulled back", async (t) => {
+  let roll = 0.99;
+  random(t, () => roll);
+  const g = player(t, { items: KIT, at: [2798, 2944, 0] });
+  await click(g, LOC.JUNGLE_TREE_2, [2798, 2942]);
+  H.ticks(g, 1);
+  roll = 0;
+  g.player.moveTo(new core.Location(2728, 3349, 0));
+  H.ticks(g, 8);
+  assert.deepEqual(at(g), [2728, 3349, 0], "not pulled back through the tree");
+  assert.deepEqual(texts(g), [TEXT.SWING_TREE]);
+  assert.deepEqual(locs(g, [LOC.JUNGLE_STUMP_2]), []);
+  assert.deepEqual([count(g, ITEM.LOGS), g.xp], [0, []]);
+});
+
 test("a jungle bush: the machete and its sound every tick, wood, through on a roll (t492-498)", async (t) => {
   random(t, 0.4); // wood and through on the first roll
   const f = player(t, { items: KIT, at: [2798, 2941, 0] });
@@ -397,8 +397,7 @@ test("the first swing: three ticks of lines, Gujuo walks up, 'Gujuo approaches.'
   H.ticks(f, 2);
   assert.deepEqual(msgs(f).slice(2).map((m) => [m.tick - swing, m.text]), [[1, TEXT.MOVEMENT], [2, TEXT.MAN]]);
   assert.deepEqual(busyValues(f), [1, 0]);
-  if (!STAND_IN) return;
-  const gujuo = standInCommon.findSpawn(f.player, NPC.GUJUO);
+  const gujuo = common.findSpawn(f.player, NPC.GUJUO);
   assert.ok(gujuo, "Gujuo is there");
   const [gx, gy] = H.xy(gujuo.getLocation());
   assert.ok(Math.abs(gx - 2863) >= 3 && Math.abs(gx - 2863) <= 5 && Math.abs(gy - 2928) >= 3 && Math.abs(gy - 2928) <= 5, "a few tiles off");
@@ -407,8 +406,9 @@ test("the first swing: three ticks of lines, Gujuo walks up, 'Gujuo approaches.'
   assert.equal(stage(f), STAGE.MET_GUJUO);
   const approach = tickOf(f, TEXT.APPROACHES);
   assert.ok(approach > swing + 2 && approach <= swing + 14);
-  assert.deepEqual(f.talks.map((entry) => [entry.tick, entry.name, entry.npc, entry.context]),
-    [[approach, "gujuo", gujuo, { firstMeeting: true }]]);
+  assert.equal(common.findSpawn(f.player, NPC.GUJUO), gujuo);
+  assert.equal(f.said[0].tick, approach, "his conversation opens as he arrives");
+  assert.deepEqual([H.shown(f).who, H.shown(f).npcId], ["NpcDialogue", NPC.GUJUO]);
   assertFree(f);
 });
 
@@ -419,8 +419,9 @@ test("later swings bring Gujuo without the line or a conversation (t1405-1411)",
   H.ticks(f, 16);
   assert.deepEqual(texts(f), [...TEXT.SWING, TEXT.MOVEMENT, TEXT.MAN]);
   assert.equal(stage(f), STAGE.AGREED);
-  assert.deepEqual(f.talks, []);
-  if (STAND_IN) assert.ok(standInCommon.findSpawn(f.player, NPC.GUJUO));
+  assert.deepEqual(f.said, []);
+  const [gx, gy] = H.xy(common.findSpawn(f.player, NPC.GUJUO).getLocation());
+  assert.ok(Math.max(Math.abs(gx - 2863), Math.abs(gy - 2928)) <= 1, "he stands beside the player, waiting to be talked to");
 });
 
 test("with the pool just found dry Gujuo opens the conversation himself (t3811)", async (t) => {
@@ -458,19 +459,19 @@ test("the bullroarer in combat, outside the jungle and near an Oomlie bird (t617
   assert.deepEqual(busyValues(bird), [1, 0]);
 });
 
-test("Gujuo leaves: the message, the NPC gone and his parting line in one tick (t1393)", { skip: !STAND_IN }, async (t) => {
+test("Gujuo leaves: the message, the NPC gone and his parting line in one tick (t1393)", async (t) => {
   const f = player(t, { stage: STAGE.AGREED, items: [ITEM.BULLROARER], at: [2863, 2928, 0] });
   random(t, 0.5);
   await H.itemOption(f, ITEM.BULLROARER, "Swing");
   H.ticks(f, 3);
-  assert.ok(standInCommon.findSpawn(f.player, NPC.GUJUO));
-  standInCommon.units.jungle.gujuoLeaves(f.player, { line: TEXT.GUJUO_LEAVING[0] });
+  assert.ok(common.findSpawn(f.player, NPC.GUJUO));
+  common.units.jungle.gujuoLeaves(f.player, { line: TEXT.GUJUO_LEAVING[0] });
   assert.equal(texts(f).at(-1), "Gujuo disappears into the Kharazi Jungle as swiftly as he appeared...");
-  assert.equal(standInCommon.findSpawn(f.player, NPC.GUJUO), null);
+  assert.equal(common.findSpawn(f.player, NPC.GUJUO), null);
   assert.deepEqual([H.shown(f).who, H.shown(f).text, H.shown(f).npcId], ["NpcDialogue", "I am tired, Bwana, I must go and rest...", NPC.GUJUO]);
   await press(f);
   assert.equal(H.shown(f), null);
-  standInCommon.units.jungle.gujuoLeaves(f.player);
+  common.units.jungle.gujuoLeaves(f.player);
   assert.ok(TEXT.GUJUO_LEAVING.includes(shownText(f)));
 });
 

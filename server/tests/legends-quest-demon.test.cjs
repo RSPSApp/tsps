@@ -11,7 +11,7 @@ const { before, after, test } = require("node:test");
 const H = require("./between-a-rock-harness.cjs");
 const { HitQueue } = require("../dist/game/content/combat/hit/HitQueue");
 const QuestRuntime = require("../plugins/quests/QuestRuntime");
-const { createCommon, STAGE, NPC, ATTR } = require("../plugins/quests/legendsquest/Common.LegendsQuest");
+const { STAGE, NPC, ATTR } = require("../plugins/quests/legendsquest/Common.LegendsQuest");
 const Demon = require("../plugins/quests/legendsquest/Demon.LegendsQuest");
 
 const { TEXT, ANIM, SOUND, GFX, FIGHT, HEROES_ATTRIBUTE } = Demon;
@@ -26,13 +26,6 @@ const legends = () => QuestRuntime.getRegisteredQuests().findLast((entry) => ent
 before(async () => {
   core = await H.boot();
   for (const [x, y] of [[2791, 9328], [2390, 4690], [2852, 2918]]) core.RegionManager.loadMapFiles(x, y);
-  // The entry file registers the unit once it is rebuilt; until then the test registers it itself.
-  if (!Demon.common()) {
-    const api = H.PM.createApi("LegendsQuest");
-    const shared = createCommon(api);
-    shared.setQuest(legends());
-    Demon.register(api, shared);
-  }
   common = Demon.common();
 });
 after(() => H.shutdown());
@@ -310,10 +303,6 @@ test("spring without the Holy Force: no weakening line, and three quarters of th
 test("spring: at 0 HP stage 22 and his three steps three ticks apart, gone six ticks later (t7109-7122)", (t) => {
   const f = player(t, { stage: STAGE.DAGGER, at: SPRING.player });
   const npc = summon(f, FIGHT.SPRING, SPRING.boulder, { holyForce: true });
-  let told = null;
-  const lower = common.units.lower;
-  common.units.lower = { ...lower, demonDefeated: (who, fight) => { told = fight; } };
-  t.after(() => { common.units.lower = lower; });
   ticks(f, 2);
   const sent = f.messages.length;
   finish(f, npc);
@@ -335,7 +324,6 @@ test("spring: at 0 HP stage 22 and his three steps three ticks apart, gone six t
   assert.equal(npc.isRegistered(), true);
   ticks(f, 1);
   assert.equal(npc.isRegistered(), false);
-  assert.equal(told, FIGHT.SPRING);
 });
 
 test("spring: a swing can be the thrown dagger: dodged (t6957), or a quarter of the player's Hitpoints (Wiki)", (t) => {
@@ -390,13 +378,9 @@ test("totem: three north of the pole, stage 32, the held speech, the drain at +1
   assert.ok(swings.length >= 2, `he swings while he speaks: ${swings.length}`);
 });
 
-test("totem: the killing blow, stage 35, his three lines, the player's two replies, then the jungle is told (t8135-8154)", (t) => {
+test("totem: the killing blow, stage 35, his three lines, the player's two replies (t8135-8154)", (t) => {
   const f = player(t, { stage: STAGE.TOTEM, at: TOTEM.player });
   const npc = summon(f, FIGHT.TOTEM, TOTEM.pole);
-  let told = null;
-  const jungle = common.units.jungle;
-  common.units.jungle = { ...jungle, demonDefeated: (who, fight) => { told = fight; } };
-  t.after(() => { common.units.jungle = jungle; });
   ticks(f, 18);
   core.PrayerHandler.activatePrayerPrayerId(f.player, core.PrayerHandler.PROTECT_FROM_MAGIC);
   const sent = f.messages.length;
@@ -412,11 +396,9 @@ test("totem: the killing blow, stage 35, his three lines, the player's two repli
   assert.ok(f.npcAnims.some((a) => a.npc === npc && a.id === ANIM.DEATH && a.tick === f.start + 13));
   assert.equal(common.isBusy(f.player), false);
   assert.equal(core.PrayerHandler.isActivated(f.player, core.PrayerHandler.PROTECT_FROM_MAGIC), true, "the game leaves the prayers alone");
-  assert.equal(told, null);
   ticks(f, 6);
   assert.deepEqual(f.says.map((s) => [s.tick - f.start, s.text]), [[13, TEXT.WHATEVER], [19, TEXT.HEARD_IT]]);
   assert.equal(npc.isRegistered(), false);
-  assert.equal(told, FIGHT.TOTEM);
   assert.ok(!texts(f).includes(TEXT.CRUMBLES));
 });
 

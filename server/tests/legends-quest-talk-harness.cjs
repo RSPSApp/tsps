@@ -1,44 +1,17 @@
 // Shared by tests/legends-quest-talk-caves.test.cjs and tests/legends-quest-talk-gujuo.test.cjs (run after
-// `yarn build`). The quest's conversations through the real packet path (quest-capture-harness), with the Talk
-// units registered here until the quest's entry file registers them itself.
-const fs = require("node:fs");
-const path = require("node:path");
+// `yarn build`). The quest's conversations through the real packet path (quest-capture-harness), as
+// the quest's entry file registers them.
 const h = require("./quest-capture-harness.cjs");
-const { createCommon, STAGE, NPC, ITEM, ATTR } = require("../plugins/quests/legendsquest/Common.LegendsQuest");
+const { STAGE, NPC, ITEM, ATTR } = require("../plugins/quests/legendsquest/Common.LegendsQuest");
 const TalkCaves = require("../plugins/quests/legendsquest/TalkCaves.LegendsQuest");
 
-const PROFILE = "Quests/LegendsQuest";
 const REGIONS = [[2863, 2928], [2784, 2925], [2845, 2917], [2792, 9328], [2379, 4712], [2391, 4690]];
 const L = { h, STAGE, NPC, ITEM, ATTR, TalkCaves, talk: null, common: null, core: null };
-
-/** Drops every hook a plugin profile registered, so the older Legends' Quest plugin cannot answer the clicks. */
-function dropProfile(PM, profile) {
-  const keep = (hook) => !(hook && typeof hook === "object" && hook.profileName === profile);
-  for (const name of Object.getOwnPropertyNames(PM)) {
-    const value = PM[name];
-    if (Array.isArray(value)) PM[name] = value.filter(keep);
-    else if (value instanceof Map) {
-      for (const [key, hooks] of value) if (Array.isArray(hooks)) value.set(key, hooks.filter(keep));
-    }
-  }
-}
 
 L.setup = async function setup() {
   h.key = "legends_quest";
   await h.setup(REGIONS);
   L.core = h.core;
-  const entry = fs.readFileSync(path.resolve(__dirname, "../plugins/quests/quests/LegendsQuest.Quest.js"), "utf8");
-  if (!/TalkCaves\.LegendsQuest/.test(entry)) {
-    dropProfile(h.PM, PROFILE);
-    const api = h.PM.createApi("Quests", PROFILE);
-    const common = createCommon(api);
-    common.setQuest(h.quest());
-    // Condition hooks carry no profile: this unit's go first, ahead of the older plugin's answers.
-    const conditions = h.PM.npcDialogueConditionHooks;
-    const before = conditions.length;
-    TalkCaves.register(api, common);
-    conditions.unshift(...conditions.splice(before));
-  }
   L.talk = TalkCaves.register.last;
   L.common = L.talk.common;
 };

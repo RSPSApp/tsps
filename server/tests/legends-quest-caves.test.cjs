@@ -4,12 +4,11 @@
 // Wiki: message text and kind, boxes and menus, the tick each step lands on, tiles, loc changes, items
 // and XP. Clicks go through the real packet path. Ticks in the comments are the capture's.
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const Module = require("node:module");
 const { before, after, test } = require("node:test");
 const H = require("./between-a-rock-harness.cjs");
 const QuestRuntime = require("../plugins/quests/QuestRuntime");
-const { createCommon, STAGE, LOC, ITEM, ATTR, VARP } = require("../plugins/quests/legendsquest/Common.LegendsQuest");
+const { STAGE, LOC, NPC, ITEM, ATTR } = require("../plugins/quests/legendsquest/Common.LegendsQuest");
+const { registeredCommon } = require("../plugins/quests/legendsquest/TalkGuild.LegendsQuest");
 const Caves = require("../plugins/quests/legendsquest/Caves.LegendsQuest");
 const { PluginManager: PM } = require("../dist/plugins/PluginManager");
 
@@ -18,32 +17,13 @@ const BUSY = 12393;
 const BOOK_TITLE = (392 << 16) | 6;
 const BOOK_LEFT = (392 << 16) | 44;
 
-// Until the quest's entry file registers this unit, the test stands in for it: the old single-file plugin
-// would answer the same clicks. With the unit in the entry file, the real one is used as it is.
-const ENTRY = require.resolve("../plugins/quests/quests/LegendsQuest.Quest.js");
-const STAND_IN = !/legendsquest\/Caves\.LegendsQuest/.test(fs.readFileSync(ENTRY, "utf8"));
-let standInCommon = null;
-if (STAND_IN) {
-  const entry = new Module(ENTRY);
-  entry.filename = ENTRY;
-  entry.loaded = true;
-  entry.exports = function registerLegendsQuestStandIn(api) {
-    const common = createCommon(api);
-    common.setQuest(QuestRuntime.registerQuest(api, {
-      key: "legends_quest", name: "Legends' Quest", varpId: VARP, startedValue: STAGE.STARTED,
-      completionValue: STAGE.COMPLETE, questPoints: 4, buildJournal: () => [],
-    }));
-    Caves.register(api, common);
-    standInCommon = common;
-  };
-  require.cache[ENTRY] = entry;
-}
-
 let core;
+let common;
 const quest = () => QuestRuntime.getRegisteredQuests().findLast((entry) => entry.key === "legends_quest");
 
 before(async () => {
   core = await H.boot();
+  common = registeredCommon();
   for (const [x, y] of [[2760, 9280], [2760, 9340], [2810, 9280], [2810, 9340], [2377, 4712], [2781, 2934], [3190, 3425]]) {
     core.RegionManager.loadMapFiles(x, y);
   }
@@ -54,8 +34,6 @@ function player(t, { stage = STAGE.VESSEL, at, items = [], attributes = {}, rand
   const f = H.actor(t, { at, items });
   f.spam = [];
   f.says = [];
-  f.talks = [];
-  f.arrivals = 0;
   f.sounds = [];
   const sender = f.player.getPacketSender();
   const typed = sender.sendTypedMessage.bind(sender);
@@ -79,10 +57,6 @@ function player(t, { stage = STAGE.VESSEL, at, items = [], attributes = {}, rand
     Math.random = () => random;
     t.after(() => { Math.random = original; });
   }
-  if (STAND_IN) {
-    standInCommon.units.talk = { investigateFireWall: (who, object, context) => { if (who === f.player) f.talks.push({ tick: f.tick, id: object.getId(), ...context }); } };
-    standInCommon.units.lower = { arrive: (who) => { if (who === f.player) f.arrivals++; } };
-  }
   H.tick(f);
   return f;
 }
@@ -97,7 +71,7 @@ const shownLocs = (f) => H.callsNamed(f, "sendObject").map((c) => ({ tick: c.tic
 const count = (f, id) => f.player.getInventory().getAmount(id);
 const level = (f, name) => f.player.getSkillManager().getCurrentLevel(core.Skill[name]);
 const box = (f) => H.shown(f)?.text;
-const seen = (f) => msgs(f).length + f.spam.length + f.talks.length + f.animations.length + (H.shown(f) ? 1 : 0);
+const seen = (f) => msgs(f).length + f.spam.length + f.animations.length + (H.shown(f) ? 1 : 0);
 
 function clickType(id, option) {
   const options = core.ObjectDefinition.forId(id).getInteractions() ?? [];
@@ -230,12 +204,13 @@ test("Touch can burn (Wiki): the burn line, damage and 'Ouch!'", async (t) => {
   assert.ok(level(f, "HITPOINTS") < 80, "burnt");
 });
 
-test("Investigate before the demon is the conversation's; nothing here answers", async (t) => {
+test("Investigate before the demon opens the conversation at the flames, with no message of the wall's own (t1557)", async (t) => {
   const f = player(t, { stage: STAGE.FOUND_CAVE, at: [2790, 9334, 0] });
   await f.connection.dispatch([{ type: "object_option", id: LOC.FIRE_WALL_STRAIGHT, x: 2790, y: 9333, clickType: clickType(LOC.FIRE_WALL_STRAIGHT, "Investigate") }]);
   H.ticks(f, 3);
   assert.deepEqual(texts(f), []);
-  if (STAND_IN) assert.deepEqual(f.talks.map((entry) => [entry.id, entry.inside]), [[LOC.FIRE_WALL_STRAIGHT, false]]);
+  assert.equal(H.shown(f).who, "StatementDialogue");
+  assert.match(box(f), /^The flames form a solid wall/);
 });
 
 test("the blessed bowl's water on a wall: onto its tile, the splash two ticks on, the step in (t3351-3354)", async (t) => {
@@ -279,7 +254,7 @@ test("after the demon the flames let the player through, out and in, on the clic
   await click(f, LOC.FIRE_WALL_STRAIGHT, [2788, 9331], "Investigate");
   assert.deepEqual(texts(f), TEXT.PROTECTED);
   assert.deepEqual(at(f), [2789, 9331]);
-  assert.deepEqual(f.talks, [], "not the conversation's any more");
+  assert.equal(H.shown(f), null, "not the conversation's any more");
 });
 
 test("after the demon a diagonal wall is walked through to the tile past it (t6478)", async (t) => {
@@ -290,9 +265,8 @@ test("after the demon a diagonal wall is walked through to the tile past it (t64
 });
 
 test("the unit offers insideOctagram and leapOut to the conversation (Wiki lines)", async (t) => {
-  if (!STAND_IN) return t.skip("reads the stand-in's units");
   const f = player(t, { stage: STAGE.MET_UNGADULU, at: [2790, 9332, 0] });
-  const { caves } = standInCommon.units;
+  const { caves } = common.units;
   assert.equal(caves.insideOctagram(f.player), true);
   assert.equal(caves.leapOut(f.player), true);
   H.ticks(f, 8);
@@ -648,15 +622,19 @@ test("Climb-down without the potion: the fear, and no way down (t4755-4765)", as
 
 test("Climb-down with the potion, the fall: thirteen ticks, 16 damage, stage 16 below (t4790-4803)", async (t) => {
   const f = player(t, { stage: STAGE.SOURCE, at: BY_WINCH, attributes: { [ATTR.ROPE]: 1, [ATTR.BRAVERY]: 1 }, random: 0 });
+  // Left from an earlier visit below: the landing clears it.
+  common.spawn(f.player, NPC.VIYELDI, [2379, 4712, 0]);
   const tick = await climbDown(f);
-  H.ticks(f, 13);
+  H.ticks(f, 12);
+  assert.ok(common.findSpawn(f.player, NPC.VIYELDI));
+  H.tick(f);
   assert.deepEqual(msgs(f).map((m) => [m.tick - tick, m.text]), [
     [0, TEXT.PREPARE], [3, TEXT.FALL[0]], [5, TEXT.FALL[1]], [7, TEXT.FALL[2]], [11, TEXT.LEDGE[0]], [13, TEXT.LEDGE[1]],
   ]);
   assert.deepEqual(f.says.map((s) => [s.tick - tick, s.text]), [[3, "Gulp!"], [9, "Ahhhhhhhhhhhh!"]]);
   assert.deepEqual(H.xy(f.player.getLocation()), Caves.LOWER_LANDING);
   assert.equal(quest().getStage(f.player), STAGE.LOWER_CAVES);
-  if (STAND_IN) assert.equal(f.arrivals, 1);
+  assert.equal(common.findSpawn(f.player, NPC.VIYELDI), null, "the lower caves are told of the arrival");
   H.ticks(f, 2);
   assert.equal(level(f, "HITPOINTS"), 80 - Caves.FALL_DAMAGE);
   assert.deepEqual(busyValues(f).at(-1), [tick + 13, 0]);

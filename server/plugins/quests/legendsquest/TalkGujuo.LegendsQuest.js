@@ -154,8 +154,7 @@ function define(api, common, engine) {
   function ledOut(event) {
     const { player } = event;
     event.handled = true;
-    if (common.units.jungle?.leaveJungle) common.units.jungle.leaveJungle(player);
-    else common.moveTo(player, OUT_OF_JUNGLE);
+    common.moveTo(player, OUT_OF_JUNGLE);
     leaves(player, { silent: true });
   }
 

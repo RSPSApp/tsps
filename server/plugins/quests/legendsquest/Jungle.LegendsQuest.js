@@ -331,7 +331,7 @@ function register(api, common) {
 
   function stillChopping(player, chop) {
     return chopping.get(player) === chop && player.getLocation().equals(chop.at) && player.getHitpoints() > 0
-      && chop.object.getId() === chop.id && MapObjects.exists(chop.object) && canNavigate(player) && holdsMachete(player);
+      && !player.isTeleportingReturn() && chop.object.getId() === chop.id && MapObjects.exists(chop.object) && canNavigate(player) && holdsMachete(player);
   }
 
   /** Rolls come two ticks after the swing and then every four (t485-487, t699-705, t791-821). */

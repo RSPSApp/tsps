@@ -6,14 +6,11 @@
 // asserts what the player sees (lines, menus, boxes, messages and their kind) and what changes (stage,
 // items, experience) on which continue. Ticks in the comments are the capture's.
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const Module = require("node:module");
 const { before, after, test } = require("node:test");
 const h = require("./quest-capture-harness.cjs");
 const QuestRuntime = require("../plugins/quests/QuestRuntime");
-const { createCommon, STAGE, NPC, ITEM, VARP, ATTR } = require("../plugins/quests/legendsquest/Common.LegendsQuest");
+const { STAGE, NPC, ITEM, ATTR } = require("../plugins/quests/legendsquest/Common.LegendsQuest");
 const Talk = require("../plugins/quests/legendsquest/TalkGuild.LegendsQuest");
-const { createJournal } = require("../plugins/quests/legendsquest/Journal.LegendsQuest");
 const { CREATION_MENU_GROUP_ID, CREATION_MENU_FIRST_ITEM_COMPONENT } = require("../dist/net/packet/PacketSender");
 
 h.key = "legends_quest";
@@ -21,26 +18,6 @@ const HUT = [2724, 3368, 0];
 const HALL = [2724, 3378, 0];
 const GATE = [2728, 3348, 0];
 const JUNGLE = [2790, 2940, 0];
-
-// Until the quest's entry file registers this unit, the test stands in for it: the old single-file plugin
-// would answer the same clicks. With the unit in the entry file, the real one is used as it is.
-const ENTRY = require.resolve("../plugins/quests/quests/LegendsQuest.Quest.js");
-const STAND_IN = !/legendsquest\/TalkGuild\.LegendsQuest/.test(fs.readFileSync(ENTRY, "utf8"));
-if (STAND_IN) {
-  const entry = new Module(ENTRY);
-  entry.filename = ENTRY;
-  entry.loaded = true;
-  entry.exports = function registerLegendsQuestStandIn(api) {
-    const common = createCommon(api);
-    const journal = createJournal(common);
-    common.setQuest(QuestRuntime.registerQuest(api, {
-      key: "legends_quest", name: "Legends' Quest", varpId: VARP, startedValue: STAGE.STARTED,
-      completionValue: STAGE.COMPLETE, questPoints: 4, buildJournal: journal.buildJournal, journalAsSent: true,
-    }));
-    Talk.register(api, common);
-  };
-  require.cache[ENTRY] = entry;
-}
 
 let core;
 let common;

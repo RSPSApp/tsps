@@ -592,7 +592,7 @@ function endSpring(player) {
       common.message(player, TEXT.NOT_OVER);
       common.message(player, TEXT.CRUMBLES);
       npc.forceChat(TEXT.NOT_OVER);
-      dies(player, fight, (who) => common.units.lower?.demonDefeated?.(who, FIGHT.SPRING));
+      dies(player, fight);
     } },
   ]);
 }
@@ -726,10 +726,7 @@ function endTotem(player) {
     { wait: 3 },
     { run: () => {
       player.forceChat(TEXT.WHATEVER);
-      dies(player, fight, (who) => {
-        who.forceChat(TEXT.HEARD_IT);
-        common.units.jungle?.demonDefeated?.(who, FIGHT.TOTEM);
-      });
+      dies(player, fight, (who) => who.forceChat(TEXT.HEARD_IT));
     } },
   ]);
 }

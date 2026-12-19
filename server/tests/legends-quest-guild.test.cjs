@@ -5,12 +5,10 @@
 // overhead lines, landing tiles and the tick each lands on. Clicks go through the real packet path.
 // Ticks in the comments are the capture's.
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const Module = require("node:module");
 const { before, after, test } = require("node:test");
 const H = require("./between-a-rock-harness.cjs");
 const QuestRuntime = require("../plugins/quests/QuestRuntime");
-const { createCommon, STAGE, LOC, NPC, VARP } = require("../plugins/quests/legendsquest/Common.LegendsQuest");
+const { STAGE, LOC, NPC } = require("../plugins/quests/legendsquest/Common.LegendsQuest");
 const Guild = require("../plugins/quests/legendsquest/Guild.LegendsQuest");
 
 const { TEXT } = Guild;
@@ -20,27 +18,6 @@ const SWING_IDS = new Set([LOC.INVISWALL, LOC.GUILD_GATE_L, LOC.GUILD_GATE_R, LO
   LOC.GUILD_DOOR_L, LOC.GUILD_DOOR_R, LOC.GUILD_DOOR_OPEN_L, LOC.GUILD_DOOR_OPEN_R]);
 const GATE_OPEN = [LOC.INVISWALL, LOC.GUILD_GATE_OPEN_L, LOC.INVISWALL, LOC.GUILD_GATE_OPEN_R];
 const GATE_SHUT = [LOC.GUILD_GATE_L, LOC.GUILD_GATE_R];
-
-// Until the quest's entry file registers this unit, the test stands in for it: the old single-file plugin
-// would answer the same clicks. With the unit in the entry file, the real one is used as it is.
-const ENTRY = require.resolve("../plugins/quests/quests/LegendsQuest.Quest.js");
-const STAND_IN = !/legendsquest\/Guild\.LegendsQuest/.test(fs.readFileSync(ENTRY, "utf8"));
-let standInCommon = null;
-if (STAND_IN) {
-  const entry = new Module(ENTRY);
-  entry.filename = ENTRY;
-  entry.loaded = true;
-  entry.exports = function registerLegendsQuestStandIn(api) {
-    const common = createCommon(api);
-    common.setQuest(QuestRuntime.registerQuest(api, {
-      key: "legends_quest", name: "Legends' Quest", varpId: VARP, startedValue: STAGE.STARTED,
-      completionValue: STAGE.COMPLETE, questPoints: 4, buildJournal: () => [],
-    }));
-    Guild.register(api, common);
-    standInCommon = common;
-  };
-  require.cache[ENTRY] = entry;
-}
 
 let core;
 const quest = () => QuestRuntime.getRegisteredQuests().findLast((entry) => entry.key === "legends_quest");
@@ -58,7 +35,6 @@ function player(t, { stage = STAGE.NOT_STARTED, at, pronouns } = {}) {
   const f = H.actor(t, { at });
   f.spam = [];
   f.guardSays = [];
-  f.talks = [];
   const sender = f.player.getPacketSender();
   const typed = sender.sendTypedMessage.bind(sender);
   sender.sendTypedMessage = (type, text, ...rest) => {
@@ -70,9 +46,6 @@ function player(t, { stage = STAGE.NOT_STARTED, at, pronouns } = {}) {
   t.mock.method(f.player.getSession(), "isTileInScene", () => true);
   if (pronouns !== undefined) t.mock.method(f.player.getAppearance(), "getPronouns", () => pronouns);
   if (stage) quest().setStage(f.player, stage);
-  if (STAND_IN) {
-    standInCommon.units.talk = { gateGuards: (who, object) => { if (who === f.player) f.talks.push({ tick: f.tick, id: object?.getId?.() }); } };
-  }
   return f;
 }
 
@@ -95,7 +68,7 @@ const texts = (f) => f.messages.map((m) => m.text).filter((text) => !text.starts
 
 /** Clicks and plays ticks until the handler has answered (the walk to the loc is the engine's). */
 async function click(f, id, tile, limit = 6) {
-  const seen = () => f.spam.length + f.talks.length + swings(f).length + boxes(f).length;
+  const seen = () => f.spam.length + (H.shown(f) ? 1 : 0) + swings(f).length + boxes(f).length;
   const start = seen();
   await f.connection.dispatch([{ type: "object_option", id, x: tile[0], y: tile[1], clickType: 1 }]);
   for (let i = 0; i < limit && seen() === start; i++) H.tick(f);
@@ -117,8 +90,8 @@ test("before the quest the gate stays shut from outside and the guards' conversa
   assert.deepEqual(shownIds(f), []);
   assert.deepEqual(sounds(f), []);
   assert.deepEqual(f.spam, []);
-  if (STAND_IN) assert.deepEqual(f.talks.map((entry) => entry.id), [LOC.GUILD_GATE_L]);
-  else assert.ok(H.shown(f) || texts(f).includes("A nearby guard approaches you..."), "the guards' conversation is open");
+  assert.deepEqual(texts(f), ["A nearby guard approaches you..."]);
+  assert.deepEqual([H.shown(f).who, H.shown(f).text], ["NpcDialogue", "Yes sir, how can I help you?"]);
 });
 
 test("before the quest the gate lets the player out and the guards stop them on that tick (t152-154)", async (t) => {
@@ -133,7 +106,8 @@ test("before the quest the gate lets the player out and the guards stop them on 
   assert.deepEqual(sounds(f), [{ tick, id: 71 }]);
   assert.deepEqual(at(f), [2728, 3349], "stepped out on the swing's tick");
   assert.deepEqual(f.spam, []);
-  if (STAND_IN) assert.deepEqual(f.talks, [{ tick, id: LOC.GUILD_GATE_L }]);
+  assert.deepEqual(f.messages.filter((m) => m.text.startsWith("A nearby guard")), [{ tick, text: "A nearby guard approaches you..." }]);
+  assert.deepEqual([f.said.at(-1).tick, f.said.at(-1).text], [tick, "Yes sir, how can I help you?"]);
   H.ticks(f, 2);
   assert.deepEqual(swings(f).slice(4).map((s) => [s.tick - tick, s.id, s.face]), [[2, LOC.GUILD_GATE_L, 1], [2, LOC.GUILD_GATE_R, 1]]);
 });

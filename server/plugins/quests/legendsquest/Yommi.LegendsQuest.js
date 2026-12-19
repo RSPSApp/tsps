@@ -396,10 +396,7 @@ function register(api, common) {
     }
   }
 
-  /** The Demon unit's word that the fight at the pole is won: the stage already tells the pole what to do. */
-  function demonDefeated() {}
-
-  common.units.jungle = { ...common.units.jungle, demonDefeated, yommiForm: form, yommiSite: site };
+  common.units.jungle = { ...common.units.jungle, yommiForm: form, yommiSite: site };
 
   api.onItemOnObject(itemOnObject, { noted: false });
   api.onObjectInteraction(objectClick);

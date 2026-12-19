@@ -5,36 +5,14 @@
 // @qj_normal@ / @qj_highlight@ as the navy and dark red they stand for. Then the stages no opening covers:
 // only recorded sentences, the history growing with the stage, nothing told before it happened.
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const Module = require("node:module");
 const { before, after, test } = require("node:test");
 const h = require("./quest-capture-harness.cjs");
-const QuestRuntime = require("../plugins/quests/QuestRuntime");
-const { createCommon, STAGE, ITEM, VARP } = require("../plugins/quests/legendsquest/Common.LegendsQuest");
-const { createJournal, QUEST_COMPLETE } = require("../plugins/quests/legendsquest/Journal.LegendsQuest");
+const { STAGE, ITEM } = require("../plugins/quests/legendsquest/Common.LegendsQuest");
+const { QUEST_COMPLETE } = require("../plugins/quests/legendsquest/Journal.LegendsQuest");
 
 h.key = "legends_quest";
 const AXE = 1359; // rune_axe, the capture's
 const colours = (line) => line.replace(/@qj_normal@/g, "<col=000080>").replace(/@qj_highlight@/g, "<col=800000>");
-
-// Until the quest's entry file uses this journal, the test builds it on a quest handle of its own.
-const ENTRY = require.resolve("../plugins/quests/quests/LegendsQuest.Quest.js");
-const STAND_IN = !/legendsquest\/Journal\.LegendsQuest/.test(fs.readFileSync(ENTRY, "utf8"));
-let journal = null;
-if (STAND_IN) {
-  const entry = new Module(ENTRY);
-  entry.filename = ENTRY;
-  entry.loaded = true;
-  entry.exports = function registerLegendsQuestStandIn(api) {
-    const common = createCommon(api);
-    journal = createJournal(common);
-    common.setQuest(QuestRuntime.registerQuest(api, {
-      key: "legends_quest", name: "Legends' Quest", varpId: VARP, startedValue: STAGE.STARTED,
-      completionValue: STAGE.COMPLETE, questPoints: 4, buildJournal: journal.buildJournal, journalAsSent: true,
-    }));
-  };
-  require.cache[ENTRY] = entry;
-}
 
 before(async () => { await h.setup([[2724, 3368]]); });
 after(() => h.teardown());

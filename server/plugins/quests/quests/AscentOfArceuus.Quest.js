@@ -85,7 +85,6 @@ module.exports = function registerAscentOfArceuusQuest(api) {
   } = api.core;
   const { registerQuest, refreshQuestList, startTranscript } = require("../QuestRuntime");
   const { createQuestScenes } = require("../QuestScenes");
-  const ClimbLinks = require("../../objects/ClimbLinks");
 
   const PAGE = "The Ascent of Arceuus";
   const START_HOOK = "quest:the-ascent-of-arceuus:start";
@@ -244,6 +243,8 @@ module.exports = function registerAscentOfArceuusQuest(api) {
   const GHOST_BUSTING_HOLD_TICKS = 2; // the line shows without "Click here to continue" for two ticks
   const BLOCK_SPLAT = { mine: 12, others: 13 };
   const MAGE_WANDER_RADIUS = 3; // Ours: fitted to the captured mages' 1-3 tile walks
+  const TOWER_COPY_LANDING = [1580, 3820, 1];
+  const TOWER_COPY_LANDING_FACE = [1579, 3820, 1];
   const TOWER_GUARD_TILES = [[1597, 3818], [1597, 3821]];
   const TOWER_MAGES = [
     { key: "mage-1", id: NpcIdentifiers.TOWER_MAGE_2, at: [1573, 3815] }, // 8507
@@ -834,19 +835,15 @@ module.exports = function registerAscentOfArceuusQuest(api) {
       refuseStairs(player);
       return;
     }
-    // In the copy the stairs lead out, to the real tower's first floor (local 1002943 tick 1168).
-    const destination = up && Scenes.get(player) ? landingAbove(player, request.object) : undefined;
+    // In the copy either staircase leads out to one real tile on the first floor, facing west, wherever the climb
+    // starts (local 1002701 tick 14929, 1002734 tick 4653, 1002943 tick 1168; the real stairs keep the player's row).
+    const leaving = up && Scenes.get(player);
     api.emitCustomEvent(up ? "ladders:climbUp" : "ladders:climbDown", {
       player, object: request.object, objectId: request.objectId,
-      clickType: request.clickType, location: request.object.getLocation(), destination,
+      clickType: request.clickType, location: request.object.getLocation(),
+      destination: leaving ? new Location(...TOWER_COPY_LANDING) : undefined,
+      onArrival: leaving ? () => player.setPositionToFace(new Location(...TOWER_COPY_LANDING_FACE)) : undefined,
     });
-  }
-
-  /** The real map's landing for the copy's staircase, worked out from the real staircase and the player's real tile. */
-  function landingAbove(player, object) {
-    const source = Scenes.toSource(player, object.getLocation());
-    const real = api.core.MapObjects.get(object.getId(), source, null);
-    return real ? ClimbLinks.destination(real, ClimbLinks.UP, Scenes.toSource(player), null) ?? undefined : undefined;
   }
 
   function handleObjectInteraction(event) {

@@ -108,8 +108,9 @@ puts the player on the real tile it stands for, so they are never left in an emp
 
 **Stairs.** At stage 4, "Climb" on the lower stairs sends the game message "You should deal with the
 tormented souls before going upstairs." and the player's chat line "I should probably deal with these
-souls first." (chatneu1). At stage 5 the climb leaves the copy (rebuild_normal) to the real first floor
-by the stairs (1580,3818-3820,1 across the recordings).
+souls first." (chatneu1). At stage 5 the climb leaves the copy (rebuild_normal): from either staircase and
+any tile, every recording lands on 1580,3820,1 facing west (1579,3820) on the rebuild tick (local 1002701 tick
+14929, 1002734 tick 4653, 1002943 tick 1168). Only the real-map stairs keep the player's row (1580,3818-3820,1).
 
 **Lord Trobin.** The cache gives the entranced Lord Trobin (8504, reached through multinpc 8624) no
 chathead models; his other forms 8505, 10961 and 10962 share model 36355. The only captured Trobin

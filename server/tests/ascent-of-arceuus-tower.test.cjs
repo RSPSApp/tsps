@@ -260,9 +260,9 @@ test('in the copy the souls fight the Tower Mages, and the upstairs stairs wait 
     await f.connection.dispatch([{ type: 'object_option', id: STAIRS_UP, x: stairs.getLocation().getX(), y: stairs.getLocation().getY(), clickType: 1 }]);
     turns(f.core, 6);
     assert.equal(f.player.getPrivateArea() == null, true, 'out of the copy');
-    const [x, y, z] = tile(f.player);
-    assert.equal(z, 1);
-    assert.ok(x >= 1579 && x <= 1581 && y >= 3817 && y <= 3821, `on the real first floor by the stairs (${x},${y})`);
+    assert.deepEqual(tile(f.player), [1580, 3820, 1], 'every copy exit lands on 1580,3820,1 (local 1002701, 1002734, 1002943)');
+    const face = f.player.getPositionToFace?.();
+    assert.deepEqual(face && [face.getX(), face.getY()], [1579, 3820], 'facing west');
     assert.equal(sceneNpcs(f).length, 0);
 });
 

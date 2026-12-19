@@ -619,23 +619,58 @@ function level3Soil(t, stage = 5, [minX, minY, maxX, maxY] = [3350, 3404, 3357, 
       x: soil.getLocation().getX(), y: soil.getLocation().getY()}]);
     core.World.process();
   };
-  const tick = (n = 4) => { for (let i = 0; i < n; i++) core.World.process(); };
+  const tick = (n = 6) => { for (let i = 0; i < n; i++) core.World.process(); };
   return {...f, soil, use, tick};
 }
 
-test("level-3 soil ordinary loot comes from the item packet after four World ticks", async (t) => {
+// Recordings 243/923372 tick 4024-4030 (level 3) and 243/923406 tick 1684-1690 (level 1).
+const digLines = f => f.messages.filter(m => !m.startsWith("You have unlocked a new music track"));
+test("level-3 soil says it digs and gives the XP at once, then names and cleans the find six ticks later", async (t) => {
   const f = level3Soil(t);
   const I = core.ItemIdentifiers;
   t.mock.method(Math, "random", () => 2.5 / 20); // Belt buckle, not the talisman slot.
+  const sounds = [];
+  const sender = f.player.getPacketSender();
+  t.mock.method(sender, "sendSound", (id) => { sounds.push(id); return sender; });
+  const busyId = core.CacheDefinitions.getVarbitId("busy"), busy = [];
+  const sendVarbit = sender.sendVarbit.bind(sender);
+  t.mock.method(sender, "sendVarbit", (id, value) => { if (id === busyId) busy.push(value); return sendVarbit(id, value); });
   const beforeXp = f.player.getSkillManager().getExperience(core.Skill.MINING);
   await f.use();
-  f.tick(3);
-  assert.equal(count(f, I.BELT_BUCKLE), 0, "not before the existing work delay");
-  f.tick();
-  assert.equal(f.player.getSkillManager().getExperience(core.Skill.MINING) - beforeXp, 8, "the actual dig completed");
+  assert.deepEqual(digLines(f), ["You dig through the earth..."]);
+  assert.equal(f.player.getSkillManager().getExperience(core.Skill.MINING) - beforeXp, 8, "XP on the click");
+  assert.deepEqual(busy, [], "not busy on the click tick");
+  f.tick(1);
+  assert.deepEqual(busy, [1], "busy the tick after the click");
+  f.tick(4);
+  assert.deepEqual(busy, [1], "still busy before the find");
+  assert.equal(count(f, I.BELT_BUCKLE), 0, "not before the sixth tick");
+  assert.equal(digLines(f).length, 1);
+  f.tick(1);
+  assert.deepEqual(busy, [1, 0], "busy clears on the find tick");
   assert.equal(count(f, I.BELT_BUCKLE), 1, "ordinary soil loot, not just the quest talisman");
+  assert.deepEqual(digLines(f), ["You dig through the earth...", "You find a belt buckle.",
+    "You carefully clean your find with the specimen brush."]);
+  assert.equal(f.player.getSkillManager().getExperience(core.Skill.MINING) - beforeXp, 8);
+  assert.deepEqual(sounds, [], "no digsite_dig_trowel at a level 3 dig");
 });
 
+test("level-1 soil names its find without the brush line and plays digsite_dig_trowel", async (t) => {
+  const I = core.ItemIdentifiers;
+  const f = level3Soil(t, 3, [3367, 3403, 3372, 3414]);
+  [I.LEATHER_GLOVES, I.LEATHER_BOOTS].forEach((id, i) => f.player.getEquipment().setItem(i, new core.Item(id, 1)));
+  const sounds = [];
+  const sender = f.player.getPacketSender();
+  t.mock.method(sender, "sendSound", (id) => { sounds.push(id); return sender; });
+  for (const [slot, text] of [[5, "You find an old tooth."], [9, "You find some bones."], [11, "You find nothing."]]) {
+    t.mock.method(Math, "random", () => (slot + 0.5) / 12);
+    f.messages.length = 0;
+    await f.use();
+    f.tick();
+    assert.deepEqual(digLines(f), ["You dig through the earth...", text]);
+  }
+  assert.deepEqual(sounds, [2376, 2376, 2376]);
+});
 
 test("level-3 soil has the exact twenty ordinary/quest slots and quantities", async (t) => {
   const f = level3Soil(t);
@@ -653,7 +688,7 @@ test("level-3 soil has the exact twenty ordinary/quest slots and quantities", as
     await f.use();
     f.tick();
     if (reward) assert.equal(count(f, reward[0]) - before, reward[1], `slot ${slot}`);
-    else assert.equal(f.messages.at(-1), "You find nothing of interest.");
+    else assert.equal(f.messages.at(-1), "You find nothing.");
     f.player.closeInterruptibleInterfaces();
     // Keep the next independent sample eligible; recovery before Terry is unchanged.
     if (slot === 0) f.player.getInventory().deleteNumber(I.ANCIENT_TALISMAN, 1);

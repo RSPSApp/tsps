@@ -2562,7 +2562,7 @@ module.exports = function registerPerilousMoonsQuest(api) {
     request.allow = true;
   }
 
-  /** Neypotzli's camps are the MoonsOfPeril plugin's from the ritual on, Moons done included. */
+  /** Neypotzli's camps are the MoonsOfPeril plugin's from the camp stage on (10), Moons done included. */
   function handleCampsOpen(request) {
     // The camps' crates, stoves, saplings and river spots work from the camp stage, not only from
     // the ritual (rec 1693 took every kit at stage 23); before it guardGathering stops the player.

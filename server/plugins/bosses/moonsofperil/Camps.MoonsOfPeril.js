@@ -30,7 +30,7 @@ const itemId = (name) => Common.core.ItemIdentifiers[name];
 const cookedCycles = new WeakMap();
 const potionCycles = new WeakMap();
 
-/** The quest is past its gathering (from the ritual on, Moons done included), or done. */
+/** The quest has reached the camp stage (10) or is later, Moons done included, or is done. */
 function afterGathering(player) {
   const done = { player, key: "perilous_moons", complete: false };
   Common.api.emitCustomEvent("quest:is-complete", done);

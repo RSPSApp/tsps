@@ -105,3 +105,12 @@ test("the other combat-tab restores (Temple Trekking, quest cutscenes) send the 
   restoreSideTabs(scene.p);
   assert.deepEqual(scene.texts(), ["Category: Unarmed"]);
 });
+
+test("closing the autocast selector re-mounts the combat tab and sends the category again", (t) => {
+  // rsprox 243/920609 (normal world): autocast 201 open, then 593 mounted and "Category: Staff" sent.
+  const { Autocasting } = require("../dist/game/content/combat/magic/Autocasting");
+  const caster = player(t, I.STAFF_OF_AIR);
+  WeaponInterfaceManager.assign(caster.p);
+  assert.equal(Autocasting.handleWidgetAction(caster.p, 201, 1, 0), true, "slot 0 closes the selector");
+  assert.deepEqual(caster.texts(), ["Category: Staff", "Category: Staff"], "once at assign, again after the selector closes");
+});

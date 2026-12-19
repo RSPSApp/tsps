@@ -291,6 +291,49 @@ test("startup plans: read and write BOT_PLANS_RUN in the .env that has it", asyn
   }
 });
 
+test("startup plans: a deleted plan leaves BOT_PLANS_RUN, and a stale id in the list sent back does not 404", async () => {
+  const { api, state } = fake();
+  state.plans.push({ id: "mine", name: "Mine", source: "saved", description: "", rows: [], deployed: null });
+  const dir = fs.mkdtempSync(path.join(require("node:os").tmpdir(), "startup-"));
+  const server = path.join(dir, "server.env");
+  const root = path.join(dir, "root.env");
+  fs.writeFileSync(root, "FOO=1\nBOT_PLANS_RUN=crew:now,mine\n");
+  const { useEnvFiles } = require("../plugins/tools/worldadmin/BotScripts.WorldAdmin");
+  useEnvFiles([server, root]);
+  const saved = process.env.BOT_PLANS_RUN;
+  try {
+    process.env.BOT_PLANS_RUN = "crew:now,mine";
+    const before = (await request(api, "GET", "/api/bot-scripts/startup")).body.run; // what the panel holds
+    const deleted = await request(api, "POST", "/api/bot-scripts/plan/delete", { id: "crew" });
+    assert.equal(deleted.status, 200);
+    assert.equal(fs.readFileSync(root, "utf8"), "FOO=1\nBOT_PLANS_RUN=mine\n", "the deleted plan leaves the .env");
+    assert.equal(process.env.BOT_PLANS_RUN, "mine");
+    // The panel still sends the list it read before the delete (an Active switch, Startup Save).
+    const set = await request(api, "POST", "/api/bot-scripts/startup", { run: before.map((entry) => (entry.id === "mine" ? { id: "mine", now: true } : entry)) });
+    assert.equal(set.status, 200);
+    assert.deepEqual(set.body.run, [{ id: "mine", now: true }]);
+    // The legacy panel's remove, and a plan deleted elsewhere (::bot plan delete) with the .env untouched.
+    await request(api, "POST", "/api/bot-scripts/plans", { id: "mine", remove: true });
+    assert.equal(process.env.BOT_PLANS_RUN, "");
+    process.env.BOT_PLANS_RUN = "ghost";
+    const stale = await request(api, "POST", "/api/bot-scripts/startup", { run: [{ id: "ghost" }] });
+    assert.equal(stale.status, 200);
+    assert.deepEqual(stale.body.run, []);
+    await assert.rejects(request(api, "POST", "/api/bot-scripts/startup", { run: [{ id: "nope" }] }), /No plan/, "an id never listed is still refused");
+    // With no BOT_PLANS_RUN the built-in default runs: deleting one of its plans writes nothing, saving drops it.
+    delete process.env.BOT_PLANS_RUN;
+    fs.rmSync(root);
+    await request(api, "POST", "/api/bot-scripts/plan/delete", { id: "castle-wars" });
+    assert.equal(fs.existsSync(root), false);
+    const defaults = await request(api, "POST", "/api/bot-scripts/startup", { run: [{ id: "castle-wars" }] });
+    assert.equal(defaults.status, 200);
+    assert.equal(fs.readFileSync(root, "utf8"), "BOT_PLANS_RUN=\n");
+  } finally {
+    useEnvFiles(null);
+    if (saved === undefined) delete process.env.BOT_PLANS_RUN; else process.env.BOT_PLANS_RUN = saved;
+  }
+});
+
 test("world: every player online with its run and path; player: one player's stats, items, bank, quests and offers", async () => {
   const { api, state } = fake();
   state.plans = [{ id: "crew", name: "Crew", source: "saved", rows: [], deployed: null, instances: [{ name: "crew_1", bots: ["sb1"], players: [] }] }];

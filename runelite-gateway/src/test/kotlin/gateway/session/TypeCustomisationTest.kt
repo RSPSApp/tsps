@@ -64,6 +64,14 @@ class TypeCustomisationTest {
         assertEquals(-1, avatar.blocks().field<Int>("getCombatLevelChange", "getLevel"))
     }
 
+    @Test
+    fun `a no-options customisation hides every option and keeps the type's look`() {
+        val avatar = add()
+        send(ActorBlock.TypeCustomisation(null, null, null, null, noOps = true))
+        assertEquals(0, avatar.blocks().field<Int>("getVisibleOps", "getFlags"), "no options")
+        assertNull(avatar.blocks().customisation(), "not treated as a reset or a body change")
+    }
+
     private fun add(): NpcAvatar {
         val npc = NpcSync.Npc(NPC_INDEX, DAGANNOTH_REX, 2913, 4445, 0)
         mirror.applyNpcs(NpcSync.Frame(listOf(NpcSync.Change.Added(NPC_INDEX, npc, 0, false)), emptyMap()), 0)

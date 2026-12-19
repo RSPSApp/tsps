@@ -2567,7 +2567,7 @@ animation and the completing flower also blooms. See [Vale Totems](../../docs/va
   - The churn's butter: `produce`.
   - A piece of Crystal armour: CrystalSinging's new `crystal-singing:sung` { itemId, amount }. It is not
     `skills:produced`, which production relics would double.
-  - An Amulet of blood fury (all three leagues): AmuletOfBloodFury's `blood-fury:created` { player, itemId }
+  - An Amulet of blood fury (league types 2, 4, 5 and 6): AmuletOfBloodFury's `blood-fury:created` { player, itemId }
     when a Blood shard on an Amulet of fury is confirmed (#6854). No skill makes it, so the generator's
     `produce` trigger never fired; a recharge is not a creation.
   - Claws of Guthix, Flames of Zamorak and Saradomin Strike: `cast`, with a new `outside { rects, z }`

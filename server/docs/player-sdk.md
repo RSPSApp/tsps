@@ -753,6 +753,13 @@ Open questions, answered: `sdk.llm` gets `sdk.data` as read-only tools only when
 the script's own read called `client` keeps that name and is not `sdk.client` (its namespace is `sdk.client.read.client` after the rename);
 model tool names stay `<group>_<method>` with the group one of `read`, `queries`, `write`, `actions` (and `data_<bucket>_<name>` for the data tools), so the `NEVER` list in `LlmTools.PlayerSdk.js` stays valid.
 
+### Status of the charter, and how to move an entry between buckets
+
+- **Built:** `sdk.data.cache|db|server` are real paths (`DataBuckets.PlayerSdk.js`); `sdk.data.server` answers from JSON that `scripts/player-sdk-data.cjs` exports (`plugins/player-sdk/data/`, `DataServer.PlayerSdk.js`), so nothing under `sdk.data` loads a content plugin at runtime for those entries; `tests/player-sdk-data.test.cjs` holds the freshness, the content-require ceilings and the server ceiling (31 entries, only down). `sdk.client` exists (`sdk.client.read`, `.queries`, `.write`, `.actions`, the same objects as `sdk.read` and so on); a script's `sdk` shows `client`, `data` and `llm` (when granted) and never `plan` or `admin`.
+- **Aliases:** the old `sdk.read.<name>` paths of moved methods answer once per name with a deprecation warning; `sdk.read`, `sdk.queries`, `sdk.write` and `sdk.actions` stay as aliases of `sdk.client.<group>`. In-repo call sites use the new data and queries paths; the mechanical rename of every call site to `sdk.client.*` is a separate codemod commit.
+- **Moving an entry:** (1) to the cache or the db: implement it from the cache definitions or the osrsreboxed-db data, change its bucket in `DATA_METHODS` (`Reads.PlayerSdk.js`), rename its reason key `data.<bucket>.<name>`, regenerate (`node scripts/player-sdk-api.cjs`). (2) A new `server` entry needs an exporter case in `scripts/player-sdk-data.cjs`, a reason that says why neither cache nor db has it, and the ceiling in the test may not go up.
+- **Why `server` stays small:** it is the one bucket that depends on our content; every entry there is a fact a fork's content could change, so each is exported, reviewed and counted, and the goal is none.
+
 ## The namespaces: what is and is not allowed
 
 `sdk` is purely what a client can see and do. Four groups are the client; `sdk.plan` and `sdk.admin` are not. `sdk.llm` is the one group of `sdk` that is not a client's: a granted server capability (`sdk.plan.brain`), for saved scripts only, absent elsewhere (a script feature-detects it), whose model reaches only the bot's own four groups. Each rule below has a test.

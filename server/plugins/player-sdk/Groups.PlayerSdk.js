@@ -58,11 +58,17 @@ function classify(name) {
   return { group: "read", as: name };
 }
 
+// The own read `client` (a whole client SDK) is a method of PlayerSDK; `sdk.client` the namespace takes its property name, so the method is
+// kept here and is reached as `sdk.client.read.client`.
+let flatClient = null;
+
 function methodNames(cls) {
-  return Object.getOwnPropertyNames(cls.prototype).filter((name) => {
+  const names = Object.getOwnPropertyNames(cls.prototype).filter((name) => {
     if (name === "constructor") return false;
     return typeof Object.getOwnPropertyDescriptor(cls.prototype, name).value === "function";
   });
+  if (flatClient && cls.name === "PlayerSDK") names.push("client");
+  return names;
 }
 
 const GROUP_NAMES = Object.freeze(["read", "write", "queries", "actions"]);
@@ -142,7 +148,7 @@ function groupsOf(sdk) {
     const object = {};
     for (const [as, { name, owner }] of methods) {
       const target = owner === "actions" ? actions : sdk;
-      const fn = target[name];
+      const fn = name === "client" && owner !== "actions" ? flatClient : target[name];
       Object.defineProperty(object, as, { value: (...args) => fn.apply(target, args), enumerable: true });
     }
     groups[group] = Object.freeze(object);
@@ -157,6 +163,18 @@ function installGroups(proto) {
   for (const group of GROUP_NAMES) {
     Object.defineProperty(proto, group, { get() { return groupsOf(this)[group]; }, configurable: true, enumerable: false });
   }
+  // sdk.client: the four client groups under their charter name (docs/player-sdk.md, "The namespace charter"). `sdk.read`, `sdk.queries`,
+  // `sdk.write` and `sdk.actions` stay as aliases of sdk.client.read and so on until the call sites have moved.
+  const flat = Object.getOwnPropertyDescriptor(proto, "client");
+  if (typeof flat?.value === "function") flatClient = flat.value;
+  Object.defineProperty(proto, "client", {
+    get() {
+      const groups = groupsOf(this);
+      return Object.freeze(Object.fromEntries(GROUP_NAMES.map((group) => [group, groups[group]])));
+    },
+    configurable: true,
+    enumerable: false,
+  });
 }
 
 module.exports = { GROUP_NAMES, classify, layout, flatNames, groupsOf, installGroups, methodNames, QUERIES, ACTION_NAMES, INTERNAL };

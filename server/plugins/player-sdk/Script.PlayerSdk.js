@@ -198,7 +198,7 @@ function describeParams(script, overrides = {}) {
 const SCRIPT_HIDDEN = new Set(["player", "core", "owner", "queryEngine", "adminEngine"]);
 // What a script's `sdk` shows: the four groups and the static data. The SDK's own flat methods are the groups' implementation and
 // are not part of it; naming one says where it went.
-const SCRIPT_SHOWN = new Set(["read", "write", "queries", "actions", "data", "allowAnyPlayer"]);
+const SCRIPT_SHOWN = new Set(["client", "read", "write", "queries", "actions", "data", "allowAnyPlayer"]);
 let movedTo = null;
 const rawSdk = new WeakMap();
 // `llm`: the run's sdk.llm (ScriptLlm.PlayerSdk.js), given to a saved script only; a draft and execute_code have none.

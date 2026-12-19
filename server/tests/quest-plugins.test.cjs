@@ -12587,16 +12587,21 @@ test('Akrisae’s Ice Mountain teleport requires the castle chapter and can be u
  progress=490;attributes.delete('while-guthix-sleeps:ice-mountain-teleport');teleport(e);assert.equal(player.position,null);
 });
 
-test('Duradel’s notes can be reclaimed until read and only grant Slayer XP once', () => {
- const {api}=mockApi(),attrs=new Map(),items=new Map();let banked=false,xp=0;
+test('Duradel’s notes can be reclaimed until read, are kept on Read and only grant Slayer XP once', () => {
+ const {api}=mockApi(),attrs=new Map(),items=new Map(),dialogues=[];let banked=false,xp=0;
+ const shown=()=>JSON.stringify([...(dialogues.at(-1)?.dialogues?.values?.()??[])]);
  const inventory={contains:id=>(items.get(id)||0)>0,getFreeSlots:()=>28,deleteNumber:(id,n)=>items.set(id,(items.get(id)||0)-n),adds:(id,n)=>items.set(id,(items.get(id)||0)+n)};
- const player={getInventory:()=>inventory,getBank:()=>({contains:()=>banked}),getAttribute:k=>attrs.get(k),setAttribute:(k,v)=>attrs.set(k,v),getSkillManager:()=>({getCurrentLevel:()=>70,getExperience:()=>0,canGainExperience:()=>true,addExperience:(skill,amount)=>{assert.equal(skill,api.core.Skill.SLAYER);xp+=amount;}}),sendMessage(){}};
+ const player={getInventory:()=>inventory,getBank:()=>({contains:()=>banked}),getAttribute:k=>attrs.get(k),setAttribute:(k,v)=>attrs.set(k,v),getSkillManager:()=>({getCurrentLevel:()=>70,getExperience:()=>0,canGainExperience:()=>true,addExperience:(skill,amount)=>{assert.equal(skill,api.core.Skill.SLAYER);xp+=amount;}}),getDialogueManager:()=>({startDialogues:c=>dialogues.push(c)}),sendMessage(){}};
  const f=require('../plugins/quests/wgs/Rewards.WhileGuthixSleeps')({api,stage:()=>900,held:(p,id)=>inventory.contains(id),give:(p,id)=>{inventory.adds(id,1);return true;},val:(p,k)=>attrs.get(k)||0,ATTRIBUTES:[]});
  const condition=id=>f.condition({player,stepId:id,pages:[{page:'While Guthix Sleeps'}]});
  assert.equal(condition('omXWyi'),true);f.action({player,npcId:13623,stepId:'PGNPip'});assert.equal(items.get(29596),1);
  inventory.deleteNumber(29596,1);banked=true;assert.equal(condition('lIknwQ'),false);banked=false;assert.equal(condition('lIknwQ'),true);
- f.action({player,npcId:13623,stepId:'PGNPip'});f.read({player,itemId:29596,option:'Read'});assert.equal(xp,1050);assert.equal(items.get(29596),0);
- f.action({player,npcId:13623,stepId:'PGNPip'});assert.equal(items.get(29596),0);inventory.adds(29596,1);f.read({player,itemId:29596,option:'Read'});assert.equal(xp,1050);
+ f.action({player,npcId:13623,stepId:'PGNPip'});f.read({player,itemId:29596,option:'Read'});assert.equal(xp,1050);assert.equal(items.get(29596),1,'the notes are kept (Wiki: Duradel\'s notes)');
+ let line=shown();assert.match(line,/You flick through a lifetime of notes on demon slaying/);assert.match(line,/13622/);assert.match(line,/crafting some weapons out of demonic parts/);assert.match(line,/If I get my hands on some demon parts/);
+ assert.equal(condition('yU0Tl1'),true);f.action({player,npcId:13623,stepId:'PGNPip'});assert.equal(items.get(29596),1,'no second copy while one is held');
+ f.read({player,itemId:29596,option:'Read'});assert.equal(xp,1050);assert.equal(items.get(29596),1);assert.equal(dialogues.length,2);
+ line=shown();assert.match(line,/You flick through the old notes, but don't learn anything new\./);assert.doesNotMatch(line,/lifetime of notes/);
+ inventory.deleteNumber(29596,1);f.action({player,npcId:13623,stepId:'PGNPip'});assert.equal(items.get(29596),0,'Kuradal: only unread notes are replaced');
 });
 
 

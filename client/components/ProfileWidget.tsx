@@ -39,6 +39,7 @@ export function ProfileWidget({ recorder }: { recorder: FrameRecorder }) {
     const incident = recorder.incident;
     async function save(trace?: () => Trace) {
         setBusy(true);
+        recorder.saving = true;
         report("");
         try {
             const data = trace?.() ?? recorder.snapshot();
@@ -51,6 +52,7 @@ export function ProfileWidget({ recorder }: { recorder: FrameRecorder }) {
         } catch {
             report("Could not prepare recording. Try again.");
         } finally {
+            recorder.saving = false;
             recorder.interrupt();
             setBusy(false);
         }

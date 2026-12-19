@@ -30,10 +30,13 @@ let eventPreset = null;
 /** What each player was last sent, so an unchanged state sends nothing. */
 const sent = new WeakMap();
 
-/** A preset name as it is sent: trimmed, and the forecast for anything that is not one. */
+/**
+ * A preset name as it is sent: trimmed, and the forecast for anything that is not a name or is
+ * "Automatic" in any case ("automatic", "AUTOMATIC").
+ */
 function presetOf(value) {
   const preset = typeof value === "string" ? value.trim() : "";
-  return preset || AUTOMATIC;
+  return !preset || preset.toLowerCase() === AUTOMATIC.toLowerCase() ? AUTOMATIC : preset;
 }
 
 function state() {
@@ -58,8 +61,13 @@ function sendAll() {
 }
 
 /**
- * `real-weather:set` { preset }: the weather for everyone, until it is set again. "Automatic", an
- * empty name or no name ends it, and the world's own settings apply again.
+ * `real-weather:set` { preset }: the weather for everyone, until it is set again. "Automatic" (in
+ * any case), an empty name or no name ends it, and the world's own settings apply again.
+ *
+ * Any other name starts an event, **including one the hub plugin does not have** (a typo such as
+ * "Rian"): the names are the plugin's to know, not this server's. Sharing is then on for everyone
+ * online, players with no saved choice get the plugin switched on, and the plugin follows the
+ * forecast for the name it does not know. Send a name from the plugin's `Weather` list.
  */
 function set(request) {
   const preset = presetOf(request?.preset);

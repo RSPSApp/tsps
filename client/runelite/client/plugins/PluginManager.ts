@@ -20,6 +20,16 @@ function slug(name: string): string {
 /**
  * Start means startUp() then event registration. Stop reverses it.
  */
+/**
+ * The hub plugins a world may switch on for a player who has made no choice about them
+ * (PluginManager.adoptForWorld), by config key. Any other key a server sends is ignored, so a world
+ * cannot use this to install hub code of its choosing. A plugin is added here by a client change,
+ * reviewed like one.
+ */
+export const WORLD_ADOPTABLE_PLUGINS: ReadonlySet<string> = new Set([
+    "realweatherplugin", // Real Weather: a world's shared weather (docs/real-weather.md)
+]);
+
 export class PluginManager {
     private readonly byKey = new Map<string, PluginClass>();
     private readonly plugins = new Map<PluginClass, Plugin>();
@@ -129,8 +139,11 @@ export class PluginManager {
     /**
      * A world asks for a hub plugin (its config key): installed and switched on for a player who has
      * made no choice about it. Anyone who installed, removed or switched it keeps what they chose.
+     * Only a plugin on the client's own list is adopted (WORLD_ADOPTABLE_PLUGINS): a server names
+     * the plugin, but it is the client that decides which plugins a server may switch on.
      */
-    async adoptForWorld(key: string): Promise<void> {
+    async adoptForWorld(key: string, adoptable: ReadonlySet<string> = WORLD_ADOPTABLE_PLUGINS): Promise<void> {
+        if (!adoptable.has(key)) return;
         const pluginClass = this.byKey.get(key);
         if (!pluginClass?.load || this.configManager.getHubState(key) !== undefined) return;
         await this.install(pluginClass);

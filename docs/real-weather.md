@@ -30,7 +30,9 @@ came from a shared world is told to stop. `plugin` is the hub plugin's config ke
 
 - The client keeps it as `OsrsClient.worldWeather` (unset unless `shared`).
 - `PluginManager.adoptForWorld(row.plugin)` installs the named plugin from the hub and switches it
-  on, once, for a player with no saved choice. A player who installed, removed or switched it
+  on, once, for a player with no saved choice, **if the client lets a world ask for it**:
+  `WORLD_ADOPTABLE_PLUGINS` (`PluginManager.ts`) lists those plugins, today Real Weather alone, and
+  any other key is ignored. A server cannot use the row to install hub code of its choosing. A player who installed, removed or switched it
   (under the current keys or the legacy `runelite.*` ones) keeps what they chose, so switching the
   plugin off is the opt-out. `client/tests/world-plugin-adoption.test.ts` holds it to that.
 - The plugin reads `worldWeather` and replaces the settings that shape the forecast and the clock
@@ -42,12 +44,17 @@ came from a shared world is told to stop. `plugin` is the hub plugin's config ke
 
 ```js
 api.emitCustomEvent("real-weather:set", { preset: "Blizzard" });  // everyone, until changed
-api.emitCustomEvent("real-weather:set", { preset: "Automatic" }); // back to the world's setting
+api.emitCustomEvent("real-weather:set", { preset: "Automatic" }); // back to the world's setting (any case)
 const now = {}; api.emitCustomEvent("real-weather:get", now);     // now.shared, now.preset
 ```
 
 An event preset turns sharing on for as long as it lasts, **even on a world with the setting
 off**: every player online is sent the weather, and those who have made no choice about the plugin
 get it switched on. A plugin that sets a weather is making that choice for the world.
+
+"Automatic" ends an event in any case. Any other name starts one, including a name the plugin does
+not have (a typo such as "Rian"): the server does not keep the plugin's list, so it cannot tell.
+Sharing is then on and the plugin follows the forecast for that name. Send a name from the plugin's
+`Weather` list.
 
 Tests: `server/tests/real-weather-world.test.cjs`.

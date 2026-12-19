@@ -110,6 +110,37 @@ test("real-weather:set shares a weather with everyone online, even with the sett
   assert.equal(b.weather.length, 4);
 });
 
+test("Automatic in any case ends an event and is the forecast as a setting", (t) => {
+  const p = player(t, "weathercase");
+  login({ player: p });
+  for (const name of ["automatic", "AUTOMATIC", "  Automatic  ", "", "   ", null, undefined, 7]) {
+    events["real-weather:set"]({ preset: "Storm" });
+    assert.equal(p.weather.at(-1).row.shared, true, String(name));
+    events["real-weather:set"]({ preset: name });
+    const now = {};
+    events["real-weather:get"](now);
+    assert.deepEqual(now, { plugin: "realweatherplugin", shared: false, preset: "Automatic" }, String(name));
+    assert.deepEqual(p.weather.at(-1).row, now, String(name));
+  }
+  // Never an event to begin with: "automatic" does not start one.
+  const before = p.weather.length;
+  events["real-weather:set"]({ preset: "automatic" });
+  assert.equal(p.weather.length, before);
+  // As the world's setting, with sharing on, it is the forecast.
+  settings["RealWeather:shared"] = true;
+  settings["RealWeather:preset"] = "automatic";
+  const q = player(t, "weathercase2");
+  login({ player: q });
+  assert.deepEqual(q.weather[0].row, { plugin: "realweatherplugin", shared: true, preset: "Automatic" });
+});
+
+test("a name the plugin may not have still starts an event (the names are the plugin's)", (t) => {
+  const p = player(t, "weathertypo");
+  login({ player: p });
+  events["real-weather:set"]({ preset: "Rian" });
+  assert.deepEqual(p.weather.at(-1).row, { plugin: "realweatherplugin", shared: true, preset: "Rian" });
+});
+
 test("a player who logs in during an event gets the event's weather", (t) => {
   events["real-weather:set"]({ preset: "Storm" });
   const p = player(t, "weatherlate");

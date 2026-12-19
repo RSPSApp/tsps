@@ -308,7 +308,8 @@ export function handleInboundUi(msg: any): boolean {
                 client.worldWeather = row?.shared === true
                     ? { shared: true, preset: typeof row.preset === "string" ? row.preset : "Automatic" }
                     : undefined;
-                // The hub plugin the row names is switched on for a player who has made no choice about it.
+                // The hub plugin the row names is switched on for a player who has made no choice about
+                // it, if it is one the client lets a world switch on (WORLD_ADOPTABLE_PLUGINS).
                 if (client.worldWeather && typeof row?.plugin === "string" && row.plugin) {
                     void client.runeLite?.pluginManager?.adoptForWorld(row.plugin);
                 }

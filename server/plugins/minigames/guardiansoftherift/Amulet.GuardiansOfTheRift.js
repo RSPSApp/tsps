@@ -31,7 +31,7 @@ function owns(player) {
   const index = AMULETS.findIndex(name => {
     const id = Shared.obj(name);
     return player.getInventory().contains(id) || player.getEquipment().contains(id)
-      || player.getBanks().some((bank, tab) => tab !== Bank.BANK_SEARCH_TAB_INDEX && bank?.contains(id));
+      || player.getBanks().some((bank, tab) => tab !== Bank.BANK_SEARCH_TAB_INDEX && (bank?.getAmount(id) ?? 0) > 0);
   });
   if (index >= 0) player.setAttribute(COLOUR_ATTRIBUTE, index);
   return index >= 0;

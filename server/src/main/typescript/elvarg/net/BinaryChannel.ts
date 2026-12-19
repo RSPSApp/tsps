@@ -10,6 +10,11 @@ export interface BinaryChannel {
   readonly kind: BinaryChannelKind;
   readonly binaryTransport: true;
   readonly remoteAddress: string;
+  /**
+   * Where its packets come from, when that isn't `remoteAddress`: a relayed WebRTC connection's
+   * relay. It names no player, but the limit on wrong passwords counts by it (LoginLimiter).
+   */
+  readonly sourceAddress?: string;
   readonly bufferedAmount?: number;
   readonly readyState?: number;
   send(payload: Buffer): void;

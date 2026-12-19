@@ -112,6 +112,7 @@ import {
   type LoginTokenEntry,
 } from "./login/LoginTokens";
 import { SessionTokens, type SessionToken } from "./login/SessionTokens";
+import { LoginLimiter, TOO_MANY_ATTEMPTS, TOO_MANY_ATTEMPTS_MESSAGE } from "./login/LoginLimiter";
 
 const OBJECT_ACTIONS = new ObjectActionPacketListener();
 const NPC_ACTIONS = new NPCOptionPacketListener();
@@ -1627,8 +1628,19 @@ export class ClientConnection {
       this.failLogin(4, "Your account has been disabled.");
       return;
     }
-    if (PlayerPunishment.IPBanned(this.channel.remoteAddress)) {
+    const address = this.channel.remoteAddress;
+    if (PlayerPunishment.IPBanned(address)) {
       this.failLogin(27, "Your IP address has been banned.");
+      return;
+    }
+    // The limit on wrong passwords counts a connection by where its packets come from. A relayed
+    // WebRTC player's own address is unknown (""), so it counts as its relay's, like players
+    // behind one address; otherwise forcing a relay would give unlimited guesses.
+    const limitAddress = this.channel.sourceAddress || address;
+    // Too many wrong passwords from this address lately (LoginLimiter): it's shut out of every
+    // account, a new one included. Tokens can't be guessed, so they still log in.
+    if (!tokenLogin && LoginLimiter.addressLocked(limitAddress, Date.now())) {
+      this.failLogin(TOO_MANY_ATTEMPTS, TOO_MANY_ATTEMPTS_MESSAGE);
       return;
     }
     // The typed name is the account's, or one of its characters'; either logs in to the account.
@@ -1757,6 +1769,13 @@ export class ClientConnection {
         passwordHash = String(save.getPasswordHashWithSalt?.() ?? "");
       } else if (credentials) {
         const stored = String(credentials.getPasswordHashWithSalt?.() ?? "");
+        // Refused before the password is checked, so a refusal says nothing about it.
+        const attempt = await LoginLimiter.admit(limitAddress, accountKey, () => this.closed);
+        if (!attempt) {
+          this.releasePendingName();
+          this.failLogin(TOO_MANY_ATTEMPTS, TOO_MANY_ATTEMPTS_MESSAGE);
+          return;
+        }
         // Only a save from before hashing holds the plain password. A hash must never match
         // the typed text, even though the 64-character limit happens to rule out real ones.
         let valid = !!stored && !stored.includes(":") && stored === password;
@@ -1767,6 +1786,8 @@ export class ClientConnection {
             valid = false;
           }
         }
+        // Counted even if the connection dropped during the check.
+        attempt.finish(valid || !stored, Date.now());
         if (stored && !valid) {
           this.releasePendingName();
           this.failLogin(3, "Invalid username or password.");
@@ -1845,6 +1866,8 @@ export class ClientConnection {
     this.pending = pending;
     this.startPendingLoginTimeout();
     this.send(encodeLoginResponse(true, -1, "", responseName, loginToken));
+    // However it got in, its address is now one the account's owner used (LoginLimiter).
+    LoginLimiter.loggedIn(limitAddress, accountKey);
     try { this.loginExtension?.accepted?.(pending); }
     catch (error) { this.cleanup("login_extension_error"); this.channel.close(1011, "Login extension failed"); }
     console.info(`[login] accepted ${username} from ${this.channel.remoteAddress}`);

@@ -261,6 +261,18 @@ function endlessNight(s) {
     later(s, 3, () => fadeIn(s, 50));
     later(s, 5, () => end(s));
 }
+// Recording 948, tick 2802: fade out at +0, "You black out..." at +2 (charting.json), the heads arrive at +3 while
+// the screen is black, the wake-up line and fade-in at +6, the overlay closes at +8.
+function headyBeer(s) {
+    lock(s);
+    fade(s, false, 50);
+    later(s, 3, () => Stats.heads(s.player));
+    later(s, 6, () => {
+        s.player.sendMessage('And wake up exactly where you were, wondering what happened.');
+        fadeIn(s, 50);
+    });
+    later(s, 8, () => end(s));
+}
 function lightDark(s) {
     later(s, 4, () => { Stats.damage(s.player, 5); s.player.forceChat('Ow!'); });
     camera(s, 4);
@@ -359,7 +371,7 @@ function apply(player, spot) {
 const HANDLERS = {
     banana_daiquiri: s => morph(s, 'sailing_charting_drink_crate_banana_daiquiri_transmog'), reddest_rum: s => morph(s, Stats.randomOf(Stats.randomOf([MORPHS.slice(0, 1), MORPHS.slice(1, 2), MORPHS.slice(2, 3), MORPHS.slice(3, 4), MORPHS.slice(4)]))),
     sea_spray: s => camera(s, 34, 'trawler'), light_dark: lightDark, alco_sol: alcoSol,
-    alone_at_sea: alone, endless_night: endlessNight,
+    alone_at_sea: alone, endless_night: endlessNight, headless_unicornman: headyBeer,
     mango_gin: randomWalk, roberts_port: roberts, point_punch: arrowtips, toad_cider: toads, fishtongue_tonic: fishtongue, crocodile_tears: crocodile, barracuda_brew: barracuda,
     congratulation_wine: s => { s.player.performGraphic(new (common.core().Graphic)(LEVEL_99_GRAPHIC, 0, 92)); end(s); },
 };

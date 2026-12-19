@@ -95,7 +95,8 @@ The source recordings and Wiki transcripts back these corrections:
 - [Light in the dark, recording940](https://rsprox.net/download/940), drink tick446:
   damage and “Ow!” at +4 when its shake ends, rather than immediate damage.
 
-Heady beer's non-blocking missing blackout from that review remains outside these four fixes.
+- [Heady beer, recording948](https://rsprox.net/download/948), drink tick2802: the screen fades out at +0,
+  “You black out...” at +2, the heads arrive at +3 under the dark, and the wake-up line and fade-in come at +6.
 
 ## Explicit source limitations
 

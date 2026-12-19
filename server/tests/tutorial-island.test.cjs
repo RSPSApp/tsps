@@ -649,6 +649,39 @@ test("skipping the island as an Ironman opens the setup with every mode, then en
   assert.notEqual(declined.getAttribute("ironman:mode"), "hardcore", "no setup was opened");
 });
 
+test("continuing the 'new PIN is now in effect' message shows the setup again (rsprox 241/900087, ticks 857-862)", () => {
+  const { player, sent } = tutorialPlayer(671, 3132, 3085);
+  PluginManager.emitCustomEvent("ironman:open-setup", { player, upgrades: true, handled: false });
+  chooseModeWithPin(player, IRONMAN_SETUP_HARDCORE, "2468");
+  assert.equal(player.getAttribute("ironman:mode"), "hardcore");
+  assert.ok(dialogueTexts(player).includes("your new PIN is now in effect"));
+  const before = sent.interfaces.length;
+  player.getDialogueManager().advance();
+  assert.equal(player.getDialogueManager().isActive(), false, "the message box is gone");
+  assert.equal(sent.interfaces.at(-1), 890, "the setup is shown again");
+  assert.ok(sent.interfaces.slice(before).includes(890));
+  click(player, IRONMAN_SETUP_HARDCORE);
+  assert.ok(sent.messages.includes("Your mode is already Hardcore Ironman."), "the reopened setup still answers");
+  // Still the island's setup: an upgrade from Hardcore is allowed, now without asking for a PIN.
+  click(player, (890 << 16) | 23);
+  assert.ok(player.getEnteredAmountAction(), "Ultimate asks for confirmation");
+  player.getEnteredAmountAction().execute(1);
+  assert.equal(player.getAttribute("ironman:mode"), "ultimate");
+  assert.ok(!dialogueTexts(player).includes("new PIN"), "no PIN asked the second time");
+});
+
+test("a setup requester waiting for the close gets no second setup after the PIN message", () => {
+  const { player, sent } = tutorialPlayer(671, 3132, 3085);
+  let closed = 0;
+  PluginManager.emitCustomEvent("ironman:open-setup", { player, upgrades: true, handled: false, onClosed: () => closed++ });
+  chooseModeWithPin(player, IRONMAN_SETUP_IRONMAN, "2468");
+  assert.equal(closed, 1, "the requester was told once the choice finished");
+  const before = sent.interfaces.length;
+  player.getDialogueManager().advance();
+  assert.equal(sent.interfaces.slice(before).includes(890), false);
+  assert.equal(closed, 1);
+});
+
 test("cancelling the keypad, a mismatched PIN or closing it leaves the setup choice unset", async () => {
   const flush = () => new Promise((resolve) => setImmediate(resolve));
   const { player, sent } = tutorialPlayer(671, 3132, 3085);

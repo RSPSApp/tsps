@@ -19949,6 +19949,7 @@ test('RFD Amik shrine requires the Wise Old Man clue, enters the mapped lair and
     getAttribute: (key) => attributes.get(key),
     setAttribute: (key, value) => attributes.set(key, value),
     moveTo: (location) => moves.push([location.getX(), location.getY(), location.getZ()]),
+    performAnimation() {},
     sendMessage() {},
     getPacketSender: () => new Proxy({}, { get: (_target, key) => key.startsWith('send') ? () => {} : undefined }),
     getInventory: () => ({
@@ -19987,7 +19988,10 @@ test('RFD Amik shrine requires the Wise Old Man clue, enters the mapped lair and
     owner: player,
     ownerOnly: true,
   });
-  assert.deepEqual(moves, [[2455, 4398, 0]]);
+  // rsprox 232/00424 (normal world) ticks 213-214: the move comes a tick after the offering.
+  assert.deepEqual(moves, []);
+  api.core.TaskManager.process();
+  assert.deepEqual(moves, [[2461, 4356, 0]]);
 
   // The egg is a row of the Evil Chicken's own table, dropped with its loot (RFD-SirAmikVarze tick 1349).
   death({ killer: player, npc: chicken, npcId: api.core.NpcIdentifiers.EVIL_CHICKEN });
@@ -20004,7 +20008,8 @@ test('RFD Amik shrine requires the Wise Old Man clue, enters the mapped lair and
   assert.equal(after.handled, true, 'the shrine still opens the lair once the rescue is done');
   assert.equal(inventory.get(api.core.ItemIdentifiers.RAW_CHICKEN), 0);
   assert.equal(spawned, null, 'no Evil Chicken is spawned after the rescue');
-  assert.deepEqual(moves, [[2455, 4398, 0]]);
+  api.core.TaskManager.process();
+  assert.deepEqual(moves, [[2461, 4356, 0]]);
 });
 
 

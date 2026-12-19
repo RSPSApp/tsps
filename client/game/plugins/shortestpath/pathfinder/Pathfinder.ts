@@ -227,7 +227,8 @@ export class Pathfinder {
             return;
         }
         const graph = this.graph;
-        const neighbors = this.map.getNeighbors(node, this.visited, this.config, this.wildernessLevel[0], this.targetInWilderness, graph);
+        const neighbors = this.map.getNeighbors(node, this.visited, this.config, this.wildernessLevel[0],
+            this.targetInWilderness, graph, this.astar);
         for (const neighbor of neighbors) {
             const neighborIsTile = graph.isTile(neighbor);
             if (nodeIsTile && neighborIsTile && avoidWilderness(this.config, nodePacked, graph.packed(neighbor), this.targetInWilderness)) {
@@ -301,7 +302,7 @@ export class Pathfinder {
         for (let i = 0; i < 8; i++) {
             const [dx, dy] = ORDINAL[i];
             const neighbor = packWorldPoint(x + dx, y + dy, z);
-            if (this.visited.get(neighbor, true)) continue;
+            if (this.visited.get(neighbor, true) || this.astar?.skipWalk(node, neighbor, true)) continue;
             if (t[i]) {
                 if (avoidWilderness(this.config, nodePacked, neighbor, this.targetInWilderness)) continue;
                 this.enqueueWalk(graph.createTile(neighbor, node, true));

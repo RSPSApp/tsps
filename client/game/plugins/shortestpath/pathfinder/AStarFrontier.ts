@@ -13,6 +13,10 @@ class Costs {
     }
 }
 
+function offset(tile: number): number {
+    return (tile & 31) | ((tile >>> 10) & 992);
+}
+
 export class AStarFrontier {
     private readonly costs = [new Costs(), new Costs()];
     private readonly hubs = new Map<number, number>();
@@ -23,6 +27,13 @@ export class AStarFrontier {
 
     compareCost(id: number): number { return this.priorities[id]; }
     isEmpty(): boolean { return this.heap.isEmpty(); }
+
+    // Unsettled tiles can already have a cheaper arrival on the heap.
+    // Reject a redundant unit step before allocating a permanent graph node.
+    skipWalk(from: number, tile: number, banked = false): boolean {
+        const old = this.costs[Number(banked)].page(tile)[offset(tile)] - 1;
+        return old !== NO_NODE && this.graph.nodeCost(old) <= this.graph.nodeCost(from) + 1;
+    }
 
     private best(id: number, update: boolean): number {
         const g = this.graph;
@@ -35,7 +46,7 @@ export class AStarFrontier {
             return old;
         }
         const page = this.costs[layer].page(tile);
-        const index = (tile & 31) | ((tile >>> 10) & 992);
+        const index = offset(tile);
         const old = page[index] - 1;
         if (update && (old === NO_NODE || g.nodeCost(id) < g.nodeCost(old))) page[index] = id + 1;
         return old;

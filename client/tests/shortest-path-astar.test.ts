@@ -122,3 +122,14 @@ test("a disconnected teleport still competes for the closest reachable tile", ()
     assert.equal(route.path[route.path.length - 1].packed, landing);
     assert.deepEqual(route.path, session.create(islands, { ...request, useAStar: false }).run().path);
 });
+
+test("exhausting a sealed region does not allocate duplicate walking arrivals", () => {
+    const split = data.slice();
+    for (let y = 0; y < 64; y++) split[y * 32 + 15] &= ~0x20;
+    const sealed = new CollisionMap(new SplitFlagMap(new Map([[packRegionPosition(50, 50), split]])));
+    const result = new SearchSession().create(sealed, base).run();
+    assert.equal(result.terminationReason, "SEARCH_EXHAUSTED");
+    // Uniform Chebyshev costs can improve earlier arrivals, but almost all
+    // adjacent candidates on the closed side should be rejected before allocation.
+    assert(result.nodesChecked < 2 * 32 * 64, String(result.nodesChecked));
+});

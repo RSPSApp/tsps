@@ -36,7 +36,7 @@ Before this every wall could be walked through.
 Empty slots take each floor's filler chunk: the basement and ground floor templates, and upstairs
 the blank chunk, whose tiles all block, one slot past the grid too. Live sends the blank chunk
 upstairs whether or not building mode is on (rsprox captures: 1,463 of 1,470 house rebuilds), so
-an upstairs doorway into nothing can't be walked through.
+an upstairs doorway into nothing is drawn as a wall outside building mode, and can't be walked through.
 
 The house runs as an `Area`: per-tick work (chairs, servants, burners, the owner's Kick option,
 combat dummies, dungeon traps and guards) happens in `PlayerHouseInstance.process` for
@@ -81,7 +81,9 @@ save and is drawn as that curtain's wall decoration (`poh_wall_deco_1`, `poh_wal
 `poh_wall_deco_3`). In building mode, Remove on that decoration removes the curtains. Removing
 that room brings the window and the curtain back. A doorway
 facing an indoor room that has a wall on that edge is drawn as a wall outside building mode, and
-stays a door hotspot in building mode. A doorway onto a garden or an empty plot stays a doorway.
+stays a door hotspot in building mode. An upstairs doorway with no room across it is that wall
+too: the empty plot is the blank chunk. A doorway onto a garden, or onto an empty ground-floor
+or basement plot, stays a doorway.
 
 Some furniture draws nothing on part of its hotspot. A hall's rug and stair spaces are one hotspot
 (the cache's `poh_hotspot` row `stair_hotspot`; the Wiki's Oak staircase and Opulent rug pages

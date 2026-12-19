@@ -675,13 +675,13 @@ function unmet(player, requirement, levelMessage) {
     }
   }
   const worn = player.getEquipment().getItems();
-  for (const item of requirement.equipped ?? []) {
+  for (const item of [].concat(requirement.equipped ?? [])) {
     const held = worn[core.Equipment[`${item.slot.toUpperCase()}_SLOT`]];
     const name = String(held?.getDefinition?.()?.getName?.() ?? "").toLowerCase();
     const matches = item.ids ? item.ids.includes(held?.getId?.()) : item.name ? name.includes(item.name) : false;
     if (!matches) return item.message;
   }
-  for (const item of requirement.items ?? []) {
+  for (const item of [].concat(requirement.items ?? [])) {
     if (!item.ids.some((id) => player.getInventory().contains(id))) return item.message;
   }
   for (const { key, stage = "complete", message } of [].concat(requirement.quest ?? [])) {

@@ -966,7 +966,7 @@ test("challenged after a fight, Yama sometimes says a line of that result's list
       // Said (or not) once: the result is spent either way.
       assert.equal(attributes.get(Common.LAST_RESULT_ATTRIBUTE), null);
     }
-    // Not every time (captured: 4 of 6).
+    // Not every time (captured: 6 of 9).
     attributes.set(Common.LAST_RESULT_ATTRIBUTE, "victorious");
     Math.random = () => 0.99;
     assert.equal(Throne.challengeLine(player), null);

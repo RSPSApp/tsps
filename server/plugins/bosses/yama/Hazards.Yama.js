@@ -146,7 +146,7 @@ function shadowBurn(fight) {
 
 // ------------------------------------------------------------------ fire streaks
 
-/** A set's size from `fewest` to `most`, drawn by the weights seen live (a size with none is never drawn). */
+/** A set's size from `fewest` to `most`, drawn by the weights seen live (a size with no weight counts 1; 0 is never drawn). */
 function setSize(fewest, most, weights) {
   const sizes = [];
   for (let size = fewest; size <= most; size++) sizes.push([size, weights?.[size] ?? 1]);

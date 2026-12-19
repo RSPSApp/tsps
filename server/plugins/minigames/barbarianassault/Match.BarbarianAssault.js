@@ -800,10 +800,15 @@ class BarbarianAssaultMatch {
       event.handled = true;
       return true;
     }
+    if (!Items.give(event.player, data.ITEM.YELLOW_EGG, 1)) {
+      // No room: the egg stays on the ground.
+      event.player.sendMessage("You have no room for the egg.");
+      event.handled = true;
+      return true;
+    }
     try { this.core.ItemOnGroundManager.deregister(event.groundItem); } catch { /* gone */ }
     this.groundItems.delete(event.groundItem);
-    if (!Items.give(event.player, data.ITEM.YELLOW_EGG, 1)) event.player.sendMessage("You have no room for the egg.");
-    else event.player.sendMessage("You collect a yellow egg.");
+    event.player.sendMessage("You collect a yellow egg.");
     event.handled = true;
     return true;
   }

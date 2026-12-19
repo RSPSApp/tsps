@@ -1,0 +1,971 @@
+{
+ "source": {
+  "recording": 1718,
+  "sha256": "3ce4b420c87e9b6740490fcd1855deb0c9df19eae5faa8cc35ac147119fd3da2",
+  "revision": 227,
+  "worldActivity": "Leagues V"
+ },
+ "windows": [
+  {
+   "ticks": [
+    1986,
+    2005
+   ],
+   "from": [
+    3166,
+    3282,
+    0
+   ],
+   "inventory": {
+    "1171": 1,
+    "1351": 1,
+    "1735": 1,
+    "1925": 1,
+    "1931": 2,
+    "1944": 1
+   },
+   "varpsBefore": {},
+   "locsAtStart": [
+    {
+     "x": 3162,
+     "z": 3290,
+     "level": 0,
+     "loc": null,
+     "shape": 0,
+     "rot": 3
+    },
+    {
+     "x": 3163,
+     "z": 3288,
+     "level": 0,
+     "loc": 1567,
+     "shape": 0,
+     "rot": 2
+    },
+    {
+     "x": 3163,
+     "z": 3289,
+     "level": 0,
+     "loc": 1559,
+     "shape": 0,
+     "rot": 2
+    },
+    {
+     "x": 3163,
+     "z": 3290,
+     "level": 0,
+     "loc": null,
+     "shape": 0,
+     "rot": 3
+    },
+    {
+     "x": 3166,
+     "z": 3302,
+     "level": 0,
+     "loc": null,
+     "shape": 0,
+     "rot": 1
+    },
+    {
+     "x": 3166,
+     "z": 3303,
+     "level": 0,
+     "loc": 1522,
+     "shape": 0,
+     "rot": 0
+    },
+    {
+     "x": 3167,
+     "z": 3302,
+     "level": 0,
+     "loc": null,
+     "shape": 0,
+     "rot": 1
+    },
+    {
+     "x": 3167,
+     "z": 3303,
+     "level": 0,
+     "loc": 1525,
+     "shape": 0,
+     "rot": 2
+    },
+    {
+     "x": 3171,
+     "z": 3281,
+     "level": 0,
+     "loc": 26185,
+     "shape": 10,
+     "rot": 1
+    },
+    {
+     "x": 3172,
+     "z": 3280,
+     "level": 0,
+     "loc": 26185,
+     "shape": 10,
+     "rot": 1
+    },
+    {
+     "x": 3173,
+     "z": 3281,
+     "level": 0,
+     "loc": null,
+     "shape": 10,
+     "rot": 1
+    },
+    {
+     "x": 3174,
+     "z": 3281,
+     "level": 0,
+     "loc": null,
+     "shape": 10,
+     "rot": 1
+    }
+   ],
+   "actions": [
+    {
+     "t": 0,
+     "type": "walk",
+     "x": 3162,
+     "z": 3292,
+     "msBeforeFlush": 586
+    },
+    {
+     "t": 0,
+     "type": "loc",
+     "op": 2,
+     "loc": 15507,
+     "x": 3161,
+     "z": 3292,
+     "msBeforeFlush": 386
+    },
+    {
+     "t": 16,
+     "type": "loc",
+     "op": 2,
+     "loc": 15507,
+     "x": 3161,
+     "z": 3292,
+     "msBeforeFlush": 315
+    }
+   ],
+   "ops": [
+    {
+     "t": 0,
+     "op": "tile",
+     "x": 3165,
+     "z": 3283,
+     "level": 0
+    },
+    {
+     "t": 1,
+     "op": "tile",
+     "x": 3165,
+     "z": 3285,
+     "level": 0
+    },
+    {
+     "t": 2,
+     "op": "tile",
+     "x": 3163,
+     "z": 3287,
+     "level": 0
+    },
+    {
+     "t": 3,
+     "op": "tile",
+     "x": 3163,
+     "z": 3289,
+     "level": 0
+    },
+    {
+     "t": 4,
+     "op": "tile",
+     "x": 3163,
+     "z": 3291,
+     "level": 0
+    },
+    {
+     "t": 5,
+     "op": "tile",
+     "x": 3162,
+     "z": 3292,
+     "level": 0
+    },
+    {
+     "t": 7,
+     "op": "tile",
+     "x": 3161,
+     "z": 3292,
+     "level": 0
+    },
+    {
+     "t": 8,
+     "op": "sound",
+     "id": 2581,
+     "loops": 1,
+     "delay": 0
+    },
+    {
+     "t": 8,
+     "op": "message",
+     "type": 105,
+     "text": "You pick some grain."
+    },
+    {
+     "t": 8,
+     "op": "inv",
+     "obj": 1947,
+     "delta": 1
+    },
+    {
+     "t": 17,
+     "op": "sound",
+     "id": 2581,
+     "loops": 1,
+     "delay": 0
+    },
+    {
+     "t": 17,
+     "op": "message",
+     "type": 105,
+     "text": "You pick some grain."
+    },
+    {
+     "t": 17,
+     "op": "inv",
+     "obj": 1947,
+     "delta": 1
+    }
+   ]
+  },
+  {
+   "ticks": [
+    2132,
+    2216
+   ],
+   "from": [
+    3165,
+    3301,
+    0
+   ],
+   "inventory": {
+    "1171": 1,
+    "1351": 1,
+    "1733": 1,
+    "1735": 1,
+    "1925": 1,
+    "1931": 2,
+    "1944": 1,
+    "1947": 2
+   },
+   "varpsBefore": {},
+   "locsAtStart": [
+    {
+     "x": 3162,
+     "z": 3290,
+     "level": 0,
+     "loc": null,
+     "shape": 0,
+     "rot": 3
+    },
+    {
+     "x": 3163,
+     "z": 3289,
+     "level": 0,
+     "loc": 1559,
+     "shape": 0,
+     "rot": 2
+    },
+    {
+     "x": 3163,
+     "z": 3290,
+     "level": 0,
+     "loc": null,
+     "shape": 0,
+     "rot": 3
+    },
+    {
+     "x": 3166,
+     "z": 3302,
+     "level": 0,
+     "loc": null,
+     "shape": 0,
+     "rot": 1
+    },
+    {
+     "x": 3166,
+     "z": 3303,
+     "level": 0,
+     "loc": 1522,
+     "shape": 0,
+     "rot": 0
+    },
+    {
+     "x": 3167,
+     "z": 3302,
+     "level": 0,
+     "loc": null,
+     "shape": 0,
+     "rot": 1
+    },
+    {
+     "x": 3167,
+     "z": 3303,
+     "level": 0,
+     "loc": 1525,
+     "shape": 0,
+     "rot": 2
+    },
+    {
+     "x": 3176,
+     "z": 3315,
+     "level": 0,
+     "loc": null,
+     "shape": 0,
+     "rot": 1
+    },
+    {
+     "x": 3176,
+     "z": 3316,
+     "level": 0,
+     "loc": 23918,
+     "shape": 0,
+     "rot": 0
+    },
+    {
+     "x": 3176,
+     "z": 3317,
+     "level": 0,
+     "loc": 23919,
+     "shape": 0,
+     "rot": 0
+    },
+    {
+     "x": 3177,
+     "z": 3315,
+     "level": 0,
+     "loc": null,
+     "shape": 0,
+     "rot": 1
+    },
+    {
+     "x": 3180,
+     "z": 3289,
+     "level": 0,
+     "loc": null,
+     "shape": 0,
+     "rot": 3
+    },
+    {
+     "x": 3181,
+     "z": 3289,
+     "level": 0,
+     "loc": null,
+     "shape": 0,
+     "rot": 3
+    }
+   ],
+   "actions": [
+    {
+     "t": 0,
+     "type": "walk",
+     "x": 3165,
+     "z": 3306,
+     "msBeforeFlush": 524
+    },
+    {
+     "t": 5,
+     "type": "loc",
+     "op": 1,
+     "loc": 12964,
+     "x": 3164,
+     "z": 3307,
+     "msBeforeFlush": 376
+    },
+    {
+     "t": 16,
+     "type": "loc",
+     "op": 2,
+     "loc": 12965,
+     "x": 3164,
+     "z": 3307,
+     "msBeforeFlush": 292
+    },
+    {
+     "t": 22,
+     "type": "loc",
+     "op": 1,
+     "loc": 24961,
+     "x": 3166,
+     "z": 3307,
+     "msBeforeFlush": 157
+    },
+    {
+     "t": 27,
+     "type": "loc",
+     "op": 1,
+     "loc": 24964,
+     "x": 3166,
+     "z": 3305,
+     "msBeforeFlush": 309
+    },
+    {
+     "t": 31,
+     "type": "loc",
+     "op": 1,
+     "loc": 24961,
+     "x": 3166,
+     "z": 3307,
+     "msBeforeFlush": 72
+    },
+    {
+     "t": 32,
+     "type": "loc",
+     "op": 1,
+     "loc": 24961,
+     "x": 3166,
+     "z": 3307,
+     "msBeforeFlush": 269
+    },
+    {
+     "t": 36,
+     "type": "loc",
+     "op": 1,
+     "loc": 24964,
+     "x": 3166,
+     "z": 3305,
+     "msBeforeFlush": 375
+    },
+    {
+     "t": 37,
+     "type": "loc",
+     "op": 1,
+     "loc": 24964,
+     "x": 3166,
+     "z": 3305,
+     "msBeforeFlush": 511
+    },
+    {
+     "t": 42,
+     "type": "walk",
+     "x": 3165,
+     "z": 3307,
+     "msBeforeFlush": 428
+    },
+    {
+     "t": 42,
+     "type": "loc",
+     "op": 1,
+     "loc": 12966,
+     "x": 3164,
+     "z": 3307,
+     "msBeforeFlush": 186
+    },
+    {
+     "t": 43,
+     "type": "loc",
+     "op": 1,
+     "loc": 12966,
+     "x": 3164,
+     "z": 3307,
+     "msBeforeFlush": 104
+    },
+    {
+     "t": 47,
+     "type": "loc",
+     "op": 3,
+     "loc": 12965,
+     "x": 3164,
+     "z": 3307,
+     "msBeforeFlush": 299
+    },
+    {
+     "t": 50,
+     "type": "loc",
+     "op": 1,
+     "loc": 1781,
+     "x": 3166,
+     "z": 3306,
+     "msBeforeFlush": 599
+    },
+    {
+     "t": 52,
+     "type": "loc",
+     "op": 1,
+     "loc": 1781,
+     "x": 3166,
+     "z": 3306,
+     "msBeforeFlush": 68
+    },
+    {
+     "t": 57,
+     "type": "walk",
+     "x": 3166,
+     "z": 3305,
+     "msBeforeFlush": 538
+    },
+    {
+     "t": 63,
+     "type": "walk",
+     "x": 3178,
+     "z": 3313,
+     "msBeforeFlush": 251
+    },
+    {
+     "t": 63,
+     "type": "walk",
+     "x": 3177,
+     "z": 3316,
+     "msBeforeFlush": 60
+    },
+    {
+     "t": 66,
+     "type": "loc",
+     "op": 1,
+     "loc": 8689,
+     "x": 3172,
+     "z": 3317,
+     "msBeforeFlush": 183
+    }
+   ],
+   "ops": [
+    {
+     "t": 0,
+     "op": "tile",
+     "x": 3166,
+     "z": 3303,
+     "level": 0
+    },
+    {
+     "t": 1,
+     "op": "tile",
+     "x": 3166,
+     "z": 3305,
+     "level": 0
+    },
+    {
+     "t": 2,
+     "op": "tile",
+     "x": 3165,
+     "z": 3306,
+     "level": 0
+    },
+    {
+     "t": 5,
+     "op": "tile",
+     "x": 3164,
+     "z": 3306,
+     "level": 0
+    },
+    {
+     "t": 8,
+     "op": "tile",
+     "x": 3164,
+     "z": 3306,
+     "level": 1
+    },
+    {
+     "t": 17,
+     "op": "tile",
+     "x": 3164,
+     "z": 3306,
+     "level": 2
+    },
+    {
+     "t": 22,
+     "op": "tile",
+     "x": 3165,
+     "z": 3307,
+     "level": 2
+    },
+    {
+     "t": 23,
+     "op": "tile",
+     "x": 3166,
+     "z": 3308,
+     "level": 2
+    },
+    {
+     "t": 24,
+     "op": "inv",
+     "obj": 1947,
+     "delta": -1
+    },
+    {
+     "t": 26,
+     "op": "sound",
+     "id": 2576,
+     "loops": 1,
+     "delay": 0
+    },
+    {
+     "t": 26,
+     "op": "message",
+     "type": 0,
+     "text": "You put the grain in the hopper. You should now pull the lever nearby to operate the hopper."
+    },
+    {
+     "t": 27,
+     "op": "tile",
+     "x": 3165,
+     "z": 3307,
+     "level": 2
+    },
+    {
+     "t": 28,
+     "op": "tile",
+     "x": 3165,
+     "z": 3305,
+     "level": 2
+    },
+    {
+     "t": 29,
+     "op": "varp",
+     "id": 695,
+     "value": 1
+    },
+    {
+     "t": 30,
+     "op": "sound",
+     "id": 2400,
+     "loops": 1,
+     "delay": 0
+    },
+    {
+     "t": 30,
+     "op": "sound",
+     "id": 2579,
+     "loops": 1,
+     "delay": 0
+    },
+    {
+     "t": 30,
+     "op": "sound",
+     "id": 2400,
+     "loops": 1,
+     "delay": 0
+    },
+    {
+     "t": 30,
+     "op": "message",
+     "type": 105,
+     "text": "You operate the hopper. The grain slides down the chute."
+    },
+    {
+     "t": 30,
+     "op": "varp",
+     "id": 203,
+     "value": 1
+    },
+    {
+     "t": 32,
+     "op": "tile",
+     "x": 3165,
+     "z": 3307,
+     "level": 2
+    },
+    {
+     "t": 33,
+     "op": "tile",
+     "x": 3166,
+     "z": 3308,
+     "level": 2
+    },
+    {
+     "t": 34,
+     "op": "inv",
+     "obj": 1947,
+     "delta": -1
+    },
+    {
+     "t": 36,
+     "op": "sound",
+     "id": 2576,
+     "loops": 1,
+     "delay": 0
+    },
+    {
+     "t": 36,
+     "op": "message",
+     "type": 0,
+     "text": "You put the grain in the hopper. You should now pull the lever nearby to operate the hopper."
+    },
+    {
+     "t": 37,
+     "op": "tile",
+     "x": 3165,
+     "z": 3307,
+     "level": 2
+    },
+    {
+     "t": 38,
+     "op": "tile",
+     "x": 3165,
+     "z": 3305,
+     "level": 2
+    },
+    {
+     "t": 40,
+     "op": "sound",
+     "id": 2400,
+     "loops": 1,
+     "delay": 0
+    },
+    {
+     "t": 40,
+     "op": "sound",
+     "id": 2579,
+     "loops": 1,
+     "delay": 0
+    },
+    {
+     "t": 40,
+     "op": "sound",
+     "id": 2400,
+     "loops": 1,
+     "delay": 0
+    },
+    {
+     "t": 40,
+     "op": "message",
+     "type": 105,
+     "text": "You operate the hopper. The grain slides down the chute."
+    },
+    {
+     "t": 40,
+     "op": "varp",
+     "id": 203,
+     "value": 2
+    },
+    {
+     "t": 42,
+     "op": "tile",
+     "x": 3164,
+     "z": 3306,
+     "level": 2
+    },
+    {
+     "t": 45,
+     "op": "tile",
+     "x": 3164,
+     "z": 3306,
+     "level": 1
+    },
+    {
+     "t": 48,
+     "op": "tile",
+     "x": 3164,
+     "z": 3306,
+     "level": 0
+    },
+    {
+     "t": 50,
+     "op": "tile",
+     "x": 3165,
+     "z": 3306,
+     "level": 0
+    },
+    {
+     "t": 51,
+     "op": "sound",
+     "id": 2584,
+     "loops": 1,
+     "delay": 0
+    },
+    {
+     "t": 51,
+     "op": "varp",
+     "id": 203,
+     "value": 1
+    },
+    {
+     "t": 51,
+     "op": "message",
+     "type": 105,
+     "text": "You fill a pot with flour from the bin."
+    },
+    {
+     "t": 51,
+     "op": "inv",
+     "obj": 1931,
+     "delta": -1
+    },
+    {
+     "t": 51,
+     "op": "inv",
+     "obj": 1933,
+     "delta": 1
+    },
+    {
+     "t": 53,
+     "op": "sound",
+     "id": 2584,
+     "loops": 1,
+     "delay": 0
+    },
+    {
+     "t": 53,
+     "op": "varp",
+     "id": 203,
+     "value": 0
+    },
+    {
+     "t": 53,
+     "op": "message",
+     "type": 105,
+     "text": "You fill a pot with the last of the flour in the bin."
+    },
+    {
+     "t": 53,
+     "op": "varp",
+     "id": 695,
+     "value": 0
+    },
+    {
+     "t": 53,
+     "op": "inv",
+     "obj": 1931,
+     "delta": -1
+    },
+    {
+     "t": 53,
+     "op": "inv",
+     "obj": 1933,
+     "delta": 1
+    },
+    {
+     "t": 57,
+     "op": "tile",
+     "x": 3166,
+     "z": 3305,
+     "level": 0
+    },
+    {
+     "t": 63,
+     "op": "tile",
+     "x": 3166,
+     "z": 3303,
+     "level": 0
+    },
+    {
+     "t": 64,
+     "op": "tile",
+     "x": 3168,
+     "z": 3302,
+     "level": 0
+    },
+    {
+     "t": 65,
+     "op": "tile",
+     "x": 3170,
+     "z": 3303,
+     "level": 0
+    },
+    {
+     "t": 66,
+     "op": "tile",
+     "x": 3171,
+     "z": 3305,
+     "level": 0
+    },
+    {
+     "t": 67,
+     "op": "tile",
+     "x": 3171,
+     "z": 3307,
+     "level": 0
+    },
+    {
+     "t": 68,
+     "op": "tile",
+     "x": 3171,
+     "z": 3309,
+     "level": 0
+    },
+    {
+     "t": 69,
+     "op": "tile",
+     "x": 3172,
+     "z": 3311,
+     "level": 0
+    },
+    {
+     "t": 70,
+     "op": "tile",
+     "x": 3174,
+     "z": 3313,
+     "level": 0
+    },
+    {
+     "t": 71,
+     "op": "tile",
+     "x": 3176,
+     "z": 3315,
+     "level": 0
+    },
+    {
+     "t": 72,
+     "op": "tile",
+     "x": 3176,
+     "z": 3317,
+     "level": 0
+    },
+    {
+     "t": 73,
+     "op": "tile",
+     "x": 3175,
+     "z": 3318,
+     "level": 0
+    },
+    {
+     "t": 74,
+     "op": "tile",
+     "x": 3173,
+     "z": 3316,
+     "level": 0
+    },
+    {
+     "t": 75,
+     "op": "tile",
+     "x": 3171,
+     "z": 3316,
+     "level": 0
+    },
+    {
+     "t": 76,
+     "op": "tile",
+     "x": 3171,
+     "z": 3317,
+     "level": 0
+    },
+    {
+     "t": 79,
+     "op": "sound",
+     "id": 372,
+     "loops": 1,
+     "delay": 0
+    },
+    {
+     "t": 79,
+     "op": "message",
+     "type": 105,
+     "text": "You milk the cow."
+    },
+    {
+     "t": 79,
+     "op": "inv",
+     "obj": 1925,
+     "delta": -1
+    },
+    {
+     "t": 79,
+     "op": "inv",
+     "obj": 1927,
+     "delta": 1
+    }
+   ]
+  }
+ ]
+}

@@ -70,3 +70,18 @@ test("reviewing Smite never asks for an opponent's private Protect Item prayer",
     bindServer(null);
   }
 });
+
+test("combat support can keep running when an opponent's spells are private", () => {
+  require("./helpers/sdk-core.cjs");
+  const { PvpCombatExecutionNode } = require("../plugins/bots/bot-scripts/pvp/PvpCombatExecutionNode.BotScripts");
+  const privateRead = () => assert.fail("opponent's private spell state");
+  bindServer({ ...fake, equipment: () => [], weaponInterface: () => "CROSSBOW",
+    casting: privateRead, teleblocked: privateRead, spellbook: () => "normal" });
+  try {
+    const state = { pvp: { profileId: "elite" } };
+    assert.equal(new PvpCombatExecutionNode({}).resolveObservedTargetCombatType(state, human, 0), "ranged");
+    assert.equal(new PvpJumpKilledTargetNode({}).shouldOpenWithTeleblock(bot, state, human), true);
+  } finally {
+    bindServer(null);
+  }
+});

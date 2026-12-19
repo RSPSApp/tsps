@@ -68,4 +68,20 @@ test("WorldAdmin player tools use real item containers and persist levels, XP an
     writeHead() {}, end(json) { search = JSON.parse(json); },
   }, new URL("http://localhost/api/players/items?q=Bronze%20arrow"), api);
   assert.ok(search.items.some(item => item.id === I.BRONZE_ARROW && item.name === "Bronze arrow"));
+  toolRoutes({ method: "GET" }, {
+    writeHead() {}, end(json) { search = JSON.parse(json); },
+  }, new URL("http://localhost/api/players/items?q=an"), api);
+  assert.equal(search.items.length, 50, "a two-letter query must not return the whole catalogue");
+  assert.ok(search.total > 50, "the route reports how many matches the cap hid");
+  for (const id of [1, 2]) {
+    toolRoutes({ method: "GET" }, {
+      writeHead() {}, end(json) { search = JSON.parse(json); },
+    }, new URL(`http://localhost/api/players/items?q=${id}`), api);
+    assert.equal(search.items[0].id, id, `an exact id match survives the cap (q=${id})`);
+    assert.equal(search.items.length, 50);
+  }
+  toolRoutes({ method: "GET" }, {
+    writeHead() {}, end(json) { search = JSON.parse(json); },
+  }, new URL("http://localhost/api/players/items?q=Bronze%20arrow"), api);
+  assert.equal(search.total, search.items.length, "an uncapped search reports total equal to the shown count");
 });

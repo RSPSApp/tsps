@@ -305,6 +305,7 @@ const INTERACTION_CLICKS = new Set<string>([
 
 const WORLD_INTERACTIONS = new Set([
   "move",
+  "pathfind",
   "teleport",
   "world_map_click",
   "npc_option",
@@ -756,7 +757,10 @@ export class ClientConnection {
   }
 
   public processTurnPackets(): void {
-    if (this.turnPackets.length === 0 && this.stalledInput == null) return;
+    if (this.turnPackets.length === 0 && this.stalledInput == null) {
+      this.player?.getPacketSender?.().flushAfterInterfaceRemoval?.();
+      return;
+    }
     const packets: ClientMessages = [];
     let heldClick = this.stalledInput;
     let replayIndex = 0;
@@ -778,6 +782,7 @@ export class ClientConnection {
     this.dispatch(packets, true).catch((error) => {
       console.warn("[network] client packet rejected", error);
     });
+    this.player?.getPacketSender?.().flushAfterInterfaceRemoval?.();
   }
 
   private async dispatch(packets: ClientMessages, turn = false): Promise<void> {

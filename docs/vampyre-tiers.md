@@ -25,5 +25,5 @@ Efaritay's aid (ring slot): tier 1 gets +10% damage from every weapon and +15% a
 - Area hits judge each victim by its own tier, not by the attacker's primary target: Dinh's bulwark Shield Bash, chinchompas, barrages, scythe of Vitur cleaves and Venator bow bounces.
 - Temple Trekking juvinates used to take 0 from every player hit (spells included); spells now hit them for full damage, like any other vampyre.
 - Hits from NPCs (the Temple Trekking follower) are not affected.
-- Tier by name: NPCs not named above with the `vampyre` attribute count as tier 1. The juvenile/juvinate retreat-into-mist mechanic is not implemented.
+- Tier by name: NPCs not named above with the `vampyre` attribute count as tier 1. The juveniles and juvinates of Burgh de Rott, Slepe, Meiyerditch and Darkmeyer escape as mist at 25% of their hitpoints or less instead of dying (docs/vampyre-juveniles.md).
 - Temple Trekking juvinates used their own silver check (any Efaritay's aid wearer dealt full damage); they now follow these tiers.

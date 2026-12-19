@@ -156,6 +156,8 @@ function closeShipTabs(player) {
 function reopenShipTabs(player) {
   const out = sender(player);
   out.sendTabInterface(0, 593);
+  // Live writes the tab's "Category: <name>" straight after re-mounting it (rsprox 239/04283 t113).
+  Common.core.WeaponInterfaceManager.sendCategoryText(player);
   out.sendTabInterface(5, 541);
   out.sendTabInterface(6, player.getSpellbook().getInterfaceId());
   for (const [slot, group] of SHIP_TABS) {
@@ -207,7 +209,7 @@ function shipJourney(player, trip) {
     seaSounds(player, SHIP_JOURNEY.jingle);
     sender(player).sendInterfaceScript(MAIN_MODAL_OPEN, SHIP_JOURNEY.open)
       .sendInterface(SHIP_JOURNEY.interface).sendClientScript(SHIP_JOURNEY.script, trip.route);
-  }, () => messageBox(player, trip.arrive));
+  }, () => (trip.arriveMessage ? message(player, trip.arrive) : messageBox(player, trip.arrive)));
 }
 
 function longship(player, trip) {

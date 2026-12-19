@@ -1,6 +1,6 @@
 "use strict";
 
-const { Animation, ChatType, CountdownTask, Item, ItemOnGroundManager, PluginManager, RegionManager, Sounds, Task, TaskManager } = require("./Core.Construction");
+const { Animation, ChatType, CountdownTask, Item, ItemOnGroundManager, PluginManager, RegionManager, Skill, Sounds, Task, TaskManager } = require("./Core.Construction");
 const Ids = require("./Ids.Construction");
 const House = require("./House.Construction");
 
@@ -28,6 +28,10 @@ const TOYS = [
     stepSound: true, startDelay: 0, ahead: true, diagonal: true, turnChance: 0.15, pauseChance: 0.15, fall: null },
   { kind: "mouse", unwound: "poh_toy_mouse_unwound", wound: "poh_toy_mouse_wound", npc: "poh_toy_mouse",
     stepSound: false, startDelay: 10, ahead: false, diagonal: true, turnChance: 0.2, pauseChance: 0, fall: null },
+  // Cold War's clockwork suit (rec 2598 t7948-7963): walks like the doll but only straight; its Wind line is a game message.
+  { kind: "penguin suit", unwound: "peng_suit_unwound", wound: "peng_suit_wound", npc: "peng_suit_multi",
+    stepSound: true, startDelay: 0, ahead: true, diagonal: false, turnChance: 0.15, pauseChance: 0.15, fall: null,
+    gameMessage: true, catchXp: 3 },
 ].map((toy) => ({
   ...toy,
   unwoundId: Ids.obj(toy.unwound),
@@ -64,7 +68,9 @@ function wind({ player, itemId, slot }) {
   const at = slotOf(inventory, itemId, slot);
   if (at < 0) return true;
   inventory.setItem(at, new Item(toy.woundId, 1)).refreshItems();
-  player.getPacketSender().sendTypedMessage(ChatType.SPAM, `You wind up the ${toy.kind}.`);
+  const line = `You wind up the ${toy.kind}.`;
+  if (toy.gameMessage) player.sendMessage(line);
+  else player.getPacketSender().sendTypedMessage(ChatType.SPAM, line);
   player.getPacketSender().sendSound(WIND_SOUND, 1, 0);
   return true;
 }
@@ -217,6 +223,7 @@ function pickUp({ player, npc }) {
   player.getInventory().adds(entry.toy.unwoundId, 1);
   // Captured for the mouse only (the user's rev 243 At First Light capture, tick 356); the other toys say nothing here.
   if (entry.toy.kind === "mouse") player.getPacketSender().sendTypedMessage(ChatType.SPAM, "You catch the mouse.");
+  if (entry.toy.catchXp) player.getSkillManager().addExperiences(Skill.AGILITY, entry.toy.catchXp);
   Sounds.playAreaSound({ soundId: STEP_SOUND, x: at.getX(), y: at.getY(), level: at.getZ(), loops: 1, radius: SOUND_RANGE, source: player });
   return true;
 }
@@ -228,7 +235,8 @@ function ownerLogout({ player }) {
 function attachClockworkToys(api) {
   for (const name of ["Toy soldier", "Toy doll", "Toy mouse"]) api.onItemAction(name, { Wind: wind });
   for (const name of ["Toy soldier (wound)", "Toy doll (wound)", "Toy mouse (wound)"]) api.onItemAction(name, { Release: release });
-  api.onNpcsInteraction(["Toy Soldier", "Toy Doll", "Toy Mouse"], { "Pick-up": pickUp });
+  api.onItemAction("Clockwork suit", { Wind: wind, Release: release });
+  api.onNpcsInteraction(["Toy Soldier", "Toy Doll", "Toy Mouse", "Penguin suit"], { "Pick-up": pickUp });
   api.onPlayerLogout(ownerLogout);
 }
 

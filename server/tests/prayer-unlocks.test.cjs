@@ -208,6 +208,7 @@ function registerPvpMode() {
   const pvpMode = require("../plugins/modes/PvpMode.plugin");
   let bypass = null;
   pvpMode.register({
+    core: { PlayerRights: require("../dist/game/model/rights/PlayerRights").PlayerRights },
     getTaskManager: () => ({}),
     registerCommand() {},
     onPlayerDefeated() {},

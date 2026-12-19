@@ -57,6 +57,13 @@ Tests: `server/tests/busy-modal-pause.test.cjs`.
 - **Make-X skills** (fletching, smithing, cooking, crafting, herblore) under a busy modal.
   Crafting still ends when any interface opens.
 - **Attacks** under a busy modal.
+- **Other gathering that doesn't call `SkillActions.modalPause`.** These keep rolling while a busy
+  modal is open, so only the five skills above pause: Motherlode Mine (`tickMiner` in
+  `Veins.MotherlodeMine.js`), Tempoross harpooning (`Spots.Tempoross.js`), Zalcano tephra mining
+  (`Tephra.Zalcano.js`), Wintertodt root chopping and fletching (`Supplies.Wintertodt.js`) and Forestry
+  Rising Roots chopping (`Roots.Forestry.js`). Farming patch work doesn't pause either: it ends instead,
+  because `Player.busy()` is true while the modal's main interface is open (`workStep` in
+  `Patches.Farming.js`).
 - **Walking.** Live splits by layout. On Resizable-modern the walk pauses and resumes on the
   close tick (227/00552 t12937-12940). On Resizable-classic it walks on (227/1000342 t8963),
   as tsps does.

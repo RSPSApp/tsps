@@ -404,6 +404,8 @@ test('Pandemonium shows the live intro HUD steps, crew lines and stop-to-arrive 
     clickAction(h, 59553, 'Sails', h.core.CacheDefinitions.getObject(59553).actions, 1);
     assert.deepEqual(steps(), [1, 2, 3], 'heading, then stop-the-boat once the sails are set');
     h.api.emitCustomEvent('sailing:gust', { player: h.player, boat: ship.boat });
+    // 900167 (earlier id 1002482) trimmed two ticks after the call (3257, 3259), so the crew reply.
+    for (let tick = 0; tick < 2; tick++) for (const listener of BoatManager.afterTickListeners) listener();
     h.api.emitCustomEvent('sailing:trimmed', { player: h.player, boat: ship.boat, crew: false });
     h.api.emitCustomEvent('sailing:lull', { player: h.player, boat: ship.boat, trimmed: true });
     assert.deepEqual(steps().slice(3), [5, 6, 3], 'trim, boost, then stop again (rsprox 242 ticks 3257-3279)');
@@ -550,6 +552,7 @@ test('Pandemonium crew point the way to the wreck from wherever the boat is, eve
     // The reply to a trim restarts the wait (1002482: reply 3260, none before the stop call at 3293).
     sailTo(ship, 3054, 3145, 20);
     h.api.emitCustomEvent('sailing:gust', { player: h.player, boat: ship.boat });
+    sailTo(ship, 3054, 3145, 2);
     h.api.emitCustomEvent('sailing:trimmed', { player: h.player, boat: ship.boat, crew: false });
     h.api.emitCustomEvent('sailing:lull', { player: h.player, boat: ship.boat, trimmed: true });
     const afterReply = says().length;
@@ -557,6 +560,32 @@ test('Pandemonium crew point the way to the wreck from wherever the boat is, eve
     assert.equal(says().length, afterReply);
     sailTo(ship, 3054, 3145);
     assert.equal(says().length, afterReply + 1);
+  } finally {
+    Math.random = random;
+    for (const logout of h.hooks.logout) logout({ player: h.player });
+  }
+});
+
+test('Pandemonium crew give no reply to a trim one tick after their gust call, and the heading wait runs on (rsprox 243)', () => {
+  const { h, quest, says } = voyageHarness();
+  const random = Math.random;
+  Math.random = () => 0;
+  try {
+    const ship = underWay(h, quest);
+    sailTo(ship, 3054, 3145, 30);
+    h.api.emitCustomEvent('sailing:gust', { player: h.player, boat: ship.boat });
+    const afterCall = says().length;
+    // 921850 t690-691 and 921875 t683-684: trimmed the tick after the call, and nobody answered.
+    sailTo(ship, 3054, 3145);
+    h.api.emitCustomEvent('sailing:trimmed', { player: h.player, boat: ship.boat, crew: false });
+    assert.equal(says().length, afterCall, 'no reply');
+    h.api.emitCustomEvent('sailing:lull', { player: h.player, boat: ship.boat, trimmed: true });
+    // With no reply the reminder is still due 35 ticks after the last one.
+    sailTo(ship, 3054, 3145, 3);
+    assert.equal(says().length, afterCall);
+    sailTo(ship, 3054, 3145);
+    assert.equal(says().length, afterCall + 1);
+    assert.equal(says().at(-1), 'Anne|We need to be going south.');
   } finally {
     Math.random = random;
     for (const logout of h.hooks.logout) logout({ player: h.player });
@@ -574,6 +603,7 @@ test('Pandemonium crew lines come from every captured variant, from Will or Anne
     Math.random = (() => { let i = 0; return () => draws[i++ % 2]; })();
     h.api.emitCustomEvent('sailing:gust', { player: h.player, boat: ship.boat });
     assert.equal(says().at(-1), 'Will|The wind\'s picked up, parity! You\'ll need to trim the sails!');
+    sailTo(ship, 3054, 3145, 2);
     h.api.emitCustomEvent('sailing:trimmed', { player: h.player, boat: ship.boat, crew: false });
     assert.equal(says().at(-1), 'Will|Good work!');
     sailTo(ship, 3030, 3049);

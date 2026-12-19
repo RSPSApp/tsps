@@ -73,9 +73,11 @@ function inspect({ player, object }) {
   if (newTrail && (!C.requireLevel(player, 80) || !C.questComplete(player, "bone_voyage"))) return true;
   const track = () => C.begin(player, SEARCH_TICKS, SEARCH_ANIMATION, () => search(player, object, start));
   // A new trail loses a herbiboar that is caught but not yet harvested; the warning asks first.
+  // Yes still starts it if that herbiboar escaped while the prompt was open (nothing left to lose),
+  // but not if another trail has begun since.
   if (newTrail && hunt?.npc && player.getAttribute(IGNORE_WARNING_ATTRIBUTE) !== true) {
     H.api.sendMultiChatboxPrompt(player, NEW_TRAIL_CONFIRMATION,
-      "Yes", () => { player.getPacketSender().sendInterfaceRemoval(); if (hunts.get(player) === hunt) track(); },
+      "Yes", () => { player.getPacketSender().sendInterfaceRemoval(); const current = hunts.get(player); if (!current || current === hunt) track(); },
       "No", () => player.getPacketSender().sendInterfaceRemoval());
     return true;
   }

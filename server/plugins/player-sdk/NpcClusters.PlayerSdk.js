@@ -85,51 +85,98 @@ function nearestClusters(index, keys, from) {
 const INDEX_BY_WORLD = new WeakMap();
 
 /**
- * The world's cluster index for one grouping, built from its spawns on first
- * use. `keyOf(definition)` returns the group key, or several (a fishing spot with both a
- * cage and a harpoon); null skips the NPC. `cacheKey`
- * names that grouping so each caller's index is built once.
+ * The NPC types a client may draw for a type id. A multi-NPC (its form chosen by a varbit or varp, as `npcDefinitionFor` in
+ * ClientWorld resolves it for one player) has a nameless parent: Thessalia spawns as 534, whose cache name is "null", and is drawn
+ * as 10477 or 10478. A static index serves every player, so it holds every form a player could see (`forms` "all"); any other type
+ * is itself. With `forms` "default" only the form a fresh account sees (its variable at 0: `transforms[0]`, none when that is -1):
+ * the kinds that send a player to fight there must not count a quest boss or a guard hidden until one quest stage (Elvarg 816).
  */
-function npcClustersFor(world, cacheKey, keyOf) {
+function formsOf(core, id, fallback = null, forms = "all") {
+  const transforms = id == null ? null : core.CacheDefinitions?.getNpc?.(id)?.transforms;
+  if (!transforms?.length) return [fallback ?? (id == null ? null : core.NpcDefinition.forId(id))].filter(Boolean);
+  const shown = forms === "default" ? transforms.slice(0, 1) : transforms;
+  return [...new Set(shown.filter((form) => form !== -1))].map((form) => core.NpcDefinition.forId(form)).filter(Boolean);
+}
+
+/**
+ * The group keys of an NPC type: its own (a shop or store that lists the parent id still finds it; its "null" name is no name) and
+ * each form's, each once.
+ */
+function keysFor(core, keyOf, id, fallback = null, forms = "all") {
+  const own = fallback ?? (id == null ? null : core.NpcDefinition.forId(id));
+  return keysOf(keyOf, [own, ...formsOf(core, id, fallback, forms)].filter(Boolean));
+}
+
+/** The group keys of some NPC types, each once. */
+function keysOf(keyOf, definitions) {
+  const keys = definitions.flatMap((definition) => { const key = keyOf(definition); return Array.isArray(key) ? key : [key]; });
+  return [...new Set(keys.filter((key) => key !== null && key !== undefined))];
+}
+
+/**
+ * The world's cluster index for one grouping. `keyOf(definition)` returns the group key, or several (a fishing spot with both a
+ * cage and a harpoon); null skips the NPC. `cacheKey` names that grouping.
+ *
+ * The spawn file's entries are static and the costly part (every spawn's keys and forms), so they are worked out once per world
+ * and grouping. NPCs a plugin spawned (a world boss, the Gemstone Crab that moves between mines, event and quest NPCs outside
+ * private areas) come and go, so they are read on every query, their keys kept per NPC type; the index is rebuilt only when that
+ * set differs from the last query's.
+ */
+function npcClustersFor(world, cacheKey, keyOf, { forms = "all" } = {}) {
   let byKey = INDEX_BY_WORLD.get(world);
   if (!byKey) {
     INDEX_BY_WORLD.set(world, (byKey = new Map()));
   }
-  const cached = byKey.get(cacheKey);
-  if (cached) {
-    return cached;
-  }
-  const { World, WorldDefinition, NpcSpawnDefinition, NpcDefinition } = world.core;
-  const entries = [];
-  const spawns = NpcSpawnDefinition?.all() ?? [];
-  for (const spawn of spawns) {
-    const at = spawn.getPosition();
-    const keys = keyOf(NpcDefinition.forId(spawn.getId()));
-    for (const key of Array.isArray(keys) ? keys : [keys]) {
-      entries.push({ key, x: at.getX(), y: at.getY(), z: at.getZ() });
+  const { World, WorldDefinition, NpcSpawnDefinition } = world.core;
+  let cached = byKey.get(cacheKey);
+  if (!cached) {
+    const spawns = NpcSpawnDefinition?.all() ?? [];
+    const fixed = [];
+    for (const spawn of spawns) {
+      const at = spawn.getPosition();
+      for (const key of keysFor(world.core, keyOf, spawn.getId(), null, forms)) {
+        fixed.push({ key, x: at.getX(), y: at.getY(), z: at.getZ() });
+      }
+    }
+    cached = { fixed, spawnFile: spawns.length > 0, keysByType: new Map(), signature: null, index: null };
+    // An empty world (queried before NPCs load) is not kept, so the next query reads the spawn file again.
+    if (fixed.length || World.getNpcs().sizeReturn?.() > 0) {
+      byKey.set(cacheKey, cached);
     }
   }
+  // The plugin-spawned NPCs now, each by its type and spawn tile.
+  const live = [];
   for (const npc of World.getNpcs()) {
-    if (!npc || npc.getPrivateArea?.() || (spawns.length && npc.getSpawnLineage?.()?.owner === "npc-spawns")) {
+    if (!npc || npc.getPrivateArea?.() || (cached.spawnFile && npc.getSpawnLineage?.()?.owner === "npc-spawns")) {
       continue;
     }
     const spawn = npc.getSpawnPosition?.() ?? npc.getLocation();
-    const keys = keyOf(npc.getDefinition?.());
-    for (const key of Array.isArray(keys) ? keys : [keys]) {
-      entries.push({ key, x: spawn.getX(), y: spawn.getY(), z: spawn.getZ() });
+    const definition = npc.getDefinition?.();
+    live.push({ type: definition?.getId?.() ?? null, definition, x: spawn.getX(), y: spawn.getY(), z: spawn.getZ() });
+  }
+  const signature = live.map((npc) => `${npc.type}@${npc.x},${npc.y},${npc.z}`).join(";");
+  if (cached.index && cached.signature === signature) {
+    return cached.index;
+  }
+  const entries = [...cached.fixed];
+  for (const npc of live) {
+    let keys = npc.type === null ? null : cached.keysByType.get(npc.type);
+    if (!keys) {
+      keys = keysFor(world.core, keyOf, npc.type, npc.definition, forms);
+      if (npc.type !== null) cached.keysByType.set(npc.type, keys);
+    }
+    for (const key of keys) {
+      entries.push({ key, x: npc.x, y: npc.y, z: npc.z });
     }
   }
   const index = buildNpcClusters(entries, (x, y) => WorldDefinition?.isMembersArea?.(x, y) === true);
-  // ponytail: built once; NPCs spawned after the first query (events) are not indexed.
-  // An empty world (queried before NPCs load) is not cached, so it retries.
-  if (entries.length) {
-    byKey.set(cacheKey, index);
-  }
+  Object.assign(cached, { signature, index });
   return index;
 }
 
 module.exports = {
   buildNpcClusters,
+  formsOf,
   nearestClusters,
   npcClustersFor,
 };

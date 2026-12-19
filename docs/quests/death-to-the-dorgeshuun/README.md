@@ -123,6 +123,44 @@ collected, and the mill has its dwarf, crate, fight, machine and tunnel.
   3235,9610, with no object on it. The pre-guide-routing handler sent the same dialogue to the Lumbridge Castle
   surface at 3209,3214, the old wrong jump; the guide routing (`DorgeshuunGuides.plugin.js`) replaced it.
 
+- **fixed** The fifteen reports of issue [#8247](https://github.com/RSPSApp/tsps/issues/8247), checked against
+  recordings 1002637 and 1002638 (ticks below):
+  - **Robes:** one set worn and one carried are two sets; the carried one is handed over.
+  - **Following:** she is put beside the player when held behind something (`movement:follow-blocked`) or more than
+    eight tiles behind (live put her back from three to eight tiles behind, fourteen times in 1002637). The worn tab's
+    Call follower reaches her through `follower:call`, which Pets raises when no pet answers (1002637 ticks 3130, 3354:
+    "Your follower is already close enough.").
+  - **Chatheads:** Zanik's head is her follower form wherever she speaks: 4508 following, 4509 in her robes (also to
+    H.A.M. members), 4511 for the showdown (1002637 ticks 367-2992, 1002638 ticks 182-654). The revival shows 4324, the
+    meeting flashback her robed head and its own Sigmund (4328).
+  - **The sun (tick 597):** the follower herself, put on a walkable tile beside the player (live: south of them),
+    on the real map with nothing hidden; she raises her spear (6008) at "the giant light".
+  - **The mark (ticks 1221-1305):** the player is young Zanik (4322, then with the bowl 4323, then marked 4324), walks
+    up to Juna, past her tail to the tears and back, laughs (5991), drinks (5996, sound 1085) and is marked (spotanim
+    692, 4205, sound 1089). The lines from "I collected the tears" to "What -- what's happening?" are on the server's
+    clock with no continue, as live.
+  - **The storerooms:** Zanik gets to each shooting tile as she does live. For the third and fifth guards she walks and
+    shoots with her last step (ticks 2245-2246, 2339). For the first she walks her step and shoots the tick after
+    (2176-2177). For the second and fourth she is put there from a tile away and shoots the tick after (2094, 2204,
+    2297-2298); further off she walks all the way. "Uh!" and "Unk!" come three ticks after the shot, the next line seven
+    (ticks 2175-2346). Ours: the third guard's shot is a tick after live's, as a dialogue choice is handled after NPCs
+    move on its tick, so her walk starts a tick later. Test: `server/tests/ham-storeroom.test.cjs`. Listening (tick 2353): the
+    player steps to the right-hand door (2572,5203), Zanik is put at the left one, and both bend to listen (4195, 4201)
+    at "You listen at the door...". The meeting flashback bends the player too (tick 2869).
+  - **Out of the camp (tick 2472):** the camera and "Zanik?" wait six ticks after the climb, as live.
+  - **The mine tunnel south of Kazgar (ticks 2614-2629):** "The tunnel is blocked with rocks." until a pickaxe digs it
+    (the pickaxe's own swing, three ticks, varbit 538, an item box); then "You squeeze through the hole.", 746, and out
+    with 748 a tick later. The Agility shortcut entry checks varbit 538; The Lost Tribe's handler digs.
+  - **Juna (ticks 1251-1266):** the walk in and out goes by her tail, (3251,9516) to (3253,9516), not over her body.
+  - **Home (1002638 ticks 640-730):** the player walks two tiles in on arrival and two more at "And not all
+    surface-dwellers are bad"; Zanik is added at (3312,9613) and removed a tick later (ticks 641-642), as live; the player
+    (2127) and Ur-tag (6000) bow at the welcome.
+  - **Not changed:** hitting Sigmund through Protect from Melee. The Wiki says his protection prayer "does not
+    completely protect him" and, in its notes, that his prayers "do not work"; the recordings never hit him in melee
+    while he prayed melee.
+  Tests: `server/tests/qh728-q018.test.cjs`, `call-follower.test.cjs`, `tears-of-guthix.test.cjs`,
+  `dorgesh-kaan-mine-tunnel.test.cjs`.
+
 ## Runs
 
 ### 2026-12-13 · agent · claude-opus-5-5

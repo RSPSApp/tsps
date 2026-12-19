@@ -615,6 +615,53 @@ for (const config of [
   if(config.level===64)assert.ok(messages.some(text=>text.includes('Thieving level of at least65')||text.includes('Thieving level of at least 65')));
 });
 
+// Trickster (Trailblazer Reloaded League; Wiki "Trickster": players always succeed at Thieving): the
+// Ape Atoll Magic Stall's random roll never misses for its owner, through the real stall plugin.
+for (const config of [
+  { label: "a roll of 0.5 still succeeds", roll: 0.5 },
+  { label: "a roll of 0.99 still succeeds", roll: 0.99 },
+  { label: "the highest roll still succeeds", roll: 0.999999 },
+  { label: "same-league without the relic still misses", roll: 0.99, control: "without" },
+  { label: "main profile still misses", roll: 0.99, control: "main" },
+]) test(`Trickster stall roll: ${config.label}`, (t) => {
+  core.RegionManager.init(); core.RegionManager.loadMapFiles(3200, 3200);
+  const who = cases(TRICKSTER), player = who[config.control ?? "relic"], inventory = player.getInventory();
+  player.setIndex(1641); player.getSkillManager().setCurrentLevel(Skill.THIEVING, 65);
+  const tasks = [], interactions = new Map(), messages = [];
+  const sender = player.getPacketSender();
+  t.mock.method(player, "sendMessage", (text) => messages.push(text));
+  t.mock.method(player, "getPacketSender", () => new Proxy(sender, { get(target, key) {
+    if (key === "sendTypedMessage") return (_type, text) => { messages.push(text); return target; };
+    return target[key];
+  } }));
+  const api = new Proxy({
+    core: { ...core, TaskManager: { submit(task) { task.setRunning(true); tasks.push(task); } } },
+    onObjectInteraction: (name, actions) => interactions.set(name, actions),
+    emitCustomEvent: (name, payload) => emit(name, payload),
+  }, { get: (target, key) => (key in target ? target[key] : () => {}) });
+  const Stalls = require("../plugins/skills/thieving/Stalls.Thieving"); Stalls(api);
+  const id = core.ObjectIdentifiers.MAGIC_STALL;
+  const object = new core.GameObject(id, new Location(3200, 3201), 10, 0, null);
+  t.mock.method(Math, "random", () => config.roll);
+  t.after(() => {
+    Stalls._test.logout({ player }); for (const task of tasks) task.stop();
+    for (const oid of [id, Stalls._test.emptyStallId(object)]) { const current = core.MapObjects.get(oid, object.getLocation(), null); if (current) core.ObjectManager.deregister(current, false); }
+  });
+  const free = inventory.getFreeSlots();
+  interactions.get("Magic Stall")["Steal from"]({ player, object, definition: { getName: () => "Magic Stall" } });
+  assert.equal(tasks.length, 1, "the theft starts");
+  tasks[0].tick();
+  const missed = messages.some((text) => text.includes("miss your chance"));
+  const runes = free - inventory.getFreeSlots();
+  if (config.control) {
+    assert.ok(missed, `${config.control} misses the losing roll`);
+    assert.equal(runes, 0);
+  } else {
+    assert.equal(missed, false, "Trickster never misses");
+    assert.equal(runes, 1, "the stall's reward lands");
+  }
+});
+
 const INFERNAL_GATHERING = { 4: 3 };
 const TRAILBLAZER = { axe: 50003, pickaxe: 50004, harpoon: 50005 };
 

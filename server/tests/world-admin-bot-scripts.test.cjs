@@ -32,7 +32,8 @@ function fake() {
     remove: (event) => { state.bots = state.bots.filter((bot) => bot.username !== event.username); return { removed: event.username }; },
     plans: () => state.plans,
     "plan-save": (event) => { state.plans = [...state.plans.filter((plan) => plan.id !== event.plan.id), { ...event.plan, source: "saved", deployed: null }]; return event.plan; },
-    "plan-delete": (event) => { state.plans = state.plans.filter((plan) => plan.id !== event.id); return { removed: event.id }; },
+    // As sdk.plan's remove does: every delete says "bots:plan-removed".
+    "plan-delete": (event) => { state.plans = state.plans.filter((plan) => plan.id !== event.id); api.emitCustomEvent("bots:plan-removed", { id: event.id }); return { removed: event.id }; },
     "plan-deploy": (event) => ({ plan: event.id, bots: ["p1", "p2"], players: [], problems: [] }),
     "plan-stop": (event) => ({ plan: event.id, removed: ["p1", "p2"] }),
     "plan-categories": () => ["skilling", "world"],
@@ -46,9 +47,11 @@ function fake() {
       return { ok: true, instance: plan.id, waiting: event.trigger, problems: [] };
     },
   };
+  const handlers = {};
   const api = {
+    onCustomEvent(name, fn) { handlers[name] = fn; },
     emitCustomEvent(name, event) {
-      if (name !== "bots:control") return;
+      if (name !== "bots:control") return handlers[name]?.(event);
       calls.push(event);
       const action = results[event.action];
       if (!action) event.error = `No action ${event.action}`;
@@ -287,6 +290,95 @@ test("startup plans: read and write BOT_PLANS_RUN in the .env that has it", asyn
     assert.equal(fs.readFileSync(root, "utf8"), "BOT_PLANS_RUN=\n", "an empty list runs nothing, and a missing .env is made");
   } finally {
     useEnvFiles(null);
+    if (saved === undefined) delete process.env.BOT_PLANS_RUN; else process.env.BOT_PLANS_RUN = saved;
+  }
+});
+
+test("startup plans: a deleted plan leaves BOT_PLANS_RUN, and a stale id in the list sent back does not 404", async () => {
+  const { api, state } = fake();
+  state.plans.push({ id: "mine", name: "Mine", source: "saved", description: "", rows: [], deployed: null });
+  const dir = fs.mkdtempSync(path.join(require("node:os").tmpdir(), "startup-"));
+  const server = path.join(dir, "server.env");
+  const root = path.join(dir, "root.env");
+  fs.writeFileSync(root, "FOO=1\nBOT_PLANS_RUN=crew:now,mine\n");
+  const { useEnvFiles, forgetStartupPlan } = require("../plugins/tools/worldadmin/BotScripts.WorldAdmin");
+  useEnvFiles([server, root]);
+  api.onCustomEvent("bots:plan-removed", forgetStartupPlan); // as WorldAdmin registers it
+  const saved = process.env.BOT_PLANS_RUN;
+  try {
+    process.env.BOT_PLANS_RUN = "crew:now,mine";
+    const before = (await request(api, "GET", "/api/bot-scripts/startup")).body.run; // what the panel holds
+    const deleted = await request(api, "POST", "/api/bot-scripts/plan/delete", { id: "crew" });
+    assert.equal(deleted.status, 200);
+    assert.equal(fs.readFileSync(root, "utf8"), "FOO=1\nBOT_PLANS_RUN=mine\n", "the deleted plan leaves the .env");
+    assert.equal(process.env.BOT_PLANS_RUN, "mine");
+    // The panel still sends the list it read before the delete (an Active switch, Startup Save).
+    const set = await request(api, "POST", "/api/bot-scripts/startup", { run: before.map((entry) => (entry.id === "mine" ? { id: "mine", now: true } : entry)) });
+    assert.equal(set.status, 200);
+    assert.deepEqual(set.body.run, [{ id: "mine", now: true }]);
+    // The legacy panel's remove, and a plan deleted elsewhere (::bot plan delete) with the .env untouched.
+    await request(api, "POST", "/api/bot-scripts/plans", { id: "mine", remove: true });
+    assert.equal(process.env.BOT_PLANS_RUN, "");
+    process.env.BOT_PLANS_RUN = "ghost";
+    const stale = await request(api, "POST", "/api/bot-scripts/startup", { run: [{ id: "ghost" }] });
+    assert.equal(stale.status, 200);
+    assert.deepEqual(stale.body.run, []);
+    await assert.rejects(request(api, "POST", "/api/bot-scripts/startup", { run: [{ id: "nope" }] }), /No plan/, "an id never listed is still refused");
+    // With no BOT_PLANS_RUN the built-in default runs: deleting one of its plans writes nothing, saving drops it.
+    delete process.env.BOT_PLANS_RUN;
+    fs.rmSync(root);
+    await request(api, "POST", "/api/bot-scripts/plan/delete", { id: "castle-wars" });
+    assert.equal(fs.existsSync(root), false);
+    const defaults = await request(api, "POST", "/api/bot-scripts/startup", { run: [{ id: "castle-wars" }] });
+    assert.equal(defaults.status, 200);
+    assert.equal(fs.readFileSync(root, "utf8"), "BOT_PLANS_RUN=\n");
+  } finally {
+    useEnvFiles(null);
+    if (saved === undefined) delete process.env.BOT_PLANS_RUN; else process.env.BOT_PLANS_RUN = saved;
+  }
+});
+
+test("startup plans: a plan deleted through bots:control (::bot plan delete, the Bots window, sdk.plan.remove) leaves BOT_PLANS_RUN", async () => {
+  require("./helpers/sdk-core.cjs"); // the build's core API, bound for the SDK as PlayerSdk does
+  const os = require("node:os");
+  const Control = require("../plugins/bots/Control.Bots");
+  const Host = require("../plugins/bots/Host.Bots");
+  const Plans = require("../plugins/player-sdk/plan/Plans.PlayerSdk");
+  const WorldAdmin = require("../plugins/tools/WorldAdmin.plugin");
+  const { useEnvFiles } = require("../plugins/tools/worldadmin/BotScripts.WorldAdmin");
+  Plans.reset();
+  Plans._state.file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "plans-")), "bot-plans.json");
+  const handlers = {};
+  const api = {
+    core: { PlayerRights: { ADMINISTRATOR: 2 } },
+    emitCustomEvent: (name, payload) => (handlers[name] ?? []).forEach((fn) => fn(payload)),
+    onCustomEvent: (name, fn) => { (handlers[name] ??= []).push(fn); },
+    onServerStartup() {}, registerCommand() {}, log() {},
+  };
+  Control.registerControl(api);
+  WorldAdmin.register(api);
+  Host.host.scripts = new Map([["roam", {}]]);
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "startup-"));
+  const root = path.join(dir, "root.env");
+  fs.writeFileSync(root, "BOT_PLANS_RUN=crew:now,mine\n");
+  useEnvFiles([path.join(dir, "server.env"), root]);
+  const saved = process.env.BOT_PLANS_RUN;
+  const control = (action, args = {}) => {
+    const event = { action, ...args };
+    Control.answer(event);
+    if (event.error) throw new Error(event.error);
+    return event.result;
+  };
+  try {
+    process.env.BOT_PLANS_RUN = "crew:now,mine";
+    for (const id of ["crew", "mine"]) control("plan-save", { plan: { id, rows: [{ script: "roam", count: 1 }] } });
+    assert.deepEqual(control("plan-delete", { id: "crew" }), { removed: "crew" });
+    assert.equal(fs.readFileSync(root, "utf8"), "BOT_PLANS_RUN=mine\n", "the deleted plan leaves the .env");
+    const startup = await request(api, "GET", "/api/bot-scripts/startup");
+    assert.deepEqual(startup.body.run, [{ id: "mine", now: false }], "the panel's startup list no longer names it");
+  } finally {
+    useEnvFiles(null);
+    Plans.reset();
     if (saved === undefined) delete process.env.BOT_PLANS_RUN; else process.env.BOT_PLANS_RUN = saved;
   }
 });

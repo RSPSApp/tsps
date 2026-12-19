@@ -172,7 +172,7 @@ async function ectoAdvance(f, npcId, choices, allowedLines, complete) {
     if (menu) {
       const wanted = choices.find(value => menu.options.includes(value));
       assert.ok(wanted, `unexpected native menu: ${JSON.stringify(menu.options)}`);
-      if (wanted === "Yes") assert.equal(menu.title, "Start The Restless Ghost quest?");
+      if (wanted === "Yes.") assert.equal(menu.title, "Start The Restless Ghost quest?");
       const mount = f.p.getPacketSender().subInterfaceTargets.get(219);
       assert.ok(mount); assert.equal(f.p.getPacketSender().getSubInterfaceAt(mount.targetUid), mount);
       assert.equal(f.p.getDialogueManager().getOwner(), undefined);
@@ -196,7 +196,7 @@ async function ectoAcquireAmulet(t, f) {
   assert.equal(f.inv.getAmount(I.GHOSTSPEAK_AMULET), 0);
   assert.notEqual(p.getEquipment().get(core.Equipment.AMULET_SLOT)?.getId(), I.GHOSTSPEAK_AMULET);
   await ectoScene(t, f, core.NpcIdentifiers.FATHER_AERECK, "Father Aereck", 3244, 3206);
-  await ectoAdvance(f, core.NpcIdentifiers.FATHER_AERECK, ["I'm looking for a quest!", "Yes"], [
+  await ectoAdvance(f, core.NpcIdentifiers.FATHER_AERECK, ["I'm looking for a quest!", "Yes."], [
     "Welcome to the church of holy Saradomin.", "I'm looking for a quest.",
     "That's lucky, I need someone to do a quest for me.",
     "Before starting this quest, be aware that your combat level is lower than the recommended level of 10."
@@ -209,7 +209,7 @@ async function ectoAcquireAmulet(t, f) {
     "I suppose I'd better talk to you then. What problems has he got himself into this time?",
     "He's got a ghost haunting his graveyard.", "Oh, the silly fool.",
     "I leave town for just five months, and ALREADY he can't manage.", "(sigh)",
-    "Well, I can't go back and exorcise it. I vowed not to leave this place. Until I had done a full two years of prayer and meditation.",
+    "Well, I can't go back and exorcise it. I vowed not to leave this place until I had done a full two years of prayer and meditation.",
     "Tell you what I can do though; take this amulet."
   ], () => quest.getStage(p) === 2);
   assert.equal(quest.getStage(p), 2); assert.equal(f.inv.getAmount(I.GHOSTSPEAK_AMULET), 1);

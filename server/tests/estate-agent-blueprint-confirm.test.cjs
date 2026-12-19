@@ -76,3 +76,43 @@ for (const [answer, slot] of [["No", 2], ["Yes", 1]]) {
     }
   });
 }
+
+/** Talk-to, then "Could I have a Construction guidebook?"; returns the agent's lines. */
+function askForGuide(f) {
+  const clickType = f.npc.getCurrentDefinition(f.p).getActions().indexOf("Talk-to") + 1;
+  PM.emitNpcInteraction({ player: f.p, npc: f.npc, npcId: f.npc.getId(), clickType, action: "Talk-to", handled: false });
+  const manager = f.p.getDialogueManager(), said = [];
+  let asked = false;
+  for (let i = 0; i < 20; i++) {
+    const prompt = core.MultiChatboxPrompt.getPending(f.p);
+    if (!manager.isActive() && prompt?.options && !asked) {
+      const index = prompt.options.indexOf("Could I have a Construction guidebook?");
+      assert.ok(index >= 0, prompt.options.join(" | "));
+      asked = true;
+      core.MultiChatboxPrompt.handleInterfaceActionClick({ player: f.p, buttonId: core.MultiChatboxPrompt.OPTIONS_WIDGET_ID, groupId: 219, slot: index + 1, action: index + 1 });
+      continue;
+    }
+    if (!manager.isActive()) break;
+    const text = manager.getCurrent()?.getText?.();
+    if (text) said.push(text);
+    manager.advance();
+  }
+  manager.reset?.();
+  return said;
+}
+
+test("the Construction guide: a placeholder in the bank (amount 0) is no guide, a banked guide is", (t) => {
+  const f = owner(t);
+  const GUIDE = core.ItemIdentifiers.CONSTRUCTION_GUIDE;
+  const bank = f.p.getBank(0);
+  bank.setItem(0, new core.Item(GUIDE, 0));
+  assert.equal(bank.contains(GUIDE), true, "the real bank keeps the amount-0 placeholder");
+  let said = askForGuide(f);
+  assert.ok(!said.includes("You already have a Construction guide."), said.join("\n"));
+  assert.equal(f.p.getInventory().getAmount(GUIDE), 1, "a guide is handed over");
+  f.p.getInventory().delete(GUIDE, 1);
+  bank.setItem(0, new core.Item(GUIDE, 1));
+  said = askForGuide(f);
+  assert.ok(said.includes("You already have a Construction guide."), said.join("\n"));
+  assert.equal(f.p.getInventory().getAmount(GUIDE), 0);
+});

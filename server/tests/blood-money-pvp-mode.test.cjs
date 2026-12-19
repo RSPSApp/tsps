@@ -91,6 +91,29 @@ test("a PvP world (PvpMode on) still pays its blood money rewards", (t) => {
   assert.ok(killer.messages.includes("You've received 150 blood money for that kill!"), killer.messages.join("|"));
 });
 
+test("the repeat-kill guard tells apart two bots spawned through Spawn.Bots (the host it keys on is the one Spawn.Bots sets)", (t) => {
+  const { spawnBot } = require("../plugins/bots/Spawn.Bots");
+  const queue = [];
+  const world = Object.create(core, { World: { value: { getPlayerByName: () => null, getAddPlayerQueue: () => queue } } });
+  const spawn = (name) => {
+    const b = spawnBot(world, name, { x: 3093, y: 3560 }, { persistent: false });
+    b.getSession = () => ({ sendClientPacket: () => true, write: () => true });
+    b.isRegistered = () => true;
+    b.sendMessage = () => {};
+    t.after(() => core.TaskManager.cancelTasks(b));
+    return b;
+  };
+  const first = spawn("pinbotone");
+  const second = spawn("pinbottwo");
+  assert.equal(first.getHostAddress(), second.getHostAddress(), "every spawned bot shares one host");
+  const killer = actor(t);
+  defeated({ killer: killer.p, victim: first });
+  defeated({ killer: killer.p, victim: second });
+  assert.equal(killer.p.getAttribute("pvp:killstreak"), 2, "two spawned bots are two targets");
+  defeated({ killer: killer.p, victim: first });
+  assert.equal(killer.p.getAttribute("pvp:killstreak"), 2, "the same spawned bot again is a repeated kill");
+});
+
 test("bot kills pay no blood money and suppress carried currency even outside the Wilderness", (t) => {
   require("./helpers/sdk-core.cjs");
   require("../plugins/bots/Bots.plugin").register(PluginManager.createApi("Bots"));

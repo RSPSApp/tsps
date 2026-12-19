@@ -32,7 +32,8 @@
  *
  *   ::ca complete <task name|id>   finish a task through the real path
  *   ::ca kc <monster> <n>           set a monster's kill count
- *   ::ca reset                      clear every task, claim and kill count
+ *   ::ca reset                      clear every task, claim and kill count, and the task units'
+ *                                   saved progress (Praying to the Gods kills, Giants' Den kills)
  */
 const Data = require("./combatachievements/Data.CombatAchievements");
 const Progress = require("./combatachievements/Progress.CombatAchievements");
@@ -40,6 +41,8 @@ const Kills = require("./combatachievements/Kills.CombatAchievements");
 const Interface = require("./combatachievements/Interface.CombatAchievements");
 const Rewards = require("./combatachievements/Rewards.CombatAchievements");
 const Fights = require("./combatachievements/Fights.CombatAchievements");
+const ChaosFanaticTasks = require("./combatachievements/tasks/ChaosFanatic.CombatAchievements");
+const GiantsTasks = require("./combatachievements/tasks/Giants.CombatAchievements");
 
 const USAGE = "Usage: ::ca complete <task name|id> | ::ca kc <monster> <n> | ::ca reset";
 
@@ -128,6 +131,8 @@ function caCommand({ player, parts }) {
     case "reset":
       Kills.reset(player);
       Progress.reset(player);
+      player.setAttribute(ChaosFanaticTasks.PRAYING_KILLS_ATTRIBUTE, 0);
+      player.setAttribute(GiantsTasks.KILLED_ATTRIBUTE, []);
       player.sendMessage("Your Combat Achievements have been cleared.");
       return true;
     default:

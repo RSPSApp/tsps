@@ -668,7 +668,7 @@ test("Turael replaces another master's task and resets the streak", () => {
   assert.equal(varbit(player, "slayer_master"), 1);
 });
 
-test("Turael replacing a Krystilia task resets only the Wilderness streak (Wiki, Slayer reward point)", () => {
+test("Turael replacing a Krystilia task resets only the Wilderness streak (Wiki, Slayer reward point; line from a rev 243 capture, #8216)", () => {
   const player = createPlayer();
   setVarbit(player, "slayer_tasks_completed", 12);
   setVarbit(player, "slayer_wilderness_tasks_completed", 7);
@@ -676,7 +676,7 @@ test("Turael replacing a Krystilia task resets only the Wilderness streak (Wiki,
   const offer = "If you do get a new one, you will reset your standard task streak of [task streak amount]. Is that okay? It won't affect your Wilderness task streak of [task streak amount].";
   const line = { player, definition: { getName: () => "Turael" }, text: offer };
   Masters.fillLine(line);
-  assert.equal(line.text, "If you do get a new one, you will reset your Wilderness task streak of 7. Is that okay? It won't affect your standard task streak of 12.");
+  assert.equal(line.text, "If I replace your assignment, you will reset your current Wilderness task streak of 7. Is that okay? It won't affect your standard task streak of 12.");
   assert.match(Masters.replaceTask(player, master(1)), /^Your new task is to kill/);
   assert.equal(varbit(player, "slayer_wilderness_tasks_completed"), 0);
   assert.equal(varbit(player, "slayer_tasks_completed"), 12);
@@ -1382,6 +1382,22 @@ test("superiors: Bigger and Badder spawns one 1 time in 200, worth ten times its
   const superior = npcNamed("Insatiable Bloodveld");
   Superiors.npcKilled({ killer: player, npc: superior });
   assert.equal(player.xp.at(-1)[1], superior.getDefinition().getHitpoints() * 10);
+});
+
+// Wiki (Superior slayer monster, oldid 15413774): the Cockathrice and Nechryarch rows each span two monsters, and the
+// Moonlight Cockatrice and Greater Nechryael pages say they share the normal monster's superior.
+test("superiors: a Moonlight Cockatrice brings a Cockathrice and a Greater Nechryael a Nechryarch", () => {
+  const player = createPlayer();
+  Rewards.setUnlockBit(player, 35, true);
+  for (const [monster, superior, normal] of [
+    ["Moonlight Cockatrice", "Cockathrice", "Cockatrice"],
+    ["Greater Nechryael", "Nechryarch", "Nechryael"],
+  ]) {
+    assert.ok(Superiors.taskKill({ player, npc: npcNamed(monster) }, () => 0), monster);
+    assert.equal(CacheDefinitions.getNpc(spawned.at(-1).id).name, superior, monster);
+    // The superior's normal monster stays the one listed first (unique chance, ::superior).
+    assert.equal(CacheDefinitions.getNpc(Superiors.normalIdOf(npcNamed(superior))).name, normal, superior);
+  }
 });
 
 // Wiki (Superior slayer monster): a guaranteed Larran's key only "on-task in the Wilderness Slayer Cave".

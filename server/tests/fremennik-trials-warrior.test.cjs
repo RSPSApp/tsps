@@ -147,10 +147,10 @@ async function climb(f, ladder, clickType) {
   for (let i = 0; i < 6; i++) tick(f);
 }
 
-/** Into the arena until Koschei comes (24-55 ticks after entering). */
+/** Into the arena until Koschei comes (24-65 ticks after entering). */
 async function untilKoschei(f) {
   f.player.moveTo(new core.Location(...STAND));
-  for (let i = 0; i < 60 && !koschei(f); i++) tick(f);
+  for (let i = 0; i < 70 && !koschei(f); i++) tick(f);
   const npc = koschei(f);
   assert.ok(npc, "Koschei appears");
   return npc;
@@ -203,22 +203,22 @@ test("unarmed (food and jewellery allowed), the ladder takes the player down; no
   assert.equal(f.player.getInventory().getAmount(core.ItemIdentifiers.LOBSTER), 1);
 });
 
-test("Koschei appears 24-55 ticks into the arena even while walking, owner-only, with smoke, sound and hint", async (t) => {
+test("Koschei appears 24-65 ticks into the arena even while walking, owner-only, with smoke, sound and hint", async (t) => {
   // rsprox 1002313 t4728 -> t4783: the player walked nearly every tick and he still came, 55 ticks in.
   const f = actor(t, { at: ENTRY });
   const entered = f.tick;
   let npc;
-  for (let i = 0; i < 60 && !(npc = koschei(f)); i++) {
+  for (let i = 0; i < 70 && !(npc = koschei(f)); i++) {
     f.player.moveTo(new core.Location(STAND[0] + (i % 2), STAND[1], STAND[2]));
     tick(f);
   }
   assert.ok(npc, "Koschei came although the player never stood still");
   const after = f.tick - entered;
-  assert.ok(after >= 24 && after <= 57, `came ${after} ticks after entering`);
+  assert.ok(after >= 24 && after <= 67, `came ${after} ticks after entering`);
   const here = f.player.getLocation();
   const dx = Math.abs(npc.getLocation().getX() - here.getX());
   const dy = Math.abs(npc.getLocation().getY() - here.getY());
-  assert.ok(Math.max(dx, dy) === 1, "on a tile next to the player");
+  assert.ok(Math.max(dx, dy) >= 1 && Math.max(dx, dy) <= 2, "on a tile within 2 of the player");
   assert.equal(npc.getId(), FORMS[0]);
   assert.equal(npc.isOwnerOnly(), true);
   const name = f.player.getDisplayName?.() ?? f.player.getUsername();
@@ -232,6 +232,35 @@ test("Koschei appears 24-55 ticks into the arena even while walking, owner-only,
   // He attacks first.
   ticks(f, 4);
   assert.equal(npc.getCombat().getTarget?.(), f.player);
+});
+
+test("Koschei can take up to 65 ticks to come (rsprox 243/922958 t5136 -> t5201, the player standing still)", async (t) => {
+  const f = actor(t, { at: ENTRY });
+  // Leave (ending the fight the setup tick began) and come back with the longest wait rolled.
+  f.player.moveTo(new core.Location(...BY_HUT_LADDER));
+  tick(f);
+  const random = Math.random;
+  t.after(() => { Math.random = random; });
+  f.player.moveTo(new core.Location(...ENTRY));
+  const entered = f.tick;
+  // The arena's first tick rolls the wait.
+  Math.random = () => 0.999999;
+  tick(f);
+  Math.random = random;
+  for (let i = 1; i < 58; i++) tick(f);
+  assert.ok(!koschei(f), `not yet ${f.tick - entered} ticks in: live waited 65 ticks`);
+  let npc;
+  // The spawn tile is any free one within 2 (242/920001 and 243/923876: 2 tiles from a standing player); the bottom
+  // roll takes the first, the outer-ring corner south-west of the entry (the entry's north and east sides are wall).
+  Math.random = () => 0;
+  for (let i = 0; i < 12 && !(npc = koschei(f)); i++) tick(f);
+  Math.random = random;
+  assert.ok(npc, "he comes by the longest recorded wait");
+  const after = f.tick - entered;
+  assert.ok(after >= 65 && after <= 67, `came ${after} ticks after entering`);
+  const here = f.player.getLocation();
+  const far = Math.max(Math.abs(npc.getLocation().getX() - here.getX()), Math.abs(npc.getLocation().getY() - here.getY()));
+  assert.equal(far, 2, "he can come 2 tiles away, not only next to the player");
 });
 
 test("one NPC transforms through the forms with each form's line; form 4 takes the prayer", async (t) => {

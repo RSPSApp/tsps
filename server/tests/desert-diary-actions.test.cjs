@@ -15,7 +15,7 @@ const Progress = require("../plugins/achievements/diaries/Progress.AchievementDi
 const DESERT = Data.BY_KEY.get("desert");
 const done = (player, task) => Progress.doneTasks(player, DESERT).has(task);
 
-test("Desert Diary skill, combat and Pyramid Plunder tasks credit only their qualifying action", async () => {
+test("Desert Diary skill, combat and Pyramid Plunder tasks credit only their qualifying action", async (t) => {
   await CachePipeline.initialize(path.resolve(__dirname, ".."));
   const core = PluginManager.getCoreApi();
   core.ObjectDefinition.init();
@@ -58,10 +58,17 @@ test("Desert Diary skill, combat and Pyramid Plunder tasks credit only their qua
 
   // Five clay in the Uzer mine, not four, and not outside it.
   const clay = actor(3405, 3160);
+  const clayMessages = [];
+  t.mock.method(clay, "sendMessage", (message) => clayMessages.push(String(message)));
   for (let i = 0; i < 4; i++) send("mining:success", { player: clay, itemId: core.ItemIdentifiers.CLAY });
   assert.equal(done(clay, "mine-5-clay-in-the-north-eastern-desert"), false);
+  // rsprox 1788: each of the first four clay rocks prints its current stage.
+  assert.deepEqual(clayMessages, [1, 2, 3, 4].map(
+    (stage) => `<col=0040ff>Achievement Diary Stage Task - Current stage: ${stage}.</col>`,
+  ));
   send("mining:success", { player: clay, itemId: core.ItemIdentifiers.CLAY });
   assert.equal(done(clay, "mine-5-clay-in-the-north-eastern-desert"), true);
+  assert.match(clayMessages.at(-1), /You have completed an easy task in the Desert area/);
   const wrongClay = actor(3200, 2900);
   for (let i = 0; i < 5; i++) send("mining:success", { player: wrongClay, itemId: core.ItemIdentifiers.CLAY });
   assert.equal(done(wrongClay, "mine-5-clay-in-the-north-eastern-desert"), false);

@@ -41,14 +41,18 @@ function routeFinderFor(core) {
 }
 
 /** The source-side route fields both checks share, read from where the player stands. */
+// Queries' map questions pass a stand-in, not the player: `routeFrom()` gives the tile its client shows and the map layer it loaded,
+// already worked out from the player's packets (canReachObject and canReachEntity threw "player.getPacketSender is not a function"
+// reading them again from the stand-in). A player (approachBlockedObject) is read as before.
 function sourceRoute(player) {
-  const from = ownTile(player);
+  const given = player.routeFrom?.();
+  const from = given ?? ownTile(player);
   return {
     level: from.z,
     srcX: from.x,
     srcY: from.y,
     srcSize: Math.max(1, Math.floor(player.getSize?.() ?? 1)),
-    privateArea: mapLayer(player),
+    privateArea: given ? given.layer ?? null : mapLayer(player),
   };
 }
 
@@ -78,7 +82,8 @@ function createEntityReachChecker(core) {
   }
   return function canReach(player, entity) {
     // Where the client sees the entity (its scene); one it does not see, it cannot walk to.
-    const seen = clientScene(core, player).of(entity);
+    // Queries.canReachEntity's target carries where its client sees it (`seenAt`, read from the scene already).
+    const seen = entity.seenAt ?? clientScene(core, player).of(entity);
     if (!seen) return false;
     const at = { getX: () => seen.x, getY: () => seen.y };
     const source = sourceRoute(player);

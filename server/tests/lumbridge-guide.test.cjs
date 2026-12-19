@@ -29,9 +29,9 @@ function player({ unlocked = false, questDone = true, free = 1, ownedAt, ownedId
   const p = {
     questDone, messages: [],
     getAttribute: key => attributes.get(key), setAttribute: (key,value) => attributes.set(key,value),
-    getInventory: () => ({ contains: id => items.has(id), getFreeSlots: () => free, adds: (id,n) => { items.set(id,(items.get(id)||0)+n); return true; }, deleteNumber: id => items.delete(id) }),
-    getEquipment: () => ({ contains: id => ownedAt === 'equipment' && id === ownedId }),
-    getBanks: () => ownedAt === 'bank' ? [{ contains: id => id === ownedId }] : [],
+    getInventory: () => ({ contains: id => items.has(id), getAmount: id => items.get(id) ?? 0, getFreeSlots: () => free, adds: (id,n) => { items.set(id,(items.get(id)||0)+n); return true; }, deleteNumber: id => items.delete(id) }),
+    getEquipment: () => ({ contains: id => ownedAt === 'equipment' && id === ownedId, getAmount: id => (ownedAt === 'equipment' && id === ownedId ? 1 : 0) }),
+    getBanks: () => ownedAt === 'bank' ? [{ contains: id => id === ownedId, getAmount: id => (id === ownedId ? 1 : 0) }] : [],
     getPacketSender: () => sender, sendMessage: text => p.messages.push(text), items,
   };
   if (unlocked) Records.setSetting(p, 'gotr_amulet_of_the_eye_obtained', 1);
@@ -51,6 +51,22 @@ test('regular and recoloured amulets in inventory, equipment or bank suppress re
     const p=player({unlocked:true,ownedAt,ownedId});assert.match(variant(event(p)).variant,/still-has/);
     const denied=reclaim(p);assert.equal(denied.end,true);assert.equal(p.items.get(26914)??0,ownedAt==='inventory'&&ownedId===26914?1:0);
   }
+});
+test('an amulet placeholder in a real bank does not suppress recovery; a banked amulet does', () => {
+  const { Player } = require('../dist/game/entity/impl/player/Player');
+  const real = amount => {
+    const p = new Player(null);
+    p.setUsername('amulet-placeholder-' + amount);
+    const sender = new Proxy({}, { get: (_target, key) => (key === 'getVarbit' || key === 'getVarp' ? () => 0 : () => sender) });
+    p.getPacketSender = () => sender;
+    p.questDone = true;
+    Records.setSetting(p, 'gotr_amulet_of_the_eye_obtained', 1);
+    p.getBank(0).setItem(0, new (PluginManager.getCoreApi().Item)(26914, amount));
+    assert.equal(p.getBank(0).contains(26914), true, 'the real bank holds the amulet id');
+    return p;
+  };
+  assert.match(variant(event(real(0))).variant, /lost-the-amulet/, 'a placeholder (amount 0) is no amulet');
+  assert.match(variant(event(real(1))).variant, /still-has/, 'a banked amulet is owned');
 });
 test('space condition and handout recheck prevent a false full warning, duplicates and stale claims', () => {
   const p=player({unlocked:true});

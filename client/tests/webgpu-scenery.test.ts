@@ -87,7 +87,9 @@ test("WebGPU retains collision flags and refreshes them with scenery metadata", 
     assert.equal(f.square.getCollisionFlag(1, 7, 9), 0);
     const collisionDatas = f.data.collisionDatas.map(data => ({ ...data, flags: data.flags.slice() }));
     collisionDatas[2].flags[7 + 9 * 64] = 0;
+    const version = f.square.sceneDataVersion;
     f.square.refreshPartial({ ...f.data, collisionDatas, locOnly: true } as any, {} as any, 1);
+    assert.notEqual(f.square.sceneDataVersion, version, "partial builds invalidate cached scene reads");
     assert.equal(f.square.getCollisionFlag(2, 7, 9), 0);
     f.square.delete();
 });

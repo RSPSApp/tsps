@@ -351,7 +351,7 @@ sends unprotected items to a grave outside, and anything left on the arena floor
 | Exit stairs (`pmoon_boss_exit_stairs`, 53003; Quick-escape / Escape) | Leaves the arena, used from where the player stands (capture 2278 tick 335: from 8 tiles). Quick-escape is the default since 3 April 2024 (Wiki). Ours: an approach range of 10. | capture (rev 228, 4 attempts); Wiki |
 | Tunnels (`pmoon_telebox`, `_3x3`, `_diagonal`, `_cave`, 51375-51378, Pass-through) | `fade_overlay` [0, 255, 0, 0, 15], the boss HUD cleared, the move about 2 ticks later with spam "You follow a long and winding tunnel before emerging on the other side.", then fade back in [0, 0, 0, 255, 15], `busy` 1 meanwhile, and music 785 (Lost to Time). Destinations from captures: (1439, 9509, 1), (1440, 9615, 1), (1423, 9615, 1), (1513, 9596, 0), (1510, 9675, 0), (1355, 9538, 0). | capture (126 attempts) |
 | Moon rooms (#6937) | The Blood Moon's doorway is two stacked locs, 51375 at (1388, 9589) and (1388, 9591); both lead to (1418, 9632). Blue (1404, 9703) leads to (1440, 9653) and Eclipse (1509, 9673) to (1461, 9632). The ways back: (1419, 9631) to (1387, 9591), (1439, 9650) to (1403, 9704), (1458, 9631) to (1510, 9675). | rsprox 1104, 1135, 1137, 1140, 1150, 1693, 2278, 3276 |
-| Between the caverns (#6937) | (1521, 9720) to (1390, 9676); (1345, 9590) to (1374, 9667) and (1373, 9664) to (1347, 9590); (1512, 9597) to (1526, 9671). A cavern's exit comes up beside its antechamber door: (1423, 9615, 1) from the Ancient Prison, (1457, 9649, 1) from Streambound, and for Earthbound (1423, 9649, 1), which no capture shows. | rsprox 1104, 1162, 1693, 3128, 3276 |
+| Between the caverns (#6937) | (1521, 9720) to (1390, 9676); (1345, 9590) to (1374, 9667) and (1373, 9664) to (1347, 9590); (1512, 9597) to (1526, 9671). A cavern's exit comes up beside its antechamber door: (1423, 9615, 1) from the Ancient Prison, (1457, 9649, 1) from Streambound, and for Earthbound (1423, 9649, 1) (1693, tick 1503). | rsprox 1104, 1162, 1693, 3128, 3276 |
 
 ## The quest's camp caverns
 
@@ -441,6 +441,7 @@ Loot (Wiki):
   - Blood: dual macuahuitl and Blood Moon helm, chestplate, tassets.
   - Blue: Blue Moon spear and helm, chestplate, tassets.
   - Eclipse: Eclipse atlatl and Eclipse Moon helm, chestplate, tassets.
+- The armour's wear, Check, breaking and repair are in [Moon equipment](moon-equipment.md).
 
 Eyatlalli (Wiki): a Moon armour piece used on her asks "Sacrifice your <item>?" and, on Yes, is a
 1/50 chance at any of the twelve pieces, the same one too, with no duplicate protection;
@@ -556,9 +557,9 @@ From capture 1693 and the Wiki, in `PerilousMoons.Quest.js`:
   the ritual (stage 27): the monolith (51379) animates 11052 then 11053, with a camera shake and
   sound 1678.
 - **The Moons:** a kill plays no conversation; two ticks later "Eyatlalli's voice echoes through the
-  surrounding earth." as a game message and Eyatlalli's overhead line for that Moon (another once
-  all three are dead). The words are the Wiki transcript's; rec 1693 ends the message "..."
-  instead. The stage stays 29 after the last kill, and the journal moves on to the trio then. The first of the trio's last lines after the kills sets 30; once Jessamine's and Zuma's have both
+  surrounding earth..." as a game message and Eyatlalli's overhead line for that Moon (another once
+  all three are dead). Recs 226/01693 (three times) and 228/02278 end the message "..."; the Wiki prints a full stop.
+  The stage stays 29 after the last kill, and the journal moves on to the trio then. The first of the trio's last lines after the kills sets 30; once Jessamine's and Zuma's have both
   been heard it is 31.
   Completion fades out and in before the scroll.
 

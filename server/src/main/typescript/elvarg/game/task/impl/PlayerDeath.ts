@@ -55,6 +55,9 @@ export class PlayerDeathTask extends Task {
                     // Send death message with jingle 90 on the respawn tick, four ticks after animation 836
                     // starts (rsprox 426, 431, 732, 1084, 1085, 4028, 4037, 4041, 4095: message, jingle and map
                     // rebuild share one tick).
+                    // Lines that come just before the death line on its tick (Last Stand's cooldown ending:
+                    // rsprox 227/00543 t2155).
+                    PluginManager.emitCustomEvent("player:death-announce", { player: this.player });
                     if (this.announce) {
                         this.player.sendMessage(this.message);
                         this.player.getPacketSender().sendJingle(90);
@@ -180,6 +183,14 @@ export class PlayerDeathTask extends Task {
      */
     public static dropItems(player: Player, killer: Player | null | undefined, position: Location,
         dropArea?: PrivateArea | null): Item[] {
+        // `player-death:treat-as-pvm` { player, killer, pvm }: a world mode may have a player's death count as a PvM one
+        // (a league's Wilderness), so every item rule below (kept items, components, Ironman loot, broken items, the
+        // grave) takes the PvM branch.
+        if (killer && killer !== player) {
+            const query = { player, killer, pvm: false };
+            PluginManager.emitCustomEvent("player-death:treat-as-pvm", query);
+            if (query.pvm) killer = null;
+        }
         const kept = PlayerDeathTask.getItemsToKeep(player, PlayerDeathTask.getAmountToKeep(player),
             PlayerDeathTask.protectsCosmetics(player, killer));
         const itemsToKeep: Item[] = Array.isArray(kept) ? kept : [];

@@ -97,7 +97,7 @@ function createPlayer(levels = { agility: 22, thieving: 20 }) {
     setUntargetable() {},
     isRunningReturn: () => player.running === true,
     setRunning: (running) => { player.running = running; player.ran ||= running; },
-    getSpellbook: () => ({ getInterfaceId: () => 218 }),
+    getSpellbook: () => ({ getInterfaceId: () => 218 }), getWeapon: () => ({ getCategory: () => 0 }),
     getEquipment: () => ({ refreshItems() {} }),
     getArea: () => player.area ?? null,
     setArea: (area) => { player.area = area; },

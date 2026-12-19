@@ -153,6 +153,37 @@ test("the tower ladder: refused before the quest, the guard waves the player up 
   assert.equal(at(f)[2], 1);
 });
 
+test("after the quest: the first floor's ladder up to the completed tower's copy, and its ladder back down with the reach (rsprox 2991 t17-19)", async (t) => {
+  const f = actor(t, { at: [2549, 3112, 1], stage: S.COMPLETE });
+  await click(f, 2796, [2549, 3111]);
+  for (let i = 0; i < 6 && at(f)[2] === 1; i++) h.tick(f);
+  assert.deepEqual(at(f), [2933, 4712, 2]);
+  assert.deepEqual(f.animations.map((a) => a.id), [828]);
+  f.animations.length = 0;
+  h.ticks(f, 2);
+  // Climb-down on the copy's ladder (2797): seq 828 the tick after the click, the real first floor a tick later.
+  await click(f, 2797, [2933, 4711]);
+  assert.deepEqual(at(f), [2933, 4712, 2], "still on the copy the tick after the click");
+  assert.deepEqual(f.animations.map((a) => a.id), [828]);
+  h.tick(f);
+  assert.deepEqual(at(f), [2549, 3112, 1]);
+  h.ticks(f, 2);
+  assert.deepEqual(f.animations.map((a) => a.id), [828], "no second animation");
+  assert.deepEqual(messages(f), []);
+});
+
+test("the first floor's ladder down: the reach (828), the ground floor a tick later, no line (rsprox 2991 t24-27, 295 t74-77, 1150 t10841-10844)", async (t) => {
+  const f = actor(t, { at: [2545, 3111, 1], stage: S.COMPLETE });
+  await click(f, 17122, [2544, 3111]);
+  assert.deepEqual(at(f), [2545, 3111, 1], "still upstairs the tick after the click");
+  assert.deepEqual(f.animations.map((a) => a.id), [828]);
+  h.tick(f);
+  assert.deepEqual(at(f), [2544, 3112, 0]);
+  h.ticks(f, 2);
+  assert.deepEqual(f.animations.map((a) => a.id), [828]);
+  assert.deepEqual(messages(f), []);
+});
+
 test("a bush: the search animation, the Wiki's line and the item at once (t309, t393, t285)", async (t) => {
   const f = actor(t, { at: [2544, 3133, 0], stage: S.STARTED });
   const said = await play(f, () => click(f, 2799, [2544, 3134]));

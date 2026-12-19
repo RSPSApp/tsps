@@ -249,6 +249,7 @@ module.exports = function registerRibbitingTaleQuest(api) {
     later(scene, 2, () => {
       scene.area = new HopOff(player); scene.area.enter(player);
       player.moveTo(new Location(1696, 2983, 0));
+      player.forcePositionToFace(new Location(1694, 2983, 0)); // west, at the hoppers, with the teleport
       for (const [key, id, x, y, faceX, faceY] of HOP_ACTORS) {
         const npc = api.spawnNpc({ id, x, y, z: 0, owner: player, ownerOnly: true, wanderRadius: 0 });
         if (npc) { scene.actors.set(key, npc); scene.area.enter(npc); npc.setPositionToFace(new Location(faceX, faceY, 0)); }
@@ -279,6 +280,7 @@ module.exports = function registerRibbitingTaleQuest(api) {
     if (cuthbert) later(scene, 2, () => {
       const npc = scene.actors.get("cuthbert"); if (npc) api.removeNpc(npc);
       scene.actors.delete("cuthbert");
+      scene.actors.get("sue")?.setPositionToFace(new Location(1692, 2983, 0)); // where he sank
       ObjectManager.register(new GameObject(29733, new Location(1692, 2983, 0), 10, 0, scene.area), true);
       player.getPacketSender().sendSoundEffect(843, 1, 0);
     });
@@ -617,6 +619,12 @@ module.exports = function registerRibbitingTaleQuest(api) {
     const speaker = scene?.actors.get(String(event.step?.speaker ?? "").toLowerCase());
     if (speaker) event.speakerId = speaker.getId();
     else if (HEADS[event.step?.speaker]) event.speakerId = HEADS[event.step.speaker];
+    // Recorded: the player turns to Gary to question him, and he turns back to answer.
+    if (scene && text === "I'm sorry, what?!") {
+      event.before = () => player.forcePositionToFace(new Location(1696, 2982, 0));
+    } else if (scene && text.startsWith("Yeah, totally slipped my mind")) {
+      event.before = () => scene.actors.get("gary")?.setPositionToFace(new Location(1696, 2983, 0));
+    }
     const stage = quest.getStage(player);
     if (text.includes("Please feel free to use my farming patch")) {
       event.before = () => {

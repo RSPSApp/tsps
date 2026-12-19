@@ -218,3 +218,22 @@ test("finishing gives the experience and gems, and no second sled", () => {
   assert.deepEqual(runtime.rewardLines(romance(), player),
     ["You are awarded:", "2 Quest Points", "8,000 Agility XP", "4,000 Strength XP", "7 Uncut Gems"]);
 });
+
+test("Ug's start gate counts a boosted Agility level, and refuses one that is still short", () => {
+  const start = (player) => PluginManager.emitCustomEvent("npc-dialogue:hook",
+    { player, npcId: core.NpcIdentifiers.UG, hook: "quest:troll-romance:start" });
+  const skills = (player) => player.getSkillManager();
+
+  // Wiki: 28 Agility is boostable. Real level 20, boosted to 28.
+  const boosted = actor(0);
+  skills(boosted).setMaxLevel(core.Skill.AGILITY, 20);
+  skills(boosted).setCurrentLevel(core.Skill.AGILITY, 28);
+  start(boosted);
+  assert.equal(romance().getStage(boosted), 5, "a boosted 28 starts the quest");
+
+  const short = actor(0);
+  skills(short).setMaxLevel(core.Skill.AGILITY, 40);
+  skills(short).setCurrentLevel(core.Skill.AGILITY, 27);
+  start(short);
+  assert.equal(romance().getStage(short), 0, "a drained 27 is still refused");
+});

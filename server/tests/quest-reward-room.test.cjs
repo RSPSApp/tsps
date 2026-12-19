@@ -2,7 +2,8 @@
 //
 // Quest steps that lose an item, or the money for it, on a full inventory. No capture shows a full
 // bag at any of these, so refusal wording is ours; the rest is the Wiki:
-// - Grip's keyring: "Once he dies, pick up Grip's keyring", so it can lie on the ground.
+// - Grip's keyring: on the ground where he died (HeroesQuest-PhoenixGangPt2 tick 189); the solo Phoenix killer's
+//   candlestick goes to the ground on a full bag. The treasure chest's two candlesticks need two free slots.
 // - Arkan blade: "any dropped blades are deleted upon repurchasing", so it is refused, not dropped.
 // - Grish's supplies: Transcript:Zogre_Flesh_Eaters, "Goes to ground with full inventory".
 // Real dispatch where there is one: death as NPCDeathTask sends it, item on loc and Talk-to by packet.
@@ -22,7 +23,7 @@ const { ActionDialogue } = require("../dist/game/model/dialogues/entries/impl/Ac
 const QuestRuntime = require("../plugins/quests/QuestRuntime");
 
 const HOME = [3222, 3218];
-const CHEST = 2632;
+const OPEN_CHEST = 2633;
 const CONTINUE_CHILD = { 231: 5, 217: 5, 193: 0, 229: 2 };
 const NO_ROOM = "You don't have enough inventory space.";
 const STAGE_PHOENIX_CHARLIE = 4;
@@ -162,99 +163,91 @@ function killGrip(f) {
 }
 
 const heroes = () => quest("heroes_quest");
+const GANG = "shield-of-arrav.gang", PHOENIX = 1, BLACK_ARM = 2;
+/** Grip's keyring on the tile he died on (HeroesQuest-PhoenixGangPt2 tick 189: on the ground, never in the bag). */
+const keyringAtGrip = (f) => ItemOnGroundManager.getGroundItem(f.p.getUsername(), I.GRIPS_KEYRING,
+  new core.Location(HOME[0] + 1, HOME[1], 0), null);
 
-function atStage(t, stage) {
+function atStage(t, stage, gang = PHOENIX) {
   const f = actor(t);
+  f.p.setAttribute(GANG, gang);
   heroes().setStage(f.p, stage);
   return f;
 }
 
-test("Grip's keyring: with room in the bag; on a full bag on the ground, as the stage moves", (t) => {
+test("Grip's keyring falls on his tile; the solo Phoenix killer's candlestick goes to the ground on a full bag", (t) => {
   const control = atStage(t, STAGE_PHOENIX_CHARLIE);
   killGrip(control);
-  assert.equal(control.inv.getAmount(I.GRIPS_KEYRING), 1, "control: in the bag");
-  assert.equal(onGround(control, I.GRIPS_KEYRING), null, "control: not on the ground");
+  assert.ok(keyringAtGrip(control), "control: the keyring lies where he died");
+  assert.equal(control.inv.getAmount(I.GRIPS_KEYRING), 0, "control: not in the bag");
+  assert.equal(control.inv.getAmount(I.PETES_CANDLESTICK), 1, "control: the candlestick in the bag");
   assert.equal(heroes().getStage(control.p), STAGE_PHOENIX_GRIP, "control: the stage moves");
 
   const f = atStage(t, STAGE_PHOENIX_CHARLIE);
   fill(f);
   killGrip(f);
-  assert.equal(f.inv.getAmount(I.GRIPS_KEYRING), 0, "control: no room");
   assert.equal(heroes().getStage(f.p), STAGE_PHOENIX_GRIP, "the stage still moves");
-  assert.ok(onGround(f, I.GRIPS_KEYRING), "the keyring lies on the ground");
+  assert.equal(f.inv.getAmount(I.PETES_CANDLESTICK), 0, "no room for the candlestick");
+  assert.ok(onGround(f, I.PETES_CANDLESTICK), "the candlestick lies on the ground");
 });
 
-test("Grip's keyring: a player who lost it kills him again, and one who didn't gets no second", (t) => {
+test("Grip's keyring: dropped again for a killer who owns none, never a second", (t) => {
   const lost = atStage(t, STAGE_PHOENIX_GRIP);
+  put(lost, I.PETES_CANDLESTICK, 1);
   killGrip(lost);
-  assert.equal(lost.inv.getAmount(I.GRIPS_KEYRING), 1, "he gives it again");
+  assert.ok(keyringAtGrip(lost), "he drops it again");
+  assert.equal(lost.inv.getAmount(I.PETES_CANDLESTICK), 1, "no second candlestick");
   assert.equal(heroes().getStage(lost.p), STAGE_PHOENIX_GRIP, "the stage stays");
 
-  const holding = atStage(t, STAGE_PHOENIX_GRIP);
+  const holding = atStage(t, STAGE_BLACK_GRIP, BLACK_ARM);
   put(holding, I.GRIPS_KEYRING, 0);
   killGrip(holding);
-  assert.equal(holding.inv.getAmount(I.GRIPS_KEYRING), 1, "control: no second keyring");
-
-  const done = atStage(t, STAGE_PHOENIX_GRIP);
-  put(done, I.PETES_CANDLESTICK, 0);
-  killGrip(done);
-  assert.equal(done.inv.getAmount(I.GRIPS_KEYRING), 0, "control: none once the candlestick is held");
+  assert.equal(keyringAtGrip(holding), null, "control: no second keyring");
 
   const early = atStage(t, 3);
   killGrip(early);
-  assert.equal(early.inv.getAmount(I.GRIPS_KEYRING), 0, "control: none before the route reaches him");
+  assert.equal(keyringAtGrip(early), null, "control: none before the route reaches him");
+  assert.equal(early.inv.getAmount(I.PETES_CANDLESTICK), 0);
 });
 
-// ------------------------------------------------------------------ Pete's candlestick
+// ------------------------------------------------------------------ Pete's candlesticks
 
-async function useKeyOnChest(t, f) {
+/** Search on the treasure room's open chest (opencandlechest), by packet. */
+async function searchChest(t, f) {
   const at = new core.Location(HOME[0] + 1, HOME[1], 0);
-  const chest = new core.GameObject(CHEST, at, 10, 0);
+  const chest = new core.GameObject(OPEN_CHEST, at, 10, 0);
   MapObjects.add(chest);
   t.after(() => MapObjects.remove(chest));
-  const slot = f.inv.getItems().findIndex((held) => held?.getId() === I.GRIPS_KEYRING);
-  await send(f, {
-    type: "inventory_use_on", slot, itemId: I.GRIPS_KEYRING,
-    target: { kind: "loc", id: CHEST, x: at.getX(), y: at.getY(), level: 0 },
-  });
+  await send(f, { type: "object_option", id: OPEN_CHEST, x: at.getX(), y: at.getY(), clickType: 1 });
   ticks(f, 3);
 }
 
-function withKey(t, stage) {
-  const f = atStage(t, stage);
-  put(f, I.GRIPS_KEYRING, 0);
-  return f;
-}
-
-test("the candlestick chest gives it with room, and refuses a full bag without moving the stage", async (t) => {
-  const control = withKey(t, STAGE_BLACK_GRIP);
-  await useKeyOnChest(t, control);
-  assert.equal(control.inv.getAmount(I.PETES_CANDLESTICK), 1, "control: the candlestick");
+test("the candlestick chest gives two with room, and refuses a bag without two free slots", async (t) => {
+  const control = atStage(t, STAGE_BLACK_GRIP, BLACK_ARM);
+  await searchChest(t, control);
+  assert.equal(control.inv.getAmount(I.PETES_CANDLESTICK), 2, "control: two candlesticks (Wiki)");
   assert.equal(heroes().getStage(control.p), STAGE_BLACK_CANDLESTICK, "control: and the stage");
 
-  for (const stage of [STAGE_BLACK_GRIP, STAGE_PHOENIX_GRIP]) {
-    const f = withKey(t, stage);
-    fill(f);
-    await useKeyOnChest(t, f);
-    assert.equal(heroes().getStage(f.p), stage, `stage ${stage} waits`);
-    assert.ok(f.messages.includes(NO_ROOM), `stage ${stage} says why: ${JSON.stringify(f.messages)}`);
-    assert.equal(f.messages.some((text) => text.startsWith("You unlock the chest")), false, "and unlocks nothing");
-    freeSlot(f);
-    await useKeyOnChest(t, f);
-    assert.equal(f.inv.getAmount(I.PETES_CANDLESTICK), 1, `stage ${stage}: with room it gives it`);
-  }
+  const f = atStage(t, STAGE_BLACK_GRIP, BLACK_ARM);
+  fill(f, 1);
+  await searchChest(t, f);
+  assert.equal(heroes().getStage(f.p), STAGE_BLACK_GRIP, "the stage waits");
+  assert.equal(f.inv.getAmount(I.PETES_CANDLESTICK), 0, "and nothing is given");
+  freeSlot(f);
+  await searchChest(t, f);
+  assert.equal(f.inv.getAmount(I.PETES_CANDLESTICK), 2, "with room it gives them");
 });
 
-test("the chest gives it again after the stage moved, and no second one", async (t) => {
-  const lost = withKey(t, STAGE_BLACK_CANDLESTICK);
-  await useKeyOnChest(t, lost);
-  assert.equal(lost.inv.getAmount(I.PETES_CANDLESTICK), 1, "a player who lost it gets another");
+test("the chest gives them again after the stage moved, and none with a candlestick owned", async (t) => {
+  const lost = atStage(t, STAGE_BLACK_CANDLESTICK, BLACK_ARM);
+  await searchChest(t, lost);
+  assert.equal(lost.inv.getAmount(I.PETES_CANDLESTICK), 2, "a player who lost them gets more");
   assert.equal(heroes().getStage(lost.p), STAGE_BLACK_CANDLESTICK, "the stage stays");
 
-  const holding = withKey(t, STAGE_BLACK_CANDLESTICK);
+  const holding = atStage(t, STAGE_BLACK_CANDLESTICK, BLACK_ARM);
   put(holding, I.PETES_CANDLESTICK, 1);
-  await useKeyOnChest(t, holding);
-  assert.equal(holding.inv.getAmount(I.PETES_CANDLESTICK), 1, "control: no second candlestick");
+  await searchChest(t, holding);
+  assert.equal(holding.inv.getAmount(I.PETES_CANDLESTICK), 1, "control: the chest is empty (Wiki)");
 });
 
 // ------------------------------------------------------------------ Arkan blade

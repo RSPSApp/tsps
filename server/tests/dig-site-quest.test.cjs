@@ -242,7 +242,7 @@ test("the examiner replaces a lost trowel, and only a lost one", async (t) => {
   assert.equal(count(f, I.TROWEL), 1);
 });
 
-test("a belt buckle shown to Terry gets his line, stays, and completes the Leagues task (rsprox 90 t7651)", async (t) => {
+test("a belt buckle shown to Terry gets his line, stays, and completes the Leagues task as that line shows (rsprox 227/00090 t7651)", async (t) => {
   const f = actor(t, 0);
   const I = core.ItemIdentifiers;
   const tasks = [];
@@ -256,6 +256,59 @@ test("a belt buckle shown to Terry gets his line, stays, and completes the Leagu
   assert.deepEqual(tasks, ["provide-terry-a-buckle"]);
 });
 
+test("the belt buckle task waits for the player's Continue, and a dismissed chat never awards it", async (t) => {
+  const I = core.ItemIdentifiers;
+  const tasks = [];
+  const emit = PM.emitCustomEvent;
+  PM.emitCustomEvent = (name, request, ...rest) => { if (name === "league:complete-task") tasks.push(request.id); return emit.call(PM, name, request, ...rest); };
+  t.after(() => { PM.emitCustomEvent = emit; });
+  const start = (f) => {
+    const npc = core.NPC.create(TERRY, f.player.getLocation().clone());
+    const slot = f.player.getInventory().getSlotForItemId(I.BELT_BUCKLE);
+    PM.emitItemOnNpc({ player: f.player, target: npc, definition: npc.getCurrentDefinition(f.player), npcId: TERRY, targetIndex: 0,
+      item: f.player.getInventory().forSlot(slot), itemId: I.BELT_BUCKLE, slot, interfaceId: 149, handled: false });
+  };
+  const waiting = actor(t, 0);
+  waiting.player.getInventory().adds(I.BELT_BUCKLE, 1);
+  start(waiting);
+  assert.match(waiting.player.getDialogueManager().getCurrent().getText(), /unusual item/, "the player's line first");
+  assert.deepEqual(tasks, [], "not at the item use");
+  await resume(waiting);
+  assert.match(waiting.player.getDialogueManager().getCurrent().getText(), /belt buckle/, "Terry's line");
+  assert.deepEqual(tasks, ["provide-terry-a-buckle"], "as his line shows");
+  tasks.length = 0;
+  const leaving = actor(t, 0);
+  leaving.player.getInventory().adds(I.BELT_BUCKLE, 1);
+  start(leaving);
+  leaving.player.closeInterruptibleInterfaces();
+  assert.deepEqual(tasks, [], "closed on the player's line");
+  assert.equal(count(leaving, I.BELT_BUCKLE), 1);
+});
+
+test("Terry takes the talisman and gives the letter on his last line; closing the chat sooner keeps the talisman", async (t) => {
+  const I = core.ItemIdentifiers;
+  const f = actor(t, 5);
+  f.player.getInventory().adds(I.ANCIENT_TALISMAN, 1);
+  const npc = core.NPC.create(TERRY, f.player.getLocation().clone());
+  f.messages.length = 0;
+  PM.emitNpcInteraction({ player: f.player, npc, npcId: TERRY, action: "Talk-to", clickType: 1, handled: false });
+  // 243/920849 t3469, 923068 t13770, 923372 t5387: talisman, letter and flag all change on the last Continue.
+  assert.equal(count(f, I.ANCIENT_TALISMAN), 1, "still held while Terry is talking");
+  assert.equal(count(f, I.INVITATION_LETTER), 0, "not while Terry is still talking");
+  f.player.closeInterruptibleInterfaces();
+  assert.equal(count(f, I.ANCIENT_TALISMAN), 1, "closing early keeps the talisman");
+  assert.equal(count(f, I.INVITATION_LETTER), 0);
+  assert.notEqual(f.player.getAttribute("dig-site:expert-letter"), true, "no letter flag");
+  assert.deepEqual(f.messages, []);
+  const shafts = require("../plugins/quests/digsite/Shafts.DigSite");
+  assert.equal(shafts.answerCondition({ player: f.player, npcId: TERRY, stepId: "15z9zB" }), false, "no lost-letter answer");
+  await talk(f, TERRY);
+  assert.equal(count(f, I.ANCIENT_TALISMAN), 0, "shown again, Terry takes it on his last line");
+  assert.equal(count(f, I.INVITATION_LETTER), 1);
+  assert.equal(f.player.getAttribute("dig-site:expert-letter"), true);
+  assert.deepEqual(f.messages, ["The expert hands you a letter."]);
+});
+
 test("Terry takes only what he is shown, and the finale runs from invitation to gold bars", async (t) => {
   const f = actor(t, 5);
   const I = core.ItemIdentifiers;
@@ -266,9 +319,11 @@ test("Terry takes only what he is shown, and the finale runs from invitation to 
   assert.equal(quest().getStage(player), 5, "talking alone advances nothing");
 
   player.getInventory().adds(I.ANCIENT_TALISMAN, 1);
+  f.messages.length = 0;
   await talk(f, TERRY);
   assert.equal(count(f, I.ANCIENT_TALISMAN), 0);
   assert.equal(count(f, I.INVITATION_LETTER), 1);
+  assert.deepEqual(f.messages, ["The expert hands you a letter."], "243/920849 tick 3469");
   assert.equal(quest().getStage(player), 5);
 
   await useOnNpc(f, I.INVITATION_LETTER, WORKMAN);
@@ -286,10 +341,22 @@ test("Terry takes only what he is shown, and the finale runs from invitation to 
   mix(f, I.NITROGLYCERIN, I.AMMONIUM_NITRATE);
   assert.ok(f.messages.includes("You need a Herblore level of 6 to mix these."));
   player.getSkillManager().setCurrentLevel(core.Skill.HERBLORE, 10, false);
+  f.messages.length = 0;
+  const mixSounds = [];
+  const mixAnims = [];
+  t.mock.method(player.getPacketSender(), "sendSound", (id) => { mixSounds.push(id); return player.getPacketSender(); });
+  t.mock.method(player, "performAnimation", (a) => { mixAnims.push(a.getId()); });
   mix(f, I.NITROGLYCERIN, I.AMMONIUM_NITRATE);
   mix(f, I.MIXED_CHEMICALS, I.GROUND_CHARCOAL);
   mix(f, I.ARCENIA_ROOT, I.MIXED_CHEMICALS_2);
   assert.equal(count(f, I.CHEMICAL_COMPOUND), 1);
+  // 243/920849 ticks 3885, 3893, 3899.
+  assert.deepEqual(f.messages, ["You mix the nitrate powder into the liquid.", "It has produced a foul mixture.",
+    "You mix the charcoal into the liquid.", "It has produced an even fouler mixture.",
+    "You mix the root into the mixture.", "You produce a potentially explosive compound."]);
+  assert.deepEqual(mixSounds, [2412, 2412, 2608]);
+  assert.deepEqual(mixAnims, [363, 363, 363]);
+  t.mock.restoreAll();
 
   player.closeInterruptibleInterfaces();
   assert.equal(useOnObject(f, I.CHEMICAL_COMPOUND, 2362, 3378, 9824), true);
@@ -444,28 +511,54 @@ function chemicalChest(t, stage = 6) {
       core.TaskManager.process();
     }
   };
+  // One World cycle in its order: tasks first, then the player's turn (movement, then walk-to).
+  const cycle = () => {
+    core.TaskManager.process();
+    f.player.getMovementQueue().process();
+    core.TaskManager.processWalkTo(f.player.getIndex());
+  };
   const use = async (itemId, objectId = 2361, slot = f.player.getInventory().getSlotForItemId(itemId), target = at) => {
     await f.connection.dispatch([{ type: "item_on_object", widgetId: 149 << 16,
       objectId, itemId, slot, x: target.getX(), y: target.getY() }]);
     f.connection.processTurnPackets();
   };
-  return { ...f, chest, tick, use, at };
+  return { ...f, chest, tick, cycle, use, at };
 }
 
 test("the Dig Site chest key item packet opens the chemical chest and permits Search", async (t) => {
   const f = chemicalChest(t);
   const I = core.ItemIdentifiers;
   f.player.getInventory().adds(I.CHEST_KEY_2, 1);
+  const sounds = [];
+  const anims = [];
+  t.mock.method(f.player.getPacketSender(), "sendSound", (id) => { sounds.push(id); return f.player.getPacketSender(); });
+  t.mock.method(f.player, "performAnimation", (a) => { anims.push(a.getId()); });
   await f.use(I.CHEST_KEY_2);
-  f.tick();
+  // 243/920849 ticks 3741-3743 (and 923068, 923198, 923372): message and locked sound, then the
+  // opening animation and chest sound, then the open chest with the key gone.
+  for (let i = 0; i < 12 && !f.messages.includes("You use the key in the chest."); i++) f.cycle();
+  assert.ok(f.messages.includes("You use the key in the chest."));
+  assert.deepEqual(sounds, [2402]);
+  assert.deepEqual(anims, []);
+  assert.ok(f.chest(2361), "still shut on the message tick");
+  assert.equal(count(f, I.CHEST_KEY_2), 1);
+  f.cycle();
+  assert.deepEqual(sounds, [2402, 52]);
+  assert.deepEqual(anims, [536]);
+  assert.ok(f.chest(2361), "still shut on the animation tick");
+  f.cycle();
   assert.ok(f.chest(2360), "key-on-chest opens the real map object");
   assert.equal(f.chest(2361), null, "the closed chest is replaced");
-  assert.equal(count(f, I.CHEST_KEY_2), 1, "the existing reusable key is retained");
+  assert.equal(count(f, I.CHEST_KEY_2), 0, "the key is used up");
+  t.mock.restoreAll();
   clickLoc(f, 2360, f.at.getX(), f.at.getY(), "Search", f.chest(2360));
   assert.equal(count(f, I.CHEMICAL_POWDER), 1, "existing Search grants the powder");
   f.player.closeInterruptibleInterfaces();
   clickLoc(f, 2360, f.at.getX(), f.at.getY(), "Search", f.chest(2360));
   assert.equal(count(f, I.CHEMICAL_POWDER), 1, "existing duplicate guard remains");
+  f.player.closeInterruptibleInterfaces();
+  await talk(f, 3629, ["How could I move a large pile of rocks?"]);
+  assert.equal(count(f, I.CHEST_KEY_2), 1, "Doug hands over another key");
 });
 
 test("chemical chest item packets reject the wrong or missing key and another chest ID", async (t) => {
@@ -590,23 +683,58 @@ function level3Soil(t, stage = 5, [minX, minY, maxX, maxY] = [3350, 3404, 3357, 
       x: soil.getLocation().getX(), y: soil.getLocation().getY()}]);
     core.World.process();
   };
-  const tick = (n = 4) => { for (let i = 0; i < n; i++) core.World.process(); };
+  const tick = (n = 6) => { for (let i = 0; i < n; i++) core.World.process(); };
   return {...f, soil, use, tick};
 }
 
-test("level-3 soil ordinary loot comes from the item packet after four World ticks", async (t) => {
+// Recordings 243/923372 tick 4024-4030 (level 3) and 243/923406 tick 1684-1690 (level 1).
+const digLines = f => f.messages.filter(m => !m.startsWith("You have unlocked a new music track"));
+test("level-3 soil says it digs and gives the XP at once, then names and cleans the find six ticks later", async (t) => {
   const f = level3Soil(t);
   const I = core.ItemIdentifiers;
   t.mock.method(Math, "random", () => 2.5 / 20); // Belt buckle, not the talisman slot.
+  const sounds = [];
+  const sender = f.player.getPacketSender();
+  t.mock.method(sender, "sendSound", (id) => { sounds.push(id); return sender; });
+  const busyId = core.CacheDefinitions.getVarbitId("busy"), busy = [];
+  const sendVarbit = sender.sendVarbit.bind(sender);
+  t.mock.method(sender, "sendVarbit", (id, value) => { if (id === busyId) busy.push(value); return sendVarbit(id, value); });
   const beforeXp = f.player.getSkillManager().getExperience(core.Skill.MINING);
   await f.use();
-  f.tick(3);
-  assert.equal(count(f, I.BELT_BUCKLE), 0, "not before the existing work delay");
-  f.tick();
-  assert.equal(f.player.getSkillManager().getExperience(core.Skill.MINING) - beforeXp, 8, "the actual dig completed");
+  assert.deepEqual(digLines(f), ["You dig through the earth..."]);
+  assert.equal(f.player.getSkillManager().getExperience(core.Skill.MINING) - beforeXp, 8, "XP on the click");
+  assert.deepEqual(busy, [], "not busy on the click tick");
+  f.tick(1);
+  assert.deepEqual(busy, [1], "busy the tick after the click");
+  f.tick(4);
+  assert.deepEqual(busy, [1], "still busy before the find");
+  assert.equal(count(f, I.BELT_BUCKLE), 0, "not before the sixth tick");
+  assert.equal(digLines(f).length, 1);
+  f.tick(1);
+  assert.deepEqual(busy, [1, 0], "busy clears on the find tick");
   assert.equal(count(f, I.BELT_BUCKLE), 1, "ordinary soil loot, not just the quest talisman");
+  assert.deepEqual(digLines(f), ["You dig through the earth...", "You find a belt buckle.",
+    "You carefully clean your find with the specimen brush."]);
+  assert.equal(f.player.getSkillManager().getExperience(core.Skill.MINING) - beforeXp, 8);
+  assert.deepEqual(sounds, [], "no digsite_dig_trowel at a level 3 dig");
 });
 
+test("level-1 soil names its find without the brush line and plays digsite_dig_trowel", async (t) => {
+  const I = core.ItemIdentifiers;
+  const f = level3Soil(t, 3, [3367, 3403, 3372, 3414]);
+  [I.LEATHER_GLOVES, I.LEATHER_BOOTS].forEach((id, i) => f.player.getEquipment().setItem(i, new core.Item(id, 1)));
+  const sounds = [];
+  const sender = f.player.getPacketSender();
+  t.mock.method(sender, "sendSound", (id) => { sounds.push(id); return sender; });
+  for (const [slot, text] of [[5, "You find an old tooth."], [9, "You find some bones."], [11, "You find nothing."]]) {
+    t.mock.method(Math, "random", () => (slot + 0.5) / 12);
+    f.messages.length = 0;
+    await f.use();
+    f.tick();
+    assert.deepEqual(digLines(f), ["You dig through the earth...", text]);
+  }
+  assert.deepEqual(sounds, [2376, 2376, 2376]);
+});
 
 test("level-3 soil has the exact twenty ordinary/quest slots and quantities", async (t) => {
   const f = level3Soil(t);
@@ -624,7 +752,7 @@ test("level-3 soil has the exact twenty ordinary/quest slots and quantities", as
     await f.use();
     f.tick();
     if (reward) assert.equal(count(f, reward[0]) - before, reward[1], `slot ${slot}`);
-    else assert.equal(f.messages.at(-1), "You find nothing of interest.");
+    else assert.equal(f.messages.at(-1), "You find nothing.");
     f.player.closeInterruptibleInterfaces();
     // Keep the next independent sample eligible; recovery before Terry is unchanged.
     if (slot === 0) f.player.getInventory().deleteNumber(I.ANCIENT_TALISMAN, 1);

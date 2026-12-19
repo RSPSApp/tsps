@@ -155,7 +155,7 @@ test("Auguste's sapling is dug into a tree patch as a willow, its pot left over"
     ticks(1);
     assert.equal(f.state.crop, 'WILLOW');
     assert.equal(f.player.getInventory().getAmount(Data.itemId("Auguste's sapling")), 0);
-    assert.equal(f.player.getInventory().getAmount(Data.itemId('Plant pot')), 1);
+    assert.equal(f.player.getInventory().getAmount(Data.itemId('Empty plant pot')), 1);
     assert.deepEqual(f.said, [['spam', 'You plant the willow sapling in the tree patch.']]);
     assert.equal(f.value(), 15, 'the willow sapling on the patch');
 });
@@ -195,5 +195,5 @@ test("a seed-saving rule never keeps Auguste's sapling: it is given once", t => 
     ticks(1);
     assert.equal(f.state.crop, 'WILLOW');
     assert.equal(f.player.getInventory().getAmount(Data.itemId("Auguste's sapling")), 0);
-    assert.equal(f.player.getInventory().getAmount(Data.itemId('Plant pot')), 1);
+    assert.equal(f.player.getInventory().getAmount(Data.itemId('Empty plant pot')), 1);
 });

@@ -144,5 +144,6 @@
   {"key":"PORTAL_NEXUS","objectIds":[33346],"buildables":["MARBLE_PORTAL_NEXUS","GILDED_PORTAL_NEXUS","CRYSTALLINE_PORTAL_NEXUS"]},
   {"key":"NEXUS_RUG","objectIds":[33347,33349,33350],"buildables":["RUGS"]},
   {"key":"NEXUS_CURTAINS","objectIds":[33351],"buildables":["CURTAIN"]},
-  {"key":"NEXUS_AMULET","objectIds":[33352,33353],"buildables":["MOUNTED_XERICS_TALISMAN","MOUNTED_DIGSITE_PENDANT"]}
+  {"key":"NEXUS_AMULET","objectIds":[33352],"buildables":["MOUNTED_XERICS_TALISMAN","MOUNTED_DIGSITE_PENDANT"]},
+  {"key":"NEXUS_AMULET_2","objectIds":[33353],"buildables":["MOUNTED_XERICS_TALISMAN","MOUNTED_DIGSITE_PENDANT"]}
 ]

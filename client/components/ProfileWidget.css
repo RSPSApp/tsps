@@ -1,0 +1,37 @@
+.profile-widget {
+    position: fixed;
+    top: max(6px, env(safe-area-inset-top));
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 99999;
+    max-height: 92dvh;
+    overflow: auto;
+    border: 1px solid #736249;
+    border-radius: 9px;
+    background: #171815f5;
+    color: #ffe2aa;
+    box-shadow: 0 3px 12px #0007;
+    font: 13px/1.35 ui-monospace, monospace;
+    pointer-events: auto;
+    touch-action: manipulation;
+}
+.profile-widget button, .profile-widget label {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 44px;
+    color: inherit;
+    background: transparent;
+    border: 0;
+    font: inherit;
+    cursor: pointer;
+    accent-color: #9ce4b5;
+}
+.profile-meter { width: 100%; padding: 0 12px; white-space: nowrap; }
+.profile-meter svg { color: #9ce4b5; }
+.profile-light { background: #9ce4b5; width: 7px; height: 7px; border-radius: 50%; }
+.profile-controls { display: grid; width: 206px; padding: 0 10px 6px; gap: 5px; }
+.profile-controls button { background: #39342a; border-radius: 5px; }
+.profile-controls button:first-of-type { background: #ffda92; color: #261e11; font-weight: bold; }
+.profile-controls small { color: #ded8cb; text-align: center; padding-bottom: 5px; }

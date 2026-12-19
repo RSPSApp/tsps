@@ -27,7 +27,7 @@ module.exports = function registerRestlessGhostQuest(api) {
 
   const QUEST_START_HOOK = "quest:the-restless-ghost:start";
   /** "Father Urhney hands you an amulet." on page "The Restless Ghost". */
-  const URHNEY_GIVE_AMULET_MESSAGE_ID = "Nn953X";
+  const URHNEY_GIVE_AMULET_MESSAGE_ID = "-lD7kh";
   /** Lost-amulet "ghostspeak amulet" action, on both Urhney pages. */
   const URHNEY_GIVE_AMULET_ACTION_IDS = new Set(["TkNeQZ", "z2bQM2"]);
   /** Where the ghost rises: the tile just south of the graveyard coffin (3249, 3192). */

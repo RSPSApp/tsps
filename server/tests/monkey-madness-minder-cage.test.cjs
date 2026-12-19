@@ -4,7 +4,7 @@
 // The capture transcript (chapter-3-getting-captured-by-the-monkey-minder) has no action step, so the placement hangs on that
 // line. Real plugin set, real player in monkey form at stage 8 (chapter 3), real NPC; the dialogue is continued with
 // dialogue_continue packets and an abandoned capture is closed with an interface_close packet, as the client sends them.
-// Not verified: the pen tile (2602,3280) and retail timing; no retail capture of this sequence is in the corpus.
+// The tiles and the fade are from rsprox capture local 1003132.
 const assert = require("node:assert/strict");
 const path = require("node:path");
 const { before, after, test } = require("node:test");
@@ -22,8 +22,8 @@ const { Location } = require("../dist/game/model/Location");
 const { MultiChatboxPrompt } = require("../dist/game/model/menu/MultiChatboxPrompt");
 const runtime = require("../plugins/quests/QuestRuntime");
 
-const ZOO_PEN = new Location(2602, 3280, 0);
-const ZOO_OUTSIDE = new Location(2596, 3276, 0);
+const ZOO_PEN = new Location(2604, 3281, 0);
+const ZOO_OUTSIDE = new Location(2612, 3284, 0);
 const STAGE_CHAPTERS = 8;
 const FIRST_LINE = "Why do you monkeys keep trying to escape? Good thing I've caught you before you got away, you little scoundrel.";
 const CAGE_LINE = "Let's put you back in your cage where you belong...";
@@ -76,6 +76,11 @@ after(() => {
   }
   assert.deepEqual(hookErrors, [], "the native dialogue path has no plugin hook errors");
 });
+
+/** Lets a faded trip run its course. */
+function ticks(count) {
+  for (let i = 0; i < count; i++) core.TaskManager.process();
+}
 
 /** A player in monkey form at stage 8, outside the zoo pen, with a recording of the lines the dialogue shows. */
 function minderPlayer() {
@@ -134,6 +139,7 @@ test("the Minder's conversation plays before the player is placed in the zoo pen
   assert.ok(lines.includes(LAST_LINE), "his last line is spoken");
   assert.ok(!p.getLocation().equals(ZOO_PEN), "not in the pen while his last line is up (the move comes on continue)");
   await continueOnce();
+  ticks(8);
   assert.ok(p.getLocation().equals(ZOO_PEN), `placed in the zoo pen after his last line: at ${p.getLocation().getX()},${p.getLocation().getY()}`);
   assert.equal(p.getAttribute("quest.monkey_madness_i.monkey-captured"), true, "the capture flag is set, as before");
   assert.equal(p.getAttribute("quest.monkey_madness_i.minder-cage-from"), null, "the pending placement is cleared");
@@ -164,6 +170,7 @@ test("a capture abandoned before the last line leaves no placement, and talking 
   assert.ok(lines.includes(LAST_LINE), "the capture conversation runs again from the start");
   assert.ok(!p.getLocation().equals(ZOO_PEN), "not yet in the pen before the last line is continued past");
   await continueOnce();
+  ticks(8);
   assert.ok(p.getLocation().equals(ZOO_PEN), "placed in the pen after the retried capture's last line");
   assert.equal(p.getAttribute("quest.monkey_madness_i.monkey-captured"), true, "the retried capture sets the flag");
   assert.equal(diaryTasks.filter((task) => task === CAGE_DIARY_TASK).length, 1, "the cage diary task fires once, for the retried capture");

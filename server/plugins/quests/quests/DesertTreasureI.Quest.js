@@ -37,10 +37,11 @@
  * The Ice Path's cold is Chill.plugin's.
  *
  * Gaps: the six prerequisite quests are enforced only through the registered
- * quest handles (their varps are not readable); the pyramid's traps (no capture or
- * Wiki figure for their chance or landing), Dessous's teleports, Kamil's
- * immunity to binding and the Stranger's repeated dragon dagger specials are not
- * modelled.
+ * quest handles (their varps are not readable); Kamil's immunity to binding and the
+ * Stranger's repeated dragon dagger specials are not modelled, nor are the pyramid's floor
+ * traps: the Wiki has them on Levels 1-3, checked against Agility and Thieving, landing the
+ * player outside on the pyramid's south side with no damage, but no source gives their chance
+ * or message, and the capture (243/930043) crossed every floor without one.
  *
  * The four bosses are this plugin's own spawns, owner-only, never world spawns:
  * Kamil past the central boulder on the path north of the ice cave, Damis in the
@@ -58,7 +59,7 @@ module.exports = function registerDesertTreasureIQuest(api) {
   const {
     Skill, Equipment, Location, GameObject, Item, Bank, CombatFactory, HitDamage, HitMask,
     ItemIdentifiers, NpcIdentifiers, ObjectIdentifiers,
-    ObjectManager, RegionManager, Sound, Sounds, Task, TaskManager,
+    ObjectManager, RegionManager, Sound, Sounds, Task, TaskManager, Animation, Graphic, Projectile,
   } = api.core;
   const {
     registerQuest, refreshQuestList, getRegisteredQuests, startTranscript, startDialogue, openBook, bookPagesFromSpreads,
@@ -257,6 +258,23 @@ module.exports = function registerDesertTreasureIQuest(api) {
   // poisoned. Ordinary poison stores five severity points per starting damage (CombatFactory).
   const CHEST_TRAP_POISON_CHANCE = 0.5;
   const CHEST_TRAP_POISON_SEVERITY = 6 * 5;
+  /**
+   * The chest's beats (capture ticks 3563-3636): each lock is rolled a tick after its "attempt"
+   * line and the next attempt comes the tick after that; a failure (lock 1 or 2 alike) is the
+   * two lines, the hit, graphic 184 on the player's tile and sound 1930, and the lockpick goes;
+   * the last lock's line comes with sound 2581 and the Thieving XP, the lid (537, sound 52) two
+   * ticks on and the cross four ticks on.
+   */
+  const CHEST_LOCKS = [
+    ["first", "...You successfully picked the first lock!"],
+    ["second", "...You successfully picked the second lock!"],
+    ["final", "You manage to pick the final lock."],
+  ];
+  const CHEST_SOUNDS = { fail: 1930, open: 2581, lid: 52 };
+  const CHEST_FAIL_GRAPHIC = { id: 184, height: 124 };
+  const CHEST_LID_ANIMATION = 537;
+  const CHEST_LID_TICK = 2;
+  const CHEST_CROSS_TICK = 4;
   const SWEET_FOODS = new Set([
     ItemIdentifiers.CAKE,
     ItemIdentifiers._2_3_CAKE,
@@ -383,7 +401,8 @@ module.exports = function registerDesertTreasureIQuest(api) {
   // from the Step-off ledge (6456 at 2852) west to the room holding both frozen trolls.
   const ICE_LEDGE_LANDING = new Location(2838, 3803, 1);
   const ICE_LEDGE_BOTTOM = new Location(2840, 3805, 0);
-  const ICE_BRIDGE_LANDING = new Location(2851, 3810, 2);
+  // The small gate's squeeze ends with a move up onto the bridge at 2852,3809 (capture tick 8729).
+  const ICE_BRIDGE_LANDING = new Location(2852, 3809, 2);
   // Shortest Path (live): Enter on the cave mouth 6440 lands at (2874,3720,0); Enter on
   // the cave exit 6447 at (2867,3719,0).
   /** Beside the troll child (2836,3740), outside the ice gate: the freed parents take the player back to him (capture tick 8851). */
@@ -393,19 +412,34 @@ module.exports = function registerDesertTreasureIQuest(api) {
   const ICE_CAVE_FAR_SIDE = new Location(2874, 3720, 0);
   const ICE_CAVE_NEAR_SIDE = new Location(2867, 3719, 0);
   const MIRROR_IDS = new Set([6422, 6424, 6426, 6428, 6430, 6432, 6423, 6425, 6427, 6429, 6431, 6433]);
-  const DESSOUS_SPAWN = new Location(3565, 3401, 0);
+  // Dessous's tomb (6437 at 3568,3401): the pour opens it (6438) and sprays blood two tiles out
+  // from its middle, and he rises beside the player (capture ticks 7063-7076: the message on the
+  // pour, the open tomb with sound 1898 on +4 and its spray: eight shots of 350 (0 to 70, heights
+  // 5 to 20) to the tiles around the tomb and one 351 (40 to 85, height 30) to the first of them
+  // (tick 7067), Dessous one tile north of
+  // the player with a hint arrow on +7, the tomb shut again on +13).
+  const DESSOUS_TOMB = new Location(3568, 3401, 0);
+  const DESSOUS_TOMB_OPEN_ID = 6438;
+  const DESSOUS_RISE = { open: 4, rise: 7, close: 13 };
+  const DESSOUS_SPRAY = { from: new Location(3570, 3402, 0), projectile: 350, startHeight: 5, endHeight: 20, speed: 70, sound: 1898 };
+  const DESSOUS_SPRAY_TARGETS = [[0, 3], [2, 0], [0, -2], [-2, 0], [2, 2], [2, -2], [-2, -2], [-2, 2]];
+  /** The ninth shot, the coffin's own jump (351) to the first target. */
+  const DESSOUS_SPRAY_JUMP = { projectile: 351, delay: 40, speed: 85, startHeight: 30, endHeight: 30, target: [0, 3] };
+  const DESSOUS_RISE_OFFSETS = [[0, 1], [0, -1], [1, 0], [-1, 0], [1, 1], [-1, -1], [1, -1], [-1, 1]];
   // Wiki: a lost smoke diamond reappears in Fareed's chamber when the player
   // walks through the gate; a lost shadow diamond reappears on the ground when
   // the player crosses back into the Damis multi-combat room.
   const SMOKE_DIAMOND_RECOVERY_TILE = new Location(3307, 9376, 0);
   const SHADOW_DIAMOND_RECOVERY_TILE = new Location(2745, 5115, 0);
-  const SHADOW_DIAMOND_ZONE = { minX: 2700, maxX: 2757, minY: 5080, maxY: 5125, levels: [0] };
-  // Damis is raised on entering SHADOW_DIAMOND_ZONE but only goes "if you run too far" (Wiki). The
-  // zone is no room: its south edge (y 5080) is his own spawn row, with open floor at 5079 (the
-  // whole dungeon is one walkable area on the cache map), so dismissing on that edge removed him
-  // mid-fight and a step back raised a fresh one. He goes on leaving this
-  // box instead: the raise zone with 10 tiles more on every side.
-  const DAMIS_LEASH_ZONE = { minX: 2690, maxX: 2767, minY: 5070, maxY: 5135, levels: [0] };
+  // The voice from the walls comes on entering this box (capture 243/930043: with the ring on
+  // from tick 3823 the player stood at 2701-2707,5110-5113 (3893-3908), 2730,5060 (3944) and
+  // 2729,5072 (3958) without it, and got it at 2730,5073 on 3959); Damis is raised on it, but
+  // only goes "if you run too far" (Wiki). The
+  // zone is no room (the whole dungeon is one walkable area on the cache map), so dismissing on
+  // its edge removed him mid-fight and a step back raised a fresh one. He goes on leaving the
+  // leash box instead: the raise zone with 10 tiles more on every side.
+  const SHADOW_DIAMOND_ZONE = { minX: 2730, maxX: 2757, minY: 5071, maxY: 5125, levels: [0] };
+  const DAMIS_LEASH_ZONE = { minX: 2720, maxX: 2767, minY: 5061, maxY: 5135, levels: [0] };
   const FAREED_ROOM_ZONE = { minX: 3305, maxX: 3326, minY: 9360, maxY: 9393, levels: [0] };
   // The gate's two sides: 3304 outside, 3305 (the gate's own tile, where a click from inside
   // stands) and east inside.
@@ -418,10 +452,15 @@ module.exports = function registerDesertTreasureIQuest(api) {
   // boulder" (Wiki, Kamil): the clearing of icy rocks on the path from the ice cave to the
   // ledge. Kamil goes when the player leaves the path (Quest Helper's path1/path2 zones),
   // Damis when they leave his area, Dessous when they leave the graveyard.
-  const KAMIL_SPAWN = new Location(2853, 3760, 0);
+  // Capture tick 8344: Kamil appears at 2856,3756 nine ticks after the message, and walks in.
+  const KAMIL_SPAWN = new Location(2856, 3756, 0);
+  const KAMIL_RISE_TICKS = 9;
   const KAMIL_ZONE = { minX: 2845, maxX: 2876, minY: 3748, maxY: 3772, levels: [0] };
   const KAMIL_PATH_ZONE = { minX: 2817, maxX: 2903, minY: 3714, maxY: 3869, levels: [0] };
-  const DAMIS_SPAWN = new Location(2724, 5080, 0);
+  // Damis rises two tiles west and south of the player (capture tick 3971: 2732,5088 for a player
+  // at 2734,5090), twelve ticks after the voice; the nearest free tile when that one is blocked.
+  const DAMIS_RISE_OFFSETS = [[-2, -2], [-2, 0], [0, -2], [-1, -1], [0, 1], [1, 0], [0, -1], [-1, 0], [1, 1], [1, -1], [-1, 1]];
+  const DAMIS_RISE_TICKS = 12;
   const DESSOUS_GRAVEYARD_ZONE = { minX: 3550, maxX: 3580, minY: 3388, maxY: 3415, levels: [0] };
   const BOSS_KAMIL = "kamil";
   const BOSS_DAMIS = "damis";
@@ -449,6 +488,7 @@ module.exports = function registerDesertTreasureIQuest(api) {
     torchAttribute: ATTR_TORCHES,
   });
   const icePath = require("../dt1/IcePath.DesertTreasureI")(api);
+  const dessous = require("../dt1/Dessous.DesertTreasureI")(api);
   const bossRules = require("../dt1/Bosses.DesertTreasureI")(api);
   /** The warriors' own areas, where the Stranger never comes (Wiki, Stranger). */
   const BOSS_AREAS = [KAMIL_ZONE, DAMIS_LEASH_ZONE, FAREED_ROOM_ZONE, DESSOUS_GRAVEYARD_ZONE];
@@ -949,10 +989,7 @@ module.exports = function registerDesertTreasureIQuest(api) {
       return "blood-diamond-talking-to-malak-after-losing-the-blood-diamond";
     }
     if (has(player, BLESSED_POT) && !attr(player, ATTR_POT_BLOODED)) {
-      take(player, BLESSED_POT);
-      give(player, BLOOD_POT);
-      setAttr(player, ATTR_POT_BLOODED, 1);
-      player.sendMessage("Malak cuts you and pours some of your blood into the pot.");
+      malakTakesBlood(player);
       return "blood-diamond-talking-to-malak-with-the-blessed-pot";
     }
     if (attr(player, ATTR_MALAK_MET)) return "blood-diamond-talking-to-malak-after-agreeing-to-kill-dessous";
@@ -1431,12 +1468,26 @@ module.exports = function registerDesertTreasureIQuest(api) {
     }
     if (npcId === MALAK_NPC_ID && itemId === BLESSED_POT && quest.getStage(player) >= STAGE_HUNT
       && !attr(player, ATTR_POT_BLOODED)) {
-      take(player, BLESSED_POT);
-      give(player, BLOOD_POT);
-      setAttr(player, ATTR_POT_BLOODED, 1);
-      player.sendMessage("Malak cuts you and pours some of your blood into the pot.");
+      malakTakesBlood(player, event.npc);
       event.handled = true;
     }
+  }
+
+  /** Malak's cut (capture ticks 6366-6367): his 1264 and sound 1484 with the message and the pot; the 5 damage the tick after. */
+  const MALAK_CUT = { animation: 1264, sound: 1484, damage: 5, hurtSound: 521, hurtSoundDelay: 20 };
+
+  function malakTakesBlood(player, npc = null) {
+    take(player, BLESSED_POT);
+    give(player, BLOOD_POT);
+    setAttr(player, ATTR_POT_BLOODED, 1);
+    player.sendMessage("Malak cuts you and pours some of your blood into the pot.");
+    npc?.performAnimation?.(new Animation(MALAK_CUT.animation));
+    sound(player, MALAK_CUT.sound);
+    dt1.later(player, 1, () => {
+      if (player.isRegistered?.() === false) return;
+      player.getCombat?.()?.getHitQueue?.()?.addPendingDamage?.([new HitDamage(MALAK_CUT.damage, HitMask.RED)]);
+      sound(player, MALAK_CUT.hurtSound, MALAK_CUT.hurtSoundDelay);
+    });
   }
 
   const DIAMOND_PLACED_BITS = {
@@ -1524,16 +1575,74 @@ module.exports = function registerDesertTreasureIQuest(api) {
     spawnDessous(player);
   }
 
+  /** Players whose Dessous is on his way up. */
+  const dessousRising = new WeakSet();
+
   function spawnDessous(player) {
-    raiseBoss(player, BOSS_DESSOUS, DESSOUS_NPC_ID, DESSOUS_SPAWN);
+    if (raisedBoss(player, BOSS_DESSOUS) || dessousRising.has(player)) return;
+    dessousRising.add(player);
+    const area = player.getPrivateArea?.() ?? null;
+    const tomb = api.core.MapObjects?.get?.(DESSOUS_TOMB_ID, DESSOUS_TOMB, area) ?? null;
+    let opened = null;
+    const stillThere = () => player.isRegistered?.() !== false && inArea(player.getLocation(), DESSOUS_GRAVEYARD_ZONE);
+    const closeTomb = () => {
+      if (!opened) return;
+      ObjectManager.deregister(opened, true);
+      opened = null;
+      if (player.isRegistered?.() !== false) player.getPacketSender().sendObject?.(tomb);
+    };
+    dt1.later(player, DESSOUS_RISE.open, () => {
+      if (!stillThere()) {
+        dessousRising.delete(player);
+        return;
+      }
+      if (tomb) {
+        opened = new GameObject(DESSOUS_TOMB_OPEN_ID, tomb.getLocation().clone(), tomb.getType(), tomb.getFace(), area).setOwner(player);
+        ObjectManager.register(opened, true);
+      }
+      const { from, projectile, startHeight, endHeight, speed } = DESSOUS_SPRAY;
+      for (const [dx, dy] of DESSOUS_SPRAY_TARGETS) {
+        const to = new Location(from.getX() + dx, from.getY() + dy, from.getZ());
+        new Projectile(from, to, null, projectile, 0, speed, startHeight, endHeight, area).sendProjectile?.();
+      }
+      const jump = DESSOUS_SPRAY_JUMP;
+      const jumpTo = new Location(from.getX() + jump.target[0], from.getY() + jump.target[1], from.getZ());
+      new Projectile(from, jumpTo, null, jump.projectile, jump.delay, jump.speed, jump.startHeight, jump.endHeight, area).sendProjectile?.();
+      sound(player, DESSOUS_SPRAY.sound);
+    });
+    dt1.later(player, DESSOUS_RISE.rise, () => {
+      dessousRising.delete(player);
+      if (!stillThere()) {
+        closeTomb();
+        return;
+      }
+      const dessous = raiseBoss(player, BOSS_DESSOUS, DESSOUS_NPC_ID, tileBeside(player, DESSOUS_RISE_OFFSETS));
+      if (dessous) player.getPacketSender().sendEntityHint?.(dessous);
+    });
+    dt1.later(player, DESSOUS_RISE.close, closeTomb);
   }
 
-  /** Wiki (Kamil): he "will appear when the player walks past the central boulder". */
+  /** Players whose Kamil is on his way. */
+  const kamilRising = new WeakSet();
+
+  /**
+   * Wiki (Kamil): he "will appear when the player walks past the central boulder". Capture ticks
+   * 8335-8348: the message first, Kamil nine ticks on at 2856,3756, walking in on the player; he
+   * closes to melee while he casts (combat:close-in), and swings from beside them.
+   */
   function raiseKamil({ player }) {
     const stage = quest.getStage(player);
     if (stage < STAGE_HUNT || stage >= STAGE_COMPLETE || attr(player, ATTR_KAMIL_KILLED)) return;
+    if (raisedBoss(player, BOSS_KAMIL) || kamilRising.has(player)) return;
     // Wiki: "You'll get a message saying "You can feel an evil presence nearby..." when you enter the area."
-    if (raiseBoss(player, BOSS_KAMIL, KAMIL_NPC_ID, KAMIL_SPAWN)) player.sendMessage("You can feel an evil presence nearby...");
+    player.sendMessage("You can feel an evil presence nearby...");
+    kamilRising.add(player);
+    dt1.later(player, KAMIL_RISE_TICKS, () => {
+      kamilRising.delete(player);
+      if (player.isRegistered?.() === false || !inArea(player.getLocation(), KAMIL_PATH_ZONE)) return;
+      if (quest.getStage(player) >= STAGE_COMPLETE || attr(player, ATTR_KAMIL_KILLED)) return;
+      raiseBoss(player, BOSS_KAMIL, KAMIL_NPC_ID, KAMIL_SPAWN)?.setFlag?.("combat:close-in", true);
+    });
   }
 
   function dismissKamil({ player }) {
@@ -1545,22 +1654,46 @@ module.exports = function registerDesertTreasureIQuest(api) {
    * last area: the transcript's voice from the walls, then he attacks. After his first
    * form has died once, a return raises the second form straight away (Wiki).
    */
+  /** Players whose Damis is on his way (the twelve ticks after the voice). */
+  const damisRising = new WeakSet();
+
   function raiseDamis(player) {
     const stage = quest.getStage(player);
     if (stage < STAGE_HUNT || stage >= STAGE_COMPLETE || attr(player, ATTR_SHADOW_KILLED)) return;
-    if (!wearingRing(player) || raisedBoss(player, BOSS_DAMIS) || raisedBoss(player, BOSS_DAMIS_SECOND)) return;
+    if (!wearingRing(player) || raisedBoss(player, BOSS_DAMIS) || raisedBoss(player, BOSS_DAMIS_SECOND) || damisRising.has(player)) return;
     if (attr(player, ATTR_DAMIS_FIRST_KILLED)) {
-      raiseBoss(player, BOSS_DAMIS_SECOND, DAMIS_SECOND_NPC_ID, DAMIS_SPAWN);
+      raiseBoss(player, BOSS_DAMIS_SECOND, DAMIS_SECOND_NPC_ID, tileBeside(player, DAMIS_RISE_OFFSETS));
       return;
     }
     player.sendMessage("A voice seems to come from the walls around you;");
     player.sendMessage("'You... do not be... long in this... place...");
     player.sendMessage("Turn... back now, or... prepare... to meet your... doom...'");
-    raiseBoss(player, BOSS_DAMIS, DAMIS_FIRST_NPC_ID, DAMIS_SPAWN)?.forceChat?.("You should... have listened to me!");
+    damisRising.add(player);
+    dt1.later(player, DAMIS_RISE_TICKS, () => {
+      damisRising.delete(player);
+      if (player.isRegistered?.() === false || !wearingRing(player) || !inArea(player.getLocation(), DAMIS_LEASH_ZONE)) return;
+      if (quest.getStage(player) >= STAGE_COMPLETE || attr(player, ATTR_SHADOW_KILLED) || attr(player, ATTR_DAMIS_FIRST_KILLED)) return;
+      if (raisedBoss(player, BOSS_DAMIS) || raisedBoss(player, BOSS_DAMIS_SECOND)) return;
+      raiseBoss(player, BOSS_DAMIS, DAMIS_FIRST_NPC_ID, tileBeside(player, DAMIS_RISE_OFFSETS))?.forceChat?.("You should... have listened to me!");
+    });
   }
 
   const inArea = (location, zone) => !!location && location.getX() >= zone.minX && location.getX() <= zone.maxX
     && location.getY() >= zone.minY && location.getY() <= zone.maxY && zone.levels.includes(location.getZ());
+
+  /** The first free tile at one of `offsets` from the player, or the first offset's tile when all are blocked. */
+  function tileBeside(player, offsets) {
+    const at = player.getLocation();
+    const area = player.getPrivateArea?.() ?? null;
+    for (const [dx, dy] of offsets) {
+      const tile = new Location(at.getX() + dx, at.getY() + dy, at.getZ());
+      if (!RegionManager.blocked(tile, area)) return tile;
+    }
+    return new Location(at.getX() + offsets[0][0], at.getY() + offsets[0][1], at.getZ());
+  }
+
+  /** A sound for the player alone (the capture's SynthSound). */
+  const sound = (player, id, delay = 0, loops = 1) => player.getPacketSender().sendSound?.(id, loops, delay);
 
   /** Wiki: "Un-equipping and re-equipping the ring of visibility may help": a ring put on inside his area shows him. */
   function handleEquipmentChanged({ player }) {
@@ -1781,7 +1914,8 @@ module.exports = function registerDesertTreasureIQuest(api) {
     return true;
   }
 
-  function goThroughIceGate({ player }) {
+  function goThroughIceGate(event) {
+    const { player } = event;
     if (quest.getStage(player) < STAGE_HUNT) return false;
     // The child's crying froze the bars; once the player has promised to help, they can squeeze through.
     if (!attr(player, ATTR_ICE_AGREED)) {
@@ -1796,13 +1930,79 @@ module.exports = function registerDesertTreasureIQuest(api) {
       return true;
     }
     player.sendMessage("You squeeze through the large icy bars of the gate.");
-    const location = player.getLocation();
-    if (location.getX() <= 2838) {
-      player.moveTo(new Location(2843, 3736, 0));
-    } else {
-      player.moveTo(new Location(2835, 3736, 0));
-    }
+    squeezeThroughGate(player, event.location ?? { x: 2838, y: player.getLocation().getY() }, TROLL_GATE_SQUEEZE);
     return true;
+  }
+
+  /**
+   * The squeeze through a gate's bars: no door opens; the player's walk set becomes the squeeze
+   * (stand and turn, walk, no run) for the two steps through, onto the gate's tile on +1 and past it
+   * on +3, with the bars' sound 2451 (3 loops, delay 10). The troll valley's gate (5043 at 2838,3739,
+   * capture ticks 8035-8040): 753 as the squeeze starts, the set back on +5. The small gate up to
+   * the bridge (6462 at 2853,3810, ticks 8721-8729): 758 (delay 20) on +5, the set back on +6 and
+   * the move up onto the bridge on +8.
+   */
+  const SQUEEZE_SOUND = { id: 2451, loops: 3, delay: 10 };
+  const TROLL_GATE_SQUEEZE = { walk: [757, 757, 756, 756, 756, 756, 756], sequence: { id: 753, tick: 1, delay: 0 }, restore: 5 };
+  const PATH_GATE_SQUEEZE = { walk: [755, 755, 754, 754, 754, 754, 754], sequence: { id: 758, tick: 5, delay: 20 }, restore: 6,
+    landing: { tick: 8, at: ICE_BRIDGE_LANDING } };
+  const squeezing = new WeakSet();
+
+  const SQUEEZE_WALK_SOURCE = "desert-treasure-i:squeeze";
+
+  function squeezeThroughGate(player, gate, set) {
+    if (squeezing.has(player)) return;
+    squeezing.add(player);
+    const at = player.getLocation();
+    const z = at.getZ();
+    const row = Math.max(gate.y - 1, Math.min(gate.y + 1, at.getY()));
+    const direction = at.getX() < gate.x ? 1 : -1;
+    const through = new Location(gate.x, row, z);
+    const beyond = new Location(gate.x + direction, row, z);
+    const clippingBefore = player.hasFlag?.(IGNORE_CLIPPING_FLAG) === true;
+    const appearance = () => player.getUpdateFlag?.()?.flag?.(api.core.Flag.APPEARANCE);
+    const done = () => {
+      squeezing.delete(player);
+      if (!clippingBefore) player.removeFlag?.(IGNORE_CLIPPING_FLAG);
+      player.setWalkOnly?.(SQUEEZE_WALK_SOURCE, false);
+    };
+    const steps = [
+      [1, () => {
+        player.setRenderAnimations?.(set.walk);
+        appearance();
+        player.setFlag?.(IGNORE_CLIPPING_FLAG, true);
+        // A step a tick (capture): the squeeze set has no run.
+        player.setWalkOnly?.(SQUEEZE_WALK_SOURCE, true);
+        player.getMovementQueue().reset().addSteps(through);
+        sound(player, SQUEEZE_SOUND.id, SQUEEZE_SOUND.delay, SQUEEZE_SOUND.loops);
+      }],
+      [3, () => player.getMovementQueue().reset().addSteps(beyond)],
+      [set.sequence.tick, () => player.performAnimation?.(new Animation(set.sequence.id, set.sequence.delay))],
+      [set.restore, () => {
+        player.setRenderAnimations?.(null);
+        appearance();
+      }],
+    ];
+    if (set.landing) steps.push([set.landing.tick, () => player.moveTo(set.landing.at.clone())]);
+    const last = Math.max(...steps.map(([tick]) => tick));
+    let tick = 0;
+    const task = new (class extends Task {
+      constructor() { super(1, player, false); }
+      execute() {
+        tick++;
+        if (player.isRegistered?.() === false) {
+          this.stop();
+          done();
+          return;
+        }
+        for (const [when, action] of steps) if (when === tick) action();
+        if (tick >= last) {
+          this.stop();
+          done();
+        }
+      }
+    })();
+    TaskManager.submit(task);
   }
 
   function useIceLedge({ player }) {
@@ -1822,11 +2022,12 @@ module.exports = function registerDesertTreasureIQuest(api) {
     return true;
   }
 
-  function goThroughIcePathGate({ player }) {
+  function goThroughIcePathGate(event) {
+    const { player } = event;
     if (quest.getStage(player) < STAGE_HUNT) return false;
     if (player.getLocation().getZ() !== 1) return false;
     player.sendMessage("You Squeeze through the large icy bars of the gate.");
-    player.moveTo(ICE_BRIDGE_LANDING.clone());
+    squeezeThroughGate(player, event.location ?? { x: 2853, y: player.getLocation().getY() }, PATH_GATE_SQUEEZE);
     return true;
   }
 
@@ -2061,6 +2262,8 @@ module.exports = function registerDesertTreasureIQuest(api) {
     const [low, high] = CHEST_TRAP_DAMAGE;
     const damage = low + Math.floor(random() * (high - low + 1));
     player.getCombat?.()?.getHitQueue?.()?.addPendingDamage?.([new HitDamage(damage, HitMask.RED)]);
+    player.getPacketSender().sendGlobalGraphic?.(Graphic.delayed(CHEST_FAIL_GRAPHIC.id, 0, CHEST_FAIL_GRAPHIC.height), player.getLocation());
+    sound(player, CHEST_SOUNDS.fail);
     if (random() < CHEST_TRAP_POISON_CHANCE) CombatFactory.poisonEntity?.(player, CHEST_TRAP_POISON_SEVERITY);
     take(player, LOCKPICK);
     player.sendMessage("Your lock pick snapped while attempting to pick the lock.");
@@ -2075,25 +2278,60 @@ module.exports = function registerDesertTreasureIQuest(api) {
       player.sendMessage("You don't have enough inventory space.");
       return;
     }
+    if (pickingChest.has(player)) return;
+    pickingChest.add(player);
     const chance = chestLockChance(player);
-    const locks = [
-      ["You attempt to pick the first lock...", "...You successfully picked the first lock!"],
-      ["You attempt to pick the second lock...", "...You successfully picked the second lock!"],
-      ["You attempt to pick the final lock...", "You manage to pick final lock."],
-    ];
-    for (const [attempt, success] of locks) {
-      player.sendMessage(attempt);
-      if (random() >= chance) {
-        springChestTrap(player);
-        return;
+    let lock = 0;
+    let tick = 0;
+    let opened = -1;
+    player.sendMessage(`You attempt to pick the ${CHEST_LOCKS[lock][0]} lock...`);
+    const task = new (class extends Task {
+      constructor() { super(1, player, false); }
+      execute() {
+        tick++;
+        if (player.isRegistered?.() === false) {
+          this.stop();
+          pickingChest.delete(player);
+          return;
+        }
+        if (opened < 0) {
+          if (tick % 2 === 1) {
+            if (random() >= chance) {
+              this.stop();
+              pickingChest.delete(player);
+              springChestTrap(player);
+              return;
+            }
+            player.sendMessage(CHEST_LOCKS[lock][1]);
+            lock++;
+            if (lock < CHEST_LOCKS.length) return;
+            opened = tick;
+            sound(player, CHEST_SOUNDS.open);
+            setAttr(player, ATTR_CHEST_UNLOCKED, 1);
+            player.getSkillManager().addExperiences(Skill.THIEVING, CHEST_THIEVING_XP);
+            return;
+          }
+          player.sendMessage(`You attempt to pick the ${CHEST_LOCKS[lock][0]} lock...`);
+          return;
+        }
+        if (tick === opened + CHEST_LID_TICK) {
+          player.performAnimation?.(new Animation(CHEST_LID_ANIMATION));
+          sound(player, CHEST_SOUNDS.lid);
+          return;
+        }
+        if (tick === opened + CHEST_CROSS_TICK) {
+          this.stop();
+          pickingChest.delete(player);
+          give(player, GILDED_CROSS);
+          player.sendMessage("Inside the chest, hidden under some rags, you find a Gilded Cross.");
+        }
       }
-      player.sendMessage(success);
-    }
-    setAttr(player, ATTR_CHEST_UNLOCKED, 1);
-    player.getSkillManager().addExperiences(Skill.THIEVING, CHEST_THIEVING_XP);
-    give(player, GILDED_CROSS);
-    player.sendMessage("Inside the chest, hidden under some rags, you find a Gilded Cross.");
+    })();
+    TaskManager.submit(task);
   }
+
+  /** Players with a pick in a lock. */
+  const pickingChest = new WeakSet();
 
   function climbShadowLadder({ player }) {
     if (!wearingRing(player)) {
@@ -2207,29 +2445,64 @@ module.exports = function registerDesertTreasureIQuest(api) {
   }
 
   /**
-   * The blocks are world spawns of multinpcs: smashing one flips this player's varbit, and
-   * the same NPC shows the freed parent to them (1969 -> Troll father, 1970 -> Troll mother).
+   * The blocks are world spawns of multinpcs with 10 hitpoints (Wiki, Ice block): Smash-ice is a
+   * fight, as a spell on them is (capture ticks 8758-8787: two Fire Blasts each), and smashing one
+   * flips this player's varbit, so the same NPC shows them the freed parent (1969 -> Troll father,
+   * 1970 -> Troll mother). Kamil, who froze them, has to be dead first (Quest Helper: breaking the
+   * ice needs fd_icewarrior_subquest >= 3, set by his death). No transcript line for trying sooner.
    */
-  function smashIceBlock({ player, npc, npcId, definition }) {
-    const name = definition?.getName?.() ?? npc?.getCurrentDefinition?.(player)?.getName?.();
+  function smashIceBlock({ player, npc, npcId }) {
     const bit = frozenParentBit(npc, npcId);
-    if (!bit && !ICE_BLOCK_IDS.has(npcId) && name !== "Ice block") return false;
-    if (quest.getStage(player) < STAGE_HUNT) return false;
-    if (!bit) return false;
-    // Kamil, who froze them, has to be dead first (Quest Helper: breaking the ice needs
-    // fd_icewarrior_subquest >= 3, set by his death). No transcript line for trying sooner.
-    if (!attr(player, ATTR_KAMIL_KILLED)) {
+    if (!bit || quest.getStage(player) < STAGE_HUNT) return false;
+    if (!attr(player, ATTR_KAMIL_KILLED) || (attr(player, ATTR_ICE_PARENTS) & bit)) {
       player.sendMessage("Nothing interesting happens.");
       return true;
     }
-    // Already smashed: this player sees the parent there (Talk-to), not the block.
-    if (attr(player, ATTR_ICE_PARENTS) & bit) return true;
-    const freed = attr(player, ATTR_ICE_PARENTS) | bit;
-    setAttr(player, ATTR_ICE_PARENTS, freed);
-    syncWorldVarbits(player);
-    player.sendMessage("You smash the ice block, freeing a troll!");
-    if (bothParentsFreed(player) && !iceDiamondGiven(player)) play(player, PARENTS_FREED_VARIANT, TROLL_FATHER_ID, npc);
+    player.getCombat?.()?.attack?.(npc);
     return true;
+  }
+
+  /** A block of ice fights nobody back (capture: it stands still under the blasts). */
+  const NO_RETALIATE_FLAG = "combat:no-retaliate";
+  function passiveIceBlock({ npc }) {
+    if (frozenParentBit(npc, npc?.getId?.())) npc.setFlag?.(NO_RETALIATE_FLAG);
+  }
+
+  /** An attack or a spell on a frozen troll: not before Kamil is dead, nor once this player has freed it. */
+  function iceBlockAttack(event) {
+    const { attacker, target } = event;
+    const bit = frozenParentBit(target, target?.getId?.());
+    if (!bit || attacker?.isPlayer?.() !== true) return;
+    target.setFlag?.(NO_RETALIATE_FLAG);
+    const player = attacker.getAsPlayer?.() ?? attacker;
+    if (quest.getStage(player) >= STAGE_HUNT && attr(player, ATTR_KAMIL_KILLED) && !(attr(player, ATTR_ICE_PARENTS) & bit)) return;
+    event.allow = false;
+    event.message = "Nothing interesting happens.";
+  }
+
+  /**
+   * A block's hitpoints gone: it stays, whole, for everyone else, and this player sees the parent it
+   * held, who thanks them at once (capture 8762-8763: the block's last hit, the father's line the
+   * tick after; 8786-8787 the mother's, and the parents' talk together).
+   */
+  function freeIceBlock(event) {
+    const npc = event.npc;
+    const bit = frozenParentBit(npc, npc?.getId?.());
+    if (!bit || event.preventDeath) return;
+    event.preventDeath = true;
+    const combat = npc.getCombat?.();
+    const player = combat?.getLastDamager?.() ?? combat?.getKiller?.(false) ?? null;
+    CombatFactory.clearHitRollCache?.(npc);
+    npc.setHitpoints?.(npc.getMaxHitpoints?.() ?? 10);
+    combat?.reset?.(false);
+    if (!player || quest.getStage(player) < STAGE_HUNT) return;
+    player.getCombat?.()?.reset?.(false);
+    if (attr(player, ATTR_ICE_PARENTS) & bit) return;
+    setAttr(player, ATTR_ICE_PARENTS, attr(player, ATTR_ICE_PARENTS) | bit);
+    syncWorldVarbits(player);
+    const parentId = bit === FATHER_FREED ? TROLL_FATHER_ID : TROLL_MOTHER_ID;
+    const variant = bothParentsFreed(player) && !iceDiamondGiven(player) ? PARENTS_FREED_VARIANT : trollParentVariant(player, parentId);
+    if (variant) play(player, variant, parentId, npc);
   }
 
   function talkToFrozenTroll({ player, npc, npcId }) {
@@ -2309,26 +2582,45 @@ module.exports = function registerDesertTreasureIQuest(api) {
   }
 
   /**
-   * Damis' first form splits into his second form for the player fighting him, once per
-   * fight: no second split while the player's own second form still stands.
+   * Damis' first form does not die: with its hitpoints gone it becomes his second form where it
+   * stands, whole again, with no death animation (capture 243/930043 ticks 4021-4024: the last
+   * hit, the transform to 683 the tick after, "This armour..." on the next and "Now I show..."
+   * with his swing on the one after). The same NPC goes on fighting the player it was raised for.
    */
+  const damisBreaking = new WeakSet();
   function handleNpcBeforeDeath(event) {
-    if (event.npc?.getId?.() !== DAMIS_FIRST_NPC_ID || event.preventDeath) return;
-    const combat = event.npc.getCombat?.();
-    const fighter = combat?.getLastDamager?.() ?? combat?.getKiller?.(false) ?? null;
+    const npc = event.npc;
+    if (npc?.getId?.() !== DAMIS_FIRST_NPC_ID || event.preventDeath) return;
+    if (damisBreaking.has(npc)) {
+      event.preventDeath = true;
+      return;
+    }
+    const combat = npc.getCombat?.();
+    const fighter = combat?.getLastDamager?.() ?? combat?.getKiller?.(false) ?? npc.getOwner?.() ?? null;
     if (!fighter?.isPlayer?.() && typeof fighter?.getUsername !== "function") return;
-    const owner = event.npc.getOwner?.();
+    const owner = npc.getOwner?.();
     if (owner && owner !== fighter) return;
     if (quest.getStage(fighter) < STAGE_HUNT || quest.getStage(fighter) >= STAGE_COMPLETE) return;
-    if (raisedBoss(fighter, BOSS_DAMIS_SECOND)) return;
-    const location = event.npc.getLocation();
-    const spots = [[0, 1], [1, 0], [0, -1], [-1, 0], [1, 1], [-1, -1]];
-    const spot = spots.find(([dx, dy]) =>
-      !RegionManager.blocked(new Location(location.getX() + dx, location.getY() + dy, location.getZ()), null)
-    ) ?? [0, 1];
-    event.npc.forceChat?.("This armour... is for restraint, not... protection...");
-    const tile = new Location(location.getX() + spot[0], location.getY() + spot[1], location.getZ());
-    raiseBoss(fighter, BOSS_DAMIS_SECOND, DAMIS_SECOND_NPC_ID, tile)?.forceChat?.("Now I show... you... my true... power!");
+    event.preventDeath = true;
+    damisBreaking.add(npc);
+    setAttr(fighter, ATTR_DAMIS_FIRST_KILLED, 1);
+    npc.setHitpoints?.(npc.getMaxHitpoints?.() ?? npc.getHitpoints?.());
+    dt1.later(npc, 1, () => {
+      damisBreaking.delete(npc);
+      npc.setNpcTransformationId?.(DAMIS_SECOND_NPC_ID);
+      CombatFactory.clearHitRollCache?.(npc);
+      const bosses = raisedBosses.get(fighter);
+      if (bosses) {
+        bosses.delete(BOSS_DAMIS);
+        bosses.set(BOSS_DAMIS_SECOND, npc);
+      }
+      bossRules.startDamisDrain(fighter, npc);
+    });
+    dt1.later(npc, 2, () => npc.forceChat?.("This armour... is for restraint, not... protection..."));
+    dt1.later(npc, 3, () => {
+      npc.forceChat?.("Now I show... you... my true... power!");
+      combat?.attack?.(fighter);
+    });
   }
 
   /** A save from before the stages took Quest Helper's values moves over, once. */
@@ -2521,6 +2813,13 @@ module.exports = function registerDesertTreasureIQuest(api) {
   api.onItemOnItem(handleItemOnItem);
   api.onItemOnObject(handleItemOnObject);
   api.onAnyNpcInteraction({ "Smash-ice": smashIceBlock });
+  // Smash-ice starts a fight, as Attack does (Wiki, Ice block: "smashing them does damage").
+  api.registerNpcCombatOption?.("Smash-ice");
+  api.onCanAttack(iceBlockAttack);
+  api.onCustomEvent("npc:added", passiveIceBlock);
+  api.onNpcBeforeDeath(freeIceBlock);
+  api.onCustomEvent("chill:drain", icePath.slipCheck);
+  dessous.register();
   api.onObjectInteraction(handleObjectInteraction);
   api.onObjectInteraction("Pyramid entrance", { Open: openPyramidEntrance });
   api.onObjectRoute(routePyramidEntrance);

@@ -58,6 +58,8 @@ function payAndEnter(api, event) {
   api.emitCustomEvent("door:open", request);
   event.handled = true;
   if (!request.handled || request.crossingAccepted !== true) return;
+  // rsprox 232/00424 tick 12980: the payment line lands with the opening door and the diamond's removal.
+  player.sendMessage("You give the doorman a diamond.");
   player.getInventory().deleteNumber(api.core.ItemIdentifiers.DIAMOND, 1);
 }
 

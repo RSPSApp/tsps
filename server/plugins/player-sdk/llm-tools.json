@@ -71,7 +71,7 @@
   },
   "actions_closeBank": {
     "signature": "sdk.actions.closeBank()",
-    "description": "Close the bank.",
+    "description": "Close the bank, or a deposit box that is open in its place.",
     "section": "Banks and shops"
   },
   "actions_closeInterface": {
@@ -127,6 +127,11 @@
   "actions_depositItem": {
     "signature": "sdk.actions.depositItem(target, amount = -1)",
     "description": "Deposit matching items; amount -1 (or \"all\") deposits every one.",
+    "section": "Banks and shops"
+  },
+  "actions_depositToGroupStorage": {
+    "signature": "sdk.actions.depositToGroupStorage(target, amount = -1)",
+    "description": "Deposit `amount` (1, 5, 10, any other number by X, -1 all) of an item from the backpack into the open group storage.",
     "section": "Banks and shops"
   },
   "actions_dismissBlockingUI": {
@@ -210,8 +215,13 @@
     "section": "Trading with players"
   },
   "actions_openBank": {
-    "signature": "sdk.actions.openBank({ timeoutTicks = 30 } = {})",
-    "description": "Open the nearest bank (a booth, chest or banker), walking to it.",
+    "signature": "sdk.actions.openBank({ timeoutTicks = 30, depositBox = false, tries = 3 } = {})",
+    "description": "Open the nearest bank, walking to it, as a player picks what offers it: any loc in view with a *Bank* option (a booth, a bank chest) or a bank chest's *Use* (Ferox Enclave, Castle Wars), or any NPC with a *Bank* option, whatever its name (a banker, Emerald Benedict, Jade, Fadli...): the nearest first, the next when one answers \"I can't reach that!\". With `depositBox`, a bank deposit box is the last one tried (`kind: \"deposit_box\"`: depositItem and depositAll work there, nothing can be withdrawn).",
+    "section": "Banks and shops"
+  },
+  "actions_openDepositBox": {
+    "signature": "sdk.actions.openDepositBox({ timeoutTicks = 30 } = {})",
+    "description": "Open the nearest bank deposit box (its Deposit option), walking to it. With it open, depositItem and depositAll deposit into it as they do into the bank; nothing can be withdrawn.",
     "section": "Banks and shops"
   },
   "actions_openDoor": {
@@ -223,6 +233,11 @@
     "signature": "sdk.actions.openGE({ timeoutTicks = 30 } = {})",
     "description": "Open the Grand Exchange at its clerks or a booth, walking there.",
     "section": "The Grand Exchange"
+  },
+  "actions_openGroupStorage": {
+    "signature": "sdk.actions.openGroupStorage({ timeoutTicks = 10 } = {})",
+    "description": "Open the Group Ironman group storage from the open bank (its Group Storage button), as a member of a group.",
+    "section": "Banks and shops"
   },
   "actions_openShop": {
     "signature": "sdk.actions.openShop(target = /shop|store|general/i, { timeoutTicks = 30 } = {})",
@@ -244,10 +259,20 @@
     "description": "Place an offer: `{ type: \"buy\" | \"sell\", item, quantity, price, slot? }`. The item is a name or id for a buy and an inventory item for a sale; price defaults to the guide price.",
     "section": "The Grand Exchange"
   },
+  "actions_planRoute": {
+    "signature": "sdk.actions.planRoute(x, y, z, options = {})",
+    "description": "queries.planTravel(x, y, z, options), the same answer, spread over game ticks: it searches a slice at a time and waits a tick whenever the bots' shared share of this tick is spent, so a long or failing search never stalls the game. Use it for any plan whose route may be long or not exist; a script waits for it as for any action.",
+    "section": "Getting about"
+  },
   "actions_sailTo": {
     "signature": "sdk.actions.sailTo(x, y, tolerance = 3, { timeoutTicks = 2000, stop = true } = {})",
     "description": "Sail the boat this player is aboard to within `tolerance` tiles of (x, y): the route over open water that keeps the whole hull off the land (sdk.planSail), steered by the helm's 16 headings, planned again when the boat is blown off, blocked or runs aground. The player must be at the helm (`interactLoc(/^Helm$/, \"Navigate\")`); the first heading starts the boat as the game's own setting says. On arrival it lowers the sails (`stop`, default true). Succeeds with `{ x, y }`, the sea tile reached; fails `not_aboard`, `cant_reach`, `aground` or `timeout`.",
     "section": "Getting about"
+  },
+  "actions_saveGroupStorage": {
+    "signature": "sdk.actions.saveGroupStorage()",
+    "description": "Save the group storage: what was moved while it was open is kept (closing it saves too).",
+    "section": "Banks and shops"
   },
   "actions_searchGE": {
     "signature": "sdk.actions.searchGE(query)",
@@ -275,8 +300,8 @@
     "section": "Getting about"
   },
   "actions_smithAtAnvil": {
-    "signature": "sdk.actions.smithAtAnvil(product, bar = /bar$/i)",
-    "description": "Use a bar on a nearby anvil, then pick `product` from its menu.",
+    "signature": "sdk.actions.smithAtAnvil(product, bar = /bar$/i, { timeoutTicks = 120 } = {})",
+    "description": "Use a bar on a nearby anvil and smith `product` (a name or pattern: \"Bronze dagger\", /med helm/i) from the smithing grid, All of them; a bar that opens a make-X menu picks from that.",
     "section": "Skilling"
   },
   "actions_stringAmulet": {
@@ -385,14 +410,24 @@
     "section": "Waits and composed clicks (the SDK's own)"
   },
   "actions_walkTo": {
-    "signature": "sdk.actions.walkTo(x, y, tolerance = 3, { timeoutTicks = 500, run, z } = {})",
-    "description": "Walk to a tile, as a player would: on this floor it plans the route, walks it leg by leg, opens closed doors and gates on the way and replans when blocked. On another floor (`z`), or when no walk gets there, it travels: the route joins the walking by the live game's stairs, ladders, shortcuts, boats and other transports this player meets the requirements of (sdk.planTravel), and clicks each. Arrives within `tolerance` tiles, on floor `z` (default: this one).",
+    "signature": "sdk.actions.walkTo(x, y, tolerance = 3, { timeoutTicks = 500, run, z, teleports = false, stopOnQuestion = false } = {})",
+    "description": "Walk to a tile, as a player would: on this floor it plans the route, walks it leg by leg, opens closed doors and gates on the way and replans when blocked. On another floor (`z`), or when no walk gets there, it travels: the route joins the walking by the live game's stairs, ladders, shortcuts, boats and other transports this player meets the requirements of (sdk.planTravel), and clicks each. Arrives within `tolerance` tiles, on floor `z` (default: this one). With `teleports`, the route may start with a teleport this player can cast (a spell or home teleport, its levels met and its runes in the bag or from a worn staff; a rune pouch is not counted) when that is quicker; off by default. With `stopOnQuestion`, a door or gate whose click asks a question (Femi at the Tree Gnome Stronghold's gate) stops the walk with `dialogue`, as a transport's question does: answer it (navigateDialog), then walk on. Off by default: the walk closes it and goes another way.",
     "section": "Getting about"
+  },
+  "actions_withdrawFromGroupStorage": {
+    "signature": "sdk.actions.withdrawFromGroupStorage(target, amount = 1)",
+    "description": "Withdraw `amount` (1, 5, 10, any other number by X, -1 all) of an item from the open group storage into the backpack.",
+    "section": "Banks and shops"
   },
   "actions_withdrawItem": {
     "signature": "sdk.actions.withdrawItem(target, amount = 1, { asNote = false } = {})",
     "description": "Withdraw an item from the open bank: an amount, or as notes.",
     "section": "Banks and shops"
+  },
+  "queries_accountMode": {
+    "signature": "sdk.queries.accountMode()",
+    "description": "The account type the client shows (the ironman varbit): \"none\", \"ironman\", \"ultimate\", \"hardcore\", \"group\", \"group-hardcore\" or \"group-unranked\"; null when the cache does not name the varbit.",
+    "section": "queries"
   },
   "queries_attackDelay": {
     "signature": "sdk.queries.attackDelay(handle)",
@@ -410,8 +445,8 @@
     "section": "queries"
   },
   "queries_bestTool": {
-    "signature": "sdk.queries.bestTool(handle, kind)",
-    "description": "The best tool (\"axe\", \"pickaxe\") the bot can use at its level on this world, by item id, or null.",
+    "signature": "sdk.queries.bestTool(handle, kind, { among = null } = {})",
+    "description": "The best tool (\"axe\", \"pickaxe\") the bot can use at its level on this world, by item id, or null. Of the tools it holds (worn or carried); with `{ among: [itemIds] }`, of those instead, held or not: which of the tools it could get (a shop's stock) it could use, as a player reads the wiki's tool table before buying (a level-36 woodcutter buys an adamant axe, not a bronze one).",
     "section": "queries"
   },
   "queries_canAttack": {
@@ -431,7 +466,7 @@
   },
   "queries_canPray": {
     "signature": "sdk.queries.canPray(handle, prayerId)",
-    "description": "Whether the player could switch a prayer (by id) on now: it has Prayer points, the level, and whatever else the prayer asks (a quest, an unlock, the world's rules).",
+    "description": "Whether the player could switch a prayer (by id) on now: it has Prayer points, the Prayer and Defence levels, and the unlock its slot needs as the prayer book shows it (the Knight Waves, a prayer scroll).",
     "section": "queries"
   },
   "queries_canReachEntity": {
@@ -459,6 +494,11 @@
     "description": "The first raw food in the inventory the bot may cook on a fire or range: `{ slot, id }`, or null.",
     "section": "queries"
   },
+  "queries_diaryStates": {
+    "signature": "sdk.queries.diaryStates(query = {})",
+    "description": "The achievement diary tab, per diary tier: `{ diary, name, tier, done, total, complete, claimed, tasks }`. `done` is how many of the tier's tasks are done, as sent (the client is not told which); `tasks` are the journal's texts. `query`: `diary` (\"varrock\"), `tier` (\"easy\").",
+    "section": "queries"
+  },
   "queries_findPath": {
     "signature": "sdk.queries.findPath(x, y, { exact = false } = {})",
     "description": "The walking route to a tile on this plane, without walking it: `{ result, from, destination, tiles, waypoints }` from the long-route planner. A waypoint through a closed door or gate carries `door: true` and the `doors` there; doors are never opened.",
@@ -477,6 +517,16 @@
   "queries_fishingOption": {
     "signature": "sdk.queries.fishingOption(npc, tool)",
     "description": "The click option (1-based) that fishes a spot with this tool (a Fishing TOOLS name), or 0.",
+    "section": "queries"
+  },
+  "queries_getGroup": {
+    "signature": "sdk.queries.getGroup()",
+    "description": "The Group Ironman group as its tab draws it (clan type 1): `{ name, leader, size, prestige, lives, members: [{ name, leader, online, world, prestige }] }`, or null outside a group. online/world from the clan channel; a member's prestige star is extra-info bit 28; size, group prestige and Hardcore lives are clan settings 37, 39 and 41 (gim_sidepanel's scripts).",
+    "section": "queries"
+  },
+  "queries_getGroupStorage": {
+    "signature": "sdk.queries.getGroupStorage()",
+    "description": "The Group Ironman group storage while it is open (interface shared_bank): its items as the client draws them, from inventory inv_group_temp, `[{ slot, id, name, count }]`; null when it is not open.",
     "section": "queries"
   },
   "queries_inLevelRange": {
@@ -530,8 +580,8 @@
     "section": "queries"
   },
   "queries_planTravel": {
-    "signature": "sdk.queries.planTravel(x, y, z, { exact = false, avoid = [] } = {})",
-    "description": "A route to (x, y, z) the way a player goes anywhere on the main map: walking on every floor, joined by the live game's doors, stairs, ladders, shortcuts, boats and other transports (plugins/player-sdk/Travel.PlayerSdk.js), using only those whose requirements (skills, items, quests, varbits) this player meets. `{ result: \"planned\", legs: [{ kind: \"walk\", tiles } | { kind: \"transport\", transport, arrive }], cost }`; `{ result: \"needs-requirements\", needs }` when only transports this player can't use lead there; `{ result: \"no-route\" }`. `avoid` lists transport keys (from a leg's `key`) to route around.",
+    "signature": "sdk.queries.planTravel(x, y, z, options = {})",
+    "description": "A route to (x, y, z) the way a player goes anywhere on the main map: walking on every floor, joined by the live game's doors, stairs, ladders, shortcuts, boats and other transports (plugins/player-sdk/Travel.PlayerSdk.js), using only those whose requirements (skills, items, quests, varbits) this player meets. `{ result: \"planned\", legs: [{ kind: \"walk\", tiles } | { kind: \"transport\", transport, arrive }], cost }`; `{ result: \"needs-requirements\", needs }` when only transports this player can't use lead there; `{ result: \"no-route\" }`. `avoid` lists transport keys (from a leg's `key`) to route around. `maxExpansions` bounds each search (a quick \"is it near\" check): a search it stops is `{ result: \"no-route\", reason: \"search-limit\" }`, not remembered. actions.planRoute is the same plan spread over game ticks. `reach` (0 to 10 tiles) ends the route that close to (x, y), as a player stands across a bank booth or a counter from the NPC behind it: a route to a tile no one can stand on (a banker, a booth) is then one search that arrives, not a search of the whole map that never does. Default: within 1 tile; `exact` means 0.",
     "section": "queries"
   },
   "queries_projectileClear": {
@@ -544,6 +594,16 @@
     "description": "Whether the quest tab shows the quest finished (the quest list's green entry); null when the game cannot tell.",
     "section": "queries"
   },
+  "queries_questPoints": {
+    "signature": "sdk.queries.questPoints()",
+    "description": "The quest points the quest tab shows (varp 101).",
+    "section": "queries"
+  },
+  "queries_questStates": {
+    "signature": "sdk.queries.questStates(query = {})",
+    "description": "The quest list and its overviews: `{ name, state, members, difficulty, requirements, startNpc, start }` per quest. `state` is \"not_started\", \"in_progress\" or \"complete\" (the quest's var as sent, against the cache row's states); `requirements` (`skills` by name, `quests` by name, `questPoints`, `combat`) is in `unmetRequirements`' shape; `start` is the overview's \"Show on Map\" point. `query`: `name` (one quest), `state` (only quests in it).",
+    "section": "queries"
+  },
   "queries_routeExists": {
     "signature": "sdk.queries.routeExists(handle, spot, nowMs)",
     "description": "Whether the route planner can get the bot to a far spot `{ x, y, z }`: true, false, or undefined while it is still planning (its per-tick budget is spent: ask again next tick).",
@@ -552,6 +612,11 @@
   "queries_strengthBonus": {
     "signature": "sdk.queries.strengthBonus(handle, style)",
     "description": "The player's strength bonus for a style (melee strength, ranged strength, magic damage %), from its gear.",
+    "section": "queries"
+  },
+  "queries_unmetRequirements": {
+    "signature": "sdk.queries.unmetRequirements(requirement = {})",
+    "description": "The requirements this player does not meet, as readable reasons (`[]`: it meets them all), checked as planTravel checks a transport's: from what the client was sent (its skill levels, what it carries and wears, the quest list's and the diary tab's variables). `requirement`: `{ skills, items, quests, varbits, varps }`, each in the transports' own format (`skills: \"40 Agility; 30 Thieving\"`, `items: \"1925=1|ROPE=1\"`, `quests: \"Dragon Slayer I\"`, `varbits: \"4560>2\"`), or friendlier: `skills: { agility: 40 }`, `quests: [\"Dragon Slayer I\"]`, `items: [{ id: 954, count: 1 }]` (all of them).",
     "section": "queries"
   },
   "queries_wildernessLevel": {
@@ -669,6 +734,11 @@
     "description": "Total amount of matching items across every inventory slot.",
     "section": "read"
   },
+  "read_drops": {
+    "signature": "sdk.read.drops(query = {})",
+    "description": "What monsters drop, as the wiki lists it (static: npc-drops.json and its shared tables). `query.npc` (an NPC id or name): that NPC's drops, `[{ id, name, rarity, tertiary?, notes? }]`, likeliest first; a name covers every NPC of that name (a Zombie of each level), each item at its highest chance among them, as an NPC's alternative tables (members' or free-to-play worlds, on or off task) are. `query.item` (an item id or name): who drops it, `[{ npc: { id, name }, rarity }]`, likeliest first. `rarity` is the chance per kill (null when the wiki gives none; \"Always\" is 1); a shared table's extra rolls are not counted. A tertiary drop (a clue scroll, an ensouled head, a pet) has `tertiary: true` and the wiki's `notes` on when it drops.",
+    "section": "read"
+  },
   "read_dying": {
     "signature": "sdk.read.dying(handle)",
     "description": "Whether the player is dying (its death animation is playing).",
@@ -777,6 +847,11 @@
   "read_getChatFrom": {
     "signature": "sdk.read.getChatFrom(name, limit = 100)",
     "description": "Recent chat from one player.",
+    "section": "read"
+  },
+  "read_getClan": {
+    "signature": "sdk.read.getClan(clanType = 0)",
+    "description": "A clan of one type as the clan packets told the client (CLANSETTINGS and CLANCHANNEL, full and delta): 0 your clan, 1 your Group Ironman group (affined), 2 a guest clan. `{ name, owner, members: [{ name, rank, muted, extraInfo }], vars: { id: value }, channel: { name, users: [{ name, rank, world }] } | null }`, or null when the client has none of that type.",
     "section": "read"
   },
   "read_getClientEvents": {
@@ -1146,7 +1221,7 @@
   },
   "read_npcClusters": {
     "signature": "sdk.read.npcClusters(kind, keys, from)",
-    "description": "The nearest clusters of an NPC kind's spawns: \"fishingSpots\" (keyed by the fishing tool they take), \"generalStoreKeepers\" (key \"keeper\") or \"combatLevels\" (attackable NPCs, keyed by combat level) or \"attackableNames\" (the same, keyed by lower-case name), or \"names\" (any NPC, by lower-case name). `{ key, x, y, z, count, distance }` each, nearest first.",
+    "description": "The nearest clusters of an NPC kind's spawns: \"fishingSpots\" (keyed by the fishing tool they take), \"generalStoreKeepers\" (key \"keeper\") or \"combatLevels\" (attackable NPCs, keyed by combat level) or \"attackableNames\" (the same, keyed by lower-case name), or \"names\" (any NPC, by lower-case name) or \"options\" (any NPC, by what it offers: \"bank\", \"trade\", \"pickpocket\") or \"shops\" (shopkeepers, by the lower-case name of the shop they open: `read.shops`). `{ key, x, y, z, count, distance }` each, nearest first. An NPC that changes form with a varbit (Thessalia, quest NPCs) is found by every form a player could see, as the client draws it; the fighting kinds (\"attackableNames\", \"combatLevels\", \"slayerTask\") count only the form a fresh account sees (not a quest boss).",
     "section": "read"
   },
   "read_npcId": {
@@ -1176,7 +1251,7 @@
   },
   "read_objectSites": {
     "signature": "sdk.read.objectSites(query = {})",
-    "description": "Where objects with this name are placed, anywhere in the world, as the wiki's map lists them: `{ name, id, x, y, z }` each (and `distance` with `near`). `query`: `name` (the object's name, or a RegExp), `near` ({ x, y, z? }) with `radius`, `limit` (default 50). Static placement (a bank booth, an anvil, a range, an altar); it does not say what is there now. Read live from the world's map.",
+    "description": "Where objects with this name are placed, anywhere in the world, as the wiki's map lists them: `{ name, id, x, y, z }` each (and `distance` with `near`; `quests` on a site the game refuses until those quests are done, such as Doric's anvils, or Cam Torum's Forge before Perilous Moons). `query`: `name` (the object's name, or a RegExp), `near` ({ x, y, z? }) with `radius`, `limit` (default 50). Static placement (a bank booth, an anvil, a range, an altar); it does not say what is there now. Read live from the world's map. An exact `name` that no clickable loc has also finds locs with no option that a player uses items on (the Cauldron of Thunder); a RegExp finds clickable ones. A multiloc with no name of its own (the Restless Ghost's altar) is listed under its variants' names, and a site listed by a look other than its default carries `variant: true`: a player may see another there (the Bush-or-Bank-chest at 3220,3217).",
     "section": "read"
   },
   "read_objectsNamed": {
@@ -1282,6 +1357,16 @@
   "read_setAttribute": {
     "signature": "sdk.read.setAttribute(handle, key, value)",
     "description": "A plugin's state on the player itself: saves `value` (plain data) under `key` (\"plugin:name\") as a persisted attribute, so a script keeps what it knows about its own account with the account. Only the script's own player; never items, levels or anything else of the account (that is the plan's setup).",
+    "section": "read"
+  },
+  "read_shops": {
+    "signature": "sdk.read.shops(query = {})",
+    "description": "The game's shops, as the wiki lists them: `{ id, name, currency, generalStore, keepers: [{ id, name }], stock: [{ id, name, amount }] }`. `query`: `item` (an item id or name: shops that stock it), `name` (the shop's name, or a RegExp). Where a keeper stands is `npcClusters(\"shops\", [shopName.toLowerCase()])`. The price is the shop's own: read it in the shop interface (its Value option).",
+    "section": "read"
+  },
+  "read_skillMethods": {
+    "signature": "sdk.read.skillMethods(query = {})",
+    "description": "The skill catalogue: every way to train a skill TSPS's skill content defines (trees, rocks, fish, logs, food, bars and anvil products, herbs and potions, bones buried, offered on an altar or worshipped at the Ectofuntus, pickpockets, stalls, Agility courses, combat spells and the spellbook teleports with the runes each cast takes and where a teleport lands), with level, XP, tools, inputs, outputs and what to click (SkillMethods.PlayerSdk.js). `{ skill, level }` keeps one skill and what that level allows.",
     "section": "read"
   },
   "read_slayerTaskMonsters": {

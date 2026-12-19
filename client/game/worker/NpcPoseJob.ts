@@ -10,6 +10,7 @@ export type NpcPoseInput = {
     textures: Array<[number, number]>;
     removeVertexSnapping?: boolean;
     preserveVanillaNormals?: boolean;
+    collectSnowContact?: boolean;
 };
 export type NpcPoseResult = DynamicNpcFrameGeometry | { busy: true };
 
@@ -35,6 +36,7 @@ export class NpcPoseJob {
             this.loader = new DynamicNpcAnimLoader(state.npcTypeLoader, state.npcModelLoader.modelLoader,
                 state.textureLoader, state.seqTypeLoader, state.seqFrameLoader, state.skeletalSeqLoader,
                 state.varManager, state.npcModelLoader, () => options);
+            this.loader.collectSnowContact = input.collectSnowContact === true;
             this.loader.setTextureIdIndexMap(new Map(input.textures));
             this.context = input.context;
         }

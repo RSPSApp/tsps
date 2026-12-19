@@ -102,8 +102,18 @@ function prepareTake(request) {
     Math.max(0, request.groundItem.getItem().getAmount() - room));
 }
 
+/**
+ * "treasure-trails:clue-gained" { player, tier }: a clue scroll reached the inventory from a box, a vessel or the floor.
+ * The trail runtimes start a new one's trail there and then, as live does: the box's clue arrives as its step's own item.
+ */
+function clueGained(player, tier) {
+  api.emitCustomEvent("treasure-trails:clue-gained", {player, tier});
+}
+
 function taken(request) {
-  if (classify(request?.itemId)?.form !== "Scroll box" || !(request.discarded > 0)) return;
+  const type = classify(request?.itemId);
+  if (type?.form === "Clue scroll") clueGained(request.player, type.tier);
+  if (type?.form !== "Scroll box" || !(request.discarded > 0)) return;
   request.player.sendMessage(request.discarded === 1
     ? "One of your scroll boxes was destroyed as you have too many of that tier."
     : "Some of your scroll boxes were destroyed as you have too many of that tier.");
@@ -189,8 +199,11 @@ function openBox(event) {
   const clue = core.ItemIdentifiers[`CLUE_SCROLL_${type.tier.toUpperCase()}_`];
   inventory.deleteAtSlot(event.slot, 1);
   inventory.adds(clue, 1);
+  clueGained(event.player, type.tier);
+  const started = inventory.getItems().find(entry => entry && classify(entry.getId())?.form === "Clue scroll"
+    && classify(entry.getId()).tier === type.tier);
   // The clue is shown in an item box, with the box's line copied to the chat.
-  Dialogue.itemBox(event.player, clue, BOX_OPENED);
+  Dialogue.itemBox(event.player, started?.getId() ?? clue, BOX_OPENED);
   return true;
 }
 
@@ -233,6 +246,7 @@ function openVessel(event) {
   if (clicked(event) !== item) return true;
   inventory.deleteAtSlot(event.slot, 1);
   for (const reward of rewards) inventory.adds(reward, 1);
+  if (!request.box) clueGained(event.player, type.tier);
   return true;
 }
 

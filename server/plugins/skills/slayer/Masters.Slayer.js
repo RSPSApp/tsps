@@ -96,8 +96,14 @@ function masterFor(definition) {
   return name ? Data.masterForNpcName(name) : null;
 }
 
-/** Whether the current task is on this master's list (Turael's replacement offer). */
+/**
+ * Whether the current task is on this master's list (Turael's replacement offer). A Krystilia task never
+ * is: it is to kill them in the Wilderness, which Turael/Aya don't ask. A user capture (rev 243, #8216) has
+ * Aya replace Krystilia's 85 skeletons, a monster on her own list, with 19 cows. The Wiki's Turael says
+ * such a request "will not work"; the recording wins.
+ */
 function onMastersList(master, task) {
+  if (Data.get().masters.get(task.masterId)?.wilderness === true) return false;
   return master.tasks.some((entry) => entry.task.id === task.taskId);
 }
 
@@ -332,8 +338,18 @@ function playSteps(player, master, npc, npcId, build) {
 function assignmentTalk(player, master) {
   const task = Tasks.current(player);
   if (task) return master.replacesTasks === true;
-  return master.wilderness === true && State.varbit(player, "slayer_wilderness_tasks_completed") === 0
+  return master.wilderness === true && neverHadWildernessTask(player)
     && !waitingElsewhere(player, master) && Tasks.meetsMaster(player, master);
+}
+
+/**
+ * "If the player has not received a Wilderness assignment before" (Transcript:Krystilia): her first task sets
+ * wilderness_master_warning (Tasks.setTask), so skipping one at Turael no longer brings the warning back (#8215).
+ * A Wilderness streak also counts, for accounts from before that varbit was set.
+ */
+function neverHadWildernessTask(player) {
+  return State.varbit(player, "wilderness_master_warning") === 0
+    && State.varbit(player, "slayer_wilderness_tasks_completed") === 0;
 }
 
 /** Plays that branch of the master's transcript, without the player asking. */
@@ -415,7 +431,7 @@ const CONDITIONS = [
   [/^If the player already has an assignment from Krystilia:/, ({ task, master }) => task != null && task.masterId === master.id],
   [/^If the player already has an assignment from another slayer master:/, ({ task, master }) => task != null && task.masterId !== master.id],
   [/^If the player has not received a Wilderness assignment before and does not have a current assignment:/,
-    ({ player, task }) => task == null && State.varbit(player, "slayer_wilderness_tasks_completed") === 0],
+    ({ player, task }) => task == null && neverHadWildernessTask(player)],
   // Mortimer: his introduction, the modifier of the task just picked, his task count.
   [/^If this is the first time talking to Mortimer:/, ({ player }) => State.varbit(player, "mortimer_introduction") === 0],
   [/^If the player has talked to Mortimer before:/, ({ player }) => State.varbit(player, "mortimer_introduction") === 1],
@@ -444,23 +460,42 @@ function answerCondition(event) {
   return null;
 }
 
+/**
+ * Turael/Aya's offer for a Krystilia task, which the transcript doesn't have: a user capture (rev 243,
+ * #8216) has Aya say these three lines for revenants, green dragons, chaos druids, hill giants and
+ * skeletons alike, in place of the offer's usual three.
+ */
+function wildernessOfferLine(player, master, task, text) {
+  if (master.replacesTasks !== true) return null;
+  const from = Data.get().masters.get(task.masterId);
+  if (from?.wilderness !== true) return null;
+  if (/^You're still hunting \[(task monster|monster)\], (you have|with) \[amount\] to go\.$/.test(text)) {
+    return `You're still hunting ${Tasks.taskName(task.task)} in the Wilderness on assignment from ${from.names[0]}, with ${task.count} to go.`;
+  }
+  if (/^Although, it's not an assignment that I'd normally give/.test(text)) {
+    return "Slaying in the Wilderness is hard - I could give you a new assignment, if you'd like.";
+  }
+  if (/^If you do get a new one, you will reset your standard task streak/.test(text)) {
+    return `If I replace your assignment, you will reset your current Wilderness task streak of ${State.varbit(player, "slayer_wilderness_tasks_completed")}. `
+      + `Is that okay? It won't affect your standard task streak of ${State.varbit(player, "slayer_tasks_completed")}.`;
+  }
+  return null;
+}
+
 /** Fills the transcripts' blanks ("[amount]", "[task monster]", "[task streak amount]", Mortimer's "[X]"). */
 function fillLine(request) {
-  if (!/\[(amount|number|task monster|monster|task streak amount|X|area)\]/.test(request.text ?? "")) return;
   const master = masterFor(request.definition);
   if (!master) return;
   const task = Tasks.current(request.player);
+  const offer = task && wildernessOfferLine(request.player, master, task, request.text ?? "");
+  if (offer) {
+    request.text = offer;
+    return;
+  }
+  if (!/\[(amount|number|task monster|monster|task streak amount|X|area)\]/.test(request.text ?? "")) return;
   const streak = State.varbit(request.player, "slayer_tasks_completed");
   // Turael's offer names both streaks (rsprox: "standard task streak of 1 ... Wilderness task streak of 13").
   const wildernessStreak = State.varbit(request.player, "slayer_wilderness_tasks_completed");
-  // Ours: the transcript only has the standard-task line; replacing a Krystilia task resets the
-  // Wilderness streak instead (Wiki, Slayer reward point), so the line names the two the other way round.
-  const wildernessTask = task != null && Data.get().masters.get(task.masterId)?.wilderness === true;
-  if (wildernessTask) {
-    request.text = request.text.replace(
-      /reset your standard task streak of \[task streak amount\]\. Is that okay\? It won't affect your Wilderness task streak of \[task streak amount\]\./,
-      `reset your Wilderness task streak of ${wildernessStreak}. Is that okay? It won't affect your standard task streak of ${streak}.`);
-  }
   request.text = request.text
     .replace(/Wilderness task streak of \[task streak amount\]/g, `Wilderness task streak of ${wildernessStreak}`)
     .replace(/\[task streak amount\]/g, String(streak))
@@ -688,7 +723,7 @@ function choice(event) {
 function talkToAssignment(event, master) {
   const { player } = event;
   if (Tasks.current(player)) return false;
-  if (master.wilderness === true && State.varbit(player, "slayer_wilderness_tasks_completed") === 0) return false;
+  if (master.wilderness === true && neverHadWildernessTask(player)) return false;
   const steps = [
     { player: ASSIGNMENT_OPTION },
     { type: "action", action: "slayer_assignment", target: master.names[0], text: praises(master) ? PRAISE : "" },

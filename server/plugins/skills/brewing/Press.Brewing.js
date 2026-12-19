@@ -129,7 +129,7 @@ const onPress = (player, press) => {
  * spotanim are the cache's by their names, the spotanim goes to this player alone (whose full press it
  * shows) and a run cut short (a death) puts them back off the press too.
  */
-function climb(player, press) {
+function climb(player, press, onDone = null) {
   const { Graphic, Location } = core();
   const from = player.getLocation();
   const back = [from.getX(), from.getY(), from.getZ()];
@@ -148,6 +148,7 @@ function climb(player, press) {
     { wait: 1 },
   ], { keepAnimation: true, onFinish: (completed) => {
     if (!completed && onPress(player, press)) player.moveTo(new Location(...back));
+    onDone?.(completed);
   } });
 }
 
@@ -199,3 +200,5 @@ module.exports = function attachPress(api) {
 };
 
 module.exports._test = { TEXT, CRUSH_TICKS };
+/** The crush on the press, for content that crushes something else there (Mourning's End Part I's rotten apples). */
+Object.assign(module.exports, { climb, pressAt });

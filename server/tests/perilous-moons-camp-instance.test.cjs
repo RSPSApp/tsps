@@ -609,6 +609,20 @@ function playOut(f, done, limit = 80) {
 }
 const ownNpcs = (f, id) => [...core.World.getNpcs()].filter((n) => n && n.getId() === id && n.getOwner?.() === f.player);
 
+test("Locate: clicking the summoned Eyatlalli during her first dialogue still finishes it (#8559)", async (t) => {
+  const f = gatherer(t, 17, [1484, 9694, 0]);
+  PM.emitItemAction({ player: f.player, item: new core.Item(ITEMS.INFUSED_WATER, 1), itemId: ITEMS.INFUSED_WATER, option: "Locate", slot: 0, clickType: 2, handled: false });
+  ticks(f, 3);
+  assert.equal(f.player.getDialogueManager().isActive(), true, "her Locate conversation is open");
+  const eyatlalli = ownNpcs(f, 12866)[0];
+  assert.ok(eyatlalli, "the summoned Eyatlalli is clickable");
+  await f.connection.dispatch([{ type: "npc_option", index: eyatlalli.getIndex(), clickType: 1 }]);
+  tick(f);
+  playOut(f, () => ownNpcs(f, 12866).length === 0);
+  assert.equal(quest().getStage(f.player), 19);
+  assert.equal(f.player.getMovementQueue().isMovementBlocked(), false);
+});
+
 test("Locate: Eyatlalli appears, throws the player back, talks and goes (#6902, rec 1693 ticks 1921-1947)", async (t) => {
   const f = gatherer(t, 17, [1484, 9694, 0]);
   PM.emitItemAction({ player: f.player, item: new core.Item(ITEMS.INFUSED_WATER, 1), itemId: ITEMS.INFUSED_WATER, option: "Locate", slot: 0, clickType: 2, handled: false });

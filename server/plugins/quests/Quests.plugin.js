@@ -120,6 +120,7 @@ module.exports = {
     require("./Equipment.Quests")(api);
     require("./Shops.Quests")(api);
     require("./QuestRuntime").registerQuestWidgets(api);
+    require("./QuestScenes").init(api.core);
     require("./ChatheadAnimations.QuestRuntime")(api);
     for (const quest of questsForWorld(api.core)) {
       const questApi = api.withProfileLabel?.(`Quests/${quest}`) ?? api;

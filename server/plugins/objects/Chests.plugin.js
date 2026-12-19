@@ -29,6 +29,7 @@ const MORE_PAIRS = [
   ["fai_varrock_chest_closed", "fai_varrock_chest_open"], // 5108, 5109
   ["chestclosedgold", "chestopengold"], // 376, 379; issue 8022 (chestclosedgold_noop 34942 stays inert)
   ["burgh_chest_closed", "burgh_chest_open"], // 12768, 12769; Burgh.InAidOfTheMyreque.js answers its Search
+  ["shutcandlechest", "opencandlechest"], // 2632, 2633: Scarface Pete's treasure room; HeroesQuest.Quest.js answers its Search
 ];
 
 const SEARCH_NOTHING = "You search the chest but find nothing.";

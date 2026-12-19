@@ -203,6 +203,27 @@ test("no minigame script carries trigger logic: when bots come is a plan's busin
   }
 });
 
+test("the top Bounty Hunter band draws eligible builds and still honours an explicit index", async t => {
+  require("./helpers/sdk-core.cjs");
+  await require("../dist/game/cache/CachePipeline").CachePipeline.initialize(SERVER);
+  const { stateKitSetup } = require(DIR + "../pvp/PvpLoadoutPolicy.BotScripts");
+  const { rows } = require("../plugins/bots/plans/bounty-hunter.json");
+  const row = rows.find(row => row.params.band === "121-126");
+  const roll = t.mock.method(Math, "random", () => 0);
+  function build(style, random, index = row.params.index) {
+    roll.mock.mockImplementation(() => random);
+    const state = { home: centre(BH.FORT), pvp: {} };
+    BH.bountyHunter.prepare({ state, params: { ...row.params, profile: "tier", style, index } });
+    const setup = stateKitSetup(state, BH.bountyHunter.adjustKit);
+    return { kit: state.pvp.kitId, gear: setup.equipment };
+  }
+  assert.notEqual(build("hybrid", 0).kit, build("hybrid", 0.99).kit);
+  assert.equal(build("hybrid", 0, 0).kit, build("hybrid", 0.99, 0).kit);
+  for (const style of ["melee", "range"]) {
+    assert.notDeepEqual(build(style, 0.4).gear, build(style, 0.99).gear);
+  }
+});
+
 test("Castle Wars login leaves food, headgear and capes out without requesting another preset", async () => {
   require("./helpers/sdk-core.cjs");
   await require("../dist/game/cache/CachePipeline").CachePipeline.initialize(SERVER);

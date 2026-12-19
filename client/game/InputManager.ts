@@ -1284,6 +1284,10 @@ export class InputManager {
         if (!this.element) return;
         // If the event target is within our element, the element's own onMouseMove handles it.
         if (this.element.contains(event.target as Node)) return;
+        // The same gates as the canvas's own moves: an input filter (an overlay drag) or a
+        // touch's synthetic mouse events must not turn the camera from outside the canvas either.
+        if (this.filterInput("mouseMoved", event)) return;
+        if (this.shouldSuppressSyntheticMouse()) return;
 
         const [x, y] = getMousePos(this.element, event);
         this.idleTime = 0;

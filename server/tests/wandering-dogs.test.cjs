@@ -12,7 +12,7 @@ const { PlayerSession } = require('../dist/net/PlayerSession');
 const { ClientConnection } = require('../dist/net/NetworkBuilder');
 const WanderingDogs = require('../plugins/npcs/WanderingDogs.plugin.js');
 
-// Samoyed (wandering) at its captured spawn (rsprox local 1002282).
+// A tile the Samoyed (wandering) was recorded on (rsprox local 1002282).
 const TILE = [2816, 3070];
 const STAGE_ATTRIBUTE = 'quest.a_ruff_situation.stage';
 const COMPLETE = 120;
@@ -132,6 +132,31 @@ test('each dog wanders over its recorded and Wiki roaming area from a free spawn
         `${s.name} box ${s.x - r}-${s.x + r} x ${s.y - r}-${s.y + r} must cover ${minX}-${maxX} x ${minY}-${maxY}`);
     }
     core.RegionManager.loadMapFiles(s.x, s.y);
-    assert.equal(core.RegionManager.getClipping(s.x, s.y, 0, null) & 0x200100, 0, `${s.name} spawn tile ${s.x},${s.y} is blocked`);
+    assert.equal(core.RegionManager.getClipping(s.x, s.y, 0, null) & core.RegionManager.BLOCKED_MASK, 0, `${s.name} spawn tile ${s.x},${s.y} is blocked`);
+  }
+});
+
+// Walls around a tile don't show in its own clipping, so walk each dog with the real wander and step code.
+test('no dog is walled in at its spawn: its walks span at least its radius on both axes', t => {
+  const spawns = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../data/definitions/npc-spawns.json'), 'utf8'));
+  let seed = 1;
+  t.mock.method(Math, 'random', () => (seed = seed * 16807 % 2147483647) / 2147483647);
+  for (const id of Object.keys(ROAMING)) {
+    const s = spawns.find(row => row.id === Number(id));
+    for (const dx of [-s.wanderRadius, s.wanderRadius]) for (const dy of [-s.wanderRadius, s.wanderRadius]) core.RegionManager.loadMapFiles(s.x + dx, s.y + dy);
+    const npc = core.NPC.create(s.id, new core.Location(s.x, s.y, 0));
+    npc.getMovementCoordinator().setRadius(s.wanderRadius);
+    let west = s.x, east = s.x, south = s.y, north = s.y;
+    for (let roll = 0; roll < 400; roll++) {
+      npc.getMovementCoordinator().wander();
+      for (let step = 0; step < 60; step++) {
+        npc.getMovementQueue().process();
+        const at = npc.getLocation();
+        west = Math.min(west, at.getX()); east = Math.max(east, at.getX());
+        south = Math.min(south, at.getY()); north = Math.max(north, at.getY());
+      }
+    }
+    assert.ok(east - west >= s.wanderRadius && north - south >= s.wanderRadius,
+      `${s.name} from ${s.x},${s.y} r${s.wanderRadius} only reaches ${west}-${east} x ${south}-${north}`);
   }
 });

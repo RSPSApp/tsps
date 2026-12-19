@@ -39,14 +39,16 @@ The plugin reads the visible id and varbit from the cache, so the table is for r
 Each dog spawns as its multinpc. The spawn tile is the centre of the dog's roaming area: the
 smallest box around both the tiles it was recorded on (rsprox `local` recordings) and its Wiki
 `map1` rectangle. The wander radius is half that box's longer side, since tsps wander boxes are
-square (`spawn ± radius`). Chihuahua and Shiba sit one tile off the centre, which is blocked.
+square (`spawn ± radius`). Two dogs are off the centre: the Shiba by one tile, because the centre is
+blocked, and the Chihuahua by seven, because the centre is inside a walled ruin it can't walk out
+of. It spawns on the open shore east of the ruin instead.
 
 | Dog | Spawn | Radius | Recorded (recording) | Wiki rectangle |
 | --- | --- | --- | --- | --- |
 | Border Collie | 2925,3300 | 40 | 2915-2950, 3281-3320 (1002189) | 2900-2940, 3260-3340 |
 | Corgi | 2625,3312 | 32 | 2609-2648, 3280-3318 (1002152) | 2602-2624, 3289-3343 |
 | Greyhound | 1627,3466 | 26 | 1604-1641, 3473-3491 (1002391) | 1602-1652, 3440-3490 |
-| Chihuahua | 3508,3049 | 31 | none | 3496-3518, 3020-3080 |
+| Chihuahua | 3514,3050 | 31 | none | 3496-3518, 3020-3080 |
 | Samoyed | 2792,3097 | 36 | 2756-2827, 3070-3129 (1002282) | 2765-2825, 3065-3125 |
 | Bernese Mountain Dog | 2710,3699 | 32 | 2693-2727, 3667-3712 (1001812) | 2690-2730, 3670-3730 |
 | Shiba | 1625,2986 | 41 | 1598-1634, 2986-3017 (1002597) | 1586-1666, 2955-3005 |

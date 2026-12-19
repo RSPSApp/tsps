@@ -28783,7 +28783,7 @@
   {"level":0,"name":"Luke","x":2074,"y":2711,"id":1555,"source":"wiki","wanderRadius":2},
   {"level":0,"name":"Shipyard Engineer","x":2068,"y":2721,"id":3906,"source":"wiki","wanderRadius":0,"direction":3},
   {"level":0,"name":"Cat","x":2067,"y":2718,"id":4290,"source":"wiki"},
-  {"level":0,"name":"Chihuahua","x":3508,"y":3049,"id":16397,"source":"wiki","wanderRadius":31},
+  {"level":0,"name":"Chihuahua","x":3514,"y":3050,"id":16397,"source":"wiki","wanderRadius":31},
   {"level":0,"name":"Border Collie","x":2925,"y":3300,"id":16399,"source":"rsprox:1002189","wanderRadius":40},
   {"level":0,"name":"Corgi","x":2625,"y":3312,"id":16401,"source":"rsprox:1002152","wanderRadius":32},
   {"level":0,"name":"Greyhound","x":1627,"y":3466,"id":16403,"source":"rsprox:1002391","wanderRadius":26},

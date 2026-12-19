@@ -2715,7 +2715,9 @@ animation and the completing flower also blooms. See [Vale Totems](../../docs/va
 - **One-off uses and places** (overlay): Saradomin's light consumed, a gold ring lost in the Volcanic
   Forge, a herring on the Grand Tree, sweets to a ghast (`novelty:used`, `items/NoveltyUses`); a mithril
   bar at Mount Karuulm's Volcanic Furnace; a dense Tai Bwo Wannai jungle cut to its last stage; buying a
-  Paramaya ticket (ours: no sleeping scene exists).
+  Paramaya ticket spent at the inn's dormitory ladder (`paramaya-inn:dormitory-entered`, `areas/ParamayaInn`: the
+  barman takes the ticket and the climb follows, as rsprox 242/930036 ticks 6171-6175, 237/01102 and 227/00090 show;
+  buying one awards nothing; ours: no sleeping scene exists).
 - **NPC errands and Peer** (overlay): Arnold's cabbage, a beer at the Old Nite, 20 iron sheets sold to
   Franklin (after Swan Song) and Longramble fed through The Path of Glouphrie (`npc-errand:done`, `npcs/NpcErrands`); Malignius' mushroom line; a deposit in
   Peer the Seer's box (`bank:deposit-box-deposited` with `source`); the headbang emote by Ket'sal K'uk.

@@ -4428,9 +4428,25 @@ test("a dense jungle cleared, a Paramaya ticket bought, mithril smelted at the V
   }
   assert.equal(f.player.getInventory().getAmount(619), 1, "a ticket");
   assert.equal(f.player.getInventory().getAmount(995), 65);
-  assert.ok(done(f, "sleep-in-paramaya-inn"));
+  assert.ok(!done(f, "sleep-in-paramaya-inn"), "buying the ticket is not sleeping (rsprox 237/01102 tick 13811 vs 13840)");
   PM.emitCustomEvent("skills:produced", { player: f.player, itemId: item("Mithril bar"), amount: 1 });
   assert.ok(!done(f, "smelt-a-mithril-bar-in-a-volcanic-fissure"), "no volcanic furnace here");
+});
+
+test("Paramaya Inn: the ticket is spent at the dormitory ladder, which awards the task (rsprox 242/930036 tick 6173)", async (t) => {
+  core.RegionManager.loadMapFiles(2861, 2995);
+  const ladder = core.CacheDefinitions.getLocId("paramayaladderup");
+  assert.equal(ladder, 2268);
+  // With no ticket the ladder's own answer stands and nothing is awarded.
+  const none = pactsCharacter(t, [2861, 2995, 1]);
+  await objectOption(t, none, ladder, "Climb-up", 8);
+  assert.ok(!done(none, "sleep-in-paramaya-inn"), "no ticket, no award");
+  const f = pactsCharacter(t, [2861, 2995, 1]);
+  f.player.getInventory().adds(619, 2);
+  await objectOption(t, f, ladder, "Climb-up", 8);
+  assert.ok(done(f, "sleep-in-paramaya-inn"), `${f.messages}`);
+  assert.equal(f.player.getInventory().getAmount(619), 1, "one ticket taken, one kept");
+  assert.equal(f.player.getLocation().getZ(), 2, "the climb follows");
 });
 
 test("Kaleb refuses before the purchase message when coins or ticket space are missing", (t) => {

@@ -96,6 +96,13 @@ const CAPTURE_CONFIRMED_REPLACEMENTS = new Map([
   // Half a redberry pie, listed as the whole pie
   ["2333:3042:3952:0", 2325],
 ]);
+// Wiki tiles that live recordings place one tile away (a normal-world recording beats the Wiki,
+// docs/quests/clock-tower/README.md): the white cog is added on 2577,9655 in rsprox 242/912009 (tick 10872, five
+// more adds and the pickup at 11471), 242/912116 and 242/912233, the Wiki lists it on 2578,9655.
+// Keyed by the source row, valued by the tile the spawn takes; the legacy definition moves with it.
+const CAPTURE_CONFIRMED_TILES = new Map([
+  ["20:2578:9655:0", { x:2577, y:9655 }],
+]);
 // Rows inside instanced areas whose plugins build the floor per player or party.
 const OWNED_LOCATIONS = [
   ["[[Hallowed Sepulchre]]", "HallowedSepulchre per-player floor template integration required"],
@@ -238,6 +245,14 @@ export function importSpawns(source, existing) {
   if (source.schema !== 1 || !Array.isArray(source.rows) || !Array.isArray(existing)) {
     throw new Error("Expected source schema1 and an array of existing definitions");
   }
+  source = { ...source, rows: source.rows.map(row => {
+    const tile = CAPTURE_CONFIRMED_TILES.get(rowKey(row));
+    return tile ? { ...row, ...tile, wikiTile:{ x:row.x, y:row.y } } : row;
+  }) };
+  existing = existing.map(d => {
+    const tile = CAPTURE_CONFIRMED_TILES.get(definitionKey(d));
+    return tile ? { ...d, location:{ ...d.location, ...tile } } : d;
+  });
   const aliasConflicts = conflictingCaseAliases(source.rows);
   const reconciled = reconcilePickupReplacements(source.rows.filter(row => !aliasConflicts.has(row)), existing);
   existing = reconciled.definitions;

@@ -344,6 +344,22 @@ test("a capture-confirmed tile swaps its legacy item in place; other occupants s
  assert.deepEqual(coins.definitions,[axe]);
 });
 
+test("a capture-confirmed tile moves the source row and its legacy spawn together, once",()=>{
+ const white=row({page:"White cog",id:20,x:2578,y:9655,quantity:1,members:true,location:"[[Clock Tower Dungeon]]"});
+ const legacy={id:20,location:{x:2578,y:9655,z:0},amt:1,respawn:100,members:true,description:"UNDIFINED"};
+ const result=importSpawns(source([white]),[legacy]);
+ assert.deepEqual(result.definitions,[{...legacy,location:{x:2577,y:9655,z:0}}]);
+ assert.equal(result.report.counts["existing-exact"],1);
+ assert.deepEqual(importSpawns(source([white]),result.definitions).definitions,result.definitions);
+ const elsewhere={...legacy,location:{x:2600,y:9655,z:0}};
+ assert.deepEqual(importSpawns(source([white]),[elsewhere]).definitions.find(d=>d.location.x===2600),elsewhere,"another tile is not moved");
+});
+
+test("committed white cog spawns where the recordings add it",()=>{
+ const data=JSON.parse(readFileSync(new URL("../data/definitions/ground-items.json",import.meta.url),"utf8"));
+ assert.deepEqual(data.filter(d=>d.id===20).map(d=>d.location),[{x:2577,y:9655,z:0}]);
+});
+
 test("committed swapped tiles hold only the item the captures show",()=>{
  const data=JSON.parse(readFileSync(new URL("../data/definitions/ground-items.json",import.meta.url),"utf8"));
  const at=(x,y,z=0)=>data.filter(d=>d.location.x===x&&d.location.y===y&&d.location.z===z).map(d=>d.id);

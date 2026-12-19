@@ -1793,7 +1793,7 @@
   {"id":239,"location":{"x":2262,"y":3168,"z":0},"amt":1,"respawn":10,"members":true,"description":"Isafdar"},
   {"id":239,"location":{"x":3214,"y":3809,"z":0},"amt":1,"respawn":10,"members":true,"description":"Wilderness"},
   {"id":239,"location":{"x":3218,"y":3812,"z":0},"amt":1,"respawn":10,"members":true,"description":"Wilderness"},
-  {"id":20,"location":{"x":2578,"y":9655,"z":0},"amt":1,"respawn":100,"members":true,"description":"UNDIFINED"},
+  {"id":20,"location":{"x":2577,"y":9655,"z":0},"amt":1,"respawn":100,"members":true,"description":"UNDIFINED"},
   {"id":245,"location":{"x":2930,"y":3515,"z":0},"amt":1,"respawn":50,"description":"Asgarnia"},
   {"id":245,"location":{"x":2938,"y":3517,"z":1},"amt":1,"respawn":50,"description":"Asgarnia"},
   {"id":245,"location":{"x":2950,"y":3824,"z":0},"amt":1,"respawn":50,"description":"Wilderness"},

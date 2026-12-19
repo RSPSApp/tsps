@@ -39,7 +39,7 @@ Ticks are the capture's.
   it at 2571,3241,2; down from the top at 2572,3242,1. tsps lands within a tile of these, which the loc
   teleport sync counts as the same landing (docs/loc-teleports.md).
 - **Cogs.** The four cogs and the rat poison are ground spawns (red 2583,9613; blue 2574,9633; black
-  2613,9639; white 2577,9655 in the capture, 2578,9655 on the Wiki, which tsps keeps; rat poison
+  2613,9639; white 2577,9655 (the capture; the Wiki says 2578,9655); rat poison
   2564,9662). Taken ones were back 91 ticks later (blue 11143 -> 11234, rat poison 11377 -> 11468); tsps
   keeps the Wiki import's 100. Using a cog on its spindle: "The cog fits perfectly." and the next stage,
   red on the ground floor (2568,3243), blue on the first floor (2569,3240,1), white on the top floor
@@ -96,7 +96,7 @@ Kojo" transcript's. "Brother Kojo has given you a watch." is an item box (193) s
 
 - The gate's box: the recording says "loose of its hinges", the transcript "loose its hinges"; tsps
   shows the transcript's (the Wiki wins on stated text).
-- The white cog lies at 2577,9655 in the recording, 2578,9655 on the Wiki.
+- The white cog lies at 2577,9655 in the recording (rsprox 242/912009 tick 10872, 912116, 912233) and 2578,9655 on the Wiki; the recording wins, through `CAPTURE_CONFIRMED_TILES` in `server/scripts/import-osrs-ground-spawns.mjs`.
 
 ## Findings
 

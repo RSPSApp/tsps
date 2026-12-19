@@ -28,15 +28,15 @@ module.exports = function registerSdkTools(ctx, { emit }) {
     emit("sdk:create", sdkEvent);
     let world = null;
     try {
-      const p = sdkEvent.sdk.read.getPlayer();
-      world = { x: p.x, y: p.y, z: p.z, hitpoints: p.hitpoints, busy: p.busy, open: p.open, dialog: sdkEvent.sdk.read.getDialog(), messages: sdkEvent.sdk.read.takeMessages() };
+      const p = sdkEvent.sdk.client.read.getPlayer();
+      world = { x: p.x, y: p.y, z: p.z, hitpoints: p.hitpoints, busy: p.busy, open: p.open, dialog: sdkEvent.sdk.client.read.getDialog(), messages: sdkEvent.sdk.client.read.takeMessages() };
     } catch { /* logged out */ }
     return { ...summary, world };
   };
 
   tool(
     "execute_code",
-    "Run JavaScript against the player SDK as an async function body; `return` a value to see it. In scope: sdk with four groups (plugins/player-sdk/API.md lists each; read one group at a time): sdk.read (raw reads: getState, getPlayer, getInventory, findNearbyNpc/Loc, getGroundItems, getDialog, getChat, takeMessages, ...), sdk.write (one client click each: send, walk, interactNpc/Loc, useItem, ...), sdk.queries (derived reads: canAttack, maxHit, findPath, planTravel, bestTool, ...), sdk.actions (composed writes: walkTo, interactNpc/Loc, talkTo, navigateDialog, openBank, withdrawItem, depositItem, buyFromShop, attack, eatFood, chopTree, mineRock, fish, placeGEOffer, trade, ...; and the waits: waitForTicks, waitForCondition, waitForSettle, checkpoint), sdk.admin (prototyping only, never in a saved script, plan or draft: server reads of any player, setup(handle, accountSetup), ...), sdk.plan (prototype plans and triggers: list, defineTrigger, ...), log(...), params, state (kept between runs). There is no separate actions variable. A new run for the same player stops the running one. Waits for the end up to waitSeconds; a longer run keeps going (see execution_status).",
+    "Run JavaScript against the player SDK as an async function body; `return` a value to see it. In scope: sdk with four groups (plugins/player-sdk/API.md lists each; read one group at a time): sdk.client.read (raw reads: getState, getPlayer, getInventory, findNearbyNpc/Loc, getGroundItems, getDialog, getChat, takeMessages, ...), sdk.client.write (one client click each: send, walk, interactNpc/Loc, useItem, ...), sdk.client.queries (derived reads: canAttack, maxHit, findPath, planTravel, bestTool, ...), sdk.client.actions (composed writes: walkTo, interactNpc/Loc, talkTo, navigateDialog, openBank, withdrawItem, depositItem, buyFromShop, attack, eatFood, chopTree, mineRock, fish, placeGEOffer, trade, ...; and the waits: waitForTicks, waitForCondition, waitForSettle, checkpoint), sdk.admin (prototyping only, never in a saved script, plan or draft: server reads of any player, setup(handle, accountSetup), ...), sdk.plan (prototype plans and triggers: list, defineTrigger, ...), log(...), params, state (kept between runs). There is no separate actions variable. A new run for the same player stops the running one. Waits for the end up to waitSeconds; a longer run keeps going (see execution_status).",
     {
       player, code: z.string().min(1), params: z.record(z.any()).default({}),
       waitSeconds: z.number().min(0).max(MAX_WAIT_SECONDS).default(DEFAULT_WAIT_SECONDS),
@@ -84,7 +84,7 @@ module.exports = function registerSdkTools(ctx, { emit }) {
 
   tool(
     "define_script",
-    "A draft script, in memory only: try a bot script as a plan row without a server restart or a file. `code` is an async function body like execute_code's (sdk, log, params, state; it runs on one player; actions are sdk.actions). `params` (optional) are the script's parameters like a script file's: { name: { type: number|string|boolean|choice, label?, default?, choices?, min?, max? } }. Use it as a row's `script` in bot_plan op run (inline plan or rows); define it again with the same id to change it live (the bots running it start again with the new code). It shows in list_scripts with draft: true, is gone after a restart and cannot be in a saved plan (bot_plan op save refuses it): when it works, write it as a script file in plugins/bots/bot-scripts.",
+    "A draft script, in memory only: try a bot script as a plan row without a server restart or a file. `code` is an async function body like execute_code's (sdk, log, params, state; it runs on one player; actions are sdk.client.actions). `params` (optional) are the script's parameters like a script file's: { name: { type: number|string|boolean|choice, label?, default?, choices?, min?, max? } }. Use it as a row's `script` in bot_plan op run (inline plan or rows); define it again with the same id to change it live (the bots running it start again with the new code). It shows in list_scripts with draft: true, is gone after a restart and cannot be in a saved plan (bot_plan op save refuses it): when it works, write it as a script file in plugins/bots/bot-scripts.",
     {
       id: z.string().describe("1-48 lowercase letters, digits or _, starting with a letter"),
       name: z.string().optional(), description: z.string().optional(),

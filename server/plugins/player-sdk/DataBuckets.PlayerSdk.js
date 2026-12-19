@@ -8,7 +8,7 @@
 //                    a ceiling that only goes down (tests/player-sdk-data.test.cjs), the goal is none
 //
 // Nothing here is live state, and a script, a draft and a plan read the same object: it does not depend on any one player.
-// The entries that moved here from `sdk.read` (Reads.PlayerSdk DATA_METHODS) are methods of the query engine of the world; the
+// The entries that moved here from `sdk.client.read` (Reads.PlayerSdk DATA_METHODS) are methods of the query engine of the world; the
 // entries `sdk.data` always had (Data.PlayerSdk) keep their flat paths and are listed in their bucket too.
 
 const { DATA_METHODS } = require("./Reads.PlayerSdk");

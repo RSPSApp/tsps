@@ -30,16 +30,16 @@ function once(key, nowMs) {
 function observe(S, nowMs = Date.now()) {
   DamageMemory.observe(S, nowMs);
   const events = [];
-  const self = S.read.self();
-  for (const player of [self, ...(S.read.nearbyPlayers(self) ?? [])]) {
-    if (!player || !S.read.isPlayer(player)) continue;
-    const key = lower(S.read.name(player));
+  const self = S.client.read.self();
+  for (const player of [self, ...(S.client.read.nearbyPlayers(self) ?? [])]) {
+    if (!player || !S.client.read.isPlayer(player)) continue;
+    const key = lower(S.client.read.name(player));
     const before = lastTurn.get(key) ?? {};
-    const target = S.read.target(player) && S.read.isPlayer(S.read.target(player)) ? S.read.target(player) : null;
-    const prayers = S.read.overheadPrayers(player) ?? [];
-    const ratio = S.read.healthRatio(player);
-    const dead = ratio <= 0 || S.read.dying(player) === true;
-    if (target && lower(S.read.name(target)) !== before.target && once(`attack|${key}|${lower(S.read.name(target))}`, nowMs)) {
+    const target = S.client.read.target(player) && S.client.read.isPlayer(S.client.read.target(player)) ? S.client.read.target(player) : null;
+    const prayers = S.client.read.overheadPrayers(player) ?? [];
+    const ratio = S.client.read.healthRatio(player);
+    const dead = ratio <= 0 || S.client.read.dying(player) === true;
+    if (target && lower(S.client.read.name(target)) !== before.target && once(`attack|${key}|${lower(S.client.read.name(target))}`, nowMs)) {
       events.push({ type: "attack", attacker: player, target });
     }
     for (const prayerId of data().protectionPrayers) {
@@ -52,11 +52,11 @@ function observe(S, nowMs = Date.now()) {
     }
     if (dead && !before.dead && once(`dying|${key}`, nowMs)) {
       // The one seen hitting them last, who is still standing there.
-      const killer = DamageMemory.damagersOf(S, player, nowMs).map((entry) => entry.handle).filter((handle) => handle && handle !== player && S.read.healthRatio(handle) > 0).at(-1) ?? null;
+      const killer = DamageMemory.damagersOf(S, player, nowMs).map((entry) => entry.handle).filter((handle) => handle && handle !== player && S.client.read.healthRatio(handle) > 0).at(-1) ?? null;
       events.push({ type: "dying", player, killer });
       if (killer) events.push({ type: "defeated", killer, victim: player });
     }
-    lastTurn.set(key, { target: target ? lower(S.read.name(target)) : null, prayers: [...prayers], ratio, dead });
+    lastTurn.set(key, { target: target ? lower(S.client.read.name(target)) : null, prayers: [...prayers], ratio, dead });
   }
   return events;
 }

@@ -69,7 +69,7 @@ function spawn(t, id, [x, y], hitpoints) {
 
 async function fighter(t, weapon) {
   const s = await scenario(t, { at: PLAYER_TILE, skills: FIGHTER, equipment: [weapon], specialEnergy: 100 });
-  s.sdk.read.getNearbyNpcs(); // the client starts reading the NPCs it is sent
+  s.sdk.client.read.getNearbyNpcs(); // the client starts reading the NPCs it is sent
   await s.ticks(1);
   return s;
 }
@@ -77,8 +77,8 @@ async function fighter(t, weapon) {
 /** Orb, then Attack: steps until the special has resolved (drained or refused). Returns the tick it did. */
 async function castAt(s, npc, seen) {
   await s.ticks(1); // the client sees the NPC
-  s.sdk.write.specialAttack();
-  s.sdk.write.interactNpc(npc.getIndex(), "Attack");
+  s.sdk.client.write.specialAttack();
+  s.sdk.client.write.interactNpc(npc.getIndex(), "Attack");
   for (let tick = 1; tick <= 12; tick++) {
     await s.ticks(1);
     if (s.player.getSpecialPercentage() < 100 || seen.messages.length > 0) return tick;
@@ -162,10 +162,10 @@ test("a walk click on the tick after the cast is ignored, and one a tick later i
   const player = spy(t, s.player);
   await castAt(s, npc, player);
   const at = s.player.getLocation().clone();
-  s.sdk.write.walk(PLAYER_TILE[0] - 3, PLAYER_TILE[1]);
+  s.sdk.client.write.walk(PLAYER_TILE[0] - 3, PLAYER_TILE[1]);
   await s.ticks(1);
   assert.ok(s.player.getLocation().equals(at), "the click on the hold's tick does not move the player");
-  s.sdk.write.walk(PLAYER_TILE[0] - 3, PLAYER_TILE[1]);
+  s.sdk.client.write.walk(PLAYER_TILE[0] - 3, PLAYER_TILE[1]);
   await s.ticks(1);
   assert.ok(!s.player.getLocation().equals(at), "a click on the next tick does");
 });
@@ -306,7 +306,7 @@ test("anything without a held form, and a vampyre held already, gets the wrong-t
 test("a second cast on the same tick gets the wrong-target message and costs nothing", async (t) => {
   const first = await fighter(t, "Blisterwood flail");
   const second = await scenario(t, { at: [3731, 3358], skills: FIGHTER, equipment: [ItemIdentifiers.ROD_OF_IVANDIS_5_], specialEnergy: 100 });
-  second.sdk.read.getNearbyNpcs();
+  second.sdk.client.read.getNearbyNpcs();
   const ids = cacheIds(first.core);
   const npc = spawn(t, ids.juvenile, NPC_TILE, 30);
   const projectiles = projectilesSent(t);
@@ -314,8 +314,8 @@ test("a second cast on the same tick gets the wrong-target message and costs not
   const other = spy(t, second.player);
   await first.ticks(1);
   for (const s of [first, second]) {
-    s.sdk.write.specialAttack();
-    s.sdk.write.interactNpc(npc.getIndex(), "Attack");
+    s.sdk.client.write.specialAttack();
+    s.sdk.client.write.interactNpc(npc.getIndex(), "Attack");
   }
   for (let tick = 0; tick < 12 && first.player.getSpecialPercentage() === 100; tick++) await first.ticks(1);
   assert.equal(first.player.getSpecialPercentage(), 90, "the first cast holds");
@@ -346,7 +346,7 @@ test("a vampyre gone before the hold lands takes no projectile and no rod charge
 test("a hold that never lands keeps the vampyre from other casts for that tick only", async (t) => {
   const first = await fighter(t, "Blisterwood flail");
   const second = await scenario(t, { at: [3731, 3358], skills: FIGHTER, equipment: ["Blisterwood flail"], specialEnergy: 100 });
-  second.sdk.read.getNearbyNpcs();
+  second.sdk.client.read.getNearbyNpcs();
   const ids = cacheIds(first.core);
   const npc = spawn(t, ids.juvenile, NPC_TILE, 30);
   const one = spy(t, first.player);
@@ -356,8 +356,8 @@ test("a hold that never lands keeps the vampyre from other casts for that tick o
   await first.ticks(1);
   first.player.setRegistered(true);
   assert.equal(npc.getId(), ids.juvenile, "no hold");
-  second.sdk.write.specialAttack();
-  second.sdk.write.interactNpc(npc.getIndex(), "Attack");
+  second.sdk.client.write.specialAttack();
+  second.sdk.client.write.interactNpc(npc.getIndex(), "Attack");
   await first.ticks(1);
   assert.deepEqual(other.messages, [], "a cast on the next tick is not refused");
   assert.equal(second.player.getSpecialPercentage(), 90);

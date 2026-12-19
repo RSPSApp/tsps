@@ -397,23 +397,23 @@ test("canPray follows the unlocks the server enforces, so a bot falls back to a 
     asTurn(playerServer(bot), () => {
       const S = require("../plugins/bots/bot-scripts/pvp/Game.BotScripts").server();
       // 99 Prayer and Defence, no Knight Waves and no scroll: the prayer book greys these out.
-      assert.equal(S.queries.canPray(bot, PrayerHandler.PIETY), false);
-      assert.equal(S.queries.canPray(bot, PrayerHandler.CHIVALRY), false);
-      assert.equal(S.queries.canPray(bot, PrayerHandler.RIGOUR), false);
-      assert.equal(S.queries.canPray(bot, PrayerHandler.ULTIMATE_STRENGTH), true);
+      assert.equal(S.client.queries.canPray(bot, PrayerHandler.PIETY), false);
+      assert.equal(S.client.queries.canPray(bot, PrayerHandler.CHIVALRY), false);
+      assert.equal(S.client.queries.canPray(bot, PrayerHandler.RIGOUR), false);
+      assert.equal(S.client.queries.canPray(bot, PrayerHandler.ULTIMATE_STRENGTH), true);
       // The client learns an unlock from the varbit the server sends (PrayerUnlocks syncUnlocks).
       bot.setAttribute("prayer:rigour-unlocked", true);
       PM.emitCustomEvent("prayer:sync-unlocks", { player: bot });
-      assert.equal(S.queries.canPray(bot, PrayerHandler.RIGOUR), true);
+      assert.equal(S.client.queries.canPray(bot, PrayerHandler.RIGOUR), true);
       bot.setAttribute("prayer:rigour-unlocked", false);
       PM.emitCustomEvent("prayer:sync-unlocks", { player: bot });
-      assert.equal(S.queries.canPray(bot, PrayerHandler.RIGOUR), false);
+      assert.equal(S.client.queries.canPray(bot, PrayerHandler.RIGOUR), false);
       // A read Deadeye scroll makes the Eagle Eye slot Deadeye, which needs 62 Prayer.
       bot.getSkillManager().setMaxLevels(core.Skill.PRAYER, 50, false).setCurrentLevels(core.Skill.PRAYER, 50, true);
-      assert.equal(S.queries.canPray(bot, PrayerHandler.EAGLE_EYE), true);
+      assert.equal(S.client.queries.canPray(bot, PrayerHandler.EAGLE_EYE), true);
       bot.setAttribute(PrayerHandler.DEADEYE_UNLOCKED_ATTRIBUTE, true);
       PM.emitCustomEvent("prayer:sync-unlocks", { player: bot });
-      assert.equal(S.queries.canPray(bot, PrayerHandler.EAGLE_EYE), false);
+      assert.equal(S.client.queries.canPray(bot, PrayerHandler.EAGLE_EYE), false);
       bot.setAttribute(PrayerHandler.DEADEYE_UNLOCKED_ATTRIBUTE, false);
       PM.emitCustomEvent("prayer:sync-unlocks", { player: bot });
       bot.getSkillManager().setMaxLevels(core.Skill.PRAYER, 99, false).setCurrentLevels(core.Skill.PRAYER, 99, true);
@@ -438,7 +438,7 @@ test("asking canPray changes nothing: a Fight Pits champion keeps its skull", ()
     asTurn(playerServer(bot), () => {
       const S = require("../plugins/bots/bot-scripts/pvp/Game.BotScripts").server();
       // Switching an overhead prayer on would drop the skull; asking whether it could must not.
-      for (const id of [PrayerHandler.PROTECT_FROM_MELEE, PrayerHandler.SMITE, PrayerHandler.PIETY]) S.queries.canPray(bot, id);
+      for (const id of [PrayerHandler.PROTECT_FROM_MELEE, PrayerHandler.SMITE, PrayerHandler.PIETY]) S.client.queries.canPray(bot, id);
     });
     bot.getSession().processPackets();
     assert.equal(T.isChampion(bot), true, "the champion's skull stays");

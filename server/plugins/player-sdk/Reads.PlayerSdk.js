@@ -109,7 +109,7 @@ const DATA_METHODS = Object.freeze({
 });
 const DATA_NAMES = Object.freeze(Object.values(DATA_METHODS).flat());
 
-/** Client reads that became queries (rules over the map or the quests). `sdk.read.<name>` still answers, with a warning, for one release. */
+/** Client reads that became queries (rules over the map or the quests). They are `sdk.client.queries.<name>`; the old read path is gone. */
 const MOVED_TO_QUERIES = Object.freeze([
   "generalStoreShop", "tileBlocked", "water", "nearestIndexedObject", "objectExists", "objectOptions", "objectsNamed", "bankBooths",
   "worldTag", "findObjects", "objectOnRoute",
@@ -214,7 +214,7 @@ const grouped = new WeakMap();
  * module's `server()` is outside an SDK: the world's, or a server bot's own). An SDK, which has the groups itself, is returned as it is.
  */
 function groupedViewOf(server) {
-  if (server?.read && server?.queries) return server;
+  if (server?.client?.read && server?.client?.queries) return server;
   let view = grouped.get(server);
   if (!view) {
     const { classify } = require("./Groups.PlayerSdk");
@@ -223,7 +223,7 @@ function groupedViewOf(server) {
       const where = classify(name);
       if (where && groups[where.group]) groups[where.group][where.as] = guarded(server, name, (...args) => server[name](...args));
     }
-    view = Object.freeze({ read: Object.freeze(groups.read), queries: Object.freeze(groups.queries), get data() { return require("./DataBuckets.PlayerSdk").dataOf(); } });
+    view = Object.freeze({ client: Object.freeze({ read: Object.freeze(groups.read), queries: Object.freeze(groups.queries) }), get data() { return require("./DataBuckets.PlayerSdk").dataOf(); } });
     grouped.set(server, view);
   }
   return view;

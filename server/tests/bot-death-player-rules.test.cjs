@@ -91,8 +91,6 @@ for (const [label, options] of [
         return die(t, victim, killer, options);
       };
       const expected = outcome(false);
-      // A fire cape still breaks, but a bot killing another bot gets no repair coins.
-      if (killerIsBot) expected.floor = expected.floor.filter(({ id }) => id !== I.COINS);
       assert.deepEqual(outcome(true), expected);
     });
   }
@@ -124,7 +122,7 @@ test("an unprotected ornate maul pays 90% of the maul and handle only on eligibl
     const protectedMaul = outcome(true, actor(t), true);
     assert.deepEqual(protectedMaul.kept, [id]);
     assert.deepEqual(protectedMaul.floor, []);
-    assert.deepEqual(outcome(true, actor(t, { bot: true })).floor, []);
+    assert.deepEqual(outcome(true, actor(t, { bot: true })).floor, [{ id: I.COINS, amount, owner: "killer" }], "a bot killer is paid as a player is");
     assert.ok(!outcome(true, null).floor.some(drop => drop.id === I.COINS));
   }
 });

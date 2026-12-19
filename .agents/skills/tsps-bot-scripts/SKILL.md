@@ -12,8 +12,8 @@ One page that says which path to take and where everything is. It holds no rules
 ## The model in four lines
 
 - A **script** (`plugins/bots/bot-scripts/<Name>Script.plugin.js`) is one player's brain. It gets `sdk` and nothing
-  else: `sdk.read` / `sdk.queries` (what a client sees or works out), `sdk.write` (one client click each),
-  `sdk.actions` (composed clicks and waits), and `sdk.llm` only when a plan granted the bot a model.
+  else: `sdk.client.read` / `sdk.client.queries` (what a client sees or works out), `sdk.client.write` (one client click each),
+  `sdk.client.actions` (composed clicks and waits), and `sdk.llm` only when a plan granted the bot a model.
 - A **plan** (JSON in `plugins/bots/plans/`) says who plays what, where, how many, with what setup and when. Every
   script ships a solo plan `plans/solo/<script>_solo.json` with a `category`.
 - **`sdk.plan`** runs plans and **`sdk.admin`** sets players up; both are the agent MCP's and throw for a script.
@@ -45,7 +45,7 @@ and [Before you push](../../../server/docs/agents/bot-scripts.md#before-you-push
    `plugins/objects/data/pickables.json` for flax), and the client's own messages. A guide can be out of date; a
    public RSProx recording of the same task settles timing and messages (see the RSProx skill).
 3. **Map each step to a call** in [API.md](../../../server/plugins/player-sdk/API.md): use the exact names there
-   (a name that is not listed throws `... is not a function` at run time). Prefer a composed `sdk.actions` call
+   (a name that is not listed throws `... is not a function` at run time). Prefer a composed `sdk.client.actions` call
    (`gather`, `interactLoc`, `talkTo`, `openBank`, `walkTo`) to a chain of clicks.
 4. **Requirements are the plan's**: levels, items and the start tile go in the solo plan's row `setup` or a
    `default-<script>` plan; the script checks what it carries and fails or waits.

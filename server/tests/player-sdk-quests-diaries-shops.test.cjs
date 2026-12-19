@@ -1,5 +1,5 @@
 "use strict";
-// sdk.queries.questStates / questPoints / diaryStates: the quest list and the diary tab as the client was sent them (the
+// sdk.client.queries.questStates / questPoints / diaryStates: the quest list and the diary tab as the client was sent them (the
 // quests' vars, quest points varp 101, the diary tier varbits), against the cache's quest rows and the diary data.
 // sdk.data.db.shops and npcClusters("shops"): the game's own shop list, and where its keepers stand. sdk.data.db.drops: the wiki's drop tables.
 const assert = require("node:assert/strict");
@@ -8,14 +8,14 @@ const { scenario } = require("./helpers/scenario.cjs");
 
 test("questStates: the quest list's state and the overview's requirements, from the vars the client was sent", async (t) => {
   const bot = await scenario(t, { at: [3222, 3218, 0], quests: { "Cook's Assistant": "complete", "Dragon Slayer I": 2 } });
-  bot.sdk.read.getPlayer(); // the client mirror starts here: the login's quest vars, sent again as at login
+  bot.sdk.client.read.getPlayer(); // the client mirror starts here: the login's quest vars, sent again as at login
   require("../plugins/quests/QuestRuntime").sendQuestVarps({ player: bot.player });
   const { result } = await bot.run(async (sdk) => ({
-    all: sdk.queries.questStates(),
-    complete: sdk.queries.questStates({ state: "complete" }).map((quest) => quest.name),
-    rfd: sdk.queries.questStates({ name: "Recipe for Disaster" })[0],
-    dragon: sdk.queries.questStates({ name: "Dragon Slayer I" })[0],
-    points: sdk.queries.questPoints(),
+    all: sdk.client.queries.questStates(),
+    complete: sdk.client.queries.questStates({ state: "complete" }).map((quest) => quest.name),
+    rfd: sdk.client.queries.questStates({ name: "Recipe for Disaster" })[0],
+    dragon: sdk.client.queries.questStates({ name: "Dragon Slayer I" })[0],
+    points: sdk.client.queries.questPoints(),
   }), { maxTicks: 5 });
   assert.ok(result.all.length > 100, `${result.all.length} quests`);
   assert.deepEqual(result.complete, ["Cook's Assistant"]);
@@ -32,7 +32,7 @@ test("questStates: the quest list's state and the overview's requirements, from 
 
 test("diaryStates: tier counts, complete and claimed from the diary varbits; the journal's task texts", async (t) => {
   const bot = await scenario(t, { at: [3222, 3218, 0] });
-  bot.sdk.read.getPlayer();
+  bot.sdk.client.read.getPlayer();
   const Progress = require("../plugins/achievements/diaries/Progress.AchievementDiaries");
   const { BY_KEY } = require("../plugins/achievements/diaries/Data.AchievementDiaries");
   const karamja = BY_KEY.get("karamja");
@@ -40,8 +40,8 @@ test("diaryStates: tier counts, complete and claimed from the diary varbits; the
   Progress.completeTask(bot.player, karamja, first.key, { silent: true });
   Progress.completeTask(bot.player, karamja, second.key, { silent: true });
   const { result } = await bot.run(async (sdk) => ({
-    easy: sdk.queries.diaryStates({ diary: "karamja", tier: "easy" }),
-    all: sdk.queries.diaryStates(),
+    easy: sdk.client.queries.diaryStates({ diary: "karamja", tier: "easy" }),
+    all: sdk.client.queries.diaryStates(),
   }), { maxTicks: 5 });
   assert.equal(result.easy.length, 1);
   const [tier] = result.easy;

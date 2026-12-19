@@ -4,8 +4,8 @@
 // namespace on `sdk`:
 //
 //                       reads                  writes
-//   raw (client)        sdk.read.*             sdk.write.*     what the client has / one client message
-//   derived (composed)  sdk.queries.*          sdk.actions.*   reads and rules composed / writes and waits composed
+//   raw (client)        sdk.client.read.*             sdk.client.write.*     what the client has / one client message
+//   derived (composed)  sdk.client.queries.*          sdk.client.actions.*   reads and rules composed / writes and waits composed
 //
 // Dependencies point one way: actions use queries, reads and writes; queries use only reads (and other queries); a write
 // sends exactly one client message; a read reads packets, the cache and the map, or the script's own notes.
@@ -110,33 +110,9 @@ function flatNames(PlayerSDK, PlayerActions) {
   return map;
 }
 
-const warned = new Set();
-/** A one-time notice for a path that moved (the old path answers for one release). */
-function moved(from, to) {
-  if (warned.has(from)) return;
-  warned.add(from);
-  console.warn(`[player-sdk] ${from} is deprecated; use ${to} (docs/player-sdk.md, "The namespace charter")`);
-}
-
-/** `sdk.read` plus the old paths of what moved: static facts to `sdk.data.<bucket>`, rules to `sdk.queries`. */
-function withAliases(read, queries) {
-  const object = { ...read };
-  for (const name of MOVED_TO_QUERIES) {
-    if (typeof queries[name] !== "function" || name in object) continue;
-    Object.defineProperty(object, name, { value: (...args) => { moved(`sdk.read.${name}`, `sdk.queries.${name}`); return queries[name](...args); }, enumerable: false });
-  }
-  for (const [bucket, names] of Object.entries(require("./Reads.PlayerSdk").DATA_METHODS)) {
-    for (const name of names) {
-      if (name in object) continue;
-      Object.defineProperty(object, name, { value: (...args) => { moved(`sdk.read.${name}`, `sdk.data.${bucket}.${name}`); return require("./DataBuckets.PlayerSdk").dataOf()[bucket][name](...args); }, enumerable: false });
-    }
-  }
-  return object;
-}
-
 const built = new WeakMap();
 
-/** `sdk.read`, `sdk.write`, `sdk.queries` and `sdk.actions` of one SDK: frozen objects of functions bound to it. */
+/** `sdk.client.read`, `sdk.client.write`, `sdk.client.queries` and `sdk.client.actions` of one SDK: frozen objects of functions bound to it. */
 function groupsOf(sdk) {
   let groups = built.get(sdk);
   if (groups) return groups;
@@ -153,25 +129,18 @@ function groupsOf(sdk) {
     }
     groups[group] = Object.freeze(object);
   }
-  groups.read = Object.freeze(withAliases(groups.read, groups.queries));
+  // `sdk.client`: the four groups, built once (the old top-level sdk.read, .queries, .write and .actions are gone).
+  groups.client = Object.freeze(Object.fromEntries(GROUP_NAMES.map((group) => [group, groups[group]])));
   built.set(sdk, groups);
   return groups;
 }
 
-/** Puts the four groups on PlayerSDK.prototype as getters. */
+/** Puts `sdk.client` (the four groups) on PlayerSDK.prototype as a getter. */
 function installGroups(proto) {
-  for (const group of GROUP_NAMES) {
-    Object.defineProperty(proto, group, { get() { return groupsOf(this)[group]; }, configurable: true, enumerable: false });
-  }
-  // sdk.client: the four client groups under their charter name (docs/player-sdk.md, "The namespace charter"). `sdk.read`, `sdk.queries`,
-  // `sdk.write` and `sdk.actions` stay as aliases of sdk.client.read and so on until the call sites have moved.
   const flat = Object.getOwnPropertyDescriptor(proto, "client");
   if (typeof flat?.value === "function") flatClient = flat.value;
   Object.defineProperty(proto, "client", {
-    get() {
-      const groups = groupsOf(this);
-      return Object.freeze(Object.fromEntries(GROUP_NAMES.map((group) => [group, groups[group]])));
-    },
+    get() { return groupsOf(this).client; },
     configurable: true,
     enumerable: false,
   });

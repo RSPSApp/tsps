@@ -22,7 +22,7 @@ const LAYERS = [
     intro: [
       "Only the code the agent MCP runs (`execute_code`, `bot_plan op run`) has `sdk.admin`, on any player. A bot script, a `define_script` draft, a",
       "player's client and the MCP's player tools get a throw. Reads take any player or NPC and answer from the server; actions that change",
-      "the game are an account setup (a kit, a spawn) or a hack a player could not do. Everything a bot does in the game goes through `sdk.write.*` clicks.",
+      "the game are an account setup (a kit, a spawn) or a hack a player could not do. Everything a bot does in the game goes through `sdk.client.write.*` clicks.",
     ],
   },
 ];
@@ -120,19 +120,19 @@ const ACCESS = [
 ];
 // What a script does instead of each admin-only method: the client click or read, else the plan's or a game channel.
 const INSTEAD = {
-  queueRoute: "`sdk.actions.walkTo(...)` (a walk click)", requestMove: "`sdk.actions.walkTo(...)`", dispatchMove: "`sdk.actions.walkTo(...)`",
-  clearMove: "`sdk.actions.walkTo(...)` again, or stand still with a click", pendingMove: "`sdk.read.moving(h)`", stopWalking: "a click on the ground where it stands",
+  queueRoute: "`sdk.client.actions.walkTo(...)` (a walk click)", requestMove: "`sdk.client.actions.walkTo(...)`", dispatchMove: "`sdk.client.actions.walkTo(...)`",
+  clearMove: "`sdk.client.actions.walkTo(...)` again, or stand still with a click", pendingMove: "`sdk.client.read.moving(h)`", stopWalking: "a click on the ground where it stands",
   resetMovement: "a click on the ground where it stands", holdMovement: "do not move: send no walk click",
-  setFollowing: "`sdk.write.interactPlayer(...)` (the Follow option)", setCombatFollowing: "`sdk.write.attackPlayer(...)` or `sdk.write.attackNpc(...)`",
-  setInteraction: "`sdk.write.interactNpc(...)` or `sdk.write.interactPlayer(...)`", faceNobody: "walk away", clearInteraction: "walk away",
-  resetCombat: "walk away or `sdk.actions.stopFighting()` where it exists", clearUnderAttack: "walk away", clearDamageMap: "script-side memory of what it saw",
-  clearSpells: "`sdk.write.autocastOff()` or a click on the spell", cancelSpecial: "`sdk.write.specialAttack()` toggles the bar",
-  approachObject: "`sdk.actions.walkTo(...)` then `sdk.write.interactLoc(...)`", approachBlockedObject: "`sdk.actions.walkTo(...)` then `sdk.write.interactLoc(...)`",
+  setFollowing: "`sdk.client.write.interactPlayer(...)` (the Follow option)", setCombatFollowing: "`sdk.client.write.attackPlayer(...)` or `sdk.client.write.attackNpc(...)`",
+  setInteraction: "`sdk.client.write.interactNpc(...)` or `sdk.client.write.interactPlayer(...)`", faceNobody: "walk away", clearInteraction: "walk away",
+  resetCombat: "walk away or `sdk.client.actions.stopFighting()` where it exists", clearUnderAttack: "walk away", clearDamageMap: "script-side memory of what it saw",
+  clearSpells: "`sdk.client.write.autocastOff()` or a click on the spell", cancelSpecial: "`sdk.client.write.specialAttack()` toggles the bar",
+  approachObject: "`sdk.client.actions.walkTo(...)` then `sdk.client.write.interactLoc(...)`", approachBlockedObject: "`sdk.client.actions.walkTo(...)` then `sdk.client.write.interactLoc(...)`",
   setNpcHitpoints: "nothing: a player cannot set an NPC's health (a plan's setup can)", setup: "the plan: a row's `setup` or `plans/default/default-<script>.json`",
-  isBot: "a plan parameter (the roster), or chat", owner: "a plan parameter", realPlayers: "`sdk.read.nearbyPlayers()` (who is in view)",
-  realPlayersInWilderness: "`sdk.read.nearbyPlayers()` (who is in view)", allPlayers: "`sdk.read.nearbyPlayers()` (who is in view)",
-  resolve: "`sdk.read.playerNamed(name)` (in view only)", mayAct: "nothing: a script acts only on its own player",
-  hitpointsAfterPendingDamage: "`sdk.read.hitpoints(h)` and script-side hitsplat memory", recentDamagers: "script-side memory of hitsplats it saw",
+  isBot: "a plan parameter (the roster), or chat", owner: "a plan parameter", realPlayers: "`sdk.client.read.nearbyPlayers()` (who is in view)",
+  realPlayersInWilderness: "`sdk.client.read.nearbyPlayers()` (who is in view)", allPlayers: "`sdk.client.read.nearbyPlayers()` (who is in view)",
+  resolve: "`sdk.client.read.playerNamed(name)` (in view only)", mayAct: "nothing: a script acts only on its own player",
+  hitpointsAfterPendingDamage: "`sdk.client.read.hitpoints(h)` and script-side hitsplat memory", recentDamagers: "script-side memory of hitsplats it saw",
   damagedBy: "script-side memory of hitsplats it saw", ask: "chat, or a plan parameter", every: "the script's own tick loop",
   client: "`sdk` itself (a script already has it)",
 };
@@ -178,7 +178,7 @@ function classified() {
       add("sdk", section.title, method, source === "rule" ? "rule" : "read", source === "rule" ? null : source);
     }
   }
-  // Two flat names can share one grouped name (sendSay and say are both sdk.write.say): list it once.
+  // Two flat names can share one grouped name (sendSay and say are both sdk.client.write.say): list it once.
   const seen = new Set();
   const unique = items.filter((item) => {
     const key = `${item.group}.${item.as}`;
@@ -194,7 +194,7 @@ function classified() {
 const CACHE_NAMES = ["varbit", "varp", "component", "interface", "loc", "npc", "obj", "inv"];
 
 /**
- * Every `sdk.data` entry: the methods that moved here from `sdk.read` (their comment is the description) and the entries `sdk.data`
+ * Every `sdk.data` entry: the methods that moved here from `sdk.client.read` (their comment is the description) and the entries `sdk.data`
  * always had (Data.PlayerSdk), each in its bucket. `bucket`, `name`, `signature`, `description`; the key of its reason is `data.<bucket>.<name>`.
  */
 function dataItems(moved) {
@@ -206,14 +206,14 @@ function dataItems(moved) {
   return out.sort((a, b) => a.bucket.localeCompare(b.bucket) || a.name.localeCompare(b.name));
 }
 
-/** `async walkTo(...)` shown as `async sdk.actions.walkTo(...)`: the group and the name inside it. */
-const shown = (item) => item.signature.replace(/^((?:static |async )*)\w+/, `$1sdk.${item.group}.${item.as}`);
+/** `async walkTo(...)` shown as `async sdk.client.actions.walkTo(...)`: the group and the name inside it. */
+const shown = (item) => item.signature.replace(/^((?:static |async )*)\w+/, `$1sdk.client.${item.group}.${item.as}`);
 
 const GROUPS = [
-  ["read", "sdk.read.*: reads", "Raw reads: what the server sent the client (packets), what the cache and map say (static), or the script's own notes. Each carries its source. Calls no write."],
-  ["queries", "sdk.queries.*: queries", "Derived reads: what a player works out from reads and the game's rules (can I attack, what is the best tool, a route). Calls only reads and other queries."],
-  ["write", "sdk.write.*: writes", "Raw writes: one message a client sends. The return value means sent, not done."],
-  ["actions", "sdk.actions.*: actions", "Derived writes: writes and waits composed, using queries and reads. They return what happened, checked in the game."],
+  ["read", "sdk.client.read.*: reads", "Raw reads: what the server sent the client (packets), what the cache and map say (static), or the script's own notes. Each carries its source. Calls no write."],
+  ["queries", "sdk.client.queries.*: queries", "Derived reads: what a player works out from reads and the game's rules (can I attack, what is the best tool, a route). Calls only reads and other queries."],
+  ["write", "sdk.client.write.*: writes", "Raw writes: one message a client sends. The return value means sent, not done."],
+  ["actions", "sdk.client.actions.*: actions", "Derived writes: writes and waits composed, using queries and reads. They return what happened, checked in the game."],
 ];
 
 /** The plan machinery's public functions (plugins/player-sdk/plan/Plan.PlayerSdk.js exports), with the comment above each. */
@@ -261,7 +261,7 @@ function render() {
     "",
     "| Namespace | Saved bot script | Saved plan | `define_script` draft | `execute_code` / `bot_plan` run (agent MCP) |",
     "|---|---|---|---|---|",
-    ...ACCESS.map((row) => `| \`${row[0].split(", ").map((n) => `sdk.${n}`).join("`, `")}\` | ${row.slice(1).join(" | ")} |`),
+    ...ACCESS.map((row) => `| \`${row[0].split(", ").map((n) => `sdk.${["read", "queries", "write", "actions"].includes(n) ? "client." : ""}${n}`).join("`, `")}\` | ${row.slice(1).join(" | ")} |`),
     "",
     "A `define_script` draft runs through the script runtime, which hides `sdk.admin` and `sdk.plan`: drafts follow the saved-file rules, and `execute_code` is the route for prototyping with admin. Each method below carries a **Who** label derived from its group: `script + draft + MCP` (the four client groups) or `MCP only` (admin, plan).",
     "",
@@ -269,8 +269,8 @@ function render() {
     "",
     "| | Reads (what is) | Writes (what is done) |",
     "|---|---|---|",
-    "| **Raw** (what the client has or does) | **`sdk.read.*`**: the packets the server sent, the cache and map, the script's own notes | **`sdk.write.*`**: one client message each |",
-    "| **Derived** (composed) | **`sdk.queries.*`**: reads plus the game's rules | **`sdk.actions.*`**: writes and waits composed |",
+    "| **Raw** (what the client has or does) | **`sdk.client.read.*`**: the packets the server sent, the cache and map, the script's own notes | **`sdk.client.write.*`**: one client message each |",
+    "| **Derived** (composed) | **`sdk.client.queries.*`**: reads plus the game's rules | **`sdk.client.actions.*`**: writes and waits composed |",
     "",
     "Dependencies point one way: actions use queries, reads and writes; queries use only reads; a write sends exactly one client message.",
     "A read's **source** is where its data comes from: `packets` (what the server sent this client), `static` (cache, map, wiki",
@@ -295,7 +295,7 @@ function render() {
     const sectionOf = (item) => (item.layer === "sdk" ? "Waits and composed clicks (the SDK's own)" : item.section);
     const titles = group === "actions" ? [...new Set(of.map(sectionOf))] : [null];
     for (const sectionTitle of titles) {
-      out.push(`### sdk.${group}.*${sectionTitle ? ` ${sectionTitle}` : ""}`, "", "| Signature | Who | Why here | Description |", "|---|---|---|---|");
+      out.push(`### sdk.${["read", "queries", "write", "actions"].includes(group) ? "client." : ""}${group}.*${sectionTitle ? ` ${sectionTitle}` : ""}`, "", "| Signature | Who | Why here | Description |", "|---|---|---|---|");
       for (const item of of.filter((each) => sectionTitle === null || sectionOf(each) === sectionTitle)) {
         out.push(`| \`${cell(shown(item))}\` | ${WHO[group]} | ${why(`${item.group}.${item.as}`)} | ${cell(item.description)} |`);
       }
@@ -303,7 +303,7 @@ function render() {
     }
   }
   out.push("## sdk.data.*: static knowledge, by where it comes from", "", BANNERS.data, "",
-    "`cache`: what the client's cache defines. `db`: generated wiki knowledge (osrsreboxed-db). `server`: the last resort, facts only server content knows, exported to committed JSON; a ceiling that only goes down (`tests/player-sdk-data.test.cjs`). Nothing here is live state. The old `sdk.read.<name>` paths answer for one release with a deprecation warning.", "");
+    "`cache`: what the client's cache defines. `db`: generated wiki knowledge (osrsreboxed-db). `server`: the last resort, facts only server content knows, exported to committed JSON; a ceiling that only goes down (`tests/player-sdk-data.test.cjs`). Nothing here is live state. The old `sdk.client.read.<name>` paths answer for one release with a deprecation warning.", "");
   for (const bucket of ["cache", "db", "server"]) {
     out.push(`### sdk.data.${bucket}.*`, "", "| Signature | Who | Why here | Description |", "|---|---|---|---|");
     for (const item of classified().data.filter((each) => each.bucket === bucket)) {
@@ -315,7 +315,7 @@ function render() {
   out.push("## Unclassified", "", unclassified.length ? unclassified.map((item) => `- \`${item.signature}\``).join("\n") : "_Nothing: every method fits a group._", "");
   const layer = LAYERS[2];
   out.push("## sdk.admin: server facts and actions (agent MCP only; a script never has it)", "", BANNERS.admin, "", ...(layer.intro ?? []), "");
-  out.push("Each entry says what a script does instead. The client reads below also exist on `sdk.admin` with the **server's** answer for any player (`sdk.admin.hitpoints(other)` is exact; `sdk.read.hitpoints(other)` is what the client shows): " +
+  out.push("Each entry says what a script does instead. The client reads below also exist on `sdk.admin` with the **server's** answer for any player (`sdk.admin.hitpoints(other)` is exact; `sdk.client.read.hitpoints(other)` is what the client shows): " +
     `${CLIENT_READS.map((name) => `\`${name}\``).join(", ")}.`, "");
   for (const sectionTitle of [...new Set(admin.map((item) => item.section))]) {
     out.push(`### ${sectionTitle}`, "", "| Signature | Who | Why here | Description | In a script, use instead |", "|---|---|---|---|---|");

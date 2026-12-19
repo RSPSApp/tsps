@@ -104,6 +104,10 @@ Zulrah's south-west tile (Near-Reality, east and west corrected from the capture
 | West | (2256, 3071) |
 | East | (2276, 3071) |
 
+**South** is confirmed from a normal-world recording (rsprox 241/911521, 26 fights): every orb, cloud, fireball and snakeling egg Zulrah throws from the south place starts on x 2267-2269, y 3065 (first at tick 7700). The other three places show the attack starting at the centre, plus or minus one tile across, and one tile in from the edge facing the player. That puts the south-west tile on (2266, 3062).
+- The same recording's npc info agrees on middle, east and west.
+- For the south place it telejumps Zulrah to a different tile each fight: (2273, 3058), (2278, 3061), (2277, 3057) or (2274, 3062). The attacks still start from y 3065, so the server keeps (2266, 3062).
+
 **Facing:** Zulrah faces the player while it is up, except that it turns to the tile it spits a cloud or orb at, or whips its tail toward, until its next attack (rsprox: a face-angle with the face on the player cleared).
 
 ### Rotations

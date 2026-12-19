@@ -24,7 +24,8 @@
  * one, the chance an offering keeps the input; `at.tile`, the altar's own tile where another loc shares its name). `tools`: item names, any one of each entry (`["Bronze axe", ...]` means an axe). `inputs`: `[{ name, count }]` used per
  * action (`any`: any one of these names). `outputs`: item names. `at`: `{ locs, npcs, option }`: what to click, by name (find it with read.objectSites or
  * read.npcClusters), or null when it is done from the inventory; `at.locIds`, on a stall, the loc ids that give that row (a name the
- * cache reuses elsewhere for another stall, Port Roberts' "Silver stall", is that place's own row: match read.objectSites' `id`). Where
+ * cache reuses elsewhere for another stall, Port Roberts' "Silver stall", is that place's own row: match read.objectSites' `id`);
+ * `at.watch`, on a stall, who catches a thief there: `{ owners, guards, radius, safeUnderOwner? }` (see the stall rows below). Where
  * the source has no level or XP the field is null. `quests`:
  * the quests the row needs first, by name, only on a gated row: the skill's own (Herblore: Druidic Ritual, as the skill guide says) and the
  * recipe's (Herblore's Mixing.chooseRecipe: Sanfew serum needs Zogre Flesh Eaters, Extended super antifire Dragon Slayer II). A recipe
@@ -197,6 +198,11 @@ function build(core) {
   const stallLocName = (id) => core.ObjectDefinition?.forId?.(id)?.getName?.() ?? null;
   const placed = new Set();
   const placeRows = [];
+  // `at.watch`: who catches a thief at that stall (Stalls.Thieving caughtStealing): `owners` (by name, as the cache spells them), `guards`
+  // (lower case: every stall's and its own), within `radius` tiles and with a clear line to the thief (read.projectileClear's rule), the
+  // owner not counted from its own tile where `safeUnderOwner`. A thief seen is attacked by a guard and the theft fails.
+  const watch = (stall) => ({ owners: [...(stall.owners ?? [])], guards: [...new Set([...Stalls.WATCH.GUARDS, ...(stall.guards ?? [])])],
+    radius: Stalls.WATCH.LOOKOUT_RADIUS, ...(stall.safeUnderOwner ? { safeUnderOwner: true } : {}) });
   for (const [place, table] of Stalls.LOC_STALLS_BY_PLACE ?? []) {
     const rows = [...table].map(([gameval, stall]) => ({ gameval, stall, id: core.CacheDefinitions.getLocId?.(gameval) ?? null }))
       .filter((row) => Number.isInteger(row.id) && stallLocName(row.id));
@@ -206,7 +212,7 @@ function build(core) {
       // Two of a place's stalls under one name (Mor Ul Rek's "Shop Counter"s) are told apart by the last word of their loc name (gem, ore).
       const twin = rows.filter((row) => stallLocName(row.id) === name).length > 1;
       placeRows.push({ skill: "thieving", kind: "gather", name: `${name} (${place}${twin ? ", " + gameval.split("_").pop() : ""})`, level: stall.level ?? null,
-        xp: stall.xp ?? null, outputs: loot(stall), at: { locs: [name], npcs: [], option: "Steal-from", locIds: [id] }, members: true });
+        xp: stall.xp ?? null, outputs: loot(stall), at: { locs: [name], npcs: [], option: "Steal-from", locIds: [id], watch: watch(stall) }, members: true });
     }
   }
   const stalls = new Map();
@@ -214,7 +220,7 @@ function build(core) {
     const kept = stalls.get(name.toLowerCase());
     if (kept) { kept.at.locs.push(name); continue; }
     stalls.set(name.toLowerCase(), { skill: "thieving", kind: "gather", name, level: stall.level ?? null, xp: stall.xp ?? null,
-      outputs: loot(stall), at: { locs: [name], npcs: [], option: "Steal-from", locIds: [] }, members: true });
+      outputs: loot(stall), at: { locs: [name], npcs: [], option: "Steal-from", locIds: [], watch: watch(stall) }, members: true });
   }
   for (const id of stallLocNames.keys()) {
     const name = placed.has(id) ? null : stallLocName(id);

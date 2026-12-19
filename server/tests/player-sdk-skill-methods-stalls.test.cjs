@@ -41,3 +41,22 @@ test("skillMethods: Thieving lists the stalls with Steal-from, their level, XP a
   const src = require("node:fs").readFileSync(require("node:path").join(__dirname, "../plugins/modes/FreeToPlay.plugin.js"), "utf8");
   assert.match(src, /Skill\.THIEVING/);
 });
+
+test("skillMethods: a stall row says who catches a thief there, as caughtStealing reads it (owners, guards, radius, the baker's safe spot)", async (t) => {
+  const bot = await scenario(t, { at: [3222, 3218, 0] });
+  const { result } = await bot.run(async (sdk) => sdk.read.skillMethods({ skill: "thieving" }).filter((m) => m.at?.option === "Steal-from"), { maxTicks: 5 });
+  const named = (name) => result.find((m) => m.name === name);
+  const { STALLS, WATCH } = require("../plugins/skills/thieving/Stalls.Thieving");
+  // Keldagrim's Black Guards and Ardougne's market Guards catch thieves at any stall; the fishmonger's stall adds its thief.
+  const fish = named("Fish stall").at.watch;
+  assert.deepEqual([fish.owners, fish.radius], [STALLS.get("Fish stall").owners, WATCH.LOOKOUT_RADIUS]);
+  assert.ok(["guard", "black guard", "thief"].every((g) => fish.guards.includes(g)), fish.guards.join());
+  // Standing under the baker is the bakery stalls' safe spot from the owner: said on the row.
+  assert.equal(named("Bakery stall").at.watch.safeUnderOwner, true);
+  assert.equal(named("Silk stall").at.watch.safeUnderOwner, undefined);
+  assert.ok(result.every((m) => m.at.watch && m.at.watch.radius === WATCH.LOOKOUT_RADIUS && m.at.watch.guards.length > 0), "every stall row");
+  // The rule the row describes is the game's own.
+  const src = require("node:fs").readFileSync(require("node:path").join(__dirname, "../plugins/skills/thieving/Stalls.Thieving.js"), "utf8");
+  assert.match(src, /getNpcsNear\(player\.getLocation\(\), LOOKOUT_RADIUS/);
+  assert.match(src, /stall\.safeUnderOwner \|\| !npc\.getLocation\(\)\.equals\(player\.getLocation\(\)\)/);
+});

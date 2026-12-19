@@ -52,6 +52,11 @@ const PLANE = 2;
 const JUNA_TILE = [3252, 9516];
 const OUTSIDE = [3251, 9516];
 const INSIDE = [3253, 9517];
+/**
+ * Past Juna's tail (her tile, which she opens), not her body north of it: live steps (3251,9516) to (3253,9516) in one go,
+ * then north to (3253,9517) (recording 1002637, ticks 1251-1266; issue #8247).
+ */
+const BY_TAIL = [3253, 9516];
 const CENTRE = [3257, 9517];
 const CAVE = [3253, 3261, 9514, 9520];
 /** Ticks the walk out may take before the player is put outside anyway. */
@@ -275,7 +280,7 @@ function openJuna(player) {
   player.getPacketSender().sendSound(SOUND_JUNA, 1, 0);
 }
 
-/** Straight steps through Juna's tile, which the map blocks. */
+/** Straight steps through Juna's tail, which the map blocks. */
 function walkPast(player, ...tiles) {
   const movement = player.getMovementQueue();
   player.setFlag(IGNORE_CLIPPING_FLAG);
@@ -310,7 +315,7 @@ function enter(player, options = {}) {
   sender.sendVarbit(COUNTDOWN_VARBIT, goal ? 0 : questPoints(player));
   showPanel(player);
   openJuna(player);
-  walkPast(player, OUTSIDE, INSIDE, CENTRE);
+  walkPast(player, OUTSIDE, BY_TAIL, INSIDE, CENTRE);
 }
 
 /** Time is up, or the player asked Juna to let them out: walk out and drink. */
@@ -321,7 +326,7 @@ function finish(player) {
   stopCollecting(player, game);
   player.getPacketSender().sendInterfaceRemoval();
   openJuna(player);
-  walkPast(player, INSIDE, OUTSIDE);
+  walkPast(player, INSIDE, BY_TAIL, OUTSIDE);
   later(WALK_OUT_TICKS, () => {
     if (games.get(player) === game && inCave(player)) player.moveTo(tile(OUTSIDE));
   });

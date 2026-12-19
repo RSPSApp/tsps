@@ -100,6 +100,14 @@ const CAPTURE_CONFIRMED_REPLACEMENTS = new Map([
 const CAPTURE_CONFIRMED_TILES = new Map([
   ["20:2578:9655:0", { x:2577, y:9655 }],
 ]);
+// Respawn timers that a live recording measures where the infobox says 100 (a normal-world recording
+// beats the Wiki, docs/quests/clock-tower/README.md): in rsprox 242/912009 the blue cog taken at tick 11143
+// is back at 11234 and the rat poison taken at 11377 is back at 11468, 91 ticks each. The black, red and
+// white cogs have no measured pair and keep the infobox timer.
+const CAPTURE_CONFIRMED_RESPAWNS = new Map([
+  ["22:2574:9633:0", 91],
+  ["24:2564:9662:0", 91],
+]);
 // Rows inside instanced areas whose plugins build the floor per player or party.
 const OWNED_LOCATIONS = [
   ["[[Hallowed Sepulchre]]", "HallowedSepulchre per-player floor template integration required"],
@@ -252,7 +260,9 @@ export function importSpawns(source, existing) {
   }
   source = { ...source, rows: source.rows.map(row => {
     const tile = CAPTURE_CONFIRMED_TILES.get(rowKey(row));
-    return tile ? { ...row, ...tile, wikiTile:{ x:row.x, y:row.y } } : row;
+    const moved = tile ? { ...row, ...tile, wikiTile:{ x:row.x, y:row.y } } : row;
+    const respawn = CAPTURE_CONFIRMED_RESPAWNS.get(rowKey(row));
+    return respawn ? { ...moved, infobox_respawn_ticks: respawn, wikiRespawnTicks: row.infobox_respawn_ticks } : moved;
   }) };
   existing = existing.map(d => {
     const tile = CAPTURE_CONFIRMED_TILES.get(definitionKey(d));

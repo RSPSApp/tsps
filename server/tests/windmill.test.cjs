@@ -213,3 +213,44 @@ test('pulling the controls plays seq 3571 and shows the pulled controls for two 
   core.TaskManager.process();
   assert.equal(shown().getId(), controls);
 });
+
+test('the model-1381 controls swap when pulled; the model-25318 ones keep their loc (rsprox 3181 t4812-4813, 5342)', () => {
+  assert.equal(core.ObjectIdentifiers.HOPPER_CONTROLS, 2607);
+  assert.equal(core.CacheDefinitions.getLocId('fai_varrock_windmill_levers'), 2607);
+  // 2607 is recorded with no swap; 36592, 52592 and 55402 share its model (25318), which has no pulled variant.
+  // 2484, 24965 and 24966 share 24964's model (1381): our inference is that they swap to 24967 as it does.
+  const placed = [[2607, 3141, 3453, 2, 0, false], [36592, 2197, 3413, 2, 0, false], [52592, 1654, 3047, 2, 0, false],
+    [55402, 1399, 2892, 2, 2, false], [2484, 1732, 3540, 2, 3, true], [24965, 2404, 4456, 1, 0, true],
+    [24966, 2633, 3385, 2, 2, true]];
+  for (const [id, x, y, z, face, swaps] of placed) {
+    const m = miller();
+    const animations = [];
+    m.player.performAnimation = animation => animations.push(animation.getId());
+    const at = new core.Location(x, y, z);
+    core.ObjectManager.register(new core.GameObject(id, at.clone(), 10, face, null), true);
+    const shown = () => core.MapObjects.getType(at.clone(), 10, null);
+    const pull = () => PluginManager.emitObjectInteraction({
+      player: m.player, object: shown(), objectId: id, location: { x, y, z },
+      option: 'Operate', clickType: 1, handled: false,
+    });
+    const settle = () => { for (let tick = 0; tick < 3; tick++) core.TaskManager.process(); };
+    m.player.setAttribute('windmill:hopper', true);
+    // 3181 t5342: the count, the line, seq 3571 and sounds 2400/2579/2400.
+    assert.equal(pull(), true, `${id} mills`);
+    assert.equal(m.varbits.get(4920), 1);
+    assert.equal(m.messages.at(-1), 'You operate the hopper. The grain slides down the chute.');
+    assert.deepEqual(animations, [3571]);
+    assert.deepEqual(m.sounds, [2400, 2579, 2400]);
+    assert.equal(shown().getId(), swaps ? 24967 : id, `${id} ${swaps ? 'swaps' : 'is not swapped'}`);
+    settle();
+    assert.equal(shown().getId(), id);
+    assert.equal(shown().getFace(), face);
+    // 3181 t4812-4813: the empty hopper's pull.
+    assert.equal(pull(), true);
+    assert.equal(m.messages.at(-1), 'You operate the empty hopper. Nothing interesting happens.');
+    assert.deepEqual(animations, [3571, 3571]);
+    assert.equal(shown().getId(), swaps ? 24967 : id);
+    settle();
+    assert.equal(shown().getId(), id);
+  }
+});

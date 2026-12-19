@@ -1,5 +1,5 @@
 {
-  "_source": "Spreads, lines, item pictures and page flow as live sends the Cocktail guide in the indexed book (680): rsprox recording of opening it and turning every page. 'index' maps a contents entry to the spread it opens.",
+  "_source": "Spreads, lines, item pictures and page flow as live sends the Cocktail guide in the indexed book (680): rsprox recording of opening it and turning every page. 'index' maps a contents entry to the spread it opens. The Security book (sos_security_book, 'Account Security') is from an rsprox-format capture of opening it and turning every page (rev 303 stream, ticks 166-190); its text is kept as sent, stray colour tags included. Gianne's cook book is from an rsprox-format capture of opening it and turning every page (rev 303 stream, ticks 778-1026); its text is kept as sent.",
   "Cocktail guide": {
     "title": "The Blurberry Cocktail Guide",
     "index": {
@@ -328,6 +328,758 @@
           "drink.",
           "Finally finish this magical",
           "concoction with slices of lime.",
+          "",
+          "",
+          "",
+          "",
+          ""
+        ]
+      ]
+    ]
+  },
+  "Security book": {
+    "title": "Account Security",
+    "index": {
+      "Account Tips": 0,
+      "Password Tips": 1,
+      "Other Security Tips": 2,
+      "Stronghold of Security": 3
+    },
+    "spreads": [
+      [
+        [
+          "<col=00007f>Chapters</col>",
+          "",
+          {
+            "index": "Account Tips"
+          },
+          {
+            "index": "Password Tips"
+          },
+          {
+            "index": "Other Security Tips"
+          },
+          {
+            "index": "Stronghold of Security"
+          },
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          ""
+        ],
+        [
+          "<col=00007f>Account Tips</col>",
+          "",
+          "Upgrade to a <col=7f0000>Jagex Account</col>,",
+          "</col>if you haven't already done",
+          "</col>so.",
+          "",
+          "These use <col=7f0000>two-factor",
+          "<col=7f0000>verification</col> to keep people out",
+          "</col>of your account, even if they",
+          "</col>somehow learn your",
+          "</col>password.",
+          "",
+          "Ensure your <col=7f0000>email account</col>",
+          "</col>is properly secure too, with",
+          "</col>its own <col=7f0000>two-factor verification</col>."
+        ]
+      ],
+      [
+        [
+          "<col=00007f>Password Tips</col>",
+          "",
+          "A good password should be",
+          "easy for <col=7f0000>you</col> to remember,",
+          "</col>but hard for <col=7f0000>anyone else</col> to",
+          "</col>guess.",
+          "",
+          "Choose a password containing",
+          "both <col=7f0000>letters</col> and <col=7f0000>numbers</col>, but",
+          "</col>don't make it so hard that",
+          "</col>you'll forget it!",
+          "",
+          "Never <col=7f0000>write</col> your password",
+          "</col>down or <col=7f0000>save it</col> in a text file",
+          "</col>on your device, as someone"
+        ],
+        [
+          "</col>could find it.",
+          "",
+          "Never give your password to",
+          "<col=7f0000>anyone</col>. This includes your",
+          "</col>friends, family and",
+          "</col>moderators in the game.",
+          "",
+          "Nor should you give anyone",
+          "your account info on <col=7f0000>social",
+          "<col=7f0000>media</col>, even if they claim",
+          "</col>they can help you with",
+          "</col>RuneScape.",
+          "",
+          "",
+          ""
+        ]
+      ],
+      [
+        [
+          "<col=00007f>Other Security Tips</col>",
+          "",
+          "Set a <col=7f0000>Bank PIN</col> to help",
+          "</col>protect your banked items, in",
+          "</col>case someone gets into your",
+          "</col>account.",
+          "",
+          "To set a Bank PIN, speak",
+          "to a <col=7f0000>banker</col> and ask to check",
+          "</col>your <col=7f0000>PIN settings</col>.",
+          "",
+          "Never leave your account",
+          "logged in while you're <col=7f0000>away",
+          "<col=7f0000>from your device</col>, as it only",
+          "</col>takes a few seconds to steal"
+        ],
+        [
+          "</col>or ruin your account!",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          ""
+        ]
+      ],
+      [
+        [
+          "<col=00007f>Stronghold of Security</col>",
+          "",
+          "The Stronghold of Security",
+          "is located under the",
+          "<col=7f0000><col=7f0000>Barbarian Village</col> in",
+          "</col>Misthalin, west of <col=7f0000>Varrock</col>.",
+          "",
+          "It was discovered by",
+          "accident, when a miner fell",
+          "through the ground into a",
+          "previously unexplored cave.",
+          "",
+          "The Stronghold contains",
+          "many challenges, both for",
+          "those who enjoy <col=7f0000>combat</col> and"
+        ],
+        [
+          "</col>for those who enjoy",
+          "</col>challenges of the <col=7f0000>mind</col>.",
+          "",
+          "This book's guidance may be",
+          "useful to you as you delve",
+          "into the Stronghold.",
+          "",
+          "You can find the Stronghold",
+          "of Security by looking for a",
+          "<col=7f0000><col=7f0000>hole</col> in the middle of the",
+          "<col=7f0000><col=7f0000>Barbarian Village</col>.",
+          "",
+          "Be sure to take your <col=7f0000>combat",
+          "<col=7f0000>equipment</col> though!",
+          ""
+        ]
+      ]
+    ]
+  },
+  "Gianne's cook book": {
+    "title": "Gianne's Cook Book",
+    "index": {
+      "Chocolate Bomb": 1,
+      "Tangled Toad's Legs": 2,
+      "Worm Hole": 3,
+      "Veg Ball": 4,
+      "Worm Crunchies": 5,
+      "Choc Chip Crunchies": 6,
+      "Spicy Crunchies": 7,
+      "Toad Crunchies": 8,
+      "Worm Batta": 9,
+      "Toad Batta": 10,
+      "Cheese & Tomato Batta": 11,
+      "Fruit Batta": 12,
+      "Vegetable Batta": 13
+    },
+    "spreads": [
+      [
+        [
+          "<col=000080>Gnome Bowls",
+          " ",
+          {
+            "index": "Chocolate Bomb"
+          },
+          {
+            "index": "Tangled Toad's Legs"
+          },
+          {
+            "index": "Worm Hole"
+          },
+          {
+            "index": "Veg Ball"
+          },
+          " ",
+          "<col=000080>Gnome Crunchies",
+          " ",
+          {
+            "index": "Worm Crunchies"
+          },
+          {
+            "index": "Choc Chip Crunchies"
+          },
+          {
+            "index": "Spicy Crunchies"
+          },
+          {
+            "index": "Toad Crunchies"
+          },
+          " ",
+          ""
+        ],
+        [
+          "<col=000080>Gnome Battas",
+          " ",
+          {
+            "index": "Worm Batta"
+          },
+          {
+            "index": "Toad Batta"
+          },
+          {
+            "index": "Cheese & Tomato Batta"
+          },
+          {
+            "index": "Fruit Batta"
+          },
+          {
+            "index": "Vegetable Batta"
+          },
+          " ",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          ""
+        ]
+      ],
+      [
+        [
+          "<col=000080>Chocolate Bomb",
+          " ",
+          " ",
+          " ",
+          {
+            "model": 2185,
+            "zoom": 300
+          },
+          " ",
+          " ",
+          " ",
+          "Knead a ball of Gianne",
+          "dough into a gnomebowl",
+          "mould. Bake this briefly.",
+          "Decadently add four bars of",
+          "chocolate to the bowl and top",
+          "with one sprig of equa leaves.",
+          "Bake the bowl in the oven to"
+        ],
+        [
+          "melt the chocolate. Then mix",
+          "in two big dollops of cream",
+          "and finally sprinkle chocolate",
+          "dust all over.",
+          "",
+          "",
+          "Chocolate is a relatively",
+          "recent cooking ingredients",
+          "for gnomes, having been",
+          "imported from human lands.",
+          "",
+          "",
+          "",
+          "",
+          ""
+        ]
+      ],
+      [
+        [
+          "<col=000080>Tangled Toad's Legs",
+          " ",
+          " ",
+          " ",
+          {
+            "model": 2187,
+            "zoom": 300
+          },
+          " ",
+          " ",
+          " ",
+          "Shape a portion of fresh",
+          "Gianne dough into a",
+          "gnomebowl mould. Bake this",
+          "until it is slightly springy.",
+          "Add to the bowl... 4 pairs of",
+          "toad's legs 2 portions of",
+          "cheese 2 sprigs of equa"
+        ],
+        [
+          "leaves 2 dashes of gnome",
+          "spice 1 bunch of dwellberries",
+          "Bake the dish in the oven",
+          "once more prior to serving.",
+          "",
+          "",
+          "Tangled Toads Legs was a",
+          "special dish created by gnome",
+          "chef Deelie to celebrate the",
+          "first Healthorg the Great",
+          "Day.",
+          "",
+          "",
+          "",
+          ""
+        ]
+      ],
+      [
+        [
+          "<col=000080>Worm Hole",
+          " ",
+          " ",
+          " ",
+          {
+            "model": 2191,
+            "zoom": 300
+          },
+          " ",
+          " ",
+          " ",
+          "Starting with a gnomebowl",
+          "mould, shape a portion of",
+          "fresh Gianne dough into a",
+          "rough bowl. Bake this until it",
+          "is firm to the touch. Add to",
+          "the bowl four king worms,",
+          "two onions and a dash of"
+        ],
+        [
+          "gnome spices. Bake the bowl",
+          "in the oven once more. To",
+          "finish the dish simply add a",
+          "topping of equa leaves.",
+          "",
+          "",
+          "Worms are specially favoured",
+          "by gnomes as they",
+          "purportedly aid virility.",
+          "",
+          "",
+          "",
+          "",
+          "",
+          ""
+        ]
+      ],
+      [
+        [
+          "<col=000080>Veg Ball",
+          " ",
+          " ",
+          " ",
+          {
+            "model": 2195,
+            "zoom": 300
+          },
+          " ",
+          " ",
+          " ",
+          "As with all gnomebowl dishes,",
+          "throw a ball of fresh Gianne",
+          "dough into a mould. Bake",
+          "this as usual. Bake this",
+          "briefly. Add to the bowl two",
+          "onions, two potatoes and a",
+          "dash of gnome spices. Bake"
+        ],
+        [
+          "the bowl in the oven once",
+          "more. To finish simply top",
+          "with equa leaves.",
+          "",
+          "",
+          "Vegetable dishes are seen as",
+          "luxurious food, since for most",
+          "of gnome history growing",
+          "vegetables was harder than",
+          "finding toads and worms",
+          "",
+          "",
+          "",
+          "",
+          ""
+        ]
+      ],
+      [
+        [
+          "<col=000080>Worm Crunchies",
+          " ",
+          " ",
+          " ",
+          {
+            "model": 2205,
+            "zoom": 300
+          },
+          " ",
+          " ",
+          " ",
+          "Using a crunchy tray, form",
+          "a portion of Gianne dough",
+          "into small evenly sized balls.",
+          "Heat these briefly in an",
+          "oven. Mix into the dough",
+          "balls two king worms, one",
+          "sprig of equa leaves and a"
+        ],
+        [
+          "shake of gnome spices. Bake",
+          "the crunchies for a short",
+          "time in the oven. Sprinkle",
+          "generously with gnome spices",
+          "to finish.",
+          "",
+          "",
+          "Crunchies were invented",
+          "accidentally by Pukkamay,",
+          "who was Deelie's assistant",
+          "before his sacking. He started",
+          "a successful crunchy making",
+          "business before dying in a",
+          "bizarre Terrorbird accident.",
+          ""
+        ]
+      ],
+      [
+        [
+          "<col=000080>Choc Chip Crunchies",
+          " ",
+          " ",
+          " ",
+          {
+            "model": 2209,
+            "zoom": 300
+          },
+          " ",
+          " ",
+          " ",
+          "Fill up a crunchy tray with",
+          "balls of Gianne dough. Heat",
+          "these briefly in a warm oven.",
+          "Break up two bars of",
+          "chocolate and mix these with",
+          "the balls of dough. Next add",
+          "a little gnome spice to each"
+        ],
+        [
+          "ball. Bake the crunchies for a",
+          "short time in the oven. Top",
+          "the crunchies with a",
+          "sprinkling of chocolate dust to",
+          "finish.",
+          "",
+          "",
+          "(A large chocolate stain",
+          "covers the rest of the page.)",
+          "",
+          "",
+          "",
+          "",
+          "",
+          ""
+        ]
+      ],
+      [
+        [
+          "<col=000080>Spicy Crunchies",
+          " ",
+          " ",
+          " ",
+          {
+            "model": 2213,
+            "zoom": 300
+          },
+          " ",
+          " ",
+          " ",
+          "Using a crunchy tray, form",
+          "a portion of Gianne dough",
+          "into small evenly sized balls.",
+          "Heat these briefly in a warm",
+          "oven. Add a generous shake",
+          "of spice and two sprigs of",
+          "equa leaves to the dough"
+        ],
+        [
+          "balls. Bake the crunchies for",
+          "a short time in the oven.",
+          "Sprinkle a load more gnome",
+          "spice over the cookies to",
+          "finish.",
+          "",
+          "",
+          "The special mix of herbs and",
+          "spices in gnome spice is a",
+          "closely guarded secret. It is",
+          "rumoured to contain (the",
+          "rest is scribbled out)",
+          "",
+          "",
+          ""
+        ]
+      ],
+      [
+        [
+          "<col=000080>Toad Crunchies",
+          " ",
+          " ",
+          " ",
+          {
+            "model": 2217,
+            "zoom": 300
+          },
+          " ",
+          " ",
+          " ",
+          "Fill a crunchy tray with",
+          "Gianne dough as normal.",
+          "Heat these briefly in a warm",
+          "oven. Mix into the dough",
+          "balls two pairs of toad's legs",
+          "and a shake of gnome spices.",
+          "Bake the crunchies for a"
+        ],
+        [
+          "short time in the oven. Finish",
+          "the crunchies with a",
+          "sprinkling of equa leaves.",
+          "",
+          "",
+          "When Pukkamay first made",
+          "toad crunchies, everyone",
+          "thought he was mad. 'Chewy",
+          "toads, in crunchies? It'll",
+          "never work' they said - how",
+          "wrong they were...",
+          "",
+          "",
+          "",
+          ""
+        ]
+      ],
+      [
+        [
+          "<col=000080>Worm Batta",
+          " ",
+          " ",
+          " ",
+          {
+            "model": 2253,
+            "zoom": 300
+          },
+          " ",
+          " ",
+          " ",
+          "First take some fresh Gianne",
+          "dough and place it in a batta",
+          "tin. Bake the dough until it is",
+          "lightly browned. Take one",
+          "king worm, some gnome spice",
+          "and a little cheese. Add these",
+          "to the batta before briefly"
+        ],
+        [
+          "baking it in the oven once",
+          "more. Finish the batta with a",
+          "topping of equa leaves.",
+          "",
+          "",
+          "Battas are usually cooked by",
+          "gnome mother during the",
+          "cold winter months. ",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          ""
+        ]
+      ],
+      [
+        [
+          "<col=000080>Toad Batta",
+          " ",
+          " ",
+          " ",
+          {
+            "model": 2255,
+            "zoom": 300
+          },
+          " ",
+          " ",
+          " ",
+          "Mould some Gianne dough",
+          "into a batta tin. Bake the tin",
+          "until it is almost cooked.",
+          "Next add some prime toad's",
+          "legs, a sprig of equa leaves",
+          "and some spice along with",
+          "some cheese to the batta."
+        ],
+        [
+          "Bake the batta in the oven",
+          "once more and serve hot.",
+          "",
+          "",
+          "Toad battas are sometimes",
+          "called Toad in the Hole.",
+          "Apparently there is a similar",
+          "human dish that uses",
+          "sausages. How odd.",
+          "",
+          "",
+          "",
+          "",
+          "",
+          ""
+        ]
+      ],
+      [
+        [
+          "<col=000080>Cheese & Tomato Batta",
+          " ",
+          " ",
+          " ",
+          {
+            "model": 2259,
+            "zoom": 300
+          },
+          " ",
+          " ",
+          " ",
+          "Place some Gianne dough in",
+          "a batta tin. Bake it as",
+          "normal. Top the plain batta",
+          "with equal quantities of cheese",
+          "and tomato. Place the batta",
+          "in the oven once more until",
+          "all the cheese has melted."
+        ],
+        [
+          "Finish the dish with a",
+          "sprinkling of equa leaves.",
+          "",
+          "",
+          "The combination of cheese",
+          "and tomato was discovered",
+          "by the explorer Wingstone",
+          "while was visiting the human",
+          "lands. Apparently it's used a",
+          "lot in a strange flat human",
+          "dish called a pizza.",
+          "",
+          "",
+          "",
+          ""
+        ]
+      ],
+      [
+        [
+          "<col=000080>Fruit Batta",
+          " ",
+          " ",
+          " ",
+          {
+            "model": 2277,
+            "zoom": 300
+          },
+          " ",
+          " ",
+          " ",
+          "Prepare Gianne dough in a",
+          "batta tin as normal. Bake the",
+          "dough for a short while. Top",
+          "the batta with chunks of",
+          "pineapple, orange and lime.",
+          "Lay four sprigs of equa",
+          "leaves on top of the batta"
+        ],
+        [
+          "before baking it in the oven",
+          "once more. Finish the batta",
+          "with a sprinkling of gnome",
+          "spices.",
+          "",
+          "",
+          "Battas are normally savoury",
+          "dish, and the fruit batta is",
+          "definitely an acquired taste.",
+          "",
+          "",
+          "",
+          "",
+          "",
+          ""
+        ]
+      ],
+      [
+        [
+          "<col=000080>Vegetable Batta",
+          " ",
+          " ",
+          " ",
+          {
+            "model": 2281,
+            "zoom": 300
+          },
+          " ",
+          " ",
+          " ",
+          "Place some Gianne dough in",
+          "a batta tin and bake as",
+          "normal. Add to the plain batta",
+          "two tomatos, one onion, one",
+          "cabbage and some",
+          "dwellberries. Top the batta",
+          "with cheese and briefly place"
+        ],
+        [
+          "it in the oven once more.",
+          "Finish the dish with a",
+          "sprinkling of equa leaves.",
+          "",
+          "",
+          "There's no better batta than",
+          "a vegetable batta.",
+          "",
+          "",
+          "",
           "",
           "",
           "",

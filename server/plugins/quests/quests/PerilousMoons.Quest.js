@@ -1173,6 +1173,9 @@ module.exports = function registerPerilousMoonsQuest(api) {
 
   function selectEyatlalliVariant(player) {
     const stage = stageOf(player);
+    // During the Locate scene she is the summoned model: talking again replays the same
+    // conversation, so finishing it still runs the disappear action and reaches stage 19 (#8559).
+    if (stage === STAGE_LOCATE) return V_LOCATE;
     if (stage < STAGE_EYAT_FOUND) return null;
     if (stage < STAGE_GATHER) return V_EYAT_AGAIN;
     // Each placement takes its own item (rec 1693): a talk left part-way picks up after the last one.

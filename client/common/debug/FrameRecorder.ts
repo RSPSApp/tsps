@@ -7,8 +7,32 @@ const fields = [
     "players", "npcs", "visibleMaps", "loadedMaps", "pendingMaps", "mapsApplied",
     "width", "height", "sceneWidth", "sceneHeight", "distance", "hd", "msaa",
     "batches", "triangles", "textures", "minimapMs", "uploadMs", "uploadBytes", "geometryBytes", "gpuSampleMs",
+    "uiRedraw", "uiFullReasons", "uiRects", "uiPixels", "uiTrees",
+    "uiCheckMs", "uiTreeMs", "uiOverlayMs", "uiCopyMs", "uiInputMs",
+    "tooltipRuns", "tooltipMs", "hoverPickMs", "overlayEntriesMs", "highlightMs",
 ] as const;
+/** Values of `uiRedraw`: how much of the interface canvas a frame drew again. */
+export const UI_REDRAW = { none: 0, menu: 1, partial: 2, full: 3 } as const;
+/**
+ * Why a frame redrew the whole interface: the bits of `uiFullReasons`. Plain numbers, because the
+ * overlay decides with them on every frame, recorder or not. Keep them in order, without gaps:
+ * the names are exported with the file by position.
+ */
+export const UI_FULL = {
+    firstFrame: 1 << 0,
+    rootsChanged: 1 << 1,
+    menuToggled: 1 << 2,
+    menuOverTradeAmount: 1 << 3,
+    tradeAmount: 1 << 4,
+    gameFrame: 1 << 5,
+    overlaySet: 1 << 6,
+    overlayWithoutRects: 1 << 7,
+    overlayFonts: 1 << 8,
+    sceneClip: 1 << 9,
+    noRects: 1 << 10,
+} as const;
 type Field = typeof fields[number];
+type TimedField = Extract<Field, `${string}Ms`>;
 const columns = new Map(fields.map((key, index) => [key, index]));
 const phaseLimit = 40;
 const stride = fields.length + phaseLimit * 2;
@@ -29,7 +53,12 @@ export class FrameRecorder {
     private skipInterval = true;
     private lastActorSample = -Infinity;
     private npcs = 0;
+    /** Fields being timed, innermost last, and since when the innermost has been running. */
+    private readonly timed: TimedField[] = [];
+    private timedSince = 0;
     auto = false;
+    /** While a recording is being prepared, its own stutter is left out of the intervals. */
+    saving = false;
     incident?: () => Trace;
     private ticks = 0;
     private tickMs = 0;
@@ -64,7 +93,8 @@ export class FrameRecorder {
         this.rows.fill(NaN, this.current, this.current + stride);
         this.starts[this.next] = now;
         this.phase = -1;
-        if (!this.skipInterval) {
+        this.timed.length = 0;
+        if (!this.skipInterval && !this.saving) {
             this.set("ticks", this.ticks);
             this.set("tickMs", this.tickMs);
             this.set("intervalMs", stats.frameTime);
@@ -85,6 +115,23 @@ export class FrameRecorder {
         if (this.current < 0) return;
         const pos = this.current + columns.get(key)!;
         this.rows[pos] = (this.rows[pos] || 0) + amount;
+    }
+
+    /**
+     * Times work inside a stage until the matching pop(), as the field's own time: work timed
+     * inside it counts for the inner field only, so fields can be added up.
+     */
+    push(key: TimedField, now = performance.now()) {
+        const outer = this.timed[this.timed.length - 1];
+        if (outer) this.add(outer, now - this.timedSince);
+        this.timed.push(key);
+        this.timedSince = now;
+    }
+
+    pop(now = performance.now()) {
+        const key = this.timed.pop();
+        if (key) this.add(key, now - this.timedSince);
+        this.timedSince = now;
     }
 
     sampleNpcs(ecs: {getActiveCount(): number}) {
@@ -175,7 +222,7 @@ export class FrameRecorder {
                 if (to > from) events.push(event(name, ts + from, to - from));
             }
         }
-        return { traceEvents: events, tsps: { version: 1, renderer: this.backend, preset: this.preset,
+        return { traceEvents: events, tsps: { version: 1, renderer: this.backend, preset: this.preset, uiFullReasons: Object.keys(UI_FULL),
             build: process.env.REACT_APP_PROFILE_BUILD || process.env.REACT_APP_VERSION || "unknown" } };
     }
 }

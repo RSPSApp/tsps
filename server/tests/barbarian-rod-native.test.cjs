@@ -86,6 +86,12 @@ function fixture(t) {
   async function lesson() {
     await option(otto, 'Talk-to');
     for (let i = 0; i < 15 && !current()?.getOptions; i++) await resume();
+    // A new player hears Otto's first-time introduction first (rsprox 243/920851).
+    const intro = current()?.getOptions()?.indexOf(Training._test.INTRO.youThinkSo) ?? -1;
+    if (intro >= 0) {
+      await send({type: 'dialogue_continue', widgetId: (219 << 16) | 1, childIndex: intro + 1});
+      for (let i = 0; i < 15 && !current()?.getOptions; i++) await resume();
+    }
     const choices = current()?.getOptions();
     assert.ok(choices?.includes(Training._test.TOPIC.rod));
     await send({type: 'dialogue_continue', widgetId: (219 << 16) | 1,

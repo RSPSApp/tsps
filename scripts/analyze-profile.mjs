@@ -17,6 +17,33 @@ function correlation(pairs) {
     if (xx && yy) return xy / Math.sqrt(xx * yy);
 }
 
+// Work timed inside a stage. Each is its own time only, so they can be added up.
+const details = ["uiCheckMs", "uiTreeMs", "uiOverlayMs", "uiCopyMs", "uiInputMs",
+    "tooltipMs", "hoverPickMs", "overlayEntriesMs", "highlightMs"];
+
+/** How often the interface was redrawn, how much of it, where the time went, and why in full. */
+function interfaceRedraws(frames, reasonNames) {
+    const known = frames.filter(f => f.uiRedraw !== undefined);
+    if (!known.length) return; // Recorded before these fields existed, or logged out.
+    const average = (rows, key) => round(mean(rows.map(f => f[key] ?? 0)));
+    console.log("Interface redraws (mean per frame of that kind)");
+    console.table(["none", "menu", "partial", "full"].flatMap((redraw, mode) => {
+        const rows = known.filter(f => f.uiRedraw === mode);
+        if (!rows.length) return [];
+        return [{
+            redraw, frames: rows.length, "frames%": round(100 * rows.length / known.length), jsMs: average(rows, "js"),
+            "area%": round(100 * mean(rows.map(f => (f.uiPixels ?? 0) / (f.width * f.height || 1)))),
+            rects: average(rows, "uiRects"), trees: average(rows, "uiTrees"), tooltipRuns: average(rows, "tooltipRuns"),
+            ...Object.fromEntries(details.map(key => [key, average(rows, key)])),
+        }];
+    }));
+    const reasons = {};
+    for (const f of known) reasonNames.forEach((name, bit) => {
+        if (f.uiRedraw === 3 && f.uiFullReasons & (1 << bit)) reasons[name] = (reasons[name] ?? 0) + 1;
+    });
+    if (Object.keys(reasons).length) console.log("Reasons for full redraws (frames)", reasons);
+}
+
 function analyze(path) {
     const bytes = readFileSync(path);
     const { traceEvents, tsps } = JSON.parse((bytes[0] === 31 && bytes[1] === 139 ? gunzipSync(bytes) : bytes).toString());
@@ -49,9 +76,10 @@ function analyze(path) {
     console.log(path, tsps, frames.length, "frames");
     const stages = highest([...totals], 10);
     console.log("Mean stage time per frame (ms)", Object.fromEntries(stages.map(([k,v]) => [k, round(v / frames.length)])));
+    interfaceRedraws(frames, tsps.uiFullReasons ?? []);
     const correlations = [];
     for (const key of ["js", "tickMs", "mapsApplied", "pendingMaps", "visibleMaps", "players", "npcs",
-        "uploadBytes", "minimapMs", "triangles", "batches", ...totals.keys()]) {
+        "uploadBytes", "minimapMs", "uiPixels", ...details, "triangles", "batches", ...totals.keys()]) {
         const pairs = rows.map(r => [r[key] ?? r.phases[key] ?? 0, r.interval]);
         const value = correlation(pairs);
         if (value !== undefined) correlations.push([key, value]);

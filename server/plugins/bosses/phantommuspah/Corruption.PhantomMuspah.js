@@ -1,6 +1,7 @@
 /**
- * Corruption, as the Muspah's magic attack (base 3) and shockwave (base 4) inflict it (captured;
- * Wiki "Corruption (status)"): "You have been corrupted!", varbits corruption_target_iterations 3,
+ * Corruption, as the Muspah's magic attack (base 3) and shockwave (base 4) inflict it (Leagues V
+ * and Grid Master recordings, special-world, corroboration only; Wiki "Corruption (status)"):
+ * "You have been corrupted!", varbits corruption_target_iterations 3,
  * corruption_current_iterations 1 and corruption_base_damage; ten ticks later the current
  * iteration goes up and a tick after that the prayer drain lands (base x 1, then x 2) with the
  * corruption hitsplat; after the third interval the varbits clear with "You are no longer

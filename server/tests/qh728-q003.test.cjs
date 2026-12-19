@@ -395,7 +395,11 @@ test('Ascent of Arceuus: stage handler contract reaches completion once', () => 
   assert.equal(h.quest.getStage(h.player), 2);
   h.emit('npc-dialogue:line', { npcId: N.MORI, text: "He'll be in the Tower of Magic, north west of here." });
   assert.equal(h.quest.getStage(h.player), 3);
-  h.emit('npc-dialogue:action', { npcId: N.TOWER_MAGE, stepId: 'l8anSu' });
+  const goIn = { player: h.player, npcId: N.TOWER_MAGE,
+    text: "A death? This isn't good. The death you speak of may be connected to the issue we are currently facing. You'd better go in." };
+  h.api.emitCustomEvent('npc-dialogue:line', goIn);
+  assert.equal(typeof goIn.before, 'function', 'the Tower Mage sets the stage as "You\'d better go in." shows');
+  goIn.before();
   assert.equal(h.quest.getStage(h.player), 4);
   for (let killed = 0; killed < 5; killed++) {
     for (const death of h.hooks.deaths) death({ player: h.player, npcId: SOULS[killed % 2], killer: h.player });
@@ -605,36 +609,52 @@ test('Ascent of Arceuus: the cache Mori transforms own pre- and post-quest dialo
   assert.equal(h.ascentVariant({ npcId: postQuest.id, player: h.player }), 'standard-dialogue-after-a-kingdom-divided');
 });
 
-test('Ascent of Arceuus: clicking the tower door runs the Tower Mage entry prompt', t => {
+test('Ascent of Arceuus: the tower door is guarded by stage, and the Tower Mage\'s talk ends without a question', t => {
   const h = setup({ realOwners: true });
   t.after(() => { h.player.closeInterruptibleInterfaces(); h.player.setRegistered(false); });
-  const click = h.hooks.objects.at(-1);
-  const clickDoor = () => click({
-    player: h.player, objectId: 33570, clickType: 1, location: { x: 1596, y: 3820, z: 0 },
-  });
+  const door = (x = 1596, y = 3820) => {
+    const request = { player: h.player, objectId: 33570, clickType: 1, location: new h.core.Location(1596, 3820, 0), handled: false };
+    h.setLocation(x, y, 0);
+    h.api.emitCustomEvent('door:toggle', request);
+    return request;
+  };
 
   h.quest.setStage(h.player, 2);
-  clickDoor();
+  assert.equal(door().handled, true);
   assert.ok(h.messages.includes('The Tower of Magic is off limits.'), 'the tower is closed before Mori sends the player');
   assert.equal(h.text(), null, 'no dialogue starts before stage 3');
 
   h.resetDialogue();
   h.quest.setStage(h.player, 3);
-  clickDoor();
-  assert.equal(h.text(), 'I need to speak to Lord Arceuus.', 'the door opens the Tower Mage prompt');
-  for (let step = 0; step < 8 && h.prompts.length === 0; step++) h.advance();
-  const prompt = h.prompts.at(-1);
-  assert.ok(prompt, 'the Tower Mage asks for confirmation');
-  const yes = prompt.options.find((option) => option.text === 'Yes.');
-  assert.ok(yes, 'the prompt offers Yes.');
-  yes.pick();
-  assert.equal(h.quest.getStage(h.player), 4, '"Yes." enters the tower');
+  assert.equal(door().handled, true);
+  assert.equal(h.text(), 'I need to speak to Lord Arceuus.', 'the door opens the Tower Mage talk');
+  for (let step = 0; step < 8 && h.text() != null; step++) h.advance();
+  assert.equal(h.prompts.length, 0, 'the talk asks nothing (rsprox local 1002701, 1002734, 1002943)');
+  assert.equal(h.quest.getStage(h.player), 4, '"You\'d better go in." lets the player in');
 
   h.resetDialogue();
-  h.quest.setStage(h.player, 4);
-  h.setLocation(1596, 3821, 0);
-  clickDoor();
-  assert.deepEqual([h.player.getLocation().getX(), h.player.getLocation().getY()], [1596, 3819], 'inside the quest the door is passed');
+  assert.equal(door(1596, 3820).handled, true);
+  assert.deepEqual(h.prompts.at(-1) && { title: h.prompts.at(-1).title, options: h.prompts.at(-1).options.map((o) => o.text) },
+    { title: 'Are you sure you want to enter the Tower of Magic?', options: ['Yes.', 'No.'] }, 'the door asks at stage 4');
+  assert.equal(door(1595, 3820).handled, false, 'a player inside the real tower walks out through the gate');
+  h.quest.setStage(h.player, 5);
+  assert.equal(door(1596, 3820).handled, false, 'after the souls the door is an ordinary pass-through gate');
+});
+
+test('Ascent of Arceuus: the entranced Lord Trobin (8504, no chathead) speaks with his 8505 head', () => {
+  const h = setup();
+  const line = (step) => {
+    const event = { player: h.player, npcId: 8504, text: step.text ?? step.npc ?? step.player, step };
+    h.api.emitCustomEvent('npc-dialogue:line', event);
+    return event.speakerId;
+  };
+  assert.equal(line({ type: 'line', speaker: 'Lord Trobin Arceuus', text: 'Hello.' }), 8505);
+  assert.equal(line({ npc: 'Hello.' }), 8505);
+  assert.equal(line({ player: 'Hello.' }), undefined, "the player's lines keep the player's head");
+  assert.equal(line({ type: 'line', speaker: '[player name]', text: 'Hello.' }), undefined);
+  const awake = { player: h.player, npcId: 8505, text: 'Hello.', step: { npc: 'Hello.' } };
+  h.api.emitCustomEvent('npc-dialogue:line', awake);
+  assert.equal(awake.speakerId, undefined, 'his other forms have their own head');
 });
 
 test('Ascent of Arceuus: Kaal-Xil-Dar plays the A Kingdom Divided line once that quest is done', () => {

@@ -734,6 +734,8 @@ module.exports = function registerHandInTheSandQuest(api) {
     const value = String(text).toLowerCase().replace(/[‘’]/g, "'");
     const has = (itemId) => held(player, itemId);
     const coins = player.getInventory().getAmount(COINS);
+    // Her standard page's "Could I buy some more pink dye?" (Transcript:Betty: "After The Hand in the Sand:").
+    if (npcId === BETTY_NPC_ID && value.includes("after the hand in the sand")) return quest.getStage(player) >= STAGE_COMPLETE;
     if (value.includes("has 20 coins and open inventory space")) {
       return coins >= PINK_DYE_PRICE && freeSlots(player) >= 1;
     }
@@ -911,8 +913,8 @@ module.exports = function registerHandInTheSandQuest(api) {
     }
     if (stepId === PINK_DYE_SALE_MESSAGE) {
       const inventory = player.getInventory();
-      // Her standard page offers the dye only once the quest is done (the engine ignores that option's condition
-      // text, so it shows earlier too): there, before completion, nothing is sold. Ethically Acquired Antiquities'
+      // Her standard page offers the dye only once the quest is done (answerCondition hides the option before then);
+      // should the sale still be reached there before completion, nothing is sold. Ethically Acquired Antiquities'
       // Betty pages play the same sale (branch JcQibM) on their own terms, so they are left alone.
       // A quest page arrives with its variant (EAA: "clues-in-port-sarim-talking-to-betty..."); her own page has none.
       const variant = event.playing?.variant;

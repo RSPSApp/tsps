@@ -213,3 +213,39 @@ test('pulling the controls plays seq 3571 and shows the pulled controls for two 
   core.TaskManager.process();
   assert.equal(shown().getId(), controls);
 });
+
+test('only hopperlevers1 swaps when pulled; the Cooks\' Guild controls keep their loc (rsprox 3181 t4812-4813, 5342)', () => {
+  assert.equal(core.ObjectIdentifiers.HOPPER_CONTROLS, 2607);
+  assert.equal(core.CacheDefinitions.getLocId('fai_varrock_windmill_levers'), 2607);
+  // 2607 is recorded; the rest are placed (Hosidius, Zanaris, Ardougne, Prifddinas, Civitas illa Fortis, Aldarin) but
+  // have no normal-world recording of a pull, so none of them borrows hopperlevers1's swap to 24967.
+  const placed = [[2607, 3141, 3453, 2, 0], [2484, 1732, 3540, 2, 3], [24965, 2404, 4456, 1, 0], [24966, 2633, 3385, 2, 2],
+    [36592, 2197, 3413, 2, 0], [52592, 1654, 3047, 2, 0], [55402, 1399, 2892, 2, 2]];
+  for (const [id, x, y, z, face] of placed) {
+    const m = miller();
+    const animations = [];
+    m.player.performAnimation = animation => animations.push(animation.getId());
+    const at = new core.Location(x, y, z);
+    core.ObjectManager.register(new core.GameObject(id, at.clone(), 10, face, null), true);
+    const shown = () => core.MapObjects.getType(at.clone(), 10, null);
+    const pull = () => PluginManager.emitObjectInteraction({
+      player: m.player, object: shown(), objectId: id, location: { x, y, z },
+      option: 'Operate', clickType: 1, handled: false,
+    });
+    m.player.setAttribute('windmill:hopper', true);
+    // 3181 t5342: the count, the line, seq 3571 and sounds 2400/2579/2400, and no loc packet.
+    assert.equal(pull(), true, `${id} mills`);
+    assert.equal(m.varbits.get(4920), 1);
+    assert.equal(m.messages.at(-1), 'You operate the hopper. The grain slides down the chute.');
+    assert.deepEqual(animations, [3571]);
+    assert.deepEqual(m.sounds, [2400, 2579, 2400]);
+    assert.equal(shown().getId(), id, `${id} is not swapped`);
+    // 3181 t4812-4813: the empty hopper's pull, again with no loc change.
+    assert.equal(pull(), true);
+    assert.equal(m.messages.at(-1), 'You operate the empty hopper. Nothing interesting happens.');
+    assert.deepEqual(animations, [3571, 3571]);
+    assert.equal(shown().getId(), id);
+    for (let tick = 0; tick < 3; tick++) core.TaskManager.process();
+    assert.equal(shown().getId(), id);
+  }
+});

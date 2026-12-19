@@ -1666,7 +1666,7 @@ test('Echo Hunllef: in perfected armour each hit is up to 35, or 7 against the r
   }
 });
 
-test('Echo Hunllef: the 4th Ranged attack is half the time the inversion; it only hurts a praying player: up to 35, 25-30 prayer', () => {
+test('Echo Hunllef: the 4th Ranged attack is two times in three the inversion; it only hurts a praying player: up to 35, the same in prayer (237/01158: 178 of 269, 109 of 113)', () => {
   const { player, run, fight } = echoRun('EchoInvert');
   try {
     run.startBossPhase();
@@ -1684,7 +1684,7 @@ test('Echo Hunllef: the 4th Ranged attack is half the time the inversion; it onl
     assert.equal(player.damage.length, 1);
     assert.ok(player.damage[0] >= 19 && player.damage[0] <= 35, `up to 35, got ${player.damage[0]}`);
     assert.equal(drained.length, 1);
-    assert.ok(drained[0] >= 25 && drained[0] <= 30, `25-30 prayer, got ${drained[0]}`);
+    assert.equal(drained[0], player.damage[0], 'the prayer drained is the damage dealt');
     assert.equal(player.prayers[PrayerHandler.PROTECT_FROM_MAGIC], false, 'prayers off');
     assert.ok(player.messages.includes('<col=ef1020>Your sacred connection is painfully severed!</col>'));
     // Unprayed it does nothing.
@@ -1693,8 +1693,14 @@ test('Echo Hunllef: the 4th Ranged attack is half the time the inversion; it onl
     ticks(3);
     assert.deepEqual(player.damage, [0]);
     assert.ok(!player.messages.some((m) => m.includes('severed')));
-    // The other half it is a normal attack.
-    fight.random = () => 0.6;
+    // The rest of the time it is a normal attack: the chance is 0.66, not the Wiki's half.
+    fight.random = () => 0.65;
+    fight.style = 'ranged'; fight.attacks = 3;
+    fight.attack(player);
+    assert.equal(fight.style, 'magic', 'a roll of 0.65 is still the inversion');
+    fight.nextAttack = Infinity;
+    ticks(3);
+    fight.random = () => 0.67;
     fight.style = 'ranged'; fight.attacks = 3;
     player.damage.length = 0;
     fight.attack(player);

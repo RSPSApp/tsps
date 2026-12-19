@@ -56,8 +56,9 @@ often as two rolls both succeed (0.58² = 0.33, so 71% zeros; Leagues VI 0.44² 
 recorded).
 
 - **The inversion** (`leagues_6_hunleff_antiprayer_travel`, landing at cycle 92, 3 ticks): the
-  4th Ranged attack about half the time (Wiki), always a Ranged run's last attack. With a protection
-  prayer on it hits up to 35 (Wiki; at least 19, recorded), drains 25-30 prayer (Wiki) and turns
+  4th Ranged attack about two times in three (recorded: 178 of 269; the Wiki says half), always a
+  Ranged run's last attack. With a protection prayer on it hits up to 35 (Wiki; at least 19,
+  recorded), drains as much prayer as it hit for (recorded: 109 of 113; the Wiki says 25-30) and turns
   prayers off with "Your sacred connection is painfully severed!"; without one it does nothing.
 - **Prayer-disabling magic** (`crystal_hunllef_prayer_travel_hm`): 160 of 1,003 Magic attacks, one
   hit, "Your prayers have been disabled!". It is the first Magic attack after a Ranged run that ended
@@ -127,7 +128,8 @@ which may account for some of its damage, as for its attack hits.
 
 **The inversion** (Wiki: ~50%, up to 35 damage, 25-30 prayer). Leagues VI: 178 of 269 four-attack
 Ranged runs (66%), 19-38, the prayer drain equal to the damage (109 of 113). Leagues V: 168 of 238
-(71%), 19-33 (80 hits). The server takes the Wiki's chance, cap and drain, and the recordings' 19
+(71%), 19-33 (80 hits). The server uses the recordings' chance (0.66) and drain (the damage), the
+Wiki's cap of 35 (1158's player had pacts, which may raise what it took) and the recordings' 19
 as the least it hits (the Wiki gives none).
 
 **The re-prayer with the prayer still up** (Wiki: only "if this prayer has been disabled").

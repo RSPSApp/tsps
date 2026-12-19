@@ -20679,18 +20679,13 @@ test('RFD recognizes the live White Wolf spawn as the Old Dwarf', () => {
       'below-white-wolf-mountain-talking-to-an-old-dwarf',
     ]);
     inventory.set(base.core.ItemIdentifiers.ASGOLDIAN_ALE, 2);
-    const firstAle = { player, npcId: 4810, clickType: 1, handled: false,
+    const withAle = { player, npcId: 4810, clickType: 1, handled: false,
       definition: { getName: () => 'An old Dwarf', getActions: () => ['Talk-to'] } };
-    handler(firstAle);
-    assert.equal(inventory.get(base.core.ItemIdentifiers.ASGOLDIAN_ALE), 1);
-    assert.equal(attributes.get('recipe-for-disaster:dwarf-state') & 7, 1);
-    assert.equal(transcripts.at(-1)[1], 'getting-the-recipe-talking-to-rohak-with-asgoldian-ale-in-inventory');
-    const secondAle = { player, npcId: 4810, clickType: 1, handled: false,
-      definition: { getName: () => 'An old Dwarf', getActions: () => ['Talk-to'] } };
-    handler(secondAle);
-    assert.equal(inventory.get(base.core.ItemIdentifiers.ASGOLDIAN_ALE), 0);
-    assert.equal(attributes.get('recipe-for-disaster:dwarf-state') & 7, 2);
-    assert.equal(transcripts.at(-1)[1], 'getting-the-recipe-talking-to-rohak-with-a-second-asgoldian-ale-in-inventory');
+    handler(withAle);
+    // The ales are drunk on Rohak's lines, not at the click (RFD-MountainDwarf ticks 976-1008; tests/qh728-q094.test.cjs).
+    assert.equal(inventory.get(base.core.ItemIdentifiers.ASGOLDIAN_ALE), 2);
+    assert.equal(attributes.get('recipe-for-disaster:dwarf-state'), undefined);
+    assert.equal(transcripts.at(-1)[1], 'below-white-wolf-mountain-talking-to-an-old-dwarf');
     assert.deepEqual(variants[0]({ npcId: 1316, player,
       pages: [{ page: 'Recipe for Disaster/Freeing the Mountain Dwarf' }] }), {
       page: 'Recipe for Disaster/Freeing the Mountain Dwarf',
@@ -24287,7 +24282,7 @@ function rfdJournalFixture({ stage = 4, flags = 0, attributes = {}, inventory = 
 }
 
 const rfdJournalCases = [
-  ['Mountain Dwarf', 'dwarf', 1, 60, [[10, /Rohak/], [20, /Asgoldian ale/], [30, /price/], [40, /bowl of water/], [50, /cool the dwarven rock cake/]]],
+  ['Mountain Dwarf', 'dwarf', 1, 60, [[10, /dwarf's father/], [20, /drunk enough/], [30, /how much he wants/], [40, /Bowl of water/], [50, /cool Rohak's hot rock cake/]]],
   ['Wartface & Bentnoze', 'goblin', 2, 40, [[5, /Goblin Village/], [10, /charcoal/], [15, /talk to the Goblin Cook/], [30, /spicy maggots/], [35, /use the slop/]]],
   ['Pirate Pete', 'pirate', 4, 110, [[10, /Cook how/], [20, /ground kelp/], [30, /empty fishbowl/], [40, /wear it/], [50, /five mudskipper hides/], [60, /talk to him again/], [70, /three bronze wires/], [80, /giant crab meat/], [90, /cook the fishcake/], [100, /use a cooked fishcake/]]],
   ['Lumbridge Guide', 'guide', 8, 5, [[1, /speak to Traiborn in the Wizards' Tower/], [2, /I must bring Traiborn an egg/], [3, /make a Cake of Guidance with them/], [4, /give the Cake of Guidance to the Lumbridge Guide/]]],
@@ -24303,7 +24298,8 @@ for (const [name, key, flag, end, checkpoints] of rfdJournalCases) {
     // King Awowogei's stage 30 line is for a raw stuffed snake still to cook (7577); after a burn see the test below.
     const f = rfdJournalFixture(name === 'King Awowogei' ? { inventory: [7577] } : {});
     const rowName = `Recipe for Disaster - ${name}`;
-    assert.match(f.open(rowName).text, /I need to inspect/);
+    // Live's own first line for the Mountain Dwarf (RFD-MountainDwarf tick 1097) is "I have to free the Mountain Dwarf!".
+    assert.match(f.open(rowName).text, name === 'Mountain Dwarf' ? /I have to free the Mountain Dwarf/ : /I need to inspect/);
     assert.doesNotMatch(f.open(rowName).text, /QUEST COMPLETE/);
     for (const [stage, expected] of checkpoints) {
       f.attrs.set(`recipe-for-disaster:${key}-stage`, stage);
@@ -24319,7 +24315,7 @@ for (const [name, key, flag, end, checkpoints] of rfdJournalCases) {
     f.attrs.set(`recipe-for-disaster:${key}-stage`, 0);
     f.attrs.set('recipe-for-disaster:rescues', flag);
     assert.match(f.open(rowName).text, /QUEST COMPLETE/);
-    assert.ok(f.open(rowName).lines.some(line => line.startsWith('<str>I freed')));
+    assert.ok(f.open(rowName).lines.some(line => /^<str>(I freed|Rohak baked me a rock cake)/.test(line)));
     // A sibling row is still active, independently of this one's completion.
     const sibling = rfdJournalCases.find(entry => entry[0] !== name)[0];
     assert.doesNotMatch(f.open(`Recipe for Disaster - ${sibling}`).text, /QUEST COMPLETE/);

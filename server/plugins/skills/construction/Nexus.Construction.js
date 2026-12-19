@@ -30,8 +30,10 @@ const Scrying = require("./Scrying.Construction");
 //   Removing: a slotted row dropped on the non-slotted panel (list1) empties that temp slot and
 //   leaves the rows after it in place; Confirm saves the slots closed up (rsprox 230/02894 ticks
 //   849-850 and 927, 238/04248 line 9437). Adding (non_slotted row i is enum 1375's i-th
-//   destination) and reordering by dragging aren't captured: adding costs 1,000x the spell's runes
-//   from the inventory on Done, needs its Magic level, and removing refunds nothing (Wiki).
+//   destination) puts it in the first free slot whichever row it is dropped on, and dragging one
+//   slotted row onto another swaps the two (rsprox 230/02894, ticks 692-693 for the swap). Adding
+//   costs 1,000x the spell's runes from the inventory on Done, needs its Magic level, and removing
+//   refunds nothing (Wiki).
 //   Marble holds 4, gilded 8, crystalline 41 (Wiki).
 const MENU = Ids.iface("telenexus_teleport"), CONFIG = Ids.iface("telenexus");
 const ROWS = 13, KEYS = 8, ALT_ROWS = 17, ALT_KEYS = 7, OPTIONS_LAYER = 10, NEXUS_MODEL = 3;
@@ -47,7 +49,6 @@ const NON_SLOTTED = child("non_slotted_list"), CONFIRM_DETAILS = child("confirm_
 const SLOTTED_PANEL = child("list2");
 // The non-slotted list's panel: a slotted row dropped here is removed (rsprox 238/04248 line 9437).
 const NON_SLOTTED_PANEL = child("list1");
-const NO_SLOT = 65535;
 const COST_INV = 619;
 const SCRY = Ids.varbit("poh_nexus_tele_scry_mode");
 const NEXUS_ID = Ids.varbit("poh_nexus_id"), LEFT = Ids.varbit("poh_nexus_left_click"), LEFT_TEMP = Ids.varbit("poh_nexus_left_click_temp");
@@ -368,15 +369,11 @@ function drag(request) {
     const id = CacheDefinitions.getEnumValues(1375).get(packet.sourceSlot);
     if (!id || session.slots.includes(id)) return;
     if (session.slots.filter(Boolean).length >= session.tier.slots) return player.sendMessage(`This nexus can only hold ${session.tier.slots} destinations.`);
-    // Ours: a removed slot's gap takes the next destination added.
+    // It takes the first free slot whichever row it is dropped on (230/02894: drops on rows 10, 8, 9
+    // and 10 each filled the first free slot). Ours: a removed slot's gap counts as free.
     const gap = session.slots.indexOf(0);
     if (gap >= 0) session.slots[gap] = id;
-    else {
-      // A drop on a row goes in at that row; one on the panel, with no row, goes after the last.
-      const onRow = to === SLOTTED && packet.targetSlot !== NO_SLOT;
-      const at = onRow ? Math.min(Math.max(packet.targetSlot - 1, 0), session.slots.length) : session.slots.length;
-      session.slots.splice(at, 0, id);
-    }
+    else session.slots.push(id);
   }
   sendConfig(player, session);
 }

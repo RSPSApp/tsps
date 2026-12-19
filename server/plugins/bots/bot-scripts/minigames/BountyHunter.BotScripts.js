@@ -96,7 +96,7 @@ function hunt(ctx, here, nowMs) {
 function fort(ctx, nowMs) {
   const { sdk } = ctx;
   const memo = ctx.minigame.memo;
-  const prompt = sdk.getPrompt?.();
+  const prompt = sdk.client.read.getPrompt();
   if (prompt) {
     sdk.client.write.countDialog(memo.depositing ?? 0);
     memo.depositing = null;

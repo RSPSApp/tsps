@@ -368,7 +368,8 @@ test('Scrambled egg piles wake a guardian that points itself out, and give the e
 
   p.attrs.set('scrambled:egg-jaguar', 1);
   search(h, p, 56932);
-  assert.ok(p.messages.includes("A nearby jaguar doesn't take kindly to you trying to take one of its eggs."), "the Wiki's jaguar wording");
+  assert.ok(p.messages.includes("A nearby jaguar doesn't take kindly to you trying to take one of the eggs."), 'rsprox 3072 tick 1548 jaguar wording');
+  assert.ok(!p.messages.includes("A nearby jaguar doesn't take kindly to you trying to take one of its eggs."));
   h.logout(p); h.login(p);
   assert.equal(p.varbits.get(16766), 1, 'a guardian left out goes back to its eggs');
 });

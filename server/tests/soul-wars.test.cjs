@@ -231,6 +231,17 @@ test('Bounty Hunter weapons work in the same live Soul Wars match, never in its 
   assert.equal(finished.allowed, false);
 });
 
+test('snow cannot fall during a live game or in the waiting area, but can elsewhere (Wiki, Snow: Prohibited areas)', () => {
+  const { game, players: [inGame] } = startGame(2);
+  place(game, inGame, 10, 10);
+  const ask = (player, location) => { const request = { player, location, allowed: true }; hooks.events['snow:allowed'](request); return request.allowed; };
+  assert.equal(ask(inGame, inGame.getLocation()), false);
+  const [x0, y0] = Common.data.lobby.waiting;
+  const bystander = { getLocation: () => new Location(x0, y0, 0) };
+  assert.equal(ask(bystander, bystander.getLocation()), false);
+  assert.equal(ask(bystander, new Location(x0 - 5, y0, 0)), true);
+});
+
 /** Puts `player` on template tile [x, y] in the game's arena. */
 function place(game, player, x, y) {
   player.location = game.area.at([x, y, 0]);

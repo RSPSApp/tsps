@@ -57,7 +57,7 @@ Protect from Missiles) and frozen 4 ticks, every 12 ticks, every
 6 from phase 2; a kick beside her; plain melee can't reach her.
 
 **Definitely Not Dusk** appears on the hit that takes Dusk below about 65% (16 of 19; the Wiki
-says 60%): `gargboss_dusk_spawn`
+says 60%, from Leagues V): `gargboss_dusk_spawn`
 at (1685, 4573) named "Definitely Not Dusk", `gg_dusk_spawn`; 4 ticks on `gg_dusk_spawn_jump` and a
 tile east a tick to (1689, 4573), added facing east and held at angle 1593; 8 ticks after he appeared `gargboss_dusk_phase2_attacking` (level
 248, model 60405). 4 ticks later his first `gg_dusk_attack_forcefield`: 8-11 rocks (9-11 in 155 of
@@ -70,7 +70,7 @@ The bell is the no-op form for the whole visit: each recorded Echo kill starts f
 the entrance.
 
 **Phase 2** begins on the hit that takes Dusk below a third (360 hitpoints): 19 of 19 on the
-tick's first hitsplat, his bar at 20-23 of 60 (the Wiki says 30%). Dusk `gg_dusk_enrage_attack_special`
+tick's first hitsplat, his bar at 20-23 of 60 before it and 18-20 after (the Wiki says 30%, from Leagues V). Dusk `gg_dusk_enrage_attack_special`
 and an exact move 3 tiles south to (1694, 4572) over 90 cycles; the player is flung to (1696, 4582)
 over 81 cycles (`human_troll_flyback`, "Arghhh!", sounds 3201 and 3879) and the bell swings 2 ticks
 later. His next attack comes 9-14 ticks after the leap (11 in 8 of 19), then every 6 (70 of 78).
@@ -120,8 +120,8 @@ differ in kind: live's Echo unique is `lithic_sceptre_uncharged`, where the gene
 
 ## Ours
 
-- The thresholds are the Wiki's 90%, 60% and 30%, each crossed by the hit that takes Dusk below
-  it; the phase-2 cone's three hits and the flame wall's four (below) are the Wiki's too.
+- The thresholds are 90% (the Wiki's), about 65% and a third (recorded), each crossed by the hit
+  that takes Dusk below it; the cone stays one hit in phase 2 and the flame wall is two (below).
 - Dawn and Definitely Not Dusk are added on their plinths (the Stone Plinth stands on the tile
   Definitely Not Dusk is added at), and their flight and jump sequences hold back a walk until they
   end, so live's tile-a-tick moves would land them inside the plinth in clients that keep to that
@@ -142,20 +142,21 @@ differ in kind: live's Echo unique is `lithic_sceptre_uncharged`, where the gene
 
 ## Recorded difference
 
-Where the Wiki states a value, it is used; the Leagues VI recordings above differ on these:
+Where the Wiki states a value and the Leagues VI recordings (237/01156, 237/01150) differ, the
+recordings are used; the Wiki's Echo Guardians pages date from Leagues V (Raging Echoes) and still
+carry some of its text (Definitely Not Dusk's page gives Leagues V's Echo unique):
 
-- **Definitely Not Dusk's threshold:** the Wiki's 60% is used. Recorded: he appears on the hit
-  that takes Dusk below about 65% (16 of 19, his bar at 36-39 of 60).
-- **Phase 2's threshold:** the Wiki's 30% (324 hitpoints) is used. Recorded: on the hit that takes
-  Dusk below a third (19 of 19, his bar at 20-23 of 60).
-- **Phase 2's cone:** the Wiki's "hits three times per attack", 25-34 each, is used; the three land
-  together on the cone's hit tick (the Wiki gives no spacing). Recorded: a player who stayed in the
-  cone took one 25-32 hit.
-- **The flame wall:** Dusk (Echo)'s infobox "20 x 4" is used: four hits of up to 20 (the minimum,
-  15, is the recorded one; the Wiki gives none). Recorded: two hits of 15-20.
-
-The Wiki's Echo Guardians pages date from Leagues V (Raging Echoes) and still carry some of its
-text (Definitely Not Dusk's page gives Leagues V's Echo unique), so these may be Leagues V values.
+- **Definitely Not Dusk's threshold:** about 65%, not the Wiki's 60%: he appears on the hit that
+  takes Dusk below it (16 of 19; his bar, 60 wide, at 37-39 afterwards, and 39-41 on the tick
+  before with no spawn).
+- **Phase 2's threshold:** a third (360 hitpoints), not the Wiki's 30% (324): on the hit that takes
+  Dusk below it (19 of 19; his bar at 18-20 afterwards, 20-23 before).
+- **Phase 2's cone:** one hit of 25-34 (the Wiki's phase-2 maximum), not the Wiki's "hits three times
+  per attack": a player in the cone and on the flames took three hits in all (237/01156 t8074: 18, 29,
+  19; t8086: 20, 32, 16). The cone hits in the 11 flame-cone-flame ticks of 01156 and 01150 were 29, 29,
+  29, 30, 31, 32, 33, 34, 37, 37, 37; the 33 and 37 may be pact-boosted.
+- **The flame wall:** two hits of 15-20, not the infobox's "20 x 4" (four hits of up to 20): the
+  same two hits beside the cone's one.
 
 ## Not covered
 

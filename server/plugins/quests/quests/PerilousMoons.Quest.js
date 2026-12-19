@@ -384,8 +384,8 @@ module.exports = function registerPerilousMoonsQuest(api) {
   const LINE_GLYPHS = "Whilst you fight them, look for my glyphs. They will protect and guide you. If the Moons become too enraged, I will transport you out of their chambers.";
   // Rec 1693 ticks 2814, 3046, 3350: two ticks after each landing at a camp, Eyatlalli speaks.
   const MOON_VOICE_TICKS = 2;
-  // The Wiki transcript's words; rec 1693 (rev 226) ends it "..." instead (docs/moons-of-peril.md).
-  const MOON_VOICE_MESSAGE = "Eyatlalli's voice echoes through the surrounding earth.";
+  // Recs 226/01693 and 228/02278 (normal worlds) both end the message "..."; the Wiki prints a full stop.
+  const MOON_VOICE_MESSAGE = "Eyatlalli's voice echoes through the surrounding earth...";
   const MOONS_DONE_SAY = "Thank you, iknil. The Moons are sufficiently distracted. You should now return to me.";
   // Rec 1693 ticks 3505-3511: the last line fades the screen; the quest completes as it fades back.
   const COMPLETE_FADE_TICKS = 4;

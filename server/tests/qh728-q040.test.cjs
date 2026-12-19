@@ -870,6 +870,15 @@ test('two chest clicks in one tick play one opening and one box (912123 tick 113
     // Once the opening has played, a later click searches again.
     click(held);
     assert.equal(held.animations.length, 2, 'a click on a later tick opens again');
+
+    // A cancelTasks(player) before the search fires (cutscenes, bot movement resets) must not strand the guard.
+    const cancelled = playerFixture(inventoryFixture());
+    quest.setStage(cancelled, 1);
+    click(cancelled);
+    core.TaskManager.cancelTasks(cancelled);
+    for (let i = 0; i < 8; i++) core.TaskManager.process();
+    click(cancelled);
+    assert.equal(cancelled.animations.length, 2, 'the chest opens again after the search task was cancelled');
   } finally {
     core.ObjectManager.replaceInPlace = replaceInPlace;
     cleanup();

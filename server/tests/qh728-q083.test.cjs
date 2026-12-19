@@ -406,6 +406,8 @@ test('registered mandatory handlers carry a fixture-started route to completion'
   assert.equal(h.quest.getStage(p), 44);
 
   h.fireObject(42592, 'Chop', p);
+  assert.equal(p.items.get(I.HESPORI_BARK) ?? 0, 0, 'the bark comes after the swing, not on the click');
+  h.state.tasks.splice(0).forEach(task => task.callback?.());
   assert.equal(p.items.get(I.HESPORI_BARK) ?? 0, 1, 'chopping the dead hespori yields bark');
   assert.equal(h.quest.getStage(p), 46, 'the chopped bark is native stage 46');
   h.fireAction({ player: p, npcId: STRANGER, stepId: 'iMEbae' });
@@ -685,4 +687,57 @@ test('a repeat coffin Search during the head removal gives no second head', () =
   assert.equal(p.chains.length, 0, 'the repeat Search starts nothing');
   h.runChains(p);
   assert.equal(p.items.get(I.RANIS_HEAD) ?? 0, 1);
+});
+
+test('the hespori bark comes four ticks into an axe swing, as recorded (1695 ticks 10763-10768)', () => {
+  const h = harness();
+  const p = makePlayer();
+  const anims = [];
+  p.performAnimation = animation => anims.push(animation.getId());
+  h.state.axe = false;
+  const axeAsked = event => { event.axe = { id: I.DRAGON_AXE, animationId: 2846 }; };
+  (h.events['woodcutting:axe'] ??= []).push(axeAsked);
+  h.quest.setStage(p, 44);
+  p.setLocation(3509, 3356, 0);
+
+  h.fireObject(42592, 'Chop', p);
+  assert.deepEqual(anims, [2846], 'human_woodcutting_dragon_axe starts at once');
+  assert.equal(p.items.get(I.HESPORI_BARK) ?? 0, 0, 'no bark on the click');
+  assert.equal(h.quest.getStage(p), 44);
+  assert.deepEqual(h.chatText(p), []);
+  h.fireObject(42592, 'Chop', p);
+  assert.equal(h.state.tasks.length, 1, 'a repeat Chop mid-swing starts nothing');
+  assert.equal(h.state.tasks[0].delay, 4);
+  h.state.tasks.splice(0).forEach(task => task.callback());
+  assert.deepEqual(anims, [2846, -1], 'the swing stops with the bark');
+  assert.equal(p.items.get(I.HESPORI_BARK), 1);
+  assert.equal(h.quest.getStage(p), 46);
+  assert.ok(p.log.some(row => row[0] === 'sendSound' && row[1] === 2414), 'synth 2414 with the bark');
+  assert.deepEqual(h.chatText(p), ['You chop some bark from the hespori.']);
+
+  // Walking away mid-swing gives nothing.
+  const q = makePlayer();
+  q.performAnimation = noop;
+  h.quest.setStage(q, 44);
+  q.setLocation(3509, 3356, 0);
+  h.fireObject(42592, 'Chop', q);
+  q.setLocation(3512, 3356, 0);
+  h.state.tasks.splice(0).forEach(task => task.callback());
+  assert.equal(q.items.get(I.HESPORI_BARK) ?? 0, 0);
+  assert.equal(h.quest.getStage(q), 44);
+  // ...and a fresh Chop after that swings again.
+  h.fireObject(42592, 'Chop', q);
+  assert.equal(h.state.tasks.length, 1);
+
+  // A bag filled during the swing gets the full-inventory line, not the bark.
+  const r = makePlayer();
+  r.performAnimation = noop;
+  h.quest.setStage(r, 44);
+  r.setLocation(3509, 3356, 0);
+  h.state.tasks.length = 0;
+  h.fireObject(42592, 'Chop', r);
+  r.setFull(true);
+  h.state.tasks.splice(0).forEach(task => task.callback());
+  assert.equal(r.items.get(I.HESPORI_BARK) ?? 0, 0);
+  assert.ok(r.messages.includes('Your inventory is too full to do that.'));
 });

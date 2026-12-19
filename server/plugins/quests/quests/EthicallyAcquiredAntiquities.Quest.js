@@ -325,6 +325,8 @@ module.exports = function registerEthicallyAcquiredAntiquitiesQuest(api) {
     zLd3nC: BETTYS_NOTES_ITEM_ID,
     [PICKPOCKET_STEP]: STOREROOM_KEY_ITEM_ID,
     [CRATE_SEARCH_STEP]: DIADEM_ITEM_ID,
+    /** The start refusal below 25 base Thieving: a text box on the Wiki transcript, not chat. */
+    jJSphm: null,
   };
 
   const VISITOR_QUESTION_LINE = "I was wondering if you'd seen anything unusual around the museum lately?";

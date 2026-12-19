@@ -221,6 +221,11 @@ test('EAA start needs 25 base Thieving: a boost from 24 does not count (Wiki: no
   const { h, p } = eaa(); at(p, 1720, 3165); p.level = 24; p.magic = 30;
   h.namedObjects.get('Empty display').Inspect({ player: p, definition: { id: core.ObjectIdentifiers.EMPTY_DISPLAY_5 } });
   h.tick(4);
+  const refusal = 'You do not meet all of the requirements to start the Ethically Acquired Antiquities quest.';
+  h.continueUntil(p, () => p.text === refusal || Boolean(p.prompt) || !p.manager.getCurrent());
+  // Wiki transcript: the refusal (step jJSphm) is a text box, not a chat message.
+  assert.equal(p.text, refusal, 'the refusal opens a statement box');
+  assert.ok(!p.messages.includes(refusal), 'the refusal is not sent to the chat log');
   h.continueUntil(p, () => Boolean(p.prompt) || !p.manager.getCurrent());
   try { h.choose(p, 'Yes.'); } catch {}
   assert.equal(h.quest.getStage(p), 0);

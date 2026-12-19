@@ -1263,6 +1263,17 @@ test("a reload restores the unlocks and their varbits", () => {
 });
 
 
+test("the Stronghold Slayer Cave belongs to Kandarin in the squares it shares with the Underground Pass (#8258)", () => {
+  for (const league of [4, 5, 6]) {
+    for (const [x, y] of [[2429, 9824], [2388, 9768], [2405, 9792], [2429, 9807], [2495, 9838], [2380, 9832], [2486, 9838]]) {
+      assert.equal(areaAt(x, y, { league }), KANDARIN, `league ${league}: cave tile ${x},${y}`);
+    }
+    for (const [x, y] of [[2420, 9700], [2380, 9735], [2450, 9735]]) {
+      assert.equal(areaAt(x, y, { league }), TIRANNWN, `league ${league}: Underground Pass tile ${x},${y}`);
+    }
+  }
+});
+
 // #7849: the Wilderness Slayer Cave runs east of the Wilderness, under surface squares that are Morytania's.
 test("the whole Wilderness Slayer Cave is the Wilderness's, the ground above it unchanged", () => {
   for (const league of [4, 5, 6]) {

@@ -1,3 +1,4 @@
+import { recorder } from "../../../common/debug/FrameRecorder";
 import { GearVisualRegistry } from "../../../custom/items/GearVisualRegistry";
 import { syncSceneryDetail } from "../../SceneryPolicy";
 import { hintArrow } from "../../../game/HintArrow";
@@ -253,11 +254,7 @@ export function render(host: WebGLOsrsRendererHost, time: number, deltaTime: num
         host._frameIndices = 0;
         host._frameBatches = 0;
         const showDebugTimer = host.osrsClient.inputManager.isKeyDown("KeyY");
-        const profileGpuTimer = profiler.enabled;
-
-        if (showDebugTimer || profileGpuTimer) {
-            host.timer.start();
-        }
+        const profileGpuTimer = profiler.enabled || !!recorder;
 
         const frameCount = host.stats.frameCount;
 
@@ -486,6 +483,10 @@ export function render(host: WebGLOsrsRendererHost, time: number, deltaTime: num
             return;
         }
 
+        if (showDebugTimer || profileGpuTimer) {
+            host.timer.start();
+        }
+
         if (resized) {
             host.resolutionUni[0] = host.app.width;
             host.resolutionUni[1] = host.app.height;
@@ -571,6 +572,7 @@ export function render(host: WebGLOsrsRendererHost, time: number, deltaTime: num
                 playerSquareReady,
                 performance.now(),
             );
+        recorder?.set("held", Number(holdScene));
         // keep CS2-visible viewport zoom in sync with the viewport widget size
         // (Client.viewportZoom; i.e., Rasterizer3D.get3dZoom()) so scripts and widget models scale correctly.
         try {
@@ -740,6 +742,7 @@ export function render(host: WebGLOsrsRendererHost, time: number, deltaTime: num
             sceneFramebufferViewport.height,
         );
         if (!holdScene) {
+            recorder?.mark("beforeScene");
             host.osrsClient.clientPlugins.beforeSceneRender(host, () => {
                 host.renderOpaqueActorPass(playerDataTextureIndex, playerDataTexture);
                 host.renderTransparentNpcPass(npcDataTextureIndex, npcDataTexture);
@@ -1839,6 +1842,13 @@ export function render(host: WebGLOsrsRendererHost, time: number, deltaTime: num
         const untrackedPassIndices = Math.max(0, host._frameIndices - trackedPassIndices);
         const untrackedPassBatches = Math.max(0, host._frameBatches - trackedPassBatches);
 
+        if (recorder) {
+            recorder.set("mapsApplied", mapApplyCount);
+            recorder.set("distance", host.getFrameRenderDistanceTiles());
+            recorder.set("msaa", host.msaaSamplesRequested);
+            recorder.set("triangles", host.stats.trianglesSubmitted);
+            recorder.set("batches", host.stats.drawBatches);
+        }
         // Record stats for profiler
         profiler.recordDrawCall(host.stats.drawBatches | 0, host.stats.trianglesSubmitted);
         profiler.recordGauge("visibleMaps", host.stats.visibleMaps);

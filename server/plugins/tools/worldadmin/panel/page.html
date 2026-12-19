@@ -860,6 +860,19 @@
     });
   }
 
+  /** What the countdown banner says: `pending` is this page's Apply or an /api/restart, null for a countdown started in game. */
+  function countdownMessage(pending, remaining) {
+    if (!pending) return "A world update countdown started in game is running (" + remaining + " s left). Wait for it or cancel it before saving.";
+    if (pending.restart) {
+      return pending.kind === "countdown"
+        ? "Restarting the server in " + remaining + " s, without a config change."
+        : "Restarting the server now…";
+    }
+    return pending.kind === "countdown"
+      ? "Restarting to apply your changes in " + remaining + " s. world.local.json is written when the countdown ends."
+      : "Restarting now to apply your changes…";
+  }
+
   /** The running countdown: built once per kind, then only its text changes (role=timer is not announced on every tick). */
   function renderCountdownBanner() {
     var box = document.getElementById("countdown-banner");
@@ -882,11 +895,7 @@
         cancellable ? el("button", { type: "button", text: "Cancel", "aria-label": "Cancel the restart", onclick: cancelCountdown }) : null,
       ]));
     }
-    state.countdownText.textContent = ours
-      ? (d.pending.kind === "countdown"
-        ? "Restarting to apply your changes in " + remaining + " s. world.local.json is written when the countdown ends."
-        : "Restarting now to apply your changes…")
-      : "A world update countdown started in game is running (" + remaining + " s left). Wait for it or cancel it before saving.";
+    state.countdownText.textContent = countdownMessage(d.pending, remaining);
   }
 
   /** A toast: info fades after 5 s, a warning after 9 s, an error stays; `ms` overrides (0 = until closed). Hovering holds it. */
@@ -1091,12 +1100,13 @@
   }
 
   function cancelCountdown() {
+    var plainRestart = !!(state.data && state.data.pending && state.data.pending.restart);
     api("/api/cancel", {}).then(function (res) {
       if (!res.ok) flash("error", "Cancel failed: " + ((res.body && res.body.error) || "HTTP " + res.status));
       else if (res.body && res.body.cancelled) {
         state.applied = false;
         state.appliedHash = null;
-        flash("info", "Restart cancelled. world.local.json was not changed.");
+        flash("info", plainRestart ? "Restart cancelled." : "Restart cancelled. world.local.json was not changed.");
       }
       else flash("warn", "There was no countdown to cancel.");
       load(false);

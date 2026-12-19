@@ -18,6 +18,7 @@ It covers the whole game, the hazards and Pete's item retrieval included.
 | `volcanicmine/Boulder.VolcanicMine.js` | The boulder down the central channel: stages, chips, fragments and side finds, the vortex. |
 | `volcanicmine/Hazards.VolcanicMine.js` | Lava beasts (their own ranged attack), earthquakes with stalactites, and meteors. |
 | `volcanicmine/Retrieval.VolcanicMine.js` | Pete keeping a dead player's items, and Retrieve for 150 Numulite. |
+| `volcanicmine/Nurmof.VolcanicMine.js` | Nurmof repairing the ore pack's broken dragon pickaxe for 2,500,000 coins. |
 | `data/volcanic-mine.json` | Tiles, ids, varbits, timings, points and XP, messages, dialogue and odds, each noted by its source. |
 
 The shop is Petrified Pete's Ore Shop (1457, generated data, opened by Shopkeepers on Pete's Trade). Its currency is Shopkeepers' "Volcanic Mine points" attribute, which the exit ladder pays into.
@@ -79,6 +80,12 @@ The shop is Petrified Pete's Ore Shop (1457, generated data, opened by Shopkeepe
   - "Petrified Pete has retrieved some of your items…"
   - Retrieve: "You need 150 x Numulite to retrieve your items." or "Death charges you 150 x Numulite." The fee comes from the pack first, then from what he holds.
   - Dying in the mine again replaces the lot (Wiki).
+
+## Nurmof's pickaxe repair (Wiki)
+
+Talking to Nurmof (Dwarven Mine) with a broken dragon pickaxe (27695) in the pack plays Transcript:Nurmof's "with a dragon pickaxe (broken) in inventory" conversation. With 2,500,000 coins in the inventory, "Yes, let's do it." or "That's rather expensive..." then "Okay then, let's do it." takes the coins. "Nurmof hands you the repaired dragon pickaxe." then puts a dragon pickaxe (11920) in the broken one's slot. With fewer coins he says the transcript's not-enough line and nothing changes. Without the broken pickaxe he gives his usual greeting.
+
+The Wiki writes "Okay then, let's do it." as the same as "Yes, let's do it.". The generic same-as-above jump doesn't reach that option in the menu around it, so `Nurmof.VolcanicMine.js` plays the Yes branch for it. Ours: no sound and no Nurmof leaving the room for the "hidden room" boxes. rsprox has no recording: OBJ 27695 and the messages "repaired dragon pickaxe" and "broken pickaxe" came back empty. Tests: `server/tests/broken-drop-repairs.test.cjs`.
 
 ## Not yet
 

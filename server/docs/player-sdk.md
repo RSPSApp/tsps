@@ -162,7 +162,9 @@ shared with `travel_to`. A way that needs what the player hasn't got (Agility fo
 quest for a boat) is not taken; when it is the only way, `walkTo` fails with
 `needs_requirements` and lists them. The result's `legs` say what was walked and taken. A
 transport that asks a question (a boat's fare) stops the walk with `dialogue`: answer it, then
-call `walkTo` again.
+call `walkTo` again. A door or gate whose click asks one (Femi at the Tree Gnome Stronghold's gate) does the same
+only with `walkTo(..., { stopOnQuestion: true })`, which also clicks through what is said before a question; without it
+the walk closes the question and goes another way, as it always has.
 
 This is rs-sdk's whole `PlayerActions` set. Only its connection methods are left out, since
 there is no connection to manage. `bot` is open-ended: methods and modules are added

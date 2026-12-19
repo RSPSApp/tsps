@@ -1163,6 +1163,7 @@ test('Paterdomus fight is reached through the captured side trapdoor, cellar lad
   const { RsmodRouteFinding } = require('../dist/game/model/movement/path/RsmodRouteFinding');
   const { Sounds } = require('../dist/game/Sounds');
   const { Task } = require('../dist/game/task/Task');
+  const { CountdownTask } = require('../dist/game/task/impl/CountdownTask');
   const { ObjectIdentifiers } = require('../dist/util/ObjectIdentifiers');
   const { Sound } = require('../dist/game/Sound');
   const { Animation } = require('../dist/game/model/Animation');
@@ -1201,7 +1202,7 @@ test('Paterdomus fight is reached through the captured side trapdoor, cellar lad
   const custom = new Map(), generic = [], named = new Map();
   const pluginApi = {
     core: { CacheDefinitions, GameObject, Location, MapObjects,
-      Sounds, ObjectIdentifiers, ObjectDefinition, Sound, Task, TaskManager, Animation,
+      Sounds, ObjectIdentifiers, ObjectDefinition, Sound, Task, CountdownTask, TaskManager, Animation,
       DialogueChainBuilder, StatementDialogue, NpcDialogue, ObjectManager },
     getObjectManager: () => ObjectManager,
     getTaskManager: () => TaskManager,

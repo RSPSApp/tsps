@@ -2824,6 +2824,30 @@ test("Butler's Bell: the change's collection stops his work until a new job is a
   Butler().butlers.delete(player);
 });
 
+test("Butler's Bell: what he earns while the apology is read is collected on its continue, not lost to the stop", (t) => {
+  const player = cases(BUTLERS_BELL).relic;
+  const npc = { getId: () => 15636 };
+  Butler().butlers.set(player, npc);
+  let clock = Date.now();
+  t.mock.method(Date, "now", () => clock);
+  player.setAttribute(Butler().STORE_ATTRIBUTE, null);
+  player.setAttribute(Butler().JOB_ATTRIBUTE, { action: 5, processing: false, since: clock - 20 * 60_000, xp: 0 });
+  Math.random = () => 0;
+  const shown = dialogues(t, player);
+  assert.equal(Butler().talk({ player, npc }), true);
+  shown[0][1][2].execute(1);
+  assert.deepEqual(player.getAttribute(Butler().STORE_ATTRIBUTE), [["FLAX", 1000]], "20 minutes at 50 a minute");
+  // A minute on the apology line before Continue: 50 more flax, still owed.
+  clock += 60_000;
+  shown[1][2][2].send(player);
+  assert.equal(banked(player, I.FLAX), 1050, "the minute spent on the apology is collected too");
+  assert.deepEqual(player.getAttribute(Butler().STORE_ATTRIBUTE), []);
+  const job = player.getAttribute(Butler().JOB_ATTRIBUTE);
+  assert.equal(job.paused, true, "stopped at the collection");
+  assert.equal(job.since, clock, "the stop starts now");
+  Butler().butlers.delete(player);
+});
+
 test("Butler's Bell: a change left half-done keeps the old job running, and re-asking walks the same flow", (t) => {
   const player = cases(BUTLERS_BELL).relic;
   const npc = { getId: () => 15636 };

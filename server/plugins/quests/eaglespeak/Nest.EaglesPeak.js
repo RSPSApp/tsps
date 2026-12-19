@@ -170,20 +170,25 @@ module.exports = function attachEaglesPeakNest(api, ep) {
   // Shout-to
   // ==========================================================================
 
-  /** Eight tiles across from the walkable entrance ledge (1998,4955); his wandering adds to it. */
+  /** Nickolaus's nest, eight tiles across from the walkable entrance ledge; he wanders up to five tiles from it. */
   const NEST_TILE = Object.freeze([2006, 4959, 3]);
-  const SHOUT_RANGE = 8;
+  const LEDGE_TILE = Object.freeze([1998, 4955, 3]);
   const NEST_RADIUS = 5;
 
-  /** Shouting crosses the chasm; other options keep ordinary walking reach. */
+  const chebyshev = (at, tile) => Math.max(Math.abs(at.getX() - tile[0]), Math.abs(at.getY() - tile[1]));
+
+  /**
+   * Shouting crosses the chasm; other options keep ordinary walking reach. The reach is the
+   * ledge's distance to where he stands now, so a player is heard from the ledge or anywhere
+   * as close to him, never from farther out when he wanders toward them.
+   */
   function routeShout(request) {
     if (request.npcId !== NPC.NICKOLAUS_SHOUT
       || request.definition?.getActions?.()[request.clickType - 1] !== "Shout-to") return;
     const at = request.npc.getLocation();
-    const nestDistance = Math.max(Math.abs(at.getX() - NEST_TILE[0]), Math.abs(at.getY() - NEST_TILE[1]));
-    if (stage(request.player) !== STAGE.CAVE_OPEN || nestDistance > NEST_RADIUS
+    if (stage(request.player) !== STAGE.CAVE_OPEN || chebyshev(at, NEST_TILE) > NEST_RADIUS
       || at.getZ() !== NEST_TILE[2] || request.player.getLocation().getZ() !== NEST_TILE[2]) return;
-    request.range = SHOUT_RANGE + nestDistance;
+    request.range = chebyshev(at, LEDGE_TILE);
     request.ignoreProjectileClip = true;
   }
 

@@ -242,6 +242,20 @@ test('Shout-to reaches Nickolaus across the actual cave ledge', async (t) => {
     player.closeInterruptibleInterfaces(); player.moveTo(new core.Location(1998, 4955, 3));
     for (let i = 0; i < 4; i++) tick();
   });
+  await t.test('a Nickolaus wandered toward the passage is not heard from farther out than the ledge', async () => {
+    npc.setScriptedMovement(true);
+    npc.getMovementQueue().reset(); npc.setLocation(new core.Location(2001, 4959, 3));
+    player.closeInterruptibleInterfaces(); player.moveTo(new core.Location(1994, 4960, 3));
+    for (let i = 0; i < 4; i++) tick();
+    assert.ok(player.getLocation().getDistance(npc.getLocation()) > 4, 'the passage tile is farther from him than the ledge is');
+    await shout();
+    assert.ok(player.getDialogueManager().isActive(), JSON.stringify({at: xyz(), messages}));
+    assert.notDeepEqual(xyz(), [1994, 4960, 3], 'the shout is not accepted through the cave wall from the passage');
+    assert.ok(player.getLocation().isWithinDistance(npc.getLocation(), 4), 'the player walks as close as the ledge before shouting');
+    player.closeInterruptibleInterfaces(); npc.setLocation(new core.Location(2006, 4959, 3));
+    player.moveTo(new core.Location(1998, 4955, 3));
+    for (let i = 0; i < 4; i++) tick();
+  });
   await t.test('the later chats keep their transcript branches', async () => {
     const chat = (value) => { player.setAttribute('eagles-peak:varbits', { 3110: value }); player.getPacketSender().sendVarbit(3110, value); };
     chat(3); await shout(); await drain();
@@ -266,7 +280,8 @@ test('Shout-to reaches Nickolaus across the actual cave ledge', async (t) => {
     for (const [dx, dy] of [[-5, 0], [5, 0], [0, -5], [0, 5], [-5, -5], [5, 5]]) {
       npc.setLocation(new core.Location(2006 + dx, 4959 + dy, 3));
       const event = request(); PluginManager.emitNpcRoute(event);
-      assert.equal(event.range, 13, 'the five-tile nest boundary receives only the wander offset');
+      const ledgeDistance = Math.max(Math.abs(2006 + dx - 1998), Math.abs(4959 + dy - 4955));
+      assert.equal(event.range, ledgeDistance, 'the reach is the entrance ledge\'s distance to where he stands');
       assert.equal(event.ignoreProjectileClip, true);
     }
     for (const [dx, dy] of [[-6, 0], [6, 0], [0, -6], [0, 6]]) {

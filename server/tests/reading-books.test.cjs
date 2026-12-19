@@ -46,6 +46,7 @@ function reader() {
     sendItemOnInterfaces: (id, item, zoom) => { state.objects.set(id, { item, zoom }); return sender; },
     sendInterfaceScript: (id, args) => { state.order.push(["script", id, args]); return sender; },
     sendConfig: () => sender,
+    closeChatForPlayerAction: () => { state.order.push(["close-chat"]); return sender; },
     sendVarbit: (id, value) => { state.varbits.push([id, value]); state.order.push(["varbit", id, value]); return sender; },
     sendInterfaceRemoval: () => { state.open = -1; return sender; },
   };
@@ -434,8 +435,9 @@ test("another indexed book replacing the open Cocktail guide still clears busy a
   assert.equal(state.animations.at(-1), -1, "the reading pose is cleared too");
 });
 
-// rsprox capture of the Moonclan manual (rev 303): the player says the words are missing, then Continue opens the book
-// (Basics of Magic, eight spreads, the right page of the last one blank).
+// The PR author's RSProx capture of reading the Moonclan manual (2026-12-19, stream 303, ticks 1377-1403): the player says
+// the words are missing, then Continue opens the book and closes the chatbox (Basics of Magic, eight spreads, 16 pages, the
+// right page of the last one blank). The blanked names are as sent: "V", "V-" and "J--".
 test("the Moonclan manual has the player comment first, then opens Basics of Magic (#783)", () => {
   const { player, state } = reader();
   itemActions.get("Moonclan manual").Read({ player });
@@ -444,6 +446,8 @@ test("the Moonclan manual has the player comment first, then opens Basics of Mag
   assert.equal(state.chain[0].head, 555);
   state.chain[1].action.execute();
   assert.equal(state.open, BOOK);
+  assert.deepEqual(state.order.filter(([kind]) => kind === "open" || kind === "close-chat").slice(-2), [["open", BOOK], ["close-chat"]],
+    "the book opens, then the line leaves the chatbox");
   assert.equal(state.texts.get(uid(6)), "Basics of Magic");
   assert.equal(state.texts.get(uid(44)), "The Basics of Magic");
   assert.equal(state.texts.get(uid(60)), "This primer has been collated");

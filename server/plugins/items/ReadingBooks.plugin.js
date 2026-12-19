@@ -29,12 +29,19 @@ const INDEXED_BOOKS = Object.entries(indexedBooks)
   .filter(([name]) => !name.startsWith("_"))
   .map(([name, { title, spreads, index }]) => ({ name, title, spreads, spreadOf: (entry) => index[entry] }));
 
-/** A book whose Read first has the player say a line (the Moonclan manual's missing words); the book opens on Continue. */
+/**
+ * A book whose Read first has the player say a line (the Moonclan manual's missing words); the book opens on Continue, and the
+ * line leaves the chatbox on that tick (the PR author's RSProx capture, 2026-12-19, tick 1382: if_opensub book (392), then
+ * if_closesub chatbox:chatmodal chat_right (217)). Left open, its continue ran on past the chain's end and shut the book.
+ */
 function readAfterIntro(api, player, book) {
   const { DialogueChainBuilder, PlayerDialogue, ActionDialogue } = api.core;
   const chain = new DialogueChainBuilder();
   chain.add(new PlayerDialogue(0, book.intro.text, book.intro.head));
-  chain.add(new ActionDialogue(1, { execute: () => openBook(player, book.title, book.pages) }));
+  chain.add(new ActionDialogue(1, { execute: () => {
+    openBook(player, book.title, book.pages);
+    player.getPacketSender().closeChatForPlayerAction();
+  } }));
   player.getDialogueManager().startDialogues(chain);
 }
 

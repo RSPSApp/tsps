@@ -589,6 +589,31 @@ test("View Areas opens the interface as captured; an area's details show its sta
   assert.equal(forger.sent.messages.at(-1), "Select an area first.");
 });
 
+test("closing the areas panel forgets the viewed area: its buttons wait for View Areas again (Leagues VI, 237/01103)", () => {
+  const league = character("closer");
+  completeTasks(league, 60);
+  const press = (child) => hooks[`button:${uid(AREAS, child)}`]({ player: league });
+  const close = (interfaceId) => custom["interface:closed"].forEach((handler) => handler({ player: league, interfaceId }));
+  openAreas(league);
+  viewArea(league, ASGARNIA);
+  close(AREAS + 1);
+  assert.equal(press(44), true, "another interface closing leaves the view alone");
+
+  close(AREAS);
+  const scripts = league.sent.scripts.length;
+  assert.equal(press(44), false, "the name header");
+  assert.equal(press(84), false, "Teleport");
+  assert.equal(press(82), false, "the Echo boss Locate");
+  assert.equal(press(62), false, "confirm");
+  assert.equal(viewArea(league, KARAMJA), false, "a shield");
+  assert.equal(league.sent.scripts.length, scripts, "nothing sent");
+  assert.deepEqual(league.getAttribute("league:areas"), [1, 2], "Asgarnia not picked");
+
+  openAreas(league);
+  assert.equal(press(62), true);
+  assert.equal(league.sent.messages.at(-1), "Select an area first.", "reopened with no area viewed");
+});
+
 test("a pick needs the next slot's tasks, then plays the captured unlock; at most three picks, none outside the league", () => {
   const league = character("picker");
   openAreas(league);

@@ -129,18 +129,22 @@ const ADVANCES = Object.freeze({
 const plain = (text) => String(text ?? "").replace(/<[^>]*>/g, "");
 const textWidth = (fontId, text) => [...plain(text)].reduce((width, ch) => width + (ADVANCES[fontId][ch.charCodeAt(0) - 32] ?? 0), 0);
 
-/** `text` cut to fit `width` in `fontId`, with "..." when it had to be cut. */
+/**
+ * `text` with its tags removed, cut to fit `width` in `fontId`, with "..." when it had to be cut. Plan and run names
+ * are typed by the admin, so a `<col>`/`<img>`/`<br>` in one is dropped instead of recolouring the text, drawing an icon
+ * or breaking the line.
+ */
 function fit(fontId, text, width) {
-  const value = String(text ?? "");
+  const value = plain(text);
   if (textWidth(fontId, value) <= width) return value;
   let cut = value;
   while (cut.length && textWidth(fontId, `${cut}...`) > width) cut = cut.slice(0, -1);
   return `${cut.trimEnd()}...`;
 }
 
-/** `text` cut to at most `lines` lines of `width` in `fontId` (the client wraps at spaces), "..." when cut. */
+/** `text` without tags, cut to at most `lines` lines of `width` in `fontId` (the client wraps at spaces), "..." when cut. */
 function clampLines(fontId, text, width, lines) {
-  const value = String(text ?? "");
+  const value = plain(text);
   if (lineCount(fontId, value, width) <= lines) return value;
   const words = value.split(" ");
   while (words.length > 1 && lineCount(fontId, `${words.join(" ")}...`, width) > lines) words.pop();
@@ -331,5 +335,5 @@ function buildInterface() {
 
 module.exports = {
   GROUP_ID, MAIN_MODAL_UID, FRAME_SCRIPT, PANEL, C, FONT, SPRITE, TABS, TAB, TAB_BOX, SEARCH, LIST, ROW, INSPECT, FIELD, STATUS, FOOTER,
-  BUTTONS, PAGE_BUTTONS, COMPONENT, uid, textWidth, lineCount, fit, clampLines, buildInterface,
+  BUTTONS, PAGE_BUTTONS, COMPONENT, uid, textWidth, lineCount, plain, fit, clampLines, buildInterface,
 };

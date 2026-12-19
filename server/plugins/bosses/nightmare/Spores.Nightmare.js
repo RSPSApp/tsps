@@ -14,6 +14,9 @@ function start(fight) {
   fight.boss.performAnimation(Common.animation(spores.anim));
   for (const player of fight.players()) Common.sounds(player, spores.sounds);
   const layout = Common.pick(spores.layouts);
+  // Her turn cadence keeps spore specials more than thirty ticks apart, but ::nmspecial can start
+  // one early: take the earlier spores out rather than orphan them when the state is replaced.
+  clear(fight);
   const state = { locs: [], armed: false, start: fight.tick, previousTiles: new Map() };
   fight.spores = state;
   fight.at(spores.initialTicks, () => {

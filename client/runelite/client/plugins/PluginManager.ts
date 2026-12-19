@@ -126,6 +126,17 @@ export class PluginManager {
         }
     }
 
+    /**
+     * A world asks for a hub plugin (its config key): installed and switched on for a player who has
+     * made no choice about it. Anyone who installed, removed or switched it keeps what they chose.
+     */
+    async adoptForWorld(key: string): Promise<void> {
+        const pluginClass = this.byKey.get(key);
+        if (!pluginClass?.load || this.configManager.getHubState(key) !== undefined) return;
+        await this.install(pluginClass);
+        if (this.isInstalled(pluginClass)) await this.setPluginEnabled(pluginClass, true);
+    }
+
     async remove(pluginClass: PluginClass): Promise<void> {
         if (!pluginClass.load || !this.isInstalled(pluginClass)) return;
         await this.setPluginEnabled(pluginClass, false);

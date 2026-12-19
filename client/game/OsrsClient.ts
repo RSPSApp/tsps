@@ -1026,6 +1026,12 @@ export class OsrsClient {
      */
     hitpointsXpRate = 1;
     /**
+     * What this world asks of the Real Weather plugin: the `worldWeather` dataset the server's Real
+     * Weather plugin sends (server/plugins/world/RealWeather.plugin.js). Unset on a world that leaves
+     * the weather to each player. The plugin reads it; see docs/real-weather.md.
+     */
+    worldWeather?: { readonly shared: true; readonly preset: string };
+    /**
      * Hitpoints XP the server paid without the rates since the XP drops last read it (a league
      * relic's bonus), which a predicted hit leaves out.
      */

@@ -299,6 +299,20 @@ export function handleInboundUi(msg: any): boolean {
             if (g.__osrsClient) g.__osrsClient.worldMapPlayers = datasets[0].rows;
             return true;
         }
+        if (datasets?.length === 1 && datasets[0].key === "worldWeather") {
+            // Server-wide Real Weather: { shared, preset }; shared false hands the weather back to the player.
+            const row = datasets[0].rows?.[0] as { shared?: unknown; preset?: unknown } | undefined;
+            const g: any = (typeof window !== "undefined" ? window : globalThis) as any;
+            const client = g.__osrsClient;
+            if (client) {
+                client.worldWeather = row?.shared === true
+                    ? { shared: true, preset: typeof row.preset === "string" ? row.preset : "Automatic" }
+                    : undefined;
+                // A player who has never installed, removed or switched the plugin gets it switched on.
+                if (client.worldWeather) void client.runeLite?.pluginManager?.adoptForWorld("realweatherplugin");
+            }
+            return true;
+        }
         if (datasets?.length === 1 && datasets[0].key === "hitpointsXpRate") {
             // The rate this player's Hitpoints XP is paid at (world x league), for predicted hits.
             const rate = Number(datasets[0].rows?.[0]);

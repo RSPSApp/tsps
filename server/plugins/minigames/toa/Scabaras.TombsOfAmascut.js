@@ -363,8 +363,8 @@ class ScabarasPuzzleRoom extends Raid.Room {
   /**
    * One of the room's own sounds, at its tile: live plays every puzzle sound as a positioned
    * `sound_area_v2` at the plate, the obelisk or the falling rock, heard within `range`, and only the
-   * player's own ones (a tile turning up, a puzzle completed, the tablet, a lights plate; the addition plates'
-   * are unmeasured and keep the synth) on the player.
+   * player's own ones (a tile turning up, a puzzle completed, the tablet, a lights or an addition plate)
+   * on the player.
    */
   soundAt(id, tile, range, options) {
     Shared.areaSound(this, id, tile, { range, ...options });

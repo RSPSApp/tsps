@@ -226,7 +226,7 @@ player: 6561 range 5 at a flashed memory tile or a struck obelisk; 6561 range 3 
 each tile of a pair that matched; 6554 range 3 at each tile that flipped back down; the rockfall's
 4459 (range 3, delay 155), 6575 (range 6) and 6556 (range 6, delay 180) at the falling tiles. This
 room sent all of them as synths on the player (6561 36 times, 0 as an area sound). 6553 (a tile
-turned up), 2655, 6549, 6559, 6557/6558, 1678 and 6548 stay on the player, as live has them, and so does 6561 at a lights plate: live sends it there as a synth on the player (608 and 609 of the reference raid, the second beside 2655). The addition plates keep the synth they always sent, which no capture here measures: the addition puzzle of `227/01852` completes on a 6548 with no 6561 around it.
+turned up), 2655, 6549, 6559, 6557/6558, 1678 and 6548 stay on the player, as live has them, and so does 6561 at a lights plate: live sends it there as a synth on the player (608 and 609 of the reference raid, the second beside 2655). The addition plates are the same: in `227/01852` each step on the sum plates sends a synth 6561 on the stepping player, the two first steps together and the completing one beside "Puzzle 1 has been completed!", each next to the `toa_scabaras_fx` object it lights.
 
 **Puzzle 5's completion is its pair, not `found_gem`.** Live sends no 2655 when the last pair
 matches (5 of 5 captures): the two positioned 6561s are the completion sound, and `found_gem` is
@@ -318,7 +318,7 @@ room had them. A trio sits on three consecutive tiles of its band; a single swar
 it. (One kill: a second would be worth having before the north and south bands are widened to match.)
 
 **The exploding scarab is two graphics on one tile.** Live draws 2148 once per bomber (8 for 8 bombers), with
-one of the four bursts 2156-2159 on the same tile a tick later at the same height (8 of 8), where the room drew
+one of the four bursts 2156-2159 on the same tile at `delay=1` and the same height (8 of 8, in the same game tick), where the room drew
 2148 on all nine tiles of its 3x3 (171) — only the shadows belong on every tile. The fireball's blast keeps its
 per-tile graphic, as live has it.
 

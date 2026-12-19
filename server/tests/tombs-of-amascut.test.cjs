@@ -4123,7 +4123,7 @@ test('a lights plate’s 6561 is a synth on the player who stepped on it, not a 
     'one synth 6561 on the player who stepped');
 });
 
-test('an addition plate keeps its synth 6561 on the player, which no capture here measures (Path of Scabaras)', (t) => {
+test('an addition plate’s 6561 is a synth on the player who stepped, for a step and for the one that completes it (Path of Scabaras)', (t) => {
   const Scabaras = require('../plugins/minigames/toa/Scabaras.TombsOfAmascut');
   const player = roomPlayer('adder', 3540, 5284);
   const { room } = roomFixture(Scabaras, 'SCABARAS_PUZZLE', [player]);
@@ -4145,7 +4145,7 @@ test('an addition plate keeps its synth 6561 on the player, which no capture her
   assert.equal(room.sum, 3, 'the second step reached the goal');
   assert.equal(player.sent.filter(([key]) => key === 'sendAreaSound').length, 0, 'nothing positioned at either plate');
   assert.equal(player.sent.filter(([key, id]) => key === 'sendSound' && id === 6561).length, 2,
-    'the synth main always sent, for each of the two steps: no capture here has a 6561 at an addition plate');
+    'a synth 6561 on the player for each of the two steps, as live sends one per sum step (227/01852)');
 });
 
 test('a matched pair plays 6561 at both its tiles, and the last pair sends no found_gem', (t) => {
@@ -4567,7 +4567,7 @@ test('an explosion’s sound plays once per event, and a bomber draws its 2148 w
   assert.equal(kamikaze[0], 2148);
   assert.ok([2156, 2157, 2158, 2159].includes(burst[0]), 'one of the four bursts');
   assert.deepEqual([burst[1], burst[2], burst[3], burst[4]], [kamikaze[1], kamikaze[2], 38, 1],
-    'on the bomber’s tile, at its height, a tick later');
+    'on the bomber’s tile, at its height, at delay 1');
   assert.equal(kamikaze[3], 38);
   assert.equal(graphics.length, 11, 'the nine shadows stay: only the blast is two');
   assert.equal(player.sent.filter(([key, id]) => key === 'sendAreaSound' && id === 6475).length, 1,

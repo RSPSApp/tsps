@@ -257,6 +257,26 @@ test('a stepWhileHeld step waits out external movement and is walked once it end
   assert.equal(f.queue.isStepHeld(), true);
 });
 
+test('free movement input cannot walk a player whose steps are held (stepWhileHeld: no click moves the player between steps)', t => {
+  const FreeMovement = require('../plugins/world/FreeMovement.plugin');
+  let input;
+  FreeMovement.register({ core: PluginManager.getCoreApi(),
+    onCustomEvent: (name, handler) => { if (name === 'player:movement-input') input = handler; },
+    onPlayerProcess() {}, onPlayerLogout() {},
+  });
+  const f = stepActor(t, undefined, { player: true });
+  let clock = performance.now();
+  t.mock.method(performance, 'now', () => clock);
+  f.queue.holdStepsFor(10);
+  assert.equal(f.queue.isStepHeld(), true);
+  for (let seq = 0; seq < 10; seq++) {
+    clock += 600;
+    input({ player: f.mobile, packet: { seq, dx: 32767, dy: 0, rotation: 512, duration: 40, active: true } });
+    f.queue.process();
+  }
+  assert.ok(f.mobile.getLocation().equals(f.start), 'a held player stays on the tile');
+});
+
 test('the inherited neutral area policy preserves ordinary and scripted queued NPC walking', t => {
   for (const scripted of [false, true]) {
     const f = stepActor(t);

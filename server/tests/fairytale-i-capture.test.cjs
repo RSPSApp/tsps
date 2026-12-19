@@ -460,7 +460,7 @@ test("completion after 'Grazie infinite!': the scroll's Queen's secateurs and 'S
   assert.equal(h.stage(f), 90);
   assert.equal(f.player.getInventory().getAmount(I.QUEENS_SECATEURS), 0);
   assert.deepEqual([1804, 1805, 1806].map((id) => varbit(f, id)), [0, 0, 0]);
-  h.ticks(f, 2); // QuestRuntime opens every quest's scroll a tick after the completion
+  h.ticks(f, 2); // QuestRuntime opens every quest's scroll on the completion tick
   assert.ok(f.calls.some((c) => c.name === "sendItemOnInterfaces" && c.args.includes(I.QUEENS_SECATEURS)), "the scroll's model (4181)");
   assert.ok(f.calls.some((c) => c.name === "sendString" && c.args[0] === "Some Magic Secateurs"), "its last reward line");
   assert.equal(journal(f).at(-1), "<col=ff0000>QUEST COMPLETE!", "1001455 tick 3249");

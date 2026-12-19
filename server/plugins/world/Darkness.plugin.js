@@ -242,11 +242,13 @@ const CANT_SEE_TO_ATTACK_MESSAGE = "You can't see to attack anything!";
 
 /**
  * The attack rule for every dark area and its private copies (the Mole Hole instance), as a refusal the core tells the
- * player on their own attack only, never when the same check runs passively.
+ * player on their own attack only, never when the same check runs passively. An auto-retaliation is refused without a
+ * word, as IcyBreath.Wyvern does: 930052 had auto-retaliate off, so no recording shows a dark-area retaliation.
  */
 function refuseAttackInDarkness(event) {
   if (canAttackInDarknessAt(event.attacker) !== false) return;
   event.allow = false;
+  if (event.attacker?.getCombat?.()?.isAutoRetaliating?.() === true) return;
   event.message = CANT_SEE_TO_ATTACK_MESSAGE;
 }
 

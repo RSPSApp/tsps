@@ -49,3 +49,17 @@ test("with a lit light the same click attacks and says nothing", async (t) => {
   assert.equal(said(f).length, 0);
   assert.equal(f.player.getCombat().getTarget(), horror);
 });
+
+// No recording shows a dark-area retaliation (930052 had auto-retaliate off): the refused retaliation stays silent, as
+// the other passive checks do (IcyBreath.Wyvern's frozen player).
+test("with auto-retaliate on, being hit in the dark refuses the retaliation without the message", async (t) => {
+  const { f } = setup(t);
+  const horror = h.spawn(f, CAVE_HORROR, [3739, 9374, 0]);
+  f.player.setAutoRetaliate(true);
+  horror.getCombat().attack(f.player);
+  const hp = f.player.getHitpoints();
+  turn(f, 25);
+  assert.ok(f.player.getHitpoints() < hp || f.player.getCombat().getAttacker() === horror, "the horror attacked");
+  assert.equal(said(f).length, 0, JSON.stringify(f.messages));
+  assert.notEqual(f.player.getCombat().getTarget(), horror, "no retaliation in the dark");
+});

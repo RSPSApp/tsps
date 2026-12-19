@@ -20,25 +20,25 @@ const stressTest = {
   },
   progress: () => true,
   onStart(ctx) {
-    const at = ctx.sdk.read.getPlayer();
-    const now = ctx.sdk.read.tick();
+    const at = ctx.sdk.client.read.getPlayer();
+    const now = ctx.sdk.client.read.tick();
     ctx.stress = { home: { x: at.x, y: at.y }, chatAt: now + between(14, 40), emoteAt: now + between(20, 60) };
   },
   tick(ctx) {
     const { sdk, params } = ctx;
     const { home } = ctx.stress;
-    const now = sdk.read.tick();
+    const now = sdk.client.read.tick();
     if (Math.random() < 0.03) {
-      const me = sdk.read.getPlayer();
+      const me = sdk.client.read.getPlayer();
       const step = (from, centre) => Math.max(centre - params.radius, Math.min(centre + params.radius, from + between(-1, 1)));
-      sdk.write.walk(step(me.x, home.x), step(me.y, home.y), false);
+      sdk.client.write.walk(step(me.x, home.x), step(me.y, home.y), false);
     }
     if (now >= ctx.stress.chatAt) {
-      sdk.write.say(LINES[between(0, LINES.length - 1)]);
+      sdk.client.write.say(LINES[between(0, LINES.length - 1)]);
       ctx.stress.chatAt = now + between(14, 40);
     }
     if (now >= ctx.stress.emoteAt) {
-      sdk.write.emote(between(0, 9));
+      sdk.client.write.emote(between(0, 9));
       ctx.stress.emoteAt = now + between(20, 60);
     }
   },

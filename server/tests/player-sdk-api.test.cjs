@@ -86,7 +86,7 @@ test("every sdk method fits the framework: a read (with its source), a rule, a c
   const listedGrouped = new Set(items.map((item) => `${item.group}.${item.as}`));
   const Groups = require("../plugins/player-sdk/Groups.PlayerSdk");
   const flat = Groups.flatNames(PlayerSDK, PlayerActions);
-  // A flat name is listed when its grouped name is (sendSay and say are both sdk.write.say).
+  // A flat name is listed when its grouped name is (sendSay and say are both sdk.client.write.say).
   const listed = new Set([...flat].filter(([, grouped]) => listedGrouped.has(grouped)).map(([name]) => name));
   for (const item of items) listed.add(item.signature.replace(/\(.*/, "").replace(/^(static |async )+/, ""));
   assert.deepEqual(CLIENT_READS.filter((name) => !listed.has(name)), [], "a client read is missing from the reference");

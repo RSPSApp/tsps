@@ -4,6 +4,7 @@
 // told what changed; any other still restarts (Control.setParams). This is the plan-to-script "talk" channel.
 
 const assert = require("node:assert/strict");
+const { clientOf } = require("./helpers/client-fake.cjs");
 const { test, afterEach } = require("node:test");
 
 require("../dist/Server").Server.installProductionPathResolver();
@@ -74,8 +75,8 @@ const createBotSdk = ({ execution, allowAnyPlayer }) => {
   return {
     sdk: {
       execution, allowAnyPlayer,
-      read: Object.freeze({}), write: Object.freeze({}), queries: Object.freeze({}), data: Object.freeze({}),
-      actions: Object.freeze({ checkpoint, waitForTicks: async () => { await settle(); await checkpoint(); } }),
+      client: Object.freeze({ read: Object.freeze({}), write: Object.freeze({}), queries: Object.freeze({}), actions: Object.freeze({ checkpoint, waitForTicks: async () => { await settle(); await checkpoint(); } }) }),
+      data: Object.freeze({}),
     },
   };
 };
@@ -100,7 +101,7 @@ test("startScript: a run script with onParams takes new values through the Runne
   const script = liveScript({
     run: async (ctx) => {
       seen.push(ctx.sdk.execution);
-      while (!stop) await ctx.sdk.actions.waitForTicks(1);
+      while (!stop) await ctx.sdk.client.actions.waitForTicks(1);
       return ctx.params.target;
     },
     onParams: (ctx, changed, previous) => told.push({ changed, previous: previous.target, now: ctx.params.target }),
@@ -121,7 +122,7 @@ test("startScript: a run script with onParams takes new values through the Runne
 
 test("startScript: liveParams without a hook, and a stopped run rejects the update", async () => {
   const seen = [];
-  const script = liveScript({ liveParams: true, run: async (ctx) => { for (;;) { seen.push(ctx.params.target); await ctx.sdk.actions.waitForTicks(1); } } });
+  const script = liveScript({ liveParams: true, run: async (ctx) => { for (;;) { seen.push(ctx.params.target); await ctx.sdk.client.actions.waitForTicks(1); } } });
   const { execution } = await startRun(script);
   assert.equal(Scripts.applyLiveParams(execution, { target: "goblin" }), true);
   await settle();
@@ -134,7 +135,7 @@ test("startScript: liveParams without a hook, and a stopped run rejects the upda
 
 test("startScript: a script that does not opt in is not changed live", async () => {
   let stop = false;
-  const script = liveScript({ run: async (ctx) => { while (!stop) await ctx.sdk.actions.waitForTicks(1); } });
+  const script = liveScript({ run: async (ctx) => { while (!stop) await ctx.sdk.client.actions.waitForTicks(1); } });
   const { execution } = await startRun(script);
   assert.equal(Scripts.applyLiveParams(execution, { target: "goblin" }), false);
   stop = true;
@@ -145,7 +146,7 @@ test("a nested child cannot take over its parent's update target", async () => {
   const childTold = [];
   const parentSaw = [];
   let stop = false;
-  const child = liveScript({ onParams: () => childTold.push("child"), run: async (ctx) => { while (!stop) { parentSaw.push(["child", ctx.params.target]); await ctx.sdk.actions.waitForTicks(1); } } });
+  const child = liveScript({ onParams: () => childTold.push("child"), run: async (ctx) => { while (!stop) { parentSaw.push(["child", ctx.params.target]); await ctx.sdk.client.actions.waitForTicks(1); } } });
   const lookup = Scripts.getScript;
   const parent = liveScript({ liveParams: true, run: async (ctx) => ctx.runScript(child.id, { target: "child-own" }) });
   // getScript reads the registry; put both in it for this test the way collect-scripts would.
@@ -222,9 +223,9 @@ test("the host's setParams with a new briefing is applied live to an opted-in sc
   const seen = [];
   const briefed = liveScript({
     liveParams: true, params: { target: { type: "string", default: "cow" }, briefing: Briefing.PARAM },
-    run: async (ctx) => { for (;;) { seen.push(JSON.stringify(ctx.params.briefing)); await ctx.sdk.actions.waitForTicks(1); } },
+    run: async (ctx) => { for (;;) { seen.push(JSON.stringify(ctx.params.briefing)); await ctx.sdk.client.actions.waitForTicks(1); } },
   });
-  const plain = liveScript({ params: { target: { type: "string", default: "cow" }, briefing: Briefing.PARAM }, run: async (ctx) => { for (;;) await ctx.sdk.actions.waitForTicks(1); } });
+  const plain = liveScript({ params: { target: { type: "string", default: "cow" }, briefing: Briefing.PARAM }, run: async (ctx) => { for (;;) await ctx.sdk.client.actions.waitForTicks(1); } });
   const emitted = [];
   Control.registerControl({
     core: { PlayerRights: { ADMINISTRATOR: 2 } }, emitCustomEvent: (name, payload) => emitted.push([name, payload]), onCustomEvent: () => {}, registerCommand: () => {},

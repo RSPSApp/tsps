@@ -22,7 +22,9 @@ function fakeSdk() {
     for (const method of Object.keys(CLIENT_GROUPS[group])) object[method] = (...args) => { ran.push(`${group}_${method}`); return { ok: true, args }; };
     sdk[group] = Object.freeze(object);
   }
-  sdk.read = Object.freeze({ ...sdk.read, getPlayer: () => { ran.push("read_getPlayer"); return { name: "Bot" }; }, walkIntoWall: () => { throw new Error("I can't reach that!".padEnd(400, "!")); } });
+  sdk.client = Object.freeze(Object.fromEntries(GROUPS.map((group) => [group, sdk[group]])));
+  for (const group of GROUPS) delete sdk[group];
+  sdk.client = Object.freeze({ ...sdk.client, read: Object.freeze({ ...sdk.client.read, getPlayer: () => { ran.push("read_getPlayer"); return { name: "Bot" }; }, walkIntoWall: () => { throw new Error("I can't reach that!".padEnd(400, "!")); } }) });
   sdk.admin = { setup: () => ran.push("admin_setup") };
   sdk.plan = { brain: () => ran.push("plan_brain") };
   sdk.llm = { run: () => ran.push("llm_run") };

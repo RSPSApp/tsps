@@ -206,13 +206,13 @@ function resetMovementState(player) {
   }
   const S = server();
   // A walk under way stops the way a player stops it: a click on its own tile (not mid a forced move, a ditch jump).
-  if (!S.read.forceMoving(player) && S.read.moving(player)) PvpEffects.stand(player);
+  if (!S.client.read.forceMoving(player) && S.client.read.moving(player)) PvpEffects.stand(player);
 }
 
 function clearFollowState(player, state) {
   if (player) {
     // Following or facing someone ends with a click on its own tile.
-    if (server().read.target(player) || server().read.interacting(player)) PvpEffects.stand(player);
+    if (server().client.read.target(player) || server().client.read.interacting(player)) PvpEffects.stand(player);
   }
   if (!state) {
     return;
@@ -243,7 +243,7 @@ function clearCombatState(player) {
     return;
   }
   // A fight ends the way a player ends one: it walks away (a click on its own tile).
-  if (server().read.target(player)) PvpEffects.stand(player);
+  if (server().client.read.target(player)) PvpEffects.stand(player);
 }
 
 function listAllowedAutonomousModes(state) {
@@ -308,10 +308,10 @@ function isPlayerInCombat(player) {
     return false;
   }
   const S = server();
-  if (S.read.healthRatio(player) <= 0 || S.read.dying(player)) {
+  if (S.client.read.healthRatio(player) <= 0 || S.client.read.dying(player)) {
     return false;
   }
-  return !!(S.read.target(player) || S.read.attacker(player));
+  return !!(S.client.read.target(player) || S.client.read.attacker(player));
 }
 
 function transitionToMode(player, state, behaviorMode, modeKey, overrideOptions = null) {
@@ -353,7 +353,7 @@ function setModePvp(
   if (!player || !state || !targetPlayer || durationMs <= 0) {
     return false;
   }
-  const targetUsername = server().read.name(targetPlayer);
+  const targetUsername = server().client.read.name(targetPlayer);
   if (!targetUsername) {
     return false;
   }
@@ -379,7 +379,7 @@ function setModePvp(
   state.pvp.nextActionAt = nowMs;
   // The bot whose turn this is runs; a bot paired with it turns its run on itself, on its own
   // turn (options.ownTurn false: the engine answering for another bot only writes its state).
-  if (options.ownTurn !== false && server().read.runEnergy(player) > 0) {
+  if (options.ownTurn !== false && server().client.read.runEnergy(player) > 0) {
     PvpEffects.setRunning(player, true);
   }
   return true;
@@ -402,7 +402,7 @@ function runOwnTurn(state, nowMs) {
 }
 
 function isTeleblocked(player) {
-  return !!player && server().read.teleblocked(player);
+  return !!player && server().client.read.teleblocked(player);
 }
 
 

@@ -114,7 +114,7 @@ test("the repeat-kill guard tells apart two bots spawned through Spawn.Bots (the
   assert.equal(killer.p.getAttribute("pvp:killstreak"), 2, "the same spawned bot again is a repeated kill");
 });
 
-test("bot kills pay no blood money and suppress carried currency even outside the Wilderness", (t) => {
+test("a bot kill pays blood money, and a bot's carried currency drops to a bot killer like any player's (no bot-vs-bot veto)", (t) => {
   require("./helpers/sdk-core.cjs");
   require("../plugins/bots/Bots.plugin").register(PluginManager.createApi("Bots"));
   const killer = actor(t, { bot: true }).p;
@@ -122,11 +122,11 @@ test("bot kills pay no blood money and suppress carried currency even outside th
   t.mock.method(Presets, "isEnabled", () => true);
   killBot(t, killer);
   defeated({ killer, victim });
-  assert.equal(money(killer), 0);
+  assert.ok(money(killer) > 0, "a bot's kill pays as a player's does: the veto is gone");
   victim.setLocation(new core.Location(3446, 4005, 0));
   for (const id of [core.ItemIdentifiers.COINS, core.ItemIdentifiers.BLOOD_MONEY, core.ItemIdentifiers.SHARK]) {
     const event = { player: victim, killer, item: new core.Item(id, 1), dropEligible: true, handled: false };
     PluginManager.emitPlayerDeathItemDrop(event);
-    assert.equal(event.handled, id !== core.ItemIdentifiers.SHARK);
+    assert.equal(event.handled, false, `item ${id}: the Bots plugin no longer handles currency between bots`);
   }
 });

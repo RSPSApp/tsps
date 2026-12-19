@@ -838,7 +838,7 @@ let shared = null;
  */
 function startObjectIndex(api) {
   if (shared) return shared;
-  const { listCatalogObjectIds } = require("./ObjectCatalog.PlayerSdk");
+  const { listCatalogObjectIds } = require("./DataServer.PlayerSdk").DataServer;
   const { BANK_BOOTH_IDS } = require("./BankBooths.PlayerSdk");
   shared = createObjectIndex(api, {
     objectIds: [api.core.ObjectIdentifiers.WILDERNESS_DITCH, ...listCatalogObjectIds(), ...BANK_BOOTH_IDS],

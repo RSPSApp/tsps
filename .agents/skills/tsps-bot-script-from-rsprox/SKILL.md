@@ -5,8 +5,8 @@ description: Build a TSPS bot script from an RSProx log of a real client doing a
 
 # Bot script from an RSProx log
 
-The player SDK is client-based: everything a script does is a client message (`sdk.write.*`, or
-`sdk.actions.*` built from them), and everything it reads is what the server sent the client (`sdk.read.*`, decoded from
+The player SDK is client-based: everything a script does is a client message (`sdk.client.write.*`, or
+`sdk.client.actions.*` built from them), and everything it reads is what the server sent the client (`sdk.client.read.*`, decoded from
 the same frames the log shows) or the cache and map. So a log of a real client doing the task is close to a spec: its
 client messages are the writes, its server frames are what the reads see. Follow
 root/server AGENTS.md and [server/docs/agents/bot-scripts.md](../../../server/docs/agents/bot-scripts.md).
@@ -25,25 +25,25 @@ root/server AGENTS.md and [server/docs/agents/bot-scripts.md](../../../server/do
    walk to a place, click an object or NPC option, use an item on something, dialogue
    continue/choice, bank withdraw/deposit, wait for an animation. Note the gaps (ticks) between them
    and what each waited for (arrival, an item appearing, a dialogue opening, a level gain).
-2. **Map each action to the SDK's four groups** (`server/plugins/player-sdk/API.md` lists every call, grouped).
-   - A whole action: `sdk.actions.walkTo`, `interactLoc`, `interactNpc`, `useItemOnLoc`, `useItemOnItem`,
+2. **Map each action to the four `sdk.client` groups** (`server/plugins/player-sdk/API.md` lists every call, grouped).
+   - A whole action: `sdk.client.actions.walkTo`, `interactLoc`, `interactNpc`, `useItemOnLoc`, `useItemOnItem`,
      `talkTo` + `navigateDialog`, `openBank`/`withdrawItem`/`depositItem`, `attack`, `eatFood`...
-   - A single click with no action around it: `sdk.write.*`, one client message each (`sdk.write.interactLoc`,
-     `sdk.write.useItem`, `sdk.write.walk`...). The flat `sdk.send*` names are gone: a script that uses one throws and says the new name.
-   - What the client was shown (an inventory update, a varbit, a dialogue, chat, an NPC in view): `sdk.read.*`. A frame
+   - A single click with no action around it: `sdk.client.write.*`, one client message each (`sdk.client.write.interactLoc`,
+     `sdk.client.write.useItem`, `sdk.client.write.walk`...). The flat `sdk.send*` names are gone: a script that uses one throws and says the new name.
+   - What the client was shown (an inventory update, a varbit, a dialogue, chat, an NPC in view): `sdk.client.read.*`. A frame
      the log shows that no read decodes yet (`REGION_REPLACEMENT*`, `LOC_ANIM`, `LOC_MERGE`, `MOVEMENT_POSITION`, `SOUND`
      are the known ones) is a gap in the mirror (`ClientView.PlayerSdk.js`), not a reason to read the server.
    - Identify objects and NPCs by name from the cache, not by the logged index or coordinates:
      indexes change and the script must work from another position.
 3. **Find what is missing and extend the SDK**, as the guide's "When to extend the SDK" says, in the one group it belongs to:
-   a click is a `sdk.write` (a `send<Name>` method on `PlayerSDK`, which becomes `sdk.write.<name>`, building its message
+   a click is a `sdk.client.write` (a `send<Name>` method on `PlayerSDK`, which becomes `sdk.client.write.<name>`, building its message
    with a `Messages.PlayerSdk.js` builder; the decoded message is in `server/src/main/typescript/elvarg/net/protocol/ClientProtocol.ts`);
-   a read is a `sdk.read` built on the frames (`packets`) or the cache/map (`static`), classified in `READ_SOURCES`
-   (`Reads.PlayerSdk.js`), never a live server read; a repeated sequence is a `sdk.actions` method. Every new method records a
+   a read is a `sdk.client.read` built on the frames (`packets`) or the cache/map (`static`), classified in `READ_SOURCES`
+   (`Reads.PlayerSdk.js`), never a live server read; a repeated sequence is a `sdk.client.actions` method. Every new method records a
    reason in `Reasons.PlayerSdk.js` (a test fails without one). A fact no client could know is plan data (a parameter or a
    chat message), never an `sdk` read. Regenerate `plugins/player-sdk/API.md` (`node scripts/player-sdk-api.cjs`) and test it.
-4. **Turn the sequence into a loop with conditions**, not a replay: wait on state (`sdk.actions.waitForSettle`,
-   `waitForInventoryItem`, `waitForCondition`), not on the logged tick gaps; check each `sdk.actions.*` result. A click is
+4. **Turn the sequence into a loop with conditions**, not a replay: wait on state (`sdk.client.actions.waitForSettle`,
+   `waitForInventoryItem`, `waitForCondition`), not on the logged tick gaps; check each `sdk.client.actions.*` result. A click is
    acted on at the player's turn, as in the log: read its effect after the action returns or a tick later, never on the next
    line. Handle the end states a log does not show (full inventory, no more objects, out of food, a dialogue, run energy out:
    a bot lives by the player rules).
@@ -59,7 +59,7 @@ root/server AGENTS.md and [server/docs/agents/bot-scripts.md](../../../server/do
 
 ## Checks
 
-- The script file uses only the four groups (`tests/bot-scripts-sdk-only.test.cjs`, `tests/bot-scripts-no-admin.test.cjs`), and nothing outside
+- The script file uses only `sdk.client` and `sdk.data` (`tests/bot-scripts-sdk-only.test.cjs`, `tests/bot-scripts-no-admin.test.cjs`), and nothing outside
   `plugins/bots` and `plugins/player-sdk` changed for the bot: no hook, bot check or spawn
   in the content it plays.
 - No ids, usernames, IPs or session data from the log remain in the repo.

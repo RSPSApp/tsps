@@ -82,6 +82,18 @@ function updatedPlan(current, changes = {}) {
     if (changes.trigger === null) delete plan.trigger;
     else plan.trigger = changes.trigger;
   }
+  if (changes.onKill !== undefined) {
+    if (changes.onKill === null) delete plan.onKill;
+    else plan.onKill = changes.onKill;
+  }
+  if (changes.noBotDrops !== undefined) {
+    if (changes.noBotDrops === null) delete plan.noBotDrops;
+    else plan.noBotDrops = changes.noBotDrops;
+  }
+  if (changes.onDeath !== undefined) {
+    if (changes.onDeath === null) delete plan.onDeath;
+    else plan.onDeath = changes.onDeath;
+  }
   return plan;
 }
 
@@ -111,6 +123,9 @@ function update(id, changes, { applyToRuns = false } = {}) {
     const values = Plans.resolveVariables(saved, Object.fromEntries(Object.entries(record.values ?? {}).filter(([name]) => specs[name])));
     const rows = Plans.expand(saved, values);
     const spec = record.trigger && saved.trigger ? triggerSpec(saved, undefined, undefined, values) : null;
+    record.onDeath = saved.onDeath ?? null;
+    record.onKill = saved.onKill ?? null;
+    record.noBotDrops = saved.noBotDrops ?? null;
     runs.push(Plans.applyRows(name, rows, {
       deployBots, removeBot: (bot) => need().removeBot(bot), setParams: (bot, params, replace) => need().setParams(bot, params, replace),
       play: (args) => need().play(args), unplay: (player) => need().unplay(player), setup: setUpPlayer,
@@ -213,7 +228,7 @@ function saveRun(run, { id, name, description, category } = {}) {
   const plan = {
     id, name: name ?? id, description: description ?? (base.auto ? "" : base.description ?? ""),
     ...((category ?? base.category) ? { category: category ?? base.category } : {}),
-    ...(base.trigger ? { trigger: base.trigger } : {}), rows: record.rows.map(rowOf),
+    ...(base.trigger ? { trigger: base.trigger } : {}), ...(record.onDeath ? { onDeath: record.onDeath } : {}), ...(record.onKill ? { onKill: record.onKill } : {}), ...(record.noBotDrops !== null && record.noBotDrops !== undefined ? { noBotDrops: record.noBotDrops } : {}), rows: record.rows.map(rowOf),
   };
   return save(plan);
 }
@@ -489,7 +504,7 @@ function triggerDeps(S) {
 
 /** Once the world is up: running plans' kept rows stay full, and each run with a trigger runs it. */
 function start(S) {
-  const stopKeeper = Plans.startKeeper(S, { deployBots, removeBot: (name) => need().removeBot(name) });
+  const stopKeeper = Plans.startKeeper(S, { deployBots, removeBot: (name) => need().removeBot(name), unplay: (name) => need().unplay(name), setup: setUpPlayer, restore: (name) => need().restoreLoadout?.(name), restoreWait: (name, waiting) => need().restoreWait?.(name, waiting) });
   const stopTriggers = S.every(1, () => Triggers.tick(triggerDeps(S)));
   return () => {
     stopKeeper?.();

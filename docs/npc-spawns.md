@@ -363,3 +363,12 @@ This addresses only item1 of #7457; the other four animation/movement reports re
 Three rows from the Perilous Moons recording 226/01693 (a normal world), each on the recording's tile and facing,
 standing still: two Torum guards (13054) at (1434,3123,0) and (1437,3123,0), facing south, and a digsite worker
 (12871, shown as 12876) at (1435,3121,0), facing north. The quest's own scenes use them.
+
+## Hunter area north of Falador (#6898, #6991)
+
+Twelve rows on the Wiki's tiles with a hand-set `wanderRadius`: the six Copper longtails (5552, x 2981-2991,
+y 3401-3409) at 10 and the six Ruby harvests (5556, x 2985-2994, y 3400-3409) at 10. The longtails' 10 comes from
+103 normal-world recordings of revisions 242 and 243, which put them 10 tiles beyond their outermost spawns on the
+west, east and north sides; the ruby harvests' 10 is half the widest single creature's 20-tile span in four revision
+242 recordings. The engine has only a square radius, and y 3390-3391 south of the area is a wall, so 10 adds only row
+3392 to the south, which 9 already reached. Details and recordings: [npc-spawn-captures.md](npc-spawn-captures.md).

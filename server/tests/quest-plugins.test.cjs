@@ -12587,16 +12587,21 @@ test('Akrisae’s Ice Mountain teleport requires the castle chapter and can be u
  progress=490;attributes.delete('while-guthix-sleeps:ice-mountain-teleport');teleport(e);assert.equal(player.position,null);
 });
 
-test('Duradel’s notes can be reclaimed until read and only grant Slayer XP once', () => {
- const {api}=mockApi(),attrs=new Map(),items=new Map();let banked=false,xp=0;
+test('Duradel’s notes can be reclaimed until read, are kept on Read and only grant Slayer XP once', () => {
+ const {api}=mockApi(),attrs=new Map(),items=new Map(),dialogues=[];let banked=false,xp=0;
+ const shown=()=>JSON.stringify([...(dialogues.at(-1)?.dialogues?.values?.()??[])]);
  const inventory={contains:id=>(items.get(id)||0)>0,getFreeSlots:()=>28,deleteNumber:(id,n)=>items.set(id,(items.get(id)||0)-n),adds:(id,n)=>items.set(id,(items.get(id)||0)+n)};
- const player={getInventory:()=>inventory,getBank:()=>({contains:()=>banked}),getAttribute:k=>attrs.get(k),setAttribute:(k,v)=>attrs.set(k,v),getSkillManager:()=>({getCurrentLevel:()=>70,getExperience:()=>0,canGainExperience:()=>true,addExperience:(skill,amount)=>{assert.equal(skill,api.core.Skill.SLAYER);xp+=amount;}}),sendMessage(){}};
+ const player={getInventory:()=>inventory,getBank:()=>({contains:()=>banked}),getAttribute:k=>attrs.get(k),setAttribute:(k,v)=>attrs.set(k,v),getSkillManager:()=>({getCurrentLevel:()=>70,getExperience:()=>0,canGainExperience:()=>true,addExperience:(skill,amount)=>{assert.equal(skill,api.core.Skill.SLAYER);xp+=amount;}}),getDialogueManager:()=>({startDialogues:c=>dialogues.push(c)}),sendMessage(){}};
  const f=require('../plugins/quests/wgs/Rewards.WhileGuthixSleeps')({api,stage:()=>900,held:(p,id)=>inventory.contains(id),give:(p,id)=>{inventory.adds(id,1);return true;},val:(p,k)=>attrs.get(k)||0,ATTRIBUTES:[]});
  const condition=id=>f.condition({player,stepId:id,pages:[{page:'While Guthix Sleeps'}]});
  assert.equal(condition('omXWyi'),true);f.action({player,npcId:13623,stepId:'PGNPip'});assert.equal(items.get(29596),1);
  inventory.deleteNumber(29596,1);banked=true;assert.equal(condition('lIknwQ'),false);banked=false;assert.equal(condition('lIknwQ'),true);
- f.action({player,npcId:13623,stepId:'PGNPip'});f.read({player,itemId:29596,option:'Read'});assert.equal(xp,1050);assert.equal(items.get(29596),0);
- f.action({player,npcId:13623,stepId:'PGNPip'});assert.equal(items.get(29596),0);inventory.adds(29596,1);f.read({player,itemId:29596,option:'Read'});assert.equal(xp,1050);
+ f.action({player,npcId:13623,stepId:'PGNPip'});f.read({player,itemId:29596,option:'Read'});assert.equal(xp,1050);assert.equal(items.get(29596),1,'the notes are kept (Wiki: Duradel\'s notes)');
+ let line=shown();assert.match(line,/You flick through a lifetime of notes on demon slaying/);assert.match(line,/13622/);assert.match(line,/crafting some weapons out of demonic parts/);assert.match(line,/If I get my hands on some demon parts/);
+ assert.equal(condition('yU0Tl1'),true);f.action({player,npcId:13623,stepId:'PGNPip'});assert.equal(items.get(29596),1,'no second copy while one is held');
+ f.read({player,itemId:29596,option:'Read'});assert.equal(xp,1050);assert.equal(items.get(29596),1);assert.equal(dialogues.length,2);
+ line=shown();assert.match(line,/You flick through the old notes, but don't learn anything new\./);assert.doesNotMatch(line,/lifetime of notes/);
+ inventory.deleteNumber(29596,1);f.action({player,npcId:13623,stepId:'PGNPip'});assert.equal(items.get(29596),0,'Kuradal: only unread notes are replaced');
 });
 
 
@@ -20679,18 +20684,22 @@ test('RFD recognizes the live White Wolf spawn as the Old Dwarf', () => {
       'below-white-wolf-mountain-talking-to-an-old-dwarf',
     ]);
     inventory.set(base.core.ItemIdentifiers.ASGOLDIAN_ALE, 2);
-    const firstAle = { player, npcId: 4810, clickType: 1, handled: false,
+    const withAle = { player, npcId: 4810, clickType: 1, handled: false,
       definition: { getName: () => 'An old Dwarf', getActions: () => ['Talk-to'] } };
-    handler(firstAle);
-    assert.equal(inventory.get(base.core.ItemIdentifiers.ASGOLDIAN_ALE), 1);
-    assert.equal(attributes.get('recipe-for-disaster:dwarf-state') & 7, 1);
+    handler(withAle);
+    // The ales are drunk on Rohak's lines, not at the click (RFD-MountainDwarf ticks 976-1008; tests/qh728-q094.test.cjs).
+    assert.equal(inventory.get(base.core.ItemIdentifiers.ASGOLDIAN_ALE), 2);
+    assert.equal(attributes.get('recipe-for-disaster:dwarf-state'), undefined);
+    assert.equal(transcripts.at(-1)[1], 'below-white-wolf-mountain-talking-to-an-old-dwarf');
+    attributes.set('recipe-for-disaster:dwarf-state', 0x100); // DWARF_DAD_MET, no ales drunk yet
+    const rohak = { player, npcId: 4810, clickType: 1, handled: false,
+      definition: { getName: () => 'Rohak', getActions: () => ['Talk-to'] } };
+    handler(rohak);
     assert.equal(transcripts.at(-1)[1], 'getting-the-recipe-talking-to-rohak-with-asgoldian-ale-in-inventory');
-    const secondAle = { player, npcId: 4810, clickType: 1, handled: false,
-      definition: { getName: () => 'An old Dwarf', getActions: () => ['Talk-to'] } };
-    handler(secondAle);
-    assert.equal(inventory.get(base.core.ItemIdentifiers.ASGOLDIAN_ALE), 0);
-    assert.equal(attributes.get('recipe-for-disaster:dwarf-state') & 7, 2);
+    attributes.set('recipe-for-disaster:dwarf-state', 0x101); // one ale drunk
+    handler({ ...rohak, handled: false });
     assert.equal(transcripts.at(-1)[1], 'getting-the-recipe-talking-to-rohak-with-a-second-asgoldian-ale-in-inventory');
+    attributes.delete('recipe-for-disaster:dwarf-state');
     assert.deepEqual(variants[0]({ npcId: 1316, player,
       pages: [{ page: 'Recipe for Disaster/Freeing the Mountain Dwarf' }] }), {
       page: 'Recipe for Disaster/Freeing the Mountain Dwarf',
@@ -21521,6 +21530,10 @@ test('Desert Treasure II gear chests keep one two-hander, the stack limit, unnot
   assert.equal(r.restored, true);
   assert.equal(r.inventory.items[0].getAmount(), 2000000000, 'the held stack stays under the limit');
   assert.deepEqual(ids(r.bank.items), [[COINS, 2000000000], [WHIP, 5]]);
+  // The overflow fills its own bank placeholder, not another item's.
+  r = run({ bag: full, bankItems: [new Item(1, 1), new Item(LOGS, 0), new Item(WHIP, 0)], stored: { inventory: [[WHIP, 1, null]], equipment: worn({}) } });
+  assert.deepEqual([r.bank.items[1].getId(), r.bank.items[1].getAmount()], [LOGS, 0], 'the logs placeholder stays');
+  assert.deepEqual([r.bank.items[2].getId(), r.bank.items[2].getAmount()], [WHIP, 1]);
   r = run({ bag: full, bankItems: [new Item(COINS, MAX - 10), new Item(1, 1), new Item(2, 1), new Item(3, 1)],
     stored: { inventory: [[COINS, 2000000000, null]], equipment: worn({}) } });
   assert.equal(r.restored, false, 'a bank stack that would pass the limit refuses the search');
@@ -21532,6 +21545,197 @@ test('Desert Treasure II gear chests keep one two-hander, the stack limit, unnot
   assert.match(r.messages.at(-1), /Make room in your inventory/);
   r = run({ mode: 'ultimate', stored: { inventory: [[WHIP, 1, null]], equipment: worn({}) } });
   assert.equal(r.restored, true, 'an Ultimate Ironman with room gets the gear back');
+});
+
+
+test('Desert Treasure II stored gear overflow uses a real Bank: empty slots, a grown tab, and a full bank', () => {
+  const { api, handlers } = mockApi();
+  require('../plugins/quests/quests/DesertTreasureII.Quest')(api);
+  const { Item, Bank } = api.core;
+  const { Player } = require('../dist/game/entity/impl/player/Player');
+  const WHIP = 4151, LOGS = 1511, LOBSTER = 379, COINS = 995;
+  const recover = handlers.custom.get('dt2:sucellus-prison-return-stash')[0];
+  const run = (arrange) => {
+    const player = new Player(null);
+    player.setRegistered(true);
+    player.getSession = () => ({ sendClientPacket: () => true, write() {} });
+    player.setAttribute('quest.desert_treasure_ii.stage', 9);
+    player.setAttribute('desert-treasure-ii:sucellus-prison-gear', { inventory: [[WHIP, 1, null]],
+      equipment: Array.from({ length: 14 }, () => [-1, 0, null]) });
+    const bag = player.getInventory().getItems();
+    for (let slot = 0; slot < bag.length; slot++) bag[slot] = new Item(LOGS);
+    const messages = [];
+    player.sendMessage = text => messages.push(text);
+    arrange(player.getBank(0).getItems(), player);
+    const request = { player, restored: false };
+    recover(request);
+    return { player, request, messages, tab: player.getBank(0).getItems() };
+  };
+  // Another item's placeholder is not a free slot: the overflow takes the empty slot after it.
+  let r = run(items => { items[0] = new Item(COINS, 5); items[1] = new Item(LOBSTER, 0); });
+  assert.equal(r.request.restored, true);
+  assert.deepEqual([r.tab[1].getId(), r.tab[1].getAmount()], [LOBSTER, 0], 'the lobster placeholder stays');
+  assert.deepEqual([r.tab[2].getId(), r.tab[2].getAmount()], [WHIP, 1]);
+  // A full tab 0 grows by one slot while the bank has room.
+  r = run(items => { for (let slot = 0; slot < items.length; slot++) items[slot] = new Item(2000 + slot, 1); });
+  const length = r.tab.length;
+  assert.equal(r.request.restored, true);
+  assert.equal(r.tab[length - 1].getId(), WHIP);
+  assert.equal(r.tab[length - 1].getAmount(), 1);
+  assert.ok(length < Bank.MAX_SLOTS);
+  assert.equal(r.player.getAttribute('desert-treasure-ii:sucellus-prison-gear'), null);
+  // A bank with no room left refuses, and nothing moves.
+  r = run((items, player) => {
+    while (items.length < Bank.MAX_SLOTS) items.push(new Item(-1, 0));
+    for (let slot = 0; slot < items.length; slot++) items[slot] = new Item(2000 + slot, 1);
+    assert.equal(Bank.freeSlots(player), 0);
+  });
+  assert.equal(r.request.restored, false);
+  assert.equal(r.tab.length, Bank.MAX_SLOTS);
+  assert.ok(!r.tab.some(item => item.getId() === WHIP));
+  assert.equal(r.player.getInventory().getItems().filter(item => item.getId() === LOGS).length, 28);
+  assert.match(r.messages.at(-1), /Make room in your bank/);
+  assert.ok(r.player.getAttribute('desert-treasure-ii:sucellus-prison-gear'));
+});
+
+
+test('Desert Treasure II stored gear overflow goes to the bank tab that already holds the item', () => {
+  const { api, handlers } = mockApi();
+  require('../plugins/quests/quests/DesertTreasureII.Quest')(api);
+  const { Item, Bank } = api.core;
+  const { Player } = require('../dist/game/entity/impl/player/Player');
+  const WHIP = 4151, LOGS = 1511, COINS = 995, SHARK = 385;
+  const recover = handlers.custom.get('dt2:sucellus-prison-return-stash')[0];
+  // Fresh item arrays: new banks start from shared defaults, so writing a slot in place would leak across tabs.
+  const put = (player, tab, slot, item) => {
+    const items = player.getBank(tab).getItems().map(held => held.clone());
+    items[slot] = item;
+    player.getBank(tab).setItems(items);
+  };
+  const run = (stored, arrange) => {
+    const player = new Player(null);
+    player.setRegistered(true);
+    player.getSession = () => ({ sendClientPacket: () => true, write() {} });
+    player.setAttribute('quest.desert_treasure_ii.stage', 9);
+    player.setAttribute('desert-treasure-ii:sucellus-prison-gear', { inventory: stored,
+      equipment: Array.from({ length: 14 }, () => [-1, 0, null]) });
+    const bag = player.getInventory().getItems();
+    for (let slot = 0; slot < bag.length; slot++) bag[slot] = new Item(LOGS);
+    player.sendMessage = () => {};
+    // Tabs hold something, as a real bank's do (an empty tab closes up on refresh).
+    for (let tab = 0; tab < 4; tab++) put(player, tab, 9, new Item(2000 + tab, 1));
+    arrange(player);
+    const request = { player, restored: false };
+    recover(request);
+    return { player, request };
+  };
+  const count = (player, id) => {
+    let stacks = 0, amount = 0;
+    for (let tab = 0; tab < Bank.TOTAL_BANK_TABS; tab++) for (const item of player.getBank(tab).getItems()) {
+      if (item.getId() === id) { stacks++; amount += item.getAmount(); }
+    }
+    return { stacks, amount };
+  };
+  // Its placeholder in tab 1 is filled; tab 0 gets no second copy.
+  let r = run([[WHIP, 1, null]], player => { put(player, 1, 0, new Item(WHIP, 0)); });
+  assert.equal(r.request.restored, true);
+  assert.deepEqual([r.player.getBank(1).getItems()[0].getId(), r.player.getBank(1).getItems()[0].getAmount()], [WHIP, 1]);
+  assert.deepEqual(count(r.player, WHIP), { stacks: 1, amount: 1 });
+  // A coin stack in tab 1 takes the stored coins as one stack.
+  r = run([[COINS, 500, null]], player => { put(player, 1, 3, new Item(COINS, 700)); });
+  assert.equal(r.request.restored, true);
+  assert.equal(r.player.getBank(1).getItems()[3].getAmount(), 1200);
+  assert.deepEqual(count(r.player, COINS), { stacks: 1, amount: 1200 });
+  // Two overflow items bound for different tabs: each lands where it is held, both commit together.
+  r = run([[WHIP, 1, null], [SHARK, 3, null]], player => {
+    put(player, 2, 0, new Item(WHIP, 0));
+    put(player, 3, 1, new Item(SHARK, 4));
+  });
+  assert.equal(r.request.restored, true);
+  assert.deepEqual(count(r.player, WHIP), { stacks: 1, amount: 1 });
+  assert.equal(r.player.getBank(2).getItems()[0].getAmount(), 1);
+  assert.equal(r.player.getBank(3).getItems()[1].getAmount(), 7);
+  // An item banked nowhere still goes to tab 0.
+  r = run([[WHIP, 1, null]], () => {});
+  assert.equal(r.player.getBank(0).getItems().filter(item => item.getId() === WHIP).length, 1);
+  // A stack that would pass the limit refuses and leaves every tab as it was.
+  r = run([[COINS, 2000000000, null]], player => { put(player, 1, 0, new Item(COINS, 2000000000)); });
+  assert.equal(r.request.restored, false);
+  assert.equal(r.player.getBank(1).getItems()[0].getAmount(), 2000000000);
+  assert.ok(r.player.getAttribute('desert-treasure-ii:sucellus-prison-gear'));
+});
+
+
+test('Desert Treasure II stored gear overflow fills a same-family placeholder and keeps later tabs past an empty one', (t) => {
+  const { api, handlers } = mockApi();
+  require('../plugins/quests/quests/DesertTreasureII.Quest')(api);
+  const { Item, Bank } = api.core;
+  const { Player } = require('../dist/game/entity/impl/player/Player');
+  // The real Barrows plugin's placeholder family: any degrade stage shares the pristine piece's placeholder.
+  const barrowsHandlers = new Map();
+  require('../plugins/items/BarrowsEquipment.plugin').register(new Proxy({
+    core: PluginManager.getCoreApi(),
+    onCustomEvent: (name, handler) => barrowsHandlers.set(name, handler),
+    getBonusManager: () => ({ update() {} }),
+    getTaskManager: () => ({ submit() {} }),
+    getCombatFactory: () => ({ inCombat: () => false }),
+  }, { get: (target, key) => (key in target ? target[key] : () => {}) }));
+  const identity = barrowsHandlers.get(Bank.PLACEHOLDER_IDENTITY_EVENT);
+  assert.ok(identity, 'the Barrows plugin registers its placeholder identity');
+  const emit = PluginManager.emitCustomEvent;
+  t.mock.method(PluginManager, 'emitCustomEvent', function (name, event) {
+    const result = emit.call(this, name, event);
+    if (name === Bank.PLACEHOLDER_IDENTITY_EVENT) identity(event);
+    return result;
+  });
+  const DHAROKS_HELM = 4716, DHAROKS_HELM_75 = 4881, WHIP = 4151, LOGS = 1511, LOBSTER = 379;
+  assert.ok(Bank.sharesPlaceholder(DHAROKS_HELM, DHAROKS_HELM_75));
+  const recover = handlers.custom.get('dt2:sucellus-prison-return-stash')[0];
+  const put = (player, tab, slot, item) => {
+    const items = player.getBank(tab).getItems().map(held => held.clone());
+    items[slot] = item;
+    player.getBank(tab).setItems(items);
+  };
+  const run = (stored, arrange) => {
+    const player = new Player(null);
+    player.setRegistered(true);
+    player.getSession = () => ({ sendClientPacket: () => true, write() {} });
+    player.setAttribute('quest.desert_treasure_ii.stage', 9);
+    player.setAttribute('desert-treasure-ii:sucellus-prison-gear', { inventory: stored,
+      equipment: Array.from({ length: 14 }, () => [-1, 0, null]) });
+    const bag = player.getInventory().getItems();
+    for (let slot = 0; slot < bag.length; slot++) bag[slot] = new Item(LOGS);
+    player.sendMessage = () => {};
+    arrange(player);
+    const request = { player, restored: false };
+    recover(request);
+    return { player, request };
+  };
+  const layout = (player, tab) => player.getBank(tab).getItems()
+    .filter(item => item.getId() >= 0).map(item => [item.getId(), item.getAmount()]);
+  // A degraded helm fills the pristine helm's placeholder in tab 0, as Bank.add does.
+  let r = run([[DHAROKS_HELM_75, 1, null]], player => { put(player, 0, 0, new Item(DHAROKS_HELM, 0)); });
+  assert.equal(r.request.restored, true);
+  assert.deepEqual(layout(r.player, 0), [[DHAROKS_HELM_75, 1]]);
+  // The same placeholder in tab 1 is followed there; tab 0 gets nothing.
+  r = run([[DHAROKS_HELM_75, 1, null]], player => {
+    put(player, 0, 9, new Item(2000, 1));
+    put(player, 1, 0, new Item(DHAROKS_HELM, 0));
+  });
+  assert.equal(r.request.restored, true);
+  assert.deepEqual(layout(r.player, 1), [[DHAROKS_HELM_75, 1]]);
+  assert.deepEqual(layout(r.player, 0), [[2000, 1]]);
+  // An empty tab 1 closes up when an earlier tab refreshes: the tab-2 copy still lands on its own tab
+  // and tab 3 survives (an unbanked item first, so tab 0 commits before tab 2).
+  r = run([[LOBSTER, 1, null], [WHIP, 1, null]], player => {
+    put(player, 0, 0, new Item(2000, 1));
+    put(player, 2, 0, new Item(WHIP, 0));
+    put(player, 2, 1, new Item(2002, 1));
+    put(player, 3, 0, new Item(2003, 1));
+  });
+  assert.equal(r.request.restored, true);
+  const tabs = [0, 1, 2, 3].map(tab => layout(r.player, tab));
+  assert.deepEqual(tabs, [[[2000, 1], [LOBSTER, 1]], [[WHIP, 1], [2002, 1]], [[2003, 1]], []]);
 });
 
 
@@ -24287,7 +24491,7 @@ function rfdJournalFixture({ stage = 4, flags = 0, attributes = {}, inventory = 
 }
 
 const rfdJournalCases = [
-  ['Mountain Dwarf', 'dwarf', 1, 60, [[10, /Rohak/], [20, /Asgoldian ale/], [30, /price/], [40, /bowl of water/], [50, /cool the dwarven rock cake/]]],
+  ['Mountain Dwarf', 'dwarf', 1, 60, [[10, /dwarf's father/], [20, /drunk enough/], [30, /how much he wants/], [40, /Bowl of water/], [50, /cool Rohak's hot rock cake/]]],
   ['Wartface & Bentnoze', 'goblin', 2, 40, [[5, /Goblin Village/], [10, /charcoal/], [15, /talk to the Goblin Cook/], [30, /spicy maggots/], [35, /use the slop/]]],
   ['Pirate Pete', 'pirate', 4, 110, [[10, /Cook how/], [20, /ground kelp/], [30, /empty fishbowl/], [40, /wear it/], [50, /five mudskipper hides/], [60, /talk to him again/], [70, /three bronze wires/], [80, /giant crab meat/], [90, /cook the fishcake/], [100, /use a cooked fishcake/]]],
   ['Lumbridge Guide', 'guide', 8, 5, [[1, /speak to Traiborn in the Wizards' Tower/], [2, /I must bring Traiborn an egg/], [3, /make a Cake of Guidance with them/], [4, /give the Cake of Guidance to the Lumbridge Guide/]]],
@@ -24303,7 +24507,8 @@ for (const [name, key, flag, end, checkpoints] of rfdJournalCases) {
     // King Awowogei's stage 30 line is for a raw stuffed snake still to cook (7577); after a burn see the test below.
     const f = rfdJournalFixture(name === 'King Awowogei' ? { inventory: [7577] } : {});
     const rowName = `Recipe for Disaster - ${name}`;
-    assert.match(f.open(rowName).text, /I need to inspect/);
+    // Live's own first line for the Mountain Dwarf (RFD-MountainDwarf tick 1097) is "I have to free the Mountain Dwarf!".
+    assert.match(f.open(rowName).text, name === 'Mountain Dwarf' ? /I have to free the Mountain Dwarf/ : /I need to inspect/);
     assert.doesNotMatch(f.open(rowName).text, /QUEST COMPLETE/);
     for (const [stage, expected] of checkpoints) {
       f.attrs.set(`recipe-for-disaster:${key}-stage`, stage);
@@ -24319,7 +24524,7 @@ for (const [name, key, flag, end, checkpoints] of rfdJournalCases) {
     f.attrs.set(`recipe-for-disaster:${key}-stage`, 0);
     f.attrs.set('recipe-for-disaster:rescues', flag);
     assert.match(f.open(rowName).text, /QUEST COMPLETE/);
-    assert.ok(f.open(rowName).lines.some(line => line.startsWith('<str>I freed')));
+    assert.ok(f.open(rowName).lines.some(line => /^<str>(I freed|Rohak baked me a rock cake)/.test(line)));
     // A sibling row is still active, independently of this one's completion.
     const sibling = rfdJournalCases.find(entry => entry[0] !== name)[0];
     assert.doesNotMatch(f.open(`Recipe for Disaster - ${sibling}`).text, /QUEST COMPLETE/);

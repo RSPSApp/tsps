@@ -115,6 +115,7 @@ function pitchFloor(renderer: WebGPURenderer, controlPitch: number): number {
         renderer.cameraTerrainPitchPressure,
         renderer.cameraShakeEnabled[4] && !renderer.osrsClient.cameraShakeDisabled
             ? renderer.cameraShakeWaveAmplitude[4] : undefined,
+        renderer.osrsClient.camera.isPitchRelaxed,
     );
 }
 

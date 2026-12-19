@@ -2132,7 +2132,9 @@ test('Eyes exchanger native packets preview, reroll and commit a value-conservin
     return sendInventory(id, size, items, group);
   });
   let draw = 0;
-  t.mock.method(core.Misc, 'getRandom', (max) => Math.min(max, draw));
+  const realRandom = core.Misc.getRandom;
+  // A number picks that index (capped); null rolls for real.
+  t.mock.method(core.Misc, 'getRandom', (max) => draw == null ? realRandom(max) : Math.min(max, draw));
   quest.setStage(p, 8);
   t.after(() => { p.closeInterruptibleInterfaces(); p.setRegistered(false); core.TaskManager.cancelTasks(p.getIndex()); });
   const open = () => {
@@ -2172,6 +2174,37 @@ test('Eyes exchanger native packets preview, reroll and commit a value-conservin
   assert.equal(total(output()), 35); assert.deepEqual(contents(), original);
   await button(15);
   assert.deepEqual(input(), []); assert.deepEqual(output(), []); assert.deepEqual(contents(), original);
+
+  // Recordings 243/923400, 922103, 921319, 923583 (180 presses): more than 4 points left draws a value
+  // a disc has, from half the points plus one (rounded up) to all of them; the last 1-4 points are fixed.
+  const ALLOWED_9 = [[9], [8, 1], [7, 2], [6, 3]];
+  inventory.setItem(0, new core.Item(I.YELLOW_TRIANGLE, 1));
+  await insert(0);
+  draw = null;
+  const seen = new Set();
+  for (let i = 0; i < 300; i++) {
+    await button(13);
+    const values9 = output().map((id) => values.get(id));
+    assert.ok(ALLOWED_9.some((set) => JSON.stringify(set) === JSON.stringify(values9)), `recorded 9-point offers only: ${values9}`);
+    assert.ok(!output().includes(I.YELLOW_CIRCLE) && !output().includes(I.RED_SQUARE));
+    seen.add(JSON.stringify(output()));
+  }
+  // 6 is an indigo circle or an orange triangle; the rest of each pair is fixed.
+  assert.deepEqual([...seen].sort(), [[I.YELLOW_TRIANGLE], [I.ORANGE_SQUARE, I.RED_CIRCLE], [I.VIOLET_CIRCLE, I.ORANGE_CIRCLE],
+    [I.ORANGE_TRIANGLE, I.RED_TRIANGLE], [I.INDIGO_CIRCLE, I.RED_TRIANGLE]].map((o) => JSON.stringify(o)).sort());
+  await button(15);
+  // 243/923400 tick 1736: the violet pentagon's draws 24, 8, then the fixed red triangle.
+  inventory.setItem(0, new core.Item(I.VIOLET_PENTAGON, 1));
+  await insert(0);
+  const sequence = [2, 0, 1, 0];
+  t.mock.method(core.Misc, 'getRandom', (max) => Math.min(max, sequence.shift()));
+  await button(13);
+  assert.deepEqual(output(), [I.INDIGO_SQUARE, I.ORANGE_SQUARE, I.RED_TRIANGLE]);
+  t.mock.method(core.Misc, 'getRandom', (max) => draw == null ? realRandom(max) : Math.min(max, draw));
+  draw = Number.MAX_SAFE_INTEGER; await button(13);
+  assert.deepEqual(output(), [I.VIOLET_PENTAGON], 'the input pentagon can come back unchanged');
+  await button(15);
+  draw = 0;
 
   // One stack can provide three physical tokens, but not a fourth or a fourth copy it does not own.
   inventory.setItem(0, new core.Item(I.RED_CIRCLE, 2));
@@ -2260,11 +2293,13 @@ test('Eyes exchanger native packets preview, reroll and commit a value-conservin
     open();
     const slot = inventory.getItems().findIndex((item) => item.getId() === I.ORANGE_TRIANGLE);
     for (let i = 0; i < 3; i++) await insert(slot);
-    for (draw = 0; draw < 10000; draw++) {
+    draw = null;
+    let rolls = 0;
+    for (; rolls < 10000; rolls++) {
       await button(13);
       if (JSON.stringify(output().sort()) === JSON.stringify(desired.slice().sort())) break;
     }
-    assert.ok(draw < 10000, 'the required equal-value offer is reachable');
+    assert.ok(rolls < 10000, 'the required equal-value offer is reachable');
     await button(17);
   }
   p.closeInterruptibleInterfaces();

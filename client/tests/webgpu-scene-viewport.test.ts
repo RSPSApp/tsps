@@ -2,6 +2,9 @@ import { processWidgetScrollWheelInput } from "../game/widgets/input/widgetScrol
 import assert from "node:assert/strict";
 import fs from "node:fs";
 
+import { ConfigManager } from "../runelite/client/config/ConfigManager";
+import { PerformanceConfig, PerformanceMode } from "../game/performance/PerformanceConfig";
+import { initPerformancePolicy, refreshPerformancePolicy } from "../game/performance/PerformancePolicy";
 import { Camera } from "../game/Camera";
 import type { WeatherFrameTargets } from "../game/plugins/realweather/webgpu/WeatherFrame";
 import { InputManager } from "../game/InputManager";
@@ -22,6 +25,9 @@ const { WorldResources } = require("../render/webgpu/WorldResources");
 const { WebgpuUiPresentation } = require("../render/webgpu/ui/presentation");
 
 const noop = () => {};
+const settings = new ConfigManager();
+settings.setConfigValue(PerformanceConfig, "mode", PerformanceMode.HIGH);
+initPerformancePolicy(settings);
 const renderer = Object.create(WebGPURenderer.prototype);
 let loggedIn = true;
 let viewport = { x: 354, y: 4, width: 512, height: 334 };
@@ -41,8 +47,12 @@ Object.assign(renderer, {
     skyColor: [0.5, 0.7, 1, 1],
     context: { getCurrentTexture: () => canvasTexture },
     device: {
+        createShaderModule: noop, createBindGroupLayout: noop, createPipelineLayout: noop,
+        createSampler: noop, createBindGroup: noop,
+        createRenderPipeline: (desc: any) => desc.fragment.entryPoint,
         createCommandEncoder: () => ({
             beginRenderPass: () => ({
+                setPipeline: noop, setBindGroup: noop, draw: noop,
                 setScissorRect: (...args: number[]) => scissors.push(args), end: noop,
             }),
             copyTextureToTexture: (from: any, to: any) => copies.push(`${from.texture.label}>${to.texture.label}`),
@@ -170,6 +180,28 @@ delete scenePlugins.writeWeatherWind;
 delete scenePlugins.scenerySettings;
 delete renderer.sampleHeightAtExactPlane;
 delete renderer.osrsClient.getCameraTargetPosition;
+
+// Performance changes only world attachments. The input viewport and HUD stay in canvas pixels.
+settings.setConfigValue(PerformanceConfig, "sceneResolution", 50);
+refreshPerformancePolicy();
+render();
+const scaled = renderer.scenePresent;
+assert.equal(scaled.pipeline, "fs_upscale");
+assert.deepEqual([scaled.texture.width, scaled.texture.height, renderer.depthWidth, renderer.depthHeight],
+    [733, 382, 733, 382]);
+assert.deepEqual(scissors, [[177, 2, 256, 168]]);
+assert.deepEqual(clears.at(-1), [354, 4, 512, 334]);
+assert.equal(renderer.osrsClient.camera.viewportWidth, 512);
+scenePlugins.gpuSettings = () => ({ fxaa: true });
+render();
+assert.equal(renderer.scenePresent.pipeline, "fs_fxaa");
+assert.equal(scaled.texture, undefined, "changing the presentation path releases the old target");
+delete scenePlugins.gpuSettings;
+settings.setConfigValue(PerformanceConfig, "sceneResolution", 0);
+refreshPerformancePolicy();
+render();
+assert.equal(renderer.scenePresent, undefined, "native rendering skips the extra pass");
+assert.equal(renderer.depthWidth, 1466);
 
 const fullResolutionSelectExtension = renderer.world.selectExtension;
 let hdFrameSize: number[] | undefined;

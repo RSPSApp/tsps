@@ -140,7 +140,7 @@ Not captured: the wrong-animal warning, the "still working on it" reminders and 
 
 - Each flower plays `nature_ent01_trail01_active_idle` (12346) for the first step onto it.
   The step that completes the pair also plays `druidicspirit_bloom_spotanim` (263) on the completing
-  flower's tile. [237/1100](https://rsprox.net/download/1100) shows the first animation at ticks 529
+  flower's tile. Each new step also plays sound 10393 (`fletch_act_ent_step_on_plant_buff_01`) on the tick of its animation, before it; the completing step plays 10385 (`fletch_act_ent_step_on_plant_ent_buffed_01`) before the bloom ([232/3127](https://rsprox.net/download/3127) ticks 437, 1224 and 1227; 242/900262 shows the same order). [237/1100](https://rsprox.net/download/1100) shows the first animation at ticks 529
   and 689, and the completing animation and bloom at ticks 532 and 692.
   [237/1098](https://rsprox.net/download/1098) also shows the completing effect at tick 22657.
   Starting another pair closes the prior half-open flower for that player on the same step, as in

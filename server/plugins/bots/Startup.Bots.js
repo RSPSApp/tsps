@@ -48,4 +48,4 @@ function startupPlans(env = process.env) {
   return { run: DEFAULT_RUN.map((id) => ({ id, now: false })), legacy: false };
 }
 
-module.exports = { configureDeployment, startupPlans, DEFAULT_RUN, SHIPPED: path.join(__dirname, "plans") };
+module.exports = { configureDeployment, startupPlans, entriesOf, DEFAULT_RUN, SHIPPED: path.join(__dirname, "plans") };

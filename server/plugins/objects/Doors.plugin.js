@@ -123,6 +123,10 @@ const NAMELESS_DOOR_LEAF_IDS = Object.freeze({
   // wydindooropen: Wydin's stock-room door (2069) while it lets the player through (the user's rev 242
   // capture PiratesTreasure ticks 937, 973); nameless in the cache, so ObjectIdentifiers has none.
   WYDIN_DOOR_OPEN: 2070,
+  // warguild_door_inactive_front: the Warriors' Guild front door (24318) while it lets the player through
+  // (242/911785 tick 24473, 243/921456 ticks 7342, 8619); actionless and nameless in the cache, so
+  // ObjectIdentifiers has none.
+  WARRIORS_GUILD_DOOR_OPEN: 24320,
 });
 
 let SELF_OPENING_DOOR_IDS, IN_PLACE_DOOR_IDS, OWN_TILE_DOOR_IDS, SINGLE_DOOR_OPEN_IDS, COMPOSITE_DOOR_OPENINGS, WOODEN_GATES, WOODEN_GATE_BY_ID;
@@ -593,17 +597,59 @@ function defineDoorData({ ObjectIdentifiers: O, Sound }) {
       closeTicks: 2,
       openSoundId,
     })),
-    // Haunted Mine crane-room door: public rsprox1768 (227.1),5898-5899/6033-6034.
-    // The closed wall stays in place; only its opener walks one tile across, with sound62.
+    // Heroes' Quest (the user's revision 243.1 captures HeroesQuest-PhoenixGangPt1/Pt2): inviswall in each doorway,
+    // the open leaf on the tile across, and the door back two ticks later. HeroesQuest.Quest.js decides who may pass
+    // (door:toggle, and its own Push and key handlers for the panel and the side door).
+    // The Heroes' Guild's double door (Pt2 ticks 1738-1740 out, 1741-1745 and 1746-1749 in): both leaves, nicedoor_open.
     Object.freeze({
-      closed: [[core.ObjectIdentifiers.DOOR_137, 2799, 4453, 0, 0]],
-      opened: [],
+      closed: [
+        [core.CacheDefinitions.getLocId("herodoor_r"), 2902, 3511, 0, 0],
+        [core.CacheDefinitions.getLocId("herodoor_l"), 2902, 3510, 0, 0],
+      ],
+      opened: [
+        [NAMELESS_DOOR_LEAF_IDS.INVISWALL, 2902, 3511, 0, 0],
+        [core.CacheDefinitions.getLocId("inaccastledoubledoorr"), 2901, 3511, 0, 1],
+        [NAMELESS_DOOR_LEAF_IDS.INVISWALL, 2902, 3510, 0, 0],
+        [core.CacheDefinitions.getLocId("inaccastledoubledoorl"), 2901, 3510, 0, 3],
+      ],
+      crossX: 2902,
+      walkOver: true,
+      closeTicks: 2,
+      openSoundId: 81,
+    }),
+    // The Shrimp and Parrot's kitchen door (Pt2 ticks 77-81), the kitchen's panel into Mr Olbors' garden (Push,
+    // ticks 145-148) and Scarface Pete's locked side door (the miscellaneous key, ticks 160-162), all door_open.
+    ...[
+      ["herokitchendoor", 2788, 3189, 1, "inactiveposhdoor", 2788, 3190, 2, { crossY: 3190 }],
+      ["herokitchenpanel", 2787, 3190, 0, "inactivesecretdoor", 2786, 3190, 1, { crossX: 2787 }],
+      ["pete_sidedoor", 2781, 3197, 3, "inactiveposhdoor", 2781, 3196, 0, { crossY: 3197 }],
+    ].map(([door, x, y, face, leaf, leafX, leafY, leafFace, cross]) => Object.freeze({
+      closed: [[core.CacheDefinitions.getLocId(door), x, y, 0, face]],
+      opened: [
+        [NAMELESS_DOOR_LEAF_IDS.INVISWALL, x, y, 0, face],
+        [core.CacheDefinitions.getLocId(leaf), leafX, leafY, 0, leafFace],
+      ],
+      ...cross,
+      walkOver: true,
+      closeTicks: 2,
+      openSoundId: 62,
+    })),
+    // Haunted Mine crane-room door (hauntedmine_boss_door 4962), rev 243 normal-world recordings
+    // 923562 ticks 1415-1418 (east to west) and 1919-1922 (west to east), 923328 ticks 1269-1272: inviswall on the
+    // doorway, inactivepoordoor (1539) rotation 1 a tile west, door_open (62) as the opener steps
+    // across the tick after arriving, and the closed door back two ticks later.
+    Object.freeze({
+      closed: [[core.CacheDefinitions.getLocId("hauntedmine_boss_door"), 2799, 4453, 0, 0]],
+      opened: [
+        [NAMELESS_DOOR_LEAF_IDS.INVISWALL, 2799, 4453, 0, 0],
+        [core.CacheDefinitions.getLocId("inactivepoordoor"), 2798, 4453, 0, 1],
+      ],
       crossX: 2799,
       walkOver: true,
       strictCrossing: true,
-      retainClosed: true,
       operateBeforeMovement: true,
       faceTowardDoorOnCross: true,
+      closeTicks: 2,
       openSoundId: 62,
     }),
     // Haunted Mine's crystal door (hauntedmine_rewarddoor_l/_r 4963/4964), rev 243 run local 1002619
@@ -1597,19 +1643,21 @@ function defineDoorData({ ObjectIdentifiers: O, Sound }) {
       closeTicks: 2,
       openSoundId: 46,
     }),
-    // Warriors' Guild's front door: cache warguild_door_front (24318, west edge) and
-    // warguild_dooropen_front (24319, same model). Keep the guild's existing three-tick
-    // crossing window; the requirement hook runs before opening, and the blocker stops followers.
+    // Warriors' Guild's front door (warguild_door_front 24318, west edge). Live, both ways in and out
+    // (243/921456 ticks 7342-7344 in, 8619-8621 out; 242/911785 ticks 24473-24475, 242/912107 ticks
+    // 35101-35103): INVISWALL on the doorway and the actionless warguild_door_inactive_front (24320,
+    // not the Close-able 24319) on the tile inside, with new_door_open (79), and the door is back two
+    // ticks later. Entrance.WarriorsGuild's requirement check runs before this (door:toggle).
     Object.freeze({
       closed: [[O.DOOR_485, 2877, 3546, 0, 0]],
       opened: [
         [NAMELESS_DOOR_LEAF_IDS.INVISWALL, 2877, 3546, 0, 0],
-        [O.DOOR_486, 2876, 3546, 0, 1],
+        [NAMELESS_DOOR_LEAF_IDS.WARRIORS_GUILD_DOOR_OPEN, 2876, 3546, 0, 1],
       ],
       crossX: 2877,
       walkOver: true,
-      closeTicks: 3,
-      silent: true,
+      closeTicks: 2,
+      openSoundId: 79,
     }),
     // Tower of Life's entrance (21814 tol_tower_wall_door, a south-edge wall, face 3, at 2649,3225; the
     // tower is south). The Wiki: the builder's outfit is needed to enter the tower at any time during the
@@ -3164,14 +3212,6 @@ function handlePassThroughGate(player, objectId, location, object = null, outcom
     // `delayedSound` [id, cycles]: a second synth sent with the opening one, delayed (Bea's gate's gate_close).
     if (gate.delayedSound) core.Sounds.sendSound(player, new core.Sound(gate.delayedSound[0], 1, gate.delayedSound[1], 0));
   };
-  // Some doors are a retained blocker, not an open/close swap. Reuse the same scoped
-  // ordinary step and cleanup without inventing an open leaf or an auto-close timer.
-  if (gate.retainClosed) {
-    const accepted = stepThroughGate(player, gate, x, y, z);
-    if (outcome) outcome.crossingAccepted = accepted;
-    if (accepted) sendOpenSound();
-    return true;
-  }
   // standOnRow: an opener beside the wall's end (in reach, off the clicked row) first steps onto the
   // clicked leaf's tile on their side, so the crossing is straight along the row. The step is queued
   // on the next tick (the interaction runs after this turn's movement) and the gate's hold starts with it.

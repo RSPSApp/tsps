@@ -10,6 +10,8 @@ const path = require("node:path");
 const { test, before, after } = require("node:test");
 process.env.DISABLE_PLAYER_BOTS = "1";
 require("../dist/Server").Server.installProductionPathResolver();
+// The shipped world, PvpMode off, whatever world.local.json says: PvP mode hands out the locked prayers.
+require("./helpers/pvp-mode-off.cjs");
 const { CachePipeline } = require("../dist/game/cache/CachePipeline");
 const { PluginManager: PM } = require("../dist/plugins/PluginManager");
 const { Player } = require("../dist/game/entity/impl/player/Player");
@@ -385,6 +387,69 @@ test("a PvP kit's style and free-to-play are read from its gear, and a hotspot d
     }
   }
   assert.equal(buildPvpMetadata({ hotspotId: "edge_mid", style: "range" }).preferredCombatStyle, "range");
+});
+
+test("canPray follows the unlocks the server enforces, so a bot falls back to a prayer it has", () => {
+  const { PvpCombatExecutionNode } = require("../plugins/bots/bot-scripts/pvp/PvpCombatExecutionNode.BotScripts");
+  const bot = fighter("lock");
+  const target = fighter("foe", 1);
+  try {
+    asTurn(playerServer(bot), () => {
+      const S = require("../plugins/bots/bot-scripts/pvp/Game.BotScripts").server();
+      // 99 Prayer and Defence, no Knight Waves and no scroll: the prayer book greys these out.
+      assert.equal(S.queries.canPray(bot, PrayerHandler.PIETY), false);
+      assert.equal(S.queries.canPray(bot, PrayerHandler.CHIVALRY), false);
+      assert.equal(S.queries.canPray(bot, PrayerHandler.RIGOUR), false);
+      assert.equal(S.queries.canPray(bot, PrayerHandler.ULTIMATE_STRENGTH), true);
+      // The client learns an unlock from the varbit the server sends (PrayerUnlocks syncUnlocks).
+      bot.setAttribute("prayer:rigour-unlocked", true);
+      PM.emitCustomEvent("prayer:sync-unlocks", { player: bot });
+      assert.equal(S.queries.canPray(bot, PrayerHandler.RIGOUR), true);
+      bot.setAttribute("prayer:rigour-unlocked", false);
+      PM.emitCustomEvent("prayer:sync-unlocks", { player: bot });
+      assert.equal(S.queries.canPray(bot, PrayerHandler.RIGOUR), false);
+      // A read Deadeye scroll makes the Eagle Eye slot Deadeye, which needs 62 Prayer.
+      bot.getSkillManager().setMaxLevels(core.Skill.PRAYER, 50, false).setCurrentLevels(core.Skill.PRAYER, 50, true);
+      assert.equal(S.queries.canPray(bot, PrayerHandler.EAGLE_EYE), true);
+      bot.setAttribute(PrayerHandler.DEADEYE_UNLOCKED_ATTRIBUTE, true);
+      PM.emitCustomEvent("prayer:sync-unlocks", { player: bot });
+      assert.equal(S.queries.canPray(bot, PrayerHandler.EAGLE_EYE), false);
+      bot.setAttribute(PrayerHandler.DEADEYE_UNLOCKED_ATTRIBUTE, false);
+      PM.emitCustomEvent("prayer:sync-unlocks", { player: bot });
+      bot.getSkillManager().setMaxLevels(core.Skill.PRAYER, 99, false).setCurrentLevels(core.Skill.PRAYER, 99, true);
+      const node = new PvpCombatExecutionNode({});
+      node.reviewPrayers(bot, { pvp: { hotspotId: "edge_mains" } }, target, Date.now(), { confidenceTier: 2 });
+      bot.getSession().processPackets();
+      assert.ok(!PrayerHandler.isActivated(bot, PrayerHandler.PIETY), "locked Piety stays off");
+      assert.ok(!PrayerHandler.isActivated(bot, PrayerHandler.RIGOUR), "locked Rigour stays off");
+    });
+  } finally {
+    cleanup([bot, target]);
+  }
+});
+
+test("asking canPray changes nothing: a Fight Pits champion keeps its skull", () => {
+  const T = require("../plugins/minigames/TzhaarFightPits.plugin")._test;
+  const bot = fighter("champ");
+  try {
+    T.endGame(bot);
+    assert.equal(T.isChampion(bot), true);
+    const said = bot.said.length;
+    asTurn(playerServer(bot), () => {
+      const S = require("../plugins/bots/bot-scripts/pvp/Game.BotScripts").server();
+      // Switching an overhead prayer on would drop the skull; asking whether it could must not.
+      for (const id of [PrayerHandler.PROTECT_FROM_MELEE, PrayerHandler.SMITE, PrayerHandler.PIETY]) S.queries.canPray(bot, id);
+    });
+    bot.getSession().processPackets();
+    assert.equal(T.isChampion(bot), true, "the champion's skull stays");
+    assert.equal(bot.getSkullIconId(), 1, "the red champion skull is still drawn");
+    // A watched client is played its area's music; nothing else is said.
+    assert.deepEqual(bot.said.slice(said).filter((line) => !/^You have unlocked a new music track/.test(line)), [], "no message");
+    assert.ok(!PrayerHandler.isActivated(bot, PrayerHandler.PROTECT_FROM_MELEE));
+  } finally {
+    T.dropChampionSkull({ player: bot });
+    cleanup([bot]);
+  }
 });
 
 test("a standard PvP bot activates an offensive prayer alongside Smite", () => {

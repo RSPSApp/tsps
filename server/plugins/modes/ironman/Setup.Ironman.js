@@ -4,7 +4,8 @@
  * confirmation, and Proceed sets the mode. With no bank PIN set, the captured confirmation asks
  * to set one; Proceed opens BankPin's keypad twice (`bank-pin:setup` { player, done, cancelled }),
  * stores the new PIN active at once, then sets the mode and shows "…and your new PIN is now in
- * effect." Cancel or a mismatch leaves the mode unchanged and returns to the setup interface.
+ * effect."; continuing that message shows the setup again, as live does. Cancel or a mismatch
+ * leaves the mode unchanged and returns to the setup interface.
  * On the island any mode can be picked; afterwards Adam only allows downgrades. Adam's "Armour"
  * option hands out the mode's armour.
  *
@@ -97,15 +98,32 @@ function reopenAfterPin(player, open) {
   });
 }
 
+/**
+ * After "…and your new PIN is now in effect." is continued, live shows the setup again, on the
+ * same tick as the message box closes (rsprox 241/900087, ticks 857-859; a click on the chosen
+ * mode then says it is already the mode). A requester waiting for the setup to close (`onClosed`)
+ * was already told when the choice finished, so it gets no second setup.
+ */
+function reopenAfterChoice(player, upgrades) {
+  if (typeof player.isRegistered === "function" && !player.isRegistered()) return;
+  player.getDialogueManager().reset();
+  player.getPacketSender().sendInterfaceRemoval();
+  if (player.getInterfaceId() >= 0) return;
+  openSetup({ player, upgrades, handled: false });
+}
+
 function finishChoice(player, open, mode, withPin) {
   if (openSetups.get(player) !== open) return;
   Ironman.setMode(player, mode);
   player.getPacketSender().sendVarbit(Ironman.data.varbits.downgradePermitted, 1);
   player.getPacketSender().sendInterfaceRemoval();
   endSetup(player);
-  const { DialogueChainBuilder, StatementDialogue } = core;
+  const { DialogueChainBuilder, StatementDialogue, ActionDialogue } = core;
   const line = Ironman.message(withPin ? "modeUpdatedWithPin" : "modeUpdated");
-  player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new StatementDialogue(0, line)));
+  const chain = new DialogueChainBuilder().add(new StatementDialogue(0, line));
+  // Only the PIN completion is recorded reopening the setup; the plain one still just closes.
+  if (withPin && !open.onClosed) chain.add(new ActionDialogue(1, { execute: () => reopenAfterChoice(player, open.upgrades) }));
+  player.getDialogueManager().startDialogues(chain);
 }
 
 function choose(player, mode) {

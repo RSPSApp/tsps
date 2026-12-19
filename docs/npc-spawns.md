@@ -213,11 +213,55 @@ The fix to the version pairing above, on the 60 spawns it affected (32 Wiki page
 
 Each Sailing port's shipwright is its own cache NPC, named by its dock (`sailing_shipwright_<dock>`, 15363-15377). RSProx recordings (revisions 231-238) add them on one tile each, facing one way, and never walk them, so the rows stand still there: Sam (Port Sarim, north), Sally (Musa Point, south), Sophie (Catherby, west), Steve (Brimhaven, south), Spencer (Port Piscarilius, west), Sennia (Civitas illa Fortis, north-west), Sigrun (Rellekka, south), Silas (Aldarin, south), Soraya (Corsair Cove, north), Sylvia (Red Rock, south), Silrien (Prifddinas, west) and Sasha (Land's End, north). Sennia and Silas moved from their Wiki tiles to the captured ones (1779, 3125 to 1780, 3125; 1446, 2965 to 1444, 2969). Sasha, Scott and Sornik already stood on their captured tiles; Sasha gained her captured facing. Shipwright Sarah (Port Khazard, 15367) has no recording and no coordinates on the Wiki, so she has no spawn.
 
+## Tool Leprechauns (#8163)
+
+Twenty-four Tool Leprechaun rows from the original import stood one to thirteen tiles from where live adds them. Normal-world RSProx recordings (revisions 223-243, 2,045 recordings checked) add each one on a single tile and never walk it, and the rows now use that tile. The Draynor Manor belladonna leprechaun (`farming_tools_leprechaun_draynor`, 12109), the Easy clue's target, moved from 3087,3352 to 3088,3357 (44 recordings, for example 243/921377). The others (`farming_tools_leprechaun`, 0) moved as follows, each with one recent recording that adds it:
+
+| Was | Now | Recordings | Example |
+| --- | --- | --- | --- |
+| 2941,3432 | 2934,3442 | 98 | 243/930088 tick 669 |
+| 2485,3178 | 2487,3183 | 15 | 243/923990 tick 912 |
+| 3008,3370 | 3005,3370 | 316 | 243/930093 tick 3005 |
+| 3182,3354 | 3181,3353 | 97 | 243/930077 tick 8644 |
+| 3064,3255 | 3060,3263 | 923 | 243/930100 tick 1528 |
+| 2815,3467 | 2815,3466 | 844 | 243/930067 tick 2120 |
+| 2596,3860 | 2595,3859 | 6 | 243/930081 tick 7924 |
+| 3232,3455 | 3229,3455 | 249 | 243/930097 tick 1427 |
+| 3222,3316 | 3233,3317 | 57 | 243/930080 tick 1890 |
+| 3454,3468 | 3451,3477 | 274 | 243/930054 tick 170 |
+| 2439,3414 | 2438,3419 | 349 | 243/930100 tick 1180 |
+| 2478,3444 | 2475,3449 | 191 | 243/930100 tick 1690 |
+| 2663,3521 | 2672,3521 | 162 | 243/930100 tick 695 |
+| 2573,3108 | 2571,3106 | 37 | 243/930047 tick 1260 |
+| 3196,3228 | 3189,3234 | 74 | 243/930090 tick 659 |
+| 2939,3219 | 2940,3225 | 238 | 243/920588 tick 6965 |
+| 3792,2840 | 3797,2838 | 3 | 231/03032 tick 97 |
+| 3596,3524 | 3597,3522 | 638 | 243/930067 tick 1076 |
+| 2863,3432 | 2856,3435 | 138 | 243/930080 tick 3239 |
+| 2619,3221 | 2613,3226 | 56 | 243/930091 tick 166 |
+| 2773,3211 | 2769,3214 | 42 | 243/920725 tick 372 |
+| 2797,3104 | 2800,3103 | 47 | 243/923864 tick 608 |
+| 2671,3368 | 2672,3381 | 815 | 243/930098 tick 518 |
+
+A handful of rev 230 recordings (local development servers and a few world-367 sessions) add four of them on the old tiles; every other recording, including all of revisions 241-243, agrees with the new ones. The other Tool Leprechaun rows already stood on their recorded tiles, as do 757 (2826,3685) and 8406 (2848,3930). The five Varlamore rows stood on their recorded tiles but had id 0; live adds them as `farming_tools_leprechaun_varlamore` (12765), so they now use that id (normal-world recordings, revisions 224-243; every one of revisions 241-243 agrees):
+
+| Tile | Recordings | Example |
+| --- | --- | --- |
+| 1593,3099 | 347 | 243/920585 tick 5114 |
+| 1448,3355 | 13 | 243/922950 tick 1463 |
+| 1364,2943 | 6 | 242/930056 tick 3374 |
+| 1683,2971 | 6 | 243/923749 tick 189 |
+| 1369,3318 | 3 | 242/900262 tick 1461 |
+
+`tool-leprechaun-spawns.test.cjs` checks every moved row and the five Varlamore ids.
+
 ## Labelled and several maps on one line
 
 The sync read a map line only when it began with `{{Map}}`, and only its first map. Pages that label their places, or give several on one line, lost some or all of their spawns: 35 pages in the Wiki authoring cache gain maps (Cabin Boy Herbert, Veos, Zanik, Captain Barnaby, Jenny Blade, the Gamer and others). They show up on their next sync; none was synced with the fix.
 
 **Cabin Boy Herbert** at Port Sarim, placed from rsprox captures instead (26 recordings): `cabin_boy_herbert_sarim` (11126) at 3053, 3245, facing north, standing still. The Wiki lists only his visible ids (10932-10934), so a sync would pick the wrong one. 11126 shows as 10933 (Talk-to, Port Piscarilius, Land's End) once varbit 12296 `akd` reaches 12, when Fuggy names Veos' ship in *A Kingdom Divided*. Veos (1063) keeps his spawn beside him, but from the same stage *X Marks the Spot* sends his visibility (`veos_sarim_vis`, 12148) as 0, so he's gone: captures at `akd` 150 have it at 0 and never add him.
+
+**Frost Crabs' Ice blocks** on the middle floor of the Ruins of Tapoyauik (plane 1) are placed from rsprox 226/01695 (normal world, rev 226) instead of the Wiki's sixteen: eight Ice blocks, 13790 at 1707,9604, 1709,9604, 1708,9610, 1718,9607 and 1722,9611, and 13792 at 1708,9606, 1719,9609 and 1718,9611, added in one scene load as consecutive npc indices 58503-58510 while the player walked the floor from 1704,9607 to 1714,9632 (tick 4396 on). No other Frost Crab or Ice block appeared, so the Wiki's other eight rows are not placed, and `npc-spawn-sync.json` skips the box so a sync does not add them back. One recording; the bottom floor's seven stay the Wiki's.
 
 ## Doubled spawns
 
@@ -354,3 +398,71 @@ stationary spawn correction, not a replacement walk animation or a global moveme
 `server/tests/npc-spawn-lifecycle.test.cjs` loads the actual row on its current map and forces
 200 ordinary wander rolls, checking that he queues no steps and remains on his home tile.
 This addresses only item1 of #7457; the other four animation/movement reports remain open.
+
+
+## Torum camp (#7278)
+
+Three rows from the Perilous Moons recording 226/01693 (a normal world), each on the recording's tile and facing,
+standing still: two Torum guards (13054) at (1434,3123,0) and (1437,3123,0), facing south, and a digsite worker
+(12871, shown as 12876) at (1435,3121,0), facing north. The quest's own scenes use them.
+
+
+## Rows set by hand from recordings (#7191 to #8264)
+
+Rows these PRs placed or moved by hand, because the sync can't express them. Each names the recording that backs it and the
+tick of its first `add` there. Recordings are normal worlds unless marked.
+- **The Red Reef (#7191):** two `rsprox` rows, both standing still, as the multinpc parents the quest shows and hides by `trr`.
+  The grove Floopa `trr_floopa_grove` (15011) at 3194,2490 (238/04152 tick 169, 241/900144 tick 541, facing south). The Last Light parrot
+  `sailing_islands_last_light_parrot` (15045) at 2860,2326,2, in place of the shown 15046 (238/04152 tick 1374,
+  241/900144 tick 4319). See [The Red Reef](quests/the-red-reef/README.md).
+- **Outer Fortis chickens (#7242):** 16 rows (`rsprox:1695`) by the cabbage patch, chickens 1173 and 1174 as recorded:
+  15 in the pen (1730-1741, 3051-3058, `wanderRadius` 3) and one to the east at 1763,3058 (5). 226/01695 adds 16 indices
+  there from tick 1264. Each tile is that chicken's median seen position and each radius its seen spread. 237/01098
+  (Leagues VI) has the same 16.
+- **Friendly Forester (#7320):** three `wiki` rows, id 12119 (the Forester multinpc on varbit 1777) with `wanderRadius` 0
+  as Draynor's: Seers' Village 2728,3478, Prifddinas 3303,6125, Nemus Retreat 1352,3298. The Wiki puts these pins in the
+  page's Locations section, not the infobox's `|map =` the sync reads, so they were added by hand. No recording was checked.
+- **Temple of Ikov (#7440):** Lucien's two world NPCs on `ikov_lucien_vis` (10753), `wanderRadius` 2: the inn Lucien
+  `ikov_lucien1` (13645) at 2574,3322 and the house Lucien `ikov_lucien2` (13644) at 3122,3484. They come from the quest's
+  revision 243 recording; 243/921155 adds 13645 at 2574,3323 (tick 4098) and 243/920610 adds 13644 at 3122,3484 (tick 319,
+  at 3118,3484 by 397). See [Temple of Ikov](quests/temple-of-ikov/README.md).
+- **Desert Treasure II (#7681):** the Mysterious Bandit `dt2_vault_bandit` (12412, shown as 12347) at 3289,6415,
+  `wanderRadius` 2 (`rsprox:3168`). 232/03168 adds him at 3290,6414 (tick 11097) and at 3287,6414 (11184).
+- **A Soul's Bane (#7860):** the training caves' 39 monster rows (hopeless creatures, angry animals, fear reapers,
+  confusion beasts; 4688-4695) moved from 3269-3323, 9796-9850 to the caves the recordings show, 3077-3131, 5253-5305.
+  The whole-quest recording (revision 243; indexed as 243/930041) adds them there from tick 3514, and 232/03226 from tick
+  10006. Launa (2009) at the rift has `wanderRadius` 0. See [A Soul's Bane](quests/a-souls-bane/README.md).
+- **Myreque's Rest and its brewery (#7900, #8090):** Vasile (15771) at 3493,9629,2 wandering two tiles, Veliaf Hurtz
+  (15876) at the Wiki's pin 3494,3227 facing north, and Dr Harlow (16276) at 3495,3231 wandering one tile. No recording
+  has a player past The Blood Moon Rises there; the tiles beyond the Wiki's pin are ours ([Brewing](brewing.md)).
+- **Primula (#8090):** the Myths' Guild herbalist (7953) at 2454,2853,1 now has `wanderRadius` 2. 242/900162 adds her at
+  2456,2852 (tick 253). 234/03279 (Grid Master) shows her on x 2452-2456 from tick 5606.
+- **Hunter Guild capybaras (#8133):** four rows (`rsprox:1098,1102,1104,1105,4046,4051`, Leagues VI). The submerged
+  `varlamore_capybara_submerged_west` (12967) at 1555,3054 facing west and `_south` (12965) at 1553,3055 facing south
+  stand still. The pup (12963) at 1548,3053 wanders 4 and the adult (12961) at 1548,3052 wanders 5. 242/912075 adds 12967
+  (tick 35456), 12965 (35457) and the pup at 1546,3050 (35461), seen on x 1546-1549, y 3050-3055. Only the Leagues VI
+  recordings back the adult's tile and radius.
+- **Auburn Valley Mountain Guide (#8257):** one guide (14529) at each end, `wanderRadius` 1: 1360,3309 (`rsprox:1108`)
+  and 1487,3231 (`rsprox:1105`, moved from 1488,3232). The Wiki's two drop-off pins (1361,3309 and 1486,3232) are
+  removed. 242/900263 adds the Nemus Retreat guide at 1360,3310 (tick 46), seen on x 1359-1361, y 3308-3310.
+  243/920737 adds the gorge guide at 1488,3231 (tick 21092). Leagues VI 237/01105 adds one guide at the gorge end
+  (tick 6221) and one at Nemus (tick 2319), and 237/01108 adds one at the Nemus end (tick 7259).
+- **Aub (#8263):** the Nemus Retreat tree gardener (14514) moved from the Wiki's pin 1366,3321, the centre of her solid
+  patch, to 1364,3318, keeping `wanderRadius` 3. 242/900263 adds her at 1363,3320 (tick 31), seen on x 1362-1366,
+  y 3316-3320. 241/911547 adds her at 1362,3316 (tick 2516), seen on x 1361-1364, y 3315-3321. Seven Leagues VI
+  recordings (237/01098, 1100, 1102, 1104, 1105, 1108, 1161) keep her within radius 3 of the tile. Her `source` lists
+  the recordings.
+- **Aris (#8264):** `hundred_aris2` (4848, shown as Aris 11890 at `hundred` 1850 = 4) at 3211,3225, `wanderRadius` 2
+  (`rsprox:RFD-Finish`), in the Lumbridge dining room. The user's RFD-Finish recording (revision 243.1, indexed as
+  243/930084) adds her at 3212,3226 (tick 66), 3209,3226 (326) and 3209,3225 (616). See
+  [Recipe for Disaster](quests/recipe-for-disaster/README.md).
+
+## Hunter area north of Falador (#6898, #6991)
+
+Twelve rows on the Wiki's tiles with a hand-set `wanderRadius`: the six Copper longtails (5552, x 2981-2991,
+y 3401-3409) at 10 and the six Ruby harvests (5556, x 2985-2994, y 3400-3409) at 10. The longtails' 10 comes from
+103 normal-world recordings of revisions 242 and 243, which put them 10 tiles beyond their outermost spawns on the
+west, east and north sides; the ruby harvests' 10 is half the widest single creature's 20-tile span in four revision
+242 recordings. The engine has only a square radius, and the ground south of the area is mostly wall (y 3390-3391), so
+on that side 10 adds only a few open tiles on y 3391 (x 2973-2977, 2981-2982 and 2985); 9 already reached row 3392,
+and no recording goes south of z 3393. Details and recordings: [npc-spawn-captures.md](npc-spawn-captures.md).

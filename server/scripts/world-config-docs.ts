@@ -15,6 +15,14 @@ const SERVER_ROOT = path.resolve(__dirname, "..");
 const DOC = path.resolve(SERVER_ROOT, "..", "docs", "world-configuration.md");
 
 (Server as unknown as { installProductionPathResolver(): void }).installProductionPathResolver();
+// A plugin that cannot be read (a missing dependency, a syntax error) is skipped with a "[world-config]" warning and its
+// rows vanish from the catalog. Writing the page then would delete those rows, so the run is refused instead.
+const unreadable: string[] = [];
+const warn = console.warn;
+console.warn = (...args: unknown[]) => {
+    if (typeof args[0] === "string" && args[0].startsWith("[world-config]")) unreadable.push(args[0]);
+    warn(...args);
+};
 const shipped = WorldConfigStore.read(path.join(SERVER_ROOT, "data", "definitions")).shipped;
 // Shipped world.json only, so the text is the same on every machine.
 const catalog = WorldConfigCatalog.build(path.join(SERVER_ROOT, "plugins"), {
@@ -23,6 +31,10 @@ const catalog = WorldConfigCatalog.build(path.join(SERVER_ROOT, "plugins"), {
     localExists: false,
     localHash: "",
 });
+if (unreadable.length > 0) {
+    console.error(`Refusing to write ${DOC}: the catalog is incomplete, so its generated rows would be dropped.\n${unreadable.join("\n")}`);
+    process.exit(1);
+}
 const block = `${WORLD_CONFIG_DOCS_START}\n${renderWorldConfigDocs(catalog)}\n${WORLD_CONFIG_DOCS_END}`;
 const text = fs.readFileSync(DOC, "utf8");
 const start = text.indexOf(WORLD_CONFIG_DOCS_START);

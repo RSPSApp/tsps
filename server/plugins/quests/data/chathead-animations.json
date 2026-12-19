@@ -1477,7 +1477,23 @@
     "Hello Tolna.": 588,
     "What exactly happened to you down there?": 588,
     "At least we have a warning. Did you manage to retrieve anything?": 589,
-    "Thanks. So what are you going to do now?": 588
+    "Thanks. So what are you going to do now?": 588,
+    "Give me a quest!": 588,
+    "Give me a quest or else!": 614,
+    "Just stop messing around and give me a quest!": 614,
+    "Give me a quest please.": 588,
+    "Well this is a surprising turn of events!": 571,
+    "Well I just so happen to have all of those beads on me!": 567,
+    "No, not at all! I just found them throughout my travels and presumed somebody would need them at some point.": 598,
+    "Got any more quests?": 588,
+    "Do you know any interesting spells you could teach me?": 589,
+    "Have you got another one of those fancy schmancy amulets?": 555,
+    "I don't have them all on me at the moment. I'll come back when I have them!": 555,
+    "Maybe later.": 588,
+    "I have them with me! Here you go.": 567,
+    "Thanks, Mizgog!": 567,
+    "What are you going to do with all of these extra beads, anyway?": 555,
+    "Well yes, actually.": 567
   },
   "Gillie Groats": {
     "Hello, I'm Gillie the Milkmaid. What can I do for you?": 567,
@@ -3143,7 +3159,7 @@
     "Indeed? Strange you would serve a man you feel that way about, but I will not doubt the General's judgement. You'd best go back to the General and report. I have a message you could take him.": 595,
     "I have nothing to rip, but the message is 'We of the blood are still loyal. Pavlov is the messenger.'": 611,
     "No, you may go.": 562,
-    "Hmm, I left one of them near a haunted wood - the trees kept trying to hit us. One scout headed for the jungle and the other for the gnomes.": 590
+    "Hmm, I left one of them near a haunted wood - the trees kept trying to hit us. One scout headed for a jungle and the other for the gnomes.": 590
   },
   "Hetty": {
     "What could you want with an old woman like me?": 588,
@@ -3200,6 +3216,10 @@
   },
   "Undor": {
     "Hello there, [laddie/lass].": 588,
+    "Until next time, [laddie/lass].": 567,
+    "Well hello there, [laddie/lassie].": 567,
+    "Hello there, [laddie/lassie].": 588,
+    "Have you got Dinh's Hammer yet, [laddie/lassie]?": 554,
     "Have you now, [laddie/lassie]? I was wondering when they'd send someone.": 555,
     "They all kept saying that the Doors were failing and I kept telling them that was rubbish. Did they listen? Of course they didn't.": 569,
     "Of course not! They were made by Dinh himself, the finest smith this world has ever seen. His work doesn't just fail!": 616,
@@ -3686,5 +3706,31 @@
     "Don't worry, I'm just glad you're back to yourself. Are you OK?": 589,
     "She misses you dearly!": 588,
     "Thank you traveller, I'm glad my wife and I never gave up hope. We should return to her and tell her the good news.": 590
+  },
+  "Wizard Mizgog": {
+    "Give me a quest what?": 567,
+    "Or else what? You'll attack me?": 567,
+    "Hahaha!": 605,
+    "Ah now you're assuming I have one to give.": 567,
+    "Well seeing as you asked nicely... I could do with some help.": 568,
+    "The wizard Grayzag next door decided he didn't like me so he enlisted an army of hundreds of imps.": 611,
+    "These imps stole all sorts of my things. Most of these things I don't really care about, just eggs and balls of string and things.": 612,
+    "But they stole my four magical beads. There was a red one, a yellow one, a black one, and a white one.": 611,
+    "These imps have now spread out all over the kingdom. Could you get my beads back for me?": 611,
+    "What?": 567,
+    "Are you saying that you stole my beads all this time and I've been blaming these imps!?": 615,
+    "Bah! Fine.": 614,
+    "Give them here and I'll check that they really are MY beads, before I give you your reward. You'll like it, it's an amulet of accuracy.": 569,
+    "No, everything is good with the world today.": 588,
+    "I don't think so, the type of magic I study involves years of meditation and research.": 606,
+    "I have a few spare. I'd like one of each coloured bead again in return, though! Black, white, yellow and red.": 589,
+    "Very well. See you soon!": 588,
+    "Perhaps some other time, then.": 588,
+    "You don't want to know. Take care!": 605,
+    "You don't seem to have one of each coloured bead on you at the moment. Return when you have a black, white, yellow and red in your backpack!": 556
+  },
+  "Wizard Grayzag": {
+    "So you think finding those beads makes you clever, do you?": 615,
+    "Well you'd better just watch your back, because when you least expect it I'll be there. You shouldn't go sticking your nose into other people's affairs, meddler.": 616
   }
 }

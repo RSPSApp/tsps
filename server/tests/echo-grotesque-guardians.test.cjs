@@ -261,15 +261,15 @@ test("Dawn's blast traps only a player on its tile both the tick before it lands
   assert.equal(run(false, true), false, 'stepped on as it lands');
 });
 
-test('Definitely Not Dusk appears below 60% (Wiki) to the west and brings down debris 4 ticks after he lands, knocking out a player under a rock', () => {
+test('Definitely Not Dusk appears below about 65% (recorded) to the west and brings down debris 4 ticks after he lands, knocking out a player under a rock', () => {
   const { fight, dusk, roof, player } = newFight(1696, 4574);
   const ids = Common.echoIds;
   fight.nextDuskAttack = Infinity;
-  dusk.hitpoints = 648;
+  dusk.hitpoints = 702;
   ticks(fight, player, 1);
-  assert.equal(fight.dnd, null, '60% exactly: not yet');
+  assert.equal(fight.dnd, null, '65% exactly: not yet');
   assert.equal(roof.spawned.some((s) => s.role === 'definitely-not-dusk'), false);
-  dusk.hitpoints = 647;
+  dusk.hitpoints = 701;
   ticks(fight, player, 1);
   const dnd = roof.spawned.find((s) => s.role === 'definitely-not-dusk');
   assert.deepEqual([dnd.id, dnd.x, dnd.y], [ids.npcs.dndSpawn, 1685, 4573]);
@@ -295,16 +295,16 @@ test('Definitely Not Dusk appears below 60% (Wiki) to the west and brings down d
   assert.ok(player.damage.some((d) => d >= 10 && d <= 17), `10-17: ${player.damage}`);
 });
 
-test('phase 2 on the hit that takes Dusk below 30% (Wiki): he leaps south, the player is flung to the bell, and flames follow every attack', () => {
+test('phase 2 on the hit that takes Dusk below a third (recorded): he leaps south, the player is flung to the bell, and flames follow every attack', () => {
   const { fight, dusk, roof, player } = newFight(1696, 4574);
   const ids = Common.echoIds;
   fight.nextDuskAttack = Infinity;
   fight.dawn = fakeNpc(0, 0, 0, { hp: 0 });
   fight.dnd = fakeNpc(0, 0, 0, { hp: 0 });
-  dusk.hitpoints = 324;
+  dusk.hitpoints = 360;
   ticks(fight, player, 1);
-  assert.equal(fight.phase, 1, '30% exactly: not yet');
-  dusk.hitpoints = 323;
+  assert.equal(fight.phase, 1, 'a third exactly: not yet');
+  dusk.hitpoints = 359;
   ticks(fight, player, 1);
   assert.equal(fight.phase, 2);
   player.moveTo(loc(...Common.data.echo.arena.flungTo));
@@ -323,16 +323,20 @@ test('phase 2 on the hit that takes Dusk below 30% (Wiki): he leaps south, the p
   const line = player.tileGraphics.filter((g) => g.id === ids.spotanims.line);
   assert.equal(line.length, 8, 'straight down: one tile a step');
   assert.equal(player.damage.length, 0);
-  ticks(fight, player, 1);
-  assert.equal(player.damage.length, 7, "in the cone and on the line: the cone's three hits and four flames (Wiki)");
-  assert.ok(player.damage.slice(0, 3).every((d) => d >= 25 && d <= 34), 'the cone: 25-34 each from phase 2');
-  assert.ok(player.damage.slice(3).every((d) => d >= 15 && d <= 20), 'the flames: up to 20 each');
+  const rolls = [];
+  const roll = Common.randomInt;
+  Common.randomInt = (a, b) => { rolls.push([a, b]); return roll(a, b); };
+  try { ticks(fight, player, 1); } finally { Common.randomInt = roll; }
+  assert.ok(rolls.some(([a, b]) => a === 25 && b === 34), 'the phase-2 cone rolls up to 34 (237/01156 hits 29-37)');
+  assert.equal(player.damage.length, 3, "in the cone and on the line: the cone's one hit and two flames (237/01156 t8074: 18, 29, 19)");
+  assert.ok(player.damage[0] >= 25 && player.damage[0] <= 34, 'the cone: 25-34 in phase 2 (Wiki)');
+  assert.ok(player.damage.slice(1).every((d) => d >= 15 && d <= 20), 'the flames: 15-20 each');
   // On the line but out of the cone: the flames alone.
   player.damage.length = 0;
   fight.orbs = () => {}; // Two or more tiles out he throws orbs; only the flames matter here.
   player.moveTo(loc(1696, 4568));
   ticks(fight, player, 6);
-  assert.equal(player.damage.length, 4, 'four flame hits, no cone');
+  assert.equal(player.damage.length, 2, 'two flame hits, no cone');
   assert.ok(player.damage.every((d) => d >= 15 && d <= 20));
   assert.ok(objects.some((o) => o.getId() === ids.locs.fire), 'fire rises on the line');
   const fires = objects.length;

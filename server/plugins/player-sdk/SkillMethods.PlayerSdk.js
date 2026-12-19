@@ -8,7 +8,8 @@
  *   woodcutting  Woodcutting.plugin TREES            mining      Mining.plugin ROCKS
  *   fishing      Fishing.plugin SPOT_TOOLS_BY_OPTIONS firemaking  Firemaking LIGHTABLE_LOGS
  *   cooking      data/cooking.json cookables       smithing    smithing/Data.Smithing (smelting; anvil from the cache's enums)
- *   herblore     data/herblore.json                prayer      data/bones.json (burying)
+ *   herblore     data/herblore.json                prayer      data/bones.json (burying), data/bone-altars.json
+ *                                                              (offering), the Ectofuntus (grinder, slime, worship)
  *   thieving     data/pickpocketing.json           agility     the courses (Courses.Agility)
  *   fletching    data/fletching.json               crafting    data/crafting.json (glassblowing, spinning, pottery)
  *   runecrafting Runecrafting.plugin altars()      hunter      hunter/Data.Hunter creatures
@@ -19,7 +20,8 @@
  *
  * A method: `{ skill, kind, name, level, xp, tools, inputs, outputs, at, members }`. `kind`: "gather" (click a loc or NPC until the
  * inventory fills), "make" (inputs into outputs, at `at` or from the inventory), "use" (an item's own option), "lap" (an Agility
- * course). `tools`: item names, any one of each entry (`["Bronze axe", ...]` means an axe). `inputs`: `[{ name, count }]` used per
+ * course), "offer" (an input used on a loc and used up there for the XP, no outputs: bones on an altar; `spareChance`, when there is
+ * one, the chance an offering keeps the input; `at.tile`, the altar's own tile where another loc shares its name). `tools`: item names, any one of each entry (`["Bronze axe", ...]` means an axe). `inputs`: `[{ name, count }]` used per
  * action (`any`: any one of these names). `outputs`: item names. `at`: `{ locs, npcs, option }`: what to click, by name (find it with read.objectSites or
  * read.npcClusters), or null when it is done from the inventory. Where the source has no level or XP the field is null. `quests`:
  * the quests the row needs first, by name, only on a gated row: the skill's own (Herblore: Druidic Ritual, as the skill guide says) and the
@@ -32,13 +34,12 @@
 // ("You must complete the Druidic Ritual quest to unlock the Herblore skill."). tests/player-sdk-skill-methods.test.cjs keeps the two in step.
 const SKILL_QUESTS = Object.freeze({ herblore: ["Druidic Ritual"] });
 // A recipe's quest key (herblore.json `quest`, "key" or "key:started", or `questKey` with `questStage`) as the quest's name, the name
-// questComplete reads back (QuestRuntime.questNamed); a quest TSPS has not registered under that key is left out.
+// questComplete reads back (QuestRuntime.questNamed); a quest TSPS has not registered under that key is left out. Found by key, not by a
+// name made from the key, which loses an apostrophe ("eadgars ruse" is not "Eadgar's Ruse").
 function questNamesOf(keys) {
-  const Runtime = require("../quests/QuestRuntime");
-  return [...new Set(keys.filter(Boolean).map((key) => String(key).split(":")[0]).map((key) => {
-    const quest = Runtime.questNamed?.(key.replace(/_/g, " "));
-    return quest && quest.key === key ? quest.name : null;
-  }).filter(Boolean))];
+  const registered = require("../quests/QuestRuntime").getRegisteredQuests?.() ?? [];
+  return [...new Set(keys.filter(Boolean).map((key) => String(key).split(":")[0])
+    .map((key) => registered.find((quest) => quest.key === key)?.name ?? null).filter(Boolean))];
 }
 
 let cached = null;
@@ -131,10 +132,49 @@ function build(core) {
       ...(quests.length ? { quests } : {}) });
   }
 
-  for (const bone of require("../skills/data/bones.json").bones ?? []) {
+  const bones = require("../skills/data/bones.json");
+  for (const bone of bones.bones ?? []) {
     if (!named(bone.obj)) continue;
-    add({ skill: "prayer", kind: "use", name: named(bone.obj), level: 1, xp: bone.xp ?? null, inputs: [{ name: named(bone.obj), count: 1 }],
+    add({ skill: "prayer", kind: "use", name: named(bone.obj), level: bone.level ?? 1, xp: bone.xp ?? null, inputs: [{ name: named(bone.obj), count: 1 }],
       at: null, option: "Bury" });
+  }
+  // XP as the game awards it: SkillManager.addExperiences keeps tenths, floored (bones on the Chaos altar: 15.7, not 15.75).
+  const tenths = (xp) => Math.floor(xp * 10 + 1e-6) / 10;
+  // Bones offered on an altar (BoneAltars: every bone that can be buried, at the altar's xpScale of its burying XP, used on the altar).
+  // Bones handled only on the ground (bones.json `groundOnly`) are not offered. House altars need a house and its burners: not listed.
+  const locName = (id) => (Number.isInteger(id) ? core.ObjectDefinition?.forId?.(id)?.getName?.() ?? null : null);
+  const handled = bones.bones.filter((bone) => !bone.groundOnly && named(bone.obj));
+  const altarsMembers = require("../skills/BoneAltars.plugin").members === true;
+  for (const altar of require("../skills/data/bone-altars.json").altars ?? []) {
+    const altarName = locName(core.CacheDefinitions.getLocId?.(altar.loc));
+    if (!altarName) continue;
+    for (const bone of handled) {
+      add({ skill: "prayer", kind: "offer", name: named(bone.obj) + " on the " + altarName, level: bone.level ?? 1, xp: bone.xp != null ? tenths(bone.xp * altar.xpScale) : null,
+        inputs: [{ name: named(bone.obj), count: 1 }], at: { locs: [altarName], npcs: [], use: named(bone.obj), tile: { x: altar.x, y: altar.y, z: altar.z ?? 0 } },
+        ...(altar.spareChance ? { spareChance: altar.spareChance } : {}), members: altarsMembers });
+    }
+  }
+  // The Ectofuntus (skills/ectofuntus): a bone used on the grinder's loader is ground into a pot of bonemeal (an empty pot in the bag),
+  // a bucket used on the pool of slime fills with slime, and the bonemeal and slime used on the Ectofuntus are worshipped for the
+  // bonemeal's XP (bones.json `bonemeal`), leaving the empty pot and bucket. Grinding and filling give no XP.
+  const ectoMembers = require("../skills/Ectofuntus.plugin").members === true;
+  const ids = core.ObjectIdentifiers ?? {};
+  const loader = locName(ids.LOADER), pool = locName(ids.POOL_OF_SLIME), ectofuntus = locName(ids.ECTOFUNTUS);
+  // The items the Ectofuntus units take and give (ItemIdentifiers POT, BUCKET, BUCKET_OF_SLIME, as the units use them).
+  const pot = itemName(core.ItemIdentifiers?.POT), bucket = itemName(core.ItemIdentifiers?.BUCKET), slime = itemName(core.ItemIdentifiers?.BUCKET_OF_SLIME);
+  if (loader && pool && ectofuntus && pot && bucket && slime) {
+    for (const bone of handled.filter((b) => b.bonemeal && named(b.bonemeal))) {
+      add({ skill: "prayer", kind: "make", name: named(bone.bonemeal), level: 1, xp: 0, inputs: [{ name: named(bone.obj), count: 1 }, { name: pot, count: 1 }],
+        outputs: [named(bone.bonemeal)], at: { locs: [loader], npcs: [], use: named(bone.obj) }, members: ectoMembers });
+    }
+    add({ skill: "prayer", kind: "make", name: slime, level: 1, xp: 0, inputs: [{ name: bucket, count: 1 }], outputs: [slime],
+      at: { locs: [pool], npcs: [], use: bucket }, members: ectoMembers });
+    for (const meal of bones.bonemeal ?? []) {
+      if (!named(meal.obj)) continue;
+      add({ skill: "prayer", kind: "make", name: "Worship with " + named(meal.obj), level: meal.level ?? 1, xp: meal.xp ?? null,
+        inputs: [{ name: named(meal.obj), count: 1 }, { name: slime, count: 1 }], outputs: [pot, bucket],
+        at: { locs: [ectofuntus], npcs: [], use: named(meal.obj) }, members: ectoMembers });
+    }
   }
 
   for (const target of require("../skills/data/pickpocketing.json").targets ?? []) {
@@ -200,12 +240,44 @@ function build(core) {
       outputs: [itemName(crop.produce)].filter(Boolean), at: { patch: crop.type } });
   }
 
+  // A spell's runes as its spellbook entry lists them (what one cast takes; a staff may stand in for an elemental rune, as in game).
+  const runesOf = (items) => (items ?? []).filter(Boolean)
+    .map((item) => ({ name: itemName(item.getId?.() ?? item.id), count: Number(item.getAmount?.() ?? item.amount ?? 1) }))
+    .filter((rune) => rune.name);
   const Data = require("./Data.PlayerSdk");
+  // The quests a cast needs, as the game checks them: a locked book's (SpellbookLocks: Desert Treasure I for the Ancients), a standard
+  // teleport's (the SpellTeleports plugin's QUEST_LOCKED_SPELLS), Watchtower's own (Watchtower.Quest mayCastWatchtower) and Ape Atoll's
+  // (King Awowogei's rescue in Recipe for Disaster, the plugin's mayCastApeAtoll; started is enough, so the quest is named).
+  const bookQuest = (book) => core.SpellbookLocks?.SPELLBOOK_QUESTS?.get?.(book)?.key ?? null;
+  const teleportLocks = require("../combat/SpellTeleports.plugin").QUEST_LOCKED_SPELLS ?? new Map();
+  const TELEPORT_QUESTS = { "watchtower teleport": "watchtower", "ape atoll teleport": "recipe_for_disaster" };
+  const gated = (keys) => { const quests = questNamesOf(keys); return quests.length ? { quests } : {}; };
+  // Wiki (Varrock, Lumbridge and Falador Teleport): the free-to-play teleports; every other teleport, and the Ancient book, is members only.
+  const FREE_TELEPORTS = new Set(["varrock teleport", "lumbridge teleport", "falador teleport"]);
   for (const name of Data.combatSpellNames?.() ?? []) {
     const spell = Data.combatSpellObject(name);
     const level = Number(spell?.levelRequired?.());
     if (!Number.isFinite(level)) continue;
-    add({ skill: "magic", kind: "cast", name, level, xp: Number(spell.baseExperience?.()) || null, at: { spell: name } });
+    let runes = [];
+    try { runes = spell.itemsRequired?.(null) ?? []; } catch { runes = []; }
+    add({ skill: "magic", kind: "cast", name, level, xp: Number(spell.baseExperience?.()) || null, inputs: runesOf(runes), at: { spell: name },
+      // The spell's own flag (Iban Blast, the waves and surges; Bind, Snare and Tele Block are free: Wiki, tests/standard-binding-spells.test.cjs), and every spell of another book (Wiki: the Ancient,
+      // Lunar and Arceuus spellbooks are members only), whose definitions do not set it.
+      members: spell.members === true || (spell.getSpellbook?.() ?? core.MagicSpellbook?.NORMAL) !== core.MagicSpellbook?.NORMAL,
+      ...gated([bookQuest(spell.getSpellbook?.())]) });
+  }
+  // The teleports of the normal and Ancient spellbooks (SpellTeleports): runes, level, experience, and where each lands, as the
+  // spellbook's tooltip and the wiki give them. `teleport` is the centre of the 5x5 square a standard teleport lands in (the
+  // SpellTeleports plugin's landing); Teleport to House has none, as it lands in or outside the player's own house.
+  const spellTitle = (key) => key.replace(/\b[a-z]/g, (c) => c.toUpperCase()).replace(/\b(To|Illa)\b/g, (w) => w.toLowerCase());
+  for (const teleport of core.SpellTeleports?.getTeleportDestinations?.() ?? []) {
+    const name = spellTitle(teleport.name);
+    const to = teleport.destination;
+    const house = teleport.name === "teleport to house";
+    add({ skill: "magic", kind: "cast", name, level: teleport.level ?? null, xp: teleport.experience ?? null, inputs: runesOf(teleport.runes),
+      members: !FREE_TELEPORTS.has(teleport.name),
+      ...gated([bookQuest(teleport.spellbook), teleportLocks.get(teleport.name)?.key, TELEPORT_QUESTS[teleport.name]]),
+      at: { spell: name, spellbook: Data.spellbookName(core, teleport.spellbook), teleport: to && !house ? { x: to.getX(), y: to.getY(), z: to.getZ() } : null } });
   }
 
   // The cache's furniture table (Data.Construction: name, level, materials), as the build menu shows it.

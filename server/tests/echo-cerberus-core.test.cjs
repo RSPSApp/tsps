@@ -52,6 +52,8 @@ function arrive(t) {
   player.setLocation(new core.Location(1309, 1269, 0));
   player.setProfile("league");
   player.setAttribute("league:type", 6);
+  // Cerberus's Lair is an Asgarnia square since #8134, so the Varlamore-only default would lock the arena.
+  player.setAttribute("league:areas", [require("../plugins/modes/leagueareas/Regions.LeagueAreaUnlocks").areaAt(6, 1309, 1269)]);
   for (const skill of core.Skill.values()) player.getSkillManager().setMaxLevels(skill, 99, false).setCurrentLevels(skill, 99, false);
   player.setHitpoints(99);
   player.getInventory().add(new core.Item(core.ItemIdentifiers.ASGARNIA_ECHO_ORB, 1));

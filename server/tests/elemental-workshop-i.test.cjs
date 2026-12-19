@@ -158,7 +158,7 @@ function beginOddWallPass(t, previous = false) {
 }
 
 for (const previous of [false, true]) {
-  test(`odd-wall ordinary logout durably restores only prior clipping (${previous})`, async (t) => {
+  test(`odd-wall ordinary logout saves no clipping flag, borrowed or prior (${previous})`, async (t) => {
     const persistence = doorPersistence(t);
     const p = beginOddWallPass(t, previous);
     p.setAttribute('bot-skip-persistence', false);
@@ -168,13 +168,14 @@ for (const previous of [false, true]) {
     await persistence.flush();
     assert.ok(require('node:fs').existsSync(persistence.resolveFilePath(p.getUsername(), p.getProfile())));
     const saved = persistence.load(p.getUsername(), p.getProfile());
-    assert.equal(saved.getFlags().includes(IGNORE_CLIPPING), previous);
+    // movement:ignore-clipping is live state and never saved (PlayerSave.TRANSIENT_FLAGS), whoever held it before.
+    assert.equal(saved.getFlags().includes(IGNORE_CLIPPING), false);
     assert.equal(saved.attributes[DOOR_PASS_ATTRIBUTE] ?? null, null);
     ticks(5);
     const q = actor(t);
     saved.applyToPlayer(q);
     PM.emitPlayerLogin({ player: q, username: q.getUsername() });
-    assert.equal(q.hasFlag(IGNORE_CLIPPING), previous);
+    assert.equal(q.hasFlag(IGNORE_CLIPPING), false);
     const control = actor(t);
     for (const a of [q, control]) {
       place(a, 2709, 3495); a.setResetMovementQueue(false);
@@ -182,12 +183,12 @@ for (const previous of [false, true]) {
     }
     ticks(1);
     assert.equal(control.getLocation().getY(), 3495, 'closed edge blocks an unflagged control');
-    assert.equal(q.getLocation().getY(), previous ? 3496 : 3495, 'only the prior owner may ignore the closed edge');
+    assert.equal(q.getLocation().getY(), 3495, 'the closed edge blocks the restored actor too: no clipping flag survives a save');
   });
 }
 
 for (const previous of [false, true]) {
-  test(`odd-wall in-flight autosave recovers its marked prior flag (${previous})`, async (t) => {
+  test(`odd-wall in-flight autosave marks its prior flag and settles it at login (${previous})`, async (t) => {
     const persistence = doorPersistence(t);
     const p = beginOddWallPass(t, previous);
     p.setAttribute('bot-skip-persistence', false);
@@ -198,10 +199,10 @@ for (const previous of [false, true]) {
     const q = actor(t);
     saved.applyToPlayer(q);
     PM.emitPlayerLogin({ player: q, username: q.getUsername() });
-    assert.equal(q.hasFlag(IGNORE_CLIPPING), previous);
+    assert.equal(q.hasFlag(IGNORE_CLIPPING), false, 'the flag itself is never saved');
     assert.equal(q.getAttribute(DOOR_PASS_ATTRIBUTE) ?? null, null);
     ticks(5);
-    assert.equal(q.hasFlag(IGNORE_CLIPPING), previous, 'late old-actor cleanup cannot touch the restored actor');
+    assert.equal(q.hasFlag(IGNORE_CLIPPING), false, 'late old-actor cleanup cannot touch the restored actor');
     q.setFlag(IGNORE_CLIPPING, true);
     PM.emitPlayerLogin({ player: q, username: q.getUsername() });
     assert.equal(q.hasFlag(IGNORE_CLIPPING), true, 'recovery is one-shot; unmarked flags survive');

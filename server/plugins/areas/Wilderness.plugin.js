@@ -607,6 +607,9 @@ function registerWildernessArea(api, state) {
 // turns into the slashed one two ticks later and grows back 99 ticks after that.
 const WEB_OBJECT_ID = 733; // web
 const SLASHED_WEB_OBJECT_ID = 734; // slashed web
+const MM2_WEB_OBJECT_ID = 28789; // mm2_web
+const MM2_SLICED_WEB_OBJECT_ID = 28790; // mm2_sliced_web
+const SLASHED_WEB_IDS = new Map([[WEB_OBJECT_ID, SLASHED_WEB_OBJECT_ID], [MM2_WEB_OBJECT_ID, MM2_SLICED_WEB_OBJECT_ID]]);
 const KNIFE_SLASH_ANIMATION = 911; // human_knife_chop
 const WEB_SLASH_SOUND = 2500; // played on a cut and on a failed one alike
 const WEB_SLASHED_DELAY_TICKS = 2;
@@ -700,9 +703,9 @@ function webKey(object) {
 function turnWebSlashed(api, object, key) {
   websBeingSlashed.delete(key);
   const objects = api.getObjectManager();
-  const web = MapObjects.get(WEB_OBJECT_ID, object.getLocation(), object.getPrivateArea());
+  const web = MapObjects.get(object.getId(), object.getLocation(), object.getPrivateArea());
   if (!web) return;
-  const slashed = new GameObject(SLASHED_WEB_OBJECT_ID, object.getLocation().clone(), object.getType(), object.getFace(), object.getPrivateArea());
+  const slashed = new GameObject(SLASHED_WEB_IDS.get(object.getId()), object.getLocation().clone(), object.getType(), object.getFace(), object.getPrivateArea());
   objects.deregister(web, true);
   objects.register(slashed, true);
   api.getTaskManager().submit(new api.core.CountdownTask({}, WEB_REGROW_TICKS, () => regrowWeb(api, web, slashed)));
@@ -710,17 +713,17 @@ function turnWebSlashed(api, object, key) {
 
 function regrowWeb(api, web, slashed) {
   const objects = api.getObjectManager();
-  const current = MapObjects.get(SLASHED_WEB_OBJECT_ID, slashed.getLocation(), slashed.getPrivateArea());
+  const current = MapObjects.get(slashed.getId(), slashed.getLocation(), slashed.getPrivateArea());
   if (current) objects.deregister(current, true);
   objects.register(web, true);
 }
 
 function slashWeb(api, event, usedItem) {
-  if (event.objectId !== WEB_OBJECT_ID) return false;
+  if (!SLASHED_WEB_IDS.has(event.objectId)) return false;
   event.handled = true;
   const { player, object } = event;
   const key = webKey(object);
-  if (player.busy() || websBeingSlashed.has(key) || !MapObjects.get(WEB_OBJECT_ID, object.getLocation(), object.getPrivateArea())) return;
+  if (player.busy() || websBeingSlashed.has(key) || !MapObjects.get(object.getId(), object.getLocation(), object.getPrivateArea())) return;
   // Wiki (Web, Aranea boots): the boots "pass through webs" with no tool. Slash then wades, as recorded at the
   // Forthos web; using a blade on the web still slashes it.
   if (!usedItem && wearsAraneaBoots(api, player)) {

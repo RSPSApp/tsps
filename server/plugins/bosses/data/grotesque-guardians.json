@@ -811,11 +811,11 @@
       "moveTicks": 4,
       "closeFadeTicks": 2
     },
-    "_phases": "The Wiki gives 90%, 60% and 30%. Recorded (19 kills): Dawn appears on the hit that takes Dusk below 90% (14; the next hit in 5), Definitely Not Dusk on the hit that takes him below about 65% (16; his bar at 36-39 of 60), and phase 2 begins on the hit that takes him below a third (19 of 19, the first hitsplat of the tick; his bar at 20-23 of 60). The Wiki's are used (docs/echo-grotesque-guardians.md, Recorded difference).",
+    "_phases": "The Wiki gives 90%, 60% and 30% (its Echo pages date from Leagues V). Recorded in Leagues VI (rsprox 237/01156 and 237/01150): Dawn appears on the hit that takes Dusk below 90% (14; the next hit in 5), Definitely Not Dusk on the hit that takes him below about 65% (his bar, 60 wide, at 37-39 after the hit, and 39-41 on the tick before with none), and phase 2 begins on the hit that takes him below a third (his bar at 18-20 after the hit, 20-23 before). The recordings are used (docs/echo-grotesque-guardians.md).",
     "phases": {
       "dawnBelow": 0.9,
-      "dndBelow": 0.6,
-      "phase2Below": 0.3
+      "dndBelow": 0.65,
+      "phase2Below": 0.3333
     },
     "dusk": {
       "_attacks": "Recorded: his first attack 6 ticks after the player arrives, then one every 6; the cone when the player was beside one of his sides on the tick before, the orbs otherwise (diagonal or 2+ tiles away), in every recorded attack.",
@@ -829,8 +829,8 @@
         "min": 25,
         "max": 32,
         "rowDelay": 10,
-        "_phase2": "Wiki: from phase 2 the cone \"hits three times per attack\", 25-34 each (its infobox keeps 32). The three land together, on the cone's hit tick: the Wiki gives no spacing. Recorded: one 25-32 hit (Recorded difference in the docs page).",
-        "phase2": { "hits": 3, "max": 34 },
+        "_phase2": "Wiki: from phase 2 the cone \"hits three times per attack\", 25-34 each (its infobox keeps 32). Recorded in Leagues VI (237/01156 t8074, t8086; 01156 and 01150, 11 flame-cone-flame ticks): one hit, 29-37 (29, 29, 29, 30, 31, 32, 33, 34, 37, 37, 37), with the flame wall's two beside it, so one hit with the Wiki's phase-2 maximum of 34; the recorded 33 and 37 may be pact-boosted.",
+        "phase2": { "hits": 1, "max": 34 },
         "sounds": [
           [428, 15],
           [1471, 15]
@@ -848,15 +848,15 @@
         "_flight_ours": "flight = 10 + 5 a tile, fitted to the recorded 15-50 cycles"
       },
       "line": {
-        "_note": "Phase 2: every attack also sends echoing flames from his middle toward the player, 8 steps, 10 cycles a step: every tile within `width` of the ray from his middle tile nearest the player, timed by its Chebyshev distance from that tile (65 of 101 recorded lines exactly; diagonals 2-3 wide). A fire loc rises on each tile 1 + delay/30 ticks on and goes 15 ticks after it rose, its end animation the tick before (1042 of 1042). A player still on the line the tick after is hit the tick after that, in the cone or not. Wiki (Dusk (Echo)'s infobox): flame wall 20 x 4, so four hits of up to 20. Recorded: two hits of 15-20 (Recorded difference in the docs page); the minimum, which the Wiki does not give, is the recorded one.",
+        "_note": "Phase 2: every attack also sends echoing flames from his middle toward the player, 8 steps, 10 cycles a step: every tile within `width` of the ray from his middle tile nearest the player, timed by its Chebyshev distance from that tile (65 of 101 recorded lines exactly; diagonals 2-3 wide). A fire loc rises on each tile 1 + delay/30 ticks on and goes 15 ticks after it rose, its end animation the tick before (1042 of 1042). A player still on the line the tick after is hit the tick after that, in the cone or not. Wiki (Dusk (Echo)'s infobox): flame wall 20 x 4, so four hits of up to 20. Recorded in Leagues VI (237/01156 t8074 18+19 beside the cone's 29, t8086 20+16 beside 32): two hits of 15-20, which are used.",
         "length": 8,
         "width": 0.71,
         "stepDelay": 10,
         "fireTicks": 15,
-        "hits": 4,
+        "hits": 2,
         "min": 15,
         "max": 20,
-        "_min_ours": "the recorded minimum",
+        "_min_ours": "the recorded minimum, which the Wiki does not give",
         "sound": 1471,
         "soundStep": 5,
         "soundRange": 10,

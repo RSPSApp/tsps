@@ -709,6 +709,14 @@ module.exports = function registerTheFinalDawnQuest(api) {
       || banked(player, ARKAN_BLADE_ITEM);
   }
 
+  /** Wiki: "any dropped blades are deleted upon repurchasing", so the player's own ground blades go. */
+  function deleteDroppedBlades(player) {
+    const manager = api.getItemOnGroundManager();
+    for (const groundItem of manager.ownedBy(player.getUsername())) {
+      if (groundItem.getItem().getId() === ARKAN_BLADE_ITEM) manager.deregister(groundItem);
+    }
+  }
+
   function heldPotatoSack(player) {
     for (let count = 1; count <= 10; count++) {
       const id = api.core.CacheDefinitions.getObjId(`sack_potato_${count}`);
@@ -2950,6 +2958,7 @@ module.exports = function registerTheFinalDawnQuest(api) {
         return;
       }
       player.getInventory().deleteNumber(COINS_ITEM, BLADE_PRICE);
+      deleteDroppedBlades(player);
       player.getInventory().adds(ARKAN_BLADE_ITEM, 1);
       player.sendMessage("You give Itzla 250,000 coins and he gives you the Arkan Blade in return.");
     }

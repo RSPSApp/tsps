@@ -225,17 +225,29 @@ module.exports = function registerGraves(api, { state, common, guide }) {
       && !held(request.player, ITEM.CAVERN_KEY) && !state.get(request.player, FIELD.UNLOCKED_CAVERN);
   }
 
-  /**
-   * Spared once a key is carried, has been used on the gate, or the quest is done (Wiki, Experiment and
-   * Cavern key). Only the Attack option is refused: a combat spell still starts the fight, though no
-   * second key drops.
-   */
+  const SPARE_MESSAGE = "You don't have the heart to kill the poor creature again.";
+
+  /** Spared once a key is carried, has been used on the gate, or the quest is done (Wiki, Experiment and Cavern key). */
+  function experimentSpared(player) {
+    return held(player, ITEM.CAVERN_KEY) || !!state.get(player, FIELD.UNLOCKED_CAVERN) || state.stage(player) >= STAGE.COMPLETE;
+  }
+
+  /** The Attack option: refused with the Wiki's line. */
   function spareExperiment(event) {
     const { player, npcId } = event;
-    if (npcId !== NPC.KEY_EXPERIMENT || !player) return;
-    if (!held(player, ITEM.CAVERN_KEY) && !state.get(player, FIELD.UNLOCKED_CAVERN) && state.stage(player) < STAGE.COMPLETE) return;
-    player.sendMessage("You don't have the heart to kill the poor creature again.");
+    if (npcId !== NPC.KEY_EXPERIMENT || !player || !experimentSpared(player)) return;
+    player.sendMessage(SPARE_MESSAGE);
     event.handled = true;
+  }
+
+  /** Any other way to start the fight (a combat spell, a cannon, a pending attack) is refused the same way. */
+  function spareExperimentFromAnyAttack(event) {
+    const { attacker, target } = event;
+    if (!attacker?.isPlayer?.() || !target?.isNpc?.() || target.getId() !== NPC.KEY_EXPERIMENT) return;
+    const player = attacker.getAsPlayer?.() ?? attacker;
+    if (!experimentSpared(player)) return;
+    event.allow = false;
+    event.message = SPARE_MESSAGE;
   }
 
   /**
@@ -336,6 +348,7 @@ module.exports = function registerGraves(api, { state, common, guide }) {
   api.onItemOnObject(starOnMemorial, { noted: false });
   api.onCustomEvent("npc-drops:quest-item", cavernKeyDrop);
   api.onNpcAttackOption(spareExperiment);
+  api.onCanAttack(spareExperimentFromAnyAttack);
   api.onObjectInteraction("Entrance", { Open: mausoleumDoor });
   api.onObjectInteraction("Chest", { Search: searchChest });
   api.onGroundItemPickup(takeBrain);

@@ -68,6 +68,12 @@ const VARBIT = {
   /** The helpful spirit: claimed, and its stock rolled for this player. */
   SPIRIT_CLAIMED: 14321,
   SPIRIT_ROLLED: 14322,
+  /** ITT_MET_TRADER: the helpful spirit's first meeting has been played. */
+  MET_TRADER: 14462,
+  /** The client's busy flag, up while a message box or a cinematic holds the player. */
+  BUSY: 12393,
+  /** TOA_KICKED_FROM_RAID: 1 from the timer start, 0 at every exit. */
+  KICKED_FROM_RAID: 3211,
   /** Smelling salts' time left, in 25-tick steps, and whether liquid adrenaline is working. */
   SALTS_TIMER: 14344,
   ADRENALINE_ACTIVE: 14361,
@@ -75,7 +81,8 @@ const VARBIT = {
   REWARD_CHEST_PURPLE: 14373,
 };
 const VARP = {
-  CURRENT_PARTY: 3603,
+  /** TOA_MYCONTROLLER: the client's raid controller, an instance id while it runs and -1 outside. */
+  MYCONTROLLER: 3603,
   PRESET_BASE: 3680,
 };
 
@@ -108,6 +115,39 @@ const SCRIPT = {
   SUMMARY_MEMBER_ROW: 6590,
 };
 
+/**
+ * The health bar (headbar) each raid NPC carries: the style id live sends for it, and the width its
+ * cache definition gives it (healthbar configs, opcode 14: 10 -> 100, 11 -> 120, 12 -> 70, 13 -> 140,
+ * 17 -> 60, 19 -> 100, 20 -> 120, 21 -> 140, 36 -> 100, 38 -> 140). A bar's fill is sent in the definition's own
+ * units, so a bar drawn at another width reads short: the seal at 400 units fills a quarter of live's.
+ */
+const HEALTH_BAR = {
+  /** toa_het_goal: protected (a full bar), then a block per pickaxe hit. */
+  HET_SEAL: { id: 10, width: 100 },
+  /** the Crondis palm and its later tree forms: the water poured into it. */
+  CRONDIS_PALM: { id: 11, width: 120 },
+  /** Akkha's Shadow (11797). */
+  AKKHA_SHADOW: { id: 12, width: 70 },
+  /** Kephri, shielded and downed. */
+  KEPHRI_SHIELDED: { id: 13, width: 140 },
+  /** the three Kephri overlords: melee, ranged, mage. */
+  KEPHRI_OVERLORD: { id: 17, width: 60 },
+  /** Akkha, every form. */
+  AKKHA: { id: 19, width: 100 },
+  /** Zebak, both forms. */
+  ZEBAK: { id: 20, width: 120 },
+  /** Kephri's enrage form. */
+  KEPHRI_ENRAGED: { id: 21, width: 140 },
+  /** the two phase-1 wardens, Elidinis and Tumeken (bar 36, 119 sends each); Akkha's hourglass too. */
+  WARDENS: { id: 36, width: 100 },
+  /** the Wardens' phase-1 obelisk (bar 20, 55 sends). */
+  WARDENS_OBELISK: { id: 20, width: 120 },
+  /** Elidinis' phase-2 mage and ranged forms (bar 38, 52 and 41 sends). */
+  WARDENS_ELIDINIS: { id: 38, width: 140 },
+  /** the exposed warden and Tumeken's phase 3 (bar 21, 23 and 163 sends). */
+  WARDENS_EXPOSED: { id: 21, width: 140 },
+};
+
 const OVERLAY_HUD_UID = (161 << 16) | 8;
 const MAIN_MODAL_UID = (161 << 16) | 16;
 const OVERLAY_ATMOSPHERE_UID = (161 << 16) | 1;
@@ -116,6 +156,8 @@ const FADE_OVERLAY_GROUP = 174;
 const FADE_CYCLES = 50;
 const FADE_MOVE_TICKS = 4;
 const FADE_CLEAR_TICKS = 2;
+/** A wipe's retry: live's fade out at 541 and back in at 546 (rev 243 capture). */
+const FADE_WIPE_TICKS = 5;
 
 /** Interface event masks (if_setevents). */
 const EVENT = {
@@ -198,7 +240,9 @@ const ROOMS = {
   },
   HET_BOSS: {
     key: "HET_BOSS", name: "Sands of Time", path: "HET", boss: "Akkha",
-    spawn: { x: 3698, y: 5406, z: 1 }, spread: { x: 0, y: 2 },
+    // Live's entry teleport lands on one tile, (3696,5407) (rev 243 capture, tick 1826). The base
+    // spawned at (3698,5406) with a two-tile spread, so the party could arrive two tiles off it.
+    spawn: { x: 3696, y: 5407, z: 1 }, spread: { x: 0, y: 0 },
     challenge: { x: 3689, y: 5408, z: 1 },
     bounds: { minX: 3670, minY: 5395, maxX: 3691, maxY: 5419, z: 1 },
     osmumten: { x: 3673, y: 5407, z: 1 },
@@ -212,7 +256,8 @@ const ROOMS = {
   },
   APMEKEN_BOSS: {
     key: "APMEKEN_BOSS", name: "Ape-ex Predator", path: "APMEKEN", boss: "Ba-Ba",
-    spawn: { x: 3790, y: 5407, z: 0 }, spread: { x: 0, y: 2 },
+    // Live's entry teleport lands on one tile, (3792,5408) (rev 243 capture, tick 309).
+    spawn: { x: 3792, y: 5408, z: 0 }, spread: { x: 0, y: 0 },
     challenge: { x: 3800, y: 5408, z: 0 },
     bounds: { minX: 3796, minY: 5399, maxX: 3823, maxY: 5418, z: 0 },
     osmumten: { x: 3817, y: 5408, z: 0 },
@@ -368,10 +413,12 @@ function fade(player, out) {
 /**
  * Fades out, runs `action` while the screen is black, then fades back in. `after` runs as the fade
  * goes (the raid's HUD takes its place, 227/01852 ticks 10801-10807); without it the overlay closes.
+ * `ticks` is how long the screen stays black: 4 as every room change has it, 5 for the retry after
+ * a wipe (a two-minute failure's fade out at 541 and back in at 546 in the rev 243 capture).
  */
-function fadeMove(player, action, after = null) {
+function fadeMove(player, action, after = null, ticks = FADE_MOVE_TICKS) {
   fade(player, true);
-  later(player, FADE_MOVE_TICKS, () => {
+  later(player, ticks, () => {
     action();
     fade(player, false);
     later(player, FADE_CLEAR_TICKS, () => {
@@ -388,6 +435,36 @@ function pronoun(player) {
 
 function sound(player, id, delay = 0) {
   player.getPacketSender().sendSound(id, 1, delay);
+}
+
+/**
+ * A positioned sound (`sound_area_v2`), heard from `tile` by the player who is sent it, within
+ * `range` tiles. Live sends most of a room's sounds this way (a puzzle plate, a falling rock, a
+ * boss's strike at its own feet) and only the player's own ones on the player; `sound()` is that
+ * second form. `delay` is in client cycles, as the capture's `delay` field is.
+ *
+ * `range` is required on purpose: live has no default (one raid's ranges span 1-15, ten appearing
+ * 1381 times and five 209), so a caller must pass the range it measured rather than inherit one.
+ */
+function soundAt(viewer, id, tile, { range, delay = 0, loops = 1 }) {
+  const location = tile.getX ? tile : loc(tile);
+  viewer.getPacketSender().sendAreaSound(id, location.getX(), location.getY(), location.getZ() ?? 0, loops, delay, range);
+}
+
+/**
+ * `soundAt` for the whole party: every player in `source`'s raid (a Raid, or a Room, which has one).
+ * Sound and graphics a room plays at a tile belong to everyone in it.
+ */
+function areaSound(source, id, tile, options) {
+  const raid = source?.players ? source : source?.raid;
+  if (!raid) return;
+  for (const player of raid.players) soundAt(player, id, tile, options);
+}
+
+/** `id` and its cache definition's width over `npc` (a boss bar, a shield, a charge). */
+function setHealthBar(npc, bar) {
+  if (!npc || !bar) return;
+  npc.setHealthBar?.({ id: bar.id, width: bar.width });
 }
 
 function jingle(player, id) {
@@ -430,6 +507,17 @@ function kill(npc) {
  */
 function escapeCrystalId() {
   return core().ItemIdentifiers.ESCAPE_CRYSTAL_2;
+}
+
+/**
+ * A highlight colour the client resolves itself: `@mes_hl_gre@text`, `blu`, `red`, `pur`, `yel`.
+ * Live sends these tags instead of a `<col=......>` id, so the colour follows the player's chat
+ * settings; the client's text macros (client/tests/text-macros) do the substitution. Captured:
+ * `gre` (the beat-the-target line) and `blu` (the spirit's arrival); `red` on the failed-target
+ * line is inferred from the client's own token set, as no capture shows that line.
+ */
+function highlight(token, text = "") {
+  return `@mes_hl_${token}@${text}`;
 }
 
 /** formatTicks with hundredths, as the raid summary prints times ("20:00.60", "1:02:03.00"). */
@@ -476,14 +564,20 @@ function walkStraight(npc, tile) {
  * A projectile between two tiles (or from/to an actor), seen only inside `area`. It leaves
  * after `delay` client cycles and lands `duration` + `perTile` x distance cycles later.
  * Returns the landing time in game ticks, for lining damage up with it.
+ *
+ * `startHeight`/`endHeight` are the code's quarter units (the packet multiplies by 4): pass the
+ * capture's height divided by 4. `progress` is where along the start tile it begins, in 1/128ths of
+ * a tile, and is the capture's field unchanged: live's 0 (a fireball's rise and fall, a bomber's
+ * arc), 96 (the eggs), 30 (the soldier's heal), 64 (the engine default, a plain straight shot).
  */
-function tileProjectile(area, from, to, id, { delay = 0, duration = 30, perTile = 5, startHeight = 43, endHeight = 0, angle = 16 } = {}) {
+function tileProjectile(area, from, to, id, { delay = 0, duration = 30, perTile = 5, startHeight = 43, endHeight = 0, angle = 16, progress = 64 } = {}) {
   const { Projectile } = core();
   const start = from.getLocation ? Projectile.centreOf(from) : (from.getX ? from : loc(from));
   const end = to.getLocation ? Projectile.centreOf(to) : (to.getX ? to : loc(to));
   const lockon = to.getLocation ? to : null;
   const speed = delay + duration + start.getDistance(end) * perTile;
-  new Projectile(start, end, lockon, id, delay, speed, startHeight, endHeight, area).withAngle(angle).sendProjectile();
+  new Projectile(start, end, lockon, id, delay, speed, startHeight, endHeight, area)
+    .withAngle(angle).withProgress(progress).sendProjectile();
   return Math.ceil(speed / 30);
 }
 
@@ -496,10 +590,37 @@ function knockback(player, dx, dy, { ticks = 2, delay = 0, speed = 30, direction
 }
 
 /**
+ * The player turns to the object they clicked. Live faces the object's own tile on the tick the
+ * player stops - `[facing] coord=(3582,5279), sizez=3` for the Scabaras Continue, and the same shape
+ * at the room's spawn holes and Simon-says buttons - so a click never leaves the player looking the
+ * way their last walk step went. The encoder here has the one-update angle form and no footprint,
+ * so the turn is sent at the click and once more on the next tick, and only while the player is
+ * still where the click found them: a handler that places the player by hand (a barrier's two-tile
+ * walk, which clears the facing on purpose) or a click another plugin answers must not carry an
+ * angle back to what they left. The footprint form (`coord` plus `sizez`) is a core change, not a
+ * plugin's.
+ */
+function faceObject(player, object) {
+  const tile = object?.getLocation?.();
+  const face = player?.forcePositionToFace ?? player?.setPositionToFace;
+  if (!tile || typeof face !== "function") return;
+  const from = player.getLocation?.();
+  face.call(player, tile);
+  later(player, 1, () => {
+    const now = player.getLocation?.();
+    if (from && now && (now.getX() !== from.getX() || now.getY() !== from.getY() || now.getZ() !== from.getZ())) return;
+    face.call(player, tile);
+  });
+}
+
+/**
  * Hooks every option of the objects with these names. The handler gets the event with
  * `option` set to the clicked option's label and returns false to let others handle it.
  * ToA's barriers, entries and exits share their names and differ only by where they stand,
  * so handlers check the player's raid or position rather than one exact option label.
+ * The turn towards the object (`faceObject`) is ToA's alone: those names are generic - "Entry",
+ * "Exit", "Tile", "Barrier" - and objects elsewhere in the world carry them too, so a click
+ * outside the tombs and the lobby is left to whoever answers it.
  */
 function onObject(pluginApi, names, handler) {
   const wanted = new Set([].concat(names));
@@ -508,6 +629,8 @@ function onObject(pluginApi, names, handler) {
     const definition = event.definition;
     if (!wanted.has(definition?.getName?.())) return;
     event.option = definition.getInteractions?.()?.[event.clickType - 1] ?? "";
+    const where = event.player?.getLocation?.();
+    if (where && (inTombs(where) || inLobby(where))) faceObject(event.player, event.object);
     if (handler(event) !== false) event.handled = true;
   });
 }
@@ -536,6 +659,7 @@ function isProtected(player, style) {
 module.exports = {
   walkStraight,
   skipAttackDelay,
+  faceObject,
   bind,
   core,
   api,
@@ -560,6 +684,7 @@ module.exports = {
   JINGLE,
   SOUND,
   GRAPHIC,
+  HEALTH_BAR,
   ROOMS,
   PATHS,
   PATH_BY_KEY,
@@ -581,14 +706,20 @@ module.exports = {
   confirm,
   fade,
   fadeMove,
+  FADE_MOVE_TICKS,
+  FADE_WIPE_TICKS,
   pronoun,
   sound,
+  soundAt,
+  areaSound,
+  setHealthBar,
   jingle,
   gfx,
   graphicAt,
   damage,
   kill,
   escapeCrystalId,
+  highlight,
   formatTicks,
   formatTicksHundredths,
   displayName,

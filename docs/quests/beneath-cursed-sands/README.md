@@ -138,8 +138,9 @@ been done. The tomb mages' scarab swarm and the Tombs of Amascut's first-entry s
     (t5090-t5097).
   - The priest and the champion face the player.
   - The rift closes (9431) a tick after it engulfs and goes the tick after (t5186-t5188).
-  - The Wiki gives the specials' order: burst, rift, burst, flames (the swarm). The capture
-    summoned the swarm first (t5121); the Wiki wins.
+  - The specials come burst, swarm, burst, rift, as the capture has them (burst t5113, swarm
+    t5121, rift t5157, then swarm and rift alternate to t5723). The Wiki's order (burst, rift,
+    burst, flames) loses to the recording.
   - The rift does 35-50 (Wiki: "35+", "up to 50").
 - **The Akh's fight.** Her actions come every four ticks.
   - The first slash comes three ticks after stage 98 (t8745-t8748).

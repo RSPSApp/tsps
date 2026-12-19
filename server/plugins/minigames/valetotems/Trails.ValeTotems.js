@@ -17,6 +17,9 @@ const FLOWER_SHAPE = 10;
 const ACTIVE_FLOWER_SEQUENCE = "nature_ent01_trail01_active_idle";
 const INACTIVE_FLOWER_SEQUENCE = "nature_ent01_trail01_inactive_idle";
 const BLOOM_GRAPHIC = "druidicspirit_bloom_spotanim";
+// Live sends these with the stepped flower's animation and with the completing step's bloom (232/03127, 242/900262).
+const STEP_SOUND = 10393;
+const BLOOM_SOUND = 10385;
 const bonuses = new WeakMap();
 const visibleFlowers = new Map();
 const openedFlowers = new WeakMap();
@@ -132,6 +135,7 @@ function stepAt(player, location) {
       if (inactive != null) sender.sendObjectAnimation(previous, new Animation(inactive));
     }
   }
+  Shared.sound(player, STEP_SOUND);
   const sequence = CacheDefinitions.getSeqId(ACTIVE_FLOWER_SEQUENCE);
   if (sequence != null) sender.sendObjectAnimation(flower.pair.parts[flower.part], new Animation(sequence));
 
@@ -141,6 +145,7 @@ function stepAt(player, location) {
     return;
   }
   openedFlowers.delete(player);
+  Shared.sound(player, BLOOM_SOUND);
   const bloom = CacheDefinitions.getSpotanimId(BLOOM_GRAPHIC);
   if (bloom != null) sender.sendGraphic(new Graphic(bloom), location);
 }

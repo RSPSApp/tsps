@@ -36,7 +36,7 @@ Before this every wall could be walked through.
 Empty slots take each floor's filler chunk: the basement and ground floor templates, and upstairs
 the blank chunk, whose tiles all block, one slot past the grid too. Live sends the blank chunk
 upstairs whether or not building mode is on (rsprox captures: 1,463 of 1,470 house rebuilds), so
-an upstairs doorway into nothing can't be walked through.
+an upstairs doorway into nothing is drawn as a wall outside building mode, and can't be walked through.
 
 The house runs as an `Area`: per-tick work (chairs, servants, burners, the owner's Kick option,
 combat dummies, dungeon traps and guards) happens in `PlayerHouseInstance.process` for
@@ -76,6 +76,14 @@ furniture it makes.
 Hotspot locs are shared between some rooms (the hall and dungeon stair spaces), so a loc is
 resolved to a hotspot through its room (`Data.hotspotIn`). Building on a hotspot furnishes every
 placement of it in the room (all tiles of a rug, every window's curtains); Remove takes them all.
+A curtain whose window has become a wall, because the room across it is indoors, stays in the
+save and is drawn as that curtain's wall decoration (`poh_wall_deco_1`, `poh_wall_deco_2` or
+`poh_wall_deco_3`). In building mode, Remove on that decoration removes the curtains. Removing
+that room brings the window and the curtain back. A doorway
+facing an indoor room that has a wall on that edge is drawn as a wall outside building mode, and
+stays a door hotspot in building mode. An upstairs doorway with no room across it is that wall
+too: the empty plot is the blank chunk. A doorway onto a garden, or onto an empty ground-floor
+or basement plot, stays a doorway.
 
 Some furniture draws nothing on part of its hotspot. A hall's rug and stair spaces are one hotspot
 (the cache's `poh_hotspot` row `stair_hotspot`; the Wiki's Oak staircase and Opulent rug pages
@@ -682,7 +690,9 @@ fireplace/..." Evidence: rsprox.net
 (limestone fireplace), rev 229; marble, pools and spirit trees match that pattern (no separate
 public capture; user). The item is not consumed (user). One use or remove updates every
 compatible piece of that category in the house (all curtains, all stone/marble fireplaces, all
-pools, all spirit trees). Varbits `xmas20_curtain` / `xmas20_fireplace` / `xmas20_pool` /
+pools, all spirit trees). The choice is saved on the house as `goblinDecorations`
+(`curtain`, `fireplace`, `pool`, `tree`). A piece of a chosen category is drawn with that look,
+including one that was built or loaded without it. Varbits `xmas20_curtain` / `xmas20_fireplace` / `xmas20_pool` /
 `xmas20_tree` follow whether that category is decorated. Decorating and removing then reload the
 house behind `poh_loading` with that style's loading jingle. Frozen pools keep Drink;
 Christmas-Spirit Tree keeps Travel. Not done: the decorate animation, lighting a decorated fireplace.
@@ -732,7 +742,7 @@ the kit lists past what was recorded (the character designer's kits below the ne
 248 and up, plus the recorded 260, 263 and 264), female kits (the recording is a male player),
 staying put when the tile behind is blocked, and guests using it.
 
-Chapel instruments (`Altars`), from rsprox capture 229/2849, every click in building mode (which
+Chapel instruments (`Altars`), from rsprox capture 230/2849, every click in building mode (which
 doesn't refuse Play): Play on the windchimes plays `human_use_windchimes`, loc anim `windchimes`
 and synth 2225; on the bells, `human_use_windchimes`, loc anim `musical_bells` and synth 932; on the
 organ, `human_use_chapel_organ` and jingle 72 (25,860 ms), which each click restarts. No message,

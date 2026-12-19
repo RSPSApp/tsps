@@ -290,6 +290,43 @@
       "sounds": [{ "id": 2396, "delay": 25 }, { "id": 2384, "delay": 25 }],
       "inspectBelowLevel": "The axe isn't in a great state, but it should be possible to repair it. However, you unfortunately don't feel you have the skills needed to do so yourself. To repair the axe, you'll need 70 Smithing.",
       "inspectReady": "The axe isn't in a great state, but it should be possible to repair it. You reckon you have the skills needed to do so yourself. You'll just need a hammer and an anvil."
+    },
+    {
+      "name": "Broken zombie helmet",
+      "input": "BROKEN_ZOMBIE_HELMET",
+      "output": "ZOMBIE_HELMET",
+      "level": 70,
+      "xp": 500,
+      "ticks": 8,
+      "members": true,
+      "source": "https://oldschool.runescape.wiki/w/Broken_zombie_helmet",
+      "confirm": "Repair your zombie helmet?",
+      "success": "You successfully repair your zombie helmet.",
+      "$noHammer": "Ours: the zombie axe's recorded line, with the helmet named.",
+      "noHammer": "You'll need a hammer if you wish to repair your zombie helmet.",
+      "$sounds": "Ours: the zombie axe's recorded repair sounds (no capture of the helmet's).",
+      "sounds": [{ "id": 2396, "delay": 25 }, { "id": 2384, "delay": 25 }],
+      "inspectBelowLevel": "The helmet isn't in a great state, but it should be possible to repair it. However, you unfortunately don't feel you have the skills needed to do so yourself. To repair the helmet, you'll need 70 Smithing",
+      "inspectReady": "The helmet isn't in a great state, but it should be possible to repair it. You reckon you have the skills needed to do so yourself. You'll just need a hammer and an anvil."
+    },
+    {
+      "name": "Belle's folly (tarnished)",
+      "input": "BELLES_FOLLY_TARNISHED_",
+      "output": "BELLES_FOLLY",
+      "level": 70,
+      "xp": 500,
+      "$ticks": "The Wiki recipe's 0 ticks: the swap is immediate. Ours: no animation or sound (no capture).",
+      "ticks": 0,
+      "members": true,
+      "$loc": "Worked at the Giants' Foundry polishing wheel, after Sleeping Giants, with no hammer.",
+      "loc": "giants_foundry_polishing_wheel",
+      "quest": "sleeping_giants",
+      "hammer": false,
+      "source": "https://oldschool.runescape.wiki/w/Belle%27s_folly_(tarnished)",
+      "confirm": "Repair Belle's folly?",
+      "success": "You successfully repair Belle's folly.",
+      "inspectBelowLevel": "The blade isn't in a great state, but it should be possible to repair it. However, you unfortunately don't feel you have the skills needed to do so yourself. To repair the sword, you'll need 70 Smithing.",
+      "inspectReady": "The blade isn't in a great state, but it should be possible to repair it. You think you have the skills needed to do so yourself. You'll need to use the polishing wheel in the Giants' Foundry."
     }
   ]
 }

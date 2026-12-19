@@ -276,12 +276,9 @@ function instanceClass({ PrivateArea, Boundary }) {
       return "Mole Hole";
     }
 
+    // Attacking in the dark here is refused by Darkness's onCanAttack, which reads the tile, not the area.
     process(mobile) {
       if (mobile.isPlayer?.()) Darkness.processDarknessAt(mobile.getAsPlayer());
-    }
-
-    canAttack(attacker) {
-      return Darkness.canAttackInDarknessAt(attacker);
     }
 
     /** Leaving, teleporting, dying or logging out ends the instance with its Mole. */

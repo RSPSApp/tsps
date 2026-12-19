@@ -9,15 +9,14 @@ import { deriveRawMenuEntriesForWidget } from "../widgets/menu/utils";
 const { createWidgetGroup } = require("../../server/plugins/interface/widgetGroup");
 const Teleports = require("../../server/plugins/interface/teleportinterface/Layout.TeleportInterface");
 const Grouping = require("../../server/plugins/interface/grouping/Layout.Grouping");
-const Bots = require("../../server/plugins/bots/interface/Layout.Bots.PlayerBots");
 const Admin = require("../../server/plugins/tools/adminpanel/Layout.AdminPanel");
 
 // A clickable row's options name the row ("Teleport Varrock"), without its label's detail; a
 // section title has no options. Widget text is no menu target, so the runtime has to name it.
+// (The ::bots window is not here: it fills fixed row widgets from the server, not a custom list.)
 const LISTS: Array<[string, any]> = [
     ["teleports", Teleports.buildInterface(["All"])],
     ["grouping", Grouping.buildInterface()],
-    ["player bots", Bots.buildBrowserInterface()],
     ["admin panel", Admin.buildInterface()],
 ];
 

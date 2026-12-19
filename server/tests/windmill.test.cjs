@@ -24,8 +24,12 @@ function miller() {
   const player = new Player(null);
   const messages = [];
   const varbits = new Map();
+  const sounds = [];
+  player.setRegistered(true);
   const sender = new Proxy(
-    { sendVarbit: (id, value) => { varbits.set(id, value); return sender; } },
+    { sendVarbit: (id, value) => { varbits.set(id, value); return sender; },
+      sendSound: (id) => { sounds.push(id); return sender; },
+      sendTypedMessage: (_type, message) => { messages.push(message); return sender; } },
     { get: (target, key) => target[key] ?? (() => sender) }
   );
   player.getPacketSender = () => sender;
@@ -36,7 +40,7 @@ function miller() {
     return { player, object, objectId: id, location: { x: 3166, y: 3307, z: 2 }, handled: false };
   }
   return {
-    player, messages, inventory, varbits,
+    player, messages, inventory, varbits, sounds,
     add: (id, amount = 1) => inventory.add(new core.Item(id, amount), false),
     use(id, objectId = hopper) {
       const itemSlot = inventory.getSlotForItemId(id);
@@ -55,9 +59,20 @@ test('using grain fills the hopper once and permits the existing milling action'
   m.add(Items.GRAIN, 2);
   assert.equal(m.use(Items.GRAIN), true);
   assert.equal(m.inventory.getAmount(Items.GRAIN), 1);
+  // rsprox 3181/1718: the grain goes at once; the message and sound 2576 two ticks later, the next step a tick after.
+  const queue = m.player.getMovementQueue();
+  assert.deepEqual(m.messages, []);
+  assert.equal(queue.isMovementBlocked(), true);
+  core.TaskManager.process();
+  assert.deepEqual(m.messages, []);
+  core.TaskManager.process();
   assert.deepEqual(m.messages, [
     'You put the grain in the hopper. You should now pull the lever nearby to operate the hopper.',
   ]);
+  assert.deepEqual(m.sounds, [2576]);
+  assert.equal(queue.isMovementBlocked(), true);
+  core.TaskManager.process();
+  assert.equal(queue.isMovementBlocked(), false);
   assert.equal(m.use(Items.GRAIN), true);
   assert.equal(m.inventory.getAmount(Items.GRAIN), 1, 'a full hopper does not consume more grain');
   assert.equal(m.messages.at(-1), 'There is already grain in the hopper.');
@@ -120,8 +135,12 @@ test('emptying the bin zeroes the count it wrote', () => {
   assert.equal(m.use(Items.GRAIN), true);
   assert.equal(m.click(controls, 'Operate'), true);
   assert.equal(m.varbits.get(4920), 1);
+  // rsprox 3181: from beside the controls, the count, sounds and spam line all come on the click tick.
+  assert.deepEqual(m.sounds.slice(-3), [2400, 2579, 2400]);
   const potOfFlour = m.inventory.getAmount(Items.POT_OF_FLOUR);
   assert.equal(m.click(bin, 'Empty'), true);
+  assert.equal(m.sounds.at(-1), 2584);
+  assert.equal(m.messages.at(-1), 'You fill a pot with the last of the flour in the bin.');
   assert.equal(m.inventory.getAmount(Items.POT_OF_FLOUR), potOfFlour + 1, 'a flour leaves the bin');
   assert.equal(m.varbits.get(4920), 0, 'the count returns to zero');
   assert.equal(m.varbits.get(5325), 0, 'and the bin flag with it');

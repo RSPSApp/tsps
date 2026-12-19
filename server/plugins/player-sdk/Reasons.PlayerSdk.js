@@ -174,7 +174,7 @@ const REASONS = Object.freeze({
   "queries.canAttack": "derived from read.isPlayer, read.dying, read.healthRatio, queries.inMulti, read.attacker, read.location, ...",
   "queries.canBurn": "a rule over constants, the cache and the map (no live read)",
   "queries.canCast": "derived from read.spellbook, read.inventory, read.equipment, read.level",
-  "queries.canPray": "derived from read.level, read.maxLevel",
+  "queries.canPray": "derived from read.level, read.maxLevel, read.getVarbit",
   "queries.canReachEntity": "derived from read.location, read.npcId",
   "queries.canReachObject": "a rule over constants, the cache and the map (no live read)",
   "queries.canTeleport": "derived from read.busy, queries.movementBlocked, queries.inWilderness, queries.wildernessLevel, read.teleblocked",

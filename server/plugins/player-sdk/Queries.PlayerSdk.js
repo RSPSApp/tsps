@@ -43,6 +43,20 @@ const WORN_SLOT_IDS = [0, 1, 2, 3, 4, 5, 7, 9, 10]; // the equipment slots a cli
 const BANK_GROUP = 12; // the bank interface (`bankmain` in the cache)
 const EFFECT_VENGEANCE = 157;
 const EFFECT_TELE_BLOCK = 161;
+// The prayer book's unlock varbits (cache names), as PrayerUnlocks sends them: [PrayerData name, varbit, value when unlocked].
+const KNIGHT_WAVES_COMPLETE = 8;
+const UNLOCK_VARBITS = [
+  ["CHIVALRY", 3909, KNIGHT_WAVES_COMPLETE], // kr_knightwaves_state
+  ["PIETY", 3909, KNIGHT_WAVES_COMPLETE], // kr_knightwaves_state
+  ["RIGOUR", 5451], // prayer_rigour_unlocked
+  ["AUGURY", 5452], // prayer_augury_unlocked
+  ["PRESERVE", 5453], // prayer_preserve_unlocked
+];
+// [PrayerHandler slot, varbit, Prayer level]: the scroll upgrades that replace a slot (Wiki: Deadeye 62, Mystic Vigour 63).
+const SLOT_UPGRADE_VARBITS = [
+  ["EAGLE_EYE", 16097, 62], // prayer_deadeye_unlocked
+  ["MYSTIC_MIGHT", 16098, 63], // prayer_mystic_vigour_unlocked
+];
 
 /** A player as a client knows it: only what the SDK built from the packets, anything else throws instead of reaching a server object. */
 function clientPlayer(known) {
@@ -984,14 +998,28 @@ class ClientQueries {
   }
 
   /**
-   * Whether the player could switch a prayer (by id) on now: it has Prayer points, the level,
-   * and whatever else the prayer asks (a quest, an unlock, the world's rules).
+   * Whether the player could switch a prayer (by id) on now: it has Prayer points, the Prayer and Defence levels, and the
+   * unlock its slot needs as the prayer book shows it (the Knight Waves, a prayer scroll).
    */
   canPray(handle, prayerId) {
-    const data = this.core.PrayerData.prayerData.get(prayerId);
+    const { PrayerData, PrayerHandler } = this.core;
+    const data = PrayerData.prayerData.get(prayerId);
     if (!data || this.level(handle, "prayer") <= 0) return false;
-    if (this.maxLevel(handle, "prayer") < data.requirement) return false;
-    const defence = data === this.core.PrayerData.CHIVALRY ? 65 : [this.core.PrayerData.PIETY, this.core.PrayerData.RIGOUR, this.core.PrayerData.AUGURY].includes(data) ? 70 : 0;
+    // The unlocks the prayer book greys slots out by: the varbits the server sends this client
+    // (PrayerUnlocks syncUnlocks, which also sends "unlocked" wherever a mode hands them out).
+    // Area and fight bans are left to the game's refusal when the player clicks.
+    const view = this.#clientState(handle);
+    const varbit = (id) => require("./ClientView.PlayerSdk").varbitOf(view.widgets.vars, id);
+    let requirement = data.requirement;
+    if (view) {
+      const locked = UNLOCK_VARBITS.find(([name]) => PrayerData[name] === data);
+      if (locked && varbit(locked[1]) !== (locked[2] ?? 1)) return false;
+      // A read Deadeye / Mystic Vigour scroll turns the Eagle Eye / Mystic Might slot into the upgrade, at its level.
+      const upgrade = SLOT_UPGRADE_VARBITS.find(([slot]) => PrayerHandler[slot] === data.prayerId);
+      if (upgrade && varbit(upgrade[1]) === 1) requirement = upgrade[2];
+    }
+    if (this.maxLevel(handle, "prayer") < requirement) return false;
+    const defence = data === PrayerData.CHIVALRY ? 65 : [PrayerData.PIETY, PrayerData.RIGOUR, PrayerData.AUGURY].includes(data) ? 70 : 0;
     return this.maxLevel(handle, "defence") >= defence;
   }
 

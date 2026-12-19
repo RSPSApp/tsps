@@ -145,10 +145,11 @@ const SCRIPTED = new Map([
       KCH5mX: { take: [["POT_OF_FLOUR", 1]] },
     },
   }],
-  // Al Kharid: silk at 3 coins, or 2 after haggling.
+  // Al Kharid: silk at 3 coins, or 2 after haggling. Paid on the "You buy some silk" box, not the later
+  // receive step: rsprox 232/03169 (world 367) shows the box and the silk in the same tick (3945, 4040).
   ["Silk trader", {
     conditions: { f8mJhp: coinsAtLeast(2), "13HCow": coinsBelow(2), pMw6wc: coinsAtLeast(3), "4lSDFL": coinsBelow(3) },
-    steps: { NirMRI: { pay: 2, give: [["SILK", 1]] }, "1lib8I": { pay: 3, give: [["SILK", 1]] } },
+    steps: { eEkQ65: { pay: 2, give: [["SILK", 1]] }, GZnaVK: { pay: 3, give: [["SILK", 1]] } },
   }],
   // Hosidius: a spare tinderbox for anyone without one.
   ["Smoggy", {

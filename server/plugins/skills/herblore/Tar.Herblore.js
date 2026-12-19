@@ -4,7 +4,8 @@
  * action of 3-tick mining (Tick manipulation): starting it sets the shared skilling timer (`skills:delay`), so a rock
  * clicked next rolls when it runs out, whatever the pickaxe.
  * rsprox 2348 tick 92-93: a harralander used on the swamp tar without a pestle and mortar answers "You need a pestle &
- * mortar to mix the herb into the swamp tar." (an object box). The success feedback and the level message are ours.
+ * mortar to mix the herb into the swamp tar." in an object box showing the pestle and mortar (rsprox 2348 tick 93:
+ * objectbox if_setobject pestle_and_mortar). The success feedback and the level message are ours.
  */
 const Common = require("./Common.Herblore");
 const SkillActions = require("../SkillActions");
@@ -27,6 +28,12 @@ function recipeFor(herbId) {
   return TARS.find((entry) => entry.herbs.some((name) => ids[name] === herbId));
 }
 
+function pestleBox(player) {
+  const { DialogueChainBuilder, ItemStatementDialogue } = Common.core;
+  player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(
+    new ItemStatementDialogue(0, Common.core.ItemIdentifiers.PESTLE_AND_MORTAR, NEED_PESTLE)));
+}
+
 function attach(api) {
   const ids = () => Common.core.ItemIdentifiers;
   api.onItemOnItem((event) => {
@@ -45,7 +52,7 @@ function attach(api) {
     const inventory = player.getInventory();
     const herbId = ids()[recipe.herbs.find((name) => Common.plainAmount(inventory, ids()[name]) > 0)] ?? -1;
     if (inventory.getAmount(ids().PESTLE_AND_MORTAR) <= 0) {
-      Common.mesbox(player, NEED_PESTLE);
+      pestleBox(player);
       return;
     }
     if (Common.plainAmount(inventory, swamp) < TAR_PER_MAKE || herbId < 0) {

@@ -115,8 +115,12 @@ container's and furnace's Inspect (the Wiki's examine text), and Fill-jug/Fill w
 
 ## Recorded differences
 
-- Undor's later greetings ("Hello there [laddie/lassie]." in his talking-again variants) keep the Wiki's
-  wording: no capture plays them.
+- Undor's greetings and hammer question take the comma before [laddie/lassie], as 243/922981 and 923305
+  play them (osrsreboxed-db#222). His talking-again variants are not captured; they take the comma because
+  the Wiki repeats the captured line there.
+- Not yet: "Hello there [laddie/lass]." (the Undor page, before and after the quest) and "Until next time
+  [laddie/lass]." (both pages) still lack the comma that 233/03265 plays ("Hello there, laddie.", "Until next
+  time, laddie."). That needs an osrsreboxed-db data fix and a re-import.
 - Ignisia's first-talk menu on live is "Tell me about the Wintertodt.|Tell me about the Pyromancers.|Tell
   me about yourself.|That's all thanks." (26955); the transcript's has "What can I do to help?" and "I'm
   fine thanks.". Her page is Wintertodt's and is left as the Wiki has it.

@@ -1059,7 +1059,7 @@ This table lists bundled plugins that have a description. The world config page 
 | `RandomEvents` | RandomEvents | npcs | yes | Random events: Genie, Drill Demon, Mime, Maze, Pillory and others, plus the Lamp and Book of Knowledge; owner-only ::randevt tests them. |
 | `RedberryAntelope` | RedberryAntelope | npcs | yes | Viero's redberry antelope request: Marla cooks it from raw sunlight antelope and redberries. (members only) |
 | `Revenants` | Revenants | npcs | yes | Revenant combat, the shared revenant drop table, bracelet of ethereum, ancient artefact dismantling and cave-trader exchanges, amulet of avarice and Revenant maledictus. (members only) |
-| `RickEscapeCrystals` | RickEscapeCrystals | npcs | yes | Rick in the Wizards' Tower sells escape crystals on members worlds through Talk-to and the unlocked Buy-crystals shortcut. The price is 75,000 coins until the updated dialogue is imported. |
+| `RickEscapeCrystals` | RickEscapeCrystals | npcs | yes | Rick in the Wizards' Tower sells escape crystals on members worlds through Talk-to and the unlocked Buy-crystals shortcut. The price is 10,000 coins. |
 | `RisingSunInn` | RisingSunInn | npcs | yes | Lets players talk to Emily across the Rising Sun Inn bar. |
 | `RogueTrader` | RogueTrader | npcs | yes | Ali Morrisane's Rogue Trader errands after The Feud (runes, blackjacks, clothes) that unlock his stock and cheaper magic carpets. (members only) |
 | `RomilyWeaklax` | RomilyWeaklax | npcs | yes | Romily Weaklax's pie-baking errands in the Cooks' Guild. (members only) |

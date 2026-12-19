@@ -390899,7 +390899,7 @@
                       ]
                     },
                     {
-                      "text": "Ok, I'll go do that then.",
+                      "text": "Ok, I'll do that then.",
                       "steps": [
                         {
                           "player": "Ok, I'll do that then."
@@ -391008,7 +391008,7 @@
                               "steps": [
                                 {
                                   "type": "call",
-                                  "branch": "jump-aa61897514297342"
+                                  "branch": "jump-3cf0e2919a182a3e"
                                 }
                               ]
                             }
@@ -391399,7 +391399,7 @@
           "type": "end"
         }
       ],
-      "jump-aa61897514297342": [
+      "jump-3cf0e2919a182a3e": [
         {
           "player": "Ok, I'll do that then."
         },
@@ -1040229,11 +1040229,11 @@
                 },
                 {
                   "type": "condition",
-                  "text": "If the player has at least 75,000 coins:",
+                  "text": "If the player has at least 10,000 coins:",
                   "steps": [
                     {
                       "type": "choice",
-                      "prompt": "Buy an escape crystal for 75000 coins?",
+                      "prompt": "Buy an escape crystal for 10000 coins?",
                       "options": [
                         {
                           "text": "Yes",
@@ -1040241,7 +1040241,7 @@
                             {
                               "type": "action",
                               "text": "Player is prompted to select how many to purchase.",
-                              "id": "2-6fPe"
+                              "id": "czUD8Y"
                             }
                           ]
                         },
@@ -1040256,17 +1040256,17 @@
                       ]
                     }
                   ],
-                  "id": "z2Tf9e"
+                  "id": "gcH_RG"
                 },
                 {
                   "type": "condition",
-                  "text": "If the player does not have at least 75,000 coins:",
+                  "text": "If the player does not have at least 10,000 coins:",
                   "steps": [
                     {
-                      "npc": "It looks like you can't afford any crystals. They cost 75000 coins each."
+                      "npc": "It looks like you can't afford any crystals. They cost 10000 coins each."
                     }
                   ],
-                  "id": "bI1gNt"
+                  "id": "g8OJga"
                 }
               ],
               "id": "m9d-tt"
@@ -1040305,7 +1040305,7 @@
                   "npc": "Although you cannot technically take them into the Gauntlet, if you enable the feature that teleports you if you zone out and have a crystal on you when entering, it will continue to work within."
                 },
                 {
-                  "npc": "So, would you like to buy one? They cost 75000 gold each!"
+                  "npc": "So, would you like to buy one? They cost 10000 gold each!"
                 },
                 {
                   "type": "choice",
@@ -1040321,25 +1040321,25 @@
                         },
                         {
                           "type": "condition",
-                          "text": "If the player has at least 75,000 coins:",
+                          "text": "If the player has at least 10,000 coins:",
                           "steps": [
                             {
                               "type": "action",
                               "text": "Player is prompted to select how many to purchase.",
-                              "id": "hBGD3t"
+                              "id": "Lh_qEV"
                             }
                           ],
-                          "id": "DCbFZw"
+                          "id": "--y-g5"
                         },
                         {
                           "type": "condition",
-                          "text": "If the player does not have at least 75,000 coins:",
+                          "text": "If the player does not have at least 10,000 coins:",
                           "steps": [
                             {
-                              "npc": "It looks like you can't afford any crystals. They cost 75000 coins each."
+                              "npc": "It looks like you can't afford any crystals. They cost 10000 coins each."
                             }
                           ],
-                          "id": "j21U5J"
+                          "id": "SA5EyV"
                         }
                       ]
                     },
@@ -1040371,7 +1040371,7 @@
                   "npc": "Although you cannot technically take them into the Gauntlet, if you enable the feature that teleports you if you zone out and have a crystal on you when entering, it will continue to work within."
                 },
                 {
-                  "npc": "So, would you like to buy one? They cost 75000 gold each!"
+                  "npc": "So, would you like to buy one? They cost 10000 gold each!"
                 },
                 {
                   "type": "choice",
@@ -1040489,7 +1040489,7 @@
                           "npc": "They also now work in any place a ring of life would. Talking about rings of life, they can also act just like one if you configure them to be so."
                         },
                         {
-                          "npc": "So, would you like to buy one? They cost 75000 gold each!"
+                          "npc": "So, would you like to buy one? They cost 10000 gold each!"
                         },
                         {
                           "type": "choice",
@@ -1040513,7 +1040513,7 @@
                                   "steps": [
                                     {
                                       "type": "call",
-                                      "branch": "jump-32b345d3529c8a7d"
+                                      "branch": "jump-77d0ce0ddf959996"
                                     }
                                   ]
                                 }
@@ -1040627,7 +1040627,7 @@
                           "steps": [
                             {
                               "type": "call",
-                              "branch": "jump-10b4df790ebddca9"
+                              "branch": "jump-af19c67a3341f339"
                             }
                           ]
                         }
@@ -1040661,7 +1040661,7 @@
                   "steps": [
                     {
                       "type": "call",
-                      "branch": "jump-10b4df790ebddca9"
+                      "branch": "jump-af19c67a3341f339"
                     }
                   ]
                 }
@@ -1040676,7 +1040676,7 @@
                   "steps": [
                     {
                       "type": "call",
-                      "branch": "jump-32b345d3529c8a7d"
+                      "branch": "jump-77d0ce0ddf959996"
                     }
                   ]
                 }
@@ -1040796,7 +1040796,7 @@
                   "npc": "They also now work in any place a ring of life would. Talking about rings of life, they can also act just like one if you configure them to be so."
                 },
                 {
-                  "npc": "So, would you like to buy one? They cost 75000 gold each!"
+                  "npc": "So, would you like to buy one? They cost 10000 gold each!"
                 },
                 {
                   "type": "choice",
@@ -1040820,7 +1040820,7 @@
                           "steps": [
                             {
                               "type": "call",
-                              "branch": "jump-32b345d3529c8a7d"
+                              "branch": "jump-77d0ce0ddf959996"
                             }
                           ]
                         }
@@ -1040908,7 +1040908,7 @@
           ]
         }
       ],
-      "jump-32b345d3529c8a7d": [
+      "jump-77d0ce0ddf959996": [
         {
           "player": "Which places can the Escape crystal teleport me out of?"
         },
@@ -1040919,7 +1040919,7 @@
           "npc": "Although you cannot technically take them into the Gauntlet, if you enable the feature that teleports you if you zone out and have a crystal on you when entering, it will continue to work within."
         },
         {
-          "npc": "So, would you like to buy one? They cost 75000 gold each!"
+          "npc": "So, would you like to buy one? They cost 10000 gold each!"
         },
         {
           "type": "choice",
@@ -1040935,28 +1040935,28 @@
                 },
                 {
                   "type": "condition",
-                  "text": "If the player has at least 75,000 coins:",
+                  "text": "If the player has at least 10,000 coins:",
                   "steps": [
                     {
                       "type": "action",
                       "text": "Player is prompted to select how many to purchase.",
-                      "id": "hBGD3t"
+                      "id": "Lh_qEV"
                     }
                   ],
-                  "id": "DCbFZw"
+                  "id": "--y-g5"
                 },
                 {
                   "type": "condition",
-                  "text": "If the player does not have at least 75,000 coins:",
+                  "text": "If the player does not have at least 10,000 coins:",
                   "steps": [
                     {
-                      "npc": "It looks like you can't afford any crystals. They cost 75000 coins each."
+                      "npc": "It looks like you can't afford any crystals. They cost 10000 coins each."
                     },
                     {
                       "type": "end"
                     }
                   ],
-                  "id": "j21U5J"
+                  "id": "SA5EyV"
                 }
               ]
             },
@@ -1041001,17 +1041001,17 @@
           "id": "-IfISm"
         }
       ],
-      "jump-10b4df790ebddca9": [
+      "jump-af19c67a3341f339": [
         {
           "npc": "Yes! Of course."
         },
         {
           "type": "condition",
-          "text": "If the player has at least 75,000 coins:",
+          "text": "If the player has at least 10,000 coins:",
           "steps": [
             {
               "type": "choice",
-              "prompt": "Buy an escape crystal for 75000 coins?",
+              "prompt": "Buy an escape crystal for 10000 coins?",
               "options": [
                 {
                   "text": "Yes",
@@ -1041019,7 +1041019,7 @@
                     {
                       "type": "action",
                       "text": "Player is prompted to select how many to purchase.",
-                      "id": "2-6fPe"
+                      "id": "czUD8Y"
                     }
                   ]
                 },
@@ -1041034,20 +1041034,20 @@
               ]
             }
           ],
-          "id": "z2Tf9e"
+          "id": "gcH_RG"
         },
         {
           "type": "condition",
-          "text": "If the player does not have at least 75,000 coins:",
+          "text": "If the player does not have at least 10,000 coins:",
           "steps": [
             {
-              "npc": "It looks like you can't afford any crystals. They cost 75000 coins each."
+              "npc": "It looks like you can't afford any crystals. They cost 10000 coins each."
             },
             {
               "type": "end"
             }
           ],
-          "id": "bI1gNt"
+          "id": "g8OJga"
         }
       ],
       "jump-ad3c8a2fd25c3f2c": [
@@ -1354369,7 +1354369,7 @@
         {
           "type": "line",
           "speaker": "Undor",
-          "text": "Well hello there [laddie/lassie].",
+          "text": "Well hello there, [laddie/lassie].",
           "speaker_ids": [
             8544,
             8545
@@ -1354641,7 +1354641,7 @@
         {
           "type": "line",
           "speaker": "Undor",
-          "text": "Hello there [laddie/lassie].",
+          "text": "Hello there, [laddie/lassie].",
           "speaker_ids": [
             8544,
             8545
@@ -1354728,7 +1354728,7 @@
                 {
                   "type": "line",
                   "speaker": "Undor",
-                  "text": "Have you got Dinh's Hammer yet [laddie/lassie]?",
+                  "text": "Have you got Dinh's Hammer yet, [laddie/lassie]?",
                   "speaker_ids": [
                     8544,
                     8545
@@ -1354936,7 +1354936,7 @@
         {
           "type": "line",
           "speaker": "Undor",
-          "text": "Hello there [laddie/lassie].",
+          "text": "Hello there, [laddie/lassie].",
           "speaker_ids": [
             8544,
             8545
@@ -1355023,7 +1355023,7 @@
                 {
                   "type": "line",
                   "speaker": "Undor",
-                  "text": "Have you got Dinh's Hammer yet [laddie/lassie]?",
+                  "text": "Have you got Dinh's Hammer yet, [laddie/lassie]?",
                   "speaker_ids": [
                     8544,
                     8545
@@ -1355131,7 +1355131,7 @@
         {
           "type": "line",
           "speaker": "Undor",
-          "text": "Hello there [laddie/lassie].",
+          "text": "Hello there, [laddie/lassie].",
           "speaker_ids": [
             8544,
             8545
@@ -1390452,7 +1390452,7 @@
         {
           "type": "line",
           "speaker": "Scout",
-          "text": "Hmm, I left one of them near a haunted wood - the trees kept trying to hit us. One scout headed for the jungle and the other for the gnomes."
+          "text": "Hmm, I left one of them near a haunted wood - the trees kept trying to hit us. One scout headed for a jungle and the other for the gnomes."
         }
       ],
       "the-four-scouts-when-the-last-scout-is-found": [
@@ -1521849,7 +1521849,7 @@
                 {
                   "type": "line",
                   "speaker": "Koftik",
-                  "text": "Okay traveller, I'll catch up with you by the bridge.",
+                  "text": "Very well adventurer. Head on in when you're ready. You'll soon come to a bridge, I will catch up with you there.",
                   "speaker_ids": [
                     3413,
                     8976
@@ -1521942,8 +1521942,8 @@
       "the-underground-pass-entering-the-cave-entrance": [
         {
           "type": "message",
-          "text": "You cautiously enter the cave...",
-          "id": "VnOLkq"
+          "text": "You cautiously enter the Underground Pass...",
+          "id": "Fqokbn"
         },
         {
           "type": "action",
@@ -1525230,6 +1525230,21 @@
             },
             {
               "type": "condition",
+              "text": "With the doll:",
+              "steps": [
+                {
+                  "type": "message",
+                  "text": "You search the remains of the tomb and find the ashes of Iban's corpse. You smear them over the doll.",
+                  "id": "EQEKyC"
+                },
+                {
+                  "type": "end"
+                }
+              ],
+              "id": "Td624O"
+            },
+            {
+              "type": "condition",
               "text": "Without open inventory space:",
               "steps": [
                 {
@@ -1525379,6 +1525394,21 @@
               "id": "5zJ9yh"
             },
             {
+              "type": "condition",
+              "text": "With the doll:",
+              "steps": [
+                {
+                  "type": "message",
+                  "text": "The chest opens and inside you find a strange dark liquid. You pour it over the doll.",
+                  "id": "qZxqD_"
+                },
+                {
+                  "type": "end"
+                }
+              ],
+              "id": "T3_vks"
+            },
+            {
               "type": "message",
               "text": "The chest opens and inside you find a strange dark liquid.",
               "id": "CTTjHR"
@@ -1525458,6 +1525488,26 @@
         }
       ],
       "the-underground-pass-searching-the-cage-with-the-dove": [
+        {
+          "type": "condition",
+          "text": "With the doll while wearing the gauntlets:",
+          "steps": [
+            {
+              "type": "message",
+              "text": "You search the cage and find Iban's dove. You smear the remains over the doll.",
+              "id": "Hv5o7l"
+            },
+            {
+              "type": "message",
+              "text": "The soulless being bites into your arm but Klank's gauntlets protect you.",
+              "id": "PgjR7D"
+            },
+            {
+              "type": "end"
+            }
+          ],
+          "id": "SUmfDE"
+        },
         {
           "type": "condition",
           "text": "With a full inventory:",

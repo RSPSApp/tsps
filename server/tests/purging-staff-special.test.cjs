@@ -488,3 +488,18 @@ test("only the hit that brings the demon to 0 rewards, even with two splats", ()
   assert.equal(player.getSpecialPercentage(), 70, "refunded once");
   assert.equal(player.getCombat().getAttackDelay(), 0);
 });
+
+test("after a cast that does not kill, the player keeps the target and the temporary cast is cleared", (t) => {
+  const f = ready(t);
+  const target = demon();
+  const combat = f.p.getCombat();
+  assert.equal(f.method.canAttack(f.p, target), true);
+  const spell = combat.getCastSpell();
+  combat.attack(target);
+  f.method.start(f.p, target);
+  f.method.hits(f.p, target);
+  f.method.finished(f.p, target);
+  assert.equal(combat.getTarget(), target, "live 235/03323 tick 6418: the staff keeps fighting in melee");
+  assert.equal(combat.getCastSpell(), null, "the one-off demonbane cast is not kept");
+  assert.equal(combat.getPreviousCast(), spell, "recorded for the cast's effects");
+});

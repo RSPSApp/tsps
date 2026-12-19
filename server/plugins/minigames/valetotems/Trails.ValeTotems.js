@@ -166,7 +166,7 @@ function registerTrailArea() {
 /**
  * Wiki (Ent seed): used on an ent, it is exchanged for a bird nest (ring, seeds or one of three
  * eggs or a clue nest; woodcutting's ids). Only the Vale Totems ents take one. ponytail: equal odds
- * over the six, the Wiki gives none; the Wiki names no clue tier, so it is a beginner clue nest, and a
+ * over the six, the Wiki gives none; the Wiki's only tier hint is the beginner icon, so it is a beginner clue nest, and a
  * player who cannot hold one gets another nest instead. The clue nest comes from Woodcutting's own award
  * ("woodcutting:give-clue-nest"): the scroll box and an empty nest after X Marks the Spot.
  * "vale-totems:ent-seed-exchanged" { player }.

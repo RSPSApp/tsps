@@ -97,9 +97,9 @@ tornado appears a tick after (348 of 348). Wiki: it prays again "if this prayer 
 trigger triple prayers"; an orange tornado joins at each threshold. The recording agrees on the
 timing: 221 of 348 come on the crossing tick (1158's player attacked every tick), the rest 1-22 ticks
 later. The Wiki's "if this prayer has been disabled" is not seen: 1158's player used the special once
-(tick 35328) and otherwise never took the prayer down, and the animation, head icon and 6-tick delay
-still came at every threshold (the 333 of 333 includes the three thresholds after that one special), so
-the server does them with the prayer up too.
+(tick 35328) and otherwise never took the prayer down, and the animation and head icon still came at
+every threshold (333 of 333, including the three thresholds after that one special) and the 6-tick delay
+at 331 of 333, so the server does them with the prayer up too.
 
 **The floor** starts 7 ticks into the fight (111 of 111). Each pattern starts as the last one
 clears (755 of 755): crimson then orange for 8 then 14 (the first, 118 of 118), 7 then 10 above

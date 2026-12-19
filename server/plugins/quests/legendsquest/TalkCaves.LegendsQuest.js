@@ -334,6 +334,8 @@ function register(api, common) {
   /** Live changes the one Ungadulu for everyone; he is himself again once the conversation is gone. */
   const possessed = new WeakMap();
   const SCENE_CHECKS = 5; // of two ticks each
+  const HELD_CHECKS = 25; // Ours: he is everyone's, so one box left open does not keep him changed
+  const heldChecks = new WeakMap();
   function transform(player, npc, bad) {
     if (!npc || typeof npc.setNpcTransformationId !== "function") return;
     if (!bad) {
@@ -342,6 +344,7 @@ function register(api, common) {
       return;
     }
     npc.setNpcTransformationId(NPC.UNGADULU_POSSESSED);
+    heldChecks.set(npc, 0);
     if (possessed.has(npc)) { possessed.set(npc, player); return; }
     possessed.set(npc, player);
     // A scene between two boxes is a few ticks; one that another dialogue has cut off does not hold him for good.
@@ -353,7 +356,9 @@ function register(api, common) {
       const here = owner.isRegistered?.() !== false && state?.npc === npc;
       const chat = here && (owner.getDialogueManager().getCurrent?.() || api.core.MultiChatboxPrompt?.getPending?.(owner));
       idle = chat ? 0 : idle + 1;
-      const open = chat || (here && state.scene && idle <= SCENE_CHECKS);
+      const held = (heldChecks.get(npc) ?? 0) + 1;
+      heldChecks.set(npc, held);
+      const open = held <= HELD_CHECKS && (chat || (here && state.scene && idle <= SCENE_CHECKS));
       if (!open) return transform(owner, npc, false);
       common.worldLater(2, watch);
     };

@@ -182,9 +182,9 @@ function register(api, common) {
         if (form(player) === LOC.YOMMI_BABY) setForm(player, tile, LOC.YOMMI_SAPLING);
       } },
       { wait: 2 },
-    ], { onFinish: (completed) => {
-      // Cut short (death, a teleport): the seed sown grows on as it would have, one still in the hand does not.
-      if (!completed && form(player) === LOC.YOMMI_BABY) setForm(player, tile, sown ? LOC.YOMMI_SAPLING : 0);
+    ], { onFinish: () => {
+      // Cut short (death, a teleport, a logout): the seed sown grows on as it would have, one still in the hand does not.
+      if (form(player) === LOC.YOMMI_BABY) setForm(player, tile, sown ? LOC.YOMMI_SAPLING : 0);
     } });
   }
 

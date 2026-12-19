@@ -636,7 +636,13 @@ function register(api, common) {
    * All seven gems are in and the show is not running: it was cut short (death, a teleport, a logout). Ours:
    * the book then comes at the next login in the room, or as any rock is used.
    */
-  const bookDue = (player) => !gemView(player).show && (common.attr(player, ATTR.GEMS) & ALL_GEMS) === ALL_GEMS;
+  function bookDue(player) {
+    if (gemView(player).show || (common.attr(player, ATTR.GEMS) & ALL_GEMS) !== ALL_GEMS) return false;
+    // The older plugin kept the seven flags after giving the book: those saves are owed nothing.
+    if (!common.ownsAnywhere(player, ITEM.BINDING_BOOK) && common.stage(player) <= STAGE.BOOK_USED) return true;
+    common.setAttr(player, ATTR.GEMS, 0);
+    return false;
+  }
 
   function login({ player }) {
     const here = player.getLocation();

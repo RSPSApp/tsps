@@ -484,6 +484,10 @@ function createCommon(api) {
    * player's: the world's loc and its clipping stay as they are for everybody else.
    */
   const ownLocs = createOwnLocs(api, later);
+  /** Carried or in the bank. */
+  const ownsAnywhere = (player, itemId) => has(player, itemId)
+    || (player.getBanks?.() ?? []).some((bank) => (bank?.getAmount?.(itemId) ?? 0) > 0);
+
   /** A ground item only this player sees, as live's obj_add_specific; `ticks` is its lifetime. */
   function privateItem(player, itemId, [x, y, z = 0], ticks, amount = 1) {
     return ItemOnGroundManager.registerLocation(player, new Item(itemId, amount), new Location(x, y, z), player.getPrivateArea?.() ?? null,
@@ -544,7 +548,7 @@ function createCommon(api) {
     play, chain, mesbox, itemBox, doubleBox, menu, closeChat,
     later, worldLater, run, isBusy, busy,
     anim, gfx, tileGfx, sound, message, spam, moveTo, at, hit, shout, fade,
-    ownLocs, privateItem, spawn, findSpawn, despawn, questComplete,
+    ownsAnywhere, ownLocs, privateItem, spawn, findSpawn, despawn, questComplete,
   };
 }
 

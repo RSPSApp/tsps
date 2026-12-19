@@ -199,8 +199,7 @@ function register(api, common) {
     && location.getY() >= CAVES.minY && location.getY() <= CAVES.maxY;
   const distance = ([ax, ay], [bx, by]) => Math.max(Math.abs(ax - bx), Math.abs(ay - by));
   const level = (player, skill) => player.getSkillManager().getCurrentLevel(skill);
-  const ownsAnywhere = (player, itemId) => common.has(player, itemId)
-    || (player.getBanks?.() ?? []).some((bank) => (bank?.getAmount?.(itemId) ?? 0) > 0);
+  const { ownsAnywhere } = common;
   const alive = (npc) => npc && npc.isRegistered?.() !== false && npc.getHitpoints?.() > 0;
 
   function dropPool(player) {

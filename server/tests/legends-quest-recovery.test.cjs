@@ -192,9 +192,27 @@ test("Ungadulu is himself again for everyone after another dialogue cuts his pos
   await H.continueLine(f);
   assert.equal(npc.getNpcTransformationId(), NPC.UNGADULU_POSSESSED);
   await H.itemOption(f, ITEM.SKETCH, "Look");
-  await escape(f);
-  ticks(f, 16);
-  assert.notEqual(npc.getNpcTransformationId(), NPC.UNGADULU_POSSESSED);
+  ticks(f, 60);
+  assert.notEqual(npc.getNpcTransformationId(), NPC.UNGADULU_POSSESSED, "with the sketch's box still open");
+});
+
+test("the book in the bank counts as owned: no second one at the rocks", async (t) => {
+  const f = player(t, { stage: STAGE.SACRED_WATER, at: BY_ROCK, attrs: { [ATTR.RUNES]: 5, [ATTR.GEMS]: 0x7f } });
+  f.player.getBank(0).adds(ITEM.BINDING_BOOK, 1);
+  assert.equal(f.player.getBank(0).getAmount(ITEM.BINDING_BOOK), 1);
+  await click(f, LOC.CARVED_ROCK, ROCK, "Search", 3);
+  assert.equal(onFloor(f, ITEM.BINDING_BOOK, BOOK), null);
+  assert.equal(attr(f, ATTR.GEMS), 0);
+});
+
+test("a save of the older plugin, its seven gem flags still set, is owed no second book", async (t) => {
+  for (const [stageNow, items] of [[STAGE.BOOK_USED, [ITEM.BINDING_BOOK]], [STAGE.COMPLETE, []]]) {
+    const f = player(t, { stage: stageNow, at: BY_ROCK, attrs: { [ATTR.RUNES]: 5, [ATTR.GEMS]: 0x7f }, items });
+    const g = relog(t, f, BY_ROCK);
+    ticks(g, 4);
+    assert.equal(onFloor(g, ITEM.BINDING_BOOK, BOOK), null);
+    assert.equal(attr(g, ATTR.GEMS), 0);
+  }
 });
 
 test("Investigate from inside the flames: the Wiki's menu, and the leap out", async (t) => {
@@ -238,6 +256,12 @@ test("planting cut short: the seed in the hand leaves bare soil, the sown one gr
     ticks(f, 3);
     assert.equal(common.units.jungle.yommiForm(f.player), form, `cut after ${wait}`);
     assert.equal(count(f, ITEM.YOMMI_SEEDS_GERMINATED), seeds);
+
+    const out = player(t, { stage: STAGE.SOURCE_WATER, at: [soil[0] - 1, soil[1], 0], items: [[ITEM.YOMMI_SEEDS_GERMINATED, 2], ITEM.BLESSED_BOWL_PURE] });
+    await use(out, ITEM.YOMMI_SEEDS_GERMINATED, LOC.FERTILE_SOIL, soil, wait);
+    const back = relog(t, out, [soil[0] - 1, soil[1], 0]);
+    assert.equal(common.units.jungle.yommiForm(back.player), form, `logged out after ${wait}`);
+    assert.equal(count(back, ITEM.YOMMI_SEEDS_GERMINATED), seeds);
   }
 });
 

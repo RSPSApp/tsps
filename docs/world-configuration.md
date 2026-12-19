@@ -2,7 +2,8 @@
 
 World settings live in `server/data/definitions/world.json`. A deployment can override them in
 `server/data/definitions/world.local.json`; ordinary top-level values in the local file
-replace the shipped values, while `plugins` entries merge by key.
+replace the shipped values (a nested object replaces the shipped one whole), while `pluginConfig`
+and `plugins` merge by key.
 
 ## Plugin settings
 

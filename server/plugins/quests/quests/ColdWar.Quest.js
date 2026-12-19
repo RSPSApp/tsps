@@ -106,7 +106,11 @@ module.exports = function registerColdWarQuest(api) {
   api.onItemOnObject(world.handleItemOnObject, { noted: false });
   api.onItemOnItem(world.handleItemOnItem);
   api.onItemAction(world.handleItemAction);
-  api.onNpcInteraction("Larry", { "Talk-to": talk.talkLarry, "Tuxedo-time": talk.tuxedoTime, Travel: talk.travel });
+  // Only Cold War's own Larrys: the hook is by name, and Falador's Larry (10418) is a Mahogany Homes client
+  // whose Talk-to must fall through to that plugin (#8307 follow-up; the issue 6834 rule).
+  const LARRYS = new Set([ids.NPC.LARRY_ZOO, ids.NPC.LARRY_RELLEKKA, ids.NPC.LARRY_ICEBERG, ids.NPC.LARRY_FARM]);
+  const ownLarry = (handler) => (event) => LARRYS.has(event.npc?.getId?.() ?? event.npcId) ? handler(event) : false;
+  api.onNpcInteraction("Larry", { "Talk-to": ownLarry(talk.talkLarry), "Tuxedo-time": ownLarry(talk.tuxedoTime), Travel: ownLarry(talk.travel) });
   api.onNpcInteraction("Penguin", { "Talk-to": talk.talkPenguin });
   api.onNpcInteraction("Sheep", { "Talk-to": talk.talkSheep });
   api.onNpcInteraction("Fred the Farmer", { "Talk-to": talk.talkFred });

@@ -107,7 +107,7 @@ export class Pathfinder {
         // Preserve that ordering and its closest-reachable fallback.
         if (session && this.hasViableGoal && !(this.targets.size > 1 && config.unreachableTargetDistance > 0)) {
             const h = session.prepare(config, this.goals.goals, start);
-            if (Number.isFinite(h.carried.estimate(start))) this.astar = new AStarFrontier(this.graph, h);
+            if (h && Number.isFinite(h.carried.estimate(start))) this.astar = new AStarFrontier(this.graph, h);
         }
         this.pending = new IntMinHeap(this.graph, 256);
         this.visited = new VisitedTiles(this.map.flags);
@@ -154,7 +154,7 @@ export class Pathfinder {
     private poll(): number {
         if (this.astar) {
             const node = this.astar.poll();
-            if (node !== NO_NODE && this.graph.differentialCost(node) === 0) this.visited.setNode(node, this.graph);
+            if (node !== NO_NODE) this.visited.setNode(node, this.graph);
             return node;
         }
         const graph = this.graph;

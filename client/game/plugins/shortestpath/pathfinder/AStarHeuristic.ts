@@ -150,11 +150,18 @@ export class AStarSession {
     private account?: { config: PathfinderConfig; carried: ReverseGraph; banked?: ReverseGraph };
     private last?: { key: string; h: Heuristic };
 
-    prepare(config: PathfinderConfig, goals: ReadonlySet<number>, start: number): Heuristic {
+    prepare(config: PathfinderConfig, goals: ReadonlySet<number>, start: number): Heuristic | undefined {
         const old = this.account?.config;
         if (!this.account || !old || old.map !== config.map || old.transports !== config.transports
             || old.bankedTransports !== config.bankedTransports || old.bankLocations !== config.bankLocations
             || old.teleports !== config.teleports || old.bankedTeleports !== config.bankedTeleports) {
+            // The quetzal whistle threshold changes queue order without
+            // changing path cost. Preserve legacy competition at shared landings.
+            const delayed = (edge: PathTransport) => edge.delayedVisit && edge.differentialCost > 0;
+            if (config.teleports.some(delayed) || config.bankedTeleports?.some(delayed)) return undefined;
+            for (const layer of [config.transports, config.bankedTransports]) {
+                if (layer) for (const list of layer.values()) if (list.some(delayed)) return undefined;
+            }
             const ids = components(config);
             const banks = config.bankLocations?.size && (config.bankedTransports?.size || config.bankedTeleports?.length);
             this.account = { config, carried: new ReverseGraph(ids, config, false),

@@ -15,7 +15,7 @@ class Costs {
 
 export class AStarFrontier {
     private readonly costs = [new Costs(), new Costs()];
-    private readonly special = new Map<number, number>();
+    private readonly hubs = new Map<number, number>();
     private readonly heap = new IntMinHeap(this, 1024);
     private priorities = new Float64Array(4096);
 
@@ -24,18 +24,14 @@ export class AStarFrontier {
     compareCost(id: number): number { return this.priorities[id]; }
     isEmpty(): boolean { return this.heap.isEmpty(); }
 
-    // A delayed arrival has a different onward price when chaining transports.
-    // Keep it distinct from a normal arrival at the same tile.
     private best(id: number, update: boolean): number {
         const g = this.graph;
         const layer = Number(g.isBanked(id));
         const tile = g.packed(id);
-        const penalty = g.differentialCost(id);
-        if (!g.isTile(id) || penalty > 0) {
-            const key = !g.isTile(id) ? -1 - g.abstractKind(id) * 2 - layer
-                : ((tile >>> 0) + penalty * 0x100000000) * 2 + layer;
-            const old = this.special.get(key) ?? NO_NODE;
-            if (update && (old === NO_NODE || g.nodeCost(id) < g.nodeCost(old))) this.special.set(key, id);
+        if (!g.isTile(id)) {
+            const key = g.abstractKind(id) * 2 + layer;
+            const old = this.hubs.get(key) ?? NO_NODE;
+            if (update && (old === NO_NODE || g.nodeCost(id) < g.nodeCost(old))) this.hubs.set(key, id);
             return old;
         }
         const page = this.costs[layer].page(tile);
@@ -52,14 +48,18 @@ export class AStarFrontier {
         if (old !== NO_NODE && cost >= g.nodeCost(old)) return;
         const layer = g.isBanked(id) ? this.h.banked : this.h.carried;
         const remaining = g.isTile(id) ? layer.estimate(g.packed(id)) : layer.hub;
-        if (remaining === Infinity) return;
+
         if (id >= this.priorities.length) {
             const next = new Float64Array(Math.max(this.priorities.length * 2, id + 1));
             next.set(this.priorities);
             this.priorities = next;
         }
         // Prefer greater g on equal integer f, without changing primary order.
-        this.priorities[id] = cost + remaining - cost / 0x100000000;
+        // A disconnected component cannot reach a goal but may contain the
+        // closest reachable fallback. Explore it after all finite priorities,
+        // in travel-cost order (graph costs are signed 32-bit integers).
+        this.priorities[id] = remaining === Infinity ? 2 ** 33 + cost
+            : cost + remaining - cost / 0x100000000;
         this.heap.add(id);
     }
 

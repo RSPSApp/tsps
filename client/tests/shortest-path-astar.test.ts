@@ -96,3 +96,29 @@ test("the worker reuses only identical transport snapshots, including after canc
         globalThis.Worker = original;
     }
 });
+
+test("the whistle threshold still lets a competing landing site win", () => {
+    const whistle = { ...edge(-1, tile(60), 5), delayedVisit: true, additionalCost: 15, differentialCost: 15 };
+    const flight = { ...edge(tile(23), tile(60), 5, 1), delayedVisit: true };
+    const request = { ...base, transports: [whistle, flight] };
+    const session = new SearchSession();
+    const legacy = session.create(map, { ...request, useAStar: false }).run();
+    const route = session.create(map, request).run();
+    assert.equal(legacy.cost, 25);
+    assert.deepEqual(route.path, legacy.path);
+});
+
+test("a disconnected teleport still competes for the closest reachable tile", () => {
+    const split = data.slice();
+    for (let y = 0; y < 64; y++) split[y * 32 + 15] &= ~0x20;
+    const islands = new CollisionMap(new SplitFlagMap(new Map([
+        [packRegionPosition(50, 50), split], [packRegionPosition(52, 50), data],
+    ])));
+    const target = tile(60, 10, 1), landing = tile(128, 10, 1);
+    const request = { ...base, targets: [target], transports: [edge(tile(50), target, 1), edge(-1, landing, 1, 1)] };
+    const session = new SearchSession();
+    const route = session.create(islands, request).run();
+    assert.equal(route.terminationReason, "SEARCH_EXHAUSTED");
+    assert.equal(route.path[route.path.length - 1].packed, landing);
+    assert.deepEqual(route.path, session.create(islands, { ...request, useAStar: false }).run().path);
+});

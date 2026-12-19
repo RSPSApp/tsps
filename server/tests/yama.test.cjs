@@ -302,6 +302,24 @@ test("a cardinal Shadow Crash's shadows cover the captured bowtie", () => {
   assert.ok(!cells.some(({ dx, dy }) => dx === 1 && dy === 0));
 });
 
+// Live (940002:790 rocks at (1502, 10086), (1500, 10088) and (1504, 10084); 793 its 38 shadows, as x,y,delay).
+test("a diagonal Shadow Crash's shadows fill the rock line's two quadrants out to 5 steps, 6 cycles a step", () => {
+  const live = [
+    "1497,10086,0", "1498,10086,6", "1498,10087,0", "1499,10086,12", "1499,10087,6", "1499,10088,0", "1500,10086,18",
+    "1500,10087,12", "1500,10088,6", "1501,10086,24", "1501,10087,18", "1501,10088,12", "1501,10090,0", "1502,10081,0",
+    "1502,10082,6", "1502,10083,12", "1502,10084,18", "1502,10085,24", "1502,10086,30", "1502,10087,24", "1502,10088,18",
+    "1502,10090,6", "1502,10091,0", "1503,10082,0", "1503,10083,6", "1503,10084,12", "1503,10085,18", "1503,10086,24",
+    "1504,10083,0", "1504,10084,6", "1504,10085,12", "1504,10086,18", "1505,10084,0", "1505,10085,6", "1505,10086,12",
+    "1506,10085,0", "1506,10086,6", "1507,10086,0",
+  ];
+  const [cx, cy] = [1502, 10086];
+  const cells = Hazards.bowtie([1, -1], 2).filter(({ dx, dy }) => Hazards.onFloor(cx + dx, cy + dy));
+  assert.deepEqual(cells.map(({ dx, dy, delay }) => `${cx + dx},${cy + dy},${delay}`).sort(), [...live].sort());
+  // The mirror diagonal covers the other pair of quadrants.
+  const mirror = new Set(Hazards.bowtie([1, 1], 2).map(({ dx, dy }) => `${dx},${dy}`));
+  assert.ok(mirror.has("4,1") && mirror.has("-1,-4") && !mirror.has("1,-1"));
+});
+
 test("a shadow wave reaches each tile at its captured step", () => {
   // The south-east wave as captured: the east edge first, the north-west corner last.
   assert.equal(Hazards.waveStep("southEast", 1516, 10074), 10);

@@ -7,7 +7,7 @@
  *   edge for 3 ticks, then crossing at 2 tiles a tick (lanes in sets, 6-9 streaks in phase 2).
  *   Walking through is safe; standing in one burns and binds for 3 ticks (player-reported).
  * - Shadow Crash (phase 3, captured): three rocks in a line through the player, their shadows
- *   closing in on the middle one in a bowtie 3 ticks later; a player on it as the shadows appear takes
+ *   closing in on the middle one in a bowtie 3 ticks later (a diagonal one's: the two quadrants on the rock line); a player on it as the shadows appear takes
  *   14-20 the tick after (captured; 20 is the Wiki's top).
  */
 const Common = require("./Common.Yama");
@@ -217,18 +217,34 @@ function processStreaks(fight) {
 const CARDINAL_AXES = [[0, 1], [1, 0]];
 const DIAGONAL_AXES = [[1, 1], [1, -1]];
 const SHADOW_DELAYS = [30, 23, 15, 8];
+/** A diagonal crash's shadows: out to this many steps (|dx| + |dy|), each step 6 cycles sooner than the last (captured). */
+const DIAGONAL_SHADOW_STEPS = 5;
+const DIAGONAL_SHADOW_CYCLES = 6;
 
-/** The bowtie a crash's shadows cover around its centre, with each tile's delay. */
+/**
+ * The bowtie a crash's shadows cover around its centre, with each tile's delay. A cardinal one's narrows to the centre
+ * (7 wide 3 out, then 5, 3, 1); a diagonal one's fills the two quadrants the rocks lie in out to 5 steps, at
+ * 30 - 6 x steps cycles (captured: 45 of 45 diagonal crashes, e.g. 940002:790 rocks, 793 shadows).
+ */
 function bowtie([ux, uy], reach) {
   const cells = [];
   const diagonal = ux !== 0 && uy !== 0;
+  if (diagonal) {
+    for (let dx = -DIAGONAL_SHADOW_STEPS; dx <= DIAGONAL_SHADOW_STEPS; dx++) {
+      for (let dy = -DIAGONAL_SHADOW_STEPS; dy <= DIAGONAL_SHADOW_STEPS; dy++) {
+        const steps = Math.abs(dx) + Math.abs(dy);
+        if (steps > DIAGONAL_SHADOW_STEPS || dx * ux * dy * uy < 0) continue;
+        cells.push({ dx, dy, delay: SHADOW_DELAYS[0] - DIAGONAL_SHADOW_CYCLES * steps });
+      }
+    }
+    return cells;
+  }
   for (let dx = -3; dx <= 3; dx++) {
     for (let dy = -3; dy <= 3; dy++) {
-      const along = diagonal ? (dx * ux + dy * uy) / 2 : dx * ux + dy * uy;
-      const across = diagonal ? (dx * uy - dy * ux) / 2 : dx * uy - dy * ux;
+      const along = dx * ux + dy * uy;
+      const across = dx * uy - dy * ux;
       if (Math.abs(along) > reach || Math.abs(across) > Math.abs(along)) continue;
-      const ring = Math.min(SHADOW_DELAYS.length - 1, Math.round(Math.abs(along) * (diagonal ? 1.5 : 1)));
-      cells.push({ dx, dy, delay: SHADOW_DELAYS[ring] });
+      cells.push({ dx, dy, delay: SHADOW_DELAYS[Math.min(SHADOW_DELAYS.length - 1, Math.abs(along))] });
     }
   }
   return cells;

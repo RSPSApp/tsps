@@ -60,7 +60,8 @@ Recording 3280's live message agrees with mithril's level 55.
 
 OSRS Wiki rock pages (https://oldschool.runescape.wiki/w/Soft_clay_rocks, `/w/Lead_rocks`, `/w/Lovakite_rocks`,
 `/w/Nickel_rocks`, `/w/Rubium_rocks`, `/w/Sunstone_rocks`, `/w/Infernal_shale_rocks`, `/w/Gem_rocks`,
-`/w/Amethyst_crystals`, `/w/Daeyalt_rocks`, `/w/Calcified_rocks`; pet base rates from `/w/Rock_golem`):
+`/w/Amethyst_crystals`, `/w/Daeyalt_rocks`, `/w/Calcified_rocks`, `/w/Limestone_rock`, `/w/Infernal_shale_deposit`,
+`/w/Rubium_deposit`; pet base rates from `/w/Rock_golem`):
 
 | Rock | Level | XP | Respawn | Before it goes |
 | --- | ---: | ---: | --- | --- |
@@ -76,6 +77,9 @@ OSRS Wiki rock pages (https://oldschool.runescape.wiki/w/Soft_clay_rocks, `/w/Le
 | Amethyst | 92 | 240 | 75 s (125 ticks) | 2-3 |
 | Daeyalt | 20 | 17.5 | 28 s (47 ticks) | 3 (one stage each) |
 | Calcified | 41 | 33 (shards), 36 (deposit) | 30 s (50 ticks) | about 70 s (117 ticks) of being mined, or the end of its water |
+| Limestone | 10 | 26.5 | 5.4 s (9 ticks) mined out; part-mined, whole again after 23.4 s (39 ticks) or 11.4 s (19 ticks) | 3 (one stage each) |
+| Infernal shale deposit | 78 | 13.2-100 (one of ten values) | never depletes; the minable one of two moves every 4.5-5 min | 1 per success |
+| Rubium deposit | 68 | 10-100 a geode (one of eleven values) | when the other deposit runs out | 4-5 min (400-500 ticks) of being mined, then its next geode |
 
 - **Mined-out locs:** the Sailing rocks have their own `<gameval>_empty` loc (`leadrock1_empty`, `nickelrock1_empty`,
   `rubiumrock1_empty`, all named "Rocks"); clicking Mine on one says there is no ore, like `rocks1`/`rocks2`. Amethyst
@@ -113,6 +117,21 @@ OSRS Wiki rock pages (https://oldschool.runescape.wiki/w/Soft_clay_rocks, `/w/Le
   `area_sanguine_mine_minerocks_01` -> `_02` -> `_03` while the player mines on, then `_04` with
   `This rock face is now empty.`. It grows back as `_01`. Its ore line is a game message (recording 1637), where
   every other rock's is spam.
+- **Limestone** (Wiki Limestone rock; issue #8341: nothing answered Mine): each limestone steps the rock down a stage,
+  `limestone_rock1` -> `_2` -> `_3`, while the player mines on, and the third leaves `limestone_rock_noore` ("Pile of
+  rock"), whole again 9 ticks later. A rock left with one or two gone grows back whole 39 or 19 ticks after its last
+  limestone, and whoever is mining it carries on at the whole rock (`stageRegrowTicks`; the page's "23.4 seconds if
+  one limestone depleted", "11.4 seconds if two"). The Pile of rock answers as `rocks1` does (ours).
+- **Infernal shale deposits** (Wiki Infernal shale deposit, the Chasm of Fire): two deposits, one minable at a time;
+  the minable one swaps with the depleted one every 450-500 ticks (`mining/InfernalShaleDeposit.Mining.js`, on
+  `MovingRock.Mining.js`). Shale as the rocks give it, and the deposit never depletes.
+- **Rubium deposits** (Wiki Rubium deposit, the Charred Dungeon): the map places both active; at startup the second
+  becomes `rubiumdeposit1_empty` ("Rocks"; ours: which one starts). Mining one runs a 400-500 tick timer, then its next
+  geode depletes it and the other comes back (`respawnTicks: null` and `mining:rock-exhausted`,
+  `mining/RubiumDeposit.Mining.js`). Varrock armour 2, the Mining cape and a charged celestial ring each add a geode.
+  A geode's Crack-open, with a hammer (or an Imcando hammer) and a chisel, takes the first geode and gives 3-7 rubium
+  splinters at 68-75, 4-8 at 76-83, 5-9 at 84-91 and 6-10 from 92 (Wiki Rubium geode, the visible level).
+- **rocks3** ("Rocks", placed mined out at 18 spots) answers as `rocks1` and `rocks2` do.
 
 ### Ash piles
 
@@ -238,6 +257,7 @@ https://oldschool.runescape.wiki/w/Blurite_rocks and https://oldschool.runescape
 | Gem rocks | 28 | 70 |
 | Gem rocks, charged glory | 84 | 210 |
 | Amethyst | -18 | 10 |
+| Limestone | 95 | 350 |
 
 The Wiki has no chart for the rocks below; these are estimates, to replace once there is one:
 
@@ -249,6 +269,8 @@ The Wiki has no chart for the rocks below; these are estimates, to replace once 
 | Rubium | 107 | 230 | the Wiki's splinters per hour at 48 and 99 |
 | Sunstone | 69 | 301 | the Wiki's momentum rate (75% at 53, 100% at 80) |
 | Infernal shale | 60 | 180 | the Wiki: "between iron and coal" to mine |
+| Infernal shale deposit | -9 | 23 | the page's shale an hour with a dragon pickaxe (about 2,118 rolls an hour) |
+| Rubium deposit | -47 | 26 | the page's geodes an hour with a dragon pickaxe at 76 and 99 |
 | Daeyalt | 96 | 350 | iron's chart; recordings got ore on every roll |
 | Calcified | 20 | 200 | the Wiki training rates (23,500-49,000 XP an hour at 50-99), and 46% at level 61 in capture 1105 (51% here) |
 | Ash pile | 206 | 255 | the captures' 95.1% at level 73 (94.9% here), with success certain at 99 assumed |
@@ -393,24 +415,28 @@ The amalgamations of the Scar essence mine are in [scar-essence-mine.md](scar-es
   ash piles, whose captures show a full interval after arrival (above).
 - Barronite's 1-minute respawn was 67 ticks in recording 1636, and the timer the client was sent read 86.
 - Other plugins that mine rocks of their own (quests, minigames, stars, Motherlode) keep their wording.
-- No recordings of a successful Mine on lead, nickel, rubium, soft clay, lovakite, sunstone or infernal shale: the
-  messages follow the recorded pattern (`You manage to mine some lead.`, `... soft clay.`, `... rubium splinters.`,
-  `... infernal shale.`) and are unverified.
+- No recordings of a successful Mine on lead, nickel, rubium, soft clay, lovakite, sunstone, infernal shale,
+  limestone or the deposits: the messages follow the recorded pattern (`You manage to mine some lead.`,
+  `... soft clay.`, `... rubium splinters.`, `... infernal shale.`, `... limestone.`, `You manage to mine a rubium
+  geode.`) and are unverified. No recording cracks a geode: it cracks at once with no chat line or animation, and
+  without the tools says `You need a hammer and a chisel.` (the birdhouses' line; ours). Below 68 a geode gives fewer
+  splinters, down to 0 (the Wiki); the bands go on down 8 levels at a time (ours). The rock golem can come from the
+  deposits (the Wiki quotes Mod Yume), at no published rate, so they have no pet roll.
 - Sunstone momentum (28 XP and a 20% extra chunk for 5 ticks after a success) is modelled in
   `Mining.plugin.js`; the only published success curve is the Wiki's momentum rate (75% at 53, 100%
   at 80, marked unconfirmed), used for every rock roll, so the separate non-momentum chance is not
   established. The Sunstone monolith never uses momentum and rolls at the pickaxe's interval; its
   success chart is unpublished, so the `[20, 70]` curve is an estimate fitted to the one recorded
   success in four rolls at level 86 (recording 1002257).
-- Infernal shale's Wiki lists ten XP values at 1/11 each; one value must be twice as likely, so all ten are
-  equally weighted for now.
+- Infernal shale's Wiki lists ten XP values at 1/11 each; one value must be twice as likely. The rocks weight all ten
+  equally for now; the deposits weight 100 twice (ours, from the same table).
 - Varrock armour is supported only on the ordinary ores listed above; other rocks and the armour 4 gem-table
   bonus remain unverified or unmodelled. Mining glove saves use a shared standing-rock budget; the precise OSRS
   behavior when miners compete or change gloves on a partly mined rock is not established here. Depletion
   hooks see a glove-kept rock as already handled. On ordinary iron, Power Miner stacks its four-ore budget
   with glove saves (up to seven). Other finite-yield rocks and stacking with other rock-saving effects remain unverified.
 - Access isn't checked: Shilo Village for the Shilo gem rocks, the Mining Guild for amethyst, the Yama contract for
-  infernal shale, Sailing islands for lead, nickel and rubium.
+  infernal shale, Sailing islands for lead, nickel and rubium, the Charred Dungeon for the rubium deposits.
 - A Daeyalt face only grows back once it is empty; a face left part-mined stays at its stage.
 - Ash piles: no capture has a full inventory or a click on an empty pile. A full inventory holding ash mines on,
   because the ash stacks, and a soda ash with no free slot falls to the floor (ours). The empty pile answers with
@@ -418,7 +444,9 @@ The amalgamations of the Scar essence mine are in [scar-essence-mine.md](scar-es
   the current one, without the celestial ring's invisible +4 (the Wiki doesn't say).
 - Calcified rocks: the world-hop debuff (`Your pickaxe keeps slipping on the rocks as it's still wet from the last
   deposit.`) and the Varlamore red token are not modelled.
-- Not mineable yet, each needing its own area or mechanic: limestone (stages with their own respawns), rubium and
-  infernal shale deposits (one of two active, timed), Daeyalt Essence,
-  Tai Bwo Wannai gem rocks, the Lovatt Mine ore veins, the Fossil Island boulders, the Keldagrim gold vein, the salt rocks, and the Easter egg rock. `tests/mining-parity.test.cjs` lists
-  every loc with a Mine option, so a new one without a handler fails the test.
+- Not mineable yet, each needing its own area or mechanic: the Tai Bwo Wannai gem rocks, the Fossil Island boulders,
+  the Volcanic Mine's blocked chamber and the Easter egg rock. `tests/mining-parity.test.cjs` checks every cache loc
+  with a Mine option by name, and `tests/mining-every-mine-option.test.cjs` clicks Mine on every loc the map places;
+  both keep a list of the known gaps that fails once one is answered. Placed and still unanswered: the Catacombs of
+  Kourend's rock shortcut, the Enchanted Valley's rocks (the rock golem), and, only in their own state, Lunar
+  Diplomacy's stalagmites and Guardians of the Rift's parts and remains.

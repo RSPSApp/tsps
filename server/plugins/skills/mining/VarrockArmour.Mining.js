@@ -25,6 +25,7 @@ function attach(api) {
     [I.TEPHRA, 1], [I.CLAY, 1], [I.COPPER_ORE, 1], [I.TIN_ORE, 1], [I.BLURITE_ORE, 1], [I.LIMESTONE, 1],
     [I.IRON_ORE, 1], [I.SILVER_ORE, 1], [I.COAL, 1], [I.GOLD_ORE, 1], [I.LEAD_ORE, 1],
     [I.MITHRIL_ORE, 2], [I.LOVAKITE_ORE, 2], [I.SOFT_CLAY, 2], [I.RUBIUM_SPLINTERS, 2],
+    [I.RUBIUM_GEODE, 2], // Wiki, Rubium deposit (revision 15370108): "a 10% chance to receive an extra geode"
     [6971, 2], [6973, 2], [6975, 2], [6977, 2], // sandstone 1/2/5/10kg
     [6979, 2], [6981, 2], [6983, 2], // granite 500g/2kg/5kg
     [I.ADAMANTITE_ORE, 3], [I.SUNSTONE, 3],

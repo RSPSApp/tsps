@@ -174,6 +174,7 @@ function makePlayer(attributes = {}, items = {}, equipped = []) {
     getSkillManager: () => skills,
     sendMessage: (message) => messages.push(message),
     performAnimation(animation) { (player.animations ??= []).push(animation.getId()); },
+    performGraphic(graphic) { (player.graphics ??= []).push(graphic.getId()); },
     getUsername: () => "museum-test", getDisplayName: () => "museum-test",
     getAppearance: () => ({ isMale: () => true }),
     getPacketSender: () => sender,
@@ -390,7 +391,7 @@ function questFixtures() {
 
 function cleanOne(world, player) {
   const originalRandom = Math.random;
-  Math.random = (() => { const values = [0.5, 0.01]; return () => values.shift() ?? 0.5; })();
+  Math.random = (() => { const values = [0, 0.5, 0.01]; return () => values.shift() ?? 0.5; })();
   try {
     itemOnObject(world, player, I.UNCLEANED_FIND, TABLE, 3259, 3444);
     cleaningTicks(6);
@@ -402,7 +403,7 @@ function cleanOne(world, player) {
 function cleanAt(world, player, mainRoll, innerRoll = 0) {
   player.inventory.adds(I.UNCLEANED_FIND, 1);
   const originalRandom = Math.random;
-  Math.random = (() => { const values = [0.5, mainRoll, innerRoll]; return () => values.shift() ?? 0.5; })();
+  Math.random = (() => { const values = [0, 0.5, mainRoll, innerRoll]; return () => values.shift() ?? 0.5; })();
   try {
     itemOnObject(world, player, I.UNCLEANED_FIND, TABLE, 3259, 3444);
     cleaningTicks(6);
@@ -1158,6 +1159,26 @@ test('Museum: cache hall/stair-wing footprint covers all floors and retains the 
 function cleaningTicks(count) {
   for (let i = 0; i < count; i++) PluginManager.getCoreApi().TaskManager.process();
 }
+
+test("each cleaning swing picks the rock pick or the brush, with its line, sequence, dust and synth (rsprox 923136)", () => {
+  const world = makeApi(questFixtures()), player = cleaner({ [I.UNCLEANED_FIND]: 2 });
+  const originalRandom = Math.random;
+  // Rock pick; the find crumbles (0.01 < 0.14); the next swing is the brush.
+  Math.random = (() => { const values = [0, 0.01, 0.99]; return () => values.shift() ?? 0.5; })();
+  try {
+    itemOnObject(world, player, I.UNCLEANED_FIND, TABLE, 3259, 3444);
+    assert.deepEqual(player.spam, ["You clean the find with your rock pick."]);
+    assert.deepEqual([player.animations, player.graphics], [[6459], [1076]]);
+    cleaningTicks(6);
+  } finally {
+    Math.random = originalRandom;
+  }
+  assert.equal(player.inventory.getAmount(I.UNCLEANED_FIND), 1);
+  assert.ok(player.messages.some((line) => line.startsWith("The find crumbles to dust")));
+  assert.deepEqual(player.spam, ["You clean the find with your rock pick.", "You clean the find with your brush."]);
+  assert.deepEqual([player.animations, player.graphics], [[6459, 6217], [1076, 1054]]);
+  assert.deepEqual(player.calls.filter(([key]) => key === "sendSoundEffect").map(([, id]) => id), [3593, 3594]);
+});
 
 test("specimen rocks play the cached pickup animation on a successful Take", () => {
   const world = makeApi(questFixtures()), player = cleaner();

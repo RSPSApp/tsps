@@ -497,6 +497,14 @@ function answerHasKit(request) {
 
 // Reporter video Ex2EkL8Q4BE 12:28: inventory results are 3.6s apart on its in-game clock.
 const CLEANING_TICKS = 6;
+/**
+ * Each cleaning swing picks the rock pick or the brush afresh, with its spam line, sequence, dust
+ * spotanim and synth (rsprox 923136 ticks 785-850, 921773, 923498; rev 243).
+ */
+const CLEANING_TOOLS = [
+  { message: "You clean the find with your rock pick.", seq: "vm_player_use_rockpick", spotanim: "vm_rockpick_dust_spotanim", sound: 3593 },
+  { message: "You clean the find with your brush.", seq: "vm_player_use_specimen_brush", spotanim: "vm_specimen_brush_dust_spotanim", sound: 3594 },
+];
 const cleaningActions = new WeakMap();
 
 function cancelCleaning({ player }) {
@@ -532,7 +540,14 @@ function startCleaning({ player, object, location }) {
   player.getPacketSender().sendInterfaceRemoval();
   const origin = player.getLocation().clone();
   const area = player.getPrivateArea();
-  const animate = () => player.performAnimation(new api.core.Animation(api.core.CacheDefinitions.getSeqId("vm_player_use_specimen_brush")));
+  const animate = () => {
+    const { Animation, CacheDefinitions, ChatType, Graphic } = api.core;
+    const tool = CLEANING_TOOLS[Math.floor(Math.random() * CLEANING_TOOLS.length)];
+    player.getPacketSender().sendTypedMessage(ChatType.SPAM, tool.message);
+    player.performGraphic(new Graphic(CacheDefinitions.getSpotanimId(tool.spotanim)));
+    player.performAnimation(new Animation(CacheDefinitions.getSeqId(tool.seq)));
+    player.getPacketSender().sendSoundEffect(tool.sound, 1, 0, 1);
+  };
   const valid = () => player.isRegistered() && player.getHitpoints() > 0 && player.getSkill() === action
     && player.getPrivateArea() === area && player.getLocation().equals(origin)
     && atSpecimenTable(player, object, location) && hasCleaningTools(player) && has(player, ITEM.UNCLEANED_FIND);

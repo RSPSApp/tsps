@@ -4407,8 +4407,17 @@ test("one-off uses: ring in the forge, herring on the Grand Tree, sweets to a gh
   assert.ok(done(f, "destroy-the-one-ring-to-rule-them-all"), `${f.messages}`);
   useOn(347, 1967);
   assert.ok(done(f, "use-a-herring-on-a-mighty-tree"));
+  // Using the sweets on a ghast does nothing (rsprox 237/01149 tick 2130): the item stays and nothing is awarded.
   inventory.adds(10476, 1);
-  PM.emitItemOnNpc({ player: f.player, target: {}, item: new core.Item(10476), itemId: 10476, definition: { getName: () => "Ghast" }, npcId: 945, slot: 0, handled: false });
+  const feed = { player: f.player, target: {}, item: new core.Item(10476), itemId: 10476, definition: { getName: () => "Ghast" }, npcId: 945, slot: 0, handled: false };
+  PM.emitItemOnNpc(feed);
+  assert.equal(feed.handled, false, "no plugin takes sweets used on a ghast");
+  assert.equal(inventory.getAmount(10476), 1);
+  assert.ok(!done(f, "feed-a-ghast-some-sweets"), "use alone is no feeding");
+  // Tick 2203: a ghast's backpack attack rots another food; the task waits for the sweets.
+  PM.emitCustomEvent("nature-spirit:food-rotted", { player: f.player, itemId: 379 });
+  assert.ok(!done(f, "feed-a-ghast-some-sweets"), "a rotted lobster is not the sweets");
+  PM.emitCustomEvent("nature-spirit:food-rotted", { player: f.player, itemId: 10476 });
   assert.ok(done(f, "feed-a-ghast-some-sweets"));
 });
 
@@ -4433,9 +4442,26 @@ test("a dense jungle cleared, a Paramaya ticket bought, mithril smelted at the V
   }
   assert.equal(f.player.getInventory().getAmount(619), 1, "a ticket");
   assert.equal(f.player.getInventory().getAmount(995), 65);
-  assert.ok(done(f, "sleep-in-paramaya-inn"));
+  assert.ok(!done(f, "sleep-in-paramaya-inn"), "buying the ticket is not sleeping (rsprox 237/01102 tick 13811 vs 13840)");
   PM.emitCustomEvent("skills:produced", { player: f.player, itemId: item("Mithril bar"), amount: 1 });
   assert.ok(!done(f, "smelt-a-mithril-bar-in-a-volcanic-fissure"), "no volcanic furnace here");
+});
+
+test("Paramaya Inn: the ticket is spent at the dormitory ladder, which awards the task (rsprox 242/930036 tick 6173)", async (t) => {
+  core.RegionManager.loadMapFiles(2861, 2995);
+  const ladder = core.CacheDefinitions.getLocId("paramayaladderup");
+  assert.equal(ladder, 2268);
+  assert.equal(require("../plugins/areas/ParamayaInn.plugin").members, true, "Shilo Village is members-only");
+  // With no ticket the ladder's own answer stands and nothing is awarded.
+  const none = pactsCharacter(t, [2861, 2995, 1]);
+  await objectOption(t, none, ladder, "Climb-up", 8);
+  assert.ok(!done(none, "sleep-in-paramaya-inn"), "no ticket, no award");
+  const f = pactsCharacter(t, [2861, 2995, 1]);
+  f.player.getInventory().adds(619, 2);
+  await objectOption(t, f, ladder, "Climb-up", 8);
+  assert.ok(done(f, "sleep-in-paramaya-inn"), `${f.messages}`);
+  assert.equal(f.player.getInventory().getAmount(619), 1, "one ticket taken, one kept");
+  assert.equal(f.player.getLocation().getZ(), 2, "the climb follows");
 });
 
 test("Kaleb refuses before the purchase message when coins or ticket space are missing", (t) => {
@@ -5474,8 +5500,8 @@ test("Leagues IV gaps 2: each deed event completes its task, and only the right 
   const f = pactsCharacter(t, [3222, 3218, 0], [1, 6, 20]);
   f.player.setAttribute("league:type", 4);
   const emit = (name, data) => PM.emitCustomEvent(name, { player: f.player, ...data });
-  emit("novelty:used", { use: "ghast-fed" });
-  assert.ok(!done(f, "use-a-herring-on-a-tree"), "another novelty use");
+  emit("nature-spirit:food-rotted", { itemId: 10476 });
+  assert.ok(!done(f, "use-a-herring-on-a-tree"), "another event");
   emit("queen-of-thieves:conrad-murdered", {});
   assert.ok(done(f, "brutally-murder-conrad-king"));
   emit("shantay-pass:port-sarim-jailed", {});

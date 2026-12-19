@@ -463,6 +463,9 @@ module.exports = function registerANightAtTheTheatre(api) {
     // 1695 tick 9718: the key is an untradeable drop on the vyrewatch's tile, picked up at 9720.
     if (!CRYPT_VYRES.includes(npcId) || held(player, I.CRYPT_KEY) || value(player, GATE_ATTRIBUTE)) return;
     api.core.ItemOnGroundManager.registerLocation(player, new api.core.Item(I.CRYPT_KEY, 1), new Location(location.x, location.y, location.z ?? 0));
+    // Its "<col=ef1020>Untradeable drop: Crypt key</col>" follows on the same tick: the loot
+    // notification (ValueWarnings), which the drop table never hears for this scripted drop.
+    api.emitCustomEvent("drops:received", { player, source: PAGE, drops: [{ itemId: I.CRYPT_KEY, amount: 1 }] });
   }
   function itemAction(event) {
     const { player, itemId, option } = event;

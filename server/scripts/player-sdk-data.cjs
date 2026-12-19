@@ -88,7 +88,20 @@ async function build() {
   return { "server.json": server, "skill-methods.json": skillMethods };
 }
 
-const text = (value) => `${JSON.stringify(value, null, 1)}\n`;
+// Compact, one entry per line: a top-level array has one element per line; a top-level object has one key per line, and an array or
+// object under a key one element or key per line. A change to the content then shows as the entries it touches, and the file stays
+// a few thousand lines (indenting every value took the skill methods alone to 48k). The reader parses it as plain JSON.
+const lines = (open, close, parts) => (parts.length ? `${open}\n${parts.join(",\n")}\n${close}` : `${open}${close}`);
+const spread = (value) => {
+  if (Array.isArray(value)) return lines("[", "]", value.map((item) => JSON.stringify(item)));
+  if (value && typeof value === "object") return lines("{", "}", Object.entries(value).map(([key, item]) => `${JSON.stringify(key)}: ${JSON.stringify(item)}`));
+  return JSON.stringify(value);
+};
+const text = (value) => {
+  if (Array.isArray(value)) return `${spread(value)}\n`;
+  const parts = Object.entries(value ?? {}).map(([key, item]) => `${JSON.stringify(key)}: ${spread(item)}`);
+  return `${lines("{", "}", parts)}\n`;
+};
 
 (async () => {
   const files = await build();

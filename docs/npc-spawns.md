@@ -356,3 +356,10 @@ stationary spawn correction, not a replacement walk animation or a global moveme
 `server/tests/npc-spawn-lifecycle.test.cjs` loads the actual row on its current map and forces
 200 ordinary wander rolls, checking that he queues no steps and remains on his home tile.
 This addresses only item1 of #7457; the other four animation/movement reports remain open.
+
+
+## Torum camp (#7278)
+
+Three rows from the Perilous Moons recording 226/01693 (a normal world), each on the recording's tile and facing,
+standing still: two Torum guards (13054) at (1434,3123,0) and (1437,3123,0), facing south, and a digsite worker
+(12871, shown as 12876) at (1435,3121,0), facing north. The quest's own scenes use them.

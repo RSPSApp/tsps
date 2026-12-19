@@ -25,7 +25,9 @@ runtime.startTranscript = (_api, _player, npcId, page, variant) => {
 
 const PIANO_TILE = { x: 2907, y: 9870, z: 0 };
 const MUSIC_STAND_TILE = { x: 2900, y: 9875, z: 0 };
-const PENDANT_TILE = { x: 2262, y: 5516, z: 3 };
+const PENDANT_TILE = { x: 2279, y: 5555, z: 3 };
+const PENDANT_MULTI_OBJECT_ID = 24886;
+const PENDANT_ROCK_OBJECT_ID = 24781;
 const MOUSE_HOLE_ENTRY = { x: 2275, y: 5530, z: 0 };
 
 function setup() {
@@ -733,6 +735,38 @@ test('the actual cache piano parent opens the widget and exposes the solved sear
   assert.equal(definition.id, O.PIANO_6, 'only this player sees the searchable cache form');
   assert.equal(definition.getInteractions()[2], 'Search');
   assert.equal(h.object(piano.getId(), { definition, location: piano.getLocation(), clickType: 3 }).handled, true);
+});
+
+test('the cache map pendant multiloc is answered by its shown child and no duplicate is registered', async () => {
+  const path = require('node:path');
+  const { CachePipeline } = require('../dist/game/cache/CachePipeline');
+  const { RegionManager } = require('../dist/game/collision/RegionManager');
+  const { MapObjects } = require('../dist/game/entity/impl/object/MapObjects');
+  await CachePipeline.initialize(path.resolve(__dirname, '..'));
+  RegionManager.init();
+  RegionManager.loadMapFiles(PENDANT_TILE.x, PENDANT_TILE.y, false);
+  const h = setup();
+  h.login();
+  h.quest.setStage(h.player, 4);
+  const pendant = MapObjects.get(PENDANT_MULTI_OBJECT_ID, new core.Location(PENDANT_TILE.x, PENDANT_TILE.y, PENDANT_TILE.z), null);
+  assert.ok(pendant, 'the placed pendant is parent 24886 at 2279,5555,3');
+  assert.equal(h.registeredObjects.some((object) => object.getId() === O.PENDANT), false,
+    'the plugin leaves the pendant to the cache per-player multiloc');
+  const cachePlayer = { getPacketSender: () => ({
+    getVarbit: id => h.varbits.get(id) ?? 0,
+    getVarp: id => h.configs.get(id) ?? 0,
+  }) };
+  let definition = core.ObjectDefinition.forPlayer(pendant.getId(), cachePlayer);
+  assert.equal(definition.id, O.PENDANT);
+  assert.equal(definition.getInteractions()[0], 'Take');
+  h.setLocation(PENDANT_TILE.x, PENDANT_TILE.y - 1, PENDANT_TILE.z);
+  const event = h.object(pendant.getId(), { definition, location: pendant.getLocation() });
+  assert.equal(event.handled, true);
+  assert.equal(h.itemAmounts.get(I.MIAZRQAS_PENDANT), 1);
+  assert.equal(h.quest.getStage(h.player), 5);
+  definition = core.ObjectDefinition.forPlayer(pendant.getId(), cachePlayer);
+  assert.equal(definition.id, PENDANT_ROCK_OBJECT_ID, 'holding the pendant turns the map copy into a rock');
+  assert.equal(h.object(pendant.getId(), { definition, location: pendant.getLocation() }).handled, false);
 });
 
 after(() => {

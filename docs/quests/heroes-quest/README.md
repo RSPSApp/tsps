@@ -39,6 +39,9 @@ steps have tests and the 2026-12-07 run below.
 
 ## Findings
 
+- **fixed** (2026-12-18) Closing the chat on "You hand Straven the candlestick." lost the candlestick
+  without the armband. The armband now replaces the candlestick, in its slot and with stage 6, on the
+  armband box (HeroesQuest-PhoenixGangPt2 tick 469); Katrine's hand-in works the same way. #8297
 - **fixed** (2026-12-18) Phoenix route against the recordings HeroesQuest-PhoenixGangPt1 and
   HeroesQuest-PhoenixGangPt2: the stage now moves on the recorded line each time (Achietties'
   item list 1, Straven's "gherkin" line 2, Alfonse's wink 3, Charlie's side-entrance line 4,

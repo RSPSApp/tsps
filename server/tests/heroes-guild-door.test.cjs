@@ -1,6 +1,6 @@
 // Run after `yarn build`: node --test tests/heroes-guild-door.test.cjs
 // Wiki (Heroes' Guild): "The guild is only accessible to members who have completed the Heroes' Quest." Its door
-// opened for anyone (the generic Doors plugin). HeroesQuest-PhoenixGangPt2 (revision 243.1, ticks 97-99): from outside
+// opened for anyone (the generic Doors plugin). HeroesQuest-PhoenixGangPt1 (revision 243.1, ticks 97-109): from outside
 // without the quest, Open starts Achietties' conversation; leaving always works.
 // Real engine: every plugin loaded, the real map door 2624 at 2902,3510 through PluginManager.emitObjectInteraction.
 process.env.DISABLE_PLAYER_BOTS = "1";

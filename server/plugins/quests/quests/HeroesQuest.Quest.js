@@ -524,6 +524,20 @@ module.exports = function registerHeroesQuest(api) {
     "5Tvb1E", // the two candlesticks in the chest
   ]);
 
+  /**
+   * The armband takes the candlestick's slot, with the stage (Pt2 tick 469: one inventory update, slot 24, and varp 5
+   * to 6; none on "You hand Straven the candlestick." at 464). A chat closed before this box has changed nothing.
+   * Without the candlestick (dropped while the chat was open) nothing is paid.
+   */
+  function swapForArmband(player, nextStage) {
+    const inventory = player.getInventory();
+    const slot = inventory.getSlotForItemId(CANDLESTICK);
+    if (slot < 0) return false;
+    inventory.setItem(slot, new Item(ARMBAND, 1)).refreshItems();
+    quest.setStage(player, nextStage);
+    return true;
+  }
+
   function handleBoxes(event) {
     const { player, stepId, kind, playing } = event;
     if (kind !== "message" || playing?.page !== PAGE) return;
@@ -531,18 +545,13 @@ module.exports = function registerHeroesQuest(api) {
     if (stepId === "g_LN0-") {
       // Pt2: "Straven hands you a Master Thief armband." in an item box, with stage 6.
       event.handled = true;
-      if (!has(player, ARMBAND)) player.getInventory().forceAdd(player, new Item(ARMBAND, 1));
-      if (stage === STAGE_PHOENIX_GRIP) quest.setStage(player, STAGE_PHOENIX_ARMBAND);
-      event.box = { items: [ARMBAND] };
+      if (stage === STAGE_PHOENIX_GRIP && swapForArmband(player, STAGE_PHOENIX_ARMBAND)) event.box = { items: [ARMBAND] };
       return;
     }
     if (stepId === "8uo92y") {
       // Ours, as Straven's (no Black Arm capture): "Katrine gives you a master thief armband." with stage 13.
       event.handled = true;
-      if (stage === STAGE_BLACK_CANDLESTICK && has(player, CANDLESTICK)) take(player, CANDLESTICK);
-      if (!has(player, ARMBAND)) player.getInventory().forceAdd(player, new Item(ARMBAND, 1));
-      if (stage === STAGE_BLACK_CANDLESTICK) quest.setStage(player, STAGE_BLACK_ARMBAND);
-      event.box = { items: [ARMBAND] };
+      if (stage === STAGE_BLACK_CANDLESTICK && swapForArmband(player, STAGE_BLACK_ARMBAND)) event.box = { items: [ARMBAND] };
       return;
     }
     if (stepId === "d64tN5") {
@@ -554,7 +563,6 @@ module.exports = function registerHeroesQuest(api) {
     if (!STATEMENT_STEPS.has(stepId)) return;
     event.handled = true;
     event.box = { statement: true };
-    if (stepId === "AYm3A9" && stage === STAGE_PHOENIX_GRIP) take(player, CANDLESTICK);
     if (stepId === "PO-qdJ" && stage === STAGE_PHOENIX_STRAVEN) quest.setStage(player, STAGE_PHOENIX_ALFONSE);
     if (stepId === PAPERS_HANDED_OVER_ID && stage === STAGE_BLACK_MANSION && has(player, ID_PAPERS)) {
       take(player, ID_PAPERS);
@@ -1093,7 +1101,7 @@ module.exports = function registerHeroesQuest(api) {
 
   /**
    * The Heroes' Guild's double door (2624/2625 at 2902,3510-3511; Wiki, Heroes' Guild: "only accessible to members
-   * who have completed the Heroes' Quest"). Pt2 ticks 97-99: before the quest is complete, Open walks the player to
+   * who have completed the Heroes' Quest"). Pt1 ticks 97-109: before the quest is complete, Open walks the player to
    * the door and Achietties speaks, her conversation as for Talk-to. After it, the pass-through in Doors.plugin.js
    * (Pt2 ticks 1738-1749). Anyone inside may always leave.
    */

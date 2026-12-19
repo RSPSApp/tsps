@@ -114,17 +114,62 @@ test("Charlie (Pt2 tick 108): stage 4 lands with the third line of his candlesti
   assert.ok(find(again, "Hey! What are you doing back here?"), "Pt2 tick 114: the same greeting at stage 4");
 });
 
-test("Straven's hand-in (Pt2): the candlestick goes on its box, the armband comes in an item box with stage 6", (t) => {
+/** Advances the open chat until the box with these words shows. */
+function advanceTo(p, words) {
+  const dm = p.getDialogueManager();
+  for (let i = 0; i < 40 && dm.isActive(); i++) {
+    if (String(dm.getCurrent()?.getText?.() ?? "").includes(words)) return;
+    dm.advance();
+  }
+  assert.fail(`no "${words}" box`);
+}
+
+function openTalk(t, p, npcName) {
+  const npcId = core.NpcIdentifiers[npcName];
+  const npc = core.NPC.create(npcId, new core.Location(p.getLocation().getX(), p.getLocation().getY() + 1, 0));
+  assert.equal(core.World.getNpcs().add(npc), true);
+  t.after(() => core.World.getNpcs().remove(npc));
+  assert.equal(PM.emitNpcInteraction({ player: p, npc, npcId, action: "Talk-to", clickType: 1, handled: false }), true);
+}
+
+const handInState = (p) => [stage(p), count(p, items.PETES_CANDLESTICK), count(p, items.THIEVES_ARMBAND)];
+
+test("Straven's hand-in closed on \"You hand Straven the candlestick.\" changes nothing, and can be done again", (t) => {
   const p = player(t, PHOENIX, 5);
+  p.getInventory().adds(items.PETES_CANDLESTICK, 1);
+  openTalk(t, p, "STRAVEN");
+  advanceTo(p, "You hand Straven the candlestick.");
+  p.getDialogueManager().reset(); p.closeInterruptibleInterfaces();
+  assert.deepEqual(handInState(p), [5, 1, 0]);
+  talk(t, p, "STRAVEN");
+  assert.deepEqual(handInState(p), [6, 0, 1]);
+});
+
+test("a candlestick gone before the armband box pays nothing, for Straven and Katrine", (t) => {
+  for (const [gang, at, npcName, armband] of [[PHOENIX, 5, "STRAVEN", "Straven hands you"], [BLACK_ARM, 12, "KATRINE", "Katrine gives you"]]) {
+    const p = player(t, gang, at);
+    p.getInventory().adds(items.PETES_CANDLESTICK, 1);
+    openTalk(t, p, npcName);
+    p.getInventory().deleteNumber(items.PETES_CANDLESTICK, 1);
+    const steps = readSteps(p);
+    assert.ok(steps.length > 1, `${npcName}: the chat ran on`);
+    assert.equal(find(steps, armband), undefined, `${npcName}: no armband box`);
+    assert.deepEqual(handInState(p), [at, 0, 0], npcName);
+  }
+});
+
+test("Straven's hand-in (Pt2 tick 469): the armband takes the candlestick's slot, in an item box with stage 6", (t) => {
+  const p = player(t, PHOENIX, 5);
+  p.getInventory().adds(items.COINS, 5);
   p.getInventory().adds(items.PETES_CANDLESTICK, 1);
   const steps = talk(t, p, "STRAVEN");
   const handed = find(steps, "You hand Straven the candlestick.");
   assert.equal(handed.kind, "StatementDialogue");
   const armband = find(steps, "Straven hands you a Master Thief armband.");
   assert.equal(armband.kind, "ItemStatementDialogue");
-  assert.equal(stage(p), 6);
-  assert.equal(count(p, items.PETES_CANDLESTICK), 0);
-  assert.equal(count(p, items.THIEVES_ARMBAND), 1);
+  assert.equal(handed.stage, 5);
+  assert.deepEqual(handInState(p), [6, 0, 1]);
+  assert.equal(p.getInventory().getSlotForItemId(items.THIEVES_ARMBAND), 1, "the candlestick's slot");
 });
 
 test("Straven with no armband after the hand-in gives his spare", (t) => {

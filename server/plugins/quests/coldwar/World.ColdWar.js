@@ -12,10 +12,12 @@
  *   player walks through and it closes (5733); with the guard there: "Hey, get away from there!" (t2921).
  * - The Icelords' pen door (21167) opens from the first kill (t3535); the chasm (21035) is the way out: "You escape
  *   back to the surface." on 2630,4013,1 (t3567-3576). Before the kill: "The Ice Lords prevent your escape."
- * - The penguin bongos: the leather on a mahogany plank (t3254, seq 5140), at an unboosted 30 Crafting (the Wiki); the instruments outside the suit: "You must
+ * - The penguin bongos: the leather on a mahogany plank (t3254, seq 5140), at an unboosted 30 Crafting (the Wiki); made the
+ *   tick after the click with 25 Crafting XP (normal-world 243/930053, click t3254, made t3255); the instruments outside the suit: "You must
  *   be wearing the penguin suit to play these." (t2156). The clockwork book opens its page (503, t603).
  */
 const ObstacleRunner = require("../../skills/agility/ObstacleRunner.Agility");
+const Crafting = require("../../skills/crafting/Shared.Crafting");
 const { STAGE, ATTRIBUTE } = require("./State.ColdWar");
 
 const SNOW_SPOT = [2669, 3991, 1];
@@ -31,6 +33,8 @@ const ESPIONAGE_TRACK = 216; // music-areas.json "Espionage"
 const PEN = [2645, 10424, 0];
 /** The Wiki: unboosted, for the bongos only (a boost starts the quest). */
 const BONGOS_CRAFTING = 30;
+/** Normal-world 243/930053 t3255: the Crafting stat rises by 25 as the bongos are made. */
+const BONGOS_XP = 25;
 const WEISS_BOAT = [2843, 3967];
 const ICEBERG = { minX: 2600, maxX: 2700, minY: 3960, maxY: 4100 };
 const OUTPOST = { minX: 2600, maxX: 2700, minY: 10360, maxY: 10440 };
@@ -301,11 +305,16 @@ module.exports = function createWorld(api, ids, state, suit, scenes, talk, cours
       player.sendMessage(`You need a Crafting level of ${BONGOS_CRAFTING} to make penguin bongos.`); // ours
       return;
     }
-    player.getInventory().deleteNumber(ITEM.MAHOGANY_PLANK, 1);
-    player.getInventory().deleteNumber(ITEM.LEATHER, 1);
-    player.getInventory().adds(ITEM.BONGOS, 1);
-    player.performAnimation(new Animation(SEQ.BONGOS_MADE));
-    player.sendMessage("You use the leather and plank to create penguin bongos.");
+    // Made on the tick after the click, as other single item-on-item crafting is (243/930053: click t3254, made t3255).
+    Crafting.nextTick(player, () => {
+      if (!has(player, ITEM.MAHOGANY_PLANK) || !has(player, ITEM.LEATHER)) return;
+      player.getInventory().deleteNumber(ITEM.MAHOGANY_PLANK, 1);
+      player.getInventory().deleteNumber(ITEM.LEATHER, 1);
+      player.getInventory().adds(ITEM.BONGOS, 1);
+      player.performAnimation(new Animation(SEQ.BONGOS_MADE));
+      Crafting.addCraftingXp(player, BONGOS_XP);
+      player.sendMessage("You use the leather and plank to create penguin bongos.");
+    });
   }
 
   function handleItemAction(event) {

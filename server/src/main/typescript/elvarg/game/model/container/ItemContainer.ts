@@ -285,6 +285,21 @@ export abstract class ItemContainer {
     return this.items[slot].getAmount();
   }
 
+  /** Slots eligible for a quantity action anchored to the selected item. */
+  public getTransferSlots(slot: number): number[] {
+    const selected = this.items[slot];
+    if (!selected?.isValid()) return [];
+    if (selected.getDefinition().isStackable() || this.stackType() === StackType.STACKS) return [slot];
+    const id = selected.getId(), key = selected.getTransferKey();
+    return this.items.flatMap((item, index) =>
+      item?.getId() === id && item.getAmount() > 0 && item.getTransferKey() === key ? [index] : []
+    );
+  }
+
+  public getTransferAmount(slot: number): number {
+    return this.getTransferSlots(slot).reduce((amount, index) => amount + this.items[index].getAmount(), 0);
+  }
+
   resetItems(): ItemContainer {
     for (let i = 0; i < this.capacity(); i++) {
       this.items[i] = new Item(-1, 0);
@@ -301,7 +316,8 @@ export abstract class ItemContainer {
     item: Item,
     sort: boolean,
     slot: number,
-    refresh: boolean
+    refresh: boolean,
+    reportFailure = true
   ): ItemContainer {
     ensureContainersLoaded();
     if (this.getItems()[slot].getId() !== item.getId()) {
@@ -309,7 +325,7 @@ export abstract class ItemContainer {
     }
 
     if (!to.canTake(item)) {
-      to.full();
+      if (reportFailure) to.full();
       return this;
     }
 
@@ -320,9 +336,9 @@ export abstract class ItemContainer {
       const bankItem = item.clone().setId(getItemDefinition().forId(item.getId()).unNote());
       item.setAmount(to.getAddableAmount(bankItem));
       if (item.getAmount() <= 0) {
-        this.getPlayer().sendMessage(
-          "You cannot deposit that entire amount into your bank."
-        );
+        if (reportFailure) {
+          this.getPlayer().sendMessage("You cannot deposit that entire amount into your bank.");
+        }
         return this;
       }
     }
@@ -498,12 +514,19 @@ export abstract class ItemContainer {
   /** Observes accepted additions after mutation, before refresh; copies may ignore them. */
   protected onItemsAdded(_itemId: number, _amount: number): void {}
 
+  /** Adds an item and returns each actual slot stack that received it. */
+  public addWithReceipt(item: Item, refresh = true): Item[] {
+    const received: Item[] = [];
+    this.add(item, refresh, received);
+    return received;
+  }
+
   /**
    * `refresh` defaults to true, as addItem: plugin code calls add(item) with no flag, and without the
    * refresh the item reached the client only with the next unrelated refresh (issue 6415, the In Aid
    * of the Myreque cellar finds showing up seconds after their objectbox).
    */
-  public add(item: Item, refresh: boolean = true): ItemContainer {
+  public add(item: Item, refresh = true, received?: Item[]): ItemContainer {
     ensureContainersLoaded();
     if (
       item.getId() < 0 ||
@@ -572,6 +595,7 @@ export abstract class ItemContainer {
         );
       }
       accepted = this.items[slot].getAmount() - previousAmount;
+      if (accepted > 0) received?.push(this.items[slot]);
     } else {
       let amount = item.getAmount();
       while (amount > 0) {
@@ -585,6 +609,7 @@ export abstract class ItemContainer {
           return this;
         } else {
           this.items[slot] = item.clone().setAmount(1);
+          received?.push(this.items[slot]);
           accepted++;
         }
         amount--;

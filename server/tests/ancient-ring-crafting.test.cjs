@@ -12,10 +12,12 @@ const { CachePipeline } = require("../dist/game/cache/CachePipeline");
 const Crafting = require("../plugins/items/AncientRingCrafting.plugin");
 const AncientRings = require("../plugins/items/AncientRings.plugin");
 const furnaceActions = new Map();
+let craftingApi;
 
 before(async () => {
   await CachePipeline.initialize(require("node:path").resolve(__dirname, ".."));
   const api = PluginManager.createApi("AncientRingCraftingRegression");
+  craftingApi = api;
   const onObjectInteraction = api.onObjectInteraction.bind(api);
   api.onObjectInteraction = (name, actions) => { furnaceActions.set(name, actions); return onObjectInteraction(name, actions); };
   Crafting.register(api);
@@ -88,6 +90,43 @@ test("the furnace tells what is missing before crafting a ring", () => {
   assert.deepEqual(player.messages, ["You'll need a ring mould to craft an Ultor ring."]);
   // Without an upgraded icon the furnace is left to smelting.
   assert.equal(Crafting._test.craft({ player: fakePlayer() }), false);
+});
+
+test("confirming the furnace prompt delivers the ring and reports its actual item", t => {
+  const recipe = Crafting._test.recipes()[0];
+  const amounts = new Map([[recipe.upgradedId, 1], [ItemIdentifiers.CHROMIUM_INGOT, 3], [ItemIdentifiers.RING_MOULD, 1]]);
+  const player = fakePlayer();
+  let received;
+  player.getInventory = () => ({
+    getAmount: id => amounts.get(id) ?? 0,
+    contains: id => (amounts.get(id) ?? 0) > 0,
+    deleteNumber: (id, amount) => amounts.set(id, amounts.get(id) - amount),
+    addWithReceipt(item) {
+      received = item;
+      amounts.set(item.getId(), item.getAmount());
+      return [item];
+    },
+  });
+  let dialogue;
+  player.getDialogueManager = () => ({ startDialogues: chain => { dialogue = chain; } });
+  player.getPacketSender = () => ({ sendSoundEffect() {} });
+  player.getSkillManager = () => ({ getCurrentLevel: () => 99, addExperiences() {} });
+  let confirm;
+  t.mock.method(craftingApi, "sendMultiChatboxPrompt", (_player, _question, label, callback) => {
+    assert.equal(label, "Yes.");
+    confirm = callback;
+  });
+  const crafted = [];
+  t.mock.method(craftingApi, "emitCustomEvent", (name, event) => { if (name === "crafting:made") crafted.push(event); });
+  assert.equal(furnaceActions.get("Furnace").Smelt({ player }), true);
+  assert.equal(amounts.get(recipe.upgradedId), 1);
+  dialogue.getDialogues().get(1).send(player);
+  confirm();
+  assert.equal(amounts.get(recipe.upgradedId), 0);
+  assert.equal(amounts.get(ItemIdentifiers.CHROMIUM_INGOT), 0);
+  assert.equal(amounts.get(ItemIdentifiers.RING_MOULD), 1);
+  assert.equal(amounts.get(recipe.result), 1);
+  assert.deepEqual(crafted, [{ player, itemId: recipe.result, items: [received] }]);
 });
 
 // Wiki: the Clay forge, Volcanic Furnace, Lava forge and Ancient Furnace are furnaces too.

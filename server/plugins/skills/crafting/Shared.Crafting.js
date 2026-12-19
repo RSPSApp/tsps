@@ -70,8 +70,8 @@ function actionInterval(player, kind, ticks) {
  * A product made, with its amount and XP ("skills:produced", for content that adds to it: a league relic's extra product).
  * `kind` names the loop as "skills:actions-per-cycle" does; `materials` ([id, amount] pairs) are what one product used, where known.
  */
-function produced(player, itemId, amount, xp, kind = null, materials = null) {
-  api.emitCustomEvent("skills:produced", { player, skill: core.Skill.CRAFTING, itemId, amount, xp, kind, materials });
+function produced(player, itemId, amount, xp, kind = null, materials = null, items) {
+  api.emitCustomEvent("skills:produced", { player, skill: core.Skill.CRAFTING, itemId, amount, xp, kind, materials, items });
 }
 
 function addCraftingXp(player, xp) {

@@ -193,7 +193,7 @@ function furnaceRecipe(player) {
 function craft({ player }) {
   const recipe = furnaceRecipe(player);
   if (!recipe) return false;
-  const { Skill, ItemIdentifiers: I } = api.core;
+  const { Skill, ItemIdentifiers: I, Item } = api.core;
   const inventory = player.getInventory();
   const name = `${recipe.finalName} ring`;
   if (inventory.getAmount(I.CHROMIUM_INGOT) < CHROMIUM_INGOTS) {
@@ -216,9 +216,11 @@ function craft({ player }) {
     [I.CHROMIUM_INGOT, recipe.upgradedId], `Craft ${/^[AEIOU]/.test(recipe.finalName) ? "an" : "a"} ${name}?`, () => {
       if (!inventory.contains(recipe.upgradedId) || inventory.getAmount(I.CHROMIUM_INGOT) < CHROMIUM_INGOTS
         || !inventory.contains(I.RING_MOULD)) return;
+      const ring = new Item(recipe.result, 1);
       inventory.deleteNumber(recipe.upgradedId, 1);
       inventory.deleteNumber(I.CHROMIUM_INGOT, CHROMIUM_INGOTS);
-      inventory.adds(recipe.result, 1);
+      const items = inventory.addWithReceipt(ring);
+      api.emitCustomEvent("crafting:made", { player, itemId: recipe.result, items });
       player.getSkillManager().addExperiences(Skill.CRAFTING, CRAFT_XP);
       sound(player, CRAFT_SOUND);
       const done = `You successfully craft ${/^[AEIOU]/.test(recipe.finalName) ? "an" : "a"} ${name}.`;

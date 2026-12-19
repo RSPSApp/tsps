@@ -3,6 +3,7 @@ import { MAX_STACK_AMOUNT } from "./container/StackType";
 
 // Lazy load to avoid circular container/definition bootstrap.
 const getItemDefinition = lazyRequire(() => require('../definition/ItemDefinition').ItemDefinition as typeof import('../definition/ItemDefinition').ItemDefinition);
+const getPluginManager = lazyRequire(() => require('../../plugins/PluginManager').PluginManager as typeof import('../../plugins/PluginManager').PluginManager);
 
 export class Item {
 
@@ -92,7 +93,13 @@ export class Item {
      * @param id New item id.
      */
     public setId(id: number): Item {
+        const previousId = this.id;
         this.id = id;
+        if (previousId !== id && previousId >= 0 && id >= 0 && this.meta) {
+            getPluginManager().emitCustomEvent('item:id-changed', {
+                item: this, previousId,
+            });
+        }
         return this;
     }
 
@@ -236,13 +243,28 @@ export class Item {
         return new Item(this.id, this.amount, this.meta);
     }
 
+    /** Resolves the wearable definition of an unnoted item, including repairable forms. */
+    public getWearableFormId(): number {
+        if (this.id <= 0 || this.getDefinition().getEquipmentType().getSlot() >= 0) return this.id;
+        const form = { itemId: this.id, wearableId: null as number | null };
+        getPluginManager().emitCustomEvent('item:wearable-form', form);
+        return form.wearableId ?? this.id;
+    }
+
+    /** Plugins can distinguish variants when a quantity action spans several inventory slots. */
+    public getTransferKey(): string | undefined {
+        if (!this.meta) return undefined;
+        const identity: { item: Item; key?: string } = { item: this };
+        getPluginManager().emitCustomEvent('item:transfer-identity', identity);
+        return identity.key;
+    }
+
+    public hasSameStackIdentity(other: Item): boolean {
+        return this.id === other.id && JSON.stringify(this.meta ?? null) === JSON.stringify(other.meta ?? null);
+    }
+
     public equals(o: any): boolean {
-        if (!(o instanceof Item))
-            return false;
-        let item = o as Item;
-        return item.getId() == this.getId() &&
-            item.getAmount() == this.getAmount() &&
-            JSON.stringify(item.getMeta() ?? null) === JSON.stringify(this.getMeta() ?? null);
+        return o instanceof Item && this.amount === o.amount && this.hasSameStackIdentity(o);
     }
 
 

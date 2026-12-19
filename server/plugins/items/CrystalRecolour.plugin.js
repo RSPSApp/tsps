@@ -107,6 +107,11 @@ function useCrystal(event) {
     "No", () => {});
 }
 
+function preservesInstance(event) {
+  if (event.action === "use" && event.reagent
+    && pairOf({ usedItem: event.reagent, usedWithItem: event.item })?.target === event.item) event.preserves = true;
+}
+
 function attach(pluginApi) {
   api = pluginApi;
   core = api.core;
@@ -120,6 +125,7 @@ module.exports = {
   register(pluginApi) {
     attach(pluginApi);
     api.onItemOnItem(useCrystal, { noted: false });
+    api.onCustomEvent("item:preserves-instance", preservesInstance);
   },
   _test: { attach, pairOf, recolour, useCrystal, familyOf: (id) => familyById.get(id), clanOf: (id) => clanByCrystal.get(id) },
 };

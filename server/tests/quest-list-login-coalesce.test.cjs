@@ -6,12 +6,13 @@ const assert = require('node:assert/strict');
 const { test } = require('node:test');
 
 const hooks = { login: [], custom: new Map(), logout: [] };
+const columns = ['id', 'displayname', 'questpoints', 'startcoord', 'mapelement'];
 const api = new Proxy({
   core: { CacheDefinitions: {
-    getDbColumns: () => ['id', 'displayname'],
-    getDbColumn: (_table, name) => name,
-    getDbTableRows: () => [[16, 'Test Quest One'], [55, 'Test Quest Two']].map(([id, name], i) =>
-      ({id: 3000+i, column: key => key === 'id' ? [id] : key === 'displayname' ? [name] : []})),
+    getDbColumns: () => columns,
+    getDbColumn: (_table, name) => columns.includes(name) ? columns.indexOf(name) : undefined,
+    getDbTableRows: () => [[1, 'Test Quest One'], [2, 'Test Quest Two']].map((fields, i) =>
+      ({ id: 3000 + i, column: index => index < fields.length ? [fields[index]] : [] })),
   } },
   persistAttribute() {},
   onPlayerLogin: (handler) => hooks.login.push(handler),
@@ -29,10 +30,11 @@ runtime.registerQuest(api, { key: 'test_quest_two', name: 'Test Quest Two', varp
 
 function fakePlayer() {
   const attributes = new Map();
-  const sent = { lists: 0, events: [] };
+  const sent = { lists: 0, events: [], content: [] };
   const sender = new Proxy({
     sendConfig: (id) => { if (id === 101) sent.lists++; return sender; },
     sendInterfaceFlagsRange: (...args) => { sent.events.push(args); return sender; },
+    sendContentData: (...args) => { sent.content.push(args); return sender; },
     getVarbit: () => 0,
     getVarp: () => 0,
   }, { get: (target, key) => target[key] ?? (() => sender) });
@@ -88,4 +90,24 @@ test('native row events coalesce once at login and reapply only when the tab rem
   assert.deepEqual(player.sent.events, events, 'stage/stat updates do not repeat stable events');
   api.emitCustomEvent('quest:list-refresh', { player });
   assert.equal(player.sent.events.length, 2, 'a remount reapplies the native events');
+});
+
+test('a plugin quest appends the next cache row and publishes its flags and stage at login', () => {
+  const request = {};
+  api.emitCustomEvent('quest:runtime', request);
+  assert.ok(request.services);
+  const quest = request.services.registerQuest(api, {
+    key: 'test_quest_three', name: 'Test Quest Three', questPoints: 2, mapIconTemplate: 25,
+    list: { startcoord: [123] },
+  });
+  const player = fakePlayer();
+  assert.equal(quest.getStage(player), 0);
+  login(player, 1);
+  assert.deepEqual(player.sent.content, []);
+  api.emitCustomEvent('player:bootstrap-complete', { player });
+  assert.deepEqual(player.sent.content, [['quest-runtime', [{ key: 'dbRowAppends', rows: [{
+    rowId: 65539, tableId: 0, columns: { 0: [3], 1: ['Test Quest Three'], 2: [2], 3: [123], 4: [65539] },
+    mapIcon: { templateId: 25, coord: 123 }, questStage: 0,
+  }] }]]]);
+  assert.deepEqual(player.sent.events, [[(399 << 16) | 7, 0, 3, 0x3e], [(399 << 16) | 7, 3, 3, 0x0e]]);
 });

@@ -69,34 +69,40 @@ function restricted(item) {
     || item.getMetaValue(Item.UNBANKABLE_META) === true;
 }
 
-/** How many of `id` can go into an exchange: the unrestricted copies, the ones it would consume. */
-function plainAmount(inventory, id) {
-  return inventory.getItems().reduce((total, item) =>
-    (item.getId() === id && !restricted(item) ? total + item.getAmount() : total), 0);
-}
-
-function holds(inventory, ids) {
-  return ids.every((id) => Number.isInteger(id) && id >= 0)
-    && [...counts(ids)].every(([id, amount]) => plainAmount(inventory, id) >= amount);
-}
-
-/** Takes `amount` of `id` from its unrestricted copies, leaving any restricted one alone. */
-function takePlain(inventory, id, amount) {
-  let left = amount;
-  inventory.getItems().forEach((item, slot) => {
-    if (left <= 0 || item.getId() !== id || restricted(item)) return;
-    const taken = Math.min(left, item.getAmount());
-    inventory.deleteAtSlot(slot, taken, false);
-    left -= taken;
-  });
+/** Choose exact allowed copies before simulating the exchange. */
+function findInputs(player, ids, onlySlot) {
+  const remaining = counts(ids);
+  const slots = [];
+  let refusal;
+  for (const [slot, item] of player.getInventory().getItems().entries()) {
+    if (onlySlot !== undefined && slot !== onlySlot) continue;
+    const id = item.getId();
+    const needed = remaining.get(id);
+    if (id < 0 || !needed || item.getAmount() <= 0) continue;
+    if (restricted(item)) {
+      refusal ??= PRESET_TEXT;
+      continue;
+    }
+    const eligibility = { player, item, source: "item-sets", allow: true };
+    api.emitCustomEvent("item:can-consume", eligibility);
+    if (eligibility.allow === false) {
+      refusal ??= eligibility.message || "That item cannot be used for this.";
+      continue;
+    }
+    const take = Math.min(needed, item.getAmount());
+    slots.push([slot, take]);
+    if (take === needed) remaining.delete(id);
+    else remaining.set(id, needed - take);
+    if (remaining.size === 0) break;
+  }
+  return { slots, remaining, refusal };
 }
 
 /** Check the complete result on a copy, then commit once so a full inventory loses nothing. */
 function exchange(player, inputs, outputs) {
   const inventory = player.getInventory();
-  if (!holds(inventory, inputs)) return false;
   const next = new api.core.Inventory(player).setItems(inventory.getCopiedItems());
-  for (const [id, amount] of counts(inputs)) takePlain(next, id, amount);
+  for (const [slot, amount] of inputs) next.deleteAtSlot(slot, amount, false);
   for (const [id, amount] of counts(outputs)) {
     if (!Number.isInteger(id) || id < 0) return false;
     const item = new api.core.Item(id, amount);
@@ -120,16 +126,17 @@ function pack(event) {
   const request = { player, allow: true };
   api.emitCustomEvent("item-sets:can-pack", request);
   if (!request.allow) return true;
-  const inventory = player.getInventory();
-  if (holds(inventory, value.pieces)) {
+  const plain = findInputs(player, value.pieces);
+  if (!plain.remaining.size) {
     // Stackable components (god pages) produce a noted set in OSRS.
     const set = value.pieces.every((id) => api.core.ItemDefinition.forId(id).isStackable())
       ? api.core.ItemDefinition.forId(value.set).getNoteId() : value.set;
-    exchange(player, value.pieces, [set]);
+    exchange(player, plain.slots, [set]);
   } else {
-    const noted = value.pieces.map((id) => api.core.ItemDefinition.forId(id).getNoteId());
-    if (holds(inventory, noted)) exchange(player, noted, [api.core.ItemDefinition.forId(value.set).getNoteId()]);
-    else if ([...counts(value.pieces)].every(([id, amount]) => inventory.getAmount(id) >= amount)) player.sendMessage(PRESET_TEXT);
+    const ids = value.pieces.map((id) => api.core.ItemDefinition.forId(id).getNoteId());
+    const noted = findInputs(player, ids);
+    if (!noted.remaining.size) exchange(player, noted.slots, [api.core.ItemDefinition.forId(value.set).getNoteId()]);
+    else if (plain.refusal || noted.refusal) player.sendMessage(plain.refusal ?? noted.refusal);
     else player.sendMessage(`Contents: ${value.pieces.map((id) => api.core.ItemDefinition.forId(id).getName()).join(", ")}.`);
   }
   return true;
@@ -152,7 +159,8 @@ function unpack(event) {
       const note = api.core.ItemDefinition.forId(id).getNoteId();
       return note >= 0 ? note : id;
     }) : value.pieces;
-  exchange(player, [held.getId()], pieces);
+  const input = findInputs(player, [held.getId()], slot);
+  if (!input.remaining.size) exchange(player, input.slots, pieces);
   return true;
 }
 

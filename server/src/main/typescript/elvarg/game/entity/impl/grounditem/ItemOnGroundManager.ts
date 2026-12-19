@@ -129,6 +129,7 @@ export class ItemOnGroundManager {
      * stack, not `item`, which never reaches the floor (issue 6832: a laid bird snare's merged stack outlived it).
      */
     public static register(item: ItemOnGround, keepLifetime = false): ItemOnGround {
+        if (!keepLifetime) PluginManager.emitCustomEvent("ground-item:created", { groundItem: item, item: item.getItem() });
         const areaDelay = item.getPrivateArea()?.groundItemDespawnDelay?.();
         if (item.despawnDelay == null && areaDelay != null) item.setDespawnDelay(areaDelay);
         // Check for merge with existing stackables.. A moved stack stays its own: a merge would restart the

@@ -246,7 +246,7 @@ function finishInfusion(player, item, pieceId, slot, kind, piece, resultId, name
   inventory.refreshItems();
   player.getSkillManager().addExperiences(core.Skill.RUNECRAFTING, piece.runes * XP_PER_RUNE);
   player.getPacketSender().sendTypedMessage(core.ChatType.SPAM, `You bind the temple's power into your ${name}.`);
-  api.emitCustomEvent("runecrafting:bark-infused", { player, itemId: resultId, kind: kind.key });
+  api.emitCustomEvent("runecrafting:bark-infused", { player, itemId: resultId, item: inventory.getItems()[slot], kind: kind.key });
 }
 
 module.exports = { attach, _test: { XP_PER_RUNE, INFUSE_INTERVAL_TICKS } };

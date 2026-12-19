@@ -46,7 +46,11 @@ const PRESET_TEXT = "Preset items cannot be used for this.";
 
 /** A preset (or meta-untradeable, unbankable) copy is never melted: the metal pays Kovac in coins and reputation. */
 function restricted(item) {
-  return !!item && (item.isPresetItem?.() === true || item.isUntradeable?.() === true || item.isUnbankable?.() === true);
+  if (!item) return false;
+  if (item.isPresetItem?.() === true || item.isUntradeable?.() === true || item.isUnbankable?.() === true) return true;
+  const eligibility = { item, source: "giants-foundry", allow: true };
+  Shared.api().emitCustomEvent("item:can-consume", eligibility);
+  return eligibility.allow === false;
 }
 
 /** How many plain copies of `itemId` the inventory holds. */

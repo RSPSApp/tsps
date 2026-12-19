@@ -75,12 +75,13 @@ function give(player, used, result, xp, source) {
   if (!carries(player, used)) return false;
   const inventory = player.getInventory();
   for (const id of used) inventory.deleteAtSlot(plainSlot(player, id), 1);
-  inventory.addItem(new Core.Item(result, 1));
+  const items = inventory.addWithReceipt(new Core.Item(result, 1));
   player.getSkillManager().addExperiences(Core.Skill.SMITHING, xp);
   Core.api.emitCustomEvent("smithing:success", {
     player,
     skill: Core.Skill.SMITHING,
     itemId: result,
+    items,
     ...(source ? { source: "anvil", objectId: source.objectId, location: source.location } : {}),
   });
   return true;

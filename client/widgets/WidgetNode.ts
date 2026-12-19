@@ -100,8 +100,8 @@ export interface WidgetNode {
     /** Optional bounds for server-defined resizable panels. */
     maxWidth?: number;
     maxHeight?: number;
-    /** Fit a server-defined interface inside the scene viewport in Fixed mode. */
-    fitToViewport?: boolean;
+    /** Fit to the viewport in Fixed mode (true) or when the resizable modal would clip. */
+    fitToViewport?: true | "resizable";
     /** Rendered as its own root so drawing and input share the fitted transform. */
     __renderSeparately?: boolean;
 

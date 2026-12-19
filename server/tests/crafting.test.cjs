@@ -73,6 +73,7 @@ function playerWith(entries = [], { level = 99, threadUses } = {}) {
     // By slot, as a real container: the slot's item, from the same view getItems gives.
     deleteAtSlot: (slot, amount) => { const item = inventory.getItems()[slot]; if (item) inventory.deleteNumber(item.getId(), amount); },
     addItem: item => amounts.set(item.id, (amounts.get(item.id) ?? 0) + item.getAmount()),
+    addWithReceipt(item) { this.addItem(item); return [item]; },
     adds: (id, amount = 1) => amounts.set(id, (amounts.get(id) ?? 0) + amount),
     // A slot per unit, except for stacks, which take one slot.
     getFreeSlots: () => {
@@ -1365,9 +1366,14 @@ test("native furnace silver-bolt batches conserve inputs at output stack limits"
     const c=new ClientConnection(channel);c.player=p;
     t.after(()=>{Shared.stopCrafting(p);PluginManager.emitPlayerDisconnect({player:p,username:p.getUsername()});PluginManager.emitPlayerLogout({player:p,username:p.getUsername()});p.setRegistered(false);core.TaskManager.cancelTasks(p.getIndex());core.TaskManager.cancelTasks(p);});
     const inv=p.getInventory();
-    for(const id of [ids.GOLD_BAR,ids.RING_MOULD]) inv.add(new core.Item(id,1),false);
+    for(const id of [ids.GOLD_BAR,ids.RING_MOULD,ids.GOLD_RING]) inv.add(new core.Item(id,1),false);
+    const previousRing = inv.getItems()[inv.getSlotForItemId(ids.GOLD_RING)];
+    const products = [];
+    PluginManager.createApi("GoldRingReceipt" + p.getIndex()).onCustomEvent("skills:produced", event => {
+      if (event.player === p && event.itemId === ids.GOLD_RING) products.push(...event.items);
+    });
     assert.equal(core.ItemDefinition.forId(ids.BRONZE_DAGGER).isStackable(),false);
-    for(let i=0;i<26;i++) inv.add(new core.Item(ids.BRONZE_DAGGER,1),false);
+    for(let i=0;i<25;i++) inv.add(new core.Item(ids.BRONZE_DAGGER,1),false);
     assert.equal(inv.getFreeSlots(),0);assert.equal(inv.getAmount(ids.GOLD_BAR),1);
     assert.equal(core.ItemDefinition.forId(ids.GOLD_RING).isStackable(),false);
     assert.equal(inv.getAddableAmount(new core.Item(ids.GOLD_RING,1)),0);
@@ -1380,7 +1386,10 @@ test("native furnace silver-bolt batches conserve inputs at output stack limits"
     await c.dispatch([{type:"widget_action",widgetId:(446<<16)|8,groupId:446,childId:8,buttonNum:1,opId:1,slot:-1,itemId:-1}]);
     turn();assert.equal(inv.getAmount(ids.GOLD_BAR),1);assert.equal(p.getAttribute(Shared.CRAFTING_TASK_ATTRIBUTE)?.isRunning(),true);
     for(let i=0;i<5;i++)turn();
-    assert.equal(inv.getAmount(ids.GOLD_BAR),0);assert.equal(inv.getAmount(ids.GOLD_RING),1);assert.equal(inv.getAmount(ids.RING_MOULD),1);
+    assert.equal(inv.getAmount(ids.GOLD_BAR),0);assert.equal(inv.getAmount(ids.GOLD_RING),2);assert.equal(inv.getAmount(ids.RING_MOULD),1);
+    assert.equal(products.length, 1);
+    assert.notEqual(products[0], previousRing);
+    assert.ok(inv.getItems().includes(products[0]), "the receipt holds the actual newly made ring");
     assert.equal(p.getAttribute(Shared.CRAFTING_TASK_ATTRIBUTE),null);
   });
   await t.test("a selected costume needle works even when an ordinary needle is also carried", async t => {

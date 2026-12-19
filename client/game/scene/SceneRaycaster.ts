@@ -463,15 +463,23 @@ export class SceneRaycaster {
                 let cx = tx + 0.5;
                 let cz = ty + 0.5;
                 const onOwnDeck = deckView?.containsTile(tx, ty) === true;
+                let onOtherDeck = false;
                 if (!onOwnDeck) {
                     // Another boat's deck (an NPC ship's crew or locs): measured where that deck
                     // is drawn, not by its deck coordinates.
                     const view = worldViews?.isWorldEntityTile(tx, ty) ? worldViews.findWorldViewAt(tx, ty) : undefined;
-                    const drawn = view && !view.isTopLevel() ? this.deckToWorldProvider?.(view.id, cx * 128, cz * 128) : undefined;
+                    onOtherDeck = !!view && !view.isTopLevel();
+                    const drawn = onOtherDeck ? this.deckToWorldProvider?.(view!.id, cx * 128, cz * 128) : undefined;
                     if (drawn) {
                         cx = drawn.x / 128;
                         cz = drawn.y / 128;
                     }
+                }
+                if (fogCircle && (onOwnDeck || onOtherDeck)) {
+                    // Every shader leaves boat decks unfogged (isWorldEntityDraw in main/npc/player.vert,
+                    // u_isWorldEntity in the WebGPU shaders), so the ring never hides a deck.
+                    hits[write++] = h;
+                    continue;
                 }
                 const fromRoot = rootWorldX !== undefined && !onOwnDeck;
                 const refX = fromRoot ? (rootWorldX as number) : playerWorldX;

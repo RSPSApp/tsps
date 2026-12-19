@@ -730,13 +730,19 @@ function usable(player, obstacle, level) {
   return { refusal };
 }
 
+/** A precondition's refusal: a game message, or any message ObstacleRunner.sendMessage plays (`{ mesbox }`, ...). */
+function refuse(player, blocked) {
+  if (typeof blocked === "string") player.sendMessage(blocked);
+  else ObstacleRunner.sendMessage(player, blocked);
+}
+
 function attemptObstacle(player, context, entry) {
   const objectId = context.obj.id;
   const level = resolve(entry.level, context);
   if (entry.refuseFirst) {
     const blocked = entry.precondition?.(context);
     if (blocked) {
-      player.sendMessage(blocked);
+      refuse(player, blocked);
       return;
     }
   }
@@ -748,7 +754,7 @@ function attemptObstacle(player, context, entry) {
   if (!entry.refuseFirst) {
     const blocked = obstacle.precondition?.(context);
     if (blocked) {
-      player.sendMessage(blocked);
+      refuse(player, blocked);
       return;
     }
   }

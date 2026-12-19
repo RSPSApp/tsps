@@ -945,6 +945,27 @@ test("a drink crate: no crowbar, the drink, already holding one (rsprox 907, 948
   }
 });
 
+test("before Prying Times a drink crate points to Steve Beanie, crowbar or not (rsprox 3455)", () => {
+  const { Item } = require("../dist/game/model/Item");
+  const player = captain();
+  player.questsDone = new Set();
+  atTheHelm(player);
+  try {
+    for (const withCrowbar of [false, true]) {
+      if (withCrowbar) player.getInventory().add(new Item(ITEM_CROWBAR, 1), true);
+      player.chain = null;
+      const event = crateClick(player, "drink_crate_mango_gin");
+      assert.equal(event.handled, true);
+      const shown = JSON.stringify([...player.chain?.getDialogues?.().values?.() ?? []]) + JSON.stringify(player.sent.slice(-6));
+      assert.match(shown, /Steve Beanie on the Pandemonium might be able to help you with prying open crates\./);
+      assert.doesNotMatch(shown, /You require a crowbar/);
+      assert.equal(player.getInventory().getAmount(common.spotByKey("drink_crate_mango_gin").item), 0);
+    }
+  } finally {
+    leave(player);
+  }
+});
+
 test("with a full inventory the weather troll keeps her station and the crate its drink", () => {
   const { Item } = require("../dist/game/model/Item");
   const player = captain();

@@ -14,12 +14,20 @@
  * covers walking off the path in them; the same rule is used.
  */
 module.exports = function createDesertTreasureIIcePath(api) {
-  const { Equipment, ItemIdentifiers } = api.core;
+  const { CombatFactory, Equipment, ItemIdentifiers, Skill } = api.core;
   const common = require("./Common.DesertTreasureI")(api);
 
   const SPIKED_BOOTS = ItemIdentifiers.SPIKED_BOOTS;
   /** The Ice Path with the ledge's foot (plane 0) and the ice bridge (plane 2); Quest Helper's icePath and iceBridge. */
   const ICE_PATH_ZONE = { minX: 2820, maxX: 2870, minY: 3785, maxY: 3830, levels: [0, 1, 2] };
+
+  /** Where a fall can happen: the path (plane 1) and the bridge (plane 2), not the ledge's foot. */
+  const SLIP_ZONE = { ...ICE_PATH_ZONE, levels: [1, 2] };
+  const SLIP_ANIMATION = 767;
+  const SLIP_HELD_TICKS = 4;
+  const SLIP_DAMAGE = 2;
+  const SLIP_HIT_DELAY = 3;
+  const SLIP_AGILITY_XP = 0.5;
 
   const onIcePath = (player) => common.inZone(player.getLocation(), ICE_PATH_ZONE);
   const wearingBoots = (player) => player.getEquipment().get(Equipment.FEET_SLOT)?.getId?.() === SPIKED_BOOTS;
@@ -48,5 +56,26 @@ module.exports = function createDesertTreasureIIcePath(api) {
     player.sendMessage("You remove your spiked boots.");
   }
 
-  return { ICE_PATH_ZONE, canWearBoots, checkBoots, takeOffBoots };
+  /** The chance of keeping one's footing at an Agility level: the Wiki chart's 50% at 1 to 100% at 99. */
+  const footingChance = (level) => 0.5 + 0.5 * (Math.max(1, Math.min(99, level)) - 1) / 98;
+
+  /** The cold's drain on the path or the bridge: the Agility roll, and on a fall the held ticks and the 2. */
+  function slipCheck(event) {
+    const { player } = event;
+    if (!player || !common.inZone(player.getLocation(), SLIP_ZONE)) return;
+    const agility = player.getSkillManager().getCurrentLevel(Skill.AGILITY);
+    if (Math.random() < footingChance(agility)) {
+      const skills = player.getSkillManager();
+      if (typeof skills.addExperience === "function") skills.addExperience(Skill.AGILITY, SLIP_AGILITY_XP);
+      else skills.addExperiences(Skill.AGILITY, SLIP_AGILITY_XP);
+      return;
+    }
+    player.getMovementQueue?.()?.reset?.();
+    player.performAnimation?.(new api.core.Animation(SLIP_ANIMATION));
+    CombatFactory?.stunTicks?.(player, SLIP_HELD_TICKS, true, { graphic: null, message: false });
+    event.damage = SLIP_DAMAGE;
+    event.delay = SLIP_HIT_DELAY;
+  }
+
+  return { ICE_PATH_ZONE, SLIP_ZONE, canWearBoots, checkBoots, takeOffBoots, slipCheck, footingChance };
 };

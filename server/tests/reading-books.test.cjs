@@ -433,6 +433,33 @@ test("another indexed book replacing the open Cocktail guide still clears busy a
   assert.equal(state.animations.at(-1), -1, "the reading pose is cleared too");
 });
 
+// rsprox capture of Gianne's cook book (rev 303): a contents page of thirteen links in three groups, then a spread per
+// dish with its picture on line 5 (Tangled Toad's Legs is spread 2, pages 5-6).
+test("Gianne's cook book opens its contents and a spread per dish (#783)", () => {
+  const { player, state } = reader();
+  itemActions.get("Gianne's cook book").Read({ player });
+  assert.equal(state.open, INDEXED);
+  assert.equal(state.texts.get(indexed(6)), "Gianne's Cook Book");
+  assert.equal(state.texts.get(indexed(45)), "<col=000080>Gnome Bowls");
+  assert.equal(state.texts.get(indexed(80)), "Tangled Toad's Legs");
+  assert.equal(state.texts.get(indexed(97)), "Cheese & Tomato Batta");
+
+  pressIndexed(player, 80); // Tangled Toad's Legs
+  assert.equal(state.texts.get(indexed(10)), "5");
+  assert.equal(state.texts.get(indexed(45)), "<col=000080>Tangled Toad's Legs");
+  assert.deepEqual(state.objects.get(indexed(17)), { item: 2187, zoom: 300 });
+  assert.equal(state.texts.get(indexed(53)), "Shape a portion of fresh");
+  assert.equal(state.texts.get(indexed(67)), "Tangled Toads Legs was a");
+
+  pressIndexed(player, 110); // next: Worm Hole
+  assert.equal(state.texts.get(indexed(45)), "<col=000080>Worm Hole");
+  pressIndexed(player, 9); // contents
+  pressIndexed(player, 99); // Vegetable Batta, the last spread
+  assert.equal(state.texts.get(indexed(10)), "27");
+  assert.deepEqual(state.objects.get(indexed(17)), { item: 2281, zoom: 300 });
+  assert.equal(state.hidden.get(indexed(110)), true, "next is hidden on the last spread");
+});
+
 // Capture of the Security book: a contents spread (Chapters on the left, Account Tips on the right) and three more
 // spreads, pages 1-8; the next button leaves on the last, the contents button shows past the first (#783).
 test("the Security book opens Account Security with its contents and three more spreads (#783)", () => {

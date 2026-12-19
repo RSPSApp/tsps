@@ -27,8 +27,10 @@ const Scrying = require("./Scrying.Construction");
 //   left_text clears it ("Drag from the slotted list to the portal to set the left click
 //   destination."); Done saves the temp varbits, clears poh_nexus_id and closes (captured), or,
 //   when the slots changed, the client shows the cost panel and Confirm saves.
-//   Adding (non_slotted row i is enum 1375's i-th destination) and reordering slots by dragging,
-//   and removing by dragging a slot back, aren't captured: adding costs 1,000x the spell's runes
+//   Removing: a slotted row dropped on the non-slotted panel (list1) empties that temp slot and
+//   leaves the rows after it in place; Confirm saves the slots closed up (rsprox 230/02894 ticks
+//   849-850 and 927, 238/04248 line 9437). Adding (non_slotted row i is enum 1375's i-th
+//   destination) and reordering by dragging aren't captured: adding costs 1,000x the spell's runes
 //   from the inventory on Done, needs its Magic level, and removing refunds nothing (Wiki).
 //   Marble holds 4, gilded 8, crystalline 41 (Wiki).
 const MENU = Ids.iface("telenexus_teleport"), CONFIG = Ids.iface("telenexus");
@@ -43,6 +45,8 @@ const NON_SLOTTED = child("non_slotted_list"), CONFIRM_DETAILS = child("confirm_
 // The slotted list's panel. With no row under the cursor (an empty list, or below the last row) a
 // drop lands here with no slot (65535): seen from a live client dragging onto an empty gilded nexus.
 const SLOTTED_PANEL = child("list2");
+// The non-slotted list's panel: a slotted row dropped here is removed (rsprox 238/04248 line 9437).
+const NON_SLOTTED_PANEL = child("list1");
 const NO_SLOT = 65535;
 const COST_INV = 619;
 const SCRY = Ids.varbit("poh_nexus_tele_scry_mode");
@@ -306,7 +310,8 @@ function done(player, session) {
     return;
   }
   if (!available(player, session.left, session.slots)) return;
-  const added = session.slots.filter(id => !stateOf(player, session.furniture).slots.includes(id));
+  const slots = session.slots.filter(Boolean);
+  const added = slots.filter(id => !stateOf(player, session.furniture).slots.includes(id));
   for (const id of added) {
     const destination = destinations().get(id);
     if (destination && !Portals.mayConfigureHouseDestination(player, destination.spellName)) return;
@@ -320,9 +325,11 @@ function done(player, session) {
     return player.sendMessage("You don't have the runes to add those destinations. (Combination runes, pouches and staffs cannot be used.)");
   }
   for (const [item, amount] of cost) inventory.delete(item, amount);
-  const state = { slots: [...session.slots], left: session.left };
+  // Removed slots close up on saving, the temp copies too (rsprox 230/02894 tick 927).
+  const state = { slots, left: session.left };
   player.setAttribute(STATE_ATTRIBUTE, state);
   sendState(player, state.slots, state.left, SLOT_VARBITS, LEFT);
+  sendState(player, state.slots, state.left, TEMP_VARBITS, LEFT_TEMP);
   player.getPacketSender().sendVarbit(NEXUS_ID, 0);
   player.getPacketSender().sendInterfaceRemoval();
   open.delete(player);
@@ -351,17 +358,25 @@ function drag(request) {
   } else if (from === SLOTTED && to === SLOTTED) {
     const [a, b] = [packet.sourceSlot - 1, packet.targetSlot - 1];
     if (session.slots[a] && b >= 0 && b < session.slots.length) [session.slots[a], session.slots[b]] = [session.slots[b], session.slots[a]];
-  } else if (from === SLOTTED && to === NON_SLOTTED) {
-    const id = session.slots.splice(packet.sourceSlot - 1, 1)[0];
+  } else if (from === SLOTTED && (to === NON_SLOTTED || to === NON_SLOTTED_PANEL)) {
+    // The slot empties and the rows after it stay put until Confirm closes them up.
+    const index = packet.sourceSlot - 1, id = session.slots[index];
+    if (!id) return;
+    session.slots[index] = 0;
     if (session.left === id || destinations().get(id)?.alternate === session.left) session.left = 0;
   } else if (from === NON_SLOTTED && (to === SLOTTED || to === SLOTTED_PANEL)) {
     const id = CacheDefinitions.getEnumValues(1375).get(packet.sourceSlot);
     if (!id || session.slots.includes(id)) return;
-    if (session.slots.length >= session.tier.slots) return player.sendMessage(`This nexus can only hold ${session.tier.slots} destinations.`);
-    // A drop on a row goes in at that row; one on the panel, with no row, goes after the last.
-    const onRow = to === SLOTTED && packet.targetSlot !== NO_SLOT;
-    const at = onRow ? Math.min(Math.max(packet.targetSlot - 1, 0), session.slots.length) : session.slots.length;
-    session.slots.splice(at, 0, id);
+    if (session.slots.filter(Boolean).length >= session.tier.slots) return player.sendMessage(`This nexus can only hold ${session.tier.slots} destinations.`);
+    // Ours: a removed slot's gap takes the next destination added.
+    const gap = session.slots.indexOf(0);
+    if (gap >= 0) session.slots[gap] = id;
+    else {
+      // A drop on a row goes in at that row; one on the panel, with no row, goes after the last.
+      const onRow = to === SLOTTED && packet.targetSlot !== NO_SLOT;
+      const at = onRow ? Math.min(Math.max(packet.targetSlot - 1, 0), session.slots.length) : session.slots.length;
+      session.slots.splice(at, 0, id);
+    }
   }
   sendConfig(player, session);
 }

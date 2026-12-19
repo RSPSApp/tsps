@@ -355,6 +355,28 @@ test('nexus: a destination dropped on the slotted panel (no row) is added after 
   assert.equal(temp(2), first);
 });
 
+// rsprox 238/04248 line 9437 and 230/02894 ticks 849-850, 927: a slotted row dropped on the
+// non-slotted panel (list1) empties that temp slot, the rows after it stay, and Confirm closes the gap.
+test('nexus: a slotted destination dropped on the non-slotted panel is removed', async t => {
+  const f = actor(t, 'nexus');
+  const [a, b, c] = [...core.CacheDefinitions.getEnumValues(1375).values()];
+  f.p.setAttribute('construction:nexus', { slots: [a, b, c], left: 0 });
+  nexusOpen(f);
+  const from = core.CacheDefinitions.getComponentId('telenexus:slotted_list');
+  const panel = core.CacheDefinitions.getComponentId('telenexus:list1');
+  const temp = n => f.p.getPacketSender().getVarbit(core.CacheDefinitions.getVarbitId(`poh_nexus_tele_${n}_temp`));
+  for (let i = 0; i < 2; i++) { // a second drop of the emptied row changes nothing
+    await f.conn.dispatch([{ type: 'widget_drag', sourceWidgetId: from, targetWidgetId: panel,
+      sourceSlot: 1, targetSlot: 65535, sourceItemId: -1, targetItemId: -1 }]);
+    f.conn.processTurnPackets();
+    assert.deepEqual([temp(1), temp(2), temp(3)], [0, b, c]);
+  }
+  await nexusConfirm(f);
+  assert.deepEqual(f.p.getAttribute('construction:nexus').slots, [b, c]);
+  assert.deepEqual([temp(1), temp(2), temp(3)], [b, c, 0]);
+  assert.equal(f.p.getPacketSender().getVarbit(core.CacheDefinitions.getVarbitId('poh_nexus_tele_1')), b);
+});
+
 test('nexus: reordering an already saved Marim does not require a new unlock', async t => {
   const f = actor(t, 'nexus');
   const varrock = [...Nexus.destinations().values()].find(d => d.spellName === 'varrock teleport');

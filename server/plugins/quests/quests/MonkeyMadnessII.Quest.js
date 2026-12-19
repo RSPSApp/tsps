@@ -82,8 +82,7 @@
  *    checked; Enlightened Journey completion stands in for it.
  *  - The jungle-grass trapdoor now reaches the start of the real agility dungeon;
  *    the player reaches Kruk through the cache's cavern entrance after traversing
- *    it. The cached hazards, maze routes and shortcut are left to their normal
- *    world interactions and have not been verified in a live run. The lab passage
+ *    it. Dungeon.MonkeyMadnessII handles its obstacles, falls and shortcuts. The lab passage
  *    now leads to the stunted-gorilla interaction; its climb starts the encounter,
  *    and the holding-area Use action is required before the device can be reached.
  *    Airship satchels are filled at the barrel and each ship target consumes a
@@ -2280,6 +2279,11 @@ module.exports = function registerMonkeyMadnessIIQuest(api) {
   });
 
   gloughEncounter = require("../monkeymadnessii/Scene.MonkeyMadnessII").attach(api, { stageOf });
+
+  require("../monkeymadnessii/Dungeon.MonkeyMadnessII").attach(api, {
+    hasAccess: player => stageOf(player) >= STAGE_ARCHER_ASKED,
+    entry: DUNGEON_ENTRY,
+  });
 
   api.onCustomEvent("monkey-madness-ii:zooknock-ownership", answerZooknockOwnership);
   api.onNpcDialogueVariant(selectNarnodeVariant);

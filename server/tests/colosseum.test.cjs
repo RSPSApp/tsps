@@ -2187,6 +2187,56 @@ test('Volatility delays the chest and Solarflare and leaves Sol’s gib for thre
   assert.equal(gib.isRegistered(), false, '237/1150 t15003: gib removed at +12');
 });
 
+test('Volatility keeps the Solarflare orbs walking after Sol’s kill until the chest tick, harmlessly', (t) => {
+  // 231/911282 (normal world, Solarflare I + Volatility I): the orbs reach their corners at t11385,
+  // Sol dies at t11388, the four orbs crawl on t11392/11394/11396/11398 (kill +4/+6/+8/+10) and are
+  // deleted with the chest at t11399 (+11).
+  const { player, run, sol } = solRun('Flare walker');
+  t.after(() => run.end('left'));
+  run.modifiers.add(Modifiers.byId('volatility').key);
+  run.modifiers.add(Modifiers.byId('solarflare').key);
+  const core = PluginManager.getCoreApi();
+  const routed = [];
+  const originalRoute = core.PathFinder.calculateWalkRoute;
+  core.PathFinder.calculateWalkRoute = (npc, x, y) => routed.push([npc, x, y]);
+  t.after(() => { core.PathFinder.calculateWalkRoute = originalRoute; });
+  Hazards.waveStarted(run);
+  const orbs = run.solarflare.orbs;
+  assert.equal(orbs.length, 4);
+  // As live: every orb arrived on a corner three ticks before the kill, so its hold ends at kill +4.
+  const killTick = run.waveTicks + 1;
+  for (const orb of orbs) orb.nextStep = killTick + 4;
+  sol.hp = 0;
+  sol.registered = false;
+  run.tick();
+  assert.equal(run.stage, 'won');
+  const damageBefore = player.damage.length;
+  const home = player.location;
+  const moves = [];
+  for (let after = 1; after <= 11; after++) {
+    const before = routed.length;
+    ticks(1);
+    if (routed.length > before) moves.push([after, routed.length - before]);
+    if (after === 4) {
+      // Put the player on the first orb's new tile: it rests there at +5 and steps off at +6, which
+      // would burn during a wave; after the kill it does not (the recording shows neither way).
+      const tile = orbs[0].path[orbs[0].index];
+      orbs[0].npc.location = new Location(tile.x, tile.y, 0);
+      player.location = new Location(tile.x, tile.y, 0);
+    }
+    if (after === 7) {
+      // Back where they stood before Sol's explosion at +9, which is not what this test is about.
+      assert.equal(player.damage.length, damageBefore, 'the orbs no longer hurt once Sol is dead');
+      player.location = home;
+    }
+    if (after < 11) assert.ok(orbs.every(({ npc }) => npc.isRegistered()), `the orbs are still out at +${after}`);
+  }
+  assert.deepEqual(moves, [[4, 4], [6, 4], [8, 4], [10, 4]],
+    '231/911282 t11392-t11398: all four orbs crawl at kill +4, +6, +8 and +10');
+  assert.equal(run.chest?.getId(), 50741, 'chest at +11');
+  assert.ok(orbs.every(({ npc }) => !npc.isRegistered()), '231/911282 t11399: all four orbs go with the chest');
+});
+
 test('leaving a run cancels Sol’s gib while its spawn is still queued', (t) => {
   const { run, sol } = solRun('Queued gib');
   const api = Shared.api();

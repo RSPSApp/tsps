@@ -578,6 +578,13 @@ class ColosseumRun {
       });
       this.refreshIn = Shared.MUSIC_REFRESH_TICKS;
     }
+    // Volatility keeps the Solarflare orbs past Sol's kill, and live they keep walking until the
+    // chest tick (231/911282 t11392-t11398, removed with the chest at t11399): the wave's clock runs
+    // on for them alone - the wave's and run's durations were already counted on the kill tick.
+    if (this.stage === "won" && this.solarflare) {
+      this.waveTicks++;
+      Hazards.tendKeptSolarflare(this);
+    }
     if (this.stage !== "wave") return true;
     this.waveTicks++;
     for (const npc of [...this.npcs]) {

@@ -148,6 +148,7 @@ class EntityMirror(
         }
         custom.name?.let(info::setNameChange)
         custom.combatLevel?.let(info::setCombatLevelChange)
+        if (custom.noOps) info.setVisibleOps(0)
     }
 
     /**

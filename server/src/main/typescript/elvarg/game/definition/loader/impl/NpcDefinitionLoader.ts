@@ -5,6 +5,7 @@ import { GameConstants } from "../../../GameConstants";
 import { NpcDefinition, NpcProjectileArc } from "../../NpcDefinition";
 import { DefinitionLoader } from "../DefinitionLoader";
 import { CombatType } from "../../../content/combat/CombatType";
+import { loadMeasuredRegenRates } from "../../../entity/impl/npc/NpcRegenRates";
 import {
     animationRoleByName,
     animationWords,
@@ -401,6 +402,9 @@ export class NpcDefinitionLoader extends DefinitionLoader {
         const maxHitSource = this.readOptional(directory, "npc-max-hits.json");
         if (maxHitSource?.npcs && maxHitSource.schema_version !== 1) throw new Error("Unsupported NPC max hit schema");
         const maxHits = maxHitSource?.npcs ?? {};
+        // Measured regen intervals of ordinary monsters (hand-curated; NPC.ts applies them on spawn).
+        const regenFile = path.join(directory, "npc-regen-rates.json");
+        loadMeasuredRegenRates(fs.existsSync(regenFile) ? JSON.parse(fs.readFileSync(regenFile, "utf8")) : null);
         const animationFile = this.read(directory, "npc-combat-defs.json");
         const observedAnimations = this.read(directory, "npc-animations.json") as Record<string, number[]>;
         const animations: Record<string, CombatAnimation> = {};

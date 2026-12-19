@@ -470,7 +470,8 @@ export class NPC extends Mobile {
             // interval is the stat one: measured NPC regen rates list the same hitpoint and stat
             // rate for every NPC that regenerates both, 100 ticks unless listed (Wiki,
             // User:Orion/Regen; Monster: "All monsters will recover hitpoints fairly slowly"); the
-            // listed ordinary monsters are in NpcRegenRates, encounter rates in their plugins.
+            // listed ordinary monsters are in data/definitions/npc-regen-rates.json, encounter
+            // rates in their plugins.
             // "combat:no-regen": an NPC that doesn't regenerate hitpoints (Nex, Vet'ion's hounds).
             // A paused NPC (pauseRegeneration: Zulrah under the swamp) keeps its clock where it stopped.
             if (this.regenerationPausedAt === null && ++this.hitpointRegenClock >= this.statRestoreTicks) {

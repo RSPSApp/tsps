@@ -9,7 +9,9 @@ const { Server } = require("../dist/Server");
 Server.installProductionPathResolver();
 const { CachePipeline } = require("../dist/game/cache/CachePipeline");
 const { NpcDefinitionLoader } = require("../dist/game/definition/loader/impl/NpcDefinitionLoader");
+const fs = require("node:fs");
 const { PluginManager } = require("../dist/plugins/PluginManager");
+const { measuredRegenRateCount, measuredRegenTicks } = require("../dist/game/entity/impl/npc/NpcRegenRates");
 const core = PluginManager.getCoreApi();
 
 before(async () => {
@@ -24,6 +26,14 @@ function assertRegenEvery(npc, ticks) {
   npc.process();
   assert.equal(npc.getHitpoints(), start + 1, `at tick ${ticks}`);
 }
+
+test("the rates are the rows of data/definitions/npc-regen-rates.json", () => {
+  const file = JSON.parse(fs.readFileSync(path.resolve(__dirname, "../data/definitions/npc-regen-rates.json"), "utf8"));
+  const rows = Object.entries(file.rates);
+  assert.ok(rows.length > 0);
+  assert.equal(measuredRegenRateCount(), rows.length);
+  for (const [name, ticks] of rows) assert.equal(measuredRegenTicks(name), ticks, name);
+});
 
 for (const [name, id, ticks] of [
   ["Greater Nechryael", 7278, 5],

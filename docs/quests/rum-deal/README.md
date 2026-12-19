@@ -171,6 +171,8 @@ meaning isn't known.
 
 - The protesters' and pirates' overhead chants, and the drunk pirates after stage 18.
 - Pete's "No reason." in the "Hello again!" talk is "(same as above)" on the Wiki and was not captured.
+- Intimidating the zombie swabs was not captured during the quest; it follows the Wiki. Out of combat the swab
+  never attacks you again; mid-fight the insult plays but does not work (Wiki Zombie swab).
 
 ## Runs
 

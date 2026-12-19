@@ -5695,13 +5695,17 @@ test("deed: the Revenant Caves' Emblem Trader buys an ancient medallion for coin
   assert.ok(done(f, "trade-with-the-emblem-trader"), `${f.messages}`);
 });
 
-for (const sessions of [1, 2, 3]) {
+for (const inProgress of [false, true]) for (const sessions of [1, 2, 3]) {
   for (const offered of [24999, 25000]) {
-    test(`Atlas post-quest Talk-to retraining: ${sessions} earlier sessions and ${offered} coins`, async t => {
+    test(`Atlas ${inProgress ? "mid-quest" : "post-quest"} Talk-to retraining: ${sessions} earlier sessions and ${offered} coins`, async t => {
       const f = pactsCharacter(t, [3029, 3464, 0], [1, 3]);
       f.player.setAttribute("league:type", 4);
       const quest = require("../plugins/quests/QuestRuntime").questNamed("Below Ice Mountain");
-      quest.setStage(f.player, quest.completionValue);
+      if (inProgress) {
+        // Below Ice Mountain started, Checkal's errand past Atlas's first workout (15).
+        quest.setStage(f.player, 1);
+        f.player.setAttribute("quest.below_ice_mountain.checkal", 15);
+      } else quest.setStage(f.player, quest.completionValue);
       f.player.setAttribute("quest.below_ice_mountain.atlas-sessions", sessions);
       const inventory = f.player.getInventory();
       inventory.add(new core.Item(core.ItemIdentifiers.COINS, offered), false);

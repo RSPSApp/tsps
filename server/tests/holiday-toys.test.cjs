@@ -137,3 +137,21 @@ test('Take stops when the player leaves the pile, and snow will not fall on a ti
  assert.ok(hat.log.messages.includes('This is not an appropriate place to play with your hat!'),hat.log.messages.join(' | '));
  core.ObjectManager.deregister(scenery,true);
 });
+test('snow will not fall in Soul Wars\' waiting area (Wiki, Snow: Prohibited areas), neither from the hat nor as a landing; just outside it does',(t)=>{
+ let now=3e9;t.mock.method(Date,'now',()=>now);
+ const Snow=require('../plugins/items/holidaytoys/Snow.HolidayToys.js'),tick=n=>{for(let i=0;i<n;i++)core.TaskManager.process();};
+ const SoulCommon=require('../plugins/minigames/soulwars/Common.SoulWars.js'),Lobby=require('../plugins/minigames/soulwars/Lobby.SoulWars.js');
+ const swApi=PM.createApi('SoulWars');SoulCommon.init(swApi);Lobby.attachLobby(swApi);
+ const [x0,y0,x1,y1]=SoulCommon.data.lobby.waiting;
+ const inside=player('xmas16_snowglobe');inside.p.setLocation(new core.Location(x0,y0,0));inside.p.setRegistered(true);
+ click(inside.p,inside.container,inside.slot,'Snow');tick(8);
+ assert.equal(Snow._test.piles.size,0,'no snow in the waiting area');
+ inside.p.getEquipment().setItem(core.Equipment.HEAD_SLOT,new core.Item(core.ItemIdentifiers.REINDEER_HAT,1));
+ click(inside.p,inside.p.getEquipment(),core.Equipment.HEAD_SLOT,'Prance');
+ assert.ok(inside.log.messages.includes('This is not an appropriate place to play with your hat!'),inside.log.messages.join(' | '));
+ assert.equal(inside.log.anims.length,0,'no Prance');
+ const outside=player('xmas16_snowglobe');outside.p.setLocation(new core.Location(x0-5,y0,0));outside.p.setRegistered(true);
+ click(outside.p,outside.container,outside.slot,'Snow');tick(8);
+ assert.equal(Snow._test.piles.size,1,'snow falls just outside the waiting area');
+ tick(30);
+});

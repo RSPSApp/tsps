@@ -186,7 +186,10 @@ captured tiles). Collect-data is used from the deck.
 
 **Drink crates** (rsprox, 24 recordings): a sealed crate (59283, sent with the zone, shape 10,
 rotation 0) on each drink task's tile, Pry-open from the deck.
-- The helm let go of; no crowbar: the box `You require a crowbar to do that.`
+- The helm let go of; before Prying Times is complete: the box `Steve Beanie on the Pandemonium
+  might be able to help you with prying open crates.` (rsprox 3455 tick 1821, without a crowbar;
+  ours: the same with one);
+  after it, no crowbar: the box `You require a crowbar to do that.`
 - Sound 67 and the drink, with the object box `You pry open the crate and take a bottle of
   {drink} to sample.`; holding that drink already: `The crate contains a bottle of {drink}, but
   you don't take it as you already have one.`

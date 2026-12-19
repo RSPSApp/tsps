@@ -7060,6 +7060,9 @@ module.exports = function registerDesertTreasureII(api) {
     const bag = inventory.getItems().map(item => takenBack.has(item.getId()) ? new Item(-1, 0) : item.clone());
     const worn = equipment.getItems().map(item => item.clone());
     const overflow = [];
+    // A bank placeholder (amount 0) that another form of the item fills, as Bank.add and getTabForItem see it.
+    const sharesPlaceholder = (slot, id) => slot.getId() >= 0 && slot.getAmount() <= 0
+      && api.core.Bank.sharesPlaceholder(slot.getId(), id);
     const sameStack = (slot, item) => slot.getId() === item.getId() && slot.getAmount() > 0
       && JSON.stringify(slot.getMeta() ?? null) === JSON.stringify(item.getMeta() ?? null);
     // `room` is the real bank's open space ({ left }); the bag and test containers have none to count.
@@ -7072,9 +7075,11 @@ module.exports = function registerDesertTreasureII(api) {
         matching.setAmount(matching.getAmount() + item.getAmount());
         return true;
       }
-      // The item's own bank placeholder first, then a truly empty slot: another item's placeholder
-      // stays, and a full tab grows by one while the bank has room.
-      const own = items.findIndex(slot => slot.getId() === item.getId() && slot.getAmount() <= 0);
+      // The item's own bank placeholder first, then (in the bank, as Bank.add does) a placeholder of
+      // its family (a Barrows degrade stage, a charge), then a truly empty slot: another item's
+      // placeholder stays, and a full tab grows by one while the bank has room.
+      let own = items.findIndex(slot => slot.getId() === item.getId() && slot.getAmount() <= 0);
+      if (own < 0 && room) own = items.findIndex(slot => sharesPlaceholder(slot, item.getId()));
       if (own >= 0) { items[own] = item.clone(); return true; }
       if (room && room.left <= 0) return false;
       let empty = items.findIndex(slot => slot.getId() <= 0);
@@ -7132,12 +7137,15 @@ module.exports = function registerDesertTreasureII(api) {
       return tabs.get(tab);
     };
     const holds = (items, id) => items.some(slot => slot.getId() === id);
-    // The tab already holding the item (a stack or its own placeholder), else tab 0.
+    const holdsOrFamily = (items, id) => items.some(slot => slot.getId() === id || sharesPlaceholder(slot, id));
+    // The tab already holding the item (a stack or its own placeholder), else one holding a family
+    // placeholder (Bank.getTabForItem's order), else tab 0.
     const tabFor = id => {
       if (!room) return 0;
       for (const [tab, items] of tabs) if (holds(items, id)) return tab;
       const tab = Bank.getTabForItem(player, id);
-      return tab !== 0 && tab !== Bank.BANK_SEARCH_TAB_INDEX && holds(player.getBank(tab).getItems(), id) ? tab : 0;
+      return tab !== 0 && tab !== Bank.BANK_SEARCH_TAB_INDEX
+        && holdsOrFamily(tabs.get(tab) ?? player.getBank(tab).getItems(), id) ? tab : 0;
     };
     for (const item of overflow) {
       // The bank keeps items unnoted.
@@ -7150,7 +7158,11 @@ module.exports = function registerDesertTreasureII(api) {
     }
     inventory.setItems(bag);
     equipment.setItems(worn);
-    for (const [tab, items] of tabs) { const target = player.getBank(tab); target.setItems(items); target.refreshItems(); }
+    // Every tab is looked up before any refresh: refreshItems closes up empty tabs, which would move
+    // a later tab's index under its working copy.
+    const targets = [...tabs].map(([tab, items]) => [player.getBank(tab), items]);
+    for (const [target, items] of targets) target.setItems(items);
+    for (const [target] of targets) target.refreshItems();
     inventory.refreshItems();
     equipment.refreshItems();
     return overflow;

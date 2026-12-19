@@ -21657,6 +21657,79 @@ test('Desert Treasure II stored gear overflow goes to the bank tab that already 
 });
 
 
+test('Desert Treasure II stored gear overflow fills a same-family placeholder and keeps later tabs past an empty one', (t) => {
+  const { api, handlers } = mockApi();
+  require('../plugins/quests/quests/DesertTreasureII.Quest')(api);
+  const { Item, Bank } = api.core;
+  const { Player } = require('../dist/game/entity/impl/player/Player');
+  // The real Barrows plugin's placeholder family: any degrade stage shares the pristine piece's placeholder.
+  const barrowsHandlers = new Map();
+  require('../plugins/items/BarrowsEquipment.plugin').register(new Proxy({
+    core: PluginManager.getCoreApi(),
+    onCustomEvent: (name, handler) => barrowsHandlers.set(name, handler),
+    getBonusManager: () => ({ update() {} }),
+    getTaskManager: () => ({ submit() {} }),
+    getCombatFactory: () => ({ inCombat: () => false }),
+  }, { get: (target, key) => (key in target ? target[key] : () => {}) }));
+  const identity = barrowsHandlers.get(Bank.PLACEHOLDER_IDENTITY_EVENT);
+  assert.ok(identity, 'the Barrows plugin registers its placeholder identity');
+  const emit = PluginManager.emitCustomEvent;
+  t.mock.method(PluginManager, 'emitCustomEvent', function (name, event) {
+    const result = emit.call(this, name, event);
+    if (name === Bank.PLACEHOLDER_IDENTITY_EVENT) identity(event);
+    return result;
+  });
+  const DHAROKS_HELM = 4716, DHAROKS_HELM_75 = 4881, WHIP = 4151, LOGS = 1511, LOBSTER = 379;
+  assert.ok(Bank.sharesPlaceholder(DHAROKS_HELM, DHAROKS_HELM_75));
+  const recover = handlers.custom.get('dt2:sucellus-prison-return-stash')[0];
+  const put = (player, tab, slot, item) => {
+    const items = player.getBank(tab).getItems().map(held => held.clone());
+    items[slot] = item;
+    player.getBank(tab).setItems(items);
+  };
+  const run = (stored, arrange) => {
+    const player = new Player(null);
+    player.setRegistered(true);
+    player.getSession = () => ({ sendClientPacket: () => true, write() {} });
+    player.setAttribute('quest.desert_treasure_ii.stage', 9);
+    player.setAttribute('desert-treasure-ii:sucellus-prison-gear', { inventory: stored,
+      equipment: Array.from({ length: 14 }, () => [-1, 0, null]) });
+    const bag = player.getInventory().getItems();
+    for (let slot = 0; slot < bag.length; slot++) bag[slot] = new Item(LOGS);
+    player.sendMessage = () => {};
+    arrange(player);
+    const request = { player, restored: false };
+    recover(request);
+    return { player, request };
+  };
+  const layout = (player, tab) => player.getBank(tab).getItems()
+    .filter(item => item.getId() >= 0).map(item => [item.getId(), item.getAmount()]);
+  // A degraded helm fills the pristine helm's placeholder in tab 0, as Bank.add does.
+  let r = run([[DHAROKS_HELM_75, 1, null]], player => { put(player, 0, 0, new Item(DHAROKS_HELM, 0)); });
+  assert.equal(r.request.restored, true);
+  assert.deepEqual(layout(r.player, 0), [[DHAROKS_HELM_75, 1]]);
+  // The same placeholder in tab 1 is followed there; tab 0 gets nothing.
+  r = run([[DHAROKS_HELM_75, 1, null]], player => {
+    put(player, 0, 9, new Item(2000, 1));
+    put(player, 1, 0, new Item(DHAROKS_HELM, 0));
+  });
+  assert.equal(r.request.restored, true);
+  assert.deepEqual(layout(r.player, 1), [[DHAROKS_HELM_75, 1]]);
+  assert.deepEqual(layout(r.player, 0), [[2000, 1]]);
+  // An empty tab 1 closes up when an earlier tab refreshes: the tab-2 copy still lands on its own tab
+  // and tab 3 survives (an unbanked item first, so tab 0 commits before tab 2).
+  r = run([[LOBSTER, 1, null], [WHIP, 1, null]], player => {
+    put(player, 0, 0, new Item(2000, 1));
+    put(player, 2, 0, new Item(WHIP, 0));
+    put(player, 2, 1, new Item(2002, 1));
+    put(player, 3, 0, new Item(2003, 1));
+  });
+  assert.equal(r.request.restored, true);
+  const tabs = [0, 1, 2, 3].map(tab => layout(r.player, tab));
+  assert.deepEqual(tabs, [[[2000, 1], [LOBSTER, 1]], [[WHIP, 1], [2002, 1]], [[2003, 1]], []]);
+});
+
+
 test('Song of the Elves disguise uses real message events and continues Edmond’s briefing', () => {
   const { api, handlers } = mockApi();
   require('../plugins/quests/quests/SongOfTheElves.Quest')(api);

@@ -47,6 +47,8 @@ module.exports = function createSuit(api, ids, state, hooks = {}) {
     return player.getInventory().getAmount(ITEM.SUIT) > 0 || player.getInventory().getAmount(ITEM.SUIT_WOUND) > 0;
   }
 
+  const hasRoom = (player) => player.getInventory().getFreeSlots() > 0;
+
   function setCape(player, itemId) {
     player.getEquipment().setItem(Equipment.CAPE_SLOT, new Item(itemId, itemId > 0 ? 1 : 0));
     player.getEquipment().refreshItems();
@@ -96,16 +98,21 @@ module.exports = function createSuit(api, ids, state, hooks = {}) {
     });
   }
 
-  /** The suit's worn item back into the inventory, the penguin gone. */
+  /**
+   * The suit's worn item back into the inventory, the penguin gone. With no room for it, it stays worn as a plain cape
+   * (ours), to be taken off once there is.
+   */
   function clear(player, { keepSuit = true } = {}) {
     const entry = suited.get(player);
     suited.delete(player);
     cancelGreeting(player);
     state.varbit(player, VARBIT.TRANSMOG, 0);
     const worn = player.getEquipment().getItems()[Equipment.CAPE_SLOT]?.getId();
-    if (worn === ITEM.SUIT || worn === ITEM.SUIT_WOUND) {
+    const isWorn = worn === ITEM.SUIT || worn === ITEM.SUIT_WOUND;
+    if (isWorn && !keepSuit) setCape(player, -1);
+    else if (isWorn && hasRoom(player)) {
       setCape(player, -1);
-      if (keepSuit) player.getInventory().adds(ITEM.SUIT, 1);
+      player.getInventory().adds(ITEM.SUIT, 1);
     }
     player.setNpcTransformationId(-1);
     player.getUpdateFlag().flag(Flag.APPEARANCE);
@@ -134,6 +141,10 @@ module.exports = function createSuit(api, ids, state, hooks = {}) {
         new StatementDialogue(0, "The spell fades and you quickly climb out of the penguin suit.")
       ));
       then?.();
+      return;
+    }
+    if (!hasRoom(player)) {
+      player.sendMessage("You don't have enough inventory space.");
       return;
     }
     state.varbit(player, VARBIT.TRANSMOG, 0);

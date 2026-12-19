@@ -246,6 +246,46 @@ test("nothing goes in the hands or over the suit", (t) => {
   assert.equal(f.player.getNpcTransformationId(), PENGUIN);
 });
 
+test("a full inventory never costs the suit", (t) => {
+  const { CAPE_SLOT } = core.Equipment;
+  const fill = (f) => { while (f.player.getInventory().getFreeSlots() > 0) f.give(I.BRONZE_SCIMITAR); };
+  const takeOff = (f) => PM.emitCanUnequip(f.player, CAPE_SLOT, f.player.getEquipment().getItems()[CAPE_SLOT]);
+  const carried = (f) => f.player.getInventory().getAmount(SUIT);
+
+  // Taken off by hand: refused, still a penguin; with room it comes off.
+  const course = character(t, { stage: 105, at: [2650, 4039, 1], suit: true });
+  fill(course);
+  takeOff(course);
+  course.turn(6);
+  assert.equal(course.messages.at(-1), "You don't have enough inventory space.");
+  assert.deepEqual([course.worn(CAPE_SLOT), carried(course), course.player.getNpcTransformationId()], [SUIT, 0, PENGUIN]);
+  course.player.getInventory().deleteNumber(I.BRONZE_SCIMITAR, 1);
+  takeOff(course);
+  course.turn(6);
+  assert.deepEqual([course.worn(CAPE_SLOT), carried(course), course.player.getNpcTransformationId()], [-1, 1, -1]);
+
+  // Out of Larry's reach, or dead: human again, the suit still worn.
+  const ends = {
+    reach: (f) => f.player.moveTo(new core.Location(3222, 3218, 0)),
+    death: (f) => PM.emitPlayerDeath({ player: f.player }),
+  };
+  for (const [how, end] of Object.entries(ends)) {
+    const f = character(t, { stage: 105, at: [2650, 4039, 1], suit: true });
+    fill(f);
+    end(f);
+    f.turn(2);
+    assert.deepEqual([f.worn(CAPE_SLOT), carried(f), f.player.getNpcTransformationId()], [SUIT, 0, -1], how);
+  }
+
+  // A login away from the iceberg: the same, and it comes off as any cape once there is room.
+  const zoo = character(t, { stage: 40, at: [2596, 3266, 0] });
+  fill(zoo);
+  zoo.player.getEquipment().setItem(CAPE_SLOT, new core.Item(SUIT, 1));
+  zoo.login();
+  assert.deepEqual([zoo.worn(CAPE_SLOT), carried(zoo)], [SUIT, 0]);
+  assert.equal(takeOff(zoo), null);
+});
+
 const noFalls = (t, value = 0.99) => t.mock.method(Math, "random", () => value);
 
 test("each icicle pillar is crossed on either of its tiles, along the clicked row", (t) => {

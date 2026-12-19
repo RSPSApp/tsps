@@ -128,19 +128,11 @@ const BIN = "loc_add:3166,3306,0";
 const KNOWN = [
   {
     window: 1986,
-    why: "Wheat, the walk: live steps onto the wheat's own tile and the grain comes the tick after that step (beside it at"
-      + " t5, a tick's pause, onto it at t7, grain at t8). A normal world does the same: rsprox 3181 (rev 232, world 367)"
-      + " clicks at 1623, is beside the wheat at 1624, onto it at 1626 and has the grain at 1627. This server picks from"
-      + " beside it, a tick sooner.",
-    diffs: [missing("tile:3161,3292,0", 7), tick("inv:1947", 8, 7), tick("sound:2581", 8, 7), tick(GRAIN, 8, 7)],
-  },
-  {
-    window: 1986,
     why: "Wheat, depletion: the recording's Leagues behaviour, not a gap here. On a normal world live removes the wheat on"
       + " the pick, as this server does (pickables.json): rsprox 3181 deletes (3161, 3292) at 1627, and each of the next"
       + " four wheats it picks. 1718, a Leagues V world, picked this wheat twice and never removed it (rsprox 75, also"
-      + " Leagues V, one wheat eight times), so here the wheat goes at t7 and the second pick finds none.",
-    diffs: [extra("loc_del:3161,3292,0", 7), missing("inv:1947", 17), missing("sound:2581", 17), missing(GRAIN, 17)],
+      + " Leagues V, one wheat eight times), so here the wheat goes at t8 and the second pick finds none.",
+    diffs: [extra("loc_del:3161,3292,0", 8), missing("inv:1947", 17), missing("sound:2581", 17), missing(GRAIN, 17)],
   },
   {
     window: 2132,

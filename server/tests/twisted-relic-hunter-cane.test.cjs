@@ -79,3 +79,40 @@ test("with the full t3 set worn the option plays the relic unlock emote and send
   assert.deepEqual(h.heights, [92]);
   assert.deepEqual(h.sounds, [[4215, 8], [4211, 44], [4213, 80], [4212, 104]]);
 });
+
+// Wiki (Twisted cane): "This emote cannot be performed while in combat." The Emotes tab's busy/combat gate and message.
+test("in combat the worn Twisted Relic Emote is refused like the emotes tab, with no emote", async (t) => {
+  const h = actor(t, ["twisted_cane", ...SET]);
+  const attacker = new Player(null, new core.Location(2030, 5764, 0));
+  attacker.setIndex(3700 + Math.floor(Math.random() * 200));
+  attacker.setUsername("twisted-cane-attacker");
+  attacker.setRegistered(true);
+  t.after(() => attacker.setRegistered(false));
+  h.player.getCombat().setUnderAttack(attacker);
+  assert.ok(require("../dist/game/content/combat/CombatFactory").CombatFactory.inCombat(h.player), "the attacker puts the player in combat");
+  await h.click(2);
+  assert.deepEqual(h.messages, ["You cannot do this right now."]);
+  assert.deepEqual(h.animations, []);
+  assert.deepEqual(h.graphics, []);
+  assert.deepEqual(h.sounds, []);
+});
+
+test("a click during an emote stall is ignored silently", async (t) => {
+  const h = actor(t, ["twisted_cane", ...SET]);
+  h.player.getCombat().setAnimationStall(5);
+  await h.click(2);
+  assert.deepEqual(h.messages, []);
+  assert.deepEqual(h.animations, []);
+  assert.deepEqual(h.sounds, []);
+});
+
+test("the emote stops skilling and following like the emotes tab", async (t) => {
+  const h = actor(t, ["twisted_cane", ...SET]);
+  const stopped = t.mock.method(h.player.getSkillManager(), "stopSkillable");
+  const leader = new Player(null, new core.Location(2031, 5764, 0));
+  h.player.setFollowing(leader);
+  await h.click(2);
+  assert.equal(stopped.mock.callCount(), 1);
+  assert.equal(h.player.getFollowing(), null);
+  assert.deepEqual(h.animations, [core.CacheDefinitions.getSeqId("human_relic_unlock")]);
+});

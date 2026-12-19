@@ -264,6 +264,11 @@ function soulsEnd(fight, special, result) {
     const impact = Common.data.graphics.soulImpact[realm(fight)];
     if (impact)
       fight.player.performGraphicInSlot(Common.data.graphics.soulImpact.slot, new Common.core.Graphic(impact));
+    // A failed chant also puts the impact on the Whisperer (no slot): rsprox 229/911000 tick 184 (normal world),
+    // the player's slot-2 2469 then the boss's 2469 after "You fail to disrupt the Whisperer's chant."
+    const failedBoss = Common.data.graphics.soulImpact.failedBoss;
+    if (result === 'soulsFailed' && failedBoss)
+      fight.boss.performGraphic(new Common.core.Graphic(failedBoss));
     const [sound, range] = Common.data.sounds.soulImpactArea;
     fight.player.getPacketSender().sendAreaSound(sound, target.getX(), target.getY(), target.getZ(), 1, 0, range);
     if (words.length)

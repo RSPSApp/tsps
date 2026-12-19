@@ -85,3 +85,18 @@ test("without a god item, or outside the camp, a bandit stays passive", (t) => {
   assert.equal(away.npc.getCombat().getTarget(), null, "east of the camp, other bandits don't care");
   assert.deepEqual(away.shouts, []);
 });
+
+test("a god-item player far from a bandit's spawn is not hunted (the aggression range still applies); one at its spawn is", (t) => {
+  const far = scene(t, { at: [3170, 2980, 0], npcAt: [3172, 2980, 0] });
+  far.npc.setSpawnPosition(new core.Location(3152, 2980, 0)); // 20 tiles from the player
+  far.player.getEquipment().set(core.Equipment.AMULET_SLOT, new core.Item(itemId("Holy symbol")));
+  far.settle();
+  far.hunt();
+  assert.equal(far.npc.getCombat().getTarget(), null, "spawn out of aggression range: no hunt");
+  assert.deepEqual(far.shouts, []);
+  const near = scene(t, { combatLevel: 3 });
+  near.player.getEquipment().set(core.Equipment.AMULET_SLOT, new core.Item(itemId("Unholy symbol")));
+  near.settle();
+  near.hunt();
+  assert.equal(near.npc.getCombat().getTarget(), near.player, "next to its spawn, any combat level is hunted");
+});

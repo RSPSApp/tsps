@@ -144,6 +144,19 @@ test("skillMethods: a pottery row names the label its make menu shows (the wheel
   assert.match(src, /label: \(!firing && recipe\.shapeLabel\) \|\| recipe\.name\[0\]\.toUpperCase\(\) \+ recipe\.name\.slice\(1\)/);
 });
 
+test("skillMethods: a bone too big for the backpack is buried where it lies (bones.json groundOnly: bull and giant bones)", async (t) => {
+  const bot = await scenario(t, { at: [3222, 3218, 0] });
+  const prayer = bot.sdk.data.server.skillMethods({ skill: "prayer" });
+  const bury = (name) => prayer.find((m) => m.kind === "use" && m.name === name);
+  assert.deepEqual([bury("Bull bones").option, bury("Bull bones").at], ["Bury", { ground: true }]);
+  assert.deepEqual(bury("Giant bones").at, { ground: true });
+  assert.equal(bury("Bones").at, null, "an ordinary bone is buried from the inventory");
+  // TSPS's own rule: Prayer.plugin refuses to pick them up and buries them from the ground item's option.
+  const src = require("node:fs").readFileSync(require("node:path").join(__dirname, "../plugins/skills/Prayer.plugin.js"), "utf8");
+  assert.match(src, /api\.onGroundItemClick\(itemId, 3, buryGroundOnlyBone\)/);
+  assert.match(src, /I don't think those will fit in my backpack/);
+});
+
 test("skillMethods: Prayer lists the altar offerings and the Ectofuntus chain from TSPS's own data, not only burying", async (t) => {
   const bot = await scenario(t, { at: [3222, 3218, 0] });
   const prayer = bot.sdk.data.server.skillMethods({ skill: "prayer" });

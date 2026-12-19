@@ -27,6 +27,7 @@
  * cache reuses elsewhere for another stall, Port Roberts' "Silver stall", is that place's own row: match sdk.data.cache.objectSites' `id`);
  * `at.watch`, on a stall, who catches a thief there: `{ owners, guards, radius, safeUnderOwner? }` (see the stall rows below);
  * `at.menu`, the label the make menu shows when it is not the product's name (Pottery: the wheel's "Set of cups" makes an Unfired cup).
+ * `at: { ground: true }` when the item is clicked where it lies and never goes in the inventory (bull and giant bones, buried on the ground).
  * Where the source has no level or XP the field is null. `quests`:
  * the quests the row needs first, by name, only on a gated row: the skill's own (Herblore: Druidic Ritual, as the skill guide says) and the
  * recipe's (Herblore's Mixing.chooseRecipe: Sanfew serum needs Zogre Flesh Eaters, Extended super antifire Dragon Slayer II;
@@ -149,8 +150,10 @@ function build(core) {
   const bones = require("../plugins/skills/data/bones.json");
   for (const bone of bones.bones ?? []) {
     if (!named(bone.obj)) continue;
+    // A bone too big for the backpack (bones.json `groundOnly`: bull and giant bones) is buried where it lies, from the ground item's
+    // own Bury (Prayer.plugin refuses to pick it up): `at.ground`.
     add({ skill: "prayer", kind: "use", name: named(bone.obj), level: bone.level ?? 1, xp: bone.xp ?? null, inputs: [{ name: named(bone.obj), count: 1 }],
-      at: null, option: "Bury" });
+      at: bone.groundOnly ? { ground: true } : null, option: "Bury" });
   }
   // XP as the game awards it: SkillManager.addExperiences keeps tenths, floored (bones on the Chaos altar: 15.7, not 15.75).
   const tenths = (xp) => Math.floor(xp * 10 + 1e-6) / 10;

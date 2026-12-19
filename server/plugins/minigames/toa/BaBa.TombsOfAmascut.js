@@ -255,7 +255,7 @@ class BaBaRoom extends Raid.Room {
     this.state = {
       shadowCycle: 3, slam: null, underneath: 2, rockDue: 0, fallAt: now + FIRST_ROCKFALL, rockImpactAt: 0, baboonAt: now + BABOON_FIRST,
       script: [], scriptDelay: 0, cracked: Shared.random(1, 3), lastHp: this.baba.getHitpoints(),
-      boulders: false, phasesWaiting: 0, target: null,
+      boulders: false, phasesDone: 0, phasesWaiting: 0, target: null,
     };
     this.spawnSounds();
     this.openBossHud(this.baba);
@@ -459,8 +459,7 @@ class BaBaRoom extends Raid.Room {
     }
     this.baba.performAnimation(new Animation(ANIMATION.ATTACK));
     if (target.isPlayer?.() && !Shared.isProtected(target, "melee")) {
-      // Live's Perfect lines are second person and never name the player ("You were hit by Araxxor").
-      this.failPerfect("You didn't pray against a melee attack.");
+      this.failPerfect(`${Shared.displayName(target)} didn't pray against a melee attack.`);
     }
     // Wiki: since June 2025 her melee is fully blocked by Protect from Melee.
     return [this.styledHit(this.baba, target, method, "melee", MAX_HIT.MELEE, 0, { prayerMultiplier: 0 })];
@@ -911,9 +910,9 @@ class BaBaRoom extends Raid.Room {
   }
 
   /**
-   * The set is over, or (Wiki) someone hit her with melee: back to fighting, in her own body. Live's two
-   * transformations in the same fight are both `toa_baba` (11778, 409 and 514), so the second block does not
-   * put her in the coffin's model - that one is her death (see `died`).
+   * The set is over, or (Wiki) someone hit her with melee: back to fighting. Live's first block ends in her own
+   * body (`toa_baba`, 11778) and the second in the coffin's (`toa_baba_coffin`, 11779), in which she stays until
+   * she dies: 409 then 514 in a rev 243 Expert raid, the same order in every capture of the room.
    */
   endBoulders() {
     const { Animation, NpcIdentifiers } = Shared.core();
@@ -923,7 +922,8 @@ class BaBaRoom extends Raid.Room {
     state.boulders = false;
     state.script = [];
     state.scriptDelay = 0;
-    baba.setNpcTransformationId(NpcIdentifiers.BA_BA);
+    state.phasesDone++;
+    baba.setNpcTransformationId(state.phasesDone > 1 ? NpcIdentifiers.BA_BA_2 : NpcIdentifiers.BA_BA);
     baba.performAnimation(new Animation(ANIMATION.END_BOULDERS));
     baba.getMovementQueue().setBlockMovement(false);
     baba.setUntargetable(false);
@@ -1078,8 +1078,8 @@ class BaBaRoom extends Raid.Room {
     }
   }
   /**
-   * Her death plays out before the room is over, and in the coffin's own form: live's killing hit is
-   * followed by 9754 on the entity that became `toa_baba_coffin` (11779), and the `del` and "Challenge
+   * Her death plays out before the room is over, and in the coffin's own form (already hers after the second
+   * block, so this is then a no-op): live's killing hit is followed by 9754 on the entity that became `toa_baba_coffin` (11779), and the `del` and "Challenge
    * complete" share a tick, four after the animation (a rev 243 kill: hit 568, animation 569, `del` and
    * complete 573; animation to `del` +4 in about 20 public kills). `tick` completes on that removal, so the
    * room's end is her body's rather than a count of ours; `deathTicks` 4 for 11778-11781 is what puts the

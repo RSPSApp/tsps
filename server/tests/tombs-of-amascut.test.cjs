@@ -3672,7 +3672,7 @@ test('the slam landing covers its inner rings’ corners and only the tips of it
   }
 });
 
-test("Ba-Ba's lines are client colour tags, and her Perfect line names nobody", () => {
+test("Ba-Ba's lines are client colour tags, and her Perfect line names the player as every raid room's does", () => {
   const room = babaFixture();
   const player = roomPlayer('unprayed', 3800, 5408);
   player.isPlayer = () => true;
@@ -3695,10 +3695,13 @@ test("Ba-Ba's lines are client colour tags, and her Perfect line names nobody", 
   }
   assert.equal(player.sent.messages[1], '@mes_hl_mag@Ba-Ba screams and knocks you back!</col>');
   room.attack(player, {});
-  assert.deepEqual(failed, ["You didn't pray against a melee attack."], 'second person, and never the player’s name');
+  const { displayName } = require('../plugins/minigames/toa/Shared.TombsOfAmascut');
+  assert.ok(displayName(player), 'the fixture player has a name to print');
+  assert.deepEqual(failed, [`${displayName(player)} didn't pray against a melee attack.`],
+    'the named form the raid rooms print ("<name> lost water from their container", "<name> was hit by an orb")');
 });
 
-test('a block ends in her own body every time, and the coffin model only at her death', () => {
+test('the first block ends in her own body and the second in the coffin form, where she stays', () => {
   const transforms = [];
   const room = babaFixture({
     baba: {
@@ -3709,16 +3712,16 @@ test('a block ends in her own body every time, and the coffin model only at her 
       setNpcTransformationId: (id) => transforms.push(id),
     },
   });
-  // A block counter at 2, as if two blocks had already run: nothing about the count may pick the coffin's model.
-  room.state.phasesDone = 2;
-  for (let block = 0; block < 3; block++) {
+  room.state.phasesDone = 0; // the room's own start state
+  for (let block = 0; block < 2; block++) {
     room.state.boulders = true;
     room.endBoulders();
     assert.equal(room.state.boulders, false, 'the block is over');
   }
-  // Live's two block-end transformations in one fight are both `toa_baba` (11778, at 409 and 514), so the
-  // second block does not leave her in the coffin's model - 11779 is her death's.
-  assert.deepEqual(transforms, [Npcs.BA_BA, Npcs.BA_BA, Npcs.BA_BA], 'her own body after every block');
+  // Live's block-end transformations in one fight are `toa_baba` (11778) at the first and `toa_baba_coffin`
+  // (11779) at the second, and she is 11779 from there to her death: 409 then 514 in a rev 243 Expert raid,
+  // the same order in 234/03280, 234/00844, 235/03429 and 227/00553.
+  assert.deepEqual(transforms, [Npcs.BA_BA, Npcs.BA_BA_2], 'her own body after the first block, the coffin after the second');
 });
 
 test('her death is the coffin form, and the room is over on the removal tick', () => {

@@ -20686,6 +20686,15 @@ test('RFD recognizes the live White Wolf spawn as the Old Dwarf', () => {
     assert.equal(inventory.get(base.core.ItemIdentifiers.ASGOLDIAN_ALE), 2);
     assert.equal(attributes.get('recipe-for-disaster:dwarf-state'), undefined);
     assert.equal(transcripts.at(-1)[1], 'below-white-wolf-mountain-talking-to-an-old-dwarf');
+    attributes.set('recipe-for-disaster:dwarf-state', 0x100); // DWARF_DAD_MET, no ales drunk yet
+    const rohak = { player, npcId: 4810, clickType: 1, handled: false,
+      definition: { getName: () => 'Rohak', getActions: () => ['Talk-to'] } };
+    handler(rohak);
+    assert.equal(transcripts.at(-1)[1], 'getting-the-recipe-talking-to-rohak-with-asgoldian-ale-in-inventory');
+    attributes.set('recipe-for-disaster:dwarf-state', 0x101); // one ale drunk
+    handler({ ...rohak, handled: false });
+    assert.equal(transcripts.at(-1)[1], 'getting-the-recipe-talking-to-rohak-with-a-second-asgoldian-ale-in-inventory');
+    attributes.delete('recipe-for-disaster:dwarf-state');
     assert.deepEqual(variants[0]({ npcId: 1316, player,
       pages: [{ page: 'Recipe for Disaster/Freeing the Mountain Dwarf' }] }), {
       page: 'Recipe for Disaster/Freeing the Mountain Dwarf',

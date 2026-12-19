@@ -261,8 +261,9 @@ function openFromWornItems({ player }) {
   // Ours: "being hit" lasts the combat attacker window (8 ticks after an NPC's hit); live's window
   // after walking out of reach is unrecorded.
   if (pluginApi.getCombatFactory().inLiveCombat(player)) {
-    // Refused with nothing interrupted: the attack keeps its timing (rsprox 227/1000539 t1780 refused, t1781 swing,
-    // 227/1000194 t4761, 227/00080 t243-244).
+    // Refused with nothing interrupted: the attack keeps its timing. Normal-world refusals: rsprox 238/01227 t480-482 and
+    // 233/00476 t1240, t1242. The 227 captures (227/1000539 t1780 refused, t1781 swing; 227/1000194 t4761; 227/00080
+    // t243-244) are Leagues V worlds, so they only corroborate.
     player.getPacketSender().sendMessage("You cannot open the equip screen while in combat!");
     return true;
   }

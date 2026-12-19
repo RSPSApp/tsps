@@ -180,7 +180,14 @@ test('stage 4: the door asks first, and "No." leaves the player outside', async 
 });
 
 test('stage 4 "Yes.": a copy of the tower with the captured cast, the doors swing as the player walks in', async t => {
+    const { NPC } = require('../dist/game/entity/impl/npc/NPC');
+    const forceChat = NPC.prototype.forceChat;
+    const buildShouts = [];
+    let building = true;
+    NPC.prototype.forceChat = function (text) { if (building) buildShouts.push(this.getId()); return forceChat.call(this, text); };
+    t.after(() => { NPC.prototype.forceChat = forceChat; });
     const f = await enterCopy(t);
+    building = false;
     const area = f.player.getPrivateArea();
     assert.ok(area && typeof area.toSource === 'function', 'in an instanced copy');
     assert.deepEqual(tile({ getLocation: () => sourceOf(f, f.player.getLocation()) }), [1596, 3819, 0], 'on the same door tile');
@@ -190,6 +197,8 @@ test('stage 4 "Yes.": a copy of the tower with the captured cast, the doors swin
         [TOWER_MAGE, 1597, 3818], [TOWER_MAGE, 1597, 3821]]) {
         assert.ok(cast.some((npc) => npc.join() === expected.join()), `spawned ${expected}`);
     }
+    // The build tick is the fight's tick 0: the soul at 1582,3827 has already struck its mage (local 1002943 t1014).
+    assert.deepEqual(buildShouts, [8511], 'only mage 8511 is struck on the build tick');
     // A tick later: both leaves swing a tile west, inviswall in the doorway, nicedoor_open, and the player walks in.
     turns(f.core);
     const copyTile = (x, y) => f.core.World && area.sourceTile ? area.sourceTile(x, y, 0) : null;

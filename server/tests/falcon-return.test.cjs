@@ -150,7 +150,10 @@ test("retrieving a caught falcon sends no return flight", (t) => {
   }
 });
 
-/** Records the hint-arrow packets the falconry sends this player (the real PacketSender still sends them). */
+/**
+ * Records the hint-arrow packets and game messages the falconry sends this player, in order (the real
+ * PacketSender still sends them).
+ */
 function recordHints(player) {
   const sender = player.getPacketSender();
   const log = [];
@@ -164,35 +167,79 @@ function recordHints(player) {
       return original(...args);
     };
   }
+  const message = player.sendMessage.bind(player);
+  player.sendMessage = (text, ...rest) => { log.push(["message", text]); return message(text, ...rest); };
   return log;
 }
 
-function catchOne(player, tick) {
+const CATCH = "The falcon successfully swoops down and captures the kebbit.";
+const ownFalcon = (player) => [...core.World.getNpcs()].find((npc) => npc?.getId() === spotted.falcon && npc.getOwner?.() === player);
+
+/** Sends the falcon and ticks to the catch line; returns the falcon (still hidden) and the log from that tick. */
+function catchOne(player, tick, log) {
   const kebbit = spawnKebbit();
   Catching.catchNpc({ player, npc: kebbit, npcId: spotted.npc });
-  for (let i = 0; i < 4; i++) tick();
-  const falcon = [...core.World.getNpcs()].find((npc) => npc?.getId() === spotted.falcon && npc.getOwner?.() === player);
-  assert.ok(falcon?.isVisible(), "the falcon settled on the prey");
+  for (let i = 0; i < 4 && !log.some(([kind, text]) => kind === "message" && text === CATCH); i++) {
+    log.length = 0;
+    tick();
+  }
+  const falcon = ownFalcon(player);
+  assert.ok(falcon, "the falcon holds the catch");
   return falcon;
 }
 
+/** Ticks until the falcon is drawn, then stands the player next to it and retrieves it. */
+function retrieveOne(player, tick, falcon, log) {
+  for (let i = 0; i < 4 && !falcon.isVisible(); i++) tick();
+  assert.ok(falcon.isVisible(), "the falcon settled on the prey");
+  log.length = 0;
+  player.setLocation(new core.Location(falcon.getLocation().getX() - 1, falcon.getLocation().getY(), 0));
+  Catching.retrieve({ player, npc: falcon });
+  for (let i = 0; i < 2; i++) tick();
+  assert.equal(falcon.isRegistered(), false, "the falcon was retrieved");
+}
+
+const filtered = (log) => log.filter(([kind, text]) => kind !== "message" || /falcon/.test(text));
+
 // Wiki (Falconry): "A yellow arrow marks the location of the falcon with its catch." rsprox 920669 (rev 243,
-// normal world): current_hint_arrow 5, a reset and the NPC arrow on the catch (t5812); 0 and a reset on retrieve (t5818).
-test("a caught falcon gets the yellow hint arrow, cleared when it is retrieved", (t) => {
+// normal world) t5812: current_hint_arrow 5, the catch line, a reset and the NPC arrow on one tick; t5818: the
+// retrieve line with the fur and bones, current_hint_arrow 0 and a reset.
+test("the catch line and hint arrow come on the catch tick; retrieving clears the arrow", (t) => {
   const { player, tick } = harness(t);
   const random = Math.random;
   const recording = recordProjectiles();
   Math.random = () => 0;
   try {
     const log = recordHints(player);
-    const falcon = catchOne(player, tick);
-    assert.deepEqual(log, [["varbit", 5], ["reset"], ["arrow", falcon]]);
+    const falcon = catchOne(player, tick, log);
+    assert.equal(falcon.isVisible(), false, "the arrow is sent before the falcon is drawn");
+    assert.deepEqual(filtered(log), [["varbit", 5], ["reset"], ["arrow", falcon], ["message", CATCH]]);
     log.length = 0;
-    player.setLocation(new core.Location(falcon.getLocation().getX() - 1, falcon.getLocation().getY(), 0));
-    Catching.retrieve({ player, npc: falcon });
-    for (let i = 0; i < 2; i++) tick();
-    assert.equal(falcon.isRegistered(), false, "the falcon was retrieved");
-    assert.deepEqual([...log], [["varbit", 0], ["reset"]]);
+    for (let i = 0; i < 4 && !falcon.isVisible(); i++) tick();
+    assert.deepEqual(log.filter(([kind]) => kind !== "message"), [], "no second arrow when the falcon appears");
+    retrieveOne(player, tick, falcon, log);
+    assert.deepEqual(filtered(log), [["message", "You retrieve the falcon as well as the fur of the dead kebbit."], ["varbit", 0], ["reset"]]);
+    assert.ok(player.getInventory().contains(spotted.fur), "the fur was given");
+  } finally {
+    Math.random = random;
+    recording.restore();
+  }
+});
+
+// rsprox 920669 t6067: with a full pack nothing is given and the line is the short one.
+test("retrieving with a full inventory says only that the falcon is retrieved", (t) => {
+  const { player, tick } = harness(t);
+  const random = Math.random;
+  const recording = recordProjectiles();
+  Math.random = () => 0;
+  try {
+    const log = recordHints(player);
+    const falcon = catchOne(player, tick, log);
+    const inventory = player.getInventory();
+    for (let slot = 0; slot < inventory.capacity(); slot++) inventory.set(slot, new core.Item(core.ItemIdentifiers.LOGS, 1));
+    retrieveOne(player, tick, falcon, log);
+    assert.deepEqual(filtered(log), [["message", "You retrieve the falcon."], ["varbit", 0], ["reset"]]);
+    assert.equal(inventory.contains(spotted.fur), false, "nothing fits");
   } finally {
     Math.random = random;
     recording.restore();
@@ -206,13 +253,14 @@ test("the hint arrow is cleared when the falcon leaves its prey", (t) => {
   Math.random = () => 0;
   try {
     const log = recordHints(player);
-    const falcon = catchOne(player, tick);
+    const falcon = catchOne(player, tick, log);
     log.length = 0;
     for (let i = 0; i < 100 && falcon.isRegistered(); i++) tick();
     assert.equal(falcon.isRegistered(), false, "the falcon flew off");
+    const hints = log.filter(([kind]) => kind !== "message");
     // Other plugins may reset this player's arrow during the 100 ticks; the falconry's own clear is varbit 0 then a reset.
-    assert.deepEqual(log.slice(-2), [["varbit", 0], ["reset"]], JSON.stringify(log.map(([kind, value]) => [kind, typeof value === "object" ? "npc" : value])));
-    assert.equal(log.filter(([kind]) => kind !== "reset").length, 1, "one clear, no arrow sent again");
+    assert.deepEqual(hints.slice(-2), [["varbit", 0], ["reset"]]);
+    assert.equal(hints.filter(([kind]) => kind !== "reset").length, 1, "one clear, no arrow sent again");
   } finally {
     Math.random = random;
     recording.restore();

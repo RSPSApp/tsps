@@ -200,6 +200,29 @@ test("every script has a solo plan in the list: grouped by the plan's category, 
   assert.ok(listed(player, "Roam solo") !== undefined, "a request for another session is ignored");
 });
 
+test("a row's Select names its plan or run: every shown band carries the row's full name as its menu target", () => {
+  assert.deepEqual(built.targetComponents, K.ROW_BAND, "the client takes the bands' text as their menu target");
+  const { ui, player } = setup(L.TAB.PLANS);
+  for (const tab of [L.TAB.PLANS, L.TAB.RUNNING]) {
+    if (tab === L.TAB.RUNNING) {
+      ui.clickRow({ player, ...click(K.ROW_BAND[listed(player, "Mine")]) });
+      ui.clickButton({ player, ...button(L.TAB.PLANS, 0) }); // mine_1
+      ui.clickTab({ player, ...click(K.TAB_LABEL[L.TAB.RUNNING]) });
+    }
+    const rows = sessions.get(player).rows;
+    const items = rows.filter((row) => !row.header);
+    assert.ok(items.length > 0, `tab ${tab} lists rows`);
+    rows.forEach((row, slot) => {
+      if (row.header) assert.equal(shown(player, K.ROW_BAND[slot]), false, "a section title offers no Select");
+      else {
+        assert.equal(shown(player, K.ROW_BAND[slot]), true);
+        assert.equal(text(player, K.ROW_BAND[slot]), row.label, `slot ${slot} names ${row.label}`);
+      }
+    });
+    for (let slot = rows.length; slot < L.ROW.slots; slot++) assert.equal(shown(player, K.ROW_BAND[slot]), false, "an empty slot offers no Select");
+  }
+});
+
 test("a solo plan has Run on: new bots, you, or a player; more than one bot takes the argument away", () => {
   const { ui, player, calls, plans } = setup(L.TAB.PLANS);
   ui.clickRow({ player, ...click(K.ROW_BAND[listed(player, "Roam solo")]) });

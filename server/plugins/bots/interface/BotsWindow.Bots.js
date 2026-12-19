@@ -319,6 +319,8 @@ function makeHandlers(ctx) {
       if (row.header) send(player, K.ROW_HEADER[slot], row.label);
       else {
         send(player, K.ROW_LABEL[slot], fit(FONT.BODY, row.label, ROW.labelWidth));
+        // The band's text is its menu target (the full name, not the cut label); the client draws none.
+        send(player, K.ROW_BAND[slot], row.label);
         send(player, K.ROW_DETAIL[slot], fit(FONT.SMALL, row.detail, ROW.detailWidth - 4));
       }
     }

@@ -314,6 +314,9 @@ function buildInterface() {
   return {
     groupId: GROUP_ID,
     widgets,
+    // A row's Select names the plan or run it shows ("Select Oak trees"): the server sends each
+    // shown row's full name to its band, which the client keeps as the band's menu target.
+    targetComponents: K.ROW_BAND,
     search: {
       inputComponent: K.SEARCH_TEXT, backgroundComponent: K.SEARCH_WELL[1], maxLength: 40, placeholder: "<col=9f9f9f>Type to search</col>",
       caret: "|", textTemplate: "%s", focusColor: C.ORANGE, blurColor: C.LINE_INNER, focusOnOpen: false,

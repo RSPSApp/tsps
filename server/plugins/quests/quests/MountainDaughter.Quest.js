@@ -73,6 +73,7 @@ module.exports = function registerMountainDaughterQuest(api) {
     MapObjects,
   } = api.core;
   const { registerQuest, refreshQuestList, startTranscript } = require("../QuestRuntime");
+  const Woodcutting = require("../../skills/Woodcutting.plugin");
 
   // ==========================================================================
   // Ids and tiles
@@ -1098,6 +1099,15 @@ module.exports = function registerMountainDaughterQuest(api) {
     player.moveTo(NORTH_SHORE_TILE);
   }
 
+  // rsprox 923175 (rev 243, members world, Woodcutting 55, bronze axe): the tree splinters 10, 2, 6 and 2 ticks after
+  // the swing, the woodcutting roll's own rhythm (first roll 2 ticks after the swing, then every 4, the axe
+  // animation replayed with each miss). The cache calls it a "Dead tree", which Woodcutting cuts on the normal chart.
+  const PASSAGE_FIRST_ROLL_TICKS = 2;
+  const PASSAGE_ROLL_INTERVAL_TICKS = 4;
+  const PASSAGE_TREE_CHART = Woodcutting.TREES.find((tree) => tree.name === "normal tree");
+  /** The chop in progress per player, so a second click on the same tree does not start another. */
+  const passageChops = new WeakMap();
+
   function chopPassageTree(event) {
     const { player, object } = event;
     event.handled = true;
@@ -1109,18 +1119,41 @@ module.exports = function registerMountainDaughterQuest(api) {
     }
     const tree = object?.getLocation?.() ?? player.getLocation();
     const from = player.getLocation().clone();
+    const current = passageChops.get(player);
+    if (current?.task?.isRunning?.() && current.tree.equals(tree) && stillAt(player, current.from)) return;
+    const chop = { tree, from, task: null };
+    passageChops.set(player, chop);
+    const axe = request.axe;
     player.sendMessage("You swing your axe at the tree.");
-    animate(player, request.axe.animationId);
+    animate(player, axe.animationId);
     const hold = lockMovement(player);
-    TaskManager.submit(new CountdownTask(player, 2, () => {
+    const end = () => {
+      if (passageChops.get(player) === chop) passageChops.delete(player);
       unlockMovement(player, hold);
-      if (player.isRegistered?.() === false || !stillAt(player, from)) return;
+    };
+    const attempt = () => {
+      if (passageChops.get(player) !== chop || player.isRegistered?.() === false || !stillAt(player, from)) {
+        end();
+        return;
+      }
+      const level = player.getSkillManager().getCurrentLevel(Skill.WOODCUTTING);
+      if (Math.random() >= Woodcutting.calculateCutChance(level, PASSAGE_TREE_CHART, axe)) {
+        animate(player, axe.animationId);
+        roll(PASSAGE_ROLL_INTERVAL_TICKS);
+        return;
+      }
+      end();
       player.sendMessage("The dead wood splinters into useless pieces.");
       player.sendMessage("You step over the tree stump.");
       animate(player, -1);
       stumpPassageTree(tree);
       player.moveTo(acrossFrom(from, tree));
-    }));
+    };
+    function roll(delay) {
+      chop.task = new CountdownTask(player, delay, attempt);
+      TaskManager.submit(chop.task);
+    }
+    roll(PASSAGE_FIRST_ROLL_TICKS);
   }
 
   /** The stump's Step-over while the tree is down (wiki; no recording of a 5905 click). */

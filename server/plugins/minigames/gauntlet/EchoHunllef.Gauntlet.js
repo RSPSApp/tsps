@@ -12,9 +12,9 @@
  *   2 ticks after the 4th attack, and the next attack comes 5 ticks after it.
  * - Ranged and Magic attacks are two projectiles, from its tile nearest the player, and two hits,
  *   each up to 35 in perfected armour, or 7 against the right prayer, which a hit lands through
- *   only about as often as two accuracy rolls both succeed. The 4th Ranged attack is, half the
- *   time, the prayer inversion instead: with a protection prayer on it hits up to 35, drains
- *   25-30 prayer and turns every prayer off; without one it does nothing. The
+ *   only about as often as two accuracy rolls both succeed. The 4th Ranged attack is, about two
+ *   times in three, the prayer inversion instead: with a protection prayer on it hits up to 35,
+ *   drains as much prayer as it hit for and turns every prayer off; without one it does nothing. The
  *   prayer-disabling Magic attack (a single hit) is usually the first of a Magic run that follows a
  *   plain Ranged run, never after the inversion, and now and then later in a run.
  * - Against its triple prayer every hit does nothing, unless it ignores protection prayers. The
@@ -101,12 +101,12 @@ const SWITCH_ANIMATION_TICKS = 2;
 const SWITCH_ATTACK_TICKS = 5;
 const REPRAY_ATTACK_TICKS = 6;
 const THRESHOLDS = [0.75, 0.5, 0.25];
-const INVERSION_CHANCE = 0.5;
+/** Recorded in Leagues VI: 178 of 269 four-attack Ranged runs (237/01158); the Wiki says ~50%. */
+const INVERSION_CHANCE = 0.66;
 /** The prayer-disabling attack as a Magic run's first attack after a plain Ranged run, and later in a run. */
 const DISABLE_FIRST_CHANCE = 0.77;
 const DISABLE_LATER_CHANCE = 0.12;
 const INVERSION_DAMAGE = [19, 35];
-const INVERSION_DRAIN = [25, 30];
 const HOMING_COUNT = [2, 3, 4];
 const HOMING_DELAY = 3;
 const HOMING_TICKS = 20;
@@ -458,7 +458,8 @@ class EchoHunllefFight extends HunllefFight {
       this.taken.offPrayer += amount;
       damage(player, amount);
       this.turnOffPrayers(player);
-      player.getSkillManager?.()?.decreaseCurrentLevel?.(Skill.PRAYER, randomInt(this.random, ...INVERSION_DRAIN), 0);
+      // The Prayer drained equals the damage (recorded: 109 of 113; the Wiki says 25-30).
+      player.getSkillManager?.()?.decreaseCurrentLevel?.(Skill.PRAYER, amount, 0);
       player.sendMessage(INVERSION_MESSAGE);
     });
   }

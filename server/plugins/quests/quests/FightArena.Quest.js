@@ -735,15 +735,21 @@ module.exports = function registerFightArenaQuest(api) {
 
   /**
    * The search live plays on a click: the opening animation and sound, busy until the box closes, and `reveal` a tick
-   * later. `reveal` returns false when there is nothing to show after all.
+   * later. `reveal` returns false when there is nothing to show after all. A hand-over is busy from the click (912123
+   * tick 11338); an empty search only from the box a tick later (`busyOnClick` false: 923214 tick 380, 923418 tick 587),
+   * and its `reveal` sets busy itself with `beginBusy`.
    */
-  function searchChest(player, reveal) {
+  function beginBusy(player) {
+    searching.add(player);
+    setBusy(player, 1);
+  }
+
+  function searchChest(player, reveal, busyOnClick = true) {
     const { Animation, CacheDefinitions } = api.core;
     const sender = player.getPacketSender();
     player.performAnimation(new Animation(CacheDefinitions.getSeqId(CHEST_OPEN_SEQ), CHEST_OPEN_DELAY));
     sender.sendSound(CHEST_OPEN_SOUND, 1, CHEST_OPEN_DELAY);
-    searching.add(player);
-    setBusy(player, 1);
+    if (busyOnClick) beginBusy(player);
     player.getMovementQueue?.()?.reset?.();
     TaskManager.submit(new CountdownTask(player, 1, () => {
       if (player.isRegistered?.() === false) return;
@@ -776,9 +782,10 @@ module.exports = function registerFightArenaQuest(api) {
       if (quest.getStage(player) === STAGE_STARTED) quest.setStage(player, STAGE_OBTAINED_ARMOUR);
       openArmourChest(chest);
       sender.sendSound(CHEST_CLOSE_SOUND, 1, CHEST_CLOSE_SOUND_DELAY);
+      beginBusy(player);
       box(player, "You search the chest, but find nothing of interest.");
       return true;
-    });
+    }, false);
   }
 
   /**

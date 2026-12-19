@@ -803,9 +803,12 @@ test('the chest with both pieces already carried or worn opens, shuts and finds 
     assert.deepEqual(player.sounds, [{ id: 52, delay: 10 }]);
     assert.equal(player.boxes.length, boxes, 'nothing shown on the click tick');
     assert.deepEqual(swaps, []);
+    // 923214 tick 380 / 923418 tick 587: busy comes with the box, a tick after the click.
+    assert.deepEqual(player.varbits.filter((v) => v.id === busy), [], 'not busy on the click tick');
 
     core.TaskManager.process();
     assert.equal(player.boxes.at(-1), 'You search the chest, but find nothing of interest.');
+    assert.deepEqual(player.varbits.filter((v) => v.id === busy).map((v) => v.value), [1], 'busy with the box');
     assert.deepEqual(player.messages, [], 'no chat line');
     assert.deepEqual(player.sounds.slice(1), [{ id: 51, delay: 45 }], 'the close sound only, no take sound');
     assert.deepEqual(swaps, [[core.ObjectIdentifiers.CHEST, core.ObjectIdentifiers.CHEST_2]]);

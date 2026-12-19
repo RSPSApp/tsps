@@ -597,6 +597,59 @@ function defineDoorData({ ObjectIdentifiers: O, Sound }) {
       closeTicks: 2,
       openSoundId,
     })),
+    // Ardougne Zoo's penguin enclosure door (Cold War, ColdWar.bin rev 243.1 t1418-1421): inviswall in the doorway,
+    // the open leaf (21244) on the tile north, the door back two ticks later. The quest decides who may go in (door:toggle).
+    Object.freeze({
+      closed: [[core.CacheDefinitions.getLocId("peng_ardougne_enclosure_door"), 2594, 3266, 0, 1]],
+      opened: [
+        [NAMELESS_DOOR_LEAF_IDS.INVISWALL, 2594, 3266, 0, 1],
+        [core.CacheDefinitions.getLocId("peng_ardougne_enclosure_door_open"), 2594, 3267, 0, 2],
+      ],
+      crossY: 3267,
+      walkOver: true,
+      closeTicks: 2,
+      openSoundId: 62,
+    }),
+    // The penguin outpost's door to the agility wing (Cold War, ColdWar.bin rev 243.1 t2764-2771): inviswall in the
+    // doorway, the open leaf (21165) on the tile west, synth 71, the door back two ticks later.
+    Object.freeze({
+      closed: [[core.CacheDefinitions.getLocId("peng_base_door_agility"), 2640, 10382, 0, 0]],
+      opened: [
+        [NAMELESS_DOOR_LEAF_IDS.INVISWALL, 2640, 10382, 0, 0],
+        [core.CacheDefinitions.getLocId("peng_base_door_agility_open"), 2639, 10382, 0, 1],
+      ],
+      crossX: 2640,
+      walkOver: true,
+      closeTicks: 2,
+      openSoundId: 71,
+    }),
+    // The penguin outpost's door to the bards' room (Cold War, ColdWar.bin rev 243.1 t2623-2625): inviswall in the
+    // doorway, the open leaf (21163) on the tile east, synth 71, the door back two ticks later.
+    Object.freeze({
+      closed: [[core.CacheDefinitions.getLocId("peng_base_door_bard"), 2662, 10396, 0, 2]],
+      opened: [
+        [NAMELESS_DOOR_LEAF_IDS.INVISWALL, 2662, 10396, 0, 2],
+        [core.CacheDefinitions.getLocId("peng_base_door_bard_open"), 2663, 10396, 0, 3],
+      ],
+      crossX: 2663,
+      walkOver: true,
+      closeTicks: 2,
+      openSoundId: 71,
+    }),
+    // The Penguin Agility Course's fence gate (Cold War, ColdWar.bin rev 243.1 t3056-3058): inviswall in the gateway,
+    // the open leaf (21173) on the tile west, synth 1860, the gate back two ticks later. The quest decides who may
+    // pass and counts the lap (door:toggle).
+    Object.freeze({
+      closed: [[core.CacheDefinitions.getLocId("peng_agility_fencing_door"), 2652, 4039, 1, 0]],
+      opened: [
+        [NAMELESS_DOOR_LEAF_IDS.INVISWALL, 2652, 4039, 1, 0],
+        [core.CacheDefinitions.getLocId("peng_agility_fencing_door_open"), 2651, 4039, 1, 1],
+      ],
+      crossX: 2652,
+      walkOver: true,
+      closeTicks: 2,
+      openSoundId: 1860,
+    }),
     // Heroes' Quest (the user's revision 243.1 captures HeroesQuest-PhoenixGangPt1/Pt2): inviswall in each doorway,
     // the open leaf on the tile across, and the door back two ticks later. HeroesQuest.Quest.js decides who may pass
     // (door:toggle, and its own Push and key handlers for the panel and the side door).

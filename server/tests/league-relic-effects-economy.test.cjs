@@ -918,7 +918,10 @@ for (const [name, picks, noted] of [["alone", { 4: 3 }, false], ["with Nature's 
     pick(player, patch);
     const given = noted ? Common.noted(herb) : herb;
     assert.equal(amount(player, given), noted ? 10 : 1, "the herb is in the inventory");
-    assert.ok(amount(player, core.ItemIdentifiers.SOUL_SHARD) > 0, "and so are the shards");
+    // Wiki, Soul Harvest Notes: the shards go "off the base experience of the plant ... prior to XP multipliers"
+    // and "Does not stack with Nature's Accord": one pick of guam pays its base XP's shards either way, not ten times.
+    const baseXp = Data.CROPS.get("GUAM").harvest;
+    assert.equal(amount(player, core.ItemIdentifiers.SOUL_SHARD), Math.floor(baseXp / 4), "and so are the shards, from the base XP");
   });
 }
 

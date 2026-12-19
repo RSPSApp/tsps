@@ -261,7 +261,7 @@ function build(core) {
     let runes = [];
     try { runes = spell.itemsRequired?.(null) ?? []; } catch { runes = []; }
     add({ skill: "magic", kind: "cast", name, level, xp: Number(spell.baseExperience?.()) || null, inputs: runesOf(runes), at: { spell: name },
-      // The spell's own flag (Iban Blast, the waves and surges, Tele Block; Bind and Snare are free, tests/standard-binding-spells.test.cjs), and every spell of another book (Wiki: the Ancient,
+      // The spell's own flag (Iban Blast, the waves and surges; Bind, Snare and Tele Block are free: Wiki, tests/standard-binding-spells.test.cjs), and every spell of another book (Wiki: the Ancient,
       // Lunar and Arceuus spellbooks are members only), whose definitions do not set it.
       members: spell.members === true || (spell.getSpellbook?.() ?? core.MagicSpellbook?.NORMAL) !== core.MagicSpellbook?.NORMAL,
       ...gated([bookQuest(spell.getSpellbook?.())]) });

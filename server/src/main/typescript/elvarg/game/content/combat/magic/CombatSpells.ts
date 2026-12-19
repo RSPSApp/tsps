@@ -1696,8 +1696,6 @@ export class CombatSpells {
     });
 
     public static TELEBLOCK = new TeleBlockSpell({
-        // Wiki (Tele Block): members only.
-        members: true,
         // Wiki: Tele Block deals no damage; without a declared maximum a player's cast defaults to 1.
         maximumHit: () => 0,
         castAnimation: function () {

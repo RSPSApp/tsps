@@ -219,6 +219,8 @@ The sync read a map line only when it began with `{{Map}}`, and only its first m
 
 **Cabin Boy Herbert** at Port Sarim, placed from rsprox captures instead (26 recordings): `cabin_boy_herbert_sarim` (11126) at 3053, 3245, facing north, standing still. The Wiki lists only his visible ids (10932-10934), so a sync would pick the wrong one. 11126 shows as 10933 (Talk-to, Port Piscarilius, Land's End) once varbit 12296 `akd` reaches 12, when Fuggy names Veos' ship in *A Kingdom Divided*. Veos (1063) keeps his spawn beside him, but from the same stage *X Marks the Spot* sends his visibility (`veos_sarim_vis`, 12148) as 0, so he's gone: captures at `akd` 150 have it at 0 and never add him.
 
+**Frost Crabs' Ice blocks** on the middle floor of the Ruins of Tapoyauik (plane 1) are placed from rsprox 226/01695 (normal world, rev 226) instead of the Wiki's sixteen: eight Ice blocks, 13790 at 1707,9604, 1709,9604, 1708,9610, 1718,9607 and 1722,9611, and 13792 at 1708,9606, 1719,9609 and 1718,9611, added in one scene load as consecutive npc indices 58503-58510 while the player walked the floor from 1704,9607 to 1714,9632 (tick 4396 on). No other Frost Crab or Ice block appeared, so the Wiki's other eight rows are not placed, and `npc-spawn-sync.json` skips the box so a sync does not add them back. One recording; the bottom floor's seven stay the Wiki's.
+
 ## Doubled spawns
 
 132 Wiki spawns stood on the tile of another spawn of the same name, two NPCs where the game has one. Two faults in the sync, both fixed:

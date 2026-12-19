@@ -740,6 +740,19 @@ test("Overgrown: treated herbs mature online into bank and replant repeatedly fr
   assert.equal(farm.patches[key].status, "grown");
 });
 
+test("Overgrown: an automatic replant says the Leprechaun planted the seed, after the Botanical line when it is kept (rsprox 227/910264)", (t) => {
+  mockScenery(t);
+  for (const saveSeed of [true, false]) {
+    farmingRandom({ saveSeed });
+    const { player } = onlineHerb(t, `autoline${saveSeed}`, OVERGROWN, 2);
+    player.messages.length = 0;
+    matureHerb(player);
+    assert.deepEqual(player.messages, saveSeed
+      ? ["Botanical allows you to keep your guam seed.", "The Leprechaun planted your Guam seed."]
+      : ["The Leprechaun planted your Guam seed."]);
+  }
+});
+
 test("Overgrown: belladonna is replanted from the vault for its XP, with no nightshade", (t) => {
   mockScenery(t);
   farmingRandom();

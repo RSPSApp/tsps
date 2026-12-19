@@ -104,9 +104,9 @@ module.exports = function registerScrambledQuest(api) {
       locIds: [56932, 56933],
       guardianId: NpcIdentifiers.BLACK_JAGUAR_2,
       guardianTile: { x: 1332, y: 3124 },
-      // Recordings 3072 and 1106 both say "one of the eggs"; the Wiki transcript says "its eggs", which the
-      // project's conflict rule keeps until a maintainer accepts the recorded line.
-      warning: "A nearby jaguar doesn't take kindly to you trying to take one of its eggs.",
+      // Recording 3072 (rev 231, normal world, tick 1548) says "one of the eggs"; a live recording beats the Wiki
+      // transcript's "its eggs".
+      warning: "A nearby jaguar doesn't take kindly to you trying to take one of the eggs.",
       taken: "You find an egg. You're not convinced a jaguar laid it, but you take it anyway.",
       noRoom: "You find an egg, but you don't have enough room to take it.",
       giveNpc: MAN_NEZKETI,

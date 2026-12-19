@@ -35,8 +35,8 @@ Newest first.
 - **open** Asked directly (no citizen first), King lacks the recorded greeting, the "Nothing,
   thanks." reply and her recorded wording. The words are generated data: the correction is in
   the dialogue dumper and still has to be imported.
-- **open** The jaguar warning follows the Wiki transcript ("one of its eggs"); both recordings say
-  "one of the eggs". The Wiki wins until a maintainer accepts the recorded line.
+- The jaguar warning follows the recording ("one of the eggs", rsprox 3072 tick 1548), not the Wiki
+  transcript's "its eggs".
 - **open** Not backed by a capture or the Wiki: what the pre-quest egg on the wall says, the
   workbench after its nails are taken, a second search of an egg pile, how far a guardian
   follows, and the "Empty" messages for damiana water and tea.

@@ -252,9 +252,8 @@ module.exports = function registerGrimTalesQuest(api) {
   // ---------------------------------------------------------------------------
 
   const held = (player, itemId, amount = 1) => player.getInventory().getAmount(itemId) >= amount;
-  /** The pendant in the inventory or any bank tab: a banked pendant is still the player's, so none is taken again. */
-  const ownsPendant = (player) => held(player, MIAZRQAS_PENDANT_ITEM_ID)
-    || (player.getBanks?.() ?? []).some((bank) => Number(bank?.getAmount?.(MIAZRQAS_PENDANT_ITEM_ID) ?? 0) > 0);
+  /** Carried or in a bank tab (Bank.owns: not a placeholder or the search tab): a banked pendant is still the player's, so none is taken again. */
+  const ownsPendant = (player) => api.core.Bank.owns(player, MIAZRQAS_PENDANT_ITEM_ID);
 
   function bits(player) {
     return Number(player.getAttribute(BITS_ATTRIBUTE)) || 0;

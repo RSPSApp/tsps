@@ -197,7 +197,8 @@ function setup() {
       },
       setCurrentLevel() {},
     }),
-    getEquipment: () => ({ get: () => weapon }),
+    getEquipment: () => ({ get: () => weapon, getAmount: (id) => (weapon && weapon.getId?.() === id ? weapon.getAmount?.() ?? 1 : 0) }),
+    getBanks: () => [],
     getLocation: () => location,
     moveTo(next) { location = next; },
     getUsername: () => 'qh728-q053',
@@ -820,19 +821,35 @@ test('Grim Tales: a pendant destroyed at stage 5 shows at the mouse-hole spot ag
   assert.equal(h.itemAmounts.get(I.MIAZRQAS_PENDANT), 1, 'no second pendant while one is held');
 });
 
-test('Grim Tales: a banked pendant keeps the spot a rock and is not taken twice', () => {
-  const h = setup();
-  h.quest.setStage(h.player, 4);
-  h.setLocation(PENDANT_TILE.x, PENDANT_TILE.y - 1, PENDANT_TILE.z);
-  h.object(O.PENDANT, { location: PENDANT_TILE });
-  assert.equal(h.itemAmounts.get(I.MIAZRQAS_PENDANT), 1);
-  h.itemAmounts.set(I.MIAZRQAS_PENDANT, 0);
-  h.player.getBanks = () => [{ getAmount: (id) => (id === I.MIAZRQAS_PENDANT ? 1 : 0) }];
-  h.login();
-  assert.equal(h.varbits.get(3721), 1, 'a banked pendant still counts as found');
-  h.object(O.PENDANT, { location: PENDANT_TILE });
-  assert.equal(h.itemAmounts.get(I.MIAZRQAS_PENDANT), 0, 'no duplicate pendant while one is banked');
-});
+// Real bank tabs (a real Player's banks), read through Bank.owns: a normal tab owns the pendant;
+// the search tab (it only repeats the tabs) and a placeholder (the id at amount 0) do not.
+function bankedPendant(where) {
+  const { Player } = require('../dist/game/entity/impl/player/Player');
+  const { Item } = require('../dist/game/model/Item');
+  const { Bank } = require('../dist/game/model/container/impl/Bank');
+  const owner = new Player(null);
+  const tab = owner.getBank(where === 'search' ? Bank.BANK_SEARCH_TAB_INDEX : 3);
+  tab.add(new Item(I.MIAZRQAS_PENDANT, 1), false);
+  if (where === 'placeholder') tab.getItems().find((item) => item.getId() === I.MIAZRQAS_PENDANT).setAmount(0);
+  return owner.getBanks();
+}
+
+for (const [where, owned] of [['tab', true], ['search', false], ['placeholder', false]]) {
+  test(`Grim Tales: a pendant in a ${where === 'tab' ? 'bank tab' : where === 'search' ? 'stale search tab only' : 'bank placeholder'} ${owned ? 'keeps the spot a rock and is not taken twice' : 'is not owned, so it can be taken again'}`, () => {
+    const h = setup();
+    h.quest.setStage(h.player, 4);
+    h.setLocation(PENDANT_TILE.x, PENDANT_TILE.y - 1, PENDANT_TILE.z);
+    h.object(O.PENDANT, { location: PENDANT_TILE });
+    assert.equal(h.itemAmounts.get(I.MIAZRQAS_PENDANT), 1);
+    h.itemAmounts.set(I.MIAZRQAS_PENDANT, 0);
+    const banks = bankedPendant(where);
+    h.player.getBanks = () => banks;
+    h.login();
+    assert.equal(h.varbits.get(3721), owned ? 1 : 0, owned ? 'a banked pendant still counts as found' : 'not a real banked pendant');
+    h.object(O.PENDANT, { location: PENDANT_TILE });
+    assert.equal(h.itemAmounts.get(I.MIAZRQAS_PENDANT), owned ? 0 : 1, owned ? 'no duplicate pendant while one is banked' : 'the pendant can be taken again');
+  });
+}
 
 // Normal-world login snapshots of finished accounts send grim_have_pendant (3721) = 1 with grim_quest = 60:
 // rsprox_transcripts/241/900028.txt and 233/03243.txt, tick 0 (world flags 1).

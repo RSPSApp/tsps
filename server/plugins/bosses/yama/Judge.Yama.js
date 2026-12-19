@@ -401,12 +401,23 @@ function onJudgeDeath(event) {
     });
     fight.at(judge.returnTicks + 1, () => {
       fall(fight, 3, () => {
-        player.moveTo(fight.session.tile(transition.returnTo));
-        player.setPositionToFace(fight.session.tile([transition.returnTo[0], transition.returnTo[1] - 5, 0]));
+        const [x, y] = returnTile();
+        player.moveTo(fight.session.tile([x, y, 0]));
+        player.setPositionToFace(fight.session.tile([x, y - 5, 0]));
         fight.nextPhase();
       }, 0, transition.returnHold);
     });
   });
+}
+
+/**
+ * Where the player lands in front of the throne: a random tile within `returnSpread` of `returnTo` on each axis
+ * (captured: 10 of 10 returns within 1 of (1503, 10086), 7 different tiles; 940001:567, 940002:688).
+ */
+function returnTile() {
+  const { returnTo: [x, y], returnSpread: spread = 0 } = Common.data.transition;
+  const offset = () => Math.floor(Math.random() * (2 * spread + 1)) - spread;
+  return [x + offset(), y + offset()];
 }
 
 /** The Judge's attacks are its own turn (process); the combat engine gives it none. */
@@ -474,4 +485,4 @@ function attachJudge(api) {
   api.onNpcBeforeDeath(onJudgeDeath);
 }
 
-module.exports = { attachJudge, begin, process, cast, catchPlayer, jump, surgeCanAttack, jumpAngle, JUMP_REACH };
+module.exports = { attachJudge, begin, process, cast, catchPlayer, jump, surgeCanAttack, jumpAngle, returnTile, JUMP_REACH };

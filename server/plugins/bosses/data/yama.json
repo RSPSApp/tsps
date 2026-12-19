@@ -1606,7 +1606,7 @@
     }
   },
   "transition": {
-    "about": "Captured: at the next attack after a threshold Yama says one of his lines, 12147 with spot 3276; the fall starts two ticks later (12149), the HUD and glyphs go at four with a fade, and at six the player lands by the stepping stones (12152, spot 3275 in slot 5) and the Judge appears. The way back: the Judge's death animation starts the tick after the killing hit, Yama returns 5 ticks on, the fall (with its fade, the minimap two ticks later) 6 on, the landing 9 on, then the HUD 3 ticks after that.",
+    "about": "Captured: at the next attack after a threshold Yama says one of his lines, 12147 with spot 3276; the fall starts two ticks later (12149), the HUD and glyphs go at four with a fade, and at six the player lands by the stepping stones (12152, spot 3275 in slot 5) and the Judge appears. The way back: the Judge's death animation starts the tick after the killing hit, Yama returns 5 ticks on, the fall (with its fade, the minimap two ticks later) 6 on, the landing 9 on, then the HUD 3 ticks after that. The landing is a random tile within `returnSpread` of `returnTo` (rev 243 recordings: 10 of 10 returns within 1 of (1503, 10086), 7 different tiles).",
     "anim": 12147,
     "spot": 3276,
     "fallTicks": 2,
@@ -1643,10 +1643,11 @@
     "phaseVarbit": 16550,
     "damageVarbit": 16549,
     "returnTo": [
-      1504,
+      1503,
       10086,
       0
     ],
+    "returnSpread": 1,
     "yamaReturn": [
       1501,
       10076,

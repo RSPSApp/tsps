@@ -166,7 +166,8 @@ function streaks(fight) {
  * Each tick: a streak shows its start tile while it waits, then (captured) the tile after it alone at
  * 30 cycles, and from the next tick two more each, at 15 and 30: tile `2k` and `2k + 1` from the start
  * on the k-th tick of the move, up to the tile before the row's far start (a lane never seen from its far end,
- * i.e. with none, runs to the floor's edge on its row: the far start there is unknown).
+ * i.e. with none, runs to the floor's edge on its row: the far start there is unknown). A tile off the floor keeps its
+ * place in the timing but is not drawn (captured: 52 of 414 streaks cross such tiles, none of them sent).
  */
 function processStreaks(fight) {
   const { player, session } = fight;
@@ -186,6 +187,7 @@ function processStreaks(fight) {
       if (next.length === 0 && 2 * k > reach) return false;
       next.forEach((i) => {
         const x = streak.start + streak.dir * i;
+        if (!onFloor(x, streak.y)) return;
         Hits.tileGraphic(player, session.tile([x, streak.y, 0]), spot, { delay: STREAK_CYCLES[i % 2 === 0 ? 0 : 1] });
       });
       streak.tiles = next.map((i) => streak.start + streak.dir * i);

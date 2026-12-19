@@ -439,13 +439,13 @@ test("closing the last treasure's box without its continue still counts the mini
   assert.equal(varbit(f, MINIQUESTS), before + 1);
 });
 
-test("only the miniquest hides an empty unstarted journal: Watchtower's row still opens its journal", async (t) => {
+test("only the miniquest hides an empty unstarted journal: Watchtower's row still opens its overview", async (t) => {
   const f = actor(t, { makingHistory: false });
   const watchtower = h.quest("watchtower");
   assert.ok(watchtower && !watchtower.isStarted(f.player));
   const from = f.calls.length;
   h.QuestRuntime.openJournal(f.player, watchtower);
-  assert.ok(f.calls.slice(from).some((c) => c.name === "sendSubInterface" && c.args.includes(119)));
+  assert.ok(f.calls.slice(from).some((c) => c.name === "sendSubInterface" && c.args.includes(782)), "unstarted quests open the quest overview (#7944)");
 });
 
 test("::quest: complete before Making History says so; reset-all clears the route with Making History", async (t) => {

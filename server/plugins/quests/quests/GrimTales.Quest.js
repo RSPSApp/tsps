@@ -30,9 +30,11 @@
  * Gaps / approximations:
  * - the cache map has no placement for the earth mound (24730/24731), the
  *   beanstalks (24733/24735/24738), the piano (24721/24722), the music stand
- *   (24728), the beard (24767) or the pendant (24780); the plugin registers
- *   them at their wiki tiles on first login. Growing/shrinking/chopping swaps
- *   the world object, so the beanstalk is shared world state, not per-player;
+ *   (24728) or the beard (24767); the plugin registers them at their wiki tiles
+ *   on first login. The pendant is the cache map's own multiloc 24886 (varbit
+ *   3721: Pendant 24780 / Rock 24781), answered by its shown child. Growing/
+ *   shrinking/chopping swaps the world object, so the beanstalk is shared world
+ *   state, not per-player;
  * - the piano has no cache interface: Play opens a two-step chatbox prompt
  *   (right-hand keys, then left-hand keys) instead of the piano interface;
  * - the music sheet is given silently (the transcript page has no line for
@@ -197,7 +199,7 @@ module.exports = function registerGrimTalesQuest(api) {
   const TOWER_TOP_TILE = { x: 2968, y: 3468, z: 2 };
   const PIANO_TILE = { x: 2907, y: 9870, z: 0 }; // cache parent 24881, 2x1 piano
   const MUSIC_STAND_TILE = { x: 2900, y: 9875, z: 0 };
-  const PENDANT_TILE = { x: 2262, y: 5516, z: 3 };
+  const PENDANT_TILE = { x: 2279, y: 5555, z: 3 }; // cache multiloc 24886 (varbit 3721)
   const MOUSE_HOLE_ENTRY_TILE = { x: 2275, y: 5530, z: 0 };
   const CELLAR_TILE = { x: 2907, y: 9876, z: 0 };
   const GLOD_TILE = { x: 2148, y: 5528, z: 3 };
@@ -435,7 +437,6 @@ module.exports = function registerGrimTalesQuest(api) {
     // The cache piano transforms per player from varbit 3698; do not register
     // a shared replacement object when one player solves the tune.
     registerQuestObject(MUSIC_STAND_OBJECT_ID, MUSIC_STAND_TILE);
-    registerQuestObject(PENDANT_OBJECT_ID, PENDANT_TILE);
     // Grimgnash is already a cache spawn (6274, transformed to 5119 by grim_griffin_asleep).
     // Spawning 5119 here produced a second griffin at a different tile.
   }
@@ -1225,7 +1226,8 @@ module.exports = function registerGrimTalesQuest(api) {
       chopBeanstalk(event);
       return;
     }
-    if (objectId === PENDANT_OBJECT_ID) {
+    // The cache map places multiloc 24886 (varbit 3721): answer the shown child at its tile.
+    if ((event.definition?.id ?? objectId) === PENDANT_OBJECT_ID && atTile(event.location, PENDANT_TILE)) {
       takePendant(event);
       return;
     }

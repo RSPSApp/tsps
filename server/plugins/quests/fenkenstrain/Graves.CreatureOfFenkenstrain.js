@@ -59,6 +59,10 @@ module.exports = function registerGraves(api, { state, common, guide }) {
   const ISLAND_MEMORIAL = [3505, 3571];
   const BELOW_STAR = [3577, 9927, 0];
   const BELOW_ISLAND = [3504, 9969, 0];
+  const MAUSOLEUM_DOOR_TILE = { x: 3510, y: 9957, z: 0 };
+  const MAUSOLEUM_DOOR_EAST_X = 3511; // Doors.plugin's gate crosses between 3510 and 3511
+  /** Key uses whose gate crossing has not landed yet, by player: { startedEast }. */
+  const pendingDoorCrossings = new WeakMap();
   /** The lid moves as the player gets there, and they are down 3 ticks later (ticks 985-988, 1109-1112, 1180-1183). */
   const PUSH_TICKS = 3;
   const BUDGE = "The coffin is incredibly heavy, and does not budge. ";
@@ -225,22 +229,36 @@ module.exports = function registerGraves(api, { state, common, guide }) {
       && !held(request.player, ITEM.CAVERN_KEY) && !state.get(request.player, FIELD.UNLOCKED_CAVERN);
   }
 
-  /**
-   * Spared once a key is carried, has been used on the gate, or the quest is done (Wiki, Experiment and
-   * Cavern key). Only the Attack option is refused: a combat spell still starts the fight, though no
-   * second key drops.
-   */
+  const SPARE_MESSAGE = "You don't have the heart to kill the poor creature again.";
+
+  /** Spared once a key is carried, has been used on the gate, or the quest is done (Wiki, Experiment and Cavern key). */
+  function experimentSpared(player) {
+    return held(player, ITEM.CAVERN_KEY) || !!state.get(player, FIELD.UNLOCKED_CAVERN) || state.stage(player) >= STAGE.COMPLETE;
+  }
+
+  /** The Attack option: refused with the Wiki's line. */
   function spareExperiment(event) {
     const { player, npcId } = event;
-    if (npcId !== NPC.KEY_EXPERIMENT || !player) return;
-    if (!held(player, ITEM.CAVERN_KEY) && !state.get(player, FIELD.UNLOCKED_CAVERN) && state.stage(player) < STAGE.COMPLETE) return;
-    player.sendMessage("You don't have the heart to kill the poor creature again.");
+    if (npcId !== NPC.KEY_EXPERIMENT || !player || !experimentSpared(player)) return;
+    player.sendMessage(SPARE_MESSAGE);
     event.handled = true;
+  }
+
+  /** Any other way to start the fight (a combat spell, a cannon, a pending attack) is refused the same way. */
+  function spareExperimentFromAnyAttack(event) {
+    const { attacker, target } = event;
+    if (!attacker?.isPlayer?.() || !target?.isNpc?.() || target.getId() !== NPC.KEY_EXPERIMENT) return;
+    const player = attacker.getAsPlayer?.() ?? attacker;
+    if (!experimentSpared(player)) return;
+    event.allow = false;
+    event.message = SPARE_MESSAGE;
   }
 
   /**
    * The key goes into the lock each time, from either side (ticks 1081, 1254); the first time also
-   * marks the cavern unlocked and both bridges buildable (varbits 199, 4441, 5023).
+   * marks the cavern unlocked and both bridges buildable (varbits 199, 4441, 5023). Take them when
+   * the crossing lands rather than when the click starts, so a cancelled or spam-click crossing
+   * that leaves the player on the same side keeps the key for another try.
    */
   function mausoleumDoor(event) {
     const { player, objectId, object } = event;
@@ -256,16 +274,44 @@ module.exports = function registerGraves(api, { state, common, guide }) {
       player.sendMessage("The door is locked.");
       return true;
     }
-    player.getInventory().deleteNumber(ITEM.CAVERN_KEY, 1);
+    const pending = {
+      startedEast: player.getLocation().getX() >= MAUSOLEUM_DOOR_EAST_X,
+    };
+    pendingDoorCrossings.set(player, pending);
+    later(player, 4, () => {
+      if (pendingDoorCrossings.get(player) === pending) pendingDoorCrossings.delete(player);
+    });
+    player.getPacketSender().sendSoundEffect(SOUND.LOCKED, 1, 0);
+    // Doors.plugin opens it as a pass-through gate; handlePlayerMoved takes the key on the step across.
+    api.emitCustomEvent("door:open", { player, object, handled: false });
+    return true;
+  }
+
+  /** The crossing step landed at the doorway: consume the key and unlock the cavern and bridges. */
+  function handlePlayerMoved({ player, previous, location }) {
+    const pending = pendingDoorCrossings.get(player);
+    if (!pending) return;
+    const [px, py] = tileOf(previous);
+    const [lx, ly] = tileOf(location);
+    const pz = previous.getZ?.() ?? previous.z;
+    const lz = location.getZ?.() ?? location.z;
+    if (pz !== MAUSOLEUM_DOOR_TILE.z || lz !== MAUSOLEUM_DOOR_TILE.z) return;
+    if (py !== MAUSOLEUM_DOOR_TILE.y || ly !== MAUSOLEUM_DOOR_TILE.y) return;
+    const expected = pending.startedEast
+      ? px === MAUSOLEUM_DOOR_EAST_X && lx === MAUSOLEUM_DOOR_TILE.x
+      : px === MAUSOLEUM_DOOR_TILE.x && lx === MAUSOLEUM_DOOR_EAST_X;
+    if (!expected) return;
+    pendingDoorCrossings.delete(player);
+    if (held(player, ITEM.CAVERN_KEY)) player.getInventory().deleteNumber(ITEM.CAVERN_KEY, 1);
     if (!state.get(player, FIELD.UNLOCKED_CAVERN)) {
       state.set(player, FIELD.UNLOCKED_CAVERN, 1);
       if (!state.get(player, FIELD.BRIDGE_NORTH)) state.set(player, FIELD.BRIDGE_NORTH, 1);
       if (!state.get(player, FIELD.BRIDGE_SOUTH)) state.set(player, FIELD.BRIDGE_SOUTH, 1);
     }
-    player.getPacketSender().sendSoundEffect(SOUND.LOCKED, 1, 0);
-    // Doors.plugin opens it as a pass-through gate.
-    api.emitCustomEvent("door:open", { player, object, handled: false });
-    return true;
+  }
+
+  function handlePlayerLogout({ player }) {
+    if (player) pendingDoorCrossings.delete(player);
   }
 
   /** The chest by the mausoleum's ladder holds another key (tick 1117), and is empty while one is carried (Wiki). */
@@ -336,7 +382,10 @@ module.exports = function registerGraves(api, { state, common, guide }) {
   api.onItemOnObject(starOnMemorial, { noted: false });
   api.onCustomEvent("npc-drops:quest-item", cavernKeyDrop);
   api.onNpcAttackOption(spareExperiment);
+  api.onCanAttack(spareExperimentFromAnyAttack);
   api.onObjectInteraction("Entrance", { Open: mausoleumDoor });
+  api.onPlayerLocationChange(handlePlayerMoved);
+  api.onPlayerLogout(handlePlayerLogout);
   api.onObjectInteraction("Chest", { Search: searchChest });
   api.onGroundItemPickup(takeBrain);
   api.onCustomEvent("npc-dialogue:action", buyBrain);

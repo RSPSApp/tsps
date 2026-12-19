@@ -404,13 +404,19 @@ function sendClaimable(player, inChest = false) {
 /** Saved on a member logged out when the raid ended past Ocellus: their loot, still to be rolled. */
 const OWED_ATTRIBUTE = "tfa:unclaimed-owed";
 
-/** Marks an offline member's save as owed loot. */
+/**
+ * Marks an offline member's save as owed loot. The raid was won, so their logout no longer counts
+ * as a fall: the saved logout goes in the same write, or their login would take the wipe's items
+ * and say they failed before banking the vault's loot.
+ */
 function owe(member) {
   const persistence = Shared.core().GameConstants?.PLAYER_PERSISTENCE;
   if (!persistence) return;
   const name = member.getUsername();
   const update = (save) => {
-    save.attributes = { ...(save.attributes ?? {}), [OWED_ATTRIBUTE]: true };
+    const attributes = { ...(save.attributes ?? {}), [OWED_ATTRIBUTE]: true };
+    delete attributes[Raid.ATTR_LOGOUT];
+    save.attributes = attributes;
   };
   Promise.resolve()
     .then(() => persistence.updateOffline(name, update, "tfa-owed-loot", member.getProfile()))

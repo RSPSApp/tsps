@@ -1,6 +1,7 @@
 // Run after `yarn build`: node --test tests/heroes-guild-door.test.cjs
 // Wiki (Heroes' Guild): "The guild is only accessible to members who have completed the Heroes' Quest." Its door
-// opened for anyone (the generic Doors plugin). Now refused from outside without the quest; leaving always works.
+// opened for anyone (the generic Doors plugin). HeroesQuest-PhoenixGangPt1 (revision 243.1, ticks 97-109): from outside
+// without the quest, Open starts Achietties' conversation; leaving always works.
 // Real engine: every plugin loaded, the real map door 2624 at 2902,3510 through PluginManager.emitObjectInteraction.
 process.env.DISABLE_PLAYER_BOTS = "1";
 const assert = require("node:assert/strict");
@@ -15,6 +16,7 @@ const { MapObjects } = require("../dist/game/entity/impl/object/MapObjects");
 const { ObjectDefinition } = require("../dist/game/definition/ObjectDefinition");
 
 const REFUSAL = "You need to complete the Heroes' Quest before you can enter the Heroes' Guild.";
+const GREETING = "Greetings. Welcome to the Heroes' Guild.";
 let core, next = 9320;
 before(async () => {
   await CachePipeline.initialize(path.resolve(__dirname, ".."));
@@ -50,11 +52,27 @@ function open(f) {
   return event;
 }
 
-test("outside the guild without Heroes' Quest the door is refused", (t) => {
+/** The chatbox lines of the conversation the player is in, continued through. */
+function conversation(p) {
+  const manager = p.getDialogueManager();
+  const lines = [];
+  for (let i = 0; i < 40 && manager.isActive(); i++) {
+    const text = manager.getCurrent()?.getText?.();
+    if (text) lines.push(String(text));
+    if (manager.getCurrent()?.constructor?.name === "OptionDialogue") break;
+    manager.advance();
+  }
+  return lines;
+}
+
+test("outside the guild without Heroes' Quest the door starts Achietties' conversation", (t) => {
   const f = visitor(t, [2903, 3510, 0], false);
   const event = open(f);
   assert.equal(event.handled, true);
-  assert.ok(f.messages.includes(REFUSAL), f.messages.join(" | "));
+  const lines = conversation(f.p);
+  assert.equal(lines[0], GREETING, lines.join(" | "));
+  assert.ok(lines.includes("Only the greatest heroes of this land may gain entrance to this guild."), lines.join(" | "));
+  assert.equal(f.messages.includes(REFUSAL), false, "no invented refusal line");
 });
 
 /** The Doors plugin's own door:toggle request: unhandled means the door opens as any door. */

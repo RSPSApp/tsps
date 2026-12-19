@@ -202,3 +202,21 @@ test("Bork's flat armour comes off the roll, so a blow at his last hitpoints sti
   room.stunned = true;
   assert.equal(roll(room.bork, 3), 3);
 });
+
+test("the raid owns its NPCs' imported drop rows: no key, bones or ashes from the generic roller", (t) => {
+  // osrsreboxed-db npc-drops gives Bork, the Smorks, Xarth and the Guardian's forms "Always" rows that
+  // the Wiki conditions on the raid (MVP, the order of the two kills, 100 completions for the key).
+  const drops = require("../plugins/npcs/NpcDrops.plugin").__internals;
+  drops.loadDrops();
+  const { player } = actor(t);
+  const ids = { 16640: 532, 16641: 526, 16657: 34658, 16658: 34658, 16659: 34658, 16660: 34658, 16684: 25778 };
+  for (const [npcId, itemId] of Object.entries(ids)) {
+    const table = drops.tablesByNpc.get(Number(npcId))?.[0];
+    assert.ok(table, `${npcId} has its imported table`);
+    const npc = { getId: () => Number(npcId), getLocation: () => player.getLocation() };
+    const outside = drops.rollTable(table, player, npc);
+    assert.deepEqual(outside.map((drop) => drop.itemId), [itemId], `${npcId}: the row is a real always-drop outside the raid`);
+    const inRoom = drops.rollTable(table, player, { ...npc, __tfaRoom: {} });
+    assert.deepEqual(inRoom, [], `${npcId}: inside the raid the room's rules own it`);
+  }
+});

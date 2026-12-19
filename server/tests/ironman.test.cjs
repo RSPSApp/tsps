@@ -828,6 +828,19 @@ test('new mainland characters choose an account type on a world with Tutorial Is
     const pinState=require('../plugins/interface/bankpin/Common.BankPin');
     assert.equal(pinState.hasPin(f.p),true,'the new PIN is active at once');
   });
+  await t.test('continuing the new-PIN message shows the setup again to a requester not waiting on it (rsprox 241/900087)',async t=>{
+    const f=actor(t);await login(f,false);assert.notEqual(f.p.getInterfaceId(),890);
+    PM.emitCustomEvent('ironman:open-setup',{player:f.p,upgrades:true,handled:false});assert.equal(f.p.getInterfaceId(),890);
+    await button(f,24);await answer(f,1);await pin(f,2468);
+    assert.equal(f.p.getAttribute('ironman:mode'),'hardcore');assert.notEqual(f.p.getInterfaceId(),890,'the message box replaces the setup');
+    assert.ok(f.p.getDialogueManager().isActive(),'the new-PIN message is up');
+    await f.c.dispatch([{type:'dialogue_continue',widgetId:(229<<16)|4,childIndex:-1}]);f.c.processTurnPackets();await flush();
+    assert.equal(f.p.getDialogueManager().isActive(),false,'the message box closed');
+    assert.equal(f.p.getInterfaceId(),890,'the setup is open again');
+    await button(f,24);assert.ok(!f.p.getEnteredAmountAction(),'the chosen mode is already set');
+    await f.c.dispatch([{type:'interface_close'}]);f.c.processTurnPackets();await flush();
+    assert.equal(f.p.getInterfaceId(),-1);
+  });
   await t.test('a mismatched PIN leaves the choice unset and returns to the setup',async t=>{
     const f=actor(t);await login(f,true);await appearance(f);
     await button(f,22);await answer(f,1);

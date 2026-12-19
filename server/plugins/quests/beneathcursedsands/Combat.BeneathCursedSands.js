@@ -163,9 +163,10 @@ function register(api, common) {
       state.count++;
       state.special = null;
       if (target.isPlayer?.() && state.count % 4 === 0) {
-        // The Wiki: "Shadow Burst -> Shadow Rift -> Shadow Burst -> Shadow Flames -> Repeat". (The recording's first
-        // summons is the swarm, t5121, then the rift, t5157; the Wiki's order wins.)
-        const kind = state.specials % 2 === 0 ? "burst" : (state.specials % 4 === 1 ? "rift" : "swarm");
+        // Burst, swarm, burst, rift, as recorded (rev 243: burst t5113, swarm t5121, rift t5157, then the summons
+        // alternate swarm and rift through t5723). The recording wins over the Wiki's "Shadow Burst -> Shadow Rift ->
+        // Shadow Burst -> Shadow Flames".
+        const kind = state.specials % 2 === 0 ? "burst" : (state.specials % 4 === 1 ? "swarm" : "rift");
         state.specials++;
         state.special = kind;
         if (kind === "burst") return burst(npc, target);

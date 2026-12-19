@@ -135,6 +135,17 @@ export abstract class PrivateArea extends Area {
         return [];
     }
 
+    /**
+     * The south-west tile (a multiple of 8) of the 104x104 scene this area pins for the tile its
+     * player is on, or null to keep the player-centred base. Live builds some rooms as instances
+     * whose scene centre never moves, and a plugin that keys on scene coordinates (the RuneLite
+     * Tombs of Amascut solver, whose puzzle points are fixed scene offsets) only finds them there.
+     * An area that does not pin keeps the ordinary base exactly.
+     */
+    public pinnedSceneBase(_x: number, _y: number): { x: number; y: number } | null {
+        return null;
+    }
+
     /** A deregistered template loc leaves the scene's lookups; ordinary private areas have none. */
     public removeTemplateObject(_object: GameObject): void {
     }

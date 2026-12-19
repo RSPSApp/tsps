@@ -13,7 +13,18 @@
 const { REVENANT_IDS, STYLE_ANIMATIONS, ATTACK_SOUNDS, MAGIC, RANGED, HEAL } = require("./Data.Revenants");
 const Bracelet = require("./Bracelet.Revenants");
 
-const ATTACK_DISTANCE = 8;
+/**
+ * Attack range 12. In rsprox 1681 (revision 226, world 367, a normal world) tick 98, a revenant
+ * hobgoblin at 3241,10093 casts revenant magic (1415) at the player 12 tiles away on 3242,10081,
+ * the player's tile when the cast starts (1679 tick 269 shows the same cast). In the 16 normal-world
+ * recordings 1674-1689, every revenant attack has its target in sight from the target's side and
+ * within 12 tiles. Apart from closing in to melee, a revenant steps toward its target only when it
+ * has no sight, so these recordings set no upper bound. With the default max range (7), the
+ * aggression range is 19 tiles from the spawn. The knight safespot past the rock at 3243,10225 is
+ * 16 tiles from the spawn at 3228,10221 (#8361); an attack range of 8 left it 1 tile short, so the
+ * knight let go.
+ */
+const ATTACK_DISTANCE = 12;
 const FREEZE_IMMUNE_ATTRIBUTE = "revenants:freeze-immune-until";
 const FREEZE_IMMUNITY_TICKS = Math.ceil(MAGIC.freezeImmunityMs / 600);
 

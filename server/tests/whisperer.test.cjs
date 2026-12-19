@@ -1815,7 +1815,9 @@ test('rsprox 20261209T204010: the doorway step fades a completed player into a c
     assert.equal(session.figure, d.spawned[0], 'the Odd Figure asleep in it');
     assert.equal(session.figure.getNpcTransformationId(), Common.data.npcs.figure);
     assert.deepEqual([session.figure.getLocation().getX(), session.figure.getLocation().getY()], [2655, 6368]);
-    assert.deepEqual(d.songs, [147]);
+    assert.deepEqual(d.songs, [], 'the silence track comes from the area music, not a one-off song packet');
+    assert.equal(session.area.getMusicTrack(d.player), 147);
+    assert.equal(d.player.getArea(), session.area, 'PlayerSession resolves the music from this area');
     assert.ok(d.opened.some(([uid, id]) => uid === Common.data.sanity.helper && id === Common.data.sanity.interface), 'sanity overlay as the fade closes');
     session.end();
 });

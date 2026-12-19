@@ -13,7 +13,8 @@
  * - "boss-hud:hide" { player, fade = true, afterTicks = 4 } - fades it out, then (as captured, 4
  *   ticks later) clears the values and hides it. A show before then cancels it. With no delay the
  *   values clear at once and a fade is left to finish (the Doom's kill, as captured).
- *   Set clearContainer to empty the container when the hide completes.
+ *   Set clearContainer to empty the container when the hide completes. With `npcId` it does
+ *   nothing unless the HUD still shows that npc (a late hide never takes another boss's HUD).
  * - "boss-hud:reset" { player } - hides it and empties its container (the Doom's delve change).
  * - "boss-hud:extra" { player, current, maximum, colours?, hidden? } - the second bar under the
  *   first (rev 241, hpbar_hud_show_extra_bar): the Smorks under Bork, Ocellus' first phase. Live
@@ -152,9 +153,10 @@ function clear(player, hideHp = true) {
   if (hideHp) sender.sendInterfaceDisplayState(HP, true);
 }
 
-function hideHud({ player, fade = true, afterTicks = HIDE_AFTER_TICKS, clearContainer = false }) {
+function hideHud({ player, npcId, fade = true, afterTicks = HIDE_AFTER_TICKS, clearContainer = false }) {
   if (!player) return;
   const state = stateOf(player);
+  if (npcId != null && state.npcId !== npcId) return;
   const generation = ++state.generation;
   state.hiding = true;
   if (fade) fadeHud({ player, fadeIn: false });

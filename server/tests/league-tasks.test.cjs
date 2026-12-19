@@ -1463,6 +1463,15 @@ function demonicPacts(name) {
   }
 }
 
+function trailblazer(name) {
+  worldLeague = 2;
+  try {
+    return character(name);
+  } finally {
+    worldLeague = 4;
+  }
+}
+
 test("Defeat the Royal Titans solo: a fight no one else joins credits the solo task (#6561)", () => {
   const RoyalTitans = require("../plugins/bosses/royaltitans/CombatAchievements.RoyalTitans");
   RoyalTitans.attach(api);
@@ -1580,7 +1589,7 @@ test("a shared group-boss kill still credits an Ironman (Wiki, Ironman Mode)", (
 });
 
 test("Create an Amulet of Blood Fury: the shard-on-fury creation completes it in every league (#6854)", () => {
-  for (const [league, make] of [["4", (name) => character(name)], ["6", demonicPacts]]) {
+  for (const [league, make] of [["2", trailblazer], ["4", (name) => character(name)], ["6", demonicPacts]]) {
     assert.ok(catalog.leagues[league].tasks.some((entry) => entry.id === "create-an-amulet-of-blood-fury"), `league ${league} has the task`);
     const maker = make(`blood-fury-${league}`);
     // Making an Amulet of fury (Crafting) is not the blood fury.

@@ -414,6 +414,45 @@ test("Golden God: automatic recasts execute with the original item and reject a 
   assert.equal(amount(player, I.COINS), value * 2, "a same-id replacement is never borrowed by a stale cast");
 });
 
+// Leagues V recordings 227/00075 (world 368: Lunar on at tick 10720, 43 automatic casts of 517,500 coins until tick
+// 10941) and 227/00086 (world 367: Lunar ticks 11716-11860) show the loop running on Lunar; Wiki, Golden God: "Automatic
+// alching will keep going if you switch spellbooks". 227/00086 tick 11349: a Spellbook Swap to the standard book ends,
+// back to Lunar, on the tick an automatic High Alchemy lands, and the loop carries on.
+test("Golden God: the automatic recast keeps going after a spellbook switch and ends a Spellbook Swap (rsprox 227/00075, 227/00086)", (t) => {
+  const tasks = [];
+  t.mock.method(core.TaskManager, "submit", (task) => tasks.push(task));
+  const player = character("autorecastbook", "league", GOLDEN_GOD, 5);
+  const value = Math.floor(core.ItemDefinition.forId(I.RUNE_PLATEBODY).getHighAlchValue() * 115 / 100);
+  player.getInventory().add(new Item(I.RUNE_PLATEBODY, 1), false);
+  Math.random = () => 0.5;
+  alch(player, I.RUNE_PLATEBODY);
+  assert.equal(amount(player, I.COINS), value);
+  // Switched to Lunar mid-loop.
+  core.MagicSpellbook.changeSpellbook(player, core.MagicSpellbook.LUNAR, true);
+  cycle += 5;
+  tasks.at(-1).execute();
+  assert.equal(amount(player, I.COINS), value * 2, "the automatic cast still runs on the Lunar book");
+  assert.equal(player.getSpellbook(), core.MagicSpellbook.LUNAR);
+  assert.equal(player.getAttribute("magic:alchemy-queued")?.itemId, I.RUNE_PLATEBODY, "and it keeps recasting");
+  // A Spellbook Swap to the standard book: the next automatic cast is its one spell.
+  core.MagicSpellbook.changeSpellbook(player, core.MagicSpellbook.NORMAL, true);
+  player.setAttribute("lunar:spellbook-swap", true);
+  cycle += 5;
+  tasks.at(-1).execute();
+  assert.equal(amount(player, I.COINS), value * 3, "the automatic cast runs during the swap");
+  assert.ok(!player.getAttribute("lunar:spellbook-swap"), "the automatic cast ends the swap");
+  assert.equal(player.getSpellbook(), core.MagicSpellbook.LUNAR, "back to Lunar");
+  assert.equal(player.getAttribute("magic:alchemy-queued")?.itemId, I.RUNE_PLATEBODY, "and the loop carries on");
+  player.setAttribute("magic:alchemy-queued", null);
+
+  // A clicked cast still needs the standard spellbook.
+  const clicked = character("clickedbook", "league", GOLDEN_GOD, 5);
+  clicked.getInventory().add(new Item(I.RUNE_PLATEBODY, 1), false);
+  core.MagicSpellbook.changeSpellbook(clicked, core.MagicSpellbook.LUNAR, true);
+  alch(clicked, I.RUNE_PLATEBODY);
+  assert.equal(amount(clicked, I.COINS), 0, "no clicked High Alchemy from the Lunar book");
+});
+
 test("Golden God: another plugin's alchemy (a cast worth no coins) keeps only the free runes and the level", () => {
   const who = cases(GOLDEN_GOD, 5);
   const policy = { player: who.relic, itemId: I.RUNE_PLATEBODY, allowed: true, coins: 0, requiredLevel: 55, freeRunes: false, keepItem: false, recast: false };
@@ -740,6 +779,19 @@ test("Overgrown: treated herbs mature online into bank and replant repeatedly fr
   assert.equal(farm.patches[key].status, "grown");
 });
 
+test("Overgrown: an automatic replant says the Leprechaun planted the seed, after the Botanical line when it is kept (rsprox 227/910264)", (t) => {
+  mockScenery(t);
+  for (const saveSeed of [true, false]) {
+    farmingRandom({ saveSeed });
+    const { player } = onlineHerb(t, `autoline${saveSeed}`, OVERGROWN, 2);
+    player.messages.length = 0;
+    matureHerb(player);
+    assert.deepEqual(player.messages, saveSeed
+      ? ["Botanical allows you to keep your guam seed.", "The Leprechaun planted your Guam seed."]
+      : ["The Leprechaun planted your Guam seed."]);
+  }
+});
+
 test("Overgrown: belladonna is replanted from the vault for its XP, with no nightshade", (t) => {
   mockScenery(t);
   farmingRandom();
@@ -905,7 +957,10 @@ for (const [name, picks, noted] of [["alone", { 4: 3 }, false], ["with Nature's 
     pick(player, patch);
     const given = noted ? Common.noted(herb) : herb;
     assert.equal(amount(player, given), noted ? 10 : 1, "the herb is in the inventory");
-    assert.ok(amount(player, core.ItemIdentifiers.SOUL_SHARD) > 0, "and so are the shards");
+    // Wiki, Soul Harvest Notes: the shards go "off the base experience of the plant ... prior to XP multipliers"
+    // and "Does not stack with Nature's Accord": one pick of guam pays its base XP's shards either way, not ten times.
+    const baseXp = Data.CROPS.get("GUAM").harvest;
+    assert.equal(amount(player, core.ItemIdentifiers.SOUL_SHARD), Math.floor(baseXp / 4), "and so are the shards, from the base XP");
   });
 }
 

@@ -18,10 +18,11 @@ Status:
   - Ranulph's Vale Research Exchange (Trade, the cache omnishop, paid in research points);
   - the Sacraments of Ent Folk (Read: the captured book with the reader's own notes);
   - Bale of flax (Unpack: 25 flax) and Dirty arrowtips (Clean: arrowheads by Fletching level);
-  - `::entvisit` for testing.
+  - `::entvisit` for testing;
+  - exchanging an ent seed with an ent for a ring, seed, egg or clue nest. Ours: equal odds over the six (the Wiki gives none) and a beginner clue nest (the Ent seed page's icon; no text names a tier); an owner of that clue gets another nest; the clue nest is Woodcutting's own award (`woodcutting:give-clue-nest`). The Leagues VI exchange (237/01108 tick 12103) also shows a message box and sounds 4471 and 2075 that are not sent.
 - **Not done:**
   - admiring the same beautiful scenery as an ent for run energy. The Wiki documents the reward and the captures show pauses. The object selected during each phase and the timing of the selection remain unresolved;
-  - the fletching knife's faster actions, the Carpenter's outfit bonus, ent seeds and the clue nests.
+  - the fletching knife's faster actions, the Carpenter's outfit bonus.
 
 ## Layout
 
@@ -140,7 +141,7 @@ Not captured: the wrong-animal warning, the "still working on it" reminders and 
 
 - Each flower plays `nature_ent01_trail01_active_idle` (12346) for the first step onto it.
   The step that completes the pair also plays `druidicspirit_bloom_spotanim` (263) on the completing
-  flower's tile. [237/1100](https://rsprox.net/download/1100) shows the first animation at ticks 529
+  flower's tile. Each new step also plays sound 10393 (`fletch_act_ent_step_on_plant_buff_01`) on the tick of its animation, before it; the completing step plays 10385 (`fletch_act_ent_step_on_plant_ent_buffed_01`) before the bloom ([232/3127](https://rsprox.net/download/3127) ticks 437, 1224 and 1227; 242/900262 shows the same order). [237/1100](https://rsprox.net/download/1100) shows the first animation at ticks 529
   and 689, and the completing animation and bloom at ticks 532 and 692.
   [237/1098](https://rsprox.net/download/1098) also shows the completing effect at tick 22657.
   Starting another pair closes the prior half-open flower for that player on the same step, as in

@@ -122,6 +122,7 @@ An account can own several characters ([character slots](../../docs/character-sl
 | `league:near-bank` | `{ player, distance? } -> { near }` (a bank loc or banker within `distance`, Shattered Relics' `bank.distance` unless given) | LeagueMode (NearBank) |
 | `league:teleport-cast` | `{ player } -> { cast: { steps, lockTick, landTick } \| null }` (the league's area-teleport cast, `teleportCast`) | Area unlocks |
 | `league:relic-triggered` | `{ player, relic }` when a once-in-a-while relic fires (Undying Retribution, Last Stand) | Relics emits |
+| `player:death-announce` | `{ player }` on a death's respawn tick, just before "Oh dear, you are dead!" (also when a plugin says its own line) (core, PlayerDeathTask) | Last Stand listens |
 | `ironman:set-mode` | `{ player, mode } -> { handled }` (the Ironman plugin's) | LeagueMode emits at a league login |
 | `ironman:change-mode` | `{ player, from, to, allowed, reason }` (the Ironman plugin asks before a setup choice) | LeagueMode refuses for a league character |
 
@@ -856,7 +857,7 @@ varp `league_relic_effect_toggle_1` with the recorded "Relic - ..." lines (237/0
 | 4 | Butler's Bell | done but for the bell's Check (its line is in no source): Ring summons the Demon butler beside its owner (not in an instance; in view, he asks to be spoken to), one job of the cache's butlers_bell_actions at its rate a minute or half that processed, rolled on the Wiki's weighted tables, reckoned from the clock (offline too), 10 XP a processed item in the row's skill; Talk-to and Collect as the Wiki transcript, the collection shown on 954. Ours, unsourced: the job menu (the cache's nouns), where he stands and when he leaves, the collection banked, and the stop at the change's collection (his work stops until a new job is assigned — nothing accrues while the player is away or re-talks, offline too; a request left half-done leaves the old job running, as live); the new-job flow itself (apology, collection, conversation ended; the player re-talks for the new job) is the live transcript's (`league-butlers-bell.json` `_ours`) |
 | 5 | Nature's Accord | partial: noted yields, undying crops, kept seeds, the Fairy mushroom (its real fairy ring dials and spirit tree menu, as Fairy's Flight), Tree Gnome Village on unlock, no Farming level to plant, make a seedling or a scarecrow (`farming:level-rules`); the Tithe Farm too (Wiki: seeds saved 20% of the time, any seed at level 1 (also from the seed table), plants that cannot die, tenfold fruit and harvest XP: `tithe-farm:plant-rules`, `tithe-farm:pick`, `farming:level-rules` kind `tithe`); not the spirit tree count |
 | 5 | Larcenist | partial: sure pickpockets, tenfold pouches and noted loot, repeats, stalls that stay stocked and guards that never catch you (`thieving:stall-watch`); a repeating pickpocket follows the NPC as it wanders (1104-1106: the player steps with it, no clicks, an attempt every 2 ticks until a click or the pouch limit); not the Varlamore house valuables: house thieving (stealing valuables) is not on the server, a minigame of its own |
-| 5 | Soul Harvest | partial: shards from bones, ashes (our 0.8 x XP; the Wiki gives none), crops (`farming:harvested`, as well as the crop itself) and health checks (`farming:check-health`), bound as pure essence, at the Ourania Altar and for combination runes too, and as dark essence fragments at Kourend's Blood Altar (`runecrafting:essence`), sacrificed at the Teomat's libation bowl (550 Prayer XP a 100, no wine: `LibationBowl.RalosRise.js`); not the minigame altars |
+| 5 | Soul Harvest | partial: shards from bones, ashes (our 0.8 x XP; the Wiki gives none), crops (`farming:harvested`, as well as the crop itself, one a 4 base XP: before Nature's Accord's tenfold, Wiki Notes) and health checks (`farming:check-health`), bound as pure essence, at the Ourania Altar and for combination runes too, and as dark essence fragments at Kourend's Blood Altar (`runecrafting:essence`), sacrificed at the Teomat's libation bowl (550 Prayer XP a 100, no wine: `LibationBowl.RalosRise.js`); not the minigame altars |
 | 6 | Grimoire | done (every prayer as well) |
 | 6 | Eternal Sustenance | done |
 | 6 | Culling Spree | partial: the three-task choice, one a boss from the unlocked areas with Like a Boss, and a typed count of 5-200 (`slayer:task-offer`, a chatbox menu: no Leagues VI recording has a Culling Spree holder, and the cache's slayer_task_choice (236) is now Mortimer's, reading his rows), free perks, elite clues per superior, a 50% second superior (`slayer:superior-again`), the Slayer helmet (i)'s boosts and protection unworn (`slayer:helmet`); its facemask and nose peg protection also covers Nex's Smoke virus, Duke Sucellus's gas, the sulphur mine (clouds and mining) the Smoke Dungeon's smoke and the Blood Moon Rises' Wyrd screech; not the equipment screen's Slayer line, which reads the worn item |
@@ -1026,7 +1027,7 @@ These relics have their effects (`leaguerelics/*.LeagueRelics.js`, numbers in th
   tick down to base + 15; when the window closes the player is
   healed by the damage their hits did as they landed in it (`HitDamage.onApplied`: an impact
   cancelled before it lands counts nothing), capped at their max (ours: the Wiki shows a bar over the
-  head and gives no formula; no bar here). Once every three minutes, reset by a real death
+  head and gives no formula; no bar here). Once every three minutes, reset by a real death, which says so the line before the death line (`player:death-announce`)
   (`league:last-stand-ready-at`). Not done: the Wiki's instant-kill exceptions (they are not
   hits here either), and the skills packet carries a boost as a byte, so the client's boost
   overlay for a 255 may read oddly while the level itself shows.
@@ -1062,7 +1063,8 @@ These relics have their effects (`leaguerelics/*.LeagueRelics.js`, numbers in th
   (`hunter:lure-interval`: the Wiki says "faster" and no more, so the number is ours), impling
   jars never break (`hunter:jar-kept`), and up to nine logs burn in one action
   (`firemaking:logs-per-action`, one fire, XP for each). It grants the Sage's greaves (see Corner Cutter). Not here: the barbarian firemaking hotfix. "Always succeed" covers what the Agility,
-  Hunter, Thieving and Firemaking plugins roll themselves: the Werewolf course goes through the
+  Hunter, Thieving and Firemaking plugins roll themselves: Ape Atoll's stalls ask `thieving:stall-roll` (only the
+  chance roll; the stall's level and inventory refusals stay); the Werewolf course goes through the
   Agility plugin's roll so it always succeeds; the Brimhaven Agility Arena's traps (darts, blades, spikes, pads)
   ask `agility:roll` too (`objectId` is -1 for pressure pads, which have no loc; below the trap's level it still always fails; the broken planks are not rolls);
   the Hallowed Sepulchre and the Chambers of Xeric tightrope (a level check) are not rolls here.
@@ -1565,7 +1567,7 @@ own piece is swapped for one the character does not hold (`league-combo-drops.js
 Its combo boss drops, as Raging Echoes' ([Wiki](https://oldschool.runescape.wiki/w/Demonic_Pacts_League#Combo_boss_drops),
 [Raging Echoes](https://oldschool.runescape.wiki/w/Raging_Echoes_League#Combo_boss_drops)): a part that
 needs other regions to become usable drops as the finished item, for every character of either league
-(relics or not); Doom's cloth and Vorkath (her head drops as Ava's assembler) are Demonic Pacts' only, the adamant and rune dragons' slice and lump
+(relics or not); Doom's cloth and Vorkath (its head drops as Ava's assembler) are Demonic Pacts' only, the adamant and rune dragons' slice and lump
 (as the dragon kiteshield and platebody) Raging Echoes' only, and the hydra tail is finished from the
 Alchemical Hydra only (ordinary hydras drop it too). `league/ComboDrops.LeagueMode.js` swaps them by
 `data/league-combo-drops.json` (cache gamevals) on the rollers' loot before it is kept: NPC kills
@@ -1995,6 +1997,12 @@ AIS/AJP/CKQ and the charter ships' Varlamore routes gate on) is set at creation,
 made before the rule gets it too; any other character's first visit still comes from the
 quetzals' first Fortis landing.
 
+**The way to Vardorvis.** The Stranglewood counts as Varlamore in Raging Echoes and Demonic Pacts, so
+on those worlds the League Navigator (14145, `plugins/areas/LeagueNavigator.plugin.js`) takes players
+between Quetzacalli Gorge (1486, 3234: 237/01098, 01105, 01140) and the Stranglewood (1198, 3450: Wiki
+pin) for free, by Travel or Talk-to. No recording rides with him: where a trip lands (1486, 3232 and
+1194, 3452) is ours.
+
 **Demonic Pacts' League Home Teleport** (`leagueareas/HomeTeleport.LeagueAreaUnlocks.js`, data
 `homeTeleport`; spellbook 218:5; 237/01098, 01107, 01149, 238/01248): Cast asks "Select an
 option" with "Yama's lair." and "Civitas illa Fortis.", its other ops go straight there.
@@ -2110,7 +2118,7 @@ is `select_button` 512:84 and the unlock `confirm_button` 512:62 (rev 227's echo
   at login and after an unlock, which the one capture of it did not show). The slots' task counts
   go to the client as `structOverrides` of structs 5971-5975 (param 1010, read by script 3682),
   through LeagueMode's content packet. Shield, teleport and confirm clicks count only after View
-  Areas opened the interface.
+  Areas opened the interface, until it closes.
 - **The teleport** (512:82 on an unlocked area): the modal closes and a home-teleport cast lands
   the player within two tiles of the area's hub, as captured (Lumbridge, Brimhaven, Rellekka,
   Canifis, Al Kharid; the other hubs are the table's). No cooldown (some ninety casts in one
@@ -2567,7 +2575,7 @@ animation and the completing flower also blooms. See [Vale Totems](../../docs/va
   - The churn's butter: `produce`.
   - A piece of Crystal armour: CrystalSinging's new `crystal-singing:sung` { itemId, amount }. It is not
     `skills:produced`, which production relics would double.
-  - An Amulet of blood fury (all three leagues): AmuletOfBloodFury's `blood-fury:created` { player, itemId }
+  - An Amulet of blood fury (league types 2, 4, 5 and 6): AmuletOfBloodFury's `blood-fury:created` { player, itemId }
     when a Blood shard on an Amulet of fury is confirmed (#6854). No skill makes it, so the generator's
     `produce` trigger never fired; a recharge is not a creation.
   - Claws of Guthix, Flames of Zamorak and Saradomin Strike: `cast`, with a new `outside { rects, z }`
@@ -2713,9 +2721,13 @@ animation and the completing flower also blooms. See [Vale Totems](../../docs/va
   Guild's 85 tier gate; the Sepulchre's fifth floor within 6:30 of the run's start; a trident enhanced by
   Lieve McCracken.
 - **One-off uses and places** (overlay): Saradomin's light consumed, a gold ring lost in the Volcanic
-  Forge, a herring on the Grand Tree, sweets to a ghast (`novelty:used`, `items/NoveltyUses`); a mithril
+  Forge, a herring on the Grand Tree (`novelty:used`, `items/NoveltyUses`); sweets fed to a ghast, awarded when a Mort Myre
+  ghast rots purple sweets in the pack (`nature-spirit:food-rotted` { player, itemId }, `NatureSpirit`; rsprox 237/01149 tick 2203,
+  where using them on a ghast only says "Nothing interesting happens." at tick 2130); a mithril
   bar at Mount Karuulm's Volcanic Furnace; a dense Tai Bwo Wannai jungle cut to its last stage; buying a
-  Paramaya ticket (ours: no sleeping scene exists).
+  Paramaya ticket spent at the inn's dormitory ladder (`paramaya-inn:dormitory-entered`, `areas/ParamayaInn`: the
+  barman takes the ticket and the climb follows, as rsprox 242/930036 ticks 6171-6175, 237/01102 and 227/00090 show;
+  buying one awards nothing; ours: no sleeping scene exists).
 - **NPC errands and Peer** (overlay): Arnold's cabbage, a beer at the Old Nite, 20 iron sheets sold to
   Franklin (after Swan Song) and Longramble fed through The Path of Glouphrie (`npc-errand:done`, `npcs/NpcErrands`); Malignius' mushroom line; a deposit in
   Peer the Seer's box (`bank:deposit-box-deposited` with `source`); the headbang emote by Ket'sal K'uk.
@@ -2723,7 +2735,7 @@ animation and the completing flower also blooms. See [Vale Totems](../../docs/va
 - **Ents and penguins** (overlay): a step onto an ent trail flower; an ent seed exchanged with an ent for a
   nest; a Penguin Agility Course lap (the four sections in order).
 - **Chasm and bandits** (overlay): a recorded lift ride ending on the Chasm of Fire's third level
-  (`areas/ChasmOfFireLifts`); a desert bandit shouting at a Saradomin or Zamorak item (`npcs/BanditInsults`).
+  (`areas/ChasmOfFireLifts`); a desert bandit shouting at a Saradomin or Zamorak item as it attacks (`npcs/BanditInsults`; Wiki: aggressive to such a player, not recorded in a normal world).
   Gorak's parser prerequisite now resolves bare alternative versions and uniform version headers;
   its exported Full/Gems tables include the hard clue, long/curved bones and conditional location rows.
 - **Fishing Guild, own spirit trees, Inferior Demonbane** (overlay): coming in through the guild door
@@ -2732,7 +2744,7 @@ animation and the completing flower also blooms. See [Vale Totems](../../docs/va
   final blow is Inferior Demonbane (only demons can be hit with it).
 - **Existing content, newly tasked** (overlay, Demonic Pacts): reading the Rite of vile transference
   (`arceuus:death-charge-upgraded`); Thurgo's redberry pie (`knights-sword:pie-given`); Grandpa Jack's rod
-  (`fishing-contest:rod-bought`); a Corrupted Gauntlet under 4:30 (`gauntlet:timed`, Echo runs included: Wiki task note, rsprox 1158; recorded difference: the same recording's normal 4:24.00 run at tick 9688 was not awarded, we follow the Wiki); a Water Surge
+  (`fishing-contest:rod-bought`); a Corrupted Gauntlet under 4:30 (`gauntlet:timed`, Echo runs only: rsprox 237/01158 awards the 1:38.40 Echo run at tick 10001 and not the normal Corrupted 4:24.00 run at tick 9688, which beats the Wiki task note that says Echo does not count); a Water Surge
   hit or splash on a Black dragon in Kandarin (`hit` with `npcs`); climbing Civitas' secret passage out
   (loc 52624; rsprox 1098 tick 28178).
 - **Sit near a stolen cabbage** (overlay): the Sit down emote (tab slot 54) within 2 tiles of the Stolen cabbage by
@@ -2757,7 +2769,7 @@ animation and the completing flower also blooms. See [Vale Totems](../../docs/va
 - **Shop and sanctity deeds** (overlay): Omnishop's `omnishop:bought` { player, shop, itemId,
   amount } for Pirate Jackie's snapdragon (rsprox 1102), and
   `shades-of-mortton:full-sanctity` when sanctity reaches 100% (rsprox 1846).
-- **Patch harvests** (overlay): `farming:harvested` now carries the patch's map square `region` (and the pick's Farming XP, `experience`);
+- **Patch harvests** (overlay): `farming:harvested` now carries the patch's map square `region` (and the pick's Farming XP, `experience`, and its XP before the `farming:pick` modifiers, `baseExperience`);
   Weiss (11325, rsprox 1858: the first pick counts), the Troll Stronghold herb patch (11321) and
   the Prifddinas allotments (13151).
 - **The green flame** (overlay): `green-flame:inspected`, the campfire near the Salvager
@@ -3145,7 +3157,7 @@ so relog/return work and manual music modes remain respected. The generated Mode
 Wiki music maps are unchanged. The regression records server music output and unlock bits;
 it does not establish client audio rendering or a natural end-to-end World login playthrough.
 
-- **Leagues IV batch V**: Dig up some Magic Roots (`farming:roots` for the magic tree, also type 2); Mine 5 gem rocks in a row without failing (`mining:streak` { player, rock, streak } from Mining: consecutive landed rolls on one rock type, ended by a miss, a different rock or logging out, so five one-gem rocks add up; deed `atLeast` streak 5 on "Gem rocks" in the `shilo-village-gem-rocks` place, the Wiki's Shilo Village mine pins, since gem rocks also stand at Lunar Isle and The Onyx Crest).
+- **Leagues IV batch V**: Dig up some Magic Roots (`farming:roots` for the magic tree, also type 2); Mine 5 gem rocks in a row without failing (`mining:streak` { player, rock, streak } from Mining: consecutive landed rolls on one rock type in one mine, ended by a miss, a different rock, another mine (over 64 tiles away, a dungeon folded onto the surface above it) or logging out, so five one-gem rocks add up but four on Lunar Isle and one in Shilo do not; deed `atLeast` streak 5 on "Gem rocks" in the `shilo-village-gem-rocks` place, the Wiki's Shilo Village mine pins, since gem rocks also stand at Lunar Isle and The Onyx Crest).
 - **Leagues IV batch U**: Defeat Cerberus before she summons souls (`cerberus:killed` { player, souls } from her death; `atMost` souls 0, also type 2); Complete the Theatre of Blood without any party member dying (`tob:completed` now carries `deaths`, counted per `tob:player-died` on the raid; `atMost` deaths 0, also type 2).
 - **Leagues IV batch T**: Keep the veteran Void Knight at 150 hitpoints or more: `pest-control:won` now carries `knightLowest` (the Knight's lowest hitpoints in the game, tracked each tick); deed on a veteran win with `atLeast` `{knightLowest: 150}` (also types 2 and 5).
 - **Leagues V gap, Aldarin nest** (overlay `5`): "Obtain a Cake from a Nest" is a deed on `aldarin-nest:retrieved` { player, itemId, swapped } (Search of the nice nest), `where` the cake (1891) that came back swapped (the Adamant scimitar left over a logout; Wiki Nest (nice)). No rsprox recording. Not done: "Use Broken Hand'z telescope" (the spectate view of a Zulrah fight has no equivalent here).

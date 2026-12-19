@@ -825,10 +825,10 @@ module.exports = function registerTouristTrapQuest(api) {
   }
 
   function readTechnicalPlans({ player }) {
-    // Wiki Technical plans: reading is informative and changes no quest milestone or inventory.
+    // Live rev 243 (923641 tick 2052, 923978 tick 5918; both mid-quest, varp 197 = 14): an item box with the
+    // plans and this line, not the Wiki's bronze bar/feathers text. Reading changes no milestone or inventory.
     player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(
-      new api.core.StatementDialogue(0, quest.isComplete(player) ? "Some technical looking plans."
-        : "The plans look very technical!<br>You need a bronze bar and at least 10 feathers.")));
+      new ItemStatementDialogue(0, TECHNICAL_PLANS_ITEM_ID, "Some technical looking plans...")));
   }
 
   function lookAtAna({ player }) {

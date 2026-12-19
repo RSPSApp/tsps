@@ -173,8 +173,15 @@ let boundBotWorld = null;
 function bindBotWorld(services) {
   boundBotWorld = services;
 }
+// The SDK's own world, one object while the core and the object index stay the same: the NPC cluster index is cached per world,
+// so a new object on every call rebuilt it from every spawn and every live NPC on every npcClusters query.
+let ownBotWorld = null;
 function botWorld() {
-  return boundBotWorld ?? { core: coreApi(), objectSearch: require("./ObjectIndex.PlayerSdk").objectIndex() };
+  if (boundBotWorld) return boundBotWorld;
+  const core = coreApi();
+  const objectSearch = require("./ObjectIndex.PlayerSdk").objectIndex();
+  if (ownBotWorld?.core !== core || ownBotWorld.objectSearch !== objectSearch) ownBotWorld = { core, objectSearch };
+  return ownBotWorld;
 }
 
 /** A map object as a script sees it: `{ id, x, y, z }`. */
@@ -1755,10 +1762,12 @@ class ClientQueries {
 
   /**
    * Where objects with this name are placed, anywhere in the world, as the wiki's map lists them: `{ name, id, x, y, z }` each (and
-   * `distance` with `near`; `quests` on a site the game refuses until those quests are done, such as Doric's anvils). `query`: `name` (the object's name, or a RegExp), `near` ({ x, y, z? }) with `radius`, `limit` (default
+   * `distance` with `near`; `quests` on a site the game refuses until those quests are done, such as Doric's anvils, or Cam Torum's Forge before Perilous Moons). `query`: `name` (the object's name, or a RegExp), `near` ({ x, y, z? }) with `radius`, `limit` (default
    * 50). Static placement (a bank booth, an anvil, a range, an altar); it does not say what is there now. Read live from the world's map.
    * An exact `name` that no clickable loc has also finds locs with no option that a player uses items on (the Cauldron of Thunder);
-   * a RegExp finds clickable ones.
+   * a RegExp finds clickable ones. A multiloc with no name of its own (the Restless Ghost's altar) is listed under its variants' names,
+   * and a site listed by a look other than its default carries `variant: true`: a player may see another there (the Bush-or-Bank-chest
+   * at 3220,3217).
    */
   objectSites(query = {}) {
     return require("./MapIcons.PlayerSdk").objectSites(query);
@@ -1915,9 +1924,9 @@ class ClientQueries {
 
   /**
    * The skill catalogue: every way to train a skill TSPS's skill content defines (trees, rocks, fish, logs, food, bars and anvil
-   * products, herbs and potions, bones buried, offered on an altar or worshipped at the Ectofuntus, pickpockets, Agility courses), with
-   * level, XP, tools, inputs, outputs and what to click (SkillMethods.PlayerSdk.js). `{ skill, level }` keeps one skill and what that
-   * level allows.
+   * products, herbs and potions, bones buried, offered on an altar or worshipped at the Ectofuntus, pickpockets, stalls, Agility courses, combat
+   * spells and the spellbook teleports with the runes each cast takes and where a teleport lands), with level, XP, tools, inputs,
+   * outputs and what to click (SkillMethods.PlayerSdk.js). `{ skill, level }` keeps one skill and what that level allows.
    */
   skillMethods(query = {}) {
     return require("./SkillMethods.PlayerSdk").skillMethods(this.core, query);
@@ -1986,8 +1995,12 @@ class ClientQueries {
     return require("./ObjectCatalog.PlayerSdk").resolveCatalogObjectIds(spec);
   }
 
-  /** The best tool ("axe", "pickaxe") the bot can use at its level on this world, by item id, or null. */
-  bestTool(handle, kind) {
+  /**
+   * The best tool ("axe", "pickaxe") the bot can use at its level on this world, by item id, or null. Of the tools it holds (worn or
+   * carried); with `{ among: [itemIds] }`, of those instead, held or not: which of the tools it could get (a shop's stock) it could
+   * use, as a player reads the wiki's tool table before buying (a level-36 woodcutter buys an adamant axe, not a bronze one).
+   */
+  bestTool(handle, kind, { among = null } = {}) {
     // What the client has: the tool tables are the game's (wiki) data, the worn and carried items and the skill levels are what
     // the server sent it, members items need a members world (the cache says which items are).
     const table = kind === "axe" ? require("../skills/Woodcutting.plugin").AXES_BEST_FIRST
@@ -1997,7 +2010,8 @@ class ClientQueries {
     const held = new Set([...this.inventory(handle), ...Object.values(this.equipment(handle) ?? {})].filter(Boolean).map((item) => item.id));
     const level = (skill) => this.level(handle, skill);
     const members = this.membersWorld();
-    const useful = (tool) => held.has(tool.id)
+    const pool = Array.isArray(among) ? new Set(among.map(Number)) : held;
+    const useful = (tool) => pool.has(tool.id)
       && level(kind === "axe" ? "woodcutting" : "mining") >= tool.requiredLevel
       && level("agility") >= (tool.requiredAgility ?? 1)
       && level("firemaking") >= (tool.requiredFiremaking ?? 1)

@@ -119,11 +119,16 @@ function update(id, changes, { applyToRuns = false } = {}) {
   return { ...(Plans.list().find((entry) => entry.id === saved.id) ?? plan), runs };
 }
 
-/** Deletes a plan: every copy of it running is stopped first. */
+/**
+ * Deletes a plan: every copy of it running is stopped first. Every delete (::bot, the Bots window, the panel, the agent MCP)
+ * ends here, so here it says so: "bots:plan-removed" { id } (the world-admin panel takes it out of BOT_PLANS_RUN).
+ */
 function remove(id) {
   const plan = Plans.list().find((entry) => entry.id === String(id ?? "").toLowerCase());
   if (plan?.deployed) stop(plan.id);
-  return Plans.remove(id);
+  const result = Plans.remove(id);
+  hostApi()?.emitCustomEvent?.("bots:plan-removed", { id: result.removed });
+  return result;
 }
 
 /** The plan's rows with named players in the bots' places (one each), for deploy/preview `rows`. */

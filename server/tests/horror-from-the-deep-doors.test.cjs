@@ -76,7 +76,12 @@ function until(condition, limit = 12) {
 
 const at = (player) => [player.getLocation().getX(), player.getLocation().getY()];
 const locAt = (id, x, y) => core.MapObjects.get(id, new core.Location(x, y, 0), null) != null;
-const click = (player, [id, x, y]) => new ObjectActionPacketListener().executeAction(player, id, x, y, 1);
+// As NetworkBuilder does for a world click: interruptible interfaces (the completion scroll quest.complete
+// opens on the same tick since #8665) close before the object action runs.
+const click = (player, [id, x, y]) => {
+  player.closeInterruptibleInterfaces();
+  new ObjectActionPacketListener().executeAction(player, id, x, y, 1);
+};
 
 test("the lighthouse doorway carries the player in through the Doors plugin and is back two ticks later", (t) => {
   tick(12);
@@ -264,3 +269,65 @@ test("both quest bosses take their owner as target the tick after they land, and
     }
   }
 });
+
+// rsprox captures, rev 243, with the player on 2517,4633 as here: the boss's tile and form on each tick of its
+// scene up to the landing. Dagannoth: local 1002632 ticks 922-930 and 1003149 ticks 1514-1522 (it stays in the
+// water), 1002955 ticks 14631-14639 and 1003193 ticks 4063-4071 (it walks ashore). Mother: 1002955 ticks
+// 14759-14767 and 1003149 ticks 1639-1647.
+const JR_FORMS = [976, 976, 977, 977, 978, 978, 979, 979];
+const ARRIVALS = [
+  { name: "the dagannoth on 2509,4637", stage: 4, stepId: "fhKQH9", pick: 0, forms: JR_FORMS, from: [2509, 4637], east: [0, 0, 0, 0, 0, 0, 0, 0], camera: 2509 },
+  { name: "the dagannoth on 2506,4643", stage: 4, stepId: "fhKQH9", pick: 0.5, forms: JR_FORMS, from: [2506, 4643], east: [0, 0, 0, 1, 2, 2, 3, 3], camera: 2506 },
+  { name: "the dagannoth on 2507,4646", stage: 4, stepId: "fhKQH9", pick: 0.99, forms: JR_FORMS, from: [2507, 4646], east: [0, 0, 0, 1, 2, 2, 3, 3], camera: 2507 },
+  { name: "the mother", stage: 5, stepId: "yh8sGI", pick: 0, forms: [980, 980, 981, 981, 982, 982, 983, 983], from: [2506, 4642], east: [0, 0, 1, 1, 2, 2, 3, 3] },
+];
+for (const [index, arrival] of ARRIVALS.entries()) {
+  test(`#7645 case 4: ${arrival.name} comes out of the water tile by tile as recorded, then lands and fights`, (t) => {
+    core.RegionManager.loadMapFiles(2517, 4633);
+    core.RegionManager.loadMapFiles(2509, 4646);
+    const quest = QuestRuntime.getRegisteredQuests().find((entry) => entry.key === "horror_from_the_deep");
+    const channel = { kind: "test", remoteAddress: "127.0.0.1", isOpen: () => true,
+      send: () => true, close() {}, onData() {}, onError() {}, onClose() {} };
+    const player = new Player(new PlayerSession(channel));
+    const name = `hftdrise${index}`;
+    player.setUsername(name);
+    player.setLongUsername(core.Misc.stringToLongBigInt(name));
+    player.setAttribute("bot-skip-persistence", true);
+    player.setAutoRetaliate(false);
+    player.getSession().setPlayer(player);
+    assert.equal(core.World.getPlayers().add(player), true);
+    player.moveTo(new core.Location(2517, 4633, 0));
+    player.setNeedsPlacement(false);
+    t.after(() => {
+      PluginManager.emitPlayerLogout({ player });
+      core.World.getPlayers().remove(player);
+      core.TaskManager.cancelTasks(player);
+    });
+    const looks = [];
+    const sender = player.getPacketSender();
+    const look = sender.sendCameraLookAt.bind(sender);
+    t.mock.method(sender, "sendCameraLookAt", (x, y, ...rest) => { looks.push([x, y]); return look(x, y, ...rest); });
+
+    quest.setStage(player, arrival.stage);
+    const random = t.mock.method(Math, "random", () => arrival.pick);
+    PluginManager.emitCustomEvent("npc-dialogue:action", { player, npcId: core.NpcIdentifiers.JOSSIK_2, stepId: arrival.stepId });
+    random.mock.restore();
+    const boss = [...core.World.getNpcs()].concat([...(core.World.getAddNPCQueue?.() ?? [])])
+      .find((npc) => npc?.getOwner?.() === player);
+    assert.ok(boss, "the boss is spawned with its scene");
+    const seen = () => [boss.getLocation().getX(), boss.getLocation().getY(), boss.getNpcTransformationId()];
+    const trace = [seen()];
+    for (let tick = 1; tick < 8; tick++) { core.World.process(); trace.push(seen()); }
+    assert.deepEqual(trace, arrival.forms.map((form, tick) => [arrival.from[0] + arrival.east[tick], arrival.from[1], form]));
+    core.World.process();
+    assert.notDeepEqual(seen().slice(0, 2), trace.at(-1).slice(0, 2), "it lands on the 8th tick");
+    if (arrival.camera) {
+      assert.deepEqual(looks, [0, 1, 2, 3, 4].map((step) => [arrival.camera + step, arrival.from[1]]), "the camera goes east with it");
+    }
+    assert.equal(boss.hasFlag("movement:ignore-clipping"), false, "ashore it keeps to the floor again");
+    assert.equal(boss.isScriptedMovement(), false);
+    core.World.process();
+    core.World.process();
+    assert.equal(boss.getCombat().getTarget(), player, "and it fights its owner");
+  });
+}

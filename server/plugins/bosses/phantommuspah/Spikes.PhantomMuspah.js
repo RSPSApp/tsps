@@ -1,5 +1,7 @@
 /**
- * The Phantom Muspah's spikes (docs/phantom-muspah.md), as captured:
+ * The Phantom Muspah's spikes, as the Leagues V and Grid Master recordings show
+ * (special-world, corroboration only: no normal-world recording of the boss exists;
+ * docs/phantom-muspah.md, Sources):
  * - A spike is warned of (spot 2335), rises two ticks later (loc muspah_spike_pre, spot 2324) and
  *   stands a tick after that (muspah_spike) until the fight ends. A player on the tile as it rises
  *   is knocked to a free tile beside it (seq 1114, an exact move), hit, and the Muspah heals 75% of

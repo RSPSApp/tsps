@@ -675,13 +675,13 @@ function unmet(player, requirement, levelMessage) {
     }
   }
   const worn = player.getEquipment().getItems();
-  for (const item of requirement.equipped ?? []) {
+  for (const item of [].concat(requirement.equipped ?? [])) {
     const held = worn[core.Equipment[`${item.slot.toUpperCase()}_SLOT`]];
     const name = String(held?.getDefinition?.()?.getName?.() ?? "").toLowerCase();
     const matches = item.ids ? item.ids.includes(held?.getId?.()) : item.name ? name.includes(item.name) : false;
     if (!matches) return item.message;
   }
-  for (const item of requirement.items ?? []) {
+  for (const item of [].concat(requirement.items ?? [])) {
     if (!item.ids.some((id) => player.getInventory().contains(id))) return item.message;
   }
   for (const { key, stage = "complete", message } of [].concat(requirement.quest ?? [])) {
@@ -730,13 +730,19 @@ function usable(player, obstacle, level) {
   return { refusal };
 }
 
+/** A precondition's refusal: a game message, or any message ObstacleRunner.sendMessage plays (`{ mesbox }`, ...). */
+function refuse(player, blocked) {
+  if (typeof blocked === "string") player.sendMessage(blocked);
+  else ObstacleRunner.sendMessage(player, blocked);
+}
+
 function attemptObstacle(player, context, entry) {
   const objectId = context.obj.id;
   const level = resolve(entry.level, context);
   if (entry.refuseFirst) {
     const blocked = entry.precondition?.(context);
     if (blocked) {
-      player.sendMessage(blocked);
+      refuse(player, blocked);
       return;
     }
   }
@@ -748,7 +754,7 @@ function attemptObstacle(player, context, entry) {
   if (!entry.refuseFirst) {
     const blocked = obstacle.precondition?.(context);
     if (blocked) {
-      player.sendMessage(blocked);
+      refuse(player, blocked);
       return;
     }
   }
@@ -995,6 +1001,9 @@ module.exports = {
   register(api) {
     pluginApi = api;
     core = api.core;
+    // The River Lum raft and the Kandarin shortcut call QuestScenes.restoreSideTabs, which needs api.core for the
+    // combat tab's category line even when the Quests plugin is off.
+    require("../quests/QuestScenes").init(api.core);
     ItemOnGroundManager = api.getItemOnGroundManager();
     ObstacleRunner.init(api);
     KaruulmPipe.init(api);

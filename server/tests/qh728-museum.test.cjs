@@ -174,6 +174,7 @@ function makePlayer(attributes = {}, items = {}, equipped = []) {
     getSkillManager: () => skills,
     sendMessage: (message) => messages.push(message),
     performAnimation(animation) { (player.animations ??= []).push(animation.getId()); },
+    performGraphic(graphic) { (player.graphics ??= []).push(graphic.getId()); },
     getUsername: () => "museum-test", getDisplayName: () => "museum-test",
     getAppearance: () => ({ isMale: () => true }),
     getPacketSender: () => sender,
@@ -390,7 +391,7 @@ function questFixtures() {
 
 function cleanOne(world, player) {
   const originalRandom = Math.random;
-  Math.random = (() => { const values = [0.5, 0.01]; return () => values.shift() ?? 0.5; })();
+  Math.random = (() => { const values = [0, 0.5, 0.01]; return () => values.shift() ?? 0.5; })();
   try {
     itemOnObject(world, player, I.UNCLEANED_FIND, TABLE, 3259, 3444);
     cleaningTicks(6);
@@ -402,7 +403,7 @@ function cleanOne(world, player) {
 function cleanAt(world, player, mainRoll, innerRoll = 0) {
   player.inventory.adds(I.UNCLEANED_FIND, 1);
   const originalRandom = Math.random;
-  Math.random = (() => { const values = [0.5, mainRoll, innerRoll]; return () => values.shift() ?? 0.5; })();
+  Math.random = (() => { const values = [0, 0.5, mainRoll, innerRoll]; return () => values.shift() ?? 0.5; })();
   try {
     itemOnObject(world, player, I.UNCLEANED_FIND, TABLE, 3259, 3444);
     cleaningTicks(6);
@@ -1159,6 +1160,52 @@ function cleaningTicks(count) {
   for (let i = 0; i < count; i++) PluginManager.getCoreApi().TaskManager.process();
 }
 
+test("each cleaning swing picks the rock pick or the brush, with its line, sequence, dust and synth (rsprox 923136)", () => {
+  const world = makeApi(questFixtures()), player = cleaner({ [I.UNCLEANED_FIND]: 2 });
+  const originalRandom = Math.random;
+  // Rock pick; the find crumbles (0.01 < 0.14); the next swing is the brush.
+  Math.random = (() => { const values = [0, 0.01, 0.99]; return () => values.shift() ?? 0.5; })();
+  try {
+    itemOnObject(world, player, I.UNCLEANED_FIND, TABLE, 3259, 3444);
+    assert.deepEqual(player.spam, ["You clean the find with your rock pick."]);
+    assert.deepEqual([player.animations, player.graphics], [[6459], [1076]]);
+    cleaningTicks(6);
+  } finally {
+    Math.random = originalRandom;
+  }
+  assert.equal(player.inventory.getAmount(I.UNCLEANED_FIND), 1);
+  assert.ok(player.spam.some((line) => line.startsWith("The find crumbles to dust")), "the crumble line is spam");
+  assert.deepEqual(player.spam.filter((line) => line.startsWith("You clean")), ["You clean the find with your rock pick.", "You clean the find with your brush."]);
+  assert.deepEqual([player.animations, player.graphics], [[6459, 6217], [1076, 1054]]);
+  assert.deepEqual(player.calls.filter(([key]) => key === "sendSoundEffect").map(([, id]) => id), [3593, 3594]);
+});
+
+// rsprox 923136 ticks 785, 790, 796 and 921773 ticks 18846, 18851, 18857: the first result 5 ticks after
+// the first swing, then every 6. Result lines are spam, except the five unique finds (game messages).
+test("cleaning results come 5 ticks after the first swing then every 6, with the recorded lines and types", () => {
+  const world = makeApi(questFixtures()), player = cleaner({ [I.UNCLEANED_FIND]: 3 });
+  const originalRandom = Math.random;
+  // Swing (tool 0), then a pottery find (no crumble; the common band), swing, then an old coin (unique), swing.
+  const values = [0, 0.5, 30.5 / 102, 0, 0.5, 13 / 102, 0];
+  Math.random = () => values.shift() ?? 0.99;
+  try {
+    itemOnObject(world, player, I.UNCLEANED_FIND, TABLE, 3259, 3444);
+    cleaningTicks(4);
+    assert.equal(player.inventory.getAmount(I.UNCLEANED_FIND), 3, "nothing on the fourth tick");
+    cleaningTicks(1);
+    assert.equal(player.inventory.getAmount(I.UNCLEANED_FIND), 2, "the first result on the fifth tick");
+    assert.ok(player.spam.includes("You find some pottery."), "a common find is spam with the recorded line");
+    cleaningTicks(5);
+    assert.equal(player.inventory.getAmount(I.UNCLEANED_FIND), 2, "nothing five ticks later");
+    cleaningTicks(1);
+    assert.equal(player.inventory.getAmount(I.UNCLEANED_FIND), 1, "the next result six ticks after the first");
+  } finally {
+    Math.random = originalRandom;
+  }
+  assert.ok(player.messages.includes("You find a shiny coin."), "a unique find is a game message");
+  assert.ok(!player.spam.includes("You find a shiny coin."));
+});
+
 test("specimen rocks play the cached pickup animation on a successful Take", () => {
   const world = makeApi(questFixtures()), player = cleaner();
   objectAction(world, "Dig Site specimen rocks", "Take", player, ROCKS, 3261, 3440);
@@ -1317,7 +1364,7 @@ test("native inventory item-use clearPendingAction stops the next Museum cleanin
     else emit(name, event);
   });
   world.object.get("Specimen table").Clean({ player, object: {}, objectId: TABLE, location: { x: 3259, y: 3444, z: 0 } });
-  cleaningTicks(5);
+  cleaningTicks(4); // the first result is due on the fifth tick
   UseItemPacketListener.itemOnItem(player, player.inventory.slotOf(I.TROWEL), player.inventory.slotOf(I.ROCK_PICK));
   assert.equal(player.getSkill(), null, "actual inventory-use producer clears Museum's skill");
   cleaningTicks(12);

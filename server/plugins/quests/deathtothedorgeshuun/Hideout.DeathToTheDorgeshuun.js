@@ -24,6 +24,9 @@ const THIEVING_LEVEL = 23;
 const PICK_SEQ = "human_openchest";
 const GOBLIN_QUESTION = "Are you planning to do anything about the cave goblins?";
 
+/** Ticks from the climb up out of the camp to Zanik being missed. */
+const CLIMBED_OUT_DELAY = 6;
+
 function createHideout(api, ctx) {
   const { Animation, CacheDefinitions, CountdownTask, ForceMovement, ForceMovementTask, GameObject, ItemIdentifiers, Location, NpcIdentifiers: N, ObjectIdentifiers: O, Skill, TaskManager } = api.core;
   const { script: S, stagehand, follower } = ctx;
@@ -326,7 +329,9 @@ function createHideout(api, ctx) {
     if (stagehand.isPlaying(player)) return;
     const name = "the-power-of-the-tears-climbing-out-the-ladder";
     const state = stagehand.begin(player, "surface");
-    stagehand.at(player, state, 1, () => {
+    // Six ticks after the climb (1002637 ticks 2472-2478), once the client has drawn the surface: an earlier camera
+    // move swept through the ground the client still showed (issue #8247).
+    stagehand.at(player, state, CLIMBED_OUT_DELAY, () => {
       stagehand.Scenes.camera(player, [3162, 3246, 350], [3165, 3251, 100]);
       player.getPacketSender().sendCameraMoveTo(3159, 3243, 500, { rate: 1, rate2: 1 });
       stagehand.speak(player, state, N.ZANIK_8, S.variant(name), () => {

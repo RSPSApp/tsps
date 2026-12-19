@@ -409,6 +409,8 @@ export class WebGLMapSquare {
             if (pending.app === app) this.cancelPreparedLoad(data);
         }
     }
+    /** Identity of the CPU scene data. Replace when refreshing locs or terrain in place. */
+    sceneDataVersion = Symbol();
     readonly locDataChangedListeners = new Set<() => void>();
     tileOverlays?: Int16Array[][];
     tileGroundMaterials?: Uint8Array[][];
@@ -1922,6 +1924,7 @@ export class WebGLMapSquare {
         this.tilePresenceByLevel = mapData.tilePresenceByLevel;
         this.roofLocPlanes = mapData.roofLocPlanes;
         if (this.tileLocOffsetsByLevel && this.tileLocIdsByLevel && this.tileLocTypeRotByLevel) {
+            this.sceneDataVersion = Symbol();
             this.tileLocOffsetsByLevel.length = 0;
             this.tileLocIdsByLevel = mapData.tileLocIdsByLevel;
             this.tileLocTypeRotByLevel.length = 0;
@@ -2245,6 +2248,7 @@ export class WebGLMapSquare {
             return;
         }
 
+        this.sceneDataVersion = Symbol();
         this.heightMapData.set(mapData.heightMapTextureData);
         this.heightMapTexture.data(withSurfaceLayers(mapData.heightMapTextureData, this.heightMapSize));
         this.waterMaskTexture.data(mapData.waterMaskTextureData);

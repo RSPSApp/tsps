@@ -70,6 +70,17 @@ independent visits, landing and interior login, retrieval-only access, ordinary
 Drop/Take, legacy grave access, actual death modes and the default lizard loot
 pipeline. It retains the quest's existing 1,500 Mining XP completion check.
 Informational skill/tool refusal messages are locally authored, not captured
-retail dialogue. No retail action recording establishes animations, sounds,
-mining duration, rolling distance or reset timing here, so none is invented.
+retail dialogue.
+
+Recordings 243/923028 (ticks 2957-2961, 2983) and 243/923982 (ticks 10294-10298,
+10357) give the action presentation. Mine sends "You swing your pickaxe at the
+blockage...", sets the busy varbit and plays the pickaxe's mining animation. Four
+ticks later "...and successfully mine through it." follows, busy clears, the
+animation stops, the boulder goes and `mine_ore` (3600) plays. Push sends "You push
+the boulder out of the way." with `human_push` (810) and the boulder goes at once.
+The pushed boulder then rolls south (923028 ticks 2983-2991, 923982 from 10357,
+923341, 921179): NPC 8188 appears on its tile, steps one tile south each of the next 6
+ticks with `rumbling` (1678, range 6) at x+1 of the tile it leaves, and 2 ticks after
+the last step it is replaced by loc 32505 at (1200, 9953). Both actions face (x+1, y+1)
+of the boulder's origin.
 This is not a new full-quest playthrough or a claim of retail instance parity.

@@ -148,6 +148,40 @@ class ArchivedDefinitionsTest {
         }
     }
 
+    @Test
+    fun `Christmas 2025 obj 35077 model opcode 1 is widened to 44 in actual served JS5`() {
+        fun hex(value: String) = value.chunked(2).map { it.toInt(16).toByte() }.toByteArray()
+        val old = Base64.getDecoder().decode("AQJUSwAABAu4BQIAXgEVAA==") // christmas-2025-archive.json, revision 235
+        val expected = hex("2c000002544b0000040bb80502005e011500")
+        val served = ServedCache(cache, archives = { body("obj" to 35077 to old) }) { "" }.refresh()
+        assertArrayEquals(expected, files(served, OBJ_GROUP)[35077])
+        assertArrayEquals(expected, ObjTypes.forCurrentClient(expected), "current format is byte-stable")
+    }
+
+    @Test
+    fun `every legacy obj model opcode takes its int form, offsets and names kept`() {
+        fun hex(value: String) = value.chunked(2).map { it.toInt(16).toByte() }.toByteArray()
+        // name "\u0001\u0017" (opcode-looking bytes), 1, 23 + offset, 24, 25 + offset, 26, 78, 79, 90, 91, 92, 93, terminator.
+        val old = hex("02011700" + "01fffe" + "17123407" + "185678" + "199abcf9" + "1adef0" + "4e0102" + "4f0304" +
+            "5a0506" + "5b0708" + "5c090a" + "5d0b0c" + "00")
+        val expected = hex("02011700" + "2c0000fffe" + "2d0000123407" + "2e00005678" + "3000009abcf9" + "310000def0" +
+            "2f00000102" + "3200000304" + "3300000506" + "3500000708" + "340000090a" + "3600000b0c" + "00")
+        assertArrayEquals(expected, ObjTypes.forCurrentClient(old))
+        assertArrayEquals(expected, ObjTypes.forCurrentClient(expected))
+    }
+
+    @Test
+    fun `a malformed obj refresh keeps the last good served cache`() {
+        var archived = body("obj" to 1 to OBJ)
+        val served = ServedCache(cache, archives = { archived }) { "" }
+        val good = served.refresh()
+        for (bad in listOf(byteArrayOf(1, 2), byteArrayOf(0, 42), byteArrayOf(2, 65, 0), byteArrayOf(254.toByte(), 0))) {
+            archived = body("obj" to 1 to bad)
+            assertSame(good, served.refresh())
+            assertArrayEquals(OBJ, files(served.current, OBJ_GROUP)[1])
+        }
+    }
+
     private fun body(vararg files: Pair<Pair<String, Int>, ByteArray>): String =
         files.joinToString(",", """{"files":[""", "]}") { (key, data) ->
             """{"kind":"${key.first}","id":${key.second},"dataBase64":"${Base64.getEncoder().encodeToString(data)}"}"""

@@ -17,6 +17,9 @@ const FLOWER_SHAPE = 10;
 const ACTIVE_FLOWER_SEQUENCE = "nature_ent01_trail01_active_idle";
 const INACTIVE_FLOWER_SEQUENCE = "nature_ent01_trail01_inactive_idle";
 const BLOOM_GRAPHIC = "druidicspirit_bloom_spotanim";
+// Live sends these with the stepped flower's animation and with the completing step's bloom (232/03127, 242/900262).
+const STEP_SOUND = 10393;
+const BLOOM_SOUND = 10385;
 const bonuses = new WeakMap();
 const visibleFlowers = new Map();
 const openedFlowers = new WeakMap();
@@ -132,6 +135,7 @@ function stepAt(player, location) {
       if (inactive != null) sender.sendObjectAnimation(previous, new Animation(inactive));
     }
   }
+  Shared.sound(player, STEP_SOUND);
   const sequence = CacheDefinitions.getSeqId(ACTIVE_FLOWER_SEQUENCE);
   if (sequence != null) sender.sendObjectAnimation(flower.pair.parts[flower.part], new Animation(sequence));
 
@@ -141,6 +145,7 @@ function stepAt(player, location) {
     return;
   }
   openedFlowers.delete(player);
+  Shared.sound(player, BLOOM_SOUND);
   const bloom = CacheDefinitions.getSpotanimId(BLOOM_GRAPHIC);
   if (bloom != null) sender.sendGraphic(new Graphic(bloom), location);
 }
@@ -165,11 +170,15 @@ function registerTrailArea() {
 
 /**
  * Wiki (Ent seed): used on an ent, it is exchanged for a bird nest (ring, seeds or one of three
- * eggs; woodcutting's ids). Only the Vale Totems ents take one. ponytail: equal odds, the Wiki gives
- * none; no clue nest. "vale-totems:ent-seed-exchanged" { player }.
+ * eggs or a clue nest; woodcutting's ids). Only the Vale Totems ents take one. ponytail: equal odds
+ * over the six, the Wiki gives none; the Wiki's only tier hint is the beginner icon, so it is a beginner clue nest, and a
+ * player who cannot hold one gets another nest instead. The clue nest comes from Woodcutting's own award
+ * ("woodcutting:give-clue-nest"): the scroll box and an empty nest after X Marks the Spot.
+ * "vale-totems:ent-seed-exchanged" { player }.
  */
 const ENT_SEED = 31018;
 const SEED_NESTS = [5074, 22798, 5070, 5071, 5072];
+const CLUE_NEST_TIER = "beginner";
 function exchangeSeed(event) {
   const { player, itemId } = event;
   if (event.handled || itemId !== ENT_SEED
@@ -181,7 +190,9 @@ function exchangeSeed(event) {
     return;
   }
   player.getInventory().deleteNumber(ENT_SEED, 1);
-  player.getInventory().adds(SEED_NESTS[Math.floor(Math.random() * SEED_NESTS.length)], 1);
+  const clue = { player, tier: CLUE_NEST_TIER, given: false };
+  if (Math.floor(Math.random() * (SEED_NESTS.length + 1)) === SEED_NESTS.length) Shared.api().emitCustomEvent("woodcutting:give-clue-nest", clue);
+  if (!clue.given) player.getInventory().adds(SEED_NESTS[Math.floor(Math.random() * SEED_NESTS.length)], 1);
   Shared.api().emitCustomEvent("vale-totems:ent-seed-exchanged", { player });
 }
 

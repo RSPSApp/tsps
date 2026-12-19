@@ -495,8 +495,40 @@ function answerHasKit(request) {
   if (request?.player) request.hasKit = hasCleaningTools(request.player);
 }
 
-// Reporter video Ex2EkL8Q4BE 12:28: inventory results are 3.6s apart on its in-game clock.
-const CLEANING_TICKS = 6;
+// The first result comes 5 ticks after the first swing, then one every 6 (rsprox 923136 ticks
+// 785, 790, 796, 802; 921773 ticks 18846, 18851, 18857, 18863).
+const CLEANING_FIRST_TICKS = 5, CLEANING_TICKS = 6;
+/**
+ * Each result's line (rsprox 923136, 921773: about 170 results). Every one is spam except the five
+ * unique finds, which are game messages; the crumble line is spam too.
+ */
+const CLEANING_LINES = new Map([
+  [ITEM.ARROWHEADS, "You find some ancient arrowheads, almost rusted away."],
+  [ITEM.POTTERY, "You find some pottery."],
+  [ITEM.JEWELLERY, "You find some very old jewelry."],
+  [ITEM.OLD_CHIPPED_VASE, "You find an old vase."],
+  [ITEM.BROKEN_GLASS, "You find some broken glass."],
+  [ITEM.IRON_DAGGER, "You find a dagger."],
+  [ITEM.BROKEN_ARROW, "You find a broken arrow."],
+  [ITEM.COINS, "You find some gold coins."],
+  [ITEM.UNCUT_JADE, "You find a gem within the rock!"],
+  [ITEM.BONES, "You find a small bone in the rock!"],
+]);
+const CLEANING_UNIQUE_LINES = new Map([
+  [ITEM.OLD_SYMBOL, "You find an old Saradomin symbol."],
+  [ITEM.ANCIENT_SYMBOL, "You find an ancient Saradomin symbol."],
+  [ITEM.OLD_COIN, "You find a shiny coin."], // 923136 line 22276, vm_saranthium_inv (11179)
+  [ITEM.ANCIENT_COIN, "You find a battered old coin."], // 923136 line 26842, vm_senntisten_inv (11180)
+  [ITEM.CLEAN_NECKLACE, "You find a necklace in remarkably good condition."],
+]);
+/**
+ * Each cleaning swing picks the rock pick or the brush afresh, with its spam line, sequence, dust
+ * spotanim and synth (rsprox 923136 ticks 785-850 and 921773; rev 243, normal worlds).
+ */
+const CLEANING_TOOLS = [
+  { message: "You clean the find with your rock pick.", seq: "vm_player_use_rockpick", spotanim: "vm_rockpick_dust_spotanim", sound: 3593 },
+  { message: "You clean the find with your brush.", seq: "vm_player_use_specimen_brush", spotanim: "vm_specimen_brush_dust_spotanim", sound: 3594 },
+];
 const cleaningActions = new WeakMap();
 
 function cancelCleaning({ player }) {
@@ -532,13 +564,21 @@ function startCleaning({ player, object, location }) {
   player.getPacketSender().sendInterfaceRemoval();
   const origin = player.getLocation().clone();
   const area = player.getPrivateArea();
-  const animate = () => player.performAnimation(new api.core.Animation(api.core.CacheDefinitions.getSeqId("vm_player_use_specimen_brush")));
+  const animate = () => {
+    const { Animation, CacheDefinitions, ChatType, Graphic } = api.core;
+    const tool = CLEANING_TOOLS[Math.floor(Math.random() * CLEANING_TOOLS.length)];
+    player.getPacketSender().sendTypedMessage(ChatType.SPAM, tool.message);
+    player.performGraphic(new Graphic(CacheDefinitions.getSpotanimId(tool.spotanim)));
+    player.performAnimation(new Animation(CacheDefinitions.getSeqId(tool.seq)));
+    player.getPacketSender().sendSoundEffect(tool.sound, 1, 0, 1);
+  };
   const valid = () => player.isRegistered() && player.getHitpoints() > 0 && player.getSkill() === action
     && player.getPrivateArea() === area && player.getLocation().equals(origin)
     && atSpecimenTable(player, object, location) && hasCleaningTools(player) && has(player, ITEM.UNCLEANED_FIND);
   const task = new (class extends api.core.Task {
-    constructor() { super(CLEANING_TICKS, player, false); }
+    constructor() { super(CLEANING_FIRST_TICKS, player, false); }
     execute() {
+      this.setDelay(CLEANING_TICKS);
       if (!valid()) return this.stop();
       resolveFind(player);
       if (valid()) animate(); else this.stop();
@@ -575,7 +615,7 @@ function cleanFind(event) {
 function resolveFind(player) {
   player.getInventory().delete(ITEM.UNCLEANED_FIND, 1);
   if (Math.random() < 0.14) {
-    player.sendMessage("The find crumbles to dust in your hands - oops! Better not let the professionals see that one!");
+    spam(player, "The find crumbles to dust in your hands - oops! Better not let the professionals see that one!");
     return;
   }
   const rolls = [];
@@ -599,14 +639,17 @@ function resolveFind(player) {
       if (inner < 0) { picked = entry; break; }
     }
     player.getInventory().adds(picked.itemId, picked.amount ?? 1);
-    player.sendMessage(picked.amount
-      ? `You find ${picked.amount} coins.`
-      : "You find something unremarkable.");
+    spam(player, CLEANING_LINES.get(picked.itemId));
     return;
   }
   player.getInventory().adds(picked.itemId, 1);
-  const name = [...ARTEFACTS.entries()].find(([id]) => id === picked.itemId)?.[1]?.name;
-  player.sendMessage(name ? `You find ${/^[aeiou]/i.test(name) ? "an" : "a"} ${name}.` : "You find something interesting.");
+  const unique = CLEANING_UNIQUE_LINES.get(picked.itemId);
+  if (unique) player.sendMessage(unique);
+  else spam(player, CLEANING_LINES.get(picked.itemId));
+}
+
+function spam(player, text) {
+  player.getPacketSender().sendTypedMessage(api.core.ChatType.SPAM, text);
 }
 
 function selectInteresting(steps) {

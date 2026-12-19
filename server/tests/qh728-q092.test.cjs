@@ -1,7 +1,7 @@
 // From server/: node --test tests/qh728-q092.test.cjs (after yarn build).
 // Focused Rag and Bone Man II contracts: the canonical varp 714 wire mapping,
 // the finishing-up recovery variant after all bones were handed in, login
-// replay, and the shared pot-boiler log state. Fixture-set stages are labelled.
+// replay, and the shared cleaning on a fire. Fixture-set stages are labelled.
 const assert = require('node:assert/strict');
 const { test, before } = require('node:test');
 const path = require('node:path');
@@ -19,11 +19,16 @@ const ALL_BONES = (1 << 27) - 1;
 const I_STAGE_ATTRIBUTE = 'quest.rag_and_bone_man_i.stage';
 const II_BONES_ATTRIBUTE = 'quest.rag_and_bone_man_ii.bones';
 const VARP = 714;
+// Revision 243's map: the fire that replaced the pot-boiler (loc 14004).
+const FIRE = 26185;
+const FIRE_TILE = new core.Location(3360, 3505, 0);
 
 before(async () => {
   await CachePipeline.initialize(path.resolve(__dirname, '..'));
   new NpcDefinitionLoader().load();
   RegionManager.init();
+  RegionManager.loadMapFiles(FIRE_TILE.getX(), FIRE_TILE.getY());
+  require('../plugins/skills/cooking/Common.Cooking').init({ core, emitCustomEvent: noop });
 });
 
 function makePlayer({ equipped = [], banks = [] } = {}) {
@@ -88,6 +93,7 @@ function makePlayer({ equipped = [], banks = [] } = {}) {
     getBanks: () => banks,
     getSkillManager: () => skillManager,
     getUsername: () => 'rab2-test',
+    getHitpoints: () => 10,
     getPacketSender: () => sender,
     getDialogueManager: () => ({ isActive: () => false, startDialogues: noop, reset: noop }),
     getLocation: () => new core.Location(3361, 3505, 0),
@@ -241,60 +247,32 @@ test('started II replays 714=4 on login while unstarted II leaves Rag and Bone M
   }
 });
 
-test('Rag and Bone Man II uses the shared boiler actions and logout refund', () => {
+test('Rag and Bone Man II cleans every potted bone on a fire, only while it is active', () => {
   const h = harness();
   try {
+    const object = core.MapObjects.get(FIRE, FIRE_TILE, null);
+    const { WOLF_BONE_IN_VINEGAR, WOLF_BONE_2, BAT_WING_IN_VINEGAR, BAT_WING_2 } = core.ItemIdentifiers;
+    const useOnFire = player => h.itemOnObjectEvent({
+      player, object, objectId: FIRE, itemId: BAT_WING_IN_VINEGAR, location: FIRE_TILE, handled: false,
+    });
     const p = makePlayer();
     startedAt(h, p, 1);
-    p.items.set(core.ItemIdentifiers.WOLF_BONE_IN_VINEGAR, 1);
-    p.items.set(core.ItemIdentifiers.TINDERBOX, 1);
-    p.items.set(core.ItemIdentifiers.LOGS, 1);
-    const useOnBoiler = itemId => h.itemOnObjectEvent({
-      player: p, itemId, objectId: core.ObjectIdentifiers.POT_BOILER, handled: false,
-    });
+    p.items.set(WOLF_BONE_IN_VINEGAR, 1);
+    p.items.set(BAT_WING_IN_VINEGAR, 1);
+    assert.equal(useOnFire(p).handled, true);
+    const [task] = h.tasks;
+    task.setRunning(true);
+    for (let tick = 0; tick < 2; tick++) task.tick();
+    assert.equal(p.items.get(BAT_WING_2), 1, 'the bone used is first');
+    assert.equal(p.items.get(WOLF_BONE_2) ?? 0, 0);
+    for (let tick = 0; tick < 4; tick++) task.tick();
+    assert.equal(p.items.get(WOLF_BONE_2), 1);
+    assert.equal(p.items.get(WOLF_BONE_IN_VINEGAR), 0);
+    assert.equal(task.isRunning(), false);
 
-    assert.equal(useOnBoiler(core.ItemIdentifiers.LOGS).handled, true);
-    assert.equal(p.items.get(core.ItemIdentifiers.LOGS) ?? 0, 0);
-    assert.equal(p.varbits.get(2046), 1);
-    const first = useOnBoiler(core.ItemIdentifiers.WOLF_BONE_IN_VINEGAR);
-    assert.equal(first.handled, true);
-    assert.equal(p.items.get(core.ItemIdentifiers.WOLF_BONE_IN_VINEGAR) ?? 0, 0);
-    assert.equal(p.varbits.get(2046), 2, 'the shared machine holds the bone in its pot');
-
-    assert.equal(useOnBoiler(core.ItemIdentifiers.TINDERBOX).handled, true);
-    assert.equal(p.varbits.get(2046), 3, 'lighting is a separate normal action');
-    assert.equal(h.tasks.length, 1);
-    h.tasks.shift().callback();
-    assert.equal(p.varbits.get(2046), 4, 'boiling completes into the Remove-Bone state');
-    assert.equal(p.items.get(core.ItemIdentifiers.WOLF_BONE_2) ?? 0, 0,
-      'the cleaned bone is not auto-collected when the timer ends');
-    h.objectInteraction['Pot-boiler']['Remove-Bone']({ player: p });
-    assert.equal(p.varbits.get(2046), 0);
-    assert.equal(p.items.get(core.ItemIdentifiers.WOLF_BONE_2), 1);
-
-    p.items.set(core.ItemIdentifiers.WOLF_BONE_IN_VINEGAR, 1);
-    p.items.set(core.ItemIdentifiers.LOGS, 1);
-    useOnBoiler(core.ItemIdentifiers.LOGS);
-    useOnBoiler(core.ItemIdentifiers.WOLF_BONE_IN_VINEGAR);
-    h.loginHandlers[0]({ player: p });
-    assert.equal(p.varbits.get(2046), 0, 'login resets the unfinished shared boiler');
-    assert.equal(p.items.get(core.ItemIdentifiers.WOLF_BONE_IN_VINEGAR), 1,
-      'login returns the II bone in vinegar so the player can retry');
-
-    const noLogs = makePlayer();
-    startedAt(h, noLogs, 1);
-    noLogs.items.set(core.ItemIdentifiers.WOLF_BONE_IN_VINEGAR, 1);
-    noLogs.items.set(core.ItemIdentifiers.TINDERBOX, 1);
-    const blocked = h.itemOnObjectEvent({
-      player: noLogs,
-      itemId: core.ItemIdentifiers.WOLF_BONE_IN_VINEGAR,
-      objectId: core.ObjectIdentifiers.POT_BOILER,
-      handled: false,
-    });
-    assert.equal(blocked.handled, true);
-    assert.equal(noLogs.items.get(core.ItemIdentifiers.WOLF_BONE_IN_VINEGAR), 1,
-      'missing logs do not consume the bone');
-    assert.ok(noLogs.messages.includes('You need to add some logs to the pot-boiler first.'));
+    const notStarted = makePlayer();
+    notStarted.items.set(BAT_WING_IN_VINEGAR, 1);
+    assert.equal(useOnFire(notStarted).handled, false);
   } finally {
     h.restore();
   }

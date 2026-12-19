@@ -410,8 +410,8 @@
     "section": "Waits and composed clicks (the SDK's own)"
   },
   "actions_walkTo": {
-    "signature": "sdk.actions.walkTo(x, y, tolerance = 3, { timeoutTicks = 500, run, z, teleports = false } = {})",
-    "description": "Walk to a tile, as a player would: on this floor it plans the route, walks it leg by leg, opens closed doors and gates on the way and replans when blocked. On another floor (`z`), or when no walk gets there, it travels: the route joins the walking by the live game's stairs, ladders, shortcuts, boats and other transports this player meets the requirements of (sdk.planTravel), and clicks each. Arrives within `tolerance` tiles, on floor `z` (default: this one). With `teleports`, the route may start with a teleport this player can cast (a spell or home teleport, its levels met and its runes in the bag or from a worn staff; a rune pouch is not counted) when that is quicker; off by default.",
+    "signature": "sdk.actions.walkTo(x, y, tolerance = 3, { timeoutTicks = 500, run, z, teleports = false, stopOnQuestion = false } = {})",
+    "description": "Walk to a tile, as a player would: on this floor it plans the route, walks it leg by leg, opens closed doors and gates on the way and replans when blocked. On another floor (`z`), or when no walk gets there, it travels: the route joins the walking by the live game's stairs, ladders, shortcuts, boats and other transports this player meets the requirements of (sdk.planTravel), and clicks each. Arrives within `tolerance` tiles, on floor `z` (default: this one). With `teleports`, the route may start with a teleport this player can cast (a spell or home teleport, its levels met and its runes in the bag or from a worn staff; a rune pouch is not counted) when that is quicker; off by default. With `stopOnQuestion`, a door or gate whose click asks a question (Femi at the Tree Gnome Stronghold's gate) stops the walk with `dialogue`, as a transport's question does: answer it (navigateDialog), then walk on. Off by default: the walk closes it and goes another way.",
     "section": "Getting about"
   },
   "actions_withdrawFromGroupStorage": {
@@ -445,8 +445,8 @@
     "section": "queries"
   },
   "queries_bestTool": {
-    "signature": "sdk.queries.bestTool(handle, kind)",
-    "description": "The best tool (\"axe\", \"pickaxe\") the bot can use at its level on this world, by item id, or null.",
+    "signature": "sdk.queries.bestTool(handle, kind, { among = null } = {})",
+    "description": "The best tool (\"axe\", \"pickaxe\") the bot can use at its level on this world, by item id, or null. Of the tools it holds (worn or carried); with `{ among: [itemIds] }`, of those instead, held or not: which of the tools it could get (a shop's stock) it could use, as a player reads the wiki's tool table before buying (a level-36 woodcutter buys an adamant axe, not a bronze one).",
     "section": "queries"
   },
   "queries_canAttack": {
@@ -1251,7 +1251,7 @@
   },
   "read_objectSites": {
     "signature": "sdk.read.objectSites(query = {})",
-    "description": "Where objects with this name are placed, anywhere in the world, as the wiki's map lists them: `{ name, id, x, y, z }` each (and `distance` with `near`; `quests` on a site the game refuses until those quests are done, such as Doric's anvils). `query`: `name` (the object's name, or a RegExp), `near` ({ x, y, z? }) with `radius`, `limit` (default 50). Static placement (a bank booth, an anvil, a range, an altar); it does not say what is there now. Read live from the world's map. An exact `name` that no clickable loc has also finds locs with no option that a player uses items on (the Cauldron of Thunder); a RegExp finds clickable ones.",
+    "description": "Where objects with this name are placed, anywhere in the world, as the wiki's map lists them: `{ name, id, x, y, z }` each (and `distance` with `near`; `quests` on a site the game refuses until those quests are done, such as Doric's anvils, or Cam Torum's Forge before Perilous Moons). `query`: `name` (the object's name, or a RegExp), `near` ({ x, y, z? }) with `radius`, `limit` (default 50). Static placement (a bank booth, an anvil, a range, an altar); it does not say what is there now. Read live from the world's map. An exact `name` that no clickable loc has also finds locs with no option that a player uses items on (the Cauldron of Thunder); a RegExp finds clickable ones. A multiloc with no name of its own (the Restless Ghost's altar) is listed under its variants' names, and a site listed by a look other than its default carries `variant: true`: a player may see another there (the Bush-or-Bank-chest at 3220,3217).",
     "section": "read"
   },
   "read_objectsNamed": {
@@ -1366,7 +1366,7 @@
   },
   "read_skillMethods": {
     "signature": "sdk.read.skillMethods(query = {})",
-    "description": "The skill catalogue: every way to train a skill TSPS's skill content defines (trees, rocks, fish, logs, food, bars and anvil products, herbs and potions, bones buried, offered on an altar or worshipped at the Ectofuntus, pickpockets, Agility courses), with level, XP, tools, inputs, outputs and what to click (SkillMethods.PlayerSdk.js). `{ skill, level }` keeps one skill and what that level allows.",
+    "description": "The skill catalogue: every way to train a skill TSPS's skill content defines (trees, rocks, fish, logs, food, bars and anvil products, herbs and potions, bones buried, offered on an altar or worshipped at the Ectofuntus, pickpockets, stalls, Agility courses, combat spells and the spellbook teleports with the runes each cast takes and where a teleport lands), with level, XP, tools, inputs, outputs and what to click (SkillMethods.PlayerSdk.js). `{ skill, level }` keeps one skill and what that level allows.",
     "section": "read"
   },
   "read_slayerTaskMonsters": {

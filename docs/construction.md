@@ -36,7 +36,7 @@ Before this every wall could be walked through.
 Empty slots take each floor's filler chunk: the basement and ground floor templates, and upstairs
 the blank chunk, whose tiles all block, one slot past the grid too. Live sends the blank chunk
 upstairs whether or not building mode is on (rsprox captures: 1,463 of 1,470 house rebuilds), so
-an upstairs doorway into nothing can't be walked through.
+an upstairs doorway into nothing is drawn as a wall outside building mode, and can't be walked through.
 
 The house runs as an `Area`: per-tick work (chairs, servants, burners, the owner's Kick option,
 combat dummies, dungeon traps and guards) happens in `PlayerHouseInstance.process` for
@@ -81,7 +81,9 @@ save and is drawn as that curtain's wall decoration (`poh_wall_deco_1`, `poh_wal
 `poh_wall_deco_3`). In building mode, Remove on that decoration removes the curtains. Removing
 that room brings the window and the curtain back. A doorway
 facing an indoor room that has a wall on that edge is drawn as a wall outside building mode, and
-stays a door hotspot in building mode. A doorway onto a garden or an empty plot stays a doorway.
+stays a door hotspot in building mode. An upstairs doorway with no room across it is that wall
+too: the empty plot is the blank chunk. A doorway onto a garden, or onto an empty ground-floor
+or basement plot, stays a doorway.
 
 Some furniture draws nothing on part of its hotspot. A hall's rug and stair spaces are one hotspot
 (the cache's `poh_hotspot` row `stair_hotspot`; the Wiki's Oak staircase and Opulent rug pages
@@ -168,10 +170,14 @@ give each destination's name, runes, Magic level and alternate). The player's sl
   the Grand Exchange, Seers' Village and Arceuus Library (captured view tiles) look from the
   landing tile.
 - **Configuration** opens `telenexus` (19). Dragging a slot onto the portal makes it the
-  left-click destination and its options pick it or its alternate; Done saves (captured). Adding
-  a destination (dragging it from the available list), reordering and removing slots aren't
-  captured: new destinations cost 1,000x the spell's runes from the inventory on Done and need
-  its Magic level, removing refunds nothing, and a nexus holds 4, 8 or 41 (Wiki).
+  left-click destination and its options pick it or its alternate; Done saves (captured). A
+  destination dragged from the available list goes in the first free slot, dragging one slot onto
+  another swaps them, and a slot dropped on the available list empties until Confirm closes the
+  slots up (recording 230/02894). Dropping a destination without its runes in the inventory prints
+  "To use X as a destination:" with a "You need 1000 x law runes." line per rune and changes no
+  slot (recording 238/04248; ours: only the runes short are listed). New destinations cost 1,000x
+  the spell's runes from the inventory on Done and need its Magic level, removing refunds
+  nothing, and a nexus holds 4, 8 or 41 (Wiki).
 - Older saves' destination lists on the nexus become the player's slots.
 - **Remove** (building mode) first opens a message box, "Warning: If you remove this nexus you
   will have to pay for your upgrades and teleports to be used again." (rsprox recording 2904 on
@@ -740,7 +746,7 @@ the kit lists past what was recorded (the character designer's kits below the ne
 248 and up, plus the recorded 260, 263 and 264), female kits (the recording is a male player),
 staying put when the tile behind is blocked, and guests using it.
 
-Chapel instruments (`Altars`), from rsprox capture 229/2849, every click in building mode (which
+Chapel instruments (`Altars`), from rsprox capture 230/2849, every click in building mode (which
 doesn't refuse Play): Play on the windchimes plays `human_use_windchimes`, loc anim `windchimes`
 and synth 2225; on the bells, `human_use_windchimes`, loc anim `musical_bells` and synth 932; on the
 organ, `human_use_chapel_organ` and jingle 72 (25,860 ms), which each click restarts. No message,

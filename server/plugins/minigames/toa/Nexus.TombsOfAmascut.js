@@ -12,6 +12,10 @@ const Supplies = require("./Supplies.TombsOfAmascut");
 const { INTERFACE, EVENT, PATHS, PATH_BY_KEY } = Shared;
 
 const SUPPLY_SPIRIT_TILE = { x: 3548, y: 5154, z: 0 };
+/** toa_pottery_bankdeposit, one tile west of the spirit (rev 243 capture, tick 1173). */
+const DEPOSIT_POT_TILE = { x: 3547, y: 5154, z: 0 };
+const DEPOSIT_POT_SHAPE = 10;
+const DEPOSIT_POT_FACE = 2;
 const ENTRANCE_SHAPE = 10;
 const ENTRANCE_CLOSED = 1;
 const ENTRANCE_COMPLETED = 2;
@@ -63,7 +67,8 @@ class NexusRoom extends Raid.Room {
       if (amount > 0) player.sendMessage(`You hear a mysterious rumbling coming from the Path of ${PATHS[index].name}.`);
     });
     if (this.spirit && this.eligibleForSupplies.delete(player.getUsername())) {
-      player.sendMessage("<col=0000b2>A helpful spirit has arrived with some supplies.");
+      // Live's own line carries no closing tag (rev 243 capture, tick 1173).
+      player.sendMessage(Shared.highlight("blu", "A helpful spirit has arrived with some supplies."));
       raid.member(player).canClaimSupplies = true;
       player.getPacketSender().sendVarbit(Shared.VARBIT.SPIRIT_ROLLED, 0);
       player.getPacketSender().sendVarbit(Shared.VARBIT.SPIRIT_CLAIMED, 0);
@@ -77,9 +82,12 @@ class NexusRoom extends Raid.Room {
   }
 
   offerSupplies() {
-    const { NpcIdentifiers } = Shared.core();
+    const { NpcIdentifiers, ObjectIdentifiers } = Shared.core();
     this.spirit = this.spawn(NpcIdentifiers.HELPFUL_SPIRIT, SUPPLY_SPIRIT_TILE, { scale: false });
     this.spirit?.getMovementQueue().setBlockMovement(true);
+    // TOA_POTTERY_BANKDEPOSIT lands with the spirit, one tile west of him, shape 10 turned twice
+    // (rev 243 capture, tick 1173); its Deposit option opens the deposit box.
+    this.setObject(ObjectIdentifiers.DEPOSIT_POT, DEPOSIT_POT_TILE, DEPOSIT_POT_SHAPE, DEPOSIT_POT_FACE);
     for (const username of this.raid.original) this.eligibleForSupplies.add(username);
     this.packs = supplyPacks(this.settings);
   }
@@ -256,12 +264,37 @@ function claimSupplies({ player }) {
     player.sendMessage("The spirit gives you a strange look. You've clearly claimed all you can for now.");
     return true;
   }
-  const sender = player.getPacketSender();
   if (!player.getAttribute(ATTR_MET_SPIRIT)) {
-    player.setAttribute(ATTR_MET_SPIRIT, 1);
-    Shared.statement(player, "The spirit looks at you without saying a word. However, as you approach, he offers you some items.");
+    meetSpirit(player);
     return true;
   }
+  // Once met, one click (rev 243 capture, ticks 1179-1180: the click, then the packs the next tick).
+  openPacks(player);
+  return true;
+}
+
+/**
+ * The first meeting: ITT_MET_TRADER (14462) goes to 1 with the spirit's message box, and the packs
+ * open on that box's continue - one click on the spirit, not two (public captures: 227/00101 ticks
+ * 11899-11902 and 234/03280 ticks 5558-5564, the click, the box, then `resume_pausebutton` and the
+ * packs in the same tick).
+ */
+function meetSpirit(player) {
+  const { DialogueChainBuilder, StatementDialogue, ActionDialogue } = Shared.core();
+  player.setAttribute(ATTR_MET_SPIRIT, 1);
+  player.getPacketSender().sendVarbit(Shared.VARBIT.MET_TRADER, 1);
+  player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(
+    new StatementDialogue(0, "The spirit looks at you without saying a word. However, as you approach, he offers you some items."),
+    new ActionDialogue(1, { execute: () => openPacks(player) }),
+  ));
+}
+
+/** The three packs on the supplies interface (777), if the player can still claim them. */
+function openPacks(player) {
+  const room = nexusOf(player);
+  const raid = Raid.raidOf(player);
+  if (!room?.packs || !raid || !raid.member(player).canClaimSupplies) return;
+  const sender = player.getPacketSender();
   sender.sendVarbit(Shared.VARBIT.SPIRIT_ROLLED, 1);
   room.packs.forEach((pack, index) => {
     sender.sendInventory(SUPPLY_INVENTORIES[index], 9, pack.map(([id, amount]) => ({ id, amount })));
@@ -269,7 +302,6 @@ function claimSupplies({ player }) {
     sender.sendInterfaceFlagsRange((INTERFACE.SUPPLIES_SHOP << 16) | SHOP_CONTAINER_COMPONENTS[index], 2, 8, EVENT.OP1);
   });
   sender.sendInterface(INTERFACE.SUPPLIES_SHOP);
-  return true;
 }
 
 /** Picking a pack fills (or creates) the player's supply bag. */

@@ -413,7 +413,11 @@ export class MagicOnItemPacketListener {
       player.sendMessage(Spell.missingItemsMessage(player, Spell.inventoryShortfall(player, runes)));
       return;
     }
-    if (!payment.allowAnySpellbook && player.getSpellbook()?.getInterfaceId?.() !== MagicSpellbook.NORMAL.getInterfaceId()) {
+    // A relic's automatic recast keeps going on another spellbook: Leagues V recordings 227/00075 (Lunar ticks
+    // 10720-10941, 43 casts at 517,500 coins) and 227/00086 (Lunar ticks 11716-11860); Wiki, Golden God: "Automatic
+    // alching will keep going if you switch spellbooks". Only the clicked cast needs the standard book open.
+    if (!payment.allowAnySpellbook && !automatic
+      && player.getSpellbook()?.getInterfaceId?.() !== MagicSpellbook.NORMAL.getInterfaceId()) {
       return;
     }
     // An existing matching coin stack cannot overflow, even when other slots are free.
@@ -449,7 +453,8 @@ export class MagicOnItemPacketListener {
     if (policy.keepItem !== true) inventory.deleteAtSlot(alchemySlot, 1);
     if (!payment.free) this.consumeRunes(player, runes);
     // Only a cast from the spellbook is the swap's one spell: the Explorer's ring panel's own alchemy, which any book
-    // may use (allowAnySpellbook), leaves a Spellbook Swap alone.
+    // may use (allowAnySpellbook), leaves a Spellbook Swap alone. A relic's automatic recast ends it: recording
+    // 227/00086 tick 11349, the swap's standard book returns to Lunar on the tick the automatic High Alchemy lands.
     if (!payment.allowAnySpellbook) Spell.endSpellbookSwap(player);
     player.setAttribute(MagicOnItemPacketListener.ALCH_NEXT_CAST_ATTRIBUTE, now + policy.castTicks);
     // "magic:item-spell-cast" { player, spell }: an alchemy cast on an item (a league's "Cast Low

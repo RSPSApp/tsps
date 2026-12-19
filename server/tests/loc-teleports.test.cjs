@@ -1158,6 +1158,54 @@ test("the Tlati dragon nest cave plays as captured: crawl, sound and fade, then 
   ]);
 });
 
+for (const [stop, end] of [
+  ["walks off after the fade out", (player) => player.setLocation(new core.Location(1290, 3136, 0))],
+  ["dies after the fade out", (player) => { player.getHitpoints = () => 0; }],
+]) {
+  test(`a loc teleport stopped when the player ${stop} closes its fade overlay and gives the minimap back`, () => {
+    // The overlay (174) and the minimap otherwise come back only on the scheduled ticks after the move,
+    // which a stopped crossing never reaches.
+    const object = locAt(57591, 1288, 3133, 0);
+    const visit = explorer([1289, 3136, 0]);
+    const event = { player: visit.player, object, objectId: object.getId(), clickType: 1, handled: false };
+    hooks.object(event);
+    assert.equal(event.handled, true);
+    runTicks(visit, 2);
+    end(visit.player);
+    runTicks(visit, 5);
+    assert.deepEqual(visit.ticks, [
+      [],
+      ["anim 11580", "sound 2454", "open 174"],
+      ["varbit 6719=2"],
+      ["varbit 6719=0", "close overlay"],
+      [], [], [], [],
+    ]);
+    assert.equal(visit.player.getMovementQueue().isMovementBlocked(), false);
+  });
+}
+
+test("a loc teleport whose player dies on its final tick still closes the fade overlay", () => {
+  // tick++ runs before the death check, so the stop on the last tick comes before that tick's own close step.
+  const object = locAt(57591, 1288, 3133, 0);
+  const visit = explorer([1289, 3136, 0]);
+  const event = { player: visit.player, object, objectId: object.getId(), clickType: 1, handled: false };
+  hooks.object(event);
+  runTicks(visit, 5);
+  visit.player.getHitpoints = () => 0;
+  runTicks(visit, 3);
+  assert.deepEqual(visit.ticks, [
+    [],
+    ["anim 11580", "sound 2454", "open 174"],
+    ["varbit 6719=2"],
+    ["move 1245,9527,0"],
+    ["varbit 6719=0", "open 174"],
+    [],
+    ["close overlay"],
+    [], [],
+  ]);
+  assert.equal(visit.player.getMovementQueue().isMovementBlocked(), false);
+});
+
 test("Araxxor's lair web tunnel out crawls, fades and teleports out of the instance, then fades back in", () => {
   // Captured: crawl (844), sound 2454 and the fade out a tick after arriving, the minimap off a tick
   // later, the teleport to (3658, 9815) on tick 3, the fade back in a tick after it.

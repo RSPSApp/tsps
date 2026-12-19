@@ -221,6 +221,7 @@ export class PacketSender {
   /** Last interface owning each transmitted client container; never authoritative contents. */
   private inventoryOwners = new Map<number, number>();
   private chatboxGroupId = -1;
+  private afterInterfaceRemovalCallbacks: Array<() => void> = [];
   /** A main modal that live marks busy (varbit 12393) is open; cleared with the interface. */
   private busyModal = false;
   private busyModalHeld = false;
@@ -1049,6 +1050,30 @@ export class PacketSender {
       this.emitInterfaceClosed(groupId);
     }
     return this;
+  }
+
+  /**
+   * Queues `callback` to run after the current interface removal has fully returned.
+   * A chatbox-close event fires while `sendInterfaceRemoval` is still unwinding; content
+   * that reacts by opening another modal (a quest completion scroll) waits for the turn's
+   * interface changes to settle instead, still on the same tick.
+   */
+  public afterInterfaceRemoval(callback: () => void): this {
+    this.afterInterfaceRemovalCallbacks.push(callback);
+    return this;
+  }
+
+  /** Runs the callbacks queued by afterInterfaceRemoval; called at turn boundaries. */
+  public flushAfterInterfaceRemoval(): void {
+    if (this.afterInterfaceRemovalCallbacks.length === 0) return;
+    const callbacks = this.afterInterfaceRemovalCallbacks.splice(0);
+    for (const callback of callbacks) {
+      try {
+        callback();
+      } catch (error) {
+        console.error("[interfaces] after-removal callback failed", error);
+      }
+    }
   }
 
   /** World interactions preserve an opted-in main panel while closing transient interfaces. */

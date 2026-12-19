@@ -31,9 +31,13 @@ function plant(id, name, x = 3200) {
     return { getId: () => id, getLocation: () => location, getType: () => 10, getFace: () => 1, getPrivateArea: () => null, getDefinition: () => ({ getName: () => name }) };
 }
 
-function player({ gloves = -1 } = {}) {
+function player({ gloves = -1, at = null } = {}) {
+    let location = at;
     return {
         isRegistered: () => true,
+        getLocation: () => location,
+        moveTo: (tile) => { location = tile; },
+        getMovementQueue: () => ({ walkToTile: (tile) => log.push(`walk ${tile.getX()},${tile.getY()}`) }),
         getInventory: () => ({ getFreeSlots: () => 10, adds: (id, n) => log.push(`item ${id} x${n}`) }),
         getEquipment: () => ({ get: (slot) => (slot === Equipment.HANDS_SLOT && gloves > 0 ? { getId: () => gloves } : null) }),
         setPositionToFace: () => {},
@@ -46,7 +50,7 @@ function player({ gloves = -1 } = {}) {
 }
 
 /** One pick through the registered object action: what its first tick logs, then what the next tick logs. */
-function pickOnce(object, who = player(), random = 0.5) {
+function pickOnce(object, who = player({ at: object.getLocation() }), random = 0.5) {
     const original = Math.random;
     Math.random = () => random;
     try {
@@ -95,6 +99,25 @@ test('as captured (wheat): grain, and the wheat is back 20 ticks after the pick 
     const { next, respawn } = pickOnce(plant(15507, 'Wheat', 3300));
     assert.deepEqual(next, ['item 1947 x1', 'spam:You pick some grain.', 'sound 2581', 'remove 15507']);
     assert.equal(respawn.getDelay(), 19);
+});
+
+test('wheat from beside it (rsprox 3181, 1718): the step onto it, the pick a tick later, no grain if the player left', () => {
+    for (const stays of [true, false]) {
+        const wheat = plant(15507, 'Wheat', 3310 + Number(stays));
+        const who = player({ at: new Location(wheat.getLocation().getX() + 1, 3200, 0) });
+        log.length = 0;
+        tasks.length = 0;
+        actionsByName.get('Wheat').Pick({ player: who, object: wheat, definition: wheat.getDefinition() });
+        assert.deepEqual(log, [`walk ${wheat.getLocation().getX()},3200`], 'only the step on the op tick');
+        if (stays) who.moveTo(wheat.getLocation());
+        log.length = 0;
+        tasks.shift().execute();
+        assert.deepEqual(log, ['anim 827'], 'the pick starts on the step tick');
+        log.length = 0;
+        tasks.shift().execute();
+        assert.deepEqual(log, stays ? ['item 1947 x1', 'spam:You pick some grain.', 'sound 2581', 'remove 15507'] : []);
+        assert.equal(Pickable._test.picked.has(`${wheat.getLocation().getX()},3200,0`), stays, 'a dropped pick frees the wheat');
+    }
 });
 
 test('flax disappears 3 times in 16 (Wiki), and sweetcorn turns into its empty version', () => {

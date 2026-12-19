@@ -29,14 +29,16 @@ const prayerOf = (player) => player.getSkillManager().getCurrentLevel(api.core.S
 
 function start(player) {
   killed.delete(player);
+  unprotected.delete(player);
   runs.set(player, {
     startTick: tick(), prayer: prayerOf(player), prayerLost: false, nonMelee: false,
     kihAttacked: false, mejKotHealed: false, jadHealed: false, jadHitUnprayed: false,
   });
 }
 
-/** Each tick of the run: has a prayer point gone? */
+/** Each tick of the run: a Jad hit taken unprotected last tick that left the player alive counts; has a prayer point gone? */
 function tickRun(player) {
+  settleUnprotected(player);
   const run = runs.get(player);
   if (!run) return;
   const prayer = prayerOf(player);
@@ -49,17 +51,29 @@ function dealt({ player, hit }) {
   if (run && typeName(hit) !== "MELEE") run.nonMelee = true;
 }
 
-/** Jad's Magic or Ranged hit survived with no protection prayer on: Leagues IV's "Survive a hit from TzTok-Jad without prayer" (rsprox 83, tick 8892). */
-// The hit is only queued when it resolves: HP drops later, so count what is queued against it.
-const survives = (player) => player.getHitpoints() > Number(player.getCombat?.()?.getHitQueue?.()?.getQueuedDamage?.() ?? 0);
+/** Players hit by Jad with no protection against that hit, and the cycle it landed on: counted once two ticks have passed and they still live. */
+const unprotected = new WeakMap();
 
+/**
+ * Jad's Magic or Ranged hit survived with the prayer against its style off: Leagues V's "Survive a hit from TzTok-Jad without prayer"
+ * (rsprox 227/00083: Protect from Magic on against Jad's Ranged hit still awards it at tick 8892, two ticks after the hitsplat).
+ * The Wiki's "without using a protection prayer" names no style, so types 2 and 4, which have no recording, follow the same check.
+ */
 function unprotectedHit(attacker, target, hit) {
   if (!target?.isPlayer?.() || !attacker?.isNpc?.() || npcName(attacker) !== "TzTok-Jad") return;
   const kind = typeName(hit);
-  if ((kind !== "MAGIC" && kind !== "RANGED") || !(hit.getTotalDamage() > 0) || !survives(target)) return;
+  if ((kind !== "MAGIC" && kind !== "RANGED") || !(hit.getTotalDamage() > 0)) return;
   const { PrayerHandler } = api.core;
-  if (Object.values(PROTECTION).some((name) => PrayerHandler.isActivated(target, PrayerHandler[name]))) return;
-  api.emitCustomEvent("fight-caves:jad-hit-unprotected", { player: target });
+  if (PrayerHandler.isActivated(target, PrayerHandler[PROTECTION[kind]])) return;
+  unprotected.set(target, tick());
+}
+
+/** Two ticks after the hitsplat (as live): a player still alive survived it. */
+function settleUnprotected(player) {
+  const landed = unprotected.get(player);
+  if (landed === undefined || tick() <= landed + 1) return;
+  unprotected.delete(player);
+  if (player.getHitpoints() > 0) api.emitCustomEvent("fight-caves:jad-hit-unprotected", { player });
 }
 
 function hitResolved({ attacker, target, hit }) {
@@ -144,6 +158,7 @@ function killCounted(player) {
 }
 
 function finish(player, wonJad) {
+  unprotected.delete(player);
   const run = runs.get(player);
   runs.delete(player);
   const counted = killed.delete(player);

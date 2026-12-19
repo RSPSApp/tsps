@@ -1,0 +1,67 @@
+---
+quest: Legends' Quest
+key: legends_quest
+status: untested
+tested:
+tester:
+model:
+commit:
+cache: osrs-243
+start:
+travel:
+---
+
+# Legends' Quest
+
+Rebuilt from a whole-quest capture (rev 243, local recording 1003238, ticks 0-8845). What the capture
+lacks comes from the OSRS Wiki (the quest page, its quick guide and transcript, and the pages of its
+items, NPCs and obstacles); anything with neither source is marked **Ours** below and in the code.
+
+## State
+
+- Varp 139 (`legendsquest`), 0 to 75: 1 started, 2 mapped, 3 the forester's bullroarer, 4 Gujuo met,
+  5 agreed to help, 6 the caves found, 7 Ungadulu spoken to, 8 the vessel, 10 sacred water, 11 the Book of
+  Binding used, 12 the first fight won, 13 seeds germinated, 14 the pool dry, 15 the potion told of,
+  16 down the winch, 17 the heart crystal, 18 the recess opened, 19 Echned met, 20 the dagger, 22 the
+  second fight won, 25 source water, 30 the totem carved, 32 the third fight, 35 won, 40 the pole replaced,
+  45 the gilded totem, 50 handed in, 55 to 70 the training claims, 75 complete.
+- Saves from the older plugin: its finished quest was 70, which is now the fourth claim. Such a save moves to
+  75 once at login, with no reward paid again.
+- Nezikchened, Gujuo, Viyeldi, Echned Zekin, the open pool, the filled recess, the ropes, the fire wall's gaps
+  and the Yommi tree are each player's own.
+
+## Sources by section
+
+- **Guild, guards, Radimus, foresters:** capture t57-550, t1010-1020 and t8268-8766. Wiki: the requirements and the guards'
+  refusal, the guards' "madam", Radimus without 30 coins, the cupboard's texts, the oomlie wrap trade,
+  a lost bullroarer. Ours: which guard shouts, leaving by the doors, the skills not being asked for at the
+  start (the Wiki marks only the quest points), the journal's stages the capture did not open.
+- **Jungle:** capture t530-1400 and t1840-1880. Wiki: the failed map, 50 Crafting to map, 50 Agility for the crevice,
+  other vessels at the pool. Ours: the chances of hacking through, of a log, of a failed map and a failed crawl,
+  the lines for a missing tool, the jungle's bounds.
+- **Shaman's caves and trials:** capture t1400-4800. Wiki: the searches, notes and tome, a wrong rune or gem,
+  holy water, the jagged wall's chance, the bowl's failure after the quest, any Charge Orb spell. Ours:
+  boulder and gate failure rates (from the recorded swings), burn and fall damage, level refusals' wording.
+- **Viyeldi caves:** capture t4800-7200. Wiki: the hat's later texts, the heroes when their piece is held, stabbing Viyeldi.
+  Ours: the obstacles' chances and damage, where the boulder can be pushed from, where Echned appears.
+- **Nezikchened:** capture t3369-3660, t6872-7122 and t8005-8154. Wiki: the dark path with its three heroes, the dagger,
+  holy water's lines. Ours: the drains' remainders, bolt hits of 1 to 20, the dagger's rate, when he leaves.
+- **Yommi tree and totem:** capture t7200-8180. Wiki: 45 Herblore, 50 Woodcutting and a rune axe, the log table. Ours: the
+  rot time past the sapling (53 ticks, the sapling's), one tree per player.
+
+## Not built
+
+- Telekinetic Grab on a placed gem (needs a spell on ground item hook).
+- Holy water weakening Nezikchened, a breaking lockpick, Enchant-Vials' amount prompt and breaking charcoal: the Wiki
+  mentions them without numbers or texts.
+- Ranalph Devere attacking by himself while his piece is missing (Wiki).
+- The heroes' attack sound (776): `npc-combat-sounds.json` is generated.
+- The dialogue page still differs from the capture in places; the units play the recorded words over it.
+
+## Findings
+
+- **open** None yet.
+
+## Runs
+
+None on this version yet.

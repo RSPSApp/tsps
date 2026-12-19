@@ -6020,7 +6020,7 @@ test("7455 Ent trail: walking over the reported pair grants task credit and acti
   const f = pactsCharacter(t, [...first, 0], [1, 21]);
   const charges = core.CacheDefinitions.getVarbitId("ent_totems_trail_xp_buff_actions");
   const sender = f.player.getPacketSender();
-  const { encodeLocAnim, encodeTileSpotAnim } = require("../dist/net/protocol/ClientProtocol");
+  const { encodeLocAnim, encodeSound, encodeTileSpotAnim } = require("../dist/net/protocol/ClientProtocol");
   const outgoing = t.mock.method(f.player.getSession(), "sendClientPacket");
   const animation = core.CacheDefinitions.getSeqId("nature_ent01_trail01_active_idle");
   const bloom = core.CacheDefinitions.getSpotanimId("druidicspirit_bloom_spotanim");
@@ -6032,6 +6032,11 @@ test("7455 Ent trail: walking over the reported pair grants task credit and acti
     const id = core.CacheDefinitions.getLocId(`ent_totems_trail_part_${part}`);
     const flower = core.ObjectManager.objectsAt(new core.Location(...tile, 0)).find((object) => object.getId() === id);
     const expected = encodeLocAnim(id, ...tile, 0, flower.getType(), flower.getFace(), sequence);
+    return outgoing.mock.calls.filter(({ arguments: [packet] }) => packet.equals(expected)).length;
+  };
+  // Live sends synth_sound 10393 with each step's animation and 10385 with the bloom (232/03127, 242/900262).
+  const soundsOf = (id) => {
+    const expected = encodeSound(id, { loops: 1, delay: 0 });
     return outgoing.mock.calls.filter(({ arguments: [packet] }) => packet.equals(expected)).length;
   };
   const bloomsAt = (tile) => {
@@ -6065,6 +6070,8 @@ test("7455 Ent trail: walking over the reported pair grants task credit and acti
   assert.equal(flowerAnimations(1, second), 0, "the other flower waits for its own step");
   assert.equal(bloomsAt(first), 0, "one flower does not play the activation bloom");
   assert.equal(bloomsAt(second), 0, "the bloom waits for the completing step");
+  assert.equal(soundsOf(10393), 1, "the first flower step plays its sound");
+  assert.equal(soundsOf(10385), 0, "no completion sound before the pair completes");
 
   const Trails = require("../plugins/minigames/valetotems/Trails.ValeTotems");
   const otherPair = { parts: [] };
@@ -6090,6 +6097,8 @@ test("7455 Ent trail: walking over the reported pair grants task credit and acti
   assert.ok(f.messages.some((message) => message.includes("You feel closer to the ent!")));
   assert.equal(flowerAnimations(0, first), 2, "stepping the reset flower reopens it");
   assert.equal(bloomsAt(first), 1, "the bloom is at the completing flower");
+  assert.equal(soundsOf(10393), 4, "every new step plays the step sound: first, other pair, restarted, completing");
+  assert.equal(soundsOf(10385), 1, "the completing step plays the completion sound with the bloom");
 
   await walk([1368, 3343]);
   await walk(otherFirst);

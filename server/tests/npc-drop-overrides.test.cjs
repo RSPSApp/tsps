@@ -35,18 +35,20 @@ test("Shellbane gryphon resolves the current Wiki page rather than the obsolete 
 
 test("the generated files hold no hand edits: each override changes something the dump lacks", () => {
   for (const id of Object.keys(overrides.removeNpcs)) assert.ok(!_test.tablesByNpc.has(Number(id)), `${id} removed`);
-  for (const id of Object.keys(overrides.addNpcs).filter((key) => key !== "$comment")) {
-    for (const table of overrides.addNpcs[id].tables) {
+  // #7295 moved every added NPC into the dump, so the overrides file no longer carries addNpcs.
+  const addNpcs = overrides.addNpcs ?? {};
+  for (const id of Object.keys(addNpcs).filter((key) => key !== "$comment")) {
+    for (const table of addNpcs[id].tables) {
       assert.ok(dump.tables[table], `${id}: override references an existing table (${table})`);
     }
-    assert.ok(_test.tablesByNpc.has(Number(id)), `${overrides.addNpcs[id].name} (${id}) has its table`);
+    assert.ok(_test.tablesByNpc.has(Number(id)), `${addNpcs[id].name} (${id}) has its table`);
   }
   // An override the dump already covers would be dead weight: every entry must name at least one
   // table the dump does not map for that NPC. The dump's own tables are kept and the missing ones
   // appended, so an entry that adds nothing is stale.
-  const dead = Object.keys(overrides.addNpcs).filter((id) => id !== "$comment").filter((id) => {
+  const dead = Object.keys(addNpcs).filter((id) => id !== "$comment").filter((id) => {
     const mapped = new Set(dump.npcs[id]?.tables ?? []);
-    return !overrides.addNpcs[id].tables.some((table) => !mapped.has(table));
+    return !addNpcs[id].tables.some((table) => !mapped.has(table));
   });
   assert.deepEqual(dead, [], "the dump maps these tables itself now: remove them from the overrides");
   for (const name of Object.keys(overrides.subtables)) assert.equal(subtables[name], undefined, `${name} is in the dump now`);

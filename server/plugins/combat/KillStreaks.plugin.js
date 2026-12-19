@@ -5,6 +5,9 @@ const { Item } = require("../../src/main/typescript/elvarg/game/model/Item");
 const { ItemIdentifiers } = require("../../src/main/typescript/elvarg/util/ItemIdentifiers");
 const Presets = require("../modes/pvp/Presets.PvpMode");
 
+/** The host address every bot shares (plugins/bots/Spawn.Bots.js sets it at login). */
+const BOT_HOST = "bot";
+
 const GLOW_PRESET_ATTRIBUTE = "visual:glow-preset";
 const GLOW_INTENSITY_ATTRIBUTE = "visual:glow-intensity";
 const LAST_GLOW_PRESET_ATTRIBUTE = "killstreaks:last-glow-preset";
@@ -239,15 +242,16 @@ function persistKillstreak(player) {
 
 /**
  * Who a kill was on, for the repeat-kill guard: a player's host address, so alts on one connection count as one target. Every
- * bot shares the host "bot" (Spawn.Bots.js), so a bot is keyed by its account: two bots are two targets, and the same bot twice
+ * account on the shared bot host is keyed by its account instead: two bots are two targets, and the same bot twice
  * is one.
  */
 function guardKey(player) {
-  if (player?.isPlayerBot?.() === true) {
+  const host = player?.getHostAddress?.() || undefined;
+  if (host === BOT_HOST) {
     const username = player.getUsername?.();
     return username ? `bot:${String(username).toLowerCase()}` : undefined;
   }
-  return player?.getHostAddress?.() || undefined;
+  return host;
 }
 
 function trackRecentKill(killer, victim) {

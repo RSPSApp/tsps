@@ -100,6 +100,9 @@ function build(api, markerIds) {
       markers.set(id, list);
       return;
     }
+    // A map icon is named by the objects beside it that have a name of their own, as before: a multiloc's variant names (which one shows
+    // depends on the player) are listed by objectSites but do not name icons (with them, 29 icons changed name, "Shelves" to "Blood").
+    const ownName = Boolean(describe(id, cache));
     for (const info of variants(id, cache)) {
       const key = lower(info.name);
       if (!info.options.length) {
@@ -111,6 +114,7 @@ function build(api, markerIds) {
       const sites = byName.get(key) ?? [];
       sites.push({ id, x, y, z });
       byName.set(key, sites);
+      if (!ownName) continue;
       const cell = cellKey(x, y, z);
       const inCell = cells.get(cell) ?? [];
       inCell.push({ name: info.name, x, y, z });

@@ -55,3 +55,16 @@ test("objectSites: a multiloc whose base type has no name is listed under its va
   const sites = bot.sdk.read.objectSites({ name: names[0], limit: 500 }).filter((s) => s.id === 2146);
   assert.ok(sites.length > 0, "the altar is listed under " + names[0]);
 });
+
+test("map icons are still named by objects with a name of their own, not by a multiloc's variants", async (t) => {
+  // With variant names beside the markers, 29 icons changed name (element 1270 "Shelves" to "Blood", 829 "Bookcase" to "Bed").
+  const { CacheDefinitions } = require("../src/main/typescript/elvarg/game/cache/CacheDefinitions");
+  const bot = await scenario(t, { at: [3222, 3218, 0] });
+  bot.sdk.read.objectSites({ name: "Anvil" });
+  const markers = new Map();
+  for (const { id, element } of CacheDefinitions.getMapIconObjects()) markers.set(element, [...(markers.get(element) ?? []), id]);
+  const names = WorldLocations.nameElements(markers);
+  assert.equal(names.get(1270), "Shelves");
+  assert.equal(names.get(829), "Bookcase");
+  assert.equal(names.get(44), "Pottery Oven");
+});

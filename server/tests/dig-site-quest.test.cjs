@@ -632,14 +632,22 @@ test("level-3 soil says it digs and gives the XP at once, then names and cleans 
   const sounds = [];
   const sender = f.player.getPacketSender();
   t.mock.method(sender, "sendSound", (id) => { sounds.push(id); return sender; });
+  const busyId = core.CacheDefinitions.getVarbitId("busy"), busy = [];
+  const sendVarbit = sender.sendVarbit.bind(sender);
+  t.mock.method(sender, "sendVarbit", (id, value) => { if (id === busyId) busy.push(value); return sendVarbit(id, value); });
   const beforeXp = f.player.getSkillManager().getExperience(core.Skill.MINING);
   await f.use();
   assert.deepEqual(digLines(f), ["You dig through the earth..."]);
   assert.equal(f.player.getSkillManager().getExperience(core.Skill.MINING) - beforeXp, 8, "XP on the click");
-  f.tick(5);
+  assert.deepEqual(busy, [], "not busy on the click tick");
+  f.tick(1);
+  assert.deepEqual(busy, [1], "busy the tick after the click");
+  f.tick(4);
+  assert.deepEqual(busy, [1], "still busy before the find");
   assert.equal(count(f, I.BELT_BUCKLE), 0, "not before the sixth tick");
   assert.equal(digLines(f).length, 1);
   f.tick(1);
+  assert.deepEqual(busy, [1, 0], "busy clears on the find tick");
   assert.equal(count(f, I.BELT_BUCKLE), 1, "ordinary soil loot, not just the quest talisman");
   assert.deepEqual(digLines(f), ["You dig through the earth...", "You find a belt buckle.",
     "You carefully clean your find with the specimen brush."]);

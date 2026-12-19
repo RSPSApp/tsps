@@ -56,13 +56,18 @@ const busy = new WeakSet();
 const items = () => S.shared.core.ItemIdentifiers;
 
 /** Plays `action` after `ticks` if the player has not moved or started again meanwhile. */
-function stayAndWork(player, ticks, action) {
+function stayAndWork(player, ticks, action, onEnd) {
   const start = player.getLocation().clone();
   busy.add(player);
   S.later(player, ticks, () => {
     busy.delete(player);
+    onEnd?.();
     if (player.getLocation().equals(start)) action();
   });
+}
+
+function sendBusy(player, value) {
+  player.getPacketSender().sendVarbit(S.shared.core.CacheDefinitions.getVarbitId("busy"), value);
 }
 
 function searchTeddyBush({ player, objectId }) {
@@ -357,6 +362,9 @@ function digSoil(player, dig) {
   player.sendMessage("You dig through the earth...");
   if (dig.level === 1) player.getPacketSender().sendSound(DIG_SOUND, 1, 0);
   player.getSkillManager().addExperiences(Skill.MINING, dig.xp);
+  // busy (varbit 12393) goes to 1 the tick after the click and back to 0 on the find tick, in 162 of the 166 recorded
+  // digs; it clears even if the player has moved off, so nobody is left busy.
+  S.later(player, 1, () => sendBusy(player, 1));
   stayAndWork(player, DIG_TICKS, () => {
     const rewards = dig.level === 3 ? soilRewards() : lowDigRewards(dig.level);
     let reward = rewards[Math.floor(Math.random() * rewards.length)];
@@ -372,7 +380,7 @@ function digSoil(player, dig) {
     }
     player.sendMessage(findText(reward[0]));
     if (dig.level === 3) player.sendMessage("You carefully clean your find with the specimen brush.");
-  });
+  }, () => sendBusy(player, 0));
 }
 
 /** Why the tool cannot be used on this dig; true once a line has been said. */

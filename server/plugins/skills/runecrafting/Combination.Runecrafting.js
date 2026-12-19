@@ -132,7 +132,8 @@ function useNecklace(player) {
   equipment.setItem(core.Equipment.AMULET_SLOT, new core.Item(-1, 0));
   equipment.refreshItems();
   player.getUpdateFlag().flag(core.Flag.APPEARANCE);
-  player.sendMessage("Your Binding necklace has disintegrated.");
+  // rsprox 243/922386 (5 of 5): the line is purple.
+  player.sendMessage("<col=7f007f>Your Binding necklace has disintegrated.</col>");
 }
 
 /** Inventory and worn Check: the uses left, shared by every necklace (one is "one charge"). */

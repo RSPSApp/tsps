@@ -59,6 +59,27 @@ test('Sol opens the boss bar directly and empties its container when it clears',
   ]);
 });
 
+test('reopen re-sends the colours, then the open script, only while a boss bar shows (Sol, 243/930008 every fight tick)', () => {
+  const player = fakePlayer();
+  emit('boss-hud:reopen', { player });
+  assert.deepEqual(player.log, [], 'no bar, nothing');
+  emit('boss-hud:show', { player, npcId: 12821, current: 1500, maximum: 1500, fadeIn: false });
+  player.log.length = 0;
+  emit('boss-hud:reopen', { player });
+  assert.deepEqual(player.log, [
+    ['colour', 14, 25600], ['colour', 15, 576], ['colour', 16, 800],
+    ['script', 2376, (303 << 16) | 3],
+  ]);
+  player.log.length = 0;
+  emit('boss-hud:hide', { player, clearContainer: true });
+  emit('boss-hud:reopen', { player });
+  assert.deepEqual(player.log, [['script', 2889, 0]], 'a fading bar is not re-opened');
+  ticks(4);
+  player.log.length = 0;
+  emit('boss-hud:reopen', { player });
+  assert.deepEqual(player.log, [], 'nor a cleared one');
+});
+
 test('update sends only what changed, and new colours are redrawn', () => {
   const player = fakePlayer();
   emit('boss-hud:show', { player, npcId: 14707, current: 525, maximum: 525 });

@@ -456,6 +456,12 @@ tick of its first `add` there. Recordings are normal worlds unless marked.
   (`rsprox:RFD-Finish`), in the Lumbridge dining room. The user's RFD-Finish recording (revision 243.1, indexed as
   243/930084) adds her at 3212,3226 (tick 66), 3209,3226 (326) and 3209,3225 (616). See
   [Recipe for Disaster](quests/recipe-for-disaster/README.md).
+- **Wandering dogs (#7698):** nine rows, one multinpc per lost dog: Border Collie (16399), Corgi (16401), Greyhound
+  (16403), Samoyed (16405), Bernese Mountain Dog (16407), Shiba (16409) and Yorkie (16413) from normal-world recordings of
+  revisions 241-243 and their Wiki rectangles, Chihuahua (16397) and Husky (16411) from their Wiki rectangles alone. Each
+  spawn is the centre of the dog's whole roaming area and its `wanderRadius` (25-45) half the longer side, so neither
+  matches a Wiki pin or the default. The bare visible dogs (the even ids) must not be added: they can't hide once rescued.
+  Tiles, ranges and recordings: [wandering-dogs.md](wandering-dogs.md).
 
 ## Ice Path trolls (#8561)
 

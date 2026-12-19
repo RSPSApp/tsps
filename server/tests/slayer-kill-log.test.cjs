@@ -1,6 +1,6 @@
 // Run after `yarn build`: node --test tests/slayer-kill-log.test.cjs
 //
-// The Slayer Kill Log (docs/slayer.md): the 54 captured rows (rsprox 4083, 237.1), the per-monster counts
+// The Slayer Kill Log (docs/slayer.md): the 50 captured normal-world rows (rsprox 230/02905), the per-monster counts
 // and streak that feed them, and the kill_log interface the boss log already owns.
 const assert = require("node:assert/strict");
 const path = require("node:path");
@@ -70,9 +70,12 @@ function findNpc(match, what = "?") {
 
 const param50 = (definition) => Number(definition?.params?.get?.(50)) || 0;
 
-test("the provider serves the 54 captured rows, in the captured order and with the captured title", () => {
+test("the provider serves the 50 captured rows, in the captured order and with the captured title", () => {
   assert.equal(ROWS.title, "Slayer Kill Log");
-  assert.equal(ROWS.rows.length, 54);
+  assert.equal(ROWS.rows.length, 50);
+  for (const leaguesOnly of ["Aquanites", "Custodian stalkers", "Frost Dragons", "Gryphons"]) {
+    assert.ok(!ROWS.rows.some((row) => row.name === leaguesOnly), `${leaguesOnly} is only in the Leagues VI list`);
+  }
   const p = player();
   const request = { player: p, owner: p, log: "slayer", rows: [], title: "" };
   Log.provideRows(request);

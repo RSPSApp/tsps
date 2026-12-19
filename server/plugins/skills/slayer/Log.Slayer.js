@@ -6,7 +6,8 @@
  *
  * Rows and their order are captured, not derived: rsprox 2905 (rev 230) opens the log from a POH
  * adventure log and runs script 1584 with 50 names, a kills array, a streak array and the title
- * "Slayer Kill Log"; rsprox 4083 (237.1) carries the same call with 54, the list this file serves.
+ * "Slayer Kill Log"; every other normal-world capture (230/02906, 231/00724) sends the same 50, the list this file serves.
+ * (rsprox 4083, a Leagues VI run, sends 54 with Aquanites, Custodian stalkers, Frost Dragons and Gryphons added; not served.)
  * The server's cache (242) runs it as script 9525, and KillLog.plugin.js owns the interface.
  *
  * The cache has per-monster kill varps for bosses only, so the counts are ours to keep: they live in
@@ -92,7 +93,7 @@ function npcKilled({ killer, npc, npcId }) {
   killer.setAttribute(KILLS_ATTRIBUTE, counts);
 }
 
-/** Fills a `kill-log:rows` request with the 54 captured rows, in the captured order. */
+/** Fills a `kill-log:rows` request with the 50 captured rows, in the captured order. */
 function provideRows(request) {
   if (request?.log !== LOG || !request.player) return;
   const counts = countsOf(request.player);

@@ -10,10 +10,6 @@
       "task": 42
     },
     {
-      "name": "Aquanites",
-      "task": 129
-    },
-    {
       "name": "Araxytes",
       "task": 124
     },
@@ -71,10 +67,6 @@
       "task": 39
     },
     {
-      "name": "Custodian stalkers",
-      "task": 126
-    },
-    {
       "name": "Dark beasts",
       "task": 66
     },
@@ -95,16 +87,8 @@
       "task": 106
     },
     {
-      "name": "Frost Dragons",
-      "task": 130
-    },
-    {
       "name": "Gargoyles",
       "task": 46
-    },
-    {
-      "name": "Gryphons",
-      "task": 128
     },
     {
       "name": "Harpie bug swarms",

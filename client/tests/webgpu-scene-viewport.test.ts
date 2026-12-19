@@ -2,12 +2,17 @@ import { processWidgetScrollWheelInput } from "../game/widgets/input/widgetScrol
 import assert from "node:assert/strict";
 import fs from "node:fs";
 
+import { ConfigManager } from "../runelite/client/config/ConfigManager";
+import { PerformanceConfig, PerformanceMode } from "../game/performance/PerformanceConfig";
+import { initPerformancePolicy, refreshPerformancePolicy } from "../game/performance/PerformancePolicy";
 import { Camera } from "../game/Camera";
+import type { WeatherFrameTargets } from "../game/plugins/realweather/webgpu/WeatherFrame";
 import { InputManager } from "../game/InputManager";
 import { ClientPluginManager } from "../game/plugins/ClientPluginManager";
+import { WeatherMapRefresh } from "../render/loader/WeatherMapRefresh";
 import { RoofCutaway } from "../render/RoofCutaway";
 import { SceneFrameHold } from "../render/SceneFrameHold";
-import { SCENE_UNIFORM_FLOATS } from "../render/webgpu/bindings";
+import { SCENE_UNIFORM_FLOATS, SCENE_WEATHER_WIND_OFFSET } from "../render/webgpu/bindings";
 
 // The renderer shares the client shell; only its bundled assets need Node loaders.
 require.extensions[".glsl"] = (module, file) => { module.exports = fs.readFileSync(file, "utf8"); };
@@ -20,6 +25,9 @@ const { WorldResources } = require("../render/webgpu/WorldResources");
 const { WebgpuUiPresentation } = require("../render/webgpu/ui/presentation");
 
 const noop = () => {};
+const settings = new ConfigManager();
+settings.setConfigValue(PerformanceConfig, "mode", PerformanceMode.HIGH);
+initPerformancePolicy(settings);
 const renderer = Object.create(WebGPURenderer.prototype);
 let loggedIn = true;
 let viewport = { x: 354, y: 4, width: 512, height: 334 };
@@ -39,8 +47,12 @@ Object.assign(renderer, {
     skyColor: [0.5, 0.7, 1, 1],
     context: { getCurrentTexture: () => canvasTexture },
     device: {
+        createShaderModule: noop, createBindGroupLayout: noop, createPipelineLayout: noop,
+        createSampler: noop, createBindGroup: noop,
+        createRenderPipeline: (desc: any) => desc.fragment.entryPoint,
         createCommandEncoder: () => ({
             beginRenderPass: () => ({
+                setPipeline: noop, setBindGroup: noop, draw: noop,
                 setScissorRect: (...args: number[]) => scissors.push(args), end: noop,
             }),
             copyTextureToTexture: (from: any, to: any) => copies.push(`${from.texture.label}>${to.texture.label}`),
@@ -75,6 +87,7 @@ Object.assign(renderer, {
     },
     stats: { frameCount: 1 },
     sceneFrameHold: new SceneFrameHold(),
+    weatherMapRefresh: new WeatherMapRefresh(),
     roofCutaway: new RoofCutaway(),
     sceneBuilds: new Map(), mapLoadEpoch: 0,
     instances: { invalidate: noop }, mapsToLoad: { clear: noop }, worldEntityLoadTokens: new Map(),
@@ -144,17 +157,51 @@ renderer.cameraPosUni = new Float32Array(2);
 renderer.sceneHslOverride = new Float32Array(4);
 renderer.osrsClient.getCameraTargetPosition = () => undefined;
 renderer.sampleHeightAtExactPlane = () => -7;
+scenePlugins.writeWeatherWind = (data: Float32Array, offset: number) => data.set([1, 2, 3, 4], offset);
 scenePlugins.scenerySettings = () => ({
     drawDistance: 154, detailDistance: 40, fog: { mode: "relative", endFraction: 0.8, fadeFraction: 0.5 }, fogHeight: 16,
 });
 WebGPURenderer.prototype.writeSceneUniforms.call(renderer, 1);
 assert.deepEqual(Array.from(renderer.world.sceneData.slice(66, 68)), [16, -7], "WebGPU anchors the ring at the ground");
+assert.deepEqual(Array.from(renderer.world.sceneData.slice(SCENE_WEATHER_WIND_OFFSET)), [1, 2, 3, 4],
+    "weather wind has its own aligned uniform slot");
+assert.equal(renderer.world.sceneData[68], 0, "wind does not enable smooth banding");
+scenePlugins.gpuSettings = () => ({ smoothBanding: true });
+WebGPURenderer.prototype.writeSceneUniforms.call(renderer, 1);
+assert.equal(renderer.world.sceneData[68], 1, "the smooth banding flag has its own scalar slot");
+assert.deepEqual(Array.from(renderer.world.sceneData.slice(SCENE_WEATHER_WIND_OFFSET)), [1, 2, 3, 4]);
+delete scenePlugins.gpuSettings;
+render();
+assert.equal(renderer.frameScenery.distance, 154, "scenery stays visible beyond the fog ring");
 scenePlugins.scenerySettings = () => ({ drawDistance: 154, detailDistance: 40, fog: { mode: "off" }, fogHeight: 16 });
 WebGPURenderer.prototype.writeSceneUniforms.call(renderer, 1);
 assert.deepEqual(Array.from(renderer.world.sceneData.slice(66, 68)), [0, 0], "Fog Off clears the last frame's height");
+delete scenePlugins.writeWeatherWind;
 delete scenePlugins.scenerySettings;
 delete renderer.sampleHeightAtExactPlane;
 delete renderer.osrsClient.getCameraTargetPosition;
+
+// Performance changes only world attachments. The input viewport and HUD stay in canvas pixels.
+settings.setConfigValue(PerformanceConfig, "sceneResolution", 50);
+refreshPerformancePolicy();
+render();
+const scaled = renderer.scenePresent;
+assert.equal(scaled.pipeline, "fs_upscale");
+assert.deepEqual([scaled.texture.width, scaled.texture.height, renderer.depthWidth, renderer.depthHeight],
+    [733, 382, 733, 382]);
+assert.deepEqual(scissors, [[177, 2, 256, 168]]);
+assert.deepEqual(clears.at(-1), [354, 4, 512, 334]);
+assert.equal(renderer.osrsClient.camera.viewportWidth, 512);
+scenePlugins.gpuSettings = () => ({ fxaa: true });
+render();
+assert.equal(renderer.scenePresent.pipeline, "fs_fxaa");
+assert.equal(scaled.texture, undefined, "changing the presentation path releases the old target");
+delete scenePlugins.gpuSettings;
+settings.setConfigValue(PerformanceConfig, "sceneResolution", 0);
+refreshPerformancePolicy();
+render();
+assert.equal(renderer.scenePresent, undefined, "native rendering skips the extra pass");
+assert.equal(renderer.depthWidth, 1466);
 
 const fullResolutionSelectExtension = renderer.world.selectExtension;
 let hdFrameSize: number[] | undefined;
@@ -207,6 +254,7 @@ Object.assign(fogRenderer, {
         clientPlugins: {
             gpuSettings: () => undefined,
             hdEnabled: () => true,
+            writeWeatherWind: noop,
             hdSettings: () => ({ drawDistance: 60, fogDepthMode: "DYNAMIC", fogHeight: 16 }),
             scenerySettings: () => ({
                 drawDistance: 80, detailDistance: 40, fogHeight: 24, fog: { mode: fogMode, start: 30, end: 60 },
@@ -256,6 +304,23 @@ renderer.setSkybox(-1);
 renderer.scriptedSkybox = undefined;
 renderer.getPlayerRawPlane = previousRawPlane;
 renderer.playerPosUni.set(previousPlayerPos);
+let weatherSource: unknown, weatherFrame: WeatherFrameTargets | undefined;
+scenePlugins.realWeather = () => ({ weather: false, lighting: false });
+renderer.weatherPass = {
+    ensureSource: (...args: unknown[]) => { weatherSource = args; return {}; },
+    encode: (_host: unknown, _encoder: unknown, frame: WeatherFrameTargets) => { weatherFrame = frame; },
+    dispose: noop,
+};
+render();
+assert.deepEqual(weatherSource, [733, 382, "rgba16float"]);
+assert.ok(weatherFrame);
+assert.equal(weatherFrame.colorView, renderer.sceneColorView);
+assert.equal(weatherFrame.depthView, renderer.depthView);
+assert.deepEqual([weatherFrame.width, weatherFrame.height, weatherFrame.linearColor], [733, 382, true]);
+assert.deepEqual(weatherFrame.clip, { x: 177, y: 2, width: 256, height: 168 });
+delete scenePlugins.realWeather;
+renderer.weatherPass = undefined;
+
 const hdrTexture = renderer.sceneColorTexture;
 let hdrDestroyed = false;
 hdrTexture.destroy = () => { hdrDestroyed = true; };

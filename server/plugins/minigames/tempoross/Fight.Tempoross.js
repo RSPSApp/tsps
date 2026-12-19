@@ -290,10 +290,12 @@ class Fight {
     Shared.stopAction(player);
     player.sendMessage(`<col=${Shared.PINK}>The skies clear as Tempoross retreats to the depths.</col>`);
     player.sendMessage("The Spirit Anglers will ferry you back to the Ruins of Unkah in 20 seconds.");
-    // rsprox 227/01858.txt:65783 "Subdued in <col=ef1020>2:00.60</col> (new personal best)." / 227/00552 "... Personal best: 1:44.40.".
+    // rsprox 241/911544.txt t719 "Subdued in <col=ef1020>5:52.20</col> (new personal best)." / t1518 "... Personal best:
+    // 5:52.20." with precise timing on; 241/911514.txt t738 "6:07" / t1492 "6:13</col>. Personal best: 6:07." with it off.
+    const precise = Records.preciseTiming(player);
     player.sendMessage(bests.newTime
-      ? `Subdued in <col=ef1020>${Records.formatTicks(time)}</col> (new personal best).`
-      : `Subdued in <col=ef1020>${Records.formatTicks(time)}</col>. Personal best: ${Records.formatTicks(bests.time)}.`);
+      ? `Subdued in <col=ef1020>${Records.formatTicks(time, precise)}</col> (new personal best).`
+      : `Subdued in <col=ef1020>${Records.formatTicks(time, precise)}</col>. Personal best: ${Records.formatTicks(bests.time, precise)}.`);
     // rsprox: "Points: <col=ef1020>3,190</col> (new personal best)." / "Points: <col=ef1020>3,000</col>. Personal best: 3,190.".
     player.sendMessage(bests.newPoints
       ? `Points: <col=ef1020>${points.toLocaleString("en-GB")}</col> (new personal best).`

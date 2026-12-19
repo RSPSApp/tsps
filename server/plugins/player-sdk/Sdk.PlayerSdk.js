@@ -367,6 +367,87 @@ class PlayerSDK {
     return this.getBankItems().find((item) => regex.test(item.name)) ?? null;
   }
 
+  /**
+   * A clan of one type as the clan packets told the client (CLANSETTINGS and CLANCHANNEL, full and delta): 0 your clan, 1 your
+   * Group Ironman group (affined), 2 a guest clan. `{ name, owner, members: [{ name, rank, muted, extraInfo }], vars: { id: value },
+   * channel: { name, users: [{ name, rank, world }] } | null }`, or null when the client has none of that type.
+   */
+  getClan(clanType = 0) {
+    const clan = track(this.player(), this.core.World).clans?.[clanType];
+    const settings = clan?.settings;
+    if (!settings && !clan?.channel) return null;
+    return {
+      name: settings?.name ?? clan.channel?.name ?? null,
+      owner: settings?.members[settings.ownerSlot]?.name ?? null,
+      members: (settings?.members ?? []).map((member) => ({ ...member })),
+      vars: { ...(settings?.vars ?? {}) },
+      channel: clan?.channel ? { name: clan.channel.name, users: clan.channel.users.map((user) => ({ ...user })) } : null,
+    };
+  }
+
+  /**
+   * The Group Ironman group as its tab draws it (clan type 1): `{ name, leader, size, prestige, lives, members: [{ name, leader,
+   * online, world, prestige }] }`, or null outside a group. online/world from the clan channel; a member's prestige star is extra-info
+   * bit 28; size, group prestige and Hardcore lives are clan settings 37, 39 and 41 (gim_sidepanel's scripts).
+   */
+  getGroup() {
+    const clan = this.getClan(GIM_CLAN_TYPE);
+    if (!clan || !clan.members.length) return null;
+    const online = new Map((clan.channel?.users ?? []).map((user) => [user.name.toLowerCase(), user.world]));
+    return {
+      name: clan.name, leader: clan.owner, size: clan.vars[37] ?? clan.members.length, prestige: clan.vars[39] === 1, lives: clan.vars[41] ?? 0,
+      members: clan.members.map((member) => ({
+        name: member.name, leader: member.name === clan.owner, online: online.has(member.name.toLowerCase()),
+        world: online.get(member.name.toLowerCase()) ?? null, prestige: (member.extraInfo & (1 << 28)) !== 0,
+      })),
+    };
+  }
+
+  /**
+   * The account type the client shows (the ironman varbit): "none", "ironman", "ultimate", "hardcore", "group",
+   * "group-hardcore" or "group-unranked"; null when the cache does not name the varbit.
+   */
+  accountMode() {
+    const varbit = this.data.cache.varbit("ironman");
+    if (varbit == null) return null;
+    return ACCOUNT_MODES[this.getVarbit(varbit)] ?? "none";
+  }
+
+  /**
+   * The quest list and its overviews: `{ name, state, members, difficulty, requirements, startNpc, start }` per quest. `state` is
+   * "not_started", "in_progress" or "complete" (the quest's var as sent, against the cache row's states); `requirements`
+   * (`skills` by name, `quests` by name, `questPoints`, `combat`) is in `unmetRequirements`' shape; `start` is the overview's
+   * "Show on Map" point. `query`: `name` (one quest), `state` (only quests in it).
+   */
+  questStates(query = {}) {
+    return require("./ClientQuests.PlayerSdk").questStates(this.core, track(this.player(), this.core.World).widgets.vars, query);
+  }
+
+  /** The quest points the quest tab shows (varp 101). */
+  questPoints() {
+    return require("./ClientQuests.PlayerSdk").questPoints(track(this.player(), this.core.World).widgets.vars);
+  }
+
+  /**
+   * The achievement diary tab, per diary tier: `{ diary, name, tier, done, total, complete, claimed, tasks }`. `done` is how many
+   * of the tier's tasks are done, as sent (the client is not told which); `tasks` are the journal's texts. `query`: `diary`
+   * ("varrock"), `tier` ("easy").
+   */
+  diaryStates(query = {}) {
+    return require("./ClientQuests.PlayerSdk").diaryStates(track(this.player(), this.core.World).widgets.vars, query);
+  }
+
+  /**
+   * The Group Ironman group storage while it is open (interface shared_bank): its items as the client draws them, from inventory
+   * inv_group_temp, `[{ slot, id, name, count }]`; null when it is not open.
+   */
+  getGroupStorage() {
+    const main = this.data.cache.interface("shared_bank");
+    const inv = this.data.cache.inv("inv_group_temp");
+    if (main == null || inv == null || !this.isInterfaceOpen(main)) return null;
+    return this.getWidgetItems(inv).map(({ slot, id, name, amount }) => ({ slot, id, name, count: amount }));
+  }
+
   /** The open shop: name, currency and stock (slot, name, count, price), or null. */
   getShop() {
     const shop = track(this.player(), this.core.World).widgets.shop; // the SHOP_OPEN packet the client was sent
@@ -745,37 +826,120 @@ class PlayerSDK {
   }
 
   /**
+   * The requirements this player does not meet, as readable reasons (`[]`: it meets them all), checked as planTravel checks a
+   * transport's: from what the client was sent (its skill levels, what it carries and wears, the quest list's and the diary
+   * tab's variables). `requirement`: `{ skills, items, quests, varbits, varps }`, each in the transports' own format (`skills:
+   * "40 Agility; 30 Thieving"`, `items: "1925=1|ROPE=1"`, `quests: "Dragon Slayer I"`, `varbits: "4560>2"`), or friendlier:
+   * `skills: { agility: 40 }`, `quests: ["Dragon Slayer I"]`, `items: [{ id: 954, count: 1 }]` (all of them).
+   */
+  unmetRequirements(requirement = {}) {
+    const list = (value, map) => (Array.isArray(value) ? value.map(map) : value && typeof value === "object" ? Object.entries(value).map(map) : [String(value ?? "")]).join(";");
+    const req = {
+      skills: typeof requirement.skills === "string" ? requirement.skills : list(requirement.skills, ([name, level]) => `${level} ${name}`),
+      quests: typeof requirement.quests === "string" ? requirement.quests : list(requirement.quests, (name) => name),
+      items: typeof requirement.items === "string" ? requirement.items
+        : (requirement.items ?? []).map((item) => `${item.id}=${item.count ?? 1}`).join("&"),
+      varbits: [requirement.varbits ?? []].flat().join(";"),
+      varps: [requirement.varps ?? []].flat().join(";"),
+    };
+    return travelFor(this.core).unmet(this.player(), req, Travel.itemGroupsOf());
+  }
+
+  /**
    * A route to (x, y, z) the way a player goes anywhere on the main map: walking on every floor,
    * joined by the live game's doors, stairs, ladders, shortcuts, boats and other transports
    * (plugins/player-sdk/Travel.PlayerSdk.js), using only those whose requirements (skills, items, quests,
    * varbits) this player meets. `{ result: "planned", legs: [{ kind: "walk", tiles } | { kind:
    * "transport", transport, arrive }], cost }`; `{ result: "needs-requirements", needs }` when only
    * transports this player can't use lead there; `{ result: "no-route" }`. `avoid` lists transport
-   * keys (from a leg's `key`) to route around.
+   * keys (from a leg's `key`) to route around. `maxExpansions` bounds each search (a quick "is it near" check): a search it stops is
+   * `{ result: "no-route", reason: "search-limit" }`, not remembered. actions.planRoute is the same plan spread over game ticks. `reach` (0 to 10
+   * tiles) ends the route that close to (x, y), as a player stands across a bank booth or a counter from the NPC behind it: a route to a
+   * tile no one can stand on (a banker, a booth) is then one search that arrives, not a search of the whole map that never does. Default:
+   * within 1 tile; `exact` means 0.
    */
-  planTravel(x, y, z, { exact = false, avoid = [] } = {}) {
+  planTravel(x, y, z, options = {}) {
+    return Travel.drive(this.#planning(x, y, z, options));
+  }
+
+  /** planTravel as a generator that yields while it searches (every `slice` tiles): actions.planRoute spreads it over ticks. */
+  [Travel.PLANNING](x, y, z, options = {}) {
+    return this.#planning(x, y, z, options);
+  }
+
+  *#planning(x, y, z, { exact = false, avoid = [], teleports = false, maxExpansions, slice, reach = null } = {}) {
     const p = this.player();
     const { transportKey, describe, itemGroupsOf } = Travel;
     const travel = travelFor(this.core);
     const here = this.#here();
     const goal = { x, y, z: z ?? here.z };
-    const memo = [here.x, here.y, here.z, goal.x, goal.y, goal.z, exact, [...avoid].sort()].join(",");
+    const goalReach = exact ? 0 : Number.isInteger(reach) && reach >= 0 ? Math.min(reach, 10) : null;
+    const memo = [here.x, here.y, here.z, goal.x, goal.y, goal.z, exact, [...avoid].sort(), teleports, goalReach ?? ""].join(",");
     const mine = memo + "," + p.getUsername();
     for (const k of [memo, mine]) { const hit = noRoutes.get(k); if (hit && hit.until > Date.now()) return hit.result; }
     const failed = new Set(avoid);
+    let limited = false;
+    // One search: null when there is none. A caller's own maxExpansions stopping it is noted (unknown, so not remembered); the
+    // planner's default bound stopping it is a no-route, as before.
+    const search = function* (options) { options = { ...options, reach: goalReach }; const route = travel.planning ? yield* travel.planning(p, goal, { ...options, maxExpansions, slice }) : travel.plan(p, goal, options); if (route?.limited) { limited ||= maxExpansions != null; return null; } return route; };
+    const viaTeleport = (options) => (teleports ? this.#viaTeleport(p, search, goal, options) : null);
     const withKeys = (legs) => legs.map((leg) => (leg.kind === "transport" ? { ...leg, key: transportKey(leg.transport) } : leg));
-    const planned = (route) => ({ result: "planned", legs: withKeys(route.legs), cost: route.cost });
+    const walked = (route) => ({ result: "planned", legs: withKeys(route.legs), cost: route.cost });
+    // With teleports, a teleport this player can cast here, then the way from where it lands, when that is quicker.
+    const planned = function* (route) { return (yield* (viaTeleport({ exact, failed, walking: route && walked(route) }) ?? none())) ?? walked(route); };
+    const none = function* () { return null; };
+    const miss = (result, key) => (limited ? { result: "no-route", reason: "search-limit" } : remember(key, result));
     // Past requirements first: no way at all then costs one search, not two. Its best route, when this player meets
     // every transport on it, is also their best (their routes are a part of these).
-    const unrestricted = travel.plan(p, goal, { exact, failed, ignoreRequirements: true });
-    if (!unrestricted) return remember(memo, { result: "no-route" });
+    const unrestricted = yield* search({ exact, failed, ignoreRequirements: true });
+    // With teleports the answer depends on this player (its runes, levels, quests, book): remembered for it alone.
+    if (!unrestricted) return (yield* (viaTeleport({ exact, failed }) ?? none())) || miss({ result: "no-route" }, teleports ? mine : memo);
     const needs = unrestricted.legs.filter((leg) => leg.kind === "transport" && leg.transport.type !== "map-door")
       .map((leg) => ({ ...describe(leg.transport), unmet: travel.unmet(p, leg.transport, itemGroupsOf()) }))
       .filter((entry) => entry.unmet.length);
-    if (!needs.length) return planned(unrestricted);
-    const route = travel.plan(p, goal, { exact, failed });
-    if (route) return planned(route);
-    return remember(mine, { result: "needs-requirements", needs });
+    if (!needs.length) return yield* planned(unrestricted);
+    const route = yield* search({ exact, failed });
+    if (route) return yield* planned(route);
+    return (yield* (viaTeleport({ exact, failed }) ?? none())) || miss({ result: "needs-requirements", needs }, mine);
+  }
+
+  /**
+   * The quickest route that starts with a teleport this player can cast where it stands (runes in its bag or from a worn staff, not a
+   * rune pouch; levels, quests, spellbook and
+   * the Wilderness level; Travel.teleports()), if it beats `walking`: the teleports landing nearest the goal are planned from where
+   * they land. A teleport leg: `{ kind: "teleport", teleport: { type, name, to, ticks }, key }`. null when none helps.
+   */
+  *#viaTeleport(p, search, goal, { exact, failed, walking = null }) {
+    const travel = travelFor(this.core);
+    const here = this.#here();
+    const wilderness = require("../areas/Wilderness.plugin").wildernessLevelOfTile?.(new this.core.Location(here.x, here.y, here.z)) ?? 0;
+    const far = (tile) => Math.max(Math.abs(tile.x - goal.x), Math.abs(tile.y - goal.y)) + (tile.z === goal.z ? 0 : 64);
+    const itemGroups = Travel.itemGroupsOf();
+    // A worn staff supplies its element's runes, as for any cast (ElementalStaves.staffRunes over the client's own worn weapon): those
+    // runes are not needed in the bag. A rune pouch's runes are not counted.
+    const weapon = clientEquipment(p, this.core.World)[this.core.Equipment.WEAPON_SLOT]?.id ?? -1;
+    const supplied = require("../items/ElementalStaves.plugin").staffRunes(weapon);
+    const bagNeeds = (teleport) => !supplied.length || !teleport.items ? teleport : { ...teleport, items: String(teleport.items).split("&&")
+      .filter((term) => !supplied.includes(itemGroups[term.split("=")[0]]?.[0])).join("&&") || null };
+    const usable = Travel.teleports()
+      .filter((teleport) => !failed.has(`teleport:${teleport.name}`) && wilderness <= (teleport.wilderness ?? 20) && far(teleport.to) + 20 < far(here))
+      .filter((teleport) => travel.unmet(p, bagNeeds(teleport), itemGroups).length === 0)
+      .sort((a, b) => far(a.to) - far(b.to));
+    let best = walking;
+    const seen = new Set();
+    for (const teleport of usable) {
+      if (seen.has(teleport.name) || seen.size >= 3) continue;
+      seen.add(teleport.name);
+      const route = yield* search({ exact, failed, from: teleport.to });
+      if (!route) continue;
+      const cost = (teleport.ticks ?? 5) + route.cost;
+      if (best && best.cost <= cost) continue;
+      best = { result: "planned", cost, legs: [
+        { kind: "teleport", key: `teleport:${teleport.name}`, teleport: { type: teleport.type, name: teleport.name, to: teleport.to, ticks: teleport.ticks } },
+        ...route.legs.map((leg) => (leg.kind === "transport" ? { ...leg, key: Travel.transportKey(leg.transport) } : leg)),
+      ] };
+    }
+    return best && best !== walking ? best : null;
   }
 
   /**
@@ -1378,8 +1542,12 @@ class PlayerSDK {
     };
     let last = at();
     let idle = 0;
+    // "I can't reach that!" in the chatbox ends the wait: the click will not happen, though the server's walk-to-interact
+    // keeps the player busy for up to 30 ticks after it (a player reads it and clicks something else).
+    const since = track(this.player(), this.core.World).chatSerial;
     for (let ticks = 1; ticks <= maxTicks; ticks++) {
       await this.waitForTicks(1);
+      if (cannotReach(this.getChat({ types: ["game"], limit: 10 }), since)) return { result: "cant_reach", ticks, player: this.getPlayer() };
       const p = this.player();
       const here = at();
       // No tile of its own yet: the client's stream restarted (a viewer began watching) and its first player update is
@@ -1502,7 +1670,7 @@ class PlayerSDK {
       if (at.getX() !== x || at.getY() !== y || at.getZ() !== z) continue;
       const definition = ObjectDefinition.forPlayer(object.getId(), require("./Doors.PlayerSdk").clientVars(p, this.core.World, this.core.CacheDefinitions));
       const name = definition?.getName?.() ?? "";
-      const option = definition?.getInteractions?.()?.find((value) => /^(open|release|pay-toll\(\d+gp\))$/i.test(value ?? ""));
+      const option = require("./Doors.PlayerSdk").passName(definition?.getInteractions?.());
       if (/door|gate/i.test(name) && option) found.push({ id: object.getId(), name, option, x, y, z });
     }
     return found;
@@ -1524,6 +1692,12 @@ const ANIMATION_TICKS = 5;
 const CHECKPOINTS_PER_TICK = 30;
 // Ticks without movement or activity before a player counts as idle.
 const STILL_TICKS = 2;
+// Clan type 1 is the Group Ironman group (affined); the ironman varbit's values, as the account tab and gim_sidepanel read them.
+const GIM_CLAN_TYPE = 1;
+const ACCOUNT_MODES = Object.freeze(["none", "ironman", "ultimate", "hardcore", "group", "group-hardcore", "group-unranked"]);
+// The game's answer to a click the player cannot walk to (MovementQueue, Combat): a chat line the client shows.
+const CANT_REACH = /^I can't reach that!?$/;
+const cannotReach = (chat, since) => chat.some((entry) => entry.serial > since && CANT_REACH.test(entry.text ?? ""));
 const SESSION_MESSAGES = new Set([
   "login", "login_forget", "handshake", "hello", "ping", "raw",
   "character_select", "character_create", "character_delete",
@@ -1650,6 +1824,6 @@ installClientReads(PlayerSDK.prototype, queriesOf);
 require("./Groups.PlayerSdk").installGroups(PlayerSDK.prototype);
 
 module.exports = {
-  queriesOf, PlayerSDK, templateTile, ExecutionStopped, toRegex, isRegExp, pickByName, readDialogue, prayerNames, describe,
+  queriesOf, PlayerSDK, templateTile, ExecutionStopped, toRegex, isRegExp, pickByName, readDialogue, prayerNames, describe, cannotReach,
   DEFAULT_RADIUS, MAX_SCAN_RADIUS, DEFAULT_WAIT_TICKS,
 };

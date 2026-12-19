@@ -26,7 +26,16 @@ collected, about 1,200 NPCs in all, then narrowed to the lines an NPC says unpro
   not a gesture: the Dorgesh-Kaan stall callers chat (6047/6048) on 76% of their silent ticks.
 - **Some NPCs speak in phrases.** The H.A.M. deacon preaches sentences in fragments 3 ticks
   apart ("Let them not " / "infest our " / "cities and towns..."), then picks another sentence
-  about 14 ticks later (recording 3275). Ali the leaflet dropper does the same with his pitches.
+  about 14 ticks later (normal worlds, rev 243: recording 923654 ticks 4484-4549, 930057 ticks
+  2152-2158; 234/03275 is Grid Master, corroboration only). His recorded wording, which the data
+  keeps, differs from the Wiki's H.A.M. Deacon transcript: "If thine monster's visage " / "does
+  frighten thee, tear it off " / "I say...tear it off!" (Wiki: "If thine monsters visage does
+  frighten thee, then tear it off I say... tear it off!"), "And where do we go for safety " (Wiki:
+  "Where do we go for safety from these monsters...") and "from here till the end of days." (Wiki:
+  "until the end of days."). The recordings also carry an eleventh sermon the Wiki does not list,
+  "Pray for thine own" / "safety from the cunning" / "monster for it will" / "sneak up on thee..."
+  (923654 ticks 4705-4714; also 232/03199 and 232/03202). Ali the leaflet dropper does the same
+  with his pitches.
 - **Fight chatter.** The Goblin Village red and green soldiers shout while they fight each other,
   every few ticks, with no player involved (recording 3271; local 1001339, 1001443-1001445,
   1001555). That is in-fighting, not idle chatter, so they speak only while fighting another NPC,

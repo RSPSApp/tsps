@@ -132,7 +132,16 @@ function clientWorld(core, p, radius) {
     interactingIndex: facedIndex(entry), inCombat: !!entry.bar,
     ...(entry.bar ? { healthPercent: Math.round(100 * healthRatio(entry)) } : {}),
   }));
-  return { npcs, objects: sceneObjects(core, p, radius), groundItems: [...groundByKey.values()], players, here: { x: here.x, y: here.y, z: here.z } };
+  const world = { npcs, groundItems: [...groundByKey.values()], players, here: { x: here.x, y: here.y, z: here.z } };
+  // The map objects only when read, once: they cost a definition lookup for every loc on every tile in range, and getNearbyNpcs,
+  // getNearbyPlayers and getGroundItems never read them.
+  let objects = null;
+  Object.defineProperty(world, "objects", {
+    enumerable: true, configurable: true,
+    get: () => (objects ??= sceneObjects(core, p, radius)),
+    set: (value) => { objects = value; },
+  });
+  return world;
 }
 
 module.exports = { clientWorld, sceneObjects, locsAround, tile, npcDefinitionFor };

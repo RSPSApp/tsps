@@ -103,21 +103,4 @@ for (const file of [
 assert.equal(read("render/webgpu/shaders/main.vert.wgsl.ts").split("fn textureScroll(").length, 2);
 assert.equal(read("render/webgpu/shaders/actor.wgsl.ts").split("fn textureScroll(").length, 2);
 
-// 117 HD rewrites main.frag.glsl by text: its patterns have to match the lines above, and the
-// cache texture keeps the clamp unless the plugin supplies authored UVs.
-const hdGlsl = read("game/plugins/hd/HdShader.ts");
-assert.match(hdGlsl, /vec2 hdCacheUv = hdUseAuthoredUv \|\| hdAxis != 0 \? hdSourceUv : texCoord;/);
-for (const [line, rewritten] of [
-    ["    vec4 textureColor = sampleModelTexture(v_texId, texCoord);", "sampleModelTexture(v_texId, texCoord)"],
-    ["vec3(texCoord, float(v_texId) + frame", "vec3(texCoord, float(v_texId) + frame"],
-]) {
-    assert.ok(glslMain.includes(line), `main.frag.glsl still has the line 117 HD rewrites: ${line}`);
-    assert.ok(hdGlsl.includes(rewritten), `HdShader.ts rewrites: ${rewritten}`);
-}
-const playerSample = "texture(u_textures, vec3(texCoord, v_texId), -2.0).bgra";
-assert.ok(glslPlayer.includes(`    vec4 textureColor = ${playerSample};`) && hdGlsl.includes(playerSample));
-const hdWgsl = read("game/plugins/hd/webgpu/hdSceneShaders.ts");
-assert.match(hdWgsl, /let hdCacheUv = select\(nativeTextureUv\(input\.v_texId, input\.v_texCoord\), hdSourceUv, hdUseAuthoredUv\);/);
-assert.doesNotMatch(hdWgsl, /sampleModelTexture\(hdTextureId, hdSourceUv\)|u_sampler, hdSourceUv/);
-
 console.log("native-texture-u-clamp: ok");

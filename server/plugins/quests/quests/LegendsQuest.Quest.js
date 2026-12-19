@@ -24,32 +24,24 @@
  * Underground Pass and 10 skills at 50 (Agility, Crafting, Herblore, Magic,
  * Mining, Prayer, Smithing, Strength, Thieving, Woodcutting).
  *
- * Source: LostCityRS/Content scripts/quests/quest_legends (pinned in issue #196):
- * quest_legends.rs2, quest_legends/configs/quest_legends.constant,
- * radimus_erkle.rs2, radimus_notes.rs2, jungle_forester.rs2, gujuo.rs2,
- * ungadulu.rs2, echned_zekin.rs2, nezikchened.rs2, viyeldi.rs2, book_of_binding.rs2.
- * The enchanted-vial helper follows GregHib/void LegendsQuest.kt (pinned).
+ * Source: Live OSRS rev 243.1 capture (world 346, ticks 0-8848) for the full
+ * quest flow (gem room, Charge Orb magic gate, winch re-entry, Viyeldi hat,
+ * underground boulder/spring, Yommi tree growth/rot/healing timers, guild
+ * doors at stage 50, trial XP and completion); LostCityRS/Content
+ * scripts/quests/quest_legends (pinned in issue #196) and GregHib/void
+ * LegendsQuest.kt (pinned) for legacy transcript/helper structure.
  *
- * Simplifications (documented gaps):
- *  - The cave trials between the entrance and the lower caves are compressed:
- *    the outer gate, mining boulders, strength gates and jagged wall are wired,
- *    but the gem puzzle is skipped. Inserting the five S.M.E.L.L. runes in the
- *    marked wall opens the way and grants the Book of Binding directly (OSRS
- *    spawns it in the gem room); the gem room itself is not reproduced.
- *  - The magic trial gate accepts any orb item instead of the Charge Orb spell.
- *  - The Yommi tree's 50-tick rot timers are not reproduced; the tree stays
- *    felled/trimmed/totem-carved until used. The dead/rotten variants are only
- *    reached by chopping an existing rotten object.
- *  - The heroes' crystal pieces are granted on their death (they are present in
- *    data/definitions/npc-spawns.json); the crystal is fused in the furnace.
+ * Remaining simplifications (documented gaps):
+ *  - Hero crystals use the NPC drop table. Its quest and ownership conditions
+ *    are not enforced yet.
  *  - Nezikchened, Echned Zekin, Viyeldi and Gujuo are spawned owner-only when
  *    the quest reaches them (they are not cache map spawns in this server).
  *  - Radimus Erkle's world spawn ids (10712/10713) are not in the dialogue
  *    index, so his Talk-to/item-on-NPC paths start the "Legends' Quest" page
  *    directly through startTranscript.
- *  - The requirement check reads quest points, the four prerequisite quests
- *    (Family Crest, Heroes' Quest, Shilo Village, Underground Pass) and the ten
- *    level-50 skills from the shared player attributes.
+ *  - The requirement check reads quest points, the five prerequisite quests
+ *    (Family Crest, Heroes' Quest, Shilo Village, Underground Pass, Waterfall
+ *    Quest) and the ten required skills from the shared player attributes.
  *  - Radimus's four training rewards are granted from the guild training menu
  *    (30,000 XP each, the post-2022 value); the completion scroll lists them as
  *    an other-reward.
@@ -65,6 +57,8 @@ module.exports = function registerLegendsQuest(api) {
     RegionManager,
     CountdownTask,
     TaskManager,
+    Item,
+    ItemOnGroundManager,
     ItemIdentifiers,
     NpcIdentifiers,
     ObjectIdentifiers,
@@ -126,6 +120,7 @@ module.exports = function registerLegendsQuest(api) {
   ]);
   const ECHNED_ID = NpcIdentifiers.ECHNED_ZEKIN;
   const NEZIKCHENED_ID = NpcIdentifiers.NEZIKCHENED;
+  const BOULDER_NPC_ID = NpcIdentifiers.BOULDER_3; // 3967 (boulder_legends)
 
   const RADIMUS_NOTES = ItemIdentifiers.RADIMUS_NOTES; // 714
   const RADIMUS_NOTES_2 = ItemIdentifiers.RADIMUS_NOTES_2; // 715 completed map
@@ -167,6 +162,7 @@ module.exports = function registerLegendsQuest(api) {
   const KNIFE = ItemIdentifiers.KNIFE; // 946
   const ROPE = ItemIdentifiers.ROPE; // 954
   const VIAL = ItemIdentifiers.VIAL; // 229
+  const VIAL_OF_WATER = ItemIdentifiers.VIAL_OF_WATER; // 227
   const SNAKE_WEED = ItemIdentifiers.SNAKE_WEED; // 1526
   const ARDRIGAL = ItemIdentifiers.ARDRIGAL; // 1528
   const GOLD_BAR = ItemIdentifiers.GOLD_BAR; // 2357
@@ -178,7 +174,62 @@ module.exports = function registerLegendsQuest(api) {
   const LOCKPICK = ItemIdentifiers.LOCKPICK; // 1523
   const COINS = ItemIdentifiers.COINS; // 995
   const RUNE_AXE = ItemIdentifiers.RUNE_AXE; // 1359
+  const YOMMI_AXES = new Set([
+    ItemIdentifiers.RUNE_AXE, // 1359
+    ItemIdentifiers.DRAGON_AXE, // 6739
+    ItemIdentifiers.INFERNAL_AXE, // 13241
+    ItemIdentifiers._3RD_AGE_AXE, // 20011
+    ItemIdentifiers.GILDED_AXE, // 23279
+    ItemIdentifiers.CRYSTAL_AXE, // 23673
+  ]);
+  const ALL_AXES = new Set([
+    ItemIdentifiers.BRONZE_AXE,
+    ItemIdentifiers.IRON_AXE,
+    ItemIdentifiers.STEEL_AXE,
+    ItemIdentifiers.BLACK_AXE,
+    ItemIdentifiers.MITHRIL_AXE,
+    ItemIdentifiers.ADAMANT_AXE,
+    ...YOMMI_AXES,
+  ]);
+  const MACHETES = new Set([
+    ItemIdentifiers.MACHETE, // 975
+    ItemIdentifiers.OPAL_MACHETE, // 6313
+    ItemIdentifiers.JADE_MACHETE, // 6315
+    ItemIdentifiers.RED_TOPAZ_MACHETE, // 6317
+  ]);
+  const LOGS = ItemIdentifiers.LOGS; // 1511
+  const BLUE_HAT = ItemIdentifiers.BLUE_HAT_3; // 740 (viyeldihat)
   const UNPOWERED_ORB = ItemIdentifiers.UNPOWERED_ORB; // 567
+  const SAPPHIRE = ItemIdentifiers.SAPPHIRE; // 1607
+  const DIAMOND = ItemIdentifiers.DIAMOND; // 1601
+  const RUBY = ItemIdentifiers.RUBY; // 1603
+  const RED_TOPAZ = ItemIdentifiers.RED_TOPAZ; // 1613
+  const JADE = ItemIdentifiers.JADE; // 1611
+  const EMERALD = ItemIdentifiers.EMERALD; // 1605
+  const OPAL = ItemIdentifiers.OPAL; // 1609
+  const CUT_GEM_NAMES = new Map([
+    [SAPPHIRE, "sapphire"],
+    [DIAMOND, "diamond"],
+    [RUBY, "ruby"],
+    [RED_TOPAZ, "red topaz"],
+    [JADE, "jade"],
+    [EMERALD, "emerald"],
+    [OPAL, "opal"],
+  ]);
+  // Live OSRS rev 243.1 capture (ticks 2319-2438): the seven carved rocks in the gem room.
+  const GEM_ROCKS = [
+    { x: 2781, y: 9291, bit: 1, itemId: SAPPHIRE, name: "sapphire" },
+    { x: 2774, y: 9287, bit: 2, itemId: DIAMOND, name: "diamond" },
+    { x: 2767, y: 9289, bit: 4, itemId: RUBY, name: "ruby" },
+    { x: 2772, y: 9295, bit: 8, itemId: RED_TOPAZ, name: "red topaz" },
+    { x: 2771, y: 9303, bit: 16, itemId: JADE, name: "jade" },
+    { x: 2757, y: 9297, bit: 32, itemId: EMERALD, name: "emerald" },
+    { x: 2764, y: 9309, bit: 64, itemId: OPAL, name: "opal" },
+  ];
+  const ALL_GEMS_MASK = 0x7f;
+  const BOOK_OF_BINDING_TILE = { x: 2765, y: 9297, z: 0 };
+  const GEM_ROOM_CENTER = { x: 2764, y: 9296, z: 0 };
+  const VIYELDI_HAT_TILE = { x: 2379, y: 4712, z: 0 };
 
   const ENTRANCE_ROCKS = new Set([
     ObjectIdentifiers.MOSSY_ROCK, // 2900 lgshamancaverock1
@@ -226,15 +277,33 @@ module.exports = function registerLegendsQuest(api) {
   const WINCH_ROPE = ObjectIdentifiers.WINCH_6; // 2935
   const CORRUPT_TOTEMS = new Set([ObjectIdentifiers.TOTEM_POLE_2, ObjectIdentifiers.TOTEM_POLE_4]); // 2936/2938
   const GOOD_TOTEM = ObjectIdentifiers.TOTEM_POLE_3; // 2937
+  const UNDERGROUND_WATER_POOL = ObjectIdentifiers.SACRED_WATER; // 2941 (lgwaterpool, revealed under Boulder)
+  const KHARAZI_TREES = new Set([ObjectIdentifiers.JUNGLE_TREE_2, ObjectIdentifiers.JUNGLE_TREE_3]); // 2889, 2890
+  const KHARAZI_BUSHES = new Set([ObjectIdentifiers.JUNGLE_BUSH, ObjectIdentifiers.JUNGLE_BUSH_2]); // 2892, 2893
+  const KHARAZI_JUNGLE_STUMP = ObjectIdentifiers.TREE_STUMP_21; // 2891
+  const KHARAZI_STUMP = ObjectIdentifiers.TREE_STUMP_13; // 1353
+  const KHARAZI_SLASHED_BUSH = ObjectIdentifiers.SLASHED_BUSH; // 2894
   const SACRED_POOL = ObjectIdentifiers.WATER_POOL; // 2942 (LostCity sacred_water)
   const POLLUTED_POOL = ObjectIdentifiers.POLLUTED_WATER; // 2943
   const REEDS = ObjectIdentifiers.TALL_REEDS; // 2944
   const YOMMI_BABY = ObjectIdentifiers.YOMMI_TREE_BABY; // 2945
   const YOMMI_SAPLING = ObjectIdentifiers.YOMMI_TREE_SAPLING; // 2946
+  const YOMMI_SAPLING_DEAD = ObjectIdentifiers.DEAD_YOMMI_SAPLING; // 2947
   const YOMMI_ADULT = ObjectIdentifiers.ADULT_YOMMI_TREE; // 2948
+  const YOMMI_ADULT_DEAD = ObjectIdentifiers.DEAD_YOMMI; // 2949
   const YOMMI_FELLED = ObjectIdentifiers.FELLED_YOMMI_TREE; // 2950
+  const YOMMI_FELLED_ROTTEN = ObjectIdentifiers.ROTTEN_YOMMI; // 2951
   const YOMMI_TRIMMED = ObjectIdentifiers.TRIMMED_YOMMI; // 2952
+  const YOMMI_TRIMMED_ROTTEN = ObjectIdentifiers.ROTTEN_YOMMI_TREE; // 2953
   const YOMMI_TOTEM_OBJECT = ObjectIdentifiers.TOTEM_POLE_6; // 2954
+  const YOMMI_TOTEM_ROTTEN = ObjectIdentifiers.ROTTEN_TOTEM_POLE; // 2955
+  const YOMMI_DEAD_OBJECTS = new Set([
+    YOMMI_SAPLING_DEAD,
+    YOMMI_ADULT_DEAD,
+    YOMMI_FELLED_ROTTEN,
+    YOMMI_TRIMMED_ROTTEN,
+    YOMMI_TOTEM_ROTTEN,
+  ]);
   const DAMAGED_EARTH = ObjectIdentifiers.DAMAGED_EARTH; // 2957
   const FERTILE_SOIL = ObjectIdentifiers.FERTILE_SOIL; // 2956
   const CLIMBING_ROPE = ObjectIdentifiers.CLIMBING_ROPE_2; // 2958
@@ -256,7 +325,8 @@ module.exports = function registerLegendsQuest(api) {
       refusal: "You need 107 quest points and to have completed Family Crest, Heroes' Quest, Shilo Village, Underground Pass and Waterfall Quest to enter." },
     { closed: [ObjectIdentifiers.LEGENDS_GUILD_DOOR, ObjectIdentifiers.LEGENDS_GUILD_DOOR_2], open: [2898, 2899], y: 3373, sound: 46,
       message: "You push the huge Legends' Guild doors open.",
-      allowed: (player) => questStage(player) >= STAGE_COMPLETE,
+      // Live rev 243.1 tick 8309: stage 50 (after turning in the gilded totem) enters the main hall for training.
+      allowed: (player) => questStage(player) >= STAGE_RETURNED,
       refusal: "You need to complete the Legends' quest before you can enter the Legends' Guild." },
   ];
   const GUILD_ENTRANCE_XS = [2728, 2729];
@@ -285,8 +355,9 @@ module.exports = function registerLegendsQuest(api) {
   const VIYELDI_ATTRIBUTE = "quest.legends_quest.viyeldi";
   const CRYSTALS_ATTRIBUTE = "quest.legends_quest.crystals"; // 1 chunk, 2 hunk, 4 lump
   const SOAKED_ATTRIBUTE = "quest.legends_quest.soaked";
+  const GEMS_ATTRIBUTE = "quest.legends_quest.gems"; // 7-bit mask for the gem room rocks
 
-  const KHARAZI = { minX: 2720, maxX: 2980, minY: 2880, maxY: 2960, levels: [0] };
+  const KHARAZI = { minX: 2720, maxX: 2980, minY: 2880, maxY: 2938, levels: [0] };
   // OSRS Shaman cave crevice drop (LostCity 0_43_145_21_61); the cave floor west
   // of the entry tunnel. (2797,9341) is a wall tile and strands the player.
   const SHAMAN_CAVE_ENTRANCE = { x: 2773, y: 9341, z: 0 };
@@ -303,6 +374,20 @@ module.exports = function registerLegendsQuest(api) {
   const BARRIER_DESTINATION = { x: 2421, y: 4690, z: 0 };
   const JUNGLE_EDGE = { x: 2865, y: 2941, z: 0 };
   const RUNE_ORDER = [SOUL_RUNE, MIND_RUNE, EARTH_RUNE, LAW_RUNE, LAW_RUNE];
+  const RUNE_LETTERS = [
+    { name: "Soul Rune", ordinal: "first", letter: "S" },
+    { name: "Mind Rune", ordinal: "second", letter: "M" },
+    { name: "Earth Rune", ordinal: "third", letter: "E" },
+    { name: "Law Rune", ordinal: "fourth", letter: "L" },
+    { name: "Law Rune", ordinal: "fifth", letter: "L" },
+  ];
+  const CHARGE_ORB_GATE_SPELLS = [
+    { name: "charge water orb", level: 56, xp: 66, spotanim: 149, sound: 118, runes: [[ItemIdentifiers.COSMIC_RUNE, 3], [ItemIdentifiers.WATER_RUNE, 30]] },
+    { name: "charge earth orb", level: 60, xp: 70, spotanim: 151, sound: 115, runes: [[ItemIdentifiers.COSMIC_RUNE, 3], [ItemIdentifiers.EARTH_RUNE, 30]] },
+    { name: "charge fire orb", level: 63, xp: 73, spotanim: 152, sound: 117, runes: [[ItemIdentifiers.COSMIC_RUNE, 3], [ItemIdentifiers.FIRE_RUNE, 30]] },
+    { name: "charge air orb", level: 66, xp: 76, spotanim: 150, sound: 116, runes: [[ItemIdentifiers.COSMIC_RUNE, 3], [ItemIdentifiers.AIR_RUNE, 30]] },
+  ];
+  let magicGateSpells = null;
 
   /** Wiki: 50 in most skills, 52 Mining, 56 Magic, 45 Herblore and 42 Prayer. */
   const REQUIRED_SKILLS = [
@@ -385,6 +470,152 @@ module.exports = function registerLegendsQuest(api) {
 
   function crystalBits(player) {
     return Number(player.getAttribute(CRYSTALS_ATTRIBUTE)) || 0;
+  }
+
+  function gemBits(player) {
+    return Number(player.getAttribute(GEMS_ATTRIBUTE)) || 0;
+  }
+
+  function gemRockAt(location) {
+    const x = Number(location?.getX?.() ?? location?.x);
+    const y = Number(location?.getY?.() ?? location?.y);
+    return GEM_ROCKS.find((rock) => rock.x === x && rock.y === y) ?? null;
+  }
+
+  function hasYommiAxe(player) {
+    for (const axeId of YOMMI_AXES) {
+      if (held(player, axeId)) return true;
+      if (player.getEquipment?.()?.contains?.(axeId)) return true;
+    }
+    return false;
+  }
+
+  function hasAnyTool(player, toolSet) {
+    for (const id of toolSet) {
+      if (held(player, id)) return true;
+      if (player.getEquipment?.()?.contains?.(id)) return true;
+    }
+    return false;
+  }
+
+  // RSProx 2951, 2952 and local 1002695: repeated swings for trees. No guaranteed
+  // wood or XP. The occasional bonus roll is deferred until its chance is known.
+  const { findBestUsableAxe } = require("../../skills/Woodcutting.plugin.js");
+  const hackingKharazi = new WeakMap();
+
+  function kharaziLandingTile(x, y, z) {
+    if (standableTile(x, y, z)) return true;
+    // Live OSRS rev 243.1 ticks 6061 & 6072: the Kharazi Jungle border strip has map
+    // flag 0x200000 (blocked floor), so hacking steps 2 tiles onto the next jungle tile.
+    const objs = api.core.MapObjects?.getObjectsAt?.(new Location(x, y, z), null) ?? [];
+    return objs.some((o) => {
+      const id = o.getId?.();
+      return KHARAZI_TREES.has(id) || KHARAZI_BUSHES.has(id) || id === KHARAZI_JUNGLE_STUMP || id === KHARAZI_STUMP || id === KHARAZI_SLASHED_BUSH;
+    });
+  }
+
+  function canNavigateJungle(player) {
+    return quest.isComplete(player) || (questStage(player) >= STAGE_STARTED && hasAny(player, [RADIMUS_NOTES, RADIMUS_NOTES_2]));
+  }
+
+  function hackKharaziObstacle(player, object, isTree) {
+    if (!object || hackingKharazi.get(player)?.isRunning()) return;
+    if (!canNavigateJungle(player)) {
+      player.getDialogueManager().startDialogues(new api.core.DialogueChainBuilder()
+        .add(new api.core.StatementDialogue(0, "You'll get lost in this jungle without a map. You decide not to go any further."))
+        .add(new api.core.EndDialogue(1)));
+      return;
+    }
+    // Both dense jungle obstacles require the full tool kit, including a usable axe.
+    const axe = findBestUsableAxe(player);
+    if (!axe) {
+      player.sendMessage("You need an axe you can use to cut through the jungle.");
+      return;
+    }
+    if (!hasAnyTool(player, MACHETES)) {
+      player.sendMessage("You need a machete to hack through this jungle bush.");
+      return;
+    }
+    const origId = object.getId();
+    const loc = object.getLocation();
+    const ox = loc.getX();
+    const oy = loc.getY();
+    const oz = loc.getZ();
+    const px = player.getLocation().getX();
+    const py = player.getLocation().getY();
+    if (player.getLocation().getZ() !== oz || Math.abs(ox - px) > 1 || Math.abs(oy - py) > 1) {
+      player.sendMessage("I can't reach that!");
+      return;
+    }
+    const dx = Math.sign(ox - px);
+    const dy = Math.sign(oy - py);
+    player.sendMessage(isTree ? "You swing your axe at the tree." : "You swing your machete at the jungle plant.");
+    const start = player.getLocation().clone();
+    const stillHacking = () => player.isRegistered() && player.getLocation().equals(start) &&
+      object.getId() === origId && api.core.MapObjects.exists(object) && canNavigateJungle(player) &&
+      hasAnyTool(player, MACHETES) && findBestUsableAxe(player)?.id === axe.id;
+    const swing = () => player.performAnimation(new api.core.Animation(isTree ? axe.animationId : 910));
+    swing();
+
+    const finish = () => {
+      hackingKharazi.delete(player);
+      if (!stillHacking()) return;
+      const stump = origId === ObjectIdentifiers.JUNGLE_TREE_2 ? KHARAZI_JUNGLE_STUMP : KHARAZI_STUMP;
+      const cleared = replaceObject(object, isTree ? stump : KHARAZI_SLASHED_BUSH);
+      if (cleared && TaskManager && CountdownTask) {
+        TaskManager.submit(new CountdownTask(cleared, 7, () => {
+          if (api.core.MapObjects.exists(cleared)) replaceObject(cleared, origId);
+        }));
+      }
+      player.getPacketSender?.()?.sendSound?.(2736, 1, 0);
+      player.sendMessage(isTree ? "You hack your way through the tree." : "You hack your way through the jungle bush.");
+      const farX = ox + dx;
+      const farY = oy + dy;
+      if ((dx !== 0 || dy !== 0) && kharaziLandingTile(farX, farY, oz)) {
+        player.sendMessage("You move deeper into the jungle.");
+        if (!obstacleRunnerReady) {
+          ObstacleRunner.init(api);
+          obstacleRunnerReady = true;
+        }
+        ObstacleRunner.run({ player }, [{ walk: [[farX, farY]], traversalType: 1 }]);
+      } else {
+        player.sendMessage("This way is blocked off, no chance to get through here!");
+      }
+    };
+
+    const task = new CountdownTask(player, isTree ? 10 : 2, finish);
+    task.onTick = () => {
+      if (!task.isRunning()) return;
+      if (!stillHacking()) {
+        task.stop();
+        hackingKharazi.delete(player);
+        return;
+      }
+      const left = task.getRemainingTicks();
+      if (isTree && (left === 6 || left === 2)) swing();
+    };
+    hackingKharazi.set(player, task);
+    TaskManager.submit(task);
+  }
+
+  function spawnBookOfBinding(player) {
+    if (!ItemOnGroundManager || !Item) {
+      if (!held(player, BINDING_BOOK)) give(player, BINDING_BOOK, 1);
+      return;
+    }
+    const existing = api.core.World?.getItems?.()?.some?.((groundItem) =>
+      !groundItem.isPendingRemoval?.() &&
+      groundItem.getOwner?.() === player.getUsername?.() &&
+      groundItem.getItem?.()?.getId?.() === BINDING_BOOK &&
+      groundItem.getPosition?.()?.getX?.() === BOOK_OF_BINDING_TILE.x &&
+      groundItem.getPosition?.()?.getY?.() === BOOK_OF_BINDING_TILE.y
+    );
+    if (existing) return;
+    ItemOnGroundManager.registerLocation(
+      player,
+      new Item(BINDING_BOOK, 1),
+      new Location(BOOK_OF_BINDING_TILE.x, BOOK_OF_BINDING_TILE.y, BOOK_OF_BINDING_TILE.z)
+    );
   }
 
   function waterfallQuestComplete(player) {
@@ -502,19 +733,55 @@ module.exports = function registerLegendsQuest(api) {
   }
 
   function replaceObject(object, newId) {
-    if (!object) return;
+    if (!object) return null;
     const location = object.getLocation();
-    ObjectManager.deregister(object, true);
-    ObjectManager.register(
-      new GameObject(
-        newId,
-        new Location(location.getX(), location.getY(), location.getZ()),
-        object.getType(),
-        object.getFace(),
-        object.getPrivateArea() ?? null
-      ),
-      true
+    const replacement = new GameObject(
+      newId,
+      new Location(location.getX(), location.getY(), location.getZ()),
+      object.getType(),
+      object.getFace(),
+      object.getPrivateArea() ?? null
     );
+    ObjectManager.deregister(object, true);
+    ObjectManager.register(replacement, true);
+    return replacement;
+  }
+
+  // Per-tile timer for Yommi tree growth, 50-tick rot and damaged-earth healing.
+  const yommiTimers = new Map();
+  const YOMMI_ROT_TICKS = 50;
+  const YOMMI_HEAL_DEAD_TICKS = 50;
+  const YOMMI_HEAL_TOTEM_TICKS = 9;
+
+  function yommiKey(location) {
+    return `${location.getX()},${location.getY()},${location.getZ()}`;
+  }
+
+  function cancelYommiTimer(location) {
+    const key = yommiKey(location);
+    const active = yommiTimers.get(key);
+    if (active) {
+      active.stop?.();
+      yommiTimers.delete(key);
+    }
+  }
+
+  function scheduleYommiTransition(object, ticks, nextId, onRun) {
+    const loc = object.getLocation();
+    const key = yommiKey(loc);
+    cancelYommiTimer(loc);
+    if (!TaskManager || !CountdownTask) {
+      const next = replaceObject(object, nextId);
+      onRun?.(next);
+      return;
+    }
+    const task = new CountdownTask(object, ticks, () => {
+      if (yommiTimers.get(key) === task) yommiTimers.delete(key);
+      const next = replaceObject(object, nextId);
+      onRun?.(next);
+    });
+    yommiTimers.set(key, task);
+    TaskManager.submit(task);
   }
 
   function bowlUses(player) {
@@ -604,7 +871,15 @@ module.exports = function registerLegendsQuest(api) {
   }
 
   function spawnGujuo(player) {
-    if (findSpawn(player, GUJUO_ID)) return;
+    const existing = findSpawn(player, GUJUO_ID);
+    if (existing) {
+      const pLoc = player.getLocation();
+      const nLoc = existing.getLocation?.();
+      if (nLoc && nLoc.getZ() === pLoc.getZ() && Math.max(Math.abs(nLoc.getX() - pLoc.getX()), Math.abs(nLoc.getY() - pLoc.getY())) <= 6) {
+        return;
+      }
+      despawn(player, GUJUO_ID);
+    }
     spawnNear(player, GUJUO_ID, 1, 0, 0);
   }
 
@@ -672,6 +947,11 @@ module.exports = function registerLegendsQuest(api) {
   }
 
   function useBullroarer(player) {
+    if (api.core.Animation) player.performAnimation(new api.core.Animation(908));
+    if (api.core.Graphic && api.core.GraphicHeight) {
+      player.performGraphic(new api.core.Graphic(81, 0, api.core.GraphicHeight.MIDDLE));
+    }
+    player.getPacketSender?.()?.sendSound?.(1640, 1, 0);
     player.sendMessage("You swing the bullroarer above your head.");
     player.sendMessage("You feel a bit silly at first, but soon it makes an interesting sound.");
     if (!inKharazi(player)) {
@@ -768,6 +1048,7 @@ module.exports = function registerLegendsQuest(api) {
       player.sendMessage("You need a sharp blade to cut the reeds.");
       return;
     }
+    if (api.core.Animation) player.performAnimation(new api.core.Animation(910));
     give(player, HOLLOW_REED, 1);
     player.sendMessage("You cut down a hollow reed.");
   }
@@ -840,10 +1121,20 @@ module.exports = function registerLegendsQuest(api) {
       return;
     }
     take(player, YOMMI_TREE_SEEDS_2, 1);
-    replaceObject(object, YOMMI_BABY);
+    const baby = replaceObject(object, YOMMI_BABY);
     player.sendMessage("You plant the Yommi tree seed in the soil.");
-    player.sendMessage("It starts to grow at a remarkable rate.");
-    player.sendMessage("It looks as if this Yommi tree needs to be watered.");
+    // Live rev 243.1 ticks 7717->7719->7721->7774: baby -> sapling (+4t) -> dead sapling (+50t).
+    if (TaskManager && CountdownTask) {
+      TaskManager.submit(new CountdownTask(player, 2, () => {
+        if (player.isRegistered?.() !== false) player.sendMessage("It starts to grow at a remarkable rate.");
+      }));
+    } else {
+      player.sendMessage("It starts to grow at a remarkable rate.");
+    }
+    scheduleYommiTransition(baby, 4, YOMMI_SAPLING, (sapling) => {
+      if (player.isRegistered?.() !== false) player.sendMessage("It looks as if this Yommi tree needs to be watered.");
+      if (sapling) scheduleYommiTransition(sapling, YOMMI_ROT_TICKS, YOMMI_SAPLING_DEAD);
+    });
   }
 
   function waterYommiTree(player, object) {
@@ -854,32 +1145,82 @@ module.exports = function registerLegendsQuest(api) {
     take(player, GOLDEN_BOWL_4, 1);
     give(player, BLESSED_GOLD_BOWL, 1);
     setBowlUses(player, 0);
-    replaceObject(object, YOMMI_ADULT);
     player.sendMessage("You water the Yommi tree from the Golden Bowl...");
-    player.sendMessage("It grows at a remarkable rate...");
-    player.sendMessage("Soon the tree stops growing.");
-    player.sendMessage("It looks tall enough now to make a good-sized totem pole.");
+    // Live rev 243.1 ticks 7887->7889->7891->7893: grows over 4 ticks to adult, then rots after 50 ticks.
+    if (TaskManager && CountdownTask) {
+      TaskManager.submit(new CountdownTask(player, 2, () => {
+        if (player.isRegistered?.() !== false) player.sendMessage("It grows at a remarkable rate...");
+      }));
+    } else {
+      player.sendMessage("It grows at a remarkable rate...");
+    }
+    scheduleYommiTransition(object, 4, YOMMI_ADULT, (adult) => {
+      if (player.isRegistered?.() !== false) {
+        player.sendMessage("Soon the tree stops growing.");
+        player.sendMessage("It looks tall enough now to make a good-sized totem pole.");
+      }
+      if (adult) scheduleYommiTransition(adult, YOMMI_ROT_TICKS, YOMMI_ADULT_DEAD);
+    });
   }
 
-  function chopYommiTree(player, object, expectedId, nextId, message) {
+  // Yommi tree main drops: a miss ends all remaining rolls.
+  // Live rev 243 (930077 tick 7820): one "You get some logs." per log received.
+  function rollYommiLogs(player) {
+    for (let i = 0; i < 3 && freeSlots(player) > 0; i++) {
+      const roll = api.core.Misc.random(0, 9);
+      if (roll >= 5) break;
+      give(player, roll === 0 ? ItemIdentifiers.MAGIC_LOGS : LOGS, 1);
+      player.sendMessage("You get some logs.");
+      // tracking_logs_chopped counts each log (243/930077 tick 7820: 9839 -> 9840 -> 9841).
+      api.emitCustomEvent("woodcutting:count-log", { player });
+    }
+  }
+
+  function chopYommiTree(player, object, expectedId, nextId, rottenId, preMessage, message) {
     if (expectedId !== undefined && object?.getId?.() !== expectedId) return false;
-    if (!held(player, RUNE_AXE)) {
+    if (!hasYommiAxe(player)) {
       player.sendMessage("You need a better axe than that.");
       return true;
     }
-    replaceObject(object, nextId);
-    player.sendMessage(message);
+    if (api.core.Animation) player.performAnimation(new api.core.Animation(867));
+    if (preMessage) player.sendMessage(preMessage);
+    scheduleYommiTransition(object, 2, nextId, (nextObj) => {
+      if (player.isRegistered?.() !== false) {
+        player.sendMessage(message);
+        if (nextObj && expectedId === YOMMI_ADULT) rollYommiLogs(player);
+      }
+      if (nextObj && rottenId) scheduleYommiTransition(nextObj, YOMMI_ROT_TICKS, rottenId);
+    });
     return true;
   }
 
-  function carveTotem(player, object) {
-    if (!held(player, RUNE_AXE)) {
+  function chopDeadYommi(player, object) {
+    if (!hasYommiAxe(player)) {
       player.sendMessage("You need a better axe than that.");
       return;
     }
-    replaceObject(object, YOMMI_TOTEM_OBJECT);
+    if (api.core.Animation) player.performAnimation(new api.core.Animation(867));
+    const label = object?.getId?.() === YOMMI_SAPLING_DEAD ? "dead sapling Yommi tree" : "rotten Yommi tree";
+    player.sendMessage(`You use your axe on the ${label}.`);
+    rollYommiLogs(player);
+    const damaged = replaceObject(object, DAMAGED_EARTH);
+    // Live rev 243.1 ticks 7820->7869 (~50 ticks): damaged earth heals back to fertile soil.
+    if (damaged) scheduleYommiTransition(damaged, YOMMI_HEAL_DEAD_TICKS, FERTILE_SOIL);
+  }
+
+  function carveTotem(player, object) {
+    if (!hasYommiAxe(player)) {
+      player.sendMessage("You need a better axe than that.");
+      return;
+    }
+    if (api.core.Animation) player.performAnimation(new api.core.Animation(867));
     player.sendMessage("You professionally wield your axe...");
-    player.sendMessage("as you carve a wonderful totem pole from the Yommi tree trunk.");
+    scheduleYommiTransition(object, 2, YOMMI_TOTEM_OBJECT, (totem) => {
+      if (player.isRegistered?.() !== false) {
+        player.sendMessage("as you carve a wonderful totem pole from the Yommi tree trunk.");
+      }
+      if (totem) scheduleYommiTransition(totem, YOMMI_ROT_TICKS, YOMMI_TOTEM_ROTTEN);
+    });
   }
 
   function pickUpTotem(player, object) {
@@ -887,20 +1228,23 @@ module.exports = function registerLegendsQuest(api) {
       player.sendMessage("You don't have enough space for this in your inventory.");
       return;
     }
+    if (api.core.Animation) player.performAnimation(new api.core.Animation(827));
     give(player, YOMMI_TOTEM, 1);
-    replaceObject(object, DAMAGED_EARTH);
+    const damaged = replaceObject(object, DAMAGED_EARTH);
+    // Live rev 243.1 ticks 7922->7931 (9 ticks): fertile soil recovers after lifting the totem.
+    if (damaged) scheduleYommiTransition(damaged, YOMMI_HEAL_TOTEM_TICKS, FERTILE_SOIL);
     noteStage(player, STAGE_COLLECTED_TOTEM);
-    player.sendMessage("This totem pole looks very heavy.....");
+    player.sendMessage("This totem pole looks very heavy....");
     player.sendMessage("But you manage to lift it.");
   }
 
-  function makeBraveryPotion(player) {
+  function makeBraveryPotion(player, firstId = ARDRIGAL_MIXTURE, secondId = SNAKEWEED_MIXTURE) {
     if (questStage(player) < STAGE_TALK_GUJUO_POOL) {
       player.sendMessage("You're not sure what mixing these two things together would do. You decide against experimenting.");
       return;
     }
-    take(player, ARDRIGAL_MIXTURE, 1);
-    take(player, SNAKEWEED_MIXTURE, 1);
+    take(player, firstId, 1);
+    take(player, secondId, 1);
     give(player, BRAVERY_POTION, 1);
     player.sendMessage("You mix the two ingredients together.");
     player.sendMessage("It makes a heady brew. This must be what Gujuo was talking about.");
@@ -925,8 +1269,14 @@ module.exports = function registerLegendsQuest(api) {
   }
 
   function climbDownWinch(player, object) {
-    if (object?.getId?.() === WINCH_NO_ROPE || Number(player.getAttribute(ROPE_ATTRIBUTE)) !== 1) {
+    if (Number(player.getAttribute(ROPE_ATTRIBUTE)) !== 1) {
       player.sendMessage("You see nothing special about this... perhaps with a rope, it might be a bit more functional.");
+      return;
+    }
+    // Live rev 243.1 tick 6674-6675: clicking the ropeless winch after tying a rope restores the rope visual.
+    if (object?.getId?.() === WINCH_NO_ROPE) {
+      replaceObject(object, WINCH_ROPE);
+      player.sendMessage("You search the wooden beams and find the rope you attached.");
       return;
     }
     if (Number(player.getAttribute(BRAVERY_ATTRIBUTE)) !== 1) {
@@ -940,6 +1290,153 @@ module.exports = function registerLegendsQuest(api) {
     player.moveTo(new Location(LOWER_CAVES.x, LOWER_CAVES.y, LOWER_CAVES.z));
   }
 
+  function getMagicGateSpells() {
+    if (magicGateSpells) return magicGateSpells;
+    const { Spell, CacheDefinitions } = api.core;
+    if (!Spell || !CacheDefinitions) return new Map();
+    class GateChargeOrbSpell extends Spell {
+      constructor(entry) {
+        super();
+        this.entry = entry;
+        this.members = true;
+        this.runeItems = entry.runes.map(([id, amount]) => new Item(id, amount));
+        const widget = CacheDefinitions.getSpellByName(entry.name);
+        this.id = widget?.widgetId ?? -1;
+      }
+      spellId() { return this.id; }
+      levelRequired() { return this.entry.level; }
+      baseExperience() { return this.entry.xp; }
+      itemsRequired() { return this.runeItems; }
+      equipmentRequired() { return []; }
+      startCast() {}
+    }
+    magicGateSpells = new Map(CHARGE_ORB_GATE_SPELLS.map((entry) => [entry.name, new GateChargeOrbSpell(entry)]));
+    return magicGateSpells;
+  }
+
+  /**
+   * Live rev 243.1 ticks 6660-6674: casting Charge Water/Earth/Fire/Air Orb on the
+   * magic trial gate (2930) consumes an unpowered orb + spell runes, awards Magic XP,
+   * opens the gate (2930 -> 2931) for 9 ticks and pulls the player to (2763, 9320, 0).
+   */
+  function handleSpellOnObject(event) {
+    const { player, objectId, object } = event;
+    if (!player || !MAGIC_GATES.has(objectId)) return;
+    const spellName = api.core.CacheDefinitions?.getSpellName?.(event.spellWidget, event.spellItemId)?.trim().toLowerCase();
+    const spell = getMagicGateSpells().get(spellName);
+    if (!spell) return;
+    event.handled = true;
+    if (!held(player, UNPOWERED_ORB)) {
+      player.sendMessage("You need an unpowered orb to cast this spell.");
+      return;
+    }
+    if (!spell.canCast(player, true)) return;
+    take(player, UNPOWERED_ORB, 1);
+    player.getSkillManager().addExperiences(Skill.MAGIC, spell.baseExperience());
+    if (api.core.Animation) player.performAnimation(new api.core.Animation(726));
+    if (api.core.Graphic && api.core.GraphicHeight) {
+      player.performGraphic(new api.core.Graphic(spell.entry.spotanim, 0, api.core.GraphicHeight.HIGH));
+    }
+    player.getPacketSender?.()?.sendSound?.(spell.entry.sound, 1, 0);
+    const opened = object?.getId?.() === ObjectIdentifiers.ANCIENT_GATE_7
+      ? replaceObject(object, ObjectIdentifiers.ANCIENT_GATE_8)
+      : null;
+    if (opened && TaskManager && CountdownTask) {
+      TaskManager.submit(new CountdownTask(opened, 9, () => {
+        replaceObject(opened, ObjectIdentifiers.ANCIENT_GATE_7);
+      }));
+    }
+    player.sendMessage("The gate changes!");
+    player.sendMessage("The orb attached to the door glows brightly as you charge it. The illusory doors glow, then fade away. Before you know it, you're sucked through the door and into a different part of the cave system.");
+    deferredMove(player, MAGIC_GATE_LANDING.x, MAGIC_GATE_LANDING.y, MAGIC_GATE_LANDING.z);
+  }
+
+  /**
+   * Live rev 243.1 ticks 4811-4815 / 6695-6700: picking up Viyeldi's blue hat
+   * at (2379, 4712, 0) animates Viyeldi instead of adding the hat to inventory.
+   */
+  function handleGroundItemPickup(event) {
+    const { player, groundItemId, location } = event;
+    if (!player || groundItemId !== BLUE_HAT) return;
+    const x = Number(location?.getX?.() ?? location?.x);
+    const y = Number(location?.getY?.() ?? location?.y);
+    if (x !== VIYELDI_HAT_TILE.x || y !== VIYELDI_HAT_TILE.y) return;
+    event.handled = true;
+    const viyeldi = findSpawn(player, VIYELDI_ID) ?? trackSpawn(
+      player,
+      api.spawnNpc({
+        id: VIYELDI_ID,
+        x: VIYELDI_HAT_TILE.x,
+        y: VIYELDI_HAT_TILE.y,
+        z: VIYELDI_HAT_TILE.z,
+        wanderRadius: 0,
+        owner: player,
+        ownerOnly: true,
+      })
+    );
+    const variant = held(player, DARK_DAGGER)
+      ? "the-source-of-the-spring-killing-viyeldi-dark-path"
+      : "into-the-viyeldi-caves-picking-up-the-blue-hat";
+    startTranscript(api, player, viyeldi?.getId?.() ?? VIYELDI_ID, PAGE, variant);
+  }
+
+  /**
+   * Live rev 243.1 ticks 5441-5446 & 7126-7193: pushing the underground Boulder
+   * (3967) summons Echned Zekin before Nezikchened is beaten at the spring, and
+   * reveals the temporary sacred water pool (2941) afterward.
+   */
+  function handleUndergroundBoulder(player, npc) {
+    const stage = questStage(player);
+    if (api.core.Animation) player.performAnimation(new api.core.Animation(810));
+    player.sendMessage("You attempt to push the boulder out of the way.");
+    if (stage < STAGE_DEFEATED_WATER) {
+      if (stage === STAGE_HEART_IN_RECESS) quest.setStage(player, STAGE_PUSHED_BOULDER);
+      const echned = findSpawn(player, ECHNED_ID) ?? spawnNear(player, ECHNED_ID, 1, 1, 0);
+      const variant = selectVariant({ npcId: ECHNED_ID, player }) ?? "the-source-of-the-spring";
+      startTranscript(api, player, echned?.getId?.() ?? ECHNED_ID, PAGE, variant);
+      return;
+    }
+    const loc = npc?.getLocation?.() ?? player.getLocation();
+    const poolLoc = new Location(loc.getX(), loc.getY(), loc.getZ());
+    const alreadyOpen = ObjectManager.objectsAt?.(poolLoc)?.some?.((o) => o.getId?.() === UNDERGROUND_WATER_POOL);
+    if (!alreadyOpen) {
+      const pool = new GameObject(UNDERGROUND_WATER_POOL, poolLoc, 10, 0, player.getPrivateArea?.() ?? null);
+      ObjectManager.register(pool, true);
+      if (TaskManager && CountdownTask) {
+        TaskManager.submit(new CountdownTask(pool, 30, () => {
+          ObjectManager.deregister(pool, true);
+        }));
+      }
+    }
+    player.sendMessage("You push the boulder out of the way.");
+  }
+
+  function scoopUndergroundPool(player, object, itemId) {
+    const stage = questStage(player);
+    if (itemId === BLESSED_GOLD_BOWL) {
+      take(player, BLESSED_GOLD_BOWL, 1);
+      give(player, GOLDEN_BOWL_4, 1);
+      setBowlUses(player, 0);
+      if (stage === STAGE_DEFEATED_WATER) quest.setStage(player, STAGE_SACRED_WATER);
+      player.sendMessage("You scoop some sacred water into the golden blessed bowl.");
+      if (object) ObjectManager.deregister(object, true);
+      return;
+    }
+    if (itemId === ENCHANTED_VIAL) {
+      take(player, ENCHANTED_VIAL, 1);
+      give(player, HOLY_WATER, 1);
+      player.sendMessage("You scoop some sacred water into the enchanted vial.");
+      if (object) ObjectManager.deregister(object, true);
+      return;
+    }
+    if (itemId === GOLD_BOWL) {
+      take(player, GOLD_BOWL, 1);
+      give(player, GOLDEN_BOWL_2, 1);
+      player.sendMessage("You scoop some sacred water into the golden bowl.");
+      if (object) ObjectManager.deregister(object, true);
+    }
+  }
+
   function placeCrystalInFurnace(player, itemId) {
     const bit = itemId === CHUNK_OF_CRYSTAL ? 1 : itemId === HUNK_OF_CRYSTAL ? 2 : 4;
     if (crystalBits(player) & bit) {
@@ -950,9 +1447,12 @@ module.exports = function registerLegendsQuest(api) {
     player.setAttribute(CRYSTALS_ATTRIBUTE, crystalBits(player) | bit);
     player.sendMessage("You place the piece of crystal into a specially-shaped compartment of the furnace.");
     if (crystalBits(player) !== 7) {
+      if (api.core.Animation) player.performAnimation(new api.core.Animation(832));
       player.sendMessage("The compartment looks like it needs more pieces.");
       return;
     }
+    if (api.core.Animation) player.performAnimation(new api.core.Animation(899));
+    player.getPacketSender?.()?.sendSound?.(2655, 1, 0);
     give(player, HEART_CRYSTAL, 1);
     if (questStage(player) === STAGE_ENTER_LOWER) quest.setStage(player, STAGE_CRYSTAL_SMELTED);
     player.sendMessage("The heat in the furnace slowly rises and soon fuses the parts together. As soon as the item cools, you pick it up.");
@@ -961,6 +1461,7 @@ module.exports = function registerLegendsQuest(api) {
 
   function chargeHeartCrystal(player) {
     if (!held(player, HEART_CRYSTAL)) return;
+    if (api.core.Animation) player.performAnimation(new api.core.Animation(832));
     take(player, HEART_CRYSTAL, 1);
     give(player, HEART_CRYSTAL_2, 1);
     player.sendMessage("You carefully place the dragon crystal on the rock. The rocks seem to vibrate and hum and the crystal starts to glow.");
@@ -968,6 +1469,12 @@ module.exports = function registerLegendsQuest(api) {
 
   function placeHeartInRecess(player, object) {
     if (!held(player, HEART_CRYSTAL_2)) return;
+    if (api.core.Animation) player.performAnimation(new api.core.Animation(832));
+    player.getPacketSender?.()?.sendSound?.(2414, 1, 0);
+    const rLoc = object?.getLocation?.();
+    if (rLoc && api.core.Graphic && api.core.GraphicHeight) {
+      player.getPacketSender?.()?.sendGraphic?.(new api.core.Graphic(68, 0, api.core.GraphicHeight.HIGH), rLoc);
+    }
     take(player, HEART_CRYSTAL_2, 1);
     replaceObject(object, RECESS_FULL);
     if (questStage(player) < STAGE_HEART_IN_RECESS) quest.setStage(player, STAGE_HEART_IN_RECESS);
@@ -979,10 +1486,18 @@ module.exports = function registerLegendsQuest(api) {
       player.sendMessage("You walk into an invisible barrier... Some kind of magical force will not allow you to pass into the cavern.");
       return;
     }
-    player.moveTo(new Location(BARRIER_DESTINATION.x, BARRIER_DESTINATION.y, BARRIER_DESTINATION.z));
-    if (questStage(player) === STAGE_HEART_IN_RECESS) quest.setStage(player, STAGE_PUSHED_BOULDER);
-    ensureEchnedAndViyeldi(player);
-    player.sendMessage("You walk carefully through the magical barrier and into the darkness of the cavern.");
+    // Live rev 243.1 ticks 5420 & 5583: barrier sits on the north edge of y=4690
+    // (x=2420..2421); north side is y=4691, south side is y=4690.
+    const loc = player.getLocation();
+    const goingSouth = loc.getY() >= 4691;
+    const x = Math.max(2420, Math.min(2421, loc.getX()));
+    const destY = goingSouth ? 4690 : 4691;
+    player.moveTo(new Location(x, destY, loc.getZ()));
+    if (goingSouth) {
+      player.sendMessage("You walk carefully through the magical barrier and into the darkness of the cavern.");
+    } else {
+      player.sendMessage("You walk back through the magical barrier.");
+    }
   }
 
   function useBindingBook(player, target) {
@@ -1061,7 +1576,7 @@ module.exports = function registerLegendsQuest(api) {
   function claimGuildTraining(player, option) {
     const stage = questStage(player);
     if (stage < STAGE_RETURNED || stage >= STAGE_TRAINING_4) return false;
-    const key = String(option ?? "").replace(/\s*\*+\s*$/, "").trim().toLowerCase();
+    const key = String(option ?? "").replace(/^\s*\*+\s*|\s*\*+\s*$/g, "").trim().toLowerCase();
     const entry = TRAINING_SKILLS.find(([name]) => name === key);
     if (!entry) return false;
     const [, label, skill] = entry;
@@ -1373,6 +1888,8 @@ module.exports = function registerLegendsQuest(api) {
     JAGGED_WALL,
     ...FIRE_WALLS,
     TUNNEL_CREVICE,
+    ...KHARAZI_TREES,
+    ...KHARAZI_BUSHES,
   ]);
 
   /** The tiles a multi-tile object occupies (solid locs rotate with their face). */
@@ -1406,6 +1923,29 @@ module.exports = function registerLegendsQuest(api) {
     const fy = Number(from?.y ?? from?.getY?.());
     if (!Number.isFinite(fx) || !Number.isFinite(fy)) return;
     const z = tile.getZ();
+    const isKharaziBorder = KHARAZI_TREES.has(event.objectId) || KHARAZI_BUSHES.has(event.objectId);
+    if (isKharaziBorder) {
+      const ox = tile.getX();
+      const oy = tile.getY();
+      // Live OSRS rev 243.1 ticks 484, 491, 698, 847, 3080: only chop when adjacent to
+      // the obstacle's anchor tile; if already adjacent (including on a 0x200000 border tile),
+      // stay put, otherwise walk to an adjacent standable tile or let the engine reject it.
+      if (Math.abs(fx - ox) <= 1 && Math.abs(fy - oy) <= 1) {
+        event.destination = { x: fx, y: fy, z };
+        return;
+      }
+      const adj = [
+        { x: ox, y: oy + 1, z },
+        { x: ox, y: oy - 1, z },
+        { x: ox + 1, y: oy, z },
+        { x: ox - 1, y: oy, z },
+      ].filter((c) => standableTile(c.x, c.y, z));
+      if (adj.length) {
+        adj.sort((a, b) => Math.hypot(a.x - fx, a.y - fy) - Math.hypot(b.x - fx, b.y - fy));
+        event.destination = adj[0];
+      }
+      return;
+    }
     const { x0, y0, x1, y1 } = objectFootprint(event.object);
     const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
     const north = { x: clamp(fx, x0, x1), y: y1 + 1, z };
@@ -1485,24 +2025,34 @@ module.exports = function registerLegendsQuest(api) {
       event.handled = true;
       return;
     }
-    if (isPair(ARDRIGAL, VIAL)) {
+    if (isPair(ARDRIGAL, VIAL_OF_WATER)) {
       take(player, ARDRIGAL, 1);
-      take(player, VIAL, 1);
+      take(player, VIAL_OF_WATER, 1);
       give(player, ARDRIGAL_MIXTURE, 1);
-      player.sendMessage("You mix the Ardrigal into the vial of water.");
+      player.sendMessage("You mix the Ardrigal into the Vial of Water.");
       event.handled = true;
       return;
     }
-    if (isPair(SNAKE_WEED, VIAL)) {
+    if (isPair(SNAKE_WEED, VIAL_OF_WATER)) {
       take(player, SNAKE_WEED, 1);
-      take(player, VIAL, 1);
+      take(player, VIAL_OF_WATER, 1);
       give(player, SNAKEWEED_MIXTURE, 1);
-      player.sendMessage("You mix the snake weed into the vial of water.");
+      player.sendMessage("You mix the snake weed into the Vial of Water.");
+      event.handled = true;
+      return;
+    }
+    if (isPair(ARDRIGAL_MIXTURE, SNAKE_WEED)) {
+      makeBraveryPotion(player, ARDRIGAL_MIXTURE, SNAKE_WEED);
+      event.handled = true;
+      return;
+    }
+    if (isPair(SNAKEWEED_MIXTURE, ARDRIGAL)) {
+      makeBraveryPotion(player, SNAKEWEED_MIXTURE, ARDRIGAL);
       event.handled = true;
       return;
     }
     if (isPair(ARDRIGAL_MIXTURE, SNAKEWEED_MIXTURE)) {
-      makeBraveryPotion(player);
+      makeBraveryPotion(player, ARDRIGAL_MIXTURE, SNAKEWEED_MIXTURE);
       event.handled = true;
     }
   }
@@ -1603,6 +2153,15 @@ module.exports = function registerLegendsQuest(api) {
     if (FIRE_WALLS.has(objectId)) {
       if (itemId === GOLDEN_BOWL_4) {
         useBowlDose(player);
+        if (api.core.Animation) player.performAnimation(new api.core.Animation(832));
+        if (api.core.Graphic && api.core.GraphicHeight) {
+          const fwLoc = event.object?.getLocation?.() ?? event.location;
+          if (fwLoc && player.getPacketSender?.()?.sendGraphic) {
+            player.getPacketSender().sendGraphic(new api.core.Graphic(86, 0, api.core.GraphicHeight.MIDDLE), fwLoc);
+          } else {
+            player.performGraphic(new api.core.Graphic(86, 0, api.core.GraphicHeight.MIDDLE));
+          }
+        }
         player.sendMessage("You splash some sacred water on the flames.");
         // The doused section lets the player step through into the octagram where
         // Ungadulu is held (LostCity legends_fire_wall_walk); without this the
@@ -1621,23 +2180,44 @@ module.exports = function registerLegendsQuest(api) {
       event.handled = true;
       return;
     }
+    if (objectId === DAMAGED_EARTH && itemId === YOMMI_TREE_SEEDS_2) {
+      player.sendMessage("This soil doesn't contain any nutrients at the moment.");
+      player.sendMessage("Come back later, when mother nature will have healed it.");
+      event.handled = true;
+      return;
+    }
     if ((objectId === YOMMI_BABY || objectId === YOMMI_SAPLING) && itemId === GOLDEN_BOWL_4) {
       waterYommiTree(player, event.object);
       event.handled = true;
       return;
     }
-    if (objectId === YOMMI_ADULT && itemId === RUNE_AXE) {
-      chopYommiTree(player, event.object, YOMMI_ADULT, YOMMI_FELLED, "You chop the Yommi tree down.");
+    if (objectId === YOMMI_ADULT && YOMMI_AXES.has(itemId)) {
+      chopYommiTree(player, event.object, YOMMI_ADULT, YOMMI_FELLED, YOMMI_FELLED_ROTTEN, "You prepare to chop the Yommi tree.", "You chop the Yommi tree down.");
       event.handled = true;
       return;
     }
-    if (objectId === YOMMI_FELLED && itemId === RUNE_AXE) {
-      chopYommiTree(player, event.object, YOMMI_FELLED, YOMMI_TRIMMED, "and trim the branches from the Yommi Tree.");
+    if (objectId === YOMMI_FELLED && YOMMI_AXES.has(itemId)) {
+      chopYommiTree(player, event.object, YOMMI_FELLED, YOMMI_TRIMMED, YOMMI_TRIMMED_ROTTEN, "You professionally wield your axe...", "and trim the branches from the Yommi Tree.");
       event.handled = true;
       return;
     }
-    if (objectId === YOMMI_TRIMMED && itemId === RUNE_AXE) {
+    if (objectId === YOMMI_TRIMMED && YOMMI_AXES.has(itemId)) {
       carveTotem(player, event.object);
+      event.handled = true;
+      return;
+    }
+    if (YOMMI_DEAD_OBJECTS.has(objectId) && YOMMI_AXES.has(itemId)) {
+      chopDeadYommi(player, event.object);
+      event.handled = true;
+      return;
+    }
+    if (KHARAZI_TREES.has(objectId) && ALL_AXES.has(itemId)) {
+      hackKharaziObstacle(player, event.object, true);
+      event.handled = true;
+      return;
+    }
+    if (KHARAZI_BUSHES.has(objectId) && MACHETES.has(itemId)) {
+      hackKharaziObstacle(player, event.object, false);
       event.handled = true;
       return;
     }
@@ -1648,6 +2228,11 @@ module.exports = function registerLegendsQuest(api) {
     }
     if (SACRED_POOL === objectId && itemId === HOLLOW_REED) {
       scoopSacredWater(player);
+      event.handled = true;
+      return;
+    }
+    if (UNDERGROUND_WATER_POOL === objectId && (itemId === BLESSED_GOLD_BOWL || itemId === GOLD_BOWL || itemId === ENCHANTED_VIAL)) {
+      scoopUndergroundPool(player, event.object, itemId);
       event.handled = true;
       return;
     }
@@ -1690,25 +2275,63 @@ module.exports = function registerLegendsQuest(api) {
         return;
       }
       take(player, itemId, 1);
+      if (api.core.Animation) player.performAnimation(new api.core.Animation(832));
       player.setAttribute(RUNES_ATTRIBUTE, count + 1);
       event.handled = true;
-      if (count + 1 < RUNE_ORDER.length) {
-        player.sendMessage(`You slide the rune into the ${count + 1}${count === 0 ? "st" : count === 1 ? "nd" : count === 2 ? "rd" : "th"} depression. It glows and merges with the wall.`);
-        return;
-      }
+      const meta = RUNE_LETTERS[count];
+      player.sendMessage(`You slide the ${meta.name} into the ${meta.ordinal} depression. It glows slightly and then merges with the wall. The letter '${meta.letter}' appears where the ${meta.name} merged with the wall.`);
+      if (count + 1 < RUNE_ORDER.length) return;
+      // Live rev 243.1 ticks 2281-2288: enters the gem room; Book of Binding is earned from the 7 carved rocks.
       player.sendMessage("You place the last rune and the illusory wall fades away, revealing a door.");
-      player.moveTo(new Location(2774, 9301, 0));
-      if (!held(player, BINDING_BOOK)) {
-        give(player, BINDING_BOOK, 1);
-        player.sendMessage("On a pedestal in the cavern you find a strange book - the Book of Binding.");
-      }
+      player.sendMessage("You walk through the magical doorway...");
+      player.sendMessage("...and emerge in a large cavern filled with pools of water.");
+      deferredMove(player, 2774, 9301, 0);
       return;
     }
-    if (MAGIC_GATES.has(objectId) && itemId === UNPOWERED_ORB) {
-      take(player, UNPOWERED_ORB, 1);
-      player.sendMessage("The orb attached to the door glows brightly as you charge it. The illusory doors fade away.");
-      player.moveTo(new Location(MAGIC_GATE_LANDING.x, MAGIC_GATE_LANDING.y, MAGIC_GATE_LANDING.z));
+    if (CARVED_ROCK === objectId && CUT_GEM_NAMES.has(itemId)) {
       event.handled = true;
+      const rock = gemRockAt(event.location ?? event.object?.getLocation?.());
+      if (!rock) return;
+      const current = gemBits(player);
+      if (current & rock.bit) {
+        player.sendMessage(`You have already placed a ${rock.name} in this rock.`);
+        return;
+      }
+      if (itemId !== rock.itemId) {
+        player.sendMessage(`You carefully move the gem closer to the rock. But nothing happens.`);
+        return;
+      }
+      take(player, itemId, 1);
+      if (api.core.Animation) player.performAnimation(new api.core.Animation(832));
+      const updated = current | rock.bit;
+      player.setAttribute(GEMS_ATTRIBUTE, updated);
+      player.sendMessage("You carefully move the gem closer to the rock.");
+      player.sendMessage(`The ${rock.name} glows and starts spinning as it hovers above the rock.`);
+      player.sendMessage("The gem soon begins to fade.");
+      if ((updated & ALL_GEMS_MASK) === ALL_GEMS_MASK) {
+        // Live rev 243.1 ticks 2438-2481: pulls player to the center and spawns Book of Binding on the floor.
+        if (api.core.Animation) player.performAnimation(new api.core.Animation(735));
+        player.sendMessage("You feel a powerful force picking you up....");
+        deferredMove(player, GEM_ROOM_CENTER.x, GEM_ROOM_CENTER.y, GEM_ROOM_CENTER.z);
+        const finish = () => {
+          if (player.isRegistered?.() === false) return;
+          player.sendMessage("All the gems suddenly appear again...");
+          player.sendMessage("Suddenly the room is lit up with a brilliant light...");
+          player.sendMessage("...Strangely a book appears near the middle of the room.");
+          if (api.core.Graphic && api.core.GraphicHeight) {
+            player.getPacketSender?.()?.sendGraphic?.(
+              new api.core.Graphic(198, 0, api.core.GraphicHeight.HIGH),
+              new Location(BOOK_OF_BINDING_TILE.x, BOOK_OF_BINDING_TILE.y, BOOK_OF_BINDING_TILE.z)
+            );
+          }
+          spawnBookOfBinding(player);
+        };
+        if (TaskManager && CountdownTask) {
+          TaskManager.submit(new CountdownTask(player, 4, finish));
+        } else {
+          finish();
+        }
+      }
     }
   }
 
@@ -1716,6 +2339,16 @@ module.exports = function registerLegendsQuest(api) {
     const { player, objectId } = event;
     if (!player) return;
 
+    if (KHARAZI_TREES.has(objectId)) {
+      event.handled = true;
+      hackKharaziObstacle(player, event.object, true);
+      return;
+    }
+    if (KHARAZI_BUSHES.has(objectId)) {
+      event.handled = true;
+      hackKharaziObstacle(player, event.object, false);
+      return;
+    }
     if (ENTRANCE_ROCKS.has(objectId)) {
       event.handled = true;
       const stage = questStage(player);
@@ -1741,6 +2374,14 @@ module.exports = function registerLegendsQuest(api) {
     }
     if (FIRE_WALLS.has(objectId)) {
       event.handled = true;
+      const optText = String(event.option ?? "").toLowerCase();
+      if (optText.includes("investigate") && questStage(player) < STAGE_DEFEATED_FIRE) {
+        if (questStage(player) >= STAGE_FOUND_ENTRANCE && questStage(player) < STAGE_SPOKE_UNGADULU) {
+          quest.setStage(player, STAGE_SPOKE_UNGADULU);
+        }
+        startTranscript(api, player, NpcIdentifiers.UNGADULU, PAGE, "metal-of-the-sun-talking-to-ungadulu");
+        return;
+      }
       if (questStage(player) >= STAGE_DEFEATED_FIRE) {
         player.sendMessage("You feel completely fine to walk through these flames. The magic of Ungadulu's spell protects you.");
         moveAcross(player, event.location);
@@ -1761,6 +2402,9 @@ module.exports = function registerLegendsQuest(api) {
         player.sendMessage("The doors have a huge locking mechanism. You need a lockpick and 50 Thieving.");
         return;
       }
+      if (api.core.Animation) player.performAnimation(new api.core.Animation(832));
+      player.getPacketSender?.()?.sendSound?.(71, 1, 0);
+      player.getSkillManager().addExperiences(Skill.THIEVING, 10);
       player.sendMessage("You tumble the lock mechanism and the door opens easily.");
       moveAcross(player, event.location);
       return;
@@ -1771,6 +2415,8 @@ module.exports = function registerLegendsQuest(api) {
         player.sendMessage("You need a Mining level of 52 to mine your way through this rock.");
         return;
       }
+      if (api.core.Animation) player.performAnimation(new api.core.Animation(624));
+      player.getSkillManager().addExperiences(Skill.MINING, 35);
       player.sendMessage("You manage to smash the rock to bits.");
       player.sendMessage("Another boulder drops down behind you.");
       moveAcross(player, event.location, 2);
@@ -1782,6 +2428,8 @@ module.exports = function registerLegendsQuest(api) {
         player.sendMessage("You'll need a Strength level of 50 to force these huge metal doors.");
         return;
       }
+      if (api.core.Animation) player.performAnimation(new api.core.Animation(810));
+      player.getPacketSender?.()?.sendSound?.(71, 1, 0);
       player.sendMessage("You push and push... and you just manage to force the doors open slightly, just enough to force yourself through.");
       moveAcross(player, event.location);
       return;
@@ -1792,6 +2440,7 @@ module.exports = function registerLegendsQuest(api) {
         player.sendMessage("You need an Agility level of 50 to jump this wall.");
         return;
       }
+      if (api.core.Animation) player.performAnimation(new api.core.Animation(741));
       if (Math.random() < 0.7) {
         player.sendMessage("You take a good run up and sail majestically over the wall.");
       } else {
@@ -1810,17 +2459,45 @@ module.exports = function registerLegendsQuest(api) {
     if (MARKED_WALL === objectId) {
       event.handled = true;
       if (runeCount(player) >= RUNE_ORDER.length) {
-        player.sendMessage("You walk into the darkness of the magical doorway.");
-        player.moveTo(new Location(2774, 9301, 0));
+        const ox = Number(event.location?.getX?.() ?? event.location?.x ?? 2779);
+        player.sendMessage("You walk through the magical doorway...");
+        if (ox <= 2777) {
+          player.sendMessage("You appear in a small walled cavern.");
+          player.sendMessage("There seems to be an exit to the south east.");
+          deferredMove(player, 2780, 9306, 0);
+        } else {
+          player.sendMessage("...and emerge in a large cavern filled with pools of water.");
+          deferredMove(player, 2774, 9301, 0);
+        }
         return;
       }
+      if (event.clickType === 1) {
+        player.sendMessage("You don't see any way to use that.");
+        player.sendMessage("Perhaps you should search the door?");
+        return;
+      }
+      player.sendMessage("You search the wall.");
       player.sendMessage("You find five slightly round depressions and some strange markings.");
       player.sendMessage("'Place five stones of magical power - but place them wrong, and your fate will sour.'");
       return;
     }
     if (CARVED_ROCK === objectId) {
       event.handled = true;
-      player.sendMessage("You see a delicate inscription on the rock. 'Once there were crystals to make the pool shine. Ordered in stature to retrieve what's mine.'");
+      const rock = gemRockAt(event.location ?? event.object?.getLocation?.());
+      if (event.clickType === 1) {
+        player.sendMessage("It's meant to look like a stalagmite, but there's something unnatural about it. Looking carefully, you notice a strange carving on the rocky surface.");
+        return;
+      }
+      player.sendMessage("You see a faded inscription.");
+      player.sendMessage("You see a faded inscription on the rock. 'Once there were crystals to make the pool shine. Ordered in stature to retrieve what's mine.'");
+      if (rock && (gemBits(player) & rock.bit)) {
+        player.sendMessage(`A barely visible ${rock.name} becomes visible again, spinning above the rock.`);
+        player.sendMessage("The gem soon begins to fade.");
+      }
+      if ((gemBits(player) & ALL_GEMS_MASK) === ALL_GEMS_MASK && !held(player, BINDING_BOOK)) {
+        player.sendMessage("...Strangely a book appears near the middle of the room.");
+        spawnBookOfBinding(player);
+      }
       return;
     }
     if (BURIED_SKELETON === objectId) {
@@ -1835,6 +2512,7 @@ module.exports = function registerLegendsQuest(api) {
     }
     if (SEARCH_BOOKCASE === objectId) {
       event.handled = true;
+      if (api.core.Animation) player.performAnimation(new api.core.Animation(844));
       player.sendMessage("You search the bookcase, it looks fairly old...");
       player.sendMessage("After a while you notice that there is a small crevice in the back. You might just be able to force your way through.");
       player.moveTo(new Location(TRIAL_ENTRY.x, TRIAL_ENTRY.y, TRIAL_ENTRY.z));
@@ -1843,12 +2521,14 @@ module.exports = function registerLegendsQuest(api) {
     }
     if (TRIAL_CREVICE === objectId) {
       event.handled = true;
+      if (api.core.Animation) player.performAnimation(new api.core.Animation(844));
       player.moveTo(new Location(TRIAL_RETURN.x, TRIAL_RETURN.y, TRIAL_RETURN.z));
       player.sendMessage("You squeeze back through the crevice into the shaman's room.");
       return;
     }
     if (TUNNEL_CREVICE === objectId) {
       event.handled = true;
+      if (api.core.Animation) player.performAnimation(new api.core.Animation(844));
       player.moveTo(new Location(TRIAL_RETURN.x, TRIAL_RETURN.y, TRIAL_RETURN.z));
       player.sendMessage("You squeeze your way through the crevice.");
       return;
@@ -1860,7 +2540,7 @@ module.exports = function registerLegendsQuest(api) {
     }
     if (MAGIC_GATES.has(objectId)) {
       event.handled = true;
-      if (player.getLocation().getY() > Number(event.location?.y ?? 0)) {
+      if (player.getLocation().getY() > Number(event.location?.getY?.() ?? event.location?.y ?? 0)) {
         player.sendMessage("The gate shimmers and changes as you approach.");
         player.sendMessage("You feel yourself being pulled through the portal.");
         deferredMove(player, MAGIC_GATE_RETURN.x, MAGIC_GATE_RETURN.y, MAGIC_GATE_RETURN.z);
@@ -1891,6 +2571,16 @@ module.exports = function registerLegendsQuest(api) {
     if (objectId === YOMMI_TOTEM_OBJECT) {
       event.handled = true;
       pickUpTotem(player, event.object);
+      return;
+    }
+    if (YOMMI_DEAD_OBJECTS.has(objectId)) {
+      event.handled = true;
+      chopDeadYommi(player, event.object);
+      return;
+    }
+    if (UNDERGROUND_WATER_POOL === objectId) {
+      event.handled = true;
+      player.sendMessage("You see some sparkling effervescent water, it looks somehow similar to the water above ground.");
       return;
     }
     if (WINCH_NO_ROPE === objectId || WINCH_ROPE === objectId) {
@@ -2073,16 +2763,18 @@ module.exports = function registerLegendsQuest(api) {
     }
     const hero = HERO_IDS.get(npcId);
     if (hero && stage >= STAGE_ENTER_LOWER) {
-      if (!held(player, hero.itemId) && freeSlots(player) >= 1) {
-        give(player, hero.itemId, 1);
-        player.sendMessage(`A ${hero.label} of crystal forms mid-air and falls to the floor.`);
-      }
+      player.sendMessage(`A ${hero.label} of crystal forms mid-air and falls to the floor.`);
     }
   }
 
   function handleNpcInteraction(event) {
     const { player, npcId, clickType } = event;
     if (!player || clickType !== 1) return;
+    if (npcId === BOULDER_NPC_ID) {
+      handleUndergroundBoulder(player, event.npc);
+      event.handled = true;
+      return;
+    }
     // RSProx 20261121T080414 ticks 32, 46, 222: a member's Talk-to opens with the salute line.
     if (GUARD_IDS.has(npcId) && questStage(player) >= STAGE_COMPLETE) {
       player.getPacketSender().sendTypedMessage(api.core.ChatType.SPAM, "The guards salute you as you walk past.");
@@ -2107,6 +2799,8 @@ module.exports = function registerLegendsQuest(api) {
   function handleLogout({ player }) {
     if (player) {
       crossingGuild.delete(player);
+      hackingKharazi.get(player)?.stop();
+      hackingKharazi.delete(player);
       clearSpawns(player);
     }
   }
@@ -2257,6 +2951,7 @@ module.exports = function registerLegendsQuest(api) {
   api.persistAttribute(VIYELDI_ATTRIBUTE);
   api.persistAttribute(CRYSTALS_ATTRIBUTE);
   api.persistAttribute(SOAKED_ATTRIBUTE);
+  api.persistAttribute(GEMS_ATTRIBUTE, 0);
 
   api.onNpcDialogueVariant(selectVariant);
   api.onNpcDialogueCondition(answerCondition);
@@ -2270,6 +2965,8 @@ module.exports = function registerLegendsQuest(api) {
   api.onItemOnItem(handleItemOnItem);
   api.onItemOnNpc(handleItemOnNpc);
   api.onItemOnObject(handleItemOnObject, { noted: false });
+  api.onSpellOnObject(handleSpellOnObject);
+  api.onGroundItemPickup(handleGroundItemPickup);
   api.onObjectInteraction(handleObjectInteraction);
   api.onCustomEvent("door:toggle", clickGuildEntrance);
   api.onNpcInteraction(handleNpcInteraction);

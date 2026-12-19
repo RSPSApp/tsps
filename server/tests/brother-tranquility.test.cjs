@@ -14,6 +14,7 @@ const BESIDE = { mos: [3680, 2963, 0], harmony: [3786, 2824, 0], basement: [3787
 const ZOMBIE = 550, HUMAN = 551, BRAINLESS = 552;
 const TALK_TO = 1, TRANSPORT = 3;
 const BUSY = 12393;
+const ANCHOR = 10887, BROKEN = 10888, COINS = 995, BOOK = 7144;
 let core;
 
 before(async () => {
@@ -24,8 +25,8 @@ before(async () => {
 after(() => h.teardown());
 
 /** A player beside the world's Brother Tranquility of `place`, with the area sounds recorded. */
-function actor(t, place, stage, at = BESIDE[place]) {
-  const f = h.actor(t, { stage, at, done: [] });
+function actor(t, place, stage, at = BESIDE[place], items = [ANCHOR]) {
+  const f = h.actor(t, { stage, at, items, done: [] });
   f.npc = h.spawn(f, ...WORLD[place]);
   f.areaSounds = [];
   const playAreaSoundAt = core.Sounds.playAreaSoundAt;
@@ -294,4 +295,96 @@ test("the world's Dr Fenkenstrain has his talk after the quest", async (t) => {
   const said = await doctorTalk(besideDoctor(t, COMPLETE));
   assert.deepEqual(said.slice(0, 2), ["PLAYER: How are things going, doctor?",
     "Dr Fenkenstrain: After talking with these monks and seeing your efforts to save them...I'm starting to regret my past actions."]);
+});
+
+// The Barrelchest anchor (Wiki 15419327): he hands over a broken one (Transcript:Brother Tranquility 15255919,
+// rsprox 3030 tick 4859) and Smith repairs it. The recording has "earlier, I thought" where the Wiki transcript (the
+// generated dialogue) has "earlier. I thought"; the test follows the generated data until it is regenerated.
+const HANDOVER = "Brother Tranquility: This washed up on the beach earlier. I thought you could get it fixed by Smithing Smith in Mos Le'Harmless. It could be valuable.";
+const count = (f, id) => f.player.getInventory().getAmount(id);
+
+test("with no anchor he hands over a broken one as his line shows, then offers the trip, and only once", async (t) => {
+  const f = actor(t, "mos", COMPLETE, BESIDE.mos, []);
+  await h.talk(f, f.npc, TALK_TO);
+  await h.continueLine(f);
+  assert.equal(count(f, BROKEN), 0, "not before he offers it");
+  await h.continueLine(f);
+  assert.equal(count(f, BROKEN), 1);
+  assert.equal(`${f.said.at(-1).who}: ${f.said.at(-1).text}`, HANDOVER);
+  const rest = await h.converse(f, async () => {}, ["Not at the moment, thanks."]);
+  assert.deepEqual(rest.filter((line) => !line.startsWith("MENU")),
+    ["PLAYER: Thanks.", "Brother Tranquility: Would you like me to take you to Harmony?", "PLAYER: Not at the moment, thanks."]);
+  assert.ok(!(await h.converse(f, () => h.talk(f, f.npc, TALK_TO))).includes(HANDOVER));
+  assert.equal(count(f, BROKEN), 1);
+});
+
+for (const [where, hold] of [["banked", (f) => f.player.getBank(0).add(new core.Item(ANCHOR, 1), false)],
+  ["worn", (f) => f.player.getEquipment().setItem(core.Equipment.WEAPON_SLOT, new core.Item(ANCHOR, 1))]]) {
+  test(`a ${where} anchor counts as having one`, async (t) => {
+    const f = actor(t, "mos", COMPLETE, BESIDE.mos, []);
+    hold(f);
+    assert.ok(!(await h.converse(f, () => h.talk(f, f.npc, TALK_TO))).includes(HANDOVER));
+    assert.equal(count(f, BROKEN), 0);
+  });
+}
+
+test("the Barrelchest drops the broken anchor", (t) => {
+  const f = actor(t, "harmony", 18, BESIDE.harmony, []);
+  const { ItemOnGroundManager } = require("../dist/game/entity/impl/grounditem/ItemOnGroundManager");
+  const dropped = [];
+  t.mock.method(ItemOnGroundManager, "registerLocation", (_player, item) => dropped.push(item.getId()));
+  h.PM.emitNpcDeath({ killer: f.player, npc: h.spawn(f, core.NpcIdentifiers.BARRELCHEST, [3787, 2826, 0]), npcId: core.NpcIdentifiers.BARRELCHEST, location: new core.Location(3814, 2843, 0) });
+  assert.deepEqual(dropped, [BROKEN]);
+});
+
+async function smith(t, items, coins) {
+  const f = h.actor(t, { stage: COMPLETE, at: [3689, 2954, 0], items, done: [] });
+  if (coins) f.player.getInventory().add(new core.Item(COINS, coins), false);
+  const npc = h.spawn(f, 4018, [3689, 2955, 0]);
+  const said = await h.converse(f, () => h.talk(f, npc, TALK_TO), ["I have this anchor, can you fix it?", "Yes please."]);
+  return { f, said };
+}
+
+test("Smith repairs the broken anchor for 230,000 coins", async (t) => {
+  const { f, said } = await smith(t, [BOOK, BROKEN], 230000);
+  assert.ok(said.includes("Smith: There ye go, good as new!"), said.join("\n"));
+  assert.deepEqual([count(f, ANCHOR), count(f, BROKEN), count(f, COINS)], [1, 0, 0]);
+});
+
+test("Smith takes nothing from a player who is a coin short", async (t) => {
+  const { f, said } = await smith(t, [BOOK, BROKEN], 229999);
+  assert.ok(said.includes("PLAYER: That's too much for me at the moment."), said.join("\n"));
+  assert.deepEqual([count(f, ANCHOR), count(f, BROKEN), count(f, COINS)], [0, 1, 229999]);
+});
+
+// The repaired anchor takes the broken one's slot, not the first free one.
+async function smithAt(t, layout) {
+  const f = h.actor(t, { stage: COMPLETE, at: [3689, 2954, 0], items: [], done: [] });
+  const inventory = f.player.getInventory();
+  inventory.resetItems();
+  for (const [slot, id, amount] of layout) inventory.setItem(slot, new core.Item(id, amount ?? 1));
+  const npc = h.spawn(f, 4018, [3689, 2955, 0]);
+  await h.converse(f, () => h.talk(f, npc, TALK_TO), ["I have this anchor, can you fix it?", "Yes please."]);
+  return inventory;
+}
+
+test("the repaired anchor is in the broken one's slot with slot 0 empty", async (t) => {
+  const inventory = await smithAt(t, [[1, BOOK], [3, COINS, 230000], [5, BROKEN]]);
+  assert.equal(inventory.getItems()[5].getId(), ANCHOR);
+  assert.equal(inventory.getItems()[0].getId(), -1, "slot 0 stays empty");
+  assert.equal(inventory.getAmount(COINS), 0);
+});
+
+test("with exactly 230,000 coins in slot 0 the anchor still takes the broken one's slot", async (t) => {
+  const inventory = await smithAt(t, [[0, COINS, 230000], [1, BOOK], [5, BROKEN]]);
+  assert.equal(inventory.getItems()[5].getId(), ANCHOR);
+  assert.equal(inventory.getItems()[0].getId(), -1);
+});
+
+test("with a full inventory the repair still works", async (t) => {
+  const layout = [[0, BOOK], [1, BROKEN], [2, COINS, 230001]];
+  for (let slot = 3; slot < 28; slot++) layout.push([slot, core.ItemIdentifiers.BONES ?? 526]);
+  const inventory = await smithAt(t, layout);
+  assert.equal(inventory.getItems()[1].getId(), ANCHOR);
+  assert.equal(inventory.getAmount(COINS), 1);
 });

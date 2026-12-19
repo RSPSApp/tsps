@@ -17,13 +17,14 @@ covers something, this page says so.
 | `Data`, `Estate` | Tables from `data/*.json`; house locations and styles |
 | `Stairs` | Climbing between floors, building a room through a staircase |
 | `Portals`, `Altars`, `Storage`, `Servants`, `EstateAgent` | Portal chamber and nexus, altars and burners, costume storage, servants, Estate agents |
-| `JewelleryBox`, `Mounted`, `SuperiorGarden`, `Lectern` | Teleport furniture and teleport tablets |
+| `JewelleryBox`, `Mounted`, `SuperiorGarden`, `Lectern` | Teleport furniture, the spirit tree's spade rotation, and teleport tablets |
 | `Workshop`, `Workbench`, `Kitchen`, `Tea`, `Study`, `CombatRoom` | Tool stores, clockmaker's bench, repair stand, flatpacks, larders, shelves, barrels, kettles and tea, telescope, crystal ball, clock, adventure log, combat dummies |
 | `Bookcase`, `TipJar`, `Scrying`, `CapeHanger`, `Trophies` | Bookcases, tip jars, the scrying pool, the cape hanger, skill hall trophy displays |
 | `CombatRings` | Boxing, fencing and combat rings, ranging pedestals, racks, the balance beam |
 | `GamesRoom` with `Prizes`, `RangingGames`, `Hangman`, `ElementalBalance`, `AttackStone`, `Jester`, `TreasureHunt` | The games room |
 | `Menagerie` | Pet houses, the pet list, roaming pets, the desert habitat's cactus |
 | `Dungeon`, `ThroneRoom` | Guards, traps, doors, treasure, oubliette; the throne room lever, trapdoors and cages, challenge mode |
+| `GoblinDecorations` | Christmas goblin kit on curtains, limestone/marble fireplaces, pools and spirit trees (rsprox 260/261; pools/trees by the same pattern) |
 | `MahoganyHomes` | Contractors, contracts, the clients' homes, the reward shop |
 | `Menu`, `Commands` | The generic option menu (script 217); `::hotspots` |
 | `Ids` | Ids by the cache's gameval names (`Ids.loc("poh_exit_portal")`); a name the cache lacks stops the plugin loading |
@@ -35,7 +36,7 @@ Before this every wall could be walked through.
 Empty slots take each floor's filler chunk: the basement and ground floor templates, and upstairs
 the blank chunk, whose tiles all block, one slot past the grid too. Live sends the blank chunk
 upstairs whether or not building mode is on (rsprox captures: 1,463 of 1,470 house rebuilds), so
-an upstairs doorway into nothing can't be walked through.
+an upstairs doorway into nothing is drawn as a wall outside building mode, and can't be walked through.
 
 The house runs as an `Area`: per-tick work (chairs, servants, burners, the owner's Kick option,
 combat dummies, dungeon traps and guards) happens in `PlayerHouseInstance.process` for
@@ -75,6 +76,14 @@ furniture it makes.
 Hotspot locs are shared between some rooms (the hall and dungeon stair spaces), so a loc is
 resolved to a hotspot through its room (`Data.hotspotIn`). Building on a hotspot furnishes every
 placement of it in the room (all tiles of a rug, every window's curtains); Remove takes them all.
+A curtain whose window has become a wall, because the room across it is indoors, stays in the
+save and is drawn as that curtain's wall decoration (`poh_wall_deco_1`, `poh_wall_deco_2` or
+`poh_wall_deco_3`). In building mode, Remove on that decoration removes the curtains. Removing
+that room brings the window and the curtain back. A doorway
+facing an indoor room that has a wall on that edge is drawn as a wall outside building mode, and
+stays a door hotspot in building mode. An upstairs doorway with no room across it is that wall
+too: the empty plot is the blank chunk. A doorway onto a garden, or onto an empty ground-floor
+or basement plot, stays a doorway.
 
 Some furniture draws nothing on part of its hotspot. A hall's rug and stair spaces are one hotspot
 (the cache's `poh_hotspot` row `stair_hotspot`; the Wiki's Oak staircase and Opulent rug pages
@@ -118,7 +127,15 @@ and restores input itself.
   middle of the captured landing spots (tsps has no Xeric's talisman item yet).
 - **Superior garden spirit tree, fairy ring, spiritual fairy tree:** hand the player to the
   networks (`spirit-trees:open`, `spirit-trees:last-destination`, `fairy-rings:configure`,
-  `fairy-rings:zanaris`, `fairy-rings:last-destination`), whose rules apply.
+  `fairy-rings:zanaris`, `fairy-rings:last-destination`), whose rules apply. A spade on a spirit
+  tree or a spirit tree & fairy ring, in building mode, asks which way to turn it
+  ("Which direction would you like to rotate the tree?": Clockwise / Anti-clockwise / 180 degrees)
+  and plays the dig dialogue (rsprox.net [2884](https://rsprox.net/download/2884), rev 230). The
+  first time is the long objection; the house save remembers that (`spiritTreeUprooted`, resent as
+  `poh_spirit_tree_uprooted` on login and on entering the house), so later turns, including after
+  a relog, are the short one. Outside building mode: "You must be in building mode to try rotating the tree." The turn
+  is kept off the hotspot's face, so Remove still finds the tree, and the 2×2 footprint (and the
+  house landing beside it) stays where it is.
 - **Lecterns:** Study opens `teletabs_craft_if` (403) after setting varp 4074 to the lectern's
   tablet enum (4108, 4178, 4179, 5267-5271 by lectern) and varp 2224 (quantity). Tabs set varbit
   10600; confirm makes one tablet every 4 ticks (`poh_create_magic_tablet`, synth 228), each
@@ -153,10 +170,14 @@ give each destination's name, runes, Magic level and alternate). The player's sl
   the Grand Exchange, Seers' Village and Arceuus Library (captured view tiles) look from the
   landing tile.
 - **Configuration** opens `telenexus` (19). Dragging a slot onto the portal makes it the
-  left-click destination and its options pick it or its alternate; Done saves (captured). Adding
-  a destination (dragging it from the available list), reordering and removing slots aren't
-  captured: new destinations cost 1,000x the spell's runes from the inventory on Done and need
-  its Magic level, removing refunds nothing, and a nexus holds 4, 8 or 41 (Wiki).
+  left-click destination and its options pick it or its alternate; Done saves (captured). A
+  destination dragged from the available list goes in the first free slot, dragging one slot onto
+  another swaps them, and a slot dropped on the available list empties until Confirm closes the
+  slots up (recording 230/02894). Dropping a destination without its runes in the inventory prints
+  "To use X as a destination:" with a "You need 1000 x law runes." line per rune and changes no
+  slot (recording 238/04248; ours: only the runes short are listed). New destinations cost 1,000x
+  the spell's runes from the inventory on Done and need its Magic level, removing refunds
+  nothing, and a nexus holds 4, 8 or 41 (Wiki).
 - Older saves' destination lists on the nexus become the player's slots.
 - **Remove** (building mode) first opens a message box, "Warning: If you remove this nexus you
   will have to pay for your upgrades and teleports to be used again." (rsprox recording 2904 on
@@ -191,8 +212,11 @@ the generic Ladders plugin's `ladders:climb`, which otherwise claims every Climb
   bench's level. The player sits down on the bench's stool as the flatpack is finished and works
   from it (captures); moving or any other action gets them up again, and the stool is drawn
   back. Using a flatpack on a hotspot installs it in building mode.
-- **Armour repair stand:** Barrows repair at Bob's price x (1 - Smithing / 200) (Wiki), through
-  the `barrows:repair` event.
+- **Armour repair stand:** the repair menu of `EquipmentRepair` (see
+  [Barrows equipment](barrows-equipment.md#repair)) for the piece used on it, through the
+  `equipment-repair:stand` event: each item at Bob's price x (1 - Smithing / 200) (Wiki), rounded
+  up (Module:Moons item repair calculator) for each item on its own (rsprox 2600 tick 224); 25
+  Smithing experience per item repaired (rsprox 2600, 2601).
 - **Larders, shelves:** "Select an option", four at a time with More... (captures; contents
   from the Wiki). The shelves' cup is from captures (the Wiki's table leaves it out).
 - **Barrels:** a beer glass on a barrel fills it, with the barrel's pour animation.
@@ -655,6 +679,28 @@ keeps its search and scroll when the same storage reopens, upgraded or not (rspr
 229/2808, 229/2812, 229/271). Ours: the open state isn't saved, an upgrade builds the piece closed,
 and the remembered tier lasts until logout.
 
+Goblin decorations (`GoblinDecorations`, item `xmas20_decor`): in building mode, use on POH
+curtains, a limestone/marble fireplace, a pool, or a spirit tree / spirit tree & fairy ring draws
+the Christmas locs (`xmas20_poh_curtains_*`, `xmas20_poh_fireplace_2` / `_3`, `xmas20_poh_pool_*`,
+`xmas20_poh_spirit_tree` / `xmas20_poh_spirit_ring`) and leaves the item in the inventory, with
+"You decorate the Curtains/Limestone fireplace/... using your goblin decorations." Outside
+building mode: "You must be in building mode to try installing furniture." A clay
+fireplace answers "Only ordinary logs can be used to light the fireplace." Remove-decorations
+needs building mode ("You can only remove this kit in building mode."), then "Remove
+decorations?" (Yes - remove it. / No - leave it.) and clears the look with
+"You carefully remove the decorations from the Christmas curtains/Decorated limestone
+fireplace/..." Evidence: rsprox.net
+[260](https://rsprox.net/download/260) (curtains) and [261](https://rsprox.net/download/261)
+(limestone fireplace), rev 229; marble, pools and spirit trees match that pattern (no separate
+public capture; user). The item is not consumed (user). One use or remove updates every
+compatible piece of that category in the house (all curtains, all stone/marble fireplaces, all
+pools, all spirit trees). The choice is saved on the house as `goblinDecorations`
+(`curtain`, `fireplace`, `pool`, `tree`). A piece of a chosen category is drawn with that look,
+including one that was built or loaded without it. Varbits `xmas20_curtain` / `xmas20_fireplace` / `xmas20_pool` /
+`xmas20_tree` follow whether that category is decorated. Decorating and removing then reload the
+house behind `poh_loading` with that style's loading jingle. Frozen pools keep Drink;
+Christmas-Spirit Tree keeps Travel. Not done: the decorate animation, lighting a decorated fireplace.
+
 Pools of restoration to ornate rejuvenation (RejuvenationPool plugin) play `poh_pool_drink`
 when drunk from, with no message or sound (captures).
 
@@ -700,7 +746,7 @@ the kit lists past what was recorded (the character designer's kits below the ne
 248 and up, plus the recorded 260, 263 and 264), female kits (the recording is a male player),
 staying put when the tile behind is blocked, and guests using it.
 
-Chapel instruments (`Altars`), from rsprox capture 229/2849, every click in building mode (which
+Chapel instruments (`Altars`), from rsprox capture 230/2849, every click in building mode (which
 doesn't refuse Play): Play on the windchimes plays `human_use_windchimes`, loc anim `windchimes`
 and synth 2225; on the bells, `human_use_windchimes`, loc anim `musical_bells` and synth 932; on the
 organ, `human_use_chapel_organ` and jingle 72 (25,860 ms), which each click restarts. No message,

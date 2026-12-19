@@ -177,17 +177,19 @@ test("the burn counts damage queued: 10 Hitpoints with 9 queued takes none", (t)
   assert.deepEqual(f.messages, [HOT]);
 });
 
-for (const [name, setup] of [
-  ["before the quest", { stage: 0 }],
-  ["after the quest, left on the ground from an earlier kill", { stage: STAGE_COMPLETE, worn: ICE_GLOVES }],
-  ["with a feather already held", { worn: ICE_GLOVES, carried: [FIRE_FEATHER] }],
-  ["with a feather in the bank", { worn: ICE_GLOVES, banked: [[FIRE_FEATHER, 1]] }],
+// HeroesQuest-PhoenixGangPt2 (revision 243.1): with a feather already owned, live answers "You already have one."
+const ALREADY_OWNED = "You already have one. You don't need another.";
+for (const [name, setup, line, source] of [
+  ["before the quest", { stage: 0 }, NO_REASON, "the Wiki's \"no reason to take it\""],
+  ["after the quest, left on the ground from an earlier kill", { stage: STAGE_COMPLETE, worn: ICE_GLOVES }, NO_REASON, "the Wiki's \"no reason to take it\""],
+  ["with a feather already held", { worn: ICE_GLOVES, carried: [FIRE_FEATHER] }, ALREADY_OWNED, "the capture's \"already have one\""],
+  ["with a feather in the bank", { worn: ICE_GLOVES, banked: [[FIRE_FEATHER, 1]] }, ALREADY_OWNED, "the capture's \"already have one\""],
 ]) {
-  test(`the feather ${name}: the Wiki's "no reason to take it", no burn, and it stays`, (t) => {
+  test(`the feather ${name}: ${source}, no burn, and it stays`, (t) => {
     const f = actor(t, setup);
     const held = f.held();
     f.take();
-    assert.deepEqual(f.messages, [NO_REASON]);
+    assert.deepEqual(f.messages, [line]);
     assert.deepEqual([f.overheads, f.hits], [[], []]);
     assert.equal(f.held(), held);
     assert.equal(f.onGround(), true);

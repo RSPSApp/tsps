@@ -4,6 +4,8 @@
 
 The bones and their burying experience come from the Prayer plugin through `prayer:bone` (docs/prayer-bones.md), so every bone that can be buried can be offered.
 
+Bots and the agent MCP read the offerings from the player SDK's skill catalogue: `sdk.read.skillMethods({ skill: "prayer" })` lists one `kind: "offer"` row per bone (not `groundOnly`) and altar in `bone-altars.json`, named "<bone> on the <altar>", with the XP times `xpScale` floored to tenths as the game awards it (bones 15.7), `spareChance`, and `at: { locs, use, tile }` (the altar's own tile, since other locs are also called "Chaos altar"). A new altar in the data file shows there unchanged. House altars are not listed (they need a house and its burners).
+
 Sources:
 - the OSRS Wiki: Chaos Temple (church), Pay-to-play Prayer training, Zealot's robes, [Chapel](https://oldschool.runescape.wiki/w/Chapel), [Gilded altar](https://oldschool.runescape.wiki/w/Gilded_altar), [Incense burner (Oak)](https://oldschool.runescape.wiki/w/Incense_burner_(Oak));
 - rsprox captures (<https://rsprox.net/database>):

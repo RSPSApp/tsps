@@ -28,11 +28,8 @@ const COLOUR_ATTRIBUTE = "guardians-of-the-rift:amulet-colour";
 
 function owns(player) {
   const { Bank } = Shared.core();
-  const index = AMULETS.findIndex(name => {
-    const id = Shared.obj(name);
-    return player.getInventory().contains(id) || player.getEquipment().contains(id)
-      || player.getBanks().some((bank, tab) => tab !== Bank.BANK_SEARCH_TAB_INDEX && bank?.contains(id));
-  });
+  // Bank.owns: inventory, worn and the bank tabs; a placeholder (the id at amount 0) owns nothing.
+  const index = AMULETS.findIndex(name => Bank.owns(player, Shared.obj(name)));
   if (index >= 0) player.setAttribute(COLOUR_ATTRIBUTE, index);
   return index >= 0;
 }

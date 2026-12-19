@@ -11,12 +11,12 @@ const OP = Object.freeze({
   WIDGET_SET_TEXT: 105, WIDGET_SET_HIDDEN: 106, WIDGET_SET_ITEM: 107, WIDGET_SET_NPC_HEAD: 108, WIDGET_SET_FLAGS_RANGE: 109,
   WIDGET_RUN_SCRIPT: 110, WIDGET_SET_FLAGS: 111, WIDGET_SET_FLAGS_RANGE_V2: 112, WIDGET_SET_ANGLE: 113, WIDGET_SET_ANIMATION: 114,
   WIDGET_SET_PLAYER_HEAD: 115, WIDGET_SET_ROTATE_SPEED: 116, WIDGET_SET_MODEL: 117, WIDGET_SET_POSITION: 118, WIDGET_SET_COLOUR: 119,
-  HIDE_NPC_OPS: 148, HIDE_OBJ_OPS: 149, WIDGET_SET_ACTIONS: 171,
+  HIDE_NPC_OPS: 148, HIDE_OBJ_OPS: 149, RUN_CLIENT_SCRIPT: 170, WIDGET_SET_ACTIONS: 171,
   SHOP_OPEN: 150, SHOP_CLOSE: 152, TRADE_OPEN: 155, TRADE_UPDATE: 156, TRADE_CLOSE: 157,
 });
 
 // Packets with a length prefix: 1 byte (-1) or 2 bytes (-2); every other widget packet has a fixed length.
-const VARIABLE = new Map([[OP.INVENTORY_SLOT, 1], [OP.WIDGET_OPEN_SUB, 2], [OP.WIDGET_SET_TEXT, 2], [OP.WIDGET_RUN_SCRIPT, 2], [OP.WIDGET_SET_ACTIONS, 2], [OP.SHOP_OPEN, 2], [OP.TRADE_OPEN, 2], [OP.TRADE_UPDATE, 2], [OP.TRADE_CLOSE, 1]]);
+const VARIABLE = new Map([[OP.INVENTORY_SLOT, 1], [OP.WIDGET_OPEN_SUB, 2], [OP.WIDGET_SET_TEXT, 2], [OP.WIDGET_RUN_SCRIPT, 2], [OP.RUN_CLIENT_SCRIPT, 2], [OP.WIDGET_SET_ACTIONS, 2], [OP.SHOP_OPEN, 2], [OP.TRADE_OPEN, 2], [OP.TRADE_UPDATE, 2], [OP.TRADE_CLOSE, 1]]);
 
 const MAX_SCRIPTS = 50;
 
@@ -29,7 +29,7 @@ function newWidgets() {
   };
 }
 
-/** Forgets what a group's widgets held (its mount went away, or was mounted afresh). */
+/** Forgets what a group's widgets held (its mount went away: the client unloads it). */
 function clearGroup(widgets, state, group) {
   for (const map of [widgets.text, widgets.actions, widgets.colour, widgets.model, widgets.position, widgets.angle, widgets.rotateSpeed,
     widgets.flags, widgets.npcHead, widgets.animation, state.widgetItems, state.hidden]) {
@@ -97,9 +97,17 @@ function apply(state, frame, tick = 0) {
     case OP.WIDGET_SET_ROOT: widgets.root = p.readUInt16BE(0); break;
     case OP.WIDGET_OPEN_SUB: {
       const target = p.readInt32BE(0), group = p.readUInt16BE(4), type = p[6];
-      for (const [mounted, mount] of widgets.mounts) if (mount.targetUid === target || mounted === group) { widgets.mounts.delete(mounted); clearGroup(widgets, state, mounted); }
+      for (const [mounted, mount] of widgets.mounts) {
+        // Reopened in place (the same group at the same target): the client keeps it loaded (WidgetManager.openSubInterface closes
+        // the old mount without unloading it), so what was just sent to it stays (a second diary row clicked while the journal is open).
+        // Lines the new text did not overwrite stay too, as sent: a reader takes the count the client is given (the diary journal: varp
+        // 334, script 6845's second argument), not every line that has text.
+        if (mounted === group && mount.targetUid === target) continue;
+        if (mount.targetUid === target || mounted === group) { widgets.mounts.delete(mounted); clearGroup(widgets, state, mounted); }
+      }
       widgets.mounts.set(group, { targetUid: target, type });
-      clearGroup(widgets, state, group);
+      // Opening keeps what was sent to the group before it opened (the diary journal's lines): if_settext loads a group
+      // and opening it does not reload it; only a close unloads it (client WidgetManager.closeSubInterface).
       // The packet also carries the varps and varbits the interface opens with, and widgets to hide.
       const varps = readPairs(p, 7, true);
       const bits = readPairs(p, varps.next, true);
@@ -147,6 +155,8 @@ function apply(state, frame, tick = 0) {
     case OP.WIDGET_SET_POSITION: widgets.position.set(p.readInt32BE(0), { x: p.readInt16BE(4), y: p.readInt16BE(6) }); break;
     case OP.WIDGET_SET_COLOUR: widgets.colour.set(p.readInt32BE(0), p.readUInt16BE(4)); break;
     case OP.WIDGET_RUN_SCRIPT: { const read = readArgs(p, 4); widgets.scripts.push({ tick, scriptId: p.readInt32BE(0), args: read.args, when: "now" }); break; }
+    // PacketSender.sendClientScript: the same arguments after a u16 script id (an options dialogue is script 58 sent this way).
+    case OP.RUN_CLIENT_SCRIPT: { const read = readArgs(p, 2); widgets.scripts.push({ tick, scriptId: p.readUInt16BE(0), args: read.args, when: "now" }); break; }
     case OP.SHOP_OPEN: {
       const id = cString(p, 0), name = cString(p, id.next);
       let cursor = name.next;

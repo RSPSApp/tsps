@@ -2569,8 +2569,11 @@
       "object": 34397,
       "at": [1324,3778,0],
       "level": 29,
+      "busy": true,
+      "note": "rsprox local 1002943, 1002734 and 19 more (rev 231-243): exactmove 3777->3785 over 120 cycles facing north (angle 1024), human_climbing_loop, climbing_loop x5 delay 5, BUSY on; the animation resets and BUSY clears 5 ticks after the move starts",
       "steps": [
-        {"move":[1324,3785],"anim":"CLIMB_ROCKS","speed":[0,180],"ticks":5},
+        {"sound":2454,"loops":5,"delay":5},
+        {"move":[1324,3785],"anim":"CLIMB_LOOP","speed":[0,120],"ticks":5,"dir":"north"},
         {"anim":-1}
       ]
     },
@@ -2579,8 +2582,9 @@
       "object": 34397,
       "at": [1324,3784,0],
       "level": 29,
+      "unverified": "no recording climbs down; the player faces the mountain (north) as on the way up, as players report (issue #5158) and the Wyrmscraig cliff is captured both ways",
       "steps": [
-        {"move":[1324,3777],"anim":"CLIMB_ROCKS","speed":[0,180],"ticks":5},
+        {"move":[1324,3777],"anim":"CLIMB_ROCKS","speed":[0,180],"ticks":5,"dir":"north"},
         {"anim":-1}
       ]
     },
@@ -2590,10 +2594,14 @@
       "at": [1324,3788,0],
       "level": 62,
       "levelMessage": "You need an Agility level of 62 to climb these rocks.",
+      "busy": true,
+      "note": "rsprox local 1002943 and 5 more (rev 231-243): exactmove 3787->3790 over 60 cycles with climbing_loop x3, the walk to 3791, exactmove 3791->3795 over 90 cycles with climbing_loop x4, both facing north (angle 1024) with human_climbing_loop, BUSY for the climb",
       "steps": [
-        {"move":[1324,3790],"anim":"CLIMB_ROCKS","speed":[0,60]},
+        {"sound":2454,"loops":3,"delay":5},
+        {"move":[1324,3790],"anim":"CLIMB_LOOP","speed":[0,60],"dir":"north"},
         {"walk":[[1324,3791]]},
-        {"move":[1324,3795],"anim":"CLIMB_ROCKS","speed":[0,90],"ticks":2},
+        {"sound":2454,"loops":4,"delay":5},
+        {"move":[1324,3795],"anim":"CLIMB_LOOP","speed":[0,90],"ticks":2,"dir":"north"},
         {"anim":-1}
       ]
     },
@@ -2603,10 +2611,11 @@
       "at": [1324,3794,0],
       "level": 62,
       "levelMessage": "You need an Agility level of 62 to climb these rocks.",
+      "unverified": "no recording climbs down; the player faces the mountain (north) as on the way up, as players report (issue #5158) and the Wyrmscraig cliff is captured both ways",
       "steps": [
-        {"move":[1324,3791],"anim":"CLIMB_ROCKS","speed":[0,90],"ticks":2},
+        {"move":[1324,3791],"anim":"CLIMB_ROCKS","speed":[0,90],"ticks":2,"dir":"north"},
         {"walk":[[1324,3790]]},
-        {"move":[1324,3787],"anim":"CLIMB_ROCKS","speed":[0,60]},
+        {"move":[1324,3787],"anim":"CLIMB_ROCKS","speed":[0,60],"dir":"north"},
         {"anim":-1}
       ]
     },
@@ -2848,12 +2857,15 @@
     },
     {
       "name": "Rocks (Catherby)",
-      "object": 17042,
+      "object": [17042,17043],
       "at": [2869,3429,0],
       "level": 32,
-      "unverified": "the grapple's steps and both ends (no capture; ends from the map)",
+      "script": "catherbyRocks",
+      "refuseFirst": true,
+      "refusalTiming": "click",
       "requires": [
         {
+          "method": "grapple",
           "skills": {"agility":32,"strength":35,"ranged":35},
           "equipped": [
             {"slot":"weapon","name":"crossbow","message":"You need a crossbow equipped to do that."},
@@ -2861,17 +2873,8 @@
           ]
         }
       ],
-      "between": {
-        "ends": [[2869,3428,0],[2869,3430,0]],
-        "cross": [
-          {"face":"object"},
-          {"anim":"FIRE_GRAPPLE"},
-          {"gfx":"GRAPPLE_GRAPHIC"},
-          {"wait":6},
-          {"anim":-1},
-          {"tele":"to"}
-        ]
-      }
+      "note": "rsprox 357 (rev 230, normal world) ticks 442-464 and 1259-1281: from 2864,3429 the player walks to 2866,3429; two ticks after arriving, 4460 (xbows_human_shoot_grapple_up_cliff) and sound 2928 (delay 55); three ticks later the rope 17067 on 2867-2869,3429, rock 17043 and sound 2454 (7 loops, delay 55); then one tile every two ticks to 2867, 2868 and 2869,3430; tabs back two ticks after landing; rope and rock restored 14 ticks after the rope appears. The 1/25 grapple break (tick 456) is not implemented. Recorded differences: live hides the tabs on the click while walking and sends loc_del on 2869,3429 over ground decoration 17030; here the crossing opens on arrival and the decoration is put back. The launch area is the captured row 3429, x 2864-2866; rows 3428/3430 are unrecorded and refused. The range check runs before the gear/skill checks (\"refuseFirst\"), as ticks 183-202 show, and the gear/skill refusal comes from where the player stands on the click (\"refusalTiming\": \"click\"; tick 206 from 2864,3429). The barehanded 68-Agility climb is the separate Rocks (Catherby hilltop) entry.",
+      "unverified": "the 1/25 mith grapple break chance (captured in rsprox 357 tick 456; not implemented)"
     },
     {
       "name": "Rocks (Catherby hilltop)",
@@ -2990,7 +2993,7 @@
       "object": 17062,
       "at": [2841,3434,0],
       "level": 36,
-      "unverified": "the grapple's steps and both ends (no capture; ends from the map)",
+      "script": "catherbyCrossbowTree",
       "requires": [
         {
           "method": "grapple",
@@ -3003,23 +3006,14 @@
         {
           "method": "barehanded",
           "skills": {"agility":72},
-          "cross": [
-            {"move":"to","anim":"CLIMB_ROCKS","speed":[0,90],"ticks":3},
+          "steps": [
+            {"move":[2841,3433,0],"anim":"CLIMB_ROCKS","speed":[0,90],"ticks":3},
             {"anim":-1}
           ]
         }
       ],
-      "between": {
-        "ends": [[2840,3434,0],[2843,3434,0]],
-        "cross": [
-          {"face":"object"},
-          {"anim":"FIRE_GRAPPLE"},
-          {"gfx":"GRAPPLE_GRAPHIC"},
-          {"wait":6},
-          {"anim":-1},
-          {"tele":"to"}
-        ]
-      }
+      "note": "rsprox 358 (rev 230, normal world) ticks 1454-1481: one-way from the Obelisk of Water island (route to 2841,3425); five ticks after arriving, 4230 (xbows_human_fire_and_reload) and sound 2928; three ticks later rock 17065, rope 17034 on 2841,3427-3433 and tree 17063; four ticks later teleport to 2841,3432 with 4468 (xbows_water_obelisk_swimming_anim), exact move 2841,3425 -> 2841,3430 over 160 cycles facing north, watersplash 68 (delay 6) on 2841,3428 and sound 2929 (delay 3); next tick walk to 2841,3433; tabs back three ticks later; rope and tree restored 14 ticks after the rope appears. From the Catherby shore the click answers \"I can't do that from here.\" (tick 1481). The 1/25 grapple break is not implemented. Recorded differences: live hides the tabs on the click while walking and sends loc_del on 2841,3433 over ground decoration 730; here the crossing opens on arrival and the decoration is put back.",
+      "unverified": "the barehanded 72-Agility crossing (no capture; it lands on 2841,3433) and the 1/25 mith grapple break chance (not implemented)"
     },
     {
       "name": "Stepping stone (Nemus Retreat)",

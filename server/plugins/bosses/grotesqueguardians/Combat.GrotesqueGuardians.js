@@ -87,6 +87,11 @@ function methods() {
   }
 
   class DawnCombat extends CombatMethod {
+    /** The Echo gargoyles' attacks send their own sounds, so the table's attack sound is not added. */
+    playsOwnAttackSound() {
+      return this.ownSounds === true;
+    }
+
     hits(character, target) {
       return hitsFor(this, character, target);
     }
@@ -95,7 +100,8 @@ function methods() {
       this.plan = null;
       const npc = character?.getAsNpc?.();
       const fight = npc?.__ggFight;
-      // The Echo gargoyles attack on their fight's tick (EchoFight.GrotesqueGuardians.js).
+      // The Echo gargoyles attack on their fight's tick (EchoFight.GrotesqueGuardians.js), with their own sounds.
+      this.ownSounds = !!npc?.__ggEcho;
       if (!fight || fight.stopped || npc.__ggEcho || fight.phase === 2 || fight.phase === 4) {
         character.getCombat().setAttackDelay(2);
         return;
@@ -145,6 +151,11 @@ function methods() {
   }
 
   class DuskCombat extends CombatMethod {
+    /** The Echo gargoyles' attacks send their own sounds, so the table's attack sound is not added. */
+    playsOwnAttackSound() {
+      return this.ownSounds === true;
+    }
+
     hits(character, target) {
       return hitsFor(this, character, target);
     }
@@ -153,6 +164,8 @@ function methods() {
       this.plan = null;
       const npc = character?.getAsNpc?.();
       const fight = npc?.__ggFight;
+      // The Echo fight plays its own attack sounds (EchoFight.GrotesqueGuardians.js).
+      this.ownSounds = !!npc?.__ggEcho;
       if (!fight || fight.stopped) return;
       if (npc.__ggEcho) {
         character.getCombat().setAttackDelay(2);

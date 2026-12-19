@@ -231,7 +231,8 @@ function obtain(player, itemId, amount = 1, { ensure = false, silent = false } =
   player.getPacketSender().sendConfig(VARP.UNSYNCED, total);
   if (!silent) announce(player, itemId);
   // "collection-log:new-item" { player, itemId }: a newly earned item the player is told about (a clan broadcast).
-  if (!silent && !ensure) pluginApi.emitCustomEvent("collection-log:new-item", { player, itemId });
+  // An `ensure` that is not silent is a pet announcing itself (Pets.plugin.js): told as well.
+  if (!silent) pluginApi.emitCustomEvent("collection-log:new-item", { player, itemId });
   const list = recent(player);
   list.unshift([itemId, today()]);
   player.setAttribute(RECENT_ATTRIBUTE, list.slice(0, RECENT_SIZE));

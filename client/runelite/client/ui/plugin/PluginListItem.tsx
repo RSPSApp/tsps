@@ -9,6 +9,7 @@ export interface PluginListItemProps {
     name: string;
     description?: string;
     failure?: string;
+    status?: string;
     /** Absent for rows that can't be pinned (the client's own settings, always first). */
     pinned?: boolean;
     onPin?: (pinned: boolean) => void;
@@ -28,6 +29,7 @@ export function PluginListItem({
     name,
     description,
     failure,
+    status,
     pinned,
     onPin,
     enabled,
@@ -93,7 +95,13 @@ export function PluginListItem({
                     )}
                 </span>
             </div>
-            {failure ? <span className="rl-plugin-item-failure">Failed: {failure}</span> : null}
+            {status ? <span className="rl-plugin-item-status" role="status">{status}</span> : null}
+            {failure ? (
+                <span className="rl-plugin-item-failure" role="alert">
+                    Failed: {failure}{" "}
+                    {onToggle ? <button type="button" onClick={() => onToggle(true)}>Retry</button> : null}
+                </span>
+            ) : null}
         </div>
     );
 }

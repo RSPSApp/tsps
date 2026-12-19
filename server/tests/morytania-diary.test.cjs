@@ -98,13 +98,15 @@ function createPlayer({ x = 3500, y = 3500, z = 0, equipment = [], weapon = null
   }));
   if (weapon) items[Equipment.WEAPON_SLOT] = { getId: () => weapon.id, getDefinition: () => ({ getName: () => weapon.name }) };
   const sender = { sendVarbit: (id, value) => varbits.push([id, value]) };
+  const messages = [];
   const player = {
     varbits,
+    messages,
     getAttribute: (key) => attributes.get(key),
     setAttribute: (key, value) => attributes.set(key, value),
     getLocation: () => new Location(x, y, z),
     getPacketSender: () => sender,
-    sendMessage() {},
+    sendMessage(message) { messages.push(String(message)); },
     isRegistered: () => true,
     isPlayer: () => true,
     getDialogueManager: () => ({ startDialogues() {} }),
@@ -246,8 +248,10 @@ test("hard: mahogany needs the chop before the burn, both on Mos Le'Harmless", (
   emit("firemaking:success", { player, itemId: ItemIdentifiers.MAHOGANY_LOGS });
   assert.ok(!has(player, "chop-and-burn-some-mahogany-logs-on-mos-le-harml"), "burn alone does not count");
   emit("woodcutting:success", { player, logId: ItemIdentifiers.MAHOGANY_LOGS, logAmount: 1 });
+  assert.deepEqual(player.messages, ["<col=0040ff>Achievement Diary Stage Task - Current stage: 1.</col>"]);
   emit("firemaking:success", { player, itemId: ItemIdentifiers.MAHOGANY_LOGS });
   assert.ok(has(player, "chop-and-burn-some-mahogany-logs-on-mos-le-harml"));
+  assert.equal(player.messages.filter((message) => message.includes("Achievement Diary Stage Task")).length, 1);
 
   const elsewhere = createPlayer({ x: 3200, y: 3200 });
   emit("woodcutting:success", { player: elsewhere, logId: ItemIdentifiers.MAHOGANY_LOGS, logAmount: 1 });

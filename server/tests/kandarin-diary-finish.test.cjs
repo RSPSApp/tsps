@@ -9,6 +9,7 @@ const { Player } = require("../dist/game/entity/impl/player/Player");
 const { PluginManager } = require("../dist/plugins/PluginManager");
 const { Item } = require("../dist/game/model/Item");
 const plugin = require("../plugins/achievements/diaries/KandarinDiaryFinish.AchievementDiaries");
+const Progress = require("../plugins/achievements/diaries/Progress.AchievementDiaries");
 const core = PluginManager.getCoreApi();
 const T = plugin._test;
 
@@ -28,6 +29,7 @@ function fixture(t) {
   const api = {
     core,
     persistAttribute() {},
+    onPlayerLogin() {},
     onCustomEvent(name, handler) {
       const list = handlers.get(name) ?? [];
       list.push(handler);
@@ -42,11 +44,14 @@ function fixture(t) {
     registerArea(area) { this.area = area; },
     sendMultiChatboxPrompt() {},
   };
+  player.messages = [];
+  player.sendMessage = (message) => player.messages.push(String(message));
+  Progress(api);
   plugin.register(api);
   api.onCustomEvent("diary:task", (event) => {
     if (event.diary === "kandarin") tasks.push(event.task);
   });
-  return { player, api, tasks };
+  return { player, api, tasks, messages: player.messages };
 }
 
 function add(player, id, amount = 1) {
@@ -79,6 +84,7 @@ test("bass must be caught and then cooked in Catherby; another diary task resets
   const f = fixture(t);
   at(f.player, 2840, 3430);
   T.fishingSuccess({ player: f.player, itemId: T.RAW_BASS });
+  assert.deepEqual(f.messages, ["<col=0040ff>Achievement Diary Stage Task - Current stage: 1.</col>"]);
   T.cookingSuccess({ player: f.player, itemId: T.BASS });
   assert.deepEqual(f.tasks, [T.TASK.bass]);
 
@@ -175,9 +181,12 @@ test("super antipoison starts with mixing a clean irit into water, without an ex
 test("yew longbow needs a Seers yew log, an unstrung bow and stringing, all around Seers", (t) => {
   const f = fixture(t);
   at(f.player, 2700, 3460);
+  const stage = (number) => `<col=0040ff>Achievement Diary Stage Task - Current stage: ${number}.</col>`;
   T.woodcuttingSuccess({ player: f.player, logId: T.YEW_LOGS });
   T.fletchingMade({ player: f.player, itemId: T.YEW_LONGBOW_U });
+  T.fletchingMade({ player: f.player, itemId: T.YEW_LONGBOW_U });
   assert.equal(f.tasks.length, 0);
+  assert.deepEqual(f.messages, [stage(1), stage(2)], "another unstrung bow does not repeat stage 2");
   T.fletchingMade({ player: f.player, itemId: T.YEW_LONGBOW });
   assert.deepEqual(f.tasks, [T.TASK.yewLongbow]);
 });
@@ -187,26 +196,47 @@ test("five sharks need five Catherby catches, five gauntlet cooks and reset on a
   at(f.player, 2840, 3430);
   f.player.getEquipment().setItem(core.Equipment.HANDS_SLOT, new Item(T.COOKING_GAUNTLETS, 1));
   for (let i = 0; i < 5; i++) T.fishingSuccess({ player: f.player, itemId: T.RAW_SHARK });
-  for (let i = 0; i < 4; i++) T.cookingSuccess({ player: f.player, itemId: T.SHARK });
+  for (let i = 0; i < 4; i++) {
+    T.cookingSuccess({ player: f.player, itemId: T.SHARK });
+    if (i === 0) T.fishingSuccess({ player: f.player, itemId: T.RAW_SHARK });
+  }
   assert.equal(f.tasks.length, 0);
+  assert.deepEqual(f.messages, Array.from({ length: 9 }, (_, index) =>
+    `<col=0040ff>Achievement Diary Stage Task - Current stage: ${index + 1}.</col>`),
+  "each of the five catches and first four cooks prints the next stage; an extra catch adds none");
   T.cookingSuccess({ player: f.player, itemId: T.SHARK });
   assert.deepEqual(f.tasks, [T.TASK.sharks]);
+  assert.equal(f.messages.filter((message) => message.includes("Achievement Diary Stage Task")).length, 9);
 
   const noGauntlets = fixture(t);
   at(noGauntlets.player, 2840, 3430);
   T.fishingSuccess({ player: noGauntlets.player, itemId: T.RAW_SHARK });
   T.cookingSuccess({ player: noGauntlets.player, itemId: T.SHARK });
   assert.equal(noGauntlets.tasks.length, 0);
+
+  const replacement = fixture(t);
+  at(replacement.player, 2840, 3430);
+  for (let i = 0; i < 5; i++) T.fishingSuccess({ player: replacement.player, itemId: T.RAW_SHARK });
+  T.cookingSuccess({ player: replacement.player, itemId: T.SHARK });
+  replacement.player.getEquipment().setItem(core.Equipment.HANDS_SLOT, new Item(T.COOKING_GAUNTLETS, 1));
+  for (let i = 0; i < 4; i++) T.cookingSuccess({ player: replacement.player, itemId: T.SHARK });
+  T.fishingSuccess({ player: replacement.player, itemId: T.RAW_SHARK });
+  T.cookingSuccess({ player: replacement.player, itemId: T.SHARK });
+  assert.deepEqual(replacement.tasks, [T.TASK.sharks], "a replacement catch still lets the fifth gauntlet cook complete the task");
+  assert.deepEqual(replacement.messages.filter((message) => message.includes("Achievement Diary Stage Task")),
+    Array.from({ length: 9 }, (_, index) =>
+      `<col=0040ff>Achievement Diary Stage Task - Current stage: ${index + 1}.</col>`),
+    "the replacement catch does not print a tenth stage");
 });
 
 test("water obelisk grapple credits only the grapple landing on the Catherby shore", (t) => {
   const f = fixture(t);
-  at(f.player, 2840, 3434);
+  at(f.player, 2841, 3433);
   T.agilityObstacle({ player: f.player, shortcut: "Crossbow Tree", method: "grapple" });
   assert.deepEqual(f.tasks, [T.TASK.waterObelisk]);
 
   const barehanded = fixture(t);
-  at(barehanded.player, 2840, 3434);
+  at(barehanded.player, 2841, 3433);
   T.agilityObstacle({ player: barehanded.player, shortcut: "Crossbow Tree", method: "barehanded" });
   assert.equal(barehanded.tasks.length, 0);
 

@@ -347,25 +347,12 @@ module.exports = function registerTearsOfGuthixQuest(api) {
     return null;
   }
 
-  /** Wiki: 49 Firemaking with 43 quest points (20 Mining and 20 Crafting gate the cave). */
-  const START_REQUIRED_SKILLS = [
-    { skill: Skill.FIREMAKING, level: 49, label: "Firemaking" },
-    { skill: Skill.MINING, level: MIN_MINING_LEVEL, label: "Mining" },
-    { skill: Skill.CRAFTING, level: MIN_CRAFTING_LEVEL, label: "Crafting" },
-  ];
-
-  function missingStartSkillRequirements(player) {
-    const skills = player.getSkillManager();
-    return START_REQUIRED_SKILLS.filter((requirement) => skills.getMaxLevel(requirement.skill) < requirement.level);
-  }
-
-  function notifyStartSkillRequirements(player) {
-    for (const requirement of missingStartSkillRequirements(player)) {
-      player.sendMessage(
-        `You need a ${requirement.label} level of at least ${requirement.level} to start this quest.`
-      );
-    }
-  }
+  /*
+   * Wiki (Tears_of_Guthix, requirements): 43 Quest Points is the only start requirement
+   * ("Questreqstart|yes"); 49 Firemaking, 20 Crafting and 20 Mining are "Boostable|yes",
+   * "Questreqstart|no". Mining and Crafting are checked against the boostable current level
+   * where they are used (the rock and the bowl); Firemaking lights the lantern.
+   */
 
   /** "Yes." to "Start the Tears of Guthix quest?": a player who cannot start it hears no story. */
   function handleStartHook(hook) {
@@ -375,18 +362,13 @@ module.exports = function registerTearsOfGuthixQuest(api) {
     if (questPoints(player) < MIN_QUEST_POINTS) {
       player.sendMessage(`You need at least ${MIN_QUEST_POINTS} Quest Points to start this quest.`);
       hook.end = true;
-      return;
-    }
-    if (missingStartSkillRequirements(player).length > 0) {
-      notifyStartSkillRequirements(player);
-      hook.end = true;
     }
   }
 
   /** The camera pan (CAMERA_PAN_STEP_ID): the quest starts here, with the start message and the pan. */
   function startQuest(player) {
     if (quest.getStage(player) !== STAGE_NOT_STARTED) return;
-    if (questPoints(player) < MIN_QUEST_POINTS || missingStartSkillRequirements(player).length > 0) return;
+    if (questPoints(player) < MIN_QUEST_POINTS) return;
     quest.setStage(player, STAGE_STONE_BOWL);
     player.sendMessage(questStartMessage(player, quest.name));
     player.getPacketSender().sendCameraMoveTo(CAMERA_PAN.x, CAMERA_PAN.y, CAMERA_PAN.height,

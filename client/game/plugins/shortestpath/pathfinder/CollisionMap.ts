@@ -1,3 +1,4 @@
+import type { AStarFrontier } from "./AStarFrontier";
 import { packWorldPoint, unpackWorldPlane, unpackWorldX, unpackWorldY } from "../WorldPointUtil";
 import { abstractKindFromWildernessLevel, maxWildernessLevelOf, type NodeGraph } from "./NodeGraph";
 import { EMPTY_TRANSPORTS, isUsableAtWildernessLevel, type PathfinderConfig } from "./PathfinderConfig";
@@ -64,16 +65,16 @@ export class CollisionMap {
     }
 
     getNeighbors(node: number, visited: VisitedTiles, config: PathfinderConfig, wildernessLevel: number,
-        targetInWilderness: boolean, graph: NodeGraph): number[] {
+        targetInWilderness: boolean, graph: NodeGraph, frontier?: AStarFrontier): number[] {
         return graph.isTile(node)
-            ? this.getTileNeighbors(node, visited, config, wildernessLevel, graph)
+            ? this.getTileNeighbors(node, visited, config, wildernessLevel, graph, frontier)
             : this.getAbstractNodeNeighbors(node, visited, config, targetInWilderness, graph);
     }
 
     // A walkable tile's neighbours: transports from it, the global-teleport node (once per
     // wilderness bucket), and the tiles it can walk to.
     private getTileNeighbors(node: number, visited: VisitedTiles, config: PathfinderConfig, wildernessLevel: number,
-        graph: NodeGraph): number[] {
+        graph: NodeGraph, frontier?: AStarFrontier): number[] {
         const packed = graph.packed(node);
         const x = unpackWorldX(packed), y = unpackWorldY(packed), z = unpackWorldPlane(packed);
         const neighbors = this.neighbors;
@@ -121,7 +122,7 @@ export class CollisionMap {
         for (let i = 0; i < 8; i++) {
             const [dx, dy] = ORDINAL[i];
             const neighbor = packWorldPoint(x + dx, y + dy, z);
-            if (visited.get(neighbor)) continue;
+            if (visited.get(neighbor) || frontier?.skipWalk(node, neighbor)) continue;
             if (t[i]) {
                 neighbors.push(graph.createTile(neighbor, node));
             } else if (Math.abs(dx + dy) === 1 && this.isBlocked(x + dx, y + dy, z)) {
@@ -129,6 +130,7 @@ export class CollisionMap {
                 for (const transport of config.transports.get(neighbor) ?? EMPTY_TRANSPORTS) {
                     if (!isUsableAtWildernessLevel(transport, wildernessLevel) || visited.get(transport.origin)) continue;
                     neighbors.push(graph.createTile(transport.origin, node));
+                    if (frontier) break;
                 }
             }
         }

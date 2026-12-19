@@ -1041,3 +1041,28 @@ test("the teleport special's jumps and its clouds' steps stay in view, as captur
   assert.equal(cloud.isTeleportingWithoutJump(), true, "the step goes out with the jump flag clear");
   fight.clouds = [];
 });
+
+test("the kill's late HUD hide leaves a boss HUD the player opened meanwhile alone", t => {
+  const { fight, player, tasks } = nativeFight(t);
+  const log = [];
+  const sender = new Proxy({}, { get: (_, name) => (...args) => { log.push([name, ...args]); return sender; } });
+  t.mock.method(player, "getPacketSender", () => sender);
+  const hud = new Map();
+  require("../plugins/interface/BossHud.plugin").register({ core: nativeCore, onCustomEvent: (name, handler) => hud.set(name, handler) });
+  const emitted = [];
+  t.mock.method(Common.api, "emitCustomEvent", (name, payload) => emitted.push([name, payload]));
+  const { npcs, boss } = Common.data;
+  hud.get("boss-hud:show")({ player, npcId: npcs.final, current: 0, maximum: boss.hitpoints });
+  fight.hud = { npcId: npcs.final, current: 0, maximum: boss.hitpoints };
+  fight.session.spawnMuspah = () => {};
+  const before = tasks.length;
+  fight.finished();
+  hud.get("boss-hud:show")({ player, npcId: 16305, current: 755, maximum: 755 }); // another boss, inside the 4 ticks
+  log.length = 0;
+  for (const task of tasks.slice(before)) if (task.isRunning()) task.execute();
+  const hides = emitted.filter(([name]) => name === "boss-hud:hide");
+  assert.equal(hides.length, 1, "the delayed hide still fires");
+  for (const [, payload] of hides) hud.get("boss-hud:hide")(payload);
+  assert.equal(log.some(([, id]) => id === 2889), false, "no fade-out of the other boss's HUD");
+  assert.equal(log.some(([name, id, value]) => name === "sendConfig" && id === 1683 && value === -1), false, "its npc is not cleared");
+});

@@ -206,7 +206,7 @@ module.exports = function registerTrollRomanceQuest(api) {
 
   const held = (player, itemId, amount = 1) =>
     player.getInventory().getAmount(itemId) >= amount;
-  const agilityLevel = (player) => player.getSkillManager().getMaxLevel(Skill.AGILITY);
+  const agilityLevel = (player) => player.getSkillManager().getCurrentLevel(Skill.AGILITY);
   const wearing = (player, itemId) =>
     player.getEquipment().getItems()[Equipment.WEAPON_SLOT]?.getId?.() === itemId;
 

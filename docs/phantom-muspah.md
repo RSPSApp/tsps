@@ -1,7 +1,8 @@
 # Phantom Muspah
 
 The Phantom Muspah (https://oldschool.runescape.wiki/w/Phantom_Muspah), solo, after Secrets of the
-North. Built from rsprox captures (https://rsprox.net/database), the OSRS Wiki
+North. Built from rsprox captures (https://rsprox.net/database; Leagues V and Grid Master worlds,
+see Sources), the OSRS Wiki
 (`Phantom_Muspah`, `Phantom_Muspah/Strategies`, `Spike_(Phantom_Muspah)`, `Corruption_(status)`,
 `Frozen_cache`) and the cache. It is one plugin, `server/plugins/bosses/PhantomMuspah.plugin.js`,
 with one unit per part in `server/plugins/bosses/phantommuspah/` and its data in
@@ -10,12 +11,18 @@ with one unit per part in `server/plugins/bosses/phantommuspah/` and its data in
 ## Sources
 
 The captures are recordings 1762, 1767, 1774 and 91 (Leagues V, rev 227) and 3282 and 3329 (Grid
-Master, rev 234-235): about 160 kills, plus 1694 for the quest's version of the fight. Every one of
-them is on a Leagues or event world, so the boss's side (ids, animations, graphics, projectiles,
-sounds, varps, the order and timing of everything it does) is taken from them as is. Anything
-that depends on how hard the player hits (how long a form lasts, how often a special fires before
-the next one) is skewed by the relics and taken from the Wiki instead. Where a value below is
-neither captured nor in the Wiki it is marked **estimate**.
+Master, rev 234-235): about 160 kills. Every one of them is on a special world (Leagues V or
+Grid Master), so they are corroboration only, not a main-game source. No normal-world recording
+of the boss exists: the index (checked on 2026-12-19, including the imports from 920001 and 930001
+on) has the Muspah's forms (12077-12082) only in these six recordings. Where the Wiki is silent,
+the boss's side here (ids, animations, graphics, projectiles, sounds, varps, the order and timing
+of everything it does) follows what these special-world recordings show, and a normal-world
+recording should replace them when one appears. Every "capture", "captures" and "captured"
+below means these Leagues V and Grid Master recordings, except recording 1694 (rev 226), a normal-world
+Secrets of the North playthrough used for the quest's version of the fight. Anything that
+depends on how hard the player hits (how long a form lasts, how often a special fires before the
+next one) is skewed by the relics and taken from the Wiki instead. Where a value below is
+neither in these recordings nor in the Wiki it is marked **estimate**.
 
 ## Layout
 
@@ -38,9 +45,9 @@ neither captured nor in the Wiki it is marked **estimate**.
 
 | Step | What happens | Source |
 | --- | --- | --- |
-| Crevice `ghorrock_dungeon_cave_entry` (46597, Enter) at (2908, 10316) | Needs Secrets of the North complete (before that, the quest's own crevice handling runs). Face west; "You enter the icy cavern." in a box with `fade_overlay` [0, 200, 0, 0, 50]; minimap off a tick later; two ticks in, the move into a copy of the lair at (2859, 4259) facing west, the area's music, then the fade back in ([0, 0, 0, 255, 50]) with the box again. | capture (174 attempts) |
-| The instance | All 8x8 chunks of the lair's map square (2816-2879, 4224-4287), planes 0 and 1, unturned. | capture (`build_area`) |
-| Escape crevice `sotn_muspah_escape` (46599) | Placed at (2860, 4258), shape 10, rotation 0, when the boss spawns. Escape takes the player back to (2909, 10317) behind the same fade ("You leave the icy cavern."); Quick-escape at once. | capture (the loc); ours (the trip out and its message: one capture, no response recorded) |
+| Crevice `ghorrock_dungeon_cave_entry` (46597, Enter) at (2908, 10316) | Needs Secrets of the North complete (before that, the quest's own crevice handling runs). Face west; "You enter the icy cavern." in a box with `fade_overlay` [0, 200, 0, 0, 50]; minimap off a tick later; two ticks in, the move into a copy of the lair at (2859, 4259) facing west, the area's music, then the fade back in ([0, 0, 0, 255, 50]) with the box again. | Leagues V/Grid Master capture (174 attempts) |
+| The instance | All 8x8 chunks of the lair's map square (2816-2879, 4224-4287), planes 0 and 1, unturned. | Leagues V/Grid Master capture (`build_area`) |
+| Escape crevice `sotn_muspah_escape` (46599) | Placed at (2860, 4258), shape 10, rotation 0, when the boss spawns. Escape takes the player back to (2909, 10317) behind the same fade ("You leave the icy cavern."); Quick-escape at once. | Leagues V/Grid Master capture (the loc); ours (the trip out and its message: one Leagues V/Grid Master capture, no response recorded) |
 | Logging out, teleporting, dying | Ends the instance. A player saved inside logs back in by the crevice. A death is a normal death; the grave appears outside the lair (Wiki), and what fell on the lair's floor (the supply pile) is carried out to the crevice with it. | Wiki (the grave); ours (the floor) |
 
 Sergeant Raymond stands at (2910, 10315, 0) facing north. The cache spawns his base form
@@ -57,7 +64,7 @@ the icy cavern." (type 115) and the existing travel sequence. Subsequent Enters 
 Both flags persist across logout. The active cache places them at bits 2 and 5 of
 `sotn_secondary` (3743).
 
-This is visible in [227/91](https://rsprox.net/download/91) (Leagues V, ticks 8074,
+This is visible, special-world and corroboration only, in [227/91](https://rsprox.net/download/91) (Leagues V, ticks 8074,
 8082–8096, 8098–8104) and [234/3282](https://rsprox.net/download/3282) (Grid Master,
 ticks 5325, 5358–5372, 5373–5381, and 5517–5522 for direct entry). In
 [227/1762](https://rsprox.net/download/1762) (Leagues V), both flags were already set
@@ -85,9 +92,9 @@ freeze resistance); the teleporting form can't be attacked.
 
 | Attack | What happens | Source |
 | --- | --- | --- |
-| Ranged | Seq 9922; projectile 2329 (start 26, end 60, angle 5, progress 244, heights 32 to 25); sounds 6705 (delay 2), 6787 (21), 6692 (22); the hit lands 2 ticks later, with spot 2293 (delay 60) and sound 6774 when it hits. | capture (608 hits) |
-| Magic | Seq 9918 with spot 2319 and sounds 6731 (2), 6680 (3), 6813 (11), 6662 (22), 6846 (80), 6843 (81), 6802 (83), 6753 (87), 6685 (88); two ticks later projectile 2327 (start 24, end 54, angle 5, heights 100 to 24) with sound 6730 (24); the hit lands 4 ticks after the attack, spot 2328 (height 124). Protect from Magic blocks it; otherwise it corrupts. | capture (132 hits); Wiki |
-| Melee | Seq 9920 with spot 2320 and sound 6674 (delay 30); the hit lands a tick later. Stab. It hits harder, even through Protect from Melee, the longer the Muspah has stood still: **estimate**, +1 max hit and 5% through prayer per still tick, up to +20 and 50%. | capture; Wiki (qualitative) |
+| Ranged | Seq 9922; projectile 2329 (start 26, end 60, angle 5, progress 244, heights 32 to 25); sounds 6705 (delay 2), 6787 (21), 6692 (22); the hit lands 2 ticks later, with spot 2293 (delay 60) and sound 6774 when it hits. | Leagues V/Grid Master capture (608 hits) |
+| Magic | Seq 9918 with spot 2319 and sounds 6731 (2), 6680 (3), 6813 (11), 6662 (22), 6846 (80), 6843 (81), 6802 (83), 6753 (87), 6685 (88); two ticks later projectile 2327 (start 24, end 54, angle 5, heights 100 to 24) with sound 6730 (24); the hit lands 4 ticks after the attack, spot 2328 (height 124). Protect from Magic blocks it; otherwise it corrupts. | Leagues V/Grid Master capture (132 hits); Wiki |
+| Melee | Seq 9920 with spot 2320 and sound 6674 (delay 30); the hit lands a tick later. Stab. It hits harder, even through Protect from Melee, the longer the Muspah has stood still: **estimate**, +1 max hit and 5% through prayer per still tick, up to +20 and 50%. | Leagues V/Grid Master capture; Wiki (qualitative) |
 
 ## Form switches
 
@@ -101,19 +108,19 @@ spot 2334, and a wave of spikes.
 
 | Step | What happens | Source |
 | --- | --- | --- |
-| Warning | Spot 2335 on each tile. | capture |
-| Rising (2 ticks later) | Loc `muspah_spike_pre` (46693), spot 2324; a player on the tile is knocked to a free neighbouring tile (seq 1114, an exact move over 29 cycles), hit, and the Muspah heals 75% of it. | capture (290 knock-backs); Wiki (heal) |
-| Up (3 ticks after the warning) | Loc `muspah_spike` (46695), random rotation; sounds 1678 and 6780 and a camera shake. | capture |
-| Under the Muspah | The Muspah walks over spikes and they rise under it. A standing spike it covers is `muspah_spike_invisible` (46698) from two ticks after it walks or jumps on (one standing up under it: a tick after it stands), and `muspah_spike` again on the tick it walks off, or a tick after it jumps off. | capture (36 of 551 melee steps onto a spike, 63 rising under it, 907 of 999 placements of 46698 under it; in 1762: covered two ticks after it arrives 22 of 23, a tick after standing up under it 47 of 47, shown on the tick it walks off 15 of 15 and a tick after it jumps off 92 of 92: recordings 1762 and 3282, `scripts/rsprox-muspah.mjs`) |
-| Stepping on one | Spikes block nothing (none of the spike locs has collision in the cache). A player runs over one untouched (a run's middle tile); a player who ends a move on one is knocked off it the next tick, as by a rising spike, and the Muspah heals. | capture (6 runs over a standing spike, 5 landings each knocked off the tick after: recordings 1762 and 3282, `scripts/rsprox-muspah.mjs`) |
-| Despawn | `invisible_type8_nonblocking` (29733) and `muspah_spike_post` (46694) with spot 2325, then removed. | capture |
+| Warning | Spot 2335 on each tile. | Leagues V/Grid Master capture |
+| Rising (2 ticks later) | Loc `muspah_spike_pre` (46693), spot 2324; a player on the tile is knocked to a free neighbouring tile (seq 1114, an exact move over 29 cycles), hit, and the Muspah heals 75% of it. | Leagues V/Grid Master capture (290 knock-backs); Wiki (heal) |
+| Up (3 ticks after the warning) | Loc `muspah_spike` (46695), random rotation; sounds 1678 and 6780 and a camera shake. | Leagues V/Grid Master capture |
+| Under the Muspah | The Muspah walks over spikes and they rise under it. A standing spike it covers is `muspah_spike_invisible` (46698) from two ticks after it walks or jumps on (one standing up under it: a tick after it stands), and `muspah_spike` again on the tick it walks off, or a tick after it jumps off. | Leagues V/Grid Master capture (36 of 551 melee steps onto a spike, 63 rising under it, 907 of 999 placements of 46698 under it; in 1762: covered two ticks after it arrives 22 of 23, a tick after standing up under it 47 of 47, shown on the tick it walks off 15 of 15 and a tick after it jumps off 92 of 92: recordings 1762 and 3282, `scripts/rsprox-muspah.mjs`) |
+| Stepping on one | Spikes block nothing (none of the spike locs has collision in the cache). A player runs over one untouched (a run's middle tile); a player who ends a move on one is knocked off it the next tick, as by a rising spike, and the Muspah heals. | Leagues V/Grid Master capture (6 runs over a standing spike, 5 landings each knocked off the tick after: recordings 1762 and 3282, `scripts/rsprox-muspah.mjs`) |
+| Despawn | `invisible_type8_nonblocking` (29733) and `muspah_spike_post` (46694) with spot 2325, then removed. | Leagues V/Grid Master capture |
 
 Waves:
 
-- **Spawn:** two spikes near the arena's edge as the Muspah appears. capture
-- **Form switch:** one more tile next to each existing cluster and one under the player. capture
+- **Spawn:** two spikes near the arena's edge as the Muspah appears. Leagues V/Grid Master capture
+- **Form switch:** one more tile next to each existing cluster and one under the player. Leagues V/Grid Master capture
 - **After the shield:** every fourth attack, one under the player and a growing number next to the
-  existing clusters, so the arena slowly fills. capture (the timing); **estimate** (how many).
+  existing clusters, so the arena slowly fills. Leagues V/Grid Master capture (the timing); **estimate** (how many).
 
 Knock-back damage: the captures cluster at 9-15. **estimate**: 9-15.
 
@@ -136,8 +143,8 @@ comes back 2 ticks after its own sink as `muspah_spike_follow` (46697) (captured
 diagonally and never through a standing spike, with spot 2326 and area sounds 6686 and 6764
 (delay 30) each step; the tile it left clears on the same tick. Reaching the player knocks them
 back like a rising spike. After 34 ticks, or when the shield goes up, they harden where they stand
-into ordinary spikes. capture; Wiki (34 ticks, the shield ending them: the 22 July 2026 update.
-Every capture predates it and shows the old 50 ticks, with the spikes moving through the shield). Damage: **estimate** 9-15, as the other spikes.
+into ordinary spikes. Leagues V/Grid Master capture; Wiki (34 ticks, the shield ending them: the 22 July 2026 update.
+Every Leagues V and Grid Master capture predates it and shows the old 50 ticks, with the spikes moving through the shield). Damage: **estimate** 9-15, as the other spikes.
 
 ### Lightning clouds
 
@@ -146,11 +153,11 @@ Every capture predates it and shows the old 50 ticks, with the spikes moving thr
 tick it jumps every tick through the same eight tiles, (2854, 4257), (2840, 4263), (2845, 4249),
 (2852, 4263), (2838, 4257), (2851, 4251), (2846, 4262), (2839, 4250), twenty jumps in all, each
 with seq 9930, spot 2333, sound 6820, and facing the arena's centre (2847, 4258). It lands on
-(2852, 4263) with seq 9932 and spot 2334 in the form it left. capture (every recorded teleport).
+(2852, 4263) with seq 9932 and spot 2334 in the form it left. Leagues V/Grid Master capture (every recorded teleport).
 
 Each jump sends up to four lightning clouds (NPC 12083, `muspah_projectile`) from tiles between
 it and the centre, heading away from it; they step a tile a tick until the arena's edge stops
-them, then play seq 9948 and go. A cloud on the player's tile hits for up to 20. capture (the
+them, then play seq 9948 and go. A cloud on the player's tile hits for up to 20. Leagues V/Grid Master capture (the
 clouds); Wiki (20).
 
 The Muspah's Defence cannot be reduced below 125; reductions persist across forms until the shield rises and restores it to 200 (Wiki).
@@ -164,29 +171,29 @@ seq 9932 and spot 2334; two ticks later seq 9925 with spot 2322 and sounds 6744,
 map animations on every tile, 3 cycles further per tile (`projectile_muspah_attack_explode_03`
 2330 and the darker 2331). Tiles behind a spike, as seen from the centre, get none and are safe.
 Elsewhere up to 80 typeless damage and corruption, on the release tick itself (captured: 90 of
-95 hits). Three ticks later the shielded form. capture;
+95 hits). Three ticks later the shielded form. Leagues V/Grid Master capture;
 Wiki (80).
 
 Shield skip: damage that would kill it during the shockwave's wind-up is undone, and it stays on
-the hitpoints it had (capture: 9 to 0 to 9). If its hitpoints reach 0 between the teleport and the
+the hitpoints it had (Leagues V/Grid Master capture: 9 to 0 to 9). If its hitpoints reach 0 between the teleport and the
 wind-up, the shield is skipped and it is left on 1 hitpoint (Wiki).
 
 | Shielded | What happens | Source |
 | --- | --- | --- |
-| The shield | 75 points, shown on the HUD (`hpbar_hud_basehp` 75, npc 12079) and the head bar. Regular hits do nothing ("The Phantom Muspah's prayer shield mitigates regular damage."). | capture; Wiki |
-| Draining it | 2 points after each of its attacks; a player hit with Smite on drains a quarter of the hit (the prayer-drain hitsplat, 60). | Wiki; capture (the hitsplat) |
+| The shield | 75 points, shown on the HUD (`hpbar_hud_basehp` 75, npc 12079) and the head bar. Regular hits do nothing ("The Phantom Muspah's prayer shield mitigates regular damage."). | Leagues V/Grid Master capture; Wiki |
+| Draining it | 2 points after each of its attacks; a player hit with Smite on drains a quarter of the hit (the prayer-drain hitsplat, 60). | Wiki; Leagues V/Grid Master capture (the hitsplat) |
 | Clear Mind | A landed enchanted sapphire bolt or enchanted sapphire dragon bolt proc drains one tenth of the shielded form's current Ranged level, rounded down (33 at 336 Ranged). This uses the existing 25% PvM proc chance after accuracy (27.5% with the Kandarin Hard Diary). | [Sapphire bolts (e)](https://oldschool.runescape.wiki/w/Special:PermanentLink/15374764), [Muspah strategies](https://oldschool.runescape.wiki/w/Special:PermanentLink/15403077) |
 | Soul Split | It heals half of the damage it deals, rounded down. | Wiki |
-| Breaking it | The post-shield form (12080) with sound 6805, the HUD back to hitpoints, and a wave of spikes. Homing spikes still moving harden. | capture; Wiki |
+| Breaking it | The post-shield form (12080) with sound 6805, the HUD back to hitpoints, and a wave of spikes. Homing spikes still moving harden. | Leagues V/Grid Master capture; Wiki |
 
 ## Corruption
 
 | Tick | What happens | Source |
 | --- | --- | --- |
-| 0 | "You have been corrupted!" (pink); varbits `corruption_target_iterations` (12142) 3, `corruption_current_iterations` (12141) 1, `corruption_base_damage` (12140) 3 from the magic attack, 4 from the shockwave. | capture |
-| 10, 20 | current iterations 2, 3 | capture |
-| 11, 21 | Prayer drained by base x 1, then base x 2, with the corruption hitsplat (0). | capture |
-| 30 | The varbits back to 0, "You are no longer afflicted with corruption.", the last drain (base x 3). | capture |
+| 0 | "You have been corrupted!" (pink); varbits `corruption_target_iterations` (12142) 3, `corruption_current_iterations` (12141) 1, `corruption_base_damage` (12140) 3 from the magic attack, 4 from the shockwave. | Leagues V/Grid Master capture |
+| 10, 20 | current iterations 2, 3 | Leagues V/Grid Master capture |
+| 11, 21 | Prayer drained by base x 1, then base x 2, with the corruption hitsplat (0). | Leagues V/Grid Master capture |
+| 30 | The varbits back to 0, "You are no longer afflicted with corruption.", the last drain (base x 3). | Leagues V/Grid Master capture |
 
 A new corruption while one runs starts it again.
 
@@ -195,15 +202,16 @@ A new corruption while one runs starts it again.
 At 0 hitpoints, seq 9941. Five ticks later "Your Phantom Muspah kill count is: N." (varp
 `total_muspah_kills` 3752), the fight's length against the personal best ("Fight duration: m:ss.SS
 (new personal best)" or "... Personal best: ..."; m:ss to the nearest second with precise timing
-off, as Grid Master's "0:35"), and the loot on its centre tile. capture. The HUD fades 4 ticks
-after the kill count and clears 4 ticks after that (capture).
+off, as Grid Master's "0:35"), and the loot on its centre tile. Leagues V/Grid Master capture. The HUD fades 4 ticks
+after the kill count and clears 4 ticks after that (Leagues V/Grid Master capture). Ours: that late hide names the Muspah's
+npc, so a boss HUD the player opened in those 4 ticks stays.
 The next Muspah spawns 30 seconds later (Wiki; the Leagues and Grid Master captures show the next
 one 20 ticks after the kill count, 25 after seq 9941).
 
 Loot is the Wiki table in `npc-drops.json`, plus:
 
 - Charged ice: guaranteed for a kill under 3:00 when the player doesn't have one or a Muphin that
-  has used one (Wiki). "Untradeable drop: Charged ice" (capture) comes from the loot drop notification, after the other drop lines.
+  has used one (Wiki). "Untradeable drop: Charged ice" (Leagues V/Grid Master capture) comes from the loot drop notification, after the other drop lines.
 - A Venator shard comes with no other main-table loot (Wiki).
 - The frozen cache opens into the Wiki's table (pre-roll 1/50: another cache, Ancient icon,
   Venator shard), with "You open the frozen cache and find... another frozen cache inside! How
@@ -228,11 +236,12 @@ The quest's creature is this fight in the quest's own copy of the lair. The ques
 `phantom-muspah:strange-creature` (`{ player, area, onDefeated }`); `strangeCreature` in the data
 file replaces the Muspah's values: ids 12073-12076, 550 hitpoints, a melee start, specials at 412
 and 275 (clouds first) and the shockwave at 110. It gives no kill count or loot and never dies: the
-killing blow hands over to the quest. Source: capture 1694 (ticks 7956-8260) and the Wiki
+killing blow hands over to the quest. Source: normal-world recording
+226/1694 (ticks 7956-8260) and the Wiki
 (`Secrets_of_the_North`); the form-switch thresholds are an **estimate**.
 
 Where the two differ the Wiki's numbers are used: the Quest infobox gives the shielded and
-post-shield forms an attack speed of 6 and the post-shield form a magic max of 33, while the capture
+post-shield forms an attack speed of 6 and the post-shield form a magic max of 33, while recording 1694
 shows attacks every 5 ticks (8176-8216 shielded, 8224-8249 post-shield). The shielded form's magic
 max is not listed there; 33, as in its other forms, is an **estimate**.
 
@@ -290,6 +299,6 @@ How it all looks (graphics, the overlay, spikes rising and moving) is left to pl
 - Combat Achievements counts the kill from the Muspah's death, so its task messages come before
   the kill count (live sends the kill count first). Counting it by event instead would lose the
   speed and other tasks derived from the fight.
-- Estimates, to check against a capture: the melee form's still-standing bonus, spike and homing
+- Estimates, to check against a normal-world recording: the melee form's still-standing bonus, spike and homing
   spike damage, how many tiles each post-shield growth adds, where clouds start and what they hit
   for.

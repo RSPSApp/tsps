@@ -13,7 +13,6 @@ import {
 } from "../game/settings/allSettingsClient";
 import { PerformanceConfig } from "../game/performance/PerformanceConfig";
 import { initPerformancePolicy, refreshPerformancePolicy } from "../game/performance/PerformancePolicy";
-import { GpuConfig } from "../game/plugins/gpu/GpuConfig";
 import { CacheSystem } from "../rs/cache/CacheSystem";
 import { getCacheLoaderFactory } from "../rs/cache/loader/CacheLoaderFactory";
 import { VarManager } from "../rs/config/vartype/VarManager";
@@ -132,10 +131,10 @@ function client() {
     const { resolveWebGPURenderDistance } = require("../render/webgpu/frameConfig");
     const config = new ConfigManager();
     initPerformancePolicy(config);
-    config.setConfigValue(GpuConfig, "drawDistance", 90);
+    config.setConfiguration("gpu", "drawDistance", 90);
     chooseViewDistance(config, 60);
     assert.equal(config.getConfig(PerformanceConfig).drawDistance(), 60);
-    assert.equal(config.getConfig(GpuConfig).drawDistance(), 90, "the GPU plugin's distance is not overwritten");
+    assert.equal(config.getConfiguration("gpu", "drawDistance"), "90", "the GPU plugin's distance is not overwritten");
 
     let hd = false;
     const osrsClient = { renderDistance: 25, clientPlugins: { gpuSettings: () => undefined, hdEnabled: () => hd } };

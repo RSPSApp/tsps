@@ -132,3 +132,15 @@ test('actual Bank.open and native Price Checker remain open while their follower
     await call(f); assert.notEqual(current(f), n); assert.equal(f.p.getStatus(), status); assert.equal(f.p.getInterfaceId(), modal);
   }
 });
+test('without a pet, Call follower is offered to other followers (follower:call) before "You do not have a follower."', async t => {
+  const f = actor(t), asked = [];
+  const hooks = PM.customEventHooks.get('follower:call') ?? [];
+  const hook = { handler: event => { asked.push(event.player); event.handled = true; } };
+  PM.customEventHooks.set('follower:call', [hook, ...hooks]);
+  t.after(() => PM.customEventHooks.set('follower:call', hooks));
+  await call(f);
+  assert.deepEqual(asked, [f.p]);
+  assert.ok(!f.messages.includes('You do not have a follower.'), 'a follower that answered keeps the pets\' message back');
+  pet(f, undefined, 6); asked.length = 0; await call(f);
+  assert.deepEqual(asked, [], 'a pet out is called as before, without asking');
+});

@@ -146,6 +146,7 @@ function temperatureRun(t, initial, firstCycle = 1) {
   const temperatures = [];
   const sequences = [];
   const sounds = [];
+  const boxes = [];
   const temp = Shared.VARBIT.TEMPERATURE;
   let location = new Location(3370, 11497, 0);
   let cycle = firstCycle;
@@ -164,6 +165,7 @@ function temperatureRun(t, initial, firstCycle = 1) {
     getLocation: () => location,
     getPacketSender: () => packets,
     performAnimation: (animation) => sequences.push(animation.getId()),
+    getDialogueManager: () => ({ startDialogues: (builder) => boxes.push(...[...builder.getDialogues().values()].map((entry) => entry.getText?.())) }),
   };
   t.mock.method(Shared, 'questComplete', () => true);
   t.after(() => Shared.stopWork(player));
@@ -177,6 +179,7 @@ function temperatureRun(t, initial, firstCycle = 1) {
     move: () => { location = new Location(3370, 11498, 0); },
     temperature,
     setTemperature,
+    boxes,
     tick() {
       const before = temperature();
       const passive = cycle % 2 === 0 && before > 0 ? 1 : 0;
@@ -303,6 +306,27 @@ test('the run ends after clamping to 1000, even if the next tick cools the prefo
   assert.deepEqual(run.tick().sounds, []);
   assert.equal(run.temperature(), 999);
 });
+
+// rsprox 923357 (rev 243) ticks 2782 and 3056: the tick after a run reaches 1000 (or 0) dips once more without a sound
+// or a change and opens the "already hot/cold enough" message box.
+for (const [option, station, start, anim, text] of [
+  ['Dunk-preform', 'lava', 900, 827, "The preform is already hot enough. You'll gain nothing from heating it further."],
+  ['Quench-preform', 'waterfall', 100, 832, "The preform is already cold enough. You'll gain nothing from cooling it further."],
+]) {
+  test(`${option} reaching its limit opens the already-enough box on the next tick`, (t) => {
+    const run = temperatureRun(t, start, 2);
+    run[station](option);
+    for (let i = 0; i < 10 && run.boxes.length === 0 && run.temperature() > 0 && run.temperature() < 1000; i++) run.tick();
+    assert.equal(run.temperature(), station === 'lava' ? 1000 : 0);
+    assert.deepEqual(run.boxes, []);
+    const done = run.tick();
+    assert.deepEqual(done.sounds, []);
+    assert.deepEqual(done.sequences, [anim]);
+    assert.deepEqual(run.boxes, [text]);
+    assert.deepEqual(run.tick().sequences, [], 'the run has ended');
+    assert.equal(run.boxes.length, 1);
+  });
+}
 
 test('a same-option click on the clamp tick does not extend the run', (t) => {
   const run = temperatureRun(t, 808, 2);

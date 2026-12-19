@@ -249,7 +249,7 @@ test('the last charge turns the necklace to dust after the batch', async (t) => 
   await use(f, WATER, I.EARTH_RUNE);
   assert.equal(count(f, I.MUD_RUNE), 2, 'that batch still binds');
   assert.equal(f.p.getEquipment().getItems()[core.Equipment.AMULET_SLOT].getId(), -1);
-  assert.ok(f.all().includes('Your Binding necklace has disintegrated.'), f.all().join(' | '));
+  assert.ok(f.all().includes('<col=7f007f>Your Binding necklace has disintegrated.</col>'), f.all().join(' | '));
   assert.equal(f.p.getAttribute(CHARGES) ?? 16, 16, 'a new necklace starts full');
 });
 

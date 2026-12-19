@@ -56,13 +56,18 @@ const busy = new WeakSet();
 const items = () => S.shared.core.ItemIdentifiers;
 
 /** Plays `action` after `ticks` if the player has not moved or started again meanwhile. */
-function stayAndWork(player, ticks, action) {
+function stayAndWork(player, ticks, action, onEnd) {
   const start = player.getLocation().clone();
   busy.add(player);
   S.later(player, ticks, () => {
     busy.delete(player);
+    onEnd?.();
     if (player.getLocation().equals(start)) action();
   });
+}
+
+function sendBusy(player, value) {
+  player.getPacketSender().sendVarbit(S.shared.core.CacheDefinitions.getVarbitId("busy"), value);
 }
 
 function searchTeddyBush({ player, objectId }) {
@@ -322,15 +327,48 @@ function soilRewards() {
   ];
 }
 
+/**
+ * What each find is called (rev 243 recordings 923406, 923298 at a level 1 dig and 923372, 920849,
+ * 923068, 923152 at a level 3 dig: 166 digs). Ours: finds no recording shows keep the generic line.
+ */
+const FIND_TEXT = {
+  ANCIENT_TALISMAN: "a strange talisman", BELT_BUCKLE: "a belt buckle", BLACK_MED_HELM: "a black helmet",
+  BONES: "some bones", BROKEN_ARMOUR: "some old armour", BROKEN_ARROW: "a broken arrow", BROKEN_STAFF: "a broken staff",
+  BRONZE_SPEAR: "a bronze spear", BUTTONS: "some buttons", CERAMIC_REMAINS: "some old pottery", CLAY: "some clay",
+  COINS: "some coins", COPPER_ORE: "some copper ore", DAMAGED_ARMOUR: "some old armour", IRON_KNIFE: "a throwing knife",
+  LEATHER_BOOTS: "some old boots", NEEDLE: "a needle", OLD_TOOTH: "an old tooth", OPAL: "an opal", PIE_DISH: "a pie dish",
+  ROTTEN_APPLE: "a rotten apple", RUSTY_SWORD: "a rusty sword", VASE: "an old vase",
+};
+/** digsite_dig_trowel: every level 1 dig in 923406/923298; none of the level 3 digs plays it. */
+const DIG_SOUND = 2376;
+/** From the click to the find (all 166 recorded digs). */
+const DIG_TICKS = 6;
+
+function findText(itemId) {
+  const I = items();
+  const key = Object.keys(FIND_TEXT).find((name) => I[name] === itemId);
+  return key ? `You find ${FIND_TEXT[key]}.` : "You find something of interest.";
+}
+
+/**
+ * Recorded (243/923406 tick 1684-1690, 923372 tick 4024-4030): the click says "You dig through the earth...",
+ * plays the trowel animation and gives the XP; busy follows; 6 ticks after the click the find arrives with its
+ * own line, and at a level 3 dig "You carefully clean your find with the specimen brush." Nothing: "You find nothing."
+ */
 function digSoil(player, dig) {
   const I = items();
   const { Animation, Skill } = S.shared.core;
   player.performAnimation(new Animation(DIG_ANIMATION));
-  stayAndWork(player, 4, () => {
-    player.getSkillManager().addExperiences(Skill.MINING, dig.xp);
+  player.sendMessage("You dig through the earth...");
+  if (dig.level === 1) player.getPacketSender().sendSound(DIG_SOUND, 1, 0);
+  player.getSkillManager().addExperiences(Skill.MINING, dig.xp);
+  // busy (varbit 12393) goes to 1 the tick after the click and back to 0 on the find tick, in 162 of the 166 recorded
+  // digs; it clears even if the player has moved off, so nobody is left busy.
+  S.later(player, 1, () => sendBusy(player, 1));
+  stayAndWork(player, DIG_TICKS, () => {
     const rewards = dig.level === 3 ? soilRewards() : lowDigRewards(dig.level);
     let reward = rewards[Math.floor(Math.random() * rewards.length)];
-    if (!reward) return void player.sendMessage("You find nothing of interest.");
+    if (!reward) return void player.sendMessage("You find nothing.");
     const dueTalisman = S.stageOf(player) === STAGE.TALISMAN &&
       player.getAttribute(S.EXPERT_LETTER_ATTRIBUTE) !== true && !S.owned(player, I.ANCIENT_TALISMAN);
     // The quest-only talisman slot gives ten coins when no talisman is due.
@@ -338,10 +376,11 @@ function digSoil(player, dig) {
     S.give(player, reward[0], reward[1]);
     if (reward[0] === I.ANCIENT_TALISMAN) {
       S.dialogue(player, S.itemBox(I.ANCIENT_TALISMAN, "You find a strange talisman."));
-    } else {
-      player.sendMessage("You find something of interest.");
+      return;
     }
-  });
+    player.sendMessage(findText(reward[0]));
+    if (dig.level === 3) player.sendMessage("You carefully clean your find with the specimen brush.");
+  }, () => sendBusy(player, 0));
 }
 
 /** Why the tool cannot be used on this dig; true once a line has been said. */

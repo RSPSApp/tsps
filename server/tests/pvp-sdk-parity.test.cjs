@@ -10,6 +10,8 @@ const path = require("node:path");
 const { test, before, after } = require("node:test");
 process.env.DISABLE_PLAYER_BOTS = "1";
 require("../dist/Server").Server.installProductionPathResolver();
+// The shipped world, PvpMode off, whatever world.local.json says: PvP mode hands out the locked prayers.
+require("./helpers/pvp-mode-off.cjs");
 const { CachePipeline } = require("../dist/game/cache/CachePipeline");
 const { PluginManager: PM } = require("../dist/plugins/PluginManager");
 const { Player } = require("../dist/game/entity/impl/player/Player");
@@ -387,6 +389,69 @@ test("a PvP kit's style and free-to-play are read from its gear, and a hotspot d
   assert.equal(buildPvpMetadata({ hotspotId: "edge_mid", style: "range" }).preferredCombatStyle, "range");
 });
 
+test("canPray follows the unlocks the server enforces, so a bot falls back to a prayer it has", () => {
+  const { PvpCombatExecutionNode } = require("../plugins/bots/bot-scripts/pvp/PvpCombatExecutionNode.BotScripts");
+  const bot = fighter("lock");
+  const target = fighter("foe", 1);
+  try {
+    asTurn(playerServer(bot), () => {
+      const S = require("../plugins/bots/bot-scripts/pvp/Game.BotScripts").server();
+      // 99 Prayer and Defence, no Knight Waves and no scroll: the prayer book greys these out.
+      assert.equal(S.queries.canPray(bot, PrayerHandler.PIETY), false);
+      assert.equal(S.queries.canPray(bot, PrayerHandler.CHIVALRY), false);
+      assert.equal(S.queries.canPray(bot, PrayerHandler.RIGOUR), false);
+      assert.equal(S.queries.canPray(bot, PrayerHandler.ULTIMATE_STRENGTH), true);
+      // The client learns an unlock from the varbit the server sends (PrayerUnlocks syncUnlocks).
+      bot.setAttribute("prayer:rigour-unlocked", true);
+      PM.emitCustomEvent("prayer:sync-unlocks", { player: bot });
+      assert.equal(S.queries.canPray(bot, PrayerHandler.RIGOUR), true);
+      bot.setAttribute("prayer:rigour-unlocked", false);
+      PM.emitCustomEvent("prayer:sync-unlocks", { player: bot });
+      assert.equal(S.queries.canPray(bot, PrayerHandler.RIGOUR), false);
+      // A read Deadeye scroll makes the Eagle Eye slot Deadeye, which needs 62 Prayer.
+      bot.getSkillManager().setMaxLevels(core.Skill.PRAYER, 50, false).setCurrentLevels(core.Skill.PRAYER, 50, true);
+      assert.equal(S.queries.canPray(bot, PrayerHandler.EAGLE_EYE), true);
+      bot.setAttribute(PrayerHandler.DEADEYE_UNLOCKED_ATTRIBUTE, true);
+      PM.emitCustomEvent("prayer:sync-unlocks", { player: bot });
+      assert.equal(S.queries.canPray(bot, PrayerHandler.EAGLE_EYE), false);
+      bot.setAttribute(PrayerHandler.DEADEYE_UNLOCKED_ATTRIBUTE, false);
+      PM.emitCustomEvent("prayer:sync-unlocks", { player: bot });
+      bot.getSkillManager().setMaxLevels(core.Skill.PRAYER, 99, false).setCurrentLevels(core.Skill.PRAYER, 99, true);
+      const node = new PvpCombatExecutionNode({});
+      node.reviewPrayers(bot, { pvp: { hotspotId: "edge_mains" } }, target, Date.now(), { confidenceTier: 2 });
+      bot.getSession().processPackets();
+      assert.ok(!PrayerHandler.isActivated(bot, PrayerHandler.PIETY), "locked Piety stays off");
+      assert.ok(!PrayerHandler.isActivated(bot, PrayerHandler.RIGOUR), "locked Rigour stays off");
+    });
+  } finally {
+    cleanup([bot, target]);
+  }
+});
+
+test("asking canPray changes nothing: a Fight Pits champion keeps its skull", () => {
+  const T = require("../plugins/minigames/TzhaarFightPits.plugin")._test;
+  const bot = fighter("champ");
+  try {
+    T.endGame(bot);
+    assert.equal(T.isChampion(bot), true);
+    const said = bot.said.length;
+    asTurn(playerServer(bot), () => {
+      const S = require("../plugins/bots/bot-scripts/pvp/Game.BotScripts").server();
+      // Switching an overhead prayer on would drop the skull; asking whether it could must not.
+      for (const id of [PrayerHandler.PROTECT_FROM_MELEE, PrayerHandler.SMITE, PrayerHandler.PIETY]) S.queries.canPray(bot, id);
+    });
+    bot.getSession().processPackets();
+    assert.equal(T.isChampion(bot), true, "the champion's skull stays");
+    assert.equal(bot.getSkullIconId(), 1, "the red champion skull is still drawn");
+    // A watched client is played its area's music; nothing else is said.
+    assert.deepEqual(bot.said.slice(said).filter((line) => !/^You have unlocked a new music track/.test(line)), [], "no message");
+    assert.ok(!PrayerHandler.isActivated(bot, PrayerHandler.PROTECT_FROM_MELEE));
+  } finally {
+    T.dropChampionSkull({ player: bot });
+    cleanup([bot]);
+  }
+});
+
 test("a standard PvP bot activates an offensive prayer alongside Smite", () => {
   const { PvpCombatExecutionNode } = require("../plugins/bots/bot-scripts/pvp/PvpCombatExecutionNode.BotScripts");
   const bot = fighter("pray");
@@ -516,4 +581,26 @@ test("coordinated PvP outfits fit the wearer and never increase the rolled equip
     assert.equal(kit.equipment.length, 9, kitId);
     assert.ok(kit.equipment.every(({ id }) => data.canWearWithStats(kit.stats, id)), kitId);
   }
+});
+
+test("F2P PKers cover all three styles at pure, adamant and rune Defence with room for finishers", () => {
+  const { eligibleKits, kitStyle } = require("../plugins/bots/bot-scripts/pvp/PvpKits.BotScripts");
+  const { stateKitSetup } = require("../plugins/bots/bot-scripts/pvp/PvpLoadoutPolicy.BotScripts");
+  const buckets = new Map([1, 30, 40].map(def => [def, new Set()]));
+  for (const kit of eligibleKits({ f2p: true })) {
+    const state = { pvp: { kitId: kit.id, profileId: "standard" } };
+    const setup = stateKitSetup(state);
+    assert.ok(buckets.has(setup.skills.defence), kit.id);
+    buckets.get(setup.skills.defence).add(kitStyle(kit));
+    const food = setup.inventory.filter(([id]) => id === I().SWORDFISH || id === I().ANCHOVY_PIZZA);
+    assert.equal(food.length, 22, kit.id);
+    if (kit.magic) {
+      assert.ok(state.pvp.f2pAutocast);
+      const rune = kit.magic.tier === "bolt" ? I().CHAOS_RUNE : I().DEATH_RUNE;
+      assert.ok(setup.inventory.some(([id, amount]) => id === rune && amount === 32), kit.id);
+      assert.ok(setup.equipment.some(([id]) => id === I().STAFF_OF_AIR) ||
+        setup.inventory.some(([id]) => id === I().AIR_RUNE), kit.id);
+    }
+  }
+  for (const styles of buckets.values()) assert.deepEqual(styles, new Set(["melee", "range", "hybrid"]));
 });

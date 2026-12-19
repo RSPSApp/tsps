@@ -4,11 +4,14 @@
  * unaffected. With no charges left it turns into its uncharged form, which fishes like a dragon
  * harpoon. A smouldering stone on a dragon harpoon makes one (75 Fishing and 85 Cooking, not
  * boostable; 200 Fishing and 350 Cooking experience), and a smouldering stone or another dragon
- * harpoon recharges an uncharged one. Harpoons with no charge data yet count as fully charged.
+ * harpoon recharges one, charged or not (InfernalTools.js). Harpoons with no charge data yet count as
+ * fully charged.
  * "Toggle" (Wiki, 14 October 2026 update) turns the cooking off and on for every infernal harpoon the
  * player has; the setting is kept between sessions and doesn't touch the charges. No recording has it,
  * so its messages are ours, worded like the Echo harpoon's (rsprox 543).
  */
+const InfernalTools = require("../InfernalTools");
+
 const COOK_CHANCE = 3;
 const MAX_CHARGES = 5000;
 const CHARGES_META_KEY = "infernal-harpoon";
@@ -19,7 +22,6 @@ const CREATE_XP = Object.freeze({ fishing: 200, cooking: 350 });
 let api = null;
 let core = null;
 let unchargedByCharged = new Map();
-let chargedByUncharged = new Map();
 
 function charges(item) {
   const saved = Number(item.getMetaValue?.(CHARGES_META_KEY)?.charges);
@@ -141,18 +143,6 @@ function makeHarpoon(event) {
   player.sendMessage("You infuse the dragon harpoon with the smouldering stone.");
 }
 
-function rechargeHarpoon(event) {
-  const { player } = event;
-  const slot = slotOf(event, new Set(chargedByUncharged.keys()));
-  const harpoon = player.getInventory().getItems()[slot];
-  if (!harpoon) return;
-  player.getInventory().deleteNumber(otherId(event, slot), 1);
-  harpoon.setId(chargedByUncharged.get(harpoon.getId()));
-  harpoon.setMetaValue(CHARGES_META_KEY, undefined);
-  refresh(player);
-  player.sendMessage(`Your infernal harpoon has been recharged with ${MAX_CHARGES.toLocaleString("en-US")} charges.`);
-}
-
 function attach(pluginApi) {
   api = pluginApi;
   core = api.core;
@@ -162,15 +152,16 @@ function attach(pluginApi) {
     [I.INFERNAL_HARPOON_OR_, I.INFERNAL_HARPOON_UNCHARGED__2],
     [I.INFERNAL_HARPOON_OR__3, I.INFERNAL_HARPOON_UNCHARGED__4],
   ]);
-  chargedByUncharged = new Map([...unchargedByCharged].map(([charged, uncharged]) => [uncharged, charged]));
 
   api.persistAttribute(AUTO_COOK_ATTRIBUTE, true);
   api.onItemAction("Infernal harpoon", { Check: checkCharges, Toggle: toggle });
   api.onItemAction("Infernal harpoon (or)", { Check: checkCharges, Toggle: toggle });
   api.onItemAction("Infernal harpoon (uncharged)", { Toggle: toggle });
   api.onItemOnItem("Smouldering stone", "Dragon harpoon", makeHarpoon, { noted: false });
-  api.onItemOnItem("Smouldering stone", "Infernal harpoon (uncharged)", rechargeHarpoon, { noted: false });
-  api.onItemOnItem("Dragon harpoon", "Infernal harpoon (uncharged)", rechargeHarpoon, { noted: false });
+  InfernalTools.registerRecharge(api, {
+    name: "infernal harpoon", unchargedByCharged, sourceIds: [I.SMOULDERING_STONE, I.DRAGON_HARPOON],
+    metaKey: CHARGES_META_KEY, maxCharges: MAX_CHARGES, skill: core.Skill.FISHING,
+  });
 }
 
 module.exports = { attach, tryCookFish, tryCookKept, charges, MAX_CHARGES, AUTO_COOK_ATTRIBUTE };

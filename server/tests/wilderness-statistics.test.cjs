@@ -138,3 +138,23 @@ test('counts saturate at the native 31-bit limit instead of wrapping the overlay
   assert.equal(killer.getPacketSender().getVarbit(8376), 0x7fffffff);
   assert.equal(victim.getPacketSender().getVarbit(8375), 0x7fffffff);
 });
+
+test('Read opens the Local K/D Ratios scroll for the reader and the players in view', t => {
+  const reader = player(t), other = player(t, 3096);
+  reader.setDisplayName('Spineweilder');
+  other.setDisplayName('Visitor');
+  reader.setAttribute('wilderness-statistics:kills', 109);
+  reader.setAttribute('wilderness-statistics:deaths', 180);
+  other.setAttribute('wilderness-statistics:kills', 3);
+  t.mock.method(reader, 'getLocalPlayers', () => [other]);
+  const sender = reader.getPacketSender(), opened = [], scripts = [];
+  t.mock.method(sender, 'sendInterface', id => { opened.push(id); return sender; });
+  t.mock.method(sender, 'sendClientScript', (id, ...args) => { scripts.push([id, ...args]); return sender; });
+  assert.equal(board.getDefinition().getInteractions()[0], 'Read');
+  assert.equal(PluginManager.emitObjectInteraction({ player: reader, object: board, objectId: board.getId(), clickType: 1, handled: false }), true);
+  assert.deepEqual(opened, [625]);
+  assert.deepEqual(scripts.find(([id]) => id === 418), [418, 'Local K/D Ratios', [
+    '<col=ffffff>Spineweilder</col>', 'Kills: 109', 'Deaths: 180', 'K/D ratio: 0.6', '',
+    '<col=ffffff>Visitor</col>', 'Kills: 3', 'Deaths: 0', 'K/D ratio: 3',
+  ].join('<br>')]);
+});

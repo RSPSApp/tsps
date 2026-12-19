@@ -791,6 +791,7 @@ server log (`[player-sdk]` and `[Bots]` lines). In game, `::bots` shows plans an
 | The bot stands still in a fight, or at a ladder or hole among monsters | `actions.interactLoc` (and other actions that wait for the player to settle) waits for idle, which never comes while something attacks | click with `write.interactLoc` and wait for the effect (`waitForCondition` on the position, the varbit, the inventory) with a timeout |
 | The server stalls while one bot runs | a task loop that never waits a tick (an action that returns at once, every time) | the SDK now yields a tick after 30 checkpoints in one tick, but wait a tick after every click anyway (`waitForTicks(1)`) |
 | An action "succeeded" but nothing changed (a potion, a withdraw, a teleport) | the click was refused, interrupted or out of reach | check the effect (dose gone, item in the inventory, landed where expected), retry a few times, then recover or stop with a message |
+| An action fails with `cant_reach` | the game answered "I can't reach that!" (a wall, a fence, the far side of a river) | walk to the target's side first (`walkTo`, a door it opens), or pick another target (`objectSites` with `near`) |
 | The bot banks one item at a time, opening and closing the bank | `equipItem` with the bank closed | withdraw everything first, then `actions.equipItem` while the bank is open (it uses `write.bankWear`) |
 | `row 1 has no location` on a solo plan run | the row needs a place | `location: { x, y, z }` (an object) |
 | The server restarted in the middle of a run | something wrote under `server/` (a `yarn build`, `yarn test:player-sdk`, a saved file); nodemon restarts on it | do not build while a bot you are watching runs; start the run again |
@@ -818,5 +819,7 @@ A PvP bot (`pvp_fighter` and the minigame scripts) plays from what its client sh
 (`S.nearbyPlayers`), not across the world; it knows only the fights it saw (`DamageMemory`, `FightObserver`: target changes, overhead
 prayers, health-bar jumps for food, death animations), so avenge and jump-on-kill react to fights it was around for, a few ticks after
 they happen; an opponent's freeze is remembered from the frozen flag (`FreezeMemory`). Whether another player is a bot and which minigame
-instance a player is in come from the briefing (`bots`, `instance`). `retreatChance` is a `pvp_fighter` parameter (the old world
-setting `Bots:retreatTeleportChance` is gone). Food detection is a health-bar jump heuristic, not the server's event.
+instance a player is in come from the briefing (`bots`, `instance`). `retreatChance` is a `pvp_fighter` parameter; when a bot's is
+empty the host (`Host.withWorldDefaults`) fills the world setting `Bots:retreatTeleportChance` into the parameters it hands the
+script (never into the bot's stored `bots:params`), and a change to the setting reaches running bots on the next tick
+(`Host.refreshWorldDefaults`), so the script never reads world config. Food detection is a health-bar jump heuristic, not the server's event.

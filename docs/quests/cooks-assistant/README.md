@@ -20,10 +20,12 @@ answer of the "Where do I find..." menu has a capture (105335); the other answer
 
 ## Findings
 
-- **fixed** A return visit carrying any ingredient opened on the Cook's "How are you getting on with
+- **fixed** A return visit carrying all three ingredients opened on the Cook's "How are you getting on with
   finding the ingredients?". Live skips it and opens on the first "Here's a ..." line (rsprox 100656
   tick 2495, 105335 tick 2452, 105381 tick 1506). The Wiki transcript puts the question before both
-  conditions; the captures are followed here.
+  conditions; the captures are followed here. Every capture carries all three ingredients, so the
+  skip applies only to that case; a return with one or two (or with the rest after an earlier
+  hand-in) has no capture and keeps the Wiki's question.
 - **fixed** On a return visit each ingredient left the inventory when the player continued past its
   "Here's a ..." line. Live removes it on the tick the line opens (105335 ticks 2452/2454/2455,
   100656 ticks 2495-2497).
@@ -34,9 +36,11 @@ answer of the "Where do I find..." menu has a capture (105335); the other answer
 - **open** No capture or Wiki page shows the journal line for an ingredient that is neither carried
   nor handed in, or one already handed in. Those keep a plain label and a struck-through label.
 
-- **open** Chat text wraps at a fixed character count rather than where live breaks its lines
-  (shared `Misc.wrapText`). Not re-checked against the captures; the chat boxes now lay text out with
-  `ChatTextLayout`, so this may be stale.
+- **fixed** Chat line breaks. Live breaks each chat line with `<br>`; this server sends the paragraph whole and
+  the client wraps it the way `ChatTextLayout.wrap` does. Against rsprox 1718 that gives live's lines for all 15 chat
+  boxes of the conversation (`tests/cooks-assistant-capture.test.cjs` compares the drawn lines).
+- **open** The completion scroll opens a tick after the quest completes; live closes the chatbox and opens it on
+  the completion tick (1718 tick 7095). `showCompletedScroll` waits a tick for every quest (#8279).
 - **fixed** The chat quest link follows the player's chatbox background, as live does (varbit
   chatbox_transparency 4608): `<col=081190>` opaque (a default player), `<col=0ab0ff>` transparent. Confirmed by the
   transcripts: `rsprox_transcripts/227/01718.txt:192` prints `[varbit] id=chatbox_transparency (4608), old=0, new=1` at
@@ -48,6 +52,27 @@ answer of the "Where do I find..." menu has a capture (105335); the other answer
   missing "You've started a new quest" line, chat-head animations, completion jingle 152, and the
   ingredients leaving the inventory on continuing past the hand-over box.
 - **fixed** Against the Wiki transcript only (no capture): the "You still need to get" message box.
+- **open** Gathering the ingredients against rsprox 1718 (rev 227, Leagues V; ticks 1986-2005 and 2132-2216,
+  `tests/cooks-assistant-gathering-capture.test.cjs`), each checked on a normal world: rsprox 3181 and 3179 (rev 232,
+  world 367). Routes, ladders and the flour bin's timing match live tick for tick; these do not:
+  - Wheat: live walks onto the wheat's own tile, and the grain comes the tick after that step; this server picks
+    from beside it, a tick sooner (3181 ticks 1623-1627: beside it at 1624, onto it at 1626, grain at 1627).
+  - Hopper: live takes the grain on the op tick and sends the message with sound 2576 two ticks later, holding
+    the player until then (3181: arrival 1797, message 1800). This server sends the message at once, with no sound.
+  - Hopper controls: live plays sounds 2400, 2579 and 2400 and sends the message as a spam line (type 105) (3181
+    ticks 1961, 2225, 5342). After a walk to the controls it sets the bin's full bit (varbit 5325) on the op tick
+    and the rest a tick later; clicked from beside them, all of it comes on the click tick (3181 1961, 5342). This
+    server sends it all on the op tick, without the sounds, as an ordinary game message.
+  - Flour bin: live plays sound 2584 with each pot and sends both messages as spam lines (3181 ticks 3351, 3419).
+    Live sends no loc for the bin (the client resolves it from varbit 5325); this server re-sends the resolved bin
+    each time.
+  - Dairy cow: live fills the bucket two ticks after the op, with sound 372 (3179: arrival 11608, milk 11611; a
+    second bucket followed 8 ticks later without a click). This server waits 7 ticks for every bucket (6 with the
+    cowbell amulet) and plays no sound.
+  - Not a difference: wheat depletion. On a normal world each pick removes the wheat (3181 tick 1627 and the
+    next four picks), as `pickables.json` does. 1718 (one wheat picked twice) and rsprox 75 (one wheat picked
+    eight times) never removed it; both are Leagues V worlds, so the test lists that as the recording's Leagues
+    behaviour.
 
 ## Capture audit
 
@@ -61,6 +86,22 @@ Rsprox 1718, ticks 7072-7095, carries the start and the all-ingredients hand-in 
 The live run on this server matches it box for box: speakers, text, options, item box objects 1933
 and 1927, varp 29 going 0 → 1 on continuing past "Yes, I'll help you.", 1 → 2 on continuing past the
 last line, scroll item 1891, 1 quest point, 300 Cooking XP.
+
+`tests/cooks-assistant-capture.test.cjs` checks this automatically: it replays 1718's clicks on the
+recorded ticks and compares every chat box (chathead, animation, name, text, drawn lines), menu, item
+box, game message, script 600, jingle, quest varps and varbits, inventory and XP change, the scroll, and
+the scroll's opening and closing with what live sent (48 events, besides script 600). Live keeps the
+scroll open until the player closes it (1718 tick 7098), so a scroll wiped on the tick it opens fails. Two tick differences are allow-listed: the scroll above, and a held
+space bar at tick 7085, after which live, reading only so many client packets a tick, continued a tick
+later than this server. The walk to the Cook is not compared.
+
+`tests/cooks-assistant-gathering-capture.test.cjs` does the same for the gathering in 1718: two wheat
+picks (ticks 1986-2005), then the windmill's ladders, hopper and controls twice each, two pots from the
+flour bin and the dairy cow (ticks 2132-2216). It starts the player on the recorded tile with the
+recorded inventory, opens the gates other players had left open, plays the recorded clicks and compares
+the player's tile every tick, messages, inventory, the flour varbits, sounds and changes to the clicked
+locs (78 events). The differences are the open gathering finding above. The haystack search between the
+two windows and the Leagues task messages are left out; animations are not compared.
 
 No capture has the in-progress journal, the not-started journal, or the "Talking to the Cook again"
 and "Where do I find..." branches, so those rest on the Wiki transcript alone.

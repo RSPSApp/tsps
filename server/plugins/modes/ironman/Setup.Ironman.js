@@ -1,9 +1,12 @@
 /**
  * Choosing a mode in game, as captured on Tutorial Island: the Ironman tutor opens the setup
- * interface (`ironman:open-setup` { player, upgrades, onClosed? }), a mode button asks for
- * confirmation, and Proceed sets the mode.
- * On the island any mode can be picked; afterwards Adam only allows downgrades. OSRS also has you
- * set a bank PIN there; this server has none, so the confirmation leaves it out. Adam's "Armour"
+ * interface (`ironman:open-setup` { player, upgrades, onClosed?, onDismissed? }), a mode button asks for
+ * confirmation, and Proceed sets the mode. With no bank PIN set, the captured confirmation asks
+ * to set one; Proceed opens BankPin's keypad twice (`bank-pin:setup` { player, done, cancelled }),
+ * stores the new PIN active at once, then sets the mode and shows "…and your new PIN is now in
+ * effect."; continuing that message shows the setup again, as live does. Cancel or a mismatch
+ * leaves the mode unchanged and returns to the setup interface.
+ * On the island any mode can be picked; afterwards Adam only allows downgrades. Adam's "Armour"
  * option hands out the mode's armour.
  *
  * Other plugins ask a player's mode with `ironman:mode` ({ player } -> mode, label), and may lock
@@ -33,8 +36,11 @@ function rank(mode) {
 }
 
 /**
- * Player -> the open setup: whether it allows upgrades (only on Tutorial Island), and the
- * requester's `onClosed`, called once it closes however it closes.
+ * Player -> the open setup: whether it allows upgrades (only on Tutorial Island), the
+ * requester's `onClosed`, called once it closes however it closes, and its `onDismissed`, called
+ * only when the player closes the setup with nothing else opening in its place: not after a
+ * choice, and not on the PIN keypad. It carries over to the setup the PIN message reopens, as the
+ * tutor's last line follows the final close in rsprox 241/900087 (tick 864).
  */
 const openSetups = new WeakMap();
 
@@ -51,10 +57,28 @@ function openSetup(request) {
     request.onClosed?.();
     return;
   }
+  openSetups.set(player, {
+    upgrades: request.upgrades === true, initial: request.initial === true,
+    onClosed: request.onClosed, onDismissed: request.onDismissed,
+  });
+  showSetupInterface(player);
+}
+
+function showSetupInterface(player) {
   const setup = setupData();
   for (const [varp, value] of Object.entries(setup.varps)) player.getPacketSender().sendConfig(Number(varp), value);
-  openSetups.set(player, { upgrades: request.upgrades === true, initial: request.initial === true, onClosed: request.onClosed });
   player.getPacketSender().sendInterface(setup.interface);
+}
+
+/** The player closed the setup: once nothing else has taken its place, tell an `onDismissed` requester. */
+function dismissSetup(player, open) {
+  if (!open?.onDismissed || open.chosen) return;
+  // Player.setInterfaceId emits interface:closed before storing the next interface.
+  queueMicrotask(() => {
+    if (typeof player.isRegistered === "function" && !player.isRegistered()) return;
+    if (player.getInterfaceId() >= 0) return;
+    open.onDismissed();
+  });
 }
 
 /** Forgets the open setup and tells its requester, once, whichever way it ended. */
@@ -67,6 +91,57 @@ function endSetup(player) {
 function closePopup(player) {
   const setup = setupData();
   player.getPacketSender().closeSubInterface((setup.interface << 16) | setup.popupComponent);
+}
+
+function hasPin(player) {
+  const query = { player, set: false };
+  Ironman.api.emitCustomEvent("bank-pin:status", query);
+  return query.set === true;
+}
+
+/** After a cancelled PIN keypad: the setup was replaced by the keypad, so show it again. */
+function reopenAfterPin(player, open) {
+  if (openSetups.get(player) !== open) return;
+  if (typeof player.isRegistered === "function" && !player.isRegistered()) return;
+  open.awaitingPin = false;
+  // Wait for the interface change that cancelled the keypad to finish (Player.setInterfaceId emits
+  // interface:closed before storing the next interface). If another screen replaced the keypad,
+  // close the setup instead of overwriting that screen and orphaning the setup.
+  queueMicrotask(() => {
+    if (openSetups.get(player) !== open) return;
+    if (typeof player.isRegistered === "function" && !player.isRegistered()) return;
+    if (player.getInterfaceId() >= 0) return endSetup(player);
+    showSetupInterface(player);
+  });
+}
+
+/**
+ * After "…and your new PIN is now in effect." is continued, live shows the setup again, on the
+ * same tick as the message box closes (rsprox 241/900087, ticks 857-859; a click on the chosen
+ * mode then says it is already the mode). A requester waiting for the setup to close (`onClosed`)
+ * was already told when the choice finished, so it gets no second setup.
+ */
+function reopenAfterChoice(player, upgrades, onDismissed) {
+  if (typeof player.isRegistered === "function" && !player.isRegistered()) return;
+  player.getDialogueManager().reset();
+  player.getPacketSender().sendInterfaceRemoval();
+  if (player.getInterfaceId() >= 0) return;
+  openSetup({ player, upgrades, onDismissed, handled: false });
+}
+
+function finishChoice(player, open, mode, withPin) {
+  if (openSetups.get(player) !== open) return;
+  open.chosen = true;
+  Ironman.setMode(player, mode);
+  player.getPacketSender().sendVarbit(Ironman.data.varbits.downgradePermitted, 1);
+  player.getPacketSender().sendInterfaceRemoval();
+  endSetup(player);
+  const { DialogueChainBuilder, StatementDialogue, ActionDialogue } = core;
+  const line = Ironman.message(withPin ? "modeUpdatedWithPin" : "modeUpdated");
+  const chain = new DialogueChainBuilder().add(new StatementDialogue(0, line));
+  // Only the PIN completion is recorded reopening the setup; the plain one still just closes.
+  if (withPin && !open.onClosed) chain.add(new ActionDialogue(1, { execute: () => reopenAfterChoice(player, open.upgrades, open.onDismissed) }));
+  player.getDialogueManager().startDialogues(chain);
 }
 
 function choose(player, mode) {
@@ -106,11 +181,15 @@ function choose(player, mode) {
   }
   const setup = setupData();
   const popup = (setup.interface << 16) | setup.popupComponent;
+  const needsPin = upgrades && mode !== "none" && !hasPin(player);
   player.getPacketSender().sendSubInterface(popup, setup.popupInterface, 1);
-  // None leaves Ironman mode, so its popup names the mode being left.
+  // None leaves Ironman mode, so its popup names the mode being left. A new Ironman mode with no
+  // PIN uses the captured popup that offers to set one now.
   const prompt = mode === "none"
     ? Ironman.message("setupLeave", { mode: Ironman.data.modes[current].label })
-    : Ironman.message("setupConfirm", { mode: Ironman.data.modes[mode].label });
+    : needsPin
+      ? Ironman.message("setupConfirmCaptured")
+      : Ironman.message("setupConfirm", { mode: Ironman.data.modes[mode].label });
   player.getPacketSender().sendClientScript(setup.popupScript, prompt, popup);
   // The popup answers through the count dialog: 1 is Proceed, 0 is Cancel.
   player.setEnteredAmountAction({
@@ -126,12 +205,36 @@ function choose(player, mode) {
         if (commit.reason) player.sendMessage(commit.reason);
         return;
       }
-      Ironman.setMode(player, mode);
-      player.getPacketSender().sendVarbit(Ironman.data.varbits.downgradePermitted, 1);
-      player.getPacketSender().sendInterfaceRemoval();
-      endSetup(player);
-      const { DialogueChainBuilder, StatementDialogue } = core;
-      player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new StatementDialogue(0, Ironman.message("modeUpdated"))));
+      if (!needsPin) {
+        finishChoice(player, open, mode, false);
+        return;
+      }
+      const pinRequest = {
+        player,
+        handled: false,
+        done: () => {
+          if (openSetups.get(player) !== open) return;
+          if (Ironman.modeOf(player) !== current) {
+            reopenAfterPin(player, open);
+            return;
+          }
+          const finalCommit = { player, from: current, to: mode, upgrades, allowed: true, reason: null };
+          Ironman.api.emitCustomEvent("ironman:change-mode", finalCommit);
+          if (finalCommit.allowed === false) {
+            if (finalCommit.reason) player.sendMessage(finalCommit.reason);
+            reopenAfterPin(player, open);
+            return;
+          }
+          finishChoice(player, open, mode, true);
+        },
+        cancelled: () => reopenAfterPin(player, open),
+      };
+      open.awaitingPin = true;
+      Ironman.api.emitCustomEvent("bank-pin:setup", pinRequest);
+      if (!pinRequest.handled) {
+        open.awaitingPin = false;
+        finishChoice(player, open, mode, false);
+      }
     },
   });
 }
@@ -207,7 +310,12 @@ module.exports = function attach(api) {
     });
   }
   api.onCustomEvent("interface:closed", ({ player, interfaceId }) => {
-    if (interfaceId === setup.interface) endSetup(player);
+    if (interfaceId !== setup.interface) return;
+    // The PIN keypad replaces this setup interface while the choice awaits the new PIN.
+    const open = openSetups.get(player);
+    if (open?.awaitingPin) return;
+    endSetup(player);
+    dismissSetup(player, open);
   });
   api.onCustomEvent("ironman:open-setup", openSetup);
   api.onPlayerLogout(abandonSetup);

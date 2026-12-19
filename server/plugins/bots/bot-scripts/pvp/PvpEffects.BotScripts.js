@@ -116,6 +116,13 @@ function equip(player, itemId, slot) {
   return true;
 }
 
+/** Whether the NPC's menu, as the client draws it, offers Attack (a banker or a follower does not). */
+function npcOffersAttack(player, npc) {
+  const index = server().read.index(npc);
+  const shown = sdkFor(player).read.getNearbyNpcs({ radius: 15 }).find((entry) => entry.index === index);
+  return !!shown?.options?.some((option) => String(option).toLowerCase() === "attack");
+}
+
 /** Attack on a player or an NPC. */
 function attack(player, target) {
   record(player, "attack", { target: describeTarget(target) });
@@ -196,6 +203,6 @@ function follow(player, target) {
 
 module.exports = {
   stand, walkToward, follow,
-  prayerOn, prayerOff, itemAction, equip, attack, castOn, castSelf, setAutoRetaliate, setRunning, specialAttack, autocast,
+  npcOffersAttack, prayerOn, prayerOff, itemAction, equip, attack, castOn, castSelf, setAutoRetaliate, setRunning, specialAttack, autocast,
   bindSdk, unbindSdk, boundSdk, spellName, describeTarget, startTrace, stopTrace,
 };

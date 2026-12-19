@@ -43,6 +43,16 @@ const gaveAir = new WeakSet();
 /** The ids the Ranged, Magic and Prayer tutors had before revision 242 retired them. */
 const RETIRED_TUTOR = Object.freeze({ RANGED: 3217, MAGIC: 3218, PRAYER: 3223 });
 
+/**
+ * True when a retired tutor id now belongs to another NPC (Farmer Bea, the killer wasps), whose cache name is no
+ * tutor's. The id-keyed hooks below must leave those NPCs alone.
+ */
+function retiredIdReused(npcId) {
+  if (!Object.values(RETIRED_TUTOR).includes(npcId)) return false;
+  const name = core.CacheDefinitions?.getNpc?.(npcId)?.name;
+  return Boolean(name) && !/tutor/i.test(name);
+}
+
 function init(api) {
   pluginApi = api;
   core = api.core;
@@ -265,7 +275,7 @@ function cookingCondition(player, text) {
 }
 
 function answerCondition({ player, npcId, text }) {
-  if (!TUTOR_SKILLS.has(npcId)) return null;
+  if (!TUTOR_SKILLS.has(npcId) || retiredIdReused(npcId)) return null;
   const value = String(text ?? "");
   const answer = CONDITIONS.get(npcId)?.(player, value) ?? null;
   return answer ?? genericCondition(player, npcId, value);
@@ -281,7 +291,7 @@ function selectVariant({ npcId }) {
 /** Receive actions ("30 air runes", "a bronze pickaxe") and give-messages. */
 function handleAction(event) {
   const { player, npcId, step } = event;
-  if (!TUTOR_SKILLS.has(npcId) || !step) return;
+  if (!TUTOR_SKILLS.has(npcId) || retiredIdReused(npcId) || !step) return;
   const text = String(event.text ?? step.text ?? "");
   // Message steps are emitted twice; act on the kind:"message" one so the text still shows.
   if (step.type === "message" && event.kind !== "message") return;
@@ -351,7 +361,7 @@ function handleConditionChosen({ player, npcId, text }) {
 
 /** Drop the "no room for air runes" line when the air runes were handed out after all. */
 function handleLine(event) {
-  if (event.npcId !== NPC.MAGIC || !gaveAir.has(event.player)) return;
+  if (event.npcId !== NPC.MAGIC || retiredIdReused(event.npcId) || !gaveAir.has(event.player)) return;
   if (/give you some air runes, come back/i.test(event.text)) event.skip = true;
 }
 
@@ -405,7 +415,7 @@ function claimRunes({ player, npc, npcId }) {
 
 /** "Can you toggle my ammo to equip when I pick it up please?" on the Ranged combat tutor. */
 function handleAmmoToggleChoice({ player, npcId, option }) {
-  if (npcId !== NPC.RANGED) return;
+  if (npcId !== NPC.RANGED || retiredIdReused(npcId)) return;
   if (option !== "Automatically equip it." && option !== "Place it in my inventory.") return;
   const enabled = option === "Automatically equip it.";
   pluginApi?.emitCustomEvent("settings:set", {
@@ -415,7 +425,7 @@ function handleAmmoToggleChoice({ player, npcId, option }) {
 
 /** "Let's discuss how my runes act when I pick them up." on the Magic combat tutor. */
 function handleRuneToggleChoice({ player, npcId, option }) {
-  if (npcId !== NPC.MAGIC) return;
+  if (npcId !== NPC.MAGIC || retiredIdReused(npcId)) return;
   if (option !== "Automatically send to rune pouch." && option !== "Place them in my inventory.") return;
   pluginApi?.emitCustomEvent("settings:set", {
     player, settingId: RUNE_PICKUP_SETTING_ID, value: option === "Automatically send to rune pouch." ? 1 : 0,
@@ -465,6 +475,7 @@ function autoEquipPickedUpAmmo(event) {
 
 function handleItemOnNpc(event) {
   const npcId = event.npcId ?? event.target.getId?.();
+  if (retiredIdReused(npcId)) return;
   const giveBack = {
     [NPC.MELEE]: {
       [ITEM.TRAINING_SHORTSWORD]: "using-items-on-melee-combat-tutor-training-sword",

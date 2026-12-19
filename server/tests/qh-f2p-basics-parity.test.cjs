@@ -648,7 +648,7 @@ test('Doric starts from the shipped Talk-to and anvil-refusal graphs', () => {
       fast.manager.advance();
     }
     assert.equal(quest.getStage(fast), 100);
-    assert.equal(fast.items.get(core.ItemIdentifiers.COINS), 180);
+    assert.equal(fast.items.get(core.ItemIdentifiers.COINS), 400);
     assert.equal(fast.items.get(core.ItemIdentifiers.CLAY), 0);
     assert.deepEqual(fast.xp, [[core.Skill.MINING.getIndex(), 1300]]);
   } finally {

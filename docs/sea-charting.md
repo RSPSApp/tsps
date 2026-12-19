@@ -28,8 +28,11 @@ listener.
   - DB table 154 (`sailing_charting_core`): each task's unique id, hint (the task text), sea,
     secondary sea, kind (the kind's table, 155-160) and whether a current duck pays XP again.
     The kinds' tables only link back to it; their other columns are empty in our cache.
-  - DB table 201 (`sailing_sea`): seas, oceans and the bonus groups, with their level and
-    whether a fully charted sea opens rapids.
+  - DB table 201 (`sailing_sea`): seas, oceans and the bonus groups, with their level. Its
+    `has_charting_rapids` column is named in the gamevals but absent from our cache's rows, so
+    `seasWithoutRapids` in `data/charting.json` stands in: every sea opens rapids except
+    Backwater, Porth Gwenith and The Storm Tempor (rsprox 939, 948; the other 67 seas send the
+    rapids line in 907-948, 3455, 3467, 3792 and rev 243 922114, 922260).
   - Varps 5016-5027 (`sailing_charting_completion_0..11`): task n is bit `n & 31` of varp
     `5016 + (n >> 5)`, as script 9004 reads it. Varps 5028-5033: each sea's (bit = its unique id)
     completion and ever-completed bits. Varp 5034: the oceans' owed bonuses (bit = ocean id).
@@ -186,7 +189,10 @@ captured tiles). Collect-data is used from the deck.
 
 **Drink crates** (rsprox, 24 recordings): a sealed crate (59283, sent with the zone, shape 10,
 rotation 0) on each drink task's tile, Pry-open from the deck.
-- The helm let go of; no crowbar: the box `You require a crowbar to do that.`
+- The helm let go of; before Prying Times is complete: the box `Steve Beanie on the Pandemonium
+  might be able to help you with prying open crates.` (rsprox 3455 tick 1821, without a crowbar;
+  ours: the same with one);
+  after it, no crowbar: the box `You require a crowbar to do that.`
 - Sound 67 and the drink, with the object box `You pry open the crate and take a bottle of
   {drink} to sample.`; holding that drink already: `The crate contains a bottle of {drink}, but
   you don't take it as you already have one.`

@@ -745,7 +745,10 @@ export class CacheDefinitions {
             case "varbit":
                 return state.varbits.archive.getFile(id) !== undefined;
             case "seq":
-                return this.customSequences.has(id) || this.isCacheSeq(id);
+                // A registered sampled animation is a real sequence too (getSeq answers it), but it only
+                // plays on its own model: callers that link a sequence to another model check
+                // hasSampledAnimation as well.
+                return this.customSequences.has(id) || this.hasSampledAnimation(id) || this.isCacheSeq(id);
             case "spotanim":
                 return this.customSpotanims.has(id) || this.isCacheSpotanim(id);
             case "dbro":

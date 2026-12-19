@@ -847,8 +847,10 @@ test("a player on a titan's landing grid is knocked to the arena centre for 15-3
   const HitDamage = class { constructor(damage) { this.damage = damage; } };
   const Location = class { constructor(x, y, z) { Object.assign(this, { x, y, z }); } };
   let roll = 0;
-  Specials.attach({ core: Object.assign({}, fakeApi.core, { HitDamage, HitMask: { RED: 0 }, Location, Misc: { getRandom: (max) => Math.min(max, roll) },
-    Task: class {}, TaskManager: { submit() {} } }), onNpcInteraction() {}, registerNpcCombatOption() {}, onCustomEvent() {} });
+  const landingApi = { core: Object.assign({}, fakeApi.core, { HitDamage, HitMask: { RED: 0 }, Location, Misc: { getRandom: (max) => Math.min(max, roll) },
+    Task: class {}, TaskManager: { submit() {} } }), onNpcInteraction() {}, registerNpcCombatOption() {}, onCustomEvent() {} };
+  Specials.attach(landingApi);
+  Shared.init(landingApi); // the hits go through Shared.hitPlayer (no titan here: plain damage)
   const mover = (x, y) => {
     const store = new Map();
     const player = {
@@ -910,6 +912,7 @@ test("both titans dying stops an Elemental Blast in progress: no pulse lands aft
     Task: class {}, TaskManager: { submit() {} },
   });
   Specials.attach({ core: fakeCore, onNpcInteraction() {}, registerNpcCombatOption() {}, onCustomEvent() {} });
+  Shared.init({ core: fakeCore });
   const player = {
     isRegistered: () => true, getHitpoints: () => 99,
     getLocation: () => ({ getX: () => 2910, getY: () => 9566, getZ: () => 0 }),

@@ -1152,11 +1152,23 @@ test("Mourning's End Part I: rotten apples go into the orchard press while it sh
   tick(9);
   const full = core.CacheDefinitions.getLocId("mourning_orchard_applebarrel_mush");
   assert.equal(fullPress(f, tile, full)?.own, true);
+  tick(15);
   give(f, I.ROTTEN_APPLES);
   lines(f);
+  const from = tileOf(f);
   useOn(f, I.ROTTEN_APPLES, full, tile);
-  assert.deepEqual([count(f, I.ROTTEN_APPLES), count(f, I.APPLE_BARREL)], [0, 1], "the quest's press answers its full loc too");
-  assert.deepEqual(lines(f).filter((line) => !line.startsWith("sound") && !line.startsWith("anim")), ["You use the apple press to crush your rotten apples.", "You get a barrel full of crushed rotten apples."]);
+  // #8064: the same crush as the mush, on the press and down again, with the transcript's two boxes.
+  assert.deepEqual([count(f, I.ROTTEN_APPLES), count(f, I.APPLE_BARREL)], [1, 0], "the quest's press answers its full loc too; a save mid-crush keeps the apples");
+  assert.equal(current(f)?.text, "You use the apple press to crush your rotten apples.");
+  assert.deepEqual(tileOf(f), tile, "on the press");
+  assert.deepEqual(seen(f).filter((line) => line.startsWith("anim")), ["anim human_applecrush"]);
+  tick(8);
+  assert.deepEqual(tileOf(f), from, "down where they came from");
+  assert.deepEqual([count(f, I.ROTTEN_APPLES), count(f, I.APPLE_BARREL)], [0, 1]);
+  assert.equal(current(f)?.itemId, I.APPLE_BARREL);
+  assert.equal(current(f)?.text, "You get a barrel full of crushed rotten apples.");
+  assert.deepEqual(lines(f).filter((line) => !line.startsWith("sound") && !line.startsWith("anim")),
+    ["mesbox: You get a barrel full of crushed rotten apples."], "a box, not a chat line");
 });
 
 /** An NPC of `id` beside the player, for a Talk-to. */

@@ -319,6 +319,8 @@ function makeHandlers(ctx) {
       if (row.header) send(player, K.ROW_HEADER[slot], row.label);
       else {
         send(player, K.ROW_LABEL[slot], fit(FONT.BODY, row.label, ROW.labelWidth));
+        // The band's text is its menu target (the full name, not the cut label); the client draws none.
+        send(player, K.ROW_BAND[slot], row.label);
         send(player, K.ROW_DETAIL[slot], fit(FONT.SMALL, row.detail, ROW.detailWidth - 4));
       }
     }
@@ -724,7 +726,7 @@ function makeHandlers(ctx) {
         return `Saved ${row.label}`;
       }
       case 4:
-        ask(player, state, `Name for the copy of ${row.label}:`, (answer) => {
+        ask(player, state, `Name for the copy of ${L.plain(row.label)}:`, (answer) => {
           const copy = planCopy(plan, draft, answer);
           control("plan-save", { plan: copy });
           state.selected[TAB.PLANS] = copy.id;
@@ -732,7 +734,7 @@ function makeHandlers(ctx) {
         });
         return "Type a name for the copy";
       case 5:
-        ask(player, state, `New name for ${row.label}:`, (answer) => {
+        ask(player, state, `New name for ${L.plain(row.label)}:`, (answer) => {
           if (!answer) throw new Error("Type a name");
           control("plan-update", { id: row.key, changes: { name: answer.slice(0, 48) } });
           state.status = `Renamed to ${answer}`;

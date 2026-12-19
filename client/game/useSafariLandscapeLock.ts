@@ -104,7 +104,7 @@ export function getForcedLandscapeRotation(
  * When the device is physically portrait, CSS-rotates the app 90° and remaps
  * input (via documentElement dataset flags). Also tries Screen Orientation lock
  * when the browser allows it (often after a user gesture / in installed PWAs).
- * While the Portrait Mode plugin is on, the app is never rotated or locked: an
+ * While Portrait Mode is on, the app is never rotated or locked: an
  * upright phone gets the portrait gameframe instead (plugins/portraitmode).
  *
  * Dataset attribute names keep the historical `iosSafariForceLandscape*` keys

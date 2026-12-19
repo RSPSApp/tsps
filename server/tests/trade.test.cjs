@@ -786,3 +786,66 @@ test("the first accept checks both players' room, so neither can accept while on
   alice.getTrading().acceptTrade();
   assert.deepEqual(states(), [TradeState.CONFIRM_SCREEN, TradeState.CONFIRM_SCREEN], "with room, the trade goes on");
 });
+
+test("crossed requests open one trade session, and a repeated request changes nothing", () => {
+  const { TradeState } = require("../dist/game/content/Trading");
+  const alice = createPlayer("alice", 1);
+  const bob = createPlayer("bob", 2);
+  alice.getInventory().adds(LOBSTER, 3);
+  // Both click Trade on each other in one tick: the second request answers the first.
+  alice.getTrading().requestTrade(bob);
+  bob.getTrading().requestTrade(alice);
+  for (const player of [alice, bob]) assert.equal(player.getTrading().getState(), TradeState.TRADE_SCREEN);
+  assert.equal(alice.getTrading().getInteract(), bob);
+  assert.equal(bob.getTrading().getInteract(), alice);
+  offer(alice, LOBSTER, 2);
+  // Further requests from either side, as a late or repeated click: refused, the open session kept.
+  alice.getTrading().requestTrade(bob);
+  bob.getTrading().requestTrade(alice);
+  for (const player of [alice, bob]) {
+    assert.equal(player.getTrading().getState(), TradeState.TRADE_SCREEN);
+    assert.ok(player.messages.includes("You cannot do that right now."));
+  }
+  assert.equal(alice.getTrading().getContainer().getAmount(LOBSTER), 2, "the offer survives");
+  assert.equal(count(alice, LOBSTER), 1);
+});
+
+test("changing an offer after an accept makes both players accept again", () => {
+  const { TradeState } = require("../dist/game/content/Trading");
+  const { alice, bob } = startTrade();
+  alice.getTrading().acceptTrade();
+  assert.equal(alice.getTrading().getState(), TradeState.ACCEPTED_TRADE_SCREEN);
+  // Bob adds to his offer after Alice accepted: both are back on the unaccepted first screen.
+  offer(bob, COINS, 50);
+  for (const player of [alice, bob]) assert.equal(player.getTrading().getState(), TradeState.TRADE_SCREEN);
+  alice.getTrading().getButtonDelay().stop();
+  bob.getTrading().acceptTrade();
+  assert.equal(bob.getTrading().getState(), TradeState.ACCEPTED_TRADE_SCREEN);
+  assert.equal(alice.getTrading().getState(), TradeState.TRADE_SCREEN, "Alice's earlier accept no longer counts");
+  alice.getTrading().acceptTrade();
+  for (const player of [alice, bob]) assert.equal(player.getTrading().getState(), TradeState.CONFIRM_SCREEN);
+  assert.equal(bob.getTrading().getContainer().getAmount(COINS), 250, "the confirm screen has the changed offer");
+});
+
+test("answering a request its sender has since replaced opens no trade", () => {
+  const { TradeState } = require("../dist/game/content/Trading");
+  const alice = createPlayer("alice", 1);
+  const bob = createPlayer("bob", 2);
+  const carol = createPlayer("carol", 3);
+  // Alice asks Bob, then asks Carol instead, so her request to Bob is stale.
+  alice.getTrading().requestTrade(bob);
+  alice.getTrading().request_delay.stop();
+  alice.getTrading().requestTrade(carol);
+  assert.equal(alice.getTrading().getInteract(), carol);
+  // Bob answers the old request: Alice is sent his request, and no trade opens.
+  const sentToAlice = alice.packets.length;
+  bob.getTrading().requestTrade(alice);
+  assert.ok(alice.packets.length > sentToAlice, "Bob's answer reaches Alice as a request");
+  for (const player of [alice, bob]) assert.equal(player.getTrading().getState(), TradeState.REQUESTED_TRADE);
+  assert.notEqual(alice.getStatus(), PlayerStatus.TRADING);
+  // Carol answers the current request: that trade opens, without Bob.
+  carol.getTrading().requestTrade(alice);
+  for (const player of [alice, carol]) assert.equal(player.getTrading().getState(), TradeState.TRADE_SCREEN);
+  assert.equal(alice.getTrading().getInteract(), carol);
+  assert.equal(bob.getTrading().getState(), TradeState.REQUESTED_TRADE, "Bob's request is still only a request");
+});

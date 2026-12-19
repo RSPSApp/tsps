@@ -618,7 +618,7 @@ module.exports = function registerNatureSpiritQuest(api) {
   }
 
   /**
-   * The first edible item in the pack rots, false with nothing to rot. A pie becomes its dish in
+   * The first edible item in the pack rots: its id before it rotted, false with nothing to rot. A pie becomes its dish in
    * its own slot and the rotten food goes in a free one (capture 285: slot 18 dish, 24 rotten);
    * other food turns into rotten food where it is (632).
    */
@@ -627,7 +627,8 @@ module.exports = function registerNatureSpiritQuest(api) {
     const items = inventory.getItems?.() ?? [];
     for (const item of items) {
       if (!item || !isFoodItem(item.getId())) continue;
-      const dish = foodContainer(item.getId());
+      const itemId = item.getId();
+      const dish = foodContainer(itemId);
       if (item.getAmount() > 1) {
         inventory.deleteNumber(item.getId(), 1);
         if (dish !== null) inventory.adds(dish, 1);
@@ -640,7 +641,7 @@ module.exports = function registerNatureSpiritQuest(api) {
         item.setId(ROTTEN_FOOD_ITEM_ID);
         inventory.refreshItems();
       }
-      return true;
+      return itemId;
     }
     return false;
   }
@@ -700,7 +701,10 @@ module.exports = function registerNatureSpiritQuest(api) {
     }
     // Wiki (Morytania legs 4): worn, they completely block the attack that turns food rotten.
     if (wearsMorytaniaLegs4(player) && hasFood(player)) return;
-    if (rotFood(player)) {
+    const rotted = rotFood(player);
+    if (rotted) {
+      // Live (rsprox 237/01149 tick 2203) prints a task completed by this event before the attack message.
+      api.emitCustomEvent("nature-spirit:food-rotted", { player, itemId: rotted });
       player.sendMessage(GHAST.rotMessage);
       ghastLunge(player, ghast, GHAST.rotShout);
       sound(player, GHAST.rotSound);

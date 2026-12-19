@@ -6,44 +6,67 @@ opens an interface. Sources: rsprox captures (recording ids and ticks below), ch
 of them revision 227 Leagues V worlds), and a further 272 clicks in revisions 231-242. Ticks are the tick the server handled the click, which is
 sometimes one tick after the packet's tick in the transcript.
 
+Only normal-world recordings are sources for main-game behaviour here. A Leagues, Deadman or
+Grid Master recording is marked "corroboration only", and where no normal-world recording shows
+the behaviour, the line names what tsps rests on instead. Seven-digit ids such as 227/1000433
+are submission ids: subtract 89967 for the revision 227 file name (227/910466).
+
 ## View equipment stats (worn-items 387:1): a full stop
 
 On the open tick, live:
 
-- **Walk:** stops, and the walk is cleared. It does not resume after close.
-  227/1000433 t11626 (a minimap walk), 227/1000226 t4713 (classic layout),
-  227/01751 t3614 (closed at t3620, no further step), 227/01723 t11330. Recent revisions do
-  the same: 237/01171 t331, 238/01227 t514 and t805.
-- **Pending object or NPC route:** cancelled (227/1000561 t12352, a route to a rope;
-  237/01107 t2052 and 241/1001440 t6213 in recent revisions).
-- **Face target and animation:** cleared. `face_pathingentity` is null (227/1000296 t5356),
-  and `sequence -1` is sent on about three quarters of all opens, even idle at a bank.
-- **Repeating skill:** stops. Mining's animation resets and no swing follows
-  (227/1000507 t226).
-- **`busy` varbit 12393:** set to 1 while the screen is open.
+- **Walk:** stops, and the walk is cleared. It does not resume after close: the player stands
+  until a new click. 238/01227 t514 (a minimap walk, closed by the next walk click at t516) and
+  t805 (no step at t806, a new minimap click at t807). Leagues V, corroboration only:
+  227/1000433 t11626, 227/1000226 t4713, 227/01751 t3614-3620, 227/01723 t11330; Leagues VI,
+  corroboration only: 237/01171 t331.
+- **Pending object or NPC route:** cancelled. In 228/00603 the player runs to the Varrock
+  sewers tunnel (clicked t263) and reaches the tile beside it at t269. The screen opens at t270,
+  the shortcut never runs, and the player clicks the tunnel again at t275. Leagues V, corroboration only: 227/1000561 t12352 (a rope); Leagues
+  VI, corroboration only: 237/01107 t2052; Deadman, corroboration only: 241/1001440 t6213.
+- **Face target and animation:** cleared. `sequence -1` and `spotanim -1` are sent on the open
+  tick of all 77 distinct opens on normal worlds in the index (80 open clicks), even idle (224/01463 t659, 228/00603 t270,
+  238/01227 t805). `face_pathingentity` null is recorded only in Leagues V (227/1000296 t5356,
+  corroboration only); tsps clears the face target with the combat interaction
+  (`Player.stopAction`).
+- **Repeating skill:** stops. Recorded only in Leagues V (227/1000507 t226: mining's animation
+  resets and no swing follows; corroboration only). tsps follows it because the open is the same
+  full stop as a walk click (`Player.stopAction` calls `stopSkillable`).
+- **`busy` varbit 12393:** set to 1 while the screen is open (238/01227 t805-807).
 
 It is **refused** with "You cannot open the equip screen while in combat!" while the player is
 fighting a living NPC, or being hit by one. The refusal interrupts nothing: the next swing lands
-on its normal tick (227/1000539 t1780 refused, t1781 swing; 227/1000194 t4761;
-227/00080 t243-244; 238/01225 t235-238 and 238/01227 t480-481 in recent revisions). The player is still refused while walking away from an NPC that keeps hitting them
-(227/1000539 t1775). After a kill, the refusal lasts through the NPC's death animation, and the
-screen opens on the tick the NPC is removed. In 227/01885 the killing hit lands at t20818, a
-click at t20819 is refused while `abyssal_death` plays, and the screen opens at t20821 as the
-NPC goes. Opening on the tick after a kill (227/1000296 t5356) is the same case, with a shorter
-death animation. tsps keeps the killed NPC as the player's dying opponent until its death ends
+on its normal tick (233/00476 t1240-1241 refused between casts at t1238 and t1242; 238/01227
+t480-481). Standing still while an NPC hits the player is refused too (238/01227 t455). Leagues
+V, corroboration only: 227/1000539 t1780-1781, 227/1000194 t4761, 227/00080 t243-244; Leagues
+VI, corroboration only: 238/01225 t235-238. The player is still refused while walking away from
+an NPC that keeps hitting them; that is recorded only in Leagues V (227/1000539 t1775,
+corroboration only), and tsps rests on its combat attacker window (below). After a kill, the
+refusal lasts through the NPC's death animation, and the screen opens on the tick the NPC is
+removed. In 240/1001355 the goblin beside the player takes its killing hit at t1963 and starts
+dying at t1964; the Guide prices click at t1964 is refused, and the screen opens at t1969, the
+tick the goblin is removed (Guide prices uses the same rule). Leagues V, corroboration only:
+227/01885 t20818-20821 (the equip screen itself, refused while `abyssal_death` plays) and
+227/1000296 t5356. tsps keeps
+the killed NPC as the player's dying opponent until its death ends
 (`Combat.noteDyingOpponent`, `CombatFactory.inLiveCombat`).
 
 An NPC's hit closes the open screen server-side on the hit tick, and auto-retaliate swings that
-same tick (227/1000296 t5358). `CombatFactory.executeHit` already closes a `busy()` player's
-interface on a hit.
+same tick. This is recorded only in Leagues V (227/1000296 t5358, corroboration only); tsps
+rests on `CombatFactory.executeHit`, which closes a `busy()` player's interface on a hit.
 
-Mid-teleport, held by a loc's delay (a passageway, 228/02229 t238), or while dying
-(227/1000370 t25076-25080), the click is dropped. An object clicked from in reach on the same
-tick still runs, and the screen stays shut (228/02229 t236: the passageway and the click arrive
-together). A route with steps left is cancelled instead (227/1000561 t12352). Ours: tsps also
-drops the click during a forced move such as a ditch jump, which is not recorded. On one tick during the passageway, a mix of worn-items clicks got "Please finish
-what you're doing before opening this menu." (228/02229 t238). That capture can't tell which
-button sent it, so tsps sends nothing.
+Mid-teleport, held by a loc's delay, or while dying, the click is dropped. An object clicked
+from in reach on the same tick still runs, and the screen stays shut. A route with steps left is
+cancelled instead. These are recorded only in Leagues V (corroboration only: 228/02229
+t236-238, a passageway; 227/1000370 t25076-25080, dying; 227/1000561 t12352, the route); tsps
+follows them (`inDelayedAction` and `interactionDueNow` in `EquipmentStats.plugin.js`). Ours:
+tsps also drops the click during a forced move such as a ditch jump, which is not recorded. On
+one tick during the passageway, a mix of worn-items clicks got "Please finish what you're doing
+before opening this menu." (228/02229 t238, Leagues V, corroboration only). That capture can't
+tell which button sent it, so tsps sends nothing. A normal-world recording shows the same
+message when two worn-items buttons arrive on one tick: in 228/02246 t566 the Guide prices and
+Items kept on death clicks land together, Guide prices opens and the message is sent. tsps does
+not send it there yet.
 
 In tsps this is `Player.stopAction()`, which also ends every task keyed to the player, as a walk
 click does, so a make-X loop (a fletching Make-All) stops too. Live's make-X case is not recorded.
@@ -64,25 +87,28 @@ refused, t1969 opened). tsps uses the same in-combat rule as View equipment stat
 
 - **Items kept on death:** walking stops, but there is no `busy` and no animation reset. This
   rests on three recordings (224/01542 t109, 224/01440 t26288, 237/04030 t29).
-- **Call follower:** walking continues (227/1000152 t4816), and it works during a delayed action
-  (228/02229 t239).
+- **Call follower:** walking continues, and it works during a delayed action. Both are recorded
+  only in Leagues V (227/1000152 t4816 and 228/02229 t239, corroboration only); tsps does not
+  change Call follower here.
 - **Diary journal (`journalscroll`), CA overview:** each opens a main modal with `busy` 1. The
-  diary still does in revision 237 (237/01102 t16149). The Collection log did too in revision 227. By
+  diary still does in revision 237 (237/01102 t16149, Leagues VI, corroboration only). The
+  Collection log did too in revision 227 (Leagues V, corroboration only). By
   revision 232 it opens as a `floater` overlay (232/03099, 241/1001409, 242/1001896),
   as tsps does.
-  - A repeating skill pauses while one is open and resumes after close without a re-click:
-    227/00555 t24898-t24918 (karambwan fishing), 227/00562 t153-t177 (mining),
-    227/01757 t8544-t8548 (fishing, the diary). The first two cases were recorded while the
-    Collection log was still a modal.
-  - Walking depends on the layout:
+  - A repeating skill pauses while one is open and resumes after close without a re-click.
+    Recorded only in Leagues V (corroboration only): 227/00555 t24898-t24918 (karambwan
+    fishing), 227/00562 t153-t177 (mining), 227/01757 t8544-t8548 (fishing, the diary). The
+    first two cases were recorded while the Collection log was still a modal.
+  - Walking depends on the layout. Recorded only in Leagues V (corroboration only):
     - Resizable-modern (`toplevel_pre_eoc`): the walk pauses and resumes on the close tick
       (227/00552 t12937-12940, 227/00100 t8867-8869).
     - Resizable-classic (`toplevel_osrs_stretch`): the walk goes on (227/1000342 t8963,
       227/1000285 t11778).
 - **Quest journal, skill guide, All settings:** each opens as a `floater` overlay, not a modal,
-  and does not set `busy`. Walking continues on both layouts (226/01694 t5389, 227/00067 t228,
-  227/00101 t8689). All settings refuses during a delayed action with "Please finish what you
-  are doing before opening the settings menu." (228/02229).
+  and does not set `busy`. Walking continues (226/01694 t5389; Leagues V, corroboration only:
+  227/00067 t228, 227/00101 t8689). All settings refuses with "Please finish what you are doing
+  before opening the settings menu." while another screen is open (229/00289 t110-111, with the
+  house viewer open) and during a delayed action (228/02229, Leagues V, corroboration only).
 
 ## Not recorded yet
 

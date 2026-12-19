@@ -14,7 +14,10 @@ definitions.push(require("../plugins/interface/monsterexamine/Layout.MonsterExam
 definitions.push(require("../plugins/interface/bestiary/Layout.Bestiary").DEFINITION);
 definitions.push(require("../plugins/interface/bestiary/MapNavigation.Bestiary").DEFINITION);
 const api = new Proxy(
-  { registerCustomInterface: (definition: { groupId: number; widgets: unknown[] }) => definitions.push(definition) },
+  {
+    core: { PlayerRights: { NONE: 0 } },
+    registerCustomInterface: (definition: { groupId: number; widgets: unknown[] }) => definitions.push(definition),
+  },
   { get: (target, key) => target[key as keyof typeof target] ?? (() => {}) },
 );
 

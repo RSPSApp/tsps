@@ -7,8 +7,8 @@
 // 3244,10225. The knight follows along the row and stops at 3242,10225 with the rock between
 // them, unable to attack. That tile is 16 tiles from the spawn. A revenant's aggression range is
 // max range 7 plus its attack range. With the old attack range of 8 that made 15, so the knight
-// let go of the player as they reached the tile and walked home. The captures put the attack range
-// at 10 (Combat.Revenants.js), so the knight now keeps its target out to 17 tiles.
+// let go of the player as they reached the tile and walked home. A normal-world recording puts the
+// attack range at 12 (Combat.Revenants.js), so the knight now keeps its target out to 19 tiles.
 //
 // Every plugin is loaded and the map is the cache's. Ticked like tests/safespot-combat.test.cjs.
 // Run after `yarn build`: node --test tests/revenant-knight-safespot.test.cjs
@@ -109,9 +109,9 @@ function scene(t, at) {
 const at = (entity) => `${entity.getLocation().getX()},${entity.getLocation().getY()}`;
 const chebyshev = (a, b) => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));
 
-test("revenants attack from 10 tiles", () => {
+test("revenants attack from 12 tiles", () => {
   const knight = core.NPC.create(KNIGHT, new core.Location(SPAWN.x, SPAWN.y, 0));
-  assert.equal(core.CombatFactory.getMethod(knight).attackDistance(knight), 10);
+  assert.equal(core.CombatFactory.getMethod(knight).attackDistance(knight), 12);
 });
 
 test("the knight follows the player to the rock and can't attack them past it", (t) => {
@@ -127,27 +127,27 @@ test("the knight follows the player to the rock and can't attack them past it", 
   assert.equal(s.player.getHitpoints(), hitpoints);
 });
 
-test("a tile north of the guides' tile the rock covers nothing: the knight attacks from 10 tiles", (t) => {
+test("a tile north of the guides' tile the rock covers nothing: the knight attacks from 12 tiles", (t) => {
   // The issue's screenshot: the player one tile north of the guides' tile, hit from range.
   const player = { x: 3244, y: 10226 };
   const s = scene(t, player);
   s.knight.getCombat().attack(s.player);
   s.ticks(20);
   assert.ok(s.attacks.length > 0, "it attacked");
-  assert.equal(chebyshev(s.attacks[0], player), 10, `first attack from ${JSON.stringify(s.attacks[0])}`);
+  assert.equal(chebyshev(s.attacks[0], player), 12, `first attack from ${JSON.stringify(s.attacks[0])}`);
   assert.equal(s.knight.getCombat().getTarget(), s.player);
 });
 
-// Max range 7 + attack range 10, measured from the spawn (Wiki: Aggressiveness).
-test("the knight keeps a target 17 tiles from its spawn", (t) => {
-  const s = scene(t, { x: SPAWN.x + 17, y: 10226 });
+// Max range 7 + attack range 12, measured from the spawn (Wiki: Aggressiveness).
+test("the knight keeps a target 19 tiles from its spawn", (t) => {
+  const s = scene(t, { x: SPAWN.x + 19, y: 10226 });
   s.knight.getCombat().attack(s.player);
   s.ticks(2);
   assert.equal(s.knight.getCombat().getTarget(), s.player);
 });
 
-test("the knight lets go of a target 18 tiles from its spawn", (t) => {
-  const s = scene(t, { x: SPAWN.x + 18, y: 10226 });
+test("the knight lets go of a target 20 tiles from its spawn", (t) => {
+  const s = scene(t, { x: SPAWN.x + 20, y: 10226 });
   s.knight.getCombat().attack(s.player);
   s.ticks(2);
   assert.equal(s.knight.getCombat().getTarget(), null);

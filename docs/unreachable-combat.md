@@ -88,8 +88,8 @@ after a cast.
 
 A safespot near the edge of that range only holds if the NPC's attack range is right, because
 the range is max range + attack range. The revenant knight's safespot in #8361 is 16 tiles from
-its spawn, so it needs the revenants' captured attack range of 10. With the old 8 the range was
-15, and the knight let go and walked home (see [Revenants](revenants.md),
+its spawn, so it needs the revenants' recorded attack range of 12 (19 tiles). With the old 8 the
+range was 15, and the knight let go and walked home (see [Revenants](revenants.md),
 `tests/revenant-knight-safespot.test.cjs`).
 
 ## Sources

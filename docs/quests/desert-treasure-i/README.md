@@ -5,7 +5,7 @@ status: passed-with-issues
 tested: 2026-12-19
 tester: agent
 model: claude-opus-5-5
-commit: 62f6d24795
+commit: fb52309ca1
 cache: osrs-243_2026-12-09
 start: fresh
 travel: travel_to
@@ -18,8 +18,9 @@ Helper as the route and no teleport, item or stage command after the start. Ques
 the diamond hunt and of the early stages; those findings are fixed below and checked live in game. A
 2026-12-08 pass against an rsprox capture of a full run (rev 243) added the mirrors' views, the Smoke
 Dungeon's torches and smoke, the bosses' combat rules and the Stranger. A 2026-12-19 pass against the
-same capture answered the player report in [#8561](https://github.com/RSPSApp/tsps/issues/8561):
-the chest, the four fights, the ice gates and blocks, the cold and the pyramid's traps (Wiki only).
+same capture (the user's full run, indexed as 243/930043, world 337) answered the player report in
+[#8561](https://github.com/RSPSApp/tsps/issues/8561): the chest, the four fights, the ice gates and
+blocks and the cold. Tick numbers below are that capture's.
 
 ## Findings
 
@@ -73,8 +74,11 @@ the chest, the four fights, the ice gates and blocks, the cold and the pyramid's
 - **fixed** Closing the completion scroll switches to the Ancient spellbook, "A strange wisdom has filled
   your mind...", then the player's "I should go and let Eblis know what's happened here..." (capture ticks
   9953-9959); the line used to come before the scroll and the spellbook waited for the altar.
-- **open** Kamil's immunity to binding is not modelled; the player report's "spiked boots can be removed
-on the trail" has no source and was left as it is.
+- **open** The pyramid's floor traps (#8561 item 19): the Wiki has them on Levels 1-3, random, checked
+  against Agility and Thieving (Mod Ash), landing the player outside on the pyramid's south side with no
+  damage; no source gives their chance, save formula or message, and the capture crossed every floor
+  without one, so they are not modelled. Kamil's immunity to binding is not modelled either; the player
+  report's "spiked boots can be removed on the trail" has no source and was left as it is.
 - **open** Eblis's "Thank you, that is all the molten glass that I will need for the spell." (capture
   tick 1177) and the transcript's "take a ready of this" are generated transcript issues, for the
   osrsreboxed-db dumper.
@@ -102,20 +106,23 @@ on the trail" has no source and was left as it is.
   obelisks did not check 50 Magic; the Ancient staff was given at completion instead of sold by Eblis
   for 80,000 coins.
 
-- **fixed** ([#8561](https://github.com/RSPSApp/tsps/issues/8561), capture rev 243) The bandit chest
+- **fixed** ([#8561](https://github.com/RSPSApp/tsps/issues/8561), capture 243/930043) The bandit chest
   picks one lock a tick: the attempt line on the click, the lock's outcome the tick after, "You manage to
   pick the final lock." (it said "pick final lock" three times at once), the lid's 537 and sound two ticks
-  on and the cross four ticks on; a failure adds the trap's graphic 184 and sound 1930 (ticks 5146-5155).
-- **fixed** (#8561) Damis: the voice from the walls, then he rises twelve ticks later two tiles west and
-  south of the player (ticks 3959-3971; he used to stand at a fixed tile), and his first form becomes the
-  second where it stands with full hitpoints and no death animation, "This armour... is for restraint,
-  not... protection..." and "Now I show... you... my true... power!" on the next two ticks (tick 3998).
-  His leash zone was widened south so the player's approach row no longer dismisses him.
+  on and the cross four ticks on; a failure adds the trap's graphic 184 and sound 1930 (ticks 3563-3636).
+- **fixed** (#8561) Damis: the voice from the walls comes at x 2730 and y 5071 or beyond with the ring on
+  (the player stood west and north of there without it, ticks 3893-3958, and got it at 2730,5073 on 3959),
+  then he rises twelve ticks later two tiles west and south of the player (3971; he used to stand at a
+  fixed tile). His first form becomes the second where it stands with no death animation: the last hit
+  (4021), the transform to 683 the tick after, "This armour... is for restraint, not... protection..."
+  on the next and "Now I show... you... my true... power!" with his swing on the one after (4022-4024).
+  His leash box is the voice box with ten tiles more on every side.
 - **fixed** (#8561) Malak's blood: his swing of 1264 with the pot, a 5 with "Ow!" the tick after (ticks
-  7047-7048).
-- **fixed** (#8561) Dessous: the pour opens the tomb four ticks later with nine blood projectiles, he
-  rises on the seventh beside the player with the hint arrow and the tomb closes on the thirteenth (ticks
-  7083-7096); he swings 1264 every three ticks, and under Protect from Melee hisses and sends the bats
+  6366-6367).
+- **fixed** (#8561) Dessous: the pour opens the tomb four ticks later with its spray, eight blood
+  projectiles 350 to the tiles around it and one 351 (the coffin's jump, 40 to 85, height 30) to the first
+  of them, he rises on the seventh beside the player with the hint arrow and the tomb closes on the
+  thirteenth (ticks 7063-7076); he swings 1264 every three ticks, and under Protect from Melee hisses and sends the bats
   (1914, projectile 350, one 5 of Magic and one of Ranged three ticks later, ten ticks to recover: ticks
   7109-7119); every ten ticks a player out of his reach is jumped to (graphic 86, sound 1931), and he
   never gives his target up for distance. His combat is `dt1/Dessous.DesertTreasureI.js`.
@@ -137,10 +144,6 @@ on the trail" has no source and was left as it is.
 - **fixed** (#8561) The Ice Path slips: each cold drain on the path or the bridge rolls Agility (the
   Wiki chart's 50% at 1 to 100% at 99; 0.5 Agility xp when kept), a fall is 767, four held ticks and a 2
   three ticks later (ticks 8571-8574; five slips in the run).
-- **fixed** (#8561, Wiki only) The pyramid's floor traps: on Levels 1-3 a trap may open under a stepping
-  player, Agility and Thieving decide whether they keep their footing (Mod Ash), and a fall puts them
-  outside on the pyramid's south side with no damage. The per-floor chances, the 50% ceiling for a maxed
-  thief-acrobat and the message are ours; the capture has no trap. `dt1/Pyramid.DesertTreasureI.js`.
 - **fixed** (#8561) Dunstan makes spiked boots on the Troll Stronghold page too: its one branch is the
   refusal, so the hand-over happens as that condition is answered (he used to say nothing and keep the
   boots as they were).

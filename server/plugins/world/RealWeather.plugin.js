@@ -16,8 +16,9 @@
 const DATASET = "worldWeather";
 const SHARED_CONFIG = "RealWeather:shared";
 const PRESET_CONFIG = "RealWeather:preset";
-// The hub plugin this is for, by its config key. The client switches on whichever plugin the row
-// names, for players who have made no choice about it; it knows nothing about Real Weather itself.
+// The hub plugin this is for, by its config key. The server names it in the row; the client
+// switches it on, for players who have made no choice about it, only if its own list allows it
+// (WORLD_ADOPTABLE_PLUGINS in the client's PluginManager.ts, today this plugin alone).
 const PLUGIN = "realweatherplugin";
 // The forecast. Every other preset is the hub plugin's to know (its WeatherConfig.ts, Weather): a
 // name is passed through as it is, and the plugin follows the forecast for one it does not have.

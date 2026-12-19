@@ -26,7 +26,8 @@ does not have.
 The server sends `sendContentData("server", [{ key: "worldWeather", rows: [{ plugin, shared, preset }] }])`
 at login, and to everyone online when an event sets a weather. It is always sent, so a client that
 came from a shared world is told to stop. `plugin` is the hub plugin's config key
-(`realweatherplugin`): the client itself knows nothing about Real Weather.
+(`realweatherplugin`): the server names it, and the client switches it on only if its own list
+allows it (below).
 
 - The client keeps it as `OsrsClient.worldWeather` (unset unless `shared`).
 - `PluginManager.adoptForWorld(row.plugin)` installs the named plugin from the hub and switches it

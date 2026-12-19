@@ -634,6 +634,19 @@ test("after the quest Betty sells pink dye for 20 coins with its item box, as rs
   assert.equal(amount(f, ITEM.PINK_DYE), 1);
 });
 
+test("Betty's pink dye: before the quest is done her standard page sells nothing", async (t) => {
+  for (const stage of [0, 20]) {
+    const f = at_stage(t, [3014, 3258], stage, [[995, 100]]);
+    spawnAll(f, "Betty");
+    const rows = await play(f, npcOption(nearest(f, "Betty")), [/pink dye/, /Sounds good/]);
+    if (!rows.some(([kind, , options]) => kind === "menu" && options?.some((o) => /pink dye/.test(o)))) continue;
+    assert.equal(amount(f, 995), 100, `stage ${stage}: no coins taken`);
+    assert.equal(amount(f, ITEM.PINK_DYE), 0, `stage ${stage}: no dye`);
+    assert.ok(!rows.some(([kind, text]) => kind === "box" && text === "Betty sells you some pink dye in exchange for 20 coins."),
+      `stage ${stage}: no sale box`);
+  }
+});
+
 test("Betty's pink dye: under 20 coins or a full inventory gets the page's refusals and no sale", async (t) => {
   const poor = at_stage(t, [3014, 3258], 160, [[995, 19]]);
   spawnAll(poor, "Betty");

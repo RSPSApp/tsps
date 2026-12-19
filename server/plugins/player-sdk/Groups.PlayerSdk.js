@@ -14,7 +14,9 @@
 // and PlayerActions.PlayerSdk.js; this file only says which group each belongs to and builds the namespaces from the lists
 // that classify them (Reads.PlayerSdk.js).
 
-const { CLIENT_READS, READ_SOURCES } = require("./Reads.PlayerSdk");
+const { CLIENT_READS, READ_SOURCES, DATA_NAMES, MOVED_TO_QUERIES } = require("./Reads.PlayerSdk");
+
+const DATA_SET = new Set(DATA_NAMES);
 
 /** Kept off every group: the live server player, for the runtime and the MCP only. */
 const INTERNAL = new Set(["player"]);
@@ -47,7 +49,7 @@ const lowerFirst = (name) => name[0].toLowerCase() + name.slice(1);
 
 /** The group of an SDK-class method and its name inside the group (null: not a public method of a group). */
 function classify(name) {
-  if (INTERNAL.has(name)) return null;
+  if (INTERNAL.has(name) || DATA_SET.has(name)) return null; // sdk.data: not a method of a group
   if (QUERIES.has(name)) return { group: "queries", as: RENAMED[name] ?? name };
   if (ACTION_NAMES.has(name) || /^waitFor/.test(name)) return { group: "actions", as: RENAMED[name] ?? name };
   if (KEEP_SEND.has(name)) return { group: "write", as: name };
@@ -102,6 +104,30 @@ function flatNames(PlayerSDK, PlayerActions) {
   return map;
 }
 
+const warned = new Set();
+/** A one-time notice for a path that moved (the old path answers for one release). */
+function moved(from, to) {
+  if (warned.has(from)) return;
+  warned.add(from);
+  console.warn(`[player-sdk] ${from} is deprecated; use ${to} (docs/player-sdk.md, "The namespace charter")`);
+}
+
+/** `sdk.read` plus the old paths of what moved: static facts to `sdk.data.<bucket>`, rules to `sdk.queries`. */
+function withAliases(read, queries) {
+  const object = { ...read };
+  for (const name of MOVED_TO_QUERIES) {
+    if (typeof queries[name] !== "function" || name in object) continue;
+    Object.defineProperty(object, name, { value: (...args) => { moved(`sdk.read.${name}`, `sdk.queries.${name}`); return queries[name](...args); }, enumerable: false });
+  }
+  for (const [bucket, names] of Object.entries(require("./Reads.PlayerSdk").DATA_METHODS)) {
+    for (const name of names) {
+      if (name in object) continue;
+      Object.defineProperty(object, name, { value: (...args) => { moved(`sdk.read.${name}`, `sdk.data.${bucket}.${name}`); return require("./DataBuckets.PlayerSdk").dataOf()[bucket][name](...args); }, enumerable: false });
+    }
+  }
+  return object;
+}
+
 const built = new WeakMap();
 
 /** `sdk.read`, `sdk.write`, `sdk.queries` and `sdk.actions` of one SDK: frozen objects of functions bound to it. */
@@ -121,6 +147,7 @@ function groupsOf(sdk) {
     }
     groups[group] = Object.freeze(object);
   }
+  groups.read = Object.freeze(withAliases(groups.read, groups.queries));
   built.set(sdk, groups);
   return groups;
 }

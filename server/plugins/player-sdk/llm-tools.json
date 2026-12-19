@@ -444,6 +444,11 @@
     "description": "Whether the player's next attack will be ready within `ticks` ticks.",
     "section": "queries"
   },
+  "queries_bankBooths": {
+    "signature": "sdk.queries.bankBooths(handle, { regionRadius = 2 } = {})",
+    "description": "Usable bank booths near the bot, on every floor (an instance: its own floor): `{ id, x, y, z }` each.",
+    "section": "queries"
+  },
   "queries_bestTool": {
     "signature": "sdk.queries.bestTool(handle, kind, { among = null } = {})",
     "description": "The best tool (\"axe\", \"pickaxe\") the bot can use at its level on this world, by item id, or null. Of the tools it holds (worn or carried); with `{ among: [itemIds] }`, of those instead, held or not: which of the tools it could get (a shop's stock) it could use, as a player reads the wiki's tool table before buying (a level-36 woodcutter buys an adamant axe, not a bronze one).",
@@ -499,6 +504,11 @@
     "description": "The achievement diary tab, per diary tier: `{ diary, name, tier, done, total, complete, claimed, tasks }`. `done` is how many of the tier's tasks are done, as sent (the client is not told which); `tasks` are the journal's texts. `query`: `diary` (\"varrock\"), `tier` (\"easy\").",
     "section": "queries"
   },
+  "queries_findObjects": {
+    "signature": "sdk.queries.findObjects(handle, ids, { regionRadius = 1, z, ownArea = true } = {})",
+    "description": "Objects of these ids near the bot, from the bots' object index: `{ id, x, y, z }` each. `regionRadius` regions around it, on floor `z` (default its own); `ownArea: false` searches the open world rather than the bot's instance.",
+    "section": "queries"
+  },
   "queries_findPath": {
     "signature": "sdk.queries.findPath(x, y, { exact = false } = {})",
     "description": "The walking route to a tile on this plane, without walking it: `{ result, from, destination, tiles, waypoints }` from the long-route planner. A waypoint through a closed door or gate carries `door: true` and the `doors` there; doors are never opened.",
@@ -517,6 +527,11 @@
   "queries_fishingOption": {
     "signature": "sdk.queries.fishingOption(npc, tool)",
     "description": "The click option (1-based) that fishes a spot with this tool (a Fishing TOOLS name), or 0.",
+    "section": "queries"
+  },
+  "queries_generalStoreShop": {
+    "signature": "sdk.queries.generalStoreShop(npc)",
+    "description": "The shop a general store keeper runs, by NPC, or null.",
     "section": "queries"
   },
   "queries_getGroup": {
@@ -574,6 +589,31 @@
     "description": "Whether something stops the player walking (a freeze, a stun, a cutscene).",
     "section": "queries"
   },
+  "queries_nearestIndexedObject": {
+    "signature": "sdk.queries.nearestIndexedObject(handle, ids, accept)",
+    "description": "The nearest indexed object of these ids anywhere (far regions too), `accept(id, x, y, z)` filtering: `{ x, y, z }` or null.",
+    "section": "queries"
+  },
+  "queries_objectExists": {
+    "signature": "sdk.queries.objectExists(handle, object)",
+    "description": "Whether the object is still there (a felled tree, a depleted rock is another object).",
+    "section": "queries"
+  },
+  "queries_objectOnRoute": {
+    "signature": "sdk.queries.objectOnRoute(handle, to, objectId, margin = 1)",
+    "description": "An object of this id the straight line from the bot to `to` ({ x, y, z? }) passes, within `margin` tiles (a ditch, a gate on the way): `{ id, x, y, z, face }` or null.",
+    "section": "queries"
+  },
+  "queries_objectOptions": {
+    "signature": "sdk.queries.objectOptions(handle, object)",
+    "description": "The object's options (Chop down, Bank, Smelt...), in click order.",
+    "section": "queries"
+  },
+  "queries_objectsNamed": {
+    "signature": "sdk.queries.objectsNamed(handle, names, maxTiles)",
+    "description": "Objects with one of these names within `maxTiles` on the bot's floor (fires, anyone's): `{ id, x, y, z }` each.",
+    "section": "queries"
+  },
   "queries_planSail": {
     "signature": "sdk.queries.planSail(x, y, { tolerance = 2 } = {})",
     "description": "A route over open water from the boat this player is aboard to within `tolerance` tiles of (x, y), the whole hull kept off the land (a wider berth first, a narrower one where a channel needs it; SeaRoutes.PlayerSdk.js): `{ result: \"planned\", waypoints: [{ x, y }], length, clearance }`, `{ result: \"no-route\", reason }` or `{ result: \"not-aboard\" }`. actions.sailTo steers along it.",
@@ -614,9 +654,19 @@
     "description": "The player's strength bonus for a style (melee strength, ranged strength, magic damage %), from its gear.",
     "section": "queries"
   },
+  "queries_tileBlocked": {
+    "signature": "sdk.queries.tileBlocked(handle, tile)",
+    "description": "Whether a tile is blocked for the player (walls, objects; its instance's own map).",
+    "section": "queries"
+  },
   "queries_unmetRequirements": {
     "signature": "sdk.queries.unmetRequirements(requirement = {})",
     "description": "The requirements this player does not meet, as readable reasons (`[]`: it meets them all), checked as planTravel checks a transport's: from what the client was sent (its skill levels, what it carries and wears, the quest list's and the diary tab's variables). `requirement`: `{ skills, items, quests, varbits, varps }`, each in the transports' own format (`skills: \"40 Agility; 30 Thieving\"`, `items: \"1925=1|ROPE=1\"`, `quests: \"Dragon Slayer I\"`, `varbits: \"4560>2\"`), or friendlier: `skills: { agility: 40 }`, `quests: [\"Dragon Slayer I\"]`, `items: [{ id: 954, count: 1 }]` (all of them).",
+    "section": "queries"
+  },
+  "queries_water": {
+    "signature": "sdk.queries.water(tile)",
+    "description": "Whether a tile is water.",
     "section": "queries"
   },
   "queries_wildernessLevel": {
@@ -639,14 +689,14 @@
     "description": "The world's tick counter (its process cycle).",
     "section": "queries"
   },
+  "queries_worldTag": {
+    "signature": "sdk.queries.worldTag(tag)",
+    "description": "Whether the world has a tag in its definition (\"pvp\": a PvP world).",
+    "section": "queries"
+  },
   "read_aboard": {
     "signature": "sdk.read.aboard(handle)",
     "description": "Whether the player stands on a boat (its own screen shows the deck).",
-    "section": "read"
-  },
-  "read_agilityCourses": {
-    "signature": "sdk.read.agilityCourses()",
-    "description": "The Agility courses a lap can be run on, lowest level first: `{ key, name, level, obstacles: [{ index, objects }] }`, `objects` the obstacle's loc ids (alternatives share an index). Courses whose floors go in any order (the Agility Pyramid) or with an NPC or tile obstacle are left out.",
     "section": "read"
   },
   "read_animating": {
@@ -679,11 +729,6 @@
     "description": "The bank's items by id, over every tab: amounts, for a withdrawal plan.",
     "section": "read"
   },
-  "read_bankBooths": {
-    "signature": "sdk.read.bankBooths(handle, { regionRadius = 2 } = {})",
-    "description": "Usable bank booths near the bot, on every floor (an instance: its own floor): `{ id, x, y, z }` each.",
-    "section": "read"
-  },
   "read_bankItems": {
     "signature": "sdk.read.bankItems(handle)",
     "description": "Everything in the bank, every tab: `[{ id, amount }]`, one entry per item.",
@@ -702,11 +747,6 @@
   "read_casting": {
     "signature": "sdk.read.casting(handle)",
     "description": "Whether the player was seen casting a combat spell in the last few ticks (the cast animation; a client never sees which spell).",
-    "section": "read"
-  },
-  "read_catalogObjectIds": {
-    "signature": "sdk.read.catalogObjectIds(spec)",
-    "description": "The object ids of a bots' catalog entry (`{ catalog: \"tree\", tier: \"oak\" }`, a range, a furnace).",
     "section": "read"
   },
   "read_client": {
@@ -732,11 +772,6 @@
   "read_countInventoryItems": {
     "signature": "sdk.read.countInventoryItems(pattern)",
     "description": "Total amount of matching items across every inventory slot.",
-    "section": "read"
-  },
-  "read_drops": {
-    "signature": "sdk.read.drops(query = {})",
-    "description": "What monsters drop, as the wiki lists it (static: npc-drops.json and its shared tables). `query.npc` (an NPC id or name): that NPC's drops, `[{ id, name, rarity, tertiary?, notes? }]`, likeliest first; a name covers every NPC of that name (a Zombie of each level), each item at its highest chance among them, as an NPC's alternative tables (members' or free-to-play worlds, on or off task) are. `query.item` (an item id or name): who drops it, `[{ npc: { id, name }, rarity }]`, likeliest first. `rarity` is the chance per kill (null when the wiki gives none; \"Always\" is 1); a shared table's extra rolls are not counted. A tertiary drop (a clue scroll, an ensouled head, a pet) has `tertiary: true` and the wiki's `notes` on when it drops.",
     "section": "read"
   },
   "read_dying": {
@@ -789,21 +824,6 @@
     "description": "The nearest visible player matching a name or pattern, or null.",
     "section": "read"
   },
-  "read_findObjects": {
-    "signature": "sdk.read.findObjects(handle, ids, { regionRadius = 1, z, ownArea = true } = {})",
-    "description": "Objects of these ids near the bot, from the bots' object index: `{ id, x, y, z }` each. `regionRadius` regions around it, on floor `z` (default its own); `ownArea: false` searches the open world rather than the bot's instance.",
-    "section": "read"
-  },
-  "read_fireNames": {
-    "signature": "sdk.read.fireNames()",
-    "description": "The names of fire objects food can be cooked on.",
-    "section": "read"
-  },
-  "read_fishingTool": {
-    "signature": "sdk.read.fishingTool(tool)",
-    "description": "Whether a fishing tool name is one the fishing skill knows.",
-    "section": "read"
-  },
   "read_forceChat": {
     "signature": "sdk.read.forceChat(handle, text)",
     "description": "Bot-only: text over the player's head, without a chat message.",
@@ -817,11 +837,6 @@
   "read_frozen": {
     "signature": "sdk.read.frozen(handle)",
     "description": "Whether the player is frozen (bound, iced, entangled).",
-    "section": "read"
-  },
-  "read_generalStoreShop": {
-    "signature": "sdk.read.generalStoreShop(npc)",
-    "description": "The shop a general store keeper runs, by NPC, or null.",
     "section": "read"
   },
   "read_getActivePrayers": {
@@ -1159,11 +1174,6 @@
     "description": "How many of an item the player holds (stacks and single items together).",
     "section": "read"
   },
-  "read_itemValue": {
-    "signature": "sdk.read.itemValue(item)",
-    "description": "What an item is worth, as a player looks it up (the Grand Exchange guide price and the high alchemy value, the Wiki's prices): `{ id, name, guide, highAlch }` for one of it, or null for no such item. `item`: an id, or an item record with `id` (from the inventory, the bank or the ground). Multiply by the stack's amount for a stack's worth.",
-    "section": "read"
-  },
   "read_level": {
     "signature": "sdk.read.level(handle, skill)",
     "description": "A skill's current (boosted or drained) level: any player's, which a client cannot see.",
@@ -1182,11 +1192,6 @@
   "read_log": {
     "signature": "sdk.read.log(message, extra)",
     "description": "Writes a line to the server log (`[bot] message`).",
-    "section": "read"
-  },
-  "read_logIds": {
-    "signature": "sdk.read.logIds()",
-    "description": "The logs a fire can be lit with, by item id.",
     "section": "read"
   },
   "read_maxLevel": {
@@ -1209,21 +1214,6 @@
     "description": "The players near this one that the world updates it about (its update bucket), as handles.",
     "section": "read"
   },
-  "read_nearestIndexedObject": {
-    "signature": "sdk.read.nearestIndexedObject(handle, ids, accept)",
-    "description": "The nearest indexed object of these ids anywhere (far regions too), `accept(id, x, y, z)` filtering: `{ x, y, z }` or null.",
-    "section": "read"
-  },
-  "read_npcClusterKeys": {
-    "signature": "sdk.read.npcClusterKeys(kind)",
-    "description": "The keys a cluster kind groups by (lower case): the names to ask `npcClusters` about, e.g. every attackable monster's name.",
-    "section": "read"
-  },
-  "read_npcClusters": {
-    "signature": "sdk.read.npcClusters(kind, keys, from)",
-    "description": "The nearest clusters of an NPC kind's spawns: \"fishingSpots\" (keyed by the fishing tool they take), \"generalStoreKeepers\" (key \"keeper\") or \"combatLevels\" (attackable NPCs, keyed by combat level) or \"attackableNames\" (the same, keyed by lower-case name), or \"names\" (any NPC, by lower-case name) or \"options\" (any NPC, by what it offers: \"bank\", \"trade\", \"pickpocket\") or \"shops\" (shopkeepers, by the lower-case name of the shop they open: `read.shops`). `{ key, x, y, z, count, distance }` each, nearest first. An NPC that changes form with a varbit (Thessalia, quest NPCs) is found by every form a player could see, as the client draws it; the fighting kinds (\"attackableNames\", \"combatLevels\", \"slayerTask\") count only the form a fresh account sees (not a quest boss).",
-    "section": "read"
-  },
   "read_npcId": {
     "signature": "sdk.read.npcId(handle)",
     "description": "An NPC's type id (its definition), or -1 for a player.",
@@ -1232,31 +1222,6 @@
   "read_npcsNear": {
     "signature": "sdk.read.npcsNear(handle, radius)",
     "description": "NPCs within `radius` of the bot, in its instance (any region, not only those near players): handles.",
-    "section": "read"
-  },
-  "read_objectExists": {
-    "signature": "sdk.read.objectExists(handle, object)",
-    "description": "Whether the object is still there (a felled tree, a depleted rock is another object).",
-    "section": "read"
-  },
-  "read_objectOnRoute": {
-    "signature": "sdk.read.objectOnRoute(handle, to, objectId, margin = 1)",
-    "description": "An object of this id the straight line from the bot to `to` ({ x, y, z? }) passes, within `margin` tiles (a ditch, a gate on the way): `{ id, x, y, z, face }` or null.",
-    "section": "read"
-  },
-  "read_objectOptions": {
-    "signature": "sdk.read.objectOptions(handle, object)",
-    "description": "The object's options (Chop down, Bank, Smelt...), in click order.",
-    "section": "read"
-  },
-  "read_objectSites": {
-    "signature": "sdk.read.objectSites(query = {})",
-    "description": "Where objects with this name are placed, anywhere in the world, as the wiki's map lists them: `{ name, id, x, y, z }` each (and `distance` with `near`; `quests` on a site the game refuses until those quests are done, such as Doric's anvils, or Cam Torum's Forge before Perilous Moons). `query`: `name` (the object's name, or a RegExp), `near` ({ x, y, z? }) with `radius`, `limit` (default 50). Static placement (a bank booth, an anvil, a range, an altar); it does not say what is there now. Read live from the world's map. An exact `name` that no clickable loc has also finds locs with no option that a player uses items on (the Cauldron of Thunder); a RegExp finds clickable ones. A multiloc with no name of its own (the Restless Ghost's altar) is listed under its variants' names, and a site listed by a look other than its default carries `variant: true`: a player may see another there (the Bush-or-Bank-chest at 3220,3217).",
-    "section": "read"
-  },
-  "read_objectsNamed": {
-    "signature": "sdk.read.objectsNamed(handle, names, maxTiles)",
-    "description": "Objects with one of these names within `maxTiles` on the bot's floor (fires, anyone's): `{ id, x, y, z }` each.",
     "section": "read"
   },
   "read_onCooldown": {
@@ -1294,11 +1259,6 @@
     "description": "Which prayers are on for the player: an array of booleans indexed by prayer id (sdk.data.prayers).",
     "section": "read"
   },
-  "read_presetsLoadButton": {
-    "signature": "sdk.read.presetsLoadButton()",
-    "description": "The widget id of the presets interface's Load button (what a player clicks to load the preset it picked).",
-    "section": "read"
-  },
   "read_presetsOpen": {
     "signature": "sdk.read.presetsOpen(handle)",
     "description": "Whether the presets interface (::presets, opened after a PvP death) is open for the player: a PvP player re-gears with it.",
@@ -1317,16 +1277,6 @@
   "read_running": {
     "signature": "sdk.read.running(handle)",
     "description": "Whether the player is running now (its run setting, as the client's run orb shows it).",
-    "section": "read"
-  },
-  "read_sailingDock": {
-    "signature": "sdk.read.sailingDock()",
-    "description": "Where a first boat is moored: The Pandemonium's landing, `{ x, y, z }` (the wiki's map).",
-    "section": "read"
-  },
-  "read_salvageSites": {
-    "signature": "sdk.read.salvageSites()",
-    "description": "Where shipwrecks can rise at sea, as the wiki's salvaging map shows them: `{ x, y, z, name, level }` for every wreck spot (`level`: the Sailing it takes). Static: it does not say which are raised now; that is seen by sailing near (a raised wreck is a \"Shipwreck\" loc with an Inspect option).",
     "section": "read"
   },
   "read_scanFindGroundItem": {
@@ -1357,26 +1307,6 @@
   "read_setAttribute": {
     "signature": "sdk.read.setAttribute(handle, key, value)",
     "description": "A plugin's state on the player itself: saves `value` (plain data) under `key` (\"plugin:name\") as a persisted attribute, so a script keeps what it knows about its own account with the account. Only the script's own player; never items, levels or anything else of the account (that is the plan's setup).",
-    "section": "read"
-  },
-  "read_shops": {
-    "signature": "sdk.read.shops(query = {})",
-    "description": "The game's shops, as the wiki lists them: `{ id, name, currency, generalStore, keepers: [{ id, name }], stock: [{ id, name, amount }] }`. `query`: `item` (an item id or name: shops that stock it), `name` (the shop's name, or a RegExp). Where a keeper stands is `npcClusters(\"shops\", [shopName.toLowerCase()])`. The price is the shop's own: read it in the shop interface (its Value option).",
-    "section": "read"
-  },
-  "read_skillMethods": {
-    "signature": "sdk.read.skillMethods(query = {})",
-    "description": "The skill catalogue: every way to train a skill TSPS's skill content defines (trees, rocks, fish, logs, food, bars and anvil products, herbs and potions, bones buried, offered on an altar or worshipped at the Ectofuntus, pickpockets, Agility courses, combat spells and the spellbook teleports with the runes each cast takes and where a teleport lands), with level, XP, tools, inputs, outputs and what to click (SkillMethods.PlayerSdk.js). `{ skill, level }` keeps one skill and what that level allows.",
-    "section": "read"
-  },
-  "read_slayerTaskMonsters": {
-    "signature": "sdk.read.slayerTaskMonsters(taskName)",
-    "description": "The names of the monsters that count for a Slayer task (\"birds\": chicken, duck...), as the game lists their spawns.",
-    "section": "read"
-  },
-  "read_smeltingRecipe": {
-    "signature": "sdk.read.smeltingRecipe({ bar, barId } = {})",
-    "description": "A smelting recipe by bar name (\"bronze_bar\", \"Iron bar\") or bar id: `{ barId, name, ingredients: [[itemId, amount]] }`, or null.",
     "section": "read"
   },
   "read_special": {
@@ -1439,34 +1369,14 @@
     "description": "The game tick now (the world's process cycle).",
     "section": "read"
   },
-  "read_tileBlocked": {
-    "signature": "sdk.read.tileBlocked(handle, tile)",
-    "description": "Whether a tile is blocked for the player (walls, objects; its instance's own map).",
-    "section": "read"
-  },
   "read_vengeanceReady": {
     "signature": "sdk.read.vengeanceReady(handle)",
     "description": "Whether Vengeance's cooldown is over for the player.",
     "section": "read"
   },
-  "read_water": {
-    "signature": "sdk.read.water(tile)",
-    "description": "Whether a tile is water.",
-    "section": "read"
-  },
   "read_weaponInterface": {
     "signature": "sdk.read.weaponInterface(handle)",
     "description": "The attack-style tab of the weapon the player wields (\"SHORTBOW\", \"STAFF\", \"UNARMED\"...; sdk.data.item's names), or null.",
-    "section": "read"
-  },
-  "read_wildernessHotspots": {
-    "signature": "sdk.read.wildernessHotspots()",
-    "description": "The Wilderness hotspots, where its PvP happens (plugins/areas/wilderness/hotspots.json): `{ id, anchor: { x, y, z }, area: { minX, maxX, minY, maxY, z }, f2p }` each, in file order.",
-    "section": "read"
-  },
-  "read_worldTag": {
-    "signature": "sdk.read.worldTag(tag)",
-    "description": "Whether the world has a tag in its definition (\"pvp\": a PvP world).",
     "section": "read"
   },
   "write_acceptCharacterDesign": {

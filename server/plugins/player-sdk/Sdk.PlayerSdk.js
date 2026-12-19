@@ -125,9 +125,9 @@ class PlayerSDK {
     return p;
   }
 
-  /** Static game data a client also has: items, spells, prayers, slots (sdk.data, Data.PlayerSdk). */
+  /** Static knowledge in three buckets, `sdk.data.cache`, `.db` and `.server` (DataBuckets.PlayerSdk), plus the flat entries it always had. */
   get data() {
-    return gameData();
+    return require("./DataBuckets.PlayerSdk").dataOf();
   }
 
   /**

@@ -79,7 +79,9 @@ const { REASONS } = require("../plugins/player-sdk/Reasons.PlayerSdk");
 const why = (key) => cell(REASONS[key] ?? "**MISSING REASON**");
 const cell = (text) => text.replace(/\|/g, "\\|");
 
-const { CLIENT_READS, READ_SOURCES } = require("../plugins/player-sdk/Reads.PlayerSdk");
+const { CLIENT_READS, READ_SOURCES, DATA_METHODS, DATA_NAMES } = require("../plugins/player-sdk/Reads.PlayerSdk");
+const { FLAT_ENTRIES } = require("../plugins/player-sdk/DataBuckets.PlayerSdk");
+const BUCKET_OF = Object.fromEntries(Object.entries(DATA_METHODS).flatMap(([bucket, names]) => names.map((name) => [name, bucket])));
 
 // The framework every `sdk` method fits into (docs/player-sdk.md): a method is a raw read of what the client was sent or knows,
 // a rule (a read derived from reads and the game's rules), a click (a raw write: one client message) or a routine (a derived
@@ -100,17 +102,19 @@ const KIND_OF_GROUP = { read: "read", write: "click", queries: "rule", actions: 
 // hides admin and plan: drafts follow the saved-file rules) and the agent MCP (execute_code, bot_plan op run).
 const CLIENT_WHO = "script + draft + MCP";
 const WHO = {
-  read: CLIENT_WHO, queries: CLIENT_WHO, write: CLIENT_WHO, actions: CLIENT_WHO,
+  read: CLIENT_WHO, queries: CLIENT_WHO, write: CLIENT_WHO, actions: CLIENT_WHO, data: "script + draft + plan + MCP",
   admin: "MCP only", plan: "MCP only", llm: "saved scripts on a bot the plan granted",
 };
 const BANNERS = {
   client: "**Who: scripts, drafts and the agent MCP.**",
+  data: "**Who: scripts, drafts, plans and the agent MCP.** Static knowledge only; never live state.",
   admin: "**Who: agent MCP only. Never in a saved script or plan.** A prototype that needs admin goes in `execute_code`. When it becomes a script, the admin part moves to a plan setup or parameter, or a game channel.",
   llm: "**Who: a saved script, on a bot its plan granted a model (`sdk.plan.brain`).** Absent in a `define_script` draft and in `execute_code`; on a bot with no grant every call answers `refused`. The one group of `sdk` that is not a client's: the model acts only through the bot's own four client groups.",
   plan: "**Who: plan machinery. Never in a script.** `execute_code` (agent MCP) may call it to prototype; a saved plan, a `define_script` draft and a sandboxed run never do.",
 };
 const ACCESS = [
   ["read, queries, write, actions", "yes", "no (plans are JSON and call no sdk)", "yes", "yes"],
+  ["data", "yes", "yes (the plan machinery reads it directly)", "yes", "yes"],
   ["admin", "no (it throws; `tests/bot-scripts-no-admin.test.cjs` guards the files)", "no", "no (drafts follow the saved-file rules)", "yes, prototyping only"],
   ["plan", "no (it throws)", "the engine runs plans; plans do not call it", "no (it throws)", "yes"],
 ];
@@ -164,9 +168,11 @@ function classified() {
     }
   }
   const admin = [];
+  const data = [];
   for (const section of methodsOf(LAYERS[2])) {
     for (const method of section.methods) {
       const name = nameOf(method);
+      if (BUCKET_OF[name]) { data.push({ bucket: BUCKET_OF[name], name, ...method }); continue; }
       if (!CLIENT_READS.includes(name)) { admin.push({ section: section.title, ...method }); continue; }
       const source = sourceOf(name);
       add("sdk", section.title, method, source === "rule" ? "rule" : "read", source === "rule" ? null : source);
@@ -180,7 +186,24 @@ function classified() {
     seen.add(key);
     return true;
   });
-  return { items: unique, admin };
+  return { items: unique, admin, data: dataItems(data) };
+}
+
+
+/** What the client cache gives sdk.data.cache, by name: ids of its own names. */
+const CACHE_NAMES = ["varbit", "varp", "component", "interface", "loc", "npc", "obj", "inv"];
+
+/**
+ * Every `sdk.data` entry: the methods that moved here from `sdk.read` (their comment is the description) and the entries `sdk.data`
+ * always had (Data.PlayerSdk), each in its bucket. `bucket`, `name`, `signature`, `description`; the key of its reason is `data.<bucket>.<name>`.
+ */
+function dataItems(moved) {
+  const out = moved.map((item) => ({ ...item, flat: false }));
+  for (const name of CACHE_NAMES) out.push({ bucket: "cache", name, signature: `${name}(name)`, description: `The cache's id for a ${name} name, or null (Data.PlayerSdk.js).`, flat: true });
+  for (const [bucket, names] of Object.entries(FLAT_ENTRIES)) {
+    for (const name of names) out.push({ bucket, name, signature: name, description: `The entry \`sdk.data.${name}\` (Data.PlayerSdk.js): also \`sdk.data.${bucket}.${name}\`.`, flat: true });
+  }
+  return out.sort((a, b) => a.bucket.localeCompare(b.bucket) || a.name.localeCompare(b.name));
 }
 
 /** `async walkTo(...)` shown as `async sdk.actions.walkTo(...)`: the group and the name inside it. */
@@ -279,6 +302,15 @@ function render() {
       out.push("");
     }
   }
+  out.push("## sdk.data.*: static knowledge, by where it comes from", "", BANNERS.data, "",
+    "`cache`: what the client's cache defines. `db`: generated wiki knowledge (osrsreboxed-db). `server`: the last resort, facts only server content knows, exported to committed JSON; a ceiling that only goes down (`tests/player-sdk-data.test.cjs`). Nothing here is live state. The old `sdk.read.<name>` paths answer for one release with a deprecation warning.", "");
+  for (const bucket of ["cache", "db", "server"]) {
+    out.push(`### sdk.data.${bucket}.*`, "", "| Signature | Who | Why here | Description |", "|---|---|---|---|");
+    for (const item of classified().data.filter((each) => each.bucket === bucket)) {
+      out.push(`| \`${cell(`sdk.data.${bucket}.${item.signature}`)}\` | ${WHO.data} | ${why(`data.${bucket}.${item.name}`)} | ${cell(item.description)} |`);
+    }
+    out.push("");
+  }
   const unclassified = items.filter((item) => !item.kind || !item.group);
   out.push("## Unclassified", "", unclassified.length ? unclassified.map((item) => `- \`${item.signature}\``).join("\n") : "_Nothing: every method fits a group._", "");
   const layer = LAYERS[2];
@@ -317,6 +349,7 @@ function renderTools() {
     if (!["read", "queries", "write", "actions"].includes(item.group)) continue;
     tools[`${item.group}_${item.as}`] = { signature: shown(item).replace(/^(static |async )+/, ""), description: item.description, section: sectionOf(item) };
   }
+  // sdk.data tools are not in the model's list yet: LlmTools gives a model its four client groups only (opt-in data tools come with the plan's tool list).
   const sorted = Object.fromEntries(Object.keys(tools).sort().map((name) => [name, tools[name]]));
   return `${JSON.stringify(sorted, null, 2)}\n`;
 }
@@ -340,4 +373,4 @@ if (require.main === module) {
   }
 }
 
-module.exports = { REASONS, WHO, BANNERS, ACCESS, planMethods, llmMethods, render, renderTools, methodsOf, classified, LAYERS, OUT, TOOLS_OUT };
+module.exports = { dataItems, REASONS, WHO, BANNERS, ACCESS, planMethods, llmMethods, render, renderTools, methodsOf, classified, LAYERS, OUT, TOOLS_OUT };

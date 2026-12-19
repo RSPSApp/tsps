@@ -24,7 +24,8 @@ const code = (file) => fs.readFileSync(file, "utf8").replace(/\/\*[\s\S]*?\*\//g
 
 test("every ClientQueries method is classified: client read, plan read (the briefing's) or admin", () => {
   const methods = Object.getOwnPropertyNames(ClientQueries.prototype).filter((n) => n !== "constructor");
-  const known = new Set([...CLIENT_READS, ...PLAN_READS]);
+  const { DATA_NAMES, MOVED_TO_QUERIES } = require("../plugins/player-sdk/Reads.PlayerSdk");
+  const known = new Set([...CLIENT_READS, ...PLAN_READS, ...DATA_NAMES]);
   // The admin surface (the agent MCP's): everything else. A name in both lists is a mistake.
   assert.deepEqual(CLIENT_READS.filter((n) => PLAN_READS.includes(n)), []);
   for (const name of known) assert.ok(methods.includes(name), `${name} is listed as a read but ClientQueries has no such method`);

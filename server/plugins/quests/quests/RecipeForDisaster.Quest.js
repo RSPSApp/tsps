@@ -3264,8 +3264,8 @@ module.exports = function registerRecipeForDisasterQuest(api) {
         inventory.adds(ItemIdentifiers.ASGOLDIAN_ALE, 1);
       }
       player.getPacketSender().sendSound(1015, 1, 0); // 100_drop_coin
-      // Wiki (Asgoldian ale, Trivia): "the coin"; the recordings send "a coin" (RFD-MountainDwarf, rsprox 1003231).
-      player.sendMessage("You drop the coin into the ale and watch it dissolve.");
+      // The recordings send "a coin" (rsprox 243/923291, 923752, 930088); the Wiki's Trivia has "the coin".
+      player.sendMessage("You drop a coin into the ale and watch it dissolve.");
       return;
     }
   }

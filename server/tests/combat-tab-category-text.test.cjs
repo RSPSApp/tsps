@@ -100,7 +100,9 @@ test("the other combat-tab restores (Temple Trekking, quest cutscenes) send the 
   Common.restoreTabs(trek.p);
   assert.deepEqual(trek.texts(), ["Category: Whip", "Category: Whip"], "once at assign, again after the restore");
 
-  const { restoreSideTabs } = require("../plugins/quests/QuestScenes");
+  const QuestScenes = require("../plugins/quests/QuestScenes");
+  QuestScenes.init(core);
+  const { restoreSideTabs } = QuestScenes;
   const scene = player(t);
   restoreSideTabs(scene.p);
   assert.deepEqual(scene.texts(), ["Category: Unarmed"]);

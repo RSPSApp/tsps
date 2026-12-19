@@ -122,14 +122,15 @@ test("the Players preview shows the bundled cache icon on every skill tile, Sail
   assert.match(icons.skills[23], /^data:image\/png;base64,/);
   const png = Buffer.from(icons.skills[23].split(",")[1], "base64");
   assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [25, 25]);
-  // Skill ids follow Skill.ts and enum 255: Hunter 21, Construction 22. Each tile's title, icon and level
-  // agree, and the grid is the skills tab's (Construction ends the first column, Hunter the second).
-  for (const [id, name] of [[21, "Hunter"], [22, "Construction"]]) {
+  // The save's maxLevel is indexed by Skill.getIndex (Construction 21, Hunter 22); the cache icons by client stat
+  // id (enum 255: Hunter 21, Construction 22). Each tile's name, level and icon must be the same skill.
+  for (const [saved, client, name] of [[21, 22, "Construction"], [22, 21, "Hunter"]]) {
     const tile = tiles.find(found => found.title === name);
-    assert.equal(tile.querySelector("img").getAttribute("src"), icons.skills[id], `${name}'s icon`);
+    assert.equal(tile.querySelector("strong").textContent, String(saved + 1), `${name}'s saved level`);
+    assert.equal(tile.querySelector("img").getAttribute("src"), icons.skills[client], `${name}'s icon`);
     assert.equal(tile.querySelector("img").getAttribute("alt"), name);
-    assert.equal(tile.querySelector("strong").textContent, String(id + 1), `${name}'s level`);
   }
+  // The skills tab grid: Construction ends the first column, Hunter the second.
   assert.equal(tiles[7].title, "Construction");
   assert.equal(tiles[15].title, "Hunter");
 });

@@ -1,4 +1,4 @@
-// Earthen Nagua forms (Wiki: Earthen Nagua): Normal until a hit leaves it below 60%, then Reinforced; a
+// Earthen Nagua forms (Wiki: Earthen Nagua): Normal until a hit leaves it at or below 70% (rsprox 233/03234), then Reinforced; a
 // crush special weakens a Reinforced one.
 process.env.DISABLE_PLAYER_BOTS = '1';
 const assert = require('node:assert/strict');
@@ -73,12 +73,14 @@ test('every Earthen Nagua spawns in its Normal form, with the Wiki defences and 
   }
 });
 
-test('the hit that leaves it below 60% reinforces it, and no hit before', t => {
+test('a hit that leaves it at 109 of 160 reinforces it; 114 of 160 and 122 of 160 do not (rsprox 233/03234)', t => {
   const { player, npc, anims, messages } = actors(t);
-  strike(player, npc, 64); // 96 of 160, exactly 60%
+  strike(player, npc, 38); // 122 of 160, 76%
+  assert.equal(npc.getId(), NORMAL);
+  strike(player, npc, 8); // 114 of 160, 71%
   assert.equal(npc.getId(), NORMAL);
   assert.deepEqual(meleeDefence(npc), [30, 50, 50]);
-  strike(player, npc, 1); // 95 of 160
+  strike(player, npc, 5); // 109 of 160, 68%
   assert.equal(npc.getId(), REINFORCED);
   assert.deepEqual(meleeDefence(npc), [50, 70, 10]);
   assert.deepEqual(anims, [REINFORCE_SEQ]);

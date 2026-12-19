@@ -525,7 +525,7 @@ test('Mountain Dwarf items follow RFD-MountainDwarf: golden ale, the ales, the t
     assert.equal(coinOnAle.handled, true);
     assert.equal(p.items.get(core.ItemIdentifiers.COINS), 9);
     assert.equal(p.items.get(core.ItemIdentifiers.ASGOLDIAN_ALE), 1);
-    assert.ok(p.messages.includes('You drop the coin into the ale and watch it dissolve.'));
+    assert.ok(p.messages.includes('You drop a coin into the ale and watch it dissolve.'));
     assert.ok(p.log.some(([method, id]) => method === 'sendSound' && id === 1015));
     // Tick 632: Drink refuses.
     const drink = h.itemActions.find(([name]) => name === 'Asgoldian ale')?.[1]?.Drink;

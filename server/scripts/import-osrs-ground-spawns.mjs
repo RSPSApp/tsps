@@ -189,6 +189,11 @@ function conflictingCaseAliases(rows) {
 // mapID in row_parameters; its x/y are the Wiki display positions. Map 42's cache
 // sections provide the actual Hive planes/tiles. Other maps await their own audit.
 const PROJECTED_MAP_IDS = new Set([42]);
+// Live recording 224/01511 (world 448) places this cactus 2 tiles north of the cache projection
+// (obj_add at 3470,9502). Keyed by the projected tile; applied after the cache projection.
+const PROJECTED_TILE_CORRECTIONS = new Map([
+  ["3138:3470:9500:0", { x:3470, y:9502, plane:0 }],
+]);
 
 export function projectMapSpawns(source, existing, areas) {
   const moves = new Map();
@@ -199,10 +204,13 @@ export function projectMapSpawns(source, existing, areas) {
     if (!area) throw new Error("Missing audited map area " + parameters[0].value);
     const tile = area.coord(row.x, row.y);
     if (!tile) throw new Error("Unmapped display coordinate: " + rowKey(row));
-    const projected = { ...row, x: tile.x, y: tile.y, plane: tile.plane };
+    const fix = PROJECTED_TILE_CORRECTIONS.get([row.id,tile.x,tile.y,tile.plane].join(":"));
+    const projected = { ...row, x: fix?.x ?? tile.x, y: fix?.y ?? tile.y, plane: fix?.plane ?? tile.plane };
     const key = rowKey(row);
     if (moves.has(key) && rowKey(moves.get(key)) !== rowKey(projected)) throw new Error("Ambiguous map projection: " + key);
     moves.set(key, projected);
+    // A definition already sitting on the uncorrected projected tile moves with the correction.
+    if (fix) moves.set(keyOf(row.id, tile.x, tile.y, tile.plane), projected);
     return projected;
   });
   // Move only exact rows imported from these source positions. Their unrelated

@@ -370,6 +370,13 @@ test("committed swapped tiles hold only the item the captures show",()=>{
  assert.deepEqual(at(3042,3952),[2333]);
 });
 
+test("committed Kalphite Hive cactus sits at 3470,9502 as recording 224/01511 shows, not 9500",()=>{
+ const data=JSON.parse(readFileSync(new URL("../data/definitions/ground-items.json",import.meta.url),"utf8"));
+ const at=(x,y,z=0)=>data.filter(d=>d.location.x===x&&d.location.y===y&&d.location.z===z).map(d=>d.id);
+ assert.deepEqual(at(3470,9502),[3138]);
+ assert.deepEqual(at(3470,9500),[]);
+});
+
 
 test("audited dungeon display coordinates project before legacy matching, without duplicate spawns", () => {
  const r=row({id:3138,x:3172,y:9484,plane:0,row_parameters:[{name:"mapID",value:"42"}]});
@@ -390,12 +397,12 @@ test("audited dungeon display coordinates project before legacy matching, withou
 });
 
 
-test("rev242 map42 projects all eight Wiki potato cactus positions onto the Hive's real floors",async()=>{
+test("rev242 map42 projects all eight Wiki potato cactus positions onto the Hive's real floors (3470,9502 per recording 224/01511)",async()=>{
  const areas=await loadProjectedMapAreas();
  const display=[[3179,9421],[3182,9428],[3186,9437],[3191,9411],[3198,9445],[3172,9484],[3173,9480],[3177,9477]];
  const rows=display.map(([x,y])=>row({id:3138,x,y,plane:0,members:true,row_parameters:[{name:"mapID",value:"42"}]}));
  const result=projectMapSpawns(source(rows),[],areas);
  assert.deepEqual(result.source.rows.map(r=>[r.x,r.y,r.plane]),[
-  [3467,9493,0],[3470,9500,0],[3474,9509,0],[3479,9483,0],[3486,9517,0],
+  [3467,9493,0],[3470,9502,0],[3474,9509,0],[3479,9483,0],[3486,9517,0],
   [3460,9484,2],[3461,9480,2],[3465,9477,2]]);
 });

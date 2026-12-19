@@ -450,6 +450,7 @@ function pactUnlocked({ player }) {
 
 function showPactsAfter(player, type) {
   awaitingPactsAfter.delete(player);
+  restoreAfterModal.delete(player);
   const colour = Number(Common.core.CacheDefinitions.getStructParams(Common.league(type).struct)?.get(data.colourParam)) || Common.league(type).colour;
   Common.api.emitCustomEvent("screen-highlight:show", {
     player, key: PACTS_AFTER_KEY, host: uid(data.sections.pacts.host), hint: data.sections.pacts.hint, colour,
@@ -520,6 +521,26 @@ function welcomePlay({ player }) {
   return false;
 }
 
+const restoreAfterModal = new WeakMap();
+
+/** Puts the page back unless it is already up; behind one of the player's own screens it waits for that to close. */
+function restoreWhenClear(player, stage = restoreAfterModal.get(player)) {
+  const flow = flowOf(Common.leagueOf(player));
+  const now = activeStage(player);
+  if (now === null || now !== stage || player.getPacketSender().isSubInterfaceOpen(data.screens.main)) {
+    restoreAfterModal.delete(player);
+    return;
+  }
+  if (player.getInterfaceId?.() > 0) {
+    restoreAfterModal.set(player, stage);
+    return;
+  }
+  restoreAfterModal.delete(player);
+  Common.api.emitCustomEvent("screen-highlight:close", { player });
+  sectionTarget.delete(player);
+  present(player, resumeStage(flow, now));
+}
+
 /**
  * The page or a section's screen closed. Waiting to open: try again. Otherwise, a tick later, if
  * nothing has replaced it (a section's screen opening is the next step), the page comes back, so
@@ -527,6 +548,14 @@ function welcomePlay({ player }) {
  */
 function interfaceClosed({ player, interfaceId }) {
   if (!player) return;
+  // The page was due back while one of the player's own screens (equipment stats, collection log)
+  // was open: it comes back when that screen closes.
+  if (restoreAfterModal.has(player) && !awaitingOpen.has(player)) {
+    Common.later(player, 1, () => {
+      if (restoreAfterModal.has(player)) restoreWhenClear(player);
+    });
+    return;
+  }
   if (awaitingOpen.has(player)) {
     Common.later(player, 1, () => openWhenReady(player));
     return;
@@ -534,14 +563,7 @@ function interfaceClosed({ player, interfaceId }) {
   const stage = activeStage(player);
   const watched = interfaceId === data.screens.main || SECTIONS.some((section) => data.sections[section].interface === interfaceId);
   if (stage === null || !watched) return;
-  const restore = () => {
-    const flow = flowOf(Common.leagueOf(player));
-    const now = activeStage(player);
-    if (now === null || now !== stage || player.getInterfaceId?.() > 0 || player.getPacketSender().isSubInterfaceOpen(data.screens.main)) return;
-    Common.api.emitCustomEvent("screen-highlight:close", { player });
-    sectionTarget.delete(player);
-    present(player, resumeStage(flow, now));
-  };
+  const restore = () => restoreWhenClear(player, stage);
   Common.later(player, 1, () => {
     // The central pact's buy closes the tree, which comes back on its own (pactUnlocked): the page
     // returns only if it never does (237/01098: nothing in between).
@@ -563,6 +585,7 @@ function logout({ player }) {
   sectionTarget.delete(player);
   walkthroughSeen.delete(player);
   awaitingPactsAfter.delete(player);
+  restoreAfterModal.delete(player);
 }
 
 /** Leagues II and IV borrow Leagues V's tutorial struct (747), whose pages name Leagues V: copies with their own name. */

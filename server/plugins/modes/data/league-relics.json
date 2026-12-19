@@ -585,7 +585,7 @@
               "icon": 6,
               "description": "- Melee weapons attack twice as fast, with +25% accuracy.<br><br>- 15% less damage taken from non-lethal sources, and hitpoints regenerate four times as fast.",
               "grants": [],
-              "_note": "Done: the 15% damage reduction on combat hits that are not fatal, and 4x hitpoint regeneration (not stacking with the cape's)."
+              "_note": "Done: the 15% damage reduction on every hit taken that is not fatal (combat hits with the incoming-damage modifiers, other hits where they land), and 4x hitpoint regeneration (not stacking with the cape's)."
             },
             {
               "key": "double-cast",

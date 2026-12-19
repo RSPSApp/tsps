@@ -54,7 +54,7 @@ cargo hold (#4406), the shipyard and finale now follow that capture. Open items 
   said "south", and went quiet south of y 3140. So a boat that came in from the east or overshot
   got no call and no directions, and stopping there didn't arrive.
 - **fixed** The crew answered every trim. Rev 243 921850 (t690-691) and 921875 (t683-684) trimmed
-  the tick after the gust call and got no reply; every recorded reply (rev 242 1002482, rev 235
+  the tick after the gust call and got no reply; every recorded reply (rev 242 900167 (earlier id 1002482), rev 235
   3448 and 3651) came after a trim two or more ticks after the call. Only a spoken reply now
   restarts the heading wait (review of #7527).
 - **open** The heading after a gust or trim still doesn't follow every recording. Rev 243 921850

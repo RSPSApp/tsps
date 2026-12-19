@@ -979,7 +979,7 @@ module.exports = function registerPandemoniumQuest(api) {
   /**
    * The crew only answer a trim that comes at least two ticks after their gust call. Trimmed one
    * tick after the call, nobody replied (rev 243 921850 t690-691, 921875 t683-684). Two or more
-   * ticks after it, they replied (rev 242 1002482 t3257-3259; rev 235 3448 t728-730, 3651
+   * ticks after it, they replied (rev 242 900167 (earlier id 1002482) t3257-3259; rev 235 3448 t728-730, 3651
    * t452-455 and t505-508).
    */
   const TRIM_REPLY_AFTER_GUST_TICKS = 2;

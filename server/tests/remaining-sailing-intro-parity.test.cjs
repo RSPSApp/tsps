@@ -404,7 +404,7 @@ test('Pandemonium shows the live intro HUD steps, crew lines and stop-to-arrive 
     clickAction(h, 59553, 'Sails', h.core.CacheDefinitions.getObject(59553).actions, 1);
     assert.deepEqual(steps(), [1, 2, 3], 'heading, then stop-the-boat once the sails are set');
     h.api.emitCustomEvent('sailing:gust', { player: h.player, boat: ship.boat });
-    // 1002482 trimmed two ticks after the call (3257, 3259), so the crew reply.
+    // 900167 (earlier id 1002482) trimmed two ticks after the call (3257, 3259), so the crew reply.
     for (let tick = 0; tick < 2; tick++) for (const listener of BoatManager.afterTickListeners) listener();
     h.api.emitCustomEvent('sailing:trimmed', { player: h.player, boat: ship.boat, crew: false });
     h.api.emitCustomEvent('sailing:lull', { player: h.player, boat: ship.boat, trimmed: true });

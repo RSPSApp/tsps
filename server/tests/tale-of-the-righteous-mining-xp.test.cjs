@@ -194,6 +194,63 @@ test('ordinary entry creates both clipped private gates and Mine/Push preserve s
   assert.equal(f.p.getSkillManager().getExperience(core.Skill.MINING), xp);
   assert.equal(quest().getStage(f.p), 9);
 });
+// Recordings 243/923028 (ticks 2957-2961, 2983) and 243/923982 (10294-10298, 10357).
+test('Mine swings for 4 busy ticks before the blockage goes; Push plays human_push at once', async t => {
+  const f = actor(t);
+  tool(f);
+  await enter(f);
+  const log = [];
+  let tick = 0;
+  const sender = f.p.getPacketSender();
+  const busy = core.CacheDefinitions.getVarbitId('busy');
+  t.mock.method(sender, 'sendMessage', m => (log.push([tick, 'msg', m]), sender));
+  t.mock.method(sender, 'sendSound', id => (log.push([tick, 'sound', id]), sender));
+  const sendVarbit = sender.sendVarbit;
+  t.mock.method(sender, 'sendVarbit', function (id, value) {
+    if (id === busy) log.push([tick, 'busy', value]);
+    return sendVarbit.apply(this, arguments);
+  });
+  t.mock.method(f.p, 'performAnimation', a => log.push([tick, 'anim', a.getId()]));
+  const xp = f.p.getSkillManager().getExperience(core.Skill.MINING);
+  await f.c.dispatch([{ type: 'object_option', id: 32503, x: 1180, y: 9972, clickType: 1 }]);
+  let start = null;
+  for (; tick < 40; tick++) {
+    core.World.process();
+    if (start == null && log.some(e => e[2] === 'You swing your pickaxe at the blockage...')) {
+      start = tick;
+      assert.ok(rock(f, 32503), 'still there while swinging');
+      assert.equal(f.p.getMovementQueue().isMovementBlocked(), true);
+    }
+  }
+  const at = text => log.find(e => e[2] === text)?.[0];
+  assert.notEqual(start, null);
+  assert.equal(at('...and successfully mine through it.') - start, 4);
+  assert.deepEqual(log.filter(e => e[0] === start).map(e => e.slice(1)), [['anim', 625], ['msg', 'You swing your pickaxe at the blockage...'], ['busy', 1]]);
+  assert.deepEqual(log.filter(e => e[0] === start + 4).map(e => e.slice(1)), [['busy', 0], ['anim', -1], ['msg', '...and successfully mine through it.'], ['sound', 3600]]);
+  assert.equal(log.filter(e => e[0] > start && e[0] < start + 4).length, 0);
+  assert.equal(rock(f, 32503), null);
+  assert.equal(f.p.getSkillManager().getExperience(core.Skill.MINING), xp);
+  log.length = 0;
+  await push(f);
+  assert.deepEqual(log.map(e => e.slice(1)), [['anim', 810], ['msg', 'You push the boulder out of the way.']]);
+  assert.equal(rock(f, 32504), null);
+});
+test('a second Mine during the swing is ignored and the player is freed afterwards', async t => {
+  const f = actor(t);
+  tool(f);
+  await enter(f);
+  const msgs = [];
+  const sender = f.p.getPacketSender();
+  t.mock.method(sender, 'sendMessage', m => (msgs.push(m), sender));
+  await f.c.dispatch([{ type: 'object_option', id: 32503, x: 1180, y: 9972, clickType: 1 }]);
+  for (let i = 0; i < 40 && !msgs.length; i++) core.World.process();
+  await f.c.dispatch([{ type: 'object_option', id: 32503, x: 1180, y: 9972, clickType: 1 }]);
+  core.TaskManager.cancelTasks(f.p);
+  ticks(10);
+  assert.deepEqual(msgs, ['You swing your pickaxe at the blockage...', '...and successfully mine through it.']);
+  assert.equal(rock(f, 32503), null);
+  await walk(f, 1186, 9973);
+});
 test('base levels and carried or equipped usable pickaxe remain required', async t => {
   const f = actor(t);
   await enter(f);

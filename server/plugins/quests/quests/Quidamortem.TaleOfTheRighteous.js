@@ -1,6 +1,14 @@
 // Wiki 15402882/15202362: two boulders, Mine with a pickaxe/10 Mining,
 // Push with 16 Strength. Existing private areas isolate the ordinary cache map.
-// Action presentation is uncaptured; no animation, delay, XP or roll is invented.
+// Recordings 243/923028 (ticks 2957-2961, 2983) and 243/923982 (10294-10298, 10357):
+// Mine says "You swing your pickaxe at the blockage...", sets busy and plays the
+// pickaxe's mining animation; 4 ticks later "...and successfully mine through it.",
+// busy clears, the animation stops, the loc goes and mine_ore plays. No XP, no roll.
+// Push says "You push the boulder out of the way." with human_push and the loc goes
+// at once. Ours: the rolling boulder NPC and its resting loc after a push are not shown.
+const MINE_TICKS = 4;
+const MINE_SOUND = 3600; // mine_ore
+const PUSH_ANIMATION = 810; // human_push
 const BOULDERS = [{
   id: 32503,
   x: 1180,
@@ -133,19 +141,52 @@ function createCaveBoulders(api, {
       player.sendMessage(`You need a ${mining ? "Mining" : "Strength"} level of ${level} to ${b.option.toLowerCase()} this boulder.`);
       return;
     }
-    if (mining) {
-      const request = {
-        player,
-        pickaxe: null
-      };
-      api.emitCustomEvent("mining:best-pickaxe", request);
-      if (!request.pickaxe) {
-        player.sendMessage("You need a pickaxe to mine this boulder.");
-        return;
-      }
+    if (!mining) {
+      player.performAnimation(new c.Animation(PUSH_ANIMATION));
+      player.sendMessage("You push the boulder out of the way.");
+      c.ObjectManager.deregister(object, true);
+      room.objects.delete(b.id);
+      return;
     }
-    c.ObjectManager.deregister(object, true);
-    room.objects.delete(b.id);
+    if (room.mining) return;
+    const request = {
+      player,
+      pickaxe: null
+    };
+    api.emitCustomEvent("mining:best-pickaxe", request);
+    if (!request.pickaxe) {
+      player.sendMessage("You need a pickaxe to mine this boulder.");
+      return;
+    }
+    mine(player, room, object, b, request.pickaxe);
+  }
+  function sendBusy(player, busy) {
+    const varbit = c.CacheDefinitions.getVarbitId("busy");
+    if (varbit != null) player.getPacketSender().sendVarbit(varbit, busy ? 1 : 0);
+  }
+  function mine(player, room, object, b, pickaxe) {
+    room.mining = true;
+    player.setPositionToFace(object.getLocation());
+    player.performAnimation(pickaxe.animation);
+    player.sendMessage("You swing your pickaxe at the blockage...");
+    const queue = player.getMovementQueue();
+    queue.reset();
+    queue.setBlockMovement(true);
+    const hold = queue.getBlockMovementGeneration();
+    sendBusy(player, true);
+    // Keyed on the visit, not the player, so cancelling the player's tasks cannot leave them held.
+    c.TaskManager.submit(new c.CountdownTask(room, MINE_TICKS, () => {
+      room.mining = false;
+      if (!player.isRegistered()) return;
+      if (queue.getBlockMovementGeneration() === hold) queue.setBlockMovement(false);
+      sendBusy(player, false);
+      if (!owns(player) || rooms.get(player) !== room || room.objects.get(b.id) !== object) return;
+      player.performAnimation(new c.Animation(-1));
+      player.sendMessage("...and successfully mine through it.");
+      player.getPacketSender().sendSound(MINE_SOUND, 1, 0);
+      c.ObjectManager.deregister(object, true);
+      room.objects.delete(b.id);
+    }));
   }
   return {
     enter,

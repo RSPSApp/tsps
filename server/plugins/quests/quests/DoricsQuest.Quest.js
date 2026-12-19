@@ -189,7 +189,7 @@ module.exports = function registerDoricsQuestQuest(api) {
     scrollItemId: ItemIdentifiers.STEEL_PICKAXE,
     scrollItemPosition: [78, 128], // if_setposition on the scroll model (rsprox 105413 tick 959)
     // Live scroll order (rsprox 105413, tick 959): 1 Quest Point, 1,300 Mining XP, coins, Use of Doric's Anvils.
-    // Coins are 400 since rev 243 (rsprox 921392: tracking_coins_gained +400, scroll "400 Coins"); 105413 showed 180.
+    // Coins are 400 since rev 243 (921392 tick 2245, normal world; rev 241 911386 tick 5347 paid 180; Wiki still says 180, no listed update).
     rewardItemLabel: "400 Coins",
     otherRewards: ["Use of Doric's Anvils"],
     buildJournal,

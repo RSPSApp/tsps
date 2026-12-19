@@ -5,7 +5,7 @@ Every quest the server registers, with the latest result recorded in its page he
 test a quest is in [server/docs/agents/quest-testing.md](https://github.com/RSPSApp/tsps/blob/main/server/docs/agents/quest-testing.md);
 how to record the result is in [_template/README.md](_template/README.md).
 
-202 quests · ✅ passed: 24 · ⚠️ passed with issues: 31 · 🔄 in progress: 15 · ❌ failed: 0 · 🔁 needs recheck: 78 · untested: 54
+202 quests · ✅ passed: 24 · ⚠️ passed with issues: 32 · 🔄 in progress: 15 · ❌ failed: 0 · 🔁 needs recheck: 77 · untested: 54
 
 "Needs recheck" means the quest's plugin has changed since the commit its result was proven on.
 
@@ -48,7 +48,7 @@ how to record the result is in [_template/README.md](_template/README.md).
 | [Death to the Dorgeshuun](death-to-the-dorgeshuun/README.md) | 🔁 needs recheck | 2026-12-13 | agent | claude-opus-5-5 | 2 |
 | [Defender of Varrock](defender-of-varrock/README.md) | 🔁 needs recheck | 2026-12-09 | agent | claude-fable-5-2 | 5 |
 | [Demon Slayer](demon-slayer/README.md) | 🔁 needs recheck | 2026-12-08 | agent | claude-opus-5-5 | 6 |
-| [Desert Treasure I](desert-treasure-i/README.md) | 🔁 needs recheck | 2026-12-08 | agent | claude-opus-5-5 | 2 |
+| [Desert Treasure I](desert-treasure-i/README.md) | ⚠️ passed with issues | 2026-12-19 | agent | claude-opus-5-5 | 2 |
 | [Desert Treasure II - The Fallen Empire](desert-treasure-ii/README.md) | 🔁 needs recheck | 2026-12-10 | agent | claude-opus-5-5 | 13 |
 | [Devious Minds](devious-minds/README.md) | untested |  |  |  |  |
 | [Doric's Quest](dorics-quest/README.md) | ✅ passed | 2026-12-07 | agent | claude-opus-5-5 |  |

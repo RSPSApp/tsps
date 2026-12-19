@@ -457,6 +457,14 @@ tick of its first `add` there. Recordings are normal worlds unless marked.
   243/930084) adds her at 3212,3226 (tick 66), 3209,3226 (326) and 3209,3225 (616). See
   [Recipe for Disaster](quests/recipe-for-disaster/README.md).
 
+## Ice Path trolls (#8561)
+
+Three hand-set rows from the user's Desert Treasure I recording (243/930043): the Troll child (1968) at
+2836,3740 gets `wanderRadius` 0 (in view from tick 1429 and again 7905-8851, he never takes a step); the frozen
+Troll father (1969, 2825,3807) `direction` 6 and Troll mother (1970, 2825,3811) `direction` 1, the angles 1024 and 0
+their NpcInfo carries when they come into view (tick 8745). `direction` is the client's numbering (0 south-west,
+clockwise), so 6 is north and 1 south.
+
 ## Hunter area north of Falador (#6898, #6991)
 
 Twelve rows on the Wiki's tiles with a hand-set `wanderRadius`: the six Copper longtails (5552, x 2981-2991,

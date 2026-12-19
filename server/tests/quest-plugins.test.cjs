@@ -21539,6 +21539,57 @@ test('Desert Treasure II gear chests keep one two-hander, the stack limit, unnot
 });
 
 
+test('Desert Treasure II stored gear overflow uses a real Bank: empty slots, a grown tab, and a full bank', () => {
+  const { api, handlers } = mockApi();
+  require('../plugins/quests/quests/DesertTreasureII.Quest')(api);
+  const { Item, Bank } = api.core;
+  const { Player } = require('../dist/game/entity/impl/player/Player');
+  const WHIP = 4151, LOGS = 1511, LOBSTER = 379, COINS = 995;
+  const recover = handlers.custom.get('dt2:sucellus-prison-return-stash')[0];
+  const run = (arrange) => {
+    const player = new Player(null);
+    player.setRegistered(true);
+    player.getSession = () => ({ sendClientPacket: () => true, write() {} });
+    player.setAttribute('quest.desert_treasure_ii.stage', 9);
+    player.setAttribute('desert-treasure-ii:sucellus-prison-gear', { inventory: [[WHIP, 1, null]],
+      equipment: Array.from({ length: 14 }, () => [-1, 0, null]) });
+    const bag = player.getInventory().getItems();
+    for (let slot = 0; slot < bag.length; slot++) bag[slot] = new Item(LOGS);
+    const messages = [];
+    player.sendMessage = text => messages.push(text);
+    arrange(player.getBank(0).getItems(), player);
+    const request = { player, restored: false };
+    recover(request);
+    return { player, request, messages, tab: player.getBank(0).getItems() };
+  };
+  // Another item's placeholder is not a free slot: the overflow takes the empty slot after it.
+  let r = run(items => { items[0] = new Item(COINS, 5); items[1] = new Item(LOBSTER, 0); });
+  assert.equal(r.request.restored, true);
+  assert.deepEqual([r.tab[1].getId(), r.tab[1].getAmount()], [LOBSTER, 0], 'the lobster placeholder stays');
+  assert.deepEqual([r.tab[2].getId(), r.tab[2].getAmount()], [WHIP, 1]);
+  // A full tab 0 grows by one slot while the bank has room.
+  r = run(items => { for (let slot = 0; slot < items.length; slot++) items[slot] = new Item(2000 + slot, 1); });
+  const length = r.tab.length;
+  assert.equal(r.request.restored, true);
+  assert.equal(r.tab[length - 1].getId(), WHIP);
+  assert.equal(r.tab[length - 1].getAmount(), 1);
+  assert.ok(length < Bank.MAX_SLOTS);
+  assert.equal(r.player.getAttribute('desert-treasure-ii:sucellus-prison-gear'), null);
+  // A bank with no room left refuses, and nothing moves.
+  r = run((items, player) => {
+    while (items.length < Bank.MAX_SLOTS) items.push(new Item(-1, 0));
+    for (let slot = 0; slot < items.length; slot++) items[slot] = new Item(2000 + slot, 1);
+    assert.equal(Bank.freeSlots(player), 0);
+  });
+  assert.equal(r.request.restored, false);
+  assert.equal(r.tab.length, Bank.MAX_SLOTS);
+  assert.ok(!r.tab.some(item => item.getId() === WHIP));
+  assert.equal(r.player.getInventory().getItems().filter(item => item.getId() === LOGS).length, 28);
+  assert.match(r.messages.at(-1), /Make room in your bank/);
+  assert.ok(r.player.getAttribute('desert-treasure-ii:sucellus-prison-gear'));
+});
+
+
 test('Song of the Elves disguise uses real message events and continues Edmond’s briefing', () => {
   const { api, handlers } = mockApi();
   require('../plugins/quests/quests/SongOfTheElves.Quest')(api);

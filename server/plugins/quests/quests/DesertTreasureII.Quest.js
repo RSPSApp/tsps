@@ -7062,7 +7062,8 @@ module.exports = function registerDesertTreasureII(api) {
     const overflow = [];
     const sameStack = (slot, item) => slot.getId() === item.getId() && slot.getAmount() > 0
       && JSON.stringify(slot.getMeta() ?? null) === JSON.stringify(item.getMeta() ?? null);
-    const place = (items, item, stackable) => {
+    // `room` is the real bank's open space ({ left }); the bag and test containers have none to count.
+    const place = (items, item, stackable, room = null) => {
       if (item.getId() <= 0 || item.getAmount() <= 0) return true;
       const matching = stackable ? items.find(slot => sameStack(slot, item)) : null;
       if (matching) {
@@ -7071,11 +7072,16 @@ module.exports = function registerDesertTreasureII(api) {
         matching.setAmount(matching.getAmount() + item.getAmount());
         return true;
       }
-      // The item's own bank placeholder first, then any free slot.
+      // The item's own bank placeholder first, then a truly empty slot: another item's placeholder
+      // stays, and a full tab grows by one while the bank has room.
       const own = items.findIndex(slot => slot.getId() === item.getId() && slot.getAmount() <= 0);
-      const empty = own >= 0 ? own : items.findIndex(slot => slot.getId() <= 0 || slot.getAmount() <= 0);
+      if (own >= 0) { items[own] = item.clone(); return true; }
+      if (room && room.left <= 0) return false;
+      let empty = items.findIndex(slot => slot.getId() <= 0);
+      if (empty < 0 && room && items.length < room.max) { items.push(new Item(-1, 0)); empty = items.length - 1; }
       if (empty < 0) return false;
       items[empty] = item.clone();
+      if (room) room.left--;
       return true;
     };
     const recover = item => {
@@ -7117,11 +7123,14 @@ module.exports = function registerDesertTreasureII(api) {
     }
     const bank = overflow.length ? player.getBank(0) : null;
     const bankItems = bank?.getItems().map(item => item.clone());
+    const { Bank } = api.core;
+    const room = bank && typeof bank.freeSlot === "function"
+      ? { left: Bank.freeSlots(player), max: Bank.MAX_SLOTS } : null;
     for (const item of overflow) {
       // The bank keeps items unnoted.
       const unnoted = item.getDefinition().unNote();
       const banked = unnoted === item.getId() ? item : new Item(unnoted, item.getAmount(), item.getMeta?.() ?? null);
-      if (!place(bankItems, banked, true)) {
+      if (!place(bankItems, banked, true, room)) {
         player.sendMessage("Make room in your bank before recovering your belongings. Nothing has been moved.");
         return null;
       }

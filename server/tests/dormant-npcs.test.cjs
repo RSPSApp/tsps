@@ -164,6 +164,21 @@ test("a sand crab wakes for an adjacent player: its crab form and hitpoints, the
   assert.equal(crab.blocked, false);
 });
 
+test("a frost crab rises with no animation and moves the next tick (rsprox 226/01695 tick 4400)", () => {
+  for (const [dormant, risenId] of [[13790, 13789], [13792, 13791]]) {
+    const crab = createCrab(dormant, 1708, 9606);
+    const player = createPlayer(1707, 9607, { npcs: [crab] });
+    track({ player });
+    runTicks();
+    assert.equal(crab.getId(), risenId);
+    assert.deepEqual(crab.log, [], "the transform tick carries no sequence");
+    assert.deepEqual(crab.attacked, []);
+    runTicks();
+    assert.deepEqual(crab.attacked, [player], "the first step comes the tick after, not three ticks");
+    assert.equal(crab.blocked, false);
+  }
+});
+
 test("every crab beside the player rises, not just the first", () => {
   const crabs = [createCrab(5936, 1750, 3471), createCrab(7207, 1751, 3470), createCrab(5936, 1749, 3469)];
   const player = createPlayer(1750, 3470, { npcs: crabs });

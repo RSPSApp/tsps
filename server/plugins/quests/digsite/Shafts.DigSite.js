@@ -44,6 +44,7 @@ const TERRY_INTRO = "making-a-discovery-talking-to-terry-again";
 const TERRY_TALISMAN = "making-a-discovery-talking-to-terry-balando";
 const TERRY_AFTER_INVITATION = "making-a-discovery-talking-to-terry-again-talking-to-terry-after-giving-the-workman-the-invitation";
 const TURN_IN = "making-a-discovery-turning-in-the-stone-table";
+const BUCKLE_VARIANT = "using-items-using-a-belt-buckle-on-him";
 
 /** Transcript ids. */
 const LETTER_HELD = "EuXkaR";
@@ -173,10 +174,10 @@ function handleItemOnNpc(event) {
     event.handled = true;
     play(player, targetId, TURN_IN);
   } else if (itemId === I.BELT_BUCKLE) {
-    // Recorded (rsprox 90 t7651): the buckle stays, the medium task lands with Terry's line.
+    // Recorded (rsprox 227/00090 t7651): the buckle stays, the medium task lands as Terry's line shows,
+    // after the player's own line is continued (see buckleLine).
     event.handled = true;
-    S.shared.api.emitCustomEvent("league:complete-task", { player, id: "provide-terry-a-buckle" });
-    play(player, targetId, "using-items-using-a-belt-buckle-on-him", "Terry Balando");
+    play(player, targetId, BUCKLE_VARIANT, "Terry Balando");
   }
 }
 
@@ -305,6 +306,12 @@ function readTablet({ player, itemId }) {
   return true;
 }
 
+/** The belt buckle's league task is credited as Terry's line appears, not when the buckle is used. */
+function buckleLine(request) {
+  if (request.playing?.variant !== BUCKLE_VARIANT || request.npcId !== TERRY_NPC_ID || typeof request.step?.npc !== "string") return;
+  request.before = () => S.shared.api.emitCustomEvent("league:complete-task", { player: request.player, id: "provide-terry-a-buckle" });
+}
+
 function attach(api) {
   for (const attribute of [S.EXPERT_LETTER_ATTRIBUTE, S.WEST_ROPE_ATTRIBUTE, S.EAST_ROPE_ATTRIBUTE,
     S.BRICKS_SEARCHED_ATTRIBUTE]) api.persistAttribute(attribute, false);
@@ -318,6 +325,7 @@ function attach(api) {
   api.onItemAction("Stone tablet", { Read: readTablet });
   api.onCustomEvent("npc-dialogue:condition", handleChosenCondition);
   api.onCustomEvent("npc-dialogue:action", handleAction);
+  api.onCustomEvent("npc-dialogue:line", buckleLine);
 }
 
 module.exports = { attach, selectVariant, answerCondition };

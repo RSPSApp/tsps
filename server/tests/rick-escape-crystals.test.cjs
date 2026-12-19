@@ -146,7 +146,7 @@ test("Yes takes 10,000 coins and gives one crystal", async (t) => {
   assert.equal(f.player.getEnteredAmountAction(), null);
 });
 
-test("the amount buys what the coins afford: 150,000 coins and 3 asked buys 2", async (t) => {
+test("the amount buys what the coins afford: 20,000 coins and 3 asked buys 2", async (t) => {
   withWorld(t, true);
   const f = fixture(t), inventory = f.player.getInventory();
   inventory.setItem(0, new core.Item(COINS(), 2 * PRICE));
@@ -159,7 +159,7 @@ test("the amount buys what the coins afford: 150,000 coins and 3 asked buys 2", 
   assert.equal(inventory.getAmount(CRYSTAL()), 2);
 });
 
-test("74,999 coins gets Rick's refusal, no prompt and no sale", async (t) => {
+test("9,999 coins gets Rick's refusal, no prompt and no sale", async (t) => {
   withWorld(t, true);
   const f = fixture(t), inventory = f.player.getInventory();
   inventory.setItem(0, new core.Item(COINS(), PRICE - 1));

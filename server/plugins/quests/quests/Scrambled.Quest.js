@@ -156,13 +156,9 @@ module.exports = function registerScrambledQuest(api) {
 
   const QUEST_ZONE = { minX: 1190, maxX: 1300, minY: 3070, maxY: 3190, levels: [0] };
   const BONES_TILE = new Location(1247, 3156, 0);
-  /**
-   * The cart and whetstone's tools, laid out privately while the quest wants them (they are not world
-   * spawns here: ground-items.json is the dumper's, and it leaves quest rows out). Tiles from capture 3072.
-   */
-  const PLANK_TILE = new Location(1238, 3076, 0);
-  const HAMMER_TILE = new Location(1207, 3108, 0);
-  const SAW_TILE = new Location(1212, 3093, 0);
+  // The cart and whetstone's tools (hammer 1207,3108, saw 1212,3093, planks 1235,3074 and 1238,3076) are
+  // ordinary world spawns in ground-items.json: captures 3072 and 1106 send them on every zone load, to
+  // everyone, before the quest has started.
 
   const WHETSTONE_OBJECT_IDS = new Set([56936, 56938, 56939]);
   const WORKBENCH_OBJECT_ID = 56945;
@@ -393,7 +389,6 @@ module.exports = function registerScrambledQuest(api) {
     if (quest.getStage(player) === stage) return;
     quest.setStage(player, stage);
     sendEggOnWall(player);
-    ensureTools(player);
   }
 
   const hasAnyTea = (player) =>
@@ -1085,7 +1080,13 @@ module.exports = function registerScrambledQuest(api) {
     repairAxe(event);
   }
 
-  /** The damaged axe is only "Inspect"; this is the repaired one, which cannot be worn. */
+  /** The damaged axe's only option (Wiki transcript, "Inspecting the broken axe"). */
+  function inspectAxe(event) {
+    if (event.itemId !== DAMAGED_AXE_ITEM_ID) return false;
+    itemBox(event.player, DAMAGED_AXE_ITEM_ID, "The axe is damaged and needs repairing on a whetstone.");
+  }
+
+  /** The repaired axe cannot be worn (capture 3072, tick 1082). */
   function refuseToWieldAxe(event) {
     if (event.itemId !== FIXED_AXE_ITEM_ID) return false;
     itemBox(event.player, FIXED_AXE_ITEM_ID, "This axe feels a little much for unfamiliar hands to wield it.");
@@ -1346,7 +1347,6 @@ module.exports = function registerScrambledQuest(api) {
       layBones(player);
       quest.complete(player);
     }
-    ensureTools(player);
     refreshQuestList(player);
   }
 
@@ -1367,22 +1367,9 @@ module.exports = function registerScrambledQuest(api) {
     reconcileProgress(player);
   }
 
-  function ensureTools(player) {
-    const stage = quest.getStage(player);
-    if (stage < STAGE_INSPECTED || stage >= STAGE_PLAN) return;
-    const ground = api.getItemOnGroundManager();
-    const lay = (itemId, tile) => {
-      if (!ground.getGroundItem(player.getUsername(), itemId, tile)) ground.registerLocation(player, new Item(itemId, 1), tile);
-    };
-    if (!Hammers.holdsHammer(api.core, player)) lay(HAMMER_ITEM_ID, HAMMER_TILE);
-    if (!Saws.holdsSaw(api.core, player)) lay(SAW_ITEM_ID, SAW_TILE);
-    if (stage >= STAGE_MEN && !held(player, PLANK_ITEM_ID, CART_PLANKS)) lay(PLANK_ITEM_ID, PLANK_TILE);
-  }
-
   function handleZoneEnter({ player }) {
     if (!player) return;
     recoverPetEgg(player);
-    ensureTools(player);
   }
 
   function handleNpcAdded({ npc }) {
@@ -1555,7 +1542,7 @@ module.exports = function registerScrambledQuest(api) {
   api.onObjectInteraction("Eggs", { Search: searchEggPile });
   api.onItemAction("Egg", { Interact: interactWithPetEgg });
   api.onItemDropPolicy(dropPetEgg);
-  api.onItemAction("Acatzin's axe", { Wield: refuseToWieldAxe });
+  api.onItemAction("Acatzin's axe", { Inspect: inspectAxe, Wield: refuseToWieldAxe });
   api.onNpcDeath(handleNpcDeath);
   api.onZoneEnter(QUEST_ZONE, handleZoneEnter);
   api.onPlayerLogin(handleLogin);

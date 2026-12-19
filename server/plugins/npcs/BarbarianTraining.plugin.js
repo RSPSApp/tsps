@@ -43,6 +43,16 @@ const STATE_ATTRIBUTE = "barbarian-training";
  * brut_herb_potion 3761, brut_smith_spear 3762, brut_smith_hasta 3763, brut_craft_ship 3764.
  */
 const VARBITS = { harpoon: 3757, fishingRod: 3758, firemaking: 3759, herblore: 3761, spear: 3762, hasta: 3763, pyreShips: 3764 };
+/**
+ * brut_miniquest (9613): 0 untouched, 1 once training has begun, then one more for each section
+ * told to Otto, the two Farming sections included (brut_farming_planting 9609 and
+ * brut_farming_smashing 9610, kept by skills/farming in its "farming:state" barbarian record).
+ * Normal-world rsprox 243/923998 (world 532): +1 on the tick of every section's 2 to 3 (harpoon:
+ * tick 1268, 3 to 4), 1 to 9 over eight sections; login snapshots of finished accounts (e.g.
+ * 239/00002) show 10 with all nine at 3.
+ */
+const MINIQUEST_VARBIT = 9613;
+const FARMING_ATTRIBUTE = "farming:state";
 const TASKED = 1;
 const DONE = 2;
 const TOLD = 3;
@@ -133,10 +143,24 @@ function stage(value) {
   return Number.isInteger(value) && value >= 0 && value <= TOLD ? value : 0;
 }
 
+/** brut_miniquest's value from the saved stages (see MINIQUEST_VARBIT). */
+function miniquestStage(player) {
+  const current = state(player);
+  const farming = player.getAttribute(FARMING_ATTRIBUTE)?.barbarian;
+  const stages = [...Object.keys(VARBITS).map((section) => current[section]), stage(farming?.planting), stage(farming?.smashing)];
+  if (!stages.some((value) => value >= TASKED)) return 0;
+  return 1 + stages.filter((value) => value === TOLD).length;
+}
+
+function sendMiniquest(player) {
+  player.getPacketSender().sendVarbit(MINIQUEST_VARBIT, miniquestStage(player));
+}
+
 function sync(player) {
   const current = state(player);
   const sender = player.getPacketSender();
   for (const [section, varbit] of Object.entries(VARBITS)) sender.sendVarbit(varbit, current[section]);
+  sendMiniquest(player);
 }
 
 function loggedIn({ player }) {
@@ -146,6 +170,12 @@ function loggedIn({ player }) {
 function setStage(player, section, value) {
   state(player)[section] = value;
   player.getPacketSender().sendVarbit(VARBITS[section], value);
+  sendMiniquest(player);
+}
+
+/** "barbarian-training:farming-stage": skills/farming changed a barbarian Farming stage. */
+function farmingStage(request) {
+  if (request?.player) sendMiniquest(request.player);
 }
 
 /** "herblore:unlocked": the attack mix once Otto has asked for it, every mix once he has it. */
@@ -689,6 +719,7 @@ function attach(pluginApi) {
   hastae = Hastae.createHastae(api, { play, ask, near, restricted, canConvertSpears, learnedHastae });
   api.onCustomEvent("quest:complete-all-miniquests", completeForCommand);
   api.onCustomEvent("barbarian-training:firemaking-complete", firemakingComplete);
+  api.onCustomEvent("barbarian-training:farming-stage", farmingStage);
   api.onPlayerLogin(loggedIn);
   api.onBeforeNpcInteraction(talkToOtto);
   api.onCustomEvent("firemaking:success", madeBowFire);
@@ -713,5 +744,5 @@ module.exports = {
   dependsOn: ["NpcDialogues", "Farming", "TreasureTrails"],
   register: attach,
   _test: { hastae: () => hastae, STATE_ATTRIBUTE, VARBITS, TOPIC, TASKED, DONE, TOLD, LEARNED, ROD_TAKEN, ROD_NO_SPACE, state, topics, topicLines, answerUnlock, answerBarehand, talkToOtto,
-    searchBed, caughtFish, madePotion, setStage, builtPyre, stockVisible, ALCHEMY_SHOP },
+    searchBed, caughtFish, madePotion, setStage, builtPyre, stockVisible, ALCHEMY_SHOP, MINIQUEST_VARBIT, loggedIn },
 };

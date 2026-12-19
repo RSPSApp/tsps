@@ -259,6 +259,39 @@ test("barehanded fishing waits for Otto's harpoon lesson; a barehanded catch com
   assert.deepEqual(topicsOf(who).options, [T.TOPIC.firemaking, T.TOPIC.rod, T.TOPIC.farming, T.TOPIC.leave]);
 });
 
+// Normal-world rsprox 243/923998 (world 532): brut_miniquest 9613 is 1 at login with the rod section
+// at 2, and rises by one on the tick each section goes 2 to 3 (harpoon at tick 1268: 3 to 4).
+// Finished accounts log in at 10 with all nine sections at 3 (e.g. 239/00002).
+test("brut_miniquest counts every section told to Otto, the Farming two included", () => {
+  const who = player();
+  const miniquest = () => who.sent.varbits.get(T.MINIQUEST_VARBIT);
+  T.loggedIn({ player: who });
+  assert.equal(miniquest(), 0, "untouched: 0");
+
+  who.setAttribute(T.STATE_ATTRIBUTE, { fishingRod: T.DONE, herblore: T.TOLD, harpoon: T.DONE });
+  T.loggedIn({ player: who });
+  assert.equal(miniquest(), 2, "begun, herblore told");
+
+  const shown = pick(who, topicsOf(who), T.TOPIC.harpoonDone);
+  assert.ok(shown.said.includes("I sense you have more understanding of harpoons through your studies."));
+  assert.equal(who.sent.varbits.get(T.VARBITS.harpoon), 3);
+  assert.equal(miniquest(), 3, "the harpoon section told: one more");
+
+  who.setAttribute("farming:state", { barbarian: { planting: 3, smashing: 1, autoSmash: true } });
+  api.emitCustomEvent("barbarian-training:farming-stage", { player: who });
+  assert.equal(miniquest(), 4, "Farming's planting section told");
+
+  who.setAttribute("farming:state", { barbarian: { planting: 3, smashing: 3, autoSmash: true } });
+  who.setAttribute(T.STATE_ATTRIBUTE, Object.fromEntries(Object.keys(T.VARBITS).map((section) => [section, T.TOLD])));
+  T.loggedIn({ player: who });
+  assert.equal(miniquest(), 10, "all nine told: 10 at login");
+
+  const farmingFirst = player();
+  farmingFirst.setAttribute("farming:state", { barbarian: { planting: 1, smashing: 0, autoSmash: false } });
+  api.emitCustomEvent("barbarian-training:farming-stage", { player: farmingFirst });
+  assert.equal(farmingFirst.sent.varbits.get(T.MINIQUEST_VARBIT), 1, "begun with Farming: 1");
+});
+
 test("a full inventory leaves the rod under the bed", () => {
   const who = player(Array(28).fill("coins"));
   hooks.objects.get("Barbarian bed").Search({ player: who });

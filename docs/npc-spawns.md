@@ -421,5 +421,6 @@ Twelve rows on the Wiki's tiles with a hand-set `wanderRadius`: the six Copper l
 y 3401-3409) at 10 and the six Ruby harvests (5556, x 2985-2994, y 3400-3409) at 10. The longtails' 10 comes from
 103 normal-world recordings of revisions 242 and 243, which put them 10 tiles beyond their outermost spawns on the
 west, east and north sides; the ruby harvests' 10 is half the widest single creature's 20-tile span in four revision
-242 recordings. The engine has only a square radius, and y 3390-3391 south of the area is a wall, so 10 adds only row
-3392 to the south, which 9 already reached. Details and recordings: [npc-spawn-captures.md](npc-spawn-captures.md).
+242 recordings. The engine has only a square radius, and the ground south of the area is mostly wall (y 3390-3391), so
+on that side 10 adds only a few open tiles on y 3391 (x 2973-2977, 2981-2982 and 2985); 9 already reached row 3392,
+and no recording goes south of z 3393. Details and recordings: [npc-spawn-captures.md](npc-spawn-captures.md).

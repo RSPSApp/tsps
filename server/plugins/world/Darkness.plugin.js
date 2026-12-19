@@ -236,6 +236,20 @@ function canAttackInDarknessAt(attacker) {
   return area ? canAttackInDarkness(attacker, area) : null;
 }
 
+// rsprox 930052 (rev 242, members world) ticks 2734 and 2736: Attack on a cave horror in an unlit Mos Le'Harmless Cave
+// sends this game message on the click's tick, once per click.
+const CANT_SEE_TO_ATTACK_MESSAGE = "You can't see to attack anything!";
+
+/**
+ * The attack rule for every dark area and its private copies (the Mole Hole instance), as a refusal the core tells the
+ * player on their own attack only, never when the same check runs passively.
+ */
+function refuseAttackInDarkness(event) {
+  if (canAttackInDarknessAt(event.attacker) !== false) return;
+  event.allow = false;
+  event.message = CANT_SEE_TO_ATTACK_MESSAGE;
+}
+
 function createDarkArea(api, dark) {
   class DarkArea extends api.core.Area {
     constructor() {
@@ -258,10 +272,6 @@ function createDarkArea(api, dark) {
         clearDarknessTimer(mobile);
       }
     }
-
-    canAttack(attacker) {
-      return canAttackInDarkness(attacker, dark);
-    }
   }
 
   return new DarkArea();
@@ -279,6 +289,7 @@ module.exports = {
   LAST_LIGHT_DROP_MESSAGE,
   processDarknessAt,
   canAttackInDarknessAt,
+  CANT_SEE_TO_ATTACK_MESSAGE,
   clearDarknessTimer,
   darknessTickMessage,
   takesDarknessDamage,
@@ -290,6 +301,7 @@ module.exports = {
     pluginApi = api;
     for (const dark of DARK_AREAS) api.registerArea(createDarkArea(api, dark));
     api.onItemDropPolicy(dropLastLight);
+    api.onCanAttack(refuseAttackInDarkness);
     api.log("registered", {
       carriedLightSources: CARRIED_LIGHT_SOURCE_IDS.size,
       equippedLightSources: EQUIPPED_LIGHT_SOURCE_IDS.size,

@@ -2,7 +2,7 @@
 //
 // The Wilderness Slayer Cave's four crevices (#8551). Each is a pair of locs (53259) facing each other through
 // the rock, on the cache map. Either loc takes the player from the open tile before it to the far side of the
-// pair: not sideways, and not onto the other loc's own tile.
+// pair, one tile past the other loc, as rsprox 230/02949 shows for the first two pairs.
 const assert = require("node:assert/strict");
 const path = require("node:path");
 const { before, test } = require("node:test");
@@ -20,6 +20,8 @@ const PAIRS = [
 ];
 let core;
 let SHORTCUTS;
+const CRAWL = { anim: 844, delay: 10 };
+const MESSAGE = "You crawl through the narrow crevice.";
 
 before(async () => {
   await CachePipeline.initialize(path.resolve(__dirname, ".."));
@@ -33,32 +35,21 @@ before(async () => {
 const tile = ([x, y, z]) => new core.Location(x, y, z);
 const entryAt = (at) => SHORTCUTS.find((entry) => entry.object === CREVICE && String(entry.at) === String(at));
 const asPoint = ([x, y, z]) => ({ x, y, z });
-const asTile = (to) => (Array.isArray(to) ? [...to] : [to.x, to.y, to.z ?? 0]);
 
-/** The tile a crossing ends on, clicked at `at` from `from`. */
-function landing(at, from) {
-  const steps = entryAt(at).steps({ obj: { id: CREVICE, ...asPoint(at) }, pos: asPoint(from) });
-  return asTile(steps.findLast((step) => step.tele).tele);
-}
-
-test("each crevice crosses to the far side of its pair, from either loc and either side", () => {
+test("each crevice crosses to the tile past its pair, from either loc and either side", () => {
   for (const [south, north] of PAIRS) {
+    const below = [south[0], south[1] - 1, 0];
+    const above = [north[0], north[1] + 1, 0];
+    for (const end of [below, above]) assert.equal(core.RegionManager.blocked(tile(end), null), false, `${end} is open`);
     for (const at of [south, north]) {
       assert.ok(core.MapObjects.get(CREVICE, tile(at), null), `loc ${CREVICE} at ${at}`);
-      const below = [south[0], south[1] - 1, 0];
-      const above = [north[0], north[1] + 1, 0];
-      assert.equal(core.RegionManager.blocked(tile(below), null), false, `${below} is open`);
-      assert.equal(core.RegionManager.blocked(tile(above), null), false, `${above} is open`);
-
-      const up = landing(at, below);
-      assert.equal(up[0], north[0], `${at} going north keeps its column`);
-      assert.ok(up[1] > north[1], `${at} going north lands past ${north}, not at ${up}`);
-      assert.equal(core.RegionManager.blocked(tile(up), null), false, `${up} is open`);
-
-      const down = landing(at, above);
-      assert.equal(down[0], south[0], `${at} going south keeps its column`);
-      assert.ok(down[1] < south[1], `${at} going south lands past ${south}, not at ${down}`);
-      assert.equal(core.RegionManager.blocked(tile(down), null), false, `${down} is open`);
+      const entry = entryAt(at);
+      for (const [from, to] of [[below, above], [above, below]]) {
+        const context = { obj: { id: CREVICE, ...asPoint(at) }, pos: asPoint(from) };
+        assert.deepEqual([...entry.route(context)], from, `${at} is used from ${from}, with no step first`);
+        // The crawl, then a tick later the message and the landing.
+        assert.deepEqual(entry.steps(context), [CRAWL, { wait: 1 }, { msg: MESSAGE }, { tele: to }]);
+      }
     }
   }
 });

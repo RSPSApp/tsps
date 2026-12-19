@@ -3948,8 +3948,8 @@
       "at": [3334,10119,0],
       "level": 77,
       "xp": 10,
-      "unverified": "the movement and both ends (no capture; ends from the map)",
-      "between": {"ends":[[3334,10118,0],[3334,10123,0]],"cross":[{"use":"tunnel","args":["to"]}]}
+      "note": "rsprox 230/02949, crossed both ways: human_crawling (delay 10) the tick after arriving, the message and the landing a tick later, on the open tile past the pair.",
+      "between": {"ends":[[3334,10118,0],[3334,10122,0]],"cross":[{"anim":"DARK_TUNNEL","delay":10},{"wait":1},{"msg":"You crawl through the narrow crevice."},{"tele":"to"}]}
     },
     {
       "name": "Crevice (Wilderness Slayer Cave) (2)",
@@ -3957,8 +3957,8 @@
       "at": [3334,10121,0],
       "level": 77,
       "xp": 10,
-      "unverified": "the movement and both ends (no capture; ends from the map)",
-      "between": {"ends":[[3334,10118,0],[3334,10123,0]],"cross":[{"use":"tunnel","args":["to"]}]}
+      "note": "rsprox 230/02949, crossed both ways: human_crawling (delay 10) the tick after arriving, the message and the landing a tick later, on the open tile past the pair.",
+      "between": {"ends":[[3334,10118,0],[3334,10122,0]],"cross":[{"anim":"DARK_TUNNEL","delay":10},{"wait":1},{"msg":"You crawl through the narrow crevice."},{"tele":"to"}]}
     },
     {
       "name": "Crevice (Wilderness Slayer Cave) (3)",
@@ -3966,8 +3966,8 @@
       "at": [3342,10149,0],
       "level": 77,
       "xp": 10,
-      "unverified": "the movement and both ends (no capture; ends from the map)",
-      "between": {"ends":[[3342,10148,0],[3342,10155,0]],"cross":[{"use":"tunnel","args":["to"]}]}
+      "note": "rsprox 230/02949, crossed both ways: human_crawling (delay 10) the tick after arriving, the message and the landing a tick later, on the open tile past the pair.",
+      "between": {"ends":[[3342,10148,0],[3342,10154,0]],"cross":[{"anim":"DARK_TUNNEL","delay":10},{"wait":1},{"msg":"You crawl through the narrow crevice."},{"tele":"to"}]}
     },
     {
       "name": "Crevice (Wilderness Slayer Cave) (4)",
@@ -3975,8 +3975,8 @@
       "at": [3342,10153,0],
       "level": 77,
       "xp": 10,
-      "unverified": "the movement and both ends (no capture; ends from the map)",
-      "between": {"ends":[[3342,10148,0],[3342,10155,0]],"cross":[{"use":"tunnel","args":["to"]}]}
+      "note": "rsprox 230/02949, crossed both ways: human_crawling (delay 10) the tick after arriving, the message and the landing a tick later, on the open tile past the pair.",
+      "between": {"ends":[[3342,10148,0],[3342,10154,0]],"cross":[{"anim":"DARK_TUNNEL","delay":10},{"wait":1},{"msg":"You crawl through the narrow crevice."},{"tele":"to"}]}
     },
     {
       "name": "Crevice (Wilderness Slayer Cave) (5)",
@@ -3984,8 +3984,8 @@
       "at": [3434,10091,0],
       "level": 77,
       "xp": 10,
-      "unverified": "the movement and both ends (no capture; ends from the map)",
-      "between": {"ends":[[3434,10090,0],[3434,10095,0]],"cross":[{"use":"tunnel","args":["to"]}]}
+      "unverified": "both ends (no capture of this pair; taken from the map the way the captured pairs land, rsprox 230/02949)",
+      "between": {"ends":[[3434,10090,0],[3434,10094,0]],"cross":[{"anim":"DARK_TUNNEL","delay":10},{"wait":1},{"msg":"You crawl through the narrow crevice."},{"tele":"to"}]}
     },
     {
       "name": "Crevice (Wilderness Slayer Cave) (6)",
@@ -3993,8 +3993,8 @@
       "at": [3434,10093,0],
       "level": 77,
       "xp": 10,
-      "unverified": "the movement and both ends (no capture; ends from the map)",
-      "between": {"ends":[[3434,10090,0],[3434,10095,0]],"cross":[{"use":"tunnel","args":["to"]}]}
+      "unverified": "both ends (no capture of this pair; taken from the map the way the captured pairs land, rsprox 230/02949)",
+      "between": {"ends":[[3434,10090,0],[3434,10094,0]],"cross":[{"anim":"DARK_TUNNEL","delay":10},{"wait":1},{"msg":"You crawl through the narrow crevice."},{"tele":"to"}]}
     },
     {
       "name": "Crevice (Wilderness Slayer Cave) (7)",
@@ -4002,8 +4002,8 @@
       "at": [3435,10112,0],
       "level": 77,
       "xp": 10,
-      "unverified": "the movement and both ends (no capture; ends from the map)",
-      "between": {"ends":[[3435,10111,0],[3435,10117,0]],"cross":[{"use":"tunnel","args":["to"]}]}
+      "unverified": "both ends (no capture of this pair; taken from the map the way the captured pairs land, rsprox 230/02949)",
+      "between": {"ends":[[3435,10111,0],[3435,10116,0]],"cross":[{"anim":"DARK_TUNNEL","delay":10},{"wait":1},{"msg":"You crawl through the narrow crevice."},{"tele":"to"}]}
     },
     {
       "name": "Crevice (Wilderness Slayer Cave) (8)",
@@ -4011,8 +4011,8 @@
       "at": [3435,10115,0],
       "level": 77,
       "xp": 10,
-      "unverified": "the movement and both ends (no capture; ends from the map)",
-      "between": {"ends":[[3435,10111,0],[3435,10117,0]],"cross":[{"use":"tunnel","args":["to"]}]}
+      "unverified": "both ends (no capture of this pair; taken from the map the way the captured pairs land, rsprox 230/02949)",
+      "between": {"ends":[[3435,10111,0],[3435,10116,0]],"cross":[{"anim":"DARK_TUNNEL","delay":10},{"wait":1},{"msg":"You crawl through the narrow crevice."},{"tele":"to"}]}
     },
     {
       "name": "Tight gap (North Iorwerth Dungeon)",

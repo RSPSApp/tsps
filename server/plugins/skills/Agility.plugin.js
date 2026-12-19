@@ -995,6 +995,9 @@ module.exports = {
   register(api) {
     pluginApi = api;
     core = api.core;
+    // The River Lum raft and the Kandarin shortcut call QuestScenes.restoreSideTabs, which needs api.core for the
+    // combat tab's category line even when the Quests plugin is off.
+    require("../quests/QuestScenes").init(api.core);
     ItemOnGroundManager = api.getItemOnGroundManager();
     ObstacleRunner.init(api);
     KaruulmPipe.init(api);

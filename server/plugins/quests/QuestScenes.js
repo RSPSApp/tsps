@@ -54,7 +54,7 @@ const TABS = [[77, 320], [78, 629], [79, 149], [80, 387], [81, 541], [87, 116], 
 let core = null;
 
 function init(coreApi) {
-  core = coreApi;
+  if (coreApi) core = coreApi; // a mock api without core must not clear it
 }
 
 /**

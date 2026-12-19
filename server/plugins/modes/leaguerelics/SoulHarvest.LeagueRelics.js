@@ -4,7 +4,8 @@
  * the relic's owner come as stackable Soul shards instead, roughly the bones' blessed bone shards
  * (the data's `shards`), straight to the inventory when it has room for them, else on the floor
  * with the rest of the drop. Every farming crop harvested gives shards as well as the crop: one for
- * each 4 Farming XP the harvest pays (not the league's rate; fractions carry to the next pick: ours),
+ * each 4 base Farming XP of the harvest, before Nature's Accord's tenfold or the league's rate (Wiki, Notes;
+ * fractions carry to the next pick: ours),
  * and for a health check's XP (`farming:check-health`), to the inventory when they fit (else they
  * stay owed: ours). The Wiki's "you will instead harvest" is ambiguous for crops; a player with the
  * relic missed their herbs and found them in their herb sack, so the crop is still given (OSRS Leagues
@@ -74,8 +75,11 @@ function shardsForXp(player, experience) {
 /**
  * `farming:harvested` (a pick, once its crop is handed over, so the shards never take the crop's slot)
  * and `farming:check-health`: shards for the Farming XP, to the inventory when they fit, else still owed.
+ * A pick counts its base XP (`baseExperience`, before Nature's Accord's tenfold): the Wiki's Soul Harvest
+ * Notes, "goes off the base experience of the plant for soul shards, prior to XP multipliers".
  */
-function farmed({ player, experience }) {
+function farmed({ player, experience: paid, baseExperience }) {
+  const experience = Number.isFinite(baseExperience) ? baseExperience : paid;
   if (!active(player) || !Number.isFinite(experience)) return;
   const shards = shardsForXp(player, experience);
   if (shards <= 0) return;

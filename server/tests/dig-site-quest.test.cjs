@@ -242,7 +242,7 @@ test("the examiner replaces a lost trowel, and only a lost one", async (t) => {
   assert.equal(count(f, I.TROWEL), 1);
 });
 
-test("a belt buckle shown to Terry gets his line, stays, and completes the Leagues task (rsprox 90 t7651)", async (t) => {
+test("a belt buckle shown to Terry gets his line, stays, and completes the Leagues task as that line shows (rsprox 227/00090 t7651)", async (t) => {
   const f = actor(t, 0);
   const I = core.ItemIdentifiers;
   const tasks = [];
@@ -254,6 +254,35 @@ test("a belt buckle shown to Terry gets his line, stays, and completes the Leagu
   assert.ok(said(f, /This is a belt buckle\. Not so unusual/));
   assert.equal(count(f, I.BELT_BUCKLE), 1);
   assert.deepEqual(tasks, ["provide-terry-a-buckle"]);
+});
+
+test("the belt buckle task waits for the player's Continue, and a dismissed chat never awards it", async (t) => {
+  const I = core.ItemIdentifiers;
+  const tasks = [];
+  const emit = PM.emitCustomEvent;
+  PM.emitCustomEvent = (name, request, ...rest) => { if (name === "league:complete-task") tasks.push(request.id); return emit.call(PM, name, request, ...rest); };
+  t.after(() => { PM.emitCustomEvent = emit; });
+  const start = (f) => {
+    const npc = core.NPC.create(TERRY, f.player.getLocation().clone());
+    const slot = f.player.getInventory().getSlotForItemId(I.BELT_BUCKLE);
+    PM.emitItemOnNpc({ player: f.player, target: npc, definition: npc.getCurrentDefinition(f.player), npcId: TERRY, targetIndex: 0,
+      item: f.player.getInventory().forSlot(slot), itemId: I.BELT_BUCKLE, slot, interfaceId: 149, handled: false });
+  };
+  const waiting = actor(t, 0);
+  waiting.player.getInventory().adds(I.BELT_BUCKLE, 1);
+  start(waiting);
+  assert.match(waiting.player.getDialogueManager().getCurrent().getText(), /unusual item/, "the player's line first");
+  assert.deepEqual(tasks, [], "not at the item use");
+  await resume(waiting);
+  assert.match(waiting.player.getDialogueManager().getCurrent().getText(), /belt buckle/, "Terry's line");
+  assert.deepEqual(tasks, ["provide-terry-a-buckle"], "as his line shows");
+  tasks.length = 0;
+  const leaving = actor(t, 0);
+  leaving.player.getInventory().adds(I.BELT_BUCKLE, 1);
+  start(leaving);
+  leaving.player.closeInterruptibleInterfaces();
+  assert.deepEqual(tasks, [], "closed on the player's line");
+  assert.equal(count(leaving, I.BELT_BUCKLE), 1);
 });
 
 test("Terry takes only what he is shown, and the finale runs from invitation to gold bars", async (t) => {

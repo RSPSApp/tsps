@@ -174,7 +174,7 @@ test("Beer tankard (issue 7096): heals 4, Strength +2 + 4%, Attack -2 - 10%, lea
   assert.equal(level(f, "ATTACK"), 43);
   assert.equal(level(f, "STRENGTH"), 67);
   assert.equal(f.p.getHitpoints(), 44);
-  assert.deepEqual(f.spam, ["You quaff the beer. You feel slightly reinvigorated...", "...but very dizzy too."]);
+  assert.deepEqual(f.spam, ["You quaff the beer. You feel reinvigorated...", "...but very dizzy too."]);
   assert.deepEqual(f.game, []);
   assert.deepEqual(f.animations, [829]);
   assert.deepEqual(sounds, [2401]);

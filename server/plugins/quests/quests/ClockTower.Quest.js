@@ -168,6 +168,8 @@ module.exports = function registerClockTowerQuest(api) {
   /** Transient branch context for the condition prose (never persisted). */
   const whiteCogAction = new WeakMap();
   const ratGate = new WeakMap();
+  /** How long a continued gate box waits for another player's crossing to end before giving up. */
+  const RAT_GATE_WAIT_TICKS = 4;
   const blackCogGroundItem = new WeakMap();
   const pendingStart = new WeakSet();
 
@@ -380,6 +382,25 @@ module.exports = function registerClockTowerQuest(api) {
     event.box = { items: [WATCH_ITEM_ID] };
   }
 
+  /**
+   * Asks Doors to swing the gate for this player. Another player's crossing may have it open when this
+   * box is continued (the pass-through then closes it two ticks after it opened, which would shut it on
+   * a latecomer mid-step), so the click's gate object is looked up again and we wait for the gate to be
+   * back before asking. Ours, unrecorded.
+   */
+  function openRatGate(player, clicked, waitTicks) {
+    const tile = { x: clicked.getLocation().getX(), y: clicked.getLocation().getY(), z: clicked.getLocation().getZ() };
+    const gate = MapObjects.get(DEATH_THROES_GATE_OBJECT_ID, at(tile), null);
+    if (gate) {
+      api.emitCustomEvent("door:open", { player, object: gate, handled: false });
+      return;
+    }
+    if (waitTicks <= 0) return;
+    TaskManager.submit(new CountdownTask(player, 1, () => {
+      if (player.isRegistered?.() !== false) openRatGate(player, clicked, waitTicks - 1);
+    }));
+  }
+
   function handleAction(event) {
     const { player, stepId } = event;
     if (event.npcId === KOJO_NPC_ID && event.kind === "message" && BOX_MESSAGE_IDS.has(stepId)) {
@@ -388,7 +409,7 @@ module.exports = function registerClockTowerQuest(api) {
         // The gate swings and the player walks through as the box is continued (tick 11467).
         const gate = ratGate.get(player);
         ratGate.delete(player);
-        event.after = () => { if (gate) api.emitCustomEvent("door:open", { player, object: gate, handled: false }); };
+        event.after = () => { if (gate) openRatGate(player, gate, RAT_GATE_WAIT_TICKS); };
       }
       return;
     }

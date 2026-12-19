@@ -89,7 +89,9 @@ window.LocalPlayerTools = {
             value: item.id, text: `${item.name}${item.noted ? " (noted)" : ""} · ${item.id}${item.stackable ? " · stackable" : ""}`,
           })));
           matches.selectedIndex = -1;
-          itemStatus.textContent = result.body.items.length ? `${result.body.items.length} results. Select an item.` : "No items found. Try another name.";
+          const shown = result.body.items.length, total = result.body.total ?? shown;
+          itemStatus.textContent = !shown ? "No items found. Try another name."
+            : total > shown ? `Showing the first ${shown} of ${total} matches. Refine the search.` : `${shown} results. Select an item.`;
         } catch (error) {
           if (version === searchVersion && root.isConnected) itemStatus.textContent = error.message;
         }

@@ -9,6 +9,12 @@
  * at 1/6; only if that fails does it roll the player's teleport at 1/3, with graphic 409 and demon
  * animation 2309.
  *
+ * Self-teleport timing (rsprox 231/03023, world 367, normal world, Catacombs of Kourend, ticks
+ * 6278-6279 and 11 more): the demon plays seq abyssal_teleport with spotanim abyssal_demon_teleport,
+ * then on the next tick telejumps next to the player with that spotanim again. Seq
+ * abyssal_demon_teleport is only its hit reaction there. The player-teleport path keeps its seq:
+ * no normal-world recording shows one.
+ *
  * Landing (issue #6496, rsprox captures 96, 97, 1152, 1885, 3314, 3329, 4099, local 1000230,
  * 1000241, 1000456, 1001305 and 1001309, rev 227-237): whoever is teleported lands on one of the
  * free tiles around the other. 1,019 of 1,086 player teleports landed next to the demon the player
@@ -32,8 +38,9 @@ const MAX_TELEPORT_DISTANCE = 20; // Mod Ash, as cited by the OSRS Wiki.
 const CONFIRM_CHATBOX = 219;
 const READ_ANIMATION = 7403;
 const READ_SOUND = 2655;
-const DEMON_ANIMATION = 2309;
-const TELEPORT_GRAPHIC = 409;
+const PLAYER_TELEPORT_SEQ = "abyssal_demon_teleport";
+const SELF_TELEPORT_SEQ = "abyssal_teleport";
+const TELEPORT_SPOTANIM = "abyssal_demon_teleport";
 
 let api;
 let core;
@@ -120,13 +127,32 @@ function landingTiles(mover, anchor) {
   return tiles;
 }
 
+function seq(name) {
+  return new core.Animation(core.CacheDefinitions.getSeqId(name));
+}
+
+function teleportGraphic() {
+  return new core.Graphic(core.CacheDefinitions.getSpotanimId(TELEPORT_SPOTANIM));
+}
+
 function teleport(mobile, anchor) {
   const tiles = landingTiles(mobile, anchor);
   if (!tiles.length) return false;
   const destination = tiles[core.Misc.getRandom(tiles.length - 1)];
-  mobile.performGraphic(new core.Graphic(TELEPORT_GRAPHIC));
+  mobile.performGraphic(teleportGraphic());
   mobile.moveTo(destination);
   return true;
+}
+
+/** The demon's self-teleport: seq and spotanim on the hit tick, the move and spotanim again on the next. */
+function selfTeleport(demon, player) {
+  demon.performAnimation(seq(SELF_TELEPORT_SEQ));
+  demon.performGraphic(teleportGraphic());
+  core.TaskManager.submit(new core.CountdownTask(demon, 1, () => {
+    if (!demon.isRegistered() || demon.getHitpoints() <= 0 || !player.isRegistered()) return;
+    // 231/03023 also shows this second spotanim on the 5 plays where the demon did not move.
+    if (!teleport(demon, player)) demon.performGraphic(teleportGraphic());
+  }));
 }
 
 function onHitResolved({ attacker, target, hit }) {
@@ -136,12 +162,11 @@ function onHitResolved({ attacker, target, hit }) {
 
   // Only roll the player's teleport when the demon's preceding self-teleport roll fails.
   if (core.Misc.getRandom(5) === 0) {
-    demon.performAnimation(new core.Animation(DEMON_ANIMATION));
-    teleport(demon, attacker);
+    selfTeleport(demon, attacker);
     return;
   }
   if (core.Misc.getRandom(2) !== 0 || unlocked(attacker)) return;
-  demon.performAnimation(new core.Animation(DEMON_ANIMATION));
+  demon.performAnimation(seq(PLAYER_TELEPORT_SEQ));
   if (teleport(attacker, demon)) attacker.getCombat()?.reset?.();
 }
 

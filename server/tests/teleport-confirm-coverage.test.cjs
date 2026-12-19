@@ -17,7 +17,7 @@ const ASKS = /TeleportHandler\.confirm\(|"spell:teleport-confirm"/;
 /** Files that start a teleport without asking, and why that's right. */
 const NOT_ASKED = new Map([
   ["plugins/combat/HomeTeleportSequence.js", "the home-teleport cast itself; its callers ask"],
-  ["plugins/player-sdk/Queries.PlayerSdk.js", "server bots' own teleports (sdk.admin, bot-only: a PvP bot's retreat)"],
+  ["plugins/accounts/setup/Actions.AccountSetup.js", "account setup's teleport action: the test-account tool places the player, it is not a player's own cast"],
   ["plugins/bosses/abyssalsire/Nexus.AbyssalSire.js", "the Abyssal Nexus's own exits"],
   ["plugins/commands/PlayerCommands.plugin.js", "::home, a server command"],
   ["plugins/interface/TeleportInterface.plugin.js", "::teleports, the server's own teleport list"],

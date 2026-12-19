@@ -78,6 +78,8 @@ function restoreSideTabs(player) {
   const sender = player.getPacketSender();
   const spellbook = player.getSpellbook().getInterfaceId();
   sender.sendTabInterface(0, COMBAT_TAB[1]).sendGameframeTabSetup(COMBAT_TAB[1]);
+  // Live sends 593:5 "Category: <name>" after every combat-tab mount; a bare re-mount leaves it blank.
+  require("../../dist/game/content/combat/WeaponInterfaceManager").WeaponInterfaceManager.sendCategoryText(player);
   sender.sendTabInterface(6, spellbook).sendGameframeTabSetup(spellbook);
   for (const [slot, group] of TABS) sender.sendTabInterface(slot, group).sendGameframeTabSetup(group);
   player.getInventory().refreshItems();

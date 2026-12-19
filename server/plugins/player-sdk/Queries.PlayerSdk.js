@@ -1907,7 +1907,7 @@ class ClientQueries {
    * The skill catalogue: every way to train a skill TSPS's skill content defines (trees, rocks, fish, logs, food, bars and anvil
    * products, herbs and potions, bones buried, offered on an altar or worshipped at the Ectofuntus, pickpockets, Agility courses, combat
    * spells and the spellbook teleports with the runes each cast takes and where a teleport lands), with level, XP, tools, inputs,
-   * outputs and what to click (SkillMethods.PlayerSdk.js). `{ skill, level }` keeps one skill and what that level allows.
+   * outputs and what to click (DataServer.PlayerSdk.js reads the committed skill-methods.json that scripts/player-sdk-data.cjs exports). `{ skill, level }` keeps one skill and what that level allows.
    */
   skillMethods(query = {}) {
     return require("./DataServer.PlayerSdk").DataServer.skillMethods(query);

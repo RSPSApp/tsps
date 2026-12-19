@@ -170,6 +170,20 @@ test("a streak on a one-way lane (no far start) ends at the floor's edge instead
   assert.ok(Hazards.onFloor(1506, 10068) && !Hazards.onFloor(1507, 10068));
 });
 
+// Live (940001:2187-2202): off-floor tiles keep their place in the timing but get no map animation.
+test("a fire streak draws only its floor tiles, keeping its timing across the gaps", () => {
+  // Row 10088 from the east (1519): floor 1498-1507, so nothing until 1507 and 1506, 9 ticks in, then on to 1498.
+  const east = runStreak({ y: 10088, start: 1519, dir: -1, far: 1497 }, 16);
+  assert.deepEqual(east.slice(0, 3), [[[1519, 15]], [[1519, 15]], [[1519, 15]]]);
+  assert.deepEqual(east.slice(3, 9), [[], [], [], [], [], []]);
+  assert.deepEqual(east[9], [[1507, 15], [1506, 30]]);
+  assert.deepEqual(east[13], [[1499, 15], [1498, 30]]);
+  assert.deepEqual(east.slice(14), [[], []]);
+  // Row 10086 from the west (1491): floor 1492 and 1495-1515, so 1492, a tick with nothing (1493, 1494), then 1495 on.
+  const west = runStreak({ y: 10086, start: 1491, dir: 1, far: 1516 }, 6);
+  assert.deepEqual(west.slice(3), [[[1492, 30]], [], [[1495, 15], [1496, 30]]]);
+});
+
 test("a fire streak's hit stuns the player: damage and a bind of 3 ticks", () => {
   assert.equal(Common.data.hazards.streak.bindTicks, 3);
   const fight = fakeFight([1494, 10069]);

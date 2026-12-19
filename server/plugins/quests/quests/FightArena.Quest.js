@@ -744,7 +744,12 @@ module.exports = function registerFightArenaQuest(api) {
     setBusy(player, 1);
   }
 
+  /** Players whose search is still opening: one click plays it (912123 tick 11338: one oploc, one opening). */
+  const pendingSearch = new WeakSet();
+
   function searchChest(player, reveal, busyOnClick = true) {
+    if (pendingSearch.has(player)) return;
+    pendingSearch.add(player);
     const { Animation, CacheDefinitions } = api.core;
     const sender = player.getPacketSender();
     player.performAnimation(new Animation(CacheDefinitions.getSeqId(CHEST_OPEN_SEQ), CHEST_OPEN_DELAY));
@@ -752,6 +757,7 @@ module.exports = function registerFightArenaQuest(api) {
     if (busyOnClick) beginBusy(player);
     player.getMovementQueue?.()?.reset?.();
     TaskManager.submit(new CountdownTask(player, 1, () => {
+      pendingSearch.delete(player);
       if (player.isRegistered?.() === false) return;
       if (reveal(sender) === false && !player.getDialogueManager().isActive?.()) chestBoxClosed({ player });
     }));
@@ -760,7 +766,7 @@ module.exports = function registerFightArenaQuest(api) {
   /** The pieces handed over a tick after the opening, with the box and sounds live sends with them. */
   function takeArmour(player, chest, missing, text) {
     searchChest(player, (sender) => {
-      // A second click in the same tick, or the bag filled meanwhile: nothing more is handed out.
+      // A piece taken or the bag filled meanwhile: nothing more is handed out.
       const still = missing.filter((itemId) => itemId === KHAZARD_HELMET ? !hasHelmet(player) : !hasArmour(player));
       if (still.length === 0 || freeSlots(player) < still.length) return false;
       for (const itemId of still) player.getInventory().adds(itemId, 1);

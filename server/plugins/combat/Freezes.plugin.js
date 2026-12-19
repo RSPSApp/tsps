@@ -70,7 +70,11 @@ function watch(target, source, timer, warning) {
  * Troll King, Mage Arena followers, sea-charting trolls) the same way.
  */
 function appliedChatType(source) {
-  return source?.isNpc?.() === true ? core.ChatType.GAME : core.ChatType.SPAM;
+  return byNpc(source) ? core.ChatType.GAME : core.ChatType.SPAM;
+}
+
+function byNpc(source) {
+  return source?.isNpc?.() === true;
 }
 
 function frozen({ target, source, kind }) {
@@ -80,7 +84,10 @@ function frozen({ target, source, kind }) {
     target.getPacketSender().sendTypedMessage(appliedChatType(source), messages.applied);
   }
   const holder = heldByPlayer(target, source) ? source : null;
-  const warning = messages?.warning ?? null;
+  // An NPC's ice freeze ends unannounced: the Suqahs' 37 freezes in 241/911550, 241/911554 and 243/930045 sent
+  // no thaw line, and every other NPC ice freeze does the same as ours. An NPC's bind still warns: the Chaos
+  // druid's recorded bind says the holding effect is fading (ChaosDruid.plugin.js).
+  const warning = kind === "ice" && byNpc(source) ? null : messages?.warning ?? null;
   if (!holder && !warning) return;
   const timer = target.getTimers().timers().get(core.TimerKey.FREEZE);
   core.TaskManager.submit(new FreezeWatch(target, holder, timer, warning));

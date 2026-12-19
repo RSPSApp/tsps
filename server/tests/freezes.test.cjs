@@ -100,8 +100,10 @@ test("an NPC's ice barrage says 'You have been frozen!' as a game message, not s
   assert.equal(target.p.getTimers().getTicks(core.TimerKey.FREEZE), 32);
   // Live sent no Bound buff-bar start for the Suqahs' freezes (241/911550, 241/911554, 243/930045).
   assert.deepEqual(boundStarts(t, target.p), [], "no Bound start for an NPC's freeze");
-  for (let tick = 1; tick <= 32; tick++) w.tick();
-  assert.equal(target.messages.filter((m) => m === THAW).length, 1, "the thaw warning still follows");
+  // Nor any thaw line: none in the Suqahs' 37 freezes in those recordings.
+  for (let tick = 1; tick <= 35; tick++) w.tick();
+  assert.equal(target.p.getTimers().has(core.TimerKey.FREEZE), false);
+  assert.deepEqual(target.messages, [[core.ChatType.GAME, FROZEN]], "no thaw warning for an NPC's freeze");
 });
 
 test("a player's ice barrage starts the Bound buff with the tick it ends on", (t) => {

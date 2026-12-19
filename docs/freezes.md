@@ -72,6 +72,16 @@ and 2238 (revisions 228 and 233).
   its end tick, map_clock + 32 for Ice Barrage (242/911931 tick 2223, 243/922282 tick 385,
   241/911664 tick 15645), but not at an NPC's: none of the Suqahs' freezes in 241/911550,
   241/911554 or 243/930045 sent one. Every NPC freeze skips it as ours.
+- An NPC's ice freeze sends no thaw warning: none of the Suqahs' 37 freezes in those three
+  recordings did. Every NPC ice freeze skips it as ours; an NPC's bind still warns (the Chaos
+  druid's recorded bind, `ChaosDruid.plugin.js`).
+- The Suqahs' freeze is far shorter than Ice Barrage's 32 ticks. In 243/930045 the player clicked
+  to walk on each of the 8 ticks after the freeze message (tick 4470) without moving and moved on
+  the 9th (4479); in 241/911550 the player moved 9 ticks after the freezes at 8739 and 9608 (a
+  click 6 ticks after 9608 did not move them), and re-freezes came 16 to 37 ticks apart. That fits
+  an 8-tick freeze. It is not used: tsps has no Suqah combat definition or spell to put it on, and
+  the other NPC ice freezes keep their own cited lengths (Ice Troll King and Mage Arena followers
+  32 from the Wiki's Ice Barrage, the sea-charting trolls' estimated 3).
 - `<col=ef1020>The freeze cast upon you is beginning to thaw.</col>` follows 29 ticks after it
   (604, 623 twice, 624, 2238 twice) or 30 ticks (451 twice, 612, 629, 2236 twice). The plugin
   sends it when the freeze has three ticks left as tasks see it, which gives 29 when the target

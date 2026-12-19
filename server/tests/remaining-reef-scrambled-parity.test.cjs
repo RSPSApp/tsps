@@ -109,7 +109,7 @@ function player() {
   }, { get: (t, key) => t[key] ?? ((...args) => { log.push([key, ...args]); return packet; }) });
   const p = { setEnteredAmountAction: action => { p.amountAction = action; }, attrs, items, configs, varbits, log, xp, messages: [], animations: [], prompt: null, text: '', index: nextIndex++,
     getAttribute: key => attrs.get(key), setAttribute: (key, value) => attrs.set(key, value), getInventory: () => inv,
-    getBanks: () => [{ getAmount: id => p.bank?.get(id) ?? 0 }], getSpellbook: () => ({ getInterfaceId: () => 218 }),
+    getBanks: () => [{ getAmount: id => p.bank?.get(id) ?? 0 }], getSpellbook: () => ({ getInterfaceId: () => 218 }), getWeapon: () => ({ getCategory: () => 0 }),
     getEquipment: () => ({ refreshItems: noop, get: () => p.amulet ? { getId: () => p.amulet } : null, getItems: () => p.amulet ? [{ getId: () => p.amulet }] : [] }),
     getSession: () => ({ sendClientPacket: frame => { log.push(['frame', Buffer.from(frame)]); return true; } }), getPacketSender: () => packet, getDialogueManager: () => p.manager, getUpdateFlag: () => ({ flag: noop }),
     getSkillManager: () => ({ addExperiences: (skill, amount) => xp.push([skill.getIndex(), amount]), getCombatLevel: () => p.combat ?? 3, getCurrentLevel: () => p.magic ?? 99, getMaxLevel: () => p.level ?? 99 }),

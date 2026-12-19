@@ -7953,7 +7953,7 @@ test('Desert Treasure II requires both Stranglewood ingredients and defeating te
         deleteNumber: (id, amount) => counts.set(id, Math.max(0, (counts.get(id) ?? 0) - amount)),
         adds: (id, amount) => counts.set(id, (counts.get(id) ?? 0) + amount), refreshItems() {},
       }),
-      getEquipment: () => ({ refreshItems() {} }), getSpellbook: () => ({ getInterfaceId: () => 218 }),
+      getEquipment: () => ({ refreshItems() {} }), getSpellbook: () => ({ getInterfaceId: () => 218 }), getWeapon: () => ({ getCategory: () => 0 }),
       getPacketSender: () => { const sender = new Proxy({}, { get: () => () => sender }); return sender; }, getDialogueManager: () => ({ startDialogues() {}, reset() {} }), performAnimation() {}, sendMessage() {},
     };
     quest.setStage(p, 7);
@@ -8337,7 +8337,7 @@ test('Desert Treasure II enters the cache Ancient Vault and requires the four st
       getAttribute: (key) => attrs.get(key), setAttribute: (key, value) => attrs.set(key, value),
       getUsername: () => 'vault-test', getDisplayName: () => 'vault-test',
       getPrivateArea: () => (player.teleported ? null : attrs.get('desert-treasure-ii:ancient-vault')),
-      getSpellbook: () => spellbook,
+      getSpellbook: () => spellbook, getWeapon: () => ({ getCategory: () => 0 }),
       getSkillManager: () => ({ getMaxLevel: () => 99 }),
       getPacketSender: () => sender, getInventory: () => new Proxy({}, { get: () => () => {} }),
       getEquipment: () => new Proxy({}, { get: () => () => {} }),
@@ -8855,7 +8855,7 @@ test('Desert Treasure II plays the first-medallion ambush before re-entering the
       getSkillManager: () => ({ getMaxLevel: () => 99 }),
       getInventory: () => ({ getAmount: (id) => counts.get(id) ?? 0, refreshItems() {} }),
       getEquipment: () => ({ refreshItems() {} }),
-      getSpellbook: () => ({ getInterfaceId: () => 218 }),
+      getSpellbook: () => ({ getInterfaceId: () => 218 }), getWeapon: () => ({ getCategory: () => 0 }),
       getPacketSender: () => { const sender = new Proxy({}, { get: () => () => sender }); return sender; },
       moveTo(location) { this.location = location; }, sendMessage() {},
     };
@@ -8969,7 +8969,7 @@ test('Desert Treasure II last medallion route traps the player, requires solving
       getMovementQueue() { return { setBlockMovement: value => { this.movementBlocked = value; return this.getMovementQueue(); }, reset() { return this; } }; },
       getCombat() { return { getHitQueue: () => ({ addPendingDamage: hits => pendingPlayerHits.push(...hits) }) }; },
       getSkillManager: () => ({ getMaxLevel: () => 99 }),
-      getInventory: () => inventory, getEquipment: () => equipment, getSpellbook: () => ({ getInterfaceId: () => 218 }),
+      getInventory: () => inventory, getEquipment: () => equipment, getSpellbook: () => ({ getInterfaceId: () => 218 }), getWeapon: () => ({ getCategory: () => 0 }),
       getPacketSender() {
         // Chained like PacketSender, so a held chat line can be drawn.
         const sender = new Proxy({}, { get: (_target, method) => (...args) => {
@@ -10165,7 +10165,7 @@ test('Desert Treasure II fights the boss plugin Vardorvis at the ritual site and
     getAttribute: (key) => attrs.get(key), setAttribute: (key, value) => attrs.set(key, value),
     getUsername: () => 'dt2-vardorvis-test', getDisplayName: () => 'dt2-vardorvis-test',
     getInventory: () => ({ getAmount: (id) => counts.get(id) ?? 0, getFreeSlots: () => 28, adds: (id, n) => counts.set(id, (counts.get(id) ?? 0) + n), refreshItems() {} }),
-    getEquipment: () => ({ refreshItems() {} }), getSpellbook: () => ({ getInterfaceId: () => 218 }),
+    getEquipment: () => ({ refreshItems() {} }), getSpellbook: () => ({ getInterfaceId: () => 218 }), getWeapon: () => ({ getCategory: () => 0 }),
     getPacketSender: () => { const sender = new Proxy({}, { get: (_t, name) => name === 'sendVarbit' ? (id, value) => varbits.set(id, value) : () => sender }); return sender; },
     getPrivateArea: () => site.area, getMovementQueue: () => ({ reset() {} }),
     moveTo(location) { this.location = location; }, sendMessage() {},
@@ -10250,7 +10250,7 @@ test('Desert Treasure II a death mid-scene ends the scene and its close guard', 
   const p = {
     getAttribute: (key) => attrs.get(key), setAttribute: (key, value) => attrs.set(key, value),
     getDialogueManager: () => ({ isActive: () => true, reset() { resets.push(true); } }), __dt2BoardingScene: {}, __dt2KasondeScene: true,
-    getSpellbook: () => ({ getInterfaceId: () => 218 }), getInventory: () => ({ refreshItems() {} }), getEquipment: () => ({ refreshItems() {} }),
+    getSpellbook: () => ({ getInterfaceId: () => 218 }), getWeapon: () => ({ getCategory: () => 0 }), getInventory: () => ({ refreshItems() {} }), getEquipment: () => ({ refreshItems() {} }),
     getPacketSender() { const sender = new Proxy({}, { get: (_t, name) => name === 'sendVarbit' ? (id, value) => { varbits.set(id, value); return sender; } : () => sender }); return sender; },
   };
   deaths.forEach((h) => h({ player: p }));
@@ -10345,7 +10345,7 @@ test('Desert Treasure II enters the Scar through the Catalytic Guardian and requ
               : prop === 'sendCameraMoveTo' ? (...args) => (cameras.push(args), sender) : () => sender });
         return sender;
       },
-      setUntargetable() {}, getSpellbook: () => ({ getInterfaceId: () => 218 }),
+      setUntargetable() {}, getSpellbook: () => ({ getInterfaceId: () => 218 }), getWeapon: () => ({ getCategory: () => 0 }),
       moveTo(location) { this.location = location; }, sendMessage(message) { (this.messages ??= []).push(message); },
       getCombat: () => ({ reset() {}, getHitQueue: () => ({ addPendingDamage: (hits) => pendingAirHits.push(...hits) }) }),
       setForceMovement(value) { this.forceMovement = value; }, getForceMovement() { return this.forceMovement; },

@@ -150,7 +150,7 @@ function createPlayer(x, y, z, level = 99, { skills = {}, worn = [], held = [], 
       sendTabInterface() {},
       sendGameframeTabSetup() {},
     }), { getVarbit: (id) => state.varbits.get(id) ?? 0 }),
-    getSpellbook: () => ({ getInterfaceId: () => 218 }),
+    getSpellbook: () => ({ getInterfaceId: () => 218 }), getWeapon: () => ({ getCategory: () => 0 }),
     getCombat: () => ({
       getHitQueue: () => ({ addPendingDamage: (damage) => {
         state.hits++;

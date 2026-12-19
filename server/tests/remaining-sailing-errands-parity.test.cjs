@@ -168,7 +168,7 @@ function makeHarness(pluginFile, levels = {}, extraPlugins = []) {
     getPacketSender: () => sender, getFrameUpdater: () => null, sendMessage(message) { messages.push(message); },
     getInventory: () => inventoryApi,
     getEquipment: () => ({ get: (slot) => ({ getId: () => equipped.get(slot) ?? -1 }), getItems: () => [], hasItem: () => equipped.size > 0, refreshItems() {} }),
-    getSpellbook: () => ({ getInterfaceId: () => 218 }),
+    getSpellbook: () => ({ getInterfaceId: () => 218 }), getWeapon: () => ({ getCategory: () => 0 }),
     getSailing: () => sailing,
     getMovementQueue: () => movement,
     setUntargetable() {},

@@ -6,7 +6,7 @@ import { EditorMapFiles } from "../game/plugins/editmode/EditorMapFiles";
 import { EditorWorldMap } from "../game/plugins/editmode/EditorWorldMap";
 import { readScatterSets } from "../game/plugins/editmode/EditorScatterSets";
 import { buildRegionPack, createRegionPack, parseRegionPack } from "../game/plugins/editmode/RegionPack";
-import type { EditModeHost, EditModeSelection, EditModeTile } from "../game/plugins/editmode/types";
+import type { EditModeEdit, EditModeHost, EditModeSelection, EditModeTile } from "../game/plugins/editmode/types";
 import { state as connection } from "../network/serverConnection/state";
 
 test("map tools use the rail and inspector, with cancellable previews", async () => {
@@ -815,6 +815,10 @@ test("landscape drafts can be rerolled, loaded in game, and edited again after s
     const open = EditorMapFiles.open;
     const supported = EditorMapFiles.supported;
     const saved: { paths: string[]; additions: string[] }[] = [];
+    const definitionChecks: { name: string; contents: string }[] = [];
+    let changedDefinition: string | undefined;
+    let loadSavedNpcPatch!: (patch: { edits: EditModeEdit[]; contents: string }) => void;
+    const npcPatch = new Promise<{ edits: EditModeEdit[]; contents: string }>((resolve) => { loadSavedNpcPatch = resolve; });
     const reloads: number[][] = [];
     const seenSeeds: number[] = [];
     let visible: Uint8Array | undefined;
@@ -839,6 +843,11 @@ test("landscape drafts can be rerolled, loaded in game, and edited again after s
     EditorMapFiles.supported = () => true;
     EditorMapFiles.open = async () => ({
         checkLoadedRegion: async () => {},
+        listLayers: async () => ({ layers: [] }),
+        checkLoadedDefinition: async (name: string, contents: string) => {
+            definitionChecks.push({ name, contents });
+            if (name === changedDefinition) throw new Error(`${name} differs from the data loaded in this editor.`);
+        },
         save: async (files: ReadonlyMap<string, Blob>, additions: ReadonlySet<string>) => {
             saved.push({ paths: [...files.keys()], additions: [...additions] });
         },
@@ -859,7 +868,11 @@ test("landscape drafts can be rerolled, loaded in game, and edited again after s
         frameLandscape: (tile) => { framed.push(tile); },
         previewNewRegion: (data) => { visible = data; },
         removeNewRegion: () => { visible = undefined; },
-        markMapEditsSaved: (packs) => { visible = packs[0]?.data; },
+        markMapEditsSaved: (packs) => { if (packs[0]) visible = packs[0].data; },
+        loadPersistedNpcSpawnEdits: () => npcPatch,
+        spawnNpc: () => undefined,
+        getLoadedObjectSpawns: () => [{ id: 1, position: { x: tile.tileX, y: tile.tileY, z: tile.plane } }],
+        exportObjectSpawns: (edits) => edits.some(({ kind }) => kind === "place") ? [] : undefined,
         reloadSavedRegions: (regions) => { reloads.push([...regions]); },
         exportRegionPack: (_tile, edits) => {
             const base = parseRegionPack(visible!);
@@ -1016,6 +1029,34 @@ test("landscape drafts can be rerolled, loaded in game, and edited again after s
         await settled();
         assert.deepEqual(saved[1], { paths: [path], additions: [] });
         assert.notDeepEqual(visible, original, "a later edit is applied to the installed pack");
+
+        const firstNpc = { ...tile, locId: 3, kind: "npc" as const, shape: 10, rotation: 0 };
+        plugin.setConfig({ edits: [{ ...firstNpc, tileX: tile.tileX + 1 }] });
+        const contents = JSON.stringify([{ id: 3, x: tile.tileX, y: tile.tileY, level: tile.plane }]);
+        loadSavedNpcPatch({ edits: [firstNpc], contents });
+        await settled();
+        assert.equal(plugin.getConfig().edits.length, 2, "loading the patch keeps edits made before it arrived");
+        assert.equal(plugin.undo(), true);
+        assert.deepEqual(plugin.getConfig().edits, [firstNpc], "undo keeps the imported patch");
+        assert.equal(plugin.redo(), true);
+        const npcFile = changedDefinition = "npc-spawns-custom.json";
+        click("Save reviewed map edits");
+        await settled();
+        assert.deepEqual(definitionChecks.at(-1), { name: npcFile, contents });
+        assert.equal(saved.length, 2, "a newer NPC patch stops the entire save");
+        changedDefinition = undefined;
+        click("Save reviewed map edits");
+        await settled();
+        assert.deepEqual(saved[2], { paths: [`definitions/${npcFile}`], additions: [] });
+
+        plugin.setConfig({ edits: [...plugin.getConfig().edits, { ...tile, kind: "place", locId: 1, shape: 10, rotation: 0 }] });
+        changedDefinition = "object-spawns.json";
+        click("Save reviewed map edits");
+        await settled();
+        assert.equal(definitionChecks.at(-1)?.name, changedDefinition);
+        assert.equal(JSON.parse(definitionChecks.at(-1)!.contents)[0].id, 1);
+        assert.equal(saved.length, 3, "a newer object spawn file stops the pack and spawn-list save");
+
     } finally {
         worldMap.close();
         unmount();

@@ -216,11 +216,9 @@ export class EquipPacketListener {
       equipment.setItem(Equipment.SHIELD_SLOT, item);
       EquipPacketListener.resetWeapon(player, true);
     } else {
-      if (
-        currentlyEquipped.getId() !== -1 &&
-        currentlyEquipped.getDefinition().getEquipmentType().getSlot() ===
-          equipmentSlot
-      ) {
+      // Any item in the slot goes to the pack, even one not worn there (rod dust, which a spent
+      // Rod of Ivandis leaves in the weapon slot).
+      if (currentlyEquipped.getId() !== -1) {
         if (!EquipPacketListener.displace(inventory, slot, currentlyEquipped)) return;
         equipment.setItem(equipmentSlot, item);
       } else {

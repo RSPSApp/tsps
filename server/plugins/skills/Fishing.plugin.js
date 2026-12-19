@@ -68,7 +68,7 @@ const START_BAREHAND = "You start to lure the fish.";
 
 // Missing bait is a message box (rsprox captures 75, 1149, 1710, 1718, 1757, 1858, 3275).
 const NO_FISHING_BAIT = "You don't have any fishing bait.";
-const NO_FEATHERS = "You don't have any feathers left.";
+const NO_FEATHERS = "You don't have any suitable feathers left.";
 const NO_BARBARIAN_BAIT = "You don't have any suitable bait left.";
 // Ours: no capture or Wiki quote has the refusal at a lantern spot without a lit lantern, or at a boat
 // spot from off a boat or from a boat bigger than the raft it needs.
@@ -857,6 +857,19 @@ function catchInterval(player, tool) {
   return Math.max(1, request.ticks | 0);
 }
 
+/**
+ * What a miss turned into a catch lands (a relic's second chance): one of the fish the player can
+ * land, each as likely, not the highest; a table's roll on it. The Wiki's chart for Barbarian
+ * Gathering (Module:Echo skill success xp chart, echoInterp: standard + echo / count) splits the
+ * second chance evenly, so at 77 a harpoon spot still lands slightly more tuna than swordfish.
+ */
+function rescuedCatch(player, tool, random = Math.random) {
+  if (tool.table) return rollTable(tool.table, random);
+  const landable = tool.fish.filter((fish) => !fish.junk && getFishingLevel(player) >= fish.level && meetsLevels(player, fish.requires) &&
+    (WorldDefinition.isMembersWorld() || CacheDefinitions.getItem(fish.id)?.isMembers !== true));
+  return landable.length ? [landable[Math.floor(random() * landable.length)]] : [];
+}
+
 /** The best fish the player can land with this tool (the tool lists them highest first); a table's roll on it. */
 function bestCatch(player, tool) {
   if (tool.table) return rollTable(tool.table);
@@ -1360,10 +1373,10 @@ class FishingTask extends Task {
       if (animateOnRoll && !barehand) player.performAnimation(new Animation(loopAnimationId));
 
       let caught = rollCatch(player, session.tool, Math.random, variant.bonus);
-      // Content may turn a miss into a catch ("fishing:attempt", a league relic's second chance): the best fish the player can land.
+      // Content may turn a miss into a catch ("fishing:attempt", a league relic's second chance): any fish the player can land, evenly.
       const attempt = { player, success: caught.length > 0 };
       pluginApi.emitCustomEvent("fishing:attempt", attempt);
-      if (caught.length === 0 && attempt.success) caught = bestCatch(player, session.tool);
+      if (caught.length === 0 && attempt.success) caught = rescuedCatch(player, session.tool);
       // A vessel's bait goes with every attempt, caught or not (Wiki: Raw karambwan).
       session.tool.vessel?.useBait(player);
       if (caught.length === 0) {
@@ -1434,6 +1447,7 @@ function endFishingSession({ player }) {
 
 module.exports = {
   name: "Fishing",
+  SPOT_TOOLS_BY_OPTIONS,
   description: "Fishing at all spot types: nets, cages, harpoons, rods and karambwan vessels, with tool animations, rolls, catches and the fish-caught tracker.",
   register(api) {
     pluginApi = api;
@@ -1485,6 +1499,7 @@ module.exports = {
   rollInterval,
   pikeInterval,
   rollCatch,
+  rescuedCatch,
   rollTable,
   findTool,
   catchInterval,

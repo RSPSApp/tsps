@@ -386,9 +386,7 @@ module.exports = function registerEnlightenedJourneyQuest(api) {
 
   /** In the inventory, worn or banked: what Auguste's "has been lost" means for the bomber jacket and cap. */
   function owns(player, itemId) {
-    if (held(player, itemId)) return true;
-    if (player.getEquipment().getItems().some((item) => item?.getId?.() === itemId)) return true;
-    return player.getBanks().some((bank) => bank?.contains?.(itemId));
+    return api.core.Bank.owns(player, itemId); // a bank placeholder (the id at amount 0) owns nothing
   }
 
   const capOwned = (player) => owns(player, BOMBER_CAP) || owns(player, CAP_AND_GOGGLES);
@@ -669,20 +667,17 @@ module.exports = function registerEnlightenedJourneyQuest(api) {
         return !held(player, BOWL);
       case "j60R6_":
         return held(player, AUGUSTES_SAPLING);
-      case "kuyqhV":
-        return player.getBanks().some((bank) => bank?.contains?.(AUGUSTES_SAPLING));
+      case "kuyqhV": // after j60R6_ (held): banked, a placeholder (amount 0) not counting
+        return api.core.Bank.owns(player, AUGUSTES_SAPLING);
       case "KYWowe":
-        return !held(player, AUGUSTES_SAPLING) &&
-          !player.getBanks().some((bank) => bank?.contains?.(AUGUSTES_SAPLING)) &&
+        return !api.core.Bank.owns(player, AUGUSTES_SAPLING) &&
           !held(player, COINS, SAPLING_REPLACEMENT_COST);
       case "SDC5qf":
-        return !held(player, AUGUSTES_SAPLING) &&
-          !player.getBanks().some((bank) => bank?.contains?.(AUGUSTES_SAPLING)) &&
+        return !api.core.Bank.owns(player, AUGUSTES_SAPLING) &&
           held(player, COINS, SAPLING_REPLACEMENT_COST) &&
           inventory.getFreeSlots() < 1;
       case "m-HkIL":
-        return !held(player, AUGUSTES_SAPLING) &&
-          !player.getBanks().some((bank) => bank?.contains?.(AUGUSTES_SAPLING)) &&
+        return !api.core.Bank.owns(player, AUGUSTES_SAPLING) &&
           held(player, COINS, SAPLING_REPLACEMENT_COST) &&
           inventory.getFreeSlots() >= 1;
       case "eett8T":

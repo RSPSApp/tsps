@@ -338,7 +338,8 @@ Wiki pages: [Iron spit](https://oldschool.runescape.wiki/w/Iron_spit),
   unless noted:
   - with a knife carried (a recipe's `tools`), an onion, mushroom, tomato, garlic, tuna, cooked
     meat or ugthanki meat goes into an empty bowl: no level, no XP, the knife stays. Cooked
-    sweetcorn goes into a bowl without one;
+    sweetcorn goes into a bowl without one. Tuna and corn from raw tuna and a bowl of sweetcorn
+    also takes a worn Fletching knife (a row's `wornTools`; the Wiki page names it only there);
   - with a knife, onion, tomato and ugthanki meat combine two at a time into onion & tomato,
     ugthanki & onion and ugthanki & tomato, and the third makes kebab mix (all level 1, no XP);
   - spicy sauce: chopped garlic and gnome spice, 9 (25 XP). Chilli con carne at 11: spicy sauce
@@ -415,8 +416,8 @@ Wiki pages: [Iron spit](https://oldschool.runescape.wiki/w/Iron_spit),
   them. Sinew on a player-owned house range plays its `human_firecooking`, unconfirmed.
 - The bowl foods' lines: the Wiki gives none and nothing is captured, so they are made silently.
   Ours: mushroom & onion gives one of its two bowls back (the Wiki's text uses two bowls, its
-  recipe box lists none back). A Fletching knife worn does not count as the knife (Tuna and corn
-  page); only the plain knives carried do.
+  recipe box lists none back). Elsewhere only a plain knife carried counts as the knife; the
+  Wiki lets a worn Fletching knife stand in only on the Tuna and corn page.
 - The ugthanki kebab (kebab mix on pitta bread, 40 XP): its failure chance to a bad kebab is from
   a Discord answer, not stated by the Wiki, so it is not made here.
 - The potato topping lines other than butter's: no capture or Wiki text gives them, so cheese,

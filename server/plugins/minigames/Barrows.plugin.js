@@ -6,7 +6,6 @@ const { Item } = require("../../src/main/typescript/elvarg/game/model/Item");
 const { ObjectIdentifiers: Objects } = require("../../src/main/typescript/elvarg/util/ObjectIdentifiers");
 const { NpcIdentifiers: Npcs } = require("../../src/main/typescript/elvarg/util/NpcIdentifiers");
 const { ItemIdentifiers: Items } = require("../../src/main/typescript/elvarg/util/ItemIdentifiers");
-const { TimerKey } = require("../../src/main/typescript/elvarg/util/timers/TimerKey");
 
 const { CacheDefinitions } = require("../../src/main/typescript/elvarg/game/cache/CacheDefinitions");
 const { GameObject } = require("../../src/main/typescript/elvarg/game/entity/impl/object/GameObject");
@@ -124,6 +123,9 @@ const DOOR_LINKS = [
   [477, 3, 4], [478, 4, 5], [479, 3, 6], [480, 4, 7],
   [481, 5, 8], [482, 6, 7], [483, 7, 8], [484, 6, 8],
 ];
+// Ghommal's hilt 2 and up (and the avernic defenders holding hilt 5 or 6), while the Medium tier's rewards are claimed
+// and the points still reach it (Wiki: Combat Achievements, a reward of the Medium tier; tiers whose points fall short
+// lose their rewards).
 const HILTS = new Set([Items.GHOMMALS_HILT_2, Items.GHOMMALS_HILT_3, Items.GHOMMALS_HILT_4, Items.GHOMMALS_HILT_5, Items.GHOMMALS_HILT_6,
   Items.GHOMMALS_AVERNIC_DEFENDER_5, Items.GHOMMALS_AVERNIC_DEFENDER_5_L_, Items.GHOMMALS_AVERNIC_DEFENDER_6, Items.GHOMMALS_AVERNIC_DEFENDER_6_L_]);
 // The pairs are the ordinary and alternate face models seen in rsprox captures 1694 and 4057.
@@ -414,7 +416,7 @@ function onNpcAdded() {
     // one met at a tunnel door says nothing (226/01694 tick 9139, 227/00086 tick 12490).
     if (this.__barrowsLine) this.forceChat(this.__barrowsLine);
     // His first attack is three ticks after he appears (226/01694 ticks 8804-8807, 227/00550 ticks 27406-27409).
-    this.getTimers().extendOrRegister(TimerKey.COMBAT_ATTACK, 3);
+    this.getCombat().setAttackDelay(3);
     player.getPacketSender().sendEntityHint(this);
     takeOver(player, this);
   }
@@ -1094,10 +1096,18 @@ function handleNpcDeath({ npc, killer }) {
 
 const PRAYER_DRAINED = "<col=ff3045>Your prayers have been drained!</col>";
 
+/** A worn hilt stops the drain while the Medium tier's rewards are held (claimed, and the points still reach it). */
+function hiltProtects(player) {
+  if (!HILTS.has(player.getEquipment().get(Equipment.SHIELD_SLOT).getId())) return false;
+  const medium = { player, tier: "Medium", claimed: false, currentThresholdMet: false };
+  pluginApi.emitCustomEvent("combat-achievements:tier", medium);
+  return medium.claimed === true && medium.currentThresholdMet === true;
+}
+
 function drainPrayer(player, run) {
   if (--run.prayerTicks > 0) return;
   run.prayerTicks = PRAYER_DRAIN_TICKS;
-  if (HILTS.has(player.getEquipment().get(Equipment.SHIELD_SLOT).getId())) return;
+  if (hiltProtects(player)) return;
   const skills = player.getSkillManager();
   const amount = 8 + run.killed.length;
   const apply = pluginApi.core.applyPrayerDrainModifiers;

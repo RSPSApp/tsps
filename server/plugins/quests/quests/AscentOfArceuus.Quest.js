@@ -50,14 +50,17 @@
  *    messages are not in the transcript, so a short neutral line is sent.
  *  - the device rock is picked at random (varbit 7865); inspecting the other
  *    three rocks does nothing (no transcript text exists for a failed search).
- *  - the Tormented Soul fight is five owner-only spawns (8512/8513) placed in
- *    the tower when the Tower Mage lets you in; the kill count is persisted so
- *    a relog resumes rather than resets.
- *  - the tower doors (33570/33572) are unhandled by Doors.plugin (their open
- *    variants have no actions), so this plugin passes the player through them
- *    once inside the quest (stage >= 4). Before that, the door click starts the
- *    Tower Mage's entry prompt once Mori has sent the player there (stage 3);
- *    earlier stages are refused.
+ *  - the Tower of Magic, as captured (rsprox local 1002701, 1002734, 1002943; docs/quests/the-ascent-of-arceuus):
+ *    the Tower Mage at the door lets the player in at stage 3 (stage 4 as "You'd better go in." shows, and the
+ *    talk ends there); the door then asks "Are you sure you want to enter the Tower of Magic?", and "Yes." builds
+ *    an instanced copy of the tower (9 x 9 chunks from chunk 193,473) with five Tormented Souls fighting the
+ *    Tower Mages: each soul strikes its mage every 4 ticks (seq 5532, area sound 436) for a blocked 0 while the
+ *    mage shouts, one soul comes for the player, and a soul the player attacks fights back. The upstairs stairs
+ *    are refused until all five are dead (stage 5) and then lead out to the real tower's first floor. The door
+ *    itself is a Doors.plugin PASS_THROUGH_GATES entry (both leaves open a tile west, nicedoor_open, shut two
+ *    ticks later), guarded here through door:toggle. Ours: a doorway click before stage 3 is refused with our
+ *    own line, the mages wander up to 3 tiles (fitted to the captured walks), and re-entering after leaving
+ *    the copy starts the fight afresh.
  *  - the world Mori (7208) resolves to her named variant 8501 only while the
  *    stage varbit is 0-5; the separate world spawn 7375 transforms to post-quest
  *    Mori 8502 at stage 14.
@@ -81,6 +84,7 @@ module.exports = function registerAscentOfArceuusQuest(api) {
     ObjectIdentifiers,
   } = api.core;
   const { registerQuest, refreshQuestList, startTranscript } = require("../QuestRuntime");
+  const { createQuestScenes } = require("../QuestScenes");
 
   const PAGE = "The Ascent of Arceuus";
   const START_HOOK = "quest:the-ascent-of-arceuus:start";
@@ -119,8 +123,8 @@ module.exports = function registerAscentOfArceuusQuest(api) {
   const NO_REQUIREMENTS_CONDITION_ID = "N4RBsP";
   const HAS_REQUIREMENTS_CONDITION_ID = "1lc8lO";
   // Action/message step ids.
-  const ENTER_TOWER_ACTION_ID = "l8anSu";
   const ENTER_TOWER_VARIANT = "a-death-entering-the-tower-of-magic";
+  const GHOST_BUSTING_VARIANT = "a-death-entering-the-tower-of-magic-ghost-busting";
   const DEVICE_SMASH_MESSAGE_ID = "mMumh3";
   const COMPLETE_ACTION_ID = "vkpouM";
   const NON_QUEST_ACTION_ID = "3FLk-6";
@@ -163,6 +167,10 @@ module.exports = function registerAscentOfArceuusQuest(api) {
   const TRAPPED_SOUL_NPC_ID = NpcIdentifiers.TRAPPED_SOUL; // 8514
 
   const TROBIN_NPC_ID = NpcIdentifiers.LORD_TROBIN_ARCEUUS_2;
+  // The entranced Lord Trobin (8504) has no chathead models in the cache, so his lines would show an empty
+  // head; his other forms (8505, 10961, 10962) share chathead model 36355. Live's one captured Trobin talk
+  // (rsprox local 1002701, 1002734, 1002943) heads the box with his 8625 parent shown as 8505.
+  const ENTRANCED_TROBIN_NPC_ID = NpcIdentifiers.LORD_TROBIN_ARCEUUS;
   const KAAL_XIL_DAR_NPC_ID = NpcIdentifiers.KAAL_XIL_DAR;
   const TOWER_MAGE_NPC_ID = NpcIdentifiers.TOWER_MAGE; // 7052, guards the tower doors
 
@@ -178,8 +186,7 @@ module.exports = function registerAscentOfArceuusQuest(api) {
   const LOST_PAGE_VARIANT = "if-the-player-lost-the-memoir-page-before-using-it-on-the-memoir";
   const LOST_PAGE_GIFT_LINE = "Thank you for helping our people. Please accept these gifts, they are the least you deserve.";
 
-  // Tower doors (Door 33570/33572 at 1596,3819-3820): no open variant, so the
-  // shared Doors plugin leaves them alone.
+  // Tower doors (Door 33570/33572 at 1596,3820/3819): a Doors.plugin pass-through gate, guarded here (door:toggle).
   const TOWER_DOOR_IDS = new Set([
     ObjectIdentifiers.DOOR_574, // 33570
     ObjectIdentifiers.DOOR_576, // 33572
@@ -210,15 +217,50 @@ module.exports = function registerAscentOfArceuusQuest(api) {
   ]);
 
   const TOWER_ZONE = { minX: 1568, maxX: 1600, minY: 3804, maxY: 3840, levels: [0, 1] };
-  const TOWER_INTERIOR = { x: 1589, y: 3819 };
   const TROBIN_TILE = { x: 1577, y: 3821 };
   const TRAPPED_SOUL_TILE = { x: 1281, y: 3724 };
-  const SOUL_SPAWNS = [
-    { x: 1580, y: 3815 },
-    { x: 1582, y: 3825 },
-    { x: 1585, y: 3812 },
-    { x: 1587, y: 3827 },
-    { x: 1590, y: 3816 },
+
+  // The Tower of Magic fight, as captured (rsprox local 1002943 ticks 1010-1155; 1002701, 1002734 the same).
+  const TOWER_DOOR_X = 1596; // the doorway's east (outside) tile; the door blocks its west edge
+  const TOWER_DOOR_ROWS = [3819, 3820];
+  const ENTER_TOWER_PROMPT = "Are you sure you want to enter the Tower of Magic?";
+  const GO_IN_LINE = "A death? This isn't good. The death you speak of may be connected to the issue we are currently facing. You'd better go in.";
+  const GHOST_BUSTING_LINE = "Somebody deal with these souls!";
+  const SOULS_FIRST_MESSAGE = "You should deal with the tormented souls before going upstairs.";
+  const SOULS_FIRST_LINE = "I should probably deal with these souls first.";
+  const MAGE_SHOUTS = ["Clear off!", "Get out of it!", "Somebody deal with this!"];
+  // rebuild_region: 9 x 9 chunks of every plane from 1544,3784, unturned; the player stays on the door tile.
+  const TOWER_INSTANCE = { sourceChunk: [193, 473], size: 9 };
+  const TOWER_BOUNDS = [[1544, 1615, 3784, 3855, 0]];
+  // Ours: where a logout inside the copy comes back (outside the door, between the guards).
+  const TOWER_EXIT = [1597, 3819, 0];
+  const SOUL_ATTACK_ANIMATION = 5532; // ghost_update_normal_attack
+  const SOUL_ATTACK_SOUND = 436; // ghost_attack, an area sound of range 12 on the soul's tile
+  const SOUL_ATTACK_RANGE = 12;
+  const SOUL_ATTACK_TICKS = 4;
+  const SOUL_HUNT_DELAY_TICKS = 2; // the hunting soul turns to the player two ticks after the copy is built
+  const CHATANG1 = 614; // the Tower Mage's head on "Somebody deal with these souls!"
+  const GHOST_BUSTING_HOLD_TICKS = 2; // the line shows without "Click here to continue" for two ticks
+  const BLOCK_SPLAT = { mine: 12, others: 13 };
+  const MAGE_WANDER_RADIUS = 3; // Ours: fitted to the captured mages' 1-3 tile walks
+  const TOWER_COPY_LANDING = [1580, 3820, 1];
+  const TOWER_COPY_LANDING_FACE = [1579, 3820, 1];
+  const TOWER_GUARD_TILES = [[1597, 3818], [1597, 3821]];
+  const TOWER_MAGES = [
+    { key: "mage-1", id: NpcIdentifiers.TOWER_MAGE_2, at: [1573, 3815] }, // 8507
+    { key: "mage-2-south", id: NpcIdentifiers.TOWER_MAGE_3, at: [1578, 3808] }, // 8508
+    { key: "mage-2-north", id: NpcIdentifiers.TOWER_MAGE_3, at: [1579, 3834] }, // 8508
+    { key: "mage-3", id: NpcIdentifiers.TOWER_MAGE_4, at: [1588, 3815] }, // 8509
+    { key: "mage-4", id: NpcIdentifiers.TOWER_MAGE_5, at: [1574, 3825] }, // 8510
+    { key: "mage-5", id: NpcIdentifiers.TOWER_MAGE_6, at: [1583, 3827] }, // 8511
+  ];
+  // `phase`: the tick (from the copy's build) of each soul's first strike; they then strike every 4 ticks.
+  const TOWER_SOULS = [
+    { id: NpcIdentifiers.TORMENTED_SOUL, at: [1588, 3822], hunts: true },
+    { id: NpcIdentifiers.TORMENTED_SOUL_2, at: [1588, 3817], mage: "mage-3", phase: 1 },
+    { id: NpcIdentifiers.TORMENTED_SOUL_2, at: [1582, 3827], mage: "mage-5", phase: 0 },
+    { id: NpcIdentifiers.TORMENTED_SOUL_2, at: [1576, 3825], mage: "mage-4", phase: 1 },
+    { id: NpcIdentifiers.TORMENTED_SOUL, at: [1574, 3812], mage: "mage-1", phase: 2 },
   ];
   // The four placed Dark Altar rocks; varbit 7865 picks which holds the device.
   const DEVICE_ROCK_TILES = [
@@ -231,9 +273,11 @@ module.exports = function registerAscentOfArceuusQuest(api) {
   const TRAIL_ATTRIBUTE = "quest.the_ascent_of_arceuus.trail";
   const SOULS_ATTRIBUTE = "quest.the_ascent_of_arceuus.souls";
   const DEVICE_ATTRIBUTE = "quest.the_ascent_of_arceuus.device";
+  const TOWER_EXIT_ATTRIBUTE = "quest.the_ascent_of_arceuus.tower-exit";
 
   let quest;
   const trackedNpcs = new Map();
+  const Scenes = createQuestScenes(api, { recoveryAttribute: TOWER_EXIT_ATTRIBUTE });
 
   function questComplete(player, key) {
     const request = { player, key, complete: null };
@@ -355,31 +399,11 @@ module.exports = function registerAscentOfArceuusQuest(api) {
     tracked.delete(key);
   }
 
-  function removeSouls(player) {
-    const tracked = trackedNpcs.get(player);
-    if (!tracked) return;
-    for (const key of [...tracked.keys()]) {
-      if (key.startsWith("soul-")) removeTracked(player, key);
-    }
-  }
-
   function clearNpcs(player) {
     const tracked = trackedNpcs.get(player);
     if (!tracked) return;
     for (const npc of tracked.values()) api.removeNpc(npc);
     trackedNpcs.delete(player);
-  }
-
-  function spawnSouls(player) {
-    const killed = soulsKilled(player);
-    for (let index = killed; index < SOUL_COUNT; index++) {
-      ensureTracked(player, `soul-${index}`, {
-        id: index % 2 === 0 ? NpcIdentifiers.TORMENTED_SOUL : NpcIdentifiers.TORMENTED_SOUL_2,
-        ...SOUL_SPAWNS[index],
-        z: 0,
-        wanderRadius: 0,
-      });
-    }
   }
 
   /** Keeps the owner-only quest NPCs in step with the stage. */
@@ -392,8 +416,6 @@ module.exports = function registerAscentOfArceuusQuest(api) {
     } else {
       removeTracked(player, "trobin");
     }
-    if (stage === STAGE_TOWER) spawnSouls(player);
-    else removeSouls(player);
     if (stage === STAGE_SOUL_FOUND) {
       ensureTracked(player, "trapped", { id: TRAPPED_SOUL_NPC_ID, ...TRAPPED_SOUL_TILE, z: 0, wanderRadius: 0 });
     } else {
@@ -476,6 +498,21 @@ module.exports = function registerAscentOfArceuusQuest(api) {
     return null;
   }
 
+  /** A line Lord Trobin himself speaks in his own conversation (not the player's reply). */
+  function trobinSpeaks(step) {
+    if (!step || typeof step.player === "string") return false;
+    if (typeof step.npc === "string") return true;
+    return step.type === "line" && step.speaker === "Lord Trobin Arceuus";
+  }
+
+  /** Live's talk ends after "You'd better go in."; the door asks the question (local 1002701, 1002734, 1002943). */
+  function handleDialogueMenu(notice) {
+    if (!TOWER_MAGE_NPC_IDS.has(notice.npcId) || notice.prompt !== ENTER_TOWER_PROMPT) return;
+    notice.handled = true;
+    notice.player.getDialogueManager().reset?.();
+    notice.player.getPacketSender().sendInterfaceRemoval?.();
+  }
+
   function answerCondition({ npcId, player, stepId }) {
     if (!MORI_NPC_IDS.has(npcId)) return null;
     if (stepId === NO_REQUIREMENTS_CONDITION_ID) return !meetsRequirements(player);
@@ -501,7 +538,24 @@ module.exports = function registerAscentOfArceuusQuest(api) {
   function handleDialogueLine(event) {
     const { player, npcId, text } = event;
     if (!player || typeof text !== "string") return;
+    if (npcId === ENTRANCED_TROBIN_NPC_ID && event.speakerId == null && trobinSpeaks(event.step)) {
+      event.speakerId = TROBIN_NPC_ID;
+    }
     const stage = quest.getStage(player);
+    if (TOWER_MAGE_NPC_IDS.has(npcId) && stage === STAGE_MORI_RETURNED && text === GO_IN_LINE) {
+      // Live sets stage 4 as the line shows (local 1002943 tick 1001); the talk ends with it.
+      event.before = () => {
+        if (quest.getStage(player) === STAGE_MORI_RETURNED) quest.setStage(player, STAGE_TOWER);
+      };
+      return;
+    }
+    const scene = Scenes.get(player);
+    if (scene?.ghostBusting && TOWER_MAGE_NPC_IDS.has(npcId) && text === GHOST_BUSTING_LINE) {
+      scene.ghostBusting = false;
+      event.expression = CHATANG1;
+      event.holdTicks = GHOST_BUSTING_HOLD_TICKS;
+      return;
+    }
     if (MORI_NPC_IDS.has(npcId) && stage === STAGE_ANDREWS &&
         text === "He'll be in the Tower of Magic, north west of here.") {
       quest.setStage(player, STAGE_MORI_RETURNED);
@@ -538,21 +592,128 @@ module.exports = function registerAscentOfArceuusQuest(api) {
   // Quest actions
   // ==========================================================================
 
+  // ==========================================================================
+  // The Tower of Magic: the instanced soul fight
+  // ==========================================================================
+
+  function alive(npc) {
+    return npc?.isRegistered?.() !== false && (npc?.getHitpoints?.() ?? 1) > 0;
+  }
+
+  /** At the doorway's outside tile, on one of its two rows, on the real map. */
+  function atTowerDoor(player) {
+    const here = player.getLocation();
+    return !Scenes.get(player) && here.getZ() === 0 && here.getX() === TOWER_DOOR_X && TOWER_DOOR_ROWS.includes(here.getY());
+  }
+
+  function promptTowerEntry(player) {
+    api.sendMultiChatboxPrompt(player, ENTER_TOWER_PROMPT, "Yes.", () => enterTower(player), "No.", () => {});
+  }
+
+  /**
+   * "Yes.": the copy is built with the player on the same door tile, facing in (local 1002943 tick 1014); a tick
+   * later the doors swing open as they walk in and a Tower Mage calls for help (tick 1015).
+   */
   function enterTower(player) {
-    if (quest.getStage(player) !== STAGE_MORI_RETURNED) return;
+    if (quest.getStage(player) !== STAGE_TOWER || !atTowerDoor(player)) return;
+    const row = player.getLocation().getY();
     player.setAttribute(SOULS_ATTRIBUTE, 0);
-    player.moveTo(new Location(TOWER_INTERIOR.x, TOWER_INTERIOR.y, 0));
-    quest.setStage(player, STAGE_TOWER);
-    syncNpcs(player);
+    const scene = Scenes.open(player, "tower", TOWER_BOUNDS, {
+      multi: true,
+      canTeleport: () => null,
+      npcAggression: () => false,
+    }, { instance: TOWER_INSTANCE, at: [TOWER_DOOR_X, row, 0], exit: TOWER_EXIT });
+    Scenes.face(player, [TOWER_DOOR_X - 1, row]);
+    spawnTowerFight(scene);
+    Scenes.later(scene, 1, () => {
+      // The line first: opening a chat stops the player, and live walks them in with it showing.
+      scene.ghostBusting = true;
+      api.emitCustomEvent("npc-dialogue:start", {
+        player, npcId: NpcIdentifiers.TOWER_MAGE_5, variant: GHOST_BUSTING_VARIANT,
+      });
+      openTowerDoor(scene, row);
+    });
+    // The build tick is the fight's tick 0: the soul at 1582,3827 strikes on it (local 1002943 tick 1014).
+    towerTick(scene, 0);
+  }
+
+  /** The copy's leaf on `row`, opened by Doors as the tower's pass-through gate (door:open). */
+  function openTowerDoor(scene, row) {
+    const id = row === TOWER_DOOR_ROWS[0] ? ObjectIdentifiers.DOOR_576 : ObjectIdentifiers.DOOR_574;
+    const at = Scenes.tileFor(scene, [TOWER_DOOR_X, row, 0]);
+    const object = api.core.MapObjects.get(id, at, scene.area) ?? scene.area.getTemplateObject?.(at, 0);
+    if (!object) return;
+    api.emitCustomEvent("door:open", { player: scene.owner, object, handled: false });
+  }
+
+  function spawnTowerFight(scene) {
+    for (const [x, y] of TOWER_GUARD_TILES) Scenes.actor(scene, TOWER_MAGE_NPC_ID, [x, y, 0], [x + 1, y]);
+    const mages = new Map();
+    for (const mage of TOWER_MAGES) {
+      const [x, y] = mage.at;
+      mages.set(mage.key, Scenes.actor(scene, mage.id, [x, y, 0], [x, y - 1], { wanderRadius: MAGE_WANDER_RADIUS }));
+    }
+    const souls = TOWER_SOULS.map((soul) => {
+      const mage = soul.mage ? mages.get(soul.mage) : null;
+      const npc = Scenes.actor(scene, soul.id, [...soul.at, 0], mage ? null : [soul.at[0], soul.at[1] - 1]);
+      if (npc && mage) npc.setMobileInteraction?.(mage);
+      return { ...soul, npc, target: mage };
+    });
+    scene.fight = { souls, mages };
+  }
+
+  /** Every tick of the copy: each soul still on its mage keeps beside it and strikes on its 4-tick beat. */
+  function towerTick(scene, tick) {
+    const player = scene.owner;
+    // Ours (no recording leaves by the door): stepping back out through the doorway leaves the copy for the real
+    // tile it stands for, so the player is never stranded outside in an empty copy of the city.
+    const here = Scenes.toSource(player);
+    if (here.getX() < TOWER_DOOR_X) scene.wentIn = true;
+    else if (scene.wentIn && Scenes.get(player) === scene) {
+      Scenes.end(player, false);
+      return;
+    }
+    for (const soul of scene.fight?.souls ?? []) {
+      const npc = soul.npc;
+      if (!alive(npc)) continue;
+      if (soul.hunts) {
+        if (tick === SOUL_HUNT_DELAY_TICKS && npc.getCombat().getTarget() == null) npc.getCombat().attack(player);
+        continue;
+      }
+      // A soul the player has drawn fights them as any monster does (it turned on the player at 1002943 t1062).
+      if (npc.getCombat().getTarget() != null || !alive(soul.target)) continue;
+      keepBeside(npc, soul.target);
+      if (tick >= soul.phase && (tick - soul.phase) % SOUL_ATTACK_TICKS === 0) strikeMage(player, npc, soul.target);
+    }
+    Scenes.later(scene, 1, () => towerTick(scene, tick + 1));
+  }
+
+  /** The soul follows its mage onto the tile beside it, on the soul's side. */
+  function keepBeside(npc, mage) {
+    const from = npc.getLocation(), to = mage.getLocation();
+    const dx = from.getX() - to.getX(), dy = from.getY() - to.getY();
+    if (Math.max(Math.abs(dx), Math.abs(dy)) <= 1 || npc.getMovementQueue().size() > 0) return;
+    Scenes.walk(npc, new Location(to.getX() + Math.sign(dx), to.getY() + Math.sign(dy), to.getZ()));
+  }
+
+  /** The captured strike: the soul's attack, its sound, a blocked 0 on the mage and the mage's shout. */
+  function strikeMage(player, npc, mage) {
+    npc.setMobileInteraction?.(mage);
+    npc.performAnimation(new api.core.Animation(SOUL_ATTACK_ANIMATION));
+    const at = npc.getLocation();
+    player.getPacketSender().sendAreaSound(SOUL_ATTACK_SOUND, at.getX(), at.getY(), at.getZ(), 1, 0, SOUL_ATTACK_RANGE);
+    mage.showHitsplat(0, BLOCK_SPLAT, undefined, npc);
+    mage.forceChat(MAGE_SHOUTS[Math.floor(Math.random() * MAGE_SHOUTS.length)]);
+  }
+
+  function refuseStairs(player) {
+    player.sendMessage(SOULS_FIRST_MESSAGE);
+    const { DialogueChainBuilder, PlayerDialogue } = api.core;
+    player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new PlayerDialogue(0, SOULS_FIRST_LINE)));
   }
 
   function handleAction(event) {
     const { player, npcId, stepId } = event;
-    if (stepId === ENTER_TOWER_ACTION_ID && TOWER_MAGE_NPC_IDS.has(npcId)) {
-      event.handled = true;
-      enterTower(player);
-      return;
-    }
     if (stepId === DEVICE_SMASH_MESSAGE_ID && TASAKAAL_NPC_IDS.has(npcId)) {
       // Leave the event unhandled so the wiki smash message plays.
       if (quest.getStage(player) === STAGE_DEVICE) {
@@ -579,18 +740,6 @@ module.exports = function registerAscentOfArceuusQuest(api) {
   // ==========================================================================
   // Objects
   // ==========================================================================
-
-  /** Mirror the player to the tile past a door tile (the object blocks walking). */
-  function stepThrough(player, location) {
-    const current = player.getLocation();
-    const dx = current.getX() - location.x;
-    const dy = current.getY() - location.y;
-    const destination =
-      Math.abs(dx) >= Math.abs(dy)
-        ? new Location(location.x - (dx >= 0 ? 1 : -1), location.y, current.getZ())
-        : new Location(location.x, location.y - (dy >= 0 ? 1 : -1), current.getZ());
-    player.moveTo(destination);
-  }
 
   function inspectGrave(event) {
     const { player } = event;
@@ -649,16 +798,25 @@ module.exports = function registerAscentOfArceuusQuest(api) {
     player.sendMessage("You inspect the rocks but find nothing unusual.");
   }
 
-  function passDoor(event) {
-    const { player } = event;
-    event.handled = true;
+  /**
+   * door:toggle, before Doors opens the tower's pass-through gate: inside the copy, and once the souls are dealt
+   * with, the door simply lets the player through. Outside at stage 4 it asks before building the copy.
+   */
+  function guardTowerDoor(request) {
+    if (request.handled || !TOWER_DOOR_IDS.has(request.objectId) || !request.player) return;
+    const { player } = request;
+    if (Scenes.get(player)) return;
     const stage = quest.getStage(player);
-    if (stage >= STAGE_TOWER) {
-      stepThrough(player, event.location);
+    if (stage >= STAGE_SOULS_CLEARED) return;
+    // A player saved inside the real tower at stage 4 (before it was instanced) walks out as usual.
+    if (stage === STAGE_TOWER && player.getLocation().getX() < TOWER_DOOR_X) return;
+    request.handled = true;
+    if (stage === STAGE_TOWER) {
+      if (atTowerDoor(player)) promptTowerEntry(player);
       return;
     }
     if (stage === STAGE_MORI_RETURNED) {
-      // The Tower Mage guards the door; clicking it starts their entry prompt.
+      // Ours: the Tower Mage beside the door answers a door click as if talked to.
       api.emitCustomEvent("npc-dialogue:start", {
         player, npcId: TOWER_MAGE_NPC_ID, variant: ENTER_TOWER_VARIANT,
       });
@@ -671,11 +829,21 @@ module.exports = function registerAscentOfArceuusQuest(api) {
     if (request.handled || request.clickType !== 1) return;
     const up = TOWER_STAIRS_UP.has(request.objectId);
     if (!up && !TOWER_STAIRS_DOWN.has(request.objectId)) return;
-    api.emitCustomEvent(up ? "ladders:climbUp" : "ladders:climbDown", {
-      player: request.player, object: request.object, objectId: request.objectId,
-      clickType: request.clickType, location: request.object.getLocation(),
-    });
+    const { player } = request;
     request.handled = true;
+    if (up && quest.getStage(player) === STAGE_TOWER) {
+      refuseStairs(player);
+      return;
+    }
+    // In the copy either staircase leads out to one real tile on the first floor, facing west, wherever the climb
+    // starts (local 1002701 tick 14929, 1002734 tick 4653, 1002943 tick 1168; the real stairs keep the player's row).
+    const leaving = up && Scenes.get(player);
+    api.emitCustomEvent(up ? "ladders:climbUp" : "ladders:climbDown", {
+      player, object: request.object, objectId: request.objectId,
+      clickType: request.clickType, location: request.object.getLocation(),
+      destination: leaving ? new Location(...TOWER_COPY_LANDING) : undefined,
+      onArrival: leaving ? () => player.setPositionToFace(new Location(...TOWER_COPY_LANDING_FACE)) : undefined,
+    });
   }
 
   function handleObjectInteraction(event) {
@@ -689,11 +857,7 @@ module.exports = function registerAscentOfArceuusQuest(api) {
       inspectTrail(event);
       return;
     }
-    if (ROCKS_MULTILOC_IDS.has(objectId)) {
-      inspectRocks(event);
-      return;
-    }
-    if (TOWER_DOOR_IDS.has(objectId)) passDoor(event);
+    if (ROCKS_MULTILOC_IDS.has(objectId)) inspectRocks(event);
   }
 
   // ==========================================================================
@@ -711,28 +875,12 @@ module.exports = function registerAscentOfArceuusQuest(api) {
       return;
     }
     if (!TORMENTED_SOUL_NPC_IDS.has(event.npcId) || quest.getStage(player) !== STAGE_TOWER) return;
-    const tracked = trackedNpcs.get(player);
-    if (tracked) {
-      let matched = false;
-      for (const [key, npc] of tracked) {
-        if (npc === event.npc) {
-          tracked.delete(key);
-          matched = true;
-          break;
-        }
-      }
-      if (!matched) {
-        const key = [...tracked.keys()].find((entry) => entry.startsWith("soul-"));
-        if (key) tracked.delete(key);
-      }
-    }
+    // Only the souls of the player's own copy count.
+    const souls = Scenes.get(player)?.fight?.souls ?? [];
+    if (event.npc && !souls.some((soul) => soul.npc === event.npc)) return;
     const killed = soulsKilled(player) + 1;
     player.setAttribute(SOULS_ATTRIBUTE, killed);
-    if (killed >= SOUL_COUNT) {
-      removeSouls(player);
-      quest.setStage(player, STAGE_SOULS_CLEARED);
-      syncNpcs(player);
-    }
+    if (killed >= SOUL_COUNT) quest.setStage(player, STAGE_SOULS_CLEARED);
   }
 
   function buildJournal(player, questHandle) {
@@ -862,6 +1010,8 @@ module.exports = function registerAscentOfArceuusQuest(api) {
   api.onCustomEvent("npc-dialogue:choice", handleDialogueChoice);
   api.onCustomEvent("npc-dialogue:hook", handleStartHook);
   api.onCustomEvent("npc-dialogue:action", handleAction);
+  api.onCustomEvent("npc-dialogue:menu", handleDialogueMenu);
+  api.onCustomEvent("door:toggle", guardTowerDoor);
   api.onCustomEvent("player:bootstrap-complete", handleBootstrap);
   api.onCustomEvent("ladders:climb", climbTowerStairs);
   api.onObjectInteraction(handleObjectInteraction);

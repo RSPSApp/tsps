@@ -148,6 +148,7 @@ class EntityMirror(
         }
         custom.name?.let(info::setNameChange)
         custom.combatLevel?.let(info::setCombatLevelChange)
+        if (custom.noOps) info.setVisibleOps(0)
     }
 
     /**
@@ -217,6 +218,7 @@ class EntityMirror(
     private fun level(tile: PlayerSync.Tile) = if (onDeck(tile.x, tile.z)) EntityWorld.DECK_LEVEL else tile.level
 
     private fun applyNpc(info: NpcAvatarExtendedInfo, block: ActorBlock, type: Int) {
+        block.enabledOps?.let { info.setVisibleOps(it.toByte()) }
         block.modelCustomisation?.let { applyModelCustomisation(info, type, it) }
         block.typeCustomisation?.let { applyTypeCustomisation(info, type, it) }
         block.tint?.let { info.setTinting(it.start, it.end, it.hue, it.saturation, it.lightness, it.weight) }

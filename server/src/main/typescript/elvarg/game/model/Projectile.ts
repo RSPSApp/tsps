@@ -192,7 +192,8 @@ export class Projectile {
     private progress = 64;
 
     public withProgress(progress: number): Projectile {
-        this.progress = Math.max(0, Math.min(255, Math.trunc(progress)));
+        // The wire field is 16 bits (live sends 370 for the Maggot King's spit, progress in 1/128ths).
+        this.progress = Math.max(0, Math.min(0xffff, Math.trunc(progress)));
         return this;
     }
 

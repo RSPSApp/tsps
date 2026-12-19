@@ -14,11 +14,12 @@ The client only reports the click. The server sets the variable and sends it bac
 - **Selected setting** (`settings_selected_setting`, varbit 9657). A row click sets it to the setting's id, toggles included. Choosing a dropdown option, closing the dropdown (`settings:dropdown_close`, 134:26) or clicking a category sets it to 0.
 - **A search result clicked** also sets `settings_category` (9656) to the setting's category. The search stays open.
 - **A category clicked while searching** ends the search: `floater_is_searching` and `floater_search_listen_for_keyboard` go to 0, the category and selection are sent, then script 2158 (`chatdefault_restoreinput`) runs, as when All Settings closes.
-- **Reopening** All Settings shows the category shown last; live sends nothing for it.
+- **The first open of a session** (the side button or the quest list's settings button) sends `settings_category` (9656) 4 and `settings_first_load` (9648) 1 before the interface opens, whatever category was shown last session (normal-world rsprox 242/900232 tick 272, 242/900308 tick 39).
+- **Reopening** All Settings later in the session shows the category shown last; live sends nothing for it.
 - **A toggle** flips its variable between 0 and 1, on the same tick as the selection.
 - **A dropdown option** (`settings:dropdown_buttons`, 134:29, three components per option, so option = slot / 3) sets its variables, then clears the selection.
 
-`server/plugins/interface/data/settings.json` maps setting ids to their variables. A toggle or a dropdown with one varbit names it (a dropdown sets it to the option's index). A dropdown that sets several lists them per option. Every value chosen, and the category shown (`settings_category`, which live also keeps), is saved in the `settings:values` attribute and sent again on login. Another plugin can still claim a row first through `settings:setting-clicked` (RunAutoEnable does).
+`server/plugins/interface/data/settings.json` maps setting ids to their variables. A toggle or a dropdown with one varbit names it (a dropdown sets it to the option's index). A dropdown that sets several lists them per option. Every value chosen, and the category shown (`settings_category`), is saved in the `settings:values` attribute and sent again on login (live sends no category at login, and the session's first open sets it to 4 anyway). Another plugin can still claim a row first through `settings:setting-clicked` (RunAutoEnable does).
 
 | Setting | Id | Variable |
 | --- | --- | --- |
@@ -188,7 +189,7 @@ and resent at login like any `settings.json` toggle; all start at 0 (on). A shak
 
 | Setting | Id | Varbit | Effect | Shakes today |
 | --- | --- | --- | --- | --- |
-| Toggle all combat camera shake effects | 425 | 16106 `option_camera_effect_combat_disabled` | `combat`, and every combat sub-row | Hueycoatl, Phantom Muspah, Zebak, Nylocas, Obor, the Fractured Archive batteries, Meat and Greet's minotaur |
+| Toggle all combat camera shake effects | 425 | 16106 `option_camera_effect_combat_disabled` | `combat`, and every combat sub-row | Hueycoatl, Phantom Muspah, Zebak, Nylocas, Obor, the Fractured Archive batteries, Meat and Greet's minotaur, Yama's cavern, Sol Heredit's landing, Metzli's enrage, Desert Treasure II's guardian rocks and Kasonde's slam |
 | Doom of Mokhaiotl | 445 | 17776 `option_camera_effect_dom_disabled` | `doom` | the burrow |
 | Lizardman Shamans | 427 | 16107 `option_camera_effect_shamans_disabled` | `shamans` | the Chambers of Xeric shamans' jump |
 | Great Olm | 428 | 16108 `option_camera_effect_olm_disabled` | `olm` | the falling crystals |

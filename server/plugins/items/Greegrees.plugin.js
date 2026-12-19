@@ -75,6 +75,8 @@ const RUN_VARP = 173;
 const IN_COMBAT_MESSAGE = "You cannot use this whilst in combat.";
 const MONKEY_ATTACK_MESSAGE = "You can't attack while you're a monkey.";
 const WRENCHED_MESSAGE = "The Monkey Greegree wrenches itself from your hand as its power begins to fade...";
+// RFD-KingAwowogei ticks 3978, 3982: wielding a greegree off Ape Atoll (the Karamjan 4031 and the small ninja 4024, on Crash Island).
+const NOTHING_HAPPENS_MESSAGE = "You attempt to use the Monkey Greegree but nothing happens.";
 
 /** Ape Atoll's two map squares by two, every plane, and the dungeons under it; the zoo pen. */
 const APE_ATOLL = { minX: 2688, maxX: 2815, minY: 2688, maxY: 2815 };
@@ -98,6 +100,16 @@ let pluginApi;
 // human (2 x 38 = 76). Its infobox says plain "Yes" with no Monkey Madness II clause, while the Wiki Aggressiveness page says
 // nearly all Ape Atoll monsters stop being aggressive after Monkey Madness II; the MM2 gate is applied (conservative).
 const HUMAN_AGGRESSIVE_NATIVES = new Set([5238, 5242, 5243, 5244, 5275, 5276]);
+/**
+ * Ape Atoll natives that stop hunting a human once Monkey Madness II is complete. Wiki Monkey Madness II, Rewards: "All NPCs
+ * on the surface of Ape Atoll will be non-aggressive without requiring the use of Monkey greegrees"; Ape Atoll and Marim:
+ * the inhabitants "become tolerant towards the player" (only monkey zombies and skeletal apes stay aggressive). The flipped
+ * natives above, plus the surface natives that are aggressive in the data itself, so the MM2 gate on the flip alone left
+ * them hunting: Padulah 5263 (cl149, Marim) and the Monkey Archers on the Marim towers 5272/5274 and at the Ape Atoll gate
+ * 5273 (Wiki Monkey Archer, cl86; its infobox only names the greegree). The other gate archer, 6813, is neither attackable
+ * nor aggressive in the cache. Monkey zombies and the dungeon skeletons are not listed: they stay aggressive.
+ */
+const CALM_AFTER_MM2_NATIVES = new Set([...HUMAN_AGGRESSIVE_NATIVES, 5263, 5272, 5273, 5274]);
 /** Players whose login has finished; equipment changes before it are the login's own. */
 const bootstrapped = new WeakSet();
 
@@ -128,6 +140,11 @@ function within(location, zone) {
   const y = location.getY();
   return x >= zone.minX && x <= zone.maxX && y >= zone.minY && y <= zone.maxY
     && (zone.planes ?? PLANES).includes(location.getZ());
+}
+
+/** The island and the dungeons under it (not the zoo). */
+function onApeAtoll(location) {
+  return within(location, APE_ATOLL) || within(location, APE_ATOLL_DUNGEONS);
 }
 
 /** Where Zooknock's magic reaches. */
@@ -219,7 +236,7 @@ function canEquipGreegree(event) {
   }
   if (!canTransformAt(player.getLocation())) {
     event.allow = false;
-    player.sendMessage(WRENCHED_MESSAGE);
+    player.sendMessage(NOTHING_HAPPENS_MESSAGE);
   }
 }
 
@@ -270,9 +287,15 @@ function createGreegreeArea() {
       return false;
     }
 
-    /** "In monkey form, monsters on the island become non-aggressive" (Wiki). */
-    npcAggression(player) {
-      return player.getAttribute(FORM_ATTRIBUTE) ? false : null;
+    /**
+     * "In monkey form, monsters on the island become non-aggressive" (Wiki). After Monkey Madness II the island's natives
+     * leave a human alone too, including those the data marks aggressive (the Monkey Archers).
+     */
+    npcAggression(player, npc) {
+      if (player.getAttribute(FORM_ATTRIBUTE)) return false;
+      if (npc && CALM_AFTER_MM2_NATIVES.has(npc.getId()) && onApeAtoll(npc.getLocation())
+        && questComplete(player, "monkey_madness_ii")) return false;
+      return null;
     }
 
     /**
@@ -282,7 +305,7 @@ function createGreegreeArea() {
     npcAggressionOverride(player, npc) {
       if (player.getAttribute(FORM_ATTRIBUTE)) return null;
       if (!HUMAN_AGGRESSIVE_NATIVES.has(npc.getId())) return null;
-      if (!within(npc.getLocation(), APE_ATOLL) && !within(npc.getLocation(), APE_ATOLL_DUNGEONS)) return null;
+      if (!onApeAtoll(npc.getLocation())) return null;
       if (questComplete(player, "monkey_madness_ii")) return null;
       return { aggressive: true, ignoreCombatLevel: true };
     }

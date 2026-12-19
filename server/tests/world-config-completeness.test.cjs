@@ -152,7 +152,8 @@ function forwardedCalls(text, offset, param) {
 // getPluginConfig, bot scripts' sdk.admin.config (the SDK's forwarder to it) and a plan trigger's t.config.
 const CALL = /(?:getPluginConfig|\b(?:S|sdk\.server|server\(\)|t)\.config)\s*(?:<[^>()]*>)?\s*(?:\?\.)?\s*\(/g;
 // Where getPluginConfig is defined, documented or forwarded: only literal-key calls count there.
-const DEFINITION_FILES = ['PluginManager.ts', 'PluginTypes.ts', 'Queries.PlayerSdk.js', 'Triggers.PlayerSdk.js'];
+// FillAreas reads the key a plan's JSON names (area.minimum.config); the plans' keys are checked below.
+const DEFINITION_FILES = ['PluginManager.ts', 'PluginTypes.ts', 'Queries.PlayerSdk.js', 'Triggers.PlayerSdk.js', 'FillAreas.PlayerSdk.js'];
 
 /** Every getPluginConfig read: { key, defaultExpr, where } or { unresolved, where }. */
 function scanReads() {
@@ -234,6 +235,26 @@ test('every read key is declared', () => {
   const unresolved = reads.filter((r) => r.unresolved !== undefined).map((r) => `${r.where}: key "${r.unresolved}" cannot be resolved`);
   const missing = reads.filter((r) => r.key && !declared.has(r.key)).map((r) => `${r.where}: ${r.key} has no declaration`);
   assert.deepEqual([...unresolved, ...missing], []);
+});
+
+test('every key a bot plan\'s fill-areas minimum names is declared', () => {
+  const problems = [];
+  let checked = 0;
+  const visit = (node, where) => {
+    if (Array.isArray(node)) return node.forEach((child) => visit(child, where));
+    if (!node || typeof node !== 'object') return;
+    const minimum = node.minimum;
+    if (minimum && typeof minimum === 'object' && typeof minimum.config === 'string') {
+      checked++;
+      if (!declared.has(minimum.config)) problems.push(`${where}: ${minimum.config} has no declaration`);
+    }
+    Object.values(node).forEach((child) => visit(child, where));
+  };
+  const plans = walk(path.join(PLUGINS, 'bots', 'plans'), ['.json']);
+  assert.ok(plans.length > 0, 'no bot plans found');
+  for (const file of plans) visit(JSON.parse(fs.readFileSync(file, 'utf8')), path.relative(SERVER, file).split(path.sep).join('/'));
+  assert.ok(checked >= 3, `only ${checked} minimum.config reads found in the bot plans`);
+  assert.deepEqual(problems, []);
 });
 
 test('each key is declared once and every declaration is valid', () => {

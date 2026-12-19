@@ -322,3 +322,21 @@ assert.notEqual(
 }
 
 console.log("WebGPU actor tile selection test passed");
+
+// Hidden actors must yield the tile, including when the controlled player was the winner.
+{
+    const client = makeClient({
+        controlledServerId: 1,
+        players: [{ serverId: 1, tileX: 10, tileY: 10 }],
+        npcs: [{ id: 100, tileX: 10, tileY: 10 }],
+    });
+    const selection = new ActorTileSelection();
+    client.clientPlugins = { hideActor: (kind: string) => kind === "player" };
+    selection.ensureForFrame(client, 1, MAPS);
+    assert.equal(selection.shouldRenderPlayer(client, 1), false);
+    assert.equal(selection.shouldRenderNpc(client, MAPS[0], 100), true);
+    client.clientPlugins = { hideActor: (kind: string) => kind === "npc" };
+    selection.ensureForFrame(client, 2, MAPS);
+    assert.equal(selection.shouldRenderPlayer(client, 1), true);
+    assert.equal(selection.shouldRenderNpc(client, MAPS[0], 100), false);
+}

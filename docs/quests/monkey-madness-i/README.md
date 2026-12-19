@@ -2,12 +2,12 @@
 quest: Monkey Madness I
 key: monkey_madness_i
 status: passed-with-issues
-tested: 2026-10-31
+tested: 2026-12-17
 tester: agent
 model: claude-opus-5-5
-commit: 1182ccc20
-cache: osrs-241_2026-10-20
-start: checkpoint
+commit: 4e7bda0ac
+cache: osrs-243
+start: fresh
 travel: travel_to
 ---
 
@@ -22,6 +22,31 @@ overwrite (#1647). The hangar sliding puzzle was added after those runs (see Fin
 been played in a client.
 
 ## Findings
+
+### 2026-12-17 · aligned with a whole-quest capture (rsprox local 1003132, rev 243)
+
+One recording covers the quest from the King to the reward. The quest was aligned with it and then
+played from a fresh account to the end by an agent that used only client actions (Quest Helper's
+route, no stage setting or teleports), with relog and offline save checks. What changed:
+
+- Chapter 1: the King's, Caranock's and Daero's recorded wording (osrsreboxed-db capture source), the
+  quest start message with mm_main 1 (tick 319), the shipyard gate walking the player through on the
+  tick the step is taken, and a lost seal handed out again with the start page's box.
+- Gliders and Karamja: the recorded cutscenes, the gliders unfolding after the puzzle.
+- Ape Atoll: the jail guards patrol on the recorded path and catch a human; the posted Monkey
+  Archers shoot from their posts and never follow (0 walk updates for them in the recording);
+  the bamboo ladders send "You climb up/down the ladder." (ticks 2586-8048);
+- Zooknock takes each amulet part and each talisman or remains as it is handed over (ticks 6525 and
+  6541), and the second item has its own hand-over box before his praise.
+- The Monkey minder introduces himself once and then opens his menu (with the quest's two extra
+  options while it runs); Muruwoi's line follows the delivery; Bunkwicket and Waymottin are busy
+  during the quest (Wiki; not recorded).
+- Chapter 4: sigil, shake, statue pan, the squad, the fight and Garkor's line; a relog mid-battle
+  resumes it, a death goes to Death's Office.
+
+Open: Zooknock's praise varies live ("Nicely done.", "Excellent.", "Good work.", "Well done, human.")
+where the Wiki gives one; the King's words for a lost seal are missing on the Wiki; the Monkey
+Archer's damage (shared monster data) is high for a low-level human.
 
 ### 2026-12-12 · partial #6614 teleport correction
 
@@ -68,6 +93,10 @@ Newest first. Nothing is filed as an issue yet; the fixes are in this branch's P
   Zooknock teleports the player out. Only the demon was spawned, so after the kill the player was
   stuck. Garkor (1434) and Zooknock (1442), the final-battle NPCs, are now summoned with it and play
   the battle and after-battle talks. A login back in the arena summons them again.
+- **fixed** Zooknock's and Bonzara's teleport out of the plantation landed at 2805,2786, on the
+  atoll's east side. The Wiki (Bonzara) puts it in the north-western jungle, near snakes and
+  spiders; it now lands at 2712,2777 among those spawns. No recording has this teleport, so the
+  exact tile is ours.
 - **fixed** The first sigil teleport played "the final battle begins... again!". The shake message
   set the used flag before the transcript's first-time check.
 - **fixed** A player caged in the Ardougne Zoo monkey pen could not leave. The minders walk outside

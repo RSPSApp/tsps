@@ -48,8 +48,9 @@ module.exports = function registerGardenOfDeathQuest(api) {
     ["Xita", "Arrive/Here"], ["Chua", "Create/Build/Make"], ["Uitt", "South"], ["Takam", "East"], ["Ami", "No/Failure/Wrong/Incorrect"], ["Rani", "Dark/Moon"], ["Antil", "Home"], ["Tepat", "Fire/Destroy/Break"], ["Ehke", "Air/Wind"], ["Ayak", "Animal/Creature"], ["Ralo", "Light/Sun"],
   ];
   const INITIAL_WORDS = ["below", "under", "garden", "structure", "building", "method", "process", "need", "require"];
-  // Five full runs (1692, 101563, 105417, 105966, 106172) solve tablet 3 without Xita and tablet 4 without Ralo/Ehke.
-  const REQUIRED = [["Ikam", "Ates", "Miki", "Toka", "Makt"], ["Silam", "Achi", "Olkat", "Kualt", "Xali"], ["Chua", "Kemo", "Ami", "Lini", "Takam", "Uitt"], ["Amok", "Siua", "Rani", "Tal", "Miki", "Yoka", "Antil", "Tepat"]];
+  // Five full runs (1692, 101563, 105417, 105966, 106172) solve tablet 3 without Xita and tablet 4 without Ralo/Ehke;
+  // 922418 (rev 243) solves tablet 4 without Siua or Yoka and 922698 without Yoka.
+  const REQUIRED = [["Ikam", "Ates", "Miki", "Toka", "Makt"], ["Silam", "Achi", "Olkat", "Kualt", "Xali"], ["Chua", "Kemo", "Ami", "Lini", "Takam", "Uitt"], ["Amok", "Rani", "Tal", "Miki", "Antil", "Tepat"]];
   const CONTEXT_WORDS = [
     ["Little", "time", "Soul", "vessel", "success", "Send", "vessel", "north", "Life", "garden", "below", "water", "island"],
     ["Many", "body", "needed", "Body", "need", "life", "Feed", "body", "soul", "vessel", "Need", "knowledge", "garden", "transfer", "method", "West", "below", "poison", "water", "land"],

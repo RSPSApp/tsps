@@ -148,9 +148,9 @@ function fade(player, out) {
  * Runs `steps` (tick from the click -> actions) one tick at a time, with the player's movement
  * blocked until the last (or from tick `release` on, when given: the overlay can close after the
  * player may walk again). Steps due on the click's own tick run now. Stops if the player leaves,
- * dies or is moved off their tile before `holdUntil`.
+ * dies or is moved off their tile before `holdUntil`; `onCancel` runs when it stops before the last step.
  */
-function runSteps(player, steps, holdUntil, release = Infinity) {
+function runSteps(player, steps, holdUntil, release = Infinity, onCancel = null) {
   const { Task, TaskManager } = core;
   const movement = player.getMovementQueue();
   if (movement.isMovementBlocked()) return;
@@ -158,6 +158,7 @@ function runSteps(player, steps, holdUntil, release = Infinity) {
   const privateArea = player.getPrivateArea();
   const last = Math.max(...steps.keys());
   let tick = 0;
+  let finished = false;
   const run = () => {
     for (const step of steps.get(tick) ?? []) step();
   };
@@ -180,10 +181,19 @@ function runSteps(player, steps, holdUntil, release = Infinity) {
       }
       if (tick >= release) movement.setBlockMovement(false);
       run();
-      if (tick >= last) this.stop();
+      if (tick >= last) {
+        finished = true;
+        this.stop();
+      }
     }
     stop() {
       movement.setBlockMovement(false);
+      // Not tick < last: tick++ runs before the stop check, so a stop on the final tick comes before its steps.
+      if (!finished && onCancel) {
+        const cancel = onCancel;
+        onCancel = null;
+        cancel();
+      }
       super.stop();
     }
   })());
@@ -339,12 +349,22 @@ function travel(player, entry, destination, answer = null) {
   // move is on its captured tick (the Sorcerer's Tower Portal on the tick after arriving, local 1001616).
   const sharesTick = answer ? true : playsNothingFirst(entry);
   const moveTick = Math.max(sharesTick ? animTick : animTick + 1, answer ? answer.tick : fromClick(entry.tick));
+  // What a crossing stopped part way (death, moved off the tile, logout) must undo: the fade overlay and
+  // the minimap, which otherwise close and come back only on the scheduled ticks after the move.
+  let overlayOpen = false;
+  let minimapOff = false;
   at(animTick, () => {
     animateAndSound(player, entry);
-    if (entry.fade) fade(player, true);
+    if (entry.fade) {
+      fade(player, true);
+      overlayOpen = true;
+    }
     if (entry.mesbox) player.getDialogueManager().startDialogues(new core.DialogueChainBuilder().add(new core.StatementDialogue(0, entry.mesbox)));
   });
-  if (entry.fade) at(animTick + 1, () => player.getPacketSender().sendVarbit(MINIMAP_STATE_VARBIT, MINIMAP_OFF));
+  if (entry.fade) at(animTick + 1, () => {
+    player.getPacketSender().sendVarbit(MINIMAP_STATE_VARBIT, MINIMAP_OFF);
+    minimapOff = true;
+  });
   if (entry.message) at(moveTick, () => sayCrossed(player, entry));
   const lines = entry.messages ?? [];
   // Lines up to the move: before it on its tick, none before the click is handled (tick 0).
@@ -368,11 +388,19 @@ function travel(player, entry, destination, answer = null) {
     if (entry.fadeInTicks !== undefined) release = fadeInTick + 1;
     at(fadeInTick, () => {
       player.getPacketSender().sendVarbit(MINIMAP_STATE_VARBIT, 0);
+      minimapOff = false;
       fade(player, false);
     });
-    at(fadeInTick + 2, () => player.getPacketSender().closeSubInterface(OVERLAY_ATMOSPHERE_UID));
+    at(fadeInTick + 2, () => {
+      player.getPacketSender().closeSubInterface(OVERLAY_ATMOSPHERE_UID);
+      overlayOpen = false;
+    });
   }
-  runSteps(player, steps, moveTick, release);
+  runSteps(player, steps, moveTick, release, () => {
+    if (!player.isRegistered()) return;
+    if (minimapOff) player.getPacketSender().sendVarbit(MINIMAP_STATE_VARBIT, 0);
+    if (overlayOpen) player.getPacketSender().closeSubInterface(OVERLAY_ATMOSPHERE_UID);
+  });
 }
 
 /**

@@ -11,7 +11,7 @@
  *     counts them and the second sets 285.
  */
 module.exports = function attachRewards(api, osf) {
-  const { STAGE, BIT, ITEM, NPC, state, has, add, take, amount } = osf;
+  const { STAGE, BIT, ITEM, NPC, state, has, add, take, amount, lampsOwned } = osf;
   const { Item, Location, Animation, Skill, ObjectDefinition } = api.core;
   const { giveReward } = require("../QuestRuntime");
 
@@ -135,13 +135,7 @@ module.exports = function attachRewards(api, osf) {
     state.setField(player, BIT.LAMPS_USED, 2, lampsUsed);
   }
 
-  /** Lamps still owed: two, less those used and those held. */
-  /** Lamps the player still owns: carried or banked. */
-  function lampsOwned(player) {
-    const banked = (player.getBanks?.() ?? []).reduce((sum, bank) => sum + (Number(bank?.getAmount?.(ITEM.ANTIQUE_LAMP)) || 0), 0);
-    return amount(player, ITEM.ANTIQUE_LAMP) + banked;
-  }
-
+  /** Lamps still owed: two, less those used and those owned (carried or banked). */
   function lampsOwed(player) {
     if (state.getStage(player) !== STAGE.REWARDED) return 0;
     const used = state.field(player, BIT.LAMPS_USED, 2);

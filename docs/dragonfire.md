@@ -26,7 +26,7 @@ expiry messages; `CombatEquipment.hasDragonProtectionGear` decides which shields
 
 | Protection | Damage | Messages |
 | --- | --- | --- |
-| None | Magic accuracy roll: 0-30 when won, 0-50 when lost | "You manage to resist some of the dragon fire!" / "You're horribly burnt by the dragon fire!" |
+| None | Magic accuracy roll, the dragon's Magic attack against the player's Magic defence: 0-30 when the player wins it, 0-50 when the dragon wins it | "You manage to resist some of the dragon fire!" / "You're horribly burnt by the dragon fire!" |
 | Anti-dragon shield (any variant above) | 0-5, no accuracy roll | "Your shield absorbs most of the dragon fire!" |
 | Protect from Magic, no shield (not metallic) | 0-10, no accuracy roll | "Your prayers resist some of the dragon fire!" |
 | Antifire potion | the roll above minus 15 (never below 0) | the message above, then "Your antifire potion helps to protect you from the dragon's breath!" |
@@ -39,6 +39,12 @@ through a special case), and every full block sent "You are completely protected
 fire." The shield check only knew the anti-dragon shield, the two dragonfire shield ids and the
 charged dragonfire ward; it now matches the cache names, so the uncharged ward, the ancient
 wyvern shield (both states), the Nightmare Zone shield and any other wearable copy count too.
+
+The Magic accuracy roll used to run the wrong way round: the dragon winning it gave the player
+the resist message and 0-30, and the player winning it gave the full burn, so a higher Magic
+defence meant more full burns. The Wiki's Mechanics section has it the other way: "When the player
+wins the accuracy roll, the damage dealt is reduced". Vorkath's breath (`Combat.Vorkath.js`) already
+did.
 
 Potion expiry, from the recordings: "<col=7f007f>Your antifire potion is about to expire.</col>"
 30 ticks before an antifire potion ends (1149, 1740, 3279, 4053) and "<col=7f007f>Your super

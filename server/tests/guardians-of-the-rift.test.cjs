@@ -183,7 +183,7 @@ function fakePlayer(name = 'Tester', { runecraft = 99, questDone = true, x = 361
     getInterfaceId: () => interfaceId,
     setInterfaceId: (id) => { interfaceId = id; return p; },
     sendMessage: (message) => p.messages.push(message),
-    getEquipment: () => ({ contains: () => false }),
+    getEquipment: () => ({ contains: () => false, getAmount: () => 0 }),
     bank: container(800),
     getBanks: () => [p.bank],
     getBank: () => p.bank,

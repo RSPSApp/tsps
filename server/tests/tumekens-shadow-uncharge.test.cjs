@@ -179,12 +179,15 @@ test("stats screen: Wield beside it leaves the prompt open, and Yes pays nothing
   assert.deepEqual(state(f), KEPT());
 });
 
-test("IF_BUTTON Wield: the same stale answer by a hand-made packet pays nothing either", async (t) => {
+// An inventory or worn option other than Examine closes an open chat dialogue before it runs, as
+// live does (server/docs/dialogue-click-close.md), so these clicks can't leave a stale prompt.
+test("IF_BUTTON Wield closes the prompt too, so a later Yes pays nothing", async (t) => {
   const f = actor(t);
   await ifButton(f, 0, "Uncharge");
+  assertAsked(f);
   await ifButton(f, 0, "Wield");
   assert.equal(worn(f)?.getId(), I.TUMEKENS_SHADOW, "the staff was wielded");
-  assertAsked(f);
+  assert.equal(pending(f), null, "the prompt closed");
   await answerYes(f);
   assert.deepEqual(state(f), KEPT());
 });
@@ -218,6 +221,18 @@ test("filling the inventory before Yes keeps every charge and pays nothing", asy
   assert.deepEqual(state(control), REFUNDED(), "control: exactly enough room");
 
   const f = actor(t);
+  fillTo(f, 2);
+  await ifButton(f, 0, "Uncharge");
+  assertAsked(f);
+  fillTo(f, 0);
+  assertAsked(f);
+  await answerYes(f);
+  assert.deepEqual(state(f), KEPT());
+  assert.equal(f.messages.at(-1), TOO_FULL);
+});
+
+test("taking off worn pieces closes the prompt, so a later Yes pays nothing", async (t) => {
+  const f = actor(t);
   wearTwoPieces(f);
   fillTo(f, 2);
   await ifButton(f, 0, "Uncharge");
@@ -225,20 +240,18 @@ test("filling the inventory before Yes keeps every charge and pays nothing", asy
   await takeOff(f, WORN_HEAD);
   await takeOff(f, WORN_BODY);
   assert.equal(f.inv.getFreeSlots(), 0, "taking off two pieces filled the inventory");
-  assertAsked(f);
+  assert.equal(pending(f), null, "the prompt closed");
   await answerYes(f);
   assert.deepEqual(state(f), KEPT());
-  assert.equal(f.messages.at(-1), TOO_FULL);
 });
 
 test("one free slot at Yes can't take two new stacks: neither rune arrives and no charge goes", async (t) => {
   const f = actor(t);
-  wearTwoPieces(f);
   fillTo(f, 2);
   await ifButton(f, 0, "Uncharge");
   assertAsked(f);
-  await takeOff(f, WORN_HEAD);
-  assert.equal(f.inv.getFreeSlots(), 1);
+  fillTo(f, 1);
+  assertAsked(f);
   await answerYes(f);
   assert.deepEqual(state(f), KEPT());
   assert.equal(f.messages.at(-1), TOO_FULL);

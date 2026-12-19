@@ -949,7 +949,7 @@ function attachCookers(api) {
 }
 
 module.exports = Object.assign(attachCookers, {
-  isCookingActive, isCooker, isFire, canCookFood, COOKABLE_OBJECT_NAMES, FIRE_OBJECT_NAMES,
+  isCookingActive, isCooker, isFire, atCooker, cookAnimationFor, canCookFood, COOKABLE_OBJECT_NAMES, FIRE_OBJECT_NAMES,
   _test: {
     startCooking, offerCook, cookOne, isSuccess, successChance, stopBurnLevel, successMessage, burnMessage, cookAnimationFor,
     cookableFor, canCook, activeSessions, handleCook, handleCookClick, FIRE_LOC_GAMEVALS, SULPHUR_VENT_GAMEVALS,

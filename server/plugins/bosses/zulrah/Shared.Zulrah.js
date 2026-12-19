@@ -60,7 +60,13 @@ const PLAYER_START = { x: 2268, y: 3068, z: 0 };
 /**
  * Zulrah's four places: its south-west tile. rsprox 820/1161/3276/1157 (77 fights): relative to
  * the middle and the boat's landing tile, east is (2276, 3071) and west (2256, 3071); Near-Reality
- * had them one tile off, at (2276, 3072) and (2257, 3071).
+ * had them one tile off, at (2276, 3072) and (2257, 3071). Normal world rsprox 241/911521 (26 fights)
+ * has middle, east and west the same in its npc info, and confirms south from where Zulrah's attacks
+ * leave: every orb, cloud, fireball and snakeling egg from the south place starts on x 2267-2269,
+ * y 3065 (first at tick 7700), the near-edge offsets the other three places show (centre +-1 across,
+ * one in from the edge facing the player), which puts the south-west tile on (2266, 3062). That
+ * recording's npc info telejumps Zulrah to the south place on a different tile each fight
+ * ((2273, 3058), (2278, 3061), (2277, 3057) or (2274, 3062)) while its attacks still leave from y 3065.
  */
 const POSITION = {
   middle: { spawn: { x: 2266, y: 3073 } },

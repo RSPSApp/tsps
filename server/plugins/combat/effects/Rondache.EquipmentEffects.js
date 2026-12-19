@@ -29,9 +29,13 @@ function applyRondache(entity, hitDamage) {
   if (!entity?.isPlayer?.() || !(hitDamage?.getDamage?.() > 0)) return;
   const player = entity.getAsPlayer();
   if (!wearsRondache(player)) return;
+  // Flat armour comes off the roll: a hit cut to the health left (HitDamage.capTo) loses it from
+  // its uncapped roll and is capped again, so a 20 on 2 health still deals 2.
   const damage = hitDamage.getDamage();
-  const mitigated = Math.min(damage, FLAT_ARMOUR);
-  hitDamage.setDamage(damage - mitigated);
+  const rolled = hitDamage.getUncappedDamage?.() ?? damage;
+  const mitigated = Math.min(rolled, FLAT_ARMOUR);
+  hitDamage.setDamage(rolled - mitigated);
+  if (rolled > damage) hitDamage.capTo(damage);
   setCharges(player, charges(player) + mitigated);
 }
 

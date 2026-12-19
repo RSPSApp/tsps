@@ -310,6 +310,22 @@ test('Aubury offers no essence teleport before the quest', async (t) => {
   assert.ok(!options.some((option) => /Rune Essence/.test(option)), JSON.stringify(options));
 });
 
+test('quest conditions on pages shared with the anniversary event still answer for their own NPC', async (t) => {
+  const f = harness(t);
+  const ask = (npcId, own, text) => PM.emitNpcDialogueCondition({
+    player: f.player, npcId, text, pages: [{ page: own }, { page: '25th Anniversary event' }], playing: { page: own },
+  });
+  const ids = core.NpcIdentifiers;
+  const done = 'If the player has completed Rune Mysteries:';
+  assert.equal(ask(AUBURY, 'Aubury', done), false, 'before the quest');
+  f.setStage(6);
+  assert.equal(ask(AUBURY, 'Aubury', done), true, 'after the quest');
+  // The other quest NPCs on the shared page answer from their own quest, never from the event.
+  assert.equal(ask(ids.APOTHECARY, 'Apothecary', 'If the player has completed Romeo & Juliet:'), false);
+  assert.equal(ask(ids.APOTHECARY, 'Apothecary', 'If player has not started Romeo & Juliet:'), true);
+  assert.equal(ask(ids.FATHER_LAWRENCE, 'Father Lawrence', 'If the player has not started Romeo & Juliet:'), true);
+});
+
 test('login restores the quest\'s progress varbits', async (t) => {
   const f = harness(t);
   f.setStage(6);

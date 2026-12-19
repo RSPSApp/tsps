@@ -425,7 +425,8 @@ test("an outsider cannot attack Grip, and hears the Wiki's refusal", (t) => {
   assert.equal(grip.getHitpoints(), hitpoints, "no hit lands");
   const lines = readConversation(p);
   assert.ok(lines.some((line) => line.includes("I can't attack the head guard here!")), lines.join(" | "));
-  assert.ok(p.messages.some((message) => message.includes("Perhaps you need another player's help")), p.messages.join(" | "));
+  // The transcript's message step is a statement box, as every Heroes' Quest message step the captures show.
+  assert.ok(lines.some((line) => line.includes("Perhaps you need another player's help")), lines.join(" | "));
 });
 
 test("a permission probe denies Grip silently", (t) => {
@@ -486,7 +487,7 @@ test("one player's refusal leaves another's attack alone", (t) => {
   assert.equal(permission(outsider, grip), core.CanAttackResponse.CANT_ATTACK_IN_AREA, "still refused");
 });
 
-test("the documented solo route: the Black Arm player kills Grip for the keyring at stage 11", (t) => {
+test("the documented solo route: the Black Arm player kills Grip, whose keyring falls on his tile", (t) => {
   const p = player(t, BLACK_ARM, 11, [2774, 3191]); // STAGE_BLACK_GRIP, inside next to Grip
   for (const skill of [core.Skill.ATTACK, core.Skill.STRENGTH]) {
     p.getSkillManager().setCurrentLevel(skill, 99, false).setMaxLevels(skill, 99, false);
@@ -496,7 +497,12 @@ test("the documented solo route: the Black Arm player kills Grip for the keyring
   attackNpc(p, grip);
   assert.equal(p.getCombat().getTarget(), grip, "the solo route may attack Grip");
   const keyring = core.ItemIdentifiers.GRIPS_KEYRING;
-  for (let i = 0; i < 90 && !p.getInventory().contains(keyring); i++) combatTicks(p, grip, 1);
+  const dropped = () => core.ItemOnGroundManager.ownedBy(p.getUsername()).find((item) => item.getItem().getId() === keyring);
+  for (let i = 0; i < 90 && !dropped(); i++) combatTicks(p, grip, 1);
   assert.equal(grip.getHitpoints(), 0, "Grip takes the fatal hit");
-  assert.equal(p.getInventory().getAmount(keyring), 1, "and drops his keyring");
+  const item = dropped();
+  assert.ok(item, "and drops his keyring for the killer");
+  // HeroesQuest-PhoenixGangPt2 tick 189: on the ground where Grip died, not in the bag.
+  assert.equal(p.getInventory().getAmount(keyring), 0, "not into the inventory");
+  t.after(() => core.ItemOnGroundManager.deregister(item));
 });

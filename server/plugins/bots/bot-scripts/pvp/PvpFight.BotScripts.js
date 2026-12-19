@@ -1,6 +1,8 @@
 "use strict";
 
-const { server } = require("./Game.BotScripts");
+const { server, data } = require("./Game.BotScripts");
+const { getWeaponId, resolveOffensiveSpell } = require("./PvpCombatRuntimeCache.BotScripts");
+const PvpEffects = require("./PvpEffects.BotScripts");
 const { speakTurn, handleEvent } = require("./PvpChatter.BotScripts");
 const FightObserver = require("./FightObserver.BotScripts");
 const { runOwnTurn } = require("../BotState.BotScripts");
@@ -27,6 +29,15 @@ function pvpTurn({ player, state, controller, nowMs, exitWhenIdle = false }) {
   runOwnTurn(state, nowMs);
   if (S.read.healthRatio(player) <= 0 || S.read.dying(player)) {
     return "running";
+  }
+  // Wilderness switches clear autocast. Restore it before any attack, including retaliation.
+  const weapon = getWeaponId(player);
+  if (weapon === data().items.ANCIENT_STAFF) {
+    const spell = resolveOffensiveSpell(player);
+    if (spell && S.read.autocastSpell(player) !== spell) PvpEffects.autocast(player, spell);
+  } else if (state.pvp.f2pAutocast && weapon === state.pvp.generatedPrimaryWeaponId &&
+      !S.read.autocastSpell(player) && S.queries.canCast(player, state.pvp.f2pAutocast)) {
+    PvpEffects.autocast(player, state.pvp.f2pAutocast);
   }
   // Its own upkeep first (boosts, a retreat, eating when hit): the turn goes to that when it acts.
   if (controller.tickSupport?.({ player, state, nowMs })?.skip === true) {

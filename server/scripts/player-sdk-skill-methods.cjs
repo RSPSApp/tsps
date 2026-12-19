@@ -29,7 +29,8 @@
  * the source has no level or XP the field is null. `quests`:
  * the quests the row needs first, by name, only on a gated row: the skill's own (Herblore: Druidic Ritual, as the skill guide says) and the
  * recipe's (Herblore's Mixing.chooseRecipe: Sanfew serum needs Zogre Flesh Eaters, Extended super antifire Dragon Slayer II;
- * Shared.Fletching's recipe quest: ogre arrows need Big Chompy Bird Hunting, brutal arrows Zogre Flesh Eaters). A recipe
+ * Shared.Fletching's recipe quest: ogre arrows need Big Chompy Bird Hunting, brutal arrows Zogre Flesh Eaters; Smelting's and Anvil's:
+ * Blurite bar needs The Knight's Sword, dart tips The Tourist Trap; Lunar Diplomacy's own furnace gate: Lunar bar). A recipe
  * that needs a quest only started, or a quest stage, lists the quest (done first is enough). `unlock` gates (Barbarian Training) are not
  * quests and are not listed.
  */
@@ -37,6 +38,9 @@
 // Skills the game refuses until a quest is done, as TSPS gates them: herblore/Common.Herblore canUseHerblore checks druidic_ritual
 // ("You must complete the Druidic Ritual quest to unlock the Herblore skill."). tests/player-sdk-skill-methods.test.cjs keeps the two in step.
 const SKILL_QUESTS = Object.freeze({ herblore: ["Druidic Ritual"] });
+// A bar whose smelt a quest refuses in its own handler, not in smithing.json: LunarDiplomacy.Quest stops lunar ore at a furnace
+// ("You are not ready to work lunar ore yet.") until the staff is given. tests/player-sdk-skill-methods.test.cjs keeps it in step.
+const SMELT_QUESTS = Object.freeze({ "Lunar bar": ["Lunar Diplomacy"] });
 // A recipe's quest key (herblore.json or fletching.json `quest`, "key" or "key:started", or `questKey` with `questStage`) as the quest's name, the name
 // questComplete reads back (QuestRuntime.questNamed); a quest TSPS has not registered under that key is left out. Found by key, not by a
 // name made from the key, which loses an apostrophe ("eadgars ruse" is not "Eadgar's Ruse").
@@ -109,17 +113,22 @@ function build(core) {
   const Smithing = require("../plugins/skills/smithing/Data.Smithing");
   Smithing.load?.(core);
   const furnaces = require("../plugins/skills/data/furnaces.json").names ?? ["Furnace"];
+  // A smithing quest key by the name Smelting and Anvil say it with (Data.Smithing.questName: "The Knight's Sword").
+  const smithQuest = (key) => (key ? [Smithing.questName?.(key) ?? key] : []);
   for (const recipe of Smithing.SMELTING_RECIPES) {
     if (recipe.notInMenu) continue;
+    // smithing.json `quest` (Smelting refuses Blurite before The Knight's Sword) and a quest's own gate (SMELT_QUESTS).
+    const quests = [...new Set([...smithQuest(recipe.quest), ...(SMELT_QUESTS[itemName(recipe.barId)] ?? [])])];
     add({ skill: "smithing", kind: "make", name: itemName(recipe.barId), level: recipe.level ?? null, xp: recipe.xp ?? null,
       inputs: recipe.ingredients.map(([id, count]) => ({ name: itemName(id), count })), outputs: [itemName(recipe.barId)].filter(Boolean),
-      at: { locs: furnaces, npcs: [], option: "Smelt" }, members: recipe.members === true });
+      at: { locs: furnaces, npcs: [], option: "Smelt" }, members: recipe.members === true, ...(quests.length ? { quests } : {}) });
   }
   for (const bar of Smithing.anvilBars?.() ?? []) {
     for (const product of Smithing.productsFor?.(bar) ?? []) {
       add({ skill: "smithing", kind: "make", name: itemName(product.itemId) ?? product.label, level: Math.max(1, Number(product.level) || 1), xp: product.xp ?? null,
         tools: [[named("hammer")].filter(Boolean)], inputs: [{ name: itemName(bar), count: product.bars ?? 1 }],
-        outputs: [itemName(product.itemId)].filter(Boolean), at: { locs: ["Anvil"], npcs: [], use: itemName(bar) }, members: product.members === true });
+        outputs: [itemName(product.itemId)].filter(Boolean), at: { locs: ["Anvil"], npcs: [], use: itemName(bar) }, members: product.members === true,
+        ...(product.quest ? { quests: smithQuest(product.quest) } : {}) });
     }
   }
 
@@ -394,4 +403,4 @@ function skillMethods(core, { skill, level } = {}) {
 /** The content-derived methods only (what the exporter writes); the combat ones come from the spawn table and cache at runtime (DataServer). */
 const staticMethods = (core) => (cached ??= build(core));
 
-module.exports = { staticMethods, skillMethods, SKILL_QUESTS, _reset: () => { cached = null; } };
+module.exports = { staticMethods, skillMethods, SKILL_QUESTS, SMELT_QUESTS, _reset: () => { cached = null; } };

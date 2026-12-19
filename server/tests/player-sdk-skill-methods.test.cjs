@@ -114,6 +114,24 @@ test("skillMethods: a fletching recipe names the quest TSPS gates it on (fletchi
   assert.match(src, /if \(recipe\.quest && !questState\(player, recipe\.quest\)\) return false;/);
 });
 
+test("skillMethods: a smelted bar or anvil product names the quest TSPS gates it on (Blurite, Lunar, dart tips, claws)", async (t) => {
+  const bot = await scenario(t, { at: [3222, 3218, 0] });
+  const smithing = bot.sdk.data.server.skillMethods({ skill: "smithing" });
+  const questsOf = (name) => smithing.find((m) => m.name === name && m.at?.option === "Smelt")?.quests;
+  assert.deepEqual(questsOf("Blurite bar"), ["The Knight's Sword"], "smithing.json quest, as Smelting refuses it");
+  assert.deepEqual(questsOf("Lunar bar"), ["Lunar Diplomacy"], "the quest's own furnace handler refuses lunar ore before the staff");
+  assert.equal(questsOf("Bronze bar"), undefined);
+  // An anvil product's quest too, as Anvil.Smithing refuses it (Data.Smithing products' quest).
+  const anvil = (name) => smithing.find((m) => m.name === name && m.at?.locs?.includes("Anvil"))?.quests;
+  assert.deepEqual(anvil("Bronze dart tip"), ["The Tourist Trap"]);
+  assert.deepEqual(anvil("Iron claws"), ["Death Plateau"]);
+  assert.equal(anvil("Bronze dagger"), undefined);
+  const anvilSrc = require("node:fs").readFileSync(require("node:path").join(__dirname, "../plugins/skills/smithing/Anvil.Smithing.js"), "utf8");
+  assert.match(anvilSrc, /if \(product\.quest && !Core\.questComplete\(player, product\.quest\)\)/);
+  const lunar = require("node:fs").readFileSync(require("node:path").join(__dirname, "../plugins/quests/quests/LunarDiplomacy.Quest.js"), "utf8");
+  assert.match(lunar, /itemId === LUNAR_ORE && ObjectDefinition\.forId\(objectId\)\?\.getName\?\.\(\) === "Furnace"[\s\S]{0,300}You are not ready to work lunar ore yet/);
+});
+
 test("skillMethods: Prayer lists the altar offerings and the Ectofuntus chain from TSPS's own data, not only burying", async (t) => {
   const bot = await scenario(t, { at: [3222, 3218, 0] });
   const prayer = bot.sdk.data.server.skillMethods({ skill: "prayer" });

@@ -99,7 +99,7 @@ async function send(f, packet, count = 10) {
   await ticks(f, count);
 }
 
-test("League Yama return greetings play one rank-appropriate line and reopen all four topics", async (t) => {
+test("League Yama return greetings: one rank-appropriate line; only the last reopens the topics (Wiki: tact above)", async (t) => {
   const spawn = [1500, 5609, 0];
   const f = pactsCharacter(t, [1503, 5608, 0]);
   f.player.setAttribute("league:type", 6);
@@ -151,17 +151,29 @@ test("League Yama return greetings play one rank-appropriate line and reopen all
       talk();
       const expectedGreeting = alternative.steps[0].npc.replace("[player name]", f.player.getDisplayName());
       assert.deepEqual((await readLines()).map(line => line.replace(/<br>/g, " ")), [expectedGreeting]);
-      assert.deepEqual(options(), expectedTopics, "return greeting must leave all four topics available");
-      if (index === 0) {
-        await choose("What have you done to the Sage?");
-        assert.ok((await readLines()).length > 0);
-        assert.deepEqual(options(), expectedTopics, "lore topics return to the menu");
+      if (index < alternatives.length - 1) {
+        assert.deepEqual(options(), [], "a greeting without {{tact|above}} ends the conversation");
+        assert.ok(!f.player.getDialogueManager().getCurrent(), "and closes the dialogue");
+        continue;
       }
+      assert.deepEqual(options(), expectedTopics, "the last greeting continues to the topics above");
+      await choose("What have you done to the Sage?");
+      assert.ok((await readLines()).length > 0);
+      assert.deepEqual(options(), expectedTopics, "lore topics return to the menu");
       await choose("Goodbye.");
-      await readLines();
+      const farewell = await readLines();
+      // Wiki: "I await your return." was seen at Mithril, Rune and Dragon rank only.
+      assert.ok(!farewell.includes("I await your return."), `no farewell line at rank ${rank}`);
       assert.deepEqual(options(), []);
     }
   }
+  f.player.setAttribute("league:tasks", { "test-yama-rank": thresholds[3] });
+  const higher = variants[prefix + "subsequent-dialogue-at-steel-or-higher-rank"][0].options;
+  roll = (higher.length - 0.5) / higher.length;
+  talk();
+  await readLines();
+  await choose("Goodbye.");
+  assert.ok((await readLines()).includes("I await your return."), "Mithril rank hears the farewell");
 });
 
 function completed(f) {

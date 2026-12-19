@@ -457,7 +457,7 @@ test('leaving the lobby tells members once and withdraws applicants quietly', (t
   assert.equal(raider.messages.includes('You have left the lobby, so you have been removed from your party.'), false);
 });
 
-test('leaving the lobby or a disband resets varp 1740 (tob_mycontroller) after the message (224/01431 tick 14, 227/01779 tick 13028)', (t) => {
+test('leaving the lobby or a disband resets varp 1740 (tob_mycontroller) after the message (224/01431 tick 14, 224/01430 tick 22)', (t) => {
   const sent = (player) => {
     const log = [];
     const sender = player.getPacketSender();

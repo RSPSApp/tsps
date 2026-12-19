@@ -413,7 +413,10 @@ export class MagicOnItemPacketListener {
       player.sendMessage(Spell.missingItemsMessage(player, Spell.inventoryShortfall(player, runes)));
       return;
     }
-    if (!payment.allowAnySpellbook && player.getSpellbook()?.getInterfaceId?.() !== MagicSpellbook.NORMAL.getInterfaceId()) {
+    // A relic's automatic recast keeps going on another spellbook (Wiki, Golden God: "Automatic alching will keep going
+    // if you switch spellbooks"); only the clicked cast needs the standard book open.
+    if (!payment.allowAnySpellbook && !automatic
+      && player.getSpellbook()?.getInterfaceId?.() !== MagicSpellbook.NORMAL.getInterfaceId()) {
       return;
     }
     // An existing matching coin stack cannot overflow, even when other slots are free.
@@ -449,8 +452,8 @@ export class MagicOnItemPacketListener {
     if (policy.keepItem !== true) inventory.deleteAtSlot(alchemySlot, 1);
     if (!payment.free) this.consumeRunes(player, runes);
     // Only a cast from the spellbook is the swap's one spell: the Explorer's ring panel's own alchemy, which any book
-    // may use (allowAnySpellbook), leaves a Spellbook Swap alone.
-    if (!payment.allowAnySpellbook) Spell.endSpellbookSwap(player);
+    // may use (allowAnySpellbook), and a relic's automatic recast leave a Spellbook Swap alone.
+    if (!payment.allowAnySpellbook && !automatic) Spell.endSpellbookSwap(player);
     player.setAttribute(MagicOnItemPacketListener.ALCH_NEXT_CAST_ATTRIBUTE, now + policy.castTicks);
     // "magic:item-spell-cast" { player, spell }: an alchemy cast on an item (a league's "Cast Low
     // Level Alchemy"); combat casts report "magic:cast-committed" instead.

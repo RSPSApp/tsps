@@ -414,6 +414,35 @@ test("Golden God: automatic recasts execute with the original item and reject a 
   assert.equal(amount(player, I.COINS), value * 2, "a same-id replacement is never borrowed by a stale cast");
 });
 
+test("Golden God: the automatic recast keeps going after a spellbook switch, and leaves a Spellbook Swap alone (Wiki: Golden God)", (t) => {
+  const tasks = [];
+  t.mock.method(core.TaskManager, "submit", (task) => tasks.push(task));
+  const player = character("autorecastbook", "league", GOLDEN_GOD, 5);
+  const value = Math.floor(core.ItemDefinition.forId(I.RUNE_PLATEBODY).getHighAlchValue() * 115 / 100);
+  player.getInventory().add(new Item(I.RUNE_PLATEBODY, 1), false);
+  Math.random = () => 0.5;
+  alch(player, I.RUNE_PLATEBODY);
+  assert.equal(amount(player, I.COINS), value);
+  // Switched to Lunar mid-loop, with a Spellbook Swap pending from another cast.
+  core.MagicSpellbook.changeSpellbook(player, core.MagicSpellbook.LUNAR, true);
+  player.setAttribute("lunar:spellbook-swap", true);
+  cycle += 5;
+  tasks.at(-1).execute();
+  assert.equal(amount(player, I.COINS), value * 2, "the automatic cast still runs on the Lunar book");
+  assert.equal(player.getSpellbook(), core.MagicSpellbook.LUNAR);
+  assert.equal(player.getAttribute("lunar:spellbook-swap"), true, "the recast is not the swap's one spell");
+  assert.equal(player.getAttribute("magic:alchemy-queued")?.itemId, I.RUNE_PLATEBODY, "and it keeps recasting");
+  player.setAttribute("lunar:spellbook-swap", null);
+  player.setAttribute("magic:alchemy-queued", null);
+
+  // A clicked cast still needs the standard spellbook.
+  const clicked = character("clickedbook", "league", GOLDEN_GOD, 5);
+  clicked.getInventory().add(new Item(I.RUNE_PLATEBODY, 1), false);
+  core.MagicSpellbook.changeSpellbook(clicked, core.MagicSpellbook.LUNAR, true);
+  alch(clicked, I.RUNE_PLATEBODY);
+  assert.equal(amount(clicked, I.COINS), 0, "no clicked High Alchemy from the Lunar book");
+});
+
 test("Golden God: another plugin's alchemy (a cast worth no coins) keeps only the free runes and the level", () => {
   const who = cases(GOLDEN_GOD, 5);
   const policy = { player: who.relic, itemId: I.RUNE_PLATEBODY, allowed: true, coins: 0, requiredLevel: 55, freeRunes: false, keepItem: false, recast: false };

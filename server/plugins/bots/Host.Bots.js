@@ -66,6 +66,20 @@ function scriptById(id) {
   return script;
 }
 
+// The world's default for a PvP bot's retreat teleport chance ("Bots:retreatTeleportChance", docs/world-configuration.md).
+// A script never reads world config, so the host fills it into an empty `retreatChance` parameter when it hands a bot its
+// parameters; a bot's own `retreatChance` wins.
+const RETREAT_CHANCE_CONFIG = "Bots:retreatTeleportChance";
+const { DEFAULT_RETREAT_TELEPORT_CHANCE: DEFAULT_RETREAT_CHANCE } = require("./bot-scripts/pvp/PvpDefensiveActionNode.BotScripts");
+
+/** `params` (resolved) with the world's defaults filled in where the script takes them and the bot gave none. */
+function withWorldDefaults(script, params) {
+  if (!params || !Object.hasOwn(script?.params ?? {}, "retreatChance")) return params;
+  if (params.retreatChance !== undefined && params.retreatChance !== null) return params;
+  const chance = host.api?.getPluginConfig?.(RETREAT_CHANCE_CONFIG);
+  return { ...params, retreatChance: Number.isInteger(chance) && chance >= 0 && chance <= 100 ? chance : DEFAULT_RETREAT_CHANCE };
+}
+
 function createSdk(options) {
   return require("../player-sdk/PlayerSdk.plugin").createSdk(options);
 }
@@ -141,7 +155,7 @@ function directNext(entry, nowMs) {
   if (!pick?.script) return;
   const child = scriptById(pick.script);
   if (child.style === "director") throw new Error(`${entry.script.id} cannot play another director (${child.id})`);
-  const params = resolveParams(child, pick.params ?? {});
+  const params = withWorldDefaults(child, resolveParams(child, pick.params ?? {}));
   clearAllBehaviorStates(entry.state);
   setMode(entry.state, child);
   child.prepare?.({ state: entry.state, params });
@@ -175,7 +189,7 @@ function deploy({ script: scriptId, params = {}, count = 1, at, names = null, pr
   checkActivityAllowed(activity);
   const script = scriptById(scriptId);
   const { resolveParams } = require("../player-sdk/Script.PlayerSdk");
-  const resolved = resolveParams(script, params);
+  const resolved = withWorldDefaults(script, resolveParams(script, params));
   if (!at) throw new Error("Give a tile to log the bots in at");
   // What the plan hands out (sdk.plan: the script's default plan and the row's own): checked once here,
   // before anyone logs in, then rolled per bot so each `pvpKit` and generated account is its own.
@@ -293,7 +307,7 @@ function assign(username, scriptId, params = {}) {
   if (entry.script !== script) leaveHook(entry);
   if (entry.state.pvp) entry.state.pvp.restockAt = null;
   entry.script = script;
-  entry.player.setAttribute(PARAMS_ATTRIBUTE, resolveParams(script, params));
+  entry.player.setAttribute(PARAMS_ATTRIBUTE, withWorldDefaults(script, resolveParams(script, params)));
   entry.action = script.style === "director" ? null : scriptAction(script, createSdk);
   entry.playing = null;
   clearAllBehaviorStates(entry.state);
@@ -469,6 +483,6 @@ function onLogout({ player }) {
 
 module.exports = {
   setupPlans, onDefeated, onIncomingAttack,
-  host, startHost, startWorld, noteRun, deploy, assign, remove, entryOf, entryList, scriptById, scripts, refreshScripts, onLogout, tickAll, turn, directNext,
+  host, startHost, startWorld, noteRun, deploy, assign, remove, entryOf, entryList, scriptById, scripts, refreshScripts, withWorldDefaults, RETREAT_CHANCE_CONFIG, DEFAULT_RETREAT_CHANCE, onLogout, tickAll, turn, directNext,
   BEHAVIOR_MODE,
 };

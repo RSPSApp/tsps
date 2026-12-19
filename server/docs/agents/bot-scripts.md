@@ -819,5 +819,5 @@ A PvP bot (`pvp_fighter` and the minigame scripts) plays from what its client sh
 (`S.nearbyPlayers`), not across the world; it knows only the fights it saw (`DamageMemory`, `FightObserver`: target changes, overhead
 prayers, health-bar jumps for food, death animations), so avenge and jump-on-kill react to fights it was around for, a few ticks after
 they happen; an opponent's freeze is remembered from the frozen flag (`FreezeMemory`). Whether another player is a bot and which minigame
-instance a player is in come from the briefing (`bots`, `instance`). `retreatChance` is a `pvp_fighter` parameter (the old world
-setting `Bots:retreatTeleportChance` is gone). Food detection is a health-bar jump heuristic, not the server's event.
+instance a player is in come from the briefing (`bots`, `instance`). `retreatChance` is a `pvp_fighter` parameter; when a bot's is
+empty the host (`Host.withWorldDefaults`) fills in the world setting `Bots:retreatTeleportChance`, so the script never reads world config. Food detection is a health-bar jump heuristic, not the server's event.

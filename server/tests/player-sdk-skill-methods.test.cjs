@@ -197,6 +197,28 @@ test("skillMethods: pottery carries the menus' own gates (pot lid: One Small Fav
   assert.deepEqual(pottery.filter((r) => r.unlock).map((r) => [r.name, r.unlock.quest]), [["pot lid", "one_small_favour"]], "the only unlocked recipe");
 });
 
+test("skillMethods: a pickpocket row names its quest, the NPC ids it claims, and a name no other target has", async (t) => {
+  const bot = await scenario(t, { at: [3222, 3218, 0] });
+  const rows = bot.sdk.data.server.skillMethods({ skill: "thieving" }).filter((m) => m.at?.option === "Pickpocket");
+  const row = (name) => rows.find((m) => m.name === name);
+  // Pickpocket.Thieving refuses a target until its quest is done: the Digsite student (The Dig Site, for the Teddy), the elves.
+  assert.deepEqual(row("student")?.quests, ["The Dig Site"]);
+  assert.deepEqual(row("elf prifddinas")?.quests, ["Song of the Elves"]);
+  assert.deepEqual(row("elf lletya")?.quests, ["Mourning's End Part I"]);
+  assert.equal(row("man")?.quests, undefined, "an ungated target has no quests field");
+  // The level-20 "Guard" is the H.A.M. storeroom's (ids 4522-4526), not every Guard: its row says which NPCs count.
+  assert.deepEqual([row("ham storeroom guard")?.level, row("ham storeroom guard")?.at.npcIds], [20, [4522, 4523, 4524, 4525, 4526]]);
+  assert.deepEqual([row("guard")?.level, row("guard")?.at.npcIds], [40, undefined]);
+  // A row's name is its identity: no two pickpocket rows share one, and every target in the data has its row.
+  const data = require("../plugins/skills/data/pickpocketing.json").targets;
+  assert.equal(new Set(rows.map((m) => m.name)).size, rows.length);
+  assert.equal(rows.length, data.length);
+  assert.equal(rows.filter((m) => m.quests).length, data.filter((d) => d.quest).length);
+  // The gate is the one Pickpocket.Thieving checks, by the target's quest.
+  const src = require("node:fs").readFileSync(require("node:path").join(__dirname, "../plugins/skills/thieving/Pickpocket.Thieving.js"), "utf8");
+  assert.match(src, /if \(target\.quest && !questComplete\(player, target\.quest\.key\)\)/);
+});
+
 test("skillMethods: Prayer lists the altar offerings and the Ectofuntus chain from TSPS's own data, not only burying", async (t) => {
   const bot = await scenario(t, { at: [3222, 3218, 0] });
   const prayer = bot.sdk.data.server.skillMethods({ skill: "prayer" });

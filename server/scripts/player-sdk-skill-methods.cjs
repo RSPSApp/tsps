@@ -28,11 +28,13 @@
  * `at.watch`, on a stall, who catches a thief there: `{ owners, guards, radius, safeUnderOwner? }` (see the stall rows below);
  * `at.menu`, the label the make menu shows when it is not the product's name (Pottery: the wheel's "Set of cups" makes an Unfired cup).
  * `at: { ground: true }` when the item is clicked where it lies and never goes in the inventory (bull and giant bones, buried on the ground).
+ * `at.npcIds`, when only some NPCs of those names count (a pickpocket target that claims only its ids: the H.A.M. storeroom guards).
  * Where the source has no level or XP the field is null. `quests`:
  * the quests the row needs first, by name, only on a gated row: the skill's own (Herblore: Druidic Ritual, as the skill guide says) and the
  * recipe's (Herblore's Mixing.chooseRecipe: Sanfew serum needs Zogre Flesh Eaters, Extended super antifire Dragon Slayer II;
  * Shared.Fletching's recipe quest: ogre arrows need Big Chompy Bird Hunting, brutal arrows Zogre Flesh Eaters; Smelting's and Anvil's:
- * Blurite bar needs The Knight's Sword, dart tips The Tourist Trap; Lunar Diplomacy's own furnace gate: Lunar bar). A recipe
+ * Blurite bar needs The Knight's Sword, dart tips The Tourist Trap; Lunar Diplomacy's own furnace gate: Lunar bar; a pickpocket target's, pickpocketing.json `quest`: the Digsite student, cave goblins,
+ * Prifddinas elves). A recipe
  * that needs a quest only started, or a quest stage, lists the quest (done first is enough). `unlocks`: the gates that are not quests, by
  * the name TSPS's data gives them, only on a row that has one: herblore.json `unlock` (Mixing.chooseRecipe asks "herblore:unlocked":
  * "barbarian_herblore" every barbarian mix once Otto has taught them, "barbarian_herblore:started" the attack mix once he has asked for it,
@@ -198,9 +200,16 @@ function build(core) {
   }
 
   // Thieving is a members skill (FreeToPlay.plugin.js MEMBERS_SKILLS refuses it on a free world), so every Thieving row is members.
-  for (const target of require("../plugins/skills/data/pickpocketing.json").targets ?? []) {
-    add({ skill: "thieving", kind: "gather", name: target.name, level: target.level ?? null, xp: target.xp ?? null,
-      at: { locs: [], npcs: target.npcs ?? [], option: "Pickpocket" }, members: true });
+  // Pickpocket.Thieving refuses a target whose quest is not done ("You need to complete The Dig Site before you can do that.", by the
+  // target's `quest.key`), so the row lists that quest by the name the data gives it. A target with `ids` claims only those NPCs of its
+  // name (the H.A.M. storeroom guards, not Varrock's), so the row names them in `at.npcIds`. Two targets that share a name (guard, knight,
+  // elf) are told apart by their data key, as a row's name is its identity.
+  const pickpockets = require("../plugins/skills/data/pickpocketing.json").targets ?? [];
+  const shared = (name) => pickpockets.filter((target) => target.name === name).length > 1;
+  for (const target of pickpockets) {
+    add({ skill: "thieving", kind: "gather", name: shared(target.name) ? target.key.replace(/_/g, " ") : target.name, level: target.level ?? null,
+      xp: target.xp ?? null, at: { locs: [], npcs: target.npcs ?? [], option: "Pickpocket", ...(target.ids ? { npcIds: target.ids } : {}) },
+      members: true, ...(target.quest?.name ? { quests: [target.quest.name] } : {}) });
   }
   // The stalls (Stalls.Thieving: level, XP, what a theft gives), each a loc clicked with Steal-from. `at.locIds`: the locs that give this
   // row, as stallFor picks the table: Port Roberts' and Mor Ul Rek's stalls by their cache loc name first (they reuse the mainland names,

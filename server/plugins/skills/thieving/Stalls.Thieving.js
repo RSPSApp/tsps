@@ -534,4 +534,6 @@ function attach(api) {
 }
 
 module.exports = attach;
+/** The mainland stalls (name, level, XP, rewards), read by sdk.read.skillMethods to list each stall as a Thieving method. */
+module.exports.STALLS = STALLS;
 module.exports._test = { handleStealFromStall, stealFromClothesStall, stealLine, successChance, STALLS, PORT_ROBERTS_STALLS, MOR_UL_REK_STALLS, depleted, emptyStallId, merchantInteraction, login, logout, THEFT_ATTRIBUTE };

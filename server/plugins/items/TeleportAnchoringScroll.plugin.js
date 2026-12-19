@@ -12,10 +12,13 @@
  * Self-teleport timing (rsprox 231/03023, world 367, normal world, Catacombs of Kourend, hitsplat
  * t6277, then 6278-6279, and 11 more): the tick after the demon's hitsplat it plays seq
  * abyssal_teleport with spotanim abyssal_demon_teleport, then on the next tick telejumps next to
- * the player with that spotanim again. 16 of the 17 plays there follow the hitsplat by a tick; the
- * one at t8167 shares the hitsplat's tick and is not modelled. Seq abyssal_demon_teleport is only
- * its hit reaction there. The player-teleport path keeps its seq:
- * no normal-world recording shows one.
+ * the player with that spotanim again. Seq abyssal_demon_teleport is only its hit reaction there.
+ * Not modelled (231/03023, 243/922305 and 243/921950, 449 plays): 28 (6%) share the hitsplat's tick
+ * rather than following it; 162 (36%) do not move the demon, and only 29 of those show the second
+ * spotanim. No rule for staying put was found (distance, cooldown and the attacker's tile were
+ * checked); the other players involved are not decoded in these recordings, so whether those are
+ * player teleports is unknown. The player-teleport path keeps its seq: no normal-world recording
+ * shows one.
  *
  * Landing (issue #6496, rsprox captures 96, 97, 1152, 1885, 3314, 3329, 4099, local 1000230,
  * 1000241, 1000456, 1001305 and 1001309, rev 227-237): whoever is teleported lands on one of the
@@ -158,7 +161,7 @@ function selfTeleport(demon, player) {
     demon.performGraphic(teleportGraphic());
     core.TaskManager.submit(new core.CountdownTask(demon, 1, () => {
       if (!bothPresent(demon, player)) return;
-      // 231/03023 also shows this second spotanim on the 5 plays where the demon did not move.
+      // With no free tile the spotanim still plays; no recording shows that case.
       if (!teleport(demon, player)) demon.performGraphic(teleportGraphic());
     }));
   }));

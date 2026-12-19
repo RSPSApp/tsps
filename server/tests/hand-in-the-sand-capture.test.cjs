@@ -634,17 +634,46 @@ test("after the quest Betty sells pink dye for 20 coins with its item box, as rs
   assert.equal(amount(f, ITEM.PINK_DYE), 1);
 });
 
-test("Betty's pink dye: before the quest is done her standard page sells nothing", async (t) => {
+const bettyMenus = (rows) => rows.filter(([kind, title]) => kind === "menu" && title === "Select an option").map(([, , options]) => options);
+
+test("Betty's pink dye: before the quest is done her standard page doesn't offer it (Wiki: \"After The Hand in the Sand:\")", async (t) => {
   for (const stage of [0, 20]) {
     const f = at_stage(t, [3014, 3258], stage, [[995, 100]]);
     spawnAll(f, "Betty");
-    const rows = await play(f, npcOption(nearest(f, "Betty")), [/pink dye/, /Sounds good/]);
-    if (!rows.some(([kind, , options]) => kind === "menu" && options?.some((o) => /pink dye/.test(o)))) continue;
+    const rows = await play(f, npcOption(nearest(f, "Betty")), [/I'm good, thanks/]);
+    const menus = bettyMenus(rows);
+    assert.ok(menus.length > 0, `stage ${stage}: her menu shows`);
+    assert.ok(!menus.some((options) => options.includes("Could I buy some more pink dye?")), `stage ${stage}: ${JSON.stringify(menus)}`);
     assert.equal(amount(f, 995), 100, `stage ${stage}: no coins taken`);
     assert.equal(amount(f, ITEM.PINK_DYE), 0, `stage ${stage}: no dye`);
-    assert.ok(!rows.some(([kind, text]) => kind === "box" && text === "Betty sells you some pink dye in exchange for 20 coins."),
-      `stage ${stage}: no sale box`);
   }
+});
+
+const eaa = () => QuestRuntime.getRegisteredQuests().find((entry) => entry.key === "ethically_acquired_antiquities");
+const DECIPHER = "I managed to decipher those notes.";
+
+test("Betty's \"I managed to decipher those notes.\" waits for Ethically Acquired Antiquities, then shows once", async (t) => {
+  // Without the quest done (not started, or part way) the option stays hidden.
+  for (const eaaStage of [0, 16]) {
+    const f = at_stage(t, [3014, 3258], 160);
+    if (eaaStage) eaa().setStage(f.p, eaaStage);
+    spawnAll(f, "Betty");
+    const menus = bettyMenus(await play(f, npcOption(nearest(f, "Betty")), [/I'm good, thanks/]));
+    assert.ok(menus.length > 0, `eaa ${eaaStage}: her menu shows`);
+    assert.ok(!menus.some((options) => options.includes(DECIPHER)), `eaa ${eaaStage}: ${JSON.stringify(menus)}`);
+  }
+
+  // After it, the menu rsprox 226/01698 t2773 and 230/02884 t7361 show (eaa varbit 11193 = 38 at login, normal worlds).
+  const f = at_stage(t, [3014, 3258], 160);
+  eaa().setStage(f.p, 38);
+  spawnAll(f, "Betty");
+  let rows = await play(f, npcOption(nearest(f, "Betty")), [/decipher/]);
+  assert.deepEqual(bettyMenus(rows)[0], ["Can I see your wares?", DECIPHER, "Could I buy some more pink dye?", "I'm good, thanks."]);
+  assert.ok(lines(rows).includes("Ah, of course. I'm not sure how I didn't figure that out!"));
+  assert.ok(rows.some(isVarbit(11202, 1)), "told varbit");
+  // "One time": the next talk leaves it out.
+  rows = await play(f, npcOption(nearest(f, "Betty")), [/I'm good, thanks/]);
+  assert.deepEqual(bettyMenus(rows)[0], ["Can I see your wares?", "Could I buy some more pink dye?", "I'm good, thanks."]);
 });
 
 test("Betty's pink dye: under 20 coins or a full inventory gets the page's refusals and no sale", async (t) => {

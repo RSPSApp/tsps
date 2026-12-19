@@ -68,6 +68,10 @@ and 2238 (revisions 228 and 233).
   as a plain game message instead (the Lunar Isle Suqahs: normal-world recordings 241/911550
   tick 8739 and 243/930045 tick 4470). Those are the only NPC casters recorded; other NPC ice
   freezes (the Ice Troll King, Mage Arena followers, sea-charting trolls) follow them as ours.
+- The buff bar's "Bound." timer (`buff_bar_start`, struct 3092) starts at a player's freeze with
+  its end tick, map_clock + 32 for Ice Barrage (242/911931 tick 2223, 243/922282 tick 385,
+  241/911664 tick 15645), but not at an NPC's: none of the Suqahs' freezes in 241/911550,
+  241/911554 or 243/930045 sent one. Every NPC freeze skips it as ours.
 - `<col=ef1020>The freeze cast upon you is beginning to thaw.</col>` follows 29 ticks after it
   (604, 623 twice, 624, 2238 twice) or 30 ticks (451 twice, 612, 629, 2236 twice). The plugin
   sends it when the freeze has three ticks left as tasks see it, which gives 29 when the target

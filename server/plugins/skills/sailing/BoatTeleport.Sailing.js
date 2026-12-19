@@ -14,6 +14,10 @@
 // standard teleport to its dock, and the landing clears busy. Its right-click "Last Boat" goes to
 // the boat last teleported to. Ours: "Last Boat" before any teleport picks the boat at the
 // player's last dock, as the Sailing cape's does.
+// Cast while sailing the boat with the greater focus (Wiki): "they will teleport to the last
+// mooring point the boat had docked at, and the boat will be lost". That boat is offered at the
+// port it last docked at (its `port` varbit while at sea); landing there is a teleport off the
+// deck, so Sailing sinks it, after the "teleport from your boat" warning. Not captured.
 const { Sailing } = require("../../../src/main/typescript/elvarg/game/content/sailing/Sailing");
 const { content, dockNear, dockById, boatName } = require("./SailingContent.Sailing");
 const { teleportFocusOf } = require("./BoatFacilities.Sailing");
@@ -45,14 +49,28 @@ function reachableBoats(player) {
   return player.getSailing().boats.filter((boat) => boat.location.kind === "docked" && hasGreaterFocus(boat));
 }
 
+/**
+ * The spell's boats: the moored ones, and the one the player is sailing (with a greater focus
+ * and a port it last docked at), whose landing is that port's.
+ */
+function spellBoats(player) {
+  const sailing = Sailing.instanceAboard(player) ? Sailing.activeBoat(player) : undefined;
+  const aboard = sailing && sailing.location.kind === "at_sea" && sailing.location.dock && hasGreaterFocus(sailing)
+    ? [sailing] : [];
+  return [...reachableBoats(player), ...aboard];
+}
+
 /** The selection's busy, cleared when a teleport lands or doesn't happen. */
 function clearBusy(player) {
   player.getPacketSender().sendVarbit(VARBIT_BUSY, 0);
 }
 
-/** The landing of the dock where the boat in `slot` is moored, or null (with busy cleared) when it can't be chosen. */
-function landingOf(player, slot) {
-  const boat = reachableBoats(player).find((candidate) => candidate.slot === slot);
+/**
+ * The landing of the dock where the boat in `slot` is moored (or, for the spell's `boats`, last
+ * docked), or null (with busy cleared) when it can't be chosen.
+ */
+function landingOf(player, slot, boats = reachableBoats(player)) {
+  const boat = boats.find((candidate) => candidate.slot === slot);
   const dock = boat && Sailing.getDock(boat.location.dock);
   if (!dock) {
     if (!boat) player.sendMessage("You can't choose that boat at the moment.");
@@ -76,7 +94,7 @@ function teleportToBoat(player, itemId, slot) {
 
 /** The spell's teleport to the boat in `slot`: runes and xp as it casts, after any teleport warning. */
 function teleportBySpell(player, slot) {
-  const landing = landingOf(player, slot);
+  const landing = landingOf(player, slot, spellBoats(player));
   if (!landing) return;
   const spell = spellFor(core, SPELL_NAME, SPELL_EXPERIENCE);
   if (!spell.canCast(player, false) || !core.TeleportHandler.checkReqs(player, landing)) {
@@ -85,7 +103,7 @@ function teleportBySpell(player, slot) {
   }
   core.TeleportHandler.confirm(player, landing, () => {
     // Asked again after any warning: the boat may have moved, or the player be unable to teleport, meanwhile.
-    const still = landingOf(player, slot);
+    const still = landingOf(player, slot, spellBoats(player));
     if (!still) return;
     if (still.getX() !== landing.getX() || still.getY() !== landing.getY() || !core.TeleportHandler.checkReqs(player, landing)
       || !spell.canCast(player, true)) {
@@ -114,7 +132,7 @@ function castSpell(event) {
     player.sendMessage(NO_PANDEMONIUM);
     return;
   }
-  const boats = reachableBoats(player);
+  const boats = spellBoats(player);
   if (boats.length === 0) {
     player.sendMessage(NO_GREATER_FOCUS);
     return;
@@ -327,7 +345,7 @@ module.exports = {
     api.onCustomEvent("sailing:cape-rename-boat", capeRenameBoat);
   },
   _test: {
-    reachableBoats, hasGreaterFocus, teleportToBoat, teleportBySpell, castSpell, lastBoatOf, capeTeleport, LAST_TELEPORTED_ATTRIBUTE,
+    reachableBoats, spellBoats, hasGreaterFocus, teleportToBoat, teleportBySpell, castSpell, lastBoatOf, capeTeleport, LAST_TELEPORTED_ATTRIBUTE,
     teleportBoatToPandemonium, moveBoatToPandemonium, chooseBoat, parseBoatName, renameBoat,
   },
 };

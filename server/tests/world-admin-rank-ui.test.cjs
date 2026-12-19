@@ -101,6 +101,39 @@ test("the actual Players preview retains Sailing and the enabled player tools", 
   assert.match(container.textContent, /Manage Alice/);
 });
 
+test("the Players preview shows the bundled cache icon on every skill tile, Sailing included", async t => {
+  const { window, container } = fixture(t, false);
+  const icons = JSON.parse(fs.readFileSync(path.join(panel, "skill-icons.json"), "utf8"));
+  const api = async url => ({ ok: true, body: url === "/panel/skill-icons.json" ? icons
+    : url.startsWith("/api/players/save") ? { player: alice, save: { skills: { maxLevel: Array.from({ length: 24 }, (_, i) => i + 1) } } }
+    : { players: [alice], ranks } });
+  const mounted = window.LocalPlayers.mount(container, window.LocalPluginPanel.el, api, () => {});
+  mounted.setOnline(true);
+  await mounted.refresh();
+  (await waitFor(() => container.querySelector(".host-player-name"), "the player row")).click();
+  const tiles = await waitFor(() => {
+    const found = [...container.querySelectorAll(".local-skill-tile")];
+    return found.length === 24 && found.every(tile => tile.querySelector("img")) && found;
+  }, "24 skill tiles with icons");
+  // Sailing is skill id 23: its tile carries the cache's 25x25 skill sprite (archive 228), not the bare name.
+  const sailing = tiles.find(tile => tile.title === "Sailing");
+  assert.equal(sailing.querySelector("img").getAttribute("alt"), "Sailing");
+  assert.equal(sailing.querySelector("img").getAttribute("src"), icons.skills[23]);
+  assert.match(icons.skills[23], /^data:image\/png;base64,/);
+  const png = Buffer.from(icons.skills[23].split(",")[1], "base64");
+  assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [25, 25]);
+  // Skill ids follow Skill.ts and enum 255: Hunter 21, Construction 22. Each tile's title, icon and level
+  // agree, and the grid is the skills tab's (Construction ends the first column, Hunter the second).
+  for (const [id, name] of [[21, "Hunter"], [22, "Construction"]]) {
+    const tile = tiles.find(found => found.title === name);
+    assert.equal(tile.querySelector("img").getAttribute("src"), icons.skills[id], `${name}'s icon`);
+    assert.equal(tile.querySelector("img").getAttribute("alt"), name);
+    assert.equal(tile.querySelector("strong").textContent, String(id + 1), `${name}'s level`);
+  }
+  assert.equal(tiles[7].title, "Construction");
+  assert.equal(tiles[15].title, "Hunter");
+});
+
 test("the React Players tab keeps custom crowns, unknown ranks and rank-name sorting", async t => {
   const { window, container } = fixture(t, false);
   const unknown = { ...bob, id: "charlie", username: "Charlie", rankId: 999 };

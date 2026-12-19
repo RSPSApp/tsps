@@ -38,8 +38,10 @@
  *
  * Gaps: the six prerequisite quests are enforced only through the registered
  * quest handles (their varps are not readable); Kamil's immunity to binding and the
- * Stranger's repeated dragon dagger specials are not modelled. The pyramid's floor
- * traps follow the Wiki alone (../dt1/Pyramid.DesertTreasureI.js).
+ * Stranger's repeated dragon dagger specials are not modelled, nor are the pyramid's floor
+ * traps: the Wiki has them on Levels 1-3, checked against Agility and Thieving, landing the
+ * player outside on the pyramid's south side with no damage, but no source gives their chance
+ * or message, and the capture (243/930043) crossed every floor without one.
  *
  * The four bosses are this plugin's own spawns, owner-only, never world spawns:
  * Kamil past the central boulder on the path north of the ice cave, Damis in the
@@ -412,26 +414,32 @@ module.exports = function registerDesertTreasureIQuest(api) {
   const MIRROR_IDS = new Set([6422, 6424, 6426, 6428, 6430, 6432, 6423, 6425, 6427, 6429, 6431, 6433]);
   // Dessous's tomb (6437 at 3568,3401): the pour opens it (6438) and sprays blood two tiles out
   // from its middle, and he rises beside the player (capture ticks 7063-7076: the message on the
-  // pour, the open tomb and nine shots of 350 with sound 1898 on +4, Dessous one tile north of
+  // pour, the open tomb with sound 1898 on +4 and its spray: eight shots of 350 (0 to 70, heights
+  // 5 to 20) to the tiles around the tomb and one 351 (40 to 85, height 30) to the first of them
+  // (tick 7067), Dessous one tile north of
   // the player with a hint arrow on +7, the tomb shut again on +13).
   const DESSOUS_TOMB = new Location(3568, 3401, 0);
   const DESSOUS_TOMB_OPEN_ID = 6438;
   const DESSOUS_RISE = { open: 4, rise: 7, close: 13 };
   const DESSOUS_SPRAY = { from: new Location(3570, 3402, 0), projectile: 350, startHeight: 5, endHeight: 20, speed: 70, sound: 1898 };
-  const DESSOUS_SPRAY_TARGETS = [[0, 3], [2, 0], [0, -2], [-2, 0], [2, 2], [2, -2], [-2, -2], [-2, 2], [0, 3]];
+  const DESSOUS_SPRAY_TARGETS = [[0, 3], [2, 0], [0, -2], [-2, 0], [2, 2], [2, -2], [-2, -2], [-2, 2]];
+  /** The ninth shot, the coffin's own jump (351) to the first target. */
+  const DESSOUS_SPRAY_JUMP = { projectile: 351, delay: 40, speed: 85, startHeight: 30, endHeight: 30, target: [0, 3] };
   const DESSOUS_RISE_OFFSETS = [[0, 1], [0, -1], [1, 0], [-1, 0], [1, 1], [-1, -1], [1, -1], [-1, 1]];
   // Wiki: a lost smoke diamond reappears in Fareed's chamber when the player
   // walks through the gate; a lost shadow diamond reappears on the ground when
   // the player crosses back into the Damis multi-combat room.
   const SMOKE_DIAMOND_RECOVERY_TILE = new Location(3307, 9376, 0);
   const SHADOW_DIAMOND_RECOVERY_TILE = new Location(2745, 5115, 0);
-  // The voice from the walls comes on entering this box (capture tick 3959, the player at
-  // 2730,5073); Damis is raised on it, but only goes "if you run too far" (Wiki). The
+  // The voice from the walls comes on entering this box (capture 243/930043: with the ring on
+  // from tick 3823 the player stood at 2701-2707,5110-5113 (3893-3908), 2730,5060 (3944) and
+  // 2729,5072 (3958) without it, and got it at 2730,5073 on 3959); Damis is raised on it, but
+  // only goes "if you run too far" (Wiki). The
   // zone is no room (the whole dungeon is one walkable area on the cache map), so dismissing on
   // its edge removed him mid-fight and a step back raised a fresh one. He goes on leaving the
   // leash box instead: the raise zone with 10 tiles more on every side.
-  const SHADOW_DIAMOND_ZONE = { minX: 2700, maxX: 2757, minY: 5070, maxY: 5125, levels: [0] };
-  const DAMIS_LEASH_ZONE = { minX: 2690, maxX: 2767, minY: 5060, maxY: 5135, levels: [0] };
+  const SHADOW_DIAMOND_ZONE = { minX: 2730, maxX: 2757, minY: 5071, maxY: 5125, levels: [0] };
+  const DAMIS_LEASH_ZONE = { minX: 2720, maxX: 2767, minY: 5061, maxY: 5135, levels: [0] };
   const FAREED_ROOM_ZONE = { minX: 3305, maxX: 3326, minY: 9360, maxY: 9393, levels: [0] };
   // The gate's two sides: 3304 outside, 3305 (the gate's own tile, where a click from inside
   // stands) and east inside.
@@ -481,7 +489,6 @@ module.exports = function registerDesertTreasureIQuest(api) {
   });
   const icePath = require("../dt1/IcePath.DesertTreasureI")(api);
   const dessous = require("../dt1/Dessous.DesertTreasureI")(api);
-  const pyramid = require("../dt1/Pyramid.DesertTreasureI")(api, { landing: AZZANADRA_PORTAL_LANDING });
   const bossRules = require("../dt1/Bosses.DesertTreasureI")(api);
   /** The warriors' own areas, where the Stranger never comes (Wiki, Stranger). */
   const BOSS_AREAS = [KAMIL_ZONE, DAMIS_LEASH_ZONE, FAREED_ROOM_ZONE, DESSOUS_GRAVEYARD_ZONE];
@@ -1598,6 +1605,9 @@ module.exports = function registerDesertTreasureIQuest(api) {
         const to = new Location(from.getX() + dx, from.getY() + dy, from.getZ());
         new Projectile(from, to, null, projectile, 0, speed, startHeight, endHeight, area).sendProjectile?.();
       }
+      const jump = DESSOUS_SPRAY_JUMP;
+      const jumpTo = new Location(from.getX() + jump.target[0], from.getY() + jump.target[1], from.getZ());
+      new Projectile(from, jumpTo, null, jump.projectile, jump.delay, jump.speed, jump.startHeight, jump.endHeight, area).sendProjectile?.();
       sound(player, DESSOUS_SPRAY.sound);
     });
     dt1.later(player, DESSOUS_RISE.rise, () => {
@@ -2573,13 +2583,18 @@ module.exports = function registerDesertTreasureIQuest(api) {
 
   /**
    * Damis' first form does not die: with its hitpoints gone it becomes his second form where it
-   * stands, whole again, with no death animation (capture ticks 4021-4024: the last hit, the
-   * transform to 683 at full health the tick after, "This armour..." on the next and "Now I
-   * show..." on the one after). The same NPC goes on fighting the player it was raised for.
+   * stands, whole again, with no death animation (capture 243/930043 ticks 4021-4024: the last
+   * hit, the transform to 683 the tick after, "This armour..." on the next and "Now I show..."
+   * with his swing on the one after). The same NPC goes on fighting the player it was raised for.
    */
+  const damisBreaking = new WeakSet();
   function handleNpcBeforeDeath(event) {
     const npc = event.npc;
     if (npc?.getId?.() !== DAMIS_FIRST_NPC_ID || event.preventDeath) return;
+    if (damisBreaking.has(npc)) {
+      event.preventDeath = true;
+      return;
+    }
     const combat = npc.getCombat?.();
     const fighter = combat?.getLastDamager?.() ?? combat?.getKiller?.(false) ?? npc.getOwner?.() ?? null;
     if (!fighter?.isPlayer?.() && typeof fighter?.getUsername !== "function") return;
@@ -2587,19 +2602,25 @@ module.exports = function registerDesertTreasureIQuest(api) {
     if (owner && owner !== fighter) return;
     if (quest.getStage(fighter) < STAGE_HUNT || quest.getStage(fighter) >= STAGE_COMPLETE) return;
     event.preventDeath = true;
+    damisBreaking.add(npc);
     setAttr(fighter, ATTR_DAMIS_FIRST_KILLED, 1);
-    npc.setNpcTransformationId?.(DAMIS_SECOND_NPC_ID);
-    CombatFactory.clearHitRollCache?.(npc);
     npc.setHitpoints?.(npc.getMaxHitpoints?.() ?? npc.getHitpoints?.());
-    const bosses = raisedBosses.get(fighter);
-    if (bosses) {
-      bosses.delete(BOSS_DAMIS);
-      bosses.set(BOSS_DAMIS_SECOND, npc);
-    }
-    bossRules.startDamisDrain(fighter, npc);
-    dt1.later(npc, 1, () => npc.forceChat?.("This armour... is for restraint, not... protection..."));
-    dt1.later(npc, 2, () => npc.forceChat?.("Now I show... you... my true... power!"));
-    combat?.attack?.(fighter);
+    dt1.later(npc, 1, () => {
+      damisBreaking.delete(npc);
+      npc.setNpcTransformationId?.(DAMIS_SECOND_NPC_ID);
+      CombatFactory.clearHitRollCache?.(npc);
+      const bosses = raisedBosses.get(fighter);
+      if (bosses) {
+        bosses.delete(BOSS_DAMIS);
+        bosses.set(BOSS_DAMIS_SECOND, npc);
+      }
+      bossRules.startDamisDrain(fighter, npc);
+    });
+    dt1.later(npc, 2, () => npc.forceChat?.("This armour... is for restraint, not... protection..."));
+    dt1.later(npc, 3, () => {
+      npc.forceChat?.("Now I show... you... my true... power!");
+      combat?.attack?.(fighter);
+    });
   }
 
   /** A save from before the stages took Quest Helper's values moves over, once. */
@@ -2799,7 +2820,6 @@ module.exports = function registerDesertTreasureIQuest(api) {
   api.onNpcBeforeDeath(freeIceBlock);
   api.onCustomEvent("chill:drain", icePath.slipCheck);
   dessous.register();
-  pyramid.register();
   api.onObjectInteraction(handleObjectInteraction);
   api.onObjectInteraction("Pyramid entrance", { Open: openPyramidEntrance });
   api.onObjectRoute(routePyramidEntrance);

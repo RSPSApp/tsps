@@ -1,5 +1,5 @@
-// Desert Treasure I, the player report in RSPSApp/tsps#8561: Dessous' fight, the pyramid's floor
-// traps and the Ice Path's slips. The quest's other pieces are in desert-treasure-i-parity and
+// Desert Treasure I, the player report in RSPSApp/tsps#8561: Dessous' fight and the Ice Path's
+// slips. The quest's other pieces are in desert-treasure-i-parity and
 // desert-treasure-i-engine; Dunstan's spikes in qh728-q120.
 process.env.DISABLE_PLAYER_BOTS = '1';
 const assert = require('node:assert/strict');
@@ -101,75 +101,6 @@ test('every ten ticks a target out of his reach is jumped to: the free side besi
   assert.equal(Math.abs(expected.getX() - 3222) + Math.abs(expected.getY() - 3218), 1, 'a side, not a corner');
   assert.equal(dessous.teleportIfOutOfReach(npc), true);
   assert.ok(npc.getLocation().equals(expected), `landed at ${npc.getLocation()}`);
-});
-
-// --- the pyramid's floor traps ------------------------------------------------------------------
-
-function pyramidHarness() {
-  const zones = [];
-  const tasks = [];
-  const api = {
-    core: { ...core, TaskManager: { submit: task => { task.setRunning(true); tasks.push(task); } } },
-    onZoneEnter: (zone, handler) => zones.push({ zone, handler, enter: true }),
-    onZoneExit: (zone, handler) => zones.push({ zone, handler, enter: false }),
-    onPlayerLogout: noop,
-    onPlayerDisconnect: noop,
-  };
-  const pyramid = require('../plugins/quests/dt1/Pyramid.DesertTreasureI')(api);
-  pyramid.register();
-  return { pyramid, zones, tasks };
-}
-
-function walker(x, y, z, { agility = 1, thieving = 1 } = {}) {
-  const moves = [], messages = [];
-  let location = new core.Location(x, y, z);
-  let stepped = true;
-  return {
-    moves, messages,
-    getLocation: () => location,
-    moveTo: next => { location = next; moves.push([next.getX(), next.getY(), next.getZ()]); },
-    sendMessage: text => messages.push(text),
-    isRegistered: () => true,
-    getHitpoints: () => 50,
-    stand() { stepped = false; },
-    getMovementQueue: () => ({ steppedThisWorldCycle: () => stepped, reset: noop }),
-    getSkillManager: () => ({ getCurrentLevel: skill => (skill === core.Skill.AGILITY ? agility : thieving) }),
-  };
-}
-
-test('a trap opens only under a stepping player on floors 1-3, at the floor\'s chance; Agility and Thieving save them; the fall lands south of the pyramid, no damage', () => {
-  const { pyramid } = pyramidHarness();
-  const { FLOORS, LANDING } = pyramid;
-  assert.deepEqual(FLOORS.map(floor => floor.levels[0]), [3, 2, 1], 'the quest\'s numbering, from the top');
-  assert.ok(FLOORS[2].chance > FLOORS[1].chance && FLOORS[1].chance > FLOORS[0].chance, 'Wiki: Level 3 has "a vast amount"');
-  const novice = walker(2912, 4953, 3);
-  assert.equal(pyramid.trapCheck(novice, () => 0.99), false, 'no trap this tick');
-  const trap = [0, 0.9];
-  assert.equal(pyramid.trapCheck(novice, () => trap.shift()), true, 'a trap, and a novice (about 1% to keep their footing) falls');
-  assert.deepEqual(novice.moves, [[LANDING.getX(), LANDING.getY(), 0]], 'Wiki: "next to the south side of the pyramid"');
-  assert.deepEqual(novice.messages, [pyramid.TRAP_MESSAGE]);
-  const standing = walker(2912, 4953, 3);
-  standing.stand();
-  assert.equal(pyramid.trapCheck(standing, () => 0), false, 'not while standing still');
-  const altar = walker(3233, 9300, 0);
-  assert.equal(pyramid.trapCheck(altar, () => 0), false, 'Wiki: no traps on Level 4');
-  const acrobat = walker(2846, 4973, 2, { agility: 99, thieving: 99 });
-  const rolls = [0, 0.49];
-  assert.equal(pyramid.trapCheck(acrobat, () => rolls.shift()), false, 'a maxed thief-acrobat keeps their footing half the time');
-  const falls = [0, 0.5];
-  assert.equal(pyramid.trapCheck(acrobat, () => falls.shift()), true, 'and falls the other half');
-});
-
-test('the traps watch each player from their zone entry to their exit, a tick at a time', () => {
-  const { pyramid, zones, tasks } = pyramidHarness();
-  const p = walker(2912, 4953, 3);
-  zones.find(({ zone, enter }) => enter && zone.levels.includes(3)).handler({ player: p });
-  assert.equal(tasks.length, 1);
-  assert.equal(pyramid.inside.has(p), true);
-  zones.find(({ zone, enter }) => !enter && zone.levels.includes(3)).handler({ player: p });
-  assert.equal(pyramid.inside.has(p), false);
-  tasks[0].tick();
-  assert.equal(tasks[0].isRunning(), false, 'the task ends with the last player gone');
 });
 
 // --- the Ice Path's slips -------------------------------------------------------------------------

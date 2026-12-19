@@ -567,7 +567,7 @@ test('bandit chest: Rasolo first, then the warning and choice; each lock rolled,
   p.items.set(I.LOCKPICK, 1);
   p.levels.set(core.Skill.THIEVING.getIndex(), 53);
   from = p.messages.length;
-  // Capture 5146-5155: a line a tick, the cross four ticks after the final lock.
+  // Capture 243/930043 ticks 3563-3636: a line a tick, the cross four ticks after the final lock.
   withRandom(0.3, () => { prompt.pairs[1](); runTicks(h, 5); });
   assert.deepEqual(p.messages.slice(from), ['You attempt to pick the first lock...', '...You successfully picked the first lock!',
     'You attempt to pick the second lock...', '...You successfully picked the second lock!',
@@ -667,15 +667,23 @@ test('Damis: his first form becomes the second in place, once, for the player fi
     setNpcTransformationId: next => { id = next; }, getMaxHitpoints: () => 160, setHitpoints: value => { hp = value; }, getHitpoints: () => hp };
   const event = { npc: first, preventDeath: false };
   fire(h.npcBeforeDeaths, event);
-  assert.equal(event.preventDeath, true, 'capture 3998: no death, the second form stands where the first did');
-  assert.equal(id, N.DAMIS_2);
+  assert.equal(event.preventDeath, true, 'capture 243/930043 tick 4021: no death, the second form stands where the first did');
   assert.equal(hp, 160, 'full hitpoints again');
+  assert.equal(id, N.DAMIS, 'the first form still shows on the hit\'s tick');
+  const twice = { npc: first, preventDeath: false };
+  fire(h.npcBeforeDeaths, twice);
+  assert.equal(twice.preventDeath, true, 'a second lethal hit on that tick changes nothing');
+  runTicks(h, 1);
+  assert.equal(id, N.DAMIS_2, 'tick 4022: the transform the tick after');
   assert.equal(h.spawned.length, 0, 'nothing new is spawned');
-  assert.deepEqual(first.attacked, [p], 'he fights on');
+  assert.deepEqual(first.attacked, [], 'not yet swinging');
   assert.equal(p.attrs.get('desert-treasure-i:damis-first-killed'), 1);
-  runTicks(h, 2);
+  runTicks(h, 1);
+  assert.deepEqual(said, ['This armour... is for restraint, not... protection...'], 'tick 4023');
+  runTicks(h, 1);
   assert.deepEqual(said, ['This armour... is for restraint, not... protection...', 'Now I show... you... my true... power!'],
-    'capture: the lines on the two ticks after');
+    'tick 4024, with his swing');
+  assert.deepEqual(first.attacked, [p], 'he fights on');
   const again = { npc: first, preventDeath: false };
   fire(h.npcBeforeDeaths, again);
   assert.equal(again.preventDeath, false, 'the second form dies for real');
@@ -840,10 +848,10 @@ test('Damis: only with the ring, after the voice from the walls; his second form
   const h = harness();
   const p = makePlayer();
   h.quest.setStage(p, 11);
-  enterAt(h, p, [2717, 5081, 0]);
+  enterAt(h, p, [2737, 5081, 0]);
   assert.equal(h.spawned.length, 0, 'not seen without the ring');
   p.equipment.set(core.Equipment.RING_SLOT, new core.Item(I.RING_OF_VISIBILITY, 1));
-  enterAt(h, p, [2717, 5081, 0]);
+  enterAt(h, p, [2737, 5081, 0]);
   assert.deepEqual(p.messages.slice(-3), ['A voice seems to come from the walls around you;',
     "'You... do not be... long in this... place...", "Turn... back now, or... prepare... to meet your... doom...'"]);
   assert.equal(h.spawned.length, 0, 'capture 3959-3971: twelve ticks between the voice and Damis');
@@ -851,11 +859,11 @@ test('Damis: only with the ring, after the voice from the walls; his second form
   assert.equal(h.spawned.length, 1);
   assert.equal(h.spawned[0].id, N.DAMIS);
   assert.equal(h.spawned[0].owner, p);
-  assert.ok(Math.abs(h.spawned[0].x - 2717) <= 2 && Math.abs(h.spawned[0].y - 5081) <= 2, 'beside the player (capture: two tiles west and south)');
+  assert.ok(Math.abs(h.spawned[0].x - 2737) <= 2 && Math.abs(h.spawned[0].y - 5081) <= 2, 'beside the player (capture: two tiles west and south)');
   assert.deepEqual(h.spawned[0].said, ['You should... have listened to me!']);
   fire(h.npcBeforeDeaths, { npc: h.spawned[0], preventDeath: false });
-  leaveFrom(h, p, [2717, 5081, 0]);
-  enterAt(h, p, [2717, 5081, 0]);
+  leaveFrom(h, p, [2737, 5081, 0]);
+  enterAt(h, p, [2737, 5081, 0]);
   assert.equal(h.spawned.at(-1).id, N.DAMIS_2, 'Wiki: no need to fight the first form again');
   h.logout.forEach(handler => handler({ player: p }));
   assert.ok(h.removed.includes(h.spawned.at(-1)), 'gone at logout');
@@ -937,17 +945,17 @@ test('Damis stays while the player steps off his spawn row, and goes only when t
   const p = makePlayer();
   h.quest.setStage(p, 11);
   p.equipment.set(core.Equipment.RING_SLOT, new core.Item(I.RING_OF_VISIBILITY, 1));
-  move(h, p, [2690, 5050, 0], [2717, 5081, 0]);
+  move(h, p, [2690, 5050, 0], [2737, 5081, 0]);
   runTicks(h, 12);
   assert.equal(h.spawned.length, 1);
-  assert.ok(Math.abs(h.spawned[0].x - 2717) <= 2 && Math.abs(h.spawned[0].y - 5081) <= 2, 'beside the player');
-  move(h, p, [2717, 5081, 0], [2717, 5079, 0]);
+  assert.ok(Math.abs(h.spawned[0].x - 2737) <= 2 && Math.abs(h.spawned[0].y - 5081) <= 2, 'beside the player');
+  move(h, p, [2737, 5081, 0], [2737, 5079, 0]);
   assert.deepEqual(h.removed, [], 'one step south of his own row');
-  move(h, p, [2717, 5079, 0], [2717, 5072, 0]);
+  move(h, p, [2737, 5079, 0], [2737, 5072, 0]);
   assert.deepEqual(h.removed, [], 'still close');
-  move(h, p, [2717, 5072, 0], [2717, 5081, 0]);
+  move(h, p, [2737, 5072, 0], [2737, 5081, 0]);
   assert.equal(h.spawned.length, 1, 'back in: the same Damis, not a fresh one');
-  move(h, p, [2717, 5081, 0], [2717, 5059, 0]);
+  move(h, p, [2737, 5081, 0], [2737, 5059, 0]);
   assert.deepEqual(h.removed, [h.spawned[0]], 'run off: he vanishes');
 });
 
@@ -1052,7 +1060,7 @@ test('Damis: a ring of visibility put on inside his area shows him (Wiki: re-equ
   const h = harness();
   const p = makePlayer();
   h.quest.setStage(p, 11);
-  enterAt(h, p, [2717, 5081, 0]);
+  enterAt(h, p, [2737, 5081, 0]);
   assert.equal(h.spawned.length, 0);
   p.equipment.set(core.Equipment.RING_SLOT, new core.Item(I.RING_OF_VISIBILITY, 1));
   fire(h.events['equipment:changed'], { player: p, equipped: true, itemId: I.RING_OF_VISIBILITY });

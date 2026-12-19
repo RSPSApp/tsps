@@ -265,7 +265,7 @@ test("the bandit chest's trap: a failed lock snaps the lockpick, hits and may po
   Math.random = () => 0.4; // fails the first lock (about 0.36 at Thieving 53), 2 damage, poisoned
   try {
     assert.equal(MultiChatboxPrompt.handleInterfaceActionClick({ player, buttonId: MultiChatboxPrompt.OPTIONS_WIDGET_ID, groupId: 219, slot: 1 }), true);
-    assert.equal(player.log.messages.at(-1), "You attempt to pick the first lock...", "capture 5146: the attempt line on the click, the lock a tick on");
+    assert.equal(player.log.messages.at(-1), "You attempt to pick the first lock...", "capture 243/930043 tick 3563: the attempt line on the click, the lock a tick on");
     tick(player, 1);
   } finally {
     Math.random = random;
@@ -331,19 +331,21 @@ function kill(npc, player) {
   assert.equal(npc.isDyingFunction(), true);
 }
 
-/** The first form's last hitpoint: it becomes the second form where it stands (capture 3998: no death). */
+/** The first form's last hitpoint: it becomes the second form where it stands (capture 243/930043 ticks 4021-4022: no death, the transform the tick after the hit). */
 function breakArmour(first, player) {
   first.getCombat().addDamage(player, first.getHitpoints());
   first.setHitpoints(0);
   assert.ok(!first.isDyingFunction(), "no death animation");
-  assert.equal(first.getId(), core.NpcIdentifiers.DAMIS_2, "the second form, in place");
+  assert.equal(first.getId(), core.NpcIdentifiers.DAMIS, "still the first form on the hit's tick");
   assert.equal(first.getHitpoints(), first.getMaxHitpoints(), "with full hitpoints");
+  tick(player, 1);
+  assert.equal(first.getId(), core.NpcIdentifiers.DAMIS_2, "the second form, in place, the tick after");
   return first;
 }
 
 test("Damis: his first form becomes the second where it stands, and logging out takes it away", () => {
-  core.RegionManager.loadMapFiles(2724, 5080);
-  const player = actor(11, 2724, 5083, 0);
+  core.RegionManager.loadMapFiles(2734, 5080);
+  const player = actor(11, 2734, 5083, 0);
   const first = raiseDamisByRing(player);
   const where = at(first);
   const second = breakArmour(first, player);
@@ -357,8 +359,8 @@ test("Damis: his first form becomes the second where it stands, and logging out 
 });
 
 test("Damis: nothing new rises in his place while his second form stands or dies", () => {
-  core.RegionManager.loadMapFiles(2724, 5080);
-  const player = actor(11, 2724, 5083, 0);
+  core.RegionManager.loadMapFiles(2734, 5080);
+  const player = actor(11, 2734, 5083, 0);
   const second = breakArmour(raiseDamisByRing(player), player);
   player.getEquipment().refreshItems(); // a gear change while the second form stands
   tick(player, 12);

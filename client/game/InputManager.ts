@@ -1155,11 +1155,17 @@ export class InputManager {
 
     /**
      * A move with the right button up while its gesture is still on means its release never
-     * reached us: end the gesture so hovering doesn't turn the camera.
+     * reached us: end the gesture so hovering doesn't turn the camera. The same goes for a
+     * middle-button drag (not a touch drag, which reuses the camera grab).
      */
     private checkRightButtonHeld(event: MouseEvent): void {
-        if (!this.isRightCameraDrag() || typeof event.buttons !== "number") return;
-        if ((event.buttons & 2) === 0) this.cancelRightGesture();
+        if (typeof event.buttons !== "number") return;
+        if (this.isRightCameraDrag()) {
+            if ((event.buttons & 2) === 0) this.cancelRightGesture();
+        } else if (this.mouseWheelDown && !this.isTouch && (event.buttons & 4) === 0) {
+            this.mouseWheelDown = false;
+            if (this.clickMode2 === ClickMode.NONE) this.removeDocumentGrab();
+        }
     }
 
     /** A held-back right press moved far enough: it turns the camera instead of clicking. */

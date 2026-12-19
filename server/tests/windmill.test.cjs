@@ -24,8 +24,11 @@ function miller() {
   const player = new Player(null);
   const messages = [];
   const varbits = new Map();
+  const sounds = [];
+  player.setRegistered(true);
   const sender = new Proxy(
-    { sendVarbit: (id, value) => { varbits.set(id, value); return sender; } },
+    { sendVarbit: (id, value) => { varbits.set(id, value); return sender; },
+      sendSound: (id) => { sounds.push(id); return sender; } },
     { get: (target, key) => target[key] ?? (() => sender) }
   );
   player.getPacketSender = () => sender;
@@ -36,7 +39,7 @@ function miller() {
     return { player, object, objectId: id, location: { x: 3166, y: 3307, z: 2 }, handled: false };
   }
   return {
-    player, messages, inventory, varbits,
+    player, messages, inventory, varbits, sounds,
     add: (id, amount = 1) => inventory.add(new core.Item(id, amount), false),
     use(id, objectId = hopper) {
       const itemSlot = inventory.getSlotForItemId(id);
@@ -55,9 +58,20 @@ test('using grain fills the hopper once and permits the existing milling action'
   m.add(Items.GRAIN, 2);
   assert.equal(m.use(Items.GRAIN), true);
   assert.equal(m.inventory.getAmount(Items.GRAIN), 1);
+  // rsprox 3181/1718: the grain goes at once; the message and sound 2576 two ticks later, the next step a tick after.
+  const queue = m.player.getMovementQueue();
+  assert.deepEqual(m.messages, []);
+  assert.equal(queue.isMovementBlocked(), true);
+  core.TaskManager.process();
+  assert.deepEqual(m.messages, []);
+  core.TaskManager.process();
   assert.deepEqual(m.messages, [
     'You put the grain in the hopper. You should now pull the lever nearby to operate the hopper.',
   ]);
+  assert.deepEqual(m.sounds, [2576]);
+  assert.equal(queue.isMovementBlocked(), true);
+  core.TaskManager.process();
+  assert.equal(queue.isMovementBlocked(), false);
   assert.equal(m.use(Items.GRAIN), true);
   assert.equal(m.inventory.getAmount(Items.GRAIN), 1, 'a full hopper does not consume more grain');
   assert.equal(m.messages.at(-1), 'There is already grain in the hopper.');

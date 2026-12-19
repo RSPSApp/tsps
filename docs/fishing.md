@@ -69,11 +69,11 @@ excludes none). The heron and clue bottle base is 137,739
   sends it (OpenRune-Server,
   [Fishing.kt](https://github.com/OpenRune/OpenRune-Server/blob/7114a55cb92a480581706ff04ede2d8497482bd5/content/skills/fishing/src/main/kotlin/org/rsmod/content/skills/fishing/scripts/Fishing.kt#L304)).
 - **Running out:** the session keeps its rod, so the last stripy feather ends it with "You don't have
-  any feathers left."; so does a boost wearing off below 38, with the level line. The next click
+  any suitable feathers left."; so does a boost wearing off below 38, with the level line. The next click
   fishes the plain feathers, if any.
 - **Free worlds:** stripy feathers are a members item, unusable there
   ([Members (15415708)](https://oldschool.runescape.wiki/w/Members?oldid=15415708)), so Lure fishes with
-  plain feathers or says "You don't have any feathers left."
+  plain feathers or says "You don't have any suitable feathers left."
 
 ## Barbarian rod instruction
 
@@ -167,7 +167,7 @@ roll at the Wiki's tick lengths, so their timing is used; the others are used fo
   "You catch a casket." They don't roll the heron.
 - **Message boxes:** "You can't carry any more fish." on the tick after the catch that fills the
   inventory (or on the click), with the animation reset and sound 2277; "You don't have any
-  fishing bait.", "You don't have any feathers left." and "You don't have any suitable bait
+  fishing bait.", "You don't have any suitable feathers left." and "You don't have any suitable bait
   left." (barbarian rod) without bait; "You need to be at least level # Fishing to harpoon these
   fish." and "You need at least level # Fishing to bait these fish." below the level.
   Tempoross uses the same full-inventory box.

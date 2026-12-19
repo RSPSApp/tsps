@@ -68,7 +68,7 @@ class TypeCustomisationTest {
     fun `a no-options customisation hides every option and keeps the type's look`() {
         val avatar = add()
         send(ActorBlock.TypeCustomisation(null, null, null, null, noOps = true))
-        assertEquals(0, avatar.blocks().field<Int>("getVisibleOps", "getFlags"), "no options")
+        assertEquals(0, avatar.blocks().visibleOps(), "no options")
         assertNull(avatar.blocks().customisation(), "not treated as a reset or a body change")
     }
 
@@ -90,6 +90,13 @@ class TypeCustomisationTest {
     private fun Any.customisation(): TypeCustomisation? {
         val body = javaClass.getMethod("getBodyCustomisation").invoke(this)
         return body.javaClass.getMethod("getCustomisation").invoke(body) as TypeCustomisation?
+    }
+
+    /** The holder's one numeric value, whatever rsprot names it (a byte or an int of the enabled ops). */
+    private fun Any.visibleOps(): Int {
+        val holder = javaClass.getMethod("getVisibleOps").invoke(this)
+        val getter = holder.javaClass.methods.single { it.parameterCount == 0 && it.declaringClass == holder.javaClass && (it.returnType == Byte::class.java || it.returnType == Int::class.java) }
+        return (getter.invoke(holder) as Number).toInt()
     }
 
     @Suppress("UNCHECKED_CAST")

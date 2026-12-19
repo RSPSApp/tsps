@@ -95,7 +95,9 @@ tornado appears a tick after (348 of 348). Wiki: it prays again "if this prayer 
 "at the player's next attack after the threshold is reached", and "damage from minion does not
 trigger triple prayers"; an orange tornado joins at each threshold. The recording agrees on the
 timing: 221 of 348 come on the crossing tick (1158's player attacked every tick), the rest 1-22 ticks
-later. With the prayer still up the server only adds the tornado (see the recorded difference).
+later. The Wiki's "if this prayer has been disabled" is not seen: 1158's player never took the prayer
+down, and the animation, head icon and 6-tick delay still came at every threshold, so the server does
+them with the prayer up too.
 
 **The floor** starts 7 ticks into the fight (111 of 111). Each pattern starts as the last one
 clears (755 of 755): crimson then orange for 8 then 14 (the first, 118 of 118), 7 then 10 above
@@ -129,10 +131,6 @@ which may account for some of its damage, as for its attack hits.
 Ranged runs (66%), 19-38, the prayer drain equal to the damage (109 of 113). Leagues V: 168 of 238
 (71%), 19-33 (80 hits). The server takes the Wiki's chance, cap and drain, and the recordings' 19
 as the least it hits (the Wiki gives none).
-
-**The re-prayer with the prayer still up** (Wiki: only "if this prayer has been disabled").
-1158's player never took the triple prayer down, and `hunllef_spawn` and the 6-tick delay still came
-at every threshold (333 of 333). The server adds only the tornado then.
 
 **Its max hit** (Wiki: 85). The server uses 85 unarmoured and unprayed. In perfected armour Leagues
 V's hits top out at 7 with the right prayer and about 35 without, which the server uses; the Wiki

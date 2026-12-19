@@ -1771,7 +1771,7 @@ test("Echo Hunllef: a thrall's damage doesn't set a threshold off; the player's 
   }
 });
 
-test('Echo Hunllef: with its triple prayer still up a threshold only adds the orange tornado (Wiki: "if this prayer has been disabled")', () => {
+test('Echo Hunllef: with its triple prayer still up a threshold still plays hunllef_spawn and holds its next attack 6 ticks (237/01158: 333 of 333)', () => {
   const { player, run, fight } = echoRun('EchoStillUp');
   try {
     while (fight.ticks < 5) ticks(1);
@@ -1781,12 +1781,13 @@ test('Echo Hunllef: with its triple prayer still up a threshold only adds the or
     fight.npc.hitpoints = 830;
     fight.onHit(playerHit('magic', 10, true));
     fight.npc.hitpoints -= 10;
-    const before = fight.npc.animations.length, next = fight.nextAttack, oranges = fight.orange.length;
+    const before = fight.npc.animations.length, oranges = fight.orange.length;
     EchoRun.attackStarted({ attacker: player, target: fight.npc, method: { type: () => CombatType.MAGIC } });
+    assert.equal(fight.npc.animations.slice(before).includes(echoIds().seqs.spawn), true, 'the re-prayer animation');
+    assert.equal(fight.triple, true, 'still praying all three');
+    assert.equal(fight.nextAttack - fight.ticks, 6, 'its next attack 6 ticks later');
     ticks(1);
-    assert.equal(fight.npc.animations.slice(before).includes(echoIds().seqs.spawn), false, 'no re-prayer animation');
-    assert.equal(fight.nextAttack, next, 'its attacks keep their time');
-    assert.equal(fight.orange.length, oranges + 1, 'the tornado still joins');
+    assert.equal(fight.orange.length, oranges + 1, 'and the tornado joins');
   } finally {
     run.end('exit');
   }

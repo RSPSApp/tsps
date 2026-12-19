@@ -128,6 +128,16 @@ taken as such a value wherever the formula does not give it.
     Archive Guardian (16660) has the flying form's +12.5%, though its own stats give 15%.
   - The Slagilith has +3% and Damien Leucurte -17%, off the 2.5% steps.
 
+## Raids and other scaled NPCs
+
+- The awakened Whisperer's override held only her levels, which left her bonuses at 0 for the formula
+  and in combat. It now keeps her own bonuses, which the Wiki's Awakened infobox (The Whisperer,
+  revision 15432211) gives unchanged, so the formula gives 150% (82.5% post-quest; the Wiki leaves both
+  blank). Her awakened enrage keeps it, like the post-quest one above, where its 250 hitpoints would
+  give 62.5%.
+- Duke Sucellus' fight sets only his levels too, so he fights without his bonuses; his XP comes from the
+  hand-set 52.5% above and does not depend on them.
+
 ## Which XP
 
 - Every per-damage award of `rewardExp`: melee, Ranged and Magic damage XP in every style (controlled,

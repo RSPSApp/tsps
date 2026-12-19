@@ -296,3 +296,15 @@ test('ids whose Wiki versions share one value keep it, ids the data has no stats
     assert.equal(olm.getCombatXpMultiplier(), 1, `Great Olm ${id}: "no bonus experience despite its high stats" (Combat)`);
   }
 });
+
+test("the awakened Whisperer keeps her bonuses: the formula gives the Wiki's stats' 150%, post-quest 82.5%", t => {
+  const Common = require('../plugins/bosses/whisperer/Common.Whisperer');
+  Common.init(PluginManager.createApi('CombatXpBonusWhispererTest'));
+  const whisperer = spawn(t, Common.data.npcs.boss);
+  assert.equal(whisperer.getCombatXpMultiplier(), 1.825);
+  whisperer.setCombatOverride({ stats: Common.awakenedStats(Common.data.awakened) });
+  whisperer.setMaxHitpoints(Common.data.awakened.hitpoints);
+  assert.deepEqual(whisperer.getCurrentDefinition().getStats().slice(5, 13), [140, 30, 190, 0, 160, 180, 300, 220]);
+  assert.equal(whisperer.getDefenceBonus(1), 300, 'her slash defence counts in combat again');
+  assert.equal(whisperer.getCombatXpMultiplier(), 2.5);
+});

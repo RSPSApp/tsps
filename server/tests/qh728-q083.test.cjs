@@ -650,6 +650,14 @@ test('skipping the Theatre with a completion goes straight to the final memory',
   assert.equal(choice.end, true, 'the skip takes over the closed menu');
   assert.equal(h.quest.getStage(p), 78);
   assert.match(h.chatText(p)[0], /^You guide the Mysterious Stranger through the Theatre of Blood/);
+  // 1695 tick 10954: fade_overlay (174) with script 948 [0, 200, 0, 0, 50] on the choice tick;
+  // tick 10958: script 948 [0, 0, 0, 200, 50] fades it back in.
+  const fades = () => p.log.filter(row => row[0] === 'mountSubInterface' && row[2] === 174).map(row => row[4].postScripts[0]);
+  assert.deepEqual(fades(), [{ scriptId: 948, args: [0, 200, 0, 0, 50] }], 'the screen dims on the choice tick');
+  const fadeIn = h.state.tasks.find(task => task.player === p && task.delay === 4);
+  assert.ok(fadeIn, 'the fade back in is four ticks later');
+  fadeIn.callback();
+  assert.deepEqual(fades(), [{ scriptId: 948, args: [0, 200, 0, 0, 50] }, { scriptId: 948, args: [0, 0, 0, 200, 50] }]);
 });
 
 test('entering the spider cave after the first memory opens the nest leg (native stage 22)', () => {

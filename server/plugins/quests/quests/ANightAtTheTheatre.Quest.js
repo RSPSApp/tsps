@@ -513,6 +513,9 @@ module.exports = function registerANightAtTheTheatre(api) {
     // conversation from "Did you manage to get any useful memories from Verzik?".
     event.end = true;
     advance(player, 78);
+    // 1695 ticks 10954 and 10958: script 948 dims to alpha 200 with the box, then back in four ticks later.
+    Scenes.fade(player, true, 50, 200);
+    later(player, 4, () => Scenes.fade(player, false, 50, 200));
     chat(player, statement(SKIP_STATEMENT), then(() => startTranscript(api, player, npcId, PAGE, FINAL_MEMORY_VARIANT, finalMemorySteps)));
   }
   function finalMemorySteps(raw) {

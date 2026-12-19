@@ -1,7 +1,7 @@
 // Run after `yarn build`: node --test tests/settings-quest-list-button.test.cjs
 // The quest list settings button turns the client search on, runs clientscript 5968
-// settings_search_override("Quest List") and opens All Settings without changing the category
-// (rsprox_transcripts/226/01637.txt, 01662.txt; live order in 242/900308.txt 1974-1991, 242/900231.txt 35465-35503).
+// settings_search_override("Quest List") and opens All Settings; as the session's first open it also
+// shows category 4 (rsprox_transcripts/226/01637.txt, 01662.txt; live order in 242/900308.txt 1974-1991, 242/900231.txt 35465-35503).
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const { test, before } = require('node:test');
@@ -18,7 +18,7 @@ before(async () => {
   core = PluginManager.getCoreApi();
 });
 
-test('quest list settings button searches All Settings for "Quest List" and keeps the category', (t) => {
+test('quest list settings button searches All Settings for "Quest List"', (t) => {
   const channel = { kind: 'test', remoteAddress: '127.0.0.1', isOpen: () => true, send: () => true, close() {}, onData() {}, onError() {}, onClose() {} };
   const player = new Player(new PlayerSession(channel));
   player.setIndex(731);
@@ -34,7 +34,6 @@ test('quest list settings button searches All Settings for "Quest List" and keep
   t.mock.method(out, 'sendSubInterface', (...a) => { mounts.push(a); order.push('mount'); return mount(...a); });
   t.mock.method(out, 'sendVarbit', (...a) => { order.push(`varbit:${a[0]}=${a[1]}`); return varbit(...a); });
   const categoryVarbit = core.CacheDefinitions.getVarbitId('settings_category');
-  const category = out.getVarbit(categoryVarbit);
   const searching = core.CacheDefinitions.getVarbitId('floater_is_searching');
   const listening = core.CacheDefinitions.getVarbitId('floater_search_listen_for_keyboard');
 
@@ -46,7 +45,7 @@ test('quest list settings button searches All Settings for "Quest List" and keep
 
   assert.deepEqual(scripts[0], [5968, 'Quest List']);
   assert.ok(mounts.some((m) => m[1] === core.CacheDefinitions.getInterfaceId('settings')), 'All Settings opens');
-  assert.equal(out.getVarbit(categoryVarbit), category, 'category untouched');
+  assert.equal(out.getVarbit(categoryVarbit), 4, 'first open of the session shows category 4 (900308 tick 39)');
 
   // The client only filters rows while its search is on.
   assert.equal(out.getVarbit(searching), 1, 'client search on');

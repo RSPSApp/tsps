@@ -42,6 +42,30 @@ function specialRecord(core, special, weaponId) {
   });
 }
 
+/**
+ * A ranged weapon as the wiki describes it: `ammo`, the distinct ids of the ammunition it fires (RangedData, the table ranged combat
+ * fires from; empty for none listed); `selfAmmo`, it is its own ammunition (darts, knives, thrown axes); `distance` and `longRange`,
+ * its attack range in tiles on the other styles and on Longrange, as combat works it out for the wielder (WeaponProfiles: the
+ * item's profile, the cache's attack range, its weapon type; Longrange adds 2, capped at 10, only for a weapon that has a Longrange
+ * style: a salamander reaches 1 on every style). Null for an item that is not one, and for an id that cannot be wielded (a noted
+ * crossbow, a bank placeholder): RangedWeapon follows item aliases, but such an id has no weapon slot, cache range or weapon type.
+ */
+function rangedRecord(core, itemId) {
+  const weapon = core.RangedWeapon?.forItem?.(itemId);
+  if (!weapon) return null;
+  const definition = core.ItemDefinition.forId(itemId);
+  if (definition?.getEquipmentType?.()?.getSlot?.() !== core.Equipment.WEAPON_SLOT) return null;
+  const weaponInterface = definition.getWeaponInterface?.();
+  const distance = core.WeaponProfiles.itemAttackDistance(itemId, weaponInterface, 6);
+  return Object.freeze({
+    // Several RangedWeapon entries share a bolt list (the dragon-tier crossbows), so an id can repeat: each is listed once.
+    ammo: Object.freeze([...new Set((weapon.getAmmunitionData?.() ?? []).map((ammo) => ammo.getItemId()).filter((id) => Number.isInteger(id)))]),
+    selfAmmo: Boolean(core.RangedWeapon.getSelfAmmo?.(itemId)),
+    distance,
+    longRange: core.WeaponProfiles.itemLongRangeDistance(itemId, weaponInterface, distance),
+  });
+}
+
 /** A CombatType as its name ("melee", "ranged", "magic"), or null. */
 function styleName(core, type) {
   const { CombatType } = core;
@@ -143,7 +167,9 @@ function build(core) {
      * weaponInterface, value, actions, members }`. members is true for a members-only item;
      * actions are its inventory options ("Wield", "Eat"; null for an empty one); value is its Grand Exchange price; bonuses is the equipment stat line (stab, slash, crush, magic, ranged
      * attack; their defences; melee, ranged, magic strength; prayer); equipSlot is -1 for an item
-     * that is not worn; weaponInterface names a weapon's attack-style tab ("SHORTBOW"), else null.
+     * that is not worn; weaponInterface names a weapon's attack-style tab ("SHORTBOW"), else null; ranged is a ranged weapon's
+     * ammunition and range, as the wiki lists them (`{ ammo, selfAmmo, distance, longRange }`: a shortbow fires bronze and iron
+     * arrows), else null.
      */
     item(itemId) {
       // Read fresh: plugins fill definitions in (weapon interfaces) after the cache loads.
@@ -159,6 +185,7 @@ function build(core) {
         value: Number(definition.getGrandExchangeValue?.() ?? 0),
         actions: [...(core.CacheDefinitions.getItem(itemId)?.inventoryActions ?? [])],
         members: core.CacheDefinitions.getItem(itemId)?.isMembers === true,
+        ranged: rangedRecord(core, itemId),
       } : null;
     },
     /** Whether a wearer with these seven combat levels (attack ... magic) meets an item's wear requirements. */

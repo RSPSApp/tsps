@@ -1,4 +1,5 @@
 import type { SnowActorSubmissions } from "../npc/NpcGroundContact";
+import { recorder } from "../../common/debug/FrameRecorder";
 import { LocAnimated, type LocFrameSoundHandler } from "../loc/LocAnimated";
 import { GearVisualRegistry } from "../../custom/items/GearVisualRegistry";
 import type { MultiLocReloadGroup } from "../loc/MultiLocVarps";
@@ -127,6 +128,10 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
     format!: GPUTextureFormat;
 
     private world?: WorldResources;
+    /** The fog the last frame drew (tiles; height 0 = unlimited), for the hover raycast. */
+    frameFogEnd = -1;
+    frameFogHeight = 0;
+    frameFogBaseHeight = 0;
     /** False while `world`'s pipelines still compile in the background; see `initWorldResources`. */
     private scenePipelinesReady = false;
     /** Animation Smoothing state the loaded scenery was baked with (syncLocAnimationSmoothing). */
@@ -854,6 +859,7 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
     }
 
     private applyQueuedMap(world: WorldResources, queued: QueuedMap, frameCount: number): void {
+        recorder?.add("mapsApplied", 1);
         const { mapData } = queued;
         const { mapX, mapY } = mapData;
         const existing = this.mapManager.getMap(mapX, mapY);
@@ -955,6 +961,8 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
         }, environmentFogDepth, hd && !weatherSkyColor && this.shouldDrawScriptedSkybox()), hd };
         const { fogEnd, fogDepth } = resolveFogRange(fogOptions);
         const fogHeight = fogEnd > 0 ? fogOptions.fogHeight : 0;
+        this.frameFogEnd = fogEnd;
+        this.frameFogHeight = fogHeight;
         let fogBaseHeight = 0;
         if (fogHeight > 0) {
             const fogPlane = environmentViewPlane(this);
@@ -962,6 +970,7 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
             fogBaseHeight = this.sampleHeightAtExactPlane(playerX, playerZ, resolveBridgePromotedPlane(this.mapManager, fogPlane, tile));
         }
 
+        this.frameFogBaseHeight = fogBaseHeight;
         const data = this.world.sceneData;
         data.set(camera.viewProjMatrix as Float32Array, 0);
         data.set(camera.viewMatrix as Float32Array, 16);
@@ -996,6 +1005,7 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
         const height = this.canvas.height;
         if (width < 1 || height < 1) return;
         if (!world) {
+            recorder?.mark("widgets");
             this.ui?.update(time, deltaTime);
             return;
         }
@@ -1030,6 +1040,7 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
         if (sceneActive) {
             syncCameraViewportUnitScale(this);
             const inputManager = this.osrsClient.inputManager;
+            recorder?.mark("input");
             this.handleInput(deltaTime);
             // UI chooses the wheel owner first. The native viewport zoom listener keeps a
             // copy for HD; foreground lists and modals consume theirs without forwarding it.
@@ -1054,6 +1065,7 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
             this.osrsClient.worldViewManager.interpolateEntities(this.osrsClient.getFrameCycle());
             updateWorldEntityMotion(this);
             ensureWorldEntityOverlaysLoaded(this, performance.now());
+            recorder?.mark("camera");
             this.osrsClient.camera.applySmoothing(deltaTime);
             if (scenePreview) {
                 this.playerPosUni[0] = this.osrsClient.camera.getPosX();
@@ -1071,11 +1083,14 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
             // Swap in built squares before the visible list is made: replacing a square (a door
             // or loc rebuild) destroys the old one's buffers, and a frame that still draws it
             // fails as a whole, flashing the clear colour.
+            recorder?.mark("mapApply");
             if (this.instanceActive) this.applyInstanceScene(this.stats.frameCount);
             else this.applyReadyMaps(this.stats.frameCount);
+            recorder?.mark("mapMgr");
             updateWebGPUMapStreaming(this, this.stats.frameCount);
             this.cancelObsoleteSceneBuilds();
             this.updateSkyColor();
+            recorder?.mark("animations");
             this.syncLocAnimationSmoothing();
             for (const map of this.mapManager.visibleMaps) {
                 map.updateAnimatedLocs(this.osrsClient.seqFrameLoader, cycle, this.locFrameSound);
@@ -1108,11 +1123,13 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
         const hd = this.osrsClient.clientPlugins.hdSettings?.();
         const sampleCount = webgpuSampleCount(gpu?.msaaSamples ?? (hd ? hdMsaaSamples(hd.antiAliasingMode) : undefined), this.performanceMsaaSamples);
         world.selectExtension(!!extension?.isActive(), sampleCount);
+        recorder?.mark("sceneUbo");
         this.writeSceneUniforms(timeSec, weatherSkyColor, renderDistance);
 
         // Same point the WebGL frame loop flushes queued client packets (render.ts login
         // early-out and in-game path).
         flushPackets();
+        recorder?.mark("interact");
         this.osrsClient.clientPlugins.updateInteractionPointer(this.osrsClient.camera);
         this.frameRoofPlaneLimit = drawScene ? this.interactionHost.getRoofPlaneLimit() : 3;
         if (!drawScene) this.roofCutaway.update(this.mapManager, undefined);
@@ -1123,15 +1140,19 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
             ? this.submittedSnowActors : null;
         this.frameSnowActors?.players.clear();
         this.frameSnowActors?.npcs.clear();
+        recorder?.mark("actorData");
         this.actors?.update(timeSec, actorShadow);
         if (this.stats.frameCount % 60 === 0) {
             let bytes = this.actors?.geometryGpuBytes ?? 0;
             for (const map of this.mapManager.mapSquares.values()) bytes += map.geometryGpuBytes;
             this.stats.geometryGpuBytes = bytes;
         }
+        recorder?.mark("overlays");
         this.overlays?.update(time, deltaTime);
+        recorder?.mark("widgets");
         this.ui?.update(time, deltaTime);
 
+        recorder?.mark("setupPass");
         const encoder = this.device.createCommandEncoder();
         const canvasTexture = this.context.getCurrentTexture();
         const canvasView = canvasTexture.createView();
@@ -1142,6 +1163,20 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
         const playerSquareReady =
             loggedIn &&
             this.mapManager.isSquareDrawnAt(this.playerPosUni[0], this.playerPosUni[1], this.stats.frameCount);
+        if (recorder) {
+            recorder.set("textures", world.loadedTextureIds.size);
+            recorder.set("msaa", sampleCount);
+            recorder.set("distance", renderDistance);
+            if (loggedIn) {
+                const idx = getControlledPlayerEcsIndex(this);
+                if (idx !== undefined) {
+                    const ecs = this.osrsClient.playerEcs;
+                    recorder.set("x", ecs.getX(idx) >> 7);
+                    recorder.set("y", ecs.getY(idx) >> 7);
+                    recorder.set("plane", ecs.getLevel(idx));
+                }
+            }
+        }
         const holdScene =
             loggedIn &&
             this.sceneFrameHold.update(
@@ -1149,6 +1184,7 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
                 playerSquareReady,
                 performance.now(),
             );
+        recorder?.set("held", Number(holdScene));
         if (holdScene) {
             this.heldScene!.present(encoder, canvasTexture);
             this.encodeScreenPass(encoder, canvasTexture, canvasView, false, restoreCamera, width, height, sceneViewport);
@@ -1171,11 +1207,13 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
         // The extension's own passes (117 HD: uniforms, lights, shadow map) go in the same
         // encoder, before the scene pass that samples them.
         if (world.extensionActive && drawScene) {
+            recorder?.mark("hdShadows");
             extension!.beforeScene?.(this, encoder);
         }
 
         // An active extension that declares sceneColorFormat renders the world into the HDR
         // target and composites to the canvas in afterScene (HDR tonemapping, bloom, SSAO).
+        recorder?.mark("sceneSetup");
         const sceneExtension = world.extension;
         const scale = loggedIn
             ? resolveSceneScale(this.osrsClient.clientPlugins.sceneResolutionScale(), useHdrTarget ? hd?.sceneResolutionScale : undefined)
@@ -1184,6 +1222,8 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
         const maxDimension = scale > 1 ? this.device.limits.maxTextureDimension2D : Infinity;
         const maxPixels = scale > 1 ? (isMobileMode ? 6_000_000 : 12_000_000) : Infinity;
         const { width: sceneWidth, height: sceneHeight } = resolveSceneRenderSize(width, height, scale, maxDimension, maxPixels);
+        recorder?.set("sceneWidth", sceneWidth);
+        recorder?.set("sceneHeight", sceneHeight);
         if (this.depthWidth !== sceneWidth || this.depthHeight !== sceneHeight) {
             this.ensureDepthTexture(sceneWidth, sceneHeight);
         }
@@ -1286,6 +1326,7 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
             } else if (!weatherSky && world.extensionActive) {
                 sceneExtension?.drawBackground?.(this, pass, sampleCount);
             }
+            recorder?.mark("opaque");
             for (let i = 0; i < visible.length; i++) {
                 if (visible[i].canRender(this.stats.frameCount)) {
                     visible[i].drawOpaque(pass, roofPlaneLimit, this.frameScenery);
@@ -1299,18 +1340,22 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
                 pass.setViewport(0, 0, sceneWidth, sceneHeight, 0, 1);
                 for (const map of sunken) map.drawSunkenLocs(pass, false, roofPlaneLimit, this.frameScenery);
             }
+            recorder?.mark("opaqueActor");
             this.actors?.drawOpaque(pass, this.frameSnowActors);
+            recorder?.mark("transparent");
             for (let i = visible.length - 1; i >= 0; i--) {
                 if (visible[i].canRender(this.stats.frameCount)) {
                     visible[i].drawAlpha(pass, roofPlaneLimit, this.frameScenery);
                 }
             }
+            recorder?.mark("worldOverlays");
             this.overlays?.drawGroundItems(pass);
             this.actors?.drawAlpha(pass, this.frameSnowActors);
             this.overlays?.drawWorld(pass);
             this.editorOverlays.draw(pass, this.frameScenery);
         }
 
+        recorder?.mark("postProcess");
         pass.end();
 
         // Weather and HDR post passes read and depth-test against the single-sampled depth.
@@ -1379,16 +1424,19 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
 
         // Overlays and UI that draw after the world, without depth (ToFrameTexture +
         // PostPresent until stage 5 adds an offscreen frame texture).
+        recorder?.mark("screenOverlays");
         const screenPass = encoder.beginRenderPass({
             colorAttachments: [{ view: canvasView, loadOp: "load", storeOp: "store" }],
         });
         if (drawWorldOverlays) {
             this.overlays?.drawScreen(screenPass);
         }
+        recorder?.mark("widgetsDraw");
         this.ui?.draw(screenPass);
         screenPass.end();
 
         this.editorOverlays.encodeCapture(encoder, canvasTexture);
+        recorder?.mark("submit");
         this.device.queue.submit([encoder.finish()]);
     }
 

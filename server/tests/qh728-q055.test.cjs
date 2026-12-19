@@ -207,7 +207,7 @@ function player() {
     sendMessage: text => p.messages.push(text), isRegistered: () => true, isPlayerBot: () => false,
     // QuestScenes (the arrest scene): area, cutscene and side-tab hooks.
     area: null, getArea: () => p.area, setArea: area => { p.area = area; }, setLocation: loc => { p.loc = loc; },
-    isPlayer: () => true, isNpc: () => false, getIndex: () => 1, getAsPlayer: () => p, setUntargetable: noop, getSpellbook: () => ({ getInterfaceId: () => 218 }),
+    isPlayer: () => true, isNpc: () => false, getIndex: () => 1, getAsPlayer: () => p, setUntargetable: noop, getSpellbook: () => ({ getInterfaceId: () => 218 }), getWeapon: () => ({ getCategory: () => 0 }),
   };
   inv.refreshItems = noop;
   const equipment = p.getEquipment;

@@ -131,9 +131,10 @@ class Fight {
   }
   canStun() { return this.alive() && !this.enraged && !this.special && !(this.stunnedUntil > this.tick); }
   /**
-   * A shadow spell's impact. rsprox 1703 (quest) and 00100 (awakened), every sample: the boss keeps
-   * attacking, "Your spell stuns the Leviathan!" comes two ticks after the impact, and the next tick
-   * its animation is reset with spotanim 2379; the stun's length counts from that reset.
+   * A shadow spell's impact. rsprox 226/01703 (quest variant, normal world), every sample, with
+   * 227/00100 (Leagues V awakened, corroboration only): the boss keeps attacking, "Your spell stuns
+   * the Leviathan!" comes two ticks after the impact, and the next tick its animation is reset with
+   * spotanim 2379; the stun's length counts from that reset.
    */
   queueStun() {
     if (this.stunQueued || !this.canStun()) return false;
@@ -151,12 +152,16 @@ class Fight {
     this.stunFace = Model.facing(Common.data.arena.centre, this.hazards.playerTile());
     this.stunHealth = this.boss.getHitpoints();
     const { messageTicks, resetTicks } = Common.data.normalStun, reset = resetTicks - messageTicks;
+    // Normal stunTicks 15 is the Wiki's. Recorded difference: the quest variant (226/01703, normal
+    // world) attacks again 13 ticks after the reset (ticks 8475->8488, 8536->8549); no recording of
+    // the post-quest boss's stun exists. docs/leviathan-normal-evidence.md, Shadow stun row.
     this.stunnedUntil = this.tick + reset + this.stats.stunTicks;
     const epoch = this.volleyEpoch;
     this.at(reset, () => {
       if (!this.alive() || this.volleyEpoch !== epoch || !(this.stunnedUntil > this.tick) || this.special) return;
-      // rsprox 227/00100 ticks 8243/8269/8295/8321: sequence reset, 2379 at delay 30, and the
-      // ready animation set to the stun idle (10294) until the boss attacks again.
+      // rsprox 226/01703 ticks 8475/8536 (227/00100 8243/8269/8295/8321, Leagues V, corroboration
+      // only): sequence reset, 2379 at delay 30, and the ready animation set to the stun idle (10294)
+      // until the boss attacks again.
       this.boss.performAnimation(Common.core.Animation.DEFAULT_RESET_ANIMATION);
       this.boss.performGraphic(Common.graphic("stunImpact", Common.data.normalStun.graphicDelay));
       this.boss.setBaseAnimations({ idle: Common.ids.seqs.stunIdle });
@@ -165,7 +170,7 @@ class Fight {
     this.player.getCombat().setAttackDelay(0);
     return true;
   }
-  /** The stun idle is cleared when the stun ends, however it ends (rsprox 227/00100 tick 8251). */
+  /** The stun idle is cleared when the stun ends, however it ends (rsprox 226/01703 ticks 8488/8549; 227/00100 tick 8251, Leagues V, corroboration only). */
   endStunPose() {
     if (!this.stunPose) return;
     this.stunPose = false;

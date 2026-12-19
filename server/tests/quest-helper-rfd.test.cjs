@@ -79,6 +79,14 @@ test('Goblins preserve charcoal, every ingredient conversion and slop handover',
  const cases=[[{}, {},'goblin-charcoal'],[{'goblin-state':2},{},'goblin-bread'],[{'goblin-state':2},{SOGGY_BREAD:1},'goblin-orange'],[{'goblin-state':2},{SOGGY_BREAD:1,ORANGE_SLICES:1},'goblin-dye'],[{'goblin-state':2},{SOGGY_BREAD:1,DYED_ORANGE:1},'goblin-spice'],[{'goblin-state':2},{SOGGY_BREAD:1,DYED_ORANGE:1,SPICY_MAGGOTS:1},'goblin-slop'],[{}, {SLOP_OF_COMPROMISE:1},'rescue']];
  for(const[attrs,inventory,id]of cases)assert.ok(step({attrs,inventory},'WARTFACE_AND_BENTNOZE').id.includes(id));
 });
+test('Goblins accept ground charcoal in place of charcoal (Wiki: "Charcoal or ground charcoal")',()=>{
+ const s=step({inventory:{GROUND_CHARCOAL:1}},'WARTFACE_AND_BENTNOZE');
+ assert.equal(s.id,'goblin-charcoal');
+ const r=s.requirements.find(r=>r.name==='Charcoal or ground charcoal');
+ assert.ok(r&&r.met,JSON.stringify(s.requirements));
+ assert.ok(s.targets.some(t=>t.kind==='item'&&t.id===I.GROUND_CHARCOAL),JSON.stringify(s.targets));
+ assert.ok(!step({},'WARTFACE_AND_BENTNOZE').requirements.find(r=>r.name==='Charcoal or ground charcoal').met);
+});
 test('Pete follows Aris/Cook, Murphy, diving, hides, wire, crab and actual recipe stages',()=>{
  const cases=[[{}, {},'pete-aris'],[{'pirate-state':16},{},'pete-cook'],[{'pirate-state':17},{},'pete-gear'],[{'pirate-state':19},{},'pete-dive'],[{'pirate-state':23},{},'pete-kelp'],[{'pirate-state':23},{KELP:1},'pete-rocks'],[{'pirate-state':23},{KELP:1,ROCK_7:5},'pete-hides'],[{'pirate-state':23,'pirate-hides-given':5},{KELP:1,ROCK_7:5},'pete-wire'],[{'pirate-state':31,'pirate-hides-given':5},{KELP:1,ROCK_7:5},'pete-crab'],[{'pirate-state':31},{KELP:1,GIANT_CRAB_MEAT:1},'pete-surface'],[{'pirate-state':16}, {RAW_FISHCAKE:1},'pete-cook-cake']];
  for(const[attrs,inventory,id]of cases)assert.equal(step({attrs,inventory},'PIRATE_PETE').id,id);

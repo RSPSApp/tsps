@@ -116,8 +116,10 @@ butterflies and moths 95, 1634, 3279, 4051; herbiboar 127, 552, 554, 1858; bird 
   `_catching_` for saplings; box traps add the side opposite the one the creature came from) and a miss the failing
   loc, with the trap's sound; the full or failed loc follows two ticks later. No message is sent.
   Since the 7 October 2026 update a missed net trap then stands as the cache's `hunting_sapling_up_reset_<colour>`
-  and `hunting_sapling_net_reset_<colour>` locs (Dismantle, Reset) for the usual 100 ticks before it collapses
-  (rsprox 241/911545, 242/911710, 242/912180). Dismantle returns the rope and net; Reset sets the trap again.
+  and `hunting_sapling_net_reset_<colour>` locs (Dismantle, Reset) two ticks after the failing loc (rsprox
+  241/911545 tick 1969 to 1971, 242/911710 6882 to 6884, 242/912180 1566 to 1568; all normal members worlds). The
+  100 ticks before it collapses come from the Wiki (Net trap page), not a recording: in all three the player has walked out of
+  view before the trap could collapse. Dismantle returns the rope and net; Reset sets the trap again.
 - A bird lands before that, caught or missed: it reaches the snare, plays `bird_landontrap` (5171) 3 ticks later and the
   trapping or failing loc shows a tick after (rev 230-243: 496 catches, 408 misses). Live hops it onto the snare in one
   tick; ours walks the last tile or two.

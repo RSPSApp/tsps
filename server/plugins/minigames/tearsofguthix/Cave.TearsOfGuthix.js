@@ -220,6 +220,8 @@ function showPanel(player) {
 function restoreTabs(player) {
   const sender = player.getPacketSender();
   sender.sendTabInterface(0, 593);
+  // Live sends 593:5 "Category: <name>" after every combat-tab mount; a bare re-mount leaves it blank.
+  core.WeaponInterfaceManager.sendCategoryText(player);
   sender.sendTabInterface(6, player.getSpellbook().getInterfaceId());
   sender.sendTabInterface(EQUIPMENT_TAB[0], EQUIPMENT_TAB[1]);
   for (const [slot, group] of HIDDEN_TABS) {

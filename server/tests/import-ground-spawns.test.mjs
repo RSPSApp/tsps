@@ -69,7 +69,7 @@ test("rows listed under the Wiki's Scenery object spawns heading are never groun
  assert.equal(result.report.counts["scenery-object-spawn"],1);
 });
 test("quest-owned tiles and instanced raid rows stay with their plugins",()=>{
- const owned=[row({page:"Saw",id:8794,x:1212,y:3093,members:true}),row({page:"Knife",id:946,x:1646,y:3095,members:true}),
+ const owned=[row({page:"Death rune",id:560,x:2500,y:2967,members:true}),row({page:"Knife",id:946,x:1646,y:3095,members:true}),
   row({page:"Wine of Zamorak",id:245,x:3018,y:10353,members:true}),
   row({page:"Tinderbox",id:590,x:3280,y:5347,members:true,location:"[[Chambers of Xeric]]"})];
  const result=importSpawns(source(owned),[]);
@@ -77,6 +77,17 @@ test("quest-owned tiles and instanced raid rows stay with their plugins",()=>{
  assert.equal(result.report.counts["area-owned-or-instance-integration"],4);
  assert.ok(result.report.rows.every(r=>typeof r.owner==="string"&&r.owner.length));
  assert.equal(importSpawns(source([row({page:"Saw",id:8794,x:2865,y:2327,members:true})]),[]).report.counts.added,1);
+});
+test("Scrambled!'s hammer, saw and second plank are world spawns the importer writes (#8550)",()=>{
+ // rsprox 231/03072 (tick 452, before the quest starts at 536) and 237/01106 (tick 4485, quest at 4587) add all three
+ // on zone loads, public and permanent, so they are not Scrambled.Quest.js's to lay.
+ const rows=[row({page:"Hammer",id:2347,x:1207,y:3108,members:true,location:"[[Tal Teklan]]"}),
+  row({page:"Saw",id:8794,x:1212,y:3093,members:true,location:"[[Tal Teklan]]"}),
+  row({page:"Plank",id:960,x:1238,y:3076,members:true,location:"[[Tlati Rainforest]]"})];
+ const result=importSpawns(source(rows),[]);
+ assert.equal(result.report.counts.added,3);
+ assert.deepEqual(result.definitions.map(d=>[d.id,d.location.x,d.location.y,d.respawn,d.members]),
+  [[2347,1207,3108,100,true],[8794,1212,3093,100,true],[960,1238,3076,100,true]]);
 });
 test("known owners/instances deferred without banning every quest region",()=>{
  const result=importSpawns(source([row({id:560,x:2500,y:2967,page:"Death rune"}),

@@ -2706,5 +2706,8 @@
   {"id":1944,"location":{"x":1730,"y":3054,"z":0},"amt":1,"respawn":25,"members":true,"description":"Outer Fortis chicken pen"},
   {"id":1944,"location":{"x":1735,"y":3056,"z":0},"amt":1,"respawn":25,"members":true,"description":"Outer Fortis chicken pen"},
   {"id":1944,"location":{"x":1737,"y":3055,"z":0},"amt":1,"respawn":25,"members":true,"description":"Outer Fortis chicken pen"},
-  {"id":1944,"location":{"x":1740,"y":3051,"z":0},"amt":1,"respawn":25,"members":true,"description":"Outer Fortis chicken pen"}
+  {"id":1944,"location":{"x":1740,"y":3051,"z":0},"amt":1,"respawn":25,"members":true,"description":"Outer Fortis chicken pen"},
+  {"id":2347,"location":{"x":1207,"y":3108,"z":0},"amt":1,"respawn":100,"members":true,"description":"OSRS Wiki: Hammer — [[Tal Teklan]]"},
+  {"id":960,"location":{"x":1238,"y":3076,"z":0},"amt":1,"respawn":100,"members":true,"description":"OSRS Wiki: Plank — [[Tlati Rainforest]]"},
+  {"id":8794,"location":{"x":1212,"y":3093,"z":0},"amt":1,"respawn":100,"members":true,"description":"OSRS Wiki: Saw — [[Tal Teklan]]"}
 ]

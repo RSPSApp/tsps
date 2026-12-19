@@ -1970,14 +1970,12 @@ test("every loc named for mining in the cache has a handler (this plugin, or the
     // Quest locs handled by id.
     "Structural pillar", "Rock of Dalgroth", "Rock slide",
   ]);
-  // Not mineable yet (docs/mining.md, Not done): each needs its own area or mechanic.
+  // Not mineable yet (docs/mining.md, Not done): each needs its own area or mechanic. A name leaves this list when
+  // Mining answers it (checked below), so it only shrinks. "Pile of Rock" is swamp_rock1-3 and swamp_rock_noore,
+  // which the map does not place. tests/mining-every-mine-option.test.cjs clicks every placed Mine loc.
   const notYet = new Set([
-    "Limestone rock", "Pile of rock", "Pile of Rock", "Rubium deposit", "Infernal shale deposit",
-    "Daeyalt Essence", "Gem Rock", "Easter egg rock", "Ancient essence crystals",
-    "Adamant ore vein", "Clay ore vein", "Coal ore vein", "Copper ore vein", "Iron ore vein", "Mithril ore vein",
-    "Tin ore vein", "Depleted vein", "Gold vein", "Giant Boulder", "Large Boulder",
-    "Medium Boulder", "Small Boulder", "Blocked volcanic chamber", "Volcanic sulphur", "Fallen guardian",
-    "Basalt rocks", "Efh salt rocks", "Te salt rocks", "Urt salt rocks",
+    "Pile of Rock", "Gem Rock", "Easter egg rock", "Giant Boulder", "Large Boulder", "Medium Boulder", "Small Boulder",
+    "Blocked volcanic chamber", "Fallen guardian",
   ]);
   const h = harness();
   const missing = new Set();
@@ -1989,6 +1987,7 @@ test("every loc named for mining in the cache has a handler (this plugin, or the
     if (!h.interactions.has(name) && !elsewhere.has(name) && !notYet.has(name)) missing.add(name);
   }
   assert.deepEqual([...missing], []);
+  assert.deepEqual([...notYet].filter((name) => h.interactions.has(name)), [], "mineable now: take these off notYet");
 });
 
 

@@ -9,6 +9,7 @@ import { runWithSparseRetry } from "../game/worker/SparseRetry";
 import { Model } from "../rs/model/Model";
 import { SeqType } from "../rs/config/seqtype/SeqType";
 import { CustomModelRegistry } from "../custom/items/CustomModelRegistry";
+import { SampledAnimationRegistry } from "../custom/animations/SampledAnimationRegistry";
 import { ActorGeometryCache } from "../render/webgpu/actors/actorGpu";
 
 (globalThis as any).self = globalThis;
@@ -175,7 +176,7 @@ test("nested var-dependent NPC transforms identify the final body before sharing
 });
 
 test("shared NPC source contexts invalidate raw models and keys on content and same-type appearance changes", () => {
-    const f = fixture(), revision = CustomModelRegistry.revision;
+    const f = fixture(), revision = CustomModelRegistry.revision, sampledRevision = SampledAnimationRegistry.revision;
     const models = f.loader.getModelLoader()!.modelCache;
     try {
         const oldContext = f.loader.getContextKey();
@@ -191,11 +192,21 @@ test("shared NPC source contexts invalidate raw models and keys on content and s
         assert.notEqual(f.loader.getContextKey(), beforeCustom);
         assert.equal(models.size, 0);
         models.set(1, new Model());
+        const beforeSampled = f.loader.getContextKey();
+        assert.equal(f.loader.getContextKey(), beforeSampled, "an unchanged context returns the same key");
+        SampledAnimationRegistry.revision++;
+        assert.notEqual(f.loader.getContextKey(), beforeSampled);
+        assert.equal(models.size, 0);
+        models.set(1, new Model());
         const beforeLoader = f.loader.getContextKey();
         (f.loader.getModelLoader()!.modelLoader as any).revision = 2;
         assert.notEqual(f.loader.getContextKey(), beforeLoader);
         assert.equal(models.size, 0);
-    } finally { CustomModelRegistry.revision = revision; f.queue.dispose(); }
+    } finally {
+        CustomModelRegistry.revision = revision;
+        SampledAnimationRegistry.revision = sampledRevision;
+        f.queue.dispose();
+    }
 });
 
 test("transient worker failures remain retryable and missing configuration never falls back to synchronous baking", async t => {

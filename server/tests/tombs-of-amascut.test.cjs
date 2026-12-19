@@ -1034,10 +1034,13 @@ test("Zebak (Wiki, captures): rocks wear down, the first roar breaks the jugs, c
   const { Location } = require('../dist/game/model/Location');
   const hits = new Map();
   const mob = (name, x, y, hp = 100) => ({
-    name, hp, max: hp, loc: new Location(x, y, 0), transform: -1,
+    name, hp, max: hp, loc: new Location(x, y, 0), transform: -1, tick: [],
     getHitpoints() { return this.hp; }, setHitpoints(v) { this.hp = v; },
     getMaxHitpoints() { return this.max; }, getLocation() { return this.loc; },
     getCombat: () => ({ getHitQueue: () => ({ addPendingDamage: (list) => hits.set(name, (hits.get(name) ?? 0) + list.reduce((s, h) => s + h.getDamage(), 0)) }) }),
+    // A hit that lands on its own tick, as the engine's own decrementHealth + addTickHit pair.
+    decrementHealth(hit) { hit.setHealthLost(Math.min(this.hp, hit.getDamage())); this.hp = Math.max(0, this.hp - hit.getDamage()); return hit; },
+    addTickHit(hit) { this.tick.push(hit); },
     setNpcTransformationId(id) { this.transform = id; },
     getPrayerActive: () => [],
     performGraphic: noop,
@@ -1051,7 +1054,8 @@ test("Zebak (Wiki, captures): rocks wear down, the first roar breaks the jugs, c
   room.challengePlayers = () => [player];
   const player = mob('player', 3930, 5408, 99);
 
-  // Each roar wave takes 50 off every rock (Wiki); the first breaks every jug a tick later (223/00014 T+38).
+  // Each roar wave takes 50 off every rock (Wiki); the first shows every jug its 5 on its own tick
+  // and breaks it a tick later (223/00014 T+38).
   const rock = mob('rock', 3927, 5410, 150);
   const jug = mob('jug', 3935, 5410, 20);
   room.boulders = [rock];
@@ -1059,6 +1063,9 @@ test("Zebak (Wiki, captures): rocks wear down, the first roar breaks the jugs, c
   room.scream(true);
   room.scream(false);
   assert.equal(hits.get('rock'), 100);
+  assert.equal(jug.tick.length, 1, "the jug's 5 is on the wave's own tick, not queued behind it");
+  assert.equal(jug.tick[0].getDamage(), 5);
+  assert.equal(jug.tick[0].getSplatType(true), 17, "live's `hit id=17 value=5`");
   assert.equal(jug.broken, true);
 
   // A cloud loses 2 for each tile it moves.
@@ -3968,5 +3975,3587 @@ test('Ba-Ba routefinds: the body her room creates carries the smart-pathing flag
   assert.equal(spawned[0].hasFlag(Combat.SMART_PATHING_FLAG), true,
     'which chases through the route finder, rebuilt every tick, so what stands in her lane is walked round '
     + 'instead of stopping the engine’s one-checkpoint chase against it');
+});
+})();
+(() => {
+
+// ---------------------------------------------------------------- Path of Scabaras and Kephri
+
+/**
+ * The room class a ToA room unit registers, taken off its own `register` so the tests exercise the
+ * real prototype: the room units hand themselves to `Raid.registerRoom` as they attach.
+ */
+function toaRoomClass(module, key, coreOverride = null) {
+  const { PluginManager } = require('../dist/plugins/PluginManager');
+  const State = require('../plugins/minigames/toa/RaidState.TombsOfAmascut');
+  const Shared = require('../plugins/minigames/toa/Shared.TombsOfAmascut');
+  CachePipeline.initialize();
+  const core = coreOverride ?? PluginManager.getCoreApi();
+  Shared.bind({ core, emitCustomEvent: () => {} });
+  const registered = new Map();
+  const hooks = {};
+  const each = {};
+  const original = State.registerRoom;
+  State.registerRoom = (roomKey, roomClass) => {
+    registered.set(roomKey, roomClass);
+    original(roomKey, roomClass);
+  };
+  const noop = () => {};
+  const api = new Proxy({ core, emitCustomEvent: noop }, {
+    get: (target, name) => (name in target ? target[name] : (...args) => {
+      if (typeof name === 'string' && name.startsWith('on') && typeof args[0] === 'function') {
+        hooks[name] = args[0];
+        (each[name] ??= []).push(args[0]);
+      }
+      if (name === 'registerNpcCombatMethodProvider') hooks.methods = [...(hooks.methods ?? []), args];
+      return noop();
+    }),
+  });
+  try {
+    module(api);
+  } finally {
+    State.registerRoom = original;
+  }
+  const roomClass = registered.get(key);
+  assert.ok(roomClass, `${key} is registered`);
+  return { roomClass, hooks, each, Shared };
+}
+
+/** A player whose tile, distance and packets a room can read (a `core.Location` where it matters). */
+function roomPlayer(name, x, y) {
+  const { Location } = require('../dist/plugins/PluginManager').PluginManager.getCoreApi();
+  const player = boardPlayer(name, { x, y });
+  Object.assign(player, {
+    isPlayer: () => true,
+    isRegistered: () => true,
+    getAsPlayer() { return player; },
+    getLocation: () => new Location(x, y, 0),
+    performAnimation() {}, performGraphic() {}, forceChat() {},
+    getCombat: () => ({ reset() {}, getHitQueue: () => ({ addPendingDamage() {} }), getTarget: () => null }),
+    getSize: () => 1,
+    getHitpoints: () => 99,
+    getSkillManager: () => ({ getMaxLevel: () => 99, getCombatLevel: () => 126 }),
+  });
+  return player;
+}
+
+/** A boss or scarab whose every client-visible call is recorded. */
+function npcStub(x, y, id = 1) {
+  const { Location } = require('../dist/plugins/PluginManager').PluginManager.getCoreApi();
+  const seen = { animations: [], graphics: [], flags: new Map(), interactions: [], teleports: [], moved: [], bars: [], removedBars: [], forms: [] };
+  const npc = {
+    seen, id, __toa: true,
+    getLocation: () => new Location(x, y, 0),
+    getId: () => id,
+    getSize: () => 1,
+    getIndex: () => 1,
+    isPlayer: () => false,
+    isRegistered: () => true,
+    getHitpoints: () => 100,
+    getMaxHitpoints: () => 100,
+    setHitpoints: (value) => (seen.hitpoints = value),
+    getDefenceLevel: () => 80,
+    getMovementQueue: () => ({ size: () => 0, setBlockMovement() {}, reset() {} }),
+    getCombat: () => ({ reset() {}, getTarget: () => null, attack() {} }),
+    performAnimation: (animation) => seen.animations.push(animation.getId()),
+    performGraphic: (graphic) => seen.graphics.push(graphic.getId()),
+    setFlag: (key, value = true) => seen.flags.set(key, value),
+    setMobileInteraction: (mobile) => seen.interactions.push(mobile),
+    holdFaceTile: (tile) => { seen.heldTile = tile; if (tile) seen.aims = (seen.aims ?? 0) + 1; },
+    faceTile: (tile) => seen.facedTile = tile,
+    telejump: (tile) => seen.teleports.push([tile.getX(), tile.getY()]),
+    moveTo: (tile) => seen.moved.push([tile.getX(), tile.getY()]),
+    setHealthBar: (bar) => seen.bars.push(bar),
+    removeHeadbar: (bar) => seen.removedBars.push(bar),
+    setNpcTransformationId: (form) => seen.forms.push(form),
+    setUntargetable: (value) => (seen.untargetable = value), setVisible() {}, setDefenceLevel() {},
+    setMaxHitpoints() {}, showHitsplat(...args) { seen.splats = [...(seen.splats ?? []), args]; },
+  };
+  return npc;
+}
+
+/**
+ * A room off the real prototype with the plumbing a tick uses stubbed: nothing is spawned into the
+ * world, and a `later` runs when the test asks for it.
+ */
+function roomFixture(module, key, players = []) {
+  const { roomClass, hooks, Shared } = toaRoomClass(module, key);
+  const room = Object.create(roomClass.prototype);
+  const objects = [];
+  Object.assign(room, {
+    stage: 'started',
+    destroyed: false,
+    raid: { players, settings: { isActive: () => false }, pathLevels: [0, 0, 0, 0] },
+    def: { key, path: 'SCABARAS', spawn: { x: 3549, y: 5406, z: 0 } },
+    teamSize: Math.max(1, players.length),
+    objects,
+    timed: [],
+    deaths: [],
+    spawned: [],
+    eggs: new Set(),
+    agile: new Set(),
+    swarms: new Set(),
+    overlords: new Set(),
+    setObject: (id, tile, type = 10, face = 0) => objects.push([id, tile.x ?? tile.getX(), tile.y ?? tile.getY(), type, face]),
+    spawn: (id, tile) => { const npc = npcStub(tile.x, tile.y, id); room.spawned.push(npc); return npc; },
+    despawn: (npc) => room.deaths.push(npc),
+    later: (ticks, action) => { room.timed.push({ ticks, action }); return action; },
+    challengePlayers: (filter = () => true) => players.filter((player) => filter(player)),
+    roomPlayers: () => players,
+    inChallenge: () => true,
+    pathLevel: () => 0,
+    hudValues: () => ({}),
+  });
+  return { room, hooks, Shared, players };
+}
+
+test('a lights plate’s 6561 is a synth on the player who stepped on it, not a positioned sound (Path of Scabaras)', (t) => {
+  const Scabaras = require('../plugins/minigames/toa/Scabaras.TombsOfAmascut');
+  const player = roomPlayer('puzzler', 3540, 5284);
+  const { room, Shared } = roomFixture(Scabaras, 'SCABARAS_PUZZLE', [player]);
+  Object.assign(room, {
+    lights: [false, false, false, false, false, false, false, false],
+    completed: [false, false, false, false],
+    rotation: ['LIGHT', 'MEMORY', 'SUM', 'PILLAR'],
+    canUse: () => true,
+    toggleLight: () => {},
+  });
+  player.sent.length = 0;
+  const plate = { getX: () => 3540, getY: () => 5284, getZ: () => 0 };
+  assert.equal(room.stepLight(player, plate, false), true);
+  // Live: `synth_sound 6561` at the lights plate (243/930108 ticks 608 and 609, the second beside the
+  // completion's 2655); the positioned 6561s belong to the memory flash, the obelisk and the matched pair.
+  assert.equal(player.sent.filter(([key]) => key === 'sendAreaSound').length, 0, 'nothing positioned at the plate');
+  assert.equal(player.sent.filter(([key, id]) => key === 'sendSound' && id === 6561).length, 1,
+    'one synth 6561 on the player who stepped');
+});
+
+test('an addition plate’s 6561 is a synth on the player who stepped, for a step and for the one that completes it (Path of Scabaras)', (t) => {
+  const Scabaras = require('../plugins/minigames/toa/Scabaras.TombsOfAmascut');
+  const player = roomPlayer('adder', 3540, 5284);
+  const { room } = roomFixture(Scabaras, 'SCABARAS_PUZZLE', [player]);
+  Object.assign(room, {
+    completed: [false, false, false, false],
+    rotation: ['LIGHT', 'MEMORY', 'SUM', 'PILLAR'],
+    canUse: () => true,
+    complete: () => {},
+    setSumLights: () => {},
+    sum: 0,
+    sumGoal: 3,
+  });
+  const base = room.base('SUM');
+  // SUM_OFFSETS[0] is the value-1 plates and [1] the value-2 ones: 1 is a step short of 3, then 2 completes it.
+  const plate = (dx, dy) => ({ getX: () => base.x + dx, getY: () => base.y + dy, getZ: () => 0 });
+  player.sent.length = 0;
+  assert.equal(room.stepSum(player, plate(1, 1)), true);
+  assert.equal(room.stepSum(player, plate(2, 2)), true);
+  assert.equal(room.sum, 3, 'the second step reached the goal');
+  assert.equal(player.sent.filter(([key]) => key === 'sendAreaSound').length, 0, 'nothing positioned at either plate');
+  assert.equal(player.sent.filter(([key, id]) => key === 'sendSound' && id === 6561).length, 2,
+    'a synth 6561 on the player for each of the two steps, as live sends one per sum step (227/01852)');
+});
+
+test('a matched pair plays 6561 at both its tiles, and the last pair sends no found_gem', (t) => {
+  const Scabaras = require('../plugins/minigames/toa/Scabaras.TombsOfAmascut');
+  const player = roomPlayer('matcher', 3571, 5274);
+  const { room } = roomFixture(Scabaras, 'SCABARAS_PUZZLE', [player]);
+  Object.assign(room, {
+    matchNorth: [0, 1, 2, 3, 4, 5, 6, 7, 8], matchSouth: [0, 1, 2, 3, 4, 5, 6, 7, 8],
+    matched: new Set(), matchPending: true, northPick: 4, southPick: 4,
+  });
+  player.sent.length = 0;
+  room.resolveMatch(player);
+  const area = player.sent.filter(([key]) => key === 'sendAreaSound');
+  assert.deepEqual(area.map(([, id, x, y, , , , range]) => [id, x, y, range]),
+    [[6561, 3571, 5286, 3], [6561, 3571, 5274, 3]],
+    'one 6561 at each of the pair’s two tiles, range 3');
+  assert.equal(player.sent.filter(([key, id]) => key === 'sendSound' && id === 2655).length, 0,
+    'a matched pair is its two positioned sounds, never found_gem');
+
+  // The fifth pair ends the room: the message, the open exit and no found_gem either.
+  room.matched = new Set([0, 1, 2, 3, 4, 5, 6, 7]);
+  room.northPick = 8;
+  room.southPick = 8;
+  room.matchPending = true;
+  player.sent.length = 0;
+  player.messages.length = 0;
+  room.resolveMatch(player);
+  assert.deepEqual(player.messages, ['@mes_hl_gre@Puzzle 5 has been completed!'],
+    'the message in live’s own colour form, with no closing tag (692 ends at the bare words)');
+  assert.equal(player.sent.filter(([key, id]) => key === 'sendSound' && id === 2655).length, 0,
+    'live sends no found_gem for Puzzle 5 (5 of 5 captures)');
+  assert.equal(player.sent.filter(([key, id]) => key === 'sendAreaSound' && id === 6561).length, 2,
+    'the pair’s two 6561s are the completion sound');
+});
+
+test('a clicked board tile turns on the tick the player walks up to it (Path of Scabaras)', (t) => {
+  // The whole click: a real loc on the room's own panel, the real click entry, the real pursuit, step and
+  // walk-to order, and the room's own registered route and interaction handlers. Live turns a picked tile
+  // on the tick the player steps beside it - 16 of 16 picks in one Expert capture - where the 12 tsps
+  // clicks that needed a walk turned it a tick later, and a mismatch flips both back a tick after.
+  const Scabaras = require('../plugins/minigames/toa/Scabaras.TombsOfAmascut');
+  const Raid = require('../plugins/minigames/toa/RaidState.TombsOfAmascut');
+  const Shared = require('../plugins/minigames/toa/Shared.TombsOfAmascut');
+  const { PluginManager } = require('../dist/plugins/PluginManager');
+  const { Player } = require('../dist/game/entity/impl/player/Player');
+  const { PlayerSession } = require('../dist/net/PlayerSession');
+  const { RegionManager } = require('../dist/game/collision/RegionManager');
+  const { ObjectManager } = require('../dist/game/entity/impl/object/ObjectManager');
+  const { GameObject } = require('../dist/game/entity/impl/object/GameObject');
+  const { Location } = require('../dist/game/model/Location');
+  const { ObjectActionPacketListener } = require('../dist/net/packet/impl/ObjectActionPacketListener');
+  const { TaskManager, World } = PluginManager.getCoreApi();
+
+  const BUTTON = 45359;   // toa_scabaras_memorygame_button4, the down face this pick turns up
+  const TILE = 45368;     // ..._tile4, the face a key 3 shows, at the north board's offset (1,3)
+  const AT = { x: 3569, y: 5286 };
+  const FROM = { x: 3563, y: 5286 };
+  CachePipeline.initialize();
+  RegionManager.init();
+  RegionManager.loadMapFiles(AT.x, AT.y);
+  const object = new GameObject(BUTTON, new Location(AT.x, AT.y, 0), 22, 1, null);
+  ObjectManager.register(object, true);
+  t.after(() => ObjectManager.deregister(object, true));
+
+  // The room's registered handlers, taken as `register` hands them over, then installed on the real
+  // manager so the engine's click, route and interaction dispatch reach them.
+  const interact = new Map();
+  const onObject = Shared.onObject;
+  Shared.onObject = (api, names, handler) => { for (const name of [].concat(names)) interact.set(name, handler); };
+  const { each } = toaRoomClass(Scabaras, 'SCABARAS_PUZZLE');
+  Shared.onObject = onObject;
+  const { room } = roomFixture(Scabaras, 'SCABARAS_PUZZLE', []);
+  Object.assign(room, {
+    matchNorth: [0, 1, 2, 3, 4, 5, 6, 7, 8], matchSouth: [0, 1, 2, 3, 4, 5, 6, 7, 8],
+    matched: new Set(), matchPending: false, northPick: -1, southPick: 5,
+  });
+  t.mock.method(Raid, 'roomOf', () => room);
+  const changes = [];
+  let now = 0;
+  room.setObject = (id, tile, type = 10, face = 0) => {
+    changes.push({ tick: now, id, at: [tile.x ?? tile.getX(), tile.y ?? tile.getY()], type, face });
+  };
+  const api = PluginManager.createApi('ScabarasBoardArrivalTest');
+  api.onObjectInteraction(interact.get('Tile'));
+  // The room registers two route hooks (the board's tiles and the shortcuts): install both, as `register` does.
+  assert.equal(each.onObjectRoute.length, 2, 'the room hooks the route twice');
+  for (const hook of each.onObjectRoute) api.onObjectRoute(hook);
+
+  // A real session, so the movement queue, the pursuit and the walk-to pass are the engine's own.
+  const channel = { kind: 'test', remoteAddress: '127.0.0.1', isOpen: () => true, send: () => true, close() {}, onData() {}, onError() {}, onClose() {} };
+  const session = new PlayerSession(channel);
+  const player = new Player(session, new Location(FROM.x, FROM.y, 0));
+  session.setPlayer(player);
+  player.setIndex(1352);
+  player.setUsername('plate');
+  player.setAttribute('bot-skip-persistence', true);
+  player.setNeedsPlacement(false);
+  player.setRegistered(true);
+  t.mock.method(session, 'isTileInScene', () => true);
+  t.mock.method(World, 'forEachNetworkPlayer', () => {});
+  t.after(() => {
+    TaskManager.cancelTasks(player.getIndex());
+    player.setRegistered(false);
+  });
+
+  const beside = () => Math.max(Math.abs(player.getLocation().getX() - AT.x), Math.abs(player.getLocation().getY() - AT.y)) <= 1;
+  const distances = [];
+  const tickOnce = () => {
+    now += 1;
+    const queue = player.getMovementQueue();
+    queue.beginCycle();
+    queue.processEntityPursuit();
+    if (queue.hasPendingWork()) queue.process();
+    TaskManager.processWalkTo(player.getIndex());
+    TaskManager.process();
+    distances.push(beside() ? 0 : 9);
+    player.resetUpdating();
+  };
+  const arrivalTick = () => distances.findIndex((distance) => distance === 0) + 1;
+
+  new ObjectActionPacketListener().executeAction(player, BUTTON, AT.x, AT.y, 1);
+  assert.equal(player.getMovementQueue().hasRoute(), true, 'the click walks him to the board');
+  for (let tick = 0; tick < 9 && changes.length === 0; tick++) tickOnce();
+
+  assert.equal(changes.length, 1, 'the pick turned one tile');
+  assert.deepEqual(changes[0].at, [AT.x, AT.y], 'the face goes into the tile that was clicked');
+  assert.equal(changes[0].id, TILE, 'as the key-3 face up, which is what the client is sent');
+  assert.equal(changes[0].tick, arrivalTick(),
+    'on the tick he first stands beside it, as live: not the tick after, which is where the walks on tsps landed');
+
+  // The other side already held a different key: both faces go back down a tick after the pick.
+  assert.deepEqual(room.timed.map(({ ticks }) => ticks), [1], 'the mismatch resolves a tick later, as live');
+  changes.length = 0;
+  room.timed.shift().action();
+  assert.deepEqual(changes.map(({ id, at }) => [id, at]).sort(), [[45359, [3569, 5286]], [45361, [3573, 5274]]].sort(),
+    'the clicked tile and the other side’s pick both back down');
+});
+
+test('a mismatch flips both tiles back with 6554 at each tile (Path of Scabaras)', (t) => {
+  const Scabaras = require('../plugins/minigames/toa/Scabaras.TombsOfAmascut');
+  const player = roomPlayer('misser', 3571, 5274);
+  const { room } = roomFixture(Scabaras, 'SCABARAS_PUZZLE', [player]);
+  Object.assign(room, {
+    matchNorth: [0, 1, 2, 3, 4, 5, 6, 7, 8], matchSouth: [8, 7, 6, 5, 4, 3, 2, 1, 0],
+    matched: new Set(), matchPending: true, northPick: 4, southPick: 5,
+  });
+  player.sent.length = 0;
+  room.resolveMatch(player);
+  const area = player.sent.filter(([key]) => key === 'sendAreaSound');
+  assert.deepEqual(area.map(([, id, x, y, , , , range]) => [id, x, y, range]),
+    [[6554, 3571, 5286, 3], [6554, 3569, 5274, 3]],
+    'plate_close at each tile that flipped back down');
+});
+
+test('a rockfall’s three sounds are positioned at the falling tiles (Path of Scabaras)', (t) => {
+  const Scabaras = require('../plugins/minigames/toa/Scabaras.TombsOfAmascut');
+  const player = roomPlayer('rocked', 3544, 5286);
+  const { room, Shared } = roomFixture(Scabaras, 'SCABARAS_PUZZLE', [player]);
+  Object.assign(room, { rotation: ['PILLAR', 'MEMORY', 'SUM', 'LIGHT'] });
+  t.mock.method(Shared, 'floorFree', () => false);
+  player.sent.length = 0;
+  room.pillarRockfall();
+  const area = player.sent.filter(([key]) => key === 'sendAreaSound')
+    .map(([, id, x, y, , , delay, range]) => [id, x, y, delay, range]);
+  assert.deepEqual(area.map(([id, , , delay, range]) => [id, delay, range]),
+    [[6575, 0, 6], [6556, 180, 6], [4459, 155, 3]],
+    'the rumble and the landing range 6, the fall itself range 3, delays as the capture has them');
+  assert.deepEqual([area[0][1], area[0][2]], [area[1][1], area[1][2]], 'the landing is at the tile that rumbled');
+  assert.equal(player.sent.filter(([key]) => key === 'sendSound').length, 0, 'none of the three on the player');
+});
+
+test('the puzzle scarab’s fireball flies at live’s height, not four times it (Path of Scabaras)', () => {
+  const Scabaras = require('../plugins/minigames/toa/Scabaras.TombsOfAmascut');
+  const launched = [];
+  const { PluginManager } = require('../dist/plugins/PluginManager');
+  const real = PluginManager.getCoreApi();
+  class FakeProjectile {
+    static createProjectile(from, to, id, delay, speed, startHeight, endHeight) {
+      launched.push({ id, delay, speed, startHeight, endHeight });
+      return { sendProjectile() {} };
+    }
+    static arrivalCycles() { return 51; }
+  }
+  const { hooks } = toaRoomClass(Scabaras, 'SCABARAS_PUZZLE', { ...real, Projectile: FakeProjectile });
+  const [, method] = hooks.methods.find(([id]) => id === real.NpcIdentifiers.SCARAB);
+  const npc = npcStub(3534, 5286, real.NpcIdentifiers.SCARAB);
+  const target = roomPlayer('shot', 3540, 5286);
+  new method().start(npc, target);
+  assert.equal(launched.length, 1, 'one fireball');
+  assert.deepEqual(launched.map(({ startHeight, endHeight }) => [startHeight * 4, endHeight * 4]), [[11, 22]],
+    'the capture’s 11 to 22 on the wire: the code’s quarter values go out as live’s, where 44/88 was four times too high');
+});
+
+test('Kephri turns to the player’s tile, the spitter walks at him, the arcane holds her centre', (t) => {
+  const Kephri = require('../plugins/minigames/toa/Kephri.TombsOfAmascut');
+  const player = roomPlayer('faced', 3553, 5411);
+  const { room, Shared } = roomFixture(Kephri, 'SCABARAS_BOSS', [player]);
+  room.kephri = npcStub(3549, 5406, 11719);
+  room.faceKephri([player]);
+  // Live's own wire form for her, kept: a tile aimed at where the player stood when the tick ran, held
+  // and re-sent on every awake tick, repeats included (220 of its 302 `facing coord=` repeat the last
+  // tile, 82 change it). tsps's own run sent 172 repeats of 244, so the awake aim already matched and
+  // stays as it is.
+  assert.deepEqual([room.kephri.seen.heldTile.getX(), room.kephri.seen.heldTile.getY()], [3553, 5411],
+    'a held tile facing at the player’s own tile');
+  assert.deepEqual(room.kephri.seen.interactions, [], 'and no entity facing, which live sends on 40 ticks only');
+  player.hitpoints = 99;
+  room.faceKephri([roomPlayer('moved', 3551, 5413)]);
+  assert.deepEqual([room.kephri.seen.heldTile.getX(), room.kephri.seen.heldTile.getY()], [3551, 5413],
+    're-aimed as he walks, as live’s every-tick `facing coord=` does');
+
+  // The spitter's 26 entity facings are live's, and it walks to him: live took it from (3556,5413) to
+  // (3553,5413) with the player on (3553,5411), i.e. it steps from three to five tiles out, inside its reach.
+  const routes = [];
+  t.mock.method(Shared.core().PathFinder, 'calculateEntityRoute', (npc, target, range) => routes.push(range));
+  const spitter = npcStub(3556, 5413, 11725);
+  room.tickSpitter(spitter, { attackTicks: 3 }, [player]);
+  assert.equal(spitter.seen.flags.get('interaction:keep'), true,
+    'interaction:keep, without which the engine drops the interaction past two tiles');
+  assert.deepEqual(spitter.seen.interactions, [player], 'and the player as its entity facing');
+  assert.deepEqual(routes, [2],
+    'and it walks whatever the distance, stopping the two tiles out live’s own life ended on');
+
+  // The arcane faces her centre and no one: 8 facing coord=(3551,5408) in live, no facing player=.
+  const arcane = npcStub(3556, 5401, 11726);
+  room.tickArcane(arcane, { kind: 'arcane', chargeDelay: 5, charges: 0, tileIndex: 1, flying: 0, hits: 0 }, [player]);
+  assert.deepEqual([arcane.seen.heldTile.getX(), arcane.seen.heldTile.getY()], [3551, 5408],
+    'a held tile facing at her centre');
+  assert.deepEqual(arcane.seen.interactions, [], 'and no entity facing of the player');
+  assert.equal(arcane.seen.flags.has('interaction:keep'), false, 'nor the flag only the spitter needs');
+});
+
+test('she faces nobody while she sleeps, and her aim comes back with her first attack (Kephri)', (t) => {
+  const Kephri = require('../plugins/minigames/toa/Kephri.TombsOfAmascut');
+  const player = roomPlayer('slept', 3553, 5411);
+  const { room, Shared } = roomFixture(Kephri, 'SCABARAS_BOSS', [player]);
+  t.mock.method(Shared, 'tileProjectile', () => 0);
+  t.mock.method(Shared.core().PathFinder, 'calculateWalkRoute', () => {});
+  // The room's own build, so the aim and the sleep clocks are the ones the room starts with.
+  room.build();
+
+  // Live sends no facing block at all in the 57 and 54 ticks of her two sleeps (0 of the 111), where
+  // tsps re-aimed a tile on 54 and 51 of them; her last aim is on the downing tick itself.
+  const facings = () => room.kephri.seen.aims;
+  room.tick();
+  assert.equal(facings(), 1, 'up and awake: one tile aimed at the player, on her first tick');
+  room.shieldTicks = 40;
+  room.tick();
+  assert.equal(facings(), 2, 'the downing tick keeps live’s one last aim (780, 906)');
+  assert.equal(room.aiming, false, 'and her aim is off from there');
+  for (let tick = 0; tick < 5; tick++) room.tick();
+  assert.equal(facings(), 2, 'asleep: not one facing block over five ticks, where live sends none of 111');
+  const drop = room.timed.find(({ ticks }) => ticks === 1);
+  room.timed.length = 0;
+  drop.action();
+  assert.equal(room.kephri.seen.heldTile, null,
+    'and the held tile is dropped a tick after the downing, so a viewer arriving mid-sleep is added facing nothing');
+
+  // The wake itself sends nothing either: live's next facing after a wake is on her first auto, seven
+  // ticks later (831 -> 838, 954 -> 961), so the aim restarts with the attack and not with the wake.
+  room.shieldTicks = 1;
+  room.tick();
+  assert.equal(facings(), 2, 'the wake tick sends no facing');
+  assert.equal(room.kephri.seen.heldTile, null, 'nor leaves a tile to be added facing');
+  let ticksAfterWake = 0;
+  while (room.aiming !== true && ticksAfterWake < 20) {
+    room.tick();
+    ticksAfterWake += 1;
+  }
+  assert.equal(room.aiming, true, 'and the aim returns');
+  assert.equal(facings(), 3, 'with one face-tile block, on that tick');
+  assert.ok(ticksAfterWake > 1, 'not on the tick after the wake, but with an attack of hers');
+});
+
+test('her shield flickers on live’s three-tick cycle: alive up, dead asleep (Kephri)', (t) => {
+  const Kephri = require('../plugins/minigames/toa/Kephri.TombsOfAmascut');
+  const { room } = roomFixture(Kephri, 'SCABARAS_BOSS', []);
+  room.kephri = npcStub(3549, 5406, 11719);
+  room.shieldGraphicTicks = 3;
+  room.shieldTicks = 0;
+  for (let i = 0; i < 9; i++) room.tickShieldGraphic();
+  assert.deepEqual(room.kephri.seen.graphics, [2141, 2141, 2141], 'every third tick while awake');
+  room.shieldTicks = 20;
+  room.kephri.seen.graphics.length = 0;
+  for (let i = 0; i < 3; i++) room.tickShieldGraphic();
+  assert.deepEqual(room.kephri.seen.graphics, [2142], 'and the dead shield while she sleeps');
+});
+
+test('going down and waking play the shield’s death and reform, and the enraged bar (Kephri)', (t) => {
+  const Kephri = require('../plugins/minigames/toa/Kephri.TombsOfAmascut');
+  const player = roomPlayer('sleeper', 3551, 5411);
+  const { room } = roomFixture(Kephri, 'SCABARAS_BOSS', [player]);
+  room.kephri = npcStub(3549, 5406, 11721);
+  room.spawnOverlord = () => {};
+  room.dungAttack = () => {};
+  room.raid.hitpointFactor = () => 1;
+  room.phase = 0;
+  room.onDowned();
+  assert.deepEqual(room.kephri.seen.graphics, [2143], 'shield death on the downing tick');
+  // The clock keeps running across the transition and the transition is one of its slots: live's
+  // shield death is three ticks after its last alive flicker and the first dead one three after it.
+  room.kephri.seen.graphics.length = 0;
+  for (let i = 0; i < 3; i++) room.tickShieldGraphic();
+  assert.deepEqual(room.kephri.seen.graphics, [], 'no dead flicker inside the transition’s own three ticks');
+  room.tickShieldGraphic();
+  assert.deepEqual(room.kephri.seen.graphics, [2142], 'the dead shield three ticks after the death graphic');
+
+  room.swarms = new Set();
+  room.medic = false;
+  room.shieldTicks = 1;
+  room.tickShield();
+  assert.deepEqual(room.kephri.seen.graphics, [2142, 2144], 'shield reform on the wake');
+  room.kephri.seen.graphics.length = 0;
+  for (let i = 0; i < 2; i++) room.tickShieldGraphic();
+  assert.deepEqual(room.kephri.seen.graphics, [], 'nor an alive flicker right after the reform');
+  room.tickShieldGraphic();
+  assert.deepEqual(room.kephri.seen.graphics, [2141], 'the alive shield three ticks after the reform');
+  room.kephri.seen.graphics.length = 0;
+
+  room.phase = 2;
+  room.onDowned();
+  assert.deepEqual(room.kephri.seen.graphics.at(-1), 2143, 'and at the third downing');
+  assert.deepEqual(room.kephri.seen.bars.at(-1), { id: 21, width: 140 }, 'the enraged form takes bar 21');
+});
+
+test('the overlords of the second intermission come arcane, spitter, soldier, with bar 17 (Kephri)', (t) => {
+  const Kephri = require('../plugins/minigames/toa/Kephri.TombsOfAmascut');
+  const player = roomPlayer('summoner', 3551, 5411);
+  const { room } = roomFixture(Kephri, 'SCABARAS_BOSS', [player]);
+  room.kephri = npcStub(3549, 5406, 11720);
+  room.moreOverlords = true;
+  room.phase = 1;
+  const order = [];
+  room.spawnOverlord = (kind) => order.push(kind);
+  room.onDowned();
+  for (const { action } of [...room.timed]) action();
+  assert.deepEqual(order, ['arcane', 'spitting', 'soldier'],
+    'live: the arcane on the downing tick, the spitter one later, the soldier two after');
+  assert.deepEqual(room.timed.map(({ ticks }) => ticks), [1, 2],
+    'the arcane on the downing tick itself, the rest a tick apart');
+
+  const soldier = npcStub(3556, 5407, 11724);
+  room.spawn = () => soldier;
+  delete room.spawnOverlord;
+  room.spawnOverlord('soldier');
+  assert.deepEqual(soldier.seen.bars, [{ id: 17, width: 60 }], 'the overlords take bar 17');
+  assert.equal(soldier.seen.flags.get('combat:smart-pathing'), true,
+    'and it chases through the route finder: the engine’s naive chase left it stuck behind the dung 20 and 30 ticks');
+});
+
+test('a heal shows the shield regaining, as live’s heal splat does (Kephri)', (t) => {
+  const Kephri = require('../plugins/minigames/toa/Kephri.TombsOfAmascut');
+  const { room } = roomFixture(Kephri, 'SCABARAS_BOSS', []);
+  room.phase = 1;
+  room.kephri = npcStub(3549, 5406, 11720);
+  let hitpoints = 100;
+  room.kephri.getHitpoints = () => hitpoints;
+  room.kephri.setHitpoints = (value) => { hitpoints = value; };
+  room.kephri.getMaxHitpoints = () => 410;
+  room.raid.failTask = () => {};
+  const healed = room.heal(0.08, 0.11);
+  assert.ok(healed > 0, 'the swarm heals her');
+  assert.deepEqual(room.kephri.seen.splats.at(-1), [healed, { mine: 11, others: 11 }],
+    'a heal splat (id 11) with the amount, where tsps healed silently');
+
+  room.phase = 3;
+  room.kephri.seen.splats = [];
+  assert.equal(room.heal(0.08, 0.11), 0, 'her final phase takes no healing');
+  assert.deepEqual(room.kephri.seen.splats, [], 'and shows no splat');
+});
+
+test('her auto plays 6435, and the fall 5896 as a positioned sound at her centre (Kephri)', (t) => {
+  const Kephri = require('../plugins/minigames/toa/Kephri.TombsOfAmascut');
+  const player = roomPlayer('attacked', 3551, 5411);
+  const { room, Shared } = roomFixture(Kephri, 'SCABARAS_BOSS', [player]);
+  room.kephri = npcStub(3549, 5406, 11719);
+  room.shieldTicks = 0;
+  room.falling = () => {};
+  t.mock.method(Shared, 'tileProjectile', () => 0);
+  player.sent.length = 0;
+  room.regularAttack([player]);
+  assert.deepEqual(room.kephri.seen.animations, [9577], 'her throw animation');
+  assert.deepEqual(player.sent.filter(([key]) => key === 'sendSound').map(([, id]) => id), [6435],
+    'the attack sound she never had');
+  for (const { action } of [...room.timed]) action();
+  assert.deepEqual(player.sent.filter(([key]) => key === 'sendAreaSound').map(([, id, x, y, , , , range]) => [id, x, y, range]),
+    [[5896, 3551, 5408, 12]], 'the falling fireball’s sound at her centre, range 12');
+});
+
+test('an explosion’s sound plays once per event, and a bomber draws its 2148 with one of the four bursts (Kephri)', (t) => {
+  const Kephri = require('../plugins/minigames/toa/Kephri.TombsOfAmascut');
+  const player = roomPlayer('bombed', 3550, 5410);
+  const { room } = roomFixture(Kephri, 'SCABARAS_BOSS', [player]);
+  room.dead = false;
+  room.aerialAssault = false;
+  room.raid.damageFactor = () => 1;
+  room.raid.hitpointFactor = () => 1;
+  room.raid.failTask = () => {};
+  room.fireballHit = () => {};
+  const graphics = [];
+  room.graphic = (id, tile, delay, height) => graphics.push([id, tile.x, tile.y, height, delay]);
+  room.later = (ticks, action) => { action(); return action; };
+
+  room.falling(() => ({ from: { x: 3551, y: 5408, z: 0 }, id: 2266, cycles: 90, startHeight: 62, endHeight: 2 }),
+    1446, 3, null, 'Kephri\'s attack');
+  const sounds = player.sent.filter(([key]) => key === 'sendAreaSound').map(([, id, x, y, , , , range]) => [id, x, y, range]);
+  assert.deepEqual(sounds, [[6475, 3550, 5410, 6]], 'one impact sound at the tile it lands on, range 6');
+  const blasts = () => graphics.filter(([id]) => id !== 1446 && id !== 1447);
+  assert.equal(blasts().length, 1, 'and the fireball’s blast once, without Aerial Assault');
+
+  graphics.length = 0;
+  player.sent.length = 0;
+  room.aerialAssault = true;
+  room.bombers();
+  // Live pairs every bomber's 2148 with one of 2156-2159 on the same tile, delay 1, height 38 (243/930108
+  // ticks 792, 804, 816, 828, 918, 930, 942 and 954, all eight), and nothing on the eight tiles round it.
+  const [kamikaze, burst, ...rest] = blasts();
+  assert.equal(rest.length, 0, 'two graphics for the event, where tsps drew one on all nine tiles');
+  assert.equal(kamikaze[0], 2148);
+  assert.ok([2156, 2157, 2158, 2159].includes(burst[0]), 'one of the four bursts');
+  assert.deepEqual([burst[1], burst[2], burst[3], burst[4]], [kamikaze[1], kamikaze[2], 38, 1],
+    'on the bomber’s tile, at its height, at delay 1');
+  assert.equal(kamikaze[3], 38);
+  assert.equal(graphics.length, 11, 'the nine shadows stay: only the blast is two');
+  assert.equal(player.sent.filter(([key, id]) => key === 'sendAreaSound' && id === 6475).length, 1,
+    'and one impact sound');
+});
+
+test('the bomber’s arc flies at live’s height, not four times it (Kephri)', (t) => {
+  const Kephri = require('../plugins/minigames/toa/Kephri.TombsOfAmascut');
+  const player = roomPlayer('arc', 3550, 5410);
+  const { room, Shared } = roomFixture(Kephri, 'SCABARAS_BOSS', [player]);
+  const launched = [];
+  t.mock.method(Shared, 'tileProjectile', (area, from, to, id, options) => { launched.push({ id, ...options }); return 4; });
+  room.aerialAssault = false;
+  room.raid.damageFactor = () => 1;
+  room.raid.hitpointFactor = () => 1;
+  room.raid.failTask = () => {};
+  room.fireballHit = () => {};
+  room.graphic = () => {};
+  room.later = (ticks, action) => action();
+  room.bombers();
+  assert.equal(launched.length, 1, 'one bomber per player');
+  assert.deepEqual([launched[0].startHeight * 4, launched[0].endHeight * 4], [450, 38],
+    'the capture’s 450 to 38 on the wire');
+});
+
+test('an egg lands with its own sound, and a killed egg is gone the next tick (Kephri)', (t) => {
+  const Kephri = require('../plugins/minigames/toa/Kephri.TombsOfAmascut');
+  const player = roomPlayer('egged', 3551, 5411);
+  const { room } = roomFixture(Kephri, 'SCABARAS_BOSS', [player]);
+  room.dung = new Set();
+  room.eggs = new Set();
+  player.sent.length = 0;
+  room.placeEgg({ x: 3551, y: 5404 }, false);
+  const egg = room.spawned.at(-1);
+  assert.deepEqual(player.sent.filter(([key]) => key === 'sendAreaSound').map(([, id, x, y, , , , range]) => [id, x, y, range]),
+    [[6446, 3551, 5404, 7]], '6446 at the tile it landed on, range 7');
+
+  room.timed.length = 0;
+  room.despawn = (npc) => room.deaths.push(npc);
+  room.eggBroken(egg);
+  assert.deepEqual(room.timed.map(({ ticks }) => ticks), [1], 'the egg leaves the tick after the hit');
+  assert.ok(!room.eggs.has(egg), 'and is out of the room’s eggs at once');
+  player.sent.length = 0;
+  for (const { action } of [...room.timed]) action();
+  assert.deepEqual(room.deaths, [egg], 'deleted, with no death animation (live: 3 of 3 samples)');
+  assert.deepEqual(player.sent.filter(([key]) => key === 'sendAreaSound').map(([, id]) => id), [6479],
+    'and 6479 where it stood');
+});
+
+test('a killed egg never runs the engine’s three-tick death (Kephri)', () => {
+  const Kephri = require('../plugins/minigames/toa/Kephri.TombsOfAmascut');
+  const { room, hooks } = roomFixture(Kephri, 'SCABARAS_BOSS', []);
+  room.despawn = () => {};
+  room.eggs = new Set();
+  const egg = npcStub(3551, 5404, 11728);
+  egg.__toaEgg = 'plain';
+  egg.__toaRoom = room;
+  const event = { npc: egg, preventDeath: false };
+  hooks.onNpcBeforeDeath(event);
+  assert.equal(event.preventDeath, true, 'the room removes the egg itself, on the tick after the hit');
+});
+
+test('a sleep of 54 wakes 54 ticks after the downing, and the first swarm comes six (Kephri)', (t) => {
+  const Kephri = require('../plugins/minigames/toa/Kephri.TombsOfAmascut');
+  const player = roomPlayer('timed', 3551, 5411);
+  const { room, Shared } = roomFixture(Kephri, 'SCABARAS_BOSS', [player]);
+  room.kephri = npcStub(3549, 5406, 11719);
+  room.kephri.getMaxHitpoints = () => 410;
+  room.medic = false;
+  t.mock.method(Shared, 'tileProjectile', () => 0);
+  t.mock.method(Shared.core().PathFinder, 'calculateEntityRoute', () => {});
+
+  // The room's own two clocks from the downing tick on: the first iteration is the tick she goes
+  // down on, which live counts as one of the sleep's own.
+  const runSleep = () => {
+    const swarms = [];
+    let tick = -1;
+    room.spawnSwarm = () => swarms.push(tick);
+    room.kephri.seen.graphics.length = 0;
+    do {
+      tick++;
+      room.tickShieldGraphic();
+      room.tickShield();
+    } while (!room.kephri.seen.graphics.includes(2144) && tick < 200);
+    return { wake: tick, firstSwarm: swarms[0] };
+  };
+
+  room.phase = 0;
+  room.onDowned();
+  assert.deepEqual(runSleep(), { wake: 54, firstSwarm: 6 },
+    'live wakes 51 ticks into a 51 sleep and its swarm lands six ticks in; the fitted 54 is kept, so 54');
+
+  room.phase = 1;
+  room.onDowned();
+  assert.deepEqual(runSleep(), { wake: 51, firstSwarm: 6 },
+    'the second sleep is the room’s fitted 51, and its swarm comes six ticks in as well');
+
+  // The room's other armed countdowns follow the same rule.
+  room.timed.length = 0;
+  room.eggFuse = 0;
+  room.dung = new Set();
+  room.eggs = new Set();
+  room.throwEggs();
+  for (const { action } of [...room.timed]) action();
+  assert.equal(room.eggFuse, 16, 'the eggs’ fuse armed to hatch on the 15th tick after the throw');
+
+  room.phase = 0;
+  const spitter = npcStub(3556, 5413, 11725);
+  room.spawn = () => spitter;
+  room.spawnOverlord('spitting');
+  const spits = [];
+  for (let tick = 0; tick <= 10; tick++) {
+    room.timed.length = 0;
+    spitter.seen.animations.length = 0;
+    room.tickSpitter(spitter, spitter.__toaOverlord, [player]);
+    if (spitter.seen.animations.includes(9588)) spits.push(tick);
+  }
+  assert.deepEqual(spits, [5, 8], 'the first spit five ticks after spawning, then every three');
+});
+
+test('the soldier heals seven ticks after spawning, then every five (Kephri)', (t) => {
+  const Kephri = require('../plugins/minigames/toa/Kephri.TombsOfAmascut');
+  const player = roomPlayer('healed', 3551, 5411);
+  const { room, Shared } = roomFixture(Kephri, 'SCABARAS_BOSS', [player]);
+  room.kephri = npcStub(3549, 5405, 11720);
+  room.phase = 1;
+  room.shieldTicks = 50;
+  room.kephri.getMaxHitpoints = () => 410;
+  room.raid.failTask = () => {};
+  const launched = [];
+  t.mock.method(Shared, 'tileProjectile', (area, from, to, id) => { launched.push(id); return 6; });
+  const soldier = npcStub(3556, 5407, 11724);
+  room.spawn = () => soldier;
+  room.spawnOverlord('soldier');
+
+  // Its own ticks from the spawn tick on, counting the heals it actually starts.
+  const run = (ticks) => {
+    const heals = [];
+    for (let tick = 0; tick < ticks; tick++) {
+      launched.length = 0;
+      room.tickSoldier(soldier, soldier.__toaOverlord, [player]);
+      if (launched.length > 0) heals.push(tick);
+      for (const { action } of room.timed.splice(0)) action();
+    }
+    return heals;
+  };
+  assert.deepEqual(run(23), [7, 12, 17, 22],
+    'live’s 14 samples: the first heal seven ticks after spawning, then one every five, not six');
+  assert.deepEqual(player.sent.filter(([key]) => key === 'sendAreaSound').map(([, id, x, y, , , , range]) => [id, x, y, range]),
+    Array.from({ length: 4 }, () => [6427, 3556, 5407, 9]), 'each at the soldier’s own tile, range 9');
+
+  // Live sends 2150 only while she sleeps and only with room under the 115% cap: 14 projectiles for
+  // its 14 heal splats, where tsps sent 4 more with nothing to heal (two at the cap, three after the
+  // wake - four stray of its eighteen).
+  room.kephri.getHitpoints = () => Math.floor(410 * 1.15);
+  assert.deepEqual(run(30), [], 'nothing at the 115% cap');
+  room.kephri.getHitpoints = () => 100;
+  room.shieldTicks = 0;
+  assert.deepEqual(run(30), [], 'and nothing after she wakes, though its second life outlasts the sleep');
+  assert.equal(launched.length, 0, 'neither state sends a heal projectile');
+});
+
+test('the arcane scarab relocates without leaving the view (Kephri)', (t) => {
+  const Kephri = require('../plugins/minigames/toa/Kephri.TombsOfAmascut');
+  const player = roomPlayer('watcher', 3551, 5411);
+  const { room } = roomFixture(Kephri, 'SCABARAS_BOSS', [player]);
+  const arcane = npcStub(3556, 5401, 11726);
+  const state = { kind: 'arcane', chargeDelay: 0, charges: 0, tileIndex: 1, flying: 1, hits: 0 };
+  player.sent.length = 0;
+  room.tickArcane(arcane, state, [player]);
+  assert.equal(arcane.seen.moved.length, 0, 'no moveTo: that is what dropped it from every view');
+  assert.deepEqual(arcane.seen.teleports, [[3544, 5413]], 'a telejump to its next tile');
+  assert.deepEqual(player.sent.filter(([key]) => key === 'sendAreaSound').map(([, id, , , , , , range]) => [id, range]),
+    [[6482, 9]], 'with its relocation sound');
+});
+
+test('a swarm spawns from a band of four or five tiles, a trio on three in a row (Kephri)', (t) => {
+  const Kephri = require('../plugins/minigames/toa/Kephri.TombsOfAmascut');
+  const { room } = roomFixture(Kephri, 'SCABARAS_BOSS', []);
+  room.swarmPoint = 1;
+  const band = new Set();
+  for (let i = 0; i < 60; i++) for (const tile of room.swarmTiles(false)) band.add(`${tile.x},${tile.y}`);
+  assert.deepEqual([...band].sort(), ['3559,5402', '3559,5403', '3559,5404', '3559,5405', '3559,5406'],
+    'the east wall’s five tiles the capture uses, not three');
+  for (let i = 0; i < 40; i++) {
+    const trio = room.swarmTiles(true).map((tile) => tile.y).sort((a, b) => a - b);
+    assert.deepEqual(trio, [trio[0], trio[0] + 1, trio[0] + 2], 'a trio sits on three consecutive tiles');
+  }
+});
+
+test('a thrown player is busy while the dung lands, and the trail sounds tile by tile (Kephri)', (t) => {
+  const Kephri = require('../plugins/minigames/toa/Kephri.TombsOfAmascut');
+  const player = roomPlayer('thrown', 3554, 5411);
+  const { room, Shared } = roomFixture(Kephri, 'SCABARAS_BOSS', [player]);
+  room.kephri = npcStub(3549, 5406, 11719);
+  room.shieldTicks = 0;
+  t.mock.method(Shared, 'floorFree', () => true);
+  t.mock.method(Shared, 'knockback', () => {});
+  player.sent.length = 0;
+  room.dung = new Set();
+  room.addDung = () => {};
+  room.dungAttack(player);
+  const varbits = player.sent.filter(([key]) => key === 'sendVarbit').map(([, id, value]) => [id, value]);
+  const SharedBars = require('../plugins/minigames/toa/Shared.TombsOfAmascut').VARBIT;
+  assert.deepEqual(varbits, [[SharedBars.BUSY, 1]], 'the client is busy on the throw tick');
+  assert.deepEqual(player.sent.filter(([key]) => key === 'sendSound').map(([, id]) => id), [3201],
+    'and the player hears live’s fly-back');
+  assert.deepEqual(player.messages, ['@mes_hl_mag@Kephri throws you back!</col>'], 'in live’s colour form');
+  assert.deepEqual(player.sent.filter(([key]) => key === 'sendAreaSound').map(([, id, x, y, , , delay, range]) => [id, x, y, delay, range])[0],
+    [6442, 3551, 5408, 0, 9], 'the throw at her centre, range 9');
+
+  // The two ticks of the throw: the trail’s graphic and its per-tile impact sound, then busy off.
+  const scheduled = [...room.timed];
+  player.sent.length = 0;
+  for (const { action } of scheduled) action();
+  const impacts = player.sent.filter(([key]) => key === 'sendAreaSound')
+    .map(([, id, , , , , delay, range]) => [id, delay, range]).filter(([id]) => id === 6480);
+  assert.ok(impacts.length >= 2, 'the trail lands tile by tile');
+  assert.deepEqual(impacts.map(([, delay, range]) => [delay, range]),
+    impacts.map(([, , range], index) => [17 + index * 10, range]), '17 client cycles out and ten apart, range 10');
+
+  // `Shared.later` schedules on the task manager: the next tick on, the client is free, as live
+  // clears it at four of its six throws.
+  const { TaskManager } = require('../dist/plugins/PluginManager').PluginManager.getCoreApi();
+  player.sent.length = 0;
+  TaskManager.process();
+  assert.deepEqual(
+    player.sent.filter(([key, id]) => key === 'sendVarbit' && id === SharedBars.BUSY).map(([, , value]) => value), [0],
+    'and the client is free the tick after the throw');
+});
+
+test('her shield takes splat 18 while its forms are up and the plain 16 when enraged (Kephri)', (t) => {
+  const Kephri = require('../plugins/minigames/toa/Kephri.TombsOfAmascut');
+  const { PluginManager } = require('../dist/plugins/PluginManager');
+  const core = PluginManager.getCoreApi();
+  const player = roomPlayer('splatted', 3551, 5411);
+  const { room, hooks } = roomFixture(Kephri, 'SCABARAS_BOSS', [player]);
+  room.kephri = npcStub(3549, 5406, 11719);
+  room.kephri.__toaKephri = true;
+  room.kephri.__toaRoom = room;
+  room.shieldTicks = 0;
+  const hitOf = (damage, mask = core.HitMask.RED) => {
+    const part = new core.HitDamage(damage, mask);
+    return { part, group: { getHits: () => [part], getAttacker: () => player, getTotalDamage: () => part.getDamage(), updateTotalDamage() {} } };
+  };
+
+  room.phase = 0;
+  const shield = hitOf(12);
+  hooks.onNpcHitModify({ npc: room.kephri, hit: shield.group });
+  assert.equal(shield.part.getDamage(), 12, 'the hit still lands');
+  assert.deepEqual([shield.part.getSplatType(true), shield.part.getSplatType(false)], [18, 19],
+    'live’s 18 on the shielded form (82 samples), 19 for everyone else as the Nightmare pairs her shield');
+
+  // A zero is the ordinary blocker splat the encoder already gives it (live: 12), not the shield's.
+  const zero = hitOf(0, core.HitMask.BLUE);
+  hooks.onNpcHitModify({ npc: room.kephri, hit: zero.group });
+  assert.equal(zero.part.getSplatType(true), null, 'a zero keeps the hitmask’s own 12');
+
+  // Asleep her shield takes nothing at all.
+  room.shieldTicks = 10;
+  const asleep = hitOf(30);
+  hooks.onNpcHitModify({ npc: room.kephri, hit: asleep.group });
+  assert.equal(asleep.part.getDamage(), 0, 'no damage lands while she sleeps');
+
+  // The enrage form keeps the plain 16 the hitmask gives it (live: 18 samples).
+  room.shieldTicks = 0;
+  room.phase = 3;
+  const enraged = hitOf(12);
+  hooks.onNpcHitModify({ npc: room.kephri, hit: enraged.group });
+  assert.equal(enraged.part.getSplatType(true), null, '11721 takes the ordinary damage splat');
+});
+
+test('the breaking hit only empties her bar; the down, the switch and the death are a tick later (Kephri)', (t) => {
+  const Kephri = require('../plugins/minigames/toa/Kephri.TombsOfAmascut');
+  const player = roomPlayer('barred', 3551, 5411);
+  const { room, hooks, Shared } = roomFixture(Kephri, 'SCABARAS_BOSS', [player]);
+  room.kephri = npcStub(3549, 5406, 11719);
+  room.kephri.__toaKephri = true;
+  room.kephri.__toaRoom = room;
+  room.phase = 0;
+  room.shieldTicks = 0;
+  room.medic = false;
+  room.spawnOverlord = () => {};
+  room.spawnSwarm = () => {};
+  room.dungAttack = () => {};
+  room.raid.hitpointFactor = () => 1;
+  room.raid.failTask = () => {};
+
+  const event = { npc: room.kephri, preventDeath: false };
+  hooks.onNpcBeforeDeath(event);
+  assert.equal(event.preventDeath, true, 'she stays where she fell');
+  assert.equal(room.kephri.seen.untargetable, true, 'and is untargetable while her bar empties');
+  assert.deepEqual(room.kephri.seen.forms, [], 'no new form on the hit tick');
+  assert.deepEqual(room.kephri.seen.animations, [], 'and no stun: the hit tick goes out at fill 0 (live 73)');
+  assert.equal(room.kephri.seen.hitpoints, undefined, 'nor is she raised back to 1 before the client sees the zero');
+  assert.deepEqual(room.timed.map(({ ticks }) => ticks), [1], 'the down itself is armed for the next tick');
+
+  // Whatever else lands in the hit tick, she goes down once.
+  hooks.onNpcBeforeDeath({ npc: room.kephri, preventDeath: false });
+  assert.deepEqual(room.timed.map(({ ticks }) => ticks), [1], 'one down, however many hits land');
+
+  for (const { action } of [...room.timed]) action();
+  assert.deepEqual(room.kephri.seen.animations, [9579], 'the stun at 74, not the hit tick');
+  assert.deepEqual(room.kephri.seen.forms, [11720], 'with her asleep form');
+  assert.equal(room.kephri.seen.hitpoints, 1, 'and the HUD hp 1 that comes with it');
+  assert.equal(room.phase, 1);
+
+  // The third shield: live takes bar 13 away at the switch and shows 21 only with the next hit.
+  room.phase = 2;
+  room.kephri.seen.bars.length = 0;
+  room.kephri.seen.removedBars.length = 0;
+  let hudPushes = 0;
+  room.updateBossHud = () => hudPushes++;
+  room.onDowned();
+  assert.deepEqual(room.kephri.seen.removedBars, [13],
+    'the shield’s bar goes out removed, the wire’s `headbar id=13 removed=true` at rel 399');
+  assert.deepEqual(room.kephri.seen.bars, [{ id: 21, width: 140 }],
+    'and the enraged type is only set, for the update her next hit brings (404)');
+  assert.equal(room.kephri.seen.untargetable, false, 'she is attackable again in the final phase');
+  assert.equal(hudPushes, 1, 'and the HUD is pushed its new colours on this tick');
+});
+
+test('the HUD bar is teal while her shield is up and the default once she is enraged (Kephri)', (t) => {
+  const Kephri = require('../plugins/minigames/toa/Kephri.TombsOfAmascut');
+  const BossHud = require('../plugins/interface/BossHud.plugin');
+  const { PluginManager } = require('../dist/plugins/PluginManager');
+  const core = PluginManager.getCoreApi();
+  const player = roomPlayer('hudded', 3551, 5411);
+  const { room, Shared } = roomFixture(Kephri, 'SCABARAS_BOSS', [player]);
+  const events = [];
+  Shared.bind({ core, emitCustomEvent: (name, payload) => events.push([name, payload]) });
+  delete room.hudValues;
+  room.kephri = npcStub(3549, 5406, 11719);
+  room.hudNpc = room.kephri;
+  room.hudPlayers = new Set([player]);
+  room.phase = 0;
+  const { api, handlers } = handlerApi({ core });
+  BossHud.register(api);
+  const colours = () => player.sent.filter(([key]) => key === 'sendInterfaceColour').map(([, uid, colour]) => [uid, colour]);
+
+  player.sent.length = 0;
+  handlers.custom.get('boss-hud:update')(room.hudValues(player));
+  assert.deepEqual(colours(), [[(303 << 16) | 14, 132], [(303 << 16) | 15, 623], [(303 << 16) | 16, 853]],
+    'health_bar_back / sliding / remaining teal, as live sends them with 11719 and 11720 on screen');
+
+  // The enrage switch pushes the default colours on its own tick.
+  room.dungAttack = () => {};
+  room.raid.hitpointFactor = () => 1;
+  room.phase = 2;
+  player.sent.length = 0;
+  events.length = 0;
+  room.onDowned();
+  assert.deepEqual(events.map(([name]) => name), ['boss-hud:update'], 'one update event at the switch');
+  handlers.custom.get('boss-hud:update')(events[0][1]);
+  assert.deepEqual(colours().map(([, colour]) => colour), [25600, 576, 800],
+    'back to the plugin’s own default from 11721, where live sends 121 times');
+});
+
+test('the dung trail follows live’s tiles, and the throw starts 5 cycles in facing its direction (Kephri)', (t) => {
+  const Kephri = require('../plugins/minigames/toa/Kephri.TombsOfAmascut');
+  const { PluginManager } = require('../dist/plugins/PluginManager');
+  const { Location } = PluginManager.getCoreApi();
+  const player = roomPlayer('dunged', 3553, 5411);
+  const { room, Shared } = roomFixture(Kephri, 'SCABARAS_BOSS', [player]);
+  t.mock.method(Shared, 'floorFree', () => true);
+  const moves = [];
+  t.mock.method(Shared, 'knockback', (thrown, dx, dy, options) => moves.push({ dx, dy, ...options }));
+  const throwFrom = (x, y) => {
+    player.getLocation = () => new Location(x, y, 0);
+    room.kephri = npcStub(3549, 5406, 11719);
+    room.shieldTicks = 0;
+    room.dung = new Set();
+    room.addDung = () => {};
+    room.timed.length = 0;
+    player.sent.length = 0;
+    room.dungAttack(player);
+    for (const { action } of [...room.timed]) action();
+    const trail = player.sent.filter(([key]) => key === 'sendAreaSound').map(([, id, tx, ty]) => [id, tx, ty])
+      .filter(([id]) => id === 6480).map(([, tx, ty]) => [tx, ty]);
+    return { trail, move: moves.at(-1) };
+  };
+
+  // rel (2,3): shifted along x, exactly as live dungs the same tile in the same throw.
+  const shifted = throwFrom(3553, 5411);
+  assert.deepEqual(shifted.trail,
+    [[3554, 5411], [3555, 5412], [3556, 5413], [3557, 5414], [3558, 5415], [3558, 5416]],
+    'the start tile is not dunged and the one narrow-axis step comes last');
+  assert.deepEqual(shifted.move, { dx: 5, dy: 5, ticks: 2, delay: 5, speed: 60, direction: 2 },
+    'delay1 5, delay2 60 for five tiles, wire angle 0 (index 2) for a north-east throw');
+
+  // rel (1,5): a cardinal throw is the straight line from the start tile, start included.
+  const straight = throwFrom(3552, 5413);
+  assert.deepEqual(straight.trail, [[3552, 5413], [3552, 5414], [3552, 5415], [3552, 5416]]);
+  assert.deepEqual(straight.move, { dx: 0, dy: 3, ticks: 2, delay: 5, speed: 30, direction: 2 });
+
+  // rel (2,2): a pure diagonal, the start tile included as live has it (5 of 5).
+  const diagonal = throwFrom(3553, 5410);
+  assert.deepEqual(diagonal.trail,
+    [[3553, 5410], [3554, 5411], [3555, 5412], [3556, 5413], [3557, 5414], [3558, 5415], [3559, 5416]]);
+  assert.deepEqual(diagonal.move, { dx: 6, dy: 6, ticks: 2, delay: 5, speed: 60, direction: 2 });
+});
+
+test('the exploding scarabs come only while she sleeps: four into each sleep (Kephri)', (t) => {
+  const Kephri = require('../plugins/minigames/toa/Kephri.TombsOfAmascut');
+  const player = roomPlayer('bombed2', 3551, 5411);
+  const { room } = roomFixture(Kephri, 'SCABARAS_BOSS', [player]);
+  room.kephri = npcStub(3549, 5406, 11719);
+  room.medic = false;
+  room.spawnOverlord = () => {};
+  room.spawnSwarm = () => {};
+  room.fadeSwarm = () => {};
+
+  const runSleep = (phase) => {
+    room.phase = phase - 1;
+    const fired = [];
+    let tick = -1;
+    room.onDowned();
+    room.kephri.seen.graphics.length = 0;
+    room.bombers = () => fired.push(tick);
+    let wake = -1;
+    do {
+      tick++;
+      room.tickBombers();
+      room.tickShield();
+    } while (!room.kephri.seen.graphics.includes(2144) && tick < 200);
+    if (room.kephri.seen.graphics.includes(2144)) wake = tick;
+    return { fired, wake };
+  };
+
+  // Live: the first bomber eight ticks into the sleep (74 -> 82, 200 -> 208), then every twelve, four
+  // per sleep and none while she is up - 8 of 8.
+  assert.deepEqual(runSleep(1), { fired: [8, 20, 32, 44], wake: 54 });
+  assert.deepEqual(runSleep(2), { fired: [8, 20, 32, 44], wake: 51 }, 'the second sleep as well, not the first alone');
+
+  // Awake, the countdown is gone: tsps used to send 14 of its 22 bombers outside the sleeps.
+  room.bombers = () => assert.fail('no bomber lands while she is up');
+  for (let tick = 0; tick < 40; tick++) room.tickBombers();
+});
+
+test('an egg takes the weapon’s own maximum, whatever the style (Kephri)', (t) => {
+  const Kephri = require('../plugins/minigames/toa/Kephri.TombsOfAmascut');
+  const { PluginManager } = require('../dist/plugins/PluginManager');
+  const core = PluginManager.getCoreApi();
+  const player = roomPlayer('egger', 3551, 5411);
+  const { room, hooks } = roomFixture(Kephri, 'SCABARAS_BOSS', [player]);
+  const egg = npcStub(3551, 5404, 11728);
+  egg.__toaEgg = 'plain';
+  egg.__toaRoom = room;
+  const rollOf = (target, combatType) => ({ attacker: player, target, combatType, forceAccurate: false, forceMaxHit: false, bypassProtectionPrayer: false });
+
+  const roll = rollOf(egg, core.CombatType.MAGIC);
+  hooks.onCombatHitRoll(roll);
+  assert.deepEqual([roll.forceAccurate, roll.forceMaxHit], [true, true],
+    'the engine rolls the weapon’s own maximum: a powered staff’s selected spell gave 1 and the egg survived (2 of 2, Eye of Ayak)');
+
+  const bodyguard = rollOf(npcStub(3556, 5407, 11724), core.CombatType.MELEE);
+  hooks.onCombatHitRoll(bodyguard);
+  assert.deepEqual([bodyguard.forceAccurate, bodyguard.forceMaxHit], [false, false], 'and an egg only');
+
+  // The room no longer rewrites the damage itself: the roll decides what lands.
+  const part = new core.HitDamage(1, core.HitMask.RED);
+  hooks.onNpcHitModify({ npc: egg, hit: { getHits: () => [part], getAttacker: () => player, getTotalDamage: () => 1, updateTotalDamage() {} } });
+  assert.equal(part.getDamage(), 1, 'the room’s old rewrite is gone');
+});
+
+test('each Kephri projectile goes out with live’s own progress (Kephri)', (t) => {
+  const Kephri = require('../plugins/minigames/toa/Kephri.TombsOfAmascut');
+  const player = roomPlayer('progressive', 3551, 5411);
+  const { room, Shared } = roomFixture(Kephri, 'SCABARAS_BOSS', [player]);
+  room.kephri = npcStub(3549, 5406, 11719);
+  room.shieldTicks = 0;
+  room.aerialAssault = false;
+  room.phase = 1;
+  room.dung = new Set();
+  room.eggs = new Set();
+  room.raid.damageFactor = () => 1;
+  room.raid.hitpointFactor = () => 1;
+  room.raid.failTask = () => {};
+  room.eggFuse = 0;
+  const launched = [];
+  t.mock.method(Shared, 'tileProjectile', (area, from, to, id, options) => { launched.push([id, options?.progress]); return 4; });
+  t.mock.method(Shared.core().PathFinder, 'calculateEntityRoute', () => {});
+  const progressOf = (id) => launched.filter(([got]) => got === id).map(([, progress]) => progress);
+
+  room.regularAttack([player]);
+  for (const { action } of [...room.timed.splice(0)]) action();
+  room.bombers();
+  room.throwEggs();
+  // The soldier's heal only goes out while she sleeps.
+  room.shieldTicks = 20;
+  const soldier = npcStub(3556, 5407, 11724);
+  room.tickSoldier(soldier, { kind: 'soldier', healTicks: 1 }, [player]);
+  const spitter = npcStub(3556, 5413, 11725);
+  room.tickSpitter(spitter, { kind: 'spitting', attackTicks: 1 }, [player]);
+
+  // The encoder's default is 64, which every one of tsps's went out with.
+  assert.deepEqual(progressOf(1481), [0], 'her rising fireball (live: 44 sends at progress 0)');
+  assert.deepEqual(progressOf(2266), [0], 'the fall (41)');
+  assert.deepEqual(progressOf(2147), [0], 'a bomber (8)');
+  assert.deepEqual([...new Set([...progressOf(2164), ...progressOf(2165)])], [96], 'both eggs (21 and 13)');
+  assert.deepEqual(progressOf(2150), [30], 'the soldier’s heal (14)');
+  assert.deepEqual(progressOf(2152), [undefined], 'and the spitter keeps the encoder’s 64, as live sends it');
+});
+
+test('a memory plate turns for the tile the player ended the tick on, a tick later (Path of Scabaras)', (t) => {
+  const Scabaras = require('../plugins/minigames/toa/Scabaras.TombsOfAmascut');
+  const player = roomPlayer('runner', 3540, 5285);
+  const { room } = roomFixture(Scabaras, 'SCABARAS_PUZZLE', [player]);
+  Object.assign(room, {
+    rotation: ['MEMORY', 'PILLAR', 'SUM', 'LIGHT'],
+    completed: [false, false, false, false],
+    sequence: [0, 1, 2, 3, 4], sequenceStep: 0, sequenceShown: -1,
+    canUse: () => true,
+    sum: 0, sumGoal: 30,
+    scarabs: new Set(), scarabTicks: 99,
+    stepTiles: new Map(),
+    toggleLight: () => {},
+  });
+  const step = (x, y) => room.onStep(player, null, { getX: () => x, getY: () => y, getZ: () => 0 });
+  const plates = () => room.objects.filter(([id]) => id === 45342).map(([, x, y]) => [x, y]);
+
+  // A run of two tiles in one tick: the middle one (3540,5286) is a plate too.
+  step(3540, 5286);
+  step(3541, 5287);
+  assert.deepEqual(plates(), [], 'nothing turns on the tick of the move');
+  room.tick();
+  assert.deepEqual(plates(), [[3541, 5287]],
+    'only the tile they ended on, one tick later: live 89 of 89 activations and 0 of 60 mid-run passes');
+
+  // The addition puzzle still counts every tile walked over, running included - a reading rather than a
+  // measurement (the live raid kept for reference drew no sum puzzle).
+  room.sum = 0;
+  step(3557, 5284);
+  assert.equal(room.sum, 1, 'a run’s middle tile counts at once there');
+  step(3558, 5285);
+  assert.equal(room.sum, 3, 'and the tile it ended on');
+});
+
+test('an egg pays 1x room points, as the Wiki’s default has it (Kephri)', (t) => {
+  const Kephri = require('../plugins/minigames/toa/Kephri.TombsOfAmascut');
+  const Raid = require('../plugins/minigames/toa/RaidState.TombsOfAmascut');
+  const { PluginManager } = require('../dist/plugins/PluginManager');
+  const core = PluginManager.getCoreApi();
+  const player = roomPlayer('credited', 3551, 5411);
+  const { room, Shared } = roomFixture(Kephri, 'SCABARAS_BOSS', [player]);
+  // The real Room.spawn: Shared.api().spawnNpc is the only part of it that needs the world.
+  Shared.bind({ core, emitCustomEvent: () => {}, spawnNpc: ({ id, x, y }) => npcStub(x, y, id) });
+  Object.assign(room, {
+    npcs: new Set(),
+    eggs: new Set(),
+    dung: new Set(),
+    spawn: Raid.Room.prototype.spawn,
+    raid: { players: [player], settings: { isActive: () => false }, pathLevels: [0, 0, 0, 0], area: { add() {}, detach() {} } },
+  });
+  room.placeEgg({ x: 3551, y: 5404 }, false);
+  const egg = [...room.eggs][0];
+  assert.ok(egg, 'the egg is spawned');
+  assert.equal(egg.__toaPoints, 1,
+    '1x, where the room spawned it at 0: the Wiki’s default for an NPC outside its multiplier table, and its damage counter counts an egg (105 in one live run)');
+  assert.equal(room.pointsPerDamage(egg), 1, 'one room point per damage dealt to it');
+});
+
+test('her track starts with the challenge, as live’s does the tick after (Kephri)', (t) => {
+  const Kephri = require('../plugins/minigames/toa/Kephri.TombsOfAmascut');
+  // The real hand-off: the raid area asks the player's room once a tick (P6's TombsOfAmascutArea).
+  const { raid } = raidFixture(t, [raidPlayer('listener')], { def: { key: 'SCABARAS_BOSS', spawn: { x: 3549, y: 5406, z: 0 } } });
+  const player = raid.players[0];
+  const { room } = roomFixture(Kephri, 'SCABARAS_BOSS', [player]);
+  // The raid disposes its rooms after the test, so give it the two collections a room's teardown walks.
+  Object.assign(room, { npcs: new Set(), objects: new Map() });
+  raid.rooms.set(room.key, room);
+
+  room.stage = 'idle';
+  assert.equal(raid.area.getMusicTrack(player), 730,
+    'toa_ambience before the challenge, named out loud: her arena’s map area is already toa_boss_kephri');
+  room.stage = 'started';
+  assert.equal(raid.area.getMusicTrack(player), 737,
+    'toa_boss_kephri from the challenge start: live goes 706 -> 707, the manager’s own tick of delay');
+  room.stage = 'completed';
+  assert.equal(raid.area.getMusicTrack(player), 730, 'and the ambience is back once the room completes');
+});
+
+test('the Path of Scabaras plays its own track from the challenge start (Path of Scabaras)', (t) => {
+  const Scabaras = require('../plugins/minigames/toa/Scabaras.TombsOfAmascut');
+  const { raid } = raidFixture(t, [raidPlayer('listener')]);
+  const player = raid.players[0];
+  const { room } = roomFixture(Scabaras, 'SCABARAS_PUZZLE', [player]);
+  Object.assign(room, { npcs: new Set(), objects: new Map(), scarabs: new Set() });
+  raid.rooms.set(room.key, room);
+
+  room.stage = 'idle';
+  assert.equal(raid.area.getMusicTrack(player), 730,
+    'toa_ambience before the challenge, named out loud: the path’s map area is toa_path_scabaras already');
+  room.stage = 'started';
+  assert.equal(raid.area.getMusicTrack(player), 738,
+    'toa_path_scabaras from the start: live sends it with 601’s "Challenge started: Path of Scabaras."');
+  room.stage = 'completed';
+  assert.equal(raid.area.getMusicTrack(player), 730, 'and the ambience comes back with the room done (live 694)');
+});
+})();
+(() => {
+
+// ------------------------------------------------------- Path of Crondis and Zebak
+
+/**
+ * A room module's own class and the hooks it registered, run against the real prototype. `core` may
+ * be overridden where a test needs the map's clipping to say something (the dust, the pools).
+ */
+function roomUnit(modulePath, key, core = null) {
+  const { PluginManager } = require('../dist/plugins/PluginManager');
+  const State = require('../plugins/minigames/toa/RaidState.TombsOfAmascut');
+  const Shared = require('../plugins/minigames/toa/Shared.TombsOfAmascut');
+  CachePipeline.initialize();
+  const bound = core ?? PluginManager.getCoreApi();
+  Shared.bind({ core: bound, emitCustomEvent: () => {} });
+  const registered = new Map();
+  const hooks = {};
+  const original = State.registerRoom;
+  State.registerRoom = (roomKey, roomClass) => {
+    registered.set(roomKey, roomClass);
+    original(roomKey, roomClass);
+  };
+  const noop = () => {};
+  const api = new Proxy({ core: bound, emitCustomEvent: noop }, {
+    get: (target, name) => (name in target ? target[name] : (...args) => {
+      if (typeof name === 'string' && name.startsWith('on')) hooks[name] = args;
+      return noop();
+    }),
+  });
+  try {
+    require(modulePath)(api);
+  } finally {
+    State.registerRoom = original;
+  }
+  const Room = registered.get(key);
+  assert.ok(Room, `${key} is registered`);
+  return { Room, hooks, Shared, core: bound };
+}
+
+/** A player a room can read: its tile, its packets, the pose it holds and what hits it took. */
+function roomPlayerSeen(name, x, y) {
+  const { Location } = require('../dist/plugins/PluginManager').PluginManager.getCoreApi();
+  const player = boardPlayer(name, { x, y });
+  const seen = { animations: [], graphics: [], hits: 0, splats: [], drains: [] };
+  return Object.assign(player, {
+    seen,
+    isPlayer: () => true,
+    getLocation: () => new Location(x, y, 0),
+    getSize: () => 1,
+    getHitpoints: () => 99,
+    getBlockAnim: () => 424,
+    getPrayerActive: () => [],
+    performAnimation: (animation) => seen.animations.push(animation.getId()),
+    performGraphic: (graphic) => seen.graphics.push(graphic.getId()),
+    showHitsplat: (amount, splat) => seen.splats.push([amount, splat]),
+    getCombat: () => ({ reset() {}, getTarget: () => null, getHitQueue: () => ({ addPendingDamage: (list) => { seen.hits += list.reduce((sum, hit) => sum + hit.getDamage(), 0); } }) }),
+    getSkillManager: () => ({ decreaseCurrentLevel: (skill, amount) => seen.drains.push([skill, amount]), getCurrentLevel: () => 99, getMaxLevel: () => 99, getCombatLevel: () => 126 }),
+  });
+}
+
+/** An NPC a room can read and move: what it showed, where it went and what it took. */
+function roomNpcSeen(id, x, y) {
+  const { Location } = require('../dist/plugins/PluginManager').PluginManager.getCoreApi();
+  const seen = { animations: [], graphics: [], transforms: [], slides: [], glides: [], angles: [], teleports: [], steps: [], faced: [], bars: [], hits: 0, splats: [] };
+  const npc = {
+    id, seen,
+    __toa: true,
+    getIndex: () => 1,
+    getId: () => id,
+    getSize: () => 1,
+    isPlayer: () => false,
+    isRegistered: () => true,
+    getLocation: () => npc.where,
+    getHitpoints: () => npc.hp,
+    getMaxHitpoints: () => npc.max,
+    setHitpoints: (value) => { npc.hp = value; },
+    setMaxHitpoints: (value) => { npc.max = value; },
+    hp: 150, max: 150,
+    where: new Location(x, y, 0),
+    getMovementQueue: () => ({ size: () => 0, setBlockMovement() {}, reset() {}, addSteps: (tile) => seen.steps.push([tile.getX(), tile.getY()]) }),
+    getCombat: () => ({
+      reset() {}, getTarget: () => null, attack() {},
+      getHitQueue: () => ({
+        addPendingDamage: (list) => {
+          seen.hits += list.reduce((sum, hit) => sum + hit.getDamage(), 0);
+          for (const hit of list) seen.splats.push([hit.getDamage(), hit.getSplatType?.(true) ?? null]);
+        },
+      }),
+    }),
+    performAnimation: (animation) => seen.animations.push(animation.getId()),
+    performGraphic: (graphic) => seen.graphics.push(graphic.getId()),
+    setNpcTransformationId: (id) => seen.transforms.push(id),
+    getNpcTransformationId: () => seen.transforms.at(-1) ?? -1,
+    setUntargetable() {}, setFlag() {},
+    setPositionToFace: (tile) => seen.faced.push([tile.getX(), tile.getY()]),
+    holdFaceTile: (tile) => seen.faced.push([tile.getX(), tile.getY()]),
+    // The engine snaps a telejump, glides an exact move, and both land the NPC at once.
+    telejump: (tile) => { npc.where = tile; seen.teleports.push([tile.getX(), tile.getY()]); },
+    teleportInView: (tile) => { npc.where = tile; seen.teleports.push([tile.getX(), tile.getY()]); },
+    exactMove: (tile, options) => {
+      seen.glides.push({ from: [npc.where.getX(), npc.where.getY()], to: [tile.getX(), tile.getY()], ...options });
+      npc.where = tile;
+      seen.slides.push([tile.getX(), tile.getY()]);
+    },
+    setFaceAngle: (angle) => { npc.faceAngle = angle; seen.angles.push(angle); },
+    setHealthBar: (bar) => seen.bars.push(bar),
+    showHitsplat: (amount, splat) => seen.splats.push([amount, splat]),
+  };
+  return npc;
+}
+
+/** "later(n)" fires n ticks after the tick that registered it, nesting included (pinned above). */
+function roomTicks() {
+  const pending = [];
+  return {
+    current: 0,
+    pending,
+    later(ticks, action) {
+      pending.push({ at: this.current + ticks, action });
+      return { stop() {} };
+    },
+    run(limit = 500) {
+      let ran = 0;
+      while (pending.length > 0 && ran++ < limit) {
+        pending.sort((a, b) => a.at - b.at);
+        const next = pending.shift();
+        this.current = next.at;
+        next.action();
+      }
+    },
+  };
+}
+
+/** A core whose clipping says exactly what the test needs (the rooms ask `Shared.floorFree`). */
+function clippedCore(blocked = []) {
+  const { PluginManager } = require('../dist/plugins/PluginManager');
+  const core = PluginManager.getCoreApi();
+  const walls = new Set(blocked.map(([x, y]) => `${x},${y}`));
+  return { ...core, RegionManager: { ...core.RegionManager, blocked: (location) => walls.has(`${location.getX()},${location.getY()}`) } };
+}
+
+test('a spear hurts the whole row it covers, the trap’s own column and the far side alike', () => {
+  const { Room } = roomUnit('../plugins/minigames/toa/Crondis.TombsOfAmascut', 'CRONDIS_PUZZLE');
+  // (3929,5296) is the east spear of the row at x 3925 and the corridor runs 3927..3931; its five rows
+  // are 5293..5301. Live hits on the far side of a row as well as the trap's own column (25 of 42 classified
+  // hits are off it: 223/00014 tick 192, a player on x 3931).
+  const hitsAt = (x, y) => {
+    const player = roomPlayerSeen('c', x, y);
+    const room = Object.assign(Object.create(Room.prototype), {
+      recentHits: new Map(), water: new Map(), raid: { failTask() {} },
+      challengePlayers: () => [player], maxHit: (base) => base,
+      soundAt() {}, areaSound() {}, animateLoc() {}, later() {},
+    });
+    for (let phase = 0; phase < 10; phase++) {
+      player.seen.hits = 0;
+      room.tickSpears(phase);
+      if (player.seen.hits > 0) return true;
+    }
+    return false;
+  };
+  assert.equal(hitsAt(3929, 5296), true, "the trap's own column");
+  assert.equal(hitsAt(3931, 5296), true, 'four tiles along the row: live hits there too');
+  assert.equal(hitsAt(3926, 5296), false, 'outside the corridor');
+  assert.equal(hitsAt(3929, 5292), false, 'a y no trap row is on');
+});
+
+test("a trap's hit plays the pose of what the player is holding", () => {
+  const { Room } = roomUnit('../plugins/minigames/toa/Crondis.TombsOfAmascut', 'CRONDIS_PUZZLE');
+  const player = roomPlayerSeen('c', 3941, 5297);
+  const room = Object.assign(Object.create(Room.prototype), {
+    recentHits: new Map(), water: new Map([[player, 100]]), raid: { failTask() {} },
+    maxHit: (base) => base, later() {},
+  });
+  room.trapHit(player, 'spear');
+  assert.deepEqual(player.seen.animations, [424], 'the equipped block pose, as 52 live trap hits play');
+  assert.ok(player.seen.hits > 0, 'and it still hurts');
+});
+
+test('the Water option on the palm resolves a tick later than using the container does', () => {
+  const Raid = require('../plugins/minigames/toa/RaidState.TombsOfAmascut');
+  const { hooks, Room } = roomUnit('../plugins/minigames/toa/Crondis.TombsOfAmascut', 'CRONDIS_PUZZLE');
+  const watered = [];
+  const queued = [];
+  const room = Object.assign(Object.create(Room.prototype), {
+    destroyed: false,
+    waterPalm: (player) => watered.push(player.name),
+    later: (ticks, action) => queued.push({ ticks, action }),
+  });
+  const original = Raid.roomOf;
+  Raid.roomOf = () => room;
+  try {
+    const player = boardPlayer('c', { x: 3933, y: 5280 });
+    const palm = hooks.onNpcInteraction[1];
+    palm.Water({ player });
+    assert.deepEqual(watered, [], 'the click waters nothing on its own tick');
+    assert.equal(queued.length, 1, 'it is queued a tick behind');
+    assert.equal(queued[0].ticks, 1);
+    queued[0].action();
+    assert.deepEqual(watered, ['c'], 'and waters on the next');
+    hooks.onItemOnNpc[0]({ player, itemId: 27295, target: { __toaPalm: true }, handled: false });
+    assert.deepEqual(watered, ['c', 'c'], 'the container on the palm is still immediate');
+  } finally {
+    Raid.roomOf = original;
+  }
+});
+
+test('a spill is a filtered spam line, as live sends it in ten of ten captures', () => {
+  const { Room, core } = roomUnit('../plugins/minigames/toa/Crondis.TombsOfAmascut', 'CRONDIS_PUZZLE');
+  const player = roomPlayerSeen('c', 3940, 5300);
+  const room = Object.assign(Object.create(Room.prototype), {
+    water: new Map([[player, 100]]), later() {}, raid: { failTask() {} },
+  });
+  room.spill(player);
+  const typed = player.sent.filter(([name]) => name === 'sendTypedMessage');
+  assert.deepEqual(typed, [['sendTypedMessage', core.ChatType.SPAM, 'Water spills out of your container.']]);
+  assert.equal(room.waterOf(player), 50, 'half of it goes');
+});
+
+test("a roar's pools are the iteration's fixed tiles, wherever its rocks fell", () => {
+  const { Room, Shared } = roomUnit('../plugins/minigames/toa/Zebak.TombsOfAmascut', 'CRONDIS_BOSS', clippedCore());
+  const original = Shared.tileProjectile;
+  const thrown = [];
+  Shared.tileProjectile = (area, from, to, id) => { thrown.push({ id, tile: [to.getX(), to.getY()] }); return 5; };
+  try {
+    const room = Object.assign(Object.create(Room.prototype), {
+      roarsDone: 0, boulders: [], jugs: new Set(), later() {}, soundAt() {}, raid: { area: {}, players: [], failTask() {} },
+      freeTiles: () => [],
+      pickBoulders: () => [{ x: 3927, y: 5406 }, { x: 3927, y: 5408 }, { x: 3929, y: 5407 }],
+    });
+    room.throwBoulders();
+  } finally {
+    Shared.tileProjectile = original;
+  }
+  // At 1431 of the reference raid the first roar's sounded pools are exactly these six (plus nine at random),
+  // and the tiles east of its three rocks are wet only a tick later, by the pools' own spread.
+  const pools = thrown.filter(({ id }) => id !== 2172 && id !== 2173).map(({ tile }) => tile.join(',')).sort();
+  assert.deepEqual(pools, ['3929,5406', '3929,5409', '3929,5412', '3931,5405', '3931,5408', '3931,5411'],
+    'the six fixed tiles, and none of the tiles behind a rock');
+});
+
+test("the Great Roar plays live's thirteen sounds, not two", () => {
+  const { Room } = roomUnit('../plugins/minigames/toa/Zebak.TombsOfAmascut', 'CRONDIS_BOSS');
+  const player = roomPlayerSeen('c', 3930, 5408);
+  const queue = roomTicks();
+  const sounds = [];
+  const room = Object.assign(Object.create(Room.prototype), {
+    boulders: [], jugs: new Set(), busy: false, roaring: false, attackTicks: 0, roarsDone: 0, attackSpeed: 6,
+    challengePlayers: () => [player], later: queue.later.bind(queue),
+    throwBoulders: () => true, screamDust() {}, scream() {}, graphic() {}, shakeCameras() {},
+    zebak: roomNpcSeen(11730, 3918, 5404), tail: roomNpcSeen(11731, 3909, 5403),
+    soundAll: (id, delay = 0) => sounds.push([id, delay]),
+  });
+  room.boulderSpecial();
+  queue.run();
+  const ids = sounds.map(([id]) => id);
+  for (const id of [5860, 5836, 5845, 5904, 5838, 5851, 5863, 5829, 5881, 5888, 4089]) {
+    assert.ok(ids.includes(id), `${id} is a sound of the roar`);
+  }
+  // Each tremor goes out at delay 1 with the hydra's 4089 on the same tick: 930108 at 1459, 1461 and 1463,
+  // and again at 1584, 1586 and 1588. Live's 4089 is `loops=0`; the shared sound path sends loops 1, which
+  // this room does not change, and `soundAll` is stubbed here so the test does not see loops.
+  for (const id of [5829, 5881, 5888]) assert.deepEqual(sounds.find(([sent]) => sent === id), [id, 1], `${id} at delay 1`);
+  assert.equal(ids.filter((id) => id === 4089).length, 3, 'one 4089 with each tremor');
+  assert.equal(sounds.length, 13, 'the seven at the scream, the three tremors and their three 4089s');
+});
+
+test('blood spells start at S+40 and a special does not pause them', () => {
+  const { Room } = roomUnit('../plugins/minigames/toa/Zebak.TombsOfAmascut', 'CRONDIS_BOSS');
+  const player = roomPlayerSeen('c', 3930, 5408);
+  const casts = [];
+  const room = Object.assign(Object.create(Room.prototype), {
+    lastPhase: false, attackSpeed: 6, bloodTicks: -1, busy: true, attackTicks: 999,
+    swimmers: new Map(), clouds: new Set(), poison: new Map(), activePoison: new Set(), acidRamp: new Map(),
+    raid: {
+      area: {}, scale() {}, players: [player], failTask() {}, completeTask() {},
+      settings: { isActive: (key) => key === 'NOT_JUST_A_HEAD' },
+    },
+    zebak: roomNpcSeen(11730, 3918, 5404),
+    spawnCrocodiles() {}, openBossHud() {}, spawn() { return null; }, setObject() {},
+    challengePlayers: () => [player], tickCrocodiles() {}, tickBleeding() {}, tickPoison() {},
+    tickJugs() {}, tickWaves() {}, tickClouds() {}, isStarted: () => true,
+    bloodSpell: () => casts.push('cast'),
+    pathLevel: () => 2, def: { spawn: { z: 0 } },
+  });
+  room.onStart();
+  for (let tick = 1; tick < 40; tick++) room.tick();
+  assert.deepEqual(casts, [], 'nothing before S+40');
+  room.tick();
+  assert.deepEqual(casts, ['cast'], 'S+40, with a special holding him throughout');
+  assert.equal(room.bloodTicks, 45, 'and the fit\'s interval after it');
+});
+
+test('a blood barrage shows its heal on him, as a splat worth twice what landed', () => {
+  const { Room } = roomUnit('../plugins/minigames/toa/Zebak.TombsOfAmascut', 'CRONDIS_BOSS');
+  const player = roomPlayerSeen('c', 3930, 5408);
+  const zebak = roomNpcSeen(11730, 3918, 5404);
+  zebak.hp = 500;
+  zebak.max = 1000;
+  const room = Object.assign(Object.create(Room.prototype), {
+    zebak, arterialSpray: true, later(ticks, action) { action(); },
+    challengePlayers: () => [player], raid: { area: {}, players: [player], failTask() {} },
+  });
+  room.bloodBarrage([player]);
+  assert.ok(zebak.hp > 500, 'he heals');
+  assert.equal(zebak.seen.splats.length, 1, 'and the client is shown it');
+  assert.deepEqual(zebak.seen.splats[0][1], { mine: 6, others: 6 }, "live's heal splat id");
+  assert.equal(zebak.seen.splats[0][0], zebak.hp - 500, 'the amount that landed on his bar, not the barrage');
+  // One hit from full: the splat is what he could take, so the bar and the splat cannot disagree.
+  zebak.hp = 995;
+  zebak.seen.splats.length = 0;
+  room.bloodBarrage([player]);
+  assert.equal(zebak.hp, 1000, 'clamped at his maximum');
+  assert.equal(zebak.seen.splats[0][0], 5, 'and the heal splat says five');
+});
+
+test('a half-worn rock keeps its place until the crumble and the break graphic', () => {
+  const { Room, hooks } = roomUnit('../plugins/minigames/toa/Zebak.TombsOfAmascut', 'CRONDIS_BOSS');
+  const queue = roomTicks();
+  const rock = roomNpcSeen(11740, 3927, 5410);
+  rock.hp = 50;
+  const room = Object.assign(Object.create(Room.prototype), {
+    boulders: [rock], jugs: new Set(), roaring: true, later: queue.later.bind(queue), destroyed: false,
+    challengePlayers: () => [], push() {}, isSwimming: () => false, graphic() {}, setObject() {},
+    raid: { area: {}, players: [], failTask() {} },
+  });
+  rock.__toaRock = true;
+  rock.__toaRoom = room;
+  const before = { npc: rock, preventDeath: false };
+  hooks.onNpcBeforeDeath[0](before);
+  assert.equal(before.preventDeath, true, 'the engine does not kill it');
+  assert.equal(rock.getHitpoints(), 1, 'and it stands on its last hitpoint');
+  assert.deepEqual(room.boulders, [rock], 'the rock is still there');
+});
+
+test('a tidal wave row slides, faces its travel, and is never bloody at spawn', () => {
+  const { Room } = roomUnit('../plugins/minigames/toa/Zebak.TombsOfAmascut', 'CRONDIS_BOSS', clippedCore());
+  const spawned = [];
+  const room = Object.assign(Object.create(Room.prototype), {
+    waves: new Set(), jugs: new Set(), clouds: new Set(), poison: new Map(), activePoison: new Set(), splattered: new Set(),
+    raid: { area: {}, players: [], failTask() {} },
+    spawn: (id, tile, options) => { const npc = roomNpcSeen(id, tile.x, tile.y); npc.face = options.face; spawned.push(npc); return npc; },
+    // The arena's own scenery on shape 22 must not be mistaken for a bleeding player's splatter.
+    objectAt: () => ({ getId: () => 45530 }),
+    push() {}, isSwimming: () => false, removePoison() {},
+  });
+  room.spawnWave(true, 4, 2);
+  assert.equal(spawned.length, 19, '19 tiles of the 21-tile row');
+  assert.ok(spawned.every((wave) => wave.face === 1), 'a row that starts at the south water faces north');
+  const wave = spawned[3];
+  room.waves = new Set([wave]);
+  const tick = () => { room.tickWaves([roomPlayerSeen('c', 3999, 5408)]); };
+  tick();
+  assert.deepEqual(wave.seen.transforms, [], 'shape 22 scenery alone never bloodies a wave');
+  assert.deepEqual(wave.seen.steps, [], 'it is not walked');
+  assert.equal(wave.seen.teleports.length, 1, 'it slides one tile instead');
+  room.splattered.add(`${wave.getLocation().getX()},${wave.getLocation().getY()}`);
+  tick();
+  assert.deepEqual(wave.seen.transforms, [11739], 'a bleeding player\'s own splatter does');
+});
+
+test('a jug is pushed from a diagonal tile without the player stepping, and glides one tile diagonally', (t) => {
+  const { PluginManager } = require('../dist/plugins/PluginManager');
+  const { World } = require('../dist/game/World');
+  const { Player } = require('../dist/game/entity/impl/player/Player');
+  const { PlayerSession } = require('../dist/net/PlayerSession');
+  const { ClientConnection } = require('../dist/net/NetworkBuilder');
+  const { NPCOptionPacketListener } = require('../dist/net/packet/impl/NPCOptionPacketListener');
+  const { PathFinder } = require('../dist/game/model/movement/path/PathFinder');
+  const core = PluginManager.getCoreApi();
+  CachePipeline.initialize();
+  core.RegionManager.init();
+  // The room registered on the real plugin api, so the click below goes through its own two hooks:
+  // the route that asks for the diagonal reach, and the Push option.
+  const Raid = require('../plugins/minigames/toa/RaidState.TombsOfAmascut');
+  const registered = new Map();
+  const register = Raid.registerRoom;
+  Raid.registerRoom = (key, roomClass) => { registered.set(key, roomClass); register(key, roomClass); };
+  require('../plugins/minigames/toa/Zebak.TombsOfAmascut')(PluginManager.createApi('ZebakJugPush'));
+  Raid.registerRoom = register;
+  const Room = registered.get('CRONDIS_BOSS');
+  const channel = { kind: 'test', remoteAddress: '127.0.0.1', isOpen: () => true, send: () => true, close() {}, onData() {}, onError() {}, onClose() {} };
+  const player = new Player(new PlayerSession(channel));
+  player.setIndex(1301);
+  player.setUsername('jugpusher');
+  player.setRegistered(true);
+  player.setLocation(new core.Location(3930, 5413, 0)); // (-1,+1) of the jug, live's own tile at 1566
+  player.needsPlacement = false;
+  const jug = core.NPC.create(core.NpcIdentifiers.COL_00FFFF_JUG_COL, new core.Location(3931, 5412, 0));
+  jug.__toaJug = { direction: null };
+  World.getNpcs().add(jug);
+  const rock = core.NPC.create(core.NpcIdentifiers.COL_00FFFF_BOULDER_COL_4, new core.Location(3932, 5411, 0));
+  const broken = [];
+  const queue = roomTicks();
+  const room = Object.assign(Object.create(Room.prototype), {
+    boulders: [rock], jugs: new Set([jug]), roaring: false, jugPushes: 0, destroyed: false,
+    later: queue.later.bind(queue), breakJug: (npc) => broken.push(npc),
+    graphic() {}, setObject() {}, despawn() {}, raid: { area: {}, players: [player], failTask() {} },
+  });
+  jug.__toaRoom = room;
+  t.after(() => {
+    player.setRegistered(false);
+    World.getNpcs().remove(jug);
+  });
+  // The defect was the reach, not the push: a diagonal tile is outside the engine's ordinary
+  // one-tile entity reach, so the player was walked to a side tile before the push could run.
+  assert.equal(PathFinder.reachedEntity(player, jug), false, 'the diagonal tile is not the ordinary reach');
+  assert.equal(PathFinder.reachedEntityWithinTile(player, jug), true, 'and it is the reach the room asks the route for');
+  new NPCOptionPacketListener().executeOption(player, jug.getIndex(), 1);
+  assert.deepEqual([player.getLocation().getX(), player.getLocation().getY()], [3930, 5413], 'the player does not step first');
+  assert.equal(player.getMovementQueue().size(), 0, 'and nothing was queued for them');
+  assert.deepEqual(jug.__toaJug.direction, [1, -1], 'the push is diagonal');
+  room.tickJugs();
+  const glide = jug.getExactMove();
+  assert.deepEqual([glide.fromX, glide.fromY], [3931, 5412], 'the glide starts on the tile it stood on');
+  assert.deepEqual([jug.getLocation().getX(), jug.getLocation().getY()], [3932, 5411], 'and ends one diagonal tile on');
+  // Live's own exact_moves pin the convention (north 1024, west 512) and this diagonal reads 1791;
+  // the true 45 degrees is 1792, and one unit of 2048 is 0.18 degrees. Either is the same direction.
+  assert.ok(Math.abs(glide.angle - 1791) <= 1, 'it faces the way it travels');
+  assert.deepEqual(jug.getTickHits().map((hit) => [hit.getDamage(), hit.getSplatType(true)]), [[5, 17]],
+    "a rock takes its 5 off it on that tick: live's `hit id=17 value=5`");
+  queue.run();
+  assert.deepEqual(broken, [jug], 'and then it shatters');
+});
+
+test('the seventh acid look appears, so all seven of live\'s are in the room', () => {
+  const { Room } = roomUnit('../plugins/minigames/toa/Zebak.TombsOfAmascut', 'CRONDIS_BOSS');
+  const looks = new Set();
+  const room = Object.assign(Object.create(Room.prototype), {
+    poison: new Map(), activePoison: new Set(),
+    setObject: (id) => looks.add(id),
+    soundAt() {}, areaSound() {},
+  });
+  for (let i = 0; i < 200; i++) room.addPoison({ x: 3926 + (i % 17), y: 5398 + Math.floor(i / 17) }, false);
+  for (let id = 45570; id <= 45576; id++) assert.ok(looks.has(id), `${id} is one of the seven`);
+});
+
+test("his hit sound is heard ten tiles away, as live's is", () => {
+  const { Room, hooks } = roomUnit('../plugins/minigames/toa/Zebak.TombsOfAmascut', 'CRONDIS_BOSS');
+  const player = roomPlayerSeen('c', 3930, 5408);
+  const room = Object.assign(Object.create(Room.prototype), {
+    destroyed: false, raid: { players: [player], failTask() {}, damageFactor: () => 1 },
+    checkPhases() {},
+  });
+  const zebak = roomNpcSeen(11730, 3918, 5404);
+  zebak.__toaZebak = true;
+  zebak.__toaRoom = room;
+  const hit = { getTotalDamage: () => 12, getCombatMethod: () => ({ type: () => 'melee' }) };
+  hooks.onPlayerDealtDamage[0]({ target: zebak, hit, player });
+  const sounds = player.sent.filter(([name]) => name === 'sendAreaSound');
+  assert.equal(sounds.length, 1);
+  assert.equal(sounds[0][1], 6590, 'toa_zebak_defend_01');
+  assert.equal(sounds[0].at(-1), 10, 'across ten tiles, not fourteen');
+});
+
+test('the jugs and pools are thrown on the special’s own tick and land on the tail-slam tick', () => {
+  const { Room, Shared } = roomUnit('../plugins/minigames/toa/Zebak.TombsOfAmascut', 'CRONDIS_BOSS', clippedCore());
+  const player = roomPlayerSeen('c', 3930, 5408);
+  const queue = roomTicks();
+  const events = [];
+  const room = Object.assign(Object.create(Room.prototype), {
+    boulders: [], jugs: new Set(), busy: false, wavesDone: 0, wavesSouth: true, attackTicks: 0,
+    challengePlayers: () => [player], later: queue.later.bind(queue), raid: { area: {}, players: [player], failTask() {} },
+    pathLevel: () => 0, graphic() {}, soundAll() {}, shakeCameras() {}, setObject() {},
+    spawn: () => null,
+    zebak: roomNpcSeen(11730, 3918, 5404), tail: roomNpcSeen(11731, 3909, 5403),
+    freeTiles: () => [], addPoison: () => events.push(['pools', queue.current]),
+    spawnJugs: () => events.push(['jugs', queue.current]),
+  });
+  room.zebak.performAnimation = (animation) => events.push([animation.getId(), queue.current]);
+  const original = Shared.tileProjectile;
+  const thrown = [];
+  Shared.tileProjectile = () => { thrown.push(queue.current); return 5; };
+  try {
+    room.waveSpecial();
+    queue.run();
+  } finally {
+    Shared.tileProjectile = original;
+  }
+  // Rev 243: 9624, the projectiles and 5908 all on 1374, and the landing on the tail call at 1379 (again
+  // 1480 and 1485); 223 had the throws a tick after the animation.
+  const shoot = events.find(([what]) => what === 9624);
+  assert.ok(thrown.length > 0 && shoot, 'the special throws');
+  assert.deepEqual([...new Set(thrown)], [shoot[1]], 'every projectile on the animation’s own tick');
+  const call = events.find(([what]) => what === 9630);
+  const pools = events.find(([what]) => what === 'pools');
+  const jugs = events.find(([what]) => what === 'jugs');
+  assert.ok(call && pools && jugs, 'the call, the pools and the jugs all happen');
+  assert.equal(pools[1], call[1], 'the pools land with the call');
+  assert.equal(jugs[1], call[1], 'and so do the jugs');
+  assert.equal(call[1] - shoot[1], 5, 'five ticks after the throw');
+});
+
+test("the scream's dust covers the island's floor and nothing beyond it", () => {
+  const blocked = [[3926, 5398], [3942, 5418], [3930, 5398]];
+  const { Room } = roomUnit('../plugins/minigames/toa/Zebak.TombsOfAmascut', 'CRONDIS_BOSS', clippedCore(blocked));
+  const drawn = [];
+  const room = Object.assign(Object.create(Room.prototype), {
+    boulders: [], objectAt: () => null, raid: { area: {}, players: [], failTask() {} },
+    graphic: (id, tile) => drawn.push([tile.x, tile.y]),
+  });
+  room.screamDust();
+  assert.equal(drawn.length, 17 * 21 - blocked.length, 'the walkable tiles of the box, not all of it');
+  for (const [x, y] of blocked) assert.ok(!drawn.some(([dx, dy]) => dx === x && dy === y), `(${x},${y}) is not floor`);
+});
+
+test('Zebak is faced at the arena on his add tick, not at a compass point', () => {
+  const { Room } = roomUnit('../plugins/minigames/toa/Zebak.TombsOfAmascut', 'CRONDIS_BOSS');
+  const room = Object.assign(Object.create(Room.prototype), {
+    pathLevel: () => 2,
+    spawn: (id, tile, options) => { const npc = roomNpcSeen(id, tile.x, tile.y); npc.face = options.face; return npc; },
+    setObject() {}, def: { spawn: { z: 0 } },
+    raid: { area: {}, players: [], failTask() {}, settings: { isActive: () => false } },
+  });
+  room.build();
+  assert.deepEqual(room.zebak.seen.faced, [[3932, 5408]], "live's one facing, at the arena");
+  assert.deepEqual(room.tail.seen.faced, [[3923, 5407]], 'and one on the tail');
+  assert.equal(room.zebak.face, 4, 'the spawn angle stays east');
+});
+
+test('the dead form and the completion share a tick, and the bodies stay for the players to leave', () => {
+  const { Room } = roomUnit('../plugins/minigames/toa/Zebak.TombsOfAmascut', 'CRONDIS_BOSS');
+  const queue = roomTicks();
+  const zebak = roomNpcSeen(11730, 3918, 5404);
+  const tail = roomNpcSeen(11731, 3909, 5403);
+  const events = [];
+  const room = Object.assign(Object.create(Room.prototype), {
+    zebak, tail, dying: false, npcs: new Set([zebak, tail]), npcsRemoved: [],
+    later: queue.later.bind(queue),
+    despawn: (npc) => { room.npcs.delete(npc); events.push(['gone', queue.current]); },
+    shakeCameras() {}, complete: () => events.push(['complete', queue.current]),
+  });
+  room.died();
+  queue.run();
+  assert.ok(events.some(([what]) => what === 'complete'), 'the room completes');
+  assert.deepEqual(zebak.seen.transforms, [11733], "live's dead body");
+  assert.deepEqual(tail.seen.transforms, [11734], "and its dead tail");
+  // Live's `del` for both comes with the player's own exit (1717, three ticks after `opnpc3` at 1714, with
+  // the old instance's coordinates; 235/03431 the same), not from a timer six ticks after the completion.
+  assert.equal(events.some(([what]) => what === 'gone'), false, 'and nothing removes them on a timer');
+  assert.equal(room.npcs.size, 2, 'so a player still in the arena sees them');
+});
+
+test("a rolling jug's glide is a whole tile long, with the angle it travels", () => {
+  const { Room, core } = roomUnit('../plugins/minigames/toa/Zebak.TombsOfAmascut', 'CRONDIS_BOSS', clippedCore());
+  const { Location } = core;
+  // The room used to teleport the jug first and glide it after, so both ends of the exact_move were
+  // the same tile and the client snapped it there: every one of our own capture's 31 glide ticks had
+  // a zero length. Live glides it, from the tile it stood on, with the angle it travels.
+  const roll = (direction) => {
+    const jug = core.NPC.create(core.NpcIdentifiers.COL_00FFFF_JUG_COL, new Location(3931, 5412, 0));
+    jug.__toaJug = { direction, left: 11 };
+    const room = Object.assign(Object.create(Room.prototype), {
+      boulders: [], jugs: new Set([jug]), later() {}, breakJug() {}, graphic() {}, despawn() {},
+      raid: { area: {}, players: [], failTask() {} },
+    });
+    room.tickJugs();
+    return jug;
+  };
+  const north = roll([0, 1]);
+  const glide = north.getExactMove();
+  assert.ok(glide, 'the jug glides its tile');
+  assert.deepEqual([glide.fromX, glide.fromY], [3931, 5412], 'from the tile it stood on');
+  assert.deepEqual([north.getLocation().getX(), north.getLocation().getY()], [3931, 5413], 'to the one it rolls onto');
+  assert.deepEqual([glide.startCycles, glide.endCycles], [0, 30], 'over the whole tick');
+  assert.equal(glide.angle, 1024, "live's angle rolling north, on 14 of 14 of its glide ticks");
+  assert.deepEqual(north.getFaceAngle(), { angle: 1024, instant: true }, 'and the facing goes out with each glide');
+  assert.equal(roll([-1, 0]).getExactMove().angle, 512, 'west is 512, not the old 0 for every direction');
+});
+
+test('a jug driven into a rock shows its 5 on the collision tick, and breaks the one after', () => {
+  const { Room, core } = roomUnit('../plugins/minigames/toa/Zebak.TombsOfAmascut', 'CRONDIS_BOSS', clippedCore());
+  const { Location } = core;
+  const rock = core.NPC.create(core.NpcIdentifiers.COL_00FFFF_BOULDER_COL_4, new Location(3931, 5413, 0));
+  const jug = core.NPC.create(core.NpcIdentifiers.COL_00FFFF_JUG_COL, new Location(3931, 5412, 0));
+  jug.__toaJug = { direction: [0, 1], left: 11 };
+  const broken = [];
+  const queue = roomTicks();
+  const room = Object.assign(Object.create(Room.prototype), {
+    boulders: [rock], jugs: new Set([jug]), later: queue.later.bind(queue),
+    breakJug: (npc) => broken.push(npc), graphic() {}, despawn() {},
+    raid: { area: {}, players: [], failTask() {} },
+  });
+  room.tickJugs();
+  // Live shows `hit id=17 value=5` on the jug on the tick it hits the rock and `del`s it the next
+  // (1446, 1567). The room's pending damage landed a tick later, when the jug had already gone.
+  assert.deepEqual(jug.getTickHits().map((hit) => [hit.getDamage(), hit.getSplatType(true)]), [[5, 17]],
+    'the 5, on the collision tick');
+  assert.equal(jug.getHitpoints(), 1, 'it stands on its last hitpoint, so its death cannot hide the 5');
+  assert.ok(room.jugs.has(jug), 'it is still in the world for the tick its 5 shows');
+  assert.deepEqual(broken, [], 'nothing breaks before it');
+  queue.run();
+  assert.deepEqual(broken, [jug], 'and then it breaks, as live removes it the tick after');
+});
+
+test('the roar is a timer on the special: R+31 for the first, R+26 for the second', () => {
+  const { Room } = roomUnit('../plugins/minigames/toa/Zebak.TombsOfAmascut', 'CRONDIS_BOSS');
+  const runFor = (roarsDone, attackSpeed) => {
+    const queue = roomTicks();
+    const events = [];
+    const rock = roomNpcSeen(11737, 3927, 5406);
+    rock.performAnimation = (animation) => events.push([animation.getId(), queue.current]);
+    const room = Object.assign(Object.create(Room.prototype), {
+      roarsDone, attackSpeed, busy: false, roaring: false, attackTicks: 0, boulders: [rock],
+      later: queue.later.bind(queue), raid: { area: {}, players: [], failTask() {} },
+      throwBoulders: () => true, soundAll() {}, graphic() {}, removeBoulder: () => events.push(['cleared', queue.current]),
+      screamDust: () => events.push(['dust', queue.current]),
+      scream: (first) => events.push([first ? 'wave-1' : 'wave', queue.current]),
+      zebak: roomNpcSeen(11730, 3918, 5404), tail: roomNpcSeen(11731, 3909, 5403),
+    });
+    room.zebak.performAnimation = (animation) => events.push([animation.getId(), queue.current]);
+    room.boulderSpecial();
+    queue.run();
+    return { events, last: queue.current, room };
+  };
+  const roarAt = (run) => run.events.find(([what]) => what === 9628)[1];
+  // Interval 6 is tsps's at path 2-3, live's Expert one: 31 and 26 (19 and 9 samples), against the
+  // round-1 constant 33 for both. Interval 7 and 5 are live's own other speeds (33 and 29).
+  assert.equal(roarAt(runFor(0, 6)), 31, 'the first roar');
+  assert.equal(roarAt(runFor(1, 6)), 26, 'the second, three attacks after it rather than four');
+  assert.equal(roarAt(runFor(0, 7)), 33, "19 + 2 x interval, at live's 7-tick interval");
+  assert.equal(roarAt(runFor(0, 5)), 29, 'and at 5');
+  for (const run of [runFor(0, 6), runFor(1, 6)]) {
+    const at = roarAt(run);
+    const ticks = (what) => run.events.filter(([name]) => name === what).map(([, tick]) => tick);
+    assert.deepEqual(ticks('dust'), [at + 3, at + 5, at + 7], 'the dust follows the roar');
+    assert.deepEqual(ticks('wave-1'), [at + 4], 'and the first wave hits a tick after its dust');
+    assert.deepEqual(ticks('wave'), [at + 6, at + 8], 'then the other two');
+    assert.deepEqual(ticks(7717), [at + 9], 'the rock crumbles nine ticks after the roar');
+    assert.deepEqual(ticks('cleared'), [at + 12], 'and goes three later');
+    assert.equal(run.last, at + 25, 'the special ends 25 ticks after the roar, not 58 after its start');
+    assert.equal(run.room.busy, false);
+    assert.equal(run.room.roaring, false);
+  }
+});
+
+test('the second rock special throws on its own tick and lands all of it at R+5', () => {
+  const { Room, Shared } = roomUnit('../plugins/minigames/toa/Zebak.TombsOfAmascut', 'CRONDIS_BOSS', clippedCore());
+  const original = Shared.tileProjectile;
+  const runFor = (roarsDone) => {
+    const queue = roomTicks();
+    const events = [];
+    const projectiles = [];
+    Shared.tileProjectile = (area, from, to, id, options) => {
+      projectiles.push({ id, options, tick: queue.current });
+      return 5;
+    };
+    const room = Object.assign(Object.create(Room.prototype), {
+      roarsDone, attackSpeed: 6, busy: false, roaring: false, attackTicks: 0, boulders: [], jugs: new Set(),
+      objects: new Map(), def: { spawn: { z: 0 } },
+      later: queue.later.bind(queue), graphic() {}, setObject() {}, soundAt() {}, removePoison() {},
+      removeBoulder: () => {},
+      raid: { area: {}, players: [], failTask() {} },
+      freeTiles: () => [], challengePlayers: () => [],
+      pickBoulders: () => [{ x: 3927, y: 5406 }, { x: 3927, y: 5408 }, { x: 3929, y: 5407 }],
+      spawn: (id, tile) => { events.push(['rock', queue.current]); return roomNpcSeen(id, tile.x, tile.y); },
+      addPoison: () => { if (!events.some(([what]) => what === 'pools')) events.push(['pools', queue.current]); },
+      spawnJugs: () => events.push(['jugs', queue.current]),
+      zebak: roomNpcSeen(11730, 3918, 5404), tail: roomNpcSeen(11731, 3909, 5403),
+    });
+    room.zebak.performAnimation = () => {};
+    room.boulderSpecial();
+    queue.run();
+    return { projectiles, events };
+  };
+  try {
+    const first = runFor(0);
+    const second = runFor(1);
+    const rocks = (run) => run.projectiles.filter(({ id }) => id === 2172);
+    // Live 1426: thrown at R+1, the two quick rocks land at R+4 and the third at R+6 (two of three at 90
+    // cycles; one of two in 235/03431). 1555: thrown at R+0 and all three land with the jugs and pools
+    // at R+5 (round 1 reused the first's timing).
+    assert.deepEqual([...new Set(first.projectiles.map(({ tick }) => tick))], [1], 'the first throws a tick in');
+    assert.deepEqual([...new Set(second.projectiles.map(({ tick }) => tick))], [0], 'the second on its own tick');
+    assert.deepEqual(rocks(first).map(({ options }) => options.duration), [60, 60, 120], 'every rock but the last is quick, 90 cycles with the 30 delay');
+    assert.deepEqual(rocks(second).map(({ options }) => options.duration), [120, 120, 120], 'all three fly 150');
+    for (const run of [first, second]) {
+      for (const { options } of run.projectiles) {
+        assert.equal(options.progress, 100, "live's throw projectiles all start 100/128ths into the tile");
+        assert.equal(options.angle, 35);
+        assert.equal(options.delay, 30);
+      }
+    }
+    const landed = (run) => run.events.map(([what, tick]) => [what, tick]);
+    assert.deepEqual(landed(first), [['rock', 4], ['rock', 4], ['rock', 6], ['pools', 6], ['jugs', 6]],
+      'the first: the quick rocks at T+4, then the last with the jugs and pools at T+6');
+    assert.deepEqual(landed(second), [['rock', 5], ['rock', 5], ['rock', 5], ['pools', 5], ['jugs', 5]],
+      'the second: everything at once, at R+5');
+  } finally {
+    Shared.tileProjectile = original;
+  }
+});
+
+test("Zebak's overhead bar is live's 20, on the body and on the form he enrages into", () => {
+  const { Room, Shared } = roomUnit('../plugins/minigames/toa/Zebak.TombsOfAmascut', 'CRONDIS_BOSS');
+  const room = Object.assign(Object.create(Room.prototype), {
+    pathLevel: () => 2, def: { spawn: { z: 0 } }, setObject() {}, challengePlayers: () => [],
+    spawn: (id, tile, options) => { const npc = roomNpcSeen(id, tile.x, tile.y); npc.face = options.face; return npc; },
+    raid: { area: {}, players: [], failTask() {}, settings: { isActive: () => false } },
+  });
+  room.build();
+  // Live's headbar is id 20 on all 274 sends; ours went out as id 0 on all 69.
+  assert.deepEqual(room.zebak.seen.bars, [Shared.HEALTH_BAR.ZEBAK], 'bar 20 at 120 wide, on his add');
+  assert.equal(Shared.HEALTH_BAR.ZEBAK.id, 20);
+  const zebak = room.zebak;
+  zebak.getCurrentDefinition = () => ({ getStats: () => [0, 0, 99] });
+  zebak.getDefenceLevel = () => 99;
+  zebak.setDefenceLevel = () => {};
+  zebak.setHitpoints(20);
+  room.lastPhase = false; room.specialsDone = 4; room.queued = []; room.attackSpeed = 6; room.soundAll = () => {};
+  room.checkPhases();
+  assert.deepEqual(zebak.seen.transforms, [11732], 'he enrages into 11732');
+  assert.deepEqual(zebak.seen.bars, [Shared.HEALTH_BAR.ZEBAK], 'the same NPC transformed, so the one bar covers both');
+});
+
+test("Zebak's track takes over from the challenge start, over the ambience; Crondis keeps it", () => {
+  const { Room } = roomUnit('../plugins/minigames/toa/Zebak.TombsOfAmascut', 'CRONDIS_BOSS');
+  const room = Object.assign(Object.create(Room.prototype), { stage: 'idle' });
+  // The arena's own map music area is already toa_boss_zebak, so a null answer here would leave his track
+  // playing from the moment the player walks in (tsps 2201 for a 2206 start). Live is on toa_ambience
+  // until the challenge, which is why the room names it: live starts Zebak at 1309 and the boss track
+  // comes at 1311, the music manager's one-tick delay.
+  assert.equal(room.getMusicTrack({}), 730, 'toa_ambience before the challenge');
+  room.stage = 'started';
+  assert.equal(room.getMusicTrack({}), 736, 'toa_boss_zebak from the start');
+  room.stage = 'completed';
+  assert.equal(room.getMusicTrack({}), 730, 'and the ambience again once the fight is over');
+  const { Room: Puzzle } = roomUnit('../plugins/minigames/toa/Crondis.TombsOfAmascut', 'CRONDIS_PUZZLE');
+  assert.equal(Object.prototype.hasOwnProperty.call(Puzzle.prototype, 'getMusicTrack'), false,
+    'the Path of Crondis fills nothing in, unlike the Path of Scabaras');
+  assert.equal(Object.create(Puzzle.prototype).getMusicTrack({}), null,
+    "so the puzzle's own map area keeps toa_ambience, as live does");
+});
+
+test('the palm pays no room points for its water, only the puzzle completion', () => {
+  const { Room, core } = roomUnit('../plugins/minigames/toa/Crondis.TombsOfAmascut', 'CRONDIS_PUZZLE');
+  const player = roomPlayerSeen('c', 3933, 5280);
+  player.getInventory = () => ({ contains: () => true });
+  const points = [];
+  const room = Object.assign(Object.create(Room.prototype), {
+    water: new Map([[player, 300]]), goal: 400, watered: 0, isStarted: () => true,
+    palm: roomNpcSeen(core.NpcIdentifiers.COL_00FFFF_PALM_OF_RESOURCEFULNESS_COL, 3933, 5279), updatePalm() {},
+    raid: { area: {}, players: [player], failTask() {}, addPoints: (...args) => points.push(args) },
+  });
+  room.waterPalm(player);
+  // Live's Crondis room counter stays at 0 through the puzzle, and a user's run whose total only
+  // fits with no MVP there: paying for the water also made the waterer the room's most valuable
+  // player, worth 300 a player on top. The puzzle's own 400 completion points are the raid's.
+  assert.deepEqual(points, [], 'no room points for watering the palm');
+  assert.equal(room.watered, 300, 'the water still fills it');
+  assert.equal(room.waterOf(player), 0, 'and the container is emptied into it');
+});
+})();
+(() => {
+
+// --------------------------------------------------------------- Path of Het and Akkha
+
+/** A tile with the Location semantics a room's helpers use (transform, equals, distance). */
+const toaPoint = (x, y, z = 0) => new (require('../dist/game/model/Location').Location)(x, y, z);
+
+/** The raid a room reaches through: its members, its area and the points and tasks it writes. */
+function toaRaidStub(players, roomKey) {
+  const raid = {
+    players, original: new Set(players), pathLevels: [0, 0, 0, 0], results: [], settings: { isActive: () => false, mode: 'Normal' },
+    area: { add() {}, detach() {}, enter() {}, postEnter() {}, postLeave() {} },
+    member: () => ({ points: 0, roomPoints: 0, roomScores: [], tallies: {}, damageDone: 0, ghost: false, roomKey }),
+    roomFor: () => raid.room, addPoints() {}, tally() {}, revive() {}, failTask() {}, completeTask() {},
+    scale() {}, pathLevel: () => 0, damageFactor: () => 1, startChallengeState() {}, completeRoomPoints() {},
+    sendCompletionMessages() {}, completePath() {}, completeTaskFor() {},
+  };
+  return raid;
+}
+
+/** A stand-in NPC: the room tells it what to do and the test reads it back. */
+function toaFakeNpc({ id = 0, x = 3673, y = 5407, z = 1, hitpoints = 1000 } = {}) {
+  const npc = {
+    id, hitpoints, max: hitpoints, graphics: [], animations: [], healthBar: null, tints: [], transforms: [], jumps: [],
+    getLocation: () => toaPoint(x, y, z),
+    getId: () => id,
+    getHitpoints: () => npc.hitpoints,
+    setHitpoints: (value) => { npc.hitpoints = value; return npc; },
+    getMaxHitpoints: () => npc.max,
+    setMaxHitpoints: (value) => { npc.max = value; return npc; },
+    setHealthBar: (bar) => { npc.healthBar = bar; },
+    flags: [], moves: [],
+    setFlag: (name) => npc.flags.push(name),
+    hasFlag: (name) => npc.flags.includes(name),
+    getCurrentDefinition: () => ({}),
+    pet: false,
+    setUntargetable() {}, setVisible() {}, setEnabledOps: (mask) => { npc.enabledOps = mask; },
+    teleportInView: (location) => { npc.moves.push([location.getX(), location.getY()]); },
+    setNpcTransformationId: (form) => npc.transforms.push(form),
+    performAnimation: (animation) => npc.animations.push(animation?.getId?.() ?? animation),
+    performGraphic: (graphic) => npc.graphics.push(graphic),
+    tint: (tint) => npc.tints.push(tint),
+    telejump: (location) => npc.jumps.push(location),
+    moveTo() {},
+    getMovementQueue: () => ({ setBlockMovement() {}, reset() {}, size: () => 0 }),
+    getCombat: () => ({ reset() {}, attack() {}, getTarget: () => null, setAttackDelay: (ticks) => npc.attackDelays.push(ticks), getAttackDelay: () => 0, getHitQueue: () => ({ addPendingDamage() {} }) }),
+    attackDelays: [],
+    isRegistered: () => true,
+  };
+  return npc;
+}
+
+/** A Het room with its scheduling, graphics and spawns recorded; `runLater` runs what it queued. */
+function hetFixture(t, options = {}) {
+  const { PluginManager } = require('../dist/plugins/PluginManager');
+  const Shared = require('../plugins/minigames/toa/Shared.TombsOfAmascut');
+  const State = require('../plugins/minigames/toa/RaidState.TombsOfAmascut');
+  const Het = require('../plugins/minigames/toa/Het.TombsOfAmascut');
+  CachePipeline.initialize();
+  Shared.bind({ core: PluginManager.getCoreApi(), emitCustomEvent: () => {} });
+  const player = options.player ?? raidPlayer('het');
+  Object.assign(player, { performAnimation() {}, getLocation: () => toaPoint(3680, 5280, 0) });
+  const raid = toaRaidStub([player], 'HET_PUZZLE');
+  const room = new Het._test.HetPuzzleRoom(raid, Shared.ROOMS.HET_PUZZLE);
+  raid.room = room;
+  room.orbs = new Set();
+  room.layout = new Map();
+  room.miners = new Set();
+  room.lastStep = new Map();
+  room.previousTile = new Map();
+  const queue = [];
+  const graphics = [];
+  const despawned = [];
+  room.roomPlayers = () => [player];
+  room.challengePlayers = (filter) => [player].filter(filter ?? (() => true));
+  room.later = (ticks, action) => queue.push({ ticks, action });
+  room.repeat = (ticks, action) => queue.push({ ticks, action, repeat: true });
+  room.graphic = (id, tile, graphicOptions = {}) => graphics.push({ id, x: tile.x, y: tile.y, ...graphicOptions });
+  room.despawn = (npc) => despawned.push(npc);
+  const runLater = () => {
+    const pending = queue.splice(0);
+    for (const entry of pending) entry.action();
+    return pending.map((entry) => entry.ticks);
+  };
+  return { room, raid, player, State, Shared, Het, queue, graphics, despawned, runLater };
+}
+
+/** A stand-in orb of darkness rolling in `direction` from (x, y). */
+const hetOrb = (x, y, direction, born = -1) => ({ __toaOrb: direction, __toaBorn: born, getLocation: () => toaPoint(x, y) });
+
+test('the strike clears every orb of darkness, each bursting a tile along its direction', (t) => {
+  const { room, player, graphics, despawned } = hetFixture(t);
+  const east = hetOrb(3670, 5280, 'EAST');
+  const west = hetOrb(3689, 5280, 'WEST');
+  room.orbs = new Set([east, west]);
+  room.seal = toaFakeNpc({ id: 11706, x: 3679, y: 5279, z: 0 });
+  room.shakeCameras = () => {};
+  room.takeMirrors = () => {};
+  room.weaken();
+  assert.equal(room.orbs.size, 0, 'live deletes 175 of 175 orbs on the strike tick, none walk on');
+  assert.deepEqual(despawned, [east, west], 'both are gone');
+  // Live: 110 of the 175 strike bursts sit one tile along the orb's direction, 24 on its own tile.
+  assert.deepEqual(graphics.filter((graphic) => graphic.id === 379).map(({ x, y }) => [x, y]),
+    [[3671, 5280], [3688, 5280]], '379 one tile along each orb, not on the orb itself');
+  const bursts = player.sent.filter(([key, id]) => key === 'sendAreaSound' && id === 179);
+  assert.equal(bursts.length, 1, 'the burst sound is not per orb (47 of 175 on live), so it goes out once');
+});
+
+test('an orb of darkness is born on the warned tile and takes its first step a tick later', (t) => {
+  const { room, Shared } = hetFixture(t);
+  let now = 1000;
+  t.mock.method(Shared, 'cycle', () => now);
+  t.mock.method(Shared, 'floorFree', () => true);
+  const walked = [];
+  t.mock.method(Shared, 'walkStraight', (npc, tile) => walked.push([tile.getX(), tile.getY()]));
+  room.orbs = new Set([hetOrb(3670, 5280, 'EAST', 1000)]);
+  room.moveOrbs();
+  // Live: 1886 of 1886 adds sit on the warned tile and 1768 first steps are at add+1.
+  assert.deepEqual(walked, [], 'the orb it just added has not taken a step yet');
+  now = 1001;
+  room.moveOrbs();
+  assert.deepEqual(walked, [[3671, 5280]], 'it takes its own first step a tick later');
+  walked.length = 0;
+  room.orbs = new Set([hetOrb(3688, 5280, 'WEST', 900)]);
+  room.moveOrbs();
+  assert.deepEqual(walked, [[3687, 5280]], 'an orb from an earlier tick rolls on this one');
+});
+
+test('the strike and the completion shake the camera, and it comes back afterwards', (t) => {
+  const { room, player, runLater } = hetFixture(t);
+  room.seal = toaFakeNpc({ id: 11706, x: 3679, y: 5279, z: 0 });
+  room.takeMirrors = () => {};
+  player.sent.length = 0;
+  room.weaken();
+  assert.deepEqual(player.sent.filter(([key]) => key === 'sendCameraShake'), [['sendCameraShake', 2, 2, 10, 10]],
+    'axis 2, random 2, sine 10 at rate 10 on the strike');
+  assert.deepEqual(runLater(), [3], 'reset 3 ticks later');
+  assert.deepEqual(player.sent.filter(([key]) => key === 'sendCameraReset').length, 1);
+  // The completion's own shake, without walking the room's cleanup.
+  room.clearLayout = () => {};
+  room.takeMirrors = () => {};
+  room.setObject = () => {};
+  room.despawn = () => {};
+  room.miners = new Set();
+  room.raid.completeTask = () => {};
+  player.sent.length = 0;
+  room.onComplete();
+  assert.deepEqual(player.sent.filter(([key]) => key === 'sendCameraShake'), [['sendCameraShake', 0, 5, 15, 10]],
+    'axis 0, random 5, sine 15 on the completion');
+  assert.deepEqual(runLater(), [2], 'and back 2 ticks later');
+});
+
+test('the seal swing starts on click+1, swings fully on click+3 and is hit a tick after, and the room closes a tick after the last hit', (t) => {
+  const { room, player, State, queue, runLater } = hetFixture(t);
+  const { ItemIdentifiers: Items } = require('../dist/util/ItemIdentifiers');
+  Object.assign(player, {
+    getSkillManager: () => ({ getMaxLevel: () => 99, getCombatLevel: () => 126, getCurrentLevel: () => 99, addExperiences() {} }),
+    getEquipment: () => ({ getItems: () => [] }),
+    getInventory: () => ({ contains: (id) => id === Items.RUNE_PICKAXE, getValidItems: () => [], getFreeSlots: () => 1, adds() {}, delete() {} }),
+    getMovementQueue: () => ({ size: () => 0 }),
+  });
+  room.stage = State.STAGE.STARTED;
+  room.weakenedTicks = 10;
+  room.sealHealth = 1;
+  room.seal = toaFakeNpc({ id: 11706, x: 3679, y: 5279, z: 0 });
+  room.complete = () => { room.completed = true; };
+  const animations = [];
+  player.performAnimation = (animation) => animations.push(animation);
+  room.destroySeal(player);
+  // Live (1778 click): the message and the opening 9481 at 1779, then 9481 + `mine_ore` at 1781 and the 19 at
+  // 1782 - the hit is the tick after the swing - and again 1784 -> 1785, every three.
+  assert.deepEqual(queue.map((entry) => entry.ticks).slice(0, 2), [1, 3],
+    'the swing message a tick after the click, the first full swing 3 after the click');
+  assert.deepEqual(player.messages, [], 'nothing on the click tick itself');
+  assert.equal(animations.length, 0, 'and no animation on the click tick: live sends 9481 with the message');
+  const mined = () => player.sent.filter(([key, id]) => key === 'sendSound' && id === 3600).length;
+  assert.deepEqual(runLater(), [1, 3], 'the message with its animation, then the first swing');
+  assert.ok(player.messages.includes('You swing your pick at the seal.'), 'the message lands with the +1');
+  assert.equal(animations.length, 2, 'the opening animation with the message and the swing animation');
+  assert.equal(mined(), 1, 'the swing plays mine_ore on its own tick');
+  assert.equal(room.sealHealth, 1, 'but the hit is not on the swing tick');
+  assert.equal(queue[0].ticks, 1, 'it is a tick after it');
+  runLater();
+  assert.equal(room.sealHealth, 0, 'the swing lands on the seal a tick after the swing (live 1781 -> 1782)');
+  assert.equal(queue[0].ticks, 1, 'the room completes 1 tick after the last hit (live 1800 -> 1801)');
+  runLater();
+  assert.equal(room.completed, true);
+});
+
+test('the rockfall draws six tiles from live’s ring, not from four small boxes', (t) => {
+  const { room, player, graphics } = hetFixture(t);
+  for (let strike = 0; strike < 400; strike++) room.dropRocks();
+  assert.equal(graphics.length, 400 * 6, 'six graphics a strike');
+  assert.ok(graphics.every((graphic) => graphic.id === 60 && graphic.delay === 15), 'rockfall (60) at delay 15');
+  const inRing = ({ x, y }) => x >= 3674 && x <= 3686 && y >= 5274 && y <= 5286
+    && !(x >= 3676 && x <= 3685 && y >= 5279 && y <= 5282);
+  assert.ok(graphics.every(inRing), 'every tile falls inside live’s ring and outside the statues’ block');
+  const seen = new Set(graphics.map(({ x, y }) => `${x},${y}`));
+  // Half of live's 528 rockfall tiles fell outside the four boxes the room used.
+  for (const tile of ['3678,5283', '3682,5274', '3685,5275', '3674,5279', '3686,5286']) {
+    assert.ok(seen.has(tile), `(${tile}) is a tile live drops rocks on`);
+  }
+  assert.equal(player.sent.filter(([key, id]) => key === 'sendAreaSound' && id === 6542).length, 400,
+    'the rockfall sound is an area sound at the room centre');
+});
+
+test('the room’s sounds are positioned, and the beam ends with windbolt_hit', (t) => {
+  const { room, player, Shared } = hetFixture(t);
+  room.layout = new Map();
+  room.blockerAt = (x, y) => (x === 3670 && y === 5280 ? { id: 45459, rotation: 0 } : null);
+  room.beamGraphic = () => {};
+  room.challengePlayers = () => [];
+  player.sent.length = 0;
+  room.fireBeam();
+  const sounds = player.sent.filter(([key]) => key === 'sendAreaSound');
+  assert.deepEqual(sounds[0], ['sendAreaSound', 6540, 3676, 5280, 0, 1, 0, 30],
+    'the beam is at the caster tile with range 30, not a positionless synth');
+  const ends = sounds.filter(([, id]) => id === 6546);
+  assert.deepEqual(ends, [['sendAreaSound', 6546, 3670, 5280, 0, 1, 0, 5]], 'the impact at range 5');
+  const wall = sounds.filter(([, id]) => id === 219);
+  assert.deepEqual(wall, [['sendAreaSound', 219, 3670, 5280, 0, 6, 5, 6]],
+    'windbolt_hit (219), six loops, range 6, on the impact graphic’s delay');
+  assert.equal(player.sent.filter(([key]) => key === 'sendSound').length, 0, 'the room sends no synth sound of its own');
+});
+
+test('a full inventory picking a mirror up says what live says, and the mirror stays', (t) => {
+  const { room, player } = hetFixture(t);
+  const tile = toaPoint(3675, 5271, 0);
+  room.layout = new Map([['3675,5271', { id: 45455, shape: 11, rotation: 1, x: 3675, y: 5271 }]]);
+  player.getInventory = () => ({ getFreeSlots: () => 0, adds() {}, getItems: () => [], getSlotForItemId: () => -1 });
+  room.useMirror(player, { getLocation: () => tile }, 'Pick-up');
+  assert.deepEqual(player.messages, ['You need more space to take this.'],
+    'live, 2 of 2: 227/01762 and 227/01852');
+  assert.ok(room.layout.has('3675,5271'), 'and the mirror is still on the floor');
+});
+
+test('the seal carries live’s headbar, type 10 at its definition’s width', (t) => {
+  const { room } = hetFixture(t);
+  const seal = toaFakeNpc({ id: 11706, x: 3679, y: 5279, z: 0 });
+  room.spawn = () => seal;
+  room.setObject = () => {};
+  room.build();
+  assert.deepEqual(seal.healthBar, { id: 10, width: 100 },
+    'type 10 in 20 of 20 live rooms: full while protected, then a block per pickaxe hit');
+});
+
+/** An Akkha room, built off the real class with its spawns, scheduling and graphics recorded. */
+function akkhaFixture(t) {
+  const { PluginManager } = require('../dist/plugins/PluginManager');
+  const Shared = require('../plugins/minigames/toa/Shared.TombsOfAmascut');
+  const State = require('../plugins/minigames/toa/RaidState.TombsOfAmascut');
+  const Akkha = require('../plugins/minigames/toa/Akkha.TombsOfAmascut');
+  CachePipeline.initialize();
+  Shared.bind({ core: PluginManager.getCoreApi(), emitCustomEvent: () => {} });
+  const player = raidPlayer('akkha', { roomKey: 'HET_BOSS' });
+  Object.assign(player, {
+    tint() {},
+    getPrayerActive: () => [],
+    getLocation: () => toaPoint(3673, 5407, 1),
+  });
+  const raid = toaRaidStub([player], 'HET_BOSS');
+  const room = new Akkha._test.AkkhaRoom(raid, Shared.ROOMS.HET_BOSS);
+  raid.room = room;
+  const queue = [];
+  const graphics = [];
+  const spawned = [];
+  room.spawn = (id, tileValue) => {
+    const npc = toaFakeNpc({ id, x: tileValue.x, y: tileValue.y, z: tileValue.z ?? 1, hitpoints: 1000 });
+    spawned.push(npc);
+    return npc;
+  };
+  room.despawn = () => {};
+  room.setObject = () => {};
+  room.setHourglass = () => {};
+  room.later = (ticks, action) => queue.push({ ticks, action });
+  room.repeat = (ticks, action) => queue.push({ ticks, action });
+  room.graphic = (id) => graphics.push(id);
+  room.roomPlayers = () => [player];
+  room.challengePlayers = (filter) => [player].filter(filter ?? (() => true));
+  const runLater = () => {
+    const pending = queue.splice(0);
+    for (const entry of pending) entry.action();
+    return pending.map((entry) => entry.ticks);
+  };
+  room.build();
+  room.akkha.__toaRoom = room;
+  return { room, raid, player, State, Shared, Akkha, queue, graphics, spawned, runLater };
+}
+
+/** A damage part of a hit, as the engine hands one to a hit-modify handler. */
+function hitPart(damage) {
+  const part = { damage, getDamage: () => part.damage, setDamage: (value) => { part.damage = value; } };
+  return part;
+}
+
+function damageHit(...damages) {
+  const hit = {
+    parts: damages.map(hitPart),
+    getHits() { return hit.parts; },
+    updateTotalDamage() { hit.updated = true; },
+  };
+  return hit;
+}
+
+test('the hit that crosses a health threshold stops on the floor, as live’s does', (t) => {
+  const { room } = akkhaFixture(t);
+  room.akkha.hitpoints = 850;
+  room.akkha.max = 1000;
+  // 80/60/40/20% of 1,000: live reaches 218/436/654/872 of 1,090 exactly, never past.
+  const crossing = damageHit(93);
+  room.clampToFloor(crossing);
+  assert.deepEqual(crossing.parts.map((part) => part.getDamage()), [50], 'the excess is discarded, 850 -> 800');
+  assert.equal(crossing.updated, true, 'the total is updated for the splat');
+  const under = damageHit(30);
+  room.clampToFloor(under);
+  assert.deepEqual(under.parts.map((part) => part.getDamage()), [30], 'a hit that stays above the floor is untouched');
+  room.akkha.hitpoints = 500;
+  const big = damageHit(150);
+  room.clampToFloor(big);
+  assert.deepEqual(big.parts.map((part) => part.getDamage()), [100], 'the next floor down is 400');
+  room.akkha.hitpoints = 850;
+  const spread = damageHit(60, 60);
+  room.clampToFloor(spread);
+  assert.deepEqual(spread.parts.map((part) => part.getDamage()), [0, 50], 'the clamp is spread over the hit’s parts');
+  const below = damageHit(20);
+  room.akkha.hitpoints = 200;
+  room.clampToFloor(below);
+  assert.deepEqual(below.parts.map((part) => part.getDamage()), [20], 'under the last threshold nothing is clamped');
+});
+
+test('his bar reads 0 at the final stand and after the killing blow, which close the room at +3', (t) => {
+  const { room, runLater } = akkhaFixture(t);
+  const Downed = require('../plugins/minigames/toa/Akkha.TombsOfAmascut')._test.akkhaDowned;
+  room.complete = () => { room.completed = true; };
+  room.finalStand();
+  assert.equal(room.akkha.hitpoints, 0, 'live’s bar reads 0 on the killing hit (2231), not 1');
+  assert.equal(room.standing, true);
+  assert.equal(room.falling, false, 'the transition flag is cleared again');
+  // The 0 hitpoints must not re-enter the fall: that would jump straight to the death.
+  room.falling = true;
+  Downed({ npc: room.akkha, preventDeath: false });
+  assert.equal(room.dying, false, 'writing 0 hitpoints does not start the death');
+  room.falling = false;
+  // Nor is a hit on the 0 a killing blow before the restore: he is untargetable for those two ticks.
+  Downed({ npc: room.akkha, preventDeath: false });
+  assert.equal(room.dying, false,
+    'a hit while the bar reads 0 does not close the room early (a defensive invariant: nothing can land there, '
+    + 'the engine drops a hit on a target at 0 hitpoints or one that is untargetable)');
+  assert.deepEqual(room.akkha.animations, [], 'the transition itself is not on the hit tick');
+  assert.deepEqual(runLater(), [1], 'it comes a tick after the hit that took him to 0 (live 2231 -> 2232)');
+  assert.deepEqual(room.akkha.animations, [9779], 'with 9779');
+  runLater();
+  assert.equal(room.akkha.hitpoints, 200, 'and the 20% restore lands two ticks after the transition (live 2234)');
+  assert.equal(room.standReady, true, 'from then a hit is the killing blow');
+  room.akkha.hitpoints = 0;
+  room.akkha.animations.length = 0;
+  room.finalDeath();
+  assert.deepEqual(room.akkha.animations, [], 'nothing on the killing tick');
+  assert.equal(room.akkha.hitpoints, 0, 'the killing blow leaves the bar at 0 (live 2275)');
+  assert.deepEqual(runLater(), [1, 3], 'the death animation at +1, the room over at +3');
+  assert.deepEqual(room.akkha.animations, [9792], 'npc_akkha_death_spear on him');
+  assert.equal(room.akkha.enabledOps, 0, 'his Attack option is cleared with it');
+  assert.equal(room.completed, true);
+});
+
+test('he attacks a full cycle after reappearing from the memory blast', (t) => {
+  const { room } = akkhaFixture(t);
+  room.memoryBlast();
+  const reappear = room.memory[room.memory.length - 1];
+  assert.equal(reappear[0], 0, 'the reappear step is the last of the memory');
+  reappear[1]();
+  assert.deepEqual(room.akkha.attackDelays, [6],
+    'live reappears at 2102 and attacks at 2108, one full cycle; tsps attacked 1-2 ticks later');
+});
+
+test('his hit reaction is the room’s own area sound at his feet, not a synth from the combat table', (t) => {
+  const { room, player } = akkhaFixture(t);
+  const sounds = require('../data/definitions/npc-combat-sounds.json').npcs;
+  for (const id of ['11789', '11790', '11791', '11795', '11797', '11798']) {
+    assert.equal(sounds[id], undefined, `${id} has no synth hit sound of its own`);
+  }
+  assert.deepEqual(sounds['16309'], { hit: [[5688, 0]] }, 'the other NPC that makes 5688 keeps it');
+  player.sent.length = 0;
+  room.hitReaction(room.akkha);
+  assert.deepEqual(player.sent.filter(([key]) => key === 'sendAreaSound'),
+    [['sendAreaSound', 5688, 3673, 5407, 1, 1, 0, 10]],
+    'toa_akkha_defend_01, an area sound of range 10 at the NPC (117 in one live room)');
+});
+
+test('the trailing orbs materialise around you, as live says', (t) => {
+  const { room, player } = akkhaFixture(t);
+  room.trailTicks = 21;
+  player.messages.length = 0;
+  room.tickTimers();
+  assert.deepEqual(player.messages, ['@mes_hl_pur@Magical orbs begin to materialise around you!</col>'],
+    'live 2046 and 2140; 227/00553 says the same, with the client’s purple tag');
+});
+
+test('the immune line goes out with the shadows, not on the crossing tick', (t) => {
+  const { room, player } = akkhaFixture(t);
+  player.messages.length = 0;
+  room.spawnShadows(true);
+  assert.equal(player.messages[0], '@mes_hl_mag@Shadows appear throughout the room!</col>',
+    'the shadows line first, both lines on the same tick, one after the hit (live 1867 -> 1868, 4 of 4)');
+  assert.equal(player.messages[1], '@mes_hl_mag@Akkha is currently immune to your attacks, but his shadows are still disrupted.</col>',
+    'and the immune line second (1868, 1925, 2017 and 2155)');
+  player.messages.length = 0;
+  room.immune = false;
+  room.isImmune = () => true;
+  room.tickImmunity();
+  assert.deepEqual(player.messages, [], 'the tick loop no longer sends it on the crossing tick');
+});
+
+test('Stay Vigilant keeps his style when he has not attacked since the last special', (t) => {
+  const { room } = akkhaFixture(t);
+  room.stayVigilant = true;
+  const styles = t.mock.method(room, 'changeStyle', () => {});
+  room.autosLeft = 0;
+  room.changeStyleAtSpecial();
+  assert.equal(styles.mock.callCount(), 1, 'five autos landed since the last special: he switches');
+  assert.equal(room.autosLeft, 5, 'and the set is full again');
+  room.changeStyleAtSpecial();
+  assert.equal(styles.mock.callCount(), 1, 'none landed: he stays on his style, and the special still runs');
+  room.stayVigilant = false;
+  room.autosLeft = 7;
+  room.changeStyleAtSpecial();
+  assert.equal(styles.mock.callCount(), 2, 'without the invocation the style always changes');
+});
+
+test('an unstable orb that hits a player bursts and sounds where it hit', (t) => {
+  const { room, player, runLater } = akkhaFixture(t);
+  const orb = toaFakeNpc({ id: 11804, x: 3685, y: 5412, z: 1 });
+  orb.__toaDirection = 'NORTH';
+  room.unstableOrbs = new Set([orb]);
+  room.challengePlayers = () => [player];
+  player.getLocation = () => toaPoint(3685, 5412, 1);
+  player.sent.length = 0;
+  const despawned = t.mock.method(room, 'despawn', () => {});
+  room.moveUnstableOrbs();
+  assert.deepEqual(orb.graphics.map((graphic) => graphic.getId()), [2260], 'akkha_enrage_orb_impact');
+  assert.deepEqual(orb.graphics.map((graphic) => [graphic.delay, graphic.height]), [[10, 158]], 'delay 10, height 158');
+  assert.deepEqual(player.sent.filter(([key]) => key === 'sendAreaSound'),
+    [['sendAreaSound', 5735, 3685, 5412, 1, 1, 10, 4]],
+    'toa_akkha_unstable_orb_impact_01, range 4, delay 10 (live 2272)');
+  assert.equal(room.unstableOrbs.size, 0);
+  runLater();
+  assert.equal(despawned.mock.callCount(), 1, 'then it vanishes');
+});
+
+test('the style switch is an area sound at him, and the blast sounds once a tick', (t) => {
+  const { room, player, Shared } = akkhaFixture(t);
+  player.sent.length = 0;
+  room.changeStyle();
+  assert.deepEqual(player.sent.filter(([key]) => key === 'sendAreaSound'),
+    [['sendAreaSound', 5585, 3673, 5407, 1, 1, 0, 14]],
+    'bcs_akh_spawn_02 at range 14 (live 2044, 2080, 2138)');
+  let now = 500;
+  t.mock.method(Shared, 'cycle', () => now);
+  room.challengePlayers = () => [player];
+  player.sent.length = 0;
+  room.quadrantBlast(true, [0]);
+  room.quadrantBlast(true, [1]);
+  room.quadrantBlast(true, [2]);
+  assert.equal(player.sent.filter(([key, id]) => key === 'sendSound' && id === 5727).length, 1,
+    'three shadows slamming on one tick play one blast sound (live 2006)');
+  now = 501;
+  room.quadrantBlast(true, [3]);
+  assert.equal(player.sent.filter(([key, id]) => key === 'sendSound' && id === 5727).length, 2,
+    'the next tick has its own');
+});
+
+test('he stands in the arena in his spawn form and transforms on the challenge tick', (t) => {
+  const { room, State, spawned } = akkhaFixture(t);
+  assert.equal(spawned[0].id, Npcs.AKKHA, 'akkha_spawn (11789) is what the room adds');
+  room.stage = State.STAGE.STARTED;
+  room.onStart();
+  assert.deepEqual(room.akkha.transforms, [Npcs.AKKHA_2], 'and akkha_melee (11790) lands on the challenge tick');
+});
+
+test('his boss bar and his shadows’ bars are live’s', (t) => {
+  const { room } = akkhaFixture(t);
+  assert.deepEqual(room.akkha.healthBar, { id: 19, width: 100 }, 'bar 19 on every form of his');
+  room.spawnShadows(true);
+  const shadows = room.shadows.filter(Boolean);
+  assert.equal(shadows.length, 4);
+  for (const shadow of shadows) assert.deepEqual(shadow.healthBar, { id: 12, width: 70 }, 'bar 12 on his shadows');
+});
+
+test('his enrage hops are telejumps, so he never blinks out of view for a tick', (t) => {
+  const { room, runLater } = akkhaFixture(t);
+  const moves = [];
+  room.akkha.moveTo = (location) => moves.push(location);
+  room.finalStand();
+  runLater();
+  runLater();
+  assert.equal(room.akkha.jumps.length, 1, 'the hop onto his stand is a telejump (live 2237)');
+  assert.deepEqual(moves, [], 'never a moveTo');
+  const fakes = [null, toaFakeNpc({ id: 11798 }), toaFakeNpc({ id: 11798 }), toaFakeNpc({ id: 11798 })];
+  room.fakes = fakes;
+  room.realTile = 0;
+  room.swapHits = 0;
+  room.finalHit(3);
+  runLater();
+  assert.ok(room.akkha.jumps.length >= 2, 'and so is each swap');
+  assert.deepEqual(moves, [], 'his model stays in view on the swap too');
+});
+
+/**
+ * Akkha's registered combat method, as the engine holds it: the plugin's own `register` run against
+ * a recording api, then the class it hands to `registerNpcCombatMethodProvider`.
+ */
+function akkhaCombatMethod(t) {
+  const { PluginManager } = require('../dist/plugins/PluginManager');
+  const { CombatFactory } = require('../dist/game/content/combat/CombatFactory');
+  const { Combat } = require('../dist/game/content/combat/Combat');
+  const Akkha = require('../plugins/minigames/toa/Akkha.TombsOfAmascut');
+  const providers = [];
+  Akkha({
+    core: PluginManager.getCoreApi(), emitCustomEvent: () => {},
+    onCustomEvent() {}, onNpcHitModify() {}, onNpcBeforeDeath() {}, onPlayerDealtDamage() {},
+    registerNpcCombatMethodProvider: (ids, ctor) => providers.push({ ids, ctor }),
+  });
+  const entry = providers[providers.length - 1];
+  return {
+    method: new entry.ctor(), ids: entry.ids, CombatFactory, Combat,
+    CanAttackResponse: require('../dist/game/content/combat/CombatFactory').CanAttackResponse,
+  };
+}
+
+test('he never swings on a tick he steps, and his reach is the corner tile and the tile under him', (t) => {
+  const { room, player, State } = akkhaFixture(t);
+  const { method, ids, CombatFactory, Combat, CanAttackResponse } = akkhaCombatMethod(t);
+  // The engine's own verdict on that refusal: the target is kept and the next tick re-tests reach.
+  const transient = (response) => Combat.prototype.isTransientDenial.call({}, response);
+  const asks = (npc, target) => CombatFactory.canAttack(npc, method, target, true, true);
+  for (const id of [Npcs.AKKHA, Npcs.AKKHA_2, Npcs.AKKHA_3, Npcs.AKKHA_7]) {
+    assert.ok(ids.includes(id), `${id} uses the room's mistakes`);
+  }
+  room.stage = State.STAGE.STARTED;
+  const akkha = room.akkha;
+  let stepped = false;
+  akkha.getMovementQueue = () => ({ steppedThisWorldCycle: () => stepped });
+  akkha.getSize = () => 1;
+  const at = (x, y) => () => toaPoint(x, y, 1);
+  akkha.getLocation = at(3673, 5407);
+  // Beside him, timer ready, and he stepped this tick: live never swings on that tick (0 of 1,399).
+  player.getLocation = at(3674, 5407);
+  stepped = true;
+  const denied = asks(akkha, player);
+  assert.equal(denied, CanAttackResponse.COMBAT_METHOD_NOT_ALLOWED, 'no swing on a tick he steps');
+  assert.equal(transient(denied), true,
+    'the engine keeps the target and the next tick re-tests reach against the player’s new tile');
+  // The same tiles on a tick he does not step: he swings.
+  stepped = false;
+  assert.equal(asks(akkha, player), CanAttackResponse.CAN_ATTACK, 'a tick he swings he does not move');
+  // Ranged and magic obey the same rule.
+  room.formIndex = 1;
+  stepped = true;
+  assert.equal(asks(akkha, player), CanAttackResponse.COMBAT_METHOD_NOT_ALLOWED, 'ranged too (0 of 1,399)');
+  room.formIndex = 1;
+  stepped = false;
+  assert.equal(asks(akkha, player), CanAttackResponse.CAN_ATTACK);
+  room.formIndex = 0;
+  // The corner tile: live swings at a player diagonal to his footprint (1977, 19 of 20).
+  player.getLocation = at(3674, 5408);
+  assert.equal(asks(akkha, player), CanAttackResponse.CAN_ATTACK, 'the corner is in his reach');
+  // The tile under him: live swings there too (2031, 9 of 10).
+  player.getLocation = at(3673, 5407);
+  assert.equal(asks(akkha, player), CanAttackResponse.CAN_ATTACK, 'so is the tile under him');
+  // Two tiles off is out of melee reach, even though the engine's own range is 2 tiles.
+  player.getLocation = at(3675, 5407);
+  assert.equal(asks(akkha, player), CanAttackResponse.COMBAT_METHOD_NOT_ALLOWED, 'but not two tiles off');
+  assert.equal(method.attackDistance(akkha), 2,
+    'melee asks for 2 so the engine’s shared-edge rule stops deciding the corner');
+  room.formIndex = 2;
+  assert.equal(method.attackDistance(akkha), 10, 'magic keeps its 10');
+  room.formIndex = 0;
+  // The cleave uses the same reach: the corner and the player beside him, not the one 2 tiles off.
+  const near = { getLocation: at(3674, 5407) };
+  const corner = { getLocation: at(3674, 5408) };
+  const far = { getLocation: at(3675, 5407) };
+  room.challengePlayers = () => [near, corner, far];
+  const landed = t.mock.method(room, 'landStyled', () => {});
+  room.cleave(near);
+  assert.deepEqual(landed.mock.calls.map((call) => call.arguments[0]), [near, corner],
+    'the cleave reaches one tile of his footprint, corner included');
+});
+
+test('a memory blast’s damage lands a tick after it is sent, so a step out of it is forgiven', (t) => {
+  const { room, player, queue } = akkhaFixture(t);
+  const hits = [];
+  player.getCombat = () => ({ reset() {}, getTarget: () => null,
+    getHitQueue: () => ({ addPendingDamage: (parts) => hits.push(parts[0].getDamage()) }) });
+  room.challengePlayers = () => [player];
+  room.applyEffect = () => {};
+  // The centre tile of quadrant 0, so the blast is at its nearest.
+  let here = toaPoint(3681, 5408, 1);
+  player.getLocation = () => here;
+  room.quadrantBlast(false, [0]);
+  assert.deepEqual(hits, [], 'nothing on the send tick: the player has that tick to move');
+  assert.deepEqual(queue.map((entry) => entry.ticks), [1, 2], 'the near half at +1, the far half at +2');
+  // Live: 6 of 6 players who left a blasted quadrant on the blast's own tick were not hit.
+  here = toaPoint(3673, 5407, 1);
+  for (const entry of queue.splice(0)) entry.action();
+  assert.deepEqual(hits, [], 'a step out of the blasted quadrant is not punished');
+  // A player who stays is hit a tick after the send (the one live hit landed at +1).
+  here = toaPoint(3681, 5408, 1);
+  room.quadrantBlast(false, [0]);
+  const staying = queue.splice(0);
+  staying[0].action();
+  assert.equal(hits.length, 1, 'standing still takes it at +1');
+  // The far half is the room's own model, not a measurement: no live hit landed on a far tile.
+  here = toaPoint(3690, 5409, 1);
+  room.quadrantBlast(false, [0]);
+  const [nearHalf, farHalf] = queue.splice(0);
+  nearHalf.action();
+  assert.equal(hits.length, 1, 'a far tile is not hit with the near half');
+  farHalf.action();
+  assert.equal(hits.length, 2, 'the far half lands at +2');
+});
+
+test('the living shadows do not block him, and he still holds his own tiles', (t) => {
+  const { room, Shared } = akkhaFixture(t);
+  const { NPC } = Shared.core();
+  assert.equal(NPC.WALK_THROUGH_NPCS_FLAG, 'movement:walk-through-npcs');
+  assert.ok(room.akkha.flags.includes(NPC.WALK_THROUGH_NPCS_FLAG),
+    'he steps onto NPCs (his footprint enters a shadow 9 times in a live kill)');
+  // The engine's own predicates, fed his flag set.
+  const engine = (name) => NPC.prototype[name].call({
+    pet: false,
+    hasFlag: (flag) => room.akkha.flags.includes(flag),
+    isOutsideEntityCollision: () => false,
+  });
+  assert.equal(engine('canWalkThroughNPCs'), true, 'so the engine lets him stand on a shadow’s own tile');
+  assert.equal(engine('holdsNpcFlag'), true, 'and he keeps his own NPC tiles');
+});
+
+test('the immune and shadow lines come one tick after the crossing hit, in the real tick order', (t) => {
+  const { room, player, State, queue } = akkhaFixture(t);
+  room.stage = State.STAGE.STARTED;
+  room.akkha.max = 1090;
+  room.akkha.hitpoints = 1090;
+  room.lastHp = 1090;
+  player.messages.length = 0;
+  room.tick();
+  assert.deepEqual(player.messages, [], 'no hit has crossed a threshold yet');
+  // The crossing hit lands after that tick and stops exactly on the floor (live 872 of 1,090).
+  room.akkha.hitpoints = 872;
+  room.tick();
+  assert.deepEqual(player.messages, ['@mes_hl_mag@Shadows appear throughout the room!</col>',
+    '@mes_hl_mag@Akkha is currently immune to your attacks, but his shadows are still disrupted.</col>'],
+  'both lines on the tick after the hit, the shadows line first, as live (1867 -> 1868, 4 of 4)');
+  assert.equal(room.shadows.filter(Boolean).length, 4, 'and the shadows are there with them');
+  assert.equal(queue.filter((entry) => entry.ticks === 1).length, 0,
+    'nothing is deferred a further tick, which put the lines at +2');
+});
+
+test('an unstable orb slides, faces its own direction, and ends at a wall without a burst', (t) => {
+  const { room, player, Shared, queue, runLater } = akkhaFixture(t);
+  const { Direction } = Shared.core();
+  const FACING = { NORTH: Direction.NORTH, NORTH_EAST: Direction.NORTH_EAST, EAST: Direction.EAST,
+    SOUTH_EAST: Direction.SOUTH_EAST, SOUTH: Direction.SOUTH, SOUTH_WEST: Direction.SOUTH_WEST,
+    WEST: Direction.WEST, NORTH_WEST: Direction.NORTH_WEST };
+  const spawned = [];
+  room.spawn = (id, tile, options) => {
+    const npc = toaFakeNpc({ id, x: tile.x, y: tile.y, z: 1 });
+    spawned.push({ npc, options, tile });
+    return npc;
+  };
+  room.spawnUnstableOrbs();
+  assert.ok(spawned.length >= 3 && spawned.length <= 6, 'a batch of 3 to 6');
+  for (const { npc, options } of spawned) {
+    const facing = FACING[npc.__toaDirection];
+    // The client shows the spawnangle: it must be the direction the orb travels, not always south.
+    assert.deepEqual([Direction.valueOf(options.face).getX(), Direction.valueOf(options.face).getY()],
+      [facing.getX(), facing.getY()], `${npc.__toaDirection} spawns facing where it goes`);
+  }
+  // A rim start the floor check refuses still takes its first step: live starts orbs there too.
+  const orb = spawned[0].npc;
+  const start = orb.getLocation();
+  const stepped = FACING[orb.__toaDirection];
+  t.mock.method(Shared, 'floorFree', () => false);
+  room.unstableOrbs = new Set([orb]);
+  room.moveUnstableOrbs();
+  assert.deepEqual(orb.moves, [[start.getX() + stepped.getX(), start.getY() + stepped.getY()]],
+    'born on the rim, it moves inwards on its first tick (18 of 63 died here instead)');
+  // From the next step a wall ends it, silently: no 2260, no sound, and it is gone a tick later.
+  const despawned = t.mock.method(room, 'despawn', () => {});
+  const sounds = player.sent.length;
+  room.moveUnstableOrbs();
+  assert.equal(orb.moves.length, 1, 'it does not step into the wall');
+  assert.deepEqual(orb.graphics, [], 'a wall leaves no akkha_enrage_orb_impact (live: 57 of 58 end silently)');
+  assert.equal(player.sent.length - sounds, 0, 'and no sound');
+  assert.equal(room.unstableOrbs.size, 0);
+  assert.deepEqual(queue.map((entry) => entry.ticks), [1], 'it vanishes a tick later');
+  runLater();
+  assert.equal(despawned.mock.callCount(), 1, 'gone, silently');
+});
+
+test('his hit reaction goes out on a hit that deals damage and never on one that was blocked to nothing', (t) => {
+  const { room, player, Shared } = akkhaFixture(t);
+  const filterDamage = require('../plugins/minigames/toa/Akkha.TombsOfAmascut')._test.filterDamage;
+  const { CombatType } = Shared.core();
+  const hit = (damage, type) => Object.assign(damageHit(damage), { getCombatType: () => type, getAttacker: () => player });
+  const reactions = () => player.sent.filter(([key, id]) => key === 'sendAreaSound' && id === 5688).length;
+  room.style = 'melee';
+  room.isImmune = () => false;
+  room.clampToFloor = () => {};
+  // Live (930108): 0 of the 30 ticks where he or a shadow took only a 0 carry 5688, 116 of the 128 with damage one.
+  player.sent.length = 0;
+  filterDamage({ npc: room.akkha, hit: hit(10, CombatType.MELEE) });
+  assert.equal(reactions(), 0, 'the prayed style is blocked to 0: no reaction');
+  filterDamage({ npc: room.akkha, hit: hit(10, CombatType.RANGED) });
+  assert.equal(reactions(), 1, 'another style lands: one reaction');
+  room.isImmune = () => true;
+  filterDamage({ npc: room.akkha, hit: hit(10, CombatType.RANGED) });
+  assert.equal(reactions(), 1, 'while he is immune the hit is a 0 and sends none');
+});
+
+test('the killing blow in the final stand does not count towards a hop', (t) => {
+  const { room, player, runLater, Shared } = akkhaFixture(t);
+  const filterDamage = require('../plugins/minigames/toa/Akkha.TombsOfAmascut')._test.filterDamage;
+  room.standing = true;
+  room.standReady = true;
+  room.fakes = [null, toaFakeNpc({ id: Npcs.AKKHAS_SHADOW_2 }), toaFakeNpc({ id: Npcs.AKKHAS_SHADOW_2 }),
+    toaFakeNpc({ id: Npcs.AKKHAS_SHADOW_2 })];
+  room.realTile = 0;
+  room.swapHits = 0;
+  const { CombatType } = Shared.core();
+  // A melee hit from the player, as the engine hands one to the hit-modify hook.
+  const hit = (damage) => Object.assign(damageHit(damage),
+    { getCombatType: () => CombatType.MELEE, getAttacker: () => player });
+  room.akkha.hitpoints = 21;
+  room.akkha.animations.length = 0;
+  filterDamage({ npc: room.akkha, hit: hit(21) });
+  assert.equal(room.swapHits, 0, 'the killing blow is not one of the hits that move him (live 2275)');
+  assert.deepEqual(room.akkha.animations, [], 'so there is no vanish on the kill tick');
+  runLater();
+  assert.deepEqual(room.akkha.jumps, [], 'and no hop: he dies where he stood');
+  // A hit that does not reach his hitpoints still counts, and three of them swap him.
+  room.akkha.hitpoints = 40;
+  room.akkha.jumps.length = 0;
+  filterDamage({ npc: room.akkha, hit: hit(5) });
+  filterDamage({ npc: room.akkha, hit: hit(5) });
+  filterDamage({ npc: room.akkha, hit: hit(5) });
+  assert.equal(room.swapHits, 0, 'three hits (2 + one more per player) are the swap');
+  assert.equal(room.akkha.jumps.length, 0, 'the hop is a tick later');
+  runLater();
+  assert.equal(room.akkha.jumps.length, 1, 'and it happens on a hit that is not the kill');
+});
+
+test('the room’s lines use the client’s highlight tags, and an orb’s spawn sound is at the orb', (t) => {
+  const { room, player, Shared, runLater } = akkhaFixture(t);
+  room.challengePlayers = () => [player];
+  player.messages.length = 0;
+  room.spawnShadows(true);
+  room.finalStand();
+  runLater();
+  room.trailTicks = 21;
+  room.tickTimers();
+  room.trailTicks = 1;
+  room.tickTimers();
+  assert.ok(player.messages.every((message) => !message.includes('<col=')),
+    'live sends the client’s tags, never a hardcoded colour');
+  assert.deepEqual(player.messages.map((message) => message.match(/@mes_hl_\w+@/)?.[0]),
+    ['@mes_hl_mag@', '@mes_hl_mag@', '@mes_hl_mag@', '@mes_hl_pur@', '@mes_hl_gre@'],
+    'immune and the shadows magenta, the orbs purple and their end green');
+  // The trail orb's spawn sound 5722 is an area sound of range 4 at the orb, not a synth on the player.
+  t.mock.method(Shared, 'floorFree', () => true);
+  player.sent.length = 0;
+  room.trailOrbs = new Map();
+  room.spawnTrailOrb(toaPoint(3682, 5409, 1), player);
+  assert.deepEqual(player.sent.filter(([key]) => key === 'sendAreaSound'),
+    [['sendAreaSound', 5722, 3682, 5409, 1, 1, 0, 4]], 'toa_akkha_trail_orb_spawn at range 4');
+  assert.equal(player.sent.filter(([key]) => key === 'sendSound').length, 0, 'and not a synth');
+});
+
+test('his track takes over the arena’s ambience from the challenge start', (t) => {
+  const { room, player, State } = akkhaFixture(t);
+  const het = hetFixture(t);
+  // A puzzle room returns null, which keeps the area's own track: the Path of Het plays toa_path_het (732).
+  assert.equal(het.room.getMusicTrack(het.player), null, 'the Path of Het keeps its area’s track');
+  // The arena: the raid's ambience until the challenge, his own track from it, the ambience after the kill.
+  assert.equal(room.getMusicTrack(player), 730, 'toa_ambience before the challenge starts (live 1804-1829)');
+  room.stage = State.STAGE.STARTED;
+  assert.equal(room.getMusicTrack(player), 739, 'toa_boss_akkha from the start (live 1830 -> 1832)');
+  room.stage = State.STAGE.COMPLETED;
+  assert.equal(room.getMusicTrack(player), 730, 'and the ambience is back after the kill (live 2279)');
+});
+
+test('the seal’s mining damage reaches both of the raid’s damage counters', (t) => {
+  const { room, player, State, Shared, runLater } = hetFixture(t);
+  const member = { points: 0, roomPoints: 0, roomScores: [], tallies: {}, damageDone: 0, roomDamageDone: 0, ghost: false };
+  room.raid.member = () => member;
+  const { ItemIdentifiers: Items } = require('../dist/util/ItemIdentifiers');
+  Object.assign(player, {
+    getSkillManager: () => ({ getMaxLevel: () => 99, getCombatLevel: () => 126, getCurrentLevel: () => 99, addExperiences() {} }),
+    getEquipment: () => ({ getItems: () => [] }),
+    getInventory: () => ({ contains: (id) => id === Items.RUNE_PICKAXE, getValidItems: () => [], getFreeSlots: () => 1, adds() {}, delete() {} }),
+    getMovementQueue: () => ({ size: () => 0 }),
+  });
+  room.stage = State.STAGE.STARTED;
+  room.weakenedTicks = 10;
+  room.sealHealth = 5;
+  room.seal = toaFakeNpc({ id: 11706, x: 3679, y: 5279, z: 0 });
+  room.complete = () => {};
+  player.sent.length = 0;
+  room.destroySeal(player);
+  runLater();
+  runLater();
+  assert.equal(member.damageDone > 0, true, 'the raid’s total counts the mining damage');
+  assert.equal(member.roomDamageDone, member.damageDone, 'and so does this challenge’s counter');
+  assert.deepEqual(player.sent.filter(([key]) => key === 'sendVarbit').map(([, id, value]) => [id, value]),
+    [[Shared.VARBIT.DAMAGE_DONE, member.damageDone], [Shared.VARBIT.DAMAGE_DONE_CURRENT, member.roomDamageDone]],
+    'both varbits go out, as they do for a landed hit');
+});
+})();
+(() => {
+// ---------------------------------------------------------------------------------------------
+// The Wardens: the shield's splats, the obelisk's skulls, the siphons and their shockwave, the
+// last phase's floor and Amascut, and the three phantoms that were silent.
+
+/** A tile with the Location semantics the room's helpers use (transform, distance, equals). */
+const wardensPoint = (x, y, z = 1) => new (require('../dist/game/model/Location').Location)(x, y, z);
+
+/** A stand-in NPC: the room tells it what to do and the test reads it back. */
+function wardensNpc({ id = 0, x = 3797, y = 5152, z = 1, hitpoints = 1000 } = {}) {
+  const npc = {
+    id, hitpoints, max: hitpoints, x, y, z, bar: null, barShown: 0, points: 1,
+    graphics: [], animations: [], transforms: [], faced: [], steps: [], moves: [], took: [],
+    getLocation: () => wardensPoint(npc.x, npc.y, npc.z),
+    getId: () => id,
+    getSize: () => 1,
+    getHitpoints: () => npc.hitpoints,
+    setHitpoints: (value) => { npc.hitpoints = value; return npc; },
+    getMaxHitpoints: () => npc.max,
+    setMaxHitpoints: (value) => { npc.max = value; return npc; },
+    setDefenceLevel() {}, setDefenceBonusOverrides() {}, setUntargetable() {}, setFlag() {},
+    setNpcTransformationId: (form) => npc.transforms.push(form),
+    setHealthBar: (bar) => { npc.bar = bar; },
+    showHealthBar: () => { npc.barShown += 1; },
+    setHealthBarVisible: (visible) => { visible = visible !== false; npc.barVisible = visible; },
+    isHealthBarVisible: () => npc.barVisible !== false,
+    performAnimation: (animation) => npc.animations.push({ id: animation?.getId?.() ?? animation, delay: animation?.getDelay?.() ?? 0 }),
+    performGraphic: (graphic) => npc.graphics.push({ id: graphic?.getId?.() ?? graphic, height: graphic?.height ?? 0, delay: graphic?.delay ?? 0 }),
+    setPositionToFace: (location) => npc.faced.push([location?.getX?.(), location?.getY?.()]),
+    // A teleport with its glide: the tile moves at once and the client slides, as `NPC.exactMove`.
+    exactMove: (destination, options = {}) => {
+      const offsetX = options.endOffsetX ?? 0;
+      const offsetY = options.endOffsetY ?? 0;
+      npc.moves.push({
+        from: [npc.x, npc.y],
+        to: [destination.getX(), destination.getY()],
+        ends: [destination.getX() + offsetX, destination.getY() + offsetY],
+        options,
+      });
+      npc.x = destination.getX();
+      npc.y = destination.getY();
+      return npc;
+    },
+    getMovementQueue: () => ({ setBlockMovement() {}, reset() {}, addSteps: (location) => npc.steps.push(location) }),
+    getCombat: () => ({ reset() {}, getHitQueue: () => ({ addPendingDamage: (hits) => npc.took.push(...hits) }) }),
+    isRegistered: () => true,
+  };
+  return npc;
+}
+
+/** The raid a room reaches through: its players, its settings, and the writes it makes. */
+function wardensRaid(players, invocations = []) {
+  const raid = {
+    players, original: new Set(players), pathLevels: [0, 0, 0, 0],
+    settings: { isActive: (key) => invocations.includes(key), mode: 'Expert', raidLevel: 355 },
+    area: { add() {}, detach() {} },
+    member: () => ({ points: 0, roomPoints: 0, roomScores: [], tallies: {}, damageDone: 0, ghost: false }),
+    addPoints() {}, tally() {}, failTask() {}, completeTask() {}, startChallengeState() {},
+    scale() {}, hitpointFactor: () => 1, damageFactor: () => 1, refreshHudStates() {}, sendHud() {},
+    buildRoom: () => null, pathLevel: () => 0,
+  };
+  raid.roomFor = () => raid.room;
+  return raid;
+}
+
+/** A raider whose packets, damage and tile the room's calls land on. */
+function wardensPlayer(name, x, y) {
+  const player = boardPlayer(name, { x, y, z: 1 });
+  player.at = { x, y };
+  player.damage = [];
+  Object.assign(player, {
+    getHitpoints: () => 99,
+    getLocation: () => wardensPoint(player.at.x, player.at.y),
+    getSize: () => 1,
+    place: (nx, ny) => { player.at = { x: nx, y: ny }; },
+    performAnimation() {}, performGraphic() {}, resetAttributes() {},
+    setPositionToFace() {},
+    getCombat: () => ({
+      reset() {}, setAttackDelay() {},
+      getHitQueue: () => ({ addPendingDamage: (hits) => player.damage.push(hits.reduce((sum, hit) => sum + hit.getDamage(), 0)) }),
+    }),
+  });
+  return player;
+}
+
+/**
+ * One of the two Wardens rooms off its real prototype, with its scheduling, graphics, objects and
+ * spawns recorded so a test can drive it a tick at a time.
+ */
+function wardensFixture(t, { room = 'WARDENS_P1', players = 1, at = [3805, 5154], invocations = [], emits = () => {} } = {}) {
+  const { PluginManager } = require('../dist/plugins/PluginManager');
+  const Shared = require('../plugins/minigames/toa/Shared.TombsOfAmascut');
+  const State = require('../plugins/minigames/toa/RaidState.TombsOfAmascut');
+  const Wardens = require('../plugins/minigames/toa/Wardens.TombsOfAmascut');
+  CachePipeline.initialize();
+  // The plugin's own hooks, registered as the server registers them, so the hit tests drive the
+  // real `onNpcHitModify` handler rather than a copy of it.
+  const { api, calls } = recordingApi();
+  t.mock.method(State, 'registerRoom', () => {});
+  t.mock.method(State, 'onRaidArea', () => {});
+  Wardens(api);
+  const hitModify = calls.find(({ name }) => name === 'onNpcHitModify').args[0];
+  const combatMethods = calls.find(({ name }) => name === 'registerNpcCombatMethodProvider').args;
+  const clock = { cycle: 100 };
+  Shared.bind({
+    core: { ...PluginManager.getCoreApi(), World: { getProcessCycle: () => clock.cycle } },
+    emitCustomEvent: (name, event) => emits(name, event), removeNpc: () => {}, spawnNpc: () => null,
+  });
+  const members = Array.from({ length: players }, (_, index) => wardensPlayer(`Warden${index + 1}`, at[0] + index, at[1]));
+  const raid = wardensRaid(members, invocations);
+  const RoomClass = room === 'WARDENS_P1' ? Wardens._test.WardensRoom : Wardens._test.WardensFinalRoom;
+  const instance = new RoomClass(raid, Shared.ROOMS[room]);
+  raid.room = instance;
+  const queue = [];
+  const graphics = [];
+  const spawns = [];
+  const objects = [];
+  const animations = [];
+  instance.stage = State.STAGE.STARTED;
+  instance.diedBefore = new Set();
+  instance.roomPlayers = () => members;
+  instance.challengePlayers = (filter) => members.filter(filter ?? (() => true));
+  instance.later = (ticks, action) => queue.push({ ticks, action });
+  instance.repeat = (ticks, action) => queue.push({ ticks, action, repeat: true });
+  instance.graphic = (id, location, options = {}) => graphics.push({ id, x: location.x ?? location.getX(), y: location.y ?? location.getY(), ...options });
+  instance.animateTraps = (tiles, id, animation) => animations.push({ id, animation, count: tiles.length });
+  instance.setObject = (id, tile, type, face) => objects.push({ id, x: tile.x, y: tile.y, type, face });
+  instance.spawn = (id, tile, options = {}) => {
+    const npc = wardensNpc({ id, x: tile.x, y: tile.y, z: tile.z });
+    // As `Raid.Room.spawn`: what the room pays per damage on this NPC.
+    npc.points = options.points ?? 1;
+    npc.__toaPoints = options.points ?? 1;
+    spawns.push(npc);
+    return npc;
+  };
+  t.after(() => {
+    raid.players = [];
+    toaApi();
+  });
+  const runLater = () => {
+    const pending = queue.splice(0);
+    for (const entry of pending) entry.action();
+    return pending.map((entry) => entry.ticks);
+  };
+  const areaSounds = () => members.flatMap((player) => player.sent.filter(([key]) => key === 'sendAreaSound'));
+  return {
+    room: instance, raid, players: members, Shared, State, clock, queue, graphics, spawns, objects, animations,
+    runLater, areaSounds, hitModify, combatMethods, calls,
+  };
+}
+
+/**
+ * What the engine hands `onNpcHitModify`: a real `PendingHit` on real entities. Its parts are the
+ * only place `setSplatTypes` and `isMaxHit` exist - the wrapper has neither - so a stand-in hit
+ * here is exactly how the first version of these tests passed while the hook did nothing.
+ */
+function wardensRealHit(t, { damage, style, npcId, x = 3797, y = 5152, hitpoints = 1000 }) {
+  const { PluginManager } = require('../dist/plugins/PluginManager');
+  const core = PluginManager.getCoreApi();
+  const { Player } = require('../dist/game/entity/impl/player/Player');
+  CachePipeline.initialize();
+  new NpcDefinitionLoader().load();
+  const player = new Player(null, wardensPoint(x + 8, y));
+  player.getPacketSender = () => new Proxy({}, { get: () => () => {} });
+  player.setRegistered(true);
+  player.setHitpoints(99);
+  player.setNeedsPlacement(false);
+  const npc = core.NPC.create(npcId, wardensPoint(x, y));
+  npc.setRegistered(true);
+  npc.setNeedsPlacement(false);
+  // The hit is capped to what its target has left, so it needs hitpoints of its own.
+  npc.setMaxHitpoints(hitpoints);
+  npc.setHitpoints(hitpoints);
+  const method = new (class extends core.CombatMethod {
+    type() { return style; }
+  })();
+  const hit = new core.PendingHit(player, npc, method, {
+    delay: 0, damage, rollAccuracy: false, experience: false, handleAfterHitEffects: false,
+  });
+  t.after(() => {
+    npc.setRegistered(false);
+    player.setRegistered(false);
+  });
+  return { npc, hit, core };
+}
+
+test('a shield hit shows live’s splat 53 and a max hit 55, through the hit-modify event', (t) => {
+  const { room, Shared, hitModify } = wardensFixture(t);
+  const { NpcIdentifiers: Ids, CombatType } = Shared.core();
+  const { npc, hit } = wardensRealHit(t, { damage: 17, style: CombatType.MAGIC, npcId: Ids.ELIDINIS_WARDEN_3 });
+  room.moving = npc;
+  room.forms = { magic: Ids.ELIDINIS_WARDEN_3, ranged: Ids.ELIDINIS_WARDEN_4 };
+  room.down = false;
+  npc.__toaRoom = room;
+  hitModify({ npc, hit });
+  assert.deepEqual(hit.getHits().map((part) => [part.getSplatType(true), part.getSplatType(false)]), [[53, 16]],
+    '91 shield hits in live’s kill are 87 x 53 and 4 x 55, and 53 in 42 of 42 fights');
+  // A max hit is the part that rolled its own maximum, which is what the roll sets.
+  const { npc: other, hit: max } = wardensRealHit(t, { damage: 17, style: CombatType.MAGIC, npcId: Ids.ELIDINIS_WARDEN_3 });
+  max.getHits()[0].setRolledMaximum(17);
+  room.moving = other;
+  other.__toaRoom = room;
+  hitModify({ npc: other, hit: max });
+  assert.deepEqual(max.getHits().map((part) => [part.getSplatType(true), part.getSplatType(false)]), [[55, 16]],
+    'a max hit gets its own splat, which live sends in 22 of those fights');
+});
+
+test('a wrong style on the shield or a siphon is the block splat, and melee on a siphon is capped at 1', (t) => {
+  const { room, hitModify, Shared } = wardensFixture(t);
+  const { NpcIdentifiers: Ids, CombatType } = Shared.core();
+  const { npc, hit } = wardensRealHit(t, { damage: 17, style: CombatType.RANGED, npcId: Ids.ELIDINIS_WARDEN_3 });
+  room.moving = npc;
+  room.forms = { magic: Ids.ELIDINIS_WARDEN_3, ranged: Ids.ELIDINIS_WARDEN_4 };
+  room.down = false;
+  npc.__toaRoom = room;
+  hitModify({ npc, hit });
+  assert.equal(hit.getTotalDamage(), 0, 'a wrong style still does nothing');
+  assert.deepEqual(hit.getHits().map((part) => [part.getSplatType(true), part.getSplatType(false)]), [[12, 13]],
+    'and shows the block splat, not the engine’s red zero');
+
+  const { room: final, hitModify: siphonHit } = wardensFixture(t, { room: 'WARDENS_P3' });
+  const siphonId = Ids.COL_00FFFF_ENERGY_SIPHON_COL;
+  const { npc: siphon, hit: magic } = wardensRealHit(t, { damage: 9, style: CombatType.MAGIC, npcId: siphonId });
+  siphon.__toaSiphon = { location: wardensPoint(3933, 5162), spent: false };
+  siphon.__toaRoom = final;
+  siphonHit({ npc: siphon, hit: magic });
+  assert.equal(magic.getTotalDamage(), 0, 'only melee breaks a siphon');
+  assert.deepEqual(magic.getHits().map((part) => [part.getSplatType(true), part.getSplatType(false)]), [[12, 13]],
+    'live shows 12 on a siphon 100 times over 42 fights, beside 13 x62');
+  const { npc: struck, hit: melee } = wardensRealHit(t, { damage: 9, style: CombatType.MELEE, npcId: siphonId });
+  struck.__toaSiphon = { location: wardensPoint(3933, 5162), spent: false };
+  struck.__toaRoom = final;
+  siphonHit({ npc: struck, hit: melee });
+  assert.equal(melee.getTotalDamage(), 1, 'a siphon stands on one hitpoint');
+});
+
+test('each core hit puts live’s 43 on the exposed Warden in the same tick, five times the damage', (t) => {
+  const { room, hitModify, Shared } = wardensFixture(t);
+  const { NpcIdentifiers: Ids, CombatType } = Shared.core();
+  const { npc: moving } = wardensRealHit(t, { damage: 5, style: CombatType.MELEE, npcId: Ids.ELIDINIS_WARDEN_5 });
+  const { npc: struck, hit } = wardensRealHit(t, { damage: 5, style: CombatType.MELEE, npcId: Ids.COL_00FFFF_CORE_COL });
+  moving.setMaxHitpoints(6080);
+  moving.setHitpoints(6080);
+  room.moving = moving;
+  room.core = struck;
+  room.down = true;
+  room.realTotal = 6080;
+  room.realHp = 6080;
+  moving.__toaRoom = room;
+  struck.__toaRoom = room;
+  hitModify({ npc: struck, hit });
+  const dealt = hit.getTotalDamage();
+  assert.ok(dealt > 0);
+  // And the core's own splat is the 43 too, on both sides (930108 tick 2577: 43 of 53 beside 43 of 265).
+  assert.deepEqual(hit.getHits().map((part) => [part.getSplatType(true), part.getSplatType(false)]),
+    hit.getHits().map(() => [43, 43]), 'the core’s own hit carries live’s 43 for the attacker and for the others');
+  assert.equal(moving.getHitpoints(), 6080 - dealt * 5, 'five times the core’s damage, on the tick of the hit');
+  assert.deepEqual(moving.getTickHits().map((part) => [part.getDamage(), part.getSplatType(true)]), [[dealt * 5, 43]],
+    'one 43 splat of five times that carries it, as each of live’s 22 core hits has it');
+  assert.equal(moving.getCombat().getHitQueue().getQueuedDamage(), 0,
+    'and nothing is left to land a tick later with the engine’s own 17');
+});
+
+test('the skulls spawn on live’s trough tiles and glide on, and a player one tile off bursts one a tick later', (t) => {
+  const { room, spawns, players } = wardensFixture(t, { at: [3806, 5154] });
+  const warden = () => ({ key: 'elidinis', npc: null, percent: 0, pause: 0, stage: -1, fullCharges: 0 });
+  room.phase = 0;
+  room.orbTicks = 1;
+  room.orbIndex = { elidinis: 0, tumeken: 0 };
+  room.orbs = new Set();
+  room.wardens = { elidinis: warden(), tumeken: { ...warden(), key: 'tumeken' } };
+  room.obelisk = wardensNpc({ id: 11751 });
+  room.tickOrbSpawns();
+  assert.deepEqual(spawns.map(({ x, y }) => [x, y]), [[3805, 5154], [3811, 5154]],
+    'both orbs are added on live’s trough tiles, not one tile in from them');
+  room.moveOrbs();
+  assert.deepEqual(players[0].damage, [],
+    'an orb holds its trough tile on its add tick: live glides it out and bursts a blocked one at +1');
+  // One glide on the add tick, ending a tile along the route while the orb's own tile stays put.
+  assert.deepEqual(spawns[0].moves.map(({ from, ends }) => [from, ends]),
+    [[[3805, 5154], [3804, 5155]]], 'the add carries an exact_move one tile out, and the server does not follow');
+  assert.deepEqual([spawns[0].x, spawns[0].y], [3805, 5154], 'the orb is still on its trough tile');
+  room.moveOrbs();
+  assert.deepEqual(players[0].damage, [3], 'a player one tile off bursts the orb beside them a tick later');
+  assert.deepEqual(spawns[0].animations.map(({ id }) => id), [9735],
+    'fx_wardens_energy_death01 as the orb’s own sequence, not a graphic on the tile');
+  assert.equal(room.orbs.size, 2, 'and it lives out the tick, as live deletes it a tick after the sequence');
+  room.moveOrbs();
+  assert.equal(room.orbs.size, 1, 'gone the tick after');
+  assert.deepEqual(players[0].damage, [3], 'without a second 3');
+});
+
+test('a skull that gets through is a miss: two tiles away is out of reach, and nothing punishes it', (t) => {
+  const { room, players } = wardensFixture(t, { at: [3809, 5154] });
+  const warden = () => ({ key: 'elidinis', npc: null, percent: 0, pause: 0, stage: -1, fullCharges: 0 });
+  room.phase = 0;
+  room.orbIndex = { elidinis: 0, tumeken: 0 };
+  room.wardens = { elidinis: warden(), tumeken: { ...warden(), key: 'tumeken' } };
+  const orb = wardensNpc({ id: 11769, x: 3806, y: 5154 });
+  room.orbs = new Set([{ npc: orb, path: [[3806, 5154]], index: 0, warden: room.wardens.elidinis, charged: false }]);
+  room.moveOrbs();
+  assert.deepEqual(players[0].damage, [], 'a player two tiles off is not in reach: live never absorbed past one');
+  assert.equal(orb.moves.length, 1, 'and the orb keeps to its route');
+  room.orbs = new Set([{ npc: orb, path: [], index: 0, warden: room.wardens.elidinis, charged: false }]);
+  room.moveOrbs();
+  room.moveOrbs();
+  assert.deepEqual(players[0].damage, [], '0 of live’s 1153 unblocked skulls touched a player');
+  // A player standing on the trough tile keeps the orb from coming at all.
+  const { room: other, spawns, players: [sitting] } = wardensFixture(t, { at: [3805, 5154] });
+  other.phase = 0;
+  other.orbs = new Set();
+  other.orbIndex = { elidinis: 0, tumeken: 0 };
+  other.wardens = { elidinis: warden(), tumeken: { ...warden(), key: 'tumeken' } };
+  other.obelisk = wardensNpc({ id: 11751 });
+  other.tickOrbSpawns();
+  assert.deepEqual(sitting.damage, [3], 'standing on the tile takes the 3');
+  assert.deepEqual(spawns.map(({ x, y }) => [x, y]), [[3811, 5154]], 'and that side sends no orb at all');
+});
+
+test('a siphon set of N stands for 2N+4 ticks, and its shockwave hits once, two ticks later', (t) => {
+  const { room, players, clock, runLater } = wardensFixture(t, { room: 'WARDENS_P3', at: [3936, 5161] });
+  room.phase = 2;
+  room.warden = wardensNpc({ id: 11762, x: 3934, y: 5152, hitpoints: 500 });
+  room.warden.setMaxHitpoints(1000);
+  room.skullAttack = true;
+  room.phantoms = [];
+  assert.deepEqual([4, 5, 6, 7].map((n) => room.siphonTicks(n)), [12, 14, 16, 18],
+    'live’s 12/14/16/18 for sets of 4/5/6/7: exact in 6 of 172 sets, and no set in the corpus exceeds it');
+  clock.cycle = 200;
+  room.spawnSiphons([[3933, 5162], [3936, 5164], [3939, 5162], [3936, 5160]].map(([x, y]) => wardensPoint(x, y)));
+  assert.equal(room.skullTimer, 12, 'twelve ticks for four siphons');
+  for (const siphon of room.siphons.slice(1)) siphon.__toaSiphon.spent = true;
+  runLater();
+  runLater();
+  clock.cycle = 211;
+  room.tick();
+  assert.deepEqual(players[0].damage, [], 'eleven ticks in, the set still stands');
+  clock.cycle = 212;
+  room.tick();
+  assert.deepEqual(players[0].damage, [], 'the wave fires at +12, and its damage is two ticks behind it');
+  clock.cycle = 214;
+  room.tick();
+  runLater();
+  assert.deepEqual(players[0].damage, [11], 'one wave deals one hit, as 122 of live’s 130 sets do');
+});
+
+test('a siphon is heard landing and on every feeding, faces north out of the obelisk, and turns south on the hit', (t) => {
+  const { room, runLater, areaSounds, players } = wardensFixture(t, { room: 'WARDENS_P3' });
+  room.phase = 2;
+  room.warden = wardensNpc({ id: 11762, x: 3934, y: 5152 });
+  room.skullAttack = true;
+  room.spawnSiphons([[3933, 5162], [3936, 5160]].map(([x, y]) => wardensPoint(x, y)));
+  const landed = areaSounds().filter(([, id]) => id === 6159)
+    .map(([, , x, y, , , , range]) => [x, y, range]);
+  assert.deepEqual(landed, [[3933, 5162, 6], [3936, 5160, 6]],
+    'blue_orb_landing at range 6 on each siphon’s own tile, 22 of them in one live room');
+  assert.deepEqual(room.siphons[0].faced, [[3933, 5163]],
+    'added facing the tile north of itself: 1316 of 1316 live adds do');
+  for (const player of players) player.sent.length = 0;
+  runLater();
+  runLater();
+  const pulses = areaSounds().filter(([, id]) => id === 6230).map(([, , x, y, , , , range]) => [x, y, range]);
+  assert.deepEqual(pulses, [[3933, 5162, 7], [3936, 5160, 7], [3933, 5162, 7], [3936, 5160, 7]],
+    'phase3_red_projectiles at range 7 on each siphon, once per feeding: 170 a live room, none before');
+  room.siphonBroken(room.siphons[0]);
+  assert.deepEqual(room.siphons[0].faced, [[3933, 5163]], 'the turn waits a tick, with the red transformation');
+  runLater();
+  assert.deepEqual(room.siphons[0].faced.at(-1), [3933, 5161],
+    'a damaged siphon turns to the Warden’s side, the tile south of it: 1070 of 1070 look that way');
+  assert.deepEqual(room.siphons[0].transforms, [11773], 'and goes red on the same tick');
+});
+
+test('a siphon is spawned for the raid’s own points, not zero', (t) => {
+  const { room, spawns, State, raid } = wardensFixture(t, { room: 'WARDENS_P3' });
+  room.phase = 2;
+  room.warden = wardensNpc({ id: 11762, x: 3934, y: 5152 });
+  room.skullAttack = true;
+  room.spawnSiphons([[3933, 5162], [3936, 5160]].map(([x, y]) => wardensPoint(x, y)));
+  const siphons = spawns.filter(({ id }) => id === room.siphons[0].id);
+  assert.equal(siphons.length, 2);
+  // One sample, kept as one: a siphon is worth the raid's own 1x, where the room paid 0 and cost a
+  // whole set's points.
+  assert.deepEqual(siphons.map((npc) => State.Room.prototype.pointsPerDamage.call(raid, npc)), [1, 1],
+    'a siphon pays the raid’s own points per damage');
+});
+
+test('a hit siphon keeps its north facing through the hit tick, then turns with its red form on the next one', (t) => {
+  // The room already did this before the round-3 note that asked for the turn a tick earlier, so
+  // this is a guard: it drives the engine's own before-death hook and the room's scheduler rather
+  // than `siphonBroken`, and it pins the pair to one tick. Live turns the siphon to the tile south
+  // of itself AND transforms it to red on the same tick, never on two: of 769 hit siphons over
+  // seven live recordings 679 respond, 621 a tick after the splat and 58 on the splat's own tick
+  // (the ones where two attacks resolve in that tick), and the two events are on one tick 679
+  // times out of 679.
+  const { room, runLater, calls } = wardensFixture(t, { room: 'WARDENS_P3' });
+  room.phase = 2;
+  room.warden = wardensNpc({ id: 11762, x: 3934, y: 5152 });
+  room.skullAttack = true;
+  room.spawnSiphons([[3933, 5162], [3936, 5160]].map(([x, y]) => wardensPoint(x, y)));
+  const siphon = room.siphons[0];
+  siphon.__toaRoom = room;
+  runLater();
+  const beforeDeath = calls.find(({ name }) => name === 'onNpcBeforeDeath').args[0];
+  // The hit lands: the engine floors the siphon's hitpoints and fires the hook.
+  const event = { npc: siphon, preventDeath: false, animateAtOnce: false };
+  siphon.setHitpoints(0);
+  beforeDeath(event);
+  assert.equal(event.preventDeath, true, 'a siphon is kept standing at 0 hitpoints, not killed');
+  assert.equal(siphon.hitpoints, 1, 'held on its one hitpoint, as live holds it');
+  assert.deepEqual(siphon.faced, [[3933, 5163]], 'the hit tick itself still faces north, as live’s does');
+  assert.deepEqual(siphon.transforms, [], 'and the siphon is still blue on the hit tick');
+  runLater();
+  assert.deepEqual(siphon.faced.at(-1), [3933, 5161], 'one tick on, it faces the tile south of itself');
+  assert.deepEqual(siphon.transforms, [11773], 'and goes red on that same tick, not a tick later');
+});
+
+test('each pyramid’s lights go out with a sound of its own, at live’s offsets', (t) => {
+  const { room, queue, areaSounds, animations, objects } = wardensFixture(t);
+  room.trapsLive = { elidinis: false, tumeken: false };
+  room.sendTraps('elidinis');
+  assert.deepEqual(queue.map((entry) => entry.ticks), [3, 4, 7, 11, 12],
+    'pieces +3, their loaded forms +1 later, the strike +4, the leave with its sound +8, the tiles cleared +9');
+  for (const entry of queue.splice(0)) entry.action();
+  assert.equal(objects[0].id, 45748, 'the pieces land first');
+  assert.equal(objects[29].id, 45748, 'all thirty of them');
+  assert.equal(objects[30].id, 45750, 'and their loaded forms a tick later');
+  assert.equal(animations[0].animation, 9524, 'the strike is loc +4');
+  const despawn = areaSounds().filter(([, id]) => id === 6077).map(([, , , , , , , range]) => range);
+  assert.equal(despawn.length, 30, 'live sends magic_ceiling_lights_despawn once per pyramid: 62 over two');
+  assert.deepEqual([...new Set(despawn)], [2], 'at range 2, the range every one of them carries');
+});
+
+test('the last phase’s rows fall at +6 and every 18, are heard, and the strong winds go out at the row -2, +4 and +10', (t) => {
+  const { room, areaSounds, players, runLater, queue } = wardensFixture(t, { room: 'WARDENS_P3' });
+  room.phase = 3;
+  room.warden = wardensNpc({ id: 11762, x: 3934, y: 5152, hitpoints: 40 });
+  room.floorTicks = 6;
+  room.floorIndex = 0;
+  const starts = [];
+  const synth = (id) => players[0].sent.filter(([key, sound]) => key === 'sendSound' && sound === id).length;
+  const firstWind = [];
+  const laterTicks = [];
+  for (let tick = 0; tick < 60; tick++) {
+    const before = room.floorIndex;
+    const winds = synth(6160);
+    const queued = queue.length;
+    room.tickCollapse();
+    if (synth(6160) > winds) firstWind.push(tick);
+    if (room.floorIndex !== before) {
+      starts.push(tick);
+      laterTicks.push(queue.slice(queued).map((entry) => entry.ticks));
+    }
+  }
+  assert.equal(starts[0] + 1, 6, 'the first row lands 6 ticks after the enrage animation: 41 of 41 in the corpus');
+  assert.equal(starts[1] - starts[0], 18, 'and the next 18 later: 37 of 39 gaps');
+  const swoosh = areaSounds().filter(([, id]) => [6247, 6153, 6124, 6219].includes(id))
+    .map(([, id, , , , , delay, range]) => [id, delay, range]);
+  assert.deepEqual(swoosh.slice(0, 4), [[6247, 0, 9], [6153, 30, 9], [6124, 60, 9], [6219, 90, 9]],
+    'one swoosh on each tick of a row’s four-tick fall, at range 9');
+  // Live: wind 1 at the row - 2, wind 2 at +4, wind 3 at +10 (3226, 3232 and 3238 for the row at 3228), as
+  // `synth_sound`s with no position, so none of them is an area sound.
+  assert.deepEqual(firstWind, starts.map((tick) => tick - 2), 'the first wind two ticks before every row');
+  assert.ok(laterTicks.every((ticks) => ticks.includes(4) && ticks.includes(10)), 'the other two at +4 and +10');
+  assert.equal(areaSounds().filter(([, id]) => [6160, 6216, 6107].includes(id)).length, 0, 'and none is positioned');
+  runLater();
+  assert.equal(synth(6216), starts.length, 'the second wind under every row');
+  assert.equal(synth(6107), starts.length, 'and the third');
+});
+
+test('the floor’s table is live’s rows and columns, a guard on data nothing here changes', () => {
+  const Data = require('../plugins/minigames/toa/WardensData.TombsOfAmascut');
+  const tilesOf = (group) => group.map(([, , , x, y]) => [x, y]);
+  const rows = [];
+  for (let index = 0; index < Data.FLOOR_COLLAPSE.length; index += 4) {
+    const group = Data.FLOOR_COLLAPSE.slice(index, index + 4).flatMap(tilesOf);
+    rows.push({ y: 5165 - index / 4, columns: new Set(group.filter(([, y]) => y === 5165 - index / 4).map(([x]) => x)) });
+  }
+  assert.deepEqual(rows.map((row) => row.y), [5165, 5164, 5163, 5162, 5161, 5160, 5159, 5158],
+    'rows descend y 5165 to 5158 and never in any other order, as 41 of 41 live fights do');
+  assert.deepEqual([...rows[0].columns].sort((a, b) => a - b),
+    [3926, 3927, 3928, 3929, 3930, 3931, 3932, 3933, 3934, 3935, 3936, 3937, 3938, 3939, 3940, 3941, 3942, 3943, 3944, 3945, 3946],
+    'the first row is the same 21 columns live sends, x 3926 to 3946');
+  assert.ok(Data.FLOOR_COLLAPSE.length / 4 >= 4, 'and the table stops when the fight does: how many rows is fight length');
+  // The failed set's wave covers these, each once: 142 entries and 142 distinct tiles, which is what
+  // makes one hit per player possible without a duplicate tile doubling it.
+  const wave = Data.FULL_FLOOR_ATTACK.flat();
+  assert.equal(wave.length, 142);
+  assert.equal(new Set(wave.map(([x, y]) => `${x},${y}`)).size, 142, 'no tile of the wave appears twice');
+  assert.deepEqual([Math.min(...wave.map(([x]) => x)), Math.max(...wave.map(([x]) => x))], [3926, 3946]);
+  assert.deepEqual([Math.min(...wave.map(([, y]) => y)), Math.max(...wave.map(([, y]) => y))], [5157, 5165]);
+});
+
+test('the enrage shows Amascut and the kill is heard a tick after the killing hit, with her despawn 22 ticks after that', (t) => {
+  const { room, players, areaSounds, runLater, queue } = wardensFixture(t, { room: 'WARDENS_P3' });
+  room.phase = 2;
+  room.warden = wardensNpc({ id: 11762, x: 3934, y: 5152, hitpoints: 40 });
+  room.warden.setMaxHitpoints(1000);
+  room.amascut = wardensNpc({ id: 11767, x: 3932, y: 5127 });
+  room.phantoms = [];
+  room.siphons = [];
+  room.startLastPhase();
+  assert.equal(room.phase, 3, 'the last phase starts at 5%');
+  assert.deepEqual(room.amascut.graphics.map(({ id, delay }) => [id, delay]), [[2231, 1]],
+    'its enraged form 2231 goes out with the animation at delay 1, as live sends both (3222)');
+  room.warden.setHitpoints(0);
+  players[0].sent.length = 0;
+  room.onComplete();
+  // All three of the kill's sounds are `synth_sound` on live, so they carry no tile at all.
+  const synth = (id) => players[0].sent.filter(([key, sound]) => key === 'sendSound' && sound === id);
+  // Live (3297 the killing splat): full_wind1 and full_wind2 (delay 330) at 3298, then at 3320 Amascut's exit 9719
+  // with the glow 2232 and amascut_despawn_03 (6051), the last two at delay 30.
+  assert.equal(synth(6143).length + synth(6044).length, 0, 'nothing on the killing tick itself');
+  const entry = (ticks) => queue.find((queued) => queued.ticks === ticks);
+  assert.ok(entry(1), 'the winds are queued a tick on');
+  assert.ok(entry(23), 'and her exit 22 ticks after the winds (3298 -> 3320)');
+  entry(1).action();
+  assert.equal(synth(6143).length, 1, 'full_wind1 carries the kill');
+  assert.deepEqual(synth(6044).map(([, , , delay]) => delay), [330], 'full_wind2 at delay 330');
+  assert.deepEqual(areaSounds().filter(([, id]) => [6143, 6044].includes(id)), [], 'and neither is positioned');
+  assert.equal(room.amascut.graphics.some(({ id }) => id === 2232), false, 'her exit has not started');
+  entry(23).action();
+  assert.equal(synth(6051).length, 1, 'amascut_despawn_03, unpositioned too');
+  assert.deepEqual(synth(6051).map(([, , , delay]) => delay), [30], 'at delay 30');
+  assert.deepEqual(room.amascut.graphics.filter(({ id }) => id === 2232).map(({ delay }) => delay), [30],
+    'with the glow on her, also at delay 30');
+});
+
+test('Zebak’s Phantom is heard and his split drawn in the air; Ba-Ba’s boulders are heard and hit at +6', (t) => {
+  const { room, players, graphics, areaSounds, queue, spawns } = wardensFixture(t, { room: 'WARDENS_P3' });
+  const { NpcIdentifiers: Ids } = require('../dist/plugins/PluginManager').PluginManager.getCoreApi();
+  room.phase = 2;
+  const zebak = wardensNpc({ id: Ids.ZEBAKS_PHANTOM, x: 3943, y: 5153 });
+  const phantom = { npc: zebak, id: Ids.ZEBAKS_PHANTOM, speeds: [8, 5], ticks: 8, magic: true, akkhaAttacks: 0, zebakLevelled: false };
+  room.zebakAttack(phantom);
+  // The break is live's own helper NPC, four ticks in, with the split on it: 457 of 473 attacks
+  // over six recordings, and never a graphic on the tile - a tile spotanim carries its height in
+  // one byte, so 535 goes out as 23 there, which is what this room used to send.
+  assert.deepEqual(graphics, [], 'nothing is drawn on the floor');
+  const attackSounds = players[0].sent.filter(([key]) => key === 'sendSound').map(([, id, , delay]) => [id, delay]);
+  assert.deepEqual(attackSounds, [[phantom.magic ? 5823 : 5819, 0], [phantom.magic ? 5878 : 5896, 120]],
+    'the volley and the redirected jug or projectile at 120 cycles, heard as he throws: 47 of 47 attacks');
+  assert.deepEqual(queue.map((entry) => entry.ticks), [4, 8], 'the break at attack + 4, the damage at + 8');
+  const spawned = spawns.length;
+  queue.shift().action();
+  const helper = spawns.at(-1);
+  assert.equal(spawns.length, spawned + 1);
+  assert.equal(helper.id, 11744, 'live adds its own 11744 helper at attack + 4');
+  assert.deepEqual(helper.graphics, [{ id: phantom.magic ? 2186 : 2185, height: 535, delay: 0 }],
+    'zebak_mage_split / zebak_ranged_split on it at height 535, in the air where the fragments leave');
+  assert.deepEqual(players[0].sent.filter(([key]) => key === 'sendSound').map(([, id, , delay]) => [id, delay]).at(-1),
+    [5884, 90], 'and the impact is heard with it, 90 cycles on: live sends it at attack + 4 in 456 of 473');
+  assert.deepEqual(areaSounds().filter(([, id]) => [5823, 5819, 5878, 5896, 5884].includes(id)), [],
+    'none of the five carries a tile');
+  assert.deepEqual(queue.map((entry) => entry.ticks), [8, 3], 'the helper leaves 3 ticks on, and the damage at + 8');
+
+  const baba = wardensNpc({ id: Ids.BA_BAS_PHANTOM, x: 3943, y: 5153 });
+  for (const player of players) player.sent.length = 0;
+  queue.length = 0;
+  room.babaAttack({ npc: baba, id: Ids.BA_BAS_PHANTOM, speeds: [8, 5], ticks: 8, magic: false, akkhaAttacks: 0, zebakLevelled: false });
+  assert.deepEqual(players[0].sent.filter(([key]) => key === 'sendSound').map(([, id, , delay]) => [id, delay]),
+    [[5949, 0], [6014, 150]], 'the rocks leaving at the animation, the impact 150 cycles behind it, both unpositioned');
+  assert.deepEqual(areaSounds().filter(([, id]) => [5949, 6014].includes(id)), [],
+    'neither carries a tile: live sends both as synth sounds');
+  assert.deepEqual(queue.map((entry) => entry.ticks), [6],
+    'and the damage at anim + 6: 56 of 67 boulders hit there against 13 at +4');
+});
+
+test('Elidinis’ Warden fires from 4 tiles off its footprint and no further, and follows a player in', (t) => {
+  const { room, combatMethods } = wardensFixture(t, { at: [3805, 5157] });
+  const { NpcIdentifiers: Ids } = require('../dist/plugins/PluginManager').PluginManager.getCoreApi();
+  room.phase = 1;
+  room.movingKey = 'elidinis';
+  room.movingCanAttack = true;
+  room.realHp = 1;
+  room.realTotal = 1;
+  room.canDoSpecial = false;
+  room.moving = wardensNpc({ id: Ids.ELIDINIS_WARDEN_3, x: 3797, y: 5152 });
+  // The footprint runs x 3797-3801 and y 5152-5156, so edge 4 is x 3805 and edge 5 x 3806.
+  const edge4 = wardensPlayer('edge4', 3805, 5157);
+  const edge5 = wardensPlayer('edge5', 3806, 5157);
+  room.challengePlayers = () => [edge5];
+  room.movingAttack(edge5);
+  assert.deepEqual(room.moving.animations, [],
+    'nothing is thrown at edge 5: 1,023 live attacks are 1-4 tiles off the footprint and never more');
+  room.challengePlayers = () => [edge4];
+  room.movingAttack(edge4);
+  assert.equal(room.moving.animations.length, 1, 'inside the reach the attack goes out as before');
+  // The method's own reach is the same number, and the engine measures footprints: stepping out to
+  // edge 6 makes the follow walk the Warden two tiles in, which is what live does.
+  const Method = combatMethods[1];
+  assert.equal(new Method().attackDistance(), 4, 'the reach the engine walks it in to');
+});
+
+test('the P2 → P3 revive keeps live’s 120-cycle delay on the animation and its graphic', (t) => {
+  const { room } = wardensFixture(t);
+  room.phase = 1;
+  room.down = true;
+  room.elidinisStart = true;
+  room.moving = wardensNpc({ id: 11753 });
+  room.wardens = {
+    tumeken: { key: 'tumeken', npc: wardensNpc({ id: 11755, x: 3820, y: 5152 }), legs: true, stage: -1, percent: 0, pause: 0 },
+    elidinis: { key: 'elidinis', npc: null, legs: false },
+  };
+  room.obelisk = wardensNpc({ id: 11751 });
+  room.killMovingWarden();
+  const revived = room.wardens.tumeken.npc;
+  assert.deepEqual(revived.animations.map(({ id, delay }) => [id, delay]), [[9664, 120]],
+    'npc_wardens_revived with live’s 120-cycle delay');
+  assert.deepEqual(revived.graphics.map(({ id, delay }) => [id, delay]), [[2218, 120]],
+    'and wakeup02 with it: the capture missed them on the view distance, not on the send');
+});
+
+test('the slam speed is live’s per invocation, and Overclocked alone is the Wiki’s 5 with nothing to check it against', (t) => {
+  const speeds = {};
+  for (const [key, invocations] of Object.entries({
+    NONE: [], OVERCLOCKED: ['OVERCLOCKED'], OVERCLOCKED_2: ['OVERCLOCKED', 'OVERCLOCKED_2'], INSANITY: ['INSANITY'],
+  })) {
+    const { room } = wardensFixture(t, { room: 'WARDENS_P3', invocations });
+    room.build();
+    speeds[key] = room.attackSpeed;
+  }
+  assert.deepEqual(speeds, { NONE: 7, OVERCLOCKED: 5, OVERCLOCKED_2: 4, INSANITY: 3 });
+  // Overclocked 2 measures 4 on live (10 slams of 10) and the Wiki agrees; nothing has Overclocked without it,
+  // so its 5 is the Wiki's alone (the invocation table: one tick faster, 5 ticks per slam).
+});
+
+/**
+ * Runs the room until its next slam and answers how many ticks after the arming one it came. The
+ * first `tick` is the arming tick's own turn, which the server runs after its tasks: that is the
+ * tick the countdown loses, and the reason each arm above carries one more than live's number.
+ */
+function wardensCountToSlam(room) {
+  let ticks = -1;
+  while (room.floorRotation === 0 && ticks < 40) {
+    room.tick();
+    ticks += 1;
+  }
+  return ticks;
+}
+
+test('the first slam after a set comes nine ticks on, at live’s +9 and not +8', (t) => {
+  // A failed set: the last siphon is left standing and the wave fires (the release 9681).
+  const failed = wardensFixture(t, { room: 'WARDENS_P3' });
+  failed.room.phase = 2;
+  failed.room.attackSpeed = 7;
+  failed.room.nextThreshold = 4;
+  failed.room.floorRotation = 0;
+  failed.room.phantoms = [];
+  failed.room.warden = wardensNpc({ id: 11762, x: 3934, y: 5152, hitpoints: 900 });
+  failed.room.warden.max = 1000;
+  failed.room.skullAttack = true;
+  failed.room.spawnSiphons([[3933, 5162], [3936, 5160]].map(([x, y]) => wardensPoint(x, y)));
+  failed.room.siphons[1].__toaSiphon.spent = true;
+  failed.room.skullExpiry = failed.clock.cycle;
+  failed.queue.length = 0;
+  failed.room.skullsFailed();
+  const releaseArm = failed.queue.find(({ ticks }) => ticks === 4);
+  releaseArm.action();
+  // The task manager ran it in this cycle, and the room's own turn takes a tick off afterwards.
+  assert.equal(releaseArm.ticks + wardensCountToSlam(failed.room), 9,
+    'live: release 9681 to the first slam +9 in 4 of 4, and 6 of 6 in the public archive');
+
+  // A destroyed set: the stagger 9680 comes two ticks after the last siphon breaks.
+  const destroyed = wardensFixture(t, { room: 'WARDENS_P3' });
+  destroyed.room.phase = 2;
+  destroyed.room.attackSpeed = 7;
+  destroyed.room.nextThreshold = 4;
+  destroyed.room.floorRotation = 0;
+  destroyed.room.phantoms = [];
+  destroyed.room.warden = wardensNpc({ id: 11762, x: 3934, y: 5152, hitpoints: 900 });
+  destroyed.room.warden.max = 1000;
+  destroyed.room.skullAttack = true;
+  destroyed.room.spawnSiphons([[3933, 5162], [3936, 5160]].map(([x, y]) => wardensPoint(x, y)));
+  destroyed.queue.length = 0;
+  destroyed.room.siphonBroken(destroyed.room.siphons[0]);
+  destroyed.room.siphonBroken(destroyed.room.siphons[1]);
+  const stagger = destroyed.queue.find(({ ticks }) => ticks === 2);
+  stagger.action();
+  assert.equal(wardensCountToSlam(destroyed.room), 9,
+    'live: stagger 9680 to the first slam +9 in 133 of 133 over 18 recordings');
+
+  // And the phase's own first slam, which is where the phase-two handover's 12 ticks land on 21.
+  const phase = wardensFixture(t, { room: 'WARDENS_P3' });
+  phase.room.build();
+  phase.room.nextThreshold = 4;
+  phase.room.phantoms = [];
+  phase.room.warden = wardensNpc({ id: 11762, x: 3934, y: 5152, hitpoints: 900 });
+  phase.room.warden.max = 1000;
+  assert.equal(wardensCountToSlam(phase.room), 9,
+    'the room is built and prepared in one cycle and takes its first turn in it: +9, so +21 from the kill');
+});
+
+test('the skulls are sent on the slam cycle, one tick before the next slam', (t) => {
+  for (const speed of [7, 5, 4]) {
+    const { room, queue } = wardensFixture(t, { room: 'WARDENS_P3' });
+    room.phase = 2;
+    room.attackSpeed = speed;
+    room.floorRotation = 0;
+    room.skullAttack = false;
+    room.nextThreshold = 0;
+    room.phantoms = [];
+    room.siphons = [];
+    room.warden = wardensNpc({ id: 11762, x: 3934, y: 5152, hitpoints: 1000 });
+    room.warden.max = 1000;
+    room.attackTicks = speed + 1;
+    // The room's own cycle: it slams, then the players bring it under 80% a tick later.
+    assert.equal(wardensCountToSlam(room), speed, 'the slam of the phase, seven ticks at the normal speed');
+    queue.length = 0;
+    room.warden.setHitpoints(790);
+    room.tick();
+    const send = queue.find(({ ticks }) => ticks !== undefined);
+    assert.equal(1 + send.ticks, speed - 1,
+      `the crossing is one tick after the slam, so the send lands at the interval less one: ${speed - 1}`);
+    // Nothing is sent on the crossing itself: live waits for the slam cycle.
+    assert.equal(room.skullAttack, false, 'the skulls have not gone out yet');
+    for (let tick = 1; tick < send.ticks; tick += 1) room.tick();
+    assert.equal(room.floorRotation, 1, 'and no slam took the send’s tick');
+    send.action();
+    assert.equal(room.skullAttack, true, 'the skulls go out a tick before the slam would have');
+    const countdown = room.attackTicks;
+    room.tick();
+    assert.equal(room.attackTicks, countdown, 'and the slam that would have followed does not come');
+    assert.equal(room.floorRotation, 0, 'the skulls’ own fight takes the floor’s next rotation with them');
+  }
+});
+
+test('a shield form’s HUD is drawn blue and carries the shield already gone', (t) => {
+  let hud = () => {};
+  const { room, players: [player] } = wardensFixture(t, { emits: (name, event) => hud(name, event) });
+  const handlers = new Map();
+  require('../plugins/interface/BossHud.plugin').register({
+    core: require('../dist/plugins/PluginManager').PluginManager.getCoreApi(),
+    onCustomEvent: (name, handler) => handlers.set(name, handler),
+  });
+  hud = (name, event) => handlers.get(name)?.(event);
+
+  room.moving = wardensNpc({ id: 11753, x: 3797, y: 5152, hitpoints: 332 });
+  room.moving.max = 340;
+  room.forms = { magic: 11753, ranged: 11754 };
+  room.down = false;
+  room.openBossHud(room.moving);
+  const colours = () => player.sent.filter(([key]) => key === 'sendInterfaceColour').map(([, child, colour]) => [child, colour]);
+  assert.deepEqual(colours(), [[(303 << 16) | 14, 5280], [(303 << 16) | 15, 21088], [(303 << 16) | 16, 28480]],
+    'live draws a shield form’s bar blue: 303:14/15/16 are 5280/21088/28480 in 3 of 3 shield episodes');
+  const varbits = () => player.sent.filter(([key]) => key === 'sendVarbit').map(([, id, value]) => [id, value]);
+  assert.deepEqual(varbits().filter(([id]) => id === 6099 || id === 6100), [[6099, 8], [6100, 340]],
+    'and it carries 340 minus the shield standing — 8 left reads 8 of that subtraction’s low end');
+  // The value follows the shield down: with the shield gone the bar is full. The raid updates the HUD
+  // every tick, after the room's own turn.
+  room.moving.setHitpoints(0);
+  player.sent.length = 0;
+  room.updateBossHud();
+  assert.deepEqual(varbits().filter(([id]) => id === 6099), [[6099, 340]],
+    'at 0 shield left the HUD carries 340, as live’s 2567 does');
+  // The exposed Warden takes the HUD's own colours back.
+  room.down = true;
+  player.sent.length = 0;
+  room.openBossHud(room.moving);
+  assert.deepEqual(colours(), [[(303 << 16) | 14, 25600], [(303 << 16) | 15, 576], [(303 << 16) | 16, 800]],
+    'the exposed form and Tumeken use the default 25600/576/800');
+});
+
+test('the room’s NPCs carry live’s own overhead bars, and phase one’s charge drives one', (t) => {
+  const { room, Shared } = wardensFixture(t);
+  const bars = Shared.HEALTH_BAR;
+  room.build();
+  assert.deepEqual(room.obelisk.bar, { id: 20, width: 120 }, 'bar 20 on the obelisk, 55 sends in one kill');
+  assert.deepEqual(room.wardens.elidinis.npc.bar, { id: 36, width: 100 }, 'bar 36 on the phase-one wardens');
+  assert.deepEqual(room.wardens.tumeken.npc.bar, { id: 36, width: 100 });
+  room.addCharge(room.wardens.elidinis, 25);
+  assert.equal(room.wardens.elidinis.npc.getHitpoints(), 25, 'the charge is what its bar carries');
+  assert.equal(room.wardens.elidinis.npc.getMaxHitpoints(), 100, 'out of the bar’s own 100');
+  assert.equal(room.wardens.elidinis.npc.barShown, 1, 'and it is re-sent as the charge moves, as live does');
+
+  const final = wardensFixture(t, { room: 'WARDENS_P3' });
+  final.room.prepare({ startCycle: 0, wardenId: Shared.core().NpcIdentifiers.TUMEKENS_WARDEN_7, diedBefore: new Set() });
+  assert.deepEqual(final.room.warden.bar, { id: 21, width: 140 }, 'bar 21 on the final Warden, 163 sends');
+  assert.deepEqual(bars.WARDENS_EXPOSED, { id: 21, width: 140 });
+});
+
+test('the room is silent until the challenge and plays toa_boss_wardens from it', (t) => {
+  const { room, Shared, State } = wardensFixture(t);
+  const Music = Shared.core().Music;
+  assert.equal(Music.SILENCE_TRACK, 147);
+  room.stage = State.STAGE.IDLE;
+  // The area asks the player's room once a tick; a room's track replaces the arena's map music, and
+  // the Wardens' arena is mapped to the boss track - so the silence has to be named, not left over.
+  assert.equal(room.getMusicTrack(), Music.SILENCE_TRACK,
+    'silence (147) while the room is idle: live sends it 0-2 ticks after the rebuild');
+  room.stage = State.STAGE.STARTED;
+  assert.equal(room.getMusicTrack(), 735,
+    'toa_boss_wardens from the challenge, sent a tick after "Challenge started" as the other rooms’ are');
+  const final = wardensFixture(t, { room: 'WARDENS_P3' });
+  final.room.prepare({ startCycle: 0, wardenId: final.Shared.core().NpcIdentifiers.TUMEKENS_WARDEN_7, diedBefore: new Set() });
+  assert.equal(final.room.getMusicTrack(), 735, 'and the phase three room, which is always in its challenge');
+});
+
+test('the core shows no overhead bar, and every other NPC keeps live’s', (t) => {
+  const { room, spawns, Shared } = wardensFixture(t);
+  const Ids = Shared.core().NpcIdentifiers;
+  room.phase = 1;
+  room.down = true;
+  room.realTotal = 6080;
+  room.realHp = 6080;
+  room.forms = { magic: Ids.ELIDINIS_WARDEN_3, ranged: Ids.ELIDINIS_WARDEN_4, down: Ids.ELIDINIS_WARDEN_5, core: Ids.COL_00FFFF_CORE_COL };
+  room.moving = wardensNpc({ id: 11755, x: 3797, y: 5152, hitpoints: 6080 });
+  room.spawnCore(wardensPoint(3800, 5155));
+  assert.equal(room.core.isHealthBarVisible(), false,
+    'the core shows no bar at all: none of its 22 live hits sends one');
+  const coreNpc = spawns.at(-1);
+  assert.equal(coreNpc.isHealthBarVisible(), false);
+  // The room's other NPCs are untouched: they carry live's ids and keep their bars.
+  assert.equal(room.moving.isHealthBarVisible(), true);
 });
 })();

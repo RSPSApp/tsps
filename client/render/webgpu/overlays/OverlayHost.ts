@@ -258,6 +258,11 @@ export class OverlayHost {
             this.renderer.worldEntityForMap(map as unknown as WebGPUMapSquare)?.transform;
         this.sceneRaycaster.deckToWorldProvider = (entityIndex, fineX, fineY) =>
             projectDeckToWorld(this.renderer, entityIndex, fineX, fineY);
+        this.sceneRaycaster.fogShapeProvider = () => ({
+            fogEnd: this.renderer.frameFogEnd,
+            fogHeight: this.renderer.frameFogHeight,
+            fogBaseHeight: this.renderer.frameFogBaseHeight,
+        });
         this.sceneRaycaster.npcHeightProvider = (npcTypeId) => this.getNpcDefaultHeight(npcTypeId);
         this.sceneRaycaster.npcTrianglesProvider = (ecsId, serverId) =>
             this.buildNpcModelHighlightTriangles({

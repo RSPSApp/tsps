@@ -653,7 +653,8 @@ class PlayerHouseInstance extends PrivateArea {
               player.getSession().sendClientPacket(encodeLocDel(worldX, worldY, plane, hotspot.type, (hotspot.face + room.rotation) & 3));
               continue;
             }
-            // Outside building mode a doorway against an indoor wall is that wall. In building mode it stays a door hotspot.
+            // Outside building mode a doorway against an indoor wall, or an upstairs doorway into
+            // nothing, is that wall. In building mode it stays a door hotspot.
             if (!buildingMode && this.isDoorHotspot(hotspot.id) && this.doorwayWalled(x, y, plane, local.x, local.y)) {
               const face = (hotspot.face + room.rotation) & 3;
               const wallId = Estate.HOUSE_STYLES[Estate.houseStyleIndex(this.save)].wall;
@@ -977,15 +978,18 @@ class PlayerHouseInstance extends PrivateArea {
   }
 
   /**
-   * This doorway meets an indoor room that has a wall on the shared edge, so it is drawn as a wall.
-   * An empty plot or a garden keeps the doorway.
+   * This doorway is drawn as a wall. A matching doorway stays open. An indoor neighbour with a
+   * wall on the shared edge closes it. Upstairs the empty plot is the blank chunk, so a doorway
+   * with nothing across it closes too. A garden, or an empty ground-floor or basement plot, stays
+   * a doorway.
    */
   doorwayWalled(x, y, plane, localX, localY) {
+    const edge = localX === 0 ? 3 : localY === 7 ? 0 : localX === 7 ? 1 : 2;
+    if ((this.getAdjacentDoorMask({ x, y, plane }) & (1 << edge)) !== 0) return false;
+    if (plane >= 2) return true;
     const adjacent = this.getDoorTargetFromEdge(x, y, plane, localX, localY);
     const neighbour = adjacent && this.getRoom(adjacent);
-    if (!neighbour || Data.ROOM_BY_KEY.get(neighbour.roomKey)?.outdoors) return false;
-    const edge = localX === 0 ? 3 : localY === 7 ? 0 : localX === 7 ? 1 : 2;
-    return (this.getAdjacentDoorMask({ x, y, plane }) & (1 << edge)) === 0;
+    return !!(neighbour && !Data.ROOM_BY_KEY.get(neighbour.roomKey)?.outdoors);
   }
 
   getDoorTargetFromEdge(x, y, plane, localX, localY) {

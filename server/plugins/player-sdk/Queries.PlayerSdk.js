@@ -1758,7 +1758,9 @@ class ClientQueries {
    * `distance` with `near`; `quests` on a site the game refuses until those quests are done, such as Doric's anvils, or Cam Torum's Forge before Perilous Moons). `query`: `name` (the object's name, or a RegExp), `near` ({ x, y, z? }) with `radius`, `limit` (default
    * 50). Static placement (a bank booth, an anvil, a range, an altar); it does not say what is there now. Read live from the world's map.
    * An exact `name` that no clickable loc has also finds locs with no option that a player uses items on (the Cauldron of Thunder);
-   * a RegExp finds clickable ones. A multiloc with no name of its own (the Restless Ghost's altar) is listed under its variants' names.
+   * a RegExp finds clickable ones. A multiloc with no name of its own (the Restless Ghost's altar) is listed under its variants' names,
+   * and a site listed by a look other than its default carries `variant: true`: a player may see another there (the Bush-or-Bank-chest
+   * at 3220,3217).
    */
   objectSites(query = {}) {
     return require("./MapIcons.PlayerSdk").objectSites(query);
@@ -1915,9 +1917,9 @@ class ClientQueries {
 
   /**
    * The skill catalogue: every way to train a skill TSPS's skill content defines (trees, rocks, fish, logs, food, bars and anvil
-   * products, herbs and potions, bones buried, offered on an altar or worshipped at the Ectofuntus, pickpockets, stalls, Agility courses), with
-   * level, XP, tools, inputs, outputs and what to click (SkillMethods.PlayerSdk.js). `{ skill, level }` keeps one skill and what that
-   * level allows.
+   * products, herbs and potions, bones buried, offered on an altar or worshipped at the Ectofuntus, pickpockets, stalls, Agility courses, combat
+   * spells and the spellbook teleports with the runes each cast takes and where a teleport lands), with level, XP, tools, inputs,
+   * outputs and what to click (SkillMethods.PlayerSdk.js). `{ skill, level }` keeps one skill and what that level allows.
    */
   skillMethods(query = {}) {
     return require("./SkillMethods.PlayerSdk").skillMethods(this.core, query);

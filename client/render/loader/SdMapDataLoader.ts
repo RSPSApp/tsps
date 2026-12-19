@@ -1104,11 +1104,6 @@ export function buildLocGeometryData(sceneBuf: SceneBuffer): LocGeometryData {
  */
 const SMOOTHED_STEPS_PER_FRAME = 4;
 
-/**
- * Each keyframe's baked frames when smoothed (Animation Smoothing), as [keyframe, cycles into
- * it]: evenly spaced through its length, one per client cycle up to SMOOTHED_STEPS_PER_FRAME.
- * A final keyframe blends only when the object has a valid loop target.
- */
 function* appendFarSceneModels(modelHashBuf: ModelHashBuffer, textureLoader: TextureLoader,
     sceneBuf: SceneBuffer, sceneModels: SceneModel[]): Generator<void> {
     const simplified = new Map<Model, Model>();
@@ -1124,6 +1119,11 @@ function* appendFarSceneModels(modelHashBuf: ModelHashBuffer, textureLoader: Tex
     sceneBuf.appendFarScenery(farBuffer);
 }
 
+/**
+ * Each keyframe's baked frames when smoothed (Animation Smoothing), as [keyframe, cycles into
+ * it]: evenly spaced through its length, one per client cycle up to SMOOTHED_STEPS_PER_FRAME.
+ * A final keyframe blends only when the object has a valid loop target.
+ */
 function smoothedFrameRuns(
     locModelLoader: LocModelLoader,
     seqType: SeqType,

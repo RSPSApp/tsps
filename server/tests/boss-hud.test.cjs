@@ -97,6 +97,19 @@ test('a show before a pending hide cancels it', () => {
   assert.deepEqual(player.log, []);
 });
 
+test("a hide naming an npc leaves another boss's HUD alone", () => {
+  const player = fakePlayer();
+  emit('boss-hud:show', { player, npcId: 12077, current: 0, maximum: 1000 });
+  emit('boss-hud:show', { player, npcId: 16305, current: 755, maximum: 755 });
+  player.log.length = 0;
+  emit('boss-hud:hide', { player, npcId: 12077 });
+  ticks(5);
+  assert.deepEqual(player.log, [], 'no fade, no clear');
+  emit('boss-hud:hide', { player, npcId: 16305 });
+  ticks(4);
+  assert.deepEqual(player.log.slice(0, 2), [['script', 2889, 0], ['varp', 1683, -1]], 'its own npc still hides');
+});
+
 test('hide with no delay clears at once, leaving a fade to finish; without a fade it hides the bar too', () => {
   const player = fakePlayer();
   emit('boss-hud:hide', { player, afterTicks: 0 });

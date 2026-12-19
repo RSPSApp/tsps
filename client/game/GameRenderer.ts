@@ -1,4 +1,5 @@
 import { SceneFrameHold } from "../render/SceneFrameHold";
+import { recorder } from "../common/debug/FrameRecorder";
 import { getClientCycle } from "../network/serverConnection/timing";
 import { NativeCameraTurn, NO_CAMERA_KEYS, turnCameraFromInput, type CameraTurnKeys } from "./input/NativeCameraTurn";
 import { Schema } from "leva/dist/declarations/src/types";
@@ -893,6 +894,9 @@ export abstract class GameRenderer<T extends MapSquare = MapSquare> extends Rend
      * the follow camera) agrees. Outside the frame the positions are the cycle's again.
      */
     protected override onRenderStart(): void {
+        if (recorder && !document.hidden) {
+            recorder.begin(this.type, getPerformancePolicy().preset, this.stats);
+        }
         const fraction = clientCycleFraction(getClientCycleFloat());
         this.osrsClient.playerEcs.setRenderFraction(fraction);
         this.osrsClient.npcEcs.setRenderFraction(fraction);
@@ -908,8 +912,29 @@ export abstract class GameRenderer<T extends MapSquare = MapSquare> extends Rend
 
         // URL/search params syncing removed; no-op when camera updates
 
+        recorder?.mark("afterFrame");
         this.osrsClient.inputManager.onFrameEnd();
         this.osrsClient.camera.onFrameEnd();
         this.osrsClient.clientPlugins.afterFrame(this.canvas);
+        if (recorder && !document.hidden) {
+            recorder.mark();
+            const { camera, playerEcs, npcEcs } = this.osrsClient;
+            recorder.set("players", playerEcs.getActiveCount());
+            recorder.sampleNpcs(npcEcs);
+            recorder.set("cameraX", camera.getPosX());
+            recorder.set("cameraY", camera.getPosY());
+            recorder.set("cameraZ", camera.getPosZ());
+            recorder.set("yaw", camera.getYaw());
+            recorder.set("pitch", camera.pitch);
+            recorder.set("zoom", camera.viewportZoom);
+            recorder.set("visibleMaps", this.mapManager.visibleMaps.length);
+            recorder.set("loadedMaps", this.mapManager.mapSquares.size);
+            recorder.set("pendingMaps", this.mapManager.loadingMapIds.size);
+            recorder.set("width", this.canvas.width);
+            recorder.set("height", this.canvas.height);
+            recorder.set("hd", Number(this.osrsClient.clientPlugins.hdEnabled()));
+            recorder.set("geometryBytes", this.stats.geometryGpuBytes);
+            recorder.end();
+        }
     }
 }

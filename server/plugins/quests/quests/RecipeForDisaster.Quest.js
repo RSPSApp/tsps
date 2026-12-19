@@ -303,7 +303,8 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     exploded: (player) => (goblinState(player) & 2) !== 0 || hasFlag(player, 2) || quest.isComplete(player),
     // RFD-GoblinGenerals tick 864: the charcoal goes and 100goblin is 15 as the scene starts.
     onCharcoal: (player) => {
-      player.getInventory().deleteNumber(ItemIdentifiers.CHARCOAL, 1);
+      const charcoal = charcoalHeld(player);
+      if (charcoal !== null) player.getInventory().deleteNumber(charcoal, 1);
       setGoblinStage(player, 15);
       // Saved now, so a logout during the scene comes back after the explosion; 1868 goes out at tick 919.
       player.setAttribute(GOBLIN_STATE_ATTRIBUTE, goblinState(player) | 2);
@@ -435,6 +436,13 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     player.setAttribute(FEAST_PENDING_ATTRIBUTE, true);
     return true;
   }
+  // Wiki (Ground charcoal): "It can also be used ... when Mudknuckles asks for charcoal." The charcoal
+  // goes first when both are carried.
+  const MUDKNUCKLES_CHARCOAL = [ItemIdentifiers.CHARCOAL, ItemIdentifiers.GROUND_CHARCOAL];
+  function charcoalHeld(player) {
+    return MUDKNUCKLES_CHARCOAL.find((id) => has(player, id)) ?? null;
+  }
+
   function has(player, itemId, amount = 1) {
     return player.getInventory().getAmount(itemId) >= amount;
   }
@@ -868,6 +876,13 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     }[rescue];
     // A finished quest means every rescue, as the subquest stage readers above already treat it.
     if (player && flag !== undefined) event.complete = quest.isComplete(player) || hasFlag(player, flag);
+    // `stage`: the rescue's own stage, as its journal reads it (Pirate Pete: 80 once Nung opens the crab pen, 110 freed).
+    const read = journalStages.get({
+      "mountain-dwarf": "Mountain Dwarf", goblins: "Wartface & Bentnoze", "pirate-pete": "Pirate Pete",
+      "lumbridge-guide": "Lumbridge Guide", "evil-dave": "Evil Dave", "skrach-uglogwee": "Skrach Uglogwee",
+      "sir-amik": "Sir Amik Varze", "king-awowogei": "King Awowogei",
+    }[rescue]);
+    if (player && read) event.stage = read(player);
   }
   /**
    * A rescue by its Wiki name: "Recipe for Disaster/Freeing Pirate Pete", "Freeing Pirate Pete", or
@@ -1883,7 +1898,7 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     }
     // "You both gather around the cauldron": live ends the conversation here and plays the explosion as a scene.
     if (GOBLIN_COOK_IDS.has(event.npcId) && stepId === "fASNA-") {
-      if (!has(player, ItemIdentifiers.CHARCOAL)) return;
+      if (charcoalHeld(player) === null) return;
       event.handled = true;
       event.end = true;
       GoblinCook.play(player);
@@ -2748,7 +2763,7 @@ module.exports = function registerRecipeForDisasterQuest(api) {
         ? "finishing-up-talking-to-the-burnt-goblin-cook-with-all-three-ingredients-in-inventory"
         : "discovering-the-recipe-talking-to-the-burnt-goblin-cook-again";
     }
-    return has(player, ItemIdentifiers.CHARCOAL)
+    return charcoalHeld(player) !== null
       ? "asking-around-goblin-village-talking-to-the-goblin-cook-again-with-charcoal-in-inventory"
       : "asking-around-goblin-village-talking-to-the-goblin-cook";
   }
@@ -2857,10 +2872,11 @@ module.exports = function registerRecipeForDisasterQuest(api) {
       player.sendMessage("You soak the nice crispy bread until it becomes slimy to the touch.");
       return;
     }
-    if ([event.usedItemId, event.usedWithItemId, event.itemId].includes(ItemIdentifiers.CHARCOAL)
+    const usedCharcoal = MUDKNUCKLES_CHARCOAL.find((id) => [event.usedItemId, event.usedWithItemId, event.itemId].includes(id));
+    if (usedCharcoal !== undefined
       && [ObjectIdentifiers.CAULDRON, ObjectIdentifiers.CAULDRON_2].includes(event.objectId)) {
       event.handled = true;
-      player.getInventory().deleteNumber(ItemIdentifiers.CHARCOAL, 1);
+      player.getInventory().deleteNumber(usedCharcoal, 1);
       player.setAttribute(GOBLIN_STATE_ATTRIBUTE, goblinState(player) | 2);
       setGoblinStage(player, 15);
     }

@@ -222,7 +222,8 @@ TSPS's own definitions (static) or the packets the client is sent:
 
 1. **Done:** `sdk.read.skillMethods({ skill, level })`, every method of all 24 skills from the skill plugins' own tables
    (SkillMethods.PlayerSdk.js; Prayer lists burying, the Chaos altar's offerings as `kind: "offer"` rows from `bone-altars.json`,
-   and the Ectofuntus chain: grinding bonemeal at the loader, filling slime at the pool, worship); `npcClusters("options", ["bank"])` finds NPCs by what they offer; `sdk.queries.unmetRequirements`
+   and the Ectofuntus chain: grinding bonemeal at the loader, filling slime at the pool, worship; Magic lists each combat spell's runes
+   as `inputs` and the normal and Ancient teleports from `SpellTeleports`, with `at: { spell, spellbook, teleport: { x, y, z } }`, the centre of the 5x5 square it lands in, null for Teleport to House, and `members` and `quests` as the game gates each cast); `npcClusters("options", ["bank"])` finds NPCs by what they offer; `sdk.queries.unmetRequirements`
    checks skills, items, quests and varbits as `planTravel` checks a transport.
 2. **Teleports in `planTravel`: spells and home teleports done.** `planTravel(..., { teleports: true })` and `walkTo(..., { teleports:
    true })` start a route with a spell or home teleport the player can cast (runes, levels, spellbook, Wilderness level), imported from
@@ -637,6 +638,16 @@ cache answers any read. How that is built:
 
 Limit: the model starts when a player is first tracked, so an interface opened before that is unknown. Bots are tracked from login.
 
+## `sdk.data`: static game data a client also has
+
+`sdk.data` is what the client's cache and the wiki say about things, read from TSPS's own definitions: items, combat spells,
+prayers, equipment slots, specials, food. `sdk.data.item(id)` gives an item's name, bonuses, slot, weapon tab, value, options
+and members flag; for a ranged weapon, `ranged` lists the ammunition it fires and its attack range (`{ ammo, selfAmmo, distance,
+longRange }`): the ammunition from `RangedData`, the table ranged combat fires from, and the range as combat works it out for the
+wielder (`WeaponProfiles.itemAttackDistance`: the cache's attack range; `longRange` is 2 more, at most 10, except for a weapon with no Longrange
+fight type, the salamanders, whose `longRange` equals `distance`): a script chooses arrows for a bow before it wields it, as a
+player reads the bow's wiki page. An id with no weapon slot, a noted item or a placeholder, has no `ranged` record (`null`). `tests/player-sdk-item-ranged.test.cjs` pins it.
+
 ## `sdk.read.objectSites`: where things are on the world map
 
 A player looks up where things are on the wiki's map, so `sdk.read.objectSites({ name, near, radius, limit })` returns
@@ -650,7 +661,10 @@ Taverley Dungeon). The index build records which names such locs have, so a name
 for a real one walks the map once for its ids and the answer is kept. A RegExp reads only clickable locs.
 A multiloc whose base type has no name (its look follows a varbit or varp, as the Restless Ghost's altar, 2146) is listed under
 each of its variants' names and options, which the client's cache holds as the wiki does; which variant a player sees now is the
-scene's to say, not the map's. A multiloc with a name of its own keeps it.
+scene's to say, not the map's. A site listed under a look other than the multiloc's default (its first variant, the varbit or varp at
+0) carries `variant: true`, so a caller can tell the look a player sees until something changes it from one they may never see: loc
+10586 in Lumbridge Castle's courtyard (3220,3217) is a Bush by default and a Bank chest only by its varbit. A multiloc booth whose
+default is "Bank booth" (27291, beside 18491 upstairs) carries none, nor does a loc with a name of its own.
 
 
 

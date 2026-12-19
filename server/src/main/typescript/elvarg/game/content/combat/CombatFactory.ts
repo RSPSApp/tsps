@@ -1898,6 +1898,10 @@ export class CombatFactory {
                         || target.hasFlag?.("combat:no-retaliate") === true)) {
                     return;
                 }
+                // The player's own Attack on this attacker since the hit already stands: re-issuing it as a
+                // retaliation would turn their click into a passive attack (its refusal line dropped, the run
+                // override ended).
+                if (target.isPlayer() && liveTarget === attacker && !target.getCombat().isAutoRetaliating()) return;
                 target.getCombat().attack(attacker, true);
             }));
         }

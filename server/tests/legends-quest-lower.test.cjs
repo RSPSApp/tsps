@@ -678,6 +678,10 @@ test("once the demon is beaten: the wrong angle (t7126), from the east the pool 
   ticks(f, 1);
   await clickNpc(f, boulder);
   assert.deepEqual(texts(f).slice(-3), ["You attempt to push the boulder out of the way.", "This boulder has already", "been pushed as far as it can go."]);
+  // From the wrong side it is the angle, pool or no pool (t7154).
+  f.player.setLocation(new core.Location(2387, 4691, 0));
+  await clickNpc(f, boulder);
+  assert.equal(texts(f).at(-1), "You don't seem to be able to push it from this angle.");
   ticks(f, pushed + 1 + 28 - f.tick);
   assert.deepEqual(removals(f), []);
   ticks(f, 1);

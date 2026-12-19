@@ -289,6 +289,19 @@ test("a tree that holds: the axe again two ticks in and then every four (t791-82
   assert.deepEqual(f.animations.filter((a) => a.id === 867).map((a) => a.tick - swing), [0, 2, 6, 10]);
 });
 
+test("cutting in with the full bowl can dry it, before the swing's message (t7626); the bowl keeps its slot", async (t) => {
+  let roll = 0.99;
+  random(t, () => roll);
+  const f = player(t, { items: [...KIT, ITEM.BLESSED_BOWL_PURE], at: [2798, 2944, 0], attributes: { [ATTR.BOWL_USES]: 3 } });
+  await click(f, LOC.JUNGLE_TREE_2, [2798, 2942]);
+  assert.deepEqual(texts(f), [TEXT.SWING_TREE], "a chance, not a rule");
+  roll = 0;
+  await click(f, LOC.JUNGLE_TREE_2, [2798, 2942]);
+  assert.deepEqual(texts(f).slice(1, 4), [...TEXT.EVAPORATES, TEXT.SWING_TREE]);
+  assert.equal(f.player.getInventory().getItems()[KIT.length].getId(), ITEM.BLESSED_BOWL);
+  assert.equal(f.player.getAttribute(ATTR.BOWL_USES), 0);
+});
+
 test("a teleport mid-chop ends it: no crossing, the tree still standing, no wood and no XP", async (t) => {
   let roll = 0.99; // every roll fails until the teleport, then every roll would get through with wood
   random(t, () => roll);
@@ -633,7 +646,7 @@ test("after the seeds germinate the pool is dry: stage 14, the box, the sludge f
 // ---- items --------------------------------------------------------------------------------------------------
 
 test("the seeds in the bowl: the double box, then a tick on the shoots, the empty bowl and stage 13 (t3713-3716)", async (t) => {
-  const f = player(t, { stage: STAGE.DEMON_FIRE, items: [ITEM.BLESSED_BOWL_PURE, [ITEM.YOMMI_SEEDS, 3]] });
+  const f = player(t, { stage: STAGE.DEMON_FIRE, items: [ITEM.BLESSED_BOWL_PURE, ITEM.BLESSED_BOWL_PURE, [ITEM.YOMMI_SEEDS, 3]] });
   await useItems(f, ITEM.BLESSED_BOWL_PURE, ITEM.YOMMI_SEEDS);
   assert.deepEqual(doubleBoxes(f), ["You place the seeds into the golden bowl of pure sacred<br>water."]);
   assert.equal(count(f, ITEM.YOMMI_SEEDS), 3);
@@ -643,7 +656,7 @@ test("the seeds in the bowl: the double box, then a tick on the shoots, the empt
   assert.equal(stage(f), STAGE.GERMINATED);
   assert.equal(count(f, ITEM.YOMMI_SEEDS_GERMINATED), 3);
   assert.equal(count(f, ITEM.YOMMI_SEEDS), 0);
-  assert.equal(count(f, ITEM.BLESSED_BOWL), 1);
+  assert.equal(count(f, ITEM.BLESSED_BOWL), 2, "Wiki: every bowl is emptied");
   assert.equal(count(f, ITEM.BLESSED_BOWL_PURE), 0);
   assert.deepEqual(boxes(f), ["You start to see little shoots growing on the seeds. They're germinating!"]);
   await press(f);

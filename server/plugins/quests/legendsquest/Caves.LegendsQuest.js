@@ -673,8 +673,13 @@ function register(api, common) {
 
   // ---- the golden bowl -----------------------------------------------------------------------------
 
-  /** Wiki: Gold bowl. The sketch while the quest runs; nothing once it is done. */
-  const knowsBowl = (player) => common.complete(player) || (common.stage(player) >= STAGE.VESSEL && common.has(player, ITEM.SKETCH));
+  /**
+   * Wiki: Sketch, "must have the sketch on them" during the quest; Gold bowl, "not required, but without it,
+   * there is a failure chance". Ours: needed until the sacred water is drawn, for as long as Gujuo hands out
+   * another; from then on the bowl is known, so one lost later can be forged again.
+   */
+  const knowsBowl = (player) => common.stage(player) >= STAGE.SACRED_WATER
+    || (common.stage(player) >= STAGE.VESSEL && common.has(player, ITEM.SKETCH));
 
   function forgeBowl(player) {
     if (common.isBusy(player)) return;

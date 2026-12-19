@@ -535,8 +535,9 @@ function register(api, common) {
     common.message(player, TEXT.PUSH);
     common.anim(player, SEQ.PUSH);
     if (stage(player) < STAGE.DEMON_SPRING) return common.mesbox(player, TEXT.MIST, summonEchned);
-    if (ownLocs.tileOf(player, LOC.SOURCE_POOL)) return TEXT.ALREADY_PUSHED.forEach((line) => common.message(player, line));
+    // t7154: the side comes first, also while the pool still shows.
     if (!fromTheEast(player, npc)) return common.message(player, TEXT.WRONG_ANGLE);
+    if (ownLocs.tileOf(player, LOC.SOURCE_POOL)) return TEXT.ALREADY_PUSHED.forEach((line) => common.message(player, line));
     common.run(player, [
       { wait: 1 },
       { msg: TEXT.PUSHED }, { anim: SEQ.PUSH },

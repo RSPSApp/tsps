@@ -805,10 +805,20 @@ function register(api, common) {
     againMenu(notice);
   }
 
+  /**
+   * The foresters' menus repeat their questions as jumps, some of them unresolved ("Okay, thanks.", which the
+   * page answers with another NPC's line): each is played from the one place it is written out (Wiki).
+   */
+  function foresterBody(convo, choice) {
+    const written = options(V.FORESTER).filter((option) => typeof option.steps?.[0]?.player === "string");
+    const key = (text) => String(text ?? "").toLowerCase().replace(/^ok /, "okay ").replace("tribesmen", "tribespeople").replace(/[^a-z]/g, "");
+    return written.find((option) => key(option.text) === key(choice.option))?.steps ?? null;
+  }
+
   function handleChoice(choice) {
     const convo = conversationOf(choice);
-    if (!convo || convo.who !== "guard") return;
-    const body = guardBody(choice.option);
+    if (!convo || (convo.who !== "guard" && convo.who !== "forester")) return;
+    const body = convo.who === "guard" ? guardBody(choice.option) : foresterBody(convo, choice);
     if (body) choice.steps = body;
   }
 

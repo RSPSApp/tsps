@@ -288,6 +288,21 @@ test("Wiki: the glowing dagger is swapped too; no dagger is taken before Echned'
   }
 });
 
+test("a Yommi totem lost before it stood: he has more seeds; with the totem held or banked he has not (Wiki)", async (t) => {
+  for (const stage of [STAGE.TOTEM, STAGE.DEMON_TOTEM ?? 32, STAGE.DEMON_FINAL]) {
+    const { f, npc } = shaman(t, { stage });
+    await talk(f, npc, []);
+    assert.ok(L.menu(f).includes("I need more Yommi tree seeds."), `stage ${stage}: ${L.menu(f)}`);
+    await h.choose(f, "I need more Yommi tree seeds.");
+    for (let i = 0; i < 12 && h.shown(f) && !L.menu(f); i++) await h.continueLine(f);
+    assert.equal(L.count(f, ITEM.YOMMI_SEEDS), 3, `stage ${stage}`);
+    assert.equal(L.stage(f), stage);
+    const held = shaman(t, { stage, items: [ITEM.YOMMI_TOTEM] });
+    await talk(held.f, held.npc, []);
+    assert.ok(!L.menu(held.f).includes("I need more Yommi tree seeds."));
+  }
+});
+
 test("his later stages each have their own conversation, and every option is answered", async (t) => {
   const openings = [
     [STAGE.DEMON_FIRE, "Bwana, you've saved me from the demon Nezikchened!"], [STAGE.GERMINATED, "Bwana, you've saved me from the demon Nezikchened!"],
@@ -393,6 +408,7 @@ test("Echned at stage 19: the messageboxes, the recorded menus, the dagger with 
   assert.ok(said.includes("StatementDialogue: The shapeless spirit seems to crackle with energy."));
   assert.ok(said.includes("ItemStatementDialogue: The spirit waves an arm and in front of you appears a dark dagger hewn from pure obsidian."));
   assert.equal(said.at(-1), "MENU: Ok, I'll do it.|I've changed my mind, I can't do it.");
+  assert.ok(!said.some((entry) => entry.includes("Use this dagger to slay")), "t5541: straight to the menu");
   const given = f.messages.find((m) => m.text === "You take the dagger and place it in your backpack.");
   const line = f.said.find((s) => s.text === "To complete your task you must use this weapon on Viyeldi.");
   assert.equal(given.tick, line.tick + 1, "t5541: as that line is continued");

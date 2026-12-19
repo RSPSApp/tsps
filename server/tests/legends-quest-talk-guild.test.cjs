@@ -633,6 +633,39 @@ test("forester: the completed notes used on her; the bullroarer and stage 3 on t
   assert.equal(count(f, ITEM.RADIMUS_NOTES_COMPLETE), 1, "she copies the map, the player keeps it");
 });
 
+test("forester: every option of every menu is answered by the forester and starts with the player's line (Wiki)", async (t) => {
+  let f = null;
+  const toMenu = async () => { for (let i = 0; i < 12 && h.shown(f) && h.shown(f).who !== "menu"; i++) await h.continueLine(f); };
+  const walk = async (path) => {
+    f = actor(t, { stage: STAGE.STARTED, at: JUNGLE, items: [ITEM.RADIMUS_NOTES] });
+    await h.talk(f, h.spawn(f, NPC.FORESTER_F, JUNGLE));
+    await toMenu(); for (const option of path) { await h.choose(f, option); await toMenu(); } };
+  const menuNow = () => (h.shown(f)?.who === "menu" ? h.shown(f).text.split("|") : null);
+  const seen = new Set();
+  const queue = [[]];
+  let thanked = 0;
+  while (queue.length) {
+    const path = queue.shift();
+    await walk(path);
+    const menu = menuNow();
+    if (!menu || seen.has(menu.join("|"))) continue;
+    seen.add(menu.join("|"));
+    for (const option of menu) {
+      await walk(path);
+      await h.choose(f, option);
+      const said = [];
+      for (let i = 0; i < 12 && h.shown(f) && h.shown(f).who !== "menu"; i++) { said.push(h.shown(f)); await h.continueLine(f); }
+      const where = `${path.join(" > ")} > ${option}`;
+      assert.ok(said.length >= 2, `${where}: ${JSON.stringify(said)}`);
+      assert.notEqual(said[0].who, FORESTER, `${where}: the player speaks first`);
+      for (const line of said.slice(1)) assert.ok(line.who === FORESTER || line.who === said[0].who, `${where}: ${JSON.stringify(line)}`);
+      if (/^ok(ay)?,? thanks\.$/i.test(option)) { thanked++; assert.match(said[1].text, /You're welcome! See you/); }
+      queue.push([...path, option]);
+    }
+  }
+  assert.ok(seen.size >= 5 && thanked >= 4, `${seen.size} menus, ${thanked} thanks`);
+});
+
 test("forester: the male forester's narration says He; declining gives nothing", async (t) => {
   const f = actor(t, { stage: STAGE.MAPPED, at: JUNGLE, items: [ITEM.RADIMUS_NOTES_COMPLETE] });
   const npc = h.spawn(f, NPC.FORESTER_M, JUNGLE);

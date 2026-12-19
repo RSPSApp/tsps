@@ -68,6 +68,7 @@ const TEXT = Object.freeze({
   MAP_NO_MATERIALS: "You need some papyrus and charcoal to complete the map.",
   MAP_NO_CRAFTING: "You need a Crafting level of at least 50 to complete the map.",
 
+  EVAPORATES: ["The heat in this jungle is terrific.", "The water from your golden bowl evaporates."],
   SWING_TREE: "You swing your axe at the tree.",
   SWING_BUSH: "You swing your machete at the jungle plant.",
   WOOD: "You get some wood.",
@@ -298,6 +299,17 @@ function register(api, common) {
 
   const inThicket = ([x, y, z]) => (MapObjects.getObjectsAt(new Location(x, y, z), null) ?? []).some((object) => THICKET.has(object.getId()));
 
+  /**
+   * The full bowl loses its water as a plant is cut, before the swing's message (t7626). Ours: the chance, per
+   * click; the Wiki says "has a chance". The Wiki's teleport rule is left out: the bowl stayed full at t7276.
+   */
+  function evaporate(player) {
+    if (!common.has(player, ITEM.BLESSED_BOWL_PURE) || Math.random() >= 0.25) return;
+    for (const line of TEXT.EVAPORATES) common.message(player, line);
+    common.replaceInSlot(player, ITEM.BLESSED_BOWL_PURE, ITEM.BLESSED_BOWL, 1);
+    common.setAttr(player, ATTR.BOWL_USES, 0);
+  }
+
   function chopDown({ player, object }) {
     const id = object.getId();
     const tree = TREES.has(id);
@@ -315,6 +327,7 @@ function register(api, common) {
       common.message(player, TEXT.NO_MACHETE);
       return;
     }
+    evaporate(player);
     common.message(player, tree ? TEXT.SWING_TREE : TEXT.SWING_BUSH);
     const running = chopping.get(player);
     // A second click on the plant being cut only swings again (t833, t3098): the rolls keep their clock.
@@ -678,7 +691,9 @@ function register(api, common) {
     common.doubleBox(player, [ITEM.YOMMI_SEEDS, ITEM.BLESSED_BOWL_PURE], TEXT.SEEDS_IN_BOWL, () => common.later(player, 1, () => {
       const seeds = player.getInventory().getAmount(ITEM.YOMMI_SEEDS);
       if (seeds < 1 || !common.has(player, ITEM.BLESSED_BOWL_PURE)) return;
-      common.replaceInSlot(player, ITEM.BLESSED_BOWL_PURE, ITEM.BLESSED_BOWL, 1);
+      // Wiki: "this will empty all your bowls if you had more than one".
+      while (common.replaceInSlot(player, ITEM.BLESSED_BOWL_PURE, ITEM.BLESSED_BOWL, 1));
+      common.setAttr(player, ATTR.BOWL_USES, 0);
       common.replaceInSlot(player, ITEM.YOMMI_SEEDS, ITEM.YOMMI_SEEDS_GERMINATED, seeds);
       if (common.stage(player) === STAGE.DEMON_FIRE) common.advance(player, STAGE.GERMINATED);
       common.mesbox(player, TEXT.GERMINATING);

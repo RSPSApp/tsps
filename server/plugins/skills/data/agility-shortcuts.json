@@ -1178,7 +1178,7 @@
       "requires": [
         {
           "skills": {"agility":79},
-          "quest": {"key":"legends_quest","message":"You need to complete Legends' Quest to use this shortcut."}
+          "quest": {"key":"legends_quest","message":{"mesbox":"The vine looks extremely weak. It's not going to be able to support you."}}
         }
       ],
       "script": "karamjaVines",

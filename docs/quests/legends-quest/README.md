@@ -38,9 +38,11 @@ items, NPCs and obstacles); anything with neither source is marked **Ours** belo
   start (the Wiki marks only the quest points), the journal's stages the capture did not open.
 - **Jungle:** capture t530-1400 and t1840-1880. Wiki: the failed map, 50 Crafting to map, 50 Agility for the crevice,
   other vessels at the pool. Ours: the chances of hacking through, of a log, of a failed map and a failed crawl,
-  the lines for a missing tool, the jungle's bounds.
+  the lines for a missing tool, the jungle's bounds, and how often cutting dries a full bowl (it did at t7626). The Wiki's rule that
+  a teleport always dries it is contradicted by t7276.
 - **Shaman's caves and trials:** capture t1400-4800. Wiki: the searches, notes and tome, a wrong rune or gem,
-  holy water, the jagged wall's chance, the bowl's failure after the quest, any Charge Orb spell. Ours:
+  holy water, the jagged wall's chance, the bowl's failure without the sketch (allowed once the sacred water is drawn, so a lost bowl
+  can't end the quest), any Charge Orb spell. Ours:
   boulder and gate failure rates (from the recorded swings), burn and fall damage, level refusals' wording.
 - **Viyeldi caves:** capture t4800-7200. Wiki: the hat's later texts, the heroes when their piece is held, stabbing Viyeldi.
   Ours: the obstacles' chances and damage, where the boulder can be pushed from, where Echned appears.
@@ -54,6 +56,7 @@ items, NPCs and obstacles); anything with neither source is marked **Ours** belo
 - Telekinetic Grab on a placed gem (needs a spell on ground item hook).
 - Holy water weakening Nezikchened, a breaking lockpick, Enchant-Vials' amount prompt and breaking charcoal: the Wiki
   mentions them without numbers or texts.
+- A failed blessing (Wiki: drains 5 Prayer points): no source has its chance or its text. The long rope rock's refusal.
 - Ranalph Devere attacking by himself while his piece is missing (Wiki).
 - The heroes' attack sound (776): `npc-combat-sounds.json` is generated.
 - The dialogue page still differs from the capture in places; the units play the recorded words over it.

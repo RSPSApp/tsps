@@ -551,6 +551,12 @@ test("the bowl's refusals: one bar, no sketch during the quest, no gold (Wiki)",
   assert.equal(smith(noGold).handled, false);
 });
 
+test("a bowl lost after the sacred water was drawn can be forged again without the sketch", async (t) => {
+  const f = player(t, { stage: STAGE.GERMINATED, items: [ITEM.HAMMER, ITEM.GOLD_BAR, ITEM.GOLD_BAR] });
+  assert.equal(smith(f).handled, true);
+  assert.ok(H.shown(f), "the bowl is offered");
+});
+
 test("after the quest no sketch is needed, and a forging can fail (Wiki)", async (t) => {
   const f = player(t, { stage: STAGE.COMPLETE, items: [ITEM.HAMMER, ITEM.GOLD_BAR, ITEM.GOLD_BAR], random: 0 });
   assert.equal(smith(f).handled, true);

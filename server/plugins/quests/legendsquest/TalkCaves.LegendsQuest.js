@@ -485,10 +485,14 @@ function register(api, common) {
     ]),
   };
 
+  const ownsYommiTotem = (player) => common.has(player, ITEM.YOMMI_TOTEM)
+    || (player.getBanks?.() ?? []).some((bank) => (bank?.getAmount?.(ITEM.YOMMI_TOTEM) ?? 0) > 0);
+
   function ungaduluVariant(player) {
     const s = stage(player);
     if (s >= STAGE.REPLACED) return V.LEGEND;
-    if (s >= STAGE.TOTEM) return V.TOTEM;
+    // Wiki (Yommi tree seeds): he always has more. A totem lost before it stood takes another tree.
+    if (s >= STAGE.TOTEM) return ownsYommiTotem(player) ? V.TOTEM : V.WATER;
     if (s >= STAGE.DEMON_SPRING) return V.WATER;
     if (s >= STAGE.LOWER_CAVES) return V.SPIRIT;
     if (s >= STAGE.POOL_DRIED) return V.DRIED;
@@ -600,9 +604,10 @@ function register(api, common) {
     echnedGoes(player, false);
     common.units.demon?.summon?.(player, "spring", common.units.lower?.boulderTile?.(player), options);
   }
-  function takeDagger(player) {
+  function takeDagger(player, state) {
     common.advance(player, STAGE.DAGGER);
     if (common.has(player, ITEM.DARK_DAGGER)) return;
+    if (state) state.daggerGiven = true;
     common.message(player, TEXT.TAKE_DAGGER);
     common.give(player, ITEM.DARK_DAGGER);
   }
@@ -645,7 +650,8 @@ function register(api, common) {
     ]),
     answers: new Map([
       [STEP.NO_DAGGER, (player) => !common.has(player, ITEM.DARK_DAGGER)],
-      [STEP.HAS_DAGGER, (player) => common.has(player, ITEM.DARK_DAGGER)],
+      // t5541: not for the dagger he has just handed over.
+      [STEP.HAS_DAGGER, (player) => common.has(player, ITEM.DARK_DAGGER) && !talking.get(player)?.daggerGiven],
     ]),
   };
 
@@ -710,6 +716,10 @@ function register(api, common) {
     if (!player || !target || event.handled) return;
     let used = null;
     switch (realId(target)) {
+      case NPC.BOULDER: // t7139
+        common.message(player, TEXT.NOTHING);
+        event.handled = true;
+        return;
       case NPC.GUJUO: used = gujuo.useItem(player, target, itemId); break;
       case NPC.UNGADULU:
         if (itemId === ITEM.BINDING_BOOK) used = bookOnUngadulu(player, target);

@@ -355,6 +355,23 @@ test("a capture-confirmed tile swaps its legacy item in place; other occupants s
  assert.deepEqual(coins.definitions,[axe]);
 });
 
+test("a capture-measured respawn replaces the infobox timer on its own row only",()=>{
+ const blue=row({page:"Blue cog",id:22,x:2574,y:9633,quantity:1,members:true,location:"[[Clock Tower Dungeon]]"});
+ const black=row({page:"Black cog",id:21,x:2613,y:9639,quantity:1,members:true,location:"[[Clock Tower Dungeon]]"});
+ const legacy=(id,x,y)=>({id,location:{x,y,z:0},amt:1,respawn:100,members:true,description:"UNDIFINED"});
+ const result=importSpawns(source([blue,black]),[legacy(22,2574,9633),legacy(21,2613,9639)]);
+ assert.deepEqual(result.definitions.map(d=>d.respawn),[91,100]);
+ assert.deepEqual(importSpawns(source([blue,black]),result.definitions).definitions,result.definitions);
+});
+
+test("committed blue cog and rat poison respawn in the 91 ticks the recording measures",()=>{
+ const data=JSON.parse(readFileSync(new URL("../data/definitions/ground-items.json",import.meta.url),"utf8"));
+ const at=(id,x,y)=>data.filter(d=>d.id===id&&d.location.x===x&&d.location.y===y&&d.location.z===0);
+ assert.deepEqual(at(22,2574,9633).map(d=>d.respawn),[91]);
+ assert.deepEqual(at(24,2564,9662).map(d=>d.respawn),[91]);
+ assert.deepEqual([[21,2613,9639],[23,2583,9613]].flatMap(([i,x,y])=>at(i,x,y).map(d=>d.respawn)),[100,100]);
+});
+
 test("a capture-confirmed tile moves the source row and its legacy spawn together, once",()=>{
  const white=row({page:"White cog",id:20,x:2578,y:9655,quantity:1,members:true,location:"[[Clock Tower Dungeon]]"});
  const legacy={id:20,location:{x:2578,y:9655,z:0},amt:1,respawn:100,members:true,description:"UNDIFINED"};

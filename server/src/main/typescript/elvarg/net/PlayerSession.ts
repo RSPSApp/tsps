@@ -839,7 +839,10 @@ export class PlayerSession {
       heldFaceTile: npc.getHeldFaceTile?.() ?? undefined,
       faceAngle: npc.getFaceAngle?.() ?? undefined,
       crawl: npc.isCrawling?.() || undefined,
-      jump: npc.isTeleportingWithoutJump?.() ? false : undefined,
+      // An exact move's teleport goes out without the jump flag too (live: rsprox `teleport`, never
+      // `telejump`): with it the client snaps the NPC to the end tile, then slides it back to the
+      // start over the move's start delay.
+      jump: npc.isTeleportingWithoutJump?.() || npc.getExactMove?.() ? false : undefined,
       modelCustomisation: npc.getModelCustomisationForUpdate?.() ?? undefined,
       typeCustomisation: npc.getTypeCustomisationForUpdate?.() ?? undefined,
       enabledOps: npc.getEnabledOps?.() ?? undefined,

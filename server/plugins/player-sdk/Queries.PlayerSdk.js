@@ -173,8 +173,15 @@ let boundBotWorld = null;
 function bindBotWorld(services) {
   boundBotWorld = services;
 }
+// The SDK's own world, one object while the core and the object index stay the same: the NPC cluster index is cached per world,
+// so a new object on every call rebuilt it from every spawn and every live NPC on every npcClusters query.
+let ownBotWorld = null;
 function botWorld() {
-  return boundBotWorld ?? { core: coreApi(), objectSearch: require("./ObjectIndex.PlayerSdk").objectIndex() };
+  if (boundBotWorld) return boundBotWorld;
+  const core = coreApi();
+  const objectSearch = require("./ObjectIndex.PlayerSdk").objectIndex();
+  if (ownBotWorld?.core !== core || ownBotWorld.objectSearch !== objectSearch) ownBotWorld = { core, objectSearch };
+  return ownBotWorld;
 }
 
 /** A map object as a script sees it: `{ id, x, y, z }`. */

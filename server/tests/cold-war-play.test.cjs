@@ -236,7 +236,41 @@ test("the bongos need an unboosted 30 Crafting", (t) => {
   assert.match(f.messages.at(-1), /Crafting level of 30/);
   skills.setMaxLevel(core.Skill.CRAFTING, 30);
   make();
+  assert.equal(f.carried(I.PENGUIN_BONGOS), 0, "not on the click's own tick");
+  f.turn();
   assert.equal(f.carried(I.PENGUIN_BONGOS), 1);
+});
+
+// Normal-world 243/930053: the click at t3254; the bongos, the line and +25 Crafting XP at t3255.
+test("the bongos are made the tick after the click, for 25 Crafting XP", (t) => {
+  const f = character(t, { stage: 115, at: [2660, 3989, 1] });
+  const skills = f.player.getSkillManager();
+  skills.setMaxLevel(core.Skill.CRAFTING, 30);
+  skills.setCurrentLevels(core.Skill.CRAFTING, 30);
+  const make = () => PM.emitItemOnItem({ player: f.player, usedItem: new core.Item(I.MAHOGANY_PLANK, 1), usedItemId: I.MAHOGANY_PLANK, usedItemSlot: 0,
+    usedWithItem: new core.Item(I.LEATHER, 1), usedWithItemId: I.LEATHER, usedWithItemSlot: 1, handled: false });
+  const line = "You use the leather and plank to create penguin bongos.";
+  f.give(I.MAHOGANY_PLANK); f.give(I.LEATHER);
+  const before = skills.getExperience(core.Skill.CRAFTING);
+  make();
+  assert.equal(f.carried(I.PENGUIN_BONGOS), 0);
+  assert.equal(f.carried(I.LEATHER), 1);
+  assert.equal(skills.getExperience(core.Skill.CRAFTING), before);
+  assert.ok(!f.messages.includes(line));
+  f.turn();
+  assert.equal(f.carried(I.PENGUIN_BONGOS), 1);
+  assert.equal(f.carried(I.LEATHER), 0);
+  assert.equal(f.carried(I.MAHOGANY_PLANK), 0);
+  assert.equal(skills.getExperience(core.Skill.CRAFTING) - before, 25);
+  assert.equal(f.messages.at(-1), line);
+  // The leather gone before the tick comes: nothing is made.
+  f.give(I.MAHOGANY_PLANK); f.give(I.LEATHER);
+  make();
+  f.player.getInventory().deleteNumber(I.LEATHER, 1);
+  f.turn();
+  assert.equal(f.carried(I.PENGUIN_BONGOS), 1);
+  assert.equal(f.carried(I.MAHOGANY_PLANK), 1);
+  assert.equal(skills.getExperience(core.Skill.CRAFTING) - before, 25);
 });
 
 test("nothing goes in the hands or over the suit", (t) => {

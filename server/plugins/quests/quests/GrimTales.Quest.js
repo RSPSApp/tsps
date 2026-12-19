@@ -252,6 +252,8 @@ module.exports = function registerGrimTalesQuest(api) {
   // ---------------------------------------------------------------------------
 
   const held = (player, itemId, amount = 1) => player.getInventory().getAmount(itemId) >= amount;
+  /** Carried or in a bank tab (Bank.owns: not a placeholder or the search tab): a banked pendant is still the player's, so none is taken again. */
+  const ownsPendant = (player) => api.core.Bank.owns(player, MIAZRQAS_PENDANT_ITEM_ID);
 
   function bits(player) {
     return Number(player.getAttribute(BITS_ATTRIBUTE)) || 0;
@@ -285,7 +287,11 @@ module.exports = function registerGrimTalesQuest(api) {
     if (!quest) return;
     const stage = quest.getStage(player);
     let dwarfQuest = 0;
-    if (stage >= STAGE_RUPERT_FREED) dwarfQuest = 25;
+    // Finished accounts log in with grim_dwarfquest = 30 (rsprox_transcripts/241/900028.txt and
+    // 233/03243.txt, tick 0, normal worlds). No recording shows the step that sets it, so 30 is sent
+    // from completion only.
+    if (stage >= STAGE_COMPLETE) dwarfQuest = 30;
+    else if (stage >= STAGE_RUPERT_FREED) dwarfQuest = 25;
     else if (stage >= STAGE_PENDANT_TASK) dwarfQuest = 20;
     else if (stage >= STAGE_RUPERT_MET) dwarfQuest = 15;
     else if (hasBit(player, BIT_BEARD_DOWN)) dwarfQuest = 10;
@@ -305,8 +311,15 @@ module.exports = function registerGrimTalesQuest(api) {
       .sendVarbit(QH_VARBITS.pianoUsed, Number(hasBit(player, BIT_PIANO_OPEN)))
       .sendVarbit(QH_VARBITS.rupertTowerVisible, Number(hasBit(player, BIT_BEARD_DOWN)))
       .sendVarbit(QH_VARBITS.featherGiven, Number(stage >= STAGE_FEATHER_GIVEN))
-      .sendVarbit(QH_VARBITS.pendantHeld,
-        Number(stage === STAGE_PENDANT_FOUND && held(player, MIAZRQAS_PENDANT_ITEM_ID)));
+      // Stays 1 after the hand-in: finished accounts log in with grim_have_pendant = 1
+      // (rsprox_transcripts/241/900028.txt and 233/03243.txt, tick 0, normal worlds).
+      .sendVarbit(QH_VARBITS.pendantHeld, Number(stage >= STAGE_RUPERT_FREED
+        || (stage === STAGE_PENDANT_FOUND && ownsPendant(player))));
+  }
+
+  /** Destroying the pendant shows it at the mouse-hole spot again (grim_have_pendant = 0). */
+  function handleItemDestroyed({ player, itemId }) {
+    if (itemId === MIAZRQAS_PENDANT_ITEM_ID && player) syncQuestHelperState(player);
   }
 
   function handleQuestStageChanged({ player, key }) {
@@ -1021,7 +1034,10 @@ module.exports = function registerGrimTalesQuest(api) {
   function takePendant(event) {
     const { player } = event;
     event.handled = true;
-    if (quest.getStage(player) !== STAGE_PENDANT_TASK || held(player, MIAZRQAS_PENDANT_ITEM_ID)) return;
+    // Wiki (Miazrqa's pendant, destroy text): "You will need to try and find another pendant in the mouse hole if
+    // you destroy this." So a player at stage 5 without the pendant takes it again.
+    const stage = quest.getStage(player);
+    if ((stage !== STAGE_PENDANT_TASK && stage !== STAGE_PENDANT_FOUND) || ownsPendant(player)) return;
     if (player.getInventory().getFreeSlots() < 1) {
       player.sendMessage("You need a free inventory space to take the pendant.");
       return;
@@ -1418,6 +1434,7 @@ module.exports = function registerGrimTalesQuest(api) {
 
   api.onServerStartup(installWorld);
   api.onCustomEvent("quest:stage-changed", handleQuestStageChanged);
+  api.onCustomEvent("destroy-item:destroyed", handleItemDestroyed);
   api.onPlayerLogin(handleLogin);
   api.onPlayerLogout(handleLogout);
   api.onInterfaceActionButton([...PIANO_BUTTON_NOTES.keys()], handlePianoButton);

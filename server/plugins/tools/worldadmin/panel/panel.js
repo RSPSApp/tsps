@@ -5,8 +5,8 @@ window.LocalPlayers = {
   mount(container, el, api, flash) {
     const skillNames = ["Attack", "Defence", "Strength", "Hitpoints", "Ranged", "Prayer", "Magic", "Cooking", "Woodcutting",
       "Fletching", "Fishing", "Firemaking", "Crafting", "Smithing", "Mining", "Herblore", "Agility", "Thieving",
-      "Slayer", "Farming", "Runecrafting", "Hunter", "Construction", "Sailing"];
-    const skillOrder = [0, 2, 1, 4, 5, 6, 20, 22, 3, 16, 15, 17, 12, 9, 18, 21, 14, 13, 10, 7, 11, 8, 19, 23];
+      "Slayer", "Farming", "Runecrafting", "Construction", "Hunter", "Sailing"];
+    const skillOrder = [0, 2, 1, 4, 5, 6, 20, 21, 3, 16, 15, 17, 12, 9, 18, 22, 14, 13, 10, 7, 11, 8, 19, 23];
     let players = [];
     let ranks = [];
     let selected;

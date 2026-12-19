@@ -150,7 +150,7 @@ carry some of its text (Definitely Not Dusk's page gives Leagues V's Echo unique
   takes Dusk below it. In the 19 recorded fights (237/01144, 01150, 01156) Dusk's bar, 60 wide and
   rounded down, fits 1,098 hitpoints and no other value (439 of 439 hitsplats; ours keeps the Wiki's
   1,080, and the line is a fraction either way). At exactly 732 left (two thirds) he did not come
-  (01150 t6420); one hit leaving 727 (01144 t6703), 722 (01156 t8199) or 720 (01144 t5736) brought
+  (01144 t6158, the tick's first hitsplat); one hit leaving 727 (01144 t6703), 722 (01156 t8199) or 720 (01144 t5736) brought
   him, so 65% would bring him a hit late there. In 4 fights a tick's second, smaller hitsplat took
   Dusk from two thirds or more to 722-728 and he came on the next attack instead (01144 t5451, t6158,
   t6504; 01156 t8624); ours checks once a tick after all of the tick's damage, so in such a tick he

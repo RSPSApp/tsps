@@ -297,7 +297,7 @@ test('Definitely Not Dusk appears below two thirds (recorded) to the west and br
 
 test("Definitely Not Dusk's line sits where Leagues VI put it: not at 732 of Dusk's 1,098, but at 727 (recorded)", () => {
   // Dusk's bar fills in 237/01144, 01150 and 01156 fit 1,098 hitpoints and nothing else. A hit leaving
-  // 732 (exactly two thirds) did not bring him (01150 t6420); one leaving 727 did (01144 t6703), as did
+  // 732 (exactly two thirds) did not bring him (01144 t6158, the tick's first hitsplat); one leaving 727 did (01144 t6703), as did
   // 722 (01156 t8199) and 720 (01144 t5736), which 65% would have missed.
   const { dndBelow } = Common.data.echo.phases;
   assert.ok(dndBelow > 727 / 1098 && dndBelow <= 732 / 1098, `within the recorded bounds: ${dndBelow}`);

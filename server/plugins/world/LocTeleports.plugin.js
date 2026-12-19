@@ -158,6 +158,7 @@ function runSteps(player, steps, holdUntil, release = Infinity, onCancel = null)
   const privateArea = player.getPrivateArea();
   const last = Math.max(...steps.keys());
   let tick = 0;
+  let finished = false;
   const run = () => {
     for (const step of steps.get(tick) ?? []) step();
   };
@@ -180,11 +181,15 @@ function runSteps(player, steps, holdUntil, release = Infinity, onCancel = null)
       }
       if (tick >= release) movement.setBlockMovement(false);
       run();
-      if (tick >= last) this.stop();
+      if (tick >= last) {
+        finished = true;
+        this.stop();
+      }
     }
     stop() {
       movement.setBlockMovement(false);
-      if (tick < last && onCancel) {
+      // Not tick < last: tick++ runs before the stop check, so a stop on the final tick comes before its steps.
+      if (!finished && onCancel) {
         const cancel = onCancel;
         onCancel = null;
         cancel();

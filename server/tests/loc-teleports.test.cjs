@@ -1184,6 +1184,28 @@ for (const [stop, end] of [
   });
 }
 
+test("a loc teleport whose player dies on its final tick still closes the fade overlay", () => {
+  // tick++ runs before the death check, so the stop on the last tick comes before that tick's own close step.
+  const object = locAt(57591, 1288, 3133, 0);
+  const visit = explorer([1289, 3136, 0]);
+  const event = { player: visit.player, object, objectId: object.getId(), clickType: 1, handled: false };
+  hooks.object(event);
+  runTicks(visit, 5);
+  visit.player.getHitpoints = () => 0;
+  runTicks(visit, 3);
+  assert.deepEqual(visit.ticks, [
+    [],
+    ["anim 11580", "sound 2454", "open 174"],
+    ["varbit 6719=2"],
+    ["move 1245,9527,0"],
+    ["varbit 6719=0", "open 174"],
+    [],
+    ["close overlay"],
+    [], [],
+  ]);
+  assert.equal(visit.player.getMovementQueue().isMovementBlocked(), false);
+});
+
 test("Araxxor's lair web tunnel out crawls, fades and teleports out of the instance, then fades back in", () => {
   // Captured: crawl (844), sound 2454 and the fade out a tick after arriving, the minimap off a tick
   // later, the teleport to (3658, 9815) on tick 3, the fade back in a tick after it.

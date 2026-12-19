@@ -63,6 +63,7 @@ function playerWith(barId = I.BRONZE_BAR, bars = 27) {
       getAmount: id => items.get(id) ?? 0,
       deleteNumber: (id, n) => items.set(id, items.get(id) - n),
       addItem: item => items.set(item.getId(), (items.get(item.getId()) ?? 0) + item.getAmount()),
+      addWithReceipt(item) { this.addItem(item); return [item]; },
       // Plain stand-ins, one per held id, for the dragon shields' preset check (it reads slots).
       getItems: () => [...items].filter(([, n]) => n > 0).map(([id, n]) => ({ getId: () => id, getAmount: () => n, isPresetItem: () => player.presetIds?.has(id) === true })),
       deleteAtSlot(slot, amount = 1) {
@@ -1346,7 +1347,7 @@ test('zombie axe native plugin dispatch handles the cached Inspect op and item-o
   assert.match(statementText(f.p), /hammer and an anvil/);
   f.p.getDialogueManager().reset();
   const before = f.xp();
-  assert.equal(PluginManager.emitItemOnObject({ player: f.p, object: f.object, objectId: f.object.getId(),
+  assert.equal(PluginManager.emitItemOnObject({ player: f.p, object: f.object, objectId: f.object.getId(), location: f.object.getLocation(),
     item: f.input, itemId: I.BROKEN_ZOMBIE_AXE, slot: 0, handled: false }), true);
   answerRepair(f.p); ticks(9);
   assert.equal(f.p.getInventory().getAmount(I.BROKEN_ZOMBIE_AXE), 0);

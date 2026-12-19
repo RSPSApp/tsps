@@ -98,7 +98,7 @@ function startRepair(player, recipe, object, item, serial) {
       inventory.refreshItems();
       player.getSkillManager().addExperiences(Core.Skill.SMITHING, recipe.xp);
       Common.produced(player, Core.Skill.SMITHING, recipe.outputId, 1, recipe.xp, "equipment-repair");
-      Core.api.emitCustomEvent("smithing:success", { player, skill: Core.Skill.SMITHING, itemId: recipe.outputId });
+      Core.api.emitCustomEvent("smithing:success", { player, skill: Core.Skill.SMITHING, itemId: recipe.outputId, item: inventory.getItems()[currentSlot] });
       Common.itemBox(player, recipe.outputId, recipe.success);
       return true;
     } },

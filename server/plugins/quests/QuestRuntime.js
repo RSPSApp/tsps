@@ -18,6 +18,8 @@
 // Native side-journal quest list: cache CS2 owns rows, headers, sorting and filters.
 const QUEST_LIST_GROUP = 399;
 const QUEST_LIST_ENTRY_UID = (QUEST_LIST_GROUP << 16) | 7;
+const QUEST_LIST_REBUILD_SCRIPT = 1340;
+const QUEST_LIST_REBUILD_ARGS = [2, 4, 6, 5, 7].map(child => (QUEST_LIST_GROUP << 16) | child).concat(0);
 // The "Quest Points"/"Completed" header lines are rendered by cache CS2 scripts
 // (1356/5995) from these varps, not from interface text.
 const QUEST_POINTS_TOTAL_VARBIT = 1782; // "Quest Points: X/<total>"
@@ -25,6 +27,7 @@ const QUESTS_COMPLETED_VARBIT = 6347; // "Completed: <n>/<total>"
 const QUESTS_TOTAL_VARBIT = 11877;
 const MINIQUESTS_COMPLETED_VARBIT = 14162;
 const QUEST_LIST_ENTRY_FLAGS = 0x3e; // Native OP1–5 (RSProx4267); Pin journal/OP6 is dormant.
+const CUSTOM_QUEST_LIST_ENTRY_FLAGS = 0x0e; // Custom quests have no OSRS Wiki pages.
 
 // Quest journal overlay (xrsps client/common/ui constants).
 const JOURNAL_GROUP = 119;
@@ -90,8 +93,9 @@ const QUEST_POINTS_ATTRIBUTE = "quest.points";
 const EXPERIENCE_WITHHELD_ATTRIBUTE = "quest.experience-withheld";
 
 // Client quest list statuses.
-const { metadata, questMetadata, nativeQuestIndex, questRowById } = require("./QuestList.QuestRuntime");
+const { metadata, appendQuestRow, questMetadata, nativeQuestIndex, questRowById } = require("./QuestList.QuestRuntime");
 const quests = [];
+const appendedQuestRows = new Map();
 const sentQuestEvents = new WeakMap();
 const openBooks = new WeakMap();
 const BOOK_GROUP = 392;
@@ -121,6 +125,7 @@ const INDEXED_BOOK = {
   right: { model: 29, text: 61, index: 93 },
 };
 const INDEXED_BOOK_LINES = 15;
+const DEFAULT_INDEX_CONTROL = { text: "First Page", x: 35, y: 4 };
 const indexedUid = (child) => (INDEXED_BOOK_GROUP << 16) | child;
 const INDEXED_BOOK_BUTTONS = [INDEXED_BOOK.previous, INDEXED_BOOK.next, INDEXED_BOOK.indexJump,
   ...Array.from({ length: INDEXED_BOOK_LINES }, (_, line) => INDEXED_BOOK.left.index + line),
@@ -143,10 +148,24 @@ function sendQuestList(player, forceEvents = false) {
   const max = Math.max(-1, ...ids);
   const previous = sentQuestEvents.get(player);
   if (max >= 0 && (forceEvents || previous !== max)) {
-    player.getPacketSender().sendInterfaceFlagsRange(QUEST_LIST_ENTRY_UID, 0, max, QUEST_LIST_ENTRY_FLAGS);
+    const packet = player.getPacketSender();
+    packet.sendInterfaceFlagsRange(QUEST_LIST_ENTRY_UID, 0, max, QUEST_LIST_ENTRY_FLAGS);
+    if (appendedQuestRows.size) {
+      packet.sendInterfaceFlagsRange(QUEST_LIST_ENTRY_UID, max - appendedQuestRows.size + 1, max, CUSTOM_QUEST_LIST_ENTRY_FLAGS);
+    }
     sentQuestEvents.set(player, max);
   }
   sendQuestHeaderStats(player);
+}
+
+function sendAppendedQuestRows(player) {
+  if (!appendedQuestRows.size) return;
+  const rows = [...appendedQuestRows.values()].map(({ quest, row }) => ({ ...row, questStage: quest.getStage(player) }));
+  const packet = player.getPacketSender();
+  packet.sendContentData("quest-runtime", [{ key: "dbRowAppends", rows }]);
+  if (packet.isSubInterfaceOpen(QUEST_LIST_GROUP)) {
+    packet.sendInterfaceScript(QUEST_LIST_REBUILD_SCRIPT, QUEST_LIST_REBUILD_ARGS);
+  }
 }
 
 /**
@@ -160,7 +179,8 @@ function sendQuestHeaderStats(player) {
   const packet = player.getPacketSender();
   const completed = type => quests.filter(quest => {
     const row = questMetadata(quest, coreApi?.CacheDefinitions);
-    const value = quest.varbitId !== undefined ? packet.getVarbit?.(quest.varbitId) : packet.getVarp?.(quest.varpId);
+    const value = quest.list ? quest.getStage(player)
+      : quest.varbitId !== undefined ? packet.getVarbit?.(quest.varbitId) : packet.getVarp?.(quest.varpId);
     const end = row?.endstate?.[0];
     return row && (row.type?.[0] ?? 0) === type && !row.parent_quest?.length
       && Number.isInteger(value) && Number.isInteger(end) && end >= 0 && value >= end;
@@ -202,6 +222,7 @@ function sendLoginQuestList({ player }) {
   loginQuestLists.delete(player);
   // Restore post-bootstrap quest varps before deriving native completion counts.
   sendQuestVarps({ player });
+  sendAppendedQuestRows(player);
   if (requested) sendQuestList(player, true);
 }
 
@@ -250,6 +271,7 @@ function questListAction({ player, slot, opId, action }) {
     return;
   }
   if (op === 4 || op === 5) {
+    if (appendedQuestRows.has(row.rowId)) return;
     // RSProx3072: OP5 -> wiki_lookup("Search", "", "", "", "<name>/Quick guide").
     const name = String(row.displayname?.[0] ?? "");
     if (name) player.getPacketSender().sendInterfaceScript(3300, ["Search", "", "", "", name + (op === 5 ? "/Quick guide" : "")]);
@@ -593,6 +615,23 @@ function describeEncounters(quest, { npcIds }) {
   for (const id of ids) npcIds.add(id);
 }
 
+/** The Hub asks the host for these functions so quests, scenes and book handlers share one runtime. */
+const questServices = Object.freeze({
+  registerQuest(api, definition) {
+    if (quests.some(quest => quest.key === definition.key)) throw new Error(`Quest key already registered: ${definition.key}`);
+    return registerQuest(api, definition);
+  },
+  createQuestScenes(api, options) {
+    return require("./QuestScenes").createQuestScenes(api, options);
+  },
+  questStartMessage,
+  openIndexedBook,
+});
+
+function provideQuestServices(request) {
+  request.services = questServices;
+}
+
 function registerQuestWidgets(api) {
   coreApi = api.core;
   if (widgetsRegistered) return;
@@ -629,6 +668,7 @@ function registerQuestWidgets(api) {
   api.onCustomEvent("quest:is-complete", answerIsComplete);
   api.onCustomEvent("quest:is-started", answerIsStarted);
   api.onCustomEvent("quest:get-stage", answerGetStage);
+  api.onCustomEvent("quest:runtime", provideQuestServices);
   api.onCustomEvent("npc-dialogue:shop", pickQuestShopVersion);
   // Registered before the quests, so this runs before every quest's own login hook.
   api.onPlayerLogin(holdLoginQuestList);
@@ -692,6 +732,7 @@ function closeBook(player) {
     const current = player.getAnimation?.();
     if (!current || READING_ANIMATIONS.has(current.getId?.())) readingAnimation(player, -1);
   }
+  book.onSpread?.(player, null);
   if (typeof book.onClose === "function") book.onClose();
 }
 
@@ -743,14 +784,18 @@ function showBookPage(player) {
  * line lists; a `{ index }` line is a contents entry that opens `spreadOf(index)` when clicked.
  * The index-jump button (shown past the first spread) returns to the contents. `reading` sets busy and the
  * reading pose while it is open, as the Cocktail guide does (cleared on close); the diaries do neither.
+ * `indexControl` sets its label and position. `onSpread` gets the spread index to render
+ * supplemental widgets, or null when the book closes or is replaced.
  */
-function openIndexedBook(player, { title, spreads, spreadOf, reading }, onClose) {
+function openIndexedBook(player, { title, spreads, spreadOf, reading, indexControl = DEFAULT_INDEX_CONTROL, onSpread }, onClose) {
   if (!spreads.length) return;
   closeOtherModal(player, INDEXED_BOOK_GROUP);
   // Another indexed book shares interface 680, so opening over the guide closes nothing and no
   // interface:closed fires; the replacing book inherits the duty to clear busy and the pose.
-  const wasReading = openBooks.get(player)?.reading === true;
-  openBooks.set(player, { indexed: true, reading: reading === true || wasReading, title, spreads, spreadOf, page: 0, onClose });
+  const previous = openBooks.get(player);
+  if (previous?.onSpread !== onSpread) previous?.onSpread?.(player, null);
+  const wasReading = previous?.reading === true;
+  openBooks.set(player, { indexed: true, reading: reading === true || wasReading, title, spreads, spreadOf, indexControl, onSpread, page: 0, onClose });
   if (reading) {
     player.getPacketSender().sendVarbit?.(BUSY_VARBIT, 1);
     readingAnimation(player, BOOK_READ_ANIMATION);
@@ -759,7 +804,7 @@ function openIndexedBook(player, { title, spreads, spreadOf, reading }, onClose)
 }
 
 function showIndexedBookPage(player) {
-  const { title, spreads, page } = openBooks.get(player);
+  const { title, spreads, page, indexControl, onSpread } = openBooks.get(player);
   const packet = player.getPacketSender();
   packet.sendString(title, indexedUid(INDEXED_BOOK.title));
   packet.sendString(String(page * 2 + 1), indexedUid(INDEXED_BOOK.leftNumber));
@@ -780,12 +825,16 @@ function showIndexedBookPage(player) {
   }
   packet.sendInterfaceDisplayState(indexedUid(INDEXED_BOOK.next), page === spreads.length - 1);
   packet.sendInterfaceDisplayState(indexedUid(INDEXED_BOOK.previous), page === 0);
-  packet.sendInterfaceDisplayState(indexedUid(INDEXED_BOOK.indexJump), page === 0);
+  const indexButton = indexedUid(INDEXED_BOOK.indexJump);
+  packet.sendString(indexControl.text, indexButton);
+  packet.sendInterfacePosition(indexButton, indexControl.x, indexControl.y);
+  packet.sendInterfaceDisplayState(indexButton, page === 0);
   packet.sendInterfaceScript(2524, [-1, -1]);
   // Live (Sacraments of Ent Folk, RSProx 20261109T224258-5ab63b4 ticks 826-847) sends each
   // spread's content first and then opens the book again, the left page in varp pagepos.
   packet.sendConfig(BOOK_PAGE_VARP, page * 2);
   packet.sendInterface(INDEXED_BOOK_GROUP);
+  onSpread?.(player, page);
 }
 
 function turnIndexedBookPage(event) {
@@ -876,7 +925,8 @@ function sendQuestVarps({ player }) {
  *               scrollItemId? (item id or function of player), scrollItemZoom?, scrollItemPosition? ([x, y]),
  *               buildJournal?(player, quest, { row }?), onReward?(player, quest),
  *               hideEmptyJournal? (open nothing while not started with no start text or journal lines),
- *               varpValue?(stage, player) }
+ *               varpValue?(stage, player), list? (native quest table columns for a new quest),
+ *               mapIconTemplate? (cache map element for the new quest's start marker) }
  */
 function registerQuest(api, def) {
   if (!def || !def.key || !def.name) throw new Error("registerQuest requires a key and name");
@@ -906,9 +956,10 @@ function registerQuest(api, def) {
       // quests) set the varbit, so sibling bits in the same varp survive.
       if (def.varbitId !== undefined) {
         player.getPacketSender().sendVarbit(def.varbitId, quest.varbitValue(value | 0, player));
-      } else {
+      } else if (Number.isInteger(def.varpId) && def.varpId >= 0) {
         player.getPacketSender().sendConfig(def.varpId, quest.varpValue(value | 0, player));
       }
+      if (quest.list && !loginQuestLists.has(player)) sendAppendedQuestRows(player);
       // Quests whose progress shows in more than their varp publish their native state first.
       api.emitCustomEvent?.("quest:stage-changed", { player, key: def.key, stage: value | 0 });
       refreshQuestList(player);
@@ -965,6 +1016,10 @@ function registerQuest(api, def) {
       if (options.scroll !== false) showCompletedScroll(player, quest, points | 0);
     },
   };
+  if (def.list) {
+    const row = appendQuestRow(quest, api.core.CacheDefinitions);
+    appendedQuestRows.set(row.rowId, { quest, row });
+  }
   quests.push(quest);
   return quest;
 }

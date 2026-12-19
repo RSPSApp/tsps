@@ -161,11 +161,11 @@ function sing(player, productId, amount) {
   if (made <= 0 || !meetsLevel(player, recipe)) return false;
   const inventory = player.getInventory();
   for (const { itemId, amount: need } of recipe.needs) inventory.delete(itemId, need * made);
-  for (let index = 0; index < made; index++) inventory.adds(productId, 1);
+  const items = inventory.addWithReceipt(new core.Item(productId, made), false);
   inventory.refreshItems();
   // `crystal-singing:sung` { player, itemId, amount }: what the singing bowl made (the league's "Craft a Piece of
   // Crystal Armour"). Not "skills:produced", which production relics would double.
-  api.emitCustomEvent("crystal-singing:sung", { player, itemId: productId, amount: made });
+  api.emitCustomEvent("crystal-singing:sung", { player, itemId: productId, amount: made, items });
   const sequence = core.CacheDefinitions?.getSeqId?.(SINGING_SEQUENCE);
   if (sequence != null) player.performAnimation(new core.Animation(sequence));
   player.getPacketSender().sendSound(SINGING_SOUND, 1, 0);

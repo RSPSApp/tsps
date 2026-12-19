@@ -8,12 +8,13 @@ const { UseItemPacketListener } = require("../dist/net/packet/impl/UseItemPacket
 const { MapObjects } = require("../dist/game/entity/impl/object/MapObjects");
 const { PluginManager } = require("../dist/plugins/PluginManager");
 const { Location } = require("../dist/game/model/Location");
+const { Item } = require("../dist/game/model/Item");
 
 const ITEM = 24790;
 
 /** Clicks an item on an object, then empties or keeps the slot before the walk ends. */
 function useOnObject(changeSlot) {
-  const slots = [{ getId: () => ITEM }];
+  const slots = [new Item(ITEM, 1)];
   const object = { getId: () => 1, getLocation: () => new Location(3200, 3200, 0) };
   let arrive = null;
   const messages = [];
@@ -48,8 +49,8 @@ test("an item still in its slot on arrival is used on the object", () => {
 });
 
 test("an item dropped or moved during the walk is not used, and nothing is said", () => {
-  for (const change of [(slots) => { slots[0] = null; }, (slots) => { slots[0] = { getId: () => 995 }; }]) {
-    const { emitted, messages } = useOnObject(change);
+  for (const replacement of [null, new Item(995, 1), new Item(ITEM, 1)]) {
+    const { emitted, messages } = useOnObject(slots => { slots[0] = replacement; });
     assert.deepEqual([emitted.length, messages], [0, []]);
   }
 });

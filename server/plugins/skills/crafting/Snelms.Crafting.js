@@ -42,9 +42,9 @@ function craftOne(player, recipe) {
   const inventory = player.getInventory();
   if (!inventory.contains(recipe.shell) || chiselOf(player) === null) return false;
   inventory.deleteNumber(recipe.shell, 1);
-  inventory.addItem(new Item(recipe.item, 1));
+  const items = inventory.addWithReceipt(new Item(recipe.item, 1));
   Shared.addCraftingXp(player, recipe.xp);
-  Shared.produced(player, recipe.item, 1, recipe.xp, "snelms", [[recipe.shell, 1]]);
+  Shared.produced(player, recipe.item, 1, recipe.xp, "snelms", [[recipe.shell, 1]], items);
   Shared.getApi().emitCustomEvent("crafting:made", { player, itemId: recipe.item });
   Shared.spam(player, `You make a ${Shared.itemName(recipe.item).toLowerCase()}.`);
   return true;

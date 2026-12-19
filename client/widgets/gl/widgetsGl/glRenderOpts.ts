@@ -4,6 +4,18 @@ import { BitmapFont } from "../../../rs/font/BitmapFont";
 import type { WidgetManager } from "../../../widgets/WidgetManager";
 import type { WidgetNode } from "../../../widgets/WidgetNode";
 import { ClipRect } from "../scissor";
+import type { GLRenderer } from "../renderer";
+
+export type ItemSpriteDrawContext = {
+    renderer: GLRenderer;
+    widget: WidgetNode;
+    x: number;
+    y: number;
+    w: number;
+    h: number;
+    /** The item image without a selected outline, shadow or quantity text. */
+    image(): HTMLCanvasElement | undefined;
+};
 export type GLRenderOpts = {
     spriteIndex: CacheIndex;
     fontLoader: (id: number) => BitmapFont | undefined;
@@ -51,6 +63,7 @@ export type GLRenderOpts = {
     widgetManager?: WidgetManager;
     // Drawn after the widgets, before the right-click menu.
     drawAboveWidgets?: () => void;
+    drawItemSpriteOverlay?: (context: ItemSpriteDrawContext) => void;
     afterWidgetDrawn?: (uid: number, widget: WidgetNode) => void;
     afterInterfaceDrawn?: (group: number) => void;
     afterMenuDrawn?: () => void;

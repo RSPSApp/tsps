@@ -455,7 +455,7 @@ function makeBatch(player, wholeRecipe, via, provenance = null) {
     return false;
   }
   const inputs = consumePlan(player, afterBowstringSaving(player, recipe, plan.inputs));
-  player.getInventory().addItem(new core.Item(recipe.outputId, amount));
+  const items = player.getInventory().addWithReceipt(new core.Item(recipe.outputId, amount));
   animate(player, recipe);
   if (recipe.sound) core.Sounds.sendSound(player, recipe.sound);
   if (recipe.message) player.getPacketSender().sendTypedMessage(core.ChatType.SPAM, formatMessage(recipe.message, amount));
@@ -473,7 +473,7 @@ function makeBatch(player, wholeRecipe, via, provenance = null) {
     ...(provenance?.startLocation ? { startLocation: provenance.startLocation } : {}),
   };
   api.emitCustomEvent("fletching:made", { player, itemId: recipe.outputId, group: recipe.group, amount, ...action });
-  api.emitCustomEvent("skills:produced", { player, skill: core.Skill.FLETCHING, itemId: recipe.outputId, amount, xp, kind: recipe.group, ...action });
+  api.emitCustomEvent("skills:produced", { player, skill: core.Skill.FLETCHING, itemId: recipe.outputId, amount, xp, kind: recipe.group, ...action, items });
   return true;
 }
 

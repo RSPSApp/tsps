@@ -1,3 +1,4 @@
+import { getDbRowAppends } from "../../common/gamemode/GamemodeContentStore";
 import { CacheSystem } from "../cache/CacheSystem";
 import { IndexType } from "../cache/IndexType";
 import { ByteBuffer } from "../io/ByteBuffer";
@@ -651,6 +652,8 @@ export class WorldMapState {
     private displayPixelHeight = 0;
     private readonly tileIconsByAreaTile = new Map<number, Map<number, WorldMapIconEntry[]>>();
     private readonly staticIconsByAreaTile = new Map<number, Map<number, WorldMapIconEntry[]>>();
+    private readonly questIconsByAreaTile = new Map<number, Map<number, WorldMapIconEntry[]>>();
+    private questIconRows?: ReturnType<typeof getDbRowAppends>;
     private elementMetadataResolver?: (elementId: number) => WorldMapElementMetadata | undefined;
     private iconIterator: WorldMapIconEntry[] = [];
     private iconIteratorIndex = 0;
@@ -1006,6 +1009,8 @@ export class WorldMapState {
         const key = WorldMapState.getTileKey(mapX, mapY, level);
         const staticIcons = this.staticIconsByAreaTile.get(areaId)?.get(key);
         const tileIcons = this.tileIconsByAreaTile.get(areaId)?.get(key);
+        const questIcons = this.getQuestIcons(areaId)?.get(key);
+        if (questIcons) return questIcons.concat(staticIcons ?? [], tileIcons ?? []);
         if (!staticIcons || staticIcons.length === 0) return tileIcons ?? [];
         if (!tileIcons || tileIcons.length === 0) return staticIcons;
         return staticIcons.concat(tileIcons);
@@ -1148,6 +1153,7 @@ export class WorldMapState {
         const iconGroups = [
             area ? this.staticIconsByAreaTile.get(area.id) : undefined,
             area ? this.tileIconsByAreaTile.get(area.id) : undefined,
+            area ? this.getQuestIcons(area.id) : undefined,
         ];
         for (const iconGroup of iconGroups) {
             if (!iconGroup) continue;
@@ -1167,15 +1173,36 @@ export class WorldMapState {
         return icons;
     }
 
-    private addStaticIcons(areaId: number, icons: WorldMapIconEntry[]): void {
-        let areaIcons = this.staticIconsByAreaTile.get(areaId | 0);
+    private getQuestIcons(areaId: number): Map<number, WorldMapIconEntry[]> | undefined {
+        const rows = getDbRowAppends(0);
+        if (rows !== this.questIconRows) {
+            this.questIconRows = rows;
+            this.questIconsByAreaTile.clear();
+            for (const { rowId, mapIcon } of rows ?? []) {
+                if (!mapIcon) continue;
+                const { plane, x, y } = unpackWorldMapCoord(mapIcon.coord);
+                const area = this.mapAreaAtCoord(plane, x, y);
+                const display = area?.position(plane, x, y);
+                if (!area || !display) continue;
+                this.addStaticIcons(area.id, [{
+                    element: rowId, category: -1, spriteId: -1, coord: mapIcon.coord,
+                    displayCoord: packWorldMapCoord({ plane, ...display }),
+                }], this.questIconsByAreaTile);
+            }
+        }
+        return this.questIconsByAreaTile.get(areaId);
+    }
+
+    private addStaticIcons(areaId: number, icons: WorldMapIconEntry[],
+        byAreaTile = this.staticIconsByAreaTile): void {
+        let areaIcons = byAreaTile.get(areaId | 0);
         if (!areaIcons) {
             areaIcons = new Map();
-            this.staticIconsByAreaTile.set(areaId | 0, areaIcons);
+            byAreaTile.set(areaId | 0, areaIcons);
         }
         for (const icon of icons) {
             if ((icon.element | 0) < 0) continue;
-            const coord = unpackWorldMapCoord(icon.coord);
+            const coord = unpackWorldMapCoord(icon.displayCoord ?? icon.coord);
             const mapX = coord.x >> 6;
             const mapY = coord.y >> 6;
             const key = WorldMapState.getTileKey(mapX, mapY, coord.plane);

@@ -98,11 +98,10 @@ function canPay(player, fee) {
   return (bankWithCoins(player)?.getAmount(coinsId()) ?? 0) >= fee;
 }
 
-/** The inventory slot holding `itemId`: `slot` while it still does, else the first one. -1 if none. */
-function slotOf(player, itemId, slot) {
+/** Locate the chosen item even if it moved. A different copy cannot answer its prompt. */
+function slotOf(player, { item, id }) {
   const items = player.getInventory().getItems();
-  if (items[slot]?.getId() === itemId) return slot;
-  return items.findIndex((item) => item?.getId() === itemId);
+  return item?.getId() === id ? items.indexOf(item) : -1;
 }
 
 /** Turns the item in `slot` into `newId` where it lies, keeping its charges and other metadata. */
@@ -110,19 +109,18 @@ function swap(player, slot, newId) {
   player.getInventory().getItems()[slot].setId(newId);
 }
 
-/** Every inventory slot whose item `test` accepts, as { slot, id }. */
+/** Every inventory item whose ID the operation accepts. */
 function slotsWhere(player, test) {
-  const found = [];
-  player.getInventory().getItems().forEach((item, slot) => {
-    if (item && item.getId() > 0 && test(item.getId())) found.push({ slot, id: item.getId() });
-  });
-  return found;
+  return player.getInventory().getItems()
+    .filter(item => item && item.getId() > 0 && test(item.getId()))
+    .map(item => ({ item, id: item.getId() }));
 }
 
 // ------------------------------------------------------------------ repair
 
-function repairSlot(player, { slot, id }) {
-  const at = slotOf(player, id, slot);
+function repairSlot(player, target) {
+  const at = slotOf(player, target);
+  const { id } = target;
   if (at < 0) return false;
   if (!pay(player, Common.repairFee(id))) {
     player.sendMessage(MESSAGE.NO_COINS);
@@ -139,14 +137,15 @@ function repairAll(player) {
   player.getInventory().refreshItems();
 }
 
-function offerRepair(player, slot, itemId) {
+function offerRepair(player, target) {
+  const { id } = target;
   const all = slotsWhere(player, (id) => Common.repairFee(id) > 0);
   const total = all.reduce((sum, { id }) => sum + Common.repairFee(id), 0);
   const repairOne = () => {
-    repairSlot(player, { slot, id: itemId });
+    repairSlot(player, target);
     player.getInventory().refreshItems();
   };
-  const options = [`Repair that item: ${Common.formatCoins(Common.repairFee(itemId))} coins.`, repairOne];
+  const options = [`Repair that item: ${Common.formatCoins(Common.repairFee(id))} coins.`, repairOne];
   if (all.length > 1) options.push(`Repair all items: ${Common.formatCoins(total)} coins.`, () => repairAll(player));
   options.push("Cancel.", () => {});
   Common.getApi().sendMultiChatboxPrompt(player, "What would you like to do?", ...options);
@@ -163,8 +162,9 @@ function isLockable(id) {
   return found?.form.kind === "unlocked" && found.form.lockedId != null;
 }
 
-function lockSlot(player, { slot, id }) {
-  const at = slotOf(player, id, slot);
+function lockSlot(player, target) {
+  const at = slotOf(player, target);
+  const { id } = target;
   const inventory = player.getInventory();
   if (at < 0 || !inventory.contains(parchmentId())) return false;
   if (!pay(player, Common.DATA.lockCost)) {
@@ -183,7 +183,7 @@ function lockAll(player) {
   player.getInventory().refreshItems();
 }
 
-function offerLock(player, npcId, slot, itemId) {
+function offerLock(player, npcId, target) {
   if (!player.getInventory().contains(parchmentId())) {
     talk(player, npcId, [
       { text: LINE.LOCK_NEEDS_PARCHMENT, expression: EXPRESSION.LOCK_NEEDS_PARCHMENT },
@@ -193,18 +193,18 @@ function offerLock(player, npcId, slot, itemId) {
     return;
   }
   const lockOne = () => {
-    lockSlot(player, { slot, id: itemId });
+    lockSlot(player, target);
     player.getInventory().refreshItems();
   };
-  const options = [`Lock item (${Common.itemName(itemId)})`, lockOne];
+  const options = [`Lock item (${Common.itemName(target.id)})`, lockOne];
   if (slotsWhere(player, isLockable).length > 1) options.push("Lock all available items", () => lockAll(player));
   options.push("Cancel", () => {});
   talk(player, npcId, [{ text: LINE.LOCK_OFFER(Common.DATA.lockCost), expression: EXPRESSION.LOCK_OFFER }],
     () => Common.getApi().sendMultiChatboxPrompt(player, "Select an option", ...options));
 }
 
-function unlock(player, slot, itemId) {
-  const at = slotOf(player, itemId, slot);
+function unlock(player, target) {
+  const at = slotOf(player, target);
   if (at < 0) return;
   const inventory = player.getInventory();
   const needed = 1 + (inventory.contains(coinsId()) ? 0 : 1);
@@ -215,7 +215,7 @@ function unlock(player, slot, itemId) {
     player.sendMessage(MESSAGE.NO_SPACE);
     return;
   }
-  const unlockedId = Common.lookup(itemId).form.unlockedId;
+  const unlockedId = Common.lookup(target.id).form.unlockedId;
   swap(player, at, unlockedId);
   inventory.adds(parchmentId(), 1);
   inventory.adds(coinsId(), Common.DATA.unlockRefund);
@@ -224,28 +224,29 @@ function unlock(player, slot, itemId) {
     .add(new (core().DoubleItemStatementDialogue)(0, unlockedId, parchmentId(), BOX.UNLOCKED)));
 }
 
-function offerUnlock(player, npcId, slot, itemId) {
+function offerUnlock(player, npcId, target) {
   talk(player, npcId, [{ text: LINE.LOCKED(Common.DATA.unlockRefund), expression: EXPRESSION.LOCKED }],
-    () => Common.getApi().sendMultiChatboxPrompt(player, `${Common.itemName(itemId)}: Unlock it?`,
-      "Yes", () => unlock(player, slot, itemId),
+    () => Common.getApi().sendMultiChatboxPrompt(player, `${Common.itemName(target.id)}: Unlock it?`,
+      "Yes", () => unlock(player, target),
       "No", () => {}));
 }
 
 // ------------------------------------------------------------------ using an item on Perdu
 
 function useOnPerdu(event) {
-  const { player, target, npcId, slot, itemId } = event;
+  const { player, target, npcId, item, itemId } = event;
   // The spawned Perdu is a multinpc: his name is on the variant the player sees.
   if (target?.getCurrentDefinition?.(player)?.getName?.() !== PERDU) return;
   event.handled = true;
   const found = Common.lookup(itemId);
   const kind = found?.form.kind;
+  const selected = { item, id: itemId };
   if (kind === "broken" || kind === "mangled") {
-    offerRepair(player, slot, itemId);
+    offerRepair(player, selected);
   } else if (kind === "locked") {
-    offerUnlock(player, npcId, slot, itemId);
+    offerUnlock(player, npcId, selected);
   } else if (isLockable(itemId)) {
-    offerLock(player, npcId, slot, itemId);
+    offerLock(player, npcId, selected);
   } else if (kind === "unlocked") {
     talk(player, npcId, [{ text: LINE.NO_LOCK_NEEDED }]);
   } else if (itemId === parchmentId()) {

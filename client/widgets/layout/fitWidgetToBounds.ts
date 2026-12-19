@@ -1,5 +1,6 @@
 import type { WidgetLike } from "./WidgetLayout";
 import type { WidgetManager, WidgetNode } from "../WidgetManager";
+import { TOPLEVEL, TOPLEVEL_OSRS_STRETCH, TOPLEVEL_PRE_EOC } from "../../runelite/api/gameval/InterfaceID";
 
 type Bounds = { x: number; y: number; width: number; height: number };
 type RenderTransform = { scaleX: number; scaleY: number; offsetX: number; offsetY: number };
@@ -27,32 +28,72 @@ export function fitWidgetToBounds(
     };
 }
 
-/** Full-screen mounts opt in to a separate, fitted render root in Fixed mode. */
+function ancestors(manager: WidgetManager, widget: WidgetNode): WidgetNode[] {
+    const path = [widget];
+    let parent = manager.getWidgetByUid(widget.parentUid);
+    while (parent) {
+        manager.ensureLayout(parent);
+        path.push(parent);
+        parent = manager.getWidgetByUid(parent.parentUid);
+    }
+    return path;
+}
+
+function sceneBounds(manager: WidgetManager, viewport: WidgetNode): Bounds {
+    manager.ensureLayout(viewport);
+    let { x, y } = viewport;
+    for (const parent of ancestors(manager, viewport).slice(1)) {
+        x += parent.x - parent.scrollX;
+        y += parent.y - parent.scrollY;
+    }
+    return { x, y, width: viewport.width, height: viewport.height };
+}
+
+function mountClipsRoot(manager: WidgetManager, mount: WidgetNode, root: WidgetNode, canvas: Bounds): boolean {
+    manager.ensureLayout(mount);
+    let { x, y } = canvas;
+    const clips = [canvas];
+    for (const widget of ancestors(manager, mount).reverse()) {
+        const left = x + widget.x;
+        const top = y + widget.y;
+        clips.push({ x: left, y: top, width: widget.width, height: widget.height });
+        // Child widgets scroll with their parents. Mounted interfaces use their host's unscrolled origin.
+        x = left - (widget === mount ? 0 : widget.scrollX);
+        y = top - (widget === mount ? 0 : widget.scrollY);
+    }
+    const left = x + root.x;
+    const top = y + root.y;
+    return clips.some(clip => left < clip.x || top < clip.y ||
+        left + root.width > clip.x + clip.width || top + root.height > clip.y + clip.height);
+}
+
+/** Opt-in modals can render separately with the same transform for drawing and input. */
 export function prepareViewportFittedRoots(
     manager: WidgetManager,
     renderTransform: RenderTransform,
 ): WidgetNode[] {
     const roots: WidgetNode[] = [];
     const viewport = manager.getSceneViewportWidget();
-    for (const { group } of manager.interfaceParents.values()) {
+    const fixed = manager.rootInterface === TOPLEVEL;
+    const resizable = manager.rootInterface === TOPLEVEL_OSRS_STRETCH || manager.rootInterface === TOPLEVEL_PRE_EOC;
+    const canvas = { x: 0, y: 0, width: manager.canvasWidth, height: manager.canvasHeight };
+    for (const [target, { group }] of manager.interfaceParents) {
         for (const root of manager.getAllGroupRoots(group)) {
-            if (!root.fitToViewport) continue;
-            root.__renderSeparately = manager.rootInterface === 548 && !!viewport;
-            if (!root.__renderSeparately || !viewport || manager.isEffectivelyHidden(root.uid)) continue;
-            manager.ensureLayout(viewport);
+            if (!root.fitToViewport && !root.__renderSeparately) continue;
             manager.ensureLayout(root);
-            let x = viewport.x;
-            let y = viewport.y;
-            let parent = manager.getWidgetByUid(viewport.parentUid);
-            while (parent) {
-                manager.ensureLayout(parent);
-                x += parent.x - parent.scrollX;
-                y += parent.y - parent.scrollY;
-                parent = manager.getWidgetByUid(parent.parentUid);
+            let bounds: Bounds | undefined;
+            if (root.fitToViewport === true && fixed && viewport) bounds = sceneBounds(manager, viewport);
+            if (root.fitToViewport === "resizable" && resizable && canvas.width > 0 && canvas.height > 0) {
+                const mount = manager.getWidgetByUid(target);
+                if (mount && mountClipsRoot(manager, mount, root, canvas)) bounds = canvas;
             }
-            const transform = fitWidgetToBounds(root, {
-                x, y, width: viewport.width, height: viewport.height,
-            }, renderTransform);
+            const separate = !!bounds && !manager.isEffectivelyHidden(root.uid);
+            if (!!root.__renderSeparately !== separate) {
+                root.__renderSeparately = separate;
+                manager.invalidateAll();
+            }
+            if (!bounds || !separate) continue;
+            const transform = fitWidgetToBounds(root, bounds, renderTransform);
             const fittedRoot = root as any;
             fittedRoot.__widgetRenderScaleX = transform.scaleX;
             fittedRoot.__widgetRenderScaleY = transform.scaleY;

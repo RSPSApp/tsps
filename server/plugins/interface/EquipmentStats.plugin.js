@@ -196,9 +196,10 @@ function render(player, layout = STATS_LAYOUT) {
   const weapon = player.getWeapon?.();
   const fallbackSpeed = typeof weapon?.getSpeed === "function" ? weapon.getSpeed() : 4;
   const baseSpeed = WeaponProfiles.attackSpeed(player, fallbackSpeed);
-  const actualSpeed = player.getBaseAttackSpeed();
+  const speed = { player, speed: player.getBaseAttackSpeed() };
+  pluginApi?.emitCustomEvent("equipment:attack-speed", speed);
   send(`Base: ${(baseSpeed * 0.6).toFixed(1)}s`, layout.baseSpeed);
-  send(`Actual: ${(actualSpeed * 0.6).toFixed(1)}s`, layout.actualSpeed);
+  send(`Actual: ${(speed.speed * 0.6).toFixed(1)}s`, layout.actualSpeed);
 
   if (layout.weight !== undefined) send(`${getWeight(player)} kg`, layout.weight);
 }

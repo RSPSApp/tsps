@@ -76,7 +76,7 @@ function craftPiece(player, recipe, needleId) {
   const { xp } = data();
   const inventory = player.getInventory();
   for (const [id, amount] of recipe.needs) inventory.deleteNumber(id, amount);
-  inventory.addItem(new Item(recipe.itemId, 1));
+  const items = inventory.addWithReceipt(new Item(recipe.itemId, 1));
   // Each piece is a Forestry collection-log item; crafting is its only source.
   Shared.getApi().emitCustomEvent("collection-log:obtain", { player, itemId: recipe.itemId, amount: 1 });
   Shared.addCraftingXp(player, xp);
@@ -85,7 +85,7 @@ function craftPiece(player, recipe, needleId) {
   Shared.getApi().emitCustomEvent("crafting:made", { player, itemId: recipe.itemId });
   // `pheasant` is not in Production Prodigy's crafting batch list (Wiki), so the relic leaves
   // costumes one at a time while its banked extra still applies to the produced item.
-  Shared.produced(player, recipe.itemId, 1, xp, "pheasant", recipe.needs);
+  Shared.produced(player, recipe.itemId, 1, xp, "pheasant", recipe.needs, items);
   return true;
 }
 

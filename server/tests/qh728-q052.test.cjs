@@ -496,7 +496,7 @@ test('fresh stage 0 reaches the Barrelchest hand-in through the registered handl
   h.death(N.BARRELCHEST);
   assert.equal(h.quest.getStage(h.player), 19);
   const anchor = h.dropped.at(-1).item;
-  assert.equal(anchor.getId(), I.BARRELCHEST_ANCHOR);
+  assert.equal(anchor.getId(), I.BARRELCHEST_ANCHOR_2, 'the Barrelchest drops the broken anchor (brain_broken_anchor), as #8070 made it');
   h.setLocation(3786, 2824, 0);
   h.npc(N.BROTHER_TRANQUILITY, 'Talk-to');
   assert.equal(h.quest.getStage(h.player), 20);

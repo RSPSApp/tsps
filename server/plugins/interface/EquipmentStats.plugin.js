@@ -261,7 +261,7 @@ function openFromWornItems({ player }) {
   // Ours: "being hit" lasts the combat attacker window (8 ticks after an NPC's hit); live's window
   // after walking out of reach is unrecorded.
   if (pluginApi.getCombatFactory().inLiveCombat(player)) {
-    // Refused with nothing interrupted: the attack keeps its timing (rsprox 227/1000539 t1780-1781,
+    // Refused with nothing interrupted: the attack keeps its timing (rsprox 227/1000539 t1780 refused, t1781 swing,
     // 227/1000194 t4761, 227/00080 t243-244).
     player.getPacketSender().sendMessage("You cannot open the equip screen while in combat!");
     return true;

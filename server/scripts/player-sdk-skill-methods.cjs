@@ -281,12 +281,16 @@ function build(core) {
       inputs: [{ name: named("clay"), count: 1 }, { name: waters[0], count: 1, any: waters }], outputs: [named("soft_clay")], at: null, members: false });
   }
   for (const pot of crafting.pottery?.recipes ?? []) {
+    // Both pottery menus go through Shared.Crafting available (members recipes are left out on a free world) and Pottery.Crafting
+    // recipeUnlocked (crafting.json `unlock`: the pot lid stays out until One Small Favour reaches its stage), so the rows carry both gates.
+    const quests = questNamesOf([pot.unlock?.quest]);
+    const gate = { members: pot.members === true, ...(quests.length ? { quests } : {}) };
     // `at.menu`: the label each make menu shows, as Pottery.Crafting builds it (the wheel's shapeLabel, "Set of cups", else the name).
     const label = pot.name ? pot.name[0].toUpperCase() + pot.name.slice(1) : null;
     add({ skill: "crafting", kind: "make", name: named(pot.unfired), level: pot.level ?? null, xp: pot.shapingXp ?? null,
-      inputs: [{ name: named("soft_clay"), count: 1 }], outputs: [named(pot.unfired)].filter(Boolean), at: { locs: ["Potter's Wheel"], npcs: [], use: named("soft_clay"), menu: pot.shapeLabel || label } });
+      inputs: [{ name: named("soft_clay"), count: 1 }], outputs: [named(pot.unfired)].filter(Boolean), at: { locs: ["Potter's Wheel"], npcs: [], use: named("soft_clay"), menu: pot.shapeLabel || label }, ...gate });
     add({ skill: "crafting", kind: "make", name: named(pot.fired), level: pot.level ?? null, xp: pot.firingXp ?? null,
-      inputs: [{ name: named(pot.unfired), count: 1 }], outputs: [named(pot.fired)].filter(Boolean), at: { locs: ["Pottery Oven"], npcs: [], use: named(pot.unfired), menu: label } });
+      inputs: [{ name: named(pot.unfired), count: 1 }], outputs: [named(pot.fired)].filter(Boolean), at: { locs: ["Pottery Oven"], npcs: [], use: named(pot.unfired), menu: label }, ...gate });
   }
 
   for (const [altarId, altar] of require("../plugins/skills/Runecrafting.plugin").altars()) {

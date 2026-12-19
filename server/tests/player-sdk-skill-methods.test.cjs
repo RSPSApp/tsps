@@ -157,6 +157,22 @@ test("skillMethods: a bone too big for the backpack is buried where it lies (bon
   assert.match(src, /I don't think those will fit in my backpack/);
 });
 
+test("skillMethods: pottery carries the menus' own gates (pot lid: One Small Favour; cups and lid: members)", async (t) => {
+  const bot = await scenario(t, { at: [3222, 3218, 0] });
+  const crafting = bot.sdk.data.server.skillMethods({ skill: "crafting" });
+  const row = (name) => crafting.find((m) => m.name === name);
+  // Pottery.Crafting recipeUnlocked leaves the pot lid out of both menus until One Small Favour (crafting.json unlock), and
+  // Shared.Crafting available leaves members recipes out on a free world: a script must see both before it walks to the wheel.
+  for (const name of ["Unfired pot lid", "Pot lid"]) assert.deepEqual([row(name)?.quests, row(name)?.members], [["One Small Favour"], true], name);
+  for (const name of ["Unfired cup", "Empty cup"]) {
+    assert.ok(row(name), name);
+    assert.deepEqual([row(name).quests, row(name).members], [undefined, true], name);
+  }
+  for (const name of ["Unfired pot", "Pot", "Unfired bowl", "Bowl"]) assert.deepEqual([row(name)?.quests, row(name)?.members], [undefined, false], name);
+  const pottery = require("../plugins/skills/data/crafting.json").pottery.recipes;
+  assert.deepEqual(pottery.filter((r) => r.unlock).map((r) => [r.name, r.unlock.quest]), [["pot lid", "one_small_favour"]], "the only unlocked recipe");
+});
+
 test("skillMethods: Prayer lists the altar offerings and the Ectofuntus chain from TSPS's own data, not only burying", async (t) => {
   const bot = await scenario(t, { at: [3222, 3218, 0] });
   const prayer = bot.sdk.data.server.skillMethods({ skill: "prayer" });

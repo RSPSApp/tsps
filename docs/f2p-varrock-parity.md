@@ -44,6 +44,8 @@ Both ordinary completion and the precollected-beads start play the full checking
 
 Recording 3202 (rev 232, main game) rechecks the post-quest menu: "Got any more quests?" gives "No, everything is good with the world today.", the spell option gives "I don't think so, the type of magic I study involves years of meditation and research.", and the amulet option asks for "one of each coloured bead again... Black, white, yellow and red." The no-beads reply and "Very well. See you soon!" match the transcript. The journal now follows [the wiki journal transcript](https://oldschool.runescape.wiki/w/Transcript:Imp_Catcher/Journal) at every stage, including the all-four-beads branch.
 
+Chat-head animations for every Imp Catcher line in recordings 3202 and 911350 (rev 240, main game) are in `plugins/quests/data/chathead-animations.json`: Mizgog's opening banter and quest offer, the precollected-beads check, the post-quest menu, the spare-amulet trade, Grayzag's post-quest taunt, and the Purchase Amulet refusal (chatquiz3, 556; 3202 t5002, 911350 t3890). Both recordings agree on every line they share. The no-beads and some-beads progress talks and the "You have done well" reward line are not in either recording and keep the default head.
+
 References: [Imp Catcher](https://oldschool.runescape.wiki/w/Imp_Catcher), [Amulet of accuracy](https://oldschool.runescape.wiki/w/Amulet_of_accuracy).
 
 ## Verification and limits

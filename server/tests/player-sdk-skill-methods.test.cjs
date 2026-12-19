@@ -157,6 +157,30 @@ test("skillMethods: a bone too big for the backpack is buried where it lies (bon
   assert.match(src, /I don't think those will fit in my backpack/);
 });
 
+test("skillMethods: a recipe taught outside a quest names its unlock, as the game asks for it (barbarian mixes, super antifire, broad arrows)", async (t) => {
+  const bot = await scenario(t, { at: [3222, 3218, 0] });
+  const herb = bot.sdk.data.server.skillMethods({ skill: "herblore" });
+  const fletch = bot.sdk.data.server.skillMethods({ skill: "fletching" });
+  const unlocksOf = (rows, name) => rows.filter((m) => m.name === name).map((m) => m.unlocks);
+  // Mixing.chooseRecipe asks "herblore:unlocked" with herblore.json's unlock: BarbarianTraining answers the attack mix once Otto has
+  // asked for it (":started") and every other mix once he has taught them; the Myths' Guild answers super antifire.
+  assert.deepEqual(unlocksOf(herb, "Attack mix(2)")[0], ["barbarian_herblore:started"]);
+  assert.deepEqual(unlocksOf(herb, "Antipoison mix(2)")[0], ["barbarian_herblore"]);
+  assert.deepEqual(unlocksOf(herb, "Super antifire potion(4)")[0], ["super_antifire"]);
+  assert.deepEqual(unlocksOf(herb, "Attack potion(3)"), [undefined], "an untaught recipe has no unlocks field");
+  // Shared.Fletching asks "slayer:has-unlock" with fletching.json's unlock: broad arrows need the Slayer reward.
+  assert.deepEqual(unlocksOf(fletch, "Broad arrows")[0], ["Broader Fletching"]);
+  // Every recipe with an unlock in the data has a row that names it, and no row names one the data does not have.
+  const herbData = require("../plugins/skills/data/herblore.json").recipes.filter((r) => r.unlock);
+  const fletchData = require("../plugins/skills/data/fletching.json").recipes.filter((r) => r.unlock);
+  assert.equal(new Set(herb.filter((m) => m.unlocks).map((m) => m.unlocks[0])).size, new Set(herbData.map((r) => r.unlock)).size);
+  assert.equal(fletch.filter((m) => m.unlocks).length, fletchData.length);
+  // The keys are the ones the answering plugins read.
+  const src = (file) => require("node:fs").readFileSync(require("node:path").join(__dirname, "../plugins", file), "utf8");
+  assert.match(src("npcs/BarbarianTraining.plugin.js"), /key !== "barbarian_herblore"/);
+  assert.match(src("areas/MythsGuild.plugin.js"), /super_antifire/);
+});
+
 test("skillMethods: pottery carries the menus' own gates (pot lid: One Small Favour; cups and lid: members)", async (t) => {
   const bot = await scenario(t, { at: [3222, 3218, 0] });
   const crafting = bot.sdk.data.server.skillMethods({ skill: "crafting" });

@@ -33,8 +33,11 @@
  * recipe's (Herblore's Mixing.chooseRecipe: Sanfew serum needs Zogre Flesh Eaters, Extended super antifire Dragon Slayer II;
  * Shared.Fletching's recipe quest: ogre arrows need Big Chompy Bird Hunting, brutal arrows Zogre Flesh Eaters; Smelting's and Anvil's:
  * Blurite bar needs The Knight's Sword, dart tips The Tourist Trap; Lunar Diplomacy's own furnace gate: Lunar bar). A recipe
- * that needs a quest only started, or a quest stage, lists the quest (done first is enough). `unlock` gates (Barbarian Training) are not
- * quests and are not listed.
+ * that needs a quest only started, or a quest stage, lists the quest (done first is enough). `unlocks`: the gates that are not quests, by
+ * the name TSPS's data gives them, only on a row that has one: herblore.json `unlock` (Mixing.chooseRecipe asks "herblore:unlocked":
+ * "barbarian_herblore" every barbarian mix once Otto has taught them, "barbarian_herblore:started" the attack mix once he has asked for it,
+ * "super_antifire" Primula in the Myths' Guild, "relicyms_balm" Sithik in Zogre Flesh Eaters) and fletching.json `unlock` (a Slayer reward,
+ * "Broader Fletching"). A script that cannot tell it has one leaves the row alone.
  */
 
 // Skills the game refuses until a quest is done, as TSPS gates them: herblore/Common.Herblore canUseHerblore checks druidic_ritual
@@ -144,7 +147,7 @@ function build(core) {
     const quests = questNamesOf([recipe.quest, recipe.questStage != null ? recipe.questKey : null]);
     add({ skill: "herblore", kind: "make", name: named(recipe.product), level: recipe.level ?? null, xp: recipe.xp ?? null,
       inputs: (recipe.ingredients ?? []).map(([gameval, count]) => ({ name: named(gameval), count })), outputs: [named(recipe.product)], at: null,
-      ...(quests.length ? { quests } : {}) });
+      ...(quests.length ? { quests } : {}), ...(recipe.unlock ? { unlocks: [recipe.unlock] } : {}) });
   }
 
   const bones = require("../plugins/skills/data/bones.json");
@@ -258,7 +261,7 @@ function build(core) {
         const any = [fletching.alternatives?.[gameval] ?? gameval].flat().map((entry) => named(entry?.item ?? entry)).filter(Boolean);
         return any.length > 1 ? { name: any[0], count, any } : { name: any[0] ?? named(gameval), count };
       }), outputs: [named(recipe.output)].filter(Boolean),
-      at: null, members: recipe.members === true, ...(quests.length ? { quests } : {}) });
+      at: null, members: recipe.members === true, ...(quests.length ? { quests } : {}), ...(recipe.unlock ? { unlocks: [recipe.unlock] } : {}) });
   }
 
   const crafting = require("../plugins/skills/data/crafting.json");

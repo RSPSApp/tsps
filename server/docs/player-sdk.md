@@ -644,8 +644,9 @@ Limit: the model starts when a player is first tracked, so an interface opened b
 prayers, equipment slots, specials, food. `sdk.data.item(id)` gives an item's name, bonuses, slot, weapon tab, value, options
 and members flag; for a ranged weapon, `ranged` lists the ammunition it fires and its attack range (`{ ammo, selfAmmo, distance,
 longRange }`): the ammunition from `RangedData`, the table ranged combat fires from, and the range as combat works it out for the
-wielder (`WeaponProfiles.itemAttackDistance`: the cache's attack range, Longrange 2 more, at most 10): a script chooses arrows for a bow before it wields it, as a
-player reads the bow's wiki page. `tests/player-sdk-item-ranged.test.cjs` pins it.
+wielder (`WeaponProfiles.itemAttackDistance`: the cache's attack range; `longRange` is 2 more, at most 10, except for a weapon with no Longrange
+fight type, the salamanders, whose `longRange` equals `distance`): a script chooses arrows for a bow before it wields it, as a
+player reads the bow's wiki page. An id with no weapon slot, a noted item or a placeholder, has no `ranged` record (`null`). `tests/player-sdk-item-ranged.test.cjs` pins it.
 
 ## `sdk.read.objectSites`: where things are on the world map
 

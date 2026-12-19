@@ -140,13 +140,21 @@ for (let i = 0; i < 5; i++) {
     op(Opcodes.CC_DELETE);
 }
 assert.equal(scans, 0, "non-timer child churn does not force full-tree timer scans");
+// cc_create_child and cc_create_sibling refuse a taken slot (r241 Widget.ensureWidgetChildSlot,
+// throwIfOccupied): the CC in it, and its timer, stay.
+vm.setActiveWidget(container);
+assert.throws(() => op(Opcodes.CC_CREATECHILD, [0, 0]), /RuntimeException/, "create-child refuses a taken slot");
+assert.deepEqual(tick(), [20, 11, 10, 40, 14], "and the timer in that slot keeps running");
+vm.setActiveWidget(dynamic);
+op(Opcodes.CC_DELETE);
 vm.setActiveWidget(container);
 op(Opcodes.CC_CREATECHILD, [0, 0]);
-assert.deepEqual(tick(), [20, 11, 10, 14], "create-child also unregisters an overwritten timer");
+assert.deepEqual(tick(), [20, 11, 10, 14], "create-child into the freed slot");
 setTimer(vm.activeWidget!, 42);
-tick();
-op(Opcodes.CC_CREATESIBLING, [0, 0]);
-assert.deepEqual(tick(), [20, 11, 10, 14], "create-sibling also unregisters an overwritten timer");
+assert.deepEqual(tick(), [20, 11, 10, 42, 14]);
+assert.throws(() => op(Opcodes.CC_CREATESIBLING, [0, 0]), /RuntimeException/, "create-sibling refuses a taken slot");
+assert.deepEqual(tick(), [20, 11, 10, 42, 14], "and the timer in that slot keeps running");
+op(Opcodes.CC_CREATESIBLING, [0, 1]);
 setTimer(vm.activeWidget!, 43);
 tick();
 op(Opcodes.CC_DELETEALL, [container.uid]);

@@ -268,6 +268,55 @@ function findNestedDynamicChild(widget: WidgetNode, childIndex: number): WidgetN
     return null;
 }
 
+/**
+ * The CC holding a static component's child slot `index`, at any depth of its layers: OSRS keeps
+ * every CC of a component in one flat `children` array, and this client nests them in their layer.
+ */
+function slotOccupant(ctx: HandlerContext, component: WidgetNode, index: number): WidgetNode | null {
+    return (
+        (component.children?.[index] as WidgetNode | null | undefined) ??
+        ctx.widgetManager.findComponentChild?.(component, index) ??
+        findNestedDynamicChild(component, index)
+    );
+}
+
+/** Removes a CC (and any CCs inside it) from its layer and the widget index: OSRS removeWidgetChildRecursive. */
+function deleteCc(ctx: HandlerContext, w: WidgetNode): WidgetNode | undefined {
+    const parent = w.parentUid !== undefined ? ctx.widgetManager.getWidgetByUid(w.parentUid) : undefined;
+    if (parent && parent.children) {
+        const idx = (w as any).childIndex;
+        if (typeof idx === "number" && idx >= 0 && idx < parent.children.length) {
+            if (parent.children[idx] === w) parent.children[idx] = null;
+        } else {
+            const found = parent.children.indexOf(w);
+            if (found >= 0) parent.children[found] = null;
+        }
+        ctx.widgetManager.invalidateDynamicChildrenCache(parent);
+    }
+    ctx.widgetManager.unregisterWidgetTree(w);
+    if (parent) invalidateWidgetRender(ctx, parent);
+    return parent;
+}
+
+/**
+ * OSRS Widget.ensureWidgetChildSlot: before a CC goes into slot `index` of a static component, a CC
+ * already there (in whichever layer) is an error when `throwIfOccupied`, and is removed otherwise.
+ * cc_copy, cc_create_child and cc_create_sibling always throw; cc_create throws only when its 4th
+ * argument is set (r241 Interpreter.handleWidgetCreateOpcode).
+ */
+function ensureSlot(ctx: HandlerContext, component: WidgetNode, index: number, throwIfOccupied: boolean): void {
+    const occupant = slotOccupant(ctx, component, index);
+    if (!occupant) return;
+    if (throwIfOccupied) throw new Error("RuntimeException");
+    deleteCc(ctx, occupant);
+}
+
+/** The static component a layer's new CC belongs to: the layer itself when it is static. */
+function staticComponentOf(ctx: HandlerContext, layer: WidgetNode, layerUid: number): WidgetNode | null {
+    const uid = componentIdOf(layer, layerUid);
+    return uid === layerUid ? layer : (ctx.widgetManager.getWidgetByUid(uid) ?? null);
+}
+
 /** The static component a CC belongs to (OSRS `Widget.parentId` for CCs, however deeply nested). */
 function resolveStaticLayerUid(ctx: HandlerContext, widget: WidgetNode): number {
     let uid = (widget.parentUid ?? -1) | 0;
@@ -704,12 +753,8 @@ export function registerWidgetOps(handlers: HandlerMap): void {
         const type = ctx.intStack[ctx.intStackSize + 1];
         const childIndex = ctx.intStack[ctx.intStackSize + 2];
 
-        // Strictly consume the 4th argument if revision requires it
-        // isNested is typically unused but must be consumed
-        // let isNested = false;
-        // if (IS_MODERN) {
-        //     isNested = ctx.intStack[ctx.intStackSize + 3] === 1;
-        // }
+        // The 4th argument (revision 200+): a slot already taken is an error, not a replacement.
+        const throwIfOccupied = IS_MODERN && ctx.intStack[ctx.intStackSize + 3] !== 0;
 
         // Extract groupId for validation and special handling
         let groupId = (parentUid >>> 16) & 0xffff;
@@ -806,7 +851,7 @@ export function registerWidgetOps(handlers: HandlerMap): void {
             params: new Map(),
         };
         // Place at the specified index - this matches OSRS behavior
-        if (parent.children[childIndex]) ctx.widgetManager.unregisterWidgetTree(parent.children[childIndex]!);
+        ensureSlot(ctx, parent, childIndex, throwIfOccupied);
         parent.children[childIndex] = child;
         ctx.widgetManager.invalidateDynamicChildrenCache(parent);
         ctx.widgetManager.registerWidget(child);
@@ -881,22 +926,8 @@ export function registerWidgetOps(handlers: HandlerMap): void {
 
     handlers.set(Opcodes.CC_DELETE, (ctx, intOp) => {
         const w = getTargetWidget(ctx, intOp);
-        if (w && w.parentUid !== undefined) {
-            const parent = ctx.widgetManager.getWidgetByUid(w.parentUid);
-            if (parent && parent.children) {
-                const idx = (w as any).childIndex;
-                if (typeof idx === "number" && idx >= 0 && idx < parent.children.length) {
-                    if (parent.children[idx] === w) parent.children[idx] = null;
-                } else {
-                    const found = parent.children.indexOf(w);
-                    if (found >= 0) parent.children[found] = null;
-                }
-                ctx.widgetManager.invalidateDynamicChildrenCache(parent);
-            }
-            ctx.widgetManager.unregisterWidgetTree(w);
-            // The deleted child stays the active component, as in OSRS.
-            if (parent) invalidateWidgetRender(ctx, parent);
-        }
+        // The deleted child stays the active component, as in OSRS.
+        if (w && w.parentUid !== undefined) deleteCc(ctx, w);
     });
 
     // CC_DELETEALL: Delete all dynamic children from a widget
@@ -1016,9 +1047,11 @@ export function registerWidgetOps(handlers: HandlerMap): void {
             params: new Map(),
         };
 
+        // The slot is the component's (one flat array in OSRS): taken in any of its layers, it is an error.
+        const component = staticComponentOf(ctx, parent, parentUid);
+        if (component) ensureSlot(ctx, component, childIndex, true);
         if (!parent.children) parent.children = [];
         while (parent.children.length <= childIndex) parent.children.push(null);
-        if (parent.children[childIndex]) ctx.widgetManager.unregisterWidgetTree(parent.children[childIndex]!);
         parent.children[childIndex] = child;
         ctx.widgetManager.invalidateDynamicChildrenCache(parent);
         ctx.widgetManager.registerWidget(child);
@@ -1119,9 +1152,10 @@ export function registerWidgetOps(handlers: HandlerMap): void {
             params: new Map(),
         };
 
+        const component = staticComponentOf(ctx, parent, parentUid);
+        if (component) ensureSlot(ctx, component, childIndex, true);
         if (!parent.children) parent.children = [];
         while (parent.children.length <= childIndex) parent.children.push(null);
-        if (parent.children[childIndex]) ctx.widgetManager.unregisterWidgetTree(parent.children[childIndex]!);
         parent.children[childIndex] = sibling;
         ctx.widgetManager.invalidateDynamicChildrenCache(parent);
         ctx.widgetManager.registerWidget(sibling);

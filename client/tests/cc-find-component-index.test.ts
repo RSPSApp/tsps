@@ -136,3 +136,42 @@ test("the index answers only for its own component", () => {
     // A layer is not a static component: its lookups take the tree walk as before.
     assert.equal(manager.findComponentChild(layers[0], nested[0].childIndex), undefined);
 });
+
+// A child slot belongs to the component, whichever layer holds it (r241 Widget.ensureWidgetChildSlot):
+// cc_create replaces what is there unless its 4th argument is set; cc_create_child, cc_create_sibling
+// and cc_copy always refuse a slot that is taken.
+
+test("cc_create onto a slot held in another layer replaces that CC", () => {
+    const { find, run, ctx, manager, layers, nested } = setup();
+    const old = nested[5];
+    run(Opcodes.CC_CREATE, COMPONENT, 4, old.childIndex, 0);
+    const created = ctx.activeWidget;
+    assert.deepEqual(find(old.childIndex), { found: 1, active: created });
+    assert.equal(manager.getWidgetByUid(old.uid), undefined, "the old CC is unregistered");
+    assert.equal(layers[0].children[old.childIndex], null, "and gone from its layer");
+});
+
+test("cc_create onto a layer's slot takes the layer's own CCs along", () => {
+    const { find, run, layers } = setup();
+    const layer = layers[3];
+    const inside = layer.children.filter(Boolean);
+    run(Opcodes.CC_CREATE, COMPONENT, 4, layer.childIndex, 0);
+    for (const widget of inside) assert.equal(find(widget.childIndex).found, 0);
+});
+
+test("a taken slot is an error for cc_create with its 4th argument set, cc_create_child and cc_create_sibling", () => {
+    const { find, run, ctx, layers, nested } = setup();
+    const held = nested[2];
+    assert.throws(() => run(Opcodes.CC_CREATE, COMPONENT, 4, held.childIndex, 1), /RuntimeException/);
+    ctx.intStackSize = 0;
+    ctx.setActiveWidget(layers[7]);
+    assert.throws(() => run(Opcodes.CC_CREATECHILD, 4, held.childIndex), /RuntimeException/);
+    ctx.intStackSize = 0;
+    ctx.setActiveWidget(nested[7 * PER_LAYER]);
+    assert.throws(() => run(Opcodes.CC_CREATESIBLING, 4, held.childIndex), /RuntimeException/);
+    ctx.intStackSize = 0;
+    assert.deepEqual(find(held.childIndex), { found: 1, active: held }, "the CC that held the slot is untouched");
+    // A free slot is fine with the argument set.
+    run(Opcodes.CC_CREATE, COMPONENT, 4, 5000, 1);
+    assert.equal(find(5000).found, 1);
+});

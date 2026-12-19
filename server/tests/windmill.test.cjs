@@ -63,8 +63,11 @@ test('using grain fills the hopper once and permits the existing milling action'
   const queue = m.player.getMovementQueue();
   assert.deepEqual(m.messages, []);
   assert.equal(queue.isMovementBlocked(), true);
+  assert.notEqual(m.player.getAnimation()?.getId(), 3572, 'no animation on the op tick');
   core.TaskManager.process();
   assert.deepEqual(m.messages, []);
+  // rsprox 3181 tick 1799, 911347 tick 619: qip_cook_hopper_grain (3572) one tick after the op.
+  assert.equal(m.player.getAnimation()?.getId(), 3572);
   core.TaskManager.process();
   assert.deepEqual(m.messages, [
     'You put the grain in the hopper. You should now pull the lever nearby to operate the hopper.',

@@ -23414,6 +23414,12 @@ test('the overview start sentences recorded for quests with no Wiki journal tran
   }
 });
 
+test('Brother Aimeri stands still on 1840,9926 facing east, as the newest normal-world recording', () => {
+  const rows = require('../data/definitions/npc-spawns.json').filter((spawn) => spawn.id === 8717);
+  // rsprox 243/923551: every add of hosdun_aimeri (8717) at 1840,9926,0 is spawnangle=east (4); revs 226-236 showed north.
+  assert.deepEqual(rows, [{ level: 0, name: 'Brother Aimeri', x: 1840, y: 9926, id: 8717, direction: 4, wanderRadius: 0 }]);
+});
+
 test('In Search of Knowledge feeds Aimeri, fills the tomes and completes through Logosia', () => {
   const { api, handlers } = mockApi();
   require('../plugins/quests/quests/InSearchOfKnowledge.Quest')(api);

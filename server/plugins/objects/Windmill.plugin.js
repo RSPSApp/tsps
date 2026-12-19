@@ -14,6 +14,7 @@
  * `VarbitRequirement(MILL_FLOUR, 1)` that never advances without them.
  */
 const { ItemIdentifiers } = require("../../src/main/typescript/elvarg/util/ItemIdentifiers");
+const { Animation } = require("../../src/main/typescript/elvarg/game/model/Animation");
 
 let core;
 const MAX_FLOUR = 30;
@@ -25,6 +26,8 @@ const CORNFLOUR_COUNT_VARBIT = 4923;
 
 const HOPPER_DELAY = 2;
 const HOPPER_SOUND = 2576;
+/** `qip_cook_hopper_grain`: the player tips the grain into the hopper. */
+const HOPPER_ANIMATION = new Animation(3572);
 const CONTROLS_SOUNDS = [2400, 2579, 2400];
 const FLOUR_BIN_SOUND = 2584;
 const HOPPER_ATTRIBUTE = "windmill:hopper";
@@ -94,7 +97,8 @@ function fillHopper(event) {
   player.getInventory().deleteNumber(ItemIdentifiers.GRAIN, 1);
   setHopperGrain(player, true);
   // Live (rsprox 3181, 1718): the grain goes on the op tick, the message and sound 2576 two ticks later, and the
-  // player's next step comes the tick after the message.
+  // player's next step comes the tick after the message. The grain animation (3572) plays in between, one tick
+  // after the op (3181 tick 1799; 911347 tick 619).
   const queue = player.getMovementQueue();
   queue.reset().setBlockMovement(true);
   const hold = queue.getBlockMovementGeneration();
@@ -103,7 +107,8 @@ function fillHopper(event) {
     constructor() { super(1, player, false); }
     execute() {
       if (!player.isRegistered()) return this.stop();
-      if (++ticks < HOPPER_DELAY) return;
+      if (++ticks === 1) player.performAnimation(HOPPER_ANIMATION);
+      if (ticks < HOPPER_DELAY) return;
       if (ticks > HOPPER_DELAY) return this.stop();
       player.getPacketSender().sendSound(HOPPER_SOUND, 1, 0);
       player.sendMessage(

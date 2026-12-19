@@ -53,8 +53,16 @@ cargo hold (#4406), the shipyard and finale now follow that capture. Open items 
 - **fixed** The crew only recognised the wreck inside a fixed box north-west of it. They only ever
   said "south", and went quiet south of y 3140. So a boat that came in from the east or overshot
   got no call and no directions, and stopping there didn't arrive.
-- **open** Rev 235 gave a heading line during the boost after a trim (3651 t519, 3448 t744). Ours
-  follows rev 242 1002482, where the reply restarted the wait; no other rev 242 trim was recorded.
+- **fixed** The crew answered every trim. Rev 243 921850 (t690-691) and 921875 (t683-684) trimmed
+  the tick after the gust call and got no reply; every recorded reply (rev 242 900167 (earlier id 1002482), rev 235
+  3448 and 3651) came after a trim two or more ticks after the call. Only a spoken reply now
+  restarts the heading wait (review of #7527).
+- **open** The heading after a gust or trim still doesn't follow every recording. Rev 243 921850
+  said it during the boost (t706, 15 ticks after the trim). 921875 said it 5 ticks after the lull
+  (t709). 922364 said nothing in the 7 ticks between its untrimmed lull (t4176) and the stop call.
+  Rev 235 3651 t519 and 3448 t744 also gave it during the boost. Ours gives it 2 ticks after the
+  lull once 35 ticks have passed, which fits rev 242's 1-4 ticks after an untrimmed lull. No rule
+  found fits all of them. In 921850 the reminder due at t686 wasn't said, 4 ticks before the gust.
 - **open** Rec 3651 tick 511: live showed the stop step without a crew line, two ticks after the
   crew's trim reply. Whether a recent line holds the call back isn't known; ours always calls it.
 
@@ -129,7 +137,8 @@ Stages, varbit 18314, and the line each arrives with (Quest Helper's steps agree
   - gust: "...! The sails need trimming! Don't miss out on that wind!" / "The wind's picked up,
     ...! You'll need to trim the sails!" / "You need to trim the sails, ...! We need to catch that
     wind!"
-  - trimmed: "Very good!" (rev 242) / "Good work!" / "Nicely done!" (rev 235).
+  - trimmed: "Very good!" (rev 242) / "Good work!" / "Nicely done!" (rev 235), only for a trim two
+    or more ticks after the gust call (none for a trim the tick after: rev 243 921850, 921875).
   - stop: "Stop here, ...! This is where we want to be!" / "I think this is it! Let's stop here!"
     / "We're here, ...! Bring us to a stop!". The stop call comes on the first tick the boat's tile
     is within 14 tiles, square, of the wreck (loc 58208 at 3031,3035), from any side. Every rev 242

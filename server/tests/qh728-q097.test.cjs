@@ -471,7 +471,7 @@ test('the orange tree refuses an axe above the player level with the live two-li
   assert.equal(player.attrs.get(STAGE), 10, 'no swing, no oranges');
 });
 
-// Issue 8250. RSProx 1102 t5861-5884 and 1695 t9104-9127: the player lands facing west (angle 512), Sue looks at
+// Issue 8250. RSProx 1695 t9104-9127 (and 1102 t5861-5884, Leagues): the player lands facing west (angle 512), Sue looks at
 // where Cuthbert sank, the player turns to Gary (angle 0) and Gary turns back to answer.
 test('the hop-off turns the player and the frogs as recorded', () => {
   const h = harness();

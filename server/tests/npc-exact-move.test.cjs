@@ -173,7 +173,7 @@ test('NPC facing setters reach native NPC_INFO through the real session sync', (
   assert.equal(npc.getInteractingMobile(), target);
 });
 
-// RSProx 1102 t5870 and 1695 t9112: the hopping frog's move prints as `teleport`, not `telejump`. With the
+// RSProx 1695 t9112 (and 1102 t5870, Leagues): the hopping frog's move prints as `teleport`, not `telejump`. With the
 // jump flag RuneLite draws it on the lily pad, then slides it back over the start delay (issue 8250).
 test('an exact move reaches the client as a teleport without the jump flag; a telejump keeps it', () => {
   const { createNpcSyncState, encodeNpcSync } = require('../dist/net/protocol/ClientProtocol');

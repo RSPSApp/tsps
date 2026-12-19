@@ -6998,7 +6998,8 @@
             "No plugin exists; greenfield. Model the staged multi-NPC dialogue on PrinceAliRescue.plugin.js; the chest passcode (Nalia) is a keypad-style interface step.",
             "Requires Children of the Sun and 15 Woodcutting; both must be checkable at the start handler.",
             "Transcript page is the full quest name; the lily-pad election is a cutscene and Cuthbert is a level-1 boss with a music unlock.",
-            "2026-11-24, main 74609edfe: The start link follows the chatbox (https://github.com/RSPSApp/tsps/pull/5650). Verified by server/tests/quest-start-link-colour-batch5.test.cjs. Existing task statuses are unchanged."
+            "2026-11-24, main 74609edfe: The start link follows the chatbox (https://github.com/RSPSApp/tsps/pull/5650). Verified by server/tests/quest-start-link-colour-batch5.test.cjs. Existing task statuses are unchanged.",
+            "2026-12-19, https://github.com/RSPSApp/tsps/pull/8702 (issue 8250): in the hop-off the player turns to the frogs on landing and to Gary to question him, Gary turns back to answer, and Sue looks at where Cuthbert sank. Both hops go out as a teleport without the jump flag, so RuneLite should not show a frog on the lily pad before its hop; the flag change is in the shared NPC exact move, so it covers every NPC that glides this way. Evidence: RSProx 1695 ticks 9104-9127, with the Leagues recording 1102 ticks 5861-5884 agreeing. Verified by server/tests/qh728-q097.test.cjs, server/tests/npc-exact-move.test.cjs and a headless run of the scene; the on-screen RuneLite check is pending. Existing task statuses are unchanged."
           ],
           "taskDetails": [
             {

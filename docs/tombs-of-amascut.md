@@ -113,7 +113,8 @@ RSProx's decoded game text has no rejoin or escape crystal line. It has the retr
 - Apmeken: the needless-fix texts and their full damage; clearing venom on completion. Het: which pickaxe maps to which stored value past rune.
 - Scabaras: flip messages and animation; the tablet's refusal; the memory button's messages. Kephri: too many agile scarabs turning eggs into dung; an egg landing on a player; the spitter through prayer.
 - Akkha: element cooldowns; lightning's prayer block; the unstable burst's graphic timing. Ba-Ba: solo rock 39; falling rock; sarcophagus shot and Faith's 15%; baboon max 12; the pit rows and deep-pit death.
-- Crondis: the first crocodile after a reset. Zebak: the bite through prayer; bleed numbers; the scream's hit; water crocodile bites.
+- Crondis: the first crocodile after a reset, and why the first wave is a few ticks behind its 46-50 tick counter. Zebak: the bite through prayer; bleed numbers; the scream's hit; water crocodile bites.
+- An NPC type change reaching a client: the capture of this raid carries no transformation for any NPC (the palm's stages, Zebak's enraged and dead forms, the jugs' rolling form), while the encoder itself writes the remove and re-add. One client look with the palm in sight on a rebuilt server, or a round-trip through the encoder, settles it.
 - Wardens: entomb's timing; divine sounds; failed-siphon damage; rock damage; the Kephri phantom's Aerial bonus; ring lightning; clearing attack delay on skulls; Zebak's style flip, Vigilant's and the special's chances.
 - Points: puzzle completion points (Scabaras 300, Apmeken 450, Crondis 400). Lobby: the shroud menu, the sack's dialogue, the cavity's text.
 
@@ -147,7 +148,7 @@ Checked against OpenRune-Server #274, which was built against a live capture, wi
 | Bite | Lands 2 ticks after it; Protect from Melee blocks half |
 | First attack | After 10 ticks |
 | During specials | His autos carry on; the roar holds them 10 ticks at the start and 11 for the scream |
-| Great Roar | Throws at tick 1, scream at 33, waves at 36/38/40, rocks cleared at 58 |
+| Great Roar | A timer on the special, not an attack count: scream at R+31 the first time and R+26 the second at a 6-tick interval (19 + 2 x interval and 14 + 2 x), the waves at +3/+5/+7 and the rocks gone at +12 from it |
 | Tidal waves | Throws at 1, tail slam at 5, rocks fall at 7, rows at 14/21/28, done at 45 |
 | Jugs | A push rolls them 8 tiles; a hit shatters them a tick later; only the first roar wave chips them |
 | Rocks | Placed within (3925, 5401)-(3935, 5415); acid under one is cleared |
@@ -421,6 +422,93 @@ Scabaras from its own challenge start (live 601). Outside their challenge both n
 rather than leaving it to the area, because a room's own map area already plays its track - an untouched
 tsps run started `toa_boss_kephri` on the entry, five ticks before the challenge - so the ambience has to
 be asked for. The completion jingle and the silence before it stay the generic manager's.
+
+## Path of Crondis and Zebak: the spear's column, the roar's acid and the jugs
+
+Measured on 46 Path of Crondis rooms and 2 Zebak fights of the public rsprox.net archive plus the local
+captures of this raid; the ids are the cache's.
+
+**Path of Crondis.** A spear trap hurts the one column its own trap guards, not the five tiles of its
+row. Across those 46 rooms live lands 45 trap hits on 479 row-exposures (9.4 %); split by where the
+player stood, the trap's own column converts 17 of 39 exposures (43.6 %) and the row's far side 25 of
+430 (5.8 %), a 7.5x difference - the split covers 42 of the 45 hits and 469 of the 479 exposures, the
+rest sitting outside that classification. One tsps room converted 7 of 15 (46.7 %) while the plugin hit
+anybody anywhere in the row. That was the room's whole cost: each hit halves the carried water, so 15
+exposures predict 1.4 hits and three trips where tsps landed six and took five.
+
+**The width is not measured.** Live's corpus never shows a player walking a row's middle columns past a
+trap, so one column is what the readings support and no more; the far side's 5.8 % is not zero. A
+recording that walks a row's own column and its neighbour, ten times each, settles whether the trap's
+collected neighbour counts too.
+
+- A trap's hit now also plays the pose of what the player is holding (`getBlockAnim`: block, spear,
+  shield or parry on 52 live hits). The hurt voice that goes with it is the engine-wide gap.
+- "Water" on the palm resolves one tick later than using the container on it does. Both paths were
+  sampled at only two of the same distances (gaps of 3 and 6 tiles), and at both the click lands one
+  tick after the item; tsps's click in turn landed one tick before live's click at four of the five
+  distances it was measured at. The Wiki states the rule outright ("this saves 1 tick on each
+  interaction"). The waterfall's own two paths are left alone: no capture measures them.
+- A spill is a chat-filtered **spam** line, as all ten live samples are, not a normal game message.
+
+**Zebak.** The roar's acid follows the rocks: live wets the three tiles east of every rock it throws
+(18 of 18 over two roars), so the pools are derived from the rocks picked instead of a fixed table that
+fitted one layout. Its ten sounds are the scream's seven (5860 5836 5845 5904 5838 5851 5863, at their
+own delays) and three tremors at +3/+5/+7; tsps played two of the ten.
+
+- The tidal wave slides: a row is added on its start row facing the way it travels, moves by teleport a
+  tile a tick and never plays a walk, and turns bloody only on a bleeding player's own splatter, never
+  on the arena's scenery. A wave that runs out of floor still throws the player in the water.
+- A jug glides a whole tile with the angle it travels: `exactMove` takes the tile it starts from, so the
+  glide goes first and the teleport after it, or both ends of the move are the same point and the client
+  snaps the jug there instead of sliding it. Rolling north is angle 1024 and the one diagonal 1791; the
+  engine's own angle for that step is 1792, the same direction (one unit of 2048, 0.18 degrees, off
+  because live's product truncates). A push fires from a diagonal tile too, without the player stepping
+  to a side tile first (4 of 4 live diagonal clicks), and rolls one diagonal tile (live: player
+  (3930,5413), jug at rest (3931,5412), op 1, to (3932,5411)). The rock it rolls into takes its 5 before
+  it shatters, and the seventh acid look (45576) is drawn too.
+- A jug's 5 shows on the tick it takes it, on the rock it rolls into and on every jug the first wave of
+  either roar catches (`hit id=17 value=5` at the wave, `del` the tick after); the queue's pending damage
+  landed after the jug had left the world and was dropped, which is why neither showed.
+- The second rock special throws on its own tick and lands its rocks, jugs and pools together at R+5,
+  where the first waits a tick, lands its quick rock at R+4 and the rest with the jugs and pools at R+6.
+  His throw projectiles start 100/128ths into their tile, as live's do.
+- The jugs and pools land on the tail-call tick itself, not the one after it; blood spells start at
+  S+40 and no special pauses their countdown; his barrage heal shows the amount he actually regained.
+- The roar's first rock lands on T+4; `later()` registered inside another tick's callback runs a tick
+  after the numbers suggest, which is why the block had drifted. Everything the roar does after itself -
+  the dust, the three waves' hits, the crumble, the clear and the special's end - is anchored on the
+  roar's own tick rather than on the special's start, so the second roar is 26 ticks in rather than 33.
+- A rock worn to nothing keeps its place at 1 hitpoint so its third 50 shows and the crumble (7717) and
+  break graphic (2191) have something to play on. Both it and a jug show their damage as live's own
+  splat id 17.
+- His hit sound carries ten tiles, not fourteen; he holds one facing at the arena from his add tick
+  instead of a compass point, as live does; and the dead form is set on the completion's tick with both
+  bodies removed six ticks later, as live removes them.
+- The roar's dust covers the island's walkable floor rather than the bounding box around it. The filter
+  is what the room controls; live's 275 tiles is the count it aims at, untested against the real map.
+
+**Open, and left alone until it is settled.** NPC transformations do not appear on the wire in our own
+capture at all: no type change in 4,759 ticks against live's 183, the palm's stages only at the cull
+re-adds, the jugs rolling as their plain form, and Zebak's enraged and dead ids zero times - while the
+encoder, driven on its own, does write a remove and re-add. So the palm's stage model, the enraged form,
+the dead form and the jugs' rolling form are all set correctly in code and cannot be shown to reach a
+client yet; what drops them is upstream of the encoder and unidentified. Listed under "Still unverified"
+above, with the check that settles it.
+
+**Also left out.** The blood spells' pre-enrage interval (live shows 75/55/51 against the fit's 45; three
+samples); the wave's mid-sweep turn to blood at the arena's edges (no capture settles what it reacts to);
+the first crocodile wave's few ticks (see "Still unverified"); and the player's hurt voice, engine-wide.
+
+The diagonal push's reach is the engine's own one-tile entity reach widened to the corner: the room asks
+its NPC route for `reachDiagonal`, and core judges the arrival as within one tile with the diagonal
+included when both tiles beside the corner can be walked onto, while the route still aims at a side tile
+(a player two tiles out walks, as live's own two-tile click does). And Zebak's music is the room's now:
+the arena's own map music area is `toa_boss_zebak` already, so the room names `toa_ambience` (730) before
+the challenge and its own track (736) from the challenge's tick, which the area's music manager sends a tick
+later as live does (1309 -> 1311). Returning nothing would leave his track running from the moment a player
+walks in - tsps sent it at 2201 for a 2206 start, where live is still on the ambience. The Path of Crondis
+answers nothing, because it plays no track of its own: its map area keeps `toa_ambience` through the puzzle,
+as live does (the Path of Scabaras is the one that names `toa_path_scabaras`).
 
 ## Simplifications
 

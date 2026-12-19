@@ -16,17 +16,22 @@
  * - Spears: each statue's own phase in a 10 tick cycle, counted from "Challenge started" (231/00389,
  *   every statue, 43 cycles; 223/00014 ticks 248-258 agrees). 9563 at the phase; the spear 9565 and
  *   sound 6493 (radius 5, delay 14) 3 ticks on, 9562 again at 6 and 7. It hurts for the 3 ticks after
- *   the spear, across all 5 tiles of its row (96 of 110 hits; dx 0 and 4 from either side; last tick's tile).
+ *   the spear, on the one column its own trap guards and no other: 45 of the 479 row-exposures in 46
+ *   live rooms (9.4%), 17 of 39 on the trap's column against 25 of 430 off it (7.5x).
  * - Waterfalls: refill by party size: 1: 129 (223/00014), 3: 29 (48 samples), 5: 19 (11), 6: 14 (29),
  *   8: 4 (15). Filling: anim 827 and 6522 delayed 10. A fill below half energy gives 25% more and
  *   "While you're there..." (223/00014 ticks 186, 319: 47% and 17%; not at 51% or 72%).
  * - Watering: 827, sounds 6534 and 6516 delayed 15, hitsplat 11 with the amount on the palm's bar
  *   (type 11, out of 120); its stage at each quarter (223/00014 tick 198, 235/03431 tick 114).
  *   100 is "a lot...!", 85 and 50 are "a reasonable amount." (235/03429 tick 272, 223/00014 tick 172).
+ *   The "Water" option lands a tick later than using the container does, at every matched gap
+ *   (op1 3 samples, item-on 15; the Wiki's "this saves 1 tick on each interaction").
  * - Crocodiles: one spawn corner per two players, rounded up, its own timer of 46-50 ticks from the
  *   start (44 rooms, sizes 1-8; 234/03280 and 231/00389 agree). They wait 5 ticks and step every other
  *   tick (223/00014 ticks 187-206). Each bite on the palm is 9804 with sound 386 (radius 4) and hitsplat
  *   15, every 7 ticks. They die (2038) 3 ticks after the palm is grown (235/03431 tick 145).
+ * - A trap's hit plays the player's own block pose (52 live hits: block, spear, shield or parry,
+ *   following the weapon) and spills the water as a filtered spam line (10 of 10 captures).
  * Wiki (numbers):
  * - 175 water and 125 for each extra player. 2025 recordings agree for solo (100 fills 69/120: 234/00844,
  *   234/03280, 235/03431); the 2024 party recordings show the old 200 a player.
@@ -69,8 +74,8 @@ const SPEAR_ROWS = [{ x: 3925, y: 5293 }, { x: 3939, y: 5293 }, { x: 3925, y: 52
 /** Each statue's phase in the 10 tick cycle from "Challenge started": five west, five east, south to north (231/00389). */
 const SPEAR_PHASES = [[3, 5, 7, 9, 1, 3, 5, 7, 9, 1], [5, 8, 1, 4, 7, 5, 8, 1, 4, 7], [5, 4, 4, 3, 3, 5, 5, 4, 4, 3], [4, 5, 6, 7, 8, 8, 7, 6, 5, 4]];
 const SPEAR_CYCLE = 10;
-/** A spear covers its whole corridor: this many tiles from the row's statue. */
-const SPEAR_REACH = { FROM: 2, TO: 6 };
+/** Where the spear stands from its row's statue: the column its trap guards, the only one it hurts. */
+const SPEAR_COLUMN = { WEST: 2, EAST: 4 };
 // The corners crocodiles come in by, picked when the room is built; each has two wall openings
 // (toa_wall02_crocodiles04), there from the start (223/00014 tick 135; 227/01838 tick 150, all four).
 const CROCODILE_WALL = 45434;
@@ -126,6 +131,7 @@ const HAZARD_WINDOW_TICKS = 50;
 const TRAP_DAMAGE = { MIN: 4, MAX: 7 };
 const TRAP_DRAIN = { DEFENCE: 6, AGILITY: 3, PRAYER: 2 };
 const TRAP_COOLDOWN = { acid: 2, spear: 3 };
+const SPILL_MESSAGE = "Water spills out of your container.";
 const PERFECT = "Perfect Crondis";
 const PERFECT_TICKS = 100;
 
@@ -226,17 +232,15 @@ class CrondisPuzzleRoom extends Raid.Room {
     this.later(CROCODILE_DEATH_TICKS, () => {
       for (const crocodile of dying) {
         crocodile.performAnimation(new Animation(ANIMATION.CROCODILE_DEATH));
-        this.areaSound(SOUND.CROCODILE_DEATH, crocodile.getLocation(), 0, SOUND_RADIUS.CROCODILE_DEATH);
+        this.soundAt(SOUND.CROCODILE_DEATH, crocodile.getLocation(), SOUND_RADIUS.CROCODILE_DEATH);
       }
     });
     this.later(CROCODILE_DEATH_TICKS * 2, () => dying.forEach((crocodile) => this.despawn(crocodile)));
   }
 
-  /** A sound from a tile, for everyone in the room. */
-  areaSound(id, tile, delay, radius) {
-    const x = tile.getX ? tile.getX() : tile.x;
-    const y = tile.getY ? tile.getY() : tile.y;
-    for (const player of this.roomPlayers()) player.getPacketSender().sendAreaSound(id, x, y, 0, 1, delay, radius);
+  /** A sound from a tile, for everyone in the room (Shared.areaSound: a positioned sound). */
+  soundAt(id, tile, range, options) {
+    Shared.areaSound(this, id, tile, { range, ...options });
   }
 
   waterOf(player) {
@@ -297,7 +301,9 @@ class CrondisPuzzleRoom extends Raid.Room {
     this.setWater(player, 0);
     this.watered = Math.min(this.goal, this.watered + amount);
     this.palmSplat(amount, SPLAT.WATER);
-    this.raid.addPoints(player, amount);
+    // No room points for the water itself: live's counter stays at 0 through the whole puzzle, and
+    // paying for it also made the waterer the room's MVP (+300 a player) on a raid whose totals only
+    // fit without one. The puzzle's own completion points are the raid's, as for every other room.
     this.updatePalm();
   }
 
@@ -330,7 +336,8 @@ class CrondisPuzzleRoom extends Raid.Room {
   spill(player) {
     const amount = this.waterOf(player);
     if (amount <= 0) return;
-    player.sendMessage("Water spills out of your container.");
+    // Live sends the spill as a spam line, so the chat filter hides it (10 of 10 captures).
+    player.getPacketSender().sendTypedMessage(Shared.core().ChatType.SPAM, SPILL_MESSAGE);
     Shared.sound(player, SOUND.SPILL, SOUND_DELAY.SPILL);
     this.setWater(player, amount - Math.ceil(amount / 2));
     this.later(1, () => this.raid.failTask(PERFECT, `${Shared.displayName(player)} lost water from their container.`));
@@ -353,9 +360,17 @@ class CrondisPuzzleRoom extends Raid.Room {
     hits[kind] = now + TRAP_COOLDOWN[kind];
     hits.at = [...(hits.at ?? []), now];
     this.recentHits.set(player, hits);
+    this.blockAnimation(player);
     this.spill(player);
     Shared.damage(player, this.maxHit(Shared.random(TRAP_DAMAGE.MIN, TRAP_DAMAGE.MAX)));
     this.debuff(player);
+  }
+
+  /** Live plays the pose of what the player is holding when a trap catches them (52 hits, 4 poses). */
+  blockAnimation(player) {
+    const id = player.getBlockAnim?.() ?? -1;
+    if (id < 0) return;
+    player.performAnimation(new (Shared.core().Animation)(id));
   }
 
   // -------------------------------------------------------------- tick
@@ -383,7 +398,7 @@ class CrondisPuzzleRoom extends Raid.Room {
   spawnAcid(bases, north) {
     for (const base of bases) {
       const offsets = Shared.shuffle([0, 1, 2, 3, 4]).slice(0, Shared.random(2, 3));
-      this.areaSound(SOUND.ACID, { x: base.x + ACID_ROW_SOUND_OFFSET, y: base.y }, 0, SOUND_RADIUS.ACID);
+      this.soundAt(SOUND.ACID, { x: base.x + ACID_ROW_SOUND_OFFSET, y: base.y }, SOUND_RADIUS.ACID);
       for (const dx of offsets) {
         const tile = { x: base.x + dx, y: base.y, z: 0 };
         this.setObject(ACID, tile, 10, 0);
@@ -414,26 +429,24 @@ class CrondisPuzzleRoom extends Raid.Room {
         for (let y = 0; y < 5; y++) {
           const tileY = row.y + y * 2 + (east ? 1 : 0);
           const statue = { x: row.x + (east ? 7 : 0), y: tileY };
-          const spear = { x: row.x + (east ? 4 : 2), y: tileY };
+          const spear = { x: row.x + (east ? SPEAR_COLUMN.EAST : SPEAR_COLUMN.WEST), y: tileY };
           const face = east ? 0 : 2;
           const since = (phase - SPEAR_PHASES[index][y + (east ? 5 : 0)] + SPEAR_CYCLE) % SPEAR_CYCLE;
           if (since === 0) this.animateLoc(SPEAR_STATUE, statue, face, ANIMATION.MOUTH);
           else if (since === 3) {
             this.animateLoc(SPEAR_STATUE + 1, spear, face, ANIMATION.SPEAR);
-            this.areaSound(SOUND.SPEAR, spear, SOUND_DELAY.SPEAR, SOUND_RADIUS.SPEAR);
-          } else if (since === 4 || since === 5) active.push({ row, y: tileY });
+            this.soundAt(SOUND.SPEAR, spear, SOUND_RADIUS.SPEAR, { delay: SOUND_DELAY.SPEAR });
+          } else if (since === 4 || since === 5) active.push(spear);
           else if (since === 6) {
             this.animateLoc(SPEAR_STATUE + 1, spear, face, ANIMATION.SPEAR_END);
-            active.push({ row, y: tileY });
+            active.push(spear);
           } else if (since === 7) this.animateLoc(SPEAR_STATUE, statue, face, ANIMATION.SPEAR_END);
         }
       }
     });
     for (const player of this.challengePlayers()) {
       const location = player.getLocation();
-      const caught = active.some(({ row, y }) => location.getY() === y
-        && location.getX() >= row.x + SPEAR_REACH.FROM && location.getX() <= row.x + SPEAR_REACH.TO);
-      if (caught) this.trapHit(player, "spear");
+      if (active.some((spear) => location.getX() === spear.x && location.getY() === spear.y)) this.trapHit(player, "spear");
     }
   }
 
@@ -492,7 +505,7 @@ class CrondisPuzzleRoom extends Raid.Room {
         crocodile.setPositionToFace(this.palm.getLocation().transform(2, 2));
         state.attackTicks = CROCODILE_ATTACK_TICKS;
         crocodile.performAnimation(new Animation(ANIMATION.CROCODILE_BITE));
-        this.areaSound(SOUND.CROCODILE_BITE, crocodile.getLocation(), 0, SOUND_RADIUS.CROCODILE_BITE);
+        this.soundAt(SOUND.CROCODILE_BITE, crocodile.getLocation(), SOUND_RADIUS.CROCODILE_BITE);
         this.biteFromPalm();
       }
     }
@@ -595,7 +608,11 @@ function useWaterfall(event) {
 function waterPalm({ player }) {
   const room = crondisRoom(player);
   if (!room) return false;
-  room.waterPalm(player);
+  // Live's "Water" option costs one tick where using the container on the palm costs none: at every
+  // matched gap the click's message lands one tick later than the item's (op1 at 3, 4, 5, 6, 7 and 9
+  // tiles; item-on at 1, 2, 3, 6, 8, 10, 14), which is the Wiki's "this saves 1 tick on each
+  // interaction". `containerOnPalm` keeps calling it at once.
+  room.later(1, () => room.waterPalm(player));
   return true;
 }
 

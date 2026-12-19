@@ -10,7 +10,7 @@
  * - sub 1, loot tools: popout_open 2, loottools opened with op1 on ground_items_top and
  *   dropdown_content and TARGET on each loot row's slots 9, 11 .. 107 and 3, 5354
  *   (241/911590.txt:3346-4390, 237/04116.txt:3221).
- * - sub 2, hiscores: popout_open 3, hiscores opened, 5354 (227/02137.txt:6008-6022, 21 more).
+ * - sub 2, hiscores: popout_open 3, hiscores opened, 5354 (227/02137.txt:6008-6022, 19 more).
  *
  * Desktop draws the buttons as popout:buttons 0-2; the mobile toplevel as popout:osm_buttons,
  * where each button is the even child before its icon (toplevel_osm_setup_popout_buttons).

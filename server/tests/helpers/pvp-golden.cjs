@@ -114,6 +114,9 @@ async function play(name) {
   delete process.env.DISABLE_PLAYER_BOTS;
   const req = (file) => require(path.join(ROOT, file));
   req("dist/Server").Server.installProductionPathResolver();
+  // Recorded on the shipped world (PvpMode off), not each machine's gitignored world.local.json:
+  // PvP mode hands out the locked prayers and pays blood money for a kill.
+  require("./pvp-mode-off.cjs");
   const { CachePipeline } = req("dist/game/cache/CachePipeline");
   const { PluginManager: PM } = req("dist/plugins/PluginManager");
   const { RegionManager } = req("dist/game/collision/RegionManager");

@@ -90,3 +90,18 @@ test("a ship landing re-mounts the combat tab and writes its category (real ferr
   assert.equal(Common.travelling(p), false, "the boat landed");
   assert.deepEqual(texts().slice(before), ["Category: Unarmed"], "the landing writes the category once");
 });
+
+test("the other combat-tab restores (Temple Trekking, quest cutscenes) send the category line again", (t) => {
+  // Live sends "Category: <name>" after every combat-tab mount; these restores re-mount 593 after a scene or minigame.
+  const Common = require("../plugins/minigames/templetrekking/Common.TempleTrekking");
+  Common.init({ core });
+  const trek = player(t, I.ABYSSAL_WHIP);
+  WeaponInterfaceManager.assign(trek.p);
+  Common.restoreTabs(trek.p);
+  assert.deepEqual(trek.texts(), ["Category: Whip", "Category: Whip"], "once at assign, again after the restore");
+
+  const { restoreSideTabs } = require("../plugins/quests/QuestScenes");
+  const scene = player(t);
+  restoreSideTabs(scene.p);
+  assert.deepEqual(scene.texts(), ["Category: Unarmed"]);
+});

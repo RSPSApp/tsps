@@ -35,7 +35,7 @@ module.exports=function registerRewards({api,stage,held,give,val,play,ATTRIBUTES
  const NOTES_REREAD="You flick through the old notes, but don't learn anything new.";
  ATTRIBUTES.push(...recipes.map(r=>r.made));
  const crafting=new WeakSet();
- function possessed(p){return held(p,NOTES)||Array.from({length:Bank.TOTAL_BANK_TABS},(_,i)=>p.getBank(i)).some(bank=>bank.contains(NOTES));}
+ function possessed(p){return Bank.owns(p,NOTES);}
  /** The objectbox (one item) or objectbox_double (two), as captured; the box writes its mesbox chat line. */
  function box(p,items,text){
   const {DialogueChainBuilder,ItemStatementDialogue,DoubleItemStatementDialogue,EndDialogue}=api.core;

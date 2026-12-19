@@ -3838,9 +3838,14 @@ test("existing content: rite, Thurgo's pie, Jack's rod and a fast Corrupted Gaun
   f.player.getInventory().adds(995, 5);
   emit("npc-dialogue:action", { npcId: core.NpcIdentifiers.GRANDPA_JACK, stepId: "qkk2D3", kind: "message" });
   emit("gauntlet:timed", { corrupted: false, ticks: 400 });
-  emit("gauntlet:timed", { corrupted: true, ticks: 450 });
+  emit("gauntlet:timed", { corrupted: true, echo: true, ticks: 450 });
   assert.ok(!done(f, "complete-the-corrupted-gauntlet-in-4-30"), "4:30 flat is not less than 4:30");
-  emit("gauntlet:timed", { corrupted: true, ticks: 449 });
+  // Rsprox 237/01158 tick 9688: a normal Corrupted run of 4:24.00 (440 ticks) is not awarded.
+  emit("gauntlet:timed", { corrupted: true, echo: false, ticks: 440 });
+  emit("gauntlet:timed", { corrupted: true, ticks: 440 });
+  assert.ok(!done(f, "complete-the-corrupted-gauntlet-in-4-30"), "a normal Corrupted run does not count");
+  // Tick 10001: the Echo run of 1:38.40 (164 ticks) is.
+  emit("gauntlet:timed", { corrupted: true, echo: true, ticks: 164 });
   for (const id of ["read-the-rite-of-vile-transference", "give-thurgo-a-redberry-pie", "buy-jack-s-legendary-rod", "complete-the-corrupted-gauntlet-in-4-30"]) assert.ok(done(f, id), id);
 });
 

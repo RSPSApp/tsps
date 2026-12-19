@@ -226,3 +226,21 @@ test("the Silk trader is paid on the \"You buy some silk\" box; a full pack refu
     }
   }
 });
+
+test("after Throne of Miscellania the Flower Girl's royal variant sells mixed flowers for 15 coins and refuses under 15", async (t) => {
+  // Transcript:Flower Girl, "standard-dialogue-after-throne-of-miscellania" (conditions aH3NJK/cbWfzH, receive U8t13z).
+  const I = core.ItemIdentifiers;
+  const throne = require("../plugins/quests/QuestRuntime").questNamed("Throne of Miscellania");
+  for (const coins of [15, 14]) {
+    const f = fixture(t), inventory = f.player.getInventory();
+    throne.setStage(f.player, 100);
+    inventory.setItem(0, new core.Item(I.COINS, coins));
+    f.player.setLocation(new core.Location(2501, 3858));
+    const lines = await talk(f, core.NpcIdentifiers.FLOWER_GIRL, new core.Location(2502, 3858));
+    if (coins >= 15) lines.push(...(await converse(f, [/Yes, please/i])));
+    assert.ok(lines.some((line) => /Your Royal Highness/.test(line ?? "")), JSON.stringify(lines));
+    assert.equal(inventory.getAmount(I.MIXED_FLOWERS), coins >= 15 ? 1 : 0, `${coins} coins: ${JSON.stringify(lines)}`);
+    assert.equal(inventory.getAmount(I.COINS), coins >= 15 ? 0 : coins);
+    if (coins < 15) assert.ok(lines.some((line) => /don't have enough money/.test(line ?? "")), JSON.stringify(lines));
+  }
+});

@@ -156,10 +156,11 @@ const SCRIPTED = new Map([
     conditions: { oPQRWJ: has("TINDERBOX"), pARrXm: (p) => p.getInventory().getFreeSlots() === 0, AlGHpw: (p) => !has("TINDERBOX")(p) },
     steps: { "0H6WY_": { give: [["TINDERBOX", 1]] } },
   }],
-  // Miscellania: mixed flowers for 15 coins.
+  // Miscellania: mixed flowers for 15 coins, before and after Throne of Miscellania (that quest's
+  // plugin plays her "Your Royal Highness" variant once it is complete).
   ["Flower Girl", {
-    conditions: { rBbG5u: coinsBelow(15), Erp96M: coinsAtLeast(15) },
-    steps: { "3BZDDw": { pay: 15, give: [["MIXED_FLOWERS", 1]] } },
+    conditions: { rBbG5u: coinsBelow(15), Erp96M: coinsAtLeast(15), aH3NJK: coinsBelow(15), cbWfzH: coinsAtLeast(15) },
+    steps: { "3BZDDw": { pay: 15, give: [["MIXED_FLOWERS", 1]] }, U8t13z: { pay: 15, give: [["MIXED_FLOWERS", 1]] } },
   }],
   // Entrana: the old bucket from his glassmaking talk, once. His later transcript (buying molten
   // glass) is not built, so he keeps his first one.

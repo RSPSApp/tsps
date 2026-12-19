@@ -431,6 +431,7 @@ function register(api, common, talk) {
         { sound: SOUND.jump, delay: 20 },
         { wait: 2 },
         { msg: "You safely jump across." },
+        { run: () => api.emitCustomEvent("regicide:trap-passed", { player, trap: "jump" }) },
       ], { busyVarbit: true, agility: true });
       return;
     }

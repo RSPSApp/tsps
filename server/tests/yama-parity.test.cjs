@@ -1167,3 +1167,26 @@ test("a shifted wave reaches a tile a column later, and the wave remembers it", 
   Hazards.wave(fight, "southEast", -1);
   assert.equal(fight.waves[0].shift, -1);
 });
+
+// Live (rev 243): 10 returns from the Judge, (1504,10086) x3, (1502,10086) x2, (1503,10085), (1503,10086), (1502,10085),
+// (1504,10085), (1503,10087) (940001:567, 940002:688).
+test("back from the Judge, the player lands on a random tile within 1 of (1503, 10086), all on the arena floor", () => {
+  const keepRandom = Math.random;
+  const seen = new Set();
+  try {
+    for (const roll of [0, 0.34, 0.5, 0.67, 0.99]) {
+      for (const second of [0, 0.5, 0.99]) {
+        let call = 0;
+        Math.random = () => (call++ === 0 ? roll : second);
+        const [x, y] = Judge.returnTile();
+        assert.ok(Math.abs(x - 1503) <= 1 && Math.abs(y - 10086) <= 1, `${x}, ${y}`);
+        assert.ok(Hazards.onFloor(x, y), `${x}, ${y} on the floor`);
+        seen.add(`${x},${y}`);
+      }
+    }
+  } finally {
+    Math.random = keepRandom;
+  }
+  assert.equal(seen.size, 9);
+  for (const tile of ["1504,10086", "1502,10086", "1503,10085", "1503,10087", "1502,10085", "1504,10085"]) assert.ok(seen.has(tile), tile);
+});

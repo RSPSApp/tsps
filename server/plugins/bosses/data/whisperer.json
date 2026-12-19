@@ -311,7 +311,12 @@
       "normal": 2465,
       "shadow": 2462
     },
-    "columnSpawn": 2450
+    "columnSpawn": 2450,
+    "soulImpact": {
+      "shadow": 2469,
+      "slot": 2,
+      "failedBoss": 2469
+    }
   },
   "sounds": {
     "disturb": 3201,
@@ -395,7 +400,25 @@
       "shadow": 7311
     },
     "bindCast": 151,
-    "bindImpact": 7461
+    "bindImpact": 7461,
+    "soulsTimeout": [
+      [
+        7297,
+        0
+      ],
+      [
+        7415,
+        0
+      ],
+      [
+        7312,
+        76
+      ]
+    ],
+    "soulImpactArea": [
+      7310,
+      15
+    ]
   },
   "song": 749,
   "entrySong": 147,

@@ -187,6 +187,8 @@ test("Aggie fines an insult 5 or 20 coins, or a pot of flour, by what you carry"
 
 test("the silk trader and the Flower Girl charge their prices", () => {
   const p = player({ coins: 20 });
+  // Paid on the "You buy some silk for 2 gp." box (rsprox 232/03169: box and silk both at tick 4040); the later receive step does nothing.
+  action(p, "Silk trader", { type: "message", text: "You buy some silk for 2 gp.", id: "eEkQ65" }, "message");
   action(p, "Silk trader", { type: "action", action: "receive", text: "Silk", id: "NirMRI" });
   action(p, "Flower Girl", { type: "action", action: "receive", text: "mixed flowers", id: "3BZDDw" });
   assert.equal(p.held.get(I.SILK), 1);

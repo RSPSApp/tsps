@@ -432,3 +432,32 @@ test("another indexed book replacing the open Cocktail guide still clears busy a
   assert.deepEqual(state.varbits.at(-1), [BUSY, 0], "busy is cleared once the replacing book closes");
   assert.equal(state.animations.at(-1), -1, "the reading pose is cleared too");
 });
+
+// Capture of the Security book: a contents spread (Chapters on the left, Account Tips on the right) and three more
+// spreads, pages 1-8; the next button leaves on the last, the contents button shows past the first (#783).
+test("the Security book opens Account Security with its contents and three more spreads (#783)", () => {
+  const { player, state } = reader();
+  itemActions.get("Security book").Read({ player });
+  assert.equal(state.open, INDEXED);
+  assert.equal(state.texts.get(indexed(6)), "Account Security");
+  assert.equal(state.texts.get(indexed(10)), "1");
+  assert.equal(state.texts.get(indexed(11)), "2");
+  assert.equal(state.texts.get(indexed(45)), "<col=00007f>Chapters</col>");
+  assert.equal(state.texts.get(indexed(79)), "Account Tips");
+  assert.equal(state.texts.get(indexed(82)), "Stronghold of Security");
+  assert.equal(state.texts.get(indexed(63)), "Upgrade to a <col=7f0000>Jagex Account</col>,");
+  assert.equal(state.hidden.get(indexed(108)), true, "previous is hidden on the first spread");
+  assert.equal(state.hidden.get(indexed(9)), true, "the contents button is hidden on the first spread");
+
+  pressIndexed(player, 110); // next: Password Tips, pages 3-4
+  assert.equal(state.texts.get(indexed(10)), "3");
+  assert.equal(state.texts.get(indexed(45)), "<col=00007f>Password Tips</col>");
+  assert.equal(state.texts.get(indexed(47)), "A good password should be");
+  pressIndexed(player, 110);
+  pressIndexed(player, 110); // pages 7-8
+  assert.equal(state.texts.get(indexed(45)), "<col=00007f>Stronghold of Security</col>");
+  assert.equal(state.texts.get(indexed(74)), "<col=7f0000>equipment</col> though!");
+  assert.equal(state.hidden.get(indexed(110)), true, "next is hidden on the last spread");
+  pressIndexed(player, 9); // back to the contents
+  assert.equal(state.texts.get(indexed(10)), "1");
+});

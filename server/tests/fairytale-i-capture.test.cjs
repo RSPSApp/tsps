@@ -497,6 +497,27 @@ test("completion after 'Grazie infinite!': the scroll's Queen's secateurs and 'S
   assert.ok(!h.shown(g).text.includes("About those enchanted secateurs again..."), h.shown(g).text);
 });
 
+test("a reward level-up waits for the completion scroll's close button, then announces on the next tick", async (t) => {
+  const f = h.actor(t, { stage: 80, at: BY_GODFATHER, items: [I.QUEENS_SECATEURS], attributes: { [ITEMS]: "18,19,20" } });
+  const godfather = h.spawn(f, N.FAIRY_GODFATHER, GODFATHER);
+  const levelUps = () => f.messages.filter((m) => /just advanced your (Attack|Magic|Farming) level/.test(m.text));
+  await h.talk(f, godfather);
+  await until(f, "Grazie infinite!");
+  await h.continueLine(f);
+  assert.equal(h.stage(f), 90);
+  assert.equal(f.player.getInterfaceId(), 153, "the completion scroll opens on the completion tick");
+  h.ticks(f, 2);
+  assert.equal(f.player.getInterfaceId(), 153, "the completion scroll stays up");
+  assert.equal(f.player.getPacketSender().isChatboxInterface(233), false, "no level-up pop-up replaces it");
+  assert.deepEqual(levelUps(), [], "the reward's level-ups wait while the scroll is open");
+  await f.connection.dispatch([{ type: "widget_action", widgetId: (153 << 16) | 16, groupId: 153, childId: 16, buttonNum: 1 }]);
+  h.tick(f);
+  assert.deepEqual(levelUps(), [], "the close tick does not announce them yet");
+  h.tick(f);
+  assert.ok(levelUps().length >= 1, "the reward's level-ups announce the tick after the scroll closes");
+  assert.equal(f.player.getPacketSender().isChatboxInterface(233), true, "the level-up pop-up opens after the scroll");
+});
+
 test("at 80 without the Queen's secateurs the Godfather neither talks nor completes the quest; one dropped mid-chat leaves it open", async (t) => {
   const f = h.actor(t, { stage: 80, at: BY_GODFATHER, items: [] });
   const godfather = h.spawn(f, N.FAIRY_GODFATHER, GODFATHER);

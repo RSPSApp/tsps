@@ -1,6 +1,6 @@
 // Run: node --test tests/tzhaar-jad-unprotected-hit.test.cjs
 // Leagues IV's "Survive a hit from TzTok-Jad without prayer": Jad's Magic or Ranged hit that lands (and the
-// player is still alive when the hit's tick is over, with no protection prayer against its style on, tells the league.
+// player is still alive two ticks after the hitsplat, with no protection prayer against its style on, tells the league.
 // rsprox 227/00083: Protect from Magic on against Jad's Ranged hit still awards it, two ticks after the hitsplat (t8890 -> t8892).
 const assert = require("node:assert/strict");
 const { test } = require("node:test");
@@ -43,7 +43,7 @@ function fires(attacker, target, h, during = () => {}) {
   return emitted.filter(([name]) => name === "fight-caves:jad-hit-unprotected").length;
 }
 
-test("Jad's magic or ranged hit with no protection against it counts once, on the next tick", () => {
+test("Jad's magic or ranged hit with no protection against it counts once, two ticks after the hitsplat", () => {
   assert.equal(fires(jad(), player(), hit(MAGIC)), 1);
   assert.equal(fires(jad(), player(), hit(RANGED)), 1);
 });

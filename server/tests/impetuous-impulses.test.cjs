@@ -357,7 +357,13 @@ test("his spare equipment answer follows the claim", () => {
   assert.deepEqual(answers(player({ items: { [ItemIds.BABY_IMPLING_JAR]: 25 } })), [false, true], "free space is not a transcript condition");
   const claimed = player();
   plugin._test.gift(claimed);
-  assert.deepEqual(answers(claimed), [true, false]);
+  // The export plays the hand-over, then evaluates "already received": in that conversation it stays false.
+  assert.deepEqual(answers(claimed), [false, false], "no \"already given\" right after the hand-over");
+  assert.deepEqual(answers(claimed), [true, false], "asked again, it was already given");
+  const later = player();
+  plugin._test.gift(later);
+  plugin._test.elnock.variant({ player: later, npcId: ELNOCK_NPC_ID });
+  assert.deepEqual(answers(later), [true, false], "a new Talk-to answers from the claim");
   assert.equal(kitCondition({ player: player(), npcId: 1, text: KIT_CONDITION }), null, "another NPC is left alone");
 });
 
@@ -370,26 +376,24 @@ test("the hand-over step gives the kit once, with no game message", () => {
   assert.equal(event.handled, true);
   assert.equal(p.getInventory().getAmount(ItemIds.INSECT_NET), 1);
   assert.equal(p.getInventory().getAmount(ItemIds.IMPLING_JAR), 7);
-  assert.equal(p.getInventory().getAmount(ItemIds.IMPLING_SCROLL), 0, "the Wiki's kit is the net and seven jars");
+  assert.equal(p.getInventory().getAmount(ItemIds.IMPLING_SCROLL), 1, "the Wiki pages' kit includes the impling scroll");
   assert.deepEqual(p.messages, []);
 });
 
-test("the scroll question is answered from the inventory, or he offers one forever", () => {
+test("his scroll offer no longer plays at every Talk-to (Varlamore: Part One, 20 March 2024)", () => {
   const { wheatCondition, ELNOCK_NPC_ID } = plugin._test.elnock;
   const text = "If the player has an Impling scroll in their inventory:";
   const withScroll = player({ items: { [core.ItemIdentifiers.IMPLING_SCROLL]: 1 } });
   const without = player();
   for (const p of [withScroll, without]) p.setAttribute(plugin._test.GIFT_ATTRIBUTE, true);
 
-  // The transcript's wording is inverted: these steps are what he says to someone WITHOUT one, so
-  // the branch has to answer "no scroll" for the offer to play and "has scroll" to fall through to
-  // his six-option menu.
+  // Both of the offer's answers end the conversation, so it would lock his menu for anyone who says
+  // "No, thanks."; the Wiki's Changes table records that it was streamlined away.
   assert.equal(wheatCondition({ player: withScroll, npcId: ELNOCK_NPC_ID, text }), false,
     "holding the scroll skips the offer and reaches his menu");
-  assert.equal(wheatCondition({ player: without, npcId: ELNOCK_NPC_ID, text }), true,
-    "without one he offers it");
-  // The kit has no scroll, so before it is claimed he offers one too, as the Wiki transcript reads.
-  assert.equal(wheatCondition({ player: player(), npcId: ELNOCK_NPC_ID, text }), true);
+  assert.equal(wheatCondition({ player: without, npcId: ELNOCK_NPC_ID, text }), false,
+    "without one, too");
+  assert.equal(wheatCondition({ player: player(), npcId: ELNOCK_NPC_ID, text }), false, "and before the kit is claimed");
 });
 
 test("accepting the scroll offer actually hands one over", () => {
@@ -440,17 +444,17 @@ test("Elnock's gift is once per account and needs room", () => {
   assert.equal(plugin._test.gift(p), true);
   assert.equal(p.getInventory().getAmount(ItemIds.INSECT_NET), 1);
   assert.equal(p.getInventory().getAmount(ItemIds.IMPLING_JAR), 7);
-  assert.equal(p.getInventory().getAmount(ItemIds.IMPLING_SCROLL), 0);
+  assert.equal(p.getInventory().getAmount(ItemIds.IMPLING_SCROLL), 1);
   assert.equal(p.getAttribute(plugin._test.GIFT_ATTRIBUTE), true);
   assert.equal(plugin._test.gift(p), false);
   assert.equal(p.getInventory().getAmount(ItemIds.IMPLING_JAR), 7);
 
-  const full = player({ items: { [ItemIds.BABY_IMPLING_JAR]: 21 } });
-  assert.equal(plugin._test.gift(full), false, "7 free slots are one short of the net and seven jars");
+  const full = player({ items: { [ItemIds.BABY_IMPLING_JAR]: 20 } });
+  assert.equal(plugin._test.gift(full), false, "8 free slots are one short of the net, seven jars and the scroll");
   assert.equal(full.getAttribute(plugin._test.GIFT_ATTRIBUTE), undefined, "nothing claimed: he gives it on a later ask");
   assert.equal(full.getInventory().getAmount(ItemIds.INSECT_NET), 0);
   assert.deepEqual(full.messages, ["You don't have enough inventory space."]);
-  assert.equal(plugin._test.gift(player({ items: { [ItemIds.BABY_IMPLING_JAR]: 20 } })), true, "8 free slots are enough");
+  assert.equal(plugin._test.gift(player({ items: { [ItemIds.BABY_IMPLING_JAR]: 19 } })), true, "9 free slots are enough");
 });
 
 test("Elnock equipment exchanges require and consume all three jar stacks", () => {

@@ -76,10 +76,15 @@ talk (the ones that do are Leagues), so osrsreboxed-db#221 removed the earlier L
 correction and the Wiki decides. "Can I catch these implings then?" returns to his first menu (the
 Wiki's "other options"); from the next Talk-to he plays the "after learning" transcript. Its
 "Do you have some spare equipment I can use?" (under "Can you remind me how to catch implings
-again?") hands over the butterfly net and seven impling jars once per account, after "There you go."
-as the transcript orders it. The transcript has no full-inventory line: with under eight free slots
-nothing is given or claimed, and the game message "You don't have enough inventory space." says why
-(ours). His later talk offers an impling scroll whenever the player has none. The menu's own
+again?") hands over the butterfly net, seven impling jars and an impling scroll once per account,
+after "There you go." as the transcript orders it. The scroll is from the Elnock Inquisitor and
+Impetuous Impulses Wiki pages, which list it in the kit; the transcript's action line names only the
+net and jars. Right after the hand-over he does not also say "I have already given you some
+equipment."; that answer is for later conversations. The transcript has no full-inventory line: with
+under nine free slots nothing is given or claimed, and the game message "You don't have enough
+inventory space." says why (ours). The cached transcript's scroll offer at every Talk-to is skipped:
+Varlamore: Part One (20 March 2024, his Wiki Changes table) streamlined it away, and both its answers
+ended the conversation before his menu. The menu's own
 "Do you have some spare equipment I can use?" says "I have already given you some equipment." as the
 Wiki writes it, whether or not the kit was claimed.
 

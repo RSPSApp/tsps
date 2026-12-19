@@ -2,8 +2,9 @@
 
 /**
  * Elnock Inquisitor (npc 5734) in Puro-Puro: his Wiki transcript on Talk-to, the once-per-account
- * equipment gift its "spare equipment" option hands over (the transcript's "(Elnock gives the player
- * one Butterfly net and seven Impling jars.)"), and the four jar exchanges from Impetuous Impulses
+ * equipment gift its "spare equipment" option hands over (a butterfly net, seven impling jars and an
+ * impling scroll, as the Elnock Inquisitor and Impetuous Impulses Wiki pages list it; the
+ * transcript's action line names only the net and jars), and the four jar exchanges from Impetuous Impulses
  * (https://oldschool.runescape.wiki/w/Impetuous_Impulses#Elnock's_Exchange). No normal-world
  * recording has him talk, so the Wiki transcript decides (osrsreboxed-db#221).
  *
@@ -25,6 +26,13 @@ const Wheat = require("./Wheat.ImpetuousImpulses");
 const JarGenerator = require("./JarGenerator.ImpetuousImpulses");
 
 const GIFT_ATTRIBUTE = "impetuous-impulses:gift-claimed";
+/**
+ * Session-only: the kit was handed over in the conversation now playing. The export orders his two
+ * "spare equipment" answers [not received, already received] and the hand-over ends the first, so the
+ * second is evaluated after the claim; this keeps it answering from the state before the hand-over.
+ * Cleared when it is read and at the start of every Talk-to.
+ */
+const JUST_CLAIMED_ATTRIBUTE = "impetuous-impulses:gift-just-claimed";
 
 /** Elnock Inquisitor. Conditions and actions are keyed by id rather than by name. */
 const ELNOCK_NPC_ID = 5734;
@@ -87,7 +95,7 @@ let kit;
 
 function build(coreApi) {
   const I = coreApi.ItemIdentifiers;
-  kit = [[I.INSECT_NET, 1], [I.IMPLING_JAR, 7]];
+  kit = [[I.INSECT_NET, 1], [I.IMPLING_JAR, 7], [I.IMPLING_SCROLL, 1]];
   jarIds = [I.BABY_IMPLING_JAR, I.YOUNG_IMPLING_JAR, I.GOURMET_IMPLING_JAR, I.EARTH_IMPLING_JAR,
     I.ESSENCE_IMPLING_JAR, I.ECLECTIC_IMPLING_JAR, I.NATURE_IMPLING_JAR, I.MAGPIE_IMPLING_JAR,
     I.NINJA_IMPLING_JAR, I.DRAGON_IMPLING_JAR, I.LUCKY_IMPLING_JAR, I.CRYSTAL_IMPLING_JAR];
@@ -190,7 +198,7 @@ function trade(player, key, recharge = null) {
 }
 
 const claimed = (player) => player.getAttribute(GIFT_ATTRIBUTE) === true;
-/** None of the kit stacks: a slot for the net and each jar. */
+/** None of the kit stacks: a slot for the net, each jar and the scroll. */
 const hasRoomForKit = (player) =>
   player.getInventory().getFreeSlots() >= kit.reduce((sum, [, amount]) => sum + amount, 0);
 
@@ -206,13 +214,22 @@ function gift(player) {
   }
   for (const [id, amount] of kit) player.getInventory().adds(id, amount);
   player.setAttribute(GIFT_ATTRIBUTE, true);
+  player.setAttribute(JUST_CLAIMED_ATTRIBUTE, true);
   return true;
 }
 
 /** Which of his two "spare equipment" answers applies. */
 function kitCondition({ player, npcId, text }) {
   if (npcId !== ELNOCK_NPC_ID) return null;
-  if (text === KIT_CLAIMED_CONDITION) return claimed(player);
+  if (text === KIT_CLAIMED_CONDITION) {
+    // The Wiki's two answers are exclusive: right after the hand-over he does not also say he has
+    // already given it.
+    if (player.getAttribute(JUST_CLAIMED_ATTRIBUTE) === true) {
+      player.setAttribute(JUST_CLAIMED_ATTRIBUTE, false);
+      return false;
+    }
+    return claimed(player);
+  }
   if (text === KIT_CONDITION) return !claimed(player);
   return null;
 }
@@ -249,6 +266,8 @@ const taught = (player) => player.getAttribute(TAUGHT_ATTRIBUTE) === true;
 /** Until he has explained how to catch implings, "before learning" is the only transcript there is. */
 function variant({ player, npcId }) {
   if (npcId !== ELNOCK_NPC_ID) return null;
+  // A new conversation: an earlier hand-over is "already received" from here on.
+  if (player.getAttribute(JUST_CLAIMED_ATTRIBUTE) === true) player.setAttribute(JUST_CLAIMED_ATTRIBUTE, false);
   return taught(player) ? AFTER_LEARNING : BEFORE_LEARNING;
 }
 
@@ -263,13 +282,11 @@ function wheatCondition({ player, npcId, text }) {
   if (npcId !== ELNOCK_NPC_ID) return null;
   if (text === WHEAT_ON_CONDITION) return Wheat.xpEnabled(player);
   if (text === WHEAT_OFF_CONDITION) return !Wheat.xpEnabled(player);
-  // The transcript reads "If the player has an Impling scroll in their inventory:" but its steps are
-  // what he says to someone who does NOT have one, so the branch runs on the opposite answer: with
-  // the scroll in hand the step is skipped and his six-option menu follows. Leaving it unanswered
-  // offers the scroll every time and ends the conversation there.
-  if (text === SCROLL_CONDITION) {
-    return !player.getInventory().containsNumber(core.ItemIdentifiers.IMPLING_SCROLL);
-  }
+  // The cached transcript (Wiki revision 14385708, 2023) offers an impling scroll at every Talk-to,
+  // and both answers end the conversation. Varlamore: Part One (20 March 2024, Elnock Inquisitor's
+  // Changes table) streamlined his dialogue so that it no longer prompts for a scroll every time he
+  // is spoken to, so the offer is skipped and his menu follows. The scroll comes with the kit.
+  if (text === SCROLL_CONDITION) return false;
   return null;
 }
 
@@ -287,7 +304,7 @@ function dialogueAction(event) {
   event.handled = true;
 }
 
-/** His scroll offer only narrates that he handed one over; the item itself is this. */
+/** His scroll offer (skipped since 2024, see wheatCondition) only narrates the hand-over; the item itself is this. */
 function giveScroll(player) {
   if (player.getInventory().getFreeSlots() < 1) {
     player.sendMessage("You need more free inventory space for the impling scroll.");
@@ -320,7 +337,7 @@ Object.assign(module.exports, {
   _test: {
     init, gift, trade, kitCondition, openExchange, selectOffer, confirmOffer, OFFERS, SELECTED_VARBIT,
     MISSING_JARS_MESSAGE, wheatCondition, dialogueAction, ELNOCK_NPC_ID,
-    KIT_CLAIMED_CONDITION, KIT_CONDITION, KIT_STEP,
+    KIT_CLAIMED_CONDITION, KIT_CONDITION, KIT_STEP, JUST_CLAIMED_ATTRIBUTE,
     WHEAT_ON_CONDITION, WHEAT_OFF_CONDITION, WHEAT_XP_ON_STEP, WHEAT_XP_OFF_STEP,
     variant, onChoice, taught, TAUGHT_ATTRIBUTE, BEFORE_LEARNING, AFTER_LEARNING, TEACH_OPTION,
     SCROLL_CONDITION, SCROLL_STEP, SCROLL_MESSAGE, PROMPT_GAP_STEP, giveScroll, HANDLED_STEPS,

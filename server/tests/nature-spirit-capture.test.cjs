@@ -401,12 +401,21 @@ test("ghasts: rotting purple sweets announces the rotted item, for the ghast-swe
   f.player.getLocalNpcs().push(ghast);
   const rotted = [];
   const emit = PM.emitCustomEvent;
-  PM.emitCustomEvent = (name, data) => { if (name === "nature-spirit:food-rotted") rotted.push(data.itemId); return emit.call(PM, name, data); };
+  let rotMessageAtEmit = null;
+  PM.emitCustomEvent = (name, data) => {
+    if (name === "nature-spirit:food-rotted") {
+      rotted.push(data.itemId);
+      rotMessageAtEmit = f.messages.some((m) => m.text === "You feel something attacking your backpack, and smell a terrible stench.");
+    }
+    return emit.call(PM, name, data);
+  };
   const random = Math.random;
   t.after(() => { Math.random = random; PM.emitCustomEvent = emit; });
   Math.random = () => 0.9; // not a miss
   for (let i = 0; i < 60 && !rotted.length; i++) tick(f);
   assert.deepEqual(rotted, [SWEETS], "the item that rotted, not the rotten food it became");
+  assert.equal(rotMessageAtEmit, false, "the event (and a task it completes) comes before the attack message, as live does at tick 2203");
+  assert.ok(f.messages.some((m) => m.text === "You feel something attacking your backpack, and smell a terrible stench."), "the attack message still follows");
   assert.equal(f.player.getInventory().getAmount(I.ROTTEN_FOOD), 1);
   assert.equal(f.player.getInventory().getAmount(SWEETS), 0);
 });

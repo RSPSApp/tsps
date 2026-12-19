@@ -703,8 +703,9 @@ module.exports = function registerNatureSpiritQuest(api) {
     if (wearsMorytaniaLegs4(player) && hasFood(player)) return;
     const rotted = rotFood(player);
     if (rotted) {
-      player.sendMessage(GHAST.rotMessage);
+      // Live (rsprox 237/01149 tick 2203) prints a task completed by this event before the attack message.
       api.emitCustomEvent("nature-spirit:food-rotted", { player, itemId: rotted });
+      player.sendMessage(GHAST.rotMessage);
       ghastLunge(player, ghast, GHAST.rotShout);
       sound(player, GHAST.rotSound);
       return;

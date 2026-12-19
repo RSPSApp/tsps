@@ -767,6 +767,27 @@ test('the cache map pendant multiloc is answered by its shown child and no dupli
   definition = core.ObjectDefinition.forPlayer(pendant.getId(), cachePlayer);
   assert.equal(definition.id, PENDANT_ROCK_OBJECT_ID, 'holding the pendant turns the map copy into a rock');
   assert.equal(h.object(pendant.getId(), { definition, location: pendant.getLocation() }).handled, false);
+
+  // Handing the pendant to Miazrqa must not bring the map pendant back.
+  h.action(N.MIAZRQA, '6CrztP');
+  assert.equal(h.itemAmounts.get(I.MIAZRQAS_PENDANT) ?? 0, 0);
+  assert.equal(h.quest.getStage(h.player), 6);
+  definition = core.ObjectDefinition.forPlayer(pendant.getId(), cachePlayer);
+  assert.equal(definition.id, PENDANT_ROCK_OBJECT_ID, 'after the hand-in the map copy stays a rock');
+});
+
+// Normal-world login snapshots of finished accounts send grim_have_pendant (3721) = 1 with grim_quest = 60:
+// rsprox_transcripts/241/900028.txt and 233/03243.txt, tick 0 (world flags 1).
+test('Grim Tales keeps grim_have_pendant set for every stage after the hand-in, on transitions and login', () => {
+  const h = setup();
+  for (let stage = 6; stage <= 14; stage++) {
+    h.varbits.clear();
+    h.quest.setStage(h.player, stage);
+    assert.equal(h.varbits.get(3721), 1, `stage ${stage} transition keeps the pendant taken`);
+    h.varbits.clear();
+    h.login();
+    assert.equal(h.varbits.get(3721), 1, `stage ${stage} login keeps the pendant taken`);
+  }
 });
 
 after(() => {

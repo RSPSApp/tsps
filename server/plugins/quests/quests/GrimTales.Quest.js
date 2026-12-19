@@ -305,8 +305,10 @@ module.exports = function registerGrimTalesQuest(api) {
       .sendVarbit(QH_VARBITS.pianoUsed, Number(hasBit(player, BIT_PIANO_OPEN)))
       .sendVarbit(QH_VARBITS.rupertTowerVisible, Number(hasBit(player, BIT_BEARD_DOWN)))
       .sendVarbit(QH_VARBITS.featherGiven, Number(stage >= STAGE_FEATHER_GIVEN))
-      .sendVarbit(QH_VARBITS.pendantHeld,
-        Number(stage === STAGE_PENDANT_FOUND && held(player, MIAZRQAS_PENDANT_ITEM_ID)));
+      // Stays 1 after the hand-in: finished accounts log in with grim_have_pendant = 1
+      // (rsprox_transcripts/241/900028.txt and 233/03243.txt, tick 0, normal worlds).
+      .sendVarbit(QH_VARBITS.pendantHeld, Number(stage >= STAGE_RUPERT_FREED
+        || (stage === STAGE_PENDANT_FOUND && held(player, MIAZRQAS_PENDANT_ITEM_ID))));
   }
 
   function handleQuestStageChanged({ player, key }) {

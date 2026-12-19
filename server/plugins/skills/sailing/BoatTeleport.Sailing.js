@@ -154,7 +154,8 @@ function currentDock(player, boats) {
  * (Wiki: Sailing cape). `target` is "pandemonium" (its gangplank), "boat" (pick a moored boat
  * with a greater teleport focus), "last-boat" (the one at the player's last dock) or
  * "boat to pandemonium" (move one of their boats there, no focus needed). They cast as a
- * standard teleport and use nothing up.
+ * standard teleport and use nothing up. "boat" and "last-boat" are "identical to" the spell
+ * (Wiki: Teleport to Boat), so they offer the boat being sailed too, as `spellBoats` does.
  */
 function capeTeleport(request) {
   const { player, target } = request;
@@ -169,11 +170,7 @@ function capeTeleport(request) {
     teleportTo(player, landing);
     return;
   }
-  if (Sailing.instanceAboard(player)) {
-    player.sendMessage("You're already on a boat.");
-    return;
-  }
-  const boats = reachableBoats(player);
+  const boats = spellBoats(player);
   if (boats.length === 0) {
     player.sendMessage("You need a moored boat with a greater teleport focus to do that.");
     return;
@@ -184,7 +181,7 @@ function capeTeleport(request) {
     return;
   }
   openBoatSelection(player, MODE.TELEPORT_TO_BOAT, currentDock(player, boats), (slot) => {
-    const landing = landingOf(player, slot);
+    const landing = landingOf(player, slot, spellBoats(player));
     if (landing) teleportTo(player, { x: landing.getX(), y: landing.getY(), z: landing.getZ() });
   });
 }

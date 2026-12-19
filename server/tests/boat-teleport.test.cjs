@@ -295,3 +295,35 @@ test("cast while sailing the boat with a greater focus, the spell lands at the p
   cast(unfocused);
   assert.deepEqual(unfocused.messages, ["Your boat needs to have a greater teleport focus on it for you to do that."]);
 });
+
+test("the Sailing cape's boat teleports work aboard the focused boat too, as the spell does (Wiki: Teleport to Boat)", t => {
+  const Sailing = require("../dist/game/content/sailing/Sailing").Sailing;
+  let choose;
+  require("../plugins/skills/sailing/BoatSelection.Sailing").register({
+    onInterfaceActionClick: (handler) => { choose = handler; }, onCustomEvent() {}, onPlayerLogout() {},
+  });
+  teleports.length = 0;
+  allowTeleport = true;
+  confirmAnswer = true;
+  const sailing = boat(0, null);
+  sailing.location = { kind: "at_sea", fineX: 0, fineY: 0, level: 0, angle: 0, dock: "port_sarim" };
+  const player = createPlayer([sailing]);
+  let openInterface = -1;
+  player.setInterfaceId = (id) => { openInterface = id; };
+  player.getInterfaceId = () => openInterface;
+  t.mock.method(Sailing, "activeBoat", () => sailing);
+  t.mock.method(Sailing, "instanceAboard", () => ({}));
+  const capeTeleport = catalogueHandlers.get("sailing:cape-teleport");
+
+  capeTeleport({ player, target: "last-boat" });
+  assert.deepEqual(player.messages, [], "not refused aboard");
+  assert.equal(teleports.length, 1);
+  assert.deepEqual([teleports[0].destination.getX(), teleports[0].destination.getY()], [3050, 3193], "Port Sarim's landing");
+
+  capeTeleport({ player, target: "boat" });
+  assert.ok(player.sent.includes("open 934"));
+  choose({ groupId: 934, childId: 5, player, slot: 1 });
+  assert.equal(teleports.length, 2, "choosing the boat being sailed teleports to its last dock");
+  assert.deepEqual([teleports[1].destination.getX(), teleports[1].destination.getY()], [3050, 3193]);
+  assert.deepEqual(player.messages, []);
+});

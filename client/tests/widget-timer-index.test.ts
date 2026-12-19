@@ -108,7 +108,8 @@ function op(opcode: number, args: number[] = []): void {
     for (const value of args) vm.pushInt(value);
     handlers.get(opcode)!(context, 0, null);
 }
-op(Opcodes.CC_CREATE, [container.uid, 0, 0, 0]);
+// Type 4, not a layer: cc_copy refuses to copy a layer (r241 opcode 105).
+op(Opcodes.CC_CREATE, [container.uid, 4, 0, 0]);
 let dynamic = vm.activeWidget!;
 setTimer(dynamic, 40);
 assert.deepEqual(tick(), [20, 11, 10, 40, 14], "dynamic timers run before static children as before");

@@ -175,3 +175,28 @@ test("a taken slot is an error for cc_create with its 4th argument set, cc_creat
     run(Opcodes.CC_CREATE, COMPONENT, 4, 5000, 1);
     assert.equal(find(5000).found, 1);
 });
+
+test("cc_copy of a CC inside a layer puts the copy in that layer", () => {
+    const { find, run, ctx, layers, nested } = setup();
+    const source = nested[PER_LAYER + 4];
+    run(Opcodes.CC_COPY, COMPONENT, source.childIndex, 6000);
+    const copy = ctx.activeWidget;
+    assert.notEqual(copy, source);
+    assert.equal(copy.parentUid, layers[1].uid, "the copy is in the source's layer");
+    assert.equal(layers[1].children[6000], copy);
+    assert.equal(copy.id, COMPONENT);
+    assert.deepEqual(find(6000), { found: 1, active: copy });
+});
+
+test("cc_copy refuses a taken destination, a missing source and a layer", () => {
+    const { find, run, ctx, layers, nested } = setup();
+    const source = nested[3];
+    assert.throws(() => run(Opcodes.CC_COPY, COMPONENT, source.childIndex, nested[9].childIndex), /RuntimeException/);
+    ctx.intStackSize = 0;
+    assert.deepEqual(find(nested[9].childIndex), { found: 1, active: nested[9] }, "the destination's CC is untouched");
+    assert.throws(() => run(Opcodes.CC_COPY, COMPONENT, 7000, 7001), /RuntimeException/);
+    ctx.intStackSize = 0;
+    assert.throws(() => run(Opcodes.CC_COPY, COMPONENT, layers[0].childIndex, 7002), /RuntimeException/);
+    ctx.intStackSize = 0;
+    assert.equal(find(7002).found, 0);
+});

@@ -884,18 +884,19 @@ export function registerWidgetOps(handlers: HandlerMap): void {
         if (!parent || !Array.isArray(parent.children)) {
             throw new Error("RuntimeException");
         }
-        const src = parent.children[srcIndex];
-        if (!src) {
+        // r241 opcode 105: the source is the component's slot (any layer), never a layer itself, and
+        // the destination slot must be free; the copy joins the source's layer.
+        const src = srcIndex >= 0 ? slotOccupant(ctx, parent, srcIndex) : null;
+        if (!src || ((src.type ?? 0) | 0) === 0) {
             throw new Error("RuntimeException");
         }
-
-        // Overwrite destination if present.
-        const existing = parent.children[dstIndex];
-        if (existing) {
-            ctx.widgetManager.unregisterWidgetTree(existing);
-            parent.children[dstIndex] = null;
+        ensureSlot(ctx, parent, dstIndex, true);
+        const layer = (src.parentUid ?? parentUid) === parentUid ? parent : ctx.widgetManager.getWidgetByUid(src.parentUid!);
+        if (!layer) {
+            throw new Error("RuntimeException");
         }
-        while (parent.children.length <= dstIndex) parent.children.push(null);
+        if (!layer.children) layer.children = [];
+        while (layer.children.length <= dstIndex) layer.children.push(null);
 
         const newUid =
             typeof (ctx.widgetManager as any).allocateDynamicUid === "function"
@@ -904,9 +905,9 @@ export function registerWidgetOps(handlers: HandlerMap): void {
 
         const copy: any = cloneWidgetForCopy(src as any);
         copy.uid = newUid;
-        // dynamic copies are still dynamic children of the parent id.
+        // A copy is a CC of the same component, in its source's layer.
         copy.id = parentUid;
-        copy.parentUid = parentUid;
+        copy.parentUid = layer === parent ? parentUid : src.parentUid;
         copy.groupId = (parent as any).groupId ?? groupId;
         copy.fileId = -1;
         copy.childIndex = dstIndex | 0;
@@ -916,12 +917,12 @@ export function registerWidgetOps(handlers: HandlerMap): void {
         copy.isHidden = copy.hidden;
         copy.isLayoutValid = false;
 
-        parent.children[dstIndex] = copy;
-        ctx.widgetManager.invalidateDynamicChildrenCache(parent);
+        layer.children[dstIndex] = copy;
+        ctx.widgetManager.invalidateDynamicChildrenCache(layer);
         ctx.widgetManager.registerWidget(copy);
         setTargetWidget(ctx, intOp, copy);
         // Parity: dynamic child list changed; mark parent dirty for redraw.
-        invalidateWidgetRender(ctx, parent);
+        invalidateWidgetRender(ctx, layer);
     });
 
     handlers.set(Opcodes.CC_DELETE, (ctx, intOp) => {

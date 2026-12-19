@@ -1196,19 +1196,30 @@ module.exports = function registerBigChompyBirdHuntingQuest(api) {
   }
 
   /**
-   * Both bows show the shared kill marks; the pre-quest refusal is captured at ticks 1089, 1358. After the quest
-   * (rsprox 243/923344 t423, 243/923855 t520) one tick sends the total, a rank line and an objectbox with the
-   * chompy bird. Only the 0-kill rank is recorded and the Wiki lists none, so above 0 the rank line is left out (ours).
+   * Both bows show the shared kill marks; the pre-quest refusal is captured at ticks 1089, 1358. After the quest one
+   * tick sends the total, a rank line and an objectbox with the chompy bird, the box ending "<br><col=0000ff>" + rank.
+   * Recorded ranks: 0 kills "<col=0000ff>You've not even started." (rsprox 243/923344 t423, 243/923855 t520) and the
+   * Ogre Expert band "~ You're an Ogre Expert! ~" (243/950003 t386, comp ogre bow at 1016 kills).
    */
+  function checkKillsRank(kills) {
+    if (kills === 0) return "<col=0000ff>You've not even started.";
+    const band = CHOMPY_HATS.reduce((best, hat) => (kills >= hat.kills && (!best || hat.kills > best.kills) ? hat : best), null);
+    // 1-29 kills (no hat band): no rank line (ours; unrecorded).
+    if (!band) return null;
+    const rank = band.label.replace(/\b[a-z]/g, (c) => c.toUpperCase());
+    // Only Ogre Expert is recorded; every other band follows its pattern, with "a"/"an" by the rank's first letter (ours).
+    return `~ You're ${/^[AEIOU]/.test(rank) ? "an" : "a"} ${rank}! ~`;
+  }
+
   function checkKills(event) {
     const { player } = event;
     if (quest.isComplete(player)) {
       const kills = chompyKills(player);
-      const rank = kills === 0 ? "You've not even started." : null;
+      const rank = checkKillsRank(kills);
       player.sendMessage(`You've scratched up a total of ${kills} chompy bird kills so far!`);
-      if (rank) player.sendMessage(`<col=0000ff>${rank}`);
+      if (rank) player.sendMessage(rank);
       itemBox(player, CHOMPY_BIRD_OBJ, `You've killed a total of <col=7f0000>${kills}</col> chompy birds so far!`
-        + (rank ? `<br><col=0000ff><col=0000ff>${rank}` : ""));
+        + (rank ? `<br><col=0000ff>${rank}` : ""));
       return true;
     }
     // The capture breaks the line between the two sentences (ticks 1089, 1358).

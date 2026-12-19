@@ -713,12 +713,39 @@ for (const bow of ['OGRE_BOW', 'COMP_OGRE_BOW']) {
       .find(option => option === 'Check' || option === 'Check kills');
     assert.ok(option);
     await itemOp(f, I[bow], option);
-    // The recorded total line with the count; no rank line above 0 kills (only the 0-kill rank is recorded).
-    assert.ok(messages(f).includes("You've scratched up a total of 125 chompy bird kills so far!"), JSON.stringify(messages(f)));
-    assert.deepEqual(box(f), { item: CHOMPY_BIRD_OBJ, text: "You've killed a total of <col=7f0000>125</col> chompy birds so far!" });
+    // The recorded total line with the count, then the Marksman band's rank line (ours, on 243/950003's pattern).
+    assert.deepEqual(messages(f).slice(-3), [
+      "You've scratched up a total of 125 chompy bird kills so far!",
+      "~ You're a Marksman! ~",
+      "You've killed a total of <col=7f0000>125</col> chompy birds so far! <col=0000ff>~ You're a Marksman! ~",
+    ]);
+    assert.deepEqual(box(f), { item: CHOMPY_BIRD_OBJ, text: "You've killed a total of <col=7f0000>125</col> chompy birds so far!<br><col=0000ff>~ You're a Marksman! ~" });
     assert.equal(amount(f, I[bow]), 1); assert.equal(stage(f), 65);
   });
 }
+
+test("post-quest Check kills at 1016 kills: total, Ogre Expert rank line and box (rsprox 243/950003 t386)", async (t) => {
+  const f = actor(t, { stage: 65, items: [[I.COMP_OGRE_BOW, 1]], attributes: { 'big-chompy-bird-hunting:chompy-kills': 1016 } });
+  // 950003 clicks op4 on the comp ogre bow (zogre_bow 4827).
+  assert.equal(ItemActionPacketListener.resolveInventoryWidgetAction(I.COMP_OGRE_BOW, 4)?.option?.startsWith('Check'), true);
+  await itemOp(f, I.COMP_OGRE_BOW, ItemActionPacketListener.resolveInventoryWidgetAction(I.COMP_OGRE_BOW, 4).option);
+  const text = "You've killed a total of <col=7f0000>1016</col> chompy birds so far!<br><col=0000ff>~ You're an Ogre Expert! ~";
+  assert.deepEqual(f.messages.map((m) => String(m.text)).slice(-3), [
+    "You've scratched up a total of 1016 chompy bird kills so far!",
+    "~ You're an Ogre Expert! ~",
+    "You've killed a total of <col=7f0000>1016</col> chompy birds so far! <col=0000ff>~ You're an Ogre Expert! ~",
+  ]);
+  assert.deepEqual(box(f), { item: CHOMPY_BIRD_OBJ, text });
+});
+
+test("post-quest Check kills between 1 and 29 kills sends no rank line (ours)", async (t) => {
+  const f = actor(t, { stage: 65, items: [[I.OGRE_BOW, 1]], attributes: { 'big-chompy-bird-hunting:chompy-kills': 29 } });
+  await itemOp(f, I.OGRE_BOW, "Check kills");
+  assert.deepEqual(f.messages.map((m) => String(m.text)).slice(-2), [
+    "You've scratched up a total of 29 chompy bird kills so far!",
+    "You've killed a total of <col=7f0000>29</col> chompy birds so far!",
+  ]);
+});
 
 test("post-quest Check kills at 0 kills: total, rank line and the chompy bird box (rsprox 243/923344 t423)", async (t) => {
   const f = actor(t, { stage: 65, items: [[I.OGRE_BOW, 1]] });

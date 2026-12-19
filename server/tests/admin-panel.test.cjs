@@ -564,6 +564,16 @@ test("Character uses canonical prayer unlocks and protects delayed actions and o
   assert.equal(f.other.getHitpoints(), 10);
 });
 
+test("Testing refuses an unknown spellbook key with the standard message, not a prototype lookup", async t => {
+  const f = fixture(t, Rights.OWNER);
+  const Testing = require("../plugins/tools/adminpanel/Testing.AdminPanel");
+  const api = { ...PluginManager.createApi("AdminPanelTesting"), core };
+  for (const key of ["book:toString", "book:constructor", "book:__proto__", "book:NOPE"]) {
+    await assert.rejects(Testing.apply(api, f.actor, f.target, { testing: key, option: 0 }),
+      error => error.status === 400 && error.message === "Choose an available testing action.", key);
+  }
+});
+
 test("Testing opens only the actor's bank and obeys its command permission", async t => {
   const f = fixture(t, Rights.OWNER); f.open(); f.tab(TAB.TESTING);
   let opened = 0; f.actor.getBank = () => ({ open() { opened++; f.actor.setInterfaceId(12); } });

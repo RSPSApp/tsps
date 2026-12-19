@@ -7,7 +7,7 @@ Clean on a specimen table, or using a find on it, starts the same cancellable ac
 ordinary cleaning roll every six ticks. The start and each roll that leaves a find to clean pick a
 tool at random: the rock pick (`vm_player_use_rockpick` 6459, spotanim 1076, synth 3593, spam "You
 clean the find with your rock pick.") or the brush (`vm_player_use_specimen_brush` 6217, spotanim
-1054, synth 3594, "You clean the find with your brush."), as rsprox 923136, 921773 and 923498 show.
+1054, synth 3594, "You clean the find with your brush."), as rsprox 923136 and 921773 (rev 243, normal worlds) show. The first result comes 5 ticks after the first swing, then one every 6; every result line is spam except the five unique finds, which are game messages.
 Each roll consumes one carried find; the existing dust, unique and common reward tables stay in use.
 Walking, another interaction, relocation, logout, death or losing a required tool stops the action
 before another find is consumed. Both the starting reach and the player's original tile/instance

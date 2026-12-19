@@ -1741,14 +1741,14 @@ test('quests, tasks, log items, drops and PKs are told', async () => {
   assert.deepEqual(member.notices.at(-1), [43, 'Owner has defeated Rival and received (200,000 coins) worth of loot!']);
 });
 
-test('a new pet is told under the Loot row, at its kill count or experience, whatever the value row says', () => {
+test('a new pet is told under the Loot row, at its kills or XP, whatever the value row says', () => {
   const { owner, member, clan } = clanOfThree();
   const npc = { getDefinition: () => ({ getName: () => 'Artio' }) };
   hooks.custom.get('pets:obtained')({ player: owner, itemId: 7, npc });
-  assert.deepEqual(member.notices.at(-1), [43, "Owner has a funny feeling like they're being followed: Item 7 at 1,234 killcount."]);
+  assert.deepEqual(member.notices.at(-1), [43, "Owner has a funny feeling like they're being followed: Item 7 at 1,234 kills."]);
   owner.getAppearance = () => ({ isMale: () => true });
   hooks.custom.get('pets:obtained')({ player: owner, itemId: 8, skill: 'Fishing', experience: 2345678 });
-  assert.deepEqual(member.notices.at(-1), [43, "Owner has a funny feeling like he's being followed: Item 8 at 2,345,678 experience."]);
+  assert.deepEqual(member.notices.at(-1), [43, "Owner has a funny feeling like he's being followed: Item 8 at 2,345,678 XP."]);
   owner.getAppearance = () => ({ isMale: () => false });
   hooks.custom.get('pets:obtained')({ player: owner, itemId: 9, npc: { getDefinition: () => ({ getName: () => 'Nobody' }) } });
   assert.deepEqual(member.notices.at(-1), [43, "Owner has a funny feeling like she's being followed: Item 9."], 'no count known, no suffix');

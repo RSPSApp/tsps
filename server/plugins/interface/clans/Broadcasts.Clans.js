@@ -159,8 +159,11 @@ function dropLine(player, item, source, value) {
 
 /**
  * "pets:obtained": a new pet is loot (the Wiki's Loot broadcasts row: "a valuable drop or pet"), told whatever
- * the value row says, at the kill count of the NPC that dropped it or the skilling pet's experience. The line
- * is the one clan channels print; a pet the player already owns is never obtained, so never told.
+ * the value row says, at the kill count of the NPC that dropped it or the skilling pet's XP, as recorded:
+ * "B endi has a funny feeling like he's being followed: Butch at 293 kills." and "ITS KARIL has a funny feeling
+ * like he's being followed: Heron at 10,541,068 XP." (rsprox MessageClanChannelSystem; live also counts
+ * "completions" and "crates" for minigame pets, which have no count here, so no suffix). A pet the player
+ * already owns is never obtained, so never told.
  */
 function petObtained({ player, itemId, npc, experience }) {
   const clan = clanFor(player);
@@ -173,9 +176,9 @@ function petObtained({ player, itemId, npc, experience }) {
   if (category) {
     const query = { player, category, count: 0 };
     emit("collection-log:kill-count", query);
-    if (query.count > 0) at = ` at ${query.count.toLocaleString("en-GB")} killcount`;
+    if (query.count > 0) at = ` at ${query.count.toLocaleString("en-GB")} kills`;
   } else if (Number.isFinite(experience) && experience > 0) {
-    at = ` at ${Math.floor(experience).toLocaleString("en-GB")} experience`;
+    at = ` at ${Math.floor(experience).toLocaleString("en-GB")} XP`;
   }
   tell(clan, LOOT_SETTING, `${player.getDisplayName()} has a funny feeling like ${pronoun} being followed: ${name}${at}.`);
 }

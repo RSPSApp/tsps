@@ -33,13 +33,18 @@
  * Source: OSRS Wiki (https://oldschool.runescape.wiki/w/The_Great_Brain_Robbery
  * and the Transcript page).
  *
+ * The tunnel is the map's own (cache): the statue at 3795,2844 (multiloc 22355, varbit 3401), the stairs
+ * down into the water at 3788,9254, the stairs at the tunnel's far end at 3829,9254,1 (multiloc 22370,
+ * varbit 3385), and the ladder at 3831,9254 up to the library (22164 at 3819,2843). The recorded crossings
+ * of the stairs are loc-teleports.json's.
+ *
  * Gaps:
- * - the cache map has no placements for the quest statue (22352-22354), peephole
- *   (22097), broken/fixed stairs (22368/22369) or the crate hotspot (22457), nor
- *   for the tinderbox crate (29319); the plugin registers the first four at their
- *   wiki tiles on login (bring your own tinderbox, as the crate is not placed),
- *   the crate hotspot only from Rufus's crate parts on (crateObjectIdFor); the
- *   cache's own brain_fenk_crate multiloc there (22489) is hidden at brain_crate 0;
+ * - the statue goes straight from Pull to Climb-down: 22352, the state between, is never shown.
+ *   The library ladder's two ends are inferred from the map, not checked against a recording;
+ * - the plugin registers the peephole (22097) on the map's own (multiloc 22102) on login, and
+ *   the crate hotspot (22457) only from Rufus's crate parts on (crateObjectIdFor); the
+ *   cache's own brain_fenk_crate multiloc there (22489) is hidden at brain_crate 0. The tinderbox
+ *   crate (29319) has no placement, so bring your own tinderbox;
  * - crate building consumes fixed materials (6 parts + 20 nails; false bottom
  *   4 planks + 8 nails) instead of the wiki's bend rolls;
  * - Sorebones drops are deterministic (clamp, tongs, 3 bell jars, 30 staples);
@@ -82,6 +87,7 @@ module.exports = function registerGreatBrainRobberyQuest(api) {
     Location,
     NpcIdentifiers,
     ObjectIdentifiers,
+    ObjectDefinition,
     ObjectManager,
     RegionManager,
     Skill,
@@ -211,10 +217,14 @@ module.exports = function registerGreatBrainRobberyQuest(api) {
   const STATUE_OBJECT_ID = ObjectIdentifiers.STATUE_76; // 22353, Pull
   const STATUE_PULLED_OBJECT_ID = ObjectIdentifiers.STATUE_77; // 22354, Climb-down
   const PEEPHOLE_OBJECT_ID = ObjectIdentifiers.PEEPHOLE; // 22097
+  const VARBIT_STATUE = 3401; // map multiloc 22355: 0 Pull, 1 no option, 2 Climb-down
+  const STATUE_PULLED = 2;
+  const VARBIT_STAIRS = 3385; // map multiloc 22370: 0 Repair/Climb, 1 Climb
+  const TUNNEL_LADDER_OBJECT_ID = 22372; // 3831,9254, Climb
+  const LIBRARY_LADDER_OBJECT_ID = 22164; // 3819,2843, Climb-down
   const LOCKER_OBJECT_ID = ObjectIdentifiers.LOCKER_5; // 22298, Open
   const LOCKER_SEARCHED_OBJECT_ID = ObjectIdentifiers.LOCKER_6; // 22299, Search
   const BROKEN_STAIRS_OBJECT_ID = ObjectIdentifiers.STAIRS_101; // 22368, Repair/Climb
-  const FIXED_STAIRS_OBJECT_ID = ObjectIdentifiers.STAIRS_102; // 22369, Climb
   const CRATE_HOTSPOT_OBJECT_ID = ObjectIdentifiers.CRATE_202; // 22457, Build
   const CRATE_BOTTOMLESS_OBJECT_ID = ObjectIdentifiers.CRATE_198; // 22453, Add-bottom
   const CRATE_EMPTY_OBJECT_ID = ObjectIdentifiers.CRATE_199; // 22454, Fill
@@ -233,13 +243,12 @@ module.exports = function registerGreatBrainRobberyQuest(api) {
     CRATE_CLOSED_OBJECT_ID,
   ]);
 
-  const STATUE_TILE = new Location(3796, 2845, 0);
   const PEEPHOLE_TILE = new Location(3817, 2844, 0);
-  const BROKEN_STAIRS_TILE = new Location(3785, 9254, 0);
   const CRATE_TILE = new Location(3550, 3554, 2);
   const BOOKCASE_TILE = new Location(3049, 3483, 0);
   const TUNNEL_TILE = new Location(3786, 9254, 0);
   const SECRET_ROOM_TILE = new Location(3818, 2844, 0);
+  const TUNNEL_LADDER_TILE = new Location(3830, 9254, 0);
   const HARMONY_TILE = new Location(3788, 2830, 0);
   const MOS_TILE = new Location(3681, 2963, 0);
   // Where Brother Tranquility's trips land after the quest (rsprox 3030 and 3032, see the header).
@@ -577,29 +586,14 @@ module.exports = function registerGreatBrainRobberyQuest(api) {
    * saved stage or the build/fill/order clicks land on the wrong transform.
    */
   function ensureQuestObjects(player) {
-    const stage = player && quest ? quest.getStage(player) : 0;
-    const pulled = stage >= STAGE_SPIED;
-    const statueIds = new Set([STATUE_OBJECT_ID, STATUE_PULLED_OBJECT_ID]);
-    const statue = questObjectAt(player, STATUE_TILE, statueIds);
-    const wantedStatue = pulled ? STATUE_PULLED_OBJECT_ID : STATUE_OBJECT_ID;
-    if (statue && statue.getId() !== wantedStatue) {
-      swapObjectAt(player, STATUE_TILE, new Set([statue.getId()]), wantedStatue);
-    } else if (!statue) {
-      ObjectManager.register(new GameObject(wantedStatue, STATUE_TILE, 10, 0, null).setOwner(player), true);
-    }
     if (!questObjectAt(player, PEEPHOLE_TILE, new Set([PEEPHOLE_OBJECT_ID]))) {
       ObjectManager.register(new GameObject(PEEPHOLE_OBJECT_ID, PEEPHOLE_TILE, 10, 0, null).setOwner(player), true);
     }
-    const fixed = player ? flag(player, STAIRS_FIXED_ATTRIBUTE) : false;
-    const stairsIds = new Set([BROKEN_STAIRS_OBJECT_ID, FIXED_STAIRS_OBJECT_ID]);
-    const stairs = questObjectAt(player, BROKEN_STAIRS_TILE, stairsIds);
-    const wantedStairs = fixed ? FIXED_STAIRS_OBJECT_ID : BROKEN_STAIRS_OBJECT_ID;
-    if (stairs && stairs.getId() !== wantedStairs) {
-      swapObjectAt(player, BROKEN_STAIRS_TILE, new Set([stairs.getId()]), wantedStairs);
-    } else if (!stairs) {
-      ObjectManager.register(new GameObject(wantedStairs, BROKEN_STAIRS_TILE, 10, 0, null).setOwner(player), true);
-    }
     ensureCrate(player);
+  }
+
+  function stairsFixed(player) {
+    return flag(player, STAIRS_FIXED_ATTRIBUTE) || quest.isComplete(player);
   }
 
   /** The player's crate at the top of the castle's tower, as their stage has it (crateObjectIdFor). */
@@ -978,7 +972,7 @@ module.exports = function registerGreatBrainRobberyQuest(api) {
     event.handled = true;
     const player = event.player;
     if (!quest.isStarted(player) || quest.isComplete(player)) return;
-    swapObjectAt(player, STATUE_TILE, new Set([STATUE_OBJECT_ID]), STATUE_PULLED_OBJECT_ID);
+    player.getPacketSender().sendVarbit(VARBIT_STATUE, STATUE_PULLED);
     startTranscript(
       api,
       player,
@@ -1037,26 +1031,30 @@ module.exports = function registerGreatBrainRobberyQuest(api) {
     );
   }
 
-  function climbFixedStairs(event) {
-    event.handled = true;
-    const player = event.player;
-    if (!quest.isStarted(player) || quest.isComplete(player)) return;
-    teleport(player, SECRET_ROOM_TILE);
-  }
-
   /**
-   * The cache names 22368/22369 "Stairs", so Ladders' named hook claims the click
-   * before the generic object hook. Claim the quest flow through ladders:climb
-   * (the request carries the object, not its definition).
+   * The map's multiloc reaches Ladders' named hook or the recorded stairs (LocTeleports) with its own
+   * id, so broken stairs are claimed through ladders:climb as well. Fixed stairs go on to the recorded
+   * crossing.
    */
   function claimStairsClimb(request) {
-    if (request.objectId === BROKEN_STAIRS_OBJECT_ID) {
-      handleBrokenStairs(request, objectAction(request));
-      return;
-    }
-    if (request.objectId === FIXED_STAIRS_OBJECT_ID && objectAction(request) === "Climb") {
-      climbFixedStairs(request);
-    }
+    const { object, player } = request;
+    if (climbLibraryLadder(request)) return;
+    const definition = object && ObjectDefinition.forPlayer(object.getId(), player);
+    if (definition?.id !== BROKEN_STAIRS_OBJECT_ID) return;
+    handleBrokenStairs(request, objectAction({ definition, clickType: request.clickType }));
+  }
+
+  /** The ladder between the tunnel's dry end and the library. */
+  function climbLibraryLadder(event) {
+    const up = event.objectId === TUNNEL_LADDER_OBJECT_ID;
+    if (!up && event.objectId !== LIBRARY_LADDER_OBJECT_ID) return false;
+    event.handled = true;
+    api.emitCustomEvent(up ? "ladders:climbUp" : "ladders:climbDown", {
+      player: event.player,
+      object: event.object,
+      destination: cloneLocation(up ? SECRET_ROOM_TILE : TUNNEL_LADDER_TILE),
+    });
+    return true;
   }
 
   function openLocker(event) {
@@ -1152,7 +1150,9 @@ module.exports = function registerGreatBrainRobberyQuest(api) {
   }
 
   function handleObjectInteraction(event) {
-    const { objectId } = event;
+    // A map multiloc is clicked by its own id and shows the child its varbit picks.
+    const objectId = event.definition?.id ?? event.objectId;
+    if (climbLibraryLadder(event)) return;
     if (objectId === STATUE_OBJECT_ID) {
       if (objectAction(event) === "Pull") pullStatue(event);
       return;
@@ -1167,10 +1167,6 @@ module.exports = function registerGreatBrainRobberyQuest(api) {
     }
     if (objectId === BROKEN_STAIRS_OBJECT_ID) {
       handleBrokenStairs(event, objectAction(event));
-      return;
-    }
-    if (objectId === FIXED_STAIRS_OBJECT_ID) {
-      if (objectAction(event) === "Climb") climbFixedStairs(event);
       return;
     }
     if (objectId === LOCKER_OBJECT_ID) {
@@ -1530,8 +1526,8 @@ module.exports = function registerGreatBrainRobberyQuest(api) {
       (player) => {
         deleteNails(player, STAIRS_NAILS);
         player.getInventory().deleteNumber(PLANK_ITEM_ID, STAIRS_PLANKS);
-        swapObjectAt(player, BROKEN_STAIRS_TILE, new Set([BROKEN_STAIRS_OBJECT_ID]), FIXED_STAIRS_OBJECT_ID);
         setFlag(player, STAIRS_FIXED_ATTRIBUTE);
+        player.getPacketSender().sendVarbit(VARBIT_STAIRS, 1);
       },
     ],
     [
@@ -1778,6 +1774,8 @@ module.exports = function registerGreatBrainRobberyQuest(api) {
   function handleLogin({ player }) {
     ensureQuestObjects(player);
     ensureMiGor(player);
+    player.getPacketSender().sendVarbit(VARBIT_STATUE, quest.getStage(player) >= STAGE_SPIED ? STATUE_PULLED : 0);
+    player.getPacketSender().sendVarbit(VARBIT_STAIRS, stairsFixed(player) ? 1 : 0);
     if (quest.getStage(player) >= STAGE_OPERATION) {
       player.getPacketSender().sendVarbit(BRAIN_MULTI_MONK_VARBIT, 1);
     }
@@ -1795,9 +1793,7 @@ module.exports = function registerGreatBrainRobberyQuest(api) {
   function handleLogout({ player }) {
     stopDoorWalk({ player });
     const ownedQuestObjects = [
-      [STATUE_TILE, new Set([STATUE_OBJECT_ID, STATUE_PULLED_OBJECT_ID])],
       [PEEPHOLE_TILE, new Set([PEEPHOLE_OBJECT_ID])],
-      [BROKEN_STAIRS_TILE, new Set([BROKEN_STAIRS_OBJECT_ID, FIXED_STAIRS_OBJECT_ID])],
       [CRATE_TILE, CRATE_OBJECT_IDS],
     ];
     for (const [tile, ids] of ownedQuestObjects) {

@@ -423,23 +423,23 @@ rather than leaving it to the area, because a room's own map area already plays 
 tsps run started `toa_boss_kephri` on the entry, five ticks before the challenge - so the ambience has to
 be asked for. The completion jingle and the silence before it stay the generic manager's.
 
-## Path of Crondis and Zebak: the spear's column, the roar's acid and the jugs
+## Path of Crondis and Zebak: the trap's pose, the roar's sounds and the jugs
 
 Measured on 46 Path of Crondis rooms and 2 Zebak fights of the public rsprox.net archive plus the local
 captures of this raid; the ids are the cache's.
 
-**Path of Crondis.** A spear trap hurts the one column its own trap guards, not the five tiles of its
-row. Across those 46 rooms live lands 45 trap hits on 479 row-exposures (9.4 %); split by where the
-player stood, the trap's own column converts 17 of 39 exposures (43.6 %) and the row's far side 25 of
-430 (5.8 %), a 7.5x difference - the split covers 42 of the 45 hits and 469 of the 479 exposures, the
-rest sitting outside that classification. One tsps room converted 7 of 15 (46.7 %) while the plugin hit
-anybody anywhere in the row. That was the room's whole cost: each hit halves the carried water, so 15
-exposures predict 1.4 hits and three trips where tsps landed six and took five.
+**Path of Crondis.** A spear trap hurts the whole row it covers, the trap's own column and the far side
+alike, as it did. Across the 46 rooms live lands 45 trap hits on 479 row-exposures (9.4 %): 17 of them
+on the trap's own column (17 of 39 exposures, 43.6 %) and 25 on the row's far side (25 of 430, 5.8 %),
+`223/00014` tick 192 among them (a player on x 3931, four tiles past the trap). A hit off the column
+is live's, so the room does not arm one column; the split covers 42 of the 45 hits and 469 of the 479
+exposures. One tsps room converted 7 of 15 (46.7 %) while the plugin hit anybody anywhere in the row,
+so it still hurts more often than live does; where on the row the player stood does not explain the gap,
+and what does is open.
 
-**The width is not measured.** Live's corpus never shows a player walking a row's middle columns past a
-trap, so one column is what the readings support and no more; the far side's 5.8 % is not zero. A
-recording that walks a row's own column and its neighbour, ten times each, settles whether the trap's
-collected neighbour counts too.
+**Open: the spear's conversion rate.** What separates a row-exposure that hits from one that does not is
+not the column. A recording that walks each row ten times at the same tile, across the trap's cycle,
+would show whether it is the strike's timing against the step.
 
 - A trap's hit now also plays the pose of what the player is holding (`getBlockAnim`: block, spear,
   shield or parry on 52 live hits). The hurt voice that goes with it is the engine-wide gap.
@@ -447,13 +447,15 @@ collected neighbour counts too.
   sampled at only two of the same distances (gaps of 3 and 6 tiles), and at both the click lands one
   tick after the item; tsps's click in turn landed one tick before live's click at four of the five
   distances it was measured at. The Wiki states the rule outright ("this saves 1 tick on each
-  interaction"). The waterfall's own two paths are left alone: no capture measures them.
+  interaction"). The waterfall's op 1 path is sampled (clicks at 1225 and 1244 of the reference raid) and
+  the item-on path is not; neither is changed.
 - A spill is a chat-filtered **spam** line, as all ten live samples are, not a normal game message.
 
-**Zebak.** The roar's acid follows the rocks: live wets the three tiles east of every rock it throws
-(18 of 18 over two roars), so the pools are derived from the rocks picked instead of a fixed table that
-fitted one layout. Its ten sounds are the scream's seven (5860 5836 5845 5904 5838 5851 5863, at their
-own delays) and three tremors at +3/+5/+7; tsps played two of the ten.
+**Zebak.** The roar's pools stay the iteration's fixed tiles plus a few at random: at 1431 of the
+reference raid the first roar's six sounded pools are exactly the table's, and the tiles east of its rocks
+are wet a tick later by the pools' own spread (1432, and 1561 for the second roar). Its thirteen sounds are
+the scream's seven (5860 5836 5845 5904 5838 5851 5863, at their own delays) and three tremors at
++3/+5/+7, each at delay 1 beside the hydra's 4089 on its own tick; tsps played two of the thirteen.
 
 - The tidal wave slides: a row is added on its start row facing the way it travels, moves by teleport a
   tile a tick and never plays a walk, and turns bloody only on a bleeding player's own splatter, never
@@ -470,11 +472,14 @@ own delays) and three tremors at +3/+5/+7; tsps played two of the ten.
   either roar catches (`hit id=17 value=5` at the wave, `del` the tick after); the queue's pending damage
   landed after the jug had left the world and was dropped, which is why neither showed.
 - The second rock special throws on its own tick and lands its rocks, jugs and pools together at R+5,
-  where the first waits a tick, lands its quick rock at R+4 and the rest with the jugs and pools at R+6.
+  where the first waits a tick, lands every rock but the last at R+4 (two of three at 1426, one of two in
+  `235/03431`) and the last with the jugs and pools at R+6.
   His throw projectiles start 100/128ths into their tile, as live's do.
-- The jugs and pools land on the tail-call tick itself, not the one after it; blood spells start at
+- The tidal-wave special throws its jugs and pools on its own tick with 9624 and 5908 (1374 and 1480 of
+  the reference raid; a tick later in the older captures) and they land on the tail-call tick itself five
+  ticks on, not the one after it; blood spells start at
   S+40 and no special pauses their countdown; his barrage heal shows the amount he actually regained.
-- The roar's first rock lands on T+4; `later()` registered inside another tick's callback runs a tick
+- The roar's quick rocks land on T+4; `later()` registered inside another tick's callback runs a tick
   after the numbers suggest, which is why the block had drifted. Everything the roar does after itself -
   the dust, the three waves' hits, the crumble, the clear and the special's end - is anchored on the
   roar's own tick rather than on the special's start, so the second roar is 26 ticks in rather than 33.
@@ -482,8 +487,9 @@ own delays) and three tremors at +3/+5/+7; tsps played two of the ten.
   break graphic (2191) have something to play on. Both it and a jug show their damage as live's own
   splat id 17.
 - His hit sound carries ten tiles, not fourteen; he holds one facing at the arena from his add tick
-  instead of a compass point, as live does; and the dead form is set on the completion's tick with both
-  bodies removed six ticks later, as live removes them.
+  instead of a compass point, as live does; and the dead form is set on the completion's tick. Both
+  bodies then stay until the players leave: live's `del` comes with each player's own exit (1717 after
+  `opnpc3` at 1714, with the old instance's coordinates; 204 after 200 in `235/03431`).
 - The roar's dust covers the island's walkable floor rather than the bounding box around it. The filter
   is what the room controls; live's 275 tiles is the count it aims at, untested against the real map.
 

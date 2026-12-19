@@ -5316,16 +5316,17 @@ function clippedCore(blocked = []) {
   return { ...core, RegionManager: { ...core.RegionManager, blocked: (location) => walls.has(`${location.getX()},${location.getY()}`) } };
 }
 
-test('a spear hurts only the column its own trap guards, not the five tiles of its row', () => {
+test('a spear hurts the whole row it covers, the trap’s own column and the far side alike', () => {
   const { Room } = roomUnit('../plugins/minigames/toa/Crondis.TombsOfAmascut', 'CRONDIS_PUZZLE');
-  // (3929,5296) is the east spear of the row at x 3925; west it stands at 3927 and its five rows
-  // are 5293..5301. Live converts 9.4% of a row's exposures, and only from the trap's own column.
+  // (3929,5296) is the east spear of the row at x 3925 and the corridor runs 3927..3931; its five rows
+  // are 5293..5301. Live hits on the far side of a row as well as the trap's own column (25 of 42 classified
+  // hits are off it: 223/00014 tick 192, a player on x 3931).
   const hitsAt = (x, y) => {
     const player = roomPlayerSeen('c', x, y);
     const room = Object.assign(Object.create(Room.prototype), {
       recentHits: new Map(), water: new Map(), raid: { failTask() {} },
       challengePlayers: () => [player], maxHit: (base) => base,
-      soundAt() {}, animateLoc() {}, later() {},
+      soundAt() {}, areaSound() {}, animateLoc() {}, later() {},
     });
     for (let phase = 0; phase < 10; phase++) {
       player.seen.hits = 0;
@@ -5335,11 +5336,9 @@ test('a spear hurts only the column its own trap guards, not the five tiles of i
     return false;
   };
   assert.equal(hitsAt(3929, 5296), true, "the trap's own column");
-  // Live's corpus never shows a player walking a row's middle columns past a trap, so the width is
-  // what the one-column readings support, not a measured exclusion: only the trap's own column
-  // is left armed, and a row's far half converts 5.8% on live against 43.6% on the trap's column.
-  assert.equal(hitsAt(3931, 5296), false, 'four tiles along the row, outside the column the corpus supports');
-  assert.equal(hitsAt(3927, 5296), false, "another statue's tile: this y belongs to the trap at x 3929");
+  assert.equal(hitsAt(3931, 5296), true, 'four tiles along the row: live hits there too');
+  assert.equal(hitsAt(3926, 5296), false, 'outside the corridor');
+  assert.equal(hitsAt(3929, 5292), false, 'a y no trap row is on');
 });
 
 test("a trap's hit plays the pose of what the player is holding", () => {
@@ -5394,24 +5393,29 @@ test('a spill is a filtered spam line, as live sends it in ten of ten captures',
   assert.equal(room.waterOf(player), 50, 'half of it goes');
 });
 
-test("a roar's pools follow the rocks it throws: every tile east of one is wet", () => {
-  const { Room } = roomUnit('../plugins/minigames/toa/Zebak.TombsOfAmascut', 'CRONDIS_BOSS', clippedCore());
-  const room = Object.assign(Object.create(Room.prototype), {
-    freeTiles: () => [], raid: { area: {}, players: [], failTask() {} },
-  });
-  // Live's first roar: 3 rocks, and all nine of their east tiles carry acid an hour later.
-  const rocks = [{ x: 3927, y: 5406 }, { x: 3927, y: 5408 }, { x: 3929, y: 5407 }];
-  const pools = room.roarPools(rocks, [], [0, 0]);
-  for (const rock of rocks) {
-    for (let dx = 1; dx <= 3; dx++) {
-      assert.ok(pools.some((tile) => tile.x === rock.x + dx && tile.y === rock.y),
-        `(${rock.x + dx},${rock.y}) is behind the rock at (${rock.x},${rock.y})`);
-    }
+test("a roar's pools are the iteration's fixed tiles, wherever its rocks fell", () => {
+  const { Room, Shared } = roomUnit('../plugins/minigames/toa/Zebak.TombsOfAmascut', 'CRONDIS_BOSS', clippedCore());
+  const original = Shared.tileProjectile;
+  const thrown = [];
+  Shared.tileProjectile = (area, from, to, id) => { thrown.push({ id, tile: [to.getX(), to.getY()] }); return 5; };
+  try {
+    const room = Object.assign(Object.create(Room.prototype), {
+      roarsDone: 0, boulders: [], jugs: new Set(), later() {}, soundAt() {}, raid: { area: {}, players: [], failTask() {} },
+      freeTiles: () => [],
+      pickBoulders: () => [{ x: 3927, y: 5406 }, { x: 3927, y: 5408 }, { x: 3929, y: 5407 }],
+    });
+    room.throwBoulders();
+  } finally {
+    Shared.tileProjectile = original;
   }
-  assert.equal(pools.length, 9, 'three behind each of the three');
+  // At 1431 of the reference raid the first roar's sounded pools are exactly these six (plus nine at random),
+  // and the tiles east of its three rocks are wet only a tick later, by the pools' own spread.
+  const pools = thrown.filter(({ id }) => id !== 2172 && id !== 2173).map(({ tile }) => tile.join(',')).sort();
+  assert.deepEqual(pools, ['3929,5406', '3929,5409', '3929,5412', '3931,5405', '3931,5408', '3931,5411'],
+    'the six fixed tiles, and none of the tiles behind a rock');
 });
 
-test("the Great Roar plays live's ten sounds, not two", () => {
+test("the Great Roar plays live's thirteen sounds, not two", () => {
   const { Room } = roomUnit('../plugins/minigames/toa/Zebak.TombsOfAmascut', 'CRONDIS_BOSS');
   const player = roomPlayerSeen('c', 3930, 5408);
   const queue = roomTicks();
@@ -5421,14 +5425,19 @@ test("the Great Roar plays live's ten sounds, not two", () => {
     challengePlayers: () => [player], later: queue.later.bind(queue),
     throwBoulders: () => true, screamDust() {}, scream() {}, graphic() {}, shakeCameras() {},
     zebak: roomNpcSeen(11730, 3918, 5404), tail: roomNpcSeen(11731, 3909, 5403),
-    soundAll: (id) => sounds.push(id),
+    soundAll: (id, delay = 0) => sounds.push([id, delay]),
   });
   room.boulderSpecial();
   queue.run();
-  for (const [id] of [[5860], [5836], [5845], [5904], [5838], [5851], [5863], [5829], [5881], [5888]]) {
-    assert.ok(sounds.includes(id), `${id} is a sound of the roar`);
+  const ids = sounds.map(([id]) => id);
+  for (const id of [5860, 5836, 5845, 5904, 5838, 5851, 5863, 5829, 5881, 5888, 4089]) {
+    assert.ok(ids.includes(id), `${id} is a sound of the roar`);
   }
-  assert.equal(sounds.length, 10, 'the seven at the scream and the three after it');
+  // Each tremor goes out at delay 1 with the hydra's 4089 (loops 0) on the same tick: 930108 at 1459, 1461
+  // and 1463, and again at 1584, 1586 and 1588.
+  for (const id of [5829, 5881, 5888]) assert.deepEqual(sounds.find(([sent]) => sent === id), [id, 1], `${id} at delay 1`);
+  assert.equal(ids.filter((id) => id === 4089).length, 3, 'one 4089 with each tremor');
+  assert.equal(sounds.length, 13, 'the seven at the scream, the three tremors and their three 4089s');
 });
 
 test('blood spells start at S+40 and a special does not pause them', () => {
@@ -5619,8 +5628,8 @@ test("his hit sound is heard ten tiles away, as live's is", () => {
   assert.equal(sounds[0].at(-1), 10, 'across ten tiles, not fourteen');
 });
 
-test('the jugs and pools land on the tail-slam tick itself', () => {
-  const { Room } = roomUnit('../plugins/minigames/toa/Zebak.TombsOfAmascut', 'CRONDIS_BOSS', clippedCore());
+test('the jugs and pools are thrown on the special’s own tick and land on the tail-slam tick', () => {
+  const { Room, Shared } = roomUnit('../plugins/minigames/toa/Zebak.TombsOfAmascut', 'CRONDIS_BOSS', clippedCore());
   const player = roomPlayerSeen('c', 3930, 5408);
   const queue = roomTicks();
   const events = [];
@@ -5634,14 +5643,27 @@ test('the jugs and pools land on the tail-slam tick itself', () => {
     spawnJugs: () => events.push(['jugs', queue.current]),
   });
   room.zebak.performAnimation = (animation) => events.push([animation.getId(), queue.current]);
-  room.waveSpecial();
-  queue.run();
+  const original = Shared.tileProjectile;
+  const thrown = [];
+  Shared.tileProjectile = () => { thrown.push(queue.current); return 5; };
+  try {
+    room.waveSpecial();
+    queue.run();
+  } finally {
+    Shared.tileProjectile = original;
+  }
+  // Rev 243: 9624, the projectiles and 5908 all on 1374, and the landing on the tail call at 1379 (again
+  // 1480 and 1485); 223 had the throws a tick after the animation.
+  const shoot = events.find(([what]) => what === 9624);
+  assert.ok(thrown.length > 0 && shoot, 'the special throws');
+  assert.deepEqual([...new Set(thrown)], [shoot[1]], 'every projectile on the animation’s own tick');
   const call = events.find(([what]) => what === 9630);
   const pools = events.find(([what]) => what === 'pools');
   const jugs = events.find(([what]) => what === 'jugs');
   assert.ok(call && pools && jugs, 'the call, the pools and the jugs all happen');
   assert.equal(pools[1], call[1], 'the pools land with the call');
   assert.equal(jugs[1], call[1], 'and so do the jugs');
+  assert.equal(call[1] - shoot[1], 5, 'five ticks after the throw');
 });
 
 test("the scream's dust covers the island's floor and nothing beyond it", () => {
@@ -5671,7 +5693,7 @@ test('Zebak is faced at the arena on his add tick, not at a compass point', () =
   assert.equal(room.zebak.face, 4, 'the spawn angle stays east');
 });
 
-test('the dead form and the completion share a tick, and the body goes six ticks later', () => {
+test('the dead form and the completion share a tick, and the bodies stay for the players to leave', () => {
   const { Room } = roomUnit('../plugins/minigames/toa/Zebak.TombsOfAmascut', 'CRONDIS_BOSS');
   const queue = roomTicks();
   const zebak = roomNpcSeen(11730, 3918, 5404);
@@ -5685,14 +5707,13 @@ test('the dead form and the completion share a tick, and the body goes six ticks
   });
   room.died();
   queue.run();
-  const done = events.find(([what]) => what === 'complete');
-  const gone = events.find(([what]) => what === 'gone');
-  assert.ok(done, 'the room completes');
-  assert.ok(gone, 'and both bodies are removed, rather than despawned by something else');
+  assert.ok(events.some(([what]) => what === 'complete'), 'the room completes');
   assert.deepEqual(zebak.seen.transforms, [11733], "live's dead body");
   assert.deepEqual(tail.seen.transforms, [11734], "and its dead tail");
-  assert.equal(gone[1] - done[1], 6, 'the body stays six ticks after the completion, not nineteen');
-  assert.equal(room.npcs.size, 0, 'and then it is gone');
+  // Live's `del` for both comes with the player's own exit (1717, three ticks after `opnpc3` at 1714, with
+  // the old instance's coordinates; 235/03431 the same), not from a timer six ticks after the completion.
+  assert.equal(events.some(([what]) => what === 'gone'), false, 'and nothing removes them on a timer');
+  assert.equal(room.npcs.size, 2, 'so a player still in the arena sees them');
 });
 
 test("a rolling jug's glide is a whole tile long, with the angle it travels", () => {
@@ -5821,11 +5842,12 @@ test('the second rock special throws on its own tick and lands all of it at R+5'
     const first = runFor(0);
     const second = runFor(1);
     const rocks = (run) => run.projectiles.filter(({ id }) => id === 2172);
-    // Live 1425: thrown at R+1, the quick rock lands at R+4 and the third at R+6. 1555: thrown at
-    // R+0 and all three land with the jugs and pools at R+5 (round 1 reused the first's timing).
+    // Live 1426: thrown at R+1, the two quick rocks land at R+4 and the third at R+6 (two of three at 90
+    // cycles; one of two in 235/03431). 1555: thrown at R+0 and all three land with the jugs and pools
+    // at R+5 (round 1 reused the first's timing).
     assert.deepEqual([...new Set(first.projectiles.map(({ tick }) => tick))], [1], 'the first throws a tick in');
     assert.deepEqual([...new Set(second.projectiles.map(({ tick }) => tick))], [0], 'the second on its own tick');
-    assert.deepEqual(rocks(first).map(({ options }) => options.duration), [60, 120, 120], 'one quick rock, 90 cycles with the 30 delay');
+    assert.deepEqual(rocks(first).map(({ options }) => options.duration), [60, 60, 120], 'every rock but the last is quick, 90 cycles with the 30 delay');
     assert.deepEqual(rocks(second).map(({ options }) => options.duration), [120, 120, 120], 'all three fly 150');
     for (const run of [first, second]) {
       for (const { options } of run.projectiles) {
@@ -5835,8 +5857,8 @@ test('the second rock special throws on its own tick and lands all of it at R+5'
       }
     }
     const landed = (run) => run.events.map(([what, tick]) => [what, tick]);
-    assert.deepEqual(landed(first), [['rock', 4], ['rock', 6], ['rock', 6], ['pools', 6], ['jugs', 6]],
-      'the first: T+4, then the rest with the jugs and pools at T+6');
+    assert.deepEqual(landed(first), [['rock', 4], ['rock', 4], ['rock', 6], ['pools', 6], ['jugs', 6]],
+      'the first: the quick rocks at T+4, then the last with the jugs and pools at T+6');
     assert.deepEqual(landed(second), [['rock', 5], ['rock', 5], ['rock', 5], ['pools', 5], ['jugs', 5]],
       'the second: everything at once, at R+5');
   } finally {

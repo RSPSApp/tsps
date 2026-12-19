@@ -21,26 +21,26 @@
  * - Bite: 9620/9621, the hit at T+1 (227/01838 tick 420 and three more).
  * - Acid: the hitsplat is poison's (65), "You have been poisoned!" with it. It ramps: 5-16 at first,
  *   up to 29 in a few ticks at the damage cap, 6, 4, 7 at raid level 310 (227/00553 tick 10020).
- * - Tidal waves (223/00014 T=390): seq 9624 alone at T, throws at T+1 with 5908, tail slam T+5 with
- *   the jugs and pools landing on that same tick, rock falls with shake, pillars, sounds T+7, rows
+ * - Tidal waves (223/00014 T=390): seq 9624 at T, and at rev 243 the throws and 5908 on T as well (1374,
+ *   1480; 223 had them a tick later), tail slam T+5 with the jugs and pools landing on that same tick, rock falls with shake, pillars, sounds T+7, rows
  *   T+14/21/28 of 21 tiles at 1 a tick, 25 ticks each, next attack T+15. Each row is added on the row
  *   it starts from, facing the way it travels, and slides a tile a tick by teleport: it never walks,
  *   and nothing is bloody at spawn (both live waves). Always south first (35 of 35). The gap: 3 tiles
  *   at path 0-1, 2 at 2-3, 1 at 4+ (all 44; 227/01757 tick 24326), rolled for each row. A hit pushes
  *   3 tiles (18 samples), or from the edge into the water, always landing on y 5420 / 5396.
- * - Great Roar (223/00014 T=437): throws at T+1, first rocks T+4, the rest with jugs and pools T+6,
+ * - Great Roar (223/00014 T=437): throws at T+1, the quick rocks T+4, the last with jugs and pools T+6,
  *   autos at T+10, 9628/9629 with the roar's seven sounds at T+33 and three tremors at +3/+5/+7, dust
  *   at T+36/38/40, hits a tick later: rocks 50, and the first breaks every jug (each showing 5);
  *   rocks go at T+42 (7717) and T+45 (2191). The roar is a timer on the special, not a count of his
  *   attacks: R+31 for the first and R+26 for the second at his 6-tick interval (19 and 9 samples),
  *   R+33 and R+29 at 7 and 5, so 19 + 2 x interval and 14 + 2 x, and everything after it runs from
  *   it. The second rock special throws on its own tick (R+0) and lands its rocks, jugs and pools
- *   together at R+5; the first throws at R+1 and its quick rock lands a tick before the rest.
- * - Jugs land on fixed tiles for each iteration (ROAR_FIRST etc: 37, 7, 35 and 5 specials), with 2 or
+ *   together at R+5; the first throws at R+1 and its rocks but the last land two ticks before the rest.
+ * - Jugs and pools land on fixed tiles for each iteration (ROAR_FIRST etc: 37, 7, 35 and 5 specials; at
+ *   1431 the six fixed pools exactly, plus nine at random), with 2 or
  *   3 rocks in the first roar's chain (x 3927-3929, y 5405-5411, north by 1, wrapping) and the
- *   second's (x 3932-3934, y 5403-5413, south by 1-2). The roar's pools are the three tiles east of
- *   each rock it throws plus a few at random: every one of the six rocks' safe tiles was wet in both
- *   live roars. A pushed jug rolls 11 tiles (45 rolls), one tile a tick by exact_move with the angle
+ *   second's (x 3932-3934, y 5403-5413, south by 1-2). The tiles east of a rock are wet a tick later by
+ *   the pools' own spread (1432, 1561). A pushed jug rolls 11 tiles (45 rolls), one tile a tick by exact_move with the angle
  *   it travels - a diagonal push included. A broken jug throws 2193 over its whole area from a helper
  *   (11745) and clears a tick later.
  * - Blood: 377 on two tiles at S, the barrage or clouds at S+3, its hit S+4 and his heal at S+3, as a
@@ -119,7 +119,7 @@ const WATER_ROW = { NORTH: 5420, SOUTH: 5396 };
 const WAVE_PUSH_TILES = 3;
 /**
  * NPC spawn angles (Direction ids: 0 north-west, 1 north, 2 north-east, 3 west, 4 east, 6 south).
- * Live's wave rows face the way they travel and his own body `east`; the tail's is not measured.
+ * Live's wave rows face the way they travel and his own body and his tail `east` (1302).
  */
 const NORTH = 1;
 const SOUTH = 6;
@@ -160,8 +160,10 @@ const SOUND_DELAY = { SPLIT: 120, IMPACT: 90, POISON_LAND: 1 };
 const SOUND_RADIUS = { ZEBAK_HIT: 10, JUGS: 15, BOULDER_LAND: 5, POISON_LAND: 15 };
 /** The Great Roar's own sounds [id, client cycles], as both live roars send them at the scream. */
 const ROAR_SOUNDS = [[5860, 16], [5836, 20], [5845, 32], [5904, 69], [5838, 70], [5851, 79], [5863, 260]];
-/** The three tremors after it [id, ticks after the scream]. */
+/** The three tremors after it [id, ticks after the scream], each at delay 1 beside `ROAR_TREMOR_RUMBLE` on its tick. */
 const ROAR_TREMORS = [[5829, 3], [5881, 5], [5888, 7]];
+/** The hydra's ranged-attack synth (4089, loops 0) live sends with each tremor: 13 sounds in a roar, not 10. */
+const ROAR_TREMOR_RUMBLE = 4089;
 /**
  * The roar's own tick from the special's start: a timer, not a count of his attacks. Live's first
  * roar is R+31 and its second R+26 at his 6-tick interval (19 and 9 samples), R+33 at 7 and R+29 at
@@ -170,14 +172,10 @@ const ROAR_TREMORS = [[5829, 3], [5881, 5], [5888, 7]];
 const SCREAM_AFTER = { FIRST: 19, SECOND: 14 };
 /** What the roar does after its own tick, the same in both of live's roars. */
 const ROAR_AFTER = { DUST: [3, 5, 7], CRUMBLE: 9, CLEARED: 12, END: 25 };
-/** How many of a rock's east tiles a roar always wets (every one of live's 18 is covered). */
-const POOLS_EAST_OF_ROCK = 3;
 /** A heal splat on him: live's `hit id=6`, twice the barrage that healed him with Arterial Spray. */
 const HEAL_SPLAT = 6;
 /** Live's splat on a rock or a jug: `hit id=17`, 50 on a rock and 5 on a jug. */
 const NPC_SPLAT = 17;
-/** Live keeps the dead bodies on screen six ticks after the completion (1711 -> 1717). */
-const DEAD_BODY_TICKS = 6;
 /** What a jug shows taking when it rolls into a rock or the first scream wave catches it. */
 const JUG_SHATTER_DAMAGE = 5;
 /** The falling rocks' sounds [id, delay] (223/00014 tick 397). */
@@ -186,12 +184,13 @@ const WAVE_ROCK_SOUNDS = [[1678, 0], [5882, 0], [5843, 200], [5852, 200], [5852,
 // Where each iteration's jugs and pools land: fixed tiles, plus some pools at random (37, 7, 35 and 5 specials).
 const ROAR_JUG_COUNT = [6, 8];
 const ROAR_FIRST = {
-  // (3929,5406) is live's own: the jug that lets a player clear the acid behind the x3927 rocks.
-  jugs: [[3940, 5409], [3939, 5407], [3929, 5403], [3931, 5402], [3938, 5414], [3936, 5406], [3939, 5413], [3939, 5402], [3929, 5414], [3940, 5408], [3929, 5406]],
+  jugs: [[3940, 5409], [3939, 5407], [3929, 5403], [3931, 5402], [3938, 5414], [3936, 5406], [3939, 5413], [3939, 5402], [3929, 5414], [3940, 5408]],
+  pools: [[3929, 5406], [3929, 5409], [3929, 5412], [3931, 5405], [3931, 5408], [3931, 5411]],
   rocks: { minX: 3927, maxX: 3929, minY: 5405, maxY: 5411 },
 };
 const ROAR_SECOND = {
   jugs: [[3940, 5406], [3932, 5414], [3940, 5409], [3936, 5414], [3931, 5412], [3937, 5402], [3935, 5401], [3931, 5407]],
+  pools: [[3934, 5404], [3934, 5410], [3936, 5403], [3936, 5406], [3936, 5409], [3936, 5412], [3934, 5407], [3934, 5413]],
   rocks: { minX: 3932, maxX: 3934, minY: 5403, maxY: 5413 },
 };
 const ROAR_EXTRA_POOLS = [2, 10];
@@ -847,7 +846,7 @@ class ZebakRoom extends Raid.Room {
     if (first) this.later(1, throwing);
     else throwing();
     // The scream is seven sounds with their own delays, then three tremors at +3, +5 and +7
-    // (both live roars, identical); tsps sent two of the ten.
+    // (both live roars, identical), each tremor at delay 1 with the hydra's 4089 on its tick: thirteen in all.
     this.later(scream, () => {
       if (!this.roaring) return;
       this.zebak.performAnimation(new Animation(ANIMATION.SCREAM));
@@ -857,7 +856,9 @@ class ZebakRoom extends Raid.Room {
     });
     for (const [id, after] of ROAR_TREMORS) {
       this.later(scream + after, () => {
-        if (this.roaring) this.soundAll(id);
+        if (!this.roaring) return;
+        this.soundAll(ROAR_TREMOR_RUMBLE);
+        this.soundAll(id, 1);
       });
     }
     // The dust, the three waves that hit a tick after each, the crumble and the clear are anchored
@@ -899,14 +900,16 @@ class ZebakRoom extends Raid.Room {
     const boulders = this.pickBoulders(plan);
     if (!boulders) return false;
     const jugs = Shared.shuffle(plan.jugs).slice(0, Shared.random(ROAR_JUG_COUNT[0], ROAR_JUG_COUNT[1])).map(asTile);
-    const pools = this.roarPools(boulders, jugs, ROAR_EXTRA_POOLS);
+    const pools = this.pickPools(plan.pools, ROAR_EXTRA_POOLS, [...jugs, ...boulders]);
     const from = Shared.loc(PROJECTILE_START);
     this.soundAt(SOUND.JUGS, JUG_SOUND_TILE, SOUND_RADIUS.JUGS);
     for (const tile of pools) Shared.tileProjectile(this.area, from, Shared.loc(tile, 0), Shared.randomOf(PROJECTILE.POISON), THROW);
     for (const tile of jugs) Shared.tileProjectile(this.area, from, Shared.loc(tile, 0), PROJECTILE.JUG, THROW);
-    // The first special's quick rock flies 90 cycles, three ticks, and the rest 150; the second's
-    // all fly 150 and land together (live 1425/1429/1431 against 1555/1560).
-    boulders.forEach((tile, index) => Shared.tileProjectile(this.area, from, Shared.loc(tile, 0), PROJECTILE.BOULDER, first && index === 0 ? THROW_FAST : THROW));
+    // The first special's rocks but the last fly 90 cycles, three ticks, and the last 150 with the jugs and
+    // pools (two of three at 1426 and 1429/1431; one of two in 235/03431); the second's all fly 150 and
+    // land together (1555/1560).
+    const quick = first ? boulders.slice(0, -1) : [];
+    boulders.forEach((tile, index) => Shared.tileProjectile(this.area, from, Shared.loc(tile, 0), PROJECTILE.BOULDER, quick.includes(tile) ? THROW_FAST : THROW));
 
     const placeRock = (tile) => {
       const boulder = this.spawn(NpcIdentifiers.COL_00FFFF_BOULDER_COL_4, { ...tile, z: 0 }, { scale: false, points: 0 });
@@ -929,15 +932,15 @@ class ZebakRoom extends Raid.Room {
         }
       }
     };
-    // From the throw's own tick: the first special's quick rock lands on T+4 and the rest on T+6
-    // with the jugs and pools, as live's do; the second's throw is already on its own tick (R+0),
-    // and its rocks, jugs and pools all land together on R+5 (live 1425/1429/1431 and 1555/1560).
+    // From the throw's own tick: the first special's quick rocks land three ticks on and the last rock
+    // five on with the jugs and pools, as live's do; the second's throw is already on its own tick (R+0),
+    // and its rocks, jugs and pools all land together on R+5 (1426/1429/1431 and 1555/1560).
     const landEverything = () => {
-      (first ? boulders.slice(1) : boulders).forEach(placeRock);
+      boulders.filter((tile) => !quick.includes(tile)).forEach(placeRock);
       for (const tile of pools) this.addPoison(tile, true);
       this.spawnJugs(jugs);
     };
-    if (first) this.later(3, () => placeRock(boulders[0]));
+    if (quick.length > 0) this.later(3, () => quick.forEach(placeRock));
     this.later(5, landEverything);
     return true;
   }
@@ -1003,29 +1006,7 @@ class ZebakRoom extends Raid.Room {
     return picks.length > 0 ? picks : null;
   }
 
-  /**
-   * The pools a roar leaves: live wets the tiles east of every rock it throws - all 18 of the six
-   * rocks in two roars, 15 of them by that roar's own pools - so they follow the rocks picked, then
-   * a few more at random. The fixed table this replaces fitted one rock layout and left the safe
-   * tiles behind another dry (3 of 9 on tsps). A tile a jug already stands on is left alone: a jug
-   * covers it, so it is not one of the safe tiles a player needs dry.
-   */
-  roarPools(boulders, jugs, extra) {
-    const pools = [];
-    const taken = [...boulders, ...jugs];
-    for (const rock of boulders) {
-      for (let dx = 1; dx <= POOLS_EAST_OF_ROCK; dx++) {
-        const tile = { x: rock.x + dx, y: rock.y };
-        if (taken.some((other) => other.x === tile.x && other.y === tile.y)) continue;
-        if (!Shared.floorFree(this.area, Shared.loc(tile, 0))) continue;
-        pools.push(tile);
-        taken.push(tile);
-      }
-    }
-    return pools.concat(this.freeTiles(GROUND_MIN, GROUND_MAX, taken).slice(0, Shared.random(extra[0], extra[1])));
-  }
-
-  /** The wave special's pools are the iteration's fixed tiles and some at random, off its jugs. */
+  /** A special's pools are the iteration's fixed tiles and some at random, off its jugs and rocks. */
   pickPools(fixed, extra, exclude) {
     const pools = fixed.map(asTile).filter((tile) => !exclude.some((other) => other.x === tile.x && other.y === tile.y));
     return pools.concat(this.freeTiles(GROUND_MIN, GROUND_MAX, [...exclude, ...pools]).slice(0, Shared.random(extra[0], extra[1])));
@@ -1154,11 +1135,11 @@ class ZebakRoom extends Raid.Room {
     const pools = this.pickPools(WAVE_POOLS[Math.min(this.wavesDone, WAVE_POOLS.length - 1)], WAVE_EXTRA_POOLS, jugs);
     this.wavesDone++;
     const from = Shared.loc(PROJECTILE_START);
-    this.later(1, () => {
-      this.soundAt(SOUND.JUGS, JUG_SOUND_TILE, SOUND_RADIUS.JUGS);
-      for (const tile of pools) Shared.tileProjectile(this.area, from, Shared.loc(tile, 0), Shared.randomOf(PROJECTILE.POISON), THROW);
-      for (const tile of jugs) Shared.tileProjectile(this.area, from, Shared.loc(tile, 0), PROJECTILE.JUG, THROW);
-    });
+    // Thrown on the special's own tick with 9624 and 5908 (rev 243: 1374, and 1480), and they land on the
+    // tail call five ticks later (1379, 1485): a 150-cycle flight.
+    this.soundAt(SOUND.JUGS, JUG_SOUND_TILE, SOUND_RADIUS.JUGS);
+    for (const tile of pools) Shared.tileProjectile(this.area, from, Shared.loc(tile, 0), Shared.randomOf(PROJECTILE.POISON), THROW);
+    for (const tile of jugs) Shared.tileProjectile(this.area, from, Shared.loc(tile, 0), PROJECTILE.JUG, THROW);
     const south = this.wavesSouth;
     this.later(5, () => {
       this.zebak.performAnimation(new Animation(ANIMATION.CALL_WAVE));
@@ -1305,14 +1286,9 @@ class ZebakRoom extends Raid.Room {
     this.later(DEATH_FORM_TICKS, () => {
       this.zebak.setNpcTransformationId(NpcIdentifiers.ZEBAK_4);
       this.tail.setNpcTransformationId(NpcIdentifiers.ZEBAKS_TAIL_2);
+      // The dead body and tail stay until the players leave: live's `del` comes with each player's own exit
+      // (1717 after `opnpc3` at 1714, with the old instance's coordinates), not from a timer.
       this.complete();
-      // Live leaves the dead body and tail on screen for six ticks after the completion (1711 ->
-      // 1717); the room used to keep them until the raid moved on, nineteen ticks later. Registered
-      // after `complete()`, which cancels the room's earlier tasks.
-      const bodies = [this.zebak, this.tail];
-      this.later(DEAD_BODY_TICKS, () => {
-        for (const npc of bodies) if (this.npcs.has(npc)) this.despawn(npc);
-      });
     });
   }
 

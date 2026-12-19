@@ -16,8 +16,10 @@
  * - Spears: each statue's own phase in a 10 tick cycle, counted from "Challenge started" (231/00389,
  *   every statue, 43 cycles; 223/00014 ticks 248-258 agrees). 9563 at the phase; the spear 9565 and
  *   sound 6493 (radius 5, delay 14) 3 ticks on, 9562 again at 6 and 7. It hurts for the 3 ticks after
- *   the spear, on the one column its own trap guards and no other: 45 of the 479 row-exposures in 46
- *   live rooms (9.4%), 17 of 39 on the trap's column against 25 of 430 off it (7.5x).
+ *   the spear, across all 5 tiles of its row (96 of 110 hits; dx 0 and 4 from either side; last tick's tile).
+ *   Live hits on the row's far side as well as the trap's own column (25 of the 42 classified hits in 46 live
+ *   rooms are off it, 223/00014 tick 192 among them), so the room keeps the whole row; why live converts only
+ *   9.4% of the row's exposures is not explained by where on it the player stands.
  * - Waterfalls: refill by party size: 1: 129 (223/00014), 3: 29 (48 samples), 5: 19 (11), 6: 14 (29),
  *   8: 4 (15). Filling: anim 827 and 6522 delayed 10. A fill below half energy gives 25% more and
  *   "While you're there..." (223/00014 ticks 186, 319: 47% and 17%; not at 51% or 72%).
@@ -74,8 +76,8 @@ const SPEAR_ROWS = [{ x: 3925, y: 5293 }, { x: 3939, y: 5293 }, { x: 3925, y: 52
 /** Each statue's phase in the 10 tick cycle from "Challenge started": five west, five east, south to north (231/00389). */
 const SPEAR_PHASES = [[3, 5, 7, 9, 1, 3, 5, 7, 9, 1], [5, 8, 1, 4, 7, 5, 8, 1, 4, 7], [5, 4, 4, 3, 3, 5, 5, 4, 4, 3], [4, 5, 6, 7, 8, 8, 7, 6, 5, 4]];
 const SPEAR_CYCLE = 10;
-/** Where the spear stands from its row's statue: the column its trap guards, the only one it hurts. */
-const SPEAR_COLUMN = { WEST: 2, EAST: 4 };
+/** A spear covers its whole corridor: this many tiles from the row's statue. */
+const SPEAR_REACH = { FROM: 2, TO: 6 };
 // The corners crocodiles come in by, picked when the room is built; each has two wall openings
 // (toa_wall02_crocodiles04), there from the start (223/00014 tick 135; 227/01838 tick 150, all four).
 const CROCODILE_WALL = 45434;
@@ -429,24 +431,26 @@ class CrondisPuzzleRoom extends Raid.Room {
         for (let y = 0; y < 5; y++) {
           const tileY = row.y + y * 2 + (east ? 1 : 0);
           const statue = { x: row.x + (east ? 7 : 0), y: tileY };
-          const spear = { x: row.x + (east ? SPEAR_COLUMN.EAST : SPEAR_COLUMN.WEST), y: tileY };
+          const spear = { x: row.x + (east ? 4 : 2), y: tileY };
           const face = east ? 0 : 2;
           const since = (phase - SPEAR_PHASES[index][y + (east ? 5 : 0)] + SPEAR_CYCLE) % SPEAR_CYCLE;
           if (since === 0) this.animateLoc(SPEAR_STATUE, statue, face, ANIMATION.MOUTH);
           else if (since === 3) {
             this.animateLoc(SPEAR_STATUE + 1, spear, face, ANIMATION.SPEAR);
             this.soundAt(SOUND.SPEAR, spear, SOUND_RADIUS.SPEAR, { delay: SOUND_DELAY.SPEAR });
-          } else if (since === 4 || since === 5) active.push(spear);
+          } else if (since === 4 || since === 5) active.push({ row, y: tileY });
           else if (since === 6) {
             this.animateLoc(SPEAR_STATUE + 1, spear, face, ANIMATION.SPEAR_END);
-            active.push(spear);
+            active.push({ row, y: tileY });
           } else if (since === 7) this.animateLoc(SPEAR_STATUE, statue, face, ANIMATION.SPEAR_END);
         }
       }
     });
     for (const player of this.challengePlayers()) {
       const location = player.getLocation();
-      if (active.some((spear) => location.getX() === spear.x && location.getY() === spear.y)) this.trapHit(player, "spear");
+      const caught = active.some(({ row, y }) => location.getY() === y
+        && location.getX() >= row.x + SPEAR_REACH.FROM && location.getX() <= row.x + SPEAR_REACH.TO);
+      if (caught) this.trapHit(player, "spear");
     }
   }
 

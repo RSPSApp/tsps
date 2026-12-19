@@ -91,6 +91,14 @@ const pvpFighter = {
   enter({ player, state }) {
     if (state.pvp) pvpRuntime().controller.ensureLoadout(player, state);
   },
+  // After the plan restored the bot's loadout (its `onKill` or `onDeath` "restore"): what the engine remembered of the gear it wore is stale.
+  afterRestore({ state }) {
+    if (state.pvp) state.pvp.runtimeCombatSnapshot = null;
+  },
+  // The plan is waiting to restore this bot after a kill (`onKill`): it stays put, available for a PJ, instead of seeking its next target.
+  restoreWait({ state }, waiting) {
+    if (state.pvp) state.pvp.restoreWaiting = waiting === true;
+  },
   onStart(ctx) {
     Briefing.keep(ctx);
     const S = ctx.sdk;

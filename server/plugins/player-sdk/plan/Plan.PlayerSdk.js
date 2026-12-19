@@ -82,6 +82,10 @@ function updatedPlan(current, changes = {}) {
     if (changes.trigger === null) delete plan.trigger;
     else plan.trigger = changes.trigger;
   }
+  if (changes.onKill !== undefined) {
+    if (changes.onKill === null) delete plan.onKill;
+    else plan.onKill = changes.onKill;
+  }
   if (changes.onDeath !== undefined) {
     if (changes.onDeath === null) delete plan.onDeath;
     else plan.onDeath = changes.onDeath;
@@ -217,7 +221,7 @@ function saveRun(run, { id, name, description, category } = {}) {
   const plan = {
     id, name: name ?? id, description: description ?? (base.auto ? "" : base.description ?? ""),
     ...((category ?? base.category) ? { category: category ?? base.category } : {}),
-    ...(base.trigger ? { trigger: base.trigger } : {}), ...(record.onDeath ? { onDeath: record.onDeath } : {}), rows: record.rows.map(rowOf),
+    ...(base.trigger ? { trigger: base.trigger } : {}), ...(record.onDeath ? { onDeath: record.onDeath } : {}), ...(record.onKill ? { onKill: record.onKill } : {}), rows: record.rows.map(rowOf),
   };
   return save(plan);
 }
@@ -493,7 +497,7 @@ function triggerDeps(S) {
 
 /** Once the world is up: running plans' kept rows stay full, and each run with a trigger runs it. */
 function start(S) {
-  const stopKeeper = Plans.startKeeper(S, { deployBots, removeBot: (name) => need().removeBot(name), unplay: (name) => need().unplay(name), setup: setUpPlayer });
+  const stopKeeper = Plans.startKeeper(S, { deployBots, removeBot: (name) => need().removeBot(name), unplay: (name) => need().unplay(name), setup: setUpPlayer, restore: (name) => need().restoreLoadout?.(name), restoreWait: (name, waiting) => need().restoreWait?.(name, waiting) });
   const stopTriggers = S.every(1, () => Triggers.tick(triggerDeps(S)));
   return () => {
     stopKeeper?.();

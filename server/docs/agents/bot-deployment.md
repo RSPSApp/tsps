@@ -292,6 +292,7 @@ own, may list what to do once a bot of the run is back up after dying (respawned
 | Action | What the plan does |
 | --- | --- |
 | `"regear"` | applies the row's `setup` again (`sdk.plan.setup`) |
+| `"restore"` | puts the bot back as it logged in (the loadout the host kept, full health): its rolled kit, not a new roll |
 | `{ "restock": { ...an account setup } }` | applies that setup: top up items, coins, supplies (e.g. `{ "restock": { "ensure": [["Shark", 10]] } }`) |
 | `"return"` | teleports the bot back to the row's `location` (or where the plan was deployed) |
 | `"stop"` | the bot leaves the run (logged out, or its script stopped for a named player); must be last |
@@ -301,11 +302,12 @@ own, may list what to do once a bot of the run is back up after dying (respawned
   { "script": "pvp_fighter", "count": 4, "setup": { "kit": "rune" }, "onDeath": ["regear", { "restock": { "ensure": [["Shark", 10]] } }, "return"] } ] }
 ```
 
-Without `onDeath` a death changes nothing, exactly as before. The machinery is `Plans.deathActions` / `Plans.runDeath` in
+Without `onDeath` a death changes nothing, exactly as before (the shipped PvP plans leave deaths alone: `default-pvp_fighter` has no `onDeath`; add `"onDeath": ["restore"]` to a plan to regear its fighters after a death). The machinery is `Plans.deathActions` / `Plans.runDeath` in
 `plan/Plans.PlayerSdk.js`, run by the plan keeper on the world's `player:defeated` event; a script never sets itself up and never gets
 `sdk.plan` (`tests/plan-on-death.test.cjs`). Bots no longer have a currency veto: a bot kill pays and a bot's carried coins and blood money
-drop to a bot killer as they do to any player (the old `Bots.plugin.js` handler is gone). Not changed: the pvp_fighter host's own
-"refill after a kill" (`Host.Bots.js`) stays until its loadout moves into a plan row.
+drop to a bot killer as they do to any player (the old `Bots.plugin.js` handler is gone).
+
+**What happens after a bot kills a player: `onKill` (the plan's too).** The same two places (a row, or the plan for every row without its own), a list of `"restore"` and/or `{ "restock": { ...an account setup } }`. It runs once the killer has been out of combat for 50 ticks (30 seconds) after the kill, and an attack on it puts the wait back to 50: no target, no attacker, 50 ticks since it was last attacked and no hit on its way. A script that wants to hold still meanwhile (the PvP fighter does) is told by the plan (`restoreWait`). **The PvP refill lives here now:** the shipped `plans/default/default-pvp_fighter.json` carries `"onKill": ["restore"]` for every `pvp_fighter` run, and the bots host no longer has any kill, refill or restock logic: it only keeps what a bot logged in with and puts it back when the plan asks (`Host.restoreLoadout`, the one primitive; a player the host does not run is never restored). Machinery: `Plans.killActions` / `runKill` / `runKills` (`tests/plan-on-kill.test.cjs`, the host primitive in `tests/pvp-sdk-parity.test.cjs`).
 
 **Saved bot accounts (persistent rows).** A row with `persistent: true` logs in *saved players*: the
 accounts of the script's pool (`bots:pool`, set when an account is made) that are offline and match the

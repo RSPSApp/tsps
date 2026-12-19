@@ -1,7 +1,7 @@
 "use strict";
 
 // The PvP engine the pvp_fighter script runs on: one controller for every PvP bot, the reactions
-// to a kill (avenge a killed bot, jump the next target, restock after a kill) and the fight chatter.
+// to a kill (avenge a killed bot, jump the next target, eat and pray after a kill) and the fight chatter.
 // The bots plugin hands it the bots' states; everything else it reads through sdk.
 
 const { PvpController } = require("./PvpController.BotScripts");

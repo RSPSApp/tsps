@@ -58,8 +58,8 @@ function pvpTurn({ player, state, controller, nowMs, exitWhenIdle = false }) {
   if (exitWhenIdle) {
     return "success";
   }
-  // Stay available for a PJ while the host waits to restock. Incoming fights still run above.
-  if (state.pvp.restockAt == null && nowMs >= Number(state.pvp.nextActionAt ?? 0)) {
+  // Stay available for a PJ while the plan waits to restore its loadout (`onKill`). Incoming fights still run above.
+  if (!state.pvp.restoreWaiting && nowMs >= Number(state.pvp.nextActionAt ?? 0)) {
     controller.seek({ player, state, nowMs });
   }
   if (!state.pvp.targetUsername) {

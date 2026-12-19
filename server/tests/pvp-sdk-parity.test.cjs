@@ -500,21 +500,15 @@ test("a Lunar PvP bot can actually cast Vengeance from its starting inventory", 
   }
 });
 
-test("a fighter restores its original kit once after 50 quiet ticks, restarted by an attack", (t) => {
+test("the host puts a fighter back as it logged in when the plan's onKill/onDeath asks (restoreLoadout): kit, health, prayer, special, run energy, poison", (t) => {
   const Host = require("../plugins/bots/Host.Bots");
   const [name] = Host.deploy({ script: "pvp_fighter", at: AT, params: { kit: "main_whip", fightsPerHour: 0 } });
   const entry = Host.entryOf(name);
   const bot = entry.player;
-  const victim = fighter("victim", 1);
-  t.after(() => { Host.remove(name); cleanup([bot, victim]); });
+  t.after(() => { Host.remove(name); cleanup([bot]); });
   for (let i = 0; i < 5 && !entry.ready; i++) core.World.process();
   assert.ok(entry.ready);
-  t.mock.method(entry.action, "update", () => "running");
   const gear = items(bot.getEquipment()), pack = items(bot.getInventory());
-  const start = core.World.getProcessCycle();
-  let tick = start;
-  t.mock.method(core.World, "getProcessCycle", () => tick);
-  const turn = (elapsed) => { tick = start + elapsed; Host.turn(entry, Date.now()); };
   bot.getInventory().resetItems();
   bot.getEquipment().resetItems();
   bot.setHitpoints(12);
@@ -522,15 +516,7 @@ test("a fighter restores its original kit once after 50 quiet ticks, restarted b
   bot.setRunEnergy(20);
   bot.setPoisonDamage(4);
   bot.getSkillManager().setCurrentLevel(core.Skill.PRAYER, 1, false);
-  PM.emitPlayerDefeated(bot, victim);
-  turn(49);
-  assert.equal(bot.getHitpoints(), 12);
-  PM.emitCombatHitPrepare({ attacker: victim, target: bot, combatType: core.CombatType.MELEE });
-  turn(50);
-  turn(98);
-  assert.equal(bot.getHitpoints(), 12);
-  assert.equal(bot.getInventory().getValidItems().length, 0);
-  turn(99);
+  assert.equal(Host.restoreLoadout(name), true);
   assert.equal(bot.getHitpoints(), bot.getSkillManager().getMaxLevel(core.Skill.HITPOINTS));
   assert.equal(bot.getSkillManager().getCurrentLevel(core.Skill.PRAYER), bot.getSkillManager().getMaxLevel(core.Skill.PRAYER));
   assert.equal(bot.getSpecialPercentage(), 100);
@@ -538,13 +524,7 @@ test("a fighter restores its original kit once after 50 quiet ticks, restarted b
   assert.equal(bot.getPoisonDamage(), 0);
   assert.equal(items(bot.getEquipment()), gear);
   assert.equal(items(bot.getInventory()), pack);
-  bot.setHitpoints(42);
-  turn(160);
-  assert.equal(bot.getHitpoints(), 42);
-  PM.emitPlayerDefeated(bot, victim);
-  PM.emitPlayerDefeated(victim, bot);
-  turn(211);
-  assert.equal(bot.getHitpoints(), 42);
+  assert.equal(Host.restoreLoadout("nobody"), false, "a player the host does not run is never restored");
 });
 
 test("coordinated PvP outfits fit the wearer and never increase the rolled equipment value", (t) => {

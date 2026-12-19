@@ -113,8 +113,6 @@ module.exports = {
     for (const key of ["bots:pool", "bots:traits", "bots:favourites"]) api.persistAttribute(key);
     Host.startHost(api);
     Control.registerControl(api);
-    api.onPlayerDefeated(Host.onDefeated);
-    api.onCombatHitPrepare(Host.onIncomingAttack);
     api.onServerStartup(startServer);
     api.onPlayerLogout(Host.onLogout);
     api.onCustomEvent("sdk:run-started", Host.noteRun);

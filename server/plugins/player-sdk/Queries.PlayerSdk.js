@@ -131,7 +131,7 @@ function eventApi() {
 }
 
 // Game events that are plugin hooks rather than custom events: sdk.admin.on's name for each.
-const CORE_EVENTS = Object.freeze({ "player:defeated": "onPlayerDefeated" });
+const CORE_EVENTS = Object.freeze({ "player:defeated": "onPlayerDefeated", "combat:hit-prepare": "onCombatHitPrepare" });
 
 const plain = (value) => value && typeof value === "object" &&
   (Array.isArray(value) || Object.getPrototypeOf(value) === Object.prototype || Object.getPrototypeOf(value) === null);

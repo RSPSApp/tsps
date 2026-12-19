@@ -303,14 +303,22 @@ test('the slave resumes his trade only after actually offering it, and lost-clot
   assert.equal(variant(),'inside-the-camp-talking-to-the-male-slave-after-he-offers-to-trade');
   quest().setStage(f.p,7);assert.equal(variant(),'inside-the-camp-talking-to-the-male-slave-after-losing-the-slave-clothes');
 });
-test('Read technical plans uses the native inventory option, with distinct post-quest text',async t=>{
-  const f=tentActor(t,21),I=core.ItemIdentifiers,strings=[];
-  const sender=f.p.getPacketSender(),send=sender.sendString.bind(sender);t.mock.method(sender,'sendString',(...args)=>{strings.push(args.filter(x=>typeof x==='string').join(' '));return send(...args);});
+test('Read technical plans shows the live item box mid-quest and after completion',async t=>{
+  // Live rev 243 (923641 tick 2052, 923978 tick 5918; varp 197 = 14): objectbox 193 with the plans and "Some technical looking plans...".
+  const f=tentActor(t,14),I=core.ItemIdentifiers,strings=[],items=[];
+  const sender=f.p.getPacketSender(),send=sender.sendString.bind(sender),item=sender.sendItemOnInterfaces.bind(sender);
+  t.mock.method(sender,'sendString',(...args)=>{strings.push(args.filter(x=>typeof x==='string').join(' '));return send(...args);});
+  t.mock.method(sender,'sendItemOnInterfaces',(...args)=>{items.push(args);return item(...args);});
   f.p.getInventory().adds(I.TECHNICAL_PLANS,1);
   const read=()=>packet(f,{type:'inventory_action',widgetId:149<<16,itemId:I.TECHNICAL_PLANS,slot:f.p.getInventory().getSlotForItemId(I.TECHNICAL_PLANS),option:'Read'},2);
-  await read();assert.ok(strings.join(' ').includes('10 feathers'),strings.join(' '));assert.equal(f.p.getInventory().getAmount(I.TECHNICAL_PLANS),1);assert.equal(quest().getStage(f.p),21);
-  f.p.getPacketSender().sendInterfaceRemoval();quest().setStage(f.p,30);strings.length=0;
-  await read();assert.ok(strings.join(' ').includes('Some technical looking plans.'));assert.equal(f.p.getInventory().getAmount(I.TECHNICAL_PLANS),1);
+  for(const stage of [14,21,30]){
+    f.p.getPacketSender().sendInterfaceRemoval();quest().setStage(f.p,stage);strings.length=0;items.length=0;
+    await read();
+    assert.ok(strings.includes('Some technical looking plans...'),stage+': '+strings.join(' | '));
+    assert.ok(!strings.join(' ').includes('feathers'),strings.join(' | '));
+    assert.deepEqual(items.map(a=>[a[0],a[1]]),[[(193<<16)|1,I.TECHNICAL_PLANS]]);
+    assert.equal(f.p.getInventory().getAmount(I.TECHNICAL_PLANS),1);assert.equal(quest().getStage(f.p),stage);
+  }
 });
 test('Look at inventory Ana plays her imported barrel reply without consuming her or advancing',async t=>{
   const f=tentActor(t,21),I=core.ItemIdentifiers,lines=[];

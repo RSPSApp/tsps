@@ -7043,17 +7043,17 @@ module.exports = function registerDesertTreasureII(api) {
     request.inside = [ScarArea, ScarMazeOneArea, ScarMazeTwoArea, ScarMazeThreeArea]
       .some(Scar => area instanceof Scar && !area.isDestroyed());
   }
+  function isUltimateIronman(player) {
+    const query = { player, mode: "none" };
+    api.emitCustomEvent("ironman:mode", query);
+    return query.mode === "ultimate" || player.getAttribute?.("ironman:mode") === "ultimate";
+  }
   /**
    * Gives confiscated gear back around what the player now holds: saved items return to their old
    * slots where free, worn items swap back with the displaced ones going to the bag, and anything
    * that will not fit goes to the bank. Items in `takenBack` leave the bag. Moves nothing and
    * returns null if the overflow cannot be banked; otherwise returns the banked overflow.
    */
-  function isUltimateIronman(player) {
-    const query = { player, mode: "none" };
-    api.emitCustomEvent("ironman:mode", query);
-    return query.mode === "ultimate" || player.getAttribute?.("ironman:mode") === "ultimate";
-  }
   function returnStoredGear(player, gear, takenBack = new Set()) {
     if (!Array.isArray(gear?.inventory) || !Array.isArray(gear?.equipment)) return null;
     const inventory = player.getInventory(), equipment = player.getEquipment();
@@ -7071,7 +7071,9 @@ module.exports = function registerDesertTreasureII(api) {
         matching.setAmount(matching.getAmount() + item.getAmount());
         return true;
       }
-      const empty = items.findIndex(slot => slot.getId() <= 0 || slot.getAmount() <= 0);
+      // The item's own bank placeholder first, then any free slot.
+      const own = items.findIndex(slot => slot.getId() === item.getId() && slot.getAmount() <= 0);
+      const empty = own >= 0 ? own : items.findIndex(slot => slot.getId() <= 0 || slot.getAmount() <= 0);
       if (empty < 0) return false;
       items[empty] = item.clone();
       return true;

@@ -21521,6 +21521,10 @@ test('Desert Treasure II gear chests keep one two-hander, the stack limit, unnot
   assert.equal(r.restored, true);
   assert.equal(r.inventory.items[0].getAmount(), 2000000000, 'the held stack stays under the limit');
   assert.deepEqual(ids(r.bank.items), [[COINS, 2000000000], [WHIP, 5]]);
+  // The overflow fills its own bank placeholder, not another item's.
+  r = run({ bag: full, bankItems: [new Item(1, 1), new Item(LOGS, 0), new Item(WHIP, 0)], stored: { inventory: [[WHIP, 1, null]], equipment: worn({}) } });
+  assert.deepEqual([r.bank.items[1].getId(), r.bank.items[1].getAmount()], [LOGS, 0], 'the logs placeholder stays');
+  assert.deepEqual([r.bank.items[2].getId(), r.bank.items[2].getAmount()], [WHIP, 1]);
   r = run({ bag: full, bankItems: [new Item(COINS, MAX - 10), new Item(1, 1), new Item(2, 1), new Item(3, 1)],
     stored: { inventory: [[COINS, 2000000000, null]], equipment: worn({}) } });
   assert.equal(r.restored, false, 'a bank stack that would pass the limit refuses the search');

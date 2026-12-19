@@ -222,8 +222,8 @@ async function chop(t, f, x, y, treeDx = 1) {
   const tree = new core.GameObject(core.ObjectIdentifiers.MAGIC_TREE, new core.Location(x + treeDx, y, 0), 10, 0, null);
   core.ObjectManager.register(tree, true);
   t.after(() => core.ObjectManager.deregister(tree, true));
-  // Every roll succeeds but the bird's nest's (a nest takes a log's place).
-  t.mock.method(Math, "random", () => (new Error().stack.includes("maybeDropBirdNest") ? 0.99 : 0));
+  // Every roll succeeds but the bird's nest's (a nest takes a log's place) and the ent seed's (a seed does too).
+  t.mock.method(Math, "random", () => (/maybeDropBirdNest|maybeGiveEntSeed/.test(new Error().stack) ? 0.99 : 0));
   await send(f, { type: "object_option", id: tree.getId(), x: x + treeDx, y, action: "Chop down" }, 12);
   return f.player.getInventory().getAmount(item("Magic logs"));
 }
@@ -250,7 +250,7 @@ test("bird-nest: a nest falls from a tree being chopped (Obtain a Bird Nest)", a
   const tree = new core.GameObject(core.ObjectIdentifiers.MAGIC_TREE, new core.Location(1667, 3136, 0), 10, 0, null);
   core.ObjectManager.register(tree, true);
   t.after(() => core.ObjectManager.deregister(tree, true));
-  t.mock.method(Math, "random", () => 0); // every roll succeeds, the nest's too
+  t.mock.method(Math, "random", () => (new Error().stack.includes("maybeGiveEntSeed") ? 0.99 : 0)); // every roll succeeds, the nest's too, but no ent seed in a log's place
   await send(f, { type: "object_option", id: tree.getId(), x: 1667, y: 3136, action: "Chop down" }, 12);
   assert.ok(done(f, "obtain-a-bird-nest"), `the real Woodcutting drops a nest: ${f.messages}`);
 });
@@ -1894,7 +1894,7 @@ for (const row of [
     t.after(()=>{observing=false;});
     t.mock.method(Math,"random",()=>{
       const stack=new Error().stack;
-      if(stack.includes("maybeDropBirdNest")) return 0.99;
+      if(stack.includes("maybeDropBirdNest")||stack.includes("maybeGiveEntSeed")) return 0.99;
       if(stack.includes("fellingChop")) return row.draw;
       return 0;
     });
@@ -6149,7 +6149,7 @@ test("7455 Tlati: chopping the rainforest's actual ordinary tree counts outside 
   f.player.getInventory().add(new core.Item(item("Rune axe")), true);
   core.RegionManager.loadMapFiles(1330, 3099);
   assert.ok(core.MapObjects.get(treeId, new core.Location(1330, 3099, 0), null), "the cache places a normal tree outside the old boxes");
-  t.mock.method(Math, "random", () => (new Error().stack.includes("maybeDropBirdNest") ? 0.99 : 0));
+  t.mock.method(Math, "random", () => (/maybeDropBirdNest|maybeGiveEntSeed/.test(new Error().stack) ? 0.99 : 0));
   await send(f, { type: "object_option", id: treeId, x: 1330, y: 3099, action: "Chop down" }, 12);
   assert.ok(f.player.getInventory().getAmount(item("Logs")) > 0, "the genuine rainforest tree yields logs");
   assert.equal(done(f, task), true);

@@ -23,7 +23,7 @@ Played from Tomas Lawry to Lady Shauna's reward against an RSProx revision 242 r
 - **fixed** Conrad's murder, the tent doorway (a one-tile walk, kept by Devan until Conrad is dead), the item boxes for the stew and the letter, and the completion scroll (letter, reward lines, jingle, Lady Shauna's line when it closes).
 - **fixed** Completion now shows Sophia Hughes and Tomas Lawry in Kourend Castle and removes Tomas from the port.
 - **open** Wording that differs from the recording (Tomas's "on behalf of the Kourend Council" line and the menu after it, "No." in the start prompt, "So you want me to kill someone?", "the Queen", full stops on Conrad's options) is fixed in the dialogue dumper and arrives with its next import.
-- **open** Not in the recording, so kept as our reading: Devan turning the player away from the tent before Conrad is dead, declining his task (it still sets the task, as his line says Conrad can be found), the chest's refusal messages, and Conrad's last words (the Wiki's four; the recording's one reads "Oh wow!" without the comma).
+- **open** Not in the recording, so kept as our reading: Devan turning the player away from the tent before Conrad is dead, declining his task (it still sets the task, as his line says Conrad can be found), the chest's refusal messages, and Conrad's last words (the Wiki's four; the one the recording has is worded as recorded, "Oh wow!").
 - **fixed** Reward flag varbit 6038 reset to 0 after relog; fixed by bootstrap replay.
 - **open** Memoir charges/teleports, graceful recolour and letter-reading are not implemented.
 - **open** Veos/Magoro transport attempts did nothing.

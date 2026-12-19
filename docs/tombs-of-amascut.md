@@ -214,6 +214,213 @@ Checked against a main-game rev 243 solo Expert raid (one kill each) and the pub
 
 **Still to measure:** whether the player inside a doomed boulder's box at launch + 1 takes a contact (no live sample has him there at launch or launch + 1, so the launch-tick rule is the player's); whether a ring-3 corner of the slam takes damage with its graphic (no live sample has a player on one); the stomp under her (2 ticks here, no live sample); whether the `endtime=180` rock throw exists outside Leagues (every main-game throw was the 210-cycle flight); a second Mind-the-Gap sample at another row (the rows either side of 5408 are untested), a boulder contact's damage at a known raid level (the single live hit is 39 at level 345 against our 14-21 window - a lead, not a rule), and whether the second block at a threshold is its own 9748 after the first block's 9751.
 
+## Path of Scabaras and Kephri
+
+Measured against one rev 243 capture of each room (solo Expert, raid level 355, standing still)
+against the same rooms played here. Every count below is that capture's; the puzzle room's sounds
+also come from the captures in `227/01845` and `227/01852`.
+
+**The puzzle room's sounds are positioned, not on the player.** Live plays a puzzle sound as a
+`sound_area_v2` at the plate, the obelisk or the falling rock and only the player's own ones on the
+player: 6561 range 5 at a lights plate, a flashed memory tile or a struck obelisk; 6561 range 3 at
+each tile of a pair that matched; 6554 range 3 at each tile that flipped back down; the rockfall's
+4459 (range 3, delay 155), 6575 (range 6) and 6556 (range 6, delay 180) at the falling tiles. This
+room sent all of them as synths on the player (6561 36 times, 0 as an area sound). 6553 (a tile
+turned up), 2655, 6549, 6559, 6557/6558, 1678 and 6548 stay on the player, as live has them.
+
+**Puzzle 5's completion is its pair, not `found_gem`.** Live sends no 2655 when the last pair
+matches (5 of 5 captures): the two positioned 6561s are the completion sound, and `found_gem` is
+only what the chest and the coin purse use. The room's own completion line is `@mes_hl_gre@`, the
+client's green, like every other `Puzzle N has been completed!`.
+
+**The puzzle scarab's fireball arc is 11 to 22 on the wire.** A capture's `startheight`/`endheight`
+are the packet's values, which `sendProjectile` multiplies by 4, so the code's heights are
+`11/4` and `22/4`; passing 11 and 22 (as this room did) sent 44 and 88, four times live's arc. The
+same mistake made the exploding scarab's arc 1800 to 152, where live's is 450 to 38.
+
+**Kephri aims at the player's tile on every awake tick, and faces nobody while she sleeps.** One
+Expert capture, read tick by tick, has 347 facing blocks on her in 462 ticks: 302 `facing coord=`
+aimed at the tile the player stood on when the tick ran (a step behind a running player), 40
+`facing player=` (the challenge tick, one 35-tick stretch from her first auto after the first wake,
+the first tick after the second, and the two death ticks) and 5 `facing type=reset` (the four ticks a
+throw flung a player away, and the death). The wire is not change-deduped: **220 of live's 302 tile
+faces repeat the previous tile and only 82 change it, over 35 tiles**, and a tsps run of the same room
+repeated 172 of 244 over 38 tiles, so the tile re-aimed every tick is live's own form and the room
+keeps it as it was. Both sleeps are silent: 0 facing blocks in their 57 and 54 ticks — her last aim is
+on the downing tick itself, which is also where a viewer arriving mid-sleep sees none — and her first
+one after a wake comes with her first attack, 7 ticks later (831 -> 838, 954 -> 961). tsps re-aimed a
+tile on 54 and 51 of those ticks, which is the one difference there was. A `facing type=reset` is not
+expressible from a plugin, so live's five are left to the engine's re-add.
+The spitter, by contrast, faces its target as an entity on 26 `facing player=` (none of them a coord),
+and an NPC's interaction is dropped past two tiles, so that facing needs the engine's
+`interaction:keep` flag (`faceTarget`, the pattern the Sire, Zulrah and the Inferno's creatures use).
+The arcane scarab faces neither — 8 `facing coord=(3551,5408)` and no `facing player=` at all — so it
+holds her centre and carries no interaction flag. The spitter also walks: live took it from
+(3556,5413) to (3553,5413) with the player on (3553,5411), stepping from three to five tiles out and
+stopping two short, inside its spit's reach rather than outside it.
+
+**Every countdown the room arms ran one tick short.** A countdown is armed during a tick (in a task
+or in combat) and the room's own tick then counts it down in that same tick, so a setting of 54
+produced 53: the eggs' 15-tick fuse went off on the 14th and the first spit 4 ticks after spawning
+instead of 5. Now a sleep of 54 lasts 54 ticks and a sleep of 51 lasts 51, which means both
+intermissions run **three** ticks long against live's 51/48 — that is the fitted 54/51 and nothing
+else; the countdown is no longer part of it. Countdowns a handler re-arms after firing already
+measured right and are unchanged. The sleep lengths themselves are untouched: live's thirteen
+captured sleeps are 51/60, 54/51 and 51/48 with no Medic! at all, so a variable nobody has named
+drives them (the room plays 54/51, its four-capture fit). The first swarm is not part of that: live
+spawns it six ticks into the sleep at both downings (rel 80 with the down at 74, 207 with it at 200),
+so the sleep's length does not move it and the room now arms six for both.
+
+**The room's thirteen sounds.** Her auto is a synth 6435; the fall of the fireball is 5896 at her
+centre within 12 tiles, its impact 6475 once per event at the tile it lands on (range 6 — the room
+sent it once per AoE tile, 441 against live's 48); 6592 on each hit she takes and 6596 on each hit a
+scarab takes (range 10 each); 6462 the swarm's heal (range 8 at the swarm, 9 at her centre, 30
+client cycles out in all 43 sends) and 6427 the soldier's (range 9); 6446 on each
+egg landing (range 7); 6483 the throw (a synth 70 cycles out); 6436 and 6479 an egg exploding or
+killed (range 5); 6480 one per dung tile (range 10, 17 client cycles out and ten apart); 6442 the
+dump-throw at her centre (range 9) and a synth 3201 on the thrown player; 6482 the arcane scarab's
+relocation (range 9).
+
+**Her shield is four spotanims.** 2141 every three ticks while she is up, 2142 every three while
+she sleeps, 2143 on each of the three downings (rel 74, 200, 399) and 2144 on each wake (125, 248).
+None of the four was sent. It is one uninterrupted three-tick clock and the tick a transition goes out
+on is one of its slots — 2141 at 777, the death 2143 at 780, 2142 from 783 — so both transitions
+re-phase the clock instead of letting it run free. Her bars are 13 for the shielded and the downed
+form, 21 for the enraged one and 17 for the three overlords, drawn at the cache's own widths (140 and
+60).
+
+**Her shield has its own splat, and the bar empties before she goes down.** Damage on the shield forms
+takes splat 18 (44 on a max hit) where the enrage form takes the plain 16: live's 82 samples against
+this room's 34 of 16. The breaking hit goes out with `headbar id=13 fill 0` and HUD hp 0, and the new
+form, the stun and hp 1 all land a tick later (73 -> 74, 200 -> 201; the final hit at 457, the death
+at 458 and the challenge complete at 461). At the third shield live sends `headbar id=13
+removed=true` (rel 399) and shows the enraged bar 21 only with the next hit (404), and the boss HUD's
+three bar components are teal while the shield forms are up — `health_bar_back` 132, `_sliding` 623,
+`_remaining` 853, 525 and 58 sends — going back to the plugin's own 25600 / 576 / 800 from 11721
+(121 sends).
+
+**A heal shows the shield regaining.** Live sends a heal splat (id 11) on her for both the swarm's
+39-43 and the soldier's 7 down to 2 as it is hurt: 36 a fight, 18 in each intermission. The room
+raised her hitpoints silently.
+
+**An egg killed by a hit leaves at once.** Live deletes a killed egg the tick after the hit (3 of 3
+samples), with no death animation at all and a positioned 6479 where it stood; the engine's death
+task kept the body for three ticks. Their 15-tick fuse was one tick short but is right now.
+
+**The second intermission's overlords come in live's order:** the arcane scarab on the downing
+tick, the spitter a tick later and the soldier two after (live rel 200/201/202; the first
+intermission is spitter then soldier, 74/75). The soldier heals every 5 ticks, not 6 (14 samples),
+and its first heal comes 7 ticks after it spawns.
+
+**Swarm spawns are bands, not three tiles.** 62 swarms in the capture stand on 22 tiles: five along
+the east wall (y 5402-5406), four along the west (5402-5405), and the north and south rows as the
+room had them. A trio sits on three consecutive tiles of its band; a single swarm takes any tile of
+it. (One kill: a second would be worth having before the north and south bands are widened to match.)
+
+**The exploding scarab is one graphic.** Live draws 2148 once per bomber (8 for 8 bombers) where the
+room drew it on all nine tiles of its 3x3 (171) — only the shadows belong on every tile. The
+fireball's blast keeps its per-tile graphic, as live has it.
+
+**The exploding scarabs come only while she sleeps.** All eight of live's are inside the two sleeps:
+the first eight ticks into one (74 -> 82, 200 -> 208), then every twelve, four per sleep and the last
+bursting on the wake tick. This room kept sending them through her wake, 14 of its 22 while she was
+up; the countdown is armed at every down and cleared at the wake.
+
+**The soldier scarab paths smartly.** Her first throw walls off the north-east, so live's soldier walks
+21 steps round her body and the dung and attacks on arrival; here it stood behind the trail for 20 and
+30 ticks and never attacked in that life. It now carries the engine's `combat:smart-pathing` flag, as
+Amoxliatl, Yama, Nex and Vardorvis do.
+
+**A bodyguard heals only what can be healed.** Live's 14 heal projectiles (2150) are its 14 heal
+splats: none above the 115% cap and none after she wakes. This room sent 18, two of them at the cap
+and three past the wake, with nothing to heal.
+
+**An egg takes the weapon's own maximum.** 3 of live's 3 egg hits in this raid are melee one-shots
+(35 damage), and the Wiki's rule is "players will deal their max hit on the eggs regardless of combat
+style". This room computed that max from the *selected spell*, so a powered staff (Eye of Ayak) hit an
+egg for 1 and it survived (2 of 2); the engine's hit-roll hook now forces the weapon's own maximum for
+every style, the way the Nightmare's sleepwalkers do.
+
+**Every projectile has live's own `progress`.** The encoder's default is 64, which all of this room's
+went out with. Live's are 0 on her rising and falling fireball (44 and 41 sends) and on a bomber (8),
+30 on the soldier's heal (14) and 96 on both eggs (21 and 13); the spitter's 2152 is 64.
+
+**The arcane scarab relocates without blinking.** A `moveTo` drops an NPC from every view for the
+tick it moves, which is why the arcane vanished and reappeared each time it relocated; a `telejump`
+keeps it in view, with its 6482.
+
+**A thrown player is busy.** Live sets `busy` (12393) on the throw tick and clears it the tick after
+at four of its six throws (rel 308->309, 387->388, 399->400, 442->443; 29->31 and 167->169 take two),
+so the client cannot act while the throw carries the player.
+
+**Her dung lands on live's tiles, not on the straight line.** A throw's trail is its distance + 1 tiles
+long. A cardinal throw, and one that leaves her along a pure diagonal, dungs the straight line from
+the player's tile with the start tile included; otherwise the trail starts one step along the axis the
+player is furthest on the other side of and puts its one narrow-axis step last, so a +5,+5 throw from
+rel (2,3) dungs (3554,5411) (3555,5412) (3556,5413) (3557,5414) (3558,5415) (3558,5416) — the start
+tile is not dunged. This room dungs the straight line including the start for all of them, 4 of 6
+tiles wrong on that same throw. The `exactmove` also starts 5 client cycles in (88 of 89 throws) and
+faces the direction thrown, where the room sent 0 cycles and a fixed angle. 23 of the 25 measured live
+throws fit this rule; its two leftovers are another party member's trail crossing the box, and of this
+raid's own six the (+5,-5) one puts that narrow step a tile earlier, which nothing explains yet. The
+dung tile's own `rotation` follows no direction on live either.
+
+**A clicked matching tile turns on the tick the player walks up to it.** Of 19 live clicks 9 flip on
+the click tick, all of them made in reach, and the other 10 on the tick the walk ends; in one live
+Expert capture 16 of 16 picks turn their face up on the arrival tick, 7 of them clicked from further
+off. The 12 clicks here that needed a walk flipped a tick after the arrival (arrival 589, the tile at
+590); the 5 made from beside the tile were already right. The engine answers an approached loc click on
+the tick after the arrival and takes the opt-in from the click's route, so the board's tiles ask for it
+there and every other object click is untouched. A mismatch still flips both faces back down a tick
+after the pick, as live does.
+
+**A memory plate turns for the tile the player ended the tick on, one tick later.** Over 11 raids live
+turns 89 of 89 plates on the tick after the tick the player ended on the tile, and a run's middle tile
+never turns one (0 of 60 passes across a plate). The room's own tick runs before the tick's steps, so
+it remembers the last tile of a tick and turns it in the next one. The addition puzzle is left as it
+was - every tile walked over counts, running included, which is a reading rather than a measurement; how
+live treats a run across it is not measured either (the live raid kept for reference drew no sum puzzle,
+and the public captures' activation signal needs decoding).
+
+**Against the Wiki.** The Wiki gives no tick figures for any of the above; the capture is followed
+where the two could differ, and the sleep lengths are the one place the capture disagrees with this
+room's own earlier fit (see above).
+
+**Left out, with the reason.**
+
+- *The player does not turn to the Continue object after clicking it.* Live sends a tile facing at
+  the object's own tile (with its `sizez`), for every object click in the game. A generic
+  interaction change, not this room's.
+- *The fireball's damage tick.* Live never landed a fireball on the recorded player (0 of 48
+  explosions), so the hit's offset from the explosion is not in the sample; the room's explosion + 1
+  is left as it is. Needs a live kill standing still in three fireballs.
+- *A throw to the north-west's facing.* Live's `exactmove` facing is recorded for every direction but
+  (-,+) (0 north and north-east, 512 east and south-east, 1024 south and south-west, 1536 west and
+  north-west); the last is the pattern's and needs a recording standing north-west of her.
+- *The flying scarab's death variants.* Live plays one of four (`9597`-`9600`); the capture has two
+  samples (`death02`, `death03`) and none repeats, so nothing says whether they are random, per
+  scarab or per phase. Needs ten kills in one fight.
+- *The jingle and the silence before it, `found_gem`'s absence among them.* The generic music
+  manager owns those; what a room owns is its own track, which both rooms here now supply.
+- *The minimap toggle at the room's end.* `minimap_toggle` is its own packet and the server does not
+  send it anywhere yet.
+- *The two sleep lengths.* The room still plays its fitted 54/51 against live's 51/48 in this raid, so
+  both intermissions run three ticks long. Live's thirteen captured sleeps are 51/60, 54/51 and 51/48
+  with no Medic! at all, so a variable nobody has named drives them; a no-Medic capture that measured
+  a whole intermission end to end would say which.
+- *The rockfall's third sound, 4459.* In `227/01845` it sits on one fixed tile in all five of its
+  events while 6575 and 6556 follow the falling tile, and in three other captures it spreads over two
+  or three fixed tiles, so the room's "the next falling tile" is a guess. Needs a capture that names
+  the tile and says whether it moves.
+
+Both rooms supply their own track through the hook the raid now asks each tick
+(`TombsOfAmascutArea.getMusicTrack`): `toa_boss_kephri` (737) from the tick after "Challenge started:
+Kephri." (live 706 -> 707) until the fight completes, and `toa_path_scabaras` (738) for the Path of
+Scabaras from its own challenge start (live 601). Outside their challenge both name `toa_ambience` (730)
+rather than leaving it to the area, because a room's own map area already plays its track - an untouched
+tsps run started `toa_boss_kephri` on the entry, five ticks before the challenge - so the ambience has to
+be asked for. The completion jingle and the silence before it stay the generic manager's.
+
 ## Simplifications
 
 - **Logout and failure:** see `Raid.onLogout`, `Raid.rejoin` and `Retrieval.*` (built from the Wiki and 227/01762).

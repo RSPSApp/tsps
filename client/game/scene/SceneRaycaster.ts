@@ -129,6 +129,12 @@ export class SceneRaycaster {
     ) => ReadonlyArray<readonly [number, number, number]> | undefined;
     /** The same triangles for picking, as flat x, y, z values valid until the next call. */
     npcPickTrianglesProvider?: (ecsId: number, serverId: number) => FlatPoints | undefined;
+    /**
+     * The fog the last frame drew, in tiles: its end, its height (0 = unlimited) and the ground it
+     * stands on. A finite height draws a circular ring (shaders/includes/fog.glsl), so hits are
+     * cut off by that circle, below the layer's top where its fog is full.
+     */
+    fogShapeProvider?: () => { fogEnd: number; fogHeight: number; fogBaseHeight: number } | undefined;
 
     constructor(
         private readonly mapManager: MapManager<WebGLMapSquare>,
@@ -368,10 +374,19 @@ export class SceneRaycaster {
         } catch {
             // Ignore - fog filtering will be disabled
         }
+        // A finite fog height draws a circular ring of radius fogEnd: full fog beyond it, also
+        // in the square's corners.
+        let fogCircle: { fogHeight: number; fogBaseHeight: number } | undefined;
         if (typeof playerWorldX === "number" && typeof playerWorldZ === "number") {
-            const fogEnd = Number(this.drawDistance()) || 0;
-            if (Number.isFinite(fogEnd) && fogEnd >= 0) {
-                fogCutoff = fogEnd;
+            const fogShape = this.fogShapeProvider?.();
+            if (fogShape && fogShape.fogHeight > 0 && Number.isFinite(fogShape.fogEnd) && fogShape.fogEnd > 0) {
+                fogCutoff = fogShape.fogEnd;
+                fogCircle = { fogHeight: fogShape.fogHeight, fogBaseHeight: fogShape.fogBaseHeight || 0 };
+            } else {
+                const fogEnd = Number(this.drawDistance()) || 0;
+                if (Number.isFinite(fogEnd) && fogEnd >= 0) {
+                    fogCutoff = fogEnd;
+                }
             }
         }
 
@@ -433,7 +448,7 @@ export class SceneRaycaster {
             typeof playerWorldX === "number" &&
             typeof playerWorldZ === "number"
         ) {
-            // Same rounded-square SDF as fogFactorOSRS in the shaders.
+            // Same SDF as sceneFogFactor in the shaders: the ring's circle, else the rounded square.
             const rounding = Math.min(FOG_CORNER_ROUNDING, fogCutoff);
             const worldViews = this.osrsClient.worldViewManager;
             let write = 0;
@@ -448,25 +463,37 @@ export class SceneRaycaster {
                 let cx = tx + 0.5;
                 let cz = ty + 0.5;
                 const onOwnDeck = deckView?.containsTile(tx, ty) === true;
+                let onOtherDeck = false;
                 if (!onOwnDeck) {
                     // Another boat's deck (an NPC ship's crew or locs): measured where that deck
                     // is drawn, not by its deck coordinates.
                     const view = worldViews?.isWorldEntityTile(tx, ty) ? worldViews.findWorldViewAt(tx, ty) : undefined;
-                    const drawn = view && !view.isTopLevel() ? this.deckToWorldProvider?.(view.id, cx * 128, cz * 128) : undefined;
+                    onOtherDeck = !!view && !view.isTopLevel();
+                    const drawn = onOtherDeck ? this.deckToWorldProvider?.(view!.id, cx * 128, cz * 128) : undefined;
                     if (drawn) {
                         cx = drawn.x / 128;
                         cz = drawn.y / 128;
                     }
+                }
+                if (fogCircle && (onOwnDeck || onOtherDeck)) {
+                    // Every shader leaves boat decks unfogged (isWorldEntityDraw in main/npc/player.vert,
+                    // u_isWorldEntity in the WebGPU shaders), so the ring never hides a deck.
+                    hits[write++] = h;
+                    continue;
                 }
                 const fromRoot = rootWorldX !== undefined && !onOwnDeck;
                 const refX = fromRoot ? (rootWorldX as number) : playerWorldX;
                 const refZ = fromRoot ? (rootWorldZ as number) : playerWorldZ;
                 const qx = Math.abs(cx - refX) - fogCutoff + rounding;
                 const qz = Math.abs(cz - refZ) - fogCutoff + rounding;
-                const sd =
-                    Math.min(Math.max(qx, qz), 0) +
-                    Math.hypot(Math.max(qx, 0), Math.max(qz, 0)) -
-                    rounding;
+                let sd: number;
+                if (fogCircle) {
+                    // World Y points down; the layer's top 40% thins out (sceneFogHeight).
+                    const aboveGround = fogCircle.fogBaseHeight - (ray.origin[1] + ray.direction[1] * h.t);
+                    sd = aboveGround > fogCircle.fogHeight * 0.6 ? -1 : Math.hypot(cx - refX, cz - refZ) - fogCutoff;
+                } else {
+                    sd = Math.min(Math.max(qx, qz), 0) + Math.hypot(Math.max(qx, 0), Math.max(qz, 0)) - rounding;
+                }
                 if (sd < 0) {
                     hits[write++] = h;
                 }

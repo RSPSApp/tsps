@@ -523,6 +523,7 @@ export class WebGLOsrsRenderer extends GameRenderer<WebGLMapSquare> {
     shaderFxHeight = 0;
     frameFogEnd = -1;
     frameFogHeight = 0;
+    frameFogBaseHeight = 0;
     // UI overlays
     public overlayManager?: OverlayManager;
     public gfxManager?: GfxManager;
@@ -876,6 +877,9 @@ export class WebGLOsrsRenderer extends GameRenderer<WebGLMapSquare> {
             this.getWorldEntityTransformForMap(map);
         this.sceneRaycaster.deckToWorldProvider = (entityIndex, fineX, fineY) =>
             this.projectDeckToWorld(entityIndex, fineX, fineY);
+        this.sceneRaycaster.fogShapeProvider = () => ({
+            fogEnd: this.frameFogEnd, fogHeight: this.frameFogHeight, fogBaseHeight: this.frameFogBaseHeight,
+        });
         this.sceneRaycaster.npcHeightProvider = (npcTypeId) => this.getNpcDefaultHeight(npcTypeId);
         this.sceneRaycaster.npcTrianglesProvider = (ecsId, serverId) =>
             this.buildNpcModelHighlightTriangles({

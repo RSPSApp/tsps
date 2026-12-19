@@ -127,6 +127,10 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
     format!: GPUTextureFormat;
 
     private world?: WorldResources;
+    /** The fog the last frame drew (tiles; height 0 = unlimited), for the hover raycast. */
+    frameFogEnd = -1;
+    frameFogHeight = 0;
+    frameFogBaseHeight = 0;
     /** False while `world`'s pipelines still compile in the background; see `initWorldResources`. */
     private scenePipelinesReady = false;
     /** Animation Smoothing state the loaded scenery was baked with (syncLocAnimationSmoothing). */
@@ -955,6 +959,8 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
         }, environmentFogDepth, hd && !weatherSkyColor && this.shouldDrawScriptedSkybox()), hd };
         const { fogEnd, fogDepth } = resolveFogRange(fogOptions);
         const fogHeight = fogEnd > 0 ? fogOptions.fogHeight : 0;
+        this.frameFogEnd = fogEnd;
+        this.frameFogHeight = fogHeight;
         let fogBaseHeight = 0;
         if (fogHeight > 0) {
             const fogPlane = environmentViewPlane(this);
@@ -962,6 +968,7 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
             fogBaseHeight = this.sampleHeightAtExactPlane(playerX, playerZ, resolveBridgePromotedPlane(this.mapManager, fogPlane, tile));
         }
 
+        this.frameFogBaseHeight = fogBaseHeight;
         const data = this.world.sceneData;
         data.set(camera.viewProjMatrix as Float32Array, 0);
         data.set(camera.viewMatrix as Float32Array, 16);

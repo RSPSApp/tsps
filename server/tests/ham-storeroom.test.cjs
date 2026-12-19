@@ -2107,7 +2107,8 @@ test('Zanik walks to her shooting tile as recorded for each guard: shot with her
     at: (player, state, ticks, callback) => (ticks <= 0 ? callback() : Scenes.later(player, ticks, callback)),
     anim: () => {}, projectile: () => {}, sound: () => {},
   };
-  const infiltration = createInfiltration(api, { script: {}, stagehand });
+  const marked = [];
+  const infiltration = createInfiltration(api, { script: {}, stagehand, setGuards: (player, index) => marked.push([player, index]) });
   const npc = (id, x, y) => {
     const made = core.NPC.create(id, at(x, y));
     assert.equal(core.World.getNpcs().add(made), true);
@@ -2123,11 +2124,16 @@ test('Zanik walks to her shooting tile as recorded for each guard: shot with her
     const state = { cast: { zanik, guard9: npc(4518, 2590, 5230) } };
     const trail = [];
     // `trail[k]` is where she stands after tick k + 1; `shotAt` is k when the shot went out on tick k + 1.
-    let shotAt = null;
+    let shotAt = null, afterAt = null;
+    marked.length = 0;
     t.mock.method(zanik, 'performGraphic', () => { shotAt = trail.length; });
-    const go = () => infiltration.fire(f.p, state, 9, [...from, 0], [], mode);
+    const go = () => infiltration.fire(f.p, state, 9, [...from, 0], [[2, () => { afterAt = trail.length; }]], mode);
     if (inTask) Scenes.later(f.p, 1, go); else go();
     for (let i = 0; i < 8; i++) { tick(); trail.push(where(zanik)); }
+    // The shot ran to its end: the guard is marked dead once, and what follows it comes on its tick.
+    assert.equal(marked.length, 1, `${mode}: one guard marked dead`);
+    assert.ok(marked[0][0] === f.p && marked[0][1] === 9, `${mode}: the guard she shot at`);
+    assert.equal(afterAt, shotAt + 2, `${mode}: the steps after the shot, counted from it`);
     return { trail, shotAt };
   };
   const steps = (trail, start) => [start, ...trail].slice(1).map((tile, i, all) => {

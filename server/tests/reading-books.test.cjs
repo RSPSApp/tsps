@@ -24,7 +24,7 @@ const CacheDefinitions = {
   },
 };
 const api = new Proxy({
-  core: { Animation, Graphic: class { constructor(id) { this.id = id; } }, CacheDefinitions },
+  core: { DialogueChainBuilder: class { constructor() { this.entries = []; } add(entry) { this.entries.push(entry); return this; } }, PlayerDialogue: class { constructor(index, text, head) { this.text = text; this.head = head; } }, ActionDialogue: class { constructor(index, action) { this.action = action; } }, Animation, Graphic: class { constructor(id) { this.id = id; } }, CacheDefinitions },
   onItemAction: (name, actions) => itemActions.set(name, actions),
   onInterfaceActionButton: (ids, handler) => ids.forEach((id) => buttons.set(id, handler)),
   onCustomEvent: (name, handler) => events.set(name, [...(events.get(name) ?? []), handler]),
@@ -53,6 +53,7 @@ function reader() {
     getPacketSender: () => sender,
     performAnimation: (animation) => state.animations.push(animation.id),
     performGraphic: () => {},
+    getDialogueManager: () => ({ startDialogues: (chain) => { state.chain = chain.entries; } }),
   };
   return { player, state };
 }
@@ -431,4 +432,24 @@ test("another indexed book replacing the open Cocktail guide still clears busy a
   for (const handler of events.get("interface:closed") ?? []) handler({ player, interfaceId: INDEXED });
   assert.deepEqual(state.varbits.at(-1), [BUSY, 0], "busy is cleared once the replacing book closes");
   assert.equal(state.animations.at(-1), -1, "the reading pose is cleared too");
+});
+
+// rsprox capture of the Moonclan manual (rev 303): the player says the words are missing, then Continue opens the book
+// (Basics of Magic, eight spreads, the right page of the last one blank).
+test("the Moonclan manual has the player comment first, then opens Basics of Magic (#783)", () => {
+  const { player, state } = reader();
+  itemActions.get("Moonclan manual").Read({ player });
+  assert.equal(state.open, -1, "the book waits for Continue");
+  assert.equal(state.chain[0].text, "Hmmm, seems some of the words are missing from this book...");
+  assert.equal(state.chain[0].head, 555);
+  state.chain[1].action.execute();
+  assert.equal(state.open, BOOK);
+  assert.equal(state.texts.get(uid(6)), "Basics of Magic");
+  assert.equal(state.texts.get(uid(44)), "The Basics of Magic");
+  assert.equal(state.texts.get(uid(60)), "This primer has been collated");
+  assert.deepEqual(state.varbits, [[BUSY, 1]]);
+  for (let i = 0; i < 7; i++) press(player, 77);
+  assert.equal(state.texts.get(uid(9)), "15");
+  assert.equal(state.texts.get(uid(44)), "By regular concentrated");
+  assert.equal(state.texts.get(uid(60)), "");
 });

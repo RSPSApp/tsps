@@ -136,11 +136,12 @@ export class WorldEntitySync {
      * Whether a viewer's client can be sent an actor: one on a boat's deck only once the client
      * has that boat. The client places a deck actor from its boat's deck, so without the boat it
      * has nowhere to put it (the gateway put it beside the viewer: Gurtob and Ros ashore at the
-     * chompy hunting grounds, #6599, seen from further than BOAT_VIEW_DISTANCE).
+     * chompy hunting grounds, #6599, seen from further than BOAT_VIEW_DISTANCE). `viewer` is the client, as in flush: a
+     * frame tap's stream has boats of its own.
      */
-    public static showsActor(player: Player, actor: Mobile): boolean {
+    public static showsActor(viewer: object, actor: Mobile): boolean {
         const boat = BoatManager.getBoatAboard(actor);
-        return !boat || WorldEntitySync.viewers.get(player)?.boats.get(boat.entityIndex) === boat;
+        return !boat || WorldEntitySync.viewers.get(viewer)?.boats.get(boat.entityIndex) === boat;
     }
 
     /** Boats near the player's root tile, nearest first, with the one they're on always shown. */

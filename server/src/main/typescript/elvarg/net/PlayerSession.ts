@@ -718,45 +718,16 @@ export class PlayerSession {
     // Boats first, so a player on a deck refers to a boat the client already has. Built before
     // the NPC views: an NPC on a deck is sent only once the client has its boat (#6599).
     const worldEntities = ServerPerf.measurePhase("network.flush.world_entities", () => WorldEntitySync.flush(player));
-    const npcViews = ServerPerf.measurePhase("network.flush.build_npc_views", () =>
-      player.getLocalNpcs().filter((npc) => WorldEntitySync.showsActor(player, npc)).map((npc) => {
-        const location = npc.getLocation();
-        const npcBoat = BoatManager.getBoatAboard(npc);
-        const face = npc.getFace()?.getDirection?.();
-        const positionToFace = npc.getUpdateFlag().flagged(Flag.FACE_POSITION)
-          ? npc.getPositionToFace()
-          : null;
-        return {
-          ...this.createActorUpdates(npc, npc.getMaxHitpoints(), false),
-          interactionIndex: this.interactionIndex(npc.getInteractingMobile()),
-          index: npc.getIndex(),
-          typeId: npc.getId(),
-          worldView: npcBoat?.entityIndex,
-          headIcon: npc.getHeadIcon(),
-          x: location.getX(),
-          y: location.getY(),
-          level: location.getZ(),
-          rotation: this.clientDirection(face),
-          walkDirection: this.clientDirection(npc.getWalkingDirection()),
-          runDirection: this.clientDirection(npc.getRunningDirection()),
-          exactMove: this.exactMoveView(npc.getExactMove?.(), location),
-          bars: npc.getHeadbars?.().length ? npc.getHeadbars() : undefined,
-          faceTile: npc.getFaceTile?.() ?? (positionToFace
-            ? { x: positionToFace.getX(), y: positionToFace.getY() }
-            : undefined),
-          heldFaceTile: npc.getHeldFaceTile?.() ?? undefined,
-          faceAngle: npc.getFaceAngle?.() ?? undefined,
-          crawl: npc.isCrawling?.() || undefined,
-          jump: npc.isTeleportingWithoutJump?.() ? false : undefined,
-          modelCustomisation: npc.getModelCustomisationForUpdate?.() ?? undefined,
-          typeCustomisation: npc.getTypeCustomisationForUpdate?.() ?? undefined,
-          enabledOps: npc.getEnabledOps?.() ?? undefined,
-          baseAnimations: npc.getBaseAnimationsForUpdate?.() ?? undefined,
-          transparency: npc.getTransparency?.() ?? undefined,
-          tint: npc.getTint?.() ?? undefined,
-        };
-      })
-    );
+    // Built once per NPC this tick: a frame tap's stream (flushTapStream) filters by the boats it has, which can differ.
+    const builtNpcViews = new Map<NPC, NpcView>();
+    const npcViewsFor = (viewer: object): NpcView[] => player.getLocalNpcs()
+      .filter((npc) => WorldEntitySync.showsActor(viewer, npc))
+      .map((npc) => {
+        let view = builtNpcViews.get(npc);
+        if (!view) builtNpcViews.set(npc, view = this.createNpcView(npc));
+        return view;
+      });
+    const npcViews = ServerPerf.measurePhase("network.flush.build_npc_views", () => npcViewsFor(player));
     // Observers consume exactly the views prepared for this session, before update flags
     // reset. The initial login frame has no actor views; observers start next cycle.
     if (observerViews) {
@@ -804,7 +775,7 @@ export class PlayerSession {
       return true;
     });
     if (!syncSent) return;
-    if (this.tapStream && !this.flushTapStream(tick, current, observerViews, npcViews, npcLocal, boatAboard ? current : undefined,
+    if (this.tapStream && !this.flushTapStream(tick, current, observerViews, npcViewsFor, npcLocal, boatAboard ? current : undefined,
       templated, sceneZoneX, sceneZoneY)) return;
 
     // Both clients must know the actor before applying its viewer-specific effects.
@@ -839,6 +810,45 @@ export class PlayerSession {
     }
   }
 
+  /** What a client is sent about an NPC in its view this tick. */
+  private createNpcView(npc: NPC): NpcView {
+    const location = npc.getLocation();
+    const npcBoat = BoatManager.getBoatAboard(npc);
+    const face = npc.getFace()?.getDirection?.();
+    const positionToFace = npc.getUpdateFlag().flagged(Flag.FACE_POSITION)
+      ? npc.getPositionToFace()
+      : null;
+    return {
+      ...this.createActorUpdates(npc, npc.getMaxHitpoints(), false),
+      interactionIndex: this.interactionIndex(npc.getInteractingMobile()),
+      index: npc.getIndex(),
+      typeId: npc.getId(),
+      worldView: npcBoat?.entityIndex,
+      headIcon: npc.getHeadIcon(),
+      x: location.getX(),
+      y: location.getY(),
+      level: location.getZ(),
+      rotation: this.clientDirection(face),
+      walkDirection: this.clientDirection(npc.getWalkingDirection()),
+      runDirection: this.clientDirection(npc.getRunningDirection()),
+      exactMove: this.exactMoveView(npc.getExactMove?.(), location),
+      bars: npc.getHeadbars?.().length ? npc.getHeadbars() : undefined,
+      faceTile: npc.getFaceTile?.() ?? (positionToFace
+        ? { x: positionToFace.getX(), y: positionToFace.getY() }
+        : undefined),
+      heldFaceTile: npc.getHeldFaceTile?.() ?? undefined,
+      faceAngle: npc.getFaceAngle?.() ?? undefined,
+      crawl: npc.isCrawling?.() || undefined,
+      jump: npc.isTeleportingWithoutJump?.() ? false : undefined,
+      modelCustomisation: npc.getModelCustomisationForUpdate?.() ?? undefined,
+      typeCustomisation: npc.getTypeCustomisationForUpdate?.() ?? undefined,
+      enabledOps: npc.getEnabledOps?.() ?? undefined,
+      baseAnimations: npc.getBaseAnimationsForUpdate?.() ?? undefined,
+      transparency: npc.getTransparency?.() ?? undefined,
+      tint: npc.getTint?.() ?? undefined,
+    };
+  }
+
   private static deckBase(worldView: number): { x: number; y: number; level: number } | undefined {
     const boat = BoatManager.getBoat(worldView);
     return boat ? { x: boat.deckBaseX, y: boat.deckBaseY, level: 0 } : undefined;
@@ -850,7 +860,7 @@ export class PlayerSession {
    * scene rebuilds, locs, ground items and every other frame are shared; only the sync frames (TAP_STREAM_OPCODES) are its own.
    */
   private flushTapStream(
-    tick: number, current: { x: number; y: number; level: number }, views: PlayerView[] | undefined, npcViews: NpcView[],
+    tick: number, current: { x: number; y: number; level: number }, views: PlayerView[] | undefined, npcViewsFor: (viewer: object) => NpcView[],
     npcLocal: { x: number; y: number; level: number }, deckLocal: { x: number; y: number; level: number } | undefined,
     templated: TemplatedInstanceArea | null, zoneX: number, zoneY: number,
   ): boolean {
@@ -874,7 +884,7 @@ export class PlayerSession {
         stream.appearanceSent = true;
         this.sendClientPacket(encodePlayerSync(player.getIndex(), this.sceneBaseX, this.sceneBaseY, tick, sent, stream.playerSync!));
       }
-      this.sendClientPacket(encodeNpcSync(tick, npcLocal, npcViews, stream.npcSync, deckLocal, PlayerSession.deckBase, CrossFloor.enabled()));
+      this.sendClientPacket(encodeNpcSync(tick, npcLocal, npcViewsFor(stream.viewer), stream.npcSync, deckLocal, PlayerSession.deckBase, CrossFloor.enabled()));
       // The locs changed in the scene it was just sent, as a client logging in is sent them.
       if (login) ObjectManager.onRegionChange(player, this.sceneBaseX, this.sceneBaseY);
     } finally {

@@ -1417,7 +1417,7 @@ export class CombatFactory {
             }
             // Defensive casting is not an even split: 1.33 magic / 1.0 defence.
             CombatFactory.awardCombatExperience(player, target, Skill.MAGIC, (hitDamage * OSRS_DAMAGE_XP) / 3);
-            CombatFactory.awardCombatExperience(player, target, Skill.DEFENCE, hitDamage);
+            CombatFactory.awardCombatExperience(player, target, Skill.DEFENCE, (hitDamage * OSRS_DAMAGE_XP) / 4);
             return;
         }
 

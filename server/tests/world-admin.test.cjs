@@ -102,6 +102,7 @@ async function start(t, env = {}, opts = {}) {
     getPluginConfig: (_key, fallback) => opts.playerTools ?? fallback,
     onServerStartup: (h) => { hooks.startup = h; },
     onServerShutdown: (h) => { hooks.shutdown = h; },
+    onCustomEvent: () => {},
     emitCustomEvent: (name, payload) => {
       state.events.push({ name, payload });
       opts.onCustomEvent?.(name, payload);

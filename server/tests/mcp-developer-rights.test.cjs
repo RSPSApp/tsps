@@ -79,3 +79,11 @@ test("a custom rank identity survives temporary MCP developer access", () => {
   assert.equal(p.rankId, 42);
   assert.equal(p.rights, PlayerRights.NONE);
 });
+
+test("a transient Creator login keeps its ordinary rank", () => {
+  const p = player(PlayerRights.NONE);
+  hooks.login({ player: p, isTransient: true });
+  assert.equal(p.rights, PlayerRights.NONE);
+  hooks.logout({ player: p });
+  assert.equal(p.rights, PlayerRights.NONE);
+});

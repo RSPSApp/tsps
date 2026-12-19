@@ -1,4 +1,6 @@
+import { getDbRowAppends } from "../../common/gamemode/GamemodeContentStore";
 import type { MinimapIcon } from "../../render/loader/SdMapData";
+import type { MapElementTypeLoader } from "../../rs/config/meltype/MapElementTypeLoader";
 import { unpackWorldMapCoord } from "../../rs/map/WorldMapArea";
 import { getWorldMapImageKey, type WorldMapImageDeps } from "./WorldMapImageCache";
 import type { WorldMapStateHolder } from "./WorldMapTypes";
@@ -11,9 +13,11 @@ export function getWorldMapIcons(
     level: number = 0,
 ): MinimapIcon[] | undefined {
     const areaId = state.worldMapState.getCurrentMapAreaId();
-    if (state.worldMapIconCacheAreaId !== areaId) {
+    const questRows = getDbRowAppends(0);
+    if (state.worldMapIconCacheAreaId !== areaId || state.worldMapIconCacheQuestRows !== questRows) {
         state.worldMapIconCache.clear();
         state.worldMapIconCacheAreaId = areaId;
+        state.worldMapIconCacheQuestRows = questRows;
     }
     const mapId = getWorldMapImageKey(state, deps, mapX, mapY, level);
     if (state.worldMapIconCache.has(mapId)) {
@@ -74,4 +78,22 @@ export function getWorldMapIcons(
     const result = icons.length > 0 ? icons : undefined;
     state.worldMapIconCache.set(mapId, result);
     return result;
+}
+
+export function getQuestMinimapIcons(
+    mapX: number, mapY: number, plane: number, elements: MapElementTypeLoader | undefined,
+): Array<Pick<MinimapIcon, "localX" | "localY" | "spriteId">> | undefined {
+    const quests = getDbRowAppends(0);
+    if (!quests || !elements) return undefined;
+    let icons;
+    for (const { rowId, mapIcon } of quests) {
+        if (!mapIcon) continue;
+        const coord = unpackWorldMapCoord(mapIcon.coord);
+        if (coord.plane !== plane || (coord.x >> 6) !== mapX || (coord.y >> 6) !== mapY) continue;
+        const { spriteId, minimapVisible } = elements.load(rowId);
+        if (minimapVisible && spriteId >= 0) {
+            (icons ??= []).push({ localX: coord.x & 63, localY: coord.y & 63, spriteId });
+        }
+    }
+    return icons;
 }

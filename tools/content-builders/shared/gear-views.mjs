@@ -1,5 +1,7 @@
-import { assemble, bounds, validateMesh } from './mesh.mjs';
+import { assemble, bounds, validateMesh, worldPoint, reflectPoint } from './mesh.mjs';
 import { makePart, validateProject } from './project.mjs';
+import {validateGearVisuals,visualSpacePoint} from './gear-visuals.mjs';
+import {compileGearVisualMesh} from './gear-visual-compile.mjs';
 import { uprightIconSettings } from './item-preview.mjs';
 
 const sub = (a, b) => a.map((n, i) => n - b[i]);
@@ -116,7 +118,7 @@ export function generateGearViews(project, targets, references) {
     if(!targets.length||targets.some(v=>!['female','inventory'].includes(v)))throw new Error('Choose Female worn or Inventory.');
     const sourceParts=project.parts.filter(p=>p.variant==='male'&&p.visible!==false);
     if(!sourceParts.length)throw new Error('Add visible parts in Male worn first.');
-    const source=references.male??assemble(project.parts,'male'), generated=[],notes=[];
+    const source=references.male??assemble(project.parts,'male'), generated=[],notes=[],bindings=[],used=new Set();
     let uprightInventory=false,iconSettings;
     for(const variant of targets){
         const target=references[variant];
@@ -125,12 +127,22 @@ export function generateGearViews(project, targets, references) {
         notes.push(`${variant==='female'?'Female worn':'Inventory'}: ${fitter.method}.`);
         for(const original of sourceParts){
             const mesh=assemble(project.parts,'male',new Set([original.id]));
+            // Keep donor identities through fitted view generation. A generated
+            // view is still a kitbash, and material restoration needs these IDs.
+            mesh.sourceFaces=mesh.faceSources.map(i=>original.mesh.sourceFaces?.[i]??i);
+            mesh.sourceVertices=mesh.vertices.map((_,i)=>original.mesh.sourceVertices?.[i%original.mesh.vertices.length]??i%original.mesh.vertices.length);
+            if(original.mesh.geometryVertices)mesh.geometryVertices=mesh.vertices.map((_,i)=>original.mesh.geometryVertices[i%original.mesh.vertices.length]);
             mesh.vertices=mesh.vertices.map((p,i)=>fitter.point(p,joint(mesh,i)));
             // Baked geometry follows the native player rig, not an old donor frame.
             delete mesh.faceSources;delete mesh.faceTwins;
             validateMesh(mesh);
             const part=makePart({kind:original.source?.kind??'item',id:original.source?.id??project.baseId,
                 variant:original.source?.variant??'male',name:original.name,mesh},variant,'generated');
+            const previous=matchingViewPart(original,project.parts.filter(p=>p.variant===variant&&!used.has(p.id)));
+            if(previous){part.id=previous.id;used.add(previous.id);}
+            part.viewSourceId=original.id;
+            part.geometrySource=structuredClone(original.geometrySource??original.source);
+            bindings.push({original,part,previous,fitter,shift:[0,0,0]});
             part.pivot=bounds(mesh).center;
             generated.push(part);
         }
@@ -142,14 +154,88 @@ export function generateGearViews(project, targets, references) {
         for(const part of inventory){
             part.mesh.vertices=part.mesh.vertices.map(v=>v.map((n,i)=>n+shift[i]));
             part.pivot=bounds(part.mesh).center;
+            bindings.find(row=>row.part===part).shift=shift;
         }
         iconSettings=uprightIconSettings(assemble(inventory,'inventory'));
     }
     const result=structuredClone(project);
     if(iconSettings)Object.assign(result.settings,iconSettings);
-    result.parts=[...result.parts.filter(p=>!targets.includes(p.variant)),...generated];
+    const visuals=validateGearVisuals(project.visuals),retained=new Set();
+    // Keep view-only effect parts when no source counterpart exists. Their parent
+    // chains must remain intact too; regeneration must never silently delete VFX.
+    for(const type of ['textures','particles','models'])for(const layer of visuals[type])if(!used.has(layer.partId)&&project.parts.some(p=>p.id===layer.partId&&targets.includes(p.variant)))retained.add(layer.partId);
+    for(const id of retained){const parent=project.parts.find(p=>p.id===id)?.parentId;if(parent&&!used.has(parent))retained.add(parent);}
+    result.parts=[...result.parts.filter(p=>!targets.includes(p.variant)||retained.has(p.id)),...generated];
+    if(retained.size)notes.push(`Kept ${retained.size} view-only effect parts and parents without a matching male-worn source.`);
+    result.visuals=regenerateVisuals(project,visuals,bindings,retained,targets,notes);
     // Validation happens before the host creates its one undo checkpoint.
     validateProject(result);
+    for(const variant of targets)compileGearVisualMesh(result,variant,{remap:false});
     if(project.parts.some(p=>p.variant==='all'))notes.push('Shared All views parts are kept as they are.');
-    return {parts:result.parts,generated,targets,notes,iconSettings};
+    return {parts:result.parts,visuals:result.visuals,generated,targets,notes,iconSettings};
+}
+
+
+const viewName=name=>String(name??'').replace(/\b(?:male|female|inventory)(?: worn)?\b/gi,'').replace(/[·/]/g,' ').replace(/\s+/g,' ').trim().toLowerCase();
+const donor=part=>part.geometrySource??part.source;
+export function matchingViewPart(source,candidates){
+    const linked=candidates.filter(p=>p.viewSourceId===source.id||p.id===source.viewSourceId||source.viewSourceId&&p.viewSourceId===source.viewSourceId);
+    if(linked.length===1)return linked[0];
+    const named=candidates.filter(p=>viewName(p.name)===viewName(source.name)&&donor(p)?.kind===donor(source)?.kind&&donor(p)?.id===donor(source)?.id);
+    return named.length===1?named[0]:null;
+}
+
+function fittedSpace(layer,part,map){
+    const box=layer.space??bounds(part.mesh),anchor=layer.origin??layer.pivot??box.center??box.min.map((n,i)=>(n+box.max[i])/2),at=map(anchor);
+    const basis=[0,1,2].map(axis=>sub(map(anchor.map((n,i)=>n+(i===axis?1:0))),at));
+    return {origin:at.map((n,i)=>n-anchor.reduce((sum,v,j)=>sum+v*basis[j][i],0)),basis,min:[...box.min],max:[...box.max]};
+}
+
+function regenerateVisuals(project,visuals,bindings,retained,targets,notes){
+    const out={version:1},parts=new Map(project.parts.map(p=>[p.id,p]));
+    const viewOf=row=>row.name.match(/\b(male|female|inventory)\b/i)?.[1].toLowerCase();
+    for(const type of ['textures','particles','models']){
+        const orphan=visuals[type].filter(row=>!parts.has(row.partId)),recovered=new Set();
+        out[type]=visuals[type].filter(row=>{const part=parts.get(row.partId);return part&&(!targets.includes(part.variant)||retained.has(part.id));}).map(row=>structuredClone(row));
+        for(const {original,part,previous,fitter,shift} of bindings){
+            const source=visuals[type].filter(row=>row.partId===original.id),existing=visuals[type].filter(row=>previous&&row.partId===previous.id),taken=new Set();
+            let oldFit;
+            const oldMap=layer=>{
+                if(!oldFit){const oldParts=project.parts.map(p=>p.id===previous.id?{...p,visible:true}:p);oldFit=viewFitter(assemble(oldParts,previous.variant,new Set([previous.id])),part.mesh,part.variant);}
+                return p=>oldFit.point(worldPoint(visualSpacePoint(layer,p),previous,project.parts));
+            };
+            for(const layer of source){
+                const copies=part.mesh.vertices.length/original.mesh.vertices.length;
+                for(let twin=0;twin<copies;twin++){
+                    const map=p=>{let world=worldPoint(visualSpacePoint(layer,p),original,project.parts);if(twin)world=reflectPoint(world,parts.get(original.parentId),project.parts);return fitter.point(world).map((n,i)=>n+shift[i]);};
+                    const matches=existing.filter(row=>!taken.has(row.id)&&(row.viewTwin??0)===twin&&(row.viewSourceId===layer.id||viewName(row.name)===viewName(layer.name)));
+                    const prior=matches.length===1?matches[0]:twin===0&&source.length===1&&existing.length===1&&!taken.has(existing[0].id)?existing[0]:null;
+                    const lost=orphan.filter(row=>!recovered.has(row.id)&&viewOf(row)===part.variant&&(row.viewSourceId===layer.id||viewName(row.name)===viewName(layer.name)));
+                    const recovery=!prior&&lost.length===1?lost[0]:null;
+                    const row={...structuredClone(prior??layer),id:prior?.id??recovery?.id??crypto.randomUUID(),partId:part.id,viewSourceId:layer.id,viewTwin:twin};
+                    if(prior){row.space=prior.space&&prior.viewSourceId===layer.id?fittedSpace(layer,original,map):fittedSpace(prior,previous,oldMap(prior));taken.add(prior.id);}
+                    else{
+                        row.name=`${layer.name.replace(/(?:\s*[·/]\s*|\s+)(?:male|female|inventory)(?: worn)?$/i,'').slice(0,60)} · ${part.variant}${twin?' twin':''}`;
+                        if(recovery){for(const key of type==='textures'?['name','enabled','source','pattern','sourceId','frames','frameRate','scroll','offset','scale','rotation','spin','wrap','colours','tint','hue','saturation','brightness','opacity','contrast','seed']:type==='particles'?['name','enabled','sprite','colours','rate','lifetime','capacity','startOpacity','endOpacity','seed','phase']:['name','enabled','loop','phase'])row[key]=structuredClone(recovery[key]);recovered.add(recovery.id);notes.push(`Reattached ${recovery.name} from the matching male-worn effect.`);}
+                        row.space=fittedSpace(layer,original,map);
+                    }
+                    for(const [key,count] of [['faces',original.mesh.faces.length],['vertices',original.mesh.vertices.length]])if(row[key]&&(copies>1||!prior)){
+                        const selected=prior?row[key].filter(i=>i>=twin*count&&i<(twin+1)*count).map(i=>i-twin*count):row[key];
+                        row[key]=selected.length?selected.map(i=>i+twin*count):copies>1?Array.from({length:count},(_,i)=>i+twin*count):[];
+                    }
+                    out[type].push(row);
+                }
+            }
+            for(const layer of existing)if(!taken.has(layer.id)){const row=structuredClone(layer);row.partId=part.id;row.space=fittedSpace(layer,previous,oldMap(layer));out[type].push(row);}
+        }
+        for(const layer of orphan)if(!recovered.has(layer.id)){out[type].push({...structuredClone(layer),enabled:false});notes.push(`Preserved unattached ${layer.name} disabled. Choose its target in Visuals to restore it.`);}
+    }
+    return validateGearVisuals(out);
+}
+
+/** Palette component scopes include their counterparts in every model view. */
+export function gearViewParts(parts,selected){
+    const ids=new Set(selected.map(p=>p.id));
+    for(const part of selected)for(const variant of new Set(parts.map(p=>p.variant))){const match=matchingViewPart(part,parts.filter(p=>p.variant===variant));if(match)ids.add(match.id);}
+    return parts.filter(p=>ids.has(p.id));
 }

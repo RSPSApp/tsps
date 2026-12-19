@@ -84,6 +84,23 @@ test('gear visuals edit, preview, save and export surfaces, particles and model 
         await waitFor(`window.__visualClip?.frames>1`);assert.deepEqual(await evaluate(`window.__visualClip.layers`),{textures:1,particles:1,models:1});assert.equal(await evaluate(`window.__visualClip.bindings`),1);await screenshot('gear-visuals-player-pose');await evaluate(`document.getElementById('rest').click()`);
         const result=await evaluate(`fetch('/api/projects/${saved.id}').then(r=>r.json()).then(p=>fetch('/api/export',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({project:p.project})})).then(async r=>({status:r.status,bytes:Array.from(new Uint8Array(await r.arrayBuffer()))}))`);
         assert.equal(result.status,200);const require=createRequire(path.join(root,'server/package.json')),parsed=require(path.join(root,'server/plugins/tools/worldadmin/PluginZip.WorldAdmin.js')).readPluginZip(Buffer.from(result.bytes));assert.match(parsed.source,/"visuals":\{"version":1/);
+        await evaluate(`document.querySelector('[data-mode=build]').click()`);await field('Yaw value',7);
+        const regenerate=async()=>{await clickText('Generate draft views');await waitFor(`document.querySelectorAll('.gear-view-drafts canvas').length===2`);await clickText('Apply generated views');await waitFor(`document.getElementById('status').textContent.startsWith('Generated views applied.')`);};
+        await regenerate();await regenerate();
+        await evaluate(`document.getElementById('save').click()`);await waitFor(`document.getElementById('save-state').textContent==='Saved'`);
+        const regenerated=app.store.read(saved.id).project;
+        for(const type of ['textures','particles','models']){assert.equal(regenerated.visuals[type].length,3,`${type} copied once into every view`);assert.ok(regenerated.visuals[type].every(layer=>regenerated.parts.some(part=>part.id===layer.partId)));}
+        assert.equal(regenerated.visuals.particles[0].lifetime,2.3);assert.equal(regenerated.visuals.models[0].keys.length,4);
+        for(const variant of ['inventory','male','female']){
+            const before=app.store.read(saved.id).project;
+            await evaluate(`document.getElementById('variant').value=${JSON.stringify(variant)};document.getElementById('variant').dispatchEvent(new Event('change'));document.querySelector('[data-mode=paint]').click()`);
+            await evaluate(`document.querySelector('button[aria-label="Preview '+${JSON.stringify(variant==='inventory'?'Rune':variant==='male'?'Dragon':'Armadyl')}+' palette"]').click()`);await waitFor(`!!document.querySelector('canvas[aria-label="After palette preview, current view"]')`);
+            await clickText('Apply colours');await evaluate(`document.getElementById('save').click()`);await waitFor(`document.getElementById('save-state').textContent==='Saved'`);
+            const after=app.store.read(saved.id).project;
+            for(const target of ['inventory','male','female'])assert.ok(after.parts.filter(p=>p.variant===target).some(p=>p.mesh.faces.some((face,i)=>face[3]!==before.parts.find(old=>old.id===p.id).mesh.faces[i][3])),`palette from ${variant} updates ${target}`);
+        }
+        const verified=await evaluate(`fetch('/api/projects/${saved.id}').then(r=>r.json()).then(p=>fetch('/api/verify',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({project:p.project})})).then(async r=>({status:r.status,body:await r.json()}))`);assert.equal(verified.status,200,JSON.stringify(verified.body));
+        await evaluate(`document.getElementById('variant').value='male';document.getElementById('variant').dispatchEvent(new Event('change'))`);
         await reload();await waitFor(`!document.getElementById('name').disabled`);await evaluate(`document.querySelector('[data-mode=visuals]').click()`);await waitFor(`document.querySelector('.visual-layer button')?.textContent==='Lava surface'`);
         await clickText('Particles');assert.equal(await evaluate(`document.querySelector('[aria-label="Lifetime in seconds"]').value`),'2.3');
         await call('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:false});await evaluate(`document.getElementById('toggle-tools').click()`);await screenshot('gear-visuals-mobile');assert.ok(await evaluate(`document.documentElement.scrollWidth<=395`));

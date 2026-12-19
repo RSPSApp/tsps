@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>NPC Creator agent workspace</title><link rel="stylesheet" href="/npc-agent.css"></head>
+<body>
+<header><a id="editor-link" href="/?view=npc">Back to NPC Creator</a><h1>Agent workspace</h1><span id="connection" role="status">Connecting to Creator…</span></header>
+<main>
+<aside>
+ <h2>Connect your agent</h2>
+ <p>Add this HTTP MCP server to your agent, then ask it to make your NPC.</p>
+ <label for="endpoint">Creator MCP address</label><div class="row"><input id="endpoint" readonly><button id="copy-endpoint">Copy address</button></div>
+ <details><summary>MCP configuration</summary><pre id="config"></pre><button id="copy-config">Copy configuration</button></details>
+ <label for="brief">What should the agent make?</label><textarea id="brief" rows="5" placeholder="A moss-covered guardian with antlers, a slow walk and a heavy melee attack…"></textarea>
+ <button id="copy-brief">Copy task for agent</button><p class="note">Paste the task into your connected AI agent. This workspace shares its saved projects with the visual editor.</p>
+ <h2>Saved NPCs</h2><div class="row"><label class="sr-only" for="projects">Saved NPC project</label><select id="projects"><option value="">Choose a project</option></select><button id="refresh">Refresh</button></div>
+ <div id="project-summary"></div>
+ <h2>Authoring guide</h2><ol id="workflow"></ol>
+ <details><summary>Available edit operations</summary><p id="operations"></p></details>
+</aside>
+<section aria-label="Agent tools">
+ <div class="section-heading"><h2>Project review</h2><div class="row"><button id="preview" disabled>Preview NPC</button><button id="compare" disabled>Compare donor</button><button id="validate" disabled>Validate</button><button id="export" disabled>Export plugin</button></div></div>
+ <p id="status" role="status" aria-live="polite">Select a saved NPC to review the latest agent changes.</p>
+ <figure id="preview-panel" hidden><img id="preview-image" alt="NPC contact sheet in front, side and perspective views"><figcaption id="preview-caption"></figcaption></figure>
+ <div id="artifact"></div>
+ <details id="console"><summary>Tool console</summary><p>Run the same structured tool calls available over MCP. Mutations require the current revision shown above.</p><label for="tool">Tool</label><select id="tool"></select><label for="arguments">JSON arguments</label><textarea id="arguments" rows="12" spellcheck="false">{}</textarea><button id="run">Run tool</button></details>
+ <details><summary>Tool result</summary><pre id="result">No tool call yet.</pre></details>
+</section>
+</main><script type="module" src="/npc-agent-workspace.mjs"></script>
+</body></html>

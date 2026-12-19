@@ -1,6 +1,7 @@
 import { ObjectDefinition } from "../../../game/definition/ObjectDefinition";
 import { MapObjects } from "../../../game/entity/impl/object/MapObjects";
 import { World } from "../../../game/World";
+import { PrivateArea } from "../../../game/model/areas/impl/PrivateArea";
 import { Location } from "../../../game/model/Location";
 import { PluginManager } from "../../../plugins/PluginManager";
 
@@ -131,7 +132,7 @@ export class UseItemPacketListener {
     }
 
     const target = World.getPlayers().get(targetIndex);
-    if (!target) {
+    if (!target || !PrivateArea.canInteract(player, target)) {
       return;
     }
 
@@ -141,6 +142,7 @@ export class UseItemPacketListener {
     }
 
     player.getMovementQueue().walkToEntity(target, () => {
+      if (!PrivateArea.canInteract(player, target)) return;
       player.setPositionToFace(target.getLocation());
       PluginManager.emitItemOnPlayer({
         player,
@@ -161,7 +163,7 @@ export class UseItemPacketListener {
     }
     const target = World.getNpcs().get(targetIndex);
     const item = player.getInventory().getItems()[slot];
-    if (!target || !item || item.getId() !== itemId || !this.canUse(player, itemId)) {
+    if (!target || !PrivateArea.canInteract(player, target) || !item || item.getId() !== itemId || !this.canUse(player, itemId)) {
       return;
     }
     const definition = target.getCurrentDefinition(player);
@@ -191,7 +193,8 @@ export class UseItemPacketListener {
     player.getMovementQueue().walkToEntity(target, () => {
       // Inventory rearrangement and NPC removal can happen while walking to the target.
       if (player.getInventory().getItems()[slot] !== item || item.getId() !== itemId ||
-          item.getAmount() <= 0 || World.getNpcs().get(targetIndex) !== target) return;
+          item.getAmount() <= 0 || World.getNpcs().get(targetIndex) !== target ||
+          !PrivateArea.canInteract(player, target)) return;
       player.setPositionToFace(target.getLocation());
       PluginManager.emitItemOnNpc({
         player,

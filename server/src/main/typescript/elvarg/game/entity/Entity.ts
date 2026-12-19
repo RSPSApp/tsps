@@ -57,8 +57,13 @@ export abstract class Entity {
         this.location = location;
         return this;
     }
-    public setArea(area: Area): void {
-        this.area = area;
+    public canSetArea(area: Area | null): boolean {
+        return (this.area === area || this.area?.allowsAreaExit?.(this) !== false) &&
+            area?.allowsAreaEntry?.(this) !== false;
+    }
+
+    public setArea(area: Area | null): void {
+        if (area !== this.area && this.canSetArea(area)) this.area = area;
     }
 
     public getArea(): Area {

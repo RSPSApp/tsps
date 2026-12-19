@@ -120,15 +120,15 @@ test('Chrome renders dual-tone depth-occluded faces and performs the real Jad/Zu
     const app=createBuilderServer({root,directory:path.join(temporary,'projects')});
     let chrome:ReturnType<typeof spawn>,socket:WebSocket;
     try{
-        const fixture=jadZulrah(app.cache);app.store.save(fixture.project,null);
-        const placed=structuredClone(fixture.project);placed.id='placed-jad-zulrah-browser';placed.name='Placed Jad on Zulrah';
+        const fixture=jadZulrah(app.cache);fixture.project.ids=app.store.allocate('npc');app.store.save(fixture.project,null);
+        const placed=structuredClone(fixture.project);placed.id='placed-jad-zulrah-browser';placed.name='Placed Jad on Zulrah';placed.ids=app.store.allocate('npc');
         placed.parts[0].position=[27.427838745119463,-9.068555335543461,1.055560381250778];
         placed.parts[1].position=[0,-425.4016783622228,-59.179469721412154];placed.parts[1].bindLabel=7;placed.parts[1].motion.mode='follow';
         app.store.save(placed,null);
-        const gear=newProject('placed-gear-browser','gear',app.cache.describe('item',3751,'inventory'),{definition:60000,modelBase:1100100},app.cache.info.name);
+        const gear=newProject('placed-gear-browser','gear',app.cache.describe('item',3751,'inventory'),app.store.allocate('gear'),app.cache.info.name);
         gear.name='Placed pieces in gear';gear.parts.push(...structuredClone(placed.parts).map(p=>({...p,variant:'male'})));app.store.save(gear,null);
         const mirrorMesh={vertices:[[-30,-10,0],[-30,10,0],[-10,10,0],[-10,-10,0],[30,-10,0],[30,10,0],[10,10,0],[10,-10,0]],faces:[[0,1,2,32000],[0,2,3,22000],[4,6,5,32000],[4,7,6,22000]]};
-        const mirrorGear=newProject('mirror-gear-browser','gear',{...app.cache.describe('item',6570,'inventory'),name:'Mirror brush fixture',mesh:mirrorMesh},{definition:60001,modelBase:1100200},app.cache.info.name);app.store.save(mirrorGear,null);
+        const mirrorGear=newProject('mirror-gear-browser','gear',{...app.cache.describe('item',6570,'inventory'),name:'Mirror brush fixture',mesh:mirrorMesh},app.store.allocate('gear'),app.cache.info.name);app.store.save(mirrorGear,null);
         await new Promise<void>(resolve=>app.server.listen(0,'127.0.0.1',resolve));
         const origin=`http://127.0.0.1:${(app.server.address() as any).port}`;
         chrome=spawn(process.env.BUILDER_CHROME??'/usr/bin/google-chrome',['--headless=new','--disable-gpu','--disable-dev-shm-usage','--no-first-run','--no-default-browser-check','--remote-debugging-port=0',`--user-data-dir=${path.join(temporary,'chrome')}`,'about:blank'],{stdio:['ignore','ignore','pipe']});
@@ -207,8 +207,12 @@ test('Chrome renders dual-tone depth-occluded faces and performs the real Jad/Zu
                 assert.equal(await evaluate('document.querySelectorAll(".sculpt-guide-row").length'),3,'the conflict leaves every guide in the open session');
                 await clickText('Keep editing');
                 assert.equal(await evaluate('Array.from(document.querySelectorAll("button")).some(b=>b.textContent==="Save a separate copy")'),true,'a revision conflict can be recovered without reopening or losing guides');
-                await clickText('Save a separate copy');await wait('document.querySelector("#save-state").textContent==="Saved"');
-                savedId=app.store.list().find(p=>p.id!==model.id&&p.name===model.name).id;
+                const existingIds=new Set(app.store.list().map(p=>p.id));
+                await clickText('Save a separate copy');
+                await wait(`document.querySelector("#status").textContent===${JSON.stringify(`Saved a separate copy of ${model.name}. Your guides are still open.`)}`);
+                const copy=app.store.list().find(p=>!existingIds.has(p.id)&&p.name===model.name);
+                assert.ok(copy?.revision,'recovery saves a new project before continuing the guide session');
+                savedId=copy.id;
                 assert.notEqual(savedId,model.id);assert.equal(app.store.read(model.id).project.name,'Other saved version','recovery never overwrites the newer saved project');
                 assert.equal(await evaluate('document.querySelectorAll(".sculpt-guide-row").length'),3,'the recovered copy keeps the pending guide session');
                 assert.equal(await evaluate('Array.from(document.querySelectorAll("button")).find(b=>b.textContent==="Apply connection").disabled'),false,'the recovered preview remains applicable');
@@ -252,7 +256,7 @@ test('Chrome renders dual-tone depth-occluded faces and performs the real Jad/Zu
             let selected=null;const view=new Viewport(canvas,{passive:true,faceOverlay:p=>p.partId===selected?{fill:'#00c8ff65',stroke:'#ffffff',underStroke:'#101010',underWidth:4.5,lineWidth:1.5}:null});view.grid=false;view.outline=false;view.gizmo=false;view.yaw=0;view.pitch=0;view.target=[0,0,0];view.distance=400;
             const mesh=(z,colour)=>({textures:[colour===22000?texture:-1],vertices:[[-100,-100,z],[0,100,z],[100,-100,z]],faces:[[0,1,2,colour]]});
             const data=()=>Array.from(canvas.getContext('2d').getImageData(0,0,360,360).data),results=[];const native=view.materialRenderer;
-            for(const fallback of [false,true]){view.materialRenderer=fallback?{draw:()=>false,drawFallbackFace:()=>false}:native;for(const colour of [127,0,950,22000]){
+            for(const fallback of [false,true]){view.materialRenderer=fallback?{draw:()=>false,drawFallbackFace:native.drawFallbackFace.bind(native)}:native;for(const colour of [127,0,950,22000]){
                 view.setItems([{id:'rear',mesh:mesh(40,colour)},{id:'front',mesh:mesh(0,colour)}]);selected=null;view.draw(0);const before=data();selected='rear';view.draw(0);const hidden=data();selected='front';view.draw(0);const visible=data();let dark=0,white=0,changed=0;for(let i=0;i<visible.length;i+=4){if(visible[i]<=45&&visible[i+1]<=45&&visible[i+2]<=45)dark++;if(visible[i]>245&&visible[i+1]>245&&visible[i+2]>245)white++;if(visible[i]!==before[i]||visible[i+1]!==before[i+1]||visible[i+2]!==before[i+2])changed++;}results.push({fallback,colour,hiddenEqual:JSON.stringify(before)===JSON.stringify(hidden),dark,white,changed});
             }}return {native:!!native.gl,textures:native.textures.size,results};})()`);
         assert.equal(overlays.native,true);assert.ok(overlays.textures>0,'dual-tone bands retain the native texture and cutout rendering');for(const r of overlays.results){assert.equal(r.hiddenEqual,true,JSON.stringify(r));assert.ok(r.dark>100&&r.white>100&&r.changed>1000,JSON.stringify(r));}

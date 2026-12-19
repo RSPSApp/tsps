@@ -1,6 +1,7 @@
 import { Buffer } from './Buffer';
 import { CacheMaps } from '../cache/CacheMaps';
 import { CachePipeline } from '../cache/CachePipeline';
+import { MapRegionReplacementManager } from './MapRegionReplacementManager';
 
 /** A loc as the cache map file stores it: region-local tile, its own plane, before bridges. */
 export interface TemplateLoc {
@@ -38,6 +39,15 @@ export function getTemplateRegion(regionId: number): TemplateRegion | null {
 export function readTemplateRegion(regionId: number): TemplateRegion | null {
     const data = CacheMaps.getRegion(regionId);
     return data?.terrainData ? decode(data.terrainData, data.objectData) : null;
+}
+
+/** The same map files as the ordinary scene, before any runtime loc changes. */
+export function getWorldMapRegion(regionId: number): TemplateRegion | null {
+    const replacement = MapRegionReplacementManager.getReplacementMapData(regionId);
+    if (!replacement) return getTemplateRegion(regionId);
+    const cache = CacheMaps.getRegion(regionId);
+    const terrain = replacement.terrainData ?? cache?.terrainData;
+    return terrain ? decode(terrain, replacement.objectData ?? cache?.objectData) : null;
 }
 
 function decode(terrain: Uint8Array, objects: Uint8Array | undefined): TemplateRegion {

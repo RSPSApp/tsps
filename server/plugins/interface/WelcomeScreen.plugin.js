@@ -44,7 +44,8 @@ function greet(player) {
   api.emitCustomEvent("welcome-screen:greeted", { player });
 }
 
-function login({ player, isNewAccount, reconnect }) {
+function login({ player, isNewAccount, isTransient, reconnect }) {
+  if (isTransient) return;
   // Live sends neither the greeting nor the tip after a [reconnect] (rsprox 230/02957, 230/02875).
   if (reconnect !== true) greet(player);
   // Mobile, new accounts and Wilderness logins enter the world directly.

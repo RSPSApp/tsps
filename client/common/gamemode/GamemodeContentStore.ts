@@ -79,6 +79,11 @@ export type DbRowOverrideRow = {
     columns: Record<string, Array<number | string>>;
 };
 
+type DbRowAppend = DbRowOverrideRow & {
+    questStage?: number;
+    mapIcon?: { templateId: number; coord: number };
+};
+
 /** The shape the cs2 enum handlers read from a cache EnumType. */
 export type EnumOverride = {
     keys: number[];
@@ -93,6 +98,8 @@ let structOverrides: Map<number, Record<string, number | string>> | null = null;
 /** Each sender's enum overrides (by payload gamemodeId), the latest sender first, so two don't clear each other. */
 const enumOverridesBySender = new Map<string, Map<number, EnumOverride>>();
 let dbRowOverrides: Map<number, DbRowOverrideRow> | null = null;
+const dbRowAppends = new Map<number, DbRowAppend>();
+const dbRowAppendsByTable = new Map<number, DbRowAppend[]>();
 
 let dynamicWidgetGroups: Map<number, { root: any; widgets: Map<number, any> }> | null = null;
 // Behaviour declarations for server-defined interfaces, keyed by group id. See
@@ -220,6 +227,8 @@ export function getLeagueLockedAreas(): ReadonlyArray<[number, number, number, n
 /** A new connection clears the old world's overlays, including legacy worlds without datasets. */
 export function clearWorldOverlays(): void {
     leagueLockedAreas = [];
+    dbRowAppends.clear();
+    dbRowAppendsByTable.clear();
     mapWarpActions.clear();
     if (customModIcons.size > 0) {
         customModIcons.clear();
@@ -322,6 +331,25 @@ export function loadFromPayload(payload: {
                 for (const row of dataset.rows as DbRowOverrideRow[]) {
                     if (row?.rowId == null || row.tableId == null || !row.columns || typeof row.columns !== "object") continue;
                     dbRowOverrides.set(row.rowId | 0, row);
+                }
+                break;
+            case "dbRowAppends":
+                dbRowAppends.clear();
+                dbRowAppendsByTable.clear();
+                for (const row of dataset.rows as DbRowAppend[]) {
+                    if (!Number.isInteger(row?.rowId) || row.rowId < 0x10000 ||
+                        !Number.isInteger(row.tableId) || !row.columns || typeof row.columns !== "object" ||
+                        dbRowAppends.has(row.rowId)) continue;
+                    const { mapIcon, ...fields } = row;
+                    const icon = row.tableId === 0 && mapIcon &&
+                        Number.isInteger(mapIcon.templateId) && mapIcon.templateId >= 0 && mapIcon.templateId < 0x10000 &&
+                        Number.isInteger(mapIcon.coord) && mapIcon.coord >= 0 && mapIcon.coord <= 0x3fffffff
+                        ? mapIcon : undefined;
+                    const entry = { ...fields, mapIcon: icon };
+                    dbRowAppends.set(row.rowId, entry);
+                    const table = dbRowAppendsByTable.get(row.tableId);
+                    if (table) table.push(entry);
+                    else dbRowAppendsByTable.set(row.tableId, [entry]);
                 }
                 break;
             case "enumOverrides": {
@@ -538,6 +566,14 @@ export function getEnumOverride(enumId: number): EnumOverride | undefined {
 /** A server-sent DB row, or undefined to read the cache. */
 export function getDbRowOverride(rowId: number): DbRowOverrideRow | undefined {
     return dbRowOverrides?.get(rowId | 0);
+}
+
+export function getDbRowAppend(rowId: number): DbRowAppend | undefined {
+    return dbRowAppends.get(rowId);
+}
+
+export function getDbRowAppends(tableId: number): readonly DbRowAppend[] | undefined {
+    return dbRowAppendsByTable.get(tableId);
 }
 
 export function getLeagueTaskStructParam(

@@ -6,5 +6,9 @@ export function gearPreviewSequence(project,role,weapon){return project.animatio
 export function gearPreviewMesh(project,variant,body,{parts=project.parts,visible=true,style='dummy'}={}){
     if(!['male','female'].includes(variant))throw new Error('Choose Male worn or Female worn to preview a player animation.');
     const opacity=visible?(style==='character'?1:.4):0,alpha=body.faces.map((_,i)=>Math.round(255-(255-(body.alpha?.[i]??0))*opacity));
-    return assemble([...parts,{id:'preview-player-reference',variant,visible:true,mesh:{...body,alpha}}],variant);
+    const mesh=assemble([...parts,{id:'preview-player-reference',variant,visible:true,mesh:{...body,alpha}}],variant);
+    // Keep body faces identifiable when playback merges item and player into
+    // one mesh. Native skin on the reference is not a Paint skin marker.
+    mesh.referenceFaces=mesh.faces.map((_,i)=>i>=mesh.faces.length-body.faces.length);
+    return mesh;
 }

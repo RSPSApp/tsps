@@ -32,7 +32,7 @@ function startup(api) {
     if (c.models.some(row => previousModels.some(old => old.id === row.id))) throw new Error('Builder model ID collision. Reassign IDs in the builder.');
     for (const model of c.models) core.encodeContentData('server', [{ key: 'customModels', rows: [model] }]);
     if(c.animationRows?.length){
-        if(typeof cache.registerSampledAnimations!=='function')throw new Error('This content requires TSPS sampled-animation support. Install the v2 compatibility patch.');
+        if(typeof cache.registerSampledAnimations!=='function')throw new Error('This content requires TSPS sampled-animation support. Update the receiving TSPS host.');
         for(const row of c.animationRows)core.encodeContentData('server',[{key:'customSampledAnimations',rows:[row]}]);
         cache.registerSampledAnimations(c.animationRows,c.source);
     }
@@ -112,6 +112,14 @@ function attackMethod(core) {
     };
 }
 
+function showPrimaryLaunchEffect(api, { attacker, method }) {
+    const c = CONTENT;
+    if (!active || c.kind !== 'npc' || c.attacks?.length || !(c.settings.launchGraphicId >= 0)) return;
+    if (!attacker.isNpc() || attacker.getId() !== c.id || method.type() === api.core.CombatType.RANGED) return;
+    // The native ranged method and BuilderAttacks each play their own launch graphic.
+    attacker.performGraphic(new api.core.Graphic(c.settings.launchGraphicId));
+}
+
 function shutdown() { active = false; effectHandle?.dispose(); effectHandle = null; }
 
 function claimDrops(api, event) {
@@ -152,11 +160,12 @@ module.exports = {
     category: '@ Ghost Plugins @',
     description: 'Standalone content exported by TSPS content builders.',
     members: false,
-    dependsOn: ['ItemDefinitionLoader', 'CacheEditorCatalog', 'NpcDrops', ...(CONTENT?.effects?.config.special?.nativeFrom!==undefined?['SpecialAttacks']:[])],
+    dependsOn: ['ItemDefinitionLoader', 'CacheEditorCatalog', 'NpcDrops', ...(CONTENT?.effects?.config.special?.nativeFrom!==undefined?['SpecialAttacks']:[]),...(CONTENT?.animationDependencies??[]).map(d=>d.pluginName)],
     registerDeferred: prepare,
     register(api) {
         api.onServerStartup(startup.bind(null, api));
         api.onServerShutdown?.(shutdown);
+        api.onCustomEvent('combat:attack-started', showPrimaryLaunchEffect.bind(null, api));
         api.onCustomEvent('npc-drops:claim', claimDrops.bind(null, api));
         api.onCustomEvent('npc-drops:describe', describeDrops.bind(null, api));
     },

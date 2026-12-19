@@ -131,7 +131,7 @@ export class MaterialRenderer {
                 const source = asset(p.texture);
                 if (source.ready) {
                     if (!this.textures.has(p.texture)) this.textures.set(p.texture, source.frames.map(pixels => this.upload(pixels, source.size)));
-                    const frames=this.textures.get(p.texture),m=source.material,seconds=time/1000;
+                    const frames=this.textures.get(p.texture),m=p.textureMotion??source.material,seconds=time/1000;
                     material={texture:frames[Math.floor(seconds*Math.max(1,m.animSpeed))%frames.length],scroll:[seconds*(m.animU??0)/64,seconds*(m.animV??0)/64],cutOff:m.alphaCutOff??.1};
                 }
             }

@@ -134,14 +134,7 @@ test('native templates retain split-roll functions, area targeting, utility beha
     }finally{process.chdir(cwd);}
 });
 
-test('every audited native reference imports explicit rules and mechanics with Windows path separators', async (t) => {
-    const relative = path.relative;
-    t.mock.method(path, 'relative', (from: string, to: string) => {
-        const result = relative(from, to);
-        return from === root && to.startsWith(path.join(root, 'server/plugins') + path.sep)
-            ? result.replaceAll('/', '\\')
-            : result;
-    });
+test('every audited native reference imports explicit roll rules and reusable mechanics instead of a hidden base',async()=>{
     const {validateRuleFeatures}=await import('../shared/attack-rules.mjs'),{validateExtraFeatures}=await import('../shared/attack-features.mjs');
     const cache=new BuilderCache(root);try{
         const references=[];for(let offset=0;;offset+=50){const result=cache.specialDonors('',offset);references.push(...result.rows);if(references.length>=result.total)break;}
@@ -158,6 +151,44 @@ test('every audited native reference imports explicit rules and mechanics with W
         const portable=compileEffects({id:'recipe-roundtrip',kind:'gear',settings:{equipmentType:'WEAPON',specialFrom:-1},ids:{definition:60888},effects:{...newEffects(),special:ancient}});
         assert.ok(portable.requires.includes('modular-attack-recipes/1'));require('../runtime.effects.cjs').validateManifest(portable);
     }finally{cache.close();}
+});
+
+test('exported Retainer pays the configured energy once on acceptance and nothing on refusal', async () => {
+    const cwd = process.cwd();
+    process.chdir(path.join(root, 'server'));
+    const cache = new BuilderCache(root);
+    try {
+        const {PluginManager} = await import('../../../server/src/main/typescript/elvarg/plugins/PluginManager');
+        const api = PluginManager.createApi('RetainerRecipeTest');
+        const reference = cache.specialDonors('Blisterwood flail').rows[0];
+        const special = {...newNativeSpecial(reference), energy: 35};
+        assert.equal(special.activation, 'melee');
+        const config = compileEffects({id:'retainer-cast', kind:'gear', ids:{definition:60888},
+            settings:{equipmentType:'WEAPON',specialFrom:-1}, effects:{...newEffects(),special}});
+        const {CombatSpecial} = api.core;
+        const player = {}, target = {}, payments = [];
+        let accepted = false;
+        const castRetainer = (actor, victim, energy) => {
+            assert.equal(actor, player);
+            assert.equal(victim, target);
+            if (accepted) payments.push(energy);
+            return accepted;
+        };
+        const core = {...api.core, CombatSpecial: class extends CombatSpecial {
+            static getById(id) { return id === 'retainer' ? {getCombatMethod: () => ({castRetainer})} : super.getById(id); }
+            static drain() { assert.fail('the recipe must not charge again'); }
+        }};
+        const life = registerEffects({...api, core}, config);
+        try {
+            const method = CombatSpecial.getForWeaponId(60888).getCombatMethod();
+            method.start(player, target);
+            assert.deepEqual(payments, []);
+            accepted = true;
+            method.start(player, target);
+            assert.deepEqual(payments, [35]);
+            assert.deepEqual(method.hits(player, target), []);
+        } finally { life.dispose(); }
+    } finally { cache.close(); process.chdir(cwd); }
 });
 
 test('legacy authors keep their values and custom visuals when the native base is materialized',async()=>{

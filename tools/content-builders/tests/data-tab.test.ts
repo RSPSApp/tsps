@@ -90,7 +90,7 @@ test('special donor search reads real bundled registrations and excludes ordinar
     const rows=cache.specialDonors('dragon dagger').rows;
     assert.ok(rows.some(row=>row.id===1215&&row.energy===25));
     assert.equal(cache.specialDonors('bronze dagger').total,0);
-    assert.equal(cache.specialDonors('sunspear').total,0,'empty registration stubs cannot be donors');
+    assert.equal(cache.specialDonors('sunspear').rows[0]?.energy,50,'implemented specials are available as donors');
     assert.equal(cache.specialDonors('seercull').rows[0]?.energy,100,'actual registration wins over a stale skipped comment');
     const maul=cache.specialDonors('granite maul').rows;
     assert.equal(maul.find(row=>row.id===24225)?.energy,50,'ornate drain override comes from the registration');

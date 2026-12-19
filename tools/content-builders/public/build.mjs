@@ -1,4 +1,5 @@
 import { assemble, bounds, nearestRig, followsParentAnimation, reparentPart, isConnection, connectionDependents, partScaleAxes } from '/shared/mesh.mjs';
+import { removePartMotionReferences } from '/shared/creature-attacks.mjs';
 
 /**
  * Build inspector. No listeners are installed globally and no project fields are added.
@@ -215,7 +216,11 @@ export function createBuildTab(ctx) {
         const ids = connectionDependents(state.project.parts, subtree(part)), remaining = state.project.parts.filter(p => !ids.has(p.id));
         const required = state.project.kind === 'npc' ? 'body' : 'inventory';
         if (!assemble(remaining, required).faces.length) throw new Error(`Keep visible geometry in the ${required === 'body' ? 'creature body' : 'inventory view'}.`);
-        ctx.change(() => { state.project.parts = remaining; for (const attack of state.project.attacks ?? []) for (const id of ids) delete attack.parts[id]; state.selected = ctx.activeParts()[0]?.id ?? null; });
+        ctx.change(() => {
+            state.project.parts = remaining;
+            removePartMotionReferences(state.project, ids);
+            state.selected = ctx.activeParts()[0]?.id ?? null;
+        });
     }
 
     function attachments(parent, part) {
@@ -237,8 +242,7 @@ export function createBuildTab(ctx) {
             update(() => part.pair = value);
         }, 'Create a linked opposite part. Its children and edits are mirrored too.');
         area.append(actions(button('Duplicate', duplicate, { title: 'Duplicate this part and its children (Ctrl+D)' }),
-            button('Delete', remove, { class: 'danger', title: 'Delete this part and its children' }),
-            button('Deselect', () => { state.selected = null; ctx.render(); })));
+            button('Delete', remove, { class: 'danger', title: 'Delete this part and its children' })));
         return area;
     }
 

@@ -4,6 +4,7 @@ import type { Player } from "../../../game/entity/impl/player/Player";
 import { FollowPlayerPacketListener } from "./FollowPlayerPacketListener";
 import { TradeRequestPacketListener } from "./TradeRequestPacketListener";
 import { PluginManager } from "../../../plugins/PluginManager";
+import { PrivateArea } from "../../../game/model/areas/impl/PrivateArea";
 
 export class PlayerOptionPacketListener {
   /** "player:option-route": a plugin that owns the slot sets `handled` and walks itself. */
@@ -18,7 +19,7 @@ export class PlayerOptionPacketListener {
     if (!Number.isInteger(option) || option < 1 || option > 8) return;
     if (!player || player.getHitpoints() <= 0 || player.busy()) return;
     const target = World.getPlayers().get(index) as Player;
-    if (!target || target === player || target.getHitpoints() <= 0) return;
+    if (!target || target === player || target.getHitpoints() <= 0 || !PrivateArea.canInteract(player, target)) return;
     if (option === 1) {
       // A plugin that gave slot 1 its own label ("Challenge" in the Emir's Arena) handles it.
       if (PlayerOptionPacketListener.routed(player, target, option)) return;
@@ -35,6 +36,7 @@ export class PlayerOptionPacketListener {
     if (option === 3) return FollowPlayerPacketListener.request(player, index);
     if (PlayerOptionPacketListener.routed(player, target, option)) return;
     player.getMovementQueue().walkToEntity(target, () => {
+      if (!PrivateArea.canInteract(player, target)) return;
       PluginManager.emitPlayerOption({ player, target, option, handled: false });
     });
   }

@@ -1,4 +1,4 @@
-import {newGearVisuals,newTexture,newParticles,newModelTrack,validateGearVisuals,visualLayers,PATTERNS,VISUAL_LIMITS,sampleVisualGeometry} from '/shared/gear-visuals.mjs';
+import {visualSpaceLocal,newGearVisuals,newTexture,newParticles,newModelTrack,validateGearVisuals,visualLayers,PATTERNS,VISUAL_LIMITS,sampleVisualGeometry} from '/shared/gear-visuals.mjs';
 import {compileGearVisualMesh} from '/shared/gear-visual-compile.mjs';
 import {localPoint,reflectPoint,bounds} from '/shared/mesh.mjs';
 
@@ -72,7 +72,7 @@ export function createGearVisualsTab(ctx){
     function duplicate(targetPart){
         const current=selected();if(!current)return;
         const copy=structuredClone(current);copy.id=crypto.randomUUID();copy.name=`${copy.name.slice(0,70)} copy`;copy.partId=targetPart??current.partId;
-        if(targetPart&&targetPart!==current.partId){if('faces'in copy)copy.faces=[];if('vertices'in copy)copy.vertices=[];}
+        if(targetPart&&targetPart!==current.partId){delete copy.space;delete copy.viewSourceId;delete copy.viewTwin;if('faces'in copy)copy.faces=[];if('vertices'in copy)copy.vertices=[];}
         mutate(v=>v[s.type].push(copy));s.selected=copy.id;refresh();if(targetPart)return followPart(targetPart);
     }
     async function followPart(partId){
@@ -103,7 +103,7 @@ export function createGearVisualsTab(ctx){
         properties=target;if(!target)return;sync();target.replaceChildren();const row=selected();
         if(!row){note(target,'Add or select a visual layer to edit it.');return;}
         const about=section(target,'Layer');field(about,'Layer name',row.name,value=>edit('name',value),{type:'text'});
-        field(about,'Target part',row.partId,value=>{const patch={partId:value};if('faces'in row)patch.faces=[];if('vertices'in row)patch.vertices=[];mutate(v=>Object.assign(v[s.type].find(r=>r.id===s.selected),patch));return followPart(value);},{options:state.project.parts.map(p=>[p.id,`${p.variant} / ${p.name}`])});
+        field(about,'Target part',row.partId,value=>{const patch={partId:value,space:undefined,viewSourceId:undefined,viewTwin:undefined};if('faces'in row)patch.faces=[];if('vertices'in row)patch.vertices=[];mutate(v=>Object.assign(v[s.type].find(r=>r.id===s.selected),patch));return followPart(value);},{options:state.project.parts.map(p=>[p.id,`${p.variant} / ${p.name}`])});
         const layerIndex=visuals()[s.type].findIndex(r=>r.id===s.selected);
         for(const [delta,label] of [[-1,'Move layer earlier'],[1,'Move layer later']])about.append(button(label,()=>mutate(v=>v[s.type]=move(v[s.type],layerIndex,delta)),{disabled:layerIndex+delta<0||layerIndex+delta>=visuals()[s.type].length}));
         about.append(button('Duplicate layer',safe(()=>duplicate())),button('Remove layer',()=>{mutate(v=>v[s.type]=v[s.type].filter(r=>r.id!==s.selected));s.selected=null;refresh();}));
@@ -147,7 +147,7 @@ export function createGearVisualsTab(ctx){
         mutate(v=>{const row=v.textures.find(r=>r.id===layer);row.frames.push(...frames);row.source='frames';});ctx.status(`Imported ${frames.length} image frames.`);
     }
     function particleProperties(target,row){
-        const emission=section(target,'Emitter placement');select(emission,'Emitter shape','shape',['point','box','sphere','ring']);select(emission,'Particle shape','sprite',['spark','diamond','star','cloud']);vector(emission,'Emitter position','origin',{min:-4000,max:4000});vector(emission,'Emitter size','extent',{min:0,max:1000});emission.append(button(s.pick==='origin'?'Cancel placement':'Place emitter on model',()=>{beginPick('origin');},{'aria-pressed':s.pick==='origin'}));note(emission,'Placement uses the target part\'s rest geometry and local coordinates. Particles inherit its nearest joint or bone, so they follow the equipped item. Negative Y moves upwards.');
+        const emission=section(target,'Emitter placement');select(emission,'Emitter shape','shape',['point','box','sphere','ring']);select(emission,'Particle shape','sprite',['spark','diamond','star','cloud']);vector(emission,'Emitter position','origin',{min:-4000,max:4000});vector(emission,'Emitter size','extent',{min:0,max:1000});emission.append(button(s.pick==='origin'?'Cancel placement':'Place emitter on model',()=>{beginPick('origin');},{'aria-pressed':s.pick==='origin'}));note(emission,'Placement follows the target part through generated views. Pick on the model to position the emitter. Particles inherit its nearest joint or bone, so they follow the equipped item. Negative Y moves upwards.');
         const life=section(target,'Emission and lifetime');for(const [label,key,min,max,step]of [['Particles per second','rate',1,60,1],['Lifetime in seconds','lifetime',.1,8,.1],['Maximum live particles','capacity',1,128,1],['Emitter phase','phase',0,8,.05],['Random seed','seed',0,2147483647,1]])numeric(life,label,key,min,max,step);note(life,`Up to ${Math.min(row.capacity,Math.ceil(row.rate*row.lifetime))} particles are visible. The emitter repeats deterministically every eight seconds.`);
         const motion=section(target,'Particle movement');vector(motion,'Launch velocity','velocity',{min:-500,max:500});vector(motion,'Velocity spread','spread',{min:0,max:500});vector(motion,'Gravity','gravity',{min:-500,max:500});numeric(motion,'Air drag','drag',0,10,.05);numeric(motion,'Turbulence','turbulence',0,200,.1);numeric(motion,'Orbit radians per second','orbit',-10,10,.1);
         const appearance=section(target,'Size and fade');numeric(appearance,'Birth size','startSize',.1,100,.1);numeric(appearance,'End size','endSize',0,100,.1);numeric(appearance,'Birth opacity','startOpacity',0,1,.05);numeric(appearance,'End opacity','endOpacity',0,1,.05);gradient(target);
@@ -198,12 +198,12 @@ export function createGearVisualsTab(ctx){
         const row=selected();if(!row||!s.pick||!hit||hit.reference)return false;
         if(hit.partId!==row.partId){ctx.status('Click the layer\'s target part.',true);return true;}
         const part=partFor(row);
-        if(['origin','pivot'].includes(s.pick)){const point=localPoint(hit.twin?reflectPoint(hit.point,state.project.parts.find(p=>p.id===part.parentId),state.project.parts):hit.point,part,state.project.parts);edit(s.pick,point.map(n=>Math.round(n*10)/10));s.pick=null;refresh();return true;}
+        if(['origin','pivot'].includes(s.pick)){const point=localPoint(hit.twin?reflectPoint(hit.point,state.project.parts.find(p=>p.id===part.parentId),state.project.parts):hit.point,part,state.project.parts);edit(s.pick,visualSpaceLocal(row,point).map(n=>Math.round(n*10)/10));s.pick=null;refresh();return true;}
         const face=hit.sourceFaceId??hit.faceId;
         if(face>=part.mesh.faces.length)return true;
         if(s.pick==='faces'){const faces=new Set(row.faces);faces.has(face)?faces.delete(face):faces.add(face);edit('faces',[...faces].sort((a,b)=>a-b));}
         else{const vertices=new Set(row.vertices),corners=part.mesh.faces[face].slice(0,3),remove=corners.every(i=>vertices.has(i));for(const i of corners)remove?vertices.delete(i):vertices.add(i);edit('vertices',[...vertices].sort((a,b)=>a-b));}
         return true;
     }
-    return {renderTools,renderProperties,preview,pick,animationStarted(){s.cursor=0;s.start=performance.now();s.playing=true;if(state.mode==='visuals')refresh();},syncPlayback(){if(ctx.viewport.animation){s.cursor=currentTime();s.playing=ctx.viewport.animation.pausedAt===undefined;}if(state.mode==='visuals')refresh();},prepareProjects(projects){return projects.map(project=>({...project,visuals:!s.preview?newGearVisuals():s.solo&&state.mode==='visuals'?Object.fromEntries(Object.entries(project.visuals??newGearVisuals()).map(([type,rows])=>[type,Array.isArray(rows)?rows.filter(row=>project.id===state.project.id&&row.id===s.selected):rows])):project.visuals}));},invalidate(){cache.clear();previewError=null;},active,reset(){serial++;s.pick=null;s.solo=false;cache.clear();},faceOverlay(polygon){const row=selected();if(!row||polygon.partId!==row.partId||!s.pick)return null;const part=partFor(row),face=polygon.sourceFaceId??polygon.faceId,chosen=s.pick==='faces'?row.faces.includes(face):s.pick==='vertices'?part?.mesh.faces[face]?.slice(0,3).some(i=>row.vertices.includes(i)):false;return chosen?{fill:'#bda4ed',alpha:.3,stroke:'#dfcfff',lineWidth:1}:null;}};
+    return {renderTools,renderProperties,preview,pick,deselect(){s.pick=null;s.solo=false;},animationStarted(){s.cursor=0;s.start=performance.now();s.playing=true;if(state.mode==='visuals')refresh();},syncPlayback(){if(ctx.viewport.animation){s.cursor=currentTime();s.playing=ctx.viewport.animation.pausedAt===undefined;}if(state.mode==='visuals')refresh();},prepareProjects(projects){return projects.map(project=>({...project,visuals:!s.preview?newGearVisuals():s.solo&&state.mode==='visuals'?Object.fromEntries(Object.entries(project.visuals??newGearVisuals()).map(([type,rows])=>[type,Array.isArray(rows)?rows.filter(row=>project.id===state.project.id&&row.id===s.selected):rows])):project.visuals}));},invalidate(){cache.clear();previewError=null;},active,reset(){serial++;s.pick=null;s.solo=false;cache.clear();},faceOverlay(polygon){const row=selected();if(!row||polygon.partId!==row.partId||!s.pick)return null;const part=partFor(row),face=polygon.sourceFaceId??polygon.faceId,chosen=s.pick==='faces'?row.faces.includes(face):s.pick==='vertices'?part?.mesh.faces[face]?.slice(0,3).some(i=>row.vertices.includes(i)):false;return chosen?{fill:'#bda4ed',alpha:.3,stroke:'#dfcfff',lineWidth:1}:null;}};
 }

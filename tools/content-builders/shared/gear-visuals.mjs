@@ -1,2 +1,2 @@
-// The game owns the sampler. The portable bundle embeds its contents here.
+// The game and the editors use the same sampler.
 export * from '../../../client/custom/items/GearVisualMath.mjs';

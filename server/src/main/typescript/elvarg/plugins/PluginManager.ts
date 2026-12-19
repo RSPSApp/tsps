@@ -734,13 +734,18 @@ export class PluginManager {
     }
 
     let disabledCount = 0;
+    // Older checkouts could install the same Creator as a ZIP. Keep its files available
+    // for project recovery in World Admin, but only register the shipped Creator.
+    const shippedCreator = path.join(pluginDirectory, "tools", "content-builders", "ContentBuilders.plugin.js");
+    const retiredCreator = path.join(pluginDirectory, "imported", "content-builders", "ContentBuilders.plugin.js");
+    const hasShippedCreator = pluginFiles.includes(shippedCreator);
 
     // The exported name is only known after evaluation; filter by filename first.
     const scopedSettings: ScopedPluginSettings = new Map();
     const { switches, defaultEnabled } = PluginManager.loadPluginSwitches(scopedSettings);
     const switchFor = (name: string) => switches.get(normalizePluginName(name));
     const enabledPluginFiles = pluginFiles.filter((pluginPath) => {
-      if (switchFor(pluginNameFromFile(pluginPath)) !== false) {
+      if (!(hasShippedCreator && pluginPath === retiredCreator) && switchFor(pluginNameFromFile(pluginPath)) !== false) {
         return true;
       }
       disabledCount++;
@@ -2794,6 +2799,7 @@ export class PluginManager {
       ObjectIdentifiers: require("../util/ObjectIdentifiers").ObjectIdentifiers,
       ShopIdentifiers: require("../util/ShopIdentifiers").ShopIdentifiers,
       Misc: require("../util/Misc").Misc,
+      TransientClients: require("../net/login/TransientLogins").TransientClients,
       ChatTextLayout: require("../game/model/dialogues/ChatTextLayout").ChatTextLayout,
       TimerKey: require("../util/timers/TimerKey").TimerKey,
       SecondsTimer: require(`${model}/SecondsTimer`).SecondsTimer,
@@ -2846,6 +2852,7 @@ export class PluginManager {
       BoatMoveMode: require("../game/content/sailing/Boat").BoatMoveMode,
       GameObject: require("../game/entity/impl/object/GameObject").GameObject,
       PrivateArea: require(`${model}/areas/impl/PrivateArea`).PrivateArea,
+      PhasedMapArea: require(`${model}/areas/impl/PhasedMapArea`).PhasedMapArea,
       TemplatedInstanceArea: require(`${model}/areas/impl/TemplatedInstanceArea`).TemplatedInstanceArea,
       ObjectManager: require("../game/entity/impl/object/ObjectManager").ObjectManager,
       OperationType: require("../game/entity/impl/object/ObjectManager").OperationType,

@@ -14,7 +14,11 @@ const vector=(v,length,min,max,label)=>{if(!Array.isArray(v)||v.length!==length)
 const text=(v,max,label)=>typeof v==='string'&&v.length>0&&v.length<=max&&!/[\x00-\x1f]/.test(v)?v:fail(`Invalid ${label}.`);
 const colour=v=>typeof v==='string'&&/^#[0-9a-f]{6}$/i.test(v)?v:fail('Use a six-digit hex colour.');
 const indices=(v,label)=>{if(!Array.isArray(v)||v.length>40000||v.some(n=>!Number.isInteger(n)||n<0||n>65534)||new Set(v).size!==v.length)fail(`Invalid ${label} selection.`);return [...v];};
-function common(row){if(!row||typeof row!=='object'||typeof row.enabled!=='boolean')fail('Invalid visual layer.');return {id:text(row.id,80,'layer ID'),name:text(row.name,80,'layer name'),partId:text(row.partId,80,'target part'),enabled:row.enabled};}
+function common(row){if(!row||typeof row!=='object'||typeof row.enabled!=='boolean')fail('Invalid visual layer.');const out={id:text(row.id,80,'layer ID'),name:text(row.name,80,'layer name'),partId:text(row.partId,80,'target part'),enabled:row.enabled};
+    if(row.viewSourceId!==undefined)out.viewSourceId=text(row.viewSourceId,80,'source visual layer');
+    if(row.viewTwin!==undefined)out.viewTwin=number(row.viewTwin,0,1,'source visual twin',true);
+    if(row.space!==undefined){const space=row.space;if(!space||!Array.isArray(space.basis)||space.basis.length!==3)fail('Invalid fitted visual space.');out.space={origin:vector(space.origin,3,-32767,32767,'Visual space origin'),basis:space.basis.map(v=>vector(v,3,-1000,1000,'Visual space basis')),min:vector(space.min,3,-32767,32767,'Visual space minimum'),max:vector(space.max,3,-32767,32767,'Visual space maximum')};if(out.space.min.some((n,i)=>n>out.space.max[i])||Math.abs(dot3(out.space.basis[0],cross3(out.space.basis[1],out.space.basis[2])))<1e-12)fail('Invalid fitted visual space.');}
+    return out;}
 export function validateGearVisuals(input){
     if(input===undefined)return newGearVisuals();
     if(!input||input.version!==1)fail('Unsupported gear visuals version.');
@@ -116,9 +120,72 @@ export function unbasisPoint(point,origin,basis){
     const [a,b,c]=basis,cross=(u,v)=>[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]],dot=(u,v)=>u.reduce((n,x,i)=>n+x*v[i],0),det=dot(a,cross(b,c));
     if(Math.abs(det)<1e-9)return [0,0,0];const p=point.map((n,i)=>n-origin[i]);return [dot(p,cross(b,c)),dot(p,cross(c,a)),dot(p,cross(a,b))].map(n=>n/det);
 }
+export function visualSpacePoint(row,point){return row.space?basisPoint(point,row.space.origin,row.space.basis):point;}
+export function visualSpaceLocal(row,point){return row.space?unbasisPoint(point,row.space.origin,row.space.basis):point;}
 export function rgbHsl(colour){let [r,g,b]=colour.map(n=>n/255),max=Math.max(r,g,b),min=Math.min(r,g,b),l=(max+min)/2,s=0,h=0;if(max!==min){const d=max-min;s=l>.5?d/(2-max-min):d/(max+min);h=max===r?(g-b)/d+(g<b?6:0):max===g?(b-r)/d+2:(r-g)/d+4;h/=6;}return (Math.min(63,Math.floor(h*64))<<10)|(Math.min(7,Math.floor(s*8))<<7)|Math.min(127,Math.floor(l*128));}
+/** Compose a gizmo turn about a hand-frame axis, retaining XYZ Euler storage. */
+export function turnGearAlignment(rotation,axis,degrees){
+    const turn=[0,0,0];turn[axis]=degrees;
+    const basis=[0,1,2].map(i=>rotate(rotate([0,1,2].map(j=>i===j?1:0),rotation),turn));
+    const yaw=Math.asin(Math.max(-1,Math.min(1,-basis[0][2]))),regular=Math.abs(Math.cos(yaw))>1e-7;
+    return [regular?Math.atan2(basis[1][2],basis[2][2]):Math.atan2(-basis[2][1],basis[1][1]),yaw,regular?Math.atan2(basis[0][1],basis[0][0]):0].map(n=>n*180/Math.PI);
+}
+export function newGearAlignment(sequenceId,variant,pivot=[0,0,0]){return {sequenceId,variant,pivot:[...pivot],position:[0,0,0],rotation:[0,0,0]};}
+export function validateGearAlignments(input=[]){
+    if(!Array.isArray(input)||input.length>64)fail('Use at most 64 animation alignments.');
+    const seen=new Set();return input.map(row=>{
+        if(!row||typeof row!=='object')fail('Invalid animation alignment.');
+        const result={sequenceId:number(row.sequenceId,0,65534,'Alignment movement',true),variant:choice(row.variant,['male','female'],'worn alignment view'),pivot:vector(row.pivot,3,-4000,4000,'Grip pivot'),position:vector(row.position,3,-2000,2000,'Grip position'),rotation:vector(row.rotation,3,-3600,3600,'Grip rotation')};
+        const key=`${result.sequenceId}/${result.variant}`;if(seen.has(key))fail('Use one alignment per movement and worn view.');seen.add(key);return result;
+    });
+}
+const difference=(a,b)=>a.map((n,i)=>n-b[i]);
+const cross3=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+const dot3=(a,b)=>a.reduce((sum,n,i)=>sum+n*b[i],0);
+export function rigidMarkers(vertices,indices){
+    if(indices.length<3)return [];
+    const a=indices[0],furthest=score=>indices.reduce((best,i)=>score(i)>best.score?{index:i,score:score(i)}:best,{index:a,score:-1}).index;
+    const b=furthest(i=>dot3(difference(vertices[i],vertices[a]),difference(vertices[i],vertices[a]))),ab=difference(vertices[b],vertices[a]);
+    const c=furthest(i=>{const n=cross3(ab,difference(vertices[i],vertices[a]));return dot3(n,n);}),normal=cross3(ab,difference(vertices[c],vertices[a]));
+    if(Math.hypot(...normal)<1e-8)return [];
+    const d=furthest(i=>Math.abs(dot3(normal,difference(vertices[i],vertices[a]))));
+    return Math.abs(dot3(normal,difference(vertices[d],vertices[a])))>1e-6?[a,b,c,d]:[a,b,c];
+}
+/** Recover the held item's native pose without changing the player's joint pivots. */
+export function rigidPoseFrame(from,to,indices=from.map((_,i)=>i)){
+    const markers=rigidMarkers(from,indices);if(markers.length<3)return null;
+    const [a,b,c,d]=markers,source=[difference(from[b],from[a]),difference(from[c],from[a])],target=[difference(to[b],to[a]),difference(to[c],to[a])];
+    if(d!==undefined){source.push(difference(from[d],from[a]));target.push(difference(to[d],to[a]));}
+    else{const normal=cross3(...source),posedNormal=cross3(...target),length=Math.hypot(...normal),posedLength=Math.hypot(...posedNormal);if(!posedLength)return null;source.push(normal.map(n=>n/length));target.push(posedNormal.map(n=>n/posedLength*Math.sqrt(posedLength/length)));}
+    const map=point=>basisPoint(unbasisPoint(point,from[a],source),to[a],target),origin=map([0,0,0]),basis=[0,1,2].map(axis=>difference(map([0,1,2].map(i=>i===axis?1:0)),origin));
+    return {origin,basis};
+}
+export function applyAnimationAlignment(vertices,indices,alignment,frame){
+    if(!alignment||!frame||!alignment.position.some(Boolean)&&!alignment.rotation.some(Boolean))return vertices;
+    const [a,b,c]=frame.basis,inverse=[cross3(b,c),cross3(c,a),cross3(a,b)],det=dot3(a,inverse[0]);if(Math.abs(det)<1e-9)return vertices;
+    const rotation=[0,1,2].map(axis=>rotate([0,1,2].map(i=>i===axis?1:0),alignment.rotation));
+    for(const i of indices){
+        const delta=difference(vertices[i],frame.origin),local=inverse.map((row,axis)=>dot3(delta,row)/det-alignment.pivot[axis]);
+        const point=basisPoint(local,alignment.pivot,rotation).map((n,axis)=>n+alignment.position[axis]);vertices[i]=basisPoint(point,frame.origin,frame.basis);
+    }
+    return vertices;
+}
 export function sampleVisualGeometry(vertices,alpha,colours,compiled,time){
-    for(const track of compiled.models){for(const index of track.vertexIndices){const local=unbasisPoint(vertices[index],track.origin,track.basis);vertices[index]=basisPoint(moveVertex(local,track,time),track.origin,track.basis);}}
+    for(const track of compiled.models){
+        const {origin,basis,pivot}=track,[a,b,c]=basis,cross=(u,v)=>[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]],dot=(u,v)=>u.reduce((n,x,i)=>n+x*v[i],0),inverse=[cross(b,c),cross(c,a),cross(a,b)],det=dot(a,inverse[0]);
+        const key=track.type==='transform'?sampleModelTrack(track,time):null,angles=key?.rotation.map(n=>{const angle=n*Math.PI/180;return [Math.cos(angle),Math.sin(angle)];});
+        // A track shares its basis and sampled key across every selected vertex.
+        for(const index of track.vertexIndices){
+            const p=vertices[index].map((n,i)=>n-origin[i]),local=Math.abs(det)<1e-9?[0,0,0]:inverse.map(row=>dot(p,row)/det);let moved;
+            if(!key)moved=moveVertex(local,track,time);
+            else{
+                let [x,y,z]=local.map((n,i)=>(n-pivot[i])*key.scale[i]);
+                for(let axis=0;axis<3;axis++){const [c,s]=angles[axis];if(axis===0)[y,z]=[y*c-z*s,y*s+z*c];if(axis===1)[x,z]=[x*c+z*s,-x*s+z*c];if(axis===2)[x,y]=[x*c-y*s,x*s+y*c];}
+                moved=[x,y,z].map((n,i)=>n+pivot[i]+key.position[i]);
+            }
+            vertices[index]=basisPoint(moved,origin,basis);
+        }
+    }
     for(const emitter of compiled.particles){
         const active=new Map(sampleParticles(emitter,time).map(p=>[p.slot,p]));
         for(let slot=0;slot<emitter.capacity;slot++){

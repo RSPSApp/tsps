@@ -185,7 +185,8 @@ export class ObjectManager {
     }
 
     private static matchesBaseMapObject(object: GameObject): boolean {
-        if (!object.getPrivateArea()) {
+        const area = object.getPrivateArea();
+        if (!area || area.isolatesWorldInteractions?.()) {
             return false;
         }
         const base = MapObjects.get(object.getId(), object.getLocation().clone(), null);
@@ -260,9 +261,14 @@ export class ObjectManager {
     }
 
     public static register(object: GameObject, playerUpdate: boolean) {
+        const area = object.getPrivateArea();
+        if (area?.isolatesWorldInteractions?.() && area.isDestroyed()) {
+            area.detach(object);
+            return;
+        }
         if (object.getSpawnedBy() === null) object.setSpawnedBy(PluginContext.current());
         // A template-map instance's own loc put back (a respawn) is found in its scene again.
-        object.getPrivateArea()?.restoreTemplateObject(object);
+        area?.restoreTemplateObject(object);
         // Check for matching object on this tile.
         for (const o of [...ObjectManager.objectsAt(object.getLocation())]) {
             if (o.getType() === object.getType() && object.getPrivateArea() == o.getPrivateArea()
@@ -339,6 +345,11 @@ export class ObjectManager {
     }
 
     public static deregister(object: GameObject, playerUpdate: boolean) {
+        const area = object.getPrivateArea();
+        if (area?.isolatesWorldInteractions?.() && area.isDestroyed()) {
+            area.detach(object);
+            return;
+        }
         // Before the despawn takes it out of MapObjects.
         const mapObject = object.getPrivateArea() != null || ObjectManager.standsForMapObject(object);
         for (const existing of [...ObjectManager.objectsAt(object.getLocation())]) {

@@ -4,6 +4,9 @@ import {featureDefaults} from './attack-features.mjs';
 // Each special listed here has been audited for non-trait behaviour.
 const simple=new Set(['abyssal_dagger','abyssal_dagger_bh','ancient_godsword','arclight','arkan_blade','armadyl_crossbow','armadyl_godsword','ballista','bandos_godsword','barrelchest_anchor','bone_dagger','burning_claws','darklight','dawnbringer','dorgeshuun_crossbow','dragon_2h_sword','dragon_axe','dragon_claws','dragon_crossbow','dragon_dagger','dragon_halberd','dragon_harpoon','dragon_knife','dragon_longsword','dragon_mace','dragon_pickaxe','dragon_scimitar','dragon_sword','dragon_thrownaxe','dragon_warhammer','emberlight','granite_hammer','granite_maul','osmuntens_fang','osmumtens_fang','rune_claws','saradomin_godsword','saradomins_blessed_sword','seercull','statius_warhammer','statius_warhammer_bh','vestas_longsword','vestas_longsword_bh','vestas_spear_deadman','voidwaker','zamorak_godsword','zaryte_crossbow','abyssal_bludgeon','rosewood_blowpipe']);
 const recipes={
+ crimson_kisten:{}, sunspear:{},
+ retainer:{animation:-1,visuals:[],traits:{skipAttack:true},extras:[['retainer-hold',{}]]},
+ crystal_dagger_perfected:{extras:[['crystalline-severance',{}]]},
  dragon_knife:{traits:{hitCount:2}},
  seercull:{extras:[['ranged-formula',{from:'ammo'}]]},
  zoryas_tome:{animation:15140,visuals:[{id:4432,recipient:'player',phase:'launch',height:100},{id:4430,recipient:'target',phase:'impact'}],traits:{accuracyMultiplier:2.5,damageMultiplier:1.6},extras:[['human-magic',{formula:'powered-staff',base:18,useCharge:false}],['empower-attacks',{accuracy:2.5,damage:1.6,durationTicks:50}]]},

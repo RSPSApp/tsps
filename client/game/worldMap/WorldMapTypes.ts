@@ -1,3 +1,4 @@
+import type { getDbRowAppends } from "../../common/gamemode/GamemodeContentStore";
 import type { MinimapIcon } from "../../render/loader/SdMapData";
 import type { WorldMapState } from "../../rs/map/WorldMapArea";
 import type { RenderedWorldMapPoint } from "@runelite/client/ui/overlay/worldmap/worldMapLayout";
@@ -93,6 +94,7 @@ export type WorldMapStateHolder = {
     worldMapImageCacheEpoch: number;
     worldMapIconCache: Map<number, MinimapIcon[] | undefined>;
     worldMapIconCacheAreaId: number;
+    worldMapIconCacheQuestRows?: ReturnType<typeof getDbRowAppends>;
     worldMapImageRepaintQueued: boolean;
     worldMapWidgetUid: number;
 };

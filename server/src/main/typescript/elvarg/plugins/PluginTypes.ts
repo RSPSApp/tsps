@@ -62,6 +62,8 @@ export interface PluginPlayerLoginEvent {
   username: string;
   /** True when the selected character has no playable save for this profile. */
   isNewAccount?: boolean;
+  /** Local tool session with no saved account. */
+  isTransient?: boolean;
   /** Primary credential name, even when the selected character is an alternate. */
   accountName?: string;
   /** No existing profile for the primary supplied credentials. */
@@ -1773,6 +1775,7 @@ export interface PluginCoreApi {
   ObjectIdentifiers: any;
   ShopIdentifiers: any;
   Misc: any;
+  TransientClients: typeof import("../net/login/TransientLogins").TransientClients;
   ChatTextLayout: any;
   TimerKey: any;
   /** A countdown in whole seconds, the one Trading spaces trade requests with (game/model/SecondsTimer). */

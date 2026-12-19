@@ -1,0 +1,6 @@
+import http from 'node:http';
+export function animationPlaytest(input:any,clientPort:number):Promise<any>{return new Promise((resolve,reject)=>{
+    const socketPath=process.env.CONTENT_BUILDERS_ANIMATION_SOCKET,token=process.env.CONTENT_BUILDERS_ANIMATION_TOKEN;
+    if(!socketPath||!token)return reject(new Error('Start this worktree’s local game server to open an isolated animation playtest.'));
+    const request=http.request({socketPath,path:'/',method:'POST',headers:{Authorization:`Bearer ${token}`,'Content-Type':'application/json'}},res=>{let text='';res.on('data',chunk=>{text+=chunk;if(text.length>1024*1024)res.destroy(new Error('Animation playtest response is too large.'));});res.on('end',()=>{try{const result=JSON.parse(text);if(res.statusCode!==200)throw new Error(result.error);if(result.credentials){const url=new URL(`http://localhost:${clientPort}/`);url.hash=new URLSearchParams({playtest:result.id,...result.credentials}).toString();result.gameUrl=url.toString();delete result.credentials;}resolve(result);}catch(error){reject(error);}});});request.setTimeout(15000,()=>request.destroy(new Error('The game server did not respond.')));request.on('error',reject);request.end(JSON.stringify(input));
+});}

@@ -1,6 +1,6 @@
 const specialActivation=(()=>{
 const SPECIAL_ACTIVATIONS=Object.freeze({melee:'Melee attack',ranged:'Ranged attack',self:'Cast on self'});
-const offensive=new Set(['projectile','follow-up','next-flames','burn','bleed','chain','knockback','drain-current','capped-drain','cross-stat-drain','highest-drain','bonus-drain']);
+const offensive=new Set(['retainer-hold','crystalline-severance','projectile','follow-up','next-flames','burn','bleed','chain','knockback','drain-current','capped-drain','cross-stat-drain','highest-drain','bonus-drain']);
 /** Migration reads intent from the recipe, rather than equating every omitted primary hit with a self-cast. */
 function specialActivation(rule){
  if(rule.activation!==undefined){if(!Object.hasOwn(SPECIAL_ACTIVATIONS,rule.activation))throw new Error('Choose an activation type.');return rule.activation;}
@@ -427,11 +427,13 @@ function registerEffects(api, manifest, options = {}) {
             projectedDefenceLevel(attacker,target,context){return modular?.projectedDefence(attacker,target,context);}
             start(attacker,target) {
                 if(selfCast)target=attacker;if(!enabled || disposed||modular&&!modular.condition(attacker,target))return;
+                const retainer = modular?.has('retainer-hold');
+                if (retainer && !core.CombatSpecial.getById('retainer')?.getCombatMethod()?.castRetainer?.(attacker, target, s.energy)) return;
                 // Native ranged start/finished retain ammo checks, projectile
                 // flight, ammo spending and recovery. Never synthesize ammo.
                 if(nativeAmmo&&!modular?.replacesProjectiles()&&modular?.has('ammunition')?.mode!=='none'&&!(s.recipe&&baseTraits.skipAttack)){if(s.recipe)core.ActorVisuals.withPresentation([{entity:attacker,suppressGraphics:true}],()=>enabled&&!disposed,()=>super.start(attacker,target));else super.start(attacker,target);}
                 if(modular)recipeScope(attacker,target,()=>modular.launch(attacker,target));
-                core.CombatSpecial.drain(attacker,s.energy);
+                if (!retainer) core.CombatSpecial.drain(attacker,s.energy);
                 applyFeatures(null,{attacker,target,rolled:0},'launch');
                 if(s.animation>=0)attacker.performAnimation(new core.Animation(s.animation));
                 visuals(s,attacker,target,'launch');

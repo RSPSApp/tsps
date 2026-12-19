@@ -6,6 +6,8 @@ import {generateGearViews,viewFitter} from '../shared/gear-views.mjs';
 import {inventoryPreviewMesh} from '../shared/item-preview.mjs';
 import {assemble,bounds,extract,validateMesh,worldPoint} from '../shared/mesh.mjs';
 import {makePart,newProject,validateProject} from '../shared/project.mjs';
+import {newGearVisuals,newTexture,newParticles,newModelTrack} from '../shared/gear-visuals.mjs';
+import {previewGearVisuals,compileGearVisualMesh} from '../shared/gear-visual-compile.mjs';
 import {encodeModel} from '../shared/model-codec.mjs';
 import {ModelData} from '../../../client/rs/model/ModelData';
 let cache:BuilderCache;
@@ -125,4 +127,48 @@ test('native female sleeve conversion retains every wrist anchor without collaps
             assert.ok(Math.hypot(u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0])>0,'conversion cannot collapse a sleeve face');
         }
     }
+});
+
+
+test('regenerating edited gear views preserves and refits visual layers without dangling targets',()=>{
+    const p=newProject('visual-views','gear',cache.describe('item',4587,'inventory'),{definition:58000,modelBase:1100000},cache.info.name);
+    const male=makePart(cache.describe('item',4587,'male'),'male'),female=makePart(cache.describe('item',4587,'female'),'female');p.parts.push(male,female);p.visuals=newGearVisuals();
+    p.visuals.textures.push({...newTexture(male.id),name:'Eclipse starfield'});
+    p.visuals.particles.push({...newParticles(male.id),name:'Orbit sparks',capacity:2});
+    p.visuals.models.push({...newModelTrack(male.id),name:'Orbit motion'});
+    p.visuals.textures.push({...newTexture(female.id),name:'Eclipse starfield female',tint:'#bb66cc'});
+    male.rotation=[3,8,-5];male.position=[2,-3,1];
+    const before=structuredClone(p),references=Object.fromEntries(['male','female','inventory'].map(v=>[v,cache.describe('item',4587,v).mesh]));
+    const draft=generateGearViews(p,['female','inventory'],references),output=validateProject({...p,...draft});
+    assert.deepEqual(p,before,'draft generation is reversible and leaves the current project untouched');
+    for(const variant of ['male','female','inventory'])assert.doesNotThrow(()=>compileGearVisualMesh(output,variant),'every visual needs a valid regenerated target');
+    assert.ok(output.visuals.textures.some(row=>row.name==='Eclipse starfield female'&&row.tint==='#bb66cc'),'view-specific material adjustments survive regeneration');
+    for(const variant of ['female','inventory'])for(const type of ['textures','particles','models'])assert.ok(output.visuals[type].some(row=>output.parts.find(part=>part.id===row.partId)?.variant===variant),`${variant} retains ${type}`);
+});
+
+
+test('generated view effects follow rotated, scaled and paired source pieces through repeated fitting',()=>{
+    const p=newProject('fitted-motion','gear',cache.describe('item',4587,'inventory'),{definition:58000,modelBase:1100000},cache.info.name);
+    const mesh={...model([[0,0,0],[10,0,0],[0,-20,0],[0,0,8]]),bones:[[],[],[],[]],weights:[[],[],[],[]]},part=makePart({kind:'item',id:4587,variant:'male',name:'Orbit head',mesh},'male');
+    part.position=[-20,-60,7];part.rotation=[11,23,-17];part.scale=[1.2,.8,1.1];part.pair=true;p.parts=[part];p.visuals=newGearVisuals();
+    const track=newModelTrack(part.id);track.pivot=[2,-4,1];track.keys[1].rotation=[21,48,-13];p.visuals.models.push(track);
+    const texture=newTexture(part.id);texture.projection='xy';p.visuals.textures.push(texture);
+    const turn=([x,y,z])=>[z+25,y+10,-x-7],references={male:mesh,inventory:{...mesh,vertices:mesh.vertices.map(turn)}};
+    let draft=generateGearViews(p,['inventory'],references),output=validateProject({...p,...draft});
+    for(const time of [0,.3,.9]){
+        const source=previewGearVisuals(p,'male',time),converted=previewGearVisuals(output,'inventory',time);
+        assert.equal(source.vertices.length,converted.vertices.length);
+        source.vertices.forEach((vertex,i)=>assert.ok(Math.hypot(...turn(vertex).map((n,a)=>n-converted.vertices[i][a]))<1e-7,'motion and projected UVs must turn with the generated geometry'));
+    }
+    const ids=output.visuals.models.map(row=>row.id),count=output.visuals.models.length;
+    draft=generateGearViews(output,['inventory'],references);output=validateProject({...output,...draft});
+    assert.equal(output.visuals.models.length,count,'regeneration must not duplicate paired tracks');assert.deepEqual(output.visuals.models.map(row=>row.id),ids);
+});
+
+test('regeneration recovers named orphan effects left by an earlier failed generation',()=>{
+    const p=newProject('recover-views','gear',cache.describe('item',4587,'inventory'),{definition:58000,modelBase:1100000},cache.info.name),male=makePart(cache.describe('item',4587,'male'),'male');p.parts.push(male);p.visuals=newGearVisuals();
+    p.visuals.textures=[{...newTexture(male.id),name:'Eclipse starfield male'},{...newTexture('missing-female'),name:'Eclipse starfield female',tint:'#cc88ff'}];
+    for(const variant of ['male','female','inventory'])for(let i=0;i<5;i++)p.visuals.models.push({...newModelTrack(variant==='male'?male.id:`missing-${variant}`),name:`Celestial rotation ${variant} blade ${i}`});
+    const refs=Object.fromEntries(['male','female','inventory'].map(v=>[v,cache.describe('item',4587,v).mesh])),draft=generateGearViews(p,['female','inventory'],refs),output=validateProject({...p,...draft});
+    const female=output.visuals.textures.find(row=>row.name==='Eclipse starfield female');assert.equal(output.parts.find(part=>part.id===female.partId)?.variant,'female');assert.equal(female.tint,'#cc88ff');assert.equal(female.enabled,true);assert.ok(draft.notes.some(note=>note.startsWith('Reattached')));assert.equal(output.visuals.models.length,15,'legacy motion names containing a view in the middle must recover without duplicating tracks');
 });

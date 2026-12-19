@@ -131,7 +131,13 @@ test('gear sets edit named items together, undo, recover drafts and export one p
         const occlusion=await evaluate(`(async()=>{const {Viewport}=await import('/viewport.mjs');const canvas=document.createElement('canvas');canvas.width=200;canvas.height=200;const v=new Viewport(canvas,{passive:true});v.yaw=v.pitch=0;v.target=[0,0,0];v.distance=300;v.outline=v.gizmo=false;const mesh=z=>({vertices:[[-30,-30,z],[30,-30,z],[0,30,z]],faces:[[0,2,1,500]],skins:[0,0,0]});v.setItems([{id:'active',mesh:mesh(20)},{id:'sibling',reference:true,opacity:1,mesh:mesh(0)}]);v.draw(0);const solid={pick:v.pick(100,100),depth:v.depthAt(100,100),alpha:v.polygons.find(p=>p.partId==='sibling').alpha};v.setItems([{id:'active',mesh:mesh(20)},{id:'mannequin',reference:true,mesh:mesh(0)}]);v.draw(0);return {solid,ghostPick:v.pick(100,100)?.partId};})()`);
         assert.equal(occlusion.solid.alpha,1);assert.equal(occlusion.solid.pick,null,'opaque siblings protect the geometry behind them from brushes');assert.ok(Math.abs(occlusion.solid.depth)<.01);assert.equal(occlusion.ghostPick,'active','translucent body references remain click-through');
 
-        await evaluate(`new Promise(r=>setTimeout(r,400))`);await reload();await waitFor(`document.querySelectorAll('.set-item').length===3 && document.getElementById('name').value==='Ruby rune body' && document.querySelectorAll('#part-cards .part-card').length>0`);
+        await evaluate(`new Promise(r=>setTimeout(r,400))`);
+        const peer=app.store.read(saved.project.id);
+        peer.project.items.find(item=>item.name==='Ruby rune body').name='Updated by another editor';
+        app.store.save(peer.project,peer.revision);
+        await reload();await waitFor(`document.querySelectorAll('.set-item').length===3 && document.querySelectorAll('#part-cards .part-card').length>0`);
+        assert.equal(await evaluate(`document.getElementById('name').value`),'Updated by another editor','a clean browser draft opens the latest saved revision');
+
         assert.equal(await evaluate(`document.getElementById('reference-style').value`),'character','reference preference survives reload');
         assert.equal(await evaluate(`document.getElementById('preview-scene').value`),'desert','background preference survives reload');
         const refused=await evaluate(`(async()=>{Array.from(document.querySelectorAll('button')).find(b=>b.textContent==='Remove item').click();await new Promise(r=>setTimeout(r,0));return document.getElementById('status').textContent;})()`);assert.match(refused,/uses .* in/);assert.equal(await evaluate(`document.querySelectorAll('.set-item').length`),3);
@@ -144,6 +150,30 @@ test('gear sets edit named items together, undo, recover drafts and export one p
         await evaluate(`document.getElementById('create-set').click()`);await waitFor(`document.getElementById('set-item-dialog').open`);
         await field('Start from an item','1163');await waitFor(`document.querySelector('#set-item-options [role=option]')?.textContent.includes('Rune')`);await evaluate(`document.querySelector('#set-item-options [role=option]').click()`);await clickText('Create gear set');await waitFor(`document.querySelectorAll('.set-item').length===1`);
         await addItem(1127);await clickText('Remove item');await waitFor(`document.querySelectorAll('.set-item').length===1`);await evaluate(`document.getElementById('undo').click()`);await waitFor(`document.querySelectorAll('.set-item').length===2`);await evaluate(`document.getElementById('redo').click()`);await waitFor(`document.querySelectorAll('.set-item').length===1`);
+        // Agent handoff must save the active draft and return to the visual editor.
+        await evaluate(`document.getElementById('name').value='Agent handoff helm';document.getElementById('name').dispatchEvent(new Event('change',{bubbles:true}));document.getElementById('gear-agent-link').click()`);
+        await waitFor(`location.pathname==='/gear-agent' && document.getElementById('item')?.textContent.includes('Agent handoff helm')`);
+        assert.equal(await evaluate(`document.getElementById('endpoint').value`),origin+'/mcp');
+        await evaluate(`document.getElementById('variant').value='inventory';document.getElementById('preview').click()`);
+        await waitFor(`document.getElementById('preview-image').src.startsWith('data:image/png') && !document.getElementById('preview-panel').hidden`);
+        await evaluate(`document.getElementById('validate').click()`);await waitFor(`document.getElementById('status').textContent==='Native model and plugin checks passed.'`);
+        await evaluate(`document.getElementById('creator-link').click()`);await waitFor(`location.pathname==='/' && document.getElementById('name')?.value==='Agent handoff helm'`);
+        const mc=async(tool,args)=>{
+            const res=await fetch(origin+'/api/'+tool.split('_')[0]+'-agent',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({tool,arguments:args})});
+            const result=await res.json();assert.ok(!result.isError,JSON.stringify(result));return result.structuredContent;
+        };
+        const clip=await mc('animation_create',{name:'Worn idle',actor:'player',equipment:{weapon:'4587'},durationMs:800,recipe:'wave'});
+        let animated=await mc('gear_create',{name:'Animated set',items:[{template:'1163',name:'Animated helm'},{template:'4587',name:'Animated blade'}]});
+        animated=await mc('gear_edit',{projectId:animated.projectId,revision:animated.revision,operations:[
+            {type:'animation',item:'Animated helm',role:'idle',motion:null},
+            {type:'animation',item:'Animated blade',role:'idle',motion:clip.projectId,saved:true},
+        ]});
+        await call('Page.navigate',{url:origin+`/?view=gear&project-id=${animated.projectId}`});
+        await waitFor(`document.querySelectorAll('.set-item').length===2 && document.getElementById('name').value==='Animated helm'`);
+        await evaluate(`window.__animatedGearRequests=[];const originalFetch=window.fetch;window.fetch=async(...args)=>{if(args[0]==='/api/animate-gear')window.__animatedGearRequests.push(JSON.parse(args[1].body));return originalFetch(...args);};document.querySelector('[data-animation=idle]').click()`);
+        await waitFor(`document.getElementById('status').textContent.includes('native frames') || document.getElementById('status').dataset.error==='true'`);
+        assert.ok(await evaluate(`document.getElementById('status').textContent.includes('native frames')`),await evaluate(`document.getElementById('status').textContent`));
+        assert.equal(await evaluate(`window.__animatedGearRequests.at(-1)?.sequence`),clip.sequenceId);
         assert.deepEqual(errors,[]);
     } finally {
         socket?.close();if(child&&child.exitCode===null){const done=new Promise(resolve=>child.once('exit',resolve));child.kill('SIGTERM');await done;}

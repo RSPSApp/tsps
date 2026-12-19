@@ -41,3 +41,8 @@
 .animate-tab .animate-number input{width:78px!important;flex-shrink:0}
 @media(max-width:1100px){.animate-tab .animate-donors{grid-template-columns:repeat(2,minmax(0,1fr))}.animate-tab .animate-selected canvas{width:70px;height:60px}}
 @media(max-width:760px){.animate-tab button{min-height:36px}.animate-tab .animate-donors{grid-template-columns:repeat(3,minmax(0,1fr))}.animate-tab .animate-pose-strip button{min-height:38px}}
+
+.animate-tab .alignment-vector{border:0;margin:8px 0;padding:0;display:flex;gap:5px;min-width:0}
+.animate-tab .alignment-vector legend{font-size:12px;color:var(--motion-muted);padding:3px 0}
+.animate-tab .alignment-vector label{display:flex;align-items:center;gap:3px;flex:1;min-width:0;font-size:12px}
+.animate-tab .alignment-vector input{width:100%;min-width:0;font-variant-numeric:tabular-nums}

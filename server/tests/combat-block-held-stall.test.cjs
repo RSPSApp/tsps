@@ -1,7 +1,8 @@
 // A melee hit on a player in a content-held full stall (an agility obstacle, holdFullStall) keeps
 // the player's pose: the block would replace the jump mid-run, as a nearby troll's swing did to the
 // Ice Troll Caves bridge jump (agility_pyramid_gap_jump 3067; PR #6369 review). The hit itself is
-// still queued and lands once the stall lets go.
+// still queued and held for the stall. (Where the landing places the player, as at this bridge, the
+// held hit is then dropped by CombatFactory.executeHit's beingPlaced guard: a known limitation.)
 // Run after `yarn build`: node --test tests/combat-block-held-stall.test.cjs
 const assert = require('node:assert/strict');
 const { before, test } = require('node:test');

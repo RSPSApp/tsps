@@ -21,6 +21,14 @@ test("sdk.data.item: a bow names the arrows it fires and its range; a thrown wea
   assert.ok(bolts.length > 0 && new Set(bolts).size === bolts.length, "no bolt listed twice");
   assert.equal(item(items.BRONZE_DART).ranged.selfAmmo, true);
   assert.equal(item(items.BRONZE_SCIMITAR).ranged, null);
+  // A salamander has no Longrange style (WeaponProfiles: no longRangeFightType), so it reaches 1 on every style (Wiki: attack range 1).
+  const salamander = item(items.ORANGE_SALAMANDER).ranged;
+  assert.deepEqual([salamander.distance, salamander.longRange], [1, 1]);
+  // A noted crossbow or a bank placeholder is no weapon (no weapon slot), though RangedWeapon follows it to the crossbow: no record.
+  const dragonCrossbow = require("../dist/game/definition/ItemDefinition").ItemDefinition.forId(items.DRAGON_CROSSBOW);
+  assert.ok(dragonCrossbow.getNoteId() > 0 && dragonCrossbow.getPlaceholderId() > 0);
+  assert.deepEqual([item(dragonCrossbow.getNoteId()).ranged, item(dragonCrossbow.getPlaceholderId()).ranged], [null, null]);
+  assert.equal(item(items.DRAGON_CROSSBOW).ranged.distance, 7);
   // The same table the game fires from: RangedWeapon.forItem answers what getFor answers for the wielded item.
   const { RangedWeapon } = require("../dist/game/content/combat/ranged/RangedData");
   assert.equal(RangedWeapon.forItem(items.SHORTBOW), RangedWeapon.SHORTBOW);

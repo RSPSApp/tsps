@@ -46,18 +46,23 @@ function specialRecord(core, special, weaponId) {
  * A ranged weapon as the wiki describes it: `ammo`, the distinct ids of the ammunition it fires (RangedData, the table ranged combat
  * fires from; empty for none listed); `selfAmmo`, it is its own ammunition (darts, knives, thrown axes); `distance` and `longRange`,
  * its attack range in tiles on the other styles and on Longrange, as combat works it out for the wielder (WeaponProfiles: the
- * item's profile, the cache's attack range, its weapon type; Longrange adds 2, capped at 10). Null for an item that is not one.
+ * item's profile, the cache's attack range, its weapon type; Longrange adds 2, capped at 10, only for a weapon that has a Longrange
+ * style: a salamander reaches 1 on every style). Null for an item that is not one, and for an id that cannot be wielded (a noted
+ * crossbow, a bank placeholder): RangedWeapon follows item aliases, but such an id has no weapon slot, cache range or weapon type.
  */
 function rangedRecord(core, itemId) {
   const weapon = core.RangedWeapon?.forItem?.(itemId);
   if (!weapon) return null;
-  const distance = core.WeaponProfiles.itemAttackDistance(itemId, core.ItemDefinition.forId(itemId)?.getWeaponInterface?.(), 6);
+  const definition = core.ItemDefinition.forId(itemId);
+  if (definition?.getEquipmentType?.()?.getSlot?.() !== core.Equipment.WEAPON_SLOT) return null;
+  const weaponInterface = definition.getWeaponInterface?.();
+  const distance = core.WeaponProfiles.itemAttackDistance(itemId, weaponInterface, 6);
   return Object.freeze({
     // Several RangedWeapon entries share a bolt list (the dragon-tier crossbows), so an id can repeat: each is listed once.
     ammo: Object.freeze([...new Set((weapon.getAmmunitionData?.() ?? []).map((ammo) => ammo.getItemId()).filter((id) => Number.isInteger(id)))]),
     selfAmmo: Boolean(core.RangedWeapon.getSelfAmmo?.(itemId)),
     distance,
-    longRange: core.WeaponProfiles.longRangeDistance(distance),
+    longRange: core.WeaponProfiles.itemLongRangeDistance(itemId, weaponInterface, distance),
   });
 }
 

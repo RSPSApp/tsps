@@ -171,9 +171,15 @@ export class WeaponProfiles {
         return Math.min(MAX_ATTACK_RANGE, range);
     }
 
-    /** Longrange's extra tiles, and the cap: the reach of a ranged weapon of reach `distance` on its Longrange style. */
-    public static longRangeDistance(distance: number): number {
-        return Math.min(MAX_ATTACK_RANGE, distance + LONGRANGE_EXTRA_TILES);
+    /**
+     * An item's reach on its Longrange style, as attackDistance finds it for the wielder: `distance` plus Longrange's 2 tiles (capped
+     * at 10) when the item's profile, as get merges it, has a Longrange fight type; `distance` when it has none (the salamanders).
+     */
+    public static itemLongRangeDistance(itemId: number, weapon: WeaponInterfaces | undefined, distance: number): number {
+        const weaponProfile = weapon ? this.byWeapon.get(weapon) : undefined;
+        const itemProfile = ItemAliases.lookup(this.byItem, itemId);
+        const profile = itemProfile ? { ...weaponProfile, ...itemProfile } : weaponProfile;
+        return profile?.longRangeFightType != null ? Math.min(MAX_ATTACK_RANGE, distance + LONGRANGE_EXTRA_TILES) : distance;
     }
 
     /** Melee reach: a profile's (halberds), or `fallback`. */

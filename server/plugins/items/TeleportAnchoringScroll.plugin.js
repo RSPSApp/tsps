@@ -9,10 +9,12 @@
  * at 1/6; only if that fails does it roll the player's teleport at 1/3, with graphic 409 and demon
  * animation 2309.
  *
- * Self-teleport timing (rsprox 231/03023, world 367, normal world, Catacombs of Kourend, ticks
- * 6278-6279 and 11 more): the demon plays seq abyssal_teleport with spotanim abyssal_demon_teleport,
- * then on the next tick telejumps next to the player with that spotanim again. Seq
- * abyssal_demon_teleport is only its hit reaction there. The player-teleport path keeps its seq:
+ * Self-teleport timing (rsprox 231/03023, world 367, normal world, Catacombs of Kourend, hitsplat
+ * t6277, then 6278-6279, and 11 more): the tick after the demon's hitsplat it plays seq
+ * abyssal_teleport with spotanim abyssal_demon_teleport, then on the next tick telejumps next to
+ * the player with that spotanim again. 16 of the 17 plays there follow the hitsplat by a tick; the
+ * one at t8167 shares the hitsplat's tick and is not modelled. Seq abyssal_demon_teleport is only
+ * its hit reaction there. The player-teleport path keeps its seq:
  * no normal-world recording shows one.
  *
  * Landing (issue #6496, rsprox captures 96, 97, 1152, 1885, 3314, 3329, 4099, local 1000230,
@@ -144,14 +146,21 @@ function teleport(mobile, anchor) {
   return true;
 }
 
-/** The demon's self-teleport: seq and spotanim on the hit tick, the move and spotanim again on the next. */
+function bothPresent(demon, player) {
+  return demon.isRegistered() && demon.getHitpoints() > 0 && player.isRegistered();
+}
+
+/** The demon's self-teleport: seq and spotanim a tick after the hitsplat, the move and spotanim again a tick later. */
 function selfTeleport(demon, player) {
-  demon.performAnimation(seq(SELF_TELEPORT_SEQ));
-  demon.performGraphic(teleportGraphic());
   core.TaskManager.submit(new core.CountdownTask(demon, 1, () => {
-    if (!demon.isRegistered() || demon.getHitpoints() <= 0 || !player.isRegistered()) return;
-    // 231/03023 also shows this second spotanim on the 5 plays where the demon did not move.
-    if (!teleport(demon, player)) demon.performGraphic(teleportGraphic());
+    if (!bothPresent(demon, player)) return;
+    demon.performAnimation(seq(SELF_TELEPORT_SEQ));
+    demon.performGraphic(teleportGraphic());
+    core.TaskManager.submit(new core.CountdownTask(demon, 1, () => {
+      if (!bothPresent(demon, player)) return;
+      // 231/03023 also shows this second spotanim on the 5 plays where the demon did not move.
+      if (!teleport(demon, player)) demon.performGraphic(teleportGraphic());
+    }));
   }));
 }
 

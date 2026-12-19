@@ -128,6 +128,20 @@ function setup(options = {}) {
     getVarbit(id) { return varbits.get(id) ?? 0; },
     getVarp(id) { return varbits.get(id) ?? 0; },
   }, { get(target, key) { return target[key] ?? (() => sender); } });
+  let blockGeneration = 0, lastMoveCycle = -1;
+  const movementQueue = {
+    isMovementBlocked: () => false,
+    getMobility: () => ({ canMove: () => true }),
+    getBlockMovementGeneration: () => blockGeneration,
+    getLastMoveCycle: () => lastMoveCycle,
+    setBlockMovement() { blockGeneration++; return this; },
+    reset() { return this; },
+    walkStep(dx, dy) {
+      location = new core.Location(location.getX() + dx, location.getY() + dy, location.getZ());
+      lastMoveCycle = core.World.getProcessCycle();
+      return this;
+    },
+  };
   let player = {
     getAttribute: (key) => attrs.get(key),
     setAttribute(key, value) { attrs.set(key, value); },
@@ -165,7 +179,12 @@ function setup(options = {}) {
     getPrivateArea: () => null,
     performAnimation() {},
     setPositionToFace() {},
-    getMovementQueue: () => ({ isMovementBlocked: () => false, setBlockMovement() { return this; }, reset() { return this; } }),
+    // As the real queue for the Karuulm elevator: one ordinary step lands at once and is stamped with the cycle.
+    getMovementQueue: () => movementQueue,
+    busy: () => false,
+    isDyingReturn: () => false,
+    getTeleportSerial: () => 0,
+    getIndex: () => 2901,
     getFrameUpdater: () => ({ clear() {} }),
     getAppearance: () => ({ isMale: () => true }),
     getUsername: () => 'Tester',
@@ -244,6 +263,15 @@ function registerAkd(h) {
 
 function runTicks(count) {
   for (let tick = 0; tick < count; tick++) PluginManager.getCoreApi().TaskManager.process();
+}
+
+// Step onto the platform, then the lever sequence ends on +5 (LocTeleports useKaruulmElevator).
+const ELEVATOR_CYCLES = 8;
+
+// Advances the world cycle with the tasks, as the game loop does, for the cycle-stamped elevator.
+function runCycles(count) {
+  const { World, TaskManager } = PluginManager.getCoreApi();
+  for (let tick = 0; tick < count; tick++) { World.processCycle++; TaskManager.process(); }
 }
 
 function locAt(id, x, y, z) {
@@ -504,7 +532,7 @@ test('Ascent of Arceuus: real Karuulm elevator dispatch reaches the Tasakaal and
   const h = setup();
   h.quest.setStage(h.player, 6);
   h.player.isRegistered = () => true;
-  h.setLocation(1311, 3807, 0);
+  h.setLocation(1311, 3806, 0);
   const locHooks = {};
   LocTeleports.register({
     core: h.core,
@@ -529,7 +557,7 @@ test('Ascent of Arceuus: real Karuulm elevator dispatch reaches the Tasakaal and
   const descend = { player: h.player, object: locAt(KARUULM_ELEVATOR, 1311, 3807, 0), objectId: KARUULM_ELEVATOR, clickType: 1, handled: false };
   locHooks.object(descend);
   assert.equal(descend.handled, true);
-  runTicks(down.tick);
+  runCycles(ELEVATOR_CYCLES);
   assert.deepEqual([h.player.getLocation().getX(), h.player.getLocation().getY(), h.player.getLocation().getZ()], down.to);
 
   assert.equal(h.talk(h.core.NpcIdentifiers.KAAL_XIL_DAR), 'Human.');
@@ -542,10 +570,11 @@ test('Ascent of Arceuus: real Karuulm elevator dispatch reaches the Tasakaal and
   runTicks(up.tick);
   assert.deepEqual([h.player.getLocation().getX(), h.player.getLocation().getY(), h.player.getLocation().getZ()], up.to);
 
+  h.setLocation(1311, 3806, 0);
   const reenter = { player: h.player, object: locAt(KARUULM_ELEVATOR, 1311, 3807, 0), objectId: KARUULM_ELEVATOR, clickType: 1, handled: false };
   locHooks.object(reenter);
   assert.equal(reenter.handled, true);
-  runTicks(down.tick);
+  runCycles(ELEVATOR_CYCLES);
   assert.deepEqual([h.player.getLocation().getX(), h.player.getLocation().getY(), h.player.getLocation().getZ()], down.to);
 });
 

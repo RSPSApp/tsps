@@ -145,9 +145,9 @@ test('setting a PIN: entered twice, pending for the delay, then active; a mismat
   const other = fakePlayer();
   Settings.show(other);
   click(other, u().settings.setPin);
-  enter(other, '1111');
+  enter(other, '2468');
   tick();
-  enter(other, '2222');
+  enter(other, '1357');
   assert.equal(Common.pendingPin(other), false);
   assert.equal(other.strings[u().settings.message], 'Those numbers did not match. Your PIN has not been set.');
 });
@@ -176,9 +176,9 @@ test('bank-pin:setup enters a new PIN twice and makes it active at once; exit or
   const mismatch = fakePlayer();
   let mismatchCancelled = 0;
   Settings.setup({ player: mismatch, handled: false, done: () => assert.fail('must not set'), cancelled: () => mismatchCancelled++ });
-  enter(mismatch, '1111');
+  enter(mismatch, '2468');
   tick();
-  enter(mismatch, '2222');
+  enter(mismatch, '1357');
   assert.equal(mismatchCancelled, 1);
   assert.equal(Common.hasPin(mismatch), false);
   assert.equal(mismatch.messages.at(-1), 'Those numbers did not match. Your PIN has not been set.');
@@ -189,6 +189,49 @@ test('bank-pin:setup enters a new PIN twice and makes it active at once; exit or
   enter(exited, String(Keypad.EXIT_ANSWER));
   assert.equal(exitCancelled, 1);
   assert.equal(Common.hasPin(exited), false);
+});
+
+test('a new PIN of four same digits or four in (reverse) sequence is refused (Wiki: Bank_PIN)', () => {
+  const FORBIDDEN = 'That PIN is too easy to guess. Please choose a different one.';
+  for (const pin of ['0000', '4444', '9999', '0123', '3456', '6789', '9876', '8765', '3210']) {
+    assert.equal(Settings.isForbidden(pin), true, pin);
+  }
+  for (const pin of ['2468', '1357', '7890', '0987', '1123', '1233', '0042', '1243']) {
+    assert.equal(Settings.isForbidden(pin), false, pin);
+  }
+
+  // The Banker's Set a PIN: refused at the first entry, back to the settings, nothing pending.
+  const banker = fakePlayer();
+  Settings.show(banker);
+  click(banker, u().settings.setPin);
+  enter(banker, '3456');
+  assert.equal(banker.messages.at(-1), FORBIDDEN);
+  assert.equal(banker.interface, Common.ids.groups.settings, 'back to the settings');
+  assert.equal(banker.amount, null, 'no confirm keypad follows');
+  assert.equal(banker.strings[u().settings.message], FORBIDDEN);
+  assert.equal(Common.pendingPin(banker), false);
+  assert.equal(Common.hasPin(banker), false);
+
+  // Changing a PIN to a forbidden one keeps the old PIN.
+  const changing = withPin('2468');
+  Settings.show(changing);
+  click(changing, u().settings.changePin);
+  enter(changing, '2468');
+  tick();
+  enter(changing, '7777');
+  assert.equal(changing.messages.at(-1), FORBIDDEN);
+  assert.equal(Common.get(changing, 'hash'), Common.hash(changing, '2468'), 'unchanged');
+
+  // bank-pin:setup (Ironman mode selection): refused at the first entry and cancelled.
+  const iron = fakePlayer();
+  let cancelled = 0;
+  Settings.setup({ player: iron, handled: false, done: () => assert.fail('must not set'), cancelled: () => cancelled++ });
+  enter(iron, '8765');
+  assert.equal(cancelled, 1);
+  assert.equal(iron.messages.at(-1), FORBIDDEN);
+  assert.equal(Common.hasPin(iron), false);
+  tick();
+  assert.equal(iron.amount, null, 'no confirm keypad follows');
 });
 
 test('0000 is a PIN: the keypad takes 0', () => {
@@ -263,21 +306,21 @@ test('change and delete need the current PIN; delete asks yes or no', () => {
   click(player, u().settings.changePin);
   enter(player, '1234');
   tick();
-  enter(player, '5678');
+  enter(player, '3579');
   tick();
-  enter(player, '5678');
-  assert.equal(Common.get(player, 'hash'), Common.hash(player, '5678'));
+  enter(player, '3579');
+  assert.equal(Common.get(player, 'hash'), Common.hash(player, '3579'));
   assert.equal(player.messages.at(-1), 'Your PIN has been changed.');
 
   click(player, u().settings.deletePin);
-  enter(player, '5678');
+  enter(player, '3579');
   tick();
   assert.equal(shown(player, u().settings.warning), true);
   assert.equal(player.strings[u().settings.question], 'Do you really wish to delete your PIN?');
   click(player, u().settings.no);
   assert.equal(Common.hasPin(player), true);
   click(player, u().settings.deletePin);
-  enter(player, '5678');
+  enter(player, '3579');
   tick();
   click(player, u().settings.yes);
   assert.equal(Common.hasPin(player), false);

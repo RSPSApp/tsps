@@ -58,6 +58,8 @@
     "wrong": "That number is incorrect.",
     "lockedOut": "You have entered your PIN incorrectly too many times. If you made a mistake, use the 'cancel' option. Please wait [seconds] seconds before trying again.",
     "mismatch": "Those numbers did not match. Your PIN has not been set.",
+    "_forbidden": "Ours: no recording of the refusal exists. Wiki Bank_PIN: PINs of 4 same digits, 4 digits in sequence or in reverse sequence cannot be used.",
+    "forbidden": "That PIN is too easy to guess. Please choose a different one.",
     "set": "Your new PIN will be active in [days] days.",
     "changed": "Your PIN has been changed.",
     "deleted": "Your PIN has been deleted.",

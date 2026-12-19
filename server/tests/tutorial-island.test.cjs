@@ -104,7 +104,7 @@ function ticks(count) {
 }
 
 /** Click a mode button, Proceed on its popup, and enter the new PIN twice through the keypad. */
-function chooseModeWithPin(player, child, pin = "1234") {
+function chooseModeWithPin(player, child, pin = "2468") {
   click(player, child);
   const popup = player.getEnteredAmountAction();
   assert.ok(popup, "the mode confirmation waits");
@@ -214,16 +214,16 @@ test("the Ironman tutor's setup sets the mode after the PIN; off the island Adam
   assert.notEqual(player.getAttribute("ironman:mode"), "hardcore", "Proceed waits for the new PIN");
   const first = player.getEnteredAmountAction();
   assert.ok(first, "the PIN keypad opens");
-  first.execute(1234);
+  first.execute(2468);
   ticks(1);
   const second = player.getEnteredAmountAction();
   assert.ok(second, "the keypad asks for the PIN again");
-  second.execute(1234);
+  second.execute(2468);
   assert.equal(player.getAttribute("ironman:mode"), "hardcore");
   assert.ok(String(player.getDialogueManager().getCurrent()?.getText?.()).includes("your new PIN is now in effect"));
   const pin = require("../plugins/interface/bankpin/Common.BankPin");
   assert.equal(pin.hasPin(player), true, "the new PIN is active at once");
-  assert.equal(pin.hash(player, "1234"), pin.get(player, "hash"));
+  assert.equal(pin.hash(player, "2468"), pin.get(player, "hash"));
   const query = { player, mode: "none" };
   PluginManager.emitCustomEvent("ironman:mode", query);
   assert.equal(query.label, "Hardcore Ironman");
@@ -649,6 +649,22 @@ test("skipping the island as an Ironman opens the setup with every mode, then en
   assert.notEqual(declined.getAttribute("ironman:mode"), "hardcore", "no setup was opened");
 });
 
+test("a forbidden new PIN (Wiki: four same digits or in sequence) leaves the mode unset and returns to the setup", async () => {
+  const flush = () => new Promise((resolve) => setImmediate(resolve));
+  const { player, sent } = tutorialPlayer(671, 3132, 3085);
+  PluginManager.emitCustomEvent("ironman:open-setup", { player, upgrades: true, handled: false });
+  click(player, IRONMAN_SETUP_HARDCORE);
+  player.getEnteredAmountAction().execute(1);
+  player.getEnteredAmountAction().execute(1234);
+  await flush();
+  assert.ok(sent.messages.includes("That PIN is too easy to guess. Please choose a different one."));
+  assert.notEqual(player.getAttribute("ironman:mode"), "hardcore");
+  assert.equal(require("../plugins/interface/bankpin/Common.BankPin").hasPin(player), false);
+  assert.equal(sent.interfaces.at(-1), 890, "the setup comes back");
+  chooseModeWithPin(player, IRONMAN_SETUP_HARDCORE);
+  assert.equal(player.getAttribute("ironman:mode"), "hardcore", "an allowed PIN then sets the mode");
+});
+
 test("cancelling the keypad, a mismatched PIN or closing it leaves the setup choice unset", async () => {
   const flush = () => new Promise((resolve) => setImmediate(resolve));
   const { player, sent } = tutorialPlayer(671, 3132, 3085);
@@ -664,9 +680,9 @@ test("cancelling the keypad, a mismatched PIN or closing it leaves the setup cho
 
   click(player, IRONMAN_SETUP_HARDCORE);
   player.getEnteredAmountAction().execute(1);
-  player.getEnteredAmountAction().execute(1234);
+  player.getEnteredAmountAction().execute(2468);
   ticks(1);
-  player.getEnteredAmountAction().execute(5678);
+  player.getEnteredAmountAction().execute(1357);
   await flush();
   assert.equal(player.getAttribute("ironman:mode") ?? "none", "none");
   assert.equal(require("../plugins/interface/bankpin/Common.BankPin").hasPin(player), false);

@@ -2,6 +2,7 @@
  * The Bank PIN settings (bankpin_settings), from a Banker's "I'd like to check my PIN settings."
  * (the transcript's open_interface "Bank PIN"), and the bank's lock:
  * - no PIN: Set a PIN (entered twice; it takes effect after the recovery delay), the delay;
+ * - a new PIN of four same digits or four in (reverse) sequence is refused (Wiki), at its first entry;
  * - a PIN: Change it (the current one, then the new one twice), Delete it (the current one, then
  *   a yes/no), the recovery delay (3 or 7 days), the logout behaviour (always lock, or stay
  *   unlocked for 5 minutes offline);
@@ -49,10 +50,25 @@ function show(player, message = null) {
   sender.sendInterfaceDisplayState(u.pending, !pending);
 }
 
-/** A new PIN entered twice; `done(pin)` when both match. */
+/**
+ * Wiki Bank_PIN: "Pins such as 4,4,4,4 (4 same digits), 3,4,5,6 (4 digits in sequence), and
+ * 8,7,6,5 (in reverse sequence) cannot be used." `pin` is the keypad's four-digit string.
+ */
+function isForbidden(pin) {
+  const digits = String(pin).split("").map(Number);
+  if (digits.length !== 4) return false;
+  const steps = digits.slice(1).map((digit, i) => digit - digits[i]);
+  return steps.every((step) => step === steps[0] && Math.abs(step) <= 1);
+}
+
+/** A new PIN entered twice; `done(pin)` when both match. A forbidden first entry goes back to the settings. */
 function enterNew(player, done) {
   const { keypad, messages } = Common.data;
   Keypad.show(player, keypad.newTitle, (first) => {
+    if (isForbidden(first)) {
+      player.sendMessage(messages.forbidden);
+      return show(player, messages.forbidden);
+    }
     // The entered-amount action is cleared after this answer; the second prompt opens next tick.
     Common.later(player, 1, () => {
       player.getPacketSender().sendSoundEffect(keypad.confirmSound, 1, 0, 0);
@@ -105,7 +121,7 @@ function activatePin(player, pin) {
  * "bank-pin:setup" { player, title?, done?, cancelled?, handled }: Ironman mode selection asks for
  * a new PIN through this event. It is entered twice, stored active immediately (no 7-day pending
  * period, as the captured mode line says it is in effect), and `done(pin)` runs once stored. Exit,
- * a mismatch or an external close calls `cancelled()`, leaving the PIN unset.
+ * a forbidden PIN, a mismatch or an external close calls `cancelled()`, leaving the PIN unset.
  */
 function setup(request) {
   const { player } = request ?? {};
@@ -117,6 +133,11 @@ function setup(request) {
   const confirmTitle = request.title ?? keypad.confirmTitle;
   const cancelled = () => request.cancelled?.();
   const first = Keypad.show(player, firstTitle, (pin) => {
+    if (isForbidden(pin)) {
+      player.sendMessage(Common.data.messages.forbidden);
+      cancelled();
+      return;
+    }
     // The entered-amount action is cleared after this answer; the second prompt opens next tick.
     Common.later(player, 1, () => {
       player.getPacketSender().sendSoundEffect(keypad.confirmSound, 1, 0, 0);
@@ -332,5 +353,5 @@ function attach(api) {
 }
 
 module.exports = {
-  attach, show, onClick, onAction, canBank, login, logout, forgot, advanceTime, setup, activatePin,
+  attach, show, onClick, onAction, canBank, login, logout, forgot, advanceTime, setup, activatePin, isForbidden,
 };

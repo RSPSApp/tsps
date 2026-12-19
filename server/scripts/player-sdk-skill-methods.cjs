@@ -37,7 +37,7 @@ const SKILL_QUESTS = Object.freeze({ herblore: ["Druidic Ritual"] });
 // questComplete reads back (QuestRuntime.questNamed); a quest TSPS has not registered under that key is left out. Found by key, not by a
 // name made from the key, which loses an apostrophe ("eadgars ruse" is not "Eadgar's Ruse").
 function questNamesOf(keys) {
-  const registered = require("../quests/QuestRuntime").getRegisteredQuests?.() ?? [];
+  const registered = require("../plugins/quests/QuestRuntime").getRegisteredQuests?.() ?? [];
   return [...new Set(keys.filter(Boolean).map((key) => String(key).split(":")[0])
     .map((key) => registered.find((quest) => quest.key === key)?.name ?? null).filter(Boolean))];
 }
@@ -50,7 +50,7 @@ function build(core) {
   const methods = [];
   const add = (method) => methods.push({ tools: [], inputs: [], outputs: [], at: null, members: false, ...method });
 
-  const Woodcutting = require("../skills/Woodcutting.plugin");
+  const Woodcutting = require("../plugins/skills/Woodcutting.plugin");
   const axes = (Woodcutting.AXES_BEST_FIRST ?? []).flatMap((axe) => [axe.itemId ?? axe.id].flat()).map(itemName).filter(Boolean).reverse();
   for (const tree of Woodcutting.TREES ?? []) {
     if (!tree.objectNames?.length) continue; // a minigame's tree asked for by its own plugin
@@ -59,7 +59,7 @@ function build(core) {
       at: { locs: tree.objectNames, npcs: [], option: [tree.action ?? "Chop down"].flat()[0] }, members: tree.members === true });
   }
 
-  const Mining = require("../skills/Mining.plugin");
+  const Mining = require("../plugins/skills/Mining.plugin");
   const pickaxes = (Mining.PICKAXES ?? []).map((pickaxe) => itemName(pickaxe.itemId ?? pickaxe.id)).filter(Boolean);
   for (const rock of Mining.ROCKS ?? []) {
     add({ skill: "mining", kind: "gather", name: rock.objectName, level: rock.level ?? null, xp: rock.xp ?? null,
@@ -67,7 +67,7 @@ function build(core) {
       members: rock.members === true });
   }
 
-  const Fishing = require("../skills/Fishing.plugin");
+  const Fishing = require("../plugins/skills/Fishing.plugin");
   const seen = new Set();
   // Bait: any one of these is used per catch (`any`), named by the first.
   const baits = (tool) => {
@@ -87,12 +87,12 @@ function build(core) {
     }
   }
 
-  for (const log of require("../skills/Firemaking.plugin").LIGHTABLE_LOGS ?? []) {
+  for (const log of require("../plugins/skills/Firemaking.plugin").LIGHTABLE_LOGS ?? []) {
     add({ skill: "firemaking", kind: "use", name: itemName(log.itemId) ?? log.name, level: log.requiredLevel ?? null, xp: log.xpReward ?? null,
       tools: [[named("tinderbox")].filter(Boolean)], inputs: [{ name: itemName(log.itemId), count: 1 }], at: null });
   }
 
-  const cooking = require("../skills/data/cooking.json");
+  const cooking = require("../plugins/skills/data/cooking.json");
   for (const food of cooking.cookables ?? []) {
     const raw = typeof food.raw === "number" ? itemName(food.raw) : named(food.raw);
     const cooked = typeof food.cooked === "number" ? itemName(food.cooked) : named(food.cooked);
@@ -102,9 +102,9 @@ function build(core) {
       members: food.members === true });
   }
 
-  const Smithing = require("../skills/smithing/Data.Smithing");
+  const Smithing = require("../plugins/skills/smithing/Data.Smithing");
   Smithing.load?.(core);
-  const furnaces = require("../skills/data/furnaces.json").names ?? ["Furnace"];
+  const furnaces = require("../plugins/skills/data/furnaces.json").names ?? ["Furnace"];
   for (const recipe of Smithing.SMELTING_RECIPES) {
     if (recipe.notInMenu) continue;
     add({ skill: "smithing", kind: "make", name: itemName(recipe.barId), level: recipe.level ?? null, xp: recipe.xp ?? null,
@@ -119,7 +119,7 @@ function build(core) {
     }
   }
 
-  const herblore = require("../skills/data/herblore.json");
+  const herblore = require("../plugins/skills/data/herblore.json");
   for (const herb of herblore.herbs ?? []) {
     add({ skill: "herblore", kind: "use", name: named(herb.clean), level: herb.level ?? null, xp: herb.xp ?? null,
       inputs: [{ name: named(herb.grimy), count: 1 }], outputs: [named(herb.clean)].filter(Boolean), at: null, option: "Clean" });
@@ -132,7 +132,7 @@ function build(core) {
       ...(quests.length ? { quests } : {}) });
   }
 
-  const bones = require("../skills/data/bones.json");
+  const bones = require("../plugins/skills/data/bones.json");
   for (const bone of bones.bones ?? []) {
     if (!named(bone.obj)) continue;
     add({ skill: "prayer", kind: "use", name: named(bone.obj), level: bone.level ?? 1, xp: bone.xp ?? null, inputs: [{ name: named(bone.obj), count: 1 }],
@@ -144,8 +144,8 @@ function build(core) {
   // Bones handled only on the ground (bones.json `groundOnly`) are not offered. House altars need a house and its burners: not listed.
   const locName = (id) => (Number.isInteger(id) ? core.ObjectDefinition?.forId?.(id)?.getName?.() ?? null : null);
   const handled = bones.bones.filter((bone) => !bone.groundOnly && named(bone.obj));
-  const altarsMembers = require("../skills/BoneAltars.plugin").members === true;
-  for (const altar of require("../skills/data/bone-altars.json").altars ?? []) {
+  const altarsMembers = require("../plugins/skills/BoneAltars.plugin").members === true;
+  for (const altar of require("../plugins/skills/data/bone-altars.json").altars ?? []) {
     const altarName = locName(core.CacheDefinitions.getLocId?.(altar.loc));
     if (!altarName) continue;
     for (const bone of handled) {
@@ -157,7 +157,7 @@ function build(core) {
   // The Ectofuntus (skills/ectofuntus): a bone used on the grinder's loader is ground into a pot of bonemeal (an empty pot in the bag),
   // a bucket used on the pool of slime fills with slime, and the bonemeal and slime used on the Ectofuntus are worshipped for the
   // bonemeal's XP (bones.json `bonemeal`), leaving the empty pot and bucket. Grinding and filling give no XP.
-  const ectoMembers = require("../skills/Ectofuntus.plugin").members === true;
+  const ectoMembers = require("../plugins/skills/Ectofuntus.plugin").members === true;
   const ids = core.ObjectIdentifiers ?? {};
   const loader = locName(ids.LOADER), pool = locName(ids.POOL_OF_SLIME), ectofuntus = locName(ids.ECTOFUNTUS);
   // The items the Ectofuntus units take and give (ItemIdentifiers POT, BUCKET, BUCKET_OF_SLIME, as the units use them).
@@ -177,17 +177,17 @@ function build(core) {
     }
   }
 
-  for (const target of require("../skills/data/pickpocketing.json").targets ?? []) {
+  for (const target of require("../plugins/skills/data/pickpocketing.json").targets ?? []) {
     add({ skill: "thieving", kind: "gather", name: target.name, level: target.level ?? null, xp: target.xp ?? null,
       at: { locs: [], npcs: target.npcs ?? [], option: "Pickpocket" } });
   }
 
-  for (const course of require("../skills/agility/courses/Courses.Agility").COURSES ?? []) {
+  for (const course of require("../plugins/skills/agility/courses/Courses.Agility").COURSES ?? []) {
     const level = Math.max(...course.obstacles.map((obstacle) => Number(obstacle.level) || 1));
     add({ skill: "agility", kind: "lap", name: course.name, level, xp: null, at: { course: course.key } });
   }
 
-  const fletching = require("../skills/data/fletching.json");
+  const fletching = require("../plugins/skills/data/fletching.json");
   for (const recipe of fletching.recipes ?? []) {
     const group = fletching.groups?.[recipe.group] ?? {};
     const tools = group.tool ? [(fletching.tools?.[group.tool] ?? [group.tool]).map(named).filter(Boolean)] : [];
@@ -200,7 +200,7 @@ function build(core) {
       at: null, members: recipe.members === true });
   }
 
-  const crafting = require("../skills/data/crafting.json");
+  const crafting = require("../plugins/skills/data/crafting.json");
   for (const recipe of crafting.glassblowing?.recipes ?? []) {
     add({ skill: "crafting", kind: "make", name: named(recipe.item), level: recipe.level ?? null, xp: recipe.xp ?? null,
       tools: [[named("glassblowingpipe") ?? "Glassblowing pipe"]], inputs: [{ name: named("molten_glass"), count: 1 }], outputs: [named(recipe.item)].filter(Boolean),
@@ -219,21 +219,21 @@ function build(core) {
       inputs: [{ name: named(pot.unfired), count: 1 }], outputs: [named(pot.fired)].filter(Boolean), at: { locs: ["Pottery Oven"], npcs: [], use: named(pot.unfired) } });
   }
 
-  for (const [altarId, altar] of require("../skills/Runecrafting.plugin").altars()) {
+  for (const [altarId, altar] of require("../plugins/skills/Runecrafting.plugin").altars()) {
     const essence = (altar.essence?.ids ?? []).map(itemName).filter(Boolean);
     add({ skill: "runecrafting", kind: "make", name: itemName(altar.runeId), level: altar.level ?? null, xp: altar.xp ?? null,
       inputs: essence.length ? [{ name: essence[0], count: 1, any: essence }] : [], outputs: [itemName(altar.runeId)].filter(Boolean),
       at: { locs: [core.ObjectDefinition?.forId?.(altarId)?.getName?.() ?? "Altar"], npcs: [], option: "Craft-rune", locId: altarId } });
   }
 
-  const hunter = require("../skills/hunter/Data.Hunter").build(core);
+  const hunter = require("../plugins/skills/hunter/Data.Hunter").build(core);
   const npcName = (id) => core.NpcDefinition?.forId?.(id)?.getName?.() ?? null;
   for (const { npc, trap, level, xp, loot } of hunter.creatures ?? []) {
     add({ skill: "hunter", kind: "gather", name: npcName(npc), level, xp, tools: [[itemName(hunter.traps?.[trap]?.item)].filter(Boolean)],
       outputs: (loot ?? []).map(([id]) => itemName(id)).filter(Boolean), at: { locs: [], npcs: [npcName(npc)].filter(Boolean), trap } });
   }
 
-  const Farming = require("../skills/farming/Data.Farming");
+  const Farming = require("../plugins/skills/farming/Data.Farming");
   for (const crop of Farming.CROPS?.values?.() ?? []) {
     add({ skill: "farming", kind: "make", name: itemName(crop.produce) ?? crop.key, level: crop.level ?? null, xp: crop.plant ?? null,
       harvestXp: crop.harvest ?? null, inputs: [{ name: itemName(crop.sapling ?? crop.seed), count: crop.seedCount ?? 1 }],
@@ -244,12 +244,12 @@ function build(core) {
   const runesOf = (items) => (items ?? []).filter(Boolean)
     .map((item) => ({ name: itemName(item.getId?.() ?? item.id), count: Number(item.getAmount?.() ?? item.amount ?? 1) }))
     .filter((rune) => rune.name);
-  const Data = require("./Data.PlayerSdk");
+  const Data = require("../plugins/player-sdk/Data.PlayerSdk");
   // The quests a cast needs, as the game checks them: a locked book's (SpellbookLocks: Desert Treasure I for the Ancients), a standard
   // teleport's (the SpellTeleports plugin's QUEST_LOCKED_SPELLS), Watchtower's own (Watchtower.Quest mayCastWatchtower) and Ape Atoll's
   // (King Awowogei's rescue in Recipe for Disaster, the plugin's mayCastApeAtoll; started is enough, so the quest is named).
   const bookQuest = (book) => core.SpellbookLocks?.SPELLBOOK_QUESTS?.get?.(book)?.key ?? null;
-  const teleportLocks = require("../combat/SpellTeleports.plugin").QUEST_LOCKED_SPELLS ?? new Map();
+  const teleportLocks = require("../plugins/combat/SpellTeleports.plugin").QUEST_LOCKED_SPELLS ?? new Map();
   const TELEPORT_QUESTS = { "watchtower teleport": "watchtower", "ape atoll teleport": "recipe_for_disaster" };
   const gated = (keys) => { const quests = questNamesOf(keys); return quests.length ? { quests } : {}; };
   // Wiki (Varrock, Lumbridge and Falador Teleport): the free-to-play teleports; every other teleport, and the Ancient book, is members only.
@@ -281,14 +281,14 @@ function build(core) {
   }
 
   // The cache's furniture table (Data.Construction: name, level, materials), as the build menu shows it.
-  for (const furniture of require("../skills/construction/Data.Construction").CONSTRUCTION_BUILDABLES ?? []) {
+  for (const furniture of require("../plugins/skills/construction/Data.Construction").CONSTRUCTION_BUILDABLES ?? []) {
     const inputs = (furniture.materials ?? []).filter((m) => Number.isInteger(m.itemId)).map((m) => ({ name: itemName(m.itemId), count: m.amount }));
     if (furniture.hidden || furniture.invalidLevels || !inputs.length || inputs.some((i) => !i.name)) continue;
     add({ skill: "construction", kind: "make", name: furniture.name, level: furniture.level ?? null, xp: furniture.experience ?? null,
       tools: [[named("hammer")].filter(Boolean), [named("saw")].filter(Boolean)], inputs, at: { house: true, furniture: furniture.key } });
   }
 
-  const masters = require("../skills/data/slayer-masters.json").masters ?? {};
+  const masters = require("../plugins/skills/data/slayer-masters.json").masters ?? {};
   for (const master of Array.isArray(masters) ? masters : Object.values(masters)) {
     add({ skill: "slayer", kind: "task", name: master.names?.[0], level: master.slayer ?? 1, xp: null, combat: master.combat ?? 0,
       at: { locs: [], npcs: master.names ?? [], option: "Assignment" } });
@@ -296,7 +296,7 @@ function build(core) {
 
   const wrecks = new Map();
   try {
-    const { content } = require("../skills/sailing/SailingContent.Sailing");
+    const { content } = require("../plugins/skills/sailing/SailingContent.Sailing");
     const { salvage } = content();
     for (const site of salvage?.sites ?? []) {
       const type = salvage.wrecks?.[site.type];
@@ -336,4 +336,7 @@ function skillMethods(core, { skill, level } = {}) {
     .sort((a, b) => (a.level ?? 0) - (b.level ?? 0));
 }
 
-module.exports = { skillMethods, SKILL_QUESTS, _reset: () => { cached = null; } };
+/** The content-derived methods only (what the exporter writes); the combat ones come from the spawn table and cache at runtime (DataServer). */
+const staticMethods = (core) => (cached ??= build(core));
+
+module.exports = { staticMethods, skillMethods, SKILL_QUESTS, _reset: () => { cached = null; } };

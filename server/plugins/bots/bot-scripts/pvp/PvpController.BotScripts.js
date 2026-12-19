@@ -164,7 +164,7 @@ function chooseWalkableWildernessReturnTile(player, state) {
         if (!S.queries.wildernessTile(tile)) {
           continue;
         }
-        if (S.read.tileBlocked(player, tile)) {
+        if (S.queries.tileBlocked(player, tile)) {
           continue;
         }
         return { x: tile.x, y: tile.y };
@@ -185,7 +185,7 @@ function chooseWalkableWildernessReturnTile(player, state) {
         if (!S.queries.wildernessTile(tile)) {
           continue;
         }
-        if (S.read.tileBlocked(player, tile)) {
+        if (S.queries.tileBlocked(player, tile)) {
           continue;
         }
         return { x, y };
@@ -1238,7 +1238,7 @@ class PvpController {
         Math.min(bounds.maxY, centerY + radius));
       const tile = { x, y, z: bounds.z ?? location.z };
       if (x === location.x && y === location.y) continue;
-      if (!S.queries.wildernessTile(tile) || S.read.tileBlocked(player, tile) || S.read.water(tile)) continue;
+      if (!S.queries.wildernessTile(tile) || S.queries.tileBlocked(player, tile) || S.queries.water(tile)) continue;
       const occupied = this.getEntries().some((entry) => {
         const other = entry.player ? S.read.location(entry.player) : null;
         return other?.x === x && other?.y === y && other?.z === tile.z;

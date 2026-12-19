@@ -173,7 +173,7 @@ class PvpFreezeAndKiteNode {
       return { tile, distance: Math.max(tx, ty), diagonal: tx > 0 && ty > 0,
         returnSteps: Math.max(tx, ty) + (tx === ty ? 1 : 0) - 1 };
     }).filter((candidate) => {
-      if (S.read.tileBlocked(player, candidate.tile) || S.read.water(candidate.tile)) return false;
+      if (S.queries.tileBlocked(player, candidate.tile) || S.queries.water(candidate.tile)) return false;
       if (reason === "pvp_death_dot") return candidate.distance === 0;
       if (reason === "pvp_death_dot_step_out") {
         // Melee needs a shared edge; ranged/magic can step diagonally to avoid melee.
@@ -259,7 +259,7 @@ class PvpFreezeAndKiteNode {
         // End three tiles away, allowing a two-step run back into melee range.
         if (tileDistance(tile, targetLocation) !== 3 ||
             (tile.x !== targetLocation.x && tile.y !== targetLocation.y) ||
-            S.read.tileBlocked(player, tile) || S.read.water(tile)) continue;
+            S.queries.tileBlocked(player, tile) || S.queries.water(tile)) continue;
         choices.push(tile);
       }
     }

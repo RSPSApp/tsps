@@ -35,7 +35,9 @@ const worldQueries = () => require("./Queries.PlayerSdk").worldServer();
 
 function methodsOf(bucket) {
   const out = {};
-  for (const name of DATA_METHODS[bucket] ?? []) out[name] = (...args) => worldQueries()[name](...args);
+  const { DataServer } = require("./DataServer.PlayerSdk");
+  // the exported facts are read from JSON; the rest of the moved methods are methods of the world's query engine
+  for (const name of DATA_METHODS[bucket] ?? []) out[name] = typeof DataServer[name] === "function" ? DataServer[name] : (...args) => worldQueries()[name](...args);
   return out;
 }
 

@@ -80,6 +80,8 @@ const fences = (text) => [...text.matchAll(/^```(\w*)\n([\s\S]*?)^```/gm)].map((
 function checkExamples(text, { layout = Groups.layout(PlayerSDK, PlayerActions), moved = Groups.flatNames(PlayerSDK, PlayerActions), schemas = toolSchemas() } = {}) {
   const problems = [];
   for (const [call, group, name] of text.matchAll(/\bsdk\.(read|queries|write|actions)\.(\w+)/g)) if (!layout[group].has(name)) problems.push(`${call}: no such method in sdk.${group}`);
+  const buckets = require("../plugins/player-sdk/DataBuckets.PlayerSdk").entriesOf();
+  for (const [call, bucket, name] of text.matchAll(/\bsdk\.data\.(cache|db|server)\.(\w+)/g)) if (!buckets[bucket].includes(name)) problems.push(`${call}: no such entry in sdk.data.${bucket}`);
   for (const [call, name] of text.matchAll(/\bsdk\.(\w+)\s*\(/g)) if (moved.has(name)) problems.push(`${call}): a flat call, now sdk.${moved.get(name)}`);
   for (const { lang, body } of fences(text)) {
     for (const line of body.split("\n")) {
@@ -112,7 +114,7 @@ test("the guides' and skills' examples call real grouped methods, real MCP tools
   for (const guide of GUIDES) {
     const text = fs.readFileSync(path.join(REPO, guide), "utf8");
     assert.deepEqual(checkExamples(text), [], guide);
-    counts[guide] = [...text.matchAll(/\bsdk\.(read|queries|write|actions)\.\w+/g)].length + fences(text).length;
+    counts[guide] = [...text.matchAll(/\bsdk\.(read|queries|write|actions|data)\.\w+/g)].length + fences(text).length;
   }
   for (const [guide, count] of Object.entries(counts)) assert.ok(count > 0, `${guide} has no examples left to check`);
   const quick = fs.readFileSync(path.join(REPO, GUIDES[0]), "utf8");

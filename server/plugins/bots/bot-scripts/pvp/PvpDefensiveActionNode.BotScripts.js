@@ -100,7 +100,7 @@ class PvpDefensiveActionNode {
       return { handled: true, status: "success" };
     }
 
-    const level = !S.read.worldTag("pvp") && S.queries.inWilderness(player)
+    const level = !S.queries.worldTag("pvp") && S.queries.inWilderness(player)
       ? S.queries.wildernessLevelAt(location.x, location.y) : 0;
     const teleblocked = S.read.teleblocked(player);
     const runGraceElapsed = Number(nowMs ?? 0) >= Number(retreat.runUntilMs ?? 0);

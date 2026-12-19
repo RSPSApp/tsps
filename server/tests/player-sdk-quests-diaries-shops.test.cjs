@@ -1,7 +1,7 @@
 "use strict";
 // sdk.queries.questStates / questPoints / diaryStates: the quest list and the diary tab as the client was sent them (the
 // quests' vars, quest points varp 101, the diary tier varbits), against the cache's quest rows and the diary data.
-// sdk.read.shops and npcClusters("shops"): the game's own shop list, and where its keepers stand. sdk.read.drops: the wiki's drop tables.
+// sdk.data.db.shops and npcClusters("shops"): the game's own shop list, and where its keepers stand. sdk.data.db.drops: the wiki's drop tables.
 const assert = require("node:assert/strict");
 const { test } = require("node:test");
 const { scenario } = require("./helpers/scenario.cjs");
@@ -60,12 +60,12 @@ test("shops: what a shop stocks and who keeps it; npcClusters('shops') finds the
   const bob = bot.core.PluginManager.spawnNpc({ id: 10619, x: 3230, y: 3203, z: 0, wanderRadius: 0 }, "ShopsTest");
   t.after(() => bob?.isRegistered?.() && bot.core.PluginManager.removeNpc(bob));
   const { result } = await bot.run(async (sdk) => {
-    const axes = sdk.read.shops({ name: "Bob's Brilliant Axes." })[0];
+    const axes = sdk.data.db.shops({ name: "Bob's Brilliant Axes." })[0];
     return {
       axes,
-      bronzeAxe: sdk.read.shops({ item: "Bronze axe" }).map((shop) => shop.name),
-      byId: sdk.read.shops({ item: 1351 }).length,
-      keeper: sdk.read.npcClusters("shops", [axes.name.toLowerCase()], { x: 3229, y: 3203, z: 0 })[0],
+      bronzeAxe: sdk.data.db.shops({ item: "Bronze axe" }).map((shop) => shop.name),
+      byId: sdk.data.db.shops({ item: 1351 }).length,
+      keeper: sdk.data.server.npcClusters("shops", [axes.name.toLowerCase()], { x: 3229, y: 3203, z: 0 })[0],
     };
   }, { maxTicks: 5 });
   assert.equal(result.axes.currency, "coins");
@@ -79,20 +79,20 @@ test("shops: what a shop stocks and who keeps it; npcClusters('shops') finds the
 test("drops: what a monster drops and who drops an item, as the wiki lists them (shared tables counted)", async (t) => {
   const bot = await scenario(t, { at: [3222, 3218, 0] });
   const { result } = await bot.run(async (sdk) => ({
-    druid: sdk.read.drops({ npc: "Chaos druid" }),
-    byId: sdk.read.drops({ npc: 520 }).length,
-    guam: sdk.read.drops({ item: "Grimy guam leaf" }).slice(0, 50),
-    guamCount: sdk.read.drops({ item: "Grimy guam leaf" }).length,
-    guamById: sdk.read.drops({ item: 199 }).length,
-    druidDropsGuam: sdk.read.drops({ item: "Grimy guam leaf" }).some((row) => row.npc.name === "Chaos druid"),
-    nobody: sdk.read.drops({ item: "No such item" }),
-    none: sdk.read.drops(),
-    head: sdk.read.drops({ item: "Ensouled chaos druid head" }).filter((row) => row.npc.name === "Chaos druid"),
-    dragon: sdk.read.drops({ npc: "Black dragon" }),
+    druid: sdk.data.db.drops({ npc: "Chaos druid" }),
+    byId: sdk.data.db.drops({ npc: 520 }).length,
+    guam: sdk.data.db.drops({ item: "Grimy guam leaf" }).slice(0, 50),
+    guamCount: sdk.data.db.drops({ item: "Grimy guam leaf" }).length,
+    guamById: sdk.data.db.drops({ item: 199 }).length,
+    druidDropsGuam: sdk.data.db.drops({ item: "Grimy guam leaf" }).some((row) => row.npc.name === "Chaos druid"),
+    nobody: sdk.data.db.drops({ item: "No such item" }),
+    none: sdk.data.db.drops(),
+    head: sdk.data.db.drops({ item: "Ensouled chaos druid head" }).filter((row) => row.npc.name === "Chaos druid"),
+    dragon: sdk.data.db.drops({ npc: "Black dragon" }),
     dragonVariants: [252, 253, 254, 255, 256, 257, 258, 259, 7861, 7862, 7863, 8084, 8085]
-      .map((id) => sdk.read.drops({ npc: id })).filter((items) => items.length > 0),
-    crawler: sdk.read.drops({ npc: 2498 }),
-    elite: sdk.read.drops({ npc: "Cerberus" }).find((item) => item.name === "Clue scroll (elite)"),
+      .map((id) => sdk.data.db.drops({ npc: id })).filter((items) => items.length > 0),
+    crawler: sdk.data.db.drops({ npc: 2498 }),
+    elite: sdk.data.db.drops({ npc: "Cerberus" }).find((item) => item.name === "Clue scroll (elite)"),
   }), { maxTicks: 5 });
   // An NPC's tables are alternatives: the Flesh Crawler's Body rune is 10/100 on members' worlds, 19/100 on free-to-play ones, never
   // both; its Coins rows on one table still add up (free-to-play: 4/100 + 7/100).

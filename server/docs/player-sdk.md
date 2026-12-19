@@ -220,7 +220,7 @@ existing action first and test the result a player can observe.
 The clicks cover most skills; a bot still lacks what a player learns from the map and the wiki. Planned, in order, each from
 TSPS's own definitions (static) or the packets the client is sent:
 
-1. **Done:** `sdk.read.skillMethods({ skill, level })`, every method of all 24 skills from the skill plugins' own tables
+1. **Done:** `sdk.data.server.skillMethods({ skill, level })`, every method of all 24 skills from the skill plugins' own tables
    (SkillMethods.PlayerSdk.js; Prayer lists burying, the Chaos altar's offerings as `kind: "offer"` rows from `bone-altars.json`,
    and the Ectofuntus chain: grinding bonemeal at the loader, filling slime at the pool, worship; Magic lists each combat spell's runes
    as `inputs` and the normal and Ancient teleports from `SpellTeleports`, with `at: { spell, spellbook, teleport: { x, y, z } }`, the centre of the 5x5 square it lands in, null for Teleport to House, and `members` and `quests` as the game gates each cast); `npcClusters("options", ["bank"])` finds NPCs by what they offer; `sdk.queries.unmetRequirements`
@@ -230,7 +230,7 @@ TSPS's own definitions (static) or the packets the client is sent:
    Shortest Path by `scripts/import-shortest-path.cjs`; off by default. Still to come: jewellery, tablets, fairy rings, spirit trees.
 3. **Done:** `sdk.queries.questStates()` (each quest's state from its var as sent, its requirements and start point from the
    cache's quest row), `questPoints()`, `diaryStates()` (per tier: how many tasks are done, complete, claimed, and the task texts; the
-   client is not sent which task is done) and `sdk.read.shops({ item })` (shops.json) with `npcClusters("shops")` for the keepers.
+   client is not sent which task is done) and `sdk.data.db.shops({ item })` (shops.json) with `npcClusters("shops")` for the keepers.
 
 ## How actions reach the game
 
@@ -647,9 +647,9 @@ longRange }`): the ammunition from `RangedData`, the table ranged combat fires f
 wielder (`WeaponProfiles.itemAttackDistance`: the cache's attack range, Longrange 2 more, at most 10): a script chooses arrows for a bow before it wields it, as a
 player reads the bow's wiki page. `tests/player-sdk-item-ranged.test.cjs` pins it.
 
-## `sdk.read.objectSites`: where things are on the world map
+## `sdk.data.cache.objectSites`: where things are on the world map
 
-A player looks up where things are on the wiki's map, so `sdk.read.objectSites({ name, near, radius, limit })` returns
+A player looks up where things are on the wiki's map, so `sdk.data.cache.objectSites({ name, near, radius, limit })` returns
 `{ name, id, x, y, z }` for every placement of an object of that name anywhere in the world (nearest first with `near`):
 banks, anvils, ranges, altars. It is static placement read from the server's own map, so it is always current.
 A site the game refuses until a quest is done carries `quests` (Doric's anvil and whetstone: `["Doric's Quest"]`), from
@@ -767,7 +767,7 @@ model tool names stay `<group>_<method>` with the group one of `read`, `queries`
 
 For all four groups: a new method goes into the one group it belongs to (if it fits two, split it: a click is a write, the steps around it an action); it needs a test and a regenerated `API.md`; and a fact no client could see goes to the plan as a parameter, never into `sdk`.
 
-Examples. `sdk.read.getInventory()` (packets), `sdk.read.objectSites(query)` (the map), `sdk.queries.canAttack(h)` (reads and rules), `sdk.queries.findPath(a, b)` (the map), `sdk.write.useItem(slot, option)` (one `inventory_use` message), `sdk.actions.walkTo(x, y)` (click, wait for arrival, check), `sdk.actions.withdrawItem("Logs", 5)` (open-bank check, the click, the typed amount, the wait).
+Examples. `sdk.read.getInventory()` (packets), `sdk.data.cache.objectSites(query)` (the map), `sdk.queries.canAttack(h)` (reads and rules), `sdk.queries.findPath(a, b)` (the map), `sdk.write.useItem(slot, option)` (one `inventory_use` message), `sdk.actions.walkTo(x, y)` (click, wait for arrival, check), `sdk.actions.withdrawItem("Logs", 5)` (open-bank check, the click, the typed amount, the wait).
 
 ### `sdk.plan`: the orchestrator
 

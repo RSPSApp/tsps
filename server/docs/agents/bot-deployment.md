@@ -94,7 +94,7 @@ runtime refusal), `tests/minigame-bot-scripts.test.cjs` (the minigames know noth
   or waits if not. The `tools: ["axe", "pickaxe"]` setup field gives the best axe and pickaxe its levels allow;
   `ensure` gives named items. What a script *does* with them it does as a player: wield through the client
   (`clicks(bot).sendUseItem(slot, "Wield")`), teleport by casting a spell with runes (`sendSpellOnTarget`), re-gear in
-  PvP through the presets interface (`::presets`, then `sdk.read.presetsLoadButton()`). A PvP bot's kit is its
+  PvP through the presets interface (`::presets`, then `sdk.data.server.presetsLoadButton()`). A PvP bot's kit is its
   assignment's, given to the account at login by the host. If a script ever truly needs spawned items it uses a command
   as a player would (needs admin rights; bots usually have none), never a server hack.
 

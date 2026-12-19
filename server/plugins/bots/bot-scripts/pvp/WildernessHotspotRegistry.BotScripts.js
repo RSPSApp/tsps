@@ -32,7 +32,7 @@ function registry() {
   if (loaded) return loaded;
   const hotspots = new Map();
   const settings = new Map(JSON.parse(fs.readFileSync(HOTSPOTS_FILE, "utf8")).map((spot) => [spot.id, spot]));
-  for (const place of server().read.wildernessHotspots()) hotspots.set(place.id, toHotspot(place, settings.get(place.id) ?? {}));
+  for (const place of server().data.server.wildernessHotspots()) hotspots.set(place.id, toHotspot(place, settings.get(place.id) ?? {}));
   for (const id of settings.keys()) if (!hotspots.has(id)) throw new Error(`[hotspots] ${id} has settings but no place`);
   const all = Object.freeze([...hotspots.values()]);
   // On a free-to-play world only a free-to-play hotspot with its anchor in free land is usable.

@@ -60,7 +60,7 @@ and [Before you push](../../../server/docs/agents/bot-scripts.md#before-you-push
 | What a model may call (`<group>_<method>`) | `server/plugins/player-sdk/llm-tools.json` (generated with API.md) |
 | Which reads are client reads, and where each comes from | `CLIENT_READS`, `READ_SOURCES` in `server/plugins/player-sdk/Reads.PlayerSdk.js` |
 | Why each method exists | `server/plugins/player-sdk/Reasons.PlayerSdk.js` |
-| Every way to train a skill (level, XP, tools, inputs, outputs, what to click; Prayer's burying, altar offerings and Ectofuntus too) | `sdk.read.skillMethods({ skill, level })`, built in `server/plugins/player-sdk/SkillMethods.PlayerSdk.js` from the skill plugins' own data |
+| Every way to train a skill (level, XP, tools, inputs, outputs, what to click; Prayer's burying, altar offerings and Ectofuntus too) | `sdk.data.server.skillMethods({ skill, level })`, exported from the skill plugins by `scripts/player-sdk-data.cjs` |
 | The SDK's design, namespaces and what is left | `server/docs/player-sdk.md` |
 | Writing scripts, the boundary, the checklist | `server/docs/agents/bot-scripts.md` |
 | Plans, triggers, `sdk.plan`, LLM brains | `server/docs/agents/bot-deployment.md` |
@@ -78,7 +78,7 @@ When something goes wrong, the symptom table is [bot-scripts.md, "When a bot scr
 
 
 - Look a name up in API.md before using it; the error for a wrong one only shows when the bot runs.
-- `sdk.read.objectSites({ name })` lists sites in map order, across the whole world; pass `near: { x, y, z }`
+- `sdk.data.cache.objectSites({ name })` lists sites in map order, across the whole world; pass `near: { x, y, z }`
   (and `radius`) for the nearest first.
 - A draft script lives in memory: a server restart (nodemon restarts on any saved `.js`, `.ts` or `.json`) drops it
   and every bot running it. Redefine it after a restart.

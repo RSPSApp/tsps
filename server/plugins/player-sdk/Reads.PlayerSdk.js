@@ -210,7 +210,7 @@ function viewOfServer(server) {
 const grouped = new WeakMap();
 
 /**
- * The client reads of `server` in the SDK's groups: `{ read, queries }`, each a frozen object of guarded reads (what a shared
+ * The client reads of `server` in the SDK's groups: `{ read, queries, data }`, each a frozen object of guarded reads (what a shared
  * module's `server()` is outside an SDK: the world's, or a server bot's own). An SDK, which has the groups itself, is returned as it is.
  */
 function groupedViewOf(server) {
@@ -223,7 +223,7 @@ function groupedViewOf(server) {
       const where = classify(name);
       if (where && groups[where.group]) groups[where.group][where.as] = guarded(server, name, (...args) => server[name](...args));
     }
-    view = Object.freeze({ read: Object.freeze(groups.read), queries: Object.freeze(groups.queries) });
+    view = Object.freeze({ read: Object.freeze(groups.read), queries: Object.freeze(groups.queries), get data() { return require("./DataBuckets.PlayerSdk").dataOf(); } });
     grouped.set(server, view);
   }
   return view;

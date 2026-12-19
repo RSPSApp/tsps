@@ -70,7 +70,7 @@ Rules that follow, all enforced by tests:
   (`HACKS` in `Queries.PlayerSdk.js`; the agent MCP and the bot host are not scripts). Walk, follow, attack and stand still
   are client clicks (`PvpEffects.walkToward / follow / attack / stand`).
   `tests/bot-scripts-no-server-hacks.test.cjs` also fails on any call in a script file (its fixture is `{}`).
-- **There is no `sdk.server`.** A script is given `sdk` and nothing else; the reads it needs are `sdk.read.*` and `sdk.queries.*` (where things are on the map `sdk.read.objectSites(query)`, `sdk.read.salvageSites()`, `sdk.read.location(h)`, `sdk.read.inventory(h)`, `sdk.read.hitpoints(h)`, `sdk.queries.canAttack(h)`, ...), and the SDK has only
+- **There is no `sdk.server`.** A script is given `sdk` and nothing else; the reads it needs are `sdk.read.*` and `sdk.queries.*` (where things are on the map `sdk.data.cache.objectSites(query)`, `sdk.data.server.salvageSites()`, `sdk.read.location(h)`, `sdk.read.inventory(h)`, `sdk.read.hitpoints(h)`, `sdk.queries.canAttack(h)`, ...), and the SDK has only
   what a client could see or work out, plus the client's actions. `sdk.plan` throws for a script; `sdk.admin` (setup,
   spawning, acting on any player) belongs to the agent MCP's code alone and throws for a script. Which names are
   client reads is `CLIENT_READS` in `server/plugins/player-sdk/Reads.PlayerSdk.js`; **add a new read to `sdk`
@@ -94,7 +94,7 @@ Rules that follow, all enforced by tests:
 - **Where a read comes from: what the server sent the client, or what a client has locally (hard rule).** Live state must be built on **the
   packets the server sends the client** (the `ClientView` mirror: inventory, chat, varbits, interfaces; a client can never see more than
   it was sent), and static world knowledge on **the cache and the map** (coordinates of things, names, collision, wiki-style lookups:
-  `sdk.read.objectSites`, `sdk.read.npcClusters`, `sdk.read.salvageSites`, read from the server's own map so they are always current).
+  `sdk.data.cache.objectSites`, `sdk.data.server.npcClusters`, `sdk.data.server.salvageSites`, read from the server's own map so they are always current).
   `READ_SOURCES` in `Reads.PlayerSdk.js` classifies every client read as `packets`, `static`, `rule` or `own`; the old `server` category (live reads of the
   server's objects) is **empty and stays empty**: the test allows none (`tests/player-sdk-read-sources.test.cjs`). **The read side of `sdk` is extended only from
   the packets the server sends the client (add the packet to the `ClientView` mirror or the field to the client scene) or from the cache and the map; never

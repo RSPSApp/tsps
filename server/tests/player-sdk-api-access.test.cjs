@@ -34,7 +34,7 @@ test("every namespace has its own section with its who banner", () => {
 
 test("each method's label agrees with its group", () => {
   const { items } = classified();
-  const expected = { read: "script + draft + MCP", queries: "script + draft + MCP", write: "script + draft + MCP", actions: "script + draft + MCP", admin: "MCP only", plan: "MCP only", llm: "saved scripts on a bot the plan granted" };
+  const expected = { read: "script + draft + MCP", queries: "script + draft + MCP", write: "script + draft + MCP", actions: "script + draft + MCP", admin: "MCP only", plan: "MCP only", data: "script + draft + plan + MCP", llm: "saved scripts on a bot the plan granted" };
   assert.deepEqual(WHO, expected);
   for (const group of ["read", "queries", "write", "actions"]) {
     const rows = section(SECTIONS[group]).split("\n").filter((line) => /^\| `/.test(line));

@@ -1,5 +1,5 @@
 "use strict";
-// sdk.read.skillMethods: the skill catalogue read from TSPS's own skill tables, and npcClusters("options"): NPCs by what they offer.
+// sdk.data.server.skillMethods: the skill catalogue read from TSPS's own skill tables, and npcClusters("options"): NPCs by what they offer.
 const assert = require("node:assert/strict");
 const { test } = require("node:test");
 const { scenario } = require("./helpers/scenario.cjs");
@@ -14,7 +14,7 @@ test("skillMethods: all 24 skills have methods, each named, with what to use and
   const { NpcSpawnDefinition } = bot.core, spawnsOf = NpcSpawnDefinition.all;
   NpcSpawnDefinition.all = () => [...spawnsOf.call(NpcSpawnDefinition), { getId: () => 3106 }];
   t.after(() => { NpcSpawnDefinition.all = spawnsOf; });
-  const { result } = await bot.run(async (sdk) => ({ all: sdk.read.skillMethods(), attack: sdk.read.skillMethods({ skill: "attack" }) }), { maxTicks: 10 });
+  const { result } = await bot.run(async (sdk) => ({ all: sdk.data.server.skillMethods(), attack: sdk.data.server.skillMethods({ skill: "attack" }) }), { maxTicks: 10 });
   const all = result.all;
   assert.equal(SKILLS.length, 24);
   for (const skill of SKILLS) assert.ok(all.some((m) => m.skill === skill || m.trains?.includes(skill)), `${skill} has methods`);
@@ -25,7 +25,7 @@ test("skillMethods: all 24 skills have methods, each named, with what to use and
 test("skillMethods: the facts are the game's own (oak, bronze bar, shrimps, a bronze dagger at the anvil)", async (t) => {
   const bot = await scenario(t, { at: [3222, 3218, 0] });
   const { result } = await bot.run(async (sdk) => {
-    const all = sdk.read.skillMethods();
+    const all = sdk.data.server.skillMethods();
     return {
       oak: all.find((m) => m.skill === "woodcutting" && m.outputs.includes("Oak logs")),
       bar: all.find((m) => m.at?.option === "Smelt" && m.name === "Bronze bar"),
@@ -49,7 +49,7 @@ test("skillMethods: the facts are the game's own (oak, bronze bar, shrimps, a br
 
 test("skillMethods: one skill, only what a level allows, lowest first", async (t) => {
   const bot = await scenario(t, { at: [3222, 3218, 0] });
-  const { result } = await bot.run(async (sdk) => sdk.read.skillMethods({ skill: "mining", level: 15 }), { maxTicks: 10 });
+  const { result } = await bot.run(async (sdk) => sdk.data.server.skillMethods({ skill: "mining", level: 15 }), { maxTicks: 10 });
   assert.ok(result.length > 0);
   assert.ok(result.every((m) => m.skill === "mining" && m.level <= 15));
   assert.ok(result.some((m) => m.outputs.includes("Iron ore")));
@@ -65,8 +65,8 @@ test("npcClusters(\"options\"): NPCs by what they offer: bankers whatever their 
     t.after(() => npc?.isRegistered?.() && bot.core.PluginManager.removeNpc(npc));
   }
   const { result } = await bot.run(async (sdk) => ({
-    bank: sdk.read.npcClusters("options", ["bank"], { x: 2331, y: 3689, z: 0 }),
-    keys: sdk.read.npcClusterKeys("options"),
+    bank: sdk.data.server.npcClusters("options", ["bank"], { x: 2331, y: 3689, z: 0 }),
+    keys: sdk.data.server.npcClusterKeys("options"),
   }), { maxTicks: 10 });
   assert.ok(result.keys.includes("bank"), result.keys.join(", "));
   assert.equal(result.bank.length, 2, JSON.stringify(result.bank));
@@ -75,18 +75,18 @@ test("npcClusters(\"options\"): NPCs by what they offer: bankers whatever their 
 
 test("skillMethods: an NPC inside another player's private instance is not listed (Vorkath spawned in an instance)", async (t) => {
   const bot = await scenario(t, { at: [3222, 3218, 0] });
-  const before = (await bot.run(async (sdk) => sdk.read.skillMethods({ skill: "attack" }).map((m) => m.name), { maxTicks: 5 })).result;
+  const before = (await bot.run(async (sdk) => sdk.data.server.skillMethods({ skill: "attack" }).map((m) => m.name), { maxTicks: 5 })).result;
   const vorkath = bot.core.PluginManager.spawnNpc({ id: 8061, x: 2272, y: 4065, z: 0, wanderRadius: 0 }, "SkillMethodsTest");
   t.after(() => vorkath?.isRegistered?.() && bot.core.PluginManager.removeNpc(vorkath));
   vorkath.getPrivateArea = () => ({ isDestroyed: () => false });
-  const after = (await bot.run(async (sdk) => sdk.read.skillMethods({ skill: "attack" }).map((m) => m.name), { maxTicks: 5 })).result;
+  const after = (await bot.run(async (sdk) => sdk.data.server.skillMethods({ skill: "attack" }).map((m) => m.name), { maxTicks: 5 })).result;
   assert.ok(!before.includes("Vorkath"));
   assert.deepEqual(after, before);
 });
 
 test("skillMethods: a gated skill names its quest, as TSPS gates it (Herblore: Druidic Ritual)", async (t) => {
   const bot = await scenario(t, { at: [3222, 3218, 0] });
-  const { result } = await bot.run(async (sdk) => ({ herb: sdk.read.skillMethods({ skill: "herblore" }), wc: sdk.read.skillMethods({ skill: "woodcutting" }) }), { maxTicks: 10 });
+  const { result } = await bot.run(async (sdk) => ({ herb: sdk.data.server.skillMethods({ skill: "herblore" }), wc: sdk.data.server.skillMethods({ skill: "woodcutting" }) }), { maxTicks: 10 });
   assert.ok(result.herb.length > 0);
   assert.ok(result.herb.every((m) => m.quests?.[0] === "Druidic Ritual"), "every Herblore method needs Druidic Ritual first");
   // A recipe's own quest too, as Mixing.chooseRecipe refuses it (herblore.json quest / questKey + questStage).
@@ -103,7 +103,7 @@ test("skillMethods: a gated skill names its quest, as TSPS gates it (Herblore: D
 
 test("skillMethods: Prayer lists the altar offerings and the Ectofuntus chain from TSPS's own data, not only burying", async (t) => {
   const bot = await scenario(t, { at: [3222, 3218, 0] });
-  const prayer = bot.sdk.read.skillMethods({ skill: "prayer" });
+  const prayer = bot.sdk.data.server.skillMethods({ skill: "prayer" });
   const bones = require("../plugins/skills/data/bones.json");
   const altar = require("../plugins/skills/data/bone-altars.json").altars[0];
   const buryXp = bones.bones.find((b) => b.obj === "bones").xp;
@@ -133,13 +133,13 @@ test("skillMethods: Prayer lists the altar offerings and the Ectofuntus chain fr
   assert.equal(worship.xp, bones.bonemeal.find((b) => b.obj === "pot_bonemeal").xp);
   assert.deepEqual([worship.inputs.map((i) => i.name), worship.outputs, worship.at.locs, worship.members], [["Bonemeal", "Bucket of slime"], ["Pot", "Bucket"], ["Ectofuntus"], true]);
   // The catalogue's locs are placed on the map, so a script finds them with read.objectSites.
-  for (const name of ["Loader", "Pool of Slime", "Ectofuntus"]) assert.ok(bot.sdk.read.objectSites({ name, limit: 1 }).length, name + " is on the map");
-  assert.ok(bot.sdk.read.objectSites({ name: "Chaos altar", near: altar, radius: 2 }).length, "the offering altar is at its tile");
+  for (const name of ["Loader", "Pool of Slime", "Ectofuntus"]) assert.ok(bot.sdk.data.cache.objectSites({ name, limit: 1 }).length, name + " is on the map");
+  assert.ok(bot.sdk.data.cache.objectSites({ name: "Chaos altar", near: altar, radius: 2 }).length, "the offering altar is at its tile");
 });
 
 test("skillMethods: Magic casts list their runes, and the spellbook teleports are there with where they land", async (t) => {
   const bot = await scenario(t, { at: [3222, 3218, 0] });
-  const { result } = await bot.run(async (sdk) => sdk.read.skillMethods({ skill: "magic" }).filter((m) => m.kind === "cast"), { maxTicks: 10 });
+  const { result } = await bot.run(async (sdk) => sdk.data.server.skillMethods({ skill: "magic" }).filter((m) => m.kind === "cast"), { maxTicks: 10 });
   const named = (name) => result.find((m) => m.name === name);
   // Wind Strike: 1 Air rune and 1 Mind rune (the game's spell table).
   assert.deepEqual(named("Wind Strike").inputs.map((i) => `${i.count} ${i.name}`).sort(), ["1 Air rune", "1 Mind rune"]);

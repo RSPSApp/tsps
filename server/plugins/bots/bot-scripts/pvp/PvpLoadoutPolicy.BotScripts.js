@@ -482,7 +482,7 @@ function applyGeneratedPvpLoadout(player, state) {
     if (state?.pvp) state.pvp.loadoutPending = true;
     return false;
   }
-  client.sendClickComponent(S.read.presetsLoadButton());
+  client.sendClickComponent(S.data.server.presetsLoadButton());
   if (state?.pvp) {
     state.pvp.loadoutPending = false;
     state.pvp.nextVengeanceAttemptAt = 0;

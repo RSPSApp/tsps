@@ -1469,7 +1469,7 @@ class ClientQueries {
    * `{ id, anchor: { x, y, z }, area: { minX, maxX, minY, maxY, z }, f2p }` each, in file order.
    */
   wildernessHotspots() {
-    return require("../areas/wilderness/Hotspots.Wilderness").wildernessHotspots();
+    return require("./DataServer.PlayerSdk").DataServer.wildernessHotspots();
   }
 
   /** Whether `attacker` may attack `target` now, with the combat style it has set (the game's own check). */
@@ -1793,16 +1793,7 @@ class ClientQueries {
    * Pyramid) or with an NPC or tile obstacle are left out.
    */
   agilityCourses() {
-    const { COURSES } = require("../skills/agility/courses/Courses.Agility");
-    return COURSES
-      .filter((course) => !course.anyOrder && course.obstacles.every((obstacle) => obstacle.object != null && obstacle.index != null))
-      .map((course) => ({
-        key: course.key,
-        name: course.name,
-        level: Math.max(...course.obstacles.map((obstacle) => Number(obstacle.level) || 1)),
-        obstacles: course.obstacles.map((obstacle) => ({ index: obstacle.index, objects: [obstacle.object].flat() })),
-      }))
-      .sort((a, b) => a.level - b.level);
+    return require("./DataServer.PlayerSdk").DataServer.agilityCourses();
   }
 
   /** Whether the player stands on a boat (its own screen shows the deck). */
@@ -1826,8 +1817,7 @@ class ClientQueries {
 
   /** Where a first boat is moored: The Pandemonium's landing, `{ x, y, z }` (the wiki's map). */
   sailingDock() {
-    const { Sailing } = require("../../src/main/typescript/elvarg/game/content/sailing/Sailing");
-    return { ...(Sailing.getDock("the_pandemonium")?.landing ?? {}) };
+    return require("./DataServer.PlayerSdk").DataServer.sailingDock();
   }
 
   /**
@@ -1836,12 +1826,7 @@ class ClientQueries {
    * is a "Shipwreck" loc with an Inspect option).
    */
   salvageSites() {
-    const { content } = require("../skills/sailing/SailingContent.Sailing");
-    const { salvage } = content();
-    return salvage.sites.flatMap((site) => {
-      const type = salvage.wrecks[site.type];
-      return site.wrecks.map((spot) => ({ x: spot.x, y: spot.y, z: spot.z, name: type?.name ?? "Shipwreck", level: type?.level ?? 1 }));
-    });
+    return require("./DataServer.PlayerSdk").DataServer.salvageSites();
   }
 
 
@@ -1869,7 +1854,7 @@ class ClientQueries {
 
   /** Whether a fishing tool name is one the fishing skill knows. */
   fishingTool(tool) {
-    return !!require("../skills/Fishing.plugin").TOOLS?.[tool];
+    return require("./DataServer.PlayerSdk").DataServer.fishingTool(tool);
   }
 
   /** The first raw food in the inventory the bot may cook on a fire or range: `{ slot, id }`, or null. */
@@ -1885,12 +1870,12 @@ class ClientQueries {
 
   /** The names of fire objects food can be cooked on. */
   fireNames() {
-    return require("../skills/Cooking.plugin").FIRE_OBJECT_NAMES ?? new Set();
+    return require("./DataServer.PlayerSdk").DataServer.fireNames();
   }
 
   /** The logs a fire can be lit with, by item id. */
   logIds() {
-    return (require("../skills/Firemaking.plugin").LIGHTABLE_LOGS ?? []).map((log) => log.itemId);
+    return require("./DataServer.PlayerSdk").DataServer.logIds();
   }
 
   /** Whether the bot may light this log (its Firemaking level, a woodcutting log when `cutOnly`). */
@@ -1922,7 +1907,7 @@ class ClientQueries {
    * outputs and what to click (SkillMethods.PlayerSdk.js). `{ skill, level }` keeps one skill and what that level allows.
    */
   skillMethods(query = {}) {
-    return require("./SkillMethods.PlayerSdk").skillMethods(this.core, query);
+    return require("./DataServer.PlayerSdk").DataServer.skillMethods(query);
   }
 
   /**
@@ -1977,15 +1962,12 @@ class ClientQueries {
 
   /** A smelting recipe by bar name ("bronze_bar", "Iron bar") or bar id: `{ barId, name, ingredients: [[itemId, amount]] }`, or null. */
   smeltingRecipe({ bar, barId } = {}) {
-    const recipes = require("../skills/Smithing.plugin").SMELTING_RECIPES ?? [];
-    if (barId) return recipes.find((recipe) => recipe.barId === barId) ?? null;
-    const wanted = String(bar ?? "").replace(/_/g, " ").toLowerCase();
-    return recipes.find((recipe) => String(recipe.name ?? "").toLowerCase() === wanted) ?? null;
+    return require("./DataServer.PlayerSdk").DataServer.smeltingRecipe({ bar, barId });
   }
 
   /** The object ids of a bots' catalog entry (`{ catalog: "tree", tier: "oak" }`, a range, a furnace). */
   catalogObjectIds(spec) {
-    return require("./ObjectCatalog.PlayerSdk").resolveCatalogObjectIds(spec);
+    return require("./DataServer.PlayerSdk").DataServer.catalogObjectIds(spec);
   }
 
   /**
@@ -2021,7 +2003,7 @@ class ClientQueries {
 
   /** The widget id of the presets interface's Load button (what a player clicks to load the preset it picked). */
   presetsLoadButton() {
-    return require("../modes/pvp/Presets.PvpMode").loadButtonUid();
+    return require("./DataServer.PlayerSdk").DataServer.presetsLoadButton();
   }
 
   /** The shop a general store keeper runs, by NPC, or null. */

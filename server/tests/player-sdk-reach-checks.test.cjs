@@ -10,7 +10,7 @@ test("canReachObject answers for an object in view, and no for one behind walls"
   const bot = await scenario(t, { at: [3010, 3245, 0] });
   const me = bot.sdk.read.self();
   // Port Sarim's range (indoors, door shut) from the street: no; the street's own door, which it stands by: yes.
-  const range = bot.sdk.read.objectSites({ name: /^range$/i, near: { x: 3019, y: 3237, z: 0 }, radius: 1 })[0];
+  const range = bot.sdk.data.cache.objectSites({ name: /^range$/i, near: { x: 3019, y: 3237, z: 0 }, radius: 1 })[0];
   assert.ok(range, "the range is on the map");
   assert.equal(bot.sdk.queries.canReachObject(me, { id: range.id, x: range.x, y: range.y, z: range.z }), false);
   const door = bot.sdk.read.getNearbyLocs({ radius: 10 }).find((l) => /^door$/i.test(l.name));

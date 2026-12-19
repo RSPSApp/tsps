@@ -1410,15 +1410,22 @@ export class NPC extends Mobile {
 
     /**
      * What the per-damage combat and Hitpoints XP a player gets for damaging this NPC is multiplied
-     * by (docs/combat-xp-bonus.md): a plugin's own value, else the Wiki's formula on the stats of
-     * this NPC's current form (Combat, revision 15419318, "PvM bonus experience", Mod Ash's
+     * by (docs/combat-xp-bonus.md): a plugin's own value, else its current form's hand-set bonus
+     * (npc-combat-xp-bonuses.json), else the Wiki's formula on the stats of that form
+     * (Combat, revision 15419318, "PvM bonus experience", Mod Ash's
      * correction of 19 April 2025). A result below 1 becomes 1: the Wiki gives 0% to the weak
      * monsters whose result is negative, Cow (Nightmare Zone) Hard Mode (-2.5% if truncated) too.
      * Levels and bonuses are the form's own, or its combat override's; drains do not change them.
+     * `player` resolves the form a multi-NPC shows that player (a nameless parent spawned in the world).
+     * osrsreboxed-db's scripts/monsters/combat_xp_bonuses.py picks the hand-set rows with the same
+     * formula, so a change to it needs the same change there.
      */
-    public getCombatXpMultiplier(): number {
+    public getCombatXpMultiplier(player?: Player): number {
         if (this.combatXpMultiplier !== null) return this.combatXpMultiplier;
-        const stats = this.getCurrentDefinition()?.getStats();
+        const definition = (player && this.getCurrentDefinition(player)) || this.getCurrentDefinition();
+        const handSet = definition?.getCombatXpBonus?.();
+        if (handSet != null) return (100 + handSet) / 100;
+        const stats = definition?.getStats();
         if (!stats) return 1;
         const level = (slot: number) => stats[slot] ?? 0;
         const averageLevel = Math.floor((level(0) + level(1) + level(2) + Math.min(this.getMaxHitpoints(), 2000)) / 4);

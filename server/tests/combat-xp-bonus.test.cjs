@@ -212,3 +212,87 @@ test('Slayer XP is not multiplied: an on-task Mirrorback Araxyte gives its 58 hi
   // showed x1.075. The Wiki's Combat and Slayer pages say Slayer XP is multiplied too; the recording wins.
   assert.deepEqual(xp, { SLAYER: 58, ATTACK: 249.4 });
 });
+
+const OVERRIDES = require('../data/definitions/npc-combat-xp-bonuses.json');
+
+test("hand-set bonuses replace the formula: the Wiki's quest NPCs at -97.5%, Vorkath at 0%", t => {
+  const skeleton = spawn(t, core.NpcIdentifiers.SKELETON_16);
+  assert.equal(skeleton.getCombatXpMultiplier(), 0.025, 'Skeleton (The Restless Ghost): -97.5%');
+  const player = newPlayer(t);
+  assert.deepEqual(gained(player, ['ATTACK', 'HITPOINTS'], () => land(player, skeleton, 'melee', 10, ['ATTACK'])),
+    { ATTACK: 1, HITPOINTS: 0.3 });
+  assert.equal(spawn(t, core.NpcIdentifiers.COUNT_DRAYNOR).getCombatXpMultiplier(), 0.025, 'Count Draynor: -97.5%');
+  assert.equal(spawn(t, core.NpcIdentifiers.VORKATH_5).getCombatXpMultiplier(), 1, 'Vorkath (Post-quest): 0%, the formula gives 20%');
+  assert.equal(spawn(t, core.NpcIdentifiers.SLAGILITH).getCombatXpMultiplier(), 1.03, 'Slagilith: the infobox says 3%');
+});
+
+test('a recording wins over the Wiki: Zebak keeps the formula; the Wardens\' core phase pays on the Core at 4 per damage', t => {
+  assert.equal(OVERRIDES.npcs[core.NpcIdentifiers.ZEBAK_2], undefined, 'the Wiki\'s 62.5% is not imported');
+  assert.equal(spawn(t, core.NpcIdentifiers.ZEBAK_2).getCombatXpMultiplier(), 1.55);
+  assert.equal(spawn(t, core.NpcIdentifiers.ELIDINIS_WARDEN_5).getCombatXpMultiplier(), 1.05, 'the Wiki\'s 5%; no XP-paying hit reaches it');
+  // rsprox 14 (revision 223): every hit of the core phase targets the Core, and ticks 4004-4005 pay 192
+  // Attack XP for a 48 on the Core while the Warden loses 240.
+  const coreNpc = spawn(t, 11771);
+  coreNpc.setMaxHitpoints(1000); coreNpc.setHitpoints(1000);
+  assert.equal(coreNpc.getCombatXpMultiplier(), 1);
+  const player = newPlayer(t);
+  assert.deepEqual(gained(player, ['ATTACK'], () => land(player, coreNpc, 'melee', 48, ['ATTACK'])), { ATTACK: 192 });
+});
+
+test('a hand-set bonus follows transforms and survives a respawn', t => {
+  const queen = spawn(t, core.NpcIdentifiers.KALPHITE_QUEEN_2);
+  assert.equal(queen.getCombatXpMultiplier(), 1.05, 'Kalphite Queen (Crawling): the formula\'s 5%');
+  queen.setNpcTransformationId(core.NpcIdentifiers.KALPHITE_QUEEN_3);
+  assert.equal(queen.getCombatXpMultiplier(), 1.05, 'Airborne: the Wiki\'s hand-set 5%, where the formula gives 12.5%');
+  const count = spawn(t, core.NpcIdentifiers.COUNT_DRAYNOR);
+  const respawned = count.clone();
+  assert.equal(respawned.getCombatXpMultiplier(), 0.025);
+});
+
+test('every row of npc-combat-xp-bonuses.json reaches its NPC, except nameless multi-NPC parents', () => {
+  const nameless = [];
+  for (const [id, row] of Object.entries(OVERRIDES.npcs)) {
+    const name = core.CacheDefinitions.getNpc(Number(id)).name;
+    if (name === 'null' && !row.page.startsWith('Ocellus')) { nameless.push(Number(id)); continue; }
+    assert.equal(core.NpcDefinition.forId(Number(id)).getCombatXpBonus(), row.bonus, `${id} ${row.page} (cache: ${name})`);
+  }
+  // Their forms carry the value (16271-16273 for the monks), which a player resolves.
+  assert.deepEqual(nameless, [3484, 3485, 3486, 8369, 10847], 'Monk of Zamorak (Paterdomus) and Verzik Vitur phase 1');
+});
+
+test('a nameless multi-NPC parent gives the bonus of the form its attacker sees', t => {
+  const monk = spawn(t, 3484);
+  const player = newPlayer(t);
+  assert.equal(monk.getCombatXpMultiplier(), 1, 'the parent itself has neither a value nor stats');
+  assert.equal(monk.getCombatXpMultiplier(player), 0.25, 'Monk of Zamorak (Paterdomus, 16271): -75%');
+  assert.deepEqual(gained(player, ['ATTACK'], () => land(player, monk, 'melee', 10, ['ATTACK'])), { ATTACK: 10 });
+});
+
+test('a plugin\'s own value beats a hand-set one, and a combat override keeps the hand-set value', t => {
+  const count = spawn(t, core.NpcIdentifiers.COUNT_DRAYNOR);
+  count.setCombatXpMultiplier(2);
+  assert.equal(count.getCombatXpMultiplier(), 2);
+  count.setCombatXpMultiplier(null);
+  assert.equal(count.getCombatXpMultiplier(), 0.025);
+  const duke = spawn(t, core.NpcIdentifiers.DUKE_SUCELLUS_3);
+  duke.setCombatOverride({ stats: [435, 500, 316, 0, 465] });
+  assert.equal(duke.getCombatXpMultiplier(), 1.525, 'his awakened levels still give the Wiki\'s 52.5%');
+});
+
+test('ids whose Wiki versions share one value keep it, ids the data has no stats for get theirs, the CoX exceptions', t => {
+  const doom = spawn(t, 14707); // Doom of Mokhaiotl
+  doom.setMaxHitpoints(675);
+  assert.equal(doom.getCombatXpMultiplier(), 1.625, 'the Doom of Mokhaiotl: 62.5% on every delve, where the formula grows to 70%');
+  assert.equal(spawn(t, core.CacheDefinitions.getNpcId('tfa_ocellus_p2_sword_hitbox')).getCombatXpMultiplier(), 1.125,
+    'The Blade (16676), Ocellus\' second phase: the Wiki\'s 12.5%, without stats in the generated data');
+  const Monsters = require('../plugins/minigames/cox/Monsters.ChambersOfXeric');
+  const demon = spawn(t, 7584); // the frozen Ice demon, which turns into 7585 in both modes
+  Monsters.apply(demon, { size: 1, maxCombat: 126, maxHitpoints: 99, challenge: false });
+  demon.setNpcTransformationId(7585);
+  assert.equal(demon.getCombatXpMultiplier(), 1.025, 'Ice demon (Normal): the formula gives the Wiki\'s 2.5%');
+  for (const id of [7550, 7551, 7552]) {
+    const olm = spawn(t, id);
+    Monsters.apply(olm, { size: 5, maxCombat: 126, maxHitpoints: 99, challenge: true });
+    assert.equal(olm.getCombatXpMultiplier(), 1, `Great Olm ${id}: "no bonus experience despite its high stats" (Combat)`);
+  }
+});

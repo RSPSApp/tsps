@@ -393,6 +393,14 @@ export class NpcDefinitionLoader extends DefinitionLoader {
         Object.assign(definition, { maxHits: Object.freeze(maxHits) });
     }
 
+    /** A hand-set combat XP bonus (npc-combat-xp-bonuses.json, docs/combat-xp-bonus.md), name-guarded like the status rules. */
+    public static applyCombatXpBonus(definition: NpcDefinition, cacheName: string, source: any): boolean {
+        if (!source || typeof source.name !== "string" || normalizeName(source.name) !== normalizeName(cacheName)) return false;
+        if (!Number.isFinite(source.bonus) || source.bonus < -100) return false;
+        Object.assign(definition, { combatXpBonus: source.bonus });
+        return true;
+    }
+
     load(): boolean {
         NpcDefinition.definitions.clear();
         const directory = path.resolve(GameConstants.DEFINITIONS_DIRECTORY);
@@ -408,6 +416,9 @@ export class NpcDefinitionLoader extends DefinitionLoader {
         // Measured regen intervals of ordinary monsters (hand-curated; NPC.ts applies them on spawn).
         const regenFile = path.join(directory, "npc-regen-rates.json");
         loadMeasuredRegenRates(fs.existsSync(regenFile) ? JSON.parse(fs.readFileSync(regenFile, "utf8")) : null);
+        const xpBonusSource = this.readOptional(directory, "npc-combat-xp-bonuses.json");
+        if (xpBonusSource && xpBonusSource.schema_version !== 1) throw new Error("Unsupported NPC combat XP bonus schema");
+        const xpBonuses = xpBonusSource?.npcs ?? {};
         const animationFile = this.read(directory, "npc-combat-defs.json");
         const observedAnimations = this.read(directory, "npc-animations.json") as Record<string, number[]>;
         const animations: Record<string, CombatAnimation> = {};
@@ -531,6 +542,7 @@ export class NpcDefinitionLoader extends DefinitionLoader {
             ...Object.keys(monsters),
             ...Object.keys(statusImmunities),
             ...Object.keys(maxHits),
+            ...Object.keys(xpBonuses),
             ...Object.keys(animationFile.npcs ?? {}),
             ...Object.keys(animations), ...Object.keys(observedAnimations),
             ...Object.keys(projectiles),
@@ -540,6 +552,7 @@ export class NpcDefinitionLoader extends DefinitionLoader {
         ]);
         let applied = 0;
         let mismatched = 0;
+        let xpBonusesDropped = 0;
         const count = CacheDefinitions.getCounts().npcs;
         for (const key of ids) {
             const id = Number(key);
@@ -592,6 +605,7 @@ export class NpcDefinitionLoader extends DefinitionLoader {
 
             NpcDefinitionLoader.applyStatusImmunities(definition, cached.name, statusImmunities[key]);
             NpcDefinitionLoader.applyMaxHits(definition, cached.name, maxHits[key]);
+            if (xpBonuses[key] && !NpcDefinitionLoader.applyCombatXpBonus(definition, cached.name, xpBonuses[key])) xpBonusesDropped++;
 
             if (Number.isInteger(projectiles[key])) {
                 definition.projectileId = projectiles[key];
@@ -641,7 +655,7 @@ export class NpcDefinitionLoader extends DefinitionLoader {
         }
         (mismatched > 0 ? console.warn : console.debug)(
             `[npc-definitions] cache-backed; configured stats applied=${applied}, mismatched=${mismatched}, ` +
-            `service animations captured=${capturedAnimations}, inferred=${inferredAnimations} (by name=${namedAnimations}), guessed=${guessedAnimations}, by family=${familyAnimations}; death ticks captured=${capturedDeathTicks}, by death animation=${sequenceDeathTicks}`
+            `combat XP bonuses dropped=${xpBonusesDropped}, service animations captured=${capturedAnimations}, inferred=${inferredAnimations} (by name=${namedAnimations}), guessed=${guessedAnimations}, by family=${familyAnimations}; death ticks captured=${capturedDeathTicks}, by death animation=${sequenceDeathTicks}`
         );
         return true;
     }

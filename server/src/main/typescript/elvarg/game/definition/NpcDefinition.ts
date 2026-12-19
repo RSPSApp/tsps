@@ -50,6 +50,8 @@ export class NpcDefinition {
     private immuneVenom: boolean = false;
     /** Percentage a freeze is shortened by; 100 is never frozen (Wiki: Freeze). */
     private freezeResistance: number = 0;
+    /** A hand-set combat XP bonus in percent (npc-combat-xp-bonuses.json); null leaves it to the formula. */
+    private combatXpBonus: number | null = null;
     /** Every max hit the Wiki lists, by label; empty when npc-max-hits.json has no entry. */
     private maxHits: readonly NpcMaxHit[] = [];
     private demon: boolean = false;
@@ -314,6 +316,10 @@ export class NpcDefinition {
 
     public getFreezeResistance(): number {
         return this.freezeResistance;
+    }
+
+    public getCombatXpBonus(): number | null {
+        return this.combatXpBonus;
     }
 
     public isDemon(): boolean {

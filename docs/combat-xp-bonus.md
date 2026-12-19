@@ -54,6 +54,80 @@ averageDefence  = floor((stab defence + slash defence + crush defence) / 3)
   complete stats match. Recordings confirm it where the infobox is blank: Lowerniel Drakan x1.575 and
   the Wyrd x1.25 (rsprox 4288, revision 239), Akkha x1.20 and Ba-Ba x1.15 (rsprox 14, revision 223).
 
+## Hand-set values
+
+The Combat page: "Some monsters have manually defined experience bonuses that ignore the formula. For
+example, Great Olm gives no bonus experience despite its high stats." The Wiki's infobox `xpbonus` is
+taken as such a value wherever the formula does not give it.
+
+- `server/data/definitions/npc-combat-xp-bonuses.json` holds them by NPC id, with the infobox name and
+  version so each row can be checked: 480 ids, about two fifths of them quest, minigame and random event
+  monsters below 0% (Count Draynor and the Restless Ghost's skeleton -97.5%, the Penance fighters and
+  rangers -100%), hand-set zeros (Vorkath, the Nightmare, Phosani's Nightmare) and values above the
+  formula (Nex and Brutus +100%, Bork +75%).
+  It sits with the other NPC data in `data/definitions/` (server/AGENTS.md rule 15), and
+  `NpcDefinitionLoader.applyCombatXpBonus` puts each value on its definition, name-guarded like the
+  status rules. A transform or a respawn therefore keeps it. Five nameless multi-NPC parents fail the
+  guard, and `getCombatXpMultiplier(player)` resolves a parent to the form its attacker sees: the
+  Paterdomus Monks of Zamorak (3484-3486) to 16271-16273, which carry the value, and Verzik Vitur's
+  first phase (8369 and 10847) to her Talk-to forms, which have none.
+- The file is the unedited output of osrsreboxed-db's `scripts/monsters/combat_xp_bonuses.py`
+  (RSPSApp/osrsreboxed-db#232, commit `6cbbb1c8dc9`), never edited by hand (server rule 16): sha256
+  `c0e606a6052b4b828575c91fa269db1b2fff8147548edda35f46e9462ec5af7d`, the same for two regenerations
+  from the same inputs. The export reads every Infobox Monster version from that repository's cached
+  Wiki page text, as the Wiki's `infobox_monster` Bucket does, and picks its rows with the formula
+  above, so a change to `NPC.getCombatXpMultiplier` needs the same change there. Each row names the
+  id's first version, by page title and then by its order on the page.
+  - A row is hand-set where its value differs from the formula on the row's own stats, or where its
+    stats are incomplete (Gemstone Crab, Vardorvis).
+  - An id whose infobox versions all give one value gets it when any of them is hand-set: the Doom of
+    Mokhaiotl has 62.5% on every delve, where the formula on each delve's hitpoints gives up to 70%.
+  - An id whose versions give different values is left to the formula, which follows each version's
+    own stats: the Chambers of Xeric monsters' Normal and Challenge Mode versions, the Leviathan, Duke
+    Sucellus defeated (12196) and Vardorvis (12223, 12426). TSPS fights one Vanguard id per form in
+    both modes, and the formula on the infobox's stats misses three of the Wiki's values there
+    (Vanguard, revision 15402259): melee (7527) +7.5% in Normal and +12.5% in Challenge Mode, where it
+    gives 12.5% and 20%, and magic (7529) +27.5% in Normal, where it gives 25%.
+    `Vanguards.ChambersOfXeric.js` sets those three on its Vanguards as they rise; the ranged form and
+    magic's Challenge Mode 40% are the formula's. The Wiki's values are for a solo raider with maxed
+    combat stats (its stats "are scaled for a player with maxed combat stats"), and the plugin's three
+    hold at every party size, while the forms left to the formula grow with the party: in a Normal raid
+    scaled to five the melee Vanguard gives 7.5% where the formula would give 22.5%.
+  - An id the generated monster data has no stats for gets its Wiki value too, since the formula would
+    give 0% there: 79 ids. Among them are Ocellus' second phase (16675 and The Blade, 16676: +12.5%),
+    which is fought, and the waiting, transition and death forms of the Theatre of Blood bosses (see
+    the raids below) and the Corrupted Hunllef (9038), which no XP-paying hit reaches. The Chambers of
+    Xeric table gives its monsters their stats, so they keep the formula; the export keeps a list of
+    that table's ids (`TSPS_STATTED_IDS`). `CACHE_NAMES` gives the loader the cache's names for 16675
+    and 16676, which the infobox calls Ocellus.
+  - The cached pages do not hold Rag and Bone Man III's and The Graveyard's NPCs yet, so they are not
+    in the file until the next full refresh: Lost Soul (16903), Archmage Sedridor (16905), Raeun (16944,
+    +52.5%), the Skeleton captains (16933-16937, -75%) and the Skeleton Fremennik (16971-16973 and
+    16975). TSPS has no stats and no content for them, so they give no bonus.
+- Values from other sources (the export's `EXCEPTIONS`):
+  - Zebak: the Wiki's infobox gives +62.5%, the formula +55%. rsprox 14 (revision 223, Tombs of Amascut
+    Entry Mode) shows x1.55 on 450 damage at ticks 355-542, so Zebak uses the formula.
+  - The Great Olm's head and claws (7550-7555): their infoboxes are blank, and the Combat page above
+    says it "gives no bonus experience", so 0% however the raid scales them.
+  - The Ice demon: the Wiki gives Normal mode (7584) +2.5% and Challenge Mode (7585) +7.5% (Ice demon,
+    revision 15362927), but TSPS fights 7585 in both modes. It keeps the formula, which gives Normal's
+    2.5% for a solo raider, and `IceDemon.ChambersOfXeric.js` sets Challenge Mode's 7.5% on its demon.
+    Like the Vanguard's values, that 7.5% holds at every party size, while Normal's formula grows with
+    the party (5% in a raid scaled to five).
+- The Wardens' core phase pays XP for hits on the Core (11771), which has no value and no bonus. In
+  rsprox 14 every hit of that phase targets the Core, and ticks 4004-4005 pay 192 Attack XP for a 48 on
+  the Core while the Warden loses 240; TSPS pays the same. The Warden's ejected form (11755) keeps the
+  Wiki's 5%, which no XP-paying hit reaches.
+- No recording covers the other values, so the Wiki stands even where it looks doubtful:
+  - Duke Sucellus has +52.5% in every version, though the formula gives 67.5% post-quest and 145%
+    awakened, and the awakened fight uses the same ids.
+  - Mad Angel's quest version (16309 and 16311) has the post-quest version's +42.5%, though its own
+    stats give 17.5%.
+  - In the Fractured Archive, Dreadnoth the Jellied (16665) has +77.5%, the formula without the 2,000
+    hitpoints cap (75% with it); Xarth (16684) has +172.5%, where the formula gives 77.5%; the grounded
+    Archive Guardian (16660) has the flying form's +12.5%, though its own stats give 15%.
+  - The Slagilith has +3% and Damien Leucurte -17%, off the 2.5% steps.
+
 ## Which XP
 
 - Every per-damage award of `rewardExp`: melee, Ranged and Magic damage XP in every style (controlled,

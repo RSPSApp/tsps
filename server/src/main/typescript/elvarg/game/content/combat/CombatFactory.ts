@@ -1388,7 +1388,7 @@ export class CombatFactory {
         // (1 damage is 1.3 hitpoints XP), so nothing is floored here.
         // An NPC's combat XP multiplier scales all of these (docs/combat-xp-bonus.md).
         const target = hit.getTarget?.();
-        const OSRS_DAMAGE_XP = 4 * (target?.isNpc?.() ? target.getAsNpc().getCombatXpMultiplier?.() ?? 1 : 1);
+        const OSRS_DAMAGE_XP = 4 * (target?.isNpc?.() ? target.getAsNpc().getCombatXpMultiplier?.(player) ?? 1 : 1);
         // A spell's base XP is paid once per cast by MagicCombatMethod.hits (a splash
         // gets only that), so each target's hit adds just its per-damage Magic XP.
         if (hit.getCombatType() === CombatType.MAGIC) {

@@ -441,7 +441,7 @@ function recoilBonus(player) {
 function thornsExperience(player, attacker, damage) {
   if (damage <= 0) return;
   const { Skill } = core;
-  const rate = 4 * (attacker.getCombatXpMultiplier?.() ?? 1);
+  const rate = 4 * (attacker.getCombatXpMultiplier?.(player) ?? 1);
   const held = weapon(player);
   const melee = player.getCombat().getAutocastSpell?.() == null && (held === null || isMeleeWeapon(held));
   const indices = melee ? player.getFightType().getStyle().skill(core.CombatType.MELEE) : [Skill.ATTACK.getIndex()];

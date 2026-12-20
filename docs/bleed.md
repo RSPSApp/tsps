@@ -34,6 +34,10 @@ follows.
   rsprox 3285 and 1156 no bleed hit lands after he reaches 0 Hitpoints in any of 14 kills, while other sources'
   bleeds outlive their attacker (4190, 4288).
 - **The Emissary Enforcer (The Final Dawn):** 1 a hit (rsprox 3128).
+- **Custodian stalkers' spore stomp** (`server/plugins/npcs/CustodianStalkers.plugin.js`): 3 a hit
+  ([Elder custodian stalker (15353320)](https://oldschool.runescape.wiki/w/Elder_custodian_stalker?oldid=15353320): "9 total
+  damage"), from 20% of its Hitpoints, unless it misses or Protect from Magic is on. Doing it on the first attack
+  there, once a life, is ours.
 - **Ezekiel's flying swords (The Fractured Archive):** 2 a hit, on every player a sword goes through
   ([The Fractured Archive/Strategies (15437710)](https://oldschool.runescape.wiki/w/The_Fractured_Archive/Strategies?oldid=15437710): "inflicting a bleed
   starting at 2 damage"). Wiki only: no recording shows it, and the Wiki gives its interval and total as "?", so the hits keep
@@ -70,6 +74,6 @@ to it too.
 - Vardorvis's death ending the bleed rests on two seasonal-world recordings (3285 Grid Master, 1156 Leagues VI);
   no Wiki page or normal-world recording covers it. The hit due on his death tick lands here, as in 3285 t18588;
   1156 t27850 has none.
-- Other OSRS sources (Shadows of Custodia's strange creatures, custodian stalkers, sanguidae, and the Smorks'
+- Other OSRS sources (Shadows of Custodia's strange creatures, sanguidae, and the Smorks'
   ranged volley and Xarth's melee in the Fractured Archive, whose chances no source gives) do not start it yet, and the Guthixian root is not in this server.
 - The client's "Bleeding." buff-bar entry is not sent; no recording from revision 226 on sends one.

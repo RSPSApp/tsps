@@ -938683,6 +938683,67 @@
           ]
         }
       ],
+      "using-a-sewn-item-on-him": [
+        {
+          "npc": "You want me te separate these two for ye?"
+        },
+        {
+          "type": "choice",
+          "options": [
+            {
+              "text": "Yes",
+              "steps": [
+                {
+                  "player": "Yes."
+                },
+                {
+                  "type": "condition",
+                  "text": "If the player has 600 coins in their inventory:",
+                  "steps": [
+                    {
+                      "type": "action",
+                      "action": "give",
+                      "text": "600 coins",
+                      "id": "ykUZ8R"
+                    },
+                    {
+                      "type": "action",
+                      "action": "receive",
+                      "text": "the two items, separated",
+                      "id": "kibiuX"
+                    },
+                    {
+                      "type": "end"
+                    }
+                  ],
+                  "id": "nOTBE9"
+                },
+                {
+                  "type": "condition",
+                  "text": "If the player does not have 600 coins in their inventory:",
+                  "steps": [
+                    {
+                      "npc": "I charge 600 coins te separate items, so if you don't have it you'll have to come back later!"
+                    }
+                  ],
+                  "id": "huJwc6"
+                }
+              ]
+            },
+            {
+              "text": "No",
+              "steps": [
+                {
+                  "player": "No."
+                },
+                {
+                  "npc": "Fair enough. See you around!"
+                }
+              ]
+            }
+          ]
+        }
+      ],
       "historical-dialogue": [
         {
           "npc": "Hello there! Can I sew ye somethin' tegether?"

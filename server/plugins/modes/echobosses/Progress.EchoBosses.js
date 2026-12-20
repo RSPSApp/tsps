@@ -71,7 +71,10 @@ function resolveCounters() {
 function publish(player, state) {
   if (!nativeCounters) resolveCounters();
   const sender = player.getPacketSender();
+  const type = League.leagueOf(player);
+  // Amoxliatl and Sol Heredit share Varlamore's varbits: only the boss this league has writes them.
   for (const {boss,kills,best} of nativeCounters) {
+    if (!Leagues.orbIn(type, boss)) continue;
     sender.sendVarbit(best.id,Math.min(best.maximum,state.best[boss]??0));
     sender.sendVarbit(kills.id,Math.min(kills.maximum,state.kills[boss]??0));
   }

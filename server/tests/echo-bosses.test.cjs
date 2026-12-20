@@ -237,6 +237,23 @@ test('kill-count and time messages as live sends them (rsprox.net 1158/1161)', (
   ]);
 });
 
+test("Varlamore's counters belong to the league's own boss: Amoxliatl's count survives in Demonic Pacts, Sol Heredit's in Raging Echoes", () => {
+  const Progress = require('../plugins/modes/echobosses/Progress.EchoBosses');
+  Progress.attach(pluginApi());
+  const varlamore = (league, kills, best) => {
+    const player = leaguePlayer(`EchoVarlamore${league}`, { league });
+    const written = [];
+    Object.assign(player, { sendMessage() {}, getPacketSender: () => ({ sendVarbit: (id, value) => written.push([id, value]) }) });
+    player.setAttribute(Progress.PROGRESS_ATTRIBUTE, { version: 1, kills, best });
+    Progress.login({ player });
+    const cache = core.CacheDefinitions;
+    const last = (name) => written.filter(([id]) => id === cache.getVarbitId(name)).at(-1)?.[1];
+    return [last('league_echo_killcount_varlamore'), last('league_echo_pb_varlamore')];
+  };
+  assert.deepEqual(varlamore(6, { amoxliatl: 5 }, { amoxliatl: 300 }), [5, 300], "Sol Heredit's empty row no longer overwrites Amoxliatl's");
+  assert.deepEqual(varlamore(5, { 'sol-heredit': 3 }, { 'sol-heredit': 200 }), [3, 200]);
+});
+
 test('Loot counts completions, remembers what was received and delivers through the encounter', () => {
   const api = pluginApi(); Loot.attach(api);
   const player = leaguePlayer('EchoLoot');

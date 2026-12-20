@@ -33,7 +33,7 @@ const gather = {
   tasks: [
     {
       name: "make room",
-      when: ({ sdk }) => sdk.read.getInventory().length >= 28,
+      when: ({ sdk }) => sdk.client.read.getInventory().length >= 28,
       async run(ctx) {
         const { sdk, params, log, state } = ctx;
         // One full inventory is one trip, however many passes it takes to empty it.
@@ -44,26 +44,26 @@ const gather = {
         if (params.trips && state.gatherTrips >= params.trips) return "stop";
         if (params.whenFull === "stop") return "stop";
         const isKept = keeper(params.keep);
-        const loose = () => [...new Set(sdk.read.getInventory().map((item) => item.name))].filter((name) => !isKept(name));
+        const loose = () => [...new Set(sdk.client.read.getInventory().map((item) => item.name))].filter((name) => !isKept(name));
         if (params.whenFull === "drop") {
-          for (const name of loose()) await sdk.actions.dropItem(name);
+          for (const name of loose()) await sdk.client.actions.dropItem(name);
         } else {
           // Walk to the bank tile (when given), open a bank as a player does, deposit all but the kept items.
           if (params.bank) {
-            const walked = await sdk.actions.walkTo(params.bank.x, params.bank.y, 2);
+            const walked = await sdk.client.actions.walkTo(params.bank.x, params.bank.y, 2);
             if (!walked.success) throw new Error(`Could not reach the bank: ${walked.message}`);
           }
-          const opened = await sdk.actions.openBank();
+          const opened = await sdk.client.actions.openBank();
           if (!opened.success) throw new Error(`Could not open a bank: ${opened.message}`);
-          for (const name of loose()) await sdk.actions.depositItem(name, -1);
-          await sdk.actions.closeBank();
+          for (const name of loose()) await sdk.client.actions.depositItem(name, -1);
+          await sdk.client.actions.closeBank();
         }
         // Check it worked: a full inventory that stayed full is a failure, retried and then given up on.
-        if (sdk.read.getInventory().length >= 28) {
+        if (sdk.client.read.getInventory().length >= 28) {
           state.makeRoomFails = (state.makeRoomFails ?? 0) + 1;
           log(`Inventory still full after ${params.whenFull} (attempt ${state.makeRoomFails} of ${MAKE_ROOM_ATTEMPTS})`);
           if (state.makeRoomFails >= MAKE_ROOM_ATTEMPTS) return "stop";
-          await sdk.actions.waitForTicks(2);
+          await sdk.client.actions.waitForTicks(2);
           return undefined;
         }
         state.makeRoomFails = 0;
@@ -75,9 +75,9 @@ const gather = {
     {
       name: "go to the area",
       // Outside the radius, or after failed gathers: walk back to the middle of the area and look again.
-      when: ({ sdk, params, state }) => params.area && ((state.gatherFails ?? 0) >= 2 || Math.max(Math.abs(sdk.read.getPlayer().x - params.area.x), Math.abs(sdk.read.getPlayer().y - params.area.y)) > params.radius),
+      when: ({ sdk, params, state }) => params.area && ((state.gatherFails ?? 0) >= 2 || Math.max(Math.abs(sdk.client.read.getPlayer().x - params.area.x), Math.abs(sdk.client.read.getPlayer().y - params.area.y)) > params.radius),
       async run({ sdk, params, state }) {
-        const walked = await sdk.actions.walkTo(params.area.x, params.area.y, 3);
+        const walked = await sdk.client.actions.walkTo(params.area.x, params.area.y, 3);
         if (!walked.success) throw new Error(`Could not reach the area: ${walked.message}`);
         state.gatherFails = 0;
       },
@@ -85,7 +85,7 @@ const gather = {
     {
       name: "gather",
       async run({ sdk, params, log, state }) {
-        const result = await sdk.actions.gather(params.target, params.option, { npc: params.kind === "npc" });
+        const result = await sdk.client.actions.gather(params.target, params.option, { npc: params.kind === "npc" });
         if (result.success) {
           state.gatherFails = 0;
           state.gatherGiveUp = 0;
@@ -98,7 +98,7 @@ const gather = {
           log(`Nothing to gather after ${GATHER_ATTEMPTS} tries; stopping`);
           return "stop";
         }
-        await sdk.actions.waitForTicks(3);
+        await sdk.client.actions.waitForTicks(3);
         return undefined;
       },
     },

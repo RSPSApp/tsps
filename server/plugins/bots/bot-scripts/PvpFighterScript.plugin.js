@@ -91,10 +91,18 @@ const pvpFighter = {
   enter({ player, state }) {
     if (state.pvp) pvpRuntime().controller.ensureLoadout(player, state);
   },
+  // After the plan restored the bot's loadout (its `onKill` or `onDeath` "restore"): what the engine remembered of the gear it wore is stale.
+  afterRestore({ state }) {
+    if (state.pvp) state.pvp.runtimeCombatSnapshot = null;
+  },
+  // The plan is waiting to restore this bot after a kill (`onKill`): it stays put, available for a PJ, instead of seeking its next target.
+  restoreWait({ state }, waiting) {
+    if (state.pvp) state.pvp.restoreWaiting = waiting === true;
+  },
   onStart(ctx) {
     Briefing.keep(ctx);
     const S = ctx.sdk;
-    const player = S.read.self();
+    const player = S.client.read.self();
     // A bot the host logged in has its PvP state; any other player (yours) gets one for this run.
     const { state, adopted } = pvpStateFor(S, player);
     // A bot defending itself (until "fight over", the pvp_engage overlay) fights the target its
@@ -115,7 +123,7 @@ const pvpFighter = {
   },
   onStop(ctx) {
     if (ctx?.pvp) PvpEffects.unbindSdk(ctx.pvp.player, ctx.sdk);
-    if (ctx?.pvp?.adopted) releasePvpState(ctx.sdk.read.name(ctx.pvp.player), ctx.pvp.state);
+    if (ctx?.pvp?.adopted) releasePvpState(ctx.sdk.client.read.name(ctx.pvp.player), ctx.pvp.state);
   },
 };
 

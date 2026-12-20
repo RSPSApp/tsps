@@ -73,7 +73,7 @@ function __proxy(target, names) {
   }
   return Object.freeze(api);
 }
-globalThis.sdk = Object.freeze(Object.fromEntries(Object.keys(__names).map((group) => [group, __proxy(group, __names[group])])));
+globalThis.sdk = Object.freeze({ client: Object.freeze(Object.fromEntries(Object.keys(__names).map((group) => [group, __proxy(group, __names[group])]))) });
 globalThis.log = (...values) => __log.applyIgnored(undefined, [JSON.stringify(values)], { arguments: { copy: true } });
 `;
 
@@ -108,7 +108,7 @@ function sandboxed(code, { memoryLimitMb = MEMORY_LIMIT_MB, blocked = [] } = {})
         }
         return value;
       };
-      const targets = Object.fromEntries(Groups.GROUP_NAMES.map((group) => [group, sdk[group]]));
+      const targets = Object.fromEntries(Groups.GROUP_NAMES.map((group) => [group, sdk.client[group]]));
       await jail.set("__bridge", new Reference(async (target, name, argsJson) => {
         try {
           if (!api[target]?.includes(name)) throw new Error(`${target}.${name} is not available here`);

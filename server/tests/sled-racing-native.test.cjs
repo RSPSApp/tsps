@@ -47,7 +47,7 @@ const current = (s) => s.player.getDialogueManager().getCurrent();
 const slotOf = (s, id) => s.player.getInventory().getItems().findIndex((item) => item?.getId?.() === id);
 
 async function click(s, [id, x, y], until, max = 30) {
-  s.sdk.write.interactLoc(x, y, id, 1);
+  s.sdk.client.write.interactLoc(x, y, id, 1);
   for (let i = 0; i < max && !until(); i++) await s.ticks(1);
   assert.ok(until(), `loc ${id} answered`);
 }
@@ -55,7 +55,7 @@ async function click(s, [id, x, y], until, max = 30) {
 async function startRace(s) {
   await click(s, Loc.slope, () => current(s)?.constructor?.name === "OptionDialogue");
   assert.deepEqual(current(s).getOptions(), ["Yes.", "No."]);
-  s.sdk.actions.clickDialogByText(/^Yes\.$/);
+  s.sdk.client.actions.clickDialogByText(/^Yes\.$/);
   await s.ticks(1);
 }
 
@@ -75,7 +75,7 @@ test("Take gives one sled, with the recorded line, and refuses a second or a ful
 
 test("Ride wears the sled in both hands in the cave and is refused outside it", async (t) => {
   const { s } = await cave(t, { inventory: [[SLED, 1]], equipment: [STAFF_OF_AIR, WOODEN_SHIELD] });
-  s.sdk.write.useItem(slotOf(s, SLED), "Ride");
+  s.sdk.client.write.useItem(slotOf(s, SLED), "Ride");
   await s.ticks(1);
   assert.equal(weapon(s), SLED);
   assert.equal(shield(s), -1, "the shield comes off for the two-handed sled");
@@ -84,7 +84,7 @@ test("Ride wears the sled in both hands in the cave and is refused outside it", 
   const outside = await cave(t, { at: [2949, 3508, 0], inventory: [[SLED, 1]] });
   await outside.s.ticks(2);
   outside.seen.messages.length = 0;
-  outside.s.sdk.write.useItem(slotOf(outside.s, SLED), "Ride");
+  outside.s.sdk.client.write.useItem(slotOf(outside.s, SLED), "Ride");
   await outside.s.ticks(1); // the click is read
   assert.deepEqual(outside.seen.messages, []);
   await outside.s.ticks(1);
@@ -100,26 +100,26 @@ test("the slope needs a sled worn; the race times every tick, walks, and the slo
   const { s, seen } = await cave(t, { equipment: [SLED] });
   await startRace(s);
   assert.deepEqual(at(s), Sled.START);
-  assert.ok(s.sdk.read.isInterfaceOpen(438), "sledding_hud is up");
+  assert.ok(s.sdk.client.read.isInterfaceOpen(438), "sledding_hud is up");
   s.player.setRunning(true);
   await s.ticks(5);
   assert.equal(s.player.isRunningReturn(), false, "the sled goes at walking speed");
-  assert.equal(s.sdk.read.getVarbit(Sled.Varbit.TIME), Sled.racing.get(s.player).ticks);
+  assert.equal(s.sdk.client.read.getVarbit(Sled.Varbit.TIME), Sled.racing.get(s.player).ticks);
   assert.ok(Sled.racing.get(s.player).ticks >= 5, `ticks ${Sled.racing.get(s.player).ticks}`);
 
   // Most of the course walked: the player comes to the slope end from the north.
   s.player.moveTo(new s.core.Location(1943, 6243, 2));
   await s.ticks(1); // the client's scene follows the move
   await click(s, Loc.slopeEnd, () => !Sled.racing.has(s.player));
-  const first = s.sdk.read.getVarbit(Sled.Varbit.PERSONAL_BEST);
+  const first = s.sdk.client.read.getVarbit(Sled.Varbit.PERSONAL_BEST);
   assert.ok(first > 0);
   assert.equal(s.player.getAttribute(Sled.PERSONAL_BEST_ATTRIBUTE), first);
   assert.deepEqual(seen.messages, [`New personal best: <col=ef1020>${Sled.formatTime(first)}</col>`]);
   assert.deepEqual(seen.chat, ["Woohoo!"]);
   assert.deepEqual(at(s), Sled.LANDING);
   assert.equal(current(s).getText(), "You land softly in a pile of snow at the bottom of the slope.");
-  assert.equal(s.sdk.read.isInterfaceOpen(438), false);
-  s.sdk.write.continueDialog();
+  assert.equal(s.sdk.client.read.isInterfaceOpen(438), false);
+  s.sdk.client.write.continueDialog();
   await s.ticks(1);
 
   // Back up through the crevice for a slower run.
@@ -133,8 +133,8 @@ test("the slope needs a sled worn; the race times every tick, walks, and the slo
   const slower = seen.messages.at(-1);
   assert.match(slower, /^You completed the race in: <col=ef1020>\d+:\d\d<\/col>\. Personal best: \d+:\d\d$/);
   assert.ok(slower.endsWith(`Personal best: ${Sled.formatTime(first)}`));
-  assert.equal(s.sdk.read.getVarbit(Sled.Varbit.PERSONAL_BEST), first, "the best stands");
-  const last = s.sdk.read.getVarbit(Sled.Varbit.TIME);
+  assert.equal(s.sdk.client.read.getVarbit(Sled.Varbit.PERSONAL_BEST), first, "the best stands");
+  const last = s.sdk.client.read.getVarbit(Sled.Varbit.TIME);
   assert.ok(last > first, "the time shown is the last run's, not the best");
   assert.equal(s.player.getAttribute(Sled.LAST_TIME_ATTRIBUTE), last, "kept for the next login");
 });
@@ -142,17 +142,17 @@ test("the slope needs a sled worn; the race times every tick, walks, and the slo
 test("the HUD's Exit leaves the race at the top of the slope; logging out does the same", async (t) => {
   const { s } = await cave(t, { equipment: [SLED] });
   await startRace(s);
-  s.sdk.write.clickComponent(Sled.HUD_EXIT_UID, 1);
+  s.sdk.client.write.clickComponent(Sled.HUD_EXIT_UID, 1);
   await s.ticks(1);
   assert.equal(Sled.racing.has(s.player), false);
   assert.deepEqual(at(s), Sled.LOBBY);
   assert.equal(current(s).getText(), "You make it back to the top of the slope.");
-  s.sdk.write.continueDialog();
+  s.sdk.client.write.continueDialog();
   await s.ticks(1);
 
   await startRace(s);
   await s.ticks(2);
-  const reached = s.sdk.read.getVarbit(Sled.Varbit.TIME);
+  const reached = s.sdk.client.read.getVarbit(Sled.Varbit.TIME);
   s.player.onLogout();
   assert.equal(Sled.racing.has(s.player), false);
   assert.deepEqual(at(s), Sled.LOBBY);
@@ -167,15 +167,15 @@ test("dying on the course ends the run as the death animation starts: timer, HUD
   for (let i = 0; i < 5 && Sled.racing.has(s.player); i++) await s.ticks(1);
   assert.equal(s.player.isDying, true, "the run ends during the death animation, before the respawn");
   assert.equal(Sled.racing.has(s.player), false);
-  assert.equal(s.sdk.read.isInterfaceOpen(438), false, "sledding_hud closes");
-  const stopped = s.sdk.read.getVarbit(Sled.Varbit.TIME);
+  assert.equal(s.sdk.client.read.isInterfaceOpen(438), false, "sledding_hud closes");
+  const stopped = s.sdk.client.read.getVarbit(Sled.Varbit.TIME);
   assert.ok(stopped >= 3, `time ${stopped}`);
   assert.equal(s.player.getAttribute(Sled.LAST_TIME_ATTRIBUTE), stopped);
   for (let i = 0; i < 10 && s.player.isDying; i++) await s.ticks(1);
   assert.deepEqual(at(s), [3222, 3218, 0], "the usual respawn");
   s.player.setRunning(true);
   await s.ticks(3);
-  assert.equal(s.sdk.read.getVarbit(Sled.Varbit.TIME), stopped, "the timer stopped");
+  assert.equal(s.sdk.client.read.getVarbit(Sled.Varbit.TIME), stopped, "the timer stopped");
   assert.equal(s.player.isRunningReturn(), true, "run is no longer switched off");
 });
 
@@ -185,8 +185,8 @@ test("login sends the last run's time with the best, as recorded", async (t) => 
   s.player.setAttribute(Sled.LAST_TIME_ATTRIBUTE, 123);
   PluginManager.emitCustomEvent("player:bootstrap-complete", { player: s.player, username: s.player.getUsername() });
   await s.ticks(1);
-  assert.equal(s.sdk.read.getVarbit(Sled.Varbit.TIME), 123);
-  assert.equal(s.sdk.read.getVarbit(Sled.Varbit.PERSONAL_BEST), 0);
+  assert.equal(s.sdk.client.read.getVarbit(Sled.Varbit.TIME), 123);
+  assert.equal(s.sdk.client.read.getVarbit(Sled.Varbit.PERSONAL_BEST), 0);
 });
 
 test("the cave exit takes a worn sled off", async (t) => {
@@ -200,11 +200,11 @@ test("the cave exit takes a worn sled off", async (t) => {
 
 test("Scrubfoot talks about the race, not the unavailable placeholder", async (t) => {
   const { s } = await cave(t, { at: [1940, 6216, 0] });
-  s.sdk.read.getNearbyNpcs(); // the client starts reading the NPCs it is sent
+  s.sdk.client.read.getNearbyNpcs(); // the client starts reading the NPCs it is sent
   const npc = PluginManager.spawnNpc({ id: 10559, x: 1940, y: 6214, z: 0, wanderRadius: 0 });
   t.after(() => PluginManager.removeNpc(npc));
   await s.ticks(1);
-  s.sdk.write.talkToNpc(npc.getIndex());
-  for (let i = 0; i < 10 && s.sdk.read.getDialog()?.kind !== "options"; i++) await s.ticks(1);
-  assert.deepEqual(s.sdk.read.getDialog().options, ["Scrubfoot, are you okay?", "How do I get out of here?", "What were you doing here?"]);
+  s.sdk.client.write.talkToNpc(npc.getIndex());
+  for (let i = 0; i < 10 && s.sdk.client.read.getDialog()?.kind !== "options"; i++) await s.ticks(1);
+  assert.deepEqual(s.sdk.client.read.getDialog().options, ["Scrubfoot, are you okay?", "How do I get out of here?", "What were you doing here?"]);
 });

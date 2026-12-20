@@ -534,7 +534,7 @@ function attach(api) {
 }
 
 module.exports = attach;
-/** The stalls (level, XP, rewards), read by sdk.read.skillMethods to list each as a Thieving method: the mainland ones by name, and the
+/** The stalls (level, XP, rewards), read by sdk.data.server.skillMethods to list each as a Thieving method: the mainland ones by name, and the
  * ones that reuse a name, by cache loc name and place (stallFor picks these first). */
 module.exports.STALLS = STALLS;
 // Who catches a thief at a stall, as caughtStealing reads it: any of GUARDS (or the stall's own `guards`) or the stall's owners within

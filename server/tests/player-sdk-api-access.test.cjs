@@ -14,11 +14,11 @@ const section = (title) => {
   const end = text.indexOf("\n## ", start + 1);
   return text.slice(start, end < 0 ? undefined : end);
 };
-const SECTIONS = { read: "sdk.read.*", queries: "sdk.queries.*", write: "sdk.write.*", actions: "sdk.actions.*", admin: "sdk.admin", plan: "sdk.plan" };
+const SECTIONS = { read: "sdk.client.read.*", queries: "sdk.client.queries.*", write: "sdk.client.write.*", actions: "sdk.client.actions.*", admin: "sdk.admin", plan: "sdk.plan" };
 
 test("API.md has the access table with a row for every namespace", () => {
   const table = section("Who may call what");
-  for (const name of ["sdk.read", "sdk.queries", "sdk.write", "sdk.actions", "sdk.admin", "sdk.plan"]) {
+  for (const name of ["sdk.client.read", "sdk.client.queries", "sdk.client.write", "sdk.client.actions", "sdk.admin", "sdk.plan"]) {
     assert.ok(new RegExp(`^\\|[^\\n]*\`${name.replace(".", "\\.")}\``, "m").test(table), `no access-table row for ${name}`);
   }
   for (const column of ["Saved bot script", "Saved plan", "define_script", "execute_code"]) assert.ok(table.includes(column), `no column ${column}`);
@@ -34,7 +34,7 @@ test("every namespace has its own section with its who banner", () => {
 
 test("each method's label agrees with its group", () => {
   const { items } = classified();
-  const expected = { read: "script + draft + MCP", queries: "script + draft + MCP", write: "script + draft + MCP", actions: "script + draft + MCP", admin: "MCP only", plan: "MCP only", llm: "saved scripts on a bot the plan granted" };
+  const expected = { read: "script + draft + MCP", queries: "script + draft + MCP", write: "script + draft + MCP", actions: "script + draft + MCP", admin: "MCP only", plan: "MCP only", data: "script + draft + plan + MCP", llm: "saved scripts on a bot the plan granted" };
   assert.deepEqual(WHO, expected);
   for (const group of ["read", "queries", "write", "actions"]) {
     const rows = section(SECTIONS[group]).split("\n").filter((line) => /^\| `/.test(line));

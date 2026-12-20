@@ -11,10 +11,10 @@ const ROOF = [3209, 3220, 2], NOWHERE = [3360, 2996, 2];
 test("planRoute gives planTravel's answer, and a search that finds nothing is spread over several ticks", async (t) => {
   const bot = await scenario(t, { at: ROOF });
   const { result } = await bot.run(async (sdk) => {
-    const sync = Date.now(), plain = sdk.queries.planTravel(...NOWHERE), syncMs = Date.now() - sync;
-    const from = sdk.read.tick(), sliced = await sdk.actions.planRoute(NOWHERE[0] + 1, NOWHERE[1], NOWHERE[2]);
-    const near = await sdk.actions.planRoute(3222, 3218, 0);
-    return { plain, syncMs, sliced, ticks: sdk.read.tick() - from, near, nearSync: sdk.queries.planTravel(3222, 3218, 0) };
+    const sync = Date.now(), plain = sdk.client.queries.planTravel(...NOWHERE), syncMs = Date.now() - sync;
+    const from = sdk.client.read.tick(), sliced = await sdk.client.actions.planRoute(NOWHERE[0] + 1, NOWHERE[1], NOWHERE[2]);
+    const near = await sdk.client.actions.planRoute(3222, 3218, 0);
+    return { plain, syncMs, sliced, ticks: sdk.client.read.tick() - from, near, nearSync: sdk.client.queries.planTravel(3222, 3218, 0) };
   }, { maxTicks: 400 });
   assert.equal(result.plain.result, "no-route");
   assert.equal(result.sliced.result, "no-route");
@@ -27,9 +27,9 @@ test("planRoute gives planTravel's answer, and a search that finds nothing is sp
 test("planTravel's maxExpansions: a bounded search that cannot tell says so (search-limit) and is not remembered", async (t) => {
   const bot = await scenario(t, { at: ROOF });
   const { result } = await bot.run(async (sdk) => {
-    const started = Date.now(), quick = sdk.queries.planTravel(NOWHERE[0], NOWHERE[1] + 1, NOWHERE[2], { maxExpansions: 2000 }), quickMs = Date.now() - started;
-    const full = sdk.queries.planTravel(NOWHERE[0], NOWHERE[1] + 1, NOWHERE[2]);
-    const close = sdk.queries.planTravel(3207, 3222, 2, { maxExpansions: 2000 });
+    const started = Date.now(), quick = sdk.client.queries.planTravel(NOWHERE[0], NOWHERE[1] + 1, NOWHERE[2], { maxExpansions: 2000 }), quickMs = Date.now() - started;
+    const full = sdk.client.queries.planTravel(NOWHERE[0], NOWHERE[1] + 1, NOWHERE[2]);
+    const close = sdk.client.queries.planTravel(3207, 3222, 2, { maxExpansions: 2000 });
     return { quick, quickMs, full, close };
   }, { maxTicks: 20 });
   assert.deepEqual(result.quick, { result: "no-route", reason: "search-limit" });

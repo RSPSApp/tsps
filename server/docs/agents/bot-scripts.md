@@ -14,9 +14,9 @@ Design background and the full reference: [docs/player-sdk.md](../player-sdk.md)
 | **Bot script** | One file that says what a player does (`defineBotScript` fields: `run`, `tasks` or `tick`, `params`; no `group` and no `setup`: see below) | `plugins/bots/bot-scripts/<Name>Script.plugin.js` |
 | **Bots** | The plugin that hosts them: logs bots in, runs their scripts, plans, `::bots`, the MCP's bot tools | `plugins/bots` |
 | **Player SDK** | The only API a script may use. Three groups, below | `plugins/player-sdk`, reference in `plugins/player-sdk/API.md` |
-| `sdk.read.*`, `sdk.write.*` | Raw: what a client has (`sdk.read.getInventory`, `sdk.read.getNearbyNpcs`...) and every single click (`sdk.write.useItem`) | `Sdk.PlayerSdk.js` |
-| `sdk.actions.*` | Whole actions built on the other groups: `walkTo`, `interactLoc`, `openBank`, `attack`... each returns `{ success, message }`; and the waits (`waitForTicks`, `waitForCondition`) | `PlayerActions.PlayerSdk.js` |
-| `sdk.read.*` and `sdk.queries.*` | What the client shows and a player can work out: `sdk.read.location(h)`, `sdk.read.inventory(h)`, `sdk.read.hitpoints(h)`, `sdk.queries.canAttack(h)`, `sdk.read.findObjects(...)`, game rules a player knows, and where things are on the map (`sdk.read.objectSites({ name, near, radius })`) and the wiki's static shipwreck spots (`sdk.read.salvageSites()`). **There is no `sdk.server`**: these are methods of `sdk` itself (`CLIENT_READS` in `Reads.PlayerSdk.js`). A script never changes its account (`sdk.admin.setup` throws; a script's starting kit is the plan's setup or `plans/default/default-<script>.json`, with the `tools` field for the best axe/pickaxe). `setAttribute(handle, "script:name", value)` saves a persisted note of the script's own player (a script may keep notes only under `script:` keys; the game's attributes are not a client read). Facts no client could know are *not* here (see [hidden reads](#no-hidden-reads-what-a-scripts-client-shows)) | `Reads.PlayerSdk.js`, `Queries.PlayerSdk.js` |
+| `sdk.client.read.*`, `sdk.client.write.*` | Raw: what a client has (`sdk.client.read.getInventory`, `sdk.client.read.getNearbyNpcs`...) and every single click (`sdk.client.write.useItem`) | `Sdk.PlayerSdk.js` |
+| `sdk.client.actions.*` | Whole actions built on the other groups: `walkTo`, `interactLoc`, `openBank`, `attack`... each returns `{ success, message }`; and the waits (`waitForTicks`, `waitForCondition`) | `PlayerActions.PlayerSdk.js` |
+| `sdk.client.read.*` and `sdk.client.queries.*` | What the client shows and a player can work out: `sdk.client.read.location(h)`, `sdk.client.read.inventory(h)`, `sdk.client.read.hitpoints(h)`, `sdk.client.queries.canAttack(h)`, `sdk.client.queries.findObjects(...)`, game rules a player knows, and where things are on the map (`sdk.data.cache.objectSites({ name, near, radius })`) and the wiki's static shipwreck spots (`sdk.data.server.salvageSites()`). **There is no `sdk.server`**: these are methods of `sdk` itself (`CLIENT_READS` in `Reads.PlayerSdk.js`). A script never changes its account (`sdk.admin.setup` throws; a script's starting kit is the plan's setup or `plans/default/default-<script>.json`, with the `tools` field for the best axe/pickaxe). `setAttribute(handle, "script:name", value)` saves a persisted note of the script's own player (a script may keep notes only under `script:` keys; the game's attributes are not a client read). Facts no client could know are *not* here (see [hidden reads](#no-hidden-reads-what-a-scripts-client-shows)) | `Reads.PlayerSdk.js`, `Queries.PlayerSdk.js` |
 | `sdk.admin` | Setup, spawning, reading or acting on any player through the server: the agent MCP's code (`execute_code`, `bot_plan op run`) only, for prototyping. Throws for a script and for a client; a saved script or plan never names it (`tests/bot-scripts-no-admin.test.cjs`). When a prototype that needs admin becomes a script file, the admin part moves to the plan (setup, a parameter) or a game channel | `Queries.PlayerSdk.js` |
 | **Plan** | A named set of deployments that start and stop together; every deployment is one (`sdk.plan`). The only thing with a `category` (skilling, combat, quests, minigames, world, tools) | `player-sdk/plan/`, data in `bots/plans/` |
 | **Solo plan** | A plan of exactly one bot, named `<script>_solo` (`woodcutting_solo`, "Woodcutting solo"); every script has one. It alone has the `Run on` argument (a new bot, you, or one player). Never call it "a script" | `plans.json`, or made from the script when a plan is missing |
@@ -31,7 +31,7 @@ Four things, each with one home. Almost every mistake is code in the wrong one.
 | **Script** | What *one player* does, reactively: read the screen, do the next thing a player would | JavaScript, `defineBotScript` | `plugins/bots/bot-scripts/` |
 | **Plan** | Who plays what, how many, where, when: rows, variables, a trigger, a category | **JSON only, one file per plan** | `plugins/bots/plans/` |
 | **`sdk.plan`** | The machinery that runs plans: runs, triggers, logging bots in and out, asking a waiting player | JavaScript, in the SDK | `plugins/player-sdk/plan/` |
-| **`sdk.*` / `sdk.actions.*`** | All a script may call: what a client sees and clicks, and whole actions built from that. Nothing else: not `sdk.plan`, not `sdk.admin` | JavaScript, in the SDK | `plugins/player-sdk/` |
+| **`sdk.*` / `sdk.client.actions.*`** | All a script may call: what a client sees and clicks, and whole actions built from that. Nothing else: not `sdk.plan`, not `sdk.admin` | JavaScript, in the SDK | `plugins/player-sdk/` |
 
 **Decide with these questions, in order:**
 
@@ -87,7 +87,7 @@ plan is one self-describing file.
 
 **Extending the SDK is the exception, never the way.** Add or change an SDK call only when *all* of these hold:
 (1) you searched `plugins/player-sdk/API.md` and `rg` and nothing does it; (2) you tried composing existing
-`sdk.*`/`sdk.actions.*` calls and cannot; (3) it belongs to exactly one part (table in *When to extend the SDK*);
+`sdk.*`/`sdk.client.actions.*` calls and cannot; (3) it belongs to exactly one part (table in *When to extend the SDK*);
 (4) you extend an existing call with an option before you add a second one that does nearly the same; (5) it is **backward compatible**: every existing script, plan file and saved plan keeps working unchanged (a new option has a default that means
 the old behaviour; you never rename, remove or change the meaning of a call, a plan field or a trigger argument; a real break needs the user's say-so and a
 migration of every shipped plan and script in the same change); (6)
@@ -128,6 +128,8 @@ rewrite for a new `sdk.plan` feature; it needs a new *optional* field, and the o
 What the format cannot say yet (one trigger per plan; every row of a plan shares it; no row starts after another) is added this way
 when a plan needs it, as a general optional argument, never worked around with a script or code beside the plan.
 
+**The same rule in one worked example: a PvP bot needs supplies mid-run.** It is not the script's to give them to itself (`sdk.admin.setup` throws for a script, and no client could do it), and it is not the bots host's (the host has no event hooks of its own and no refill code; `tests/bot-host-allowlist.test.cjs` fails if one appears). It goes in the plan: the row's `setup` for the first kit, a trigger or `sdk.plan.setup` for a top-up while the run goes on, `onDeath` (`"regear"`, `"restore"`, `{ "restock": { ... } }`, `"return"`) after a death, `onKill` (`"restore"`, `{ "restock": { ... } }`) after a kill. The shipped PvP fighters are put back after a kill by `plans/default/default-pvp_fighter.json`'s `"onKill": ["restore"]`; the host only keeps what the bot logged in with and restores it when asked. If the plan engine cannot say what you need, extend `sdk.plan` with a general option; never write the logic in the script or the host.
+
 ## Changing a running plan
 
 `bot_plan { op: "update", id, changes, applyToRuns: true }` (`sdk.plan.update(id, changes, { applyToRuns: true })`) saves the plan and
@@ -139,11 +141,57 @@ A copy waiting for its trigger takes the new rows and the new trigger. The resul
 
 ## Sailing
 
-`sdk.actions.sailTo(x, y, tolerance = 3, { timeoutTicks, stop })` sails the boat you are aboard to a tile, the way `walkTo` walks:
-board it and take the helm first (`interactLoc(/^Helm$/, "Navigate")`). It plans a route over open water with `sdk.queries.planSail(x, y)`
+`sdk.client.actions.sailTo(x, y, tolerance = 3, { timeoutTicks, stop })` sails the boat you are aboard to a tile, the way `walkTo` walks:
+board it and take the helm first (`interactLoc(/^Helm$/, "Navigate")`). It plans a route over open water with `sdk.client.queries.planSail(x, y)`
 (a read: waypoints that keep the hull clear of land, or `no-route`), sets the headings, raises the sails if they are down, replans
 when the boat stalls and, with `stop` (default), lowers the sails on arrival. It fails with `not_aboard`, `cant_reach`, `aground`,
 `timeout` or `bad_args`. The planner is `plugins/player-sdk/SeaRoutes.PlayerSdk.js` (tests: `tests/sea-routes.test.cjs`).
+
+## Building a new script: the shape, and what not to copy
+
+**Read this before you open any existing script as a model.** Most scripts are small and clean (copy `GatherScript.plugin.js`,
+`WalkToScript.plugin.js` or `RoamScript.plugin.js`). The PvP engine (`bot-scripts/pvp/`) and a few minigame scripts are **legacy**:
+they began as a server-side brain and still carry side doors a new script must not use. They are held in place by a list that only
+shrinks (`tests/bot-scripts-legacy-side-doors.test.cjs`); a new file that does the same fails it. If you are asked to "build it
+like the PvP bots", build it like the clean scripts and say why.
+
+### The shape of a new script
+
+1. **One file, one `definePlayerScript`-style object**: `id`, `name`, `description`, `params`, then `tasks` or `run`. It needs
+   **no `require` of the SDK at all**. Everything it needs arrives as the context argument: `{ sdk, params, log, ... }`.
+2. **`sdk` is the only door**: `sdk.client.read / queries / write / actions` for what a client sees and clicks, `sdk.data.*` for
+   static facts (cache, db, the small server bucket), `sdk.llm` only if the plan granted it. Nothing else exists on it for a
+   script; a flat or moved name (`sdk.getPrompt`, `sdk.read.x`) throws, even behind `?.`.
+3. **State is the script's own**: closure variables, `sdk.client.read` notes, or a memory built from what it saw (hitsplats, chat).
+   Never a global, never a file, never a module-level map keyed by player that another script reads.
+4. **Anything a player could not do or know goes to the plan**: items, levels, a boat, a refill, when bots come, a fact only the
+   server has. Use `setup`, a trigger, `onDeath` / `onKill`, `noBotDrops` or a parameter ([the boundary](#where-does-it-go-the-boundary-read-this-before-you-write-anything)).
+5. **Every action is checked by its effect and has a fallback** (see the checklist below).
+
+### Do not copy these from the PvP engine
+
+| You will see this in `bot-scripts/pvp/` | Why it is there | A new script does this instead |
+| --- | --- | --- |
+| `require("…/player-sdk/Handles.PlayerSdk")` (`turnView`, `handleOf`) | The engine is shared by many scripts and has no `sdk` of its own | Take `sdk` from the context and pass it down as an argument. `sdk.client.read.self()` / handles come from reads, not from `handleOf` |
+| `require("…/player-sdk/Turn.PlayerSdk")` (`currentTurnServer`), `Game.server()` | The old brain ran outside a script's turn | Pass `sdk` into every helper. A helper that needs the SDK takes it as its first parameter |
+| `require("…/player-sdk/Data.PlayerSdk")` (`gameData`) | The engine read static data without `sdk` | `sdk.data.cache.*`, `sdk.data.db.*`, `sdk.data.server.*` (same source, the allowed route) |
+| `require("…/player-sdk/Movement.PlayerSdk")` (`setMovementRules`) | A process-wide hook that changes how every bot moves | Never. Movement is a walk click. A rule about where bots may walk is a plan option, added to `sdk.plan` as a general feature |
+| `sdk.client.read.client(handle)` | Hands the engine an SDK for *another* player's handle | Never. A script only ever has its own `sdk`. Another player is read with `sdk.client.read.*` (what is in view) and clicked with `sdk.client.write.*` on the script's own player |
+| Shared module state (`FightObserver`, `DamageMemory` held globally) | Cross-bot knowledge | Keep memory per script run (closure or `sdk.client.read` notes). Bots share information only through the plan or game channels (chat, clan chat, trade) |
+| Direct core or content calls (kits, spawning, `queueOwnTurn` from a world handler) | The old per-minigame `Bots.<Game>.js` brains | Content never knows bots exist. A script plays the game by clicks; the plan sets the account up |
+
+If you think you need one of these, the capability is missing from `sdk` or from `sdk.plan`: extend it once, generally, in the right
+part ([when to extend the SDK](#when-to-extend-the-sdk-and-which-part)), with a test, instead of reaching around it.
+
+### Self-check before you push
+
+- [ ] No `require` of anything under `plugins/player-sdk/` in the script file.
+- [ ] No `sdk.<name>` outside `client`, `data`, `llm`, `allowAnyPlayer` (`tests/bot-scripts-no-flat-sdk.test.cjs`).
+- [ ] No `read.client(`, no `turnView`, `handleOf`, `currentTurnServer`, `setMovementRules` (`tests/bot-scripts-legacy-side-doors.test.cjs`).
+- [ ] No server hack, no `sdk.plan`, no `sdk.admin`, no `isPlayerBot` ([the rules above](#bots-act-as-players-do-no-server-hacks)).
+- [ ] The script runs on your own non-bot player.
+- [ ] Its `<script>_solo` plan exists with a `category`, and `requires` lists what it uses.
+- [ ] You ran it over the agent MCP, and a failing click leaves the bot doing something sensible.
 
 ## Creating a new bot: the checklist
 
@@ -151,7 +199,7 @@ when the boat stalls and, with `stop` (default), lowers the sails on arrival. It
    over and holds the script until it ends; to look at a running bot without stopping it use `interject`.
 2. **Make it a script**: one `<Name>Script.plugin.js` in `plugins/bots/bot-scripts/` (a helper
    folder under it for big ones; never deeper than `plugins/<a>/<b>/`, the loader will not find it).
-   It uses `sdk.*` / `sdk.actions.*` only (never `sdk.plan`) and acts only as its own player.
+   It uses `sdk.*` / `sdk.client.actions.*` only (never `sdk.plan`) and acts only as its own player.
    **Every action can fail, so every action has a fallback (hard rule).** A click can be ignored, interrupted or refused: check its
    *effect* (the dose gone, the tile reached, the bank open), not that it was made; try again a few times; then do something else
    (leave the drop, leave the fight, bank) or stop with a message that says what is missing. Nothing below a failing task runs, so a
@@ -193,7 +241,7 @@ server restart (the server must be running with the agent MCP, see [testing.md](
 
 ```bash
 scripts/agents/mcp login '{"username":"t1","password":"pw123456","setup":{"location":[3222,3218,0]}}'
-scripts/agents/mcp execute_code '{"player":"t1","params":{"object":"Cabbage","option":"Pick","times":5},"code":"for (let i = 0; i < params.times; i++) { const result = await sdk.actions.interactLoc(params.object, params.option); log(result.message); if (!result.success) throw new Error(result.message); } return sdk.read.getInventory().length;"}'
+scripts/agents/mcp execute_code '{"player":"t1","params":{"object":"Cabbage","option":"Pick","times":5},"code":"for (let i = 0; i < params.times; i++) { const result = await sdk.client.actions.interactLoc(params.object, params.option); log(result.message); if (!result.success) throw new Error(result.message); } return sdk.client.read.getInventory().length;"}'
 scripts/agents/mcp execution_status '{"player":"t1"}'
 ```
 
@@ -216,11 +264,11 @@ const useObject = {
   },
   async run({ sdk, params, log }) {
     for (let i = 0; i < params.times; i++) {
-      const result = await sdk.actions.interactLoc(params.object, params.option);
+      const result = await sdk.client.actions.interactLoc(params.object, params.option);
       log(result.message);
       if (!result.success) throw new Error(result.message); // a thrown error is reported and the script restarts after a back-off
     }
-    return { items: sdk.read.getInventory().length };
+    return { items: sdk.client.read.getInventory().length };
   },
 };
 
@@ -291,10 +339,10 @@ the first task whose `when` holds runs each turn; `tick` is a synchronous functi
 - **Bots that work together share information, not control.** Who to fight, a team's plan, a
   minigame's state are *data* (plain state a script reads); each bot then acts on its own turn. A
   world handler that hears something ("X killed Y") queues the reaction (`queueOwnTurn` in
-  `BotState.BotScripts.js`); the bot runs it on its own turn (`runOwnTurn`, `speakTurn`). A shared
-  engine (the PvP engine) acts through `Game.server()` / `turnServer()`:
-  the server of the script whose turn is running, kept across awaits (`asTurn` in
-  `plugins/player-sdk/Turn.PlayerSdk.js`).
+  `BotState.BotScripts.js`); the bot runs it on its own turn (`runOwnTurn`, `speakTurn`). **Legacy, do not copy:** the PvP
+  engine, shared by several scripts, acts through `Game.server()` / `turnServer()` (the `sdk` of the script whose turn is
+  running, kept across awaits by `asTurn` in `plugins/player-sdk/Turn.PlayerSdk.js`). A new script passes its own `sdk` to its
+  helpers as an argument ([what not to copy](#do-not-copy-these-from-the-pvp-engine)).
 - **Plans are data, not brains.** A plan says which scripts run on how many players with which
   parameters; each player still runs its own copy of the script. A script never spawns or controls
   other players; deploy them with a plan.
@@ -309,9 +357,10 @@ the first task whose `when` holds runs each turn; `tick` is a synchronous functi
   should come. Only the operator surfaces (`::bots`, the agent MCP, the world-admin panel) pass a
   person's request on to `bots:control`, which hands it to `sdk.plan`.
 - **A script never builds an SDK or a server.** It gets `sdk` (and no `sdk.server`, no `sdk.plan`, no `sdk.admin`) from the runtime. Of
-  the SDK it may import only the script surface (`Data`, `Handles`, `Reads`, `Movement`, `Script`, `Turn`
-  `.PlayerSdk`): no `PlayerSDK`/`ClientQueries` constructor, no `hostServer`/`playerServer`, so it cannot
-  act as another player. The same test holds every script to it.
+  the SDK a **new** script imports nothing: `sdk` arrives in its context. The test still allows six modules (`Data`, `Handles`,
+  `Reads`, `Movement`, `Script`, `Turn` `.PlayerSdk`) because the PvP engine uses four of them; that is a legacy list that
+  only shrinks (`tests/bot-scripts-legacy-side-doors.test.cjs`), not permission. No `PlayerSDK`/`ClientQueries` constructor, no
+  `hostServer`/`playerServer`, so a script cannot act as another player. The same test holds every script to it.
 - **Test it on your own player.** A new script must run on a non-bot player
   (`player.setPlayerBot(false)` in a headless test). `tests/bot-scripts-sdk-only.test.cjs` holds
   the guards.
@@ -357,8 +406,8 @@ A client sees its own bag, stats, bank, special bar, prayer points and run bar, 
 gear, the health bar, the overhead prayer icon, the animation and what is on screen. So `OWN_ONLY` in `Reads.PlayerSdk.js`
 (`inventory`, `level`, `maxLevel`, `hitpoints`, `special`, `specialEnergy`, `prayersOn`, `autocastSpell`, `moving`, `maxHit`,
 `canWear`, ...) **throws for a script when given any handle but its own**, and `prayerActive` of another player answers only for
-the overhead prayers. For others use `sdk.read.healthRatio(h)` (the health bar), `sdk.read.overheadPrayers(h)`, `sdk.read.equipment(h)`,
-`sdk.read.casting(h)`, `sdk.read.target(h)`. The PvP engine plays from those, as a player does. The Living World director and the agent
+the overhead prayers. For others use `sdk.client.read.healthRatio(h)` (the health bar), `sdk.client.read.overheadPrayers(h)`, `sdk.client.read.equipment(h)`,
+`sdk.client.read.casting(h)`, `sdk.client.read.target(h)`. The PvP engine plays from those, as a player does. The Living World director and the agent
 MCP are not scripts and are not held to it.
 
 ### No hidden reads: what a script's client shows
@@ -446,13 +495,13 @@ A script cannot ask the server and cannot hear another bot except as a player do
 something in game** (chat, clan chat, a trade), which the script reads like any player. A leader's decision, a new target, a
 changed goal reach a script this way, never through a server read.
 
-**Where a new action lives.** In `sdk`, as a bundle of client input, reads and waits and nothing else (`sdk.actions.*`). If it
+**Where a new action lives.** In `sdk`, as a bundle of client input, reads and waits and nothing else (`sdk.client.actions.*`). If it
 needs `sdk` to *change* something, it is a hack, not an action: do not write it. Need to hand a bot something
 mid-run? That is a plan trigger, not a script call.
 
 ## The one rule: a script uses the player SDK and nothing else
 
-> **A script acts and reads only through `sdk.actions.*` and `sdk.*` (the way a
+> **A script acts and reads only through `sdk.client.actions.*` and `sdk.*` (the way a
 > player can.** No core classes, no other plugin, no `api.core`, no server process, no commands, no
 > direct edits to the world. A script file may `require` only other scripts
 > (`plugins/bots/bot-scripts/...`), the SDK (`plugins/player-sdk/...`) and node builtins.
@@ -460,7 +509,7 @@ mid-run? That is a plan trigger, not a script call.
 
 | Need | Do this | Never this |
 | --- | --- | --- |
-| Walk, click, bank, fight, skill, trade | `sdk.actions.*` (check its result) or `sdk.write.*` | write to `player` objects, call core handlers |
+| Walk, click, bank, fight, skill, trade | `sdk.client.actions.*` (check its result) or `sdk.client.write.*` | write to `player` objects, call core handlers |
 | Read the world, inventory, skills, nearby NPCs | `sdk.*` reads | `require` core classes, read `api.core` |
 | Facts a player cannot see | the plan hands them in (parameter, chat) | read server state, act on another player; first try `sdk` reads and a script-side memory, then the briefing |
 | Items, levels, tools, a start location a player could not make | the script's **default plan** (or the row's `setup`) (`default-<script>` in `plans/default/`: its setup, resolved against the params) | a `setup` field on the script, or spawning/teleporting/giving inside it (`sdk.admin.setup` throws). Equip with a client Wield click, teleport by casting a spell, re-gear via the presets interface |
@@ -510,7 +559,7 @@ What that means in practice, since every content plugin was cleared of its bot c
 `BountyHunter`, `SoulWars`, `PestControl`, `CastleWars`), written with `defineMinigameScript`
 (`Minigame.BotScripts.js`): `enter` gets the bot into the game through its own NPCs and objects,
 `play(ctx)` returns the next order (walk, travel, attack, click an object or NPC, take, use, wear,
-gear, wait, leave) and the framework performs it with `sdk.actions.*`/`sdk.*`. Data the script needs
+gear, wait, leave) and the framework performs it with `sdk.client.actions.*`/`sdk.*`. Data the script needs
 (routes, ids) lives beside it in `minigames/data/`. The choice a player makes when joining is a
 param: Castle Wars `team` (the portal: guthix, saradomin or zamorak), Pest Control `lander`, Last Man
 Standing `mode`. Soul Wars has none, because the game balances its teams for everyone. When bots
@@ -532,11 +581,11 @@ merge an existing call before adding a near copy** (two calls that differ by one
 
 | It is about... | It goes in | Who may call it | Never |
 | --- | --- | --- | --- |
-| What the client was sent or has locally: the own inventory, a varbit, an NPC in view, the map | `sdk.read.*` (`Sdk.PlayerSdk.js`/`Queries.PlayerSdk.js`, classified in `READ_SOURCES`, `Reads.PlayerSdk.js`: `packets` or `static`) | every script, for its own player | a live server read; a fact no client could know (that is plan data) |
-| A rule a player works out from reads (can I attack, best tool, a route) | `sdk.queries.*` | every script | sending, waiting, the server |
-| One click: one client message | `sdk.write.*` (a `send<Name>` on `PlayerSDK`, built by a `Messages.PlayerSdk.js` builder) | every script | two messages, a wait, a decision |
-| Several clicks and waits that more than one script needs (go to the bank and deposit) | `sdk.actions.*` (`PlayerActions.PlayerSdk.js`), built from the other groups, returns `{ success, message }` | every script; the agent MCP reaches them by running a script (`execute_code` / `bot_plan op run`) | a shortcut that skips what a click does |
-| A model the bot thinks with | `sdk.llm.*` (`ScriptLlm.PlayerSdk.js`), granted by the plan (`sdk.plan.brain`) | saved scripts on a granted bot | anything beyond the bot's own four groups |
+| What the client was sent or has locally: the own inventory, a varbit, an NPC in view, the map | `sdk.client.read.*` (`Sdk.PlayerSdk.js`/`Queries.PlayerSdk.js`, classified in `READ_SOURCES`, `Reads.PlayerSdk.js`: `packets` or `static`) | every script, for its own player | a live server read; a fact no client could know (that is plan data) |
+| A rule a player works out from reads (can I attack, best tool, a route) | `sdk.client.queries.*` | every script | sending, waiting, the server |
+| One click: one client message | `sdk.client.write.*` (a `send<Name>` on `PlayerSDK`, built by a `Messages.PlayerSdk.js` builder) | every script | two messages, a wait, a decision |
+| Several clicks and waits that more than one script needs (go to the bank and deposit) | `sdk.client.actions.*` (`PlayerActions.PlayerSdk.js`), built from the other groups, returns `{ success, message }` | every script; the agent MCP reaches them by running a script (`execute_code` / `bot_plan op run`) | a shortcut that skips what a click does |
+| A model the bot thinks with | `sdk.llm.*` (`ScriptLlm.PlayerSdk.js`), granted by the plan (`sdk.plan.brain`) | saved scripts on a granted bot | anything beyond the bot's own `sdk.client` groups |
 | Who plays what, where and when: logging bots in or out, running a script on players, setting players up, triggers, asking a waiting player, **any orchestration of several bots** | `sdk.plan` (`plugins/player-sdk/plan/`) | plans, triggers and admin tools (`::bots`, the panel, the MCP); a script's `sdk.plan` throws | a script, a content plugin or `sdk` |
 
 The scripts themselves are **reactive**: each reads what its player sees and does the next thing a
@@ -548,15 +597,15 @@ script. Scripts that cooperate share data through `sdk` reads and each acts on i
 Then: write the call with a unit test next to the others (`tests/player-sdk-*.test.cjs`), run
 `node scripts/player-sdk-api.cjs` from `server/` to regenerate `plugins/player-sdk/API.md`, use it in the
 script, and run `tests/player-sdk-api.test.cjs`. If the same few lines appear in two scripts,
-that is an `sdk.actions.*` action waiting to be written; if two tools (the panel, `::bots`, the MCP) each
+that is an `sdk.client.actions.*` action waiting to be written; if two tools (the panel, `::bots`, the MCP) each
 build the same plan call, that is an `sdk.plan` function waiting to be written.
 
 ## Building a bot with the agent MCP: the flow
 
-Six steps, each with the exact call and what to check. The worked example is a woodcutter that chops a tree and drops the logs. The four groups are `sdk.read` / `sdk.queries` / `sdk.write` / `sdk.actions` ([what each may do](../player-sdk.md#the-namespaces-what-is-and-is-not-allowed)); a script gets no `sdk.plan` and no `sdk.admin`.
+Six steps, each with the exact call and what to check. The worked example is a woodcutter that chops a tree and drops the logs. The four `sdk.client` groups are `sdk.client.read` / `sdk.client.queries` / `sdk.client.write` / `sdk.client.actions` ([what each may do](../player-sdk.md#the-namespaces-what-is-and-is-not-allowed)); a script gets `sdk.client` and `sdk.data` (and `sdk.llm` when its plan grants one), no `sdk.plan` and no `sdk.admin`; a plan gets `sdk.plan` and `sdk.data`. There are no top-level `sdk.read`, `sdk.queries`, `sdk.write` or `sdk.actions`. A static fact (a tile that is water, an item's drops) is `sdk.data.cache|db`, never a new `sdk.client` method.
 
 1. **Try one script with `execute_code` on a test player.** Put a player in place first (`bot_plan { op: "run", script: "walk_to", count: 1, location: {x,y,z}, params: {...} }` makes a bot; `execute_code` then runs beside it, or on your own player). Call:
-   `execute_code { player: "Bot 3160", code: "<body>", params: {...} }`. Check `status: "finished"`, the `result` and `logs` (use `log(...)`), and `error: null`. Check each `sdk.actions.*` result's `success`, not only that nothing threw.
+   `execute_code { player: "Bot 3160", code: "<body>", params: {...} }`. Check `status: "finished"`, the `result` and `logs` (use `log(...)`), and `error: null`. Check each `sdk.client.actions.*` result's `success`, not only that nothing threw.
 2. **Watch it in the client.** Log in as the player (or open the world view) and watch the bot act as a player would: it walks, clicks the tree, drops. If it does something a player could not, it is using something it must not: stop and fix.
 3. **Turn it into a `define_script` draft.** `define_script { id: "chop_and_drop", name: "Chop and drop", params: { tree: { type: "string", default: "Tree" } }, code: "<body>" }`. The code is only the body of `run` (`sdk`, `log`, `params`, `state`). Check `list_scripts` shows it with `draft: true`.
 4. **Put it in a plan and try a few bots.** `bot_plan { op: "run", plan: { id: "chop_test", rows: [{ script: "chop_and_drop", count: 3, location: {x,y,z}, setup: { tools: ["axe"] } }] } }`. The plan, not the script, gives the axe and the place. Check `observe { player }` for each bot (xp rising, inventory emptying) and stop with `bot_plan { op: "stop_all" }`. Tune live with `bot_plan { op: "params" }`; redefine the draft to change the code while it runs.
@@ -568,17 +617,17 @@ A worked script, in the groups:
 ```js
 // plugins/bots/bot-scripts/ChopAndDropScript.plugin.js (the body of `run`)
 async run({ sdk, params, log }) {
-  const inventory = sdk.read.getInventory();                               // read: what the inventory packets say
+  const inventory = sdk.client.read.getInventory();                               // read: what the inventory packets say
   if (inventory.length >= 28) {                                            // full: drop the logs, one click each
     for (const item of inventory.filter((i) => /logs/i.test(i.name))) {
-      sdk.write.dropItem(item.slot);                                       // write: exactly one message
-      await sdk.actions.waitForTicks(1);                                   // action: wait
+      sdk.client.write.dropItem(item.slot);                                       // write: exactly one message
+      await sdk.client.actions.waitForTicks(1);                                   // action: wait
     }
     return;
   }
-  const tree = sdk.read.findNearbyLoc(params.tree);                        // read: a tree in view
+  const tree = sdk.client.read.findNearbyLoc(params.tree);                        // read: a tree in view
   if (!tree) throw new Error(`No ${params.tree} near`);
-  const result = await sdk.actions.interactLoc(params.tree, "Chop down");  // action: walk, click, wait for the chop
+  const result = await sdk.client.actions.interactLoc(params.tree, "Chop down");  // action: walk, click, wait for the chop
   if (!result.success) log(result.message);
 }
 ```
@@ -601,7 +650,7 @@ it when a script or SDK file is saved (bots and players drop); a server run from
 ## Building a script from an RSProx log
 
 Because the SDK is client-based, a packet log of a real client doing the task is nearly a
-specification: each logged client message maps to an `sdk.write.*` click or an `sdk.actions.*` action, and the
+specification: each logged client message maps to an `sdk.client.write.*` click or an `sdk.client.actions.*` action, and the
 order and the waits between them are the script's loop. Give the agent the RSProx log and ask for a
 bot script; the skill [`.agents/skills/tsps-bot-script-from-rsprox`](../../../.agents/skills/tsps-bot-script-from-rsprox/SKILL.md)
 walks it through that. The agent MCP skill [`tsps-bot-scripts-mcp`](../../../.agents/skills/tsps-bot-scripts-mcp/SKILL.md)
@@ -778,14 +827,14 @@ server log (`[player-sdk]` and `[Bots]` lines). In game, `::bots` shows plans an
 
 | What you see | Usually | Check, then fix |
 | --- | --- | --- |
-| `sdk.getInventory is sdk.read.getInventory now` | an old flat call | use the grouped name; API.md lists every one |
+| `sdk.getInventory is sdk.client.read.getInventory now` | an old flat call | use the grouped name; API.md lists every one |
 | `sdk.player is not part of what a client sees` (or `core`, `owner`) | reaching the server from a script | a client read from `sdk`; what no client could see is a plan parameter |
 | `sdk.plan is for the agent MCP's code…` / `sdk.admin is for…` | a script calling the orchestrator | move it to the plan (setup, trigger, parameter) |
 | `sdk.admin.resetCombat: a script plays as a player does…` | a server hack (`HACKS`) | the client click instead (walk, attack, stand, the prayer, Wield) |
 | `X has no parameter 'y'; it takes …` | a parameter name the script does not declare | the script's `params`; `bot_plan { op: "parameters" }` shows what a plan passes |
 | A name that "does not exist" only when the bot runs | a typo or a method that moved | API.md; `yarn test:player-sdk` checks the guides' examples |
-| The click "worked" but the next read shows nothing | a click is acted on at the player's turn | read the `sdk.actions` result, or wait (`waitForTicks(1)`, `waitForCondition`) and read then |
-| `The object shows no "Chop down" option; options: …` | wrong object, wrong option, or a different stage of it | the listed options; `sdk.read.objectSites({ name, near })` for the nearest |
+| The click "worked" but the next read shows nothing | a click is acted on at the player's turn | read the `sdk.client.actions` result, or wait (`waitForTicks(1)`, `waitForCondition`) and read then |
+| `The object shows no "Chop down" option; options: …` | wrong object, wrong option, or a different stage of it | the listed options; `sdk.data.cache.objectSites({ name, near })` for the nearest |
 | `objectSites` picks one across the map | map order without `near` | pass `near: { x, y, z }` and a `radius` |
 | Walks into a wall, or `walkTo` fails at a door | the route uses the client's map: the scene it was sent, the cache beyond | a door a player opens, the bot opens; a transport not in `plugins/agent/data/transports.json` the script clicks itself |
 | The bot stands still in a fight, or at a ladder or hole among monsters | `actions.interactLoc` (and other actions that wait for the player to settle) waits for idle, which never comes while something attacks | click with `write.interactLoc` and wait for the effect (`waitForCondition` on the position, the varbit, the inventory) with a timeout |

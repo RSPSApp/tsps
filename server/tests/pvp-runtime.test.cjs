@@ -63,3 +63,27 @@ test('a roaming PvP fighter wanders within its assigned map square', () => {
   script.prepare({ state, params: { hotspot: 'roaming', kit: 'zerker_venge_ags' } });
   assert.deepEqual(state.roaming.roamBounds, { minX: 3072, maxX: 3135, minY: 3456, maxY: 3519, z: 0 });
 });
+
+test('a queued special clears autocast before clicking the spec bar and attacking', (t) => {
+  const { bindServer, data } = require('../plugins/bots/bot-scripts/pvp/Game.BotScripts');
+  const { maybeUseSpecialAttack } = require('../plugins/bots/bot-scripts/pvp/PvpSpecialAttackPolicy.BotScripts');
+  const player = {}, target = {}, clicks = [];
+  const weaponId = data().items.ARMADYL_GODSWORD;
+  t.mock.method(require('./helpers/sdk-core.cjs').core.ItemDefinition, 'forId', () => null);
+  const equipment = [];
+  equipment[data().slots.weapon] = { id: weaponId };
+  const sdk = { client: { write: {
+    autocastOff: () => clicks.push('off'), specialAttack: () => clicks.push('spec'),
+    interactPlayer: (index, option) => clicks.push([index, option]),
+  } } };
+  bindServer({
+    client: () => sdk, equipment: () => equipment, inventory: () => [],
+    special: () => ({ style: 'melee', drain: 50 }), specialEnergy: () => 100,
+    specialActive: () => false, autocastSpell: () => 1, canAttack: () => true,
+    healthRatio: () => 1, prayerActive: () => false, isPlayer: () => true, index: () => 7, name: () => 'target',
+  });
+  t.after(() => bindServer(null));
+  const state = { pvp: { pendingSpec: { weaponId, target, until: 1000 } } };
+  assert.equal(maybeUseSpecialAttack({ player, target, state, nowMs: 900 }), true);
+  assert.deepEqual(clicks, ['off', 'spec', [7, 'attack']]);
+});

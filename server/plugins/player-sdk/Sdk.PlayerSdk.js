@@ -125,9 +125,9 @@ class PlayerSDK {
     return p;
   }
 
-  /** Static game data a client also has: items, spells, prayers, slots (sdk.data, Data.PlayerSdk). */
+  /** Static knowledge in three buckets, `sdk.data.cache`, `.db` and `.server` (DataBuckets.PlayerSdk), plus the flat entries it always had. */
   get data() {
-    return gameData();
+    return require("./DataBuckets.PlayerSdk").dataOf();
   }
 
   /**
@@ -1806,7 +1806,7 @@ const SAILING_MOORED = 4;
 const SAILING_ROLE_VARBIT = 19233;
 const SAILING_ROLE_CAPTAIN = 10;
 
-/** What sdk.read and sdk.queries delegate to: always the client's own view ("self"), for a script and for the agent MCP alike. */
+/** What sdk.client.read and sdk.client.queries delegate to: always the client's own view ("self"), for a script and for the agent MCP alike. */
 function queriesOf(sdk) {
   if (!sdk.queryEngine) {
     const { ClientQueries } = require("./Queries.PlayerSdk");

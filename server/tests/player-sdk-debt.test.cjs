@@ -36,7 +36,7 @@ const KINDS = {
 
 // The reasons, shared by the files they apply to.
 const HANDLES = "a handle: the SDK's handles and its own player are server objects, found by the index or name the client knows; identity only, nothing is read from them";
-const ELSEWHERE = "the agent MCP's, the plan's and the bot host's reads of a player that is not the script's own (sdk.read's 'self' reads are the decoded scene; a script never reaches these branches)";
+const ELSEWHERE = "the agent MCP's, the plan's and the bot host's reads of a player that is not the script's own (sdk.client.read's 'self' reads are the decoded scene; a script never reaches these branches)";
 
 // file -> kind -> [ceiling today, why it stays]
 const CEILINGS = {

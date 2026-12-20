@@ -1,5 +1,5 @@
 "use strict";
-// sdk.read.skillMethods lists the Thieving stalls TSPS plays (Stalls.Thieving STALLS) as loc methods: what to click (Steal-from on the
+// sdk.data.server.skillMethods lists the Thieving stalls TSPS plays (Stalls.Thieving STALLS) as loc methods: what to click (Steal-from on the
 // stall), the level, the XP and what a theft gives, so a script finds the Wiki's 5-25 bakery and 25-50 fruit stall methods.
 const test = require("node:test");
 const assert = require("node:assert/strict");
@@ -7,7 +7,7 @@ const { scenario } = require("./helpers/scenario.cjs");
 
 test("skillMethods: Thieving lists the stalls with Steal-from, their level, XP and loot; one row per name", async (t) => {
   const bot = await scenario(t, { at: [3222, 3218, 0] });
-  const { result } = await bot.run(async (sdk) => sdk.read.skillMethods({ skill: "thieving" }).filter((m) => m.at?.option === "Steal-from"), { maxTicks: 5 });
+  const { result } = await bot.run(async (sdk) => sdk.data.server.skillMethods({ skill: "thieving" }).filter((m) => m.at?.option === "Steal-from"), { maxTicks: 5 });
   const named = (name) => result.find((m) => m.name.toLowerCase() === name.toLowerCase());
   const bakery = named("Bakery stall");
   assert.deepEqual([bakery.kind, bakery.level, bakery.xp, bakery.at.locs, bakery.at.npcs], ["gather", 5, 16, ["Bakery stall"], []]);
@@ -35,7 +35,7 @@ test("skillMethods: Thieving lists the stalls with Steal-from, their level, XP a
     for (const id of row.at.locIds) assert.equal((byLoc.get(id) ?? STALLS.get(ObjectDefinition.forId(id).getName())).xp, row.xp, row.name + " at loc " + id);
   }
   // Thieving is a members skill (FreeToPlay MEMBERS_SKILLS): every Thieving row says so, pickpocketing too.
-  const { result: all } = await bot.run(async (sdk) => sdk.read.skillMethods({ skill: "thieving" }), { maxTicks: 5 });
+  const { result: all } = await bot.run(async (sdk) => sdk.data.server.skillMethods({ skill: "thieving" }), { maxTicks: 5 });
   assert.ok(all.some((m) => m.at?.option === "Pickpocket"));
   assert.ok(all.every((m) => m.members === true), "every Thieving row is members");
   const src = require("node:fs").readFileSync(require("node:path").join(__dirname, "../plugins/modes/FreeToPlay.plugin.js"), "utf8");
@@ -44,7 +44,7 @@ test("skillMethods: Thieving lists the stalls with Steal-from, their level, XP a
 
 test("skillMethods: a stall row says who catches a thief there, as caughtStealing reads it (owners, guards, radius, the baker's safe spot)", async (t) => {
   const bot = await scenario(t, { at: [3222, 3218, 0] });
-  const { result } = await bot.run(async (sdk) => sdk.read.skillMethods({ skill: "thieving" }).filter((m) => m.at?.option === "Steal-from"), { maxTicks: 5 });
+  const { result } = await bot.run(async (sdk) => sdk.data.server.skillMethods({ skill: "thieving" }).filter((m) => m.at?.option === "Steal-from"), { maxTicks: 5 });
   const named = (name) => result.find((m) => m.name === name);
   const { STALLS, WATCH } = require("../plugins/skills/thieving/Stalls.Thieving");
   // Keldagrim's Black Guards and Ardougne's market Guards catch thieves at any stall; the fishmonger's stall adds its thief.

@@ -5,7 +5,7 @@
   "reconciledCommit": "c75ebb0debb309374468850961d6f530ce20a52f",
   "reconciledRevision": 241,
   "checkedAgainstCacheTarget": "osrs-243_2026-12-09",
-  "scopeNotes": "Formalizes open Issue #590 (123 OSRS packet types compared against ~4,300 RSProx recordings, rev 223-239) and documented engine/client parity invariants. States follow the same anti-false-green rules as docs/progress/osrs-progress.json: rsprox-partial requires explicit evidenceRefs citing live captures; rsprox-full requires both evidenceRefs and an audit object.",
+  "scopeNotes": "Formalizes open Issue #590 (123 OSRS packet types compared against ~4,300 RSProx recordings, rev 223-239) and documented engine/client parity invariants. States follow the same anti-false-green rules as docs/progress/osrs-progress.json: rsprox-partial requires at least one rsprox:<recording-id> citation in evidenceRefs; rsprox-full requires both a recording ID and an audit object.",
   "entries": [
     {
       "id": "proto-interaction-mode",
@@ -47,13 +47,13 @@
       "id": "proto-obj-enabled-ops",
       "group": "protocol-merged",
       "name": "obj_enabled_ops",
-      "state": "rsprox-partial",
+      "state": "unverified",
       "issueRef": "#590",
       "prRefs": ["#2962"],
       "docs": [],
-      "evidenceRefs": ["issue#590:1279-captured-updates"],
-      "summary": "Per-stack/per-viewer operation masks, browser menus, action validation, and native gateway translation merged in #2962.",
-      "remainingGap": "All 1,279 captured updates inspected in #2962 enabled all five actions; restricted-op live consumers still need captures."
+      "evidenceRefs": [],
+      "summary": "Per-stack/per-viewer operation masks, browser menus, action validation, and native gateway translation merged in #2962 (#590 mentions 1,279 captured updates without citing specific recording IDs).",
+      "remainingGap": "Cite specific qualifying recording IDs (especially any restricted-op live consumers) before promoting to rsprox-partial."
     },
     {
       "id": "proto-trigger-ondialogabort",
@@ -83,13 +83,13 @@
       "id": "proto-npc-anim-spotanim-specific",
       "group": "protocol-merged",
       "name": "npc_anim_specific / npc_spotanim_specific",
-      "state": "rsprox-partial",
+      "state": "unverified",
       "issueRef": "#590",
       "prRefs": ["#2945"],
       "docs": [],
-      "evidenceRefs": ["issue#590:captured-vale-totems-transitions"],
-      "summary": "Viewer-local NPC anim/spotanim effects and captured Vale Totems transitions merged in #2945.",
-      "remainingGap": "Not every quest cinematic consumer has been audited or converted to viewer-local packets."
+      "evidenceRefs": [],
+      "summary": "Viewer-local NPC anim/spotanim effects and Vale Totems transitions merged in #2945 (#590 mentions captured Vale Totems transitions without citing specific recording IDs).",
+      "remainingGap": "Cite specific qualifying recording IDs and audit remaining quest cinematic consumers before promoting to rsprox-partial."
     },
     {
       "id": "proto-npc-headicon-specific",
@@ -131,13 +131,13 @@
       "id": "proto-cam-core",
       "group": "protocol-merged",
       "name": "cam_moveto_cycles / cam_lookat_cycles / cam_moveto_arc / cam_unlock / cam_target",
-      "state": "rsprox-partial",
+      "state": "unverified",
       "issueRef": "#590",
       "prRefs": [],
       "docs": ["docs/f2p-camera-parity.md"],
       "evidenceRefs": ["docs/f2p-camera-parity.md"],
-      "summary": "Equivalent server/browser/native paths exist and 23 F2P quest camera tracks were audited against recordings.",
-      "remainingGap": "cam_target tile gliding is approximated by immediate tile targeting in the native gateway; unrecorded quest branches still lack captures."
+      "summary": "Equivalent server/browser/native paths exist and docs/f2p-camera-parity.md summarizes 23 F2P quest camera audits (specific recording IDs live on per-quest pages rather than in that overview doc).",
+      "remainingGap": "Cite specific qualifying recording IDs before promoting to rsprox-partial; cam_target tile gliding is approximated in the native gateway and unrecorded quest branches still lack captures."
     },
     {
       "id": "proto-loc-merge",

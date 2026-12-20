@@ -62,7 +62,7 @@ export function deriveSearchHints(category, item, monsterIndex) {
   if (category === 'Bosses') {
     const matched = monsterIndex.get(key);
     if (matched && matched.length > 0) {
-      return matched.slice(0, 8).map(id => `npc:${id}`);
+      return matched.map(id => `npc:${id}`);
     }
   }
 

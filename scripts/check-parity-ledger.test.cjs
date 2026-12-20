@@ -388,8 +388,8 @@ test('refresh-parity-ledger helpers parse Wiki Changes dates, build search condi
     { type: 14, query: 'Fractured Archive' },
     { type: 4, query: 'Your cannon' },
   ]);
-  const eightHints = Array.from({ length: 8 }, (_, i) => `npc:${1000 + i}`);
-  assert.equal(buildSearchConditions(eightHints).length, 8);
+  const nineHints = Array.from({ length: 9 }, (_, i) => `npc:${1000 + i}`);
+  assert.equal(buildSearchConditions(nineHints).length, 9);
   for (const [bad, pattern] of [
     [[], /non-empty array/],
     [['npc:Vorkath'], /requires a non-negative integer id/],
@@ -403,7 +403,6 @@ test('refresh-parity-ledger helpers parse Wiki Changes dates, build search condi
     [['message:'], /requires single-line non-empty text/],
     [['message:line1\nline2'], /requires single-line non-empty text/],
     [['no-colon'], /expected "<prefix>:<value>"/],
-    [Array.from({ length: 9 }, (_, i) => `npc:${1000 + i}`), /maximum supported per query is 8/],
   ]) {
     assert.throws(() => buildSearchConditions(bad), pattern, `buildSearchConditions should reject ${JSON.stringify(bad)}`);
   }
@@ -516,7 +515,7 @@ test('CLI rejects unknown flags with exit code 2', () => {
   );
 });
 
-test('validator rejects unparseable searchHints and >8 searchHints, and queryRsprox throws without fetching', async () => {
+test('validator rejects unparseable searchHints, allows >8 valid hints for chunked refresh, and queryRsprox throws without fetching', async () => {
   const { validateLedger } = await import(checkerUrl);
   const { queryRsprox } = await import(refreshUrl);
 
@@ -531,7 +530,6 @@ test('validator rejects unparseable searchHints and >8 searchHints, and queryRsp
     ['text:   '],
     ['message:'],
     ['foo:123'],
-    Array.from({ length: 9 }, (_, i) => `npc:${8060 + i}`),
   ];
   for (const hints of badHintLists) {
     const dir = makeFixture(({ parity, generated }) => {
@@ -539,10 +537,21 @@ test('validator rejects unparseable searchHints and >8 searchHints, and queryRsp
       generated.items['Bosses/Sample Boss'].publicArchive.query = hints.join(' OR ');
     });
     try {
-      assert.throws(() => validateLedger({ repoRoot: dir }), /searchHints: 1-8 typed hints required/, `validator should reject ${JSON.stringify(hints)}`);
+      assert.throws(() => validateLedger({ repoRoot: dir }), /searchHints: non-empty array of valid typed hints required/, `validator should reject ${JSON.stringify(hints)}`);
     } finally {
       fs.rmSync(dir, { recursive: true, force: true });
     }
+  }
+
+  const nineHints = Array.from({ length: 9 }, (_, i) => `npc:${8060 + i}`);
+  const dNine = makeFixture(({ parity, generated }) => {
+    parity.searchHints = nineHints;
+    generated.items['Bosses/Sample Boss'].publicArchive.query = nineHints.join(' OR ');
+  });
+  try {
+    assert.doesNotThrow(() => validateLedger({ repoRoot: dNine }));
+  } finally {
+    fs.rmSync(dNine, { recursive: true, force: true });
   }
 
   let fetchCalls = 0;
@@ -561,7 +570,7 @@ test('schema.json stays in sync with validator exported constants', async () => 
   assert.deepEqual(schema.$defs.parityState.enum, [...mod.VALID_STATES]);
   assert.deepEqual(schema.$defs.provenance.enum, [...mod.VALID_PROVENANCE]);
   assert.deepEqual(schema.$defs.targetMode.enum, [...mod.VALID_TARGET_MODES]);
-  assert.equal(schema.properties.searchHints.maxItems, mod.MAX_SEARCH_HINTS);
+  assert.equal(schema.properties.searchHints.maxItems, undefined);
   assert.equal(schema.properties.searchHints.items.pattern, mod.SEARCH_HINT_RE.source);
 });
 
@@ -584,8 +593,18 @@ test('seed-parity-ledger keeps done tasks unverified, infers modes, excludes unc
   const monsterIdx = buildMonsterNameIndex({
     5862: { name: 'Cerberus' },
     5863: { name: 'Cerberus' },
+    9425: { name: 'The Nightmare' },
+    9426: { name: 'The Nightmare' },
+    9427: { name: 'The Nightmare' },
+    9428: { name: 'The Nightmare' },
+    9429: { name: 'The Nightmare' },
+    9430: { name: 'The Nightmare' },
+    9431: { name: 'The Nightmare' },
+    9432: { name: 'The Nightmare' },
+    9433: { name: 'The Nightmare' },
   });
   assert.deepEqual(deriveSearchHints('Bosses', { name: 'Cerberus' }, monsterIdx), ['npc:5862', 'npc:5863']);
+  assert.equal(deriveSearchHints('Bosses', { name: 'The Nightmare' }, monsterIdx).length, 9);
   assert.deepEqual(deriveSearchHints('Minigames', { name: "Emir's Arena (Duel Arena)" }, monsterIdx), ["text:Emir's Arena"]);
 
   const seeded = buildSeededParity(
@@ -686,6 +705,9 @@ test('validates protocol-and-engine.json schema and enforces anti-false-green ev
   const dBadGroup = makeFixture();
   const dBadDoc = makeFixture();
   const dPartialNoEvidence = makeFixture();
+  const dPartialFreeText = makeFixture();
+  const dPartialDocOnly = makeFixture();
+  const dPartialRecordingOk = makeFixture();
   const dFullNoAudit = makeFixture();
   try {
     fs.writeFileSync(path.join(dOk, 'docs', 'parity', 'protocol-and-engine.json'), `${JSON.stringify(validProto, null, 2)}\n`);
@@ -705,7 +727,25 @@ test('validates protocol-and-engine.json schema and enforces anti-false-green ev
     const partialNoEvidence = structuredClone(validProto);
     partialNoEvidence.entries[0].state = 'rsprox-partial';
     fs.writeFileSync(path.join(dPartialNoEvidence, 'docs', 'parity', 'protocol-and-engine.json'), `${JSON.stringify(partialNoEvidence, null, 2)}\n`);
-    assert.throws(() => validateLedger({ repoRoot: dPartialNoEvidence }), /rsprox-partial requires non-empty evidenceRefs/);
+    assert.throws(() => validateLedger({ repoRoot: dPartialNoEvidence }), /rsprox-partial requires at least one rsprox:<recording-id>/);
+
+    const partialFreeText = structuredClone(validProto);
+    partialFreeText.entries[0].state = 'rsprox-partial';
+    partialFreeText.entries[0].evidenceRefs = ['x'];
+    fs.writeFileSync(path.join(dPartialFreeText, 'docs', 'parity', 'protocol-and-engine.json'), `${JSON.stringify(partialFreeText, null, 2)}\n`);
+    assert.throws(() => validateLedger({ repoRoot: dPartialFreeText }), /expected rsprox:<recording-id> or existing repo doc path/);
+
+    const partialDocOnly = structuredClone(validProto);
+    partialDocOnly.entries[0].state = 'rsprox-partial';
+    partialDocOnly.entries[0].evidenceRefs = ['docs/sample.md'];
+    fs.writeFileSync(path.join(dPartialDocOnly, 'docs', 'parity', 'protocol-and-engine.json'), `${JSON.stringify(partialDocOnly, null, 2)}\n`);
+    assert.throws(() => validateLedger({ repoRoot: dPartialDocOnly }), /rsprox-partial requires at least one rsprox:<recording-id>/);
+
+    const partialRecordingOk = structuredClone(validProto);
+    partialRecordingOk.entries[0].state = 'rsprox-partial';
+    partialRecordingOk.entries[0].evidenceRefs = ['docs/sample.md', 'rsprox:4288'];
+    fs.writeFileSync(path.join(dPartialRecordingOk, 'docs', 'parity', 'protocol-and-engine.json'), `${JSON.stringify(partialRecordingOk, null, 2)}\n`);
+    assert.doesNotThrow(() => validateLedger({ repoRoot: dPartialRecordingOk }));
 
     const fullNoAudit = structuredClone(validProto);
     fullNoAudit.entries[0].state = 'rsprox-full';
@@ -717,8 +757,49 @@ test('validates protocol-and-engine.json schema and enforces anti-false-green ev
     fs.rmSync(dBadGroup, { recursive: true, force: true });
     fs.rmSync(dBadDoc, { recursive: true, force: true });
     fs.rmSync(dPartialNoEvidence, { recursive: true, force: true });
+    fs.rmSync(dPartialFreeText, { recursive: true, force: true });
+    fs.rmSync(dPartialDocOnly, { recursive: true, force: true });
+    fs.rmSync(dPartialRecordingOk, { recursive: true, force: true });
     fs.rmSync(dFullNoAudit, { recursive: true, force: true });
   }
+});
+
+test('queryRsprox chunks >8 searchHints and deduplicates submissions across chunks', async () => {
+  const { queryRsprox } = await import(refreshUrl);
+  const chunksSeen = [];
+  const chunkedFetch = async (_url, opts) => {
+    const body = JSON.parse(opts.body);
+    chunksSeen.push(body.conditions.length);
+    if (body.conditions.length === 8) {
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({
+          totalResults: 1,
+          totalPages: 1,
+          results: [{ submission: { id: 100, date: 'April 1, 2025', revision: 229, worldActivity: '-' }, matches: 2 }],
+        }),
+      };
+    }
+    return {
+      ok: true,
+      status: 200,
+      json: async () => ({
+        totalResults: 2,
+        totalPages: 1,
+        results: [
+          { submission: { id: 100, date: 'April 1, 2025', revision: 229, worldActivity: '-' }, matches: 5 },
+          { submission: { id: 200, date: 'May 1, 2025', revision: 230, worldActivity: '-' }, matches: 1 },
+        ],
+      }),
+    };
+  };
+  const hints = Array.from({ length: 9 }, (_, i) => `npc:${9425 + i}`);
+  const archive = await queryRsprox(hints, 'normal', { fetchImpl: chunkedFetch, baseDelayMs: 1 });
+  assert.deepEqual(chunksSeen, [8, 1]);
+  assert.equal(archive.totalHits, 2);
+  assert.equal(archive.qualifyingHits, 2);
+  assert.equal(archive.newestQualifyingId, '200');
 });
 
 test('wikiTitleFromUrl and batchQueryWikiRevisions handle fragments, malformed escapes, redirects, missing, and invalid titles', async () => {

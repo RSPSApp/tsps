@@ -5432,7 +5432,7 @@
         "latestChangeDate": "2025-08-20"
       },
       "publicArchive": {
-        "query": "npc:9425 OR npc:9426 OR npc:9427 OR npc:9428 OR npc:9429 OR npc:9430 OR npc:9431 OR npc:9432",
+        "query": "npc:9425 OR npc:9426 OR npc:9427 OR npc:9428 OR npc:9429 OR npc:9430 OR npc:9431 OR npc:9432 OR npc:9433",
         "totalHits": 9,
         "qualifyingHits": 0,
         "newestQualifyingId": null,

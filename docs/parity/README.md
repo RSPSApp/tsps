@@ -46,7 +46,7 @@ Following review feedback on avoiding a second hand-maintained inventory:
    - Both `scripts/check-content-progress.mjs` and the `rsps.app/progress` frontend parser ignore
      optional extra fields on items, so existing scoring and website rendering stay unchanged.
    - Human-maintained fields inside `item.parity` are limited to what genuinely requires judgment:
-     `searchHints` (1–8 typed hints: integer NPC/LOC/varbit/interface ids or non-empty `message:`/`text:` queries), `aspects[]` (`unimplemented`,
+     `searchHints` (typed hints: integer NPC/LOC/varbit/interface ids or single-line non-empty `message:`/`text:` queries; >8 hints are chunked in batches of 8 during refresh), `aspects[]` (`unimplemented`,
      `unverified`, `wiki-verified`, `rsprox-partial`, `rsprox-full` with `audit`, `known-divergence`,
      `stale`, observed captures, and explicit `uncovered` gaps), `wikiConflicts`, and player
      `captureRequest.steps`.

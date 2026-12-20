@@ -7,9 +7,9 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const ASPECT_ID_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const RECORDING_ID_RE = /^(?:(?:\d{3}\/)?[0-9]{1,8}|local [0-9T-]{8,20}|unnumbered-local:[a-z0-9-]+)$/;
+const PROTOCOL_RSPROX_REF_RE = /^rsprox:(?:(?:\d{3}\/)?[0-9]{1,8}|local [0-9T-]{8,20}|unnumbered-local:[a-z0-9-]+)$/;
 export const SEARCH_HINT_RE =
   /^(?:(?:message|text):.*\S.*|(?:npc|obj|loc|mapsquare|varp|varbit|interface|seq|spotanim|midi|synth|jingle|clientscript|ambience):\d+)$/;
-export const MAX_SEARCH_HINTS = 8;
 const PUBLIC_NUMERIC_ID_RE = /^[0-9]{1,8}$/;
 const COMMIT_SHA_RE = /^[0-9a-f]{40}$/;
 const CACHE_TARGET_RE = /^osrs-\d+_\d{4}-\d{2}-\d{2}$/;
@@ -372,16 +372,31 @@ function validateProtocolAndEngine(proto, currentCacheTarget, pathChecker) {
       Array.isArray(entry.evidenceRefs) && entry.evidenceRefs.every(r => typeof r === 'string' && r.trim().length > 0),
       `${label}.evidenceRefs: array of non-empty strings required`,
     );
+    let hasRsproxRecordingRef = false;
+    for (let i = 0; i < entry.evidenceRefs.length; i += 1) {
+      const ref = entry.evidenceRefs[i];
+      if (PROTOCOL_RSPROX_REF_RE.test(ref)) {
+        hasRsproxRecordingRef = true;
+      } else {
+        pathChecker.assertExists(ref, `${label}.evidenceRefs[${i}] (expected rsprox:<recording-id> or existing repo doc path)`);
+      }
+    }
     if (entry.audit !== undefined) {
       assertExactKeys(entry.audit, ['ref', 'date'], `${label}.audit`);
       assert.ok(typeof entry.audit.ref === 'string' && entry.audit.ref.trim().length > 0, `${label}.audit.ref: required`);
       assertIsoDate(entry.audit.date, `${label}.audit.date`);
     }
     if (entry.state === 'rsprox-partial') {
-      assert.ok(entry.evidenceRefs.length > 0, `${label}: rsprox-partial requires non-empty evidenceRefs citing capture evidence`);
+      assert.ok(
+        hasRsproxRecordingRef,
+        `${label}: rsprox-partial requires at least one rsprox:<recording-id> entry in evidenceRefs`,
+      );
     }
     if (entry.state === 'rsprox-full') {
-      assert.ok(entry.evidenceRefs.length > 0, `${label}: rsprox-full requires non-empty evidenceRefs`);
+      assert.ok(
+        hasRsproxRecordingRef,
+        `${label}: rsprox-full requires at least one rsprox:<recording-id> entry in evidenceRefs`,
+      );
       assert.ok(entry.audit !== undefined, `${label}: rsprox-full requires an audit object {ref, date}`);
     }
     assert.ok(typeof entry.summary === 'string' && entry.summary.trim().length > 0, `${label}.summary: required`);
@@ -469,9 +484,8 @@ export function validateLedger({ repoRoot, progressPath, generatedIndexPath, cen
       assert.ok(
         Array.isArray(parity.searchHints) &&
           parity.searchHints.length > 0 &&
-          parity.searchHints.length <= MAX_SEARCH_HINTS &&
           parity.searchHints.every(h => typeof h === 'string' && SEARCH_HINT_RE.test(h)),
-        `${key}.parity.searchHints: 1-${MAX_SEARCH_HINTS} typed hints required (integer id for id prefixes, e.g. 'npc:13685', or non-empty 'message:'/'text:')`,
+        `${key}.parity.searchHints: non-empty array of valid typed hints required (integer id for id prefixes, e.g. 'npc:13685', or single-line non-empty 'message:'/'text:')`,
       );
       assert.ok(
         typeof parity.verifiedCommit === 'string' && COMMIT_SHA_RE.test(parity.verifiedCommit),

@@ -448,6 +448,7 @@ module.exports = function registerVampyreSlayerQuest(api) {
     onReward: reward,
   });
   api.persistAttribute(MORGAN_GREET_ATTR, false);
+  api.persistAttribute(HARLOW_GREET_ATTR, false);
   api.persistAttribute(MORGAN_LEGENDS_ATTRIBUTE, false);
   api.persistAttribute(BEER_GIVEN_ATTRIBUTE, false);
   api.persistAttribute(STAKE_RECEIVED_ATTRIBUTE, false);

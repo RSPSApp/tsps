@@ -148,7 +148,7 @@ test("leaving steps onto the inside corner and crosses back the same way", (t) =
   assert.ok(idsAt(DOOR.x, DOOR.y).includes(11665), "shut again");
 });
 
-test("walking off before the crossing leaves the door shut", (t) => {
+test("moved off the corner before the crossing (a teleport mid-step), the door stays shut", (t) => {
   const f = actor(t, OUTSIDE, 40);
   openDoor(f);
   tick(f, 1);

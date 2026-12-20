@@ -87,32 +87,25 @@ const capeLayerByPriority = (priorities: ArrayLike<number>): Map<number, number>
 
 // Worn items draw decals (a full helm's visor, the Lederhosen top's straps, a platebody's trim)
 // over their base at a higher cache priority. One flat layer per item made the decal z-fight with
-// the base under it (issue 8763), so an item keeps its own priority order within its band, as the
-// torso kit does: the top group at the band's top layer, the rest counting up from its floor. A band
-// has few layers, so with more groups than layers the middle groups share one.
-// A top-layer item packs its groups just under 7 (base 6, decals 7) and the kits it covers drop to
-// its lowest layer, so the hair under a hat or the hand round a hilt never draws through it. A
-// banner's decals (cache priority 10/11) then draw over the hand holding it, as OSRS paints them
-// over the hand kit, which has no per-face priority.
-// A cape's upper groups drop with the head kit, so they stay under a spread helm's base too.
+// the base under it (issue 8763), so an item keeps its own priority order.
+// Body equipment replaces the torso kit and takes its band: the top group at 3, the rest counting up
+// from the legs' layer, the middle groups sharing a layer when there are more groups than layers.
+// A top-layer item (helm, weapon, shield, gloves) stays at layer 7 with the kits, as before, so its
+// base still ties with the hair under a hat, the hand round a hilt and a cape's top group. Only its
+// decal groups lift, each a small step over the one below (Model.faceDecalRanks), so they win
+// against their own base without drawing through the kits and cape around them.
 const TORSO_COMPOSITION_SLOT = 4;
-const HEAD_KIT_SLOT = 8;
-const CAPE_CLOTH_LAYER = 4;
 const BODY_TOP_LAYER = 3; // under the amulet (5) and a cape's cloth (4 and up)
-const WORN_FLOOR_LAYER = 5; // a helm, weapon or shield base stays at or over the amulet
-// Equipment composition slot -> the kit composition slots it covers: a head item the head and jaw,
-// a weapon or shield (a banner or boulder held overhead) also the head and jaw, gloves the arms and hands.
-const KIT_SLOTS_UNDER_WORN: Record<number, number[]> = { 0: [8, 11], 3: [6, 9, 8, 11], 5: [6, 9, 8, 11], 12: [6, 9] };
-const layerByPriority = (
-    priorities: ArrayLike<number>,
-    floor: number,
-    top: number,
-    underTop = false,
-): Map<number, number> => {
+export const MAX_DECAL_RANK = 3;
+const layerByPriority = (priorities: ArrayLike<number>, floor: number, top: number): Map<number, number> => {
     const distinct = [...new Set(Array.from(priorities))].sort((a, b) => a - b);
     const last = distinct.length - 1;
-    const start = underTop ? Math.max(floor, top - last) : floor;
-    return new Map(distinct.map((priority, i) => [priority, i === last ? top : Math.min(start + i, top - 1)]));
+    return new Map(distinct.map((priority, i) => [priority, i === last ? top : Math.min(floor + i, top - 1)]));
+};
+// A top-layer item's distinct priorities in order: the base 0, each decal group one rank up.
+const decalRankByPriority = (priorities: ArrayLike<number>): Map<number, number> => {
+    const distinct = [...new Set(Array.from(priorities))].sort((a, b) => a - b);
+    return new Map(distinct.map((priority, i) => [priority, Math.min(i, MAX_DECAL_RANK)]));
 };
 
 // Phase A: compose body from IdentityKits only (no equipment yet)
@@ -315,8 +308,6 @@ export class PlayerModelLoader {
             faceOffsets.push(offset);
             if (i < modelDatas.length) offset += modelDatas[i].faceCount;
         }
-        // Kit composition slots a spread top-layer item covers, with that item's lowest layer.
-        const kitLayerCaps = new Map<number, number>();
         for (let i = 0; i < modelDatas.length; i++) {
             const faceOffset = faceOffsets[i];
             const faceEnd = faceOffsets[i + 1];
@@ -328,51 +319,21 @@ export class PlayerModelLoader {
                     model.faceRenderLayers[faceOffset + f] = layers.get(priorities[f])!;
                 }
             } else if (layer !== null) {
-                // Body equipment takes the torso's band (it replaces the torso kit); a top-layer
-                // item (helm, weapon, shield, gloves) keeps its decals over its base. Other layers
-                // (legs, boots, the amulet) stay flat.
+                model.faceRenderLayers.fill(layer, faceOffset, faceEnd);
+                if (!priorities || i < kitModelCount) continue;
                 const slot = modelCompositionSlots[i];
-                const layers = !priorities || i < kitModelCount ? null
-                    : layer === LEGS_RENDER_LAYER && slot === TORSO_COMPOSITION_SLOT ? layerByPriority(priorities, layer, BODY_TOP_LAYER)
-                    : layer === 7 ? layerByPriority(priorities, WORN_FLOOR_LAYER, 7, true) : null;
-                if (layers && layers.size > 1) {
-                    for (let f = 0; f < priorities!.length; f++) {
-                        model.faceRenderLayers[faceOffset + f] = layers.get(priorities![f])!;
+                if (layer === LEGS_RENDER_LAYER && slot === TORSO_COMPOSITION_SLOT) {
+                    const layers = layerByPriority(priorities, layer, BODY_TOP_LAYER);
+                    for (let f = 0; f < priorities.length; f++) {
+                        model.faceRenderLayers[faceOffset + f] = layers.get(priorities[f])!;
                     }
-                    const lowest = Math.min(...layers.values());
-                    for (const kitSlot of KIT_SLOTS_UNDER_WORN[slot] ?? []) {
-                        kitLayerCaps.set(kitSlot, Math.min(lowest, kitLayerCaps.get(kitSlot) ?? 7));
+                } else if (layer === 7) {
+                    const ranks = decalRankByPriority(priorities);
+                    if (ranks.size < 2) continue;
+                    model.faceDecalRanks ??= new Uint8Array(model.faceCount);
+                    for (let f = 0; f < priorities.length; f++) {
+                        model.faceDecalRanks[faceOffset + f] = ranks.get(priorities[f])!;
                     }
-                } else model.faceRenderLayers.fill(layer, faceOffset, faceEnd);
-            }
-        }
-        // A hat that leaves the hair showing, or a weapon in a bare hand, has its base under its
-        // decals; the kit under it drops to that base so the two tie as before instead of the kit
-        // drawing through the item.
-        for (let i = 0; i < kitModelCount; i++) {
-            const cap = kitLayerCaps.get(modelCompositionSlots[i]);
-            if (cap === undefined) continue;
-            for (let f = faceOffsets[i]; f < faceOffsets[i + 1]; f++) {
-                model.faceRenderLayers[f] = Math.min(model.faceRenderLayers[f], cap);
-            }
-        }
-        // A cape's upper groups would otherwise rise over a spread helm's base (a Max cape's 6/7
-        // over a Serpentine helm's 5): keep its top at the head kit's cap, its groups in order
-        // counting down from there, and none under the cloth layer.
-        const headCap = kitLayerCaps.get(HEAD_KIT_SLOT);
-        if (headCap !== undefined && headCap < 7) {
-            for (const i of capeModels) {
-                const upper = new Set<number>();
-                for (let f = faceOffsets[i]; f < faceOffsets[i + 1]; f++) {
-                    if (model.faceRenderLayers[f] > LEGS_RENDER_LAYER) upper.add(model.faceRenderLayers[f]);
-                }
-                const sorted = [...upper].sort((a, b) => a - b);
-                const lowered = new Map(sorted.map((layer, k) => [
-                    layer,
-                    Math.min(layer, Math.max(CAPE_CLOTH_LAYER, headCap - (sorted.length - 1 - k))),
-                ]));
-                for (let f = faceOffsets[i]; f < faceOffsets[i + 1]; f++) {
-                    model.faceRenderLayers[f] = lowered.get(model.faceRenderLayers[f]) ?? model.faceRenderLayers[f];
                 }
             }
         }

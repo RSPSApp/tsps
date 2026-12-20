@@ -124,6 +124,8 @@ mat4 rotationY( in float angle ) {
 void main() {
     PlayerInfo playerInfo = decodePlayerInfo(getDrawId() + u_npcDataOffset);
     Vertex vertex = decodeVertex(a_vertex.x, a_vertex.y, a_vertex.z, u_brightness, playerInfo.hslOverride);
+    uint decalRank = decalRankFromAlpha((a_vertex.z >> 9u) & 0xFFu);
+    if (decalRank > 0u) vertex.color.a = 1.0;
     vertex.pos += vec3(float(a_positionFraction & 1023u), -float((a_positionFraction >> 10u) & 1023u), float((a_positionFraction >> 20u) & 1023u)) / 1024.0;
     if (a_label > 0.5) {
         int texel = (int(a_label + 0.5) - 1) * 3;
@@ -175,6 +177,7 @@ void main() {
     vec4 depthLayerPos = actorFloorViewPos(viewPos, groundedPos, playerInfo.plane, u_modelYOffset,
         u_worldEntityTransform * u_viewMatrix, u_projectionMatrix);
     applyPriorityDepthBias(depthLayerPos, vertex.priority);
+    depthLayerPos.z += float(decalRank) * DECAL_RANK_BIAS;
     vec4 depthLayerClipPos = u_projectionMatrix * depthLayerPos;
     gl_Position = u_projectionMatrix * viewPos;
     gl_Position.z = depthLayerClipPos.z * gl_Position.w / depthLayerClipPos.w;

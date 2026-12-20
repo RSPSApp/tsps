@@ -5,6 +5,8 @@ import { getCacheLoaderFactory } from "../rs/cache/loader/CacheLoaderFactory";
 import { EquipmentSlot } from "../rs/config/player/Equipment";
 import { Gender, PlayerAppearance } from "../rs/config/player/PlayerAppearance";
 import { PlayerModelLoader } from "../rs/config/player/PlayerModelLoader";
+import { decalRankAlpha } from "../render/buffer/ActorNormals";
+import { readFileSync } from "node:fs";
 import { loadCache, loadCacheInfos, loadCacheList } from "../scripts/cache/load-util";
 
 // Issue 1884: a skillcape showed the legs through its hem and the lining through its emblem,
@@ -115,45 +117,38 @@ assert.ok(loader.buildStaticModelFromEquipment(female, strengthCapeEquip), "the 
 
 // Issue 8763: a full helm's visor and the Lederhosen top's straps are decal faces drawn over the
 // base at a higher cache priority. One flat layer per item made them z-fight with the base.
-const wornLayers = (slot: EquipmentSlot, itemId: number) => {
+const build = (items: Array<[EquipmentSlot, number]>) => {
     const equip = new Array(14).fill(-1);
-    equip[slot] = itemId;
-    const model = loader.buildStaticModelFromEquipment(appearance, equip)!;
-    const obj = objTypeLoader.load(itemId);
-    const parts = [obj.maleModel, obj.maleModel1, obj.maleModel2]
-        .filter((id) => id !== -1)
-        .map((id) => modelLoader.getModel(id)!);
-    let start = model.faceCount - parts.reduce((sum, part) => sum + part.faceCount, 0);
-    return parts.map((part) => {
-        const byPriority = new Map<number, Set<number>>();
-        for (let f = 0; f < part.faceCount; f++) {
-            const priority = part.faceRenderPriorities?.[f] ?? -1;
-            if (!byPriority.has(priority)) byPriority.set(priority, new Set());
-            byPriority.get(priority)!.add(model.faceRenderLayers![start + f]);
-        }
-        start += part.faceCount;
-        return [...byPriority].sort((a, b) => a[0] - b[0]).map(([priority, layers]) => [priority, [...layers]]);
-    });
+    for (const [slot, itemId] of items) equip[slot] = itemId;
+    return loader.buildStaticModelFromEquipment(appearance, equip)!;
 };
-// Adamant full helm: 149 base faces at priority 6, the 8 visor faces at 7.
-assert.deepEqual(wornLayers(EquipmentSlot.HEAD, 1161), [[[6, [6]], [7, [7]]]], "full helm visor sits a layer over the helm");
-
-// An item whose base drops under its decals takes the kits it covers down with it: the hair under a
-// Robin Hood hat, the arms and hands holding a weapon, must never draw through the item's base.
-const kitLayersUnder = (slot: EquipmentSlot, itemId: number, parts: number[]) => {
-    const equip = new Array(14).fill(-1);
-    equip[slot] = itemId;
-    const model = loader.buildStaticModelFromEquipment(appearance, equip)!;
+const partsOf = (itemId: number) => {
     const obj = objTypeLoader.load(itemId);
-    const itemFaces = [obj.maleModel, obj.maleModel1, obj.maleModel2]
-        .filter((id) => id !== -1)
-        .reduce((sum, id) => sum + modelLoader.getModel(id)!.faceCount, 0);
-    const itemLayers = model.faceRenderLayers!.subarray(model.faceCount - itemFaces);
-    // An item hides the kits named by its wearpos2/wearpos3 composition slots (head 8, jaw 11,
-    // arms 6, hands 9); walk the kits the loader kept, in part order.
+    return [obj.maleModel, obj.maleModel1, obj.maleModel2].filter((id) => id !== -1).map((id) => modelLoader.getModel(id)!);
+};
+const facesOf = (itemId: number) => partsOf(itemId).reduce((sum, part) => sum + part.faceCount, 0);
+// Per model part of the item: [cache priority, [layers], [decal ranks]], the item's faces starting at start.
+const byPriority = (model: ReturnType<typeof build>, itemId: number, start: number) => partsOf(itemId).map((part) => {
+    const groups = new Map<number, [Set<number>, Set<number>]>();
+    for (let f = 0; f < part.faceCount; f++, start++) {
+        const priority = part.faceRenderPriorities?.[f] ?? -1;
+        if (!groups.has(priority)) groups.set(priority, [new Set(), new Set()]);
+        groups.get(priority)![0].add(model.faceRenderLayers![start]);
+        groups.get(priority)![1].add(model.faceDecalRanks?.[start] ?? 0);
+    }
+    return [...groups].sort((x, y) => x[0] - y[0]).map(([priority, [layers, ranks]]) => [priority, [...layers], [...ranks]]);
+});
+const wornLayers = (slot: EquipmentSlot, itemId: number) => {
+    const model = build([[slot, itemId]]);
+    return byPriority(model, itemId, model.faceCount - facesOf(itemId));
+};
+// Kit faces by body part (0 head, 1 jaw, 3 arms, 4 hands), skipping kits the items hide.
+const kitLayers = (model: ReturnType<typeof build>, itemIds: number[], parts: number[]) => {
     const kitPartOfSlot: Record<number, number> = { 4: 2, 6: 3, 7: 5, 8: 0, 9: 4, 10: 6, 11: 1 };
-    const hidden = new Set([obj.wearPos2, obj.wearPos3].map((s) => kitPartOfSlot[s]).filter((p) => p !== undefined));
-    for (const part of parts) assert.ok(!hidden.has(part), `item ${itemId} must leave kit part ${part} showing`);
+    const hidden = new Set(itemIds.flatMap((id) => {
+        const obj = objTypeLoader.load(id);
+        return [obj.wearPos2, obj.wearPos3].map((s) => kitPartOfSlot[s]).filter((part) => part !== undefined);
+    }));
     const layers = new Set<number>();
     let offset = 0;
     for (let part = 0; part <= 6; part++) {
@@ -161,67 +156,63 @@ const kitLayersUnder = (slot: EquipmentSlot, itemId: number, parts: number[]) =>
         if (kitId === -1 || hidden.has(part)) continue;
         for (const id of idkTypeLoader.load(kitId).modelIds ?? []) {
             const count = modelLoader.getModel(id)!.faceCount;
-            if (parts.includes(part)) for (let f = offset; f < offset + count; f++) layers.add(model.faceRenderLayers![f]);
+            if (parts.includes(part)) {
+                for (let f = offset; f < offset + count; f++) {
+                    layers.add(model.faceRenderLayers![f]);
+                    assert.equal(model.faceDecalRanks?.[f] ?? 0, 0, "kits carry no decal rank");
+                }
+            }
             offset += count;
         }
     }
-    assert.equal(offset + itemFaces, model.faceCount, `item ${itemId}: kit faces plus item faces make the model`);
-    return { item: new Set(itemLayers), kits: layers };
+    assert.equal(offset + itemIds.reduce((sum, id) => sum + facesOf(id), 0), model.faceCount, "kit faces plus item faces make the model");
+    return [...layers];
 };
-const ROBIN_HOOD_HAT = 2581;
-const robin = kitLayersUnder(EquipmentSlot.HEAD, ROBIN_HOOD_HAT, [0, 1]);
-assert.ok(robin.item.size > 1, "Robin Hood hat keeps its decals over its base");
-assert.ok(Math.max(...robin.kits) <= Math.min(...robin.item), `the head kit stays under the hat's base: kits ${[...robin.kits]}, hat ${[...robin.item]}`);
-const DRAGON_SQ_SHIELD = 1187;
-const shield = kitLayersUnder(EquipmentSlot.SHIELD, DRAGON_SQ_SHIELD, [3, 4]);
-assert.ok(shield.item.size > 1, "Dragon sq shield keeps its decals over its base");
-assert.ok(Math.max(...shield.kits) <= Math.min(...shield.item), `arms and hands stay under the shield's base: kits ${[...shield.kits]}, shield ${[...shield.item]}`);
-// Kits the item does not cover keep layer 7 (a hat leaves the hands alone).
-assert.deepEqual([...kitLayersUnder(EquipmentSlot.HEAD, ROBIN_HOOD_HAT, [3, 4]).kits], [7], "a hat leaves the arm and hand kits at 7");
-// A banner held overhead covers the head: the hair stays under the banner's base.
-const WESTERN_BANNER = 13144;
-const banner = kitLayersUnder(EquipmentSlot.WEAPON, WESTERN_BANNER, [0, 1]);
-assert.ok(banner.item.size > 1, "Western banner keeps its decals over its base");
-assert.ok(Math.max(...banner.kits) <= Math.min(...banner.item), `the head kit stays under the banner's base: kits ${[...banner.kits]}, banner ${[...banner.item]}`);
 
-// A cape's upper groups must not rise over a spread head item's base: equipment merges in slot
-// order, so the helm's faces come before the cape's at the end of the model.
+// Adamant full helm: 149 base faces at priority 6, the 8 visor faces at 7. The helm stays at layer 7
+// with the kits; the visor lifts one decal step over it.
+assert.deepEqual(wornLayers(EquipmentSlot.HEAD, 1161), [[[6, [7], [0]], [7, [7], [1]]]], "full helm visor sits a step over the helm");
+// Karil's coif has four groups: one step each.
+assert.deepEqual(wornLayers(EquipmentSlot.HEAD, 4732)[0].map(([, , ranks]) => ranks), [[0], [1], [2], [3]], "Karil's coif keeps four steps");
+
+// A top-layer item's base keeps tying with what it covers, as before this fix: the hair under a hat,
+// the arms and hands holding a shield or banner, all at layer 7 with the item.
+const ROBIN_HOOD_HAT = 2581;
+const DRAGON_SQ_SHIELD = 1187;
+const WESTERN_BANNER = 13144;
+for (const [slot, itemId, parts] of [
+    [EquipmentSlot.HEAD, ROBIN_HOOD_HAT, [0, 1, 3, 4]],
+    [EquipmentSlot.SHIELD, DRAGON_SQ_SHIELD, [0, 1, 3, 4]],
+    [EquipmentSlot.WEAPON, WESTERN_BANNER, [0, 1, 3, 4]],
+] as Array<[EquipmentSlot, number, number[]]>) {
+    const model = build([[slot, itemId]]);
+    const groups = byPriority(model, itemId, model.faceCount - facesOf(itemId)).flat();
+    assert.ok(groups.length > 1, `item ${itemId} has decal groups`);
+    assert.deepEqual([...new Set(groups.flatMap(([, layers]) => layers as number[]))], [7], `item ${itemId} stays at layer 7`);
+    assert.deepEqual(kitLayers(model, [itemId], parts), [7], `the kits around item ${itemId} stay at layer 7`);
+}
+
+// A spread helm changes nothing around it: a Max cape keeps the layers it has without one, and the
+// arms stay at 7 (lowering the cape under the helm let the arms and the helm's decals through it).
 const SERPENTINE_HELM = 12931;
 const MAX_CAPE = 13280;
-const helmAndCape = () => {
-    const equip = new Array(14).fill(-1);
-    equip[EquipmentSlot.HEAD] = SERPENTINE_HELM;
-    equip[EquipmentSlot.CAPE] = MAX_CAPE;
-    const model = loader.buildStaticModelFromEquipment(appearance, equip)!;
-    const facesOf = (itemId: number) => {
-        const obj = objTypeLoader.load(itemId);
-        return [obj.maleModel, obj.maleModel1, obj.maleModel2].filter((id) => id !== -1).map((id) => modelLoader.getModel(id)!);
-    };
-    const capeParts = facesOf(MAX_CAPE);
-    const capeFaces = capeParts.reduce((sum, part) => sum + part.faceCount, 0);
-    const helmFaces = facesOf(SERPENTINE_HELM).reduce((sum, part) => sum + part.faceCount, 0);
-    const end = model.faceCount;
-    const capeLayerByPriority = new Map<number, Set<number>>();
-    let f = end - capeFaces;
-    for (const part of capeParts) {
-        for (let i = 0; i < part.faceCount; i++, f++) {
-            const priority = part.faceRenderPriorities![i];
-            if (!capeLayerByPriority.has(priority)) capeLayerByPriority.set(priority, new Set());
-            capeLayerByPriority.get(priority)!.add(model.faceRenderLayers![f]);
-        }
-    }
-    return { helm: new Set(model.faceRenderLayers!.subarray(end - capeFaces - helmFaces, end - capeFaces)), cape: capeLayerByPriority };
-};
-const serpentine = helmAndCape();
-assert.ok(serpentine.helm.size > 1, "Serpentine helm keeps its decals over its base");
-const capeTop = Math.max(...[...serpentine.cape.values()].flatMap((layers) => [...layers]));
-assert.ok(capeTop <= Math.min(...serpentine.helm), `the Max cape stays under the Serpentine helm's base: cape ${capeTop}, helm ${[...serpentine.helm]}`);
-// Max cape priorities: 1 (lining), 4, 5. The lining stays with the legs; 5 stays over 4.
-const capeLayer = (priority: number) => [...serpentine.cape.get(priority)!];
-assert.deepEqual(capeLayer(1), [0], "the Max cape lining stays with the legs");
-assert.ok(capeLayer(5)[0] > capeLayer(4)[0], `the Max cape keeps its 4 < 5 order: ${capeLayer(4)} / ${capeLayer(5)}`);
+const capeAlone = build([[EquipmentSlot.CAPE, MAX_CAPE]]);
+const capeWithHelm = build([[EquipmentSlot.HEAD, SERPENTINE_HELM], [EquipmentSlot.CAPE, MAX_CAPE]]);
+const capeGroups = byPriority(capeAlone, MAX_CAPE, capeAlone.faceCount - facesOf(MAX_CAPE));
+assert.deepEqual(capeGroups, [[[1, [0], [0]], [4, [6], [0]], [5, [7], [0]]]], "Max cape: lining with the legs, cloth 6, trim 7");
+assert.deepEqual(byPriority(capeWithHelm, MAX_CAPE, capeWithHelm.faceCount - facesOf(MAX_CAPE)), capeGroups, "a helm leaves the cape's layers alone");
+const helmStart = capeWithHelm.faceCount - facesOf(MAX_CAPE) - facesOf(SERPENTINE_HELM);
+assert.deepEqual(byPriority(capeWithHelm, SERPENTINE_HELM, helmStart), [[[5, [7], [0]], [6, [7], [1]], [7, [7], [2]]]], "Serpentine helm: layer 7, steps 0/1/2");
+assert.deepEqual(kitLayers(capeWithHelm, [SERPENTINE_HELM, MAX_CAPE], [3, 4]), [7], "the arms stay at 7 with a helm and cape");
 
 // Lederhosen top: shirt 2/3/4 spread like the torso kit, under the amulet (5); its arms stay flat.
-assert.deepEqual(wornLayers(EquipmentSlot.BODY, 6180), [[[2, [0]], [3, [1]], [4, [3]]], [[-1, [0]]]], "Lederhosen straps keep their order");
+assert.deepEqual(wornLayers(EquipmentSlot.BODY, 6180), [[[2, [0], [0]], [3, [1], [0]], [4, [3], [0]]], [[-1, [0], [0]]]], "Lederhosen straps keep their order");
+
+// The rank reaches the shaders as opaque vertex alpha 255 - rank; translucent faces keep their alpha.
+assert.deepEqual([decalRankAlpha(0xff, 0), decalRankAlpha(0xff, 1), decalRankAlpha(0xff, 3), decalRankAlpha(0x80, 2)], [0xff, 0xfe, 0xfc, 0x80]);
+for (const file of ["render/shaders/player.vert.glsl", "render/webgpu/shaders/actor.wgsl.ts"]) {
+    const source = readFileSync(new URL(`../${file}`, import.meta.url), "utf8");
+    assert.match(source, /DECAL_RANK_BIAS/, `${file} lifts decal ranks`);
+}
 
 console.log("Player cape layer tests passed");

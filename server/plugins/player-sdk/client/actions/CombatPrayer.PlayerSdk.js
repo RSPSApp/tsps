@@ -1,16 +1,12 @@
 "use strict";
 
-// PlayerActions methods of the `actions` group: Combat and prayer.
-// Installed on PlayerActions.prototype by PlayerActions.PlayerSdk.js, which holds the class, its state and its shared helpers.
+// The `actions` group. One class per core it is installed on (Install.PlayerSdk.js joins them).
+// Topic: Combat and prayer
 
-const { fail, ok } = require("../../PlayerActions.PlayerSdk").shared;
+const { Messages, fail, ok } = require("../../runtime/PlayerActions.PlayerSdk").shared;
 
-class PlayerActionsCombatPrayer {
-  // ---------------------------------------------------------------------------------------
-  // Combat and prayer
-  // ---------------------------------------------------------------------------------------
-
-
+// Installed on PlayerActions by PlayerActions.PlayerSdk.js, which holds the class, its state and its shared helpers.
+class ActionsActionsCombatPrayer {
   /** Attack an NPC (an sdk entry, a name or a pattern); succeeds once the player is fighting it. */
   async attack(target, { timeoutTicks = 10 } = {}) {
     const npc = this._npc(target, "Attack");
@@ -116,4 +112,4 @@ class PlayerActionsCombatPrayer {
   }
 }
 
-module.exports = PlayerActionsCombatPrayer;
+module.exports = { Actions: ActionsActionsCombatPrayer };

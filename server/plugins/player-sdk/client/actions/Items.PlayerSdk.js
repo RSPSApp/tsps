@@ -1,16 +1,12 @@
 "use strict";
 
-// PlayerActions methods of the `actions` group: Items.
-// Installed on PlayerActions.prototype by PlayerActions.PlayerSdk.js, which holds the class, its state and its shared helpers.
+// The `actions` group. One class per core it is installed on (Install.PlayerSdk.js joins them).
+// Topic: Items
 
-const { fail, isRegExp, itemOptions, ok } = require("../../PlayerActions.PlayerSdk").shared;
+const { fail, isRegExp, itemOptions, ok } = require("../../runtime/PlayerActions.PlayerSdk").shared;
 
-class PlayerActionsItems {
-  // ---------------------------------------------------------------------------------------
-  // Items
-  // ---------------------------------------------------------------------------------------
-
-
+// Installed on PlayerActions by PlayerActions.PlayerSdk.js, which holds the class, its state and its shared helpers.
+class ActionsActionsItems {
   /** Pick up an item from the ground, walking to it; succeeds once it is in the inventory. */
   async pickupItem(target, { timeoutTicks = 30 } = {}) {
     const item = target && typeof target === "object" && !isRegExp(target) ? target : this.sdk.client.read.findGroundItem(target);
@@ -91,4 +87,4 @@ class PlayerActionsItems {
   }
 }
 
-module.exports = PlayerActionsItems;
+module.exports = { Actions: ActionsActionsItems };

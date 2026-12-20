@@ -3,12 +3,12 @@
 // The plan's view of the world for drawing PvP kits: whether this is a members world, and the game's static data.
 // The plan may know anything; this is the little the kit draw needs.
 
-const { gameData } = require("../../Data.PlayerSdk");
+const { gameData } = require("../../data/Data.PlayerSdk");
 
 /** The world as the plan sees it, in the grouped shape the kit modules read. */
 function server() {
-  const view = require("../../Handles.PlayerSdk").planView();
-  return { client: { queries: view, read: view }, data: require("../../DataBuckets.PlayerSdk").dataOf() };
+  const view = require("../../host/Handles.PlayerSdk").planView();
+  return { client: { queries: view, read: view }, data: require("../../data/DataBuckets.PlayerSdk").dataOf() };
 }
 
 /** The game's static definitions (item ids, combat level, spells). */

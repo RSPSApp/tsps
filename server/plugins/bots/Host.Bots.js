@@ -14,9 +14,9 @@
 // starts again after a back-off, its status and parameters are kept on the bot, and a run started
 // on the bot from outside (the MCP) holds its script meanwhile (Control.Bots).
 
-const { scriptAction, PARAMS_ATTRIBUTE } = require("../player-sdk/ScriptRuntime.PlayerSdk");
-const { worldServer, ATTR_BOT_OWNER } = require("../player-sdk/Queries.PlayerSdk");
-const { startObjectIndex } = require("../player-sdk/ObjectIndex.PlayerSdk");
+const { scriptAction, PARAMS_ATTRIBUTE } = require("../player-sdk/host/ScriptRuntime.PlayerSdk");
+const { worldServer, ATTR_BOT_OWNER } = require("../player-sdk/runtime/Queries.PlayerSdk");
+const { startObjectIndex } = require("../player-sdk/data/ObjectIndex.PlayerSdk");
 const { spawnBot, isScriptedBot, LOADED_ATTRIBUTE } = require("./Spawn.Bots");
 
 /** Persisted player attributes: the pool a saved bot account belongs to (its script) and its traits (what a plan may pick it by). */
@@ -50,7 +50,7 @@ function refreshScripts() {
 
 /** The script by id, as the SDK's runtime runs it. */
 function scriptById(id) {
-  const { getScript } = require("../player-sdk/Script.PlayerSdk");
+  const { getScript } = require("../player-sdk/runtime/Script.PlayerSdk");
   scripts();
   const script = getScript(id);
   if (!script) throw new Error(`No bot script '${id}'; scripts: ${[...scripts().keys()].join(", ")}`);
@@ -98,8 +98,8 @@ function refreshWorldDefaults(entries) {
   if (host.worldRetreatChance === undefined) host.worldRetreatChance = chance;
   if (chance === host.worldRetreatChance) return;
   host.worldRetreatChance = chance;
-  const { applyLiveParams } = require("../player-sdk/Script.PlayerSdk");
-  const Runner = require("../player-sdk/Runner.PlayerSdk");
+  const { applyLiveParams } = require("../player-sdk/runtime/Script.PlayerSdk");
+  const Runner = require("../player-sdk/runtime/Runner.PlayerSdk");
   for (const entry of entries) {
     const script = entry.playing ? scriptById(entry.playing.script) : entry.script;
     const own = entry.playing ? entry.playing.params : entry.player?.getAttribute?.(PARAMS_ATTRIBUTE) ?? {};
@@ -146,7 +146,7 @@ function newEntry(player, script, params, { home, source, setup }) {
  * time is up or it ends; `entry.playing` says what it plays (the window and the MCP show it).
  */
 function directNext(entry, nowMs) {
-  const { resolveParams } = require("../player-sdk/Script.PlayerSdk");
+  const { resolveParams } = require("../player-sdk/runtime/Script.PlayerSdk");
   const previous = entry.playing ? { ...entry.playing, playedMs: nowMs - entry.playing.since } : null;
   entry.action?.stop?.({ player: entry.player });
   entry.action = null;
@@ -184,7 +184,7 @@ function deploy({ script: scriptId, params = {}, count = 1, at, names = null, pr
   activity = String(source).split(":")[0] === "population" ? "world" : "developer" }) {
   checkActivityAllowed(activity);
   const script = scriptById(scriptId);
-  const { resolveParams } = require("../player-sdk/Script.PlayerSdk");
+  const { resolveParams } = require("../player-sdk/runtime/Script.PlayerSdk");
   const resolved = resolveParams(script, params);
   if (!at) throw new Error("Give a tile to log the bots in at");
   // What the plan hands out (sdk.plan: the script's default plan and the row's own): checked once here,
@@ -299,7 +299,7 @@ function freeName(prefix) {
 function assign(username, scriptId, params = {}) {
   const entry = entryOf(username);
   const script = scriptById(scriptId);
-  const { resolveParams } = require("../player-sdk/Script.PlayerSdk");
+  const { resolveParams } = require("../player-sdk/runtime/Script.PlayerSdk");
   entry.action?.stop?.({ player: entry.player });
   if (entry.script !== script) leaveHook(entry);
   entry.script = script;
@@ -432,7 +432,7 @@ function tickAll() {
   require("./Briefing.Bots").refresh(entries, (args) => require("./Control.Bots").actions.params(args));
   refreshWorldDefaults(entries);
   // A client sees every tick whether or not its player acts: the scene remembers health bars and who faced whom.
-  const scenes = require("../player-sdk/ClientScene.PlayerSdk");
+  const scenes = require("../player-sdk/client/mirror/ClientScene.PlayerSdk");
   for (const entry of entries) if (entry.player) scenes.clientScene(host.api.core, entry.player);
   for (const entry of entries) turn(entry, nowMs);
   walkRunners(nowMs);

@@ -145,7 +145,7 @@ A copy waiting for its trigger takes the new rows and the new trigger. The resul
 board it and take the helm first (`interactLoc(/^Helm$/, "Navigate")`). It plans a route over open water with `sdk.client.queries.planSail(x, y)`
 (a read: waypoints that keep the hull clear of land, or `no-route`), sets the headings, raises the sails if they are down, replans
 when the boat stalls and, with `stop` (default), lowers the sails on arrival. It fails with `not_aboard`, `cant_reach`, `aground`,
-`timeout` or `bad_args`. The planner is `plugins/player-sdk/SeaRoutes.PlayerSdk.js` (tests: `tests/sea-routes.test.cjs`).
+`timeout` or `bad_args`. The planner is `plugins/player-sdk/client/navigation/SeaRoutes.PlayerSdk.js` (tests: `tests/sea-routes.test.cjs`).
 
 ## Building a new script: the shape, and what not to copy
 
@@ -316,7 +316,7 @@ the first task whose `when` holds runs each turn; `tick` is a synchronous functi
 > change its own account. It never makes another player do anything.
 
 - **Enforced at runtime.** `sdk` is bound to the script's own player. Every action
-  (`PLAYER_ACTIONS` in `plugins/player-sdk/Queries.PlayerSdk.js`: `client`, `setup`, `forceChat`,
+  (`PLAYER_ACTIONS` in `plugins/player-sdk/runtime/Queries.PlayerSdk.js`: `client`, `setup`, `forceChat`,
   `queueRoute`, `stopWalking`, `setFollowing`...) throws *"one script = one player's brain"* when
   given another player. World-level code (`worldServer()`: a plugin's event handlers, the Living
   World's director, the plans keeper) may only read. Only the bot host and the agent MCP's server

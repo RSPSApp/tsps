@@ -8,10 +8,10 @@ const { test } = require("node:test");
 require("./helpers/sdk-core.cjs"); // the build's core API, bound for the SDK as PlayerSdk does
 const Control = require("../plugins/bots/Control.Bots");
 const Host = require("../plugins/bots/Host.Bots");
-const { PARAMS_ATTRIBUTE } = require("../plugins/player-sdk/ScriptRuntime.PlayerSdk");
-const Scripts = require("../plugins/player-sdk/Script.PlayerSdk");
-const Runner = require("../plugins/player-sdk/Runner.PlayerSdk");
-const Sandbox = require("../plugins/player-sdk/Sandbox.PlayerSdk");
+const { PARAMS_ATTRIBUTE } = require("../plugins/player-sdk/host/ScriptRuntime.PlayerSdk");
+const Scripts = require("../plugins/player-sdk/runtime/Script.PlayerSdk");
+const Runner = require("../plugins/player-sdk/runtime/Runner.PlayerSdk");
+const Sandbox = require("../plugins/player-sdk/llm/Sandbox.PlayerSdk");
 
 function fakeBot(username, attributes = new Map()) {
   return {

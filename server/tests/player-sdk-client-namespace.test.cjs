@@ -5,7 +5,7 @@
 const assert = require("node:assert/strict");
 const { test } = require("node:test");
 require("../dist/Server").Server.installProductionPathResolver();
-const { PlayerSDK } = require("../plugins/player-sdk/Sdk.PlayerSdk");
+const { PlayerSDK } = require("../plugins/player-sdk/runtime/Sdk.PlayerSdk");
 
 test("sdk.client holds the four groups, and there are no top-level aliases", () => {
   const sdk = Object.create(PlayerSDK.prototype);

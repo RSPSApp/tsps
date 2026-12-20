@@ -2,9 +2,9 @@ const assert = require('node:assert/strict');
 const { clientOf } = require("./helpers/client-fake.cjs");
 const { test } = require('node:test');
 
-const Scripts = require('../plugins/player-sdk/Script.PlayerSdk');
-const Runner = require('../plugins/player-sdk/Runner.PlayerSdk');
-const { scriptAction, PARAMS_ATTRIBUTE, STATUS_ATTRIBUTE } = require('../plugins/player-sdk/ScriptRuntime.PlayerSdk');
+const Scripts = require('../plugins/player-sdk/runtime/Script.PlayerSdk');
+const Runner = require('../plugins/player-sdk/runtime/Runner.PlayerSdk');
+const { scriptAction, PARAMS_ATTRIBUTE, STATUS_ATTRIBUTE } = require('../plugins/player-sdk/host/ScriptRuntime.PlayerSdk');
 const gather = require('../plugins/bots/bot-scripts/GatherScript.plugin.js').script;
 const walkTo = require('../plugins/bots/bot-scripts/WalkToScript.plugin.js').script;
 
@@ -127,7 +127,7 @@ test('the routine action starts the script with the bot\'s parameters and backs 
 });
 
 test('a script whose tasks never wait still lets ticks pass: it cannot stop the server', async () => {
-  const { PlayerSDK } = require('../plugins/player-sdk/Sdk.PlayerSdk');
+  const { PlayerSDK } = require('../plugins/player-sdk/runtime/Sdk.PlayerSdk');
   let tick = 1;
   const abort = new AbortController();
   const raw = new PlayerSDK({ core: { World: { getProcessCycle: () => tick } }, username: 'loop', execution: { signal: abort.signal, gate: null } });
@@ -148,7 +148,7 @@ test('a script whose tasks never wait still lets ticks pass: it cannot stop the 
 });
 
 test('attack waits for the target itself when something else already has the player in combat', async () => {
-  const { PlayerActions } = require('../plugins/player-sdk/PlayerActions.PlayerSdk');
+  const { PlayerActions } = require('../plugins/player-sdk/runtime/PlayerActions.PlayerSdk');
   const npc = { index: 7, name: 'Dragon', options: ['Attack'] };
   const player = { targetIndex: 3, inCombat: true };
   let waits = 0;

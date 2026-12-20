@@ -47,7 +47,7 @@
 // unless the run was started with then="hold". Interjections run beside and hold nothing.
 
 const Host = require("./Host.Bots");
-const { PARAMS_ATTRIBUTE, STATUS_ATTRIBUTE } = require("../player-sdk/ScriptRuntime.PlayerSdk");
+const { PARAMS_ATTRIBUTE, STATUS_ATTRIBUTE } = require("../player-sdk/host/ScriptRuntime.PlayerSdk");
 const { applySetup, describeSetup } = require("../accounts/setup/Setup.AccountSetup");
 const Plan = require("./Startup.Bots").configureDeployment();
 const { registerBotsWindow } = require("./interface/BotsWindow.Bots");
@@ -121,11 +121,11 @@ function assign({ username, script, params }) {
  */
 function setParams({ username, params = {}, replace = false, restart = false }) {
   const entry = Host.entryOf(username);
-  const { resolveParams, applyLiveParams } = require("../player-sdk/Script.PlayerSdk");
+  const { resolveParams, applyLiveParams } = require("../player-sdk/runtime/Script.PlayerSdk");
   const current = entry.player.getAttribute(PARAMS_ATTRIBUTE) ?? {};
   const next = resolveParams(entry.script, replace ? params : { ...current, ...params });
   entry.player.setAttribute(PARAMS_ATTRIBUTE, next);
-  const live = !restart && applyLiveParams(require("../player-sdk/Runner.PlayerSdk").current(entry.player.getUsername()), Host.withWorldDefaults(entry.script, next));
+  const live = !restart && applyLiveParams(require("../player-sdk/runtime/Runner.PlayerSdk").current(entry.player.getUsername()), Host.withWorldDefaults(entry.script, next));
   if (!live) emit("sdk:stop", { username: entry.player.getUsername(), kind: "restart", message: "New parameters" });
   return { ...describe(entry), applied: live ? "live" : "restart" };
 }
@@ -343,7 +343,7 @@ function stopPlan({ id }) {
 
 /** Once the world is up: running plans' kept rows stay full and each run's trigger runs (sdk.plan.start). */
 function startKeeper() {
-  const { worldServer } = require("../player-sdk/Queries.PlayerSdk");
+  const { worldServer } = require("../player-sdk/runtime/Queries.PlayerSdk");
   return Plan.start(worldServer());
 }
 

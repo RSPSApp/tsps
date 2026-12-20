@@ -8,7 +8,7 @@ const { clientOf } = require("./helpers/client-fake.cjs");
 const { test, afterEach } = require("node:test");
 
 require("../dist/Server").Server.installProductionPathResolver();
-const Scripts = require("../plugins/player-sdk/Script.PlayerSdk");
+const Scripts = require("../plugins/player-sdk/runtime/Script.PlayerSdk");
 
 const fakeSdk = () => ({ execution: { status: "running" }, checkpoint: async () => {}, waitForTicks: async () => {} });
 
@@ -60,8 +60,8 @@ test("a stopped run takes nothing live", () => {
 // through the Runner's execution, the same object Control.setParams looks up.
 // ---------------------------------------------------------------------------------------
 
-const Runner = require("../plugins/player-sdk/Runner.PlayerSdk");
-const { startScript, startTurnScript } = require("../plugins/player-sdk/ScriptRuntime.PlayerSdk");
+const Runner = require("../plugins/player-sdk/runtime/Runner.PlayerSdk");
+const { startScript, startTurnScript } = require("../plugins/player-sdk/host/ScriptRuntime.PlayerSdk");
 
 const settle = () => new Promise((resolve) => setImmediate(resolve));
 let botCount = 0;
@@ -219,7 +219,7 @@ test("the host's setParams with a new briefing is applied live to an opted-in sc
   const Control = require("../plugins/bots/Control.Bots");
   const Host = require("../plugins/bots/Host.Bots");
   const Briefing = { PARAM: { type: "json", label: "Briefing from the plan", hidden: true, default: {} } };
-  const { PARAMS_ATTRIBUTE } = require("../plugins/player-sdk/ScriptRuntime.PlayerSdk");
+  const { PARAMS_ATTRIBUTE } = require("../plugins/player-sdk/host/ScriptRuntime.PlayerSdk");
   const seen = [];
   const briefed = liveScript({
     liveParams: true, params: { target: { type: "string", default: "cow" }, briefing: Briefing.PARAM },

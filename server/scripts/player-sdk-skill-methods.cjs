@@ -360,7 +360,7 @@ function build(core) {
   const runesOf = (items) => (items ?? []).filter(Boolean)
     .map((item) => ({ name: itemName(item.getId?.() ?? item.id), count: Number(item.getAmount?.() ?? item.amount ?? 1) }))
     .filter((rune) => rune.name);
-  const Data = require("../plugins/player-sdk/Data.PlayerSdk");
+  const Data = require("../plugins/player-sdk/data/Data.PlayerSdk");
   // The quests a cast needs, as the game checks them: a locked book's (SpellbookLocks: Desert Treasure I for the Ancients), a standard
   // teleport's (the SpellTeleports plugin's QUEST_LOCKED_SPELLS), Watchtower's own (Watchtower.Quest mayCastWatchtower) and Ape Atoll's
   // (King Awowogei's rescue in Recipe for Disaster, the plugin's mayCastApeAtoll; started is enough, so the quest is named).

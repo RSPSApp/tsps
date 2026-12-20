@@ -14,12 +14,12 @@ const { CachePipeline } = require("../dist/game/cache/CachePipeline");
 before(() => CachePipeline.initialize(path.resolve(__dirname, "..")));
 const Host = require("../plugins/bots/Host.Bots");
 const Control = require("../plugins/bots/Control.Bots");
-const Scripts = require("../plugins/player-sdk/Script.PlayerSdk");
+const Scripts = require("../plugins/player-sdk/runtime/Script.PlayerSdk");
 const Fighter = require("../plugins/bots/bot-scripts/pvp-fighter/Fighter.BotScripts");
 const Gear = require("../plugins/bots/bot-scripts/pvp-fighter/Gear.BotScripts");
 const Movement = require("../plugins/bots/bot-scripts/pvp-fighter/Movement.BotScripts");
-const { PARAMS_ATTRIBUTE } = require("../plugins/player-sdk/ScriptRuntime.PlayerSdk");
-const Runner = require("../plugins/player-sdk/Runner.PlayerSdk");
+const { PARAMS_ATTRIBUTE } = require("../plugins/player-sdk/host/ScriptRuntime.PlayerSdk");
+const Runner = require("../plugins/player-sdk/runtime/Runner.PlayerSdk");
 const pvpFighter = require("../plugins/bots/bot-scripts/PvpFighterScript.plugin").script;
 const BotsPlugin = require("../plugins/bots/Bots.plugin");
 

@@ -27,7 +27,7 @@ copies the shape of [rs-sdk](https://github.com/MaxBittker/rs-sdk)'s two layers 
 | **`sdk.client.write.*`** | Raw writes: every click, one client message each (`sdk.client.write.useItem(slot, option)`) |
 | **`sdk.client.queries.*`** | Derived reads: `canAttack`, `maxHit`, `findPath`, `planTravel`, `bestTool`... computed from reads only |
 | **`sdk.client.actions.*`** | Derived writes: whole actions (`walkTo`, `interactLoc`, `openBank`...) returning `{ success, message }`, and the waits (`waitForTicks`, `waitForCondition`, `checkpoint`...) |
-| **`sdk.client.read.*` and `sdk.client.queries.*`** | **What a client sees** (`sdk.client.read.location(handle)`, `sdk.client.read.inventory(handle)`, `sdk.client.read.hitpoints(handle)`, `sdk.client.queries.canAttack(handle)`). There is **no `sdk.server`**. Scripts use these and nothing more; they throw nothing for being someone else's, and a script's actions act only on its own player (**one script = one player's brain**, see [agents/bot-scripts.md](agents/bot-scripts.md#the-principle-one-script--one-players-brain)). Facts no client could know are not here: they are plan data (a parameter or a game message), through the briefing a plan writes ([bot-scripts.md](agents/bot-scripts.md#no-hidden-reads-what-a-scripts-client-shows)); no hidden reads remain. Which names are client reads: `CLIENT_READS` in `plugins/player-sdk/Reads.PlayerSdk.js` |
+| **`sdk.client.read.*` and `sdk.client.queries.*`** | **What a client sees** (`sdk.client.read.location(handle)`, `sdk.client.read.inventory(handle)`, `sdk.client.read.hitpoints(handle)`, `sdk.client.queries.canAttack(handle)`). There is **no `sdk.server`**. Scripts use these and nothing more; they throw nothing for being someone else's, and a script's actions act only on its own player (**one script = one player's brain**, see [agents/bot-scripts.md](agents/bot-scripts.md#the-principle-one-script--one-players-brain)). Facts no client could know are not here: they are plan data (a parameter or a game message), through the briefing a plan writes ([bot-scripts.md](agents/bot-scripts.md#no-hidden-reads-what-a-scripts-client-shows)); no hidden reads remain. Which names are client reads: `CLIENT_READS` in `plugins/player-sdk/runtime/Reads.PlayerSdk.js` |
 | **`sdk.admin.*`** | Account administration and server-only reads available to trusted agent code. Scripts never receive this group. |
 | **`sdk.plan.*`** | Plan deployment, triggers, setup and model grants for trusted agent code |
 | **`sdk.llm.*`** | A saved script can ask the model its plan granted. See [model policy](agents/bot-deployment.md#giving-a-bot-an-llm-brain-sdkllm-and-sdkplanbrain). |
@@ -157,7 +157,7 @@ its own floor it uses the long-route planner (`LongRoutePlanner.PlayerSdk.js`, a
 `plan_route`) and opens doors by clicking them. On another floor, or where no walk gets there
 (the goal behind a wall, across water), it travels: `planTravel`'s route, its walking done tile by
 tile and each transport clicked (stairs, ladders, trapdoors, shortcuts, boats), routing around one
-that doesn't take it where the route says. The planner is `plugins/player-sdk/Travel.PlayerSdk.js`,
+that doesn't take it where the route says. The planner is `plugins/player-sdk/client/navigation/Travel.PlayerSdk.js`,
 shared with `travel_to`. A way that needs what the player hasn't got (Agility for a shortcut, a
 quest for a boat) is not taken; when it is the only way, `walkTo` fails with
 `needs_requirements` and lists them. The result's `legs` say what was walked and taken. A
@@ -267,7 +267,7 @@ One code runner serves both callers, in two modes:
 - **Trusted** (the agent MCP): plain `vm` for scoping. It is not a security boundary, and
   does not need to be here.
 - **Sandboxed** (`execute_code` with `sandboxed: true`: code that is not trusted):
-  a separate V8 isolate (`isolated-vm`, `plugins/player-sdk/Sandbox.PlayerSdk.js`) with only `sdk`,
+  a separate V8 isolate (`isolated-vm`, `plugins/player-sdk/llm/Sandbox.PlayerSdk.js`) with only `sdk`,
   `log`, `params` and `state`: no `require`, no files, no network, no timers, no access
   to the server's objects. Memory is capped (64 MB), a synchronous loop is cut off after
   250 ms, and stopping the run disposes of the isolate. SDK calls cross into the
@@ -436,7 +436,7 @@ with [gather_solo](../plugins/bots/plans/solo/gather_solo.json). A named handler
 
 A definition needs an `id`, a display `name` and exactly one of the four styles below.
 Declare inputs in `params`. Keep category, count, starting location, account setup and
-persistence in the plan. The [script validator](../plugins/player-sdk/Script.PlayerSdk.js)
+persistence in the plan. The [script validator](../plugins/player-sdk/runtime/Script.PlayerSdk.js)
 rejects script-level `setup`. Members-only content declares `members: true`.
 
 ### Four styles, one runtime
@@ -499,7 +499,22 @@ some profiles (`minimumProfileIds`).
 
 **How it plays.** `pvp_fighter` (`plugins/bots/bot-scripts/pvp-fighter/`) is one script, one player's brain: target selection, timing, specs, freeze and kite, prayer review, food, loadouts and the fight chatter, all from `sdk.client.*` and `sdk.data.*`, acting only through clicks (`sdk.client.write.*`). It requires nothing from the SDK's files and keeps no module state. What a player could not do is the plan's: the kit and hotspot draw (`sdk.plan.rollKit`, a `pvpKit` draw pins the `fighter` param), re-gear after a death (`onDeath`: `restore` + `return`), restock after a kill (`onKill`). The host has no PvP code (`tests/bot-host-allowlist.test.cjs`). Minigame bots (bounty hunter, castle wars) use plain helpers that take `sdk`, and draw their kit by the plan's `game` draw.
 
-**Where the code lives.** `plugins/player-sdk/` is laid out by group: `client/read/`, `client/queries/`, `client/write/`, `client/actions/`, `admin/`, `data/`. Each of `Sdk`, `Queries` and `PlayerActions` keeps the class core and shared helpers; the other methods are topic classes joined on by `MixIn.PlayerSdk.install`. A method has exactly one home, and requires point one way (read, queries, actions; write, actions; no client file requires `admin/` or `plan/`): `tests/player-sdk-layout.test.cjs`. `API.md` is generated from these files (`node scripts/player-sdk-api.cjs`).
+**Where the code lives.** `plugins/player-sdk/` is laid out by what a file is. The folder is the group, the file is the topic:
+
+| Folder | Holds |
+| --- | --- |
+| `client/read/`, `client/queries/`, `client/write/`, `client/actions/` | the four groups of `sdk.client`, one file per topic (`read/Skills`, `queries/Combat`, `write/Exchange`, `actions/GettingAbout` ...) |
+| `client/mirror/` | what the client was sent and decodes: `ClientView`, `ClientScene`, `ClientWidgets`, `Frames`, `Sync` ... (`write/` also holds `Messages`, the click builders) |
+| `client/navigation/` | what a client works out about getting somewhere: routes, doors, transports, reach |
+| `admin/`, `data/` | `sdk.admin` and `sdk.data`, in topic files too (`data/` also holds the data buckets and the static lookups) |
+| `llm/` | `sdk.llm`: the script's model, its tools, the sandbox |
+| `runtime/` | the three cores (`Sdk`, `Queries`, `PlayerActions`: the class, its state and shared helpers), `Install` (joins the topics on), `Groups`, `Reads`, `Reasons`, `Script`, `Runner` |
+| `host/` | the bots host's bindings: `Core` (the one door to the game's core), `Handles`, `ScriptRuntime`, `Movement` |
+| `plan/` | `sdk.plan` |
+
+A topic file holds one class per core it is installed on (raw reads of `PlayerSDK` and handle reads of `ClientQueries` about skills are both `read/Skills`) and exports `{ Sdk, Queries, Actions }`; `runtime/Install.PlayerSdk.js` joins them onto the cores once all three are loaded. Rules, each a test (`tests/player-sdk-layout.test.cjs`): a file's folder is the group of every method in it; one topic is one file (no catch-all file, no topic in two files); a method has one home (a second one of the same name throws at load); requires point one way (read, then queries, then actions; write, then actions; no client file requires `admin/`, `plan/` or `llm/`, and the only door from a client folder to the game's core is `host/Core`); only the plugin file and the generated reference sit beside the folders. `API.md` is generated from these files (`node scripts/player-sdk-api.cjs`), and `scripts/player-sdk-sources.cjs` is the one place that knows the layout (the generators and the ratchet tests share it).
+
+To add a method: put it in the topic file of its group and topic (a new topic is a new file in that folder with a `// Topic:` line and an entry in `Install.PlayerSdk.js`), record its reason, and regenerate `API.md`.
 
 **Clicks wait for the turn, as a client's do.** A tick script runs in the bot's tick slot (the BotScripts host calls `tick`
 itself, before the players' turns); its clicks queue and are acted on at the bot's turn in the same tick, and it sees their result in
@@ -810,7 +825,7 @@ Setup, spawning, acting on any player, the server's own lists. Only the agent MC
 
 ### How to extend each namespace
 
-**A method without a recorded reason fails the build** (`tests/player-sdk-reasons.test.cjs`), so no namespace can be extended arbitrarily. The reasons live in one place, `plugins/player-sdk/Reasons.PlayerSdk.js` (`<namespace>.<name>`), and print as the **Why here** column of [API.md](../plugins/player-sdk/API.md#who-may-call-what). The test also fails on a missing, placeholder or stale reason (a read whose source differs from `READ_SOURCES`, a write naming a message that is gone, a query derived from a read that no longer exists). Every addition regenerates `API.md` (`node scripts/player-sdk-api.cjs`).
+**A method without a recorded reason fails the build** (`tests/player-sdk-reasons.test.cjs`), so no namespace can be extended arbitrarily. The reasons live in one place, `plugins/player-sdk/runtime/Reasons.PlayerSdk.js` (`<namespace>.<name>`), and print as the **Why here** column of [API.md](../plugins/player-sdk/API.md#who-may-call-what). The test also fails on a missing, placeholder or stale reason (a read whose source differs from `READ_SOURCES`, a write naming a message that is gone, a query derived from a read that no longer exists). Every addition regenerates `API.md` (`node scripts/player-sdk-api.cjs`).
 
 | | Does it belong here? | The reason must say | It needs | It must never |
 |---|---|---|---|---|

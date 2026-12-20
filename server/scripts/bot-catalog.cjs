@@ -20,9 +20,9 @@ const server = path.resolve(__dirname, "..");
 process.chdir(server); // the production path resolver maps src/ to dist/ from here
 require("../dist/Server").Server.installProductionPathResolver();
 const { PluginManager } = require("../dist/plugins/PluginManager");
-require("../plugins/player-sdk/Core.PlayerSdk").bindCoreApi(PluginManager.getCoreApi());
+require("../plugins/player-sdk/host/Core.PlayerSdk").bindCoreApi(PluginManager.getCoreApi());
 
-const Scripts = require("../plugins/player-sdk/Script.PlayerSdk");
+const Scripts = require("../plugins/player-sdk/runtime/Script.PlayerSdk");
 const Plans = require("../plugins/player-sdk/plan/Plans.PlayerSdk");
 const Startup = require("../plugins/bots/Startup.Bots");
 const { catalogOf } = require("../plugins/tools/worldadmin/BotScripts.WorldAdmin");

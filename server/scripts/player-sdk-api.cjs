@@ -11,7 +11,8 @@
 const fs = require("node:fs");
 const path = require("node:path");
 
-const SDK = path.join(__dirname, "..", "plugins", "player-sdk");
+const Sources = require("./player-sdk-sources.cjs");
+const SDK = Sources.SDK;
 const OUT = path.join(SDK, "API.md");
 const TOOLS_OUT = path.join(SDK, "llm-tools.json");
 const LAYERS = [
@@ -48,22 +49,14 @@ function commentAbove(lines, index) {
   return text.split(/\s@\w+/)[0].trim();
 }
 
-/** The files of a class: its core file and the topic files it installs (MixIn.install(Class, [require("./client/read/...")])). */
-function filesOf(file) {
-  const text = fs.readFileSync(path.join(SDK, file), "utf8");
-  const topics = [...text.matchAll(/^ {2}require\("\.\/([^"]+)"\),$/gm)].map((match) => `${match[1]}.js`);
-  return [file, ...topics];
-}
-
 function methodsOf({ file, className }) {
   const sections = [];
-  for (const source of filesOf(file)) {
-    const lines = fs.readFileSync(path.join(SDK, source), "utf8").split("\n");
-    const start = lines.findIndex((line) => /^class \w+/.test(line) && (source === file ? line.startsWith(`class ${className}`) : true));
-    const end = lines.findIndex((line, i) => i > start && line === "}");
-    let section = { title: "General", methods: [] };
+  for (const block of Sources.blocks(file)) {
+    const { lines, start, end } = block;
+    // A core keeps its banners as section titles; a topic file is one section, titled by its `// Topic:` line.
+    let section = { title: block.title ?? "General", methods: [] };
     for (let i = start + 1; i < end; i++) {
-      if (BANNER.test(lines[i]) && BANNER.test(lines[i + 2] ?? "") && /^ {2}\/\/ \S/.test(lines[i + 1])) {
+      if (block.title === null && BANNER.test(lines[i]) && BANNER.test(lines[i + 2] ?? "") && /^ {2}\/\/ \S/.test(lines[i + 1])) {
         if (section.methods.length) sections.push(section);
         section = { title: lines[i + 1].replace(/^ {2}\/\/ /, ""), methods: [] };
         i += 2;
@@ -80,7 +73,7 @@ function methodsOf({ file, className }) {
     }
     if (section.methods.length) sections.push(section);
   }
-  // One section per title (a topic split over files reads as one).
+  // One section per title (a topic with a class on two cores reads as one).
   const merged = [];
   for (const section of sections) {
     const held = merged.find((entry) => entry.title === section.title);
@@ -89,13 +82,13 @@ function methodsOf({ file, className }) {
   return merged;
 }
 
-const { REASONS } = require("../plugins/player-sdk/Reasons.PlayerSdk");
+const { REASONS } = require("../plugins/player-sdk/runtime/Reasons.PlayerSdk");
 /** The recorded reason a method is allowed in its namespace (a test fails on a missing one). */
 const why = (key) => cell(REASONS[key] ?? "**MISSING REASON**");
 const cell = (text) => text.replace(/\|/g, "\\|");
 
-const { CLIENT_READS, READ_SOURCES, DATA_METHODS, DATA_NAMES } = require("../plugins/player-sdk/Reads.PlayerSdk");
-const { FLAT_ENTRIES } = require("../plugins/player-sdk/DataBuckets.PlayerSdk");
+const { CLIENT_READS, READ_SOURCES, DATA_METHODS, DATA_NAMES } = require("../plugins/player-sdk/runtime/Reads.PlayerSdk");
+const { FLAT_ENTRIES } = require("../plugins/player-sdk/data/DataBuckets.PlayerSdk");
 const BUCKET_OF = Object.fromEntries(Object.entries(DATA_METHODS).flatMap(([bucket, names]) => names.map((name) => [name, bucket])));
 
 // The framework every `sdk` method fits into (docs/player-sdk.md): a method is a raw read of what the client was sent or knows,
@@ -107,7 +100,7 @@ const KINDS = [
   ["click", "Clicks", "Raw writes: one message a client sends (`sdk.send*`). The return value means sent, not done."],
   ["routine", "Routines", "Derived writes: clicks and waits composed (`actions.*`, `sdk.wait*`). They return what happened, checked in the game."],
 ];
-const Groups = require("../plugins/player-sdk/Groups.PlayerSdk");
+const Groups = require("../plugins/player-sdk/runtime/Groups.PlayerSdk");
 // The kind of a method is its group: read, write (click), queries (rule) or actions (routine); the name is `sdk.<group>.<as>`.
 const GROUP_OF_KIND = { read: "read", click: "write", rule: "queries", routine: "actions" };
 const KIND_OF_GROUP = { read: "read", write: "click", queries: "rule", actions: "routine" };
@@ -253,7 +246,7 @@ function planMethods() {
 
 /** sdk.llm's methods, from the signature lines at the top of ScriptLlm.PlayerSdk.js. */
 function llmMethods() {
-  const text = fs.readFileSync(path.join(SDK, "ScriptLlm.PlayerSdk.js"), "utf8");
+  const text = fs.readFileSync(path.join(SDK, "llm", "ScriptLlm.PlayerSdk.js"), "utf8");
   return [...text.matchAll(/^\/\/ {3}sdk\.llm\.(\w+)\(([^)]*)\)\s+-> (.+)$/gm)].map((match) => ({
     name: match[1], signature: `${match[1]}(${match[2].trim()})`, description: `Answers \`${match[3].trim()}\`.`,
   }));

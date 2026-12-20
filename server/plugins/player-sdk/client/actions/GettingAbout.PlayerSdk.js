@@ -1,16 +1,13 @@
 "use strict";
 
-// PlayerActions methods of the `actions` group: Getting about.
-// Installed on PlayerActions.prototype by PlayerActions.PlayerSdk.js, which holds the class, its state and its shared helpers.
+// The `actions` group. One class per core it is installed on (Install.PlayerSdk.js joins them).
+// Topic: Getting about
 
-const { CHARACTER_DESIGN_GROUP, FINE_UNITS_PER_TILE, HEADING_ANGLE, PLAN_ACTIVE, PLAN_SLICE, PLAN_TURN_MS, SAIL_CHECK_TICKS, SAIL_MAX_REPLANS, SAIL_REACHED_TILES, SAIL_REPLAN_TICKS, SAIL_STALL_TICKS, chebyshev, fail, headingToward, ok, runPlanning } = require("../../PlayerActions.PlayerSdk").shared;
+const { CHARACTER_DESIGN_GROUP, FINE_UNITS_PER_TILE, HEADING_ANGLE, PLAN_ACTIVE, PLAN_SLICE, PLAN_TURN_MS, SAIL_CHECK_TICKS, SAIL_MAX_REPLANS, SAIL_REACHED_TILES, SAIL_REPLAN_TICKS, SAIL_STALL_TICKS, chebyshev, fail, headingToward, ok, runPlanning } = require("../../runtime/PlayerActions.PlayerSdk").shared;
+const { travelFor } = require("../../runtime/Sdk.PlayerSdk").shared;
 
-class PlayerActionsGettingAbout {
-  // ---------------------------------------------------------------------------------------
-  // Getting about
-  // ---------------------------------------------------------------------------------------
-
-
+// Installed on PlayerActions by PlayerActions.PlayerSdk.js, which holds the class, its state and its shared helpers.
+class ActionsActionsGettingAbout {
   /**
    * Walk to a tile, as a player would: on this floor it plans the route, walks it leg by leg, opens
    * closed doors and gates on the way and replans when blocked. On another floor (`z`), or when no
@@ -45,7 +42,7 @@ class PlayerActionsGettingAbout {
    * Use it for any plan whose route may be long or not exist; a script waits for it as for any action.
    */
   async planRoute(x, y, z, options = {}) {
-    const generator = this.sdk[require("../../Travel.PlayerSdk").PLANNING];
+    const generator = this.sdk[require("../navigation/Travel.PlayerSdk").PLANNING];
     // An SDK without the generator form (a test double) plans at once, still within the tick's share.
     const search = typeof generator === "function" ? generator.call(this.sdk, x, y, z, { ...options, slice: PLAN_SLICE })
       : (function* (sdk) { return sdk.client.queries.planTravel(x, y, z, options); })(this.sdk);
@@ -146,4 +143,33 @@ class PlayerActionsGettingAbout {
   }
 }
 
-module.exports = PlayerActionsGettingAbout;
+// Installed on PlayerSDK by Sdk.PlayerSdk.js, which holds the class, its state and its shared helpers.
+class SdkActionsGettingAbout {
+  /**
+   * Click the loc or NPC a planned transport takes (a planTravel leg's `transport`), from near its
+   * origin: `{ kind, name, id, x, y, option, opensFirst? }`, where opensFirst means the click
+   * opened a closed loc and the transport's own click is still to come. `{ error }` when nothing
+   * near offers it.
+   */
+  clickTransport(transport) {
+    const p = this.player();
+    const travel = travelFor(this.core);
+    const click = travel.resolveClick(p, transport);
+    if (click.error) return { error: click.error };
+    this.send(travel.clickPacket(p, click));
+    // An "Open trapdoor" multiloc only opens: its descent is a second click (the Edgeville trapdoor 12266,
+    // which now opens only from its east side, #7942). The floor check keeps multiloc doors stepping through.
+    const [, fromY, fromZ] = transport.from, [, toY, toZ] = transport.to;
+    const opensFirst = click.opensFirst || (click.kind === "object" && /^open$/i.test(click.option)
+      && travel.family(click.thing.id, transport) && (toZ !== fromZ || Math.abs(toY - fromY) >= 6400));
+    return { kind: click.kind, name: click.thing.name, id: click.thing.id, x: click.thing.x, y: click.thing.y, option: click.option,
+      ...(opensFirst ? { opensFirst: true } : {}) };
+  }
+
+  /** A door `walkTo` gave up on stays out of routes for `ticks` (rs-sdk's temporary door block). */
+  blockDoorTemporarily(x, y, z, ticks = 100) {
+    this.blockedDoors.set(`${x},${y},${z}`, this.tick() + ticks);
+  }
+}
+
+module.exports = { Actions: ActionsActionsGettingAbout, Sdk: SdkActionsGettingAbout };

@@ -135,7 +135,7 @@ Everything still to do is in **Open** below, in one list; take it from there. Le
   it when a site goes.
 * After any SDK method or doc-comment change run `cd server && node scripts/player-sdk-api.cjs` (regenerates
   `plugins/player-sdk/API.md` and `llm-tools.json`; `tests/player-sdk-api.test.cjs` fails otherwise). Every new method needs a
-  reason in `plugins/player-sdk/Reasons.PlayerSdk.js` (`<namespace>.<name>`). TypeScript changes need `npx tsc --build`.
+  reason in `plugins/player-sdk/runtime/Reasons.PlayerSdk.js` (`<namespace>.<name>`). TypeScript changes need `npx tsc --build`.
 * Re-record the admin fixture with `SURFACE_RECORD=1 node --test tests/player-sdk-surface.test.cjs`. Re-record PvP goldens
   (`PVP_GOLDEN_RECORD=1 node --test tests/pvp-golden.test.cjs`) only if behaviour really changed, and say why in the commit.
 * No model identifier in code beyond the configurable default, none in commits; credentials only from the environment. No
@@ -338,7 +338,7 @@ When a script or a call misbehaves, start at [bot-scripts.md, "When a bot script
 
 ### Task 2: the tools boundary
 
-**Files:** create `plugins/player-sdk/LlmTools.PlayerSdk.js`; modify `scripts/player-sdk-api.cjs` (write `llm-tools.json`), `tests/player-sdk-api.test.cjs`; test `tests/player-sdk-llm-tools.test.cjs`.
+**Files:** create `plugins/player-sdk/llm/LlmTools.PlayerSdk.js`; modify `scripts/player-sdk-api.cjs` (write `llm-tools.json`), `tests/player-sdk-api.test.cjs`; test `tests/player-sdk-llm-tools.test.cjs`.
 
 **Consumes:** `Groups.groupsOf(sdk)`. **Produces:** `toolView(sdk) -> frozen { read, queries, write, actions }`, `DEFAULT_TOOLS(view) -> Set<name>`, `effectiveTools(view, policyTools?, scriptTools?) -> { names: Set, ignored: [] }`, `manifest(view, names) -> [{ name, description, input_schema }]`, `dispatch(view, names, name, input) -> Promise<{ status, result?, error? }>`.
 
@@ -348,7 +348,7 @@ When a script or a call misbehaves, start at [bot-scripts.md, "When a bot script
 
 ### Task 3: `sdk.llm` for saved scripts
 
-**Files:** create `plugins/player-sdk/ScriptLlm.PlayerSdk.js`; modify `Script.PlayerSdk.js` (`scriptView` shows `llm` only when the run gave one), `ScriptRuntime.PlayerSdk.js` (a saved, non-draft script gets the facade); test `tests/player-sdk-llm-script.test.cjs` (scenario helper).
+**Files:** create `plugins/player-sdk/llm/ScriptLlm.PlayerSdk.js`; modify `Script.PlayerSdk.js` (`scriptView` shows `llm` only when the run gave one), `ScriptRuntime.PlayerSdk.js` (a saved, non-draft script gets the facade); test `tests/player-sdk-llm-script.test.cjs` (scenario helper).
 
 **Consumes:** Task 1 `call`, `grantOf`; Task 2 everything. **Produces:** `llmFor(username, sdk) -> frozen { run, ask, choose }`.
 

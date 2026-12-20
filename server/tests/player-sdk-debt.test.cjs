@@ -70,12 +70,12 @@ const CEILINGS = {
 };
 
 const Files = require("./helpers/sdk-files.cjs");
-const OWNERS = Files.byOwner();
+const OWNED = Files.owned();
 // A core and its topic files count together (Queries.PlayerSdk.js includes client/read/, client/queries/ ...).
-const count = (file, kind) => (OWNERS.get(file) ?? []).reduce((sum, name) => sum + (strip(fs.readFileSync(name, "utf8")).match(KINDS[kind]) ?? []).length, 0);
+const count = (file, kind) => (OWNED.get(file) ?? []).reduce((sum, text) => sum + (strip(text).match(KINDS[kind]) ?? []).length, 0);
 
 test("no file of the SDK touches more live server objects than its ceiling, and every file is counted", () => {
-  const files = [...OWNERS.keys()].filter((name) => name !== "Reasons.PlayerSdk.js"); // the reasons are prose
+  const files = [...OWNED.keys()].filter((name) => name !== "Reasons.PlayerSdk.js"); // the reasons are prose
   const failures = [];
   for (const file of files) {
     for (const kind of Object.keys(KINDS)) {

@@ -7,16 +7,14 @@ const fs = require("node:fs");
 const path = require("node:path");
 require("../dist/Server").Server.installProductionPathResolver();
 const { REASONS, classified, planMethods, llmMethods } = require("./player-sdk-api.cjs");
-const { READ_SOURCES } = require("../plugins/player-sdk/Reads.PlayerSdk");
+const { READ_SOURCES } = require("../plugins/player-sdk/runtime/Reads.PlayerSdk");
 
 const SDK = path.join(__dirname, "..", "plugins", "player-sdk");
 const FILES = ["Sdk.PlayerSdk.js", "Queries.PlayerSdk.js", "PlayerActions.PlayerSdk.js"];
 const strip = (text) => text.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "").replace(/"(?:[^"\\\n]|\\.)*"|`(?:[^`\\]|\\.)*`/g, '""'); // comments and string literals: a message that names sdk.admin is not a call
-// A core and the topic files installed on its class (their header names the core: "Installed on X.prototype by <Core>.PlayerSdk.js").
-const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(dir, e.name)) : [path.join(dir, e.name)]));
-const topicFiles = walk(SDK).filter((file) => path.dirname(file) !== SDK && file.endsWith(".js")
-  && FILES.includes(/\bby (\w+\.PlayerSdk\.js)/.exec(fs.readFileSync(file, "utf8").slice(0, 600))?.[1]));
-const lines = [...FILES.map((file) => path.join(SDK, file)), ...topicFiles].map((full) => ({ file: path.relative(SDK, full), lines: fs.readFileSync(full, "utf8").split("\n") }));
+// A core and the topic classes installed on it (scripts/player-sdk-sources.cjs).
+const Sources = require("./player-sdk-sources.cjs");
+const lines = FILES.flatMap((file) => Sources.blocks(file).map((block) => ({ file: path.relative(SDK, block.file), lines: block.lines.slice(block.start, block.end + 1) })));
 const flatOf = (signature) => signature.replace(/\(.*/, "").replace(/^(static |async )+/, "");
 
 /** The source of method `name` (from its declaration to the closing brace at the class's indent). */
@@ -97,7 +95,7 @@ function audit({ reasons = REASONS, sources = READ_SOURCES } = {}) {
     rows.push({ key, namespace: "plan", verdict: "fits", blocker: null, problems });
   }
   // sdk.llm reaches the bot's own client groups through the tools boundary, and nothing else.
-  const llm = strip(["ScriptLlm.PlayerSdk.js", "LlmTools.PlayerSdk.js"].map((file) => fs.readFileSync(path.join(SDK, file), "utf8")).join("\n"));
+  const llm = strip(["ScriptLlm.PlayerSdk.js", "LlmTools.PlayerSdk.js"].map((file) => fs.readFileSync(path.join(SDK, "llm", file), "utf8")).join("\n"));
   const llmProblem = LLM_NEVER.find(([pattern]) => pattern.test(llm))?.[1];
   for (const item of llmMethods()) {
     const key = `llm.${item.name}`;

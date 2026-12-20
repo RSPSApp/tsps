@@ -1,7 +1,7 @@
 "use strict";
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { CLIENT_READS, READ_SOURCES } = require("../plugins/player-sdk/Reads.PlayerSdk");
+const { CLIENT_READS, READ_SOURCES } = require("../plugins/player-sdk/runtime/Reads.PlayerSdk");
 
 test("every client read declares where it comes from, exactly once", () => {
   const seen = new Map();
@@ -26,7 +26,7 @@ test("there is no static source: a static fact is sdk.data, not a client read", 
 });
 
 test("a client read in the read group comes only from packets or the script's own notes; a rule is a query", () => {
-  const { classify } = require("../plugins/player-sdk/Groups.PlayerSdk");
+  const { classify } = require("../plugins/player-sdk/runtime/Groups.PlayerSdk");
   const allowed = new Set([...READ_SOURCES.packets, ...READ_SOURCES.own]);
   const inRead = CLIENT_READS.filter((name) => classify(name)?.group === "read");
   assert.ok(inRead.length > 20);
@@ -35,8 +35,8 @@ test("a client read in the read group comes only from packets or the script's ow
 });
 
 test("the moved methods sit where C4 put them: derived reads are queries, members facts are sdk.data.cache", () => {
-  const { classify } = require("../plugins/player-sdk/Groups.PlayerSdk");
-  const { DATA_METHODS } = require("../plugins/player-sdk/Reads.PlayerSdk");
+  const { classify } = require("../plugins/player-sdk/runtime/Groups.PlayerSdk");
+  const { DATA_METHODS } = require("../plugins/player-sdk/runtime/Reads.PlayerSdk");
   for (const name of ["weaponInterface", "staffEquipped", "onCooldown", "getCombatStyle", "getWorldEntities"]) assert.equal(classify(name)?.group, "queries", name);
   for (const name of ["membersWorld", "membersArea"]) {
     assert.ok(DATA_METHODS.cache.includes(name), name);

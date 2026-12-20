@@ -7,10 +7,10 @@ const assert = require("node:assert/strict");
 const { test } = require("node:test");
 
 require("../dist/Server").Server.installProductionPathResolver();
-const Scripts = require("../plugins/player-sdk/Script.PlayerSdk");
+const Scripts = require("../plugins/player-sdk/runtime/Script.PlayerSdk");
 // The briefing parameter as scripts declare it (pvp_fighter, the minigame scripts): hidden json, read from ctx.params.briefing.
 const BRIEFING = Object.freeze({ type: "json", label: "Briefing from the plan", hidden: true, default: {} });
-const { viewOfServer, planViewOf } = require("../plugins/player-sdk/Reads.PlayerSdk");
+const { viewOfServer, planViewOf } = require("../plugins/player-sdk/runtime/Reads.PlayerSdk");
 
 test("the briefing is a hidden json parameter the plan can change while the script runs", () => {
   const script = Scripts.defineBotScript({ id: "briefed", name: "Briefed", params: { briefing: BRIEFING }, liveParams: true, tick() {} });

@@ -3,7 +3,7 @@
 // else. Run: node --test tests/player-sdk-llm-tools.test.cjs
 const assert = require("node:assert/strict");
 const { test } = require("node:test");
-const Tools = require("../plugins/player-sdk/LlmTools.PlayerSdk");
+const Tools = require("../plugins/player-sdk/llm/LlmTools.PlayerSdk");
 const DESCRIBED = require("../plugins/player-sdk/llm-tools.json");
 
 const GROUPS = ["read", "queries", "write", "actions"];
@@ -123,7 +123,7 @@ test("drill: a view with a fifth group fails the boundary", () => {
 
 // ---- Hard limits no plan policy can lift (a model must not be able to jailbreak the script it serves) ----
 
-const { READ_SOURCES } = require("../plugins/player-sdk/Reads.PlayerSdk");
+const { READ_SOURCES } = require("../plugins/player-sdk/runtime/Reads.PlayerSdk");
 
 test("no policy gives a model the script's own reads, a raw message, logout or abuse reports", async () => {
   const sdk = fakeSdk();

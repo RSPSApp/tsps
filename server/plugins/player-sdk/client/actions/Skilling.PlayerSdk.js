@@ -1,16 +1,12 @@
 "use strict";
 
-// PlayerActions methods of the `actions` group: Skilling.
-// Installed on PlayerActions.prototype by PlayerActions.PlayerSdk.js, which holds the class, its state and its shared helpers.
+// The `actions` group. One class per core it is installed on (Install.PlayerSdk.js joins them).
+// Topic: Skilling
 
-const { ANVIL_LAYOUT, SMITH_ALL_COMPONENT, fail, ok, toRegex } = require("../../PlayerActions.PlayerSdk").shared;
+const { ANVIL_LAYOUT, SMITH_ALL_COMPONENT, fail, ok, toRegex } = require("../../runtime/PlayerActions.PlayerSdk").shared;
 
-class PlayerActionsSkilling {
-  // ---------------------------------------------------------------------------------------
-  // Skilling
-  // ---------------------------------------------------------------------------------------
-
-
+// Installed on PlayerActions by PlayerActions.PlayerSdk.js, which holds the class, its state and its shared helpers.
+class ActionsActionsSkilling {
   /**
    * Gather from a map object (a tree, rock, fishing spot NPC) until `until` holds, the inventory
    * is full, or the player stops: `{ gained: [{ name, count }], xp }`.
@@ -171,4 +167,4 @@ class PlayerActionsSkilling {
   }
 }
 
-module.exports = PlayerActionsSkilling;
+module.exports = { Actions: ActionsActionsSkilling };

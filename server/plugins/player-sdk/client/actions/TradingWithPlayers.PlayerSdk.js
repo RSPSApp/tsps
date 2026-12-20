@@ -1,16 +1,12 @@
 "use strict";
 
-// PlayerActions methods of the `actions` group: Trading with players.
-// Installed on PlayerActions.prototype by PlayerActions.PlayerSdk.js, which holds the class, its state and its shared helpers.
+// The `actions` group. One class per core it is installed on (Install.PlayerSdk.js joins them).
+// Topic: Trading with players
 
-const { fail, ok } = require("../../PlayerActions.PlayerSdk").shared;
+const { fail, ok } = require("../../runtime/PlayerActions.PlayerSdk").shared;
 
-class PlayerActionsTradingWithPlayers {
-  // ---------------------------------------------------------------------------------------
-  // Trading with players
-  // ---------------------------------------------------------------------------------------
-
-
+// Installed on PlayerActions by PlayerActions.PlayerSdk.js, which holds the class, its state and its shared helpers.
+class ActionsActionsTradingWithPlayers {
   /** Ask a player to trade; succeeds once the trade screen opens. */
   async tradeWith(target, { timeoutTicks = 30 } = {}) {
     const other = this._player(target);
@@ -110,4 +106,4 @@ class PlayerActionsTradingWithPlayers {
   }
 }
 
-module.exports = PlayerActionsTradingWithPlayers;
+module.exports = { Actions: ActionsActionsTradingWithPlayers };

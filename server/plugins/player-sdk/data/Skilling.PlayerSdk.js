@@ -1,0 +1,89 @@
+"use strict";
+
+// The `data` group. One class per core it is installed on (Install.PlayerSdk.js joins them).
+// Topic: Skilling
+
+const { dropCatalogue, mergeDrops } = require("../runtime/Queries.PlayerSdk").shared;
+
+// Installed on ClientQueries by Queries.PlayerSdk.js, which holds the class, its state and its shared helpers.
+class QueriesDataSkilling {
+  /**
+   * What an item is worth, as a player looks it up (the Grand Exchange guide price and the high alchemy value, the Wiki's prices):
+   * `{ id, name, guide, highAlch }` for one of it, or null for no such item. `item`: an id, or an item record with `id` (from the
+   * inventory, the bank or the ground). Multiply by the stack's amount for a stack's worth.
+   */
+  itemValue(item) {
+    const id = typeof item === "number" ? item : item?.id;
+    if (!Number.isInteger(id) || id < 0) return null;
+    const definition = this.core.ItemDefinition.forId(id);
+    const name = definition?.getName?.();
+    if (!name || name === "null") return null;
+    return { id, name, guide: Math.max(0, definition.getGuidePrice?.() ?? 0), highAlch: Math.max(0, definition.getHighAlchValue?.() ?? 0) };
+  }
+
+  /** Whether a fishing tool name is one the fishing skill knows. */
+  fishingTool(tool) {
+    return require("./DataServer.PlayerSdk").DataServer.fishingTool(tool);
+  }
+
+  /** The names of fire objects food can be cooked on. */
+  fireNames() {
+    return require("./DataServer.PlayerSdk").DataServer.fireNames();
+  }
+
+  /** The logs a fire can be lit with, by item id. */
+  logIds() {
+    return require("./DataServer.PlayerSdk").DataServer.logIds();
+  }
+
+  /**
+   * The skill catalogue: every way to train a skill TSPS's skill content defines (trees, rocks, fish, logs, food, bars and anvil
+   * products, herbs and potions, bones buried, offered on an altar or worshipped at the Ectofuntus, pickpockets, stalls, Agility courses, combat
+   * spells and the spellbook teleports with the runes each cast takes and where a teleport lands), with level, XP, tools, inputs,
+   * outputs and what to click (DataServer.PlayerSdk.js reads the committed skill-methods.json that scripts/player-sdk-data.cjs exports). `{ skill, level }` keeps one skill and what that level allows.
+   */
+  skillMethods(query = {}) {
+    return require("./DataServer.PlayerSdk").DataServer.skillMethods(query);
+  }
+
+  /**
+   * What monsters drop, as the wiki lists it (static: npc-drops.json and its shared tables). `query.npc` (an NPC id or name): that NPC's
+   * drops, `[{ id, name, rarity, tertiary?, notes? }]`, likeliest first; a name covers every NPC of that name (a Zombie of each level),
+   * each item at its highest chance among them, as an NPC's alternative tables (members' or free-to-play worlds, on or off task) are.
+   * `query.item` (an item id or name): who drops it, `[{ npc: { id, name }, rarity }]`,
+   * likeliest first. `rarity` is the chance per kill (null when the wiki gives none; "Always" is 1); a shared table's extra rolls are not
+   * counted. A tertiary drop (a clue scroll, an ensouled head, a pet) has `tertiary: true` and the wiki's `notes` on when it drops.
+   */
+  drops(query = {}) {
+    const byName = (value) => (typeof value === "number" ? (x) => x.id === value : (x) => String(x.name ?? "").toLowerCase() === String(value).toLowerCase());
+    const likeliest = (a, b) => (b.rarity ?? -1) - (a.rarity ?? -1);
+    if (query.npc !== undefined) {
+      // Each item at its highest chance among the variants (mergeDrops; fresh copies, the catalogue is not shared out).
+      return mergeDrops([...dropCatalogue().values()].filter(byName(query.npc)).map((npc) => npc.items)).sort(likeliest);
+    }
+    if (query.item === undefined) return [];
+    const isItem = byName(query.item), out = [];
+    for (const npc of dropCatalogue().values()) {
+      const item = npc.items.find(isItem);
+      if (item) out.push({ npc: { id: npc.id, name: npc.name }, rarity: item.rarity, ...(item.tertiary ? { tertiary: true, ...(item.notes ? { notes: [...item.notes] } : {}) } : {}) });
+    }
+    return out.sort(likeliest);
+  }
+
+  /** A smelting recipe by bar name ("bronze_bar", "Iron bar") or bar id: `{ barId, name, ingredients: [[itemId, amount]] }`, or null. */
+  smeltingRecipe({ bar, barId } = {}) {
+    return require("./DataServer.PlayerSdk").DataServer.smeltingRecipe({ bar, barId });
+  }
+
+  /** The object ids of a bots' catalog entry (`{ catalog: "tree", tier: "oak" }`, a range, a furnace). */
+  catalogObjectIds(spec) {
+    return require("./DataServer.PlayerSdk").DataServer.catalogObjectIds(spec);
+  }
+
+  /** The widget id of the presets interface's Load button (what a player clicks to load the preset it picked). */
+  presetsLoadButton() {
+    return require("./DataServer.PlayerSdk").DataServer.presetsLoadButton();
+  }
+}
+
+module.exports = { Queries: QueriesDataSkilling };

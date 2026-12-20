@@ -1,16 +1,12 @@
 "use strict";
 
-// PlayerActions methods of the `actions` group: The Grand Exchange.
-// Installed on PlayerActions.prototype by PlayerActions.PlayerSdk.js, which holds the class, its state and its shared helpers.
+// The `actions` group. One class per core it is installed on (Install.PlayerSdk.js joins them).
+// Topic: The Grand Exchange
 
-const { GE_BUY_SLOT, GE_COLLECT_ALL_CHILD, GE_CONFIRM_CHILD, GE_OFFER_ACTIONS_CHILD, GE_OFFER_SLOT_FIRST_CHILD, GE_SETUP_CHILD, GE_SETUP_PRICE_SLOT, GE_SETUP_QUANTITY_SLOT, GE_SIDE_ITEMS, Messages, fail, ge, ok } = require("../../PlayerActions.PlayerSdk").shared;
+const { GE_BUY_SLOT, GE_COLLECT_ALL_CHILD, GE_CONFIRM_CHILD, GE_OFFER_ACTIONS_CHILD, GE_OFFER_SLOT_FIRST_CHILD, GE_SETUP_CHILD, GE_SETUP_PRICE_SLOT, GE_SETUP_QUANTITY_SLOT, GE_SIDE_ITEMS, Messages, fail, ge, ok } = require("../../runtime/PlayerActions.PlayerSdk").shared;
 
-class PlayerActionsGrandExchange {
-  // ---------------------------------------------------------------------------------------
-  // The Grand Exchange
-  // ---------------------------------------------------------------------------------------
-
-
+// Installed on PlayerActions by PlayerActions.PlayerSdk.js, which holds the class, its state and its shared helpers.
+class ActionsActionsGrandExchange {
   /** Open the Grand Exchange at its clerks or a booth, walking there. */
   async openGE({ timeoutTicks = 30 } = {}) {
     if (this.sdk.client.read.getGEState()?.isOpen) return ok("The Grand Exchange is open");
@@ -122,4 +118,4 @@ class PlayerActionsGrandExchange {
   }
 }
 
-module.exports = PlayerActionsGrandExchange;
+module.exports = { Actions: ActionsActionsGrandExchange };

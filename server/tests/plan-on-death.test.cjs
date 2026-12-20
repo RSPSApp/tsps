@@ -6,7 +6,7 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 require("./helpers/sdk-core.cjs");
-const { ClientQueries } = require("../plugins/player-sdk/Queries.PlayerSdk");
+const { ClientQueries } = require("../plugins/player-sdk/runtime/Queries.PlayerSdk");
 const Plan = require("../plugins/player-sdk/plan/Plan.PlayerSdk");
 const Plans = require("../plugins/player-sdk/plan/Plans.PlayerSdk");
 

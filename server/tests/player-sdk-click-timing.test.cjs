@@ -14,7 +14,7 @@ test("the client surface has no same-tick click (write.sendNow)", async (t) => {
 
 test("a tick script's click waits for the bot's turn, as a client's does", async (t) => {
   const s = await scenario(t, { running: true });
-  const ScriptRuntime = require("../plugins/player-sdk/ScriptRuntime.PlayerSdk");
+  const ScriptRuntime = require("../plugins/player-sdk/host/ScriptRuntime.PlayerSdk");
   const { PluginManager: PM } = require("../dist/plugins/PluginManager");
   const createSdk = (options) => { const event = { ...options }; PM.emitCustomEvent("sdk:create", event); return event; };
   const script = { id: "click_timing", params: {}, tick(ctx) { ctx.sdk.client.write.setRun(false); return "stop"; } };

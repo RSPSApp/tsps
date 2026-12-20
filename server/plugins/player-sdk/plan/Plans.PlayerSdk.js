@@ -32,7 +32,7 @@
 
 const fs = require("node:fs");
 const path = require("node:path");
-const { choiceKey } = require("../Script.PlayerSdk");
+const { choiceKey } = require("../runtime/Script.PlayerSdk");
 const Llm = require("./Llm.PlayerSdk");
 
 const MAX_ROWS = 12;

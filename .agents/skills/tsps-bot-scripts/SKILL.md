@@ -59,8 +59,8 @@ and [Before you push](../../../server/docs/agents/bot-scripts.md#before-you-push
 | --- | --- |
 | Every SDK call, grouped, with who may call it and why it is there | `server/plugins/player-sdk/API.md` (generated: `node scripts/player-sdk-api.cjs`) |
 | What a model may call (`<group>_<method>`) | `server/plugins/player-sdk/llm-tools.json` (generated with API.md) |
-| Which reads are client reads, and where each comes from | `CLIENT_READS`, `READ_SOURCES` in `server/plugins/player-sdk/Reads.PlayerSdk.js` |
-| Why each method exists | `server/plugins/player-sdk/Reasons.PlayerSdk.js` |
+| Which reads are client reads, and where each comes from | `CLIENT_READS`, `READ_SOURCES` in `server/plugins/player-sdk/runtime/Reads.PlayerSdk.js` |
+| Why each method exists | `server/plugins/player-sdk/runtime/Reasons.PlayerSdk.js` |
 | Every way to train a skill (level, XP, tools, inputs, outputs, what to click; Prayer's burying, altar offerings and Ectofuntus too) | `sdk.data.server.skillMethods({ skill, level })`, exported from the skill plugins by `scripts/player-sdk-data.cjs` |
 | The SDK's design, namespaces and what is left | `server/docs/player-sdk.md` |
 | Writing scripts, the boundary, the checklist | `server/docs/agents/bot-scripts.md` |

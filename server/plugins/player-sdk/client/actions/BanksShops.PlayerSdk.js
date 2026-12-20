@@ -1,16 +1,12 @@
 "use strict";
 
-// PlayerActions methods of the `actions` group: Banks and shops.
-// Installed on PlayerActions.prototype by PlayerActions.PlayerSdk.js, which holds the class, its state and its shared helpers.
+// The `actions` group. One class per core it is installed on (Install.PlayerSdk.js joins them).
+// Topic: Banks and shops
 
-const { BANK_NOTE_VARBIT, CANT_REACH, Messages, fail, isRegExp, ok, pickByName } = require("../../PlayerActions.PlayerSdk").shared;
+const { BANK_NOTE_VARBIT, CANT_REACH, Messages, fail, isRegExp, ok, pickByName } = require("../../runtime/PlayerActions.PlayerSdk").shared;
 
-class PlayerActionsBanksShops {
-  // ---------------------------------------------------------------------------------------
-  // Banks and shops
-  // ---------------------------------------------------------------------------------------
-
-
+// Installed on PlayerActions by PlayerActions.PlayerSdk.js, which holds the class, its state and its shared helpers.
+class ActionsActionsBanksShops {
   /**
    * Open the nearest bank deposit box (its Deposit option), walking to it. With it open, depositItem and depositAll deposit into it
    * as they do into the bank; nothing can be withdrawn.
@@ -145,15 +141,6 @@ class PlayerActionsBanksShops {
     return ok("Deposited the inventory");
   }
 
-  /** Autocast a combat spell by name through the combat tab's autocast selector (a short run of clicks); null turns autocast off. */
-  async setAutocast(spell) {
-    if (spell == null) { this.sdk.client.write.autocastOff(); return ok("Autocast off"); }
-    const object = require("../../Data.PlayerSdk").combatSpellObject(spell);
-    if (!object) return fail("no_spell", `No combat spell named ${spell}`);
-    for (const message of require("../../Messages.PlayerSdk").autocast(this.core, object)) this.sdk.client.write.send(message);
-    return ok(`Autocast ${spell}`);
-  }
-
   /** Withdraw an item from the open bank: an amount, or as notes. */
   async withdrawItem(target, amount = 1, { asNote = false } = {}) {
     if (!this.sdk.client.read.isBankOpen()) return fail("bank_closed", "The bank is not open");
@@ -229,6 +216,16 @@ class PlayerActionsBanksShops {
     const sold = before - this.sdk.client.read.countInventoryItems(item.name);
     return sold > 0 ? ok(`Sold ${sold} ${item.name}`, { sold }) : fail("not_sold", `The shop would not buy ${item.name}`);
   }
+
+  // Listed under Banks and shops since the SDK began: moving it to Combat and prayer would add it to a model's default tool set (LlmTools.PlayerSdk.js).
+  /** Autocast a combat spell by name through the combat tab's autocast selector (a short run of clicks); null turns autocast off. */
+  async setAutocast(spell) {
+    if (spell == null) { this.sdk.client.write.autocastOff(); return ok("Autocast off"); }
+    const object = require("../../data/Data.PlayerSdk").combatSpellObject(spell);
+    if (!object) return fail("no_spell", `No combat spell named ${spell}`);
+    for (const message of require("../write/Messages.PlayerSdk").autocast(this.core, object)) this.sdk.client.write.send(message);
+    return ok(`Autocast ${spell}`);
+  }
 }
 
-module.exports = PlayerActionsBanksShops;
+module.exports = { Actions: ActionsActionsBanksShops };

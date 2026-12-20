@@ -1,16 +1,13 @@
 "use strict";
 
-// PlayerActions methods of the `actions` group: Clicking things.
-// Installed on PlayerActions.prototype by PlayerActions.PlayerSdk.js, which holds the class, its state and its shared helpers.
+// The `actions` group. One class per core it is installed on (Install.PlayerSdk.js joins them).
+// Topic: Clicking things
 
-const { CANT_REACH, fail, ok } = require("../../PlayerActions.PlayerSdk").shared;
+const { CANT_REACH, fail, ok } = require("../../runtime/PlayerActions.PlayerSdk").shared;
+const { Messages, toRegex } = require("../../runtime/Sdk.PlayerSdk").shared;
 
-class PlayerActionsClickingThings {
-  // ---------------------------------------------------------------------------------------
-  // Clicking things
-  // ---------------------------------------------------------------------------------------
-
-
+// Installed on PlayerActions by PlayerActions.PlayerSdk.js, which holds the class, its state and its shared helpers.
+class ActionsActionsClickingThings {
   /** Click an option on a map object and wait until the player settles. */
   async interactLoc(target, option, { timeoutTicks = 30 } = {}) {
     const loc = this._loc(target, option);
@@ -143,4 +140,17 @@ class PlayerActionsClickingThings {
   }
 }
 
-module.exports = PlayerActionsClickingThings;
+// Installed on PlayerSDK by Sdk.PlayerSdk.js, which holds the class, its state and its shared helpers.
+class SdkActionsClickingThings {
+  /** Pick the open dialogue's option whose text matches (exact first, then partial). */
+  clickDialogByText(pattern) {
+    const dialog = this.getDialog();
+    if (dialog?.kind !== "options") throw new Error(dialog ? "This dialogue has no options" : "No dialogue is open");
+    const regex = toRegex(pattern);
+    const index = dialog.options.findIndex((option) => regex.test(option));
+    if (index < 0) throw new Error(`No option matching ${pattern}; options: ${dialog.options.join(" | ")}`);
+    return this.send(Messages.chooseDialogueOption(this.core, this.player(), index));
+  }
+}
+
+module.exports = { Actions: ActionsActionsClickingThings, Sdk: SdkActionsClickingThings };

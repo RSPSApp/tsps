@@ -60,7 +60,7 @@ const TOOL_KINDS = ["axe", "pickaxe"];
 const POISON_SEVERITY_PER_DAMAGE = 5;
 
 function itemByName(core, name) {
-  const Messages = require("../../player-sdk/Messages.PlayerSdk");
+  const Messages = require("../../player-sdk/client/write/Messages.PlayerSdk");
   const id = Messages.itemIdByName(core, name);
   if (id == null) throw new Error(`No item named "${name}"`);
   return id;

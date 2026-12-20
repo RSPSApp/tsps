@@ -7,7 +7,7 @@ const { test } = require("node:test");
 const fs = require("node:fs");
 const path = require("node:path");
 require("../dist/Server").Server.installProductionPathResolver();
-const { PlayerSDK } = require("../plugins/player-sdk/Sdk.PlayerSdk");
+const { PlayerSDK } = require("../plugins/player-sdk/runtime/Sdk.PlayerSdk");
 const Plan = require("../plugins/player-sdk/plan/Plan.PlayerSdk");
 
 const player = { isPlayerBot: () => false, getUsername: () => "p", getPacketSender: () => ({}) };
@@ -27,13 +27,13 @@ test("sdk.plan throws for a script, a define_script draft, a sandboxed run and a
     assert.throws(() => make(allowAnyPlayer).plan, /sdk\.plan is for the agent MCP/, String(allowAnyPlayer));
   }
   // The script runtime hands scripts allowAnyPlayer: true unless the run came from the MCP (execute_code); a draft is not an MCP run.
-  const runtime = fs.readFileSync(path.join(__dirname, "..", "plugins", "player-sdk", "ScriptRuntime.PlayerSdk.js"), "utf8");
+  const runtime = fs.readFileSync(path.join(__dirname, "..", "plugins", "player-sdk", "host", "ScriptRuntime.PlayerSdk.js"), "utf8");
   assert.match(runtime, /allowAnyPlayer: origin === "mcp" \? "any" : true/);
   // A sandbox sees the four client groups only.
-  const { API } = require("../plugins/player-sdk/Sandbox.PlayerSdk");
+  const { API } = require("../plugins/player-sdk/llm/Sandbox.PlayerSdk");
   assert.deepEqual(Object.keys(API), ["read", "write", "queries", "actions"]);
   // The script view hides it from scripts (a throwing getter, as sdk.admin).
-  const { scriptView } = require("../plugins/player-sdk/Script.PlayerSdk");
+  const { scriptView } = require("../plugins/player-sdk/runtime/Script.PlayerSdk");
   assert.throws(() => scriptView(make(true)).plan, /sdk\.plan is for the agent MCP/);
   assert.throws(() => scriptView(make(true)).admin, /sdk\.admin is for the agent MCP/);
 });

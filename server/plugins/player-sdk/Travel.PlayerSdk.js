@@ -85,17 +85,24 @@ function createTravel(core) {
   };
 
   // A closed door or gate on the map, for walls no transport row crosses.
-  const doorAt = (p) => (x, y, z) => {
+  // The search asks for every tile it opens: the player's client variables and the Doors module are looked up once per search (live
+  // 2026-12-20: 230 000 require calls in 10 s from here, and the variables rebuilt per object per tile).
+  const doorAt = (p) => {
+    let Doors = null, vars = null;
+    return (x, y, z) => {
     RegionManager.getClipping(x, y, z, null);
     for (const object of MapObjects.mapObjects.get(MapObjects.getHash(x, y, z)) ?? []) {
       const at = object.getLocation();
       if (at.getX() !== x || at.getY() !== y || at.getZ() !== z) continue;
-      const definition = ObjectDefinition.forPlayer(object.getId(), require("./Doors.PlayerSdk").clientVars(p, World, CacheDefinitions));
+      Doors ??= require("./Doors.PlayerSdk");
+      vars ??= Doors.clientVars(p, World, CacheDefinitions);
+      const definition = ObjectDefinition.forPlayer(object.getId(), vars);
       const name = definition?.getName?.() ?? "";
-      const option = require("./Doors.PlayerSdk").passName(definition?.getInteractions?.());
+      const option = Doors.passName(definition?.getInteractions?.());
       if (/door|gate/i.test(name) && option) return { type: "map-door", menu: `${option} ${name}`, id: object.getId(), object: { x, y, z } };
     }
     return null;
+  };
   };
 
   // The requirements of a transport this player doesn't meet, as readable reasons.

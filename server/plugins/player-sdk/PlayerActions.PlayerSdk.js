@@ -27,9 +27,45 @@ const CHARACTER_DESIGN_GROUP = 679;
 const MAX_WALK_LEGS = 60;
 // Route planning in one game tick, all bots together: a search runs in slices of PLAN_SLICE tiles (a few ms each) and, once this
 // tick's share is spent, goes on next tick, so a plan that finds no way (up to 600 000 tiles, about 2 s at once) never holds a tick.
-const PLAN_MS_PER_TICK = 100;
+// Searches take turns first come, first served, PLAN_ACTIVE at a time: shared slice by slice among every waiting bot, each search
+// finished only when nearly all had, and each held its open and closed sets meanwhile (live 2026-12-20, 50 bots: a step waited 20 s
+// on average for its routes, up to 4 min, with the server 58% idle, and the paused searches held about 730 MB).
+const PLAN_MS_PER_TICK = 250;
 const PLAN_SLICE = 4000;
-const planning = { tick: -1, ms: 0 };
+const PLAN_ACTIVE = 2;
+// A turn not touched for this many ticks belongs to a script that stopped while it waited: it is dropped from the line.
+const PLAN_STALE_TICKS = 20;
+const planning = { tick: -1, ms: 0, line: [] };
+
+/**
+ * One search (a generator of planTravel's slices) run within the bots' shared planning time: it waits for its turn in the line
+ * (PLAN_ACTIVE run at once, the oldest first), then for this tick's share, a slice at a time. `sdk` needs read.tick and
+ * actions.waitForTicks. Returns the search's answer.
+ */
+async function runPlanning(sdk, search, state = planning, { msPerTick = PLAN_MS_PER_TICK, active = PLAN_ACTIVE, stale = PLAN_STALE_TICKS } = {}) {
+  const turn = { seen: sdk.client.read.tick() };
+  state.line.push(turn);
+  try {
+    for (;;) {
+      const tick = sdk.client.read.tick();
+      turn.seen = tick;
+      state.line = state.line.filter((t) => t === turn || tick - t.seen <= stale);
+      if (state.line.indexOf(turn) < active) break;
+      await sdk.client.actions.waitForTicks(1);
+    }
+    for (;;) {
+      while (state.tick === sdk.client.read.tick() && state.ms >= msPerTick) { await sdk.client.actions.waitForTicks(1); turn.seen = sdk.client.read.tick(); }
+      if (state.tick !== sdk.client.read.tick()) Object.assign(state, { tick: sdk.client.read.tick(), ms: 0 });
+      turn.seen = state.tick;
+      const started = Date.now();
+      const next = search.next();
+      state.ms += Date.now() - started;
+      if (next.done) return next.value;
+    }
+  } finally {
+    state.line = state.line.filter((t) => t !== turn);
+  }
+}
 const BANK_NOTE_VARBIT = 3958;
 const DOOR_RETRIES = 3;
 // A transport lands within this of where the route says (boats and stairs place loosely).
@@ -236,14 +272,7 @@ class PlayerActions {
     // An SDK without the generator form (a test double) plans at once, still within the tick's share.
     const search = typeof generator === "function" ? generator.call(this.sdk, x, y, z, { ...options, slice: PLAN_SLICE })
       : (function* (sdk) { return sdk.client.queries.planTravel(x, y, z, options); })(this.sdk);
-    for (;;) {
-      while (planning.tick === this.sdk.client.read.tick() && planning.ms >= PLAN_MS_PER_TICK) await this.sdk.client.actions.waitForTicks(1);
-      if (planning.tick !== this.sdk.client.read.tick()) Object.assign(planning, { tick: this.sdk.client.read.tick(), ms: 0 });
-      const started = Date.now();
-      const next = search.next();
-      planning.ms += Date.now() - started;
-      if (next.done) return next.value;
-    }
+    return runPlanning(this.sdk, search);
   }
 
   async #travel(x, y, z, tolerance, deadline, { teleports = false, stopOnQuestion = false } = {}) {
@@ -1412,4 +1441,4 @@ class PlayerActions {
   }
 }
 
-module.exports = { PlayerActions };
+module.exports = { PlayerActions, runPlanning, PLAN_ACTIVE, PLAN_MS_PER_TICK };

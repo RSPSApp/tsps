@@ -126,7 +126,7 @@ class SdkQueriesRoutes {
   /**
    * A route to (x, y, z) the way a player goes anywhere on the main map: walking on every floor,
    * joined by the live game's doors, stairs, ladders, shortcuts, boats and other transports
-   * (plugins/player-sdk/Travel.PlayerSdk.js), using only those whose requirements (skills, items, quests,
+   * (plugins/player-sdk/client/navigation/Travel.PlayerSdk.js), using only those whose requirements (skills, items, quests,
    * varbits) this player meets. `{ result: "planned", legs: [{ kind: "walk", tiles } | { kind:
    * "transport", transport, arrive }], cost }`; `{ result: "needs-requirements", needs }` when only
    * transports this player can't use lead there; `{ result: "no-route" }`. `avoid` lists transport

@@ -805,7 +805,7 @@ export class ClientConnection {
     const dispatchedPlayer = this.player;
     for (const packet of packets) {
       if ((dispatchedPlayer && this.player !== dispatchedPlayer) || (this.closed && !turn)) return;
-      if (this.control?.readOnly && !["ping", "hello", "logout"].includes(packet.type)) continue;
+      if (this.control?.readOnly && !["ping", "hello", "logout", "client_config_sync"].includes(packet.type)) continue;
       // A spell selected on the inventory uses the same action and interface rules as an inventory click.
       const inventoryTarget = packet.type === "widget_target" && (packet.targetWidgetId >>> 16) === MAIN_INVENTORY_GROUP_ID;
       const worldInteraction = inventoryTarget || WORLD_INTERACTIONS.has(packet.type);
@@ -898,7 +898,8 @@ export class ClientConnection {
           continue;
         }
         case "client_config_sync": {
-          if (!this.player || this.player.isPlayerBot?.() || this.control) continue;
+          const configOwner = this.control?.owner ?? this.player;
+          if (!configOwner || configOwner.isPlayerBot?.()) continue;
           const now = Date.now();
           if (now - this.clientConfigSyncWindow >= 1000) {
             this.clientConfigSyncWindow = now;
@@ -906,12 +907,12 @@ export class ClientConnection {
           }
           if (++this.clientConfigSyncCount > 8) continue;
           const { next, changed } = applyClientConfigDelta(
-            this.player.getAttribute(CLIENT_CONFIG_ATTRIBUTE),
+            configOwner.getAttribute(CLIENT_CONFIG_ATTRIBUTE),
             { set: packet.set, remove: packet.remove },
           );
           if (changed) {
-            this.player.setAttribute(CLIENT_CONFIG_ATTRIBUTE, next);
-            this.scheduleClientConfigSave();
+            configOwner.setAttribute(CLIENT_CONFIG_ATTRIBUTE, next);
+            this.scheduleClientConfigSave(configOwner);
           }
           continue;
         }
@@ -2288,15 +2289,17 @@ export class ClientConnection {
     this.session = undefined;
   }
 
-  private scheduleClientConfigSave(): void {
-    if (this.closed || !this.player) return;
+  private scheduleClientConfigSave(target: Player): void {
+    if (this.closed) return;
+    const currentOwner = this.control?.owner ?? this.player;
+    if (!target || currentOwner !== target) return;
     if (this.clientConfigSaveTimer) clearTimeout(this.clientConfigSaveTimer);
-    const player = this.player;
     this.clientConfigSaveTimer = setTimeout(() => {
       this.clientConfigSaveTimer = undefined;
-      if (this.closed || this.player !== player) return;
+      const activeOwner = this.control?.owner ?? this.player;
+      if (this.closed || activeOwner !== target) return;
       try {
-        GameConstants.PLAYER_PERSISTENCE.requestSave(player, "client-config");
+        GameConstants.PLAYER_PERSISTENCE.requestSave(target, "client-config");
       } catch (error) {
         console.error("[network] client config save request failed", error);
       }

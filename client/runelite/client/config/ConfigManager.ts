@@ -229,8 +229,17 @@ export class ConfigManager {
         return this.storage.getItem(`${CONFIG_PREFIX}migrated.${name}`);
     }
 
-    setMigratedEntry(name: string, value: string): void {
-        this.storage.setItem(`${CONFIG_PREFIX}migrated.${name}`, value);
+    setMigratedEntry(name: string, value: string | null): void {
+        const key = `${CONFIG_PREFIX}migrated.${name}`;
+        if (value === null) {
+            this.storage.removeItem(key);
+        } else {
+            this.storage.setItem(key, value);
+        }
+    }
+
+    removeMigratedEntry(name: string): void {
+        this.storage.removeItem(`${CONFIG_PREFIX}migrated.${name}`);
     }
 
     /** Raw storage access for the legacy migration shim. */

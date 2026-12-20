@@ -17,6 +17,8 @@ import type { PluginManager } from "../plugins/PluginManager";
 export const CLIENT_CONFIG_MIGRATED_PREFIX = `${CONFIG_PREFIX}migrated.`;
 export const ACCOUNT_SYNC_OWNER_KEY = "account_sync_owner";
 export const ACCOUNT_SYNC_LOCAL_ONLY_KEY = "account_sync_local_only";
+export const ACCOUNT_SYNC_LOCAL_ONLY_STASH_PREFIX = "account_sync_local_only_stash.";
+export const ACCOUNT_SYNC_OFFLINE_PENDING_KEY = "account_sync_offline_pending";
 export const CLIENT_CONFIG_MAX_KEY_LENGTH = 160;
 export const CLIENT_CONFIG_MAX_VALUE_LENGTH = 4096;
 export const CLIENT_CONFIG_MAX_ENTRIES = 512;
@@ -44,6 +46,12 @@ export interface AccountConfigTransport {
 export interface AccountConfigSyncOptions {
     debounceMs?: number;
     transport?: AccountConfigTransport;
+}
+
+interface OfflinePendingRecord {
+    owner: string;
+    set: Record<string, string>;
+    remove: string[];
 }
 
 export function isSyncableConfigKey(key: unknown): key is string {
@@ -285,6 +293,153 @@ export class AccountConfigSync {
         return true;
     }
 
+    private readSyncOwner(): string | null {
+        const raw = this.configManager.getMigratedEntry(ACCOUNT_SYNC_OWNER_KEY);
+        if (!raw || raw.trim().length === 0) return null;
+        return raw;
+    }
+
+    private writeSyncOwner(owner: string): void {
+        try {
+            this.configManager.setMigratedEntry(ACCOUNT_SYNC_OWNER_KEY, owner);
+        } catch (error) {
+            console.warn("[AccountConfigSync] Failed to persist sync owner metadata:", error);
+        }
+    }
+
+    private localOnlyStashKey(owner: string): string {
+        return `${ACCOUNT_SYNC_LOCAL_ONLY_STASH_PREFIX}${encodeURIComponent(owner)}`;
+    }
+
+    private readLocalOnlyStash(owner: string): Record<string, string> {
+        const out = Object.create(null) as Record<string, string>;
+        const raw = this.configManager.getMigratedEntry(this.localOnlyStashKey(owner));
+        if (!raw) return out;
+        try {
+            const parsed = JSON.parse(raw);
+            if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return out;
+            for (const [key, value] of Object.entries(parsed)) {
+                if (isSyncableConfigKey(key) && typeof value === "string") {
+                    out[key] = value;
+                }
+            }
+        } catch {
+            // Corrupt stash metadata: ignore safely without throwing.
+        }
+        return out;
+    }
+
+    private writeLocalOnlyStash(owner: string, entries: Record<string, string>): void {
+        const stashKey = this.localOnlyStashKey(owner);
+        try {
+            if (Object.keys(entries).length === 0) {
+                this.configManager.removeMigratedEntry(stashKey);
+                return;
+            }
+            this.configManager.setMigratedEntry(stashKey, JSON.stringify(entries));
+        } catch (error) {
+            console.warn(`[AccountConfigSync] Failed to write local-only stash for ${owner}:`, error);
+        }
+    }
+
+    private removeLocalOnlyStash(owner: string): void {
+        try {
+            this.configManager.removeMigratedEntry(this.localOnlyStashKey(owner));
+        } catch (error) {
+            console.warn(`[AccountConfigSync] Failed to remove local-only stash for ${owner}:`, error);
+        }
+    }
+
+    private readOfflinePending(): OfflinePendingRecord | null {
+        const raw = this.configManager.getMigratedEntry(ACCOUNT_SYNC_OFFLINE_PENDING_KEY);
+        if (!raw) return null;
+        try {
+            const parsed = JSON.parse(raw);
+            if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return null;
+            if (typeof parsed.owner !== "string" || parsed.owner.trim().length === 0) return null;
+
+            const set = Object.create(null) as Record<string, string>;
+            if (parsed.set && typeof parsed.set === "object" && !Array.isArray(parsed.set)) {
+                for (const [key, value] of Object.entries(parsed.set)) {
+                    if (isSyncableConfigKey(key) && typeof value === "string") {
+                        set[key] = value;
+                    }
+                }
+            }
+
+            const removeSet = new Set<string>();
+            if (Array.isArray(parsed.remove)) {
+                for (const item of parsed.remove) {
+                    if (isSyncableConfigKey(item) && !Object.prototype.hasOwnProperty.call(set, item)) {
+                        removeSet.add(item);
+                    }
+                }
+            }
+
+            return {
+                owner: parsed.owner,
+                set,
+                remove: [...removeSet],
+            };
+        } catch {
+            return null;
+        }
+    }
+
+    private clearOfflinePending(): void {
+        try {
+            this.configManager.removeMigratedEntry(ACCOUNT_SYNC_OFFLINE_PENDING_KEY);
+        } catch (error) {
+            console.warn("[AccountConfigSync] Failed to clear offline pending metadata:", error);
+        }
+    }
+
+    private writeOfflinePending(record: OfflinePendingRecord): void {
+        const hasSet = Object.keys(record.set).length > 0;
+        const hasRemove = record.remove.length > 0;
+        if (!hasSet && !hasRemove) {
+            this.clearOfflinePending();
+            return;
+        }
+        try {
+            this.configManager.setMigratedEntry(ACCOUNT_SYNC_OFFLINE_PENDING_KEY, JSON.stringify(record));
+        } catch (error) {
+            console.warn("[AccountConfigSync] Failed to write offline pending metadata:", error);
+        }
+    }
+
+    private recordOfflinePendingWrite(event: ConfigWriteEvent): void {
+        if (!isSyncableConfigKey(event.key)) return;
+        const storedOwner = this.readSyncOwner();
+        if (!storedOwner) return;
+
+        const existing = this.readOfflinePending();
+        const record: OfflinePendingRecord =
+            existing && existing.owner === storedOwner
+                ? existing
+                : { owner: storedOwner, set: Object.create(null) as Record<string, string>, remove: [] };
+
+        if (event.value === null) {
+            delete record.set[event.key];
+            if (!record.remove.includes(event.key)) {
+                record.remove.push(event.key);
+            }
+        } else {
+            const removeIdx = record.remove.indexOf(event.key);
+            if (removeIdx !== -1) {
+                record.remove.splice(removeIdx, 1);
+            }
+            if (isSyncableConfigValue(event.value)) {
+                record.set[event.key] = event.value;
+            } else {
+                // Over-limit values (> 4,096 chars) stay protected directly in localStorage
+                // on same-account login and are stashed on account switch; never duplicate them here.
+                delete record.set[event.key];
+            }
+        }
+        this.writeOfflinePending(record);
+    }
+
     private readLocalOnlyKeys(): Set<string> {
         const out = new Set<string>();
         const raw = this.configManager.getMigratedEntry(ACCOUNT_SYNC_LOCAL_ONLY_KEY);
@@ -307,7 +462,11 @@ export class AccountConfigSync {
         const current = this.configManager.getMigratedEntry(ACCOUNT_SYNC_LOCAL_ONLY_KEY);
         if (sorted.length === 0 && (current === null || current === "[]")) return;
         if (current === serialized) return;
-        this.configManager.setMigratedEntry(ACCOUNT_SYNC_LOCAL_ONLY_KEY, serialized);
+        try {
+            this.configManager.setMigratedEntry(ACCOUNT_SYNC_LOCAL_ONLY_KEY, serialized);
+        } catch (error) {
+            console.warn("[AccountConfigSync] Failed to write local-only keys metadata:", error);
+        }
     }
 
     private sendChunkedDelta(setEntries: Array<[string, string]>, removeKeys: string[]): void {
@@ -391,7 +550,7 @@ export class AccountConfigSync {
                 : null;
 
         const preservePending =
-            this.reconnecting &&
+            (this.reconnecting || this.sessionActive) &&
             snapshotAccount !== null &&
             snapshotAccount === this.activeAccount &&
             (this.pendingSet.size > 0 || this.pendingRemove.size > 0);
@@ -410,8 +569,16 @@ export class AccountConfigSync {
 
         const localRaw = this.configManager.getRawEntries(CONFIG_PREFIX);
         const localSyncableKeys = Object.keys(localRaw).filter((key) => isSyncableConfigKey(key));
-        const storedOwner = this.configManager.getMigratedEntry(ACCOUNT_SYNC_OWNER_KEY);
+        const storedOwner = this.readSyncOwner();
         const ownerValue = snapshotAccount ?? "__synced__";
+
+        const offlinePending = this.readOfflinePending();
+        if (
+            offlinePending !== null ||
+            this.configManager.getMigratedEntry(ACCOUNT_SYNC_OFFLINE_PENDING_KEY) !== null
+        ) {
+            this.clearOfflinePending();
+        }
 
         if (remoteKeys.length === 0 && storedOwner === null && !this.hasSyncedAccount) {
             // True one-time first-login migration on a browser that has never synced an account yet.
@@ -431,7 +598,7 @@ export class AccountConfigSync {
                 }
             }
 
-            this.configManager.setMigratedEntry(ACCOUNT_SYNC_OWNER_KEY, ownerValue);
+            this.writeSyncOwner(ownerValue);
             this.writeLocalOnlyKeys(this.localOnlyKeys);
             if (seedEntries.length > 0 && this.transport.isConnected()) {
                 this.sendChunkedDelta(seedEntries, []);
@@ -441,58 +608,171 @@ export class AccountConfigSync {
 
         const isSameAccount =
             storedOwner !== null && snapshotAccount !== null && storedOwner === snapshotAccount;
+        const isAccountSwitch =
+            storedOwner !== null && snapshotAccount !== null && storedOwner !== snapshotAccount;
+
+        const persistedLocalOnly = this.readLocalOnlyKeys();
+        const prevSyncedKeys = [...this.syncedEntries.keys()];
 
         this.hasSyncedAccount = true;
         const protectedKeys = new Set<string>();
         this.localOnlyKeys.clear();
+        this.resetSyncedEntries(remoteEntries);
+
+        let outgoingStashEntries: Record<string, string> | null = null;
+        if (isAccountSwitch && storedOwner !== "__synced__") {
+            // Capture outgoing owner's local-only values in memory; write the stash only after
+            // applyRemoteSnapshot deletes outgoing rl.config.* keys to free storage quota first.
+            outgoingStashEntries = Object.create(null) as Record<string, string>;
+            for (const key of localSyncableKeys) {
+                const value = localRaw[key];
+                if (persistedLocalOnly.has(key) || !isSyncableConfigValue(value)) {
+                    outgoingStashEntries[key] = value;
+                }
+            }
+        }
+
+        // Restore any previously stashed local-only values belonging to the incoming account.
+        let restoredStashEntries: Record<string, string> | null = null;
+        if (snapshotAccount !== null) {
+            const stashKey = this.localOnlyStashKey(snapshotAccount);
+            if (this.configManager.getMigratedEntry(stashKey) !== null) {
+                restoredStashEntries = this.readLocalOnlyStash(snapshotAccount);
+                this.removeLocalOnlyStash(snapshotAccount);
+            }
+        }
 
         if (isSameAccount) {
-            const persistedLocalOnly = this.readLocalOnlyKeys();
             for (const key of localSyncableKeys) {
                 if (persistedLocalOnly.has(key) || !isSyncableConfigValue(localRaw[key])) {
                     protectedKeys.add(key);
                     this.localOnlyKeys.add(key);
                 }
             }
+        } else if (storedOwner === null) {
+            // Unknown owner logging into an account with existing server entries:
+            // preserve any local value that cannot sync (over-limit or exceeding sync budget).
+            for (const key of localSyncableKeys) {
+                const value = localRaw[key];
+                if (
+                    persistedLocalOnly.has(key) ||
+                    !isSyncableConfigValue(value) ||
+                    !this.canFitInSyncedEntries(key, value)
+                ) {
+                    protectedKeys.add(key);
+                    this.localOnlyKeys.add(key);
+                }
+            }
         }
 
-        const keysToRemove = new Set<string>();
-        for (const key of localSyncableKeys) {
-            if (!Object.prototype.hasOwnProperty.call(remoteEntries, key) && !protectedKeys.has(key)) {
-                keysToRemove.add(key);
-            }
-        }
-        for (const key of this.lastAccountKeys) {
-            if (!Object.prototype.hasOwnProperty.call(remoteEntries, key) && !protectedKeys.has(key)) {
-                keysToRemove.add(key);
-            }
-        }
-        for (const key of this.syncedEntries.keys()) {
-            if (!Object.prototype.hasOwnProperty.call(remoteEntries, key) && !protectedKeys.has(key)) {
-                keysToRemove.add(key);
-            }
+        const activeOfflinePending =
+            isSameAccount && offlinePending !== null && offlinePending.owner === snapshotAccount
+                ? offlinePending
+                : null;
+        const offlinePendingKeys = new Set<string>();
+        if (activeOfflinePending) {
+            for (const key of activeOfflinePending.remove) offlinePendingKeys.add(key);
+            for (const key of Object.keys(activeOfflinePending.set)) offlinePendingKeys.add(key);
         }
 
         const entriesToApply = Object.create(null) as Record<string, string>;
         let hasEntriesToApply = false;
+
+        if (restoredStashEntries) {
+            for (const [key, value] of Object.entries(restoredStashEntries)) {
+                protectedKeys.add(key);
+                this.localOnlyKeys.add(key);
+                if (
+                    isSameAccount &&
+                    (Object.prototype.hasOwnProperty.call(localRaw, key) || offlinePendingKeys.has(key))
+                ) {
+                    continue;
+                }
+                entriesToApply[key] = value;
+                hasEntriesToApply = true;
+            }
+        }
+
+        const keysToRemove = new Set<string>();
+        for (const key of localSyncableKeys) {
+            if (
+                !Object.prototype.hasOwnProperty.call(remoteEntries, key) &&
+                !protectedKeys.has(key) &&
+                !offlinePendingKeys.has(key)
+            ) {
+                keysToRemove.add(key);
+            }
+        }
+        for (const key of this.lastAccountKeys) {
+            if (
+                !Object.prototype.hasOwnProperty.call(remoteEntries, key) &&
+                !protectedKeys.has(key) &&
+                !offlinePendingKeys.has(key)
+            ) {
+                keysToRemove.add(key);
+            }
+        }
+        for (const key of prevSyncedKeys) {
+            if (
+                !Object.prototype.hasOwnProperty.call(remoteEntries, key) &&
+                !protectedKeys.has(key) &&
+                !offlinePendingKeys.has(key)
+            ) {
+                keysToRemove.add(key);
+            }
+        }
+
         for (const [key, value] of Object.entries(remoteEntries)) {
-            if (protectedKeys.has(key)) continue;
+            if (protectedKeys.has(key) || offlinePendingKeys.has(key)) continue;
             entriesToApply[key] = value;
             hasEntriesToApply = true;
         }
 
         this.lastAccountKeys.clear();
-        this.resetSyncedEntries(remoteEntries);
-        this.configManager.setMigratedEntry(ACCOUNT_SYNC_OWNER_KEY, ownerValue);
-        this.writeLocalOnlyKeys(this.localOnlyKeys);
 
         if (keysToRemove.size > 0 || hasEntriesToApply) {
             this.configManager.applyRemoteSnapshot(entriesToApply, keysToRemove);
+        }
+        this.writeSyncOwner(ownerValue);
+        this.writeLocalOnlyKeys(this.localOnlyKeys);
+        if (outgoingStashEntries !== null && storedOwner !== null) {
+            this.writeLocalOnlyStash(storedOwner, outgoingStashEntries);
+        }
+        if (activeOfflinePending) {
+            this.applyOfflinePending(activeOfflinePending);
         }
         if (preservePending) {
             this.reapplyPreservedPending(preservedSet!, preservedRemove!);
         }
         this.lastSyncPromise = this.pluginManager.syncFromConfig();
+    }
+
+    private applyOfflinePending(offlinePending: OfflinePendingRecord): void {
+        const prevSuppress = this.suppressAutoFlush;
+        this.suppressAutoFlush = true;
+        try {
+            for (const fullKey of offlinePending.remove) {
+                if (!isSyncableConfigKey(fullKey)) continue;
+                const [group, key] = splitConfigKey(fullKey);
+                if (this.configManager.getConfiguration(group, key) !== undefined) {
+                    this.configManager.unsetConfiguration(group, key);
+                } else {
+                    this.applyLocalWriteToSyncState(fullKey, null);
+                }
+            }
+            for (const [fullKey, value] of Object.entries(offlinePending.set)) {
+                if (!isSyncableConfigKey(fullKey) || typeof value !== "string") continue;
+                const [group, key] = splitConfigKey(fullKey);
+                if (this.configManager.getConfiguration(group, key) !== value) {
+                    this.configManager.setConfiguration(group, key, value);
+                } else {
+                    this.applyLocalWriteToSyncState(fullKey, value);
+                }
+            }
+        } finally {
+            this.suppressAutoFlush = prevSuppress;
+        }
+        this.flush();
     }
 
     private reapplyPreservedPending(
@@ -518,36 +798,48 @@ export class AccountConfigSync {
         this.flush();
     }
 
-    private handleLocalWrite(event: ConfigWriteEvent): void {
-        if (!this.sessionActive) return;
-        if (!isSyncableConfigKey(event.key)) return;
+    private applyLocalWriteToSyncState(key: string, value: string | null): boolean {
+        if (!isSyncableConfigKey(key)) return false;
 
-        if (event.value === null) {
-            if (this.localOnlyKeys.delete(event.key)) {
+        if (value === null) {
+            if (this.localOnlyKeys.delete(key)) {
                 this.writeLocalOnlyKeys(this.localOnlyKeys);
             }
-            this.pendingSet.delete(event.key);
-            if (this.deleteSyncedEntry(event.key)) {
-                this.pendingRemove.add(event.key);
-            } else {
-                return;
+            this.pendingSet.delete(key);
+            if (this.deleteSyncedEntry(key)) {
+                this.pendingRemove.add(key);
+                return true;
             }
-        } else {
-            if (!this.canFitInSyncedEntries(event.key, event.value)) {
-                if (!this.localOnlyKeys.has(event.key)) {
-                    this.localOnlyKeys.add(event.key);
-                    this.writeLocalOnlyKeys(this.localOnlyKeys);
-                }
-                this.pendingSet.delete(event.key);
-                return;
-            }
-            if (this.localOnlyKeys.delete(event.key)) {
-                this.writeLocalOnlyKeys(this.localOnlyKeys);
-            }
-            this.setSyncedEntry(event.key, event.value);
-            this.pendingRemove.delete(event.key);
-            this.pendingSet.set(event.key, event.value);
+            return false;
         }
+
+        if (!this.canFitInSyncedEntries(key, value)) {
+            if (!this.localOnlyKeys.has(key)) {
+                this.localOnlyKeys.add(key);
+                this.writeLocalOnlyKeys(this.localOnlyKeys);
+            }
+            this.pendingSet.delete(key);
+            return false;
+        }
+        if (this.localOnlyKeys.delete(key)) {
+            this.writeLocalOnlyKeys(this.localOnlyKeys);
+        }
+        if (!this.pendingSet.has(key) && this.syncedEntries.get(key) === value) {
+            this.pendingRemove.delete(key);
+            return false;
+        }
+        this.setSyncedEntry(key, value);
+        this.pendingRemove.delete(key);
+        this.pendingSet.set(key, value);
+        return true;
+    }
+
+    private handleLocalWrite(event: ConfigWriteEvent): void {
+        if (!this.sessionActive) {
+            this.recordOfflinePendingWrite(event);
+            return;
+        }
+        if (!this.applyLocalWriteToSyncState(event.key, event.value)) return;
         if (this.suppressAutoFlush || this.reconnecting || !this.transport.isConnected()) return;
         this.scheduleFlush();
     }

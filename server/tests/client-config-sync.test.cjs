@@ -8,6 +8,8 @@ require("../dist/Server").Server.installProductionPathResolver();
 const { CachePipeline } = require("../dist/game/cache/CachePipeline");
 const { Player } = require("../dist/game/entity/impl/player/Player");
 const { PlayerSession } = require("../dist/net/PlayerSession");
+const { ClientConnection } = require("../dist/net/NetworkBuilder");
+const { GameConstants } = require("../dist/game/GameConstants");
 const { PlayerSave } = require("../dist/game/entity/impl/player/persistence/PlayerSave");
 const {
   CLIENT_CONFIG_ATTRIBUTE,
@@ -307,4 +309,155 @@ test("client:config persists across PlayerSave JSON round-trip and defaults clea
   persistence.hydratePlayerSave(JSON.parse(freshJson, persistence.reviver.bind(persistence))).applyToPlayer(reloadedFresh);
   assert.deepEqual({ ...readPlayerClientConfig(reloadedFresh) }, {});
   assert.deepEqual({ ...sanitizeClientConfigEntries(reloadedFresh.getAttribute(CLIENT_CONFIG_ATTRIBUTE)) }, {});
+});
+
+test("client_config_sync while watching/controlling a bot applies to owner, saves owner, and replays on release", async () => {
+  const sentFrames = [];
+  const channel = {
+    kind: "test",
+    remoteAddress: "127.0.0.1",
+    isOpen: () => true,
+    send: (frame) => {
+      sentFrames.push(Buffer.from(frame));
+      return true;
+    },
+    close() {},
+    onData() {},
+    onError() {},
+    onClose() {},
+  };
+
+  const owner = makePlayer("watchowner");
+  owner.setRegistered(true);
+  const bot = makePlayer("watchedbot");
+  bot.setRegistered(true);
+  bot.isPlayerBot = () => true;
+
+  // Initial config on owner before entering Watch mode
+  owner.setAttribute(
+    CLIENT_CONFIG_ATTRIBUTE,
+    applyClientConfigDelta(undefined, { set: { "rl.config.xpglobes.Orb size": "50" } }).next,
+  );
+
+  const connection = new ClientConnection(channel);
+  connection.player = bot;
+  let releasedCalled = false;
+  connection.control = {
+    owner,
+    target: bot,
+    targetSession: bot.getSession(),
+    targetConnection: undefined,
+    released: () => {
+      releasedCalled = true;
+    },
+    readOnly: true,
+  };
+
+  const saveRequests = [];
+  const originalPersistence = GameConstants.PLAYER_PERSISTENCE;
+  const originalDebounce = ClientConnection.CLIENT_CONFIG_SAVE_DEBOUNCE_MS;
+  GameConstants.PLAYER_PERSISTENCE = {
+    ...originalPersistence,
+    requestSave: (player, reason) => {
+      saveRequests.push({ username: player.getUsername(), reason, config: { ...readPlayerClientConfig(player) } });
+    },
+  };
+  ClientConnection.CLIENT_CONFIG_SAVE_DEBOUNCE_MS = 10;
+
+  try {
+    // 1. In Watch (readOnly: true) mode, client_config_sync updates owner (not bot) and schedules owner save
+    await connection.dispatch([
+      {
+        type: "client_config_sync",
+        set: {
+          "rl.config.xpglobes.Orb size": "68",
+          "rl.config.notes.watchNote": "saved during watch",
+        },
+        remove: [],
+      },
+    ]);
+
+    assert.deepEqual(
+      { ...readPlayerClientConfig(owner) },
+      {
+        "rl.config.xpglobes.Orb size": "68",
+        "rl.config.notes.watchNote": "saved during watch",
+      },
+      "owner receives client_config_sync delta while watching bot",
+    );
+    assert.deepEqual({ ...readPlayerClientConfig(bot) }, {}, "watched bot config remains untouched");
+
+    // Debounced save fires for owner even while connection.player is still the bot
+    await new Promise((resolve) => setTimeout(resolve, 35));
+    assert.equal(saveRequests.length, 1, "debounced save fired while watching bot");
+    assert.equal(saveRequests[0].username, "watchowner");
+    assert.equal(saveRequests[0].reason, "client-config");
+    assert.equal(saveRequests[0].config["rl.config.xpglobes.Orb size"], "68");
+
+    // 2. Another edit right before releasePlayerControl: timer survives release and saves owner,
+    //    AND releasePlayerControl's bootstrap sends updated CLIENT_CONFIG_SYNC snapshot to owner.
+    connection.control.readOnly = false;
+    await connection.dispatch([
+      {
+        type: "client_config_sync",
+        set: { "rl.config.xpglobes.Orb size": "74" },
+        remove: ["rl.config.notes.watchNote"],
+      },
+    ]);
+    assert.deepEqual(
+      { ...readPlayerClientConfig(owner) },
+      { "rl.config.xpglobes.Orb size": "74" },
+      "owner receives client_config_sync delta in non-readonly control mode too",
+    );
+
+    sentFrames.length = 0;
+    const released = connection.releasePlayerControl();
+    assert.equal(released, true);
+    assert.equal(releasedCalled, true);
+    assert.equal(connection.getPlayer(), owner);
+
+    // Inspect the individual CLIENT_CONFIG_SYNC frame queued by releasePlayerControl -> sendPlayerBootstrap
+    const pendingPackets = owner.getSession().pendingPackets ?? [];
+    const configFrame = pendingPackets.find((buf) => buf.length >= 3 && buf[0] === CLIENT_CONFIG_SYNC_SERVER_OPCODE);
+    assert.ok(configFrame, "releasePlayerControl sends CLIENT_CONFIG_SYNC snapshot to owner");
+    const bodyLen = configFrame.readUInt16BE(1);
+    const snapshot = JSON.parse(configFrame.subarray(3, 3 + bodyLen).toString("utf8"));
+    assert.deepEqual(snapshot, {
+      account: "watchowner",
+      entries: { "rl.config.xpglobes.Orb size": "74" },
+    });
+
+    // Pending save scheduled before release still fires for owner after release
+    await new Promise((resolve) => setTimeout(resolve, 35));
+    assert.equal(saveRequests.length, 2, "pending save scheduled during control fires after release");
+    assert.equal(saveRequests[1].username, "watchowner");
+    assert.deepEqual(saveRequests[1].config, { "rl.config.xpglobes.Orb size": "74" });
+
+    // 3. Disconnecting (cleanup) while watching a bot still saves owner's updated config
+    connection.player = bot;
+    connection.control = {
+      owner,
+      target: bot,
+      targetSession: bot.getSession(),
+      targetConnection: undefined,
+      released: () => {},
+      readOnly: true,
+    };
+    await connection.dispatch([
+      {
+        type: "client_config_sync",
+        set: { "rl.config.xpglobes.Orb size": "82" },
+        remove: [],
+      },
+    ]);
+    connection.cleanup("socket_close");
+    assert.equal(saveRequests.length, 3, "cleanup while watching still saves owner");
+    assert.equal(saveRequests[2].username, "watchowner");
+    assert.equal(saveRequests[2].reason, "disconnect");
+    assert.deepEqual(saveRequests[2].config, { "rl.config.xpglobes.Orb size": "82" });
+  } finally {
+    connection.clearClientConfigSaveTimer?.();
+    ClientConnection.CLIENT_CONFIG_SAVE_DEBOUNCE_MS = originalDebounce;
+    GameConstants.PLAYER_PERSISTENCE = originalPersistence;
+  }
 });

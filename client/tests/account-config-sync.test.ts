@@ -6,6 +6,8 @@ import type { ConfigStorage } from "@runelite/client/config/ConfigStorage";
 import { ConfigManager } from "@runelite/client/config/ConfigManager";
 import {
     ACCOUNT_SYNC_LOCAL_ONLY_KEY,
+    ACCOUNT_SYNC_LOCAL_ONLY_STASH_PREFIX,
+    ACCOUNT_SYNC_OFFLINE_PENDING_KEY,
     ACCOUNT_SYNC_OWNER_KEY,
     AccountConfigSync,
     CLIENT_CONFIG_MAX_DELTA_OPS,
@@ -894,6 +896,511 @@ async function main(): Promise<void> {
         );
         assert.equal(deviceA2.transport.sentDeltas.length, 0);
         deviceA2.destroy();
+    }
+
+    // 13. Finding 1a: Unknown owner on Origin B logging into an account with existing server entries
+    //     must preserve over-limit / non-syncable local values (e.g. 5,000-char notes.notes) while
+    //     applying the remote synced entries.
+    {
+        const server = new MockAccountServer();
+        const originA = createOrigin(server, 10);
+        originA.transport.login("alice");
+        await originA.sync.whenSynced();
+        originA.configManager.setConfiguration("xpglobes", "Orb size", "55");
+        originA.configManager.setConfiguration("notes", "notes", "short remote note");
+        await wait(30);
+        assert.deepEqual(server.getEntries("alice"), {
+            "rl.config.xpglobes.Orb size": "55",
+            "rl.config.notes.notes": "short remote note",
+        });
+
+        // Origin B has NO account_sync_owner and has a 5,000-char notes.notes locally
+        const longNote = "n".repeat(5000);
+        assert.ok(longNote.length > CLIENT_CONFIG_MAX_VALUE_LENGTH);
+        const originB = createOrigin(server, 10);
+        originB.storage.setItem("rl.config.notes.notes", longNote);
+        assert.equal(originB.storage.getItem(`rl.config.migrated.${ACCOUNT_SYNC_OWNER_KEY}`), null);
+
+        originB.transport.login("alice");
+        await originB.sync.whenSynced();
+        await wait(30);
+
+        assert.equal(
+            originB.configManager.getConfiguration("notes", "notes"),
+            longNote,
+            "Origin B 5,000-char notes.notes must survive login into existing server account",
+        );
+        assert.equal(
+            originB.configManager.getConfiguration("xpglobes", "Orb size"),
+            "55",
+            "remote synced Orb size still applies on Origin B",
+        );
+        assert.deepEqual(
+            JSON.parse(originB.storage.getItem(`rl.config.migrated.${ACCOUNT_SYNC_LOCAL_ONLY_KEY}`) ?? "[]"),
+            ["rl.config.notes.notes"],
+            "over-limit local value recorded in account_sync_local_only",
+        );
+        assert.equal(originB.transport.sentDeltas.length, 0, "Origin B sends zero echo deltas");
+
+        originA.destroy();
+        originB.destroy();
+    }
+
+    // 14. Finding 1b: Account switch stashes outgoing owner's local-only values without leaking
+    //     them to Account B, restores them intact on switch back (even across simulated reload),
+    //     clears the stash entry once restored, and safely ignores malformed stash JSON.
+    {
+        const server = new MockAccountServer();
+        const sharedStorage = new OriginStorage();
+        const longNote = "n".repeat(5000);
+
+        const sessionAlice1 = createOrigin(server, 10, sharedStorage);
+        sessionAlice1.transport.login("alice");
+        await sessionAlice1.sync.whenSynced();
+        await sessionAlice1.pluginManager.setPluginEnabled(sessionAlice1.XpGlobesPlugin, true);
+        sessionAlice1.configManager.setConfiguration("notes", "notes", longNote);
+        await wait(30);
+        assert.equal(sessionAlice1.configManager.getConfiguration("notes", "notes"), longNote);
+        assert.equal(sessionAlice1.pluginManager.isEnabled(sessionAlice1.XpGlobesPlugin), true);
+        sessionAlice1.transport.logout();
+
+        // Switch to "bob" on same origin -> bob sees neither key
+        sessionAlice1.transport.login("bob");
+        await sessionAlice1.sync.whenSynced();
+        await wait(30);
+
+        assert.equal(sessionAlice1.configManager.getConfiguration("notes", "notes"), undefined, "bob must not see alice's notes.notes");
+        assert.equal(sessionAlice1.pluginManager.isEnabled(sessionAlice1.XpGlobesPlugin), false, "bob must not inherit alice's xpglobesplugin");
+        assert.equal(sharedStorage.getItem("rl.config.notes.notes"), null);
+        assert.equal(sharedStorage.getItem("rl.config.runelite.xpglobesplugin"), null);
+        assert.ok(
+            sharedStorage.getItem(`rl.config.migrated.${ACCOUNT_SYNC_LOCAL_ONLY_STASH_PREFIX}alice`) !== null,
+            "alice's local-only values are stashed under alice's stash key",
+        );
+        assert.deepEqual(server.getEntries("bob"), {});
+        sessionAlice1.transport.logout();
+        sessionAlice1.destroy();
+
+        // Simulated page reload -> switch back to "alice" -> 5,000-char notes.notes restored intact
+        const sessionAlice2 = createOrigin(server, 10, sharedStorage);
+        sessionAlice2.transport.login("alice");
+        await sessionAlice2.sync.whenSynced();
+        await wait(30);
+
+        assert.equal(
+            sessionAlice2.configManager.getConfiguration("notes", "notes"),
+            longNote,
+            "alice's 5,000-char notes.notes restored intact after account switch + reload",
+        );
+        assert.equal(sessionAlice2.pluginManager.isEnabled(sessionAlice2.XpGlobesPlugin), true);
+        assert.deepEqual(
+            JSON.parse(sharedStorage.getItem(`rl.config.migrated.${ACCOUNT_SYNC_LOCAL_ONLY_KEY}`) ?? "[]"),
+            ["rl.config.notes.notes"],
+        );
+        assert.equal(
+            sharedStorage.getItem(`rl.config.migrated.${ACCOUNT_SYNC_LOCAL_ONLY_STASH_PREFIX}alice`),
+            null,
+            "stash key cleared once restored",
+        );
+        assert.equal(sessionAlice2.transport.sentDeltas.length, 0, "restoring stash sends zero echo deltas");
+        sessionAlice2.transport.logout();
+        sessionAlice2.destroy();
+
+        // Malformed stash JSON must not throw on login and must be cleaned up
+        sharedStorage.setItem(`rl.config.migrated.${ACCOUNT_SYNC_LOCAL_ONLY_STASH_PREFIX}charlie`, "{not valid json");
+        const sessionCharlie = createOrigin(server, 10, sharedStorage);
+        sessionCharlie.transport.login("charlie");
+        await sessionCharlie.sync.whenSynced();
+        assert.equal(
+            sharedStorage.getItem(`rl.config.migrated.${ACCOUNT_SYNC_LOCAL_ONLY_STASH_PREFIX}charlie`),
+            null,
+            "malformed stash JSON cleaned up safely",
+        );
+        sessionCharlie.destroy();
+    }
+
+    // 15. Finding 2a: Logged-out edits (update + new key + over-limit value) persist and replay
+    //     when the same account logs back in (including across page reload).
+    {
+        const server = new MockAccountServer();
+        const sharedStorage = new OriginStorage();
+
+        const session1 = createOrigin(server, 10, sharedStorage);
+        session1.transport.login("alice");
+        await session1.sync.whenSynced();
+        session1.configManager.setConfiguration("xpglobes", "Orb size", "55");
+        await wait(30);
+        assert.equal(server.getEntries("alice")["rl.config.xpglobes.Orb size"], "55");
+
+        // Log out, then edit while logged out
+        session1.transport.logout();
+        const longOfflineNote = "o".repeat(5000);
+        session1.configManager.setConfiguration("xpglobes", "Orb size", "70");
+        session1.configManager.setConfiguration("xpglobes", "newKey", "yes");
+        session1.configManager.setConfiguration("notes", "offlineLong", longOfflineNote);
+        assert.ok(
+            sharedStorage.getItem(`rl.config.migrated.${ACCOUNT_SYNC_OFFLINE_PENDING_KEY}`) !== null,
+            "offline writes persisted in account_sync_offline_pending",
+        );
+
+        // Log back into "alice" -> both normal edits preserved locally and sent to server; over-limit stays local-only
+        session1.transport.login("alice");
+        await session1.sync.whenSynced();
+        await wait(30);
+
+        assert.equal(session1.configManager.getConfiguration("xpglobes", "Orb size"), "70");
+        assert.equal(session1.configManager.getConfiguration("xpglobes", "newKey"), "yes");
+        assert.equal(session1.configManager.getConfiguration("notes", "offlineLong"), longOfflineNote);
+        assert.deepEqual(server.getEntries("alice"), {
+            "rl.config.xpglobes.Orb size": "70",
+            "rl.config.xpglobes.newKey": "yes",
+        });
+        assert.deepEqual(
+            JSON.parse(sharedStorage.getItem(`rl.config.migrated.${ACCOUNT_SYNC_LOCAL_ONLY_KEY}`) ?? "[]"),
+            ["rl.config.notes.offlineLong"],
+        );
+        assert.equal(
+            sharedStorage.getItem(`rl.config.migrated.${ACCOUNT_SYNC_OFFLINE_PENDING_KEY}`),
+            null,
+            "offline pending cleared after replay",
+        );
+        session1.destroy();
+
+        // Malformed offline pending JSON must not throw on login and must be cleaned up
+        sharedStorage.setItem(`rl.config.migrated.${ACCOUNT_SYNC_OFFLINE_PENDING_KEY}`, "{bad-json");
+        const session2 = createOrigin(server, 10, sharedStorage);
+        session2.transport.login("alice");
+        await session2.sync.whenSynced();
+        assert.equal(sharedStorage.getItem(`rl.config.migrated.${ACCOUNT_SYNC_OFFLINE_PENDING_KEY}`), null);
+        assert.equal(session2.configManager.getConfiguration("xpglobes", "Orb size"), "70");
+        session2.destroy();
+    }
+
+    // 16. Finding 2b: Logged-out unset stays removed locally and is removed on the server on relogin.
+    {
+        const server = new MockAccountServer();
+        const origin = createOrigin(server, 10);
+
+        origin.transport.login("alice");
+        await origin.sync.whenSynced();
+        origin.configManager.setConfiguration("xpglobes", "Orb size", "55");
+        await wait(30);
+        assert.equal(server.getEntries("alice")["rl.config.xpglobes.Orb size"], "55");
+
+        // Log out and unset Orb size
+        origin.transport.logout();
+        origin.configManager.unsetConfiguration("xpglobes", "Orb size");
+        assert.equal(origin.configManager.getConfiguration("xpglobes", "Orb size"), undefined);
+
+        // Log back into "alice" -> stays undefined and removed on server
+        origin.transport.login("alice");
+        await origin.sync.whenSynced();
+        await wait(30);
+
+        assert.equal(origin.configManager.getConfiguration("xpglobes", "Orb size"), undefined);
+        assert.equal(server.getEntries("alice")["rl.config.xpglobes.Orb size"], undefined);
+        origin.destroy();
+    }
+
+    // 17. Finding 2c: Logged-out edit by Account A must NOT leak to Account B when Account B logs in.
+    {
+        const server = new MockAccountServer();
+        const origin = createOrigin(server, 10);
+
+        origin.transport.login("alice");
+        await origin.sync.whenSynced();
+        origin.configManager.setConfiguration("xpglobes", "Orb size", "55");
+        await wait(30);
+        origin.transport.logout();
+
+        // Alice makes an offline edit after logging out
+        origin.configManager.setConfiguration("xpglobes", "Orb size", "70");
+        assert.ok(origin.storage.getItem(`rl.config.migrated.${ACCOUNT_SYNC_OFFLINE_PENDING_KEY}`) !== null);
+
+        // Bob logs in instead -> bob must NOT receive Orb size = 70 locally or on server
+        origin.transport.login("bob");
+        await origin.sync.whenSynced();
+        await wait(30);
+
+        assert.equal(origin.configManager.getConfiguration("xpglobes", "Orb size"), undefined);
+        assert.deepEqual(server.getEntries("bob"), {});
+        assert.equal(origin.storage.getItem(`rl.config.migrated.${ACCOUNT_SYNC_OFFLINE_PENDING_KEY}`), null);
+        origin.destroy();
+    }
+
+    // 18. Quota-limited storage on account switch:
+    //     (a) Outgoing rl.config.* keys are deleted BEFORE account_sync_local_only_stash.* is written.
+    //     (b) QuotaExceededError on account_sync_local_only_stash.* does NOT abort handleSnapshot:
+    //         alice's keys are still wiped, bob's remote settings & plugins apply, and owner updates to bob.
+    {
+        class SpyStorage extends OriginStorage {
+            constructor(private readonly onSetItem: (key: string, value: string, storage: OriginStorage) => void) {
+                super();
+            }
+            override setItem(key: string, value: string): void {
+                this.onSetItem(key, value, this);
+                super.setItem(key, value);
+            }
+        }
+
+        // (a) Verify outgoing keys are deleted BEFORE stash is written
+        {
+            const server = new MockAccountServer();
+            server.applyDelta("bob", {
+                set: { "rl.config.xpglobes.Orb size": "44" },
+            });
+            const stashKey = `rl.config.migrated.${ACCOUNT_SYNC_LOCAL_ONLY_STASH_PREFIX}alice`;
+            let observedAtStashWrite: {
+                aliceNote: string | null;
+                alicePlugin: string | null;
+                aliceOnly: string | null;
+                orbSize: string | null;
+            } | null = null;
+
+            const spyStorage = new SpyStorage((key, _value, storage) => {
+                if (key === stashKey) {
+                    observedAtStashWrite = {
+                        aliceNote: storage.getItem("rl.config.notes.notes"),
+                        alicePlugin: storage.getItem("rl.config.runelite.xpglobesplugin"),
+                        aliceOnly: storage.getItem("rl.config.custom.aliceOnly"),
+                        orbSize: storage.getItem("rl.config.xpglobes.Orb size"),
+                    };
+                }
+            });
+
+            const origin = createOrigin(server, 10, spyStorage);
+            const longNote = "A".repeat(5000);
+            origin.transport.login("alice");
+            await origin.sync.whenSynced();
+            await origin.pluginManager.setPluginEnabled(origin.XpGlobesPlugin, true);
+            origin.configManager.setConfiguration("xpglobes", "Orb size", "60");
+            origin.configManager.setConfiguration("custom", "aliceOnly", "secret");
+            origin.configManager.setConfiguration("notes", "notes", longNote);
+            await wait(30);
+            origin.transport.logout();
+
+            origin.transport.login("bob");
+            await origin.sync.whenSynced();
+
+            assert.notEqual(observedAtStashWrite, null, "expected alice local-only stash write on switch to bob");
+            assert.deepEqual(observedAtStashWrite, {
+                aliceNote: null,
+                alicePlugin: null,
+                aliceOnly: null,
+                orbSize: "44",
+            }, "outgoing alice keys must be removed/replaced before stash is written");
+            assert.deepEqual(JSON.parse(spyStorage.getItem(stashKey) ?? "{}"), {
+                "rl.config.notes.notes": longNote,
+            });
+            origin.destroy();
+        }
+
+        // (b) QuotaExceededError on stash write must NOT abort handleSnapshot
+        {
+            const server = new MockAccountServer();
+            server.applyDelta("bob", {
+                set: {
+                    "rl.config.runelite.xpglobesplugin": "true",
+                    "rl.config.xpglobes.Orb size": "49",
+                },
+            });
+            const stashPrefix = `rl.config.migrated.${ACCOUNT_SYNC_LOCAL_ONLY_STASH_PREFIX}`;
+            const quotaStorage = new SpyStorage((key) => {
+                if (key.startsWith(stashPrefix)) {
+                    const err = new Error("Storage quota exceeded");
+                    err.name = "QuotaExceededError";
+                    throw err;
+                }
+            });
+
+            const origin = createOrigin(server, 10, quotaStorage);
+            const longNote = "Q".repeat(5000);
+            origin.transport.login("alice");
+            await origin.sync.whenSynced();
+            origin.configManager.setConfiguration("notes", "notes", longNote);
+            origin.configManager.setConfiguration("custom", "aliceOnly", "secret");
+            await wait(30);
+            origin.transport.logout();
+
+            const warnings: unknown[][] = [];
+            const origWarn = console.warn;
+            console.warn = (...args: unknown[]) => {
+                warnings.push(args);
+            };
+            try {
+                origin.transport.login("bob");
+                await origin.sync.whenSynced();
+            } finally {
+                console.warn = origWarn;
+            }
+
+            assert.ok(warnings.length > 0, "QuotaExceededError on stash write should log a warning");
+            assert.equal(quotaStorage.getItem("rl.config.notes.notes"), null, "alice's local-only key still wiped");
+            assert.equal(quotaStorage.getItem("rl.config.custom.aliceOnly"), null, "alice's synced key still wiped");
+            assert.equal(origin.configManager.getConfig(XpGlobesConfig).orbSize(), 49, "bob's remote setting applied");
+            assert.equal(origin.pluginManager.isEnabled(origin.XpGlobesPlugin), true, "bob's plugin enabled");
+            assert.equal(origin.pluginManager.getPlugin(origin.XpGlobesPlugin)!.isStarted(), true, "bob's plugin started");
+            assert.equal(
+                quotaStorage.getItem(`rl.config.migrated.${ACCOUNT_SYNC_OWNER_KEY}`),
+                "bob",
+                "account_sync_owner still updated to bob",
+            );
+            origin.destroy();
+        }
+    }
+
+    // 19. Quota-limited storage on logged-out edits & oversized offline writes:
+    //     (a) QuotaExceededError on account_sync_offline_pending must NOT throw from setConfiguration
+    //         and must still emit ConfigChanged.
+    //     (b) Writing a 5,000-char value while logged out must NOT duplicate the payload into
+    //         account_sync_offline_pending, yet still survives alice's next login and is stashed if bob logs in.
+    {
+        class ThrowingOfflinePendingStorage extends OriginStorage {
+            override setItem(key: string, value: string): void {
+                if (key === `rl.config.migrated.${ACCOUNT_SYNC_OFFLINE_PENDING_KEY}`) {
+                    const err = new Error("Storage quota exceeded");
+                    err.name = "QuotaExceededError";
+                    throw err;
+                }
+                super.setItem(key, value);
+            }
+        }
+
+        // (a) QuotaExceededError on account_sync_offline_pending does not abort setConfiguration or ConfigChanged
+        {
+            const server = new MockAccountServer();
+            const quotaStorage = new ThrowingOfflinePendingStorage();
+            const origin = createOrigin(server, 10, quotaStorage);
+            origin.transport.login("alice");
+            await origin.sync.whenSynced();
+            origin.transport.logout();
+
+            origin.configEvents.length = 0;
+            const warnings: unknown[][] = [];
+            const origWarn = console.warn;
+            console.warn = (...args: unknown[]) => {
+                warnings.push(args);
+            };
+            try {
+                origin.configManager.setConfiguration("xpglobes", "Orb size", "77");
+            } finally {
+                console.warn = origWarn;
+            }
+
+            assert.ok(warnings.length > 0, "QuotaExceededError on offline pending should log a warning");
+            assert.equal(quotaStorage.getItem("rl.config.xpglobes.Orb size"), "77");
+            assert.ok(
+                origin.configEvents.some(
+                    (e) => e.getGroup() === "xpglobes" && e.getKey() === "Orb size" && e.getNewValue() === "77",
+                ),
+                "ConfigChanged must still be emitted when offline pending metadata write throws QuotaExceededError",
+            );
+            origin.destroy();
+        }
+
+        // (b) 5,000-char value written while logged out is NOT duplicated into account_sync_offline_pending,
+        //     survives alice's next login, and is stashed if bob logs in.
+        {
+            const server = new MockAccountServer();
+            const sharedStorage = new OriginStorage();
+            const pendingKey = `rl.config.migrated.${ACCOUNT_SYNC_OFFLINE_PENDING_KEY}`;
+            const aliceStashKey = `rl.config.migrated.${ACCOUNT_SYNC_LOCAL_ONLY_STASH_PREFIX}alice`;
+
+            const origin = createOrigin(server, 10, sharedStorage);
+            origin.transport.login("alice");
+            await origin.sync.whenSynced();
+            origin.configManager.setConfiguration("xpglobes", "Orb size", "55");
+            await wait(30);
+            origin.transport.logout();
+
+            // Write 5,000-char value alone while logged out -> must not create/duplicate into offline pending
+            const hugeOfflineNote = "H".repeat(5000);
+            origin.configManager.setConfiguration("notes", "offlineHuge", hugeOfflineNote);
+            assert.equal(
+                sharedStorage.getItem(pendingKey),
+                null,
+                "over-limit offline write must not duplicate 5,000-char payload into account_sync_offline_pending",
+            );
+
+            // Also write a normal syncable key while logged out -> only the normal key appears in offline pending
+            origin.configManager.setConfiguration("xpglobes", "Orb size", "73");
+            const pendingRaw = sharedStorage.getItem(pendingKey);
+            assert.notEqual(pendingRaw, null);
+            assert.ok(pendingRaw!.length < 500, "offline pending must remain compact without 5,000-char payload");
+            const parsedPending = JSON.parse(pendingRaw!);
+            assert.equal(parsedPending.set["rl.config.notes.offlineHuge"], undefined);
+            assert.equal(parsedPending.set["rl.config.xpglobes.Orb size"], "73");
+
+            // Alice logs back in -> 5,000-char note survives and normal key syncs
+            origin.transport.login("alice");
+            await origin.sync.whenSynced();
+            await wait(30);
+
+            assert.equal(origin.configManager.getConfiguration("notes", "offlineHuge"), hugeOfflineNote);
+            assert.equal(origin.configManager.getConfiguration("xpglobes", "Orb size"), "73");
+            assert.deepEqual(server.getEntries("alice"), {
+                "rl.config.xpglobes.Orb size": "73",
+            });
+
+            // Logout and write another 5,000-char value while logged out, then switch to bob -> stashed for alice
+            origin.transport.logout();
+            const hugeSwitchNote = "S".repeat(5000);
+            origin.configManager.setConfiguration("notes", "offlineSwitch", hugeSwitchNote);
+            assert.equal(sharedStorage.getItem(pendingKey), null);
+
+            origin.transport.login("bob");
+            await origin.sync.whenSynced();
+            await wait(30);
+
+            assert.equal(sharedStorage.getItem("rl.config.notes.offlineSwitch"), null, "bob must not see alice's offline huge note");
+            assert.equal(sharedStorage.getItem("rl.config.notes.offlineHuge"), null, "bob must not see alice's previous huge note");
+            const stashed = JSON.parse(sharedStorage.getItem(aliceStashKey) ?? "{}");
+            assert.equal(stashed["rl.config.notes.offlineSwitch"], hugeSwitchNote, "offline 5,000-char note stashed on switch to bob");
+            assert.equal(stashed["rl.config.notes.offlineHuge"], hugeOfflineNote);
+
+            // Switch back to alice -> both 5,000-char notes restored intact
+            origin.transport.logout();
+            origin.transport.login("alice");
+            await origin.sync.whenSynced();
+            await wait(30);
+            assert.equal(origin.configManager.getConfiguration("notes", "offlineSwitch"), hugeSwitchNote);
+            assert.equal(origin.configManager.getConfiguration("notes", "offlineHuge"), hugeOfflineNote);
+            origin.destroy();
+        }
+    }
+
+    // 20. Mid-session snapshot (e.g. external releasePlayerControl()) preserves unflushed local edits
+    //     made within the debounce window instead of reverting them to stale server values.
+    {
+        const server = new MockAccountServer();
+        server.applyDelta("alice", {
+            set: {
+                "rl.config.xpglobes.Orb size": "50",
+                "rl.config.notes.notes": "initial",
+            },
+        });
+        const origin = createOrigin(server, 80);
+
+        origin.transport.login("alice");
+        await origin.sync.whenSynced();
+        assert.equal(origin.configManager.getConfiguration("xpglobes", "Orb size"), "50");
+
+        // Make local edits while session is active; debounce timer has NOT fired yet
+        origin.configManager.setConfiguration("xpglobes", "Orb size", "88");
+        origin.configManager.unsetConfiguration("notes", "notes");
+        assert.equal(origin.transport.sentDeltas.length, 0, "edits are still buffered within debounce window");
+
+        // Mid-session snapshot arrives for the same active account without a prior disconnect
+        origin.transport.login("alice");
+        await origin.sync.whenSynced();
+
+        assert.equal(origin.configManager.getConfiguration("xpglobes", "Orb size"), "88", "unflushed edit preserved across mid-session snapshot");
+        assert.equal(origin.configManager.getConfiguration("notes", "notes"), undefined, "unflushed removal preserved across mid-session snapshot");
+        assert.equal(origin.transport.sentDeltas.length, 1, "preserved edits flushed immediately");
+        assert.deepEqual(server.getEntries("alice"), {
+            "rl.config.xpglobes.Orb size": "88",
+        });
+        origin.destroy();
     }
 
     console.log("account config sync tests passed");

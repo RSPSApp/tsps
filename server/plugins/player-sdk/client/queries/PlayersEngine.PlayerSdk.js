@@ -1,7 +1,7 @@
 "use strict";
 
 // ClientQueries methods of the `queries` group: Players.
-// Installed on ClientQueries.prototype by Queries.PlayerSdk.js (runtime/), which holds the class, its state and its shared helpers.
+// Installed on ClientQueries.prototype by Queries.PlayerSdk.js, which holds the class, its state and its shared helpers.
 
 const { MULTI_ICON_VARBIT, areaManager, locationOf } = require("../../Queries.PlayerSdk").shared;
 

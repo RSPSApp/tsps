@@ -1,7 +1,7 @@
 "use strict";
 
 // ClientQueries methods of the `data` group: Rules.
-// Installed on ClientQueries.prototype by Queries.PlayerSdk.js (runtime/), which holds the class, its state and its shared helpers.
+// Installed on ClientQueries.prototype by Queries.PlayerSdk.js, which holds the class, its state and its shared helpers.
 
 class ClientQueriesRulesEngine {
   // ---------------------------------------------------------------------------------------

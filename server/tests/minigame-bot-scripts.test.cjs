@@ -242,7 +242,7 @@ test("Castle Wars roles leave spawn using only the player's visible surroundings
       target: () => null, attacker: () => null, nearbyPlayers: () => [1, 2],
       isPlayer: () => true, online: () => true, canAttack: () => false,
     };
-    const sdk = { ...require('./helpers/grouped.cjs')(flat), data: flat.data };
+    const sdk = { ...require('./helpers/grouped.cjs')(flat), data: { server: flat.data } };
     for (const role of ["guard", "flag", "attacker", "doorman"]) {
       const order = CW._test.play({ sdk, params: { role }, minigame: { memo: {} } }, 1000);
       const [x, y] = (role === "guard" ? ROUTES[team].guardUp : ROUTES[team].flagOut)[0].stand;

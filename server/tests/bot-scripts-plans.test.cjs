@@ -574,8 +574,9 @@ test("a script's account setup is its default plan: default-<script> holds it, t
   assert.ok(defaults.length >= 4);
   for (const plan of defaults) assert.ok(ids.has(plan.rows[0].script), `${plan.id} names a script that exists`);
   Host.host.scripts = new Map([["bounty_hunter", { params: {} }], ["last_man_standing", { params: { mode: { type: "choice", default: "casual" } } }]]);
-  const coins = [{ inventory: [["Coins", 300000]] }];
-  assert.deepEqual(Plan.expandSetup({ script: "bounty_hunter", params: {} }), coins, "the script's default plan");
+  const draw = { pvpKit: { band: null, game: "bounty_hunter", index: null, profile: null, style: null } };
+  const coins = [{ inventory: [["Coins", 300000]] }, draw];
+  assert.deepEqual(Plan.expandSetup({ script: "bounty_hunter", params: {} }), coins, "the script's default plan (coins and the plan's kit draw)");
   assert.deepEqual(Plan.expandSetup({ script: "last_man_standing", params: {} }), []);
   assert.equal(Plan.expandSetup({ script: "last_man_standing", params: { mode: "highstakes" } })[0].skills.agility, 70);
   assert.deepEqual(Plan.expandSetup({ script: "roam", params: {}, setup: { skills: { attack: 5 } } }), [{ skills: { attack: 5 } }], "no default plan: the row's own");

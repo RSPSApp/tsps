@@ -78,10 +78,10 @@ function triesTeleport(t, botParams, roll) {
   const sdk = {
     client: {
       read: { self: () => self, location: () => ({ x: 3094, y: 3700, z: 0 }), autoRetaliate: () => false },
-      queries: { membersWorld: () => true },
+      queries: {},
       write: { setAutoRetaliate() {} },
     },
-    data: { server: { wildernessHotspots: () => [] }, cache: { items: {} } },
+    data: { server: { wildernessHotspots: () => [] }, cache: { items: {}, membersWorld: () => true } },
   };
   t.mock.method(Gear, "combatIds", () => ({}));
   const ctx = { sdk, state: {}, params: { ...botParams }, nowMs: 0 };

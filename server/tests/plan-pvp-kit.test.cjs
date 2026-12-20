@@ -34,6 +34,7 @@ test("a plain kit id is a setup and pins nothing", () => {
 });
 
 test("the pvp_fighter default plan draws from the script's parameters; 'any' is drawn", () => {
+  Plan.useHost({ scripts: () => new Map([["pvp_fighter", { params: {} }]]) });
   const parts = Plan.expandSetup({ script: "pvp_fighter", params: { kit: "main_whip", profile: "any" } });
   const draw = parts.find((part) => part.pvpKit)?.pvpKit;
   if (!draw) return; // the script registry is empty outside a running server: the default plan is still read

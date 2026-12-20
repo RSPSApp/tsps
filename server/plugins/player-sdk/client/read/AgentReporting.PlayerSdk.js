@@ -1,7 +1,7 @@
 "use strict";
 
 // PlayerSDK methods of the `read` group: For the agent MCP's per-call reporting.
-// Installed on PlayerSDK.prototype by Sdk.PlayerSdk.js (runtime/), which holds the class, its state and its shared helpers.
+// Installed on PlayerSDK.prototype by Sdk.PlayerSdk.js, which holds the class, its state and its shared helpers.
 
 const { takeClient, takeMessages } = require("../../Sdk.PlayerSdk").shared;
 

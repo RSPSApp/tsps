@@ -131,9 +131,9 @@ test("onKill is checked: restore and restock only", () => {
   assert.equal(Plans.normalizeOnKill(undefined, "x"), undefined);
 });
 
-test("the shipped PvP default plan carries the refill: every pvp_fighter is restored after a kill; a death changes nothing", () => {
+test("the shipped PvP default plan carries the refill: every pvp_fighter is restored after a kill; a death restores and returns it", () => {
   const shipped = JSON.parse(fs.readFileSync(path.join(__dirname, "../plugins/bots/plans/default/default-pvp_fighter.json"), "utf8"));
   assert.deepEqual(shipped.onKill, ["restore"]);
-  assert.equal(shipped.onDeath, undefined, "a death left a fighter as it was: no regear unless a plan asks (the PvP goldens)");
+  assert.deepEqual(shipped.onDeath, ["restore", "return"], "the plan re-gears a fighter after a death");
   assert.deepEqual(Plans.normalizeOnKill(shipped.onKill, "default"), ["restore"]);
 });

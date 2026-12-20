@@ -48,7 +48,7 @@ test("drill: a method with its reason deleted is caught", () => {
 });
 
 test("drill: a read moved to the wrong source category is caught", () => {
-  const moved = Object.fromEntries(Object.entries(READ_SOURCES).map(([source, names]) => [source, source === "packets" ? names.filter((name) => name !== "getSkills") : source === "static" ? [...names, "getSkills"] : names]));
+  const moved = Object.fromEntries(Object.entries(READ_SOURCES).map(([source, names]) => [source, source === "packets" ? names.filter((name) => name !== "getSkills") : source === "rule" ? [...names, "getSkills"] : names]));
   assert.deepEqual(audit({ sources: moved }).filter((row) => row.problems.length).map((row) => row.key), ["read.getSkills"]);
 });
 

@@ -1,7 +1,7 @@
 "use strict";
 
 // PlayerActions methods of the `actions` group: Clicking things.
-// Installed on PlayerActions.prototype by PlayerActions.PlayerSdk.js (runtime/), which holds the class, its state and its shared helpers.
+// Installed on PlayerActions.prototype by PlayerActions.PlayerSdk.js, which holds the class, its state and its shared helpers.
 
 const { CANT_REACH, fail, ok } = require("../../PlayerActions.PlayerSdk").shared;
 

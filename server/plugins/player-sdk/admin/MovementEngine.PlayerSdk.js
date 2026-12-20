@@ -1,7 +1,7 @@
 "use strict";
 
 // ClientQueries methods of the `admin` group: Movement (bot-only: the bots' own movement requests, one route a turn).
-// Installed on ClientQueries.prototype by Queries.PlayerSdk.js (runtime/), which holds the class, its state and its shared helpers.
+// Installed on ClientQueries.prototype by Queries.PlayerSdk.js, which holds the class, its state and its shared helpers.
 
 const { navigation, path } = require("../Queries.PlayerSdk").shared;
 

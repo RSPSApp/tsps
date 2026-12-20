@@ -12,7 +12,11 @@ const { READ_SOURCES } = require("../plugins/player-sdk/Reads.PlayerSdk");
 const SDK = path.join(__dirname, "..", "plugins", "player-sdk");
 const FILES = ["Sdk.PlayerSdk.js", "Queries.PlayerSdk.js", "PlayerActions.PlayerSdk.js"];
 const strip = (text) => text.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "").replace(/"(?:[^"\\\n]|\\.)*"|`(?:[^`\\]|\\.)*`/g, '""'); // comments and string literals: a message that names sdk.admin is not a call
-const lines = FILES.map((file) => ({ file, lines: fs.readFileSync(path.join(SDK, file), "utf8").split("\n") }));
+// A core and the topic files installed on its class (their header names the core: "Installed on X.prototype by <Core>.PlayerSdk.js").
+const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(dir, e.name)) : [path.join(dir, e.name)]));
+const topicFiles = walk(SDK).filter((file) => path.dirname(file) !== SDK && file.endsWith(".js")
+  && FILES.includes(/\bby (\w+\.PlayerSdk\.js)/.exec(fs.readFileSync(file, "utf8").slice(0, 600))?.[1]));
+const lines = [...FILES.map((file) => path.join(SDK, file)), ...topicFiles].map((full) => ({ file: path.relative(SDK, full), lines: fs.readFileSync(full, "utf8").split("\n") }));
 const flatOf = (signature) => signature.replace(/\(.*/, "").replace(/^(static |async )+/, "");
 
 /** The source of method `name` (from its declaration to the closing brace at the class's indent). */
@@ -35,7 +39,7 @@ const SERVER_KINDS = [
   ["ownTile", /(?<!\bobject\??)\.getLocation\??\.?\(\)/, "a live tile read from the server instead of player or NPC sync"],
 ];
 // The own player answered from the client's mirror before any server branch.
-const SELF_GUARD = /#ownScene\(|#shown\(|#clientState\(|this\.actor === "self"/;
+const SELF_GUARD = /[#_]ownScene\(|[#_]shown\(|[#_]clientState\(|this\.actor === "self"/;
 // Reached only for another player through the admin engine, or identity plumbing: declared design, not debt.
 const DESIGN = /getMovementQueue|getCombat\(\)|TaskManager|getSkillManager|getHitpoints\(\)|World\.getPlayerByName|isPlayerBot|getAttribute|emitCustomEvent|\.ask\(/;
 
@@ -48,7 +52,7 @@ const NEVER = {
 };
 const BRAIN_NEVER = [[/\b(read|queries|write|actions)\.\w+\(|\bcall\(/, "sdk.plan.brain calls the model or a client group"], [/\badmin\b|World\./, "sdk.plan.brain reaches admin or the server"]];
 const LLM_NEVER = [[/\.admin\b|\bsdk\.plan\b|adminEngine|World\.|getPlayerByName|process\.env|require\("(?:node:)?(?:fs|child_process|net|http|https)"\)/, "sdk.llm reaches beyond the bot's four client groups"]];
-const SENDS = /\bthis\.send\(|#dispatch\(|\bsend\(|Messages\.|\.#?send[A-Z]/;
+const SENDS = /\bthis\.send\(|[#_]dispatch\(|\bsend\(|Messages\.|\.#?send[A-Z]/;
 
 function audit({ reasons = REASONS, sources = READ_SOURCES } = {}) {
   const { items, admin } = classified();

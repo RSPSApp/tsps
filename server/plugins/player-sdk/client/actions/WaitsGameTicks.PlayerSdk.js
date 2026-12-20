@@ -1,7 +1,7 @@
 "use strict";
 
 // PlayerSDK methods of the `actions` group: Waits (game ticks).
-// Installed on PlayerSDK.prototype by Sdk.PlayerSdk.js (runtime/), which holds the class, its state and its shared helpers.
+// Installed on PlayerSDK.prototype by Sdk.PlayerSdk.js, which holds the class, its state and its shared helpers.
 
 const { CHECKPOINTS_PER_TICK, DEFAULT_WAIT_TICKS, ExecutionStopped, MAX_WAIT_TICKS, STILL_TICKS, cannotReach, toRegex, track } = require("../../Sdk.PlayerSdk").shared;
 

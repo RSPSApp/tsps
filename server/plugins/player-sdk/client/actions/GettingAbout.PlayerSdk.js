@@ -1,7 +1,7 @@
 "use strict";
 
 // PlayerActions methods of the `actions` group: Getting about.
-// Installed on PlayerActions.prototype by PlayerActions.PlayerSdk.js (runtime/), which holds the class, its state and its shared helpers.
+// Installed on PlayerActions.prototype by PlayerActions.PlayerSdk.js, which holds the class, its state and its shared helpers.
 
 const { CHARACTER_DESIGN_GROUP, FINE_UNITS_PER_TILE, HEADING_ANGLE, PLAN_ACTIVE, PLAN_SLICE, PLAN_TURN_MS, SAIL_CHECK_TICKS, SAIL_MAX_REPLANS, SAIL_REACHED_TILES, SAIL_REPLAN_TICKS, SAIL_STALL_TICKS, chebyshev, fail, headingToward, ok, runPlanning } = require("../../PlayerActions.PlayerSdk").shared;
 

@@ -47,7 +47,8 @@ test("no reason is stale: every entry names a method that exists", () => {
 test("each kind of reason says what its namespace requires, and it is true", () => {
   const sourceOf = (name) => Object.entries(READ_SOURCES).find(([, names]) => names.includes(name))?.[0] ?? null;
   const itemsByKey = new Map(items.map((item) => [`${item.group}.${item.as}`, item]));
-  const bodies = ["Sdk.PlayerSdk.js", "Queries.PlayerSdk.js", "PlayerActions.PlayerSdk.js"].map((file) => fs.readFileSync(path.join(SDK, file), "utf8")).join("\n");
+  const Files = require("./helpers/sdk-files.cjs");
+  const bodies = ["Sdk.PlayerSdk.js", "Queries.PlayerSdk.js", "PlayerActions.PlayerSdk.js"].map((file) => Files.textOf(file)).join("\n");
   const messages = fs.readFileSync(path.join(SDK, "Messages.PlayerSdk.js"), "utf8") + bodies;
   for (const [key, reason] of Object.entries(REASONS)) {
     const [namespace, name] = [key.slice(0, key.indexOf(".")), key.slice(key.indexOf(".") + 1)];

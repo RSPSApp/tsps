@@ -1,8 +1,9 @@
 "use strict";
 
 // ClientQueries methods of the `read` group: Combat.
-// Installed on ClientQueries.prototype by Queries.PlayerSdk.js (runtime/), which holds the class, its state and its shared helpers.
+// Installed on ClientQueries.prototype by Queries.PlayerSdk.js, which holds the class, its state and its shared helpers.
 
+const { combatSpellNameOf, specialRecord } = require("../../Data.PlayerSdk");
 const { ClientQueries } = require("../../Queries.PlayerSdk").shared;
 
 class ClientQueriesCombatEngine {

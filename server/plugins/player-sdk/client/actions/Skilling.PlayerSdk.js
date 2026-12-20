@@ -1,7 +1,7 @@
 "use strict";
 
 // PlayerActions methods of the `actions` group: Skilling.
-// Installed on PlayerActions.prototype by PlayerActions.PlayerSdk.js (runtime/), which holds the class, its state and its shared helpers.
+// Installed on PlayerActions.prototype by PlayerActions.PlayerSdk.js, which holds the class, its state and its shared helpers.
 
 const { ANVIL_LAYOUT, SMITH_ALL_COMPONENT, fail, ok, toRegex } = require("../../PlayerActions.PlayerSdk").shared;
 

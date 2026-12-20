@@ -1,7 +1,7 @@
 "use strict";
 
 // PlayerSDK methods of the `write` group: Single clicks.
-// Installed on PlayerSDK.prototype by Sdk.PlayerSdk.js (runtime/), which holds the class, its state and its shared helpers.
+// Installed on PlayerSDK.prototype by Sdk.PlayerSdk.js, which holds the class, its state and its shared helpers.
 
 const { Messages, chunk, pickByName } = require("../../Sdk.PlayerSdk").shared;
 

@@ -30,7 +30,7 @@ test("the exporter's files are fresh: node scripts/player-sdk-data.cjs", { timeo
 
 test("READ_SOURCES.static and .server stay empty; every data entry is in exactly one bucket and has a reason", () => {
   const { READ_SOURCES, DATA_METHODS } = require("../plugins/player-sdk/Reads.PlayerSdk");
-  assert.deepEqual(READ_SOURCES.static, []);
+  assert.equal(READ_SOURCES.static, undefined, "the static source category is gone");
   assert.deepEqual(READ_SOURCES.server, []);
   const { entriesOf } = require("../plugins/player-sdk/DataBuckets.PlayerSdk");
   const { REASONS } = require("../scripts/player-sdk-api.cjs");

@@ -1,8 +1,9 @@
 "use strict";
 
 // ClientQueries methods of the `read` group: Players.
-// Installed on ClientQueries.prototype by Queries.PlayerSdk.js (runtime/), which holds the class, its state and its shared helpers.
+// Installed on ClientQueries.prototype by Queries.PlayerSdk.js, which holds the class, its state and its shared helpers.
 
+const { spellbookName } = require("../../Data.PlayerSdk");
 const { CHATBOX_MODAL_UID, ClientQueries, MAIN_MODAL_UID, WORN_SLOT_IDS, handles, itemsOf, plain, players, tileOf } = require("../../Queries.PlayerSdk").shared;
 
 class ClientQueriesPlayersEngine {

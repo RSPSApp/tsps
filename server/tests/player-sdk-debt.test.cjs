@@ -56,7 +56,7 @@ const CEILINGS = {
     handles: [11, HANDLES],
     planReads: [3, "the plan's rosters (realPlayers, realPlayersInWilderness, allPlayers): PLAN_READS, never on a script's sdk"],
     botFlag: [6, "isBot, online and a bot's owner (PLAN_READS, the plan's), the plan's rosters, and the saved script-attribute store (script notes)"],
-    events: [2, "the agent MCP's ask (plugin questions) and the bot host's immediate client's event plumbing"],
+    events: [1, "the agent MCP's ask (plugin questions) and the bot host's immediate client's event plumbing"],
   },
   "ScriptRuntime.PlayerSdk.js": {
     ownTile: [1, "the bot host's progress watchdog (is a deployed bot moving), not a script read"],
@@ -69,10 +69,13 @@ const CEILINGS = {
   },
 };
 
-const count = (file, kind) => (strip(fs.readFileSync(path.join(DIR, file), "utf8")).match(KINDS[kind]) ?? []).length;
+const Files = require("./helpers/sdk-files.cjs");
+const OWNERS = Files.byOwner();
+// A core and its topic files count together (Queries.PlayerSdk.js includes client/read/, client/queries/ ...).
+const count = (file, kind) => (OWNERS.get(file) ?? []).reduce((sum, name) => sum + (strip(fs.readFileSync(name, "utf8")).match(KINDS[kind]) ?? []).length, 0);
 
 test("no file of the SDK touches more live server objects than its ceiling, and every file is counted", () => {
-  const files = fs.readdirSync(DIR).filter((name) => name.endsWith(".js") && name !== "Reasons.PlayerSdk.js"); // the reasons are prose
+  const files = [...OWNERS.keys()].filter((name) => name !== "Reasons.PlayerSdk.js"); // the reasons are prose
   const failures = [];
   for (const file of files) {
     for (const kind of Object.keys(KINDS)) {

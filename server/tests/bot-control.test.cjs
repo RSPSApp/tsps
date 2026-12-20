@@ -221,7 +221,7 @@ test("a director's bot plays its picks in turn, keeps the director as its script
   assert.equal(entry.playing.script, "control_test_child");
   assert.equal(entry.action.id, "script_control_test_child");
   assert.equal(entry.playing.until, 61_000);
-  assert.equal(entered.length, 1, "each job gets its enter hook (pvp_fighter puts its kit on there)");
+  assert.equal(entered.length, 0, "the host has no enter hook any more: a kit is the plan's (onDeath, rollKit)");
   const described = control.describe({ username: "lw1" });
   assert.equal(described.script.id, "control_test_director");
   assert.deepEqual({ script: described.playing.script, label: described.playing.label }, { script: "control_test_child", label: "job 1" });

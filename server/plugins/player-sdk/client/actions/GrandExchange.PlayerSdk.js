@@ -1,7 +1,7 @@
 "use strict";
 
 // PlayerActions methods of the `actions` group: The Grand Exchange.
-// Installed on PlayerActions.prototype by PlayerActions.PlayerSdk.js (runtime/), which holds the class, its state and its shared helpers.
+// Installed on PlayerActions.prototype by PlayerActions.PlayerSdk.js, which holds the class, its state and its shared helpers.
 
 const { GE_BUY_SLOT, GE_COLLECT_ALL_CHILD, GE_CONFIRM_CHILD, GE_OFFER_ACTIONS_CHILD, GE_OFFER_SLOT_FIRST_CHILD, GE_SETUP_CHILD, GE_SETUP_PRICE_SLOT, GE_SETUP_QUANTITY_SLOT, GE_SIDE_ITEMS, Messages, fail, ge, ok } = require("../../PlayerActions.PlayerSdk").shared;
 

@@ -1,7 +1,7 @@
 "use strict";
 
 // ClientQueries methods of the `queries` group: Events and timers (bot-only: world-level bot code that reacts to the game).
-// Installed on ClientQueries.prototype by Queries.PlayerSdk.js (runtime/), which holds the class, its state and its shared helpers.
+// Installed on ClientQueries.prototype by Queries.PlayerSdk.js, which holds the class, its state and its shared helpers.
 
 class ClientQueriesEventsTimersEngine {
   // ---------------------------------------------------------------------------------------

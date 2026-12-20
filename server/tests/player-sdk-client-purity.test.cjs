@@ -22,17 +22,23 @@ const ACCESSORS = /CacheDefinitions|ItemDefinition|NpcDefinition|ObjectDefinitio
 const strip = (text) => text.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/.*$/gm, "");
 
 function bodies(file, className) {
-  const lines = fs.readFileSync(path.join(DIR, file), "utf8").split("\n");
-  const start = lines.findIndex((line) => line.startsWith(`class ${className}`));
-  const end = lines.findIndex((line, i) => i > start && line === "}");
   const out = new Map();
-  for (let i = start + 1; i < end; i++) {
-    const match = /^ {2}(?:static )?(?:async )?(?:get )?([a-zA-Z_#]\w*)\(.*\) \{$/.exec(lines[i]);
-    if (!match || ["if", "for", "while", "switch", "catch"].includes(match[1])) continue;
-    let j = i + 1;
-    while (j < end && lines[j] !== "  }") j++;
-    out.set(match[1], strip(lines.slice(i + 1, j).join("\n")));
-    i = j;
+  for (const path of require("./helpers/sdk-files.cjs").byOwner().get(file)) {
+    const lines = fs.readFileSync(path, "utf8").split("\n");
+    // the core's class, or a topic file's mixin class (any `class` at the left margin)
+    for (let c = 0; c < lines.length; c++) {
+      if (!/^class \w+/.test(lines[c]) || (path.endsWith(file) && !lines[c].startsWith(`class ${className}`))) continue;
+      const start = c;
+      const end = lines.findIndex((line, i) => i > start && line === "}");
+      for (let i = start + 1; i < end; i++) {
+        const match = /^ {2}(?:static )?(?:async )?(?:get )?([a-zA-Z_#]\w*)\(.*\) \{$/.exec(lines[i]);
+        if (!match || ["if", "for", "while", "switch", "catch"].includes(match[1])) continue;
+        let j = i + 1;
+        while (j < end && lines[j] !== "  }") j++;
+        out.set(match[1], strip(lines.slice(i + 1, j).join("\n")));
+        i = j;
+      }
+    }
   }
   return out;
 }
@@ -44,11 +50,10 @@ const layout = Groups.layout(PlayerSDK, PlayerActions);
 const ITEM_RULE = "an item's stat or requirement read from its definition, combined with the player's own packet-built worn gear; to go to sdk.data.db's item stats";
 const MAP_RULE = "a map fact in the player's own map layer (an instance's template map the client's region rebuild loaded): per player, so not a static sdk.data entry";
 const CEILINGS = {
-  read: {
+  read: {},
+  queries: {
     weaponInterface: [1, ITEM_RULE], staffEquipped: [1, ITEM_RULE], onCooldown: [1, ITEM_RULE], getCombatStyle: [1, ITEM_RULE],
     getWorldEntities: [1, "the cache's name for a world entity (boat) the client's frame names by id"],
-  },
-  queries: {
     maxHit: [1, ITEM_RULE], strengthBonus: [1, ITEM_RULE], attackReach: [1, ITEM_RULE], canWear: [1, ITEM_RULE],
     tileBlocked: [1, MAP_RULE], projectileClear: [1, MAP_RULE], fireTileClear: [2, MAP_RULE],
     canReachEntity: [1, "an NPC's size from its definition (the client's cache has the same)"],

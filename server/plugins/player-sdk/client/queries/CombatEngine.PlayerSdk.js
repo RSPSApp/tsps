@@ -1,8 +1,9 @@
 "use strict";
 
 // ClientQueries methods of the `queries` group: Combat.
-// Installed on ClientQueries.prototype by Queries.PlayerSdk.js (runtime/), which holds the class, its state and its shared helpers.
+// Installed on ClientQueries.prototype by Queries.PlayerSdk.js, which holds the class, its state and its shared helpers.
 
+const { weaponInterfaceName, combatSpellObject } = require("../../Data.PlayerSdk");
 const { SLOT_UPGRADE_VARBITS, STRENGTH_BONUS_INDEX, UNLOCK_VARBITS, clientPlayer } = require("../../Queries.PlayerSdk").shared;
 
 class ClientQueriesCombatEngine {

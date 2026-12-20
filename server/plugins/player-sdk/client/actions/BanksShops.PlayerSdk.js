@@ -1,7 +1,7 @@
 "use strict";
 
 // PlayerActions methods of the `actions` group: Banks and shops.
-// Installed on PlayerActions.prototype by PlayerActions.PlayerSdk.js (runtime/), which holds the class, its state and its shared helpers.
+// Installed on PlayerActions.prototype by PlayerActions.PlayerSdk.js, which holds the class, its state and its shared helpers.
 
 const { BANK_NOTE_VARBIT, CANT_REACH, Messages, fail, isRegExp, ok, pickByName } = require("../../PlayerActions.PlayerSdk").shared;
 

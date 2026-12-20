@@ -1,7 +1,7 @@
 "use strict";
 
 // PlayerSDK methods of the `read` group: State reads.
-// Installed on PlayerSDK.prototype by Sdk.PlayerSdk.js (runtime/), which holds the class, its state and its shared helpers.
+// Installed on PlayerSDK.prototype by Sdk.PlayerSdk.js, which holds the class, its state and its shared helpers.
 
 const { BANK_GROUP, DEFAULT_RADIUS, MAX_SCAN_RADIUS, Messages, cacheDefinitions, chunk, clientEquipment, clientInventory, clientWorld, hasOption, pickByName, prayerLit, prayerNames, queriesOf, readDialogue, templateTile, toRegex, track, unpackChunk } = require("../../Sdk.PlayerSdk").shared;
 

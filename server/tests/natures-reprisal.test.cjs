@@ -46,6 +46,7 @@ function makePlayer({ weapon = I.NATURES_REPRISAL, charges, fightType = FightTyp
   worn[Equipment.WEAPON_SLOT] = item;
   const amounts = new Map(Object.entries(resources).map(([id, amount]) => [Number(id), amount]));
   const messages = [];
+  const seen = { animations: [], graphics: [], resets: 0, prompts: [], dialogues: [], entered: null };
   const inventory = {
     getItems: () => [...amounts].filter(([, amount]) => amount > 0).map(([id, amount]) => new Item(id, amount)),
     getAmount: (id) => amounts.get(id) ?? 0,
@@ -67,12 +68,17 @@ function makePlayer({ weapon = I.NATURES_REPRISAL, charges, fightType = FightTyp
     getSkillManager: () => ({ getCurrentLevel: () => 99, addExperience() {} }),
     getUpdateFlag: () => ({ flag() {} }),
     sendMessage: (text) => messages.push(text),
-    performGraphicInSlot() {}, performGraphic() {}, performAnimation() {},
+    performGraphicInSlot() {}, performGraphic: (graphic) => seen.graphics.push(graphic.getId()), performAnimation: (animation) => seen.animations.push(animation.getId()),
+    getCombat: () => ({ reset() { seen.resets++; } }),
+    setEnteredAmountAction: (action) => { seen.entered = action; },
+    getPacketSender: () => ({ sendEnterAmountPrompt: (text) => seen.prompts.push(text), sendSoundEffect() {}, sendProjectile() {}, sendAreaSound() {} }),
+    getLocation: () => new (PluginManager.getCoreApi().Location)(3200, 3200, 0), getSize: () => 1, getIndex: () => 2, getPrivateArea: () => null, getInstance: () => null, isNpc: () => false,
+    getDialogueManager: () => ({ startDialogues: (chain) => seen.dialogues.push(chain) }),
     getAttackAnim: () => 5247,
     isSpecialActivated: () => false,
   };
   player.getBaseAttackSpeed = () => 5;
-  return { player, item, inventory, amounts, messages };
+  return { player, item, inventory, amounts, messages, seen };
 }
 
 const charge = (state, withItem = I.NATURE_RUNE) => {
@@ -104,25 +110,36 @@ test("magic max hit is floor((Magic - 15) / 3) + 3 (Wiki)", () => {
   assert.deepEqual([at(99), at(75), at(60)], [31, 23, 18]);
 });
 
-test("charging takes 1 nature rune and 5 earth runes a charge, up to 5,000; the uncharged weapon becomes the charged one", () => {
+test("charging asks how many (up to what the runes buy), then takes 1 nature and 5 earth runes a charge; uncharged becomes charged", () => {
   const state = makePlayer({ weapon: I.NATURES_REPRISAL_UNCHARGED_, resources: { [I.NATURE_RUNE]: 10, [I.EARTH_RUNE]: 53 } });
   assert.equal(charge(state).handled, true);
-  assert.equal(Reprisal._test.getCharges(state.item), 10, "10 nature runes buy 10 charges");
-  assert.equal(state.amounts.get(I.NATURE_RUNE), 0);
-  assert.equal(state.amounts.get(I.EARTH_RUNE), 3);
+  assert.deepEqual(state.seen.prompts, ["How many charges would you like to give to the Nature's reprisal? (0 - 10)"]);
+  assert.equal(Reprisal._test.getCharges(state.item), 0, "nothing is taken before the amount is entered");
+  state.seen.entered.execute(4);
+  assert.equal(Reprisal._test.getCharges(state.item), 4);
+  assert.equal(state.amounts.get(I.NATURE_RUNE), 6);
+  assert.equal(state.amounts.get(I.EARTH_RUNE), 33);
   assert.equal(state.item.getId(), I.NATURES_REPRISAL);
-  assert.match(state.messages.at(-1), /add 10 charges to your Nature's reprisal\. It now has 10 charges/);
+  assert.deepEqual(state.seen.animations, [11899]);
+  assert.deepEqual(state.seen.graphics, [1250]);
+  assert.equal(state.seen.dialogues.length, 1, "the item box says how many were given");
+  state.seen.entered.execute(1000);
+  assert.equal(Reprisal._test.getCharges(state.item), 10, "an amount above what the runes buy is capped");
+  state.seen.entered.execute(0);
+  assert.equal(Reprisal._test.getCharges(state.item), 10, "0 charges nothing");
 
   const near = makePlayer({ charges: 4995, resources: { [I.NATURE_RUNE]: 50, [I.EARTH_RUNE]: 500 } });
   charge(near);
-  assert.equal(Reprisal._test.getCharges(near.item), 5000, "five more reach the cap");
+  assert.match(near.seen.prompts[0], /\(0 - 5\)$/, "the room left caps the prompt");
+  near.seen.entered.execute(5);
+  assert.equal(Reprisal._test.getCharges(near.item), 5000);
   assert.equal(near.amounts.get(I.NATURE_RUNE), 45);
   charge(near);
   assert.match(near.messages.at(-1), /cannot hold any more charges/);
   const none = makePlayer({ weapon: I.NATURES_REPRISAL_UNCHARGED_, resources: { [I.NATURE_RUNE]: 1, [I.EARTH_RUNE]: 4 } });
   charge(none);
-  assert.match(none.messages.at(-1), /You need nature runes and earth runes/);
-  assert.equal(Reprisal._test.getCharges(none.item), 0);
+  assert.equal(none.messages.at(-1), "You need one nature rune and five earth runes to feed the Nature's reprisal.");
+  assert.equal(none.seen.prompts.length, 0);
 });
 
 test("Check says the charges and Uncharge returns the runes, leaving the uncharged weapon", () => {
@@ -137,21 +154,66 @@ test("Check says the charges and Uncharge returns the runes, leaving the uncharg
   assert.ok(actions.get("Nature's reprisal (uncharged)").Check, "Check works uncharged too");
 });
 
-test("the melee and ranged styles each spend a charge; an empty weapon cannot attack", () => {
-  const [resolver] = registered.resolvers;
-  const target = { getLocation: () => new (PluginManager.getCoreApi().Location)(3200, 3200, 0), getIndex: () => 1 };
-  for (const [fightType, name] of [[FightType.TRIBRID_MELEE, "melee"]]) {
-    const state = makePlayer({ charges: 3, fightType });
-    const method = resolver.resolve(state.player);
-    assert.equal(method.canAttack(state.player, target), true, name);
-    method.start(state.player, target);
-    assert.equal(Reprisal._test.getCharges(state.item), 2, `${name}: one charge an attack`);
+/** A real player wielding the reprisal in `fightType`, and a real NPC `distance` tiles away. */
+function realFight({ fightType, charges, distance = 1 }) {
+  const { Player } = require("../dist/game/entity/impl/player/Player");
+  const { Location } = require("../dist/game/model/Location");
+  const player = new Player(null, new Location(3200, 3200, 0));
+  const seen = { animations: [], graphics: [], messages: [] };
+  player.getPacketSender = () => new Proxy({}, { get: () => () => {} });
+  player.performAnimation = (animation) => seen.animations.push(animation.getId());
+  player.performGraphic = (graphic) => seen.graphics.push(graphic.getId());
+  player.sendMessage = (text) => seen.messages.push(text);
+  const item = new Item(charges > 0 ? I.NATURES_REPRISAL : I.NATURES_REPRISAL_UNCHARGED_, 1);
+  if (charges > 0) item.setMetaValue(Reprisal._test.CHARGES_KEY, charges);
+  player.getEquipment().getItems()[Equipment.WEAPON_SLOT] = item;
+  player.setWeapon(WeaponInterfaces.TRIBRID);
+  player.setFightType(fightType);
+  const target = PluginManager.getCoreApi().NPC.create(3106, new Location(3200 + distance, 3200, 0));
+  target.setHitpoints(1000);
+  const impacts = [];
+  target.performGraphic = (graphic) => impacts.push(graphic.getId());
+  return { player, item, target, seen, impacts };
+}
+
+test("the Ranged style is Rapid (4 ticks) and the Magic style Defensive (Wiki: Multi-Style)", () => {
+  const speed = (fightType) => realFight({ fightType, charges: 5 }).player.getBaseAttackSpeed();
+  assert.equal(FightType.TRIBRID_RANGED.isRapid(), true);
+  assert.deepEqual([speed(FightType.TRIBRID_MELEE), speed(FightType.TRIBRID_RANGED), speed(FightType.TRIBRID_MAGIC)], [5, 4, 5]);
+  assert.equal(FightType.TRIBRID_MAGIC.getStyle(), PluginManager.getCoreApi().FightStyle.DEFENSIVE);
+  assert.notEqual(FightType.TRIBRID_RANGED.getStyle(), PluginManager.getCoreApi().FightStyle.ACCURATE, "Ranged gets no Accurate +3");
+});
+
+test("every style attacks with the recorded look, spends a charge and lands with its projectile; an empty weapon is refused", () => {
+  const looks = [[FightType.TRIBRID_MELEE, 3072, 3078], [FightType.TRIBRID_RANGED, 3071, 3077], [FightType.TRIBRID_MAGIC, 3070, 3076]];
+  for (const [fightType, cast, impact] of looks) {
+    const fight = realFight({ fightType, charges: 3 });
+    const { player, target, seen } = fight;
+    const method = Reprisal._test.resolve(player);
+    assert.equal(method.canAttack(player, target), true, String(fightType));
+    assert.equal(method.shouldRenew(player), true);
+    assert.equal(method.canPursue(player), true);
+    method.start(player, target);
+    assert.equal(Reprisal._test.getCharges(fight.item), 2, "one charge an attack");
+    assert.deepEqual(seen.animations, [11915]);
+    assert.deepEqual(seen.graphics, [cast]);
+    const [hit] = method.hits(player, target);
+    assert.equal(hit.getDelay(), 2, "one tile away: +2 ticks, the projectile's");
+    assert.ok([impact, 85].includes(fight.impacts[0]), "the style's impact spotanim, or the splash");
+    target.setLocation?.(new (PluginManager.getCoreApi().Location)(3203, 3200, 0));
+    assert.equal(method.hits(player, target)[0].getDelay(), 3, "three tiles away: +3");
   }
-  const empty = makePlayer({ weapon: I.NATURES_REPRISAL_UNCHARGED_ });
-  const melee = resolver.resolve(empty.player);
-  assert.equal(melee.canAttack(empty.player, target), false);
-  assert.equal(Reprisal._test.checkAmmo(empty.player, 1, true), false, "the ranged style asks the same question");
-  const full = makePlayer({ charges: 1, fightType: FightType.TRIBRID_RANGED });
-  assert.equal(Reprisal._test.checkAmmo(full.player, 1, true), true);
+  for (const fightType of [FightType.TRIBRID_MELEE, FightType.TRIBRID_RANGED]) {
+    const empty = realFight({ fightType, charges: 0 });
+    const method = Reprisal._test.resolve(empty.player);
+    let resets = 0;
+    empty.player.getCombat().reset = () => { resets++; };
+    assert.equal(method.canAttack(empty.player, empty.target), false);
+    assert.equal(resets, 1, "combat stops");
+    assert.match(empty.seen.messages.at(-1), /has no charges/);
+    assert.equal(method.shouldRenew(empty.player), false);
+  }
+  assert.equal(Reprisal._test.checkAmmo(makePlayer({ weapon: I.NATURES_REPRISAL_UNCHARGED_ }).player, 1, true), false, "the ammunition handler asks the same question");
+  assert.equal(Reprisal._test.checkAmmo(makePlayer({ charges: 1, fightType: FightType.TRIBRID_RANGED }).player, 1, true), true);
   assert.equal(Reprisal._test.checkAmmo(makePlayer({ weapon: I.ABYSSAL_WHIP }).player, 1, true), null, "other weapons are not ours to answer");
 });

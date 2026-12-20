@@ -6,7 +6,6 @@ const { Item } = require("../../src/main/typescript/elvarg/game/model/Item");
 const { ObjectIdentifiers: Objects } = require("../../src/main/typescript/elvarg/util/ObjectIdentifiers");
 const { NpcIdentifiers: Npcs } = require("../../src/main/typescript/elvarg/util/NpcIdentifiers");
 const { ItemIdentifiers: Items } = require("../../src/main/typescript/elvarg/util/ItemIdentifiers");
-const { TimerKey } = require("../../src/main/typescript/elvarg/util/timers/TimerKey");
 
 const { CacheDefinitions } = require("../../src/main/typescript/elvarg/game/cache/CacheDefinitions");
 const { GameObject } = require("../../src/main/typescript/elvarg/game/entity/impl/object/GameObject");
@@ -44,7 +43,10 @@ const FAREWELL_LEASH_TICKS = 1;
 const NO_RETREAT_FLAG = "combat:no-retreat";
 const KEEP_TARGET_FLAG = "combat:keep-target";
 const { MagicCombatMethod } = require("../../src/main/typescript/elvarg/game/content/combat/method/impl/MagicCombatMethod");
+const { RangedCombatMethod } = require("../../src/main/typescript/elvarg/game/content/combat/method/impl/RangedCombatMethod");
 const { CombatSpells } = require("../../src/main/typescript/elvarg/game/content/combat/magic/CombatSpells");
+const { Sound } = require("../../src/main/typescript/elvarg/game/Sound");
+const { Sounds } = require("../../src/main/typescript/elvarg/game/Sounds");
 const { MOBILE_CLIENT_ATTRIBUTE } = require("../../src/main/typescript/elvarg/net/protocol/ClientProtocol");
 const { decodeRegionObjects, initRegionBuildingAnalysisCoreAccess } = require("../world/procedural/RegionBuildingAnalysisUtil.ProceduralRegionStream");
 const CameraShake = require("../interface/CameraShake.plugin");
@@ -124,6 +126,9 @@ const DOOR_LINKS = [
   [477, 3, 4], [478, 4, 5], [479, 3, 6], [480, 4, 7],
   [481, 5, 8], [482, 6, 7], [483, 7, 8], [484, 6, 8],
 ];
+// Ghommal's hilt 2 and up (and the avernic defenders holding hilt 5 or 6), while the Medium tier's rewards are claimed
+// and the points still reach it (Wiki: Combat Achievements, a reward of the Medium tier; tiers whose points fall short
+// lose their rewards).
 const HILTS = new Set([Items.GHOMMALS_HILT_2, Items.GHOMMALS_HILT_3, Items.GHOMMALS_HILT_4, Items.GHOMMALS_HILT_5, Items.GHOMMALS_HILT_6,
   Items.GHOMMALS_AVERNIC_DEFENDER_5, Items.GHOMMALS_AVERNIC_DEFENDER_5_L_, Items.GHOMMALS_AVERNIC_DEFENDER_6, Items.GHOMMALS_AVERNIC_DEFENDER_6_L_]);
 // The pairs are the ordinary and alternate face models seen in rsprox captures 1694 and 4057.
@@ -414,7 +419,7 @@ function onNpcAdded() {
     // one met at a tunnel door says nothing (226/01694 tick 9139, 227/00086 tick 12490).
     if (this.__barrowsLine) this.forceChat(this.__barrowsLine);
     // His first attack is three ticks after he appears (226/01694 ticks 8804-8807, 227/00550 ticks 27406-27409).
-    this.getTimers().extendOrRegister(TimerKey.COMBAT_ATTACK, 3);
+    this.getCombat().setAttackDelay(3);
     player.getPacketSender().sendEntityHint(this);
     takeOver(player, this);
   }
@@ -776,6 +781,20 @@ class AhrimCombat extends MagicCombatMethod {
   }
 }
 
+class KarilCombat extends RangedCombatMethod {
+  playsOwnAttackSound() {
+    return true;
+  }
+
+  start(npc, target) {
+    super.start(npc, target);
+    // Live sends Karil's crossbow shot as a range-5 area sound at his tile (rev-243 normal
+    // recordings 13a4d17371a943bf84cc50321d52be97 and 31a9052e37cf465e86c9ec9226ab5ea1:
+    // sound_area_v2 id=2695, loops=1, delay=0, range=5).
+    Sounds.playAreaSoundAt(npc, Sound.SHOOT_CROSSBOW, 5);
+  }
+}
+
 /**
  * The chest's rolls. `boost(itemId)` (a league's boosted drops, "drops:chance" with source
  * "Barrows") makes an equipment piece that many times as likely: the equipment roll's chance
@@ -1094,10 +1113,18 @@ function handleNpcDeath({ npc, killer }) {
 
 const PRAYER_DRAINED = "<col=ff3045>Your prayers have been drained!</col>";
 
+/** A worn hilt stops the drain while the Medium tier's rewards are held (claimed, and the points still reach it). */
+function hiltProtects(player) {
+  if (!HILTS.has(player.getEquipment().get(Equipment.SHIELD_SLOT).getId())) return false;
+  const medium = { player, tier: "Medium", claimed: false, currentThresholdMet: false };
+  pluginApi.emitCustomEvent("combat-achievements:tier", medium);
+  return medium.claimed === true && medium.currentThresholdMet === true;
+}
+
 function drainPrayer(player, run) {
   if (--run.prayerTicks > 0) return;
   run.prayerTicks = PRAYER_DRAIN_TICKS;
-  if (HILTS.has(player.getEquipment().get(Equipment.SHIELD_SLOT).getId())) return;
+  if (hiltProtects(player)) return;
   const skills = player.getSkillManager();
   const amount = 8 + run.killed.length;
   const apply = pluginApi.core.applyPrayerDrainModifiers;
@@ -1382,8 +1409,9 @@ module.exports = {
     api.onPlayerDisconnect(cleanupPlayer);
     api.onPlayerLogout(cleanupPlayer);
     api.registerNpcCombatMethodProvider(Npcs.AHRIM_THE_BLIGHTED, AhrimCombat);
+    api.registerNpcCombatMethodProvider(Npcs.KARIL_THE_TAINTED, KarilCombat);
   },
   _test: { rollRewards, searchChest, searchCrypt, chestCount, phaseOf, syncMinimap, processPlayer, dig, useDoor, doorSides, getTunnelMap, getRun, IGNORE_CLIPPING_FLAG,
     answerPuzzle, enterTunnel, doorLeaves, session, trackBrotherAttack, trackBrotherHit, BROTHERS, roomAt,
-    useLockpickOnDoor, inspectLockpick, refuseMoundDig, WARNINGS_ATTRIBUTE, playerDeath, crumbleWarnedLockpickOnDeath, crumbleKeptLockpicksOnDeath },
+    useLockpickOnDoor, inspectLockpick, refuseMoundDig, WARNINGS_ATTRIBUTE, playerDeath, crumbleWarnedLockpickOnDeath, crumbleKeptLockpicksOnDeath, KarilCombat },
 };

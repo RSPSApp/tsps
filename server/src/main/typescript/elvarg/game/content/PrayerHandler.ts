@@ -75,6 +75,23 @@ export class PrayerHandler {
         return this.PRAYER_BY_CHILD.get(childId) ?? null;
     }
 
+    /**
+     * The prayer book child (group 541) a click on `prayerId` uses, the inverse of
+     * prayerIdForChild; null when the player's open book has no slot for it. Zeal sits in
+     * Piety's slot.
+     */
+    public static childForPrayer(prayerId: number, player?: Player): number | null {
+        if (player && this.ruinousBookOpen(player)) {
+            const slot = prayerId - this.RUINOUS_FIRST;
+            return slot >= 0 && slot < this.RUINOUS_COUNT ? 9 + slot : null;
+        }
+        const bookId = prayerId === this.ZEAL ? this.PIETY : prayerId;
+        for (const [childId, id] of this.PRAYER_BY_CHILD) {
+            if (id === bookId) return childId;
+        }
+        return null;
+    }
+
     public static togglePrayer(player: Player, childId: number): boolean {
         let prayerId = this.prayerIdForChild(childId, player);
         if (prayerId === null) return false;
@@ -466,6 +483,7 @@ export class PrayerHandler {
             }
             PrayerHandler.startDrain(player);
             player.markPrayerActivatedThisTick();
+            player.notePrayerSwitched(prayerId, true);
             // Loaded lazily, as in canUse: PluginManager imports Player.
             require("../../plugins/PluginManager").PluginManager.emitCustomEvent("prayer:activated", { player, prayerId });
             if (pd.hint !== -1) {
@@ -585,6 +603,7 @@ export class PrayerHandler {
             const upgrade = this.upgradeOf(player, prayerId);
             if (upgrade) player.getPacketSender().sendVarbit(upgrade.varbit, 0);
             if (audible) Sounds.sendSound(player, Sound.PRAYER_TURN_OFF);
+            player.notePrayerSwitched(prayerId, false);
             if (pd.hint !== -1) {
                 const hintId = this.getHeadHint(c);
                 player.getAppearance().setHeadHint(hintId);
@@ -653,6 +672,15 @@ export class PrayerHandler {
         if (prayers[PrayerHandler.REDEMPTION]) {
             return 5;
         }
+        // Ruinous Powers overheads: frames 10, 12-14 and 19-21 of the cache's headicons_prayer (the sprite has 24; 15-17 are the
+        // pre-release two-style Dampen art, 22-23 are empty purple discs). Read from the sprite archive, no recording of the book exists.
+        if (prayers[PrayerHandler.DAMPEN_MELEE]) return 12;
+        if (prayers[PrayerHandler.DAMPEN_RANGED]) return 13;
+        if (prayers[PrayerHandler.DAMPEN_MAGIC]) return 14;
+        if (prayers[PrayerHandler.PURGE]) return 20;
+        if (prayers[PrayerHandler.REBUKE]) return 19;
+        if (prayers[PrayerHandler.VINDICATION]) return 21;
+        if (prayers[PrayerHandler.WRATH]) return 10;
         return -1;
     }
 
@@ -676,13 +704,14 @@ export class PrayerHandler {
         // A prayer activated this tick takes effect immediately (the
         // protection/boost applies right away) but isn't charged until the
         // following tick - this is what makes 1-tick prayer flicking free.
-        if (player.consumePrayerActivatedThisTick()) {
-            return;
-        }
+        const activatedThisTick = player.consumePrayerActivatedThisTick();
 
         // Recordings 1764, 1852, 4152: Prayer shows 0 on one tick and every prayer
         // is switched off, with this message, on the next. After a Redemption heal the
-        // others first wait for the drain counter to fill (docs/prayer-drain.md).
+        // others first wait for the drain counter to fill (docs/prayer-drain.md). A prayer
+        // switched on this tick doesn't keep them on: points smited to 0 that tick still
+        // switch every prayer off, so a death that tick takes Protect Item and Retribution
+        // with them (Wiki: Smite 15365443, Changes, 12 January 2017).
         if (points <= 0 && !player.isPrayerRunOutDeferred()) {
             // Raw3167: shutdown one tick after zero, with one depletion sound, not one off sound per prayer.
             if (player.getPrayerActive().some(Boolean)) {
@@ -691,6 +720,9 @@ export class PrayerHandler {
                 player.sendMessage(RUN_OUT_MESSAGE);
             }
             PrayerHandler.stopDrain(player);
+            return;
+        }
+        if (activatedThisTick) {
             return;
         }
 
@@ -812,22 +844,23 @@ export class PrayerData {
     // Wiki: Zeal. Drain 40 points a minute, as Piety (drain effect 24). Varbit prayer_zeal; no button of its own.
     public static readonly ZEAL = new PrayerData (84, 24, -1, 16577);
 
-    // Wiki: Ruinous Powers. Glow is a bit of varbit 14827 (ruinousBit), so no config id.
+    // Wiki: Ruinous Powers. Glow is a bit of varbit 14827 (ruinousBit), so no config id. The overheads' hint is their
+    // headicons_prayer frame (a flag here; getHeadHint draws it).
     public static readonly REJUVENATION = new PrayerData(60, 4, -1, -1, [], 11, "Rejuvenation");
     public static readonly ANCIENT_STRENGTH = new PrayerData(61, 18, -1, -1, [], 0, "Ancient Strength");
     public static readonly ANCIENT_SIGHT = new PrayerData(62, 18, -1, -1, [], 1, "Ancient Sight");
     public static readonly ANCIENT_WILL = new PrayerData(63, 18, -1, -1, [], 2, "Ancient Will");
     public static readonly RUINOUS_PROTECT_ITEM = new PrayerData(65, 18, -1, -1, [], 23, "Protect Item");
     public static readonly RUINOUS_GRACE = new PrayerData(66, 1, -1, -1, [], 12, "Ruinous Grace");
-    public static readonly DAMPEN_MAGIC = new PrayerData(67, 14, -1, -1, [], 9, "Dampen Magic");
-    public static readonly DAMPEN_RANGED = new PrayerData(69, 14, -1, -1, [], 8, "Dampen Ranged");
-    public static readonly DAMPEN_MELEE = new PrayerData(71, 14, -1, -1, [], 7, "Dampen Melee");
+    public static readonly DAMPEN_MAGIC = new PrayerData(67, 14, -1, -1, [14], 9, "Dampen Magic");
+    public static readonly DAMPEN_RANGED = new PrayerData(69, 14, -1, -1, [13], 8, "Dampen Ranged");
+    public static readonly DAMPEN_MELEE = new PrayerData(71, 14, -1, -1, [12], 7, "Dampen Melee");
     public static readonly TRINITAS = new PrayerData(72, 22, -1, -1, [], 3, "Trinitas");
     public static readonly BERSERKER = new PrayerData(74, 2, -1, -1, [], 15, "Berserker");
-    public static readonly PURGE = new PrayerData(75, 18, -1, -1, [], 10, "Purge");
+    public static readonly PURGE = new PrayerData(75, 18, -1, -1, [20], 10, "Purge");
     public static readonly METABOLISE = new PrayerData(77, 12, -1, -1, [], 14, "Metabolise");
-    public static readonly REBUKE = new PrayerData(78, 12, -1, -1, [], 21, "Rebuke");
-    public static readonly VINDICATION = new PrayerData(80, 9, -1, -1, [], 22, "Vindication");
+    public static readonly REBUKE = new PrayerData(78, 12, -1, -1, [19], 21, "Rebuke");
+    public static readonly VINDICATION = new PrayerData(80, 9, -1, -1, [21], 22, "Vindication");
     public static readonly DECIMATE = new PrayerData(82, 28, -1, -1, [], 4, "Decimate");
     public static readonly ANNIHILATE = new PrayerData(84, 28, -1, -1, [], 5, "Annihilate");
     public static readonly VAPORISE = new PrayerData(86, 28, -1, -1, [], 6, "Vaporise");
@@ -835,7 +868,7 @@ export class PrayerData {
     public static readonly UMBRAS_VOW = new PrayerData(88, 14, -1, -1, [], 18, "Umbra's Vow");
     public static readonly CRUORS_VOW = new PrayerData(89, 14, -1, -1, [], 17, "Cruor's Vow");
     public static readonly GLACIES_VOW = new PrayerData(90, 14, -1, -1, [], 19, "Glacies' Vow");
-    public static readonly WRATH = new PrayerData(91, 3, -1, -1, [], 13, "Wrath");
+    public static readonly WRATH = new PrayerData(91, 3, -1, -1, [10], 13, "Wrath");
     public static readonly INTENSIFY = new PrayerData(92, 28, -1, -1, [], 20, "Intensify");
 
     /**

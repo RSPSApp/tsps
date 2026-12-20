@@ -10,8 +10,8 @@
  * castlewars_zamorak_totalscore); no cache script reads the castlewars_wins / castlewars_loss /
  * castlewars_games_played varps, so the server writes both lines.
  *
- * Game.CastleWars.js tells it each real (non-bot) player's result ("castlewars:player-result")
- * and the game's winner ("castlewars:game-won", only when a real player of the leading side is
+ * Game.CastleWars.js tells it each player's result ("castlewars:player-result")
+ * and the game's winner ("castlewars:game-won", only when a player of the leading side is
  * still in the game) when a game ends. A tie is a game played, neither won nor lost.
  * The teams' wins are kept in data/saves/castle-wars-scoreboard.json.
  */

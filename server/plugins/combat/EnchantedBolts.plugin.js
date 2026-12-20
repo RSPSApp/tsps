@@ -219,7 +219,7 @@ function showProc(bolt, shot) {
   const graphic = new core.Graphic(bolt.spotanim);
   graphic.delay = delay;
   shot.target.performGraphic(graphic);
-  if (!shot.player.isPlayerBot?.()) shot.player.getPacketSender().sendSoundEffect(bolt.sound, 1, delay, 255);
+  shot.player.getPacketSender().sendSoundEffect(bolt.sound, 1, delay, 255);
 }
 
 function rollBoltEffect(event) {

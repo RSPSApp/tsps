@@ -136,9 +136,10 @@ function fireHostileCannon(ship, target) {
 /**
  * Damages the player's own boat (a sea creature, a hostile ship's shot, a Barracuda Trial's
  * lightning): its HP, the hitsplat on its HP-bar NPC, `sailing:ship-attacked`, and at 0 the player
- * escapes to land, losing the cargo when a creature or ship sank it (seacombat/BoatHp.SeaCombat.js).
+ * escapes to land, losing the cargo when a creature or ship sank it, or `losesCargo` says so
+ * (seacombat/BoatHp.SeaCombat.js).
  */
-function damagePlayerBoat(player, damage, { ship, target, creature } = {}) {
+function damagePlayerBoat(player, damage, { ship, target, creature, losesCargo = Boolean(ship || creature) } = {}) {
   const owned = coreApi().Sailing.activeBoat(player);
   if (!owned) return undefined;
   const BoatHp = require("./seacombat/BoatHp.SeaCombat");
@@ -149,7 +150,7 @@ function damagePlayerBoat(player, damage, { ship, target, creature } = {}) {
   if (hitpoints <= 0 && coreApi().Sailing.instanceAboard(player)) {
     // Combat capsize applies the cargo-loss policy (Wiki: Boat); a trial's hazards only send the
     // player back, as before.
-    if (ship || creature) BoatHp.loseCargo(player, owned);
+    if (losesCargo) BoatHp.loseCargo(player, owned);
     coreApi().Sailing.escape(player);
   }
   return hitpoints;

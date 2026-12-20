@@ -488,7 +488,7 @@ test('registered route: stage 0 through the canonical completion wire and wine c
   assert.equal(h.varbits.get(VARP), 7, 'completion writes the canonical varp 112 = 7');
   assert.equal(h.items.get(I.UNCUT_SAPPHIRE), 1);
   assert.equal(h.items.get(I.WATER_RUNE), 25);
-  // The telescope left the main modal's backdrop black ([0, 0]); the scroll, a tick later, clears it first (tick 1644).
+  // The telescope left the main modal's backdrop black ([0, 0]); the scroll, opened on the completion tick, clears it first (tick 1644).
   h.ticks(1);
   const scroll = h.modals.findIndex(([kind, id]) => kind === 'open' && id === 153);
   assert.ok(scroll > 0, 'the quest scroll opens');

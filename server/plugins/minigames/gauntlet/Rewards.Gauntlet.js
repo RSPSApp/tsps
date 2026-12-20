@@ -143,9 +143,9 @@ function setReward(player, mode, kind, echoDrops = null) {
   sendChest(player);
 }
 
+/** In the inventory, worn or in a bank tab (Bank.owns: a bank placeholder, the id at amount 0, owns nothing). */
 function ownsItem(player, id) {
-  return player.getInventory().contains(id) || player.getEquipment().contains(id)
-    || (player.getBanks?.() ?? []).some((bank) => bank?.contains?.(id));
+  return Shared.core().Bank.owns(player, id);
 }
 
 /** Opens the chest: one free slot is needed; whatever doesn't fit goes on the ground. */

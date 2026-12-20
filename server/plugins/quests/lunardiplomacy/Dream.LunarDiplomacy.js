@@ -264,7 +264,35 @@ const TAUNT_TICKS = 10;
 const TAUNT_CHANCE = 1 / 3;
 const RETORT_TICKS = 3;
 
-const TELEPORT_REFUSED = "You can't teleport now, you need to wake up first!";
+/** Wiki (Transcript:Lunar Diplomacy 15345870, "Trying to teleport out"): two message boxes, one after the other. */
+const TELEPORT_REFUSED = ["You can't teleport now, you need to wake up first!", "Now is not the time!"];
+
+/** A teleport tried in the Dream World, Dream Mentor's part of it too. */
+function refuseTeleport(core, player) {
+  const { DialogueChainBuilder, EndDialogue, StatementDialogue } = core;
+  player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(
+    ...TELEPORT_REFUSED.map((text, index) => new StatementDialogue(index, text)), new EndDialogue(TELEPORT_REFUSED.length)));
+  return false;
+}
+
+/** "ring-of-life:can-escape", for a worn Defence cape too. */
+function silenceRingOfLife(inDream, request) {
+  if (inDream(request.player)) request.refused = true;
+}
+
+/** "escape-crystal:escape": the crystal's own triggers, auto-afk and ring of life. Its Teleport option is a click. */
+function silenceEscapeCrystal(inDream, request) {
+  if (request.cause !== "teleport" && inDream(request.player)) request.handled = true;
+}
+
+/**
+ * What would save a player by itself stays silent in the Dream World. Ours: no source shows what it does there, and its
+ * own try would open the two boxes with every hit.
+ */
+function silenceEscapes(api, inDream) {
+  api.onCustomEvent("ring-of-life:can-escape", silenceRingOfLife.bind(null, inDream));
+  api.onCustomEvent("escape-crystal:escape", silenceEscapeCrystal.bind(null, inDream));
+}
 
 /**
  * `ctx`: the quest's { quest, stageOf, setStage, stages, wearingCeremonial, extinguishBrazier, hasAnyAxe,
@@ -412,10 +440,7 @@ function createLunarDream(api, ctx) {
 
   function rules(player) {
     return {
-      canTeleport() {
-        player.sendMessage(TELEPORT_REFUSED);
-        return false;
-      },
+      canTeleport: () => refuseTeleport(api.core, player),
       npcAggression: () => null,
       canAttack: () => null,
       process: (mobile) => { if (mobile === player) tick(player); },
@@ -1712,6 +1737,7 @@ function createLunarDream(api, ctx) {
   api.onObjectInteraction("Dream tree", { Chop: inDreamOnly(chopTree) });
   api.onObjectInteraction("Log pile", { Deposit: inDreamOnly(deposit) });
   api.onObjectRoute(routeJump);
+  silenceEscapes(api, inDream);
   api.onCanEquip(canEquip);
   api.onCanUnequip(canUnequip);
   api.onNpcDeath(handleNpcDeath);
@@ -1731,4 +1757,4 @@ function createLunarDream(api, ctx) {
   };
 }
 
-module.exports = { createLunarDream, CHALLENGES, SEQUENCES, FLOOR_PATHS, DICE_FLIPPED };
+module.exports = { createLunarDream, refuseTeleport, silenceEscapes, CHALLENGES, SEQUENCES, FLOOR_PATHS, DICE_FLIPPED };

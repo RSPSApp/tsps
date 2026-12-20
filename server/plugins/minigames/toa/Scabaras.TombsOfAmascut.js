@@ -25,11 +25,13 @@
  * - Obelisks: 5 unlit plus one always lit at offset (5,0) (44/44). The fifth correct strike ends it
  *   a tick later, with no sixth strike (227/01852 tick 26682-26683). The order survives a wrong
  *   strike. A strike leaves no attack delay: a bow strikes every tick (227/01852 tick 26655-26658).
- *   Each strike is synth 6561 at the obelisk.
- * - Rockfall: tile graphic 317 (delay 20) with synth 4459 (delay 155), 6575, 6556 (delay 180); the
- *   hit lands 6 ticks later (227/01845, 01852, 01759); never within 6 ticks of the last.
+ *   Each strike is sound_area_v2 6561 range 5 at the struck obelisk.
+ * - Rockfall: tile graphic 317 (delay 20) at each falling tile, with 6575 (range 6) and 6556 (range 6,
+ *   delay 180) at the first of them and 4459 (range 3, delay 155) at the next (227/01845); the hit
+ *   lands 6 ticks later (227/01845, 01852, 01759); never within 6 ticks of the last.
  * - Matching: faces 45356-45364 down, 45365-45373 up (the same index), and 45384-45395 fx per pair.
- *   A second pick on a side flips the first; a mismatch flips back a tick later, synth 6554;
+ *   A second pick on a side flips the first; a mismatch flips back a tick later with 6554 range 3 at
+ *   each of the two tiles;
  *   solo, pairs 1, 3, 5 and 7 start solved (23/23 solo rooms) and the statue stands at (3569,5279).
  *   In a party it's at (3568,5279), with 29733 at (3569,5279) (227/01852 tick 11052).
  * - Puzzle 5's message, then the exit opens, then "Challenge complete" a tick later (223/00014
@@ -41,7 +43,8 @@
  * - Scarabs: first wave and interval by party size: 1-2: 33/27; 3: 21/15; 5: 20/14; 6 and 8: 19/13.
  *   One spawns per path each wave, up to the party size alive on a path (1p 23 rooms, 2p 6, 3p 10,
  *   5p 1, 6p 3, 8p 1), in a 3x3 around (3534, 5274/5286) or (3551, 5274/5286). Attack every 4 ticks
- *   (227/01852 tick 26673-26681), projectile 1766 from 51 cycles, 8 tiles (223/00014 tick 722).
+ *   (227/01852 tick 26673-26681), projectile 1766 from 51 cycles, 8 tiles (223/00014 tick 722). Its
+ *   arc is 11 to 22 on the wire: 11/4 and 22/4 in code, because the packet multiplies by 4.
  * - Perfect Scabaras: "X was hit by a puzzle." on the hit (223/00014 tick 709); "The path wasn't
  *   completed fast enough." at the end, at exactly 100 ticks too (227/00553 tick 7718).
  * From the Wiki: scarab 12 hitpoints (scaled), max hit 6, speed 4, Ranged; flipping does 20; the sum
@@ -128,10 +131,19 @@ const SOUND = {
   SUM_FAIL: 6558, MEMORY_FAIL: 6557, ROOF_COLLAPSE: 1678, BUTTON: 6559, TABLET: 6548,
   ROCK_RUMBLE: 6575, ROCK_FALL: 4459, ROCK_LAND: 6556,
 };
+/** Live's ranges for the room's positioned sounds (`sound_area_v2`), read off the rev 243 capture. */
+const SOUND_RANGE = { PUZZLE: 5, MATCH: 3, ROCKS: 6, ROCK_FALL: 3 };
 const SMALL_ROCKS_DELAY = 30;
 const ROCK_GRAPHIC_DELAY = 20;
 const ROCK_FALL_SOUND_DELAY = 155;
 const ROCK_LAND_SOUND_DELAY = 180;
+/** `toa_ambience`: live's music on the path before the challenge (573-598) and once it ends (694). */
+const AMBIENCE_TRACK = 730;
+/**
+ * `toa_path_scabaras`, the path's own track: live sends it with "Challenge started: Path of Scabaras."
+ * (601) and holds it for the room, 32 sends through 691.
+ */
+const PATH_TRACK = 738;
 
 const PASSAGE = 45343; // toa_scabaras_spawn_hole
 const PASSAGE_SIDES = { north: { x: 3548, y: 5284 }, south: { x: 3548, y: 5276 } };
@@ -147,6 +159,12 @@ const SHORTCUT = {
 };
 
 const SCARAB_PROJECTILE = 1766;
+/**
+ * The scarab's arc is 11 to 22 in the capture, which is the packet's wire value: code heights are a
+ * quarter of it (PacketSender.sendProjectile multiplies both by 4), so 11/4 and 22/4 go out as 11 and 22.
+ */
+const SCARAB_START_HEIGHT = 11 / 4;
+const SCARAB_END_HEIGHT = 22 / 4;
 const SCARAB_MAX_HIT = 6;
 const SCARAB_RANGE = 8;
 const SCARAB_ATTACK_SPEED = 4;
@@ -269,6 +287,7 @@ class ScabarasPuzzleRoom extends Raid.Room {
     this.southPick = -1;
     this.matchPending = false;
     this.matched = new Set();
+    this.stepTiles = new Map();
     MATCH_BASE_TILES.forEach((base, side) => {
       const order = side === 1 ? this.matchNorth : this.matchSouth;
       MATCH_OFFSETS.forEach(([dx, dy], index) => {
@@ -280,6 +299,16 @@ class ScabarasPuzzleRoom extends Raid.Room {
       for (const key of SOLO_SOLVED_PAIRS) this.showMatched(key);
     }
     this.resetSequence();
+  }
+
+  /**
+   * The area asks this once a tick (`TombsOfAmascutArea.getMusicTrack`) and passes the answer on. Live
+   * runs `toa_ambience` on the path until the challenge and `toa_path_scabaras` for the room itself
+   * (601-691), then the ambience again once every puzzle is done (694). The ambience is named out loud
+   * rather than left to null, because the path's own map area is `toa_path_scabaras` already.
+   */
+  getMusicTrack(_player) {
+    return this.isStarted() ? PATH_TRACK : AMBIENCE_TRACK;
   }
 
   onComplete() {
@@ -315,7 +344,7 @@ class ScabarasPuzzleRoom extends Raid.Room {
     this.completed[index] = true;
     this.setObject(OPEN_BARRIER, CHAMBERS[index].opens, OBJECT_SHAPE, BARRIER_FACE);
     for (const player of this.challengePlayers()) {
-      player.sendMessage(`<col=229628>Puzzle ${index + 1} has been completed!`);
+      player.sendMessage(Shared.highlight("gre", `Puzzle ${index + 1} has been completed!`));
       Shared.sound(player, SOUND.PUZZLE_DONE);
     }
   }
@@ -331,6 +360,16 @@ class ScabarasPuzzleRoom extends Raid.Room {
     return true;
   }
 
+  /**
+   * One of the room's own sounds, at its tile: live plays every puzzle sound as a positioned
+   * `sound_area_v2` at the plate, the obelisk or the falling rock, heard within `range`, and only the
+   * player's own ones (a tile turning up, a puzzle completed, the tablet, a lights or an addition plate)
+   * on the player.
+   */
+  soundAt(id, tile, range, options) {
+    Shared.areaSound(this, id, tile, { range, ...options });
+  }
+
   /** Damage from the room itself: Perfect Scabaras is gone on the first of it. */
   puzzleHit(player, amount) {
     if (amount <= 0) return;
@@ -340,6 +379,7 @@ class ScabarasPuzzleRoom extends Raid.Room {
 
   tick() {
     if (!this.isStarted()) return;
+    this.turnSteppedPlates();
     for (const scarab of this.scarabs) {
       if (scarab.getHitpoints() <= 0 || !scarab.isRegistered?.()) this.scarabs.delete(scarab);
     }
@@ -354,8 +394,27 @@ class ScabarasPuzzleRoom extends Raid.Room {
       const tile = at(memory, dx, dy);
       this.setObject(MEMORY_YELLOW, tile, OBJECT_SHAPE, 0);
       this.later(1, () => !this.hasCompleted(PUZZLE.MEMORY) && this.setObject(-1, tile, OBJECT_SHAPE));
-      for (const player of this.puzzlePlayers(this.indexOf(PUZZLE.MEMORY))) Shared.sound(player, SOUND.PRESSURE);
+      this.soundAt(SOUND.PRESSURE, tile, SOUND_RANGE.PUZZLE);
       if (++this.sequenceShown >= SEQUENCE_LENGTH) this.sequenceShown = -1;
+    }
+  }
+
+  /**
+   * Turns the memory plate each player ended the previous tick on, and forgets the steps they ran
+   * through to reach it: live's plate goes red one tick after the tick the player ended on it (89 of 89
+   * activations over 11 raids) and a run's middle tile never turns one (0 of 60 passes). The room's own
+   * tick runs before the tick's steps, so a tile remembered in this tick's `onStep` turns in the next
+   * one; only the last of a tick's steps is kept because each overwrites the one before it.
+   *
+   * The addition puzzle is not part of this: it counts every tile walked over, running included, as the
+   * user asked (not measured - our live raid drew no sum puzzle, and the plate's activation signal in
+   * the public ones is not decoded yet). Lights-out is left on every step for the same reason: nothing
+   * measured a run across its ring.
+   */
+  turnSteppedPlates() {
+    for (const [player, tile] of this.stepTiles) {
+      this.stepTiles.delete(player);
+      if (this.inChallenge(player)) this.stepMemory(player, tile);
     }
   }
 
@@ -488,7 +547,7 @@ class ScabarasPuzzleRoom extends Raid.Room {
   /** Each correct obelisk lights up, and the fifth ends it; a wrong one resets and brings the roof down. */
   hitObelisk(player, obelisk) {
     const { NpcIdentifiers } = Shared.core();
-    for (const viewer of this.puzzlePlayers(this.indexOf(PUZZLE.PILLAR))) Shared.sound(viewer, SOUND.PRESSURE);
+    this.soundAt(SOUND.PRESSURE, obelisk.getLocation(), SOUND_RANGE.PUZZLE);
     if (this.obeliskIndex >= OBELISK_COUNT) return;
     if (obelisk.__toaObelisk === this.obeliskOrder[this.obeliskIndex]) {
       this.obeliskIndex++;
@@ -518,9 +577,17 @@ class ScabarasPuzzleRoom extends Raid.Room {
       if (!tiles.some((tile) => tile.x === player.getLocation().getX() && tile.y === player.getLocation().getY())) {
         tiles.push({ x: player.getLocation().getX(), y: player.getLocation().getY() });
       }
-      Shared.sound(player, SOUND.ROCK_RUMBLE);
-      Shared.sound(player, SOUND.ROCK_FALL, ROCK_FALL_SOUND_DELAY);
-      Shared.sound(player, SOUND.ROCK_LAND, ROCK_LAND_SOUND_DELAY);
+    }
+    // The rumble and the landing at the first falling tile, the rockfall itself at the next. Both of
+    // 6575 and 6556 follow the falling tile (public capture 227/01845), but 4459 sits on one fixed tile
+    // in all five of its events there and spreads over two or three fixed tiles in three other
+    // captures, so which tile it belongs on is unsettled: the next falling tile is this room's guess.
+    const first = tiles[0];
+    const second = tiles[1] ?? first;
+    if (first) {
+      this.soundAt(SOUND.ROCK_RUMBLE, first, SOUND_RANGE.ROCKS);
+      this.soundAt(SOUND.ROCK_LAND, first, SOUND_RANGE.ROCKS, { delay: ROCK_LAND_SOUND_DELAY });
+      this.soundAt(SOUND.ROCK_FALL, second, SOUND_RANGE.ROCK_FALL, { delay: ROCK_FALL_SOUND_DELAY });
     }
     for (const tile of tiles) {
       for (const viewer of players) Shared.graphicAt(viewer, GRAPHIC.ROCKFALL, Shared.loc(tile, 0), { delay: ROCK_GRAPHIC_DELAY });
@@ -653,20 +720,24 @@ class ScabarasPuzzleRoom extends Raid.Room {
     this.matchPending = false;
     if (northKey === southKey) {
       this.showMatched(northKey);
-      Shared.sound(player, SOUND.PRESSURE);
+      this.soundAt(SOUND.PRESSURE, this.matchTile(true, northKey), SOUND_RANGE.MATCH);
+      this.soundAt(SOUND.PRESSURE, this.matchTile(false, northKey), SOUND_RANGE.MATCH);
       if (this.matched.size >= MATCH_OFFSETS.length) this.finishMatching();
       return;
     }
-    Shared.sound(player, SOUND.MATCH_FAIL);
     this.showFace(true, northKey, false);
     this.showFace(false, southKey, false);
+    this.soundAt(SOUND.MATCH_FAIL, this.matchTile(true, northKey), SOUND_RANGE.MATCH);
+    this.soundAt(SOUND.MATCH_FAIL, this.matchTile(false, southKey), SOUND_RANGE.MATCH);
   }
 
-  /** The message and the open exit come a tick before the challenge completes. */
+  /**
+   * The message and the open exit come a tick before the challenge completes. Live sends no
+   * `found_gem` here (5 of 5 captures): the pair's two positioned 6561s are the completion sound.
+   */
   finishMatching() {
     for (const member of this.challengePlayers()) {
-      member.sendMessage("<col=229628>Puzzle 5 has been completed!");
-      Shared.sound(member, SOUND.PUZZLE_DONE);
+      member.sendMessage(Shared.highlight("gre", "Puzzle 5 has been completed!"));
     }
     for (let i = 0; i < EXIT_FIRE_LENGTH; i++) this.setObject(OPEN_BARRIER, at(EXIT_FIRE_BASE, 0, i), OBJECT_SHAPE, BARRIER_FACE);
     this.later(1, () => this.complete());
@@ -678,7 +749,8 @@ class ScabarasPuzzleRoom extends Raid.Room {
     if (!this.isStarted() || !this.inChallenge(player)) return;
     if (this.stepSum(player, to)) return;
     if (this.stepLight(player, to, false)) return;
-    this.stepMemory(player, to);
+    // Only the last step of a tick survives: the plate turns in the next tick (see `turnSteppedPlates`).
+    this.stepTiles.set(player, to);
   }
 
   /** Players standing in one puzzle's chamber, the stairs below it excepted. */
@@ -735,6 +807,19 @@ function turnTile(event) {
   if (!room) return false;
   room.turnMatchTile(event.player, event.object.getLocation());
   return true;
+}
+
+/**
+ * The tick this click is answered on. Live turns a picked tile on the tick the player walks up to it:
+ * 16 of 16 picks in one Expert capture are on the arrival tick, 7 of them clicked from further off,
+ * where tsps turned the 12 clicked from a distance a tick after the arrival (the 5 from beside the tile
+ * were already right). The engine answers an approached loc click on the tick after the arrival unless
+ * the route asks for `operateOnArrival`, and the route is built before this room's own click handler
+ * runs, so the board's tiles ask for it here.
+ */
+function turnTileOnArrival(event) {
+  if (event.definition?.getName?.() !== "Tile") return;
+  event.operateOnArrival = true;
 }
 
 /** Hitting an obelisk does no damage; it just counts as touching it. */
@@ -865,6 +950,7 @@ module.exports = function registerScabarasPuzzle(api) {
   Shared.onObject(api, "Ancient tablet", readSumTablet);
   Shared.onObject(api, "Ancient button", pressAncientButton);
   Shared.onObject(api, "Tile", turnTile);
+  api.onObjectRoute(turnTileOnArrival);
   Shared.onObject(api, "Passage", crawlPassage);
   Shared.onObject(api, "Platform", jumpPlatform);
   api.onObjectRoute(routeToShortcut);
@@ -895,7 +981,8 @@ function registerScarabCombat(api) {
 
     start(npc, target) {
       npc.performAnimation(new Animation(ANIMATION.SCARAB_ATTACK));
-      Projectile.createProjectile(npc, target, SCARAB_PROJECTILE, 51, Projectile.arrivalCycles(npc, target, 51), 11, 22).sendProjectile();
+      Projectile.createProjectile(npc, target, SCARAB_PROJECTILE, 51, Projectile.arrivalCycles(npc, target, 51),
+        SCARAB_START_HEIGHT, SCARAB_END_HEIGHT).sendProjectile();
     }
 
     hits(npc, target) {

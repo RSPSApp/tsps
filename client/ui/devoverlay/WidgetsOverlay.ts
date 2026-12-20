@@ -4,12 +4,12 @@ import { CacheIndex } from "../../rs/cache/CacheIndex";
 import { CacheSystem } from "../../rs/cache/CacheSystem";
 import { BitmapFont } from "../../rs/font/BitmapFont";
 import { ClientState } from "../../game/ClientState";
+import { recorder, UI_FULL, UI_REDRAW } from "../../common/debug/FrameRecorder";
 import { getCanvasCssSize, isTouchDevice } from "../../common/utils/DeviceUtil";
 import { getPerformancePolicy } from "../../game/performance/PerformancePolicy";
 import { mobileHudScale } from "../../game/widgets/MobileHudLayout";
-import { getUiScale } from "../UiScale";
 import { FONT_BOLD_12, FONT_VERDANA_13 } from "../fonts";
-import { getChooseOptionMenuRect } from "../../widgets/gl/choose-option";
+import { getChooseOptionMenuRect, getMenuRenderScale } from "../../widgets/gl/choose-option";
 import { clickCrossOverlay } from "../ClickCross";
 import { MINIMAP_DOTS_MS, MINIMAP_REFRESH_MS, minimapDotsSignature, minimapSignature } from "../../widgets/gl/minimapSignature";
 
@@ -18,6 +18,7 @@ import {
     GLRenderOpts,
     beginWidgetUiFrame,
     detachGLUI,
+    drawContextMenuGL,
     processWidgetUiInput,
     renderWidgetTreeGL,
 } from "../../widgets/gl/widgets-gl";
@@ -176,6 +177,10 @@ type DirtyRect = {
     h: number;
 };
 
+function sameRect(a: DirtyRect, b: DirtyRect): boolean {
+    return a.x === b.x && a.y === b.y && a.w === b.w && a.h === b.h;
+}
+
 type MouseOverTextVisualState = {
     signature: string;
     text?: string;
@@ -246,7 +251,11 @@ export class WidgetsOverlay implements Overlay {
     private belowWidgetOverlayRects: DirtyRect[] = [];
     /** This pass's scene viewport on the widget canvas, which below-widget overlays are clipped to. */
     private sceneClip?: DirtyRect;
-    private lastMenuVisualRect?: DirtyRect;
+    /** Device rects the open menu covers, as last drawn: itself first, then its submenus. */
+    private menuRects: DirtyRect[] = [];
+    private menuSubRect?: DirtyRect;
+    /** A submenu closed: what it covered has to be drawn again next frame. */
+    private menuNeedsRestore = false;
     private lastTradeAmountOverlaySignature: string = "";
     private lastMouseOverTextSignature: string = "";
     private lastMouseOverTextRect?: DirtyRect;
@@ -309,7 +318,9 @@ export class WidgetsOverlay implements Overlay {
         this.beforeMenuOverlayRects = [];
         this.belowWidgetOverlayRects = [];
         this.lastMenuVisualSignature = "";
-        this.lastMenuVisualRect = undefined;
+        this.menuRects = [];
+        this.menuSubRect = undefined;
+        this.menuNeedsRestore = false;
         this.lastTradeAmountOverlaySignature = "";
         this.lastMouseOverTextSignature = "";
         this.lastMouseOverTextRect = undefined;
@@ -741,6 +752,18 @@ export class WidgetsOverlay implements Overlay {
         const source = this.glRenderer.canvas;
         const ctx = this.overlayCanvas.getContext("2d");
         if (!ctx) return;
+        recorder?.push("uiCopyMs");
+        this.copyToOverlayCanvas(ctx, source, full, rects);
+        recorder?.pop();
+    }
+
+    private copyToOverlayCanvas(
+        ctx: CanvasRenderingContext2D,
+        source: HTMLCanvasElement,
+        full: boolean,
+        rects: DirtyRect[],
+    ): void {
+        if (!this.glRenderer || !this.overlayCanvas) return;
         this.glRenderer.gl.flush();
         ctx.imageSmoothingEnabled = false;
         if (full || !this.hasPresentedFrame) {
@@ -790,9 +813,6 @@ export class WidgetsOverlay implements Overlay {
         const fontLoader = this.ctx.getFontLoader?.() || (() => undefined);
         const hostW = this.glRenderer?.width || this.app.width;
         const hostH = this.glRenderer?.height || this.app.height;
-        const hostCanvas = this.app?.gl?.canvas as HTMLCanvasElement | undefined;
-        const cssW = hostCanvas?.clientWidth || hostCanvas?.offsetWidth || 0;
-        const cssH = hostCanvas?.clientHeight || hostCanvas?.offsetHeight || 0;
         const anchor = this.getMenuAnchorPoint(menu);
         const rect = getChooseOptionMenuRect(
             fontLoader,
@@ -803,7 +823,8 @@ export class WidgetsOverlay implements Overlay {
             },
             hostW,
             hostH,
-            getUiScale(cssW, cssH),
+            // Only this rect is redrawn and shown while the menu is open: it has to be the drawn one.
+            getMenuRenderScale(this.glRenderer?.canvas),
         );
         const mx = (sharedUi?.mouseX ?? 0) | 0;
         const my = (sharedUi?.mouseY ?? 0) | 0;
@@ -974,6 +995,8 @@ export class WidgetsOverlay implements Overlay {
         }
 
         try {
+            recorder?.set("uiRedraw", UI_REDRAW.none);
+            recorder?.push("uiCheckMs");
             // Share a single UI state bag between host canvas (world) and offscreen widget canvas (widgets/menu).
             // This keeps Choose Option + shared UI callbacks/state consistent across both passes.
             const hostCanvasAny = this.app.gl.canvas as any;
@@ -1035,6 +1058,7 @@ export class WidgetsOverlay implements Overlay {
             const menuOpen = !!ui?.menu?.open;
             const menuVisualState = this.getMenuVisualState(sharedUi, inputManager);
             const menuVisualDirty = menuVisualState.signature !== this.lastMenuVisualSignature;
+            const menuRect = menuVisualState.rect;
             const tradeOverlaySignature = this.getTradeAmountOverlaySignature(widgetManager);
             const tradeOverlayDirty = tradeOverlaySignature !== this.lastTradeAmountOverlaySignature;
             const mouseOverTextState = this.getMouseOverTextVisualState(menuOpen);
@@ -1065,20 +1089,21 @@ export class WidgetsOverlay implements Overlay {
             const overlayFontsChanged = fontsVersion !== this.lastOverlayFontsVersion;
             this.lastOverlayFontsVersion = fontsVersion;
 
-            // Force a full redraw only for root set changes.
-            // The Choose Option menu is drawn as part of the shared widget overlay. When it is
-            // open, partial dirty-rect redraws can visibly blink as hover/click state changes
-            // every frame. Redraw the full overlay for the duration of the menu instead.
-            const forceFullRedraw =
-                !this.hasPresentedFrame ||
-                this.rootSetChanged ||
-                menuOpen ||
-                tradeOverlayDirty ||
-                !!gameFrame ||
-                overlaySetChanged ||
-                overlayNeedsFullRedraw ||
-                overlayFontsChanged ||
-                sceneClipChanged;
+            // Force a full redraw only for root set changes, and as the Choose Option menu opens
+            // or closes. While it is open it draws over itself every frame, opaque, and the
+            // widgets under it are only drawn again where something else changed.
+            let fullReasons =
+                (this.hasPresentedFrame ? 0 : UI_FULL.firstFrame) |
+                (this.rootSetChanged ? UI_FULL.rootsChanged : 0) |
+                ((menuRect !== undefined) !== (this.menuRects.length > 0) ? UI_FULL.menuToggled : 0) |
+                (menuRect !== undefined && tradeOverlaySignature !== "hidden" ? UI_FULL.menuOverTradeAmount : 0) |
+                (tradeOverlayDirty ? UI_FULL.tradeAmount : 0) |
+                (gameFrame ? UI_FULL.gameFrame : 0) |
+                (overlaySetChanged ? UI_FULL.overlaySet : 0) |
+                (overlayNeedsFullRedraw ? UI_FULL.overlayWithoutRects : 0) |
+                (overlayFontsChanged ? UI_FULL.overlayFonts : 0) |
+                (sceneClipChanged ? UI_FULL.sceneClip : 0);
+            const forceFullRedraw = fullReasons !== 0;
             // Before-menu overlays (tooltips, rune pouch) take part in partial passes: they are
             // drawn again inside each dirty rect, scissored to it (drawWidgetOverlaysBeforeMenu).
             const preciseDirtyCount = (preciseDirtyWidgets.length + preciseDirtyRects.length) | 0;
@@ -1091,8 +1116,22 @@ export class WidgetsOverlay implements Overlay {
                 overlayDirtyRects.length > 0;
 
             const consumedRootIndices: number[] = [];
+            const menuOnly =
+                menuRect !== undefined &&
+                !forceFullRedraw &&
+                !anyDirty &&
+                preciseDirtyCount === 0 &&
+                !mouseOverTextDirty &&
+                overlayDirtyRects.length === 0 &&
+                !this.menuNeedsRestore &&
+                sameRect(menuRect, this.menuRects[0]);
 
-            if (shouldRedraw) {
+            recorder?.pop();
+            if (menuOnly) {
+                recorder?.set("uiRedraw", UI_REDRAW.menu);
+                this.drawMenuAlone(widgetManager, inputManager, menuVisualDirty);
+                this.lastMenuVisualSignature = menuVisualState.signature;
+            } else if (shouldRedraw || menuRect) {
                 let renderFull = forceFullRedraw || !widgetManager;
                 let dirtyRects: DirtyRect[] = [];
 
@@ -1121,10 +1160,9 @@ export class WidgetsOverlay implements Overlay {
                     }
                 }
 
-                if (menuVisualDirty) {
-                    if (this.lastMenuVisualRect) dirtyRects.push(this.lastMenuVisualRect);
-                    if (menuVisualState.rect) dirtyRects.push(menuVisualState.rect);
-                }
+                // The tree draws the menu after every dirty rect, whole: what it covered and
+                // covers is dirty too, so everything above it comes back over it.
+                if (menuRect) dirtyRects.push(menuRect, ...this.menuRects);
                 if (mouseOverTextDirty) {
                     if (this.lastMouseOverTextRect) dirtyRects.push(this.lastMouseOverTextRect);
                     if (mouseOverTextState.rect) dirtyRects.push(mouseOverTextState.rect);
@@ -1133,6 +1171,7 @@ export class WidgetsOverlay implements Overlay {
                 if (!renderFull) {
                     if (dirtyRects.length === 0) {
                         renderFull = true;
+                        fullReasons |= UI_FULL.noRects;
                     } else {
                         dirtyRects = this.mergeDirtyRects(dirtyRects);
                     }
@@ -1145,6 +1184,16 @@ export class WidgetsOverlay implements Overlay {
                     );
                 if (redrawWidgetOverlays) {
                     dirtyRects = this.mergeDirtyRects([...dirtyRects, ...this.widgetOverlayRects]);
+                }
+
+                if (recorder) {
+                    const area = renderFull
+                        ? this.glRenderer.width * this.glRenderer.height
+                        : dirtyRects.reduce((sum, rect) => sum + rect.w * rect.h, 0);
+                    recorder.set("uiRedraw", renderFull ? UI_REDRAW.full : UI_REDRAW.partial);
+                    recorder.set("uiFullReasons", fullReasons);
+                    recorder.set("uiRects", renderFull ? 1 : dirtyRects.length);
+                    recorder.set("uiPixels", area);
                 }
 
                 if (widgetManager) {
@@ -1190,6 +1239,8 @@ export class WidgetsOverlay implements Overlay {
                             entry,
                             entry === this.widgetEntries[this.widgetEntries.length - 1],
                         );
+                        recorder?.add("uiTrees", 1);
+                        recorder?.push("uiTreeMs");
                         renderWidgetTreeGL(
                             this.glRenderer,
                             entry.root,
@@ -1198,6 +1249,7 @@ export class WidgetsOverlay implements Overlay {
                                 ...(drawAboveWidgets ? { drawAboveWidgets } : {}),
                             },
                         );
+                        recorder?.pop();
                     }
                     // Anchor overlays (status bars) draw inside the tree so tooltips win;
                     // the rest (opponent info, ...) draw above the tree as before.
@@ -1229,11 +1281,11 @@ export class WidgetsOverlay implements Overlay {
                         this.drawMouseOverText(mouseOverTextState);
                     }
                 }
-                this.presentOverlayCanvas(renderFull, dirtyRects);
+                this.updateMenuRects(menuRect);
+                this.presentOverlayCanvas(renderFull, [...dirtyRects, ...this.menuRects]);
 
                 this.lastMenuVisualSignature = menuVisualState.signature;
                 this.lastWidgetOverlays = allWidgetOverlays;
-                this.lastMenuVisualRect = menuVisualState.rect;
                 this.lastTradeAmountOverlaySignature = tradeOverlaySignature;
                 this.lastMouseOverTextSignature = mouseOverTextState.signature;
                 this.lastMouseOverTextRect = mouseOverTextState.rect;
@@ -1241,7 +1293,9 @@ export class WidgetsOverlay implements Overlay {
 
             // Process input against the current click target registry.
             // Targets are rebuilt on full redraws and persisted across partial/clean frames.
+            recorder?.push("uiInputMs");
             processWidgetUiInput(this.glRenderer, inputManager);
+            recorder?.pop();
 
             // IMPORTANT: Clear dirty flags AFTER draw, so next frame starts clean.
             // Dirty flags set during the NEXT frame's tick will be visible to NEXT frame's draw.
@@ -1249,6 +1303,55 @@ export class WidgetsOverlay implements Overlay {
         } catch (e) {
             console.error("Error rendering widgets:", e);
         }
+    }
+
+    /** The menu's hover, submenu and scroll state, which its look depends on besides its signature. */
+    private menuRuntimeKey(): string {
+        const rt = (this.glRenderer?.canvas as any)?.__ui?.__menuRt;
+        return rt ? `${rt.openSubMenuIndex}:${rt.menuScroll}:${rt.submenuScroll}:${rt.subRectKey ?? ""}` : "";
+    }
+
+    /** A frame in which only the open menu can have changed: run it and draw it over itself. */
+    private drawMenuAlone(widgetManager: WidgetManager | undefined, inputManager: any, changed: boolean): void {
+        const glr = this.glRenderer;
+        const opts = this.widgetEntries[this.widgetEntries.length - 1]?.renderOpts;
+        if (!glr || !opts) return;
+        const ui = (glr.canvas as any).__ui;
+        // As the widget tree does, the menu's pointer is in this canvas's pixels.
+        if (ui && inputManager) {
+            ui.mouseX = Math.round((inputManager.mouseX | 0) * this.overlayScaleX);
+            ui.mouseY = Math.round((inputManager.mouseY | 0) * this.overlayScaleY);
+        }
+        const before = this.menuRuntimeKey();
+        drawContextMenuGL(glr, opts, () => widgetManager?.invalidateAll());
+        glr.flush();
+        const changedHere = this.menuRuntimeKey() !== before;
+        this.updateMenuRects(this.menuRects[0]);
+        // Overlays above the tree show over the menu too, which has just covered them.
+        const above = (this.currentWidgetOverlays ?? []).filter((overlay) => overlay.drawAtAnchor !== true);
+        for (const menu of this.menuRects) {
+            if (!this.aboveOverlayRects.some((rect) => this.rectsIntersect(rect, menu))) continue;
+            this.drawClippedTo(menu, () => this.drawWidgetOverlays(above, false, []));
+        }
+        if (changed || changedHere) this.presentOverlayCanvas(false, this.menuRects);
+    }
+
+    /** Records where the menu was just drawn (`main`, and its submenu), or that there is none. */
+    private updateMenuRects(main: DirtyRect | undefined): void {
+        const oldSub = this.menuSubRect;
+        const rt = (this.glRenderer?.canvas as any)?.__ui?.__menuRt;
+        this.menuSubRect = main && rt?.subRect && rt.openSubMenuIndex >= rt.menuScroll
+            ? this.clampRectToCanvas(rt.subRect.x, rt.subRect.y, rt.subRect.w, rt.subRect.h)
+            : undefined;
+        const menuRects = main ? [main] : [];
+        if (main && this.menuSubRect) menuRects.push(this.menuSubRect);
+        this.menuNeedsRestore = false;
+        // What a submenu left behind stays listed until the next pass, which redraws it.
+        if (main && oldSub && !(this.menuSubRect && sameRect(oldSub, this.menuSubRect))) {
+            menuRects.push(oldSub);
+            this.menuNeedsRestore = true;
+        }
+        this.menuRects = menuRects;
     }
 
     /**
@@ -1286,6 +1389,7 @@ export class WidgetsOverlay implements Overlay {
         };
         if (!into && resetRects) this.widgetOverlayRects = [];
         const out = into ?? this.widgetOverlayRects;
+        recorder?.push("uiOverlayMs");
         for (const overlay of overlays) {
             const rects: DirtyRect[] = [];
             for (const r of overlay.draw(context)) {
@@ -1302,6 +1406,7 @@ export class WidgetsOverlay implements Overlay {
             for (const rect of rects) out.push(rect);
         }
         glr.flush();
+        recorder?.pop();
         return out;
     }
 
@@ -1374,11 +1479,14 @@ export class WidgetsOverlay implements Overlay {
                     entry,
                     entry === entriesToRender[entriesToRender.length - 1],
                 );
+                recorder?.add("uiTrees", 1);
+                recorder?.push("uiTreeMs");
                 renderTree(glr, entry.root, {
                     ...entry.renderOpts,
                     rootClip,
                     ...(drawAboveWidgets ? { drawAboveWidgets } : {}),
                 });
+                recorder?.pop();
             }
             if (!this.overlayDrawnThisPass) anchorMissedRects.push(dirtyRect);
         }

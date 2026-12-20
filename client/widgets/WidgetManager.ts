@@ -244,7 +244,7 @@ export const SCRIPT_LAYOUT = "script-layout";
 /** What a script's position, size and hide ops change on a widget. */
 function layoutInputs(w: WidgetNode): string {
     // Absolute-position ops also write x/y; a raw round-trip must not erase a layout adjustment.
-    return `${w.rawX},${w.rawY},${w.rawWidth},${w.rawHeight},${w.xPositionMode},${w.yPositionMode},${w.widthMode},${w.heightMode},${w.isHidden},${w.x},${w.y}`;
+    return `${w.rawX},${w.rawY},${w.rawWidth},${w.rawHeight},${w.xPositionMode},${w.yPositionMode},${w.widthMode},${w.heightMode},${w.isHidden},${w.x},${w.y},${w.scrollX},${w.scrollY}`;
 }
 
 /**
@@ -263,6 +263,15 @@ export class WidgetManager {
     private loader: WidgetLoader;
     private groups: Map<number, WidgetGroupInstance> = new Map();
     private widgetByUid: Map<number, WidgetNode> = new Map();
+    /**
+     * Every script-created child (CC) of a static component, by its child index, however deeply
+     * it is nested in the component's layers: OSRS keeps them in one flat array per component,
+     * so cc_find(component, n) is a direct lookup there. Without this, a CC made inside a layer
+     * (cc_createchild/cc_createsibling) is found only by walking the whole tree, and a script
+     * that builds thousands of them (the Grid Master grid, script 8093) spends most of a
+     * second doing it.
+     */
+    private ccByComponent: Map<number, Map<number, WidgetNode>> = new Map();
     /** The model (type-6) widgets in widgetByUid; dropped whenever widgetByUid changes. */
     private modelWidgets?: WidgetNode[];
     private readonly timerWidgets = new Map<number, WidgetNode>();
@@ -649,6 +658,9 @@ export class WidgetManager {
     /** Bumped as a script starts a rebuild: a hit test taken before then names deleted children. */
     childRebuildCount = 0;
 
+    /** Bumped by every scroll (invalidateScroll): a hit test taken before then may name rows that moved. */
+    scrollCount = 0;
+
     /** Called before a script clears a widget's dynamic children. */
     beginChildRebuild(parent: WidgetNode): void {
         const uid = (parent.uid ?? -1) | 0;
@@ -902,6 +914,7 @@ export class WidgetManager {
      * This avoids expensive layout cascade when scrolling.
      */
     invalidateScroll(w: WidgetNode): void {
+        this.scrollCount++;
         // Only need render invalidation - children's layout is still valid
         this.invalidateWidgetRender(w, "scroll");
     }
@@ -971,7 +984,7 @@ export class WidgetManager {
 
     /** Update canvas dimensions used for root widget sizing. */
     resize(width: number, height: number): void {
-        // Portrait Mode plugin: an upright phone rearranges the mobile gameframe (601).
+        // Portrait Mode: an upright phone rearranges the mobile gameframe (601).
         const mobile = this.rootInterface === 601;
         const portrait = mobile && isPortraitModeEnabled();
         setWidgetLayoutAdjuster(mobile ? this.adjustMobileHud : null);
@@ -1039,13 +1052,14 @@ export class WidgetManager {
     }
 
     /**
-     * PERF: Direct invalidation without batch check (used internally and after batch ends)
+     * PERF: Direct invalidation without batch check (used internally and after batch ends).
+     * With `unseen` nothing is redrawn: the widgets are listed there to lay out again instead.
      */
-    private invalidateWidgetDirect(w: WidgetNode, source?: string): void {
+    private invalidateWidgetDirect(w: WidgetNode, source?: string, unseen?: WidgetNode[]): void {
         if (!w) return;
         // If already dirty, still ensure the owning root region is marked for redraw.
         if (w.isLayoutValid === false) {
-            this.invalidateWidgetRender(w, source ?? "layout-already-dirty");
+            if (!unseen) this.invalidateWidgetRender(w, source ?? "layout-already-dirty");
             return;
         }
 
@@ -1055,14 +1069,15 @@ export class WidgetManager {
         this.dirtyLayoutWidgets.add(w);
 
         // Also mark render as dirty (layout change means we need to redraw)
-        this.invalidateWidgetRender(w, source ?? "layout-cascade");
+        if (unseen) unseen.push(w);
+        else this.invalidateWidgetRender(w, source ?? "layout-cascade");
 
         // Cascade down: If I change size, my children (who rely on my size) are now invalid
         // This includes BOTH dynamic children (from CC_CREATE) and static children (from cache)
         const dynamicChildren = this.getDynamicChildrenByParent(w);
         for (let i = 0; i < dynamicChildren.length; i++) {
             const child = dynamicChildren[i];
-            if (child) this.invalidateWidgetDirect(child, "layout-child");
+            if (child) this.invalidateWidgetDirect(child, "layout-child", unseen);
         }
 
         // PARITY FIX: Also invalidate static children (from cache with parentUid pointing here)
@@ -1073,7 +1088,7 @@ export class WidgetManager {
             const staticChildren = this.staticChildrenByParent.get(w.uid);
             if (staticChildren) {
                 for (const child of staticChildren) {
-                    if (child) this.invalidateWidgetDirect(child, "layout-static-child");
+                    if (child) this.invalidateWidgetDirect(child, "layout-static-child", unseen);
                 }
             }
 
@@ -1084,7 +1099,7 @@ export class WidgetManager {
             if (mounted) {
                 const mountedRoots = this.getAllGroupRoots(mounted.group | 0);
                 for (const root of mountedRoots) {
-                    if (root) this.invalidateWidgetDirect(root, "layout-mounted-root");
+                    if (root) this.invalidateWidgetDirect(root, "layout-mounted-root", unseen);
                 }
             }
         }
@@ -1115,11 +1130,17 @@ export class WidgetManager {
             const pending = Array.from(this.pendingInvalidations);
             this.pendingInvalidations.clear();
 
+            const unseen: WidgetNode[] = [];
             for (const w of pending) {
                 const before = this.batchLayoutBefore.get(w);
-                if (!this.batchLayoutRead && !this.batchForced.has(w) && before === layoutInputs(w)) continue;
-                this.invalidateWidgetDirect(w, "batch");
+                const same = !this.batchForced.has(w) && before === layoutInputs(w);
+                if (same && !this.batchLayoutRead) continue;
+                // A script that moved a widget, read a layout and put it back (4730, which places
+                // the mobile HUD's panels every few ticks) leaves stale layouts but nothing to draw.
+                this.invalidateWidgetDirect(w, "batch", same ? unseen : undefined);
             }
+            // With no redraw to come, nothing else would: input reads these positions too.
+            for (const w of unseen) this.ensureLayout(w);
         }
         if (this.batchDepth === 0) {
             this.batchLayoutBefore.clear();
@@ -1736,12 +1757,51 @@ export class WidgetManager {
         return this.serverOwnedWidgets.has(widgetUid | 0);
     }
 
+    private indexComponentChild(widget: WidgetNode): void {
+        const childIndex = typeof widget.childIndex === "number" ? widget.childIndex | 0 : -1;
+        const component = typeof (widget as any).id === "number" ? (widget as any).id | 0 : -1;
+        if (childIndex < 0 || component === -1) return;
+        let byIndex = this.ccByComponent.get(component);
+        if (!byIndex) this.ccByComponent.set(component, (byIndex = new Map()));
+        byIndex.set(childIndex, widget);
+    }
+
+    private unindexComponentChild(widget: WidgetNode | null | undefined): void {
+        if (!widget) return;
+        const component = typeof (widget as any).id === "number" ? (widget as any).id | 0 : -1;
+        const byIndex = this.ccByComponent.get(component);
+        if (!byIndex || byIndex.get((widget.childIndex ?? -1) | 0) !== widget) return;
+        byIndex.delete((widget.childIndex ?? -1) | 0);
+        if (byIndex.size === 0) this.ccByComponent.delete(component);
+    }
+
+    /**
+     * The CC with `childIndex` among a static component's script-created children, at any depth
+     * of its layers, or undefined. Only a CC that is still registered and still sits under
+     * `component` (the same object) is returned; anything else is for the caller's own search.
+     */
+    findComponentChild(component: WidgetNode, childIndex: number): WidgetNode | undefined {
+        if (((component.childIndex ?? -1) | 0) !== -1 || typeof component.uid !== "number") return undefined;
+        const found = this.ccByComponent.get(component.uid | 0)?.get(childIndex | 0);
+        if (!found || this.widgetByUid.get(found.uid) !== found) return undefined;
+        // Each layer up to the component must still hold the one below at its child index.
+        let child = found;
+        for (let depth = 0; depth < 64; depth++) {
+            const parent = this.widgetByUid.get((child.parentUid ?? -1) | 0);
+            if (!parent || parent.children?.[(child.childIndex ?? -1) | 0] !== child) return undefined;
+            if (parent === component) return found;
+            child = parent;
+        }
+        return undefined;
+    }
+
     /**
      * Register a dynamically created widget (via CC_CREATE) so it can be found by UID
      */
     registerWidget(widget: WidgetNode): void {
         if (widget && typeof widget.uid === "number") {
             this.widgetByUid.set(widget.uid, widget);
+            this.indexComponentChild(widget);
             this.structureVersion++;
             this.modelWidgets = undefined;
             this.updateTimerWidget(widget);
@@ -1756,6 +1816,7 @@ export class WidgetManager {
     unregisterWidget(uid: number): void {
         const widget = this.widgetByUid.get(uid);
         this.maybeInvalidateDynamicChildrenCache(widget);
+        this.unindexComponentChild(widget);
         this.widgetByUid.delete(uid);
         this.structureVersion++;
         this.modelWidgets = undefined;
@@ -1770,6 +1831,7 @@ export class WidgetManager {
     unregisterWidgetTree(widget: WidgetNode): void {
         if (!widget) return;
         this.maybeInvalidateDynamicChildrenCache(widget);
+        this.unindexComponentChild(widget);
         if (typeof widget.uid === "number") {
             this.widgetByUid.delete(widget.uid);
             this.structureVersion++;
@@ -1837,6 +1899,7 @@ export class WidgetManager {
         this.structureVersion++;
         this.groups.clear();
         this.widgetByUid.clear();
+        this.ccByComponent.clear();
         this.modelWidgets = undefined;
         this.timerWidgets.clear();
         this.shortcutWidgets.clear();
@@ -2214,6 +2277,11 @@ export class WidgetManager {
         }
         for (const uid of this.shortcutWidgets.keys()) {
             if ((uid >>> 16) === (groupId | 0)) this.shortcutWidgets.delete(uid);
+        }
+        // The group's components are unloaded or replaced: their CCs go with them (a closed grid
+        // would otherwise keep its ~3,800 CCs alive until it is built again).
+        for (const component of this.ccByComponent.keys()) {
+            if ((component >>> 16) === (groupId | 0)) this.ccByComponent.delete(component);
         }
         const tracked = this.widgetUidsByGroup.get(groupId);
         if (!tracked) {

@@ -288,6 +288,7 @@ The client draws everything from varbits; the server keeps them right.
 - Double ammo mould: `Cannonballs.Smithing.js`.
 - Smiths' uniform at an anvil (`Anvil.Smithing.js`): each item takes 4 ticks instead of 5 at the same chance.
 - Colossal blade (`ColossalBlade.EquipmentEffects.js`): the melee max hit is raised by 2 × the target's size, at most 10.
+- Belle's folly (tarnished), from the Shellbane Gryphon: used on the polishing wheel after Sleeping Giants with 70 Smithing, it becomes Belle's folly with 500 Smithing XP. This is a Smithing repair (`Repairs.Smithing.js`, `data/smithing.json`), see [Smithing](./smithing.md#broken-zombie-helmet-and-belles-folly-repairs). The wheel's own handler still takes every other use.
 
 ## Follow-ups
 

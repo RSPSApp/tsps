@@ -384,8 +384,8 @@ module.exports = function registerPerilousMoonsQuest(api) {
   const LINE_GLYPHS = "Whilst you fight them, look for my glyphs. They will protect and guide you. If the Moons become too enraged, I will transport you out of their chambers.";
   // Rec 1693 ticks 2814, 3046, 3350: two ticks after each landing at a camp, Eyatlalli speaks.
   const MOON_VOICE_TICKS = 2;
-  // The Wiki transcript's words; rec 1693 (rev 226) ends it "..." instead (docs/moons-of-peril.md).
-  const MOON_VOICE_MESSAGE = "Eyatlalli's voice echoes through the surrounding earth.";
+  // Recs 226/01693 and 228/02278 (normal worlds) both end the message "..."; the Wiki prints a full stop.
+  const MOON_VOICE_MESSAGE = "Eyatlalli's voice echoes through the surrounding earth...";
   const MOONS_DONE_SAY = "Thank you, iknil. The Moons are sufficiently distracted. You should now return to me.";
   // Rec 1693 ticks 3505-3511: the last line fades the screen; the quest completes as it fades back.
   const COMPLETE_FADE_TICKS = 4;
@@ -1028,7 +1028,7 @@ module.exports = function registerPerilousMoonsQuest(api) {
    * npc-spawns.json; only the copies the world lacks are owner-only spawns.
    */
   function syncNpcs(player) {
-    if (!player || player.isPlayerBot?.() === true) return;
+    if (!player) return;
     const stage = stageOf(player);
     const wanted = new Set();
     if (stage <= STAGE_NAGUA_KILLED) {
@@ -1173,6 +1173,9 @@ module.exports = function registerPerilousMoonsQuest(api) {
 
   function selectEyatlalliVariant(player) {
     const stage = stageOf(player);
+    // During the Locate scene she is the summoned model: talking again replays the same
+    // conversation, so finishing it still runs the disappear action and reaches stage 19 (#8559).
+    if (stage === STAGE_LOCATE) return V_LOCATE;
     if (stage < STAGE_EYAT_FOUND) return null;
     if (stage < STAGE_GATHER) return V_EYAT_AGAIN;
     // Each placement takes its own item (rec 1693): a talk left part-way picks up after the last one.
@@ -2403,7 +2406,7 @@ module.exports = function registerPerilousMoonsQuest(api) {
     [`${ENTRANCE_CAVE_OBJECT_ID}:1389:9674:0`, { kind: "cavern", landing: STREAMBOUND_CAVE_LANDING }],
     [`${ENTRANCE_CAVE_OBJECT_ID}:1521:9720:0`, { kind: "cavern", landing: EARTHBOUND_CAVE_LANDING }],
     [`${ENTRANCE_2X2_OBJECT_ID}:1388:9576:0`, { kind: "cavern-exit", landing: PRISON_EXIT_LANDING }],
-    // No capture uses the Earthbound exit: its landing is where captures stand to use that door.
+    // The Earthbound exit's landing is from rsprox 1693 (rev 226), tick 1503.
     [`${ENTRANCE_2X2_OBJECT_ID}:1404:9716:0`, { kind: "cavern-exit", landing: EARTHBOUND_EXIT_LANDING }],
     [`${ENTRANCE_2X2_OBJECT_ID}:1480:9667:0`, { kind: "cavern-exit", landing: STREAMBOUND_EXIT_LANDING }],
     [`${ENTRANCE_3X3_OBJECT_ID}:1404:9703:0`, { kind: "boss-entrance", boss: "blue", landing: BLUE_ROOM_LANDING }],
@@ -2415,6 +2418,8 @@ module.exports = function registerPerilousMoonsQuest(api) {
     [`${ENTRANCE_3X3_OBJECT_ID}:1527:9670:0`, { kind: "tunnel", landing: { x: 1513, y: 9596, z: 0 } }],
     [`${ENTRANCE_3X3_OBJECT_ID}:1512:9560:0`, { kind: "tunnel", landing: { x: 1355, y: 9538, z: 0 } }],
     // Inferred return landing from the reciprocal shrine-to-prison tunnel in capture 1693 tick 2430.
+    // The 2x2 doorway has two adjacent placements; either half enters the same tunnel.
+    [`${ENTRANCE_2X2_OBJECT_ID}:1354:9536:0`, { kind: "tunnel", landing: { x: 1512, y: 9563, z: 0 } }],
     [`${ENTRANCE_2X2_OBJECT_ID}:1356:9536:0`, { kind: "tunnel", landing: { x: 1512, y: 9563, z: 0 } }],
     // The far end of the Streambound's long tunnel (rsprox 1104, 3276).
     [`${ENTRANCE_3X3_OBJECT_ID}:1512:9597:0`, { kind: "tunnel", landing: { x: 1526, y: 9671, z: 0 } }],
@@ -2560,7 +2565,7 @@ module.exports = function registerPerilousMoonsQuest(api) {
     request.allow = true;
   }
 
-  /** Neypotzli's camps are the MoonsOfPeril plugin's from the ritual on, Moons done included. */
+  /** Neypotzli's camps are the MoonsOfPeril plugin's from the camp stage on (10), Moons done included. */
   function handleCampsOpen(request) {
     // The camps' crates, stoves, saplings and river spots work from the camp stage, not only from
     // the ritual (rec 1693 took every kit at stage 23); before it guardGathering stops the player.

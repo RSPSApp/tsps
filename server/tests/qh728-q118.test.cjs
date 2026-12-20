@@ -199,10 +199,8 @@ test('fresh stage 0 starts on the canonical Kangai page and mirrors varp 200', (
 
   const start = () => h.emit('npc-dialogue:hook',
     { player: p, npcId: core.NpcIdentifiers.KANGAI_MAU, hook: 'quest:tribal-totem:start' });
-  p.setThieving(20);
-  start();
-  assert.equal(h.quest.getStage(p), 0, 'the start still needs 21 Thieving');
-  p.setThieving(21);
+  // Wiki: 21 Thieving is {{Questreqstart|no}}; only the stairs trap needs it.
+  p.setThieving(1);
   start();
   assert.equal(h.quest.getStage(p), 1);
   assert.equal(wire(p), 1);

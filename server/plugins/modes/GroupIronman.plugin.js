@@ -52,7 +52,7 @@ module.exports = {
     api.persistAttribute(Unranked.UNRANKED_AT_ATTRIBUTE, 0);
     api.persistAttribute(Restrictions.KILLS_ATTRIBUTE, []);
     api.persistAttribute(Houses.LAST_HOUSE_ATTRIBUTE, "");
-    api.registerCommand("gim", Commands.run, undefined, "Group Ironman: ::gim info, ::gim form [noprestige]");
+    api.registerCommand("gim", Commands.run, api.core.PlayerRights.NONE, "Group Ironman: ::gim info, ::gim form [noprestige]");
     api.onCustomEvent("grouping:changed", Events.changed);
     api.onCustomEvent("grouping:changed", Tab.changed);
     api.onCustomEvent("grouping:changed", Settings.changed);

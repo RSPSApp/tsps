@@ -293,7 +293,7 @@ function inClanHub(player) {
 
 /** Always shown, as the bots' is on the same slot; recruitClanMember says where it works. */
 function showRecruitOption(player) {
-  if (player.isPlayerBot?.() !== true) player.getPacketSender().sendPlayerOption(RECRUIT_OPTION_SLOT, "Recruit", false);
+  player.getPacketSender().sendPlayerOption(RECRUIT_OPTION_SLOT, "Recruit", false);
 }
 
 function wearsVexillum(player) {
@@ -359,7 +359,7 @@ function recruitClanMember(player, target) {
 
 function recruit(event) {
   const { player, target, option } = event;
-  if (option !== RECRUIT_OPTION_SLOT || !target || target.isPlayerBot?.() === true) return;
+  if (option !== RECRUIT_OPTION_SLOT || !target) return;
   event.handled = true;
   if (Formation.isForming(player)) Formation.invite(player, target);
   else if (!Core.clanOf(player) && inClanHub(player)) player.sendMessage("Talk to the Clerk to form a clan first.");
@@ -435,7 +435,7 @@ function attachUnits(api) {
   Settings.init(api.core, later);
   Management.init(Settings.open);
   Guests.init(api.core, later, Settings.openAsGuest, Screens.interestNames, Settings.runeDateText);
-  Broadcasts.init(api.core);
+  Broadcasts.init(api.core, api.emitCustomEvent);
   Hall.init(api);
   Screens.init(api.core, Settings.open, enumEntries, Management.showRankPopup, Settings.runeDateText);
   Core.setMembershipListeners(Broadcasts.joined, Broadcasts.left);
@@ -489,6 +489,7 @@ module.exports = {
     api.onCustomEvent("combat-achievements:completed", Broadcasts.combatTask);
     api.onCustomEvent("collection-log:new-item", Broadcasts.collectionLog);
     api.onCustomEvent("npc-drops:roll", Broadcasts.drops);
+    api.onCustomEvent("pets:obtained", Broadcasts.petObtained);
     api.onExperienceGained(Broadcasts.experience);
     api.onCustomEvent("boss:personal-best", Broadcasts.personalBest);
     api.onCustomEvent("diary:tier-complete", Broadcasts.diaryTier);

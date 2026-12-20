@@ -318,8 +318,15 @@ function blessAtShrine(event) {
   return true;
 }
 
+/** The quiver's saving tier: the applied Ava's device, or content's ("dizanas-quiver:ava-recovery" { player, recovery }, a league). */
+function savingTier(player) {
+  const request = { player, recovery: Number(player.getAttribute?.(AVA_ATTRIBUTE)) || 0 };
+  pluginApi?.emitCustomEvent?.("dizanas-quiver:ava-recovery", request);
+  return request.recovery;
+}
+
 function sendAvaVarbit(player) {
-  const tier = Number(player.getAttribute?.(AVA_ATTRIBUTE)) || 0;
+  const tier = savingTier(player);
   const value = tier >= 80 ? 2 : tier >= 72 ? 1 : 0;
   player.getPacketSender?.()?.sendVarbit?.(VARBIT_AMMO_SAVE, value);
 }
@@ -602,16 +609,16 @@ function checkAmmo(player, amountRequired, silent) {
 }
 
 /** Fired quiver ammo breaks, drops where the target stood, or is recovered, as worn ammo does. */
-function decrementAmmo(player, pos, amount, delayTicks = 0) {
+function decrementAmmo(player, pos, amount, delayTicks = 0, target) {
   if (!firedAmmunition(player)) return false;
   const { Item, ItemOnGroundManager, Misc, Task, TaskManager } = core();
   const stack = player.getAttribute(ATTRIBUTE);
   const ammoId = stored(player).id;
   const dropChance = 80 - PluginManager.rangedAmmoRecovery(player);
   // Content may keep some shots out of the roll altogether (a league relic), as the core asks for
-  // worn ammunition. `extra`: shots given back on top (Demonic Pacts' Regenerate above 100%),
+  // worn ammunition. `extra`: shots given back on top (Demonic Pacts' Regenerate),
   // added to the same stack.
-  const saving = { player, itemId: ammoId, amount, saved: 0, extra: 0 };
+  const saving = { player, target, itemId: ammoId, amount, saved: 0, extra: 0 };
   pluginApi.emitCustomEvent("ranged:ammo-saving", saving);
   const rolled = amount - Math.min(amount, Math.max(0, saving.saved | 0));
   const extra = Math.max(0, saving.extra | 0);
@@ -693,7 +700,7 @@ function spendCharge({ attacker, hit }) {
 
 function avaRecovery(player) {
   if (!wornQuiver(player)) return null;
-  const tier = Number(player.getAttribute?.(AVA_ATTRIBUTE)) || 0;
+  const tier = savingTier(player);
   return tier > 0 ? tier : null;
 }
 
@@ -714,7 +721,7 @@ function shouldKeepQuiver({ player, item }) {
 }
 
 function dropCoins(event, amount) {
-  if (!event.location) return;
+  if (!event.location || !PlayerDeathTask.allowsLoot(event.player, event.killer, COINS)) return;
   const { Item, ItemOnGroundManager } = core();
   ItemOnGroundManager.registerLocation(PlayerDeathTask.lootOwner(event.player, event.killer), new Item(COINS, amount), event.location);
 }

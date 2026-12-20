@@ -19,12 +19,15 @@ import { LocAnimatedData } from "../loc/LocAnimatedData";
 import { LocAnimatedGroup } from "../loc/LocAnimatedGroup";
 import { SceneLocEntity } from "../loc/SceneLocEntity";
 import { VertexBuffer } from "./VertexBuffer";
+import { IndexBuffer } from "./IndexBuffer";
+import { Int32IndexMap } from "../../common/utils/Int32IndexMap";
 import { hdGroundFaceMatches, type HdGroundObjectColor } from "../../game/plugins/hd/HdGroundObjectColors";
+import { weatherLocWindFlags } from "../../game/plugins/realweather/WeatherCanopy";
 import type { HdGroundMaterial } from "../../game/plugins/hd/HdGroundMaterials";
 import { HdGroundBlend, hdGroundFaceRecipe } from "../../game/plugins/hd/HdGroundBlend";
 import { getBridgeLinkedBelow } from "../../game/scene/BridgeTiles";
 import { isHdLightSourceFace } from "../../game/plugins/hd/HdLights";
-import { ACTOR_FACE_NORMAL, ACTOR_VERTEX_STRIDE, buildActorNormals, type ActorNormalData } from "./ActorNormals";
+import { ACTOR_FACE_NORMAL, ACTOR_VERTEX_STRIDE, buildActorNormals, decalRankAlpha, type ActorNormalData } from "./ActorNormals";
 import { hdWindFlags } from "../../game/plugins/hd/HdWindProfiles";
 import { hdFaceShadeCorrection, packHdActorFaceFlags, packHdModelColor } from "../../game/plugins/hd/HdModelShading";
 import { HD_VOID_LOC_FLAG, HD_VOID_TEXTURE, hdVoidDenseLoc, hdVoidNpcProfile, hdVoidUntexturedFace } from "../../game/plugins/hd/HdVoidMaterial";
@@ -84,6 +87,7 @@ export type SceneModel = {
     model: Model;
     hdGroundTile?: [number, number];
     sourceLoc?: SceneLoc;
+    weatherCanopy?: boolean;
     // ModelData can bake contouring directly into verticesY before lighting,
     // leaving contourVerticesY unset. Keep that classification for far meshes.
     groundConforming?: boolean;
@@ -101,6 +105,7 @@ export type ModelMergeGroup = {
     models: SceneModel[];
     hdVoidDense?: boolean;
     hdLocVisibility?: number;
+    wind?: DrawCommand["wind"];
 };
 
 /** Every draw command list of a SceneBuffer, in the order a SceneFragment stores them. */
@@ -127,6 +132,21 @@ export type SceneFragment = {
     byteLength: number;
 };
 
+/**
+ * A chunk that buildChunk or appendFragment put in a SceneBuffer: where its geometry lies in that
+ * buffer, and what a stored fragment of it keeps besides the geometry.
+ */
+export type SceneChunk = {
+    vertexOffset: number;
+    vertexCount: number;
+    /** In index elements, not bytes. */
+    indexOffset: number;
+    indexCount: number;
+    usedTextureIds: number[];
+    /** One list per SCENE_COMMAND_LISTS entry: offsets relative to the chunk, placement metadata only, with bounds. */
+    commands: DrawCommand[][];
+};
+
 type GeometrySpan = { offset: number; elements: number };
 
 function hdRouteCommand(command: DrawCommand, route: number, span?: GeometrySpan): DrawCommand {
@@ -139,9 +159,11 @@ function hdRouteCommand(command: DrawCommand, route: number, span?: GeometrySpan
 
 export class SceneBuffer {
     vertexBuf: VertexBuffer;
-    indices: number[] = [];
+    indices: IndexBuffer;
     /** Faces with a conditional HD alpha pass or an authored reverse face, in index-buffer order. */
-    private readonly hdRoutedFaces: { index: number; blendSlot: number; backface: boolean }[] = [];
+    private hdRoutedFaces: { index: number; blendSlot: number; backface: boolean }[] = [];
+    /** Vertex dedup table of the chunk buildChunk is building, kept for the next chunk. */
+    private chunkVertexIndices?: Int32IndexMap;
 
     drawCommands: DrawCommand[] = [];
     drawCommandsAlpha: DrawCommand[] = [];
@@ -176,6 +198,7 @@ export class SceneBuffer {
     ) {
         const worldStride = hdMaterials ? VertexBuffer.HD_STRIDE : VertexBuffer.STRIDE;
         this.vertexBuf = new VertexBuffer(initVertexCount, smoothActor ? ACTOR_VERTEX_STRIDE : worldStride);
+        this.indices = new IndexBuffer(initVertexCount);
     }
 
     createModelInfoTextureData(commands: DrawCommand[]): Uint16Array {
@@ -287,6 +310,9 @@ export class SceneBuffer {
     }
 
     private readonly authoredUvs = new Float32Array(6);
+    private readonly faceScratch = new ModelFaceScratch();
+    /** addModelGroup's per-model offset (addModel only reads it). */
+    private readonly modelOffset: vec3 = [0, 0, 0];
     private heightBounds: number[][] = [];
     private rangeCache = new WeakMap<DrawCommand, DrawRange>();
     private animationBounds = new WeakMap<AnimationFrames, number[] | null>();
@@ -357,7 +383,7 @@ export class SceneBuffer {
         const first = offset / 4;
         if (!Number.isInteger(first) || first < 0 || first + elements > this.indices.length) return undefined;
         for (let i = first; i < first + elements; i++) {
-            const vertex = this.indices[i] * this.vertexBuf.stride;
+            const vertex = this.indices.get(i) * this.vertexBuf.stride;
             const x = (this.vertexBuf.view.getUint32(vertex, true) >>> 17) - 16384;
             const y = 16384 - (this.vertexBuf.view.getUint32(vertex + 4, true) & 32767);
             const z = (this.vertexBuf.view.getUint32(vertex + 8, true) >>> 17) - 16384;
@@ -368,16 +394,54 @@ export class SceneBuffer {
     }
 
     /**
-     * A finished buffer kept apart from the one it was built in: its packed vertices, indices and
-     * draw commands (offsets relative to the fragment), ready for appendFragment to rebase.
-     * Draw commands carry their bounds, so a re-used fragment skips the geometry scan.
+     * Runs `build` (geometry for this buffer) as if into a fresh SceneBuffer, but writes straight after
+     * what this buffer holds: the chunk gets its own draw command lists, HD routed faces, texture set
+     * and vertex dedup, so its output is what a fresh buffer appended with appendFragment would give,
+     * without building, copying and copying again. Its commands then join this buffer's lists.
      */
-    toFragment(): SceneFragment {
-        const vertexBytes = this.vertexBuf.byteArray().slice();
-        const indices = Int32Array.from(this.indices);
-        const bounded = new Map<DrawCommand, DrawCommand>();
-        const commands = SCENE_COMMAND_LISTS.map((list) => this[list].map((command) => {
-            let copy = bounded.get(command);
+    *buildChunk(build: Generator<void>): Generator<void, SceneChunk> {
+        const outerLists = SCENE_COMMAND_LISTS.map((list) => this[list]);
+        const outerRouted = this.hdRoutedFaces, outerTextures = this.usedTextureIds;
+        const outerVertexIndices = this.vertexBuf.vertexIndices;
+        const vertexOffset = this.vertexCount(), indexOffset = this.indices.length;
+        const vertexIndices = this.chunkVertexIndices ??= new Int32IndexMap();
+        vertexIndices.clear();
+        for (const list of SCENE_COMMAND_LISTS) this[list] = [];
+        this.hdRoutedFaces = [];
+        this.usedTextureIds = new Set();
+        this.vertexBuf.vertexIndices = vertexIndices;
+        let lists: DrawCommand[][] = [], textures = this.usedTextureIds;
+        try {
+            yield* build;
+        } finally {
+            lists = SCENE_COMMAND_LISTS.map((list) => this[list]);
+            textures = this.usedTextureIds;
+            SCENE_COMMAND_LISTS.forEach((list, i) => { this[list] = outerLists[i]; });
+            this.hdRoutedFaces = outerRouted;
+            this.usedTextureIds = outerTextures;
+            this.vertexBuf.vertexIndices = outerVertexIndices;
+        }
+        SCENE_COMMAND_LISTS.forEach((list, i) => {
+            const target = this[list];
+            for (const command of lists[i]) target.push(command);
+        });
+        for (const texture of textures) this.usedTextureIds.add(texture);
+        return {
+            vertexOffset, vertexCount: this.vertexCount() - vertexOffset,
+            indexOffset, indexCount: this.indices.length - indexOffset,
+            usedTextureIds: Array.from(textures),
+            commands: this.placementCommands(lists, indexOffset * 4),
+        };
+    }
+
+    /**
+     * Copies of draw commands for a stored fragment, offsets made relative to `byteBase`. They carry
+     * their bounds, so a re-used fragment skips the geometry scan, and placement metadata only.
+     */
+    private placementCommands(lists: DrawCommand[][], byteBase: number): DrawCommand[][] {
+        const copies = new Map<DrawCommand, DrawCommand>();
+        return lists.map((list) => list.map((command) => {
+            let copy = copies.get(command);
             if (!copy) {
                 // Packing needs placement metadata, never the SceneModel's decoded model mesh.
                 const instances = command.instances.map((instance): ModelInfo => ({
@@ -388,30 +452,47 @@ export class SceneBuffer {
                     hdGroundColor: instance.hdGroundColor, hdFaceProfile: instance.hdFaceProfile,
                     doubleSided: instance.doubleSided,
                 }));
-                copy = { ...command, instances, bounds: command.bounds ?? (command.elements > 0
+                copy = { ...command, offset: command.offset - byteBase, instances, bounds: command.bounds ?? (command.elements > 0
                     ? this.geometryBounds(command.offset, command.elements) : undefined) };
-                bounded.set(command, copy);
+                copies.set(command, copy);
             }
             return copy;
         }));
-        return {
-            vertexBytes,
-            vertexCount: this.vertexCount(),
-            indices,
-            usedTextureIds: Array.from(this.usedTextureIds),
-            commands,
-            byteLength: vertexBytes.byteLength + indices.byteLength,
-        };
+    }
+
+    /**
+     * Fragments of consecutive chunks of this buffer, to keep after the buffer itself is handed off:
+     * one compact copy of their geometry, which every fragment views (indices stay as this buffer
+     * numbers them, with indexBase).
+     */
+    chunkFragments(chunks: readonly SceneChunk[]): SceneFragment[] {
+        if (chunks.length === 0) return [];
+        const stride = this.vertexBuf.stride, first = chunks[0], last = chunks[chunks.length - 1];
+        const vertexBytes = this.vertexBuf.bytes.slice(first.vertexOffset * stride, (last.vertexOffset + last.vertexCount) * stride);
+        const indices = new Int32Array(last.indexOffset + last.indexCount - first.indexOffset);
+        const base = first.indexOffset;
+        indices.set(this.indices.view(base, base + indices.length));
+        return chunks.map((chunk) => {
+            const vertexStart = (chunk.vertexOffset - first.vertexOffset) * stride, indexStart = chunk.indexOffset - base;
+            const fragmentVertices = vertexBytes.subarray(vertexStart, vertexStart + chunk.vertexCount * stride);
+            const fragmentIndices = indices.subarray(indexStart, indexStart + chunk.indexCount);
+            return {
+                vertexBytes: fragmentVertices, vertexCount: chunk.vertexCount,
+                indices: fragmentIndices, indexBase: chunk.vertexOffset,
+                usedTextureIds: chunk.usedTextureIds, commands: chunk.commands,
+                byteLength: fragmentVertices.byteLength + fragmentIndices.byteLength,
+            };
+        });
     }
 
     /** Adds a fragment after what this buffer holds, rebasing its indices and draw commands. */
-    appendFragment(fragment: SceneFragment): void {
+    appendFragment(fragment: SceneFragment): SceneChunk {
         const vertexOffset = this.vertexCount(), indexOffset = this.indexByteOffset();
         this.vertexBuf.ensureSize(fragment.vertexCount);
         this.vertexBuf.bytes.set(fragment.vertexBytes, this.vertexBuf.byteOffset());
         this.vertexBuf.offset += fragment.vertexCount;
-        const indices = this.indices, source = fragment.indices;
-        for (let i = 0; i < source.length; i++) indices.push(source[i] - (fragment.indexBase ?? 0) + vertexOffset);
+        const source = fragment.indices;
+        this.indices.appendRebased(source, vertexOffset - (fragment.indexBase ?? 0));
         for (const texture of fragment.usedTextureIds) this.usedTextureIds.add(texture);
         // A command shared by two lists (merged and interact) stays one object, as when built.
         const rebased = new Map<DrawCommand, DrawCommand>();
@@ -425,6 +506,11 @@ export class SceneBuffer {
                 this[list].push(copy);
             }
         });
+        return {
+            vertexOffset, vertexCount: fragment.vertexCount,
+            indexOffset: indexOffset / 4, indexCount: source.length,
+            usedTextureIds: fragment.usedTextureIds, commands: fragment.commands,
+        };
     }
 
     appendFarScenery(far: SceneBuffer): void {
@@ -432,7 +518,7 @@ export class SceneBuffer {
         this.vertexBuf.ensureSize(far.vertexCount());
         this.vertexBuf.bytes.set(far.vertexBuf.byteArray(), this.vertexBuf.byteOffset());
         this.vertexBuf.offset += far.vertexCount();
-        for (const index of far.indices) this.indices.push(index + vertexOffset);
+        this.indices.appendRebased(far.indices.view(), vertexOffset);
         for (const texture of far.usedTextureIds) this.usedTextureIds.add(texture);
         const commands = (items: DrawCommand[]) => items.map(command => ({ ...command, offset: command.offset + indexOffset }));
         this.drawCommandsLod = commands(far.drawCommands);
@@ -574,7 +660,7 @@ export class SceneBuffer {
             }
             group.contiguous &&= !reverse && index === group.first + group.indices.length;
             const indices = this.indices;
-            group.indices.push(indices[index + (reverse ? 2 : 0)], indices[index + 1], indices[index + (reverse ? 0 : 2)]);
+            group.indices.push(indices.get(index + (reverse ? 2 : 0)), indices.get(index + 1), indices.get(index + (reverse ? 0 : 2)));
         };
         for (let index = first; index < end; index += 3) {
             const face = candidates[lower]?.index === index ? candidates[lower++] : undefined;
@@ -632,7 +718,7 @@ export class SceneBuffer {
         faceProfile?: number,
     ): AnimationDrawRange {
         // Optimized: filter transparency in single pass instead of getModelFaces() + filter()
-        const faces = getModelFacesFiltered(model, this.textureLoader, transparent);
+        const faces = getModelFacesFiltered(model, this.textureLoader, transparent, this.faceScratch);
 
         const offset = this.indexByteOffset();
         this.addModel(model, faces, undefined, true, actorNormals, doubleSided, modelId, kind, hdGroundColor, faceProfile);
@@ -677,7 +763,8 @@ export class SceneBuffer {
             this.animationBounds.set(anim, cachedBounds);
         }
         const bounds = cachedBounds ?? undefined;
-        const flags = this.hdMaterials ? hdWindFlags(loc.interactId) : 0;
+        const flags = loc.weatherCanopy ? weatherLocWindFlags(loc.interactId, true)
+            : this.hdMaterials ? hdWindFlags(loc.interactId) : 0;
         const wind = flags && bounds ? { flags, modelHeight: Math.max(1, Math.abs(bounds[1]), Math.abs(bounds[4])) } : undefined;
 
         const visibleCommands = (opaque: DrawCommand[], alpha: DrawCommand[]) => {
@@ -762,16 +849,12 @@ export class SceneBuffer {
             const model = sceneModel.model;
 
             // Optimized: filter transparency in single pass instead of getModelFaces() + filter()
-            const faces = getModelFacesFiltered(model, this.textureLoader, group.transparent);
+            const faces = getModelFacesFiltered(model, this.textureLoader, group.transparent, this.faceScratch);
 
-            const vertexOffset: vec3 = [
-                sceneModel.sceneX,
-                sceneModel.sceneHeight,
-                sceneModel.sceneZ,
-            ];
-            if (sceneModel.heightOffset !== 0) {
-                vertexOffset[1] = -sceneModel.heightOffset;
-            }
+            const vertexOffset = this.modelOffset;
+            vertexOffset[0] = sceneModel.sceneX;
+            vertexOffset[1] = sceneModel.heightOffset !== 0 ? -sceneModel.heightOffset : sceneModel.sceneHeight;
+            vertexOffset[2] = sceneModel.sceneZ;
             const offset = this.indexByteOffset();
             this.addModel(model, faces, vertexOffset, true, undefined, sceneModel.doubleSided,
                 sceneModel.interactType === InteractType.LOC ? sceneModel.interactId : -1, "loc", sceneModel.hdGroundColor,
@@ -820,6 +903,7 @@ export class SceneBuffer {
                 elements: groupElements,
                 hdVoidDense: group.hdVoidDense,
                 hdLocVisibility: group.hdLocVisibility,
+                wind: group.wind,
                 chunk: [Math.floor(group.models[0].sceneX / 1024) * 8, Math.floor(group.models[0].sceneZ / 1024) * 8],
                 roofTile: this.roofCutawayGeometry && group.planeCullLevel > 0 ? modelRoofTile(group.models[0]) : undefined,
                 instances: [
@@ -906,6 +990,7 @@ export class SceneBuffer {
         for (const face of faces) {
             const index = face.index;
             const alpha = face.alpha;
+            const vertexAlpha = decalRankAlpha(alpha, model.faceDecalRanks?.[index]);
             const priority = face.priority;
             const renderLayer = face.renderLayer;
             const textureId = face.textureId;
@@ -995,11 +1080,6 @@ export class SceneBuffer {
                 ? hdFaceShadeCorrection(normalData?.bakedModel ?? model, fa, fb, fc) : 0;
             const tzHaarVariant = tzHaarProfile >= 0 && compactColor && !matchGroundColor && !emitter && !faceFlags
                 ? hdTzHaarFaceVariant(tzHaarProfile, model, index, hslA, hslB, hslC) : 0;
-            const packColor = (hsl: number) => {
-                if (!compactColor) return undefined;
-                const color = packHdModelColor(hsl, geometricNormal ? hsl : baseHsl, correction, emitter, faceFlags);
-                return tzHaarVariant ? packHdTzHaarColor(color, tzHaarVariant) : color;
-            };
             const actorFlags = this.smoothActor ? packHdActorFaceFlags(faceFlags) : 0;
             // Textured actor faces do not use the lower HSL word, leaving room for their override.
             const actorMaterial = textureIndex >= 0 && textureId === HD_VOID_TEXTURE ? Number((voidNpc & 1) !== 0) : baseHsl;
@@ -1025,7 +1105,7 @@ export class SceneBuffer {
                 vya,
                 vza,
                 hslA,
-                alpha,
+                vertexAlpha,
                 u0,
                 v0,
                 textureIndex,
@@ -1033,7 +1113,7 @@ export class SceneBuffer {
                 renderLayer ?? priority,
                 renderLayer !== undefined,
                 normals ? (normalA << 16) | actorMaterial : 0,
-                packColor(hslA),
+                compactColor ? packFaceColor(hslA, geometricNormal, baseHsl, correction, emitter, faceFlags, tzHaarVariant) : undefined,
                 actorFlags,
                 matchGroundColor,
                 voidColor,
@@ -1045,7 +1125,7 @@ export class SceneBuffer {
                 vyb,
                 vzb,
                 hslB,
-                alpha,
+                vertexAlpha,
                 u1,
                 v1,
                 textureIndex,
@@ -1053,7 +1133,7 @@ export class SceneBuffer {
                 renderLayer ?? priority,
                 renderLayer !== undefined,
                 normals ? (normalB << 16) | actorMaterial : 0,
-                packColor(hslB),
+                compactColor ? packFaceColor(hslB, geometricNormal, baseHsl, correction, emitter, faceFlags, tzHaarVariant) : undefined,
                 actorFlags,
                 matchGroundColor,
                 voidColor,
@@ -1065,7 +1145,7 @@ export class SceneBuffer {
                 vyc,
                 vzc,
                 hslC,
-                alpha,
+                vertexAlpha,
                 u2,
                 v2,
                 textureIndex,
@@ -1073,7 +1153,7 @@ export class SceneBuffer {
                 renderLayer ?? priority,
                 renderLayer !== undefined,
                 normals ? (normalC << 16) | actorMaterial : 0,
-                packColor(hslC),
+                compactColor ? packFaceColor(hslC, geometricNormal, baseHsl, correction, emitter, faceFlags, tzHaarVariant) : undefined,
                 actorFlags,
                 matchGroundColor,
                 voidColor,
@@ -1091,10 +1171,10 @@ export class SceneBuffer {
                 if (blendSlot || backface) this.hdRoutedFaces.push({ index, blendSlot, backface });
                 if (doubleSided && blendSlot) this.hdRoutedFaces.push({ index: index + 3, blendSlot, backface: false });
             }
-            this.indices.push(index0, index1, index2);
+            this.indices.push3(index0, index1, index2);
             // Only roofs need an underside. Reuse their packed vertices/UVs;
             // global culling still keeps actors and other scenery single-sided.
-            if (doubleSided) this.indices.push(index2, index1, index0);
+            if (doubleSided) this.indices.push3(index2, index1, index0);
         }
     }
 }
@@ -1180,16 +1260,56 @@ export type ModelFace = {
     textureId: number;
 };
 
+/**
+ * ModelFace objects reused from one model to the next. addModel keeps none of the faces it is
+ * given, and a list of fresh objects per packed model was a large share of a square's garbage.
+ */
+export class ModelFaceScratch {
+    private readonly pool: ModelFace[] = [];
+    readonly list: ModelFace[] = [];
+
+    face(n: number): ModelFace {
+        return this.pool[n] ??= { index: 0, alpha: 0, priority: 0, renderLayer: undefined, textureId: -1 };
+    }
+}
+
 export function isModelFaceTransparent(textureLoader: TextureLoader, face: ModelFace): boolean {
     return (
         face.alpha < 0xff || (face.textureId !== -1 && textureLoader.isTransparent(face.textureId))
     );
 }
 
+/** A compact HD face colour (a module function: a closure per face was a large share of build garbage). */
+function packFaceColor(hsl: number, geometricNormal: boolean, baseHsl: number, correction: number, emitter: boolean,
+    faceFlags: number, tzHaarVariant: number): number {
+    const color = packHdModelColor(hsl, geometricNormal ? hsl : baseHsl, correction, emitter, faceFlags);
+    return tzHaarVariant ? packHdTzHaarColor(color, tzHaarVariant) : color;
+}
+
 function faceTransparencyToAlpha(transparency: number): number {
     const value = transparency === -1 ? 253 : transparency & 0xff;
     return clamp(256 - value, 0, 0xff);
 }
+
+/**
+ * How many faces getModelFaces gives, split as isModelFaceTransparent splits them: [opaque,
+ * transparent], in a scratch array valid until the next call. Counting makes no face objects.
+ */
+export function countModelFaces(model: Model, textureLoader: TextureLoader): Int32Array {
+    const counts = FACE_COUNTS;
+    counts[0] = counts[1] = 0;
+    const faceTransparencies = model.faceAlphas;
+    for (let index = 0; index < model.faceCount; index++) {
+        if (model.faceColors3[index] === -2) continue;
+        const textureId = model.faceTextures ? model.faceTextures[index] : -1;
+        const alpha = faceTransparencies ? faceTransparencyToAlpha(faceTransparencies[index]) : 0xff;
+        if (alpha === 0) continue;
+        const transparent = alpha < 0xff || (textureId !== -1 && textureLoader.isTransparent(textureId));
+        counts[transparent ? 1 : 0]++;
+    }
+    return counts;
+}
+const FACE_COUNTS = new Int32Array(2);
 
 export function getModelFaces(model: Model): ModelFace[] {
     const faces: ModelFace[] = [];
@@ -1246,8 +1366,11 @@ export function getModelFacesFiltered(
     model: Model,
     textureLoader: TextureLoader,
     transparent: boolean,
+    scratch?: ModelFaceScratch,
 ): ModelFace[] {
-    const faces: ModelFace[] = [];
+    // With scratch, the faces are its reused objects, valid until its next use.
+    const faces: ModelFace[] = scratch ? scratch.list : [];
+    let count = 0;
 
     const faceTransparencies = model.faceAlphas;
     const priorities = model.faceRenderPriorities;
@@ -1287,14 +1410,26 @@ export function getModelFacesFiltered(
             priority = priorities[index];
         }
 
-        faces.push({
-            index,
-            alpha,
-            priority,
-            renderLayer: renderLayers?.[index],
-            textureId,
-        });
+        if (scratch) {
+            const face = scratch.face(count);
+            face.index = index;
+            face.alpha = alpha;
+            face.priority = priority;
+            face.renderLayer = renderLayers?.[index];
+            face.textureId = textureId;
+            faces[count] = face;
+        } else {
+            faces.push({
+                index,
+                alpha,
+                priority,
+                renderLayer: renderLayers?.[index],
+                textureId,
+            });
+        }
+        count++;
     }
+    faces.length = count;
 
     // Translucent faces write depth, so their buffer order is their draw order. The OSRS
     // client paints a model's faces lowest priority first: the Aberrant spectre's body
@@ -1319,12 +1454,14 @@ export function createModelInfoTextureData(drawCommands: DrawCommand[], hdMateri
     let dataOffset = 0;
     drawCommands.forEach((cmd, index) => {
         textureData[index * 4] = drawCommands.length + dataOffset;
-        dataOffset += cmd.instances.length;
-        if (!hdMaterials) return;
+        // Wind uses spare draw-header bits in both compact vertex layouts.
         if (cmd.wind) {
             textureData[index * 4 + 1] = cmd.wind.flags;
             textureData[index * 4 + 2] = clamp(Math.round(cmd.wind.modelHeight), 1, 65535);
         }
+
+        dataOffset += cmd.instances.length;
+        if (!hdMaterials) return;
 
         const ground = cmd.instances[0]?.hdGroundColor;
         if (ground !== undefined) {

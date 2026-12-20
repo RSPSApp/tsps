@@ -19,6 +19,13 @@
  * relic), each assignment path (Assignment, the transcript's assignment step, Turael's
  * replacement, a remote assignment) ends the talk and shows that choice.
  *
+ * A TzHaar task taken alone with Hot Stuff (Chaeldar, Nieve/Steve and Duradel/Kuradal give it) is not
+ * said as a task line: the master offers TzTok-Jad, and TzKal-Zuk once the player has killed him, in its
+ * place (rsprox 75, Mazchna in Leagues V; 198, Duradel). Keeping it says the task line; a swap says "Good
+ * luck!" and the new task's line. Both go on to the menu below. With the Master or Grandmaster Combat
+ * Achievement rewards a swap first asks how many (ours: no recording shows more than 1, so the count is
+ * the amount prompt Offer.Slayer.js asks, between the talk's two halves).
+ *
  * A new task is followed by the same menu at every master but Mortimer: "Got any tips for me?",
  * "Can I cancel that task? (30 Points)" (only while the player can pay for it) and "Okay,
  * great!" (Konar adds "Where is that area?" and closes with her own line). Talk-to's "I need another assignment." with no task plays that assignment for every
@@ -57,6 +64,21 @@ const TASK_CANCELLED = "Your task has been cancelled.";
 const WILDERNESS_TIP = "You've got to do the task in the Wilderness.";
 /** The menu's cancel option, played by action() (not a transcript action). */
 const CANCEL_ACTION = "slayer_cancel_task";
+/** Hot Stuff's offer in place of a TzHaar task's line (rsprox 75, 198), "TzTok-Jad" or "TzTok-Jad or TzKal-Zuk". */
+const TZHAAR_OFFER = "Ah... Tzhaar... as you are undertaking this task alone, for an extra reward you could choose to slay {bosses} instead of the TzHaar.";
+const KEEP_TZHAAR = "Keep current Tzhaar task.";
+/** After a swap, before the new task's line (rsprox 75, 198). */
+const SWAPPED = "Good luck!";
+/** A swap option's action, played by action(); its target is the task's name. */
+const SWAP_ACTION = "slayer_tzhaar_swap";
+/**
+ * The tips for the two tasks: TzKal-Zuk's is recorded (rsprox 198); no recording asks for TzTok-Jad's, so
+ * his is ours, on the same lines.
+ */
+const BOSS_TIPS = new Map([
+  [Tasks.TZKAL_ZUK_TASK_ID, "You must complete the entire Inferno, including TzKal-Zuk. Beware, only those skilled in combat should attempt this and death will cancel your task."],
+  [Tasks.TZTOK_JAD_TASK_ID, "You must complete the entire Fight Cave, including TzTok-Jad. Beware, only those skilled in combat should attempt this and death will cancel your task."],
+]);
 const { MORTIMER, MODIFIER } = Data;
 /** Konar's master id (slayer-masters.json). */
 const KONAR = 8;
@@ -74,8 +96,14 @@ function masterFor(definition) {
   return name ? Data.masterForNpcName(name) : null;
 }
 
-/** Whether the current task is on this master's list (Turael's replacement offer). */
+/**
+ * Whether the current task is on this master's list (Turael's replacement offer). A Krystilia task never
+ * is: it is to kill them in the Wilderness, which Turael/Aya don't ask. A user capture (rev 243, #8216) has
+ * Aya replace Krystilia's 85 skeletons, a monster on her own list, with 19 cows. The Wiki's Turael says
+ * such a request "will not work"; the recording wins.
+ */
 function onMastersList(master, task) {
+  if (Data.get().masters.get(task.masterId)?.wilderness === true) return false;
   return master.tasks.some((entry) => entry.task.id === task.taskId);
 }
 
@@ -178,7 +206,75 @@ function assignmentSteps(player, master, praise) {
   if (offersChoice(player, master)) return null;
   const result = Tasks.assign(player, master);
   if (!result.line) return [{ npc: result.refused }, end];
+  const offer = tzhaarOfferSteps(player, master, result.line);
+  if (offer) return offer;
   return [{ npc: praise ? `${PRAISE} ${result.line}` : result.line }, afterTaskMenu(player, master)];
+}
+
+/**
+ * Hot Stuff's offer for the TzHaar task just set (Tasks.tzhaarOffer), in place of its `line`: the master's
+ * line and the menu (rsprox 198: "Switch task to TzKal-Zuk.", "Switch task to TzTok-Jad.", "Keep current
+ * Tzhaar task."). The task is already TzHaar's, so leaving the talk keeps it. Null when there is no offer.
+ * Ours: Talk-to's praise is left out, as the recordings' Assignment says the line alone.
+ */
+function tzhaarOfferSteps(player, master, line) {
+  const offered = Tasks.tzhaarOffer(player);
+  if (offered.length === 0) return null;
+  const names = offered.map((taskId) => Data.get().taskById.get(taskId)?.displayName ?? "");
+  const options = names.map((name) => ({
+    text: `Switch task to ${name}.`,
+    steps: [{ type: "action", action: SWAP_ACTION, target: name }],
+  }));
+  options.push({ text: KEEP_TZHAAR, steps: [{ npc: line }, afterTaskMenu(player, master)] });
+  return [{ npc: TZHAAR_OFFER.replace("{bosses}", [...names].reverse().join(" or ")) }, { type: "choice", options }];
+}
+
+/**
+ * A swap option: with one kill the most a task may be, the swap and the rest of the talk; with more, the
+ * talk ends for the amount prompt and the rest plays once the player has typed a count (swapCount).
+ */
+function swapAction(request, master) {
+  const { player } = request;
+  const taskId = Tasks.tzhaarOffer(player).find((id) => Data.get().taskById.get(id)?.displayName === request.target);
+  request.handled = true;
+  if (taskId == null) {
+    request.steps = [{ type: "end" }];
+    return;
+  }
+  const max = Tasks.tzhaarBossMax(player);
+  if (max <= 1) {
+    request.steps = swappedSteps(player, master, Tasks.takeTzhaarOffer(player, taskId, 1));
+    return;
+  }
+  request.end = true;
+  const npcId = request.npcId ?? request.definition.getId();
+  queueMicrotask(() => {
+    // acceptsZero/acceptsNegative: 0 or less is out of range and says so, as Offer.Slayer.js's count does.
+    player.setEnteredAmountAction({ acceptsZero: true, acceptsNegative: true, execute: (count) => swapCount(player, master, taskId, npcId, count) });
+    player.getPacketSender().sendEnterAmountPrompt(`How many would you like to slay? (1-${max})`);
+  });
+}
+
+/** The count typed for a swap: out of range says so and keeps the TzHaar task; else the swap and the talk's rest. */
+function swapCount(player, master, taskId, npcId, count) {
+  const max = Tasks.tzhaarBossMax(player);
+  const amount = Math.floor(Number(count));
+  if (!Number.isInteger(amount) || amount < 1 || amount > max) {
+    player.sendMessage(`You must choose an amount between 1 and ${max}.`);
+    return;
+  }
+  const line = Tasks.takeTzhaarOffer(player, taskId, amount);
+  if (!line) return;
+  if (playSteps(player, master, null, npcId, () => swappedSteps(player, master, line))) return;
+  const definition = core.NpcDefinition.forId(npcId);
+  if (definition) say(player, definition, line);
+  else player.sendMessage(line);
+}
+
+/** "Good luck!", the new task's line and the menu; just the end when the swap did not happen. */
+function swappedSteps(player, master, line) {
+  if (!line) return [{ type: "end" }];
+  return [{ npc: SWAPPED }, { npc: line }, afterTaskMenu(player, master)];
 }
 
 /** Whether this master's Talk-to assignment starts with the praise (Konar and Krystilia word theirs apart). */
@@ -242,8 +338,18 @@ function playSteps(player, master, npc, npcId, build) {
 function assignmentTalk(player, master) {
   const task = Tasks.current(player);
   if (task) return master.replacesTasks === true;
-  return master.wilderness === true && State.varbit(player, "slayer_wilderness_tasks_completed") === 0
+  return master.wilderness === true && neverHadWildernessTask(player)
     && !waitingElsewhere(player, master) && Tasks.meetsMaster(player, master);
+}
+
+/**
+ * "If the player has not received a Wilderness assignment before" (Transcript:Krystilia): her first task sets
+ * wilderness_master_warning (Tasks.setTask), so skipping one at Turael no longer brings the warning back (#8215).
+ * A Wilderness streak also counts, for accounts from before that varbit was set.
+ */
+function neverHadWildernessTask(player) {
+  return State.varbit(player, "wilderness_master_warning") === 0
+    && State.varbit(player, "slayer_wilderness_tasks_completed") === 0;
 }
 
 /** Plays that branch of the master's transcript, without the player asking. */
@@ -291,6 +397,10 @@ function taskTipEvent(request) {
     request.line = task.area.hint;
     return;
   }
+  if (BOSS_TIPS.has(task.taskId)) {
+    request.line = BOSS_TIPS.get(task.taskId);
+    return;
+  }
   const area = task.task ? firstAreaHint(task.taskId) : null;
   request.line = area ?? `You'll find ${Tasks.taskName(task.task)} in many places; your enchanted gem can tell you how many are left.`;
 }
@@ -321,7 +431,7 @@ const CONDITIONS = [
   [/^If the player already has an assignment from Krystilia:/, ({ task, master }) => task != null && task.masterId === master.id],
   [/^If the player already has an assignment from another slayer master:/, ({ task, master }) => task != null && task.masterId !== master.id],
   [/^If the player has not received a Wilderness assignment before and does not have a current assignment:/,
-    ({ player, task }) => task == null && State.varbit(player, "slayer_wilderness_tasks_completed") === 0],
+    ({ player, task }) => task == null && neverHadWildernessTask(player)],
   // Mortimer: his introduction, the modifier of the task just picked, his task count.
   [/^If this is the first time talking to Mortimer:/, ({ player }) => State.varbit(player, "mortimer_introduction") === 0],
   [/^If the player has talked to Mortimer before:/, ({ player }) => State.varbit(player, "mortimer_introduction") === 1],
@@ -350,23 +460,42 @@ function answerCondition(event) {
   return null;
 }
 
+/**
+ * Turael/Aya's offer for a Krystilia task, which the transcript doesn't have: a user capture (rev 243,
+ * #8216) has Aya say these three lines for revenants, green dragons, chaos druids, hill giants and
+ * skeletons alike, in place of the offer's usual three.
+ */
+function wildernessOfferLine(player, master, task, text) {
+  if (master.replacesTasks !== true) return null;
+  const from = Data.get().masters.get(task.masterId);
+  if (from?.wilderness !== true) return null;
+  if (/^You're still hunting \[(task monster|monster)\], (you have|with) \[amount\] to go\.$/.test(text)) {
+    return `You're still hunting ${Tasks.taskName(task.task)} in the Wilderness on assignment from ${from.names[0]}, with ${task.count} to go.`;
+  }
+  if (/^Although, it's not an assignment that I'd normally give/.test(text)) {
+    return "Slaying in the Wilderness is hard - I could give you a new assignment, if you'd like.";
+  }
+  if (/^If you do get a new one, you will reset your standard task streak/.test(text)) {
+    return `If I replace your assignment, you will reset your current Wilderness task streak of ${State.varbit(player, "slayer_wilderness_tasks_completed")}. `
+      + `Is that okay? It won't affect your standard task streak of ${State.varbit(player, "slayer_tasks_completed")}.`;
+  }
+  return null;
+}
+
 /** Fills the transcripts' blanks ("[amount]", "[task monster]", "[task streak amount]", Mortimer's "[X]"). */
 function fillLine(request) {
-  if (!/\[(amount|number|task monster|monster|task streak amount|X|area)\]/.test(request.text ?? "")) return;
   const master = masterFor(request.definition);
   if (!master) return;
   const task = Tasks.current(request.player);
+  const offer = task && wildernessOfferLine(request.player, master, task, request.text ?? "");
+  if (offer) {
+    request.text = offer;
+    return;
+  }
+  if (!/\[(amount|number|task monster|monster|task streak amount|X|area)\]/.test(request.text ?? "")) return;
   const streak = State.varbit(request.player, "slayer_tasks_completed");
   // Turael's offer names both streaks (rsprox: "standard task streak of 1 ... Wilderness task streak of 13").
   const wildernessStreak = State.varbit(request.player, "slayer_wilderness_tasks_completed");
-  // Ours: the transcript only has the standard-task line; replacing a Krystilia task resets the
-  // Wilderness streak instead (Wiki, Slayer reward point), so the line names the two the other way round.
-  const wildernessTask = task != null && Data.get().masters.get(task.masterId)?.wilderness === true;
-  if (wildernessTask) {
-    request.text = request.text.replace(
-      /reset your standard task streak of \[task streak amount\]\. Is that okay\? It won't affect your Wilderness task streak of \[task streak amount\]\./,
-      `reset your Wilderness task streak of ${wildernessStreak}. Is that okay? It won't affect your standard task streak of ${streak}.`);
-  }
   request.text = request.text
     .replace(/Wilderness task streak of \[task streak amount\]/g, `Wilderness task streak of ${wildernessStreak}`)
     .replace(/\[task streak amount\]/g, String(streak))
@@ -423,6 +552,10 @@ function action(request) {
       request.end = true;
       offerLater(player, master, request.npcId ?? request.definition.getId());
     }
+    return;
+  }
+  if (request.action === SWAP_ACTION) {
+    swapAction(request, master);
     return;
   }
   if (request.action === CANCEL_ACTION) {
@@ -590,7 +723,7 @@ function choice(event) {
 function talkToAssignment(event, master) {
   const { player } = event;
   if (Tasks.current(player)) return false;
-  if (master.wilderness === true && State.varbit(player, "slayer_wilderness_tasks_completed") === 0) return false;
+  if (master.wilderness === true && neverHadWildernessTask(player)) return false;
   const steps = [
     { player: ASSIGNMENT_OPTION },
     { type: "action", action: "slayer_assignment", target: master.names[0], text: praises(master) ? PRAISE : "" },

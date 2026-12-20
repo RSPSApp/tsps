@@ -4,8 +4,6 @@
 // fires. Each case is a real packet with the parent's id at the real tile, through the real route. The control
 // is the same event with the child's id, which the handler has always answered. No client ran.
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const os = require("node:os");
 const path = require("node:path");
 const { before, after, test } = require("node:test");
 // The bots rewrite their tracked object index on load, and nothing here needs them.
@@ -18,7 +16,6 @@ const { PlayerSession } = require("../dist/net/PlayerSession");
 const { ClientConnection } = require("../dist/net/NetworkBuilder");
 const { MapObjects } = require("../dist/game/entity/impl/object/MapObjects");
 const QuestRuntime = require("../plugins/quests/QuestRuntime");
-const { createTraversalAssist } = require("../plugins/bots/lib/TraversalAssist.PlayerBots");
 
 const SIDES = [[1, 0], [-1, 0], [0, 1], [0, -1], [2, 0], [-2, 0], [0, 2], [0, -2], [3, 0], [0, 3], [-1, -1], [2, 2]];
 
@@ -205,23 +202,6 @@ test("Enakhra's Lament: the sandstone body on the statue once the base is down",
   parent: 10952, child: 10955, tile: [3189, 2925, 0], varbits: [[1593, 1]],
 }));
 
-test("report: where the plain locs these quests also rely on stand", (t) => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "multiloc-parent-"));
-  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
-  const cachePath = path.join(dir, "index.json");
-  const ids = { 33219: "My Arm's fence, Cross", 10805: "Sandy's desk", 6847: "Wizards' Guild bell" };
-  const api = { getRegionManager: () => core.RegionManager, core, log: (name, data) => { if (/failed/.test(name)) t.diagnostic(data?.message); } };
-  createTraversalAssist(api, { objectIds: Object.keys(ids).map(Number), cachePath }).initializePersistentIndex({ forceRescan: true });
-  const placed = {};
-  for (const [region, byId] of Object.entries(JSON.parse(fs.readFileSync(cachePath, "utf8")).r)) {
-    for (const [id, locations] of Object.entries(byId)) {
-      for (const [lx, ly, z] of locations) (placed[id] ??= []).push([(region >> 8) * 64 + lx, (region & 0xff) * 64 + ly, z]);
-    }
-  }
-  for (const [id, name] of Object.entries(ids)) t.diagnostic(`${name} ${id}: ${JSON.stringify(placed[id] ?? "not on the map")}`);
-  assert.ok(Object.keys(placed).length > 0, "the scan found the map");
-});
-
 test("Larry's transformed boat takes the Weiss option to the Weiss coast", async (t) => {
   const tile = [2708, 3732, 0];
   const seen = spy(t, "emitObjectInteraction");
@@ -309,6 +289,77 @@ test("Larry's iceberg option can use each recorded opening line", async (t) => {
       packet: { type: "object_option", id: 21176, x: tile[0], y: tile[1], clickType: 2, action: "Iceberg" },
     });
     assert.equal(f.p.getDialogueManager().getCurrent()?.getText(), line);
+  }
+});
+
+
+// The Path of Glouphrie's heavy door (#8318): the map places multiloc 49909 twice, and varbit 15288 shows
+// Peek (49600) up to 46 and Open (49599) from 47 on.
+const HEAVY_DOOR = 49909;
+const HEAVY_DOOR_TILES = [[1521, 4319, 1], [1393, 4383, 1]];
+
+async function clickHeavyDoor(t, tile, stage, action) {
+  const seen = spy(t, "emitObjectInteraction");
+  const f = await fromASide(t, seen, {
+    tile, quest: "the_path_of_glouphrie", stage,
+    packet: { type: "object_option", id: HEAVY_DOOR, x: tile[0], y: tile[1], clickType: 1, action },
+  });
+  assert.equal(seen[0].objectId, HEAVY_DOOR, "the event names the parent");
+  assert.equal(seen[0].option, action.toLowerCase(), "and the door shows its option");
+  assert.equal(seen[0].handled, true, "the real click is handled");
+  return f;
+}
+
+function assertFinalCutscene(f) {
+  assert.equal(f.p.getDialogueManager().getCurrent()?.getText(), "So, how did you get this ropey old job then, Seventy Two?");
+}
+
+for (const tile of HEAVY_DOOR_TILES) {
+  test(`The Path of Glouphrie: peeking at the heavy door at ${tile} before the terrorbirds are dead`, async (t) => {
+    const f = await clickHeavyDoor(t, tile, 44, "Peek");
+    assert.deepEqual(f.messages, ["You can hear muffled squawking beyond the heavy door."]);
+    assert.equal(f.p.getDialogueManager().isActive(), false);
+  });
+
+  test(`The Path of Glouphrie: peeking at the heavy door at ${tile} once they are starts the final cutscene`, async (t) => {
+    assertFinalCutscene(await clickHeavyDoor(t, tile, 46, "Peek"));
+  });
+
+  test(`The Path of Glouphrie: the heavy door at ${tile} replays the conversation until the quest is complete`, async (t) => {
+    assertFinalCutscene(await clickHeavyDoor(t, tile, 48, "Open"));
+  });
+
+  test(`The Path of Glouphrie: the heavy door at ${tile} is not a Warriors' Guild door after the quest`, async (t) => {
+    const f = await clickHeavyDoor(t, tile, 50, "Open");
+    assert.deepEqual(f.messages, [], "the guild's door always says something");
+    assert.equal(f.p.getDialogueManager().isActive(), false);
+  });
+}
+
+test("The Path of Glouphrie: the heavy door stays the map's own, so each player sees their own stage", (t) => {
+  const [x, y, z] = HEAVY_DOOR_TILES[0];
+  const at = new core.Location(x, y, z);
+  core.RegionManager.loadMapFiles(x, y);
+  const players = [[46, 49600], [48, 49599], [50, 49599], [44, 49600]].map(([stage, child]) => {
+    const { p } = actor(t, new core.Location(x - 1, y, z), "the_path_of_glouphrie", stage);
+    PM.emitPlayerLogin({ player: p, username: p.getUsername() });
+    return { p, stage, child };
+  });
+  assert.deepEqual((core.ObjectManager.objectsAt(at) ?? []).map((object) => object.getId()), [], "no copy replaces it");
+  for (const { p, stage, child } of players) {
+    assert.equal(MapObjects.getPrivateArea(p, HEAVY_DOOR, at)?.getId(), HEAVY_DOOR, `stage ${stage}`);
+    assert.equal(core.ObjectDefinition.forPlayer(HEAVY_DOOR, p).id, child, `stage ${stage}`);
+  }
+});
+
+test("Warriors' Guild: both of its own heavy doors still answer Open", async (t) => {
+  for (const [id, y] of [[15658, 3552], [15660, 3551]]) {
+    const seen = spy(t, "emitObjectInteraction");
+    const f = await fromASide(t, seen, {
+      tile: [2852, y, 1], quest: "the_path_of_glouphrie", stage: 0,
+      packet: { type: "object_option", id, x: 2852, y, clickType: 1, action: "Open" },
+    });
+    assert.deepEqual(f.messages, ["You need a Strength level of 50 to open this door."]);
   }
 });
 

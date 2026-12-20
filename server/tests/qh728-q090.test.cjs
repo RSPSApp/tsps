@@ -306,7 +306,10 @@ test('fresh stage 0 follows every mandatory helper leg and completes on wire 13'
   h.events['npc-dialogue:action'].forEach(handler => handler(kill));
   assert.deepEqual(kill.box, { statement: true, holdTicks: 5 }, 'the box holds its continue for five ticks');
   assert.equal(h.quest.getStage(p), 5, 'Conrad is not dead as the box opens');
-  flush();
+  const realRandom = Math.random;
+  Math.random = () => 0.99; // the last of his four shouts
+  try { flush(); } finally { Math.random = realRandom; }
+  assert.deepEqual(conrad.said, ['Oh wow!'], 'rsprox 243/923730: no comma');
   assert.equal(h.quest.getStage(p), 6, 'Conrad killed');
   assert.equal(wireValue(p), 7);
   assert.deepEqual(p.animations, [422], 'human_unarmedpunch');

@@ -5,6 +5,7 @@ import { GameConstants } from "../../../GameConstants";
 import { NpcDefinition, NpcProjectileArc } from "../../NpcDefinition";
 import { DefinitionLoader } from "../DefinitionLoader";
 import { CombatType } from "../../../content/combat/CombatType";
+import { loadMeasuredRegenRates } from "../../../entity/impl/npc/NpcRegenRates";
 import {
     animationRoleByName,
     animationWords,
@@ -42,6 +43,7 @@ type CombatStats = {
         magic?: number;
         ranged?: number;
     };
+    meleeStrengthBonus?: number;
     defenceBonuses?: {
         stab?: number;
         slash?: number;
@@ -295,11 +297,13 @@ export class NpcDefinitionLoader extends DefinitionLoader {
                     : undefined,
             attackBonuses: {
                 // Accuracy only - damage comes from maxHit, so the dump's
-                // strength/magic/ranged damage bonuses are deliberately unread.
+                // magic and ranged damage bonuses are deliberately unread.
                 melee: monster.attack_bonus,
                 magic: monster.attack_magic,
                 ranged: monster.attack_ranged,
             },
+            // The combat XP bonus formula needs it (NPC.getCombatXpMultiplier).
+            meleeStrengthBonus: monster.strength_bonus,
             defenceBonuses: {
                 stab: monster.defence_stab,
                 slash: monster.defence_slash,
@@ -389,6 +393,14 @@ export class NpcDefinitionLoader extends DefinitionLoader {
         Object.assign(definition, { maxHits: Object.freeze(maxHits) });
     }
 
+    /** A hand-set combat XP bonus (npc-combat-xp-bonuses.json, docs/combat-xp-bonus.md), name-guarded like the status rules. */
+    public static applyCombatXpBonus(definition: NpcDefinition, cacheName: string, source: any): boolean {
+        if (!source || typeof source.name !== "string" || normalizeName(source.name) !== normalizeName(cacheName)) return false;
+        if (!Number.isFinite(source.bonus) || source.bonus < -100) return false;
+        Object.assign(definition, { combatXpBonus: source.bonus });
+        return true;
+    }
+
     load(): boolean {
         NpcDefinition.definitions.clear();
         const directory = path.resolve(GameConstants.DEFINITIONS_DIRECTORY);
@@ -401,6 +413,12 @@ export class NpcDefinitionLoader extends DefinitionLoader {
         const maxHitSource = this.readOptional(directory, "npc-max-hits.json");
         if (maxHitSource?.npcs && maxHitSource.schema_version !== 1) throw new Error("Unsupported NPC max hit schema");
         const maxHits = maxHitSource?.npcs ?? {};
+        // Measured regen intervals of ordinary monsters (hand-curated; NPC.ts applies them on spawn).
+        const regenFile = path.join(directory, "npc-regen-rates.json");
+        loadMeasuredRegenRates(fs.existsSync(regenFile) ? JSON.parse(fs.readFileSync(regenFile, "utf8")) : null);
+        const xpBonusSource = this.readOptional(directory, "npc-combat-xp-bonuses.json");
+        if (xpBonusSource && xpBonusSource.schema_version !== 1) throw new Error("Unsupported NPC combat XP bonus schema");
+        const xpBonuses = xpBonusSource?.npcs ?? {};
         const animationFile = this.read(directory, "npc-combat-defs.json");
         const observedAnimations = this.read(directory, "npc-animations.json") as Record<string, number[]>;
         const animations: Record<string, CombatAnimation> = {};
@@ -524,6 +542,7 @@ export class NpcDefinitionLoader extends DefinitionLoader {
             ...Object.keys(monsters),
             ...Object.keys(statusImmunities),
             ...Object.keys(maxHits),
+            ...Object.keys(xpBonuses),
             ...Object.keys(animationFile.npcs ?? {}),
             ...Object.keys(animations), ...Object.keys(observedAnimations),
             ...Object.keys(projectiles),
@@ -533,6 +552,7 @@ export class NpcDefinitionLoader extends DefinitionLoader {
         ]);
         let applied = 0;
         let mismatched = 0;
+        let xpBonusesDropped = 0;
         const count = CacheDefinitions.getCounts().npcs;
         for (const key of ids) {
             const id = Number(key);
@@ -549,7 +569,7 @@ export class NpcDefinitionLoader extends DefinitionLoader {
                 for (const [index, value] of [
                     [0, stat.attackLevel], [1, stat.strengthLevel], [2, stat.defenceLevel],
                     [3, stat.rangedLevel], [4, stat.magicLevel],
-                    [5, stat.attackBonuses?.melee], [7, stat.attackBonuses?.magic],
+                    [5, stat.attackBonuses?.melee], [6, stat.meleeStrengthBonus], [7, stat.attackBonuses?.magic],
                     [9, stat.attackBonuses?.ranged],
                     [10, stat.defenceBonuses?.stab], [11, stat.defenceBonuses?.slash],
                     [12, stat.defenceBonuses?.crush], [13, stat.defenceBonuses?.magic],
@@ -585,6 +605,7 @@ export class NpcDefinitionLoader extends DefinitionLoader {
 
             NpcDefinitionLoader.applyStatusImmunities(definition, cached.name, statusImmunities[key]);
             NpcDefinitionLoader.applyMaxHits(definition, cached.name, maxHits[key]);
+            if (xpBonuses[key] && !NpcDefinitionLoader.applyCombatXpBonus(definition, cached.name, xpBonuses[key])) xpBonusesDropped++;
 
             if (Number.isInteger(projectiles[key])) {
                 definition.projectileId = projectiles[key];
@@ -634,7 +655,7 @@ export class NpcDefinitionLoader extends DefinitionLoader {
         }
         (mismatched > 0 ? console.warn : console.debug)(
             `[npc-definitions] cache-backed; configured stats applied=${applied}, mismatched=${mismatched}, ` +
-            `service animations captured=${capturedAnimations}, inferred=${inferredAnimations} (by name=${namedAnimations}), guessed=${guessedAnimations}, by family=${familyAnimations}; death ticks captured=${capturedDeathTicks}, by death animation=${sequenceDeathTicks}`
+            `combat XP bonuses dropped=${xpBonusesDropped}, service animations captured=${capturedAnimations}, inferred=${inferredAnimations} (by name=${namedAnimations}), guessed=${guessedAnimations}, by family=${familyAnimations}; death ticks captured=${capturedDeathTicks}, by death animation=${sequenceDeathTicks}`
         );
         return true;
     }

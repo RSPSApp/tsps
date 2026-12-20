@@ -12,16 +12,38 @@
  * Hazelmere's scroll, Invasion plans and Lumber order, and The Hand in the Sand's Bert's and Sandy's
  * rotas (long scroll) use the Wiki transcript text; no capture of those reads exists. Reading changes nothing in the inventory.
  */
-const { openBook, openLongScroll, bookPagesFromSpreads, registerQuestWidgets } = require("../quests/QuestRuntime");
+const { openBook, openIndexedBook, openLongScroll, bookPagesFromSpreads, registerQuestWidgets } = require("../quests/QuestRuntime");
 const books = require("./data/reading-books.json");
 const scrolls = require("./data/reading-scrolls.json");
+const indexedBooks = require("./data/reading-indexed-books.json");
 
 const READING_BOOKS = Object.entries(books)
   .filter(([name]) => !name.startsWith("_"))
-  .map(([name, { title, spreads }]) => ({ name, title, pages: bookPagesFromSpreads(spreads) }));
+  .map(([name, { title, spreads, intro }]) => ({ name, title, intro, pages: bookPagesFromSpreads(spreads) }));
 const READING_SCROLLS = Object.entries(scrolls)
   .filter(([name]) => !name.startsWith("_"))
   .map(([name, entry]) => ({ name, ...entry }));
+
+/** The indexed books (680), with a contents page: the Cocktail guide (rsprox recording, every page turned). */
+const INDEXED_BOOKS = Object.entries(indexedBooks)
+  .filter(([name]) => !name.startsWith("_"))
+  .map(([name, { title, spreads, index }]) => ({ name, title, spreads, spreadOf: (entry) => index[entry] }));
+
+/**
+ * A book whose Read first has the player say a line (the Moonclan manual's missing words); the book opens on Continue, and the
+ * line leaves the chatbox on that tick (the PR author's RSProx capture, 2026-12-19, tick 1382: if_opensub book (392), then
+ * if_closesub chatbox:chatmodal chat_right (217)). Left open, its continue ran on past the chain's end and shut the book.
+ */
+function readAfterIntro(api, player, book) {
+  const { DialogueChainBuilder, PlayerDialogue, ActionDialogue } = api.core;
+  const chain = new DialogueChainBuilder();
+  chain.add(new PlayerDialogue(0, book.intro.text, book.intro.head));
+  chain.add(new ActionDialogue(1, { execute: () => {
+    openBook(player, book.title, book.pages);
+    player.getPacketSender().closeChatForPlayerAction();
+  } }));
+  player.getDialogueManager().startDialogues(chain);
+}
 
 /** A handwritten scroll: every line component is written, blanks too, then it opens (rsprox 391 tick 4736). */
 function openHandwriting(api, player, { interface: gameval, lines }) {
@@ -45,10 +67,14 @@ module.exports = {
   members: true,
   READING_BOOKS,
   READING_SCROLLS,
+  INDEXED_BOOKS,
   register(api) {
     registerQuestWidgets(api);
     for (const book of READING_BOOKS) {
-      api.onItemAction(book.name, { Read: ({ player }) => openBook(player, book.title, book.pages) });
+      api.onItemAction(book.name, { Read: ({ player }) => (book.intro ? readAfterIntro(api, player, book) : openBook(player, book.title, book.pages)) });
+    }
+    for (const { name, title, spreads, spreadOf } of INDEXED_BOOKS) {
+      api.onItemAction(name, { Read: ({ player }) => openIndexedBook(player, { title, spreads, spreadOf, reading: true }) });
     }
     for (const scroll of READING_SCROLLS) api.onItemAction(scroll.name, { Read: readScroll(api, scroll) });
   },

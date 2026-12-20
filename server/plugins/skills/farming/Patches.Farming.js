@@ -14,7 +14,7 @@ const Commands = require("./Commands.Farming");
 const Redwood = require("./Redwood.Farming");
 const Tools = require("./Tools.Farming");
 const Gardeners = require("./Gardeners.Farming");
-const { pauseForLevelUp, actionInterval } = require("../SkillActions");
+const { pauseForLevelUp, actionInterval, actionExperience } = require("../SkillActions");
 
 const FARM_ATTRIBUTE = "farming:state";
 const GROWTH_MULTIPLIER_CONFIG = "Farming:growthMultiplier";
@@ -176,7 +176,8 @@ function award(player, xp, patch) {
     // https://oldschool.runescape.wiki/w/South_Falador_Farm: Medium Diary, all four patches.
     const diary = { player, diary: "falador", tier: "medium", complete: false };
     if (patch && FALADOR_FARM_PATCHES.has(Data.patchKey(patch))) core.PluginManager.emitCustomEvent("diary:is-complete", diary);
-    player.getSkillManager().addExperiences(core.Skill.FARMING, xp * (diary.complete === true ? 1.1 : 1) * (1 + bonus));
+    const adjusted = patch?.type === "HERB" ? actionExperience(core.PluginManager, player, "FARMING", null, xp) : xp;
+    player.getSkillManager().addExperiences(core.Skill.FARMING, adjusted * (diary.complete === true ? 1.1 : 1) * (1 + bonus));
 }
 function give(player, id, count = 1) {
     const inventory = player.getInventory();
@@ -436,7 +437,9 @@ function rakeStep(player, work) {
 function rake(player, patch) {
     const state = stateFor(player, patch);
     if (state.crop || state.scarecrow || !state.weeds) return false;
-    if (!give(player, Data.itemId("Weeds"))) return false;
+    // A full inventory does not stop the rake: the weed is lost without a message, the XP is still given
+    // (rsprox capture 2026-12-17, two Civitas illa Fortis allotments, ticks 162-194; GardenOfTraquility ticks 196, 200).
+    if (!player.getInventory().isFull()) give(player, Data.itemId("Weeds"));
     state.weeds--;
     state.nextAt = Model.nextGrowth(Date.now(), Data.FORMULAS.growth.tickMinutes, farmFor(player).offset, 1);
     award(player, 4, patch);
@@ -553,7 +556,7 @@ function plant(player, patch, id, seeds = inventorySeeds(player, id)) {
             if (barbarian?.smashing && barbarian.autoSmash) {
                 player.sendMessage("You smash the empty plant pot to dust.");
                 if (barbarian.smashing === 1 && crop.type !== "SPIRIT_TREE") barbarian.smashing = 2;
-            } else player.getInventory().addItem(new core.Item(Data.itemId("Plant pot")));
+            } else player.getInventory().addItem(new core.Item(Data.itemId("Empty plant pot"))); // rsprox local 1001562 (rev 241): plantpot_empty
         }
         if (bareHanded && barbarian.planting === 1) {
             barbarian.planting = 2;
@@ -708,9 +711,7 @@ function fertilize(player, patch, tier, consume = true, xp = [0, 18, 26, 36][tie
     if (!canCompost(player, patch)) return false;
     if (consume) {
         const id = Data.itemId(["", "Compost", "Supercompost", "Ultracompost"][tier]);
-        if (!player.getInventory().contains(id)) return false;
-        player.getInventory().deleteNumber(id, 1);
-        player.getInventory().addItem(new core.Item(Data.itemId("Bucket")));
+        if (!useTreatmentItem(player, patch, id, "Bucket", "compost")) return false;
     }
     treat(player, patch, tier, xp);
     // Only a bucket is poured. The spell has already played its own cast animation, and playing
@@ -718,10 +719,15 @@ function fertilize(player, patch, tier, consume = true, xp = [0, 18, 26, 36][tie
     if (consume) animate(player, ANIM.COMPOST);
     return true;
 }
-function swapForBucket(player, id) {
-    if (!player.getInventory().contains(id)) return false;
-    player.getInventory().deleteNumber(id, 1);
-    player.getInventory().addItem(new core.Item(Data.itemId("Bucket")));
+function useTreatmentItem(player, patch, itemId, empty, kind) {
+    const inventory = player.getInventory();
+    if (!inventory.contains(itemId)) return false;
+    const treatment = { player, patch, itemId, kind, tree: TREE_TYPES.has(patch.type), saved: false };
+    core.PluginManager.emitCustomEvent("farming:treatment-item", treatment);
+    if (treatment.saved !== true) {
+        inventory.deleteNumber(itemId, 1);
+        inventory.addItem(new core.Item(Data.itemId(empty)));
+    }
     return true;
 }
 /**
@@ -780,9 +786,10 @@ function cure(player, patch, useItem = true, usedId) {
             player.sendMessage("This plant needs plant cure, not pruning."); return false;
         }
         if (!pruning) {
-            if (!player.getInventory().contains(Data.itemId("Plant cure"))) { player.sendMessage("You need plant cure to cure this plant."); return false; }
-            player.getInventory().deleteNumber(Data.itemId("Plant cure"), 1);
-            player.getInventory().addItem(new core.Item(Data.itemId("Vial")));
+            if (!useTreatmentItem(player, patch, Data.itemId("Plant cure"), "Vial", "plant-cure")) {
+                player.sendMessage("You need plant cure to cure this plant.");
+                return false;
+            }
         }
         animate(player, pruning ? ANIM.PRUNE : ANIM.CURE);
         if (pruning && Math.random() < Data.FORMULAS.pruneFailureChance) { player.sendMessage("There are still some diseased leaves left."); return false; }
@@ -870,15 +877,21 @@ function harvest(player, patch) {
     const left = pickedAmount - (Number.isSafeInteger(pick.stored) ? Math.min(pickedAmount, Math.max(0, pick.stored)) : 0);
     const sack = crop.type === "HERB" && picked === produce && Guild.openHerbSack(player);
     if (left > 0 && !(sack && Guild.storeCrop(player, sack, produce, left)) && !give(player, picked, left)) return false;
-    // `region`: the patch's map square id (a league's "Harvest a Snapdragon in Weiss").
-    core.PluginManager.emitCustomEvent("farming:harvested", { player, crop: crop.key, patch, itemId: picked, amount: pickedAmount, region: ((patch.x >> 6) << 8) | (patch.y >> 6) });
+    // `region`: the patch's map square id (a league's "Harvest a Snapdragon in Weiss"); `experience`: the pick's Farming XP;
+    // `baseExperience`: its XP before the `farming:pick` modifiers (Soul Harvest's shards, Wiki: "prior to XP multipliers").
+    const harvestXp = Number.isFinite(pick.experience) && pick.experience >= 0 ? pick.experience : experience;
+    core.PluginManager.emitCustomEvent("farming:harvested", { player, crop: crop.key, patch, itemId: picked, amount: pickedAmount, experience: harvestXp, baseExperience: experience, region: ((patch.x >> 6) << 8) | (patch.y >> 6) });
     if (blessing) player.getInventory().deleteNumber(Data.itemId("Bologa's blessing"), 1);
     if (pickLine) spam(player, pickLine === true ? `You pick ${article(core.CacheDefinitions.getItem(picked).name.toLowerCase())}.`
         : pickLine.startsWith("You ") ? pickLine : `You pick ${pickLine}.`);
-    award(player, Number.isFinite(pick.experience) && pick.experience >= 0 ? pick.experience : experience, patch);
+    award(player, harvestXp, patch);
     // Wiki: a worn Farming cape (or max cape) saves herb lives more often.
     const chance = saveLifeChance(player, patch, crop, level, attas);
-    if (!variableYield(crop) || Math.random() >= chance) state.lives--;
+    if (!variableYield(crop) || Math.random() >= chance) {
+        const life = { player, patch, saved: false };
+        if (crop.type === "HERB") core.PluginManager.emitCustomEvent("farming:herb-harvest-life", life);
+        if (life.saved !== true) state.lives--;
+    }
     if (["FLOWER", "BELLADONNA", "CRYSTAL_TREE"].includes(crop.type)) state.lives = 0;
     if (state.lives === 0) {
         if (PICKS[crop.type]?.begin) player.sendMessage(`The ${patchNoun(patch)} is now empty.`);
@@ -1169,15 +1182,17 @@ function itemOnObject(event) {
         farmFor(player).boundStatus = state.crop ? state.status : "empty";
         player.sendMessage("You bind the amulet to this patch.");
     }
-    else if (compostTier) pourCompost(player, patch, compostTier, () => swapForBucket(player, id));
+    else if (compostTier) pourCompost(player, patch, compostTier, () => useTreatmentItem(player, patch, id, "Bucket", "compost"));
     else if (id === Data.itemId("Saltpetre") && patch.type === "GRAPES" && !state.crop && !state.compost && requireTool(player, "Gardening trowel")) {
         player.getInventory().deleteNumber(id, 1); state.compost = 1;
     } else if (id === Data.itemId("Scarecrow") && patch.type === "FLOWER" && !state.crop && !state.weeds && !state.scarecrow) {
         if (!hasLevel(player, SCARECROW_LEVEL, "scarecrow")) return;
         player.getInventory().deleteNumber(id, 1); state.scarecrow = true;
         core.PluginManager.emitCustomEvent("farming:scarecrow", { player, patch });
-    } else if (id === Data.itemId("Plant pot")) fillPlantPot(player, patch, state, id);
-    else player.sendMessage("Nothing interesting happens.");
+    } else if (id === Data.itemId("Empty plant pot") || id === Data.itemId("Plant pot")) {
+        // "Plant pot" (5356) is an unused cache item that planting a sapling used to return here: saves may still hold some.
+        fillPlantPot(player, patch, state, id);
+    } else player.sendMessage("Nothing interesting happens.");
     syncPatch(player, patch);
 }
 function itemOnItem(event) {
@@ -1423,6 +1438,10 @@ function automaticHarvest(player, patch, state, expectedLives = state.lives) {
         plantExperiencePending: true };
     syncAutomaticPatch(player, patch);
     if (usedSeed) Vault.refreshOpen(player);
+    // Live (rsprox 227/910264): the relic's line, when the seed was kept, then the Leprechaun's, both spam, on the replant's tick.
+    if (typeof rules.message === "string") spam(player, rules.message);
+    const planted = core.ItemDefinition.forId(stock.id)?.getName?.();
+    if (planted) spam(player, `The Leprechaun planted your ${planted}.`);
 }
 
 function advanceFarm(player, now = Date.now()) {
@@ -1559,16 +1578,18 @@ function advanceTime(event) {
     event.handledBy.push("Farming");
 }
 /**
- * "farming:growth-clock" { player, at, weeds, nextAt, period }: answered with the first of the player's growth
- * ticks after `at` and the time between them. Crops another plugin grows grow on this same clock: the Varrock
+ * "farming:growth-clock" { player, at, weeds, minutes, nextAt, period }: answered with the first of the player's
+ * growth ticks after `at` and the time between them. Crops another plugin grows grow on this same clock: the Varrock
  * palace garden of Garden of Tranquillity advanced on the ticks the player's allotments did (RSProx
  * GardenOfTraquility ticks 4684, 5678, 6186). `weeds` keeps OSRS's speed, as the patches' own weeds do.
+ * `minutes` asks for a longer cycle on the same grid and player offset (Brewing's 640 minutes, the hardwood
+ * trees' cycle); left out, it is the five-minute tick.
  * Store `nextAt` and step it by `period`, as patches do with theirs, so "agent:advance-time" can shift it.
  */
 function growthClock(request) {
     const { player, at } = request;
     if (!player || !Number.isFinite(at)) return;
-    const minutes = Data.FORMULAS.growth.tickMinutes;
+    const minutes = Number.isFinite(request.minutes) && request.minutes > 0 ? request.minutes : Data.FORMULAS.growth.tickMinutes;
     const { offset } = farmFor(player);
     request.period = request.weeds ? minutes * Model.MINUTE : Model.growthDuration(minutes);
     request.nextAt = Model.nextGrowth(at, minutes, offset, request.weeds ? 1 : undefined);
@@ -1582,7 +1603,6 @@ function login(event) {
     const { player } = event;
     for (const state of Object.values(farmFor(player).patches)) state.hesporiFight = false;
     RENDERED.delete(player);
-    if (player.isPlayerBot?.() === true) return;
     // Advance offline growth first: automatic cycles belong to the new online epoch.
     tracked.delete(player);
     cancelAuto(player);

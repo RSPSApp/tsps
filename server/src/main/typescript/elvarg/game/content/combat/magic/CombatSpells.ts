@@ -80,6 +80,7 @@ type GraspBind = { chance: number; ticks: number; bound: number; unbound: number
 /** Grasp binds rolled at the cast, applied when each hit lands (first in, first out). */
 const pendingBinds = new WeakMap<Mobile, boolean[]>();
 
+/** Wiki (the Grasp and Demonbane spell pages): Arceuus combat spells cast in 5 ticks, as the other books' do. */
 class CombatArceuusSpell extends CombatNormalSpell {
     constructor(
         options: CombatNormalSpellOptions,
@@ -126,10 +127,6 @@ class CombatArceuusSpell extends CombatNormalSpell {
         return MagicSpellbook.ARCEUUS;
     }
 
-    public getAttackSpeed(): number {
-        return 4;
-    }
-
     /**
      * Wiki (demonbane spells, which only demons can be hit with): +20% accuracy; with Mark of Darkness
      * +40% accuracy and +25% damage, doubled to +80% and +50% with a purging staff.
@@ -168,10 +165,6 @@ class CombatArceuusSpell extends CombatNormalSpell {
 class CombatArceuusEffectSpell extends CombatEffectSpell {
     public getSpellbook(): MagicSpellbook {
         return MagicSpellbook.ARCEUUS;
-    }
-
-    public getAttackSpeed(): number {
-        return 4;
     }
 }
 
@@ -242,6 +235,29 @@ const DEMONBANE_ANIMATION = 8977;
 
 /** Capture (Undead Grasp): the target's graphic is sent with the cast, 30 cycles on. */
 const GRASP_IMPACT_DELAY = 30;
+
+const getMagicCombatMethod = lazyRequire(() =>
+    require("../method/impl/MagicCombatMethod").MagicCombatMethod as typeof import("../method/impl/MagicCombatMethod").MagicCombatMethod);
+
+/**
+ * An Ancient spell's travel projectile, as live sends it (RSProx: every Ancient spell cast on ankous, and 313 of
+ * 313 Ice Barrage casts at up to 10 tiles): launched at cycle 51 and landing with the impact graphic
+ * (MagicCombatMethod.ancientLandingCycle; NPC casters keep the legacy 46 + 10 a tile), angle 16, progress 64, from
+ * height 43 to 0 (31 for the Smoke spells). PacketSender sends heights x4: live's 172 and 124 on the wire, so the
+ * Smoke arc is the legacy 43 to 31. A rush or blitz flies from the caster; a burst or barrage falls on
+ * the primary target, from its south-west tile to its centre (Projectile.fallingOn). Blood Rush, Ice Blitz, Shadow and Blood Burst and Shadow and Blood
+ * Barrage send none.
+ */
+function ancientTravel(spell: () => CombatSpell, projectileId: number, fromTarget: boolean, endHeight: number) {
+    return (cast: Mobile, castOn: Mobile): Projectile => {
+        const to = Projectile.centreOf(castOn);
+        const landing = getMagicCombatMethod().ancientLandingCycle(cast, castOn, spell())
+            ?? Projectile.LEGACY_MAGIC_END_BASE + Projectile.flightDistance(Projectile.centreOf(cast), to, castOn) * 10;
+        return fromTarget
+            ? Projectile.fallingOn(cast, castOn, projectileId, 51, landing, 43, endHeight)
+            : Projectile.createProjectile(cast, castOn, projectileId, 51, landing, 43, endHeight);
+    };
+}
 
 const getCombatFactory = lazyRequire(() =>
     require("../CombatFactory").CombatFactory as typeof import("../CombatFactory").CombatFactory);
@@ -1735,8 +1751,8 @@ export class CombatSpells {
         () => { return null; },
         (cast: Mobile, castOn: Mobile, damage: number, multiplier: number) => { if (Misc.getRandom(7) === 0) { getCombatFactory().poisonEntity(castOn, Math.floor(10 * multiplier)); } },
         () => { return 0; },
-        (cast: Mobile, castOn: Mobile) => { return Projectile.createProjectile(cast, castOn, 384, 0, 20, 43, 31); },
-        () => { return new Graphic(385); },
+        ancientTravel(() => CombatSpells.SMOKE_RUSH, 384, false, 31),
+        () => Graphic.atHeight(385, GraphicHeight.SPELL_IMPACT),
         () => { return 13; },
         () => { return 30; },
         () => { return [new Item(556, 1), new Item(554, 1), new Item(562, 2), new Item(560, 2)]; },
@@ -1760,7 +1776,7 @@ export class CombatSpells {
             }
         },
         () => { return 0; },
-        (cast: Mobile, castOn: Mobile) => { return Projectile.createProjectile(cast, castOn, 378, 0, 20, 43, 31); },
+        ancientTravel(() => CombatSpells.SHADOW_RUSH, 378, false, 0),
         () => { return new Graphic(379); },
         () => { return 14; },
         () => { return 31; },
@@ -1773,12 +1789,14 @@ export class CombatSpells {
         cast.heal(Math.floor(damage * 0.25));
     }
 
+    // The Blood spells heal a quarter of `damage`, the roll before the target's health cut it
+    // (CombatSpell.wouldHaveDealt; Wiki, Blood spells), once for each target the spell hits.
     public static BLOOD_RUSH = new CombatAncientSpellExtend(
         () => { return new Animation(1978); },
         () => { },
         (cast: Mobile, castOn: Mobile, damage: number, multiplier: number) => { cast.heal(Math.floor(damage * (0.25 * multiplier))); },
         () => { return 0; },
-        (cast: Mobile, castOn: Mobile) => { return Projectile.createProjectile(cast, castOn, 372, 0, 20, 43, 31); },
+        () => null,
         () => { return new Graphic(373); },
         () => { return 15; },
         () => { return 33; },
@@ -1799,7 +1817,7 @@ export class CombatSpells {
         () => { },
         (cast: Mobile, castOn: Mobile, damage: number, multiplier: number) => { getCombatFactory().freezeTicks(castOn, Math.floor(8 * multiplier), null, cast, "ice"); },
         () => { return 0; },
-        (cast: Mobile, castOn: Mobile) => { return Projectile.createProjectile(cast, castOn, 360, 0, 20, 43, 31); },
+        ancientTravel(() => CombatSpells.ICE_RUSH, 360, false, 0),
         () => { return new Graphic(361); },
         () => { return 16; },
         () => { return 34; },
@@ -1819,8 +1837,8 @@ export class CombatSpells {
         () => { },
         (cast: Mobile, castOn: Mobile, damage: number, multiplier: number) => { if (Misc.getRandom(7) === 0) { getCombatFactory().poisonEntity(castOn, Math.floor(10 * multiplier)); } },
         () => { return 1; },
-        () => { return null; },
-        () => { return new Graphic(389); },
+        ancientTravel(() => CombatSpells.SMOKE_BURST, 388, true, 31),
+        () => Graphic.atHeight(389, GraphicHeight.SPELL_IMPACT),
         () => { return 17; },
         () => { return 36; },
         () => { return [new Item(556, 2), new Item(554, 2), new Item(562, 4), new Item(560, 2)]; },
@@ -1848,7 +1866,7 @@ export class CombatSpells {
             }
         },
         () => { return 1; },
-        () => { return null; },
+        () => null,
         () => { return new Graphic(382); },
         () => { return 18; },
         () => { return 37; },
@@ -1864,7 +1882,7 @@ export class CombatSpells {
         () => { return null; },
         (cast: Mobile, castOn: Mobile, damage: number, multiplier: number) => { cast.heal(Math.floor(damage * (0.25 * multiplier))); },
         () => { return 1; },
-        () => { return null; },
+        () => null,
         () => { return new Graphic(376); },
         () => { return 21; },
         () => { return 39; },
@@ -1880,7 +1898,7 @@ export class CombatSpells {
         () => { },
         (cast: Mobile, castOn: Mobile, damage: number, multiplier: number) => { getCombatFactory().freezeTicks(castOn, Math.floor(16 * multiplier), null, cast, "ice"); },
         () => { return 1; },
-        () => { return null; },
+        ancientTravel(() => CombatSpells.ICE_BURST, 366, true, 0),
         () => { return new Graphic(363) },
         () => { return 22; },
         () => { return 40; },
@@ -1902,8 +1920,8 @@ export class CombatSpells {
         () => { return null; },
         (cast: Mobile, castOn: Mobile, damage: number, multiplier: number) => { if (Misc.getRandom(7) === 0) { getCombatFactory().poisonEntity(castOn, Math.floor(20 * multiplier)); } },
         () => { return 0; },
-        (cast: Mobile, castOn: Mobile) => { return Projectile.createProjectile(cast, castOn, 386, 0, 20, 43, 31); },
-        () => { return new Graphic(387) },
+        ancientTravel(() => CombatSpells.SMOKE_BLITZ, 386, false, 31),
+        () => Graphic.atHeight(387, GraphicHeight.SPELL_IMPACT),
         () => { return 23; },
         () => { return 42; },
         () => { return [new Item(556, 2), new Item(554, 2), new Item(565, 2), new Item(560, 2)]; },
@@ -1931,7 +1949,7 @@ export class CombatSpells {
             }
         },
         () => { return 0; },
-        (cast: Mobile, castOn: Mobile) => { return Projectile.createProjectile(cast, castOn, 380, 0, 20, 43, 31); },
+        ancientTravel(() => CombatSpells.SHADOW_BLITZ, 380, false, 0),
         () => { return new Graphic(381) },
         () => { return 24; },
         () => { return 43; },
@@ -1947,7 +1965,7 @@ export class CombatSpells {
         () => { return null; },
         (cast: Mobile, castOn: Mobile, damage: number, multiplier: number) => { cast.heal(Math.floor(damage * (0.25 * multiplier))); },
         () => { return 0; },
-        (cast: Mobile, castOn: Mobile) => { return Projectile.createProjectile(cast, castOn, 374, 0, 20, 43, 31); },
+        ancientTravel(() => CombatSpells.BLOOD_BLITZ, 374, false, 0),
         () => { return new Graphic(375) },
         () => { return 25; },
         () => { return 45; },
@@ -1964,7 +1982,7 @@ export class CombatSpells {
         () => { return new Graphic(366, 124 as GraphicHeight); },
         (cast: Mobile, castOn: Mobile, damage: number, multiplier: number) => { getCombatFactory().freezeTicks(castOn, Math.floor(24 * multiplier), null, cast, "ice"); },
         () => { return 0; },
-        (cast: Mobile, castOn: Mobile) => { return null; },
+        () => null,
         () => { return new Graphic(367) },
         () => { return 26; },
         () => { return 46; },
@@ -1980,8 +1998,8 @@ export class CombatSpells {
         () => { return null; },
         (cast: Mobile, castOn: Mobile, damage: number, multiplier: number) => { if (Misc.getRandom(7) === 0) { getCombatFactory().poisonEntity(castOn, Math.floor(20 * multiplier)); } },
         () => { return 1; },
-        (cast: Mobile, castOn: Mobile) => { return null; },
-        () => { return new Graphic(391) },
+        ancientTravel(() => CombatSpells.SMOKE_BARRAGE, 390, true, 31),
+        () => Graphic.atHeight(391, GraphicHeight.SPELL_IMPACT),
         () => { return 27; },
         () => { return 48; },
         () => { return [new Item(556, 4), new Item(554, 4), new Item(565, 2), new Item(560, 4)]; },
@@ -2010,7 +2028,7 @@ export class CombatSpells {
             }
         },
         () => { return 1; },
-        (cast: Mobile, castOn: Mobile) => { return null; },
+        () => null,
         () => { return new Graphic(383) },
         () => { return 28; },
         () => { return 49; },
@@ -2026,7 +2044,7 @@ export class CombatSpells {
         () => { return null; },
         (cast: Mobile, castOn: Mobile, damage: number, multiplier: number) => { cast.heal(Math.floor(damage * (0.25 * multiplier))); },
         () => { return 1; },
-        (cast: Mobile, castOn: Mobile) => { return null; },
+        () => null,
         () => { return new Graphic(377) },
         () => { return 29; },
         () => { return 51; },
@@ -2043,7 +2061,7 @@ export class CombatSpells {
         () => { return null; },
         (cast: Mobile, castOn: Mobile, damage: number, multiplier: number) => { getCombatFactory().freezeTicks(castOn, Math.floor(32 * multiplier), null, cast, "ice"); },
         () => { return 1; },
-        (cast: Mobile, castOn: Mobile) => { return null; },
+        ancientTravel(() => CombatSpells.ICE_BARRAGE, 368, true, 0),
         () => { return new Graphic(369) },
         () => { return 30; },
         () => { return 52; },

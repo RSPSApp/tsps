@@ -36,7 +36,6 @@ Plugin: `server/plugins/skills/sailing/BarracudaTrials.Sailing.js`, with its uni
 | `Selection` | The rank selection (932). |
 | `Run` | Start, the per-tick HUD, out of bounds, completion, the reset button. |
 | `Supplies` | Lost supplies, picked up by sailing past (projectile 3497, sound 10703, XP). |
-| `Hazards` | Rapids, fetid pools, rocks. |
 | `StormClouds` | The Storm Tempor's 61 lightning clouds. |
 | `Tempor` | Rum: collect from the south boat, deliver to Ralph's. |
 | `Jubbly` | Balloon toads, outcrops and the jubblies' hops. |
@@ -84,6 +83,7 @@ varbits and interface packets. In short:
   same over two ticks.
 - **Tempor Tantrum**: rum shipments from the south boat to Ralph's, one at a time. 61 storm clouds
   grow, charge and strike twice ("A lightning strike reduces the speed of the boat!", 3-5 damage,
+  none to sails of full storm resistance,
   sound 10700 on the strike) and walk 1-4 tiles 19 ticks after growing.
 - **Jubbly Jive**: toads by rank (4/4/12/9); outcrop states 0 to 3; a jubbly moves one outcrop at
   a time, at least 11 ticks after its last hop and 2 after the toad lands, checked every 2 ticks; a
@@ -120,12 +120,13 @@ varbits and interface packets. In short:
   carried and banked pieces; a bank placeholder isn't owned.
 
 - Level, Regicide and skiff refusals, and the boat-part requirements: Tempor needs storm resistance
-  (sails) and an oak helm's rapid resistance, Jubbly a mahogany helm's, Gwenith the keel's
+  (sails) and an oak helm's rapid resistance, Jubbly a mahogany helm's and an inoculation station (Wiki), Gwenith the keel's
   crystal-flecked resistance. Ralph and Ros name the parts in their tips; the refusal texts are ours.
 - A locked rank's message in the selection.
 - Out of bounds: the captured warning, then the run ends after 17 ticks (10 seconds) outside.
-- Rapids: powerful and deadly rapids' extra (1.5 and 2 tiles a tick; only gentle and strong are
-  captured). A helm too weak takes 15 whatever the rapids' tier (one capture).
+- Rapids: deadly rapids' four stacks of speed, and the 15 powerful and deadly rapids take off a
+  boat whose helm is too weak (only gentle and strong are captured). The rapids and pools are the
+  whole sea's (`Rapids.Sailing.js`, [sailing.md](sailing.md)).
 - Storm clouds: a hit within 3 tiles of the boat's centre (live's hits were 2-7 tiles off it, the
   hull), the slow's length (5 ticks; half a tile a tick, live's most).
 - Portal reach (1 tile around the portal), the return exits never captured (the other portal of

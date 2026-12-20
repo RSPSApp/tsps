@@ -348,6 +348,7 @@ export class CombatSpecial {
         }
 
         if (player.isSpecialActivated()) {
+            if (selected.getTraits()?.homingTicks) player.getCombat().cancelPendingHoming();
             player.setSpecialActivated(false);
             CombatSpecial.updateBar(player);
         } else {
@@ -372,6 +373,8 @@ export class CombatSpecial {
                 }
 
                 const target = player.getCombat().getTarget();
+                const homingTicks = spec.getTraits()?.homingTicks;
+                if (!target && homingTicks && player.getCombat().tryHomeSpecial(homingTicks)) return;
                 if (target != null && CombatFactory.getMethod(player).type() == CombatType.MELEE) {
                     // The energy is drained where the special actually swings: a queued
                     // special pressed mid-cooldown stays lit and drains on the next

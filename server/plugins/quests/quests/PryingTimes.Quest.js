@@ -161,6 +161,8 @@ module.exports = function registerPryingTimesQuest(api) {
   // Message/action step ids whose side effects this plugin performs.
   const ACCEPTED_MESSAGE_ID = "nbTB-L";
   const ACCEPTED_AGAIN_MESSAGE_ID = "g6tGbJ";
+  const LOG_UPDATED_MESSAGE_ID = "tTzJQN";
+  const LOG_UPDATED_AGAIN_MESSAGE_ID = "6GZSFd";
   const THURGO_CROWBAR_ACTION_ID = "e2Ow6O";
   const GROG_TAKE_STOUT_MESSAGE_ID = "Gyue8X";
   const GROG_NO_SPACE_MESSAGE_ID = "e8ZLus";
@@ -409,12 +411,17 @@ module.exports = function registerPryingTimesQuest(api) {
       && completedTotal(player) > (Number(player.getAttribute(DELIVERY_BASELINE_ATTRIBUTE)) || 0);
   }
 
-  /** Steve writes the task into the captain's log. */
+  /**
+   * Steve writes the task into the captain's log. rsprox 235/03455 tick 512 (normal world): the
+   * task-slot varbit and "You have accepted..." arrive with the log box, before his last line.
+   */
   function writeSteveLog(player) {
     if (!assignDeliveryTask(player)) {
       player.sendMessage("You can't take on any more port tasks right now.");
       return;
     }
+    const task = portTasks.taskById(DELIVERY_TASK_ID);
+    player.sendMessage(`You have accepted the ${portTasks.blue(task.name)} port task.`);
     player.setAttribute(STEVE_LOG_ATTRIBUTE, true);
     player.setAttribute(DELIVERY_ASSIGNED_ATTRIBUTE, true);
     player.setAttribute(DELIVERY_BASELINE_ATTRIBUTE, completedTotal(player));
@@ -473,7 +480,15 @@ module.exports = function registerPryingTimesQuest(api) {
     switch (stepId) {
       case ACCEPTED_MESSAGE_ID:
       case ACCEPTED_AGAIN_MESSAGE_ID:
-        if (isSteve(npcId)) writeSteveLog(player);
+        // Already sent with the log box (writeSteveLog); the Wiki lists it after Steve's last line.
+        if (isSteve(npcId)) event.handled = true;
+        return;
+      case LOG_UPDATED_MESSAGE_ID:
+      case LOG_UPDATED_AGAIN_MESSAGE_ID:
+        // rsprox 3455 tick 512: the task is written as the line is shown beside the full captain's log (31986).
+        if (!isSteve(npcId)) return;
+        writeSteveLog(player);
+        event.box = { items: [FULL_CAPTAINS_LOG_ITEM_ID] };
         return;
       case THURGO_CROWBAR_ACTION_ID:
         if (npcId !== THURGO_NPC_ID) return;

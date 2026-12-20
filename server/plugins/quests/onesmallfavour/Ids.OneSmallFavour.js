@@ -30,8 +30,9 @@ module.exports = function createIds(core) {
     // 7516/7517 talk and glider forms; 10445-10451 the same pilot on pilot_multinpc_var.
     GNORMADIUM: new Set([N.GNORMADIUM_AVLAFRIM, N.GNORMADIUM_AVLAFRIM_2, N.GNORMADIUM_AVLAFRIM_3, N.GNORMADIUM_AVLAFRIM_4,
       N.GNORMADIUM_AVLAFRIM_5, N.GNORMADIUM_AVLAFRIM_6, N.GNORMADIUM_AVLAFRIM_7, N.GNORMADIUM_AVLAFRIM_8, 1359]), // 1359: the spawn's parent (t4422)
-    // 1470 is the nameless parent spawned in the Feldip Hills (varp 293 picks the form).
-    RANTZ: new Set([1470, N.RANTZ_2, N.RANTZ_3, N.RANTZ_4, N.RANTZ]),
+    // 1470 is the nameless parent spawned in the Feldip Hills. Varp 293 picks the form: 14793, or 14794 once Big Chompy
+    // Bird Hunting is complete (65).
+    RANTZ: new Set([1470, N.RANTZ_2, N.RANTZ_3, N.RANTZ_4, N.RANTZ, N.RANTZ_5]),
     SLAGILITH: N.SLAGILITH, // 1362
     ROCK_PILE: N.ROCK_PILE, // 1363, slagilith_hybernate: the world spawn at 2620,9836
     SLAGILITH_BIRTH: N.SLAGILITH_2, // 1364, slagilith_birth (t5452)

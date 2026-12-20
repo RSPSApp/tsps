@@ -1,4 +1,6 @@
 import * as assert from "node:assert/strict";
+import { CachePipeline } from "../src/main/typescript/elvarg/game/cache/CachePipeline";
+import { Combat } from "../src/main/typescript/elvarg/game/content/combat/Combat";
 import { CombatFactory } from "../src/main/typescript/elvarg/game/content/combat/CombatFactory";
 import { CombatType } from "../src/main/typescript/elvarg/game/content/combat/CombatType";
 import { FightType } from "../src/main/typescript/elvarg/game/content/combat/FightType";
@@ -23,6 +25,7 @@ function run(combatType: CombatType, skillIndices: number[], damage: number, pre
         getTotalDamage: () => damage,
         getSkills: () => skillIndices,
         getCombatType: () => combatType,
+        getCombatMethod: () => ({ splitsDefensiveMagicExperience: () => true }),
         isAccurate: () => true,
     };
     CombatFactory.rewardExp(player as any, hit as any);
@@ -78,8 +81,11 @@ assert.equal(run(CombatType.MELEE, [index(Skill.ATTACK)], 0).length, 0);
 // Combat style buttons send their cache slot (varp 43); the weapon's fight
 // types come from data/definitions/item-combat-styles.json (cache dbtable 78).
 const clickStyle = (weapon: WeaponInterfaces, slot: number, combatType: CombatType = CombatType.MELEE): number[] => {
+    const attributes = new Map();
     const player: any = {
         fightType: FightType.UNARMED_KICK,
+        getAttribute: (key: string) => attributes.get(key),
+        setAttribute: (key: string, value: unknown) => attributes.set(key, value),
         getWeapon: () => weapon,
         getFightType(): FightType {
             return this.fightType;
@@ -88,21 +94,29 @@ const clickStyle = (weapon: WeaponInterfaces, slot: number, combatType: CombatTy
             this.fightType = type;
         },
         getEquipment: () => ({ hasStaffEquipped: () => weapon === WeaponInterfaces.STAFF }),
-        getCombat: () => ({ getAutocastSpell: () => null }),
+        getCombat: () => combat,
         getPacketSender: () => ({ sendConfig() { return this; }, sendVarbit() { return this; } }),
     };
+    const combat = new Combat(player);
     assert.equal(WeaponInterfaceManager.changeCombatStyle(player, slot), true);
     return player.getFightType().getStyle().skill(combatType);
 };
 
-// Regression: unarmed Block sits on cache slot 3 and must train Defence.
-assert.deepEqual(clickStyle(WeaponInterfaces.UNARMED, 3), [index(Skill.DEFENCE)]);
-assert.deepEqual(clickStyle(WeaponInterfaces.WARHAMMER, 3), [index(Skill.DEFENCE)]);
-assert.deepEqual(clickStyle(WeaponInterfaces.STAFF, 3), [index(Skill.DEFENCE)]);
-// Shared styles train Attack, Strength and Defence.
-assert.deepEqual(clickStyle(WeaponInterfaces.SCIMITAR, 2), [index(Skill.ATTACK), index(Skill.STRENGTH), index(Skill.DEFENCE)]);
-assert.deepEqual(clickStyle(WeaponInterfaces.WHIP, 1), [index(Skill.ATTACK), index(Skill.STRENGTH), index(Skill.DEFENCE)]);
-// Longrange splits Ranged and Defence.
-assert.deepEqual(clickStyle(WeaponInterfaces.SHORTBOW, 3, CombatType.RANGED), [index(Skill.RANGED), index(Skill.DEFENCE)]);
+async function verifyStyles(): Promise<void> {
+    await CachePipeline.initialize();
+    // Regression: unarmed Block sits on cache slot 3 and must train Defence.
+    assert.deepEqual(clickStyle(WeaponInterfaces.UNARMED, 3), [index(Skill.DEFENCE)]);
+    assert.deepEqual(clickStyle(WeaponInterfaces.WARHAMMER, 3), [index(Skill.DEFENCE)]);
+    assert.deepEqual(clickStyle(WeaponInterfaces.STAFF, 3), [index(Skill.DEFENCE)]);
+    // Shared styles train Attack, Strength and Defence.
+    assert.deepEqual(clickStyle(WeaponInterfaces.SCIMITAR, 2), [index(Skill.ATTACK), index(Skill.STRENGTH), index(Skill.DEFENCE)]);
+    assert.deepEqual(clickStyle(WeaponInterfaces.WHIP, 1), [index(Skill.ATTACK), index(Skill.STRENGTH), index(Skill.DEFENCE)]);
+    // Longrange splits Ranged and Defence.
+    assert.deepEqual(clickStyle(WeaponInterfaces.SHORTBOW, 3, CombatType.RANGED), [index(Skill.RANGED), index(Skill.DEFENCE)]);
+    console.info("combat xp smoke passed");
+}
 
-console.info("combat xp smoke passed");
+verifyStyles().catch((error) => {
+    console.error(error);
+    process.exitCode = 1;
+});

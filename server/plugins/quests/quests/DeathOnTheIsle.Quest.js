@@ -679,7 +679,7 @@ module.exports = function registerDeathOnTheIsleQuest(api) {
   }
 
   function syncSpawns(player) {
-    if (!player || player.isPlayerBot?.() === true) return;
+    if (!player) return;
     const tracked = trackedNpcs.get(player) ?? new Map();
     trackedNpcs.set(player, tracked);
     const wanted = new Map(desiredSpawns(player).map((spawn) => [spawn.key, spawn]));

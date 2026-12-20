@@ -2,6 +2,7 @@
 
 const { api, Animation, CountdownTask, Flag, GameObject, Item, Location, Skill, TaskManager } = require("./Core.Construction");
 const Ids = require("./Ids.Construction");
+const { actionExperience } = require("../SkillActions");
 const Data = require("./Data.Construction");
 const House = require("./House.Construction");
 const CarpenterOutfit = require("./CarpenterOutfit.Construction");
@@ -95,7 +96,8 @@ function makeFlatpack(player, bench, buildable) {
 function finishFlatpack(player, bench, buildable, materials, ticks) {
   House.useMaterials(player, buildable, materials);
   workAtStool(player, bench);
-  player.getSkillManager().addExperiences(Skill.CONSTRUCTION, CarpenterOutfit.withBonus(player, buildable.experience));
+  player.getSkillManager().addExperiences(Skill.CONSTRUCTION,
+    actionExperience(api, player, "CONSTRUCTION", null, CarpenterOutfit.withBonus(player, buildable.experience)));
   pending.set(player, [...(pending.get(player) ?? []), FLATPACK_OF.get(buildable.key)]);
   // Keyed to its own object: nothing that cancels the player's tasks may lose a flatpack already paid for.
   TaskManager.submit(new CountdownTask({}, ticks, () => deliverFlatpacks(player, 1)));

@@ -34,10 +34,16 @@ input stack invalidates payment. The complete result is planned in a separate in
 before being committed, so insufficient space and overflowing stacks cannot lose inputs
 or drop outputs. Closing or logging out discards the preview and leaves the inputs held.
 
-The server chooses uniformly among valid unordered combinations of one to four output
-discs for the input value, including equivalent shapes and unchanged offers. Combinations
-are cached by value. This supplies random rerollable exchanges; the exact retail
-combination probabilities and generation formula have not been established.
+Each Exchange press draws a new offer, as in rev 243 recordings 923400, 922103, 921319
+and 923583 (180 presses, each matching). While more than 4 points remain, the machine
+draws one of the values a disc has between half the remaining points plus one (rounded
+up) and all of them, then one of that value's discs (red to violet, never the yellow
+circle). The last 1-4 points are always the same disc: red circle, orange circle, red
+triangle, green circle. So 9 points come back as a yellow triangle, orange square and red
+circle, violet circle and orange circle, or a 6 (indigo circle or orange triangle) and red
+triangle, and a violet pentagon can come back unchanged. The varps sent with each press
+(`eyeglo_temp1` holding the remaining points, `eyeglo_maxloops2` counting draws) trace
+these steps; the script itself is inferred from them, not read.
 
 ## Verification and remaining scope
 

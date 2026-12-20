@@ -241,7 +241,7 @@ function skillsOf(requirements: string): Array<{ skill: string; level: number }>
 interface CacheTask { category: number; area: number }
 
 /** A row of the cache's own list, by position: what the client shows for it. */
-interface CacheListRow { position: number; name: string; description: string; tier: number; area: number; category: number; inLeague: boolean }
+interface CacheListRow { position: number; rowId: number; name: string; description: string; tier: number; area: number; category: number; inLeague: boolean }
 
 /** The cache's own task list in position order (enum 5950 -> table 118 rows). */
 function cacheList(): CacheListRow[] {
@@ -252,7 +252,7 @@ function cacheList(): CacheListRow[] {
     if (!row || row.tableId !== TASK_TABLE) throw new Error(`Enum ${TASK_ENUM} position ${position} is not a row of table ${TASK_TABLE}`);
     const column = (id: number) => row.columns.get(id)?.[0];
     list.push({
-      position, name: String(column(COLUMNS.name) ?? ""), description: String(column(COLUMNS.description) ?? ""),
+      position, rowId: rowId as number, name: String(column(COLUMNS.name) ?? ""), description: String(column(COLUMNS.description) ?? ""),
       tier: Number(column(COLUMNS.difficulty) ?? TABLE_DEFAULT), area: Number(column(COLUMNS.area) ?? TABLE_DEFAULT),
       category: Number(column(COLUMNS.category) ?? TABLE_DEFAULT), inLeague: Number(column(COLUMNS.inCurrentLeague) ?? 0) === 1,
     });
@@ -2237,17 +2237,16 @@ function deriveTrigger(fullName: string, rawDescription: string, names: Names, w
     if (hat !== undefined) return { trigger: { kind: "equip", items: [hat] } };
   }
   // "Equip N unique Echo Item(s)": that many different ones of the echo items over time (they share
-  // slots - the three Virtus and the Ahrim's pieces, the weapons - so they are collected). The names
-  // are the cache's own "echo ..." items and Demonic Pacts' ten echo uniques. One echo item's charge
-  // states ("Echo ahrim's hood 100", ... "0", "(uncharged)") are one item, so they are one unit.
+  // slots, so they are collected). The items are the ones the league's echo bosses drop, as the Wiki
+  // lists them (Demonic Pacts League/Echo bosses and echo equipment). An item merely named "Echo ..."
+  // is not one: Echo boots are the Fortis Colosseum's, and the Echo axe, pickaxe and harpoon, Echo
+  // venator bow and Echo Virtus and Ahrim's robes are Raging Echoes items, never echo drops in
+  // Demonic Pacts.
   if ((match = /^Equip (one|two|three|four|\d+) unique Echo Items?$/i.exec(name))) {
     const words: Record<string, number> = { one: 1, two: 2, three: 3, four: 4 };
     const count = words[match[1].toLowerCase()] ?? Number(match[1]);
     const uniques = leagueType === 5 ? ["Drygore blowpipe", "Amulet of the monarchs", "Emperor ring", "Devil's element", "Crystal blessing", "Gloves of the Damned", "The dogsword", "Thunder khopesh", "Thousand-dragon ward", "Nature's reprisal", "Sunlight spear", "Sunlit bracers"] : ["Infernal tecpatl", "Fang of the hound", "Shadowflame quadrant", "Devil's element", "Nature's recurve", "V's helm", "King's barrage", "Lithic sceptre", "Drygore blowpipe", "Crystal blessing"];
-    const base = (item: string) => item.replace(/ \d+$/, "").replace(/ \(uncharged\)$/i, "").toLowerCase();
-    const grouped = new Map<string, string[]>();
-    for (const item of new Set([...items.values()].filter((item) => leagueType !== 5 && /^echo /i.test(item) && wornItemOf(item, items)))) grouped.set(base(item), (grouped.get(base(item)) ?? []).concat(item));
-    const worn: Array<string | string[]> = [...grouped.values()].map((forms) => (forms.length === 1 ? forms[0] : forms));
+    const worn: string[] = [];
     for (const unique of uniques) { const item = wornItemOf(unique, items); if (item) worn.push(item); }
     if (worn.length >= count) return { trigger: { kind: "equip-count", items: worn, count } };
   }
@@ -2531,13 +2530,16 @@ function eraTasksOf(league: League, era: EraLeague, wikiRows: WikiRow[]): EraTas
 /**
  * The tasks of the league the cache carries, in its list's order: the cache row gives the name,
  * description, tier, area and category; the Wiki row of the same id (= position) the requirements,
- * the pact flag and the fuller description the trigger is derived from. A row the cache marks as not in this league is left out; every task must have
- * its Wiki row, and every Wiki row its task.
+ * the pact flag and the fuller description the trigger is derived from. A row the cache marks as not in this league is left out, and so is a
+ * row the Wiki has no row for (reported); every Wiki row must have its task.
  */
 /** The cache league's tasks no rule maps, with the description the rules read (`--unmapped <file>`). */
 const unmappedRows: string[] = [];
 
-function cacheLeagueTasks(league: League, wikiRows: WikiRow[], names: Names, report: string[]): Task[] {
+/** A cache task row the league never had (no Wiki row): the client is sent it as not in this league. */
+interface HiddenRow { position: number; rowId: number; name: string }
+
+function cacheLeagueTasks(league: League, wikiRows: WikiRow[], names: Names, report: string[]): { tasks: Task[]; hidden: HiddenRow[] } {
   const wikiById = new Map<number, WikiRow>();
   for (const row of wikiRows) {
     if (wikiById.has(row.id)) throw new Error(`${league.key}: Wiki id ${row.id} is on two rows`);
@@ -2546,10 +2548,15 @@ function cacheLeagueTasks(league: League, wikiRows: WikiRow[], names: Names, rep
   const tasks: Task[] = [];
   const renamed: string[] = [];
   const skipped: string[] = [];
+  const hidden: HiddenRow[] = [];
   for (const row of cacheList()) {
     if (!row.inLeague) { skipped.push(`${row.position} "${row.name}"`); continue; }
     const wiki = wikiById.get(row.position);
-    if (!wiki) throw new Error(`${league.key}: no Wiki row has id ${row.position} ("${row.name}")`);
+    // A row the Wiki's list doesn't have is not one of the league's tasks as players had them: rev 243
+    // adds position 1593 "Reach Level 99 Sailing" to the list though the league had no Sailing (no
+    // Demonic Pacts task mentions it, and the league is over), the next league's. It is left out,
+    // reported, and listed as `hiddenRows` so the client's list hides it too (Catalog.LeagueTasks).
+    if (!wiki) { hidden.push({ position: row.position, rowId: row.rowId, name: row.name }); continue; }
     wikiById.delete(row.position);
     if (!TIER_NAMES[row.tier]) throw new Error(`${league.key}: position ${row.position} has tier ${row.tier}`);
     if (plain(wiki.name).toLowerCase() !== row.name.toLowerCase()) renamed.push(`${row.position}: Wiki "${plain(wiki.name)}", cache "${row.name}"`);
@@ -2572,7 +2579,8 @@ function cacheLeagueTasks(league: League, wikiRows: WikiRow[], names: Names, rep
   }
   if (renamed.length) report.push(`${league.key}: named as the cache has them: ${renamed.join("; ")}`);
   if (skipped.length) report.push(`${league.key}: cache rows not in this league: ${skipped.join("; ")}`);
-  return tasks;
+  if (hidden.length) report.push(`${league.key}: cache rows with no Wiki row, left out and hidden from the client's list: ${hidden.map((row) => `${row.position} "${row.name}"`).join("; ")}`);
+  return { tasks, hidden };
 }
 
 function summarise(league: League, tasks: Task[], duplicateWikiIds: string[], unmapped: string[], report: string[]) {
@@ -2755,7 +2763,7 @@ function homesOf(wikitext: string): string[] {
 
 /** A Wiki page by its title, following a redirect; saved as <dir>/<kind>/<title>.wikitext like the task pages. */
 async function wikiPageOf(kind: string, page: string, options: { from?: string; save?: string }): Promise<string> {
-  const file = `${page.replace(/ /g, "_").replace(/\//g, "_")}.wikitext`;
+  const file = `${fileSafe(page.replace(/ /g, "_").replace(/\//g, "_"))}.wikitext`;
   if (options.from && (!options.save || fs.existsSync(path.join(options.from, kind, file)))) return fs.readFileSync(path.join(options.from, kind, file), "utf8");
   let title = page;
   let text = "";
@@ -2778,7 +2786,7 @@ async function wikiPageOf(kind: string, page: string, options: { from?: string; 
  * equipment's Crystal armour heading) is that section, so the page's other tables are not the set.
  */
 async function setPageOf(page: string, options: { from?: string; save?: string }): Promise<string> {
-  const file = `${page.replace(/ /g, "_").replace(/\//g, "_")}.wikitext`;
+  const file = `${fileSafe(page.replace(/ /g, "_").replace(/\//g, "_"))}.wikitext`;
   if (options.from && (!options.save || fs.existsSync(path.join(options.from, "sets", file)))) return fs.readFileSync(path.join(options.from, "sets", file), "utf8");
   let title = page;
   let section: string | null = null;
@@ -2799,14 +2807,19 @@ async function setPageOf(page: string, options: { from?: string; save?: string }
   return text;
 }
 
+/** A page title as a saved file's name: the characters Windows refuses in one ("Guide:Raging_Echoes_League/..."). */
+function fileSafe(name: string): string {
+  return name.replace(/[:*?"<>|]/g, "_");
+}
+
 /** A place's Wiki page, saved as <dir>/places/<page>.wikitext like the task pages. */
 async function placePageOf(page: string, options: { from?: string; save?: string }): Promise<string> {
-  if (options.from && (!options.save || fs.existsSync(path.join(options.from, "places", `${page}.wikitext`)))) return fs.readFileSync(path.join(options.from, "places", `${page}.wikitext`), "utf8");
+  if (options.from && (!options.save || fs.existsSync(path.join(options.from, "places", `${fileSafe(page)}.wikitext`)))) return fs.readFileSync(path.join(options.from, "places", `${fileSafe(page)}.wikitext`), "utf8");
   const url = `https://oldschool.runescape.wiki/w/${encodeURIComponent(page).replace(/%2F/g, "/")}?action=raw`;
   const text = await wikiText(url);
   if (options.save) {
-    fs.mkdirSync(path.dirname(path.join(options.save, "places", `${page}.wikitext`)), { recursive: true });
-    fs.writeFileSync(path.join(options.save, "places", `${page}.wikitext`), text);
+    fs.mkdirSync(path.dirname(path.join(options.save, "places", `${fileSafe(page)}.wikitext`)), { recursive: true });
+    fs.writeFileSync(path.join(options.save, "places", `${fileSafe(page)}.wikitext`), text);
   }
   return text;
 }
@@ -2932,7 +2945,7 @@ async function main() {
   resolvePlaces();
 
   const output: Record<string, unknown> = {
-    $comment: "Generated by server/scripts/generate-league-tasks.ts (yarn generate:league-tasks) from the OSRS Wiki's Trailblazer_Reloaded_League/Tasks, Raging_Echoes_League/Tasks and Demonic_Pacts_League/Tasks pages, the rev 241 cache and each past league's own cache from the OpenRS2 Archive (`eraCache`); never edit by hand (docs/leagues.md, Tasks). A task's position in its league's list is its completion bit for the client (script 9470): its `position` where the league is `fromCache` (Demonic Pacts, whose list is the cache's own, in the cache's order; `pactTask` marks the tasks that award a pact point), else its index; saves hold the string ids (the Wiki name's slug). A league with an `eraCache` shows its tasks' name, description, category and area as that cache has them (`categorySource: \"era\"`); otherwise `category` is the cache's where the current league's task table (118) has the task by name, else a rule in the generator (`categorySource`). `points` are the league's tier points; `areas` the client's area enum (3412) ids by the Wiki's region names. `trigger` is a derived, verified award trigger (docs/leagues.md lists the kinds); tasks without one await a mapping in league-task-triggers.json.",
+    $comment: "Generated by server/scripts/generate-league-tasks.ts (yarn generate:league-tasks) from the OSRS Wiki's Trailblazer_Reloaded_League/Tasks, Raging_Echoes_League/Tasks and Demonic_Pacts_League/Tasks pages, the rev 241 cache and each past league's own cache from the OpenRS2 Archive (`eraCache`); never edit by hand (docs/leagues.md, Tasks). A task's position in its league's list is its completion bit for the client (script 9470): its `position` where the league is `fromCache` (Demonic Pacts, whose list is the cache's own, in the cache's order; `pactTask` marks the tasks that award a pact point; `hiddenRows` are its cache rows with no Wiki row, left out and sent to the client as not in this league), else its index; saves hold the string ids (the Wiki name's slug). A league with an `eraCache` shows its tasks' name, description, category and area as that cache has them (`categorySource: \"era\"`); otherwise `category` is the cache's where the current league's task table (118) has the task by name, else a rule in the generator (`categorySource`). `points` are the league's tier points; `areas` the client's area enum (3412) ids by the Wiki's region names. `trigger` is a derived, verified award trigger (docs/leagues.md lists the kinds); tasks without one await a mapping in league-task-triggers.json.",
     points: Object.fromEntries(LEAGUES.map((league) => [league.type, league.points])),
     tiers: TIER_NAMES.slice(1),
     categories: CATEGORY_NAMES,
@@ -2953,9 +2966,10 @@ async function main() {
   for (const league of LEAGUES) {
     const wikiRows = rows.get(league)!;
     if (league.fromCache) {
-      const tasks = cacheLeagueTasks(league, wikiRows, names, report);
+      const { tasks, hidden } = cacheLeagueTasks(league, wikiRows, names, report);
       (output.leagues as Record<string, unknown>)[league.type] = {
-        key: league.key, name: league.name, source: `https://oldschool.runescape.wiki/w/${league.page}`, fromCache: true, tasks,
+        key: league.key, name: league.name, source: `https://oldschool.runescape.wiki/w/${league.page}`, fromCache: true,
+        ...(hidden.length ? { hiddenRows: hidden } : {}), tasks,
       };
       summarise(league, tasks, [], [], report);
       continue;

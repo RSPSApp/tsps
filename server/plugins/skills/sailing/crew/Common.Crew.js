@@ -30,9 +30,10 @@ const VARBIT = Object.freeze({
 /**
  * Where a crewmate works (sailing_crew_slot_n_position), as client script 9031 numbers it:
  * the sails, the helm (or both, on a boat with combined navigation), hull repairs, and hotspot
- * n at 6 + n. Captured: 4 for a skiff's helm and sails, 10 for its hook on hotspot 4.
+ * n at 6 + n. Captured: 4 for a skiff's helm and sails, 10 for its hook on hotspot 4, and 1 for
+ * crew panicking in hazardous waters (hazards/Crew.Hazards.js).
  */
-const POSITION = Object.freeze({ IDLE: 0, SAILS: 2, HELM: 3, HELM_AND_SAILS: 4, REPAIRS: 5, HOTSPOT0: 6 });
+const POSITION = Object.freeze({ IDLE: 0, PANIC: 1, SAILS: 2, HELM: 3, HELM_AND_SAILS: 4, REPAIRS: 5, HOTSPOT0: 6 });
 
 /**
  * A crewmate's visibility varbit: at their recruit spot (not recruited), at the Pandemonium,

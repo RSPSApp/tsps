@@ -1,3 +1,4 @@
+import { recorder } from "../../common/debug/FrameRecorder";
 import type { OsrsClient } from "../../game/OsrsClient";
 import { VertexBuffer } from "../buffer/VertexBuffer";
 import { GEAR_TEXTURE_START } from "../../custom/items/GearVisualRegistry";
@@ -747,12 +748,15 @@ export class WorldResources {
             if (this.loadedTextureIds.has(id)) continue;
             const layer = this.textureIdIndexMap.get(id) ?? 0;
             if (layer <= 0 || layer >= this.textureLayerCount) continue;
+            const start = recorder ? performance.now() : 0;
             this.device.queue.writeTexture(
                 { texture: this.textureArray, origin: { x: 0, y: 0, z: layer } },
                 new Uint8Array(pixels.buffer, pixels.byteOffset, pixels.byteLength),
                 { bytesPerRow: TEXTURE_SIZE * 4, rowsPerImage: TEXTURE_SIZE },
                 { width: TEXTURE_SIZE, height: TEXTURE_SIZE, depthOrArrayLayers: 1 },
             );
+            recorder?.add("uploadMs", performance.now() - start);
+            recorder?.add("uploadBytes", pixels.byteLength);
             this.loadedTextureIds.add(id);
         }
     }

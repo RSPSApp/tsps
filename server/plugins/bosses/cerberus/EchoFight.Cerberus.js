@@ -267,7 +267,7 @@ class EchoFight {
       this.queueHit(new Common.core.PendingHit(this.npc, player, style("MELEE"), 0));
       return;
     }
-    // Magic has no animation of its own.
+    // Magic has no animation of its own, as the Leagues V recordings (2000490, 2000319) show.
     if (kind === "ranged") this.npc.performAnimation(new Animation(ids.seqs.ranged));
     const flight = data().projectiles[kind];
     const from = launchTile(this.npc, data().launch[kind], { x: at.getX(), y: at.getY() });

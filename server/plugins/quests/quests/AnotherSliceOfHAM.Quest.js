@@ -956,7 +956,6 @@ module.exports = function registerAnotherSliceOfHAMQuest(api) {
   }
 
   function handleLogin({ player }) {
-    if (player?.isPlayerBot?.() === true) return;
     migrateLegacyStage(player);
     syncQuestVarbits(player);
     refreshQuestList(player);
@@ -967,7 +966,6 @@ module.exports = function registerAnotherSliceOfHAMQuest(api) {
   }
 
   function handleProcess({ player }) {
-    if (player?.isPlayerBot?.() === true) return;
     if (stageOf(player) === STAGE.AMBUSH && !scenes.stateOf(player) && !player.getPrivateArea?.() && player.getHitpoints() > 0
       && player.getLocation().getZ() === 0 && within(VILLAGE_FIGHT_ZONE, player.getLocation())) {
       village.enterFight(player, player.getLocation());

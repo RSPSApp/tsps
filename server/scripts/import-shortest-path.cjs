@@ -53,6 +53,62 @@ const FIELDS = {
 };
 const COLUMNS = ["from", "to", "menu", "id", ...Object.values(FIELDS)];
 
+// Teleports that start anywhere and are cast, not clicked on the map: the standard, Ancient, Lunar and Arceuus spells and the home
+// teleports. Each row is a destination with what the cast needs (runes, level, quests, the spellbook's varbit) and the highest
+// Wilderness level it works from. Items, minigame and house teleports, and the destination networks, are not imported yet.
+const TELEPORT_FILES = { spells: "teleportation_spells.tsv", home: "teleportation_spells_home.tsv" };
+const TELEPORT_FIELDS = { ...FIELDS, "Wilderness level": "wilderness" };
+const TELEPORT_COLUMNS = ["to", ...Object.values(TELEPORT_FIELDS)];
+
+// The row's name is the spell the bot casts (`write.spellOnTarget(name)`, which resolves it by its cache name). Two kinds of row
+// have no such cast, and are skipped: a spell's other option ("Varrock Teleport: Grand Exchange", "Teleport to House (Outside)"),
+// chosen on the spellbook's right-click menu, which the SDK does not send; and a name cast from more than one spellbook ("Ape Atoll
+// Teleport", standard and Arceuus), whose cache name resolves to one of them only, so the other book's row would click a spell
+// that is not on its book. Of a shared name only the standard book's row (varbit 4070=0) is kept.
+const SPELL_OPTION = /: |\(.+\)$/;
+const spellbook = (varbits) => Number(/(?:^|;)4070=(\d+)/.exec(varbits ?? "")?.[1] ?? 0);
+
+function readTeleports(text, type, skipped) {
+  const lines = text.split(/\r?\n/);
+  const header = lines.find((line) => line.startsWith("# Destination"));
+  if (!header) throw new Error(`${type} has no "# Destination" header`);
+  const columns = header.slice(2).split("\t");
+  const cellsOf = (line) => { const cells = line.split("\t"); return (name) => (cells[columns.indexOf(name)] ?? "").trim(); };
+  const books = new Map(); // spell name -> spellbooks it is cast from
+  for (const line of lines) {
+    if (!line.trim() || line.startsWith("#")) continue;
+    const value = cellsOf(line), name = value("Display info");
+    if (name) books.set(name, (books.get(name) ?? new Set()).add(spellbook(value("Varbits"))));
+  }
+  const rows = [];
+  for (const line of lines) {
+    if (!line.trim() || line.startsWith("#")) continue;
+    const value = cellsOf(line);
+    const to = tile(value("Destination"));
+    if (!to || !value("Display info")) {
+      skipped.push(`${type}: ${line}`);
+      continue;
+    }
+    const name = value("Display info");
+    if (SPELL_OPTION.test(name)) {
+      skipped.push(`${type} (a spell option the SDK does not cast): ${line}`);
+      continue;
+    }
+    if (books.get(name).size > 1 && spellbook(value("Varbits")) !== 0) {
+      skipped.push(`${type} (the name is cast from another spellbook too): ${line}`);
+      continue;
+    }
+    const row = [to];
+    for (const [column, field] of Object.entries(TELEPORT_FIELDS)) {
+      const text = value(column);
+      row.push(!text ? null : field === "ticks" || field === "wilderness" ? Number(text) : text);
+    }
+    while (row.length && row.at(-1) === null) row.pop();
+    rows.push(row);
+  }
+  return rows;
+}
+
 function argValue(flag) {
   const index = process.argv.indexOf(flag);
   if (index >= 0 && (!process.argv[index + 1] || process.argv[index + 1].startsWith("--"))) {
@@ -117,11 +173,12 @@ function readItemGroups(text) {
 }
 
 function format(data) {
-  const { transports, ...head } = data;
+  const { transports, teleportColumns, teleports, ...head } = data;
   const top = JSON.stringify(head, null, 2).replace(/\n}$/, "");
-  const tables = Object.entries(transports).map(([type, rows]) =>
-    `    ${JSON.stringify(type)}: [\n${rows.map((row) => `      ${JSON.stringify(row)}`).join(",\n")}\n    ]`);
-  return `${top},\n  "transports": {\n${tables.join(",\n")}\n  }\n}\n`;
+  const tables = (groups) => Object.entries(groups).map(([type, rows]) =>
+    `    ${JSON.stringify(type)}: [\n${rows.map((row) => `      ${JSON.stringify(row)}`).join(",\n")}\n    ]`).join(",\n");
+  const tail = teleports ? `,\n  "teleportColumns": ${JSON.stringify(teleportColumns)},\n  "teleports": {\n${tables(teleports)}\n  }` : "";
+  return `${top},\n  "transports": {\n${tables(transports)}\n  }${tail}\n}\n`;
 }
 
 function exactKeys(value, keys) {
@@ -159,12 +216,14 @@ function moveCorrection(transports, correction, seen, targets, validTile) {
   return [[matches[0], COLUMNS.indexOf("from"), [...correction.newFrom]], [matches[0], COLUMNS.indexOf("to"), [...correction.newTo]]];
 }
 
-function applyCorrections(transports, input) {
+// `itemGroups` (the source's item-variations, when given): an items correction may name only those groups, numeric item ids or
+// UNLOCK_ names, so a misspelt group cannot leave a row nobody can cross.
+function applyCorrections(transports, input, itemGroups = null) {
   if (!exactKeys(input, ["version", "corrections"]) || input.version !== 1
       || !Array.isArray(input.corrections) || !input.corrections.length) {
     throw new Error("Malformed transport correction input");
   }
-  // A row takes at most one correction of each kind; moves also may not share a target.
+  // A row takes one move and at most one other correction (ticks, quest or items); moves also may not share a target.
   const seen = new Set();
   const moved = new Set();
   const targets = new Set();
@@ -178,11 +237,14 @@ function applyCorrections(transports, input) {
       updates.push(...moveCorrection(transports, correction, moved, targets, validTile));
       continue;
     }
+    // A duration (ticks), a quest, or the items a crossing takes: Shortest Path's "SHANTAY_PASS=1|COINS=5" lets 5 coins stand
+    // for the pass (bought from Shantay on the way), but the gate itself takes only a pass.
     const duration = Object.hasOwn(correction, "ticks");
-    const field = duration ? "ticks" : "quests";
-    const expected = duration ? correction.expectedTicks : correction.expectedQuest;
-    const replacement = duration ? correction.ticks : correction.quest;
-    const keys = duration ? ["expectedTicks", "ticks"] : ["expectedQuest", "quest"];
+    const items = Object.hasOwn(correction, "items");
+    const field = duration ? "ticks" : items ? "items" : "quests";
+    const expected = duration ? correction.expectedTicks : items ? correction.expectedItems : correction.expectedQuest;
+    const replacement = duration ? correction.ticks : items ? correction.items : correction.quest;
+    const keys = duration ? ["expectedTicks", "ticks"] : items ? ["expectedItems", "items"] : ["expectedQuest", "quest"];
     if (!exactKeys(correction, ["table", "from", "to", "menu", "id", ...keys])
         || !FILES.includes(`${correction.table}.tsv`)
         || !validTile(correction.from) || !validTile(correction.to)
@@ -194,6 +256,14 @@ function applyCorrections(transports, input) {
             || typeof replacement !== "string" || !replacement.trim())
         || replacement === expected) {
       throw new Error("Malformed transport correction");
+    }
+    if (items && itemGroups) {
+      for (const option of replacement.replace(/\s+/g, "").split(/[&|]/).filter(Boolean)) {
+        const [name, quantity] = option.split("=");
+        if (!/^\d+$/.test(quantity ?? "") || !(name.startsWith("UNLOCK_") || /^\d+$/.test(name) || Object.hasOwn(itemGroups, name))) {
+          throw new Error(`Malformed transport correction: unknown item requirement ${option}`);
+        }
+      }
     }
     const selection = JSON.stringify([correction.table, correction.from, correction.to, correction.menu, correction.id]);
     if (seen.has(selection)) throw new Error("Duplicate transport correction");
@@ -222,7 +292,8 @@ function generate(repo, ref) {
     return [type, readTable(read(`src/main/resources/transports/${name}`), type, skipped)];
   }));
   const correctionText = fs.readFileSync(CORRECTIONS, "utf8").replace(/\r\n?/g, "\n");
-  applyCorrections(transports, JSON.parse(correctionText));
+  const itemGroups = readItemGroups(read("src/main/resources/item-variations.tsv"));
+  applyCorrections(transports, JSON.parse(correctionText), itemGroups);
   const data = {
     $comment: "Generated by scripts/import-shortest-path.cjs from the Shortest Path RuneLite plugin; regenerate, don't edit.",
     source: { repo: REPO_URL, commit, corrections: {
@@ -230,9 +301,12 @@ function generate(repo, ref) {
       sha256: createHash("sha256").update(correctionText).digest("hex"),
     } },
     license: read("LICENSE").trim(),
-    itemGroups: readItemGroups(read("src/main/resources/item-variations.tsv")),
+    itemGroups,
     columns: COLUMNS,
     transports,
+    teleportColumns: TELEPORT_COLUMNS,
+    teleports: Object.fromEntries(Object.entries(TELEPORT_FILES).map(([type, name]) =>
+      [type, readTeleports(read(`src/main/resources/transports/${name}`), type, skipped)])),
   };
   return { data, skipped };
 }
@@ -244,8 +318,8 @@ function main() {
   const count = Object.values(data.transports).reduce((sum, rows) => sum + rows.length, 0);
   fs.writeFileSync(OUT_FILE, format(data));
   console.log(`${count} transports from ${data.source.commit.slice(0, 9)} -> ${path.relative(SERVER, OUT_FILE)}`);
-  if (skipped.length) console.log(`skipped ${skipped.length} rows without a destination or click:\n  ${skipped.join("\n  ")}`);
+  if (skipped.length) console.log(`skipped ${skipped.length} rows (no destination or click, or a cast the SDK cannot send):\n  ${skipped.join("\n  ")}`);
 }
 
 if (require.main === module) main();
-module.exports = { applyCorrections, generate, format };
+module.exports = { applyCorrections, generate, format, readTeleports };

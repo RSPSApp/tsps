@@ -21,8 +21,11 @@ relog, the Salve amulet enchant and Odovacar's paid bank. The route through the 
 
 Newest first. One line each, linked to its issue or PR when there is one.
 
+- **fixed, automated checks only** [#7611](https://github.com/RSPSApp/tsps/issues/7611), [#7623](https://github.com/RSPSApp/tsps/pull/7623): spear searches route to the corridor end the player can walk to without crossing the lane (fewest steps, accounting for the rotated loc's offset; from 3191,4558 that is the south end of 20588; this route choice is inferred from the map, since rsprox 930044 only shows a player coming up from the south, walking along y 4555 and searching from that end), and cross only that lane; repeated pillar clicks are ignored until the delayed animation finishes; crusher/log falls reset their long final pose without clearing a newer animation or movement owner. Tarn keeps his tile when he becomes the mutant (no move, no sequence reset: 930044:10034); as the ghost he keeps the mutant's south-west tile, his death sequence is cleared and his pursuit steps him east beside the player (930044:11295-11299). The diary camera is the recorded single move and look, height 400, rate 4/4 (930044:12662).
+- **pending visual acceptance** [#7611](https://github.com/RSPSApp/tsps/issues/7611): the transformation appearance and pillar/fall animation playback still need a real-client pass; automated checks do not establish visual parity.
+
 - **open** Where the recordings and the Wiki disagree, the code follows the recordings and waits on a maintainer:
-  - the mutant casts magic at melee range
+  - the mutant casts magic at melee range (Wiki: solely melee if approached). Rev 243 normal-world recording 930044 (ticks 658-698): all 11 of his attacks are the cast (seq 5613, 9 bolts and 2 summons), 9 with the player on a touching edge, none melee. That player prayed Protect from Melee for the edge casts; whether he melees a player praying Magic is not recorded
   - the trapdoor does 7 damage (Wiki 8)
   - the spear wall takes a tenth of current Hitpoints (Wiki 7-10)
   - the miniquest completes on taking the diary (Wiki: on reading it)

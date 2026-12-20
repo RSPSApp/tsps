@@ -2239,7 +2239,7 @@ module.exports = function registerSinsOfTheFatherQuest(api) {
   /** Re-sync personal anchors after a real map load (login may precede it). */
   function handleRegionLoaded() {
     for (const player of api.core.World?.getPlayers?.() ?? []) {
-      if (!player || player.isPlayerBot?.() === true) continue;
+      if (!player) continue;
       if (quest.getStage(player) > STAGE.UNSTARTED || personalObjects.has(player)) {
         syncQuestObjects(player);
       }
@@ -2406,6 +2406,9 @@ module.exports = function registerSinsOfTheFatherQuest(api) {
     stageIs: (player) => quest.getStage(player),
     advance, play, give, held, hasKnife, STAGE_ESCORT: STAGE.ESCORT, STAGE_ESCORT_DONE: STAGE.ESCORT_DONE,
   });
+  api.onCustomEvent("combat:damage-apply", trek.handleDamage);
+  api.onNpcBeforeDeath(trek.handleBeforeDeath);
+  api.onCustomEvent("vampyres:guthix-balance", trek.handleGuthixBalance);
   api.onPlayerDisconnect(handleLogout);
   api.onRegionLoaded(handleRegionLoaded);
 };

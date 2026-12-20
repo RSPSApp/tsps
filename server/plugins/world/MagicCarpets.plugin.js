@@ -210,6 +210,8 @@ function hideTabs(player) {
 function restoreTabs(player) {
   const sender = player.getPacketSender();
   sender.sendTabInterface(0, COMBAT_INTERFACE);
+  // A re-mounted combat tab starts from its cache text; live writes "Category: <name>" back on it.
+  core.WeaponInterfaceManager.sendCategoryText(player);
   sender.sendTabInterface(6, player.getSpellbook().getInterfaceId());
   for (const [slot, group] of HIDDEN_TABS) sender.sendTabInterface(slot, group);
   player.getInventory().refreshItems();

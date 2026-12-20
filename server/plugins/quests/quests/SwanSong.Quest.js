@@ -1229,7 +1229,6 @@ module.exports = function registerSwanSongQuest(api) {
   // ==========================================================================
 
   function handleZoneEnter({ player }) {
-    if (player?.isPlayerBot?.() === true) return;
     if (quest.getStage(player) !== STAGE_BATTLE) return;
     if (flag(player, TROLLS_LEFT_ATTRIBUTE) > 0) return;
     if (flag(player, ENTERED_COLONY_ATTRIBUTE)) return;
@@ -1251,7 +1250,6 @@ module.exports = function registerSwanSongQuest(api) {
   function handleLogin({ player }) {
     installObjects();
     refreshQuestList(player);
-    if (player?.isPlayerBot?.() === true) return;
     const stage = quest.getStage(player);
     if (stage === STAGE_BATTLE) ensureBattleTrolls(player);
     if (stage === STAGE_QUEEN) ensureQueen(player);

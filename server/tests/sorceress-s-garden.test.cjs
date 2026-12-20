@@ -57,6 +57,7 @@ function player({ level = 99, items = {}, name = "tester" } = {}) {
     getSkillManager: () => ({
       getCurrentLevel: () => level,
       addExperiences: (skill, amount) => p.xp.push([skill, amount]),
+      canGainExperience: () => !p.xpLocked,
     }),
     getDialogueManager: () => ({
       startDialogues: (builder) => {
@@ -187,6 +188,14 @@ test("Osman takes every glass carried in one hand-in for their Thieving XP", () 
   plugin._test.talkToSpymaster({ player: winter, npcId: 4286 });
   assert.equal(xpOf(winter, core.Skill.THIEVING), 350);
   assert.match(winter.messages[0], /350 Thieving experience points/);
+
+  // Issue 7941: when the experience can't land, the juice stays.
+  const locked = player({ items: { [10849]: 2 } });
+  locked.xpLocked = true;
+  assert.equal(plugin._test.talkToSpymaster({ player: locked, npcId: 4286 }), true);
+  assert.equal(locked.inventory.get(10849), 2);
+  assert.equal(xpOf(locked, core.Skill.THIEVING), 0);
+  assert.deepEqual(locked.messages, ["You cannot gain experience in that skill right now."]);
 });
 
 function apprenticeNpc() {

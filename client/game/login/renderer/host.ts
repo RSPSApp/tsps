@@ -49,6 +49,7 @@ export interface LoginRendererHost {
     loginBoxCenter: number;
     titleBackgroundImage: ImageBitmap | undefined;
     customTitleBackgroundImage?: ImageBitmap;
+    readonly loginAppearancePending?: boolean;
     showLoginFlames?: boolean;
     showClientLogo?: boolean;
     /** The title art is the cache's (drawn whole), not the bundled image (which covers the viewport). */

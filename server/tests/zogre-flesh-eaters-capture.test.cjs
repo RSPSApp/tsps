@@ -595,6 +595,20 @@ test("Sithik refuses taking his placed tea before, during and after the quest", 
   }
 });
 
+// Capture 930040 (rev 242, members world) ticks 1133-1134: Take on the tea from (2592,3103) turns the player to the
+// tea's tile and Sithik's head plays chatang2.
+test("Sithik's tea refusal faces the tea and uses his angry head (capture 930040 tick 1134)", (t) => {
+  const f = actor(t, {at:[2592,3103,1], stage:S.SITHIK});
+  const ground = h.core.ItemOnGroundManager.registerLocation(f.player, new h.core.Item(I.CUP_OF_TEA_8,1), new h.core.Location(2593,3103,1));
+  t.after(() => h.core.ItemOnGroundManager.deregister(ground));
+  h.core.ItemOnGroundManager.pickup(f.player,ground);
+  assert.equal(h.shown(f)?.text,"Hey! What do you think you're doing? Leave my tea alone!");
+  assert.equal(f.player.getDialogueManager().getCurrent().expression, 615);
+  const face = f.player.getPositionToFace();
+  assert.deepEqual([face?.getX(), face?.getY(), face?.getZ()], [2593,3103,1]);
+  assert.equal(count(f,I.CUP_OF_TEA_8),0);
+});
+
 test("Sithik refuses a real Telegrab cast before runes, XP or the tea are consumed", (t) => {
   const f = actor(t, {at:[2593,3104,1],stage:S.SITHIK,items:[[I.LAW_RUNE,2],[I.AIR_RUNE,2]]});
   f.player.getSkillManager().setMaxLevels(Sk.MAGIC,99);

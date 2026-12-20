@@ -13,7 +13,10 @@
  * the main modal. Choosing an item closes it, plays human_furnace and sound 2725, and makes the
  * first item 2 ticks later, then one every 3 ticks with the animation and sound replayed; no
  * message. The gold menu (446) works the same way; both read the make-quantity from varp 2224
- * (cache scripts 429, 2928 and 3599). The click also stores the button in
+ * (cache scripts 429, 2928 and 3599): All sends its 28 cap, not 0 (which selects X and shows
+ * its "?" — script 2929), and each menu remembers the last quantity chosen, or opens on All
+ * when none has been chosen (Update: Halloween 2017 & Make-All; honor the per-menu choice
+ * until disconnect). The click also stores the button in
  * `crafting_gold_item_lasttype` (gold) or `crafting_silver_item_lasttype` (silver) as its value in
  * enum 4318 or 4319, which the menus' own scripts (crafting_gold_checkgem,
  * silver_crafting_*_draw) read to highlight the last item and give it the space key
@@ -42,7 +45,11 @@ const GOLD_CRAFTING_INTERFACE = 446;
 const SILVER_CRAFTING_INTERFACE = 6;
 const MAIN_MODAL_TARGET_UID = (161 << 16) | 16;
 const MAKE_QUANTITY_VARP = 2224;
+/** The highest quantity the menu offers; its All button writes this cap to varp 2224 (script 2930). */
+const ALL_QUANTITY = 28;
 const JEWELLERY_MENU_ATTRIBUTE = "crafting:jewellery-menu";
+/** player -> Map(menu group -> chosen quantity); remembered until disconnect, like the anvil's. */
+const SELECTED_QUANTITY = new Map();
 /** Each menu's button -> last-item value enum and varbit (cache scripts 429 and silver_crafting_*_draw). */
 const LAST_ITEM = {
   [GOLD_CRAFTING_INTERFACE]: { enumId: 4318, varbit: "crafting_gold_item_lasttype" },
@@ -225,6 +232,20 @@ function silverProduct(component) {
   return { ...product, bar: Shared.getCore().ItemIds.SILVER_BAR };
 }
 
+function selectedQuantity(player, group) {
+  return SELECTED_QUANTITY.get(player)?.get(group) ?? ALL_QUANTITY;
+}
+
+function rememberQuantity(player, group, amount) {
+  let byGroup = SELECTED_QUANTITY.get(player);
+  if (!byGroup) SELECTED_QUANTITY.set(player, byGroup = new Map());
+  byGroup.set(group, amount);
+}
+
+function disconnect({ player }) {
+  SELECTED_QUANTITY.delete(player);
+}
+
 /** A quantity or product click on the open gold or silver menu. */
 function handleJewelleryButton(event) {
   const { player, buttonId } = event;
@@ -236,15 +257,21 @@ function handleJewelleryButton(event) {
   const amount = (group === GOLD_CRAFTING_INTERFACE ? data().goldQuantities : data().silverQuantities).get(component);
   event.handled = true;
   if (amount === "x") {
+    // An entered X amount is varp 2224 = min(value, 28): script 2928 shows a custom value below
+    // the bar cap in its extra quantity button, while 0 selects the X button as "?" (script 2929).
     player.setEnteredAmountAction({ execute: (value) => {
-      if (!Number.isInteger(value) || value <= 0 || player.getAttribute(JEWELLERY_MENU_ATTRIBUTE) !== menu) return;
-      menu.amount = Math.min(value, 28);
-      player.getPacketSender().sendConfig(MAKE_QUANTITY_VARP, menu.amount);
+      if (!Number.isInteger(value) || value <= 0 || player.getAttribute(JEWELLERY_MENU_ATTRIBUTE) !== menu
+          || player.getInterfaceId() !== group) return;
+      const next = Math.min(value, ALL_QUANTITY);
+      menu.amount = next;
+      rememberQuantity(player, group, next);
+      player.getPacketSender().sendConfig(MAKE_QUANTITY_VARP, next);
     } });
     player.getPacketSender().sendEnterAmountPrompt("How many would you like to make?");
   } else if (amount !== undefined) {
     menu.amount = amount;
-    player.getPacketSender().sendConfig(MAKE_QUANTITY_VARP, amount === 28 ? 0 : amount);
+    rememberQuantity(player, group, amount);
+    player.getPacketSender().sendConfig(MAKE_QUANTITY_VARP, amount);
   } else {
     const product = group === GOLD_CRAFTING_INTERFACE ? goldProduct(player, component, menu) : silverProduct(component);
     if (product) startFurnaceProduct(player, menu, product, buttonId);
@@ -254,9 +281,19 @@ function handleJewelleryButton(event) {
 /** `bar`: the bar used on the furnace to open it, if any. */
 function openFurnaceMenu(player, group, bar = null) {
   Shared.stopCrafting(player);
-  player.setAttribute(JEWELLERY_MENU_ATTRIBUTE, { amount: 1, location: player.getLocation().clone(), bar });
+  const amount = selectedQuantity(player, group);
+  // All is stored as its 28 cap; opening shows min(28, bars carried), as live does (recs 1001757,
+  // 1002732, 1001630) and the anvil does. The client highlights All when that equals its bar cap.
+  // A 'perfect' gold bar has no plain gold bar count: live opens on 1 and makes one per click
+  // (recs 1002252 t1561, 1002185 t9330), so never send its 0 to the client (0 selects X).
+  const { ItemIds } = Shared.getCore();
+  const bars = player.getInventory().getAmount(
+    group === GOLD_CRAFTING_INTERFACE ? ItemIds.GOLD_BAR : ItemIds.SILVER_BAR);
+  const shown = amount === ALL_QUANTITY ? Math.max(1, Math.min(ALL_QUANTITY, bars)) : amount;
+  const menuAmount = amount === ALL_QUANTITY && bars === 0 ? 1 : amount;
+  player.setAttribute(JEWELLERY_MENU_ATTRIBUTE, { amount: menuAmount, location: player.getLocation().clone(), bar });
   player.setInterfaceId(group);
-  player.getPacketSender().sendConfig(MAKE_QUANTITY_VARP, 1).sendSubInterface(MAIN_MODAL_TARGET_UID, group, 0);
+  player.getPacketSender().sendConfig(MAKE_QUANTITY_VARP, shown).sendSubInterface(MAIN_MODAL_TARGET_UID, group, 0);
 }
 
 /** The jewellery menu a furnace opens for what the player carries: gold first, else silver, else none. */
@@ -347,4 +384,5 @@ module.exports = function attach(api) {
   api.onItemOnObject(handleBarOnFurnace, { noted: false });
   api.onInterfaceActionClick(handleJewelleryButton);
   api.onItemOnItem(stringAmulet, { noted: false });
+  api.onPlayerDisconnect(disconnect);
 };

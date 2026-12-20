@@ -36,7 +36,6 @@ function show(player, npc, site, shownNow) {
 }
 
 function sync({ player, npcs }) {
-  if (player.isPlayerBot?.() === true) return;
   const previous = shown.get(player);
   const current = new Map();
   for (const npc of npcs) {

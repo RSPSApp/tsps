@@ -294,6 +294,16 @@ function getMenuAnchorPoint(
     return scaleInputPoint(canvas, (menu?.x ?? 0) | 0, (menu?.y ?? 0) | 0);
 }
 
+/**
+ * The scale the menu is drawn at on `canvas`: the main renderer's, which overhead text and
+ * hitsplats use too (it includes the display's). Falls back to getUiScale until that is set (the
+ * first frame). Anything that needs the menu's rect must measure it at this scale.
+ */
+export function getMenuRenderScale(canvas: HTMLCanvasElement | undefined): number {
+    const renderScale = (canvas as any)?.__uiRenderScale;
+    return typeof renderScale === "number" && renderScale > 0 ? renderScale : getUiScale();
+}
+
 /** Scale a logical pixel constant by the UI scale factor, rounding to at least 1. */
 function sp(logicalPx: number, scale: number): number {
     return Math.max(1, Math.round(logicalPx * scale));
@@ -729,13 +739,7 @@ export function drawChooseOptionMenu(
     const COL_TEXT_DEFAULT = 0xffffff;
     const COL_TEXT_HOVER = 0xffff00;
 
-    const cssW = canvas?.clientWidth || canvas?.offsetWidth || 0;
-    const cssH = canvas?.clientHeight || canvas?.offsetHeight || 0;
-    // Use renderScaleX propagated from the main renderer (same source as overhead text/hitsplats).
-    // Falls back to integer getUiScale if not yet set (e.g. first frame before onResize fires).
-    const renderScale = (canvas as any)?.__uiRenderScale;
-    const s =
-        typeof renderScale === "number" && renderScale > 0 ? renderScale : getUiScale(cssW, cssH);
+    const s = getMenuRenderScale(canvas);
     const hostW = glr.width | 0;
     const hostH = glr.height | 0;
     const longest = Math.max(

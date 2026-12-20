@@ -31,12 +31,15 @@ function hasIngredients(inventory, recipe) {
 }
 
 /**
- * Whether the inventory holds every tool the recipe needs but keeps (the Wiki's recipe "tools":
- * a knife to chop into a bowl). Without it the event is left unhandled, so the pair does nothing,
+ * Whether the player holds every tool the recipe needs but keeps (the Wiki's recipe "tools":
+ * a knife to chop into a bowl), carried or, for a row's `wornTools`, worn (Tuna and corn: "with a
+ * Fletching knife equipped"). Without it the event is left unhandled, so the pair does nothing,
  * as any unhandled item pair does (item-on-item has no fallback line).
  */
-function hasTools(inventory, recipe) {
-  return (recipe.tools ?? []).every((ids) => [...ids].some((id) => inventory.contains(id)));
+function hasTools(player, recipe) {
+  const inventory = player.getInventory();
+  const worn = (recipe.wornTools ?? []).some((id) => player.getEquipment().contains(id));
+  return (recipe.tools ?? []).every((ids) => worn || [...ids].some((id) => inventory.contains(id)));
 }
 
 /** Inventory slots one make frees by using up this ingredient. */
@@ -101,7 +104,7 @@ function canMake(player, recipe) {
 function makeOne(player, recipe, preferredSlot = -1, usedId = -1) {
   const { Item, Skill } = Common.core;
   const inventory = player.getInventory();
-  if (!availableOnWorld(recipe) || !hasIngredients(inventory, recipe) || !hasTools(inventory, recipe)) return false;
+  if (!availableOnWorld(recipe) || !hasIngredients(inventory, recipe) || !hasTools(player, recipe)) return false;
   if (!recipe.spill && !hasRoom(inventory, recipe)) {
     inventory.full();
     return false;
@@ -267,7 +270,7 @@ function useItemOnItem(event) {
     return;
   }
   const matches = Common.recipesMatching(usedItemId, usedWithItemId)
-    .filter((recipe) => hasTools(player.getInventory(), recipe));
+    .filter((recipe) => hasTools(player, recipe));
   if (matches.length === 0) return;
   event.handled = true;
   const ready = matches.filter((recipe) => hasIngredients(player.getInventory(), recipe));

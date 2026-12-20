@@ -129,6 +129,12 @@ test("login sends the client's date and, when the world says so, the league's st
   assert.equal(started.sent.varps.get(4523), Math.floor(Date.parse("2024-11-27T12:00:00Z") / 60000), "capture 227/00070: minutes since the epoch");
 });
 
+test("login blocks Sailing, so the skills tab's total leaves it out as the total-level tasks do", () => {
+  // Client proc stat_totallevel skips a stat restrict_content_skill blocks; Sailing is blocked while
+  // content_restrict_sailing_serverside is 1, which Leagues VI sends at login (rsprox.net 1098).
+  assert.equal(character("sailless").sent.varbits.get(18166), 1);
+});
+
 test("a league character adds the league-world bit to the client's cached world flags", () => {
   const league = character("flagged");
   assert.equal(query("world:map-flags", { player: league, flags: 4 }).flags, 4 | (1 << 30), "capture 227/00070: flags 1073741825 on a Leagues V world (script 206 reads bit 30)");

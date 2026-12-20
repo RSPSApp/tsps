@@ -1155,11 +1155,17 @@ export class InputManager {
 
     /**
      * A move with the right button up while its gesture is still on means its release never
-     * reached us: end the gesture so hovering doesn't turn the camera.
+     * reached us: end the gesture so hovering doesn't turn the camera. The same goes for a
+     * middle-button drag (not a touch drag, which reuses the camera grab).
      */
     private checkRightButtonHeld(event: MouseEvent): void {
-        if (!this.isRightCameraDrag() || typeof event.buttons !== "number") return;
-        if ((event.buttons & 2) === 0) this.cancelRightGesture();
+        if (typeof event.buttons !== "number") return;
+        if (this.isRightCameraDrag()) {
+            if ((event.buttons & 2) === 0) this.cancelRightGesture();
+        } else if (this.mouseWheelDown && !this.isTouch && (event.buttons & 4) === 0) {
+            this.mouseWheelDown = false;
+            if (this.clickMode2 === ClickMode.NONE) this.removeDocumentGrab();
+        }
     }
 
     /** A held-back right press moved far enough: it turns the camera instead of clicking. */
@@ -1278,6 +1284,10 @@ export class InputManager {
         if (!this.element) return;
         // If the event target is within our element, the element's own onMouseMove handles it.
         if (this.element.contains(event.target as Node)) return;
+        // The same gates as the canvas's own moves: an input filter (an overlay drag) or a
+        // touch's synthetic mouse events must not turn the camera from outside the canvas either.
+        if (this.filterInput("mouseMoved", event)) return;
+        if (this.shouldSuppressSyntheticMouse()) return;
 
         const [x, y] = getMousePos(this.element, event);
         this.idleTime = 0;

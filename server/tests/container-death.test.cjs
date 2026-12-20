@@ -257,6 +257,26 @@ test("an Ultimate Ironman's seed box seeds drop for the killer, not into the ban
   assert.equal(amount(tally(new Map(), floor), RANARR_SEED), 10);
 });
 
+// An Ultimate Ironman's untradeables drop too, so the tackle box lands in the death pile. Its contents stay in its
+// storage (Wiki, Ultimate Ironman Guide/Item Management, revision 15426949: the tackle box works for ghost storage,
+// through a death pile that expires); its "Always empty" setting still empties it there (Settings, revision 15430119).
+test("an Ultimate Ironman's tackle box drops with its contents still in it, unless its setting empties it", (t) => {
+  const container = CONTAINERS.find((entry) => entry.name === "tackle box");
+  for (const setting of [false, true]) {
+    const player = loadout(t, container, false, setting);
+    PluginManager.emitCustomEvent("ironman:set-mode", { player, mode: "ultimate" });
+    const floor = [];
+    t.mock.method(core.ItemOnGroundManager, "registerLocation", (owner, item) => floor.push(item));
+    PlayerDeathTask.returnKeptItems(player, PlayerDeathTask.dropItems(player, null, player.getLocation()));
+    const pile = tally(new Map(), floor);
+    assert.equal(player.getAttribute("gravestones:grave") ?? null, null, "no grave: the death pile has everything");
+    assert.equal(amount(pile, container.id), 1, "the box is in the death pile");
+    assert.equal(amount(pile, FISHING_BAIT), setting ? 40 : 0);
+    assert.deepEqual(container.stored(player), setting ? [] : [[FISHING_BAIT, 40]]);
+    t.mock.restoreAll();
+  }
+});
+
 test("a fish barrel keeps its fish on a PvP death, protected or given back as an untradeable", (t) => {
   const barrel = Storage.FAMILIES.get("fish-barrel");
   for (const kept of [true, false]) {

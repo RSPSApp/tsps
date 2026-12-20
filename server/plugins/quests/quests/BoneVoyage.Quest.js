@@ -1396,7 +1396,6 @@ module.exports = function registerBoneVoyageQuest(api) {
 
   function handleLogin({ player }) {
     refreshQuestList(player);
-    if (player?.isPlayerBot?.() === true) return;
     if (quest.getStage(player) === STAGE_SAILING) resumeVoyage(player);
     else if (quest.isComplete(player)) giveJournal(player);
     syncProtectionVarbits(player);

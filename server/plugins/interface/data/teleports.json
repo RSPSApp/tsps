@@ -2322,6 +2322,20 @@
       "terms": "sailing port dock boat"
     },
     {
+      "key": "port-the-graveyard",
+      "name": "The Graveyard",
+      "tab": "places",
+      "group": "Islands",
+      "tile": [
+        2757,
+        3973,
+        0
+      ],
+      "icon": "sailing_charting_spyglass",
+      "description": "Ashore on The Graveyard, where a moored boat lets you off. Sailing 65 to sail there.",
+      "terms": "sailing port dock boat island"
+    },
+    {
       "key": "shipyard",
       "name": "Shipyard",
       "tab": "places",

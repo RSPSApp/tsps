@@ -149,6 +149,7 @@ export class WorldSwitcher {
     /** "World Switcher" on the logout tab or its stone. */
     open(): void {
         const host = this.host;
+        if (host.current().hideWorldList) return;
         this.loadedOnce ||= host.listLoaded();
         this.applySaved();
         host.showLogoutTab();

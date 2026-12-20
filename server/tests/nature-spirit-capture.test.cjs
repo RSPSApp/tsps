@@ -394,6 +394,32 @@ test("the pouch: Fill before any harvest is the 'not told' box; three items in p
   assert.ok(f.messages.some((m) => m.text === "You need at least three blossomed items to add something to the druid pouch."));
 });
 
+test("ghasts: rotting purple sweets announces the rotted item, for the ghast-sweets league task (rsprox 237/01149 tick 2203)", (t) => {
+  const SWEETS = 10476; // trail_sweets
+  const f = actor(t, { stage: 90, at: [3412, 3355, 0], items: [SWEETS] });
+  const ghast = spawn(f, N.GHAST, [3413, 3357, 0]);
+  f.player.getLocalNpcs().push(ghast);
+  const rotted = [];
+  const emit = PM.emitCustomEvent;
+  let rotMessageAtEmit = null;
+  PM.emitCustomEvent = (name, data) => {
+    if (name === "nature-spirit:food-rotted") {
+      rotted.push(data.itemId);
+      rotMessageAtEmit = f.messages.some((m) => m.text === "You feel something attacking your backpack, and smell a terrible stench.");
+    }
+    return emit.call(PM, name, data);
+  };
+  const random = Math.random;
+  t.after(() => { Math.random = random; PM.emitCustomEvent = emit; });
+  Math.random = () => 0.9; // not a miss
+  for (let i = 0; i < 60 && !rotted.length; i++) tick(f);
+  assert.deepEqual(rotted, [SWEETS], "the item that rotted, not the rotten food it became");
+  assert.equal(rotMessageAtEmit, false, "the event (and a task it completes) comes before the attack message, as live does at tick 2203");
+  assert.ok(f.messages.some((m) => m.text === "You feel something attacking your backpack, and smell a terrible stench."), "the attack message still follows");
+  assert.equal(f.player.getInventory().getAmount(I.ROTTEN_FOOD), 1);
+  assert.equal(f.player.getInventory().getAmount(SWEETS), 0);
+});
+
 test("ghasts: a miss, a pie rotting to its dish and rotten food, and a filled pouch revealing the Ghast two ticks before it appears (ticks 233, 285, 1257-1259)", async (t) => {
   const f = actor(t, { stage: 90, at: [3412, 3355, 0], items: [I.MEAT_PIE] });
   const ghast = spawn(f, N.GHAST, [3413, 3357, 0]);

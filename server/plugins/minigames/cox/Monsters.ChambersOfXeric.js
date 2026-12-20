@@ -24,7 +24,8 @@
  * gave 29, as the Wiki's own DPS calculator does.
  */
 
-/** Base stats, in NpcDefinition.getStats order: levels att/str/def/rng/mag, accuracy 5 melee 7 magic 9 ranged, defences 10-14 stab/slash/crush/magic/ranged. */
+// osrsreboxed-db's scripts/monsters/combat_xp_bonuses.py keeps these ids in TSPS_STATTED_IDS, so a change here needs the same change there.
+/** Base stats, in NpcDefinition.getStats order: levels att/str/def/rng/mag, accuracy 5 melee 7 magic 9 ranged, 6 melee strength, defences 10-14 stab/slash/crush/magic/ranged. */
 const MONSTERS = [
   { name: "Abyssal portal", ids: [7533], hp: 250, stats: [1, 1, 176, 1, 176, 0, 0, 0, 0, 0, 0, 0, 0, 60, 140], maxHit: 0 },
   { name: "Deathly mage", ids: [7560], hp: 120, stats: [1, 1, 155, 1, 210, 0, 0, 120, 0, 0, 0, 0, 0, 0, 0], maxHit: 22 },
@@ -33,21 +34,21 @@ const MONSTERS = [
   { name: "Great Olm (Head (Normal))", ids: [7551, 7554], hp: 800, stats: [250, 250, 150, 250, 250, 0, 0, 60, 0, 60, 200, 200, 200, 200, 50], maxHit: 27 },
   { name: "Great Olm (Left claw (Normal))", ids: [7552, 7555], hp: 600, stats: [250, 250, 175, 250, 175, 0, 0, 60, 0, 60, 50, 50, 50, 200, 200], maxHit: 0 },
   { name: "Great Olm (Right claw (Normal))", ids: [7550, 7553], hp: 600, stats: [250, 250, 175, 250, 87, 0, 0, 60, 0, 60, 200, 200, 200, 50, 200], maxHit: 0 },
-  { name: "Guardian (Chambers of Xeric)", ids: [7569, 7570, 7571, 7572], hp: 250, stats: [140, 140, 100, 1, 1, 0, 0, 0, 0, 0, 80, 180, -10, 0, 0], maxHit: 20, maxHitChallenge: 33 },
+  { name: "Guardian (Chambers of Xeric)", ids: [7569, 7570, 7571, 7572], hp: 250, stats: [140, 140, 100, 1, 1, 0, 20, 0, 0, 0, 80, 180, -10, 0, 0], maxHit: 20, maxHitChallenge: 33 },
   { name: "Ice demon", ids: [7584, 7585], hp: 140, stats: [1, 1, 160, 390, 390, 0, 0, 0, 0, 0, 70, 70, 110, 40, 140], maxHit: 0 },
-  { name: "Lizardman shaman (Chambers of Xeric)", ids: [7573, 7574], hp: 190, stats: [130, 130, 210, 130, 130, 58, 0, 0, 0, 56, 102, 160, 150, 160, 0], maxHit: 65 },
-  { name: "Muttadile (Large)", ids: [7561, 7563], hp: 250, stats: [250, 250, 220, 250, 250, 88, 0, 0, 0, 82, -5, 82, 60, 75, 0], maxHit: 72 },
-  { name: "Muttadile (Small)", ids: [7562], hp: 250, stats: [150, 150, 138, 150, 1, 71, 0, 0, 0, 83, -5, 72, 50, 60, 0], maxHit: 28 },
+  { name: "Lizardman shaman (Chambers of Xeric)", ids: [7573, 7574], hp: 190, stats: [130, 130, 210, 130, 130, 58, 52, 0, 0, 56, 102, 160, 150, 160, 0], maxHit: 65 },
+  { name: "Muttadile (Large)", ids: [7561, 7563], hp: 250, stats: [250, 250, 220, 250, 250, 88, 55, 0, 0, 82, -5, 82, 60, 75, 0], maxHit: 72 },
+  { name: "Muttadile (Small)", ids: [7562], hp: 250, stats: [150, 150, 138, 150, 1, 71, 48, 0, 0, 83, -5, 72, 50, 60, 0], maxHit: 28 },
   { name: "Scavenger beast", ids: [7548, 7549], hp: 30, stats: [120, 120, 45, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], maxHit: 13 },
-  { name: "Skeletal Mystic", ids: [7604, 7605, 7606], hp: 160, stats: [140, 140, 187, 1, 140, 85, 0, 40, 0, 0, 155, 155, 75, 140, 115], maxHit: 0 },
-  { name: "Tekton (Normal)", ids: [7540, 7541, 7542, 7545], hp: 300, stats: [390, 390, 205, 1, 205, 64, 0, 0, 0, 0, 155, 165, 105, 0, 0], maxHit: 52 },
-  { name: "Tekton (Enraged)", ids: [7543, 7544], hp: 300, stats: [390, 390, 205, 1, 205, 64, 0, 0, 0, 0, 280, 290, 180, 0, 0], maxHit: 59 },
+  { name: "Skeletal Mystic", ids: [7604, 7605, 7606], hp: 160, stats: [140, 140, 187, 1, 140, 85, 50, 40, 0, 0, 155, 155, 75, 140, 115], maxHit: 0 },
+  { name: "Tekton (Normal)", ids: [7540, 7541, 7542, 7545], hp: 300, stats: [390, 390, 205, 1, 205, 64, 20, 0, 0, 0, 155, 165, 105, 0, 0], maxHit: 52 },
+  { name: "Tekton (Enraged)", ids: [7543, 7544], hp: 300, stats: [390, 390, 205, 1, 205, 64, 30, 0, 0, 0, 280, 290, 180, 0, 0], maxHit: 59 },
   { name: "Vanguard (Magic)", ids: [7529], hp: 180, stats: [150, 150, 160, 150, 150, 0, 0, 40, 0, 0, 315, 340, 400, 110, 50], maxHit: 22 },
-  { name: "Vanguard (Melee)", ids: [7527, 7525, 7526], hp: 180, stats: [150, 150, 160, 150, 150, 20, 0, 0, 0, 0, 150, 150, 150, 20, 400], maxHit: 18 },
+  { name: "Vanguard (Melee)", ids: [7527, 7525, 7526], hp: 180, stats: [150, 150, 160, 150, 150, 20, 10, 0, 0, 0, 150, 150, 150, 20, 400], maxHit: 18 },
   { name: "Vanguard (Ranged)", ids: [7528], hp: 180, stats: [150, 150, 160, 150, 150, 0, 0, 0, 0, 40, 55, 60, 100, 400, 300], maxHit: 22 },
   { name: "Vasa Nistirio", ids: [7565, 7566, 7567], hp: 300, stats: [1, 1, 175, 230, 230, 0, 0, 0, 0, 100, 170, 190, 40, 400, 40], maxHit: 0 },
-  { name: "Vespine soldier", ids: [7538, 7539], hp: 100, stats: [150, 150, 40, 1, 40, 0, 0, 0, 0, 0, 0, 0, 0, 30, 0], maxHit: 14 },
-  { name: "Vespula", ids: [7530, 7531, 7532], hp: 200, stats: [150, 150, 88, 150, 88, 0, 0, 0, 0, 0, 0, 0, 0, 70, 60], maxHit: 14 },
+  { name: "Vespine soldier", ids: [7538, 7539], hp: 100, stats: [150, 150, 40, 1, 40, 0, -8, 0, 0, 0, 0, 0, 0, 30, 0], maxHit: 14 },
+  { name: "Vespula", ids: [7530, 7531, 7532], hp: 200, stats: [150, 150, 88, 150, 88, 0, -8, 0, 0, 0, 0, 0, 0, 70, 60], maxHit: 14 },
 ];
 const BY_ID = new Map(MONSTERS.flatMap((monster) => monster.ids.map((id) => [id, monster])));
 

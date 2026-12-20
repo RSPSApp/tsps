@@ -8,7 +8,6 @@ import fs from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
 
-import { HD_SCENE_SHADERS } from "../game/plugins/hd/webgpu/hdSceneShaders";
 import { GfxCache } from "../render/gfx/GfxCache";
 import { actorVertexEntry, createActorShaderModule } from "../render/webgpu/shaders/actor.wgsl";
 import { CacheSystem } from "../rs/cache/CacheSystem";
@@ -31,14 +30,14 @@ const osrsClient = {
     skeletalSeqLoader: factory.getSkeletalSeqLoader?.(),
 };
 
-function wgsl(ext?: typeof HD_SCENE_SHADERS): string {
+function wgsl(): string {
     let code = "";
     createActorShaderModule({
         createShaderModule: (descriptor: GPUShaderModuleDescriptor) => {
             code = descriptor.code;
             return {};
         },
-    } as GPUDevice, { alpha: false, ext });
+    } as GPUDevice, { alpha: false });
     return code;
 }
 
@@ -76,26 +75,23 @@ test("the pool is mostly on the floor or under it, in the frames it shows", () =
 });
 
 test("WebGPU: a spot animation's parts on or under the floor take the floor's depth, with a clearance", () => {
-    for (const ext of [undefined, HD_SCENE_SHADERS]) {
-        const code = wgsl(ext);
-        assert.ok(code.includes("const GFX_FLOOR_CLEARANCE: f32 = 10.0;"));
-        assert.match(code, /fn gfxGroundOffset\(modelYOffset: f32\) -> f32 \{\s*if \(modelYOffset < 0\.0\) \{\s*return -modelYOffset;\s*\}\s*return -max\(modelYOffset, GFX_FLOOR_CLEARANCE\);\s*\}/);
-        // The scene entries; the depth entries (shadow passes) are built from the same placement.
-        for (const depth of [false]) {
-            const gfx = entryBody(code, "gfx", depth);
-            assert.match(gfx, /actorU\.u_modelYOffset;\s*localPos\.y -= info\.elevation;\s*let groundedPos = localPos;/,
-                "taken after the tile height, graphic offset and actor elevation");
-            assert.ok(gfx.includes("actorFloorViewPos(viewPos, groundedPos, info.plane, gfxGroundOffset(actorU.u_modelYOffset),"));
-            // Only depth is replaced, so the graphic keeps its place on the screen.
-            assert.match(gfx, /let clip = scene\.u_projectionMatrix \* viewPos;\s*let floorClip = /);
-            assert.match(gfx, /clipPosition = vec4<f32>\(clip\.x, clip\.y, \(floorZ \+ clip\.w\)/);
-            // The face layers still separate the pool's own faces from each other.
-            assert.ok(gfx.includes("viewPos = applyPriorityDepthBias(viewPos, vertex.priority);"));
-            // NPCs are as they were; a projectile flies, and keeps its own depth.
-            assert.ok(entryBody(code, "npc", depth).includes("actorFloorViewPos(viewPos, groundedPos, info.plane, -actorU.u_modelYOffset,"));
-            assert.ok(!entryBody(code, "projectile", depth).includes("groundedPos"));
-        }
-    }
+    const code = wgsl();
+    assert.ok(code.includes("const GFX_FLOOR_CLEARANCE: f32 = 10.0;"));
+    assert.match(code, /fn gfxGroundOffset\(modelYOffset: f32\) -> f32 \{\s*if \(modelYOffset < 0\.0\) \{\s*return -modelYOffset;\s*\}\s*return -max\(modelYOffset, GFX_FLOOR_CLEARANCE\);\s*\}/);
+    // The scene entries; the depth entries (shadow passes) are built from the same placement.
+    const depth = false;
+    const gfx = entryBody(code, "gfx", depth);
+    assert.match(gfx, /actorU\.u_modelYOffset;\s*localPos\.y -= info\.elevation;\s*let groundedPos = localPos;/,
+        "taken after the tile height, graphic offset and actor elevation");
+    assert.ok(gfx.includes("actorFloorViewPos(viewPos, groundedPos, info.plane, gfxGroundOffset(actorU.u_modelYOffset),"));
+    // Only depth is replaced, so the graphic keeps its place on the screen.
+    assert.match(gfx, /let clip = scene\.u_projectionMatrix \* viewPos;\s*let floorClip = /);
+    assert.match(gfx, /clipPosition = vec4<f32>\(clip\.x, clip\.y, \(floorZ \+ clip\.w\)/);
+    // The face layers still separate the pool's own faces from each other.
+    assert.ok(gfx.includes("viewPos = applyPriorityDepthBias(viewPos, vertex.priority);"));
+    // NPCs are as they were; a projectile flies, and keeps its own depth.
+    assert.ok(entryBody(code, "npc", depth).includes("actorFloorViewPos(viewPos, groundedPos, info.plane, -actorU.u_modelYOffset,"));
+    assert.ok(!entryBody(code, "projectile", depth).includes("groundedPos"));
 });
 
 /** gfxGroundOffset, as the shader spells it: the floor's offset from the terrain (negative is up). */

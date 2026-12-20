@@ -21,6 +21,11 @@ export function packedActorBounds(opaque: Uint8Array, alpha: Uint8Array): ActorB
     return Number.isFinite(minY) ? [Math.sqrt(radiusSquared), minY, maxY] : undefined;
 }
 
+/** Negative model Y is up. Allow the renderer's ground bias and a little pose variation. */
+export function actorTouchesSnow(modelBottom: number, verticalLift: number): boolean {
+    return verticalLift - modelBottom <= 23;
+}
+
 const box = [[0, 0, 0], [0, 0, 0]];
 
 /** Unknown shadow volumes keep actors; a camera-only rejection can remove visible shadows. */

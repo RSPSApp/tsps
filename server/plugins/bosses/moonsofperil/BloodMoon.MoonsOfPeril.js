@@ -15,7 +15,8 @@
  * - 43: the sigils fade, 45 the jaguars stop, 49 they go.
  * Blood Rain (Full Moon):
  * - 3: the player is thrown to a random tile; 4: blood fire rings the arena; 8 the Moon fades and
- *   leaves at 10. 7-25: blood pools rain down every tick, lasting 5 ticks; up to 9, healing the
+ *   leaves at 10. 7-25: blood pools rain down every tick; each explodes 4 ticks after it lands
+ *   (despawn animation) and goes a tick later; up to 9, healing the
  *   Moon twice that. Every 4 ticks the Moon loses a hitpoint (Wiki: off the pools chips it).
  * - 26: the Moon comes back. The fire and the pools go when the special ends.
  */
@@ -84,8 +85,11 @@ function jaguarsTick(fight, offset, { catchingUp = false } = {}) {
     } else if (offset === 3 && fight.state.lateDrainAt == null) drain(fight);
   }
   if (offset === 3) for (const loc of fight.state.sigils ?? []) Common.locAnim(player, loc, s.sigilIdleAnim);
-  if (!catchingUp && offset >= s.poolFirst && (offset - s.poolFirst) % s.every === 0 && fight.state.poolWaves < s.waves) addRingPools(fight);
+  // Age the standing pools before this tick's wave lands: a pool is age 0 on the tick it lands,
+  // so it explodes 3 ticks later, on the jaguars' strike tick (rsprox 1693, rev 226, normal world;
+  // 1104 agrees on this).
   if (!catchingUp) tickPools(fight);
+  if (!catchingUp && offset >= s.poolFirst && (offset - s.poolFirst) % s.every === 0 && fight.state.poolWaves < s.waves) addRingPools(fight);
   if (!catchingUp && offset >= s.strikeFirst && offset < s.retreat && (offset - s.strikeFirst) % s.every === 0) strike(fight);
   if (offset === s.sigilsGo) dropSigils(fight);
   if (offset === s.retreat) retreat(fight);
@@ -130,7 +134,13 @@ function addRingPools(fight) {
   fight.state.pools.push({ locs, hit: false, age: 0 });
 }
 
-/** Pools age: the despawn animation after 3 ticks, gone after 5; standing in a fresh one hurts. */
+/**
+ * Pools age: the despawn animation (the explosion cue) after 3 ticks, gone after 5. A pool hurts only
+ * on that cue, as the rain's do, to a player on it before this tick's movement: rsprox 1693 (rev 226,
+ * normal world) ticks 2941-2942, a player stepping off on the cue tick is still hit; one stepping on is
+ * not (2917, 2929, 2935, 2947); one standing on a forming pool takes nothing. It goes on after the
+ * jaguars retreat: the last wave lands at 43 and explodes at 46 (1104: 24396-24399).
+ */
 function tickPools(fight) {
   const s = spec();
   const here = Pieces.playerOffset(fight);
@@ -142,7 +152,7 @@ function tickPools(fight) {
       fight.state.pools.splice(fight.state.pools.indexOf(pool), 1);
       continue;
     }
-    if (pool.hit || pool.age >= s.poolDespawnAge) continue;
+    if (pool.hit || pool.age !== s.poolDespawnAge) continue;
     const under = pool.locs.find(({ tile }) => sameTile(tile, here));
     if (!under) continue;
     pool.hit = true;
@@ -264,8 +274,10 @@ function rainTick(fight, offset) {
   if (offset === s.throwAt) Pieces.knockBack(fight, rainTile());
   if (offset === s.fireAt) addFire(fight);
   if (offset === s.soundsAt) for (const id of s.areaSounds) Common.areaSound(fight.player, Common.tileAt(fight.moon, [2, 2]), [id, 0], 20);
-  if (offset >= s.poolsFrom && offset <= s.poolsTo) rainPools(fight, offset);
+  // Age the standing pools before this tick's rain falls: a pool is age 0 on the tick it lands,
+  // so it explodes 4 ticks later and goes on the 5th (rsprox 1104, 3276, 1693: every rain pool).
   ageRain(fight);
+  if (offset >= s.poolsFrom && offset <= s.poolsTo) rainPools(fight, offset);
   if (offset >= s.poolsFrom && offset <= s.poolsTo && ++fight.state.chip % s.chipEvery === 0) fight.selfDamage(1);
 }
 

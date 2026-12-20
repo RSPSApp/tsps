@@ -12,6 +12,7 @@ const DesertHeat = require("../plugins/areas/DesertHeat.plugin");
 const Waterskins = require("../plugins/items/Waterskins.plugin");
 
 let core, login, logout;
+const events = {};
 
 before(async () => {
   await CachePipeline.initialize();
@@ -23,7 +24,7 @@ before(async () => {
     onPlayerLogin: (handler) => { login = handler; },
     onPlayerMapSquareChange() {},
     onPlayerLogout: (handler) => { logout = handler; },
-    onCustomEvent() {},
+    onCustomEvent: (name, handler) => { events[name] = handler; },
     emitCustomEvent() {},
   });
   for (const handler of startup) {
@@ -187,4 +188,21 @@ test("sipping, pouring into and cactus-filling a waterskin keep each item's own 
   Waterskins._test.finishCut(player, cactus, 2671, 911);
   assert.equal(inventory.getItems()[0].getId(), id("WATERSKIN_2_"), "topped up from the cactus");
   assert.ok(isPreset(0), "the topped-up skin is still preset");
+});
+
+test("what counts as carrying heat protection, for the sunbaked seas: drinks, the amulet or any worn desert clothing (Wiki)", () => {
+  const carries = (carried, ...worn) => {
+    const player = {
+      getInventory: () => ({ contains: (item) => item === id(carried) }),
+      getEquipment: () => ({ ...wearing(...worn).getEquipment(), contains: (item) => worn.some((name) => id(name) === item) }),
+    };
+    const request = { player, found: false };
+    events["desert-heat:carries-protection"](request);
+    return request.found;
+  };
+  for (const item of ["WATERSKIN_1_", "WATERSKIN_4_", "CHOC_ICE"]) assert.equal(carries(item), true, item);
+  for (const item of ["DESERT_AMULET_4", "DESERT_ROBE", "FEZ", "CIRCLET_OF_WATER"]) assert.equal(carries("COINS", item), true, item);
+  assert.equal(carries("WATERSKIN_0_"), false, "an empty skin");
+  assert.equal(carries("DESERT_ROBE"), false, "not worn");
+  assert.equal(carries("COINS", "RUNE_PLATEBODY"), false);
 });

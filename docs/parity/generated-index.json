@@ -1,0 +1,189 @@
+{
+  "schemaVersion": 2,
+  "generatedBy": "scripts/refresh-parity-ledger.mjs",
+  "generatedDate": "2026-12-20",
+  "cacheTarget": "osrs-243_2026-12-09",
+  "itemCount": 10,
+  "items": {
+    "Bosses/Amoxliatl": {
+      "checkedDate": "2026-12-20",
+      "wiki": {
+        "url": "https://oldschool.runescape.wiki/w/Amoxliatl",
+        "revid": 15401516,
+        "pageTimestamp": "2026-11-12T21:27:10Z",
+        "latestChangeDate": "2025-08-27"
+      },
+      "publicArchive": {
+        "query": "npc:13685 OR npc:13686",
+        "totalHits": 3,
+        "qualifyingHits": 1,
+        "newestQualifyingId": "1695",
+        "newestQualifyingDate": "2024-10-30",
+        "newestQualifyingRevision": 226,
+        "newestQualifyingWorldActivity": "-"
+      }
+    },
+    "Bosses/Phantom Muspah": {
+      "checkedDate": "2026-12-20",
+      "wiki": {
+        "url": "https://oldschool.runescape.wiki/w/Phantom_Muspah",
+        "revid": 15395683,
+        "pageTimestamp": "2026-11-06T19:14:56Z",
+        "latestChangeDate": "2026-08-05"
+      },
+      "publicArchive": {
+        "query": "npc:12077 OR npc:12078",
+        "totalHits": 6,
+        "qualifyingHits": 0,
+        "newestQualifyingId": null,
+        "newestQualifyingDate": null,
+        "newestQualifyingRevision": null,
+        "newestQualifyingWorldActivity": null
+      }
+    },
+    "Bosses/Scurrius": {
+      "checkedDate": "2026-12-20",
+      "wiki": {
+        "url": "https://oldschool.runescape.wiki/w/Scurrius",
+        "revid": 15409706,
+        "pageTimestamp": "2026-11-20T03:01:06Z",
+        "latestChangeDate": "2024-02-28"
+      },
+      "publicArchive": {
+        "query": "npc:7221 OR npc:7222",
+        "totalHits": 35,
+        "qualifyingHits": 0,
+        "newestQualifyingId": null,
+        "newestQualifyingDate": null,
+        "newestQualifyingRevision": null,
+        "newestQualifyingWorldActivity": null
+      }
+    },
+    "Bosses/TzTok-Jad": {
+      "checkedDate": "2026-12-20",
+      "wiki": {
+        "url": "https://oldschool.runescape.wiki/w/TzTok-Jad",
+        "revid": 15435968,
+        "pageTimestamp": "2026-12-16T19:13:27Z",
+        "latestChangeDate": "2025-08-27"
+      },
+      "publicArchive": {
+        "query": "npc:3127",
+        "totalHits": 7,
+        "qualifyingHits": 0,
+        "newestQualifyingId": null,
+        "newestQualifyingDate": null,
+        "newestQualifyingRevision": null,
+        "newestQualifyingWorldActivity": null
+      }
+    },
+    "Bosses/Vorkath": {
+      "checkedDate": "2026-12-20",
+      "wiki": {
+        "url": "https://oldschool.runescape.wiki/w/Vorkath",
+        "revid": 15436619,
+        "pageTimestamp": "2026-12-17T13:55:02Z",
+        "latestChangeDate": "2026-06-30"
+      },
+      "publicArchive": {
+        "query": "npc:8061",
+        "totalHits": 61,
+        "qualifyingHits": 2,
+        "newestQualifyingId": "2785",
+        "newestQualifyingDate": "2025-04-01",
+        "newestQualifyingRevision": 229,
+        "newestQualifyingWorldActivity": "-"
+      }
+    },
+    "Bosses/Zulrah": {
+      "checkedDate": "2026-12-20",
+      "wiki": {
+        "url": "https://oldschool.runescape.wiki/w/Zulrah",
+        "revid": 15435954,
+        "pageTimestamp": "2026-12-16T18:46:35Z",
+        "latestChangeDate": "2025-06-25"
+      },
+      "publicArchive": {
+        "query": "npc:2042",
+        "totalHits": 5,
+        "qualifyingHits": 0,
+        "newestQualifyingId": null,
+        "newestQualifyingDate": null,
+        "newestQualifyingRevision": null,
+        "newestQualifyingWorldActivity": null
+      }
+    },
+    "Raids/Chambers of Xeric": {
+      "checkedDate": "2026-12-20",
+      "wiki": {
+        "url": "https://oldschool.runescape.wiki/w/Chambers_of_Xeric",
+        "revid": 15424012,
+        "pageTimestamp": "2026-12-04T23:23:12Z",
+        "latestChangeDate": "2026-09-16"
+      },
+      "publicArchive": {
+        "query": "npc:7554",
+        "totalHits": 5,
+        "qualifyingHits": 0,
+        "newestQualifyingId": null,
+        "newestQualifyingDate": null,
+        "newestQualifyingRevision": null,
+        "newestQualifyingWorldActivity": null
+      }
+    },
+    "Raids/Theatre of Blood": {
+      "checkedDate": "2026-12-20",
+      "wiki": {
+        "url": "https://oldschool.runescape.wiki/w/Theatre_of_Blood",
+        "revid": 15432778,
+        "pageTimestamp": "2026-12-13T14:25:08Z",
+        "latestChangeDate": "2026-08-12"
+      },
+      "publicArchive": {
+        "query": "npc:8370 OR npc:8372",
+        "totalHits": 13,
+        "qualifyingHits": 0,
+        "newestQualifyingId": null,
+        "newestQualifyingDate": null,
+        "newestQualifyingRevision": null,
+        "newestQualifyingWorldActivity": null
+      }
+    },
+    "Raids/Tombs of Amascut": {
+      "checkedDate": "2026-12-20",
+      "wiki": {
+        "url": "https://oldschool.runescape.wiki/w/Tombs_of_Amascut",
+        "revid": 15435122,
+        "pageTimestamp": "2026-12-15T20:28:27Z",
+        "latestChangeDate": "2026-07-22"
+      },
+      "publicArchive": {
+        "query": "npc:11719",
+        "totalHits": 19,
+        "qualifyingHits": 1,
+        "newestQualifyingId": "14",
+        "newestQualifyingDate": "2024-07-23",
+        "newestQualifyingRevision": 223,
+        "newestQualifyingWorldActivity": "-"
+      }
+    },
+    "Raids/The Fractured Archive": {
+      "checkedDate": "2026-12-20",
+      "wiki": {
+        "url": "https://oldschool.runescape.wiki/w/The_Fractured_Archive",
+        "revid": 15436280,
+        "pageTimestamp": "2026-12-17T01:44:46Z",
+        "latestChangeDate": "2026-12-16"
+      },
+      "publicArchive": {
+        "query": "text:Fractured Archive",
+        "totalHits": 0,
+        "qualifyingHits": 0,
+        "newestQualifyingId": null,
+        "newestQualifyingDate": null,
+        "newestQualifyingRevision": null,
+        "newestQualifyingWorldActivity": null
+      }
+    }
+  }
+}

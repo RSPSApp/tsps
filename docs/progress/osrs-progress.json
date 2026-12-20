@@ -10,7 +10,8 @@
       "implementedIn[] (existing files only)",
       "devNotes[]",
       "taskDetails[4]",
-      "weight? (optional, default 1, 0 = listed but not counted)"
+      "weight? (optional, default 1, 0 = listed but not counted)",
+      "parity? (optional, 1:1 parity metadata; see docs/parity/README.md)"
     ],
     "task": [
       "name",
@@ -28842,7 +28843,102 @@
                 "server/data/definitions/monsters-complete.json"
               ]
             }
-          ]
+          ],
+          "parity": {
+            "schemaVersion": 2,
+            "targetMode": "normal",
+            "searchHints": [
+              "npc:13685",
+              "npc:13686"
+            ],
+            "verifiedCommit": "3994a896bf35357013b85b170e0f9c650de71ee7",
+            "verifiedCacheTarget": "osrs-243_2026-12-09",
+            "wikiConflicts": [],
+            "captureRequest": {
+              "needed": true,
+              "targetMode": "normal",
+              "steps": [
+                "Record multiple post-quest normal-world Amoxliatl kills (not Leagues VI) including at least one respawn cycle.",
+                "Take unprayed spike hits and icy-pool ticks to confirm main-game spike damage bounds and 28-vs-29 tick respawn timing."
+              ]
+            },
+            "aspects": [
+              {
+                "id": "quest-fight",
+                "name": "Heart of Darkness quest fight (amoxliatl_quest 13686)",
+                "state": "rsprox-partial",
+                "provenance": "seeded-from-docs",
+                "targetMode": "normal",
+                "rsprox": [
+                  {
+                    "id": "1695",
+                    "visibility": "public",
+                    "revision": 226,
+                    "captureDate": "2024-10-30",
+                    "worldActivity": "-",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Ticks 4831-4934: chamber fade-in, guardian spawn at +2 ticks, Unstable Ice cast 9 ticks after standard attack (PR #8595), 0 HP banishment, varbit 72 to 74"
+                    ],
+                    "excerptRef": "docs/amoxliatl.md"
+                  }
+                ],
+                "uncovered": [
+                  "Capture 1695 predates the 2025-08-27 Wiki update; exit prompt walk-up distance and multiway tick alignment remain estimates"
+                ]
+              },
+              {
+                "id": "post-quest-normal-fight",
+                "name": "Post-quest normal-world fight and respawn",
+                "state": "wiki-verified",
+                "provenance": "seeded-from-docs",
+                "targetMode": "normal",
+                "rsprox": [
+                  {
+                    "id": "1140",
+                    "visibility": "public",
+                    "revision": 237,
+                    "captureDate": "2026-04-19",
+                    "worldActivity": "Leagues VI",
+                    "qualifiesForTargetMode": false,
+                    "covered": [
+                      "Corroboration only (ticks 7839-12675): 40 post-quest kills, spike placement, smart pathing (99/99 steps), 28-tick respawn"
+                    ],
+                    "excerptRef": "docs/amoxliatl.md"
+                  }
+                ],
+                "uncovered": [
+                  "Zero normal-world post-quest recordings exist (R1140 and R1147 are Leagues VI)",
+                  "Spike damage cap (6-16) is highest observed Leagues hit, not confirmed on normal world",
+                  "Respawn interval (28 ticks in Leagues vs Wiki 29) needs a main-world post-quest kill"
+                ]
+              },
+              {
+                "id": "echo-amoxliatl",
+                "name": "Leagues VI Echo Amoxliatl encounter",
+                "state": "rsprox-partial",
+                "provenance": "seeded-from-docs",
+                "targetMode": "leagues",
+                "rsprox": [
+                  {
+                    "id": "1140",
+                    "visibility": "public",
+                    "revision": 237,
+                    "captureDate": "2026-04-19",
+                    "worldActivity": "Leagues VI",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Ticks 12960 onward (7 Echoes, 6 kills): 4-tick turns, black icicle spikes, 520/250 HP phase casts, enrage, pools"
+                    ],
+                    "excerptRef": "docs/amoxliatl.md"
+                  }
+                ],
+                "uncovered": [
+                  "docs/amoxliatl.md 'Not in yet' section still needs cleanup after Echo implementation"
+                ]
+              }
+            ]
+          }
         },
         {
           "name": "Araxxor",
@@ -31926,7 +32022,77 @@
                 "server/plugins/quests/QuestRuntime.js"
               ]
             }
-          ]
+          ],
+          "parity": {
+            "schemaVersion": 2,
+            "targetMode": "normal",
+            "searchHints": [
+              "npc:12077",
+              "npc:12078"
+            ],
+            "verifiedCommit": "3994a896bf35357013b85b170e0f9c650de71ee7",
+            "verifiedCacheTarget": "osrs-243_2026-12-09",
+            "wikiConflicts": [],
+            "captureRequest": {
+              "needed": true,
+              "targetMode": "normal",
+              "steps": [
+                "Record normal-world Phantom Muspah kills (post-2026-08-05 update) covering all forms, shield phase, spikes, homing spikes, and lightning clouds.",
+                "Test Lesser/Greater Corruption spell shield drain and standing-still melee hit bonus."
+              ]
+            },
+            "aspects": [
+              {
+                "id": "boss-fight-and-specials",
+                "name": "Forms, specials, spikes, clouds, and prayer shield",
+                "state": "wiki-verified",
+                "provenance": "seeded-from-docs",
+                "targetMode": "normal",
+                "rsprox": [
+                  {
+                    "id": "1762",
+                    "visibility": "public",
+                    "revision": 227,
+                    "captureDate": null,
+                    "worldActivity": "Leagues V",
+                    "qualifiesForTargetMode": false,
+                    "covered": [
+                      "Corroboration only: ids, animations, sounds, and special order across special-world kills"
+                    ],
+                    "excerptRef": "docs/phantom-muspah.md"
+                  },
+                  {
+                    "id": "3329",
+                    "visibility": "public",
+                    "revision": 235,
+                    "captureDate": null,
+                    "worldActivity": "Grid Master",
+                    "qualifiesForTargetMode": false,
+                    "covered": [
+                      "Corroboration only: 4-tick kill HUD fade timing"
+                    ],
+                    "excerptRef": "docs/phantom-muspah.md"
+                  }
+                ],
+                "uncovered": [
+                  "Zero normal-world Phantom Muspah recordings exist (all 6 public hits are Leagues V or Grid Master)",
+                  "Estimates without capture: melee still-standing bonus, spike/homing-spike damage, post-shield spike growth count, cloud start tiles and damage",
+                  "Wiki updated 2026-08-05 after all public rev 227-235 captures"
+                ]
+              },
+              {
+                "id": "corruption-shield-drain",
+                "name": "Lesser and Greater Corruption prayer-shield drain",
+                "state": "unimplemented",
+                "provenance": "seeded-from-docs",
+                "targetMode": "normal",
+                "rsprox": [],
+                "uncovered": [
+                  "Lesser/Greater Corruption spells do not drain the prayer shield because core PendingHit.ts applies Corruption only PvP"
+                ]
+              }
+            ]
+          }
         },
         {
           "name": "Royal Titans",
@@ -32367,7 +32533,128 @@
                 "server/data/definitions/npc-spawns.json"
               ]
             }
-          ]
+          ],
+          "parity": {
+            "schemaVersion": 2,
+            "targetMode": "normal",
+            "searchHints": [
+              "npc:7221",
+              "npc:7222"
+            ],
+            "verifiedCommit": "3994a896bf35357013b85b170e0f9c650de71ee7",
+            "verifiedCacheTarget": "osrs-243_2026-12-09",
+            "wikiConflicts": [
+              "Main-game rev 241 capture (PR #1404) showed no damage reduction while eating (avg 18.6 vs ~20), conflicting with the Wiki's claim of slight reduction."
+            ],
+            "captureRequest": {
+              "needed": true,
+              "targetMode": "normal",
+              "steps": [
+                "Record Historian Aldo Trade on a normal world with multiple eligible weapons (mace/bow/staff) to confirm menu ordering and confirmation head expressions.",
+                "Capture fresh-server sewer rat patrol timing and westernmost spawn point on a normal world."
+              ]
+            },
+            "aspects": [
+              {
+                "id": "lair-fight-and-collision",
+                "name": "Public/private lair, attacks, feeding rounds, and NPC walk-through",
+                "state": "rsprox-partial",
+                "provenance": "seeded-from-docs",
+                "targetMode": "normal",
+                "rsprox": [
+                  {
+                    "id": "unnumbered-local:scurrius-rev241-6kills",
+                    "visibility": "local",
+                    "revision": 241,
+                    "captureDate": "2026-10-26",
+                    "worldActivity": "main game",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Six solo kills: fight phases, eating rounds, projectiles, and Historian Aldo two forms (PR #1404; unnumbered main-game capture in docs/scurrius.md)"
+                    ],
+                    "excerptRef": "docs/scurrius.md"
+                  },
+                  {
+                    "id": "local 20261210T011657",
+                    "visibility": "local",
+                    "revision": 243,
+                    "captureDate": "2026-12-10",
+                    "worldActivity": "normal world",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Scurrius stepping onto giant rats (NPC.WALK_THROUGH_NPCS_FLAG, PR #7632)"
+                    ],
+                    "excerptRef": "docs/scurrius.md"
+                  },
+                  {
+                    "id": "1845",
+                    "visibility": "public",
+                    "revision": 227,
+                    "captureDate": null,
+                    "worldActivity": "Leagues or event world",
+                    "qualifiesForTargetMode": false,
+                    "covered": [
+                      "Corroboration only: animations, tiles, timings, and walk-through check (docs/scurrius.md classifies 75, 83-86, 96, 1839, 1845, 2149-2176, 2183-2188 as Leagues or event worlds)"
+                    ],
+                    "excerptRef": "docs/scurrius.md"
+                  }
+                ],
+                "uncovered": [
+                  "Wiki vs capture conflict on feeding damage reduction needs one settled source note in docs/scurrius.md",
+                  "Giant rat lifetime acceptance line in osrs-progress.json needs reconciliation against Wiki/captures"
+                ]
+              },
+              {
+                "id": "aldo-and-sewer-patrol",
+                "name": "Historian Aldo weapon/lamp trade and sewer rat patrol",
+                "state": "wiki-verified",
+                "provenance": "seeded-from-docs",
+                "targetMode": "normal",
+                "rsprox": [
+                  {
+                    "id": "227/83",
+                    "visibility": "public",
+                    "revision": 227,
+                    "captureDate": null,
+                    "worldActivity": "Leagues V",
+                    "qualifiesForTargetMode": false,
+                    "covered": [
+                      "Corroboration only: single-weapon Trade menu and sewer rat patrol (PR #6598)"
+                    ],
+                    "excerptRef": "docs/scurrius.md"
+                  },
+                  {
+                    "id": "234/3275",
+                    "visibility": "public",
+                    "revision": 234,
+                    "captureDate": null,
+                    "worldActivity": "Grid Master",
+                    "qualifiesForTargetMode": false,
+                    "covered": [
+                      "Corroboration only: Historian Aldo Trade and sewer rat patrol route/interval (PR #6598)"
+                    ],
+                    "excerptRef": "docs/scurrius.md"
+                  }
+                ],
+                "uncovered": [
+                  "PR #6598 Trade/patrol captures are Leagues V and Grid Master corroboration only",
+                  "Multi-weapon Trade menu order and mace/staff confirmation head expressions remain estimates",
+                  "Fresh-server patrol phase and westernmost spawn point unestablished"
+                ]
+              },
+              {
+                "id": "death-tick-menu-ops",
+                "name": "Death-tick NPC enabled_ops menu hiding",
+                "state": "unimplemented",
+                "provenance": "seeded-from-docs",
+                "targetMode": "normal",
+                "rsprox": [],
+                "uncovered": [
+                  "Live sends enabled_ops 0 on Scurrius's death-animation tick to hide Attack; not yet wired in Scurrius (docs/scurrius.md)"
+                ]
+              }
+            ]
+          }
         },
         {
           "name": "Shellbane gryphon",
@@ -33039,7 +33326,95 @@
                 "server/src/main/typescript/elvarg/game/content/combat/method/impl/npcs/JadCombatMethod.ts"
               ]
             }
-          ]
+          ],
+          "parity": {
+            "schemaVersion": 2,
+            "targetMode": "normal",
+            "searchHints": [
+              "npc:3127"
+            ],
+            "verifiedCommit": "3994a896bf35357013b85b170e0f9c650de71ee7",
+            "verifiedCacheTarget": "osrs-243_2026-12-09",
+            "docs": [
+              "docs/tzhaar-fight-cave.md",
+              "docs/audits/boss-fights.md"
+            ],
+            "wikiConflicts": [
+              "Rev 243 live runs (PR #7896) show fighting Yt-HurKot healers heal Jad from up to 6 tiles away (76/76 heals <= 6, 14 at 6, 0 at 7), beating the Wiki's 4-tile and 5-tile range statements."
+            ],
+            "captureRequest": {
+              "needed": true,
+              "targetMode": "normal",
+              "steps": [
+                "Submit a public normal-world wave 63 TzTok-Jad capture to rsprox.net (existing public hits are Leagues V/VI or Grid Master, and rev 243 runs are local).",
+                "Capture Yt-HurKot de-aggro distance/ticks when dragged away and a healer attempting to heal Jad while still walking out of melee reach."
+              ]
+            },
+            "aspects": [
+              {
+                "id": "jad-fight-and-healers",
+                "name": "Wave 63 telegraphs, sounds, hit ticks, and reworked Yt-HurKot healers",
+                "state": "rsprox-partial",
+                "provenance": "seeded-from-docs",
+                "targetMode": "normal",
+                "rsprox": [
+                  {
+                    "id": "unnumbered-local:fight-caves-rev243-run1",
+                    "visibility": "local",
+                    "revision": 243,
+                    "captureDate": null,
+                    "worldActivity": "main game",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Full live Fight Cave run: Jad first attack +4 ticks, tells, sounds, hit ticks (ranged 5, magic 4), healer spawns under 150 HP, kill count/duration/exit timing (unnumbered rev 243 capture in docs/tzhaar-fight-cave.md)"
+                    ],
+                    "excerptRef": "docs/tzhaar-fight-cave.md"
+                  },
+                  {
+                    "id": "unnumbered-local:fight-caves-rev243-run9",
+                    "visibility": "local",
+                    "revision": 243,
+                    "captureDate": null,
+                    "worldActivity": "main game",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Wave 63 reworked healer mechanics: 75 visible heals within 6 tiles (every 3rd action), silent 4-tick heals when not fighting player, self-heal priority ticks 93-208 (PR #7896; unnumbered rev 243 capture in docs/tzhaar-fight-cave.md)"
+                    ],
+                    "excerptRef": "docs/tzhaar-fight-cave.md"
+                  },
+                  {
+                    "id": "3276",
+                    "visibility": "public",
+                    "revision": 234,
+                    "captureDate": "2025-10-15",
+                    "worldActivity": "Grid Master:Ent Totems",
+                    "qualifiesForTargetMode": false,
+                    "covered": [
+                      "Corroboration only: healer self-heal tick 18883 (docs/tzhaar-fight-cave.md)"
+                    ],
+                    "excerptRef": "docs/tzhaar-fight-cave.md"
+                  },
+                  {
+                    "id": "551",
+                    "visibility": "public",
+                    "revision": 227,
+                    "captureDate": null,
+                    "worldActivity": "Leagues V",
+                    "qualifiesForTargetMode": false,
+                    "covered": [
+                      "Corroboration only (pre-rework): wave 31/32 spawns and combat:keep-target stand-still behaviour"
+                    ],
+                    "excerptRef": "docs/tzhaar-fight-cave.md"
+                  }
+                ],
+                "uncovered": [
+                  "Zero qualifying normal-world Jad captures on public rsprox.net (rev 243 runs are local)",
+                  "Healer de-aggro rule (10+ tiles, 9+ ticks) is inferred from two samples; requirement that fighting healer be in melee reach to heal Jad is inferred rather than directly recorded",
+                  "Cave entry/diary sections in docs/tzhaar-fight-cave.md are Wiki-only; logout-resumed runs still earn no Combat Achievement tasks"
+                ]
+              }
+            ]
+          }
         },
         {
           "name": "Venenatis",
@@ -33378,7 +33753,77 @@
                 "server/plugins/bosses/Vorkath.plugin.js"
               ]
             }
-          ]
+          ],
+          "parity": {
+            "schemaVersion": 2,
+            "targetMode": "normal",
+            "searchHints": [
+              "npc:8061"
+            ],
+            "verifiedCommit": "3994a896bf35357013b85b170e0f9c650de71ee7",
+            "verifiedCacheTarget": "osrs-243_2026-12-09",
+            "wikiConflicts": [
+              "Zombified spawn lands 8 tiles away in every capture; the Wiki says 10 (docs/vorkath.md)."
+            ],
+            "captureRequest": {
+              "needed": true,
+              "targetMode": "normal",
+              "steps": [
+                "Record a normal-world Vorkath kill where the zombified spawn explodes (confirming explosion message colour tag on main game).",
+                "Test transformation ring during freeze attack (confirming the 2026-06-30 OSRS update)."
+              ]
+            },
+            "aspects": [
+              {
+                "id": "live-kill-combat-and-instance",
+                "name": "Crater instance, combat ticks, acid phase, and zombified spawn",
+                "state": "rsprox-partial",
+                "provenance": "seeded-from-docs",
+                "targetMode": "normal",
+                "rsprox": [
+                  {
+                    "id": "unnumbered-local:vorkath-rev243-3kills",
+                    "visibility": "local",
+                    "revision": 243,
+                    "captureDate": "2026-12-08",
+                    "worldActivity": "main game",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Three post-quest kills (187, 155, 224 ticks): world/instance swap, Slayer credit, 2-tick flight, 33-tick acid cycle, Crumble Undead, headbar 21, fight duration (PR #7542; unnumbered capture in docs/vorkath.md)"
+                    ],
+                    "excerptRef": "docs/vorkath.md"
+                  },
+                  {
+                    "id": "3280",
+                    "visibility": "public",
+                    "revision": 234,
+                    "captureDate": null,
+                    "worldActivity": "Leagues or event world",
+                    "qualifiesForTargetMode": false,
+                    "covered": [
+                      "Corroboration only: zombified spawn explosion seq 7890, map_anim 1460, sounds 232/208, and red message"
+                    ],
+                    "excerptRef": "docs/vorkath.md"
+                  }
+                ],
+                "uncovered": [
+                  "No zombified spawn explosion occurred in the 2026-12-08 main-game kills (explosion colour tag rests on Leagues/event recordings 127, 129, 543, 3280)",
+                  "Instance starts on landing rather than at rocks before climb; 8058 form sets 1 tick early on poke",
+                  "2026-06-30 Wiki change (transformation rings no longer avoid freeze) not yet verified in automated tests"
+                ]
+              },
+              {
+                "id": "projectile-heights-and-gateway-transform",
+                "name": "Exact projectile wire heights and gateway NPC transformation block",
+                "state": "known-divergence",
+                "provenance": "seeded-from-docs",
+                "targetMode": "normal",
+                "rsprox": [],
+                "uncovered": [],
+                "notes": "Documented engine/gateway limits in docs/vorkath.md: engine projectile height is a quarter of wire value (cannot send 142, 138->30, 38 exactly), and RuneLite gateway omits the NPC transformation block."
+              }
+            ]
+          }
         },
         {
           "name": "Wintertodt",
@@ -33849,7 +34294,76 @@
                 "server/data/definitions/npc-spawns.json"
               ]
             }
-          ]
+          ],
+          "parity": {
+            "schemaVersion": 2,
+            "targetMode": "normal",
+            "searchHints": [
+              "npc:2042"
+            ],
+            "verifiedCommit": "3994a896bf35357013b85b170e0f9c650de71ee7",
+            "verifiedCacheTarget": "osrs-243_2026-12-09",
+            "wikiConflicts": [],
+            "captureRequest": {
+              "needed": true,
+              "targetMode": "normal",
+              "steps": [
+                "Record long normal-world Zulrah kills reaching late phases (rotation 1 phases 8-10, rotation 2 phases 9-10, rotation 3 past phase 3) and post-first-rotation phase deviations.",
+                "Capture pillar line-of-sight blocking, sound effect ids, boat/priestess dialogue, and Zul-Gwenwynig retrieval UI and daily resurrection."
+              ]
+            },
+            "aspects": [
+              {
+                "id": "rotations-hazards-and-regen",
+                "name": "Forms, rotations, venom clouds, snakelings, and 5-tick HP regen",
+                "state": "rsprox-partial",
+                "provenance": "seeded-from-docs",
+                "targetMode": "normal",
+                "rsprox": [
+                  {
+                    "id": "241/911521",
+                    "visibility": "local",
+                    "revision": 241,
+                    "captureDate": null,
+                    "worldActivity": "normal world 405",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "South place tiles (docs/zulrah.md) and 5-tick HP regeneration corroborated over 835 ticks (docs/progress/osrs-progress.json 2026-12-19 note)"
+                    ],
+                    "excerptRef": "docs/progress/osrs-progress.json"
+                  },
+                  {
+                    "id": "3276",
+                    "visibility": "public",
+                    "revision": 234,
+                    "captureDate": "2025-10-15",
+                    "worldActivity": "Grid Master:Ent Totems",
+                    "qualifiesForTargetMode": false,
+                    "covered": [
+                      "Corroboration only: phase places, tiles, timings, projectiles, and 10/10 green-form ranged hits after 300 ticks (PR #6764; docs/zulrah.md notes damage values are not taken from these captures)"
+                    ],
+                    "excerptRef": "docs/zulrah.md"
+                  }
+                ],
+                "uncovered": [
+                  "Zero normal-world Zulrah captures on public rsprox.net (5/5 public hits are non-normal worlds)",
+                  "Late rotation tiles (rot 1 phases 8-10, rot 2 phases 9-10, rot 3 past phase 3) uncaptured",
+                  "Pillar line-of-sight attack skipping, sound effect ids, dive-pause regen isolation, boat/priestess text, and Zulrah-specific retrieval UI/resurrection remain unverified (docs/zulrah.md)"
+                ]
+              },
+              {
+                "id": "post-first-rotation-deviation",
+                "name": "Post-first-rotation random phase deviations",
+                "state": "unimplemented",
+                "provenance": "seeded-from-docs",
+                "targetMode": "normal",
+                "rsprox": [],
+                "uncovered": [
+                  "Extra phase deviation after the first rotation is not implemented pending capture evidence for selection and odds (docs/zulrah.md)"
+                ]
+              }
+            ]
+          }
         },
         {
           "name": "Deranged archaeologist",
@@ -34509,7 +35023,92 @@
                 "docs/chambers-of-xeric.md"
               ]
             }
-          ]
+          ],
+          "parity": {
+            "schemaVersion": 2,
+            "targetMode": "normal",
+            "searchHints": [
+              "npc:7554"
+            ],
+            "verifiedCommit": "3994a896bf35357013b85b170e0f9c650de71ee7",
+            "verifiedCacheTarget": "osrs-243_2026-12-09",
+            "wikiConflicts": [],
+            "captureRequest": {
+              "needed": true,
+              "targetMode": "normal",
+              "steps": [
+                "Record a normal-world Chambers of Xeric run (post-2026-09-16 update) including lobby entry, storage interactions, and Great Olm phases.",
+                "Capture a full party wipe to confirm whether OSRS resets room progress on wipe.",
+                "Capture chest reward claim including unique receiver vs common loot behaviour."
+              ]
+            },
+            "aspects": [
+              {
+                "id": "lobby-storage-and-supplies",
+                "name": "Lobby, private/shared storage, and raid Herblore",
+                "state": "wiki-verified",
+                "provenance": "seeded-from-docs",
+                "targetMode": "normal",
+                "rsprox": [
+                  {
+                    "id": "1000495",
+                    "visibility": "local",
+                    "revision": 227,
+                    "captureDate": null,
+                    "worldActivity": "unknown (world mode not recorded in docs)",
+                    "qualifiesForTargetMode": false,
+                    "covered": [
+                      "Raid Herblore buchu leaf cleaning, ticks 1950-2058: one herb per click, sounds 3920-3923, spam line (PR #7722; world mode unrecorded, sibling 10004xx captures are Leagues)"
+                    ],
+                    "excerptRef": "docs/chambers-of-xeric.md"
+                  }
+                ],
+                "uncovered": [
+                  "World mode of local recording 1000495 (rev 227) is unrecorded in docs/chambers-of-xeric.md",
+                  "Golpar and noxifer cleaning and below-level refusal are inferred from buchu leaf",
+                  "Logout and login persistence of completion records lacks automated verification"
+                ]
+              },
+              {
+                "id": "rooms-bosses-and-olm",
+                "name": "Combat/puzzle rooms, Great Olm, and party scaling",
+                "state": "wiki-verified",
+                "provenance": "seeded-from-docs",
+                "targetMode": "normal",
+                "rsprox": [],
+                "uncovered": [
+                  "Zero qualifying normal-world Great Olm captures on public rsprox.net (5/5 public hits are non-normal worlds)",
+                  "Scaling tests cover party sizes 1-4 (CM Tekton) and solo HP, not up to 100 players",
+                  "Full-party wipe room-reset behaviour unconfirmed against live OSRS",
+                  "Post-2026-09-16 Wiki update changes need live capture verification"
+                ],
+                "notes": "Ice Demon, Tekton, Muttadiles, and Vanguards have capture notes in docs/chambers-of-xeric.md, but public Olm captures are non-normal worlds and room-wide normal-world coverage remains incomplete."
+              },
+              {
+                "id": "points-loot-and-records",
+                "name": "Points, unique chest payout, and persistent records",
+                "state": "unverified",
+                "provenance": "seeded-from-docs",
+                "targetMode": "normal",
+                "rsprox": [],
+                "uncovered": [
+                  "No test verifying unique receiver receives no common drops or duplicate-slot claim pays once",
+                  "No test verifying kill counts and personal bests survive logout/login",
+                  "Point/unique payout flow not verified against a post-2026-09-16 normal-world capture"
+                ]
+              },
+              {
+                "id": "challenge-timeboard-interface",
+                "name": "Challenge Timeboard widget",
+                "state": "known-divergence",
+                "provenance": "seeded-from-docs",
+                "targetMode": "normal",
+                "rsprox": [],
+                "uncovered": [],
+                "notes": "docs/chambers-of-xeric.md notes the Challenge Timeboard interface has no widget definition in the cache, so it cannot be rendered natively without an external source."
+              }
+            ]
+          }
         },
         {
           "name": "Theatre of Blood",
@@ -34656,7 +35255,115 @@
                 "docs/theatre-of-blood.md"
               ]
             }
-          ]
+          ],
+          "parity": {
+            "schemaVersion": 2,
+            "targetMode": "normal",
+            "searchHints": [
+              "npc:8370",
+              "npc:8372"
+            ],
+            "verifiedCommit": "3994a896bf35357013b85b170e0f9c650de71ee7",
+            "verifiedCacheTarget": "osrs-243_2026-12-09",
+            "wikiConflicts": [],
+            "captureRequest": {
+              "needed": true,
+              "targetMode": "normal",
+              "steps": [
+                "Record a normal-world Theatre of Blood run (Normal and Hard Mode, post-2026-08-12) covering all six rooms without cutting boss HP.",
+                "Capture a non-leader party member during party disband to verify varp 1740 (tob_mycontroller) reset and positive in-party values.",
+                "Capture spectator view ledges, war table, and death-penalty loot rolls."
+              ]
+            },
+            "aspects": [
+              {
+                "id": "lobby-notice-board-and-parties",
+                "name": "Ver Sinhaza notice board, party ordering, and varp 1740",
+                "state": "rsprox-partial",
+                "provenance": "seeded-from-docs",
+                "targetMode": "normal",
+                "rsprox": [
+                  {
+                    "id": "224/1431",
+                    "visibility": "public",
+                    "revision": 224,
+                    "captureDate": "2024-08-25",
+                    "worldActivity": "Forestry",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Solo leader disband message followed by varp 1740 reset to -1 (tick 14)"
+                    ],
+                    "excerptRef": "docs/theatre-of-blood.md"
+                  },
+                  {
+                    "id": "224/1430",
+                    "visibility": "public",
+                    "revision": 224,
+                    "captureDate": "2024-08-25",
+                    "worldActivity": "-",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Lobby/party disband varp 1740 reset sequence (tick 22)"
+                    ],
+                    "excerptRef": "docs/theatre-of-blood.md"
+                  },
+                  {
+                    "id": "224/1429",
+                    "visibility": "public",
+                    "revision": 224,
+                    "captureDate": "2024-08-25",
+                    "worldActivity": "-",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Lobby/party notice board varp 1740 state transitions"
+                    ],
+                    "excerptRef": "docs/theatre-of-blood.md"
+                  }
+                ],
+                "uncovered": [
+                  "Non-leader party member varp 1740 reset on disband is inferred",
+                  "Positive in-party varp 1740 values differ from recorded values (TSPS sends 0)",
+                  "Six-hour login warning not yet implemented"
+                ],
+                "notes": "Notice-board reordering and row selection also cite corroborating captures 237/1162, 237/1163, 227/1764, 227/1779, and 227/1852 in docs/theatre-of-blood.md."
+              },
+              {
+                "id": "rooms-bosses-and-hard-mode",
+                "name": "Six boss encounters (Entry, Normal, and Hard Mode)",
+                "state": "wiki-verified",
+                "provenance": "seeded-from-docs",
+                "targetMode": "normal",
+                "rsprox": [],
+                "uncovered": [
+                  "Zero qualifying normal-world Verzik Vitur captures on public rsprox.net (13/13 public hits are non-normal worlds)",
+                  "No five-player Hard Mode boss mechanic verification"
+                ]
+              },
+              {
+                "id": "vault-rewards-and-records",
+                "name": "Vault rewards, death penalties, and persistent stats",
+                "state": "unverified",
+                "provenance": "seeded-from-docs",
+                "targetMode": "normal",
+                "rsprox": [],
+                "uncovered": [
+                  "Death unique-chance penalty factor, MVP points, and Hard Mode supply bands are unsourced estimates",
+                  "No automated logout/login persistence test for completion records"
+                ]
+              },
+              {
+                "id": "unbuilt-arena-and-spectator-features",
+                "name": "Arena view ledges, varbit 6400 throne, book text, war table, and follow-up death forms",
+                "state": "unimplemented",
+                "provenance": "seeded-from-docs",
+                "targetMode": "normal",
+                "rsprox": [],
+                "uncovered": [
+                  "Not built per docs/theatre-of-blood.md: Arena View ledges, varbit 6400 throne, books' text, Stranger advice in raid, Xarpus/Verzik follow-up death forms, spectator camera chatbox buttons, and war table"
+                ]
+              }
+            ]
+          }
         },
         {
           "name": "Tombs of Amascut",
@@ -34805,7 +35512,113 @@
                 "docs/tombs-of-amascut.md"
               ]
             }
-          ]
+          ],
+          "parity": {
+            "schemaVersion": 2,
+            "targetMode": "normal",
+            "searchHints": [
+              "npc:11719"
+            ],
+            "verifiedCommit": "3994a896bf35357013b85b170e0f9c650de71ee7",
+            "verifiedCacheTarget": "osrs-243_2026-12-09",
+            "wikiConflicts": [],
+            "captureRequest": {
+              "needed": true,
+              "targetMode": "normal",
+              "steps": [
+                "Record a post-2026-07-22 normal-world multi-player ToA run covering Grouping Obelisk party reordering and Wardens ready-up (existing party captures are Leagues V).",
+                "Capture Wardens failed-siphon damage base (11 vs 19), group siphon countdown (N >= 9), phase-three first slam remaining tick, and Crondis spear-row exposure conversion rate."
+              ]
+            },
+            "aspects": [
+              {
+                "id": "lobby-obelisk-and-parties",
+                "name": "Grouping Obelisk, party reordering, and Wardens ready-up",
+                "state": "wiki-verified",
+                "provenance": "seeded-from-docs",
+                "targetMode": "normal",
+                "rsprox": [
+                  {
+                    "id": "227/1753",
+                    "visibility": "public",
+                    "revision": 227,
+                    "captureDate": null,
+                    "worldActivity": "Leagues V",
+                    "qualifiesForTargetMode": false,
+                    "covered": [
+                      "Corroboration only: party panel redraw, leadership handover, and Wardens Begin tick 9910 (PR #6806)"
+                    ],
+                    "excerptRef": "docs/tombs-of-amascut.md"
+                  },
+                  {
+                    "id": "227/581",
+                    "visibility": "public",
+                    "revision": 227,
+                    "captureDate": null,
+                    "worldActivity": "Leagues V",
+                    "qualifiesForTargetMode": false,
+                    "covered": [
+                      "Corroboration only: party-list blank rows and Wardens ready-up ticks 2892-2897, 5823 (PR #6809)"
+                    ],
+                    "excerptRef": "docs/tombs-of-amascut.md"
+                  }
+                ],
+                "uncovered": [
+                  "All cited multi-player party captures (227/581, 227/1753, 227/1838, 227/1845, 227/1852) are Leagues V; only solo Begin (223/14, ticks 3585-3586) is from an ordinary members' world",
+                  "Blank-row lifecycle, 45-party limit counting, and mixed U+00A0 vs ASCII player-name spacing rules remain open estimates"
+                ]
+              },
+              {
+                "id": "four-paths-and-wardens",
+                "name": "Apmeken/Ba-Ba, Scabaras/Kephri, Crondis/Zebak, Het/Akkha, and Wardens",
+                "state": "rsprox-partial",
+                "provenance": "seeded-from-docs",
+                "targetMode": "normal",
+                "rsprox": [
+                  {
+                    "id": "243/930108",
+                    "visibility": "local",
+                    "revision": 243,
+                    "captureDate": null,
+                    "worldActivity": "main game",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Solo Expert RL 355 reference raid: Ba-Ba (#8493), Kephri (#8529), Zebak (#8536), Akkha (#8537), and Wardens (#8538) ticks, splats 53/55/12, sounds, and timers"
+                    ],
+                    "excerptRef": "docs/tombs-of-amascut.md"
+                  }
+                ],
+                "uncovered": [
+                  "Remaining documented capture gaps: Crondis spear-row exposure conversion rate (9.4% observed), Wardens shockwave at expiry -1 (one main-game sample against three), failed-siphon damage base (11 vs 19), group siphon countdown (N >= 9), phase-three first slam remaining tick, and victory track hold",
+                  "No 8-player scaling fixture; many invocations beyond Walk the Path, On a Diet, Overclocked, and Insanity still lack behaviour tests",
+                  "Akkha max hit discrepancy (22 in code vs Wiki infobox 55) needs resolution"
+                ]
+              },
+              {
+                "id": "rewards-and-persistence",
+                "name": "Burial chest rewards, retrieval, and per-player raid level records",
+                "state": "unverified",
+                "provenance": "seeded-from-docs",
+                "targetMode": "normal",
+                "rsprox": [],
+                "uncovered": [
+                  "No per-player raid level recorded alongside completions and personal bests",
+                  "No automated logout/login persistence test for ToA completion records"
+                ]
+              },
+              {
+                "id": "first-raid-gods-and-corruption-tint",
+                "name": "First-raid freed/captured gods and per-viewer corruption tint",
+                "state": "unimplemented",
+                "provenance": "seeded-from-docs",
+                "targetMode": "normal",
+                "rsprox": [],
+                "uncovered": [
+                  "First-raid freed and captured gods and per-viewer corruption tint are not built (docs/tombs-of-amascut.md)"
+                ]
+              }
+            ]
+          }
         },
         {
           "name": "The Fractured Archive",
@@ -34864,7 +35677,91 @@
             "2026-12-17 (https://github.com/RSPSApp/tsps/issues/8084): the first Search that reveals a personal or unique chest's rewards adds one The Fractured Archive Loot Tracker entry using cache loc 63298. The native chest clicks and tracker scripts are covered in server/tests/tfa-finished-rooms.test.cjs. See docs/fractured-archive.md for the cache evidence and the choices for category, timing, Orion and unopened rewards in the absence of a live packet capture. Loot remains in-progress while contributions, the poor-run cabbage and the Loot Wheelbarrow are missing.",
             "2026-12-20 (https://github.com/RSPSApp/tsps/issues/8061): a full run leaves the miniquest at tfa_miniquest 4, as rsprox 241/900111 shows, although the Wiki says a full run is needed to complete it. Guarded by server/tests/fractured-archive-miniquest.test.cjs. The closing conversation, the journal and what sets the cache endstate 8 are missing: docs/fractured-archive.md.",
             "2026-12-20 (https://github.com/RSPSApp/tsps/issues/8585): in Ocellus' final stand, any unretrieved Soul Fragment orb despawns at expiry (loop ticks 21/50) without healing then and heals his pool for the health siphoned into it with hitsplat 6 when he switches to Soul Split in hybrid() at(1) (loop ticks 25/53, +22/+50 from the first soul_fragment_start), following the Wiki's order in The Fractured Archive/Strategies (oldid=15437710). Normal-world rev-241 spectator captures (rsprox_transcripts/241/900111, 900112, 900114, 900115, 900116) rule out an expiry-tick heal (+18/+47), while later heals land at +26..+28, +51 and +56 (vs our +22/+50 orb heal and +24/+52 blast heal) and cannot be attributed between uncollected orbs and unprayed hybrid blasts because spectator views hide owner-only orbs (server/plugins/minigames/tfa/Ocellus.FracturedArchive.js). Verified by server/tests/tfa-ocellus-soul-fragment-heal.test.cjs (no rendered-client check). Remaining #8585 items (Xarth's bind and burn stacks, the Guardian's shared beam, prayer piercing, Dreadnoth's jellies) remain open. Task statuses unchanged."
-          ]
+          ],
+          "parity": {
+            "schemaVersion": 2,
+            "targetMode": "normal",
+            "searchHints": [
+              "text:Fractured Archive"
+            ],
+            "verifiedCommit": "3994a896bf35357013b85b170e0f9c650de71ee7",
+            "verifiedCacheTarget": "osrs-243_2026-12-09",
+            "wikiConflicts": [
+              "Local recording 241/900111 shows tfa_miniquest stops at 4 after a full run, whereas the Wiki states a full run completes the miniquest (open issue #8061)."
+            ],
+            "captureRequest": {
+              "needed": true,
+              "targetMode": "normal",
+              "steps": [
+                "Record a first-person (non-spectator) normal-world Fractured Archive clear after the 2026-12-16 update to capture fighter hitsplats, prayer interactions, messages, shop, and loot chest.",
+                "Capture the miniquest closing conversation and whatever advances tfa_miniquest to cache endstate 8.",
+                "Capture Moia and Dagon'hai Elder rooms, Practice mode (released 2026-11-18), Loot Wheelbarrow, and poor-run cabbage."
+              ]
+            },
+            "aspects": [
+              {
+                "id": "entry-lobby-and-miniquest",
+                "name": "Lobby, grouping, and tfa_miniquest progression",
+                "state": "wiki-verified",
+                "provenance": "seeded-from-docs",
+                "targetMode": "normal",
+                "rsprox": [
+                  {
+                    "id": "241/900111",
+                    "visibility": "local",
+                    "revision": 241,
+                    "captureDate": null,
+                    "worldActivity": "unknown (world mode not recorded in docs)",
+                    "qualifiesForTargetMode": false,
+                    "covered": [
+                      "Full run recording showing tfa_miniquest stays at 4 after completion (open issue #8061; world mode and capture date unrecorded in repo docs)"
+                    ],
+                    "excerptRef": "docs/fractured-archive.md"
+                  }
+                ],
+                "uncovered": [
+                  "World mode and capture date of local recording 241/900111 are unrecorded in repo docs",
+                  "Closing miniquest conversation, journal text, and trigger for cache endstate 8 are missing"
+                ]
+              },
+              {
+                "id": "implemented-bosses-and-encounters",
+                "name": "Archive Guardian, Bork, Ezekiel, Dreadnoth, Xarth, and Ocellus",
+                "state": "wiki-verified",
+                "provenance": "seeded-from-docs",
+                "targetMode": "normal",
+                "rsprox": [],
+                "uncovered": [
+                  "Existing rev 241.1 captures (2026-10-21/22, including spectator runs) omit fighter hitsplats, prayers, equipment, and messages, so player damage figures remain estimates",
+                  "Smorks ranged volley and Xarth melee bleed chances have no source",
+                  "November/December 2026 update changes (such as binding Xarth's corpses) are not yet captured"
+                ]
+              },
+              {
+                "id": "vault-chest-rates",
+                "name": "Vault reward chest rates and Loot Tracker",
+                "state": "wiki-verified",
+                "provenance": "seeded-from-docs",
+                "targetMode": "normal",
+                "rsprox": [],
+                "uncovered": [
+                  "Zero first-person vault/chest packet captures (public rsprox.net stops at rev 239 before TFA release)",
+                  "Unique receiver assignment is currently an even-draw estimate"
+                ]
+              },
+              {
+                "id": "unbuilt-rooms-practice-and-loot-mechanics",
+                "name": "Moia, Dagon'hai Elder, Practice mode, contribution weighting, cabbage, and Loot Wheelbarrow",
+                "state": "unimplemented",
+                "provenance": "seeded-from-docs",
+                "targetMode": "normal",
+                "rsprox": [],
+                "uncovered": [
+                  "Moia and Dagon'hai Elder rooms, Practice mode (live since 2026-11-18), contribution weighting, poor-run cabbage, and Loot Wheelbarrow are not yet implemented (docs/fractured-archive.md)"
+                ]
+              }
+            ]
+          }
         }
       ]
     },

@@ -1,20 +1,21 @@
 # 1:1 OSRS Parity Ledger (Proposal and Phase 1 Pilot)
 
 > **Scope note for reviewers and maintainer:** This directory proposes a durable, evidence-graded
-> 1:1 OSRS parity ledger alongside [`docs/progress/osrs-progress.json`](https://github.com/RSPSApp/tsps/blob/main/docs/progress/osrs-progress.json).
-> Phase 1 ships the architecture plan, JSON schema, dependency-free validator (`scripts/check-parity-ledger.mjs`),
-> tests (`scripts/check-parity-ledger.test.cjs`), and two doc-seeded pilot shards (`raids.json` as a complete
-> 4-item category, and `bosses.json` as a 6-item pilot). It makes **no changes** to `osrs-progress.json`,
-> `AGENTS.md`, or runtime server/client code. Because Phase 1 adds no workflow rule yet, the pilot shards
-> are a dated snapshot (2026-12-20) that will drift as `main` advances until Phase 2/3 upkeep is adopted.
+> 1:1 OSRS parity layer built directly on [`docs/progress/osrs-progress.json`](https://github.com/RSPSApp/tsps/blob/main/docs/progress/osrs-progress.json)
+> rather than creating a second hand-maintained inventory. Phase 1 adds an optional `parity` block to
+> 10 pilot items in `osrs-progress.json` (all 4 Raids + 6 Bosses), a live refresh script
+> (`scripts/refresh-parity-ledger.mjs`) that regenerates `docs/parity/generated-index.json` from
+> `rsprox.net/api/search` and the OSRS Wiki API, a dependency-free validator and reporter
+> (`scripts/check-parity-ledger.mjs`), and unit tests (`scripts/check-parity-ledger.test.cjs`).
+> It makes **no changes** to existing `osrs-progress.json` tasks/scores, `AGENTS.md`, or runtime
+> server/client code.
 
-## Why a second layer is needed
+## Why this layer is needed
 
 `docs/progress/osrs-progress.json` (backing [rsps.app/progress](https://rsps.app/progress)) succeeded at
 bringing surface feature tracking into the repository: across 20 categories and 526 items (2,104 tasks),
-421 items are already 4/4 `done` (95.6% unweighted across all tasks as of 2026-12-19). At that saturation
-level, a coarse feature-existence score no longer tells contributors or agents what still falls short of
-true 1:1 OSRS:
+421 items are already 4/4 `done` (95.6% unweighted as of 2026-12-19). At that saturation level, a coarse
+feature-existence score no longer tells contributors or agents what still falls short of true 1:1 OSRS:
 
 - **Coarse "done" masks capture gaps.** Across the 526 items on `main` (checked 2026-12-20), 260 items
   mention `rsprox` or `recording` anywhere in `devNotes` (179 cite id-like recording patterns), and most
@@ -33,47 +34,50 @@ true 1:1 OSRS:
   when it matches the target game mode and no later update listed on the OSRS Wiki (`Changes` / `Update history`)
   changed that behaviour.
 
-Keeping `docs/progress/osrs-progress.json` intact preserves the website and existing progress habit,
-while `docs/parity/` adds a sharded, machine-checked layer that measures **verification depth and
-freshness** directly.
+## Architecture: one human-edited inventory + generated columns
 
-## Four-layer architecture
+Following review feedback on avoiding a second hand-maintained inventory:
 
-1. **Feature parity shards (`docs/parity/features/<category>.json`)**
-   - Sharded one file per `osrs-progress.json` category (slugged filename matching `category`) to avoid
-     merge conflicts at high PR velocity.
-   - Each item links by exact `(category, name)` to `osrs-progress.json` and decomposes into explicit
-     verifiable **aspects**—separating unbuilt branches (`unimplemented`), unsourced/estimated work
-     (`unverified`), Wiki-backed mechanics (`wiki-verified`), partial live-capture slices (`rsprox-partial`),
-     engine/gateway limits (`known-divergence`), and audited full parity (`rsprox-full`).
-2. **Regenerable entity and data censuses (Phase 2 — `docs/parity/censuses/`)**
-   - Coarse feature buckets cannot represent individual NPCs, items, locs, interfaces, or CS2 scripts
+1. **Single human-edited touchpoint (`docs/progress/osrs-progress.json`, optional `item.parity`)**
+   - Content PRs already update `docs/progress/osrs-progress.json`. Adding an optional `parity` block
+     to an item keeps **one place** for contributors to update and reuses each item's existing `wiki` URL,
+     `implementedIn[]` file list, and `devNotes[]` with zero duplication.
+   - Both `scripts/check-content-progress.mjs` and the `rsps.app/progress` frontend parser ignore
+     optional extra fields on items, so existing scoring and website rendering stay unchanged.
+   - Human-maintained fields inside `item.parity` are limited to what genuinely requires judgment:
+     `searchHints` (stable NPC/LOC/varbit/interface ids written once), `aspects[]` (`unimplemented`,
+     `unverified`, `wiki-verified`, `rsprox-partial`, `rsprox-full` with `audit`, `known-divergence`,
+     `stale`, observed captures, and explicit `uncovered` gaps), `wikiConflicts`, and player
+     `captureRequest.steps`.
+2. **Generated capture and Wiki index (`docs/parity/generated-index.json`, built by `scripts/refresh-parity-ledger.mjs`)**
+   - Never hand-edited. Given each parity-tracked item's `wiki` URL and `parity.searchHints`,
+     `node scripts/refresh-parity-ledger.mjs` queries `https://rsprox.net/api/search` (filtering hits
+     through the strict world-mode allowlist) and `https://oldschool.runescape.wiki/api.php` (extracting
+     `revid` and the latest `{{Subject changes |date = ...}}` date), reads `server/target.txt`, and writes
+     `docs/parity/generated-index.json`.
+   - Because archive hit counts, newest qualifying dates, and Wiki `Changes` dates are regenerated by
+     script, those columns cannot silently rot.
+3. **Regenerable entity censuses and protocol/engine parity (Phase 2)**
+   - Coarse feature items cannot represent individual NPCs, items, locs, interfaces, or CS2 scripts
      (pinned rev 243 `Joshua-F/osrs-dumps` `3744a6e25912`, checked 2026-12-20: 17,005 NPCs, 35,077 items,
      63,934 locs, 982 interfaces, 10,330 CS2 scripts).
-   - Extends the existing `docs/audits/` pattern ([weapons](../audits/weapons.md),
-     [boss fights](../audits/boss-fights.md), [NPC wander and aggression](../audits/npc-wander-and-aggression.md))
-     by committing repeatable census scripts in-repo so coverage against `server/data/definitions/`,
-     `server/plugins/`, and the pinned cache can be recomputed cleanly instead of rotting as one-off CSVs.
-3. **Protocol and engine parity (Phase 2 — `docs/parity/protocol-and-engine.json`)**
-   - Tracks OSRS packet coverage (formalizing [#590](https://github.com/RSPSApp/tsps/issues/590)) and
-     cross-cutting engine/client invariants (tick order, pathing, NPC transformation blocks, death storage,
-     multi-player instancing, save persistence) that affect dozens of features at once.
-4. **Derived community queues and scorecards (`node scripts/check-parity-ledger.mjs --report`)**
-   - **Four-bar scorecard:** Reports `Implemented`, `Wiki/Cache Verified+`, `RSProx Partial+`, and
-     `RSProx Full (Audited)` separately so unbuilt, unsourced, and uncaptured work stays visible.
+   - Phase 2 extends `docs/audits/` ([weapons](../audits/weapons.md), [boss fights](../audits/boss-fights.md),
+     [NPC wander and aggression](../audits/npc-wander-and-aggression.md)) with repeatable in-repo census
+     scripts and formalizes OSRS protocol coverage ([#590](https://github.com/RSPSApp/tsps/issues/590)).
+4. **Derived community queues and scorecard (`node scripts/check-parity-ledger.mjs --report`)**
+   - **Three headline bars (main-mode aspects):** `Implemented`, `Wiki/Cache Verified+`, and
+     `RSProx Capture-Backed` (`rsprox-partial` + `rsprox-full`), plus a **separate `Audited 1:1 (RSProx Full)`
+     count** so unbuilt/uncaptured gaps stay visible without keeping a permanently-zero headline bar until
+     manual audits land.
+   - **Capture Ready queue (Dev/Agent Queue):** Lists non-full items where `generated-index.json` shows
+     qualifying public captures on `rsprox.net` (annotating hits that predate `wiki.latestChangeDate`).
    - **Capture Needed queue (Player Queue):** Lists items needing qualifying live RSProx captures,
-     printing target game mode, search hints, and the exact in-game steps to record—making it easy for
-     non-coding OSRS players to contribute captures to `rsprox.net` or sanitized excerpts via
-     `scripts/rsprox-excerpt.mjs`.
-   - **Capture Ready queue (Dev/Agent Queue):** Lists non-full items where `publicArchiveCheck.qualifyingHits > 0`
-     so contributors know which items already have qualifying public captures on `rsprox.net` (annotating hits
-     whose date predates `wiki.latestChangeDate`). Public archive counts and dates in Phase 1 shards come from
-     `rsprox.net/api/search` queries run on `2026-12-20`.
-   - **Stale / Unchecked-Date / Drift section:** Reports aspects in state `stale`, items where
-     `wiki.latestChangeDate` post-dates the newest qualifying capture, items whose qualifying captures lack
-     a recorded date (stale-suspect), and—when run with `--check-drift`—cache-target mismatches, git file
-     changes (across `code.files`, `code.tests`, and `code.docs`), and any items where drift could not be
-     checked (for example, shallow clones or unavailable `git`).
+     printing target game mode, `searchHints`, and concrete in-game steps so non-coding players can record
+     and upload to `rsprox.net` or share sanitized excerpts via `scripts/rsprox-excerpt.mjs`.
+   - **Stale / Wiki-Update / Drift status:** Flags `stale` aspects, qualifying captures predating
+     `wiki.latestChangeDate`, qualifying captures lacking a recorded date (stale-suspect), and—with
+     `--check-drift`—cache-target mismatches, git changes to `implementedIn` + `parity.docs`, and any
+     items whose git drift could not be checked (such as shallow clones or missing `git`).
 
 ## Evidence and source-of-truth rules
 
@@ -94,65 +98,53 @@ The ledger tracks the source-of-truth order in `server/docs/agents/sources.md`:
 
 1. **Doc/PR seeding cannot claim `rsprox-full`, and `audited` requires evidence.** Every aspect carries
    `provenance`: `seeded-from-pr`, `seeded-from-docs`, or `audited`. Setting `provenance: "audited"`
-   requires an `audit` object (`ref` and `date`), and only `audited` aspects may hold `rsprox-full`.
+   requires `audit: { ref, date }`, and only `audited` aspects may hold `rsprox-full`.
 2. **Allowlist world-mode qualification and targetMode binding.** `qualifiesForTargetMode: true` is validated
    against a strict allowlist per `targetMode` (`normal`, `leagues`, `deadman`, `pvp`, `f2p`; `other` never
-   qualifies for `rsprox-partial`/`rsprox-full`). An aspect's `targetMode` must match `item.targetMode` unless
-   it is a documented `leagues` variant (such as an Echo boss), and cross-mode variant aspects are reported
-   separately from the main-mode scorecard so temporary-world captures never inflate main-game RSProx parity.
-3. **Both RSProx capture date and OSRS Wiki `Changes` date are tracked.** Page-level
-   `wiki.latestChangeDate` is a conservative heuristic for `sources.md`'s rule ("no later update listed
-   on the Wiki changed that behaviour"): `rsprox-full` requires either a qualifying `captureDate >=
-   wiki.latestChangeDate` or an explicit aspect-level `wikiChangeReviewed` record (`reviewedDate >=
-   latestChangeDate`, `reason`) confirming the update did not change that aspect. Captures with
-   `captureDate: null` are flagged as stale-suspect in `--report`.
-4. **No raw transcripts, local paths, or private chat links.** The validator rejects raw transcript lines,
+   qualifies for `rsprox-partial`/`rsprox-full`). An aspect's `targetMode` must match `parity.targetMode`
+   unless it is a documented `leagues` variant (such as an Echo boss), and cross-mode variant aspects are
+   reported separately from the main-mode scorecard.
+3. **Computed Wiki `Changes` freshness.** `docs/parity/generated-index.json` supplies each item's
+   `wiki.latestChangeDate` (a conservative heuristic for `sources.md`'s rule "no later update listed on the
+   Wiki changed that behaviour"). `rsprox-full` requires either a qualifying `captureDate >= latestChangeDate`
+   or an explicit aspect-level `wikiChangeReviewed` record (`reviewedDate >= latestChangeDate`, `reason`).
+4. **No raw transcripts, local paths, or private chat links.** Rejects raw transcript lines,
    `rsprox_transcripts/` paths, Windows drive paths (`C:\` or `C:/`), `/Users/`, `/home/`, `file:///`,
    `~/`, UNC paths, and private Discord links (`discord.com/channels/`, `discordapp.com`, `cdn.discordapp.com`,
-   `media.discordapp.net`). Reference public `rsprox.net` ids, repo local capture ids
-   (`243/930108`, `local 20261210T011657`, or `unnumbered-local:<slug>` when a doc cites a live capture without
-   an id), or sanitized repo docs/excerpts.
-5. **Every referenced file must exist as a regular file with exact case.** All paths in `code.files`,
-   `code.tests`, `code.docs`, and repo-relative `excerptRef` values are checked against disk.
+   `media.discordapp.net`).
+5. **Every referenced file must exist as a regular file with exact case.** Checks `item.implementedIn`,
+   `parity.docs`, and repo-relative `excerptRef` values against disk.
 
 ## Commands
 
 ```bash
-# Validate all parity shards, cross-links to osrs-progress.json, and anti-false-green rules
+# Regenerate docs/parity/generated-index.json from rsprox.net and the OSRS Wiki API
+node scripts/refresh-parity-ledger.mjs
+
+# Validate all item.parity blocks in osrs-progress.json and docs/parity/generated-index.json
 node scripts/check-parity-ledger.mjs
 
-# Print the four-bar scorecard and Capture Needed / Capture Ready / Stale queues
+# Print the three-bar scorecard, separate Audited 1:1 count, and Capture Ready / Needed / Stale queues
 node scripts/check-parity-ledger.mjs --report
 
-# Check cache-target and git drift across code.files, code.tests, and code.docs
-node scripts/check-parity-ledger.mjs --check-drift
-
-# Combined report + drift check
+# Check cache-target and git drift across item.implementedIn and parity.docs
 node scripts/check-parity-ledger.mjs --report --check-drift
 
-# Run the validator test suite
+# Run the validator and refresh-script test suite
 node --test scripts/check-parity-ledger.test.cjs
 ```
 
-## Rollout plan (if the maintainer approves)
+## Rollout plan (pending maintainer decision)
 
-- **Phase 1 (this PR):** Schema (`docs/parity/schema.json`), plan (`docs/parity/README.md`),
-  dependency-free validator and tests (`scripts/check-parity-ledger.mjs`,
-  `scripts/check-parity-ledger.test.cjs`), one complete category shard
-  ([`features/raids.json`](https://github.com/RSPSApp/tsps/blob/main/docs/parity/features/raids.json) —
-  all 4 raids), and one 6-item pilot shard
-  ([`features/bosses.json`](https://github.com/RSPSApp/tsps/blob/main/docs/parity/features/bosses.json)).
-  Together the two pilot shards demonstrate `unimplemented`, `unverified`, `wiki-verified`, `rsprox-partial`,
-  and `known-divergence` states, Leagues-only filtering, Wiki-update staleness, and player capture requests.
-- **Phase 2 (seeding & censuses, separate PRs):**
-  - Commit a repeatable seeding/enrichment script that harvests citations from
-    `docs/progress/osrs-progress.json`, `docs/*.md`, `docs/audits/`,
-    `server/data/definitions/npc-captured-*.json`, and merged PRs as `seeded-from-pr` / `seeded-from-docs`,
-    then enriches public availability via `rsprox.net/api/search` and `latestChangeDate` via the OSRS Wiki API.
-  - Add the 18 remaining category shards and complete `bosses.json` (`coverageMode: "complete"`), commit
-    repeatable entity census scripts (NPCs, items/weapons, locs/examines, interfaces), and formalize
-    protocol/engine parity.
-- **Phase 3 (workflow integration, maintainer decision):**
-  - Optionally add a short pointer in `AGENTS.md` / `server/docs/agents/self-review.md` so content PRs
-    update their parity shard alongside `docs/progress/osrs-progress.json`, and wire the generated
-    summary JSON into `rsps.app/progress` if desired.
+- **Phase 1 (this PR):** Schema (`docs/parity/schema.json`), plan (`docs/parity/README.md`), live refresh
+  generator (`scripts/refresh-parity-ledger.mjs`) and generated snapshot (`docs/parity/generated-index.json`),
+  validator and tests (`scripts/check-parity-ledger.mjs`, `scripts/check-parity-ledger.test.cjs`), and
+  optional `parity` blocks on 10 pilot items in `docs/progress/osrs-progress.json` (all 4 Raids + 6 Bosses:
+  Amoxliatl, Phantom Muspah, Scurrius, TzTok-Jad, Vorkath, Zulrah).
+- **Phase 2 (seeding & censuses, separate PRs):** Seed `searchHints` and `seeded-from-docs` / `seeded-from-pr`
+  `parity` blocks across the remaining 516 items in `osrs-progress.json`, run `refresh-parity-ledger.mjs` to
+  populate `generated-index.json` repo-wide, commit repeatable entity census scripts (NPCs, items/weapons,
+  locs/examines, interfaces), and formalize protocol/engine parity.
+- **Phase 3 (workflow integration, maintainer decision):** Optionally add a short pointer in `AGENTS.md` /
+  `server/docs/agents/self-review.md` so content PRs update `item.parity` alongside `devNotes` in the same
+  file, schedule periodic `refresh-parity-ledger.mjs` refreshes, and expose the parity bars on `rsps.app/progress`.

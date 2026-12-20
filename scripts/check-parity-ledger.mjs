@@ -7,6 +7,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const ASPECT_ID_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const RECORDING_ID_RE = /^(?:(?:\d{3}\/)?[0-9]{1,8}|local [0-9T-]{8,20}|unnumbered-local:[a-z0-9-]+)$/;
+const SEARCH_HINT_RE = /^(?:npc|obj|loc|mapsquare|message|varp|varbit|interface|seq|spotanim|midi|synth|jingle|clientscript|text|ambience):.+$/;
 const PUBLIC_NUMERIC_ID_RE = /^[0-9]{1,8}$/;
 const COMMIT_SHA_RE = /^[0-9a-f]{40}$/;
 const CACHE_TARGET_RE = /^osrs-\d+_\d{4}-\d{2}-\d{2}$/;
@@ -52,7 +53,6 @@ const PVP_WORLD_ALLOWLIST = [/\bpvp\b/i];
 const F2P_WORLD_ALLOWLIST = [/^(?:free|f2p|trade\s*-\s*free)$/i];
 const NON_STANDARD_FOR_PVP_F2P_RE = /\b(leagues?|deadman|dmm|grid\s*master|beta|tournament|speedrun)/i;
 
-export const VALID_COVERAGE_MODES = new Set(['pilot', 'complete']);
 export const VALID_STATES = new Set([
   'unimplemented',
   'unverified',
@@ -147,14 +147,6 @@ function assertExactCasePathExists(relPath, repoRoot, label) {
   assert.ok(st.isFile(), `${label}: referenced path is not a regular file "${relPath}"`);
 }
 
-export function categoryToSlug(category) {
-  return category
-    .toLowerCase()
-    .replace(/&/g, 'and')
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '');
-}
-
 export function worldQualifiesForMode(worldActivity, targetMode) {
   const trimmed = typeof worldActivity === 'string' ? worldActivity.trim() : '';
   if (!trimmed) return false;
@@ -198,191 +190,207 @@ function isShallowRepo(root) {
   }
 }
 
-export function validateLedger({ repoRoot, parityDir, progressPath, checkDrift = false } = {}) {
+function validateGeneratedEntry(entry, label) {
+  assertExactKeys(entry, ['checkedDate', 'wiki', 'publicArchive'], label);
+  assertIsoDate(entry.checkedDate, `${label}.checkedDate`);
+
+  assertExactKeys(entry.wiki, ['url', 'revid', 'pageTimestamp', 'latestChangeDate'], `${label}.wiki`);
+  assert.ok(typeof entry.wiki.url === 'string' && WIKI_URL_RE.test(entry.wiki.url), `${label}.wiki.url: invalid OSRS Wiki URL`);
+  if (entry.wiki.revid !== null) {
+    assert.ok(Number.isInteger(entry.wiki.revid) && entry.wiki.revid >= 1, `${label}.wiki.revid: positive integer or null`);
+  }
+  if (entry.wiki.pageTimestamp !== null) {
+    assert.ok(typeof entry.wiki.pageTimestamp === 'string' && !Number.isNaN(Date.parse(entry.wiki.pageTimestamp)), `${label}.wiki.pageTimestamp: valid ISO timestamp`);
+  }
+  if (entry.wiki.latestChangeDate !== null) {
+    assertIsoDate(entry.wiki.latestChangeDate, `${label}.wiki.latestChangeDate`);
+  }
+
+  const pa = entry.publicArchive;
+  assertExactKeys(
+    pa,
+    [
+      'query',
+      'totalHits',
+      'qualifyingHits',
+      'newestQualifyingId',
+      'newestQualifyingDate',
+      'newestQualifyingRevision',
+      'newestQualifyingWorldActivity',
+    ],
+    `${label}.publicArchive`,
+  );
+  assert.ok(typeof pa.query === 'string' && pa.query.trim().length > 0, `${label}.publicArchive.query: required`);
+  assert.ok(Number.isInteger(pa.totalHits) && pa.totalHits >= 0, `${label}.publicArchive.totalHits: non-negative integer`);
+  assert.ok(
+    Number.isInteger(pa.qualifyingHits) && pa.qualifyingHits >= 0 && pa.qualifyingHits <= pa.totalHits,
+    `${label}.publicArchive.qualifyingHits: must be in [0, totalHits]`,
+  );
+  if (pa.qualifyingHits === 0) {
+    assert.equal(pa.newestQualifyingId, null, `${label}.publicArchive.newestQualifyingId must be null when qualifyingHits is 0`);
+    assert.equal(pa.newestQualifyingDate, null, `${label}.publicArchive.newestQualifyingDate must be null when qualifyingHits is 0`);
+    assert.equal(pa.newestQualifyingRevision, null, `${label}.publicArchive.newestQualifyingRevision must be null when qualifyingHits is 0`);
+    assert.equal(pa.newestQualifyingWorldActivity, null, `${label}.publicArchive.newestQualifyingWorldActivity must be null when qualifyingHits is 0`);
+  } else {
+    if (pa.newestQualifyingId !== null) {
+      assert.ok(typeof pa.newestQualifyingId === 'string' && PUBLIC_NUMERIC_ID_RE.test(pa.newestQualifyingId), `${label}.publicArchive.newestQualifyingId: invalid id`);
+    }
+    if (pa.newestQualifyingDate !== null) {
+      assertIsoDate(pa.newestQualifyingDate, `${label}.publicArchive.newestQualifyingDate`);
+      assert.ok(
+        pa.newestQualifyingDate <= entry.checkedDate,
+        `${label}.publicArchive: newestQualifyingDate (${pa.newestQualifyingDate}) cannot be after checkedDate (${entry.checkedDate})`,
+      );
+    }
+  }
+}
+
+export function validateLedger({ repoRoot, progressPath, generatedIndexPath, checkDrift = false } = {}) {
   const root = repoRoot ?? path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-  const resolvedParityDir = parityDir ?? path.join(root, 'docs', 'parity');
-  const featuresDir = path.join(resolvedParityDir, 'features');
   const resolvedProgressPath = progressPath ?? path.join(root, 'docs', 'progress', 'osrs-progress.json');
+  const resolvedGeneratedPath = generatedIndexPath ?? path.join(root, 'docs', 'parity', 'generated-index.json');
 
   assert.ok(existsSync(resolvedProgressPath), `Missing progress inventory: ${resolvedProgressPath}`);
-  assert.ok(existsSync(featuresDir), `Missing parity features directory: ${featuresDir}`);
+  assert.ok(existsSync(resolvedGeneratedPath), `Missing generated parity index: ${resolvedGeneratedPath} (run: node scripts/refresh-parity-ledger.mjs)`);
 
   const progress = readJsonStrict(resolvedProgressPath, 'docs/progress/osrs-progress.json');
-  const progressByCategory = new Map();
-  for (const cat of progress.categories) {
-    progressByCategory.set(cat.name, new Set(cat.items.map(item => item.name)));
+  const generated = readJsonStrict(resolvedGeneratedPath, 'docs/parity/generated-index.json');
+
+  assertSafeStrings(generated, 'generated-index.json');
+  assertExactKeys(generated, ['schemaVersion', 'generatedBy', 'generatedDate', 'cacheTarget', 'itemCount', 'items'], 'generated-index.json');
+  assert.equal(generated.schemaVersion, 2, 'generated-index.json: schemaVersion must be 2');
+  assert.equal(generated.generatedBy, 'scripts/refresh-parity-ledger.mjs', 'generated-index.json: unexpected generatedBy');
+  assertIsoDate(generated.generatedDate, 'generated-index.json.generatedDate');
+  if (generated.cacheTarget !== null) {
+    assert.ok(CACHE_TARGET_RE.test(generated.cacheTarget), 'generated-index.json.cacheTarget: invalid format');
   }
+  assert.ok(isPlainObject(generated.items), 'generated-index.json.items: must be an object');
 
   const targetTxtPath = path.join(root, 'server', 'target.txt');
   const currentCacheTarget = existsSync(targetTxtPath) ? readFileSync(targetTxtPath, 'utf8').trim() : null;
 
-  const shardFiles = readdirSync(featuresDir)
-    .filter(name => name.endsWith('.json'))
-    .sort();
-  assert.ok(shardFiles.length > 0, `No feature parity shards found in ${featuresDir}`);
-
   const gitAvailable = checkDrift ? checkGitAvailable(root) : false;
   const shallow = checkDrift && gitAvailable ? isShallowRepo(root) : false;
 
-  const seenCategories = new Set();
-  const shards = [];
+  const trackedItems = [];
+  const seenKeys = new Set();
   const driftWarnings = [];
   const driftSkipped = [];
 
-  for (const fileName of shardFiles) {
-    const shardPath = path.join(featuresDir, fileName);
-    const shardLabel = `features/${fileName}`;
-    const shard = readJsonStrict(shardPath, shardLabel);
+  for (const cat of progress.categories) {
+    for (const item of cat.items) {
+      if (item.parity === undefined) continue;
+      const key = `${cat.name}/${item.name}`;
+      const parity = item.parity;
+      seenKeys.add(key);
 
-    assertSafeStrings(shard, shardLabel);
-    assertExactKeys(shard, ['$schema', 'schemaVersion', 'category', 'coverageMode', 'updated', 'items'], shardLabel);
-    if (shard.$schema !== undefined) {
-      assert.ok(typeof shard.$schema === 'string' && shard.$schema.trim().length > 0, `${shardLabel}.$schema: non-empty string`);
-    }
-    assert.equal(shard.schemaVersion, 1, `${shardLabel}: schemaVersion must be 1`);
-    assert.ok(typeof shard.category === 'string' && shard.category.trim().length > 0, `${shardLabel}: invalid category`);
-    assert.ok(progressByCategory.has(shard.category), `${shardLabel}: unknown category "${shard.category}" not in osrs-progress.json`);
-    assert.ok(!seenCategories.has(shard.category), `${shardLabel}: duplicate shard for category "${shard.category}"`);
-    seenCategories.add(shard.category);
-
-    const expectedFileName = `${categoryToSlug(shard.category)}.json`;
-    assert.equal(fileName, expectedFileName, `${shardLabel}: filename must match category slug "${expectedFileName}"`);
-
-    assert.ok(VALID_COVERAGE_MODES.has(shard.coverageMode), `${shardLabel}: invalid coverageMode "${shard.coverageMode}"`);
-    assertIsoDate(shard.updated, `${shardLabel}.updated`);
-    assert.ok(Array.isArray(shard.items) && shard.items.length > 0, `${shardLabel}: items must be a non-empty array`);
-
-    const allowedItems = progressByCategory.get(shard.category);
-    const seenItems = new Set();
-
-    for (const item of shard.items) {
-      const itemLabel = `${shardLabel}/${item?.name ?? '<unnamed>'}`;
+      assertSafeStrings(parity, `${key}.parity`);
       assertExactKeys(
-        item,
-        ['name', 'targetMode', 'wiki', 'publicArchiveCheck', 'code', 'captureRequest', 'aspects'],
-        itemLabel,
+        parity,
+        [
+          'schemaVersion',
+          'targetMode',
+          'searchHints',
+          'verifiedCommit',
+          'verifiedCacheTarget',
+          'docs',
+          'wikiConflicts',
+          'captureRequest',
+          'aspects',
+        ],
+        `${key}.parity`,
       );
-      assert.ok(typeof item.name === 'string' && item.name.trim().length > 0, `${itemLabel}: invalid name`);
-      assert.ok(allowedItems.has(item.name), `${itemLabel}: item not found in osrs-progress.json category "${shard.category}"`);
-      assert.ok(!seenItems.has(item.name), `${itemLabel}: duplicate item`);
-      seenItems.add(item.name);
-      assert.ok(VALID_TARGET_MODES.has(item.targetMode), `${itemLabel}: invalid targetMode "${item.targetMode}"`);
-
-      // Wiki metadata
-      assertExactKeys(item.wiki, ['url', 'revid', 'lastCheckedDate', 'latestChangeDate', 'conflicts'], `${itemLabel}.wiki`);
-      assert.ok(typeof item.wiki.url === 'string' && WIKI_URL_RE.test(item.wiki.url), `${itemLabel}.wiki.url: invalid OSRS Wiki URL`);
-      if (item.wiki.revid !== undefined && item.wiki.revid !== null) {
-        assert.ok(Number.isInteger(item.wiki.revid) && item.wiki.revid >= 1, `${itemLabel}.wiki.revid: must be positive integer or null`);
-      }
-      assertIsoDate(item.wiki.lastCheckedDate, `${itemLabel}.wiki.lastCheckedDate`);
-      if (item.wiki.latestChangeDate !== null) {
-        assertIsoDate(item.wiki.latestChangeDate, `${itemLabel}.wiki.latestChangeDate`);
-      }
+      assert.equal(parity.schemaVersion, 2, `${key}.parity: schemaVersion must be 2`);
+      assert.ok(VALID_TARGET_MODES.has(parity.targetMode), `${key}.parity.targetMode: invalid "${parity.targetMode}"`);
       assert.ok(
-        Array.isArray(item.wiki.conflicts) && item.wiki.conflicts.every(v => typeof v === 'string' && v.trim().length > 0),
-        `${itemLabel}.wiki.conflicts: must be array of non-empty strings`,
+        Array.isArray(parity.searchHints) &&
+          parity.searchHints.length > 0 &&
+          parity.searchHints.every(h => typeof h === 'string' && SEARCH_HINT_RE.test(h)),
+        `${key}.parity.searchHints: non-empty array of typed hints (e.g. 'npc:13685') required`,
       );
-
-      // Public archive check metadata
-      const pac = item.publicArchiveCheck;
-      assertExactKeys(
-        pac,
-        ['checkedDate', 'query', 'totalHits', 'qualifyingHits', 'newestQualifyingId', 'newestQualifyingDate'],
-        `${itemLabel}.publicArchiveCheck`,
-      );
-      assertIsoDate(pac.checkedDate, `${itemLabel}.publicArchiveCheck.checkedDate`);
-      assert.ok(typeof pac.query === 'string' && pac.query.trim().length > 0, `${itemLabel}.publicArchiveCheck.query: required`);
-      assert.ok(Number.isInteger(pac.totalHits) && pac.totalHits >= 0, `${itemLabel}.publicArchiveCheck.totalHits: non-negative integer`);
       assert.ok(
-        Number.isInteger(pac.qualifyingHits) && pac.qualifyingHits >= 0 && pac.qualifyingHits <= pac.totalHits,
-        `${itemLabel}.publicArchiveCheck.qualifyingHits: must be in [0, totalHits]`,
+        typeof parity.verifiedCommit === 'string' && COMMIT_SHA_RE.test(parity.verifiedCommit),
+        `${key}.parity.verifiedCommit: expected 40-char lowercase git SHA`,
       );
-      if (pac.qualifyingHits === 0) {
-        assert.equal(pac.newestQualifyingId, null, `${itemLabel}.publicArchiveCheck: newestQualifyingId must be null when qualifyingHits is 0`);
-        assert.equal(pac.newestQualifyingDate, null, `${itemLabel}.publicArchiveCheck: newestQualifyingDate must be null when qualifyingHits is 0`);
-      } else {
-        if (pac.newestQualifyingId !== null) {
-          assert.ok(typeof pac.newestQualifyingId === 'string' && PUBLIC_NUMERIC_ID_RE.test(pac.newestQualifyingId), `${itemLabel}.publicArchiveCheck.newestQualifyingId: invalid id`);
-        }
-        if (pac.newestQualifyingDate !== null) {
-          assertIsoDate(pac.newestQualifyingDate, `${itemLabel}.publicArchiveCheck.newestQualifyingDate`);
-          assert.ok(
-            pac.newestQualifyingDate <= pac.checkedDate,
-            `${itemLabel}.publicArchiveCheck: newestQualifyingDate (${pac.newestQualifyingDate}) cannot be after checkedDate (${pac.checkedDate})`,
-          );
+      assert.ok(
+        typeof parity.verifiedCacheTarget === 'string' && CACHE_TARGET_RE.test(parity.verifiedCacheTarget),
+        `${key}.parity.verifiedCacheTarget: expected format osrs-<rev>_YYYY-MM-DD`,
+      );
+      assert.ok(
+        Array.isArray(parity.wikiConflicts) && parity.wikiConflicts.every(s => typeof s === 'string' && s.trim().length > 0),
+        `${key}.parity.wikiConflicts: array of non-empty strings required`,
+      );
+      if (parity.docs !== undefined) {
+        assert.ok(Array.isArray(parity.docs), `${key}.parity.docs: must be array`);
+        for (let i = 0; i < parity.docs.length; i += 1) {
+          assertExactCasePathExists(parity.docs[i], root, `${key}.parity.docs[${i}]`);
         }
       }
 
-      // Code binding
-      const code = item.code;
-      assertExactKeys(code, ['files', 'tests', 'docs', 'verifiedCommit', 'verifiedCacheTarget', 'prs'], `${itemLabel}.code`);
-      for (const field of ['files', 'tests', 'docs']) {
-        assert.ok(Array.isArray(code[field]), `${itemLabel}.code.${field}: must be array`);
-        for (let i = 0; i < code[field].length; i += 1) {
-          assertExactCasePathExists(code[field][i], root, `${itemLabel}.code.${field}[${i}]`);
-        }
+      // Verify existing item.implementedIn paths exist with exact case
+      const implFiles = Array.isArray(item.implementedIn) ? item.implementedIn : [];
+      for (let i = 0; i < implFiles.length; i += 1) {
+        assertExactCasePathExists(implFiles[i], root, `${key}.implementedIn[${i}]`);
       }
-      assert.ok(typeof code.verifiedCommit === 'string' && COMMIT_SHA_RE.test(code.verifiedCommit), `${itemLabel}.code.verifiedCommit: expected 40-char lowercase git SHA`);
-      assert.ok(
-        typeof code.verifiedCacheTarget === 'string' && CACHE_TARGET_RE.test(code.verifiedCacheTarget),
-        `${itemLabel}.code.verifiedCacheTarget: expected format osrs-<rev>_YYYY-MM-DD`,
-      );
-      assert.ok(
-        Array.isArray(code.prs) && code.prs.every(n => Number.isInteger(n) && n >= 1),
-        `${itemLabel}.code.prs: must be array of positive integer PR numbers`,
-      );
 
+      // Verify matching generated entry
+      const genEntry = generated.items[key];
+      assert.ok(genEntry !== undefined, `${key}: missing from docs/parity/generated-index.json (run: node scripts/refresh-parity-ledger.mjs)`);
+      validateGeneratedEntry(genEntry, `generated-index.json/${key}`);
+      if (item.wiki) {
+        assert.equal(genEntry.wiki.url, item.wiki, `${key}: generated wiki URL differs from osrs-progress.json`);
+      }
+
+      // Capture request
+      const cr = parity.captureRequest;
+      assertExactKeys(cr, ['needed', 'targetMode', 'steps'], `${key}.parity.captureRequest`);
+      assert.equal(typeof cr.needed, 'boolean', `${key}.parity.captureRequest.needed: boolean required`);
+      assert.ok(VALID_TARGET_MODES.has(cr.targetMode), `${key}.parity.captureRequest.targetMode: invalid`);
+      assert.ok(Array.isArray(cr.steps) && cr.steps.every(s => typeof s === 'string' && s.trim().length > 0), `${key}.parity.captureRequest.steps: invalid`);
+      if (cr.needed) {
+        assert.ok(cr.steps.length > 0, `${key}.parity.captureRequest: steps required when needed=true`);
+      }
+
+      // Drift check across item.implementedIn + parity.docs
       if (checkDrift) {
-        if (currentCacheTarget && code.verifiedCacheTarget !== currentCacheTarget) {
-          driftWarnings.push(`${itemLabel}: cache target drift (${code.verifiedCacheTarget} != ${currentCacheTarget})`);
+        if (currentCacheTarget && parity.verifiedCacheTarget !== currentCacheTarget) {
+          driftWarnings.push(`${key}: cache target drift (${parity.verifiedCacheTarget} != ${currentCacheTarget})`);
         }
         if (!gitAvailable) {
-          driftSkipped.push(`${itemLabel}: git unavailable on PATH`);
+          driftSkipped.push(`${key}: git unavailable on PATH`);
         } else {
           let commitPresent = false;
           try {
-            execFileSync('git', ['cat-file', '-e', `${code.verifiedCommit}^{commit}`], { cwd: root, stdio: 'pipe' });
+            execFileSync('git', ['cat-file', '-e', `${parity.verifiedCommit}^{commit}`], { cwd: root, stdio: 'pipe' });
             commitPresent = true;
           } catch {
             driftSkipped.push(
-              `${itemLabel}: verifiedCommit ${code.verifiedCommit.slice(0, 12)} not in local history${shallow ? ' (shallow clone)' : ''}`,
+              `${key}: verifiedCommit ${parity.verifiedCommit.slice(0, 12)} not in local history${shallow ? ' (shallow clone)' : ''}`,
             );
           }
           if (commitPresent) {
-            const boundPaths = [...code.files, ...code.tests, ...code.docs];
+            const boundPaths = [...new Set([...implFiles, ...(parity.docs ?? [])])];
             if (boundPaths.length > 0) {
               const changed = execFileSync(
                 'git',
-                ['diff', '--name-only', `${code.verifiedCommit}..HEAD`, '--', ...boundPaths],
+                ['diff', '--name-only', `${parity.verifiedCommit}..HEAD`, '--', ...boundPaths],
                 { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] },
               ).trim();
               if (changed) {
                 const count = changed.split(/\r?\n/).length;
-                driftWarnings.push(`${itemLabel}: ${count} bound file(s) changed since ${code.verifiedCommit.slice(0, 12)}`);
+                driftWarnings.push(`${key}: ${count} bound file(s) changed since ${parity.verifiedCommit.slice(0, 12)}`);
               }
             }
           }
         }
       }
 
-      // Capture request
-      const cr = item.captureRequest;
-      assertExactKeys(cr, ['needed', 'targetMode', 'searchHints', 'steps'], `${itemLabel}.captureRequest`);
-      assert.equal(typeof cr.needed, 'boolean', `${itemLabel}.captureRequest.needed: boolean required`);
-      assert.ok(VALID_TARGET_MODES.has(cr.targetMode), `${itemLabel}.captureRequest.targetMode: invalid`);
-      assert.ok(Array.isArray(cr.searchHints) && cr.searchHints.every(s => typeof s === 'string' && s.trim().length > 0), `${itemLabel}.captureRequest.searchHints: invalid`);
-      assert.ok(Array.isArray(cr.steps) && cr.steps.every(s => typeof s === 'string' && s.trim().length > 0), `${itemLabel}.captureRequest.steps: invalid`);
-      if (cr.needed) {
-        assert.ok(cr.searchHints.length > 0, `${itemLabel}.captureRequest: searchHints required when needed=true`);
-        assert.ok(cr.steps.length > 0, `${itemLabel}.captureRequest: steps required when needed=true`);
-      }
-
       // Aspects
-      assert.ok(Array.isArray(item.aspects) && item.aspects.length > 0, `${itemLabel}.aspects: non-empty array required`);
+      assert.ok(Array.isArray(parity.aspects) && parity.aspects.length > 0, `${key}.parity.aspects: non-empty array required`);
       const seenAspects = new Set();
 
-      for (const aspect of item.aspects) {
-        const aspectLabel = `${itemLabel}#${aspect?.id ?? '<unnamed>'}`;
+      for (const aspect of parity.aspects) {
+        const aspectLabel = `${key}#${aspect?.id ?? '<unnamed>'}`;
         assertExactKeys(
           aspect,
           ['id', 'name', 'state', 'provenance', 'targetMode', 'audit', 'wikiChangeReviewed', 'rsprox', 'uncovered', 'notes'],
@@ -396,8 +404,8 @@ export function validateLedger({ repoRoot, parityDir, progressPath, checkDrift =
         assert.ok(VALID_PROVENANCE.has(aspect.provenance), `${aspectLabel}: invalid provenance "${aspect.provenance}"`);
         assert.ok(VALID_TARGET_MODES.has(aspect.targetMode), `${aspectLabel}: invalid targetMode "${aspect.targetMode}"`);
         assert.ok(
-          aspect.targetMode === item.targetMode || (item.targetMode === 'normal' && aspect.targetMode === 'leagues'),
-          `${aspectLabel}: aspect.targetMode "${aspect.targetMode}" must match item.targetMode "${item.targetMode}" (except leagues variants inside a normal item)`,
+          aspect.targetMode === parity.targetMode || (parity.targetMode === 'normal' && aspect.targetMode === 'leagues'),
+          `${aspectLabel}: aspect.targetMode "${aspect.targetMode}" must match parity.targetMode "${parity.targetMode}" (except leagues variants inside a normal item)`,
         );
         assert.ok(Array.isArray(aspect.uncovered) && aspect.uncovered.every(s => typeof s === 'string' && s.trim().length > 0), `${aspectLabel}.uncovered: must be array of non-empty strings`);
         if (aspect.notes !== undefined) {
@@ -510,7 +518,8 @@ export function validateLedger({ repoRoot, parityDir, progressPath, checkDrift =
           );
           assert.ok(qualifyingCaptures.length > 0, `${aspectLabel}: rsprox-full requires at least one qualifying RSProx capture`);
           assert.equal(aspect.uncovered.length, 0, `${aspectLabel}: rsprox-full cannot have open uncovered items`);
-          if (item.wiki.latestChangeDate !== null) {
+          const latestWikiChange = genEntry.wiki.latestChangeDate;
+          if (latestWikiChange !== null) {
             const newestDate = qualifyingCaptures
               .map(c => c.captureDate)
               .filter(Boolean)
@@ -518,34 +527,37 @@ export function validateLedger({ repoRoot, parityDir, progressPath, checkDrift =
               .at(-1);
             const changeReviewedCoversLatest =
               aspect.wikiChangeReviewed !== undefined &&
-              aspect.wikiChangeReviewed.latestChangeDate >= item.wiki.latestChangeDate;
+              aspect.wikiChangeReviewed.latestChangeDate >= latestWikiChange;
             assert.ok(
-              (newestDate && newestDate >= item.wiki.latestChangeDate) || changeReviewedCoversLatest,
-              `${aspectLabel}: rsprox-full requires a qualifying captureDate >= wiki.latestChangeDate (${item.wiki.latestChangeDate}) or a matching wikiChangeReviewed entry; newest is ${newestDate ?? 'null'}`,
+              (newestDate && newestDate >= latestWikiChange) || changeReviewedCoversLatest,
+              `${aspectLabel}: rsprox-full requires a qualifying captureDate >= wiki.latestChangeDate (${latestWikiChange}) or a matching wikiChangeReviewed entry; newest is ${newestDate ?? 'null'}`,
             );
           }
         }
       }
-    }
 
-    if (shard.coverageMode === 'complete') {
-      const missing = [...allowedItems].filter(name => !seenItems.has(name));
-      assert.equal(
-        missing.length,
-        0,
-        `${shardLabel}: coverageMode is "complete" but missing osrs-progress.json items: ${missing.join(', ')}`,
-      );
+      trackedItems.push({ category: cat.name, name: item.name, key, parity, generated: genEntry });
     }
-
-    shards.push({ fileName, shard });
   }
 
-  return { shards, currentCacheTarget, driftWarnings, driftSkipped, shallow };
+  assert.ok(trackedItems.length > 0, 'No items with a parity block found in docs/progress/osrs-progress.json');
+  assert.equal(generated.itemCount, trackedItems.length, `generated-index.json.itemCount (${generated.itemCount}) must match tracked items (${trackedItems.length})`);
+  for (const genKey of Object.keys(generated.items)) {
+    assert.ok(seenKeys.has(genKey), `generated-index.json contains stale entry "${genKey}" with no item.parity in osrs-progress.json`);
+  }
+
+  return { trackedItems, generatedDate: generated.generatedDate, currentCacheTarget, driftWarnings, driftSkipped, shallow };
 }
 
-export function formatReport({ shards, currentCacheTarget, driftWarnings = [], driftSkipped = [], shallow = false }) {
+export function formatReport({
+  trackedItems,
+  generatedDate,
+  currentCacheTarget,
+  driftWarnings = [],
+  driftSkipped = [],
+  shallow = false,
+}) {
   const aspectCounts = Object.fromEntries([...VALID_STATES].map(s => [s, 0]));
-  let totalItems = 0;
   let totalAspects = 0;
   let mainModeAspects = 0;
   let variantModeAspects = 0;
@@ -555,86 +567,85 @@ export function formatReport({ shards, currentCacheTarget, driftWarnings = [], d
   const wikiStaleAlerts = [];
   const undatedCaptureAlerts = [];
 
-  for (const { shard } of shards) {
-    for (const item of shard.items) {
-      totalItems += 1;
-      let hasNonFullAspect = false;
+  for (const { category, name, parity, generated } of trackedItems) {
+    let hasNonFullAspect = false;
+    const latestWikiChange = generated.wiki.latestChangeDate;
 
-      for (const aspect of item.aspects) {
-        totalAspects += 1;
-        const isMainMode = aspect.targetMode === item.targetMode;
-        if (isMainMode) {
-          mainModeAspects += 1;
-          aspectCounts[aspect.state] += 1;
-          if (aspect.state !== 'rsprox-full' && aspect.state !== 'known-divergence') {
-            hasNonFullAspect = true;
-          }
-        } else {
-          variantModeAspects += 1;
+    for (const aspect of parity.aspects) {
+      totalAspects += 1;
+      const isMainMode = aspect.targetMode === parity.targetMode;
+      if (isMainMode) {
+        mainModeAspects += 1;
+        aspectCounts[aspect.state] += 1;
+        if (aspect.state !== 'rsprox-full' && aspect.state !== 'known-divergence') {
+          hasNonFullAspect = true;
         }
-        if (aspect.state === 'stale') {
-          staleAspects.push({ category: shard.category, name: item.name, aspect: aspect.id, notes: aspect.notes });
-        }
-        let aspectNewestDate = null;
-        let aspectHasUndated = false;
-        for (const cap of aspect.rsprox) {
-          if (cap.qualifiesForTargetMode) {
-            if (cap.captureDate) {
-              if (!aspectNewestDate || cap.captureDate > aspectNewestDate) {
-                aspectNewestDate = cap.captureDate;
-              }
-            } else {
-              aspectHasUndated = true;
+      } else {
+        variantModeAspects += 1;
+      }
+      if (aspect.state === 'stale') {
+        staleAspects.push({ category, name, aspect: aspect.id, notes: aspect.notes });
+      }
+      let aspectNewestDate = null;
+      let aspectHasUndated = false;
+      for (const cap of aspect.rsprox) {
+        if (cap.qualifiesForTargetMode) {
+          if (cap.captureDate) {
+            if (!aspectNewestDate || cap.captureDate > aspectNewestDate) {
+              aspectNewestDate = cap.captureDate;
             }
-          }
-        }
-        if (item.wiki.latestChangeDate) {
-          const reviewedLatest =
-            aspect.wikiChangeReviewed !== undefined &&
-            aspect.wikiChangeReviewed.latestChangeDate >= item.wiki.latestChangeDate;
-          if (!reviewedLatest) {
-            if (aspectNewestDate && item.wiki.latestChangeDate > aspectNewestDate) {
-              wikiStaleAlerts.push({
-                category: shard.category,
-                name: `${item.name}#${aspect.id}`,
-                latestChangeDate: item.wiki.latestChangeDate,
-                newestQualifyingDate: aspectNewestDate,
-              });
-            } else if (aspectHasUndated && !aspectNewestDate) {
-              undatedCaptureAlerts.push({
-                category: shard.category,
-                name: `${item.name}#${aspect.id}`,
-                latestChangeDate: item.wiki.latestChangeDate,
-              });
-            }
+          } else {
+            aspectHasUndated = true;
           }
         }
       }
+      if (latestWikiChange) {
+        const reviewedLatest =
+          aspect.wikiChangeReviewed !== undefined &&
+          aspect.wikiChangeReviewed.latestChangeDate >= latestWikiChange;
+        if (!reviewedLatest) {
+          if (aspectNewestDate && latestWikiChange > aspectNewestDate) {
+            wikiStaleAlerts.push({
+              category,
+              name: `${name}#${aspect.id}`,
+              latestChangeDate: latestWikiChange,
+              newestQualifyingDate: aspectNewestDate,
+            });
+          } else if (aspectHasUndated && !aspectNewestDate) {
+            undatedCaptureAlerts.push({
+              category,
+              name: `${name}#${aspect.id}`,
+              latestChangeDate: latestWikiChange,
+            });
+          }
+        }
+      }
+    }
 
-      if (item.captureRequest.needed) {
-        captureNeeded.push({
-          category: shard.category,
-          name: item.name,
-          targetMode: item.captureRequest.targetMode,
-          hints: item.captureRequest.searchHints,
-          steps: item.captureRequest.steps,
-        });
-      }
-      if (hasNonFullAspect && item.publicArchiveCheck.qualifyingHits > 0) {
-        const predatesWiki =
-          Boolean(item.wiki.latestChangeDate) &&
-          Boolean(item.publicArchiveCheck.newestQualifyingDate) &&
-          item.publicArchiveCheck.newestQualifyingDate < item.wiki.latestChangeDate;
-        captureReady.push({
-          category: shard.category,
-          name: item.name,
-          qualifyingHits: item.publicArchiveCheck.qualifyingHits,
-          newestId: item.publicArchiveCheck.newestQualifyingId,
-          newestDate: item.publicArchiveCheck.newestQualifyingDate,
-          predatesWiki,
-          wikiChangeDate: item.wiki.latestChangeDate,
-        });
-      }
+    if (parity.captureRequest.needed) {
+      captureNeeded.push({
+        category,
+        name,
+        targetMode: parity.captureRequest.targetMode,
+        hints: parity.searchHints,
+        steps: parity.captureRequest.steps,
+      });
+    }
+    const pa = generated.publicArchive;
+    if (hasNonFullAspect && pa.qualifyingHits > 0) {
+      const predatesWiki =
+        Boolean(latestWikiChange) &&
+        Boolean(pa.newestQualifyingDate) &&
+        pa.newestQualifyingDate < latestWikiChange;
+      captureReady.push({
+        category,
+        name,
+        qualifyingHits: pa.qualifyingHits,
+        newestId: pa.newestQualifyingId,
+        newestDate: pa.newestQualifyingDate,
+        predatesWiki,
+        wikiChangeDate: latestWikiChange,
+      });
     }
   }
 
@@ -644,22 +655,22 @@ export function formatReport({ shards, currentCacheTarget, driftWarnings = [], d
     aspectCounts['cache-verified'] +
     aspectCounts['rsprox-partial'] +
     aspectCounts['rsprox-full'];
-  const rsproxPartialOrFull = aspectCounts['rsprox-partial'] + aspectCounts['rsprox-full'];
+  const rsproxCaptureBacked = aspectCounts['rsprox-partial'] + aspectCounts['rsprox-full'];
   const rsproxFull = aspectCounts['rsprox-full'];
   const pct = n => (mainModeAspects === 0 ? '0.0%' : `${((n / mainModeAspects) * 100).toFixed(1)}%`);
 
   const lines = [
-    `TSPS 1:1 Parity Ledger Report (cache target: ${currentCacheTarget ?? 'unknown'})`,
-    `Shards: ${shards.length} | Items: ${totalItems} | Aspects: ${totalAspects} (main-mode: ${mainModeAspects}, mode-variants: ${variantModeAspects})`,
+    `TSPS 1:1 Parity Ledger Report (index generated: ${generatedDate}, cache target: ${currentCacheTarget ?? 'unknown'})`,
+    `Parity-tracked items: ${trackedItems.length} | Aspects: ${totalAspects} (main-mode: ${mainModeAspects}, mode-variants: ${variantModeAspects})`,
     '',
-    'Four-Bar Scorecard (main-mode aspects):',
+    'Headline Parity Bars (main-mode aspects):',
     `  1. Implemented:           ${implemented}/${mainModeAspects} (${pct(implemented)})`,
     `  2. Wiki/Cache Verified+:  ${wikiOrBetter}/${mainModeAspects} (${pct(wikiOrBetter)})`,
-    `  3. RSProx Partial+:       ${rsproxPartialOrFull}/${mainModeAspects} (${pct(rsproxPartialOrFull)})`,
-    `  4. RSProx Full (Audited): ${rsproxFull}/${mainModeAspects} (${pct(rsproxFull)})`,
+    `  3. RSProx Capture-Backed: ${rsproxCaptureBacked}/${mainModeAspects} (${pct(rsproxCaptureBacked)})`,
+    `  Audited 1:1 complete (RSProx Full): ${rsproxFull}/${mainModeAspects} (${pct(rsproxFull)})`,
     `  (unimplemented=${aspectCounts.unimplemented}, unverified=${aspectCounts.unverified}, known-divergence=${aspectCounts['known-divergence']}, stale=${aspectCounts.stale})`,
     '',
-    `Capture Ready Queue (public qualifying captures available, ${captureReady.length} items):`,
+    `Capture Ready Queue (generated from rsprox.net, ${captureReady.length} items):`,
     ...(captureReady.length > 0
       ? captureReady.map(
           entry =>
@@ -738,17 +749,13 @@ function main() {
   const checkDrift = args.has('--check-drift');
   const report = args.has('--report');
   const result = validateLedger({ checkDrift });
-  const itemCount = result.shards.reduce((sum, s) => sum + s.shard.items.length, 0);
-  const aspectCount = result.shards.reduce(
-    (sum, s) => sum + s.shard.items.reduce((a, it) => a + it.aspects.length, 0),
-    0,
-  );
+  const aspectCount = result.trackedItems.reduce((sum, it) => sum + it.parity.aspects.length, 0);
 
   if (report) {
     console.log(formatReport(result));
   } else {
     console.log(
-      `Parity ledger valid: ${result.shards.length} shards, ${itemCount} items, ${aspectCount} aspects.`,
+      `Parity ledger valid: ${result.trackedItems.length} parity-tracked items, ${aspectCount} aspects (index ${result.generatedDate}).`,
     );
     if (checkDrift) {
       if (result.driftWarnings.length > 0) {

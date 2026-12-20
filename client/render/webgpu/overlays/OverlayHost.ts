@@ -169,6 +169,9 @@ export class OverlayHost {
     readonly cachedObjIds = new Set<string>();
     readonly cachedNpcIds = new Set<number>();
     readonly cachedPlayerIds = new Set<number>();
+    readonly cachedWorldEntityIds = new Set<number>();
+    readonly cachedStackedTileOwners = new Map<number, number>();
+    readonly cachedClanMemberNames = new Set<string>();
     cachedCssEventResult = { clientX: 0, clientY: 0 };
     cachedCanvasRect: DOMRect | null = null;
     cachedCanvasRectFrame = -1;

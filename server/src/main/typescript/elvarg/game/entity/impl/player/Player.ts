@@ -1066,6 +1066,22 @@ export class Player extends Mobile {
     }
 
     /**
+     * The NPC this player last interacted with: the last one they clicked an option on, used an item
+     * or cast a spell on, or attacked (auto-retaliate included), reached or not. Kept in memory only,
+     * so it lasts through a teleport and ends at logout. An NPC fighting this player that stands over
+     * them stays put while they are attempting an interaction, if it is this one (Combat.holdsRedX).
+     */
+    private lastInteractedNpc: NPC | null = null;
+
+    getLastInteractedNpc(): NPC | null {
+        return this.lastInteractedNpc;
+    }
+
+    setLastInteractedNpc(npc: NPC): void {
+        this.lastInteractedNpc = npc;
+    }
+
+    /**
      * `player:interaction-cleared` { player, reason }: the player's interaction was replaced, so a
      * repeating action held outside the task keys (a chop, a fire, a smelt) ends. `reason` is "item"
      * (an inventory or equipment action), "attack" (an Attack click, a spell on a target, or

@@ -32,10 +32,11 @@ function matchEntries(kind, tier) {
 
 /**
  * The monsters a fighter can train on: attackable NPCs of the world's spawn table (static, what a wiki lists; never a live NPC).
- * From the spawn definitions and the cache, no content plugin.
+ * From the spawn definitions and the cache, no content plugin; `needs`, the Slayer gear a monster asks for, from the exported
+ * server.json `slayerNeeds` (scripts/player-sdk-skill-methods.cjs slayerNeeds says what each field means).
  */
 function combatMethods(core) {
-  const seen = new Map();
+  const seen = new Map(), needs = server().slayerNeeds ?? {};
   for (const spawn of core.NpcSpawnDefinition?.all?.() ?? []) {
     const definition = core.NpcDefinition.forId(spawn.getId());
     const name = definition?.getName?.();
@@ -44,7 +45,7 @@ function combatMethods(core) {
     const hitpoints = definition.getHitpoints?.() ?? null;
     seen.set(name, { skill: "combat", trains: ["attack", "strength", "defence", "ranged", "magic", "hitpoints"], kind: "fight", name, level: 1,
       combatLevel: level, hitpoints, xp: hitpoints ? hitpoints * 4 : null, tools: [], inputs: [], outputs: [], members: false,
-      at: { locs: [], npcs: [name], option: "Attack" } });
+      at: { locs: [], npcs: [name], option: "Attack" }, ...(needs[name] ? { needs: copy(needs[name]) } : {}) });
   }
   return [...seen.values()];
 }

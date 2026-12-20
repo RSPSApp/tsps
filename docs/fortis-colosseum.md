@@ -364,7 +364,8 @@ What the replay did not settle (all left as they were):
   direction live took. Live stood still on 10 of the 113 such ticks (the player's tile inside his footprint, he free to move): one
   against a wall, and each of the other 9 follows an interaction click of the player's (an Attack on him the same tick, 4 of 5; a
   Take under him, 4 of 8). That is the Red X hold, an NPC not stepping away from a player who is attempting an interaction with
-  it; it is not implemented here, so the engine always steps.
+  it. The engine now has it for every NPC, Sol included (`docs/red-x.md`); the replay gives it no player clicks, so there it
+  always steps.
 - **The end of a fight.** The replay does not kill him or the player, so the last ticks of a fight (after the player's death taunt,
   or the two ticks before his death animation) are not counted: 4 ticks with the swings forced to the recorded ticks, 3 when the
   engine times them.

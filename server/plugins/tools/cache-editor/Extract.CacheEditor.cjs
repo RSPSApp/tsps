@@ -7,7 +7,6 @@
 // authoring service: indexing every animation's skeleton takes a while the first time, and writing
 // files is a local development choice.
 
-const { ModelExtractor, fileRows } = require("../../../scripts/model-extractor/ModelExtractor.cjs");
 const Assets = require("./Assets.CacheEditor.cjs");
 
 /** The editor's definition kinds, as the extractor names them. */
@@ -17,13 +16,33 @@ const BODY_LIMIT = 12;
 
 const error = (message, status = 400) => Object.assign(new Error(message), { status });
 
+const EXTRACTOR_PATH = "../../../scripts/model-extractor/ModelExtractor.cjs";
+
+/**
+ * The Model Extractor, loaded on first use: server/scripts is not shipped to browser-hosted worlds,
+ * and the rest of the cache editor must still load there.
+ */
+function extractorModule() {
+  try {
+    return require(EXTRACTOR_PATH);
+  } catch (failure) {
+    // Only the extractor itself missing: Node's message lists the require stack after the first
+    // line, so a module the extractor requires that is missing must not be read as this.
+    const missing = String(failure.message).split("\n", 1)[0];
+    if (failure.code === "MODULE_NOT_FOUND" && missing.includes("ModelExtractor.cjs")) {
+      throw error("The Model Extractor is not available on this world (server/scripts is not shipped).", 501);
+    }
+    throw failure;
+  }
+}
+
 function createExtract(core, root) {
   let extractor = null;
   const assetOf = (kind, id) => Assets.assetsOf(root).find((row) => row.kind === kind && row.id === id);
 
   function get() {
     if (!extractor) {
-      extractor = ModelExtractor.attach(core, root);
+      extractor = extractorModule().ModelExtractor.attach(core, root);
       // A custom animation's frames aren't in the cache's archive; its asset row names its skeleton.
       extractor.customSkeleton = (id) => assetOf("animation", id)?.framemaps?.[0];
     }
@@ -59,7 +78,7 @@ function createExtract(core, root) {
           unsupported: `This is your ${custom.kind} asset ${custom.name}: export it to data/models from the Assets tab` };
       }
       const info = get().details(mapped, id);
-      return { ...info, kind, rows: fileRows(info.files), files: undefined, infos: undefined };
+      return { ...info, kind, rows: extractorModule().fileRows(info.files), files: undefined, infos: undefined };
     },
 
     extract(kind, rawId, folder, overwrite) {

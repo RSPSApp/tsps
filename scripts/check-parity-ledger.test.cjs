@@ -513,6 +513,10 @@ test('CLI rejects unknown flags with exit code 2', () => {
     () => execFileSync(process.execPath, [checkerPath, '--chek-drift'], { stdio: 'pipe' }),
     err => err.status === 2,
   );
+  assert.throws(
+    () => execFileSync(process.execPath, [path.join(__dirname, 'refresh-parity-ledger.mjs'), '--item', 'Bosses/Does Not Exist'], { stdio: 'pipe' }),
+    err => err.status === 2,
+  );
 });
 
 test('validator rejects unparseable searchHints, allows >8 valid hints for chunked refresh, and queryRsprox throws without fetching', async () => {

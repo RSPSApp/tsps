@@ -142,8 +142,9 @@ The ledger tracks the source-of-truth order in `server/docs/agents/sources.md`:
 node scripts/seed-parity-ledger.mjs --dry-run
 node scripts/seed-parity-ledger.mjs --commit <40-hex-sha>
 
-# Regenerate docs/parity/generated-index.json from rsprox.net and the OSRS Wiki API
+# Regenerate docs/parity/generated-index.json from rsprox.net and the OSRS Wiki API (full or single item)
 node scripts/refresh-parity-ledger.mjs
+node scripts/refresh-parity-ledger.mjs --item "Bosses/The Nightmare"
 
 # Regenerate or verify the deterministic offline entity/data census summary
 node scripts/run-parity-censuses.mjs

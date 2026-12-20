@@ -82,6 +82,36 @@ test("jaguars strike six times, then retreat without an extra seventh attack",t=
   assert.equal(fight.state.jaguars.length,0);
 });
 
+function jaguarPools(t,standOn){
+  const f=enter(t),special=bloodSpecial(t,f.arena,"jaguars"),spec=Common.data.specials.jaguars;
+  f.player.setLocation(Common.tileAt("blood",standOn));
+  let offset=0,cycle=Common.core.World.getProcessCycle();
+  t.mock.method(Common.core.World,"getProcessCycle",()=>cycle);
+  const hurts=[];
+  t.mock.method(f.fight,"hurt",amount=>{hurts.push(offset);return amount;});
+  t.mock.method(f.fight,"heal",()=>{});
+  f.fight.startSpecial(special,0);
+  return {...f,special,spec,hurts,step:to=>{for(;offset<=to;offset++){cycle++;f.fight.tickSpecial(special,offset);special.afterMovement(f.fight);}}};
+}
+
+test("a jaguar ring pool hurts at its explosion cue, three ticks after it lands, not while forming (rsprox 1104)",t=>{
+  const f=jaguarPools(t,[-1,2]);
+  f.step(f.spec.poolFirst+f.spec.poolDespawnAge-1);
+  assert.deepEqual(f.hurts.filter(o=>o>=f.spec.poolFirst),[],"forming pool: no damage");
+  f.step(f.spec.poolFirst+f.spec.poolDespawnAge);
+  assert.deepEqual(f.hurts.filter(o=>o>=f.spec.poolFirst),[f.spec.poolFirst+f.spec.poolDespawnAge],"explosion on the cue tick");
+  f.step(f.spec.poolFirst+f.spec.poolGoneAge+1);
+  assert.equal(f.hurts.filter(o=>o>=f.spec.poolFirst&&o<f.spec.strikeFirst+f.spec.every).length,1,"hits once");
+});
+
+test("stepping off a jaguar ring pool on its explosion tick avoids it (rsprox 1104, tick 24369)",t=>{
+  const f=jaguarPools(t,[-1,2]);
+  f.step(f.spec.poolFirst+f.spec.poolDespawnAge-1);
+  f.player.setLocation(Common.tileAt("blood",[-2,2]));
+  f.step(f.spec.poolFirst+f.spec.poolDespawnAge);
+  assert.deepEqual(f.hurts.filter(o=>o>=f.spec.poolFirst),[],"moved away before the explosion resolved");
+});
+
 function rain(t) {
   const f=enter(t),special=bloodSpecial(t,f.arena,"rain"),spec=Common.data.specials.rain;
   t.mock.method(Math,"random",()=>0);

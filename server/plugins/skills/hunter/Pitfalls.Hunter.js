@@ -372,12 +372,21 @@ function advance(npc, r) {
     // Gone before it fell (an NPC reload): free the pit for another creature.
     if (r.kind === "catch" && !r.fallen) {
       abort(npc, r);
-      if (!r.second && H.traps.has(r.trap) && r.trap.state === "closing") Traps.setPitState(r.trap, "idle");
+      if (!r.second && H.traps.has(r.trap) && r.trap.state === "closing") {
+        // A trap-trick creature already holding its catch (it filled first, this one on a detour) is now the pit's
+        // only catch: the pit shows full for it, on a full pit's timer, rather than idle with a hidden catch.
+        const held = r.trap.extra;
+        if (held) {
+          r.trap.extra = null;
+          Traps.setPitState(r.trap, "caught", held, r.value);
+        } else Traps.setPitState(r.trap, "idle");
+      }
     } else {
       runs.delete(npc);
       // A trap-trick creature that had already fallen is the pit's: it holds the catch rather than leave the pit
-      // refusing Dismantle for good.
-      if (r.kind === "catch" && r.second && H.traps.has(r.trap)) holdSecond(r);
+      // refusing Dismantle for good. Only once: one that already filled (and may already have been dismantled) is
+      // not held again.
+      if (r.kind === "catch" && r.second && !r.held && H.traps.has(r.trap)) holdSecond(r);
     }
     return;
   }
@@ -417,6 +426,7 @@ function advance(npc, r) {
  * creature still crosses, its own fill keeps that (`advance`).
  */
 function holdSecond(r) {
+  r.held = true;
   r.trap.trick = false;
   r.trap.extra = r.state.creature;
   if (r.trap.state === "caught") r.trap.expires = Infinity;

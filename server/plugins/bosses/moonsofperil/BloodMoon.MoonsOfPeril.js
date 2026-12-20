@@ -86,7 +86,8 @@ function jaguarsTick(fight, offset, { catchingUp = false } = {}) {
   }
   if (offset === 3) for (const loc of fight.state.sigils ?? []) Common.locAnim(player, loc, s.sigilIdleAnim);
   // Age the standing pools before this tick's wave lands: a pool is age 0 on the tick it lands,
-  // so it explodes 3 ticks later, on the jaguars' strike tick (rsprox 1104: 24360 -> 24363).
+  // so it explodes 3 ticks later, on the jaguars' strike tick (rsprox 1693, rev 226, normal world;
+  // 1104 agrees on this).
   if (!catchingUp) tickPools(fight);
   if (!catchingUp && offset >= s.poolFirst && (offset - s.poolFirst) % s.every === 0 && fight.state.poolWaves < s.waves) addRingPools(fight);
   if (!catchingUp && offset >= s.strikeFirst && offset < s.retreat && (offset - s.strikeFirst) % s.every === 0) strike(fight);
@@ -130,16 +131,19 @@ function addRingPools(fight) {
   fight.state.poolWaves++;
   Common.sounds(fight.player, s.poolSounds);
   const locs = RING.map((tile) => ({ tile, loc: Pieces.addLoc(fight, s.pool, tile, { anim: s.poolIdleAnim }) }));
-  fight.state.pools.push({ locs, hit: false, age: 0, exploding: false });
+  fight.state.pools.push({ locs, hit: false, age: 0 });
 }
 
 /**
- * Pools age: the despawn animation (the explosion cue) after 3 ticks, gone after 5. A pool hurts
- * only on that cue, to a player standing on it once movement is done (jaguarImpacts); standing on
- * a forming pool takes nothing (rsprox 1104), as with the rain's pools.
+ * Pools age: the despawn animation (the explosion cue) after 3 ticks, gone after 5. A pool hurts only
+ * on that cue, as the rain's do, to a player on it before this tick's movement: rsprox 1693 (rev 226,
+ * normal world) ticks 2941-2942, a player stepping off on the cue tick is still hit; one stepping on is
+ * not (2917, 2929, 2935, 2947); one standing on a forming pool takes nothing. It goes on after the
+ * jaguars retreat: the last wave lands at 43 and explodes at 46 (1104: 24396-24399).
  */
 function tickPools(fight) {
   const s = spec();
+  const here = Pieces.playerOffset(fight);
   for (const pool of [...fight.state.pools]) {
     pool.age++;
     if (pool.age === s.poolDespawnAge) for (const { loc } of pool.locs) Common.locAnim(fight.player, loc, s.poolDespawnAnim);
@@ -148,19 +152,9 @@ function tickPools(fight) {
       fight.state.pools.splice(fight.state.pools.indexOf(pool), 1);
       continue;
     }
-    if (pool.age === s.poolDespawnAge) pool.exploding = true;
-  }
-}
-
-/** The explosion cue's damage, once the player has moved this tick. */
-function poolExplosions(fight) {
-  const s = spec();
-  const here = Pieces.playerOffset(fight);
-  for (const pool of fight.state.pools ?? []) {
-    if (!pool.exploding) continue;
-    pool.exploding = false;
+    if (pool.hit || pool.age !== s.poolDespawnAge) continue;
     const under = pool.locs.find(({ tile }) => sameTile(tile, here));
-    if (pool.hit || !under) continue;
+    if (!under) continue;
     pool.hit = true;
     Common.locAnim(fight.player, under.loc, s.poolAttackAnim);
     const dealt = fight.hurt(Common.randomInt(1, s.poolMax));
@@ -179,7 +173,6 @@ function strike(fight) {
 
 /** Resolve the cleave after this tick's input and movement, before a return step. */
 function jaguarImpacts(fight) {
-  if (!fight.ended && !fight.killed && Common.alive(fight.player) && !fight.state.retreated) poolExplosions(fight);
   const pending = fight.state.jaguarImpacts;
   if (!pending?.length) return;
   const now = Common.core.World.getProcessCycle();

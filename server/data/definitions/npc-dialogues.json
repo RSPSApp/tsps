@@ -938683,6 +938683,47 @@
           ]
         }
       ],
+      "using-a-sewn-item-on-him": [
+        {
+          "npc": "You want me te separate these two for ye?"
+        },
+        {
+          "type": "choice",
+          "options": [
+            {
+              "text": "Yes",
+              "steps": [
+                {
+                  "player": "Yes."
+                },
+                {
+                  "type": "action",
+                  "action": "give",
+                  "text": "600 coins",
+                  "id": "JjP3nx"
+                },
+                {
+                  "type": "action",
+                  "action": "receive",
+                  "text": "the two items, separated",
+                  "id": "gjgI4F"
+                }
+              ]
+            },
+            {
+              "text": "No",
+              "steps": [
+                {
+                  "player": "No."
+                },
+                {
+                  "npc": "Fair enough. See you around!"
+                }
+              ]
+            }
+          ]
+        }
+      ],
       "historical-dialogue": [
         {
           "npc": "Hello there! Can I sew ye somethin' tegether?"

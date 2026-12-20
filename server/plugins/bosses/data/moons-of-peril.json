@@ -243,9 +243,10 @@
         { "at": 9, "message": "<col=00e6e6>The Blue Moon pierces your defence. Your joints are starting to lock up...</col>" }
       ],
       "decays": false,
-      "$decays": "capture 1693 (rev 226, normal world): the cold holds 2 from tick 2703 to 2772 (Weapon Freeze included) and 10 from 2778 to 2790, never falling on its own; only the lock (lockRemoves) and the second brazier take it. This departs from Moons of Peril/Strategies, Standard attacks: the curse 'slowly degrades by 2 every 5 ticks', which holds for the Eclipse Moon's blinding (1693 ticks 3272, 3277, 3282: 22, 20, 18, 16). 3276 (rev 234, Grid Master) and 1104 (rev 237, Leagues VI) agree, as corroboration only",
+      "$decays": "capture 1693 (rev 226, normal world): the cold holds 2 from tick 2703 to 2772 (Weapon Freeze included) and 10 from 2778 to 2790, never falling on its own; only the lock (lockLeaves) and the second brazier take it. This departs from Moons of Peril/Strategies, Standard attacks: the curse 'slowly degrades by 2 every 5 ticks', which holds for the Eclipse Moon's blinding (1693 ticks 3272, 3277, 3282: 22, 20, 18, 16). 3276 (rev 234, Grid Master) and 1104 (rev 237, Leagues VI) agree, as corroboration only",
       "lockAt": 18,
-      "lockRemoves": 16,
+      "lockLeaves": 2,
+      "$lockLeaves": "the lock sets the cold to 2: capture 1693 (rev 226, normal world) tick 2703, 18 -> 22 -> 2, the only normal-world lock. Departs from Moons of Peril/Strategies ('18 stacks are removed from the Curse', which would leave 4 there). 3276 (rev 234, Grid Master) and 1104 (rev 237, Leagues VI) remove 16 above 18 (22 -> 6 at 1104 tick 24301, 24 -> 8 at 26709, 26 -> 10 at 26779; 30 -> 14 at 3276 tick 30388), other game modes; their 18 -> 2 locks fit either rule",
       "lockMessage": "<col=00e6e6>Your joints lock up as you go to attack. The cold is too much to bear!</col>",
       "lockSpot": { "id": 502, "height": 60, "slot": 2 }
     },

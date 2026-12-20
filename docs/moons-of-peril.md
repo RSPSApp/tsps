@@ -245,7 +245,7 @@ Crossing a threshold sends a message:
 | First stack | spam: "The Blue Moon pierces your defence and chills your joints!" |
 | ≥3 | "<col=00e6e6>The Blue Moon pierces your defence. The cold is starting to get in...</col>" |
 | ≥9 | "<col=00e6e6>The Blue Moon pierces your defence. Your joints are starting to lock up...</col>" |
-| ≥18, on the next attack | "<col=00e6e6>Your joints lock up as you go to attack. The cold is too much to bear!</col>". The attack is cancelled, spotanim 502 (slot 2, height 60) plays on the player, and stacks drop by 16 (18 to 2 in every capture; the Wiki says 18). |
+| ≥18, on the next attack | "<col=00e6e6>Your joints lock up as you go to attack. The cold is too much to bear!</col>". The attack is cancelled, spotanim 502 (slot 2, height 60) plays on the player, and the cold drops to 2 (data `curses.cold.lockLeaves`): rsprox 1693 tick 2703 (rev 226, normal world) goes 22→2, its only lock. The Wiki says 18 stacks are removed. 3276 (Grid Master) and 1104 (Leagues VI) lock from 18 to 2 and take 16 above 18 (1104: 22→6 at tick 24301, 24→8 at 26709, 26→10 at 26779; 3276: 30→14 at tick 30388); being other game modes, they rank below 1693. |
 
 The cold never wears off on its own. This follows rsprox 1693 (rev 226, normal world) over the
 Wiki: there the cold holds 2 from tick 2703 to 2772 (69 ticks, Weapon Freeze included) and 10
@@ -255,8 +255,8 @@ Standard attacks) says the curse "slowly degrades by 2 every 5 ticks" for every 
 cold-related Changes row (27 March 2024) predates rev 226 and is not about decay. 3276 (rev 234,
 Grid Master) and 1104 (rev 237, Leagues VI) hold the cold for 68 and 76 ticks too; being other
 game modes, they are corroboration only. Only the lock and the second brazier take it away. So
-two attacks whose first two hits land (2 + 4 each) and a third hit of 10 reach the lock, as in
-1693 ticks 2684-2703 (data `curses.cold.decays`).
+one full attack (2, 4, 10) followed by the next attack's first two hits (2, 4) reaches the lock
+at 22, as in 1693 ticks 2684-2703 (data `curses.cold.decays`).
 Off the glyph during an attack, the Grid Master and Leagues recordings show a single 1 with +2
 cold (3276 tick 30293, 1104 tick 24201), not damage every tick.
 

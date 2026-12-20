@@ -1,6 +1,6 @@
 // Run after `yarn build`: node --test tests/blue-moon-parity.test.cjs
-// Blue Moon parity with rsprox 1693 (rev 226), 3276 (rev 234) and 1104 (rev 237); timelines from
-// scripts/rsprox-blue-moon.mjs:
+// Blue Moon parity with rsprox 1693 (rev 226, normal world), with 3276 (rev 234, Grid Master) and
+// 1104 (rev 237, Leagues VI) as corroboration; timelines from scripts/rsprox-blue-moon.mjs:
 // - the cold never wears off on its own (held 69, 68 and 76 ticks), while Eclipse's blinding falls 2 every 5;
 // - Weapon Freeze sets pmoon_boss_current_focus to the target block, lighting the glyph under it;
 // - Frost Storm's Moonfire (51053) and the blocks' floor locs (52981/52983/52985) are solid (clipType 1)
@@ -73,7 +73,7 @@ function canStep(moon, [x1, y1], [x2, y2]) {
   return core.RegionManager.canMove(from.getX(), from.getY(), to.getX(), to.getY(), from.getZ(), 1, 1, null);
 }
 
-test("the Blue Moon's cold never wears off on its own (rsprox 1693, 3276, 1104)", (t) => {
+test("the Blue Moon's cold never wears off on its own (rsprox 1693; 3276 and 1104 corroborate)", (t) => {
   const { arena, fight, last } = enter(t);
   Curses.add(fight, 16);
   // rsprox 1104 holds 10 from tick 24211 to 24287, 76 ticks.
@@ -82,22 +82,21 @@ test("the Blue Moon's cold never wears off on its own (rsprox 1693, 3276, 1104)"
   assert.equal(last("condition"), 16);
 });
 
-test("the cold builds to the lock across attacks and the lock takes 16 (rsprox 3276 ticks 30286-30316)", (t) => {
+test("the cold builds to the lock across attacks and the lock leaves 2 (rsprox 1693 ticks 2684-2703)", (t) => {
   const { player, arena, fight } = enter(t);
   const messages = [];
   t.mock.method(player, "sendMessage", (message) => { messages.push(message); });
-  // Two attacks' first two hits land (2 + 4 each, 12 stacks); the gaps between attacks are 6 ticks.
-  for (let attack = 0; attack < 2; attack++) {
-    Curses.add(fight, 2);
-    Curses.add(fight, 4);
-    for (let tick = 0; tick < 6; tick++) fight.process(glyphSegment(arena));
-  }
-  Curses.add(fight, 10);
+  // As in 1693: one full attack (2, 4, 10 at ticks 2684-2686), a gap, then the next attack's first
+  // two hits (2, 4 at ticks 2702-2703) take the cold past the lock to 22.
+  for (const stack of [2, 4, 10]) Curses.add(fight, stack);
+  for (let tick = 0; tick < 6; tick++) fight.process(glyphSegment(arena));
+  Curses.add(fight, 2);
+  Curses.add(fight, 4);
   assert.equal(fight.condition, 22);
   const hit = { getHits: () => [{ setDamage() {} }], updateTotalDamage() {}, getTotalDamage: () => 0 };
   assert.equal(Curses.onPlayerHit(fight, hit), 0, "the attack is cancelled");
   assert.ok(messages.some((m) => m.includes("Your joints lock up")));
-  assert.equal(fight.condition, 6, "22 -> 6, as rsprox 1104 tick 24301");
+  assert.equal(fight.condition, 2, "22 -> 2, as rsprox 1693 tick 2703");
 });
 
 test("the Eclipse Moon's blinding still falls by 2 every 5 ticks", (t) => {

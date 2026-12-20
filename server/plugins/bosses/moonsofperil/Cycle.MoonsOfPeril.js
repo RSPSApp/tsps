@@ -216,6 +216,11 @@ class MoonArena {
     if (attackable && !this.attackable && segment.special) this.faceGlyph(this.next(index).focus);
     this.attackable = attackable;
 
+    // Arming on an attack's tick comes before the burn, as the attack moves the burn's glyph
+    // (rsprox 3276 tick 30053: last_focus, the attack and the first burn on one tick). Arming
+    // with no attack that tick comes after it, so the first burn is the next tick (walking in,
+    // Blue after Frost Storm, Eclipse after its clones; the rev-243 recording's 185/186, 396/397).
+    let armAfterBurn = false;
     if (special) {
       special.shared?.(this, offset);
       for (const fight of this.fights.values()) fight.tickSpecial(special, offset);
@@ -224,10 +229,12 @@ class MoonArena {
         if (offset === attackAt - 1) for (const fight of this.fights.values()) Attacks.warn(fight);
         if (offset === attackAt) Attacks.attack(this);
       }
-      Attacks.arm(this, where);
+      if (segment.attacks?.includes(offset)) Attacks.arm(this, where);
+      else armAfterBurn = true;
     }
     // After the attack: it moves the burn's glyph on its tick (Attacks.burning).
     for (const fight of [...this.fights.values()]) Attacks.burn(fight, where);
+    if (armAfterBurn) Attacks.arm(this, where);
     for (const fight of [...this.fights.values()]) fight.process(where);
     spectators.process(this, special, where.offset);
   }

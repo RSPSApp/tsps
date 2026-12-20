@@ -175,8 +175,10 @@ nothing below rests on it alone except where it says so.
   first attack, and burns on that attack's tick (3276 ticks 30007-30010 and 30218-30221, 29918-29921;
   1104 ticks 24430-24432 crosses over without a burn). All league.
 - A fighter who has just walked in, or come out of a special, has no last attack yet, and nothing
-  burns until they are given one. `pmoon_boss_last_focus` is set then, and the burn can start on
-  that tick (3276 tick 30053, league):
+  burns until they are given one. `pmoon_boss_last_focus` is set then. When that tick is also an
+  attack's, the burn can start on it (3276 tick 30053, league: last_focus, the attack and a burn
+  of 2 on one tick); otherwise the first burn is the tick after (the rev-243 local recording only:
+  armed at 185 and 396 with no attack, first burns at 186 and 397):
   - Out of a special, 3 ticks before the glyph's first attack, but never inside the glyph's first 3
     ticks: with the attack itself after the Blood Moon's jaguars (1693 ticks 2954/2957, normal
     world; 1104 ticks 24406/24409 and 24562/24565), at 12 of Blue's glyph after Frost Storm

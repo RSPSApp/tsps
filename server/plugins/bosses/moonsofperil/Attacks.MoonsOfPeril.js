@@ -139,7 +139,8 @@ function burning(fight) {
  * task runs before players move, so this reads where the last tick left them (rsprox 1104: off at
  * 24413, burnt at 24414). A fighter still on the old glyph burns on the new glyph's
  * attack tick itself (rsprox 3276 ticks 30010 and 30221, 29921: last_focus, the attack and a burn
- * on one tick).
+ * on one tick). Arming with no attack that tick runs after this (Cycle.process), so a fighter given
+ * a glyph then first burns the tick after (the rev-243 local recording's 185/186 and 396/397).
  */
 function burn(fight, { segment }) {
   if (fight.ended || fight.killed || fight.special || segment.special || !Common.alive(fight.player) || !burning(fight)) {

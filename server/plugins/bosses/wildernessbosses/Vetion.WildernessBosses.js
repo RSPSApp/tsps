@@ -224,6 +224,19 @@ function bashTiles(npc, target) {
   return tiles;
 }
 
+/**
+ * The tiles the bash hits: the shown shape, and (Wiki: "or standing underneath him") the tiles
+ * under him, which get no shadow or dust as captured; his body hides them.
+ */
+function struckTiles(npc, tiles) {
+  const struck = new Set(tiles.map(({ location }) => `${location.getX()},${location.getY()}`));
+  const base = npc.getLocation();
+  for (let x = base.getX(); x < base.getX() + SIZE; x++) {
+    for (let y = base.getY(); y < base.getY() + SIZE; y++) struck.add(`${x},${y}`);
+  }
+  return struck;
+}
+
 function bash(npc, method, boss, fight, target) {
   npc.performAnimation(new core.Animation(ANIMATION.bash[fight.form - 1], 60));
   say(npc, fight, pick(LINES.bash));
@@ -232,7 +245,7 @@ function bash(npc, method, boss, fight, target) {
   Common.later(STRIKE_TICKS, () => {
     if (!npc.isRegistered() || fights.get(npc) !== fight) return;
     for (const { location, distance } of tiles) tileGraphic(boss, GRAPHIC.dust, location, distance === 1 ? 2 : 4);
-    const struck = new Set(tiles.map(({ location }) => `${location.getX()},${location.getY()}`));
+    const struck = struckTiles(npc, tiles);
     for (const player of lairPlayers(boss)) {
       const at = player.getLocation();
       if (!struck.has(`${at.getX()},${at.getY()}`)) continue;
@@ -478,4 +491,4 @@ function attach(pluginApi) {
   for (const boss of Object.values(BOSSES)) Common.FIGHTS.set(boss.key, { spawned, reset });
 }
 
-module.exports = { attach, _test: { BOSSES, bashTiles, ringTiles, restoreStats, tileGraphic } };
+module.exports = { attach, _test: { BOSSES, bashTiles, struckTiles, ringTiles, restoreStats, tileGraphic } };

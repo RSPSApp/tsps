@@ -54,6 +54,8 @@ function throwDistance(power) {
 
 function pushHeavyDoor({ player, object, objectId, location }) {
   const { Skill, Animation, ObjectIdentifiers } = Guild.core;
+  // Other content has doors of this name too (The Path of Glouphrie's).
+  if (objectId !== ObjectIdentifiers.HEAVY_DOOR && objectId !== ObjectIdentifiers.HEAVY_DOOR_3) return false;
   if (Guild.baseLevel(player, Skill.STRENGTH) < DOOR_STRENGTH) {
     // ponytail: unverified message; the Wiki only gives the 50 Strength requirement.
     player.sendMessage(`You need a Strength level of ${DOOR_STRENGTH} to open this door.`);

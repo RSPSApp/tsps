@@ -485,13 +485,13 @@ The PvP bots are a bot script, `pvp_fighter`
 
 `any` keeps what the bot was given when it spawned, or draws one.
 
-**Kits.** `scripts/pvp/data/pvp-kits.json` is one flat list of kits: an id, a weight, the stat
+**Kits.** `plugins/bots/bot-scripts/pvp/data/pvp-kits.json` is one flat list of kits: an id, a weight, the stat
 line and the gear and supplies (fixed items, choices, pools, a magic package). Nothing else is
 said about a kit: its combat level, style (`hybrid` when it casts, `range` when its weapon fires
 or is thrown, else `melee`) and whether it is free-to-play (normal spellbook, free spells, only
 free items) are read from it (`PvpKits.BotScripts.js`). A hotspot's bots draw by weight from the
 kits in its `combat` band, free-to-play ones at an `f2p` hotspot and members ones elsewhere
-(the hotspots are `scripts/pvp/data/hotspots.json`: a place, a radius, the band, Smite only,
+(the hotspots are `plugins/bots/bot-scripts/pvp/data/hotspots.json`: a place, a radius, the band, Smite only,
 free-to-play, profiles, fights per hour; how many bots stand in one is a plan row's count);
 roamers draw from every members kit, minigames by their tier's band. A kit may limit itself to
 some profiles (`minimumProfileIds`).
@@ -499,8 +499,8 @@ some profiles (`minimumProfileIds`).
 **How it plays.** The decision code is the PvP engine (`plugins/bots/bot-scripts/pvp/`): target
 selection, timing, specs, freeze and kite, prayer review, food, loadouts, the reactions to a kill
 (avenge a killed bot, jump the next target, restock) and the fight chatter. One turn of it is
-`pvpTurn` (`scripts/pvp/PvpFight.BotScripts.js`), which the script's `tick` calls.
-`scripts/pvp/PvpRuntime.BotScripts.js` builds the engine: the BotScripts host hands it the bots'
+`pvpTurn` (`plugins/bots/bot-scripts/pvp/PvpFight.BotScripts.js`), which the script's `tick` calls.
+`plugins/bots/bot-scripts/pvp/PvpRuntime.BotScripts.js` builds the engine: the BotScripts host hands it the bots'
 states and entries, and nothing else. The engine reads the game only through `sdk` and
 `sdk.data`, and acts on it only through clicks.
 
@@ -512,7 +512,7 @@ Code outside the scripts that writes the engine's state (a minigame naming a bot
 a handle (`ClientQueries.handleOf(player)`).
 
 **Writes.** Every effect the engine has on the game is a client click through the bot's SDK
-(`scripts/pvp/PvpEffects.BotScripts.js`): prayer buttons, Eat and Drink, Wield, Attack on a player
+(`plugins/bots/bot-scripts/pvp/PvpEffects.BotScripts.js`): prayer buttons, Eat and Drink, Wield, Attack on a player
 or NPC, a spell on a player, the spec bar, the autocast selector, the run and auto-retaliate
 settings. A bot running `pvp_fighter` clicks through its script's SDK; the host's support turn
 (eating when hit, on any script) clicks through the bot's own client SDK
@@ -644,8 +644,9 @@ Limit: the model starts when a player is first tracked, so an interface opened b
 prayers, equipment slots, specials, food. `sdk.data.item(id)` gives an item's name, bonuses, slot, weapon tab, value, options
 and members flag; for a ranged weapon, `ranged` lists the ammunition it fires and its attack range (`{ ammo, selfAmmo, distance,
 longRange }`): the ammunition from `RangedData`, the table ranged combat fires from, and the range as combat works it out for the
-wielder (`WeaponProfiles.itemAttackDistance`: the cache's attack range, Longrange 2 more, at most 10): a script chooses arrows for a bow before it wields it, as a
-player reads the bow's wiki page. `tests/player-sdk-item-ranged.test.cjs` pins it.
+wielder (`WeaponProfiles.itemAttackDistance`: the cache's attack range; `longRange` is 2 more, at most 10, except for a weapon with no Longrange
+fight type, the salamanders, whose `longRange` equals `distance`): a script chooses arrows for a bow before it wields it, as a
+player reads the bow's wiki page. An id with no weapon slot, a noted item or a placeholder, has no `ranged` record (`null`). `tests/player-sdk-item-ranged.test.cjs` pins it.
 
 ## `sdk.data.cache.objectSites`: where things are on the world map
 

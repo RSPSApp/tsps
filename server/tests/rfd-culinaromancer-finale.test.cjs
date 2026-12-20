@@ -189,7 +189,7 @@ test("the last visit: the Mother's grief line, the Culinaromancer's death, Aris 
   assert.equal(s.sdk.client.read.getVarbit(1850), 5, "the quest completes four ticks after the way back");
   assert.equal(s.player.getAttribute("quest.points"), 176);
   await s.ticks(1);
-  assert.equal(s.sdk.client.read.isInterfaceOpen(SCROLL), true, "the scroll (QuestRuntime opens it a tick on)");
+  assert.equal(s.sdk.client.read.isInterfaceOpen(SCROLL), true, "the scroll (QuestRuntime opened it on the completion tick)");
   assert.ok(s.sdk.client.read.getInventory().some((item) => item?.id === 7498), "the antique lamp");
   assert.equal(s.sdk.client.read.getVarbit(1855), 5, "the tally stays");
   assert.equal(s.sdk.client.read.getVarbit(1856), 1);

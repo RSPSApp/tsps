@@ -27,8 +27,11 @@
  * - Prayer drains 1 point every 2 ticks, prayers on or off, from the fight's start (paused while the diary scene played).
  *
  * The Wiki (Lair of Tarn Razorlor; Tarn Razorlor): Slayer 40 for the Passageway, and the refusal for less; leaving or
- * dying means fighting Tarn again. The capture contradicts the Wiki's "uses solely melee if approached": its mutant
- * cast from the tile next to the player; the capture wins here.
+ * dying means fighting Tarn again. The Wiki's "uses solely melee if approached" is not followed: in the normal-world
+ * rev 243 recording (rsprox_transcripts/243/930044.txt, ticks 658-698) every one of the mutant's 11 attacks is the cast
+ * (seq 5613: 9 bolts, 2 summons), 9 of them with the player on a touching edge (lines 10621, 10686, 10756 to 11148),
+ * and he never plays a melee sequence. That player prayed Protect from Melee for the edge casts, so whether he melees
+ * a player praying Magic beside him is not recorded.
  *
  * Not captured, inferred: re-entering mid-fight starts the fight without the cutscene (as the Wiki's "fight him again");
  * the summon happens on every third cast while fewer than two armours stand (the capture's casts 4 and 7) and only from
@@ -286,6 +289,7 @@ module.exports = function createLair(api, { quest, Scenes, STAGE }) {
     switch (kind) {
       case "spot": return npc.performGraphic(Graphic.atHeight(args[1], args[2]));
       case "seq": return npc.performAnimation(new Animation(args[1]));
+      // Human to mutant keeps his tile (3186,4623) and his sequence: no move, no reset (930044:10034).
       case "transform": return npc.setNpcTransformationId(named("getNpcId", args[1]));
       case "walk": return Scenes.walk(npc, [...args[1], 0]);
       default: return undefined;
@@ -369,6 +373,13 @@ module.exports = function createLair(api, { quest, Scenes, STAGE }) {
 
   // ---------------------------------------------------------------------------------------------- the mutant
 
+  // Mutant to ghost: the south-west tile is kept and the death sequence is cleared (sequence -1); the ghost then
+  // steps east beside the player as he pursues, on the same tick (930044:11295-11299, (3188,4620) to (3189,4620)).
+  function transformTarn(npc, id) {
+    npc.setNpcTransformationId(id);
+    npc.performAnimation(Animation.DEFAULT_RESET_ANIMATION);
+  }
+
   class MutantMethod extends CombatMethod {
     type() { return CombatType.MAGIC; }
     attackDistance() { return CAST_DISTANCE; }
@@ -448,7 +459,7 @@ module.exports = function createLair(api, { quest, Scenes, STAGE }) {
     later(run, GHOST_DELAY, () => {
       run.changing = false;
       if (!npc.isRegistered()) return;
-      npc.setNpcTransformationId(NPC.ghost);
+      transformTarn(npc, NPC.ghost);
       readyFighter(npc);
       npc.setUntargetable(false);
       npc.getCombat().attack(run.player);
@@ -557,6 +568,7 @@ module.exports = function createLair(api, { quest, Scenes, STAGE }) {
     api.emitCustomEvent("bookcase:book-found", { player, itemId: DIARY, amount: 1 });
     run.diaryScene = true;
     Scenes.controls(player, true, true);
+    // One move and look, as recorded (rsprox_transcripts/243/930044.txt:12662-12663, normal world).
     camera(player, [3187, 4621, 400], [3179, 4621, 275], 4, 4);
     later(run, 1, () => setBusy(player, true));
     later(run, 9, () => {
@@ -603,5 +615,5 @@ module.exports = function createLair(api, { quest, Scenes, STAGE }) {
     });
   }
 
-  return { attach, onEnd, fights, NPC, LOC, DIARY, SLAYER_LEVEL, LOW_SLAYER, MutantMethod, _test: { summonDue, enter, death, takeDiary } };
+  return { attach, onEnd, fights, NPC, LOC, DIARY, SLAYER_LEVEL, LOW_SLAYER, MutantMethod, _test: { summonDue, enter, death, takeDiary, transformTarn } };
 };

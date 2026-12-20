@@ -1455,7 +1455,7 @@ export class CombatFactory {
      * In combat: the character's target or its attacker (an attacker lasts the PJ window after its
      * last hit) is registered with hitpoints left, or an NPC it was fighting is still dying. Live's
      * worn-items screens refuse on this through the opponent's death animation and open on the
-     * tick it is removed (rsprox 227/01885 t20818-20821, 240/1001355 t1962-1969).
+     * tick it is removed (rsprox 240/1001355 t1962-1969; 227/01885 t20818-20821 is Leagues V, corroboration only).
      * docs/interface-interruption.md.
      */
     public static inLiveCombat(character: Mobile): boolean {

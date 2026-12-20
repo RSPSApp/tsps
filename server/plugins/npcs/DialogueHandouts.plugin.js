@@ -128,7 +128,8 @@ const hunterKitTaken = (player) => player.getAttribute(HUNTER_KIT_ATTRIBUTE) ===
 /**
  * Single-NPC hand-outs: page -> { conditions: step id -> answer(player), steps: step id -> what it does }.
  * A step `take`s and `give`s [ItemIdentifiers key, amount] pairs; `pay` is the coins it costs (nothing
- * happens without them) and `set` an attribute it records.
+ * happens without them) and `set` an attribute it records. A refused step (no coins or no room) ends the
+ * conversation, so its thanks never play; `continueIfRefused` keeps a tail that is not about the item.
  */
 const SCRIPTED = new Map([
   // Draynor: "You mad old witch" costs 5 coins (21-100 carried), 20 (101+) or a pot of flour.
@@ -144,24 +145,27 @@ const SCRIPTED = new Map([
       KCH5mX: { take: [["POT_OF_FLOUR", 1]] },
     },
   }],
-  // Al Kharid: silk at 3 coins, or 2 after haggling.
+  // Al Kharid: silk at 3 coins, or 2 after haggling. Paid on the "You buy some silk" box, not the later
+  // receive step: rsprox 232/03169 (world 367): 2 gp, box and silk both at 4040; 3 gp, box 3945, coins and silk 3947.
   ["Silk trader", {
     conditions: { f8mJhp: coinsAtLeast(2), "13HCow": coinsBelow(2), pMw6wc: coinsAtLeast(3), "4lSDFL": coinsBelow(3) },
-    steps: { NirMRI: { pay: 2, give: [["SILK", 1]] }, "1lib8I": { pay: 3, give: [["SILK", 1]] } },
+    steps: { eEkQ65: { pay: 2, give: [["SILK", 1]] }, GZnaVK: { pay: 3, give: [["SILK", 1]] } },
   }],
   // Hosidius: a spare tinderbox for anyone without one.
   ["Smoggy", {
     conditions: { oPQRWJ: has("TINDERBOX"), pARrXm: (p) => p.getInventory().getFreeSlots() === 0, AlGHpw: (p) => !has("TINDERBOX")(p) },
     steps: { "0H6WY_": { give: [["TINDERBOX", 1]] } },
   }],
-  // Miscellania: mixed flowers for 15 coins.
+  // Miscellania: mixed flowers for 15 coins, before and after Throne of Miscellania (that quest's
+  // plugin plays her "Your Royal Highness" variant once it is complete).
   ["Flower Girl", {
-    conditions: { rBbG5u: coinsBelow(15), Erp96M: coinsAtLeast(15) },
-    steps: { "3BZDDw": { pay: 15, give: [["MIXED_FLOWERS", 1]] } },
+    conditions: { rBbG5u: coinsBelow(15), Erp96M: coinsAtLeast(15), aH3NJK: coinsBelow(15), cbWfzH: coinsAtLeast(15) },
+    steps: { "3BZDDw": { pay: 15, give: [["MIXED_FLOWERS", 1]] }, U8t13z: { pay: 15, give: [["MIXED_FLOWERS", 1]] } },
   }],
   // Entrana: the old bucket from his glassmaking talk, once. His later transcript (buying molten
   // glass) is not built, so he keeps his first one.
-  [FRITZ, { conditions: {}, steps: { "sC8-cm": { give: [["BUCKET", 1]], set: FRITZ_EXPLAINED_ATTRIBUTE, once: true } } }],
+  // The rest of his talk explains glassmaking, so a refused bucket does not cut it short.
+  [FRITZ, { conditions: {}, steps: { "sC8-cm": { give: [["BUCKET", 1]], set: FRITZ_EXPLAINED_ATTRIBUTE, once: true, continueIfRefused: true } } }],
   // One free Hunter kit, from either hunting expert.
   ["Hunting expert", {
     conditions: { MlYQUf: (p) => !hunterKitTaken(p), "3R_LQX": hunterKitTaken },
@@ -263,7 +267,8 @@ function onPubStep(event, pub) {
   if (step?.type === "message") {
     if (event.kind !== "message") return;
     const spec = pub.messages?.[text];
-    if (spec && !sell(player, spec, pub.price)) event.handled = true;
+    // A refused sale ends the talk: the transcript's thanks are for a drink the player did not get.
+    if (spec && !sell(player, spec, pub.price)) event.handled = event.end = true;
     return;
   }
   if (pub.glasses && step?.type === "action" && !step.action) {
@@ -291,7 +296,7 @@ function onPubStep(event, pub) {
   const spec = pub.drinks[text];
   if (!spec) return;
   event.handled = true;
-  if (!sell(player, spec, pub.price)) return;
+  if (!sell(player, spec, pub.price)) { event.end = true; return; }
   if (event.playing) justSold.add(event.playing);
   const bought = pub.bought?.[Array.isArray(spec) ? spec[0] : spec];
   if (bought) player.getPacketSender().sendTypedMessage(core().ChatType.SPAM, bought);
@@ -306,17 +311,19 @@ function heal(player, { flat, percent }) {
   if (healed > current) skills.setCurrentLevel(Skill.HITPOINTS, healed, true);
 }
 
+/** Runs a scripted step; false when it is refused (no coins or no room) and nothing changed. */
 function runScripted(player, { take = [], give: gives = [], pay = 0, set, once }) {
   const inventory = player.getInventory();
-  if (once && set && player.getAttribute(set) === true) return;
-  if (pay && coins(player) < pay) { player.sendMessage("You don't have enough coins."); return; }
+  if (once && set && player.getAttribute(set) === true) return true;
+  if (pay && coins(player) < pay) { player.sendMessage("You don't have enough coins."); return false; }
   // Taking an item (or every coin) frees its slot.
   const freed = take.some(([key, amount]) => inventory.getAmount(ids()[key]) <= amount);
-  if (!freed && gives.some(([key]) => !hasRoom(player, ids()[key], pay))) { noRoom(player); return; }
+  if (!freed && gives.some(([key]) => !hasRoom(player, ids()[key], pay))) { noRoom(player); return false; }
   if (pay) inventory.deleteNumber(ids().COINS, pay);
   for (const [key, amount] of take) inventory.deleteNumber(ids()[key], Math.min(amount, inventory.getAmount(ids()[key])));
   for (const [key, amount] of gives) give(player, ids()[key], amount);
   if (set) player.setAttribute(set, true);
+  return true;
 }
 
 function onAction(event) {
@@ -330,8 +337,11 @@ function onAction(event) {
   if (step.type === "message" && event.kind !== "message") return;
   const scripted = SCRIPTED.get(page)?.steps[step.id];
   if (scripted) {
-    runScripted(player, scripted);
+    const done = runScripted(player, scripted);
     if (step.type === "action") event.handled = true;
+    // A refusal stops the talk before its thanks ("Thanks! I will put this to good use."); a refused
+    // message step also skips its "gives you" line (handled), as the refusal message was sent.
+    if (!done && !scripted.continueIfRefused) event.handled = event.end = true;
     return;
   }
   const healSpec = HEALS.get(page);

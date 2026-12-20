@@ -700,7 +700,7 @@ function deliverPetItem(player, itemId) {
  * backpack; a pet the player already owns is a "would have been followed" miss,
  * unless the pet is a main drop (Abyssal orphan, Smol Heredit) which always lands.
  */
-function awardPet(player, itemId) {
+function awardPet(player, itemId, { npc = null } = {}) {
   const pet = getPetForItemId(itemId);
   if (!pet) return false;
   // Conditions the drop table cannot express (a diary gate) are enforced here; the roll is
@@ -720,8 +720,15 @@ function awardPet(player, itemId) {
     if (pet.reclaimable !== false) player.sendMessage(INSURED);
     syncCollectionLog(player, { silent: false });
   };
-  // "pets:obtained" { player, itemId, skill }: a new pet (a league's "Obtain any Skilling Pet"); `skill` a skilling pet's.
-  pluginApi?.emitCustomEvent?.("pets:obtained", { player, itemId: pet.itemId, skill: pet.skill?.getName?.() ?? null });
+  // "pets:obtained" { player, itemId, skill, experience, npc }: a new pet (a league's "Obtain any Skilling Pet", a clan
+  // broadcast); `skill` and `experience` a skilling pet's, `npc` the NPC whose drop it was (null elsewhere).
+  pluginApi?.emitCustomEvent?.("pets:obtained", {
+    player,
+    itemId: pet.itemId,
+    skill: pet.skill?.getName?.() ?? null,
+    experience: pet.skill != null ? player.getSkillManager?.()?.getExperience?.(pet.skill) ?? null : null,
+    npc,
+  });
   const following = player.getAttribute?.(CURRENT_PET_ATTRIBUTE)?.isRegistered?.() === true;
   if (following && player.getInventory().isFull()) {
     // OSRS then loses the pet to Probita; the owned record lets her return it.
@@ -846,7 +853,7 @@ function awardDroppedPets({ player, npc, npcId, drops, claim }) {
     const itemId = drops[index]?.itemId ?? drops[index]?.id;
     if (!getPetForItemId(itemId)) continue;
     drops.splice(index, 1);
-    awardPet(player, itemId);
+    awardPet(player, itemId, { npc });
   }
 }
 

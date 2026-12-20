@@ -2,6 +2,16 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const crypto = require('node:crypto');
+const { spawn } = require('node:child_process');
+
+// Run after this process is gone, when no thread of it can still hold the database open.
+const REMOVE_AFTER_EXIT = `const [directory, pid] = process.argv.slice(1);
+const alive = () => { try { process.kill(Number(pid), 0); return true; } catch { return false; } };
+const deadline = Date.now() + 10000;
+(function retry() {
+  if (alive() && Date.now() < deadline) return setTimeout(retry, 50);
+  require('node:fs').rmSync(directory, {recursive:true, force:true, maxRetries:10, retryDelay:100});
+})();`;
 
 /** For fixtures that start every plugin. Never open live persistence or bind a shared TCP port. */
 module.exports = function isolatedPluginRuntime(name) {
@@ -12,12 +22,17 @@ module.exports = function isolatedPluginRuntime(name) {
   process.env.PLAYER_SAVE_IMPORT_LEGACY_JSON = '0';
   process.env.TSPS_WORLD_ADMIN_SOCKET = path.join(directory, 'admin.sock');
   process.env.WORLD_ADMIN_TOKEN = crypto.randomBytes(32).toString('hex');
-  process.once('beforeExit', async () => {
-    // Close only this fixture's SQLite handles before Windows removes its files.
+  const ownPersistence = () => {
     const constants = require.cache[path.resolve(__dirname, '../../dist/game/GameConstants.js')]?.exports.GameConstants;
     const persistence = constants?.PLAYER_PERSISTENCE;
+    return persistence?.constructor.DATABASE_PATH === databasePath ? persistence : null;
+  };
+  let removed = false;
+  process.once('beforeExit', async () => {
+    // Close only this fixture's SQLite handles before Windows removes its files.
+    const persistence = ownPersistence();
     try {
-      if (persistence?.constructor.DATABASE_PATH === databasePath) {
+      if (persistence) {
         try {
           await persistence.flush();
         } finally {
@@ -30,6 +45,20 @@ module.exports = function isolatedPluginRuntime(name) {
       }
     } finally {
       fs.rmSync(directory, {recursive:true, force:true, maxRetries:3, retryDelay:50});
+      removed = true;
+    }
+  });
+  // process.exit() and uncaught throws skip beforeExit; 'exit' handlers must be synchronous.
+  process.once('exit', () => {
+    if (removed) return;
+    const database = ownPersistence()?.database;
+    if (database?.isOpen) database.close();
+    try {
+      fs.rmSync(directory, {recursive:true, force:true});
+    } catch (error) {
+      // The writer thread still holds the database until the process ends, so remove it afterwards.
+      if (error.code !== 'EPERM' && error.code !== 'EBUSY') throw error;
+      spawn(process.execPath, ['-e', REMOVE_AFTER_EXIT, directory, String(process.pid)], {detached:true, stdio:'ignore', windowsHide:true}).unref();
     }
   });
   return directory;

@@ -198,6 +198,7 @@ The fix to the version pairing above, on the 60 spawns it affected (32 Wiki page
 - **The id corrected** (the place was right, the version wasn't): Maisa in Sophanem (11474), a gnome traveller, Zanaris's grey and light-grey sheep (swapped), Queen Zyanyi Arkan on her throne (14296), four of the Knights of Varlamore, Furia Tullus (the royal servant), Primio in Civitas (12889), the Darkfrost workers and seers (swapped), Ikniu, the chameleons, two Aranei scouts (swapped), Forebearer Janus at his home (the civilian, 14241).
 - **Azzanadra's surface pin removed:** the Wiki's map for ghostly Azzanadra (730) pins him at 3233,2889, by the pyramid's southern tunnel, where he never stands. He exists inside the altar room as the cache multinpc 1973 at 3233,9317, shown per player at Desert Treasure I stages 13-14 (`npc-spawns.json`). The exterior row was removed and 730 is skipped in `npc-spawn-sync.json`, so a rerun does not add it back.
 - **The Hunter Guild:** the *Injured hunter* (12931) is the quest's version; Guild Hunter Fox stands there after *At First Light*. He is spawned as the multinpc live uses, `afl_hunter_fox_normal` (13422), which each player's client shows as 13426 from stage 11 and hides before it (the user's rev 243 capture, tick 1476). In live OSRS he walks within about 2 tiles (13 recordings), so `wanderRadius` 2.
+- **Boulders (Viyeldi caves, Legends' Quest):** the three *Boulder* (3967) rows have `wanderRadius` 0. In the user's rev 243 recording they stay at (2373,4692), (2386,4689) and (2392,4678) and never walk.
 - **Elemental rocks (Elemental Workshop):** the 47 *Elemental rock* (1368) rows have `wanderRadius` 0. A mined one becomes the earth elemental in place (ElementalWorkshopI.Quest.js), and in the user's rev 242 Elemental Workshop I recording the rocks are added 75 times and never walk.
 - **Quest stages removed:** Attala and the builder at the Ralos' Rise camp (in Cam Torum after *Perilous Moons*, where they already are); Antos, Shas and Etz injured; Forebearer Janus as a cultist, captured and bound; Furia Tullus as a cultist; Junior Jim's "limbo".
 - **The injured Guild Hunter Fox** in the Avium Savannah is spawned as live does, as the multinpc `afl_hunter_fox_multi` (13400) at (1623, 2982), facing south and standing still; clients show him (12932) at *At First Light* stages 4-10 only (rev 243 capture ticks 542-1120). A spawn of 12932 itself would show him to everyone at any stage.
@@ -456,6 +457,20 @@ tick of its first `add` there. Recordings are normal worlds unless marked.
   (`rsprox:RFD-Finish`), in the Lumbridge dining room. The user's RFD-Finish recording (revision 243.1, indexed as
   243/930084) adds her at 3212,3226 (tick 66), 3209,3226 (326) and 3209,3225 (616). See
   [Recipe for Disaster](quests/recipe-for-disaster/README.md).
+- **Wandering dogs (#7698):** nine rows, one multinpc per lost dog: Border Collie (16399), Corgi (16401), Greyhound
+  (16403), Samoyed (16405), Bernese Mountain Dog (16407), Shiba (16409) and Yorkie (16413) from normal-world recordings of
+  revisions 241-243 and their Wiki rectangles, Chihuahua (16397) and Husky (16411) from their Wiki rectangles alone. Each
+  spawn is the centre of the dog's whole roaming area and its `wanderRadius` (25-45) half the longer side, so neither
+  matches a Wiki pin or the default. The bare visible dogs (the even ids) must not be added: they can't hide once rescued.
+  Tiles, ranges and recordings: [wandering-dogs.md](wandering-dogs.md).
+
+## Ice Path trolls (#8561)
+
+Three hand-set rows from the user's Desert Treasure I recording (243/930043): the Troll child (1968) at
+2836,3740 gets `wanderRadius` 0 (in view from tick 1429 and again 7905-8851, he never takes a step); the frozen
+Troll father (1969, 2825,3807) `direction` 6 and Troll mother (1970, 2825,3811) `direction` 1, the angles 1024 and 0
+their NpcInfo carries when they come into view (tick 8745). `direction` is the client's numbering (0 south-west,
+clockwise), so 6 is north and 1 south.
 
 ## Hunter area north of Falador (#6898, #6991)
 

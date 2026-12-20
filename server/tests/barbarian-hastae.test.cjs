@@ -266,9 +266,14 @@ test('a logout inside the scene keeps the spear and coins and saves the player o
 
 test('Otto opens training directly until the pyre-ship lesson, including completed bow firemaking', async t => {
   const f = fixture(t, {trained: false});
-  const topics = [Training._test.TOPIC.harpoon, Training._test.TOPIC.firemaking,
-    Training._test.TOPIC.rod, Training._test.TOPIC.farming, Training._test.TOPIC.leave];
-  assert.deepEqual(await f.talk(), topics, 'new player gets the recorded training topics directly');
+  const topics = [Training._test.TOPIC.harpoon, Training._test.TOPIC.rod,
+    Training._test.TOPIC.firemaking, Training._test.TOPIC.farming, Training._test.TOPIC.leave];
+  const INTRO = Training._test.INTRO;
+  assert.deepEqual(await f.talk(), [INTRO.youThinkSo, INTRO.whoAreYou, INTRO.notRelated, INTRO.tooBusy],
+    'a new player hears Otto\'s first-time introduction (rsprox 243/920851)');
+  await f.choose(INTRO.youThinkSo);
+  await f.readTo();
+  assert.deepEqual(f.current().getOptions(), topics, 'then the recorded training topics directly');
   f.p.getPacketSender().sendInterfaceRemoval();
   f.p.setAttribute('barbarian-training', {firemaking: 3});
   const afterFiremaking = await f.talk();

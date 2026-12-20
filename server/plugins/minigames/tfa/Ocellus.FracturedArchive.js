@@ -231,6 +231,8 @@ class OcellusRoom extends Raid.Room {
     this.censers = LAYOUT.censers.map((censer) => ({ ...censer, object: this.placeObject(named("loc", censer.loc), { x: censer.x, y: censer.y, z: 1 }), used: false }));
     this.phase = 0;
     this.gen = 0;
+    this.pendingOrbHeal = 0;
+    this.pendingOrbHealGen = null;
     this.degen = new Map();
     this.adds = new Set();
     this.vines = new Map();
@@ -273,6 +275,8 @@ class OcellusRoom extends Raid.Room {
     this.boss.setHealthBar(HEADBAR.P1);
     this.setHitpoints(this.boss, this.scaled(P1_HP));
     this.phase = 1;
+    this.pendingOrbHeal = 0;
+    this.pendingOrbHealGen = null;
     this.charge = 0;
     this.corner = Shared.random(0, CORNERS.length - 1);
     this.middles = [];
@@ -856,6 +860,8 @@ class OcellusRoom extends Raid.Room {
     const key = this.p3Order[this.quadrantIndex];
     const q = QUADRANT[key];
     this.gen++;
+    this.pendingOrbHeal = 0;
+    this.pendingOrbHealGen = null;
     this.current = key;
     this.barriersDown = false;
     this.boss.getMovementQueue().reset();
@@ -1267,10 +1273,10 @@ class OcellusRoom extends Raid.Room {
    *   "range" arena graphic, the tiles next to him void; 2: the deflect loop; 3: he takes half of
    *   everyone's health into orbs, and void bursts follow them (soul_fragment_start, his
    *   levitating fragment graphic kept going); 21: he lands (deflect_out), the arena ends.
-   * - 24: his charged attack; a tick later Soul Split (11).
+   * - 24: his charged attack; a tick later Soul Split (11) and any unretrieved orb heal.
    * - 31: on the ground: Deflect Range (16), the "melee" arena graphic, the floor void but next
    *   to him; 34: the orbs and bursts again; 50: soul_fragment_end, the arena ends.
-   * - 52: his charged attack, Soul Split a tick later; 59: Rifts; 60: round again.
+   * - 52: his charged attack, Soul Split a tick later (with any unretrieved orb heal); 59: Rifts; 60: round again.
    * The grounded half has no deflect animations: only the risen half's deflect_in and deflect_out.
    */
   finalLoop(round) {
@@ -1340,9 +1346,18 @@ class OcellusRoom extends Raid.Room {
    * He takes half of everyone's health into an orb near them, theirs back if they reach it once it
    * has grown (twelve ticks), and void bursts under each player every two ticks, six times; he
    * takes half damage meanwhile (Wiki). His soul fragment shows on him (slot 2, again every two
-   * ticks as live loops it) for `ticks`, then the orbs are gone.
+   * ticks as live loops it) for `ticks`, then any unretrieved orbs despawn and their siphoned
+   * health is stored in `pendingOrbHeal` to heal him when he switches to Soul Split in `hybrid()`
+   * (loop ticks 25/53, +22/+50 from the first `soul_fragment_start`), not at orb expiry (loop
+   * ticks 21/50): this placement follows the Wiki's order (`oldid 15437710`). Normal-world rev-241
+   * spectator recordings (`rsprox_transcripts/241/900111, 900112, 900114, 900115, 900116`) rule
+   * out an expiry-tick heal (zero heals at +18/+47), while later heals land at +26..+28, +51 and
+   * +56 (vs our +22/+50 orb heal and +24/+52 blast heal) and cannot be attributed between
+   * uncollected orbs and unprayed hybrid blasts because spectator views hide owner-only orbs.
    */
   soulFragments(risen, ticks) {
+    this.pendingOrbHeal = 0;
+    this.pendingOrbHealGen = null;
     this.boss.performAnimation(anim("npc_ocellus_phase3_soul_fragment_start"));
     const fragment = spot(risen ? "vfx_ocellus_soul_fragment_ocellus_levitating_idle" : "vfx_ocellus_soul_fragment_ocellus_idle");
     for (let t = 1; t < ticks; t += 2) this.at(t, () => this.boss.performGraphicInSlot(2, fragment));
@@ -1373,8 +1388,14 @@ class OcellusRoom extends Raid.Room {
     }
     this.at(14, () => { this.halfDamage = false; });
     this.at(ticks, () => {
-      for (const [player, orb] of this.orbs ?? []) player.getPacketSender().sendGraphic(Shared.gfx(named("spotanim", "vfx_ocellus_soul_fragment_despawn")), Shared.loc(orb.tile));
+      let uncollected = 0;
+      for (const [player, orb] of this.orbs ?? []) {
+        uncollected += orb.amount;
+        player.getPacketSender().sendGraphic(Shared.gfx(named("spotanim", "vfx_ocellus_soul_fragment_despawn")), Shared.loc(orb.tile));
+      }
       this.orbs = null;
+      this.pendingOrbHeal = uncollected;
+      this.pendingOrbHealGen = this.gen;
     });
   }
 
@@ -1396,16 +1417,38 @@ class OcellusRoom extends Raid.Room {
     return this.voidFloor === "far" ? d <= 1 : d > 1;
   }
 
-  /** His charged attack, a style at random: Protect from it for 5-10, else 40-60 (Wiki). */
+  /**
+   * His charged attack, a style at random: Protect from it for 5-10, else 40-60 (Wiki). A tick on
+   * (loop ticks 25 and 53, +22 and +50 from the first `soul_fragment_start`) he switches to Soul
+   * Split (head icon 11, kept until his next deflect) and heals his pool for any unretrieved Soul
+   * Fragment health (`pendingOrbHeal`, hitsplat 6), following the Wiki's order (`oldid 15437710`).
+   * Normal-world rev-241 spectator recordings (`rsprox_transcripts/241/900111, 900112, 900114,
+   * 900115, 900116`) rule out an expiry-tick heal (+18/+47), but cannot attribute the later heals
+   * (+26..+28, +51, +56 vs our +22/+50 orb heal and +24/+52 blast heal) because spectator views
+   * hide owner-only orbs. Three ticks on, an unprayed blast heals him what it deals; praying
+   * against it negates the heal (Wiki).
+   */
   hybrid() {
     const style = Shared.randomOf(["melee", "magic", "ranged"]);
     this.boss.performAnimation(anim("npc_ocellus_phase3_melee_hybrid"));
     this.boss.performGraphicInSlot(2, spot(style === "melee" ? "vfx_ocellus_phase3_melee_hybrid" : `vfx_ocellus_phase3_melee_hybrid_${style}`));
-    // A tick on he prays Soul Split (captured head icon 11, kept until his next deflect): an
-    // unprayed blast heals him what it deals; praying against it negates the heal (Wiki).
+    // A tick on he prays Soul Split (captured head icon 11, kept until his next deflect) and
+    // applies any unretrieved Soul Fragment heal; an unprayed blast three ticks on also heals him
+    // what it deals, while praying against it negates the blast heal (Wiki).
     this.at(1, () => {
       this.boss.setHeadIcon?.(11);
       this.deflect = null;
+      const uncollected = this.pendingOrbHealGen === this.gen ? (this.pendingOrbHeal || 0) : 0;
+      this.pendingOrbHeal = 0;
+      this.pendingOrbHealGen = null;
+      if (!this.dead && this.boss && uncollected > 0) {
+        const healed = Math.min(this.poolMax - this.pool, uncollected);
+        if (healed > 0) {
+          this.pool += healed;
+          this.boss.showHitsplat(healed, SPLAT.HEAL);
+          this.showPool();
+        }
+      }
     });
     this.at(3, () => {
       let dealt = 0;
@@ -1651,6 +1694,9 @@ class OcellusRoom extends Raid.Room {
     this.phase = 5;
     this.deflect = null;
     this.voidFloor = null;
+    this.orbs = null;
+    this.pendingOrbHeal = 0;
+    this.pendingOrbHealGen = null;
     this.stance(null);
     this.boss.setHitpoints(1);
     this.boss.setHeadIcon?.(-1);
@@ -1708,6 +1754,9 @@ class OcellusRoom extends Raid.Room {
   }
 
   onComplete() {
+    this.orbs = null;
+    this.pendingOrbHeal = 0;
+    this.pendingOrbHealGen = null;
     for (const entry of this.degen.values()) this.removeObject(entry.object);
     this.degen.clear();
     if (!this.current) return;
@@ -1715,6 +1764,19 @@ class OcellusRoom extends Raid.Room {
       const at = Shared.tileOf(player);
       if (!inArena(at) || p3Quadrant(at) !== this.current) player.moveTo(Shared.loc(this.arrivalTile()));
     }
+  }
+
+  onFail() {
+    this.orbs = null;
+    this.pendingOrbHeal = 0;
+    this.pendingOrbHealGen = null;
+  }
+
+  destroy() {
+    this.orbs = null;
+    this.pendingOrbHeal = 0;
+    this.pendingOrbHealGen = null;
+    super.destroy();
   }
 
   /** Beside him once he has fallen: the way in is gone with the floor, and the Blade appears where he fell. */

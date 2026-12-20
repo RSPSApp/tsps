@@ -77,6 +77,11 @@ the skavid words and the paid gate are server-side, as live keeps them (no varbi
   it, once, "It is the wizards' helping hand - let 'em up." with 3117, then the climb (seq 828) to
   (2545,3111,1); later climbs say nothing (2012-2018). Once the quest is complete the first floor's ladder
   up goes to the completed tower's copy of the top floor, (2933,4712,2).
+- **The ladders down** (#8554): both reach for the ladder (seq 828) the tick after the click and land a tick
+  later, with no line: the copy's ladder (2797) on the first floor at (2549,3112,1) (a captured loc
+  teleport, `watchladderdown`), the first floor's ladder (17122) on the ground at (2544,3112,0). rsprox
+  2991 (17-19, 24-27), 295 (70-72, 74-77) and 1150 (10836-10844) agree; Ladders' generic descent played the
+  pick-up sequence (827) there.
 - **The bushes**: seq 5216 and the Wiki's line on arrival, the item at once (284-588).
 - **The trellis** (325-332): "You climb up the wall...", "...and squeeze in through the window.", seq 828,
   then (2548,3117,1) two ticks later.

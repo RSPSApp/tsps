@@ -32,6 +32,7 @@
  *     hitpoints it had left (hitsplat 6); one killed is doused and goes four ticks later.
  * - At 0: death_01 with its graphic; six ticks later he and the corpses go, his footprint is
  *   walkable again, and the room is won.
+ * From the Wiki: his fire shield makes him immune to melee until phase two.
  * Estimates (a spectator sees no damage on players): every damage figure, what the fires do
  * (a burn each tick), whether the smaller explosions hurt (here they don't), where the corpses
  * rise on the edge.
@@ -375,6 +376,18 @@ class XarthRoom extends Raid.Room {
   canAttack(attacker, target) {
     if (attacker?.isPlayer?.() && (target?.__dying || (target === this.boss && this.dead))) return false;
     return null;
+  }
+
+  /**
+   * His fire shield (Wiki, The Fractured Archive/Strategies 15437710): "Upon starting the
+   * encounter, Xarth has a fire shield that renders him immune to melee attacks", and in phase two
+   * he "will now also take regular damage from melee attacks". Melee still lands, for nothing.
+   */
+  modifyHit(npc, hit) {
+    if (npc !== this.boss || this.phaseTwo) return;
+    if (hit.getCombatType?.() !== Shared.core().CombatType.MELEE) return;
+    for (const part of hit.getHits?.() ?? []) part.setDamage(0);
+    hit.updateTotalDamage?.();
   }
 }
 

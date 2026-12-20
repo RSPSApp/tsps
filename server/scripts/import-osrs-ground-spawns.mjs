@@ -53,9 +53,6 @@ const OWNED_EXACT = new Map([
   ["2349:1466:9573:0", "TheFinalDawn.Quest.js Teumo's basement barrels"],
   ["946:1646:3095:0", "TheFinalDawn.Quest.js safehouse loot"],
   ["307:1331:3330:0", "ShadowsOfCustodia.Quest.js definition provider"],
-  ["2347:1207:3108:0", "Scrambled.Quest.js per-player hammer"],
-  ["8794:1212:3093:0", "Scrambled.Quest.js per-player saw"],
-  ["960:1238:3076:0", "Scrambled.Quest.js per-player planks"],
   ["245:3018:10353:0", "WineOfZamorak.plugin.js Deep Wilderness Dungeon wine"],
   // Its 7-tick respawn is taken from the Deep Wilderness Dungeon page and captures (4abb2bfb7).
   ["23489:3018:10353:0", "WineOfZamorak.plugin.js Deep Wilderness Dungeon wine"],
@@ -102,6 +99,14 @@ const CAPTURE_CONFIRMED_REPLACEMENTS = new Map([
 // Keyed by the source row, valued by the tile the spawn takes; the legacy definition moves with it.
 const CAPTURE_CONFIRMED_TILES = new Map([
   ["20:2578:9655:0", { x:2577, y:9655 }],
+]);
+// Respawn timers that a live recording measures where the infobox says 100 (a normal-world recording
+// beats the Wiki, docs/quests/clock-tower/README.md): in rsprox 242/912009 the blue cog taken at tick 11143
+// is back at 11234 and the rat poison taken at 11377 is back at 11468, 91 ticks each. The black, red and
+// white cogs have no measured pair and keep the infobox timer.
+const CAPTURE_CONFIRMED_RESPAWNS = new Map([
+  ["22:2574:9633:0", 91],
+  ["24:2564:9662:0", 91],
 ]);
 // Rows inside instanced areas whose plugins build the floor per player or party.
 const OWNED_LOCATIONS = [
@@ -255,7 +260,9 @@ export function importSpawns(source, existing) {
   }
   source = { ...source, rows: source.rows.map(row => {
     const tile = CAPTURE_CONFIRMED_TILES.get(rowKey(row));
-    return tile ? { ...row, ...tile, wikiTile:{ x:row.x, y:row.y } } : row;
+    const moved = tile ? { ...row, ...tile, wikiTile:{ x:row.x, y:row.y } } : row;
+    const respawn = CAPTURE_CONFIRMED_RESPAWNS.get(rowKey(row));
+    return respawn ? { ...moved, infobox_respawn_ticks: respawn, wikiRespawnTicks: row.infobox_respawn_ticks } : moved;
   }) };
   existing = existing.map(d => {
     const tile = CAPTURE_CONFIRMED_TILES.get(definitionKey(d));

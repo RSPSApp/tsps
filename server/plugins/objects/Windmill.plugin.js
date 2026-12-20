@@ -14,6 +14,7 @@
  * `VarbitRequirement(MILL_FLOUR, 1)` that never advances without them.
  */
 const { ItemIdentifiers } = require("../../src/main/typescript/elvarg/util/ItemIdentifiers");
+const { Animation } = require("../../src/main/typescript/elvarg/game/model/Animation");
 
 let core;
 const MAX_FLOUR = 30;
@@ -25,11 +26,28 @@ const CORNFLOUR_COUNT_VARBIT = 4923;
 
 const HOPPER_DELAY = 2;
 const HOPPER_SOUND = 2576;
+/** `qip_cook_hopper_grain`: the player tips the grain into the hopper. */
+const HOPPER_ANIMATION = new Animation(3572);
 const CONTROLS_SOUNDS = [2400, 2579, 2400];
 const FLOUR_BIN_SOUND = 2584;
 const HOPPER_ATTRIBUTE = "windmill:hopper";
 const FLOUR_ATTRIBUTE = "windmill:flour";
 const FLOUR_KIND_ATTRIBUTE = "windmill:flour-kind";
+/** `qip_cook_hopper_leaver`: the player pulls the hopper controls. */
+const LEVER_ANIMATION = 3571;
+/**
+ * The controls shown swapped to `inactivehopperlevers` when pulled. `hopperlevers1` (24964, Lumbridge mill) is the one
+ * recorded swapping. `hopperlevers6` (2484, Hosidius), `hopperlevers3` (24965, Zanaris) and `hopperlevers4` (24966,
+ * Ardougne) are our inference, unrecorded: they share 24964's model (1381), and 24967 (model 1382) is the cache's only
+ * pulled controls. The model-25318 controls (2607 Cooks' Guild, 36592 Prifddinas, 52592 Civitas illa Fortis, 55402
+ * Aldarin) have no pulled variant, and 2607 is recorded pulled with no loc change (rsprox 232/03181 ticks 4810-4813 and
+ * 5342, normal world): they get the pull and sounds without a swap.
+ */
+const SWAPPING_LEVERS = new Set([24964, 2484, 24965, 24966]);
+/** `inactivehopperlevers`: the pulled controls (no options), shown for two ticks before `hopperlevers1` is back. */
+const PULLED_LEVER = 24967;
+const PULLED_LEVER_TICKS = 2;
+const LEVER_SOUND = 2400;
 
 function flourAmount(player) {
   const value = Number(player.getAttribute(FLOUR_ATTRIBUTE));
@@ -88,7 +106,8 @@ function fillHopper(event) {
   player.getInventory().deleteNumber(ItemIdentifiers.GRAIN, 1);
   setHopperGrain(player, true);
   // Live (rsprox 3181, 1718): the grain goes on the op tick, the message and sound 2576 two ticks later, and the
-  // player's next step comes the tick after the message.
+  // player's next step comes the tick after the message. The grain animation (3572) plays in between, one tick
+  // after the op (3181 tick 1799; 911347 tick 619).
   const queue = player.getMovementQueue();
   queue.reset().setBlockMovement(true);
   const hold = queue.getBlockMovementGeneration();
@@ -97,7 +116,8 @@ function fillHopper(event) {
     constructor() { super(1, player, false); }
     execute() {
       if (!player.isRegistered()) return this.stop();
-      if (++ticks < HOPPER_DELAY) return;
+      if (++ticks === 1) player.performAnimation(HOPPER_ANIMATION);
+      if (ticks < HOPPER_DELAY) return;
       if (ticks > HOPPER_DELAY) return this.stop();
       player.getPacketSender().sendSound(HOPPER_SOUND, 1, 0);
       player.sendMessage(
@@ -133,11 +153,52 @@ function useGrainOnHopper(event) {
   fillHopper(event);
 }
 
+/**
+ * The pull itself (rsprox 232/03181 ticks 1961-1963, 2225-2227; 240/911347 ticks 630-632, 643-645, normal worlds):
+ * seq 3571 and the controls swapped to 24967 for everyone, with `hopperlevers1` back two ticks later. The map's own
+ * loc goes back, not a copy, so later scene loads send nothing for it, as live sends nothing.
+ */
+function pullLever(player, object) {
+  player.performAnimation(new core.Animation(LEVER_ANIMATION));
+  if (!object || !SWAPPING_LEVERS.has(object.getId())) return;
+  const area = object.getPrivateArea?.() ?? null;
+  const current = core.MapObjects.get(object.getId(), object.getLocation(), area);
+  // Someone else's pull may already show the pulled controls.
+  if (!current || current.getId() === PULLED_LEVER) return;
+  const pulled = new core.GameObject(PULLED_LEVER, current.getLocation().clone(), current.getType(), current.getFace(), area);
+  core.ObjectManager.replaceInPlace(current, pulled);
+  core.TaskManager.submit(new core.CountdownTask(null, PULLED_LEVER_TICKS, () => releaseLever(current, pulled)));
+}
+
+function releaseLever(lever, pulled) {
+  const at = pulled.getLocation();
+  if (core.MapObjects.get(PULLED_LEVER, at, pulled.getPrivateArea?.() ?? null) !== pulled) return;
+  core.ObjectManager.replaceInPlace(pulled, lever);
+}
+
+/** From beside the controls the pull comes on the click tick; after a step this tick or the last, a tick later. */
+function afterStep(player, run) {
+  const walked = (player.getMovementQueue?.()?.getLastMoveCycle?.() ?? -2) >= core.World.getProcessCycle() - 1;
+  if (!walked) return run();
+  core.TaskManager.submit(new (class extends core.Task {
+    constructor() { super(1, player, false); }
+    execute() {
+      this.stop();
+      if (player.isRegistered()) run();
+    }
+  })());
+}
+
 function operateHopperControls(event) {
-  const { player } = event;
+  const { player, object } = event;
   const contents = hopperContents(player);
   if (!contents) {
+    // Live: the line on the op tick, the pull and one sound 2400 with it (3181 t1389) or a tick later (t1385-1386).
     player.sendMessage("You operate the empty hopper. Nothing interesting happens.");
+    afterStep(player, () => {
+      pullLever(player, object);
+      player.getPacketSender().sendSound(LEVER_SOUND, 1, 0);
+    });
     return;
   }
   if (flourAmount(player) >= MAX_FLOUR) {
@@ -151,25 +212,17 @@ function operateHopperControls(event) {
   }
   setHopperGrain(player, false);
   player.setAttribute(FLOUR_KIND_ATTRIBUTE, contents);
-  // Live (rsprox 3181 ticks 1961, 5342; 1718 t29-30): the bin's full bit goes on the op tick. The count, sounds
-  // 2400/2579/2400 and the spam line come with it when clicked from beside the controls, a tick later after a walk.
+  // Live (rsprox 3181 ticks 1961, 5342; 1718 t29-30, Leagues V, corroboration only): the bin's full bit goes on the op tick. The pull, the count,
+  // sounds 2400/2579/2400 and the spam line come with it when clicked from beside the controls, a tick later after a walk.
   const amount = setFlourAmount(player, flourAmount(player) + 1, false);
-  const pulled = () => {
+  afterStep(player, () => {
+    pullLever(player, object);
     sendFlourCount(player, amount);
     const sender = player.getPacketSender();
     for (const sound of CONTROLS_SOUNDS) sender.sendSound(sound, 1, 0);
     sender.sendTypedMessage(core.ChatType.SPAM, "You operate the hopper. The grain slides down the chute.");
     if (amount >= MAX_FLOUR) player.sendMessage("The flour bin downstairs is now full.");
-  };
-  const walked = (player.getMovementQueue?.()?.getLastMoveCycle?.() ?? -2) >= core.World.getProcessCycle() - 1;
-  if (!walked) return pulled();
-  core.TaskManager.submit(new (class extends core.Task {
-    constructor() { super(1, player, false); }
-    execute() {
-      this.stop();
-      if (player.isRegistered()) pulled();
-    }
-  })());
+  });
 }
 
 function emptyFlourBin(api, event) {

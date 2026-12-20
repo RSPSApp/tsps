@@ -525,7 +525,7 @@ test('Sins tomb lock follows the client tile cycle: blank, marked, flagged, blan
 function scenePlayer() {
   const p = player();
   Object.assign(p, {
-    setUntargetable: noop, getSpellbook: () => ({ getInterfaceId: () => 218 }), setLocation: to => p.moveTo(to),
+    setUntargetable: noop, getSpellbook: () => ({ getInterfaceId: () => 218 }), getWeapon: () => ({ getCategory: () => 0 }), setLocation: to => p.moveTo(to),
   });
   const inventory = p.getInventory(), equipment = p.getEquipment();
   inventory.refreshItems = noop;

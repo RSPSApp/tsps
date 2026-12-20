@@ -1109,7 +1109,11 @@ function isSeated(player) {
 function toggleBuildingMode(player, house, on) {
   if (house.buildingMode === on) return;
   closeHouseOptions(player);
-  if (isSeated(player)) { player.sendMessage("You cannot enter or leave building mode while sitting down."); return; }
+  if (isSeated(player)) {
+    player.sendMessage("You cannot enter or leave building mode while sitting down.");
+    getUpFromChair(player);
+    return;
+  }
   enterHouse(player, on, null, "options");
 }
 
@@ -1796,6 +1800,7 @@ const THRONE_READY_ANIMATIONS = THRONES.map((_, index) => Ids.seq(`chair_sit_rea
 const DINING_BENCHES = ["WOODEN_BENCH", "OAK_BENCH", "CARVED_OAK_BENCH", "TEAK_BENCH", "CARVED_TEAK_BENCH", "MAHOGANY_BENCH", "GILDED_BENCH"];
 const BENCH_READY_ANIMATIONS = DINING_BENCHES.map((_, index) => Ids.seq(`chair_sit_ready_diningchairs_${index + 1}`));
 const CHAIR_SIT_ANIMATION = Ids.seq("chair_sit");
+const CHAIR_GET_UP_ANIMATION = Ids.seq("chair_get_up");
 // A half-turn takes 32 client cycles; allow two server ticks before sitting.
 const CHAIR_TURN_TICKS = 2;
 const seatedPlayers = new WeakMap();
@@ -1831,6 +1836,18 @@ function standFromChair(player) {
   }
   const animation = character.getAnimation()?.getId();
   if (animation === CHAIR_SIT_ANIMATION || animation === seat.ready) character.performAnimation(Animation.DEFAULT_RESET_ANIMATION);
+}
+
+/**
+ * rsprox_transcripts/229/00275.txt tick 11475: a refused building-mode toggle gets a seated player
+ * up in the same tick (chair_get_up, back onto the tile they sat down from).
+ */
+function getUpFromChair(player) {
+  const seat = seatedPlayers.get(player);
+  if (!seat?.sitting || player.getPrivateArea() !== seat.house || !player.getLocation().equals(seat.location)) return;
+  standFromChair(player);
+  player.moveTo(seat.front.clone());
+  player.performAnimation(new Animation(CHAIR_GET_UP_ANIMATION));
 }
 
 function sitOnChair({ player, object, objectId, location }) {

@@ -29,6 +29,7 @@ const UNANSWERED = new Map([
   ...['Blank air rune', 'Blank earth rune', 'Blank fire rune', 'Blank mind rune', 'Blank water rune']
     .map((name) => [name, 'The Slug Menace, at its stage (SlugMenace.Quest.js)']),
   ['Deconstructed onyx', 'Monkey Madness II, at its stage (MonkeyMadnessII.Quest.js)'],
+  ['Penguin bongos', 'Cold War, from its start (World.ColdWar.js)'],
   ...['Lunar boots', 'Lunar gloves', 'Lunar legs', 'Lunar torso'].map((name) => [name, "Lunar Diplomacy's clothes task only (LunarDiplomacy.Quest.js)"]),
   ...['Yak-hide armour (legs)', 'Yak-hide armour (top)'].map((name) => [name, 'The Fremennik Isles, from its stage (TheFremennikIsles.Quest.js)']),
   ...['Crab claw', 'Crab helmet', 'Broken crab claw', 'Broken crab shell']

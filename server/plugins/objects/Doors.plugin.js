@@ -597,6 +597,59 @@ function defineDoorData({ ObjectIdentifiers: O, Sound }) {
       closeTicks: 2,
       openSoundId,
     })),
+    // Ardougne Zoo's penguin enclosure door (Cold War, ColdWar.bin rev 243.1 t1418-1421): inviswall in the doorway,
+    // the open leaf (21244) on the tile north, the door back two ticks later. The quest decides who may go in (door:toggle).
+    Object.freeze({
+      closed: [[core.CacheDefinitions.getLocId("peng_ardougne_enclosure_door"), 2594, 3266, 0, 1]],
+      opened: [
+        [NAMELESS_DOOR_LEAF_IDS.INVISWALL, 2594, 3266, 0, 1],
+        [core.CacheDefinitions.getLocId("peng_ardougne_enclosure_door_open"), 2594, 3267, 0, 2],
+      ],
+      crossY: 3267,
+      walkOver: true,
+      closeTicks: 2,
+      openSoundId: 62,
+    }),
+    // The penguin outpost's door to the agility wing (Cold War, ColdWar.bin rev 243.1 t2764-2771): inviswall in the
+    // doorway, the open leaf (21165) on the tile west, synth 71, the door back two ticks later.
+    Object.freeze({
+      closed: [[core.CacheDefinitions.getLocId("peng_base_door_agility"), 2640, 10382, 0, 0]],
+      opened: [
+        [NAMELESS_DOOR_LEAF_IDS.INVISWALL, 2640, 10382, 0, 0],
+        [core.CacheDefinitions.getLocId("peng_base_door_agility_open"), 2639, 10382, 0, 1],
+      ],
+      crossX: 2640,
+      walkOver: true,
+      closeTicks: 2,
+      openSoundId: 71,
+    }),
+    // The penguin outpost's door to the bards' room (Cold War, ColdWar.bin rev 243.1 t2623-2625): inviswall in the
+    // doorway, the open leaf (21163) on the tile east, synth 71, the door back two ticks later.
+    Object.freeze({
+      closed: [[core.CacheDefinitions.getLocId("peng_base_door_bard"), 2662, 10396, 0, 2]],
+      opened: [
+        [NAMELESS_DOOR_LEAF_IDS.INVISWALL, 2662, 10396, 0, 2],
+        [core.CacheDefinitions.getLocId("peng_base_door_bard_open"), 2663, 10396, 0, 3],
+      ],
+      crossX: 2663,
+      walkOver: true,
+      closeTicks: 2,
+      openSoundId: 71,
+    }),
+    // The Penguin Agility Course's fence gate (Cold War, ColdWar.bin rev 243.1 t3056-3058): inviswall in the gateway,
+    // the open leaf (21173) on the tile west, synth 1860, the gate back two ticks later. The quest decides who may
+    // pass and counts the lap (door:toggle).
+    Object.freeze({
+      closed: [[core.CacheDefinitions.getLocId("peng_agility_fencing_door"), 2652, 4039, 1, 0]],
+      opened: [
+        [NAMELESS_DOOR_LEAF_IDS.INVISWALL, 2652, 4039, 1, 0],
+        [core.CacheDefinitions.getLocId("peng_agility_fencing_door_open"), 2651, 4039, 1, 1],
+      ],
+      crossX: 2652,
+      walkOver: true,
+      closeTicks: 2,
+      openSoundId: 1860,
+    }),
     // Heroes' Quest (the user's revision 243.1 captures HeroesQuest-PhoenixGangPt1/Pt2): inviswall in each doorway,
     // the open leaf on the tile across, and the door back two ticks later. HeroesQuest.Quest.js decides who may pass
     // (door:toggle, and its own Push and key handlers for the panel and the side door).
@@ -704,7 +757,7 @@ function defineDoorData({ ObjectIdentifiers: O, Sound }) {
       closeTicks: 3,
     }),
     // The fence gate east of Varrock by the quetzal platform (rsprox 232/3228 ticks 561-568, 642-644,
-    // 931-937; 232/3227 tick 4504; 232/3231 tick 288): vm_fencing_invisible_wall in the doorway, both
+    // 931-937; 232/3227 ticks 4502-4516; 232/3231 ticks 286-294): vm_fencing_invisible_wall in the doorway, both
     // leaves swung west, the player walks across the next tick and the gate is back two ticks after
     // it opened. No synth is sent for it.
     Object.freeze({
@@ -1900,6 +1953,23 @@ function defineDoorData({ ObjectIdentifiers: O, Sound }) {
       closeTicks: 2,
       openSoundId: 62,
     }),
+    // The Tower of Magic's double door (The Ascent of Arceuus; rsprox local 1002701, 1002734, 1002943, rev 242-243):
+    // inviswall on both leaves' tiles, each open leaf (33571/33573) one tile west, private synth nicedoor_open (81),
+    // the player walks west across and both leaves are back two ticks later. AscentOfArceuus.Quest decides who may go
+    // in (door:toggle) and plays the same opening in its instanced copy of the tower (door:open).
+    Object.freeze({
+      closed: [[O.DOOR_576, 1596, 3819, 0, 0], [O.DOOR_574, 1596, 3820, 0, 0]],
+      opened: [
+        [NAMELESS_DOOR_LEAF_IDS.INVISWALL, 1596, 3819, 0, 0],
+        [core.CacheDefinitions.getLocId("arcquest_tower_door_left_open"), 1595, 3819, 0, 3],
+        [NAMELESS_DOOR_LEAF_IDS.INVISWALL, 1596, 3820, 0, 0],
+        [core.CacheDefinitions.getLocId("arcquest_tower_door_right_open"), 1595, 3820, 0, 1],
+      ],
+      crossX: 1596,
+      walkOver: true,
+      closeTicks: 2,
+      openSoundId: 81,
+    }),
   ]);
   // Pass-through doors placed many times, as a family: every placement of the door works like a
   // PASS_THROUGH_GATES entry built from its own tile and face. Open puts INVISWALL on the door's
@@ -2995,6 +3065,39 @@ function passThroughGateAt(objectId, x, y, z) {
     [...gate.closed, ...gate.opened].some(([id, gx, gy, gz]) => id === objectId && gx === x && gy === y && gz === z)) ?? null;
 }
 
+/** Gates moved into an instanced copy, by gate and offset, so a copy's gate keeps one identity while it plays. */
+const COPIED_GATES = new WeakMap();
+
+/**
+ * A PASS_THROUGH_GATES entry inside an unrotated instanced copy of its map (a quest scene's copy, whose area answers
+ * `toSource(location)`): the copy's tile is looked up at the source tile it stands for, and the gate comes back moved
+ * by the copy's offset. Only gates placed by their rows and a crossX/crossY line move; the ones with other geometry
+ * (crossBetween, crossDiagonal, a crossDelay of the opener's tile) stay on the real map.
+ */
+function passThroughGateIn(objectId, x, y, z, privateArea) {
+  const direct = passThroughGateAt(objectId, x, y, z);
+  if (direct || typeof privateArea?.toSource !== "function" || privateArea.contains?.(cloneLocation(x, y, z)) !== true) return direct;
+  const source = privateArea.toSource(cloneLocation(x, y, z));
+  const dx = x - source.getX(), dy = y - source.getY();
+  if ((dx === 0 && dy === 0) || source.getZ() !== z) return null;
+  const gate = passThroughGateAt(objectId, source.getX(), source.getY(), z);
+  if (!gate || gate.crossBetween || gate.crossDiagonal || gate.crossRows || typeof gate.crossDelay === "function") return null;
+  const byOffset = COPIED_GATES.get(gate) ?? new Map();
+  COPIED_GATES.set(gate, byOffset);
+  const key = `${dx},${dy}`;
+  if (!byOffset.has(key)) {
+    const move = ([id, gx, gy, ...rest]) => [id, gx + dx, gy + dy, ...rest];
+    byOffset.set(key, Object.freeze({
+      ...gate,
+      closed: gate.closed.map(move),
+      opened: gate.opened.map(move),
+      ...(gate.crossX != null ? { crossX: gate.crossX + dx } : {}),
+      ...(gate.crossY != null ? { crossY: gate.crossY + dy } : {}),
+    }));
+  }
+  return byOffset.get(key);
+}
+
 function wallLoc([id, x, y, z, face, shape = 0], privateArea) {
   return new core.GameObject(id, cloneLocation(x, y, z), shape, face, privateArea);
 }
@@ -3189,9 +3292,9 @@ function handlePassThroughGate(player, objectId, location, object = null, outcom
   const x = location?.getX?.() ?? location?.x;
   const y = location?.getY?.() ?? location?.y;
   const z = location?.getZ?.() ?? location?.z ?? 0;
-  const gate = passThroughGateAt(objectId, x, y, z) ?? familyGateAt(objectId, x, y, z, object?.getFace?.());
-  if (!gate) return false;
   const privateArea = player.getPrivateArea?.() ?? null;
+  const gate = passThroughGateIn(objectId, x, y, z, privateArea) ?? familyGateAt(objectId, x, y, z, object?.getFace?.());
+  if (!gate) return false;
   const anchorKey = doorStateKey(`pass-through:${gate.closed[0].slice(1).join(",")}`, privateArea);
   // Someone else's opening: step through it while it stands open.
   if (OPEN_PASS_THROUGH_GATES.has(anchorKey)) {

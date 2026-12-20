@@ -261,15 +261,15 @@ test("Dawn's blast traps only a player on its tile both the tick before it lands
   assert.equal(run(false, true), false, 'stepped on as it lands');
 });
 
-test('Definitely Not Dusk appears below about 65% (recorded) to the west and brings down debris 4 ticks after he lands, knocking out a player under a rock', () => {
+test('Definitely Not Dusk appears below two thirds (recorded) to the west and brings down debris 4 ticks after he lands, knocking out a player under a rock', () => {
   const { fight, dusk, roof, player } = newFight(1696, 4574);
   const ids = Common.echoIds;
   fight.nextDuskAttack = Infinity;
-  dusk.hitpoints = 702;
+  dusk.hitpoints = 720;
   ticks(fight, player, 1);
-  assert.equal(fight.dnd, null, '65% exactly: not yet');
+  assert.equal(fight.dnd, null, 'two thirds exactly: not yet');
   assert.equal(roof.spawned.some((s) => s.role === 'definitely-not-dusk'), false);
-  dusk.hitpoints = 701;
+  dusk.hitpoints = 719;
   ticks(fight, player, 1);
   const dnd = roof.spawned.find((s) => s.role === 'definitely-not-dusk');
   assert.deepEqual([dnd.id, dnd.x, dnd.y], [ids.npcs.dndSpawn, 1685, 4573]);
@@ -293,6 +293,22 @@ test('Definitely Not Dusk appears below about 65% (recorded) to the west and bri
   ticks(fight, player, 9);
   assert.ok(player.messages.includes(Common.message('knockedOut')));
   assert.ok(player.damage.some((d) => d >= 10 && d <= 17), `10-17: ${player.damage}`);
+});
+
+test("Definitely Not Dusk's line sits where Leagues VI put it: not at 732 of Dusk's 1,098, but at 727 (recorded)", () => {
+  // Dusk's bar fills in 237/01144, 01150 and 01156 fit 1,098 hitpoints and nothing else. A hit leaving
+  // 732 (exactly two thirds) did not bring him (01144 t6158, the tick's first hitsplat); one leaving 727 did (01144 t6703), as did
+  // 722 (01156 t8199) and 720 (01144 t5736), which 65% would have missed.
+  const { dndBelow } = Common.data.echo.phases;
+  assert.ok(dndBelow > 727 / 1098 && dndBelow <= 732 / 1098, `within the recorded bounds: ${dndBelow}`);
+  for (const [left, comes] of [[732, false], [727, true], [722, true], [720, true]]) {
+    const { fight, dusk, player } = newFight(1696, 4574);
+    fight.nextDuskAttack = Infinity;
+    dusk.getMaxHitpoints = () => 1098;
+    dusk.hitpoints = left;
+    ticks(fight, player, 1);
+    assert.equal(fight.dnd != null, comes, `${left} of 1,098`);
+  }
 });
 
 test('phase 2 on the hit that takes Dusk below a third (recorded): he leaps south, the player is flung to the bell, and flames follow every attack', () => {

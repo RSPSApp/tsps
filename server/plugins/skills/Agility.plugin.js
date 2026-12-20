@@ -507,6 +507,19 @@ function rollMarkOfGrace(player, course) {
   return spawn.items;
 }
 
+/**
+ * "agility:roll-mark" { player, course }: a course whose lap is not a run of its obstacles (Dorgesh-Kaan's delivery to
+ * Turgall) rolls its mark of grace when content says the lap is done; the roll goes in the loot tracker as a lap's does.
+ */
+function rollMarkForContent({ player, course: key }) {
+  const course = COURSES.find((entry) => entry.key === key);
+  if (!player || !course?.marks) return;
+  const found = rollMarkOfGrace(player, course);
+  if (course.lootSource != null) {
+    pluginApi.emitCustomEvent("loot-tracker:add", { player, source: course.lootSource, category: LOOT_TRACKER_CATEGORY, items: found });
+  }
+}
+
 /** The player's course marks on the floor; dropped marks go public and age as usual. */
 function spawnedMarks(username) {
   return ItemOnGroundManager.ownedBy(username).filter(isCourseMark);
@@ -614,6 +627,12 @@ function finishObstacle(player, obstacle, success, completed, fail = obstacle.fa
   if (xp > 0) {
     addAgilityXp(player, xp, obstacle.course, success);
   }
+  // XP in other skills for the obstacle (`skillXp`: Dorgesh-Kaan's pylons pay Ranged and Strength too, Wiki).
+  if (success) {
+    for (const [skillName, amount] of Object.entries(obstacle.skillXp ?? {})) {
+      player.getSkillManager().addExperiences(core.Skill[skillName.toUpperCase()], amount);
+    }
+  }
   const endMessage = success ? obstacle.end : fail?.end;
   if (endMessage) {
     ObstacleRunner.sendMessage(player, endMessage);
@@ -675,13 +694,13 @@ function unmet(player, requirement, levelMessage) {
     }
   }
   const worn = player.getEquipment().getItems();
-  for (const item of requirement.equipped ?? []) {
+  for (const item of [].concat(requirement.equipped ?? [])) {
     const held = worn[core.Equipment[`${item.slot.toUpperCase()}_SLOT`]];
     const name = String(held?.getDefinition?.()?.getName?.() ?? "").toLowerCase();
     const matches = item.ids ? item.ids.includes(held?.getId?.()) : item.name ? name.includes(item.name) : false;
     if (!matches) return item.message;
   }
-  for (const item of requirement.items ?? []) {
+  for (const item of [].concat(requirement.items ?? [])) {
     if (!item.ids.some((id) => player.getInventory().contains(id))) return item.message;
   }
   for (const { key, stage = "complete", message } of [].concat(requirement.quest ?? [])) {
@@ -730,13 +749,19 @@ function usable(player, obstacle, level) {
   return { refusal };
 }
 
+/** A precondition's refusal: a game message, or any message ObstacleRunner.sendMessage plays (`{ mesbox }`, ...). */
+function refuse(player, blocked) {
+  if (typeof blocked === "string") player.sendMessage(blocked);
+  else ObstacleRunner.sendMessage(player, blocked);
+}
+
 function attemptObstacle(player, context, entry) {
   const objectId = context.obj.id;
   const level = resolve(entry.level, context);
   if (entry.refuseFirst) {
     const blocked = entry.precondition?.(context);
     if (blocked) {
-      player.sendMessage(blocked);
+      refuse(player, blocked);
       return;
     }
   }
@@ -748,7 +773,7 @@ function attemptObstacle(player, context, entry) {
   if (!entry.refuseFirst) {
     const blocked = obstacle.precondition?.(context);
     if (blocked) {
-      player.sendMessage(blocked);
+      refuse(player, blocked);
       return;
     }
   }
@@ -995,6 +1020,9 @@ module.exports = {
   register(api) {
     pluginApi = api;
     core = api.core;
+    // The River Lum raft and the Kandarin shortcut call QuestScenes.restoreSideTabs, which needs api.core for the
+    // combat tab's category line even when the Quests plugin is off.
+    require("../quests/QuestScenes").init(api.core);
     ItemOnGroundManager = api.getItemOnGroundManager();
     ObstacleRunner.init(api);
     KaruulmPipe.init(api);
@@ -1024,6 +1052,7 @@ module.exports = {
     api.onPlayerProcess(({ player }) => Pyramid.clearPyramidTop(player));
     api.onCustomEvent("ground-items:taken", creditMarkTaken);
     api.onCustomEvent("agility:course-find-taken", courseFindTaken);
+    api.onCustomEvent("agility:roll-mark", rollMarkForContent);
     api.onCustomEvent("interface:closed", KaruulmPipe.boxClosed);
 
     api.log("registered", {

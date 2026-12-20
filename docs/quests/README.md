@@ -5,7 +5,7 @@ Every quest the server registers, with the latest result recorded in its page he
 test a quest is in [server/docs/agents/quest-testing.md](https://github.com/RSPSApp/tsps/blob/main/server/docs/agents/quest-testing.md);
 how to record the result is in [_template/README.md](_template/README.md).
 
-202 quests · ✅ passed: 24 · ⚠️ passed with issues: 31 · 🔄 in progress: 15 · ❌ failed: 0 · 🔁 needs recheck: 77 · untested: 55
+202 quests · ✅ passed: 24 · ⚠️ passed with issues: 33 · 🔄 in progress: 15 · ❌ failed: 0 · 🔁 needs recheck: 77 · untested: 53
 
 "Needs recheck" means the quest's plugin has changed since the commit its result was proven on.
 
@@ -34,7 +34,7 @@ how to record the result is in [_template/README.md](_template/README.md).
 | [Children of the Sun](children-of-the-sun/README.md) | 🔁 needs recheck | 2026-12-09 | agent | claude-opus-5-5 | 3 |
 | [Client of Kourend](client-of-kourend/README.md) | ✅ passed | 2026-10-23 | agent |  | 1 |
 | [Clock Tower](clock-tower/README.md) | ✅ passed | 2026-12-09 | agent | claude-opus-5-5 | 1 |
-| Cold War | untested |  |  |  |  |
+| [Cold War](cold-war/README.md) | 🔁 needs recheck | 2026-12-18 | agent | claude-opus-5-5 | 1 |
 | [Contact!](contact/README.md) | 🔁 needs recheck | 2026-12-09 | agent | claude-opus-5-5 |  |
 | [Cook's Assistant](cooks-assistant/README.md) | ✅ passed | 2026-12-09 | agent | claude-opus-5-5 | 3 |
 | [Crab Quest](crab-quest/README.md) | ⚠️ passed with issues | 2026-11-09 | agent | claude-opus-5-5 | 2 |
@@ -48,7 +48,7 @@ how to record the result is in [_template/README.md](_template/README.md).
 | [Death to the Dorgeshuun](death-to-the-dorgeshuun/README.md) | 🔁 needs recheck | 2026-12-13 | agent | claude-opus-5-5 | 2 |
 | [Defender of Varrock](defender-of-varrock/README.md) | 🔁 needs recheck | 2026-12-09 | agent | claude-fable-5-2 | 5 |
 | [Demon Slayer](demon-slayer/README.md) | 🔁 needs recheck | 2026-12-08 | agent | claude-opus-5-5 | 6 |
-| [Desert Treasure I](desert-treasure-i/README.md) | 🔁 needs recheck | 2026-12-08 | agent | claude-opus-5-5 | 2 |
+| [Desert Treasure I](desert-treasure-i/README.md) | ⚠️ passed with issues | 2026-12-19 | agent | claude-opus-5-5 | 2 |
 | [Desert Treasure II - The Fallen Empire](desert-treasure-ii/README.md) | 🔁 needs recheck | 2026-12-10 | agent | claude-opus-5-5 | 13 |
 | [Devious Minds](devious-minds/README.md) | untested |  |  |  |  |
 | [Doric's Quest](dorics-quest/README.md) | ✅ passed | 2026-12-07 | agent | claude-opus-5-5 |  |
@@ -97,7 +97,7 @@ how to record the result is in [_template/README.md](_template/README.md).
 | [Lair of Tarn Razorlor](lair-of-tarn-razorlor/README.md) | ⚠️ passed with issues | 2026-12-07 | agent | claude-opus-5-5 | 2 |
 | Land of the Goblins | untested |  |  |  |  |
 | [Learning the Ropes](learning-the-ropes/README.md) | ⚠️ passed with issues |  | agent |  |  |
-| Legends' Quest | untested |  |  |  |  |
+| [Legends' Quest](legends-quest/README.md) | ⚠️ passed with issues | 2026-12-20 | agent | claude-opus-5-5 | 3 |
 | [Lost City](lost-city/README.md) | ✅ passed | 2026-10-24 | agent |  |  |
 | [Lunar Diplomacy](lunar-diplomacy/README.md) | 🔁 needs recheck | 2026-12-12 | agent | claude-opus-5-5 | 2 |
 | Making Friends with My Arm | untested |  |  |  |  |
@@ -137,7 +137,7 @@ how to record the result is in [_template/README.md](_template/README.md).
 | [Rum Deal](rum-deal/README.md) | 🔄 in progress | 2026-11-19 | agent | claude-opus-5-5 |  |
 | [Rune Mysteries](rune-mysteries/README.md) | 🔁 needs recheck | 2026-12-01 | agent | claude-sonnet-5-5 | 5 |
 | [Scorpion Catcher](scorpion-catcher/README.md) | 🔁 needs recheck | 2026-10-29 | agent | grok-4.7 | 5 |
-| [Scrambled!](scrambled/README.md) | 🔁 needs recheck | 2026-12-01 | agent | claude-sonnet-5-5 | 4 |
+| [Scrambled!](scrambled/README.md) | 🔁 needs recheck | 2026-12-01 | agent | claude-sonnet-5-5 | 3 |
 | [Sea Slug](sea-slug/README.md) | ✅ passed | 2026-11-10 | agent | claude-opus-5-5 | 3 |
 | [Secrets of the North](secrets-of-the-north/README.md) | 🔁 needs recheck | 2026-12-01 | agent | claude-sonnet-5-5 |  |
 | Shades of Mort'ton | untested |  |  |  |  |
@@ -196,7 +196,7 @@ how to record the result is in [_template/README.md](_template/README.md).
 | Throne of Miscellania | untested |  |  |  |  |
 | [Tower of Life](tower-of-life/README.md) | untested |  |  |  |  |
 | [Tree Gnome Village](tree-gnome-village/README.md) | 🔁 needs recheck | 2026-10-29 | agent | grok-4.7 |  |
-| [Tribal Totem](tribal-totem/README.md) | ✅ passed | 2026-11-30 | agent | claude-sonnet-5-5 | 3 |
+| [Tribal Totem](tribal-totem/README.md) | ✅ passed | 2026-11-30 | agent | claude-sonnet-5-5 | 2 |
 | [Troll Romance](troll-romance/README.md) | ⚠️ passed with issues | 2026-11-30 | agent | claude-sonnet-5-5 | 3 |
 | [Troll Stronghold](troll-stronghold/README.md) | untested |  |  |  |  |
 | [Troubled Tortugans](troubled-tortugans/README.md) | 🔁 needs recheck | 2026-11-30 | agent | claude-sonnet-5-5 | 4 |

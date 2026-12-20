@@ -3159,7 +3159,7 @@
     "Indeed? Strange you would serve a man you feel that way about, but I will not doubt the General's judgement. You'd best go back to the General and report. I have a message you could take him.": 595,
     "I have nothing to rip, but the message is 'We of the blood are still loyal. Pavlov is the messenger.'": 611,
     "No, you may go.": 562,
-    "Hmm, I left one of them near a haunted wood - the trees kept trying to hit us. One scout headed for the jungle and the other for the gnomes.": 590
+    "Hmm, I left one of them near a haunted wood - the trees kept trying to hit us. One scout headed for a jungle and the other for the gnomes.": 590
   },
   "Hetty": {
     "What could you want with an old woman like me?": 588,
@@ -3216,6 +3216,10 @@
   },
   "Undor": {
     "Hello there, [laddie/lass].": 588,
+    "Until next time, [laddie/lass].": 567,
+    "Well hello there, [laddie/lassie].": 567,
+    "Hello there, [laddie/lassie].": 588,
+    "Have you got Dinh's Hammer yet, [laddie/lassie]?": 554,
     "Have you now, [laddie/lassie]? I was wondering when they'd send someone.": 555,
     "They all kept saying that the Doors were failing and I kept telling them that was rubbish. Did they listen? Of course they didn't.": 569,
     "Of course not! They were made by Dinh himself, the finest smith this world has ever seen. His work doesn't just fail!": 616,

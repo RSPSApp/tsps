@@ -122,6 +122,7 @@ An account can own several characters ([character slots](../../docs/character-sl
 | `league:near-bank` | `{ player, distance? } -> { near }` (a bank loc or banker within `distance`, Shattered Relics' `bank.distance` unless given) | LeagueMode (NearBank) |
 | `league:teleport-cast` | `{ player } -> { cast: { steps, lockTick, landTick } \| null }` (the league's area-teleport cast, `teleportCast`) | Area unlocks |
 | `league:relic-triggered` | `{ player, relic }` when a once-in-a-while relic fires (Undying Retribution, Last Stand) | Relics emits |
+| `player:death-announce` | `{ player }` on a death's respawn tick, just before "Oh dear, you are dead!" (also when a plugin says its own line) (core, PlayerDeathTask) | Last Stand listens |
 | `ironman:set-mode` | `{ player, mode } -> { handled }` (the Ironman plugin's) | LeagueMode emits at a league login |
 | `ironman:change-mode` | `{ player, from, to, allowed, reason }` (the Ironman plugin asks before a setup choice) | LeagueMode refuses for a league character |
 
@@ -1026,7 +1027,7 @@ These relics have their effects (`leaguerelics/*.LeagueRelics.js`, numbers in th
   tick down to base + 15; when the window closes the player is
   healed by the damage their hits did as they landed in it (`HitDamage.onApplied`: an impact
   cancelled before it lands counts nothing), capped at their max (ours: the Wiki shows a bar over the
-  head and gives no formula; no bar here). Once every three minutes, reset by a real death
+  head and gives no formula; no bar here). Once every three minutes, reset by a real death, which says so the line before the death line (`player:death-announce`)
   (`league:last-stand-ready-at`). Not done: the Wiki's instant-kill exceptions (they are not
   hits here either), and the skills packet carries a boost as a byte, so the client's boost
   overlay for a 255 may read oddly while the level itself shows.
@@ -1062,7 +1063,8 @@ These relics have their effects (`leaguerelics/*.LeagueRelics.js`, numbers in th
   (`hunter:lure-interval`: the Wiki says "faster" and no more, so the number is ours), impling
   jars never break (`hunter:jar-kept`), and up to nine logs burn in one action
   (`firemaking:logs-per-action`, one fire, XP for each). It grants the Sage's greaves (see Corner Cutter). Not here: the barbarian firemaking hotfix. "Always succeed" covers what the Agility,
-  Hunter, Thieving and Firemaking plugins roll themselves: the Werewolf course goes through the
+  Hunter, Thieving and Firemaking plugins roll themselves: Ape Atoll's stalls ask `thieving:stall-roll` (only the
+  chance roll; the stall's level and inventory refusals stay); the Werewolf course goes through the
   Agility plugin's roll so it always succeeds; the Brimhaven Agility Arena's traps (darts, blades, spikes, pads)
   ask `agility:roll` too (`objectId` is -1 for pressure pads, which have no loc; below the trap's level it still always fails; the broken planks are not rolls);
   the Hallowed Sepulchre and the Chambers of Xeric tightrope (a level check) are not rolls here.
@@ -1995,6 +1997,12 @@ AIS/AJP/CKQ and the charter ships' Varlamore routes gate on) is set at creation,
 made before the rule gets it too; any other character's first visit still comes from the
 quetzals' first Fortis landing.
 
+**The way to Vardorvis.** The Stranglewood counts as Varlamore in Raging Echoes and Demonic Pacts, so
+on those worlds the League Navigator (14145, `plugins/areas/LeagueNavigator.plugin.js`) takes players
+between Quetzacalli Gorge (1486, 3234: 237/01098, 01105, 01140) and the Stranglewood (1198, 3450: Wiki
+pin) for free, by Travel or Talk-to. No recording rides with him: where a trip lands (1486, 3232 and
+1194, 3452) is ours.
+
 **Demonic Pacts' League Home Teleport** (`leagueareas/HomeTeleport.LeagueAreaUnlocks.js`, data
 `homeTeleport`; spellbook 218:5; 237/01098, 01107, 01149, 238/01248): Cast asks "Select an
 option" with "Yama's lair." and "Civitas illa Fortis.", its other ops go straight there.
@@ -2110,7 +2118,7 @@ is `select_button` 512:84 and the unlock `confirm_button` 512:62 (rev 227's echo
   at login and after an unlock, which the one capture of it did not show). The slots' task counts
   go to the client as `structOverrides` of structs 5971-5975 (param 1010, read by script 3682),
   through LeagueMode's content packet. Shield, teleport and confirm clicks count only after View
-  Areas opened the interface.
+  Areas opened the interface, until it closes.
 - **The teleport** (512:82 on an unlocked area): the modal closes and a home-teleport cast lands
   the player within two tiles of the area's hub, as captured (Lumbridge, Brimhaven, Rellekka,
   Canifis, Al Kharid; the other hubs are the table's). No cooldown (some ninety casts in one

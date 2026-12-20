@@ -53,23 +53,32 @@ module.exports = function registerHorrorFromTheDeepQuest(api) {
     [4, NpcIdentifiers.DAGANNOTH_10], // 978
     [6, DAGANNOTH_JR_ID],
   ]);
-  const DAGANNOTH_JR_TILE = { x: 2509, y: 4637, z: 0 };
+  // Where it rises, from five recorded scenes (rsprox captures, rev 243, the player on 2517,4633 each time):
+  // local 1002632 ticks 922 and 1403 and 1003149 tick 1514 on 2509,4637, where it stays until it lands;
+  // 1002955 tick 14631 on 2506,4643 and 1003193 tick 4063 on 2507,4646, where it walks three tiles east,
+  // ashore, on ticks 3, 4 and 6. Ours: which of the three it takes is an even pick.
+  const DAGANNOTH_JR_EMERGENCES = [
+    { x: 2509, y: 4637, z: 0, walks: false },
+    { x: 2506, y: 4643, z: 0, walks: true },
+    { x: 2507, y: 4646, z: 0, walks: true },
+  ];
+  const DAGANNOTH_JR_WALK_TICKS = new Set([3, 4, 6]);
   const DAGANNOTH_JR_ARRIVAL_TICKS = 8;
+  const IGNORE_CLIPPING_FLAG = "movement:ignore-clipping"; // MovementQueue.IGNORE_CLIPPING_FLAG
   // Ticks 1583-1592: the camera moves over the cave, then the mother lands at 2517,4653 8 ticks later.
   const MOTHER_TILE = { x: 2517, y: 4653, z: 0 };
   const MOTHER_ARRIVAL_TICKS = 8;
-  // Before that she climbs out of the water in front of the camera, as the dagannoth does (#7645). The capture
-  // never saw it: its player stood 19+ tiles off, outside NPC view, though the hint arrow marked her from tick
-  // 1584. The cache gives her the dagannoth's emerge forms: horror_dagganoth_aira (980), airb (981) and airc
-  // (982), on horror_dagannoth_emerge_a-c as jr1-jr3 are. Ours: their 2-tick steps follow the dagannoth's
-  // (ticks 922-928), and she rises where her scene's chittering sounds from (2506,4642).
+  // Before that she climbs out of the water in front of the camera (#7645): she rises on 2506,4642 as
+  // horror_dagganoth_aira (980) and walks a tile east with each new form, airb (981) at 2 ticks, airc (982) at
+  // 4 and white (983) at 6 (rsprox captures, rev 243: local 1002955 ticks 14759-14767, 1003149 ticks 1639-1647).
   const MOTHER_EMERGE_TILE = { x: 2506, y: 4642, z: 0 };
   const MOTHER_EMERGE_FORMS = new Map([
     [0, NpcIdentifiers.DAGANNOTH_MOTHER], // 980
     [2, NpcIdentifiers.DAGANNOTH_MOTHER_2], // 981
     [4, NpcIdentifiers.DAGANNOTH_MOTHER_3], // 982
-    [6, NpcIdentifiers.DAGANNOTH_MOTHER_4], // 983, white, as jr4 at 6
+    [6, NpcIdentifiers.DAGANNOTH_MOTHER_4], // 983, white
   ]);
+  const MOTHER_WALK_TICKS = new Set([2, 4, 6]);
   const DAGANNOTH_ARRIVAL_SOUND = 1618; // dagganoth_chitters
   const MOTHER_ARRIVAL_SOUND = 2582; // pick2
   // Tick 1584: dagganoth_chitters from 2506,4642 as her scene starts; tick 1620 on: dagganoth_changes
@@ -776,25 +785,29 @@ module.exports = function registerHorrorFromTheDeepQuest(api) {
 
   /**
    * Capture HorrorFromTheDeep ticks 922-931 (and 1403-1412): once Jossik's talk ends a dagannoth
-   * (976) appears at 2509,4637 with a hint arrow and its chittering, and the camera follows it a tile
-   * east every 2 ticks while it takes its next forms (977, 978, then 979 at 6). 8 ticks later it lands
-   * near the player and attacks; the camera is given back the tick after.
+   * (976) rises from the water (DAGANNOTH_JR_EMERGENCES) with a hint arrow and its chittering, and the
+   * camera looks at that tile, then a tile further east every 2 ticks, while it walks ashore and takes its
+   * next forms (977, 978, then 979 at 6). 8 ticks in it lands near the player and attacks; the camera is
+   * given back the tick after.
    */
   function spawnDagannoth(player) {
     // A stale spawn (logged out mid-fight, interrupted conversation) must not
     // leave two dagannoths in the room; replace everything tracked for them.
     clearBoss(player);
-    const npc = spawnOwned(player, DAGANNOTH_JR_ID, DAGANNOTH_JR_TILE);
+    const rises = DAGANNOTH_JR_EMERGENCES[Math.floor(Math.random() * DAGANNOTH_JR_EMERGENCES.length)];
+    const npc = spawnOwned(player, DAGANNOTH_JR_ID, rises);
     if (!npc) return;
+    setEmerging(npc, true);
     npc.setNpcTransformationId?.(DAGANNOTH_JR_SPAWN_ID);
     bossesByPlayer.set(player, npc);
     const sender = player.getPacketSender();
     sender.sendEntityHint(npc);
     sender.sendSoundEffect(DAGANNOTH_ARRIVAL_SOUND, 1, 0);
-    const followCamera = (tick) => sender.sendCameraLookAt(DAGANNOTH_JR_TILE.x + tick / 2, DAGANNOTH_JR_TILE.y, 10, CAMERA_RATES);
+    const followCamera = (tick) => sender.sendCameraLookAt(rises.x + tick / 2, rises.y, 10, CAMERA_RATES);
     followCamera(0);
     runScene(player, DAGANNOTH_JR_ARRIVAL_TICKS, {
       onTick(tick) {
+        if (rises.walks && DAGANNOTH_JR_WALK_TICKS.has(tick)) stepAshore(npc);
         if (tick % 2 !== 0) return;
         followCamera(tick);
         const form = DAGANNOTH_JR_FORMS.get(tick);
@@ -802,8 +815,8 @@ module.exports = function registerHorrorFromTheDeepQuest(api) {
       },
       arrive() {
         followCamera(DAGANNOTH_JR_ARRIVAL_TICKS);
-        const landing = dagannothLanding(player, npc);
-        if (landing) land(npc, landing);
+        // With no free tile near the player it comes ashore where it stands, not left in the scene's hold.
+        land(npc, dagannothLanding(player, npc) ?? npc.getLocation());
       },
       engage: () => npc.getCombat?.()?.attack(player),
     });
@@ -843,7 +856,7 @@ module.exports = function registerHorrorFromTheDeepQuest(api) {
   /**
    * Capture ticks 1583-1593: after Jossik's "That was one of its babies...", the camera moves over
    * the cave (2514,4645, height 500) looking at 2509,4644, the chittering sounds from 2506,4642 and the
-   * hint arrow marks the mother. She climbs out of the water there in her emerge forms (see
+   * hint arrow marks the mother. She walks out of the water there in her emerge forms (see
    * MOTHER_EMERGE_FORMS), and 8 ticks later lands at 2517,4653, white (983), and attacks; the camera is
    * given back a tick later.
    */
@@ -853,6 +866,7 @@ module.exports = function registerHorrorFromTheDeepQuest(api) {
     sender.sendCameraMoveTo(2514, 4645, 500, CAMERA_RATES);
     const npc = spawnOwned(player, DAGANNOTH_MOTHER_ID, MOTHER_EMERGE_TILE);
     if (npc) {
+      setEmerging(npc, true);
       npc.setNpcTransformationId?.(MOTHER_EMERGE_FORMS.get(0));
       bossesByPlayer.set(player, npc);
       sender.sendEntityHint(npc);
@@ -861,6 +875,7 @@ module.exports = function registerHorrorFromTheDeepQuest(api) {
     sender.sendCameraLookAt(2509, 4644, 100, CAMERA_RATES);
     runScene(player, MOTHER_ARRIVAL_TICKS, {
       onTick(tick) {
+        if (npc && MOTHER_WALK_TICKS.has(tick)) stepAshore(npc);
         const form = MOTHER_EMERGE_FORMS.get(tick);
         if (form !== undefined) npc?.setNpcTransformationId?.(form);
       },
@@ -878,8 +893,24 @@ module.exports = function registerHorrorFromTheDeepQuest(api) {
     startMotherPhaseTask(player, state);
   }
 
+  /**
+   * While a boss climbs out of the water the scene alone moves it: the map blocks the cave's water to every
+   * walker, so its steps ignore collision, and it neither walks home nor fights.
+   */
+  function setEmerging(npc, emerging) {
+    npc.setScriptedMovement?.(emerging);
+    if (emerging) npc.setFlag?.(IGNORE_CLIPPING_FLAG, true);
+    else npc.removeFlag?.(IGNORE_CLIPPING_FLAG);
+  }
+
+  /** One tile east, toward the shore; it goes out with the form set on the same tick, as recorded. */
+  function stepAshore(npc) {
+    npc.getMovementQueue?.()?.walkStep?.(1, 0);
+  }
+
   /** A boss's landing beside the fight: its spawn tile moves too, so aggression and retreat are measured from there. */
   function land(npc, tile) {
+    setEmerging(npc, false);
     npc.moveTo?.(tile);
     npc.setSpawnPosition?.(tile);
   }

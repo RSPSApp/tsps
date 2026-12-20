@@ -854,7 +854,7 @@ module.exports = function attachDialogue(api, osf) {
     player.sendMessage(questStartMessage(player, osf.NAME));
   }
 
-  /** Rantz's live id (14793) has no transcript of its own, so his Talk-to is taken here at the quest's stages. */
+  /** Rantz's live ids (14793, 14794) have no transcript of their own, so his Talk-to is taken here at the quest's stages. */
   function talkRantz(event) {
     const { player } = event;
     if (passing.has(player)) return false;

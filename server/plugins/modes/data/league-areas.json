@@ -244,7 +244,12 @@
       "rects": [[38, 47, 41, 50], [38, 51, 43, 55], [37, 52, 37, 55], [36, 52, 36, 54], [35, 56, 37, 58], [38, 44, 41, 46], [42, 42, 43, 43], [25, 83, 27, 83]],
       "squares": [[37, 48], [45, 42], [44, 53], [47, 87], [30, 140], [35, 55], [36, 55], [41, 79], [42, 79], [45, 73]],
       "_clueSource": "Squares 35,55 and 36,55 are surface ground the rects missed: Eagles' Peak and the Piscatoris Hunter area (master hot/cold targets, a medium coordinate). 41,79 and 42,79, 45,73 are off the surface map: the Shadow Dungeon (elite emote, Damis's master cryptic) and the Watchtower's top floor (master emote). OSRS Wiki leagueRegion, raw pages retrieved 2026-12-16: Eagles'_Peak_(mountain), Piscatoris_Hunter_area, Shadow_Dungeon, Watchtower_(building).",
-      "_instancedSource": "Squares 47,87, off the surface map: the Ourania Cave (Wiki leagueRegion; #7198). 30,140: the Corsair Cove / Myths' Guild dungeon with its black dragons (Wiki Black_dragon LocLine leagueRegion = Kandarin)."
+      "_instancedSource": "Squares 47,87, off the surface map: the Ourania Cave (Wiki leagueRegion; #7198). 30,140: the Corsair Cove / Myths' Guild dungeon with its black dragons (Wiki Black_dragon LocLine leagueRegion = Kandarin).",
+      "tilePolygons": [{
+        "_source": "#8258: map squares 37-38,152-153 hold both the Underground Pass (Tirannwn, below y 9743) and the Stronghold Slayer Cave (Kandarin, x 2380-2495, y 9768-9838 on the cache map); refine those shared squares to the cave's walkable envelope.",
+        "squares": [[37, 152], [38, 152], [37, 153], [38, 153]],
+        "outline": [[2376, 9760], [2504, 9760], [2504, 9844], [2376, 9844]]
+      }]
     },
     "5": {
       "key": "morytania",

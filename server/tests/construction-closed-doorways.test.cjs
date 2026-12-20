@@ -81,6 +81,48 @@ test("a doorway against an indoor wall becomes that wall", (t) => {
   }
 });
 
+test("an upstairs doorway into nothing becomes a wall", (t) => {
+  const channel = {
+    kind: "test", remoteAddress: "127.0.0.1", isOpen: () => true, send: () => true,
+    close() {}, onData() {}, onError() {}, onClose() {},
+  };
+  const player = new Player(new PlayerSession(channel));
+  player.getSession().setPlayer?.(player);
+  player.setUsername("doorwallup");
+  player.setAttribute("bot-skip-persistence", true);
+  assert.equal(core.World.getPlayers().add(player), true);
+  t.after(() => {
+    try { House.releaseHouse(player, true); } finally {
+      core.TaskManager.cancelTasks(player);
+      core.World.getPlayers().remove(player);
+    }
+  });
+  const save = Instance.createDefaultHouseSave();
+  // A parlour upstairs, held up by one below, with a neighbour only on its west side.
+  save.rooms[1][4][5] = { roomKey: "PARLOUR", rotation: 0, furniture: {} };
+  save.rooms[2][3][5] = { roomKey: "PORTAL_CHAMBER", rotation: 3, furniture: {} };
+  save.rooms[2][4][5] = { roomKey: "PARLOUR", rotation: 0, furniture: {} };
+  player.setAttribute("construction:house", save);
+  player.moveTo(new core.Location(2954, 3224, 0));
+  player.setNeedsPlacement(false);
+  assert.equal(House.enterHouse(player, false), true);
+  const house = House.houseFor(player);
+  const parlour = house.roomCorner({ plane: 2, x: 4, y: 5 });
+  const portal = house.roomCorner({ plane: 2, x: 3, y: 5 });
+  for (const localY of [3, 4]) {
+    const east = tile(parlour, 7, localY);
+    const south = tile(parlour, localY, 0);
+    assert.equal(walled(house, east), true);
+    assert.equal(walled(house, south), true);
+    assert.equal(doorAt(house, east), false);
+    assert.equal(doorAt(house, south), false);
+    assert.notEqual(house.getClip(new core.Location(east.x, east.y, east.z)), 0);
+    const west = tile(parlour, 0, localY);
+    assert.equal(walled(house, west), false);
+    assert.equal(doorAt(house, tile(portal, 7, localY)), true);
+  }
+});
+
 test("building mode keeps the door hotspot on a walled doorway", (t) => {
   const house = owner(t, true);
   const parlour = house.roomCorner({ plane: 1, x: 4, y: 5 });

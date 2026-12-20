@@ -169,7 +169,8 @@ function setState(trap, state, creature = null, animatedId = null, ticks = TRAP_
   const base = trap.base;
   if (def.tree && (state === "idle" || state === "failed")) {
     // A set net trap stands as the set tree and its net. Since the 7 October 2026 update a missed one stands as the reset
-    // tree and net (Dismantle, Reset) for the same minute, then collapses: rsprox 241/911545, 242/911710, 242/912180.
+    // tree and net (Dismantle, Reset) two ticks after the failing loc (rsprox 241/911545, 242/911710, 242/912180), then
+    // collapses after the Wiki's minute (no recording shows the collapse).
     spawn(trap, state === "idle" ? def.idleTree : def.failTree, base.getLocation(), base.getType(), base.getFace());
     spawn(trap, id, netTile(trap), base.getType(), base.getFace());
   } else if (def.tree) {
@@ -335,7 +336,8 @@ function collect(event, reset = false, check = true) {
   if (!find(object)) return false;
   const trap = owned(player, object);
   if (!trap || !nearby(player, object)) return true;
-  if (["luring", "closing"].includes(trap.state)) { player.sendMessage("Wait until the creature has finished investigating your trap."); return true; }
+  // A pitfall's trap-trick creature (Pitfalls.trickOpen) still crossing counts as closing.
+  if (["luring", "closing"].includes(trap.state) || trap.trick) { player.sendMessage("Wait until the creature has finished investigating your trap."); return true; }
   if (check && trap.state !== "caught") return true;
   const rewards = trap.state === "caught" ? (trap.rewards ??= rewardsFor(player, trap)) : [];
   const items = returnedItems(trap).concat(rewards);
@@ -351,7 +353,9 @@ function collect(event, reset = false, check = true) {
     if (trap.state === "caught") recoverBait(player, trap);
     const { kind, location, base } = trap;
     const caught = trap.state === "caught";
-    remove(trap);
+    // A pitfall holding a second, trap-trick catch stays full for it (Wiki, Pitfall: dismantle each in turn).
+    const next = caught ? trap.extra : null;
+    if (next) trap.extra = null; else remove(trap);
     if (caught && def.caughtDismantleAreaSound) trapSound(trap, def.dismantleSound ?? DISMANTLE_SOUND);
     else if (!def.dismantleSoundFirst) player.getPacketSender().sendSound(def.dismantleSound ?? DISMANTLE_SOUND, 1, 0);
     const success = () => xp(player, trap.xp ?? trap.creature.xp, trap.kind, trap.creature.npc,
@@ -364,6 +368,10 @@ function collect(event, reset = false, check = true) {
     }
     // After the lines for most traps: live's diary message for a first catch follows them (local 1002659 tick 600).
     if (caught && !def.successBeforeLines) success();
+    if (next) {
+      Object.assign(trap, { creature: next, rewards: null, rewardLines: null, xp: undefined, catches: undefined });
+      return;
+    }
     if (reset) begin(player, def.resetDelay ?? RESET_LAY_TICKS, null,
       () => lay(player, kind, location, base, null, def.resetLayTicks ?? null, def.resetSettingLead ?? 0), undefined, { reset: !def.keepsAnimation });
   }, undefined, { reset: !def.keepsAnimation })) return true;

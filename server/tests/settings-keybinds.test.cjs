@@ -56,7 +56,7 @@ function registered({persistAttribute = () => {}} = {}) {
     onCustomEvent: (name, handler) => events.set(name, handler),
     onPlayerLogin: (handler) => logins.push(handler),
     onInterfaceActionClick: (handler) => interfaceClicks.push(handler),
-    core: { CacheDefinitions, Skill: require('../dist/game/model/Skill').Skill, SkillManager: require('../dist/game/content/skill/SkillManager').SkillManager, orbsGroupFor: require('../dist/net/protocol/ClientProtocol').orbsGroupFor, dataOrbsHidden: require('../dist/net/protocol/ClientProtocol').dataOrbsHidden },
+    core: { CacheDefinitions, PlayerRights: require('../dist/game/model/rights/PlayerRights').PlayerRights, Skill: require('../dist/game/model/Skill').Skill, SkillManager: require('../dist/game/content/skill/SkillManager').SkillManager, orbsGroupFor: require('../dist/net/protocol/ClientProtocol').orbsGroupFor, dataOrbsHidden: require('../dist/net/protocol/ClientProtocol').dataOrbsHidden },
   };
   Settings.register(new Proxy(api, { get: (target, prop) => (prop in target ? target[prop] : () => {}) }));
   return { buttons, events, logins, interfaceClicks };
@@ -376,11 +376,14 @@ test('quest-list Settings opens the search view and still transmits the controls
   sender.sendSubInterface = () => sender;
   sender.sendInterfaceFlagsRange = (...args) => { flags.push(args); return sender; };
   sender.sendClientScript = (...args) => { scripts.push(args); return sender; };
-  const category = sender.getVarbit(9656);
   assert.equal(typeof buttons.get((399 << 16) | 11), 'function');
   assert.equal(buttons.get((399 << 16) | 11)({ player }), true);
   assert.equal(player.getAttribute('settings-view'), -1);
-  assert.equal(sender.getVarbit(9656), category, 'category untouched');
+  // The session's first open shows category 4 (rsprox_transcripts/242/900308.txt tick 39); later ones keep it.
+  assert.equal(sender.getVarbit(9656), 4, 'first open shows category 4');
+  sender.sendVarbit(9656, 6);
+  assert.equal(buttons.get((399 << 16) | 11)({ player }), true);
+  assert.equal(sender.getVarbit(9656), 6, 'category untouched after the first open');
   assert.deepEqual(scripts.find(args => args[0] === 5968), [5968, 'Quest List']);
   assert.ok(flags.length > 0, 'row and control flags are transmitted');
 });

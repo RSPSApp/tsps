@@ -1,6 +1,6 @@
 "use strict";
 
-const { api, CacheDefinitions, CountdownTask, Location, Skill, TaskManager, TeleportHandler, Wilderness } = require("./Core.Construction");
+const { api, CacheDefinitions, CountdownTask, ItemDefinition, Location, Skill, TaskManager, TeleportHandler, Wilderness } = require("./Core.Construction");
 const Ids = require("./Ids.Construction");
 const House = require("./House.Construction");
 const Portals = require("./Portals.Construction");
@@ -33,7 +33,8 @@ const Scrying = require("./Scrying.Construction");
 //   destination) puts it in the first free slot whichever row it is dropped on, and dragging one
 //   slotted row onto another swaps the two (rsprox 230/02894, ticks 692-693 for the swap). Adding
 //   costs 1,000x the spell's runes from the inventory on Done, needs its Magic level, and removing
-//   refunds nothing (Wiki).
+//   refunds nothing (Wiki). A drop without the runes is refused at once ("To use X as a
+//   destination: You need ...", rsprox 238/04248) and changes no slot.
 //   Marble holds 4, gilded 8, crystalline 41 (Wiki).
 const MENU = Ids.iface("telenexus_teleport"), CONFIG = Ids.iface("telenexus");
 const ROWS = 13, KEYS = 8, ALT_ROWS = 17, ALT_KEYS = 7, OPTIONS_LAYER = 10, NEXUS_MODEL = 3;
@@ -250,6 +251,23 @@ function costOf(player, session) {
   return [...total];
 }
 
+/** The runes of `destination`'s cost the inventory holds too few of. */
+function missingRunes(player, destination) {
+  const inventory = player.getInventory();
+  return (destination?.runes ?? []).filter(([item, amount]) => inventory.getAmount(item) < amount);
+}
+
+/**
+ * rsprox 238/04248 (rev 238, normal world 367): "To use Waterbirth Island as a destination:<br>You
+ * need 1000 x law runes.<br>..." with every rune of the cost listed, the player holding none (rev
+ * 230's 230/02894 said "law rune."). Ours: with some runes held, only the short ones are listed,
+ * each at its full amount.
+ */
+function runesRefusal(destination, missing) {
+  const lines = missing.map(([item, amount]) => `You need ${amount} x ${ItemDefinition.forId(item).getName().toLowerCase()}s.<br>`);
+  return `To use ${destination.name} as a destination:<br>${lines.join("")}`;
+}
+
 function menuClick(event, session) {
   const player = event.player;
   const sub = event.action;
@@ -369,6 +387,14 @@ function drag(request) {
     const id = CacheDefinitions.getEnumValues(1375).get(packet.sourceSlot);
     if (!id || session.slots.includes(id)) return;
     if (session.slots.filter(Boolean).length >= session.tier.slots) return player.sendMessage(`This nexus can only hold ${session.tier.slots} destinations.`);
+    // Without the destination's runes in the inventory the drop is refused and no slot changes
+    // (rsprox 238/04248 ticks 209 and 371, 230/02894 tick 277, 239/04260 tick 45; normal world 367).
+    // A destination already paid for on this nexus (removed and dropped back this session) costs
+    // nothing at Done, so it needs no runes here either.
+    const destination = destinations().get(id);
+    const paid = stateOf(player, session.furniture).slots.includes(id);
+    const missing = paid ? [] : missingRunes(player, destination);
+    if (missing.length) return player.sendMessage(runesRefusal(destination, missing));
     // It takes the first free slot whichever row it is dropped on (230/02894: drops on rows 10, 8, 9
     // and 10 each filled the first free slot). Ours: a removed slot's gap counts as free.
     const gap = session.slots.indexOf(0);

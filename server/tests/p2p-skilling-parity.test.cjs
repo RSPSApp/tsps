@@ -80,7 +80,7 @@ function player() {
     getLocation: () => location, moveTo: to => { location = to; }, getArea: () => area, setArea: a => { area = a; },
     getPrivateArea: () => area instanceof core.PrivateArea ? area : null, getIndex: () => id,
     isPlayer: () => true, isNpc: () => false, getAsPlayer: () => p, getUsername: () => 'ParityTester', getPacketSender: () => packet,
-    getSpellbook: () => ({ getInterfaceId: () => 218 }),
+    getSpellbook: () => ({ getInterfaceId: () => 218 }), getWeapon: () => ({ getCategory: () => 0 }),
     getFrameUpdater: () => ({ clear() {} }), getDialogueManager: () => ({ reset: () => { current = null; }, getCurrent: () => current, isActive: () => !!current, startDialogues: chain => { current = chain; } }),
     getMovementQueue: () => ({ setBlockMovement: value => { blocked = value; }, reset() {}, requestWalk: to => { location = to; } }), isBlocked: () => blocked,
     getSkillManager: () => ({ getMaxLevel: () => 50, getCurrentLevel: () => 50, addExperiences: (skill, amount) => xp.push([skill, amount]) }),

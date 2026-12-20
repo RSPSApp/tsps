@@ -82,6 +82,12 @@ outside the repo. `server/tests/big-chompy-capture.test.cjs` checks these agains
   three toads) keeps the old "You need an empty inventory slot for the bloated toad.".
 - Rantz's first seasoning line is rewritten to the player's own pick (the transcript's stage-50 page always says
   Onion; its repeat page picks at random).
+- Post-quest Check kills rank lines: only 0 kills ("You've not even started.", rsprox 243/923344 t423) and the
+  Ogre Expert band ("~ You're an Ogre Expert! ~", 243/950003 t386) are recorded. The other 17 hat bands' lines are
+  ours, on the Ogre Expert pattern with the Wiki's rank names and "a"/"an" by first letter (for example "~ You're a
+  Marksman! ~"); 1-29 kills (no hat band) sends no rank line (ours).
+- Claim-hats with no chompy bow, under 30 kills or a full pack, and a pick of a hat already claimed, play Rantz's
+  hat dialogue: no recording shows those refusals.
 
 ## Runs
 
@@ -115,3 +121,19 @@ outside the repo. `server/tests/big-chompy-capture.test.cjs` checks these agains
 - Supplied setup: quest/skill checkpoints, inventory and position; the blocked-tile control deliberately supplies
   a player standing on a real blocking object. No game client, preview server, new retail capture or rendered
   audio/visual check was used. No generated game data was edited.
+
+### 2026-12-19 · branch fix/chompy-post-quest-check-wording-unrecorded
+
+- Post-quest Check kills (both bows) follows rsprox 243/923344 t423 and 243/923855 t520 (normal worlds): the game
+  messages "You've scratched up a total of N chompy bird kills so far!" and a rank line, then an objectbox with
+  chompy_bird_obj 2884, the same total and `<br><col=0000ff>` plus the rank line. This replaces the #6551 wording.
+  Recorded rank lines: 0 kills "<col=0000ff>You've not even started." and, at 1000-1299 kills, "~ You're an Ogre
+  Expert! ~" (243/950003 t386: comp ogre bow op4 at 1016 kills, normal world, flags 1). Every other hat band's line
+  is ours on that pattern; 1-29 kills sends none (ours).
+- Claim-hats follows rsprox 243/923350 t2079-2086 and 243/923857: skillmulti 270 mode 33 "Which hat would you
+  like?" with every hat the kills have earned and the free slots as its count; a pick gives the hat, shows the
+  objectbox "~ Rantz gives you the hat ~ ... ~ This is the hat for <rank> ~" and opens the menu again. A bow used on
+  Rantz still plays the hat dialogue (capture tick 1643).
+- Verification: `big-chompy-capture.test.cjs` 41/41 and `western-provinces-diary.test.cjs` 23/23; six of its tests
+  fail with main's quest file, and the Ogre Expert case plus both bows' Marksman case (3) fail with the quest file
+  before the rank lines were added.

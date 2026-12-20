@@ -20,7 +20,7 @@ module.exports=function registerAlliance({api,quest,stage,advance,held,give,play
   else if(npcId===SUROK&&stage(p)>=900)play(p,npcId,'post-quest-dialogue-talking-to-surok');else return false;return true;
  }
  function reclaimRobes(p){
-  const missing=ROBES.filter(id=>!held(p,id)&&!p.getEquipment().contains(id)&&!Array.from({length:Bank.TOTAL_BANK_TABS},(_,tab)=>p.getBank(tab)).some(bank=>bank.contains(id)));
+  const missing=ROBES.filter(id=>!Bank.owns(p,id));
   if(p.getInventory().getFreeSlots()<missing.length){p.sendMessage('You need '+missing.length+' free inventory spaces for the robes.');return;}
   for(const id of missing)give(p,id);
  }

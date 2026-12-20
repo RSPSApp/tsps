@@ -1,5 +1,5 @@
 {
-  "_comment": "Plain crate and box Search lines, from rsprox captures (rsprox.net index, revisions 227-242). byName is the line for every loc of that cache name; byLoc overrides it for the locs whose recordings say something else. mesbox: true opens it as a message box instead of a game message. Recording ids per entry are in docs/scenery-search.md.",
+  "_comment": "Plain crate and box Search lines, from rsprox captures (rsprox.net index, revisions 227-242). byName is the line for every loc of that cache name; byLoc overrides it for the locs whose recordings say something else. mesbox: true opens it as a message box instead of a game message. finds is a weighted table: nothing is the weight of the empty line, each item (obj gameval) is added with text, {item} replaced by its words. Recording ids per entry are in docs/scenery-search.md.",
   "byName": {
     "Crate": "You search the crate but find nothing.",
     "Crates": "You search the crate but find nothing.",
@@ -16,7 +16,20 @@
     "elid_crates_2": { "text": "You search the crates but find nothing of note." },
     "elid_small_crates": { "text": "You search the crates but find nothing of note." },
     "elid_boxes": { "text": "You search the boxes but find nothing of note." },
-    "grim_basement_crate_many": { "text": "You search the boxes but find nothing." },
+    "grim_basement_crate_many": {
+      "text": "You search the boxes but find nothing.",
+      "finds": {
+        "nothing": 27,
+        "text": "You find {item} in the bottom of one of the boxes!",
+        "items": [
+          { "obj": "cabbage", "item": "an old cabbage", "weight": 5 },
+          { "obj": "needle", "item": "a sewing needle", "weight": 4 },
+          { "obj": "thread", "item": "some sewing thread", "weight": 3 },
+          { "obj": "leather_gloves", "item": "a pair of leather gloves", "weight": 2 },
+          { "obj": "leather_boots", "item": "a pair of leather boots", "weight": 2 }
+        ]
+      }
+    },
     "pog_crate": { "text": "You search the crate, but find nothing of note." },
     "shayzien_crate_01_dark_op": { "text": "This crate is locked." },
     "godwars_crate": { "text": "There is nothing in the crate.", "mesbox": true },

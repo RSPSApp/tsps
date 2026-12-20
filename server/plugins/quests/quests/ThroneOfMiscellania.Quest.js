@@ -94,6 +94,7 @@ module.exports = function registerThroneOfMiscellaniaQuest(api) {
   const KING_VARGAS_NPC_ID = NpcIdentifiers.KING_VARGAS; // 3668
   const GUARD_NPC_ID = NpcIdentifiers.GUARD_47; // 3669, Miscellania throne-room guard
   const DERRIK_NPC_ID = NpcIdentifiers.DERRIK; // 3671
+  const FLOWER_GIRL_NPC_ID = NpcIdentifiers.FLOWER_GIRL; // 3673
   // The spawned Ghrim is 3670, which the transcript index misses; his variants
   // are indexed to 5447/5448, so replay him through 5447.
   const ADVISOR_GHRIM_NPC_ID = NpcIdentifiers.ADVISOR_GHRIM; // 5447
@@ -230,6 +231,7 @@ module.exports = function registerThroneOfMiscellaniaQuest(api) {
   const PAGE = "Throne of Miscellania";
   const GUARD_PAGE = "Guard (Miscellania Castle)";
   const DERRIK_PAGE = "Derrik";
+  const FLOWER_GIRL_PAGE = "Flower Girl";
 
   // King Vargas.
   const V_VARGAS_START = "getting-started-talking-to-king-vargas";
@@ -373,6 +375,8 @@ module.exports = function registerThroneOfMiscellaniaQuest(api) {
   const V_GUARD_POST = "after-throne-of-miscellania";
   const V_DERRIK_PEN = "negotiating-the-peace-deal-with-queen-sigrid-talking-to-derrik-after-king-vargas-asks-for-a-pen";
   const V_DERRIK_POST = "standard-dialogue-after-throne-of-miscellania";
+  // Flower Girl: her default is the before-quest talk; after the quest she greets royalty.
+  const V_FLOWER_GIRL_POST = "standard-dialogue-after-throne-of-miscellania";
 
   // Condition step ids on the page.
   const COND_HEROES_GUARD = "QSsVp6";
@@ -904,6 +908,10 @@ module.exports = function registerThroneOfMiscellaniaQuest(api) {
     return null;
   }
 
+  function selectFlowerGirl(player) {
+    return quest.getStage(player) >= STAGE_COMPLETE ? { page: FLOWER_GIRL_PAGE, variant: V_FLOWER_GIRL_POST } : null;
+  }
+
   function selectVariant({ npcId, player }) {
     if (!player) return null;
     if (npcId === KING_VARGAS_NPC_ID) return selectVargas(player);
@@ -912,6 +920,7 @@ module.exports = function registerThroneOfMiscellaniaQuest(api) {
     if (isAstrid(npcId)) return selectAstrid(player);
     if (npcId === GUARD_NPC_ID) return selectGuard(player);
     if (npcId === DERRIK_NPC_ID) return selectDerrik(player);
+    if (npcId === FLOWER_GIRL_NPC_ID) return selectFlowerGirl(player);
     if (npcId === ADVISOR_GHRIM_NPC_ID || npcId === NpcIdentifiers.ADVISOR_GHRIM_2) {
       return { page: PAGE, variant: ghrimVariant(player) };
     }

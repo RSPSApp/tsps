@@ -220,7 +220,12 @@ function startFight(player, patch, acceptedWarning = false) {
 }
 // Capture (234/03282 tick 557): the entangle line is red.
 const VINES_MESSAGE = "<col=ef1020>The Hespori entangles you in some vines!</col>";
+// The quest fight's line is recorded with a lowercase "hespori" (rsprox_transcripts/226/01695.txt).
+const QUEST_VINES_MESSAGE = "<col=ef1020>The hespori entangles you in some vines!</col>";
 const LOOSEN_MESSAGE = "You feel the vines loosen slightly as you try to move.";
+// Recorded in the quest fight (rsprox_transcripts/226/01695.txt); the Farming Guild fight's line is unrecorded.
+const QUEST_BREAK_FREE_MESSAGE = "<col=06600c>You manage to break free of the vines!</col>";
+const BREAK_FREE_MESSAGE = "You break free of the vines.";
 
 class HesporiVines extends core.Task {
     held = false;
@@ -250,7 +255,7 @@ class HesporiVines extends core.Task {
         player.getMovementQueue().setBlockMovement(true).reset();
         player.getCombat().reset();
         player.performGraphic(core.Graphic.atHeight(VINES_GRAPHIC, IMPACT_HEIGHT));
-        player.sendMessage(VINES_MESSAGE);
+        player.sendMessage(this.fight.quest ? QUEST_VINES_MESSAGE : VINES_MESSAGE);
         player.getPacketSender().sendSound(VINES_LAND_SOUND, 1, 0);
         if (this.encounterComplete) this.release();
     }
@@ -434,7 +439,7 @@ function hesporiInput(event) {
     vines.lastEscapeCycle = cycle;
     if (++vines.escapeTicks === ESCAPE_TICKS) {
         vines.release();
-        player.sendMessage("You break free of the vines.");
+        player.sendMessage(vines.fight.quest ? QUEST_BREAK_FREE_MESSAGE : BREAK_FREE_MESSAGE);
         return;
     }
     event.handled = true;

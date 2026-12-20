@@ -185,7 +185,8 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   const ALL_RESCUES = 255;
   const FINAL_FIGHT_ATTRIBUTE = "recipe-for-disaster:culinaromancer-wave";
   const FINAL_BOSS_DEFEATED_ATTRIBUTE = "recipe-for-disaster:culinaromancer-defeated";
-  const EVIL_CHICKEN_LAIR_ENTRY = { x: 2455, y: 4398, z: 0 };
+  // rsprox 232/00424 (normal world) ticks 214 and 608: the shrine sets the player down at the lair's south end.
+  const EVIL_CHICKEN_LAIR_ENTRY = { x: 2461, y: 4356, z: 0 };
   const EVIL_CHICKEN_LAIR_BOSS = { x: 2455, y: 4399, z: 0 };
   const EVIL_CHICKEN_LAIR_ZONE = { minX: 2430, maxX: 2492, minY: 4355, maxY: 4407, z: 0 };
   const AWOWOGEI_SNAKE_HOLE = { minX: 3019, maxX: 3028, minY: 5484, maxY: 5492, z: 0 };
@@ -3384,8 +3385,7 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     // freed the Evil Chicken's egg is no longer needed, so the shrine only lets the player in.
     if (hasFlag(player, 64)) {
       event.handled = true;
-      player.getInventory().deleteNumber(ItemIdentifiers.RAW_CHICKEN, 1);
-      moveTo(player, EVIL_CHICKEN_LAIR_ENTRY.x, EVIL_CHICKEN_LAIR_ENTRY.y, EVIL_CHICKEN_LAIR_ENTRY.z);
+      enterEvilChickenLair(player);
       return;
     }
     if (Number(player.getAttribute(AMIK_STATE_ATTRIBUTE)) !== 1) return;
@@ -3401,12 +3401,28 @@ module.exports = function registerRecipeForDisasterQuest(api) {
       player.sendMessage("The shrine's magic falters. Your raw chicken is unharmed; try again shortly.");
       return;
     }
-    player.getInventory().deleteNumber(ItemIdentifiers.RAW_CHICKEN, 1);
     // RFD-SirAmikVarze tick 1121: chickenquest_wom_warning is 2 from the first offering.
     player.setAttribute(AMIK_WOM_BRIEFED_ATTRIBUTE, 2);
     syncAmikQuestVarbits(player);
     EVIL_CHICKEN_BY_PLAYER.set(player, npc);
-    moveTo(player, EVIL_CHICKEN_LAIR_ENTRY.x, EVIL_CHICKEN_LAIR_ENTRY.y, EVIL_CHICKEN_LAIR_ENTRY.z);
+    enterEvilChickenLair(player);
+  }
+
+  /**
+   * The offering itself (rsprox 232/00424, normal world, ticks 213-214 and 607-608): on the use tick the player,
+   * already turned to the shrine, plays human_fairy_vanish with synth 1010 and the raw chicken leaves the pack; the
+   * next tick moves them into the lair. They are held for that tick.
+   */
+  function enterEvilChickenLair(player) {
+    player.getInventory().deleteNumber(ItemIdentifiers.RAW_CHICKEN, 1);
+    const vanish = api.core.CacheDefinitions.getSeqId("human_fairy_vanish");
+    player.performAnimation(new api.core.Animation(vanish != null && vanish >= 0 ? vanish : 3265));
+    player.getPacketSender().sendSoundEffect(1010, 1, 0, 255);
+    player.delayFor?.(1);
+    api.core.TaskManager.submit(new api.core.CountdownTask(player, 1, () => {
+      if (player.isRegistered?.() === false) return;
+      moveTo(player, EVIL_CHICKEN_LAIR_ENTRY.x, EVIL_CHICKEN_LAIR_ENTRY.y, EVIL_CHICKEN_LAIR_ENTRY.z);
+    }));
   }
 
   function handleDragonToken(event) {

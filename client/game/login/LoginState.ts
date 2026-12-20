@@ -470,6 +470,25 @@ export class LoginState {
         removeLocalStorageItem(LEGACY_REMEMBER_LOGIN_KEY);
     }
 
+    /**
+     * Whether the selected world is the one this client boots to on its own: the world in the
+     * page's address, or the build's or desktop profile's default server. Only that world may
+     * hide the world list. A world picked from the shared list, or restored from `lastServer`,
+     * must not, or the browser could never leave it.
+     */
+    isDeploymentServer(): boolean {
+        const browserHostWorld = getBrowserHostWorldConfig();
+        if (browserHostWorld) {
+            return this.serverTransport === "webrtc" && this.serverSignalUrl === browserHostWorld.signalUrl
+                && this.serverWorldId === browserHostWorld.worldId;
+        }
+        const own = getClientConfig().defaultServer;
+        if ((own.transport ?? "websocket") === "webrtc") {
+            return this.serverTransport === "webrtc" && this.serverSignalUrl === own.signalUrl && this.serverWorldId === own.worldId;
+        }
+        return this.serverTransport === "websocket" && this.serverAddress === own.address && this.serverSecure === own.secure;
+    }
+
     saveLastServer(): void {
         if (getBrowserHostWorldConfig()) return;
         setClientPreference("lastServer", {

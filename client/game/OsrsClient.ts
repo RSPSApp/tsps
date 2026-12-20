@@ -6246,7 +6246,9 @@ export class OsrsClient {
                 : null,
         );
         void this.loginState.refreshServerName();
-        return this.loginRenderer.refreshClientBackground((profile, hideWorldList) => {
+        return this.loginRenderer.refreshClientBackground((profile, requested) => {
+            // Only the deployment's own world may hide the list; a world chosen from it may not.
+            const hideWorldList = requested && this.loginState.isDeploymentServer();
             if (this.loginState.hideWorldList !== hideWorldList) {
                 this.loginState.hideWorldList = hideWorldList;
                 if (hideWorldList) {

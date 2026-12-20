@@ -120,3 +120,32 @@ test("a ranged bot with no ammunition at all takes the weapon off and fights una
   Fighter.turn(sdk, {}, { profile: profileOf("standard"), combat: {}, nowMs: 1_000 });
   assert.deepEqual(writes.find(([name]) => name === "useEquipmentItem"), ["useEquipmentItem", WEAPON]);
 });
+
+test("a hybrid without runes keeps its attack turn instead of opening with an impossible freeze", () => {
+  const { sdk, writes } = stubSdk({
+    read: { ...baseRead, spellbook: "normal", autocastSpell: null, frozen: false, target: null, attacker: null },
+    queries: { staffEquipped: (handle) => handle === ME, canCast: false, weaponInterface: "WHIP" },
+  });
+  sdk.data.db = { item: () => null };
+  const Magic = require(dir + "Magic.BotScripts");
+  // Elite opens with Entangle on a melee foe; with no runes (canCast false) it must not click the spell.
+  const profile = profileOf("elite");
+  const cast = Magic.maybeFreeze(sdk, { kitStyle: "ranged" }, "foe", profile, { f2p: false, nowMs: 1_000 });
+  assert.equal(cast, false);
+  assert.ok(!writes.some(([name]) => name === "spellOnPlayer"), "no freeze click without the runes");
+  const stocked = stubSdk({
+    read: { ...baseRead, spellbook: "normal", autocastSpell: null, frozen: false, target: null, attacker: null },
+    queries: { staffEquipped: (handle) => handle === ME, canCast: true, weaponInterface: "WHIP" },
+  });
+  stocked.sdk.data.db = { item: () => null };
+  assert.equal(Magic.maybeFreeze(stocked.sdk, { kitStyle: "ranged" }, "foe", profile, { f2p: false, nowMs: 1_000 }), true, "with the runes it opens with the freeze");
+});
+
+test("the plan's Bounty Hunter draw tells the fighter to use smite only, and the minigame passes it on", () => {
+  require("./helpers/sdk-core.cjs");
+  const fs = require("node:fs");
+  const minigame = fs.readFileSync(require("node:path").join(__dirname, "..", dir.replace("../", ""), "..", "minigames", "Minigame.BotScripts.js"), "utf8");
+  assert.match(minigame, /smiteOnly: ctx\.params\.fighter\?\.smiteOnly === true/);
+  const planSource = fs.readFileSync(require("node:path").join(__dirname, "..", "plugins/player-sdk/plan/pvp/Minigames.PlanPvp.js"), "utf8");
+  assert.match(planSource, /bounty_hunter[\s\S]*?fighter: \{ smiteOnly: true \}/);
+});

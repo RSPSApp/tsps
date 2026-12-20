@@ -77,7 +77,7 @@ function maybeFreeze(sdk, state, foe, profile, { f2p, nowMs }) {
   if (!opener && nowMs < (state.nextFreezeAt ?? 0)) return false;
   state.nextFreezeAt = nowMs + between(profile.freezeReviewMs.min, profile.freezeReviewMs.max);
   const spell = FREEZE_SPELLS[profile.id];
-  if (!spell || !meleeOpponent(sdk, foe) || !canBind(sdk) || sdk.client.read.frozen(foe) || freezeImmune(sdk, state, foe, nowMs)) return false;
+  if (!spell || !meleeOpponent(sdk, foe) || !canBind(sdk) || !sdk.client.queries.canCast(sdk.client.read.self(), spell) || sdk.client.read.frozen(foe) || freezeImmune(sdk, state, foe, nowMs)) return false;
   if (!opener && Math.random() > (profile.freezeUseChance ?? 0)) return false;
   sdk.client.write.spellOnPlayer(sdk.client.read.index(foe), spell);
   state.lastFreezeAt = nowMs;

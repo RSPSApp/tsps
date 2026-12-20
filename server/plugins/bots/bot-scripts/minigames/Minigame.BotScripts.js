@@ -62,7 +62,7 @@ function fight(ctx, order, nowMs) {
   ctx.state.fighter ??= {};
   Fighter.turn(S, ctx.state.fighter, {
     profile: profile(ctx), combat: Gear.combatIds(S), target: S.client.read.name(order.target),
-    seek: false, retreat: false, roster: ctx.params.briefing?.bots ?? [], nowMs,
+    seek: false, retreat: false, smiteOnly: ctx.params.fighter?.smiteOnly === true, roster: ctx.params.briefing?.bots ?? [], nowMs,
   });
   ctx.minigame.fought = true;
   return undefined;

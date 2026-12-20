@@ -65,7 +65,7 @@ const GAMES = {
     const [min, max] = band.split("-").map(Number);
     const elite = given.profile === "elite" || (given.profile == null && min >= 111 && Math.random() < 0.5);
     const chosen = tierKit({ tier: BH_BANDS[band], band: { min, max }, build: given.style ?? weightedStyle(), profileId: elite ? "elite" : null, index: Number.isFinite(given.index) ? given.index : 0 });
-    return chosen && { draw: { kit: chosen.kit, profile: chosen.profile, band: chosen.band, emptySlots: ["cape"] }, adjust: bountyHunterGear };
+    return chosen && { draw: { kit: chosen.kit, profile: chosen.profile, band: chosen.band, emptySlots: ["cape"] }, adjust: bountyHunterGear, fighter: { smiteOnly: true } };
   },
   castle_wars(given) {
     const chosen = tierKit({ tier: TIERS.includes(given.tier) ? given.tier : pick(TIERS) });

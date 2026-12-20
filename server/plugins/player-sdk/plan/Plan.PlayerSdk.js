@@ -372,7 +372,8 @@ function rollKit(pvpKit) {
     const chosen = game(pvpKit);
     if (!chosen) return { setup: {}, params: {} };
     const { setup, params } = drawSetup(chosen.draw, chosen.adjust);
-    return { setup, params: { fighter: params } };
+    // What the game asks of the fighter besides its kit (Bounty Hunter's crater refuses protection prayers: `smiteOnly`).
+    return { setup, params: { fighter: { ...params, ...(chosen.fighter ?? {}) } } };
   }
   if (pvpKit && typeof pvpKit === "object") return drawSetup(pvpKit);
   const { setup } = drawSetup({ kit: pvpKit === "random" || pvpKit == null ? null : pvpKit, profile: "standard" });

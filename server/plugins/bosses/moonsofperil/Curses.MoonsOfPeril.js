@@ -1,6 +1,7 @@
 /**
  * The Curse of the Moon (docs/moons-of-peril.md): stacks in pmoon_boss_condition, gained from the
- * Moon's hits, its specials and standing off the glyph, and wearing off by 2 every 5 ticks (Wiki).
+ * Moon's hits, its specials and standing off the glyph. Only the Eclipse Moon's blinding wears off,
+ * by 2 every 5 ticks (Wiki); the Blue Moon's cold does not (see decay below).
  * - Blue Moon's cold: warnings at 3 and 9; at 18 the player's next attack is cancelled ("Your
  *   joints lock up...") and 16 stacks go (capture: always 18 -> 2).
  * - Eclipse Moon's blinding: a chance of a glancing attack (max hit -12, -8 during Clones) that

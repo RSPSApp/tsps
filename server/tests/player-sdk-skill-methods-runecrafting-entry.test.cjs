@@ -23,6 +23,9 @@ test("skillMethods: runecrafting rows name their ruins, the talismans that open 
   const blood = rows.filter((m) => m.name === "Blood rune");
   assert.deepEqual(blood.map((m) => Boolean(m.at.entry)).sort(), [false, true]);
   assert.deepEqual(blood.find((m) => !m.at.entry).inputs[0].any, ["Dark essence fragments"]);
+  // The Death Altar crafts only after Mourning's End Part II (Runecrafting.plugin canUseDeathAltar); an ordinary altar needs no quest.
+  assert.deepEqual(rows.find((m) => m.name === "Death rune").quests, ["Mourning's End Part II"]);
+  assert.equal(air.quests, undefined);
   // Every entry is one of the game's own ruins (RUINS_BY_ID), the way handleEnterRuins and handleTalismanOnRuins look them up.
   const entries = require("../plugins/skills/Runecrafting.plugin").ruinsEntries();
   assert.equal(rows.filter((m) => m.at.entry).length, entries.size, "one row with an entry per ruins");

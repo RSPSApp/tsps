@@ -328,13 +328,17 @@ function build(core) {
   const Runecrafting = require("../plugins/skills/Runecrafting.plugin");
   const entries = Runecrafting.ruinsEntries?.() ?? new Map();
   const darkEssence = core.ItemIdentifiers?.DARK_ESSENCE_FRAGMENTS;
+  // The Death Altar crafts only after Mourning's End Part II (Runecrafting.plugin canUseDeathAltar).
+  const deathRune = core.ItemIdentifiers?.DEATH_RUNE;
   for (const [altarId, altar] of Runecrafting.altars()) {
+    const quests = altar.runeId === deathRune ? questNamesOf(["mournings_end_part_ii"]) : [];
     const essence = (altar.essence?.ids ?? []).map(itemName).filter(Boolean);
     const ruins = (altar.essence?.ids ?? []).includes(darkEssence) ? null : entries.get(altar.runeId);
     const entry = ruins ? { locs: ["Mysterious ruins"], locIds: ruins.ruinsIds, tile: ruins.outside, use: ruins.talismans.map(itemName).filter(Boolean),
       wear: ruins.tiaras.map(itemName).filter(Boolean) } : null;
     add({ skill: "runecrafting", kind: "make", name: itemName(altar.runeId), level: altar.level ?? null, xp: altar.xp ?? null,
       inputs: essence.length ? [{ name: essence[0], count: 1, any: essence }] : [], outputs: [itemName(altar.runeId)].filter(Boolean),
+      ...(quests.length ? { quests } : {}),
       at: { locs: [core.ObjectDefinition?.forId?.(altarId)?.getName?.() ?? "Altar"], npcs: [], option: "Craft-rune", locId: altarId, ...(entry ? { entry } : {}) } });
   }
 

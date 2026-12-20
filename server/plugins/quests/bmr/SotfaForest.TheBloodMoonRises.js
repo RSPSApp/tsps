@@ -19,6 +19,27 @@ const SCENE_NAME = "Sotfa Forest";
 // The copy holds the forest's chunks: x 362-381 and y 976-991 (tiles 2896-3055, 7808-7935).
 const COPY_CHUNKS_X = 20;
 const COPY_CHUNKS_Y = 16;
+// The darkwood trees (rsprox 4288, 19732-20600): fresh -> wedge cut on one side (chopped) -> felled from
+// another side (stump); a stump is climbed over, three tiles across. The diary tree gives the diary
+// on its first wedge (tick 19982, varbit 15606).
+const TREE_FRESH = Object.freeze([61952, 61955, 61958]);
+const TREE_CHOPPED = Object.freeze([61953, 61956, 61959]);
+const TREE_STUMP = Object.freeze([61954, 61957, 61960]);
+const AXE_STUMP = 61961, AXE_STUMP_EMPTY = 61962;
+const BRONZE_AXE = 1351, ROTTEN_DIARY = 33795, DIARY_VARBIT = 15606;
+const DIARY_TREE = Object.freeze({ x: 2982, y: 7915 });
+const CHOP_ANIMATION = 879, CLIMB_ANIMATION = 840, CHOP_TICKS = 3;
+const NASTY_TREES = Object.freeze([[2977, 7902], [2992, 7898], [2984, 7913], [2964, 7892], [2988, 7923], [2960, 7922]]);
+const NASTY_TREE_ID = 16239;
+const TREE_MESSAGES = Object.freeze({
+  wedge: "You cut a deep wedge into the tree, but it doesn't fall. It will need cutting from a different angle.",
+  again: "The tree has already been chopped from this direction. It now needs cutting from a different angle.",
+  felled: "You manage to cut down the tree.",
+  blocked: "You can't climb over this part of the tree as there's something in the way on the other side of it.",
+  axe: "You take an axe from the stump.",
+  noRoom: "You don't have enough room for the axe.",
+  diary: "You find a disgusting, mouldy diary buried within the tree as you cut it.",
+});
 const DELVE_MESSAGE = "You delve deeper into the forest...";
 
 // rsprox 4288: tiles of the doors (id 61047) and where each leads; `from` is the section the
@@ -104,11 +125,109 @@ module.exports = function registerSotfaForest({ api, stage, STAGE, nativeStage, 
     v.front = other;
   }
 
+  // ---------------------------------------------------------------- trees
+
+  /** A loc of the player's copy replaced by another id on the same tile (the copy's own goes first). */
+  function swapLoc(scene, object, id) {
+    const at = Scenes.toSource(scene.owner, object.getLocation());
+    api.core.ObjectManager.deregister(object, true);
+    const index = scene.locs.indexOf(object);
+    if (index >= 0) scene.locs.splice(index, 1);
+    return Scenes.loc(scene, { id, x: at.getX(), y: at.getY(), z: at.getZ(), type: object.getType(), face: object.getFace() });
+  }
+
+  const hasAxe = (player) => {
+    const named = (item) => typeof item?.getId === "function" && /(^|\s)(axe|battleaxe)$/i.test(api.core.CacheDefinitions.getItem(item.getId())?.name ?? "");
+    return player.getInventory().getItems().some(named) || player.getEquipment().getItems().some(named);
+  };
+
+  /** Which side of a 2x2 tree the player stands on, from the tree's south-west tile (all in the copy). */
+  function sideOf(player, tree) {
+    const at = player.getLocation(), base = tree.getLocation();
+    const dx = at.getX() < base.getX() ? base.getX() - at.getX() : at.getX() > base.getX() + 1 ? at.getX() - base.getX() - 1 : 0;
+    const dy = at.getY() < base.getY() ? base.getY() - at.getY() : at.getY() > base.getY() + 1 ? at.getY() - base.getY() - 1 : 0;
+    if (dx >= dy) return at.getX() < base.getX() ? "west" : "east";
+    return at.getY() < base.getY() ? "south" : "north";
+  }
+
+  const hasRoom = (inventory, itemId) => (inventory.getAddableAmount?.(new Item(itemId, 1)) ?? inventory.getFreeSlots?.() ?? 1) >= 1;
+
+  function tellBox(player, text) { player.sendMessage(text); }
+
+  function chop(scene, event, object) {
+    const player = scene.owner;
+    const run = runOf(scene);
+    run.trees ??= new Map();
+    const key = Scenes.toSource(player, object.getLocation());
+    const mark = `${key.getX()},${key.getY()}`;
+    const fresh = TREE_FRESH.indexOf(object.getId());
+    const done = run.trees.get(mark);
+    const side = sideOf(player, object);
+    if (fresh < 0 && done?.side === side) { player.sendMessage(TREE_MESSAGES.again); return; }
+    if (!hasAxe(player)) { player.sendMessage("You need an axe to chop down this tree."); return; }
+    player.performAnimation(new api.core.Animation(CHOP_ANIMATION));
+    Scenes.later(player, CHOP_TICKS, () => {
+      if (sceneOf(player) !== scene) return;
+      player.performAnimation(new api.core.Animation(-1));
+      const index = fresh >= 0 ? fresh : TREE_CHOPPED.indexOf(object.getId());
+      if (fresh >= 0) {
+        run.trees.set(mark, { side });
+        swapLoc(scene, object, TREE_CHOPPED[index]);
+        player.sendMessage(TREE_MESSAGES.wedge);
+        if (key.getX() === DIARY_TREE.x && key.getY() === DIARY_TREE.y && !state(player)?.diary) giveDiary(player);
+      } else {
+        swapLoc(scene, object, TREE_STUMP[index]);
+        player.sendMessage(TREE_MESSAGES.felled);
+      }
+    });
+  }
+
+  function giveDiary(player) {
+    sender(player)?.sendVarbit?.(DIARY_VARBIT, 1);
+    save(player, { ...state(player), diary: true });
+    api.getItemOnGroundManager?.()?.registerLocation?.(player, new Item(ROTTEN_DIARY, 1), player.getLocation());
+    tellBox(player, TREE_MESSAGES.diary);
+  }
+
+  function climb(scene, object) {
+    const player = scene.owner;
+    const at = player.getLocation(), base = object.getLocation();
+    const side = sideOf(player, object);
+    const step = { west: [3, 0], east: [-3, 0], south: [0, 3], north: [0, -3] }[side];
+    const target = new Location(at.getX() + step[0], at.getY() + step[1], at.getZ());
+    const clip = api.core.RegionManager.getClipping(target.getX(), target.getY(), target.getZ(), scene.area);
+    if ((clip & api.core.RegionManager.BLOCKED_MASK) !== 0) { player.sendMessage(TREE_MESSAGES.blocked); return; }
+    player.performAnimation(new api.core.Animation(CLIMB_ANIMATION));
+    player.moveTo(target);
+  }
+
+  function takeAxe(scene, object) {
+    const player = scene.owner;
+    if (!hasRoom(player.getInventory(), BRONZE_AXE)) { tellBox(player, TREE_MESSAGES.noRoom); return; }
+    player.getInventory().adds(BRONZE_AXE, 1);
+    swapLoc(scene, object, AXE_STUMP_EMPTY);
+    tellBox(player, TREE_MESSAGES.axe);
+  }
+
+  function treeEvent(event) {
+    const player = event.player;
+    const scene = player && sceneOf(player);
+    if (!scene || event.handled || event.clickType !== 1 || !event.object) return;
+    const id = event.object.getId();
+    if (TREE_FRESH.includes(id) || TREE_CHOPPED.includes(id)) { event.handled = true; chop(scene, event, event.object); }
+    else if (TREE_STUMP.includes(id)) { event.handled = true; climb(scene, event.object); }
+    else if (id === AXE_STUMP) { event.handled = true; takeAxe(scene, event.object); }
+  }
+
+  function startTrees(scene) {
+    for (const [x, y] of NASTY_TREES) Scenes.actor(scene, NASTY_TREE_ID, [x, y, 0]);
+  }
+
   // ---------------------------------------------------------------- sections
 
   const SECTIONS = {
     1: { arrive: [2961, 7850], start: startVyres },
-    2: { arrive: [2960, 7885] },
+    2: { arrive: [2960, 7885], start: startTrees },
     3: { arrive: [2904, 7916] },
     6: { arrive: [3032, 7912] },
   };
@@ -193,5 +312,6 @@ module.exports = function registerSotfaForest({ api, stage, STAGE, nativeStage, 
 
   api.persistAttribute(STATE_ATTRIBUTE);
   api.onObjectInteraction("Darkwood trees", { Enter: door });
+  api.onObjectInteraction(treeEvent);
   return { begin, resume, finish, door, state, sceneOf, SECTIONS, DOORS };
 };

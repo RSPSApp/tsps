@@ -119,3 +119,74 @@ test("the last door ends the section and starts the ambush at quest step 96", (t
   assert.deepEqual(tile(f), [2991, 7828]);
   assert.equal(f.p.getAttribute(FOREST), null);
 });
+
+// ---------------------------------------------------------------- the tree maze (rsprox 4288, ticks 19719-19982)
+
+const BRONZE_AXE = 1351;
+const wait = (n = 5) => { for (let i = 0; i < n; i++) core.TaskManager.process(); };
+const locAt = (f, x, y, ids) => core.MapObjects.getObjectsAt(inCopy(f, x, y), copy(f)).find((o) => ids.includes(o.getId()));
+const interact = (f, object, clickType = 1) => PM.emitObjectInteraction({ player: f.p, object, objectId: object.getId(), location: object.getLocation(), clickType });
+
+function maze(t) {
+  const f = flee(t);
+  const state = f.p.getAttribute(FOREST);
+  f.p.setAttribute(FOREST, { ...state, section: 1 });
+  useDoor(f, 2960, 7864);
+  assert.equal(f.varbits.get(SECTION), 2);
+  return f;
+}
+
+test("the stump gives a bronze axe once, and says so when the bag is full", (t) => {
+  const f = maze(t);
+  const stump = locAt(f, 2960, 7890, [61961]);
+  assert.ok(stump, "the stump is in the copy");
+  const inv = f.p.getInventory();
+  for (let i = inv.getFreeSlots(); i > 0; i--) inv.adds(1265, 1); // bronze pickaxes: one slot each
+  assert.equal(inv.getFreeSlots(), 0, "control: the bag is full");
+  interact(f, stump);
+  assert.ok(f.messages.includes("You don't have enough room for the axe."));
+  assert.equal(inv.contains(BRONZE_AXE), false);
+  assert.ok(locAt(f, 2960, 7890, [61961]), "the stump still holds its axe");
+  inv.delete(1265, 1);
+  interact(f, locAt(f, 2960, 7890, [61961]));
+  assert.ok(f.messages.includes("You take an axe from the stump."));
+  assert.equal(inv.contains(BRONZE_AXE), true);
+  assert.ok(locAt(f, 2960, 7890, [61962]), "the stump is empty now");
+});
+
+test("a dense tree is cut from one side, then felled from another, then climbed over", (t) => {
+  const f = maze(t);
+  f.p.getInventory().adds(BRONZE_AXE, 1);
+  const tree = locAt(f, 2965, 7896, [61955]);
+  assert.ok(tree, "the tree is in the copy");
+  f.p.moveTo(inCopy(f, 2965, 7895)); // south of it
+  interact(f, tree);
+  wait();
+  assert.ok(f.messages.includes("You cut a deep wedge into the tree, but it doesn't fall. It will need cutting from a different angle."));
+  const chopped = locAt(f, 2965, 7896, [61956]);
+  assert.ok(chopped, "the loc is now the chopped one");
+  interact(f, chopped);
+  wait();
+  assert.ok(f.messages.includes("The tree has already been chopped from this direction. It now needs cutting from a different angle."));
+  f.p.moveTo(inCopy(f, 2964, 7896)); // west of it
+  interact(f, chopped);
+  wait();
+  assert.ok(f.messages.includes("You manage to cut down the tree."));
+  const stump = locAt(f, 2965, 7896, [61957]);
+  assert.ok(stump, "felled: a stump");
+  f.p.moveTo(inCopy(f, 2964, 7896));
+  interact(f, stump);
+  assert.deepEqual(tile(f), [2967, 7896], "three tiles across, as in the recording");
+});
+
+test("the diary tree gives the rotten diary on its first wedge", (t) => {
+  const f = maze(t);
+  f.p.getInventory().adds(BRONZE_AXE, 1);
+  const tree = locAt(f, 2982, 7915, [61955]);
+  assert.ok(tree, "the diary tree is in the copy");
+  f.p.moveTo(inCopy(f, 2982, 7914));
+  interact(f, tree);
+  wait();
+  assert.equal(f.varbits.get(15606), 1);
+  assert.ok(f.messages.includes("You find a disgusting, mouldy diary buried within the tree as you cut it."));
+});

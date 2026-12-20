@@ -379,7 +379,7 @@ test('real Obligator thrust applies incoming equipment reactions only to the sel
         assert.equal(capped.getTotalDamage(), 5, 'the roll is capped to HP before and after the multiplier');
         assert.equal(incomingCalls, 2);
         c.CombatFactory.applyHitTimeDefences(capped);
-        assert.equal(capped.getTotalDamage(), 3);
+        assert.equal(capped.getTotalDamage(), 5, 'the flat 2 comes off the 12 rolled, not the 5 it was capped to');
         assert.equal(rondache.charges(victim), 2);
         assert.equal(incomingCalls, 3);
         const rollAccuracy = c.AccuracyFormulasDpsCalc.rollAccuracy;

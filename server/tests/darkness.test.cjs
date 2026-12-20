@@ -22,6 +22,7 @@ test("light sources and the darkness timer follow the OSRS Wiki", () => {
   Darkness.register({
     registerArea: () => {},
     onItemDropPolicy: () => {},
+    onCanAttack: () => {},
     log: () => {},
     core: { Area: class {} },
     emitCustomEvent(name, request) {
@@ -93,6 +94,7 @@ test("the caves warn, swarm and damage an unlit player until a light is lit", as
     core,
     registerArea: (registered) => { areas.push(registered); },
     onItemDropPolicy: () => {},
+    onCanAttack: () => {},
     log: () => {},
     emitCustomEvent: () => {},
   });
@@ -200,7 +202,9 @@ test("the Mole Hole is dark until its Fire of Eternal Light is built", async () 
   const Darkness = require("../plugins/world/Darkness.plugin");
   const core = PluginManager.getCoreApi();
   const areas = [];
-  Darkness.register({ core, registerArea: (registered) => areas.push(registered), onItemDropPolicy: () => {}, log: () => {}, emitCustomEvent: () => {} });
+  let attackHook;
+  Darkness.register({ core, registerArea: (registered) => areas.push(registered), onItemDropPolicy: () => {}, onCanAttack: (fn) => { attackHook = fn; }, log: () => {}, emitCustomEvent: () => {} });
+  const attack = (attacker, target) => { const event = { attacker, target, allow: null }; attackHook(event); return event.allow; };
   const moleHole = areas.find((registered) => registered.getName() === "Mole Hole");
   assert.ok(moleHole, "Mole Hole registered");
   const entrance = new core.Location(1752, 5236, 0);
@@ -218,14 +222,14 @@ test("the Mole Hole is dark until its Fire of Eternal Light is built", async () 
   player.sendMessage = (text) => messages.push(text);
   player.setLocation(entrance);
   const target = { isPlayer: () => false };
-  assert.equal(moleHole.canAttack(player, target), false, "no attacking in the dark");
+  assert.equal(attack(player, target), false, "no attacking in the dark");
   for (let tick = 0; tick < 15; tick++) moleHole.process(player);
   assert.deepEqual(messages, ["You hear tiny insects skittering over the ground..."]);
 
   built = 1;
   moleHole.process(player);
   assert.equal(player.getAttribute("darkness:no-light-ticks"), undefined, "the fire lights it for good");
-  assert.equal(moleHole.canAttack(player, target), null);
+  assert.equal(attack(player, target), null);
   for (let tick = 0; tick < 40; tick++) moleHole.process(player);
   assert.equal(messages.length, 1);
 });
@@ -236,7 +240,9 @@ test("Mos Le'Harmless Cave requires light unless its own eternal fire is built",
   const { PluginManager } = require("../dist/plugins/PluginManager");
   const Darkness = require("../plugins/world/Darkness.plugin");
   const core = PluginManager.getCoreApi(), areas = [], dropHooks = [];
-  Darkness.register({ core, registerArea: area => areas.push(area), onItemDropPolicy: fn => dropHooks.push(fn), log() {}, emitCustomEvent() {} });
+  let attackHook;
+  Darkness.register({ core, registerArea: area => areas.push(area), onItemDropPolicy: fn => dropHooks.push(fn), onCanAttack: fn => { attackHook = fn; }, log() {}, emitCustomEvent() {} });
+  const attack = attacker => { const event = { attacker, target: {}, allow: null }; attackHook(event); return event.allow; };
   const cave = areas.find(area => area.getName() === "Mos Le'Harmless Cave");
   assert.ok(cave, "the Cave Horrors dungeon is registered as dark");
   const tiles = [[3712,9344],[3775,9407],[3712,9408],[3839,9471]];
@@ -254,7 +260,7 @@ test("Mos Le'Harmless Cave requires light unless its own eternal fire is built",
     getInventory:()=>({getItems:()=>inventory}),getEquipment:()=>({getItems:()=>equipment}),
     getPacketSender:()=>({getVarbit:id=>bits.get(id)??0}),sendMessage:m=>messages.push(m),
     getCombat:()=>({getHitQueue:()=>({addPendingDamage:hits=>damage.push(...hits)})}) };
-  assert.equal(cave.canAttack(player),false,"another cave's fire does not light this cave");
+  assert.equal(attack(player),false,"another cave's fire does not light this cave");
   for(let i=0;i<29;i++) cave.process(player);
   assert.deepEqual(messages,["You hear tiny insects skittering over the ground..."]);
   assert.equal(damage.length,0);
@@ -265,27 +271,69 @@ test("Mos Le'Harmless Cave requires light unless its own eternal fire is built",
   inventory.push(candle);
   cave.process(player);
   assert.equal(attributes.get("darkness:no-light-ticks"),undefined);
-  assert.equal(cave.canAttack(player),null,"a carried light restores combat");
+  assert.equal(attack(player),null,"a carried light restores combat");
   const drop = {player,item:candle,itemId:candle.getId()};
   for(const fn of dropHooks) fn(drop);
   assert.equal(drop.handled,true,"cannot drop the last light in this cave");
   inventory.length=0;
   const headgear = new core.Item(core.ItemIdentifiers.KANDARIN_HEADGEAR_1);
   inventory.push(headgear);
-  assert.equal(cave.canAttack(player),null,"carried Kandarin headgear lights the cave");
+  assert.equal(attack(player),null,"carried Kandarin headgear lights the cave");
   const headgearDrop = {player,item:headgear,itemId:headgear.getId()};
   for(const fn of dropHooks) fn(headgearDrop);
   assert.equal(headgearDrop.handled,true,"cannot drop Kandarin headgear as the last light");
   inventory.length=0;
   equipment.push(new core.Item(core.ItemIdentifiers.KANDARIN_HEADGEAR_1));
-  assert.equal(cave.canAttack(player),null,"an equipped light works");
+  assert.equal(attack(player),null,"an equipped light works");
   equipment.length=0;
   bits.set(fire,1);
   for(let i=0;i<40;i++) cave.process(player);
-  assert.equal(cave.canAttack(player),null,"its eternal fire removes the light requirement");
+  assert.equal(attack(player),null,"its eternal fire removes the light requirement");
   assert.equal(damage.length,1,"the fire prevents further darkness damage");
   bits.set(fire,0);
   cave.process(player);
   cave.postLeave(player);
   assert.equal(attributes.get("darkness:no-light-ticks"),undefined,"leaving clears the timer");
+});
+
+test("the Dorgesh-Kaan South Dungeon bites a real player without a light, not one with a lit candle", async () => {
+  const { CachePipeline } = require("../dist/game/cache/CachePipeline");
+  await CachePipeline.initialize(path.resolve(__dirname, ".."));
+  const { PluginManager } = require("../dist/plugins/PluginManager");
+  const { Player } = require("../dist/game/entity/impl/player/Player");
+  const Darkness = require("../plugins/world/Darkness.plugin");
+  const core = PluginManager.getCoreApi(), areas = [];
+  let attackHook;
+  Darkness.register({ core, registerArea: area => areas.push(area), onItemDropPolicy() {}, onCanAttack: fn => { attackHook = fn; }, log() {}, emitCustomEvent() {} });
+  const attack = attacker => { const event = { attacker, target: {}, allow: null }; attackHook(event); return event.allow; };
+  // Wiki, Dorgesh-Kaan South Dungeon: "The dungeon is dark and requires the player to have a light source".
+  const dungeon = areas.find(area => area.getName() === "Dorgesh-Kaan South Dungeon");
+  assert.ok(dungeon, "the dungeon is registered as dark");
+  // The ladder down from the city, fairy ring AJQ (cache fairyrings_ajq dest_coord 0_42_81_47_37) and the Blocked tunnel.
+  for (const [x, y] of [[2715, 5241], [2735, 5221], [2710, 5206], [2688, 5184], [2751, 5247]]) {
+    assert.equal(Darkness.darkAreaAt(new core.Location(x, y, 0))?.name, dungeon.getName(), `${x},${y} is in the dungeon`);
+  }
+  for (const [x, y, z] of [[2687, 5221, 0], [2752, 5221, 0], [2735, 5183, 0], [2735, 5248, 0], [2721, 5206, 3], [2735, 5221, 2]]) {
+    assert.equal(Darkness.darkAreaAt(new core.Location(x, y, z)), null, `${x},${y},${z} is outside it`);
+  }
+
+  const unlit = new Player(null), lit = new Player(null);
+  const messages = new Map([[unlit, []], [lit, []]]), damage = new Map([[unlit, []], [lit, []]]);
+  for (const player of [unlit, lit]) {
+    player.sendMessage = text => messages.get(player).push(text);
+    const queue = player.getCombat().getHitQueue();
+    const add = queue.addPendingDamage.bind(queue);
+    queue.addPendingDamage = hits => { damage.get(player).push(...hits); return add(hits); };
+    player.setLocation(new core.Location(2735, 5221, 0));
+  }
+  lit.getInventory().add(new core.Item(core.ItemIdentifiers.LIT_CANDLE), false);
+
+  assert.equal(attack(unlit), false, "no attacking without a light");
+  assert.equal(attack(lit), null);
+  for (let tick = 0; tick < 31; tick++) { dungeon.process(unlit); dungeon.process(lit); }
+  assert.deepEqual(messages.get(unlit), ["You hear tiny insects skittering over the ground...", "Tiny biting insects swarm all over you!"]);
+  assert.equal(damage.get(unlit).length, 2, "one damage on the swarm tick and each tick after");
+  assert.deepEqual(messages.get(lit), []);
+  assert.equal(damage.get(lit).length, 0, "a lit candle keeps the insects away");
+  assert.equal(lit.getAttribute("darkness:no-light-ticks"), undefined);
 });

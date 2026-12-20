@@ -248,3 +248,30 @@ test("Aub spawns beside the Nemus Retreat tree patch, not in it, and wanders whe
   assert.ok(!blocked(x, y), "she stands on open ground");
   assert.deepEqual([x - wanderRadius, x + wanderRadius, y - wanderRadius, y + wanderRadius], [1361, 1367, 3315, 3321]);
 });
+
+// Wiki, Alan (Farming Guild): "He can be paid to look after crops planted in the allotment, cactus and bush patches."
+// His spawn is (1265, 3734), wandering 2: the cactus (1264, 3747) is up to 15 tiles away, the southern allotment
+// (1267, 3723) up to 13, beyond the 10 the other gardeners reach.
+const ALAN = 8535;
+test("Farming Guild: Alan protects the cactus from the south edge of his wander (Wiki: Alan (Farming Guild))", async (t) => {
+  const f = h.actor(t, { at: [1264, 3740, 0], stage: 100, farming: 99 });
+  const cactus = guildPatch(1264, 3747);
+  assert.equal(cactus?.type, "CACTUS");
+  const state = Object.assign(Patches.stateFor(f.player, cactus), { crop: "CACTUS", status: "growing", stage: 1, protected: false });
+  const [[berries, count]] = Data.CROPS.get("CACTUS").payment;
+  f.player.getInventory().add(new h.core.Item(berries, count), false);
+  const alan = h.spawn(f, ALAN, [1265, 3732, 0]);
+  const said = await h.converse(f, () => h.talk(f, alan), ["Would you look after my crops for me?", "The Cactus Patch", "Okay, it's a deal."]);
+  assert.ok(said.at(-1)?.startsWith("Alan: That'll do nicely"), JSON.stringify(said));
+  assert.equal(state.protected, true);
+  assert.equal(f.player.getInventory().getAmount(berries), 0);
+});
+
+test("Farming Guild: Alan's 'which patch' names both allotments from the north edge of his wander (Transcript:Alan (Farming Guild))", async (t) => {
+  const f = h.actor(t, { at: [1264, 3736, 0], stage: 100, farming: 99 });
+  const alan = h.spawn(f, ALAN, [1265, 3736, 0]);
+  const said = await h.converse(f, () => h.talk(f, alan), ["Would you look after my crops for me?", "The Southern Allotment Patch"]);
+  assert.deepEqual(said.slice(1), ["PLAYER: Would you look after my crops for me?", "Alan: I might - which patch were you thinking of?",
+    "MENU[Select an option]: The Cactus Patch|The Northern Allotment Patch|The Southern Allotment Patch|The Bush Patch",
+    "Alan: You don't have any seeds planted in that patch. Plant some and I might agree to look after it for you."]);
+});

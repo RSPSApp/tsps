@@ -15,6 +15,7 @@ const GOBLINS = { minX: 3236, maxX: 3264, minY: 3228, maxY: 3262 };
 const UNDERGROUND_Y = 6400;
 const TOUR_EDGE_WARNED_VARBIT = 2266;
 const BOW = 6000;
+const SPEAR_BLOCK = 6008; // dorgesh_goblin_spear_block
 const SUN_JINGLE = 103;
 const HAM_ENTRANCE = { landing: [3149, 9652, 0] };
 
@@ -244,26 +245,33 @@ function createTour(api, ctx) {
 
   // --- Walking about with her
 
-  /** Her first sight of the sky, where the player stands as they leave the castle. */
+  /**
+   * Her first sight of the sky, where the player stands as they leave the castle. Captured (recording 1002637,
+   * ticks 598-641): on the real map, with no tabs or minimap hidden; the follower herself is put beside the player
+   * (south of them there), and she raises her spear at "the giant light".
+   */
   function seeSun(player) {
     if (S.chatOpen(player)) return false;
+    const zanik = follower.npc(player);
+    if (!zanik?.isRegistered?.()) return false;
     const at = player.getLocation();
     const [x, y, z] = [at.getX(), at.getY(), at.getZ()];
-    const state = stagehand.begin(player, "sun");
-    stagehand.open(player, state, { name: "dttd-sun", bounds: [[x - 30, x + 30, y - 30, y + 30, z]] });
-    stagehand.cinematic(player, true);
-    stagehand.actor(state, "zanik", N.ZANIK_7, [x, y - 1, z], [x + 9, y - 6]);
-    stagehand.Scenes.face(player, [x, y - 1]);
-    stagehand.Scenes.camera(player, [x + 9, y - 6, 700], [x, y, 300]);
-    stagehand.jingle(player, SUN_JINGLE);
+    const state = stagehand.begin(player, "sun", { withFollower: true });
+    stagehand.Scenes.hold(player);
     stagehand.at(player, state, 1, () => {
-      stagehand.Scenes.camera(player, [x + 9, y - 6, 3000], [x, y, 300], { rate: 2, rate2: 10 });
-    });
-    stagehand.speak(player, state, N.ZANIK_7, S.variant("a-tour-of-lumbridge-walking-outside-the-castle")
-      .filter((step) => step.type !== "action"), () => {
-      ctx.setBit(player, BIT.SUN);
-      stagehand.leave(player, state);
-      stagehand.cinematic(player, false);
+      zanik.moveTo(follower.besideTile(player, [x, y - 1, z]));
+      zanik.setPositionToFace(new api.core.Location(x + 9, y - 6, z));
+      stagehand.Scenes.camera(player, [x + 9, y - 6, 700], [x, y, 300]);
+      stagehand.jingle(player, SUN_JINGLE);
+      stagehand.at(player, state, 1, () => player.getPacketSender().sendCameraMoveTo(x + 9, y - 6, 3000, { rate: 2, rate2: 2 }));
+      const name = "a-tour-of-lumbridge-walking-outside-the-castle";
+      const light = S.pick(name, "What's that?");
+      const steps = S.variant(name).filter((step) => step.type !== "action")
+        .flatMap((step) => (step === light ? [S.run(() => stagehand.anim(follower.npc(player), SPEAR_BLOCK)), step] : [step]));
+      stagehand.speak(player, state, N.ZANIK_7, steps, () => {
+        ctx.setBit(player, BIT.SUN);
+        stagehand.free(player, state);
+      });
     });
     return true;
   }

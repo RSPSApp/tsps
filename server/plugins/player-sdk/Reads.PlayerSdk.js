@@ -55,7 +55,7 @@ const CLIENT_READS = [
   "objectSites", "salvageSites",
   // game rules and recipes a player knows
   "fishingOption", "fishingTool", "itemValue", "cookable", "fireNames", "logIds", "canBurn",
-  "fireTileClear", "smeltingRecipe", "catalogObjectIds", "bestTool", "aboard", "boatAt", "sailingDock", "questComplete",
+  "fireTileClear", "smeltingRecipe", "skillMethods", "shops", "drops", "catalogObjectIds", "bestTool", "aboard", "boatAt", "sailingDock", "questComplete",
   // the script's own: clicks, speech, bookkeeping, log
   // the player's own cooldowns (potion, food, stun): it knows them from its own actions and messages
     "client", "forceChat", "setAttribute", "log",
@@ -86,7 +86,7 @@ const READ_SOURCES = {
   static: [
     "generalStoreShop", "presetsLoadButton", "wildernessHotspots", "npcClusters", "npcClusterKeys", "agilityCourses",
     "slayerTaskMonsters", "objectSites", "salvageSites", "fishingTool", "itemValue", "fireNames", "logIds",
-    "smeltingRecipe", "catalogObjectIds", "tileBlocked", "water", "nearestIndexedObject", "objectExists", "objectOptions",
+    "smeltingRecipe", "skillMethods", "shops", "drops", "catalogObjectIds", "tileBlocked", "water", "nearestIndexedObject", "objectExists", "objectOptions",
     "objectsNamed", "sailingDock", "bankBooths", "worldTag", "questComplete", "findObjects", "objectOnRoute",
   ],
   rule: [

@@ -227,7 +227,7 @@ test('actual persistent-key projection and restoration retain skip across login'
 for (const onboarding of ['skip', 'show']) test(`actual Session login callback keeps explicit ${onboarding} separation`, async () => {
   const h = initial();
   const source = read('plugins/agent/mcp/Session.AgentMcp.js');
-  const start = source.indexOf('async ({ username, password, onboarding }) => {');
+  const start = source.indexOf('async ({ username, password, onboarding, setup }) => {');
   const end = source.indexOf('\n    }\n  );', start) + '\n    }'.length;
   assert.ok(start >= 0 && end > start);
   const core = { connectHeadlessClient: async () => { h.login(); return { player: h.p }; }, PluginManager: { emitCustomEvent: h.emit } };

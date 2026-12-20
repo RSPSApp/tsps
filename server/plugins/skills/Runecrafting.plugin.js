@@ -1313,6 +1313,8 @@ function describeTeleports({ list }) {
 
 module.exports = {
   name: "Runecrafting",
+  /** Altar loc id -> { runeId, level, xp, essence }: the altars runes are crafted at. */
+  altars: () => RUNES_BY_ALTAR_ID ?? new Map(),
   description: "Runecrafting: entering altars with talismans or tiaras, crafting runes, binding tiaras, the Blood, Soul and Dark Altars, dark essence fragments, swampbark and bloodbark infusion, and exit portals.",
   register(api) {
     require("../items/JewelleryPlaceholders")(api, [ABYSSAL_BRACELETS]);

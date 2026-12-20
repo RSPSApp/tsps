@@ -193,6 +193,10 @@ test('spores: 25 cycles plus 5 a tile in flight, two a turn, hitting 2 and 2-3 t
   f.player.getPrayerActive()[core.PrayerHandler.PROTECT_FROM_MISSILES] = true;
   // One tile from its east edge.
   f.player.moveTo(new core.Location(1249, 10087, 0));
+  // The teleport drops the boss's target, and the hunt that would take it back needs a sight line to the boss's south-west
+  // tile, which the patch's own solid tiles cut off from the east. A player who walked here would still be its target.
+  tick();
+  fight.boss.getCombat().attack(f.player);
   tick(40);
   const shots = f.log.projectiles.filter(([, p]) => p.id === ids.ranged);
   assert.ok(shots.length >= 4);

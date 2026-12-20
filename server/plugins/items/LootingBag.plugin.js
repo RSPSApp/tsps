@@ -389,7 +389,8 @@ function destroyBag(event) {
   const { player, item } = event;
   const slot = player.getInventory().getItems().indexOf(item);
   if (slot < 0) return;
-  if (Wilderness.isIn(player)) {
+  // The core Wilderness test counts the Enclave as Wilderness; the Wiki says the contents are lost there.
+  if (Wilderness.isIn(player) && !isInsideEnclave(player.getLocation?.())) {
     for (const stored of bagItems(item)) {
       if (isDestroyedOnDestroy(stored.id)) continue;
       ItemOnGroundManager.registerGlobal(player, new Item(stored.id, stored.amount, stored.meta));

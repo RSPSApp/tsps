@@ -25,8 +25,10 @@ const GE_BUY_SLOT = 3;
 const GE_SELL_SLOT = 4;
 const CHARACTER_DESIGN_GROUP = 679;
 const MAX_WALK_LEGS = 60;
-// Route plans in one game tick, all bots together (a plan that finds no way can take most of a second).
+// Route planning in one game tick, all bots together: a search runs in slices of PLAN_SLICE tiles (a few ms each) and, once this
+// tick's share is spent, goes on next tick, so a plan that finds no way (up to 600 000 tiles, about 2 s at once) never holds a tick.
 const PLAN_MS_PER_TICK = 100;
+const PLAN_SLICE = 4000;
 const planning = { tick: -1, ms: 0 };
 const BANK_NOTE_VARBIT = 3958;
 const DOOR_RETRIES = 3;
@@ -154,22 +156,26 @@ class PlayerActions {
    * closed doors and gates on the way and replans when blocked. On another floor (`z`), or when no
    * walk gets there, it travels: the route joins the walking by the live game's stairs, ladders,
    * shortcuts, boats and other transports this player meets the requirements of (sdk.planTravel),
-   * and clicks each. Arrives within `tolerance` tiles, on floor `z` (default: this one).
+   * and clicks each. Arrives within `tolerance` tiles, on floor `z` (default: this one). With `teleports`, the route may start with
+   * a teleport this player can cast (a spell or home teleport, its levels met and its runes in the bag or from a worn staff; a rune pouch is not counted) when that is quicker; off by default.
+   * With `stopOnQuestion`, a door or gate whose click asks a question (Femi at the Tree Gnome Stronghold's gate) stops the walk with
+   * `dialogue`, as a transport's question does: answer it (navigateDialog), then walk on. Off by default: the walk closes it and goes another way.
    */
-  async walkTo(x, y, tolerance = 3, { timeoutTicks = 500, run, z } = {}) {
+  async walkTo(x, y, tolerance = 3, { timeoutTicks = 500, run, z, teleports = false, stopOnQuestion = false } = {}) {
     if (!Number.isFinite(x) || !Number.isFinite(y)) return fail("bad_args", `walkTo needs numeric coordinates, got (${x}, ${y})`);
     if (z !== undefined && (!Number.isInteger(z) || z < 0 || z > 3)) return fail("bad_args", `walkTo's z is a floor, 0-3, got ${z}`);
     const deadline = this.sdk.read.tick() + timeoutTicks;
     if (run !== undefined && this.sdk.read.getPlayer().running !== run) this.sdk.write.setRun(run);
     await this.dismissBlockingUI();
-    if (z !== undefined && z !== this.sdk.read.getPlayer().z) return this.#travel(x, y, z, tolerance, deadline);
-    const walked = await this.#walkOnFloor(x, y, tolerance, deadline);
+    if (teleports) return this.#travel(x, y, z ?? this.sdk.read.getPlayer().z, tolerance, deadline, { teleports, stopOnQuestion });
+    if (z !== undefined && z !== this.sdk.read.getPlayer().z) return this.#travel(x, y, z, tolerance, deadline, { stopOnQuestion });
+    const walked = await this.#walkOnFloor(x, y, tolerance, deadline, { stopOnQuestion });
     if (walked.success || !["cant_reach", "stuck"].includes(walked.reason)) return walked;
-    return this.#travel(x, y, this.sdk.read.getPlayer().z, tolerance, deadline);
+    return this.#travel(x, y, this.sdk.read.getPlayer().z, tolerance, deadline, { stopOnQuestion });
   }
 
   /** walkTo on this floor: the route planner, doors and gates opened on the way. */
-  async #walkOnFloor(x, y, tolerance, deadline) {
+  async #walkOnFloor(x, y, tolerance, deadline, { stopOnQuestion = false } = {}) {
     let doorTries = 0;
     for (let leg = 0; leg < MAX_WALK_LEGS; leg++) {
       const here = this.sdk.read.getPlayer();
@@ -193,6 +199,13 @@ class PlayerActions {
         }
         this.sdk.write.interactLoc(door.x, door.y, door.id, door.option);
         await this.sdk.actions.waitForSettle(20);
+        if (stopOnQuestion) {
+          const dialog = await this.#throughStatements();
+          if (dialog?.kind === "options") {
+            const name = this.sdk.read.getNearbyLoc(door.x, door.y, door.id)?.name ?? "The door";
+            return fail("dialogue", `${name} asks a question: answer it, then walk on`, { clicked: door, dialog });
+          }
+        }
         const beyond = route.waypoints[doorAt + 1] ?? route.waypoints[doorAt];
         this.sdk.write.walk(beyond.x, beyond.y);
         await this.sdk.actions.waitForSettle(30, beyond);
@@ -213,7 +226,27 @@ class PlayerActions {
    * walkTo by travel: sdk.planTravel's route, walked on each floor and its transports clicked. A
    * transport that does not take the player where the route says is routed around.
    */
-  async #travel(x, y, z, tolerance, deadline) {
+  /**
+   * queries.planTravel(x, y, z, options), the same answer, spread over game ticks: it searches a slice at a time and waits a tick
+   * whenever the bots' shared share of this tick is spent, so a long or failing search never stalls the game. Use it for any plan
+   * whose route may be long or not exist; a script waits for it as for any action.
+   */
+  async planRoute(x, y, z, options = {}) {
+    const generator = this.sdk[require("./Travel.PlayerSdk").PLANNING];
+    // An SDK without the generator form (a test double) plans at once, still within the tick's share.
+    const search = typeof generator === "function" ? generator.call(this.sdk, x, y, z, { ...options, slice: PLAN_SLICE })
+      : (function* (sdk) { return sdk.queries.planTravel(x, y, z, options); })(this.sdk);
+    for (;;) {
+      while (planning.tick === this.sdk.read.tick() && planning.ms >= PLAN_MS_PER_TICK) await this.sdk.actions.waitForTicks(1);
+      if (planning.tick !== this.sdk.read.tick()) Object.assign(planning, { tick: this.sdk.read.tick(), ms: 0 });
+      const started = Date.now();
+      const next = search.next();
+      planning.ms += Date.now() - started;
+      if (next.done) return next.value;
+    }
+  }
+
+  async #travel(x, y, z, tolerance, deadline, { teleports = false, stopOnQuestion = false } = {}) {
     const avoid = new Set();
     const legs = []; // what was taken, for the result
     const taken = new Set();
@@ -223,12 +256,8 @@ class PlayerActions {
       const here = at();
       if (here.z === z && chebyshev(here, { x, y }) <= tolerance) return done(ok(`Arrived at (${here.x}, ${here.y}, ${here.z})`, { x: here.x, y: here.y, z: here.z }));
       if (this.sdk.read.tick() >= deadline) return done(fail("timeout", `Travel timed out at (${here.x}, ${here.y}, ${here.z}), destination (${x}, ${y}, ${z})`));
-      // Plans run on the game thread and bots resume together: once this tick's plans have taken their share, wait a tick.
-      while (planning.tick === this.sdk.read.tick() && planning.ms >= PLAN_MS_PER_TICK) await this.sdk.actions.waitForTicks(1);
-      const started = Date.now();
-      const route = this.sdk.queries.planTravel(x, y, z, { avoid: [...avoid], exact: tolerance === 0 });
-      if (planning.tick !== this.sdk.read.tick()) Object.assign(planning, { tick: this.sdk.read.tick(), ms: 0 });
-      planning.ms += Date.now() - started;
+      // Plans run on the game thread and bots resume together: planRoute spreads each over ticks within their shared share.
+      const route = await this.planRoute(x, y, z, { avoid: [...avoid], exact: tolerance === 0, teleports });
       if (route.result === "needs-requirements") {
         return done(fail("needs_requirements", `The way to (${x}, ${y}, ${z}) needs: ${route.needs.map((need) => `${need.menu} (${need.unmet.join(", ")})`).join("; ")}`, { needs: route.needs }));
       }
@@ -236,7 +265,23 @@ class PlayerActions {
       // A walk the player is already at the end of is no step.
       const steps = route.legs.filter((leg) => leg.kind !== "walk" || !sameTile(leg.tiles.at(-1), here));
       const next = steps[0];
-      if (!steps.some((leg) => leg.kind === "transport")) {
+      if (next?.kind === "teleport") {
+        // Cast it from the spellbook, as a player clicks the spell, and wait to land near where it goes.
+        const { teleport } = next;
+        const from = at();
+        // A spell it cannot click (no such spell in the cache) is a teleport not taken: avoided, and the route planned without it.
+        try { this.sdk.write.spellOnTarget(teleport.name); } catch (error) {
+          legs.push({ teleport: teleport.name, to: teleport.to, landed: false, error: String(error?.message ?? error) });
+          avoid.add(next.key);
+          continue;
+        }
+        const landed = await this.#waitUntil(() => { const now = at(); return now.z === teleport.to.z && chebyshev(now, teleport.to) <= 10 && chebyshev(now, from) > 10; },
+          (teleport.ticks ?? 5) + 10);
+        legs.push({ teleport: teleport.name, to: teleport.to, landed: !!landed });
+        if (!landed) avoid.add(next.key);
+        continue;
+      }
+      if (!steps.some((leg) => leg.kind === "transport" || leg.kind === "teleport")) {
         // Only walking left: walk the planned tiles to the end, then see where that left us.
         for (const walk of steps) {
           const walked = await this.#walkTiles(walk.tiles, deadline);
@@ -260,7 +305,7 @@ class PlayerActions {
         continue;
       }
       taken.add(next.key);
-      const crossed = await this.#takeTransport(next, deadline);
+      const crossed = await this.#takeTransport(next, deadline, { stopOnQuestion });
       legs.push({ transport: next.transport.menu, ...(crossed.success ? {} : { failed: crossed.message }) });
       if (crossed.reason === "dialogue") return done(crossed);
       if (!crossed.success) avoid.add(next.key);
@@ -301,6 +346,17 @@ class PlayerActions {
     return fail("timeout", `Ran out of time walking to (${tiles[last].x}, ${tiles[last].y}, ${tiles[last].z})`);
   }
 
+  /** Click through what is only said (no choice to make) and return the question that follows, or null when none is asked. */
+  async #throughStatements() {
+    for (let i = 0; i < 10; i++) {
+      const dialog = this.sdk.read.getDialog();
+      if (!dialog || dialog.kind === "options") return dialog ?? null;
+      this.sdk.write.continueDialog();
+      await this.sdk.actions.waitForTicks(1);
+    }
+    return this.sdk.read.getDialog();
+  }
+
   /** waitForCondition, false on its timeout; a stop or abort still throws. */
   async #waitUntil(predicate, ticks) {
     try {
@@ -312,7 +368,7 @@ class PlayerActions {
   }
 
   /** Click a planned transport and wait to land near where it goes. */
-  async #takeTransport({ transport, arrive }, deadline) {
+  async #takeTransport({ transport, arrive }, deadline, { stopOnQuestion = false } = {}) {
     // A short hop (a door, a wall) lands on its one tile; longer rides (boats, stairs) land loosely.
     const from = { x: transport.from[0], y: transport.from[1], z: transport.from[2] };
     const reach = from.z === arrive.z && chebyshev(from, arrive) <= TRANSPORT_ARRIVE_REACH ? 0 : TRANSPORT_ARRIVE_REACH;
@@ -326,7 +382,8 @@ class PlayerActions {
       if (clicked.error) return fail("blocked", clicked.error);
       await this.#waitUntil(() => landed() || !!this.sdk.read.getDialog(), ride);
       if (landed()) return ok(`${clicked.option} ${clicked.name}`, { clicked });
-      const dialog = this.sdk.read.getDialog();
+      // With stopOnQuestion, what is only said first is clicked through, so a question after it (Femi's) stops the walk too.
+      const dialog = stopOnQuestion ? await this.#throughStatements() : this.sdk.read.getDialog();
       if (dialog?.kind === "options") return fail("dialogue", `${clicked.name} asks a question: answer it, then walk on`, { clicked, dialog });
       if (dialog) {
         await this.dismissBlockingUI();

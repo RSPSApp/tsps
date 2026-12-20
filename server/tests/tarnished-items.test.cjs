@@ -107,7 +107,11 @@ for (const [tarnished, noun, ...outcomes] of TABLES) {
         assert.equal(event.handled, true);
         assert.equal(f.inv.get(3)?.getId(), I[tarnished], "still tarnished until the tick ends");
         assert.equal(crafting(f), before);
+        const anims = [];
+        t.mock.method(f.p, "performAnimation", (a) => { anims.push(a.getId()); });
         tick();
+        // 243/930017: the polish tick plays human_fletching_single_no_items_silent (14415).
+        assert.deepEqual(anims, [14415]);
         assert.equal(f.inv.get(3)?.getId(), I[result], `${noun} roll ${edge} -> ${result}`);
         assert.equal(f.inv.get(3).getAmount(), 1);
         assert.equal(f.inv.contains(I[tarnished]), false);

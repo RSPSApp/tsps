@@ -43,8 +43,11 @@
  *   - The pedestal remains a shared world object; the statue, wall, entrances,
  *     temple NPCs/cutscene actors and open quest doors are player-local.
  *   - The four limb-door cutscenes are staged in the temple hall from the Wiki
- *     transcript and screenshots (no rsprox recording of their cameras/actors);
- *     their spoken lines remain the transcript's.
+ *     transcript and screenshots; their spoken lines remain the transcript's.
+ *     Recording 243/923317 now shows all four (right arm, left leg, left arm,
+ *     right leg doors): each rebuilds a private region and plays on plane 3 with
+ *     its own actor tiles and camera moves. Staging them from that recording is
+ *     not done yet.
  *   - The transcript dump has no refusal lines for locked doors or an unsolved
  *     barrier; short system messages are used. It also marks the Lazim/Zamorak/
  *     Icthlarin granite-chisel results and the "after choosing a head" variant as

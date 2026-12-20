@@ -241,7 +241,7 @@ export type NpcView = Tile & ActorUpdateView & {
   tint?: { startCycle: number; endCycle: number; hue: number; saturation: number; lightness: number; weight: number };
   /** Its walk step is sent as a crawl (half walking speed on the client). */
   crawl?: boolean;
-  /** false: a move this tick is re-added without the jump flag, so clients walk it (NPC.teleportInView). */
+  /** false: a move this tick is re-added without the jump flag, so clients walk it (NPC.teleportInView) or glide it (NPC.exactMove). */
   jump?: boolean;
   /** The boat/static ship this NPC stands on (its deck) rather than the main world. */
   worldView?: number;
@@ -2765,8 +2765,7 @@ export function resolveGameframeRoot(
   return STANDARD_GAMEFRAME_ROOTS.has(saved) ? saved : fallback;
 }
 
-// Minimap orbs: desktop `orbs`, and the mobile toplevel's own `orbs_osm`, laid out for the
-// mobile orb art (live's Android client mounts it at toplevel_osm:orbs).
+// The popout interface group (728): buttons for the desktop frame and for the mobile toplevel.
 export const POPOUT_GROUP_ID = 728;
 // popout:buttons (728:6), the desktop buttons: live enables op1 on its three right after the mount
 // (every rsprox capture, 227/02137.txt:3010). popout:osm_buttons (728:37) holds the mobile toplevel's,
@@ -2783,6 +2782,8 @@ function encodePopoutButtonEvents(): Buffer[] {
     encodeWidgetSetFlagsRange(POPOUT_OSM_BUTTONS_UID, 0, POPOUT_OSM_BUTTONS_LAST_SLOT, FIRST_OPTION_FLAG),
   ];
 }
+// Minimap orbs: desktop `orbs`, and the mobile toplevel's own `orbs_osm`, laid out for the
+// mobile orb art (live's Android client mounts it at toplevel_osm:orbs).
 export const ORBS_GROUP_ID = 160;
 export const MOBILE_ORBS_GROUP_ID = 897;
 

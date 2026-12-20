@@ -104,8 +104,13 @@ test("Ice Path: the ledge and the small gate lead onto the path and the bridge",
   click(player, 6455, 2838, 3804, 0, "Use");
   assert.deepEqual(at(player), [2838, 3803, 1]);
   player.setLocation(new core.Location(2855, 3810, 1));
+  player.setNeedsPlacement(false);
   click(player, 6462, 2853, 3810, 1, "Go-through");
-  assert.deepEqual(at(player), [2851, 3810, 2]);
+  assert.deepEqual(at(player), [2855, 3810, 1], "capture 8648-8656: no teleport on the click");
+  tick(player, 2);
+  assert.deepEqual(at(player), [2854, 3810, 1], "the squeeze walks the player west");
+  tick(player, 6);
+  assert.deepEqual(at(player), [2852, 3809, 2], "eight ticks after the click, on the bridge");
 });
 
 test("ice cave: Enter is refused while iced over, and moves the player once thawed", () => {
@@ -131,8 +136,9 @@ test("the troll child's first-time lines play as his dialogue on the first try a
   assert.deepEqual(at(player), [2837, 3738, 0], "Wiki: \"Enter the Ice Gate once more to squeeze through it.\"");
   playThrough(player);
   click(player, gate, loc.getX(), loc.getY(), 0, "Go-through");
-  assert.deepEqual(at(player), [2843, 3736, 0]);
   assert.equal(player.log.messages.at(-1), "You squeeze through the large icy bars of the gate.");
+  tick(player, 4);
+  assert.deepEqual(at(player), [2839, 3738, 0], "capture 8035-8040: walked through the bars, not teleported past them");
 });
 
 test("Eblis' list of what he still needs shows the amounts", () => {
@@ -259,6 +265,8 @@ test("the bandit chest's trap: a failed lock snaps the lockpick, hits and may po
   Math.random = () => 0.4; // fails the first lock (about 0.36 at Thieving 53), 2 damage, poisoned
   try {
     assert.equal(MultiChatboxPrompt.handleInterfaceActionClick({ player, buttonId: MultiChatboxPrompt.OPTIONS_WIDGET_ID, groupId: 219, slot: 1 }), true);
+    assert.equal(player.log.messages.at(-1), "You attempt to pick the first lock...", "capture 243/930043 tick 3563: the attempt line on the click, the lock a tick on");
+    tick(player, 1);
   } finally {
     Math.random = random;
   }
@@ -309,8 +317,10 @@ function raiseDamisByRing(player) {
   player.setAttribute("desert-treasure-i:rasolo", 3);
   player.getEquipment().setItem(core.Equipment.RING_SLOT, new core.Item(core.ItemIdentifiers.RING_OF_VISIBILITY, 1));
   player.getEquipment().refreshItems();
+  assert.equal(ownNpc(player, core.NpcIdentifiers.DAMIS), null, "capture 3959-3971: the voice first");
+  tick(player, 12);
   const first = ownNpc(player, core.NpcIdentifiers.DAMIS);
-  assert.ok(first, "the ring put on in his area raises Damis");
+  assert.ok(first, "the ring put on in his area raises Damis, twelve ticks after the voice");
   return first;
 }
 
@@ -321,27 +331,40 @@ function kill(npc, player) {
   assert.equal(npc.isDyingFunction(), true);
 }
 
-test("Damis: logging out while his first form dies takes the second form away too", () => {
-  core.RegionManager.loadMapFiles(2724, 5080);
-  const player = actor(11, 2724, 5083, 0);
-  kill(raiseDamisByRing(player), player);
-  const second = ownNpc(player, core.NpcIdentifiers.DAMIS_2);
-  assert.ok(second, "the second form stands while the first dies");
-  // `isDying` is a field, not a method: calling it here used to throw and leave the second form behind.
+/** The first form's last hitpoint: it becomes the second form where it stands (capture 243/930043 ticks 4021-4022: no death, the transform the tick after the hit). */
+function breakArmour(first, player) {
+  first.getCombat().addDamage(player, first.getHitpoints());
+  first.setHitpoints(0);
+  assert.ok(!first.isDyingFunction(), "no death animation");
+  assert.equal(first.getId(), core.NpcIdentifiers.DAMIS, "still the first form on the hit's tick");
+  assert.equal(first.getHitpoints(), first.getMaxHitpoints(), "with full hitpoints");
+  tick(player, 1);
+  assert.equal(first.getId(), core.NpcIdentifiers.DAMIS_2, "the second form, in place, the tick after");
+  return first;
+}
+
+test("Damis: his first form becomes the second where it stands, and logging out takes it away", () => {
+  core.RegionManager.loadMapFiles(2734, 5080);
+  const player = actor(11, 2734, 5083, 0);
+  const first = raiseDamisByRing(player);
+  const where = at(first);
+  const second = breakArmour(first, player);
+  assert.deepEqual(at(second), where);
+  assert.equal(ownNpc(player, core.NpcIdentifiers.DAMIS_2), second);
+  assert.equal(player.getAttribute("desert-treasure-i:damis-first-killed"), 1);
   PluginManager.emitPlayerLogout({ player, username: player.getUsername() });
   tick(player, 15);
   assert.equal(second.isRegistered(), false, "the second form went with the player");
   assert.equal(ownNpc(player, core.NpcIdentifiers.DAMIS_2), null);
 });
 
-test("Damis: nothing new rises in his place while a form is dying", () => {
-  core.RegionManager.loadMapFiles(2724, 5080);
-  const player = actor(11, 2724, 5083, 0);
-  kill(raiseDamisByRing(player), player);
-  const second = ownNpc(player, core.NpcIdentifiers.DAMIS_2);
-  assert.ok(second);
-  player.getEquipment().refreshItems(); // a gear change while the first form dies
-  assert.equal(ownNpc(player, core.NpcIdentifiers.DAMIS, true), null, "no fresh first form while it dies");
+test("Damis: nothing new rises in his place while his second form stands or dies", () => {
+  core.RegionManager.loadMapFiles(2734, 5080);
+  const player = actor(11, 2734, 5083, 0);
+  const second = breakArmour(raiseDamisByRing(player), player);
+  player.getEquipment().refreshItems(); // a gear change while the second form stands
+  tick(player, 12);
+  assert.equal(ownNpc(player, core.NpcIdentifiers.DAMIS, true), null, "no fresh first form");
   kill(second, player);
   player.getEquipment().refreshItems(); // and while the second form dies
   const standing = [];

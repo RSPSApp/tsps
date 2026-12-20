@@ -7,6 +7,7 @@ import { WeaponInterfaces } from "./WeaponInterfaces";
 import { BOW_OF_FAERDHINEN_IDS, CRYSTAL_BOW_ALL_WEAPON_IDS } from "./ranged/CrystalBow";
 import { ItemIdentifiers } from "../../../util/ItemIdentifiers";
 import type { AttackTypeName } from "../../definition/ItemDefinition";
+import { ItemDefinition } from "../../definition/ItemDefinition";
 
 /** FightType bonus types (stab 0 ... range 4) by the names item data uses. */
 const ATTACK_TYPE_NAMES: AttackTypeName[] = ["stab", "slash", "crush", "magic", "range"];
@@ -152,14 +153,33 @@ export class WeaponProfiles {
      * weapon's Longrange style adds 2 tiles, and nothing reaches past 10 (Wiki: Attack range).
      */
     public static attackDistance(player: Player, fallback: number): number {
-        const weapon = this.equippedWeapon(player);
-        const cacheRange = weapon.getId() > 0 ? weapon.getDefinition().getAttackRange() : -1;
-        const range = ItemAliases.lookup(this.byItem, weapon.getId())?.attackDistance
-            ?? (cacheRange > 0 ? cacheRange : undefined)
-            ?? this.byWeapon.get(player.getWeapon())?.attackDistance
-            ?? fallback;
+        const range = this.itemAttackDistance(this.equippedWeapon(player).getId(), player.getWeapon(), fallback);
         const longRange = this.isLongRange(player, this.get(player));
         return Math.min(MAX_ATTACK_RANGE, range + (longRange ? LONGRANGE_EXTRA_TILES : 0));
+    }
+
+    /**
+     * An item's ranged reach before its Longrange style, as attackDistance finds it for the wielder: a profile registered for the
+     * item, the cache's range, the weapon type's profile, then `fallback` (capped at 10). The player SDK reads it for an item not worn.
+     */
+    public static itemAttackDistance(itemId: number, weapon: WeaponInterfaces | undefined, fallback: number): number {
+        const cacheRange = itemId > 0 ? ItemDefinition.forId(itemId)?.getAttackRange() ?? -1 : -1;
+        const range = ItemAliases.lookup(this.byItem, itemId)?.attackDistance
+            ?? (cacheRange > 0 ? cacheRange : undefined)
+            ?? (weapon ? this.byWeapon.get(weapon)?.attackDistance : undefined)
+            ?? fallback;
+        return Math.min(MAX_ATTACK_RANGE, range);
+    }
+
+    /**
+     * An item's reach on its Longrange style, as attackDistance finds it for the wielder: `distance` plus Longrange's 2 tiles (capped
+     * at 10) when the item's profile, as get merges it, has a Longrange fight type; `distance` when it has none (the salamanders).
+     */
+    public static itemLongRangeDistance(itemId: number, weapon: WeaponInterfaces | undefined, distance: number): number {
+        const weaponProfile = weapon ? this.byWeapon.get(weapon) : undefined;
+        const itemProfile = ItemAliases.lookup(this.byItem, itemId);
+        const profile = itemProfile ? { ...weaponProfile, ...itemProfile } : weaponProfile;
+        return profile?.longRangeFightType != null ? Math.min(MAX_ATTACK_RANGE, distance + LONGRANGE_EXTRA_TILES) : distance;
     }
 
     /** Melee reach: a profile's (halberds), or `fallback`. */

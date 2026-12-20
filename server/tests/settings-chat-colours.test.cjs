@@ -86,7 +86,7 @@ function allSettings() {
     onInterfaceActionButton: (id, handler) => ids(id).forEach((one) => buttons.set(one, handler)),
     onPlayerLogin: (handler) => logins.push(handler),
     onCustomEvent: (name, handler) => events.set(name, handler),
-    core: { CacheDefinitions, orbsGroupFor: require('../dist/net/protocol/ClientProtocol').orbsGroupFor },
+    core: { CacheDefinitions, PlayerRights: require('../dist/game/model/rights/PlayerRights').PlayerRights, orbsGroupFor: require('../dist/net/protocol/ClientProtocol').orbsGroupFor },
   };
   Settings.register(new Proxy(api, { get: (target, prop) => (prop in target ? target[prop] : () => {}) }));
   const attributes = new Map();

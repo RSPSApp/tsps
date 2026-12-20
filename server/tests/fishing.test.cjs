@@ -423,8 +423,9 @@ test("the infernal harpoon cooks a third of its catch, runs on 5,000 charges and
   assert.equal(Guild.invisibleBoost({ getLocation: () => new Location(...Guild.OUTSIDE, 0) }), 0);
   assert.equal(Guild.invisibleBoost({ getLocation: () => new Location(...Guild.INSIDE, 0) }), 7);
 
-  // A dragon harpoon recharges an uncharged one.
-  const recharge = itemOnItem.find(([a, b]) => a === "Dragon harpoon" && b === "Infernal harpoon (uncharged)")[2];
+  // A dragon harpoon recharges an uncharged one (InfernalTools.js registers an any-item handler).
+  const recharge = (event) => itemOnItem.filter(([handler]) => typeof handler === "function")
+    .forEach(([handler]) => event.handled || handler(event));
   const owner = player({ inventory: [I.DRAGON_HARPOON, I.INFERNAL_HARPOON_UNCHARGED_] });
   recharge(use(owner));
   assert.deepEqual(owner.items.map((item) => item.getId()), [I.INFERNAL_HARPOON]);
@@ -2641,7 +2642,7 @@ test("stripy feathers lure rainbow fish: 38 Fishing, 80 XP, members, before plai
       assert.equal(amount(last, I.RAW_RAINBOW_FISH), 1);
       assert.equal(amount(last, I.STRIPY_FEATHER), 0);
       ticks(5);
-      assert.equal(last.statements[0].getDialogues().get(0).getText(), "You don't have any feathers left.");
+      assert.equal(last.statements[0].getDialogues().get(0).getText(), "You don't have any suitable feathers left.");
       assert.equal(amount(last, I.RAW_RAINBOW_FISH) + amount(last, I.RAW_TROUT) + amount(last, I.RAW_SALMON), 1);
       assert.equal(amount(last, I.FEATHER), 5);
       start(last, pool, "Lure");
@@ -2674,7 +2675,7 @@ test("stripy feathers lure rainbow fish: 38 Fishing, 80 XP, members, before plai
       freeWorld(() => {
         const free = fisher({ items: [[I.FLY_FISHING_ROD], [I.STRIPY_FEATHER, 5]] });
         start(free, spot(N.ROD_FISHING_SPOT_10, 45), "Lure");
-        assert.equal(free.statements[0].getDialogues().get(0).getText(), "You don't have any feathers left.");
+        assert.equal(free.statements[0].getDialogues().get(0).getText(), "You don't have any suitable feathers left.");
         const both = fisher({ items: [[I.FLY_FISHING_ROD], [I.FEATHER, 5], [I.STRIPY_FEATHER, 5]] });
         start(both, spot(N.ROD_FISHING_SPOT_10, 46), "Lure");
         ticks(4);

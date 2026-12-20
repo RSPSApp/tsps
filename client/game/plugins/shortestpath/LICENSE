@@ -1,7 +1,9 @@
 This directory is a TypeScript port of Shortest Path, a RuneLite plugin hub plugin by Skretzo and
 contributors: https://github.com/Skretzo/shortest-path, release v1.22.5
-(commit 142e73e2a5f840bb16e227e564a036156f4cfc77). Its transport TSVs and item-variations.tsv are
-copied unchanged into client/public/shortestpath/. It is distributed under the BSD 2-Clause
+(commit 142e73e2a5f840bb16e227e564a036156f4cfc77). The optional A* search adapts the routing model described in
+Skretzo/shortest-path v1.23.3 (commit 3db1ae8cfb91b4a4eea0dfa1eee48df3eb10b6f9).
+Its transport TSVs and item-variations.tsv are
+copied unchanged into assets/. It is distributed under the BSD 2-Clause
 licence below, as upstream's LICENSE file gives it.
 
 server/scripts/export-collision-map.cjs keeps the door exclusions and the door and floor rules of

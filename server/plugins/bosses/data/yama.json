@@ -1209,7 +1209,7 @@
     ]
   },
   "challengeLines": {
-    "about": "Captured (2 recordings: 4 of the 6 Challenge clicks after a result): clicking Challenge after a fight, the throne says one line of the Wiki's after-battle list for that result (the Wiki: 'can appear as an overhead quote if Yama is challenged') as an overhead and a chat head without a continue button, and the fight starts the tick after. Not every time: `share` is 4 of 6. The lists are the Wiki's (Transcript:Yama); no public recording has a line after a result. A private sample had a death draw from the escaped list; that is not followed (the Wiki says the defeated list). The escaped list's last Wiki line (only for a player who has won many times) is left out.",
+    "about": "Captured (rev 243 recordings 940001-940004: 6 of the 9 Challenge clicks after a result): clicking Challenge after a fight, the throne says one line of the Wiki's after-battle list for that result (the Wiki: 'can appear as an overhead quote if Yama is challenged') as an overhead and a chat head without a continue button, and the fight starts the tick after. Not every time: `share` is 6 of 9 (0.67). The lists are the Wiki's (Transcript:Yama); rev 243 recordings 940001-940004 have lines after a result (940001:2609, 940003:666, 940004:113). A death draws from the escaped list, not the Wiki's defeated one (rev 243 recordings: a death, then the next Challenge said 'Back for more? Well, you can always escape again I suppose.'; a private sample did the same), so `defeated` names the escaped list. The Talk-to after-battle variant for a death is separate. The victorious list's 'how you would find these bouts' is the recordings' wording. The escaped list's last Wiki line (only for a player who has won many times) is left out.",
     "share": 0.67,
     "closeTicks": 2,
     "expression": 2,
@@ -1219,7 +1219,7 @@
       "A victory earned. But there is room for improvement, is there not?",
       "Here we go again. I suppose it is entertaining watching you desperately guzzle potions, at the very least.",
       "I must once again commend your strategy. Employing tactics so boring that they put your opponents to sleep is very novel.",
-      "Back again I see. I can see how you find these bouts exhilarating, being such a feeble opponent.",
+      "Back again I see. I can see how you would find these bouts exhilarating, being such a feeble opponent.",
       "Your willingness to wager your soul continues to surprise. I suppose you think of it even less worth than I do.",
       "Honestly, I expected more. That it takes you as long as it does to defeat my inhibited form is rather embarrassing.",
       "You look happy with yourself. How endearing.",
@@ -1238,15 +1238,7 @@
       "A well executed retreat. You must be very practiced.",
       "There is no shame in defeat. There is plenty to be found in your cowardice, however."
     ],
-    "defeated": [
-      "Don't let a single defeat set you back. You could have so many more.",
-      "My treasury remains over capacity. And here I was hoping to be relieved of some of its contents.",
-      "What a shame for our last bout to have ended that way! Maybe you will do better next time.",
-      "Back after being defeated so quickly? I suppose what you lack in skill you make up for with perseverance.",
-      "Some losses are unavoidable. Yours, of course, was not.",
-      "Your donation is greatly appreciated.",
-      "Defeat finds you. Of course, that is hardly unexpected."
-    ]
+    "defeated": "escaped"
   },
   "burn": {
     "about": "Captured (one burn, tick 280): set alight on the tick after the rock lands, 1 damage at once and every 4 ticks, 11 hits for a burn of 10, the varbit counting down from 10 at the second hit to 0 on the last; the hitsplat is type 74 (not the plain 16). The others' id 75 is a guess.",
@@ -1569,12 +1561,13 @@
       }
     },
     "streak": {
-      "about": "Captured (rsprox 20261209, 4 kills, 28 sets): a set is 6 to 9 streaks on distinct rows, each from the west or east end of its row (lanes: the row, the west start tile, the east start tile, null where never seen in 28 sets). A streak is lit at its start tile for 3 ticks, then moves 2 tiles a tick from half a tick after the last (the first tile a tick on is lit at 30 cycles alone, then 15 and 30 each tick: vfx_fire_wall_01) to the tile before the far start. Phase 1 has one set, phase 2 a second one 6 ticks after the first. Walking through is safe; standing in one burns and binds (Wiki). Damage 17 to 20 (captured: 20, 18, 17; the wave's range is the estimate) and the bind 3 ticks (a player's report; the first step comes 3 ticks after the hit, 3 of 3 live and 3 of 3 here).",
+      "about": "Captured (rsprox 20261209, 4 kills, 28 sets): a set is 5 to 10 streaks on distinct rows (6 to 9 in those 28; four rev 243 recordings' 54 sets add one of 5 and one of 10; `countWeights` is their count of each size: 5 x1, 6 x6, 7 x18, 8 x15, 9 x13, 10 x1), each from the west or east end of its row (lanes: the row, the west start tile, the east start tile, null where never seen in 28 sets). A streak is lit at its start tile for 3 ticks, then moves 2 tiles a tick from half a tick after the last (the first tile a tick on is lit at 30 cycles alone, then 15 and 30 each tick: vfx_fire_wall_01) to the tile before the far start. Phase 1 has one set, phase 2 a second one 6 ticks after the first. Walking through is safe; standing in one burns and binds (Wiki). Damage 17 to 20 (captured: 20, 18, 17; the wave's range is the estimate) and the bind 3 ticks (a player's report; the first step comes 3 ticks after the hit, 3 of 3 live and 3 of 3 here).",
       "spot": 3267,
       "message": "<col=ff0000>You've been seared to the ground!</col>",
       "hitAnim": 3170,
       "leadTicks": 9,
-      "count": [6, 9],
+      "count": [5, 10],
+      "countWeights": {"5": 1, "6": 6, "7": 18, "8": 15, "9": 13, "10": 1},
       "sets": {
         "1": 1,
         "2": 2
@@ -1614,7 +1607,7 @@
     }
   },
   "transition": {
-    "about": "Captured: at the next attack after a threshold Yama says one of his lines, 12147 with spot 3276; the fall starts two ticks later (12149), the HUD and glyphs go at four with a fade, and at six the player lands by the stepping stones (12152, spot 3275 in slot 5) and the Judge appears. The way back: the Judge's death animation starts the tick after the killing hit, Yama returns 5 ticks on, the fall (with its fade, the minimap two ticks later) 6 on, the landing 9 on, then the HUD 3 ticks after that.",
+    "about": "Captured: at the next attack after a threshold Yama says one of his lines, 12147 with spot 3276; the fall starts two ticks later (12149), the HUD and glyphs go at four with a fade, and at six the player lands by the stepping stones (12152, spot 3275 in slot 5) and the Judge appears. The way back: the Judge's death animation starts the tick after the killing hit, Yama returns 5 ticks on, the fall (with its fade, the minimap two ticks later) 6 on, the landing 9 on, then the HUD 3 ticks after that. The landing is a random tile within `returnSpread` of `returnTo` (rev 243 recordings: 10 of 10 returns within 1 of (1503, 10086), 7 different tiles).",
     "anim": 12147,
     "spot": 3276,
     "fallTicks": 2,
@@ -1651,10 +1644,11 @@
     "phaseVarbit": 16550,
     "damageVarbit": 16549,
     "returnTo": [
-      1504,
+      1503,
       10086,
       0
     ],
+    "returnSpread": 1,
     "yamaReturn": [
       1501,
       10076,
@@ -1662,7 +1656,7 @@
     ]
   },
   "judge": {
-    "about": "Captured: the Judge at the corridor's far end, praying Melee and Missiles (head icon 7; 6 is Missiles and Magic), casting (69) every 4 ticks while the player crosses: two fire surges at its end walk a tile a tick down the corridor (up to 30, Wiki; spot 1466). On the platform it throws a fireball at the player's tile every 5 ticks (about 20 there, 13-18 to itself if it lands under it, Wiki) and the cavern shakes on its 5th and 10th cast (5-7; the Wiki has the second around the 13th). Hits on it always land at their max (Wiki).",
+    "about": "Captured: the Judge at the corridor's far end, praying Melee and Missiles (head icon 7; 6 is Missiles and Magic), casting (69) every 4 ticks while the player crosses: two fire surges at its end walk a tile a tick down the corridor (up to 30, Wiki; spot 1466). On the platform it throws a fireball at the player's tile every 5 ticks (about 20 there, 13-18 to itself if it lands under it, Wiki). It is one clock (rev 243 recordings, 84 of 84 casts in 10 phases): the next cast 4 ticks after a surge cast, 5 after a fireball, a fireball when the player ends the due tick at y 10094 or more (`platformY`: a fireball live at (1479, 10094), 940001:2288) and the cavern shakes on its 5th and 10th cast (5-7; the Wiki has the second around the 13th). Hits on it always land at their max (Wiki).",
     "npc": 14180,
     "tile": [
       1478,
@@ -1699,7 +1693,7 @@
       "id": 12,
       "width": 70
     },
-    "platformY": 10096,
+    "platformY": 10094,
     "fireball": {
       "warnSpot": 1446,
       "warnDelay": 30,

@@ -93,6 +93,6 @@ test("Duradel's notes stay when their Slayer XP can't land, but still unlock at 
 
   p.getSkillManager().setExperience(core.Skill.SLAYER, SkillManager.MAX_EXPERIENCE);
   readNotes({ player: p, itemId: NOTES, option: "Read" });
-  assert.equal(p.getInventory().getAmount(NOTES), 0, "at the cap they are read for the unlock");
+  assert.equal(p.getInventory().getAmount(NOTES), 1, "at the cap they are read for the unlock, and kept");
   assert.equal(p.getAttribute(READ), 1);
 });

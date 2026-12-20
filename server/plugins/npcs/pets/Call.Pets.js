@@ -21,6 +21,10 @@ function callFollower(event) {
   const npc = player.getAttribute(services.currentAttribute);
   if (!npc || !npc.isRegistered() || !npc.isPet() || npc.getOwner() !== player
       || !services.getPetByNpcId(npc.getId()) || api.core.World.getRemoveNPCQueue().includes(npc)) {
+    // `follower:call` { player, handled }: a follower that is not a pet (a quest's companion) answers it.
+    const other = { player, handled: false };
+    api.emitCustomEvent("follower:call", other);
+    if (other.handled) return;
     player.sendMessage("You do not have a follower.");
     return;
   }

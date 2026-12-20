@@ -29,7 +29,7 @@ function newWidgets() {
   };
 }
 
-/** Forgets what a group's widgets held (its mount went away, or was mounted afresh). */
+/** Forgets what a group's widgets held (its mount went away: the client unloads it). */
 function clearGroup(widgets, state, group) {
   for (const map of [widgets.text, widgets.actions, widgets.colour, widgets.model, widgets.position, widgets.angle, widgets.rotateSpeed,
     widgets.flags, widgets.npcHead, widgets.animation, state.widgetItems, state.hidden]) {
@@ -97,9 +97,17 @@ function apply(state, frame, tick = 0) {
     case OP.WIDGET_SET_ROOT: widgets.root = p.readUInt16BE(0); break;
     case OP.WIDGET_OPEN_SUB: {
       const target = p.readInt32BE(0), group = p.readUInt16BE(4), type = p[6];
-      for (const [mounted, mount] of widgets.mounts) if (mount.targetUid === target || mounted === group) { widgets.mounts.delete(mounted); clearGroup(widgets, state, mounted); }
+      for (const [mounted, mount] of widgets.mounts) {
+        // Reopened in place (the same group at the same target): the client keeps it loaded (WidgetManager.openSubInterface closes
+        // the old mount without unloading it), so what was just sent to it stays (a second diary row clicked while the journal is open).
+        // Lines the new text did not overwrite stay too, as sent: a reader takes the count the client is given (the diary journal: varp
+        // 334, script 6845's second argument), not every line that has text.
+        if (mounted === group && mount.targetUid === target) continue;
+        if (mount.targetUid === target || mounted === group) { widgets.mounts.delete(mounted); clearGroup(widgets, state, mounted); }
+      }
       widgets.mounts.set(group, { targetUid: target, type });
-      clearGroup(widgets, state, group);
+      // Opening keeps what was sent to the group before it opened (the diary journal's lines): if_settext loads a group
+      // and opening it does not reload it; only a close unloads it (client WidgetManager.closeSubInterface).
       // The packet also carries the varps and varbits the interface opens with, and widgets to hide.
       const varps = readPairs(p, 7, true);
       const bits = readPairs(p, varps.next, true);

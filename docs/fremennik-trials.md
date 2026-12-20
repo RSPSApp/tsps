@@ -453,9 +453,11 @@ Live (rsprox 1002236 rev 242 t8254-9696; 1001646 rev 241 t2279-2722):
   Ours: the name patterns stand in for the Wiki's item classes; a rune pouch is not inspected.
 - **Arena** (an `Area`, 2641-2673 x 10064-10100 plane 2, the cache's walkable room plus a tile):
   dropping says "You cannot drop items in this area." (1001646 t2291) and keeps the item.
-- **Koschei comes** 24-55 ticks after the player enters, walking or not (1002236 24, 1001646 52, 1002313 55
-  with the player walking throughout; ours: any tick in that range), on a free tile next to the player
-  (diagonal in 1002236 and 1001646, north in 1002313), facing south, owner-only,
+- **Koschei comes** 24-65 ticks after the player enters, walking or not (1002236 24, rsprox 243/923876 48,
+  1001646 52, 1002313 55 with the player walking throughout, 242/920001 62, 243/922958 65 standing still; ours:
+  any tick in that range), on a free tile within 2 of the player (adjacent in 1002236, 1001646, 1002313 and
+  243/922958; 2 tiles from a standing player in 242/920001 and 243/923876; ours: any of the 24 tiles alike, inferred
+  from those six), facing south, owner-only,
   with a random overhead from the data's random list, smokepuff 86 + area sound 1930 (range 10)
   on his tile, varbit 14192 = 7 and the NPC hint arrow. He attacks first (t8415).
 - **Forms**: one NPC. At 0 HP (onNpcBeforeDeath, preventDeath) the player is locked (varbit

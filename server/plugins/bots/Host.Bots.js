@@ -66,6 +66,57 @@ function scriptById(id) {
   return script;
 }
 
+// The world's default for a PvP bot's retreat teleport chance ("Bots:retreatTeleportChance", docs/world-configuration.md).
+// A script never reads world config, so the host fills it into an empty `retreatChance` parameter when it hands a running
+// script its parameters; a bot's own `retreatChance` wins. The filled value is never stored as the bot's parameter (the
+// bot's `bots:params` keep only what it was given, so describe, setParams and a draft's re-assign see it empty), and a
+// change to the setting reaches running bots on the next tick (refreshWorldDefaults).
+const RETREAT_CHANCE_CONFIG = "Bots:retreatTeleportChance";
+const { DEFAULT_RETREAT_TELEPORT_CHANCE: DEFAULT_RETREAT_CHANCE } = require("./bot-scripts/pvp/PvpDefensiveActionNode.BotScripts");
+
+/** The world's retreat teleport chance: its setting when that is a whole percentage, else the default. */
+function worldRetreatChance() {
+  const chance = host.api?.getPluginConfig?.(RETREAT_CHANCE_CONFIG);
+  return Number.isInteger(chance) && chance >= 0 && chance <= 100 ? chance : DEFAULT_RETREAT_CHANCE;
+}
+
+/** Whether a script takes world defaults its bot's `params` leave empty. */
+const takesWorldDefaults = (script, params) => Object.hasOwn(script?.params ?? {}, "retreatChance") && (params?.retreatChance === undefined || params?.retreatChance === null);
+
+/** `params` (resolved) with the world's defaults filled in where the script takes them and the bot gave none. */
+function withWorldDefaults(script, params) {
+  if (!params || !takesWorldDefaults(script, params)) return params;
+  return { ...params, retreatChance: worldRetreatChance() };
+}
+
+/** What a bot's script runs with: its own parameters (`bots:params`) and the world's defaults where those are empty. */
+const runParams = (script) => (player) => withWorldDefaults(script, player.getAttribute?.(PARAMS_ATTRIBUTE) ?? {});
+
+/** The parameters a bot's running script is handed now: what the director's pick plays with, else the bot's own; world defaults filled. */
+function paramsOf(entry) {
+  if (entry.playing) return withWorldDefaults(scriptById(entry.playing.script), entry.playing.params);
+  return runParams(entry.script)(entry.player);
+}
+
+/**
+ * Once per tick: when the world's setting changed, the running scripts of bots whose own `retreatChance` is empty take the new
+ * value live (a script that takes no live parameters gets it at its next start).
+ */
+function refreshWorldDefaults(entries) {
+  const chance = worldRetreatChance();
+  if (host.worldRetreatChance === undefined) host.worldRetreatChance = chance;
+  if (chance === host.worldRetreatChance) return;
+  host.worldRetreatChance = chance;
+  const { applyLiveParams } = require("../player-sdk/Script.PlayerSdk");
+  const Runner = require("../player-sdk/Runner.PlayerSdk");
+  for (const entry of entries) {
+    const script = entry.playing ? scriptById(entry.playing.script) : entry.script;
+    const own = entry.playing ? entry.playing.params : entry.player?.getAttribute?.(PARAMS_ATTRIBUTE) ?? {};
+    if (!takesWorldDefaults(script, own)) continue;
+    applyLiveParams(Runner.current(entry.username), withWorldDefaults(script, own));
+  }
+}
+
 function createSdk(options) {
   return require("../player-sdk/PlayerSdk.plugin").createSdk(options);
 }
@@ -101,12 +152,12 @@ function newEntry(player, script, params, { home, source, setup }) {
     state.pvp.phase = "seeking";
     state.pvp.nextActionAt = Date.now();
   }
-  script.prepare?.({ state, params });
+  script.prepare?.({ state, params: withWorldDefaults(script, params) });
   player.setAttribute(PARAMS_ATTRIBUTE, params);
   // A bot with an `owner` (follow_player) belongs to that player: sdk.admin.owner, its kills' blood money.
   player.setAttribute(ATTR_BOT_OWNER, typeof params.owner === "string" && params.owner ? params.owner : null);
   const entry = {
-    player, username, state, script, action: script.style === "director" ? null : scriptAction(script, createSdk),
+    player, username, state, script, action: script.style === "director" ? null : scriptAction(script, createSdk, { params: runParams(script) }),
     source, setup, deployedAt: Date.now(), held: null, ready: false, playing: null,
   };
   host.entries.set(username, entry);
@@ -144,9 +195,9 @@ function directNext(entry, nowMs) {
   const params = resolveParams(child, pick.params ?? {});
   clearAllBehaviorStates(entry.state);
   setMode(entry.state, child);
-  child.prepare?.({ state: entry.state, params });
+  child.prepare?.({ state: entry.state, params: withWorldDefaults(child, params) });
   child.enter?.({ player: ClientQueries.handleOf(entry.player), state: entry.state });
-  entry.action = scriptAction(child, createSdk, { params });
+  entry.action = scriptAction(child, createSdk, { params: () => withWorldDefaults(child, params) });
   entry.playing = { script: child.id, params, label: pick.label ?? child.name, since: nowMs, until: nowMs + (pick.forMs ?? Infinity) };
 }
 
@@ -294,11 +345,11 @@ function assign(username, scriptId, params = {}) {
   if (entry.state.pvp) entry.state.pvp.restockAt = null;
   entry.script = script;
   entry.player.setAttribute(PARAMS_ATTRIBUTE, resolveParams(script, params));
-  entry.action = script.style === "director" ? null : scriptAction(script, createSdk);
+  entry.action = script.style === "director" ? null : scriptAction(script, createSdk, { params: runParams(script) });
   entry.playing = null;
   clearAllBehaviorStates(entry.state);
   setMode(entry.state, script);
-  script.prepare?.({ state: entry.state, params: entry.player.getAttribute(PARAMS_ATTRIBUTE) });
+  script.prepare?.({ state: entry.state, params: withWorldDefaults(script, entry.player.getAttribute(PARAMS_ATTRIBUTE)) });
   if (entry.ready) rememberLoadout(entry);
   return entry;
 }
@@ -449,6 +500,7 @@ function tickAll() {
   const nowMs = Date.now();
   const entries = entryList();
   require("./Briefing.Bots").refresh(entries, (args) => require("./Control.Bots").actions.params(args));
+  refreshWorldDefaults(entries);
   // A client sees every tick whether or not its player acts: the scene remembers health bars and who faced whom.
   const scenes = require("../player-sdk/ClientScene.PlayerSdk");
   for (const entry of entries) if (entry.player) scenes.clientScene(host.api.core, entry.player);
@@ -469,6 +521,6 @@ function onLogout({ player }) {
 
 module.exports = {
   setupPlans, onDefeated, onIncomingAttack,
-  host, startHost, startWorld, noteRun, deploy, assign, remove, entryOf, entryList, scriptById, scripts, refreshScripts, onLogout, tickAll, turn, directNext,
+  host, startHost, startWorld, noteRun, deploy, assign, remove, entryOf, entryList, scriptById, scripts, refreshScripts, withWorldDefaults, refreshWorldDefaults, paramsOf, RETREAT_CHANCE_CONFIG, DEFAULT_RETREAT_CHANCE, onLogout, tickAll, turn, directNext,
   BEHAVIOR_MODE,
 };

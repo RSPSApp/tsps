@@ -3,15 +3,18 @@
  * special, data specials.freeze / specials.storm.
  *
  * Weapon Freeze (Full Moon):
- * - 2: three ice blocks rise at the same tiles every time; a stand-in plays the Moon's spell, and
- *   the Moon itself is hidden (pmoon_boss_hide_npc) until it has left at 8.
+ * - 0: the focus becomes the target block's index, which lights the glyph under that block (each
+ *   block's floor loc is a multiloc on pmoon_boss_current_focus).
+ * - 2: three ice blocks rise at the same tiles every time, each on a solid floor loc; a stand-in
+ *   plays the Moon's spell, and the Moon itself is hidden (pmoon_boss_hide_npc) until it has left at 8.
  * - 4: "Your weapon freezes over. You're forced to let go!" - the weapon leaves the player's hands
- *   (pmoon_boss_blue_wearprevent) into one random block (pmoon_boss_icicle_state glows it); no weapon
- *   at all costs 3-15 instead (Wiki); a projectile marks the block. The Moon fades at 6 and
+ *   (pmoon_boss_blue_wearprevent) into the target block; no weapon at all costs 3-15 instead
+ *   (Wiki); a projectile marks the block, which glows (animation 11031) as it lands. The Moon fades at 6 and
  *   leaves at 8.
  * - 8, then every 8: an ice floor rises in one of the captured patterns around the blocks and
  *   strikes 3 ticks later, after that tick's movement (light damage; Wiki).
- * - Punching the marked block (8 a punch, 72 to break) gives the weapon back: "You retrieve your
+ * - Punching the marked block (9 a punch, 72 to break: rsprox 1693, normal world; the league-world
+ *   recordings 3276 and 1104 show 8) gives the weapon back: "You retrieve your
  *   weapon from within the cracked ice.", and that block turns to cracked ice
  *   (pmoon_boss_icicle_state); "You've already retrieved your weapon!" after. Walking in partway
  *   through gives a smaller block, scaled to the time left (iceLeft).
@@ -19,8 +22,8 @@
  *   returns. A player who logs out with their weapon frozen gets it back when they log in.
  * Frost Storm (New Moon):
  * - 0: the Moon loses a fifth of its health (capture).
- * - 1: blue fire along the north and south edges; 3: the player is thrown to (+2, -1) as the Moon
- *   casts; 7: both braziers are shrouded (pmoon_boss_blue_brazier_lit_left/right).
+ * - 1: blue fire along the north and south edges, which blocks movement (a solid loc); 3: the
+ *   player is thrown to (+2, -1) as the Moon casts; 7: both braziers are shrouded (pmoon_boss_blue_brazier_lit_left/right).
  * - From 2: storms cross the arena north to south and back, one tile a tick, through each other and
  *   the player; one reaching the player hurts and chills (capture: about 5, +6 cold).
  * - Every 10 ticks the Moon heals 10 for each shrouded brazier (Wiki: five times). Relighting a
@@ -121,6 +124,9 @@ function freezeStart(fight, offset) {
   }
   Common.varbit(fight.player, "wearPrevent", 1);
   Common.varbit(fight.player, "sapped", fight.state.sapped);
+  // The focus names the target block: the glyph under it (its pmoon_boss_overlay_*_blocking
+  // multiloc, on current_focus) lights up. Every capture sends 4, then the target, on tick 0.
+  fight.setFocus(fight.state.target);
   if (offset > s.blocksAt) raiseBlocks(fight);
   if (offset > s.freezeAt) freezeWeapon(fight);
 }
@@ -129,7 +135,7 @@ function freezeStart(fight, offset) {
  * The ice a fighter has to punch through. One who walks in partway through gets less, as the
  * time left from the freeze to the burst allows, in whole punches rounded up (Wiki: a special
  * scales to the time left on entry; rsprox 1104 tick 26923 walks in 21 ticks into the special
- * and the block holds 48 of 72).
+ * and the block takes six punches, 48 of 72 at that revision's 8 a punch).
  */
 function iceLeft(offset) {
   const s = freeze();
@@ -178,7 +184,8 @@ function raiseBlocks(fight) {
       npc.__moonBlock = { index };
     }
     fight.state.blocks.push(npc);
-    Pieces.addLoc(fight, block.blocking, block.tile);
+    // The block stands on a solid 2x2 floor loc (clipType 1): nobody walks through it.
+    Pieces.addLoc(fight, block.blocking, block.tile, { solid: true });
     Common.areaSound(fight.player, Common.tileAt(fight.moon, block.tile), [s.blockSound, 0], 10);
   });
 }
@@ -190,6 +197,9 @@ function freezeWeapon(fight) {
   fight.state.frozen = true;
   const block = fight.state.blocks[fight.state.target];
   if (!takeWeapon(fight)) {
+    // Only a local rev-243 recording (not in the archive, world type unrecorded) has this: the
+    // message, then a hit (9 there; the Wiki gives 3-15).
+    player.getPacketSender().sendMessage(s.noWeaponMessage);
     fight.hurt(Common.randomInt(s.noWeapon[0], s.noWeapon[1]));
     return;
   }
@@ -275,7 +285,7 @@ function freezeShared(arena, offset) {
   }
 }
 
-/** A punch on a block: the glowing one cracks 8 at a time and gives the weapon back. */
+/** A punch on a block: the glowing one cracks a punch (9) at a time and gives the weapon back. */
 function hitBlock(npc, hit) {
   const marker = npc?.__moonBlock;
   const fight = npc?.__moonFight;
@@ -283,7 +293,7 @@ function hitBlock(npc, hit) {
   const s = freeze();
   const parts = hit.getHits();
   const target = hit.getAttacker?.()?.getAsPlayer?.() === fight.player && !fight.state.retrieved && marker.index === fight.state.target;
-  // A punch on the marked block is always 8 (capture), shown as one hitsplat; anything else does nothing.
+  // A punch on the marked block is always the same (data punch), shown as one hitsplat; anything else does nothing.
   parts.forEach((part, index) => {
     part.setDamage(target && index === 0 ? s.punch : 0);
     if (target && index === 0) part.setSplatTypes?.(s.punchSplat, s.punchSplat);
@@ -335,11 +345,14 @@ function addFire(fight) {
   const s = storm();
   if (fight.state.fire) return;
   fight.state.fire = true;
+  // The storms' rows are read from the open map, which the fire is about to close.
+  for (let x = s.columns[0]; x <= s.columns[1]; x++) columnSpan(fight, x);
   const [from, to] = s.fireColumns;
   for (const y of s.fireRows) {
     for (let x = from; x <= to; x++) {
       const fromCorner = Math.min(x - from, to - x);
-      Pieces.addLoc(fight, s.fire, [x, y], { anim: s.fireAnims[Math.min(fromCorner, s.fireAnims.length - 1)] });
+      // Moonfire is solid (clipType 1): it walls off the arena's north and south edges.
+      Pieces.addLoc(fight, s.fire, [x, y], { anim: s.fireAnims[Math.min(fromCorner, s.fireAnims.length - 1)], solid: true });
     }
   }
 }

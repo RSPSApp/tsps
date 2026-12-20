@@ -228,9 +228,11 @@ if (!conflict) test("canonical profile init, main credentials, real login, snaps
     assert.equal(player.getInventory().getAmount(core.ItemIdentifiers.COINS), 0);
     assert.equal(protection(player), 12 * 60 * 60 * 1000);
     const before = skills.getExperience(core.Skill.COOKING);
-    skills.addExperience(core.Skill.COOKING, 10, true);
     skills.addExperience(core.Skill.COOKING, 10, false);
-    assert.equal(skills.getExperience(core.Skill.COOKING), before, "unqualified XP cannot fall through");
+    assert.equal(skills.getExperience(core.Skill.COOKING), before + 10, "multipliers=false gains stay unmultiplied");
+    // Real core path: level 1 inside protection is 20x (Wiki Deadman Mode#Experience).
+    skills.addExperience(core.Skill.COOKING, 10, true);
+    assert.equal(skills.getExperience(core.Skill.COOKING), before + 10 + 10 * 20 * core.GameConstants.EXPERIENCE_MULTIPLIER);
   } else {
     const before = skills.getExperience(core.Skill.COOKING);
     skills.addExperience(core.Skill.COOKING, 10, true);
@@ -371,8 +373,12 @@ if (profile === "deadman" && !conflict) test("ordinary Doomsayer removal input c
   t.mock.timers.tick(60_000);
   assert.equal(protection(player), 0);
   if (lockRegression) await assertOrdinaryStatSetting(player, true);
-  player.getSkillManager().addExperience(core.Skill.COOKING, 10, false);
-  assert.equal(player.getSkillManager().getExperience(core.Skill.COOKING), before);
+  // Protection over: the 10x-to-5x scale, at this level's linear rate (still real core addExperience).
+  const level = player.getSkillManager().getMaxLevel(core.Skill.COOKING);
+  player.getSkillManager().addExperience(core.Skill.COOKING, 10, true);
+  const rate = 10 - (5 * (Math.min(level, 50) - 1)) / 49;
+  assert.equal(player.getSkillManager().getExperience(core.Skill.COOKING),
+    before + Math.floor(10 * rate * core.GameConstants.EXPERIENCE_MULTIPLIER * 10 + 1e-6) / 10);
   assert.equal(PM.emitCanAttack(player, other), false, "preparation lock remains after expiry (hook boundary only)");
   player.moveTo(new core.Location(3100, 3540, 0));
   other.moveTo(new core.Location(3101, 3540, 0));
@@ -386,7 +392,8 @@ if (profile === "deadman" && !conflict) test("ordinary Doomsayer removal input c
   if (lockRegression) await assertOrdinaryStatSetting(instant, true);
   const instantXp = instant.getSkillManager().getExperience(core.Skill.COOKING);
   instant.getSkillManager().addExperiences(core.Skill.COOKING, 10);
-  assert.equal(instant.getSkillManager().getExperience(core.Skill.COOKING), instantXp);
+  assert.equal(instant.getSkillManager().getExperience(core.Skill.COOKING),
+    instantXp + 10 * 10 * core.GameConstants.EXPERIENCE_MULTIPLIER, "level 1, no protection: 10x");
   await logout(instant);
   await logout(player);
   await logout(other);
@@ -403,7 +410,7 @@ if (conflict) test("mixed profiles stop actual bootstrap before explicit game/ne
   for (const other of ["main", "league", "hardcore", "deadman"]) {
     assert.equal(backend.exists("DmmSeed", other), false);
   }
-  // Partial registration still retains the existing preparation locks.
+  // Partial registration still retains the existing preparation locks (a non-Deadman actor gets no XP).
   const actor = new Player(null);
   const before = actor.getSkillManager().getExperience(core.Skill.COOKING);
   actor.getSkillManager().addExperience(core.Skill.COOKING, 10, true);

@@ -530,6 +530,77 @@ test('leaving the shrine ends the fight and takes everything with it', () => {
   assert.equal(fight.hazards.clouds.length, 0);
 });
 
+test('a hurt Zulrah regains 1 hitpoint every 5 ticks, in every form, paused while it dives (Wiki, User:Orion/Regen: Zulrah 5/5)', (t) => {
+  const core = PluginManager.getCoreApi();
+  const { player, fight } = startedFight();
+  t.after(() => fight.end());
+  let zulrah = null;
+  fight.spawnNpc = (id, tile) => {
+    zulrah = core.NPC.create(id, new Location(tile.x, tile.y, 0));
+    zulrah.isRegistered = () => true;
+    zulrah.setNeedsPlacement(false);
+    return zulrah;
+  };
+  player.dialogueActive = false;
+  ticks(1);
+  assert.equal(fight.zulrah, zulrah, 'the real NPC rose');
+  zulrah.setMobileInteraction(null);
+  zulrah.setHitpoints(400);
+  for (let turn = 0; turn < 4; turn++) zulrah.process();
+  assert.equal(zulrah.getHitpoints(), 400, 'not before the 5th tick');
+  zulrah.process();
+  assert.equal(zulrah.getHitpoints(), 401);
+  // Its form changes on the same NPC (resurface): the rate stays.
+  zulrah.setNpcTransformationId(Shared.NPC.BLUE);
+  for (let turn = 0; turn < 5; turn++) zulrah.process();
+  assert.equal(zulrah.getHitpoints(), 402, 'the blue form keeps the 5-tick rate');
+  // Wiki (User:Orion/Regen): its regen pauses during a phase change and does not start over.
+  for (let turn = 0; turn < 3; turn++) zulrah.process();
+  fight.dive();
+  for (let turn = 0; turn < 12; turn++) zulrah.process();
+  assert.equal(zulrah.getHitpoints(), 402, 'nothing while it is under the swamp');
+  fight.resurface({ at: 'east', form: 'red' });
+  zulrah.setMobileInteraction(null);
+  zulrah.process();
+  assert.equal(zulrah.getHitpoints(), 402, 'the clock goes on from 3, so not on the first tick back up');
+  zulrah.process();
+  assert.equal(zulrah.getHitpoints(), 403, 'but on the 5th tick counting the 3 before the dive');
+  for (let turn = 0; turn < 5; turn++) zulrah.process();
+  assert.equal(zulrah.getHitpoints(), 404, 'and every 5 ticks after');
+});
+
+test('a stat drained before a dive regains nothing for the dive itself (Wiki, User:Orion/Regen)', (t) => {
+  const core = PluginManager.getCoreApi();
+  const { Skill } = core;
+  let cycle = 1000;
+  t.mock.method(core.World, 'getProcessCycle', () => cycle);
+  const { player, fight } = startedFight();
+  t.after(() => fight.end());
+  let zulrah = null;
+  fight.spawnNpc = (id, tile) => {
+    zulrah = core.NPC.create(id, new Location(tile.x, tile.y, 0));
+    zulrah.isRegistered = () => true;
+    zulrah.setNeedsPlacement(false);
+    return zulrah;
+  };
+  player.dialogueActive = false;
+  ticks(1);
+  const base = zulrah.getMaxLevel(Skill.DEFENCE);
+  zulrah.setCurrentLevels(Skill.DEFENCE, base - 20);
+  cycle += 3;
+  fight.dive();
+  assert.equal(zulrah.isRegenerationPaused(), true);
+  cycle += 30;
+  assert.equal(zulrah.getCurrentLevel(Skill.DEFENCE), base - 20, 'nothing comes back under the swamp');
+  fight.resurface({ at: 'east', form: 'red' });
+  assert.equal(zulrah.isRegenerationPaused(), false);
+  assert.equal(zulrah.getCurrentLevel(Skill.DEFENCE), base - 20, 'nor for the dive once it is back up');
+  cycle += 2;
+  assert.equal(zulrah.getCurrentLevel(Skill.DEFENCE), base - 19, 'the 5th tick counts the 3 before the dive');
+  cycle += 5;
+  assert.equal(zulrah.getCurrentLevel(Skill.DEFENCE), base - 18);
+});
+
 // ------------------------------------------------------------------ hazards
 
 test('a cloud hurts 1-4 on its 3x3 tiles for 30 ticks', () => {

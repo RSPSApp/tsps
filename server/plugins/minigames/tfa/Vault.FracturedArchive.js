@@ -49,6 +49,8 @@ const LAYOUT = {
   braziers: [[4131, 5805], [4123, 5805]],
 };
 const RIFT_AFTER = 15;
+/** Minigame category, as used by the other raid chests. */
+const LOOT_TRACKER_CATEGORY = 3;
 /** The reward chest's inventory (gameval inv tfa_chests) and its size in the cache. */
 const CHEST_INV = 1029;
 const CHEST_SLOTS = 6;
@@ -131,9 +133,16 @@ class VaultRoom extends Raid.Room {
     this.openChest(player, loot);
   }
 
-  /** The reward chest: its items, with their options, and the loot's collection log entries once. */
+  /** Reveal the chest's items and record its rewards the first time. */
   openChest(player, loot) {
-    logLoot(player, loot);
+    if (logLoot(player, loot)) {
+      Shared.api().emitCustomEvent("loot-tracker:add-loc", {
+        player,
+        locId: named("loc", "tfa_loottracker_source"),
+        category: LOOT_TRACKER_CATEGORY,
+        items: loot.entries.map(({ id, amount }) => [id, amount]),
+      });
+    }
     const sender = player.getPacketSender();
     this.sendChest(player, loot);
     sender.sendInterface(Shared.id("iface", "CHESTS"));
@@ -339,12 +348,13 @@ function logItem(player, itemId, amount) {
   if (!query.count) Shared.api().emitCustomEvent("collection-log:obtain", { player, itemId, amount });
 }
 
-/** Each chest entry reaches the log once, and the pet once through its own award path. */
+/** Log the chest for the collection log and return whether its entries were newly recorded. */
 function logLoot(player, loot) {
   awardPet(player, loot);
-  if (loot.logged) return;
+  if (loot.logged) return false;
   loot.logged = true;
   for (const { id, amount } of loot.entries) Shared.api().emitCustomEvent("collection-log:obtain", { player, itemId: id, amount });
+  return true;
 }
 
 /** Unclaimed loot neither the bank nor the inventory could take, kept for the next login rather than deleted. */
@@ -394,13 +404,19 @@ function sendClaimable(player, inChest = false) {
 /** Saved on a member logged out when the raid ended past Ocellus: their loot, still to be rolled. */
 const OWED_ATTRIBUTE = "tfa:unclaimed-owed";
 
-/** Marks an offline member's save as owed loot. */
+/**
+ * Marks an offline member's save as owed loot. The raid was won, so their logout no longer counts
+ * as a fall: the saved logout goes in the same write, or their login would take the wipe's items
+ * and say they failed before banking the vault's loot.
+ */
 function owe(member) {
   const persistence = Shared.core().GameConstants?.PLAYER_PERSISTENCE;
   if (!persistence) return;
   const name = member.getUsername();
   const update = (save) => {
-    save.attributes = { ...(save.attributes ?? {}), [OWED_ATTRIBUTE]: true };
+    const attributes = { ...(save.attributes ?? {}), [OWED_ATTRIBUTE]: true };
+    delete attributes[Raid.ATTR_LOGOUT];
+    save.attributes = attributes;
   };
   Promise.resolve()
     .then(() => persistence.updateOffline(name, update, "tfa-owed-loot", member.getProfile()))

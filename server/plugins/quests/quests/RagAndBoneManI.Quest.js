@@ -5,7 +5,7 @@
  * "Odd Old Man" and "Fortunato" pages, which hold the post-quest variants the
  * quest page itself lacks. The plugin owns the start hook, the eight bone
  * hand-ins (the quest page carries no action steps for them), the vinegar
- * chain, the pot-boiler and the wish-list run-down of the bones still owed.
+ * chain, the bone cleaning and the wish-list run-down of the bones still owed.
  *
  * Stage varp: 714 ("rag_quest" in the cache gameval dump; `dump:cs2 4024`'s
  * quest-value getter returns get_varp 714 for the Rag and Bone Man entry). The
@@ -22,10 +22,11 @@
  *   unicorn 7821/7822/7823, giant rat 7824/7825/7826, giant bat 7827/7828/7829,
  *   monkey 7854/7855/7856, big frog 7908/7909/7910.
  *
- * Pot-boiler (dump:loc): map object 14004 "null" at 3360,3505 transforms by
- * varbit 2046 ("rag_boiler", varp 716 bits 21-28) into 14006 empty / 14005 logs
- * / 14007 pot (Remove-Pot) / 14008 lit / 14009 done (Remove-Bone); the Wish-list
- * is object 14010 at 3361,3507.
+ * Cleaning: the update of 18 November 2026 removed the pot-boiler (map object 14004 at 3360,3505) and
+ * put a fire, 26185, in its place. Wiki (Rag and Bone Man I, oldid 15432885): "Potted bones no longer
+ * need to be cleaned one by one on a pot-boiler as they can now be cleaned on a fire or range, no longer
+ * requiring a wait", and "All potted bones will automatically boil one by one". The Wish-list is object
+ * 14010 at 3361,3507.
  *
  * Source: OSRS Wiki "Rag and Bone Man I", its Quick guide and Transcript,
  * "Pot of vinegar", "Pot-boiler", "Wish-list" and "Transcript:Wish-list".
@@ -39,32 +40,27 @@
  *  - The Wiki lists each raw bone as a guaranteed drop only while the quest still wants it;
  *    this plugin answers `npc-drops:quest-item` for the rows in npc-drops.json, so the tables
  *    own the drop and it stops as soon as the bone is handed in or the quest completes.
- *  - The wiki does not document the boiler's Remove-Pot mid-boil, so it hands
- *    the bone in vinegar back; the item's Empty option (the wiki's bone-loss
- *    warning) is not implemented, so bones cannot be destroyed here.
- *  - The boil timer is not persisted: logging out mid-boil refunds the bone in
- *    vinegar on the next login (the server keeps varps per session only).
- *  - Logs are accepted by name ("... logs", pyre logs excluded), matching the
- *    wiki's "any logs capable of being set aflame on the ground"; the log's
- *    Firemaking level is not enforced, and lighting grants no XP as on OSRS.
+ *  - The cleaning was not checked against a recording made after the update: its pace and animation are ordinary
+ *    cooking's (Cookers.Cooking.js), and it sends no message.
+ *  - The item's Empty option (the wiki's bone-loss warning) is not implemented, so bones cannot be
+ *    destroyed here.
+ *  - A bone left in the old pot-boiler by an earlier save is handed back, still in vinegar, at login.
  */
 module.exports = function registerRagAndBoneManIQuest(api) {
   const {
-    Animation,
     CountdownTask,
     DialogueChainBuilder,
     EndDialogue,
-    ItemDefinition,
     ItemIdentifiers,
     NpcIdentifiers,
-    ObjectDefinition,
-    ObjectIdentifiers,
     ShopManager,
     Skill,
     StatementDialogue,
+    Task,
     TaskManager,
   } = api.core;
   const { registerQuest, refreshQuestList } = require("../QuestRuntime");
+  const Cookers = require("../../skills/cooking/Cookers.Cooking");
 
   const ODD_OLD_MAN_NPC_ID = NpcIdentifiers.ODD_OLD_MAN; // 1259, the spawn; nameless since revision 243
   // Revision 243: 1259 is a multinpc (varbit 16877) and interactions carry the named variant, 16895.
@@ -79,31 +75,16 @@ module.exports = function registerRagAndBoneManIQuest(api) {
   const WIRE_COMPLETE = 4; // quest DB row 114, column 19 (script 4029 threshold)
 
   const START_HOOK = "quest:rag-and-bone-man-i:start";
-  const LOAD_SHARED_VINEGAR_BONE_EVENT = "rag-and-bone-man-i:load-vinegar-bone";
+  const CLEAN_BONES_EVENT = "rag-and-bone-man-i:clean-bones"; // { event, bones: [{ vinegar, cleaned }] }
 
   const JUG_OF_VINEGAR_ITEM_ID = ItemIdentifiers.JUG_OF_VINEGAR; // 7810
   const POT_OF_VINEGAR_ITEM_ID = ItemIdentifiers.POT_OF_VINEGAR; // 7811
   const POT_ITEM_ID = ItemIdentifiers.POT; // 1931
-  const TINDERBOX_ITEM_ID = ItemIdentifiers.TINDERBOX; // 590
   const WINE_SHOP_ID = 1383; // shops.json "Wine Shop." (Fortunato, npc 1260)
 
-  // The map places the neutral transform object; its states carry the options.
-  const POT_BOILER_BASE_OBJECT_ID = 14004; // map object "null" at 3360,3505
-  const POT_BOILER_VARBIT = 2046; // "rag_boiler", varp 716 bits 21-28
-  const POT_BOILER_STATE_OBJECT_IDS = new Set([
-    ObjectIdentifiers.POT_BOILER, // 14005 logs
-    ObjectIdentifiers.POT_BOILER_2, // 14006 empty
-    ObjectIdentifiers.POT_BOILER_3, // 14007 pot, Remove-Pot
-    ObjectIdentifiers.POT_BOILER_4, // 14008 lit
-    ObjectIdentifiers.POT_BOILER_5, // 14009 done, Remove-Bone
-  ]);
-  const BOILER_EMPTY = 0;
-  const BOILER_LOGS = 1;
-  const BOILER_BONE = 2;
-  const BOILER_LIT = 3;
-  const BOILER_READY = 4;
-  const BOIL_TICKS = 20; // OSRS Wiki: 12 seconds
-  const LIGHT_FIRE_ANIMATION = new Animation(733); // firemaking (Firemaking.plugin.js)
+  // Ordinary cooking's pace: the first bone two ticks after the click, then one every four.
+  const FIRST_CLEAN_TICKS = 2;
+  const CLEAN_INTERVAL_TICKS = 4;
 
   const BIT_GOBLIN = 1 << 0;
   const BIT_BEAR = 1 << 1;
@@ -168,7 +149,7 @@ module.exports = function registerRagAndBoneManIQuest(api) {
   const BOILER_ATTRIBUTE = "quest.rag_and_bone_man_i.boiler";
 
   let quest;
-  const boilerStates = new WeakMap(); // player -> { state, bone }
+  const cleaning = new WeakMap(); // player -> the running cleaning task
   const wishListSkips = new WeakMap(); // player -> bone bit whose block is skipped
 
   const held = (player, itemId) => player.getInventory().getAmount(itemId) > 0;
@@ -349,7 +330,7 @@ module.exports = function registerRagAndBoneManIQuest(api) {
   }
 
   // ==========================================================================
-  // Vinegar and pot-boiler
+  // Vinegar and cleaning
   // ==========================================================================
 
   function handleItemOnItem(event) {
@@ -374,138 +355,53 @@ module.exports = function registerRagAndBoneManIQuest(api) {
     player.getInventory().adds(bone.vinegar, 1);
   }
 
-  function getBoiler(player) {
-    let boiler = boilerStates.get(player);
-    if (!boiler) {
-      boiler = { state: BOILER_EMPTY, bone: null };
-      boilerStates.set(player, boiler);
-    }
-    return boiler;
+  function stopCleaning({ player }) {
+    cleaning.get(player)?.stop();
+    cleaning.delete(player);
   }
 
-  function showBoiler(player, state) {
-    getBoiler(player).state = state;
-    player.getPacketSender().sendVarbit(POT_BOILER_VARBIT, state);
-  }
-
-  function finishBoil(player) {
-    if (getBoiler(player).state !== BOILER_LIT) return;
-    showBoiler(player, BOILER_READY);
-  }
-
-  function scheduleBoil(player) {
-    if (!CountdownTask || !TaskManager) {
-      finishBoil(player);
-      return;
-    }
-    TaskManager.submit(
-      new CountdownTask(player, BOIL_TICKS, () => {
-        if (player.isRegistered?.() === false) return;
-        finishBoil(player);
-      })
-    );
-  }
-
-  function isPotBoiler(event) {
-    const definition = ObjectDefinition.forPlayer(event.objectId, event.player);
-    const objectId = definition?.id ?? event.objectId;
-    return objectId === POT_BOILER_BASE_OBJECT_ID || POT_BOILER_STATE_OBJECT_IDS.has(objectId);
-  }
-
-  function isBurnableLogs(itemId) {
-    const name = String(ItemDefinition.forId(itemId)?.getName?.() ?? "");
-    return /\blogs$/i.test(name) && !/pyre/i.test(name);
-  }
-
-  function loadVinegarBone(event, bone) {
-    if (!isPotBoiler(event)) return;
-    const { player, itemId } = event;
-    if (itemId !== bone.vinegar) return;
-    if (player.getInventory().getAmount(itemId) <= 0) return;
-    const boiler = getBoiler(player);
+  /** Cleans every carried bone of `bones` one by one while the player stays at the fire or range. */
+  function cleanBones({ event, bones }) {
+    const { player, object, itemId } = event;
+    const definition = event.definition ?? object?.getDefinition?.();
+    if (!definition || !Cookers.isCooker(definition)) return;
+    if (!bones.some((bone) => bone.vinegar === itemId)) return;
     event.handled = true;
-    if (boiler.state === BOILER_EMPTY) {
-      player.sendMessage("You need to add some logs to the pot-boiler first.");
-      return;
-    }
-    if (boiler.state !== BOILER_LOGS) {
-      player.sendMessage("There is already a pot in the pot-boiler.");
-      return;
-    }
-    player.getInventory().deleteNumber(itemId, 1);
-    boiler.bone = bone;
-    player.setAttribute(BOILER_ATTRIBUTE, bone.vinegar);
-    showBoiler(player, BOILER_BONE);
-  }
-
-  function handleLoadSharedVinegarBone({ event, bone }) {
-    if (!event || !bone || !Number.isInteger(bone.vinegar) || !Number.isInteger(bone.cleaned)) return;
-    loadVinegarBone(event, bone);
+    stopCleaning({ player });
+    const cooker = {
+      objectId: object.getId(), location: object.getLocation().clone(), privateArea: object.getPrivateArea(),
+      objectType: object.getType(), objectFace: object.getFace(),
+    };
+    const animation = Cookers.cookAnimationFor(definition);
+    const inventory = player.getInventory();
+    // The bone used goes first.
+    const order = [...bones].sort((a, b) => Number(b.vinegar === itemId) - Number(a.vinegar === itemId));
+    const nextBone = () => order.find((bone) => inventory.contains(bone.vinegar));
+    let wait = FIRST_CLEAN_TICKS;
+    const task = new (class extends Task {
+      constructor() { super(1); }
+      execute() {
+        if (!player.isRegistered() || player.getHitpoints() <= 0 || !Cookers.atCooker(player, cooker)) {
+          stopCleaning({ player });
+          return;
+        }
+        if (--wait > 0) return;
+        wait = CLEAN_INTERVAL_TICKS;
+        const bone = nextBone();
+        if (bone) {
+          player.performAnimation(animation);
+          inventory.deleteNumber(bone.vinegar, 1);
+          inventory.adds(bone.cleaned, 1);
+        }
+        if (!nextBone()) stopCleaning({ player });
+      }
+    })();
+    cleaning.set(player, task);
+    TaskManager.submit(task);
   }
 
   function handleItemOnObject(event) {
-    if (!isPotBoiler(event)) return;
-    const { player, itemId } = event;
-    const boiler = getBoiler(player);
-    if (isBurnableLogs(itemId)) {
-      event.handled = true;
-      if (boiler.state === BOILER_EMPTY) {
-        player.getInventory().deleteNumber(itemId, 1);
-        showBoiler(player, BOILER_LOGS);
-      } else if (boiler.state === BOILER_LOGS) {
-        player.sendMessage("There are already logs in the pot-boiler.");
-      } else {
-        player.sendMessage("There is already a pot in the pot-boiler.");
-      }
-      return;
-    }
-    const bone = VINEGAR_BONE_BY_ITEM.get(itemId);
-    if (bone) {
-      loadVinegarBone(event, bone);
-      return;
-    }
-    if (itemId === TINDERBOX_ITEM_ID) {
-      event.handled = true;
-      if (boiler.state === BOILER_EMPTY || boiler.state === BOILER_LOGS) {
-        player.sendMessage("You need to put a bone in the pot-boiler first.");
-        return;
-      }
-      if (boiler.state === BOILER_BONE) {
-        player.performAnimation(LIGHT_FIRE_ANIMATION);
-        showBoiler(player, BOILER_LIT);
-        scheduleBoil(player);
-      }
-    }
-  }
-
-  function handleRemovePot(event) {
-    const { player } = event;
-    const boiler = getBoiler(player);
-    if (boiler.state !== BOILER_BONE || !boiler.bone) return;
-    if (player.getInventory().getFreeSlots() <= 0) {
-      player.sendMessage("You don't have enough inventory space.");
-      return;
-    }
-    const bone = boiler.bone;
-    boiler.bone = null;
-    player.setAttribute(BOILER_ATTRIBUTE, 0);
-    showBoiler(player, BOILER_EMPTY);
-    player.getInventory().adds(bone.vinegar, 1);
-  }
-
-  function handleRemoveBone(event) {
-    const { player } = event;
-    const boiler = getBoiler(player);
-    if (boiler.state !== BOILER_READY || !boiler.bone) return;
-    if (player.getInventory().getFreeSlots() <= 0) {
-      player.sendMessage("You don't have enough inventory space.");
-      return;
-    }
-    const bone = boiler.bone;
-    boiler.bone = null;
-    player.setAttribute(BOILER_ATTRIBUTE, 0);
-    showBoiler(player, BOILER_EMPTY);
-    player.getInventory().adds(bone.cleaned, 1);
+    if (VINEGAR_BONE_BY_ITEM.has(event.itemId)) cleanBones({ event, bones: BONES });
   }
 
   function handleReadWishList({ player }) {
@@ -531,11 +427,8 @@ module.exports = function registerRagAndBoneManIQuest(api) {
   }
 
   function handleLogin({ player }) {
-    // The boiler state does not survive a relog; hand the bone in vinegar back.
+    // The pot-boiler is gone; hand back a bone in vinegar an earlier save left in it.
     const pending = Number(player.getAttribute(BOILER_ATTRIBUTE)) || 0;
-    const boiler = getBoiler(player);
-    boiler.bone = null;
-    showBoiler(player, BOILER_EMPTY);
     if (pending > 0 && player.getInventory().getFreeSlots() > 0) {
       player.setAttribute(BOILER_ATTRIBUTE, 0);
       player.getInventory().adds(pending, 1);
@@ -615,11 +508,9 @@ module.exports = function registerRagAndBoneManIQuest(api) {
   api.onCustomEvent("npc-dialogue:action", handleDialogueAction);
   api.onItemOnItem(handleItemOnItem);
   api.onItemOnObject(handleItemOnObject, { noted: false });
-  api.onCustomEvent(LOAD_SHARED_VINEGAR_BONE_EVENT, handleLoadSharedVinegarBone);
-  api.onObjectInteraction("Pot-boiler", {
-    "Remove-Pot": handleRemovePot,
-    "Remove-Bone": handleRemoveBone,
-  });
+  api.onCustomEvent(CLEAN_BONES_EVENT, cleanBones);
+  api.onCustomEvent("player:interaction-cleared", stopCleaning);
+  api.onPlayerDisconnect(stopCleaning);
   api.onObjectInteraction("Wish-list", { Read: handleReadWishList });
   api.onCustomEvent("npc-drops:quest-item", handleQuestItem);
   api.onPlayerLogin(handleLogin);

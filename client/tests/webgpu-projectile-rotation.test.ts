@@ -7,7 +7,6 @@ import { ProjectileManager } from "../render/projectiles/ProjectileManager";
 import { ProjectileRenderer } from "../render/projectiles/ProjectileRenderer";
 import { WebGPUActors } from "../render/webgpu/actors/WebGPUActors";
 
-import { HD_SCENE_SHADERS } from "../game/plugins/hd/webgpu/hdSceneShaders";
 import { ActorDataWriter, packProjectileActorData } from "../render/webgpu/actors/actorPacking";
 import { actorVertexEntry, createActorShaderModule } from "../render/webgpu/shaders/actor.wgsl";
 
@@ -35,35 +34,32 @@ test("projectile actor data preserves ascending and descending pitch, yaw and ro
     }
 });
 
-test("projectile scene and shadow entries use WebGL's roll, pitch, yaw order", () => {
-    for (const ext of [undefined, HD_SCENE_SHADERS]) {
-        for (const alpha of [false, true]) {
-            for (const depth of ext ? [false, true] : [false]) {
-                let code = "";
-                createActorShaderModule(
-                    {
-                        createShaderModule: (descriptor: GPUShaderModuleDescriptor) => {
-                            code = descriptor.code;
-                            return {};
-                        },
-                    } as GPUDevice,
-                    { alpha, ext, depth },
-                );
-                const entry = actorVertexEntry("projectile", depth);
-                const projectile = code.slice(code.indexOf(`fn ${entry}(`));
-                assert.match(projectile, /decodeProjectileInfo/);
-                assert.match(
-                    projectile,
-                    /rotationZ\(f32\(info.roll\).*rotationX\(f32\(info.pitch\).*rotationY\(f32\(actorRotation\)/s,
-                );
-                assert.match(code, /decodeSignedU16\(data.g\)\) \+ actorU.u_subOffset/);
-                const gfx = code.slice(
-                    code.indexOf(`fn ${actorVertexEntry("gfx", depth)}(`),
-                    code.indexOf(`fn ${actorVertexEntry("player", depth)}(`),
-                );
-                assert.ok(!gfx.includes("decodeProjectileInfo"), "spot animations retain actor placement");
-            }
-        }
+test("projectile scene entries use WebGL's roll, pitch, yaw order", () => {
+    for (const alpha of [false, true]) {
+        const depth = false;
+        let code = "";
+        createActorShaderModule(
+            {
+                createShaderModule: (descriptor: GPUShaderModuleDescriptor) => {
+                    code = descriptor.code;
+                    return {};
+                },
+            } as GPUDevice,
+            { alpha, depth },
+        );
+        const entry = actorVertexEntry("projectile", depth);
+        const projectile = code.slice(code.indexOf(`fn ${entry}(`));
+        assert.match(projectile, /decodeProjectileInfo/);
+        assert.match(
+            projectile,
+            /rotationZ\(f32\(info.roll\).*rotationX\(f32\(info.pitch\).*rotationY\(f32\(actorRotation\)/s,
+        );
+        assert.match(code, /decodeSignedU16\(data.g\)\) \+ actorU.u_subOffset/);
+        const gfx = code.slice(
+            code.indexOf(`fn ${actorVertexEntry("gfx", depth)}(`),
+            code.indexOf(`fn ${actorVertexEntry("player", depth)}(`),
+        );
+        assert.ok(!gfx.includes("decodeProjectileInfo"), "spot animations retain actor placement");
     }
 });
 

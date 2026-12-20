@@ -1,3 +1,4 @@
+import { recorder } from "../../common/debug/FrameRecorder";
 import { HEIGHT_MAP_LAYERS } from "../../game/scene/TileSurface";
 import { roofRangeVisible, type RoofCutaway } from "../RoofCutaway";
 import { VertexBuffer } from "../buffer/VertexBuffer";
@@ -366,6 +367,8 @@ export class WebGPUMapSquare implements MapSquare {
             if (pending.device === device) this.cancelPreparedLoad(data);
         }
     }
+    /** Identity of the CPU scene data. Replace when refreshing locs or terrain in place. */
+    sceneDataVersion = Symbol();
     readonly locDataChangedListeners = new Set<() => void>();
 
     mapX: number;
@@ -712,6 +715,7 @@ export class WebGPUMapSquare implements MapSquare {
         if (mapData.collisionDatas) this.collisionMaps = mapData.collisionDatas.map(CollisionMap.fromData);
         this.tilePresenceByLevel = mapData.tilePresenceByLevel;
         this.roofLocPlanes = mapData.roofLocPlanes;
+        this.sceneDataVersion = Symbol();
         this.tileLocOffsetsByLevel = mapData.tileLocOffsetsByLevel;
         this.tileLocIdsByLevel = mapData.tileLocIdsByLevel;
         this.tileLocTypeRotByLevel = mapData.tileLocTypeRotByLevel;
@@ -1153,6 +1157,10 @@ export class WebGPUMapSquare implements MapSquare {
                 }
                 // One animated loc must not invalidate the rest of a large scenery batch.
                 const bundle = (bundles[first >>> 5] ??= new SceneryDrawBundle());
+                if (recorder) {
+                    recorder.add("batches", this.transformCount);
+                    recorder.add("triangles", elements * instances * this.transformCount / 3);
+                }
                 for (let copy = 0; copy < this.transformCount; copy++) {
                     bundle.add(
                         (copy * batch.uniformEntries + batch.uniformBase + first) * MAP_UNIFORM_STRIDE,

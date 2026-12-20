@@ -762,10 +762,35 @@ class Raid {
 
   /** A room's challenge was won: the Nexus' next section opens (Hub.*), the raid ends after Ocellus. */
   roomCompleted(room) {
+    this.forgiveAwayFalls(room);
     if (!room.def.section) return;
     this.section = Math.max(this.section, room.def.section);
     // Someone who stayed behind in the Nexus keeps it standing with the last visit's doors.
     this.rooms.get("HUB")?.refurnish();
+  }
+
+  /**
+   * A logout in a fight counts as a fall, and a won fight brings its dead back: so does it for the members
+   * logged out in it. Their save keeps the logout (rejoin needs it while the raid lasts) but no longer as a
+   * fall, or a raid that ended before the vault (everyone left after Ocellus, or gave up after a won
+   * room) would take their items at login as a wipe does, though there was none.
+   */
+  forgiveAwayFalls(room) {
+    const persistence = Shared.core().GameConstants?.PLAYER_PERSISTENCE;
+    if (!persistence) return;
+    for (const [name, away] of this.away) {
+      if (!away.fight || away.room !== room.key) continue;
+      const member = this.roster.find((other) => other.getUsername() === name);
+      const raid = this.id;
+      const update = (save) => {
+        const left = save.attributes?.[ATTR_LOGOUT];
+        if (left?.raid !== raid || !left.fight) return;
+        save.attributes = { ...save.attributes, [ATTR_LOGOUT]: { ...left, fight: false } };
+      };
+      Promise.resolve()
+        .then(() => persistence.updateOffline(name, update, "tfa-fall-forgiven", member?.getProfile()))
+        .catch((error) => console.warn(`[fractured-archive] could not forgive ${name}'s logout in a won fight`, error));
+    }
   }
 
   /** "The Fractured Archive: Total completion time: .." (captured), and the clock stops. */

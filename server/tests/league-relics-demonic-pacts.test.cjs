@@ -920,16 +920,21 @@ for (const name of ["Magic Stall", "Scimitar Stall"]) test(`Larcenist stall exce
   assert.equal(api.tasks.length, name === "Magic Stall" ? 2 : 1, "only Magic Stall retains automatic repeat");
 });
 
-test("Soul Harvest: dropped bones and ashes become soul shards in the inventory (while toggled), crops come as shards", () => {
+test("Soul Harvest: dropped bones and ashes become soul shards in the inventory (while toggled), crops give shards too", () => {
   const who = cases(SOUL_HARVEST);
   const drops = [{ itemId: I.BIG_BONES, amount: 1, noted: false }, { itemId: I.COINS, amount: 5, noted: false }, { itemId: I.VILE_ASHES, amount: 1, noted: false }];
   emit("npc-drops:generated", { player: who.relic, drops });
   assert.deepEqual(drops.map((drop) => drop.itemId), [I.COINS]);
   assert.equal(who.relic.getInventory().getAmount(I.SOUL_SHARD), 32, "12 for big bones, 20 for vile ashes");
   const pick = emit("farming:pick", { player: who.relic, itemId: I.POTATO, amount: 1, experience: 10, stored: 0 });
-  assert.deepEqual([pick.itemId, pick.amount], [I.SOUL_SHARD, 2]);
-  const next = emit("farming:pick", { player: who.relic, itemId: I.POTATO, amount: 1, experience: 1, stored: 0 });
-  assert.equal(next.stored, 1, "3 XP owed: no shard, no potato");
+  assert.deepEqual([pick.itemId, pick.amount, pick.stored], [I.POTATO, 1, 0], "the crop is still handed over");
+  const shards = () => who.relic.getInventory().getAmount(I.SOUL_SHARD);
+  emit("farming:harvested", { player: who.relic, itemId: I.POTATO, amount: 1, experience: 10 });
+  assert.equal(shards(), 34, "10 XP: two shards, 2 XP owed");
+  emit("farming:harvested", { player: who.relic, itemId: I.POTATO, amount: 1, experience: 1 });
+  assert.equal(shards(), 34, "3 XP owed: no shard yet");
+  emit("farming:harvested", { player: who.relic, itemId: I.POTATO, amount: 1, experience: 1 });
+  assert.equal(shards(), 35);
   toggle(who.relic, "league_relic_soul_harvest_toggle_bones");
   const kept = [{ itemId: I.BONES, amount: 1, noted: false }];
   emit("npc-drops:generated", { player: who.relic, drops: kept });
@@ -938,6 +943,8 @@ test("Soul Harvest: dropped bones and ashes become soul shards in the inventory 
     const list = [{ itemId: I.BIG_BONES, amount: 1, noted: false }];
     emit("npc-drops:generated", { player, drops: list });
     assert.equal(list[0].itemId, I.BIG_BONES);
+    emit("farming:harvested", { player, itemId: I.POTATO, amount: 1, experience: 10 });
+    assert.equal(player.getInventory().getAmount(I.SOUL_SHARD), 0);
   }
 });
 
@@ -2814,6 +2821,30 @@ test("Butler's Bell: the change's collection stops his work until a new job is a
   Math.random = () => 0.99;
   Butler().catchUp(player, fresh.since + 70_000);
   assert.deepEqual(player.getAttribute(Butler().STORE_ATTRIBUTE), [["RUNITE_ORE", 9]], "the clock runs again");
+  Butler().butlers.delete(player);
+});
+
+test("Butler's Bell: what he earns while the apology is read is collected on its continue, not lost to the stop", (t) => {
+  const player = cases(BUTLERS_BELL).relic;
+  const npc = { getId: () => 15636 };
+  Butler().butlers.set(player, npc);
+  let clock = Date.now();
+  t.mock.method(Date, "now", () => clock);
+  player.setAttribute(Butler().STORE_ATTRIBUTE, null);
+  player.setAttribute(Butler().JOB_ATTRIBUTE, { action: 5, processing: false, since: clock - 20 * 60_000, xp: 0 });
+  Math.random = () => 0;
+  const shown = dialogues(t, player);
+  assert.equal(Butler().talk({ player, npc }), true);
+  shown[0][1][2].execute(1);
+  assert.deepEqual(player.getAttribute(Butler().STORE_ATTRIBUTE), [["FLAX", 1000]], "20 minutes at 50 a minute");
+  // A minute on the apology line before Continue: 50 more flax, still owed.
+  clock += 60_000;
+  shown[1][2][2].send(player);
+  assert.equal(banked(player, I.FLAX), 1050, "the minute spent on the apology is collected too");
+  assert.deepEqual(player.getAttribute(Butler().STORE_ATTRIBUTE), []);
+  const job = player.getAttribute(Butler().JOB_ATTRIBUTE);
+  assert.equal(job.paused, true, "stopped at the collection");
+  assert.equal(job.since, clock, "the stop starts now");
   Butler().butlers.delete(player);
 });
 

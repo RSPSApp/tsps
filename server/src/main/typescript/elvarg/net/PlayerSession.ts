@@ -135,6 +135,11 @@ export class PlayerSession {
   /** HitsplatID DAMAGE_MAX_ME and its yellow twin: the client swaps them for the ordinary splat by varbit 14196. */
   private static readonly DAMAGE_MAX_ME = 43;
   private static readonly DAMAGE_MAX_ME_YELLOW = 46;
+  /**
+   * The max hit twin of a splat the content chose, which `getSplatType` would otherwise send as it
+   * is. The client's own pairs: 16/43 (damage me) and 18/44 (a shield, so the Tombs' Kephri).
+   */
+  private static readonly MAX_HIT_SPLAT_VARIANTS = new Map<number, number>([[18, 44]]);
   /** settings_hitsplat_threshold: max hits below it keep the ordinary splat. */
   private static readonly MAX_HIT_THRESHOLD_VARBIT = 14195;
   private channel: SessionChannel;
@@ -152,6 +157,8 @@ export class PlayerSession {
   private replayedSceneBaseY = -1;
   private replayedSceneLevel = -1;
   private replayedPrivateArea: PrivateArea | null = null;
+  /** Whether the base the client was last given was one its area pins (see `PrivateArea.pinnedSceneBase`). */
+  private replayedScenePinned = false;
   private replayedSceneVersion = 0;
   private hasReplayedScene = false;
   private playerSyncState?: PlayerSyncState;
@@ -604,6 +611,15 @@ export class PlayerSession {
       // inherit the previous world's cutscene state; the client keeps the booleans across logins.
       this.sendClientPacket(encodeHideNpcOps(false));
       this.sendClientPacket(encodeHideObjOps(false));
+    }
+    const privateArea = BoatManager.syncArea(player);
+    // An area can pin its scene (an instance whose centre never moves): keep that base, and let the
+    // area's arrival or departure show up as the base change that rebuilds the scene below.
+    const pinned = privateArea?.pinnedSceneBase?.(sceneTile.x, sceneTile.y) ?? null;
+    if (pinned) {
+      this.sceneBaseX = pinned.x;
+      this.sceneBaseY = pinned.y;
+    } else if (initialSync) {
       this.sceneBaseX = Math.max(0, (sceneTile.x - 48) & ~7);
       this.sceneBaseY = Math.max(0, (sceneTile.y - 48) & ~7);
     } else {
@@ -612,7 +628,6 @@ export class PlayerSession {
       if (localX < 16 || localX >= 88) this.sceneBaseX = Math.max(0, (sceneTile.x - 48) & ~7);
       if (localY < 16 || localY >= 88) this.sceneBaseY = Math.max(0, (sceneTile.y - 48) & ~7);
     }
-    const privateArea = BoatManager.syncArea(player);
     // A templated instance is drawn from its own palette, streamed like the normal map.
     const templated = privateArea instanceof TemplatedInstanceArea ? privateArea : null;
     const sceneVersion = templated?.getSceneVersion() ?? 0;
@@ -622,13 +637,16 @@ export class PlayerSession {
       || this.replayedSceneLevel !== sceneTile.level
       || this.replayedPrivateArea !== privateArea
       || this.replayedSceneVersion !== sceneVersion;
+    // A pinned base is a scene the client has to be given: walking into or out of a pinned area moves
+    // the base with no area or palette change to rebuild for, so ask for the ordinary rebuild here.
+    const pinChanged = (pinned != null) !== this.replayedScenePinned;
     const rebuild = sceneRebuildFor(privateArea, this.replayedPrivateArea, (
       !this.hasReplayedScene
       || this.replayedSceneBaseX !== this.sceneBaseX
       || this.replayedSceneBaseY !== this.sceneBaseY
       || this.replayedPrivateArea !== privateArea
       || this.replayedSceneVersion !== sceneVersion
-    ));
+    )) ?? (pinChanged ? "normal" : null);
     if (rebuild) {
       // A rebuild centres the whole scene on the player, as live's does, so the base moves on both
       // axes with it. The base above moves one axis at a time; a rebuild for one axis (or for a new
@@ -636,8 +654,12 @@ export class PlayerSession {
       // a scene centred on the player. A client that builds only the 104x104 scene it is sent (the
       // official client, through the RuneLite gateway) was then up to five zones off the scene the
       // next rebuild is judged against, and the player walked off it onto black (Chambers of Xeric).
-      this.sceneBaseX = Math.max(0, (sceneTile.x - 48) & ~7);
-      this.sceneBaseY = Math.max(0, (sceneTile.y - 48) & ~7);
+      // An area that pins its scene keeps the pinned base here too: the rebuild is for the area
+      // change, not for re-centring on the player.
+      if (!pinned) {
+        this.sceneBaseX = Math.max(0, (sceneTile.x - 48) & ~7);
+        this.sceneBaseY = Math.max(0, (sceneTile.y - 48) & ~7);
+      }
     }
     const sceneZoneX = sceneCentreZone(this.sceneBaseX);
     const sceneZoneY = sceneCentreZone(this.sceneBaseY);
@@ -696,45 +718,16 @@ export class PlayerSession {
     // Boats first, so a player on a deck refers to a boat the client already has. Built before
     // the NPC views: an NPC on a deck is sent only once the client has its boat (#6599).
     const worldEntities = ServerPerf.measurePhase("network.flush.world_entities", () => WorldEntitySync.flush(player));
-    const npcViews = ServerPerf.measurePhase("network.flush.build_npc_views", () =>
-      player.getLocalNpcs().filter((npc) => WorldEntitySync.showsActor(player, npc)).map((npc) => {
-        const location = npc.getLocation();
-        const npcBoat = BoatManager.getBoatAboard(npc);
-        const face = npc.getFace()?.getDirection?.();
-        const positionToFace = npc.getUpdateFlag().flagged(Flag.FACE_POSITION)
-          ? npc.getPositionToFace()
-          : null;
-        return {
-          ...this.createActorUpdates(npc, npc.getMaxHitpoints(), false),
-          interactionIndex: this.interactionIndex(npc.getInteractingMobile()),
-          index: npc.getIndex(),
-          typeId: npc.getId(),
-          worldView: npcBoat?.entityIndex,
-          headIcon: npc.getHeadIcon(),
-          x: location.getX(),
-          y: location.getY(),
-          level: location.getZ(),
-          rotation: this.clientDirection(face),
-          walkDirection: this.clientDirection(npc.getWalkingDirection()),
-          runDirection: this.clientDirection(npc.getRunningDirection()),
-          exactMove: this.exactMoveView(npc.getExactMove?.(), location),
-          bars: npc.getHeadbars?.().length ? npc.getHeadbars() : undefined,
-          faceTile: npc.getFaceTile?.() ?? (positionToFace
-            ? { x: positionToFace.getX(), y: positionToFace.getY() }
-            : undefined),
-          heldFaceTile: npc.getHeldFaceTile?.() ?? undefined,
-          faceAngle: npc.getFaceAngle?.() ?? undefined,
-          crawl: npc.isCrawling?.() || undefined,
-          jump: npc.isTeleportingWithoutJump?.() ? false : undefined,
-          modelCustomisation: npc.getModelCustomisationForUpdate?.() ?? undefined,
-          typeCustomisation: npc.getTypeCustomisationForUpdate?.() ?? undefined,
-          enabledOps: npc.getEnabledOps?.() ?? undefined,
-          baseAnimations: npc.getBaseAnimationsForUpdate?.() ?? undefined,
-          transparency: npc.getTransparency?.() ?? undefined,
-          tint: npc.getTint?.() ?? undefined,
-        };
-      })
-    );
+    // Built once per NPC this tick: a frame tap's stream (flushTapStream) filters by the boats it has, which can differ.
+    const builtNpcViews = new Map<NPC, NpcView>();
+    const npcViewsFor = (viewer: object): NpcView[] => player.getLocalNpcs()
+      .filter((npc) => WorldEntitySync.showsActor(viewer, npc))
+      .map((npc) => {
+        let view = builtNpcViews.get(npc);
+        if (!view) builtNpcViews.set(npc, view = this.createNpcView(npc));
+        return view;
+      });
+    const npcViews = ServerPerf.measurePhase("network.flush.build_npc_views", () => npcViewsFor(player));
     // Observers consume exactly the views prepared for this session, before update flags
     // reset. The initial login frame has no actor views; observers start next cycle.
     if (observerViews) {
@@ -782,7 +775,7 @@ export class PlayerSession {
       return true;
     });
     if (!syncSent) return;
-    if (this.tapStream && !this.flushTapStream(tick, current, observerViews, npcViews, npcLocal, boatAboard ? current : undefined,
+    if (this.tapStream && !this.flushTapStream(tick, current, observerViews, npcViewsFor, npcLocal, boatAboard ? current : undefined,
       templated, sceneZoneX, sceneZoneY)) return;
 
     // Both clients must know the actor before applying its viewer-specific effects.
@@ -811,9 +804,52 @@ export class PlayerSession {
       this.replayedSceneBaseY = this.sceneBaseY;
       this.replayedSceneLevel = sceneTile.level;
       this.replayedPrivateArea = privateArea;
+      this.replayedScenePinned = pinned != null;
       this.replayedSceneVersion = sceneVersion;
       this.hasReplayedScene = true;
     }
+  }
+
+  /** What a client is sent about an NPC in its view this tick. */
+  private createNpcView(npc: NPC): NpcView {
+    const location = npc.getLocation();
+    const npcBoat = BoatManager.getBoatAboard(npc);
+    const face = npc.getFace()?.getDirection?.();
+    const positionToFace = npc.getUpdateFlag().flagged(Flag.FACE_POSITION)
+      ? npc.getPositionToFace()
+      : null;
+    return {
+      ...this.createActorUpdates(npc, npc.getMaxHitpoints(), false),
+      interactionIndex: this.interactionIndex(npc.getInteractingMobile()),
+      index: npc.getIndex(),
+      typeId: npc.getId(),
+      worldView: npcBoat?.entityIndex,
+      headIcon: npc.getHeadIcon(),
+      x: location.getX(),
+      y: location.getY(),
+      level: location.getZ(),
+      rotation: this.clientDirection(face),
+      walkDirection: this.clientDirection(npc.getWalkingDirection()),
+      runDirection: this.clientDirection(npc.getRunningDirection()),
+      exactMove: this.exactMoveView(npc.getExactMove?.(), location),
+      bars: npc.getHeadbars?.().length ? npc.getHeadbars() : undefined,
+      faceTile: npc.getFaceTile?.() ?? (positionToFace
+        ? { x: positionToFace.getX(), y: positionToFace.getY() }
+        : undefined),
+      heldFaceTile: npc.getHeldFaceTile?.() ?? undefined,
+      faceAngle: npc.getFaceAngle?.() ?? undefined,
+      crawl: npc.isCrawling?.() || undefined,
+      // An exact move's teleport goes out without the jump flag too (live: rsprox `teleport`, never
+      // `telejump`): with it the client snaps the NPC to the end tile, then slides it back to the
+      // start over the move's start delay.
+      jump: npc.isTeleportingWithoutJump?.() || npc.getExactMove?.() ? false : undefined,
+      modelCustomisation: npc.getModelCustomisationForUpdate?.() ?? undefined,
+      typeCustomisation: npc.getTypeCustomisationForUpdate?.() ?? undefined,
+      enabledOps: npc.getEnabledOps?.() ?? undefined,
+      baseAnimations: npc.getBaseAnimationsForUpdate?.() ?? undefined,
+      transparency: npc.getTransparency?.() ?? undefined,
+      tint: npc.getTint?.() ?? undefined,
+    };
   }
 
   private static deckBase(worldView: number): { x: number; y: number; level: number } | undefined {
@@ -827,7 +863,7 @@ export class PlayerSession {
    * scene rebuilds, locs, ground items and every other frame are shared; only the sync frames (TAP_STREAM_OPCODES) are its own.
    */
   private flushTapStream(
-    tick: number, current: { x: number; y: number; level: number }, views: PlayerView[] | undefined, npcViews: NpcView[],
+    tick: number, current: { x: number; y: number; level: number }, views: PlayerView[] | undefined, npcViewsFor: (viewer: object) => NpcView[],
     npcLocal: { x: number; y: number; level: number }, deckLocal: { x: number; y: number; level: number } | undefined,
     templated: TemplatedInstanceArea | null, zoneX: number, zoneY: number,
   ): boolean {
@@ -851,7 +887,7 @@ export class PlayerSession {
         stream.appearanceSent = true;
         this.sendClientPacket(encodePlayerSync(player.getIndex(), this.sceneBaseX, this.sceneBaseY, tick, sent, stream.playerSync!));
       }
-      this.sendClientPacket(encodeNpcSync(tick, npcLocal, npcViews, stream.npcSync, deckLocal, PlayerSession.deckBase, CrossFloor.enabled()));
+      this.sendClientPacket(encodeNpcSync(tick, npcLocal, npcViewsFor(stream.viewer), stream.npcSync, deckLocal, PlayerSession.deckBase, CrossFloor.enabled()));
       // The locs changed in the scene it was just sent, as a client logging in is sent them.
       if (login) ObjectManager.onRegionChange(player, this.sceneBaseX, this.sceneBaseY);
     } finally {
@@ -995,14 +1031,14 @@ export class PlayerSession {
     return view;
   }
 
-  /** An NPC's glide, from the tile it left to the one it stands on. */
+  /** An NPC's glide, from the tile it left to the one it ends on (its own, unless offset). */
   private exactMoveView(move: NpcExactMove | null | undefined, location: Location): ForcedMovementView | undefined {
     if (!move) return undefined;
     return {
       startDeltaX: move.fromX - location.getX(),
       startDeltaY: move.fromY - location.getY(),
-      endDeltaX: 0,
-      endDeltaY: 0,
+      endDeltaX: move.endOffsetX ?? 0,
+      endDeltaY: move.endOffsetY ?? 0,
       startCycleOffset: move.startCycles,
       endCycleOffset: move.endCycles,
       direction: move.angle,
@@ -1032,6 +1068,7 @@ export class PlayerSession {
         ? hits.map((hit: any) => this.hitView(hit, mine))
         : undefined,
       health: (hits.length > 0 || actor.isHealthBarShown?.()) && !actor.isHealthBarHidden?.()
+        && actor.isHealthBarVisible?.() !== false
         ? actor.getDisplayedHealth?.()
           ?? { current: actor.getHitpoints(), max: maxHitpoints, bar: actor.getHealthBar?.() ?? undefined }
         : undefined,
@@ -1053,12 +1090,15 @@ export class PlayerSession {
   /**
    * A hitsplat as this player sees it: their own (bright) type for hits on them
    * and hits they dealt, the darker "other" type for everyone else's (RuneLite
-   * HitsplatID DAMAGE_ME / DAMAGE_OTHER).
+   * HitsplatID DAMAGE_ME / DAMAGE_OTHER). A splat the content set keeps its own type, and its
+   * max hit form when the roll is one.
    */
   private hitView(hit: any, onMe: boolean): { type: number; damage: number } {
     const own = onMe || (this.player != null && hit.getSource?.() === this.player);
+    const set = hit.getSplatType?.(own) ?? null;
+    const max = this.maxHitsplatType(hit, onMe, set);
     return {
-      type: hit.getSplatType?.(own) ?? this.maxHitsplatType(hit, onMe) ?? this.hitsplatType(hit.getHitmask(), own),
+      type: max ?? set ?? this.hitsplatType(hit.getHitmask(), own),
       damage: hit.getDamage(),
     };
   }
@@ -1066,11 +1106,13 @@ export class PlayerSession {
   /**
    * The max hit variant of a hit this player dealt, when it met the "Max hit hitsplats threshold"
    * setting. The client shows it or the ordinary splat by the "Max hit hitsplats" setting; only
-   * damage from a weapon or spell roll counts.
+   * damage from a weapon or spell roll counts. `mine` is a splat type the content chose, whose own
+   * max hit form applies instead of the hitmask's.
    */
-  private maxHitsplatType(hit: any, onMe: boolean): number | null {
+  private maxHitsplatType(hit: any, onMe: boolean, mine: number | null = null): number | null {
     if (onMe || this.player == null || hit.getSource?.() !== this.player || hit.isMaxHit?.() !== true) return null;
     if (hit.getDamage() < this.player.getPacketSender().getVarbit(PlayerSession.MAX_HIT_THRESHOLD_VARBIT)) return null;
+    if (mine != null) return PlayerSession.MAX_HIT_SPLAT_VARIANTS.get(mine) ?? null;
     const mask = hit.getHitmask();
     if (mask === HitMask.RED) return PlayerSession.DAMAGE_MAX_ME;
     if (mask === HitMask.YELLOW) return PlayerSession.DAMAGE_MAX_ME_YELLOW;

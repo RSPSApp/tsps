@@ -291,7 +291,7 @@ function setup() {
     setAttribute(key, value) { attrs.set(key, value); },
     getInventory: () => activeInventory,
     getEquipment: () => ({ getItems: () => [], refreshItems() {} }),
-    getSpellbook: () => ({ getInterfaceId: () => 182 }),
+    getSpellbook: () => ({ getInterfaceId: () => 182 }), getWeapon: () => ({ getCategory: () => 0 }),
     getSkillManager: () => ({
       getMaxLevel: () => 99,
       getCurrentLevel: () => 99,

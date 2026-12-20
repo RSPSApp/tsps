@@ -589,6 +589,31 @@ test("View Areas opens the interface as captured; an area's details show its sta
   assert.equal(forger.sent.messages.at(-1), "Select an area first.");
 });
 
+test("closing the areas panel forgets the viewed area: its buttons wait for View Areas again (Leagues VI, 237/01103)", () => {
+  const league = character("closer");
+  completeTasks(league, 60);
+  const press = (child) => hooks[`button:${uid(AREAS, child)}`]({ player: league });
+  const close = (interfaceId) => custom["interface:closed"].forEach((handler) => handler({ player: league, interfaceId }));
+  openAreas(league);
+  viewArea(league, ASGARNIA);
+  close(AREAS + 1);
+  assert.equal(press(44), true, "another interface closing leaves the view alone");
+
+  close(AREAS);
+  const scripts = league.sent.scripts.length;
+  assert.equal(press(44), false, "the name header");
+  assert.equal(press(84), false, "Teleport");
+  assert.equal(press(82), false, "the Echo boss Locate");
+  assert.equal(press(62), false, "confirm");
+  assert.equal(viewArea(league, KARAMJA), false, "a shield");
+  assert.equal(league.sent.scripts.length, scripts, "nothing sent");
+  assert.deepEqual(league.getAttribute("league:areas"), [1, 2], "Asgarnia not picked");
+
+  openAreas(league);
+  assert.equal(press(62), true);
+  assert.equal(league.sent.messages.at(-1), "Select an area first.", "reopened with no area viewed");
+});
+
 test("a pick needs the next slot's tasks, then plays the captured unlock; at most three picks, none outside the league", () => {
   const league = character("picker");
   openAreas(league);
@@ -1237,6 +1262,17 @@ test("a reload restores the unlocks and their varbits", () => {
   assert.equal(areaAt(stranded.getLocation().getX(), stranded.getLocation().getY()), MISTHALIN);
 });
 
+
+test("the Stronghold Slayer Cave belongs to Kandarin in the squares it shares with the Underground Pass (#8258)", () => {
+  for (const league of [4, 5, 6]) {
+    for (const [x, y] of [[2429, 9824], [2388, 9768], [2405, 9792], [2429, 9807], [2495, 9838], [2380, 9832], [2486, 9838]]) {
+      assert.equal(areaAt(x, y, { league }), KANDARIN, `league ${league}: cave tile ${x},${y}`);
+    }
+    for (const [x, y] of [[2420, 9700], [2380, 9735], [2450, 9735]]) {
+      assert.equal(areaAt(x, y, { league }), TIRANNWN, `league ${league}: Underground Pass tile ${x},${y}`);
+    }
+  }
+});
 
 // #7849: the Wilderness Slayer Cave runs east of the Wilderness, under surface squares that are Morytania's.
 test("the whole Wilderness Slayer Cave is the Wilderness's, the ground above it unchanged", () => {

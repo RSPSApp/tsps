@@ -341,37 +341,3 @@ test("actor updates keep simulation ahead of packing and preserve an unknown sha
     actors.update(2, null);
     assert.equal(actors.shadow, null, "a renderer without shadows may use camera-only culling");
 });
-
-test("HD prepares the current actor shadow frustum once and preserves cached world shadow refreshes", () => {
-    const { createHdWebGPUExtension } = require("../game/plugins/hd/webgpu/HdWebGPU");
-    const device = { limits: { maxTextureDimension2D: 8192 },
-        createTexture: () => ({ createView: () => ({}) }), createBuffer: () => ({}),
-        createSampler: () => ({}), queue: { writeTexture() {} } };
-    const extension = createHdWebGPUExtension(() => true, () => ({
-        shadowMode: "DETAILED", shadowResolution: 2048, textureResolution: "RES_128", anisotropicFilteringLevel: 0,
-    }), { device, textureIdIndexMap: new Map() });
-    extension.updateShadowBindings();
-    let updates = 0, worlds = 0, actors = 0, copies = 0;
-    extension.update = () => {
-        updates++;
-        extension.shadowFrustum.setPlanes(mat4.ortho(mat4.create(), updates * 10, updates * 10 + 5, -5, 5, -5, 5));
-        return updates !== 2;
-    };
-    const renderer = { drawWorldDepth: (_pass: unknown, shadow: Frustum) => {
-        worlds++; assert.equal(shadow, extension.shadowFrustum);
-    }, drawActorDepth: () => actors++ };
-    const encoder = { beginRenderPass: () => ({ end() {} }), copyTextureToTexture: () => copies++ };
-    const current = extension.prepareActorVisibility(renderer);
-    assert.equal(current, extension.shadowFrustum);
-    assert.equal(current.intersectsBox([[11, 0, 0], [12, 1, 1]]), true);
-    extension.beforeScene(renderer, encoder);
-    assert.equal(updates, 1, "drawing must reuse the visibility preparation's matrix");
-    extension.prepareActorVisibility(renderer);
-    extension.beforeScene(renderer, encoder);
-    assert.equal(updates, 2);
-    assert.equal(worlds, 1, "the cached world shadow does not refresh on steady frames");
-    assert.equal(actors, 2); assert.equal(copies, 2);
-    extension.beforeScene(renderer, encoder);
-    assert.equal(updates, 3, "direct extension callers still prepare their own frame");
-    assert.equal(worlds, 2); assert.equal(actors, 3);
-});

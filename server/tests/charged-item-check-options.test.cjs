@@ -185,3 +185,33 @@ test("Xeric's talisman (inert): Dismantle answered after the talisman was charge
   assert.equal(f.p.getInventory().getItems()[0].getId(), I.XERICS_TALISMAN);
   assert.equal(f.p.getInventory().getAmount(I.LIZARDMAN_FANG), 0);
 });
+
+// Audit of #8100: a fang stack within 100 of the cap lost the talisman and part of the fangs.
+test("Xeric's talisman (inert): Dismantle keeps the talisman when the fang stack cannot take 100 more", async (t) => {
+  const MAX = 0x7fffffff;
+  const f = actor(t);
+  give(f, I.XERICS_TALISMAN_INERT_);
+  f.p.getInventory().setItem(3, new core.Item(I.LIZARDMAN_FANG, MAX - 50));
+  await click(f, 0, "Dismantle");
+  await choose(f, 1);
+  assert.equal(f.p.getInventory().getItems()[0]?.getId(), I.XERICS_TALISMAN_INERT_, "the talisman is kept");
+  assert.equal(f.p.getInventory().getAmount(I.LIZARDMAN_FANG), MAX - 50, "no fang is lost or added");
+  assert.equal(f.messages.at(-1), "You don't have enough inventory space.");
+
+  // Exactly 100 short of the cap still fits; a full inventory with no fangs uses the talisman's own slot.
+  const edge = actor(t);
+  give(edge, I.XERICS_TALISMAN_INERT_);
+  edge.p.getInventory().setItem(3, new core.Item(I.LIZARDMAN_FANG, MAX - 100));
+  await click(edge, 0, "Dismantle");
+  await choose(edge, 1);
+  assert.equal(edge.p.getInventory().getAmount(I.XERICS_TALISMAN_INERT_), 0);
+  assert.equal(edge.p.getInventory().getAmount(I.LIZARDMAN_FANG), MAX);
+
+  const full = actor(t);
+  give(full, I.XERICS_TALISMAN_INERT_);
+  for (let slot = 1; slot < 28; slot++) full.p.getInventory().setItem(slot, new core.Item(I.RAKE, 1));
+  await click(full, 0, "Dismantle");
+  await choose(full, 1);
+  assert.equal(full.p.getInventory().getAmount(I.XERICS_TALISMAN_INERT_), 0);
+  assert.equal(full.p.getInventory().getAmount(I.LIZARDMAN_FANG), 100);
+});

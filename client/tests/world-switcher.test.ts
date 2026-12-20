@@ -547,6 +547,31 @@ function harness(servers = fiveWorlds(), current: any = onNewYork) {
         assert.equal(text.text, original);
     }
 
+    // hideWorldList is the deployment's own choice: a world picked from the shared list (and then
+    // restored from lastServer on every load) must not hide the list, or the browser is stuck there.
+    {
+        const { LoginState } = await import("../game/login/LoginState");
+        const { getDefaultServerAddress, getDefaultServerSecure } = await import("../config/clientEnv");
+        const client: any = Object.create(OsrsClient.prototype);
+        const loginState: any = Object.assign(Object.create(LoginState.prototype), {
+            hideWorldList: false, serverListOpen: true, worldSelectOpen: false, serverSwitchConfirm: null,
+            serverAddress: "new-york.example", serverSecure: true, serverTransport: "websocket",
+            refreshServerName: async () => {},
+        });
+        client.loginState = loginState;
+        client.loginRenderer = { refreshClientBackground: async (apply: (profile: unknown, hide: boolean) => void) => apply(undefined, true) };
+        client.worldSwitcher = { close: () => {} };
+        client.updateWorldListButtons = () => {};
+        client.runeLite = { pluginManager: { setWorldProfile: () => {} } };
+        await client.prepareLoginScreen();
+        assert.equal(loginState.hideWorldList, false, "a world from the shared list keeps the list");
+        assert.equal(loginState.serverListOpen, true);
+        Object.assign(loginState, { serverAddress: getDefaultServerAddress(), serverSecure: getDefaultServerSecure() });
+        await client.prepareLoginScreen();
+        assert.equal(loginState.hideWorldList, true, "the deployment's own world hides it");
+        assert.equal(loginState.serverListOpen, false);
+    }
+
     // Choosing a world, in the game (OsrsClient.switchToServer): while "World Switcher confirmation"
     // is on (All Settings row 347, varbit 4100 at 0) it asks first, in the chatbox as OSRS does;
     // then the client logs out and connects to the world chosen.

@@ -299,7 +299,7 @@ test("a wave cut short by a submerge still closes its overlay", () => {
   assert.equal(attacks.waves, 0, "no wave landed");
 });
 
-// Rev 241-243 normal-world captures (27/27 decoded impacts): cast warns nearby players, fires
+// Rev 241-243 normal-world captures (31/31 decoded impacts): cast warns nearby players, fires
 // projectile 1842 + sounds 4957/213 from (3047, 2855) north / (3047, 2843) south (range 30),
 // and electrocutes the targeted cannoneer on +4 (sound 577) and +5 (sound 581, range 5).
 test("a torrent cast warns nearby players, fires 1842/4957/213 from the boss edge, and shocks the cannoneer on +4/+5", () => {
@@ -385,9 +385,9 @@ test("a torrent cast warns nearby players, fires 1842/4957/213 from the boss edg
   }
 });
 
-// Rev 241-243 normal-world captures (all 31 hits across 19 recordings): torrent impact plays 4386
+// Rev 241-243 normal-world captures (31/31 decoded hits across 19 recordings): torrent impact plays 4386
 // (range 6), pulses 245 (height 124) on the cannoneer on +1..+25, shocks every player within
-// Chebyshev distance 1 of crate.tile (loading or not, 129/129 vs 0/8 at distance 2) with 3170/560
+// Chebyshev distance 1 of crate.tile (loading or not, 144/144 vs 0/25 tracked at distance 2) with 3170/560
 // for 4 ticks, and cleans up through Fight.onLeave / Fight.stop.
 test("a torrent impact shocks players at Chebyshev <= 1 of the crate (not dist 2), pulses 245 on the cannoneer, and cleans up via Fight.onLeave and Fight.stop", () => {
   const realLaterNow = Shared.later;
@@ -457,7 +457,7 @@ test("a torrent impact shocks players at Chebyshev <= 1 of the crate (not dist 2
 
     // Idle diagonal bystander at Chebyshev 1 from crate (3056, 2850) -> shocked (rev 243 3212c143@2506).
     const diagonalIdle = makeActor(3057, 2849);
-    // Bystander at Chebyshev 2 from crate (3056, 2850) -> unaffected (0/8 in captures).
+    // Bystander at Chebyshev 2 from crate (3056, 2850) -> unaffected (0/25 tracked in captures).
     const farBystander = makeActor(3058, 2850);
 
     const cannoneerGraphics = [];

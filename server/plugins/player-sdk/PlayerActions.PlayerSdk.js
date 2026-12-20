@@ -25,6 +25,8 @@ const GE_BUY_SLOT = 3;
 const GE_SELL_SLOT = 4;
 const CHARACTER_DESIGN_GROUP = 679;
 const MAX_WALK_LEGS = 60;
+// How near the next planned walk the player must stand to follow it without planning again.
+const FOLLOW_SLACK = 3;
 // Route planning in one game tick, all bots together: a search runs in slices of PLAN_SLICE tiles (a few ms each) and, once this
 // tick's share is spent, goes on next tick, so a plan that finds no way (up to 600 000 tiles, about 2 s at once) never holds a tick.
 // Searches take turns first come, first served, PLAN_ACTIVE at a time: shared slice by slice among every waiting bot, each search
@@ -281,24 +283,36 @@ class PlayerActions {
     const taken = new Set();
     const done = (result) => ({ ...result, legs });
     const at = () => this.sdk.client.read.getPlayer();
+    // The planned legs still ahead: followed as they are, planned again only when a leg fails, after a teleport, or when the player
+    // stands off the next leg (live 2026-12-20: each door or stair on a route planned the whole rest of the way again, and route
+    // searching took 40% of the server with 50 bots).
+    let ahead = [];
     for (let leg = 0; leg < MAX_WALK_LEGS; leg++) {
       const here = at();
       if (here.z === z && chebyshev(here, { x, y }) <= tolerance) return done(ok(`Arrived at (${here.x}, ${here.y}, ${here.z})`, { x: here.x, y: here.y, z: here.z }));
       if (this.sdk.client.read.tick() >= deadline) return done(fail("timeout", `Travel timed out at (${here.x}, ${here.y}, ${here.z}), destination (${x}, ${y}, ${z})`));
       // Plans run on the game thread and bots resume together: planRoute spreads each over ticks within their shared share.
-      const route = await this.planRoute(x, y, z, { avoid: [...avoid], exact: tolerance === 0, teleports });
-      if (route.result === "needs-requirements") {
-        return done(fail("needs_requirements", `The way to (${x}, ${y}, ${z}) needs: ${route.needs.map((need) => `${need.menu} (${need.unmet.join(", ")})`).join("; ")}`, { needs: route.needs }));
+      // Off the next walk (a transport landed it elsewhere): planned again from here.
+      if (ahead[0]?.kind === "walk" && !ahead[0].tiles.some((t) => t.z === here.z && chebyshev(t, here) <= FOLLOW_SLACK)) ahead = [];
+      if (!ahead.length) {
+        const route = await this.planRoute(x, y, z, { avoid: [...avoid], exact: tolerance === 0, teleports });
+        if (route.result === "needs-requirements") {
+          return done(fail("needs_requirements", `The way to (${x}, ${y}, ${z}) needs: ${route.needs.map((need) => `${need.menu} (${need.unmet.join(", ")})`).join("; ")}`, { needs: route.needs }));
+        }
+        if (route.result !== "planned") return done(fail("cant_reach", `No route from (${here.x}, ${here.y}, ${here.z}) to (${x}, ${y}, ${z})`));
+        ahead = route.legs;
       }
-      if (route.result !== "planned") return done(fail("cant_reach", `No route from (${here.x}, ${here.y}, ${here.z}) to (${x}, ${y}, ${z})`));
       // A walk the player is already at the end of is no step.
-      const steps = route.legs.filter((leg) => leg.kind !== "walk" || !sameTile(leg.tiles.at(-1), here));
+      while (ahead[0]?.kind === "walk" && sameTile(ahead[0].tiles.at(-1), here)) ahead.shift();
+      const steps = ahead;
       const next = steps[0];
+      if (!next) continue;
       if (next?.kind === "teleport") {
         // Cast it from the spellbook, as a player clicks the spell, and wait to land near where it goes.
         const { teleport } = next;
         const from = at();
         // A spell it cannot click (no such spell in the cache) is a teleport not taken: avoided, and the route planned without it.
+        ahead = [];
         try { this.sdk.client.write.spellOnTarget(teleport.name); } catch (error) {
           legs.push({ teleport: teleport.name, to: teleport.to, landed: false, error: String(error?.message ?? error) });
           avoid.add(next.key);
@@ -325,11 +339,13 @@ class PlayerActions {
         const walked = await this.#walkTiles(next.tiles, deadline);
         legs.push({ walk: next.tiles.length - 1, to: next.tiles.at(-1) });
         if (!walked.success) return done(walked);
+        ahead.shift();
         continue;
       }
       // Planned again after taking it: it didn't get the player past it.
       if (taken.has(next.key)) {
         avoid.add(next.key);
+        ahead = [];
         legs.push({ transport: next.transport.menu, failed: "taken, but the route still starts with it" });
         continue;
       }
@@ -337,7 +353,7 @@ class PlayerActions {
       const crossed = await this.#takeTransport(next, deadline, { stopOnQuestion });
       legs.push({ transport: next.transport.menu, ...(crossed.success ? {} : { failed: crossed.message }) });
       if (crossed.reason === "dialogue") return done(crossed);
-      if (!crossed.success) avoid.add(next.key);
+      if (!crossed.success) { avoid.add(next.key); ahead = []; } else ahead.shift();
     }
     return done(fail("timeout", `Gave up travelling to (${x}, ${y}, ${z}) after ${MAX_WALK_LEGS} legs`));
   }

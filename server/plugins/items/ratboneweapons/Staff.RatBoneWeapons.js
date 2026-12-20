@@ -10,7 +10,7 @@
  *   animation 393, graphic 2645, synth 178, projectile 2647 (cycles 46 to 46 + 10 a tile, height 45 to
  *   23, angle 10, progress 64). The impact (2646, area sound 7617) or the splash (85, 227), both at
  *   height 124, is sent with the cast and delayed to the projectile's end, when the hit lands.
- *   "Your weapon has N charges remaining." is sent with each cast.
+ *   A cast spends its charge without a message.
  */
 const Common = require("./Common.RatBoneWeapons");
 const { definePoweredStaff, restricted, plainAmount, takePlain, PRESET_TEXT, distance } = require("../PoweredStaff");
@@ -69,11 +69,6 @@ function impact(attacker, target, accurate) {
   return { graphic: core.Graphic.delayed(gfx, end, IMPACT_HEIGHT), areaSound: { id: sound, delay: end } };
 }
 
-/** Each cast says what is left: "Your weapon has N charges remaining." */
-function chargeUsed(player, item, left) {
-  player.sendMessage(`Your weapon has ${left.toLocaleString("en-US")} charges remaining.`);
-}
-
 function defineStaff() {
   const id = core.ItemIdentifiers.BONE_STAFF;
   return definePoweredStaff(api, {
@@ -90,7 +85,6 @@ function defineStaff() {
     // none on a splash.
     spell: look,
     impact,
-    chargeUsed,
     noChargesMessage: "Your Bone staff has no charges left.",
   });
 }

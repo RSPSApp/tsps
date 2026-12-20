@@ -1925,6 +1925,8 @@ class ClientQueries {
    * products, herbs and potions, bones buried, offered on an altar or worshipped at the Ectofuntus, pickpockets, stalls, Agility courses, combat
    * spells and the spellbook teleports with the runes each cast takes and where a teleport lands), with level, XP, tools, inputs,
    * outputs and what to click (DataServer.PlayerSdk.js reads the committed skill-methods.json that scripts/player-sdk-data.cjs exports). `{ skill, level }` keeps one skill and what that level allows.
+   * A combat row's `needs` is the Slayer gear its monster asks for (protection, an item to harm it, the attacks that hurt it, a finishing
+   * item: scripts/player-sdk-skill-methods.cjs slayerNeeds), and a Slayer task row's `replacesTasks` whether its master replaces a task.
    */
   skillMethods(query = {}) {
     return require("./DataServer.PlayerSdk").DataServer.skillMethods(query);

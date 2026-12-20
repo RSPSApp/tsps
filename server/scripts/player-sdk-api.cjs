@@ -48,30 +48,45 @@ function commentAbove(lines, index) {
   return text.split(/\s@\w+/)[0].trim();
 }
 
+/** The files of a class: its core file and the topic files it installs (MixIn.install(Class, [require("./client/read/...")])). */
+function filesOf(file) {
+  const text = fs.readFileSync(path.join(SDK, file), "utf8");
+  const topics = [...text.matchAll(/^ {2}require\("\.\/([^"]+)"\),$/gm)].map((match) => `${match[1]}.js`);
+  return [file, ...topics];
+}
+
 function methodsOf({ file, className }) {
-  const lines = fs.readFileSync(path.join(SDK, file), "utf8").split("\n");
-  const start = lines.findIndex((line) => line.startsWith(`class ${className}`));
-  const end = lines.findIndex((line, i) => i > start && line === "}");
   const sections = [];
-  let section = { title: "General", methods: [] };
-  for (let i = start + 1; i < end; i++) {
-    if (BANNER.test(lines[i]) && BANNER.test(lines[i + 2] ?? "") && /^ {2}\/\/ \S/.test(lines[i + 1])) {
-      if (section.methods.length) sections.push(section);
-      section = { title: lines[i + 1].replace(/^ {2}\/\/ /, ""), methods: [] };
-      i += 2;
-      continue;
+  for (const source of filesOf(file)) {
+    const lines = fs.readFileSync(path.join(SDK, source), "utf8").split("\n");
+    const start = lines.findIndex((line) => /^class \w+/.test(line) && (source === file ? line.startsWith(`class ${className}`) : true));
+    const end = lines.findIndex((line, i) => i > start && line === "}");
+    let section = { title: "General", methods: [] };
+    for (let i = start + 1; i < end; i++) {
+      if (BANNER.test(lines[i]) && BANNER.test(lines[i + 2] ?? "") && /^ {2}\/\/ \S/.test(lines[i + 1])) {
+        if (section.methods.length) sections.push(section);
+        section = { title: lines[i + 1].replace(/^ {2}\/\/ /, ""), methods: [] };
+        i += 2;
+        continue;
+      }
+      const match = METHOD.exec(lines[i]);
+      if (!match) continue;
+      const [, isStatic, isAsync, name, params] = match;
+      if (name === "constructor" || name.startsWith("_") || ["if", "for", "while", "switch", "catch"].includes(name)) continue;
+      section.methods.push({
+        signature: `${isStatic ? "static " : ""}${isAsync ? "async " : ""}${name}(${params.trim()})`,
+        description: commentAbove(lines, i) || "_No description._",
+      });
     }
-    const match = METHOD.exec(lines[i]);
-    if (!match) continue;
-    const [, isStatic, isAsync, name, params] = match;
-    if (name === "constructor" || ["if", "for", "while", "switch", "catch"].includes(name)) continue;
-    section.methods.push({
-      signature: `${isStatic ? "static " : ""}${isAsync ? "async " : ""}${name}(${params.trim()})`,
-      description: commentAbove(lines, i) || "_No description._",
-    });
+    if (section.methods.length) sections.push(section);
   }
-  if (section.methods.length) sections.push(section);
-  return sections;
+  // One section per title (a topic split over files reads as one).
+  const merged = [];
+  for (const section of sections) {
+    const held = merged.find((entry) => entry.title === section.title);
+    if (held) held.methods.push(...section.methods); else merged.push(section);
+  }
+  return merged;
 }
 
 const { REASONS } = require("../plugins/player-sdk/Reasons.PlayerSdk");

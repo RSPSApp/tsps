@@ -1,0 +1,149 @@
+"use strict";
+
+// PlayerActions methods of the `actions` group: Getting about.
+// Installed on PlayerActions.prototype by PlayerActions.PlayerSdk.js (runtime/), which holds the class, its state and its shared helpers.
+
+const { CHARACTER_DESIGN_GROUP, FINE_UNITS_PER_TILE, HEADING_ANGLE, PLAN_ACTIVE, PLAN_SLICE, PLAN_TURN_MS, SAIL_CHECK_TICKS, SAIL_MAX_REPLANS, SAIL_REACHED_TILES, SAIL_REPLAN_TICKS, SAIL_STALL_TICKS, chebyshev, fail, headingToward, ok, runPlanning } = require("../../PlayerActions.PlayerSdk").shared;
+
+class PlayerActionsGettingAbout {
+  // ---------------------------------------------------------------------------------------
+  // Getting about
+  // ---------------------------------------------------------------------------------------
+
+
+  /**
+   * Walk to a tile, as a player would: on this floor it plans the route, walks it leg by leg, opens
+   * closed doors and gates on the way and replans when blocked. On another floor (`z`), or when no
+   * walk gets there, it travels: the route joins the walking by the live game's stairs, ladders,
+   * shortcuts, boats and other transports this player meets the requirements of (sdk.planTravel),
+   * and clicks each. Arrives within `tolerance` tiles, on floor `z` (default: this one). With `teleports`, the route may start with
+   * a teleport this player can cast (a spell or home teleport, its levels met and its runes in the bag or from a worn staff; a rune pouch is not counted) when that is quicker; off by default.
+   * With `stopOnQuestion`, a door or gate whose click asks a question (Femi at the Tree Gnome Stronghold's gate) stops the walk with
+   * `dialogue`, as a transport's question does: answer it (navigateDialog), then walk on. Off by default: the walk closes it and goes another way.
+   */
+  async walkTo(x, y, tolerance = 3, { timeoutTicks = 500, run, z, teleports = false, stopOnQuestion = false } = {}) {
+    if (!Number.isFinite(x) || !Number.isFinite(y)) return fail("bad_args", `walkTo needs numeric coordinates, got (${x}, ${y})`);
+    if (z !== undefined && (!Number.isInteger(z) || z < 0 || z > 3)) return fail("bad_args", `walkTo's z is a floor, 0-3, got ${z}`);
+    const deadline = this.sdk.client.read.tick() + timeoutTicks;
+    if (run !== undefined && this.sdk.client.read.getPlayer().running !== run) this.sdk.client.write.setRun(run);
+    await this.dismissBlockingUI();
+    if (teleports) return this._travel(x, y, z ?? this.sdk.client.read.getPlayer().z, tolerance, deadline, { teleports, stopOnQuestion });
+    if (z !== undefined && z !== this.sdk.client.read.getPlayer().z) return this._travel(x, y, z, tolerance, deadline, { stopOnQuestion });
+    const walked = await this._walkOnFloor(x, y, tolerance, deadline, { stopOnQuestion });
+    if (walked.success || !["cant_reach", "stuck"].includes(walked.reason)) return walked;
+    return this._travel(x, y, this.sdk.client.read.getPlayer().z, tolerance, deadline, { stopOnQuestion });
+  }
+
+  /**
+   * walkTo by travel: sdk.planTravel's route, walked on each floor and its transports clicked. A
+   * transport that does not take the player where the route says is routed around.
+   */
+  /**
+   * queries.planTravel(x, y, z, options), the same answer, spread over game ticks: it searches a slice at a time and waits a tick
+   * whenever the bots' shared share of this tick is spent, so a long or failing search never stalls the game. Searches take turns,
+   * first come first served, PLAN_ACTIVE at a time; one that has used PLAN_TURN_MS without an answer goes to the back of the line.
+   * Use it for any plan whose route may be long or not exist; a script waits for it as for any action.
+   */
+  async planRoute(x, y, z, options = {}) {
+    const generator = this.sdk[require("../../Travel.PlayerSdk").PLANNING];
+    // An SDK without the generator form (a test double) plans at once, still within the tick's share.
+    const search = typeof generator === "function" ? generator.call(this.sdk, x, y, z, { ...options, slice: PLAN_SLICE })
+      : (function* (sdk) { return sdk.client.queries.planTravel(x, y, z, options); })(this.sdk);
+    return runPlanning(this.sdk, search);
+  }
+
+  /** Open the nearest closed door or gate (or the one given). */
+  async openDoor(target = /door|gate/i) {
+    const door = this._loc(target, "Open");
+    if (!door) return fail("not_found", "No closed door or gate nearby");
+    this.sdk.client.write.interactLoc(door.x, door.y, door.id, "Open");
+    await this.sdk.client.actions.waitForSettle(20);
+    const still = this.sdk.client.read.getNearbyLoc(door.x, door.y, door.id);
+    return still && this._hasOption(still, "Open") ? fail("still_closed", `${door.name} did not open`, { door }) : ok(`Opened ${door.name}`, { door });
+  }
+
+  /** Close whatever stands in the way: dialogues are clicked through, modals closed. */
+  async dismissBlockingUI() {
+    for (let i = 0; i < 10; i++) {
+      const dialog = this.sdk.client.read.getDialog();
+      if (dialog && dialog.kind !== "options") {
+        this.sdk.client.write.continueDialog();
+        await this.sdk.client.actions.waitForTicks(1);
+        continue;
+      }
+      if (dialog || this.sdk.client.read.getPlayer().open === "interface" || this.sdk.client.read.getPrompt()) {
+        this.sdk.client.write.closeModal();
+        await this.sdk.client.actions.waitForTicks(1);
+        continue;
+      }
+      return;
+    }
+  }
+
+  /** Close the open interface or dialogue, as its close button or Escape would. */
+  async closeInterface() {
+    this.sdk.client.write.closeModal();
+    await this.sdk.client.actions.waitForTicks(1);
+    return ok("Closed");
+  }
+
+  /** Make a new character's first steps: accept a random design if the designer is open. */
+  async skipTutorial({ randomizeAppearance = true } = {}) {
+    if (this.sdk.client.read.isInterfaceOpen(CHARACTER_DESIGN_GROUP)) {
+      if (randomizeAppearance) this.sdk.client.write.randomizeCharacterDesign();
+      await this.sdk.client.actions.waitForTicks(2);
+    }
+    await this.dismissBlockingUI();
+    return ok("Ready to play");
+  }
+
+  /**
+   * Sail the boat this player is aboard to within `tolerance` tiles of (x, y): the route over open water that keeps the
+   * whole hull off the land (sdk.planSail), steered by the helm's 16 headings, planned again when the boat is blown off,
+   * blocked or runs aground. The player must be at the helm (`interactLoc(/^Helm$/, "Navigate")`); the first heading
+   * starts the boat as the game's own setting says. On arrival it lowers the sails (`stop`, default true). Succeeds
+   * with `{ x, y }`, the sea tile reached; fails `not_aboard`, `cant_reach`, `aground` or `timeout`.
+   */
+  async sailTo(x, y, tolerance = 3, { timeoutTicks = 2000, stop = true } = {}) {
+    if (!Number.isFinite(x) || !Number.isFinite(y)) return fail("bad_args", `sailTo needs numeric coordinates, got (${x}, ${y})`);
+    const deadline = this.sdk.client.read.tick() + timeoutTicks;
+    const boatNow = () => this.sdk.client.queries.getWorldEntities().find((entity) => entity.aboard) ?? null;
+    const tileOf = (boat) => ({ x: Math.floor(boat.fineX / FINE_UNITS_PER_TILE), y: Math.floor(boat.fineY / FINE_UNITS_PER_TILE) });
+    let route = null;
+    let routeAt = 0;
+    let next = 0;
+    let replans = 0;
+    let lastTile = null;
+    let stalledFor = 0;
+    for (;;) {
+      const boat = boatNow();
+      if (!boat) return fail("not_aboard", "Not aboard a boat: board it and take the helm first");
+      const here = tileOf(boat);
+      if (chebyshev(here, { x, y }) <= tolerance) {
+        if (stop) await this.interactLoc(/^Sails$/, "Un-set").catch(() => null);
+        return ok(`Sailed to (${here.x}, ${here.y})`, { x: here.x, y: here.y });
+      }
+      if (this.sdk.client.read.tick() >= deadline) return fail("timeout", `Sailing timed out at (${here.x}, ${here.y}), destination (${x}, ${y})`);
+      stalledFor = lastTile && here.x === lastTile.x && here.y === lastTile.y && boat.moveMode !== 0 ? stalledFor + SAIL_CHECK_TICKS : 0;
+      lastTile = here;
+      if (!route || stalledFor >= SAIL_STALL_TICKS || this.sdk.client.read.tick() - routeAt >= SAIL_REPLAN_TICKS) {
+        if (route && stalledFor >= SAIL_STALL_TICKS && ++replans > SAIL_MAX_REPLANS) return fail("aground", `The boat makes no headway at (${here.x}, ${here.y})`);
+        const planned = this.sdk.client.queries.planSail(x, y, { tolerance: Math.max(0, tolerance - 1) });
+        if (planned.result === "not-aboard") return fail("not_aboard", "Not aboard a boat");
+        if (planned.result !== "planned") return fail("cant_reach", `No way over open water from (${here.x}, ${here.y}) to (${x}, ${y}): ${planned.reason}`);
+        route = planned;
+        routeAt = this.sdk.client.read.tick();
+        next = 0;
+        stalledFor = 0;
+      }
+      while (next < route.waypoints.length - 1 && chebyshev(here, route.waypoints[next]) <= SAIL_REACHED_TILES) next++;
+      const heading = headingToward(here, route.waypoints[next]);
+      if ((Math.round(boat.heading / HEADING_ANGLE) & 15) !== heading) this.sdk.client.write.setHeading(heading);
+      // With the sails down (stopped, e.g. after an earlier sailTo) a heading only turns the boat: set them.
+      if (boat.moveMode === 0) await this.interactLoc(/^Sails$/, "Set").catch(() => null);
+      await this.sdk.client.actions.waitForTicks(SAIL_CHECK_TICKS);
+    }
+  }
+}
+
+module.exports = PlayerActionsGettingAbout;

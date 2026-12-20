@@ -62,7 +62,7 @@ function classify(name) {
 
 function methodNames(cls) {
   const names = Object.getOwnPropertyNames(cls.prototype).filter((name) => {
-    if (name === "constructor") return false;
+    if (name === "constructor" || name.startsWith("_")) return false; // _x: a helper shared by the topic files, not a method of a group
     return typeof Object.getOwnPropertyDescriptor(cls.prototype, name).value === "function";
   });
   return names;

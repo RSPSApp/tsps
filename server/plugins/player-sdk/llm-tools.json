@@ -1035,7 +1035,7 @@
     "section": "read"
   },
   "read_getTemplateTile": {
-    "signature": "sdk.client.read.getTemplateTile(x = this.#here().x, y = this.#here().y, z = this.#here().z)",
+    "signature": "sdk.client.read.getTemplateTile(x = this._here().x, y = this._here().y, z = this._here().z)",
     "description": "The map tile an instance tile copies (what the client's region rebuild tells it: each chunk's template), as { x, y, z }; the tile itself outside an instance. Turned chunks give null.",
     "section": "read"
   },

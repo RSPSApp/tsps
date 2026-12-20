@@ -584,9 +584,9 @@ test("#8549 without catspeak (local 1002820, recording 1108): Pet is the game me
 test("#8549 without catspeak, the bed checked holding the wound mouse: the mouse's item box stands for Kiko's 'A mouse? Fantastic!' (Wiki: the mouse 'on Kiko or the cat bed')", async (t) => {
   const f = actor(t, { tile: TILE.KIKO, stage: 3, items: [[I.TOY_MOUSE_WOUND_, 1]], attributes: { "at-first-light:stage-version": 1 } });
   const said = await play(f, () => click(f, LOC.BED));
+  // "Do you mind?" before it is unrecorded without catspeak and left as it was (PR Not covered).
   assert.equal(said.length, 4);
-  assert.deepEqual(said.slice(0, 3), [
-    "Guild Hunter Kiko: Do you mind? I'm trying to sleep here.",
+  assert.deepEqual(said.slice(1, 3), [
     "PLAYER: Here you go, little guy.",
     "ItemStatementDialogue: Kiko happily starts playing with the toy mouse.",
   ]);

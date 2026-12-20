@@ -751,7 +751,9 @@ module.exports = function registerAtFirstLightQuest(api) {
         player.sendMessage("You have already repaired this bed.");
         return;
       }
-      // Without catspeak the repair ends on its message box (local 1002820 tick 1592, recording 1108 ticks 18599-18602).
+      // Without catspeak the repair ends on its message box: recording 1108 (Leagues VI) continues it at 18601 and the chat
+      // closes at 18602. The transcript's unconditional Kiko line is a catspeak player's view, as its unconditional
+      // "A mouse? Fantastic!" is (the normal-world local 1002820 shows the item box instead, tick 852).
       startTranscript(api, player, KIKO_NPC_ID, PAGE, "finishing-up-repairing-kiko-s-bed", understandsCats(player) ? undefined
         : (steps) => steps.map((step) => (step.id === "QfBega" ? { ...step, steps: step.steps.filter((inner) => !isKikoLine(inner)) } : step)));
       return;
@@ -778,7 +780,10 @@ module.exports = function registerAtFirstLightQuest(api) {
     startTranscript(api, player, KIKO_NPC_ID, PAGE, "a-missing-fox-checking-the-cat-bed", () => steps.filter((step) => step.type !== "message"));
   }
 
-  /** The mouse variant ends on a jump back to the bed check; live leaves the bed to its own click (local 1002820 tick 861). */
+  /**
+   * The mouse variant ends on a jump back to the bed check; live leaves the bed to its own click after the mouse on Kiko
+   * (local 1002820 tick 861). Ours: the mouse used on the bed does the same, as the catspeak path does (no recording).
+   */
   function withoutJump(steps) {
     return steps.filter((step) => step.type !== "jump");
   }

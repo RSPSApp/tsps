@@ -61,7 +61,10 @@ rsprox.net 1695 (revision 226). Ticks below are the capture's. The test is
   player's "Here you go, little guy." then an item box with the wound mouse, "Kiko happily starts playing
   with the toy mouse." (1002820 ticks 849-852, 1108 tick 18071), and the bed is its own later click (861);
   the repair is its message box and the chat closes on Continue (1108 ticks 18599-18602). Kiko's spoken
-  lines in local 1002308 are a player wearing the amulet (tick 36).
+  lines in local 1002308 are a player wearing the amulet (tick 36). Only 1108 continues the repair box
+  (local 1002820 walks away from it), and it is a Leagues world; the Wiki transcript puts Kiko's repair
+  line after the box unconditionally, but the same transcript's unconditional "A mouse? Fantastic!" is
+  contradicted by the normal-world 1002820, so its Kiko lines are read as a catspeak player's.
 - **Bushes** (50876 at 1618,2979, 50877 at 1673,2992; Pick only at stage 5): `picking_low_short`
   (10094) on arrival, `pick` (2581, delay 15) a tick later, the leaf in an item box two ticks after
   the animation (603-606). With a full inventory the leaf goes to the ground (Wiki).
@@ -99,6 +102,8 @@ rsprox.net 1695 (revision 226). Ticks below are the capture's. The test is
 - **fixed** Post-quest Apatura played her 50-rumours note branch for everyone.
 - **fixed** ([#8549](https://github.com/RSPSApp/tsps/issues/8549)) Kiko spoke to players without catspeak
   during the quest: his line after the pet message, "A mouse? Fantastic!" and the repair line.
+- **open** Without catspeak, Kiko's "Do you mind? I'm trying to sleep here." (the bed before the mouse) and
+  his unwound-mouse line still play: no recording of either, and the Wiki marks the latter missing.
 - **open** Latest peer review (before this rework) found three interruption/recovery defects
   needing source repair; re-checked in the 2026-11-28 sweep.
 

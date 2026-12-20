@@ -1,6 +1,9 @@
 /**
- * Glough's Chapter V attacks, as recorded on live OSRS (five relived fights at Zooknock's brazier,
- * about 330 of his attacks; docs/quests/monkey-madness-ii/README.md lists them):
+ * Glough's Chapter V attacks, as the PR author recorded them on live OSRS (five relived fights at
+ * Zooknock's brazier, about 330 of his attacks; rev 243.1). The recordings are the author's own and
+ * are not in the public captures archive; docs/quests/monkey-madness-ii/README.md ("Which source
+ * each value follows") names the five Wiki values they depart from (protected stamp 21, spell only
+ * after damage or from range, the pull to melee reach, attack speed 6, "up to 66"):
  * - room one: melee only (4666), every 6 ticks, the hit landing a tick later with a water splash
  *   (95) and the player knocked down (7210);
  * - room two: beside the player he melees one attack in three, otherwise (and always from further

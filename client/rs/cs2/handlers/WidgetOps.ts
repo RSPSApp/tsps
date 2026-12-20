@@ -536,7 +536,9 @@ function invalidateWidgetLayout(ctx: HandlerContext, w: WidgetNode): void {
  * but don't affect widget size/position.
  */
 function invalidateWidgetRender(ctx: HandlerContext, w: WidgetNode): void {
-    ctx.widgetManager.invalidateWidgetRender(w);
+    const manager = ctx.widgetManager as any;
+    if (typeof manager.invalidateWidgetContent === "function") manager.invalidateWidgetContent(w);
+    else manager.invalidateWidgetRender(w);
 }
 
 function applySetArc(ctx: HandlerContext, w: WidgetNode | null, start: number, end: number): void {

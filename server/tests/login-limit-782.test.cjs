@@ -19,6 +19,7 @@ const { Accounts } = require('../dist/game/entity/impl/player/Accounts');
 const { DisplayNames } = require('../dist/game/entity/impl/player/DisplayNames');
 const { WebSocketBinaryChannel } = require('../dist/net/BinaryChannel');
 const { DataChannelBinaryChannel } = require('../dist/net/webrtc/DataChannelBinaryChannel');
+const { BrowserHostHttpChannel } = require('../dist/net/BrowserHostHttpBridge');
 const net = require('../dist/net/NetworkBuilder');
 const tokens = require('../dist/net/login/LoginTokens');
 const {
@@ -320,6 +321,12 @@ test('every login path is limited: the agent MCP\'s headless logins', async () =
   assert.deepEqual(await net.connectHeadlessClient('Victim', 'secret'), { error: 'Too many login attempts.' });
   assert.equal(checked.length, ADDRESS_LIMIT);
   assert.equal((await login('Victim', 'secret', { address: '198.51.100.7' })).success, true, 'other addresses still log in');
+  // Every headless client has one address, so it counts per account: other agents still log in.
+  seed('Other', 'other1');
+  // (Here a login that gets past the password stops at entering the world, which needs a game.)
+  const other = await net.connectHeadlessClient('Other', 'other1');
+  assert.notEqual(other.error, 'Too many login attempts.', 'another account through the agent MCP is not refused');
+  assert.equal(checked.at(-1), 'other1', 'its password was checked');
 });
 
 test('every login path is limited: the RuneLite gateway, by each player\'s own address', async () => {
@@ -337,6 +344,28 @@ test('every login path is limited: the RuneLite gateway, by each player\'s own a
   assertRefused(await login('Victim', 'secret', { channel: gatewayChannel('198.51.100.7') }));
   assert.equal((await login('Victim', 'secret', { channel: gatewayChannel('198.51.100.8') })).success, true,
     'another player behind the same gateway still logs in');
+});
+
+test('a gateway on another host is a shared address: one player\'s guesses lock out only their account', async () => {
+  seed('Victim', 'secret');
+  seed('Bystander', 'mine1');
+  // X-Real-IP isn't trusted from another host, so every player comes from the gateway's address.
+  function offHostGateway(playerIp) {
+    const sent = [];
+    const socket = { readyState: 1, bufferedAmount: 0, send: (payload) => sent.push(Buffer.from(payload)), close() {}, on() {} };
+    const channel = new WebSocketBinaryChannel(socket, { socket: { remoteAddress: '192.0.2.50' }, headers: { 'x-real-ip': playerIp } });
+    return Object.assign(channel, { sent });
+  }
+  assert.equal(offHostGateway('198.51.100.7').remoteAddress, '192.0.2.50');
+  assert.equal(offHostGateway('198.51.100.7').sharedAddress, true);
+  for (let i = 0; i < ADDRESS_LIMIT; i++) {
+    assert.equal((await login('Victim', `guess${i}`, { channel: offHostGateway('198.51.100.7') })).code, 3);
+  }
+  assertRefused(await login('Victim', 'secret', { channel: offHostGateway('198.51.100.9') }), 'the account guessed at is limited');
+  assert.equal((await login('Bystander', 'mine1', { channel: offHostGateway('198.51.100.8') })).success, true,
+    'another player behind the same gateway still logs in');
+  assert.equal((await login('Victim', 'secret', { address: '192.0.2.50' })).success, true,
+    'a direct connection from that address is its own');
 });
 
 test('every login path is limited: WebRTC, a relayed connection by its relay', async () => {
@@ -358,16 +387,63 @@ test('every login path is limited: WebRTC, a relayed connection by its relay', a
   assert.equal(webRtcChannel(relayed).sourceAddress, '192.0.2.200');
   for (let i = 0; i < ADDRESS_LIMIT; i++) assert.equal((await login('Victim', `guess${i}`, { channel: webRtcChannel(relayed) })).code, 3);
   assertRefused(await login('Victim', 'secret', { channel: webRtcChannel(relayed) }));
-  assertRefused(await login('Victim', 'secret', { channel: webRtcChannel({ type: 'prflx', address: '192.0.2.200' }) }), 'not signalled');
   assert.equal((await login('Victim', 'secret', { channel: webRtcChannel({ type: 'relay', address: '192.0.2.201' }) })).success, true);
 });
 
-test('connections with no address share one limit, and never count as the owner\'s', async () => {
+test('relayed players share their relay\'s address, so only the account guessed at is limited there', async () => {
+  seed('Victim', 'secret');
+  seed('Bystander', 'mine1');
+  function relayedChannel(relay = '192.0.2.200') {
+    const sent = [];
+    const dataChannel = { binaryType: '', readyState: 'open', bufferedAmount: 0, addEventListener() {}, send: (payload) => sent.push(Buffer.from(payload)), close() {} };
+    const peer = { selectedCandidatePair: () => ({ local: { type: 'host', address: '10.9.9.9' }, remote: { type: 'relay', address: relay } }) };
+    return Object.assign(new DataChannelBinaryChannel(dataChannel, peer), { sent });
+  }
+  assert.equal(relayedChannel().sharedAddress, true);
+  for (let i = 0; i < ADDRESS_LIMIT; i++) assert.equal((await login('Victim', `guess${i}`, { channel: relayedChannel() })).code, 3);
+  assertRefused(await login('Victim', 'secret', { channel: relayedChannel() }), 'the guesser gets no more than five');
+  assert.equal(checked.length, ADDRESS_LIMIT, 'the refused login checked no password');
+  assert.equal((await login('Bystander', 'mine1', { channel: relayedChannel() })).success, true,
+    'another player on the same relay still logs in');
+  assert.equal(LoginLimiter.addressLocked('192.0.2.200', Date.now()), false, 'the relay itself isn\'t shut out');
+});
+
+test('a shared address never counts as one the owner used, so the account limit always applies there', async () => {
+  seed('Victim', 'secret');
+  function relayedChannel() {
+    const sent = [];
+    const dataChannel = { binaryType: '', readyState: 'open', bufferedAmount: 0, addEventListener() {}, send: (payload) => sent.push(Buffer.from(payload)), close() {} };
+    const peer = { selectedCandidatePair: () => ({ local: { type: 'host', address: '10.9.9.9' }, remote: { type: 'relay', address: '192.0.2.200' } }) };
+    return Object.assign(new DataChannelBinaryChannel(dataChannel, peer), { sent });
+  }
+  assert.equal((await login('Victim', 'secret', { channel: relayedChannel() })).success, true);
+  for (let i = 0; i < ACCOUNT_LIMIT; i++) {
+    assert.equal((await login('Victim', `guess${i}`, { address: `10.0.0.${i + 1}` })).code, 3);
+  }
+  assertRefused(await login('Victim', 'secret', { channel: relayedChannel() }), 'anyone could have used the relay');
+});
+
+test('the browser host is a shared address: its players don\'t lock each other out', async () => {
+  seed('Victim', 'secret');
+  seed('Bystander', 'mine1');
+  function hostedChannel() {
+    const sent = [];
+    return Object.assign(new BrowserHostHttpChannel(), { sent, send: (payload) => sent.push(Buffer.from(payload)), isOpen: () => true });
+  }
+  assert.equal(hostedChannel().sharedAddress, true);
+  for (let i = 0; i < ADDRESS_LIMIT; i++) assert.equal((await login('Victim', `guess${i}`, { channel: hostedChannel() })).code, 3);
+  assertRefused(await login('Victim', 'secret', { channel: hostedChannel() }));
+  assert.equal((await login('Bystander', 'mine1', { channel: hostedChannel() })).success, true);
+});
+
+test('connections with no address count per account, and never as the owner\'s', async () => {
   seed('Victim', 'secret');
   assert.equal((await login('Victim', 'secret', { address: '' })).success, true);
   for (let i = 0; i < ADDRESS_LIMIT; i++) assert.equal((await login('Victim', `guess${i}`, { address: '' })).code, 3);
   assertRefused(await login('Victim', 'secret', { address: '' }));
   assert.equal((await login('Victim', 'secret', { address: '198.51.100.8' })).success, true);
+  seed('Bystander', 'mine1');
+  assert.equal((await login('Bystander', 'mine1', { address: '' })).success, true, 'counted per account, as a shared address');
 
   LoginLimiter.clear();
   assert.equal((await login('Victim', 'secret', { address: '' })).success, true);

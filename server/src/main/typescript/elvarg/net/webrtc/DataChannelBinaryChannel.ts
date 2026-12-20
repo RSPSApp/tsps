@@ -39,6 +39,11 @@ export class DataChannelBinaryChannel implements BinaryChannel {
     return isIP(address) ? address : "";
   }
 
+  /** A relayed connection comes from its TURN relay, which every relayed player on the world shares. */
+  public get sharedAddress(): boolean {
+    return this.peer.selectedCandidatePair()?.remote?.type === "relay";
+  }
+
   public get bufferedAmount(): number {
     return this.channel.bufferedAmount;
   }

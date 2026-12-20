@@ -303,6 +303,8 @@ export class BrowserHostHttpChannel implements BinaryChannel {
   public readonly kind = "websocket" as const;
   public readonly binaryTransport = true as const;
   public readonly remoteAddress = "127.0.0.1";
+  /** Every player of a browser-hosted world comes through the host, as 127.0.0.1. */
+  public readonly sharedAddress = true;
   private readonly queued: Buffer[] = [];
   private queuedBytes = 0;
   private dataHandler?: (data: Buffer) => void;

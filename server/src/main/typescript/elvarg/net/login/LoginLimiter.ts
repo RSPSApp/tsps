@@ -9,7 +9,10 @@ import { isIP } from "net";
  *   length; five minutes is ours. A run also ends after five minutes without a wrong password.
  *   A good login forgives the wrong passwords its address entered for that account, so logging in
  *   to an account of one's own doesn't wipe guesses at others. Players behind one address share
- *   its lock, as on live.
+ *   its lock, as on live. An address that many players share on purpose (a TURN relay, a gateway
+ *   on another host, the browser host, the agent MCP's headless clients, or none at all) counts
+ *   per account instead (`sharedAddressKey`), so one player's guesses don't lock out the rest.
+ *   Such a key is never an address the owner used: the per-account limit always applies to it.
  * - Per account: twenty wrong passwords for it within fifteen minutes, from anywhere, refuse
  *   password logins from addresses that haven't logged in to it since the server started. Its
  *   owner still gets in from those, or with "Stay logged in". Both numbers are ours.
@@ -36,6 +39,16 @@ export const MAX_KNOWN_ADDRESSES = 8;
 export const ADMIT_WAIT_MS = 10_000;
 /** The address of a connection that can't name one. Such connections share it, so none is unlimited. */
 export const UNIDENTIFIED_ADDRESS = "unidentified";
+
+/**
+ * The key a login from an address that many players share is limited under: that address and the
+ * account together. One player's wrong passwords then lock out only the account they were for.
+ * Any client can reach such an address (a client can always force a TURN relay), so this gives
+ * none an advantage it lacked: the per-account limit still counts every guess.
+ */
+export function sharedAddressKey(address: string, account: string): string {
+    return `${addressKey(address)} for ${account}`;
+}
 
 /** LOGIN_RESPONSE code 16 and its text: the live client's first line for it. */
 export const TOO_MANY_ATTEMPTS = 16;

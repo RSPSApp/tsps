@@ -147,6 +147,30 @@ test("after First Blood the player's lines play and the forest camp follows, not
   assert.deepEqual(hunt(f).sotfa, { section: 0, complete: false });
 });
 
+test("a chatbox closed before \"Veliaf?\" still takes the player into the forest camp", async (t) => {
+  const f = actor(t, { drawbridgeRepaired: true, firstBloodThresholdReached: true, nativeStage: 92 });
+  assert.equal(Runtime.startTranscript(api, f.p, core.NpcIdentifiers.LOWERNIEL_DRAKAN_2, PAGE, AFTER_DAMAGE), true);
+  tick();
+  // Continue natively until the forest is marked next (the transcript's OD8Uux step), then close the chatbox.
+  for (let i = 0; i < 20 && !hunt(f).sotfa; i++) {
+    const group = f.p.getPacketSender().getChatboxGroupId();
+    const child = { 193: 0, 229: 4, 11: 4, 217: 5, 231: 5 }[group];
+    assert.ok(Number.isInteger(child), `native continuation for chatbox group ${group}`);
+    await input(f, { type: "dialogue_continue", widgetId: (group << 16) | child, childIndex: group === 193 ? 0 : -1 }, 1);
+  }
+  assert.deepEqual(hunt(f).sotfa, { section: 0, complete: false }, "the forest is next");
+  assert.equal(f.p.getDialogueManager().isActive(), true, "the last lines are still to play");
+  assert.notDeepEqual(here(f), [2960, 7820, 0], "not yet at the camp: it loads after \"Veliaf?\" (tick 19510)");
+  f.p.getDialogueManager().reset();
+  f.p.getPacketSender().sendInterfaceRemoval();
+  tick(2);
+  assert.deepEqual(here(f), [2960, 7820, 0], `the ruined camp's arrival tile, at ${here(f)}`);
+  assert.equal(f.varbits.get(15464), 94, "native stage 94");
+  assert.equal(f.varbits.get(15604), 1, "in_sotfa_forest_instance");
+  tick(3);
+  assert.deepEqual(here(f), [2960, 7820, 0], "begun once");
+});
+
 test("the whole forest, section by section, ends in the ambush at the forest's edge", async (t) => {
   const f = actor(t, { drawbridgeRepaired: true, firstBloodThresholdReached: true, nativeStage: 92 });
   f.statementsSeen = 0;
@@ -312,4 +336,69 @@ test("dying in the forest keeps the player at the section's checkpoint", async (
   assert.equal(event.preventDeath, true);
   assert.deepEqual(here(f), [2961, 7850, 0]);
   assert.equal(f.p.getHitpoints(), 99);
+});
+
+test("an odd tree hits on the first tick beside it, then every 5 ticks, with its attack and the player's block", async (t) => {
+  const f = actor(t, { drawbridgeRepaired: true, firstBloodThresholdReached: true, firstBloodDefeated: true,
+    nativeStage: 94, sotfa: { section: 2, complete: false } });
+  PM.emitPlayerLogin({ player: f.p, username: f.p.getUsername() });
+  tick();
+  const tree = owned(f, 16239).find((npc) => npc.getLocation().getX() === 2977 && npc.getLocation().getY() === 7902);
+  assert.ok(tree, "the odd tree at 2977,7902 (the recording's)");
+  const treeAnims = [], playerAnims = [];
+  t.mock.method(tree, "performAnimation", (anim) => { treeAnims.push([core.World.getProcessCycle(), anim.getId()]); });
+  const perform = f.p.performAnimation.bind(f.p);
+  t.mock.method(f.p, "performAnimation", (anim) => { playerAnims.push([core.World.getProcessCycle(), anim.getId()]); return perform(anim); });
+  const hits = [];
+  const step = () => { const hp = f.p.getHitpoints(); tick(); if (f.p.getHitpoints() < hp) hits.push([core.World.getProcessCycle(), hp - f.p.getHitpoints()]); };
+  // As recorded: the run ends at 2976,7902 (19842); the tree hits on the next tick (19843), then 19848, 19853.
+  f.p.moveTo(new core.Location(2974, 7902, 0)); step();
+  f.p.moveTo(new core.Location(2976, 7902, 0));
+  const arrived = core.World.getProcessCycle() + 1;
+  step();
+  assert.deepEqual(hits, [], "judged from where the player stood as the tick began");
+  for (let i = 0; i < 11; i++) step();
+  assert.deepEqual(hits, [[arrived + 1, 6], [arrived + 6, 6], [arrived + 11, 6]], JSON.stringify(hits));
+  assert.deepEqual(treeAnims, hits.map(([cycle]) => [cycle, 14277]), "tree_darkwood01_attacking01 on each hit's tick");
+  const block = f.p.getBlockAnim();
+  assert.deepEqual(playerAnims.filter(([, id]) => id === block).map(([cycle]) => cycle), hits.map(([cycle]) => cycle),
+    "the player's block (4177, the defender's, in the recording) on each hit's tick");
+
+  // Away and back (20212, away, back 20219): its own clock, so the return hits at once once 5 ticks have passed.
+  const last = hits[hits.length - 1][0];
+  f.p.moveTo(new core.Location(2981, 7903, 0));
+  for (let i = 0; i < 5; i++) step();
+  assert.equal(hits.length, 3, "nothing while away");
+  f.p.moveTo(new core.Location(2979, 7904, 0)); step();
+  step();
+  assert.equal(hits.length, 4);
+  assert.ok(hits[3][0] - last > 5, `back beside it: hit on the first tick (${hits[3][0] - last} ticks after the last)`);
+  assert.equal(hits[3][1], 6);
+});
+
+test("a serpent that sees the player bites with the lash message and the 5 lands a tick later", async (t) => {
+  const f = actor(t, { drawbridgeRepaired: true, firstBloodThresholdReached: true, firstBloodDefeated: true,
+    nativeStage: 94, sotfa: { section: 6, complete: false } });
+  PM.emitPlayerLogin({ player: f.p, username: f.p.getUsername() });
+  tick(2);
+  const serpent = owned(f, 16238)[0];
+  assert.ok(serpent);
+  serpent.setScriptedMovement?.(true); serpent.getMovementQueue().reset();
+  f.p.moveTo(new core.Location(serpent.getLocation().getX(), serpent.getLocation().getY() - 1, 0)); tick();
+  serpent.setWalkingDirection(core.Direction.fromDeltas(0, -1)); tick();
+  const bites = [];
+  t.mock.method(serpent, "performAnimation", (anim) => { bites.push([core.World.getProcessCycle(), anim.getId()]); });
+  const hp = f.p.getHitpoints();
+  let lashTick = null, hitTick = null;
+  await f.c.dispatch([{ type: "npc_option", index: serpent.getIndex(), clickType: 1 }]);
+  for (let i = 0; i < 8; i++) {
+    tick();
+    const now = core.World.getProcessCycle();
+    if (lashTick == null && f.messages.some((m) => m.includes("The serpent sees you coming and lashes out!"))) lashTick = now;
+    if (hitTick == null && f.p.getHitpoints() < hp) hitTick = now;
+  }
+  assert.ok(lashTick != null, f.messages.slice(-5).join(" | "));
+  assert.deepEqual(bites, [[lashTick, 14159]], "vampyrium_blood_serpent_bite with the message (21034/21061)");
+  assert.equal(hitTick, lashTick + 1, "the damage a tick later (21035/21062)");
+  assert.equal(f.p.getHitpoints(), hp - 5);
 });

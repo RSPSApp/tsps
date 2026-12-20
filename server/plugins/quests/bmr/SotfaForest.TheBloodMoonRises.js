@@ -74,10 +74,16 @@ const VYRE_WAVES = Object.freeze([
   { delay: 0, spawns: [[16229, 2958, 7856], [16230, 2962, 7856]] },
   { delay: 25, spawns: [[16231, 2958, 7856], [16232, 2962, 7856]] },
 ]);
-// The maze's odd trees (tick 19713). Wiki (Odd tree): 6 damage every 3 seconds to a player beside one.
+// The maze's odd trees (tick 19713). Each hits a player beside it (diagonals included) for 6 on the first tick
+// the player is there, then again every 5 ticks while they stay: ticks 19843/19848/19853, and 20212 then
+// 20219 after the player stepped away and back. The Wiki (Odd tree) says "every 3 seconds"; the recording
+// wins. The tree plays its attack (14277), the player blocks, and synth 651 plays, on the hit's tick. It
+// judges the tile the player stood on as the tick began (20212: from 2979,7904, before the run to 2981,7903).
 const ODD_TREES = Object.freeze([[2977, 7902], [2992, 7898], [2984, 7913], [2964, 7892], [2988, 7923], [2960, 7922]]);
 const ODD_TREE_DAMAGE = 6;
 const ODD_TREE_INTERVAL = 5;
+const ODD_TREE_ANIMATION = 14277; // tree_darkwood01_attacking01
+const ODD_TREE_SOUND = 651;
 const AXE_STUMP_TILE = Object.freeze([2960, 7890]);
 // Taken at tick 19729, back at 19878.
 const AXE_STUMP_RESPAWN_TICKS = 149;
@@ -117,6 +123,11 @@ const SERPENT_WANDER = 3;
 const SERPENT_LASH = "<col=ff3045>The serpent sees you coming and lashes out!</col>";
 const SERPENT_GRAB = "You grab the serpent!";
 const SERPENT_LASH_DAMAGE = 5;
+// The lash (ticks 21034/21061): the serpent bites (14159) and turns to the player with the message; the 5
+// lands on the next tick (21035/21062).
+const SERPENT_BITE_ANIMATION = 14159; // vampyrium_blood_serpent_bite
+// Not recorded (the recording never wrangles with a full pack): our choice of the engine's usual line.
+const NO_INVENTORY_SPACE = "You don't have enough inventory space.";
 const WRANGLE_ANIMATION = 827; // human_pickupfloor
 const WRANGLE_TICKS = 2; // opnpc at 21031/21042, the answer at 21034/21045 once beside it
 const SERPENTS_FOR_ROPE = 3;
@@ -136,7 +147,7 @@ const NYLOCAS_REMAIN = "The nylocas swarm around you. You'll have to fight them 
 
 module.exports = function registerSotfaForest({ api, stage, bloodHuntStage, huntAttribute, setNativeStage, finish }) {
   const { Animation, Area, Boundary, DialogueChainBuilder, EndDialogue, GameObject, HitDamage, HitMask, Item,
-    ItemIdentifiers: I, Location, ObjectManager, RegionManager, Skill, StatementDialogue, TaskManager, CountdownTask,
+    ItemIdentifiers: I, Location, ObjectManager, RegionManager, Skill, StatementDialogue, Task, TaskManager, CountdownTask,
     World } = api.core;
   const sessions = new Map();
 
@@ -239,7 +250,7 @@ module.exports = function registerSotfaForest({ api, stage, bloodHuntStage, hunt
     clearSession(player);
     const session = { player, section, npcs: new Set(), objects: new Map(), hidden: new Map(),
       startedAt: World.getProcessCycle(), trees: new Map(), vyreWave: 0, vyres: new Set(), nylocas: new Set(),
-      nylocasSpawned: 0, serpents: new Map(), oddTrees: [], axeTakenAt: null, roped: false, facings: new WeakMap() };
+      nylocasSpawned: 0, serpents: new Map(), oddTrees: [], oddTreeHits: new Map(), tickStart: null, axeTakenAt: null, roped: false, facings: new WeakMap() };
     sessions.set(player, session);
     if (section === CAMP && !holds(player, I.TATTERED_JOURNAL)) dropFor(player, I.TATTERED_JOURNAL, 1, ...JOURNAL_TILE);
     if (section === MAZE) {
@@ -283,10 +294,31 @@ module.exports = function registerSotfaForest({ api, stage, bloodHuntStage, hunt
     return true;
   }
 
-  /** Marks the forest as next, before the dialogue's last two lines play. */
+  /**
+   * Marks the forest as next, before the dialogue's last two lines play. The camp loads once "Veliaf?" is
+   * continued (tick 19504 shown, 19505-19506 continued, camp at 19508-19510), which the quest's line hook
+   * does; if the chatbox closes before that line (walked away, interrupted), the forest begins on the first
+   * tick no dialogue is open instead, so the player is never left on the First Blood tile until a relog.
+   */
   function prepare(player) {
     if (!player || progress(player)) return;
     save(player, { section: CAMP, complete: false });
+    TaskManager.submit(new PendingBegin(player));
+  }
+
+  class PendingBegin extends Task {
+    constructor(player) { super(1, player, false); this.player = player; }
+    execute() {
+      const player = this.player;
+      // Begun already (the line hook), left Blood Hunt, or logged out (resume() handles the login).
+      if (!active(player) || sessions.has(player) || player.isRegistered?.() === false) {
+        this.stop();
+        return;
+      }
+      if (player.getDialogueManager?.()?.isActive?.()) return;
+      this.stop();
+      begin(player);
+    }
   }
 
   /** On login: back to the start of the section the player was in. */
@@ -387,18 +419,27 @@ module.exports = function registerSotfaForest({ api, stage, bloodHuntStage, hunt
   // --- the maze --------------------------------------------------------------------------------------
 
   function hurtByOddTrees(player, session, now) {
-    if ((now - session.startedAt) % ODD_TREE_INTERVAL !== 0) return;
+    // Where the player stood as this tick began: the area runs after this tick's steps.
     const location = player.getLocation();
-    const px = location.getX(), py = location.getY();
+    const [px, py] = session.tickStart ?? [location.getX(), location.getY()];
+    session.tickStart = [location.getX(), location.getY()];
     for (const tree of session.oddTrees) {
+      if (!tree.isRegistered?.()) continue;
       const tile = tree.getLocation();
       const tx = tile.getX(), ty = tile.getY(), size = tree.getSize?.() ?? TREE_SIZE;
-      // Beside it, diagonals included.
-      if (px >= tx - 1 && px <= tx + size && py >= ty - 1 && py <= ty + size &&
-        !(px >= tx && px < tx + size && py >= ty && py < ty + size)) {
-        player.getCombat().getHitQueue().addPendingDamage([new HitDamage(ODD_TREE_DAMAGE, HitMask.RED).setSource(tree)]);
-        return;
-      }
+      // Beside it, diagonals included; each tree keeps its own clock.
+      const beside = px >= tx - 1 && px <= tx + size && py >= ty - 1 && py <= ty + size &&
+        !(px >= tx && px < tx + size && py >= ty && py < ty + size);
+      const last = session.oddTreeHits.get(tree);
+      if (!beside || (last != null && now - last < ODD_TREE_INTERVAL)) continue;
+      session.oddTreeHits.set(tree, now);
+      tree.performAnimation(new Animation(ODD_TREE_ANIMATION));
+      const block = player.getBlockAnim?.() ?? -1;
+      if (block >= 0) player.performAnimation(new Animation(block));
+      player.getPacketSender().sendSound?.(ODD_TREE_SOUND, 1, 0);
+      const queue = player.getCombat().getHitQueue();
+      queue.addPendingDamage([new HitDamage(ODD_TREE_DAMAGE, HitMask.RED).setSource(tree)]);
+      queue.landDueNow?.(now);
     }
   }
 
@@ -587,11 +628,17 @@ module.exports = function registerSotfaForest({ api, stage, bloodHuntStage, hunt
       if (sessions.get(player) !== session || !serpent.isRegistered?.()) return;
       if (lashes) {
         player.sendMessage(SERPENT_LASH);
-        player.getCombat().getHitQueue().addPendingDamage([new HitDamage(SERPENT_LASH_DAMAGE, HitMask.RED).setSource(serpent)]);
+        serpent.performAnimation(new Animation(SERPENT_BITE_ANIMATION));
+        serpent.setPositionToFace?.(player.getLocation());
+        TaskManager.submit(new CountdownTask(session, 1, () => {
+          if (sessions.get(player) !== session) return;
+          player.getCombat().getHitQueue().addPendingDamage([new HitDamage(SERPENT_LASH_DAMAGE, HitMask.RED).setSource(serpent)]);
+          player.getCombat().getHitQueue().landDueNow?.(World.getProcessCycle());
+        }));
         return;
       }
       if (player.getInventory().getFreeSlots() < 1) {
-        player.sendMessage("You don't have enough inventory space.");
+        player.sendMessage(NO_INVENTORY_SPACE);
         return;
       }
       player.getInventory().adds(I.DEAD_BLOOD_SERPENT, 1);

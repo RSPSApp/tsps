@@ -41,6 +41,18 @@ test("a search that waits is not starved by new ones starting each tick (they ta
   assert.ok(ticks <= 6, `it finished in ${ticks} ticks, not behind every newcomer`);
 });
 
+test("a short search behind two long ones is answered first: a search past its time goes to the back of the line", async () => {
+  const { sdk, step } = clock();
+  const state = { tick: -1, ms: 0, line: [] }, ran = [], done = [];
+  const opts = { msPerTick: 20, turnMs: 10 };
+  runPlanning(sdk, search("long1", 30, 4, ran), state, opts).then((v) => done.push(v));
+  runPlanning(sdk, search("long2", 30, 4, ran), state, opts).then((v) => done.push(v));
+  runPlanning(sdk, search("short", 1, 1, ran), state, opts).then((v) => done.push(v));
+  for (let i = 0; i < 80 && done.length < 3; i++) await step();
+  assert.equal(done[0], "short", "answered in order: " + done.join(","));
+  assert.deepEqual(done.slice(1).sort(), ["long1", "long2"], "the long ones still finish");
+});
+
 test("a turn its script abandoned is dropped after PLAN_STALE ticks; the next search goes on", async () => {
   const { sdk, step } = clock();
   const state = { tick: -1, ms: 0, line: [{ seen: 0 }, { seen: 0 }] }, ran = [];

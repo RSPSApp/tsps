@@ -37,6 +37,10 @@ const PLAN_SLICE = 4000;
 const PLAN_ACTIVE = 2;
 // A turn not touched for this many ticks belongs to a script that stopped while it waited: it is dropped from the line.
 const PLAN_STALE_TICKS = 20;
+// A search that has used this much planning time without an answer goes to the back of the line: a short route (a few ms) is not
+// held behind a long or failing one (live 2026-12-20, 50 bots: a 5 ms route out of the Wizards' Tower basement waited minutes behind
+// searches of about 2 s each to places the bot could not reach).
+const PLAN_TURN_MS = 50;
 const planning = { tick: -1, ms: 0, line: [] };
 
 /**
@@ -44,24 +48,35 @@ const planning = { tick: -1, ms: 0, line: [] };
  * (PLAN_ACTIVE run at once, the oldest first), then for this tick's share, a slice at a time. `sdk` needs read.tick and
  * actions.waitForTicks. Returns the search's answer.
  */
-async function runPlanning(sdk, search, state = planning, { msPerTick = PLAN_MS_PER_TICK, active = PLAN_ACTIVE, stale = PLAN_STALE_TICKS } = {}) {
-  const turn = { seen: sdk.client.read.tick() };
+async function runPlanning(sdk, search, state = planning, { msPerTick = PLAN_MS_PER_TICK, active = PLAN_ACTIVE, stale = PLAN_STALE_TICKS, turnMs = PLAN_TURN_MS } = {}) {
+  const turn = { seen: sdk.client.read.tick(), used: 0 };
   state.line.push(turn);
-  try {
+  const waitTurn = async () => {
     for (;;) {
       const tick = sdk.client.read.tick();
       turn.seen = tick;
       state.line = state.line.filter((t) => t === turn || tick - t.seen <= stale);
-      if (state.line.indexOf(turn) < active) break;
+      if (state.line.indexOf(turn) < active) return;
       await sdk.client.actions.waitForTicks(1);
     }
+  };
+  try {
+    await waitTurn();
     for (;;) {
+      // Its time used up and others waiting: to the back of the line, and on when its turn comes round again.
+      if (turn.used >= turnMs && state.line.length > active) {
+        turn.used = 0;
+        state.line = [...state.line.filter((t) => t !== turn), turn];
+        await waitTurn();
+      }
       while (state.tick === sdk.client.read.tick() && state.ms >= msPerTick) { await sdk.client.actions.waitForTicks(1); turn.seen = sdk.client.read.tick(); }
       if (state.tick !== sdk.client.read.tick()) Object.assign(state, { tick: sdk.client.read.tick(), ms: 0 });
       turn.seen = state.tick;
       const started = Date.now();
       const next = search.next();
-      state.ms += Date.now() - started;
+      const spent = Date.now() - started;
+      state.ms += spent;
+      turn.used += spent;
       if (next.done) return next.value;
     }
   } finally {
@@ -1457,4 +1472,4 @@ class PlayerActions {
   }
 }
 
-module.exports = { PlayerActions, runPlanning, PLAN_ACTIVE, PLAN_MS_PER_TICK };
+module.exports = { PlayerActions, runPlanning, PLAN_ACTIVE, PLAN_MS_PER_TICK, PLAN_TURN_MS };

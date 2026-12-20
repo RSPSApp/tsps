@@ -533,6 +533,37 @@ class PlayerActions {
   }
 
   /**
+   * Choose the skill on the experience reward interface a lamp or tome opens (xpreward, 240: "Choose the stat you wish to be
+   * advanced!"), as a player clicks the skill and Confirm. The cache's own scripts send only the chosen slot, as a resume on 240:0
+   * whose sub is the slot (enum 681: slot + 1 gives the stat); a skill the reward does not offer (varp 262, one bit per stat by
+   * enum 81) or one under the reward's level (varp 261, against the skill's base level the client shows) is refused here, as the
+   * client's script refuses it. The reward's message box is then clicked through.
+   */
+  async chooseXpReward(skill, { timeoutTicks = 10 } = {}) {
+    const XPREWARD = 240;
+    const deadline = this.sdk.client.read.tick() + timeoutTicks;
+    while (!this.sdk.client.read.isInterfaceOpen(XPREWARD)) {
+      if (this.sdk.client.read.tick() >= deadline) return fail("not-open", "No experience reward to choose");
+      await this.sdk.client.actions.waitForTicks(1);
+    }
+    const { CacheDefinitions, Skill } = this.core;
+    const stat = Skill.values().find((s) => String(s.getName()).toLowerCase() === String(skill).toLowerCase());
+    if (!stat) return fail("unknown-skill", `No skill '${skill}'`);
+    const id = stat.getClientId();
+    const bit = CacheDefinitions.getEnumValues(81).get(id);
+    if (bit === undefined || !((this.sdk.client.read.getVarp(262) >> Number(bit)) & 1)) return fail("not-offered", `This reward does not offer ${stat.getName()}`);
+    const minLevel = this.sdk.client.read.getVarp(261);
+    const base = this.sdk.client.read.getSkills().find((s) => String(s.name).toLowerCase() === String(stat.getName()).toLowerCase())?.baseLevel ?? 1;
+    if (base < minLevel) return fail("level", `This reward needs level ${minLevel} in ${stat.getName()} (it has ${base})`, { minLevel });
+    const key = [...CacheDefinitions.getEnumValues(681)].find(([, value]) => value === id)?.[0];
+    if (key === undefined) return fail("not-offered", `No slot for ${stat.getName()}`);
+    this.sdk.client.write.send({ type: "dialogue_continue", widgetId: XPREWARD << 16, childIndex: Number(key) - 1 });
+    await this.sdk.client.actions.waitForTicks(1);
+    for (let i = 0; i < 5 && this.sdk.client.read.getDialog(); i++) { this.sdk.client.write.continueDialog(); await this.sdk.client.actions.waitForTicks(1); }
+    return ok(`Chose ${stat.getName()}`, { skill: String(stat.getName()) });
+  }
+
+  /**
    * Work through a dialogue: each choice is an option index (0-based) or text to pick when an
    * options dialogue shows; other dialogues are clicked through in between.
    */

@@ -132,7 +132,7 @@ const ENCOUNTER = {
 
 /** The encounter's lines as LINES above; the last is the clickable one back on the real map. */
 const ENCOUNTER_LINES = [
-  { t: 15, anim: 589, say: [4, 3] },
+  { t: 15, anim: 589, say: [5, 3] },
   { t: 24, anim: 554, say: [4] },
   { t: 27, anim: 591, say: [4, 6, 6, 5, 5] },
   { t: 42, anim: 554, say: [5] },
@@ -144,7 +144,7 @@ const ENCOUNTER_LINES = [
   { t: 104, anim: 589, say: [5, 2] },
   { t: 110, anim: 588, say: [3] },
   { t: 115, anim: 554, say: [5] },
-  { t: 118, anim: 589, say: [4, 2] },
+  { t: 118, anim: 589, say: [5, 2] },
   { t: 124, anim: 590, say: [5, 5, 4] },
   { t: 133, anim: 567, say: [6] },
   { t: 136, anim: 614, say: [3] },
@@ -309,6 +309,9 @@ module.exports = function createCabinFeverScenes(api, { onBook, onFinished } = {
    */
   function playEncounter(player) {
     if (playing.has(player) || Scenes.get(player)) return false;
+    // The area's song and its unlock wait for the last line's click (930052 ticks 765: the unlock message and
+    // midi_song_v2 545 come with the resume_pausebutton), not the copy's entry at 607.
+    holdMusic(player, true);
     const all = encounterLines();
     const at = (t, action) => Scenes.later(player, t - 1, action);
     player.getMovementQueue().reset().setBlockMovement(true);
@@ -358,6 +361,10 @@ module.exports = function createCabinFeverScenes(api, { onBook, onFinished } = {
     at(ET.back, () => leaveEncounter(player, all.at(-1)));
   }
 
+  function holdMusic(player, held) {
+    player.setAttribute(api.core.PlayerSession.MUSIC_HOLD_ATTRIBUTE, held);
+  }
+
   /** A held line: Bill's head is the cutscene Bill's (4012), as live's chat_left shows. */
   function showEncounterLine(player, line) {
     const text = formatPlayerText(line.text, player);
@@ -383,7 +390,15 @@ module.exports = function createCabinFeverScenes(api, { onBook, onFinished } = {
       Scenes.restoreTabs(player);
       Scenes.fade(player, false);
       player.getDialogueManager().startDialogues(new DialogueChainBuilder()
-        .add(new PlayerDialogue(0, formatPlayerText(last.text, player), last.anim)));
+        .add(new PlayerDialogue(0, formatPlayerText(last.text, player), last.anim))
+        .add(new ActionDialogue(1, { execute: () => holdMusic(player, false) })));
+      // Ours: a line closed some other way (walked off, interrupted) releases the music too.
+      const release = () => {
+        if (player.isRegistered?.() === false) return;
+        if (player.getDialogueManager().isActive()) { Scenes.later(player, 1, release); return; }
+        holdMusic(player, false);
+      };
+      Scenes.later(player, 1, release);
     });
   }
 
@@ -395,6 +410,7 @@ module.exports = function createCabinFeverScenes(api, { onBook, onFinished } = {
    */
   function sceneEnded(player, scene, logout) {
     if (scene?.name === ENCOUNTER.scene && !leaving.has(player)) {
+      holdMusic(player, false);
       sendSceneVars(player, false);
       if (!logout) {
         Scenes.restoreTabs(player);

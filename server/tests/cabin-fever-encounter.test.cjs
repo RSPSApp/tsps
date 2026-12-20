@@ -74,12 +74,17 @@ test("Let's go Cap'n! plays the encounter at sea in a copy of the hold, as live 
   for (const y of [4830, 4832, 4834]) assert.ok(locsAt(1816, y).includes(HULL), `hull on 1816,${y}`);
   const said = [];
   t.mock.method(bill, "forceChat", (text) => { said.push(text); return bill; });
+  const spoke = [];
+  t.mock.method(p, "forceChat", (text) => { spoke.push(text); return p; });
+  assert.equal(p.getAttribute(h.core.PlayerSession.MUSIC_HOLD_ATTRIBUTE), true, "the song and its unlock wait (765)");
 
   at(617);
   assert.equal(lastLine(f), "Well, it looks like they've found us Cap'n.", "617");
   // Held: a native continue changes nothing.
   await h.continueLine(f);
   assert.equal(lastLine(f), "Well, it looks like they've found us Cap'n.", "held, no continue");
+  at(620);
+  assert.deepEqual(spoke, ["Well, it looks like they've", "found us Cap'n."], "617-620: overhead split as recorded (9813, 9842)");
   at(623);
   assert.ok(locsAt(1816, 4832).includes(LEAK), "623: the first shot holes the hull");
   assert.ok(graphics.some((g) => g.tick === 623 && g.id === EXPLOSION), "623: the explosion");
@@ -88,7 +93,8 @@ test("Let's go Cap'n! plays the encounter at sea in a copy of the hold, as live 
   at(641);
   assert.deepEqual(said.slice(1), ["Well, without anyone else", "te help ye'll have te do",
     "some hard work if we don't", "want to end up walkin'", "home on the sea bed."], "629-641: overhead in five parts");
-  at(722);
+  at(724);
+  assert.deepEqual(said.slice(-2), ["They have masts as well", "don't they?"], "720-723: Bill's overhead split as recorded (10649, 10680)");
   assert.ok(locsAt(1816, 4834).includes(LEAK), "717: the third shot");
   assert.ok(locsAt(1816, 4832).includes(HOLE), "722: the hole");
   at(747);
@@ -103,8 +109,10 @@ test("Let's go Cap'n! plays the encounter at sea in a copy of the hold, as live 
   assert.equal(sender.getVarbit(542), 0, "762: the cutscene ends");
   assert.equal(p.getMovementQueue().isMovementBlocked(), false);
   assert.deepEqual(h.shown(f), { who: "PLAYER", text: "Now to take care of that cannon!", npcId: undefined });
+  assert.equal(p.getAttribute(h.core.PlayerSession.MUSIC_HOLD_ATTRIBUTE), true, "762: still held");
   await h.continueLine(f);
   assert.equal(h.shown(f), null, "765: clicked away");
+  assert.equal(p.getAttribute(h.core.PlayerSession.MUSIC_HOLD_ATTRIBUTE), false, "765: the song and its unlock come with the click");
 });
 
 test("a logout during the encounter comes back in the hold, on the cannon objective", async (t) => {
@@ -117,4 +125,5 @@ test("a logout during the encounter comes back in the hold, on the cannon object
   assert.deepEqual(xyz(f.player.getLocation()), [1815, 4833, 0], "saved on the scene's exit");
   assert.equal(h.stage(f), 3);
   assert.equal(f.player.getPacketSender().getVarbit(542), 0, "cutscene_status cleared");
+  assert.equal(f.player.getAttribute(h.core.PlayerSession.MUSIC_HOLD_ATTRIBUTE), false, "the music is not left held");
 });

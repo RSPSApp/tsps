@@ -66,12 +66,20 @@ function attack(sdk, foe) {
 
 /**
  * Attacks the monster that is on it, once (the click repeats only when it is not already its target). The player rules of
- * `queries.canAttack` (Wilderness range, combat level) are not a monster's: a client can always click Attack on an NPC that is on it.
+ * `queries.canAttack` (Wilderness range, combat level) are not a monster's: a client clicks Attack on any NPC that has the option.
+ * One that has none (a banker that merely faces it) is refused by the click; it is remembered and left alone.
  */
-function fightMonster(sdk, monster) {
+function fightMonster(sdk, state, monster) {
   const me = sdk.client.read.self();
-  if (sdk.client.read.target(me) === monster) return false;
-  sdk.client.write.interactNpc(sdk.client.read.index(monster), "Attack");
+  const index = sdk.client.read.index(monster);
+  if (sdk.client.read.target(me) === monster || state.noAttackOption?.has(index)) return false;
+  try {
+    sdk.client.write.interactNpc(index, "Attack");
+  } catch (error) {
+    if (!/has no "Attack" option/.test(error?.message ?? "")) throw error;
+    (state.noAttackOption ??= new Set()).add(index);
+    return false;
+  }
   return true;
 }
 
@@ -149,6 +157,11 @@ function turn(sdk, state, options) {
     // Trapped (frozen, cornered): it fights whoever is on it.
     foe = sdk.client.read.attacker(me) ?? foe;
     if (!foe) return "retreating";
+    // A monster on it is fought with the NPC click, not the player's (its prayers, specials and chat are for players).
+    if (!sdk.client.read.isPlayer(foe)) {
+      fightMonster(sdk, state, foe);
+      return "fighting";
+    }
   }
 
   // A minigame's assigned target, when on screen.
@@ -167,7 +180,7 @@ function turn(sdk, state, options) {
     const monster = sdk.client.read.attacker(me);
     if (monster && !sdk.client.read.isPlayer(monster) && Seek.alive(sdk, monster)) {
       if (sdk.client.read.runEnergy(me) > 0 && !sdk.client.read.runToggled(me)) Movement.setRun(sdk, true);
-      fightMonster(sdk, monster);
+      fightMonster(sdk, state, monster);
       return "fighting";
     }
   }
@@ -194,7 +207,7 @@ function turn(sdk, state, options) {
   if (Special.maybeSpec(sdk, state, foe, profile, combat, nowMs)) return "fighting";
   if (Magic.maybeFreeze(sdk, state, foe, profile, { f2p, nowMs })) return "fighting";
   Magic.maybeVengeance(sdk, state, foe, profile, { f2p, nowMs });
-  if ((sdk.client.read.isPlayer(foe) ? attack(sdk, foe) : fightMonster(sdk, foe))) return "fighting";
+  if ((sdk.client.read.isPlayer(foe) ? attack(sdk, foe) : fightMonster(sdk, state, foe))) return "fighting";
   Movement.stepBetweenHits(sdk, state, foe, profile);
   return "fighting";
 }

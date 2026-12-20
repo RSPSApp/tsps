@@ -75,3 +75,18 @@ test("a monster that attacks it is fought, as a player fights back", () => {
   assert.equal(result, "fighting");
   assert.ok(writes.some(([name, index]) => name === "interactNpc" && index === 7), "clicks Attack on the monster");
 });
+
+test("a monster with no Attack option (a banker that faces it) is not clicked again and does not throw", () => {
+  const { sdk, writes } = stubSdk({
+    read: { ...baseRead, attacker: MONSTER, inventory: [{ id: 1 }] },
+    queries: { inWilderness: false, canAttack: false },
+  });
+  sdk.data.server.isFood = () => true;
+  sdk.client.write = new Proxy({}, { get: (_, name) => (...args) => {
+    writes.push([name, ...args]);
+    if (name === "interactNpc") throw new Error('NPC has no "Attack" option; options: Talk-to, Bank');
+  } });
+  const state = {};
+  for (let i = 0; i < 4; i++) Fighter.turn(sdk, state, { profile: profileOf("standard"), combat: {}, nowMs: 1_000 + i * 600 });
+  assert.equal(writes.filter(([name]) => name === "interactNpc").length, 1, "tried once, then left alone");
+});

@@ -979,7 +979,13 @@ export class WidgetsOverlay implements Overlay {
             const now = performance.now();
             const im: any = this.ctx.getGameContext?.()?.osrsClient?.inputManager;
             const mouse = im ? ((im.mouseX | 0) << 16) | (im.mouseY | 0) : 0;
-            const urgent = (this.app.gl.canvas as any)?.__ui?.menu?.open || mouse !== this.lastDrawMouse;
+            // Dragging the camera moves the pointer every frame; the world view changes, but
+            // the HUD does not, so keep it on the capped cadence until the drag ends.
+            const cameraDragging =
+                typeof im?.isCameraDragging === "function" && !!im.isCameraDragging();
+            const urgent =
+                !!(this.app.gl.canvas as any)?.__ui?.menu?.open ||
+                (mouse !== this.lastDrawMouse && !cameraDragging);
             const intervalMs = 1000 / hudMaxHz;
             if (this.lastHudMaxHz !== hudMaxHz || this.nextHudDrawAt === 0) {
                 this.lastHudMaxHz = hudMaxHz;
@@ -1146,7 +1152,23 @@ export class WidgetsOverlay implements Overlay {
             const forceFullRedraw = fullReasons !== 0;
             // Before-menu overlays (tooltips, rune pouch) take part in partial passes: they are
             // drawn again inside each dirty rect, scissored to it (drawWidgetOverlaysBeforeMenu).
-            const preciseDirtyCount = (preciseDirtyWidgets.length + preciseDirtyRects.length) | 0;
+            // Drop precise entries that clamp off the canvas (a hidden/offscreen widget): they
+            // have nothing to draw and must not count as a reason to redraw or block the
+            // menu-only fast path.
+            let preciseRects: readonly DirtyRect[] = EMPTY_DIRTY_RECTS;
+            if (preciseDirtyWidgets.length > 0 || preciseDirtyRects.length > 0) {
+                const rects: DirtyRect[] = [];
+                for (const widget of preciseDirtyWidgets) {
+                    const rect = this.getWidgetDirtyRect(widget);
+                    if (rect) rects.push(rect);
+                }
+                for (const r of preciseDirtyRects) {
+                    const rect = this.clampRectToCanvas(r.x, r.y, r.w, r.h);
+                    if (rect) rects.push(rect);
+                }
+                preciseRects = rects;
+            }
+            const preciseDirtyCount = preciseRects.length;
             const shouldRedraw =
                 anyDirty ||
                 preciseDirtyCount > 0 ||
@@ -1192,14 +1214,7 @@ export class WidgetsOverlay implements Overlay {
                     }
                 }
                 if (!renderFull && preciseDirtyCount > 0) {
-                    for (const widget of preciseDirtyWidgets) {
-                        const rect = this.getWidgetDirtyRect(widget);
-                        if (rect) dirtyRects.push(rect);
-                    }
-                    for (const r of preciseDirtyRects) {
-                        const rect = this.clampRectToCanvas(r.x, r.y, r.w, r.h);
-                        if (rect) dirtyRects.push(rect);
-                    }
+                    for (const rect of preciseRects) dirtyRects.push(rect);
                 }
 
                 // The tree draws the menu after every dirty rect, whole: what it covered and

@@ -1998,6 +1998,51 @@ test('capture 3281: souls spawn on 668 a tick after the pulse, chant every three
     assert.ok(f.messages.includes(Common.data.messages.soulsPartial));
     assert.ok(f.typed.some(([type,text])=>type===core.ChatType.NPC_SAY&&text==='Strange Whisper| Sanitas Mors Oratio.'));
 });
+test('rsprox 226/01703: the chant timeout plays 7297/7415/7312 and the result tick puts soul impact 2469 (slot 2) and area sound 7310 on the player', () => {
+    const f=recordingFixture(), area=[], slotted=[];
+    const sender=f.player.getPacketSender();
+    f.player.getPacketSender=()=>new Proxy(sender,{get:(target,name)=>name==='sendAreaSound'?(...args)=>{area.push(args);return target;}:target[name]});
+    f.player.performGraphicInSlot=(slot,graphic)=>slotted.push([slot,graphic.getId()]);
+    Specials.start(f.fight,'souls');
+    for(let age=1;age<=4;age++)Specials.process(f.fight);
+    f.fight.setShadow(true);
+    for(const soul of f.fight.special.souls.filter(s=>s.group===0)){soul.npc.setHitpoints(0);Specials.soulDied(f.fight,soul.npc);}
+    while(f.fight.special)Specials.process(f.fight);
+    assert.deepEqual(f.sounds.slice(-3),[[7297,0],[7415,0],[7312,76]]);
+    assert.deepEqual(slotted,[]);
+    assert.deepEqual(area,[]);
+    for(let tick=0;tick<3;tick++)f.fight.process();
+    assert.ok(f.messages.includes(Common.data.messages.soulsPartial));
+    assert.deepEqual(slotted,[[2,2469]]);
+    const centre=core.Projectile.centreOf(f.boss);
+    assert.deepEqual(area,[[7310,centre.getX(),centre.getY(),0,1,0,15]]);
+});
+test('rsprox 229/911000 tick 184: a failed chant puts soul impact 2469 on the player (slot 2) and on the Whisperer', () => {
+    const f=recordingFixture(), slotted=[], boss=[];
+    f.player.performGraphicInSlot=(slot,graphic)=>slotted.push([slot,graphic.getId()]);
+    f.boss.performGraphic=(graphic)=>boss.push(graphic.getId());
+    Specials.start(f.fight,'souls');
+    for(let age=1;age<=4;age++)Specials.process(f.fight);
+    f.fight.setShadow(true);
+    while(f.fight.special)Specials.process(f.fight);
+    assert.deepEqual(boss,[]);
+    for(let tick=0;tick<3;tick++)f.fight.process();
+    assert.ok(f.messages.includes(Common.data.messages.soulsFailed));
+    assert.deepEqual(slotted,[[2,2469]]);
+    assert.deepEqual(boss,[2469]);
+});
+test('rsprox 226/01703: a partial result puts no soul impact on the Whisperer', () => {
+    const f=recordingFixture(), boss=[];
+    f.boss.performGraphic=(graphic)=>boss.push(graphic.getId());
+    Specials.start(f.fight,'souls');
+    for(let age=1;age<=4;age++)Specials.process(f.fight);
+    f.fight.setShadow(true);
+    for(const soul of f.fight.special.souls.filter(s=>s.group===0)){soul.npc.setHitpoints(0);Specials.soulDied(f.fight,soul.npc);}
+    while(f.fight.special)Specials.process(f.fight);
+    for(let tick=0;tick<3;tick++)f.fight.process();
+    assert.ok(f.messages.includes(Common.data.messages.soulsPartial));
+    assert.deepEqual(boss,[]);
+});
 test('capture 3281: shadow columns carry their HP model and normal columns a recorded look', () => {
     const f=recordingFixture();
     startSpecial(f.fight,'screech');

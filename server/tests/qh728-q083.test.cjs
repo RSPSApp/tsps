@@ -664,6 +664,28 @@ test('skipping the Theatre with a completion goes straight to the final memory',
   assert.equal(h.wire(p), 86);
 });
 
+test('the final memory sends tobquest 82 and 84 before completion, as 1695 ticks 11049 and 11106 do', () => {
+  const steps = dialogues[PAGE].variants['the-final-memory-talking-to-the-mysterious-stranger-after-completing-the-theatre-of-blood'][1].options[0].steps;
+  const queen = steps.find(step => step.speaker === 'Nylocas Queen' && /rule of the nylocas/.test(step.text)).text;
+  const master = steps.find(step => step.speaker === 'Mysterious Master' && /friend of Sugadinti/.test(step.text)).text;
+  for (const start of [79, 78]) {
+    const h = harness({ raidComplete: true });
+    const p = makePlayer();
+    h.quest.setStage(p, start);
+    const sent = () => p.log.filter(row => row[0] === 'sendVarbit' && row[1] === WIRE).map(row => row[2]);
+    const before = sent().length;
+    h.fireLine({ player: p, npcId: STRANGER, text: 'Doctor... are you still there?' });
+    assert.deepEqual(sent().slice(before), [], 'earlier memory lines send nothing');
+    h.fireLine({ player: p, npcId: STRANGER, text: queen });
+    assert.equal(h.wire(p), 82, `stage ${start}: past the memory's last line (1695 tick 11049)`);
+    h.fireLine({ player: p, npcId: STRANGER, text: master });
+    assert.equal(h.wire(p), 84, `stage ${start}: past the Master's thanks (1695 tick 11106)`);
+    assert.equal(h.quest.getStage(p), start, 'the durable stage waits for completion');
+    h.fireAction({ player: p, npcId: STRANGER, stepId: 'dUYNsb' });
+    assert.deepEqual(sent().slice(before), [82, 84, 86]);
+  }
+});
+
 test('entering the spider cave after the first memory opens the nest leg (native stage 22)', () => {
   const h = harness();
   const p = makePlayer();

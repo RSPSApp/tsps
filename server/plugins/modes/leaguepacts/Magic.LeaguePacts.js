@@ -12,8 +12,8 @@
  * copies above 100% and those a staff supplied, so the rune pacts below count them all (the pact
  * texts count per rune; ours).
  *
- * - talent_airrune_regen_prayer_restore (`league:pact-regenerated`, rune, combat): a N% roll per proc
- *   restores 1 Prayer per air rune regenerated, up to the base level (one roll a proc: our reading).
+ * - talent_airrune_regen_prayer_restore (`league:pact-regenerated`, rune, combat): each air rune
+ *   regenerated adds an N% chance to restore 1 Prayer (never more than one, up to the base level).
  * - talent_waterrune_regen_healing (same): heals N per water rune.
  * - talent_firerune_regen_damage_boost (same; onCombatHitDamage): N per fire rune is added to the
  *   next landed magic hitsplat. The regen is rolled as the cast pays, so the next hit is that cast's.
@@ -56,7 +56,7 @@
  * read as its rule: the max-hit, damage and speed pacts and the Regenerate procs' own boosts apply
  * against players; the air spell's forced max hit, the water heal, the fire burn and bounce and the
  * earth drain do not. Ours as well: the water spells' +20% grows linearly
- * with the hitpoints fraction; the air rune prayer is one roll a proc.
+ * with the hitpoints fraction; the air rune prayer adds N% to restore one point per regenerated rune.
  */
 const Common = require("./Common.LeaguePacts");
 const ElementalSpells = require("../../combat/elementalspells/Common.ElementalSpells");
@@ -447,9 +447,9 @@ function boost(player, key, skill, increase, cap) {
 function runesRegenerated(player, itemId, amount, first) {
   const elements = runeElements.get(itemId) ?? [];
   const prayerChance = elements.includes("air") ? Common.effect(player, "talent_airrune_regen_prayer_restore") : 0;
-  if (prayerChance && Math.random() * 100 < prayerChance) {
+  if (prayerChance && Math.random() * 100 < prayerChance * amount) {
     const max = skills(player).getMaxLevel(core.Skill.PRAYER);
-    if (skills(player).getCurrentLevel(core.Skill.PRAYER) < max) skills(player).increaseCurrentLevel(core.Skill.PRAYER, amount, max);
+    if (skills(player).getCurrentLevel(core.Skill.PRAYER) < max) skills(player).increaseCurrentLevel(core.Skill.PRAYER, 1, max);
   }
   if (elements.includes("water")) heal(player, amount * Common.effect(player, "talent_waterrune_regen_healing"));
   const fire = elements.includes("fire") ? Common.effect(player, "talent_firerune_regen_damage_boost") : 0;

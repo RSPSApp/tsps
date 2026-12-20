@@ -5,7 +5,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { gzipSync } from "node:zlib";
-import { FrameRecorder, recorder } from "../common/debug/FrameRecorder";
+import { FrameRecorder, recorder, UI_FULL, UI_REDRAW } from "../common/debug/FrameRecorder";
 import { RenderStats } from "../game/render/RenderStats";
 
 function frame(r: FrameRecorder, start: number, interval = 33, budget = 33) {
@@ -87,4 +87,73 @@ test("simulation work belongs to the next interval and presets start a clean buf
     assert.equal(trace.traceEvents.length, 1);
     assert.equal(trace.tsps.renderer, "webgl");
     assert.equal(trace.traceEvents[0].args?.intervalMs, undefined);
+});
+
+test("timed work counts once, for the innermost field, and never leaks into the next frame", () => {
+    const r = new FrameRecorder(4);
+    const stats = new RenderStats();
+    r.begin("webgpu", "high", stats, 0);
+    r.push("uiTreeMs", 1);
+    r.push("uiOverlayMs", 3);
+    r.pop(7);
+    r.pop(8);
+    r.push("uiTreeMs", 10);
+    r.pop(12);
+    r.push("uiCopyMs", 13); // a draw that threw never pops
+    r.end(20);
+    r.begin("webgpu", "high", stats, 30);
+    r.pop(35);
+    r.end(40);
+    const [first, second] = r.snapshot(50).traceEvents;
+    assert.equal(first.args!.uiTreeMs, 5, "1-3, 7-8 and 10-12");
+    assert.equal(first.args!.uiOverlayMs, 4);
+    assert.equal(second.args!.uiCopyMs, undefined);
+});
+
+test("saving a recording leaves its own stutter out of the intervals", () => {
+    const r = new FrameRecorder(8);
+    r.auto = true;
+    frame(r, 0);
+    r.saving = true;
+    frame(r, 100, 100);
+    frame(r, 133);
+    r.saving = false;
+    r.interrupt();
+    frame(r, 166);
+    frame(r, 199);
+    const intervals = r.snapshot(210).traceEvents.filter(e => e.name === "Frame").map(e => e.args!.intervalMs);
+    assert.deepEqual(intervals, [undefined, undefined, undefined, undefined, 33]);
+    assert.equal(r.triggered, false, "nor is it captured as a spike");
+});
+
+test("full redraw reasons are exported in bit order", () => {
+    Object.values(UI_FULL).forEach((bit, i) => assert.equal(bit, 1 << i));
+    assert.deepEqual(new FrameRecorder(1).snapshot().tsps.uiFullReasons, Object.keys(UI_FULL));
+});
+
+test("analyzer reports interface redraws with the reasons stored in the file", () => {
+    const dir = mkdtempSync(join(tmpdir(), "tsps-profile-"));
+    try {
+        const r = new FrameRecorder(4);
+        const redraw = (start: number, mode: number, pixels: number, bits: number) => {
+            const stats = new RenderStats();
+            stats.frameTime = 10;
+            r.begin("webgpu", "high", stats, start);
+            r.set("width", 100);
+            r.set("height", 10);
+            r.set("uiRedraw", mode);
+            r.set("uiPixels", pixels);
+            r.set("uiFullReasons", bits);
+            r.end(start + 4);
+        };
+        redraw(0, UI_REDRAW.partial, 250, 0);
+        redraw(10, UI_REDRAW.full, 1000, UI_FULL.overlaySet | UI_FULL.noRects);
+        redraw(20, UI_REDRAW.full, 1000, UI_FULL.noRects);
+        const path = join(dir, "ui.json");
+        writeFileSync(path, JSON.stringify(r.snapshot(30)));
+        const result = execFileSync(process.execPath, [join(__dirname, "../../scripts/analyze-profile.mjs"), path], {encoding: "utf8"});
+        assert.match(result, /'partial' *│ 1 *│ 33\.33 *│ 4 *│ 25 /);
+        assert.match(result, /'full' *│ 2 *│ 66\.67 *│ 4 *│ 100 /);
+        assert.match(result, /overlaySet: 1, noRects: 2/);
+    } finally { rmSync(dir, {recursive: true}); }
 });

@@ -154,10 +154,15 @@ function dropStarterItems(player, items) {
  */
 const SKIP_PENDING_ATTRIBUTE = "tutorial-island:skip-pending";
 
+function isNearLumbridge(location) {
+  return Math.abs(location.getX() - LUMBRIDGE.x) <= 32 && Math.abs(location.getY() - LUMBRIDGE.y) <= 32;
+}
+
 /**
  * Ends the tutorial where the player stands (or at the world's spawn when that isn't Lumbridge).
  * "tutorial-island:destination" { player, location, welcome } lets a mode send them elsewhere
- * (a Group Ironman goes to The Node) with its own welcome line instead of Lumbridge's box.
+ * (a Group Ironman goes to The Node) with its own welcome line. Lumbridge's box points to its
+ * guide, so only a player who ends up there sees it.
  */
 function complete(player) {
   player.setAttribute(SKIP_PENDING_ATTRIBUTE, null);
@@ -166,18 +171,17 @@ function complete(player) {
   const destination = { player, location: null, welcome: null };
   pluginApi.emitCustomEvent("tutorial-island:destination", destination);
   const spawn = core.GameConstants.DEFAULT_LOCATION;
-  const nearLumbridge = Math.abs(spawn.getX() - LUMBRIDGE.x) <= 32 && Math.abs(spawn.getY() - LUMBRIDGE.y) <= 32;
   if (destination.location) {
     const { x, y, z = 0 } = destination.location;
     player.moveTo(new core.Location(x, y, z));
-  } else if (!nearLumbridge || T.atTutorial(player)) player.moveTo(spawn.clone());
+  } else if (!isNearLumbridge(spawn) || T.atTutorial(player)) player.moveTo(spawn.clone());
   dropStarterItems(player, toDrop);
   T.setProgress(player, STEP.COMPLETED);
   player.getPacketSender().sendVarbit(T.data.varbits.freeStuffCheck, 1);
   const { welcome, welcomeLumbridge, welcomeLumbridgeItem } = T.data.messages;
   player.sendMessage(welcome);
   if (destination.welcome) player.sendMessage(destination.welcome);
-  else T.showBoxes(player, [{ item: welcomeLumbridgeItem, text: welcomeLumbridge }]);
+  else if (isNearLumbridge(player.getLocation())) T.showBoxes(player, [{ item: welcomeLumbridgeItem, text: welcomeLumbridge }]);
 }
 
 function onLogin(event) {

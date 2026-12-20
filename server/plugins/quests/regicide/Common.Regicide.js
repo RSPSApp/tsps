@@ -293,6 +293,16 @@ function createCommon(api) {
       fn(player);
     }));
   }
+  /**
+   * Whether a scene line due a few ticks on may still open: the player is alive (not mid-death or respawned) and
+   * still within sight of `npc`, so a death or teleport in the wait never opens the chat at the respawn or in Varrock.
+   */
+  function present(player, npc, range = 15) {
+    if (player.isRegistered?.() === false || player.isDyingReturn?.() || player.getHitpoints() <= 0) return false;
+    if (!npc || npc.isRegistered?.() === false) return false;
+    const [a, b] = [player.getLocation(), npc.getLocation()];
+    return a.getZ() === b.getZ() && Math.max(Math.abs(a.getX() - b.getX()), Math.abs(a.getY() - b.getY())) <= range;
+  }
   const anim = (mobile, id, delay = 0) => mobile.performAnimation(new Animation(id, delay));
   const gfx = (mobile, id, height = 0, delay = 0) =>
     mobile.performGraphic(height > 2 ? new Graphic(id, delay, height) : new Graphic(id, delay));
@@ -341,7 +351,7 @@ function createCommon(api) {
     stage, advance, bits, sendBits, field, setField, flag, setFlag, count, login,
     has, wearing, owns, freeSlots, give, take, takeEverywhere, replaceInSlot, heldRabbit,
     play, chain, mesbox, itemBox, closeChat,
-    later, anim, gfx, sound, message, busy, at, moveTo, hurt, fade, closeFade, minimap, run, questComplete, walkNpc,
+    later, present, anim, gfx, sound, message, busy, at, moveTo, hurt, fade, closeFade, minimap, run, questComplete, walkNpc,
   };
 }
 

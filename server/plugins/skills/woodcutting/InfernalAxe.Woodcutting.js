@@ -3,6 +3,10 @@
  * Firemaking experience for that log and using one of 5,000 charges. Woodcutting experience is
  * unaffected. An axe with no charges turns into its uncharged form, which cuts like a dragon axe.
  * Axes with no charge data yet are treated as fully charged.
+ * A smouldering stone on a dragon axe makes one (Wiki: 61 Woodcutting and 85 Firemaking, not boostable;
+ * 350 Firemaking and 200 Woodcutting experience), and a smouldering stone or another dragon axe recharges
+ * one, charged or not (InfernalTools.js). No recording has the creation, so its message is worded like
+ * the infernal harpoon's.
  * Live (rsprox captures 1637, 3996): a burnt log still gets "You get some logs." (sent by the
  * woodcutting loop), with the smokepuff graphic at height 150 and the fire sound; "Check" says
  * "Infernal axe: 69.2% remaining." as a game message.
@@ -10,12 +14,16 @@
  * player has; the setting is kept between sessions and doesn't touch the charges. No recording has it,
  * so its messages are ours, worded like the Echo axe's (rsprox 3275, 3278).
  */
+const InfernalTools = require("../InfernalTools");
+
 const BURN_CHANCE = 3;
 const MAX_CHARGES = 5000;
 const CHARGES_META_KEY = "infernal-axe";
 const AUTO_BURN_ATTRIBUTE = "infernal-axe:auto-burn";
 const BURN_GRAPHIC = 86; // smokepuff
 const BURN_GRAPHIC_HEIGHT = 150;
+const CREATE_LEVELS = Object.freeze({ woodcutting: 61, firemaking: 85 });
+const CREATE_XP = Object.freeze({ woodcutting: 200, firemaking: 350 });
 
 let api = null;
 let core = null;
@@ -88,6 +96,30 @@ function toggle({ player }) {
     : "Your infernal axe will no longer burn logs when woodcutting.");
 }
 
+/** Smouldering stone on a dragon axe, at 61 Woodcutting and 85 Firemaking (unboosted). */
+function makeAxe(event) {
+  const { player } = event;
+  const { Skill, ItemIdentifiers: I } = core;
+  const skills = player.getSkillManager();
+  if (skills.getMaxLevel(Skill.WOODCUTTING) < CREATE_LEVELS.woodcutting
+    || skills.getMaxLevel(Skill.FIREMAKING) < CREATE_LEVELS.firemaking) {
+    player.sendMessage(
+      `You need a Woodcutting level of ${CREATE_LEVELS.woodcutting} and a Firemaking level of ${CREATE_LEVELS.firemaking} to do that.`
+    );
+    return;
+  }
+  const axeFirst = event.usedItemId === I.DRAGON_AXE;
+  const axe = player.getInventory().getItems()[axeFirst ? event.usedItemSlot : event.usedWithItemSlot];
+  if (!axe) return;
+  player.getInventory().deleteNumber(axeFirst ? event.usedWithItemId : event.usedItemId, 1);
+  axe.setId(I.INFERNAL_AXE);
+  axe.setMetaValue(CHARGES_META_KEY, undefined);
+  player.getInventory().refreshItems();
+  skills.addExperiences(Skill.WOODCUTTING, CREATE_XP.woodcutting);
+  skills.addExperiences(Skill.FIREMAKING, CREATE_XP.firemaking);
+  player.sendMessage("You infuse the dragon axe with the smouldering stone.");
+}
+
 function attach(pluginApi) {
   api = pluginApi;
   core = api.core;
@@ -101,6 +133,11 @@ function attach(pluginApi) {
   api.onItemAction("Infernal axe", { Check: check, Toggle: toggle });
   api.onItemAction("Infernal axe (or)", { Check: check, Toggle: toggle });
   api.onItemAction("Infernal axe (uncharged)", { Toggle: toggle });
+  api.onItemOnItem("Smouldering stone", "Dragon axe", makeAxe, { noted: false });
+  InfernalTools.registerRecharge(api, {
+    name: "infernal axe", unchargedByCharged, sourceIds: [ids.SMOULDERING_STONE, ids.DRAGON_AXE],
+    metaKey: CHARGES_META_KEY, maxCharges: MAX_CHARGES, skill: core.Skill.WOODCUTTING,
+  });
 }
 
 module.exports = { attach, tryBurnLog, AUTO_BURN_ATTRIBUTE };

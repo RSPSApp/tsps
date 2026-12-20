@@ -45,6 +45,17 @@ the second value increased. Lower frame intervals and higher FPS are better. The
 - Texture upload and minimap timings overlap their enclosing stages. Upload timings
   measure CPU calls for instrumented texture-array uploads. GPU samples are delayed
   WebGL timer results when available. They do not measure the current frame.
+- The analyzer's **Interface redraws** table groups frames by how much of the interface they
+  drew again: nothing, only the open menu, some areas or everything. `area%` is the redrawn
+  share of the canvas. Full redraws list their reasons, and one frame can have several.
+- The `ui*Ms` fields split that work: finding what changed (`uiCheckMs`), drawing widgets
+  (`uiTreeMs`), drawing plugin overlays (`uiOverlayMs`), copying to the visible canvas
+  (`uiCopyMs`) and click targets (`uiInputMs`). `tooltipMs` is the script that rebuilds the
+  box at the pointer, run when the pointer or what it is over changes (`tooltipRuns`).
+  `hoverPickMs`, `overlayEntriesMs` and `highlightMs` split the WebGPU `overlays` stage.
+  Each field excludes work timed by another one, and all of them measure the main thread only.
+- Frames drawn while a recording is being prepared have no interval, so saving does not
+  show up as a stutter.
 - WebGPU batch and triangle counts cover scenery bundles, while WebGL uses the
   renderer's submission counters. Compare within a single backend. NPC counts are
   sampled at most four times a second. Missing measurements are omitted.

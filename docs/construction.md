@@ -203,7 +203,14 @@ the generic Ladders plugin's `ladders:climb`, which otherwise claims every Climb
 
 ### Workshop and kitchen
 
-- **Tool stores:** each rack's tools ("Select a tool"; tiers from the Wiki's Tool space).
+- **Tool stores:** each rack lists its tools ("Select a tool", and tool store 4 "Select a mould"); a
+  store with more than four shows three at a time with "More..." and loops back (rsprox 2603 and
+  2600, rev 229; tiers and contents from the Wiki's Tool space). A pick gives the tool with a spam
+  "You take ..." line, or the game-message refusal "You already have one on you." when it is
+  carried and "You don't have any free inventory space." with a full inventory. Tool store 5 gives
+  an empty watering can (5331). Every pick, including a refusal, plays `human_use_toolrack` (3697).
+  The saw and hammer take lines follow the captured pattern; 2603 records only their already-carried
+  refusal.
 - **Clockmaker's bench:** menus by table tier, then "Select a toy" / "Select a horsey colour"
   (captures); 15 Crafting experience per product, levels from the Wiki. The watch's
   missing-materials message is inferred from the captured ones.
@@ -212,11 +219,38 @@ the generic Ladders plugin's `ladders:climb`, which otherwise claims every Climb
   bench's level. The player sits down on the bench's stool as the flatpack is finished and works
   from it (captures); moving or any other action gets them up again, and the stool is drawn
   back. Using a flatpack on a hotspot installs it in building mode.
-- **Armour repair stand:** the repair menu of `EquipmentRepair` (see
+- **Repair bench** (`poh_repair_1`): repairs the Dig Site's broken arrows (8 Fletching
+  experience) and broken staves (14.5 Crafting experience) in a house, as described under
+  *Repairing finds* below. Damaged armour, broken armour or a rusty sword used on it gets "You
+  need an armour repair stand to repair armour.". Anything else gets "That can't be repaired.",
+  from a fallback handler that runs only when no other item-on-object handler took the item.
+- **Armour repair stand** (`poh_repair_3`): repairs broken arrows and staves as the bench does,
+  and also rusty swords, damaged armour and broken armour (25 Smithing experience each). Any
+  other item goes to the repair menu of `EquipmentRepair` (see
   [Barrows equipment](barrows-equipment.md#repair)) for the piece used on it, through the
   `equipment-repair:stand` event: each item at Bob's price x (1 - Smithing / 200) (Wiki), rounded
   up (Module:Moons item repair calculator) for each item on its own (rsprox 2600 tick 224); 25
   Smithing experience per item repaired (rsprox 2600, 2601).
+- **Repairing finds** (`Workshop.Construction.js`, data in `construction/data/repairs.json`): the
+  player plays seq 3654 and the find leaves its slot. The repair succeeds with chance
+  (1 + floor(low x (99 - L) / 98 + high x (L - 1) / 98 + 0.5)) / 256, where L is the skill's
+  current level plus any `skills:level-boost`. A success puts one of the find's results, picked
+  by weight, in the same slot, gives the experience, plays sound 2104 and opens a message box
+  with the result's item and line. A failure leaves the slot empty, gives no experience and
+  shows the break line in a plain message box.
+  - Recorded (rsprox 2601, rev 229, world 367, flags 1, the repair bench, object 6800): tick 1231,
+    a broken arrow on the bench gives seq 3654, the iron arrow in the arrow's slot, sound 2104,
+    8 Fletching experience and the item message box "You repair the arrow and find it is an iron
+    arrow."; tick 1080, damaged armour on the bench gives "You need an armour repair stand to
+    repair armour."; tick 884, Torag's hammers on the bench give "That can't be repaired.".
+  - From the Wiki: the skill, experience and success chart (low/high) of each find and the
+    furniture that repairs it (Broken arrow, Broken staff, Rusty sword, Damaged armour, Broken
+    armour), the results and their weights from the same pages' drop tables, and every result
+    and break line (Transcript:Armour stand).
+  - Not recorded: the seq and sound for anything but the bench's arrow (staves, swords, armour,
+    and every repair on the stand reuse them), the break line's plain message box, and the line
+    for a rusty sword on the bench (the code gives it the armour line). The Wiki also lists the
+    whetstone (`poh_repair_2`) for arrows, staves and swords; it does not repair them here.
 - **Larders, shelves:** "Select an option", four at a time with More... (captures; contents
   from the Wiki). The shelves' cup is from captures (the Wiki's table leaves it out).
 - **Barrels:** a beer glass on a barrel fills it, with the barrel's pour animation.

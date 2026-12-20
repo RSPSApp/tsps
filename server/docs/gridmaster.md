@@ -34,7 +34,9 @@ account's Grid Master character, saved apart from its other characters. `::grid`
 Units are in `plugins/modes/gridmaster/`; numbers and names in its `data/`.
 
 - **Character** (Account): starts in Lumbridge with Herblore 3 and the Wiki's completed
-  quests, an Ironman for good, 5x experience plus each claimed XP reward. It never visits
+  quests, an Ironman for good, 5x experience plus each claimed XP reward. It plays as an Ironman
+  without an account badge: the client's `ironman` varbit stays 0 and no chat icon is sent, as
+  recording 3275 has it. It never visits
   Tutorial Island, so Learning the Ropes is completed too (our addition to the Wiki's list of 30).
   New characters see welcome → appearance designer → welcome, then open the minimap orb for
   the complete 19-item starter kit and the grid tutorial. The grid's final local tutorial page

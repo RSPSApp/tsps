@@ -71,5 +71,10 @@ module.exports = function attach(api) {
   api.registerRunEnergyDrainModifier(runEnergyDrain);
   api.onPlayerLogin(login);
   api.onCustomEvent("ironman:change-mode", refuseModeChange);
+  // A Grid Master character plays as an Ironman but shows no Ironman account type or chat badge:
+  // recording 3275 has the ironman varbit unset, so the client draws no chat icon.
+  api.onCustomEvent("ironman:account-type-hidden", (query) => {
+    if (Common.isPlaying(query?.player)) query.hidden = true;
+  });
   api.onCanGainExperience(experienceRate);
 };

@@ -51,9 +51,24 @@ function message(key, values = {}) {
   return data.messages[key].text.replace(/\{(\w+)\}/g, (match, name) => values[name] ?? match);
 }
 
+/**
+ * Whether the client hides the account type: a game mode that plays as an Ironman but does not
+ * show the badge (Grid Master, as its login recording has the ironman varbit unset).
+ */
+function accountTypeHidden(player) {
+  const query = { player, hidden: false };
+  api.emitCustomEvent("ironman:account-type-hidden", query);
+  return query.hidden === true;
+}
+
 /** The varbits the client reads for the account type (and a fallen Hardcore's record). */
 function sendVarbits(player) {
   const sender = player.getPacketSender();
+  if (accountTypeHidden(player)) {
+    sender.sendVarbit(data.varbits.mode, 0);
+    sender.sendVarbit(data.varbits.bankChestAccess, 0);
+    return;
+  }
   sender.sendVarbit(data.varbits.mode, data.modes[modeOf(player)].varbit);
   sender.sendVarbit(data.varbits.bankChestAccess, data.modes[modeOf(player)].chests ?? 0);
   if (player.getAttribute(HARDCORE_DEAD_ATTRIBUTE)) {
@@ -71,7 +86,7 @@ function setMode(player, mode) {
 }
 
 module.exports = {
-  init, modeOf, isIron, isGroup, groupMate, message, sendVarbits, setMode, MODE_ATTRIBUTE, HARDCORE_DEAD_ATTRIBUTE,
+  init, modeOf, isIron, isGroup, groupMate, message, accountTypeHidden, sendVarbits, setMode, MODE_ATTRIBUTE, HARDCORE_DEAD_ATTRIBUTE,
   get data() { return data; },
   get api() { return api; },
   get core() { return core; },

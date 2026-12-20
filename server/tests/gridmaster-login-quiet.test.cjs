@@ -50,6 +50,36 @@ test("the thirty start quests complete without a chat or music line each", () =>
   assert.ok(lines.includes("We've Auto-completed 30 quests for you! Check your quest log for details"));
 });
 
+test("a Grid Master character shows no Ironman badge but keeps Ironman restrictions (rsprox 3275)", () => {
+  const player = new Player(null);
+  player.setUsername("gmhidden");
+  player.setProfile("gridmaster");
+  player.setLocation(new core.Location(3221, 3219, 0));
+  const varbits = new Map();
+  const ironmanValues = [];
+  const sender = new Proxy({}, { get: (_, key) => (...args) => {
+    if (key === "getVarbit" || key === "getVarp") return 0;
+    if (key === "sendVarbit") {
+      varbits.set(args[0], args[1]);
+      if (args[0] === 1777) ironmanValues.push(args[1]);
+    }
+    return sender;
+  } });
+  player.getPacketSender = () => sender;
+  player.sendMessage = () => {};
+  PluginManager.emitPlayerLogin({ player, username: "gmhidden", isNewAccount: true, profile: "gridmaster" });
+  assert.ok(ironmanValues.length > 0 && ironmanValues.every((value) => value === 0), `the ironman varbit is unset throughout, got ${ironmanValues}`);
+  assert.equal(varbits.get(1777), 0, "the ironman varbit is unset, as in the recording");
+  assert.equal(varbits.get(13677), 0, "no Group storage");
+  assert.deepEqual(player.getChatIcons(), [], "no chat icon on the login handshake");
+  const mode = { player };
+  PluginManager.emitCustomEvent("ironman:mode", mode);
+  assert.equal(mode.mode, "ironman", "still an Ironman for the rules");
+  const icon = { player, icon: null };
+  PluginManager.emitCustomEvent("account:chat-icon", icon);
+  assert.equal(icon.icon, null, "no account chat icon");
+});
+
 test("a played quest that announces later keeps its music line and varp (review of #7038)", () => {
   const player = new Player(null);
   player.setUsername("gmplayed");

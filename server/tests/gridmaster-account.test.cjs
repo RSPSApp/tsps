@@ -99,3 +99,12 @@ test("5x experience, and the Ironman mode cannot be changed", () => {
 test("running never drains a Grid Master character's energy; a main character's drains", () => {
   assert.deepEqual([hooks.drain(makePlayer(), 2), hooks.drain(makePlayer("main"), 2)], [0, 2]);
 });
+
+test("the Ironman account type is hidden on the client for a Grid Master character", () => {
+  const grid = { player: makePlayer(), hidden: false };
+  hooks["ironman:account-type-hidden"](grid);
+  assert.equal(grid.hidden, true);
+  const main = { player: makePlayer("main"), hidden: false };
+  hooks["ironman:account-type-hidden"](main);
+  assert.equal(main.hidden, false);
+});

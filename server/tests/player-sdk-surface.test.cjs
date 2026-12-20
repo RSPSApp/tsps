@@ -70,5 +70,5 @@ test("no script reads a plan fact, imports the reads module or touches the serve
     if (/withHidden|Reads\.PlayerSdk|planView/.test(src)) names.push("(imports the reads module)");
     if (names.length) found[path.relative(SCRIPTS, file)] = names;
   }
-  assert.deepEqual(found, {}, "a script reads a fact no client could know: have the plan put it in the briefing (plugins/bots/Briefing.Bots.js) and read it with Briefing.BotScripts");
+  assert.deepEqual(found, {}, "a script reads a fact no client could know: have the plan put it in the briefing (plugins/bots/Briefing.Bots.js) and read it from ctx.params.briefing");
 });

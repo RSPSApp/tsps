@@ -188,10 +188,10 @@ nothing below rests on it alone except where it says so.
   - Just walked in, on the next glyph's first tick, set to the glyph going out; the attack then
     moves it on (3276: in at 30559, 1 at 30571 as focus goes 1 to 2, 2 with the attack at 30574;
     league).
-  - Not modelled: 3276 tick 30208 hits 4 (+4 heal) on the second tick of Blood's glyph after
-    Blood Rain, before last_focus moves at 30209 (league; one case). Only 30050-30051 in the same
-    recording compare, with no such hit; at 30052 the fighter stands on the special's own tile
-    (1390, 9635).
+  - Not modelled: 3276 tick 30208 hits 4 (+4 heal) on the third tick (offset 2) of Blood's glyph
+    after Blood Rain, before last_focus moves at 30209 (league; one case). Only 30050-30051
+    (offsets 0-1) in the same recording compare, with no such hit; at 30052, the matching offset 2,
+    the fighter stands on the special's own tile (1390, 9635).
 - Nothing burns during a special.
 - While the fighter is off the glyph, the Moon's three hits pass them by (no hitsplats), and the Moon
   loses none of its own health (1104 ticks 24415-24418: an attack with no hits on the fighter and no

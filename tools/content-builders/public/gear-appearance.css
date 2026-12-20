@@ -1,0 +1,24 @@
+/* The embedded gear editor starts with one task. Advanced tools retain their full layout. */
+body:is([data-gear-screen="picker"], [data-gear-screen="appearance"]) :is(.origin-pages, .modes, .mobile-panels, #create-set, #gear-set, .toolstrip, .assembly, #mesh-count) { display: none; }
+body[data-gear-screen="picker"] :is(#name, #save-state, #save, #export, #new, .gear-construction, #source-kind, #library-split, .source-parts, .inspector) { display: none; }
+body[data-gear-screen="picker"] main { display: flex; flex-direction: column; }
+body[data-gear-screen="picker"] .library { position: static; transform: none; width: 100%; max-width: 980px; align-self: center; flex: 1; box-shadow: none; border: 0; padding: 12px clamp(10px, 4vw, 48px); }
+body[data-gear-screen="picker"] #library-body { display: flex; }
+body[data-gear-screen="picker"] #results { width: 100%; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); }
+body[data-gear-screen="picker"] .workspace { height: auto; }
+body[data-gear-screen="picker"] .workspace > :not(footer), body[data-gear-screen="picker"] footer .help { display: none; }
+body[data-gear-screen="picker"] footer:has(#status:not([data-error="true"])) { display: none; }
+.gear-loading #results { opacity: .6; cursor: progress; }
+body[data-gear-screen="appearance"] main { display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr) minmax(160px, 23%); }
+body[data-gear-screen="appearance"] .library { display: none; }
+body[data-gear-screen="appearance"] .workspace { grid-area: 1 / 1; }
+body[data-gear-screen="appearance"] .inspector { grid-area: 1 / 2; position: static; transform: none; width: auto; overflow: auto; box-shadow: none; }
+#gear-preview-toggle { align-self: flex-start; margin: 6px; }
+body[data-gear-screen="appearance"]:not(.gear-preview-open) :is(.viewbar, .view-options > :not(.undo)) { display: none !important; }
+body[data-gear-screen="appearance"] .view-options { justify-content: flex-end; }
+.gear-swatches { display: flex; gap: 6px; flex-wrap: wrap; }
+.gear-swatches input { cursor: pointer; }
+@media (max-width: 620px) {
+    body[data-gear-screen="appearance"] main { grid-template: minmax(0, 1fr) auto / 100%; }
+    body[data-gear-screen="appearance"] .inspector { grid-area: 2 / 1; max-height: 28dvh; }
+}

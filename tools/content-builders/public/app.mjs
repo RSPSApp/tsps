@@ -20,6 +20,7 @@ import { createPaintTab } from '/paint.mjs';
 import { createSculptTab } from '/sculpt.mjs';
 import { createAnimateTab } from '/animate.mjs';
 import {unpackPreview} from '/shared/preview-transport.mjs';
+import { collectPaintPalette, createColourReplacePlan, applyPaintPlan } from '/shared/paint.mjs';
 const $ = id => document.getElementById(id);
 const requestedView = new URLSearchParams(location.search).get('view');
 let workspace = ['npc', 'gear'].includes(requestedView) ? requestedView : null;
@@ -168,7 +169,7 @@ async function restoreDraft(refreshSaved = true) {
     }
 }
 function mayReplace() { return !state.dirty || confirm('Replace this project? Save it first to keep unsaved changes.'); }
-function useProject(result) { stop(); resetTabs(); restoreDocument(validateDocument(result.project),result.activeItemId); workspace ??= state.project.kind; state.revision = result.revision ?? null; state.variant = result.variant??(state.project.kind === 'npc' ? 'body' : state.gearSet?'male':'inventory');state.previewSet=result.previewSet??true;state.setEquipment=result.setEquipment??{};if(state.gearSet)rememberSetEquipment(state.project); state.selected = activeParts()[0]?.id; state.history = []; state.future = []; state.dirty = result.dirty ?? false; state.reference = null; state.mode = 'build'; state.isolate=false;state.placement=null;state.ghost=null; state.checked = null; $('project-kind').value = state.project.kind;if(state.gearSet&&bodyReferencePreference===null)$('mannequin').checked=true; draft(); render(); viewport.fit();if(state.gearSet)safe(refreshSetPreview)();else if(state.project.kind==='gear')safe(async()=>{await updateReference();renderView();})(); }
+function useProject(result) { stop(); resetTabs(); restoreDocument(validateDocument(result.project),result.activeItemId); workspace ??= state.project.kind; state.revision = result.revision ?? null; state.variant = result.variant??(state.project.kind === 'npc' ? 'body' : state.gearSet?'male':'inventory');state.previewSet=result.previewSet??true;state.setEquipment=result.setEquipment??{};if(state.gearSet)rememberSetEquipment(state.project); state.selected = activeParts()[0]?.id; state.history = []; state.future = []; state.dirty = result.dirty ?? false; state.reference = null; state.mode = gearScreen() === 'appearance' ? 'appearance' : 'build'; state.isolate=false;state.placement=null;state.ghost=null; state.checked = null; $('project-kind').value = state.project.kind;if(state.gearSet&&bodyReferencePreference===null)$('mannequin').checked=true; draft(); render(); viewport.fit();if(state.mode === 'appearance') status('Right drag to rotate. Scroll to zoom.');if(state.gearSet)safe(refreshSetPreview)();else if(state.project.kind==='gear')safe(async()=>{await updateReference();renderView(); if (state.mode === 'appearance') viewport.fit();})(); }
 async function save() { if (!state.project)return;
     const project=structuredClone(currentDocument()),id=project.id,revision=state.revision;
     const result=await api('save',{project,revision});
@@ -176,9 +177,66 @@ async function save() { if (!state.project)return;
     state.revision=result.revision;mergeIdentities(currentDocument(),result.project);mergeIdentities(project,result.project);
     state.dirty=JSON.stringify(project)!==JSON.stringify(currentDocument());await writeDraft();render();status(`Saved ${project.name}`);
 }
-function setMode(mode) { if(mode===state.mode)return; stop(); activeTab()?.edit?.(null,null,'end'); if(['animate','paint'].includes(state.mode))activeTab()?.reset?.(); state.placement=null; state.ghost=null; state.mode = mode; state.poseIndex=null; render(); document.querySelector('.inspector').scrollTop=0; }
+function setMode(mode) { if (embeddedGear() && mode !== 'appearance') advancedGear = true; if(mode===state.mode)return; stop(); activeTab()?.edit?.(null,null,'end'); if(['animate','paint'].includes(state.mode))activeTab()?.reset?.(); state.placement=null; state.ghost=null; state.mode = mode; state.poseIndex=null; render(); document.querySelector('.inspector').scrollTop=0; }
 function renderView() { viewport.skinOverlay = state.project?.kind === 'gear'; viewport.skinPreviewColour = $('reference-style').value === 'character' && $('mannequin').checked && ['male','female'].includes(state.variant) && state.mode !== 'paint' ? hslRgb(NEUTRAL_SKIN_HSL) : null; const parts = activeParts().filter(p => !state.isolate || p.id === state.selected), posed=state.project?.parts.map(p=>{const key=p.id===state.selected&&state.mode==='animate'&&state.poseIndex!==null?p.motion?.keys?.[state.motionRole??'attack']?.[state.poseIndex]:null;return key?{...p,position:p.position.map((n,i)=>n+key.position[i]),rotation:p.rotation.map((n,i)=>n+key.rotation[i]),scale:p.scale.map((n,i)=>n*key.scale[i])}:p;})??[], items = parts.map(p => ({ id: p.id, selected: p.id === state.selected, mesh: assemble(posed, state.variant, new Set([p.id])) })); if(state.gearSet&&state.previewSet&&!state.isolate)items.unshift(...setPreviewItems(currentDocument(),state.variant,state.setEquipment,state.project.id)); if ($('mannequin').checked && state.reference && ['male', 'female'].includes(state.variant))
     items.unshift({ id: 'reference', mesh: state.reference, reference: true, opacity: $('reference-style').value === 'character' ? 1 : .4 }); if(state.ghost&&state.project)items.push({id:'placement-preview',reference:true,mesh:assemble([...state.project.parts,state.ghost],state.variant,new Set([state.ghost.id]))});viewport.setItems(items); tabs.visuals?.invalidate(); const faces = items.filter(p => !p.reference).reduce((n, p) => n + p.mesh.faces.length, 0); $('mesh-count').textContent = faces ? `${parts.length} parts · ${faces.toLocaleString()} faces` : ''; $('empty').hidden = !!faces; }
+const embeddedGear = () => workspace === 'gear' && location.pathname === '/embedded';
+let advancedGear = false;
+function gearScreen() {
+    if (!embeddedGear() || advancedGear) return '';
+    return state.project ? 'appearance' : 'picker';
+}
+
+$('gear-workspace-toggle').onclick = () => {
+    advancedGear = !advancedGear;
+    if (state.project) setMode(advancedGear ? 'build' : 'appearance');
+    else {
+        state.mode = 'build';
+        render();
+    }
+};
+$('gear-preview-toggle').onclick = () => {
+    const expanded = document.body.classList.toggle('gear-preview-open');
+    $('gear-preview-toggle').setAttribute('aria-expanded', String(expanded));
+};
+
+async function startBaseItem(id) {
+    if (creating || switchingWorkspace) return;
+    creating = true;
+    document.body.classList.add('gear-loading');
+    try {
+        const result = await api('create', { kind: 'gear', baseId: id });
+        if (!embeddedGear() || state.project) return;
+        const worn = ['male', 'female'].find(view => result.project.parts.some(part => part.variant === view));
+        if (worn) {
+            $('mannequin').checked = true;
+            $('reference-style').value = 'character';
+            saveViewPreferences();
+        }
+        useProject({ ...result, variant: worn ?? 'inventory' });
+    } finally {
+        creating = false;
+        document.body.classList.remove('gear-loading');
+    }
+}
+
+function renderAppearance(target) {
+    const parts = state.project.parts;
+    const palette = collectPaintPalette(parts);
+    target.append(element('p', { class: 'note', text: palette.length
+        ? 'Choose a swatch to change that colour across all item views.'
+        : 'This item has no editable flat colours. Open Advanced tools for materials.' }));
+    const swatches = element('div', { class: 'gear-swatches' });
+    for (const { colour, hex } of palette) {
+        const label = 'Replace ' + hex;
+        swatches.append(element('input', { type: 'color', value: hex, title: label, 'aria-label': label,
+            onChange: event => {
+                const plan = createColourReplacePlan(parts, colour, event.target.value);
+                if (plan.changes.length) change(() => applyPaintPlan(parts, plan));
+            } }));
+    }
+    target.append(swatches);
+}
 function renderContext() {
     const kind = state.project?.kind ?? workspace ?? 'npc', gear = kind === 'gear';
     $('npc-agent-link').hidden=gear;
@@ -186,8 +244,27 @@ function renderContext() {
     if(!gear&&state.mode==='visuals')state.mode='build';
     document.title = `${gear ? 'Gear' : 'NPC'} Creator | TSPS`;
     document.body.dataset.workspace = kind;
+    const screen = gearScreen();
+    if (screen !== document.body.dataset.gearScreen) {
+        const menu = document.querySelector('.file-menu');
+        menu.open = false;
+        if (screen === 'appearance') {
+            menu.querySelector('div').prepend($('new'), $('open'), $('export'));
+        } else {
+            $('create-set').before($('new'), $('open'));
+            menu.before($('export'));
+        }
+    }
+    $('open').textContent = screen === 'picker' ? 'Open saved project' : 'Open';
+    $('save').classList.toggle('primary', screen === 'appearance');
+    $('export').classList.toggle('primary', screen !== 'appearance');
+    document.body.dataset.gearScreen = screen;
+    $('gear-workspace-toggle').hidden = !embeddedGear();
+    $('gear-workspace-toggle').textContent = advancedGear ? (state.project ? 'Appearance' : 'Choose base item') : 'Advanced tools';
+    $('gear-preview-toggle').hidden = screen !== 'appearance';
+    document.querySelector('.library-head h2').textContent = screen === 'picker' ? 'Choose a base item' : 'Part library';
     document.querySelectorAll('[data-mode="special"],[data-mode="set-effects"],[data-mode="visuals"]').forEach(b=>b.hidden=!gear);
-    document.querySelectorAll('[data-workspace]').forEach(link => {
+    document.querySelectorAll('a[data-workspace]').forEach(link => {
         if (link.dataset.workspace === kind) link.setAttribute('aria-current', 'page');
         else link.removeAttribute('aria-current');
     });
@@ -226,7 +303,10 @@ function renderProperties() {
     const target = $('properties'), part = selected();
     target.replaceChildren();
     $('inspector-title').textContent = ({data:'Game data',animate:'Movement',paint:'Paint',sculpt:'Sculpt',visuals:'Item visuals'})[state.mode] ?? (state.project?.kind === 'gear' ? state.project.name : part?.name) ?? 'Selected part';
-    if (state.project) activeTab()?.renderProperties?.(target);
+    if (state.mode === 'appearance') {
+        $('inspector-title').textContent = 'Item colours';
+        renderAppearance(target);
+    } else if (state.project) activeTab()?.renderProperties?.(target);
 }
 async function play(id) {
     if(!Number.isInteger(id)||id<0)throw new Error('Choose an animation first.');
@@ -352,7 +432,11 @@ const viewport = new Viewport($('view'), { placing:()=>!!state.placement,place:s
 });
 viewport.background = PREVIEW_SCENES[0].sky;
 viewport.gridColour = '#2b261d';
-const library = createLibrary({ place:(source,offer)=>{stop();state.placement={source,offer};document.body.classList.remove('show-tools');status('Click where this part should attach. Escape cancels.');},cancelPlace:()=>{state.placement=null;state.ghost=null;renderView();}, api, report: status, add: addPart, choose: source => { state.source = source; library.renderParts(source); }, sequence: row => { const target = $('part-cards'); $('source-name').textContent = row.name; $('source-variant').hidden = true; target.replaceChildren(); const area = element('div', { class: 'sequence-card' }, element('strong', { text: row.name })); if (state.project) {
+const library = createLibrary({ startItem: id => {
+    if (gearScreen() !== 'picker') return false;
+    safe(startBaseItem)(id);
+    return true;
+}, place:(source,offer)=>{stop();state.placement={source,offer};document.body.classList.remove('show-tools');status('Click where this part should attach. Escape cancels.');},cancelPlace:()=>{state.placement=null;state.ghost=null;renderView();}, api, report: status, add: addPart, choose: source => { state.source = source; library.renderParts(source); }, sequence: row => { const target = $('part-cards'); $('source-name').textContent = row.name; $('source-variant').hidden = true; target.replaceChildren(); const area = element('div', { class: 'sequence-card' }, element('strong', { text: row.name })); if (state.project) {
         area.append(element('div', { class: 'actions' }, button('Preview', () => play(row.id))));
         for (const role of roles)
             area.append(button(`Use for ${role}`, () => change(() => state.project.animations[role] = row.id)));
@@ -383,17 +467,21 @@ $('view').ondrop = safe(async (e) => { e.preventDefault(); state.placement=null;
     throw new Error('Choose a part from the library.'); const point = viewport.point(e), hit = viewport.pick(...point), drop = hit ?? { point: viewport.unproject(...point) }; const source = await library.request(data.kind, data.id, data.variant), offer = source.parts.find(p => p.key === data.key); if (!offer)
     throw new Error('This part is unavailable.'); await addPart(source, offer, drop); });
 function resetProject(kind) {
+    advancedGear = false;
+    library.clearSelection();
+    document.body.classList.remove('gear-preview-open');
+    $('gear-preview-toggle').setAttribute('aria-expanded', 'false');
     stop(); resetTabs();
     Object.assign(state, { gearSet:null, setEquipment:{}, project: null, selected: null, revision: null, history: [], future: [], dirty: false, checked: null, reference: null, source: null, mode: 'build', isolate: false, placement: null, ghost: null, sections: {}, variant: kind === 'gear' ? 'inventory' : 'body' });
     $('project-kind').value = kind;
     $('source-kind').value = kind === 'gear' ? 'item' : 'npc';
-    $('search').value = kind === 'gear' ? 'scimitar' : 'spider';
+    $('search').value = kind === 'gear' ? (embeddedGear() ? 'cape' : 'scimitar') : 'spider';
     $('search').placeholder = kind === 'gear' ? 'Search items…' : 'Search creatures…';
 }
 async function clearProject() {
     if (!mayReplace()) return;
-    resetProject(workspace ?? 'npc'); render(); await writeDraft(); await library.search(true, true);
-    status('Drag a part into the centre, or click Add.');
+    resetProject(workspace ?? 'npc'); render(); await writeDraft(); await library.search(true, gearScreen() !== 'picker');
+    status(gearScreen() === 'picker' ? '' : 'Drag a part into the centre, or click Add.');
 }
 async function switchWorkspace(kind) {
     if (!['npc', 'gear'].includes(kind) || switchingWorkspace || kind === workspace) return;
@@ -407,12 +495,12 @@ async function switchWorkspace(kind) {
         if (saved?.project) useProject(saved);
         else render();
         const url = new URL(location.href); url.searchParams.set('view', kind); history.replaceState(history.state, '', url);
-        await library.search(true, true);
+        await library.search(true, gearScreen() !== 'picker');
         status(state.dirty ? 'Restored unsaved project.' : 'Drag a part into the centre, or click Add.');
     } finally { switchingWorkspace = false; }
 }
 $('new').onclick = safe(clearProject);
-document.querySelectorAll('[data-workspace]').forEach(link => link.addEventListener('click', event => {
+document.querySelectorAll('a[data-workspace]').forEach(link => link.addEventListener('click', event => {
     if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
     event.preventDefault(); safe(() => switchWorkspace(link.dataset.workspace))();
 }));
@@ -571,8 +659,8 @@ if (!state.project) {
 }
 render(); if (state.project?.kind === 'gear' || (!state.project && workspace === 'gear')) {
     $('source-kind').value = 'item';
-    $('search').value = 'scimitar';
-} await library.search(true, true);
+    $('search').value = embeddedGear() ? 'cape' : 'scimitar';
+} await library.search(true, !gearScreen());
 if(requestedProject&&/^[a-z][a-z0-9-]{0,55}$/.test(requestedProject)&&mayReplace()){const active=state.project,before=JSON.stringify(currentDocument()),saved=await api(`projects/${requestedProject}`);if(saved.project.kind!==workspace)throw new Error('Open this project in its matching Creator.');if(state.project!==active||JSON.stringify(currentDocument())!==before||document.querySelector('dialog[open]'))status('The saved project finished loading while you were editing. Your current work was preserved; use Open to load the saved project.');else useProject(saved);}
 else if(workspace==='gear'&&templateItem&&/^\d+$/.test(templateItem)&&Number(templateItem)<50000&&mayReplace()){useProject(await api('create',{kind:'gear',baseId:Number(templateItem)}));if(new URLSearchParams(location.search).get('job')==='visuals')setMode('visuals');}
 initialized = true; if (window.parent !== window)

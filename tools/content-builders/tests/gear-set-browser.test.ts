@@ -18,7 +18,7 @@ test('gear sets edit named items together, undo, recover drafts and export one p
     try {
         await new Promise<void>(resolve => app.server.listen(0, '127.0.0.1', resolve));
         const origin = `http://127.0.0.1:${(app.server.address() as any).port}`;
-        child = spawn(chrome, ['--headless=new', '--disable-gpu', '--disable-dev-shm-usage', '--no-first-run', '--no-default-browser-check', '--remote-debugging-port=0', `--user-data-dir=${path.join(temporary, 'chrome')}`, 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] });
+        child = spawn(chrome, ['--mute-audio', '--headless=new', '--disable-gpu', '--disable-dev-shm-usage', '--no-first-run', '--no-default-browser-check', '--remote-debugging-port=0', `--user-data-dir=${path.join(temporary, 'chrome')}`, 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] });
         const debuggerUrl = await new Promise<string>((resolve, reject) => {
             let log = ''; const timer = setTimeout(() => reject(new Error('Chrome did not expose its test debugger. ' + log.slice(-2000))), 10000);
             child.stderr.on('data', data => { log = (log + data).slice(-6000); const match = log.match(/DevTools listening on (ws:\/\/\S+)/); if (match) { clearTimeout(timer); resolve(match[1]); } }); child.once('error', reject);
@@ -48,6 +48,34 @@ test('gear sets edit named items together, undo, recover drafts and export one p
         const search = async (kind, id) => { await evaluate(`document.getElementById('source-kind').value=${JSON.stringify(kind)}; document.getElementById('search').value=${JSON.stringify(String(id))}; document.getElementById('search-go').click()`); await waitFor(`document.getElementById('result-count').textContent === '1' && document.querySelector('#results button')?.dataset.source === ${JSON.stringify(`${kind}/${id}`)}`); await evaluate(`document.querySelector('#results button').click()`); await waitFor(`document.querySelector('#part-cards .part-card')?.title.includes('faces') && document.querySelector('#results button').getAttribute('aria-selected')==='true'`); };
         const screenshot = async name => { if (!process.env.BUILDER_SCREENSHOTS) return; fs.mkdirSync(process.env.BUILDER_SCREENSHOTS, { recursive: true }); const r = await call('Page.captureScreenshot', { format: 'png' }); fs.writeFileSync(path.join(process.env.BUILDER_SCREENSHOTS, name + '.png'), Buffer.from(r.data, 'base64')); };
         await call('Runtime.enable');await call('Page.enable');await call('Emulation.setDeviceMetricsOverride',{width:1500,height:960,deviceScaleFactor:1,mobile:false});
+        await call('Page.navigate', { url: origin + '/embedded?view=gear' });
+        await waitFor("document.body.dataset.gearScreen === 'picker' && document.querySelector('#results button')");
+        assert.equal(await evaluate("document.querySelector('.modes').getClientRects().length"), 0);
+        await screenshot('gear-base-picker');
+        await evaluate("document.getElementById('search').value='1007'; document.getElementById('search-go').click()");
+        await waitFor("document.querySelector('#results button')?.dataset.source === 'item/1007'");
+        await evaluate("document.querySelector('#results button').click()");
+        await waitFor("document.body.dataset.gearScreen === 'appearance' && document.querySelector('.gear-swatches input')");
+        assert.equal(await evaluate("document.getElementById('variant').value"), 'male');
+        await evaluate("const swatch=document.querySelector('.gear-swatches input'); swatch.value='#3355bb'; swatch.dispatchEvent(new Event('change'))");
+        await waitFor("document.getElementById('save-state').textContent === 'Unsaved'");
+        await clickText('Save');
+        await waitFor("document.getElementById('save-state').textContent === 'Saved'");
+        await reload();
+        await waitFor("document.body.dataset.gearScreen === 'appearance' && document.querySelector('.gear-swatches input')");
+        assert.ok(await evaluate("(async()=>{const {colourHex,parsePaintColour}=await import('/shared/paint.mjs');return Array.from(document.querySelectorAll('.gear-swatches input')).some(input=>input.value===colourHex(parsePaintColour('#3355bb')))})()"));
+        assert.ok(await evaluate("document.getElementById('mannequin').checked && document.getElementById('reference-style').value === 'character'"));
+        await call('Emulation.setDeviceMetricsOverride', { width: 420, height: 760, deviceScaleFactor: 1, mobile: false });
+        assert.ok(await evaluate("document.querySelector('.gear-swatches input').getBoundingClientRect().bottom <= innerHeight && document.getElementById('view').getBoundingClientRect().height > 150"));
+        await screenshot('gear-appearance-narrow');
+        await call('Emulation.setDeviceMetricsOverride', { width: 1500, height: 960, deviceScaleFactor: 1, mobile: false });
+        await screenshot('gear-appearance');
+        await clickText('Preview options');
+        assert.ok(await evaluate("document.querySelector('.camera').getClientRects().length"));
+        await clickText('Advanced tools');
+        assert.ok(await evaluate("document.querySelector('.modes').getClientRects().length"));
+        await clickText('New');
+        await waitFor("document.body.dataset.gearScreen === 'picker' && !document.querySelector('#results button[aria-selected=true]')");
         await call('Page.navigate',{url:origin+'/?view=gear'});await waitFor(`document.querySelectorAll('#results button').length>0`);
         await search('item',1163);await evaluate(`document.querySelector('[data-part-key=whole] button').click()`);await waitFor(`!document.getElementById('name').disabled`);
         await evaluate(`document.getElementById('create-set').click()`);await waitFor(`document.querySelectorAll('.set-item').length===1`);

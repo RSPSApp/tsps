@@ -1,6 +1,6 @@
 import { extract } from '/shared/mesh.mjs';
 import { thumbnail } from '/viewport.mjs';
-export function createLibrary({ api, choose, add, report, sequence,place,cancelPlace }) {
+export function createLibrary({ api, choose, startItem, add, report, sequence,place,cancelPlace }) {
     const $ = id => document.getElementById(id);
     let selectToken = 0, token = 0, selected = null, offset = 0, timer, gearGrouping = 'pieces';
     const sources = new Map(), jobs = [];
@@ -67,7 +67,11 @@ export function createLibrary({ api, choose, add, report, sequence,place,cancelP
             card.dataset.source = `${kind}/${row.id}`;
             card.title = `${row.name} · ${kind} ${row.id}`;
             card.setAttribute('aria-selected', selected === card.dataset.source);
-            card.onclick = () => kind === 'seq' ? sequence(row) : select(kind, row.id).catch(error => report(error.message, true));
+            card.onclick = () => {
+                if (kind === 'item' && startItem?.(row.id)) return;
+                if (kind === 'seq') sequence(row);
+                else select(kind, row.id).catch(error => report(error.message, true));
+            };
             if (kind !== 'seq') {
                 const canvas = document.createElement('canvas');
                 canvas.width = 132;
@@ -167,5 +171,5 @@ export function createLibrary({ api, choose, add, report, sequence,place,cancelP
         const at = (splitter.getBoundingClientRect().top - rect.top) / rect.height;
         setSplit(at + (e.key === 'ArrowUp' ? -.05 : .05));
     } };
-    return { request, select, search, renderParts, sequence };
+    return { request, select, search, renderParts, sequence, clearSelection() { selected = null; selectToken++; } };
 }

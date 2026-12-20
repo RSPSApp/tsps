@@ -570,6 +570,43 @@ function harness(servers = fiveWorlds(), current: any = onNewYork) {
         await client.prepareLoginScreen();
         assert.equal(loginState.hideWorldList, true, "the deployment's own world hides it");
         assert.equal(loginState.serverListOpen, false);
+
+        // The other two deployment worlds are webrtc: the world pinned in the page's address, and a
+        // desktop profile's own webrtc world. Only a state matching on transport, signalUrl and
+        // worldId hides the list.
+        const hidesList = async (selection: Record<string, unknown>) => {
+            Object.assign(loginState, { hideWorldList: false, serverListOpen: true }, selection);
+            await client.prepareLoginScreen();
+            return loginState.hideWorldList;
+        };
+        const relay = "wss://worlds.rsps.app";
+        const webrtc = (signalUrl: string, worldId: string) => ({ serverTransport: "webrtc", serverSignalUrl: signalUrl, serverWorldId: worldId });
+        const hadWindow = "window" in globalThis;
+        const previousWindow = (globalThis as any).window;
+        try {
+            (globalThis as any).window = { location: { search: "?browser-host-world=pinned", pathname: "/" } };
+            assert.equal(await hidesList(webrtc(relay, "pinned")), true, "the world in the address hides the list");
+            assert.equal(loginState.serverListOpen, false);
+            assert.equal(await hidesList(webrtc(relay, "other")), false, "another world keeps the list");
+            assert.equal(loginState.serverListOpen, true);
+            assert.equal(await hidesList(webrtc("wss://elsewhere.example", "pinned")), false, "the same id on another relay keeps it");
+            assert.equal(await hidesList({ serverTransport: "websocket", serverAddress: getDefaultServerAddress(), serverSecure: getDefaultServerSecure(), serverSignalUrl: relay, serverWorldId: "pinned" }), false,
+                "a websocket world is not the pinned webrtc world");
+
+            (globalThis as any).window = {
+                location: { search: "", pathname: "/" },
+                __TAURI__: { core: { invoke: async () => undefined } },
+                __RSPS_DESKTOP_PROFILE__: { name: "Mine", address: "", secure: true, maxPlayers: 2047, transport: "webrtc", signalUrl: "wss://desktop.example", worldId: "mine" },
+            };
+            assert.equal(await hidesList(webrtc("wss://desktop.example", "mine")), true, "the desktop profile's webrtc world hides the list");
+            assert.equal(await hidesList(webrtc("wss://desktop.example", "other")), false, "another world on its relay keeps the list");
+            assert.equal(await hidesList(webrtc("wss://elsewhere.example", "mine")), false, "the same id on another relay keeps it");
+            assert.equal(await hidesList({ serverTransport: "websocket", serverAddress: "", serverSecure: true, serverSignalUrl: "wss://desktop.example", serverWorldId: "mine" }), false,
+                "a websocket world is not the profile's webrtc world");
+        } finally {
+            if (hadWindow) (globalThis as any).window = previousWindow;
+            else delete (globalThis as any).window;
+        }
     }
 
     // Choosing a world, in the game (OsrsClient.switchToServer): while "World Switcher confirmation"

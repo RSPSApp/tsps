@@ -337,17 +337,14 @@ test('fresh stage 0 reaches the Barrelchest hand-in through the registered handl
   h.put(I.BRONZE_NAILS, 38);
   h.equip(E.HEAD_SLOT, I.FISHBOWL_HELMET);
   h.equip(E.CAPE_SLOT, I.DIVING_APPARATUS);
-  h.dispatchObject(O.STATUE_76, 'Pull', new core.Location(3796, 2845, 0));
-  h.dispatchObject(O.STATUE_77, 'Climb-down', new core.Location(3796, 2845, 0));
+  h.dispatchObject(O.STATUE_76, 'Pull', new core.Location(3795, 2844, 0));
+  h.dispatchObject(O.STATUE_77, 'Climb-down', new core.Location(3795, 2844, 0));
   assert.equal(h.player.getLocation().getZ(), 0, 'the dive teleports to the tunnel entrance');
-  h.dispatchObject(O.STAIRS_101, 'Repair', new core.Location(3785, 9254, 0));
+  h.dispatchObject(O.STAIRS_101, 'Repair', new core.Location(3829, 9254, 1));
   assert.equal(h.transcripts.at(-1).variant, 'starting-off-exploring-the-island-before-investigating-the-statue-interacting-with-the-stairs-while-underwater');
   h.condition('ifiDXn');
   assert.equal(h.inventory.getAmount(I.PLANK), 4);
-  const climbToSecretRoom = h.ladder(O.STAIRS_102, 'Climb', new core.Location(3785, 9254, 0));
-  assert.equal(climbToSecretRoom.handled, true, 'the named ladder hook owns the fixed stairs click');
-  assert.deepEqual([h.player.getLocation().getX(), h.player.getLocation().getY(), h.player.getLocation().getZ()],
-    [3818, 2844, 0], 'the repaired stairs take the player back to the secret-room entrance');
+  // The climb and the ladder to the library: great-brain-robbery-map-objects.test.cjs.
   h.dispatchObject(O.PEEPHOLE, 'Peer-through', new core.Location(3817, 2844, 0));
   h.condition('MRxv-w');
   assert.equal(h.quest.getStage(h.player), 2);
@@ -496,7 +493,7 @@ test('fresh stage 0 reaches the Barrelchest hand-in through the registered handl
   h.death(N.BARRELCHEST);
   assert.equal(h.quest.getStage(h.player), 19);
   const anchor = h.dropped.at(-1).item;
-  assert.equal(anchor.getId(), I.BARRELCHEST_ANCHOR);
+  assert.equal(anchor.getId(), I.BARRELCHEST_ANCHOR_2, 'the Barrelchest drops the broken anchor (brain_broken_anchor), as #8070 made it');
   h.setLocation(3786, 2824, 0);
   h.npc(N.BROTHER_TRANQUILITY, 'Talk-to');
   assert.equal(h.quest.getStage(h.player), 20);
@@ -689,22 +686,23 @@ test('quest map objects are isolated when players log in at different saved stag
   h.loginAs(otherPlayer);
 
   const owned = (player, id) => h.objects.some((object) => object.getOwner() === player && object.getId() === id);
-  assert.equal(owned(h.player, O.STATUE_77), true, "the completed player's pulled statue remains theirs");
-  assert.equal(owned(otherPlayer, O.STATUE_76), true, 'the fresh player receives their own unpulled statue');
-  assert.equal(owned(h.player, O.STAIRS_102), true, 'the repaired stairs stay with the first player');
-  assert.equal(owned(otherPlayer, O.STAIRS_101), true, 'the second player sees broken stairs');
+  assert.equal(owned(h.player, O.PEEPHOLE), true);
+  assert.equal(owned(otherPlayer, O.PEEPHOLE), true);
+  // The statue and the stairs are the map's own multilocs.
+  for (const id of [O.STATUE_76, O.STATUE_77, O.STAIRS_101, O.STAIRS_102]) {
+    assert.equal(h.objects.some((object) => object.getId() === id), false);
+  }
   assert.equal(owned(h.player, O.CRATE_202), false, 'the shipped crate stays absent for the first player');
   // Issue 7020: no crate hotspot before Rufus hands over the crate parts (stage 9).
   assert.equal(owned(otherPlayer, O.CRATE_202), false, 'the fresh player has no crate on the tower yet');
 
   h.logoutAs(h.player);
-  assert.equal(owned(h.player, O.STATUE_77), false, 'logout removes the first player’s owned scenery');
-  assert.equal(owned(otherPlayer, O.STATUE_76), true, 'logout preserves the other player’s scenery');
+  assert.equal(owned(h.player, O.PEEPHOLE), false, 'logout removes the first player’s owned scenery');
+  assert.equal(owned(otherPlayer, O.PEEPHOLE), true, 'logout preserves the other player’s scenery');
   h.loginAs(h.player);
-  assert.equal(owned(h.player, O.STATUE_77), true, 'relogin reconstructs the saved statue form');
-  assert.equal(owned(h.player, O.STAIRS_102), true, 'relogin reconstructs the repaired stairs');
+  assert.equal(owned(h.player, O.PEEPHOLE), true, 'relogin reconstructs the peephole');
   assert.equal(owned(h.player, O.CRATE_202), false, 'relogin leaves the completed shipment absent');
-  assert.equal(owned(otherPlayer, O.STATUE_76), true, 'relogin leaves the other player unchanged');
+  assert.equal(owned(otherPlayer, O.PEEPHOLE), true, 'relogin leaves the other player unchanged');
 });
 
 test('early and shared-NPC interactions are not claimed by this quest', () => {

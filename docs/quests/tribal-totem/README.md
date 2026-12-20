@@ -29,7 +29,7 @@ Newest first.
 - **fixed** Crate, label, stairs, hand-over and chest text are message boxes; the chest opens over two ticks with its animations and shuts itself after the totem is taken.
 - **fixed** The delivery is agreed on the employee's reply rather than on the menu click; the quest-started message was missing; Kangai Mau offered the quest again to a player who had started it.
 - **fixed** The start prompt, Cromperty's greeting and his essence mine option differed from live (dumper source). Captured chat-head animations added.
-- **open** The Wiki says 21 Thieving is not needed to start; the server still requires it (the requirements audit's choice, left as is).
+- **fixed** The Wiki says 21 Thieving is not needed to start (it is boostable and checked at the stairs trap only); Kangai Mau no longer refuses a player below 21.
 - **open** Reading the guide book prints one line instead of opening the book. No capture reads it.
 - **open** The journal text is not from live; no capture opens the journal.
 - **fixed** The chest needed Tourist Trap's shared object-owner fix. [#1250](https://github.com/RSPSApp/tsps/pull/1250)

@@ -5,6 +5,7 @@
 module.exports = function registerRecipeForDisasterQuest(api) {
   const { CombatType, ItemIdentifiers, NpcIdentifiers, ObjectIdentifiers, Skill } = api.core;
   const { registerQuest, QUEST_POINTS_ATTRIBUTE, refreshQuestList, loadTranscripts, questStartMessage } = require("../QuestRuntime");
+  const CameraShake = require("../../interface/CameraShake.plugin");
 
   const PAGE = "Recipe for Disaster/Another Cook's Quest";
   const QUEST = "recipe_for_disaster";
@@ -71,10 +72,13 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   const CHOMPY_SPIT_ROAST_MULTILOC = "multi_chompybird_spitroast_entity";
   const AWOWOGEI_STATE_ATTRIBUTE = "recipe-for-disaster:awowogei-state";
   const AWOWOGEI_STAGE_ATTRIBUTE = "recipe-for-disaster:awowogei-stage";
-  /** Filling already added to the snake corpse: 1 sliced red banana, 2 tchiki nut paste. */
+  /** The raw stuffed snake is on the hot rock (the 4 ticks after the use): a logout gives it back. */
+  const AWOWOGEI_COOKING_ATTRIBUTE = "recipe-for-disaster:awowogei-cooking";
+  /** Aris's all-freed scene is playing: a logout or a crash puts the player at its exit on login. */
+  const ALL_FREED_EXIT_ATTRIBUTE = "recipe-for-disaster:all-freed-exit";
+  /** Retired: the snake is stuffed in one go now (RFD-KingAwowogei tick 4253); old saves clear it. */
   const AWOWOGEI_STUFFING_ATTRIBUTE = "recipe-for-disaster:awowogei-stuffing";
-  const STUFFING_RED_BANANA = 1;
-  const STUFFING_NUT_PASTE = 2;
+  const AWOWOGEI_PAGE = "Recipe for Disaster/Freeing King Awowogei";
   const AMIK_STATE_ATTRIBUTE = "recipe-for-disaster:amik-state";
   const AMIK_STAGE_ATTRIBUTE = "recipe-for-disaster:amik-stage";
   const AMIK_DRAGON_DROP_ATTRIBUTE = "recipe-for-disaster:amik-dragon-drop";
@@ -95,6 +99,12 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   const AWOWOGEI_RED_TREE_FOUND = 2048;
   /** The wise monkeys' first conversation (the surprise-party recipe briefing) has been shown. */
   const AWOWOGEI_MONKEYS_BRIEFED = 4096;
+  /** Tchiki nuts picked from the bush (hundred_ilm_nuts 20, RFD-KingAwowogei tick 4213). */
+  const AWOWOGEI_TCHIKI_TAKEN = 8192;
+  /** A red banana being pulled down (hundred_ilm_red_banana_tree 2, ticks 4081-4084). */
+  const AWOWOGEI_PICKING = new WeakSet();
+  const ORDINARY_BANANAS = [ItemIdentifiers.BANANA, ItemIdentifiers.BANANA_2];
+  const ORDINARY_NUTS = [ItemIdentifiers.MONKEY_NUTS, ItemIdentifiers.MONKEY_NUTS_2];
   const START_HOOK = "quest:recipe-for-disaster:start";
   const VARP_RFD = 678;
   const VARBIT_RFD = 1850;
@@ -153,7 +163,10 @@ module.exports = function registerRecipeForDisasterQuest(api) {
       // RFD-SirAmikVarze tick 3145: the Evil Chicken's egg at zoom 400, opened on the hand-in; Aris speaks once it closes (3149).
       scroll: { title: "You have freed Sir Amik Varze!", model: ItemIdentifiers.EVIL_CHICKENS_EGG, zoom: 400, position: [78, 128],
         lines: ["1 Quest Point", "4,000 Cooking XP", "4,000 Hitpoints XP", "Increased Culinaromancer's", "Chest Access"] } },
-    { name: "King Awowogei", page: "Recipe for Disaster/Freeing King Awowogei", ids: [NpcIdentifiers.AWOWOGEI], item: ItemIdentifiers.STUFFED_SNAKE, flag: 128, variant: "starting-out-inspecting-king-awowogei", finish: "finishing-up-feeding-king-awowogei" },
+    { name: "King Awowogei", page: "Recipe for Disaster/Freeing King Awowogei", ids: [NpcIdentifiers.AWOWOGEI], item: ItemIdentifiers.STUFFED_SNAKE, flag: 128, variant: "starting-out-inspecting-king-awowogei", finish: "finishing-up-feeding-king-awowogei",
+      // RFD-KingAwowogei tick 4526: the scroll (red banana, zoom 400) opens after the King's last line, before Aris.
+      scroll: { title: "You have freed King Awowogei!", model: ItemIdentifiers.RED_BANANA, zoom: 400, position: [78, 128], before: "Aris",
+        lines: ["1 Quest Point", "10,000 Cooking XP", "10,000 Agility XP", "The Ape Atoll Teleport Spell", "Increased Culinaromancer's", "Chest Access"] } },
   ];
   const COUNCIL_IDS = new Set(RESCUES.flatMap(({ ids }) => ids));
   // The frozen guests are locs, not the seated NPCs used while the feast plays. Read their
@@ -172,19 +185,16 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   const ALL_RESCUES = 255;
   const FINAL_FIGHT_ATTRIBUTE = "recipe-for-disaster:culinaromancer-wave";
   const FINAL_BOSS_DEFEATED_ATTRIBUTE = "recipe-for-disaster:culinaromancer-defeated";
-  const EVIL_CHICKEN_LAIR_ENTRY = { x: 2455, y: 4398, z: 0 };
+  // rsprox 232/00424 (normal world) ticks 214 and 608: the shrine sets the player down at the lair's south end.
+  const EVIL_CHICKEN_LAIR_ENTRY = { x: 2461, y: 4356, z: 0 };
   const EVIL_CHICKEN_LAIR_BOSS = { x: 2455, y: 4399, z: 0 };
   const EVIL_CHICKEN_LAIR_ZONE = { minX: 2430, maxX: 2492, minY: 4355, maxY: 4407, z: 0 };
   const AWOWOGEI_SNAKE_HOLE = { minX: 3019, maxX: 3028, minY: 5484, maxY: 5492, z: 0 };
   const AWOWOGEI_HOT_COAL_ROOM = { minX: 3054, maxX: 3069, minY: 5478, maxY: 5491, z: 0 };
-  const ACTIVE_FINAL_NPC_BY_PLAYER = new WeakMap();
+  const COAL_WALL = 3550; // the inviswall across the coals (x3063, x3064)
   const LAMP_PENDING = new WeakMap();
-  const FINALE_NPCS = new WeakMap();
-  const FINAL_AREA_BY_PLAYER = new WeakMap();
   const COUNCIL_BY_PLAYER = new WeakMap();
   let pirateRockPilesInstalled = false;
-  const FINAL_ROOM = { x: 1900, y: 5355, z: 2 };
-  const FINAL_ROOM_BOUNDS = { minX: 1889, maxX: 1910, minY: 5345, maxY: 5366, z: 2 };
   // The frozen Lumbridge dining room (the Culinaromancer's dimension) and its guests' seats,
   // the cache's own npc-spawns for them; Aris has no cache spawn, so she stands by the table.
   const DINING_DIMENSION = { minX: 1855, maxX: 1870, minY: 5338, maxY: 5358, z: 0 };
@@ -259,6 +269,8 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   const TIMEBUBBLE_ATTRIBUTE = "recipe-for-disaster:timebubble-exposition";
   const { createQuestScenes } = require("../QuestScenes");
   const Feast = createQuestScenes(api, { onEnd: feastEnded });
+  // RFD-KingAwowogei ticks 4532-4632: the scene after the last council member is freed.
+  const AllFreed = createQuestScenes(api, { onEnd: (player, scene, logout) => allFreedEnded(player, scene, logout) });
   const KKlik = require("./KKlik.RecipeForDisaster")(api, {
     wearsIceGloves: (player) => equipmentId(player, api.core.Equipment.HANDS_SLOT) === ItemIdentifiers.ICE_GLOVES,
     // Every shield the dragons count against dragonfire (anti-dragon, dragonfire shield and ward, ancient wyvern).
@@ -267,6 +279,16 @@ module.exports = function registerRecipeForDisasterQuest(api) {
       if (stage(player) >= STAGE_OPENING_COMPLETE && !hasFlag(player, 64)
         && has(player, ItemIdentifiers.DRAGON_TOKEN) && has(player, ItemIdentifiers.BRULEE_3)) finishFlambe(player);
     },
+  });
+  // RFD-Finish: the portal, the Culinaromancer's dimension and the quest's end.
+  const Culinaromancer = require("./Culinaromancer.RecipeForDisaster")(api, {
+    canBegin: (player) => canBeginFinale(player),
+    allFreed: (player) => stage(player) >= STAGE_OPENING_COMPLETE && flags(player) === ALL_RESCUES,
+    isComplete: (player) => quest.isComplete(player),
+    complete: (player) => quest.complete(player),
+    waveAttribute: FINAL_FIGHT_ATTRIBUTE,
+    defeatedAttribute: FINAL_BOSS_DEFEATED_ATTRIBUTE,
+    sync: (player) => syncRescueQuestVarbits(player),
   });
   const Skrach = require("./Skrach.RecipeForDisaster")(api, {
     progress: (player) => skrachQuestStage(player),
@@ -282,7 +304,8 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     exploded: (player) => (goblinState(player) & 2) !== 0 || hasFlag(player, 2) || quest.isComplete(player),
     // RFD-GoblinGenerals tick 864: the charcoal goes and 100goblin is 15 as the scene starts.
     onCharcoal: (player) => {
-      player.getInventory().deleteNumber(ItemIdentifiers.CHARCOAL, 1);
+      const charcoal = charcoalHeld(player);
+      if (charcoal !== null) player.getInventory().deleteNumber(charcoal, 1);
       setGoblinStage(player, 15);
       // Saved now, so a logout during the scene comes back after the explosion; 1868 goes out at tick 919.
       player.setAttribute(GOBLIN_STATE_ATTRIBUTE, goblinState(player) | 2);
@@ -299,7 +322,6 @@ module.exports = function registerRecipeForDisasterQuest(api) {
       if (!String(error?.message).includes("Cache pipeline has not been initialized")) throw error;
     }
   }
-  const ENTRY_PORTAL_TILE = { x: 3209, y: 3218, z: 0 };
   const PIRATE_PAGE = "Recipe for Disaster/Freeing Pirate Pete";
   /** Rocks in the player's pocket underwater (varbit 1869), and whether they stand on the sea bed (1871). */
   const PIRATE_ROCKS_ATTRIBUTE = "recipe-for-disaster:pirate-rocks";
@@ -415,6 +437,13 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     player.setAttribute(FEAST_PENDING_ATTRIBUTE, true);
     return true;
   }
+  // Wiki (Ground charcoal): "It can also be used ... when Mudknuckles asks for charcoal." The charcoal
+  // goes first when both are carried.
+  const MUDKNUCKLES_CHARCOAL = [ItemIdentifiers.CHARCOAL, ItemIdentifiers.GROUND_CHARCOAL];
+  function charcoalHeld(player) {
+    return MUDKNUCKLES_CHARCOAL.find((id) => has(player, id)) ?? null;
+  }
+
   function has(player, itemId, amount = 1) {
     return player.getInventory().getAmount(itemId) >= amount;
   }
@@ -448,6 +477,7 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     for (const [varbitId, flag] of GUEST_VISIBLE_VARBITS) sender.sendVarbit(varbitId, council && !hasFlag(player, flag) ? 1 : 0);
     sender.sendVarbit(CULINAROMANCER_VISIBLE_VARBIT, council ? 1 : 0);
     sender.sendVarbit(TIMEBUBBLE_EXPOSITION_VARBIT, player.getAttribute(TIMEBUBBLE_ATTRIBUTE) ? 1 : 0);
+    Culinaromancer.syncVarbits(player);
     const completedRescues = [...RESCUE_QUEST_VARBITS.values()]
       .filter(([varbitId, completedValue]) => (sender.getVarbit?.(varbitId) ?? 0) >= completedValue).length;
     // hundred_subquest_tally: the freed council members alone (RFD-MountainDwarf: 1 with Evil Dave, 2 after the dwarf).
@@ -572,7 +602,14 @@ module.exports = function registerRecipeForDisasterQuest(api) {
       request.after = () => setAmikStage(player, 10);
     }
   }
-  function handleAwowogeiMilestoneLine({ player, npcId, text, pages }) {
+  /**
+   * RFD-KingAwowogei's milestones, each on its line: 1914 is 10 once the King's "NO! Now go away..."
+   * is continued (tick 562) and 20 as Mizaru says where the ingredients are (701); the banana and
+   * tree clues come as Iwazaru points west (726), the nut clue as he points south (906).
+   */
+  function handleAwowogeiMilestoneLine(request) {
+    const { player, playing, npcId, pages } = request;
+    const text = String(request.text ?? "").trim();
     if (stage(player) < STAGE_OPENING_COMPLETE || hasFlag(player, 128)) return;
     // Live sets 5 on the Continue after Aris's last inspect line (RFD-Start ticks 991 -> 992, varbit 1914 0 -> 5);
     // it is set as the line shows, one click early, so closing the chat here still gives the stage. The king's own line too.
@@ -581,9 +618,23 @@ module.exports = function registerRecipeForDisasterQuest(api) {
         && pages?.some(({ page, variants }) => page === "Recipe for Disaster/Freeing King Awowogei"
           && variants?.includes("starting-out-inspecting-king-awowogei")))) {
       setAwowogeiStage(player, 5);
-    } else if (WISE_MONKEY_BITS.has(npcId)
-      && (text === "What? eh? Did you say something?" || text === "Who's there? Hello?")) {
-      setAwowogeiStage(player, 10);
+      return;
+    }
+    if (playing?.page !== AWOWOGEI_PAGE) return;
+    if (text === "NO! Now go away and leave me in peace.") {
+      request.after = () => {
+        player.setAttribute(AWOWOGEI_STATE_ATTRIBUTE, awowogeiState(player) | 8 | 64);
+        setAwowogeiStage(player, 10);
+      };
+    } else if (text.startsWith("Every monkey knows where to get hold of nuts and bananas")) {
+      request.before = () => {
+        player.setAttribute(AWOWOGEI_STATE_ATTRIBUTE, awowogeiState(player) | AWOWOGEI_MONKEYS_BRIEFED);
+        setAwowogeiStage(player, 20);
+      };
+    } else if (text === "(Iwazaru nods enthusiastically and points West)") {
+      request.before = () => setAwowogeiBits(player, 16);
+    } else if (text === "(Iwazaru nods enthusiastically and points South)") {
+      request.before = () => setAwowogeiBits(player, 32);
     }
   }
   function guideQuestStage(player) {
@@ -826,6 +877,13 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     }[rescue];
     // A finished quest means every rescue, as the subquest stage readers above already treat it.
     if (player && flag !== undefined) event.complete = quest.isComplete(player) || hasFlag(player, flag);
+    // `stage`: the rescue's own stage, as its journal reads it (Pirate Pete: 80 once Nung opens the crab pen, 110 freed).
+    const read = journalStages.get({
+      "mountain-dwarf": "Mountain Dwarf", goblins: "Wartface & Bentnoze", "pirate-pete": "Pirate Pete",
+      "lumbridge-guide": "Lumbridge Guide", "evil-dave": "Evil Dave", "skrach-uglogwee": "Skrach Uglogwee",
+      "sir-amik": "Sir Amik Varze", "king-awowogei": "King Awowogei",
+    }[rescue]);
+    if (player && read) event.stage = read(player);
   }
   /**
    * A rescue by its Wiki name: "Recipe for Disaster/Freeing Pirate Pete", "Freeing Pirate Pete", or
@@ -849,12 +907,6 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     event.known = rescue !== null;
     if (!rescue) return;
     event.completed = completed(event.player, rescue.flag);
-  }
-  function ensureEntryPortal() {
-    const { GameObject, ObjectManager, Location, ObjectIdentifiers } = api.core;
-    const location = new Location(ENTRY_PORTAL_TILE.x, ENTRY_PORTAL_TILE.y, ENTRY_PORTAL_TILE.z);
-    if (ObjectManager.objectsAt?.(location)?.some((object) => object.getId?.() === ObjectIdentifiers.PORTAL)) return;
-    ObjectManager.register(new GameObject(ObjectIdentifiers.PORTAL, location, 10, 0, null), true);
   }
   function hasFlag(player, flag) { return (flags(player) & flag) !== 0; }
   function atShadowUzerDave(player) {
@@ -903,6 +955,7 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     FROZEN_ROOM_BY_PLAYER.delete(player);
   }
   function spawnCouncil(player) {
+    if (AllFreed.get(player)) return;
     if (stage(player) < STAGE_OPENING_COMPLETE || quest.isComplete(player)
       || player.getAttribute(FEAST_PENDING_ATTRIBUTE) || Feast.get(player)) {
       hideFrozenRoom(player);
@@ -1117,12 +1170,10 @@ module.exports = function registerRecipeForDisasterQuest(api) {
       }
     }
     if (BANQUET_ARIS_IDS.has(npcId)) {
-      if (canBeginFinale(player)) {
+      // RFD-Finish tick 96: with all eight freed, Aris in the dining room (hundred_aris2) hurries the player on.
+      if (stage(player) >= STAGE_OPENING_COMPLETE && flags(player) === ALL_RESCUES && !quest.isComplete(player)) {
         const finalPage = "Recipe for Disaster/Defeating the Culinaromancer";
-        if (pages.some((entry) => entry.page === finalPage)) {
-          const portalOpen = Number(player.getAttribute(FINAL_FIGHT_ATTRIBUTE)) === -1;
-          return { page: finalPage, variant: portalOpen ? "starting-off-talking-to-aris-again" : "starting-off" };
-        }
+        if (pages.some((entry) => entry.page === finalPage)) return { page: finalPage, variant: "starting-off-talking-to-aris-again" };
       }
       // Talk-to in the frozen room is her own conversation (RFD-Start capture: "Hi." / "Hello there
       // adventurer. How can I assist you?"); each rescue starts from Inspect on its guest.
@@ -1171,10 +1222,6 @@ module.exports = function registerRecipeForDisasterQuest(api) {
         return { page: rescue.page, variant: "starting-out-talking-to-the-cook" };
       }
     }
-    if (FINAL_NPCS.has(npcId) && stage(player) >= STAGE_OPENING_COMPLETE) {
-      const finalPage = "Recipe for Disaster/Defeating the Culinaromancer";
-      if (pages.some((entry) => entry.page === finalPage)) return { page: finalPage, variant: "facing-the-culinaromancer-fighting-agrith-na-na" };
-    }
     return null;
   }
 
@@ -1221,6 +1268,10 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     // ticks 584-598; Aris's time-paradox warning before that.
     if (COOK_IDS.has(npcId) && value.includes("inspected sir amik varze")) {
       return value.includes("has not inspected") ? amikQuestStage(player) < 5 : amikQuestStage(player) >= 5;
+    }
+    // The Cook's "Protecting King Awowogei": inspected once Aris has given 1914 its 5 (RFD-Start ticks 991-992).
+    if (COOK_IDS.has(npcId) && value.includes("inspected king awowogei")) {
+      return value.includes("has not inspected") ? awowogeiQuestStage(player) < 5 : awowogeiQuestStage(player) >= 5;
     }
     if (npcId === NpcIdentifiers.KKLIK && value.includes("holding the brulee")) return has(player, ItemIdentifiers.BRULEE_3);
     if (npcId === NpcIdentifiers.KKLIK && value.includes("not wearing ice gloves")) {
@@ -1676,7 +1727,7 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   function boatShot(player) {
     const sender = player.getPacketSender();
     PirateBoat.camera(player, [1886, 4821, 900], [1886, 4827, 100], { rate: 232, rate2: 232 });
-    sender.sendCameraShake(1, 0, 5, 5);
+    CameraShake.send(sender, "atmospheric", 1, 0, 5, 5);
     PirateBoat.fade(player, false);
     sender.sendJingle(PIRATE_BOAT_JINGLE);
   }
@@ -1697,7 +1748,7 @@ module.exports = function registerRecipeForDisasterQuest(api) {
       });
       at(6, () => pirateChat(player, "player", "Ok, see you soon Murphy!", 588));
       at(9, () => pirateChat(player, "murphy", "Good luck, I'll weigh anchor. Climb up the chain to get<br>aboard.", 589));
-      at(12, () => { PirateBoat.face(player, [1887, 4828]); player.getPacketSender().sendCameraShake(1, 0, 5, 5); });
+      at(12, () => { PirateBoat.face(player, [1887, 4828]); CameraShake.send(player.getPacketSender(), "atmospheric", 1, 0, 5, 5); });
       at(14, () => { closePirateChat(player); PirateBoat.fade(player, true); });
       at(15, () => {
         // The dive: a slide off the deck north-west (exactmove 28-50 cycles, facing north) with the bomb-dive.
@@ -1848,7 +1899,7 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     }
     // "You both gather around the cauldron": live ends the conversation here and plays the explosion as a scene.
     if (GOBLIN_COOK_IDS.has(event.npcId) && stepId === "fASNA-") {
-      if (!has(player, ItemIdentifiers.CHARCOAL)) return;
+      if (charcoalHeld(player) === null) return;
       event.handled = true;
       event.end = true;
       GoblinCook.play(player);
@@ -1940,20 +1991,6 @@ module.exports = function registerRecipeForDisasterQuest(api) {
       awardPoint(player);
       spawnCouncil(player);
       return;
-    }
-    if (stepId === "D4lnhQ" && canBeginFinale(player)) {
-      player.setAttribute(FINAL_FIGHT_ATTRIBUTE, -1);
-      return;
-    }
-    if (stepId === "LCDDwN" && canBeginFinale(player)) {
-      player.setAttribute(FINAL_FIGHT_ATTRIBUTE, -1);
-      ensureEntryPortal();
-      return;
-    }
-    if (stepId === "ILo79M" && canBeginFinale(player)
-      && player.getAttribute(FINAL_BOSS_DEFEATED_ATTRIBUTE) === true) {
-      quest.complete(player);
-      leaveFinalRoom(player);
     }
   }
 
@@ -2342,7 +2379,7 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     const count = (text) => text.replaceAll("[number] council members", left === 1 ? "one council member" : `${left} council members`)
       .replaceAll("[number]", String(left));
     const finish = () => startTranscript(api, player, npcId, rescue.page, rescue.finish,
-      (steps) => JSON.parse(count(JSON.stringify(rescue.flag === 64 ? amikFinish(steps) : steps))));
+      (steps) => JSON.parse(count(JSON.stringify(steps))));
     if (rescue.scroll?.before) {
       finishAroundScroll(player, npcId, rescue, left);
       return;
@@ -2434,12 +2471,14 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   function finishAroundScroll(player, npcId, rescue, left) {
     if (rescue.flag === 16) player.getPacketSender().sendSound(1860, 1, 0);
     const { startTranscript } = require("../QuestRuntime");
-    // Evil Dave's page writes the count as "[X] council member[s]".
+    // Evil Dave's and King Awowogei's pages write the count as "[X] council member[s]"; with one left
+    // Aris says "one council member" (RFD-SirAmikVarze tick 3149).
     const counted = (raw) => JSON.parse(JSON.stringify(raw).replaceAll("[number]", String(left))
-      .replaceAll("[X] council member[s]", `${left} council member${left === 1 ? "" : "s"}`));
+      .replaceAll("[X] council member[s]", left === 1 ? "one council member" : `${left} council members`));
     const split = (steps) => Math.max(0, steps.findIndex((step) => step.speaker === rescue.scroll.before));
     // What follows the scroll: the `before` speaker's lines, played once it is closed.
-    const tail = () => startTranscript(api, player, npcId, rescue.page, rescue.finish, (raw) => {
+    // The last rescue: no count; Aris restarts time instead (RFD-KingAwowogei ticks 4532-4632).
+    const tail = left === 0 ? () => startAllFreed(player) : () => startTranscript(api, player, npcId, rescue.page, rescue.finish, (raw) => {
       const steps = counted(raw);
       return steps.slice(split(steps));
     });
@@ -2448,7 +2487,9 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     startTranscript(api, player, npcId, rescue.page, rescue.finish, (raw) => {
       const steps = counted(raw);
       const at = steps.findIndex((step) => step.speaker === rescue.scroll.before);
-      return at < 0 ? steps : [...steps.slice(0, at), { type: "action", action: "recipe-for-disaster:rescue-scroll" }, ...steps.slice(at)];
+      if (at < 0) return steps;
+      const after = left === 0 ? [{ type: "action", action: "recipe-for-disaster:all-freed" }] : steps.slice(at);
+      return [...steps.slice(0, at), { type: "action", action: "recipe-for-disaster:rescue-scroll" }, ...after];
     });
     watchScrollMid(player, mid);
   }
@@ -2513,18 +2554,15 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     if (rescue.flag === 64 && !Number(player.getAttribute(AMIK_STATE_ATTRIBUTE))) player.setAttribute(AMIK_STATE_ATTRIBUTE, 1);
     if (rescue.flag === 64 && amikQuestStage(player) >= 5) {
       // RFD-SirAmikVarze ticks 288-302, 3126-3140: asked again, Aris gives the whole first briefing after
-      // "Certainly, forgetful hero."; the transcript's "again" variant drops two of its lines.
-      require("../QuestRuntime").startTranscript(api, player, NpcIdentifiers.ARIS_2, rescue.page, rescue.variant, (steps) => [
-        { player: "Could you give me that recipe again, please?" },
-        { ...steps[0], text: "Certainly, forgetful hero." },
-        ...steps,
-      ]);
+      // "Certainly, forgetful hero." (the "again" variant, osrsreboxed-db#214).
+      require("../QuestRuntime").startTranscript(api, player, NpcIdentifiers.ARIS_2, rescue.page,
+        "starting-out-inspecting-sir-amik-varze-again");
       return;
     }
     // Skrach's rescue under way: Aris's reminder instead of the whole introduction (capture).
     if (rescue.flag === 32 && skrachQuestStage(player) >= 10) {
       require("../QuestRuntime").startTranscript(api, player, NpcIdentifiers.ARIS_2, rescue.page,
-        "starting-off-inspecting-skrach-uglogwee-again", Skrach.arisAgainSteps);
+        "starting-off-inspecting-skrach-uglogwee-again");
       return;
     }
     // The frozen Aris speaks, in the form varbit 1850 shows her (FROZEN_ARIS).
@@ -2593,26 +2631,39 @@ module.exports = function registerRecipeForDisasterQuest(api) {
         "Recipe for Disaster/Freeing King Awowogei", "ape-atoll-talking-to-the-wise-monkeys-without-an-amulet");
       return true;
     }
+    const state = awowogeiState(player);
+    const { startTranscript } = require("../QuestRuntime");
+    const carries = (ids) => ids.some((id) => has(player, id));
+    let select;
+    // RFD-KingAwowogei: before the recipe is told, the first conversation (636-701); then a Talk-to
+    // while carrying an ordinary banana or monkey nuts not yet shown plays that showing (706), and
+    // once shown, the reminder of where to look (734, 746).
     const variant = has(player, ItemIdentifiers.STUFFED_SNAKE)
       ? "finishing-up-talking-to-wise-monkeys-with-cooked-snake"
       : has(player, ItemIdentifiers.RAW_STUFFED_SNAKE)
         ? "ape-atoll-talking-to-the-monkeys-with-a-stuffed-snake"
         : has(player, ItemIdentifiers.SNAKE_CORPSE)
           ? "ape-atoll-talking-to-the-wise-monkeys-with-a-snake"
-          : !(awowogeiState(player) & AWOWOGEI_MONKEYS_BRIEFED)
+          : awowogeiQuestStage(player) < 20
             ? "ape-atoll-talking-to-the-three-wise-monkeys"
-            : awowogeiState(player) & 48
-              ? "ape-atoll-showing-the-wise-monkeys-the-wrong-ingredients-talking-to-them-again"
-              : "ape-atoll-talking-to-the-monkeys-again-without-bananas-or-nuts";
-    // The first conversation (Wiki: "Talking to the three wise monkeys") precedes any
-    // banana or nut hand-over; once it has been shown, later talks are the "again" page. After
-    // an ordinary banana or monkey nuts were shown (bits 16/32), the Wiki's "Showing the wise
-    // monkeys the wrong ingredients" section's own "Talking to them again" page plays instead.
-    if (variant === "ape-atoll-talking-to-the-three-wise-monkeys") {
-      player.setAttribute(AWOWOGEI_STATE_ATTRIBUTE, awowogeiState(player) | AWOWOGEI_MONKEYS_BRIEFED);
+            : !(state & 16) && carries(ORDINARY_BANANAS)
+              ? "ape-atoll-showing-the-wise-monkeys-the-wrong-ingredients-banana"
+              : !(state & 32) && carries(ORDINARY_NUTS)
+                ? "ape-atoll-showing-the-wise-monkeys-the-wrong-ingredients-monkey-nuts"
+                : (state & 16) && !(state & AWOWOGEI_RED_TREE_FOUND)
+                  ? "ape-atoll-showing-the-wise-monkeys-the-wrong-ingredients-talking-to-them-again"
+                  : (state & 32) && !(state & AWOWOGEI_TCHIKI_TAKEN)
+                    ? "ape-atoll-showing-the-wise-monkeys-the-wrong-ingredients-talking-to-them-again"
+                    : "ape-atoll-talking-to-the-monkeys-again-without-bananas-or-nuts";
+    if (variant.endsWith("-talking-to-them-again") && (state & 16) && !(state & AWOWOGEI_RED_TREE_FOUND)) {
+      // Ticks 734-748: the page has only the nut bush's reminder; the tree's is recorded.
+      select = () => [
+        { player: "Where's this red banana tree again?" },
+        { type: "line", speaker: "Mizaru", text: "Iwazaru says that there is a tree in the West of the Island.", speaker_ids: [NpcIdentifiers.MIZARU] },
+        { player: "Thanks." },
+      ];
     }
-    require("../QuestRuntime").startTranscript(api, player, npcId,
-      "Recipe for Disaster/Freeing King Awowogei", variant);
+    startTranscript(api, player, npcId, AWOWOGEI_PAGE, variant, select);
     return true;
   }
 
@@ -2636,113 +2687,23 @@ module.exports = function registerRecipeForDisasterQuest(api) {
       && !quest.isComplete(player);
   }
 
-  function enterPortal({ player, action, location }) {
-    const currentArea = FINAL_AREA_BY_PLAYER.get(player);
-    if (currentArea && player.getArea?.() === currentArea) {
-      if (action && !["Use", "Enter", "Enter portal", "Walk-through", "Pass-through"].includes(action)) return false;
-      leaveFinalRoom(player);
-      return true;
-    }
-    // Only the Lumbridge entry portal is ours; other "Portal" objects belong to other quests.
-    if (location && (location.x !== ENTRY_PORTAL_TILE.x || location.y !== ENTRY_PORTAL_TILE.y || location.z !== ENTRY_PORTAL_TILE.z)) return false;
-    if (!canBeginFinale(player)) {
-      if (flags(player) === ALL_RESCUES) {
-        player.sendMessage("You need at least 175 quest points, Desert Treasure I and Horror from the Deep before facing the Culinaromancer.");
-        return true;
-      }
-      return false;
-    }
-    const checkpoint = Number(player.getAttribute(FINAL_FIGHT_ATTRIBUTE));
-    if (checkpoint !== -1 && !(checkpoint >= 1 && checkpoint <= FINAL_WAVES.length)) return false;
-    if (action && !["Use", "Enter", "Enter portal", "Walk-through", "Pass-through"].includes(action)) return false;
-    enterFinalRoom(player);
-    moveTo(player, FINAL_ROOM.x, FINAL_ROOM.y, FINAL_ROOM.z);
-    const wave = checkpoint === -1 ? 1 : checkpoint;
-    if (checkpoint === -1) {
-      player.setAttribute(FINAL_FIGHT_ATTRIBUTE, 0);
-      player.setAttribute(FINAL_BOSS_DEFEATED_ATTRIBUTE, false);
-      const { startTranscript } = require("../QuestRuntime");
-      startTranscript(api, player, NpcIdentifiers.ARIS, "Recipe for Disaster/Defeating the Culinaromancer", "facing-the-culinaromancer-entering-the-portal-for-the-first-time");
-    }
-    spawnCulinaromancer(player, wave);
-    return true;
-  }
+  // The Culinaromancer and his five minions (Culinaromancer.RecipeForDisaster.js runs the fights).
+  const FINAL_NPCS = new Set([
+    NpcIdentifiers.AGRITH_NA_NA, NpcIdentifiers.FLAMBEED, NpcIdentifiers.KARAMEL, NpcIdentifiers.DESSOURT,
+    ...Culinaromancer.MOTHER_FORMS, NpcIdentifiers.CULINAROMANCER_9,
+  ]);
 
-  const FINAL_WAVES = [
-    NpcIdentifiers.AGRITH_NA_NA, NpcIdentifiers.FLAMBEED, NpcIdentifiers.KARAMEL,
-    NpcIdentifiers.DESSOURT, NpcIdentifiers.GELATINNOTH_MOTHER, NpcIdentifiers.CULINAROMANCER_9,
-  ];
-  // The Gelatinnoth Mother cycles through six cache forms (plugins/npcs/GelatinnothMother.plugin.js,
-  // which owns her colours, weakness and attack). Death reports the form she wears, so every
-  // form must advance the same wave.
-  const MOTHER_FORMS = [
-    NpcIdentifiers.GELATINNOTH_MOTHER, NpcIdentifiers.GELATINNOTH_MOTHER_2, NpcIdentifiers.GELATINNOTH_MOTHER_3,
-    NpcIdentifiers.GELATINNOTH_MOTHER_4, NpcIdentifiers.GELATINNOTH_MOTHER_5, NpcIdentifiers.GELATINNOTH_MOTHER_6,
-  ];
-  const FINAL_NPCS = new Set([...FINAL_WAVES, ...MOTHER_FORMS]);
-
-  function createFinalRoomArea(player) {
-    const { Boundary, PrivateArea } = api.core;
-    class RecipeForDisasterFinalRoom extends PrivateArea {
-      constructor() {
-        super([new Boundary(FINAL_ROOM_BOUNDS.minX, FINAL_ROOM_BOUNDS.maxX,
-          FINAL_ROOM_BOUNDS.minY, FINAL_ROOM_BOUNDS.maxY, FINAL_ROOM_BOUNDS.z)]);
-        this.owner = player;
-      }
-
-      process(mobile) {
-        if (!mobile?.isPlayer?.() || mobile.getAsPlayer?.() !== this.owner) return;
-        const npc = ACTIVE_FINAL_NPC_BY_PLAYER.get(this.owner);
-        if (!npc || npc.getArea?.() !== this) return;
-        // Keep the NPC's combat stopwatch fresh only for the owner in this
-        // encounter. Incoming hits stay on the ordinary combat path.
-        npc.getCombat?.()?.getLastAttack?.()?.reset?.();
-      }
-    }
-    return new RecipeForDisasterFinalRoom();
-  }
-
-  function enterFinalRoom(player) {
-    let area = FINAL_AREA_BY_PLAYER.get(player);
-    if (!area || area.isDestroyed?.() === true) {
-      area = createFinalRoomArea(player);
-      FINAL_AREA_BY_PLAYER.set(player, area);
-    }
-    const previous = player.getArea?.();
-    if (previous && previous !== area) {
-      previous.leave?.(player, false);
-    }
-    if (player.getArea?.() !== area) area.enter(player);
-    api.core.PrayerHandler?.deactivatePrayers?.(player);
-    return area;
-  }
-
+  /** Wiki (Defeating the Culinaromancer): "Prayer cannot be used". Inside the dimension it stays off. */
   function disableFinalRoomPrayers(event) {
-    const { player } = event;
-    const area = FINAL_AREA_BY_PLAYER.get(player);
-    if (!area || player.getArea?.() !== area || !(Number(player.getAttribute(FINAL_FIGHT_ATTRIBUTE)) > 0)) return;
+    if (!Culinaromancer.inDimension(event.player)) return;
     event.disabled = true;
     event.message = "You cannot use Prayer in the Culinaromancer's dimension.";
-  }
-
-  function handleFinalRoomDeath({ player }) {
-    if (!(Number(player?.getAttribute?.(FINAL_FIGHT_ATTRIBUTE)) > 0)) return;
-    const area = FINAL_AREA_BY_PLAYER.get(player);
-    const npc = ACTIVE_FINAL_NPC_BY_PLAYER.get(player);
-    if (npc && area?.hasMember?.(npc)) area.leave(npc, false);
-    if (npc) api.removeNpc?.(npc);
-    if (area && area.hasMember?.(player)) area.leave(player, false);
-    ACTIVE_FINAL_NPC_BY_PLAYER.delete(player);
-    FINAL_AREA_BY_PLAYER.delete(player);
-    player.setAttribute(FINAL_FIGHT_ATTRIBUTE, -1);
   }
 
   function enforceFlambeedIceGloves(event) {
     const { attacker, target, allow } = event;
     if (!attacker?.isPlayer?.() || !target?.isNpc?.() || allow === false
-      || target.getId?.() !== NpcIdentifiers.FLAMBEED
-      || !FINAL_AREA_BY_PLAYER.has(attacker) || attacker.getArea?.() !== FINAL_AREA_BY_PLAYER.get(attacker)
-      || Number(attacker.getAttribute(FINAL_FIGHT_ATTRIBUTE)) !== 2
+      || target.getId?.() !== NpcIdentifiers.FLAMBEED || Culinaromancer.minionOf(attacker) !== target
       || equipmentId(attacker, api.core.Equipment.HANDS_SLOT) === ItemIdentifiers.ICE_GLOVES) return;
     const weapon = equipmentId(attacker, api.core.Equipment.WEAPON_SLOT);
     if (weapon < 0) return;
@@ -2750,81 +2711,6 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     if (api.core.EquipPacketListener.unequip(attacker, api.core.Equipment.WEAPON_SLOT)) {
       attacker.sendMessage("Flambeed's heat burns your hand; you need ice gloves to wield a weapon against him.");
     }
-  }
-
-  function applyKaramelMagicEffects({ attacker, target, hit }) {
-    if (!attacker?.isNpc?.() || attacker.getId?.() !== NpcIdentifiers.KARAMEL
-      || !target?.isPlayer?.() || !FINAL_AREA_BY_PLAYER.has(target)
-      || Number(target.getAttribute(FINAL_FIGHT_ATTRIBUTE)) !== 3
-      || hit?.getCombatType?.() !== CombatType?.MAGIC || hit.isAccurate?.() !== true
-      || hit.getTotalDamage?.() <= 0) return;
-    // Karamel's successful magic attacks lower combat levels, freeze briefly,
-    // and drain both run and special-attack energy. Restores remain useful for
-    // the continuing encounter.
-    const { CombatFactory } = api.core;
-    const skills = [Skill.ATTACK, Skill.STRENGTH, Skill.DEFENCE, Skill.RANGED, Skill.MAGIC];
-    const amount = 1 + Math.floor(Math.random() * 3);
-    const manager = target.getSkillManager();
-    for (const skill of skills) {
-      manager.setCurrentLevelCombat(skill, Math.max(0, manager.getCurrentLevel(skill) - amount));
-    }
-    target.setRunEnergy?.(0);
-    target.setSpecialPercentage?.(0);
-    target.getPacketSender?.().sendSpecialAttackState?.(false);
-    CombatFactory.stunTicks(target, 2, false);
-  }
-
-  function leaveFinalRoom(player) {
-    const area = FINAL_AREA_BY_PLAYER.get(player);
-    const npc = ACTIVE_FINAL_NPC_BY_PLAYER.get(player);
-    if (npc && area?.hasMember?.(npc)) area.leave(npc, false);
-    if (npc) api.removeNpc?.(npc);
-    ACTIVE_FINAL_NPC_BY_PLAYER.delete(player);
-    if (area && area.hasMember?.(player)) area.leave(player, false);
-    FINAL_AREA_BY_PLAYER.delete(player);
-    moveTo(player, ENTRY_PORTAL_TILE.x, ENTRY_PORTAL_TILE.y, ENTRY_PORTAL_TILE.z);
-  }
-
-  function spawnCulinaromancer(player, wave) {
-    const id = FINAL_WAVES[wave - 1];
-    if (!id) return;
-    const area = enterFinalRoom(player);
-    const previous = ACTIVE_FINAL_NPC_BY_PLAYER.get(player);
-    if (previous) {
-      if (area.hasMember?.(previous)) area.leave(previous, false);
-      if (previous.isRegistered?.() !== false) api.removeNpc?.(previous);
-    }
-    const npc = api.spawnNpc({ id, ...FINAL_ROOM, wanderRadius: 0, owner: player, ownerOnly: true });
-    if (npc && typeof npc === "object") {
-      area.enter(npc);
-      FINALE_NPCS.set(npc, { player, wave });
-      ACTIVE_FINAL_NPC_BY_PLAYER.set(player, npc);
-    }
-    player.setAttribute(FINAL_FIGHT_ATTRIBUTE, wave);
-    player.sendMessage(`The Culinaromancer summons dessert minion ${wave} of ${FINAL_WAVES.length}.`);
-  }
-
-  function handleNpcDeath(event) {
-    const player = event?.killer?.isPlayer?.() ? event.killer : null;
-    const encounter = event?.npc && FINALE_NPCS.get(event.npc);
-    if (!player || !encounter || encounter.player !== player || !FINAL_NPCS.has(event.npcId) || !canBeginFinale(player)) return;
-    const wave = Number(player.getAttribute(FINAL_FIGHT_ATTRIBUTE)) || 0;
-    if (encounter.wave !== wave) return;
-    if (wave === FINAL_WAVES.length && event.npcId !== FINAL_WAVES[wave - 1]) return;
-    ACTIVE_FINAL_NPC_BY_PLAYER.delete(player);
-    if (wave < 1) return;
-    if (wave < FINAL_WAVES.length) {
-      const next = wave + 1;
-      const { startTranscript } = require("../QuestRuntime");
-      const variants = ["", "facing-the-culinaromancer-fighting-flambeed", "facing-the-culinaromancer-fighting-karamel", "facing-the-culinaromancer-fighting-dessourt", "facing-the-culinaromancer-fighting-the-gelatinnoth-mother", "facing-the-culinaromancer-fighting-the-culinaromancer"];
-      startTranscript(api, player, NpcIdentifiers.CULINAROMANCER, "Recipe for Disaster/Defeating the Culinaromancer", variants[next]);
-      spawnCulinaromancer(player, next);
-      return;
-    }
-    player.setAttribute(FINAL_FIGHT_ATTRIBUTE, 0);
-    player.setAttribute(FINAL_BOSS_DEFEATED_ATTRIBUTE, true);
-    const { startTranscript } = require("../QuestRuntime");
-    startTranscript(api, player, NpcIdentifiers.ARIS, "Recipe for Disaster/Defeating the Culinaromancer", "facing-the-culinaromancer-fighting-the-culinaromancer");
   }
 
   function handleFruitBlast(event) {
@@ -2878,7 +2764,7 @@ module.exports = function registerRecipeForDisasterQuest(api) {
         ? "finishing-up-talking-to-the-burnt-goblin-cook-with-all-three-ingredients-in-inventory"
         : "discovering-the-recipe-talking-to-the-burnt-goblin-cook-again";
     }
-    return has(player, ItemIdentifiers.CHARCOAL)
+    return charcoalHeld(player) !== null
       ? "asking-around-goblin-village-talking-to-the-goblin-cook-again-with-charcoal-in-inventory"
       : "asking-around-goblin-village-talking-to-the-goblin-cook";
   }
@@ -2987,10 +2873,11 @@ module.exports = function registerRecipeForDisasterQuest(api) {
       player.sendMessage("You soak the nice crispy bread until it becomes slimy to the touch.");
       return;
     }
-    if ([event.usedItemId, event.usedWithItemId, event.itemId].includes(ItemIdentifiers.CHARCOAL)
+    const usedCharcoal = MUDKNUCKLES_CHARCOAL.find((id) => [event.usedItemId, event.usedWithItemId, event.itemId].includes(id));
+    if (usedCharcoal !== undefined
       && [ObjectIdentifiers.CAULDRON, ObjectIdentifiers.CAULDRON_2].includes(event.objectId)) {
       event.handled = true;
-      player.getInventory().deleteNumber(ItemIdentifiers.CHARCOAL, 1);
+      player.getInventory().deleteNumber(usedCharcoal, 1);
       player.setAttribute(GOBLIN_STATE_ATTRIBUTE, goblinState(player) | 2);
       setGoblinStage(player, 15);
     }
@@ -3047,7 +2934,7 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   /** The Rising Sun's three ales at 3 coins, sold in the talk itself (capture ticks 524-525). */
   const DWARF_BAR_SALES = {
     sDOJm1: [ItemIdentifiers.ASGARNIAN_ALE, "You buy an Asgarnian Ale."],
-    // rsprox 105340 / 105366: the Rising Sun's other two sale messages.
+    // rsprox 240/911352 ticks 907 and 917 (Emily, normal world): the Rising Sun's other two sale messages.
     HdmZhe: [ItemIdentifiers.WIZARDS_MIND_BOMB, "You buy a Wizard's Mind Bomb."],
     "6PAoLg": [ItemIdentifiers.DWARVEN_STOUT, "You buy a Dwarven Stout."],
   };
@@ -3394,8 +3281,8 @@ module.exports = function registerRecipeForDisasterQuest(api) {
         inventory.adds(ItemIdentifiers.ASGOLDIAN_ALE, 1);
       }
       player.getPacketSender().sendSound(1015, 1, 0); // 100_drop_coin
-      // Wiki (Asgoldian ale, Trivia): "the coin"; the recordings send "a coin" (RFD-MountainDwarf, rsprox 1003231).
-      player.sendMessage("You drop the coin into the ale and watch it dissolve.");
+      // The recordings send "a coin" (rsprox 243/923291, 923752, 930088); the Wiki's Trivia has "the coin".
+      player.sendMessage("You drop a coin into the ale and watch it dissolve.");
       return;
     }
   }
@@ -3498,8 +3385,7 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     // freed the Evil Chicken's egg is no longer needed, so the shrine only lets the player in.
     if (hasFlag(player, 64)) {
       event.handled = true;
-      player.getInventory().deleteNumber(ItemIdentifiers.RAW_CHICKEN, 1);
-      moveTo(player, EVIL_CHICKEN_LAIR_ENTRY.x, EVIL_CHICKEN_LAIR_ENTRY.y, EVIL_CHICKEN_LAIR_ENTRY.z);
+      enterEvilChickenLair(player);
       return;
     }
     if (Number(player.getAttribute(AMIK_STATE_ATTRIBUTE)) !== 1) return;
@@ -3515,12 +3401,28 @@ module.exports = function registerRecipeForDisasterQuest(api) {
       player.sendMessage("The shrine's magic falters. Your raw chicken is unharmed; try again shortly.");
       return;
     }
-    player.getInventory().deleteNumber(ItemIdentifiers.RAW_CHICKEN, 1);
     // RFD-SirAmikVarze tick 1121: chickenquest_wom_warning is 2 from the first offering.
     player.setAttribute(AMIK_WOM_BRIEFED_ATTRIBUTE, 2);
     syncAmikQuestVarbits(player);
     EVIL_CHICKEN_BY_PLAYER.set(player, npc);
-    moveTo(player, EVIL_CHICKEN_LAIR_ENTRY.x, EVIL_CHICKEN_LAIR_ENTRY.y, EVIL_CHICKEN_LAIR_ENTRY.z);
+    enterEvilChickenLair(player);
+  }
+
+  /**
+   * The offering itself (rsprox 232/00424, normal world, ticks 213-214 and 607-608): on the use tick the player,
+   * already turned to the shrine, plays human_fairy_vanish with synth 1010 and the raw chicken leaves the pack; the
+   * next tick moves them into the lair. They are held for that tick.
+   */
+  function enterEvilChickenLair(player) {
+    player.getInventory().deleteNumber(ItemIdentifiers.RAW_CHICKEN, 1);
+    const vanish = api.core.CacheDefinitions.getSeqId("human_fairy_vanish");
+    player.performAnimation(new api.core.Animation(vanish != null && vanish >= 0 ? vanish : 3265));
+    player.getPacketSender().sendSoundEffect(1010, 1, 0, 255);
+    player.delayFor?.(1);
+    api.core.TaskManager.submit(new api.core.CountdownTask(player, 1, () => {
+      if (player.isRegistered?.() === false) return;
+      moveTo(player, EVIL_CHICKEN_LAIR_ENTRY.x, EVIL_CHICKEN_LAIR_ENTRY.y, EVIL_CHICKEN_LAIR_ENTRY.z);
+    }));
   }
 
   function handleDragonToken(event) {
@@ -3584,15 +3486,6 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     return choices.includes(equipmentId(player, api.core.Equipment.WEAPON_SLOT));
   }
 
-  /**
-   * Sir Amik's finish page has only the wiki's "Congratulations, you have saved Sir Amik Varze." and a note that Aris
-   * goes on; live shows no message, only Aris's line once the scroll is closed (RFD-SirAmikVarze tick 3149).
-   */
-  function amikFinish(steps) {
-    const aris = steps.find((step) => step.speaker === "Aris");
-    return aris ? steps : [{ type: "line", speaker: "Aris", speaker_ids: [11868, 11890, 11891],
-      text: "Good work adventurer, I've teleported them away to safety! You only have [number] council members left to protect!" }];
-  }
   function amikQuestStage(player) {
     if (quest.isComplete(player) || hasFlag(player, 64)) return 20;
     return Number(player.getAttribute(AMIK_STAGE_ATTRIBUTE)) || 0;
@@ -3636,24 +3529,45 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     syncAmikQuestVarbits(player);
   }
 
+  /**
+   * hundred_ilm_quest (1914), as RFD-KingAwowogei sets it: 5 from Aris's inspect, 10 once the King has
+   * refused (tick 562), 20 once the wise monkeys have told the recipe (701), 30 stuffed (4253), 40
+   * cooked (4441), 50 freed (4491).
+   */
   function awowogeiQuestStage(player) {
     if (quest.isComplete(player) || hasFlag(player, 128)) return 50;
     const state = awowogeiState(player);
+    // Saves from before the live values: 15 (both ordinary ingredients shown) is 20 now, and the
+    // briefing and King bits stand for 20 and 10. One clue bit alone is not the briefing: in the
+    // recording both showings come after it (1914 20 at tick 701, the showings at 706 and 892).
     const saved = Number(player.getAttribute(AWOWOGEI_STAGE_ATTRIBUTE)) || 0;
-    const legacy = state & 48 ? 15 : 0;
-    return Math.max(saved, legacy);
+    const briefed = (state & AWOWOGEI_MONKEYS_BRIEFED) || (state & 48) === 48 || saved === 15;
+    const derived = briefed ? 20 : state & 64 ? 10 : 0;
+    return Math.max(saved === 15 ? 20 : saved, derived);
   }
   function syncAwowogeiQuestVarbits(player) {
     const state = awowogeiState(player);
-    player.getPacketSender().sendVarbit(1914, awowogeiQuestStage(player));
-    player.getPacketSender().sendVarbit(1915, state & 16 ? 10 : 0);
-    player.getPacketSender().sendVarbit(1916, state & 32 ? 10 : 0);
-    player.getPacketSender().sendVarbit(1917, state & AWOWOGEI_SNAKE_FOUND ? 10 : 0);
-    player.getPacketSender().sendVarbit(1918, state & AWOWOGEI_RED_TREE_FOUND ? 10 : 0);
+    const freed = awowogeiQuestStage(player) >= 50;
+    const sender = player.getPacketSender();
+    sender.sendVarbit(1914, awowogeiQuestStage(player));
+    // hundred_ilm_banana / _nuts: 10 once the ordinary one is shown (ticks 726, 906), 20 once the red
+    // banana / Tchiki nuts are picked (4084, 4213); hundred_ilm_snake: 10 from the first snake corpse
+    // (3884). All three go back to 0 on the hand-in (4491).
+    sender.sendVarbit(1915, freed ? 0 : state & AWOWOGEI_RED_TREE_FOUND ? 20 : state & 16 ? 10 : 0);
+    sender.sendVarbit(1916, freed ? 0 : state & AWOWOGEI_TCHIKI_TAKEN ? 20 : state & 32 ? 10 : 0);
+    sender.sendVarbit(1917, freed ? 0 : state & AWOWOGEI_SNAKE_FOUND ? 10 : 0);
+    // hundred_ilm_red_banana_tree: 1 once told of the tree (726), 2 while a banana is pulled down,
+    // 3 once one has been (4081-4084, 4098-4101); it stays 3 after the hand-in.
+    sender.sendVarbit(1918, AWOWOGEI_PICKING.has(player) ? 2
+      : state & AWOWOGEI_RED_TREE_FOUND ? 3 : state & 16 ? 1 : 0);
   }
   function setAwowogeiStage(player, value) {
     const next = Math.max(Number(player.getAttribute(AWOWOGEI_STAGE_ATTRIBUTE)) || 0, value);
     player.setAttribute(AWOWOGEI_STAGE_ATTRIBUTE, next);
+    syncAwowogeiQuestVarbits(player);
+  }
+  function setAwowogeiBits(player, bits) {
+    player.setAttribute(AWOWOGEI_STATE_ATTRIBUTE, awowogeiState(player) | bits);
     syncAwowogeiQuestVarbits(player);
   }
 
@@ -3668,20 +3582,16 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     return Number(player.getAttribute(AWOWOGEI_STATE_ATTRIBUTE)) || 0;
   }
 
-  function stuffingState(player) {
-    return Number(player.getAttribute(AWOWOGEI_STUFFING_ATTRIBUTE)) || 0;
-  }
-
-  function hasUnmaskedMonkeyRecipe(player) {
-    return (awowogeiState(player) & 0x3f) === 0x3f;
-  }
-
   /** The Ape Atoll course's rope (Agility.plugin.js) swung during the quest opens the hole beside it. */
   function handleTchikiRopeSwung({ player, objectId }) {
     if (objectId !== api.core.ObjectIdentifiers.ROPE_20 || stage(player) < STAGE_OPENING_COMPLETE || hasFlag(player, 128)) return;
     player.setAttribute(AWOWOGEI_STATE_ATTRIBUTE, awowogeiState(player) | TCHIKI_COURSE_SWUNG);
   }
 
+  /**
+   * The vine-choked hole (15491) by the course's last tree: RFD-KingAwowogei ticks 4204-4207. The
+   * player arrives, is in the cave at 3024,5457 a tick later, and the two lines follow a tick apart.
+   */
   function handleTchikiCourse(event) {
     const { player, objectId } = event;
     const option = event.definition?.getActions?.()?.[event.clickType - 1];
@@ -3690,18 +3600,20 @@ module.exports = function registerRecipeForDisasterQuest(api) {
       && stage(player) >= STAGE_OPENING_COMPLETE && !hasFlag(player, 128)) {
       event.handled = true;
       if (!(awowogeiState(player) & TCHIKI_COURSE_SWUNG)) {
-        player.sendMessage("You need to swing across the rope before entering the hole.");
+        player.sendMessage("You need to swing across the rope before entering the hole."); // ours
         return;
       }
-      if (!hasUnmaskedMonkeyRecipe(player)) {
-        player.sendMessage("The three wise monkeys have not yet told you the King's recipe.");
+      if (!(awowogeiState(player) & 32)) {
+        player.sendMessage("The three wise monkeys have not yet told you about the Tchiki nuts."); // ours
         return;
       }
-      // The course hole opens into the cached Tchiki cave room. Its mapped
-      // Bush (16059) and Exit (16060) are at 3020,5457 and 3025,5457.
-      moveTo(player, 3020, 5457, 0);
       player.setAttribute(AWOWOGEI_STATE_ATTRIBUTE, awowogeiState(player) | TCHIKI_CAVE_ENTERED);
-      player.sendMessage("You climb down into the hidden cave beneath the agility course.");
+      const later = (ticks, run) => api.core.TaskManager.submit(new api.core.CountdownTask(player, ticks, () => {
+        if (player.isRegistered?.() !== false) run();
+      }));
+      later(1, () => moveTo(player, 3024, 5457, 0));
+      later(2, () => player.sendMessage("You scamper through the vine choked hole..."));
+      later(3, () => player.sendMessage("...and find yourself in front of a magnificent Monkey Nut bush."));
     }
   }
 
@@ -3711,41 +3623,47 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     if (objectId === 16060 && option === "Climb-up"
       && inZone(player, { minX: 3018, maxX: 3027, minY: 5454, maxY: 5460, z: 0 })) {
       event.handled = true;
-      moveTo(player, 2757, 2734, 0);
-      player.sendMessage("You climb up the rope and emerge beside the final tree on the agility course.");
+      // RFD-KingAwowogei tick 4263: out on the tick of the click, beside the hole.
+      moveTo(player, 2758, 2730, 0);
+      player.sendMessage("You climb back out of the cavern.");
       return;
     }
     if (!TCHIKI_BUSH_IDS.has(objectId) || option !== "Pick"
       || !inZone(player, { minX: 3018, maxX: 3027, minY: 5454, maxY: 5460, z: 0 })) return;
     event.handled = true;
     if (stage(player) < STAGE_OPENING_COMPLETE || hasFlag(player, 128)) return;
-    if (!(awowogeiState(player) & TCHIKI_CAVE_ENTERED) || !hasUnmaskedMonkeyRecipe(player)) {
-      player.sendMessage("The three wise monkeys have not yet revealed the way to the Tchiki nuts.");
+    if (!(awowogeiState(player) & TCHIKI_CAVE_ENTERED) || !(awowogeiState(player) & 32)) {
+      player.sendMessage("The three wise monkeys have not yet revealed the way to the Tchiki nuts."); // ours
       return;
     }
     if (!equippedMonkey(player, NINJA_GREEGREE_IDS)) {
-      player.sendMessage("You need to wear a ninja monkey greegree to pick the Tchiki nuts.");
+      player.sendMessage("You need to wear a ninja monkey greegree to pick the Tchiki nuts."); // ours
       return;
     }
     if (follower(player) || hasPetCarried(player)) {
-      player.sendMessage("You cannot bring a pet or follower through the agility course.");
+      player.sendMessage("You cannot bring a pet or follower through the agility course."); // ours
       return;
     }
+    // Ticks 4213-4221: game messages, not boxes.
     if (has(player, ItemIdentifiers.TCHIKI_MONKEY_NUTS)) {
-      require("../QuestRuntime").startTranscript(api, player, NpcIdentifiers.KING_AWOWOGEI,
-        "Recipe for Disaster/Freeing King Awowogei", "ape-atoll-tchiki-nut-bush-trying-to-take-more-nuts");
+      player.sendMessage("You already have one Tchiki Monkey Nut, better not take another.");
       return;
     }
     if (!hasSpace(player)) {
-      require("../QuestRuntime").startTranscript(api, player, NpcIdentifiers.KING_AWOWOGEI,
-        "Recipe for Disaster/Freeing King Awowogei", "ape-atoll-tchiki-nut-bush-no-inventory-room");
+      player.sendMessage("You do not have space in your inventory for that item.");
       return;
     }
     addItem(player, ItemIdentifiers.TCHIKI_MONKEY_NUTS);
-    require("../QuestRuntime").startTranscript(api, player, NpcIdentifiers.KING_AWOWOGEI,
-      "Recipe for Disaster/Freeing King Awowogei", "ape-atoll-tchiki-nut-bush-taking-nuts");
+    player.getPacketSender().sendSound(2581, 1, 0);
+    player.sendMessage("You take some Tchiki Nuts from the bush.");
+    setAwowogeiBits(player, AWOWOGEI_TCHIKI_TAKEN);
   }
 
+  /**
+   * The King on his throne (4771): RFD-KingAwowogei ticks 423-562. Monkey Madness's greeting and his
+   * topic menu; the dish answer follows the choice with no line of the player's, and 1914 is 10 once
+   * its last line is continued (handleAwowogeiMilestoneLine).
+   */
   function handleAwowogeiKing(event) {
     const { player, objectId } = event;
     const { ObjectIdentifiers } = api.core;
@@ -3757,39 +3675,48 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     if (option !== "Talk-to" && option !== "Inspect") return;
     event.handled = true;
     if (!hasMonkeySpeech(player)) {
-      player.sendMessage("You need an M'speak amulet to understand King Awowogei.");
+      player.sendMessage("You need an M'speak amulet to understand King Awowogei."); // ours
       return;
     }
-    const state = awowogeiState(player);
-    const variant = state & 64 ? "ape-atoll-talking-to-awowogei-again" : "ape-atoll-king-awowogei";
-    require("../QuestRuntime").startTranscript(api, player, NpcIdentifiers.KING_AWOWOGEI,
-      "Recipe for Disaster/Freeing King Awowogei", variant);
-    player.setAttribute(AWOWOGEI_STATE_ATTRIBUTE, state | 8 | 64);
+    const { startTranscript } = require("../QuestRuntime");
+    if (awowogeiState(player) & 64) {
+      startTranscript(api, player, NpcIdentifiers.KING_AWOWOGEI, AWOWOGEI_PAGE, "ape-atoll-talking-to-awowogei-again");
+      return;
+    }
+    startTranscript(api, player, NpcIdentifiers.KING_AWOWOGEI, AWOWOGEI_PAGE, "ape-atoll-king-awowogei", (steps) => {
+      const king = (text) => ({ type: "line", speaker: "King Awowogei", text });
+      // The page's "Hello stranger" and the player's question give way to the recorded greeting and menu.
+      const dish = steps.slice(steps.findIndex((step) => step.text === "What? No. Definitely not."));
+      return [king("Hello ambassador, what can I do for you?"), {
+        type: "choice", prompt: "What do you want to talk to the King about?", options: [
+          { text: "About the treaty with the Karamjan Monkeys...",
+            steps: [king("We are still pondering your proposition...We will let you know when we have an answer...")] },
+          { text: "Do you have a favourite dish?", steps: dish },
+        ],
+      }];
+    });
   }
 
+  /** An ordinary banana or monkey nuts used on a wise monkey: the showing plays again each time (ticks 752, 892). */
   function handleAwowogeiOffer(event) {
     const { player, npcId, itemId } = event;
     if (!WISE_MONKEY_BITS.has(npcId) || stage(player) < STAGE_OPENING_COMPLETE || hasFlag(player, 128)) return;
-    const ordinaryBananas = [ItemIdentifiers.BANANA, ItemIdentifiers.BANANA_2];
-    const ordinaryNuts = [ItemIdentifiers.MONKEY_NUTS, ItemIdentifiers.MONKEY_NUTS_2];
-    if (![...ordinaryBananas, ...ordinaryNuts].includes(itemId)) return;
+    const banana = ORDINARY_BANANAS.includes(itemId);
+    if (!banana && !ORDINARY_NUTS.includes(itemId)) return;
     event.handled = true;
     const { startTranscript } = require("../QuestRuntime");
-    const page = "Recipe for Disaster/Freeing King Awowogei";
     if (!hasMonkeySpeech(player)) {
-      startTranscript(api, player, npcId, page, "ape-atoll-talking-to-the-wise-monkeys-without-an-amulet");
+      startTranscript(api, player, npcId, AWOWOGEI_PAGE, "ape-atoll-talking-to-the-wise-monkeys-without-an-amulet");
       return;
     }
-    const state = awowogeiState(player);
-    const banana = ordinaryBananas.includes(itemId);
-    const bit = banana ? 16 : 32;
-    if (!(state & bit)) {
-      player.getInventory().deleteNumber(itemId, 1);
-      player.setAttribute(AWOWOGEI_STATE_ATTRIBUTE, state | bit);
-      syncAwowogeiQuestVarbits(player);
-      if (((state | bit) & 48) === 48) setAwowogeiStage(player, has(player, ItemIdentifiers.SNAKE_CORPSE) ? 20 : 15);
+    // Before the briefing the monkeys play their first conversation, as Talk-to does: the showings
+    // come after the recipe (RFD-KingAwowogei ticks 701, 706).
+    if (awowogeiQuestStage(player) < 20) {
+      handleWiseMonkey({ player, npcId, clickType: 1, definition: { getActions: () => ["Talk-to"] } });
+      return;
     }
-    startTranscript(api, player, npcId, page, banana
+    // The item is kept (no inventory change at 726 or 906); the line marks the clue (handleAwowogeiMilestoneLine).
+    startTranscript(api, player, npcId, AWOWOGEI_PAGE, banana
       ? "ape-atoll-showing-the-wise-monkeys-the-wrong-ingredients-banana"
       : "ape-atoll-showing-the-wise-monkeys-the-wrong-ingredients-monkey-nuts");
   }
@@ -3799,45 +3726,53 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     if (stage(player) < STAGE_OPENING_COMPLETE || hasFlag(player, 128)) return;
     if (isItemPair(event, ItemIdentifiers.KNIFE, ItemIdentifiers.RED_BANANA)) {
       event.handled = true;
-      if (!hasSpace(player)) return player.sendMessage("You need an empty inventory slot to slice the red banana.");
       player.getInventory().deleteNumber(ItemIdentifiers.RED_BANANA, 1);
       player.getInventory().adds(ItemIdentifiers.SLICED_RED_BANANA, 1);
+      // RFD-KingAwowogei ticks 4242, 4250: one slice per use.
+      player.getPacketSender().sendSound(1261, 1, 0);
+      player.sendMessage("You deftly chop the red banana into slices.");
       return;
     }
     if (isItemPair(event, ItemIdentifiers.PESTLE_AND_MORTAR, ItemIdentifiers.TCHIKI_MONKEY_NUTS)) {
       event.handled = true;
-      if (!hasSpace(player)) return player.sendMessage("You need an empty inventory slot to grind the tchiki nuts.");
-      player.getInventory().deleteNumber(ItemIdentifiers.TCHIKI_MONKEY_NUTS, 1);
-      player.getInventory().adds(ItemIdentifiers.TCHIKI_NUT_PASTE, 1);
+      grindTchikiNuts(player);
       return;
     }
-    // Stuffing takes both ingredients: each is consumed on its own use and the
-    // corpse only becomes the raw stuffed snake once the other one follows
-    // (Wiki: Snake corpse's product is 1 corpse + 1 sliced red banana + 1 paste).
-    const fillings = [
-      [ItemIdentifiers.SLICED_RED_BANANA, STUFFING_RED_BANANA, "sliced red banana", "tchiki nut paste"],
-      [ItemIdentifiers.TCHIKI_NUT_PASTE, STUFFING_NUT_PASTE, "tchiki nut paste", "sliced red banana"],
-    ];
+    // Ticks 4253, 4260: the corpse used on the sliced banana, with the paste carried, is stuffed in one
+    // go: the banana and paste go and the corpse becomes the raw stuffed snake.
+    // Saves from the one-filling-at-a-time stuffing keep what is already in their corpse
+    // (recipe-for-disaster:awowogei-stuffing: 1 the banana, 2 the paste).
+    const inCorpse = Number(player.getAttribute(AWOWOGEI_STUFFING_ATTRIBUTE)) || 0;
+    const fillings = [[ItemIdentifiers.SLICED_RED_BANANA, 1], [ItemIdentifiers.TCHIKI_NUT_PASTE, 2]];
+    const needed = fillings.filter(([, bit]) => !(inCorpse & bit)).map(([id]) => id);
     const used = [event.usedItemId, event.usedWithItemId];
-    const filling = fillings.find(([id]) => used.includes(id));
-    if (filling && used.includes(ItemIdentifiers.SNAKE_CORPSE)) {
+    if (used.includes(ItemIdentifiers.SNAKE_CORPSE) && used.some((id) => fillings.some(([filling]) => filling === id))) {
       event.handled = true;
-      if (!has(player, ItemIdentifiers.SNAKE_CORPSE)) return;
-      const [fillingId, bit, name, other] = filling;
-      const state = stuffingState(player);
-      // The live lines are not captured; these two are ours.
-      if (state & bit) return player.sendMessage(`The snake corpse already has ${name} in it.`);
-      player.getInventory().deleteNumber(fillingId, 1);
-      const next = state | bit;
-      if (next !== (STUFFING_RED_BANANA | STUFFING_NUT_PASTE)) {
-        player.setAttribute(AWOWOGEI_STUFFING_ATTRIBUTE, next);
-        return player.sendMessage(`You stuff the snake corpse with the ${name}. It still needs ${other}.`);
+      if (!needed.every((id) => has(player, id)) || !has(player, ItemIdentifiers.SNAKE_CORPSE)) {
+        player.sendMessage("Nothing interesting happens."); // no capture of a half-filled snake
+        return;
       }
-      player.getInventory().deleteNumber(ItemIdentifiers.SNAKE_CORPSE, 1);
-      player.getInventory().adds(ItemIdentifiers.RAW_STUFFED_SNAKE, 1);
+      for (const id of [ItemIdentifiers.SNAKE_CORPSE, ...needed]) player.getInventory().deleteNumber(id, 1);
       player.setAttribute(AWOWOGEI_STUFFING_ATTRIBUTE, 0);
+      player.getInventory().adds(ItemIdentifiers.RAW_STUFFED_SNAKE, 1);
+      player.sendMessage("You carefully stuff the ingredients into the snake corpse. Ewww!");
       setAwowogeiStage(player, 30);
     }
+  }
+
+  /** Ticks 4237-4239: one use grinds every Tchiki nut carried, one each two ticks. */
+  function grindTchikiNuts(player) {
+    if (!has(player, ItemIdentifiers.TCHIKI_MONKEY_NUTS) || !has(player, ItemIdentifiers.PESTLE_AND_MORTAR)) return;
+    player.getInventory().deleteNumber(ItemIdentifiers.TCHIKI_MONKEY_NUTS, 1);
+    player.getInventory().adds(ItemIdentifiers.TCHIKI_NUT_PASTE, 1);
+    player.getPacketSender().sendSound(2608, 1, 0);
+    player.sendMessage("You grind the tchiki monkey nuts into a smooth sticky paste.");
+    if (!has(player, ItemIdentifiers.TCHIKI_MONKEY_NUTS)) return;
+    const at = player.getLocation();
+    api.core.TaskManager.submit(new api.core.CountdownTask(player, 2, () => {
+      if (player.isRegistered?.() === false || !player.getLocation().equals(at)) return;
+      grindTchikiNuts(player);
+    }));
   }
 
   function handleAwowogeiObjects(event) {
@@ -3850,54 +3785,100 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     if ([ObjectIdentifiers.RED_BANANA_TREE, ObjectIdentifiers.RED_BANANA_TREE_2, 15580].includes(objectId)
       && itemId === ItemIdentifiers.ROPE) {
       event.handled = true;
-      if (!hasUnmaskedMonkeyRecipe(player)) {
-        player.sendMessage("The three wise monkeys have not yet told you the King's recipe.");
+      if (!(awowogeiState(player) & 16)) {
+        player.sendMessage("The three wise monkeys have not yet told you about the red banana tree."); // ours
         return;
       }
       if (!equippedMonkey(player, GORILLA_GREEGREE_IDS)) {
         require("../QuestRuntime").startTranscript(api, player, NpcIdentifiers.AWOWOGEI,
-          "Recipe for Disaster/Freeing King Awowogei", "ape-atoll-red-banana-tree-using-rope-on-it-as-a-non-gorilla-monkey");
+          AWOWOGEI_PAGE, "ape-atoll-red-banana-tree-using-rope-on-it-as-a-non-gorilla-monkey");
         return;
       }
+      if (AWOWOGEI_PICKING.has(player)) return;
+      // Tick 4089: a game message.
       if (has(player, ItemIdentifiers.RED_BANANA)) {
-        require("../QuestRuntime").startTranscript(api, player, NpcIdentifiers.KING_AWOWOGEI,
-          "Recipe for Disaster/Freeing King Awowogei", "ape-atoll-red-banana-tree-trying-to-take-another-red-banana");
+        player.sendMessage("You already have one Red Banana, better not take another.");
         return;
       }
-      if (!hasSpace(player)) return player.sendMessage("You need an empty inventory slot to collect the red banana.");
-      player.getInventory().adds(ItemIdentifiers.RED_BANANA, 1);
-      player.setAttribute(AWOWOGEI_STATE_ATTRIBUTE, awowogeiState(player) | AWOWOGEI_RED_TREE_FOUND);
+      if (!hasSpace(player)) return player.sendMessage("You do not have space in your inventory for that item.");
+      // Ticks 4081-4084: the gorilla pulls the tree down (seqs 3479 and 3478, sound 1032), the tree
+      // is 2, and the banana comes three ticks later.
+      AWOWOGEI_PICKING.add(player);
+      player.performAnimation(new api.core.Animation(3479));
+      player.getPacketSender().sendSound(1032, 1, 0);
       syncAwowogeiQuestVarbits(player);
+      api.core.TaskManager.submit(new api.core.CountdownTask(player, 3, () => {
+        AWOWOGEI_PICKING.delete(player);
+        if (player.isRegistered?.() === false) return;
+        if (hasSpace(player) && !has(player, ItemIdentifiers.RED_BANANA)) {
+          player.getInventory().adds(ItemIdentifiers.RED_BANANA, 1);
+          player.setAttribute(AWOWOGEI_STATE_ATTRIBUTE, awowogeiState(player) | AWOWOGEI_RED_TREE_FOUND);
+        }
+        syncAwowogeiQuestVarbits(player);
+      }));
       return;
     }
     const objectDefinition = event.object?.getDefinition?.();
     const objectName = String(objectDefinition?.getName?.() || "").toLowerCase();
     const objectExamine = String(objectDefinition?.getExamine?.() || "").toLowerCase();
     const hotRockIds = new Set([16077, 16078, 16079, 16080, 26175]);
-    if (itemId === ItemIdentifiers.RAW_STUFFED_SNAKE
+    const snakes = [ItemIdentifiers.RAW_STUFFED_SNAKE, ItemIdentifiers.ODD_STUFFED_SNAKE];
+    if (snakes.includes(itemId)
       && (hotRockIds.has(objectId) || objectName.includes("rock") || objectExamine.includes("hot rock"))) {
       event.handled = true;
+      if (itemId === ItemIdentifiers.ODD_STUFFED_SNAKE) {
+        player.sendMessage("The snake isn't ready for cooking yet."); // Wiki (Rock (snake cooker))
+        return;
+      }
       if (level(player, Skill.COOKING) < 70) {
-        player.sendMessage("You need level 70 Cooking to roast the stuffed snake on the hot rocks.");
+        player.sendMessage("You need level 70 Cooking to roast the stuffed snake on the hot rocks."); // ours
         return;
       }
       if (!equippedMonkey(player, ZOMBIE_GREEGREE_IDS)) {
-        require("../QuestRuntime").startTranscript(api, player, NpcIdentifiers.AWOWOGEI,
-          "Recipe for Disaster/Freeing King Awowogei",
+        require("../QuestRuntime").startTranscript(api, player, NpcIdentifiers.AWOWOGEI, AWOWOGEI_PAGE,
           "ape-atoll-entering-exiting-the-cave-to-cook-the-snake-standing-on-the-rockets-without-being-a-zombie-monkey");
         return;
       }
       const at = player.getLocation();
       if (at.getX() < 3050 || at.getX() > 3062 || at.getY() < 5478 || at.getY() > 5492) {
-        player.sendMessage("The snake must be cooked on the hot rocks in the Ape Atoll dungeon.");
+        player.sendMessage("The snake must be cooked on the hot rocks in the Ape Atoll dungeon."); // ours
         return;
       }
-      player.getInventory().deleteNumber(ItemIdentifiers.RAW_STUFFED_SNAKE, 1);
-      const result = Math.random() < Math.max(0, (70 - level(player, Skill.COOKING)) * 0.025)
-        ? ItemIdentifiers.ODD_STUFFED_SNAKE : ItemIdentifiers.STUFFED_SNAKE;
-      player.getInventory().adds(result, 1);
-      setAwowogeiStage(player, result === ItemIdentifiers.STUFFED_SNAKE ? 40 : 30);
+      cookStuffedSnake(player);
     }
+  }
+
+  /**
+   * RFD-KingAwowogei ticks 4429-4441: the snake goes on the use (sound 2577) and the rock's
+   * 100_ilm_cooking_snake_state (1857) is 1; two ticks on it is 2 for a burn or 3 for a cook, and two
+   * more on it is 0 and the snake comes back with an item box. The Wiki's chance: about 70.7% at 70
+   * Cooking, rising to every time at 99.
+   */
+  function cookStuffedSnake(player) {
+    const sender = player.getPacketSender();
+    if (player.getAttribute(AWOWOGEI_COOKING_ATTRIBUTE)) return; // one snake on the rock at a time
+    player.getInventory().deleteNumber(ItemIdentifiers.RAW_STUFFED_SNAKE, 1);
+    player.setAttribute(AWOWOGEI_COOKING_ATTRIBUTE, true);
+    sender.sendSound(2577, 1, 0);
+    sender.sendVarbit(1857, 1);
+    const cooked = Math.random() < Math.min(1, 0.707 + (level(player, Skill.COOKING) - 70) * (0.293 / 29));
+    // Keyed on its own record: a logout cancels the player's tasks, and the snake then comes back on login.
+    const record = {};
+    const later = (ticks, run) => api.core.TaskManager.submit(new api.core.CountdownTask(record, ticks, () => {
+      if (player.isRegistered?.() !== false) run();
+    }));
+    later(2, () => sender.sendVarbit(1857, cooked ? 3 : 2));
+    later(4, () => {
+      sender.sendVarbit(1857, 0);
+      player.setAttribute(AWOWOGEI_COOKING_ATTRIBUTE, null);
+      const result = cooked ? ItemIdentifiers.STUFFED_SNAKE : ItemIdentifiers.SNAKE_OVER_COOKED;
+      if (hasSpace(player)) player.getInventory().adds(result, 1);
+      else api.core.ItemOnGroundManager.registerLocation(player, new api.core.Item(result, 1), player.getLocation());
+      if (cooked) setAwowogeiStage(player, 40);
+      const { DialogueChainBuilder, ItemStatementDialogue } = api.core;
+      player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new ItemStatementDialogue(0, result,
+        cooked ? "You cook the stuffed snake to perfection." : "You burn the stuffed snake.")));
+    });
   }
 
   function routeRedBananaTree(event) {
@@ -3926,7 +3907,8 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   function mainQuestValue(value, player) {
     if (value !== STAGE_OPENING_COMPLETE) return value;
     if (player.getAttribute(FEAST_PENDING_ATTRIBUTE)) return 2;
-    return flags(player) === ALL_RESCUES ? 4 : 3;
+    // hundred_ilm_main: 4 once the last scroll is closed (RFD-KingAwowogei tick 4532), with the tally.
+    return flags(player) === ALL_RESCUES && !RESCUE_TALLY_HELD.has(player) ? 4 : 3;
   }
 
   function frozenPose(npc, prefix) {
@@ -4467,6 +4449,9 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     const lumbridgeDoor = DINING_LARGE_DOORS.has(objectId)
       || (objectId === DINING_KITCHEN_DOOR && fromKitchen && !quest.isComplete(player));
     if (!inside && !(lumbridgeDoor && stage(player) >= STAGE_OPENING_COMPLETE)) return;
+    // RFD-Finish: with all eight freed, time runs again and the doors lead into the real dining room, where Aris
+    // waits by the portal.
+    if (!inside && flags(player) === ALL_RESCUES && !quest.isComplete(player)) return;
     if (recoverOpeningFeast(player)) syncRescueQuestVarbits(player);
     event.handled = true;
     if (inside) return leaveDiningDimension(player, kitchen);
@@ -4568,8 +4553,10 @@ module.exports = function registerRecipeForDisasterQuest(api) {
         return;
       }
       player.setAttribute(AWOWOGEI_STATE_ATTRIBUTE, awowogeiState(player) | 1024);
-      moveTo(player, 3055, 5484, 0);
-      player.sendMessage("You squeeze through the crack and cross the hot coals as a zombie monkey.");
+      // RFD-KingAwowogei tick 4408: through on the click, at the coals' east end, with a box.
+      moveTo(player, 3068, 5485, 0);
+      player.getPacketSender().sendSound(2489, 1, 0);
+      statementBox(player, "You squeeze through the gap.");
       return;
     }
     if (objectId === ObjectIdentifiers.EXIT_15 && option === "Enter" && (awowogeiState(player) & 1024)) {
@@ -4599,24 +4586,60 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     event.destination = { x: 3062, y: 5485, z: 0 };
   }
 
+  /**
+   * The inviswalls across the coals (loc 3550 on x3063 and x3064): RFD-KingAwowogei ticks 4416-4421. A zombie
+   * walking in from the gap stops on 3064, then is walked four tiles on to 3060, a tile a tick, before the
+   * controls come back. The walls stand aside for that player alone while it happens.
+   */
+  const COAL_WALLS = [3063, 3064].flatMap((x) => [5484, 5485, 5486].map((y) => [x, y]));
+  const COAL_CROSSING = new WeakSet();
+  function crossAwowogeiCoals({ player, previous, location }) {
+    if (!previous || !location || COAL_CROSSING.has(player) || location.getZ() !== 0 || location.getX() !== 3064
+      || previous.getX() !== 3065 || location.getY() < 5484 || location.getY() > 5486
+      || !inZone(player, AWOWOGEI_HOT_COAL_ROOM) || !(awowogeiState(player) & 1024)
+      || !equippedMonkey(player, ZOMBIE_GREEGREE_IDS)) return;
+    const { Location, ObjectManager, TaskManager, CountdownTask } = api.core;
+    const walls = COAL_WALLS.map(([x, y]) => new Location(x, y, 0));
+    COAL_CROSSING.add(player);
+    for (const at of walls) ObjectManager.hideMapObjectFor(player, COAL_WALL, at);
+    const movement = player.getMovementQueue();
+    movement.reset().setBlockMovement(true);
+    const release = () => {
+      for (const at of walls) ObjectManager.showMapObjectFor(player, COAL_WALL, at);
+      movement.setBlockMovement(false);
+      COAL_CROSSING.delete(player);
+    };
+    let steps = 0;
+    const step = () => {
+      if (player.isRegistered?.() === false || !inZone(player, AWOWOGEI_HOT_COAL_ROOM)) return release();
+      if (steps++ === 4) return release();
+      movement.stepWhileHeld(-1, 0);
+      TaskManager.submit(new CountdownTask(walls, 1, step));
+    };
+    step();
+  }
+
   function handleAwowogeiSnakePit(event) {
     const { player, objectId } = event;
     if (stage(player) < STAGE_OPENING_COMPLETE || hasFlag(player, 128)) return false;
     const option = event.definition?.getActions?.()?.[event.clickType - 1];
     if (objectId === ObjectIdentifiers.PIT_3 && option === "Enter") {
       event.handled = true;
-      moveTo(player, 3019, 5485, 0);
-      player.sendMessage("You climb down into the snake pit on Crash Island.");
+      // RFD-KingAwowogei ticks 3817-3821: the warning menu, then the pit at 3023,5488.
+      require("../QuestRuntime").startTranscript(api, player, NpcIdentifiers.BIG_SNAKE, AWOWOGEI_PAGE, "ape-atoll-snake-dungeon",
+        (steps) => JSON.parse(JSON.stringify(steps).replace(/\{"type":"action","text":"The player enters the dungeon\.","id":"4To5Fe"\}/,
+          '{"type":"action","action":"recipe-for-disaster:awowogei-snake-pit"}')));
       return true;
     }
     if (objectId === ObjectIdentifiers.ROPE_21 && ["Climb", "Climb-up"].includes(option)
       && inZone(player, AWOWOGEI_SNAKE_HOLE)) {
       event.handled = true;
       // Ladders' rope climb: the climb-up animation, then the move a cycle later.
+      // Tick 3960: out on the click, at 2922,2720, with a box.
       api.emitCustomEvent("ladders:climbUp", {
         player,
-        destination: new api.core.Location(2922, 2722, 0),
-        onArrival: () => player.sendMessage("You climb up the rope and out of the snake pit."),
+        destination: new api.core.Location(2922, 2720, 0),
+        onArrival: () => statementBox(player, "You climb up the rope and out of the pit."),
       });
       return true;
     }
@@ -4634,22 +4657,259 @@ module.exports = function registerRecipeForDisasterQuest(api) {
       definition: request.object?.getDefinition?.(), handled: false };
     if (handleAwowogeiSnakePit(event)) request.handled = true;
   }
+  /** "Yes, I'm as hard as nails.": into the pit (tick 3821). */
+  function handleAwowogeiAction(action) {
+    if (action.action !== "recipe-for-disaster:awowogei-snake-pit" || !action.player) return;
+    action.handled = true;
+    moveTo(action.player, 3023, 5488, 0);
+  }
 
+  /**
+   * The finish's stage direction "The screen fades to black." (RFD-KingAwowogei ticks 4509-4516):
+   * the fade goes out on the continue, comes back in 3 ticks later and the next line shows 3 ticks
+   * after that. Message steps show as boxes.
+   */
+  function handleAwowogeiFinishAction(action) {
+    const player = action.player;
+    const onPage = action.playing?.page === AWOWOGEI_PAGE || action.pages?.some?.(({ page }) => page === AWOWOGEI_PAGE);
+    if (!player || !onPage) return;
+    // Every message step on the page is a box live (ticks 641-686, 4496), not a chat line.
+    if (action.kind === "message" && !action.box) {
+      action.box = { statement: true };
+      return;
+    }
+    if (action.stepId !== "76GU7H") return;
+    action.handled = true;
+    action.wait = (resume) => {
+      AllFreed.fade(player, true);
+      AllFreed.later(player, 3, () => {
+        AllFreed.fade(player, false);
+        AllFreed.later(player, 3, resume);
+      });
+    };
+  }
+
+  /** Lines the all-freed scene holds in the chatbox, with no "Click here to continue". */
+  function allFreedHeld(player, show) {
+    const { ActionDialogue, DialogueChainBuilder } = api.core;
+    player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new ActionDialogue(0, { execute: show }, true)));
+  }
+  function allFreedNpcLine(scene, npc, npcId, name, text, expression, overheads = []) {
+    allFreedHeld(scene.owner, () => new api.core.NpcDialogue(0, npcId, text, name, expression).sendHeld(scene.owner));
+    overheads.forEach((words, index) => index === 0 ? npc?.forceChat(words) : AllFreed.later(scene, index * 5, () => npc?.forceChat(words)));
+  }
+  function allFreedPlayerLine(player, text, expression) {
+    allFreedHeld(player, () => {
+      api.core.PlayerDialogue.send(player, text, expression);
+      const continueUid = (217 << 16) | 5;
+      player.getPacketSender().sendString("", continueUid).sendInterfaceFlagsRange(continueUid, -1, -1, 0);
+    });
+  }
+  function allFreedCamera(player, move, look, rate, lookRate = rate) {
+    const sender = player.getPacketSender();
+    if (move) sender.sendCameraMoveTo(move[0], move[1], move[2], { rate, rate2: rate });
+    if (look) sender.sendCameraLookAt(look[0], look[1], look[2], { rate: lookRate, rate2: lookRate });
+  }
+  function allFreedAnim(mobile, id, delay = 0) {
+    mobile?.performAnimation(new api.core.Animation(id, delay));
+  }
+
+  /**
+   * The last council member's scroll closes on Aris restarting time (RFD-KingAwowogei ticks 4532-4632,
+   * the eighth rescue): the Culinaromancer wakes, opens his portal and leaves, and the player is put in
+   * Lumbridge Castle. Ticks below count from the scroll's close (4532). The first half plays in the
+   * frozen copy of the room (this room 24 tiles north), the second in the cache's own room (the same
+   * tiles here).
+   */
+  const ALL_FREED_EXIT = { x: 3211, y: 3223, z: 0 };
+  const ALL_FREED_STARTING = new WeakSet();
+  function handleAllFreedAction(action) {
+    if (action.action !== "recipe-for-disaster:all-freed" || !action.player) return;
+    action.handled = true;
+    action.end = true;
+    startAllFreed(action.player);
+  }
+  function startAllFreed(player) {
+    if (AllFreed.get(player) || ALL_FREED_STARTING.has(player)) return;
+    const sender = player.getPacketSender();
+    ALL_FREED_STARTING.add(player);
+    player.setAttribute(ALL_FREED_EXIT_ATTRIBUTE, [ALL_FREED_EXIT.x, ALL_FREED_EXIT.y, ALL_FREED_EXIT.z]);
+    AllFreed.controls(player, true, true);
+    AllFreed.hold(player);
+    AllFreed.fade(player, true);
+    AllFreed.later(player, 3, () => {
+      ALL_FREED_STARTING.delete(player);
+      if (!inZone(player, DINING_DIMENSION)) {
+        // Moved on before the scene opened (a teleport, a death): hand everything back where they are.
+        player.setAttribute(ALL_FREED_EXIT_ATTRIBUTE, null);
+        AllFreed.fade(player, false);
+        AllFreed.controls(player, false);
+        closeAllFreedChat(player);
+        return;
+      }
+      for (const npc of COUNCIL_BY_PLAYER.get(player) ?? []) api.removeNpc(npc);
+      COUNCIL_BY_PLAYER.delete(player);
+      const scene = AllFreed.open(player, "recipe-for-disaster-all-freed", [[1855, 1870, 5338, 5358, 0]]);
+      scene.finished = false;
+      AllFreed.controls(player, true, true);
+      AllFreed.hideTabs(player);
+      AllFreed.hold(player);
+      moveTo(player, 1866, 5349, 0);
+      let aris = AllFreed.actor(scene, NpcIdentifiers.ARIS_3, [1866, 5351, 0], [1866, 5350]);
+      const frozen = AllFreed.actor(scene, NpcIdentifiers.CULINAROMANCER_2, [FEAST_HEAD[0], FEAST_HEAD[1], 0], [1863, 5342]);
+      let culinaromancer = null;
+      const at = (tick, run) => AllFreed.later(scene, tick - 3, run);
+      at(4, () => allFreedCamera(player, [1862, 5346, 300], [1866, 5350, 300], 232));
+      at(5, () => {
+        AllFreed.fade(player, false);
+        allFreedCamera(player, [1861, 5350, 300], null, 1);
+        allFreedNpcLine(scene, aris, NpcIdentifiers.ARIS_3, "Aris",
+          "Now you've freed them all, I'll restart time so you can<br>deal with the culinaromancer.", 591,
+          ["Now you've freed them all,", "I'll restart time so you can", "deal with the", "culinaromancer."]);
+      });
+      at(25, () => {
+        allFreedPlayerLine(player, "If you're sure...", 592);
+        player.forceChat("If you're sure...");
+      });
+      at(29, () => AllFreed.walk(aris, [1865, 5350, 0]));
+      at(30, () => allFreedCamera(player, [1863, 5353, 375], [1863, 5341, 300], 232));
+      at(31, () => {
+        aris?.forceChat("TEMPUS PROCEDIT!");
+        allFreedAnim(aris, 710);
+        sender.sendSound(152, 1, 0);
+      });
+      at(32, () => {
+        allFreedNpcLine(scene, aris, NpcIdentifiers.ARIS_3, "Aris", "TEMPUS PROCEDIT!", 614);
+        allFreedCamera(player, [1863, 5345, 375], null, 4);
+      });
+      at(35, () => {
+        AllFreed.hold(player);
+        AllFreed.fade(player, true, 15, 255, 0xffffff);
+        sender.sendSound(1039, 1, 0);
+      });
+      at(37, () => {
+        moveTo(player, 1866, 5349, 0);
+        AllFreed.removeActor(scene, aris);
+        AllFreed.removeActor(scene, frozen);
+        hideFrozenRoom(player);
+        aris = AllFreed.actor(scene, NpcIdentifiers.ARIS_3, [1865, 5344, 0], [1864, 5343]);
+        culinaromancer = AllFreed.actor(scene, NpcIdentifiers.CULINAROMANCER, [FEAST_HEAD[0], FEAST_HEAD[1], 0], [1863, 5342]);
+        allFreedAnim(culinaromancer, 3364);
+        AllFreed.loc(scene, { id: ObjectIdentifiers.CHAIR_56, x: 1863, y: 5352 }, 0);
+        sender.sendCameraReset();
+      });
+      at(38, () => allFreedCamera(player, [1863, 5345, 300], [1863, 5341, 300], 232));
+      at(39, () => {
+        AllFreed.fade(player, false, 50, 255, 0xffffff);
+        sender.sendSound(1039, 1, 0);
+      });
+      at(41, () => {
+        culinaromancer?.performGraphic(new api.core.Graphic(245, 0, 124));
+        allFreedAnim(culinaromancer, 3366);
+        sender.sendSound(2727, 1, 0);
+      });
+      at(42, () => allFreedNpcLine(scene, culinaromancer, NpcIdentifiers.CULINAROMANCER, "Culinaromancer", "What was that?", 575, ["What was that?"]));
+      at(46, () => {
+        allFreedNpcLine(scene, aris, NpcIdentifiers.ARIS_3, "Aris", "We have broken your feeble spell! Begone!", 606,
+          ["We have broken your", "feeble spell! Begone!"]);
+        allFreedAnim(culinaromancer, -1);
+        allFreedCamera(player, [1862, 5347, 300], [1865, 5343, 300], 232);
+      });
+      at(56, () => {
+        allFreedNpcLine(scene, culinaromancer, NpcIdentifiers.CULINAROMANCER, "Culinaromancer", "You DARED to meddle?", 614, ["You DARED to meddle?"]);
+        allFreedAnim(culinaromancer, 859, 30);
+        allFreedCamera(player, null, [1863, 5345, 300], 3);
+      });
+      at(61, () => allFreedNpcLine(scene, culinaromancer, NpcIdentifiers.CULINAROMANCER, "Culinaromancer",
+        "But you cannot defeat me! I'LL BE BACK!", 606, ["But you cannot defeat me!", "I'LL BE BACK!"]));
+      at(71, () => {
+        allFreedAnim(culinaromancer, 714);
+        AllFreed.loc(scene, { id: ObjectIdentifiers.PORTAL_37, x: FEAST_HEAD[0], y: FEAST_HEAD[1] }, 0);
+        allFreedCamera(player, [1862, 5344, 300], null, 2);
+        sender.sendSoundEffect(1595, 3, 0, 1);
+      });
+      at(72, () => AllFreed.walk(aris, [1866, 5347, 0]));
+      at(74, () => {
+        AllFreed.removeActor(scene, culinaromancer);
+        allFreedCamera(player, [1862, 5348, 300], [1866, 5348, 300], 232);
+        allFreedPlayerLine(player, "Hooray - he's gone!", 567);
+      });
+      at(78, () => allFreedNpcLine(scene, aris, NpcIdentifiers.ARIS_3, "Aris",
+        "One day he'll return. You must go through the portal<br>and finish him off.", 612,
+        ["One day he'll return. You", "must go through the portal", "and finish him off."]));
+      at(93, () => {
+        AllFreed.hold(player);
+        AllFreed.fade(player, true);
+      });
+      at(96, () => {
+        scene.finished = true;
+        player.setAttribute(ALL_FREED_EXIT_ATTRIBUTE, null);
+        AllFreed.end(player, false, { release: false });
+        moveTo(player, ALL_FREED_EXIT.x, ALL_FREED_EXIT.y, ALL_FREED_EXIT.z);
+        AllFreed.hold(player);
+        AllFreed.later(player, 4, () => {
+          AllFreed.fade(player, false);
+          AllFreed.controls(player, false);
+          sender.sendCameraReset();
+          AllFreed.restoreTabs(player);
+          closeAllFreedChat(player);
+        });
+      });
+    });
+  }
+  function closeAllFreedChat(player) {
+    player.getPacketSender().sendInterfaceRemoval();
+    player.getDialogueManager().reset();
+  }
+  /** A scene cut short (a logout, a death) still leaves the player where the scene ends. */
+  function allFreedEnded(player, scene, logout) {
+    if (scene.finished) return;
+    AllFreed.closeFade(player);
+    AllFreed.restoreTabs(player);
+    // A logout keeps the exit attribute: the login puts the player there (recoverAwowogei).
+    if (logout) return;
+    player.setAttribute(ALL_FREED_EXIT_ATTRIBUTE, null);
+    closeAllFreedChat(player);
+    moveTo(player, ALL_FREED_EXIT.x, ALL_FREED_EXIT.y, ALL_FREED_EXIT.z);
+  }
+  /**
+   * On login: a snake left on the hot rock by a logout comes back raw, and a player saved during the
+   * all-freed scene (a logout, or the server stopping) stands at its exit.
+   */
+  function recoverAwowogei(player) {
+    if (player.getAttribute(AWOWOGEI_COOKING_ATTRIBUTE)) {
+      player.setAttribute(AWOWOGEI_COOKING_ATTRIBUTE, null);
+      const { Item, ItemOnGroundManager } = api.core;
+      if (hasSpace(player)) player.getInventory().adds(ItemIdentifiers.RAW_STUFFED_SNAKE, 1);
+      else ItemOnGroundManager.registerLocation(player, new Item(ItemIdentifiers.RAW_STUFFED_SNAKE, 1), player.getLocation());
+    }
+    const exit = player.getAttribute(ALL_FREED_EXIT_ATTRIBUTE);
+    if (Array.isArray(exit) && !AllFreed.get(player)) {
+      player.setAttribute(ALL_FREED_EXIT_ATTRIBUTE, null);
+      player.moveTo(new api.core.Location(...exit));
+    }
+  }
+
+  function statementBox(player, text) {
+    const { DialogueChainBuilder, StatementDialogue } = api.core;
+    player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new StatementDialogue(0, text)));
+  }
+
+
+  /**
+   * RFD-KingAwowogei ticks 3884, 3956: once the monkeys have told the recipe, every big snake killed
+   * drops a snake corpse at its feet, and the first sets hundred_ilm_snake. Before, bones only (Wiki).
+   */
   function handleBigSnakeDeath(event) {
     const player = event?.killer?.isPlayer?.() ? event.killer : null;
     if (!player || event.npcId !== NpcIdentifiers.BIG_SNAKE || stage(player) < STAGE_OPENING_COMPLETE
-      || hasFlag(player, 128)) return;
-    player.setAttribute(AWOWOGEI_STATE_ATTRIBUTE, awowogeiState(player) | AWOWOGEI_SNAKE_FOUND);
-    // A spare corpse must not erase filling already consumed by an owned corpse.
-    // Only replacement of a lost corpse starts preparation again.
+      || hasFlag(player, 128) || awowogeiQuestStage(player) < 20) return;
+    // An old save's half-stuffed corpse that is gone no longer counts its filling (see the stuffing).
     if (!owns(player, ItemIdentifiers.SNAKE_CORPSE)) player.setAttribute(AWOWOGEI_STUFFING_ATTRIBUTE, 0);
-    syncAwowogeiQuestVarbits(player);
-    if (hasSpace(player)) player.getInventory().adds(ItemIdentifiers.SNAKE_CORPSE, 1);
-    else {
-      const { ItemOnGroundManager, Item } = api.core;
-      ItemOnGroundManager.registerLocation(player, new Item(ItemIdentifiers.SNAKE_CORPSE, 1), player.getLocation());
-    }
-    if (awowogeiQuestStage(player) >= 15) setAwowogeiStage(player, 20);
+    setAwowogeiBits(player, AWOWOGEI_SNAKE_FOUND);
+    const { ItemOnGroundManager, Item } = api.core;
+    const at = event.npc?.getLocation?.() ?? player.getLocation();
+    ItemOnGroundManager.registerLocation(player, new Item(ItemIdentifiers.SNAKE_CORPSE, 1), at);
   }
 
   function refuseHotCake(event) {
@@ -4684,6 +4944,7 @@ module.exports = function registerRecipeForDisasterQuest(api) {
       Feast.cancel(player);
       hideFrozenRoom(player);
       KKlik.logout(player);
+      Culinaromancer.logout(player);
     }
   }
 
@@ -4734,6 +4995,7 @@ module.exports = function registerRecipeForDisasterQuest(api) {
       }
       return ["Aris has protected the council from the Culinaromancer by freezing time.", "", `I still need to free ${remaining} council member${remaining === 1 ? "" : "s"}. I should inspect the guests in the dining room to learn how to help them.`];
     }
+    if (canBeginFinale(player)) return portalJournal();
     const lines = ["<str>I freed all eight members of the Lumbridge council.</str>", ""];
     if (!canBeginFinale(player)) {
       lines.push("Before I can follow the Culinaromancer through the portal, I need:");
@@ -4742,16 +5004,39 @@ module.exports = function registerRecipeForDisasterQuest(api) {
       if (!completedQuest(player, "horror_from_the_deep")) lines.push("<col=800000>Horror from the Deep completed</col>");
       return lines;
     }
-    if (player.getAttribute(FINAL_BOSS_DEFEATED_ATTRIBUTE)) {
-      lines.push("I defeated the Culinaromancer. I should speak to Aris to finish the quest.");
-    } else {
-      if (!player.getAttribute(FINAL_FIGHT_ATTRIBUTE)) lines.push("I should speak to Aris in the dining room about the Culinaromancer.");
-      lines.push("I must follow the Culinaromancer through the portal and defeat him once and for all.");
-    }
     return lines;
   }
 
+  /** RFD-Finish tick 354: the journal as live writes it from the council's rescue until the quest is done. */
+  function portalJournal() {
+    return Object.assign([
+      "<str>I spoke to the Cook in Lumbridge, who asked for my help again",
+      "<str>in preparing a feast for some very important visitors to the",
+      "<str>castle.",
+      "<str>He needed a 'Dirty Blast', some greenman's ale, a rotten",
+      "<str>tomato and an eye of newt for the feast.",
+      "<str>I brought all of the ingredients to him, and he rewarded me",
+      "<str>with some cooking experience!",
+      "<str>Intrigued by his description of the Centennial feast, I entered",
+      "<str>the dining room, where an evil magician from the past",
+      "<str>appeared, and threatened to kill the entire council!",
+      "",
+      "<str>Luckily, Aris from Varrock showed up in the nick of time, and",
+      "<str>cast a spell to freeze him in his tracks, giving me the time to",
+      "<str>hunt down some special recipes that would protect the council",
+      "<str>members from his magic.",
+      "<str>With the council members immune to his magic, Aris removed",
+      "<str>her time spell, so that I could defeat the Culinaromancer once",
+      "<str>and for all.",
+      "<str>Before I could attack him though, he jumped into a magic",
+      "<str>portal and escaped!",
+      "@qj_normal@I should follow the @qj_highlight@Culinaromancer@qj_normal@ into the @qj_highlight@portal@qj_normal@ and put an",
+      "@qj_highlight@@qj_normal@end to his schemes once and for all!",
+    ], { wrapped: true });
+  }
+
   function councilJournal(player) {
+    if (flags(player) === ALL_RESCUES && canBeginFinale(player)) return portalJournal();
     const guidance = finaleJournal(player);
     if (player.getAttribute(FEAST_PENDING_ATTRIBUTE) && !quest.isComplete(player)) return guidance;
     // Informational progress, not the retail interactive member selector (CS2
@@ -4825,6 +5110,41 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     return lines;
   }
 
+  /**
+   * King Awowogei's journal as live writes it (RFD-KingAwowogei tick 4229, at stage 20 with all three
+   * ingredients found): each step done is struck, then the recipe and its ingredients. Live's lines for
+   * the other stages were not recorded, so those (marked) are ours.
+   */
+  function awowogeiJournal(player) {
+    const progress = awowogeiQuestStage(player);
+    const state = awowogeiState(player);
+    const lines = [];
+    // Live writes @qj_normal@ / @qj_highlight@; they are sent as the navy and dark red they stand for.
+    const step = (done, ...text) => lines.push(...text.map((value) => done ? `<str>${value}` : value));
+    if (progress < 5) {
+      step(false, "I need to inspect King Awowogei in the Lumbridge Castle", "Dining room."); // ours
+      return lines;
+    }
+    step(progress >= 10, "Aris has told me to find the King Awowogei and find out his", "favourite food.");
+    if (progress >= 10) step(progress >= 20, "King Awowogei will not tell me his favourite food. He mentioned", "that three Monkeys know.");
+    if (progress >= 20) {
+      lines.push("<col=800000>Mizaru, Kikazaru & Iwazaru</col> said I need to prepare a Giant",
+        "Snake, stuffed with a Banana and Monkey nut paste.", "The ingredients I need are:");
+      const got = progress >= 30;
+      for (const [flag, name] of [[AWOWOGEI_RED_TREE_FOUND, "1 Red Banana"], [AWOWOGEI_TCHIKI_TAKEN, "Tchiki Monkey Nuts"],
+        [AWOWOGEI_SNAKE_FOUND, "Giant Snake"]]) {
+        lines.push(got || state & flag ? `<str>${name}` : `<col=800000>${name}`); // unstruck colour ours
+      }
+    }
+    if (progress >= 50) lines.push("<str>I freed King Awowogei with a roasted stuffed snake.", "", "<col=ff0000>QUEST COMPLETE!</col>"); // ours
+    else if (progress >= 40) step(false, "I need to use the cooked stuffed snake on King", "Awowogei in the dining room."); // ours
+    else if (progress >= 30 && !owns(player, ItemIdentifiers.RAW_STUFFED_SNAKE) && !player.getAttribute(AWOWOGEI_COOKING_ATTRIBUTE)) {
+      // After a burn (or a lost snake) with none left to cook: another has to be stuffed. Ours.
+      step(false, "I need to stuff another Giant Snake with a sliced Red", "Banana and Tchiki Monkey nut paste.");
+    } else if (progress >= 30) step(false, "I need to cook the stuffed snake on the hot rocks in", "the Ape Atoll dungeon."); // ours
+    return lines;
+  }
+
   function amikJournalDetails(player) {
     if (has(player, ItemIdentifiers.BRULEE_SUPREME)) return ["I need to use the creme brulee supreme on Sir Amik Varze in the dining room."];
     if (has(player, ItemIdentifiers.BRULEE_3)) return ["My brulee is ready to flambe. I need to rub a dragon token and ask the dragon to help."];
@@ -4890,6 +5210,7 @@ module.exports = function registerRecipeForDisasterQuest(api) {
       if (stage(player) < STAGE_OPENING_COMPLETE) return ["I must help the Cook prepare the banquet before I can rescue the council members."];
       if (player.getAttribute(FEAST_PENDING_ATTRIBUTE)) return ["I should enter the dining room in Lumbridge Castle to attend the banquet."];
       if (child === "Mountain Dwarf") return dwarfJournal(player);
+      if (child === "King Awowogei") return awowogeiJournal(player);
       const progress = readStage(player);
       if (child === "Lumbridge Guide" && progress >= 1) return guideJournal(player);
       const steps = rescueJournals[child];
@@ -4933,6 +5254,7 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     GoblinCook.recover(player);
     KKlik.recover(player);
     migrateAmikSave(player);
+    recoverAwowogei(player);
     if (player.getAttribute(FEAST_PENDING_ATTRIBUTE) && inZone(player, DINING_DIMENSION) && !Feast.get(player)) {
       moveTo(player, DINING_EXIT.x, DINING_EXIT.y, DINING_EXIT.z);
     }
@@ -4941,12 +5263,7 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     syncRescueQuestVarbits(player);
     startDwarfSobering(player);
     spawnCouncil(player);
-    if (canBeginFinale(player)) ensureEntryPortal();
-    const wave = Number(player.getAttribute(FINAL_FIGHT_ATTRIBUTE)) || 0;
-    const location = player.getLocation?.();
-    if (wave > 0 && location?.getX?.() === FINAL_ROOM.x && location?.getY?.() === FINAL_ROOM.y
-      && location?.getZ?.() === FINAL_ROOM.z && canBeginFinale(player)
-      && !ACTIVE_FINAL_NPC_BY_PLAYER.get(player)) spawnCulinaromancer(player, wave);
+    Culinaromancer.recover(player);
   }
 
   api.persistAttribute(FLAGS_ATTRIBUTE);
@@ -4976,6 +5293,8 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   api.persistAttribute(SKRACH_PROGRESS_ATTRIBUTE, 0);
   api.persistAttribute(AWOWOGEI_STATE_ATTRIBUTE);
   api.persistAttribute(AWOWOGEI_STAGE_ATTRIBUTE, 0);
+  api.persistAttribute(AWOWOGEI_COOKING_ATTRIBUTE, null);
+  api.persistAttribute(ALL_FREED_EXIT_ATTRIBUTE, null);
   api.persistAttribute(AWOWOGEI_STUFFING_ATTRIBUTE, 0);
   api.persistAttribute(AMIK_STATE_ATTRIBUTE);
   api.persistAttribute(AMIK_STAGE_ATTRIBUTE, 0);
@@ -4999,6 +5318,10 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     rewardItemId: ItemIdentifiers.ANTIQUE_LAMP_3,
     rewardItemLabel: "Antique lamp (20,000 XP in a skill of level 50 or higher)",
     otherRewards: ["Access to the Culinaromancer's Chest", "Ability to buy Barrows gloves"],
+    // RFD-Finish tick 2378: the lamp at zoom 400 and 77,128, and live's four lines.
+    rewardText: ["1 Quest Point", "An Antique Lamp", "Full Culinaromancer's", "Chest Access"],
+    scrollItemZoom: 400,
+    scrollItemPosition: [77, 128],
     buildJournal,
   });
 
@@ -5012,6 +5335,9 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   api.onCustomEvent("npc-drops:quest-item", handleAmikQuestItemDrop);
   api.onCustomEvent("npc-dialogue:action", KKlik.handleAction);
   api.onCustomEvent("npc-dialogue:action", handleDaveScrollAction);
+  api.onCustomEvent("npc-dialogue:action", handleAwowogeiAction);
+  api.onCustomEvent("npc-dialogue:action", handleAwowogeiFinishAction);
+  api.onCustomEvent("npc-dialogue:action", handleAllFreedAction);
   api.onCustomEvent("npc-dialogue:action", handleAction);
   api.onCustomEvent("npc-dialogue:line", KKlik.handleLine);
   api.onCustomEvent("gravestones:grave-location", KKlik.graveAtRubTile);
@@ -5056,7 +5382,6 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   api.onItemAction("Antique lamp", { Rub: handleLampRub });
   api.onItemAction("Dragon token", { Rub: handleDragonToken });
   api.onItemAction("Spicy stew", { Smell: handleDaveStewSmell });
-  api.onNpcDeath(handleNpcDeath);
   api.onNpcDeath(handlePirateCrabDeath);
   api.onCustomEvent("food:confirm", confirmFishcakeEat);
   api.onCustomEvent("player:died", handlePirateDied);
@@ -5064,9 +5389,7 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   api.onGroundItemPickup(handleAmikPickup);
   api.onNpcDeath(handleBigSnakeDeath);
   api.onCanAttack(enforceFlambeedIceGloves);
-  api.onCombatHitResolved(applyKaramelMagicEffects);
   api.onPrayerDisabled(disableFinalRoomPrayers);
-  api.onPlayerDeath(handleFinalRoomDeath);
   api.onNpcDeath(coolCakeAfterIcefiend);
   api.onNpcInteraction("Murphy", { "Talk-to": handleMurphy });
   api.onNpcInteraction("Goblin Cook", { "Talk-to": handleGoblinCook });
@@ -5112,6 +5435,7 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   api.onCustomEvent("ladders:climb", claimSnakePitRope);
   api.onObjectRoute(routeRedBananaTree);
   api.onObjectRoute(routeAwowogeiDungeonExit);
+  api.onPlayerLocationChange(crossAwowogeiCoals);
   api.onObjectRoute(routeCulinaromancerChest);
   api.onCustomEvent("door:toggle", handleDiningDoors);
   api.onCustomEvent("player:world-input", holdFeastWorldInput);
@@ -5121,7 +5445,6 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   api.onCustomEvent("shop:sell-price", buybackCulinaromancerChest);
   api.onCanSpawnNpc(blockStaticDiningGuests);
   api.onObjectInteraction(handleAwowogeiKing);
-  api.onObjectInteraction("Portal", { Use: enterPortal, Enter: enterPortal, "Enter portal": enterPortal, "Pass-through": enterPortal });
   api.onCustomEvent("quest:stage-changed", handleStageChanged);
   api.onPlayerLogin(syncQuestState);
   api.onPlayerLogout(handleLogout);

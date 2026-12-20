@@ -261,6 +261,29 @@ test("each brewer is the Wiki's numbered brewer the capture heard, before and af
   }
 });
 
+test("Intimidate out of combat stops that swab attacking the player; mid-fight it does not work (Wiki Rum Deal, Zombie swab)", async (t) => {
+  const { CombatFactory, CanAttackResponse } = h.core;
+  const canAttack = (npc, player) => CombatFactory.canAttack(npc, CombatFactory.getMethod(npc), player, false, false);
+  const f = actor(t, { at: [2160, 5070, 0], stage: S.SEEDS });
+  const untouched = h.spawn(f, 620, [2160, 5071, 0]);
+
+  // Mid-fight: the insult plays, but the fight goes on and the swab is not spared.
+  const fighting = h.spawn(f, 619, [2161, 5070, 0]);
+  fighting.getCombat().attack(f.player);
+  assert.ok((await play(f, () => h.talk(f, fighting, 3))).length > 0, "the insult played");
+  assert.equal(fighting.getCombat().getTarget(), f.player, "the swab keeps fighting");
+  assert.equal(canAttack(fighting, f.player), CanAttackResponse.CAN_ATTACK, "an insult between attacks does not work");
+
+  // Out of combat: that swab never attacks the player again; a swab not intimidated still may.
+  fighting.getCombat().reset();
+  f.player.getCombat().reset();
+  assert.ok((await play(f, () => h.talk(f, fighting, 3))).length > 0, "the insult plays again once out of combat");
+  assert.notEqual(canAttack(fighting, f.player), CanAttackResponse.CAN_ATTACK, "an intimidated swab does not attack that player");
+  assert.equal(canAttack(untouched, f.player), CanAttackResponse.CAN_ATTACK, "only the intimidated swab is spared");
+  await play(f, () => h.talk(f, fighting, 3));
+  assert.ok(messages(f).includes("I don't think he will be causing any more trouble."), JSON.stringify(messages(f)));
+});
+
 // ------------------------------------------------------------------ The blindweed patch
 
 test("raking: a stage, a weed and 4 XP a swing, a swing every four ticks (ours: no misses), then the seed's line 3 ticks after it goes in (ticks 817-845)", async (t) => {

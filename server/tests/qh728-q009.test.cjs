@@ -1237,6 +1237,7 @@ test('a canister hit credits the crew before the death animation can be interrup
       isRegistered: () => true,
       isPlayer: () => false,
       isNpc: () => true,
+      getAsNpc() { return this; }, // HitQueue hands an NPC victim to ArceuusThralls.noteOwnerHit
       isUntargetable: () => false,
       decrementHealth(hit) {
         const lost = this.hp;

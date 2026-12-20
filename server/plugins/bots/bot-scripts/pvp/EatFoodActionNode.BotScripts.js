@@ -26,6 +26,25 @@ function findFoodSlots(items) {
     .filter((slot) => slot >= 0);
 }
 
+/**
+ * The biggest hit the bot has taken in the fight it is in, from its own hitpoints dropping between turns (the
+ * hitsplats a client sees on itself). Forgotten once nobody is fighting it.
+ */
+function noteHitTaken(state, currentHp, engaged) {
+  const pvp = state?.pvp;
+  if (!pvp) return 0;
+  const lastHp = Number(pvp.lastSeenHp);
+  pvp.lastSeenHp = currentHp;
+  if (!engaged) {
+    pvp.biggestHitTaken = 0;
+    return 0;
+  }
+  if (Number.isFinite(lastHp) && currentHp < lastHp) {
+    pvp.biggestHitTaken = Math.max(Number(pvp.biggestHitTaken ?? 0), lastHp - currentHp);
+  }
+  return Number(pvp.biggestHitTaken ?? 0);
+}
+
 class EatFoodActionNode {
   constructor(botStatesByName, api, options = {}) {
     this.botStatesByName = botStatesByName;
@@ -82,9 +101,13 @@ class EatFoodActionNode {
     // A one-tick bite was eaten last tick while still low, so the second half of a combo is due
     // now; the food timer has expired by this tick, which the pizza half's 1-tick delay allows.
     const followUp = isF2pPvp && state.pvp.f2pComboPending === true;
-    // Veteran and elite bots can react to imminent lethal hits; weaker tiers watch current HP.
+    // Veteran and elite bots can react to imminent lethal hits; weaker tiers watch current HP. A client
+    // cannot see the hits queued on it, so, as a player does, it eats while someone is attacking it and
+    // its hitpoints are no more than the biggest hit it has taken in this fight (it could be KO'd).
+    const attacker = S.read.attacker(player);
+    const biggestHit = noteHitTaken(state, currentHp, Boolean(attacker || S.read.target(player)));
     const tickEat = !isF2pPvp && Number(pvpProfile?.confidenceTier ?? 0) >= 3 &&
-      S.read.hitpoints(player) <= 0 &&
+      Boolean(attacker) && biggestHit > 0 && currentHp <= biggestHit &&
       Math.random() < Number(pvpProfile.tickEatChance ?? 0);
     // Leave a KO window for F2P finishers. A high-HP veteran otherwise skips the wait at nearly 36 HP.
     const criticalHp = Math.max(1, Math.ceil(maxHp * Math.max(0.1, lowHpRatio * 0.72)));
@@ -193,4 +216,5 @@ class EatFoodActionNode {
 module.exports = {
   EatFoodActionNode,
   computeEatThreshold,
+  noteHitTaken,
 };

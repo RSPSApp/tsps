@@ -44,8 +44,8 @@ the local corpus; the signpost lines match recordings 3229 and 3230 (rev 232) an
 
 Issue #7366, item 4. Tables, XP and tools from the OSRS Wiki Soil page. Training needs no exam;
 level 1 needs the first exam, leather gloves and boots; level 2 the second exam and a rock pick.
-The player's tile picks the dig. Plot bounds are the soil placed in the cache. No capture of a
-dig: timing and animation are the level 3 stand-ins.
+The player's tile picks the dig. Plot bounds are the soil placed in the cache. Level 1 timing and
+lines follow the soil recordings below; training and level 2 use the same timing.
 
 ## Museum displays follow-up · 2026-12-14
 
@@ -64,12 +64,22 @@ The existing quest-stage, carried/banked-talisman and expert-letter checks remai
 lost before Terry's hand-in can still be found again, including the
 [documented drop trick](https://oldschool.runescape.wiki/w/Ancient_talisman?oldid=15182682).
 
-The existing four-tick work delay, eight Mining XP, tools and two supported level 3 dig areas
-are unchanged. Rewards use the quest's existing inventory helper: what does not fit is left
+Eight Mining XP, tools and the two supported level 3 dig areas are unchanged. Rewards use the quest's existing inventory helper: what does not fit is left
 on the ground for the player, including the remainder of a full coin stack. This preserves
 server inventory behavior; no retail full-inventory capture or new digging timing is claimed.
 Training and level 1/2 digging, plot selection, signs, certificates and the blast are separate
 report items. This is a partial repair, not a resolution of the whole issue.
+
+## Soil timing and lines · 2026-12-19
+
+Rev 243 recordings 923406 and 923298 (level 1) and 923372, 920849, 923068 and 923152 (level 3)
+show 166 digs. The click says "You dig through the earth...", plays the trowel animation and
+gives the XP at once; the find arrives six ticks after the click, named by its own line ("You find
+an old tooth.", "You find some bones.", "You find nothing."). At a level 3 dig a find is followed
+by "You carefully clean your find with the specimen brush." Level 1 digs play `digsite_dig_trowel`
+(2376); level 3 digs play no sound. Finds no recording names (charcoal, cracked sample, broken
+glass, bowl, jug, pot, uncut jade and uncut opal) keep "You find something of interest.", and
+training and level 2 digs, which no recording shows, play no sound.
 
 ## Chemical chest follow-up · 2026-12-08
 
@@ -83,6 +93,24 @@ chest, then Search it. They cover a wrong or absent key, a key removed during ap
 unrelated chest and the existing close/reopen timer. No new full quest run or rendered-client
 check was performed. This fixes only item 5; the other reported items in #7366 remain outside
 this change.
+
+## Recorded game messages · 2026-12-19
+
+Recording 243/920849 (rev 243, a full quest run) supplies the lines main did not send, and
+243/923068, 243/923198 and 243/923372 (normal worlds) show the same. Terry takes the talisman,
+hands over the letter, sets the letter flag and says "The expert hands you a letter." on the
+Continue of his last talisman line (920849 tick 3469, 923068 tick 13770, 923372 tick 5387); a
+player who closes the chat sooner keeps the talisman and can show it again. Using the key on the
+chest says "You use the key in the chest." with `locked` (2402), then `human_openchest` (536) and
+`chest_open` (52) a tick later, and the chest opens with the key used up a tick after that
+(920849 ticks 3741-3743; the same in the other three). This replaces the retained key of the
+2026-12-08 follow-up, which had no recording; Doug hands over another key to anyone without one.
+Open on the closed chest is not in any recording and is unchanged. The three
+mixes say their two lines each ("You mix the nitrate powder into the liquid." / "It has produced
+a foul mixture.", "You mix the charcoal into the liquid." / "It has produced an even fouler
+mixture.", "You mix the root into the mixture." / "You produce a potentially explosive
+compound.") with `human_herbing_vial` (363), `sizzle` (2412) for the first two and `grind`
+(2608) for the last (ticks 3885, 3893, 3899).
 
 ## Runs
 

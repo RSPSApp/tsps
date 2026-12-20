@@ -276,12 +276,35 @@ test("the last task in a sea completes it: the sea's messages, bonus XP and rapi
     const at = messages.indexOf(`You have completed charting a sea: ${blue("Bay of Sarim")}`);
     assert.ok(at > 0, messages.join("\n"));
     assert.equal(messages[at - 1], `Ardent Ocean charting completion: ${blue("5/69")}`);
-    const rapids = sea.rapids ? [`Fully charting this sea has unlocked the use of some ${blue("rapids")} within it.`] : [];
-    assert.deepEqual(messages.slice(at + 1), [...rapids, `You are awarded an additional ${blue("190")} Sailing XP.`]);
+    assert.deepEqual(messages.slice(at + 1), [
+      `Fully charting this sea has unlocked the use of some ${blue("rapids")} within it.`,
+      `You are awarded an additional ${blue("190")} Sailing XP.`,
+    ]);
     assert.deepEqual(player.xp, [common.xpFor(last) + 190]);
     assert.equal(player.sent.filter(([key, id]) => key === "sendVarbit" && id === varbit("sailing_sea_bay_of_sarim_charting_complete")).length, 0, "sent as its varp word");
     const seaVarbit = CacheDefinitions.getVarbit(varbit("sailing_sea_bay_of_sarim_charting_complete"));
     assert.equal((player.varps.get(seaVarbit.baseVar) >>> seaVarbit.startBit) & 1, 1);
+  } finally {
+    leave(player);
+  }
+});
+
+test("every sea opens rapids but Backwater, Porth Gwenith and The Storm Tempor; oceans and groups none (rsprox 907-948, 3455, 3467, 3792)", () => {
+  const all = [...common.allSeas().values()];
+  const seas = all.filter((sea) => sea.type === 0);
+  assert.equal(seas.length, 70);
+  assert.deepEqual(seas.filter((sea) => !sea.rapids).map((sea) => sea.name).sort(), ["Backwater", "Porth Gwenith", "The Storm Tempor"]);
+  assert.deepEqual(all.filter((sea) => sea.type !== 0 && sea.rapids).map((sea) => sea.name), []);
+
+  const player = captain();
+  try {
+    const backwater = seas.find((sea) => sea.key === "backwater");
+    for (const spot of backwater.spots) common.complete(player, spot);
+    const messages = player.messages();
+    const at = messages.indexOf(`You have completed charting a sea: ${blue("Backwater")}`);
+    assert.ok(at > 0, messages.join("\n"));
+    assert.match(messages[at + 1], /^You are awarded an additional /);
+    assert.ok(!messages.some((line) => line.includes("unlocked the use of some")));
   } finally {
     leave(player);
   }
@@ -940,6 +963,27 @@ test("a drink crate: no crowbar, the drink, already holding one (rsprox 907, 948
     crateClick(player, "drink_crate_mango_gin");
     assert.equal(player.getInventory().getAmount(spot.item), 1);
     assert.match(dialogueTexts(player)[0], /The crate contains a bottle of captain clop's mango gin, but you don't take it as you already have one/);
+  } finally {
+    leave(player);
+  }
+});
+
+test("before Prying Times a drink crate points to Steve Beanie, crowbar or not (rsprox 3455)", () => {
+  const { Item } = require("../dist/game/model/Item");
+  const player = captain();
+  player.questsDone = new Set();
+  atTheHelm(player);
+  try {
+    for (const withCrowbar of [false, true]) {
+      if (withCrowbar) player.getInventory().add(new Item(ITEM_CROWBAR, 1), true);
+      player.chain = null;
+      const event = crateClick(player, "drink_crate_mango_gin");
+      assert.equal(event.handled, true);
+      const shown = JSON.stringify([...player.chain?.getDialogues?.().values?.() ?? []]) + JSON.stringify(player.sent.slice(-6));
+      assert.match(shown, /Steve Beanie on the Pandemonium might be able to help you with prying open crates\./);
+      assert.doesNotMatch(shown, /You require a crowbar/);
+      assert.equal(player.getInventory().getAmount(common.spotByKey("drink_crate_mango_gin").item), 0);
+    }
   } finally {
     leave(player);
   }

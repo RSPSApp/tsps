@@ -238,9 +238,14 @@ function seedsEnd(fight, special, last = null) {
 }
 /** Chant timeout (capture 3281, 2933): the souls still standing go quiet, fade (5542) and fly
  * into the boss: 2458 in the Shadow Realm, 2457 in the normal realm (3285: 21476, 3299: 15330). They leave three ticks later, with the result message and the
- * Strange Whisper naming the sets the player didn't finish. */
+ * Strange Whisper naming the sets the player didn't finish.
+ * rsprox 226/01703 (world 367, the quest fight, Shadow Realm, partial result): the timeout tick
+ * (16105) plays synths 7297, 7415 and 7312 (delay 76); the result tick (16108) puts the soul
+ * impact 2469 on the player in graphic slot 2 and plays area sound 7310 (range 15) at the boss
+ * centre. The normal-realm impact graphic has no normal-world recording, so none is sent there. */
 function soulsEnd(fight, special, result) {
   const target = Common.core.Projectile.centreOf(fight.boss);
+  Common.sounds(fight.player, Common.data.sounds.soulsTimeout);
   for (const soul of special.souls) {
     if (soul.dead || !soul.npc)
       continue;
@@ -256,6 +261,16 @@ function soulsEnd(fight, special, result) {
   const words = whisper.order.filter(group => !special.rewarded.has(group)).map(group => whisper.words[group]);
   fight.at(whisper.delayTicks, () => {
     fight.player.sendMessage(Common.data.messages[result]);
+    const impact = Common.data.graphics.soulImpact[realm(fight)];
+    if (impact)
+      fight.player.performGraphicInSlot(Common.data.graphics.soulImpact.slot, new Common.core.Graphic(impact));
+    // A failed chant also puts the impact on the Whisperer (no slot): rsprox 229/911000 tick 184 (normal world),
+    // the player's slot-2 2469 then the boss's 2469 after "You fail to disrupt the Whisperer's chant."
+    const failedBoss = Common.data.graphics.soulImpact.failedBoss;
+    if (result === 'soulsFailed' && failedBoss)
+      fight.boss.performGraphic(new Common.core.Graphic(failedBoss));
+    const [sound, range] = Common.data.sounds.soulImpactArea;
+    fight.player.getPacketSender().sendAreaSound(sound, target.getX(), target.getY(), target.getZ(), 1, 0, range);
     if (words.length)
       fight.player.getPacketSender().sendTypedMessage(Common.core.ChatType.NPC_SAY, `${whisper.from}| ${words.join(' ')}.`);
   }, true);

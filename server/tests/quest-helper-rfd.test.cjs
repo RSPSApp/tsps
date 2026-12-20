@@ -43,7 +43,7 @@ test('opening and finale eligibility follows server stages, rescue flags and pre
  for(const v of V.slice(1))assert.match(step({stage:0},v).id,/opening-required/);
  assert.match(step({flags:0},'FINALE').id,/final-rescues/);
  assert.match(step({flags:255,incomplete:['desert_treasure_i']},'FINALE').id,/requirements/);
- assert.match(step({flags:255},'FINALE').id,/final-aris/);
+ assert.match(step({flags:255},'FINALE').id,/final-enter/); // RFD-Finish: the portal is open once all eight are freed
 });
 test('all ten routes have actual targets and echo the bounded protocol',()=>{
  for(const v of V){const f=fixture({stage:v==='START'?1:4});const r=f.run(v);assert.equal(r.protocol,1);assert.equal(r.questKey,f.request.questKey);assert.equal(r.session,f.request.session);assert.equal(r.sequence,1);assert.ok(r.activeStep.text.length);assert.ok(r.activeStep.targets.every(t=>t.kind==='tile'||Number.isInteger(t.id)));assert.deepEqual(r.diagnostics,[]);}
@@ -79,6 +79,14 @@ test('Goblins preserve charcoal, every ingredient conversion and slop handover',
  const cases=[[{}, {},'goblin-charcoal'],[{'goblin-state':2},{},'goblin-bread'],[{'goblin-state':2},{SOGGY_BREAD:1},'goblin-orange'],[{'goblin-state':2},{SOGGY_BREAD:1,ORANGE_SLICES:1},'goblin-dye'],[{'goblin-state':2},{SOGGY_BREAD:1,DYED_ORANGE:1},'goblin-spice'],[{'goblin-state':2},{SOGGY_BREAD:1,DYED_ORANGE:1,SPICY_MAGGOTS:1},'goblin-slop'],[{}, {SLOP_OF_COMPROMISE:1},'rescue']];
  for(const[attrs,inventory,id]of cases)assert.ok(step({attrs,inventory},'WARTFACE_AND_BENTNOZE').id.includes(id));
 });
+test('Goblins accept ground charcoal in place of charcoal (Wiki: "Charcoal or ground charcoal")',()=>{
+ const s=step({inventory:{GROUND_CHARCOAL:1}},'WARTFACE_AND_BENTNOZE');
+ assert.equal(s.id,'goblin-charcoal');
+ const r=s.requirements.find(r=>r.name==='Charcoal or ground charcoal');
+ assert.ok(r&&r.met,JSON.stringify(s.requirements));
+ assert.ok(s.targets.some(t=>t.kind==='item'&&t.id===I.GROUND_CHARCOAL),JSON.stringify(s.targets));
+ assert.ok(!step({},'WARTFACE_AND_BENTNOZE').requirements.find(r=>r.name==='Charcoal or ground charcoal').met);
+});
 test('Pete follows Aris/Cook, Murphy, diving, hides, wire, crab and actual recipe stages',()=>{
  const cases=[[{}, {},'pete-aris'],[{'pirate-state':16},{},'pete-cook'],[{'pirate-state':17},{},'pete-gear'],[{'pirate-state':19},{},'pete-dive'],[{'pirate-state':23},{},'pete-kelp'],[{'pirate-state':23},{KELP:1},'pete-rocks'],[{'pirate-state':23},{KELP:1,ROCK_7:5},'pete-hides'],[{'pirate-state':23,'pirate-hides-given':5},{KELP:1,ROCK_7:5},'pete-wire'],[{'pirate-state':31,'pirate-hides-given':5},{KELP:1,ROCK_7:5},'pete-crab'],[{'pirate-state':31},{KELP:1,GIANT_CRAB_MEAT:1},'pete-surface'],[{'pirate-state':16}, {RAW_FISHCAKE:1},'pete-cook-cake']];
  for(const[attrs,inventory,id]of cases)assert.equal(step({attrs,inventory},'PIRATE_PETE').id,id);
@@ -104,14 +112,17 @@ test('Amik reads its actual Aris unlock and every server brulee recipe intermedi
  assert.match(step({},'SIR_AMIK_VARZE').id,/amik-aris/);
  for(const[item,id]of[['MILKY_MIXTURE','amik-cornflour'],['CORNFLOUR_MIXTURE','amik-vanilla'],['BRULEE','amik-egg'],['BRULEE_2','amik-cinnamon'],['BRULEE_3','amik-token'],['DRAGON_TOKEN','amik-milk']])assert.equal(step({attrs:{'amik-state':1},inventory:{[item]:1}},'SIR_AMIK_VARZE').id,id);
 });
-test('Awowogei covers recipe mask, three monkey talks, offerings, course, hole and cooking',()=>{
- for(const[bits,id]of[[0,'awowogei-king'],[72,'awowogei-monkeys'],[79,'awowogei-banana-offer'],[95,'awowogei-nuts-offer'],[127,'awowogei-snake']])assert.equal(step({attrs:{'awowogei-state':bits}},'MONKEY_AMBASSADOR').id,id);
- for(const[bits,inventory,id,location]of[[127,{SNAKE_CORPSE:1},'awowogei-filling-choice'],[127,{SNAKE_CORPSE:1,RED_BANANA:1},'awowogei-slice'],[383,{SNAKE_CORPSE:1},'awowogei-hole'],[895,{SNAKE_CORPSE:1},'awowogei-nuts',[3020,5457,0]],[127,{RAW_STUFFED_SNAKE:1},'awowogei-dungeon'],[1151,{RAW_STUFFED_SNAKE:1},'awowogei-cook',[3055,5484,0]]])assert.equal(step({attrs:{'awowogei-state':bits},inventory,location},'MONKEY_AMBASSADOR').id,id);
+// awowogei-state bits: 8 King refused, 4096 monkeys' briefing, 16 / 32 the banana / nut clues, 256 course rope, 1024 hot-coal room.
+const AWOWOGEI_CLUES=8|4096|16|32;
+test('Awowogei follows the King, one monkey talk, both clues, both fillings and cooking',()=>{
+ for(const[bits,id]of[[0,'awowogei-king'],[8,'awowogei-monkeys'],[8|4096,'awowogei-banana-offer'],[8|4096|16,'awowogei-nuts-offer'],[AWOWOGEI_CLUES,'awowogei-red-banana']])assert.equal(step({attrs:{'awowogei-state':bits}},'MONKEY_AMBASSADOR').id,id);
+ for(const[bits,inventory,id,location]of[[AWOWOGEI_CLUES,{RED_BANANA:1},'awowogei-rope'],[AWOWOGEI_CLUES|256,{RED_BANANA:1},'awowogei-hole'],[AWOWOGEI_CLUES|256,{RED_BANANA:1},'awowogei-nuts',[3020,5457,0]],[AWOWOGEI_CLUES,{RED_BANANA:1,TCHIKI_MONKEY_NUTS:1},'awowogei-snake'],[AWOWOGEI_CLUES,{RAW_STUFFED_SNAKE:1},'awowogei-dungeon'],[AWOWOGEI_CLUES|1024,{RAW_STUFFED_SNAKE:1},'awowogei-cook',[3055,5484,0]]])assert.equal(step({attrs:{'awowogei-state':bits},inventory,location},'MONKEY_AMBASSADOR').id,id);
 });
 test('finale follows actual persisted checkpoints and all six combat waves',()=>{
- assert.equal(step({flags:255,attrs:{'culinaromancer-wave':-1}},'FINALE').id,'final-enter');
- for(let wave=1;wave<=6;wave++)assert.equal(step({flags:255,attrs:{'culinaromancer-wave':wave},location:[1900,5355,2]},'FINALE').id,`final-wave-${wave}`);
- assert.equal(step({flags:255,attrs:{'culinaromancer-wave':3}},'FINALE').id,'final-resume');
+ for(const wave of[undefined,-1,0])assert.equal(step({flags:255,attrs:{'culinaromancer-wave':wave}},'FINALE').id,'final-enter');
+ for(let wave=1;wave<=6;wave++)assert.equal(step({flags:255,attrs:{'culinaromancer-wave':wave}},'FINALE').id,`final-wave-${wave}`);
+ // RFD-Finish: the live portal is the dining room's own loc 12354.
+ assert.ok(step({flags:255,attrs:{'culinaromancer-wave':3}},'FINALE').targets.some(t=>t.id===12354));
  assert.equal(step({flags:255,attrs:{'culinaromancer-defeated':true}},'FINALE').id,'final-claim');
 });
 test('cooling uses the real server item-on-dwarf interaction with ice gloves',()=>{
@@ -159,19 +170,17 @@ test('late recipes progress from real carried ingredients and equipped forms',()
  assert.equal(step({attrs:{'pirate-state':16},inventory:{GROUND_COD:1,GROUND_KELP:1,GROUND_GIANT_CRAB_MEAT:1,BREADCRUMBS:1}},'PIRATE_PETE').id,'pete-mix');
  assert.equal(step({attrs:{'amik-state':1},inventory:{BRULEE:1,EVIL_CHICKENS_EGG:1}},'SIR_AMIK_VARZE').id,'amik-add-egg');
  const flambe=step({attrs:{'amik-state':1},inventory:{BRULEE_3:1,DRAGON_TOKEN:1}},'SIR_AMIK_VARZE');assert.equal(flambe.id,'amik-flambe');assert.ok(flambe.requirements.some(r=>r.ids?.includes(I.ICE_GLOVES)&&!r.met));
- for(const[inventory,id]of[[{SNAKE_CORPSE:1,RED_BANANA:1,TCHIKI_MONKEY_NUTS:1},'awowogei-slice'],[{SNAKE_CORPSE:1,SLICED_RED_BANANA:1,TCHIKI_MONKEY_NUTS:1},'awowogei-stuff'],[{SNAKE_CORPSE:1,SLICED_RED_BANANA:1,TCHIKI_NUT_PASTE:1},'awowogei-stuff']])assert.equal(step({attrs:{'awowogei-state':127},inventory},'MONKEY_AMBASSADOR').id,id);
+ for(const[inventory,id]of[[{SNAKE_CORPSE:1,RED_BANANA:1,TCHIKI_MONKEY_NUTS:1},'awowogei-slice'],[{SNAKE_CORPSE:1,SLICED_RED_BANANA:1,TCHIKI_MONKEY_NUTS:1},'awowogei-grind'],[{SNAKE_CORPSE:1,SLICED_RED_BANANA:1,TCHIKI_NUT_PASTE:1},'awowogei-stuff']])assert.equal(step({attrs:{'awowogei-state':AWOWOGEI_CLUES},inventory},'MONKEY_AMBASSADOR').id,id);
 });
-test('either snake filling is sufficient without gathering the other',()=>{
- for(const filling of ['SLICED_RED_BANANA','TCHIKI_NUT_PASTE']){
-  const s=step({attrs:{'awowogei-state':127},inventory:{SNAKE_CORPSE:1,[filling]:1}},'MONKEY_AMBASSADOR');
-  assert.equal(s.id,'awowogei-stuff');assert.match(s.text.join(' '),/one filling|either filling/i);
-  assert.ok(s.targets.some(t=>t.id===I[filling]));
- }
- assert.match(step({attrs:{'awowogei-state':127},inventory:{SNAKE_CORPSE:1}},'MONKEY_AMBASSADOR').text.join(' '),/choose.*one/i);
- assert.equal(step({attrs:{'awowogei-state':127},inventory:{SNAKE_CORPSE:1,TCHIKI_MONKEY_NUTS:1}},'MONKEY_AMBASSADOR').id,'awowogei-grind');
- assert.equal(step({attrs:{'awowogei-state':127},inventory:{RAW_STUFFED_SNAKE:1}},'MONKEY_AMBASSADOR').id,'awowogei-dungeon');
+test('stuffing the snake needs both the sliced red banana and the nut paste (RFD-KingAwowogei tick 4253)',()=>{
+ const s=step({attrs:{'awowogei-state':AWOWOGEI_CLUES},inventory:{SNAKE_CORPSE:1,SLICED_RED_BANANA:1,TCHIKI_NUT_PASTE:1}},'MONKEY_AMBASSADOR');
+ assert.equal(s.id,'awowogei-stuff');for(const filling of ['SLICED_RED_BANANA','TCHIKI_NUT_PASTE'])assert.ok(s.targets.some(t=>t.id===I[filling]));
+ assert.equal(step({attrs:{'awowogei-state':AWOWOGEI_CLUES},inventory:{SNAKE_CORPSE:1,SLICED_RED_BANANA:1}},'MONKEY_AMBASSADOR').id,'awowogei-rope');
+ assert.equal(step({attrs:{'awowogei-state':AWOWOGEI_CLUES},inventory:{SNAKE_CORPSE:1,TCHIKI_NUT_PASTE:1}},'MONKEY_AMBASSADOR').id,'awowogei-red-banana');
+ assert.equal(step({attrs:{'awowogei-state':AWOWOGEI_CLUES},inventory:{SNAKE_CORPSE:1,SLICED_RED_BANANA:1,TCHIKI_MONKEY_NUTS:1}},'MONKEY_AMBASSADOR').id,'awowogei-grind');
+ assert.equal(step({attrs:{'awowogei-state':AWOWOGEI_CLUES},inventory:{RAW_STUFFED_SNAKE:1}},'MONKEY_AMBASSADOR').id,'awowogei-dungeon');
  assert.equal(step({attrs:{'awowogei-state':0},inventory:{RAW_STUFFED_SNAKE:1}},'MONKEY_AMBASSADOR').id,'awowogei-dungeon');
- assert.match(step({attrs:{'awowogei-state':127},inventory:{STUFFED_SNAKE:1}},'MONKEY_AMBASSADOR').id,/rescue/);
+ assert.match(step({attrs:{'awowogei-state':AWOWOGEI_CLUES},inventory:{STUFFED_SNAKE:1}},'MONKEY_AMBASSADOR').id,/rescue/);
 });
 test('factory resolves quest handles at evaluation after plugin registration completes',()=>{
  let available=[];const render=createRfdRenderer({core,getQuests:()=>available});const f=fixture({stage:5});

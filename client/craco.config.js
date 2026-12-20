@@ -26,6 +26,13 @@ const express = require("express");
 
 // This package IS the CRA app root (sibling of ../server and ../docs).
 const appRoot = __dirname;
+// Identify the client build in locally exported performance traces.
+if (!process.env.REACT_APP_PROFILE_BUILD) {
+    try {
+        process.env.REACT_APP_PROFILE_BUILD = execFileSync("git", ["rev-parse", "--short", "HEAD"],
+            { cwd: appRoot, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
+    } catch { /* Source archives can still supply REACT_APP_VERSION. */ }
+}
 paths.appPath = appRoot;
 paths.appSrc = appRoot;
 paths.appPublic = path.resolve(appRoot, "public");
@@ -252,6 +259,7 @@ module.exports = {
                 }
 
                 devServer.app.use(evalSourceMapMiddleware(devServer));
+                devServer.app.use("/plugin-preview", express.static(path.join(appRoot, ".plugin-preview")));
 
                 if (fs.existsSync(paths.proxySetup)) {
                     require(paths.proxySetup)(devServer.app);

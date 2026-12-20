@@ -155,7 +155,8 @@ const LEAVE_COMPONENT = 1;
 
 /**
  * Back after a logout: into the party's room if the raid is still on. If it isn't, a logout
- * mid-challenge loses the items as the wipe would have; anyone in the Archive goes to the lobby.
+ * mid-challenge loses the items as the wipe would have, unless that challenge was won since (the
+ * raid saved it as no longer a fall); anyone in the Archive goes to the lobby.
  */
 function returnAfterLogout({ player }) {
   const left = player.getAttribute(Raid.ATTR_LOGOUT);
@@ -200,6 +201,20 @@ function roomHoldsOn(event) {
   if (event.npc?.__tfaRoom?.holdsOn?.(event.npc)) event.preventDeath = true;
 }
 
+/**
+ * The rows of the room NPCs' imported drop tables (osrsreboxed-db npc-drops: Bork, the Smorks,
+ * Xarth, the Archive Guardian) are all conditional on the raid, which the generic roller cannot
+ * check: the Archive key comes only on the first Guardian kill after 100 completions, and
+ * Records.* drops it then; the bones and Infernal ashes go only to the fight's MVP (the Smorks' and
+ * Bork's also only for the second of the two to fall), a rule tsps has no measure for yet.
+ */
+const ROOM_OWNED_DROPS = [34658, 532, 526, 25778]; // Archive key, Big bones, Bones, Infernal ashes
+
+function roomOwnsDrops({ npc, context }) {
+  if (!npc?.__tfaRoom || !context?.handledItemIds) return;
+  for (const itemId of ROOM_OWNED_DROPS) context.handledItemIds.add(itemId);
+}
+
 function roomNpcDied(event) {
   event.npc?.__tfaRoom?.onNpcDeath?.(event.npc, event);
 }
@@ -220,6 +235,7 @@ module.exports = function registerRaid(api) {
   api.onNpcHitModify(roomModifiesHit);
   api.onNpcBeforeDeath(roomHoldsOn);
   api.onNpcDeath(roomNpcDied);
+  api.onCustomEvent("npc-drops:context", roomOwnsDrops);
 };
 
-Object.assign(module.exports, { ATTR_SKIP_WARNING, enterArchive, goIn, exitArchive, dieInArchive, spectateClick, returnAfterLogout });
+Object.assign(module.exports, { ATTR_SKIP_WARNING, ROOM_OWNED_DROPS, roomOwnsDrops, enterArchive, goIn, exitArchive, dieInArchive, spectateClick, returnAfterLogout });

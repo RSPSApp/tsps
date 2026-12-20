@@ -920,16 +920,21 @@ for (const name of ["Magic Stall", "Scimitar Stall"]) test(`Larcenist stall exce
   assert.equal(api.tasks.length, name === "Magic Stall" ? 2 : 1, "only Magic Stall retains automatic repeat");
 });
 
-test("Soul Harvest: dropped bones and ashes become soul shards in the inventory (while toggled), crops come as shards", () => {
+test("Soul Harvest: dropped bones and ashes become soul shards in the inventory (while toggled), crops give shards too", () => {
   const who = cases(SOUL_HARVEST);
   const drops = [{ itemId: I.BIG_BONES, amount: 1, noted: false }, { itemId: I.COINS, amount: 5, noted: false }, { itemId: I.VILE_ASHES, amount: 1, noted: false }];
   emit("npc-drops:generated", { player: who.relic, drops });
   assert.deepEqual(drops.map((drop) => drop.itemId), [I.COINS]);
   assert.equal(who.relic.getInventory().getAmount(I.SOUL_SHARD), 32, "12 for big bones, 20 for vile ashes");
   const pick = emit("farming:pick", { player: who.relic, itemId: I.POTATO, amount: 1, experience: 10, stored: 0 });
-  assert.deepEqual([pick.itemId, pick.amount], [I.SOUL_SHARD, 2]);
-  const next = emit("farming:pick", { player: who.relic, itemId: I.POTATO, amount: 1, experience: 1, stored: 0 });
-  assert.equal(next.stored, 1, "3 XP owed: no shard, no potato");
+  assert.deepEqual([pick.itemId, pick.amount, pick.stored], [I.POTATO, 1, 0], "the crop is still handed over");
+  const shards = () => who.relic.getInventory().getAmount(I.SOUL_SHARD);
+  emit("farming:harvested", { player: who.relic, itemId: I.POTATO, amount: 1, experience: 10 });
+  assert.equal(shards(), 34, "10 XP: two shards, 2 XP owed");
+  emit("farming:harvested", { player: who.relic, itemId: I.POTATO, amount: 1, experience: 1 });
+  assert.equal(shards(), 34, "3 XP owed: no shard yet");
+  emit("farming:harvested", { player: who.relic, itemId: I.POTATO, amount: 1, experience: 1 });
+  assert.equal(shards(), 35);
   toggle(who.relic, "league_relic_soul_harvest_toggle_bones");
   const kept = [{ itemId: I.BONES, amount: 1, noted: false }];
   emit("npc-drops:generated", { player: who.relic, drops: kept });
@@ -938,6 +943,8 @@ test("Soul Harvest: dropped bones and ashes become soul shards in the inventory 
     const list = [{ itemId: I.BIG_BONES, amount: 1, noted: false }];
     emit("npc-drops:generated", { player, drops: list });
     assert.equal(list[0].itemId, I.BIG_BONES);
+    emit("farming:harvested", { player, itemId: I.POTATO, amount: 1, experience: 10 });
+    assert.equal(player.getInventory().getAmount(I.SOUL_SHARD), 0);
   }
 });
 
@@ -1969,12 +1976,9 @@ test("Evil Eye: Teleport's area submenu, carried or worn, lists its destinations
     assert.equal(menuOf(player), null, "the menu closes on a pick");
     const lastVarp = core.CacheDefinitions.getVarpId("league_default_teleport_last_destination");
     assert.equal(player.sent.configs.get(lastVarp), (target.x << 14) | target.y, "the tile, packed as live sends it");
-    core.TaskManager.process();
-    core.TaskManager.process();
-    assert.equal(player.getAnimation()?.getId(), core.CacheDefinitions.getSeqId("evil_eye_cast01"), "the eye's own cast (237/04057)");
+    assert.equal(player.getAnimation()?.getId(), core.CacheDefinitions.getSeqId("evil_eye_cast01"), "the eye's own cast, on the pick's own tick");
     const landed = ticksTo(player, target);
-    assert.ok(landed > 0, `landed on ${target.name}`);
-    assert.ok(landed <= 4, "the move four ticks after the cast");
+    assert.equal(landed, 4, `landed on ${target.name} four ticks after the pick`);
 
     relocate(player, new Location(3200, 3200, 0));
     assert.equal(click(player, I.EVIL_EYE, "Last-destination").handled, true);
@@ -2028,7 +2032,6 @@ test("Evil Eye: Mimic stays in Watson's small upstairs room, including Last-dest
     click(player, I.EVIL_EYE, "Teleport");
     pick(player, "Great Kourend");
     pick(player, "Mimic");
-    core.TaskManager.process(); // cast tick 0, before its recorded animation
     player.getMovementQueue().requestWalk(new Location(3201, 3200, 0));
     player.getMovementQueue().process();
     assert.deepEqual([player.getLocation().getX(), player.getLocation().getY()], [3200, 3200], "a walk cannot interrupt the committed item cast");
@@ -2097,21 +2100,14 @@ test("Evil Eye: the cast plays live's two synths on its own tick (rsprox.net 109
   withLeague({}, () => {
     click(player, I.EVIL_EYE, "Teleport", { subOp: EVIL_EYE_DATA.areas.indexOf(varlamore) });
     pick(player, target.name);
-    assert.deepEqual(player.sent.sounds, [], "nothing on the pick's own tick");
-    let castTick = -1;
-    for (let tick = 1; tick <= 3 && castTick < 0; tick++) {
-      core.TaskManager.process();
-      if (player.getAnimation()?.getId() === cast) castTick = tick;
-      else assert.deepEqual(player.sent.sounds, [], "no sound before the cast");
-    }
-    assert.ok(castTick > 0, "the eye's cast plays");
+    assert.equal(player.getAnimation()?.getId(), cast, "the eye's cast plays on the pick's own tick");
     assert.deepEqual(player.sent.sounds, [{ id: 11467, delay: 36 }, { id: 11466, delay: 76 }], "with the cast, as live sends them");
     assert.ok(ticksTo(player, target) > 0, `landed on ${target.name}`);
     assert.equal(player.sent.sounds.length, 2, "once a cast");
   });
 });
 
-test("recorded relic item teleports stop a queued walk and commit before their first animation", () => {
+test("recorded relic item teleports stop a queued walk and commit at the pick", () => {
   for (const [picks, itemId, data] of [[EVIL_EYE, I.EVIL_EYE, EVIL_EYE_DATA], [MAP_OF_ALACRITY, I.MAP_OF_ALACRITY, ALACRITY_DATA]]) {
     const player = character(`moving-${itemId}`, "league", picks);
     const region = data.areas.find((entry) => entry.name === "Varlamore") ?? data.areas[0];
@@ -2131,7 +2127,7 @@ test("recorded relic item teleports stop a queued walk and commit before their f
   }
 });
 
-test("committed relic item casts release movement on logout or death before their first animation", () => {
+test("committed relic item casts release movement on logout or death before they land", () => {
   for (const cancel of [(player) => player.setRegistered(false), (player) => player.setHitpoints(0)]) {
     const player = character("cancel-eye", "league", EVIL_EYE);
     const region = area(EVIL_EYE_DATA, "Varlamore");
@@ -2353,17 +2349,13 @@ test("Map of Alacrity: Read lists an area's shortcuts in the menu interface; no 
     const messages = player.sent.messages.length;
     pick(player, target.name);
     assert.equal(player.sent.messages.length, messages, `no refusal: ${player.sent.messages.slice(messages)}`);
-    core.TaskManager.process();
-    core.TaskManager.process();
     const hotfoot = core.CacheDefinitions.getSeqId("hotfoot_grace_teleport");
     assert.equal(player.getAnimation()?.getId(), hotfoot, "the map's own cast");
     assert.equal(player.getGraphic()?.getId(), core.CacheDefinitions.getSpotanimId("leagues_6_hotfoot"));
     const landed = ticksTo(player, target);
-    assert.ok(landed > 0 && landed <= 3, `landed on ${target.name} at Agility 1, as the seq ends (${landed})`);
+    assert.equal(landed, 2, `landed on ${target.name} at Agility 1, as the seq ends`);
     relocate(player, new Location(3200, 3200, 0));
     click(player, I.MAP_OF_ALACRITY, "Last-destination");
-    core.TaskManager.process();
-    core.TaskManager.process();
     assert.equal(player.getAnimation()?.getId(), hotfoot, "Last-destination: the same cast");
     assert.ok(ticksTo(player, target) > 0, "Last-destination");
 
@@ -2829,6 +2821,30 @@ test("Butler's Bell: the change's collection stops his work until a new job is a
   Math.random = () => 0.99;
   Butler().catchUp(player, fresh.since + 70_000);
   assert.deepEqual(player.getAttribute(Butler().STORE_ATTRIBUTE), [["RUNITE_ORE", 9]], "the clock runs again");
+  Butler().butlers.delete(player);
+});
+
+test("Butler's Bell: what he earns while the apology is read is collected on its continue, not lost to the stop", (t) => {
+  const player = cases(BUTLERS_BELL).relic;
+  const npc = { getId: () => 15636 };
+  Butler().butlers.set(player, npc);
+  let clock = Date.now();
+  t.mock.method(Date, "now", () => clock);
+  player.setAttribute(Butler().STORE_ATTRIBUTE, null);
+  player.setAttribute(Butler().JOB_ATTRIBUTE, { action: 5, processing: false, since: clock - 20 * 60_000, xp: 0 });
+  Math.random = () => 0;
+  const shown = dialogues(t, player);
+  assert.equal(Butler().talk({ player, npc }), true);
+  shown[0][1][2].execute(1);
+  assert.deepEqual(player.getAttribute(Butler().STORE_ATTRIBUTE), [["FLAX", 1000]], "20 minutes at 50 a minute");
+  // A minute on the apology line before Continue: 50 more flax, still owed.
+  clock += 60_000;
+  shown[1][2][2].send(player);
+  assert.equal(banked(player, I.FLAX), 1050, "the minute spent on the apology is collected too");
+  assert.deepEqual(player.getAttribute(Butler().STORE_ATTRIBUTE), []);
+  const job = player.getAttribute(Butler().JOB_ATTRIBUTE);
+  assert.equal(job.paused, true, "stopped at the collection");
+  assert.equal(job.since, clock, "the stop starts now");
   Butler().butlers.delete(player);
 });
 
@@ -3569,17 +3585,36 @@ test("Bank Heist (Demonic Pacts): Teleport lists the regions, a region its banks
     pick(player, "Aldarin");
     const aldarin = HEIST_DATA.destinations.find((bank) => bank.name === "Aldarin");
     assert.equal(player.sent.configs.get(core.CacheDefinitions.getVarpId("league_bank_heist_last_destination")), pack(aldarin), "the tile, as live packs it");
-    core.TaskManager.process();
-    core.TaskManager.process();
-    assert.equal(player.getAnimation()?.getId(), core.CacheDefinitions.getSeqId("bank_heist01"), "the relic's own animation");
+    assert.equal(player.getAnimation()?.getId(), core.CacheDefinitions.getSeqId("bank_heist01"), "the relic's own animation, on the pick's own tick");
     assert.deepEqual(mapAnims, [[core.CacheDefinitions.getSpotanimId("leagues_6_bank_heist"), from.getX(), from.getY()]], "the map_anim on the caster's tile");
     const landed = ticksTo(player, aldarin);
-    assert.ok(landed > 0 && landed <= 4, `the move four ticks after the cast (${landed})`);
+    assert.equal(landed, 4, "the move four ticks after the pick");
     relocate(player, new Location(3200, 3200, 0));
     assert.equal(click(player, I.BANKERS_BRIEFCASE, "Last-destination").handled, true);
     assert.ok(ticksTo(player, aldarin) > 0, "Last-destination goes back");
   });
   for (const other of [who.without, who.main]) assert.equal(click(other, I.BANKERS_BRIEFCASE, "Teleport").handled, false);
+});
+
+test("Bank Heist: no bank lands closed in or in the water; Tal Teklan and Chest-wreck take live's recorded tiles (rsprox.net 3340, 3282)", () => {
+  core.RegionManager.init();
+  const Teleports = require("../plugins/modes/leaguerelics/Teleports.LeagueRelics");
+  // The smallest real places are Chest-wreck's islet (10 tiles, with its rowboat) and Darkmeyer's bank (11,
+  // behind its door); Tal Teklan's bankers stand in 3.
+  const ROOM = 10;
+  for (const bank of HEIST_DATA.destinations) {
+    core.RegionManager.loadMapFiles(bank.x, bank.y);
+    const landed = Teleports.landing(new Location(bank.x, bank.y, bank.z ?? 0));
+    assert.ok(!core.RegionManager.blocked(landed, null), `${bank.name}: lands on open floor`);
+    assert.ok(bank.name === "Port Sarim" /* a jetty over water */ || !core.RegionManager.isWater(landed), `${bank.name}: ${landed.getX()},${landed.getY()} is in the water`);
+    assert.ok(Teleports.reach(landed, ROOM) >= ROOM, `${bank.name}: ${landed.getX()},${landed.getY()} is closed in`);
+  }
+  for (const [name, x, y] of [["Tal Teklan", 1242, 3121], ["Chest-wreck", 3766, 3899]]) {
+    const bank = HEIST_DATA.destinations.find((entry) => entry.name === name);
+    assert.deepEqual([bank.x, bank.y, bank.z], [x, y, 0], `${name}: live's tile`);
+    const tile = new Location(x, y, 0);
+    assert.ok(Teleports.landing(tile).equals(tile), `${name}: lands on its own tile`);
+  }
 });
 
 test("Bank Heist: Cam Torum's bank is on the city's plane (#7169)", () => {
@@ -3608,10 +3643,9 @@ test("Fairy mushroom: live's chat, then the real fairy ring dials (no staff aske
     pick(player, "Grand Exchange");
     assert.equal(player.getMovementQueue().size(), 0, "the mushroom stops the queued walk too");
     assert.equal(player.getMovementQueue().isMovementBlocked(), true);
-    core.TaskManager.process();
     assert.equal(player.getAnimation()?.getId(), core.CacheDefinitions.getSeqId("human_fairy_vanish"), "the mushroom's own cast (234/3275)");
     const landed = ticksTo(player, { x: ge.location.getX(), y: ge.location.getY(), z: ge.location.getZ() });
-    assert.ok(landed > 0 && landed <= 4, `at the tree, three ticks on (${landed})`);
+    assert.equal(landed, 3, "at the tree, three ticks after the pick");
 
     // Fairy rings: the real dials, with no staff or quest; Confirm keeps the relic's areas.
     relocate(player, new Location(3200, 3200, 0));

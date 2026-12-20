@@ -114,12 +114,12 @@ test("Hunter cache data, trap ownership, transactions, cancellation and persiste
       counts, attrs, levels, baseLevels, experience, configs, equipment, banks, setSize(n) { size = n; },
       isRegistered: () => true, getHitpoints: () => 99, busy: () => false, getUsername: () => "hunter-test", getDisplayName: () => "hunter-test",
       getInventory: () => inv, getSkillManager: () => skillManager,
-      getBank: (tab = 0) => banks[tab], getCurrentBankTab: () => 0,
-      getEquipment: () => ({ getItems: () => [...equipment].map(([slot,id])=>new core.Item(id,1)), get: slot => new core.Item(equipment.get(slot)??-1,1),set(slot,item){equipment.set(slot,item.getId());},refreshItems(){} }),
+      getBank: (tab = 0) => banks[tab], getBanks: () => banks, getCurrentBankTab: () => 0,
+      getEquipment: () => ({ getAmount: id => [...equipment.values()].filter(e => e === id).length, getItems: () => [...equipment].map(([slot,id])=>new core.Item(id,1)), get: slot => new core.Item(equipment.get(slot)??-1,1),set(slot,item){equipment.set(slot,item.getId());},refreshItems(){} }),
       getPrivateArea: () => area, setArea(a) {area=a;}, getWildernessLevel: () => 0,
       getLocation: () => location, moveTo(p) { location = p; },
       getAttribute: key => attrs.get(key), setAttribute: (key, value) => attrs.set(key, value),
-      getPacketSender: () => ({ sendConfig: (id, value) => configs.set(id, value), sendVarbit: (id,value) => configs.set(id,value), getVarbit: id => configs.get(id) ?? 0, sendProjectile() {}, sendGraphic() {}, sendGlobalGraphic() {}, sendSound() {},
+      getPacketSender: () => ({ sendConfig: (id, value) => configs.set(id, value), sendVarbit: (id,value) => configs.set(id,value), getVarbit: id => configs.get(id) ?? 0, sendProjectile() {}, sendEntityHint() {}, clearHintArrow() {}, sendGraphic() {}, sendGlobalGraphic() {}, sendSound() {},
         sendTypedMessage: (type, text) => messages.push(text), sendClientScript() {}, sendObjectAnimation() {} }),
       getCombat: () => ({ getTarget: () => null, getAttacker: () => null, getHitQueue: () => ({ addPendingDamage() {} }) }),
       getPrayerActive: () => ({}),
@@ -595,6 +595,15 @@ test("Hunter cache data, trap ownership, transactions, cancellation and persiste
     Broavs.train({player:q,target:expert,itemId:I.UNCONSCIOUS_BROAV});assert.equal(q.counts.get(I.BROAV),1);
     Broavs.build({player:q,object:broavBase});advance(3);
     assert.equal([...objects].some(o=>o.getId()===core.ObjectIdentifiers.PIT_TRAP),false,"cannot catch a second broav while one is owned");
+    // Bank.owns on a real Bank: a banked broav still blocks a second, its placeholder (amount 0) does not.
+    {const {Player}=require("../dist/game/entity/impl/player/Player"),realBanks=[new Player(null).getBank(0)],fakeBanks=q.getBanks,fakeBank=q.getBank;
+     q.getBanks=()=>realBanks;q.getBank=()=>realBanks[0];q.counts.delete(I.BROAV);q.counts.set(I.LOGS,1);
+     realBanks[0].setItem(0,new core.Item(I.BROAV,1));Broavs.build({player:q,object:broavBase});advance(3);
+     assert.equal([...objects].some(o=>o.getId()===core.ObjectIdentifiers.PIT_TRAP),false,"a banked broav blocks a second");
+     realBanks[0].setItem(0,new core.Item(I.BROAV,0));assert.equal(realBanks[0].contains(I.BROAV),true,"the real bank keeps the placeholder");
+     Broavs.build({player:q,object:broavBase});advance(3);
+     assert.equal([...objects].some(o=>o.getId()===core.ObjectIdentifiers.PIT_TRAP),true,"a broav placeholder is no broav");
+     Broavs.cleanup({player:q});q.getBanks=fakeBanks;q.getBank=fakeBank;}
 
     q.counts.clear();const rumour=Rumours.state(q);rumour.unlocked=true;
     const taskIndex=Rumours.tasks.findIndex(t=>t.npc==='TROPICAL_WAGTAIL');

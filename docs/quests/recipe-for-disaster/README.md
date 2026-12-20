@@ -5,7 +5,7 @@ status: in-progress
 tested: 2026-12-17
 tester: agent
 model: claude-opus-5-5
-commit: 1edbbd6c25
+commit: 7c116796bd
 cache: osrs-241_2026-10-20
 start: fresh
 travel: travel_to
@@ -13,10 +13,11 @@ travel: travel_to
 
 # Recipe for Disaster
 
-The opening (Another Cook's Quest, the feast and the frozen room) was played on a fresh account and matched to the RFD-Start capture. The rescues and the finale were not replayed in this run; the Mountain Dwarf rescue was played earlier.
+The opening (Another Cook's Quest, the feast and the frozen room) was played on a fresh account and matched to the RFD-Start capture. The rescues and the finale were not replayed in this run; the Mountain Dwarf rescue was played earlier. The finale (Defeating the Culinaromancer) was played on 17 December 2026 and matched to the RFD-Finish capture ([below](#defeating-the-culinaromancer-parity--17-december-2026)).
 
 ## Findings
 
+- **fixed** Defeating the Culinaromancer follows the live recording RFD-Finish (rev 243.1): the dining room's own portal (12354) after Aris's warning, a copy of his room, the recorded summons and lines, the kill tally kept between visits, the death camera and Aris's call back, and completion on the return with the recorded scroll. Code commit 7c116796bd.
 - **fixed** Freeing Sir Amik Varze follows the live recording RFD-SirAmikVarze, played start to finish on `5ef4393f23` (see [the run below](#freeing-sir-amik-varze-parity--16-december-2026)). The Wise Old Man's lair warning (1919 = 1) used to need a flag that the chat box cleared before the first choice, so it never fired in play; the transcript page alone gates it now. [Wiki transcript](https://oldschool.runescape.wiki/w/Transcript:Recipe_for_Disaster/Freeing_Sir_Amik_Varze?oldid=15320992).
 - **fixed** Freeing the Goblin generals now follows a full live recording (RFD-GoblinGenerals, 1,669 ticks). Mudknuckles's explosion plays as a scene in copies of the kitchen, the village and the burnt kitchen instead of chat boxes; `100goblin_explosion` (1868) is 2, 55 ticks in, when the cauldron goes up; the village ladder reaches the intact kitchen until then. The generals and village goblins speak their RFD lines; 1867 is 10 on the charcoal line; the slop comes in an item box (35); the ingredients keep their slots and live messages (spice kept, jug or bucket of water); knife on an orange opens the cut menu. The generals' first menu has "So how is life for the goblins?" and "What? Why?" has three answers, as recorded (ticks 549, 555, 583; osrsreboxed-db#212), and the green goblin says "Ah. That'd be Mudknuckles again then." (tick 921). Code commit c44a88d1a3.
 - **fixed** The opening against the RFD-Start capture (a full live run): the feast is now live's timed cutscene, tick for tick (camera, chat boxes, history, overheads, walks, the kick), and Continue no longer skips it. The player lands on live's tile. Aris's Talk-to is her own conversation, with no invented rescue menu. Inspect milestones are set on live's lines (Pirate Pete 1895=10 added). The Cook's time-bubble talk sets 1854 once. The quest-start message and the "Honestly, you must go…" message come where live sends them.
@@ -76,13 +77,56 @@ Rechecked on 17 December 2026 on `3a7a54ad90`, after merging main (#8155, #8157,
 - **Old saves:** progress is stored as `skrach-progress`. A save from before this change keeps main's `skrach-stage`, whose numbers meant different steps. They are read through a table that never moves a player past a step they had reached; for example, main's 130, the rock, reads as 110.
 - **Logout:** a logout while the jubbly is on the spit gives back the raw jubbly. A logout just after the chompy is cooked still brings the boat.
 
-Known difference until the combined osrsreboxed-db PR: the Wiki's transcript names the speaker of the Inspect-again line "Skrach needs Jubbly chompy in order to be unfrozen, ..." as "Fortuneteller". The recording shows Aris (ticks 88 and 1856, head 4847), so tsps renames her when the line plays. Dumper fixes for the RFD quest line will come together in one osrsreboxed-db PR after the whole quest line is merged.
+The Inspect-again line "Skrach needs Jubbly chompy in order to be unfrozen, ..." is Aris, as recorded (ticks 88 and 1856, head 4847). The Wiki's transcript names her "Fortuneteller"; osrsreboxed-db#214 corrects the export, and tsps no longer renames her at runtime.
 
 Review fixes on `0e11b15c25` (17 December 2026):
 - **Old saves at 80:** main's `skrach-stage` 80, and its state bit 16, read as 100, because on main the boat had already come by then. A cooked chompy on the beach also replays the boat from 90, so a save made during the boat's lead-in is no longer stuck.
 - **Holds:** the axe's box and Bugs's last line still hold the player until they are gone, as live does (ticks 692-698). Any close now releases them. Checked in game: with "You trim the roots of the tree back." up, dropping a bucket closed the box and freed the player (12393 back to 0). The next axe use hollowed the boat (70).
 - **Brutal arrows:** brutal arrows with the comp ogre bow can now shoot the jubbly, as the Wiki's Items required says.
 - **Revision:** the recording is revision 243.1.
+
+## Defeating the Culinaromancer parity — 17 December 2026
+
+Played on `7c116796bd` (agent, claude-opus-5-5, slot 15, headless MCP). The account was set up with all eight council members freed (1850 4, 1852 8), Desert Treasure I and Horror from the Deep done and 175 quest points. It started beside the portal; no travel was needed. Checked against the user's live recording RFD-Finish (rev 243.1, its header) and [Defeating the Culinaromancer](https://oldschool.runescape.wiki/w/Recipe_for_Disaster/Defeating_the_Culinaromancer).
+
+| Step | Varbits after | Matches the recording |
+| --- | --- | --- |
+| Use the portal (12354, 3209,3218): Aris's three warning lines; 1856 set as the third shows | 1856 1 | yes, text and heads |
+| Continue: fade, Chef Surprise unlocked, arrival at 1900,5366,2 in a copy of the room | | yes |
+| "You DARE come HERE?!?!", then Agrith-Na-Na summoned (book 4872 → 4873) | | yes |
+| Agrith killed: "NOOOooo...", Flambeed summoned | 1855 1 | yes |
+| Inside, the prayer tab is closed and its button disabled; it comes back on every way out | | yes (review 1) |
+| Agrith casts fire blast across the room (flight 46 + 10 a tile) | | yes (review 2) |
+| Agrith's telegrab (143, sound 192) queues no hit and pulls the player beside him when it lands | | yes (review 2) |
+| After the pull both fight on with no click: his attacks and the player's crossbow (164-176) | | yes (review 3) |
+| Karamel casts every 3 ticks: every stat but Hitpoints −3, special and run energy 0, a 2-tick stun | | yes (review 1) |
+| Beside the player Karamel shoots (2075, max 20) and does not drain (Wiki) | | yes (review 2) |
+| Exit portal (12356): back to 3210,3218; tally kept | 1855 1 | yes |
+| Later visit at tally 5: no warning, "I still have a few tricks left!", the Mother | | yes |
+| The Mother changes colour every 30 ticks with "The Gelatinnoth changes to blue..." and her sound | | yes |
+| The Mother killed: grief line, the Culinaromancer (4878) attacks | 1855 5 | yes |
+| His death: dead form, camera, Aris's "Good work..." line | | yes, see the timing note below |
+| Continue: back on the way-in tile; four ticks later the quest completes, lamp and scroll | 1850 5 | yes |
+| The portal after completion does nothing | | yes (shown only while 1850 is 4) |
+
+Tests: `rfd-culinaromancer-finale` (a real world: the first visit, the last visit through completion, an old save in the old private room, prayer, Karamel's casts and ranged attack, Agrith's fire blast and telegrab), `quest-plugins` (RFD, Gelatinnoth), `qh728-q094`, `quest-helper-rfd`, `gelatinnoth-mother`, `gelatinnoth-mother-engine`, `npc-dialogue-event-entrypoints` (RFD).
+
+Edge cases:
+- The exit tile is saved before the fade; a logout or server stop inside comes back beside the portal, and a move, teleport or death during the fade cancels it. A save from the old private room (1889-1910, 5345-5366, plane 2) comes back to 3208,3218; a save that killed the Culinaromancer but never completed completes on login.
+- A death inside no longer resets progress: the tally is kept, as the varbit suggests.
+- Older saves keep their tally in the old `culinaromancer-wave` attribute (tally + 1 once warned).
+
+Differences left as they are:
+- The desserts thrown during the death camera (+15) are not shown; the camera still moves.
+- The death sequence's offsets count from the death hook (after the death animation), not from the killing hit.
+- A grave from a death inside goes on the tile the player went in from.
+- Agrith's telegrab is rolled at 1 in 5 of his casts (4 of 20 in the recording). It puts the player on the free tile beside him nearest them; the recording's four pulls land on his west side, once a tile further out. Both fights are taken up again a tick after the pull, so on a 4-tick pull his next attack (melee, the player now beside him) comes a tick after the recording's fire blast on the pull tick (164, 176). His fire blast impact (131) and max hit (16) are the Wiki's, since every cast in the recording splashed.
+- Karamel's four lightbeam tile projectiles are not sent, and her hit lands a tick after the cast (0-6 in the recording).
+- Karamel's ranged attack beside the player is from the Wiki (the recording never stood next to her): it sends no projectile, since none is recorded or named, and its accuracy is the engine's roll from her dump stats rather than the Wiki's "very inaccurate".
+- The Cook's menus at 1850 4 and after the quest are not changed. Both add the generic "Could you give me some cooking advice?" talk, which main has at no stage, and the Lumbridge Cook's page differs from live beyond RFD (greetings, range lines). That is left for a separate Cook (Lumbridge) change.
+- On completion this server also unlocks four RFD music tracks the recording's account did not get (it most likely had them already).
+- osrsreboxed-db#214 brings the page's text in line with the recording: Aris's "Take care, I suspect the culinaromancer..." (lower case), the Mother's summon line "You've been lucky so far... but no more!" and the Cook's "Defeating" lines.
+- Not checked in game: the Varrock Aris talk after the quest.
 
 ## Runs
 
@@ -189,13 +233,54 @@ Edge cases checked (unit tests unless said):
 - Double hand-in is refused by the rescue flag, which is set before the scroll opens.
 
 Differences left as they are:
-- Dumper fixes for the RFD quest line come together in one osrsreboxed-db PR after the whole quest line is merged. Until then these lines are known differences: the "again" briefing's two missing Aris lines ("Not just any creme brulee..." and "Although I happen to know..."; the player hears them because the first briefing is replayed), and the hand-in variant's "Congratulations, you have saved Sir Amik Varze." message, which live does not send (`amikFinish` plays Aris's line instead).
+- Resolved by osrsreboxed-db#214: the "again" variant now has the first briefing's two Aris lines and plays as it stands, and the hand-in variant is Aris's council line with no "Congratulations, you have saved Sir Amik Varze." message.
 - The Cook goes straight into "Can we talk about what happened in the dining room?"; the recording opens with his "Hello there…" menu first (opening scope).
 - Cinnamon's 1-tick delay is not copied. With ice gloves the flambe's fire lands as the recorded 0 hitsplat (+2) and 0 block (+8).
 - The lair portal (12260) and rope (12255) did not take the player out in play; the recording also left by teleport.
 - The no-gloves flambe is Wiki-only (the recording has gloves): the fire hits for up to 50, or up to 5 behind any shield the dragons count against dragonfire (anti-dragon, dragonfire shield or ward, ancient wyvern), with "Your shield absorbs most of the dragon fire!". The roll, and the +8 block without gloves, are ours. A death in the scene leaves the grave on the rub tile.
 
 Tests: `qh728-q094`, `quest-plugins`, `quest-helper-rfd`, `recipe-for-disaster-dragon-token`, `rfd-dragon-token-bank`, `npc-drops-dragon-token-gate`, `rfd-kklik-scene`, `rfd-kklik-flambe`.
+
+## Freeing King Awowogei parity — 16 December 2026
+
+Played start to finish on `e7fe4f6d90` (agent, claude-opus-5-5, slot 10, headless MCP). The account had Monkey Madness I done, the opening feast seen and the other seven rescues flagged, so this was the last rescue. `travel_to` was used on the island and in Lumbridge. Ape Atoll and the snake pit island have no route it can plan, so those legs used `::tele`. Checked against the live recording RFD-KingAwowogei and [Freeing King Awowogei](https://oldschool.runescape.wiki/w/Recipe_for_Disaster/Freeing_King_Awowogei).
+
+| Step | 1914 after | Matches the recording |
+| --- | --- | --- |
+| Inspect Awowogei in the dining room (Aris) | 5 | yes |
+| King Awowogei: "favourite dish" talk | 10 | yes |
+| The three monkeys: first talk, "Who are you?" then "So What exactly...", up to the recipe; stage directions are boxes | 20 | yes, line for line |
+| Show the ordinary banana and monkey nuts: both clues, items kept | 20 | yes |
+| Red banana tree with the rope: gorilla greegree pulls it down, banana 3 ticks later; any other greegree gets "You're just not that great an ape!" | 20 | yes |
+| Tchiki course (ninja greegree), vine hole, bush, "already have one" | 20 | yes |
+| Greegree off the island: "You attempt to use the Monkey Greegree but nothing happens." | 20 | yes |
+| Snake pit warning menu, pit at 3023,5488, snake drops a corpse, rope out with its box | 20 | yes |
+| Slice, grind, stuff in one step | 30 | yes |
+| Crack with the zombie greegree to 3068,5485, scripted walk across the coals, cook on the rock | 40 | yes |
+| Hand-in: lines, fade around "it will take a while to explain...", scroll before Aris (red banana, zoom 400) | 50 | yes |
+| All eight freed: Aris restarts time; the Culinaromancer leaves through the portal; out to 3211,3223 | 1850 4, 1852 8 | yes, each line within a tick or two of the recording |
+| Rewards: 1 QP, Cooking and Agility +10,000 | | yes |
+| Relog | 50, in Lumbridge | yes |
+
+The recording is rev 243.1 (its header). On 17 December 2026 main was merged in (the opening, the shared rescue scroll and the other seven rescues). The scroll is main's code with Awowogei's own row; the all-freed scene now takes the place of Aris's count after the last scroll, and the count says "one council member" when one is left, as the Sir Amik recording does. 1914 is 5 on Aris's "Yes, of course." from Inspect, as main does for the other rescues. The Cook's "If the player has inspected King Awowogei" condition had no answer; it is now answered from 1914 (5 once inspected).
+
+Edge cases checked (unit tests unless said):
+- All-freed scene: the exit is saved as the scene starts and the quest's own login handler puts the player there, so a logout or a server stop anywhere in it comes back in Lumbridge (no second login handler). A move, teleport or death during the opening fade hands the controls back where the player is. A second start does nothing.
+- The cook on the hot rock: the snake is remembered until it comes off, so a logout gives the raw snake back; a full bag puts the cooked one on the ground. One snake at a time.
+- The walk across the coals runs on its own task, so a logout or a teleport mid-walk cannot leave the coal walls hidden or the player held.
+- The hand-in keeps main's refusal with a full bag for the last council member. A double hand-in is refused by the rescue flag, set before the scroll opens.
+- Old saves: 15 (both ordinary ingredients shown) reads as 20, the briefing and King bits stand for 20 and 10, and a corpse half-stuffed under main's one-filling-at-a-time stuffing keeps its filling. Values only go up.
+- Wiki requirements: the greegree checks take every variant id of each greegree; the M'speak amulet is checked worn or carried.
+Differences left as they are:
+- Resolved by osrsreboxed-db#214: the wise monkeys' first talk through "Who are you?" ends with the recipe in the export, and the hand-in has no unavailable marker after the King's spell line; the runtime fill and skip are gone.
+- No route from the rope landing to the crack (pre-existing on main): from the rope at 2807,9202 the click walks south to 2807,9194 and stops. Live walks round by the north to 2804,9199. A second click from there works.
+- After all eight, the Lumbridge dining room doors still open the empty frozen room. The recording stops before this.
+- Not implemented: the empty chairs, `100monkeyvisible`, the music changes, the type-115 chat echo of boxes, and the agility rope's fail and jail.
+- Journal lines for stages the recording does not show are authored (marked `// ours`).
+
+- **Review 1 (tsps#8187):** an ordinary banana or monkey nuts used on a wise monkey before the briefing now plays the first conversation, as Talk-to does (in the recording both showings come after the recipe, ticks 701, 706). One clue bit alone no longer reads as briefed. Checked in game: at 1914 10 the banana on Mizaru played the first conversation, 1914 went to 20 only with the recipe, and the banana then played its showing (1915 10). `rfd-awowogei-all-freed.test.cjs` plays the eighth hand-in, the scroll and the all-freed scene in a headless world, plus a logout mid-scene. `monkey-madness-greegrees-native` checks the off-island greegree message with the recording's Karamjan (4031) and small ninja (4024) greegrees. After a burn with no raw snake left, the journal says to stuff another (ours).
+
+Tests: `quest-plugins` (Awowogei, RFD), `quest-helper-rfd`, `rfd-snake-pit-rope`, `rfd-wise-monkeys-first-talk`, `rfd-awowogei-all-freed`, `qh728-q094`, `monkey-madness-greegrees-native`, `npc-dialogue-event-entrypoints`.
 
 ## Pirate Pete diving route — 10 December 2026
 
@@ -317,4 +402,4 @@ Review 1 fixes, played in game:
 - A death underwater loses the pocket rocks and the sea-bed flag as a teleport does. This is inferred: no recording or Wiki page covers it.
 - Taken rocks come back after 7 ticks, as all ten of the recording's pairs show.
 
-No Pete line needs an osrsreboxed-db correction. Dumper fixes for the RFD quest line will come together in one osrsreboxed-db PR after the whole quest line is merged.
+No Pete line needs an osrsreboxed-db correction.

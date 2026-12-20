@@ -1,5 +1,5 @@
 {
-  "_comment": "Emote tab locks by slot (interface 216 contents subindex), as cache script 702 tests them: an emote is unlocked when its varbit or varp is at least `min` (default 1), or one of `values`. Slots 0-21 and 54 have no lock; 43 (Skill cape) and 44 (Air Guitar) are resolved by Emotes.plugin.js itself. Messages: Stronghold, Drill Demon, mime, gravedigger, holiday, Uri, Premier Shield, Relic unlock and Fortis Salute texts follow OpenRune-Server's EmotesScript (the Wiki doesn't quote them); Flex, Explore and Crab dance texts are ours, from the Wiki's Emotes unlock column.",
+  "_comment": "Emote tab locks by slot (interface 216 contents subindex), as cache script 702 tests them: an emote is unlocked when its varbit or varp is at least `min` (default 1), or one of `values`. Slots 0-21 and 54 have no lock; 43 (Skill cape) and 44 (Air Guitar) are resolved by Emotes.plugin.js itself. Messages: Stronghold, Drill Demon, mime, gravedigger, holiday, Uri, Premier Shield texts follow OpenRune-Server's EmotesScript (the Wiki doesn't quote them); Relic unlock and Fortis Salute texts are the live game's (rsprox 228/910841 ticks 1482 and 1490, 229/00688); Flex, Explore and Crab dance texts are ours, from the Wiki's Emotes unlock column.",
   "locks": {
     "22": { "name": "Goblin Bow", "varbit": "lost_tribe_quest", "min": 7, "message": "This emote can be unlocked during the Lost Tribe quest." },
     "23": { "name": "Goblin Salute", "varbit": "lost_tribe_quest", "min": 7, "message": "This emote can be unlocked during the Lost Tribe quest." },
@@ -27,10 +27,10 @@
     "47": { "name": "Crazy dance", "varbit": "emote_gangnam", "message": "This emote can be unlocked by doing an Old School RuneScape birthday event." },
     "48": { "name": "Premier Shield", "varbit": "emote_premier_club_2018", "message": "This emote is unlocked upon creating an account." },
     "49": { "name": "Explore", "varbit": "emote_explore", "message": "This emote can be unlocked by completing at least 600 beginner clue scrolls." },
-    "50": { "name": "Relic unlock", "varbit": "poh_leaguehall_outfitstand_relichunter_type", "values": [3, 6, 9, 12, 15, 18], "message": "You can't use that emote unless you have stored a tier 3 relic hunter outfit on the outfit stand in your player owned house League Hall." },
+    "50": { "name": "Relic unlock", "varbit": "poh_leaguehall_outfitstand_relichunter_type", "values": [3, 6, 9, 12, 15, 18], "message": "You can't use that emote unless you have stored a tier 3 relichunter outfit on the outfitstand in your player owned house League Hall." },
     "51": { "name": "Party", "varbit": "emote_party", "message": "This emote can be unlocked by doing an Old School RuneScape birthday event." },
     "52": { "name": "Trick", "varbit": "emote_trick", "message": "This emote can be unlocked by doing an Old School RuneScape Halloween event." },
-    "53": { "name": "Fortis Salute", "varp": "colosseum_glory", "min": 20000, "message": "This emote is unlocked by reaching <col=ff0000>Grand Champion</col> status in the </col>Fortis Colosseum." },
+    "53": { "name": "Fortis Salute", "varp": "colosseum_glory", "min": 20000, "message": "This emote is unlocked by reaching <col=ff0000>Grand Champion</col> status in the Fortis Colosseum." },
     "55": { "name": "Crab dance", "varbit": "emote_crab", "message": "This emote can be unlocked by charting the monument on Wintumber Isle." }
   }
 }

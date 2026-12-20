@@ -128,7 +128,7 @@ module.exports = function attach(api, Events) {
     const paused = held ? cycle - (session.data.lastCycle ?? cycle) : 0;
     session.data.lastCycle = cycle;
     if (paused > 0) session.data.startedAt += paused;
-    const potential = 100 - session.data.chestCost - Math.floor((cycle - session.data.startedAt) / DRAIN_TICKS);
+    const potential = Math.max(0, 100 - session.data.chestCost - Math.floor((cycle - session.data.startedAt) / DRAIN_TICKS));
     // A chest that takes the last 1% leaves its box up: the timeout waits for the box to close,
     // as the drain does, so the player isn't sent home with it still open.
     if (potential <= 0 && !held) {
@@ -172,6 +172,8 @@ module.exports = function attach(api, Events) {
     event.handled = true;
     const object = event.object;
     if (object.getId() !== CHEST_CLOSED) return true;
+    // At 0% the box a last-1% chest left up may still be held: nothing more comes out of a chest.
+    if (session.data.potential <= 0) return true;
     const player = event.player;
     const location = object.getLocation();
     const key = `${location.getX()},${location.getY()}`;

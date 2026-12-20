@@ -175,6 +175,36 @@ test("a new trail with a herbiboar caught: Yes starts it and the herbiboar escap
   assert.ok(sent.messages.includes("Closer inspection reveals tracks leading away from you."), "the new trail started");
 });
 
+test("Yes after the caught herbiboar escaped while the prompt was open still starts the new trail", (t) => {
+  const { p, sent } = actor(t);
+  const npc = stunHerbiboar(p);
+  const prompts = catchPrompt(t);
+  click(p, startRock(), 1);
+  Herbi.clear({ player: p }); // what Herbiboar's process does when the caught herbiboar's time runs out
+  assert.equal(npc.isRegistered(), false, "the herbiboar escaped");
+  sent.messages.length = 0;
+  prompts[0].options.Yes();
+  advance(3);
+  assert.ok(sent.messages.includes("Closer inspection reveals tracks leading away from you."), "the new trail started");
+});
+
+test("Yes after another trail began while the prompt was open leaves that trail alone", (t) => {
+  const { p, sent } = actor(t);
+  stunHerbiboar(p);
+  const prompts = catchPrompt(t);
+  click(p, startRock(), 1);
+  Herbi.clear({ player: p });
+  click(p, startRock(), 1); // no herbiboar caught now: starts without asking
+  advance(3);
+  const edges = () => Herbi.data.edges.map(([varbit]) => p.getPacketSender().getVarbit(varbit)).join();
+  const before = edges();
+  sent.messages.length = 0;
+  prompts[0].options.Yes();
+  advance(3);
+  assert.equal(sent.messages.includes("Closer inspection reveals tracks leading away from you."), false, "no second restart");
+  assert.equal(edges(), before, "the trail that began stays as it was");
+});
+
 test("with the warning off, a new trail starts without asking", (t) => {
   const { p, sent } = actor(t);
   const npc = stunHerbiboar(p);

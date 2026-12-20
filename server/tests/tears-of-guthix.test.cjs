@@ -346,3 +346,31 @@ test("Juna's introduction keeps tog_juna_stories at 1 or more across a relog", (
   login({ player });
   assert.equal(varbit(), 2, "her own stories still count above it");
 });
+
+test("the walk in and out goes past Juna's tail (3253,9516), never through her body (#8247)", (t) => {
+  const h = captureApi({ core: { ...core, TaskManager: { submit: () => {} }, MapObjects: { get: () => null },
+    ObjectManager: { register() {} } } });
+  Cave(h.api);
+  h.hooks.onServerStartup[0][0]();
+  const { Player } = require("../dist/game/entity/impl/player/Player");
+  const player = new Player(null, new core.Location(3251, 9516, 2));
+  player.setIndex(8247);
+  player.setAttribute("quest.points", 50);
+  player.getPacketSender = () => new Proxy({}, { get: () => () => {} });
+  player.getInventory().refreshItems = () => {};
+  player.getEquipment().refreshItems = () => {};
+  const steps = [];
+  const movement = player.getMovementQueue();
+  const add = movement.addSteps.bind(movement);
+  t.mock.method(movement, "addSteps", (to) => { steps.push([to.getX(), to.getY()]); return add(to); });
+  Cave.enter(player);
+  const sourced = (list) => list.map(([x, y]) => {
+    const at = player.getPrivateArea()?.toSource?.(new core.Location(x, y, 2));
+    return at ? [at.getX(), at.getY()] : [x, y];
+  });
+  assert.deepEqual(sourced(steps), [[3251, 9516], [3253, 9516], [3253, 9517], [3257, 9517]], "in: past her tail, as 1002637 ticks 1251-1258");
+  steps.length = 0;
+  Cave.finish(player);
+  assert.deepEqual(sourced(steps), [[3253, 9517], [3253, 9516], [3251, 9516]], "out the same way, as ticks 1264-1266");
+  h.hooks.onPlayerLogout[0][0]({ player });
+});

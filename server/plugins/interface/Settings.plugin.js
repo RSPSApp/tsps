@@ -177,6 +177,12 @@ const CHATDEFAULT_STOPINPUT_SCRIPT = 4020;
 const CHATDEFAULT_RESTOREINPUT_SCRIPT = 2158;
 // The category shown: scripts 3837/3840 draw the category list and its settings from it.
 const SETTINGS_CATEGORY_VARBIT = 9656;
+// settings_first_load. Capture (normal worlds, e.g. rsprox_transcripts/242/900232.txt tick 272 by the
+// side button, 242/900308.txt tick 39 by the quest list button): the first All Settings open of a
+// session sends settings_category 0->4 and settings_first_load 0->1 before the interface opens,
+// whatever category was shown last session; later opens in the session send neither.
+const SETTINGS_FIRST_LOAD_VARBIT = 9648;
+const SETTINGS_FIRST_LOAD_CATEGORY = 4;
 // The setting last clicked (settings_selected_setting). Capture: a row click sets it to that
 // setting's id; choosing a dropdown option, closing the dropdown or changing category clears it.
 const SETTINGS_SELECTED_SETTING_VARBIT = 9657;
@@ -858,7 +864,15 @@ function chooseNpcAttackOption({ player, slot }) {
   return Number.isInteger(slot) && chooseSettingOption(player, NPC_ATTACK_OPTIONS_SETTING, slot - 1);
 }
 
+/** The session's first All Settings open shows category 4 and marks the first load (see the varbit). */
+function sendSettingsFirstLoad(player) {
+  if (player.getPacketSender().getVarbit(SETTINGS_FIRST_LOAD_VARBIT) !== 0) return;
+  setSettingVar(player, `varbit:${SETTINGS_CATEGORY_VARBIT}`, SETTINGS_FIRST_LOAD_CATEGORY);
+  player.getPacketSender().sendVarbit(SETTINGS_FIRST_LOAD_VARBIT, 1);
+}
+
 function openAllSettings(player, searching = false) {
+  sendSettingsFirstLoad(player);
   sendSettingsCatalog({ player });
   player.setInterfaceId(ALL_SETTINGS_INTERFACE_ID);
   const sender = player.getPacketSender();
@@ -869,7 +883,7 @@ function openAllSettings(player, searching = false) {
   sender.sendInterfaceFlagsRange(ALL_SETTINGS_CATEGORIES_CLICKZONE, 0, 15, TRANSMIT_OP1);
   sender.sendInterfaceFlagsRange(ALL_SETTINGS_SETTINGS_CLICKZONE, 0, catalog(player).all.length - 1, TRANSMIT_OP1 | TRANSMIT_TRIGGER);
   sender.sendInterfaceFlagsRange(ALL_SETTINGS_DROPDOWN_BUTTONS, 0, ALL_SETTINGS_LAST_SLOT, TRANSMIT_OP1);
-  // It opens on the category shown last; live sends nothing for it.
+  // It opens on the category shown last (4 on the session's first open); later opens send nothing for it.
   player.setAttribute("settings-view", sender.getVarbit(SETTINGS_CATEGORY_VARBIT));
   return true;
 }
@@ -881,6 +895,7 @@ function openAllSettings(player, searching = false) {
  * Closing All Settings turns both varbits off (endSettingsSearch).
  */
 function openQuestSettings({ player }) {
+  sendSettingsFirstLoad(player); // live: before the search varbits
   player.getPacketSender()
     .sendVarbit(FLOATER_IS_SEARCHING_VARBIT, 1)
     .sendVarbit(FLOATER_SEARCH_LISTEN_FOR_KEYBOARD_VARBIT, 1)
@@ -1673,8 +1688,8 @@ module.exports = {
       syncGameframeVarbit(player);
     });
 
-    api.registerCommand("keybinds", ({ player }) => openKeybindings(player), undefined, "Open keybindings");
-    api.registerCommand("settings", ({ player }) => openAllSettings(player), undefined, "Open settings");
+    api.registerCommand("keybinds", ({ player }) => openKeybindings(player), api.core.PlayerRights.NONE, "Open keybindings");
+    api.registerCommand("settings", ({ player }) => openAllSettings(player), api.core.PlayerRights.NONE, "Open settings");
 
     api.log("registered");
   },

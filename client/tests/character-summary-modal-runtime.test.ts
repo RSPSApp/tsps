@@ -64,7 +64,7 @@ for (const name of ["Commands", "Teleports"]) {
         getInventory: () => ({ getValidItems: () => [] }),
     };
     const api: any = {
-        core: { Bank: { TOTAL_BANK_TABS: 0 }, ItemIdentifiers: {}, CustomInterfaceRegistry: { get: (id: number) => definitions.get(id) } },
+        core: { PlayerRights: { NONE: 0 }, Bank: { TOTAL_BANK_TABS: 0 }, ItemIdentifiers: {}, CustomInterfaceRegistry: { get: (id: number) => definitions.get(id) } },
         registerCustomInterface: register,
         registerCommand() {}, persistAttribute() {}, onCanGainExperience() {}, onPlayerProcess() {}, onPlayerLogout() {}, onInterfaceActionButton() {},
         getRegisteredCommands: () => ["commands", "teleports", "presets", "lockxp"].map(command => ({ command })),

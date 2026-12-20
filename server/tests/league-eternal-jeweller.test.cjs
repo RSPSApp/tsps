@@ -82,10 +82,9 @@ test("Unnatural Selection offers every task with the master's own count, and sup
 });
 
 test("Fluid Strikes cuts non-fatal damage taken by 15% and quadruples hitpoints regen (not on top of a cape), for its owner only", () => {
-  let incoming;
   const lists = {};
   let cape = false;
-  const api = new Proxy({ core, onCustomEvent: (name, handler) => (lists[name] = handler), registerIncomingDamageModifier: (fn) => (incoming = fn),
+  const api = new Proxy({ core, onCustomEvent: (name, handler) => (lists[name] = handler),
     emitCustomEvent: (name, event) => { if (name === "skillcape:has-perk") event.result = cape; } },
     { get: (target, key) => (key in target ? target[key] : () => {}) });
   require("../plugins/modes/leaguerelics/Trailblazer2020.LeagueRelics")(api);
@@ -93,10 +92,12 @@ test("Fluid Strikes cuts non-fatal damage taken by 15% and quadruples hitpoints 
   leagueOfPlayers.set(owner, 2);
   owner.setAttribute("league:relics", { 2: 2 });
   owner.getSkillManager().setCurrentLevel(core.Skill.HITPOINTS, 99, false);
+  owner.setHitpoints = () => owner;
+  const incoming = (target, hit) => lists["combat:damage-apply"]({ target, hit });
   const hit = { damage: 20, getDamage() { return this.damage; }, setDamage(v) { this.damage = v; } };
   incoming(owner, hit);
   assert.equal(hit.damage, 17);
-  const hitpoints = owner.getSkillManager().getCurrentLevel(core.Skill.HITPOINTS);
+  const hitpoints = owner.getHitpoints();
   const fatal = { damage: hitpoints, getDamage() { return this.damage; }, setDamage(v) { this.damage = v; } };
   incoming(owner, fatal);
   assert.equal(fatal.damage, hitpoints, "a fatal hit is not reduced (Wiki, 4 November 2020)");

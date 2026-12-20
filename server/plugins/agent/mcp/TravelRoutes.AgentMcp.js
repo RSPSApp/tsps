@@ -34,6 +34,7 @@ const DIAGONAL = [
 
 // Tiles searched per plan: bounds the cost of proving a goal unreachable.
 const MAX_EXPANSIONS = 600000;
+const UNDERGROUND_DY = 6400; // underground map squares sit this many tiles north of the ground above them
 // A door costs a few steps more than walking past it, so open ways are preferred.
 const DOOR_COST = 4;
 // The goal tile may itself be blocked (a rock, a counter): this close counts.
@@ -120,14 +121,29 @@ function indexTransports(data) {
  * @returns {{ steps: {x, y, z, via?}[], cost, expansions } | null} where `via` is the transport
  *   that reached that step (walks have none)
  */
-function planTravel({ from, to, getFlag, transportsAt, doorAt = () => null, usable = () => true, goalReach = GOAL_REACH, maxExpansions = MAX_EXPANSIONS }) {
+function planTravel(options) {
+  const search = searchTravel(options);
+  for (;;) { const next = search.next(); if (next.done) return next.value?.limited ? null : next.value; }
+}
+
+/**
+ * planTravel as a generator: the same search, yielding after every `slice` expansions (never, by default) so a caller can spread
+ * one search over several game ticks. Its return value is planTravel's; `limited` marks a search stopped by `maxExpansions`
+ * with tiles still open (unknown, not proven unreachable), on a null result as `{ limited: true }`.
+ */
+function* searchTravel({ from, to, getFlag, transportsAt, doorAt = () => null, usable = () => true, goalReach = GOAL_REACH, maxExpansions = MAX_EXPANSIONS, slice = Infinity }) {
   const g = new Map();
   const parent = new Map();
   const via = new Map();
   const closed = new Set();
   const open = new Heap();
   const start = key(from.x, from.y, from.z);
-  const heuristic = (x, y) => Math.max(Math.abs(x - to.x), Math.abs(y - to.y));
+  // Chebyshev distance, or the distance with underground y folded onto the ground above it (dungeons sit UNDERGROUND_DY north of
+  // the ground, so a ladder's two ends share x and, folded, y), whichever is less: both are lower bounds where a ladder costs ticks,
+  // not 6400 tiles. Without the fold every step north from beside the Taverley Dungeon ladder looked like progress towards a goal
+  // under it, and the search spent its expansions north of the ladder and answered no-route.
+  const fold = (y) => (y >= UNDERGROUND_DY ? y - UNDERGROUND_DY : y);
+  const heuristic = (x, y) => Math.max(Math.abs(x - to.x), Math.min(Math.abs(y - to.y), Math.abs(fold(y) - fold(to.y))));
   g.set(start, 0);
   open.push(start, heuristic(from.x, from.y));
   let expansions = 0;
@@ -151,8 +167,10 @@ function planTravel({ from, to, getFlag, transportsAt, doorAt = () => null, usab
     if (closed.has(current)) continue;
     closed.add(current);
     expansions += 1;
+    if (expansions % slice === 0) yield expansions;
     const { x, y, z } = unkey(current);
-    if (z === to.z && heuristic(x, y) <= goalReach) {
+    // Arrival by the real distance: the folded estimate puts the ground above a dungeon next to it.
+    if (z === to.z && Math.max(Math.abs(x - to.x), Math.abs(y - to.y)) <= goalReach) {
       found = current;
       break;
     }
@@ -188,7 +206,7 @@ function planTravel({ from, to, getFlag, transportsAt, doorAt = () => null, usab
       relax(current, key(tx, ty, tz), Math.max(1, transport.ticks ?? span, span <= 1 ? DOOR_COST : 0), transport);
     }
   }
-  if (found === null) return null;
+  if (found === null) return open.size > 0 && expansions >= maxExpansions ? { limited: true, expansions } : null;
   const steps = [];
   for (let at = found; at !== undefined; at = parent.get(at)) {
     steps.push({ ...unkey(at), ...(via.has(at) ? { via: via.get(at) } : {}) });
@@ -294,4 +312,4 @@ function skipPlan(tiles, { areaAt, unsafe = () => false, margin = SKIP_MARGIN, m
   return steps;
 }
 
-module.exports = { planTravel, toLegs, indexTransports, unmetRequirements, skipPlan, key, BLOCKED };
+module.exports = { planTravel, searchTravel, toLegs, indexTransports, unmetRequirements, skipPlan, key, BLOCKED };

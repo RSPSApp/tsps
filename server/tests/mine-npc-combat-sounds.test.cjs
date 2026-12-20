@@ -128,6 +128,14 @@ test("a Slayer Cave variant no capture shows fighting sounds as the ordinary mon
   assert.deepEqual(npcs['11239'], npcs['415']);
 });
 
+test('a rerun keeps every table entry: no entry is a sound the already-played scan would leave out', () => {
+  // The audit of #6949 found 132 entries (giants' hit 451 after Kolodion's form named it as a death sound,
+  // bloodvelds' 312 after Frank's petting, ...) that a rerun would have dropped for plugins added later.
+  const flags = process.features.typescript ? ['--no-warnings'] : ['--no-warnings', '--experimental-strip-types'];
+  const run = spawnSync(process.execPath, [...flags, script, '--check-table'], { encoding: 'utf8' });
+  assert.equal(run.status, 0, run.stderr);
+});
+
 test('input in neither format is refused', () => {
   const { status, stderr } = mine(['[tick 1] something else', 'SynthSound(id=1)']);
   assert.equal(status, 1);

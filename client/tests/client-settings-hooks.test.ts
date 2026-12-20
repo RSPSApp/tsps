@@ -40,7 +40,7 @@ assert.equal(antiDragHoldCycles(0, 15, 81, 82, (code) => code === 81 || code ===
     resetClientDisplayState();
 }
 
-function dragStarted(opts: { enabled: number; delay: number; held?: number[]; cycles: number; stored?: number }): boolean {
+function dragStarted(opts: { enabled: number; delay: number; held?: number[]; cycles: number; pluginDelay?: number; stored?: number }): boolean {
     resetClientDisplayState();
     if (opts.stored !== undefined) clientDisplayState.antiDrag = opts.stored;
     const transmit = { cycleCntr: 100 };
@@ -59,6 +59,7 @@ function dragStarted(opts: { enabled: number; delay: number; held?: number[]; cy
     };
     const deps: any = {
         getTransmitCycles: () => transmit,
+        getItemDragDelay: () => opts.pluginDelay ?? 0,
         getCs2Vm: () => ({ invokeEventHandler: () => false }),
         getVarManager: () => ({ getVarbit: (id: number) => values[id] ?? 0 }),
         getInputManager: () => ({ keyDownCodes: opts.held ?? [] }),
@@ -76,6 +77,10 @@ assert.equal(dragStarted({ enabled: 1, delay: 15, cycles: 16 }), true, "on: the 
 assert.equal(dragStarted({ enabled: 1, delay: 15, held: [82], cycles: 6 }), true, "disable key: the long hold is not applied");
 assert.equal(dragStarted({ enabled: 0, delay: 15, held: [81], cycles: 6 }), false, "enable key: the hold applies while Shift is held");
 assert.equal(dragStarted({ enabled: 0, delay: 0, stored: 15, cycles: 6 }), true, "a stale setantidrag does not keep the hold after the setting is off");
+
+assert.equal(dragStarted({ enabled: 0, delay: 0, pluginDelay: 15, cycles: 10 }), false);
+assert.equal(dragStarted({ enabled: 0, delay: 0, pluginDelay: 15, cycles: 16 }), true);
+assert.equal(dragStarted({ enabled: 1, delay: 20, pluginDelay: 15, cycles: 16 }), false);
 
 // Scroll wheel zoom off uses the wheel up and does not zoom or forward it to HD.
 function wheel(disabled: number): { invoked: number; forwarded: number; left: number } {

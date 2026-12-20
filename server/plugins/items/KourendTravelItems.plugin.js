@@ -599,6 +599,13 @@ function confirmDismantle(player, item, slot) {
   const inventory = player.getInventory();
   // The talisman may have been worn, dropped, moved or charged while the prompt was open.
   if (inventory.get(slot) !== item || item.getId() !== XERIC_TALISMAN_INERT_ID) return;
+  // A fang stack too close to the cap would lose part of the 100 fangs (no fang stack: the talisman's slot takes
+  // them). Ours: the talisman is kept with the engine's usual full-inventory line; no source shows this case.
+  const fangs = new core.Item(core.ItemIdentifiers.LIZARDMAN_FANG, DISMANTLE_FANGS);
+  if (inventory.getAmount(fangs.getId()) > 0 && inventory.getAddableAmount(fangs) < DISMANTLE_FANGS) {
+    player.sendMessage("You don't have enough inventory space.");
+    return;
+  }
   inventory.deleteAtSlot(slot, 1, true);
   inventory.addItem(new core.Item(core.ItemIdentifiers.LIZARDMAN_FANG, DISMANTLE_FANGS));
   const { DialogueChainBuilder, ItemStatementDialogue } = core;

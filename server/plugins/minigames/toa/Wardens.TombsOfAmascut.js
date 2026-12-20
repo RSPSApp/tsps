@@ -72,7 +72,9 @@
  * - Ball base 18/12 solo (the Wiki's 45 and 30 at the cap) and 12 per player in a party (30, 14
  *   times). Tumeken's in a party: 69 alone, 22 in a pair, 7 in the stack, one ball (1852 32162):
  *   a pool of 12 x (1 + 26% an extra player), divided by 3 for each other player near.
- * - Siphon time: 3n - 3 from the spawn, 2n - 2 under Insanity (n siphons): 2 fails, the rest bounds.
+ * - Siphon time: 2n + 4 from the spawn for sets of 4-7 (six sets over 43 recorded fights, and an
+ *   upper bound no set in the corpus exceeds); 2n - 2 under Insanity, which no capture has on.
+ *   Sets of 9 and up never reach their countdown in any recording, so that branch is unmeasured.
  * - Tumeken steps 2 tiles 4 ticks after an attack (3429, 3 attacks). Core tile: 3 from the
  *   Warden's centre towards its target (about 40 kneels read, by eye).
  * - No recording shows the shield restoring; the Wiki says it does, so 1% per 5 ticks after 20.
@@ -88,14 +90,33 @@ const Data = require("./WardensData.TombsOfAmascut");
 
 const Z = 1;
 
+/**
+ * `toa_boss_wardens`, which the fight plays from its first tick. Live is silent in the room until
+ * then: the rebuild sends silence (147) within 0-2 ticks, `Challenge started` is followed by this
+ * track 0-3 ticks later, and the first send has every fade at 0. The arena's own map music is the
+ * boss track, so the silence is named out loud rather than left to the ambience.
+ */
+const BOSS_TRACK = 735;
+
 // ------------------------------------------------------------------ phases one and two
 
 const OSMUMTEN_SPOT = { x: 3808, y: 5158, z: Z };
 const OBELISK_SPOT = { x: 3807, y: 5153, z: Z };
 const OBELISK_MIDDLE = { x: 3808, y: 5154 };
 const WARDEN_SPOTS = { elidinis: { x: 3792, y: 5152, z: Z }, tumeken: { x: 3820, y: 5152, z: Z } };
-/** The tile by the obelisk an orb starts on, and its route after that, one tile a tick. */
-const ORB_SPAWNS = { elidinis: { x: 3806, y: 5154 }, tumeken: { x: 3810, y: 5154 } };
+/**
+ * The tile by the obelisk an orb starts on, and its route after that, one tile a tick. Live's two
+ * trough tiles are (3805, 5154) and (3811, 5154): every orb add in 42 recorded fights sits on one
+ * of those two and no other tile, so the one-tile-in start tsps had put every orb a tile short.
+ * The route's own first waypoint is the start tile; nothing else changes.
+ */
+const ORB_SPAWNS = { elidinis: { x: 3805, y: 5154 }, tumeken: { x: 3811, y: 5154 } };
+/**
+ * How close a player absorbs an orb: Chebyshev 1. Of live's 70 absorptions over 6 recorded
+ * fights, 63 are on the orb's own tile and 7 one tile orthogonally - a diagonal block, four
+ * tiles' worth, is accepted here and has never been seen. Nothing further than one tile absorbs.
+ */
+const ORB_BLOCK = 1;
 const ORB_PATHS = {
   elidinis: [[[3805, 5154], [3803, 5156], [3797, 5156]], [[3797, 5154]], [[3805, 5154], [3803, 5152], [3797, 5152]]],
   tumeken: [[[3819, 5154]], [[3811, 5154], [3813, 5152], [3819, 5152]], [[3811, 5154], [3813, 5156], [3819, 5156]]],
@@ -118,6 +139,24 @@ const ORB_INTERVAL = 2;
 const PERCENT_PER_STAGE = 5;
 const MAX_HIT = { elidinis: 20, tumeken: 22, FINAL: 26 };
 const ATTACK_SPEED = { elidinis: 7, tumeken: 8 };
+/**
+ * How far a moving Warden fires, counted from the edge of its 5x5 footprint - the measure the
+ * engine's own `CombatRange` bounds use, so the combat follow closes the gap to this number.
+ *
+ * Live, 1,023 Elidinis' attacks over 20 recordings: edge 1 x8, 2 x829, 3 x116, 4 x67, 5 x2, never
+ * more (the two 5s are end-of-tick tiles, most likely a same-tick step). Stepping to edge 6 makes
+ * it walk two tiles in and fire from edge 4. From its south-west tile those same launches read
+ * 4-8 (mode 6), which is the old anchor: a reach of 10 from that tile was really 6-10 from the
+ * edge, so it fired from where live walks. Both the method's own reach and `movingAttack`'s target
+ * filter use this one number.
+ */
+const FIRING_RANGE = 4;
+/**
+ * The boss HUD's colours on a shield form: live draws that bar blue, `if_setcolour` 303:14/15/16 =
+ * 5280 / 21088 / 28480 in 3 of 3 shield episodes, and the exposed Warden and the obelisk keep the
+ * HUD's own 25600 / 576 / 800. Its value is the shield already gone (see `hudValues`).
+ */
+const SHIELD_COLOURS = [5280, 21088, 28480];
 const PRAYER_THROUGH = 0.17;
 const DIVINE_ABOVE = 0.55;
 const SHIELD_RESTORE = { AFTER: 20, EVERY: 5, SHARE: 0.01 };
@@ -157,6 +196,18 @@ const AMASCUT_ENRAGED = 11768;
 const SPENT_SIPHON = 11773;
 const ZEBAK_HELPER = 11744;
 const TRAP_OBJECTS = { elidinis: 45748, tumeken: 45749 };
+/**
+ * The pyramid special's ticks, counted from the tick its pieces land on: live's load a tick later,
+ * the strike 4 ticks in, the leave and its despawn sound at 8 and the tiles clear at 9.
+ */
+const TRAP = { LAND: 3, STRIKE: 4, LEAVE: 8, CLEAR: 9 };
+/**
+ * How far each of the room's own floor sounds carries, read off `sound_area_v2` in the public
+ * ToA captures: a pyramid's lights going out at 2, a row of floor tearing away at 9. The ids and
+ * their range sit on the same line, so these are measured rather than chosen.
+ */
+const TRAP_DESPAWN_RANGE = 2;
+const ROW_SOUND_RANGE = 9;
 const PLATFORM_BASE = 45606;
 const INVISIBLE_BLOCK = 26209;
 
@@ -181,8 +232,22 @@ const GRAPHIC = {
   WARN: { BEAM: 2199, WINDMILL: 2200, SKULLS: 2198 },
   INCOMING: 1447, ISOLATION: 2235, IMPRISON_MISS: 2212, PATH: 2196, PATH_END: 2158,
   FLOOR_BASE: 2220, EXPLOSIONS: [2156, 2157, 2158, 2159], THUNDER_INCOMING: 1446, FINAL_THUNDER: 2197,
-  ZEBAK_MAGE: 131, ZEBAK_RANGED: 1103, KEPHRI_EXPLODE: 2157, RUBBLE: 2250, RUBBLE_FASTER: 2251,
+  ZEBAK_MAGE: 131, ZEBAK_RANGED: 1103, ZEBAK_SPLIT: { magic: 2186, ranged: 2185 }, KEPHRI_EXPLODE: 2157,
+  RUBBLE: 2250, RUBBLE_FASTER: 2251, AMASCUT_LEAVE_GLOW: 2232,
+  /**
+   * Amascut's own pieces in the last phase: the draining aura, and its enraged form changing (the
+   * spotanim 2231, not the NPC id `AMASCUT_ENRAGED`). Live's `_flash01` 2230 is left out: it
+   * appears 3 times in the whole kill with no rule behind it.
+   */
+  AMASCUT_SUCK: 2229, AMASCUT_ENRAGED: 2231,
 };
+
+/**
+ * The height the phantom's split hangs at: 535 in every one of the 457 attacks that draw it, on
+ * the helper NPC (a spotanim height goes out unscaled; a tile graphic's height field is one byte
+ * and turns 535 into 23).
+ */
+const SPLIT_HEIGHT = 535;
 
 const PROJECTILE = {
   ELIDINIS_BALL: 2238, TUMEKEN_BALL: 2237, CORE: { elidinis: 2240, tumeken: 2239 }, SKULL_BOMB: 2225,
@@ -196,7 +261,26 @@ const SOUND = {
   START: 6081, TRAP_LAND: 6132, ELIDINIS_BALL: 6119, TUMEKEN_BALL: 6148, BALL_LAND: 6073,
   STONE: 4207, CORE_RETURN: 6083, REVIVE: 167, THUNDER: 6116, SKULL_SEND: 3614, SKULL_FAIL: 6179,
   LAST_PHASE: 1465, SELF_HEAL: 167,
+  /** The pyramids' ceiling lights going out, one per pyramid (live 62 over two specials). */
+  TRAP_DESPAWN: 6077,
+  /** An energy siphon landing, and its charging pulse every 2 ticks (live 22 and 170 a room). */
+  SIPHON_LAND: 6159, SIPHON_PULSE: 6230,
+  /** Ba-Ba's Phantom: the boulders leaving and their impact, 5 ticks behind the animation. */
+  BABA_ROCKS: 5949, BABA_IMPACT: 6014,
+  /**
+   * Zebak's Phantom, all five `synth_sound` with no position (47 of 47 attacks): the volley of the
+   * style he drew, the jug or projectile he redirects, and the split's impact under both.
+   */
+  ZEBAK_VOLLEY: { magic: 5823, ranged: 5819 }, ZEBAK_REDIRECT: { magic: 5878, ranged: 5896 },
+  ZEBAK_IMPACT: 5884,
+  /** The last phase's rows falling: four swooshes a row, one a tick, and three strong winds. */
+  ROW_SWOOSH: [6247, 6153, 6124, 6219], ROW_WIND: [6160, 6216, 6107],
+  /** The kill: live's full winds, then Amascut leaving 22 ticks later. */
+  KILL_WIND: [6143, 6044], AMASCUT_DESPAWN: 6051,
 };
+
+/** How far a siphon's two sounds carry (live's own `sound_area_v2` ranges). */
+const SIPHON_RADIUS = { LAND: 6, PULSE: 7 };
 
 const DIVINE = [
   { style: "melee", message: "<col=ff3045>The warden throws an arcane scimitar.</col>", sound: 217 },
@@ -227,10 +311,22 @@ const ZEBAK_HELPER_TICKS = 3;
 const KEPHRI_LAUNCH = { x: 3928, y: 5156 };
 const DEATH_WARDEN_SPOTS = [5152, 5147, 5142, 5137, 5132].map((y) => ({ x: 3934, y, z: Z }));
 
-/** Ticks between slams. The fast slam animations start at 4; their graphics a tick sooner. */
+/**
+ * Ticks between slams. The fast slam animations start at 4; their graphics a tick sooner.
+ *
+ * The Wiki's invocation table gives Overclocked as 5 ticks per slam, Overclocked 2 as 4 and Insanity as 3. This
+ * raid has Overclocked 2 on and measures 4 (10 of 10 slams), which the Wiki agrees with, and no recording has
+ * Overclocked without Overclocked 2, so the 5 is the Wiki's alone and nothing here checks it.
+ */
 const SLAM_SPEED = { NONE: 7, OVERCLOCKED: 5, OVERCLOCKED_2: 4, INSANITY: 3 };
 const FAST_SLAM_AT = 4;
 const SLAM_GRAPHIC_DELAY = { SLOW: 90, FAST: 60 };
+/**
+ * When the phase's first slam lands, counted from the room starting: live's phase two ending to
+ * its first slam is 21 ticks, 12 of which are the handover's own fade (`toFinalPhase`'s `later`),
+ * so the slam is at +9. Each of the three arms below carries the extra tick the countdown loses
+ * arming it from a `later` (see `tick`); `FIRST_SLAM` and `SLAM_AFTER_SIPHONS` are live's numbers.
+ */
 const FIRST_SLAM = 9;
 const SLAM_AFTER_SIPHONS = 9;
 const SIPHON_REFLECT = 0.05;
@@ -238,11 +334,25 @@ const THRESHOLDS = [0.8, 0.6, 0.4, 0.2];
 const ENRAGE_AT = 0.05;
 const ENRAGE_HEAL = 0.2;
 const COLLAPSE = { FIRST: 6, EVERY: 18, EVERY_INSANITY: 12, TICKS: 4 };
+/** The row's second and third strong winds, in ticks after the row's own; the first is two ticks before it. */
+const ROW_WIND_AFTER = [4, 10];
+const ROW_WIND_BEFORE = 2;
 const THUNDER = { FIRST: 5, EVERY: 6, WARNING_TICKS: 3, LAND: 3, TILES_EARLY: 9, TILES_LATE: 20 };
 const FAILED_SIPHON_BASE = { NORMAL: 11, INSANITY: 33 };
+/**
+ * The siphon countdown, 2N+4: measured exact for sets of 4-7 in the corpus and never exceeded by
+ * any set in it. Its Insanity branch is unmeasured; `siphonTicks` has both.
+ */
+const SIPHON_TIMER = { PER: 2, BASE: 4 };
+/** Where the failed set's shockwave lands: live's rev-243 set, expiry + 2 (see `skullsFailed`). */
+const SHOCKWAVE_LAND = 2;
 const CRYSTAL_AFTER = 13;
 const PHANTOMS_LEAVE = 3;
-const AMASCUT_LEAVES = 22;
+const KILL_WIND_AFTER = 1;
+const KILL_WIND_DELAY = 330;
+/** Amascut leaves 22 ticks after the winds, so 23 after the killing splat (3297 -> 3298 -> 3320). */
+const AMASCUT_LEAVES = 23;
+const AMASCUT_LEAVE_DELAY = 30;
 const AURA_EVERY = 3;
 /** Ticks between a phantom's attacks: [before, from the enrage]. Zebak and Akkha / Ba-Ba and Kephri. */
 const PHANTOM_SPEED = {
@@ -250,6 +360,17 @@ const PHANTOM_SPEED = {
   INSANITY: { FIRST: [7, 4], SECOND: [6, 3] },
 };
 const PHANTOM_DAMAGE = { ZEBAK: 16, AKKHA: 22, BABA: [19, 24], KEPHRI: 24, AERIAL_ASSAULT: 1.25 };
+/**
+ * Ba-Ba's Phantom: the boulders hit 6 ticks after her animation (2250 `toa_baba_rock_fall`).
+ * Measured as "on the rubble tile at the end of anim+5": 56 of 67 boulders hit at +6 against 11
+ * that did not, where +4 reads 13 on and 86 off. The impact sound is sent with `delay=150` client
+ * cycles, which is 5 - live's own two numbers differ by a tick.
+ */
+const BABA_LAND = 6;
+const BABA_IMPACT_DELAY = 150;
+/** Zebak's Phantom's two late sounds, in client cycles: the redirection 120, the impact 90. Both
+ * are sent with the attack/with the split respectively, and the delay finishes the job. */
+const ZEBAK_SOUND_DELAY = { REDIRECT: 120, IMPACT: 90 };
 
 const WARDEN_INVOCATIONS = ["ANCIENT_HASTE", "ACCELERATION", "PENETRATION", "OVERCLOCKED", "OVERCLOCKED_2", "INSANITY"];
 const TASK = {
@@ -312,10 +433,42 @@ function limitHit(hit, allowed) {
   hit.updateTotalDamage();
 }
 
+/**
+ * A hit that does nothing. Left on its own the hit keeps its mask and the client draws a red 0;
+ * live plays the block splat 12 instead (13 of them on the shield forms in one kill, 100 on the
+ * siphons and 294 on the final Warden over 42 recorded fights).
+ */
 function zeroHit(hit) {
   for (const part of hit.getHits()) part.setDamage(0);
   hit.updateTotalDamage();
+  // 12 is the attacker's and the victim's splat, 13 everyone else's: live's blocks come in pairs
+  // (11753: 12 x171 against 13 x322; 11772: 12 x100 against 13 x62), and the engine's own blue
+  // mask already maps to exactly `mine ? 12 : 13`.
+  //
+  // The splat is set part by part: what this receives is the hit-modify event's `PendingHit`, which
+  // has no `setSplatTypes` of its own - its `HitDamage` parts do - so the guarded call it used to
+  // make was dropped in silence and no block splat ever went out.
+  for (const part of hit.getHits()) part.setSplatTypes(SPLAT.BLOCK, SPLAT.BLOCK_OTHERS);
 }
+
+/**
+ * The hitsplats live shows in this room. Every hit on a shield form is 53, a max hit 55, and a
+ * hit that does nothing (a wrong attack style) is the block splat 12. The second number of
+ * `setSplatTypes` is what everyone but the attacker *and the victim* sees - the engine sends the
+ * first to the attacker and to the player who took the hit - and on a shield live's is the plain
+ * 16.
+ *
+ * Two things the corpus says not to build on: a second shield splat, 54, appears 3794 times in
+ * the twenty rev-227 public fights and never in rev 243 or in rev 223, so it is left out (a
+ * rev-227-derived fix would invent it); and 16 does appear on the shield in 40 of the 42
+ * recorded fights (443 hits), so a rule of "16 means we are wrong" would misfire - the bulk is
+ * 53, which is the rule implemented here.
+ *
+ * `CORE` is the other half of live's 43: each hit on the core puts a 43 of five times its damage
+ * on the exposed Warden, 22 of 22 (`coreHit`). The exposed body takes no other hits - it is
+ * untargetable and everything that reaches it is zeroed.
+ */
+const SPLAT = { SHIELD: 53, SHIELD_MAX: 55, BLOCK: 12, BLOCK_OTHERS: 13, OTHERS: 16, CORE: 43 };
 
 /** Shared bits of both Warden rooms. */
 class WardenRoomBase extends Raid.Room {
@@ -338,6 +491,16 @@ class WardenRoomBase extends Raid.Room {
 
   onPlayerArrive() {
     this.updateBossHud();
+  }
+
+  /**
+   * The room's music, asked through the area once a tick (`TombsOfAmascutArea.getMusicTrack`).
+   * Silence while the room is idle - live is silent from the rebuild, and the arena's own map music
+   * is the boss track, so the silence has to be named - and `toa_boss_wardens` from the challenge
+   * on. The manager sends it the tick after the start, as it does for the other rooms' bosses.
+   */
+  getMusicTrack() {
+    return this.isStarted() ? BOSS_TRACK : Shared.core().Music.SILENCE_TRACK;
   }
 
   /** A fixed NPC the raid scripts: no wandering and no ordinary attacks. */
@@ -434,6 +597,8 @@ class WardensRoom extends WardenRoomBase {
       this.obelisk.setDefenceLevel(DEFENCE.OBELISK);
       this.obelisk.setDefenceBonusOverrides(OBELISK_BONUSES);
       this.obelisk.setUntargetable(true);
+      // Live's bar 20 on the obelisk (55 sends over the fight).
+      Shared.setHealthBar(this.obelisk, Shared.HEALTH_BAR.WARDENS_OBELISK);
     }
     this.wardens = {
       elidinis: this.spawnStaticWarden("elidinis", I.ELIDINIS_WARDEN, 4),
@@ -444,9 +609,25 @@ class WardensRoom extends WardenRoomBase {
   spawnStaticWarden(key, id, face) {
     const npc = this.spawnFixed(id, WARDEN_SPOTS[key], { scale: false, points: 0, face });
     npc?.setUntargetable(true);
+    // Live's bar 36 on both of them: the platform's charge, driven by `showCharge`.
+    Shared.setHealthBar(npc, Shared.HEALTH_BAR.WARDENS);
     const warden = { key, npc, percent: 0, pause: 0, stage: -1, fullCharges: 0, legs: false };
     this.setPlatform(warden);
     return warden;
+  }
+
+  /**
+   * The platform's charge on the warden's own overhead bar. Live re-sends bar 36 with the charge
+   * through the fight - 175 times on one Warden in one kill and 168 on the other - and the bar's
+   * definition is 100 wide, so the charge percentage is the value it carries. The countdown itself
+   * is `percent`, which the room already tracks.
+   */
+  showCharge(warden) {
+    const npc = warden.npc;
+    if (!npc) return;
+    npc.setMaxHitpoints(100);
+    npc.setHitpoints(Math.max(1, Math.round(warden.percent)));
+    npc.showHealthBar();
   }
 
   setPlatform(warden) {
@@ -571,7 +752,7 @@ class WardensRoom extends WardenRoomBase {
 
   // -------------------------------------------------------------- phase one
 
-  /** Each side sends an orb every 2 ticks. Someone on the tile by the obelisk takes it there. */
+  /** Each side sends an orb every 2 ticks, and a player in the trough's way takes it there. */
   tickOrbSpawns() {
     if (--this.orbTicks > 0) return;
     this.orbTicks = ORB_INTERVAL;
@@ -581,22 +762,54 @@ class WardensRoom extends WardenRoomBase {
       const path = walkTiles(ORB_SPAWNS[key], paths[this.orbIndex[key]]);
       this.orbIndex[key] = (this.orbIndex[key] + 1) % paths.length;
       const origin = tile(ORB_SPAWNS[key].x, ORB_SPAWNS[key].y);
-      const blocker = this.challengePlayers().find((player) => standingOn(player, origin));
-      if (blocker) {
-        Shared.damage(blocker, ORB_DAMAGE);
+      // A player standing on the trough tile keeps the orb from coming at all - they take the 3
+      // and no skull reaches the Warden, which is the shape one main-game capture has. A player
+      // one tile off is inside the block instead, so the orb appears and bursts where it is.
+      const onTile = this.challengePlayers().find((player) => standingOn(player, origin));
+      if (onTile) {
+        Shared.damage(onTile, ORB_DAMAGE);
         continue;
       }
       const npc = this.spawnFixed(CHARGING_ORB, { ...ORB_SPAWNS[key], z: Z }, { scale: false, points: 0, face: key === "elidinis" ? 3 : 4 });
       if (!npc) continue;
       npc.setUntargetable(true);
-      this.orbs.add({ npc, path, index: 0, warden: this.wardens[key], charged: false });
+      // Every live add carries its own glide out of the trough: the client slides it one tile along
+      // its route (`exact_move`, 30 cycles) while the server keeps it on the spawn tile, which is
+      // why a blocked orb bursts at add + 1 and a through one reaches its Warden at add + 9.
+      const spawn = npc.getLocation();
+      const first = tileOf(path[0]);
+      npc.exactMove(spawn, {
+        startCycles: 0, endCycles: 30,
+        endOffsetX: first.getX() - spawn.getX(), endOffsetY: first.getY() - spawn.getY(),
+      });
+      this.orbs.add({ npc, path, index: 0, warden: this.wardens[key], charged: false, fresh: true });
     }
+  }
+
+  /**
+   * An orb that a player comes within a tile of bursts: `fx_wardens_energy_death01` (9735) as its
+   * own sequence, its 3 damage, and the orb itself gone a tick later. Live's 70 absorptions over 6
+   * fights all have those three parts, and the `del` is the tick after the sequence. An orb that
+   * gets through to the Warden is a miss and hurts nobody: 0 of the 1153 unblocked ones in 43
+   * fights touched a player, so there is no failure damage here.
+   */
+  burstOrb(orb, victim) {
+    const { Animation } = Shared.core();
+    orb.burst = true;
+    orb.npc.performAnimation(new Animation(ANIMATION.ORB_CHARGE));
+    Shared.damage(victim, ORB_DAMAGE);
   }
 
   moveOrbs() {
     const { Animation } = Shared.core();
     for (const orb of [...this.orbs]) {
       const npc = orb.npc;
+      // A burst orb lives out one tick after its sequence and is gone on the next, as live's is.
+      if (orb.burst) {
+        this.orbs.delete(orb);
+        this.despawn(npc);
+        continue;
+      }
       if (orb.charged || !npc) {
         this.orbs.delete(orb);
         if (orb.charged) this.addCharge(orb.warden, this.ancientHaste ? CHARGE.HASTE_ORB : CHARGE.ORB);
@@ -608,14 +821,23 @@ class WardensRoom extends WardenRoomBase {
         orb.charged = true;
         continue;
       }
-      const victim = this.challengePlayers().find((player) => standingOn(player, npc.getLocation()));
-      if (victim) {
-        Shared.damage(victim, ORB_DAMAGE);
-        this.orbs.delete(orb);
-        this.despawn(npc);
+      // The tick an orb is added, it keeps to its trough tile: live sends the add with its own
+      // `exact_move` one tile outward (30 cycles) and the server's tile stays where it spawned, so
+      // a player blocking one bursts it at add + 1 (6 of 6 blocked skulls) and an orb that gets
+      // through reaches its Warden at add + 9 (123 of 123). Standing still on this tick is what
+      // makes both true here; the client's own glide out of the trough is P6's end offset.
+      if (orb.fresh) {
+        orb.fresh = false;
         continue;
       }
-      Shared.walkStraight(npc, tileOf(orb.path[orb.index++]));
+      const victim = this.challengePlayers().find((player) => chebyshev(player.getLocation(), npc.getLocation()) <= ORB_BLOCK);
+      if (victim) {
+        this.burstOrb(orb, victim);
+        continue;
+      }
+      // Every one of live's 1,017 steps is a teleport with its `exact_move` (30 cycles), not a
+      // walk: the client glides the skull from tile to tile as it goes.
+      npc.exactMove(tileOf(orb.path[orb.index++]));
       npc.performAnimation(new Animation(ANIMATION.ORB_MOVE));
     }
   }
@@ -635,6 +857,7 @@ class WardensRoom extends WardenRoomBase {
     if (this.phase !== 0 || this.obeliskFalling || !this.alive(warden.npc) || warden.pause > 0) return;
     warden.percent = Math.min(100, warden.percent + amount);
     this.setPlatform(warden);
+    this.showCharge(warden);
     if (warden.percent < 100) return;
     const { Animation } = Shared.core();
     warden.npc.performAnimation(new Animation(ANIMATION.WARDEN_SPECIAL));
@@ -655,26 +878,34 @@ class WardensRoom extends WardenRoomBase {
     return warden.fullCharges * 100 + warden.percent;
   }
 
-  /** Blades run to the end even if the obelisk falls under them (rec 14 3631-3636). */
+  /**
+   * Blades run to the end even if the obelisk falls under them. The pyramid pieces land at +3,
+   * their loaded forms a tick later, the strike at +4, the leave at +8 with the ceilings' lights
+   * going out and the tiles cleared at +9 - all offsets from the pieces' own tick, as live has them
+   * (`TRAP` below).
+   */
   sendTraps(key) {
     const tiles = key === "elidinis" ? Data.ELIDINIS_TRAPS : Data.TUMEKEN_TRAPS;
     const id = TRAP_OBJECTS[key];
-    this.later(3, () => {
+    this.later(TRAP.LAND, () => {
       for (const [x, y] of tiles) this.setObject(id, { x, y, z: Z }, 10, 0);
       this.soundAll(SOUND.TRAP_LAND);
     });
-    this.later(4, () => {
+    this.later(TRAP.LAND + 1, () => {
       for (const [x, y] of tiles) this.setObject(id + 2, { x, y, z: Z }, 10, 0);
     });
-    this.later(7, () => {
+    this.later(TRAP.LAND + TRAP.STRIKE, () => {
       this.animateTraps(tiles, id + 2, ANIMATION.TRAP_START);
       this.trapsLive[key] = true;
     });
-    this.later(11, () => {
+    // Live: one `magic_ceiling_lights_despawn` per pyramid (62 over its two specials) on the tick
+    // its leave animation goes out, and the tiles are clear a tick later.
+    this.later(TRAP.LAND + TRAP.LEAVE, () => {
       this.animateTraps(tiles, id + 2, ANIMATION.TRAP_END);
       this.trapsLive[key] = false;
+      for (const [x, y] of tiles) Shared.areaSound(this, SOUND.TRAP_DESPAWN, tile(x, y), { range: TRAP_DESPAWN_RANGE });
     });
-    this.later(12, () => {
+    this.later(TRAP.LAND + TRAP.CLEAR, () => {
       for (const [x, y] of tiles) this.setObject(-1, { x, y, z: Z }, 10, 0);
     });
   }
@@ -793,6 +1024,9 @@ class WardensRoom extends WardenRoomBase {
     moving.performAnimation(new Animation(ANIMATION.AWAKE));
     this.shieldHp = this.scaledHitpoints(HITPOINTS.SHIELD);
     this.setHealth(moving, this.shieldHp);
+    // Live's bar 38 on both shield forms (52 and 41 sends in one kill). Tumeken as the phase-two
+    // Warden is unmeasured - no capture of the corpus has him there - and takes the same form's.
+    Shared.setHealthBar(moving, Shared.HEALTH_BAR.WARDENS_ELIDINIS);
     this.realTotal = this.scaledHitpoints(HITPOINTS.CORE, CORE_LEVEL_SHARE);
     this.realHp = this.realTotal;
     this.down = false;
@@ -839,6 +1073,24 @@ class WardensRoom extends WardenRoomBase {
     return this.moving.getLocation().transform(Math.floor(WARDEN_SIZE / 2), Math.floor(WARDEN_SIZE / 2));
   }
 
+  /**
+   * Live's boss HUD in this room. On a shield form the bar is drawn blue and carries the shield
+   * already gone, not what is left: `if_setcolour` 303:14/15/16 are 5280/21088/28480, `basehp` is
+   * the shield's own maximum, and the value written each tick is that maximum minus the shield
+   * standing (the rev-243 kill goes 332 with 8 left, ..., 340 with none). The exposed Warden and
+   * the phase-one obelisk keep the HUD's own colours and values - live's exposed `basehp` is the
+   * core's pool.
+   */
+  hudValues(player) {
+    const npc = this.hudNpc;
+    if (!npc || npc !== this.moving || this.down) return super.hudValues(player);
+    const maximum = npc.getMaxHitpoints();
+    return {
+      player, npcId: npc.getId(),
+      current: Math.max(0, maximum - npc.getHitpoints()), maximum, colours: SHIELD_COLOURS,
+    };
+  }
+
   nearestTo(npc) {
     const centre = npc.getLocation().transform(Math.floor(WARDEN_SIZE / 2), Math.floor(WARDEN_SIZE / 2));
     let best = null;
@@ -866,7 +1118,10 @@ class WardensRoom extends WardenRoomBase {
       this.later(1, () => this.landMovingHit(target, "melee"));
       return;
     }
-    const players = this.challengePlayers();
+    // Out of its reach nothing is sent at all, on the same footprint measure the engine follows it
+    // in on: live's furthest launch in the corpus is edge 4.
+    const players = this.challengePlayers().filter((player) =>
+      Shared.core().CombatRange.footprintDistance(moving.getLocation(), WARDEN_SIZE, player.getLocation()) <= FIRING_RANGE);
     if (players.length === 0) return;
     if (this.canDoSpecial && Shared.random(0, 5) === 0) {
       this.canDoSpecial = false;
@@ -897,7 +1152,16 @@ class WardensRoom extends WardenRoomBase {
     if (hit.getTotalDamage() > 0 && !Shared.isProtected(player, style)) this.avoidable(player, "the Warden's attack");
   }
 
-  /** Tumeken's closes on its target two tiles at a time; Elidinis' stands off (Wiki). */
+  /**
+   * Tumeken's closes on its target two tiles at a time; Elidinis' closes too, and live's own kill
+   * shows it: the player steps out to edge 6 and it walks two tiles in before firing.
+   *
+   * Nothing is added here for that. The pursuit it needs is the engine's combat follow, which keeps
+   * a target inside `attackDistance()` - so `FIRING_RANGE` at 4 is what walks it in, and this gate
+   * (two tiles a turn towards the nearest player) stays as it is. Tracking the shield NPC by index
+   * in the capture shows it holding two stations and stepping two tiles toward the player and back;
+   * that is this walk, not a separate pursuit to write.
+   */
   pursue() {
     const moving = this.moving;
     if (!moving || !this.movingCanAttack) return;
@@ -991,6 +1255,8 @@ class WardensRoom extends WardenRoomBase {
       moving.setNpcTransformationId(this.forms.down);
       moving.setMaxHitpoints(this.realTotal);
       moving.setHitpoints(this.realHp);
+      // The exposed Warden carries live's bar 21, over the core's pool rather than the shield's.
+      Shared.setHealthBar(moving, Shared.HEALTH_BAR.WARDENS_EXPOSED);
       this.openBossHud(moving);
       const target = this.nearestTo(moving);
       const centre = this.movingCentre();
@@ -1027,6 +1293,10 @@ class WardensRoom extends WardenRoomBase {
     if (!core) return;
     this.setHealth(core, this.realTotal);
     core.__toaWardenCore = true;
+    // The core shows no overhead bar at all: live sends none through any of its 22 hits, where
+    // every other NPC of the room carries one (`Shared.HEALTH_BAR`). Leaving `setHealthBar` unset
+    // is not the same thing - the client then draws the NPC definition's own id 0.
+    core.setHealthBarVisible(false);
     this.core = core;
     this.coreTile = spot;
     this.stopObeliskAttack();
@@ -1036,12 +1306,26 @@ class WardensRoom extends WardenRoomBase {
     this.later(exposure + 1, () => this.coreReturns(core));
   }
 
-  /** Damage on the core passes to the kneeling Warden five-fold. */
+  /**
+   * Damage on the core passes to the kneeling Warden five-fold, on the tick the core is struck and
+   * with live's own splat: each of the 22 core hits in the corpus puts a **43** of five times its
+   * damage on the exposed Warden in the same tick (core 53 -> Warden 265, 22 of 22), and a 43 on the
+   * core itself with it - 24 pairs, 48 splats, in the reference raid.
+   *
+   * `Shared.damage` queues an unsourced hit, which the engine applies a tick later with its own
+   * 17 - the "other" splat a hit with no source gets. So the splat and the hitpoints are written
+   * here. `setHitpoints` still runs the Warden's death, through the same before-death hook the
+   * queue would have reached.
+   */
   coreHit(hit) {
     const moving = this.moving;
     if (!moving || !this.down) return;
-    const damage = hit.getTotalDamage();
-    if (damage > 0) Shared.damage(moving, damage * CORE_DAMAGE);
+    const damage = hit.getTotalDamage() * CORE_DAMAGE;
+    if (damage <= 0) return;
+    // Live puts a 43 on the core's own hit too (2577: 43 of 53 on the core beside 43 of 265 on the Warden).
+    for (const part of hit.getHits()) part.setSplatTypes(SPLAT.CORE, SPLAT.CORE);
+    moving.showHitsplat(damage, { mine: SPLAT.CORE, others: SPLAT.CORE });
+    moving.setHitpoints(Math.max(0, moving.getHitpoints() - damage));
   }
 
   coreReturns(core) {
@@ -1073,6 +1357,8 @@ class WardensRoom extends WardenRoomBase {
     moving.setNpcTransformationId(this.previousForm === this.forms.ranged ? this.forms.magic : this.forms.ranged);
     this.setHealth(moving, this.shieldHp);
     this.lastShieldHit = Shared.cycle();
+    // Back to a shield form, and live's bar 38 with it.
+    Shared.setHealthBar(moving, Shared.HEALTH_BAR.WARDENS_ELIDINIS);
     this.openBossHud(moving);
     this.obeliskPaused = false;
     this.later(4, () => {
@@ -1091,6 +1377,12 @@ class WardensRoom extends WardenRoomBase {
       zeroHit(hit);
       return;
     }
+    // Every hit that lands on a shield form carries live's own splat: 53, and 55 for a max hit.
+    // 91 shield hits in the rev-243 kill are 87 x 53 and 4 x 55, and 53 appears in all 42
+    // recorded fights with a shield hit while 55 appears as the max hit in 22 of them. The splat
+    // goes on each part of the hit, the only place `setSplatTypes` exists: the wrapper the event
+    // hands over does not have one, which is why the first version of this line never ran.
+    for (const part of hit.getHits()) part.setSplatTypes(part.isMaxHit() ? SPLAT.SHIELD_MAX : SPLAT.SHIELD, SPLAT.OTHERS);
     this.lastShieldHit = Shared.cycle();
   }
 
@@ -1320,6 +1612,12 @@ class WardensRoom extends WardenRoomBase {
     this.closeBossHud();
     const revived = this.elidinisStart ? this.wardens.tumeken : this.wardens.elidinis;
     revived.legs = false;
+    // Both go out with live's 120-cycle delay, and the capture showed neither. Two causes were
+    // possible: the revived Warden stands 15 tiles from where the player was - exactly the NPC view
+    // distance tsps used to cull at, so the client had no entity to attach a delayed animation to -
+    // or `revived.npc` is null by then. The second does not hold: it is the static Warden spawned
+    // once in build(), set untargetable and never nulled, and the same object carries the phase's
+    // `legs` graphic. So the fix is the arena's view distance in the shared layer, not a line here.
     revived.npc?.performAnimation(new Animation(ANIMATION.WARDEN_REVIVED, 120));
     revived.npc?.performGraphic(Shared.gfx(GRAPHIC.WARDEN_REVIVE, { delay: 120 }));
     this.later(6, () => {
@@ -1378,10 +1676,11 @@ class WardensFinalRoom extends WardenRoomBase {
     this.amascut = null;
     this.floorRotation = 0;
     this.skullAttack = false;
-    this.attackTicks = FIRST_SLAM;
+    this.attackTicks = FIRST_SLAM + 1;
     this.siphons = [];
     this.siphonsLeft = 0;
     this.skullTimer = 0;
+    this.skullExpiry = 0;
     this.nextThreshold = 0;
     this.phantoms = [];
     this.enragedTicks = 0;
@@ -1420,6 +1719,8 @@ class WardensFinalRoom extends WardenRoomBase {
     if (!warden) return;
     this.setHealth(warden, this.scaledHitpoints(HITPOINTS.FINAL));
     warden.setDefenceLevel(DEFENCE.FINAL);
+    // Tumeken's final body carries live's bar 21 too (163 sends in one kill).
+    Shared.setHealthBar(warden, Shared.HEALTH_BAR.WARDENS_EXPOSED);
     warden.__toaFinalWarden = true;
     this.warden = warden;
     this.baseId = wardenId;
@@ -1453,8 +1754,19 @@ class WardensFinalRoom extends WardenRoomBase {
       this.later(PHANTOMS_LEAVE, () => this.despawn(phantom.npc));
     }
     for (const player of this.roomPlayers()) this.raid.sendHud(player);
+    // The kill is heard: live carries it with two winds at the completion tick and Amascut's own
+    // despawn 22 ticks later, with her leave animation. All three are `synth_sound` on live, with no
+    // position, so they are sent to the party rather than from a tile.
+    // Live sends them the tick after the killing splat (3297 -> 3298), 6044 at delay 330.
+    this.later(KILL_WIND_AFTER, () => SOUND.KILL_WIND.forEach((id, index) => this.soundAll(id, index === 1 ? KILL_WIND_DELAY : 0)));
     this.later(CRYSTAL_AFTER, () => this.setObject(Shared.core().ObjectIdentifiers.TELEPORT_CRYSTAL_3, CRYSTAL_SPOT, 10, 0));
-    this.later(AMASCUT_LEAVES, () => this.amascut?.performAnimation(new Animation(ANIMATION.AMASCUT_LEAVE)));
+    this.later(AMASCUT_LEAVES, () => {
+      // Her exit sequence, the glow on her and the despawn sound go out together, the sound and the glow at
+      // delay 30 (3320: 9719, 2232 and 6051).
+      this.amascut?.performAnimation(new Animation(ANIMATION.AMASCUT_LEAVE));
+      this.amascut?.performGraphic(Shared.gfx(GRAPHIC.AMASCUT_LEAVE_GLOW, { delay: AMASCUT_LEAVE_DELAY }));
+      this.soundAll(SOUND.AMASCUT_DESPAWN, AMASCUT_LEAVE_DELAY);
+    });
   }
 
   /** What the fight's end decides; failures were announced as they happened. */
@@ -1500,9 +1812,13 @@ class WardensFinalRoom extends WardenRoomBase {
     if (!this.isStarted() || !this.alive(this.warden)) return;
     if (this.phase === 2) {
       this.checkThresholds();
+      // The countdown is armed below from a `later`, and the task manager runs those before this
+      // room's own turn in the same cycle, so a value armed here loses one tick on the way in: an
+      // armed `n` slams `n - 1` ticks after the tick that armed it. Every arm below adds that one
+      // back, which is what puts the first slam after a set on live's +9 and not +8.
       if (!this.skullAttack) {
         if (this.attackTicks > 0 && --this.attackTicks <= 0) this.floorSlam();
-      } else if (this.siphons.length > 0 && this.skullTimer > 0 && --this.skullTimer <= 0) {
+      } else if (this.siphons.length > 0 && this.skullTimer > 0 && Shared.cycle() >= this.skullExpiry) {
         this.skullsFailed();
       }
     } else if (this.phase === 3) {
@@ -1510,7 +1826,14 @@ class WardensFinalRoom extends WardenRoomBase {
       this.tickCollapse();
       this.tickThunder();
     }
-    if (Shared.cycle() % AURA_EVERY === 0) this.warden.performGraphic(Shared.gfx(GRAPHIC.FINAL_AURA));
+    if (Shared.cycle() % AURA_EVERY === 0) {
+      this.warden.performGraphic(Shared.gfx(GRAPHIC.FINAL_AURA));
+      // Amascut's own draining graphic (2229) goes out with the Warden's aura once the floor fight
+      // starts. Neither its source nor its cadence is established: 32 of them in a 76-tick enrage
+      // is faster than one every 3 ticks, so it is not simply this pulse - it rides the Warden's
+      // aura here as the nearest cue the room has, and that is an assumption.
+      if (this.phase === 3) this.amascut?.performGraphic(Shared.gfx(GRAPHIC.AMASCUT_SUCK));
+    }
     this.tickPhantoms();
   }
 
@@ -1577,7 +1900,19 @@ class WardensFinalRoom extends WardenRoomBase {
       return;
     }
     if (this.skullAttack || this.nextThreshold >= THRESHOLDS.length) return;
-    if (share <= THRESHOLDS[this.nextThreshold]) this.sendSkulls(this.nextThreshold++);
+    if (share > THRESHOLDS[this.nextThreshold]) return;
+    // The skulls go out on the slam cycle, one tick before the next slam, rather than on the
+    // crossing that starts them: live's last slam to its skull send (`charge01` 9682) is the slam
+    // interval less one, +3 at speed 4, +4 at 5 and +6 at 7, across ~100 measured sends (4 of 4 in
+    // the rev-243 main-game kill, and 16 of 16, 28 of 28 and 10 of 10 in three public rooms).
+    //
+    // `attackTicks` is read before this tick's own decrement, so the next slam is `attackTicks - 1`
+    // ticks away; when that is this very tick, the slam after it is a whole interval away.
+    const index = this.nextThreshold++;
+    const toSlam = this.attackTicks > 1 ? this.attackTicks - 1 : this.attackSpeed;
+    this.later(toSlam - 1, () => {
+      if (this.phase === 2 && !this.skullAttack) this.sendSkulls(index);
+    });
   }
 
   sendSkulls(index) {
@@ -1610,29 +1945,64 @@ class WardensFinalRoom extends WardenRoomBase {
     if (this.phase !== 2) return;
     const I = ids();
     const players = this.challengePlayers();
-    this.skullTimer = this.insanity ? tiles.length * 2 - 2 : tiles.length * 3 - 3;
+    this.skullTimer = this.siphonTicks(tiles.length);
+    // Counted off the clock so the wave lands exactly `skullTimer` ticks after the set appears,
+    // whatever order this tick's task ran in. As a bare countdown the wire ran one tick short:
+    // sets of 4, 5 and 7 expired after 8, 11 and 17 ticks, i.e. 3N-4 rather than 3N-3. That admits
+    // two causes - the decrement fell on the spawn cycle, or the siphon's add reaches the wire a
+    // tick after this runs - and the clock only settles the first; a wire-level add lag would still
+    // put the wave at 2N+3.
+    this.skullExpiry = Shared.cycle() + this.skullTimer;
     const hitpoints = players.length < 4 ? 1 : Math.floor(players.length / 2);
     this.siphonsLeft = tiles.length;
     this.siphons = tiles.map((location) => {
       const spot = { x: location.getX(), y: location.getY(), z: Z };
-      const siphon = this.spawnFixed(I.COL_00FFFF_ENERGY_SIPHON_COL, spot, { scale: false, points: 0, inert: true });
+      // Added facing north, at the tile north of itself, as live adds every one of them
+      // (1316 of 1316). The spent form turns the other way - see `siphonBroken`. The points are
+      // left at the default: a siphon is one of live's 1x-scoring NPCs, and the whole set paid
+      // nothing where it paid 1x.
+      const siphon = this.spawnFixed(I.COL_00FFFF_ENERGY_SIPHON_COL, spot, { scale: false, inert: true, face: FACE_NORTH });
       if (!siphon) return null;
       this.setHealth(siphon, hitpoints);
       siphon.__toaSiphon = { location, spent: false };
       for (const player of players) if (standingOn(player, location)) this.shove(player, "You are pushed off.");
       this.setObject(INVISIBLE_BLOCK, spot, 10, 0);
+      // Each one is heard landing, and it stands facing the tile north of itself.
+      siphon.setPositionToFace?.(tile(location.getX(), location.getY() + 1));
+      Shared.areaSound(this, SOUND.SIPHON_LAND, location, { range: SIPHON_RADIUS.LAND });
       return siphon;
     });
     this.repeatSiphonPulse();
   }
 
-  /** The Warden feeds its siphons every 2 ticks while they stand. */
+  /**
+   * How long a siphon set stands before the shockwave. Live: 12, 14, 16 and 18 ticks for sets of
+   * 4, 5, 6 and 7, i.e. 2N+4, exact in 6 of the 172 sets in the corpus and an upper bound no set
+   * anywhere exceeds (the other 152 sets end when the players destroy the last siphon)
+   * The constant the code had was 3N-3, and 3N-4 is what its wire showed: 8, 11 and 17 ticks for
+   * sets of 4, 5 and 7 - one tick short of the constant, so the constant is not the whole story.
+   *
+   * Group sizes are NOT implemented from this: every group set in the corpus ends 1-5 ticks after
+   * the players' last kill, so a set of 9 or more never runs its countdown and 2N+4 is unmeasured
+   * there. The Insanity branch is the file's own (six ticks shorter) and no capture has Insanity
+   * on at all, so it too is unverified.
+   */
+  siphonTicks(count) {
+    return this.insanity ? count * 2 - 2 : count * 2 + SIPHON_TIMER.BASE;
+  }
+
+  /**
+   * The Warden feeds its siphons every 2 ticks while they stand, and every feeding is heard at the
+   * siphon: live sends `phase3_red_projectiles` range 7 there 170 times a room against tsps's none
+   * a room.
+   */
   repeatSiphonPulse() {
     const pulse = () => {
       if (!this.skullAttack || this.phase !== 2 || this.siphons.length === 0) return false;
       for (const siphon of this.siphons) {
         if (siphon && !siphon.__toaSiphon.spent) {
           Shared.tileProjectile(this.area, this.warden, siphon, PROJECTILE.SIPHON, { delay: 0, duration: 90, perTile: 0, startHeight: 100, endHeight: 5, angle: 0 });
+          Shared.areaSound(this, SOUND.SIPHON_PULSE, siphon.__toaSiphon.location, { range: SIPHON_RADIUS.PULSE });
         }
       }
       return true;
@@ -1664,14 +2034,26 @@ class WardensFinalRoom extends WardenRoomBase {
     }
   }
 
-  /** A spent siphon stays standing, turned red, until the whole set's done. */
+  /**
+   * A spent siphon stays standing, turned red, until the whole set's done. A damaged siphon turns
+   * to face the Warden's side - the tile south of itself - and goes red with that turn, a tick
+   * after the hit: 1070 of 1070 hit siphons turn south (18 of 18 in the rev-243 kill), and over
+   * seven live recordings the turn and the transformation are on one tick in all 679 siphons that
+   * respond - 621 a tick after the splat, 58 on its own tick - never on two. It is added facing
+   * north, so this is the reversal, and the transformation that comes with it is what tsps used
+   * to send on its own.
+   */
   siphonBroken(siphon) {
     const state = siphon.__toaSiphon;
     if (state.spent || !this.skullAttack) return;
     state.spent = true;
     siphon.setHitpoints(1);
     siphon.setUntargetable(true);
-    this.later(1, () => siphon.setNpcTransformationId(SPENT_SIPHON));
+    const spot = state.location;
+    this.later(1, () => {
+      siphon.setPositionToFace?.(tile(spot.getX(), spot.getY() - 1));
+      siphon.setNpcTransformationId(SPENT_SIPHON);
+    });
     if (--this.siphonsLeft > 0) return;
     this.skullTimer = 0;
     const I = ids();
@@ -1689,12 +2071,31 @@ class WardensFinalRoom extends WardenRoomBase {
       this.warden.performAnimation(new Animation(ANIMATION.SKULL_RETURN));
       this.warden.setNpcTransformationId(this.tumeken ? I.TUMEKENS_WARDEN_7 : I.ELIDINIS_WARDEN_7);
       this.skullAttack = false;
-      this.attackTicks = SLAM_AFTER_SIPHONS;
+      // Live's +9 from the stagger 9680, in 133 of 133 sets over 18 recordings (+1 for the
+      // countdown's lost tick; see `tick`).
+      this.attackTicks = SLAM_AFTER_SIPHONS + 1;
     });
     this.later(3, () => Shared.damage(this.warden, Math.floor(this.warden.getMaxHitpoints() * SIPHON_REFLECT)));
   }
 
-  /** Siphons left standing: a shockwave from the arena's centre, harder for each one missed. */
+  /**
+   * Siphons left standing: a shockwave from the arena's centre, harder for each one missed.
+   *
+   * One damaging tick per player standing on a tile the wave covers, two ticks after the set
+   * expires. The graphics still travel out from the centre ring by ring, but the damage does not
+   * ride them: as rings a player could be caught twice by one wave (tsps hit the standing player at
+   * +1 and again at +2 in one set), and live's 130 sets that damage anybody at all are single-hit
+   * in 122 of them. The tiles are the table's 142 (x 3926-3946, y 5157-5165), so the arena's north
+   * band takes nothing - that is what the old ring damage did too.
+   *
+   * Three things are deliberately not modelled, all of them unresolved: the tick itself is +2 in
+   * the rev-243 raid (3 sets) and -1 in the rev-223 Entry raid, two main-game samples that
+   * disagree and so cannot make a rule (this takes the rev-243 one); the damage base stays as it
+   * was, because live's one sample of 19 against this base of 11 could point either way - tsps's
+   * wire already
+   * delivered 26 where live delivered 19, and the transcript cannot say how many siphons were
+   * actually left; and no recording settles Insanity's base at all.
+   */
   skullsFailed() {
     const missing = this.siphons.filter((siphon) => siphon && !siphon.__toaSiphon.spent).length;
     if (missing === 0) return;
@@ -1703,15 +2104,15 @@ class WardensFinalRoom extends WardenRoomBase {
     this.warden.performAnimation(new Animation(ANIMATION.SKULL_FAIL));
     const centre = tileOf(SHOCKWAVE_CENTRE);
     const damage = this.maxHit((this.insanity ? FAILED_SIPHON_BASE.INSANITY : FAILED_SIPHON_BASE.NORMAL) * missing);
-    const lands = new Map();
+    // 142 distinct tiles across the floor's 21 columns and 9 rows, each once: the table's four
+    // groups do not overlap, so the double hit came from riding the rings, not from the data.
+    const wave = new Map();
     Data.FULL_FLOOR_ATTACK.forEach((group) => {
       for (const entry of group) {
         const location = tileOf(entry);
         const delay = 30 + chebyshev(location, centre) * 6;
         this.graphic(GRAPHIC.FLOOR_BASE + Shared.random(0, 3), location, { delay });
-        const tick = Math.floor(delay / 30);
-        if (!lands.has(tick)) lands.set(tick, []);
-        lands.get(tick).push(location);
+        wave.set(`${location.getX()},${location.getY()}`, location);
       }
     });
     for (const siphon of this.siphons) {
@@ -1721,21 +2122,20 @@ class WardensFinalRoom extends WardenRoomBase {
     }
     this.siphons = [];
     this.soundAll(SOUND.SKULL_FAIL);
-    for (const [tick, tiles] of lands) {
-      this.later(tick, () => {
-        for (const location of tiles) {
-          for (const player of this.challengePlayers()) {
-            if (!standingOn(player, location)) continue;
-            this.avoidable(player, "the Warden's skull attack");
-            Shared.damage(player, damage);
-          }
-        }
-      });
-    }
+    this.later(SHOCKWAVE_LAND, () => {
+      for (const player of this.challengePlayers()) {
+        const at = player.getLocation();
+        if (!wave.has(`${at.getX()},${at.getY()}`)) continue;
+        this.avoidable(player, "the Warden's skull attack");
+        Shared.damage(player, damage);
+      }
+    });
     this.later(3, () => this.warden?.setNpcTransformationId(this.tumeken ? I.TUMEKENS_WARDEN_7 : I.ELIDINIS_WARDEN_7));
     this.later(4, () => {
       this.skullAttack = false;
-      this.attackTicks = SLAM_AFTER_SIPHONS - 4;
+      // Live's +9 from the release 9681 in 4 of 4 of its sets (6 of 6 in the public archive): four
+      // ticks to arm five, plus the countdown's lost tick (see `tick`).
+      this.attackTicks = SLAM_AFTER_SIPHONS - 3;
     });
   }
 
@@ -1779,25 +2179,44 @@ class WardensFinalRoom extends WardenRoomBase {
     else this.kephriAttack(phantom);
   }
 
-  /** Up over 4 ticks to the split above the floor, then down on everyone, as his own volley goes. */
+  /**
+   * Up over 4 ticks to the split above the floor, then down on everyone, as his own volley goes,
+   * and the damage lands 8 ticks after the animation (45 of 47 attacks of the main-game kill). The
+   * break is at +4, with the fragments it belongs to.
+   *
+   * The break is drawn on his own helper NPC (11744), not on the floor: live adds that NPC at
+   * attack+4 with `zebak_mage_split` (2186) or `zebak_ranged_split` (2185) at height 535 on it,
+   * together with the fragment projectile (2181/2187) and the impact sound - 457 of 473 attacks
+   * over six recordings, and never a graphic on the tile. Height 535 does not survive the tile
+   * spotanim's one-byte height field (it wraps to 23); an NPC's graphic carries it in 16 bits,
+   * which is the other reason this goes on the helper.
+   */
   zebakAttack(phantom) {
     const { Animation } = Shared.core();
     const npc = phantom.npc;
     if (Shared.random(0, 2) === 0) phantom.magic = !phantom.magic;
     const style = phantom.magic ? "magic" : "ranged";
     npc.performAnimation(new Animation(ANIMATION.ZEBAK));
+    // All five are `synth_sound` with no position, so they go to the party. The volley and the
+    // redirect are heard as he throws; the split's impact is sent with the split, four ticks on.
+    this.soundAll(SOUND.ZEBAK_VOLLEY[style]);
+    this.soundAll(SOUND.ZEBAK_REDIRECT[style], ZEBAK_SOUND_DELAY.REDIRECT);
     const launch = tileOf(ZEBAK_LAUNCH);
     Shared.tileProjectile(this.area, npc, launch, (phantom.zebakLevelled ? PROJECTILE.ZEBAK_LEVELLED : PROJECTILE.ZEBAK)[style],
       { delay: 30, duration: 90, perTile: 0, startHeight: 50, endHeight: 125, angle: 20 });
     this.later(4, () => {
       const helper = this.spawn(ZEBAK_HELPER, { ...ZEBAK_LAUNCH, z: Z }, { scale: false, points: 0, inert: true });
-      if (helper) this.later(ZEBAK_HELPER_TICKS, () => this.despawn(helper));
+      if (helper) {
+        helper.performGraphic(Shared.gfx(GRAPHIC.ZEBAK_SPLIT[style], { height: SPLIT_HEIGHT }));
+        this.later(ZEBAK_HELPER_TICKS, () => this.despawn(helper));
+      }
+      this.soundAll(SOUND.ZEBAK_IMPACT, ZEBAK_SOUND_DELAY.IMPACT);
       for (const player of this.challengePlayers()) {
         Shared.tileProjectile(this.area, launch, player, PROJECTILE.ZEBAK_SPLIT[style], { delay: 0, duration: 90, perTile: 0, startHeight: 125, endHeight: 22, angle: 127 });
         player.performGraphic(Shared.gfx(style === "magic" ? GRAPHIC.ZEBAK_MAGE : GRAPHIC.ZEBAK_RANGED, { delay: 90, height: 90 }));
       }
     });
-    this.later(7, () => {
+    this.later(8, () => {
       for (const player of this.challengePlayers()) {
         const hit = this.strike(npc, player, null, style, PHANTOM_DAMAGE.ZEBAK, 0);
         if (hit.getTotalDamage() > 0) this.avoidable(player, "Zebak's Phantom");
@@ -1829,16 +2248,30 @@ class WardensFinalRoom extends WardenRoomBase {
     });
   }
 
+  /**
+   * A boulder on every player's tile, and it lands 6 ticks after the animation, on the tile the
+   * player stands on at the end of anim + 5. Live: 56 of 67 boulders hit at +6 against 11 that did
+   * not; at +4 it is 13 against 86, so the `later(5)` this replaced was early, not late. (The
+   * "11 of 11 at +4" that moved it there were the 12:0 block splats of Zebak's Phantom landing on
+   * Ba-Ba's animation ticks, not her own hits.)
+   *
+   * Live's rocks leave at the animation and their impact sound goes out with `delay=150` (5
+   * cycles, five ticks); both are `synth_sound` with no position (39 in one public room, 64 in
+   * another), which is why they go to the party rather than from the phantom or from a tile. The
+   * Insanity pair (anim + 3) has no sample and is left alone.
+   */
   babaAttack(phantom) {
     const { Animation } = Shared.core();
     phantom.npc.performAnimation(new Animation(ANIMATION.BABA));
+    this.soundAll(SOUND.BABA_ROCKS);
     const tiles = [];
     for (const player of this.challengePlayers()) {
       const location = player.getLocation();
       if (!tiles.some((other) => other.getX() === location.getX() && other.getY() === location.getY())) tiles.push(location.clone());
     }
     for (const location of tiles) this.graphic(this.insanity ? GRAPHIC.RUBBLE_FASTER : GRAPHIC.RUBBLE, location, { delay: 20 });
-    this.later(this.insanity ? 3 : 5, () => {
+    this.soundAll(SOUND.BABA_IMPACT, BABA_IMPACT_DELAY);
+    this.later(this.insanity ? 3 : BABA_LAND, () => {
       for (const location of tiles) {
         for (const player of this.challengePlayers()) {
           if (standingOn(player, location)) this.tileHit(player, PHANTOM_DAMAGE.BABA, "Ba-Ba's Phantom");
@@ -1898,6 +2331,7 @@ class WardensFinalRoom extends WardenRoomBase {
     warden.setDefenceLevel(DEFENCE.FINAL_ENRAGED);
     warden.performAnimation(new Animation(ANIMATION.LAST_PHASE));
     this.amascut?.performAnimation(new Animation(ANIMATION.AMASCUT_ENRAGE, 1));
+    this.amascut?.performGraphic(Shared.gfx(GRAPHIC.AMASCUT_ENRAGED, { delay: 1 }));
     this.later(9, () => this.amascut?.setNpcTransformationId(AMASCUT_ENRAGED));
     for (const phantom of this.phantoms) phantom.ticks = Math.min(phantom.ticks, this.phantomSpeed(phantom));
     this.later(4, () => {
@@ -1918,9 +2352,12 @@ class WardensFinalRoom extends WardenRoomBase {
    * are "no longer forced into unwalkable terrain" (1 Sep 2022).
    */
   tickCollapse() {
-    if (this.floorIndex >= Data.FLOOR_COLLAPSE.length || --this.floorTicks > 0) return;
+    if (this.floorIndex >= Data.FLOOR_COLLAPSE.length) return;
+    if (this.floorTicks === ROW_WIND_BEFORE + 1 && this.phase === 3) this.soundAll(SOUND.ROW_WIND[0]);
+    if (--this.floorTicks > 0) return;
     this.floorTicks = this.insanity ? COLLAPSE.EVERY_INSANITY : COLLAPSE.EVERY;
     const row = FLOOR_TOP_ROW - Math.floor(this.floorIndex / COLLAPSE.TICKS);
+    this.rowSounds(row);
     let ticks = 0;
     const fall = () => {
       if (ticks++ >= COLLAPSE.TICKS || this.phase !== 3 || this.floorIndex >= Data.FLOOR_COLLAPSE.length) return false;
@@ -1937,6 +2374,20 @@ class WardensFinalRoom extends WardenRoomBase {
     };
     fall();
     this.repeat(1, fall);
+  }
+
+  /**
+   * A row tearing away is heard: four swooshes, positioned on its tick, and three strong winds around
+   * it. Live sends `enraged_tile_swoosh_01..04` (6247, 6153, 6124, 6219) with delays of 0, 30, 60 and 90
+   * cycles as area sounds of range 9 at (3936, <row>), the tile this uses, on the row's own tick; the
+   * winds `enraged_strong_wind1/2/3` (6160, 6216, 6107) are `synth_sound`s with no position, at the row
+   * minus 2, plus 4 and plus 10 (3226, 3232 and 3238 for the row at 3228; the same every 18 ticks).
+   * Wind 1 is sent from `tickCollapse`, two ticks before the row; the other two are sent here.
+   */
+  rowSounds(row) {
+    const at = tile(FLOOR_MIN.x + 10, row);
+    SOUND.ROW_SWOOSH.forEach((id, index) => Shared.areaSound(this, id, at, { range: ROW_SOUND_RANGE, delay: index * 30 }));
+    ROW_WIND_AFTER.forEach((after, index) => this.later(after, () => this.soundAll(SOUND.ROW_WIND[index + 1])));
   }
 
   /** Steps a player straight to the nearest floor south of the fallen row. */
@@ -2137,8 +2588,9 @@ function registerWardenCombat(api) {
       return CombatType.MAGIC;
     }
 
+    /** Footprint to footprint: the engine's own measure, which makes the follow walk it in. */
     attackDistance() {
-      return 30;
+      return FIRING_RANGE;
     }
 
     attackSpeed(npc) {
@@ -2164,3 +2616,5 @@ function registerWardenCombat(api) {
     NpcIdentifiers.TUMEKENS_WARDEN_3, NpcIdentifiers.TUMEKENS_WARDEN_4,
   ], MovingWardenCombatMethod, { singleton: false });
 }
+
+module.exports._test = { WardensRoom, WardensFinalRoom };

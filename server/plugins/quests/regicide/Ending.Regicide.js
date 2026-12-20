@@ -124,6 +124,8 @@ function register(api, common, talk) {
     common.walkNpc(npc, [at.getX() + 2, at.getY() - 1], [at.getX() + 1, at.getY() - 1]);
     common.later(player, ARIANWYN_SPEAKS, () => {
       if (arianwyns.get(player) !== npc || stage(player) !== STAGE.SCROLL) return;
+      // Died or teleported while held: no chat at the respawn or in Varrock; the road brings her again.
+      if (!common.present(player, npc) || !onRoad(player.getLocation())) return removeArianwyn({ player });
       npc.setPositionToFace?.(player.getLocation());
       talk.play(player, NPC.ARIANWYN, talk.V.ARIANWYN, npc);
     });

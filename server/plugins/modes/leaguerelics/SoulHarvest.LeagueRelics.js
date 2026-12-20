@@ -3,10 +3,14 @@
  * tier 5 relic: while its toggle is on (the default), the bones and ashes an NPC would drop for
  * the relic's owner come as stackable Soul shards instead, roughly the bones' blessed bone shards
  * (the data's `shards`), straight to the inventory when it has room for them, else on the floor
- * with the rest of the drop. Every farming crop harvested comes as shards too: one for each 4
- * Farming XP the harvest pays (not the league's rate; fractions carry to the next pick: ours),
+ * with the rest of the drop. Every farming crop harvested gives shards as well as the crop: one for
+ * each 4 base Farming XP of the harvest, before Nature's Accord's tenfold or the league's rate (Wiki, Notes;
+ * fractions carry to the next pick: ours),
  * and for a health check's XP (`farming:check-health`), to the inventory when they fit (else they
- * stay owed: ours). The shards bind as pure essence at any altar that takes it, the Ourania
+ * stay owed: ours). The Wiki's "you will instead harvest" is ambiguous for crops; a player with the
+ * relic missed their herbs and found them in their herb sack, so the crop is still given (OSRS Leagues
+ * Discord, https://discord.com/channels/636001942279159830/636001942773956609/1497047078944116869 to
+ * .../1497047215124906026). The shards bind as pure essence at any altar that takes it, the Ourania
  * Altar's and the combination runes' among them, and as dark essence fragments at Kourend's
  * Blood Altar (`runecrafting:essence`), one shard for one essence (ours: the Wiki gives no rate).
  * Not here: the minigames' altars, which bind their own essence lists. The Teomat's libation
@@ -68,21 +72,14 @@ function shardsForXp(player, experience) {
   return shards;
 }
 
-/** `farming:pick`: shards for the pick's Farming XP in place of the crop. */
-function picked(pick) {
-  if (!active(pick.player) || !Number.isFinite(pick.experience)) return;
-  const shards = shardsForXp(pick.player, pick.experience);
-  if (shards > 0) {
-    pick.itemId = shardId();
-    pick.amount = shards;
-    pick.stored = 0;
-  } else {
-    pick.stored = pick.amount;
-  }
-}
-
-/** `farming:check-health`: shards for the check's Farming XP, to the inventory when they fit. */
-function checkedHealth({ player, experience }) {
+/**
+ * `farming:harvested` (a pick, once its crop is handed over, so the shards never take the crop's slot)
+ * and `farming:check-health`: shards for the Farming XP, to the inventory when they fit, else still owed.
+ * A pick counts its base XP (`baseExperience`, before Nature's Accord's tenfold): the Wiki's Soul Harvest
+ * Notes, "goes off the base experience of the plant for soul shards, prior to XP multipliers".
+ */
+function farmed({ player, experience: paid, baseExperience }) {
+  const experience = Number.isFinite(baseExperience) ? baseExperience : paid;
   if (!active(player) || !Number.isFinite(experience)) return;
   const shards = shardsForXp(player, experience);
   if (shards <= 0) return;
@@ -100,7 +97,7 @@ module.exports = function attach(api) {
   core = api.core;
   effect = Common.data.effects.soulHarvest;
   api.onCustomEvent("npc-drops:generated", drops);
-  api.onCustomEvent("farming:pick", picked);
-  api.onCustomEvent("farming:check-health", checkedHealth);
+  api.onCustomEvent("farming:harvested", farmed);
+  api.onCustomEvent("farming:check-health", farmed);
   api.onCustomEvent("runecrafting:essence", essence);
 };

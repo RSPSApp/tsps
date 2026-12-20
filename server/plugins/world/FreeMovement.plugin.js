@@ -69,7 +69,7 @@ function input(core, { player, packet }) {
   }
   const queue = player.getMovementQueue();
   const mobility = queue.getMobility();
-  state.blocked = player.getHitpoints() <= 0 || !mobility.canMove() ||
+  state.blocked = player.getHitpoints() <= 0 || !mobility.canMove() || queue.isStepHeld?.() ||
     player.getForceMovement() != null || player.isNeedsPlacement();
   if (state.blocked) {
     // Hold the player where they stand, off-centre too; only coordinates left on another tile

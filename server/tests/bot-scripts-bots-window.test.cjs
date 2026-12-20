@@ -200,6 +200,48 @@ test("every script has a solo plan in the list: grouped by the plan's category, 
   assert.ok(listed(player, "Roam solo") !== undefined, "a request for another session is ignored");
 });
 
+test("a row's Select names its plan or run: every shown band carries the row's full name as its menu target", () => {
+  assert.deepEqual(built.targetComponents, K.ROW_BAND, "the client takes the bands' text as their menu target");
+  const { ui, player } = setup(L.TAB.PLANS);
+  for (const tab of [L.TAB.PLANS, L.TAB.RUNNING]) {
+    if (tab === L.TAB.RUNNING) {
+      ui.clickRow({ player, ...click(K.ROW_BAND[listed(player, "Mine")]) });
+      ui.clickButton({ player, ...button(L.TAB.PLANS, 0) }); // mine_1
+      ui.clickTab({ player, ...click(K.TAB_LABEL[L.TAB.RUNNING]) });
+    }
+    const rows = sessions.get(player).rows;
+    const items = rows.filter((row) => !row.header);
+    assert.ok(items.length > 0, `tab ${tab} lists rows`);
+    rows.forEach((row, slot) => {
+      if (row.header) assert.equal(shown(player, K.ROW_BAND[slot]), false, "a section title offers no Select");
+      else {
+        assert.equal(shown(player, K.ROW_BAND[slot]), true);
+        assert.equal(text(player, K.ROW_BAND[slot]), row.label, `slot ${slot} names ${row.label}`);
+      }
+    });
+    for (let slot = rows.length; slot < L.ROW.slots; slot++) assert.equal(shown(player, K.ROW_BAND[slot]), false, "an empty slot offers no Select");
+  }
+});
+
+test("a plan name with tags is drawn without them: row label, inspector title and status", () => {
+  const { ui, player, plans } = setup(L.TAB.PLANS);
+  ui.clickRow({ player, ...click(K.ROW_BAND[rowOf(player, "Mine")]) });
+  ui.clickButton({ player, ...button(L.TAB.PLANS, 5) }); // Rename
+  player.input.execute("<col=ff0000>Evil</col><img=2><br>x");
+  assert.equal(plans.find((p) => p.id === "mine").name, "<col=ff0000>Evil</col><img=2><br>x", "the saved name is left as typed");
+  const slot = rowOf(player, "Evilx");
+  assert.notEqual(slot, undefined, "the row label reads the name without its tags");
+  assert.equal(text(player, K.ROW_BAND[slot]), "<col=ff0000>Evil</col><img=2><br>x", "the band's menu target is the full name (the client cleans it)");
+  assert.equal(text(player, K.TITLE), "Evilx");
+  for (const component of [K.ROW_LABEL[slot], K.TITLE, K.SUBTITLE, K.STATUS]) assert.doesNotMatch(text(player, component) ?? "", /[<>]/);
+  // The Rename and Copy prompts name the plan without its tags too.
+  ui.clickRow({ player, ...click(K.ROW_BAND[slot]) });
+  ui.clickButton({ player, ...button(L.TAB.PLANS, 5) });
+  assert.equal(player.prompt, "New name for Evilx:");
+  ui.clickButton({ player, ...button(L.TAB.PLANS, 4) });
+  assert.equal(player.prompt, "Name for the copy of Evilx:");
+});
+
 test("a solo plan has Run on: new bots, you, or a player; more than one bot takes the argument away", () => {
   const { ui, player, calls, plans } = setup(L.TAB.PLANS);
   ui.clickRow({ player, ...click(K.ROW_BAND[listed(player, "Roam solo")]) });

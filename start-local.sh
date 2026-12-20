@@ -47,6 +47,39 @@ if [[ ! -f server/plugins/imported/content-builders/ContentBuilders.plugin.js ]]
   echo "See tools/content-builders/README.md for the local ZIP build and import steps." >&2
   exit 1
 fi
+# The file can be installed but switched off in world.json / world.local.json (read like the server does).
+plugin_state=0
+node - <<'JS' || plugin_state=$?
+const fs = require('node:fs');
+const read = file => fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : {};
+const key = name => name.toLowerCase().replace(/[^a-z0-9]/g, '');
+const switches = world => {
+  const result = {};
+  for (const [name, entry] of Object.entries(world.plugins ?? {})) {
+    const value = entry && typeof entry === 'object' ? entry.enabled : entry;
+    if (typeof value === 'boolean') result[key(name)] = value;
+  }
+  return result;
+};
+const shipped = read('server/data/definitions/world.json');
+const local = read('server/data/definitions/world.local.json');
+// A legacy disabledPlugins list replaces the plugins map, as PluginManager reads it.
+const legacy = local.disabledPlugins ?? shipped.disabledPlugins;
+if (Array.isArray(legacy)) {
+  // 2: switched off by the legacy list, which makes the server ignore "plugins".
+  process.exit(legacy.some(name => typeof name === 'string' && key(name) === 'contentbuilders') ? 2 : 0);
+}
+process.exit(({ ...switches(shipped), ...switches(local) }.contentbuilders ?? true) ? 0 : 1);
+JS
+if [[ $plugin_state -eq 2 ]]; then
+  echo "Creator is installed but switched off by the legacy \"disabledPlugins\" list, which makes the server ignore \"plugins\"." >&2
+  echo "Remove ContentBuilders from disabledPlugins, or enable it in WorldAdmin (which migrates the list), then run this script again." >&2
+  exit 1
+elif [[ $plugin_state -ne 0 ]]; then
+  echo "Creator is installed but switched off. Set \"ContentBuilders\": true under \"plugins\" in server/data/definitions/world.local.json," >&2
+  echo "or enable it in WorldAdmin, then run this script again." >&2
+  exit 1
+fi
 if curl --silent --fail --max-time 2 --output /dev/null "http://localhost:${client_port}/"; then
   echo "This checkout's client is running, but Creator is unavailable." >&2
   echo "Stop that checkout's launcher, then run this script again to enable Creator." >&2

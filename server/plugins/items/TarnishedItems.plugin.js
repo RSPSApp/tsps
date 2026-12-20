@@ -9,13 +9,17 @@
  * Wiki: one tick per polish (see polish()).
  * Ours: the polished item takes the tarnished item's slot; the XP is a whole number drawn
  * uniformly from 200-250; the level check uses the current (boostable) level and its refusal
- * line; no animation or sound (no capture).
+ * line.
+ * Recording 243/930017 (ticks 377 and 2238): the polish tick plays human_fletching_single_no_items_silent
+ * with the swap and message; no sound.
  */
 const DATA = require("./data/tarnished-items.json");
 
 const CRAFTING_LEVEL = 64;
 const MIN_EXPERIENCE = 200;
 const MAX_EXPERIENCE = 250;
+/** human_fletching_single_no_items_silent, played on the polish tick (243/930017). */
+const POLISH_ANIMATION = 14415;
 /** Ours: no capture or Wiki line for polishing below 64 Crafting. */
 const LEVEL_TEXT = `You need a Crafting level of ${CRAFTING_LEVEL} to polish this.`;
 
@@ -70,7 +74,7 @@ function polish({ player, item, slot }) {
   return true;
 }
 
-/** The swap, XP and message in one step, after the tick; the slot and level are checked again. */
+/** The swap, animation, XP and message in one step, after the tick; the slot and level are checked again. */
 function finishPolish(player, entry, slot, itemId) {
   polishing.delete(player);
   // A real logout is answered after the tick's tasks, so this only covers removal outside that order.
@@ -85,6 +89,7 @@ function finishPolish(player, entry, slot, itemId) {
   const outcome = rollOutcome(entry);
   inventory.setItem(slot, new Item(ItemIdentifiers[outcome.item], 1));
   inventory.refreshItems();
+  player.performAnimation(new api.core.Animation(POLISH_ANIMATION));
   player.getSkillManager().addExperiences(Skill.CRAFTING, Misc.randomInclusive(MIN_EXPERIENCE, MAX_EXPERIENCE));
   player.sendMessage(polishText(entry.name));
 }
@@ -96,5 +101,5 @@ module.exports = {
     api = pluginApi;
     for (const entry of DATA.items) api.onItemAction(entry.name, { Polish: polish });
   },
-  _test: { DATA, CRAFTING_LEVEL, polishText, rollOutcome },
+  _test: { DATA, CRAFTING_LEVEL, POLISH_ANIMATION, polishText, rollOutcome },
 };

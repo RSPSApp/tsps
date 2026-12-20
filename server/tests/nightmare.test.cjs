@@ -657,6 +657,21 @@ test("two spores arm at +5 and a player beside both bursts them at +6 after step
     ["game", "varp", "loc", "area sound", "loc", "area sound"]);
 });
 
+test("a second spore special clears the spores still standing from the first", (t) => {
+  t.mock.method(Common, "pick", () => [[5, 5], [10, 10]]);
+  const { fight, objects, until } = sporeFight(t);
+  Spores.start(fight);
+  until(5);
+  assert.deepEqual([...objects].map(({ id }) => id), [37739, 37739]);
+  Common.pick.mock.mockImplementation(() => [[20, 20]]);
+  Spores.start(fight);
+  until(11);
+  const standing = [...objects].filter(({ id }) => id === 37738 || id === 37739);
+  assert.deepEqual(standing.map(({ id, __sporeTile }) => [id, __sporeTile]), [[37739, [20, 20]]],
+    "only the second special's spore stands; the first special's spores are cleared");
+  assert.equal(fight.spores.locs.length, 1);
+});
+
 test("the thirtieth-tick mass burst checks the previous tile for infection", (t) => {
   t.mock.method(Common, "pick", () => [[5, 5], [6, 5]]);
   const { fight, addPlayer, tick, until, lines, bursts } = sporeFight(t, true);

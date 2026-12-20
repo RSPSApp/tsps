@@ -34,7 +34,7 @@
   },
   "music": 807,
   "spawn": {
-    "about": "Respawn ticks are counted from the kill-count message (R1140).",
+    "about": "Respawn ticks are counted from the kill-count message (R1140, Leagues VI, corroboration only; the Wiki infobox gives 29, counted from an unstated point).",
     "tile": [1362, 4510, 0],
     "direction": "EAST",
     "afterArrivalTicks": 5,
@@ -93,9 +93,10 @@
     "clearSpotanim": 2938
   },
   "specials": {
-    "about": "After every 2-4 standard attacks a special; the first at random, then in turn (Wiki). From the path she only has room for Icicle Crash. Her next attack comes 9 ticks after Icicle Crash and 7 after Unstable Ice (R1140: 38 of 38 and 40 of 40; R1695 the same).",
+    "about": "After every 2-4 standard attacks a special; the first at random, then in turn (Wiki). From the path she only has room for Icicle Crash. Icicle Crash comes on her usual turn, 8 ticks after the standard attack before it; Unstable Ice 1 tick later, at 9 (R1695 ticks 4863-4871 and 4896-4905). Her next attack comes 9 ticks after Icicle Crash and 7 after Unstable Ice (R1140: 38 of 38 and 40 of 40; R1695 the same).",
     "afterAttacks": [2, 4],
     "order": ["icicle", "unstableIce"],
+    "castDelayTicks": { "icicle": 0, "unstableIce": 1 },
     "nextAttackTicks": { "icicle": 9, "unstableIce": 7 }
   },
   "icicle": {

@@ -337,6 +337,35 @@ test("Arianwyn meets the player on the road, opens the letter and goes (t4686-t4
   assert.equal(Array.from(core.World.getNpcs()).filter((npc) => npc && npc.getId() === NPC.ARIANWYN && npc.getOwner?.() === f.player).length, 0, "t4781: she has gone");
 });
 
+// Audit of #7551: her line four ticks on checked the stage only, so a death or teleport while held opened it at the
+// respawn or in Varrock. Either drops her; the road brings her again.
+for (const [how, leave] of Object.entries({
+  teleport: (f) => f.player.moveTo(new core.Location(3213, 3424, 0)),
+  death: (f) => f.player.getSkillManager().setCurrentLevel(core.Skill.HITPOINTS, 0, false),
+})) {
+  test(`Arianwyn's line never opens after a ${how} before she speaks`, async (t) => {
+    const mine = (f) => Array.from(core.World.getNpcs()).filter((npc) => npc && npc.getId() === NPC.ARIANWYN && npc.getOwner?.() === f.player);
+    const f = actor(t, "road", { stage: 13, items: [ITEM.IORWERTHS_MESSAGE] });
+    f.player.moveTo(new core.Location(2603, 3297, 0));
+    h.tick(f);
+    await f.connection.dispatch([{ type: "move", worldX: 2575, worldY: 3297, modifierFlags: 0, run: false }]);
+    for (let i = 0; i < 14 && mine(f).length === 0; i++) h.tick(f);
+    assert.equal(mine(f).length, 1, "she has appeared");
+    assert.equal(h.shown(f), null, "and has not spoken yet");
+    // Her line is due on the fourth tick: leave just before it, so the countdown fires in the same tick as the
+    // teleport or death, ahead of the zone-exit pass that would otherwise remove her first.
+    h.ticks(f, 3);
+    assert.equal(h.shown(f), null, "still silent a tick before her line");
+    leave(f);
+    h.tick(f);
+    assert.equal(h.shown(f), null, "her line does not open on the tick she would have spoken");
+    h.ticks(f, 8);
+    assert.equal(h.shown(f), null, "no chat away from the road");
+    assert.equal(mine(f).length, 0, "she has gone");
+    assert.equal(h.stage(f), 13);
+  });
+}
+
 test("Arianwyn: a chat closed early resumes on Talk-to, the road restarts her, and no message means no Arianwyn (Wiki)", async (t) => {
   const arrive = async (f) => {
     f.player.moveTo(new core.Location(2603, 3297, 0));

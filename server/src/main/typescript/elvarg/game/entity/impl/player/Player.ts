@@ -655,6 +655,7 @@ export class Player extends Mobile {
         if (this.getHitpoints() > 0) {
             timed("stats", () => this.processStatRestoration(World.getProcessCycle()));
         }
+        this.getPacketSender().flushAfterInterfaceRemoval();
     }
 
     /**
@@ -1045,9 +1046,10 @@ export class Player extends Mobile {
      * stats): on the click's tick the walk is cleared (it does not resume when the interface
      * closes), a pending object/NPC route and the combat interaction end, the face target and the
      * animation reset, and a repeating skilling action stops (tsps also ends a make-X loop, which
-     * live leaves unrecorded). rsprox captures 227/1000433 t11626,
-     * 227/01751 t3614-3620 (walk), 227/1000561 t12352 (route), 227/1000296 t5356 (face cleared),
-     * 227/1000507 t226 (mining animation reset). docs/interface-interruption.md.
+     * live leaves unrecorded). Normal-world rsprox captures 238/01227 t514 and t805 (walk),
+     * 228/00603 t270 (route), sequence and spotanim -1 on all 77 distinct normal-world opens in the index (238/01227 t805). The face
+     * and skilling stops are recorded only in Leagues V (227/1000296 t5356, 227/1000507 t226,
+     * corroboration only). docs/interface-interruption.md.
      */
     stopAction(): void {
         this.getCombat().clearInteraction();
@@ -1058,7 +1060,7 @@ export class Player extends Mobile {
         this.getMovementQueue().resetFollow();
         this.getSkillManager().stopSkillable();
         this.performAnimation(Animation.DEFAULT_RESET_ANIMATION);
-        // Live clears the spotanim with the sequence (rsprox 227/01885 t20821: spotanim -1).
+        // Live clears the spotanim with the sequence (rsprox 238/01227 t805, 228/00603 t270: spotanim -1).
         this.performGraphic(new Graphic(-1));
         this.interactionCleared("interface");
     }

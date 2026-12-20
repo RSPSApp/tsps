@@ -125,7 +125,8 @@
     {"box": "3520,5120,3967,5439", "label": "Spawned by a plugin", "skip": true, "why": "The Tombs of Amascut: TombsOfAmascut.plugin.js spawns every room's NPCs in the raid's private area."},
     {"box": "3289,9858,3308,9877,0", "label": "Spawned by a plugin", "skip": true, "why": "Scurrius' lair: Scurrius.plugin.js spawns the public Scurrius, each private instance's, and their giant rats."},
     {"box": "3072,3008,3135,3071,0", "label": "Group Ironman island", "skip": false, "why": "The Node, where Group Ironman accounts start: GroupIronman.plugin.js lets only Group Ironmen reach it, so its tutors and fake players are spawned."},
-    {"box": "2816,4224,2879,4287", "label": "Spawned by a plugin", "skip": true, "why": "The Phantom Muspah's lair: PhantomMuspah.plugin.js spawns the boss in each player's instance, and Secrets of the North its creature."}
+    {"box": "2816,4224,2879,4287", "label": "Spawned by a plugin", "skip": true, "why": "The Phantom Muspah's lair: PhantomMuspah.plugin.js spawns the boss in each player's instance, and Secrets of the North its creature."},
+    {"box": "1700,9600,1725,9620,1", "label": "Placed from a capture", "skip": true, "why": "The Ruins of Tapoyauik's middle floor: its eight Ice blocks come from rsprox 226/01695 (docs/npc-spawns.md); the Wiki lists sixteen, which the capture does not show."}
   ],
   "pagePatterns": [
     {"pattern": "^Armoured zombie \\(Defender of Varrock\\)$", "label": "Quest only", "skip": true, "why": "The zombies invading Varrock Palace exist only during Defender of Varrock."},

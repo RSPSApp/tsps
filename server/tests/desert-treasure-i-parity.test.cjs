@@ -84,12 +84,15 @@ function makePlayer() {
   const banks = [];
   const hits = [];
   const chats = [];
+  const attacked = [];
+  const steps = [];
   let poison = 0;
   let full = false;
   let location = new core.Location(0, 0, 0);
   let blocked = false;
   const movement = {
     reset: () => movement,
+    addSteps: step => { steps.push(step); return movement; },
     setBlockMovement: value => { blocked = value; return movement; },
     isMovementBlocked: () => blocked,
   };
@@ -114,10 +117,12 @@ function makePlayer() {
   };
   const sender = new Proxy({}, { get: (_target, prop) => (...args) => { log.push([String(prop), ...args]); return sender; } });
   return {
-    attrs, items, levels, equipment, messages, moves, log, dropped, xp, banks, hits, chats,
+    attrs, items, levels, equipment, messages, moves, log, dropped, xp, banks, hits, chats, attacked, steps,
     get poison() { return poison; },
     getCombat: () => ({
       getHitQueue: () => ({ addPendingDamage: list => hits.push(...list.map(hit => hit.getDamage())) }),
+      attack: target => attacked.push(target),
+      reset: noop,
       getPoisonClock: () => ({ finished: () => true, isVenomImmune: () => false }),
     }),
     isNpc: () => false,
@@ -215,6 +220,12 @@ function runTicks(h, ticks) {
 const said = (p, text) => require('node:util').inspect(p.chats, { depth: 6, maxStringLength: Infinity }).includes(text);
 
 const fire = (handlers, event) => handlers.forEach(handler => handler(event));
+/** A block's last hitpoint gone under the player's blows (Smash-ice or Attack): the before-death hook frees its troll. */
+const smashBlock = (h, p, id) => {
+  const event = { npc: { getId: () => id, getCombat: () => ({ getLastDamager: () => p, reset: noop }) }, preventDeath: false };
+  fire(h.npcBeforeDeaths, event);
+  return event;
+};
 const variantOf = (h, p, npcId) => h.variants.at(-1)({ player: p, npcId });
 const answer = (h, p, npcId, text) => h.conditions.at(-1)({ player: p, npcId, text });
 const varbit = (p, id) => p.log.filter(row => row[0] === 'sendVarbit' && row[1] === id).at(-1)?.[2];
@@ -308,11 +319,14 @@ test('frozen trolls: smashing shows the parent in place; each parent speaks its 
   fire(h.npcDeaths, { player: p, killer: p, npcId: N.KAMIL, npc: { getId: () => N.KAMIL } });
   assert.equal(varbit(p, 382), 3, 'fd_icewarrior_subquest: Kamil killed');
   assert.equal(h.events['any-npc']['Smash-ice']({ player: p, npc: father, npcId: 706 }), true);
+  assert.deepEqual(p.attacked, [father], 'Smash-ice starts the fight (Wiki: "smashing them does damage"; capture: Fire Blast kills them)');
+  assert.equal(varbit(p, 380) ?? 0, 0, 'not freed by the click alone');
+  assert.equal(smashBlock(h, p, 1969).preventDeath, true, 'the block stays whole for everyone else');
   assert.equal(varbit(p, 380), 1);
   assert.equal(h.spawned.length, 0);
   assert.equal(variantOf(h, p, N.TROLL_FATHER), 'ice-diamond-talking-to-the-troll-father-before-freeing-the-troll-mother');
   assert.equal(p.items.get(I.ICE_DIAMOND) ?? 0, 0);
-  h.events['any-npc']['Smash-ice']({ player: p, npc: { getId: () => 1970 }, npcId: 707 });
+  smashBlock(h, p, 1970);
   assert.equal(varbit(p, 381), 1);
   assert.equal(varbit(p, 382), 4, 'both freed: they show beside the child (1971/1972)');
   // Their talk was cut short before the child's lines: talking to either plays it again, nothing handed over yet.
@@ -328,9 +342,11 @@ test('frozen trolls: smashing shows the parent in place; each parent speaks its 
   // 380/381 are one bit each (varp 442 bits 17, 18): a 2 stored 0, the ice block.
   assert.equal(varbit(p, 380), 1, 'the father stays shown as the father on the bridge');
   assert.equal(varbit(p, 381), 1, 'the mother too');
-  const before = p.messages.length;
   assert.equal(h.events['any-npc']['Smash-ice']({ player: p, npc: father, npcId: 708 }), true);
-  assert.equal(p.messages.length, before, 'no second "freeing a troll"');
+  assert.equal(p.messages.at(-1), 'Nothing interesting happens.', 'a freed block is not fought again');
+  const before = p.messages.length;
+  smashBlock(h, p, 1969);
+  assert.equal(p.messages.length, before, 'no second freeing');
   assert.equal(varbit(p, 380), 1);
   assert.equal(variantOf(h, p, N.TROLL_FATHER), 'ice-diamond-talking-to-the-troll-father-at-the-ice-gate');
   assert.equal(p.items.get(I.ICE_DIAMOND), 1, 'given once');
@@ -359,8 +375,11 @@ test('troll child and ice gate: other items are refused, the gate opens only aft
   assert.equal(p.moves.length, 0, 'Wiki: the first try is the child explaining; "Enter the Ice Gate once more"');
   assert.ok(!p.messages.some(text => /My mommy says/.test(text)), "the child's lines are not game messages");
   fire(h.objectInteraction, { player: p, objectId: core.ObjectIdentifiers.ICE_GATE, handled: false });
-  assert.deepEqual(p.moves.at(-1), [2843, 3736, 0]);
   assert.equal(p.messages.at(-1), 'You squeeze through the large icy bars of the gate.');
+  runTicks(h, 3);
+  assert.deepEqual(p.steps.map(step => [step.getX(), step.getY()]), [[2838, 3738], [2839, 3738]],
+    'capture 8035-8040: onto the gate tile, then past it; no teleport');
+  assert.equal(p.moves.length, 0);
 });
 
 test('Eblis: ingredients in any amount, noted too, kept across visits; the [X] list shows what is owed', () => {
@@ -529,7 +548,7 @@ test('bandit chest: Rasolo first, then the warning and choice; each lock rolled,
   // Thieving 53: (52 + 76 * 52 / 98) / 256 per lock, about 0.36. A roll of 0.5 fails the first.
   p.levels.set(core.Skill.THIEVING.getIndex(), 53);
   let from = p.messages.length;
-  withRandom(0.6, () => prompt.pairs[1]());
+  withRandom(0.6, () => { prompt.pairs[1](); runTicks(h, 1); });
   assert.deepEqual(p.messages.slice(from), ['You attempt to pick the first lock...',
     '...and fail. The locking mechanism has reset itself.', 'Your lock pick snapped while attempting to pick the lock.']);
   assert.equal(p.items.get(I.LOCKPICK), 1, 'the lockpick snaps');
@@ -540,7 +559,7 @@ test('bandit chest: Rasolo first, then the warning and choice; each lock rolled,
   // 0.3 opens all three at 53, but not at 1 (52/256, about 0.2).
   p.levels.set(core.Skill.THIEVING.getIndex(), 1);
   from = p.messages.length;
-  withRandom(0.3, () => prompt.pairs[1]());
+  withRandom(0.3, () => { prompt.pairs[1](); runTicks(h, 1); });
   assert.equal(p.messages.at(-1), 'Your lock pick snapped while attempting to pick the lock.');
   assert.equal(p.items.get(I.LOCKPICK), 0);
   assert.deepEqual(p.hits, [3, 2]);
@@ -548,11 +567,14 @@ test('bandit chest: Rasolo first, then the warning and choice; each lock rolled,
   p.items.set(I.LOCKPICK, 1);
   p.levels.set(core.Skill.THIEVING.getIndex(), 53);
   from = p.messages.length;
-  withRandom(0.3, () => prompt.pairs[1]());
+  // Capture 243/930043 ticks 3563-3636: a line a tick, the cross four ticks after the final lock.
+  withRandom(0.3, () => { prompt.pairs[1](); runTicks(h, 5); });
   assert.deepEqual(p.messages.slice(from), ['You attempt to pick the first lock...', '...You successfully picked the first lock!',
     'You attempt to pick the second lock...', '...You successfully picked the second lock!',
-    'You attempt to pick the final lock...', 'You manage to pick final lock.',
-    'Inside the chest, hidden under some rags, you find a Gilded Cross.']);
+    'You attempt to pick the final lock...', 'You manage to pick the final lock.']);
+  assert.equal(p.items.get(I.GILDED_CROSS) ?? 0, 0, 'the lid first');
+  runTicks(h, 4);
+  assert.equal(p.messages.at(-1), 'Inside the chest, hidden under some rags, you find a Gilded Cross.');
   assert.equal(p.items.get(I.GILDED_CROSS), 1);
   assert.equal(p.items.get(I.LOCKPICK), 1, 'kept on success');
   assert.deepEqual(p.xp, [[core.Skill.THIEVING.getIndex(), 150]], 'Wiki: 150 Thieving XP');
@@ -606,10 +628,14 @@ test("Dessous: the pot is kept empty, only the player's own Dessous counts, and 
   fire(h.npcDeaths, { player: p, killer: p, npcId: N.DESSOUS, npc: { getId: () => N.DESSOUS } });
   assert.equal(p.attrs.get('desert-treasure-i:dessous-killed') ?? 0, 0, 'the graveyard world spawn before the pot');
   p.items.set(I.BLESSED_POT_4, 1);
+  p.setLocation(3570, 3403, 0);
   fire(h.itemOnObject, { player: p, objectId: 6437, itemId: I.BLESSED_POT_4, handled: false });
   assert.equal(p.items.get(I.BLESSED_POT_4), 0);
   assert.equal(p.items.get(I.BLESSED_POT), 1, 'an empty blessed pot is kept');
+  assert.equal(h.spawned.length, 0, 'capture 7083-7090: the tomb opens four ticks after the pour, he rises on the seventh');
+  runTicks(h, 7);
   assert.equal(h.spawned.filter(npc => npc.id === N.DESSOUS).length, 1);
+  assert.ok(Math.abs(h.spawned[0].x - 3570) + Math.abs(h.spawned[0].y - 3403) === 1, 'beside the player, not at a fixed tile');
   assert.equal(h.spawned[0].owner, p);
   fire(h.itemOnObject, { player: p, objectId: 6437, itemId: I.BLESSED_POT, handled: false });
   assert.equal(h.spawned.length, 1, 'an empty pot raises nothing');
@@ -629,22 +655,39 @@ test("Dessous: the pot is kept empty, only the player's own Dessous counts, and 
   assert.equal(p.items.get(I.BLESSED_POT), 0);
 });
 
-test('Damis: his first form splits once, for the player fighting him, owner-only', () => {
+test('Damis: his first form becomes the second in place, once, for the player fighting him', () => {
   const h = harness();
   const p = makePlayer();
   h.quest.setStage(p, 11);
   const said = [];
-  const first = { getId: () => N.DAMIS, getLocation: () => new core.Location(2745, 5115, 0),
-    getCombat: () => ({ getLastDamager: () => p }), forceChat: text => said.push(text) };
-  fire(h.npcBeforeDeaths, { npc: first, preventDeath: false });
-  assert.equal(h.spawned.length, 1);
-  assert.equal(h.spawned[0].id, N.DAMIS_2);
-  assert.equal(h.spawned[0].owner, p);
-  assert.equal(h.spawned[0].ownerOnly, true);
-  assert.deepEqual(said, ['This armour... is for restraint, not... protection...']);
-  fire(h.npcBeforeDeaths, { npc: first, preventDeath: false });
-  assert.equal(h.spawned.length, 1, 'no second split while the second form stands');
-  fire(h.npcDeaths, { player: p, killer: p, npcId: 9999, npc: h.spawned[0] });
+  let id = N.DAMIS;
+  let hp = 1;
+  const first = { getId: () => id, getLocation: () => new core.Location(2745, 5115, 0), getOwner: () => p, attacked: [],
+    getCombat: () => ({ getLastDamager: () => p, attack: target => first.attacked.push(target) }), forceChat: text => said.push(text),
+    setNpcTransformationId: next => { id = next; }, getMaxHitpoints: () => 160, setHitpoints: value => { hp = value; }, getHitpoints: () => hp };
+  const event = { npc: first, preventDeath: false };
+  fire(h.npcBeforeDeaths, event);
+  assert.equal(event.preventDeath, true, 'capture 243/930043 tick 4021: no death, the second form stands where the first did');
+  assert.equal(hp, 160, 'full hitpoints again');
+  assert.equal(id, N.DAMIS, 'the first form still shows on the hit\'s tick');
+  const twice = { npc: first, preventDeath: false };
+  fire(h.npcBeforeDeaths, twice);
+  assert.equal(twice.preventDeath, true, 'a second lethal hit on that tick changes nothing');
+  runTicks(h, 1);
+  assert.equal(id, N.DAMIS_2, 'tick 4022: the transform the tick after');
+  assert.equal(h.spawned.length, 0, 'nothing new is spawned');
+  assert.deepEqual(first.attacked, [], 'not yet swinging');
+  assert.equal(p.attrs.get('desert-treasure-i:damis-first-killed'), 1);
+  runTicks(h, 1);
+  assert.deepEqual(said, ['This armour... is for restraint, not... protection...'], 'tick 4023');
+  runTicks(h, 1);
+  assert.deepEqual(said, ['This armour... is for restraint, not... protection...', 'Now I show... you... my true... power!'],
+    'tick 4024, with his swing');
+  assert.deepEqual(first.attacked, [p], 'he fights on');
+  const again = { npc: first, preventDeath: false };
+  fire(h.npcBeforeDeaths, again);
+  assert.equal(again.preventDeath, false, 'the second form dies for real');
+  fire(h.npcDeaths, { player: p, killer: p, npcId: 9999, npc: first });
   assert.equal(p.attrs.get('desert-treasure-i:shadow-killed'), 1, 'credited by the dying NPC too');
 });
 
@@ -778,10 +821,12 @@ test('Kamil: raised past the central boulder, once; gone when the player leaves 
   enterAt(h, p, [2874, 3720, 0]);
   assert.equal(h.spawned.length, 0, 'not at the cave mouth');
   enterAt(h, p, [2860, 3757, 0]);
+  assert.equal(p.messages.at(-1), 'You can feel an evil presence nearby...', 'Wiki: the message on entering his area');
+  assert.equal(h.spawned.length, 0, 'capture 8335-8344: the message first, Kamil nine ticks on');
+  runTicks(h, 9);
   assert.equal(h.spawned.length, 1);
   assert.equal(h.spawned[0].id, N.KAMIL);
-  assert.equal(p.messages.at(-1), 'You can feel an evil presence nearby...', 'Wiki: the message on entering his area');
-  assert.deepEqual([h.spawned[0].x, h.spawned[0].y, h.spawned[0].z], [2853, 3760, 0]);
+  assert.deepEqual([h.spawned[0].x, h.spawned[0].y, h.spawned[0].z], [2856, 3756, 0]);
   assert.equal(h.spawned[0].owner, p);
   enterAt(h, p, [2855, 3765, 0]);
   assert.equal(h.spawned.length, 1, 'one Kamil per player');
@@ -792,27 +837,33 @@ test('Kamil: raised past the central boulder, once; gone when the player leaves 
   fire(h.npcDeaths, { player: p, killer: p, npcId: N.KAMIL, npc: h.spawned[0] });
   enterAt(h, p, [2860, 3757, 0]);
   assert.equal(h.spawned.length, 1, 'not after his death');
-  h.events['any-npc']['Smash-ice']({ player: p, npc: { getId: () => 1969 }, npcId: 706 });
-  assert.equal(p.messages.at(-1), 'You smash the ice block, freeing a troll!');
+  const block = { getId: () => 1969 };
+  h.events['any-npc']['Smash-ice']({ player: p, npc: block, npcId: 706 });
+  assert.deepEqual(p.attacked, [block], 'after his death a block can be fought');
+  smashBlock(h, p, 1969);
+  assert.equal(varbit(p, 380), 1, 'freed as its hitpoints go');
 });
 
 test('Damis: only with the ring, after the voice from the walls; his second form straight away once the first died', () => {
   const h = harness();
   const p = makePlayer();
   h.quest.setStage(p, 11);
-  enterAt(h, p, [2717, 5081, 0]);
+  enterAt(h, p, [2737, 5081, 0]);
   assert.equal(h.spawned.length, 0, 'not seen without the ring');
   p.equipment.set(core.Equipment.RING_SLOT, new core.Item(I.RING_OF_VISIBILITY, 1));
-  enterAt(h, p, [2717, 5081, 0]);
+  enterAt(h, p, [2737, 5081, 0]);
+  assert.deepEqual(p.messages.slice(-3), ['A voice seems to come from the walls around you;',
+    "'You... do not be... long in this... place...", "Turn... back now, or... prepare... to meet your... doom...'"]);
+  assert.equal(h.spawned.length, 0, 'capture 3959-3971: twelve ticks between the voice and Damis');
+  runTicks(h, 12);
   assert.equal(h.spawned.length, 1);
   assert.equal(h.spawned[0].id, N.DAMIS);
   assert.equal(h.spawned[0].owner, p);
-  assert.deepEqual(p.messages.slice(-3), ['A voice seems to come from the walls around you;',
-    "'You... do not be... long in this... place...", "Turn... back now, or... prepare... to meet your... doom...'"]);
+  assert.ok(Math.abs(h.spawned[0].x - 2737) <= 2 && Math.abs(h.spawned[0].y - 5081) <= 2, 'beside the player (capture: two tiles west and south)');
   assert.deepEqual(h.spawned[0].said, ['You should... have listened to me!']);
-  fire(h.npcDeaths, { player: p, killer: p, npcId: N.DAMIS, npc: h.spawned[0] });
-  leaveFrom(h, p, [2717, 5081, 0]);
-  enterAt(h, p, [2717, 5081, 0]);
+  fire(h.npcBeforeDeaths, { npc: h.spawned[0], preventDeath: false });
+  leaveFrom(h, p, [2737, 5081, 0]);
+  enterAt(h, p, [2737, 5081, 0]);
   assert.equal(h.spawned.at(-1).id, N.DAMIS_2, 'Wiki: no need to fight the first form again');
   h.logout.forEach(handler => handler({ player: p }));
   assert.ok(h.removed.includes(h.spawned.at(-1)), 'gone at logout');
@@ -823,7 +874,9 @@ test("Dessous: a Dessous the player didn't raise is not credited", () => {
   const p = makePlayer();
   h.quest.setStage(p, 11);
   p.items.set(I.BLESSED_POT_4, 1);
+  p.setLocation(3570, 3403, 0);
   fire(h.itemOnObject, { player: p, objectId: 6437, itemId: I.BLESSED_POT_4, handled: false });
+  runTicks(h, 7);
   fire(h.npcDeaths, { player: p, killer: p, npcId: N.DESSOUS, npc: { getId: () => N.DESSOUS, getOwner: () => null } });
   assert.equal(p.attrs.get('desert-treasure-i:dessous-killed') ?? 0, 0, 'after the pour too');
   leaveFrom(h, p, [3562, 3406, 0]);
@@ -892,16 +945,17 @@ test('Damis stays while the player steps off his spawn row, and goes only when t
   const p = makePlayer();
   h.quest.setStage(p, 11);
   p.equipment.set(core.Equipment.RING_SLOT, new core.Item(I.RING_OF_VISIBILITY, 1));
-  move(h, p, [2690, 5060, 0], [2717, 5081, 0]);
+  move(h, p, [2690, 5050, 0], [2737, 5081, 0]);
+  runTicks(h, 12);
   assert.equal(h.spawned.length, 1);
-  assert.deepEqual([h.spawned[0].x, h.spawned[0].y], [2724, 5080]);
-  move(h, p, [2717, 5081, 0], [2717, 5079, 0]);
+  assert.ok(Math.abs(h.spawned[0].x - 2737) <= 2 && Math.abs(h.spawned[0].y - 5081) <= 2, 'beside the player');
+  move(h, p, [2737, 5081, 0], [2737, 5079, 0]);
   assert.deepEqual(h.removed, [], 'one step south of his own row');
-  move(h, p, [2717, 5079, 0], [2717, 5072, 0]);
+  move(h, p, [2737, 5079, 0], [2737, 5072, 0]);
   assert.deepEqual(h.removed, [], 'still close');
-  move(h, p, [2717, 5072, 0], [2717, 5081, 0]);
+  move(h, p, [2737, 5072, 0], [2737, 5081, 0]);
   assert.equal(h.spawned.length, 1, 'back in: the same Damis, not a fresh one');
-  move(h, p, [2717, 5081, 0], [2717, 5069, 0]);
+  move(h, p, [2737, 5081, 0], [2737, 5059, 0]);
   assert.deepEqual(h.removed, [h.spawned[0]], 'run off: he vanishes');
 });
 
@@ -1006,14 +1060,14 @@ test('Damis: a ring of visibility put on inside his area shows him (Wiki: re-equ
   const h = harness();
   const p = makePlayer();
   h.quest.setStage(p, 11);
-  enterAt(h, p, [2717, 5081, 0]);
+  enterAt(h, p, [2737, 5081, 0]);
   assert.equal(h.spawned.length, 0);
   p.equipment.set(core.Equipment.RING_SLOT, new core.Item(I.RING_OF_VISIBILITY, 1));
   fire(h.events['equipment:changed'], { player: p, equipped: true, itemId: I.RING_OF_VISIBILITY });
-  assert.equal(h.spawned.length, 1);
-  assert.equal(h.spawned[0].id, N.DAMIS);
   fire(h.events['equipment:changed'], { player: p });
+  runTicks(h, 12);
   assert.equal(h.spawned.length, 1, 'one Damis');
+  assert.equal(h.spawned[0].id, N.DAMIS);
   const outside = makePlayer();
   h.quest.setStage(outside, 11);
   outside.setLocation(2547, 3422, 0);
@@ -1451,7 +1505,7 @@ test('completion: the scroll holds the last line; closing it brings the Ancient 
   assert.equal(h.quest.getStage(p), 15);
   assert.ok(!said(p, "I should go and let Eblis know what's happened here..."), 'the player line waits');
   runTicks(h, 1);
-  assert.equal(runtime.completionScrollKey(p), 'desert_treasure_i', 'the scroll opens a tick later');
+  assert.equal(runtime.completionScrollKey(p), 'desert_treasure_i', 'the scroll opened on the hand-in tick');
   fire(h.events['interface:closed'], { player: p, interfaceId: 153 });
   assert.equal(p.book, 'ancient');
   assert.equal(p.messages.at(-1), 'A strange wisdom has filled your mind...');

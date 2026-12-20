@@ -20,8 +20,11 @@ test('the conditional-quantity import preserves upstream table identities and NP
     // RSPSApp/osrsreboxed-db#189 gives Alomone its four ids.
     // A row's own dropversion splits six pages' tables by version (six more tables) and leaves
     // Damis' first form and four of the Scar's lesser demons, with no row of their own, no table.
-    assert.equal(Object.keys(dump.tables).length, 1148);
-    assert.equal(Object.keys(dump.npcs).length, 3236);
+    // #7295's regenerated export (1be854a5cd) adds the Gorak, goblin-village, Ankou, experiment, ghost,
+    // hill-giant and icefiend tables and drops six stale NPC ids: 1150 tables, 3237 NPCs.
+    // osrsreboxed-db d28e85e741 (Fractured Archive) adds Bork, The Smorks and Xarth and six NPC ids: 1153, 3243.
+    assert.equal(Object.keys(dump.tables).length, 1153);
+    assert.equal(Object.keys(dump.npcs).length, 3243);
     for (const id of [8058, 8060, 13686]) assert.ok(dump.npcs[id], `upstream variant ${id}`);
     for (const id of [8058, 8060, 13686]) assert.deepEqual(dump.npcs[id].tables, [], `quest variant ${id} has no normal boss loot`);
     for (const id of [8059, 8061, 13685]) assert.ok(dump.npcs[id].tables.length > 0, `post-quest variant ${id} retains its table`);
@@ -33,9 +36,9 @@ test('the conditional-quantity import preserves upstream table identities and NP
         assert.deepEqual(dump.npcs[npcId].tables, [tableId], `${npcId} uses its Ancient Prison table`);
         const robeRows = dump.tables[tableId].entries
             .filter(entry => ANCIENT_CEREMONIAL_ROBE_IDS.includes(entry.item_id))
-            .map(({ item_id, weight, out_of }) => [item_id, weight, out_of])
+            .map(({ item_id, weight, out_of }) => [item_id, weight / out_of])
             .sort((a, b) => a[0] - b[0]);
-        assert.deepEqual(robeRows, ANCIENT_CEREMONIAL_ROBE_IDS.map(itemId => [itemId, 1, 640]),
+        assert.deepEqual(robeRows, ANCIENT_CEREMONIAL_ROBE_IDS.map(itemId => [itemId, 1 / 640]),
             `${tableId} contains each Ancient ceremonial piece at 1/640`);
     }
     const occult = dump.tables.thermonuclear_smoke_devil.entries.find(e => e.item_id === 12002);
@@ -132,6 +135,39 @@ test('the revenant import rolls the unique, secondary and main pools on the same
             random = 1 - Number.EPSILON;
             assert.deepEqual(rollOnce(table, table.entries, null), [], `${tableId} has empty slots`);
         }
+    }
+});
+
+test('the Zarosian spiritual mage and ranger roll their robes on the exact main pool (osrsreboxed-db#219)', t => {
+    // Wiki: Spiritual mage (Zaros) herbs 3.125/2.5/2.5/8.875 of 128 and "a 1 in 128 chance of hitting the unique
+    // drop table" for the five 1/640 robes: 5120 slots. Spiritual ranger: the robes in a 640-slot pool.
+    const { Server } = require('../dist/Server');
+    Server.installProductionPathResolver();
+    const drops = require('../plugins/npcs/NpcDrops.plugin').__internals;
+    drops.loadDrops();
+    for (const [tableId, pool, robeWeight] of [['spiritual_mage_drop_table_zaros', 5120, 8], ['spiritual_ranger_drop_table_zaros', 640, 1]]) {
+        const table = dump.tables[tableId];
+        assert.equal(table.main_max_roll, pool, tableId);
+        assert.ok(table.entries.every(entry => !entry.separate_roll && !entry.pre_roll), `${tableId}: one main roll, no separate robe rolls`);
+        assert.equal(table.entries.reduce((sum, entry) => sum + entry.weight, 0), pool, `${tableId}: the pool has no empty part`);
+        const npc = Object.values(dump.npcs).find(entry => entry.tables.includes(tableId));
+        const loaded = drops.tablesByNpc.get(npc.npc_id).find(entry => entry.table_id === tableId);
+        const mainOnly = { ...loaded, entries: loaded.entries.filter(entry => !entry.always), tertiary: [] };
+        // Every slot of the pool, once: each robe lands on exactly its slots and never beside another drop.
+        let slot = 0;
+        t.mock.method(Math, 'random', () => (slot + 0.5) / pool);
+        const robes = new Map();
+        for (; slot < pool; slot++) {
+            const rolled = drops.rollTable(mainOnly, {}, null);
+            assert.ok(rolled.length >= 1, `${tableId} slot ${slot} drops something`);
+            const robe = rolled.find(drop => ANCIENT_CEREMONIAL_ROBE_IDS.includes(drop.itemId));
+            if (robe) {
+                assert.equal(rolled.length, 1, `${tableId} slot ${slot}: a robe piece is the whole roll`);
+                robes.set(robe.itemId, (robes.get(robe.itemId) ?? 0) + 1);
+            }
+        }
+        t.mock.restoreAll();
+        assert.deepEqual([...robes].sort((a, b) => a[0] - b[0]), ANCIENT_CEREMONIAL_ROBE_IDS.map(id => [id, robeWeight]), tableId);
     }
 });
 

@@ -97,7 +97,8 @@ function progressSignature(player) {
 /**
  * The Brain action running `script` for one deployed bot. Its parameters are the bot's own (set at
  * deploy, changed with bot_plan params) unless the action fixes them (`params`, a JSON routine's
- * botScript action, such as pvp_engage).
+ * botScript action, such as pvp_engage). `params` may be a function of the player, read at each start (the bots host's
+ * parameters with the world's defaults filled in).
  */
 function scriptAction(script, createSdk, { params: fixedParams = null } = {}) {
   const runs = new WeakMap();
@@ -136,7 +137,7 @@ function scriptAction(script, createSdk, { params: fixedParams = null } = {}) {
       if (ctx.nowMs < run.retryAt) return "running";
       try {
         const start = script.style === "tick" ? startTurnScript : startScript;
-        run.execution = start({ username: player.getUsername(), script, params: fixedParams ?? player.getAttribute?.(PARAMS_ATTRIBUTE) ?? {}, createSdk, timeoutMs: Infinity });
+        run.execution = start({ username: player.getUsername(), script, params: (typeof fixedParams === "function" ? fixedParams(player) : fixedParams) ?? player.getAttribute?.(PARAMS_ATTRIBUTE) ?? {}, createSdk, timeoutMs: Infinity });
         setStatus(player, run);
         run.execution.turn?.(ctx.nowMs);
       } catch (error) {

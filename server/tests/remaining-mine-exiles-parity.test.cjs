@@ -103,7 +103,7 @@ function setup(pluginPath, questKey, options = {}) {
       let tile = new core.Location(def.x, def.y, def.z ?? 0);
       const npc = { def, getId: () => def.id, getContentId: () => def.id, getOwner: () => def.owner,
         getHitpoints: () => 40, isRegistered: () => true, isNpc: () => true, isPlayer: () => false,
-        getLocation: () => tile, moveTo(value) { tile = value; }, setArea() {}, getArea: () => null,
+        getLocation: () => tile, moveTo(value) { tile = value; }, teleportInView(value) { tile = value; }, setArea() {}, getArea: () => null,
         getMovementQueue: () => ({ addFirstStep() {}, addCheckpoint() {}, reset() {}, setBlockMovement() {} }), performAnimation(animation) { npc.animation = animation?.id; },
         forceChat(text) { npc.chat = text; }, setPositionToFace() {}, setFlag() {}, getCombat: () => ({ clearInteraction() {}, attack() {} }) };
       spawned.push(npc); return npc;
@@ -1461,7 +1461,14 @@ test('Fremennik Trials: Peer offers and performs his bank spell when talked to a
   const h = fremennik(), N = NPCS(h), I = ITEMS(h);
   h.quest.setStage(h.player, 1);
   h.choice(N.PEER_THE_SEER, 'Yes');
-  const answer = (text) => h.hooks.conditions[0]({ player: h.player, npcId: N.PEER_THE_SEER, text });
+  // As PluginManager.emitNpcDialogueCondition: the first handler that answers with a boolean wins.
+  const answer = (text) => {
+    for (const handler of h.hooks.conditions) {
+      const result = handler({ player: h.player, npcId: N.PEER_THE_SEER, text });
+      if (typeof result === 'boolean') return result;
+    }
+    return null;
+  };
   const HAS = 'If the player has items in their inventory and/or wearing any armour:';
   const EMPTY = 'If the player does not have any items in their inventory or in their worn slots:';
   assert.deepEqual([answer(HAS), answer(EMPTY)], [false, true], 'nothing carried: no bank offer');

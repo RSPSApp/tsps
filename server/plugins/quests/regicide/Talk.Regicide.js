@@ -383,7 +383,7 @@ function register(api, common) {
     return effects;
   }
 
-  const ours = (event) => !event.playing || event.playing.page === PAGE;
+  const ours = (event) => event.playing?.page === PAGE;
 
   function handleLine(request) {
     const { player } = request;

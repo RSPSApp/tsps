@@ -195,7 +195,7 @@ function player() {
     getMovementQueue: () => ({ size() { return 0; }, reset() { return this; }, setBlockMovement() { return this; }, getBlockMovementGeneration: () => 0 }),
     getForceMovement: () => null,
     getLocation: () => location, moveTo: to => { location = to; },
-    getArea: () => null, getPrivateArea: () => null, setArea: noop, getIndex: () => p.index, getSpellbook: () => p.spellbook ?? core.MagicSpellbook.NORMAL,
+    getArea: () => null, getPrivateArea: () => null, setArea: noop, getIndex: () => p.index, getSpellbook: () => p.spellbook ?? core.MagicSpellbook.NORMAL, getWeapon: () => ({ getCategory: () => 0 }),
     isPlayer: () => true, isNpc: () => false, getAsPlayer: () => p, isRegistered: () => true, getHitpoints: () => 99, performAnimation: animation => (p.animations ??= []).push(animation.getId()),
     getUsername: () => p.username ?? 'Parity', getDisplayName: () => p.username ?? 'Parity', getAppearance: () => ({ isMale: () => true }),
     setPositionToFace: noop, forceChat: noop, sendMessage: text => p.messages.push(text),

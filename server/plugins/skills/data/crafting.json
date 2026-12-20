@@ -1754,6 +1754,33 @@
       {"shell": "BLAMISH_BLUE_SHELL_3", "item": "POINTED_BRUISE_BLUE_SNELM"}
     ]
   },
+  "assembly": {
+    "$comment": "One item used with a tool or another item: `key` with any of its `tools` (kept) or `materials` (used up, `key` too). A tool is any id of its `toolGroups` entry, in the inventory or wielded. A material given as a list takes `amount` of whichever is carried first. With `chance` (the Wiki's skilling success curve, low/high out of 256) a failed roll gives `failed` and no XP. With `rescue` [key, stage] it answers only from that Recipe for Disaster rescue's stage, or once the rescue is done: crab armour from Pirate Pete's 80, when Nung opens the crab pen (the Wiki's \"Partial completion of Freeing Pirate Pete\"). Before that the use gets the default answer, as a needle on cured yak-hide does before The Fremennik Isles' stage. Recipes of 2 ticks or more make one every `ticks` from the tick after the click, with the make menu when more than one can be made; 1 tick makes one on the next tick, 0 at once. Level, XP, ticks and members: each product's Wiki page (docs/crafting.md). The chat lines and sequences are ours: no rsprox recording shows these (docs/crafting.md).",
+    "toolGroups": {
+      "CHISEL": ["CHISEL", "JEWELLERS_CHISEL"],
+      "KNIFE": ["KNIFE", "NARWHAL_HORN_KNIFE"],
+      "HAMMER": ["HAMMER", "IMCANDO_HAMMER", "IMCANDO_HAMMER_OFF_HAND_"]
+    },
+    "recipes": [
+      {"key": "FRESH_CRAB_SHELL", "tools": ["CHISEL"], "item": "CRAB_HELMET", "failed": "BROKEN_CRAB_SHELL", "failMessage": "You mis-hit the chisel and break the shell.", "chance": {"low": 40, "high": 240}, "rescue": ["pirate-pete", 80], "level": 15, "xp": 32.5, "ticks": 3, "seq": 890, "seqName": "human_opalcutting", "members": true},
+      {"key": "FRESH_CRAB_CLAW", "tools": ["CHISEL"], "item": "CRAB_CLAW", "failed": "BROKEN_CRAB_CLAW", "failMessage": "You mis-hit the chisel and break the claw.", "chance": {"low": 40, "high": 240}, "rescue": ["pirate-pete", 80], "level": 15, "xp": 32.5, "ticks": 3, "seq": 890, "seqName": "human_opalcutting", "members": true},
+      {"key": "SERPENTINE_VISAGE", "tools": ["CHISEL"], "item": "SERPENTINE_HELM_UNCHARGED_", "level": 52, "xp": 120, "ticks": 1, "seq": 890, "seqName": "human_opalcutting", "members": true},
+      {"key": "NARWHAL_HORN", "tools": ["CHISEL"], "item": "NARWHAL_HORN_KNIFE", "level": 51, "xp": 73, "ticks": 0, "seq": 890, "seqName": "human_opalcutting", "members": true},
+      {"key": "DAMAGED_MONKEY_TAIL", "tools": ["KNIFE"], "item": "SINEW", "level": 10, "xp": 15, "ticks": 1, "message": "You make some sinew.", "seq": 1248, "seqName": "human_fletching", "members": true},
+      {"key": "TRIBAL_MASK", "tools": ["HAMMER"], "materials": [["SNAKESKIN", 2], [["BRONZE_NAILS", "IRON_NAILS", "STEEL_NAILS", "BLACK_NAILS", "MITHRIL_NAILS", "ADAMANTITE_NAILS", "RUNE_NAILS"], 8, "nails"]], "item": "BROODOO_SHIELD_10_", "level": 35, "xp": 100, "ticks": 0, "seq": 2410, "seqName": "human_shield_crafting_poison", "members": true},
+      {"key": "TRIBAL_MASK_3", "tools": ["HAMMER"], "materials": [["SNAKESKIN", 2], [["BRONZE_NAILS", "IRON_NAILS", "STEEL_NAILS", "BLACK_NAILS", "MITHRIL_NAILS", "ADAMANTITE_NAILS", "RUNE_NAILS"], 8, "nails"]], "item": "BROODOO_SHIELD_10__3", "level": 35, "xp": 100, "ticks": 0, "seq": 2411, "seqName": "human_shield_crafting_disease", "members": true},
+      {"key": "TRIBAL_MASK_5", "tools": ["HAMMER"], "materials": [["SNAKESKIN", 2], [["BRONZE_NAILS", "IRON_NAILS", "STEEL_NAILS", "BLACK_NAILS", "MITHRIL_NAILS", "ADAMANTITE_NAILS", "RUNE_NAILS"], 8, "nails"]], "item": "BROODOO_SHIELD_10__5", "level": 35, "xp": 100, "ticks": 0, "seq": 2409, "seqName": "human_shield_crafting_combat", "members": true},
+      {"key": "CAMPHOR_LOGS", "tools": ["HAMMER", "CHISEL"], "materials": [["ADAMANTITE_NAILS", 4]], "item": "CAMPHOR_CRATE", "level": 62, "xp": 50, "ticks": 2, "seq": 5754, "seqName": "human_woodcrafting_hammer", "members": true},
+      {"key": "BRYOPHYTAS_ESSENCE", "materials": [["BATTLESTAFF", 1]], "item": "BRYOPHYTAS_STAFF_UNCHARGED_", "level": 62, "xp": 0, "ticks": 3, "message": "You make Bryophyta's staff.", "seq": 7531, "seqName": "human_battlestaff_crafting", "members": true},
+      {"key": "THAMMARONS_SCEPTRE_U_", "materials": [["SKULL_OF_VETION", 1]], "item": "ACCURSED_SCEPTRE_U_", "level": 85, "xp": 0, "ticks": 1, "members": true},
+      {"key": "THAMMARONS_SCEPTRE_AU_", "materials": [["SKULL_OF_VETION", 1]], "item": "ACCURSED_SCEPTRE_AU_", "level": 85, "xp": 0, "ticks": 1, "members": true},
+      {"key": "OIL_LANTERN_FRAME", "materials": [["OIL_LAMP", 1]], "item": "OIL_LANTERN", "level": 26, "xp": 50, "ticks": 2, "members": true},
+      {"key": "OIL_LANTERN_FRAME", "materials": [["EMPTY_OIL_LAMP", 1]], "item": "EMPTY_OIL_LANTERN", "level": 26, "xp": 50, "ticks": 2, "members": true},
+      {"key": "RABBIT_FOOT", "materials": [["BALL_OF_WOOL", 1]], "item": "STRUNG_RABBIT_FOOT", "level": 37, "xp": 4, "ticks": 2, "message": "You put some string on your rabbit foot.", "members": true},
+      {"key": "BLACK_ROBE", "materials": [["BLUE_DYE", 1]], "item": "BLUE_WIZARD_ROBE", "level": 1, "xp": 2.5, "ticks": 0, "message": "You dye the robe blue.", "members": false},
+      {"key": "WIZARD_HAT", "materials": [["BLUE_DYE", 1]], "item": "BLUE_WIZARD_HAT", "level": 1, "xp": 2.5, "ticks": 0, "message": "You dye the hat blue.", "members": false}
+    ]
+  },
   "gemSickles": {
     "$comment": "A gem on a silver sickle (b). XP: Wiki (Emerald/Ruby/Diamond sickle (b)). Prompt, message, the gem's cutting animation and sound: rsprox captures 102 and 1637 (ruby) and 4288 (diamond); the emerald follows them (no capture).",
     "recipes": [

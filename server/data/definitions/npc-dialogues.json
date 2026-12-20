@@ -390899,7 +390899,7 @@
                       ]
                     },
                     {
-                      "text": "Ok, I'll go do that then.",
+                      "text": "Ok, I'll do that then.",
                       "steps": [
                         {
                           "player": "Ok, I'll do that then."
@@ -391008,7 +391008,7 @@
                               "steps": [
                                 {
                                   "type": "call",
-                                  "branch": "jump-aa61897514297342"
+                                  "branch": "jump-3cf0e2919a182a3e"
                                 }
                               ]
                             }
@@ -391399,7 +391399,7 @@
           "type": "end"
         }
       ],
-      "jump-aa61897514297342": [
+      "jump-3cf0e2919a182a3e": [
         {
           "player": "Ok, I'll do that then."
         },
@@ -414938,7 +414938,7 @@
         },
         {
           "type": "choice",
-          "prompt": "What would you like to say?",
+          "prompt": "What do you want to ask?",
           "options": [
             {
               "text": "Where is this place?",
@@ -415030,114 +415030,9 @@
                   "npc": "Also, beware. Those imps walking around the maze do not like the fact that their kindred spirits are being captured and will attempt to steal any full jars you have on you, setting the implings free."
                 },
                 {
-                  "type": "choice",
-                  "prompt": "What would you like to say?",
-                  "options": [
-                    {
-                      "text": "Tell me more about these jars.",
-                      "steps": [
-                        {
-                          "type": "call",
-                          "branch": "elnock:jars"
-                        }
-                      ]
-                    },
-                    {
-                      "text": "Tell me more about these thieving imps.",
-                      "steps": [
-                        {
-                          "type": "call",
-                          "branch": "elnock:imps"
-                        }
-                      ]
-                    },
-                    {
-                      "text": "So what's this equipment you can give me then?",
-                      "steps": [
-                        {
-                          "type": "call",
-                          "branch": "elnock:equipment"
-                        },
-                        {
-                          "type": "choice",
-                          "prompt": "What would you like to say?",
-                          "options": [
-                            {
-                              "text": "Tell me more about these jars.",
-                              "steps": [
-                                {
-                                  "type": "call",
-                                  "branch": "elnock:jars"
-                                }
-                              ]
-                            },
-                            {
-                              "text": "Tell me more about these thieving imps.",
-                              "steps": [
-                                {
-                                  "type": "call",
-                                  "branch": "elnock:imps"
-                                }
-                              ]
-                            },
-                            {
-                              "text": "Do you have some spare equipment I can use?",
-                              "steps": [
-                                {
-                                  "type": "call",
-                                  "branch": "elnock:ask-equipment"
-                                }
-                              ]
-                            },
-                            {
-                              "text": "Can I buy a few impling jars?",
-                              "steps": [
-                                {
-                                  "type": "call",
-                                  "branch": "elnock:buy-jars"
-                                }
-                              ]
-                            },
-                            {
-                              "text": "Thanks, I'll get going.",
-                              "steps": [
-                                {
-                                  "type": "end"
-                                }
-                              ]
-                            }
-                          ]
-                        }
-                      ]
-                    },
-                    {
-                      "text": "Do you have some spare equipment I can use?",
-                      "steps": [
-                        {
-                          "type": "call",
-                          "branch": "elnock:ask-equipment"
-                        }
-                      ]
-                    },
-                    {
-                      "text": "Can I buy a few impling jars?",
-                      "steps": [
-                        {
-                          "type": "call",
-                          "branch": "elnock:buy-jars"
-                        }
-                      ]
-                    }
-                  ]
-                }
-              ]
-            },
-            {
-              "text": "Can you tell me about the wheat?",
-              "steps": [
-                {
-                  "type": "call",
-                  "branch": "elnock:wheat"
+                  "type": "jump",
+                  "reference": "other",
+                  "id": "kCxvOd"
                 }
               ]
             },
@@ -415171,47 +415066,7 @@
       ],
       "standard-dialogue-after-learning-how-to-catch-implings-from-elnock": [
         {
-          "npc": "Ah, good day, it's you again. What can I do for you?"
-        },
-        {
-          "type": "condition",
-          "text": "If the player has an Impling scroll in their inventory:",
-          "steps": [
-            {
-              "npc": "Ah, I notice you don't own an impling collector's scroll."
-            },
-            {
-              "type": "choice",
-              "prompt": "Do you want an impling collector's scroll?",
-              "options": [
-                {
-                  "text": "Yes, please",
-                  "steps": [
-                    {
-                      "type": "message",
-                      "text": "Elnock gives you a scroll. If you check it whilst in the maze, you will see how many of each impling you have captured.",
-                      "id": "ttn9iM"
-                    },
-                    {
-                      "type": "end"
-                    }
-                  ]
-                },
-                {
-                  "text": "No, thanks.",
-                  "steps": [
-                    {
-                      "player": "No thanks."
-                    },
-                    {
-                      "type": "end"
-                    }
-                  ]
-                }
-              ]
-            }
-          ],
-          "id": "gwksRe"
+          "npc": "Ah, good day, it's you again. Would you like to trade, or get an impling collector's scroll? Or can I help you some other way?"
         },
         {
           "type": "choice",
@@ -415226,7 +415081,7 @@
                   "npc": "Certainly."
                 },
                 {
-                  "npc": "Firstly you will need a butterfly net in which to catch them and at least one special impling jar to store an impling."
+                  "npc": "Firstly you will need an insect net in which to catch them and at least one special impling jar to store an impling."
                 },
                 {
                   "npc": "You will also require some experience as a Hunter since these creatures are elusive. The more immature implings require less experience, but some of the rarer implings are extraordinarily hard to find and catch."
@@ -415275,6 +415130,35 @@
                         },
                         {
                           "npc": "Well I may be able to let you have a few - if it means you will start hunting these implings - although I do not have an infinite supply."
+                        },
+                        {
+                          "npc": "Would you like to buy some?"
+                        },
+                        {
+                          "type": "choice",
+                          "prompt": "Would you like to buy some impling jars?",
+                          "options": [
+                            {
+                              "text": "Yes",
+                              "steps": [
+                                {
+                                  "type": "jump",
+                                  "reference": "below",
+                                  "id": "VFlOPl"
+                                }
+                              ]
+                            },
+                            {
+                              "text": "No",
+                              "steps": [
+                                {
+                                  "type": "jump",
+                                  "reference": "previous",
+                                  "id": "ClzAgm"
+                                }
+                              ]
+                            }
+                          ]
                         }
                       ]
                     },
@@ -415292,6 +415176,11 @@
                         },
                         {
                           "npc": "I have some impling deterrent which I may trade if you prove that you can catch implings well."
+                        },
+                        {
+                          "type": "jump",
+                          "reference": "previous",
+                          "id": "r2RVa4"
                         }
                       ]
                     },
@@ -415311,13 +415200,18 @@
                           "npc": "steal jarred implings from you."
                         },
                         {
-                          "npc": "Secondly, I have magical butterfly nets. If you bring me three gourmet implings, two earth implings and one essence impling I will give you a new net. It will help you catch both implings and butterflies."
+                          "npc": "Secondly, I have magical insect nets. If you bring me three gourmet implings, two earth implings and one essence impling I will give you a new net. It will help you catch both implings and butterflies."
                         },
                         {
                           "npc": "Lastly, I have magical jar generators. If you bring me three essence implings, two eclectic implings and one nature impling I will give you a jar generator. This object will create either butterfly or impling jars (up to"
                         },
                         {
                           "npc": "a limited number of charges) without having to carry a pack full of them."
+                        },
+                        {
+                          "type": "jump",
+                          "reference": "previous",
+                          "id": "upSEyN"
                         }
                       ]
                     },
@@ -415325,14 +415219,88 @@
                       "text": "Do you have some spare equipment I can use?",
                       "steps": [
                         {
-                          "player": "Do you have some spare equipment I can use?"
+                          "type": "condition",
+                          "text": "If the player has not received free equipment from Elnock before:",
+                          "steps": [
+                            {
+                              "npc": "Yes! I have some spare equipment for you."
+                            },
+                            {
+                              "npc": "There you go. You have everything you need now."
+                            },
+                            {
+                              "type": "action",
+                              "text": "(Elnock gives the player one Insect net and seven Impling jars.)",
+                              "id": "m0LY6U"
+                            }
+                          ],
+                          "id": "4Su830"
                         },
                         {
-                          "type": "call",
-                          "branch": "elnock:free-equipment"
+                          "type": "condition",
+                          "text": "If the player has already received free equipment from Elnock before:",
+                          "steps": [
+                            {
+                              "npc": "I have already given you some equipment."
+                            }
+                          ],
+                          "id": "1qUXOp"
                         },
                         {
-                          "type": "end"
+                          "npc": "If you are ready to start hunting implings, then enter the main part of the maze."
+                        },
+                        {
+                          "npc": "Just push through the wheat that surrounds the centre of the maze and get catching!"
+                        },
+                        {
+                          "type": "choice",
+                          "prompt": "What would you like to say?",
+                          "options": [
+                            {
+                              "text": "Can you tell me about the wheat?",
+                              "steps": [
+                                {
+                                  "player": "Can you tell me about the wheat?"
+                                },
+                                {
+                                  "type": "jump",
+                                  "id": "AxM-qE",
+                                  "steps": [
+                                    {
+                                      "type": "call",
+                                      "branch": "jump-abf90851addfbdfe"
+                                    }
+                                  ]
+                                }
+                              ]
+                            },
+                            {
+                              "text": "Thanks, I'll get going",
+                              "steps": [
+                                {
+                                  "player": "Thanks, I'll get going"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "text": "Can I buy a few impling jars?",
+                      "steps": [
+                        {
+                          "player": "Can I buy a few impling jars?"
+                        },
+                        {
+                          "type": "jump",
+                          "id": "gZOGII",
+                          "steps": [
+                            {
+                              "type": "call",
+                              "branch": "jump-8a63ab4246549b62"
+                            }
+                          ]
                         }
                       ]
                     }
@@ -415374,14 +415342,85 @@
               "text": "Do you have some spare equipment I can use?",
               "steps": [
                 {
-                  "player": "Do you have some spare equipment I can use?"
+                  "npc": "I have already given you some equipment."
                 },
                 {
-                  "type": "call",
-                  "branch": "elnock:free-equipment"
+                  "npc": "If you are ready to start hunting implings, then enter the main part of the maze."
                 },
                 {
-                  "type": "end"
+                  "npc": "Just push through the wheat that surrounds the centre of the maze and get catching!"
+                },
+                {
+                  "type": "choice",
+                  "prompt": "What would you like to say?",
+                  "options": [
+                    {
+                      "text": "Can you tell me about the wheat?",
+                      "steps": [
+                        {
+                          "player": "Can you tell me about the wheat?"
+                        },
+                        {
+                          "type": "jump",
+                          "id": "8_Lfqj",
+                          "steps": [
+                            {
+                              "type": "call",
+                              "branch": "jump-8cde8726abc3899c"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "text": "Thanks, I'll get going",
+                      "steps": [
+                        {
+                          "player": "Thanks, I'll get going"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "text": "Can I have an impling collector's scroll, please?",
+              "steps": [
+                {
+                  "player": "Can I have an impling collector's scroll, please?"
+                },
+                {
+                  "type": "condition",
+                  "text": "If the player doesn't have an impling scroll in their inventory",
+                  "steps": [
+                    {
+                      "type": "message",
+                      "text": "Elnock gives you a scroll. If you check it whilst in the maze you will see how many of each impling you have captured.",
+                      "id": "7FNKzx"
+                    },
+                    {
+                      "type": "jump",
+                      "reference": "initial",
+                      "id": "J1elPz"
+                    }
+                  ],
+                  "id": "Axj97G"
+                },
+                {
+                  "type": "condition",
+                  "text": "If the player has an impling scroll in their inventory",
+                  "steps": [
+                    {
+                      "npc": "You've already got one with you - carrying more won't help! You can always get replacements from me if you lost it."
+                    },
+                    {
+                      "type": "jump",
+                      "reference": "initial",
+                      "id": "eUhm_h"
+                    }
+                  ],
+                  "id": "r8nOlr"
                 }
               ]
             },
@@ -415392,14 +415431,14 @@
                   "player": "Can you tell me about the wheat?"
                 },
                 {
-                  "npc": "The wheat here can be hard to push through and pushing through it definitely makes you stronger. I found it easier to push through it for about half an hour just after coming through a temporary crop circle."
+                  "npc": "The wheat here can be hard to push through and pushing through it can make you stronger. I found it easier to push through it for about half an hour just after coming through a temporary crop circle. I call it"
                 },
                 {
-                  "npc": "I call it the Farmer's Affinity."
+                  "npc": "the Farmer's Affinity."
                 },
                 {
                   "type": "condition",
-                  "text": "If the player turned Strengh XP on for pushing wheat:",
+                  "text": "If the player turned Strength XP on for pushing wheat:",
                   "steps": [
                     {
                       "player": "What if I didn't want to become stronger pushing through the wheat?"
@@ -415409,15 +415448,13 @@
                     },
                     {
                       "type": "choice",
-                      "prompt": "Turn wheat Strengh XP OFF?",
+                      "prompt": "Turn wheat Strength XP OFF?",
                       "options": [
                         {
                           "text": "Yes",
                           "steps": [
                             {
-                              "type": "action",
-                              "text": "You will no longer get Strength XP pushing through the wheat.",
-                              "id": "0SHgjt"
+                              "type": "end"
                             }
                           ]
                         },
@@ -415432,34 +415469,22 @@
                       ]
                     }
                   ],
-                  "id": "sGUF9g"
+                  "id": "RLcgCm"
                 },
                 {
                   "type": "condition",
-                  "text": "If the player turned Strengh XP off for pushing wheat:",
+                  "text": "If the player turned Strength XP off for pushing wheat:",
                   "steps": [
                     {
-                      "player": "You gave me oil to stop me getting stronger. What if I changed my mind?"
-                    },
-                    {
-                      "npc": "I could lend you a cloth to wipe it off. That should let you become strong while pushing through the wheat."
-                    },
-                    {
-                      "type": "unavailable",
-                      "id": "-azHS5"
+                      "player": "I want to become stronger pushing through the wheat."
                     },
                     {
                       "type": "choice",
+                      "prompt": "Turn wheat Strengh XP ON?",
                       "options": [
                         {
                           "text": "Yes",
-                          "steps": [
-                            {
-                              "type": "action",
-                              "text": "You will once again get Strength XP pushing through the wheat.",
-                              "id": "tkBmXQ"
-                            }
-                          ]
+                          "steps": []
                         },
                         {
                           "text": "No",
@@ -415468,7 +415493,7 @@
                       ]
                     }
                   ],
-                  "id": "AttdzK"
+                  "id": "i24PKa"
                 }
               ]
             },
@@ -415496,6 +415521,20 @@
                 },
                 {
                   "npc": "I will sell these jars for 2,000 coins each. How many would you like to purchase?"
+                },
+                {
+                  "type": "condition",
+                  "text": "If the player doesn't have enough coins on them",
+                  "steps": [
+                    {
+                      "player": "I haven't got enough coins to buy any at the moment."
+                    },
+                    {
+                      "type": "unavailable",
+                      "id": "5Xogzk"
+                    }
+                  ],
+                  "id": "U0X7HU"
                 },
                 {
                   "type": "input",
@@ -415607,241 +415646,19 @@
       ]
     },
     "branches": {
-      "elnock:jars": [
+      "jump-abf90851addfbdfe": [
         {
-          "npc": "You cannot use an ordinary butterfly jar as a container as the implings will escape from them with ease. However, I have done some investigation and have come up with a solution - if a butterfly jar is coated"
-        },
-        {
-          "npc": "with a thin layer of a substance noxious to them they become incapable of escape."
-        },
-        {
-          "player": "What substance is that, then?"
-        },
-        {
-          "npc": "I have tried a few experiments with the help of a friend back home, and it turns out that a combination of anchovy oil and flowers - marigolds, rosemary or nasturtiums - will work."
-        },
-        {
-          "player": "How do you make anchovy oil then?"
-        },
-        {
-          "npc": "I'd grind up some cooked anchovies and pass them through a sieve."
-        },
-        {
-          "player": "Where do I make these jars?"
-        },
-        {
-          "npc": "Well, I believe there is a chemist in Rimmington that has a small still that you could use."
-        },
-        {
-          "player": "Is there anywhere I can buy these jars?"
-        },
-        {
-          "npc": "Well I may be able to let you have a few - if it means you will start hunting these implings - although I do not have an infinite supply."
-        }
-      ],
-      "elnock:imps": [
-        {
-          "player": "Tell me more about these thieving imps."
-        },
-        {
-          "npc": "Imps and implings appear to be related, and the imps here are quite protective of their smaller relations. If you allow them to get too close then they will attempt to steal jarred implings from your pack, if you have them."
-        },
-        {
-          "npc": "They will then set them free, dropping your jar on the floor. So, if you're quick, you may be able to catch it again."
-        },
-        {
-          "npc": "I have some impling deterrent which I may trade if you prove that you can catch implings well."
-        }
-      ],
-      "elnock:equipment": [
-        {
-          "player": "So what's this equipment you can give me, then?"
-        },
-        {
-          "npc": "I have been given permission by my clients to give three pieces of equipment to able hunters."
-        },
-        {
-          "npc": "Firstly, I have some imp deterrent. If you bring me three baby implings, two young implings and one gourmet impling already jarred, I will give you a vial. Imps don't like the smell, so they will be less likely to"
-        },
-        {
-          "npc": "steal jarred implings from you."
-        },
-        {
-          "npc": "Secondly, I have magical butterfly nets. If you bring me three gourmet implings, two earth implings and one essence impling I will give you a new net. It will help you catch both implings and butterflies."
-        },
-        {
-          "npc": "Lastly, I have magical jar generators. If you bring me three essence implings, two eclectic implings and one nature impling I will give you a jar generator. This object will create either butterfly or impling jars (up to"
-        },
-        {
-          "npc": "a limited number of charges) without having to carry a pack full of them."
-        }
-      ],
-      "elnock:wheat": [
-        {
-          "player": "Can you tell me about the wheat?"
-        },
-        {
-          "npc": "The wheat here can be hard to push through and pushing through it definitely makes you stronger. I found it easier to push through it for about half an hour just after coming through a temporary crop circle."
-        },
-        {
-          "npc": "I call it the Farmer's Affinity."
-        },
-        {
-          "type": "condition",
-          "text": "If the player turned Strengh XP on for pushing wheat:",
+          "type": "jump",
+          "id": "8_Lfqj",
           "steps": [
             {
-              "player": "What if I didn't want to become stronger pushing through the wheat?"
-            },
-            {
-              "npc": "I could give you oil to rub on you to reduce friction. Still as hard to push but you don't get stronger."
-            },
-            {
-              "type": "choice",
-              "prompt": "Turn wheat Strengh XP OFF?",
-              "options": [
-                {
-                  "text": "Yes",
-                  "steps": [
-                    {
-                      "type": "action",
-                      "text": "You will no longer get Strength XP pushing through the wheat.",
-                      "id": "0SHgjt"
-                    }
-                  ]
-                },
-                {
-                  "text": "No",
-                  "steps": [
-                    {
-                      "type": "end"
-                    }
-                  ]
-                }
-              ]
-            }
-          ],
-          "id": "sGUF9g"
-        },
-        {
-          "type": "condition",
-          "text": "If the player turned Strengh XP off for pushing wheat:",
-          "steps": [
-            {
-              "player": "You gave me oil to stop me getting stronger. What if I changed my mind?"
-            },
-            {
-              "npc": "I could lend you a cloth to wipe it off. That should let you become strong while pushing through the wheat."
-            },
-            {
-              "type": "unavailable",
-              "id": "-azHS5"
-            },
-            {
-              "type": "choice",
-              "options": [
-                {
-                  "text": "Yes",
-                  "steps": [
-                    {
-                      "type": "action",
-                      "text": "You will once again get Strength XP pushing through the wheat.",
-                      "id": "tkBmXQ"
-                    }
-                  ]
-                },
-                {
-                  "text": "No",
-                  "steps": []
-                }
-              ]
-            }
-          ],
-          "id": "AttdzK"
-        }
-      ],
-      "elnock:free-equipment": [
-        {
-          "type": "condition",
-          "text": "If the player has already recieved free equiment from Elnock before:",
-          "steps": [
-            {
-              "npc": "I have already given you some equipment."
-            }
-          ],
-          "id": "pthpXb"
-        },
-        {
-          "type": "condition",
-          "text": "If the player has not recieved free equipment from Elnock before and does not have enough inventory space:",
-          "steps": [
-            {
-              "npc": "You'd better clear some space in your inventory for a butterfly net and 7 jars and a collector's scroll, then."
-            },
-            {
-              "type": "end"
-            }
-          ],
-          "id": "elnock:no-room"
-        },
-        {
-          "type": "condition",
-          "text": "If the player has not recieved free equipment from Elnock before:",
-          "steps": [
-            {
-              "type": "action",
-              "text": "(Elnock gives the player one Butterfly net and seven Impling jars.)",
-              "id": "YbxoJ0"
-            },
-            {
-              "npc": "There you go. You have everything you need now."
-            }
-          ],
-          "id": "lGubNC"
-        },
-        {
-          "npc": "If you are ready to start hunting implings, then enter the main part of the maze."
-        },
-        {
-          "npc": "Just push through the wheat that surrounds the centre of the maze and get catching!"
-        }
-      ],
-      "elnock:ask-equipment": [
-        {
-          "player": "Do you have some spare equipment I can use?"
-        },
-        {
-          "type": "call",
-          "branch": "elnock:free-equipment"
-        },
-        {
-          "type": "choice",
-          "prompt": "What would you like to say?",
-          "options": [
-            {
-              "text": "Can you tell me about the wheat?",
-              "steps": [
-                {
-                  "type": "call",
-                  "branch": "elnock:wheat"
-                }
-              ]
-            },
-            {
-              "text": "Thanks, I'll get going.",
-              "steps": [
-                {
-                  "type": "end"
-                }
-              ]
+              "type": "call",
+              "branch": "jump-8cde8726abc3899c"
             }
           ]
         }
       ],
-      "elnock:buy-jars": [
-        {
-          "player": "Can I buy a few impling jars?"
-        },
+      "jump-8a63ab4246549b62": [
         {
           "type": "condition",
           "text": "If the player already purchased 10 jars for the day:",
@@ -415860,6 +415677,20 @@
         },
         {
           "npc": "I will sell these jars for 2,000 coins each. How many would you like to purchase?"
+        },
+        {
+          "type": "condition",
+          "text": "If the player doesn't have enough coins on them",
+          "steps": [
+            {
+              "player": "I haven't got enough coins to buy any at the moment."
+            },
+            {
+              "type": "unavailable",
+              "id": "5Xogzk"
+            }
+          ],
+          "id": "U0X7HU"
         },
         {
           "type": "input",
@@ -415963,6 +415794,81 @@
             }
           ],
           "id": "gY5Fr3"
+        }
+      ],
+      "jump-8cde8726abc3899c": [
+        {
+          "npc": "The wheat here can be hard to push through and pushing through it can make you stronger. I found it easier to push through it for about half an hour just after coming through a temporary crop circle. I call it"
+        },
+        {
+          "npc": "the Farmer's Affinity."
+        },
+        {
+          "type": "condition",
+          "text": "If the player turned Strength XP on for pushing wheat:",
+          "steps": [
+            {
+              "player": "What if I didn't want to become stronger pushing through the wheat?"
+            },
+            {
+              "npc": "I could give you oil to rub on you to reduce friction. Still as hard to push but you don't get stronger."
+            },
+            {
+              "type": "choice",
+              "prompt": "Turn wheat Strength XP OFF?",
+              "options": [
+                {
+                  "text": "Yes",
+                  "steps": [
+                    {
+                      "type": "end"
+                    }
+                  ]
+                },
+                {
+                  "text": "No",
+                  "steps": [
+                    {
+                      "type": "end"
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "id": "RLcgCm"
+        },
+        {
+          "type": "condition",
+          "text": "If the player turned Strength XP off for pushing wheat:",
+          "steps": [
+            {
+              "player": "I want to become stronger pushing through the wheat."
+            },
+            {
+              "type": "choice",
+              "prompt": "Turn wheat Strengh XP ON?",
+              "options": [
+                {
+                  "text": "Yes",
+                  "steps": [
+                    {
+                      "type": "end"
+                    }
+                  ]
+                },
+                {
+                  "text": "No",
+                  "steps": [
+                    {
+                      "type": "end"
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "id": "i24PKa"
         }
       ]
     }
@@ -1005044,7 +1004950,7 @@
       ],
       "starting-off-talking-to-the-cook": [
         {
-          "player": "So... You don't happen to remember what I did after the Culinaromancer escaped into that magic portal thingy do you?"
+          "player": "Do you remember what I did after the Culinaromancer escaped?"
         },
         {
           "type": "line",
@@ -1005057,13 +1004963,13 @@
         {
           "type": "line",
           "speaker": "Cook",
-          "text": "You jumped in right behind him and fought him to the death!",
+          "text": "You jumped into the magic portal right behind him and fought him to the death!",
           "speaker_ids": [
             4626
           ]
         },
         {
-          "player": "...Oh yeah, that's right. And it was a really easy fight wasn't it...?"
+          "player": "... oh yeah, that's right. And it was a really easy fight wasn't it...?"
         },
         {
           "type": "line",
@@ -1005101,7 +1005007,7 @@
         {
           "type": "line",
           "speaker": "Aris",
-          "text": "Take care, I suspect the Culinaromancer will not give up so easily!",
+          "text": "Take care, I suspect the culinaromancer will not give up so easily!",
           "speaker_ids": [
             11868,
             11890,
@@ -1005366,7 +1005272,7 @@
         {
           "type": "line",
           "speaker": "Culinaromancer",
-          "text": "You've been lucky so far, but no more!",
+          "text": "You've been lucky so far... but no more!",
           "presentation": "overhead",
           "speaker_ids": [
             3400,
@@ -1008175,8 +1008081,39 @@
                           ]
                         },
                         {
-                          "type": "missing",
-                          "id": "RhhbBp"
+                          "type": "line",
+                          "speaker": "Mizaru",
+                          "text": "The King has a real soft spot for Roasted Giant Snake stuffed with sliced banana and monkey nut paste.",
+                          "speaker_ids": [
+                            2975
+                          ]
+                        },
+                        {
+                          "type": "line",
+                          "speaker": "Iwazaru",
+                          "text": "GGHHMM! (Iwazaru starts jumping up and down)",
+                          "speaker_ids": [
+                            2977
+                          ]
+                        },
+                        {
+                          "type": "line",
+                          "speaker": "Mizaru",
+                          "text": "Yup, you need to find some bananas, and some monkey nuts and stuff a Giant snake with them, It's as simple as that.  Stop hassling me Iwazaru.",
+                          "speaker_ids": [
+                            2975
+                          ]
+                        },
+                        {
+                          "player": "Where do I find this stuff then?"
+                        },
+                        {
+                          "type": "line",
+                          "speaker": "Mizaru",
+                          "text": "Every monkey knows where to get hold of nuts and bananas, but I believe that the snakes live on a nearby island.  Never seen one myself.",
+                          "speaker_ids": [
+                            2975
+                          ]
                         }
                       ]
                     },
@@ -1010006,10 +1009943,6 @@
           "type": "line",
           "speaker": "King Awowogei",
           "text": "N,   Nnnnn..... nghghghnmnmn ... Yes there is a spell."
-        },
-        {
-          "type": "unavailable",
-          "id": "CEJlFr"
         },
         {
           "player": "Will you let me know how to cast it?"
@@ -1012531,6 +1012464,16 @@
           ]
         },
         {
+          "type": "line",
+          "speaker": "Aris",
+          "text": "Not just any creme brulee mind you, but a creme brulee supreme!",
+          "speaker_ids": [
+            11868,
+            11890,
+            11891
+          ]
+        },
+        {
           "player": "Well that doesn't sound too hard. What's so supreme about a creme brulee supreme?"
         },
         {
@@ -1012547,6 +1012490,16 @@
           "type": "line",
           "speaker": "Aris",
           "text": "I am a fortune-teller, not a cook, and again I would suggest you speak to the cook next door who will be much more helpful on such culinary matters.",
+          "speaker_ids": [
+            11868,
+            11890,
+            11891
+          ]
+        },
+        {
+          "type": "line",
+          "speaker": "Aris",
+          "text": "Although I happen to know that one of the ingredients is the egg of the evil chicken.",
           "speaker_ids": [
             11868,
             11890,
@@ -1021113,23 +1021066,14 @@
       ],
       "finishing-up-using-the-brulee-supreme-on-sir-amik-varze": [
         {
-          "type": "message",
-          "text": "Congratulations, you have saved Sir Amik Varze.",
-          "id": "7aqxE8"
-        },
-        {
-          "type": "action",
-          "text": "Congratulations! Quest complete!",
-          "id": "pETa0w"
-        },
-        {
-          "type": "action",
-          "text": "(Continues with Aris dialogue after freeing a council member.)",
-          "id": "BtkYSu"
-        },
-        {
-          "type": "unavailable",
-          "id": "a41ktj"
+          "type": "line",
+          "speaker": "Aris",
+          "text": "Good work adventurer, I've teleported them away to safety! You only have [number] council members left to protect!",
+          "speaker_ids": [
+            11868,
+            11890,
+            11891
+          ]
         }
       ]
     },
@@ -1024988,8 +1024932,13 @@
         },
         {
           "type": "line",
-          "speaker": "Fortuneteller",
-          "text": "Skrach needs Jubbly chompy in order to be unfrozen, you'll need to talk to Rantz about how to get that. Perhaps the cook can be more helpful."
+          "speaker": "Aris",
+          "text": "Skrach needs Jubbly chompy in order to be unfrozen, you'll need to talk to Rantz about how to get that. Perhaps the cook can be more helpful.",
+          "speaker_ids": [
+            11868,
+            11890,
+            11891
+          ]
         }
       ],
       "starting-off-talking-to-the-cook": [
@@ -1040186,11 +1040135,11 @@
                 },
                 {
                   "type": "condition",
-                  "text": "If the player has at least 75,000 coins:",
+                  "text": "If the player has at least 10,000 coins:",
                   "steps": [
                     {
                       "type": "choice",
-                      "prompt": "Buy an escape crystal for 75000 coins?",
+                      "prompt": "Buy an escape crystal for 10000 coins?",
                       "options": [
                         {
                           "text": "Yes",
@@ -1040198,7 +1040147,7 @@
                             {
                               "type": "action",
                               "text": "Player is prompted to select how many to purchase.",
-                              "id": "2-6fPe"
+                              "id": "czUD8Y"
                             }
                           ]
                         },
@@ -1040213,17 +1040162,17 @@
                       ]
                     }
                   ],
-                  "id": "z2Tf9e"
+                  "id": "gcH_RG"
                 },
                 {
                   "type": "condition",
-                  "text": "If the player does not have at least 75,000 coins:",
+                  "text": "If the player does not have at least 10,000 coins:",
                   "steps": [
                     {
-                      "npc": "It looks like you can't afford any crystals. They cost 75000 coins each."
+                      "npc": "It looks like you can't afford any crystals. They cost 10000 coins each."
                     }
                   ],
-                  "id": "bI1gNt"
+                  "id": "g8OJga"
                 }
               ],
               "id": "m9d-tt"
@@ -1040262,7 +1040211,7 @@
                   "npc": "Although you cannot technically take them into the Gauntlet, if you enable the feature that teleports you if you zone out and have a crystal on you when entering, it will continue to work within."
                 },
                 {
-                  "npc": "So, would you like to buy one? They cost 75000 gold each!"
+                  "npc": "So, would you like to buy one? They cost 10000 gold each!"
                 },
                 {
                   "type": "choice",
@@ -1040278,25 +1040227,25 @@
                         },
                         {
                           "type": "condition",
-                          "text": "If the player has at least 75,000 coins:",
+                          "text": "If the player has at least 10,000 coins:",
                           "steps": [
                             {
                               "type": "action",
                               "text": "Player is prompted to select how many to purchase.",
-                              "id": "hBGD3t"
+                              "id": "Lh_qEV"
                             }
                           ],
-                          "id": "DCbFZw"
+                          "id": "--y-g5"
                         },
                         {
                           "type": "condition",
-                          "text": "If the player does not have at least 75,000 coins:",
+                          "text": "If the player does not have at least 10,000 coins:",
                           "steps": [
                             {
-                              "npc": "It looks like you can't afford any crystals. They cost 75000 coins each."
+                              "npc": "It looks like you can't afford any crystals. They cost 10000 coins each."
                             }
                           ],
-                          "id": "j21U5J"
+                          "id": "SA5EyV"
                         }
                       ]
                     },
@@ -1040328,7 +1040277,7 @@
                   "npc": "Although you cannot technically take them into the Gauntlet, if you enable the feature that teleports you if you zone out and have a crystal on you when entering, it will continue to work within."
                 },
                 {
-                  "npc": "So, would you like to buy one? They cost 75000 gold each!"
+                  "npc": "So, would you like to buy one? They cost 10000 gold each!"
                 },
                 {
                   "type": "choice",
@@ -1040446,7 +1040395,7 @@
                           "npc": "They also now work in any place a ring of life would. Talking about rings of life, they can also act just like one if you configure them to be so."
                         },
                         {
-                          "npc": "So, would you like to buy one? They cost 75000 gold each!"
+                          "npc": "So, would you like to buy one? They cost 10000 gold each!"
                         },
                         {
                           "type": "choice",
@@ -1040470,7 +1040419,7 @@
                                   "steps": [
                                     {
                                       "type": "call",
-                                      "branch": "jump-32b345d3529c8a7d"
+                                      "branch": "jump-77d0ce0ddf959996"
                                     }
                                   ]
                                 }
@@ -1040584,7 +1040533,7 @@
                           "steps": [
                             {
                               "type": "call",
-                              "branch": "jump-10b4df790ebddca9"
+                              "branch": "jump-af19c67a3341f339"
                             }
                           ]
                         }
@@ -1040618,7 +1040567,7 @@
                   "steps": [
                     {
                       "type": "call",
-                      "branch": "jump-10b4df790ebddca9"
+                      "branch": "jump-af19c67a3341f339"
                     }
                   ]
                 }
@@ -1040633,7 +1040582,7 @@
                   "steps": [
                     {
                       "type": "call",
-                      "branch": "jump-32b345d3529c8a7d"
+                      "branch": "jump-77d0ce0ddf959996"
                     }
                   ]
                 }
@@ -1040753,7 +1040702,7 @@
                   "npc": "They also now work in any place a ring of life would. Talking about rings of life, they can also act just like one if you configure them to be so."
                 },
                 {
-                  "npc": "So, would you like to buy one? They cost 75000 gold each!"
+                  "npc": "So, would you like to buy one? They cost 10000 gold each!"
                 },
                 {
                   "type": "choice",
@@ -1040777,7 +1040726,7 @@
                           "steps": [
                             {
                               "type": "call",
-                              "branch": "jump-32b345d3529c8a7d"
+                              "branch": "jump-77d0ce0ddf959996"
                             }
                           ]
                         }
@@ -1040865,7 +1040814,7 @@
           ]
         }
       ],
-      "jump-32b345d3529c8a7d": [
+      "jump-77d0ce0ddf959996": [
         {
           "player": "Which places can the Escape crystal teleport me out of?"
         },
@@ -1040876,7 +1040825,7 @@
           "npc": "Although you cannot technically take them into the Gauntlet, if you enable the feature that teleports you if you zone out and have a crystal on you when entering, it will continue to work within."
         },
         {
-          "npc": "So, would you like to buy one? They cost 75000 gold each!"
+          "npc": "So, would you like to buy one? They cost 10000 gold each!"
         },
         {
           "type": "choice",
@@ -1040892,28 +1040841,28 @@
                 },
                 {
                   "type": "condition",
-                  "text": "If the player has at least 75,000 coins:",
+                  "text": "If the player has at least 10,000 coins:",
                   "steps": [
                     {
                       "type": "action",
                       "text": "Player is prompted to select how many to purchase.",
-                      "id": "hBGD3t"
+                      "id": "Lh_qEV"
                     }
                   ],
-                  "id": "DCbFZw"
+                  "id": "--y-g5"
                 },
                 {
                   "type": "condition",
-                  "text": "If the player does not have at least 75,000 coins:",
+                  "text": "If the player does not have at least 10,000 coins:",
                   "steps": [
                     {
-                      "npc": "It looks like you can't afford any crystals. They cost 75000 coins each."
+                      "npc": "It looks like you can't afford any crystals. They cost 10000 coins each."
                     },
                     {
                       "type": "end"
                     }
                   ],
-                  "id": "j21U5J"
+                  "id": "SA5EyV"
                 }
               ]
             },
@@ -1040958,17 +1040907,17 @@
           "id": "-IfISm"
         }
       ],
-      "jump-10b4df790ebddca9": [
+      "jump-af19c67a3341f339": [
         {
           "npc": "Yes! Of course."
         },
         {
           "type": "condition",
-          "text": "If the player has at least 75,000 coins:",
+          "text": "If the player has at least 10,000 coins:",
           "steps": [
             {
               "type": "choice",
-              "prompt": "Buy an escape crystal for 75000 coins?",
+              "prompt": "Buy an escape crystal for 10000 coins?",
               "options": [
                 {
                   "text": "Yes",
@@ -1040976,7 +1040925,7 @@
                     {
                       "type": "action",
                       "text": "Player is prompted to select how many to purchase.",
-                      "id": "2-6fPe"
+                      "id": "czUD8Y"
                     }
                   ]
                 },
@@ -1040991,20 +1040940,20 @@
               ]
             }
           ],
-          "id": "z2Tf9e"
+          "id": "gcH_RG"
         },
         {
           "type": "condition",
-          "text": "If the player does not have at least 75,000 coins:",
+          "text": "If the player does not have at least 10,000 coins:",
           "steps": [
             {
-              "npc": "It looks like you can't afford any crystals. They cost 75000 coins each."
+              "npc": "It looks like you can't afford any crystals. They cost 10000 coins each."
             },
             {
               "type": "end"
             }
           ],
-          "id": "bI1gNt"
+          "id": "g8OJga"
         }
       ],
       "jump-ad3c8a2fd25c3f2c": [
@@ -1354326,7 +1354275,7 @@
         {
           "type": "line",
           "speaker": "Undor",
-          "text": "Well hello there [laddie/lassie].",
+          "text": "Well hello there, [laddie/lassie].",
           "speaker_ids": [
             8544,
             8545
@@ -1354587,7 +1354536,7 @@
               "steps": [
                 {
                   "type": "call",
-                  "branch": "pt-6GE"
+                  "branch": "wXOddY"
                 }
               ]
             }
@@ -1354598,7 +1354547,7 @@
         {
           "type": "line",
           "speaker": "Undor",
-          "text": "Hello there [laddie/lassie].",
+          "text": "Hello there, [laddie/lassie].",
           "speaker_ids": [
             8544,
             8545
@@ -1354685,7 +1354634,7 @@
                 {
                   "type": "line",
                   "speaker": "Undor",
-                  "text": "Have you got Dinh's Hammer yet [laddie/lassie]?",
+                  "text": "Have you got Dinh's Hammer yet, [laddie/lassie]?",
                   "speaker_ids": [
                     8544,
                     8545
@@ -1354710,7 +1354659,7 @@
               "steps": [
                 {
                   "type": "call",
-                  "branch": "pt-6GE"
+                  "branch": "wXOddY"
                 }
               ]
             }
@@ -1354893,7 +1354842,7 @@
         {
           "type": "line",
           "speaker": "Undor",
-          "text": "Hello there [laddie/lassie].",
+          "text": "Hello there, [laddie/lassie].",
           "speaker_ids": [
             8544,
             8545
@@ -1354980,7 +1354929,7 @@
                 {
                   "type": "line",
                   "speaker": "Undor",
-                  "text": "Have you got Dinh's Hammer yet [laddie/lassie]?",
+                  "text": "Have you got Dinh's Hammer yet, [laddie/lassie]?",
                   "speaker_ids": [
                     8544,
                     8545
@@ -1355077,7 +1355026,7 @@
               "steps": [
                 {
                   "type": "call",
-                  "branch": "pt-6GE"
+                  "branch": "wXOddY"
                 }
               ]
             }
@@ -1355088,7 +1355037,7 @@
         {
           "type": "line",
           "speaker": "Undor",
-          "text": "Hello there [laddie/lassie].",
+          "text": "Hello there, [laddie/lassie].",
           "speaker_ids": [
             8544,
             8545
@@ -1355188,7 +1355137,7 @@
               "steps": [
                 {
                   "type": "call",
-                  "branch": "pt-6GE"
+                  "branch": "wXOddY"
                 }
               ]
             }
@@ -1355531,14 +1355480,14 @@
           "id": "VAwwuu"
         }
       ],
-      "pt-6GE": [
+      "wXOddY": [
         {
           "player": "Goodbye."
         },
         {
           "type": "line",
           "speaker": "Undor",
-          "text": "Until next time [laddie/lass].",
+          "text": "Until next time, [laddie/lass].",
           "speaker_ids": [
             8544,
             8545
@@ -1390409,7 +1390358,7 @@
         {
           "type": "line",
           "speaker": "Scout",
-          "text": "Hmm, I left one of them near a haunted wood - the trees kept trying to hit us. One scout headed for the jungle and the other for the gnomes."
+          "text": "Hmm, I left one of them near a haunted wood - the trees kept trying to hit us. One scout headed for a jungle and the other for the gnomes."
         }
       ],
       "the-four-scouts-when-the-last-scout-is-found": [
@@ -1439860,6 +1439809,38 @@
                           "speaker_ids": [
                             923
                           ]
+                        },
+                        {
+                          "type": "message",
+                          "text": "Father Urhney hands you an amulet.",
+                          "id": "-lD7kh"
+                        },
+                        {
+                          "type": "line",
+                          "speaker": "Father Urhney",
+                          "text": "It is an Amulet of Ghostspeak.",
+                          "speaker_ids": [
+                            923
+                          ]
+                        },
+                        {
+                          "type": "line",
+                          "speaker": "Father Urhney",
+                          "text": "So called, because when you wear it you can speak to ghosts. A lot of ghosts are doomed to be ghosts because they have left some important task uncompleted.",
+                          "speaker_ids": [
+                            923
+                          ]
+                        },
+                        {
+                          "type": "line",
+                          "speaker": "Father Urhney",
+                          "text": "Maybe if you know what this task is, you can get rid of the ghost. I'm not making any guarantees mind you, but it is the best I can do right now.",
+                          "speaker_ids": [
+                            923
+                          ]
+                        },
+                        {
+                          "player": "Thank you. I'll give it a try!"
                         }
                       ]
                     },
@@ -1439890,54 +1439871,17 @@
                         },
                         {
                           "type": "jump",
-                          "id": "hSn9eY",
+                          "id": "IEZ685",
                           "steps": [
                             {
                               "type": "call",
-                              "branch": "jump-d68d752c416cf89a"
+                              "branch": "jump-2c1a95c8992d0822"
                             }
                           ]
                         }
                       ]
                     }
                   ]
-                },
-                {
-                  "type": "message",
-                  "text": "Father Urhney hands you an amulet.",
-                  "steps": [
-                    {
-                      "type": "line",
-                      "speaker": "Father Urhney",
-                      "text": "It is an Amulet of Ghostspeak.",
-                      "speaker_ids": [
-                        923
-                      ]
-                    },
-                    {
-                      "type": "line",
-                      "speaker": "Father Urhney",
-                      "text": "So called, because when you wear it you can speak to ghosts. A lot of ghosts are doomed to be ghosts because they have left some important task uncompleted.",
-                      "speaker_ids": [
-                        923
-                      ]
-                    },
-                    {
-                      "type": "line",
-                      "speaker": "Father Urhney",
-                      "text": "Maybe if you know what this task is, you can get rid of the ghost. I'm not making any guarantees mind you, but it is the best I can do right now.",
-                      "speaker_ids": [
-                        923
-                      ]
-                    },
-                    {
-                      "player": "Thank you. I'll give it a try!"
-                    },
-                    {
-                      "type": "end"
-                    }
-                  ],
-                  "id": "Nn953X"
                 }
               ]
             },
@@ -1440306,11 +1440250,11 @@
                                       "steps": [
                                         {
                                           "type": "jump",
-                                          "id": "DlsSyO",
+                                          "id": "Xhl-pd",
                                           "steps": [
                                             {
                                               "type": "call",
-                                              "branch": "jump-482d9c3db8583478"
+                                              "branch": "jump-fb8102f93d61d1ba"
                                             }
                                           ]
                                         }
@@ -1440338,11 +1440282,11 @@
                                               "steps": [
                                                 {
                                                   "type": "jump",
-                                                  "id": "ght7aW",
+                                                  "id": "l14VUm",
                                                   "steps": [
                                                     {
                                                       "type": "call",
-                                                      "branch": "jump-482d9c3db8583478"
+                                                      "branch": "jump-fb8102f93d61d1ba"
                                                     }
                                                   ]
                                                 }
@@ -1440370,11 +1440314,11 @@
                               "steps": [
                                 {
                                   "type": "jump",
-                                  "id": "gvuWVK",
+                                  "id": "ekDvyW",
                                   "steps": [
                                     {
                                       "type": "call",
-                                      "branch": "jump-482d9c3db8583478"
+                                      "branch": "jump-fb8102f93d61d1ba"
                                     }
                                   ]
                                 }
@@ -1440832,7 +1440776,7 @@
                   "steps": [
                     {
                       "type": "call",
-                      "branch": "jump-e58c957480201d7f"
+                      "branch": "jump-d426ec7aa066eaec"
                     }
                   ]
                 }
@@ -1441067,7 +1441011,7 @@
       ]
     },
     "branches": {
-      "jump-d68d752c416cf89a": [
+      "jump-2c1a95c8992d0822": [
         {
           "type": "line",
           "speaker": "Father Urhney",
@@ -1441107,6 +1441051,41 @@
           "speaker_ids": [
             923
           ]
+        },
+        {
+          "type": "message",
+          "text": "Father Urhney hands you an amulet.",
+          "id": "-lD7kh"
+        },
+        {
+          "type": "line",
+          "speaker": "Father Urhney",
+          "text": "It is an Amulet of Ghostspeak.",
+          "speaker_ids": [
+            923
+          ]
+        },
+        {
+          "type": "line",
+          "speaker": "Father Urhney",
+          "text": "So called, because when you wear it you can speak to ghosts. A lot of ghosts are doomed to be ghosts because they have left some important task uncompleted.",
+          "speaker_ids": [
+            923
+          ]
+        },
+        {
+          "type": "line",
+          "speaker": "Father Urhney",
+          "text": "Maybe if you know what this task is, you can get rid of the ghost. I'm not making any guarantees mind you, but it is the best I can do right now.",
+          "speaker_ids": [
+            923
+          ]
+        },
+        {
+          "player": "Thank you. I'll give it a try!"
+        },
+        {
+          "type": "end"
         }
       ],
       "jump-2bc3369259106313": [
@@ -1441206,7 +1441185,7 @@
           ]
         }
       ],
-      "jump-482d9c3db8583478": [
+      "jump-fb8102f93d61d1ba": [
         {
           "player": "Goodbye. Thanks for the chat."
         },
@@ -1441350,7 +1441329,10 @@
           "type": "end"
         }
       ],
-      "jump-e58c957480201d7f": [
+      "jump-d426ec7aa066eaec": [
+        {
+          "player": "Ooh... THAT'S interesting."
+        },
         {
           "type": "line",
           "speaker": "Restless ghost",
@@ -1441409,11 +1441391,11 @@
                               "steps": [
                                 {
                                   "type": "jump",
-                                  "id": "DlsSyO",
+                                  "id": "Xhl-pd",
                                   "steps": [
                                     {
                                       "type": "call",
-                                      "branch": "jump-482d9c3db8583478"
+                                      "branch": "jump-fb8102f93d61d1ba"
                                     }
                                   ]
                                 }
@@ -1441441,11 +1441423,11 @@
                                       "steps": [
                                         {
                                           "type": "jump",
-                                          "id": "ght7aW",
+                                          "id": "l14VUm",
                                           "steps": [
                                             {
                                               "type": "call",
-                                              "branch": "jump-482d9c3db8583478"
+                                              "branch": "jump-fb8102f93d61d1ba"
                                             }
                                           ]
                                         }
@@ -1441508,11 +1441490,11 @@
                       "steps": [
                         {
                           "type": "jump",
-                          "id": "gvuWVK",
+                          "id": "ekDvyW",
                           "steps": [
                             {
                               "type": "call",
-                              "branch": "jump-482d9c3db8583478"
+                              "branch": "jump-fb8102f93d61d1ba"
                             }
                           ]
                         }
@@ -1521773,7 +1521755,7 @@
                 {
                   "type": "line",
                   "speaker": "Koftik",
-                  "text": "Okay traveller, I'll catch up with you by the bridge.",
+                  "text": "Very well adventurer. Head on in when you're ready. You'll soon come to a bridge, I will catch up with you there.",
                   "speaker_ids": [
                     3413,
                     8976
@@ -1521866,8 +1521848,8 @@
       "the-underground-pass-entering-the-cave-entrance": [
         {
           "type": "message",
-          "text": "You cautiously enter the cave...",
-          "id": "VnOLkq"
+          "text": "You cautiously enter the Underground Pass...",
+          "id": "Fqokbn"
         },
         {
           "type": "action",
@@ -1525154,6 +1525136,21 @@
             },
             {
               "type": "condition",
+              "text": "With the doll:",
+              "steps": [
+                {
+                  "type": "message",
+                  "text": "You search the remains of the tomb and find the ashes of Iban's corpse. You smear them over the doll.",
+                  "id": "EQEKyC"
+                },
+                {
+                  "type": "end"
+                }
+              ],
+              "id": "Td624O"
+            },
+            {
+              "type": "condition",
               "text": "Without open inventory space:",
               "steps": [
                 {
@@ -1525303,6 +1525300,21 @@
               "id": "5zJ9yh"
             },
             {
+              "type": "condition",
+              "text": "With the doll:",
+              "steps": [
+                {
+                  "type": "message",
+                  "text": "The chest opens and inside you find a strange dark liquid. You pour it over the doll.",
+                  "id": "qZxqD_"
+                },
+                {
+                  "type": "end"
+                }
+              ],
+              "id": "T3_vks"
+            },
+            {
               "type": "message",
               "text": "The chest opens and inside you find a strange dark liquid.",
               "id": "CTTjHR"
@@ -1525382,6 +1525394,26 @@
         }
       ],
       "the-underground-pass-searching-the-cage-with-the-dove": [
+        {
+          "type": "condition",
+          "text": "With the doll while wearing the gauntlets:",
+          "steps": [
+            {
+              "type": "message",
+              "text": "You search the cage and find Iban's dove. You smear the remains over the doll.",
+              "id": "Hv5o7l"
+            },
+            {
+              "type": "message",
+              "text": "The soulless being bites into your arm but Klank's gauntlets protect you.",
+              "id": "PgjR7D"
+            },
+            {
+              "type": "end"
+            }
+          ],
+          "id": "SUmfDE"
+        },
         {
           "type": "condition",
           "text": "With a full inventory:",
@@ -1527410,7 +1527442,7 @@
   "Undor": {
     "steps": [
       {
-        "npc": "Hello there [laddie/lass]."
+        "npc": "Hello there, [laddie/lass]."
       },
       {
         "type": "choice",
@@ -1527522,7 +1527554,7 @@
                 "player": "Goodbye."
               },
               {
-                "npc": "Until next time [laddie/lass]."
+                "npc": "Until next time, [laddie/lass]."
               }
             ]
           }

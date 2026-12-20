@@ -88,8 +88,8 @@ Names in the lists below describe operations. Use the grouped signatures in the
 - **Wider scans and paths:** `scanNearbyLocs(radius)`, `scanGroundItems(radius)`,
   `scanFindNearbyLoc(pattern, radius)`, `scanFindGroundItem(pattern, radius)` look past the
   default radius; `findPath(x, y, z?)` returns the planned route on this floor without walking
-  it. `planTravel(x, y, z, { exact?, avoid? })` plans anywhere on the main map, the way the MCP's
-  `travel_to` does: walking joined by the live game's doors, stairs, ladders, shortcuts, boats
+  it. `planTravel(x, y, z, { exact?, avoid?, reach?, teleports?, maxExpansions? })` plans anywhere on the main map, the way the MCP's
+  `travel_to` does (`reach`: end within that many tiles, for an NPC behind a booth or a counter, a teleport's route too; `teleports`: below): walking joined by the live game's doors, stairs, ladders, shortcuts, boats
   and other transports this player meets the requirements of (legs of `walk` tiles and
   `transport`s; `needs-requirements` lists what the only ways need). `clickTransport(transport)`
   clicks a planned transport's loc or NPC. `isDoorTemporarilyBlocked` and `blockDoorTemporarily`
@@ -162,7 +162,9 @@ shared with `travel_to`. A way that needs what the player hasn't got (Agility fo
 quest for a boat) is not taken; when it is the only way, `walkTo` fails with
 `needs_requirements` and lists them. The result's `legs` say what was walked and taken. A
 transport that asks a question (a boat's fare) stops the walk with `dialogue`: answer it, then
-call `walkTo` again.
+call `walkTo` again. A door or gate whose click asks one (Femi at the Tree Gnome Stronghold's gate) does the same
+only with `walkTo(..., { stopOnQuestion: true })`, which also clicks through what is said before a question; without it
+the walk closes the question and goes another way, as it always has.
 
 This is rs-sdk's whole `PlayerActions` set. Only its connection methods are left out, since
 there is no connection to manage. `bot` is open-ended: methods and modules are added
@@ -218,11 +220,17 @@ existing action first and test the result a player can observe.
 The clicks cover most skills; a bot still lacks what a player learns from the map and the wiki. Planned, in order, each from
 TSPS's own definitions (static) or the packets the client is sent:
 
-1. **Skill catalogue and `npcSites`.** Every skill's methods (trees, rocks, spots, recipes: level, XP, tool, inputs, outputs,
-   sites) from the skill plugins' data; `npcSites` finds any NPC by name or option, as `objectSites` finds locs.
-2. **Teleports in `planTravel`.** Home, spellbook, jewellery and tablet teleports, fairy rings and spirit trees the player can use.
-3. **Quest state, diaries and the shop catalogue.** Each quest's state from its varps; diary tasks and their completion from the
-   diary definitions and varbits; which shop sells what.
+1. **Done:** `sdk.read.skillMethods({ skill, level })`, every method of all 24 skills from the skill plugins' own tables
+   (SkillMethods.PlayerSdk.js; Prayer lists burying, the Chaos altar's offerings as `kind: "offer"` rows from `bone-altars.json`,
+   and the Ectofuntus chain: grinding bonemeal at the loader, filling slime at the pool, worship; Magic lists each combat spell's runes
+   as `inputs` and the normal and Ancient teleports from `SpellTeleports`, with `at: { spell, spellbook, teleport: { x, y, z } }`, the centre of the 5x5 square it lands in, null for Teleport to House, and `members` and `quests` as the game gates each cast); `npcClusters("options", ["bank"])` finds NPCs by what they offer; `sdk.queries.unmetRequirements`
+   checks skills, items, quests and varbits as `planTravel` checks a transport.
+2. **Teleports in `planTravel`: spells and home teleports done.** `planTravel(..., { teleports: true })` and `walkTo(..., { teleports:
+   true })` start a route with a spell or home teleport the player can cast (runes, levels, spellbook, Wilderness level), imported from
+   Shortest Path by `scripts/import-shortest-path.cjs`; off by default. Still to come: jewellery, tablets, fairy rings, spirit trees.
+3. **Done:** `sdk.queries.questStates()` (each quest's state from its var as sent, its requirements and start point from the
+   cache's quest row), `questPoints()`, `diaryStates()` (per tier: how many tasks are done, complete, claimed, and the task texts; the
+   client is not sent which task is done) and `sdk.read.shops({ item })` (shops.json) with `npcClusters("shops")` for the keepers.
 
 ## How actions reach the game
 
@@ -473,16 +481,17 @@ The PvP bots are a bot script, `pvp_fighter`
 | `hotspot` | `any`, `roaming` or a hotspot id | where it looks for fights |
 | `until` | `forever`, `fight over` | `fight over` ends once the fight does (the overlay) |
 | `fightsPerHour` | empty or a number | how often it starts a fight; empty for its hotspot's |
+| `retreatChance` | empty or 0–100 | chance (percent) it tries to teleport when it retreats out of food; empty for the world's `Bots:retreatTeleportChance` (25), which the host hands the script and keeps current when the setting changes |
 
 `any` keeps what the bot was given when it spawned, or draws one.
 
-**Kits.** `scripts/pvp/data/pvp-kits.json` is one flat list of kits: an id, a weight, the stat
+**Kits.** `plugins/bots/bot-scripts/pvp/data/pvp-kits.json` is one flat list of kits: an id, a weight, the stat
 line and the gear and supplies (fixed items, choices, pools, a magic package). Nothing else is
 said about a kit: its combat level, style (`hybrid` when it casts, `range` when its weapon fires
 or is thrown, else `melee`) and whether it is free-to-play (normal spellbook, free spells, only
 free items) are read from it (`PvpKits.BotScripts.js`). A hotspot's bots draw by weight from the
 kits in its `combat` band, free-to-play ones at an `f2p` hotspot and members ones elsewhere
-(the hotspots are `scripts/pvp/data/hotspots.json`: a place, a radius, the band, Smite only,
+(the hotspots are `plugins/bots/bot-scripts/pvp/data/hotspots.json`: a place, a radius, the band, Smite only,
 free-to-play, profiles, fights per hour; how many bots stand in one is a plan row's count);
 roamers draw from every members kit, minigames by their tier's band. A kit may limit itself to
 some profiles (`minimumProfileIds`).
@@ -490,8 +499,8 @@ some profiles (`minimumProfileIds`).
 **How it plays.** The decision code is the PvP engine (`plugins/bots/bot-scripts/pvp/`): target
 selection, timing, specs, freeze and kite, prayer review, food, loadouts, the reactions to a kill
 (avenge a killed bot, jump the next target, restock) and the fight chatter. One turn of it is
-`pvpTurn` (`scripts/pvp/PvpFight.BotScripts.js`), which the script's `tick` calls.
-`scripts/pvp/PvpRuntime.BotScripts.js` builds the engine: the BotScripts host hands it the bots'
+`pvpTurn` (`plugins/bots/bot-scripts/pvp/PvpFight.BotScripts.js`), which the script's `tick` calls.
+`plugins/bots/bot-scripts/pvp/PvpRuntime.BotScripts.js` builds the engine: the BotScripts host hands it the bots'
 states and entries, and nothing else. The engine reads the game only through `sdk` and
 `sdk.data`, and acts on it only through clicks.
 
@@ -503,7 +512,7 @@ Code outside the scripts that writes the engine's state (a minigame naming a bot
 a handle (`ClientQueries.handleOf(player)`).
 
 **Writes.** Every effect the engine has on the game is a client click through the bot's SDK
-(`scripts/pvp/PvpEffects.BotScripts.js`): prayer buttons, Eat and Drink, Wield, Attack on a player
+(`plugins/bots/bot-scripts/pvp/PvpEffects.BotScripts.js`): prayer buttons, Eat and Drink, Wield, Attack on a player
 or NPC, a spell on a player, the spec bar, the autocast selector, the run and auto-retaliate
 settings. A bot running `pvp_fighter` clicks through its script's SDK; the host's support turn
 (eating when hit, on any script) clicks through the bot's own client SDK
@@ -629,11 +638,33 @@ cache answers any read. How that is built:
 
 Limit: the model starts when a player is first tracked, so an interface opened before that is unknown. Bots are tracked from login.
 
+## `sdk.data`: static game data a client also has
+
+`sdk.data` is what the client's cache and the wiki say about things, read from TSPS's own definitions: items, combat spells,
+prayers, equipment slots, specials, food. `sdk.data.item(id)` gives an item's name, bonuses, slot, weapon tab, value, options
+and members flag; for a ranged weapon, `ranged` lists the ammunition it fires and its attack range (`{ ammo, selfAmmo, distance,
+longRange }`): the ammunition from `RangedData`, the table ranged combat fires from, and the range as combat works it out for the
+wielder (`WeaponProfiles.itemAttackDistance`: the cache's attack range; `longRange` is 2 more, at most 10, except for a weapon with no Longrange
+fight type, the salamanders, whose `longRange` equals `distance`): a script chooses arrows for a bow before it wields it, as a
+player reads the bow's wiki page. An id with no weapon slot, a noted item or a placeholder, has no `ranged` record (`null`). `tests/player-sdk-item-ranged.test.cjs` pins it.
+
 ## `sdk.read.objectSites`: where things are on the world map
 
 A player looks up where things are on the wiki's map, so `sdk.read.objectSites({ name, near, radius, limit })` returns
 `{ name, id, x, y, z }` for every placement of an object of that name anywhere in the world (nearest first with `near`):
 banks, anvils, ranges, altars. It is static placement read from the server's own map, so it is always current.
+A site the game refuses until a quest is done carries `quests` (Doric's anvil and whetstone: `["Doric's Quest"]`), from
+`LOC_QUESTS` in `WorldLocations.PlayerSdk.js`, or from TSPS's own data where a gate is kept by name (`skills/data/furnaces.json` `quests`:
+Cam Torum's Forge, `["Perilous Moons"]`); `tests/player-sdk-object-sites.test.cjs` keeps both in step with the plugin's gate.
+An exact `name` that no clickable loc has also finds locs with no option that a player uses items on (the Cauldron of Thunder in
+Taverley Dungeon). The index build records which names such locs have, so a name no loc has answers `[]` at once; the first query
+for a real one walks the map once for its ids and the answer is kept. A RegExp reads only clickable locs.
+A multiloc whose base type has no name (its look follows a varbit or varp, as the Restless Ghost's altar, 2146) is listed under
+each of its variants' names and options, which the client's cache holds as the wiki does; which variant a player sees now is the
+scene's to say, not the map's. A site listed under a look other than the multiloc's default (its first variant, the varbit or varp at
+0) carries `variant: true`, so a caller can tell the look a player sees until something changes it from one they may never see: loc
+10586 in Lumbridge Castle's courtyard (3220,3217) is a Bush by default and a Bank chest only by its varbit. A multiloc booth whose
+default is "Bank booth" (27291, beside 18491 upstairs) carries none, nor does a loc with a name of its own.
 
 
 
@@ -678,14 +709,14 @@ Every file in `plugins/player-sdk/` has one job. There is no "server" layer any 
 * own-player actions that are not client clicks (`HACKS`): they throw for a script.
 * the route planner's map questions (`canReachObject`, `canReachEntity`, `routeExists`, `projectileClear`, the transport finder behind `planTravel`): they take the
   tile the client shows and the map layer it loaded (a stand-in with only a tile, a size and that layer, never the server player), and ask the map's collision.
-  Doors and multi-locs (the Al Kharid toll gate) resolve from the varbits and varps the client was sent; a quest is complete when its varp or varbit has
+  Doors and multi-locs (the Al Kharid toll gate) resolve from the varbits and varps the client was sent, and a walk through a door clicks the option `Doors.passName` picks (a toll before Open: the toll gate lists Open first, which only starts the guard's dialogue); a quest is complete when its varp or varbit has
   reached the cache row's end state, a diary tier by its complete varbit. An unlock only the server keeps (the axe stored at a canoe station) is not known to
   a client, so those transports count as locked;
 * the client transport (`#dispatch`): a click is handed to the server's message queue, as a network read would.
 
 What a script is handed is a **view** of `sdk` (`scriptView`, `Script.PlayerSdk.js`): `sdk.player()`, `sdk.core`, `sdk.owner` and `sdk.queryEngine` throw, so the server's
 own player object is out of reach. Reads that were rebuilt from the mirror and the cache: `bestTool` (worn and carried items, skill levels, the tool tables,
-members items from the cache), `canTeleport` (busy, held in place, Wilderness level, teleblock; the destination's own rules answer when the player tries),
+members items from the cache; `{ among: ids }` answers for tools it could get, a shop's stock, held or not), `canTeleport` (busy, held in place, Wilderness level, teleblock; the destination's own rules answer when the player tries),
 `fishingOption` (the spot's cache definition), `inWilderness`, `questComplete`, the transport requirements (levels, items, variables, quests and the Karamja diary from the packets). `agilityLap` is gone (a script counts what it crossed itself).
 
 Shared script modules (the PvP engine) ask `server()` for the turn's reads: for a script that is its own `sdk` view, so only client reads,
@@ -781,7 +812,8 @@ a ceiling only goes down, and the files a script's reads go through hold none of
 * **Handles**: the SDK's own player and the objects behind an index or name the client knows, for identity only.
 * **The map layer of an instance** (`mapLayer` in `ObjectReach.PlayerSdk.js`): the template map the client's region rebuild loaded, taken for
   its collision and locs, and only when the client was told it is in one.
-* **The NPC map** (`NpcClusters`): where NPCs spawn, read once as static world knowledge.
+* **The NPC map** (`NpcClusters`): where NPCs spawn, read once as static world knowledge. A multi-NPC (a nameless parent the client draws as
+  one of its cache `transforms`, chosen by a varbit) is indexed by every form a player could see, never by its "null" name (#8289).
 * **The agent MCP's, the plan's and the bot host's branches** in `Queries`: reads of a player who is not the script's own (`sdk.admin`, the plan's rosters).
 * **The transport** (`#dispatch`) hands a click to the server's message queue, as a network read would; that is the connection, not a read.
 

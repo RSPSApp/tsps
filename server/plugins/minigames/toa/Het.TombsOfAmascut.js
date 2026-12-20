@@ -26,21 +26,37 @@
  *   9 ticks. One client cycle per tile; the end graphic on the blocking tile, at the last tile's delay.
  * - The strike: T beam, T+1 messages and the seal changes, T+2 everything is cleared and rocks start
  *   falling, T+25 the walls rise (223/00014 ticks 1740, 1741, 1742, 1765).
- * - Mining: message and swing on arrival, the first hit 2 ticks later, then one every 3 ticks
- *   (223/00014 ticks 1745, 1747, 1750). The room ends 2 ticks after the last swing (1987, 1989)
+ * - The strike takes every orb of darkness with it: 175 of 175 orbs alive on the tick before a strike
+ *   are gone on the strike tick, over 88 strikes in 20 rooms (87 strikes in the 19 public rooms,
+ *   the twentieth being the rev-243 raid), 0 mismatches. Each gets its 379 a tile away: 110 one
+ *   tile along its direction, 24 on its own tile, 41 on another adjacent tile. The 179 sound
+ *   accompanies 47 of the 175, so at most 47 of the 88 strikes had one.
+ * - The strike shakes the camera (axis 2, random 2, sine 10 at rate 10, back 3 ticks later) and so
+ *   does the completion (axis 0, random 5, sine 15, back 2 later): 3 rooms for the first, 1 for the
+ *   second. Nothing else in the room moves the camera.
+ * - Mining: click -> "You swing your pick at the seal." +1 -> the first hit 3 ticks after the
+ *   message, then one every 3 ticks (a rev-243 raid: 1778 -> 1779 -> 1782; 223/00014 1745 -> 1748).
+ *   The room ends 1 tick after the last hit (the same raid 1800 -> 1801; 223/00014 1988 -> 1989)
  *   and the seal becomes toa_het_goal_dead.
  * - Walls: rising ids for 2 ticks, then settled ones (1649, 1651). A broken one gives 25 Mining
  *   experience (ticks 1747-1854's experience).
  * - Mirrors: a placed one takes the player's tile, turned to their last step (N/E/S/W = 0-3; 6 of 6
  *   in 223/00014), and appears a tick later. A push lands a tick later too (1718, 1719).
- * - Orbs: warned with 382, born 4 ticks later with 379, two every 7 ticks from 7 ticks in (862 of
- *   862 gaps), one tile a tick. They burst on the walls and mirrors in their way and on whoever they
- *   hit. Spawn tiles and directions: every spawn in every recording (905 pairs).
+ * - Orbs: warned with 382, born 4 ticks later with 379 on the warned tile itself (1886 of 1886
+ *   adds), two every 7 ticks from 7 ticks in (862 of 862 gaps), one tile a tick from the add +1
+ *   (1768 of them). They burst on the walls and mirrors in their way and on whoever they hit.
+ *   Spawn tiles and directions: every spawn in every recording (905 pairs).
  * - Dirty mirrors at the rise: team size - 2, at most 4 (2p 0, 3p 1, 5p 3, 6p 4, 8p 4).
  * - Sliding off a rising wall: exact move, no animation (25 of 25, 223/00014 tick 1765).
  * - Perfect Het's wording: 223/00014 tick 1687, 227/00553 ticks 6090 and 8037 (2 ticks after the rise).
  * - Pickaxes: "You take the Bronze pickaxe." 234/00844 tick 791. "There's already a pickaxe stored
  *   here." 227/01757 tick 24520.
+ * - Rockfall: six graphics a strike, delay 15, drawn from x 3674-3686 by y 5274-5286 less the block
+ *   the statues stand in. 528 tiles over 88 strikes (123 of the ring's 129 seen), 6542 at range 15.
+ * - The room's sounds are positioned: 6540 range 30 at the caster, 6538 range 3 at a mirror, 6536
+ *   range 15 a tile before the shield, 6546 range 5 and windbolt_hit (219, six loops) range 6
+ *   wherever the beam stopped (a wall, the caster, the seal or the shield statue), 6545 and 179
+ *   range 4 at the orbs. The pickaxe, mirror and item sounds stay synthesiser sounds on the player.
  *
  * Estimates (fits, and what they rest on):
  * - Beam damage 4-8 and orb damage 8-12 before the raid's factor. The Wiki gives none. Beam, about 30
@@ -51,16 +67,15 @@
  *   8 of 8; rune 2, 3 of 3), one less again a third of the time on fast pickaxes (dragon: 1 tick 11
  *   times, 2 ticks 24).
  * - How many extra walls are breakable: none 48, one 42, two 4, of 94 rises. No link to team size.
- * - Rock graphics: six tiles in four boxes, from two strikes read closely (223/00014 ticks 1742,
- *   1983). They do nothing.
  *
- * No capture for these, kept as they were: the full-inventory messages, "You already have a pickaxe."
- * and "You need a pickaxe...".
+ * No capture for these, kept as they were: the pickaxe stand's full-inventory message, "You already
+ * have a pickaxe." and "You need a pickaxe...".
  */
 
 const Shared = require("./Shared.TombsOfAmascut");
 const Raid = require("./RaidState.TombsOfAmascut");
 const Mining = require("../../skills/Mining.plugin");
+const CameraShake = require("../../interface/CameraShake.plugin");
 
 // Cache locs: walls rise as the id above their settled form, which is what they become.
 const BREAKABLE_RISING = 45463; // toa_het_barrier_destructable_internal_rising
@@ -133,13 +148,41 @@ const SHIELD_TILE = { x: 3682, y: 5279, z: 0 };
 const BEAM_START = { x: 3676, y: 5280, z: 0 };
 const SHIELD_HIT_TILE = { x: 3683, y: 5280, z: 0 };
 const ROOM_CENTRE = { x: 3680, y: 5280, z: 0 };
-// [minX, maxX, minY, maxY, how many]
-const ROCK_BOXES = [[3674, 3679, 5275, 5278, 2], [3682, 3685, 5276, 5277, 2], [3676, 3681, 5285, 5286, 1], [3683, 3686, 5283, 5286, 1]];
+/**
+ * Live's rockfall ring: six graphics a strike, drawn from x 3674-3686 by y 5274-5286 less the block
+ * the statues stand in (x 3676-3685, y 5279-5282). 528 rockfall tiles over 88 strikes in 20 rooms
+ * cover 123 of these 129 tiles; the four boxes the room used reached only 56 of them, so half its
+ * bursts fell where live never draws one.
+ */
+const ROCK_RING = { MIN_X: 3674, MAX_X: 3686, MIN_Y: 5274, MAX_Y: 5286, HOLE: { MIN_X: 3676, MAX_X: 3685, MIN_Y: 5279, MAX_Y: 5282 } };
+const ROCKS_PER_STRIKE = 6;
+const ROCK_TILES = (() => {
+  const tiles = [];
+  for (let x = ROCK_RING.MIN_X; x <= ROCK_RING.MAX_X; x++) {
+    for (let y = ROCK_RING.MIN_Y; y <= ROCK_RING.MAX_Y; y++) {
+      const { MIN_X, MAX_X, MIN_Y, MAX_Y } = ROCK_RING.HOLE;
+      if (x >= MIN_X && x <= MAX_X && y >= MIN_Y && y <= MAX_Y) continue;
+      tiles.push({ x, y });
+    }
+  }
+  return tiles;
+})();
+/**
+ * The strike shakes the camera on one axis (random 2, sine 10 at rate 10) and takes it back 3 ticks
+ * later; the completion shakes another (random 5, sine 15 at rate 10) for 2 ticks. Both are combat
+ * shakes, so the display setting governs them.
+ */
+const SHAKE = {
+  STRIKE: { slot: 2, random: 2, sine: 10, frequency: 10, resetAfter: 3 },
+  COMPLETE: { slot: 0, random: 5, sine: 15, frequency: 10, resetAfter: 2 },
+};
 const BARRIER_BASE = { x: 3669, y: 5279, z: 0 };
 
 /** Wiki, Het's Seal: by team size. */
 const SEAL_HITPOINTS = [119, 225, 321, 417, 512, 608, 704, 800];
 const SEAL_POINTS = 2.5;
+/** TOA_DAMAGE_DONE and TOA_DAMAGE_DONE_CURRENT hold 16 bits (cache). */
+const MAX_DAMAGE_VARBIT = 65535;
 /**
  * Captured: 24 in every recording. The Wiki says 15, but also that a seal takes 8 swings a phase at
  * 3 ticks a swing, which only 24 allows (first hit +2, last +23).
@@ -156,9 +199,17 @@ const ORBS_PER_WAVE = 2;
 const BEAM_DAMAGE = [4, 8];
 const ORB_DAMAGE = [8, 12];
 const SEAL_GLOW_INTERVAL = 3;
-const SEAL_FIRST_SWING = 2;
+/**
+ * Click -> "You swing your pick at the seal." and the first swing animation +1 -> the first full swing (its
+ * animation, `mine_ore` and the Mining xp) +3, and the hit a tick after each swing, so the first hit is 4
+ * ticks after the click (a rev-243 raid: 1778 -> 1779 -> 1781 -> 1782; 223/00014 1745 -> 1748), then a
+ * swing and a hit every 3 (1781/1782, 1784/1785, ...). The last hit -> "Challenge complete" +1.
+ */
+const SEAL_FIRST_SWING = 3;
+const SEAL_MESSAGE_DELAY = 1;
+const SEAL_HIT_DELAY = 1;
 const SEAL_SWING_INTERVAL = 3;
-const SEAL_BROKEN_DELAY = 2;
+const SEAL_BROKEN_DELAY = 1;
 const PHASE_FAILED_DELAY = 2;
 const MINING_XP_SEAL = 35;
 const MINING_XP_WALL = 25;
@@ -179,9 +230,14 @@ const GRAPHIC = { ROCK: 60, SHIELD_HIT: 732, ORB_WARNING: 382, ORB_BURST: 379, S
 const ROCK_GRAPHIC_DELAY = 15;
 const BEAM_HEIGHT = 255;
 const ANIMATION = { PICK_UP: 827, PUSH: 810, TAKE: 832 };
-const SOUND = { BEAM: 6540, BEAM_MIRROR: 6538, BEAM_END: 6546, BEAM_SHIELD: 6536, ROCKS: 6542, STATUE: 2655, WALLS: 6535, END: 6539, MIRROR_TURN: 6543, PICK_UP: 2581, PUSH: 86, PLACE: 2739, WALL_BROKEN: 6547, SEAL_SWING: 3600, ORB_BORN: 6545, ORB_BURST: 179, TAKE: 2582 };
+const SOUND = { BEAM: 6540, BEAM_MIRROR: 6538, BEAM_IMPACT: 219, BEAM_END: 6546, BEAM_SHIELD: 6536, ROCKS: 6542, STATUE: 2655, WALLS: 6535, END: 6539, MIRROR_TURN: 6543, PICK_UP: 2581, PUSH: 86, PLACE: 2739, WALL_BROKEN: 6547, SEAL_SWING: 3600, ORB_BORN: 6545, ORB_BURST: 179, TAKE: 2582 };
 // How far the area sounds carry, from the captures.
-const RADIUS = { BEAM: 30, BEAM_MIRROR: 3, BEAM_END: 5, BEAM_SHIELD: 15, ROOM: 15, ORB: 4 };
+const RADIUS = { BEAM: 30, BEAM_MIRROR: 3, BEAM_IMPACT: 6, BEAM_END: 5, BEAM_SHIELD: 15, ROOM: 15, ORB: 4 };
+/**
+ * windbolt_hit: what the beam hits whatever stopped it with - a wall, the caster, the seal or the
+ * shield statue - six loops deep, one per beam.
+ */
+const BEAM_IMPACT_LOOPS = 6;
 
 const ATTR_STORED_PICKAXE = "toa:stored-pickaxe";
 const VARBIT_PICKAXE_STORED = 14440; // TOA_PICKAXE_STORED
@@ -224,6 +280,9 @@ class HetPuzzleRoom extends Raid.Room {
       this.seal.__toaScripted = true;
       this.seal.__toaSeal = true;
       this.seal.getMovementQueue().setBlockMovement(true);
+      // Live sends bar 10 over the seal on every update: full while it is protected, then a block
+      // per pickaxe hit, filled as a percentage of the seal's own hitpoints.
+      Shared.setHealthBar(this.seal, Shared.HEALTH_BAR.HET_SEAL);
     }
     this.setObject(CASTER_STATUE, CASTER_TILE, WALL_SHAPE, 1);
     this.setObject(SHIELD_STATUE, SHIELD_TILE, WALL_SHAPE, 3);
@@ -245,6 +304,7 @@ class HetPuzzleRoom extends Raid.Room {
 
   onComplete() {
     const { Animation } = Shared.core();
+    this.shakeCameras(SHAKE.COMPLETE);
     this.clearLayout();
     this.takeMirrors(false);
     for (const player of this.roomPlayers()) {
@@ -384,19 +444,31 @@ class HetPuzzleRoom extends Raid.Room {
 
   dropRocks() {
     this.areaSound(SOUND.ROCKS, ROOM_CENTRE, RADIUS.ROOM);
-    for (const [minX, maxX, minY, maxY, count] of ROCK_BOXES) {
-      for (let i = 0; i < count; i++) {
-        this.graphic(GRAPHIC.ROCK, { x: Shared.random(minX, maxX), y: Shared.random(minY, maxY) }, { delay: ROCK_GRAPHIC_DELAY });
-      }
+    // Six a strike, each an independent draw from the ring: 14 of 88 strikes repeat a tile.
+    for (let i = 0; i < ROCKS_PER_STRIKE; i++) {
+      const { x, y } = Shared.randomOf(ROCK_TILES);
+      this.graphic(GRAPHIC.ROCK, { x, y }, { delay: ROCK_GRAPHIC_DELAY });
     }
   }
 
-  /** An area sound, for whoever it reaches. */
-  areaSound(id, tile, radius, delay = 0) {
-    for (const player of this.roomPlayers()) {
-      const location = player.getLocation();
-      if (Math.max(Math.abs(location.getX() - tile.x), Math.abs(location.getY() - tile.y)) <= radius) Shared.sound(player, id, delay);
+  /**
+   * A sound of the room's mechanics at its tile and range (a `sound_area_v2`), as live sends them:
+   * the beam, the mirrors it turns on, the rocks, the orbs. The pickaxe, mirror and item sounds stay
+   * on the player, which is live's synth form.
+   */
+  areaSound(id, tile, radius, delay = 0, loops = 1) {
+    Shared.areaSound(this, id, tile, { range: radius, delay, loops });
+  }
+
+  /** Shakes everyone's camera on `shake`'s one axis, then puts it back `resetAfter` ticks later. */
+  shakeCameras({ slot, random, sine, frequency, resetAfter }) {
+    const players = this.roomPlayers();
+    for (const player of players) {
+      CameraShake.send(player.getPacketSender(), "combat", slot, random, sine, frequency);
     }
+    this.later(resetAfter, () => {
+      for (const player of players) player.getPacketSender().sendCameraReset();
+    });
   }
 
   /** Remembers each player's last step: a mirror they put down faces it. */
@@ -412,12 +484,14 @@ class HetPuzzleRoom extends Raid.Room {
   weaken() {
     const { NpcIdentifiers } = Shared.core();
     this.weakenedTicks = WEAKENED_TICKS;
+    this.shakeCameras(SHAKE.STRIKE);
     for (const player of this.roomPlayers()) {
       player.sendMessage("<col=185820>The statue has been struck! The seal weakens!</col>");
       player.sendMessage("The room begins to shake violently!");
       Shared.sound(player, SOUND.STATUE);
     }
     this.graphic(GRAPHIC.SHIELD_HIT, SHIELD_HIT_TILE, { height: 254 });
+    this.clearOrbs();
     this.seal.setNpcTransformationId(NpcIdentifiers.COL_00FFFF_HETS_SEAL_WEAKENED_COL);
     this.takeMirrors(true);
     this.clearPending = true;
@@ -472,6 +546,8 @@ class HetPuzzleRoom extends Raid.Room {
       }
       this.beamGraphic(x, y, null, delay - 1);
       this.areaSound(SOUND.BEAM_END, { x, y }, RADIUS.BEAM_END);
+      // windbolt_hit where the beam stopped, on the impact graphic's own delay.
+      this.areaSound(SOUND.BEAM_IMPACT, { x, y }, RADIUS.BEAM_IMPACT, delay - 1, BEAM_IMPACT_LOOPS);
       break;
     }
   }
@@ -535,6 +611,7 @@ class HetPuzzleRoom extends Raid.Room {
       if (!orb) return;
       orb.__toaScripted = true;
       orb.__toaOrb = direction;
+      orb.__toaBorn = Shared.cycle();
       orb.setUntargetable(true);
       this.graphic(GRAPHIC.ORB_BURST, { x, y });
       this.areaSound(SOUND.ORB_BORN, { x, y }, RADIUS.ORB);
@@ -545,6 +622,9 @@ class HetPuzzleRoom extends Raid.Room {
   /** Orbs roll one tile a tick until they hit something or someone. */
   moveOrbs() {
     for (const orb of [...this.orbs]) {
+      // Live adds the orb on the tile the ring warned about and its first step is the next tick;
+      // moving it in the tick it is born reported it a tile along.
+      if (orb.__toaBorn === Shared.cycle()) continue;
       const location = orb.getLocation();
       const [dx, dy] = DIRECTION[orb.__toaOrb];
       const next = location.transform(dx, dy);
@@ -575,6 +655,26 @@ class HetPuzzleRoom extends Raid.Room {
     this.despawn(orb);
   }
 
+  /**
+   * The strike takes every orb with it, on the strike tick. Live bursts each one a tile away from
+   * where it was: 110 of the 175 strike deaths one tile along its direction, 24 on the orb's own
+   * tile, 41 on another adjacent tile - so the room bursts one tile along. The burst sound is not
+   * per orb (it accompanies 47 of the 175), so the room sends one for the strike, where live had one
+   * on at most 47 of the 88.
+   */
+  clearOrbs() {
+    let first = null;
+    for (const orb of [...this.orbs]) {
+      const [dx, dy] = DIRECTION[orb.__toaOrb];
+      const ahead = orb.getLocation().transform(dx, dy);
+      this.graphic(GRAPHIC.ORB_BURST, { x: ahead.getX(), y: ahead.getY() });
+      first ??= ahead;
+      this.orbs.delete(orb);
+      this.despawn(orb);
+    }
+    if (first) this.areaSound(SOUND.ORB_BURST, { x: first.getX(), y: first.getY() }, RADIUS.ORB);
+  }
+
   // -------------------------------------------------------------- mirrors & walls
 
   useMirror(player, object, option) {
@@ -593,7 +693,7 @@ class HetPuzzleRoom extends Raid.Room {
     if (entry.id !== MIRROR) return;
     if (option === "Pick-up") {
       if (player.getInventory().getFreeSlots() < 1) {
-        player.sendMessage("You don't have enough space in your inventory.");
+        player.sendMessage("You need more space to take this.");
         return;
       }
       this.removeLayout(entry.x, entry.y);
@@ -685,8 +785,12 @@ class HetPuzzleRoom extends Raid.Room {
       Shared.statement(player, "You need a pickaxe to do that. You do not have a pickaxe which you have the Mining level to use.");
       return;
     }
-    player.sendMessage("You swing your pick at the seal.");
-    player.performAnimation(sealSwing(pickaxe));
+    // Click -> the message and the opening swing animation a tick later -> the first full swing at +3 and its
+    // hit a tick after it.
+    this.later(SEAL_MESSAGE_DELAY, () => {
+      player.sendMessage("You swing your pick at the seal.");
+      player.performAnimation(sealSwing(pickaxe));
+    });
     if (this.miners.has(player)) return;
     this.miners.add(player);
     const swing = () => {
@@ -709,14 +813,28 @@ class HetPuzzleRoom extends Raid.Room {
     });
   }
 
+  /** The swing: its animation, sound and xp now, and the hit a tick after it, as live's are. */
   swingAtSeal(player, pickaxe) {
     player.performAnimation(sealSwing(pickaxe));
     Shared.sound(player, SOUND.SEAL_SWING);
     addMiningXp(player, MINING_XP_SEAL);
+    this.later(SEAL_HIT_DELAY, () => this.hitSeal(player, pickaxe));
+  }
+
+  hitSeal(player, pickaxe) {
+    if (!this.isStarted() || this.sealHealth <= 0) return;
     const dealt = Math.min(sealDamage(player, pickaxe), this.sealHealth);
     this.sealHealth -= dealt;
     Shared.damage(this.seal, dealt);
-    this.raid.member(player).damageDone += dealt;
+    // The mining damage is the room's own: it is not a splat, so nothing's `onApplied` sees it and the
+    // raid's damage counters miss it. Add it to both - the raid's total and this challenge's - and send
+    // both varbits, as `Raid.creditDamage` does for a landed hit.
+    const member = this.raid.member(player);
+    member.damageDone += dealt;
+    member.roomDamageDone += dealt;
+    const sender = player.getPacketSender();
+    sender.sendVarbit(Shared.VARBIT.DAMAGE_DONE, Math.min(MAX_DAMAGE_VARBIT, member.damageDone));
+    sender.sendVarbit(Shared.VARBIT.DAMAGE_DONE_CURRENT, Math.min(MAX_DAMAGE_VARBIT, member.roomDamageDone));
     this.raid.addPoints(player, dealt * SEAL_POINTS);
     if (this.sealHealth <= 0) this.later(SEAL_BROKEN_DELAY, () => this.complete());
   }

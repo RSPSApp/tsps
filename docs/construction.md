@@ -31,14 +31,6 @@ covers something, this page says so.
 
 Walls, windows and scenery collide as the cache's template chunks place them (each room turned
 with its rotation), with the chunks' blocked tiles; doors and furniture add their own collision.
-Building mode sends each template hotspot as a `LOC_ADD_CHANGE` too (and removes them outside
-building mode), so clients that do not draw the template-chunk ghosts still show the build spots.
-This deliberately differs from live: normal-world revision 243 recordings 923728 (building mode on
-tick 22, scene rebuilt tick 23, locs tick 24), 923299, 923725 and 930053 (flags 1) show only the
-dynamic windows, exit portal and built furniture on building-mode entry; live sends no
-`LOC_ADD_CHANGE` for a hotspot, leaving them to the client's template chunk. No outdoor-menagerie
-recording or client capture confirms the fix. It is kept for issue #8183 because the reported
-hotspots were still clickable while not drawn, pointing at the template-chunk ghosts.
 Before this every wall could be walked through.
 
 Empty slots take each floor's filler chunk: the basement and ground floor templates, and upstairs
@@ -609,6 +601,14 @@ later and the screen closes the tick after, when the viewer opens again (capture
 3950; 167 of 187 viewer Done clicks). Rooms built
 through a staircase or trapdoor ask Yes/No instead (captures). No room build sends a "You build"
 line.
+
+The gateway's official client keeps loc changes across `REBUILD_REGION`, so after an instance
+rebuild the gateway sends `UPDATE_ZONE_FULL_FOLLOWS` only for zones whose template chunk is
+unchanged. A changed zone (a room built, removed or turned) would otherwise have its stored
+pre-rebuild locs restored over the new template, hiding a new room's template-chunk hotspots
+until the next rebuild (issue #8183's outdoor menagerie). The browser client drops its loc
+overrides on `REBUILD_REGION` itself. Building mode sends no hotspot loc packets, as rev 243
+normal-world recordings 923728, 923299, 923725 and 930053 show.
 
 Refusals (captures, rev 229-235): "You can't afford to build that room." is a chat line on the
 pick, and the room list opens again (recordings 2549, 2572); the rest are message boxes: "You can only build 38 rooms with your Construction level."

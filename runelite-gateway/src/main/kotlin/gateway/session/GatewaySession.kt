@@ -335,12 +335,21 @@ class GatewaySession(
             loginScene = rebuild
             return
         }
-        if (rebuild.canKeep(scene)) return
+        val previous = scene
+        if (rebuild.canKeep(previous)) return
         scene = rebuild
         self.updateRootBuildArea(rebuild.zoneX - SCENE_RADIUS_ZONES, rebuild.zoneZ - SCENE_RADIUS_ZONES)
         send(rebuild.toMessage())
-        // Before the ground items: a zone reset clears the zone's objs too.
-        worldUpdates.rebuild(rebuild.zoneX, rebuild.zoneZ, replayed = rebuild is MapRebuild.Region)
+        // Before the ground items: a zone reset clears the zone's objs too. Zones whose template
+        // changed keep their reset off: the client's stored original locs are from the old template.
+        worldUpdates.rebuild(
+            rebuild.zoneX,
+            rebuild.zoneZ,
+            replayed = rebuild is MapRebuild.Region,
+        ) { x, z, level ->
+            rebuild is MapRebuild.Region && previous is MapRebuild.Region &&
+                rebuild.sameTemplateAt(previous, level, x, z)
+        }
         groundItems.rebuild(rebuild.zoneX, rebuild.zoneZ)
     }
 

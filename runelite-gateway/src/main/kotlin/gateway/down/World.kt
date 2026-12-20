@@ -140,10 +140,23 @@ class World(
      * them all. The official client keeps the ones still inside the scene and puts them back
      * after it loads, so a loc tsps no longer sends would stay: a removed POH chair stood until
      * the player left the house. UPDATE_ZONE_FULL_FOLLOWS reverts a zone's loc changes to the
-     * scene's own locs (and clears its objs: the ground items are sent again after this).
-     * A REBUILD_NORMAL resets nothing: the browser keeps its loc changes across one too.
+     * original locs stored when each change was first sent (and clears its objs: the ground items
+     * are sent again after this).
+     *
+     * It must only go to zones whose template zone is unchanged ([templateSameAt]). When a room
+     * is added, removed or rebuilt with another template, the client's stored original locs come
+     * from the old template (often no loc at all); resetting after the new scene loads would put
+     * those over the new template's locs, hiding the new room's hotspots (issue #8183, the
+     * outdoor menagerie) until another rebuild. Live sends no such reset and the client
+     * reconciles kept changes against the new scene itself. A REBUILD_NORMAL resets nothing
+     * either: the browser keeps its loc changes across one too.
      */
-    fun rebuild(zoneX: Int, zoneZ: Int, replayed: Boolean = false) {
+    fun rebuild(
+        zoneX: Int,
+        zoneZ: Int,
+        replayed: Boolean = false,
+        templateSameAt: (x: Int, z: Int, level: Int) -> Boolean = { _, _, _ -> true },
+    ) {
         // Updates for the old scene would land on the wrong zones of the new one.
         pending.clear()
         sceneX = (zoneX - SCENE_RADIUS_ZONES) shl 3
@@ -151,7 +164,9 @@ class World(
         // The client drops the loc changes the new scene doesn't cover.
         changedZones.removeIf { (x, z) -> !inScene(x, z) }
         if (!replayed) return
-        for ((x, z, level) in changedZones) send(UpdateZoneFullFollowsV2(x - sceneX, z - sceneZ, level))
+        for ((x, z, level) in changedZones) {
+            if (templateSameAt(x shr 3, z shr 3, level)) send(UpdateZoneFullFollowsV2(x - sceneX, z - sceneZ, level))
+        }
         changedZones.clear()
     }
 

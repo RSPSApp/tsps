@@ -92,6 +92,38 @@ class WorldTest {
     }
 
     @Test
+    fun `an instance rebuild does not reset a zone whose template changed`() {
+        // A room built (or removed): the preview's loc changes in its zone have stored original
+        // locs from the old template. Resetting that zone after the rebuild would restore those
+        // over the new template (issue #8183's missing menagerie hotspots), while an unchanged
+        // zone's stale locs still need the reset (a removed chair, #4083).
+        val sameX = 3222
+        val sameZ = 3218
+        val changedX = 3222 + 8
+        val changedZ = 3218
+        world.handle(packet(TspsServerPacket.LOC_ADD_CHANGE, TspsWriter().u16(DOOR).u16(sameX).u16(sameZ).u8(1).u8(10 shl 2)))
+        world.handle(packet(TspsServerPacket.LOC_ADD_CHANGE, TspsWriter().u16(DOOR).u16(changedX).u16(changedZ).u8(0).u8(10 shl 2)))
+        world.flushZones()
+        sent.clear()
+
+        world.rebuild(LUMBRIDGE_ZONE_X, LUMBRIDGE_ZONE_Z, replayed = true) {
+            x, z, level -> !(x == changedX shr 3 && z == changedZ shr 3 && level == 0)
+        }
+        val sceneX = (LUMBRIDGE_ZONE_X - 6) shl 3
+        val sceneZ = (LUMBRIDGE_ZONE_Z - 6) shl 3
+        val resets = sent.map { it as UpdateZoneFullFollowsV2 }.map { Triple(it.zoneX, it.zoneZ, it.level) }.toSet()
+        assertEquals(
+            setOf(Triple((sameX - sceneX) and 7.inv(), (sameZ - sceneZ) and 7.inv(), 1)),
+            resets,
+        )
+
+        // The changed zone's pending state is forgotten too: no reset on the next rebuild.
+        sent.clear()
+        world.rebuild(LUMBRIDGE_ZONE_X, LUMBRIDGE_ZONE_Z, replayed = true)
+        assertTrue(sent.isEmpty())
+    }
+
+    @Test
     fun `loc changes a second rebuild in the tick dropped before they went out need no reset`() {
         // Entering a house and ::maxhouse rebuild it twice in one tick; the first replay never reaches the client.
         world.handle(packet(TspsServerPacket.LOC_ADD_CHANGE, TspsWriter().u16(DOOR).u16(3222).u16(3218).u8(1).u8(10 shl 2)))

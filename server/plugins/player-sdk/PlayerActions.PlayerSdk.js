@@ -1174,6 +1174,46 @@ class PlayerActions {
   // Trading with players
   // ---------------------------------------------------------------------------------------
 
+  /**
+   * Ask the client's Quest Helper for a quest's current step, as its panel does: the quest list once, the quest selected when it
+   * changes, then one evaluate request with the snapshot of what this client holds (read.getQuestHelperSnapshot), chunked as the
+   * client chunks a large one, and the reply read from the messages the client is sent (read.getQuestHelper). `questKey` is the
+   * catalog's key ("cooks_assistant"). Succeeds with `step` (the active step: text, targets, dialogue choices, requirements) and the
+   * whole `result`; fails with the server's error, or on no reply within `timeoutTicks`. `variant`: a helper variant the catalog lists.
+   */
+  async questHelper(questKey, { variant, radius = 32, timeoutTicks = 40, events = [] } = {}) {
+    if (typeof questKey !== "string" || !questKey) return fail("no_quest", "Name a quest by its Quest Helper key");
+    const { encodeChunkedPluginMessage } = require("../quests/questhelper/Chunks.QuestHelper");
+    const qh = (this.questHelperSession ??= { session: "sdk-" + require("node:crypto").randomUUID(), questKey: null, variant: undefined, sequence: 0 });
+    const session = qh.session;
+    const send = (data) => { for (const frame of encodeChunkedPluginMessage(data)) this.sdk.client.write.questHelper(frame); };
+    const read = () => this.sdk.client.read.getQuestHelper();
+    const errorSince = (tick) => { const error = read().error; return error && error.tick >= tick && (!error.session || error.session === session) ? error : null; };
+    const wait = async (done, since) => {
+      try { return await this.sdk.client.actions.waitForCondition(() => errorSince(since) ?? done(), timeoutTicks); } catch { return null; }
+    };
+    if (!read().catalog) {
+      const since = this.sdk.client.read.tick();
+      send({ type: "catalog", protocol: 1, session });
+      const got = await wait(() => read().catalog, since);
+      if (!got || got.code) return fail("unavailable", "Quest Helper did not answer: " + (got?.message ?? got?.code ?? "no reply"), { error: got ?? null });
+    }
+    if (qh.questKey !== questKey || qh.variant !== variant) {
+      send({ type: "select", protocol: 1, session, questKey, ...(variant === undefined ? {} : { helperVariant: variant }) });
+      // The sequence goes on across quests: the last quest's reply, still among the results under this session, would otherwise
+      // answer the new quest's first evaluate (same session, same sequence).
+      Object.assign(qh, { questKey, variant });
+    }
+    const sequence = (qh.sequence += 1);
+    const since = this.sdk.client.read.tick();
+    send({ type: "evaluate", protocol: 1, session, questKey, ...(variant === undefined ? {} : { helperVariant: variant }), sequence,
+      snapshot: this.sdk.client.read.getQuestHelperSnapshot({ radius }), events });
+    const reply = await wait(() => read().results.find((r) => r.session === session && r.sequence === sequence), since);
+    if (!reply) return fail("timeout", "Quest Helper sent no step within " + timeoutTicks + " ticks");
+    if (reply.code) { qh.questKey = null; return fail("error", "Quest Helper: " + (reply.message ?? reply.code), { error: reply }); }
+    return ok(reply.activeStep?.text?.join?.(" ") ?? reply.status ?? "Quest Helper answered", { step: reply.activeStep ?? null, result: reply });
+  }
+
   /** Ask a player to trade; succeeds once the trade screen opens. */
   async tradeWith(target, { timeoutTicks = 30 } = {}) {
     const other = this.#player(target);

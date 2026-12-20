@@ -1,0 +1,115 @@
+"use strict";
+
+// A bot asks Quest Helper as a player's client does: plugin messages on the quest-helper channel out (write.questHelper), the
+// server's replies read from the packets the client is sent (ClientWidgets -> ClientQuestHelper -> read.getQuestHelper).
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const path = require("node:path");
+
+const Widgets = require(path.join(__dirname, "../plugins/player-sdk/ClientWidgets.PlayerSdk.js"));
+const QuestHelper = require(path.join(__dirname, "../plugins/player-sdk/ClientQuestHelper.PlayerSdk.js"));
+const { PlayerActions } = require(path.join(__dirname, "../plugins/player-sdk/PlayerActions.PlayerSdk.js"));
+const Protocol = require(path.join(__dirname, "../dist/net/protocol/ClientProtocol.js"));
+const { encodeChunkedPluginMessage } = require(path.join(__dirname, "../plugins/quests/questhelper/Chunks.QuestHelper.js"));
+const { QuestHelperRuntime } = require(path.join(__dirname, "../plugins/quests/questhelper/Runtime.QuestHelper.js"));
+
+const fresh = () => ({ widgets: Widgets.newWidgets(), client: { varps: {}, varbits: {} }, hidden: new Map(), widgetItems: new Map() });
+const frame = (data, channel = "quest-helper") => Protocol.encodePluginMessage(channel, data);
+
+test("the client mirror keeps the Quest Helper's catalog, results and errors, and puts chunked replies back together", () => {
+  const state = fresh();
+  assert.equal(Widgets.apply(state, frame({ type: "catalog", protocol: 1, session: "s", quests: [{ questKey: "cooks_assistant" }] })), true);
+  assert.equal(state.questHelper.catalog.quests[0].questKey, "cooks_assistant");
+  // Another plugin's channel is not the Quest Helper's.
+  Widgets.apply(state, frame({ type: "result", session: "s", sequence: 9 }, "entity-examine"));
+  assert.equal(state.questHelper.results.length, 0);
+  // A reply too large for one packet comes in chunks, as the server's runtime sends it (emit -> encodeChunkedPluginMessage).
+  const big = { type: "result", protocol: 1, session: "s", sequence: 1, activeStep: { text: ["Talk to the Cook."], targets: [] }, panels: [{ text: ["x".repeat(40000)] }] };
+  const frames = encodeChunkedPluginMessage(big);
+  assert.ok(frames.length > 1 || frames[0].type === "chunk", "the reply is chunked");
+  for (const part of frames) Widgets.apply(state, frame(part), 7);
+  assert.equal(state.questHelper.results.length, 1);
+  assert.deepEqual(state.questHelper.results[0].activeStep.text, ["Talk to the Cook."]);
+  assert.equal(state.questHelper.results[0].tick, 7);
+  Widgets.apply(state, frame({ type: "error", protocol: 1, session: "s", code: "QUEST_HELPER_UNAVAILABLE", message: "off" }), 8);
+  assert.deepEqual([state.questHelper.error.code, state.questHelper.error.tick], ["QUEST_HELPER_UNAVAILABLE", 8]);
+  assert.equal(QuestHelper.decode(Buffer.from("not json")), null);
+});
+
+// The round trip: actions.questHelper's frames go into the real runtime (a stand-in bridge), and what the runtime sends goes
+// back through the real plugin-message codec into the client mirror the reads answer from.
+function roundTrip({ bridgeError = null } = {}) {
+  const state = fresh();
+  let tick = 0;
+  const quest = { key: "cooks_assistant", name: "Cook's Assistant", varpId: 29, getStage: () => 1, isStarted: () => true, isComplete: () => false, varpValue: (s) => s };
+  const sheep = { ...quest, key: "sheep_shearer", name: "Sheep Shearer", varpId: 179 };
+  const player = {
+    getAttribute: () => undefined, getInventory: () => ({ getItems: () => [] }), getEquipment: () => ({ getItems: () => [] }),
+    getLocation: () => ({ getX: () => 3208, getY: () => 3214, getZ: () => 0 }), getUsername: () => "Bot",
+  };
+  const evaluated = [];
+  const bridge = {
+    catalog: async () => ({ sourceCommit: "pinned", quests: [{ questKey: quest.key, supported: true }, { questKey: sheep.key, supported: true }], diagnostics: [] }),
+    evaluate: async (request) => {
+      evaluated.push(request);
+      if (bridgeError) throw new Error(bridgeError);
+      return { protocol: 1, session: request.session, status: "active", activeStep: { id: "talk", text: [request.questKey === sheep.key ? "Talk to Fred the Farmer." : "Talk to the Cook in Lumbridge Castle."], targets: [{ kind: "npc", id: 4626 }], dialogueChoices: ["What's wrong?"] } };
+    },
+    close: async () => {},
+  };
+  const sent = [];
+  const runtime = new QuestHelperRuntime({ getQuests: () => [quest, sheep], bridge, send: () => {} });
+  // The plugin wraps each frame with encodePluginMessage (QuestHelper.plugin.js); so does this stand-in.
+  runtime.send = (_p, data) => Widgets.apply(state, frame(data), tick);
+  const sdk = { client: {
+    read: {
+      tick: () => tick,
+      getQuestHelper: () => ({ catalog: state.questHelper?.catalog ?? null, results: state.questHelper?.results ?? [], error: state.questHelper?.error ?? null }),
+      getQuestHelperSnapshot: () => ({ varps: {}, varbits: {}, inventory: [], equipment: [], localPlayer: { index: 1, name: "Bot", x: 3208, y: 3214, plane: 0 }, npcs: [], objects: [], groundItems: [], widgets: [], baseX: 3152, baseY: 3160, plane: 0, tick }),
+    },
+    // One plugin_message client message per frame, decoded by the server as a client's would be.
+    write: { questHelper: (data) => { sent.push(data); void runtime.receive(player, data); } },
+    actions: {
+      waitForCondition: async (predicate, timeoutTicks) => {
+        for (let t = 0; t <= timeoutTicks; t++) { const value = await predicate(); if (value) return value; tick += 1; await new Promise((r) => setImmediate(r)); }
+        throw new Error("timeout");
+      },
+    },
+  } };
+  return { actions: new PlayerActions(sdk), sent, evaluated, state };
+}
+
+test("actions.questHelper asks for the quest list, selects the quest and reads the step back from the packets", async () => {
+  const { actions, sent, evaluated } = roundTrip();
+  const r = await actions.questHelper("cooks_assistant");
+  assert.equal(r.success, true, JSON.stringify(r));
+  assert.deepEqual(r.step.text, ["Talk to the Cook in Lumbridge Castle."]);
+  assert.deepEqual(r.step.dialogueChoices, ["What's wrong?"]);
+  assert.deepEqual(sent.map((f) => f.type), ["catalog", "select", "evaluate"]);
+  assert.ok(sent.every((f) => f.protocol === 1 && f.session === sent[0].session && /^sdk-/.test(f.session)));
+  // The server put its own state over the snapshot, as for a browser: the quest's var, its position.
+  assert.equal(evaluated[0].snapshot.varps[29], 1);
+  // A second ask: no new catalog or select, the next sequence.
+  const again = await actions.questHelper("cooks_assistant");
+  assert.equal(again.success, true);
+  assert.deepEqual(sent.slice(3).map((f) => [f.type, f.sequence]), [["evaluate", 2]]);
+});
+
+test("actions.questHelper fails with the server's error, and on a bad quest key", async () => {
+  const { actions } = roundTrip({ bridgeError: "bridge down" });
+  const r = await actions.questHelper("cooks_assistant");
+  assert.equal(r.success, false);
+  assert.match(r.message, /bridge down/);
+  assert.equal((await actions.questHelper("")).reason, "no_quest");
+});
+
+test("actions.questHelper for another quest reads that quest's step, not the last one's reply (live 2026-12-20: a bot got Cook's Assistant's step for Sheep Shearer)", async () => {
+  const { actions, sent } = roundTrip();
+  assert.deepEqual((await actions.questHelper("cooks_assistant")).step.text, ["Talk to the Cook in Lumbridge Castle."]);
+  const sheep = await actions.questHelper("sheep_shearer");
+  assert.equal(sheep.success, true, JSON.stringify(sheep));
+  assert.deepEqual(sheep.step.text, ["Talk to Fred the Farmer."]);
+  // Every evaluate of a session has a sequence of its own, across quests.
+  const sequences = sent.filter((f) => f.type === "evaluate").map((f) => f.sequence);
+  assert.equal(new Set(sequences).size, sequences.length, JSON.stringify(sequences));
+});

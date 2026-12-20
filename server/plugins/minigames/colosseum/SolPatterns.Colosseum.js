@@ -91,9 +91,10 @@ function line([x, y], [dx, dy], ring) {
 
 /**
  * A diagonal spear's lines: three tiles each, from the aimed corner outward (Spear 1 flanks the corner's diagonal, Spear 2 takes
- * it and both lines three tiles out). The Wiki's longer lines are not what live draws: of the 65 spears
- * with the player off a corner (rsprox.net 3285 and 15 Leagues VI captures)
- * this shape matches the smoke's tile set exactly on all 65, the 8-tile diagonal lines on 6.
+ * it and both lines three tiles out). Of the 65 spears with the player off a corner (rsprox.net 3285, a Grid Master world, and
+ * 15 Leagues VI captures) this shape matches the smoke's tile set exactly on all 65, the 8-tile diagonal lines on 6. No normal-world
+ * capture has a corner spear: the Wiki's 4x1 lines give no diagonal shape, and its 4 is not what a normal world draws for the
+ * cardinal lines either (8 tiles, above). Change DIAGONAL_LINE if a normal-world capture shows otherwise.
  */
 const DIAGONAL_LINE = 3;
 const DIAGONAL_OFFSETS = { first: [-1, 1], second: [-3, 0, 3] };

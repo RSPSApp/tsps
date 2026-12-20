@@ -622,8 +622,9 @@ row stays 0 (ours).
   routes taken"): a delivery is the course's lap, so it rolls the mark with the usual cooldown
   and chance and goes in the loot tracker as Dorgesh-Kaan (enum 4976 entry 19). The mark lands on
   the one spawn, 2736,5214 on plane 3, "South of eastern monkey bars" (Template:Mark of grace spawns),
-  so grapple-only players get marks they cannot reach, as the Wiki says. The Wiki gives no chance for
-  a non-rooftop course: the rooftops' 2/6, as on the Werewolf course (ours).
+  so grapple-only players get marks they cannot reach, as the Wiki says. The chance is 2/3, derived
+  from the Wiki's 10-14 marks an hour: with its 156-second lap and the 3-minute cooldown that gives
+  about 11 an hour (the rooftop default 2/6 would give about 6.6), as Canifis and Ardougne derive theirs.
 - **Ours:** no message or item box when the spanner or a part changes hands (none recorded); a part
   brought back by the other route is taken but pays nothing (nothing says what happens to it); one
   part per request, with a new request when he is asked again after the part was lost, or when his

@@ -329,8 +329,10 @@ module.exports = {
   lootSource: 19, // the loot tracker's source (enum 4976), added with a delivery's mark roll
   // A delivery to Turgall, not a run of the obstacles, is what counts (Turgall's plugin).
   countsLaps: false,
-  // 10-14 marks an hour (Wiki). The Wiki gives no roll chance for a non-rooftop course: the rooftops' 2/6, as Werewolf.
+  // Wiki (Mark of Grace): 10-14 marks an hour. With the Wiki's 156-second lap and the 3-minute mark
+  // cooldown, 2/3 gives about 11 an hour (2/6 would give about 6.6), as Canifis and Ardougne derive theirs.
   marks: {
+    chance: 2 / 3,
     level: LEVEL,
     tiles: [MARK_TILE],
   },

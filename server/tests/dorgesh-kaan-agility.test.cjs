@@ -378,3 +378,22 @@ test("a fuse from the console, by grapple both ways and used on him, pays 2 x 57
   assert.equal(xp(f.p, "ranged") - before[1], 1142, "Wiki: 1,142 Ranged both ways by grapple");
   assert.equal(xp(f.p, "agility") - before[0], 0);
 });
+
+test("a delivery's mark rolls at 2/3, the chance the Wiki's 10-14 marks an hour gives at a 156-second lap", () => {
+  const course = require("../plugins/skills/agility/courses/DorgeshKaan.Agility.js");
+  assert.equal(course.marks.chance, 2 / 3);
+  // Agility.plugin.js's rule: after a mark, no roll until the clock minute is 3 past the mark's minute
+  // (so 2-3 minutes). Laps every 156 s (the Wiki's lap), rolls from a seeded generator.
+  let seed = 12345;
+  const random = () => ((seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648);
+  const lap = 156, hours = 2000;
+  let marks = 0, nextMinute = 0;
+  for (let t = lap; t <= hours * 3600; t += lap) {
+    const minute = Math.floor(t / 60);
+    if (minute < nextMinute || random() >= course.marks.chance) continue;
+    marks++;
+    nextMinute = minute + 3;
+  }
+  const perHour = marks / hours;
+  assert.ok(perHour >= 10 && perHour <= 14, `${perHour.toFixed(1)} marks an hour`);
+});

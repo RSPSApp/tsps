@@ -305,15 +305,15 @@ function itemRows() {
   return { transports: itemInput.corrections.map((c) => [c.from, c.to, c.menu, c.id, null, c.expectedItems, null, null, null, 2]) };
 }
 
-test('item corrections: every desert-bound Shantay pass gate takes the pass alone, as Gate.ShantayPass does', () => {
+test('item corrections: every desert-bound Shantay pass gate takes the pass or the elite Desert Diary, as Gate.ShantayPass does', () => {
   assert.equal(itemInput.corrections.length, 6, 'the main gate and both Ruins of Unkah gates, two lanes each');
   const data = itemRows();
   const expected = clone(data);
-  for (const row of expected.transports) row[5] = 'SHANTAY_PASS=1';
-  applyCorrections(data, itemInput);
+  for (const row of expected.transports) row[5] = 'SHANTAY_PASS=1|UNLOCK_DESERT_ELITE=1';
+  applyCorrections(data, itemInput, { SHANTAY_PASS: [1854] });
   assert.deepEqual(data, expected);
   for (const mutate of [
-    (d) => { d.transports[2][5] = 'SHANTAY_PASS=1'; },
+    (d) => { d.transports[2][5] = 'SHANTAY_PASS=1|UNLOCK_DESERT_ELITE=1'; },
     (d) => d.transports.pop(),
   ]) {
     const stale = itemRows();
@@ -327,20 +327,47 @@ test('item corrections: every desert-bound Shantay pass gate takes the pass alon
     mutation(invalid.corrections[0]);
     assert.throws(() => applyCorrections(itemRows(), invalid), /Malformed/);
   }
+  // With the source's groups, a misspelt group or a missing quantity is refused before any row changes.
+  for (const items of ['SHANTAY_PAS=1', 'SHANTAY_PASS', 'SHANTAY_PASS=1|UNLOCK_DESERT_ELITE']) {
+    const invalid = clone(itemInput);
+    invalid.corrections[0].items = items;
+    const data = itemRows();
+    assert.throws(() => applyCorrections(data, invalid, { SHANTAY_PASS: [1854] }), /unknown item requirement/);
+    assert.deepEqual(data, itemRows());
+  }
 });
 
-test('the generated gates refuse a player with 5 coins and no pass, and pass one with a pass', () => {
+test('the generated gates refuse a player with 5 coins and no pass, pass one with a pass or the elite Desert Diary, and are free coming back', () => {
   const { indexTransports, unmetRequirements, key } = require('../plugins/agent/mcp/TravelRoutes.AgentMcp');
   const generated = require('../plugins/agent/data/transports.json');
   const byOrigin = indexTransports(generated);
   const pass = generated.itemGroups.SHANTAY_PASS ?? [];
   assert.ok(pass.length, 'the pass item group');
-  const player = (held) => ({ level: () => 99, count: (ids) => ids.reduce((sum, id) => sum + (held[id] ?? 0), 0), unlocked: () => false,
+  const player = (held, diaries = []) => ({ level: () => 99, count: (ids) => ids.reduce((sum, id) => sum + (held[id] ?? 0), 0), unlocked: (name) => diaries.includes(name),
     questComplete: () => true, varbit: () => 0, varp: () => 0 });
   for (const correction of itemInput.corrections) {
     const gate = (byOrigin.get(key(...correction.from)) ?? []).find((t) => t.id === correction.id && t.menu === correction.menu);
     assert.ok(gate, 'the corrected row is indexed');
-    assert.deepEqual(unmetRequirements(gate, generated.itemGroups, player({ 995: 5 })), ['items SHANTAY_PASS=1']);
+    assert.deepEqual(unmetRequirements(gate, generated.itemGroups, player({ 995: 5 })), ['items SHANTAY_PASS=1|UNLOCK_DESERT_ELITE=1']);
     assert.deepEqual(unmetRequirements(gate, generated.itemGroups, player({ [pass[0]]: 1 })), []);
+    assert.deepEqual(unmetRequirements(gate, generated.itemGroups, player({}, ['DESERT_ELITE'])), []);
+    // The same gate's way back out of the desert needs nothing.
+    const back = (byOrigin.get(key(...correction.to)) ?? []).filter((t) => t.id === correction.id && t.menu === correction.menu);
+    assert.ok(back.length, 'a way back from the desert side');
+    for (const row of back) assert.deepEqual(unmetRequirements(row, generated.itemGroups, player({})), []);
   }
+});
+
+test('sdk planTravel through Shantay Pass: refused with 5 coins, planned with a pass or the elite Desert Diary (its complete varbit)', async (t) => {
+  const { scenario } = require('./helpers/scenario.cjs');
+  const desert = [3304, 3105, 0], north = [3304, 3123, 0];
+  const plan = async (setup) => {
+    const bot = await scenario(t, { at: north, ...setup });
+    return bot.sdk.client.queries.planTravel(...desert);
+  };
+  const coins = await plan({ inventory: [['Coins', 5]] });
+  assert.equal(coins.result, 'needs-requirements', JSON.stringify(coins));
+  assert.ok(coins.needs.some((n) => n.unmet.includes('items SHANTAY_PASS=1|UNLOCK_DESERT_ELITE=1')), JSON.stringify(coins.needs));
+  assert.equal((await plan({ inventory: ['Shantay pass'] })).result, 'planned');
+  assert.equal((await plan({ varbits: { 4486: 1 } })).result, 'planned', 'the elite Desert Diary lets a player through');
 });

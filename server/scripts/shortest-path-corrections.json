@@ -98,7 +98,7 @@
       "menu": "Go-through Shantay pass",
       "id": 4031,
       "expectedItems": "SHANTAY_PASS=1|COINS=5",
-      "items": "SHANTAY_PASS=1"
+      "items": "SHANTAY_PASS=1|UNLOCK_DESERT_ELITE=1"
     },
     {
       "table": "transports",
@@ -107,7 +107,7 @@
       "menu": "Go-through Shantay pass",
       "id": 4031,
       "expectedItems": "SHANTAY_PASS=1|COINS=5",
-      "items": "SHANTAY_PASS=1"
+      "items": "SHANTAY_PASS=1|UNLOCK_DESERT_ELITE=1"
     },
     {
       "table": "transports",
@@ -116,7 +116,7 @@
       "menu": "Go-through Shantay pass",
       "id": 41863,
       "expectedItems": "SHANTAY_PASS=1|COINS=5",
-      "items": "SHANTAY_PASS=1"
+      "items": "SHANTAY_PASS=1|UNLOCK_DESERT_ELITE=1"
     },
     {
       "table": "transports",
@@ -125,7 +125,7 @@
       "menu": "Go-through Shantay pass",
       "id": 41863,
       "expectedItems": "SHANTAY_PASS=1|COINS=5",
-      "items": "SHANTAY_PASS=1"
+      "items": "SHANTAY_PASS=1|UNLOCK_DESERT_ELITE=1"
     },
     {
       "table": "transports",
@@ -134,7 +134,7 @@
       "menu": "Go-through Shantay pass",
       "id": 41863,
       "expectedItems": "SHANTAY_PASS=1|COINS=5",
-      "items": "SHANTAY_PASS=1"
+      "items": "SHANTAY_PASS=1|UNLOCK_DESERT_ELITE=1"
     },
     {
       "table": "transports",
@@ -143,7 +143,7 @@
       "menu": "Go-through Shantay pass",
       "id": 41863,
       "expectedItems": "SHANTAY_PASS=1|COINS=5",
-      "items": "SHANTAY_PASS=1"
+      "items": "SHANTAY_PASS=1|UNLOCK_DESERT_ELITE=1"
     }
   ]
 }

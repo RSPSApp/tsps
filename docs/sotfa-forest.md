@@ -6,7 +6,9 @@ are the **static map** (the forest is a normal region at x 2900-3045, y 7815-793
 dynamic instance), and every section is entered by a teleport, so a section is a fixed tile.
 
 `myq6` (15464) 94 -> 96 ends the section. `in_sotfa_forest_instance` (15604) = 1 from the arrival
-until the section ends. `sotfa_forest_encounter_completed` (15605) is the section counter 0-6.
+through the ambush, back to 0 as the hideout loads (tick 21573, with `in_sugadinti_hideout_instance` 1).
+The player's "Ivan?" and "Veliaf?" play after First Blood (shown 19504, continued 19505-19506) and the camp
+loads after "Veliaf?" (19508-19510); a chatbox closed before that line still loads the camp. `sotfa_forest_encounter_completed` (15605) is the section counter 0-6.
 
 ## Sections
 
@@ -28,7 +30,14 @@ unlocks.
 
 ## Messages (verbatim)
 
-- Door: "You delve deeper into the forest..."
+- Door: "You delve deeper into the forest..." The vyres' door (1 -> 2) and the nylocas' door (5 -> 6) wait
+  until every vyre or every nylocas wave is dead (the recorded player cleared each before the door; the Wiki
+  has them fought off). Their refusals are ours: "The vyres block your way. You'll have to fight them off
+  first." / "The nylocas swarm around you. You'll have to fight them off first."
+- Stump: the axe comes back 149 ticks after it is taken (taken 19729, back 19878).
+- Swing: `human_ropeswing_long` (751) at 21144, the message a tick later (21145).
+- Drops: nothing in the forest drops anything (the Wiki's Vampyre dust from an Ancient feral vyre comes only
+  after the quest).
 - Stump: "You take an axe from the stump." / "You don't have enough room for the axe."
 - Trees: "You cut a deep wedge into the tree, but it doesn't fall. It will need cutting from a different angle." / "The tree has already been chopped from this direction. It now needs cutting from a different angle." / "You manage to cut down the tree." / "You can't climb over this part of the tree as there's something in the way on the other side of it." (a felled tree's stump is climbed: the player is moved three tiles across)
 - Tick: "<col=ff3045>You feel something crawl into your inventory..." (full inventory: "You don't have enough inventory space."); drop/op7 "You pluck the tick from your flesh."

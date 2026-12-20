@@ -26,6 +26,8 @@ const TREE_FRESH = Object.freeze([61952, 61955, 61958]);
 const TREE_CHOPPED = Object.freeze([61953, 61956, 61959]);
 const TREE_STUMP = Object.freeze([61954, 61957, 61960]);
 const AXE_STUMP = 61961, AXE_STUMP_EMPTY = 61962;
+// The stump's axe comes back 149 ticks after it is taken (rsprox 4288: taken at 19729, the stump holds an axe again at 19878).
+const AXE_STUMP_TILE = Object.freeze({ x: 2960, y: 7890 }), AXE_STUMP_RESPAWN_TICKS = 149;
 const BRONZE_AXE = 1351, ROTTEN_DIARY = 33795, DIARY_VARBIT = 15606;
 const DIARY_TREE = Object.freeze({ x: 2982, y: 7915 });
 const CHOP_ANIMATION = 879, CLIMB_ANIMATION = 840, CHOP_TICKS = 3;
@@ -47,6 +49,12 @@ const TREE_MESSAGES = Object.freeze({
   diary: "You find a disgusting, mouldy diary buried within the<br>tree as you cut it.", // the box's own break (19982)
 });
 const DELVE_MESSAGE = "You delve deeper into the forest...";
+// No recording or Wiki text for trying to leave with enemies standing (the recorded player killed every vyre and
+// nylocas before the door, and the Wiki's guide has them fought off first); these lines are ours and say what is needed.
+const VYRES_REMAIN = "The vyres block your way. You'll have to fight them off first.";
+const NYLOCAS_REMAIN = "The nylocas swarm around you. You'll have to fight them off first.";
+// "Prey" unlocks as the camp loads (rsprox 4288, tick 19510: midi_song_v2 882 and the unlock message).
+const PREY_TRACK = 882;
 
 // rsprox 4288: tiles of the doors (id 61047) and where each leads; `from` is the section the
 // player must have reached (the 15605 value) to use it.
@@ -85,6 +93,8 @@ const SERPENT_GRAB_CHANCE = 0.6, SERPENT_BITE = 5, SERPENT_BITE_ANIMATION = 1415
 const ROPE_TREE_BODY = 61951, ROPE_TREE_BARE = 61950, ROPE_TREE_TIED = 61949;
 const ROPE_TREE_TILE = Object.freeze({ x: 3040, y: 7894 });
 const SWING_TO = Object.freeze({ x: 3040, y: 7890 });
+// The swing (rsprox 4288: human_ropeswing_long 751 at 21144, the message a tick later at 21145).
+const SWING_ANIMATION = 751;
 const SERPENT_MESSAGES = Object.freeze({
   lash: "<col=ff3045>The serpent sees you coming and lashes out!</col>",
   grab: "You grab the serpent!",
@@ -156,6 +166,12 @@ module.exports = function registerSotfaForest({ api, stage, STAGE, nativeStage, 
   }
 
   const alive = (npc) => !!npc && npc.isRegistered?.() && npc.getHitpoints() > 0;
+
+  /** All four vyres down: the other two have come (the first death brings them) and none still stands. */
+  function vyresDefeated(scene) {
+    const v = runOf(scene).vyre;
+    return !v || (v.joined && ![v.front, v.waiting, ...v.reserve].some(alive));
+  }
 
   function tickVyres(scene) {
     const v = runOf(scene).vyre;
@@ -270,6 +286,7 @@ module.exports = function registerSotfaForest({ api, stage, STAGE, nativeStage, 
     if (!hasRoom(player.getInventory(), BRONZE_AXE)) { tellBox(player, TREE_MESSAGES.noRoom); return; }
     player.getInventory().adds(BRONZE_AXE, 1);
     swapLoc(scene, object, AXE_STUMP_EMPTY);
+    runOf(scene).axeTakenAt = World.getProcessCycle();
     tellBox(player, TREE_MESSAGES.axe, BRONZE_AXE);
   }
 
@@ -282,6 +299,14 @@ module.exports = function registerSotfaForest({ api, stage, STAGE, nativeStage, 
     else if (TREE_STUMP.includes(id)) { event.handled = true; climb(scene, event.object); }
     else if (id === AXE_STUMP) { event.handled = true; takeAxe(scene, event.object); }
     else if (id === ROPE_TREE_TIED) { event.handled = true; swing(scene); }
+  }
+
+  function tickAxeStump(scene) {
+    const run = runOf(scene);
+    if (run.axeTakenAt == null || World.getProcessCycle() - run.axeTakenAt < AXE_STUMP_RESPAWN_TICKS) return;
+    run.axeTakenAt = null;
+    const empty = core_objectAt(scene, AXE_STUMP_TILE, AXE_STUMP_EMPTY);
+    if (empty) swapLoc(scene, empty, AXE_STUMP);
   }
 
   function startTrees(scene) {
@@ -406,8 +431,9 @@ module.exports = function registerSotfaForest({ api, stage, STAGE, nativeStage, 
 
   function swing(scene) {
     const player = scene.owner;
-    player.sendMessage(SERPENT_MESSAGES.swing);
+    player.performAnimation(new api.core.Animation(SWING_ANIMATION));
     Scenes.place(player, [SWING_TO.x, SWING_TO.y, 0]);
+    Scenes.later(player, 1, () => { if (sceneOf(player) === scene) player.sendMessage(SERPENT_MESSAGES.swing); });
   }
 
   // ---------------------------------------------------------------- spines and nylocas
@@ -415,7 +441,7 @@ module.exports = function registerSotfaForest({ api, stage, STAGE, nativeStage, 
   function startNylocas(scene) {
     const player = scene.owner;
     api.getItemOnGroundManager?.()?.registerLocation?.(player, new Item(SPINE_ITEM, SPINE_COUNT), Scenes.tileFor(player, [SPINE_TILE.x, SPINE_TILE.y, 0]));
-    runOf(scene).nylocas = { startedAt: World.getProcessCycle(), next: 0, incoming: [] };
+    runOf(scene).nylocas = { startedAt: World.getProcessCycle(), next: 0, incoming: [], all: [] };
   }
 
   /**
@@ -440,8 +466,15 @@ module.exports = function registerSotfaForest({ api, stage, STAGE, nativeStage, 
       const npc = Scenes.actor(scene, NYLOCAS[style].incoming, [x, y, 0]);
       if (!npc) continue;
       npc.__sotfaStyle = style;
+      run.all.push(npc);
       run.incoming.push({ npc, style, turnAt: now + NYLOCAS_TURN_TICKS });
     }
+  }
+
+  /** Every wave has come and none of them still stands. */
+  function nylocasDefeated(scene) {
+    const run = runOf(scene).nylocas;
+    return !run || (run.next >= NYLOCAS_WAVES.length && !run.all.some(alive));
   }
 
   /** Grey nylocas take melee, green ones ranged; any other hit does nothing. */
@@ -532,6 +565,7 @@ module.exports = function registerSotfaForest({ api, stage, STAGE, nativeStage, 
     if (!scene || scene.name !== SCENE_NAME || mobile !== scene.owner) return;
     tickVyres(scene);
     tickNastyTrees(scene);
+    tickAxeStump(scene);
     tickMaxilla(scene);
     tickNylocas(scene);
     tickBites(scene);
@@ -550,9 +584,29 @@ module.exports = function registerSotfaForest({ api, stage, STAGE, nativeStage, 
     sender(player)?.sendVarbit?.(SECTION_VARBIT, section);
   }
 
-  /** The end of First Blood: arrive at the ruined camp (rsprox 4288, tick 19510). */
+  /**
+   * The end of First Blood (the transcript's OD8Uux step): the forest is next, but the player's "Ivan?" and
+   * "Veliaf?" play first and the camp loads once "Veliaf?" is continued (rsprox 4288: shown 19504, continued
+   * 19505-19506, the camp at 19508-19510); the quest's line hook calls begin then. If the chatbox closes before that
+   * line (walked away, interrupted), the camp loads on the first tick no dialogue is open, so the player is never left
+   * on the First Blood tile; a logout in between resumes at the camp.
+   */
+  function prepare(player) {
+    save(player, { section: 0, started: true, pending: true });
+    if (!player.getDialogueManager?.()?.isActive?.()) { begin(player); return; }
+    const check = () => {
+      if (!state(player)?.pending || player.isRegistered?.() === false || stage(player) !== STAGE.BLOOD_HUNT) return;
+      if (player.getDialogueManager?.()?.isActive?.()) { Scenes.later(player, 1, check); return; }
+      begin(player);
+    };
+    Scenes.later(player, 1, check);
+  }
+
+  /** Arrive at the ruined camp (rsprox 4288, tick 19510). */
   function begin(player) {
+    if (sceneOf(player)) return sceneOf(player);
     save(player, { section: 0, started: true });
+    api.emitCustomEvent?.("music:unlock-track", { player, trackId: PREY_TRACK });
     sender(player)?.sendVarbit?.(SECTION_VARBIT, 0);
     sender(player)?.sendVarbit?.(IN_FOREST_VARBIT, 1);
     const scene = open(player, [CAMP.x, CAMP.y, 0]);
@@ -567,6 +621,7 @@ module.exports = function registerSotfaForest({ api, stage, STAGE, nativeStage, 
   function resume(player) {
     const current = state(player);
     if (!current?.started || stage(player) !== STAGE.BLOOD_HUNT || sceneOf(player)) return false;
+    if (current.pending) { begin(player); return true; }
     const section = SECTIONS[current.section];
     sender(player)?.sendVarbit?.(IN_FOREST_VARBIT, 1);
     sender(player)?.sendVarbit?.(SECTION_VARBIT, current.section);
@@ -579,7 +634,8 @@ module.exports = function registerSotfaForest({ api, stage, STAGE, nativeStage, 
     Scenes.end(player, false);
     save(player, null);
     sender(player)?.sendVarbit?.(SECTION_VARBIT, 0);
-    sender(player)?.sendVarbit?.(IN_FOREST_VARBIT, 0);
+    // in_sotfa_forest_instance stays 1 through the ambush and goes back to 0 as the hideout loads (rsprox 4288,
+    // tick 21573, with in_sugadinti_hideout_instance 1): the quest's hideout step clears it.
     nativeStage(player, 96);
     player.moveTo(new Location(AMBUSH_ARRIVAL.x, AMBUSH_ARRIVAL.y, 0));
     startAmbush(player);
@@ -602,6 +658,17 @@ module.exports = function registerSotfaForest({ api, stage, STAGE, nativeStage, 
     resume(player);
   }
 
+  /**
+   * Nothing in the forest drops anything: the Wiki's Ancient feral vyre drop (Vampyre dust) is "Only dropped after
+   * completing the The Blood Moon Rises quest", and the forest is played before then; nylocas, serpents and beasts
+   * have no drops of their own. The kill is claimed so the drop table is not rolled.
+   */
+  function claimDrops(claim) {
+    const owner = claim?.npc?.__questSceneOwner;
+    const scene = owner && sceneOf(owner);
+    if (scene?.actors?.includes(claim.npc)) claim.handled = true;
+  }
+
   function door(event) {
     const player = event.player;
     const current = player && state(player);
@@ -614,6 +681,8 @@ module.exports = function registerSotfaForest({ api, stage, STAGE, nativeStage, 
     if (!entry) return false;
     event.handled = true;
     if (current.section !== entry.from) return true;
+    if (entry.from === 1 && !vyresDefeated(scene)) { player.sendMessage(VYRES_REMAIN); return true; }
+    if (entry.from === 5 && !nylocasDefeated(scene)) { player.sendMessage(NYLOCAS_REMAIN); return true; }
     if (!entry.message) player.sendMessage(DELVE_MESSAGE);
     if (entry.to === 7) { finish(player); return true; }
     if (entry.message) player.sendMessage(entry.message);
@@ -631,6 +700,7 @@ module.exports = function registerSotfaForest({ api, stage, STAGE, nativeStage, 
   api.persistAttribute(STATE_ATTRIBUTE);
   api.onNpcHitModify(nylocasHit);
   api.onNpcDeath(vyreDied);
+  api.onCustomEvent("npc-drops:claim", claimDrops);
   api.onPlayerBeforeDeath(playerDied);
   api.onNpcInteraction("Blood serpent", { Wrangle: wrangle });
   api.onItemOnItem("Dead blood serpent", "Dead blood serpent", makeRope);
@@ -640,5 +710,5 @@ module.exports = function registerSotfaForest({ api, stage, STAGE, nativeStage, 
     if (event.handled || event.clickType !== 1 || !event.player) return;
     if (!door(event)) treeEvent(event);
   });
-  return { begin, resume, finish, door, state, sceneOf, SECTIONS, DOORS };
+  return { prepare, begin, resume, finish, door, state, sceneOf, SECTIONS, DOORS, IN_FOREST_VARBIT };
 };

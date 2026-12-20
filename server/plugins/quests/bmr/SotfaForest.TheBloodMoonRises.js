@@ -57,6 +57,28 @@ const DOORS = Object.freeze([
 
 // Maxilla beasts (blind, 2x2; rsprox 4288, ticks 20604-20810): two patrol a line, one wanders; they cannot be
 // attacked. The Wiki has them chase a running player and knock down one who is too close for 30-50.
+// Ticks (item 33793): after the diary, a cut or a grabbed serpent can put one in the bag; it bites for 1 about
+// every 18 ticks until plucked (rsprox 4288: bites at 20750 and 20768, plucks 3 ticks after each arrival).
+const TICK_ITEM = 33793, TICK_BITE_EVERY = 18;
+const TICK_MESSAGES = Object.freeze({
+  crawl: "<col=ff3045>You feel something crawl into your inventory...",
+  full: "You don't have enough inventory space.",
+  pluck: "You pluck the tick from your flesh.",
+});
+// Blood serpents (16238), grabbed with Wrangle; three dead ones make a rope for the swing tree (ticks 21003-21151).
+const SERPENT_ID = 16238, DEAD_SERPENT = 33791, SERPENT_ROPE = 33792;
+const SERPENTS = Object.freeze([[3040, 7914], [3037, 7904], [3027, 7902]]);
+const SERPENT_GRAB_CHANCE = 0.6;
+const ROPE_TREE_BODY = 61951, ROPE_TREE_BARE = 61950, ROPE_TREE_TIED = 61949;
+const ROPE_TREE_TILE = Object.freeze({ x: 3040, y: 7894 });
+const SWING_TO = Object.freeze({ x: 3040, y: 7890 });
+const SERPENT_MESSAGES = Object.freeze({
+  lash: "<col=ff3045>The serpent sees you coming and lashes out!</col>",
+  grab: "You grab the serpent!",
+  rope: "You fashion a length of rope from the dead serpents.",
+  tie: "You tie the rope to the tree...",
+  swing: "You swing across the gap...",
+});
 const MAXILLA_ID = 16233;
 const MAXILLA = Object.freeze([
   { x: 2907, y: 7915, patrol: { axis: "x", min: 2907, max: 2923, dir: 1 } },
@@ -189,10 +211,12 @@ module.exports = function registerSotfaForest({ api, stage, STAGE, nativeStage, 
         run.trees.set(mark, { side });
         swapLoc(scene, object, TREE_CHOPPED[index]);
         player.sendMessage(TREE_MESSAGES.wedge);
+        giveTick(player);
         if (key.getX() === DIARY_TREE.x && key.getY() === DIARY_TREE.y && !state(player)?.diary) giveDiary(player);
       } else {
         swapLoc(scene, object, TREE_STUMP[index]);
         player.sendMessage(TREE_MESSAGES.felled);
+        giveTick(player);
       }
     });
   }
@@ -232,10 +256,94 @@ module.exports = function registerSotfaForest({ api, stage, STAGE, nativeStage, 
     if (TREE_FRESH.includes(id) || TREE_CHOPPED.includes(id)) { event.handled = true; chop(scene, event, event.object); }
     else if (TREE_STUMP.includes(id)) { event.handled = true; climb(scene, event.object); }
     else if (id === AXE_STUMP) { event.handled = true; takeAxe(scene, event.object); }
+    else if (id === ROPE_TREE_TIED) { event.handled = true; swing(scene); }
   }
 
   function startTrees(scene) {
     for (const [x, y] of NASTY_TREES) Scenes.actor(scene, NASTY_TREE_ID, [x, y, 0]);
+  }
+
+  // ---------------------------------------------------------------- ticks
+
+  function giveTick(player) {
+    if (!state(player)?.diary) return;
+    const inv = player.getInventory();
+    if (!hasRoom(inv, TICK_ITEM)) { player.sendMessage(TICK_MESSAGES.full); return; }
+    inv.adds(TICK_ITEM, 1);
+    player.sendMessage(TICK_MESSAGES.crawl);
+  }
+
+  function pluckTick(event) {
+    const player = event.player;
+    if (!player.getInventory().contains(TICK_ITEM)) return false;
+    player.getInventory().delete(TICK_ITEM, 1);
+    player.sendMessage(TICK_MESSAGES.pluck);
+    return true;
+  }
+
+  function tickBites(scene) {
+    const player = scene.owner;
+    const run = runOf(scene);
+    const now = World.getProcessCycle();
+    if (!player.getInventory().contains(TICK_ITEM)) { run.biteAt = null; return; }
+    run.biteAt ??= now + TICK_BITE_EVERY;
+    if (now < run.biteAt) return;
+    run.biteAt = now + TICK_BITE_EVERY;
+    player.getCombat().getHitQueue().addPendingDamage([new api.core.HitDamage(1, api.core.HitMask.RED)]);
+  }
+
+  // ---------------------------------------------------------------- blood serpents and the swing tree
+
+  function startSerpents(scene) {
+    runOf(scene).serpents = SERPENTS.map(([x, y]) => Scenes.actor(scene, SERPENT_ID, [x, y, 0], null, { wanderRadius: 3 })).filter(Boolean);
+  }
+
+  function wrangle(event) {
+    const player = event.player, npc = event.npc;
+    const scene = player && sceneOf(player);
+    if (!scene || !runOf(scene).serpents?.includes(npc)) return false;
+    if (Math.random() >= SERPENT_GRAB_CHANCE) { player.sendMessage(SERPENT_MESSAGES.lash); return true; }
+    if (!hasRoom(player.getInventory(), DEAD_SERPENT)) { player.sendMessage("You don't have enough inventory space."); return true; }
+    player.sendMessage(SERPENT_MESSAGES.grab);
+    runOf(scene).serpents.splice(runOf(scene).serpents.indexOf(npc), 1);
+    Scenes.removeActor(scene, npc);
+    player.getInventory().adds(DEAD_SERPENT, 1);
+    giveTick(player);
+    return true;
+  }
+
+  function makeRope(event) {
+    const player = event.player;
+    if (!sceneOf(player)) return false;
+    const inv = player.getInventory();
+    if (inv.getItems().filter((i) => i?.getId?.() === DEAD_SERPENT).length < 3) return false;
+    for (let i = 0; i < 3; i++) inv.delete(DEAD_SERPENT, 1);
+    inv.adds(SERPENT_ROPE, 1);
+    tellBox(player, SERPENT_MESSAGES.rope);
+    return true;
+  }
+
+  function tieRope(event) {
+    const player = event.player;
+    const scene = player && sceneOf(player);
+    if (!scene || event.objectId !== ROPE_TREE_BODY) return false;
+    const bare = core_objectAt(scene, ROPE_TREE_TILE, ROPE_TREE_BARE);
+    if (!bare) return false;
+    player.getInventory().delete(SERPENT_ROPE, 1);
+    swapLoc(scene, bare, ROPE_TREE_TIED);
+    player.sendMessage(SERPENT_MESSAGES.tie);
+    return true;
+  }
+
+  function core_objectAt(scene, tile, id) {
+    const at = Scenes.tileFor(scene, [tile.x, tile.y, 0]);
+    return api.core.MapObjects.getObjectsAt(at, scene.area).find((o) => o.getId() === id) ?? null;
+  }
+
+  function swing(scene) {
+    const player = scene.owner;
+    player.sendMessage(SERPENT_MESSAGES.swing);
+    Scenes.place(player, [SWING_TO.x, SWING_TO.y, 0]);
   }
 
   // ---------------------------------------------------------------- maxilla beasts
@@ -295,7 +403,7 @@ module.exports = function registerSotfaForest({ api, stage, STAGE, nativeStage, 
     3: { arrive: [2904, 7916], start: startMaxilla },
     4: { arrive: [2997, 7848] },
     5: { arrive: [2913, 7835] },
-    6: { arrive: [3032, 7912] },
+    6: { arrive: [3032, 7912], start: startSerpents },
   };
 
   function tick(mobile) {
@@ -303,6 +411,7 @@ module.exports = function registerSotfaForest({ api, stage, STAGE, nativeStage, 
     if (!scene || scene.name !== SCENE_NAME || mobile !== scene.owner) return;
     tickVyres(scene);
     tickMaxilla(scene);
+    tickBites(scene);
   }
 
   function open(player, at) {
@@ -380,6 +489,10 @@ module.exports = function registerSotfaForest({ api, stage, STAGE, nativeStage, 
   }
 
   api.persistAttribute(STATE_ATTRIBUTE);
+  api.onNpcInteraction("Blood serpent", { Wrangle: wrangle });
+  api.onItemOnItem("Dead blood serpent", "Dead blood serpent", makeRope);
+  api.onItemOnObject("Serpent rope", "Long branched tree", tieRope);
+  api.onItemAction("Tick", { Remove: pluckTick });
   api.onObjectInteraction((event) => {
     if (event.handled || event.clickType !== 1 || !event.player) return;
     if (!door(event)) treeEvent(event);

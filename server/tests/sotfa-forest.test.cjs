@@ -239,3 +239,65 @@ test("the cave entrance and exit carry the player through sections 4 and 5", (t)
   assert.deepEqual(tile(f), [2913, 7835]);
   assert.ok(f.messages.includes("You exit the cave..."));
 });
+
+// ---------------------------------------------------------------- ticks, serpents and the swing (ticks 21003-21151)
+
+function serpents(t) {
+  const f = flee(t);
+  f.p.setAttribute(FOREST, { ...f.p.getAttribute(FOREST), section: 5 });
+  useDoor(f, 2912, 7852);
+  assert.equal(f.varbits.get(SECTION), 6);
+  assert.deepEqual(tile(f), [3032, 7912]);
+  return f;
+}
+const serpentNpcs = (f) => f.spawned.filter((n) => n.getId() === 16238 && n.isRegistered?.());
+const count = (f, id) => f.p.getInventory().getItems().filter((i) => i?.getId?.() === id).length;
+
+test("wrangling a blood serpent takes it from the world and puts a dead one in the bag", (t) => {
+  const f = serpents(t);
+  assert.equal(serpentNpcs(f).length, 3);
+  t.mock.method(Math, "random", () => 0); // a grab
+  const npc = serpentNpcs(f)[0];
+  PM.emitNpcInteraction?.({ player: f.p, npc, npcId: npc.getId(), clickType: 1, definition: npc.getDefinition?.(), option: "Wrangle" });
+  assert.equal(count(f, 33791), 1);
+  assert.ok(f.messages.includes("You grab the serpent!"));
+  assert.equal(serpentNpcs(f).length, 2);
+});
+
+test("three dead serpents make a rope, which ties to the swing tree and carries the player over", (t) => {
+  const f = serpents(t);
+  for (let i = 0; i < 3; i++) f.p.getInventory().adds(33791, 1);
+  const items = f.p.getInventory().getItems();
+  PM.emitItemOnItem({ player: f.p, usedItem: items[0], usedItemId: 33791, usedItemSlot: 0, usedWithItem: items[1], usedWithItemId: 33791, usedWithItemSlot: 1 });
+  assert.equal(count(f, 33792), 1, "a rope");
+  assert.equal(count(f, 33791), 0);
+  const body = locAt(f, 3041, 7895, [61951]);
+  assert.ok(body, "the tree's body is in the copy");
+  PM.emitItemOnObject?.({ player: f.p, object: body, objectId: 61951, itemId: 33792, location: body.getLocation() });
+  assert.ok(f.messages.includes("You tie the rope to the tree..."));
+  const tied = locAt(f, 3040, 7894, [61949]);
+  assert.ok(tied, "the bare tree is now the tied one");
+  f.p.moveTo(inCopy(f, 3040, 7898));
+  interact(f, tied);
+  assert.deepEqual(tile(f), [3040, 7890]);
+  assert.ok(f.messages.includes("You swing across the gap..."));
+});
+
+test("a tick comes with a cut once the diary is found, bites, and is plucked", (t) => {
+  const f = maze(t);
+  f.p.getInventory().adds(BRONZE_AXE, 1);
+  f.p.setAttribute(FOREST, { ...f.p.getAttribute(FOREST), diary: true });
+  const tree = locAt(f, 2965, 7896, [61955]);
+  f.p.moveTo(inCopy(f, 2965, 7895));
+  interact(f, tree);
+  wait();
+  assert.equal(count(f, 33793), 1);
+  assert.ok(f.messages.includes("<col=ff3045>You feel something crawl into your inventory..."));
+  const hits = [];
+  t.mock.method(f.p.getCombat().getHitQueue(), "addPendingDamage", (list) => hits.push(list.length));
+  tickScene(f, 40);
+  assert.ok(hits.length >= 1, "it bites");
+  PM.emitItemAction?.({ player: f.p, item: f.p.getInventory().getItems().find((i) => i?.getId?.() === 33793), itemId: 33793, slot: f.p.getInventory().getItems().findIndex((i) => i?.getId?.() === 33793), clickType: 5 });
+  assert.equal(count(f, 33793), 0);
+  assert.ok(f.messages.includes("You pluck the tick from your flesh."));
+});

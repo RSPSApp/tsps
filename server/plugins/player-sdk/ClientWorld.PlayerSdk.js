@@ -109,7 +109,7 @@ function clientWorld(core, p, radius) {
       combatLevel: definition?.getCombatLevel?.() ?? 0, interactingIndex: facedIndex(entry),
       animation: entry.anim?.id ?? null, animationTick: entry.anim?.tick ?? null,
       chat: entry.chat?.text ?? null, chatTick: entry.chat?.tick ?? null,
-      options: (definition?.getActions() ?? []).filter(Boolean), x: entry.x, y: entry.y, z: entry.z,
+      options: (definition?.getActions() ?? []).filter((action, slot) => action && Scene.opShown(entry.enabledOps, slot)), x: entry.x, y: entry.y, z: entry.z,
     };
   });
 

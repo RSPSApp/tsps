@@ -240,12 +240,16 @@ function setup(completed = []) {
     },
   }, { get(target, key) { return key in target ? target[key] : () => {}; } });
   // The end cutscene is its own unit with its own real-Player tests; here it is recorded.
-  const endScene = { played: [] };
+  const endScene = { played: [], encounters: [] };
   const sceneFile = require.resolve('../plugins/quests/cabinfever/Scenes.CabinFever');
   const realScene = require.cache[sceneFile];
   require.cache[sceneFile] = { id: sceneFile, filename: sceneFile, loaded: true, exports: (_api, hooks) => {
     Object.assign(endScene, hooks);
-    return { playEnd: (p) => { endScene.played.push(p); return true; }, isPlaying: () => false };
+    return {
+      playEnd: (p) => { endScene.played.push(p); return true; },
+      playEncounter: (p) => { endScene.encounters.push(p); return true; },
+      isPlaying: () => false,
+    };
   } };
   try {
     require('../plugins/quests/quests/CabinFever.Quest')(api);
@@ -512,15 +516,15 @@ test('Cabin Fever completes from stage 0 through the real route handlers', () =>
     assert.equal(h.varp(655), 10, 'started wire value');
     h.npcTalk(N.BILL_TEACH_3);
     h.choose("Let's go Cap'n!");
-    h.advance();
     assert.equal(h.stage(), 2);
     assert.equal(h.varp(655), 20, 'sailing wire value');
-    assert.equal(h.lastTranscript().variant, 'cutscene-on-the-ship');
-    h.action('cabin-fever:arrive');
+    h.advance(2);
+    assert.deepEqual(h.endScene.encounters, [h.player], 'the encounter at sea plays once the chat is clear');
     assert.equal(h.stage(), 3);
     assert.equal(h.varp(655), 30, 'sabotage wire value');
     assert.equal(h.varbit(1741), 1, 'the cannon arrives broken/exploded');
     assert.equal(h.varbit(1746), 0, 'live sets nothing but the cannon on arrival');
+    h.player.moveTo(new core.Location(1815, 4833, 0)); // where the (recorded) encounter leaves them
 
     // The lockers open, then their Search shows the modal; each press gives one item.
     h.openLocker(O.REPAIR_LOCKER, REPAIR_LOCKER_OPEN);
@@ -951,9 +955,7 @@ test('Cabin Fever objectives cannot advance out of order', () => {
   const CHEST = 11230;
   const HOLES = [11221, 11222, 11223];
 
-  // Stage 0: no cutscene action, fuse blast or completion can be forced.
-  h.action('cabin-fever:arrive');
-  assert.equal(h.stage(), 0);
+  // Stage 0: no fuse blast, end cutscene or completion can be forced.
   h.action('jL6Wr9');
   assert.equal(h.varbit(1749), 0);
   h.action('7Zv7QG');
@@ -962,10 +964,8 @@ test('Cabin Fever objectives cannot advance out of order', () => {
   assert.equal(h.stage(), 0);
   assert.equal(h.quest.isComplete(h.player), false);
 
-  // Sailing only reaches the battle at stage 2.
-  h.quest.setStage(h.player, 2);
-  h.action('cabin-fever:arrive');
-  assert.equal(h.stage(), 3);
+  // The battle is reached only by sailing (the encounter scene), never by a dialogue action.
+  h.quest.setStage(h.player, 3);
 
   // Stage 3: the enemy cannon needs a lit fuse, and hull repairs wait for stage 4.
   h.action('V-4Bls');

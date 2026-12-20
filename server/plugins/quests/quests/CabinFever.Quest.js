@@ -6,8 +6,8 @@
  * Teach and the enemy pirates, the prose-condition answers, the ship fixture
  * interactions (lockers, powder barrels, hull holes, plunder containers, plunder
  * storage), the cannon repair/load/fire state machine, the rope swing between the
- * Adventurous and the enemy ship, the sail/arrival teleports, the end cutscene and
- * the post-quest 10,000-coin claim.
+ * Adventurous and the enemy ship, the encounter cutscene at sea, the sail-back teleports,
+ * the end cutscene and the post-quest 10,000-coin claim.
  *
  * Stages (varp 655 "fever_quest"; the cache has no varbit on it): 1 started,
  * 2 sailed (cutscene), 3 taking out the enemy cannon, 4 repairing the hull,
@@ -386,7 +386,6 @@ module.exports = function registerCabinFeverQuest(api) {
   // pirates with the canisters, talk to Bill" and its transcript plays one "You hit them!".
   const CREW_HITS_REQUIRED = 1;
 
-  const ARRIVE_ACTION_ID = "cabin-fever:arrive";
   const PIRATE_AGILITY = 42;
   // Ours: live drops 2 of the capture's 6 swings at Agility 73, and the Wiki says only "If you
   // fail the jump, your run energy will drop to 0"; no rate is published.
@@ -437,7 +436,7 @@ module.exports = function registerCabinFeverQuest(api) {
     },
   };
 
-  const BATTLE_DECK = new Location(1815, 4833, 1); // where live's sail lands (capture ticks 609, 1081)
+  const BATTLE_DECK = new Location(1815, 4833, 1); // where live's sail back lands (capture tick 1081)
   const PORT_SHIP_DECK = new Location(3714, 3497, 1); // where "You return to port." lands (tick 1066)
   const MOS_SHIP_DECK = new Location(3683, 2948, 1); // where Travel lands (rsprox 378, tick 6713)
   const MOS_LE_HARMLESS = new Location(3665, 2980, 0); // The Other Inn, after the end scene (tick 2302)
@@ -1048,24 +1047,26 @@ module.exports = function registerCabinFeverQuest(api) {
     quest.setStage(player, STAGE_STARTED);
   }
 
+  /**
+   * "Let's go Cap'n!": once the chat is clear, the encounter at sea plays and leaves the player in
+   * the Adventurous' hold (cabinfever/Scenes.CabinFever.js, recording 930052 ticks 602-765).
+   */
   function sail(player) {
     quest.setStage(player, STAGE_SAILING);
     whenIdle(player, () => {
-      startTranscript(api, player, BILL_SHIP, PAGE, "cutscene-on-the-ship", (steps) => [
-        ...steps,
-        { type: "action", action: "cabin-fever:arrive", id: ARRIVE_ACTION_ID },
-      ]);
+      if (!arriveOnBattleShip(player)) return;
+      EndScene.playEncounter(player);
     });
   }
 
   function arriveOnBattleShip(player) {
-    if (quest.getStage(player) !== STAGE_SAILING) return;
-    // The cutscene destroys the cannon: transform 1 is the broken (exploded) form. Live sets
-    // nothing else on arrival (capture ticks 601-604).
+    if (quest.getStage(player) !== STAGE_SAILING) return false;
+    // The encounter's first shot takes out the cannon: transform 1 is the broken (exploded) form.
+    // Live sets 30 on the continue and the cannon with the fade out, nothing else (ticks 602-604).
     setVarbitValue(player, VARBIT_CANNON, CANNON_EXPLODED);
     setFlag(player, FLAG_CLEAN_IS_DIRTY);
     quest.setStage(player, STAGE_CANNON);
-    player.moveTo(BATTLE_DECK);
+    return true;
   }
 
   /** The variant Bill greets a player with who sailed back after running home (Wiki transcript). */
@@ -1219,10 +1220,6 @@ module.exports = function registerCabinFeverQuest(api) {
     const { player, stepId } = event;
     if (!player || !stepId) return;
     switch (stepId) {
-      case ARRIVE_ACTION_ID:
-        event.handled = true;
-        arriveOnBattleShip(player);
-        return;
       case "jL6Wr9": // the barrel blows up: lightFuse plays the burn and the blast itself
         event.handled = true;
         return;

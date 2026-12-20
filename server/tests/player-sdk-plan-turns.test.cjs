@@ -61,3 +61,19 @@ test("a turn its script abandoned is dropped after PLAN_STALE ticks; the next se
   for (let i = 0; i < 10 && !answer; i++) await step();
   assert.equal(answer, "late");
 });
+
+test("a search dropped from the line while its script was paused waits for a turn again, never runs beside the line", async () => {
+  const { sdk, step } = clock();
+  const state = { tick: -1, ms: 0, line: [] }, ran = [], done = [];
+  const opts = { msPerTick: 100 };
+  runPlanning(sdk, search("a", 100, 4, ran), state, opts).then((v) => done.push(v));
+  await step(); await step();
+  state.line = []; // what the stale check does to a paused script's turn
+  const dropped = ran.length;
+  for (const name of ["b", "c"]) runPlanning(sdk, search(name, 6, 4, ran), state, opts).then((v) => done.push(v));
+  for (let i = 0; i < 20; i++) await Promise.resolve(); // b and c wait for the next tick, as a waits
+  for (let i = 0; i < 80 && done.length < 3; i++) await step();
+  // b and c hold the line's two places: a, woken first, goes behind them instead of searching beside them.
+  assert.ok(ran.indexOf("a", dropped) > ran.indexOf("b"), "a waited behind b and c: " + ran.slice(dropped).join(""));
+  assert.deepEqual(done.sort(), ["a", "b", "c"]);
+});

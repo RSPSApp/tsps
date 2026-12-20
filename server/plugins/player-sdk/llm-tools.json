@@ -261,7 +261,7 @@
   },
   "actions_planRoute": {
     "signature": "sdk.client.actions.planRoute(x, y, z, options = {})",
-    "description": "queries.planTravel(x, y, z, options), the same answer, spread over game ticks: it searches a slice at a time and waits a tick whenever the bots' shared share of this tick is spent, so a long or failing search never stalls the game. Use it for any plan whose route may be long or not exist; a script waits for it as for any action.",
+    "description": "queries.planTravel(x, y, z, options), the same answer, spread over game ticks: it searches a slice at a time and waits a tick whenever the bots' shared share of this tick is spent, so a long or failing search never stalls the game. Searches take turns, first come first served, PLAN_ACTIVE at a time; one that has used PLAN_TURN_MS without an answer goes to the back of the line. Use it for any plan whose route may be long or not exist; a script waits for it as for any action.",
     "section": "Getting about"
   },
   "actions_sailTo": {

@@ -29,3 +29,31 @@ test("walking down two staircases plans the route once", async (t) => {
   assert.equal(result.at.z, 0);
   assert.equal(result.searches, 1, `planned ${result.searches} times`);
 });
+
+test("a walk planned before a staircase that no longer goes through is planned again once, not failed", async (t) => {
+  const bot = await scenario(t, { at: ROOF });
+  const { result } = await bot.run(async (sdk) => {
+    let searches = 0;
+    const inner = sdk.__inner ?? sdk;
+    const owner = [inner, Object.getPrototypeOf(inner)].find((o) => typeof o?.[Travel.PLANNING] === "function");
+    const original = owner[Travel.PLANNING];
+    // The first plan's walk after its first staircase is made out of date: it ends off the floor, where no walk can get.
+    owner[Travel.PLANNING] = function* (...args) {
+      searches += 1;
+      const route = yield* original.apply(this, args);
+      if (searches === 1) {
+        const i = route.legs.findIndex((l) => l.kind === "transport");
+        const walk = route.legs.slice(i + 1).find((l) => l.kind === "walk");
+        if (walk) walk.tiles = [walk.tiles[0], { x: walk.tiles[0].x + 40, y: walk.tiles[0].y, z: walk.tiles[0].z }];
+      }
+      return route;
+    };
+    try {
+      const walked = await sdk.client.actions.walkTo(COURTYARD[0], COURTYARD[1], 1, { z: COURTYARD[2] });
+      return { walked, searches, at: sdk.client.read.getPlayer() };
+    } finally { owner[Travel.PLANNING] = original; }
+  }, { maxTicks: 400 });
+  assert.equal(result.walked.success, true, JSON.stringify(result.walked).slice(0, 300));
+  assert.equal(result.at.z, 0);
+  assert.equal(result.searches, 2, `planned ${result.searches} times`);
+});

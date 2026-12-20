@@ -330,7 +330,8 @@ function answerForm(form) {
   else delete hooks.answers["greegree:form"];
 }
 
-for (const course of COURSES) {
+// Dorgesh-Kaan's obstacles carry no lap index: a delivery to Turgall pays (tests/dorgesh-kaan-agility.test.cjs).
+for (const course of COURSES.filter((entry) => entry.countsLaps !== false)) {
   test(`${course.name}: a full lap counts once and pays the course's lap experience`, () => {
     groundItems.length = 0;
     const player = createPlayer(3200, 3200, 0, 99, { worn: LAP_GEAR[course.key]?.() ?? [], held: [...(LAP_ITEMS[course.key] ?? [])] });

@@ -507,6 +507,19 @@ function rollMarkOfGrace(player, course) {
   return spawn.items;
 }
 
+/**
+ * "agility:roll-mark" { player, course }: a course whose lap is not a run of its obstacles (Dorgesh-Kaan's delivery to
+ * Turgall) rolls its mark of grace when content says the lap is done; the roll goes in the loot tracker as a lap's does.
+ */
+function rollMarkForContent({ player, course: key }) {
+  const course = COURSES.find((entry) => entry.key === key);
+  if (!player || !course?.marks) return;
+  const found = rollMarkOfGrace(player, course);
+  if (course.lootSource != null) {
+    pluginApi.emitCustomEvent("loot-tracker:add", { player, source: course.lootSource, category: LOOT_TRACKER_CATEGORY, items: found });
+  }
+}
+
 /** The player's course marks on the floor; dropped marks go public and age as usual. */
 function spawnedMarks(username) {
   return ItemOnGroundManager.ownedBy(username).filter(isCourseMark);
@@ -613,6 +626,12 @@ function finishObstacle(player, obstacle, success, completed, fail = obstacle.fa
   const xp = typeof reward === "function" ? reward(player) : reward;
   if (xp > 0) {
     addAgilityXp(player, xp, obstacle.course, success);
+  }
+  // XP in other skills for the obstacle (`skillXp`: Dorgesh-Kaan's pylons pay Ranged and Strength too, Wiki).
+  if (success) {
+    for (const [skillName, amount] of Object.entries(obstacle.skillXp ?? {})) {
+      player.getSkillManager().addExperiences(core.Skill[skillName.toUpperCase()], amount);
+    }
   }
   const endMessage = success ? obstacle.end : fail?.end;
   if (endMessage) {
@@ -1033,6 +1052,7 @@ module.exports = {
     api.onPlayerProcess(({ player }) => Pyramid.clearPyramidTop(player));
     api.onCustomEvent("ground-items:taken", creditMarkTaken);
     api.onCustomEvent("agility:course-find-taken", courseFindTaken);
+    api.onCustomEvent("agility:roll-mark", rollMarkForContent);
     api.onCustomEvent("interface:closed", KaruulmPipe.boxClosed);
 
     api.log("registered", {

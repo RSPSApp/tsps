@@ -15,6 +15,16 @@ test('gameframe is optional and left out when absent', () => {
   assert.equal('gameframe' in parseWorldDefinition(world()), false);
 });
 
+test('the optional world client profile accepts only hub IDs and preserves them on save', () => {
+  const profile = required => parseWorldDefinition(world({ clientProfile: { required } })).clientProfile;
+  assert.equal(profile([]), undefined);
+  assert.equal(profile(Array.from({ length: 150 }, (_, i) => 'plugin-' + i)).required.length, 150);
+  assert.deepEqual(profile(['real-weather', 'hd', 'real-weather']), { required: ['real-weather', 'hd'] });
+  for (const bad of ['hd', [1], ['https://example.com/x.js'], [''], ['x'.repeat(97)]]) {
+    assert.throws(() => profile(bad), WorldDefinitionValidationError);
+  }
+});
+
 test('every supported gameframe is accepted', () => {
   for (const gameframe of WORLD_GAMEFRAMES) {
     assert.equal(parseWorldDefinition(world({ gameframe })).gameframe, gameframe);
@@ -130,7 +140,6 @@ test('plugin loading counts disabled files and logs only the final persistence o
     }));
     // Disabled filenames must be filtered before require(), including VoiceChat.
     write('plugins/VoiceChat.plugin.js', 'throw new Error("voice was evaluated");');
-    write('plugins/bots/PlayerBots.plugin.js', 'throw new Error("bots were evaluated");');
     write('plugins/Alias.plugin.js', 'module.exports = { name: "DisabledAlias", register() { throw new Error("disabled alias registered"); } };');
     write('plugins/First.plugin.js', `module.exports = { name: 'First', register(api) {
       api.setPlayerPersistence(new class FirstPersistence { load() {} save() {} exists() {} });
@@ -147,7 +156,7 @@ test('plugin loading counts disabled files and logs only the final persistence o
     PluginManager.loadFromDirectory(path.join(directory, 'plugins'));
     assert.deepEqual(messages, [
       '[plugins] player persistence set by Last: FirstPersistence -> LastPersistence',
-      '[plugins] active=2 disabled=3',
+      '[plugins] active=2 disabled=2',
     ]);
     assert.deepEqual(warnings, ['[plugins] Last attempted invalid player persistence registration']);
     assert.equal(GameConstants.PLAYER_PERSISTENCE.constructor.name, 'LastPersistence');
@@ -444,6 +453,9 @@ test('generic chests load on free-to-play worlds without members-only chest plug
   const fs = require('node:fs');
   const files = {
     'plugins/Chests.plugin.js': fs.readFileSync(require.resolve('../plugins/objects/Chests.plugin.js'), 'utf8'),
+    'plugins/ArriveDelay.js': fs.readFileSync(require.resolve('../plugins/objects/ArriveDelay.js'), 'utf8'),
+    'plugins/HeldOpen.js': fs.readFileSync(require.resolve('../plugins/objects/HeldOpen.js'), 'utf8'),
+    'plugins/LocRevert.js': fs.readFileSync(require.resolve('../plugins/objects/LocRevert.js'), 'utf8'),
   };
   for (const name of ['Quests', 'Clans', 'RandomEvents', 'GiantLairs']) {
     files[`plugins/${name}.plugin.js`] = plugin(name);
@@ -461,6 +473,7 @@ test('generic chests load on free-to-play worlds without members-only chest plug
     const { loaded, warn } = loadPlugins({}, files);
     assert.ok(!loaded.includes('KeyChests') && !loaded.includes('TheatreOfBlood'));
     assert.ok(loaded.includes('Chests'), warn.join('\n'));
+    assert.deepEqual(warn, [], 'all real chest helpers load without caught module errors');
   } finally {
     worldDefinition.isMembersWorld = originalMembers;
   }

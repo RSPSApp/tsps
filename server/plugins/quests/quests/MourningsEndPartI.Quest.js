@@ -84,18 +84,23 @@
 module.exports = function registerMourningsEndPartIQuest(api) {
   const {
     CountdownTask,
+    DialogueChainBuilder,
     Equipment,
+    ItemStatementDialogue,
     ItemIdentifiers,
     Location,
     NpcIdentifiers,
     ObjectIdentifiers,
     RegionManager,
     Skill,
+    StatementDialogue,
     TaskManager,
     TeleportHandler,
     TeleportType,
   } = api.core;
   const { registerQuest, refreshQuestList, startTranscript } = require("../QuestRuntime");
+  const BrewingCommon = require("../../skills/brewing/Common.Brewing");
+  const Press = require("../../skills/brewing/Press.Brewing");
 
   const PAGE = "Mourning's End Part I";
   const ARIANWYN_PAGE = "Arianwyn";
@@ -226,6 +231,8 @@ module.exports = function registerMourningsEndPartIQuest(api) {
   const GNOME_RACK = 8794;
   const GNOME_RACK_IDS = new Set([GNOME_RACK, ObjectIdentifiers.COL_FFFF00_GNOME_ON_A_RACK_COL]);
   const APPLE_PRESS = ObjectIdentifiers.APPLE_PRESS; // 8807
+  /** The same press shown full, the player's own loc while Brewing has their apples or mush in it. */
+  const APPLE_PRESS_FULL = ObjectIdentifiers.APPLE_PRESS_2; // 8808
   const ROTTEN_APPLE_PILE = ObjectIdentifiers.ROTTEN_APPLE_PILE; // 8809
   // The three West Ardougne food stores are the mourning_sack_full1..3 base
   // locs (gameval); 365 is the unrelated generic "Sacks" scenery family.
@@ -1128,15 +1135,32 @@ module.exports = function registerMourningsEndPartIQuest(api) {
     return true;
   }
 
-  function applesOnPress(player, objectId) {
-    if (objectId !== APPLE_PRESS) return false;
+  /**
+   * The Wiki's "You will elegantly mash them up into an apple barrel", pictured with the player on the
+   * press: the same crush as Brewing's apple mush (Press.Brewing.climb: on the press, human_applecrush and
+   * the press's spotanim, down again). Transcript:Mourning's End Part I gives the two lines as boxes, the
+   * second with the apple barrel. Ours (not captured): the first as the crush starts, the barrel and the
+   * second as the player steps down, the apples swapped for it only then (a save mid-crush keeps the
+   * apples; the climb holds the player, so they can't be dropped meanwhile). A world without Brewing
+   * swaps them at once.
+   */
+  function applesOnPress(player, event) {
+    const { objectId } = event;
+    if (objectId !== APPLE_PRESS && objectId !== APPLE_PRESS_FULL) return false;
     const stage = quest.getStage(player);
     if (stage < STAGE_ELENA || stage >= STAGE_STORES) return false;
     if (!held(player, ROTTEN_APPLES)) return false;
-    take(player, ROTTEN_APPLES, 1);
-    player.sendMessage("You use the apple press to crush your rotten apples.");
-    player.sendMessage("You get a barrel full of crushed rotten apples.");
-    give(player, APPLE_BARREL, 1);
+    const box = (dialogue) => player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(dialogue));
+    box(new StatementDialogue(0, "You use the apple press to crush your rotten apples."));
+    const done = () => {
+      if (!held(player, ROTTEN_APPLES)) return;
+      take(player, ROTTEN_APPLES, 1);
+      give(player, APPLE_BARREL, 1);
+      box(new ItemStatementDialogue(0, APPLE_BARREL, "You get a barrel full of crushed rotten apples."));
+    };
+    const press = BrewingCommon.core ? Press.pressAt(event) : null;
+    if (press) Press.climb(player, press, done);
+    else done();
     return true;
   }
 
@@ -1182,7 +1206,7 @@ module.exports = function registerMourningsEndPartIQuest(api) {
       return;
     }
     if (itemId === ROTTEN_APPLES) {
-      event.handled = applesOnPress(player, objectId);
+      event.handled = applesOnPress(player, event);
       return;
     }
     if (itemId === TOXIC_NAPHTHA) {
@@ -1331,7 +1355,7 @@ module.exports = function registerMourningsEndPartIQuest(api) {
   // ==========================================================================
 
   function ensureGnome(player) {
-    if (!player || player.isPlayerBot?.() === true) return;
+    if (!player) return;
     const stage = quest.getStage(player);
     if (stage < STAGE_RECRUIT || stage >= STAGE_COMPLETE) {
       removeGnome(player);

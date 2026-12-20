@@ -1,12 +1,12 @@
 {
   "meta": {
-    "generated": "2026-12-10",
+    "generated": "2026-12-20",
     "source": "https://oldschool.runescape.wiki",
     "license": "CC BY-NC-SA 3.0 \u2014 content from the Old School RuneScape Wiki",
     "id_space": "osrs cache ids (item and npc ids from the osrsreboxed databases)",
-    "npc_count": 3237,
-    "table_count": 1150,
-    "table_refs": 3269,
+    "npc_count": 3244,
+    "table_count": 1153,
+    "table_refs": 3276,
     "wiki_pages_scanned": 1663,
     "shared_tables": [
       "combatHerb",
@@ -20,7 +20,7 @@
       "uncommonSeed",
       "usefulHerb"
     ],
-    "unresolved_item_count": 1
+    "unresolved_item_count": 3
   },
   "tables": {
     "a_corpse": {
@@ -28,7 +28,7 @@
       "label": "Drops",
       "table_name": "A corpse Drops",
       "wiki_page": "A corpse",
-      "main_max_roll": 4,
+      "main_max_roll": 5000,
       "entries": [
         {
           "item_id": 7863,
@@ -37,9 +37,8 @@
             1,
             1
           ],
-          "weight": 1,
-          "out_of": 4,
-          "rarity": 0.25,
+          "always": true,
+          "rarity_raw": "Always",
           "notes": [
             "Only dropped during Rag and Bone Man II.",
             "Quest requirement: WikiQuestDropRequirement(questKey=quest_ragandboneman2, mode=RequiresDuring)"
@@ -52,7 +51,6 @@
             1,
             1
           ],
-          "separate_roll": true,
           "weight": 1,
           "out_of": 5000,
           "rarity": 0.0002
@@ -12663,8 +12661,8 @@
             1
           ],
           "weight": 1,
-          "out_of": 4,
-          "rarity": 0.25,
+          "out_of": 1,
+          "rarity": 1.0,
           "section": "Tertiary",
           "notes": [
             "Zombie bones are only dropped during Rag and Bone Man II.",
@@ -12924,8 +12922,8 @@
             1
           ],
           "weight": 1,
-          "out_of": 4,
-          "rarity": 0.25,
+          "out_of": 1,
+          "rarity": 1.0,
           "section": "Tertiary",
           "notes": [
             "Zombie bones are only dropped during Rag and Bone Man II.",
@@ -12973,6 +12971,9 @@
             "Clue scrolls will drop as scroll boxes after the completion of X Marks the Spot."
           ]
         }
+      ],
+      "unresolved_items": [
+        "Armoured zombie bone"
       ]
     },
     "armoured_zombie_zemouregals_fort": {
@@ -13214,8 +13215,8 @@
             1
           ],
           "weight": 1,
-          "out_of": 4,
-          "rarity": 0.25,
+          "out_of": 1,
+          "rarity": 1.0,
           "section": "Tertiary",
           "notes": [
             "Zombie bones are only dropped during Rag and Bone Man II.",
@@ -13275,6 +13276,9 @@
             "Clue scrolls will drop as scroll boxes after the completion of X Marks the Spot."
           ]
         }
+      ],
+      "unresolved_items": [
+        "Armoured zombie bone"
       ]
     },
     "arrg": {
@@ -13544,8 +13548,8 @@
             1
           ],
           "weight": 1,
-          "out_of": 4,
-          "rarity": 0.25,
+          "out_of": 1,
+          "rarity": 1.0,
           "section": "Tertiary",
           "notes": [
             "Troll bones are only dropped during Rag and Bone Man II.",
@@ -14569,8 +14573,8 @@
             1
           ],
           "weight": 1,
-          "out_of": 4,
-          "rarity": 0.25,
+          "out_of": 1,
+          "rarity": 1.0,
           "section": "Tertiary",
           "notes": [
             "Baby dragon bones are only dropped during Rag and Bone Man II.",
@@ -18317,8 +18321,8 @@
             1
           ],
           "weight": 1,
-          "out_of": 4,
-          "rarity": 0.25,
+          "out_of": 1,
+          "rarity": 1.0,
           "section": "Tertiary",
           "notes": [
             "Basilisk bones are only dropped during Rag and Bone Man II.",
@@ -18594,8 +18598,8 @@
             1
           ],
           "weight": 1,
-          "out_of": 4,
-          "rarity": 0.25,
+          "out_of": 1,
+          "rarity": 1.0,
           "section": "Tertiary",
           "notes": [
             "Basilisk bones are only dropped during Rag and Bone Man II.",
@@ -18924,8 +18928,8 @@
             1
           ],
           "weight": 1,
-          "out_of": 4,
-          "rarity": 0.25,
+          "out_of": 1,
+          "rarity": 1.0,
           "section": "Tertiary",
           "notes": [
             "Basilisk bones are only dropped during Rag and Bone Man II.",
@@ -19038,8 +19042,8 @@
             1
           ],
           "weight": 1,
-          "out_of": 4,
-          "rarity": 0.25,
+          "out_of": 1,
+          "rarity": 1.0,
           "section": "Tertiary",
           "notes": [
             "Basilisk bones are only dropped during Rag and Bone Man II.",
@@ -19075,8 +19079,8 @@
             1
           ],
           "weight": 1,
-          "out_of": 4,
-          "rarity": 0.25,
+          "out_of": 1,
+          "rarity": 1.0,
           "section": "Tertiary",
           "notes": [
             "Bat wings are only dropped during Rag and Bone Man II.",
@@ -19503,8 +19507,8 @@
             1
           ],
           "weight": 1,
-          "out_of": 4,
-          "rarity": 0.25,
+          "out_of": 1,
+          "rarity": 1.0,
           "section": "Tertiary",
           "notes": [
             "Troll bones are only dropped during Rag and Bone Man II.",
@@ -20259,8 +20263,8 @@
             1
           ],
           "weight": 1,
-          "out_of": 4,
-          "rarity": 0.25,
+          "out_of": 1,
+          "rarity": 1.0,
           "section": "Tertiary",
           "notes": [
             "Wolf bones are only dropped during Rag and Bone Man II.",
@@ -38906,8 +38910,8 @@
             1
           ],
           "weight": 1,
-          "out_of": 4,
-          "rarity": 0.25,
+          "out_of": 1,
+          "rarity": 1.0,
           "section": "Tertiary",
           "notes": [
             "Dagannoth ribs are only dropped during Rag and Bone Man II.",
@@ -39911,6 +39915,29 @@
           ]
         }
       ]
+    },
+    "bork": {
+      "table_id": "bork",
+      "label": "Drops",
+      "table_name": "Bork Drops",
+      "wiki_page": "Bork",
+      "entries": [
+        {
+          "item_id": 532,
+          "name": "Big bones",
+          "quantity": [
+            1,
+            1
+          ],
+          "always": true,
+          "rarity_raw": "Always",
+          "section": "100%",
+          "notes": [
+            "Big bones are only dropped for the MVP in the fight, and only if Bork is defeated after the Smorks."
+          ]
+        }
+      ],
+      "tertiary": []
     },
     "borrokar": {
       "table_id": "borrokar",
@@ -41767,8 +41794,8 @@
             1
           ],
           "weight": 1,
-          "out_of": 4,
-          "rarity": 0.25,
+          "out_of": 1,
+          "rarity": 1.0,
           "section": "Tertiary",
           "notes": [
             "Only during Rag and Bone Man II.",
@@ -44778,8 +44805,8 @@
             1
           ],
           "weight": 1,
-          "out_of": 4,
-          "rarity": 0.25,
+          "out_of": 1,
+          "rarity": 1.0,
           "section": "Tertiary",
           "notes": [
             "Moss giant bones are only dropped during Rag and Bone Man II.",
@@ -45566,8 +45593,8 @@
             1
           ],
           "weight": 1,
-          "out_of": 4,
-          "rarity": 0.25,
+          "out_of": 1,
+          "rarity": 1.0,
           "section": "Tertiary",
           "notes": [
             "Rabbit bones are only dropped during Rag and Bone Man II.",
@@ -45603,8 +45630,8 @@
             1
           ],
           "weight": 1,
-          "out_of": 4,
-          "rarity": 0.25,
+          "out_of": 1,
+          "rarity": 1.0,
           "section": "Tertiary",
           "notes": [
             "Snake spines are only dropped during Rag and Bone Man II.",
@@ -48324,8 +48351,8 @@
             1
           ],
           "weight": 1,
-          "out_of": 4,
-          "rarity": 0.25,
+          "out_of": 1,
+          "rarity": 1.0,
           "section": "Tertiary",
           "notes": [
             "Cave goblin skulls are only dropped during Rag and Bone Man II.",
@@ -48451,8 +48478,8 @@
             1
           ],
           "weight": 1,
-          "out_of": 4,
-          "rarity": 0.25,
+          "out_of": 1,
+          "rarity": 1.0,
           "section": "Tertiary",
           "notes": [
             "Cave goblin skulls are only dropped during Rag and Bone Man II.",
@@ -48626,8 +48653,8 @@
             1
           ],
           "weight": 1,
-          "out_of": 4,
-          "rarity": 0.25,
+          "out_of": 1,
+          "rarity": 1.0,
           "section": "Tertiary",
           "notes": [
             "Cave goblin skulls are only dropped during Rag and Bone Man II.",
@@ -53538,8 +53565,8 @@
             1
           ],
           "weight": 1,
-          "out_of": 4,
-          "rarity": 0.25,
+          "out_of": 1,
+          "rarity": 1.0,
           "section": "Tertiary",
           "notes": [
             "Troll bones are only dropped during Rag and Bone Man II.",
@@ -58077,8 +58104,8 @@
             1
           ],
           "weight": 1,
-          "out_of": 4,
-          "rarity": 0.25,
+          "out_of": 1,
+          "rarity": 1.0,
           "section": "Tertiary",
           "notes": [
             "Only during Rag and Bone Man II.",
@@ -61048,8 +61075,8 @@
             1
           ],
           "weight": 1,
-          "out_of": 4,
-          "rarity": 0.25,
+          "out_of": 1,
+          "rarity": 1.0,
           "section": "Tertiary",
           "notes": [
             "Troll bones are only dropped during Rag and Bone Man II.",
@@ -61376,8 +61403,8 @@
             1
           ],
           "weight": 1,
-          "out_of": 4,
-          "rarity": 0.25,
+          "out_of": 1,
+          "rarity": 1.0,
           "section": "Tertiary",
           "notes": [
             "Dagannoth ribs are only dropped during Rag and Bone Man II.",
@@ -61443,8 +61470,8 @@
             1
           ],
           "weight": 1,
-          "out_of": 4,
-          "rarity": 0.25,
+          "out_of": 1,
+          "rarity": 1.0,
           "section": "Tertiary",
           "notes": [
             "Dagannoth ribs are only dropped during Rag and Bone Man II.",
@@ -61906,8 +61933,8 @@
             1
           ],
           "weight": 1,
-          "out_of": 4,
-          "rarity": 0.25,
+          "out_of": 1,
+          "rarity": 1.0,
           "section": "Tertiary",
           "notes": [
             "Dagannoth ribs are only dropped during Rag and Bone Man II.",
@@ -62440,8 +62467,8 @@
             1
           ],
           "weight": 1,
-          "out_of": 4,
-          "rarity": 0.25,
+          "out_of": 1,
+          "rarity": 1.0,
           "section": "Tertiary",
           "notes": [
             "Dagannoth ribs are only dropped during Rag and Bone Man II.",
@@ -62676,8 +62703,8 @@
             1
           ],
           "weight": 1,
-          "out_of": 4,
-          "rarity": 0.25,
+          "out_of": 1,
+          "rarity": 1.0,
           "section": "Tertiary",
           "notes": [
             "Dagannoth ribs are only dropped during Rag and Bone Man II.",
@@ -63090,8 +63117,8 @@
             1
           ],
           "weight": 1,
-          "out_of": 4,
-          "rarity": 0.25,
+          "out_of": 1,
+          "rarity": 1.0,
           "section": "Tertiary",
           "notes": [
             "Dagannoth ribs are only dropped during Rag and Bone Man II.",
@@ -63512,8 +63539,8 @@
             1
           ],
           "weight": 1,
-          "out_of": 4,
-          "rarity": 0.25,
+          "out_of": 1,
+          "rarity": 1.0,
           "section": "Tertiary",
           "notes": [
             "Dagannoth ribs are only dropped during Rag and Bone Man II.",
@@ -63929,8 +63956,8 @@
             1
           ],
           "weight": 1,
-          "out_of": 4,
-          "rarity": 0.25,
+          "out_of": 1,
+          "rarity": 1.0,
           "section": "Tertiary",
           "notes": [
             "Dagannoth ribs are only dropped during Rag and Bone Man II.",
@@ -67162,7 +67189,6 @@
       "label": "Drops",
       "table_name": "Desert Wolf Drops",
       "wiki_page": "Desert Wolf",
-      "main_max_roll": 4,
       "entries": [
         {
           "item_id": 2859,
@@ -67174,7 +67200,9 @@
           "always": true,
           "rarity_raw": "Always",
           "section": "100%"
-        },
+        }
+      ],
+      "tertiary": [
         {
           "item_id": 7830,
           "name": "Wolf bone",
@@ -67183,16 +67211,15 @@
             1
           ],
           "weight": 1,
-          "out_of": 4,
-          "rarity": 0.25,
-          "section": "Other",
+          "out_of": 1,
+          "rarity": 1.0,
+          "section": "Tertiary",
           "notes": [
             "Wolf bones are only dropped during Rag and Bone Man II.",
             "Quest requirement: WikiQuestDropRequirement(questKey=quest_ragandboneman2, mode=RequiresDuring)"
           ]
         }
-      ],
-      "tertiary": []
+      ]
     },
     "dessourt": {
       "table_id": "dessourt",
@@ -67577,8 +67604,8 @@
             1
           ],
           "weight": 1,
-          "out_of": 4,
-          "rarity": 0.25,
+          "out_of": 1,
+          "rarity": 1.0,
           "section": "Tertiary",
           "notes": [
             "Troll bones are only dropped during Rag and Bone Man II.",
@@ -67893,7 +67920,6 @@
       "label": "Drops",
       "table_name": "Dire Wolf Drops",
       "wiki_page": "Dire Wolf",
-      "main_max_roll": 4,
       "entries": [
         {
           "item_id": 2859,
@@ -67905,7 +67931,9 @@
           "always": true,
           "rarity_raw": "Always",
           "section": "100%"
-        },
+        }
+      ],
+      "tertiary": [
         {
           "item_id": 7830,
           "name": "Wolf bone",
@@ -67914,16 +67942,15 @@
             1
           ],
           "weight": 1,
-          "out_of": 4,
-          "rarity": 0.25,
-          "section": "Other",
+          "out_of": 1,
+          "rarity": 1.0,
+          "section": "Tertiary",
           "notes": [
             "Wolf bones are only dropped during Rag and Bone Man II. The Dire Wolves fought in the Meat and Greet quest do not drop wolf bones.",
             "Quest requirement: WikiQuestDropRequirement(questKey=quest_ragandboneman2, mode=RequiresDuring)"
           ]
         }
-      ],
-      "tertiary": []
+      ]
     },
     "dire_wolf_alpha": {
       "table_id": "dire_wolf_alpha",
@@ -69749,8 +69776,8 @@
             1
           ],
           "weight": 1,
-          "out_of": 4,
-          "rarity": 0.25,
+          "out_of": 1,
+          "rarity": 1.0,
           "section": "Tertiary",
           "notes": [
             "Troll bones are only dropped during Rag and Bone Man II.",
@@ -77678,8 +77705,8 @@
             1
           ],
           "weight": 1,
-          "out_of": 4,
-          "rarity": 0.25,
+          "out_of": 1,
+          "rarity": 1.0,
           "section": "Tertiary",
           "notes": [
             "Ogre ribs are dropped only during Rag and Bone Man II.",
@@ -78637,7 +78664,6 @@
       "label": "Drops",
       "table_name": "Experiment Drops",
       "wiki_page": "Experiment",
-      "main_max_roll": 4,
       "entries": [
         {
           "item_id": 526,
@@ -78649,7 +78675,9 @@
           "always": true,
           "rarity_raw": "Always",
           "section": "100%"
-        },
+        }
+      ],
+      "tertiary": [
         {
           "item_id": 7893,
           "name": "Experiment bone",
@@ -78658,23 +78686,21 @@
             1
           ],
           "weight": 1,
-          "out_of": 4,
-          "rarity": 0.25,
-          "section": "Other",
+          "out_of": 1,
+          "rarity": 1.0,
+          "section": "Tertiary",
           "notes": [
             "Experiment bones are only dropped during Rag and Bone Man II.",
             "Quest requirement: WikiQuestDropRequirement(questKey=quest_ragandboneman2, mode=RequiresDuring)"
           ]
         }
-      ],
-      "tertiary": []
+      ]
     },
     "experiment_drop_table_level51": {
       "table_id": "experiment_drop_table_level51",
       "label": "Level 51",
       "table_name": "Experiment Level 51",
       "wiki_page": "Experiment",
-      "main_max_roll": 4,
       "entries": [
         {
           "item_id": 526,
@@ -78701,7 +78727,9 @@
             "Only dropped by the level 51 version during Creature of Fenkenstrain",
             "Quest requirement: WikiQuestDropRequirement(questKey=quest_creatureoffenkenstrain, mode=RequiresDuring)"
           ]
-        },
+        }
+      ],
+      "tertiary": [
         {
           "item_id": 7893,
           "name": "Experiment bone",
@@ -78710,16 +78738,15 @@
             1
           ],
           "weight": 1,
-          "out_of": 4,
-          "rarity": 0.25,
-          "section": "Other",
+          "out_of": 1,
+          "rarity": 1.0,
+          "section": "Tertiary",
           "notes": [
             "Experiment bones are only dropped during Rag and Bone Man II.",
             "Quest requirement: WikiQuestDropRequirement(questKey=quest_ragandboneman2, mode=RequiresDuring)"
           ]
         }
-      ],
-      "tertiary": []
+      ]
     },
     "experiment_no2": {
       "table_id": "experiment_no2",
@@ -78882,8 +78909,8 @@
             1
           ],
           "weight": 1,
-          "out_of": 4,
-          "rarity": 0.25,
+          "out_of": 1,
+          "rarity": 1.0,
           "section": "Tertiary",
           "notes": [
             "Experiment bones are only dropped during Rag and Bone Man II.",
@@ -80574,8 +80601,8 @@
             1
           ],
           "weight": 1,
-          "out_of": 4,
-          "rarity": 0.25,
+          "out_of": 1,
+          "rarity": 1.0,
           "section": "Tertiary",
           "notes": [
             "Fire giant bones are only dropped during Rag and Bone Man II.",
@@ -86786,8 +86813,8 @@
             1
           ],
           "weight": 1,
-          "out_of": 4,
-          "rarity": 0.25,
+          "out_of": 1,
+          "rarity": 1.0,
           "section": "Tertiary",
           "notes": [
             "Ghoul bones are only dropped during Rag and Bone Man II.",
@@ -92711,8 +92738,8 @@
             1
           ],
           "weight": 1,
-          "out_of": 4,
-          "rarity": 0.25,
+          "out_of": 1,
+          "rarity": 1.0,
           "section": "Tertiary",
           "notes": [
             "Only during Rag and Bone Man II.",
@@ -99047,8 +99074,8 @@
             1
           ],
           "weight": 1,
-          "out_of": 4,
-          "rarity": 0.25,
+          "out_of": 1,
+          "rarity": 1.0,
           "section": "Tertiary",
           "notes": [
             "Cave goblin skulls are only dropped during Rag and Bone Man II.",
@@ -108605,8 +108632,8 @@
             1
           ],
           "weight": 1,
-          "out_of": 4,
-          "rarity": 0.25,
+          "out_of": 1,
+          "rarity": 1.0,
           "section": "Tertiary",
           "notes": [
             "Ice giant ribs are only dropped during Rag and Bone Man II.",
@@ -111649,8 +111676,8 @@
             1
           ],
           "weight": 1,
-          "out_of": 4,
-          "rarity": 0.25,
+          "out_of": 1,
+          "rarity": 1.0,
           "section": "Tertiary",
           "notes": [
             "Wolf bones are only dropped during Rag and Bone Man II.",
@@ -115833,8 +115860,8 @@
             1
           ],
           "weight": 1,
-          "out_of": 4,
-          "rarity": 0.25,
+          "out_of": 1,
+          "rarity": 1.0,
           "section": "Tertiary",
           "notes": [
             "Jackal bones are only dropped during Rag and Bone Man II.",
@@ -117553,8 +117580,8 @@
             1
           ],
           "weight": 1,
-          "out_of": 4,
-          "rarity": 0.25,
+          "out_of": 1,
+          "rarity": 1.0,
           "section": "Tertiary",
           "notes": [
             "Jogre bones are only dropped during Rag and Bone Man II.",
@@ -118507,8 +118534,8 @@
             1
           ],
           "weight": 1,
-          "out_of": 4,
-          "rarity": 0.25,
+          "out_of": 1,
+          "rarity": 1.0,
           "section": "Tertiary",
           "notes": [
             "Wolf bones are only dropped during Rag and Bone Man II.",
@@ -122323,8 +122350,8 @@
             1
           ],
           "weight": 1,
-          "out_of": 4,
-          "rarity": 0.25,
+          "out_of": 1,
+          "rarity": 1.0,
           "section": "Tertiary",
           "notes": [
             "Troll bones are only dropped during Rag and Bone Man II.",
@@ -128076,8 +128103,8 @@
             1
           ],
           "weight": 1,
-          "out_of": 4,
-          "rarity": 0.25,
+          "out_of": 1,
+          "rarity": 1.0,
           "section": "Tertiary",
           "notes": [
             "Desert lizard bones are only dropped during Rag and Bone Man II.",
@@ -136450,8 +136477,8 @@
             1
           ],
           "weight": 1,
-          "out_of": 4,
-          "rarity": 0.25,
+          "out_of": 1,
+          "rarity": 1.0,
           "section": "Tertiary",
           "notes": [
             "Mogre bones are only dropped during Rag and Bone Man II.",
@@ -137560,8 +137587,8 @@
             1
           ],
           "weight": 1,
-          "out_of": 4,
-          "rarity": 0.25,
+          "out_of": 1,
+          "rarity": 1.0,
           "section": "Tertiary",
           "notes": [
             "Basilisks bone are only dropped during Rag and Bone Man II.",
@@ -138271,8 +138298,8 @@
             1
           ],
           "weight": 1,
-          "out_of": 4,
-          "rarity": 0.25,
+          "out_of": 1,
+          "rarity": 1.0,
           "section": "Tertiary",
           "notes": [
             "Moss giant bones are only dropped during Rag and Bone Man II.",
@@ -138685,8 +138712,8 @@
             1
           ],
           "weight": 1,
-          "out_of": 4,
-          "rarity": 0.25,
+          "out_of": 1,
+          "rarity": 1.0,
           "section": "Tertiary",
           "notes": [
             "Moss giant bones are only dropped during Rag and Bone Man II.",
@@ -139181,8 +139208,8 @@
             1
           ],
           "weight": 1,
-          "out_of": 4,
-          "rarity": 0.25,
+          "out_of": 1,
+          "rarity": 1.0,
           "section": "Tertiary",
           "notes": [
             "Troll bones are only dropped during Rag and Bone Man II.",
@@ -141143,8 +141170,8 @@
             1
           ],
           "weight": 1,
-          "out_of": 4,
-          "rarity": 0.25,
+          "out_of": 1,
+          "rarity": 1.0,
           "section": "Tertiary",
           "notes": [
             "Terrorbird wings are only dropped during Rag and Bone Man II.",
@@ -142298,8 +142325,8 @@
             1
           ],
           "weight": 1,
-          "out_of": 4,
-          "rarity": 0.25,
+          "out_of": 1,
+          "rarity": 1.0,
           "section": "Tertiary",
           "notes": [
             "Zombie bones are only dropped during Rag and Bone Man II.",
@@ -147225,8 +147252,8 @@
             1
           ],
           "weight": 1,
-          "out_of": 4,
-          "rarity": 0.25,
+          "out_of": 1,
+          "rarity": 1.0,
           "section": "Tertiary",
           "notes": [
             "Ogre ribs are dropped only during Rag and Bone Man II.",
@@ -147311,8 +147338,8 @@
             1
           ],
           "weight": 1,
-          "out_of": 4,
-          "rarity": 0.25,
+          "out_of": 1,
+          "rarity": 1.0,
           "section": "Tertiary",
           "notes": [
             "Ogre ribs are dropped only during Rag and Bone Man II.",
@@ -147632,8 +147659,8 @@
             1
           ],
           "weight": 1,
-          "out_of": 4,
-          "rarity": 0.25,
+          "out_of": 1,
+          "rarity": 1.0,
           "section": "Tertiary",
           "notes": [
             "Only during Rag and Bone Man II.",
@@ -148013,8 +148040,8 @@
             1
           ],
           "weight": 1,
-          "out_of": 4,
-          "rarity": 0.25,
+          "out_of": 1,
+          "rarity": 1.0,
           "section": "Tertiary",
           "notes": [
             "Only during Rag and Bone Man II.",
@@ -150373,8 +150400,8 @@
             1
           ],
           "weight": 1,
-          "out_of": 4,
-          "rarity": 0.25,
+          "out_of": 1,
+          "rarity": 1.0,
           "section": "Tertiary",
           "notes": [
             "Troll bones are only dropped during Rag and Bone Man II.",
@@ -154062,8 +154089,8 @@
             1
           ],
           "weight": 1,
-          "out_of": 4,
-          "rarity": 0.25,
+          "out_of": 1,
+          "rarity": 1.0,
           "section": "Tertiary",
           "notes": [
             "Rabbit bones are dropped only during Rag and Bone Man II.",
@@ -154099,8 +154126,8 @@
             1
           ],
           "weight": 1,
-          "out_of": 4,
-          "rarity": 0.25,
+          "out_of": 1,
+          "rarity": 1.0,
           "section": "Tertiary",
           "notes": [
             "Rabbit bones are dropped only during Rag and Bone Man II.",
@@ -154280,8 +154307,8 @@
             1
           ],
           "weight": 1,
-          "out_of": 4,
-          "rarity": 0.25,
+          "out_of": 1,
+          "rarity": 1.0,
           "section": "Tertiary",
           "notes": [
             "Rat bones are only dropped during Rag and Bone Man II.",
@@ -154348,8 +154375,8 @@
             1
           ],
           "weight": 1,
-          "out_of": 4,
-          "rarity": 0.25,
+          "out_of": 1,
+          "rarity": 1.0,
           "section": "Tertiary",
           "notes": [
             "Rat bones are only dropped during Rag and Bone Man II.",
@@ -154388,7 +154415,6 @@
       "label": "Drops",
       "table_name": "Reanimated dagannoth Drops",
       "wiki_page": "Reanimated dagannoth",
-      "main_max_roll": 4,
       "entries": [
         {
           "item_id": 7857,
@@ -154397,9 +154423,8 @@
             1,
             1
           ],
-          "weight": 1,
-          "out_of": 4,
-          "rarity": 0.25,
+          "always": true,
+          "rarity_raw": "Always",
           "notes": [
             "Ogre ribs are dropped only during Rag and Bone Man II.",
             "Quest requirement: WikiQuestDropRequirement(questKey=quest_ragandboneman2, mode=RequiresDuring)"
@@ -154528,8 +154553,8 @@
             1
           ],
           "weight": 1,
-          "out_of": 4,
-          "rarity": 0.25,
+          "out_of": 1,
+          "rarity": 1.0,
           "section": "Tertiary",
           "notes": [
             "Ogre ribs are dropped only during Rag and Bone Man II.",
@@ -154543,7 +154568,6 @@
       "label": "Drops",
       "table_name": "Reanimated troll Drops",
       "wiki_page": "Reanimated troll",
-      "main_max_roll": 4,
       "entries": [
         {
           "item_id": 7884,
@@ -154552,9 +154576,8 @@
             1,
             1
           ],
-          "weight": 1,
-          "out_of": 4,
-          "rarity": 0.25,
+          "always": true,
+          "rarity_raw": "Always",
           "notes": [
             "Troll bones are only dropped during Rag and Bone Man II.",
             "Quest requirement: WikiQuestDropRequirement(questKey=quest_ragandboneman2, mode=RequiresDuring)"
@@ -171683,8 +171706,8 @@
             1
           ],
           "weight": 1,
-          "out_of": 4,
-          "rarity": 0.25,
+          "out_of": 1,
+          "rarity": 1.0,
           "section": "Tertiary",
           "notes": [
             "Troll bones are only dropped during Rag and Bone Man II.",
@@ -172875,8 +172898,8 @@
             1
           ],
           "weight": 1,
-          "out_of": 4,
-          "rarity": 0.25,
+          "out_of": 1,
+          "rarity": 1.0,
           "section": "Tertiary",
           "notes": [
             "Troll bones are only dropped during Rag and Bone Man II.",
@@ -178610,8 +178633,8 @@
             1
           ],
           "weight": 1,
-          "out_of": 4,
-          "rarity": 0.25,
+          "out_of": 1,
+          "rarity": 1.0,
           "section": "Tertiary",
           "notes": [
             "Seagull wings are only dropped during Rag and Bone Man II.",
@@ -190079,8 +190102,8 @@
             1
           ],
           "weight": 1,
-          "out_of": 4,
-          "rarity": 0.25,
+          "out_of": 1,
+          "rarity": 1.0,
           "section": "Tertiary",
           "notes": [
             "Zogre bones are only dropped during Rag and Bone Man II. Rate is most probably 1/4, like all the other bones. Possibly only dropped by Skogres that drop the zombie champion scroll.",
@@ -190672,8 +190695,8 @@
             1
           ],
           "weight": 1,
-          "out_of": 4,
-          "rarity": 0.25,
+          "out_of": 1,
+          "rarity": 1.0,
           "section": "Tertiary",
           "notes": [
             "The Zogre bone is only dropped during Rag and Bone Man II.",
@@ -191390,8 +191413,8 @@
             1
           ],
           "weight": 1,
-          "out_of": 4,
-          "rarity": 0.25,
+          "out_of": 1,
+          "rarity": 1.0,
           "section": "Tertiary",
           "notes": [
             "Snake spines are only dropped by variant 1 during Rag and Bone Man II.",
@@ -191427,8 +191450,8 @@
             1
           ],
           "weight": 1,
-          "out_of": 4,
-          "rarity": 0.25,
+          "out_of": 1,
+          "rarity": 1.0,
           "section": "Tertiary",
           "notes": [
             "Snake spines are only dropped during Rag and Bone Man II.",
@@ -191464,8 +191487,8 @@
             1
           ],
           "weight": 1,
-          "out_of": 4,
-          "rarity": 0.25,
+          "out_of": 1,
+          "rarity": 1.0,
           "section": "Tertiary",
           "notes": [
             "Snake spines are only dropped during Rag and Bone Man II.",
@@ -193346,8 +193369,8 @@
             1
           ],
           "weight": 1,
-          "out_of": 4,
-          "rarity": 0.25,
+          "out_of": 1,
+          "rarity": 1.0,
           "section": "Tertiary",
           "notes": [
             "Zombie bones are only dropped during Rag and Bone Man II.",
@@ -193366,6 +193389,9 @@
           "rarity": 0.0002,
           "section": "Tertiary"
         }
+      ],
+      "unresolved_items": [
+        "Sorebones bone"
       ]
     },
     "sotetseg": {
@@ -195553,294 +195579,8 @@
       "label": "Zaros",
       "table_name": "Spiritual mage Zaros",
       "wiki_page": "Spiritual mage",
-      "main_max_roll": 128,
+      "main_max_roll": 5120,
       "entries": [
-        {
-          "item_id": 556,
-          "name": "Air rune",
-          "quantity": [
-            250,
-            250
-          ],
-          "weight": 7,
-          "out_of": 128,
-          "rarity": 0.0546875,
-          "section": "Runes"
-        },
-        {
-          "item_id": 9075,
-          "name": "Astral rune",
-          "quantity": [
-            38,
-            98
-          ],
-          "weight": 15,
-          "out_of": 128,
-          "rarity": 0.1171875,
-          "section": "Runes"
-        },
-        {
-          "item_id": 565,
-          "name": "Blood rune",
-          "quantity": [
-            25,
-            25
-          ],
-          "weight": 2,
-          "out_of": 128,
-          "rarity": 0.015625,
-          "section": "Runes"
-        },
-        {
-          "item_id": 4699,
-          "name": "Lava rune",
-          "quantity": [
-            30,
-            60
-          ],
-          "weight": 9,
-          "out_of": 128,
-          "rarity": 0.0703125,
-          "section": "Runes"
-        },
-        {
-          "item_id": 560,
-          "name": "Death rune",
-          "quantity": [
-            25,
-            25
-          ],
-          "weight": 4,
-          "out_of": 128,
-          "rarity": 0.03125,
-          "section": "Runes"
-        },
-        {
-          "item_id": 4698,
-          "name": "Mud rune",
-          "quantity": [
-            40,
-            70
-          ],
-          "weight": 7,
-          "out_of": 128,
-          "rarity": 0.0546875,
-          "section": "Runes"
-        },
-        {
-          "item_id": 4697,
-          "name": "Smoke rune",
-          "quantity": [
-            100,
-            150
-          ],
-          "weight": 2,
-          "out_of": 128,
-          "rarity": 0.015625,
-          "section": "Runes"
-        },
-        {
-          "item_id": 566,
-          "name": "Soul rune",
-          "quantity": [
-            25,
-            25
-          ],
-          "weight": 3,
-          "out_of": 128,
-          "rarity": 0.0234375,
-          "section": "Runes"
-        },
-        {
-          "item_id": 211,
-          "name": "Grimy avantoe",
-          "quantity": [
-            1,
-            1
-          ],
-          "weight": 3,
-          "out_of": 128,
-          "rarity": 0.0234375,
-          "section": "Herbs"
-        },
-        {
-          "item_id": 207,
-          "name": "Grimy ranarr weed",
-          "quantity": [
-            1,
-            1
-          ],
-          "weight": 3,
-          "out_of": 128,
-          "rarity": 0.0234375,
-          "section": "Herbs"
-        },
-        {
-          "item_id": 3051,
-          "name": "Grimy snapdragon",
-          "quantity": [
-            1,
-            1
-          ],
-          "weight": 3,
-          "out_of": 128,
-          "rarity": 0.0234375,
-          "section": "Herbs"
-        },
-        {
-          "item_id": 219,
-          "name": "Grimy torstol",
-          "quantity": [
-            1,
-            1
-          ],
-          "weight": 9,
-          "out_of": 128,
-          "rarity": 0.0703125,
-          "section": "Herbs"
-        },
-        {
-          "item_id": 995,
-          "name": "Coins",
-          "quantity": [
-            1300,
-            1337
-          ],
-          "weight": 6,
-          "out_of": 128,
-          "rarity": 0.046875,
-          "section": "Coins"
-        },
-        {
-          "item_id": 995,
-          "name": "Coins",
-          "quantity": [
-            6900,
-            6942
-          ],
-          "weight": 2,
-          "out_of": 128,
-          "rarity": 0.015625,
-          "section": "Coins"
-        },
-        {
-          "item_id": 163,
-          "name": "Super defence(3)",
-          "quantity": [
-            1,
-            1
-          ],
-          "weight": 2,
-          "out_of": 128,
-          "rarity": 0.015625,
-          "section": "Potions"
-        },
-        {
-          "item_id": 3026,
-          "name": "Super restore(3)",
-          "quantity": [
-            1,
-            1
-          ],
-          "weight": 9,
-          "out_of": 128,
-          "rarity": 0.0703125,
-          "section": "Potions"
-        },
-        {
-          "item_id": 26344,
-          "name": "Ancient brew(2)",
-          "quantity": [
-            1,
-            1
-          ],
-          "weight": 11,
-          "out_of": 128,
-          "rarity": 0.0859375,
-          "section": "Potions"
-        },
-        {
-          "item_id": 26342,
-          "name": "Ancient brew(3)",
-          "quantity": [
-            1,
-            1
-          ],
-          "weight": 4,
-          "out_of": 128,
-          "rarity": 0.03125,
-          "section": "Potions"
-        },
-        {
-          "item_id": 2361,
-          "name": "Adamantite bar",
-          "quantity": [
-            1,
-            4
-          ],
-          "weight": 8,
-          "out_of": 128,
-          "rarity": 0.0625,
-          "section": "Other",
-          "noted": true
-        },
-        {
-          "item_id": 26390,
-          "name": "Blood essence",
-          "quantity": [
-            1,
-            1
-          ],
-          "weight": 1,
-          "out_of": 128,
-          "rarity": 0.0078125,
-          "section": "Other"
-        },
-        {
-          "item_id": 453,
-          "name": "Coal",
-          "quantity": [
-            1,
-            10
-          ],
-          "weight": 8,
-          "out_of": 128,
-          "rarity": 0.0625,
-          "section": "Other",
-          "noted": true
-        },
-        {
-          "item_id": 26231,
-          "name": "Nihil shard",
-          "quantity": [
-            5,
-            9
-          ],
-          "weight": 1,
-          "out_of": 128,
-          "rarity": 0.0078125,
-          "section": "Other"
-        },
-        {
-          "item_id": 7936,
-          "name": "Pure essence",
-          "quantity": [
-            46,
-            46
-          ],
-          "weight": 8,
-          "out_of": 128,
-          "rarity": 0.0625,
-          "section": "Other",
-          "noted": true
-        },
-        {
-          "shared_table": "gem",
-          "weight": 1,
-          "out_of": 128,
-          "rarity": 0.0078125,
-          "section": "Gem drop table"
-        },
         {
           "item_id": 26225,
           "name": "Ancient ceremonial mask",
@@ -195848,11 +195588,11 @@
             1,
             1
           ],
-          "separate_roll": true,
-          "weight": 1,
-          "out_of": 640,
+          "weight": 8,
+          "out_of": 5120,
           "rarity": 0.0015625,
-          "section": "Ancient ceremonial robes"
+          "section": "Ancient ceremonial robes",
+          "published_rarity": "1/640"
         },
         {
           "item_id": 26221,
@@ -195861,11 +195601,11 @@
             1,
             1
           ],
-          "separate_roll": true,
-          "weight": 1,
-          "out_of": 640,
+          "weight": 8,
+          "out_of": 5120,
           "rarity": 0.0015625,
-          "section": "Ancient ceremonial robes"
+          "section": "Ancient ceremonial robes",
+          "published_rarity": "1/640"
         },
         {
           "item_id": 26223,
@@ -195874,11 +195614,11 @@
             1,
             1
           ],
-          "separate_roll": true,
-          "weight": 1,
-          "out_of": 640,
+          "weight": 8,
+          "out_of": 5120,
           "rarity": 0.0015625,
-          "section": "Ancient ceremonial robes"
+          "section": "Ancient ceremonial robes",
+          "published_rarity": "1/640"
         },
         {
           "item_id": 26227,
@@ -195887,11 +195627,11 @@
             1,
             1
           ],
-          "separate_roll": true,
-          "weight": 1,
-          "out_of": 640,
+          "weight": 8,
+          "out_of": 5120,
           "rarity": 0.0015625,
-          "section": "Ancient ceremonial robes"
+          "section": "Ancient ceremonial robes",
+          "published_rarity": "1/640"
         },
         {
           "item_id": 26229,
@@ -195900,11 +195640,320 @@
             1,
             1
           ],
-          "separate_roll": true,
-          "weight": 1,
-          "out_of": 640,
+          "weight": 8,
+          "out_of": 5120,
           "rarity": 0.0015625,
-          "section": "Ancient ceremonial robes"
+          "section": "Ancient ceremonial robes",
+          "published_rarity": "1/640"
+        },
+        {
+          "item_id": 556,
+          "name": "Air rune",
+          "quantity": [
+            250,
+            250
+          ],
+          "weight": 280,
+          "out_of": 5120,
+          "rarity": 0.0546875,
+          "section": "Runes",
+          "published_rarity": "7/128"
+        },
+        {
+          "item_id": 9075,
+          "name": "Astral rune",
+          "quantity": [
+            38,
+            98
+          ],
+          "weight": 600,
+          "out_of": 5120,
+          "rarity": 0.1171875,
+          "section": "Runes",
+          "published_rarity": "15/128"
+        },
+        {
+          "item_id": 565,
+          "name": "Blood rune",
+          "quantity": [
+            25,
+            25
+          ],
+          "weight": 80,
+          "out_of": 5120,
+          "rarity": 0.015625,
+          "section": "Runes",
+          "published_rarity": "2/128"
+        },
+        {
+          "item_id": 4699,
+          "name": "Lava rune",
+          "quantity": [
+            30,
+            60
+          ],
+          "weight": 360,
+          "out_of": 5120,
+          "rarity": 0.0703125,
+          "section": "Runes",
+          "published_rarity": "9/128"
+        },
+        {
+          "item_id": 560,
+          "name": "Death rune",
+          "quantity": [
+            25,
+            25
+          ],
+          "weight": 160,
+          "out_of": 5120,
+          "rarity": 0.03125,
+          "section": "Runes",
+          "published_rarity": "4/128"
+        },
+        {
+          "item_id": 4698,
+          "name": "Mud rune",
+          "quantity": [
+            40,
+            70
+          ],
+          "weight": 280,
+          "out_of": 5120,
+          "rarity": 0.0546875,
+          "section": "Runes",
+          "published_rarity": "7/128"
+        },
+        {
+          "item_id": 4697,
+          "name": "Smoke rune",
+          "quantity": [
+            100,
+            150
+          ],
+          "weight": 80,
+          "out_of": 5120,
+          "rarity": 0.015625,
+          "section": "Runes",
+          "published_rarity": "2/128"
+        },
+        {
+          "item_id": 566,
+          "name": "Soul rune",
+          "quantity": [
+            25,
+            25
+          ],
+          "weight": 120,
+          "out_of": 5120,
+          "rarity": 0.0234375,
+          "section": "Runes",
+          "published_rarity": "3/128"
+        },
+        {
+          "item_id": 211,
+          "name": "Grimy avantoe",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 125,
+          "out_of": 5120,
+          "rarity": 0.0244141,
+          "section": "Herbs",
+          "published_rarity": "3.125/128"
+        },
+        {
+          "item_id": 207,
+          "name": "Grimy ranarr weed",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 100,
+          "out_of": 5120,
+          "rarity": 0.0195312,
+          "section": "Herbs",
+          "published_rarity": "2.5/128"
+        },
+        {
+          "item_id": 3051,
+          "name": "Grimy snapdragon",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 100,
+          "out_of": 5120,
+          "rarity": 0.0195312,
+          "section": "Herbs",
+          "published_rarity": "2.5/128"
+        },
+        {
+          "item_id": 219,
+          "name": "Grimy torstol",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 355,
+          "out_of": 5120,
+          "rarity": 0.0693359,
+          "section": "Herbs",
+          "published_rarity": "8.875/128"
+        },
+        {
+          "item_id": 995,
+          "name": "Coins",
+          "quantity": [
+            1300,
+            1337
+          ],
+          "weight": 240,
+          "out_of": 5120,
+          "rarity": 0.046875,
+          "section": "Coins",
+          "published_rarity": "6/128"
+        },
+        {
+          "item_id": 995,
+          "name": "Coins",
+          "quantity": [
+            6900,
+            6942
+          ],
+          "weight": 80,
+          "out_of": 5120,
+          "rarity": 0.015625,
+          "section": "Coins",
+          "published_rarity": "2/128"
+        },
+        {
+          "item_id": 163,
+          "name": "Super defence(3)",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 80,
+          "out_of": 5120,
+          "rarity": 0.015625,
+          "section": "Potions",
+          "published_rarity": "2/128"
+        },
+        {
+          "item_id": 3026,
+          "name": "Super restore(3)",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 360,
+          "out_of": 5120,
+          "rarity": 0.0703125,
+          "section": "Potions",
+          "published_rarity": "9/128"
+        },
+        {
+          "item_id": 26344,
+          "name": "Ancient brew(2)",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 440,
+          "out_of": 5120,
+          "rarity": 0.0859375,
+          "section": "Potions",
+          "published_rarity": "11/128"
+        },
+        {
+          "item_id": 26342,
+          "name": "Ancient brew(3)",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 160,
+          "out_of": 5120,
+          "rarity": 0.03125,
+          "section": "Potions",
+          "published_rarity": "4/128"
+        },
+        {
+          "item_id": 2361,
+          "name": "Adamantite bar",
+          "quantity": [
+            1,
+            4
+          ],
+          "weight": 320,
+          "out_of": 5120,
+          "rarity": 0.0625,
+          "section": "Other",
+          "noted": true,
+          "published_rarity": "8/128"
+        },
+        {
+          "item_id": 26390,
+          "name": "Blood essence",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 40,
+          "out_of": 5120,
+          "rarity": 0.0078125,
+          "section": "Other",
+          "published_rarity": "1/128"
+        },
+        {
+          "item_id": 453,
+          "name": "Coal",
+          "quantity": [
+            1,
+            10
+          ],
+          "weight": 320,
+          "out_of": 5120,
+          "rarity": 0.0625,
+          "section": "Other",
+          "noted": true,
+          "published_rarity": "8/128"
+        },
+        {
+          "item_id": 26231,
+          "name": "Nihil shard",
+          "quantity": [
+            5,
+            9
+          ],
+          "weight": 40,
+          "out_of": 5120,
+          "rarity": 0.0078125,
+          "section": "Other",
+          "published_rarity": "1/128"
+        },
+        {
+          "item_id": 7936,
+          "name": "Pure essence",
+          "quantity": [
+            46,
+            46
+          ],
+          "weight": 320,
+          "out_of": 5120,
+          "rarity": 0.0625,
+          "section": "Other",
+          "noted": true,
+          "published_rarity": "8/128"
+        },
+        {
+          "shared_table": "gem",
+          "weight": 40,
+          "out_of": 5120,
+          "rarity": 0.0078125,
+          "section": "Gem drop table"
         }
       ],
       "tertiary": [
@@ -196263,266 +196312,8 @@
       "label": "Zaros",
       "table_name": "Spiritual ranger Zaros",
       "wiki_page": "Spiritual ranger",
-      "main_max_roll": 128,
+      "main_max_roll": 640,
       "entries": [
-        {
-          "item_id": 9143,
-          "name": "Adamant bolts",
-          "quantity": [
-            15,
-            15
-          ],
-          "weight": 7,
-          "out_of": 128,
-          "rarity": 0.0546875,
-          "section": "Runes and ammunition"
-        },
-        {
-          "item_id": 562,
-          "name": "Chaos rune",
-          "quantity": [
-            1,
-            1
-          ],
-          "weight": 3,
-          "out_of": 128,
-          "rarity": 0.0234375,
-          "section": "Runes and ammunition"
-        },
-        {
-          "item_id": 561,
-          "name": "Nature rune",
-          "quantity": [
-            1,
-            1
-          ],
-          "weight": 4,
-          "out_of": 128,
-          "rarity": 0.03125,
-          "section": "Runes and ammunition"
-        },
-        {
-          "item_id": 892,
-          "name": "Rune arrow",
-          "quantity": [
-            12,
-            12
-          ],
-          "weight": 2,
-          "out_of": 128,
-          "rarity": 0.015625,
-          "section": "Runes and ammunition"
-        },
-        {
-          "item_id": 892,
-          "name": "Rune arrow",
-          "quantity": [
-            50,
-            50
-          ],
-          "weight": 2,
-          "out_of": 128,
-          "rarity": 0.015625,
-          "section": "Runes and ammunition"
-        },
-        {
-          "item_id": 995,
-          "name": "Coins",
-          "quantity": [
-            1,
-            1
-          ],
-          "weight": 2,
-          "out_of": 128,
-          "rarity": 0.015625,
-          "section": "Coins"
-        },
-        {
-          "item_id": 995,
-          "name": "Coins",
-          "quantity": [
-            500,
-            500
-          ],
-          "weight": 9,
-          "out_of": 128,
-          "rarity": 0.0703125,
-          "section": "Coins"
-        },
-        {
-          "item_id": 995,
-          "name": "Coins",
-          "quantity": [
-            1300,
-            1337
-          ],
-          "weight": 6,
-          "out_of": 128,
-          "rarity": 0.046875,
-          "section": "Coins"
-        },
-        {
-          "item_id": 141,
-          "name": "Prayer potion(2)",
-          "quantity": [
-            1,
-            1
-          ],
-          "weight": 9,
-          "out_of": 128,
-          "rarity": 0.0703125,
-          "section": "Potions"
-        },
-        {
-          "item_id": 171,
-          "name": "Ranging potion(2)",
-          "quantity": [
-            1,
-            1
-          ],
-          "weight": 11,
-          "out_of": 128,
-          "rarity": 0.0859375,
-          "section": "Potions"
-        },
-        {
-          "item_id": 167,
-          "name": "Super defence(1)",
-          "quantity": [
-            1,
-            1
-          ],
-          "weight": 2,
-          "out_of": 128,
-          "rarity": 0.015625,
-          "section": "Potions"
-        },
-        {
-          "item_id": 2361,
-          "name": "Adamantite bar",
-          "quantity": [
-            1,
-            4
-          ],
-          "weight": 8,
-          "out_of": 128,
-          "rarity": 0.0625,
-          "section": "Other",
-          "noted": true
-        },
-        {
-          "item_id": 243,
-          "name": "Blue dragon scale",
-          "quantity": [
-            2,
-            2
-          ],
-          "weight": 7,
-          "out_of": 128,
-          "rarity": 0.0546875,
-          "section": "Other",
-          "noted": true
-        },
-        {
-          "item_id": 453,
-          "name": "Coal",
-          "quantity": [
-            1,
-            10
-          ],
-          "weight": 8,
-          "out_of": 128,
-          "rarity": 0.0625,
-          "section": "Other",
-          "noted": true
-        },
-        {
-          "item_id": 1135,
-          "name": "Green d'hide body",
-          "quantity": [
-            1,
-            1
-          ],
-          "weight": 7,
-          "out_of": 128,
-          "rarity": 0.0546875,
-          "section": "Other"
-        },
-        {
-          "item_id": 1299,
-          "name": "Mithril longsword",
-          "quantity": [
-            1,
-            1
-          ],
-          "weight": 15,
-          "out_of": 128,
-          "rarity": 0.1171875,
-          "section": "Other"
-        },
-        {
-          "item_id": 26231,
-          "name": "Nihil shard",
-          "quantity": [
-            2,
-            7
-          ],
-          "weight": 1,
-          "out_of": 128,
-          "rarity": 0.0078125,
-          "section": "Other"
-        },
-        {
-          "item_id": 7936,
-          "name": "Pure essence",
-          "quantity": [
-            23,
-            23
-          ],
-          "weight": 8,
-          "out_of": 128,
-          "rarity": 0.0625,
-          "section": "Other",
-          "noted": true
-        },
-        {
-          "item_id": 1617,
-          "name": "Uncut diamond",
-          "quantity": [
-            1,
-            1
-          ],
-          "weight": 4,
-          "out_of": 128,
-          "rarity": 0.03125,
-          "section": "Other"
-        },
-        {
-          "item_id": 385,
-          "name": "Shark",
-          "quantity": [
-            1,
-            1
-          ],
-          "weight": 1,
-          "out_of": 128,
-          "rarity": 0.0078125,
-          "section": "Other"
-        },
-        {
-          "shared_table": "gem",
-          "weight": 1,
-          "out_of": 128,
-          "rarity": 0.0078125,
-          "section": "Gem drop table"
-        },
-        {
-          "shared_table": "usefulHerb",
-          "weight": 10,
-          "out_of": 128,
-          "rarity": 0.078125,
-          "section": "Herbs"
-        },
         {
           "item_id": 26225,
           "name": "Ancient ceremonial mask",
@@ -196530,11 +196321,11 @@
             1,
             1
           ],
-          "separate_roll": true,
           "weight": 1,
           "out_of": 640,
           "rarity": 0.0015625,
-          "section": "Ancient ceremonial robes"
+          "section": "Ancient ceremonial robes",
+          "published_rarity": "1/640"
         },
         {
           "item_id": 26221,
@@ -196543,11 +196334,11 @@
             1,
             1
           ],
-          "separate_roll": true,
           "weight": 1,
           "out_of": 640,
           "rarity": 0.0015625,
-          "section": "Ancient ceremonial robes"
+          "section": "Ancient ceremonial robes",
+          "published_rarity": "1/640"
         },
         {
           "item_id": 26223,
@@ -196556,11 +196347,11 @@
             1,
             1
           ],
-          "separate_roll": true,
           "weight": 1,
           "out_of": 640,
           "rarity": 0.0015625,
-          "section": "Ancient ceremonial robes"
+          "section": "Ancient ceremonial robes",
+          "published_rarity": "1/640"
         },
         {
           "item_id": 26227,
@@ -196569,11 +196360,11 @@
             1,
             1
           ],
-          "separate_roll": true,
           "weight": 1,
           "out_of": 640,
           "rarity": 0.0015625,
-          "section": "Ancient ceremonial robes"
+          "section": "Ancient ceremonial robes",
+          "published_rarity": "1/640"
         },
         {
           "item_id": 26229,
@@ -196582,11 +196373,289 @@
             1,
             1
           ],
-          "separate_roll": true,
           "weight": 1,
           "out_of": 640,
           "rarity": 0.0015625,
-          "section": "Ancient ceremonial robes"
+          "section": "Ancient ceremonial robes",
+          "published_rarity": "1/640"
+        },
+        {
+          "item_id": 9143,
+          "name": "Adamant bolts",
+          "quantity": [
+            15,
+            15
+          ],
+          "weight": 35,
+          "out_of": 640,
+          "rarity": 0.0546875,
+          "section": "Runes and ammunition",
+          "published_rarity": "7/128"
+        },
+        {
+          "item_id": 562,
+          "name": "Chaos rune",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 15,
+          "out_of": 640,
+          "rarity": 0.0234375,
+          "section": "Runes and ammunition",
+          "published_rarity": "3/128"
+        },
+        {
+          "item_id": 561,
+          "name": "Nature rune",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 20,
+          "out_of": 640,
+          "rarity": 0.03125,
+          "section": "Runes and ammunition",
+          "published_rarity": "4/128"
+        },
+        {
+          "item_id": 892,
+          "name": "Rune arrow",
+          "quantity": [
+            12,
+            12
+          ],
+          "weight": 10,
+          "out_of": 640,
+          "rarity": 0.015625,
+          "section": "Runes and ammunition",
+          "published_rarity": "2/128"
+        },
+        {
+          "item_id": 892,
+          "name": "Rune arrow",
+          "quantity": [
+            50,
+            50
+          ],
+          "weight": 10,
+          "out_of": 640,
+          "rarity": 0.015625,
+          "section": "Runes and ammunition",
+          "published_rarity": "2/128"
+        },
+        {
+          "item_id": 995,
+          "name": "Coins",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 10,
+          "out_of": 640,
+          "rarity": 0.015625,
+          "section": "Coins",
+          "published_rarity": "2/128"
+        },
+        {
+          "item_id": 995,
+          "name": "Coins",
+          "quantity": [
+            500,
+            500
+          ],
+          "weight": 45,
+          "out_of": 640,
+          "rarity": 0.0703125,
+          "section": "Coins",
+          "published_rarity": "9/128"
+        },
+        {
+          "item_id": 995,
+          "name": "Coins",
+          "quantity": [
+            1300,
+            1337
+          ],
+          "weight": 30,
+          "out_of": 640,
+          "rarity": 0.046875,
+          "section": "Coins",
+          "published_rarity": "6/128"
+        },
+        {
+          "item_id": 141,
+          "name": "Prayer potion(2)",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 45,
+          "out_of": 640,
+          "rarity": 0.0703125,
+          "section": "Potions",
+          "published_rarity": "9/128"
+        },
+        {
+          "item_id": 171,
+          "name": "Ranging potion(2)",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 55,
+          "out_of": 640,
+          "rarity": 0.0859375,
+          "section": "Potions",
+          "published_rarity": "11/128"
+        },
+        {
+          "item_id": 167,
+          "name": "Super defence(1)",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 10,
+          "out_of": 640,
+          "rarity": 0.015625,
+          "section": "Potions",
+          "published_rarity": "2/128"
+        },
+        {
+          "item_id": 2361,
+          "name": "Adamantite bar",
+          "quantity": [
+            1,
+            4
+          ],
+          "weight": 40,
+          "out_of": 640,
+          "rarity": 0.0625,
+          "section": "Other",
+          "noted": true,
+          "published_rarity": "8/128"
+        },
+        {
+          "item_id": 243,
+          "name": "Blue dragon scale",
+          "quantity": [
+            2,
+            2
+          ],
+          "weight": 35,
+          "out_of": 640,
+          "rarity": 0.0546875,
+          "section": "Other",
+          "noted": true,
+          "published_rarity": "7/128"
+        },
+        {
+          "item_id": 453,
+          "name": "Coal",
+          "quantity": [
+            1,
+            10
+          ],
+          "weight": 40,
+          "out_of": 640,
+          "rarity": 0.0625,
+          "section": "Other",
+          "noted": true,
+          "published_rarity": "8/128"
+        },
+        {
+          "item_id": 1135,
+          "name": "Green d'hide body",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 35,
+          "out_of": 640,
+          "rarity": 0.0546875,
+          "section": "Other",
+          "published_rarity": "7/128"
+        },
+        {
+          "item_id": 1299,
+          "name": "Mithril longsword",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 75,
+          "out_of": 640,
+          "rarity": 0.1171875,
+          "section": "Other",
+          "published_rarity": "15/128"
+        },
+        {
+          "item_id": 26231,
+          "name": "Nihil shard",
+          "quantity": [
+            2,
+            7
+          ],
+          "weight": 5,
+          "out_of": 640,
+          "rarity": 0.0078125,
+          "section": "Other",
+          "published_rarity": "1/128"
+        },
+        {
+          "item_id": 7936,
+          "name": "Pure essence",
+          "quantity": [
+            23,
+            23
+          ],
+          "weight": 40,
+          "out_of": 640,
+          "rarity": 0.0625,
+          "section": "Other",
+          "noted": true,
+          "published_rarity": "8/128"
+        },
+        {
+          "item_id": 1617,
+          "name": "Uncut diamond",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 20,
+          "out_of": 640,
+          "rarity": 0.03125,
+          "section": "Other",
+          "published_rarity": "4/128"
+        },
+        {
+          "item_id": 385,
+          "name": "Shark",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 5,
+          "out_of": 640,
+          "rarity": 0.0078125,
+          "section": "Other",
+          "published_rarity": "1/128"
+        },
+        {
+          "shared_table": "gem",
+          "weight": 5,
+          "out_of": 640,
+          "rarity": 0.0078125,
+          "section": "Gem drop table"
+        },
+        {
+          "shared_table": "usefulHerb",
+          "weight": 50,
+          "out_of": 640,
+          "rarity": 0.078125,
+          "section": "Herbs"
         }
       ],
       "tertiary": [
@@ -198854,8 +198923,8 @@
             1
           ],
           "weight": 1,
-          "out_of": 4,
-          "rarity": 0.25,
+          "out_of": 1,
+          "rarity": 1.0,
           "section": "Tertiary",
           "notes": [
             "Troll bones are only dropped during Rag and Bone Man II.",
@@ -203381,8 +203450,8 @@
             1
           ],
           "weight": 1,
-          "out_of": 4,
-          "rarity": 0.25,
+          "out_of": 1,
+          "rarity": 1.0,
           "section": "Tertiary",
           "notes": [
             "Terrorbird wings are only dropped during Rag and Bone Man II.",
@@ -205658,8 +205727,8 @@
             1
           ],
           "weight": 1,
-          "out_of": 4,
-          "rarity": 0.25,
+          "out_of": 1,
+          "rarity": 1.0,
           "section": "Tertiary",
           "notes": [
             "Troll bones are only dropped during Rag and Bone Man II.",
@@ -205684,6 +205753,29 @@
           "always": true,
           "rarity_raw": "Always",
           "section": "100%"
+        }
+      ],
+      "tertiary": []
+    },
+    "the_smorks": {
+      "table_id": "the_smorks",
+      "label": "Drops",
+      "table_name": "The Smorks Drops",
+      "wiki_page": "The Smorks",
+      "entries": [
+        {
+          "item_id": 526,
+          "name": "Bones",
+          "quantity": [
+            1,
+            1
+          ],
+          "always": true,
+          "rarity_raw": "Always",
+          "section": "100%",
+          "notes": [
+            "Bones are only dropped for the MVP in the fight, and only if the Smorks are defeated after Bork was."
+          ]
         }
       ],
       "tertiary": []
@@ -208315,8 +208407,8 @@
             1
           ],
           "weight": 1,
-          "out_of": 4,
-          "rarity": 0.25,
+          "out_of": 1,
+          "rarity": 1.0,
           "section": "Tertiary",
           "notes": [
             "Troll bones are only dropped during Rag and Bone Man II.",
@@ -211833,8 +211925,8 @@
             1
           ],
           "weight": 1,
-          "out_of": 4,
-          "rarity": 0.25,
+          "out_of": 1,
+          "rarity": 1.0,
           "section": "Tertiary",
           "notes": [
             "Troll bones are only dropped during Rag and Bone Man II.",
@@ -212989,8 +213081,8 @@
             1
           ],
           "weight": 1,
-          "out_of": 4,
-          "rarity": 0.25,
+          "out_of": 1,
+          "rarity": 1.0,
           "section": "Tertiary",
           "notes": [
             "Troll bones are only dropped during Rag and Bone Man II.",
@@ -214671,8 +214763,8 @@
             1
           ],
           "weight": 1,
-          "out_of": 4,
-          "rarity": 0.25,
+          "out_of": 1,
+          "rarity": 1.0,
           "section": "Tertiary",
           "notes": [
             "Undead cow ribs are only dropped during Rag and Bone Man II.",
@@ -221466,8 +221558,8 @@
             1
           ],
           "weight": 1,
-          "out_of": 4,
-          "rarity": 0.25,
+          "out_of": 1,
+          "rarity": 1.0,
           "section": "Tertiary",
           "notes": [
             "Vulture wings are only dropped during Rag and Bone Man II.",
@@ -223305,8 +223397,8 @@
             1
           ],
           "weight": 1,
-          "out_of": 4,
-          "rarity": 0.25,
+          "out_of": 1,
+          "rarity": 1.0,
           "section": "Tertiary",
           "notes": [
             "Terrorbird wings are only dropped during Rag and Bone Man II.",
@@ -225022,8 +225114,8 @@
             1
           ],
           "weight": 1,
-          "out_of": 4,
-          "rarity": 0.25,
+          "out_of": 1,
+          "rarity": 1.0,
           "section": "Tertiary",
           "notes": [
             "Werewolf bones are only dropped during Rag and Bone Man II.",
@@ -226530,8 +226622,8 @@
             1
           ],
           "weight": 1,
-          "out_of": 4,
-          "rarity": 0.25,
+          "out_of": 1,
+          "rarity": 1.0,
           "section": "Tertiary",
           "notes": [
             "Wolf bones are only dropped during Rag and Bone Man II.",
@@ -227268,8 +227360,8 @@
             1
           ],
           "weight": 1,
-          "out_of": 4,
-          "rarity": 0.25,
+          "out_of": 1,
+          "rarity": 1.0,
           "section": "Tertiary",
           "notes": [
             "The wolf bone is only dropped during Rag and Bone Man II.",
@@ -228015,6 +228107,29 @@
           "rarity_raw": "Always",
           "notes": [
             "No longer dropped after reading the book."
+          ]
+        }
+      ],
+      "tertiary": []
+    },
+    "xarth": {
+      "table_id": "xarth",
+      "label": "Drops",
+      "table_name": "Xarth Drops",
+      "wiki_page": "Xarth",
+      "entries": [
+        {
+          "item_id": 25778,
+          "name": "Infernal ashes",
+          "quantity": [
+            1,
+            1
+          ],
+          "always": true,
+          "rarity_raw": "Always",
+          "section": "100%",
+          "notes": [
+            "Infernal ashes are only dropped for the MVP in the fight."
           ]
         }
       ],
@@ -231333,8 +231448,8 @@
             1
           ],
           "weight": 1,
-          "out_of": 4,
-          "rarity": 0.25,
+          "out_of": 1,
+          "rarity": 1.0,
           "section": "Tertiary",
           "notes": [
             "The Zogre bone is only dropped during Rag and Bone Man II.",
@@ -232018,8 +232133,8 @@
             1
           ],
           "weight": 1,
-          "out_of": 4,
-          "rarity": 0.25,
+          "out_of": 1,
+          "rarity": 1.0,
           "section": "Tertiary",
           "notes": [
             "Zombie bones are only dropped during Rag and Bone Man II.",
@@ -232067,8 +232182,8 @@
             1
           ],
           "weight": 1,
-          "out_of": 4,
-          "rarity": 0.25,
+          "out_of": 1,
+          "rarity": 1.0,
           "section": "Tertiary",
           "notes": [
             "Zombie bones are only dropped during Rag and Bone Man II.",
@@ -232355,8 +232470,8 @@
             1
           ],
           "weight": 1,
-          "out_of": 4,
-          "rarity": 0.25,
+          "out_of": 1,
+          "rarity": 1.0,
           "section": "Tertiary",
           "notes": [
             "Zombie bones are only dropped during Rag and Bone Man II.",
@@ -232537,8 +232652,8 @@
             1
           ],
           "weight": 1,
-          "out_of": 4,
-          "rarity": 0.25,
+          "out_of": 1,
+          "rarity": 1.0,
           "section": "Tertiary",
           "notes": [
             "Zombie bones are only dropped during Rag and Bone Man II.",
@@ -232822,8 +232937,8 @@
             1
           ],
           "weight": 1,
-          "out_of": 4,
-          "rarity": 0.25,
+          "out_of": 1,
+          "rarity": 1.0,
           "section": "Tertiary",
           "notes": [
             "Zombie bones are only dropped during Rag and Bone Man II.",
@@ -232885,8 +233000,8 @@
             1
           ],
           "weight": 1,
-          "out_of": 4,
-          "rarity": 0.25,
+          "out_of": 1,
+          "rarity": 1.0,
           "section": "Tertiary",
           "notes": [
             "Zombie bones are only dropped during Rag and Bone Man II.",
@@ -233270,8 +233385,8 @@
             1
           ],
           "weight": 1,
-          "out_of": 4,
-          "rarity": 0.25,
+          "out_of": 1,
+          "rarity": 1.0,
           "section": "Tertiary",
           "notes": [
             "Zombie bones are only dropped during Rag and Bone Man II.",
@@ -233655,8 +233770,8 @@
             1
           ],
           "weight": 1,
-          "out_of": 4,
-          "rarity": 0.25,
+          "out_of": 1,
+          "rarity": 1.0,
           "section": "Tertiary",
           "notes": [
             "Zombie bones are only dropped during Rag and Bone Man II.",
@@ -233947,8 +234062,8 @@
             1
           ],
           "weight": 1,
-          "out_of": 4,
-          "rarity": 0.25,
+          "out_of": 1,
+          "rarity": 1.0,
           "section": "Tertiary",
           "notes": [
             "Zombie bones are only dropped during Rag and Bone Man II.",
@@ -235370,8 +235485,8 @@
             1
           ],
           "weight": 1,
-          "out_of": 4,
-          "rarity": 0.25,
+          "out_of": 1,
+          "rarity": 1.0,
           "section": "Tertiary",
           "notes": [
             "Zombie bones are only dropped during Rag and Bone Man II.",
@@ -235886,8 +236001,8 @@
             1
           ],
           "weight": 1,
-          "out_of": 4,
-          "rarity": 0.25,
+          "out_of": 1,
+          "rarity": 1.0,
           "section": "Tertiary",
           "notes": [
             "Zombie bones are only dropped during Rag and Bone Man II.",
@@ -236395,8 +236510,8 @@
             1
           ],
           "weight": 1,
-          "out_of": 4,
-          "rarity": 0.25,
+          "out_of": 1,
+          "rarity": 1.0,
           "section": "Tertiary",
           "notes": [
             "Zombie bones are only dropped during Rag and Bone Man II.",
@@ -236444,8 +236559,8 @@
             1
           ],
           "weight": 1,
-          "out_of": 4,
-          "rarity": 0.25,
+          "out_of": 1,
+          "rarity": 1.0,
           "section": "Tertiary",
           "notes": [
             "Zombie bones are only dropped during Rag and Bone Man II.",
@@ -236781,8 +236896,8 @@
             1
           ],
           "weight": 1,
-          "out_of": 4,
-          "rarity": 0.25,
+          "out_of": 1,
+          "rarity": 1.0,
           "section": "Tertiary",
           "notes": [
             "Zombie bones are only dropped during Rag and Bone Man II.",
@@ -236845,8 +236960,8 @@
             1
           ],
           "weight": 1,
-          "out_of": 4,
-          "rarity": 0.25,
+          "out_of": 1,
+          "rarity": 1.0,
           "section": "Tertiary",
           "notes": [
             "Zombie bones are only dropped during Rag and Bone Man II.",
@@ -238323,6 +238438,15 @@
     },
     "52": {
       "npc_id": 52,
+      "name": "Zombie",
+      "cache_name": "Zombie",
+      "wiki_page": "Zombie",
+      "tables": [
+        "zombie_drop_table24"
+      ]
+    },
+    "53": {
+      "npc_id": 53,
       "name": "Zombie",
       "cache_name": "Zombie",
       "wiki_page": "Zombie",
@@ -266778,6 +266902,40 @@
         "outlaw_aruff_situation"
       ]
     },
+    "16640": {
+      "npc_id": 16640,
+      "name": "Bork",
+      "cache_name": "Bork",
+      "wiki_page": "Bork",
+      "tables": [
+        "bork"
+      ]
+    },
+    "16641": {
+      "npc_id": 16641,
+      "name": "The Smorks",
+      "cache_name": "The Smorks",
+      "wiki_page": "The Smorks",
+      "tables": [
+        "the_smorks"
+      ]
+    },
+    "16657": {
+      "npc_id": 16657,
+      "name": "Archive Guardian",
+      "wiki_page": "Archive Guardian",
+      "tables": [
+        "archive_guardian"
+      ]
+    },
+    "16658": {
+      "npc_id": 16658,
+      "name": "Archive Guardian",
+      "wiki_page": "Archive Guardian",
+      "tables": [
+        "archive_guardian"
+      ]
+    },
     "16659": {
       "npc_id": 16659,
       "name": "Archive Guardian",
@@ -266785,6 +266943,24 @@
       "wiki_page": "Archive Guardian",
       "tables": [
         "archive_guardian"
+      ]
+    },
+    "16660": {
+      "npc_id": 16660,
+      "name": "Archive Guardian",
+      "cache_name": "Archive Guardian",
+      "wiki_page": "Archive Guardian",
+      "tables": [
+        "archive_guardian"
+      ]
+    },
+    "16684": {
+      "npc_id": 16684,
+      "name": "Xarth",
+      "cache_name": "Xarth",
+      "wiki_page": "Xarth",
+      "tables": [
+        "xarth"
       ]
     },
     "16835": {

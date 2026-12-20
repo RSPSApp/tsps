@@ -1,6 +1,10 @@
-const { Anim } = require("../Constants.Agility");
 const { ShortcutAnim, between } = require("./Builders.Agility");
 const { hideSideTabs, restoreSideTabs } = require("../../../quests/QuestScenes");
+
+/** The Dorgesh-Kaan mine tunnel's rocks dug (lost_tribe_hole_2_dug), and the squeeze through it (human_pipesqueeze, human_pipeunsqueeze). */
+const HOLE_DUG_VARBIT = 538;
+const SQUEEZE_IN = 746;
+const SQUEEZE_OUT = 748;
 
 /**
  * The River Lum's broken raft, between Lumbridge and Al Kharid (Wiki: Broken Raft). As captured, both ways
@@ -193,6 +197,22 @@ function fromRaft(pos, grapple) {
   return [...walk, { faceDir: way }, { run: (context) => tabs(context.player, true) }, ...steps.slice(secondShot)];
 }
 
+/**
+ * A league character can't cross to a bank in an area it hasn't unlocked: the league's border would stop it mid-river.
+ * Ours, unrecorded. The areas are the league's answers ("league:area-at", "league:areas"); unanswered, both banks are open.
+ */
+function farBankLocked({ player, pos, api }) {
+  // From a bank, the far one; from the raft or the water, the one fromRaft makes for.
+  const west = onRaft(pos) ? (inWater(pos) ? pos.x <= 3251 : pos.x < RAFT_EAST[0]) : pos.x >= RAFT_EAST[0];
+  const [x, y] = west ? [3246, 3179] : [3259, 3179];
+  const at = { player, x, y, area: null };
+  api.emitCustomEvent("league:area-at", at);
+  if (at.area === null || at.area === undefined) return null;
+  const areas = { player, unlocked: null };
+  api.emitCustomEvent("league:areas", areas);
+  return Array.isArray(areas.unlocked) && !areas.unlocked.includes(at.area) ? "You haven't unlocked that area yet." : null;
+}
+
 /** Misthalin shortcut scripts (agility-shortcuts.json). */
 module.exports = {
   /** The Broken Raft across the River Lum, either way, from the bank tile nearer the player (see above). */
@@ -203,6 +223,7 @@ module.exports = {
     });
     return {
       ...crossing,
+      precondition: farBankLocked,
       route: (context) => (onRaft(context.pos) ? [context.pos.x, context.pos.y, context.pos.z] : crossing.route(context)),
       steps: (context) => (onRaft(context.pos) ? fromRaft(context.pos, grapple) : crossing.steps(context)),
       // A crossing cut short (a death on the way) gives the side tabs back; a logout rebuilds them on login.
@@ -210,11 +231,23 @@ module.exports = {
     };
   },
 
-  /** Lumbridge castle basement: crawl through the hole, away from the player's side. */
+  /**
+   * The Dorgesh-Kaan mine's blocked tunnel south of Kazgar: shut by rocks until it is dug with a pickaxe (varbit 538, set
+   * by The Lost Tribe's handler), then squeezed through. Captured (recording 1002637, ticks 2614-2629): the rocks' message
+   * box; the message at the click, the squeeze a tick later and the player out the other side the tick after.
+   */
   lumbridgeBasementHole: () => ({
+    precondition: ({ player }) => (player.getPacketSender().getVarbit(HOLE_DUG_VARBIT) === 1 ? null : { mesbox: "The tunnel is blocked with rocks." }),
     steps: ({ pos, obj }) => {
       const north = pos.y <= obj.y;
-      return [{ move: [obj.x, north ? obj.y + 3 : obj.y - 1], anim: Anim.SQUEEZE_PIPE, speed: [0, 90], ticks: 2 }];
+      return [
+        { msg: "You squeeze through the hole." },
+        { wait: 1 },
+        { anim: SQUEEZE_IN },
+        { wait: 1 },
+        { tele: [obj.x, north ? obj.y + 3 : obj.y - 1] },
+        { anim: SQUEEZE_OUT },
+      ];
     },
   }),
 

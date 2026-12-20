@@ -160,7 +160,7 @@ public final class BridgeEngine implements AutoCloseable {
       }
       JsonObject snapshot = req.getAsJsonObject("snapshot");
       if (s == null || !s.key.equals(key) || !s.variant.equals(variant)) {
-        if (s != null) s.stop();
+        if (s != null) s.dispose();
         s = new Session(key, variant, snapshot);
         s.caller = caller;
         sessions.put(id, s);
@@ -188,7 +188,7 @@ public final class BridgeEngine implements AutoCloseable {
         if (changed && s.helper.getCurrentStep() == null && s.helper.isCompleted()
             || s.helper.hasQuestStateBecomeFinished()) {
           sessions.remove(id);
-          s.stop();
+          s.dispose();
           result.add("pluginMessages", s.drainPluginMessages());
           result.addProperty("status", "closed");
           return result;
@@ -304,7 +304,7 @@ public final class BridgeEngine implements AutoCloseable {
       Session s = it.next();
       if (now - s.lastUsed < idleMs) continue;
       it.remove();
-      s.stop();
+      s.dispose();
       expired++;
     }
     return expired;
@@ -313,13 +313,13 @@ public final class BridgeEngine implements AutoCloseable {
   public synchronized boolean closeSession(String session) {
     Session s = sessions.remove(session);
     if (s == null) return false;
-    s.stop();
+    s.dispose();
     return true;
   }
 
   @Override
   public synchronized void close() {
-    for (Session s : sessions.values()) s.stop();
+    for (Session s : sessions.values()) s.dispose();
     sessions.clear();
   }
 
@@ -546,6 +546,15 @@ public final class BridgeEngine implements AutoCloseable {
         services.bus.unregister(helper);
       }
       services.callbacks.clear();
+    }
+
+    /** Stops a session that is being dropped, and lets the JVM collect it. */
+    void dispose() {
+      try {
+        stop();
+      } finally {
+        services.releaseMocks();
+      }
     }
 
     void event(JsonObject e) {

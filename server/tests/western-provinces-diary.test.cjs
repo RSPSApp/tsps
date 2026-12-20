@@ -31,6 +31,8 @@ const reset = () => { events.length = 0; };
 
 function player(at = [2500, 3500, 0], extra = {}) {
   let location = new core.Location(...at);
+  const attributes = new Map();
+  const messages = [];
   const who = {
     isRegistered: () => true,
     getHitpoints: () => 99,
@@ -38,10 +40,16 @@ function player(at = [2500, 3500, 0], extra = {}) {
     getLocation: () => location,
     moveTo: (next) => { location = next; },
     getEquipment: () => ({ getItems: () => [], get: () => new core.Item(-1, 0) }),
+    getAttribute: (key) => attributes.get(key),
+    setAttribute: (key, value) => attributes.set(key, value),
+    sendMessage: (message) => messages.push(String(message)),
+    messages,
     ...extra,
   };
   return who;
 }
+
+const stageMessage = (stage) => `<col=0040ff>Achievement Diary Stage Task - Current stage: ${stage}.</col>`;
 
 const objectAt = (x, y, z, name) => ({ getLocation: () => new core.Location(x, y, z), getDefinition: () => ({ getName: () => name }) });
 const npcAt = (x, y, z, name) => ({ getLocation: () => new core.Location(x, y, z), getDefinition: () => ({ getName: () => name }) });
@@ -196,8 +204,10 @@ test('bass is credited on Ape Atoll; monkfish needs the Piscatoris catch and coo
 
   const cook = player([2320, 3700]);
   fire('fishing:success', { player: cook, itemId: ids.RAW_MONKFISH });
+  assert.deepEqual(cook.messages, [stageMessage(1)], 'catching the Piscatoris monkfish is stage 1');
   fire('cooking:success', { player: cook, itemId: ids.MONKFISH });
   assert.deepEqual(tasks(), [T.monkfishPiscatoris]);
+  assert.deepEqual(cook.messages.filter((message) => message.includes('Achievement Diary Stage Task')), [stageMessage(1)]);
   reset();
   const cold = player([2320, 3700]);
   fire('cooking:success', { player: cold, itemId: ids.MONKFISH });
@@ -212,10 +222,12 @@ test('teak and mahogany need the Ape Atoll chop before the burn', () => {
   assert.deepEqual(tasks(), [], 'brought-in logs alone');
   fire('woodcutting:success', { player: who, logId: ids.TEAK_LOGS });
   fire('woodcutting:success', { player: who, logId: ids.MAHOGANY_LOGS });
+  assert.deepEqual(who.messages, [stageMessage(1), stageMessage(1)], 'each Ape Atoll chop is stage 1');
   fire('firemaking:success', { player: who, itemId: ids.MAHOGANY_LOGS });
   assert.deepEqual(tasks(), [T.mahoganyApeAtoll]);
   fire('firemaking:success', { player: who, itemId: ids.TEAK_LOGS });
   assert.deepEqual(tasks(), [T.mahoganyApeAtoll, T.teakApeAtoll]);
+  assert.equal(who.messages.filter((message) => message.includes('Achievement Diary Stage Task')).length, 2);
 });
 
 

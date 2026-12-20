@@ -33,21 +33,18 @@ function ownsLootingBag(player) {
   return request.owned === true;
 }
 
-/** The ground options NpcDrops gives a kill's loot ("npc-drops:ground-options": the Wiki's 200-tick tradeable lifetime). */
-function lootOptions(player, itemId, area) {
-  const request = { player, itemId, area, options: {} };
-  Revenants.api.emitCustomEvent("npc-drops:ground-options", request);
-  return request.options;
-}
-
-/** Drops land under the revenant for the killer; an amulet of avarice notes them (Wiki). */
+/**
+ * Drops land under the revenant for the killer; an amulet of avarice notes them (Wiki). They are put
+ * down by NpcDrops ("npc-drops:place"), so they get the same placement as any other kill's loot: the
+ * 200-tick tradeable lifetime, the Loot Tracker entry, and coins into the pack when a worn ring of
+ * wealth has Currency collection on (#8338).
+ */
 function dropLoot({ killer, npc, npcId }) {
   if (!killer?.isPlayer?.() || !isRevenant(npcId)) return;
   resetHeals(npc);
   if (inCaves(npc.getLocation())) Maledictus.onRevenantKilled(npc.getDefinition().getCombatLevel());
-  const { core } = Revenants;
   const player = killer.getAsPlayer();
-  const drops = rollDrops({
+  const rolled = rollDrops({
     npcId,
     combat: npc.getDefinition().getCombatLevel(),
     skulled: player.isSkulled(),
@@ -56,26 +53,16 @@ function dropLoot({ killer, npc, npcId }) {
     boost: Revenants.dropBoost(player, npc.getDefinition().getName?.() ?? "Revenant"),
   });
   const avarice = player.getEquipment().getItems()[AMULET_SLOT]?.getId?.() === ITEMS.AMULET_OF_AVARICE;
-  const where = npc.getLocation().clone();
-  const tracked = [];
-  for (const drop of drops) {
+  const drops = [];
+  for (const drop of rolled) {
     Revenants.api.emitCustomEvent("collection-log:obtain", { player, itemId: drop.itemId, amount: drop.amount });
     let amount = drop.amount;
     if (drop.itemId === ITEMS.ETHER) amount = Bracelet.absorbEther(player, amount);
     if (amount <= 0) continue;
-    const definition = core.ItemDefinition.forId(drop.itemId);
-    const noteId = definition.getNoteId();
-    const noted = (drop.noted || avarice) && noteId >= 0 && core.ItemDefinition.forId(noteId).isNoted();
-    const itemId = noted ? noteId : drop.itemId;
-    tracked.push([itemId, amount]);
-    if (noted || core.ItemDefinition.forId(itemId).isStackable()) {
-      core.ItemOnGroundManager.registerLocation(player, new core.Item(itemId, amount), where, undefined, lootOptions(player, itemId));
-    } else {
-      for (let i = 0; i < amount; i++) core.ItemOnGroundManager.registerLocation(player, new core.Item(itemId, 1), where, undefined, lootOptions(player, itemId));
-    }
+    drops.push({ itemId: drop.itemId, amount, noted: drop.noted === true || avarice });
   }
-  if (tracked.length > 0) {
-    Revenants.api.emitCustomEvent("loot-tracker:add-npc", { player, npcId, items: tracked });
+  if (drops.length > 0) {
+    Revenants.api.emitCustomEvent("npc-drops:place", { player, drops, location: npc.getLocation().clone(), npcId });
   }
 }
 

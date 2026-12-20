@@ -8,7 +8,7 @@ const { Player } = require("../dist/game/entity/impl/player/Player");
 const { PlayerSession } = require("../dist/net/PlayerSession");
 const { ClientConnection } = require("../dist/net/NetworkBuilder");
 const QuestRuntime = require("../plugins/quests/QuestRuntime");
-const { ATTR_SKIP_PERSISTENCE } = require("../plugins/bots/runtime/PersistenceConstants.PlayerBots");
+const ATTR_SKIP_PERSISTENCE = "bot-skip-persistence";
 
 const ALI_OPTION = "What do you know about Ali Morrisane?";
 const ORDINARY_OPTION = "No thanks; I've got all the Crafting equipment I need.";

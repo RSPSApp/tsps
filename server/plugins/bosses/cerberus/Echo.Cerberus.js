@@ -12,6 +12,7 @@ const Common = require("./Common.Cerberus");
 const Lair = require("./Lair.Cerberus");
 const FireWall = require("./FireWall.Cerberus");
 const EchoFight = require("./EchoFight.Cerberus");
+const ObstacleRunner = require("../../skills/agility/ObstacleRunner.Agility");
 const BOSS = "cerberus";
 const RETURN_ATTRIBUTE = "cerberus:echo-return";
 const sessions = new Map();
@@ -124,7 +125,11 @@ function enter(player, source, token) {
     }
     postLeave(mobile, logout) {
       if (mobile === player) {
-        if (logout) player.setLocation(Common.toLocation(source.def.outside));
+        if (logout) {
+          // Agility's own logout hook runs later and would land a crossing of the fire wall back inside.
+          ObstacleRunner.completeNow(player);
+          player.setLocation(Common.toLocation(source.def.outside));
+        }
         release(session);
       }
       super.postLeave(mobile, logout);
@@ -264,8 +269,15 @@ function grave(request) {
   if (!session) return;
   const [x, y, z = 0] = session.arena.def.outside; request.tile = { x, y, z };
 }
-function shutdown() { for (const session of [...sessions.values()]) { session.player.moveTo(Common.toLocation(session.arena.def.outside)); release(session); } }
+function shutdown() {
+  for (const session of [...sessions.values()]) {
+    ObstacleRunner.completeNow(session.player); // Agility's own shutdown hook runs later, as at a logout
+    session.player.moveTo(Common.toLocation(session.arena.def.outside));
+    release(session);
+  }
+}
 function attach(api) {
+  ObstacleRunner.init(api);
   api.persistAttribute(RETURN_ATTRIBUTE, null);
   api.onCustomEvent("echo-boss:start", start);
   api.onCustomEvent("gravestones:grave-location", grave);

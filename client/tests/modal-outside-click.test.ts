@@ -118,6 +118,55 @@ for (const [child, x, y] of [[1, 30, 120], [2, 90, 120], [3, 160, 120], [7, 380,
 assert.equal(getWorldClickBlockingWidgetAtPoint(cannon, null, 520, 340), null,
     "clicks outside the repair interface still reach the world");
 
+// A side modal mounted as a modal (trade's 336 and the shop's 301 inventories, type 0) cuts the
+// widgets drawn before its pane out of the hit stack, the resizable side panel's background
+// (161:38, no-click-through) among them. A click on the panel that misses the modal's items
+// still lands on that background and must not walk (or close the trade).
+{
+    const { vm } = createCacheVm();
+    const manager = vm.context.widgetManager;
+    manager.resize(998, 768);
+    manager.onLoadListener = (_: number, w: any) => vm.runScriptEvent({ args: w.onLoad, widget: w });
+    manager.setRootInterface(ROOT);
+    manager.openSubInterface((ROOT << 16) | 79, 149, 1);
+    const panelPoints = [[745, 475], [925, 725], [745, 725], [925, 475], [836, 472]];
+    for (const [x, y] of panelPoints) {
+        assert.ok(getWorldClickBlockingWidgetAtPoint(manager, null, x, y), `inventory side panel ${x},${y} blocks`);
+    }
+    for (const side of [336, 301]) {
+        manager.openSubInterface((ROOT << 16) | 74, side, 0, true);
+        for (const [x, y] of panelPoints) {
+            assert.equal(getWorldClickBlockingWidgetAtPoint(manager, null, x, y)?.uid, (ROOT << 16) | 38,
+                `side modal ${side}: the panel background at ${x},${y} takes the click`);
+        }
+        assert.equal(getWorldClickBlockingWidgetAtPoint(manager, null, 400, 300), null,
+            `side modal ${side}: the world beside the panel still takes the click`);
+        manager.closeSubInterface((ROOT << 16) | 74);
+    }
+}
+
+// The fixed frame's gravestone pane (toplevel:gravestone, 548:40) sits over the game view with its
+// cache op1 flag. With no grave its script hides the icon and clears the "Grave info" op, and the
+// spot is world again; with a grave the op is back and the pane takes the click.
+{
+    const { vm } = createCacheVm();
+    const manager = vm.context.widgetManager;
+    manager.resize(765, 503);
+    manager.onLoadListener = (_: number, w: any) => vm.runScriptEvent({ args: w.onLoad, widget: w });
+    manager.setRootInterface(548);
+    const pane = manager.getWidgetByUid((548 << 16) | 40);
+    const refresh = () => vm.runScriptEvent({ args: pane.onVarTransmit, widget: pane });
+    const [x, y] = [pane.x + 15, pane.y + 12];
+    assert.ok(manager.getWidgetFlags(pane) & 2, "the pane keeps its cache op1 flag");
+    refresh();
+    assert.equal(getWorldClickBlockingWidgetAtPoint(manager, null, x, y), null,
+        "no grave: the empty gravestone pane does not stop a walk");
+    vm.context.varManager.setVarbit(10465, 900); // gravestone_duration
+    refresh();
+    assert.equal(getWorldClickBlockingWidgetAtPoint(manager, null, x, y)?.uid, pane.uid,
+        "a grave: the gravestone timer takes the click (Grave info)");
+}
+
 // Only the gameframe's main and side modal panes close on an outside click. The
 // chatbox (dialogue) and display modal panes do not, and neither does an overlay
 // mounted in the mainmodal pane.

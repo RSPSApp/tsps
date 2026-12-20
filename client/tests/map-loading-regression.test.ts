@@ -91,13 +91,18 @@ houseMinimapUsesFullScene();
  */
 async function instanceRebuildKeepsTheSceneUntilTheSwap(): Promise<void> {
     const builds: Array<(data: any) => void> = [];
+    const weatherRequests: boolean[] = [];
+    let weatherEnabled = false;
     const drawn = new Set<string>(["old"]);
     let cleared = 0;
     const host: any = {
         osrsClient: {
             loadedCache: {},
-            clientPlugins: { objectSettings: () => ({}), hdEnabled: () => false },
-            workerPool: { queueLoad: () => new Promise((resolve) => builds.push(resolve)) },
+            clientPlugins: { objectSettings: () => ({}), hdEnabled: () => false, roofCutawayEnabled: () => false, realWeather: () => weatherEnabled ? { weather: true } : undefined },
+            workerPool: { queueLoad: (_loader: unknown, input: { weatherGround: boolean }) => {
+                weatherRequests.push(input.weatherGround);
+                return new Promise((resolve) => builds.push(resolve));
+            } },
             clearMinimapImageUrls() {},
             rehomeNpcs(refreshMapId?: number) { host.rehomed = (host.rehomed ?? 0) + 1; host.refreshedMapId = refreshMapId; },
         },
@@ -120,9 +125,11 @@ async function instanceRebuildKeepsTheSceneUntilTheSwap(): Promise<void> {
     host.instanceLocRebuildTimer = setTimeout(() => {}, 1000);
     await new Promise((resolve) => setTimeout(resolve, 5));
     assert.equal(host.instanceLocRebuildTimer, null, "spawned locs are folded into the one build");
+    weatherEnabled = true;
     const second = loadInstanceScene(host, [[[2]]], 100, 100);
     await new Promise((resolve) => setTimeout(resolve, 5));
     assert.equal(builds.length, 2);
+    assert.deepEqual(weatherRequests, [false, true], "the worker receives the setting for each instance build");
     builds[1]({ mapX: 12, mapY: 12, id: "new" });
     builds[0]({ mapX: 12, mapY: 12, id: "stale" });
     await Promise.all([first, second]);
@@ -608,6 +615,17 @@ function locReplayInvalidatesCompletedMapsWaitingToRender(): void {
     assert.equal(reloads, 1, "rebuild a nonresident map whose completed build was invalidated");
     scheduleLocReload(host, 48, 154);
     assert.equal(reloads, 1, "later replay packets must not start duplicate builds");
+
+    const resident = { id: mapId };
+    host.mapManager.getMap = () => resident;
+    host.mapManager.loadingMapIds = new Set([mapId]);
+    host.pendingLocReloadMaps = new Map();
+    host.pendingStreamMapsByGeneration.get(1).set(mapId, {});
+    // Check the queue changes without actually running a loc flush.
+    host.pendingLocReloadFlushTimer = true;
+    scheduleLocReload(host, 48, 154);
+    assert.equal(host.mapManager.loadingMapIds.has(mapId), false, "invalidated in-place builds release their load marker");
+    assert.equal(host.mapManager.getMap(), resident);
 }
 
 function crossShapeReplacementKeepsBaseWallHidden(): void {

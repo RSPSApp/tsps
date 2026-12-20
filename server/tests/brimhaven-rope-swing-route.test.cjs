@@ -298,14 +298,19 @@ test('native blade hazards use the shared clock, real clipping, movement and ses
     });
   });
 
-  await t.test('floor activation is absent below the level, on failure, and after cancelling the pending jump',async test=>{
+  await t.test('floor activation comes with the knock-back below the level and on failure, and is absent after cancelling the pending jump',async test=>{
     for(const kind of ['below level','failure','cancel']) await test.test(kind,sub=>{
       const f=actor(sub,2798,9568);
       f.p.getSkillManager().setCurrentLevel(core.Skill.AGILITY,kind==='below level'?19:kind==='failure'?30:99,false);
-      Shared.setRandom(()=>0.99999); f.p.getMovementQueue().requestWalk(at(2799,9568)); turn();turn();
+      Shared.setRandom(()=>0.99999); f.p.getMovementQueue().requestWalk(at(2799,9568)); turn();turn(); const started=Shared.cycle.tick;
       if(kind==='cancel'){core.TaskManager.cancelTasks(f.p);f.p.moveTo(at(2808,3193,0));}
       for(let i=0;i<4;i++)turn();
-      assert.equal(f.events.filter(([,name,,a])=>name==='sendObjectAnimation'&&a.getId()===1111).length,0);
+      const activations=f.events.filter(([,name,,a])=>name==='sendObjectAnimation'&&a.getId()===1111)
+        .map(([tick,,object])=>[tick,object.getId(),object.getLocation().getX(),object.getLocation().getY()]);
+      // rsprox 75 13586-13588: a miss raises the entry spikes on the knock-back's tick, then hits.
+      assert.deepEqual(activations,kind==='cancel'?[]:[[started,3582,2799,9568]]);
+      assert.deepEqual(position(f.p),kind==='cancel'?[2808,3193,0]:[2798,9568,3]);
+      assert.equal(f.p.getHitpoints(),kind==='cancel'?38:35);
       assert.equal(f.p.getSkillManager().getExperience(core.Skill.AGILITY),f.xp);
     });
   });

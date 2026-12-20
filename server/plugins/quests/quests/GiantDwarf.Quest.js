@@ -838,6 +838,12 @@ module.exports = function registerGiantDwarfQuest(api) {
     return null;
   }
 
+  /** The Keldagrim tasks ask whether this quest owns a giver's Talk-to: Santiri and Saro, as selectVariant answers. */
+  function keldagrimGiverHeld(event) {
+    const npcId = event.giver === "Santiri" ? SANTIRI_NPC_ID : event.giver === "Saro" ? SARO_NPC_ID : null;
+    if (npcId !== null && selectVariant({ npcId, player: event.player })) event.held = true;
+  }
+
   function selectLibrarianVariant(player) {
     const stage = stageOf(player);
     if (stage < STAGE_ITEMS || stage >= STAGE_COMPLETE) return null;
@@ -2240,6 +2246,7 @@ module.exports = function registerGiantDwarfQuest(api) {
   api.onCustomEvent("npc-dialogue:menu", addLibrarianQuestion);
   api.onCustomEvent("npc-dialogue:choice", handleChoice);
   api.onCustomEvent("npc-dialogue:line", handleLine);
+  api.onCustomEvent("keldagrim-tasks:giver-held", keldagrimGiverHeld);
   api.onNpcsInteraction(SECRETARY_NAMES, { "Talk-to": handleConsortiumNpc });
   api.onNpcsInteraction(DIRECTOR_NAMES, { "Talk-to": handleConsortiumNpc });
   api.onNpcInteraction("Commander Veldaban", { "Talk-to": talkToVeldaban });

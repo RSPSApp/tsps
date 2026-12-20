@@ -45,8 +45,16 @@ engine's step away from a player standing underneath her. This enforces the exis
 fight contract and issue #7457's movement report; it does not change normal Cerberus, her souls,
 wake/attack animations or their timing. No new Leagues VI movement capture is claimed. The focused
 real-world combat regression includes a landed hit and retaliation before the player stands under
-her, with ordinary large-NPC movement and the Echo's own attacks as controls. This is only the
-Echo immobility subcase (Refs #7457); the issue's remaining animation reports stay open.
+her, with ordinary large-NPC movement and the Echo's own attacks as controls.
+
+Her wake sends `cerberus_idle_to_stand` at the check (4486, its 60-cycle, two-tick animation
+finishing before the three-tick form change), verified from the client's ECS sequence state and
+against the cache; ranged and melee play `cerberus_attack_range` and `cerberus_bite`. Her magic
+attack stays without an animation, because both Leagues V recordings (2000490 and 2000319) sent
+none there; issue #7457 asked for a basic attack animation, but the normal Cerberus's
+`cerberus_fire_breath` is not the Echo's, and no recording of her shows it. This answers issue
+#7457's Echo Cerberus report: the wake was already present, magic has none as recorded, and
+movement is fixed by #7553; its Grotesque Guardians intro report remains separate.
 
 ## The fight
 
@@ -94,6 +102,9 @@ Where neither the Wiki nor the recordings settle it:
 
 - **Spray order after east.** With north and east both closed, west came first once (2000490 tick
   2142, with south open). That west goes before south rests on that single spray.
+- **Magic animation.** Her magic attack plays no animation, as both Leagues V recordings show.
+  The normal Cerberus's `cerberus_fire_breath` exists, but playing it for her would contradict the
+  only recordings of the Echo; issue #7457 asked for one, and no later recording shows it.
 - **Ranged head.** 9 of the 35 recorded ranged shots left from another tile than the rule gives, all
   after the player had moved round her. Her own facing as sent (`face_coord`, `face_pathingentity`)
   fits worse (ranged 14 of 35), so live's rule for those 9 isn't known; the rule above is kept.

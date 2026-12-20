@@ -45,9 +45,12 @@ export class TaskManager {
                 const taskName = t?.constructor?.name ?? "UnknownTask";
                 const startedAt = Date.now();
                 const previousPlugin = PluginContext.enter(t.pluginName);
-                let keepRunning: boolean;
+                let keepRunning = true;
                 try {
                     keepRunning = t.tick();
+                } catch (e) {
+                    // Kept and retried next cycle: stopping it would end a world-wide ticker until a restart.
+                    console.error(`[tasks] ${taskName} (${t.pluginName ?? "core"}) failed`, e);
                 } finally {
                     PluginContext.exit(previousPlugin);
                 }

@@ -154,10 +154,15 @@ const SKIP_SETUP_DONE = "setup-done";
 const welcome = new WeakSet();
 const scheduledSkips = new WeakSet();
 
+function isNearLumbridge(location) {
+  return Math.abs(location.getX() - LUMBRIDGE.x) <= 32 && Math.abs(location.getY() - LUMBRIDGE.y) <= 32;
+}
+
 /**
  * Ends the tutorial where the player stands (or at the world's spawn when that isn't Lumbridge).
  * "tutorial-island:destination" { player, location, welcome } lets a mode send them elsewhere
- * (a Group Ironman goes to The Node) with its own welcome line instead of Lumbridge's box.
+ * (a Group Ironman goes to The Node) with its own welcome line. Lumbridge's box points to its
+ * guide, so only a player who ends up there sees it.
  */
 function complete(player) {
   player.setAttribute(SKIP_PENDING_ATTRIBUTE, null);
@@ -166,23 +171,22 @@ function complete(player) {
   const destination = { player, location: null, welcome: null };
   pluginApi.emitCustomEvent("tutorial-island:destination", destination);
   const spawn = core.GameConstants.DEFAULT_LOCATION;
-  const nearLumbridge = Math.abs(spawn.getX() - LUMBRIDGE.x) <= 32 && Math.abs(spawn.getY() - LUMBRIDGE.y) <= 32;
   if (destination.location) {
     const { x, y, z = 0 } = destination.location;
     player.moveTo(new core.Location(x, y, z));
-  } else if (!nearLumbridge || T.atTutorial(player)) player.moveTo(spawn.clone());
+  } else if (!isNearLumbridge(spawn) || T.atTutorial(player)) player.moveTo(spawn.clone());
   dropStarterItems(player, toDrop);
   T.setProgress(player, STEP.COMPLETED);
   player.getPacketSender().sendVarbit(T.data.varbits.freeStuffCheck, 1);
   const { welcome, welcomeLumbridge, welcomeLumbridgeItem } = T.data.messages;
   player.sendMessage(welcome);
   if (destination.welcome) player.sendMessage(destination.welcome);
-  else T.showBoxes(player, [{ item: welcomeLumbridgeItem, text: welcomeLumbridge }]);
+  else if (isNearLumbridge(player.getLocation())) T.showBoxes(player, [{ item: welcomeLumbridgeItem, text: welcomeLumbridge }]);
 }
 
 function onLogin(event) {
   const player = event.player;
-  if (!player || player.isPlayerBot?.() === true || !T.appliesTo(player)) return;
+  if (!player || !T.appliesTo(player)) return;
   if (event.isNewAccount) {
     // Drawn on the first tick, once the gameframe and the character design are up.
     player.setAttribute(T.PROGRESS_ATTRIBUTE, STEP.PAST_EXPERIENCE);
@@ -238,9 +242,13 @@ function onExperience({ player, action }) {
  */
 function onInterfaceClosed({ player, interfaceId }) {
   const { experience, appearance } = T.data.interfaces;
-  if ((interfaceId !== experience && interfaceId !== appearance) || T.progress(player) !== STEP.PAST_EXPERIENCE) return;
+  if (interfaceId === experience || interfaceId === appearance) resumeExperience({ player });
+}
+
+function resumeExperience({ player }) {
+  if (T.progress(player) !== STEP.PAST_EXPERIENCE) return;
   T.later(1, () => {
-    if (T.progress(player) !== STEP.PAST_EXPERIENCE || player.getInterfaceId?.() === appearance) return;
+    if (T.progress(player) !== STEP.PAST_EXPERIENCE || player.getInterfaceId?.() === T.data.interfaces.appearance) return;
     Interface.render(player, STEP.PAST_EXPERIENCE);
   });
 }
@@ -415,6 +423,7 @@ module.exports = function attach(api) {
   const { experience, experienceOptions } = T.data.interfaces;
   api.onInterfaceActionButton((experience << 16) | experienceOptions, onExperience);
   api.onCustomEvent("interface:closed", onInterfaceClosed);
+  api.onCustomEvent("account:creation-complete", resumeExperience);
   api.registerCommand("tutnext", ({ player }) => stepBy(player, 1), core.PlayerRights.ADMINISTRATOR, "Advance to the next tutorial step");
   api.registerCommand("tutlast", ({ player }) => stepBy(player, -1), core.PlayerRights.ADMINISTRATOR, "Return to the previous tutorial step");
   api.onNpcInteraction("Gielinor Guide", { "Talk-to": talkToGielinorGuide });

@@ -148,6 +148,7 @@ class EntityMirror(
         }
         custom.name?.let(info::setNameChange)
         custom.combatLevel?.let(info::setCombatLevelChange)
+        if (custom.noOps) info.setVisibleOps(0)
     }
 
     /**
@@ -180,7 +181,6 @@ class EntityMirror(
         }
         // Public chat arrives as CHAT_MESSAGE too; the overhead copy would show it twice.
         block.forcedChat?.takeIf { index !in pendingChat }?.let(info::setSay)
-        block.faceDirection?.let { info.setFaceAngle(it) }
         block.faceEntity?.let { target ->
             when {
                 target == -1 -> info.resetFacing()
@@ -188,6 +188,11 @@ class EntityMirror(
                 else -> info.setFacePlayer(target - 65536, false, 0, 0)
             }
         }
+        // OSRS has one facing block, so the later call wins. An angle replaces only a reset: a tick that ends
+        // an interaction and turns the player (a quest scene placing them after its talk) keeps the turn, as
+        // live sends the angle alone (local 1002658, t736). A real target on the same tick (Follow, a fighter
+        // coming into view) stays the target, as live sends it (local 1002464), and tsps doesn't send it again.
+        block.faceDirection?.takeIf { (block.faceEntity ?: -1) < 0 }?.let { info.setFaceAngle(it) }
         block.animation?.let { (id, delay) -> info.setSequence(id, delay) }
         for (hit in block.hits) {
             // tsps already chose this viewer's hitsplat type.
@@ -213,6 +218,7 @@ class EntityMirror(
     private fun level(tile: PlayerSync.Tile) = if (onDeck(tile.x, tile.z)) EntityWorld.DECK_LEVEL else tile.level
 
     private fun applyNpc(info: NpcAvatarExtendedInfo, block: ActorBlock, type: Int) {
+        block.enabledOps?.let { info.setVisibleOps(it.toByte()) }
         block.modelCustomisation?.let { applyModelCustomisation(info, type, it) }
         block.typeCustomisation?.let { applyTypeCustomisation(info, type, it) }
         block.tint?.let { info.setTinting(it.start, it.end, it.hue, it.saturation, it.lightness, it.weight) }

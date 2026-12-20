@@ -5,31 +5,31 @@ export function getTitleBackgroundLayout(host: LoginRendererHost) {
 
         const art = host.titleBackgroundImage;
         if (art && host.titleBackgroundFromCache && !host.customTitleBackgroundImage) {
-            // The cache's title art: centred on the scene and drawn whole, growing past the scene's
-            // scale (up to TITLE_ART_MAX_GROWTH times) while the viewport still fits it, so large
-            // screens are not mostly black. Where even the scene's scale doesn't fit it whole, its
-            // classic 765x503 part (centred, at the top) lies under the scene, as in the classic client.
+            // The cache's title art covers the whole viewport at any size and shape, never drawn
+            // smaller than the scene. Its classic 765x503 part (centred, at the top) is anchored
+            // on the scene: at the scene's own scale it lies exactly under it, as in the classic
+            // client, and when the art grows to cover a larger viewport it grows about the
+            // scene's centre across. Down, it grows from the window's top once past the scene
+            // (the logo is painted near the top). It is slid, as little as needed, so that no edge shows.
             const sceneScale = host.contentScale > 0 ? host.contentScale : 1;
-            const centerX = host.contentOriginX + (host.SCENE_WIDTH * sceneScale) / 2;
-            const centerY = host.contentOriginY + (host.SCENE_HEIGHT * sceneScale) / 2;
-            const fit = Math.min(
-                (2 * Math.min(centerX - host.containerX, host.containerX + host.containerWidth - centerX)) / art.width,
-                (2 * Math.min(centerY, host.containerHeight - centerY)) / art.height,
-            );
-            if (fit < sceneScale) {
-                const sceneX = (art.width - host.SCENE_WIDTH) / 2;
-                return {
-                    drawX: host.contentOriginX - sceneX * sceneScale,
-                    drawY: host.contentOriginY,
-                    drawW: art.width * sceneScale,
-                    drawH: art.height * sceneScale,
-                    scale: sceneScale,
-                };
-            }
-            const scale = Math.min(sceneScale * LOGIN_LAYOUT.TITLE_ART_MAX_GROWTH, fit);
+            const left = host.containerX;
+            const width = Math.max(1, host.containerWidth);
+            const height = Math.max(1, host.containerHeight);
+            const scale = Math.max(sceneScale, width / art.width, height / art.height);
             const drawW = art.width * scale;
             const drawH = art.height * scale;
-            return { drawX: centerX - drawW / 2, drawY: centerY - drawH / 2, drawW, drawH, scale };
+            const centerX = host.contentOriginX + (host.SCENE_WIDTH * sceneScale) / 2;
+            const centerY = host.contentOriginY + (host.SCENE_HEIGHT * sceneScale) / 2;
+            const drawX = centerX - (art.width / 2) * scale;
+            // Once grown past the scene its top stays on screen: the logo is painted near the top.
+            const drawY = scale > sceneScale ? 0 : centerY - (host.SCENE_HEIGHT / 2) * scale;
+            return {
+                drawX: Math.min(left, Math.max(left + width - drawW, drawX)),
+                drawY: Math.min(0, Math.max(height - drawH, drawY)),
+                drawW,
+                drawH,
+                scale,
+            };
         }
         // Widescreen backgrounds cover the viewport.
         const targetW = Math.max(1, host.containerWidth);

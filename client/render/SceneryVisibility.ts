@@ -12,13 +12,12 @@ interface SceneryCullBounds {
 // index span; their bounds already include all frames. Rebuilds replace the arrays.
 const cullBounds = new WeakMap<readonly DrawRange[], SceneryCullBounds>();
 
-function sceneryBatchBounds(ranges: readonly DrawRange[]): SceneryCullBounds {
-    const cached = cullBounds.get(ranges);
-    if (cached?.length === ranges.length) return cached;
-    let bounds = ranges[0]?.bounds?.slice();
-    const first = ranges[0]?.chunk;
+/** Bounds of ranges `from`..`to` (exclusive); undefined where any range lacks them. */
+function rangeBounds(ranges: readonly DrawRange[], from: number, to: number): SceneryCullBounds {
+    let bounds = ranges[from]?.bounds?.slice();
+    const first = ranges[from]?.chunk;
     let chunks = first ? [first[0], first[1], first[0], first[1]] : undefined;
-    for (let i = 1; i < ranges.length; i++) {
+    for (let i = from + 1; i < to; i++) {
         const next = ranges[i]?.bounds;
         if (!next) bounds = undefined;
         if (bounds && next) {
@@ -37,9 +36,29 @@ function sceneryBatchBounds(ranges: readonly DrawRange[]): SceneryCullBounds {
         }
         if (!bounds && !chunks) break;
     }
-    const result = { bounds, chunks, length: ranges.length };
+    return { bounds, chunks, length: to - from };
+}
+
+function sceneryBatchBounds(ranges: readonly DrawRange[]): SceneryCullBounds {
+    const cached = cullBounds.get(ranges);
+    if (cached?.length === ranges.length) return cached;
+    const result = rangeBounds(ranges, 0, ranges.length);
     cullBounds.set(ranges, result);
     return result;
+}
+
+/** Ranges per culling block: the draw bundles' size, so a block never splits a merged draw. */
+export const SCENERY_CULL_BLOCK = 32;
+const blockBounds = new WeakMap<readonly DrawRange[], { length: number; blocks: SceneryCullBounds[] }>();
+
+function sceneryBlockBounds(ranges: readonly DrawRange[], block: number): SceneryCullBounds {
+    let cached = blockBounds.get(ranges);
+    if (cached?.length !== ranges.length) {
+        cached = { length: ranges.length, blocks: [] };
+        blockBounds.set(ranges, cached);
+    }
+    const from = block * SCENERY_CULL_BLOCK;
+    return (cached.blocks[block] ??= rangeBounds(ranges, from, Math.min(ranges.length, from + SCENERY_CULL_BLOCK)));
 }
 
 export function sceneryRangeVisible(range: DrawRange, baseX: number, baseZ: number,
@@ -88,7 +107,25 @@ export function sceneryBatchVisibility(ranges: readonly DrawRange[], baseX: numb
     playerX: number, playerZ: number, distance: number, lodDistance: number, lod: boolean,
     camera: Frustum, shadow?: Frustum): -1 | 0 | 1 {
     if (ranges.length <= 1) return 0;
-    const { bounds, chunks } = sceneryBatchBounds(ranges);
+    return sceneryCullVisibility(sceneryBatchBounds(ranges), baseX, baseZ, playerX, playerZ, distance,
+        lodDistance, lod, camera, shadow);
+}
+
+/**
+ * The same classification for one block of SCENERY_CULL_BLOCK ranges, for batches that straddle
+ * the view: a block wholly outside is skipped, and one wholly inside skips its ranges' tests.
+ */
+export function sceneryBlockVisibility(ranges: readonly DrawRange[], block: number, baseX: number, baseZ: number,
+    playerX: number, playerZ: number, distance: number, lodDistance: number, lod: boolean,
+    camera: Frustum, shadow?: Frustum): -1 | 0 | 1 {
+    const bounds = sceneryBlockBounds(ranges, block);
+    if (bounds.length <= 1) return 0;
+    return sceneryCullVisibility(bounds, baseX, baseZ, playerX, playerZ, distance, lodDistance, lod, camera, shadow);
+}
+
+function sceneryCullVisibility({ bounds, chunks }: SceneryCullBounds, baseX: number, baseZ: number,
+    playerX: number, playerZ: number, distance: number, lodDistance: number, lod: boolean,
+    camera: Frustum, shadow?: Frustum): -1 | 0 | 1 {
     if (!shadow && chunks) {
         const x = playerX - baseX, z = playerZ - baseZ;
         const near = Math.max(chunks[0] - x, x - chunks[2] - 8, chunks[1] - z, z - chunks[3] - 8, 0);

@@ -113,12 +113,13 @@ test("disguises don't wander: every crab and zygomite cap spawns with wanderRadi
   assert.deepEqual(roaming, []);
 });
 
-test("frost crabs: the Ruins spawn only the Ice blocks, 7 on the bottom floor and 16 on the middle (issue 6972)", () => {
+test("frost crabs: the Ruins spawn only the Ice blocks, 7 on the bottom floor and the 8 recorded on the middle (issue 6972, rsprox 226/01695)", () => {
   const spawns = readSpawns().filter((spawn) => spawn.id === 13790 || spawn.id === 13792);
   const count = (id, level) => spawns.filter((spawn) => spawn.id === id && spawn.level === level).length;
-  assert.deepEqual([count(13790, 0), count(13792, 0), count(13790, 1), count(13792, 1)], [5, 2, 9, 7]);
+  assert.deepEqual([count(13790, 0), count(13792, 0), count(13790, 1), count(13792, 1)], [5, 2, 5, 3]);
   assert.deepEqual(spawns.filter((spawn) => spawn.name !== "Ice block"), []);
-  assert.equal(new Set(spawns.map((spawn) => `${spawn.x},${spawn.y},${spawn.level}`)).size, 23);
+  assert.equal(new Set(spawns.map((spawn) => `${spawn.x},${spawn.y},${spawn.level}`)).size, 15);
+  assert.deepEqual(spawns.filter((spawn) => spawn.level === 1).map((spawn) => `${spawn.id}@${spawn.x},${spawn.y}`).sort(), ["13790@1707,9604", "13790@1708,9610", "13790@1709,9604", "13790@1718,9607", "13790@1722,9611", "13792@1708,9606", "13792@1719,9609", "13792@1718,9611"].sort());
 });
 
 test("zygomites: Zanaris spawns only the Fungi, five of each kind on the captured tiles (issue 6867)", () => {
@@ -162,6 +163,21 @@ test("a sand crab wakes for an adjacent player: its crab form and hitpoints, the
   runTicks(3);
   assert.deepEqual(crab.attacked, [player]);
   assert.equal(crab.blocked, false);
+});
+
+test("a frost crab rises with no animation and moves the next tick (rsprox 226/01695 tick 4400)", () => {
+  for (const [dormant, risenId] of [[13790, 13789], [13792, 13791]]) {
+    const crab = createCrab(dormant, 1708, 9606);
+    const player = createPlayer(1707, 9607, { npcs: [crab] });
+    track({ player });
+    runTicks();
+    assert.equal(crab.getId(), risenId);
+    assert.deepEqual(crab.log, [], "the transform tick carries no sequence");
+    assert.deepEqual(crab.attacked, []);
+    runTicks();
+    assert.deepEqual(crab.attacked, [player], "the first step comes the tick after, not three ticks");
+    assert.equal(crab.blocked, false);
+  }
 });
 
 test("every crab beside the player rises, not just the first", () => {

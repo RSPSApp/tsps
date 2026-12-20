@@ -2,7 +2,13 @@
 
 Gold bars used on a furnace open the cache's `crafting_gold` interface (446).
 All 32 products use the existing Crafting level/XP tables. Quantity buttons choose
-1, 5, 10, X or all; the mould stays in the inventory. Each item is produced on
+1, 5, 10, X or all; the mould stays in the inventory. A menu opens on the quantity
+last chosen for it, or on All when none has been chosen. Opening on All writes
+min(28, carried bars) to varp 2224, as live does (rsprox 1001757, 1002732, 1001630) and
+the anvil does; a 'perfect' gold bar with no plain gold bar opens on 1 (rsprox 1002252
+t1561, 1002185 t9330). An All click writes its 28 cap (script 2930). 0 selects the X button with
+its "?" label, not All; a custom X amount below the carried bar count uses the menu's
+extra quantity button, and at or above it All is highlighted. Each item is produced on
 the third tick, then every three ticks, using `human_furnace` (899) and sound 2725.
 There is no per-item chat message. Moving, losing ingredients, dying or opening
 another interface stops a batch.
@@ -30,6 +36,11 @@ lists: rings, necklaces, bracelets and amulets, sapphire to zenyte plus opal (Lv
 - **Free worlds.** Lvl-1 through Lvl-4 can enchant only their sapphire, emerald, ruby and
   diamond amulets respectively. Other jewellery is refused before runes or XP are spent,
   including the ruby ring even though both it and the ring of forging are free items.
+- **Ruby necklace (members worlds).** Lvl-3 Enchant refuses a ruby necklace until the player
+  has completed The Dig Site and shown a clean necklace to a Varrock Museum archaeologist, with
+  "You have not yet discovered the secret to enchanting ruby necklaces."; the refused cast
+  spends no runes or XP. After that lesson, remembered in the museum state, it makes a Digsite
+  pendant (5) as usual. Free worlds keep their members-only refusal for the ruby necklace recipe.
 - **Look.** Gold amulets play the spell's own sequence, graphic and sound. Rings, necklaces
   and bracelets play `human_cast_enchantring` (931) with `enchant_ring` (238) at height 92.
   Their sound is 147 for Lvl-1, 142 for Lvl-2, 140 for Lvl-5 and 144 for Lvl-6 and Lvl-7; Lvl-3
@@ -48,6 +59,13 @@ Evidence:
   automatically cast it again every 7 ticks"; the updates of 21 August 2014 (one queued cast),
   21 February 2019 (the next items of the same type enchant automatically) and 12 February
   2025 (the first jewellery in the inventory is converted, not the one the spell was cast on).
+- [Clean necklace](https://oldschool.runescape.wiki/w/Clean_necklace) and
+  [Digsite pendant](https://oldschool.runescape.wiki/w/Digsite_pendant): the ruby necklace
+  requires the clean-necklace lesson from a Varrock Museum archaeologist first, and the
+  refused cast's exact message. No live recording covers this refusal or its precedence over
+  level/rune checks; the Wiki is the only source, and it does not say which refusal wins when
+  the player also lacks Magic 49 or the runes (this policy runs before the spell's level and
+  rune checks).
 - [Lvl-1 Enchant](https://oldschool.runescape.wiki/w/Lvl-1_Enchant): opal jewellery and the
   sapphire bracelet's Bracelet of clay.
 - rsprox 4119 (rev 237, a Leagues VI world): one Lvl-1 Enchant on a sapphire ring enchants all
@@ -79,6 +97,9 @@ Not done:
   rune costs, manual timing, GIF animations and sound-file metadata. Diamond
   necklaces produce Phoenix necklaces; Dragon necklaces produce uncharged Skills
   necklaces. The level 6 and 7 GIFs share the amulet effect.
+- [Update: Halloween 2017 & Make-All](https://oldschool.runescape.wiki/w/Update:Halloween_2017_%26_Make-All):
+  the game remembers the last quantity chosen when the same menu is opened again, and
+  otherwise defaults to All.
 - Cache 241: `dump:widget 446`, scripts 429/2928, sequences 719–721/899,
   spot animations 114–116/153–154/452, and item definitions. The per-level amulet effects
   follow the Wiki spell GIFs; the other casts are under "Enchanting jewellery".
@@ -115,6 +136,13 @@ roll and its replacement message remain part of the same charging pass.
 The Fountain of Heroes charges carried and worn unnoted glories to four. The Legends'
 Guild totem charges skills necklaces and combat bracelets to four, leaving pieces with
 five or six charges alone. The unrelated Kharazi Jungle totems do not charge jewellery.
+
+The Fountain of Uhld below the Myths' Guild combines both: with Dragon Slayer II done, whatever the
+jewellery's own quest, it charges glories (trimmed ones too, as Heroes does), skills necklaces and
+combat bracelets to four, the last two also as banknotes. Rings of wealth only charge at Rune. No
+source shows how Uhld answers, so it sends the other fountains' lines with no animation or sound
+(ours).
+
 The charging handler resolves player-visible cache transforms: the map uses parent
 objects 26782 (Rune), 2939 (Heroes) and 2638 (Legends), rather than their display-child IDs.
 
@@ -124,12 +152,18 @@ Evidence checked for these charging rules:
   requirements, bulk inventory/equipment charging, banknotes, charges and success messages.
 - [Fountain of Heroes](https://oldschool.runescape.wiki/w/Fountain_of_Heroes): four-charge
   bulk charging of unnoted carried and worn glories.
-- [Skills necklace](https://oldschool.runescape.wiki/w/Skills_neckalace) and
+- [Skills necklace](https://oldschool.runescape.wiki/w/Skills_necklace) and
   [Jewellery](https://oldschool.runescape.wiki/w/Jewellery): the guild totem's four charges
   and the skills-necklace/combat-bracelet charging location.
+- [Fountain of Uhld](https://oldschool.runescape.wiki/w/Fountain_of_Uhld) (revision 15166123): what
+  it charges and which pieces may be noted.
+- [Amulet of glory](https://oldschool.runescape.wiki/w/Amulet_of_glory) (revision 15386867): Uhld's
+  four charges and Dragon Slayer II.
 - Cache revision 241: morph parents and children, separate Kharazi totems, ring variants
-  and item note links. No charging recording was available for these
-  sites, so exact animation and tick timing are not asserted here.
+  and item note links.
+- RSProx 20261121T080414 (ticks 250-254, 373-377 and 402): the guild totem's lines, animation, item
+  box and sound. No charging recording was available for the three fountains, so their exact
+  animation and tick timing are not asserted here.
 
 Regression checks exercise the registered charging handler with real cache definitions,
 including mixed families, worn pieces, imbued rings, full-piece inputs, unmet quests,

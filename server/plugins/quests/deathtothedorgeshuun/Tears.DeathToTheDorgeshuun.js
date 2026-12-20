@@ -25,7 +25,16 @@ const BODY_LOC = { id: 15710, x: 3250, y: 9515, z: 2, type: 10, face: 1 };
 const LIGHT_CREATURE_TILES = [[3244, 9515, 2], [3244, 9516, 2], [3245, 9515, 2], [3245, 9516, 2]];
 const GOAL = 20;
 const COLLECTING_VARBIT = 2272;
-const ANIM = { JUNA_OPEN: 2055, JUNA_MEDITATE: 2056, JUNA_LISTEN: 2057, LISTEN: 4201, TOAST: 4209, REVIVE: 4219, BLOCK: 6008 };
+const ANIM = {
+  JUNA_OPEN: 2055, JUNA_MEDITATE: 2056, JUNA_LISTEN: 2057, LISTEN: 4201, TOAST: 4209, REVIVE: 4219, BLOCK: 6008,
+  LAUGH: 5991, DRINK: 5996, IN_PAIN: 4205, PLAYER_LISTEN: 4195,
+};
+const GFX = { BOWL_MAGIC: 692 };
+/** Chathead animations of the story's held lines (chathap1, chatshock1, chatscared1). */
+const EXPRESSION = { HAPPY: 567, SHOCKED: 571, SCARED: 596 };
+/** Where the young Zanik of the story stands before Juna. */
+const STORY_SPOT = [3251, 9516, 2];
+const IGNORE_CLIPPING = "movement:ignore-clipping";
 const SOUND = { HISS: 1797, DRINK: 1085, BRAND: 1089, MEDITATE: 1091, BODY: 1092, RESURRECTION: 1095, TOAST: 2131 };
 const JINGLE = { MARK: 27, RESURRECTION: 202, PLOT: 13 };
 const CUT = { rate: 232, rate2: 232 };
@@ -35,7 +44,7 @@ const REVIVAL = "the-power-of-the-tears-upon-collecting-twenty-tears";
 const GET_OUT = "I want to get out now!";
 
 function createTears(api, ctx) {
-  const { ItemIdentifiers, NpcIdentifiers: N } = api.core;
+  const { Graphic, ItemIdentifiers, NpcIdentifiers: N } = api.core;
   const TearsCave = require("../../minigames/tearsofguthix/Cave.TearsOfGuthix");
   const { script: S, stagehand, follower } = ctx;
   const { Scenes } = stagehand;
@@ -79,45 +88,95 @@ function createTears(api, ctx) {
     }
   }
 
+  /**
+   * The story, as live tells it (recording 1002637, ticks 1221-1305): the player is Zanik as she was, walks up to Juna,
+   * goes past her to the tears and back with the bowl, and drinks; the lines from "I collected the tears" to "What --
+   * what's happening?" come on the server's clock, with no continue.
+   */
   function story(player, state, exit) {
     stagehand.open(player, state, { ...LEDGE, at: [3243, 9525, 2], exit });
     stagehand.cinematic(player, true);
+    const ended = state.onEnd;
+    // However the story ends (a logout or death in it), the player is themselves again and walls hold them.
+    state.onEnd = (who, logout) => {
+      asHerself(player, null);
+      player.removeFlag(IGNORE_CLIPPING);
+      ended?.(who, logout);
+    };
     stagehand.at(player, state, 1, () => {
       lightCreatures(state);
+      asHerself(player, N.ZANIK_2);
+      stroll(player, [STORY_SPOT]);
+      stagehand.at(player, state, 10, () => Scenes.face(player, [JUNA.x, JUNA.y + 1]));
       Scenes.fade(player, false);
       Scenes.camera(player, [3242, 9517, 500], [3248, 9521, 100], CUT);
-      stagehand.speak(player, state, N.ZANIK_7, [
+      stagehand.speak(player, state, N.ZANIK_2, [
         S.pick(MARK, "It was about the same time"),
         S.run(() => {
+          stagehand.anim(player, ANIM.LAUGH, 15);
           juna(player, ANIM.JUNA_LISTEN);
           Scenes.camera(player, [3258, 9517, 300], [3246, 9516, 300], CUT);
         }),
         S.pick(MARK, "...And when they opened up"),
         S.pick(MARK, "Your stories have entertained me."),
-        S.run(() => hiss(player)),
-        S.pick(MARK, "I collected the tears"),
-        S.run(() => {
-          hiss(player);
-          Scenes.camera(player, [3247, 9512, 350], [3251, 9516, 100], CUT);
-        }),
-        S.pick(MARK, "I hope I get ranging XP!"),
-        S.wait((resume) => {
-          stagehand.sound(player, SOUND.DRINK);
-          stagehand.at(player, state, 2, () => {
-            stagehand.sound(player, SOUND.BRAND, 5);
-            slowCamera(player, [3248, 9522, 275], SLOW);
-            resume();
-          });
-        }),
-        ...["Aaaah!", "What -- what's happening?", "It is not normal", "I know! What happened?", "It is a sign.",
-          "I cannot tell you more now.", "Wow..."].map((line) => S.pick(MARK, line)),
-      ], () => told(player, state, exit));
+      ], () => drink(player, state, exit));
     });
+  }
+
+  /** The player as Zanik (`id`), or as themselves again (null). */
+  function asHerself(player, id) {
+    player.setNpcTransformationId(id ?? -1);
+  }
+
+  /** Steps to each tile in turn, straight past Juna's coils as she lets them by. */
+  function stroll(player, tiles) {
+    const movement = player.getMovementQueue();
+    movement.setBlockMovement(false);
+    movement.reset();
+    player.setFlag(IGNORE_CLIPPING);
+    for (const tile of tiles) movement.addSteps(Scenes.tileFor(player, tile));
+  }
+
+  function drink(player, state, exit) {
+    const held = (ticks, npcId, words, expression) => stagehand.at(player, state, ticks, () =>
+      stagehand.heldLine(player, npcId, S.pick(MARK, words).text, expression));
+    asHerself(player, N.ZANIK_3);
+    hiss(player);
+    held(0, null, "I collected the tears");
+    stagehand.at(player, state, 2, () => stroll(player, [[3253, 9516, 2], [3253, 9517, 2], [3257, 9517, 2]]));
+    stagehand.at(player, state, 10, () => {
+      stroll(player, [[3253, 9517, 2], [3253, 9516, 2], STORY_SPOT]);
+      Scenes.camera(player, [3247, 9512, 350], [3251, 9516, 100], CUT);
+    });
+    stagehand.at(player, state, 15, () => hiss(player));
+    stagehand.at(player, state, 19, () => {
+      player.removeFlag(IGNORE_CLIPPING);
+      player.getMovementQueue().setBlockMovement(true);
+      Scenes.face(player, [JUNA.x, JUNA.y + 1]);
+    });
+    held(20, N.ZANIK_3, "I hope I get ranging XP!", EXPRESSION.HAPPY);
+    stagehand.at(player, state, 24, () => {
+      stagehand.anim(player, ANIM.DRINK);
+      stagehand.sound(player, SOUND.DRINK);
+    });
+    stagehand.at(player, state, 26, () => {
+      player.performGraphic(new Graphic(GFX.BOWL_MAGIC));
+      asHerself(player, N.ZANIK_4);
+      stagehand.anim(player, ANIM.IN_PAIN);
+      stagehand.sound(player, SOUND.BRAND, 5);
+      slowCamera(player, [3248, 9522, 275], SLOW);
+    });
+    held(26, N.ZANIK_3, "Aaaah!", EXPRESSION.SHOCKED);
+    held(31, N.ZANIK_4, "What -- what's happening?", EXPRESSION.SCARED);
+    stagehand.at(player, state, 38, () => stagehand.speak(player, state, N.ZANIK_4,
+      ["It is not normal", "I know! What happened?", "It is a sign.", "I cannot tell you more now.", "Wow..."].map((line) => S.pick(MARK, line)),
+      () => told(player, state, exit)));
   }
 
   function told(player, state, exit) {
     Scenes.fade(player, true);
     stagehand.at(player, state, 3, () => {
+      asHerself(player, null);
       stagehand.leave(player, state, exit);
       stagehand.cinematic(player, false);
       ctx.advance(player, STAGE.TOUR_DONE);
@@ -217,6 +276,7 @@ function createTears(api, ctx) {
     if (ctx.stage(player) !== STAGE.TEARS || !ctx.hasBit(player, BIT.TEARS_READY) || stagehand.isPlaying(player) || player.getPrivateArea?.()) return;
     stagehand.closeChat(player);
     const state = stagehand.begin(player, "resurrection");
+    state.heads = { Zanik: N.ZANIK_4 };
     stagehand.open(player, state, { ...LEDGE, at: BY_JUNA, exit: BY_JUNA });
     stagehand.cinematic(player, true);
     Scenes.face(player, [JUNA.x, JUNA.y]);
@@ -276,6 +336,8 @@ function createTears(api, ctx) {
   }
 
   function meeting(player, state, exit) {
+    // Her robed head, and the meeting's own Sigmund (1002637 ticks 2872-2926).
+    state.heads = { Zanik: N.ZANIK_8, Sigmund: N.SIGMUND_6 };
     stagehand.open(player, state, { ...MEETING_ROOM, exit });
     stagehand.cinematic(player, true);
     const view = (from, to) => S.run(() => Scenes.camera(player, from, to, CUT));
@@ -283,6 +345,8 @@ function createTears(api, ctx) {
     stagehand.at(player, state, 1, () => {
       stagehand.actor(state, "zanik", N.ZANIK_5, [2571, 5203, 0], [2571, 5210]);
       stagehand.anim(state.cast.zanik, ANIM.LISTEN);
+      // Both bent at the doors, as when it happened (1002637 tick 2869).
+      stagehand.anim(player, ANIM.PLAYER_LISTEN);
       ctx.infiltration.meeting(state);
       Scenes.fade(player, false);
       Scenes.camera(player, [2571, 5200, 300], [2571, 5217, 100], CUT);

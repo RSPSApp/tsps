@@ -1,6 +1,6 @@
 "use strict";
 
-const { recipeOutput, recipeGranted } = require("../SkillActions");
+const { actionExperience, recipeOutput, recipeGranted } = require("../SkillActions");
 
 /**
  * Combination runes: an elemental rune used on the altar of another element (Wiki: Combination rune).
@@ -18,16 +18,24 @@ const { recipeOutput, recipeGranted } = require("../SkillActions");
  * game message "You partially succeed to bind the temple's power into mud runes." and the plain craft's animation 791,
  * graphic 186 and sound (synth 2710). It shows the six essence going, but NOT the talisman or the runes spent (the
  * earth count before is not in it, the talisman is not shown going): those rest on the Wiki alone. The all-bound and
- * none-bound lines, the refusals, the necklace's last-charge line and its charge count kept per player are ours: no
- * capture has them. Preset items (Item.isPresetItem) are not counted or spent, so a loadout's copies never become
+ * none-bound lines and the refusals are ours: no capture has them. Preset items (Item.isPresetItem) are not counted or spent, so a loadout's copies never become
  * real runes; the stacks are taken slot by slot.
  *
- * Not done: guardian essence and Twisted extract
- * recipes; the Binding necklace's Check line (no capture or Wiki sentence for the uses left); runic extracts; the Aether rune.
+ * Twisted extracts (Extracts.Runecrafting): "extracts will only be consumed for successfully created runes".
+ *
+ * Not done: guardian essence recipes; the Aether rune.
+ * The Binding necklace's uses are kept per player (Wiki), so Check (Wiki: options "Wear, Check, Destroy", worn
+ * "Check") gives the same count on any necklace, in the inventory or worn. The last use is recorded in purple,
+ * "<col=7f007f>Your Binding necklace has disintegrated.</col>" (rsprox 243/922386, five of five). The Check line is
+ * not in a recording or a Wiki sentence: it is the one RuneLite's item charges plugin matched in chat until it read
+ * the necklace's varp instead (runelite 9729eaa495, May 2025): "You have ([0-9]+|one) charges? left before your
+ * Binding necklace disintegrates."
  * Destroy uses the Wiki item page: "This will destroy your necklace along with any charges on it. Are you sure?"
  * Yes removes that necklace and restores the next one, including one already worn, to 16 uses. Dropping, selling or
  * alching does not.
  */
+
+const Extracts = require("./Extracts.Runecrafting");
 
 const NECKLACE_ATTRIBUTE = "runecrafting:binding-necklace";
 const NECKLACE_USES = 16;
@@ -125,7 +133,15 @@ function useNecklace(player) {
   equipment.setItem(core.Equipment.AMULET_SLOT, new core.Item(-1, 0));
   equipment.refreshItems();
   player.getUpdateFlag().flag(core.Flag.APPEARANCE);
-  player.sendMessage("Your Binding necklace disintegrates.");
+  // rsprox 243/922386 (5 of 5): the line is purple.
+  player.sendMessage("<col=7f007f>Your Binding necklace has disintegrated.</col>");
+}
+
+/** Inventory and worn Check: the uses left, shared by every necklace (one is "one charge"). */
+function checkNecklace({ player }) {
+  const left = player.getAttribute(NECKLACE_ATTRIBUTE) ?? NECKLACE_USES;
+  const charges = left === 1 ? "one charge" : `${left} charges`;
+  player.sendMessage(`You have ${charges} left before your Binding necklace disintegrates.`);
 }
 
 /** FreeToPlay's line for a members item. */
@@ -192,7 +208,9 @@ function combine(event) {
   const necklace = wornNecklace(player);
   let bound = 0;
   for (let i = 0; i < amount; i++) if (necklace || Math.random() < SUCCESS_CHANCE) bound++;
-  const outputId = bound > 0 ? recipeOutput(api, player, recipeKey(event.objectId, rune), rune.made, bound) : rune.made;
+  const extracts = Extracts.plan(player, rune.made, bound);
+  const made = bound + extracts.runes;
+  const outputId = bound > 0 ? recipeOutput(api, player, recipeKey(event.objectId, rune), rune.made, made) : rune.made;
 
   if (bound > 0) {
     // Check the actual rolled output after the same slot-specific debits as the real transaction.
@@ -200,7 +218,8 @@ function combine(event) {
     takeFrom(preview, essenceSlots, amount, false);
     takeFrom(preview, runeSlots, amount, false);
     if (!useImbue) takeFrom(preview, talismanSlots, 1, false);
-    if (preview.getAddableAmount(new core.Item(outputId, bound)) < bound) {
+    Extracts.take(preview, extracts);
+    if (preview.getAddableAmount(new core.Item(outputId, made)) < made) {
       inventory.full();
       return;
     }
@@ -210,24 +229,25 @@ function combine(event) {
   takeFrom(inventory, essenceSlots, amount);
   takeFrom(inventory, runeSlots, amount);
   if (!useImbue) takeFrom(inventory, talismanSlots, 1);
-  if (bound > 0) inventory.addItem(new core.Item(outputId, bound));
+  Extracts.take(inventory, extracts, true);
+  if (bound > 0) inventory.addItem(new core.Item(outputId, made));
 
   player.performGraphic(craftGraphic);
   player.performAnimation(craftAnimation);
   core.Sounds.sendSound(player, core.Sound.CRAFT_RUNES);
-  if (outputId !== rune.made) recipeGranted(api, player, recipeKey(event.objectId, rune), rune.made, outputId, bound);
+  if (outputId !== rune.made) recipeGranted(api, player, recipeKey(event.objectId, rune), rune.made, outputId, made);
   else if (bound === amount) player.sendMessage(`You succeed in binding the temple's power into ${rune.name} runes.`);
   else if (bound > 0) player.sendMessage(`You partially succeed to bind the temple's power into ${rune.name} runes.`);
   else player.sendMessage(`You fail to bind the temple's power into ${rune.name} runes.`);
   if (bound > 0) {
     const xp = bound * rune.xp * (daeyaltSlots.length > 0 ? DAEYALT_XP_SCALE : 1);
-    player.getSkillManager().addExperiences(core.Skill.RUNECRAFTING, xp);
+    player.getSkillManager().addExperiences(core.Skill.RUNECRAFTING, actionExperience(api, player, "RUNECRAFTING", rune.made, xp));
   }
   if (necklace) useNecklace(player);
   // Nothing here says the Rift guardian or a league relic apply to combination runes: amountPerEssence 0 keeps the
   // relic's extra runes off, and no guardian colour matches. The diary hooks read runeAmount.
   if (bound > 0) api.emitCustomEvent("runecrafting:success", {
-    player, skill: core.Skill.RUNECRAFTING, rolls: amount, amountPerEssence: 0, runeId: rune.made, runeAmount: bound,
+    player, skill: core.Skill.RUNECRAFTING, rolls: amount, amountPerEssence: 0, runeId: rune.made, runeAmount: made, extractRunes: extracts.runes,
     objectId: event.objectId, altarId: event.objectId, essenceIds: spentIds, combination: true,
     ...(outputId !== rune.made ? { outputItemId: outputId } : {}),
   });
@@ -244,6 +264,7 @@ function attach(pluginApi, essence) {
   api.onCustomEvent("skilling:recipe-catalog", collectRecipes);
   api.onCustomEvent("destroy-item:prompt", destroyPrompt);
   api.onCustomEvent("destroy-item:destroyed", necklaceDestroyed);
+  api.onItemAction("Binding necklace", { Check: checkNecklace });
 }
 
 module.exports = { attach, NECKLACE_USES };

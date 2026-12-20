@@ -64,9 +64,6 @@ function returnCarriedFlag(player) {
   game.clearWeaponSlot(player);
   game.score[teamId] += 1;
   player.sendMessage(`The team of ${game.getTeamData(teamId).name} scores 1 point!`);
-  if (process.env.CW_BOT_DEBUG === "1") {
-    console.log(`[cw_flag] score ${teamId} by ${player.getUsername?.()}`);
-  }
 }
 
 function pickupDroppedFlag(player, flagTeam) {

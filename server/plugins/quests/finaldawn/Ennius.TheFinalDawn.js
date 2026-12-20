@@ -57,7 +57,7 @@
  * - A second burn stacks as Metzli's does in 3128 (4141-4144); every Ennius burn in 3128 ran out
  *   before the next, so his own stacking is not recorded.
  * - His prayers block ranged and magic entirely, as the Wiki has it ("players must use melee to
- *   harm him"; server/docs/agents/sources.md prefers the Wiki when sources conflict), though in
+ *   harm him"; the Wiki-first rule before #7980), though in
  *   3128 2622-2713 a Bow of Faerdhinen dealt 0-3 a shot.
  * - The enraged Protect from Melee lets 30% of a hit through (2-6 seen against max 22), read with
  *   the player's prayer in their turn on the swing's tick, as every protection prayer is.

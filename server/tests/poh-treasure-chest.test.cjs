@@ -181,6 +181,31 @@ test("safe-house defeat does not downgrade Hardcore or notify ordinary death obs
   assert.equal(p.getPrivateArea(), null);
 });
 
+test("a house death still reaches player:died as a safe death in the house, which a Hardcore group counts (Wiki: Ironman Mode)", (t) => {
+  const Hardcore = require("../plugins/modes/groupironman/Hardcore.GroupIronman");
+  const owner = guest(t), p = guest(t);
+  const house = activeHouse(t, owner, p);
+  p.setAttribute("ironman:mode", "hardcore");
+  p.getInventory().setItem(0, new core.Item(I.COINS, 55));
+  const died = [];
+  const emit = PM.emitCustomEvent;
+  t.mock.method(PM, "emitCustomEvent", function(name, event, ...args) {
+    if (name === "player:died") died.push({ ...event, privateArea: event.player.getPrivateArea() });
+    return emit.call(this, name, event, ...args);
+  });
+  p.getSkillManager().setCurrentLevels(core.Skill.HITPOINTS, 0);
+  p.appendDeath();
+  for (let tick = 0; tick < 6; tick++) core.TaskManager.process();
+  assert.equal(died.length, 1, "one death, heard once");
+  assert.equal(died[0].player, p);
+  assert.equal(died[0].itemsLost, false, "items are kept");
+  assert.equal(died[0].area, house);
+  assert.equal(died[0].privateArea, house, "heard before the player is moved out");
+  assert.equal(Hardcore.unsafeArea(died[0].area), true, "Group Ironman's unsafe areas list Construction");
+  assert.equal(p.getAttribute("ironman:mode"), "hardcore", "a solo Hardcore Ironman keeps the status");
+  assert.equal(p.getInventory().getAmount(I.COINS), 55);
+  assert.equal(p.getPrivateArea(), null);
+});
 
 test("destroyed or nonmember house pointers do not suppress the ordinary death task", (t) => {
   const { PlayerDeathTask } = require("../dist/game/task/impl/PlayerDeath");

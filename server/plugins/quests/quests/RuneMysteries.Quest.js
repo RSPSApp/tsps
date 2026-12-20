@@ -363,6 +363,10 @@ module.exports = function registerRuneMysteriesQuest(api) {
     const stage = quest.getStage(player);
     const value = String(text).toLowerCase();
     const inDelivery = stage === STAGE_STARTED;
+
+    // Aubury's teleport option is guarded by this; the quest owns it, not whichever event shares his page.
+    if (value.includes("not completed rune mysteries")) return stage < STAGE_COMPLETE;
+    if (value.includes("completed rune mysteries")) return stage >= STAGE_COMPLETE;
     const talisman = hasItem(player, AIR_TALISMAN_ITEM_ID);
     const pkg = hasItem(player, RESEARCH_PACKAGE_ITEM_ID);
     const notes = hasItem(player, RESEARCH_NOTES_ITEM_ID) || Boolean(player.getAttribute(DELIVERED_ATTRIBUTE));

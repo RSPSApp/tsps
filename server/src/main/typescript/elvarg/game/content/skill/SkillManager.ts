@@ -124,6 +124,24 @@ export class SkillManager {
     }
 
     /**
+     * Whether `addExperience(skill, experience, multipliers)` would add anything: no plugin's
+     * gate refuses it (a world mode, the combat-XP lock), `::lockxp` is off and the skill is under
+     * the cap. A reward the player uses up (a tome, a book, a hand-in) asks first, so a refusal
+     * keeps it.
+     */
+    canGainExperience(skill: Skill, experience: number = 1, multipliers: boolean = true): boolean {
+        if (!skill || typeof skill.getIndex !== "function" || !Number.isFinite(experience) || experience <= 0) {
+            return false;
+        }
+        const gate = PluginManager.emitCanGainExperience(this.player, skill, experience, true);
+        if (gate.allow === false) return false;
+        const rate = multipliers ? GameConstants.EXPERIENCE_MULTIPLIER * gate.multiplier : 1;
+        if (Math.floor(experience * rate * 10 + 1e-6) / 10 <= 0) return false;
+        if (this.player.getAttribute(SkillManager.XP_LOCKED_ATTRIBUTE) === true) return false;
+        return SkillManager.sanitizeExperienceValue(this.skills.experience[skill.getIndex()]) < SkillManager.MAX_EXPERIENCE;
+    }
+
+    /**
      * `multipliers` applies the world's rate and the player's own (a league character's): every
      * gain takes them, reward XP included (lamps, tomes, quest rewards; #3672). Only content whose
      * amount must not be multiplied (a league relic's bonus) passes false.
@@ -334,16 +352,18 @@ export class SkillManager {
         return Math.min(126, Math.max(3, Math.floor(base + Math.max(melee, ranger, mage))));
     }
 
-    private applyMinimumSkill(skill: Skill, minLevel: number, minExperience?: number): boolean {
+    private applyMinimumSkill(skill: Skill, minLevel: number, minExperience?: number, minCurrent = minLevel): boolean {
         const idx = skill.getIndex();
         let updated = false;
+        let floorCurrent = minCurrent;
 
         if (this.skills.maxLevel[idx] < minLevel) {
             this.skills.maxLevel[idx] = minLevel;
+            floorCurrent = minLevel;
             updated = true;
         }
-        if (this.skills.level[idx] < minLevel) {
-            this.skills.level[idx] = minLevel;
+        if (this.skills.level[idx] < floorCurrent) {
+            this.skills.level[idx] = floorCurrent;
             updated = true;
         }
         if (minExperience != null && this.skills.experience[idx] < minExperience) {
@@ -387,13 +407,16 @@ export class SkillManager {
             }
         }
 
-        this.applyMinimumSkill(Skill.HITPOINTS, 10, baselineXp);
+        // Current Hitpoints persist through logout, also below 10 (rsprox 243/923325 tick 0, a normal world:
+        // the login stats show hitpoints level 6 at 953,527 xp), so only the max level and xp get the floor.
+        this.applyMinimumSkill(Skill.HITPOINTS, 10, baselineXp, 1);
 
         for (const skill of SkillManager.BASE_COMBAT_SKILLS) {
             if (skill === Skill.HITPOINTS) {
                 continue;
             }
-            updated = this.applyMinimumSkill(skill, 1) || updated;
+            // Drained Prayer persists too: the same login shows prayer level 0 at 422,562 xp.
+            updated = this.applyMinimumSkill(skill, 1, undefined, skill === Skill.PRAYER ? 0 : 1) || updated;
         }
 
         if (updated && this.player) {
@@ -684,7 +707,8 @@ export class SkillManager {
 
             next.experience[i] = (i === hpIndex) ? Math.max(exp, hpMinXp) : exp;
             next.maxLevel[i] = (i === hpIndex) ? Math.max(max, 10) : max;
-            next.level[i] = (i === hpIndex) ? Math.max(current, 10) : current;
+            // The saved current Hitpoints load as they are (see ensureCombatBaseline); 1 keeps a save from loading dead.
+            next.level[i] = (i === hpIndex) ? Math.max(current, 1) : current;
         }
 
         this.skills = next;

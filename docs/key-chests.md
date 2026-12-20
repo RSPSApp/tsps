@@ -36,6 +36,12 @@ opens it two ticks after their last step (the arrive delay, `ArriveDelay.js`): r
 chest at tick S, faces it at S+1 and plays the animation at S+2. Every key chest waits so. A chest with an open loc
 that another player opened during the delay is left alone.
 
+A logout while a chest opens leaves the player with the key and no loot: the key and the loot change hands together,
+and once the player has left neither does. The locker takes the key two ticks before its loot, so a logout or a server
+shutdown in between gives the key back, or drops it under the player when it no longer fits; a shutdown loses a key on
+the floor. Ours: no recording shows a logout during an opening, and the player would otherwise leave with neither. The
+chest still closes for everyone else.
+
 **Crystal, brimstone and Elven chests** (crystal chest: recording 2963, rev 230; brimstone chest:
 2962, rev 230, and Leagues/event worlds 819-821; Elven chest: Leagues 1149, rev 237):
 

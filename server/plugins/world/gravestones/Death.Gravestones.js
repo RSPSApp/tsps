@@ -29,7 +29,6 @@ function isPhoenixNecklace(item) {
 
 function makesGrave(player, killer) {
   if (killer && killer !== player) return false;
-  if (player.isPlayerBot?.()) return false;
   if (!Common.api().getPluginConfig(ENABLED_CONFIG, true)) return false;
   return Common.ironmanMode(player) !== "ultimate";
 }
@@ -55,7 +54,7 @@ function queryMakesGrave(query) {
  */
 function takePvpExceptions(event) {
   const { player, killer, location } = event;
-  if (!killer || killer === player || player.isPlayerBot?.()) return;
+  if (!killer || killer === player) return;
   if (!Common.api().getPluginConfig(ENABLED_CONFIG, true) || Common.ironmanMode(player) === "ultimate") return;
   const worn = player.getEquipment().getItems();
   const eligible = new Set(event.untradeables.filter(item => !item.isTradeable() && worn.includes(item)));

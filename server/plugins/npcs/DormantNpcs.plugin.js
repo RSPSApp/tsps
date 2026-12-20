@@ -109,7 +109,7 @@ function wake(npc, player) {
   npc.setNpcTransformationId(awakeId);
   npc.setMaxHitpoints(definition.getHitpoints());
   npc.setHitpoints(definition.getHitpoints());
-  npc.performAnimation(new core.Animation(family.revealAnim));
+  if (family.revealAnim != null) npc.performAnimation(new core.Animation(family.revealAnim));
   if (family.revealSound != null) player.getPacketSender?.().sendSound(family.revealSound, 1, 0);
   // It stays put while it rises: walking (to a side tile, say) would cut the rise short.
   npc.getMovementQueue().reset();

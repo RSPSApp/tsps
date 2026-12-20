@@ -1,3 +1,4 @@
+import { recorder } from "../../../common/debug/FrameRecorder";
 import Denque from "denque";
 import { GEAR_TEXTURE_START, isGearTextureId } from "../../../custom/items/GearVisualRegistry";
 import { mat4, vec2, vec3, vec4 } from "gl-matrix";
@@ -323,10 +324,13 @@ function uploadTextureLevel(
     size: number,
     pixels: Int32Array,
 ): void {
+    const start = recorder ? performance.now() : 0;
     gl.texSubImage3D(
         PicoGL.TEXTURE_2D_ARRAY, level, 0, 0, layer, size, size, 1, PicoGL.RGBA, PicoGL.UNSIGNED_BYTE,
         new Uint8Array(pixels.buffer, pixels.byteOffset, pixels.byteLength),
     );
+    recorder?.add("uploadMs", performance.now() - start);
+    recorder?.add("uploadBytes", pixels.byteLength);
 }
 
 function uploadGearTextureLevels(gl: WebGL2RenderingContext, layer: number, pixels: Int32Array): void {

@@ -130,6 +130,12 @@ module.exports = function registerSpiritsOfTheElidQuest(api) {
   const SPIRIT_NPC_IDS = new Set([NIRRIE_NPC_ID, TIRRIE_NPC_ID, HALLAK_NPC_ID]);
   const GOLEM_NPC_IDS = new Set([BLACK_GOLEM_NPC_ID, WHITE_GOLEM_NPC_ID, GREY_GOLEM_NPC_ID]);
   const CHATTER_NPC_IDS = new Set([HABIBAH_NPC_ID, MESKHENET_NPC_ID, ZAHRA_NPC_ID]);
+  /** Their own talk outside the quest's asking-around stages: [before the quest, after it] (ids of data/definitions/npc-dialogues.json). */
+  const CHATTER_VARIANTS = new Map([
+    [HABIBAH_NPC_ID, ["standard-dialogue-before-spirits-of-the-elid", "standard-dialogue-after-the-completion-of-spirits-of-the-elid"]],
+    [MESKHENET_NPC_ID, ["standard-dialogue-before-spirits-of-the-elid", "standard-dialogue-after-spirits-of-the-elid"]],
+    [ZAHRA_NPC_ID, ["standard-dialogue-prior-to-spirits-of-the-elid", "standard-dialogue-after-completing-spirits-of-the-elid"]],
+  ]);
   const ASKING_VARIANTS = new Map([
     [ALI_THE_CARTER_NPC_ID, "asking-around-the-town-ali-the-carter"],
     [ROKUH_NPC_ID, "asking-around-the-town-rokuh"],
@@ -526,6 +532,7 @@ module.exports = function registerSpiritsOfTheElidQuest(api) {
 
   function selectVariant({ npcId, player }) {
     const stage = quest.getStage(player);
+    if (CHATTER_VARIANTS.has(npcId)) return CHATTER_VARIANTS.get(npcId)[quest.isComplete(player) ? 1 : 0];
     if (npcId === AWUSAH_NPC_ID) {
       if (quest.isComplete(player)) return null; // dedicated after-quest page
       if (stage <= STAGE_NOT_STARTED) return "starting-off";
@@ -710,9 +717,10 @@ module.exports = function registerSpiritsOfTheElidQuest(api) {
    */
   function talkToChatter(event) {
     const { player, npcId } = event;
-    if (!CHATTER_NPC_IDS.has(npcId)) return;
+    // false: a name hook that returns anything else claims the click, and NpcDialogues never plays their own talk.
+    if (!CHATTER_NPC_IDS.has(npcId)) return false;
     const stage = quest.getStage(player);
-    if (stage < STAGE_STARTED || stage >= STAGE_SPIRITS) return;
+    if (stage < STAGE_STARTED || quest.isComplete(player)) return false;
     event.handled = true;
     startTranscript(
       api,

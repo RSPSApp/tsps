@@ -31,6 +31,11 @@ function areaClass() {
       return "Amoxliatl's chamber";
     }
 
+    /** Her own chamber's copy: league tasks judge its tiles as map square 5446's (Common.LeagueTasks sourceTile). */
+    countsAsSourceMap() {
+      return true;
+    }
+
     /** As captured: the multiway indicator comes on with the move in. */
     isMulti() {
       return true;
@@ -124,6 +129,9 @@ class Session {
     const { npcs, spawn } = Common.data;
     const boss = this.spawn(this.quest ? npcs.quest : npcs.boss, spawn.tile, Common.core.Direction[spawn.direction].getId());
     if (!boss) { this.failEntry(); return; }
+    // Routefinds (Combat.SMART_PATHING_FLAG): her recorded chase is the route finder's, step for step
+    // (docs/smart-pathing.md, the public capture).
+    boss.setFlag("combat:smart-pathing");
     if (this.echoToken) {
       // The normal Amoxliatl, given the Echo profile by EchoBosses (the Wiki's Echo is an
       // override of her own id, with no separate appearance).
@@ -332,4 +340,4 @@ function attachChamber(api) {
   api.onObjectInteraction("Ice blockage", { Exit: exit, "Quick-exit": quickExit });
 }
 
-module.exports = { attachChamber, sessionOf, leave };
+module.exports = { attachChamber, sessionOf, leave, _test: { get AreaClass() { return areaClass(); } } };

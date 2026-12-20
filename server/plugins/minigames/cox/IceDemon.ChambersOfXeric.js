@@ -77,6 +77,13 @@ const POINTS = {
   challenge: { LIGHT: 48, KINDLING: 48, CAP: 6480 },
 };
 const XP = { LIGHT: 100, FUEL_PER_KINDLING: 3 };
+/**
+ * Wiki (Ice demon, revision 15362927): +7.5% combat XP in Challenge Mode (7585), +2.5% in Normal (7584).
+ * The demon turns into 7585 in both modes, whose formula gives Normal's 2.5% for a solo raider
+ * (docs/combat-xp-bonus.md). The Challenge Mode value holds at every party size, while Normal's formula
+ * grows with the party (5% in a raid scaled to five).
+ */
+const CHALLENGE_COMBAT_XP = 1.075;
 const FIRE_SPELLS = ["FIRE_STRIKE", "FIRE_BOLT", "FIRE_BLAST", "FIRE_WAVE", "FIRE_SURGE"];
 const DEMONBANE_SPELLS = ["INFERIOR_DEMONBANE", "SUPERIOR_DEMONBANE", "DARK_DEMONBANE"];
 const DEMONBANE = new Set([2402, 6746, 19675, 29577, 29589, 29591]);
@@ -327,6 +334,7 @@ class IceDemonRoom extends Raid.Room {
       this.demon.getMovementQueue().reset();
       this.demon.getMovementQueue().setBlockMovement?.(true);
       this.demon.setNpcTransformationId(NPC.DEMON);
+      if (this.raid.challenge) this.demon.setCombatXpMultiplier(CHALLENGE_COMBAT_XP);
       this.stage = "fighting";
       this.attackWait = 1;
     });

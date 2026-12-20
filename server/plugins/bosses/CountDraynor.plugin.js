@@ -209,7 +209,6 @@ function openCoffin({ player, object }) {
     area.npc = pluginApi.spawnNpc({ id: N.COUNT_DRAYNOR, x: 3078, y: 9774, z: 0, owner: player, ownerOnly: true });
     area.add(area.npc);
     area.npc.performAnimation(new Animation(3115));
-    area.npc.setCombatXpMultiplier(0.025);
     countStates.set(area.npc, {
       baseStats: [...area.npc.getCurrentDefinition().getStats()],
       drained: [0, 0, 0],

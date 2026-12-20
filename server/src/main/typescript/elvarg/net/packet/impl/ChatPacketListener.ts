@@ -17,21 +17,34 @@ export class ChatPacketListener {
       player.sendMessage("You are muted and cannot chat.");
       return false;
     }
-    if (Misc.blockedWord(text)) {
+    // The filter reads the text without its brackets, as it always has, so a bracket can't
+    // split a blocked word, and the escaping below makes its tag entries (<img=, <col=) moot.
+    if (Misc.blockedWord(text.replace(/[<>]/g, ""))) {
       player.sendMessage("Your message did not make it past the filter.");
       return false;
     }
     return true;
   }
 
+  /**
+   * "<" and ">" as the fonts draw them literally. Chat goes out as tagged text, so a raw "<"
+   * would start a tag (`<img=1>` would draw a crown).
+   */
+  private static escapeTags(text: string): string {
+    return text.replace(/[<>]/g, (bracket) => (bracket === "<" ? "<lt>" : "<gt>"));
+  }
+
   /** `autoChat`: the client's autochat timer sent it (shown as type 90/91; the "Autochat" public filter shows only these). */
   /** [style] is the colour and effect the speaker typed, sent with each copy of the message. */
   public static handleText(player: any, value: string, autoChat = false, style?: ChatStyle): void {
-    const typed = String(value ?? "").replace(/[<>]/g, "").trim().slice(0, 80);
-    if (typed.startsWith("::")) {
-      CommandPacketListener.execute(player, typed.slice(2));
+    const raw = String(value ?? "");
+    const command = raw.replace(/[<>]/g, "").trim().slice(0, 80);
+    if (command.startsWith("::")) {
+      CommandPacketListener.execute(player, command.slice(2));
       return;
     }
+    // The chatbox takes 80 characters as typed; escaping comes after the cut, so a "<" counts once.
+    const typed = raw.trim().slice(0, 80);
     if (!ChatPacketListener.allowChat(player, typed)) return;
     // Let plugins observe or intercept public chat (e.g. NPC dialogue
     // systems). A plugin that marks the event handled suppresses the broadcast.
@@ -41,9 +54,10 @@ export class ChatPacketListener {
       handled: false,
     });
     if (intercepted) return;
-    // The OSRS client sentence-cases public chat as it decodes it. Here the overhead line and
-    // the chatbox line both come from this text, so it is cased once for both.
-    const text = Misc.sentenceCase(typed);
+    // The OSRS client sentence-cases public chat as it decodes it, then escapes its brackets
+    // (client/rs/chat/ChatText.ts normalizePublicChatTextOsrs does the same). Here the overhead
+    // line and the chatbox line both come from this text, so it is cased and escaped once for both.
+    const text = ChatPacketListener.escapeTags(Misc.sentenceCase(typed));
     const iconPrefix = (player.getChatIcons?.() ?? [])
       .map((icon: number) => `<img=${icon}>`)
       .join("");

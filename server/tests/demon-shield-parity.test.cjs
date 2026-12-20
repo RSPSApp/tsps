@@ -86,7 +86,7 @@ function player() {
     getAttribute: (key) => attributes.get(key), setAttribute: (key, value) => attributes.set(key, value),
     getInventory: () => inventory, getBanks: () => [{ getAmount: (id) => bank.get(id) || 0 }],
     getEquipment: () => ({ getItems: () => equipment, refreshItems() {} }),
-    getSpellbook: () => ({ getInterfaceId: () => 218 }), getLocation: () => location,
+    getSpellbook: () => ({ getInterfaceId: () => 218 }), getWeapon: () => ({ getCategory: () => 0 }), getLocation: () => location,
     getPrivateArea: () => area instanceof core.PrivateArea ? area : null, getUsername: () => 'QuestTester', getDisplayName: () => 'QuestTester', getPacketSender: () => packet,
     getFrameUpdater: () => ({ clear() {} }),
     getDialogueManager: () => ({ reset() {}, startDialogues() {}, isActive: () => false }),

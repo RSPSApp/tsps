@@ -26,7 +26,7 @@ Agree these before touching an account. They stop most time loss.
 - **Natural means normal.** Ordinary travel (teleports, boats/gliders, walking) and ordinary
   supplies, gear, skills and prerequisites are fine when declared. Mandatory ladders, doors,
   dungeons, puzzles, boat boarding/landing and scene handoffs must be played normally.
-  `::tele` only places the actor before the baseline; once quest progress begins, travel with
+  `bot_plan op run` setup's `location` (or `::tele`) only places the actor before the baseline; once quest progress begins, travel with
   `travel_to` or a real teleport (spell, tablet, jewellery), never the command.
 - **Cheats are a scalpel, not the route.** Use them only after the real encounter/phase has
   started, and never to skip a mandatory threshold, scene, dialogue chain or the final step.
@@ -84,7 +84,7 @@ Agree these before touching an account. They stop most time loss.
    menus and exact tiles. Record the facts the feature relies on in docs; do not commit raw logs
    (they contain accounts). Re-check every id against this cache.
 3. **The OSRS Wiki** fills recovery, uncaptured branches, requirements, rewards and post-quest
-   dialogue. The cache wins on ids; the Wiki wins on intent.
+   dialogue. The cache wins on ids; where the Wiki and a capture disagree, the capture wins.
 4. **The cache** is the final id authority: names, placements, transforms, DB rows, action/menu
    data and bit layouts.
 
@@ -197,7 +197,8 @@ the MCP endpoint is stateless and every call names the player.
 
 | Goal | Tool and arguments |
 | --- | --- |
-| Find the player | `login`, `logout`, `disconnect`, `list_players` |
+| Find the player | `login` (with `setup` to start in place), `logout`, `disconnect`, `list_players` |
+| Starting state | `bot_plan { op: "run", players: [player], setup }`: location, skills, items, worn items, bank, quests, varbits in one checked call (testing.md) |
 | State snapshot | `observe { player, radius, varbits, varps, widgets }` |
 | Read dialogue | `dialogue`; advance `dialogue_continue`; answer `dialogue_choose` |
 | Talk / attack NPC | `interact { target, option }` or `npc_option { index, option }` |
@@ -215,8 +216,10 @@ Verified schema limits: `radius` 1-32 (default 15), `maxTicks` 1-50, `varbits`/`
 ids, `widgets` up to 100 packed ids, `ticks` 1-50. Do not guess property names; read
 `listTools` once and cache the shape in your own notes.
 
-Supply ordinary items with `command { player, text: "item 2351 1", ticks: 1 }`,
-not public chat. The tool temporarily grants developer rights for that call and restores them.
+Supply ordinary items, skills and prerequisites with one `bot_plan { op: "run", players: [player], setup }` (for
+example `{"inventory":[["Iron bar",1]],"skills":{"smithing":20},"quests":{"Rune Mysteries":"complete"}}`),
+and say so in the run's declaration. `command { player, text: "item 2351 1", ticks: 1 }` also works
+(it grants developer rights for that call and restores them); never public chat.
 
 `dialogue_continue` and `dialogue_choose` already sleep one tick. Do not add generic extra
 sleeps. `interact`/`walk_to` settle on arrival, a dialogue/interface, or two idle ticks; still

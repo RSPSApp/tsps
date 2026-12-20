@@ -318,7 +318,6 @@ let nativeRatcatchers, felkrash, nativeIndex = 1800;
 test('native Felkrash training control reaches naming interface after quest completion', async (t) => {
   // Register only the three needed plugins; no directory load, startup, or bots.
   // A single test owns these registrations and all mutable world objects.
-  assert.equal(PluginManager.loadedPlugins.includes('PlayerBots'), false, 'bots are off in this selectively registered fixture');
   const previousCycle = core.World.processCycle;
   core.RegionManager.init();
   core.RegionManager.loadMapFiles(3222, 3218);
@@ -659,7 +658,8 @@ test('native Felkrash training control reaches naming interface after quest comp
   await send({type:'inventory_action', itemId, slot:heldSlot, widgetId:149 << 16, option:'Drop', optionIndex:5});
   for (let i=0; i<4; i++) tick();
   assert.equal(p.getAttribute('pets:current')?.getId(), core.NpcIdentifiers.LAZY_HELLCAT, 'cat is resummoned');
-  p.getEquipment().setItem(core.Equipment.AMULET_SLOT, null);
+  // An empty worn slot holds the empty item, as unequipping leaves it; a null there breaks every plugin that scans the worn items.
+  p.getEquipment().setItem(core.Equipment.AMULET_SLOT, new core.Item(-1, 0));
   await openRename();
   await send(enter);
   assert.match(p.getDialogueManager().getCurrent()?.getText?.() ?? '', /So cat, what do you think/i,

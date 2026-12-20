@@ -87,6 +87,74 @@ const T = {
   book: 100, fadeOutEnd: 175, back: 178, release: 183, complete: 186,
 };
 
+/**
+ * The encounter at sea after "Let's go Cap'n!" (recording 930052, rev 242.1, ticks 602-765; ticks
+ * below count from 602, the continue on "Let's go Cap'n!", when varp 655 goes to 30):
+ *
+ * - 2: the screen fades out and fever_cannon (1741) = 1. 5: the cutscene starts (as the end
+ *   scene's) in a copy of the Adventurous' hold (5 x 5 chunks from 1808,4816) with the player on
+ *   1815,4833,0.
+ * - 8: Bill (4012) on 1815,4831 faces the player, who faces him; three hull locs (11250, rotation
+ *   2) on 1816,4830/4832/4834; the camera at 1812,4832 (310) looks at 1817,4832 (20), rates
+ *   232/232, and shakes (axis 1, amplitude 4, rate 4). 12: the fade back in.
+ * - 15-145: the transcript's 18 lines, each held and spoken overhead in parts three ticks apart.
+ *   21, 59 and 115: a shot hits (both play 425, map anim 547 at height 5 and cf_cannonhit 1425 on
+ *   1816,4832 / 4830 / 4834, each hull loc turning into the leak 11317). 120: the middle leak
+ *   becomes the hole loc 11222.
+ * - 153: fade out. 156: back on the real map at 1815,4833,0 (the hold), facing south, the camera
+ *   reset. 160: the cutscene ends (tabs back, fade in) on "Now to take care of that cannon!",
+ *   which the player clicks on.
+ */
+const ENCOUNTER = {
+  scene: "cabin-fever:encounter",
+  variant: "cutscene-on-the-ship",
+  sourceChunk: [1808 >> 3, 4816 >> 3],
+  size: 5,
+  bounds: [[1808, 1847, 4816, 4855, 0]],
+  at: [1815, 4833, 0],
+  exit: [1815, 4833, 0],
+  exitFaces: [1815, 4832],
+  bill: [1815, 4831, 0],
+  hull: 11250, // fever_cutscene_shiphull
+  leak: 11317, // toms_fever_shiphull_leak
+  hole: 11222, // fever_multi_hole_2
+  hullTiles: [[1816, 4832], [1816, 4834], [1816, 4830]],
+  camera: { move: [1812, 4832, 310], look: [1817, 4832, 20], rates: { rate: 232, rate2: 232 } },
+  shake: [1, 0, 4, 4],
+  /** [tick, tile]: the three shots. */
+  shots: [[21, [1816, 4832]], [59, [1816, 4830]], [115, [1816, 4834]]],
+  holeAt: [120, [1816, 4832]],
+  defend: 425, // human_unarmed_def
+  explosion: 547, // fever_explosion
+  explosionHeight: 5,
+  cannonHit: 1425, // cf_cannonhit
+};
+
+/** The encounter's lines as LINES above; the last is the clickable one back on the real map. */
+const ENCOUNTER_LINES = [
+  { t: 15, anim: 589, say: [5, 3] },
+  { t: 24, anim: 554, say: [4] },
+  { t: 27, anim: 591, say: [4, 6, 6, 5, 5] },
+  { t: 42, anim: 554, say: [5] },
+  { t: 45, anim: 617, say: [5, 4, 5, 2] },
+  { t: 62, anim: 616, say: [6, 6, 2] },
+  { t: 71, anim: 554, say: [1] },
+  { t: 74, anim: 591, say: [6, 6, 5, 7, 6, 3] },
+  { t: 92, anim: 591, say: [6, 5, 5, 5] },
+  { t: 104, anim: 589, say: [5, 2] },
+  { t: 110, anim: 588, say: [3] },
+  { t: 115, anim: 554, say: [5] },
+  { t: 118, anim: 589, say: [5, 2] },
+  { t: 124, anim: 590, say: [5, 5, 4] },
+  { t: 133, anim: 567, say: [6] },
+  { t: 136, anim: 614, say: [3] },
+  { t: 139, anim: 615, say: [7, 2] },
+  { t: 145, anim: 589, say: [7, 1] },
+  { t: 160, anim: 567 },
+];
+
+const ET = { fadeOut: 2, open: 5, actors: 8, fadeIn: 12, fadeOutEnd: 153, back: 156, release: 160 };
+
 /** Set with cutscene_status for the scene and cleared with it (capture ticks 2133, 2307). */
 const SCENE_VARBITS = [["fov_clamp", 1], ["draw_distance_max_override", 1]];
 const SCENE_VARPS = [["option_areasounds_override", 56], ["areasounds_override", 1]];
@@ -219,11 +287,137 @@ module.exports = function createCabinFeverScenes(api, { onBook, onFinished } = {
     onFinished?.(player);
   }
 
+  /** The encounter's transcript lines with the capture's timing, as lines() does for the inn. */
+  function encounterLines() {
+    const steps = loadTranscripts(api)?.[PAGE]?.variants?.[ENCOUNTER.variant];
+    if (!Array.isArray(steps)) throw new Error(`${PAGE}: no "${ENCOUNTER.variant}" transcript`);
+    const spoken = steps.filter((step) => step.type === "line" || typeof step.player === "string");
+    if (spoken.length !== ENCOUNTER_LINES.length) {
+      throw new Error(`${PAGE}: "${ENCOUNTER.variant}" has ${spoken.length} lines, the capture ${ENCOUNTER_LINES.length}`);
+    }
+    return spoken.map((step, index) => ({
+      ...ENCOUNTER_LINES[index],
+      player: typeof step.player === "string",
+      speaker: step.speaker,
+      text: step.player ?? step.text,
+    }));
+  }
+
+  /**
+   * Plays the encounter once the chat is clear after "Let's go Cap'n!" (ours: a tick or two after
+   * the continue, so this call counts as tick 1 of ET); the quest has set its arrival state.
+   */
+  function playEncounter(player) {
+    if (playing.has(player) || Scenes.get(player)) return false;
+    // The area's song and its unlock wait for the last line's click (930052 ticks 765: the unlock message and
+    // midi_song_v2 545 come with the resume_pausebutton), not the copy's entry at 607.
+    holdMusic(player, true);
+    const all = encounterLines();
+    const at = (t, action) => Scenes.later(player, t - 1, action);
+    player.getMovementQueue().reset().setBlockMovement(true);
+    at(ET.fadeOut, () => Scenes.fade(player, true));
+    at(ET.open, () => openEncounter(player, all));
+    return true;
+  }
+
+  function openEncounter(player, all) {
+    player.getPacketSender().sendInterfaceRemoval();
+    const scene = Scenes.open(player, ENCOUNTER.scene, ENCOUNTER.bounds, {}, {
+      instance: { sourceChunk: ENCOUNTER.sourceChunk, size: ENCOUNTER.size }, at: ENCOUNTER.at, exit: ENCOUNTER.exit,
+    });
+    Scenes.controls(player, true, true);
+    sendSceneVars(player, true);
+    Scenes.hideTabs(player);
+    const at = (t, action) => Scenes.later(scene, t - ET.open, action);
+    const cast = {};
+    const hullLoc = (id, [x, y]) => Scenes.loc(scene, { id, x, y, z: 0, type: 10, face: 2 });
+    at(ET.actors, () => {
+      cast.bill = Scenes.actor(scene, BILL_CUTSCENE, ENCOUNTER.bill, ENCOUNTER.at);
+      Scenes.face(player, ENCOUNTER.bill);
+      for (const tile of ENCOUNTER.hullTiles) hullLoc(ENCOUNTER.hull, tile);
+      Scenes.camera(player, ENCOUNTER.camera.move, ENCOUNTER.camera.look, ENCOUNTER.camera.rates);
+      player.getPacketSender().sendCameraShake(...ENCOUNTER.shake);
+    });
+    at(ET.fadeIn, () => Scenes.fade(player, false));
+    for (const [t, tile] of ENCOUNTER.shots) at(t, () => {
+      player.performAnimation(new api.core.Animation(ENCOUNTER.defend));
+      cast.bill?.performAnimation?.(new api.core.Animation(ENCOUNTER.defend));
+      const where = Scenes.tileFor(scene, [tile[0], tile[1], 0]);
+      player.getPacketSender()
+        .sendGlobalGraphic(api.core.Graphic.delayed(ENCOUNTER.explosion, 0, ENCOUNTER.explosionHeight), where)
+        .sendSound(ENCOUNTER.cannonHit, 1, 0);
+      hullLoc(ENCOUNTER.leak, tile);
+    });
+    at(ENCOUNTER.holeAt[0], () => hullLoc(ENCOUNTER.hole, ENCOUNTER.holeAt[1]));
+    all.forEach((line, index) => {
+      if (index === all.length - 1) return; // the last line is on the real map
+      at(line.t, () => showEncounterLine(player, line));
+      sayParts(line.text, line.say).forEach((part, n) => at(line.t + n * SAY_GAP, () => {
+        const speaker = line.player ? player : cast.bill;
+        speaker?.forceChat?.(formatPlayerText(part, player));
+      }));
+    });
+    at(ET.fadeOutEnd, () => Scenes.fade(player, true));
+    at(ET.back, () => leaveEncounter(player, all.at(-1)));
+  }
+
+  function holdMusic(player, held) {
+    player.setAttribute(api.core.PlayerSession.MUSIC_HOLD_ATTRIBUTE, held);
+  }
+
+  /** A held line: Bill's head is the cutscene Bill's (4012), as live's chat_left shows. */
+  function showEncounterLine(player, line) {
+    const text = formatPlayerText(line.text, player);
+    const entry = line.player
+      ? new PlayerDialogue(0, text, line.anim)
+      : new NpcDialogue(0, BILL_CUTSCENE, text, line.speaker, line.anim);
+    player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(
+      new ActionDialogue(0, { execute: () => entry.sendHeld(player) }, true)
+    ));
+  }
+
+  function leaveEncounter(player, last) {
+    player.getPacketSender().sendInterfaceRemoval();
+    leaving.add(player);
+    Scenes.end(player, false);
+    leaving.delete(player);
+    Scenes.face(player, ENCOUNTER.exitFaces);
+    // Held behind the fade until the cutscene ends (ticks 758-762).
+    player.getMovementQueue().reset().setBlockMovement(true);
+    Scenes.later(player, ET.release - ET.back, () => {
+      player.getMovementQueue().reset().setBlockMovement(false);
+      sendSceneVars(player, false);
+      Scenes.restoreTabs(player);
+      Scenes.fade(player, false);
+      player.getDialogueManager().startDialogues(new DialogueChainBuilder()
+        .add(new PlayerDialogue(0, formatPlayerText(last.text, player), last.anim))
+        .add(new ActionDialogue(1, { execute: () => holdMusic(player, false) })));
+      // Ours: a line closed some other way (walked off, interrupted) releases the music too.
+      const release = () => {
+        if (player.isRegistered?.() === false) return;
+        if (player.getDialogueManager().isActive()) { Scenes.later(player, 1, release); return; }
+        holdMusic(player, false);
+      };
+      Scenes.later(player, 1, release);
+    });
+  }
+
   /**
    * A logout in the inn finishes the quest: the player comes back at the inn (the scene's exit).
    * Ours: so does any other early end (a death), with the scene's settings and tabs put back.
+   * An encounter ended early (a logout) leaves the player in the hold, its exit, with the
+   * settings and tabs put back; the quest has already moved on to the cannon.
    */
   function sceneEnded(player, scene, logout) {
+    if (scene?.name === ENCOUNTER.scene && !leaving.has(player)) {
+      holdMusic(player, false);
+      sendSceneVars(player, false);
+      if (!logout) {
+        Scenes.restoreTabs(player);
+        Scenes.closeFade(player);
+      }
+      return;
+    }
     if (scene?.name !== SCENE || leaving.has(player)) return;
     sendSceneVars(player, false);
     if (!logout) {
@@ -241,5 +435,5 @@ module.exports = function createCabinFeverScenes(api, { onBook, onFinished } = {
 
   api.onPlayerLogout(interrupted);
 
-  return { playEnd, isPlaying: (player) => playing.has(player), LINES, T };
+  return { playEnd, playEncounter, isPlaying: (player) => playing.has(player), LINES, T, ENCOUNTER_LINES, ET };
 };

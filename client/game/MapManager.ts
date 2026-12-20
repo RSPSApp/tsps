@@ -47,6 +47,13 @@ interface MapStreamingPolicy {
 
 type MapListener<T> = { changed(map: T, replaced?: T): void }["changed"];
 
+function mapContainsTile(map: MapSquare, tileX: number, tileY: number): boolean {
+    const x = map.getRenderBaseTileX?.() ?? map.mapX * Scene.MAP_SQUARE_SIZE;
+    const y = map.getRenderBaseTileY?.() ?? map.mapY * Scene.MAP_SQUARE_SIZE;
+    const span = map.getLocalTileSpan?.() ?? Scene.MAP_SQUARE_SIZE;
+    return tileX >= x && tileX < x + span && tileY >= y && tileY < y + span;
+}
+
 export class MapManager<T extends MapSquare> {
     readonly preMapLoadListeners = new Set<MapListener<T>>();
     readonly mapAddedListeners = new Set<MapListener<T>>();
@@ -258,18 +265,12 @@ export class MapManager<T extends MapSquare> {
 
     /** Resolve world tiles against scene bounds; instances span multiple map squares. */
     getMapForWorldTile(tileX: number, tileY: number): T | undefined {
-        const contains = (map: T): boolean => {
-            const x = map.getRenderBaseTileX?.() ?? map.mapX * Scene.MAP_SQUARE_SIZE;
-            const y = map.getRenderBaseTileY?.() ?? map.mapY * Scene.MAP_SQUARE_SIZE;
-            const span = map.getLocalTileSpan?.() ?? Scene.MAP_SQUARE_SIZE;
-            return tileX >= x && tileX < x + span && tileY >= y && tileY < y + span;
-        };
         const id = getMapSquareId(Math.floor(tileX / Scene.MAP_SQUARE_SIZE), Math.floor(tileY / Scene.MAP_SQUARE_SIZE));
         const direct = this.mapSquares.get(id);
-        if (direct && !this.worldEntityMapIds.has(id) && contains(direct)) return direct;
+        if (direct && !this.worldEntityMapIds.has(id) && mapContainsTile(direct, tileX, tileY)) return direct;
         for (const [mapId, map] of this.mapSquares) {
             // Ship overlays have their own coordinate space and are selected by world view.
-            if (!this.worldEntityMapIds.has(mapId) && contains(map)) return map;
+            if (!this.worldEntityMapIds.has(mapId) && mapContainsTile(map, tileX, tileY)) return map;
         }
         return undefined;
     }

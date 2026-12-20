@@ -83,7 +83,7 @@ function harness() {
         isNpc: () => true,
         getAsNpc: () => npc,
         isRegistered: () => true,
-        setPositionToFace: noop,
+        setPositionToFace: (at) => { npc.facing = [at.getX(), at.getY()]; },
         performAnimation: noop,
         exactMove: noop,
         forceChat: noop,
@@ -137,6 +137,7 @@ function makePlayer({ stage = 0, items = [], woodcutting = 15, cotSun = true, ve
     }),
     getLocation: () => p.location,
     moveTo: (to) => { p.location = to; },
+    forcePositionToFace: (at) => { p.facing = [p.location.getX(), p.location.getY(), at.getX(), at.getY()]; },
     getArea: () => p.area,
     setArea: (area) => { p.area = area; },
     getIndex: () => 1,
@@ -468,4 +469,23 @@ test('the orange tree refuses an axe above the player level with the live two-li
   ]);
   tick(h, 6);
   assert.equal(player.attrs.get(STAGE), 10, 'no swing, no oranges');
+});
+
+// Issue 8250. RSProx 1695 t9104-9127 (and 1102 t5861-5884, Leagues): the player lands facing west (angle 512), Sue looks at
+// where Cuthbert sank, the player turns to Gary (angle 0) and Gary turns back to answer.
+test('the hop-off turns the player and the frogs as recorded', () => {
+  const h = harness();
+  const player = makePlayer({ stage: 14 });
+  line(h, player, SUE, "Let's!");
+  tick(h, 3);
+  assert.deepEqual(player.facing, [1696, 2983, 1694, 2983], 'west, from the spot beside Gary');
+  const frog = (id) => h.spawned.find((npc) => npc.id === id);
+  action(h, player, MARCELLUS, 'cmWjC-');
+  tick(h, 3);
+  assert.deepEqual(frog(12948).facing, [1692, 2983]);
+  line(h, player, MARCELLUS, "I'm sorry, what?!");
+  assert.deepEqual(player.facing, [1696, 2983, 1696, 2982]);
+  assert.deepEqual(frog(12940).facing, [1694, 2982], 'Gary has not turned yet');
+  line(h, player, MARCELLUS, 'Yeah, totally slipped my mind, but he never learnt how to swim!');
+  assert.deepEqual(frog(12940).facing, [1696, 2983]);
 });

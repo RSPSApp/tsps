@@ -52,6 +52,8 @@ function arrive(t) {
   player.setLocation(new core.Location(1309, 1269, 0));
   player.setProfile("league");
   player.setAttribute("league:type", 6);
+  // Cerberus's Lair is an Asgarnia square since #8134, so the Varlamore-only default would lock the arena.
+  player.setAttribute("league:areas", [require("../plugins/modes/leagueareas/Regions.LeagueAreaUnlocks").areaAt(6, 1309, 1269)]);
   for (const skill of core.Skill.values()) player.getSkillManager().setMaxLevels(skill, 99, false).setCurrentLevels(skill, 99, false);
   player.setHitpoints(99);
   player.getInventory().add(new core.Item(core.ItemIdentifiers.ASGARNIA_ECHO_ORB, 1));
@@ -327,4 +329,22 @@ test("her death completes the Echo once, with the loot on her middle tile", (t) 
   assert.equal(completions.length, 1);
   assert.deepEqual([completions[0].location.getX(), completions[0].location.getY()], [1304, 1314]);
   assert.equal(completions[0].endedAt, session.fight.diedAt);
+});
+
+for (const how of ["logout", "server shutdown"]) test(`a ${how} while crossing the fire wall saves the player outside the arena`, (t) => {
+  const { player, session } = encounter(t);
+  const players = World.getPlayers();
+  player.setRegistered(false); // the world's list registers it
+  assert.equal(players.add(player, false), true);
+  t.after(() => players.remove(player));
+  player.setLocation(new core.Location(1304, 1305, 0));
+  assert.equal(FireWall.pass({ player, objectId: Common.ids.locs.flames, location: { x: 1304, y: 1306, z: 0 } }), true);
+  assert.notEqual(player.getAttribute("agility.obstacle"), null, "crossing");
+
+  if (how === "logout") players.remove(player);
+  else PM.emitServerShutdown({ timestamp: Date.now() });
+  const [x, y] = session.arena.def.outside;
+  assert.deepEqual([player.getLocation().getX(), player.getLocation().getY()], [x, y]);
+  assert.equal(player.getAttribute("agility.obstacle"), null, "and free");
+  assert.equal(session.ended, true);
 });

@@ -364,10 +364,16 @@ function spawnBoss(session) {
   npc.setMovementSteps(2);
   // His own axes, tendrils and heads never hold him up.
   npc.setFlag(Common.core.NPC.WALK_THROUGH_ENTITIES_FLAG, true);
+  // Wiki, Vardorvis/Strategies: "he is able to chase after players with routefinding"
+  // (Combat.SMART_PATHING_FLAG).
+  npc.setFlag("combat:smart-pathing");
   const fight = new Fight(session, npc);
   npc.__vardorvisFight = fight;
   session.fight = fight;
   fight.scaleStats();
+  // His Strength and Defence move with his hitpoints, so he keeps the combat XP bonus of the levels
+  // this first scaling gives him at full hitpoints, his listed ones (docs/combat-xp-bonus.md).
+  npc.setCombatXpMultiplier?.(npc.getCombatXpMultiplier());
   fight.at(1, () => fight.showHud());
   // Every capture's spawn: an axe prop (12229) rises with him, plays 10335 eight ticks later and
   // goes two ticks after the first hit.

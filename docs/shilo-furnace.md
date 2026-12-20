@@ -18,6 +18,11 @@ Rev 227 (Leagues V) recordings local 1000217, 1000230, 1000262, 1000334, 1000359
 - **Coffer** (loc op3 or Yohnus op3): a `chatmenu` titled "Furnace coffer: N coins" with
   "Deposit coins | Empty coffer | Cancel" (1749 t+1, 3030 t+3). After the elite diary the first
   option is `<str>Deposit coins</str>` (3030).
+- **Talk-to** (normal-world recordings rev 242 930036 ticks [5936]-[5939], rev 231 3030 ticks [349]-
+  [351]): "Hello.", then without the elite diary Yohnus' fee line ("Sorry, but the smithery is
+  closed. You can use the furnace for a fee, ...") and the same coffer menu as Coffer ("Furnace
+  coffer: 0 coins", Deposit coins | Empty coffer | Cancel); with it, his free-use line and the
+  chat closes.
 - **Deposit coins**: a count prompt "How much do you wish to deposit? (20 - 40,000 coins)"
   (1749 t+5). 200,000 entered put 40,000 in, played synth 2115 and reopened the menu with the
   new total (1749 t+10).
@@ -46,5 +51,3 @@ Rev 227 (Leagues V) recordings local 1000217, 1000230, 1000262, 1000334, 1000359
 - In "don't ask again" an item use is charged without a message: the recordings show no message,
   and the Wiki charges every use.
 - A full coffer's Deposit coins reopens the menu (not recorded).
-- Talk-to still plays Yohnus' transcript; its own Deposit coins / Empty coffer choices are not
-  wired to the coffer.

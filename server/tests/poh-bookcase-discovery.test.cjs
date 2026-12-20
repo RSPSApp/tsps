@@ -375,6 +375,10 @@ test('Search enables actual encoded Take and Examine transmissions for every int
     && frame.length === 13 && frame.readInt32BE(1) === ((910 << 16) | 5));
   assert.equal(packets.length, 1, 'onOp menu visibility alone cannot transmit actual mouse clicks');
   assert.equal(packets[0].readUInt16BE(5), 0);
-  assert.equal(packets[0].readUInt16BE(7), 159, 'active242 has160 interactive catalog rows, no text/icon children');
+  // The 242 capture's list had 160 rows (last slot 159); revision 243 added slot 160, The Bib Vol. 1 (item 34810).
+  // The client builds its rows from enum 5210, so the enabled range ends at the cache's last slot, with no text/icon children.
+  const lastSlot = Math.max(...core.CacheDefinitions.getEnumValues(5210).keys());
+  assert.ok(lastSlot >= 159, 'the 242 capture had 160 interactive catalog rows');
+  assert.equal(packets[0].readUInt16BE(7), lastSlot, 'every catalog row is enabled, none past the last');
   assert.equal(packets[0].readInt32BE(9), 1026, 'captured OP1 and OP10 only');
 });

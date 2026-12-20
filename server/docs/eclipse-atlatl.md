@@ -40,7 +40,9 @@ burn damage to its maximum and half, rounded down, to its minimum (maximum bonus
 This interpretation follows the Wiki's weapon-wide damage rules; the Wiki DPS calculator
 does not independently implement the special as a formula oracle.
 The attack consumes the burns when launched, including when its accuracy roll subsequently
-fails. Intact, degraded and LMS armour variants qualify; broken pieces do not.
+fails. Intact, degraded, broken and LMS armour variants qualify. The Wiki (Eclipse Moon armour)
+says the set effect works with broken pieces; that the special does too is ours, as the Blue
+Moon spear and dual macuahuitl specials count them.
 Special animation/graphics remain the cache's 11060, 2797 and 2798.
 
 The full-set effect gives accurate normal hits a 20% chance to add a strong burn. Burns share
@@ -63,6 +65,6 @@ Sailing creatures provide their immunity through a query; birds are exempt.
   animation/graphic sequences; no duplicate manual sound is added.
 - Scorching bow has no registered special in this checkout. The shared tracker accepts its
   five-damage burns, but implementing that separate weapon's missing special is outside this fix.
-- This update does not add Eclipse armour degradation/repair mechanics.
+- Eclipse armour's degradation and repair are in [Moon equipment](../../docs/moon-equipment.md).
 - Verification results for the TSPS integration are recorded in the pull request. The focused
   regressions cover cache IDs, formula choices, ammunition, special attacks and burn lifecycle.

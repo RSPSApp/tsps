@@ -1,0 +1,18 @@
+{
+  "id": "roam_solo",
+  "name": "Roam a place solo",
+  "description": "One bot on Roam a place: it runs on a new bot, on you or on another player.",
+  "category": "world",
+  "requires": {
+    "scripts": [
+      "roam"
+    ]
+  },
+  "rows": [
+    {
+      "script": "roam",
+      "count": 1,
+      "params": {}
+    }
+  ]
+}

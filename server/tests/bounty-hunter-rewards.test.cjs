@@ -56,6 +56,7 @@ const core = {
   CacheDefinitions: { getVarbitId: (name) => name, getVarpId: (name) => name },
   // The real contract: the killer, unless "player-death:loot-owner" says otherwise (Loot.Ironman for an Ironman killer).
   PlayerDeathTask: {
+    allowsLoot: () => true,
     lootOwner(player, killer) {
       if (!killer || killer === player) return player;
       const query = { player, killer, owner: killer };
@@ -137,7 +138,7 @@ test("target kills pay 2 points plus the largest milestone bonus, halved when pe
   assert.equal(killer.varps.get("bh_2023_rogue_kill"), 1);
 });
 
-test("arena entry and exit report the current points balance to players, without messaging bots", () => {
+test("arena entry and exit report the current points balance", () => {
   const fighter = player();
   Points.addPoints(fighter, 1234);
   emit("bounty-hunter:entered-arena", { player: fighter });
@@ -149,11 +150,6 @@ test("arena entry and exit report the current points balance to players, without
   const fresh = player();
   emit("bounty-hunter:entered-arena", { player: fresh });
   assert.equal(fresh.messages.at(-1), "You currently have 0 Bounty Hunter points.");
-  const bot = player();
-  bot.isPlayerBot = () => true;
-  emit("bounty-hunter:entered-arena", { player: bot });
-  emit("bounty-hunter:left-arena", { player: bot });
-  assert.deepEqual(bot.messages, []);
 });
 
 test("a kill gives an emblem to whoever owns none, unless ironman or penalised", () => {

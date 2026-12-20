@@ -177,13 +177,18 @@ Captured details:
    - the timer, script 10036 `(ticks, 1 = stopped)`, every tick.
 6. Members still outside see "Step Inside Now!". They go in by the door themselves, each joining the raid as they do; the leader has to be first.
 7. Nobody can join once the Inert Guardian has been touched (or after it is beaten): "Your party has already started the challenge. You can't join them now." (our wording), and "Step Inside Now!" goes back to "Party".
-8. A member who leaves the lobby or logs out before going in just leaves the party and their HUD slot. The raid ends as soon as nobody is left inside it.
+8. A member who leaves the lobby or logs out before going in just leaves the party and their HUD slot, also when they log out during the fade. The raid ends as soon as nobody is left inside it.
 
 *Estimates:* needing a party, and the late-join message.
 
 **The Nexus instance.** Between bosses the party is in the Nexus: map square 64,87's levels 2 and 3, which live copies onto its instance's levels 0 and 1 (captured build_area). On the real map those levels stand on the Guardian's, and the Guardian's level 1 is 392 height units higher under most of the Nexus than under the Archive Door's end (y 5619 north), so drawn in place that end sank a level and a half. The Nexus is therefore a `TemplatedInstanceArea` of its own, copied as live does; the Hub unit keeps using real-map tiles, which the room maps into the instance (and door clicks back). A logout there is saved on the lobby tile.
 
 **Instancing.** One `PrivateArea` per raid covers every other room's map square at the real coordinates. Live copies each room into an instance of its own (each room change is a `rebuild_region`). The area is multi-combat, and teleports are refused ("You can't teleport out of the Archive.", *estimate*).
+
+**How long a room stands.** The raid decides this, and an area does not end with its last player:
+- A room is built by the first click that leads to it, four ticks before anyone stands in it.
+- It goes, with its NPCs, locs, tasks and in the Nexus' case its instance, once the party has passed it and nobody is in it, on the way to it or watching it. A spectator counts from the moment they choose the raid until they leave. A raid therefore has its one area and at most one Nexus at a time.
+- The end of the raid takes every room and area that is left, whether by the vault's Rift, a wipe, giving up or the last logout.
 
 | Room | Map square | Level | Arrival | Music |
 | --- | --- | --- | --- | --- |
@@ -208,6 +213,10 @@ Captured details:
 - "Challenge complete: <name>. Duration: <col=ef1020>m:ss.ss</col>. Total: <col=ef1020>m:ss.ss</col>". The Guardian's duration counts from the raid's start, the others from their boss bar.
 - Everyone, the dead too, is back to full hitpoints and prayer.
 - Music 147, and the Alliance Navigator (16700, "Follow" / "Quick-follow") appears in the arena three ticks later. Following it goes back to the Nexus beside the door the party took.
+- **Each member leaves on their own.** The first to travel on changes the room that the party has reached, and the others still get out of the one they are in: by its transporter and Navigator, or by the Blade. A member who follows later does not stop a fight that has started meanwhile. *Estimates*, as the captures show nobody who stayed behind:
+  - The next boss falling while someone stands in the Nexus changes its doors and staff to the next visit's.
+  - Someone still in the Guardian's room then gets to the Nexus through the door the party took.
+  - Someone still in the Nexus after everyone has left Ocellus gets to the vault through his door.
 - After Ocellus: "The Fractured Archive: Total completion time: <col=ef1020>m:ss.ss</col>".
 
 **The timer** (script 10036): `(0, 1)` before the first challenge, `(ticks, 0)` from the raid's start on, never reset between rooms and not sent during fades, and `(ticks, 1)` once Ocellus falls.
@@ -217,11 +226,12 @@ Captured details:
 - "You will respawn when your party completes or fails the challenge." while anyone still fights.
 - Then "Spectating the room. Click a fighting player's health display to spectate them." at the corner tile 4097,5569, with `tfa_client_spectate_mode` 1 and the inventory and combat tabs closed. Items stay with the player.
 - Spectate on a HUD slot (a script trigger on 974:5, `[slot, 1]`) sets `tfa_spectate_slot` to the slot + 1. It sends that player's inventory as another's (inv 93 + 32768), opens `tfa_spectate_hud_inv` (978) on side3 with script 158 and "Ping", and says "Spectating NAME...". `[-1, 1]` goes back to the room.
-- **Estimate:** a won challenge brings the dead back at the room's entrance.
+- **Estimate:** a won challenge brings the dead back at the room's entrance, and Ocellus' beside where he fell: the way in is gone with the floor, so they could not walk to the Blade. The same holds for anyone else in his room but outside his quadrant, and for a member who logs back in.
 
 **A wipe**, two ticks after the last fighter falls:
 - The boss bar clears, "You failed to survive the Fractured Archive.", a fade, and jingle 90.
-- Three ticks later everyone is at 4130,5560 in front of the door.
+- Three ticks later everyone is at 4130,5560 in front of the door, also whoever was between two rooms.
+- *Ours:* whoever logs in during those three ticks finds the raid ended, as they would a moment later.
 - Those who fought lose their items as a death would there, to a gravestone ("Some of your dropped items are being held in a gravestone, near where you died.").
 
 **Abandoning** by the Passageway (62766, placed at 4124,5569):
@@ -229,27 +239,32 @@ Captured details:
 - "Abandon the raid?" with Yes, abandon the raid. / No, I want to stay.
 - "You abandon the raid and leave the Fractured Archive.", a fade, and the move to 4128,5559 three ticks later.
 - The Passageway's ops are off while a challenge runs (opflags 0).
+- *Ours:* a member who gives up after someone has reached the vault has their loot banked, as it is already rolled. Before that they get nothing.
 
-**Logouts.** *Estimate*, as the Theatre of Blood: a logout in a challenge counts as a death. Logging back in returns the player to the raid while it lasts. If it has ended, they lose their items as the wipe would have.
+**Logouts.** *Estimate*, as the Theatre of Blood: a logout in a challenge counts as a death. Logging back in returns the player to the raid while it lasts. If it has ended, they lose their items as the wipe would have, unless the challenge they logged out in was won: a won challenge brings its dead back, so it does the same for them, and the raid ending without a wipe (everyone left after Ocellus before the vault was built, or gave up after a won room) costs them nothing. Their save keeps the logout, no longer as a fall, from the win on. If the party reached the vault, their loot is also banked at login (see the vault notes below).
+
+*Ours:* a member who logs out before a boss is started and returns during the fight is a fighter from then on, so the boss goes for them as for anyone else, and the party is not wiped while they stand. The boss keeps the hitpoints it started with, and the unique's chance the party size. Ocellus is the exception from his third phase on, also for a member who follows late through the door: the way into his arena is gone with the floor, so they could not reach him. They wait at the entrance, where neither side can hurt the other, do not keep the party from a wipe and lose nothing in it, and stand beside him with the others once he falls. A fighter who is still on the way in as the floor goes is put on the edge of his first quadrant.
 
 **Records.** These are counted, as the boards show them: attempts on arrival, deaths, wipes and failures on a wipe, failures on abandoning, each boss's attempts, completions, deaths and best time per party size, and the overall completions and times. The Wiki's death-fee discount for the first five clears is not done.
 
-**Party scaling.** One player counts as two (Wiki). The captured hitpoints for two to five players are below; other sizes follow the last step (*estimate*).
+**Party scaling.** One player counts as two (Wiki). The hitpoints are the Wiki's after the updates of 11 and 18 November 2026:
 
-| Boss | 2 | 3 | 4 | 5 |
-| --- | --- | --- | --- | --- |
-| Guardian shield | 550 | 800 | 1,030 | 1,260 |
-| Guardian ground (twice the shield) | 1,100 | 1,600 | 2,060 | 2,520 |
-| Guardian battery | 180 | 250 | 330 | 400 |
-| Bork | 1,500 | 2,180 | 2,810 | – |
-| The Smorks | 600 | 870 | 1,120 | – |
-| Ezekiel | 3,000 (cache) | – | – | 6,870 |
-| Dreadnoth | 2,100 | 3,050 | 3,930 | 4,810 |
-| Xarth | 2,600 | 3,770 | 4,860 | 5,950 |
-| Ocellus, first phase | 2,500 (cache) | 3,630 | 4,680 | 5,730 (6,780 for six) |
-| Ocellus, second and third (one bar) | 5,250 (cache) | 7,610 | 9,820 | 12,020 |
+| Boss | 2 | 3 | 4 | 5 | 6 | 7 | 8 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Guardian shield | 550 | 800 | 1,030 | 1,260 | 1,490 | 1,720 | 1,950 |
+| Guardian ground | 1,100 | 1,600 | 2,060 | 2,520 | 2,980 | 3,440 | 3,910 |
+| Guardian battery | 150 | 220 | 280 | 340 | 410 | 470 | 530 |
+| Bork | 1,650 | 2,390 | 3,090 | 3,780 | 4,470 | 5,160 | 5,850 |
+| The Smorks | 650 | 940 | 1,220 | 1,490 | 1,760 | 2,030 | 2,300 |
+| Ezekiel | 3,000 | 4,350 | 5,610 | 6,870 | 8,130 | 9,390 | 10,650 |
+| Dreadnoth | 2,100 | 3,050 | 3,930 | 4,810 | 5,690 | 6,570 | 7,460 |
+| Xarth | 2,450 | 3,550 | 4,580 | 5,610 | 6,640 | 7,670 | 8,700 |
+| Ocellus, first phase | 2,500 | 3,630 | 4,680 | 5,730 | 6,780 | 7,830 | 8,880 |
+| Ocellus, second and third (one bar) | 5,250 | 7,610 | 9,820 | 12,020 | 14,230 | 16,430 | 18,640 |
 
-Ezekiel's three and four, and the two-player Ocellus and Ezekiel figures past the cache's, follow Dreadnoth's steps (*estimate*).
+- The captures are from October, before those updates. They agree for the Guardian itself, Ezekiel, Dreadnoth and Ocellus. They still show Bork with 1,500 / 2,180 / 2,810, the Smorks with 600 / 870 / 1,120, Xarth with 2,600 / 3,770 / 4,860 / 5,950 and the batteries with 180 / 250 / 330 / 400.
+- The two-player figures of Bork and the Smorks are the cache's and the Wiki's infoboxes'. The table on the Wiki's Bork page still has the older 1,500 and 600.
+- The batteries have 150 in the cache. The Wiki quotes Mod Ash for the growth: 45% for three players and another 42 points for each further one. Rounding to tens is an *estimate*, as that growth gives all but two of the other figures in the table (Bork's and the Smorks' for eight).
 
 ## The Archive Guardian
 
@@ -271,14 +286,14 @@ Ezekiel's three and four, and the two-player Ocellus and Ezekiel figures past th
 - **Special**, every fifth action.
   - `special_attack01` with its graphic.
   - It places two mushrooms per player: one at Chebyshev distance 1, one at 3.
-  - A mushroom ripens three ticks later (`nightmare_infection_spotanim_idle`). With a player beside a ripe one it bursts: the despawn loc, area sound 12175, poison 10 and "You have been poisoned!".
+  - A mushroom ripens three ticks later (`nightmare_infection_spotanim_idle`). With a player beside a ripe one it bursts: the despawn loc, area sound 12175, poison 10 and "You have been poisoned!". Nothing else of its poisons (Wiki), although its monster data calls it poisonous.
 - **Swoop.** With its target 7 or more tiles from its centre, it swoops (`swoosh_attack01`, an exact move of 40-56 cycles) and lands a few tiles from them.
 - **Melee.** A player under it is hit in melee (`melee_attack01`, 33 seen through Protect from Missiles).
 - **No melee against it.** Melee gets "It's flying too high to hit using melee." Its footprint can be walked under while it flies.
 
 **The shield at 0.**
 - Three ticks later: `idle_to_ground01`, `vfx_guardian_idletoground_spotanim01`, and the landing blast on its centre.
-- It becomes `tfa_guardian_unshielded` (16660), and its stand pose changes to `npc_archive_guardian_ground_idle01` (a base animation change; the cache's stand pose is the flying one). The boss bar moves to its health (twice the shield), which carries over between landings, in red (25600/576/800).
+- It becomes `tfa_guardian_unshielded` (16660), and its stand pose changes to `npc_archive_guardian_ground_idle01` (a base animation change; the cache's stand pose is the flying one). The boss bar moves to its health, which carries over between landings, in red (25600/576/800).
 - On the ground it doesn't attack. From five ticks in, a Vine (16664) rises beside each player every three ticks: spawn, attacks at +3, +6 and +9, despawn at +12, gone at +13.
 - The first landing lasts 35 ticks (41 for five players). Later ones end three or four ticks after its health drops below a third (two thirds, then one third).
 - Then `ground_to_flying01` and a full shield.
@@ -347,6 +362,7 @@ From the captures of four fights (two to four players) and the Wiki's strategy, 
   - "Divine consequence!": a cross, one vertical lane (both ends) and one horizontal;
   - "Divine judgement!": three in a row from the north, flying a tick apart west to east; or two vertical lanes, both ends.
 - A player walking out of a sword's lane as it flies rolls clear (`tfa_ezekiel_roll`, Wiki and user).
+- **Special attack energy for dodges** (Wiki, [strategies](https://oldschool.runescape.wiki/w/The_Fractured_Archive/Strategies?oldid=15437710); 5% since 11 November 2026, [Ezekiel](https://oldschool.runescape.wiki/w/Ezekiel?oldid=15421824)): a roll out of a flying sword's lane restores 5%, once for the swords that fly on the same tick (four swords: 5%; three a tick apart, each dodged: 15%). In the finale, each strike a player rolls clear of restores 5%: a roll since the strike before it (the first: since the barrage began) that ends off the struck tiles. Standing on a tile a strike spares, without rolling, restores nothing. *Estimate:* what "timed correctly" means beyond that; a spectator sees no energy.
 - The finale's blocked tiles are walkable again once he is dead.
 - Players' hits on a sword charge it instead of hurting it (hitsplat 23 and a second bar, headbar 42); the charge raises its damage (Wiki).
 - A sword flying through him: "Agh!", `idle_to_weaken01` and the weakened stance (`weaken01`) for eight ticks, without attacking. All swords missing him heal him (Wiki; 5% here, *estimate*).
@@ -388,6 +404,7 @@ From the captures of five fights (four to five players).
   - ranged attacks seven and eleven ticks in;
   - then a 21-tick cycle from 15: two magic attacks two ticks apart (three for five players) at edge tiles, four ranged attacks four ticks apart from five, three more fires at twelve.
   - Three ticks after each magic attack a Corpse (16687, 62 hitpoints) fades in there (0 to 30 cycles) and walks a tile a tick to him. One that reaches him is absorbed (`xarth_corpse_absorbed_01`, gone two ticks later) and heals him twice the hitpoints it has left (hitsplat 6: 124 for an unhurt one). One killed plays `xarth_corpse_death_01` with the doused flame and goes four ticks later.
+- **His fire shield** (Wiki, [strategies](https://oldschool.runescape.wiki/w/The_Fractured_Archive/Strategies?oldid=15437710)): in phase one he is "immune to melee attacks"; melee lands for 0 until phase two, where he "will now also take regular damage from melee attacks". The five recorded fights cannot show it: a spectator sees his hitsplats but not who hit him with what.
 - **Death:** `xarth_death_01` with its graphic. Six ticks later he and the corpses go, his footprint becomes `invisible_type8_nonblocking`, and the room is won.
 - *Estimates:* every damage figure, the fires' burn, whether the smaller explosions hurt (here they don't), where on the edge the corpses rise.
 
@@ -397,7 +414,7 @@ From the captures of three kills, the Wiki's Ocellus and strategy pages, and the
 
 - The room (level 1) centres on 4127,5673. The hooded figure (16671; met or not by `tfa_ocellus_met`, saved) stands at 4126,5669. "Talk-to" or "Proceed" asks "Begin the challenge?" (*estimate*).
 - **The start:** "Now... ascension...", the entrance closes behind the party, and it becomes the first phase (16674).
-- **Headbars and hitsplats** (captured): in the first phase his headbar is the blue one (headbar 10, 100 wide), and damage on him shows cyan (hitsplats 18 for your own hits, 19 for others'; blocks stay 12 and 13). From the third phase it is headbar 19 (100 wide), showing the shared pool the HUD shows, with the usual hitsplats. Heals show as hitsplat 6: on a player intercepting a crack line, and on him from his soulsplit. Not built: the small heals (2-6) live shows on him in the first phase, whose cause the captures don't show.
+- **Headbars and hitsplats** (captured): in the first phase his headbar is the blue one (headbar 10, 100 wide), and damage on him shows cyan (hitsplats 18 for your own hits, 19 for others'; blocks stay 12 and 13). From the third phase it is headbar 19 (100 wide), showing the shared pool the HUD shows, with the usual hitsplats. Heals show as hitsplat 6: on a player intercepting a crack line, and on him in the final stand after `melee_hybrid` and the Soul Split switch (in `rsprox_transcripts/241/900111, 900112, 900114, 900115, 900116`, zero heals occur at orb expiry +18/+47, while later heals land at +26..+28, +51 and +56 from the first `soul_fragment_start`; spectator views hide owner-only orbs and cannot attribute those later heals between uncollected orbs and unprayed hybrid blasts, so following the Wiki's order we apply any unretrieved Soul Fragment heal on the Soul Split switch at loop ticks 25 and 53, i.e. +22/+50, ahead of the blast heal at +24/+52). Not built: the small heals (2-6) live shows on him in the first phase, whose cause the captures don't show.
 
 **First phase** (blue bar, and a second bar of 96 for his charge):
 - He walks corner to corner anticlockwise, SE (4132,5666), NE (4132,5678), NW (4120,5678), SW (4120,5666), from a random first corner. He shows Protect from Melee while walking (melee does nothing then), and every five ticks throws a fireball (ranged: `phase1_basic_projectile_start`, 4231/4232) or a water ball (magic: `_end`, 4228/4229) at everyone.
@@ -453,7 +470,7 @@ From the captures of three kills, the Wiki's Ocellus and strategy pages, and the
 
 **The final stand** (one quadrant left, "End..."), a 60-tick loop from three ticks after he arrives (captured):
 - **0:** he rises (`deflect_in`, his stance `deflect_loop` as live's base animation change) with Deflect Melee (head icon 440:15; melee hits on him turn back on the attacker). The "range" arena graphic shows round him (start, its loop again every three ticks, end), and the tiles next to him are void. **2:** `deflect_loop`.
-- **3:** `soul_fragment_start`: he takes half of everyone's health into an orb a few tiles away (shown only to its player; *estimate*), which gives it back once grown (12 ticks). Void bursts mark each player's tile every two ticks, six times, and hit two ticks later anyone still on it (15-16). He takes half damage meanwhile. His levitating fragment graphic (slot 2) shows until he lands, sent again every two ticks as live loops it.
+- **3:** `soul_fragment_start`: he takes half of everyone's health into an orb a few tiles away (shown only to its player; *estimate*), which gives it back once grown (12 ticks); any unretrieved orb despawns when the fragment ends (+18 / +47, loop ticks 21 / 50) without healing then, and heals his pool for the health siphoned into it when he switches to Soul Split after `melee_hybrid` at loop ticks 25 and 53 (+22 / +50 from the first `soul_fragment_start`, following the Wiki's order in [strategies](https://oldschool.runescape.wiki/w/The_Fractured_Archive/Strategies?oldid=15437710), hitsplat 6; `rsprox_transcripts/241/900111, 900112, 900114, 900115, 900116` rule out an expiry-tick heal at +18/+47, while their later heals at +26..+28, +51 and +56 against our +22/+50 orb heal and +24/+52 blast heal cannot be attributed between orbs and blasts because spectator views hide owner-only orbs). Void bursts mark each player's tile every two ticks, six times, and hit two ticks later anyone still on it (15-16). He takes half damage meanwhile. His levitating fragment graphic (slot 2) shows until he lands, sent again every two ticks as live loops it.
 - **21:** he lands (`deflect_out`), the arena graphic ends, the fragment graphic is cleared. No `soul_fragment_end` while risen.
 - **24:** his charged attack, a style at random: the cog (melee), the black hole (magic) or arrows (ranged). Protected, 6-7; otherwise 40-50. A tick on, Soul Split (440:11, until his next deflect): the blast heals him a fifth of what it deals (*estimate*).
 - **31:** on the ground, no deflect animation: Deflect Range (440:16), the "melee" arena graphic, everywhere but next to him void. **34:** the orbs and bursts again (his ground fragment graphic). **50:** `soul_fragment_end`, the arena ends.
@@ -470,12 +487,19 @@ From the captures of three kills, the Wiki's Ocellus and strategy pages, and the
 - Level 2 of map square 64,90. The exit loc (63297) at 4127,5773, the Merit scroll (62775, "Read" opens the records) at 4129,5778, the braziers at 4131,5805 and 4123,5805.
 - Eight chests round the island, one per party slot: 4124,5793, 4130,5793, 4121,5796, 4133,5796, 4120,5800, 4134,5800, 4121,5803, 4133,5803. Each is a multinpc on `tfa_vault_own_chest`, so a player's own shows as theirs. "Open" plays `chest_guthixian02_open01` and turns it into a Rift ("Search").
 - The Rift out (16690, "Leave" / "Quick-leave") fades in at 4126,5796 about 15 ticks after the party arrives, and goes back to the lobby.
-- **The loot** follows the Wiki's chest table (`loot` in the data file):
-  - one unique (Rondache > Zorya's tome = Horn of Bran > Ascension crossbows > Obligator), or else three standard rolls (weights out of 148 from the Drop Rate Project; each roll 1/51 to give five times as much);
-  - tertiaries: the inert Archivist's folio 1/20, each elemental fragment 1/80, an elite clue;
+- **The loot** follows the Wiki's chest table (`loot` in the data file; [Chest (The Fractured Archive)](https://oldschool.runescape.wiki/w/Chest_(The_Fractured_Archive)), revision 15430150). Jagex published the rates on 3 November 2026 ([Update 15396686](https://oldschool.runescape.wiki/w/Update:Quest_Month_Kick_Off,_TFA_Tweaks_%26_More)) and changed some on 11 November ([Update 15399840](https://oldschool.runescape.wiki/w/Update:Quest_Month:_Week_Two_%26_TFA_Changes)):
+  - one unique for the whole party, at 1 in 17 for one or two players and 1 in 12.5 / 10.5 / 9.5 / 8.5 / 8 / 7.5 for three to eight (Wiki), as the only item besides the tertiaries of the player who gets it (weights "5 in 15" for the Rondache, 4 for Zorya's tome, 3 for the Horn of Bran, 2 for the Ascension crossbows, 1 for the Obligator);
+  - three standard rolls for everyone else (each roll 1/51 to give five times as much). The table, its amounts and its weights out of 330 are the Wiki's at that revision, from its Drop Rate Project; Jagex did not publish these weights. Ascension shards are one of its rows, 91-95 at 55/330. That amount is from after "Increased the quantity of Ascension Shards received from the raid by 20%", and the chest has no other roll for them;
+  - an elite clue, 1/10;
+  - the inert Archivist's folio, "a flat rate of 1 in 15", which "does not drop if one is already owned" (Wiki): carried, worn, banked or among the unclaimed rewards, inert or charged;
+  - an elemental fragment: "Increased the drop rate of Elemental Fragments from 1/20 to 1/14", one roll "with dupe protection". It gives an element that the player neither owns nor has broken, each missing one with the same chance, and nothing once there is none left. A fragment that was dropped or destroyed unbroken can come again;
   - Orion, the pet (1/750, the Wiki).
 - **The reward chest:** Search opens `tfa_chests` (973), the Archive's copy of the Tombs of Amascut's chest. Its items sit on inventory 1029 (six slots, `tfa_chests`), with Take / Take-5 / Take-10 / Take-All on an item (`interface_inv_init`, 149) and Bank-all (973:5), Take-all (973:7) and Discard-all (973:9, after "Are you sure you want to discard everything?"). Taken to the inventory, bulky drops come noted; banked, they're unnoted. The loot counts for the collection log when the chest is first opened.
-- *Estimates:* the unique chance (4%) and weights, the unique chest's tile, opening only your own chest, the chest's item options (as the Tombs of Amascut's), unclaimed loot going to the bank on leaving or logging out (the Wiki says the lobby's Loot Wheelbarrow keeps it), and the cabbage for a poor run (not done). Aether catalyst (3/148) is left out: the cache has no item by that name.
+- **Loot Tracker** adds one entry named The Fractured Archive when Search first reveals a personal or unique chest's items. Orion is awarded separately. Automatically delivered rewards from unopened chests still count toward the collection log. The tracker name comes from cache loc 63298 (`tfa_loottracker_source`). Category 3 and tracking on reveal follow the other raids ([#7886](https://github.com/RSPSApp/tsps/pull/7886)). The live Archive chest's tracker behavior has no known packet capture ([#8084](https://github.com/RSPSApp/tsps/issues/8084)).
+- **Who gets the unique** is ours: every player of the party has the same chance, because the raid does not count the contribution that decides it on live (deaths lower that, and the party's chance).
+- **A member logged out when the party reaches the vault** is ours, as no source covers it (issue 8085). Their chest stands with the others; their loot is rolled when they log back in and are put into the vault, without the unique, which was decided among those there. If the raid has ended by then (everyone left the vault), it is rolled at their next login and sent to the bank, as unclaimed loot is. A member who logs out in the vault is not rolled again: their loot was banked as they left. Their saved logout is cleared in the same write as the owed loot, so that login takes no wipe penalty and sends no failure line. If the party leaves before the vault is built, nobody is owed anything; a member who logged out in Ocellus' fight keeps their items, as his fall counts for them (see Logouts above).
+- **A party that changes size** is ours too, as no source covers it. The party's chance uses the smallest size that any challenge of the raid was scaled for, the Guardian's included. A challenge counts as it starts, when its hitpoints are set, and a logged-out member does not count in it. A wipe ends the raid, so no lost challenge counts.
+- *Estimates:* the unique chest's tile, opening only your own chest, the chest's item options (as the Tombs of Amascut's), unclaimed loot going to the bank on leaving or logging out (the Wiki says the lobby's Loot Wheelbarrow keeps it; `tfa_has_claimable_loot`, which makes that look full, is 1 only while loot is owed: in the chest, or held back because neither the bank nor the inventory had room), and the cabbage for a poor run (not done; no rate is published). The better clue rate of the Elite Combat Achievements is not done either.
 
 ## The records room
 
@@ -542,11 +566,17 @@ What is left, and what a capture needs to show (as a fighter this time):
 | Damage on players for every boss; prayers and what they block | a fighter's own session |
 | The door choice: how a party picks a side | entering a section |
 | The Quartermaster's shop in use, and how Supply Credits are earned | buying, with the credits before and after |
-| The loot: the unique chance, the lobby's Loot Wheelbarrow, the cape claims, the cabbage, the death-fee discount | a completion and its loot screen |
+| The loot: each player's contribution, the lobby's Loot Wheelbarrow, the cape claims, the cabbage, the death-fee discount | a completion and its loot screen |
 | Ocellus: the tendrils' damage and charge, the floor portal's destination, the stones' jump, the cog's prayer rule, the final stand's orbs | a fighter in each phase |
 | The items: Obligator's and Zorya's tome's weapon types, Leftovers, the Ascension crossbows and bolts, the elemental fragments, Horn of Bran and Zeal, the Archivist's folio, Rondache, the Living records, and what the shards are for | each item used |
 
 Also missing:
+- The end of the miniquest (#8061): its "Finishing up" conversation, its journal and whatever completes it. The Wiki
+  (The Fractured Archive (miniquest), oldid 15422374) says a full run is needed to complete it, but the run itself does
+  not: in rsprox 241/900111 the completion message (ticks 2690 and 7209) changes neither `tfa_miniquest` (16426) nor
+  `miniquests_completed_count` (14162), and the same account still logs in at 4 and 11 in 241/900112, 900114, 900115 and
+  900116. The recording wins, so a win leaves `tfa_miniquest` at 4. The cache quest row's `endstate` is 8; what sets it
+  needs a capture, likely of the closing conversation.
 - The banker's and the wizard apprentice's dialogue.
 - Mining experience.
-- Practice mode, which is not out on live.
+- Practice mode, out on live since 18 November 2026.

@@ -65,6 +65,35 @@ export abstract class CombatMethod {
         return true;
     }
 
+    /**
+     * Whether an NPC with this method swings from where it stands although the target is outside its normal reach:
+     * on top of it, or diagonally off a corner, where only an open edge counts, or for an attack that is a scripted
+     * event of its own (a phase change). Asked only while the attack is ready; when it answers false the NPC steps
+     * off an overlapping target and chases one out of reach as usual. For attacks that are an area around the NPC
+     * (Sol Heredit's).
+     */
+    public canAttackInPlace(_character: Mobile, _target: Mobile): boolean {
+        return false;
+    }
+
+    /**
+     * Whether an NPC with this method may attack on the tick it stepped. By default it does (the step brings it into
+     * reach and the swing follows); a method answering false swings on a later tick, once it has stopped (Sol Heredit's
+     * spear and shield).
+     */
+    public canAttackAfterStepping(_character: Mobile): boolean {
+        return true;
+    }
+
+    /**
+     * Whether an NPC that swings in place (canAttackInPlace) still moves that tick: it steps off a target it stands over,
+     * or in from a corner, and swings as well (default: it stands still and swings). For an attack that doesn't hold the
+     * NPC (Sol Heredit's triple).
+     */
+    public canMoveWhileAttackingInPlace(_character: Mobile): boolean {
+        return false;
+    }
+
     public attackSpeed(character: Mobile): number {
         return character.getBaseAttackSpeed();
     }

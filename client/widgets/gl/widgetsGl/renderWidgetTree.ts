@@ -1,3 +1,4 @@
+import { recorder } from "../../../common/debug/FrameRecorder";
 import { ClientState } from "../../../game/ClientState";
 import { resolveMapElement } from "../../../custom/sprites/CustomMapElement";
 import { hintArrow, hintArrowTileOffset, isHintArrowBlinkOn } from "../../../game/HintArrow";
@@ -25,6 +26,7 @@ import { MinimapRenderer, getMinimapMaps } from "../MinimapRenderer";
 import { createMinimapGeometry } from "../../../game/scene/minimapProjection";
 import { drawChooseOptionMenu } from "../choose-option";
 import { isChatMessageAreaWidget } from "../../../game/widgets/interaction/chatboxClickThrough";
+import { getWorldClickBlockingWidgetAtPoint } from "../../../game/widgets/interaction/widgetClickProbe";
 import { heldWidgetTranslucentUid } from "../../../game/widgets/interaction/widgetDragHelpers";
 import { getWorldMapRetainedSquares } from "../../../game/worldMap/WorldMapImageCache";
 import { GLRenderer } from "../renderer";
@@ -87,6 +89,22 @@ const worldMapPointTextures = new CanvasTextureCache(64);
 
 export type { WidgetNode };
 type Widget = WidgetNode;
+
+/** Runs the open Choose Option menu (hover, submenus, clicks) and draws it over what is there. */
+export function drawContextMenuGL(glr: GLRenderer, opts: GLRenderOpts, requestRender: () => void): void {
+    try {
+        drawChooseOptionMenu(glr, {
+            fontLoader: opts.fontLoader,
+            requestRender,
+            onExamine: (w) => {
+                try {
+                    (glr.canvas as any).__ui?.setDetails?.(w);
+                } catch {}
+            },
+            menuState: (opts.game?.osrsClient as any)?.menuState,
+        });
+    } catch {}
+}
 
 export function renderWidgetTreeGL(glr: GLRenderer, root: Widget, opts: GLRenderOpts) {
     // PERF: Reset widget count for this render pass
@@ -603,10 +621,15 @@ export function renderWidgetTreeGL(glr: GLRenderer, root: Widget, opts: GLRender
             // right-click always opens a menu with at least "Cancel". The world
             // pass skips picks over UI entirely, so without this the click would
             // produce no menu at all.
+            // The world pass asks the same probe as a left-click: where it finds UI (the side
+            // panel's background under a trade or shop inventory, which the modal cut out of
+            // these hits), this menu must open, or the right-click opens nothing.
             const blockingWidget = UI_findBlockingWidgetInHits(hits.filter((hit: any) => !passesThrough(hit)), {
                 getWidgetFlags,
                 getWidgetByUid: getByUid,
-            });
+            }) ?? (osrsClientRef?.widgetManager
+                ? getWorldClickBlockingWidgetAtPoint(osrsClientRef.widgetManager, null, x | 0, y | 0, chatThrough)
+                : null);
             if (blockingWidget) {
                 ui.mouseX = x | 0;
                 ui.mouseY = y | 0;
@@ -966,6 +989,10 @@ export function renderWidgetTreeGL(glr: GLRenderer, root: Widget, opts: GLRender
         }
     };
 
+    // What every click target depends on besides its widget: flags, and an item or spell in hand.
+    const clickPassState = widgetFlagsVersion * 4 +
+        (ClientState.isSpellSelected ? 2 : 0) + (ClientState.isItemSelected === 1 ? 1 : 0);
+
     /** Cache scripts own visibility, including scrollbars with no scrollable range. */
     function isComponentHidden(w: Widget): boolean {
         // Parent visibility propagates through traversal: hidden parents skip descendants.
@@ -1150,9 +1177,11 @@ export function renderWidgetTreeGL(glr: GLRenderer, root: Widget, opts: GLRender
         let widgetClip: ClipRect;
         // A line's width and height are signed offsets to its far end: zero is a straight line
         // and a negative value runs backwards, so they are not clamped like a box's size.
-        const lineEndX = Math.round((logicalX + (w.width | 0)) * rootScaleX + rootOffsetX);
-        const lineEndY = Math.round((logicalY + (w.height | 0)) * rootScaleY + rootOffsetY);
+        let lineEndX = x1;
+        let lineEndY = y1;
         if (w.type === 9) {
+            lineEndX = Math.round((logicalX + (w.width | 0)) * rootScaleX + rootOffsetX);
+            lineEndY = Math.round((logicalY + (w.height | 0)) * rootScaleY + rootOffsetY);
             widgetClip = calculateType9Clip(clip, x, y, lineEndX - x, lineEndY - y);
         } else {
             widgetClip = calculateStandardClip(clip, x, y, width, height);
@@ -1189,6 +1218,21 @@ export function renderWidgetTreeGL(glr: GLRenderer, root: Widget, opts: GLRender
         const hasRenderableChildren = hasChildren || (isContainer && hasStaticChildren);
         if (isIf3 && !isClipValid(widgetClip) && !hasRenderableChildren && !isDragActive) {
             return; // IF3 widget is completely outside visible area and has no children
+        }
+        // A partial pass outside this container draws none of it: an IF3 layer clips its children.
+        // All that is left is its click target, which the pass that last reached it registered.
+        if (clipOpt && isIf3 && isContainer && !isDragActive && !isClipValid(widgetClip)) {
+            const wAny = w as any;
+            if (
+                wAny.__clickPassRevision === ((wAny.__interactionRevision ?? 0) | 0) &&
+                wAny.__clickPassState === clickPassState &&
+                wAny.__clickPassX === x && wAny.__clickPassY === y &&
+                wAny.__clickPassW === width && wAny.__clickPassH === height &&
+                !opts.widgetOverlayAnchors?.has((w.uid as number) | 0)
+            ) {
+                opts.afterWidgetDrawn?.((w.uid as number) | 0, w);
+                return;
+            }
         }
         if (profileWidgetRender) {
             clipMs += performance.now() - clipStartMs;
@@ -1532,6 +1576,16 @@ export function renderWidgetTreeGL(glr: GLRenderer, root: Widget, opts: GLRender
         } catch {}
         if (profileWidgetRender) {
             clickRegistrationMs += performance.now() - clickRegistrationStartMs;
+        }
+
+        if (isContainer) {
+            const wAny = w as any;
+            wAny.__clickPassRevision = (wAny.__interactionRevision ?? 0) | 0;
+            wAny.__clickPassState = clickPassState;
+            wAny.__clickPassX = x;
+            wAny.__clickPassY = y;
+            wAny.__clickPassW = width;
+            wAny.__clickPassH = height;
         }
 
         // Auto-scroll clamping for IF1 containers only
@@ -2375,7 +2429,7 @@ export function renderWidgetTreeGL(glr: GLRenderer, root: Widget, opts: GLRender
             contentType === 1338 &&
             (opts.widgetManager?.isMinimapMapVisible?.() ?? true)
         ) {
-            const minimapStartMs = profileWidgetRender ? performance.now() : 0;
+            const minimapStartMs = profileWidgetRender || recorder ? performance.now() : 0;
             const minimapTextureDrawCallsStart = profileWidgetRender
                 ? glr.getPerfCounters().textureDrawCalls
                 : 0;
@@ -2955,6 +3009,7 @@ export function renderWidgetTreeGL(glr: GLRenderer, root: Widget, opts: GLRender
                     }
                 } // end if (playerState)
             }
+            recorder?.add("minimapMs", performance.now() - minimapStartMs);
             // Skip normal type-based rendering for minimap
             if (profileWidgetRender) {
                 minimapTextureDrawCalls +=
@@ -4131,22 +4186,11 @@ export function renderWidgetTreeGL(glr: GLRenderer, root: Widget, opts: GLRender
 
     // GL-based context menu (Choose Option) devoverlay via component
     drawBeforeContextMenu(opts.drawAboveWidgets, () => {
-        try {
-            const menuOverlayStartMs = profileWidgetRender ? performance.now() : 0;
-            drawChooseOptionMenu(glr, {
-                fontLoader: opts.fontLoader,
-                requestRender: requestRender,
-                onExamine: (w) => {
-                    try {
-                        (glr.canvas as any).__ui?.setDetails?.(w);
-                    } catch {}
-                },
-                menuState: (opts.game?.osrsClient as any)?.menuState,
-            });
-            if (profileWidgetRender) {
-                menuOverlayMs += performance.now() - menuOverlayStartMs;
-            }
-        } catch {}
+        const menuOverlayStartMs = profileWidgetRender ? performance.now() : 0;
+        drawContextMenuGL(glr, opts, requestRender);
+        if (profileWidgetRender) {
+            menuOverlayMs += performance.now() - menuOverlayStartMs;
+        }
     });
     glr.flush();
     opts.afterMenuDrawn?.();

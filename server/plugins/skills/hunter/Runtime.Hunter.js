@@ -34,7 +34,7 @@ function tick() {
   SkillingTimer.step("hunter");
   C.processActions(); Traps.process(); C.processHidden(); Catching.process(); Aerial.process(); Tracking.process(); Pitfalls.process(); Rabbits.process(); Herbiboar.process(); Crabs.process(); DriftNets.process(); Dungeon.process(); Broavs.process(); Overworld.process();
   if (H.tick % BIRDHOUSE_SYNC_TICKS === 0) {
-    for (const player of H.players) if (player.isPlayerBot?.() !== true) Birdhouses.sync({ player });
+    for (const player of H.players) Birdhouses.sync({ player });
   }
 }
 

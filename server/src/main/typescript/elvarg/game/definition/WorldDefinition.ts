@@ -37,6 +37,7 @@ export interface WorldDefinitionData {
     npcViewDistance: number;
     /** Optional: when set, players are switched to this layout on login. */
     gameframe?: WorldGameframe;
+    clientProfile?: { required: string[] };
     /** Derived from the FreeToPlay plugin switch. */
     membersWorld: boolean;
     /** Per-plugin settings, read by PluginManager.getPluginConfig; carried for /api/world. */
@@ -208,6 +209,15 @@ export function parseWorldDefinition(value: unknown): WorldDefinitionData {
     if (world.gameframe !== undefined && !WORLD_GAMEFRAMES.includes(world.gameframe as WorldGameframe)) {
         throw new WorldDefinitionValidationError(`world.json gameframe must be one of ${WORLD_GAMEFRAMES.join(", ")}`);
     }
+    let clientProfile: WorldDefinitionData["clientProfile"];
+    if (world.clientProfile !== undefined) {
+        const profile = object(world.clientProfile, "world.json clientProfile");
+        if (Object.keys(profile).some(key => key !== "required") || !Array.isArray(profile.required)
+            || !profile.required.every(id => typeof id === "string" && /^[a-z0-9-]{1,96}$/.test(id))) {
+            throw new WorldDefinitionValidationError("world.json clientProfile.required must list Plugin Hub IDs");
+        }
+        if (profile.required.length) clientProfile = { required: [...new Set(profile.required)] };
+    }
     const name = world.name === undefined ? "Old School RuneScape" : world.name;
     // Surrounding whitespace (tabs and newlines included) is trimmed away, so only the name it leaves is checked.
     if (typeof name !== "string" || !name.trim() || name.trim().length > 64 || /[\x00-\x1f\x7f<>]/.test(name.trim())) {
@@ -234,6 +244,7 @@ export function parseWorldDefinition(value: unknown): WorldDefinitionData {
         experienceMultiplier,
         npcViewDistance: npcView,
         membersWorld,
+        ...(clientProfile && { clientProfile }),
         ...(world.gameframe !== undefined && { gameframe: world.gameframe as WorldGameframe }),
         // Malformed config is ignored here as in PluginManager.loadPluginConfig, not fatal.
         ...(world.pluginConfig && typeof world.pluginConfig === "object" && !Array.isArray(world.pluginConfig) &&
@@ -257,6 +268,7 @@ export const WORLD_ZONE_BOUNDARIES: Record<WorldZoneTag, Boundary[]> = Object.as
     pvp: [],
     safe: [],
     "multi-combat": [],
+    "singles-plus": [],
     "all-buildings-safe": [],
 });
 
@@ -297,6 +309,34 @@ function indexFreeLand(): void {
     }
 }
 
+// Multi-combat boundaries per 64x64 map square. isMulti runs for every player each tick and in most
+// combat checks, and world.json lists over a thousand of these zones. Rebuilt when the list changes length.
+const multiCombatBySquare = new Map<number, Boundary[]>();
+let multiCombatIndexed = -1;
+
+function indexMultiCombat(): void {
+    multiCombatBySquare.clear();
+    const boundaries = WORLD_ZONE_BOUNDARIES["multi-combat"];
+    multiCombatIndexed = boundaries.length;
+    for (const boundary of boundaries) {
+        for (let squareX = boundary.getX() >> 6; squareX <= boundary.getX2() >> 6; squareX++) {
+            for (let squareY = boundary.getY() >> 6; squareY <= boundary.getY2() >> 6; squareY++) {
+                const key = (squareX << 8) | squareY;
+                const entry = multiCombatBySquare.get(key);
+                if (entry) entry.push(boundary);
+                else multiCombatBySquare.set(key, [boundary]);
+            }
+        }
+    }
+}
+
+/** True when a "multi-combat" zone covers the location, on its plane. */
+export function isMultiCombatZone(location: Location): boolean {
+    if (multiCombatIndexed !== WORLD_ZONE_BOUNDARIES["multi-combat"].length) indexMultiCombat();
+    return !!multiCombatBySquare.get(((location.getX() >> 6) << 8) | (location.getY() >> 6))
+        ?.some((boundary) => boundary.inside(location));
+}
+
 function syncRuntime(): void {
     WORLD_SPAWN.set(definition.spawn.x, definition.spawn.y, definition.spawn.z);
     for (const boundaries of Object.values(WORLD_ZONE_BOUNDARIES)) boundaries.length = 0;
@@ -309,6 +349,7 @@ function syncRuntime(): void {
         }
     }
     indexFreeLand();
+    indexMultiCombat();
 }
 
 function copyWorldDefinition(): WorldDefinitionData {
@@ -320,11 +361,16 @@ function copyWorldDefinition(): WorldDefinitionData {
         experienceMultiplier: definition.experienceMultiplier,
         npcViewDistance: definition.npcViewDistance,
         membersWorld: definition.membersWorld,
+        ...(definition.clientProfile && { clientProfile: structuredClone(definition.clientProfile) }),
         ...(definition.gameframe !== undefined && { gameframe: definition.gameframe }),
         ...(definition.pluginConfig !== undefined && { pluginConfig: structuredClone(definition.pluginConfig) }),
         ...(definition.plugins !== undefined && { plugins: { ...definition.plugins } }),
         ...(definition.disabledPlugins !== undefined && { disabledPlugins: structuredClone(definition.disabledPlugins) }),
     };
+}
+
+export function getWorldClientProfile() {
+    return definition.clientProfile && { name: definition.name, required: [...definition.clientProfile.required] };
 }
 
 export function getWorldDefinition(): WorldDefinitionData {

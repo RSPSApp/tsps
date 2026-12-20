@@ -458,7 +458,7 @@ module.exports = function registerTasteOfHopeQuest(api) {
   // ---------------------------------------------------------------------------
 
   function spawnKey(player, key, npcId, tile) {
-    if (!player || player.isPlayerBot?.() === true) return null;
+    if (!player) return null;
     let map = spawnedByPlayer.get(player);
     if (!map) {
       map = new Map();
@@ -518,7 +518,7 @@ module.exports = function registerTasteOfHopeQuest(api) {
 
   /** Keeps exactly the quest NPCs the current stage needs present. */
   function applyStageSpawns(player) {
-    if (!player || player.isPlayerBot?.() === true) return;
+    if (!player) return;
     const stage = quest.getStage(player);
     // The old base under Old Man Ral: Safalaan for the epilogue, and Vertida for
     // the pre- and post-quest flail reclaim (her page outlives completion).
@@ -1872,7 +1872,6 @@ module.exports = function registerTasteOfHopeQuest(api) {
     postEnter(character) {
       if (!character?.isPlayer?.()) return;
       const player = character.getAsPlayer();
-      if (player.isPlayerBot?.() === true) return;
       const stage = quest.getStage(player);
       if (stage < STAGE_NOTES_DELIVERED || stage >= STAGE_ABOMINATION) return;
       warningPending.add(player);

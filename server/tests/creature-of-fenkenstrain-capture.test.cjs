@@ -425,10 +425,12 @@ test('the mausoleum door takes the key each time, unlocks the cavern and the bri
   from = f.tick();
   await f.clickLoc(door, 3510, 9957, 1);
   f.step(1);
+  assert.equal(f.amount(I().CAVERN_KEY), 1, 'the key stays until the crossing step lands');
+  assert.equal(f.varbit(V.CAVERN), 0);
+  assert.ok(f.since(from).some((e) => e[1] === 'sendSoundEffect' && e[2] === 2402), 'the lock\'s sound');
+  f.step(1);
   assert.equal(f.amount(I().CAVERN_KEY), 0);
   assert.deepEqual([f.varbit(V.CAVERN), f.varbit(V.BRIDGE_N), f.varbit(V.BRIDGE_S)], [1, 1, 1]);
-  assert.ok(f.since(from).some((e) => e[1] === 'sendSoundEffect' && e[2] === 2402), 'the lock\'s sound');
-  f.step(3);
   assert.equal(f.p.getLocation().getX(), 3510, 'stepped through');
 
   // The chest by the island's ladder: a key, then empty while one is carried (tick 1117; Wiki).
@@ -444,6 +446,25 @@ test('the mausoleum door takes the key each time, unlocks the cavern and the bri
   c.step(4);
   assert.ok(c.messages(from).includes('The chest is empty.'));
   assert.equal(c.amount(I().CAVERN_KEY), 1);
+});
+
+test('a cancelled mausoleum crossing keeps the key and the lock for another try', async (t) => {
+  const f = fixture(t, [3511, 9957, 0]);
+  setStage(f, 1);
+  f.give(I().CAVERN_KEY);
+  const door = locId('fenk_mausoleum_door');
+  await f.clickLoc(door, 3510, 9957, 1);
+  f.step(1); // the interaction opens the gate and queues the crossing
+  await f.send({ type: 'move', worldX: 3511, worldY: 9959, modifierFlags: 0 });
+  f.step(2);
+  assert.equal(f.amount(I().CAVERN_KEY), 1, 'a cancelled crossing does not consume the key');
+  assert.equal(f.varbit(V.CAVERN), 0, 'the cavern is not marked unlocked');
+  assert.ok(f.p.getLocation().getX() >= 3511, 'still east of the gate');
+  await f.clickLoc(door, 3510, 9957, 1);
+  f.step(2);
+  assert.equal(f.amount(I().CAVERN_KEY), 0, 'the key is consumed when the crossing lands');
+  assert.deepEqual([f.varbit(V.CAVERN), f.varbit(V.BRIDGE_N), f.varbit(V.BRIDGE_S)], [1, 1, 1]);
+  assert.equal(f.p.getLocation().getX(), 3510, 'the retry steps through');
 });
 
 test('the island graves: read as live words them, dug on the recorded tiles for the torso, arms and legs (ticks 1132-1173)', async (t) => {
@@ -840,6 +861,28 @@ test('review: the key Experiment is spared while a key is carried or after the q
   f.p.setAttribute(STATE, 0);
   quest.setStage(f.p, 7);
   assert.equal(attack(), true, 'after the quest');
+});
+
+test('review: the spared Experiment cannot be started by a combat spell either (onCanAttack)', (t) => {
+  const CombatFactoryModule = require('../dist/game/content/combat/CombatFactory');
+  const { CombatFactory } = CombatFactoryModule;
+  const { CanAttackResponse } = CombatFactoryModule;
+  const f = fixture(t, [3554, 9947, 0]);
+  setStage(f, 1);
+  const experiment = f.npc(core.NpcIdentifiers.EXPERIMENT, [3554, 9948, 0]);
+  const permission = () => CombatFactory.canAttackPermission(f.p, experiment);
+  assert.equal(permission(), CanAttackResponse.CAN_ATTACK, 'no key yet, during the quest, it can be fought');
+  f.give(I().CAVERN_KEY);
+  assert.equal(permission(), CanAttackResponse.CANT_ATTACK_IN_AREA, 'a key is carried');
+  assert.equal(CombatFactory.takePluginDenialMessage(f.p), "You don't have the heart to kill the poor creature again.");
+  f.p.getInventory().deleteNumber(I().CAVERN_KEY, 1);
+  f.p.setAttribute(STATE, 1 << 21);
+  assert.equal(permission(), CanAttackResponse.CANT_ATTACK_IN_AREA, 'the key has been used on the gate');
+  f.p.setAttribute(STATE, 0);
+  quest.setStage(f.p, 7);
+  assert.equal(permission(), CanAttackResponse.CANT_ATTACK_IN_AREA, 'after the quest');
+  const decision = PM.emitCanAttackDecision(experiment, f.p);
+  assert.notEqual(decision.allow, false, 'the Experiment hitting back is not refused');
 });
 
 test('review: a full pack is refused before any box: the chest, the cupboard, the ring again', async (t) => {

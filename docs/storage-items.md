@@ -290,12 +290,21 @@ the fish barrel and tackle box, and of the containers other plugins add through
 
 - **PvM deaths:** the contents stay in the container, kept or lost; a lost one goes to the grave
   with them. With its "Always empty ... on death" setting on (All Settings 354-359), the contents
-  go to the grave as items, and the container, kept or lost, is left empty. A fish barrel or
-  tackle box that falls to the floor (no grave) takes its contents along.
+  go to the grave as items, and the container, kept or lost, is left empty. A fish barrel that
+  falls to the floor (no grave) takes its contents along. A tackle box keeps them in its storage
+  wherever it goes, an Ultimate Ironman's death pile or a deathbank (the Mimic's strange casket,
+  Torfinn) included, so a box that is lost leaves them for the next one (Wiki: Ultimate Ironman
+  Guide/Item Management, revision 15426949, ghost storage; `tests/mimic-retrieval.test.cjs`).
 - **PvP deaths** always empty them, kept or lost, and the contents drop for the killer with the
   rest of the loot ("The pouch is always emptied ... if the death is in PvP", the setting's own
   text). A seed box's seeds go to the bank first, where it has room (Wiki: Seed box, 7 March 2019).
-  A fish barrel the death keeps keeps its fish.
+  A fish barrel the death keeps keeps its fish. For the tackle box, the Wiki's Tackle box page
+  (revision 15374654) says the tradeable contents are saved when the box is protected; this
+  server follows the game's own setting text instead ("The box is always emptied if it is
+  destroyed, or if the death is in PvP, regardless of this option", cache rev 243 struct 4683
+  param 1096; Wiki: Settings, revision 15430119), and no recording shows a protected tackle box
+  kept through a PvP death (issue #8189). `server/tests/container-death.test.cjs` covers the
+  empty-on-PvP-death result with the box kept or lost.
 - **Safe deaths** change nothing.
 - Every other container (coal bag, gem bag, log basket, plank sack, ...) keeps its contents on the
   player.

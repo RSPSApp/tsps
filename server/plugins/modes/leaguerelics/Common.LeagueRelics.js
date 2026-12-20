@@ -40,6 +40,12 @@ function gridPerks(player) {
   return Array.isArray(query.keys) ? query.keys : null;
 }
 
+/** Whether a league's character loses this item on death: Trailblazer (2020)'s axe, pickaxe and harpoon (`infernalGathering.destroyOnDeath`). */
+function destroyedOnDeath(type, itemId) {
+  const gathering = data.effects.infernalGathering;
+  return gathering.destroyOnDeath.includes(type) && [gathering.axe, gathering.pickaxe, gathering.harpoon].includes(itemId);
+}
+
 /** The league whose per-league effect settings apply: the character's, or Grid Master's. */
 function effectLeague(player) {
   return leagueOf(player) ?? (gridPerks(player) ? GRID_EFFECT_LEAGUE : null);
@@ -231,6 +237,33 @@ function bank(player, itemId, amount) {
   return true;
 }
 
+/**
+ * Whether `amount` of a relic's processed gather (Hotfoot's or Infernal Gathering's cooked fish or
+ * bar) has somewhere to go: the inventory takes it all, or an open container or banking relic answers
+ * `storage:room` for it. Otherwise the gather stays raw, and its gatherer and containers handle it as
+ * they would without the relic (an open fish barrel takes raw fish only: cooking a catch it had room
+ * for lost it to a full inventory; ours).
+ */
+function processedHasRoom(player, skill, itemId, amount) {
+  if (player.getInventory().getAddableAmount(new core.Item(itemId, amount)) >= amount) return true;
+  const request = { player, itemId, skill, room: false };
+  api.emitCustomEvent("storage:room", request);
+  return request.room === true;
+}
+
+/**
+ * Hands a processed gather nobody stored to the inventory; what it can't hold goes on the floor under
+ * the player rather than being lost (ours). Returns the amount dropped.
+ */
+function deliverProcessed(player, itemId, amount) {
+  const inventory = player.getInventory();
+  const accepted = Math.min(amount, inventory.getAddableAmount(new core.Item(itemId, amount)));
+  if (accepted > 0) inventory.adds(itemId, accepted);
+  const dropped = amount - accepted;
+  if (dropped > 0) core.ItemOnGroundManager.registers(player, new core.Item(itemId, dropped));
+  return dropped;
+}
+
 /** The item's noted form, or the item itself when it has none. */
 function noted(itemId) {
   const definition = core.ItemDefinition.forId(itemId);
@@ -303,8 +336,9 @@ function message(key, values = {}, type = null) {
 }
 
 module.exports = {
-  init, leagueOf, effectLeague, gridPerks, GRID_EFFECT_LEAGUE, catalog, league, relic, chosen, points, highestTier, hasRelic, effectActive, reloadedPick,
+  init, leagueOf, effectLeague, destroyedOnDeath, gridPerks, GRID_EFFECT_LEAGUE, catalog, league, relic, chosen, points, highestTier, hasRelic, effectActive, reloadedPick,
   RELOADED_ATTRIBUTE, reloadedTiers, cacheLeague, slug, ids, message, maxHitFor, restoreSpecial, bankHasRoom, bank, noted, multipliable,
+  processedHasRoom, deliverProcessed,
   multipliedLoot, isPotion, hasStackableSecondary, batchActions, derivedHit, isBuildingDerivedHit,
   RELICS_ATTRIBUTE, structIds,
   get data() { return data; },

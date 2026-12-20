@@ -105,9 +105,10 @@ function sameEssence(essenceIds) {
 }
 
 function runecrafted(event) {
-  const { player, runeId, rolls, amountPerEssence, runeAmount, objectId, essenceIds } = event ?? {};
+  const { player, runeId, rolls, amountPerEssence, runeAmount, extractRunes, objectId, essenceIds } = event ?? {};
   if (!eligible(player) || !Number.isInteger(rolls) || rolls <= 0 || !sameEssence(essenceIds)) return;
-  const amountCrafted = Number.isInteger(runeAmount) && runeAmount >= 0 ? runeAmount : rolls * amountPerEssence;
+  const amountCrafted = Number.isInteger(runeAmount) && runeAmount >= 0
+    ? runeAmount - (Number(extractRunes) || 0) : rolls * amountPerEssence;
   if (runeId === item.WATER_RUNE) {
     complete(player, TASKS.waterRunes);
     if (amountCrafted >= 140) complete(player, TASKS.waterRunesElite);
@@ -124,7 +125,7 @@ function woodcut(event) {
   if (logId === item.OAK_LOGS && inSquare(at, 50, 50)) {
     if (player.getAttribute(ATTRIBUTES.oakChopped) !== true) {
       player.setAttribute(ATTRIBUTES.oakChopped, true);
-      DiaryProgress.notifyTaskProgress(player, DIARY_DATA, TASKS.oakLogs);
+      DiaryProgress.notifyTaskProgress(player, DIARY_DATA, TASKS.oakLogs, 1);
     }
   }
   if (logId === item.WILLOW_LOGS && inSquare(at, 48, 50)) complete(player, TASKS.willow);
@@ -175,11 +176,11 @@ function produced({ player, skill, itemId, kind } = {}) {
     const stage = Number(player.getAttribute(ATTRIBUTES.amuletStage)) || 0;
     if (itemId === item.DIAMOND_AMULET_U_ && stage !== 1) {
       player.setAttribute(ATTRIBUTES.amuletStage, 1);
-      DiaryProgress.notifyTaskProgress(player, DIARY_DATA, TASKS.amulet);
+      DiaryProgress.notifyTaskProgress(player, DIARY_DATA, TASKS.amulet, 1);
     } else if (itemId === item.DIAMOND_AMULET && kind === "string" && stage >= 1) {
       if (stage !== 2) {
         player.setAttribute(ATTRIBUTES.amuletStage, 2);
-        DiaryProgress.notifyTaskProgress(player, DIARY_DATA, TASKS.amulet);
+        DiaryProgress.notifyTaskProgress(player, DIARY_DATA, TASKS.amulet, 2);
       }
     }
   }

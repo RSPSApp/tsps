@@ -123,15 +123,22 @@ for (const child of [72, 3]) {
 }
 
 test("a resumed connection enters the game as Play does, without the welcome screen (issue 782)", async t => {
-  const ready = captureEvents(t, "gameframe:ready");
-  const shown = captureEvents(t, "welcome-screen:shown");
-  const greeted = captureEvents(t, "welcome-screen:greeted");
-  for (const reconnect of [false, true]) {
+  const ready = [], shown = [], greeted = [];
+  const seen = new Map([["gameframe:ready", ready], ["welcome-screen:shown", shown], ["welcome-screen:greeted", greeted]]);
+  const held = new Set();
+  const emit = PM.emitCustomEvent;
+  t.mock.method(PM, "emitCustomEvent", (name, event) => {
+    if (name === "account:creation-pending" && held.has(event.player.getUsername())) event.pending = true;
+    seen.get(name)?.push(event.player);
+    return emit.call(PM, name, event);
+  });
+  for (const [reconnect, heldAtLogin] of [[false, false], [true, false], [true, true]]) {
     const channel = { kind: "test", remoteAddress: "127.0.0.1", isOpen: () => true, frames: [], send(frame) { this.frames.push(Buffer.from(frame)); return true; },
       close() {}, onData() {}, onError() {}, onClose() {} };
     const c = new ClientConnection(channel);
     c.loginExtension = undefined;
     const username = "welcomeesc" + index++;
+    if (heldAtLogin) held.add(username);
     const save = { applyToPlayer(p) { p.setAttribute("bot-skip-persistence", true); p.setLocation(new core.Location(3222, 3218, 0)); } };
     c.pending = { username, credentialName: username, profile: "main", passwordHash: "x", save, loginTokens: null, reconnect };
     c.enterWorld();
@@ -144,11 +151,24 @@ test("a resumed connection enters the game as Play does, without the welcome scr
       c.cleanup("test");
       core.World.getRemovePlayerQueue().splice(0);
     });
-    await flush();
-    await c.idle();
-    c.processTurnPackets();
-    await flush();
-    p.getSession().flush?.();
+    const settle = async () => {
+      await flush();
+      await c.idle();
+      c.processTurnPackets();
+      await flush();
+      p.getSession().flush?.();
+    };
+    await settle();
+    if (heldAtLogin) {
+      assert.equal(ready.includes(p), false, "reconnect waits for account setup");
+      PM.emitCustomEvent("account:creation-complete", { player: p });
+      await settle();
+      assert.equal(ready.includes(p), false, "an active hold still defers Play");
+      held.delete(username);
+      PM.emitCustomEvent("account:creation-complete", { player: p });
+      PM.emitCustomEvent("account:creation-complete", { player: p });
+      await settle();
+    }
     const welcome = encodeWidgetSetRoot(WELCOME_SCREEN);
     assert.equal(channel.frames.some(frame => frame.includes(welcome)), !reconnect, "the welcome screen is for a login only");
     assert.equal(shown.includes(p), !reconnect);
@@ -241,7 +261,8 @@ test("a returning Sid-scene login can Play, finish the real scene and release it
   assert.ok(first instanceof core.NpcDialogue, "the natural area tick reached Sid's first line");
   await click(f, (WELCOME_SCREEN << 16) | 72);
   assert.equal(f.p.getDialogueManager().getCurrent(), first, "Play preserves the scene's current line");
-  for (let i = 0; i < 160 && area.scene; i++) {
+  // The scene ends on its last line, but the exit fade runs on (area.leaving) and frees the player some ticks later.
+  for (let i = 0; i < 160 && (area.scene || area.leaving); i++) {
     if (!(f.p.getDialogueManager().getCurrent() instanceof core.ActionDialogue)) {
       const group = f.p.getPacketSender().getChatboxGroupId();
       await f.c.dispatch([{ type: "dialogue_continue", widgetId: group << 16, childIndex: -1 }]);

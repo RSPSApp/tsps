@@ -2,7 +2,8 @@
 //
 // A script clicks only what its client shows. An NPC that changes form with a varbit (a multi-NPC) is read and clicked in the
 // form the client draws from the variables it was sent, not in its base type's; while the client hides NPC or ground item
-// options (HIDE_NPC_OPS / HIDE_OBJ_OPS, in cutscenes) no such click is sent; an object option the client does not show is refused.
+// options (HIDE_NPC_OPS / HIDE_OBJ_OPS, in cutscenes) no such click is sent; an NPC option its enabled-ops byte hides and an object
+// option the client does not show are refused.
 const assert = require("node:assert/strict");
 const { test } = require("node:test");
 const { scenario } = require("./helpers/scenario.cjs");
@@ -55,6 +56,47 @@ test("no NPC or ground item click while the client hides those options", async (
   sender.sendHideNpcOps(false);
   sender.sendHideObjOps(false);
   assert.equal(s.sdk.write.interactNpc(npc.getIndex(), "Talk-to").success, true, "shown again, the click goes");
+});
+
+test("an NPC's enabled-ops byte hides its options from the script, as the client's menu does (a downed Colosseum swarm)", async (t) => {
+  const s = await scenario(t, { at: AT });
+  s.sdk.read.getPlayer(); // the client's mirror starts at its first read: what follows is what it is sent
+  const npc = s.core.PluginManager.spawnNpc({ id: 3106, x: AT[0] + 2, y: AT[1], z: 0, wanderRadius: 0 }, "ClientOptionsTest"); // a Man
+  t.after(() => npc?.isRegistered?.() && s.core.PluginManager.removeNpc(npc));
+  const attackSlot = s.core.NpcDefinition.forId(3106).getActions().findIndex((action) => action === "Attack");
+  assert.ok(attackSlot >= 0 && attackSlot < 5, "a Man has Attack among its five options");
+  const shown = () => s.sdk.read.getNearbyNpcs().find((entry) => entry.index === npc.getIndex())?.options;
+  tick(s.core, 2);
+  assert.ok(shown().includes("Attack"), "no byte sent: the type's own options");
+  npc.setEnabledOps(0x1f & ~(1 << attackSlot));
+  tick(s.core);
+  assert.ok(!shown().includes("Attack"), `Attack hidden: ${shown()}`);
+  assert.ok(shown().includes("Talk-to"), "the options the byte keeps still show");
+  assert.throws(() => s.sdk.write.interactNpc(npc.getIndex(), "Attack"), /no "Attack" option/);
+  assert.throws(() => s.sdk.write.interactNpc(npc.getIndex(), attackSlot + 1), /shows no option/);
+  assert.equal(s.sdk.write.interactNpc(npc.getIndex(), "Talk-to").success, true, "a shown option still goes");
+  npc.setEnabledOps(0x1f);
+  tick(s.core);
+  assert.ok(shown().includes("Attack"), "enabled again, Attack shows again");
+});
+
+test("a travel click on an NPC takes the option's own slot, not its place among the shown options", async (t) => {
+  const s = await scenario(t, { at: AT });
+  s.sdk.read.getPlayer();
+  const npc = s.core.PluginManager.spawnNpc({ id: 3106, x: AT[0] + 2, y: AT[1], z: 0, wanderRadius: 0 }, "ClientOptionsTest"); // a Man
+  t.after(() => npc?.isRegistered?.() && s.core.PluginManager.removeNpc(npc));
+  const actions = s.core.NpcDefinition.forId(3106).getActions();
+  const attackSlot = actions.findIndex((action) => action === "Attack");
+  const pickpocketSlot = actions.findIndex((action) => action === "Pickpocket");
+  assert.ok(attackSlot >= 0 && pickpocketSlot > attackSlot && pickpocketSlot < 5, `a Man has Attack before Pickpocket: ${actions}`);
+  npc.setEnabledOps(0x1f & ~(1 << attackSlot));
+  tick(s.core, 2);
+  const travel = require("../plugins/player-sdk/Travel.PlayerSdk").createTravel(s.core);
+  const thing = travel.nearby(s.player, 10).npcs.find((entry) => entry.index === npc.getIndex());
+  assert.ok(thing && !thing.options.includes("Attack"), `Attack hidden: ${thing?.options}`);
+  assert.equal(travel.clickPacket(s.player, { kind: "npc", thing, option: "Pickpocket" }).clickType, pickpocketSlot + 1,
+    "Pickpocket's own slot, not the hidden Attack's");
+  assert.throws(() => travel.clickPacket(s.player, { kind: "npc", thing, option: "Attack" }), /no "Attack" option/);
 });
 
 test("an object option the client does not show is refused; one it shows is sent", async (t) => {

@@ -252,6 +252,15 @@ function applyBlock(scene, record, block, cycle) {
   if (block.appearance) record.appearance = block.appearance;
   if (block.headIcons) record.headIcons = block.headIcons;
   if (block.typeCustomisation) record.custom = block.typeCustomisation;
+  if (typeof block.enabledOps === "number") record.enabledOps = block.enabledOps;
+}
+
+/**
+ * Whether the client shows an NPC's option in `slot` (0-based, the type's five options): the NPC's enabled-ops byte (bit i = option
+ * i+1) hides the ones it clears, as the official client's menu does; with no byte sent the type's own options all show.
+ */
+function opShown(enabledOps, slot) {
+  return typeof enabledOps !== "number" || slot > 4 || (enabledOps & (1 << slot)) !== 0;
 }
 
 function applyPlayers(scene, body) {
@@ -307,7 +316,7 @@ function applyNpcs(scene, body) {
   for (const index of decoded.removals) scene.npcs.delete(index);
   for (const spawn of decoded.spawns) {
     const record = actorRecord(scene.npcs, spawn.npcId, "npc");
-    if (record.typeId !== spawn.typeId) Object.assign(record, { faces: -1, anim: null, spots: [], hits: [], bar: null, headIcons: null, custom: null });
+    if (record.typeId !== spawn.typeId) Object.assign(record, { faces: -1, anim: null, spots: [], hits: [], bar: null, headIcons: null, custom: null, enabledOps: undefined });
     Object.assign(record, { typeId: spawn.typeId, x: spawn.tileX, y: spawn.tileY, z: spawn.level, worldView: spawn.worldViewId });
   }
   for (const move of decoded.movements) {
@@ -502,4 +511,4 @@ function instanceSource(scene, x, y, z) {
   return { plane, chunkX: sourceChunkX, chunkY: sourceChunkY, rotation };
 }
 
-module.exports = { newScene, apply, payloadOf, layerOf, inDeck, instanceSource, paletteLocsAt, paletteClipAt, barWidth, OP, CYCLES_PER_TICK };
+module.exports = { newScene, apply, opShown, payloadOf, layerOf, inDeck, instanceSource, paletteLocsAt, paletteClipAt, barWidth, OP, CYCLES_PER_TICK };

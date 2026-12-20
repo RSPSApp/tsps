@@ -1054,7 +1054,12 @@ class PlayerSDK {
     const npc = require("./ClientScene.PlayerSdk").clientScene(this.core, this.player()).npcs.find((entry) => entry.index === index); // what the client shows
     if (!npc) throw new Error(`No NPC at index ${index} in view`);
     if (this.#widgets().hideNpcOps) throw new Error("The client shows no NPC options now (a cutscene or a scripted scene hides them)");
-    if (typeof option === "number") return this.send({ type: "npc_option", index, clickType: option });
+    if (typeof option === "number") {
+      if (option >= 1 && option <= 5 && !require("./Scene.PlayerSdk").opShown(npc.enabledOps, option - 1)) {
+        throw new Error(`The NPC shows no option ${option} now (its enabled options hide it)`);
+      }
+      return this.send({ type: "npc_option", index, clickType: option });
+    }
     const vars = require("./Doors.PlayerSdk").clientVars(this.player(), this.core.World, this.core.CacheDefinitions);
     const definition = require("./ClientWorld.PlayerSdk").npcDefinitionFor(this.core, npc.typeId, vars);
     return this.send(Messages.npcOption(this.core, npc, option, definition));

@@ -7,10 +7,10 @@
  * Grotto, each beside a "Boat station" (25287) in the water. Constructing a pyre ship needs an
  * axe, logs, chewed or mangled bones and a tinderbox or bow (Wiki); magic logs need 85 Crafting
  * and 85 Firemaking (75.9 Crafting, 303.8 Firemaking experience). The site itself never changes:
- * the boat is built on its station, and seven recorded normal-world ships in five recordings
- * (rsprox_transcripts 242/920531, 243/921356, 243/921978, 243/923369 and 243/923548, which holds
- * three) all run the same station sequence with nothing in between: carved log (25288), 4 ticks
- * (3 in 920531, 921978 and 923369, 4 in the other four), carved log (25289), 4, pyre boat
+ * the boat is built on its station, and eight recorded normal-world ships in five recordings
+ * (rsprox_transcripts 242/920531, 243/921356, 243/921978 (two ships), 243/923369 and 243/923548
+ * (three)) all run the same station sequence with nothing in between: carved log (25288), 4 ticks
+ * (3 in 920531, both 921978 ships and 923369, 4 in the other four), carved log (25289), 4, pyre boat
  * (25290), 4, with bones (25291), 4, on fire (25292), 6, launched (25293), 2, ready (25294), 2,
  * sinking (25295), 1, back to the empty station. One use of logs on the site (or Construct) runs
  * it all; the player's own construct and light animations are not in any recording yet.
@@ -22,8 +22,8 @@
  * on one tile per station whichever site was used (all six peaceful ships: 2503,3499 for the
  * face-0 station at 2503,3498 and 2507,3518 for the face-1 station at 2506,3516); mangled bones a
  * ferocious barbarian spirit (its appear sequence; Wiki: Elite pyre clue and Ferocious barbarian
- * spirit) on the builder's own tile (243/921978: it appears at 2502,3498, the tile of the player
- * it turns to face), which expires after roughly 3 minutes.
+ * spirit) on the builder's own tile (both ships in 243/921978: at 2502,3498 and at 2507,3519, each
+ * the tile of the player it turns to face), which expires after roughly 3 minutes.
  * After Barbarian Training's firemaking is finished (Otto has been told), chewed bones store
  * 3× Prayer experience for the next burials. The count follows the logs: 1, 2, 3, 4, then 5,
  * and it stacks up to 200 (Wiki: Chewed bones). Mangled bones store nothing. Altars do not

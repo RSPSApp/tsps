@@ -425,11 +425,40 @@ module.exports = function createRuins(api) {
     const pair = spearTiles.get(key(at.getX(), at.getY(), at.getZ()));
     if (!pair) return;
     const from = event.player.getLocation();
-    const ends = pair.ends.slice().sort((a, b) =>
-      (Math.abs(a[0] - from.getX()) + Math.abs(a[1] - from.getY()))
-      - (Math.abs(b[0] - from.getX()) + Math.abs(b[1] - from.getY())));
+    // The end the player can walk to without crossing the armed lane, nearest by steps; straight-line distance
+    // only breaks ties. From (3191,4558) the north end of 20588 (3195,4557) is a tile closer as the crow flies
+    // but lies past the lane; live walks the corridor round to the south end and searches from there
+    // (rsprox_transcripts/243/930044.txt:4222-4517: clicks along y 4555 to (3196,4556), then oploc5).
+    const steps = stepsAvoiding(from, pair, event.player.getPrivateArea());
+    const manhattan = (end) => Math.abs(end[0] - from.getX()) + Math.abs(end[1] - from.getY());
+    const ends = pair.ends.slice().sort((a, b) => (steps(a) - steps(b)) || (manhattan(a) - manhattan(b)));
     const [x, y, z] = ends[0];
     event.destination = { x, y, z };
+  }
+
+  /** Walking steps from `from` to each tile, with the spear lane treated as solid (Infinity when unreachable). */
+  function stepsAvoiding(from, pair, area, radius = 24) {
+    const z = from.getZ();
+    const fx = from.getX(), fy = from.getY();
+    const lane = new Set(pair.lane.map((tile) => key(...tile)));
+    const dist = new Map([[key(fx, fy, z), 0]]);
+    const queue = [[fx, fy]];
+    for (let head = 0; head < queue.length; head++) {
+      const [x, y] = queue[head];
+      const d = dist.get(key(x, y, z));
+      for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) {
+        if (!dx && !dy) continue;
+        const nx = x + dx, ny = y + dy;
+        const id = key(nx, ny, z);
+        if (dist.has(id) || lane.has(id) || Math.abs(nx - fx) > radius || Math.abs(ny - fy) > radius) continue;
+        // A diagonal may not cut the corner of a lane tile either.
+        if (dx && dy && (lane.has(key(x + dx, y, z)) || lane.has(key(x, y + dy, z)))) continue;
+        if (!api.core.RegionManager.canMove(x, y, nx, ny, z, 1, 1, area)) continue;
+        dist.set(id, d + 1);
+        queue.push([nx, ny]);
+      }
+    }
+    return ([x, y, tz]) => (tz === z ? dist.get(key(x, y, z)) ?? Infinity : Infinity);
   }
 
   // 836's final frame lasts 20,000 client cycles. Stop our fall pose after landing,

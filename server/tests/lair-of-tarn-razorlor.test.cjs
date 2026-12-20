@@ -585,6 +585,30 @@ test('#7611 side-on spear search does not teleport into terrain', (t) => {
   assert.deepEqual(at(player), [3183, 4559, 0], 'direct operations require a corridor endpoint');
 });
 
+test('#7623 a Search from the west corridor walks round to the reachable end, not into the lane', (t) => {
+  // 20588 (3195,4557) rot 2: lane (3196,4557-4558), ends (3196,4556) and (3196,4559). From (3191,4558) the north end
+  // is closer as the crow flies but lies past the lane; live walks along y 4555 to the south end (930044:4222-4517).
+  const tick = tickClock(t);
+  t.mock.method(Math, 'random', () => 0.99); // no near-miss from the corridor's floor spikes
+  const { player, messages } = makePlayer(t, { at: [3191, 4558, 0] });
+  const object = new api.core.GameObject(20588, new api.core.Location(3195, 4557, 0), 10, 2, null);
+  const route = { player, object, objectId: 20588, clickType: 5, destination: null,
+    sourceLocation: { x: 3191, y: 4558, z: 0 } };
+  PluginManager.emitObjectRoute(route);
+  assert.deepEqual(route.destination, { x: 3196, y: 4556, z: 0 });
+  const visited = [];
+  player.getMovementQueue().walkToObject(object, { execute: () => click(player, 20588, [3195, 4557, 0], 5) }, 5);
+  for (let i = 0; i < 30 && !messages.includes('You try to disarm the trap...'); i++) {
+    tick();
+    player.getMovementQueue().process();
+    visited.push(at(player));
+  }
+  assert.ok(messages.includes('You try to disarm the trap...'), 'the Search runs');
+  assert.ok(!messages.includes('You activate a spear trap, but quickly escape.'));
+  assert.ok(!visited.some(([x, y]) => x === 3196 && (y === 4557 || y === 4558)), 'never stepped into the lane before the Search');
+  assert.deepEqual(at(player), [3196, 4556, 0]);
+});
+
 test('#7611 jump spam is ignored through the full animation; no deferred jump after teleport', (t) => {
   const tick = tickClock(t);
   const { player } = makePlayer(t, { at: [3153, 4597, 1] });

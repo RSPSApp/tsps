@@ -10,7 +10,6 @@ function login({ player }) {
 }
 
 function chatIcon(request) {
-  if (Common.accountTypeHidden(request.player)) return;
   const icon = Common.data.modes[Common.modeOf(request.player)].icon;
   if (Number.isInteger(icon)) request.icon = icon;
 }

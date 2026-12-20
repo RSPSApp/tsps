@@ -9,6 +9,7 @@ const { Location } = require("../dist/game/model/Location");
 const { Skill } = require("../dist/game/model/Skill");
 const { AreaManager } = require("../dist/game/model/areas/AreaManager");
 const { Player } = require("../dist/game/entity/impl/player/Player");
+const { PlayerSave } = require("../dist/game/entity/impl/player/persistence/PlayerSave");
 const { NPC } = require("../dist/game/entity/impl/npc/NPC");
 const { CombatType } = require("../dist/game/content/combat/CombatType");
 const { CombatFactory, CanAttackResponse } = require("../dist/game/content/combat/CombatFactory");
@@ -44,7 +45,7 @@ function fakeNpc(id, x, y, z) {
 }
 
 const spawned = [];
-const hooks = { npc: [], objects: {}, zonesEnter: [], zonesExit: [], dealt: [], login: [], commands: {} };
+const hooks = { npc: [], objects: {}, zonesEnter: [], zonesExit: [], dealt: [], login: [], commands: {}, persisted: new Map() };
 const GemstoneCrab = require("../plugins/bosses/GemstoneCrab.plugin");
 // The HUD is the BossHud plugin's, reached through custom events.
 const customHandlers = new Map();
@@ -57,6 +58,10 @@ require("../plugins/interface/BossHud.plugin").register(events);
 GemstoneCrab.register({
   emitCustomEvent: events.emitCustomEvent,
   getItemOnGroundManager: () => ({ registerNonGlobals() {} }),
+  persistAttribute: (key, defaultValue) => {
+    hooks.persisted.set(key, defaultValue);
+    PlayerSave.persistAttribute(key, defaultValue);
+  },
   onServerStartup() {},
   onPlayerLogin: (handler) => hooks.login.push(handler),
   onPlayerDealtDamage: (handler) => hooks.dealt.push(handler),
@@ -360,30 +365,54 @@ test("the next mine is one draw among the others: a constant Math.random never l
   }
 });
 
-test("Mine 2 cave crawl lands at captured (1352, 3122) and burrow + 4 increments total_gemstone_crab_kills (varp 4825)", (t) => {
+test("Mine 2 cave crawl lands at captured (1352, 3122), lifetime spans [903, 1098], and varp 4825 persists across save/load", (t) => {
   assert.deepEqual(SPOTS[1].exit, [1352, 3122], "Mine 2 exit matches rev 241/243 live captures");
+  assert.equal(hooks.persisted.get("gemstone-crab:kills"), 0, "kill count attribute is registered for PlayerSave with default 0");
+
+  withRandom(0.999999, () => spawnCrab());
+  assert.equal(state.crab.max, 1098, "lifetime upper bound covers captured rev 243 basehp=1098");
+
   const { locate } = GemstoneCrab._test;
-  withRandom(0.5, () => spawnCrab());
   state.spot = 1;
   const req = {};
   locate(req);
   assert.deepEqual(req.tile, [1352, 3122, 0]);
 
+  const fresh = realPlayer("fresh", 1352, 3122);
+  PlayerSave.applyAttributeDefaults(fresh);
+  assert.equal(fresh.getAttribute("gemstone-crab:kills"), 0, "fresh player defaults to 0 kills");
+  assert.equal(PlayerSave.fromPlayer(fresh).attributes["gemstone-crab:kills"], undefined, "default 0 is omitted from save");
+
   const { World } = require("../dist/game/World");
-  const eligible = player("eligible", 1352, 3122);
+  const eligible = realPlayer("eligible", 1352, 3122);
+  const sentConfigs = [];
+  const baseSender = eligible.getPacketSender();
+  eligible.getPacketSender = () => new Proxy(baseSender, {
+    get: (target, key) => (key === "sendConfig" ? (id, value) => { sentConfigs.push([id, value]); return target; } : target[key]),
+  });
   const bystander = player("bystander", 1352, 3122);
   t.mock.method(World, "getPlayerByName", (name) => (name === "eligible" ? eligible : name === "bystander" ? bystander : null));
   try {
     hooks.dealt.forEach((handler) => handler({ player: eligible, target: state.crab, hit: { getTotalDamage: () => 25 } }));
     state.endsAt = state.tick;
     for (let i = 0; i < 5; i++) tick();
-    assert.equal(eligible.attrs.get("gemstone-crab:kills"), 1);
-    assert.equal(eligible.varbits.get("varp4825"), 1, "varp 4825 increments at burrow + 4 for eligible players");
+    assert.equal(eligible.getAttribute("gemstone-crab:kills"), 1);
+    assert.deepEqual(sentConfigs, [[4825, 1]], "varp 4825 increments at burrow + 4 for eligible players");
     assert.equal(bystander.varbits.get("varp4825"), undefined, "ineligible players do not increment varp 4825");
 
-    eligible.varbits.clear();
-    hooks.login.forEach((handler) => handler({ player: eligible }));
-    assert.equal(eligible.varbits.get("varp4825"), 1, "varp 4825 syncs on login");
+    const saved = PlayerSave.fromPlayer(eligible);
+    assert.equal(saved.attributes["gemstone-crab:kills"], 1, "non-zero kill count is written to PlayerSave");
+    const reloaded = realPlayer("eligible", 1352, 3122);
+    saved.applyToPlayer(reloaded);
+    assert.equal(reloaded.getAttribute("gemstone-crab:kills"), 1, "kill count survives save/load round trip");
+
+    const loginConfigs = [];
+    const reloadedSender = reloaded.getPacketSender();
+    reloaded.getPacketSender = () => new Proxy(reloadedSender, {
+      get: (target, key) => (key === "sendConfig" ? (id, value) => { loginConfigs.push([id, value]); return target; } : target[key]),
+    });
+    hooks.login.forEach((handler) => handler({ player: reloaded }));
+    assert.deepEqual(loginConfigs, [[4825, 1]], "varp 4825 syncs persisted count on login");
   } finally {
     t.mock.restoreAll();
   }

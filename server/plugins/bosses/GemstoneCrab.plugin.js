@@ -48,9 +48,10 @@ const SPOTS = [
 /**
  * Its lifetime in ticks: about ten minutes (Wiki); captured `hpbar_hud_basehp` values span
  * 903 (rev 242 `bb9afae5127f40459476c57b3b2572cf@2135`), 913 (rev 243 `e6a7fb89...@1419`),
- * 1028 (rev 241 `598f5cc8...@3105`), 1073, and 1086.
+ * 1028 (rev 241 `598f5cc8...@3105`), 1073, 1086, and 1098 (rev 243 `e6a7fb89...@9349`,
+ * burrow `@10447`, message `@10451`).
  */
-const LIFETIME_TICKS = [903, 1086];
+const LIFETIME_TICKS = [903, 1098];
 /**
  * After it burrows (as captured): 2 ticks to the announcement and the shell's blocking loc,
  * 4 to the shell and who may mine it, 8 to the HUD fading, and 29 to the next crab rising
@@ -86,7 +87,7 @@ const SCRIPT_FADE = 948;
 const VARBIT_MINIMAP_STATE = 6719;
 /** Cache varp `total_gemstone_crab_kills`, incremented at burrow + 4 ticks for eligible miners. */
 const VARP_TOTAL_KILLS = 4825;
-const ATTR_KILLS = "gemstone-crab:kills";
+const KILLS_ATTRIBUTE = "gemstone-crab:kills";
 
 /** Uncut gems: 3 rolls, uncut dragonstone 1/500, else by weight out of 32 (Wiki). */
 const GEMS = [[1625, 9], [1627, 9], [1629, 6], [1623, 3], [1621, 2], [1619, 2], [1617, 1]];
@@ -216,13 +217,13 @@ function leaveShell(burrow) {
 }
 
 function incrementKills(player) {
-  const next = (Number(player.getAttribute?.(ATTR_KILLS)) || 0) + 1;
-  player.setAttribute?.(ATTR_KILLS, next);
+  const next = (Number(player.getAttribute?.(KILLS_ATTRIBUTE)) || 0) + 1;
+  player.setAttribute?.(KILLS_ATTRIBUTE, next);
   player.getPacketSender?.().sendConfig?.(VARP_TOTAL_KILLS, next);
 }
 
 function syncKillsOnLogin({ player }) {
-  const kills = Number(player?.getAttribute?.(ATTR_KILLS)) || 0;
+  const kills = Number(player?.getAttribute?.(KILLS_ATTRIBUTE)) || 0;
   if (kills > 0) player.getPacketSender?.().sendConfig?.(VARP_TOTAL_KILLS, kills);
 }
 
@@ -510,6 +511,7 @@ module.exports = {
   _test: { state, tick, attack, inReach, rollGem, spawnCrab, startBurrow, topDealers, recordDamage, locate, pickSpot, SPOTS },
   register(api) {
     api.onCustomEvent("bestiary:encounters", describeEncounters);
+    api.persistAttribute(KILLS_ATTRIBUTE, 0);
     pluginApi = api;
     ItemOnGroundManager = api.getItemOnGroundManager();
     api.onServerStartup(start);

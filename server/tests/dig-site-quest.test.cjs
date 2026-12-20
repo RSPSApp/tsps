@@ -359,16 +359,22 @@ test("Terry takes only what he is shown, and the finale runs from invitation to 
   t.mock.restoreAll();
 
   player.closeInterruptibleInterfaces();
+  core.RegionManager.init();
+  core.RegionManager.loadMapFiles(3378, 9825);
+  core.RegionManager.loadMapFiles(3366, 9767);
+  player.setLocation(new core.Location(3378, 9825, 0));
   assert.equal(useOnObject(f, I.CHEMICAL_COMPOUND, 2362, 3378, 9824), true);
   assert.equal(quest().getStage(player), 7);
   await play(f);
   assert.equal(useOnObject(f, I.TINDERBOX, 2362, 3378, 9824), true);
-  for (let i = 0; i < 40 && quest().getStage(player) !== 8; i++) {
-    if (player.getDialogueManager().getCurrent()?.getText?.()) await resume(f);
-    core.TaskManager.process();
-  }
   assert.equal(quest().getStage(player), 8);
-  assert.deepEqual([player.getLocation().getX(), player.getLocation().getY()], [3369, 9763]);
+  await resume(f);
+  player.getMovementQueue().process();
+  for (let i = 0; i < 11; i++) {
+    core.TaskManager.process();
+    player.getMovementQueue().process();
+  }
+  assert.deepEqual([player.getLocation().getX(), player.getLocation().getY()], [3366, 9767]);
   await play(f);
 
   PM.emitObjectInteraction({ player, object: { getId: () => 17367, getLocation: () => new core.Location(3373, 9746, 0) },
@@ -935,4 +941,188 @@ test("from a tile outside the digging region the tools only say to try another (
   assert.ok(!f.messages.includes("Nothing interesting happens."), f.messages.join(" | "));
   assert.ok(said.some((m) => m.includes("Maybe I should try my trowel")), said.join(" | "));
   assert.ok(said.some((m) => m.includes("Maybe I should try my rock pick")), said.join(" | "));
+});
+
+/** Shared setup for the cavern chemical compound explosion sequence (#7366 item 6). */
+function blastActor(t, stage = 6) {
+  const f = actor(t, stage);
+  const I = core.ItemIdentifiers;
+  core.RegionManager.init();
+  core.RegionManager.loadMapFiles(3378, 9825);
+  core.RegionManager.loadMapFiles(3366, 9767);
+  f.player.setLocation(new core.Location(3378, 9825, 0));
+  f.player.getInventory().adds(I.CHEMICAL_COMPOUND, 1).adds(I.TINDERBOX, 1);
+  const sender = f.player.getPacketSender();
+  const anims = [];
+  const sounds = [];
+  const shakes = [];
+  let cameraResets = 0;
+  t.mock.method(f.player, "performAnimation", (a) => { anims.push(a.getId()); });
+  t.mock.method(sender, "sendSound", (id, vol, delay) => { sounds.push([id, vol, delay]); return sender; });
+  t.mock.method(sender, "sendCameraShake", (...args) => { shakes.push(args); return sender; });
+  t.mock.method(sender, "sendCameraReset", () => { cameraResets++; return sender; });
+  const at = () => [f.player.getLocation().getX(), f.player.getLocation().getY(), f.player.getLocation().getZ()];
+  return { ...f, anims, sounds, shakes, getCameraResets: () => cameraResets, at };
+}
+
+test("pouring the compound and lighting the bricks play rev-243 animations, sound 1488 and advance varp 131 (#7366 item 6)", async (t) => {
+  const f = blastActor(t, 6);
+  const I = core.ItemIdentifiers;
+
+  assert.equal(useOnObject(f, I.CHEMICAL_COMPOUND, 2362, 3378, 9824), true);
+  assert.deepEqual(f.anims, [827], "kneel/pour animation on spreading the mixture");
+  assert.equal(quest().getStage(f.player), 7);
+  assert.equal(count(f, I.CHEMICAL_COMPOUND), 0);
+  await play(f);
+
+  f.anims.length = 0;
+  f.sounds.length = 0;
+  assert.equal(useOnObject(f, I.TINDERBOX, 2362, 3378, 9824), true);
+  assert.deepEqual(f.anims, [733], "human_createfire on lighting the fuse");
+  assert.deepEqual(f.sounds, [[1488, 1, 0]], "strike sound 1488");
+  assert.equal(quest().getStage(f.player), 8, "varp 131 advances 7 -> 8 on strike");
+  assert.match(String(f.player.getDialogueManager().getCurrent()?.getText?.()), /Whoa! This is going to blow!/);
+  assert.deepEqual(f.at(), [3378, 9825, 0], "no movement before continuing the dialogue");
+
+  // Re-using the tinderbox once stage 8 is set does not re-trigger the strike.
+  assert.equal(useOnObject(f, I.TINDERBOX, 2362, 3378, 9824), false);
+  assert.deepEqual(f.anims, [733]);
+  assert.deepEqual(f.sounds, [[1488, 1, 0]]);
+});
+
+test("continuing the blast runs north then west along the corridor, shakes at +7 and lands at (3366, 9767) at +11 (#7366 item 6)", async (t) => {
+  const f = blastActor(t, 7);
+  const I = core.ItemIdentifiers;
+  // Run starts off with zero energy to verify the scripted run forces run speed and restores both afterwards.
+  f.player.setRunning(false);
+  f.player.setRunEnergyUnits(0);
+
+  assert.equal(useOnObject(f, I.TINDERBOX, 2362, 3378, 9824), true);
+  f.sounds.length = 0;
+
+  // Tick t+0: player continues "Whoa! This is going to blow! I'd better run!", then movement processes on that tick.
+  await resume(f);
+  assert.notDeepEqual(f.at(), [3369, 9827, 0], "must not instantly teleport to the old entrance tile");
+  f.player.getMovementQueue().process();
+
+  const positions = [f.at()];
+  for (let tick = 1; tick <= 11; tick++) {
+    core.TaskManager.process();
+    if (tick === 4) {
+      const worldInput = { player: f.player, packet: { type: "move" }, handled: false };
+      PM.emitCustomEvent("player:world-input", worldInput);
+      assert.equal(worldInput.handled, true, "player clicks are locked out during the blast run");
+      const tp = { player: f.player, destination: new core.Location(3222, 3222, 0), allow: null };
+      PM.emitCustomEvent("teleport:can-start", tp);
+      assert.equal(tp.allow, false, "teleports are locked out during the blast run");
+    }
+    if (tick === 6) {
+      assert.deepEqual(f.sounds, [], "rumble sound does not fire before tick +7");
+      assert.deepEqual(f.shakes, [], "camera shake does not fire before tick +7");
+    }
+    if (tick === 7) {
+      assert.deepEqual(f.sounds, [[1487, 1, 0]], "sound 1487 fires on tick +7");
+      assert.deepEqual(f.shakes, [
+        [0, 20, 0, 0],
+        [1, 20, 0, 0],
+        [2, 20, 0, 0],
+        [3, 20, 0, 0],
+        [4, 20, 0, 0],
+      ], "camera shake axes 0..4 with random=20 fire on tick +7");
+    }
+    if (tick === 9 || tick === 10) {
+      assert.equal(f.player.getMovementQueue().isMovementBlocked(), true, `movement held on tick +${tick}`);
+    }
+    f.player.getMovementQueue().process();
+    positions.push(f.at());
+  }
+
+  // Exact rev-243 path (97746f92 ticks 1070-1081): north to (3378, 9828), pause, west to (3367, 9830), teleport to (3366, 9767).
+  assert.deepEqual(positions, [
+    [3378, 9827, 0], // t+0
+    [3378, 9828, 0], // t+1
+    [3378, 9828, 0], // t+2
+    [3376, 9829, 0], // t+3
+    [3374, 9829, 0], // t+4
+    [3372, 9830, 0], // t+5
+    [3370, 9830, 0], // t+6
+    [3368, 9830, 0], // t+7
+    [3367, 9830, 0], // t+8
+    [3367, 9830, 0], // t+9
+    [3367, 9830, 0], // t+10
+    [3366, 9767, 0], // t+11
+  ]);
+  assert.equal(f.getCameraResets(), 1, "sendCameraReset fires on tick +11");
+  assert.deepEqual(f.sounds, [[1487, 1, 0], [1687, 1, 0]], "explosion sound 1687 fires on tick +11");
+  assert.equal(f.player.getMovementQueue().isMovementBlocked(), false, "movement is unblocked on tick +11");
+  assert.equal(f.player.isRunningReturn(), false, "prior run toggle is restored");
+  assert.equal(f.player.getRunEnergyUnits(), 0, "prior run energy is restored");
+  assert.match(String(f.player.getDialogueManager().getCurrent()?.getText?.()), /Wow, that was a big explosion!/);
+  // Continuing the post-explosion line finishes cleanly without re-triggering the blast.
+  await play(f);
+  assert.equal(f.player.getDialogueManager().getCurrent(), undefined);
+});
+
+test("blast camera shake respects atmospheric camera-shake varbit 16110 = 1 (#7366 item 6)", async (t) => {
+  const f = blastActor(t, 7);
+  const I = core.ItemIdentifiers;
+  f.player.getPacketSender().sendVarbit(16110, 1);
+
+  assert.equal(useOnObject(f, I.TINDERBOX, 2362, 3378, 9824), true);
+  f.sounds.length = 0;
+  await resume(f);
+  f.player.getMovementQueue().process();
+  for (let tick = 1; tick <= 11; tick++) {
+    core.TaskManager.process();
+    f.player.getMovementQueue().process();
+  }
+
+  assert.deepEqual(f.shakes, [], "atmospheric camera shake suppressed when varbit 16110 = 1");
+  assert.deepEqual(f.sounds, [[1487, 1, 0], [1687, 1, 0]], "blast sounds still play");
+  assert.deepEqual(f.at(), [3366, 9767, 0]);
+  assert.equal(f.getCameraResets(), 1);
+  assert.match(String(f.player.getDialogueManager().getCurrent()?.getText?.()), /Wow, that was a big explosion!/);
+});
+
+test("logging out mid-blast cancels pending tasks and resets movement and camera without throwing (#7366 item 6)", async (t) => {
+  for (const logoutTick of [4, 9]) {
+    const f = blastActor(t, 7);
+    const I = core.ItemIdentifiers;
+    f.player.setRunning(false);
+    f.player.setRunEnergyUnits(500);
+
+    assert.equal(useOnObject(f, I.TINDERBOX, 2362, 3378, 9824), true);
+    f.sounds.length = 0;
+    await resume(f);
+    f.player.getMovementQueue().process();
+    for (let tick = 1; tick <= logoutTick; tick++) {
+      core.TaskManager.process();
+      f.player.getMovementQueue().process();
+    }
+    const beforeLogout = f.at();
+    const soundsBefore = f.sounds.length;
+    const shakesBefore = f.shakes.length;
+
+    assert.equal(f.getCameraResets(), 0, `no camera reset before logout at t+${logoutTick}`);
+    assert.doesNotThrow(() => {
+      PM.emitPlayerLogout({ player: f.player, username: f.player.getUsername() });
+    });
+    f.player.setRegistered(false);
+
+    const resetsAfterLogout = f.getCameraResets();
+    assert.equal(f.player.getMovementQueue().isMovementBlocked(), false, `movement unblocked on logout at t+${logoutTick}`);
+    assert.ok(resetsAfterLogout >= 1, `camera reset on logout at t+${logoutTick}`);
+    assert.equal(f.player.isRunningReturn(), false, `run toggle restored on logout at t+${logoutTick}`);
+    assert.equal(f.player.getRunEnergyUnits(), 500, `run energy restored on logout at t+${logoutTick}`);
+
+    for (let tick = 0; tick < 15; tick++) {
+      core.TaskManager.process();
+      f.player.getMovementQueue().process();
+    }
+    assert.deepEqual(f.at(), beforeLogout, `no delayed teleport after logout at t+${logoutTick}`);
+    assert.equal(f.sounds.length, soundsBefore, `no delayed blast sounds after logout at t+${logoutTick}`);
+    assert.equal(f.shakes.length, shakesBefore, `no delayed camera shake after logout at t+${logoutTick}`);
+    assert.equal(f.getCameraResets(), resetsAfterLogout, `no delayed camera reset after logout at t+${logoutTick}`);
+    assert.equal(f.player.getDialogueManager().getCurrent()?.getText?.(), undefined, `dialogue does not resume after logout at t+${logoutTick}`);
+  }
 });

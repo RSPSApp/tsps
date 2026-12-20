@@ -709,10 +709,16 @@ function register(api, common) {
    * The urn menus list only the emblems held (t2615: three "Put" options, then "Do nothing."; t2631: one). The
    * full urn's swaps leave out the emblem it holds (dump) and any not held (ours, from the empty urn's rule).
    */
+  const MEHHAR_WAR = "Tell me more about the war you mentioned.";
   function handleMenu(notice) {
     const { player } = notice;
     if (!player) return;
     const options = Array.isArray(notice.options) ? notice.options : [];
+    // Mehhar's "other options" are his menu without the one just asked (capture t3458-t3535), not the full menu again.
+    if (notice.via === "other" && notice.chosen && options.some((option) => option?.text === MEHHAR_WAR)) {
+      notice.options = options.filter((option) => option?.text !== notice.chosen);
+      return;
+    }
     // The menu notice names no page: ours are the urn menus (their option ids) and prompts with our placeholders.
     const urnMenu = options.some((option) => STEP.PUT_OPTION[option.id] || STEP.SWAP_OPTION[option.id]);
     if (!urnMenu && !(context.get(player)?.fill && /\[(location|type|number)\]/.test(String(notice.prompt)))) return;

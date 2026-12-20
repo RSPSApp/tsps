@@ -365,8 +365,7 @@ module.exports = function attachBoat(context) {
   /**
    * Veliaf's menus as live shows them:
    * - "Shows other options" (t297, t304, t309): the menu again without the option just asked; the one
-   *   left out before comes back, as the dialogue engine plays every "other options" (the post-start menus, not
-   *   captured, too).
+   *   left out before comes back. Ours: the post-start menus (not captured) do the same.
    * - "How do I get into the Sanguinesti region?" from the Myreque or region questions ends on the
    *   post-start menu (t359). The dump's jump there (oywUIB, "previous2") reaches back to the start
    *   prompt, which live never shows again: that menu is swapped for the one after it.
@@ -383,6 +382,7 @@ module.exports = function attachBoat(context) {
       }
       return;
     }
+    if (notice.via === "other" && notice.chosen) notice.options = notice.options.filter((option) => option?.text !== notice.chosen);
   }
 
   // ---------------------------------------------------------------------------

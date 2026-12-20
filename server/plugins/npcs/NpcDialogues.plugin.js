@@ -810,14 +810,18 @@ function startDialogue(api, event, steps, branches = {}, context = {}) {
 
   // "shows other/previous/initial options" ({{tact|other}} etc.) replays a menu
   // that has already been shown. "previous2/3" walk further back, "initial" is
-  // the first menu of the conversation. "same" is no Wiki value: the dump writes it where a capture shows the menu
-  // just picked from again, the option just picked included (osrsreboxed-db capture sources and corrections: Client of
-  // Kourend's store owners, Enlightened Journey's item menu, One Small Favour, Garden of Tranquillity's Charm refusals).
+  // the first menu of the conversation. "other" is the menu again, whole: the Wiki's "Shows other options" doesn't say
+  // whether the option just picked is in it, and live does both (whole: Dusty Aliv, RSProx 3009 t1777; Irene, 711
+  // t9951; without it: Jex, 331 t2806). "same" and "without" are no Wiki values: osrsreboxed-db's capture sources and
+  // corrections write them where a capture shows which. "same" is the menu again with the option just picked (Client of
+  // Kourend's store owners, Enlightened Journey's item menu after a refusal, One Small Favour, Garden of Tranquillity's
+  // Charm refusals); "without" is the menu without it (otherOptionsOf).
   const resolveMenuJump = (reference) => {
     const current = context.currentMenu;
     const history = context.menuHistory;
     if (/^same$/i.test(reference)) return current ? { menu: current, via: "same" } : "end";
-    if (/^other/i.test(reference)) return current ? replyGoesUp(current) ?? otherOptionsOf(current) : "end";
+    if (/^without$/i.test(reference)) return current ? replyGoesUp(current) ?? otherOptionsOf(current) : "end";
+    if (/^other/i.test(reference)) return current ? replyGoesUp(current) ?? { menu: current, via: "other" } : "end";
     if (/^initial/i.test(reference)) return history[0] || context.pageInitialMenu
       ? { menu: history[0] ?? context.pageInitialMenu } : "end";
     const match = /^previous(\d*)/i.exec(reference);
@@ -881,8 +885,8 @@ function startDialogue(api, event, steps, branches = {}, context = {}) {
   // Lucrezia's ale yeast shows the tutor menu back (#7940). The way up passes over menus that were questions themselves
   // (Charles's how-much menu after the buy-it-now Yes/No goes back to the drinks list); with nothing left above
   // (Cyreg Paddlehorn's "Okay, thanks." under Cyreg's first menu, In Search of the Myreque) the reply's own menu comes
-  // back whole. An option that is no reply is otherOptionsOf's. `chosen` is the option that led down, as an "other
-  // options" notice has it.
+  // back whole. An option that is no reply comes back as its jump says ("other" whole, "without" otherOptionsOf's).
+  // `chosen` is the option that led down, as an "other options" notice has it.
   const replyGoesUp = (menu) => {
     const picked = context.branch?.menu === menu ? context.branch.option : undefined;
     if (!picked || !isReplyOption(picked.text)) return undefined;
@@ -890,11 +894,11 @@ function startDialogue(api, event, steps, branches = {}, context = {}) {
     while (above && isOfferMenu(above.menu.step)) above = above.menu.parent;
     return above ? { menu: above.menu, via: "other", chosen: above.option.text } : { menu, via: "other" };
   };
-  // "Shows other options" back on the menu the option was picked from is that menu without the option: live leaves out
-  // the topic just heard and offers the rest, a topic heard before included (RSProx 331: Jex t2806-t3520, the Sphinx
-  // t4511-t5069, the High Priest t9596 and t9837; 3173: the Cooking tutor t799-t1386). The Wiki marks the whole menu
-  // again as "shows previous options" instead. A menu the option was not picked from (a jump outside a branch) comes
-  // back whole, and so does one that would be left with fewer than two options (presentMenu).
+  // A "without" jump back on the menu the option was picked from is that menu without the option: where a capture shows
+  // it, live leaves out the topic just heard and offers the rest, a topic heard before included (RSProx 331: Jex
+  // t2806-t3520, the Sphinx t4511-t5069; 3173: the Cooking tutor t799-t1386; 3265: Undor, Esther; 727: Ish the
+  // Navigator, Captain Kalt, Ignisia). A menu the option was not picked from (a jump outside a branch) comes back whole,
+  // and so does one that would be left with fewer than two options (presentMenu).
   const otherOptionsOf = (menu) => {
     const picked = context.branch?.menu === menu ? context.branch.option?.text : undefined;
     return { menu, via: "other", ...(typeof picked === "string" && picked.trim() ? { chosen: picked } : {}) };
@@ -909,7 +913,7 @@ function startDialogue(api, event, steps, branches = {}, context = {}) {
     const opensCondition = previous?.type === "condition_chosen";
     const viaCondition = opensCondition && previous.before;
     if (viaCondition) previous = previous.before;
-    if (/^(other|same$|previous\d*|initial)/i.test(reference)) return resolveMenuJump(reference);
+    if (/^(other|same$|without$|previous\d*|initial)/i.test(reference)) return resolveMenuJump(reference);
     // The player asks one of the page's questions again (Percy's "Is there anything else I can
     // unlock here?" after a purchase): carry on as that question does, without saying it twice.
     if (/^(above|below)/i.test(reference) && typeof previous?.player === "string") {
@@ -1075,11 +1079,12 @@ function startDialogue(api, event, steps, branches = {}, context = {}) {
     wrapBranch: (chosen, branch) => [{ type: "condition_chosen", id: chosen.id, text: chosen.text }, ...branch] });
 
   /**
-   * `via` is how a menu jump reached it ("other" for "shows other options", which comes back here with the option that
-   * led down from this menu as `chosen`: the topic just heard, or the option a reply's way up came from). That option is
-   * the notice's `leaveOut`: `options` still has it, so a handler can tell its menu by it, and the engine leaves it out
-   * after the handlers, unless that would leave fewer than two options to pick. A handler whose NPC offers it again
-   * sets `leaveOut` to null (Rantz). "same" brings the menu back whole, with no `leaveOut`. A
+   * `via` is how a menu jump reached it ("other" for "shows other options", whole, and for a "without" jump or a reply's
+   * way up, which come back here with the option that led down from this menu as `chosen`: the topic just heard, or the
+   * option a reply's way up came from). That option is the notice's `leaveOut`: `options` still has it, so a handler
+   * can tell its menu by it, and the engine leaves it out after the handlers, unless that would leave fewer than two
+   * options to pick. A handler whose NPC offers it again sets `leaveOut` to null. "same" brings the menu back whole,
+   * with no `leaveOut`. A
    * plugin's npc-dialogue:menu handler can ask the question itself (`handled`), warn first (`warning`),
    * replace `options` with option nodes from this or an earlier menu (`history`), given the option
    * just chosen (`chosen`): an NPC whose "other options" are not simply this menu again, or name one
@@ -1313,7 +1318,8 @@ function startDialogue(api, event, steps, branches = {}, context = {}) {
           continue;
         }
         chain.add(new ActionDialogue(index++, { execute: () => {
-          // "Shows other options" names the option that led down (otherOptionsOf, replyGoesUp) and leaves it out.
+          // A "without" jump or a reply's way up names the option that led down (otherOptionsOf, replyGoesUp) and leaves
+          // it out.
           const ledDown = typeof step.chosen === "string" ? step.chosen : null;
           if (ledDown !== null) context.lastChoice = ledDown;
           presentMenu(step.menu, 0, [], step.via ?? null, ledDown);

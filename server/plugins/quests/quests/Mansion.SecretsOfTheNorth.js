@@ -81,6 +81,9 @@ const SCROLL_INTERFACE = 815;
 
 const REPORT = "a-death-in-the-family-talking-to-the-carnillean-guard-after-inspecting-the-crime-scene";
 const ASKED_AGAIN = "the-mysterious-benefactor-talking-to-the-carnillean-guard-after-being-allowed-to-question-the-family";
+/** The three findings in the guard's report menu, by the words their options start with. */
+const FINDINGS = ["The window", "Ceril was", "A hidden room"];
+
 /** Picked from the capture's order: five pin values, digits 1-5 in each of the six pins. */
 const randomCombination = () => {
   let code = 0;
@@ -153,6 +156,16 @@ module.exports = function createMansion(ctx) {
     }
     ctx.play(player, npcId, guardVariant(player));
     return true;
+  }
+
+  /**
+   * The exported menu, shown again after a finding: live offers the other findings and "I have to go.",
+   * not the one just given (capture ticks 6097-6125), where the export's "other" would offer it too.
+   */
+  function reportMenuAgain(notice) {
+    const given = FINDINGS.some((words) => notice.chosen?.startsWith(words));
+    if (notice.npcId !== GUARD_UPSTAIRS || notice.via !== "other" || !given || !notice.options?.some((option) => option.text === notice.chosen)) return;
+    notice.options = notice.options.filter((option) => option.text !== notice.chosen);
   }
 
   function startQuest(player) {
@@ -503,6 +516,7 @@ module.exports = function createMansion(ctx) {
     object,
     itemActions: { [ITEM.DUSTY_SCROLL]: inspectScroll },
     attach() {
+      api.onCustomEvent("npc-dialogue:menu", reportMenuAgain);
       api.onCustomEvent("ladders:climb", claimClimb);
       api.onObjectRoute(routeLadder);
       api.onCustomEvent("interface:closed", scrollClosed);

@@ -1536,14 +1536,12 @@ test('DOTI Costumer asks about a clue only once it is found, and the crate holds
   for (const stepId of ['7XZaiY', 'gG3NLs', '8Qe3cB', 'wYlPLN', '4N708L', 'cGI66G']) assert.equal(ask(stepId), false, stepId);
   for (const flag of ['backstage.poison', 'backstage.clothing', 'backstage.bookshelf']) p.attrs.set('quest.death_on_the_isle.' + flag, true);
   for (const stepId of ['7XZaiY', 'gG3NLs', '8Qe3cB', 'wYlPLN', '4N708L', 'cGI66G']) assert.equal(ask(stepId), true, stepId);
-  // 1106 ticks 6823-6842: the menu comes back ending "keep looking around" (and without the question just asked, which
-  // the dialogue engine leaves out: npc-dialogue-other-options-plugins.test.cjs).
+  // 1106 ticks 6823-6842: the menu comes back without the question just asked, ending "keep looking around".
   const menuOptions = ['What can you tell me about the actors?', "What's the crate of poison for?",
     "I'm going to get looking around."].map(text => ({ text, steps: [] }));
   const menu = { player: p, npcId: 13837, options: menuOptions, via: 'other', chosen: 'What can you tell me about the actors?' };
   h.emit('npc-dialogue:menu', menu);
-  assert.deepEqual(menu.options.map(option => option.text),
-    ['What can you tell me about the actors?', "What's the crate of poison for?", "I'm going to keep looking around."]);
+  assert.deepEqual(menu.options.map(option => option.text), ["What's the crate of poison for?", "I'm going to keep looking around."]);
   // 1695 tick 6843: the first talk's menu keeps every option and its "get looking around".
   const first = { player: p, npcId: 13837, options: menuOptions, via: null, chosen: null };
   h.emit('npc-dialogue:menu', first);

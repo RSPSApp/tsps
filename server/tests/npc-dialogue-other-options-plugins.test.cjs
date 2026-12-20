@@ -1,5 +1,6 @@
-// "Shows other options" through the real plugins and the dialogue engine together, for the quest plugins that left the
-// option just asked out themselves before the engine did (the engine's own tests: npc-dialogue-other-options.test.cjs).
+// "Shows other options" through the real plugins and the dialogue engine together, for the quest plugins that leave the
+// option just asked out themselves, where their captures show it: the engine shows a plain "other options" menu whole
+// (its own tests: npc-dialogue-other-options.test.cjs).
 const assert = require("node:assert/strict");
 const { test, before, after } = require("node:test");
 const h = require("./quest-capture-harness.cjs");
@@ -50,4 +51,14 @@ test("the Costumer leaves out the question just asked and words the exit \"keep 
   const said = await h.converse(f, () => h.talk(f, f.npc), [actors]);
   assert.deepEqual(menus(said).slice(-2),
     [menu(actors, crate, "I'm going to get looking around."), menu(crate, "I'm going to keep looking around.")]);
+});
+
+test("the Key Master leaves out the question just answered (Bear Your Soul, RSProx 3250 ticks 3492 and 3928)", async (t) => {
+  const f = talker(t, "bear_your_soul", core.NpcIdentifiers.KEY_MASTER, { stage: 3 });
+  const questions = ["What do you mean they changed you?", "What was the curse?",
+    "Can you hear many other people around here?", "Goodbye."];
+  const said = await h.converse(f, () => h.talk(f, f.npc),
+    ["Uh-oh! Tell me about those voices.", questions[0], questions[1]]);
+  assert.deepEqual(menus(said).slice(-3), [menu(...questions),
+    ...questions.slice(0, 2).map((asked) => menu(...questions.filter((question) => question !== asked)))]);
 });

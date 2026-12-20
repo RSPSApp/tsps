@@ -148,14 +148,14 @@ test("Straven's task, key and chat bits land on their recorded lines", () => {
   line(q, p, N.STRAVEN, 'Still, if you really want to go there, ask the tramp.').before(); assert.equal(varbit(p, 11515), 1);
 });
 
-test("Straven's menus: the gang option needs Baraek", () => {
+test("Straven's menus: the gang option needs Baraek, and an asked option isn't offered again", () => {
   const q = register(), p = player(); q.quest.setStage(p, 2);
   const menu = (extra = {}) => q.emit('npc-dialogue:menu', { player: p, npcId: N.STRAVEN, prompt: '', via: null, chosen: null,
     options: ['I know who you are!', 'Other', "Who's there?"].map((text) => ({ text })), ...extra }).options.map((option) => option.text);
   assert.deepEqual(menu(), ['Other', "Who's there?"], 'BA1115');
   p.attributes.set('shield-of-arrav.phoenix-location-known', true);
   assert.equal(menu().length, 3, 'PH1132');
-  // An option just asked is left out by the dialogue engine (npc-dialogue-other-options.test.cjs: PH1308-1324).
+  assert.deepEqual(menu({ via: 'other', chosen: 'Other' }), ['I know who you are!', "Who's there?"]);
 });
 
 test('the Weaponsmaster is hidden from his killer on Katrine\'s task until the hand-in', async () => {

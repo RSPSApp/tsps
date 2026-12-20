@@ -13,10 +13,9 @@
  *   offer when the talk has shown it (#7940), but a talk started by a pot has not shown it, so this unit
  *   starts the menu itself after each of these lines, however the talk began.
  * - Metarialus's transcript is marked incomplete: after his offer (video CmpuChlD32U 05:17 gives the offer
- *   line) it has only the line for a player with neither a pot nor the tokens, which shows his other options
- *   ({{tact|other}}: his menu without the offer just asked about; not recorded for him).
+ *   line) it has only the line for a player with neither a pot nor the tokens, which goes back to his menu.
  *   The rest is Ours, mirrored from Blandebir's: the missing pot or tokens line, or the offer's two options.
- *   Each goes back to his whole menu, as each of Blandebir's lines does ({{tact|initial}}) and as Lucrezia's
+ *   Each goes back to his menu, as each of Blandebir's lines does ({{tact|initial}}) and as Lucrezia's
  *   menu returns after the purchase (video CmpuChlD32U 07:25-07:32).
  */
 const Common = require("./Common.Brewing");

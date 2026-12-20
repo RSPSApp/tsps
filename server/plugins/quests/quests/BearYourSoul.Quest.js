@@ -293,6 +293,12 @@ module.exports = function registerBearYourSoulQuest(api) {
     event.speakerId = KEY_MASTER;
   }
 
+  /** His "other options" leave out the one just answered (rsprox 3250 ticks 3492 and 3928). */
+  function trimMenu(notice) {
+    if (notice.npcId !== KEY_MASTER || notice.via !== "other") return;
+    notice.options = notice.options.filter((option) => option.text !== notice.chosen);
+  }
+
   function handleDialogueAction(event) {
     if (event.npcId !== KEY_MASTER || event.stepId !== MESSAGE_REPAIR) return;
     const { player } = event;
@@ -379,4 +385,5 @@ module.exports = function registerBearYourSoulQuest(api) {
   api.onNpcDialogueCondition(answerCondition);
   api.onCustomEvent("npc-dialogue:line", handleDialogueLine);
   api.onCustomEvent("npc-dialogue:action", handleDialogueAction);
+  api.onCustomEvent("npc-dialogue:menu", trimMenu);
 };

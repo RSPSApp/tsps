@@ -459,6 +459,7 @@ class VespulaRoom extends Raid.Room {
     return true;
   }
 
+  /** Collision-safe crossing. The live recordings show the tendril tiles but no crossing click. */
   tendrilLanding(here, object) {
     const { Location, RegionManager } = Shared.core();
     const at = object.getLocation();

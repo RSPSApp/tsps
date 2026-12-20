@@ -294,21 +294,12 @@ class CrabsRoom extends Raid.Room {
     });
   }
 
-  /** The crabs take no damage; a hit changes their colour by the attack's style. */
+  /** Crabs take no damage. Player attacks already set the colour on their swing. */
   modifyHit(npc, hit) {
     if (!this.crabs.includes(npc)) return;
     for (const part of hit.getHits()) part.setDamage(0);
     hit.updateTotalDamage();
-    const { CombatType } = Shared.core();
-    const type = hit.getCombatType?.();
-    const colour = type === CombatType.MAGIC ? CRAB.BLUE : type === CombatType.RANGED ? CRAB.GREEN : CRAB.RED;
-    const current = npc.getNpcTransformationId();
-    const changed = (current > 0 ? current : npc.getId()) !== colour;
-    this.colour(npc, colour);
-    const attacker = hit.getAttacker?.();
-    if (changed && attacker?.isPlayer?.() && attacker.getCombat().getTarget() === npc) {
-      attacker.getCombat().clearInteraction(false);
-    }
+    if (!hit.getAttacker?.()?.isPlayer?.()) this.colour(npc, attackColour(hit.getCombatType?.()));
   }
 
   colour(crab, id, ticks = COLOUR_TICKS) {
@@ -346,11 +337,31 @@ function smashCrab(event) {
   return true;
 }
 
+function attackColour(type) {
+  const { CombatType } = Shared.core();
+  return type === CombatType.MAGIC ? CRAB.BLUE : type === CombatType.RANGED ? CRAB.GREEN : CRAB.RED;
+}
+
+function activeCrabRoom(target) {
+  const room = target?.__coxRoom;
+  return room instanceof CrabsRoom && !room.completed && !room.raid.destroyed && room.crabs.includes(target) ? room : null;
+}
+
+/** Recordings 239/930011 and 239/930012 show the colour change in the swing's update. */
+function playerSwingQueued({ player, target, hit }) {
+  const room = activeCrabRoom(target);
+  if (!room) return;
+  const colour = attackColour(hit.getCombatType());
+  const current = target.getNpcTransformationId();
+  const changed = (current > 0 ? current : target.getId()) !== colour;
+  room.colour(target, colour);
+  const combat = player.getCombat();
+  if (changed && combat.getTarget() === target) combat.clearInteraction(false);
+}
+
 /** The 2023 Chambers update lets a player swing again on the next tick after attacking a crab. */
 function attackFinished({ attacker, target, method }) {
-  if (!attacker?.isPlayer?.() || !(target?.__coxRoom instanceof CrabsRoom)) return;
-  const room = target.__coxRoom;
-  if (room.completed || room.raid.destroyed || !room.crabs.includes(target)) return;
+  if (!attacker?.isPlayer?.() || !activeCrabRoom(target)) return;
   const { CombatType, Equipment, ItemIdentifiers } = Shared.core();
   const weapon = attacker.getAsPlayer().getEquipment().get(Equipment.WEAPON_SLOT);
   // The Christmas 2023 follow-up kept the normal delay for spells cast with this staff.
@@ -389,6 +400,7 @@ module.exports = function registerCoxCrabs(api) {
     api.onNpcInteraction(name, { Smash: smashCrab });
   }
   api.registerNpcCombatMethodProvider(Object.values(CRAB), crabCombat(api));
+  api.onCustomEvent("combat:hit-queued", playerSwingQueued);
   api.onCustomEvent("combat:attack-finished", attackFinished);
 };
 

@@ -18,7 +18,8 @@
  *   sailing      the salvage wrecks                combat      attack, strength, defence, ranged, magic, hitpoints: the
  *                                                              monsters the world spawns (kind "fight", `trains`), with
  *                                                              `needs`: the Slayer gear a monster asks for (data/slayer-gear.json,
- *                                                              data/slayer-finishers.json; see slayerNeeds below)
+ *                                                              data/slayer-finishers.json, CaveHorror.Slayer, Killerwatt.plugin;
+ *                                                              see slayerNeeds below)
  *
  * A method: `{ skill, kind, name, level, xp, tools, inputs, outputs, at, members }`. `kind`: "gather" (click a loc or NPC until the
  * inventory fills), "make" (inputs into outputs, at `at` or from the inventory), "use" (an item's own option), "lap" (an Agility
@@ -430,7 +431,8 @@ function build(core) {
 
 /**
  * What a monster asks of whoever fights it, by its name, from the Slayer content's own data (data/slayer-gear.json, applied by
- * slayer/Equipment.Slayer; data/slayer-finishers.json, by slayer/Finishers.Slayer), as each monster's wiki page says. On a combat row as
+ * slayer/Equipment.Slayer; data/slayer-finishers.json, by slayer/Finishers.Slayer; the witchwood icon of slayer/CaveHorror.Slayer and the
+ * insulated boots of npcs/Killerwatt.plugin, the names those plugins export), as each monster's wiki page says. On a combat row as
  * `needs` (not planTravel's `needs`, which are a route's unmet requirements), only where there is something:
  *   `protect`  worn names, any one, or its hits always land and punish (its unprotected max hit and/or a stat drain); each a name
  *              prefix (case as given), except "Slayer helmet", which is any item whose name contains "slayer helmet", case ignored (every
@@ -463,6 +465,17 @@ function slayerNeeds(core) {
       ...(monster.protection.includes(GOGGLES) && monster.protection.includes(HELMET) ? { protectQuests: { [HELMET]: ["A Porcine of Interest"] } } : {}),
       ...(monster.grab ? { grab: true } : {}) });
   }
+  // CaveHorror.Slayer: without the witchwood icon every attack is the unblockable scream.
+  const { WITCHWOOD_ICON, CAVE_HORRORS } = require("../plugins/skills/slayer/CaveHorror.Slayer");
+  for (const key of CAVE_HORRORS) {
+    const name = core.NpcDefinition?.forId?.(core.NpcIdentifiers?.[key])?.getName?.();
+    if (!name) throw new Error("CaveHorror.Slayer: no NPC named for " + key);
+    const entry = at(name);
+    entry.protect = [...new Set([...(entry.protect ?? []), WITCHWOOD_ICON])];
+  }
+  // Killerwatt.plugin: without insulated boots both its attacks reach 15, not 6.
+  const { KILLERWATT_NAME, INSULATED_BOOTS_NAME } = require("../plugins/npcs/Killerwatt.plugin");
+  at(KILLERWATT_NAME).protect = [...new Set([...(at(KILLERWATT_NAME).protect ?? []), INSULATED_BOOTS_NAME])];
   for (const rule of gear.needsWorn ?? []) for (const name of rule.names) at(name).harmWorn = [...rule.worn];
   for (const name of gear.immune?.names ?? []) {
     at(name).harmWith = { weapons: [...(gear.immune.weapons ?? [])], ammo: [...(gear.immune.ammo ?? [])], spells: (gear.immune.spells ?? []).map(spellName) };

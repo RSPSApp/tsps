@@ -2,7 +2,7 @@
 quest: Legends' Quest
 key: legends_quest
 status: passed-with-issues
-tested: 2026-12-19
+tested: 2026-12-20
 tester: agent
 model: claude-opus-5-5
 commit: a3c49e7f45
@@ -74,4 +74,7 @@ items, NPCs and obstacles); anything with neither source is marked **Ours** belo
 
 - **2026-12-19**, a fresh account from stage 0 to completion through the agent MCP, following Quest Helper: no stage, varbit or
   hitpoint setting. 338 quest points (+4), 30,000 XP for each of the four claims, once; kept after a relog and in the saved
-  player. Not played: the dark path, dying to or leaving Nezikchened. The fixes above were made after it.
+  player. The fixes above were made after it.
+- **2026-12-20**, accounts set up part-way: all three Nezikchened fights left and started again, two deaths, the dark path
+  to source water and the pole with its three heroes, logouts and closed boxes mid-step, and the caves walked both ways. All
+  passed; the magic gate took two orbs from a player carrying several (fixed after it).

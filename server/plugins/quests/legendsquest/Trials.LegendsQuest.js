@@ -481,7 +481,8 @@ function register(api, common, kit) {
         this.members = true;
         const needs = CacheDefinitions.getSpellRequirements(name);
         this.level = needs?.level ?? 99;
-        this.runeItems = (needs?.runes ?? []).map((rune) => new Item(rune.id, rune.amount));
+        // The cache lists the orb with the runes; the gate takes that one itself.
+        this.runeItems = (needs?.runes ?? []).filter((rune) => rune.id !== ITEM.UNPOWERED_ORB).map((rune) => new Item(rune.id, rune.amount));
         this.id = CacheDefinitions.getSpellByName(name)?.widgetId ?? -1;
       }
       spellId() { return this.id; }
@@ -519,8 +520,8 @@ function register(api, common, kit) {
       { walk: [ORB_STAND_BACK], arrive: true },
       { wait: 3 },
       { run: () => {
-        // The runes and the orb go as the spell is cast (t4705).
-        spell.canCast(player, true);
+        // The runes and one orb go as the spell is cast (t4705); a cast refused by now opens nothing.
+        if (!common.has(player, ITEM.UNPOWERED_ORB) || !spell.canCast(player, true)) return;
         common.take(player, ITEM.UNPOWERED_ORB, 1);
         common.gfx(player, spell.data.spotanim, 92);
         common.anim(player, SEQ.CHARGE_ORB);

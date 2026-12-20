@@ -97,7 +97,7 @@ how to record the result is in [_template/README.md](_template/README.md).
 | [Lair of Tarn Razorlor](lair-of-tarn-razorlor/README.md) | ⚠️ passed with issues | 2026-12-07 | agent | claude-opus-5-5 | 2 |
 | Land of the Goblins | untested |  |  |  |  |
 | [Learning the Ropes](learning-the-ropes/README.md) | ⚠️ passed with issues |  | agent |  |  |
-| [Legends' Quest](legends-quest/README.md) | ⚠️ passed with issues | 2026-12-19 | agent | claude-opus-5-5 | 3 |
+| [Legends' Quest](legends-quest/README.md) | ⚠️ passed with issues | 2026-12-20 | agent | claude-opus-5-5 | 3 |
 | [Lost City](lost-city/README.md) | ✅ passed | 2026-10-24 | agent |  |  |
 | [Lunar Diplomacy](lunar-diplomacy/README.md) | 🔁 needs recheck | 2026-12-12 | agent | claude-opus-5-5 | 2 |
 | Making Friends with My Arm | untested |  |  |  |  |

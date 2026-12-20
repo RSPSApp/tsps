@@ -483,11 +483,12 @@ test("Charge Fire Orb on the gate: back a tile, the cast, the gate, the pull thr
 });
 
 test("the gate takes any Charge Orb spell, and needs the orb and the runes (Wiki, Ours for the line)", async (t) => {
-  const water = player(t, { at: [2763, 9311, 0], items: [ITEM.UNPOWERED_ORB, [555, 30], [COSMIC_RUNE, 3]] });
+  const water = player(t, { at: [2763, 9311, 0], items: [ITEM.UNPOWERED_ORB, ITEM.UNPOWERED_ORB, ITEM.UNPOWERED_ORB, [555, 30], [COSMIC_RUNE, 3]] });
   cast(water, "Charge Water Orb");
   H.ticks(water, 8);
   assert.deepEqual(at(water), Trials.ORB_LANDING);
   assert.deepEqual(water.xp.map((entry) => entry.amount), [66]);
+  assert.deepEqual([count(water, ITEM.UNPOWERED_ORB), count(water, 555), count(water, COSMIC_RUNE)], [2, 0, 0], "one orb a cast");
 
   const noOrb = player(t, { at: [2763, 9311, 0], items: [[FIRE_RUNE, 30], [COSMIC_RUNE, 3]] });
   cast(noOrb, "Charge Fire Orb");

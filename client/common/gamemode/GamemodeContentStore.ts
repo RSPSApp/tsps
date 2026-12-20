@@ -572,6 +572,14 @@ export function getDbRowAppend(rowId: number): DbRowAppend | undefined {
     return dbRowAppends.get(rowId);
 }
 
+// The cache quest journal asks script 4024 for progress by DB row ID.
+export const questJournalScriptOverrides = {
+    4024(rowId: number): number | undefined {
+        const row = getDbRowAppend(rowId);
+        return row?.tableId === 0 ? row.questStage : undefined;
+    },
+};
+
 export function getDbRowAppends(tableId: number): readonly DbRowAppend[] | undefined {
     return dbRowAppendsByTable.get(tableId);
 }

@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import {createRequire} from 'node:module';
 import { randomUUID,createHash } from 'node:crypto';
 import {gzipSync,gunzipSync} from 'node:zlib';
-import { findRoot } from './root.mjs';
+import { defaultProjectsDirectory, findRoot } from './root.mjs';
 import { extract } from './shared/mesh.mjs';
 import { BuilderCache } from './cache';
 import { ProjectStore } from './store.mjs';
@@ -35,7 +35,7 @@ type QuestAnimationProvider = {
     compile: (id:string) => any;
 };
 
-export function createBuilderServer({ root = findRoot(), directory = process.env.CONTENT_BUILDERS_PROJECTS ?? path.join(here, '.local/projects'), cache = new BuilderCache(root), resolveQuestAnimation = undefined as undefined | QuestAnimationProvider['resolve'], questAnimationProvider = undefined as undefined | QuestAnimationProvider, editors = (process.env.CONTENT_BUILDERS_EDITORS??'animation,quest').split(',') } = {}) {
+export function createBuilderServer({ root = findRoot(), directory = process.env.CONTENT_BUILDERS_PROJECTS ?? defaultProjectsDirectory(root), cache = new BuilderCache(root), resolveQuestAnimation = undefined as undefined | QuestAnimationProvider['resolve'], questAnimationProvider = undefined as undefined | QuestAnimationProvider, editors = (process.env.CONTENT_BUILDERS_EDITORS??'animation,quest').split(',') } = {}) {
     // Retain compressed native previews only. Project/fitting changes produce new
     // keys; saved animation dependencies are evaluated fresh by their provider.
     const previewResponses=new Map<string,Buffer>();let previewBytes=0;

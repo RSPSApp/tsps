@@ -13,6 +13,7 @@ import { encodeModel } from '../shared/model-codec.mjs';
 import { assemble, components, extract, nearestRig, validateMesh } from '../shared/mesh.mjs';
 import { makePart, newProject, validateProject } from '../shared/project.mjs';
 import { compileProject, pluginZip, transportCheck } from '../export.mjs';
+import { defaultProjectsDirectory } from '../root.mjs';
 import { ProjectStore } from '../store.mjs';
 import { newAttack } from '../shared/creature-attacks.mjs';
 import { ModelData } from '../../../client/rs/model/ModelData';
@@ -288,4 +289,29 @@ test('attachments retain parent transforms, inverse movement and reflected rig b
         part.mesh.vertices.forEach((v,i)=>worldPoint(v,part,p.parts).forEach((n,a)=>assert.ok(Math.abs(n-expected[i][a])<1e-7,'reparenting preserves the whole subtree')));
     }
     assert.equal(grandchild.parentId,child.id);assert.equal(child.parentId,null);assert.ok(child.donorBasis);validateProject(p);
+});
+
+test('default projects survive checkout removal and migration never replaces a newer save', t => {
+    const sandbox = fs.mkdtempSync(path.join(os.tmpdir(), 'creator-library-'));
+    const checkout = path.join(sandbox, 'checkout');
+    const legacy = path.join(checkout, 'tools/content-builders/.local/projects');
+    const previous = process.env.XDG_DATA_HOME;
+    process.env.XDG_DATA_HOME = path.join(sandbox, 'data');
+    t.after(() => {
+        if (previous === undefined) delete process.env.XDG_DATA_HOME;
+        else process.env.XDG_DATA_HOME = previous;
+        fs.rmSync(sandbox, {recursive: true, force: true});
+    });
+    fs.mkdirSync(path.join(legacy, 'animations/history'), {recursive: true});
+    fs.writeFileSync(path.join(legacy, 'animations/history/version.json'), '{}');
+    const dest = defaultProjectsDirectory(checkout);
+    assert.ok(dest.startsWith(process.env.XDG_DATA_HOME + path.sep));
+    const saved = path.join(dest, 'animations/history/version.json');
+    assert.equal(fs.readFileSync(saved, 'utf8'), '{}');
+    fs.writeFileSync(saved, '{"revision":2}');
+    assert.equal(defaultProjectsDirectory(checkout), dest);
+    fs.rmSync(checkout, {recursive: true});
+    fs.mkdirSync(checkout);
+    assert.equal(defaultProjectsDirectory(checkout), dest);
+    assert.equal(fs.readFileSync(saved, 'utf8'), '{"revision":2}');
 });

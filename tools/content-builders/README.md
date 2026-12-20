@@ -485,7 +485,7 @@ Gear data includes equipment slot, existing weapon style, handedness, 14 bonuses
 
 ## Projects and finished content
 
-- The suite saves to `tools/content-builders/.local/projects/` by default.
+- The suite saves outside the checkout, under `$XDG_DATA_HOME/tsps/creator/<checkout>-<path hash>/projects/` (data home defaults to `~/.local/share`). Each checkout path has its own library, which survives worktree deletion. Back up this directory, including its history. On first use of the default library, the editor copies the old `tools/content-builders/.local/projects/` tree, preserving the original.
   Set `CONTENT_BUILDERS_PROJECTS` to an absolute path to use a different directory.
   If you previously installed the authoring ZIP, keep a backup of
   `server/plugins/imported/content-builders/data/projects/`. With the world

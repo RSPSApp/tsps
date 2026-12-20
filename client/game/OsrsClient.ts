@@ -437,7 +437,7 @@ import { WidgetTransmitProcessor } from "./widgets/WidgetTransmitProcessor";
 import { CustomInterfaceRuntime } from "../widgets/custom/CustomInterfaceRuntime";
 import { PendingInterfaceUpdates } from "../widgets/custom/PendingInterfaceUpdates";
 import { HeldWidgetProperties } from "../widgets/HeldWidgetProperties";
-import { getCustomInterface, setCustomInterface } from "../common/gamemode/GamemodeContentStore";
+import { getCustomInterface, questJournalScriptOverrides, setCustomInterface } from "../common/gamemode/GamemodeContentStore";
 import {
     fetchInterfaceDefinition,
     fetchContent,
@@ -2157,6 +2157,7 @@ export class OsrsClient {
                 if (idx === undefined || idx < 0) return 0;
                 return (self.playerEcs.getY(idx) >> 7) | 0;
             },
+            intLookupOverrides: questJournalScriptOverrides,
             loadScript: (id: number) => {
                 return self.clientScripts.load(id);
             },

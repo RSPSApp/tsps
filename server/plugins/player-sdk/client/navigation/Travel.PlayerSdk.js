@@ -119,7 +119,9 @@ function createTravel(core) {
       count: (ids) => carried.filter((e) => ids.includes(e.id)).reduce((sum, e) => sum + e.amount, 0),
       // What the client can tell: the diary tab's varbits and the quest list's varps. An unlock only the server keeps
       // (the axe stored at a canoe station) is not known to a client, so those transports count as locked.
-      unlocked: (name) => name === "KARAMJA_ELITE" && Quests.diaryComplete(view.widgets.vars, "karamja", "elite"),
+      // UNLOCK_<DIARY>_<TIER> (KARAMJA_ELITE, DESERT_ELITE: the Shantay pass gates let the elite Desert Diary through): the diary
+      // tab's complete varbit.
+      unlocked: (name) => { const m = /^([A-Z]+)_(EASY|MEDIUM|HARD|ELITE)$/.exec(name); return Boolean(m) && Quests.diaryComplete(view.widgets.vars, m[1].toLowerCase(), m[2].toLowerCase()); },
       questComplete: (name) => Quests.questComplete(core, view.widgets.vars, name) === true,
       varbit: (id) => View.varbitOf(view.widgets.vars, id, CacheDefinitions),
       varp: (id) => view.widgets.vars.varps[id] ?? 0,

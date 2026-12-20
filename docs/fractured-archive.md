@@ -569,6 +569,12 @@ What is left, and what a capture needs to show (as a fighter this time):
 | The items: Obligator's and Zorya's tome's weapon types, Leftovers, the Ascension crossbows and bolts, the elemental fragments, Horn of Bran and Zeal, the Archivist's folio, Rondache, the Living records, and what the shards are for | each item used |
 
 Also missing:
+- The end of the miniquest (#8061): its "Finishing up" conversation, its journal and whatever completes it. The Wiki
+  (The Fractured Archive (miniquest), oldid 15422374) says a full run is needed to complete it, but the run itself does
+  not: in rsprox 241/900111 the completion message (ticks 2690 and 7209) changes neither `tfa_miniquest` (16426) nor
+  `miniquests_completed_count` (14162), and the same account still logs in at 4 and 11 in 241/900112, 900114, 900115 and
+  900116. The recording wins, so a win leaves `tfa_miniquest` at 4. The cache quest row's `endstate` is 8; what sets it
+  needs a capture, likely of the closing conversation.
 - The banker's and the wizard apprentice's dialogue.
 - Mining experience.
 - Practice mode, out on live since 18 November 2026.

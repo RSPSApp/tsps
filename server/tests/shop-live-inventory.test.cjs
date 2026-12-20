@@ -17,6 +17,7 @@ const { Player } = require("../dist/game/entity/impl/player/Player");
 const { ShopDefinition } = require("../dist/game/definition/ShopDefinition");
 const { ShopDefinitionLoader } = require("../dist/game/definition/loader/impl/ShopDefinitionLoader");
 const { ShopManager } = require("../dist/game/model/container/shop/ShopManager");
+const { Item } = require("../dist/game/model/Item");
 const { decodeShopOpen } = require("./helpers/shop-open-packet.cjs");
 
 before(async () => {
@@ -35,13 +36,15 @@ function open(name) {
   const scripts = [];
   const packets = [];
   const sender = new Proxy({}, {
-    get: (_target, key) => (key === "sendInterfaceScript" ? (id, args) => (scripts.push([id, args]), sender) : () => sender),
+    get: (_target, key) => (key === "sendInterfaceScript" ? (id, args) => (scripts.push([id, args]), sender)
+      : key === "getVarbit" ? () => 1 : () => sender),
   });
   p.getPacketSender = () => sender;
   p.getSession = () => ({ sendClientPacket: (packet) => (packets.push(Buffer.from(packet)), true) });
   assert.equal(ShopManager.open(p, shopId(name)), true, `${name} opens`);
   const init = scripts.find(([id]) => id === 1074);
-  return { player: p, args: init[1], scriptInventory: init[1][0], packetInventory: decodeShopOpen(packets.at(-1)).inventoryId };
+  const decoded = decodeShopOpen(packets.at(-1));
+  return { player: p, packets, args: init[1], scriptInventory: init[1][0], packetInventory: decoded.inventoryId, stock: decoded.stock };
 }
 
 test("the cache marks farmer_supplies as infinite stock: its items draw with no counts", () => {
@@ -123,4 +126,33 @@ test("the Buy-50 button leaves the quantity unchanged in a shop without it (scri
   const general = open("Lumbridge General Store");
   ShopManager.handleWidgetAction(general.player, { groupId: 300, childId: 14, buttonNum: 1 });
   assert.equal(general.player.getAttribute("shop:quantity-mode"), 4);
+});
+
+// Live sends an infinite-stock shop's items a fixed count that a purchase never lowers: Farming
+// Supplies shows every item at 500 and buying a compost leaves it at 500 (rsprox 231/03030 t3339,
+// a normal world); the pubs show 100 (232/03127 pub_auburnvale, 235/00910 pub_pandemonium_2).
+test("an infinite-stock shop shows its fixed count, and buying never lowers it", () => {
+  const farming = open("Farming Supplies");
+  const { player, packets } = farming;
+  const compost = 6032;
+  const before = decodeShopOpen(packets.at(-1)).stock;
+  assert.ok(before.length > 0);
+  for (const entry of before) assert.equal(entry.quantity, 500, `item ${entry.itemId} shows 500`);
+  const slot = before.find((entry) => entry.itemId === compost).slot;
+  player.getInventory().add(new Item(995, 1000), true);
+  ShopManager.handleWidgetAction(player, { groupId: 300, childId: 16, buttonNum: 2, slot: slot + 1, itemId: compost });
+  assert.equal(player.getInventory().getAmount(compost), 1, "the compost was bought");
+  const after = decodeShopOpen(packets.at(-1)).stock;
+  assert.equal(after.find((entry) => entry.itemId === compost).quantity, 500, "still 500 after the purchase");
+  assert.equal(open("Farming Supplies").stock.find((entry) => entry.itemId === compost).quantity, 500, "a new viewer sees 500");
+
+  const examined = [];
+  player.sendMessage = (message) => examined.push(message);
+  ShopManager.handleWidgetAction(player, { groupId: 300, childId: 16, buttonNum: 10, slot: slot + 1, itemId: compost });
+  assert.ok(examined.some((line) => /^Price of 500 x /.test(line)), `the examine price counts 500: ${examined.join(" | ")}`);
+
+  const pub = open("The Auburn Pub");
+  for (const entry of pub.stock) assert.equal(entry.quantity, 100, `pub item ${entry.itemId} shows 100`);
+  const general = open("Lumbridge General Store");
+  assert.ok(general.stock.every((entry) => entry.quantity < 500), "a shop with real stock keeps its own counts");
 });

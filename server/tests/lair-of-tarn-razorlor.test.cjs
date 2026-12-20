@@ -642,25 +642,26 @@ test('#7611 crusher fall resets its long death pose and releases movement withou
   assert.equal(player.getMovementQueue().isMovementBlocked(), false);
 });
 
-test('#7611 mutant uses melee on all touching edges and magic at distance; pending style cannot change', (t) => {
+test('#7623 mutant casts on every touching edge and at range, never melee (930044 ticks 666-698)', (t) => {
+  // The recording's edge casts had the player at (3191,4621) east, (3189,4623) and (3188,4623) north of a mutant at
+  // (3188,4620); the west and south edges and a distant tile are checked too.
   const CombatFactory = require('../dist/game/content/combat/CombatFactory').CombatFactory;
   let projectiles = 0;
   t.mock.method(api.core.Projectile, 'createProjectile', () => { projectiles++; return { sendProjectile() {} }; });
-  // Fresh provider per attack so later swings cannot mutate a queued hit's combat style.
-  for (const [dx, dy, style] of [[-1,1,'MELEE'],[3,1,'MELEE'],[1,-1,'MELEE'],[1,3,'MELEE'],[5,0,'MAGIC']]) {
+  const places = [[3, 1], [1, 3], [0, 3], [-1, 1], [1, -1], [5, 0]];
+  for (const [dx, dy] of places) {
     const { player } = enterCopy(t, 1);
     const npc = api.core.World.getNpcsNear(player.getLocation(), 20, player.getPrivateArea()).find((npc) => npc.getId() === 6477);
     const position = npc.getLocation();
-    player.moveTo(new api.core.Location(position.getX()+dx, position.getY()+dy, position.getZ()));
-    npc.resetUpdating(); // successive attacks occur on separate world ticks
+    player.moveTo(new api.core.Location(position.getX() + dx, position.getY() + dy, position.getZ()));
+    npc.resetUpdating();
     const method = CombatFactory.getMethod(npc);
     method.start(npc, player);
-    assert.equal(method.type(), api.core.CombatType[style]);
-    assert.equal(npc.getAnimation().getId(), style === 'MELEE' ? 5617 : 5613);
-    player.moveTo(new api.core.Location(position.getX()+9, position.getY(), position.getZ()));
-    assert.equal(method.type(), api.core.CombatType[style], 'a pending attack retains its original style');
+    assert.equal(method.type(), api.core.CombatType.MAGIC, `${dx},${dy}`);
+    assert.equal(npc.getAnimation().getId(), 5613, `${dx},${dy}: the cast, never 5617`);
+    assert.equal(method.hits(npc, player)[0].getDelay() > 0, true, `${dx},${dy}: the bolt's travel delays the hit`);
   }
-  assert.equal(projectiles, 1, 'only distant magic launches a projectile');
+  assert.equal(projectiles, places.length, 'every attack sends the bolt');
 });
 
 test('#7623 mutant to ghost keeps his tile, clears the death sequence, then steps east beside the player (930044:11295)', (t) => {

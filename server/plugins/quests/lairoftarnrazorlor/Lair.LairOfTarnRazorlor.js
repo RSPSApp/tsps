@@ -27,8 +27,11 @@
  * - Prayer drains 1 point every 2 ticks, prayers on or off, from the fight's start (paused while the diary scene played).
  *
  * The Wiki (Lair of Tarn Razorlor; Tarn Razorlor): Slayer 40 for the Passageway, and the refusal for less; leaving or
- * dying means fighting Tarn again. The Wiki's "uses solely melee if approached" takes precedence over the old
- * capture interpretation: touching the mutant's footprint uses melee (seq 5617), otherwise magic.
+ * dying means fighting Tarn again. The Wiki's "uses solely melee if approached" is not followed: in the normal-world
+ * rev 243 recording (rsprox_transcripts/243/930044.txt, ticks 658-698) every one of the mutant's 11 attacks is the cast
+ * (seq 5613: 9 bolts, 2 summons), 9 of them with the player on a touching edge (lines 10621, 10686, 10756 to 11148),
+ * and he never plays a melee sequence. That player prayed Protect from Melee for the edge casts, so whether he melees
+ * a player praying Magic beside him is not recorded.
  *
  * Not captured, inferred: re-entering mid-fight starts the fight without the cutscene (as the Wiki's "fight him again");
  * the summon happens on every third cast while fewer than two armours stand (the capture's casts 4 and 7) and only from
@@ -132,7 +135,7 @@ module.exports = function createLair(api, { quest, Scenes, STAGE }) {
   };
   const DIARY = named("getObjId", "lotr_diary");
   const SEQ = {
-    melee: 5617, cast: 5613, mutantDeath: 5619, reform: 5603, door: 5599, pickup: 9401,
+    cast: 5613, mutantDeath: 5619, reform: 5603, door: 5599, pickup: 9401,
   };
   const SPOT = { cast: 1002, summon: 999, impact: 101, splash: 85 };
   const PROJ = { bolt: 1013, summon: 1000 };
@@ -377,50 +380,30 @@ module.exports = function createLair(api, { quest, Scenes, STAGE }) {
     npc.performAnimation(Animation.DEFAULT_RESET_ANIMATION);
   }
 
-  function inMeleeRange(npc, target) {
-    if (!npc || !target || npc.getLocation().getZ() !== target.getLocation().getZ()) return false;
-    const a = npc.getLocation(), b = target.getLocation();
-    const dx = Math.max(a.getX() - (b.getX() + target.getSize() - 1), b.getX() - (a.getX() + npc.getSize() - 1), 0);
-    const dy = Math.max(a.getY() - (b.getY() + target.getSize() - 1), b.getY() - (a.getY() + npc.getSize() - 1), 0);
-    return dx + dy === 1; // touching edges, neither underneath nor diagonally across a corner
-  }
-
   class MutantMethod extends CombatMethod {
-    constructor(npc) {
-      super();
-      this.npc = npc;
-      this.attackType = null;
-    }
-    type() {
-      return this.attackType ?? (inMeleeRange(this.npc, this.npc?.getCombat().getTarget()) ? CombatType.MELEE : CombatType.MAGIC);
-    }
+    type() { return CombatType.MAGIC; }
     attackDistance() { return CAST_DISTANCE; }
     attackSpeed() { return CAST_SPEED; }
     start(npc, target) {
-      this.attackType = inMeleeRange(npc, target) ? CombatType.MELEE : CombatType.MAGIC;
       const run = runOf(npc);
       if (run) run.casts += 1;
+      npc.performAnimation(new Animation(SEQ.cast));
       if (run && summonDue(run)) {
         npc.__lotrSummoning = true;
-        npc.performAnimation(new Animation(SEQ.cast));
         summon(run, npc);
         return;
       }
       npc.__lotrSummoning = false;
-      npc.performAnimation(new Animation(this.type() === CombatType.MELEE ? SEQ.melee : SEQ.cast));
-      if (this.type() === CombatType.MELEE) return;
       npc.performGraphic(Graphic.atHeight(SPOT.cast, 92));
       if (run) areaSound(run.player, SOUND.cast, npc.getLocation());
       Projectile.createProjectile(npc, target, PROJ.bolt, 0, 20, 43, 31).sendProjectile();
     }
     hits(npc, target) {
       if (npc.__lotrSummoning) return [];
-      if (this.type() === CombatType.MELEE) return [new PendingHit(npc, target, this)];
       const delay = Projectile.arrivalTicks(npc, target, Projectile.LEGACY_MAGIC_END_BASE);
       return [new PendingHit(npc, target, this, delay)];
     }
     handleAfterHitEffects(hit) {
-      if (this.type() !== CombatType.MAGIC) return;
       const target = hit.getTarget?.();
       if (!target) return;
       const accurate = hit.isAccurate();
@@ -618,7 +601,7 @@ module.exports = function createLair(api, { quest, Scenes, STAGE }) {
   }
 
   function attach() {
-    api.registerNpcCombatMethodProvider([NPC.mutant], MutantMethod, { singleton: false });
+    api.registerNpcCombatMethodProvider([NPC.mutant], MutantMethod);
     api.onNpcBeforeDeath(beforeDeath);
     api.onNpcDeath(death);
     api.onGroundItemPickup(takeDiary);
@@ -632,5 +615,5 @@ module.exports = function createLair(api, { quest, Scenes, STAGE }) {
     });
   }
 
-  return { attach, onEnd, fights, NPC, LOC, DIARY, SLAYER_LEVEL, LOW_SLAYER, MutantMethod, _test: { summonDue, enter, death, takeDiary, transformTarn, inMeleeRange } };
+  return { attach, onEnd, fights, NPC, LOC, DIARY, SLAYER_LEVEL, LOW_SLAYER, MutantMethod, _test: { summonDue, enter, death, takeDiary, transformTarn } };
 };

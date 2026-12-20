@@ -7,19 +7,23 @@
  * Grotto, each beside a "Boat station" (25287) in the water. Constructing a pyre ship needs an
  * axe, logs, chewed or mangled bones and a tinderbox or bow (Wiki); magic logs need 85 Crafting
  * and 85 Firemaking (75.9 Crafting, 303.8 Firemaking experience). The site itself never changes:
- * the boat is built on its station, and five recorded normal-world ships (rsprox_transcripts
- * 242/920531, 243/921356, 243/921978, 243/923369 and 243/923548) all run the same station
- * sequence with nothing in between: carved log (25288), 4 ticks, carved log (25289), 4, pyre boat
+ * the boat is built on its station, and seven recorded normal-world ships in five recordings
+ * (rsprox_transcripts 242/920531, 243/921356, 243/921978, 243/923369 and 243/923548, which holds
+ * three) all run the same station sequence with nothing in between: carved log (25288), 4 ticks
+ * (3 in 920531, 921978 and 923369, 4 in the other four), carved log (25289), 4, pyre boat
  * (25290), 4, with bones (25291), 4, on fire (25292), 6, launched (25293), 2, ready (25294), 2,
  * sinking (25295), 1, back to the empty station. One use of logs on the site (or Construct) runs
  * it all; the player's own construct and light animations are not in any recording yet.
  *
  * The bones going on the boat announce "barbarian-pyre:built" { player, logsId, bonesId }: the
  * diary credits chewed bones on magic logs, Barbarian Training any chewed-bones ship. Lighting it
- * releases the spirit on the same tick (all five recordings): chewed bones a peaceful spirit
- * (brut_ascending_spirit, its ascend sequence, gone when the boat launches) and its item reward;
- * mangled bones a ferocious barbarian spirit (its appear sequence; Wiki: Elite pyre clue and
- * Ferocious barbarian spirit), which expires after roughly 3 minutes.
+ * releases the spirit on the same tick (every recorded ship): chewed bones a peaceful spirit
+ * (brut_ascending_spirit, its ascend sequence, gone when the boat launches) and its item reward,
+ * on one tile per station whichever site was used (all six peaceful ships: 2503,3499 for the
+ * face-0 station at 2503,3498 and 2507,3518 for the face-1 station at 2506,3516); mangled bones a
+ * ferocious barbarian spirit (its appear sequence; Wiki: Elite pyre clue and Ferocious barbarian
+ * spirit) on the builder's own tile (243/921978: it appears at 2502,3498, the tile of the player
+ * it turns to face), which expires after roughly 3 minutes.
  * After Barbarian Training's firemaking is finished (Otto has been told), chewed bones store
  * 3× Prayer experience for the next burials. The count follows the logs: 1, 2, 3, 4, then 5,
  * and it stacks up to 200 (Wiki: Chewed bones). Mangled bones store nothing. Altars do not
@@ -50,6 +54,8 @@ const PYRE_TIMELINE = Object.freeze([
   [26, PYRE_SINKING],
   [27, BOAT_STATION],
 ]);
+/** Boat station face -> the peaceful spirit's tile, offset from the station (recorded, see above). */
+const SPIRIT_OFFSET_BY_FACE = new Map([[0, [0, 1]], [1, [1, 2]]]);
 const PEACEFUL_SPIRIT_SEQUENCE = "brut_ascending_spirit";
 const FEROCIOUS_SPIRIT_SEQUENCE = "brut_angry_spirit_appear";
 
@@ -124,7 +130,7 @@ const NON_FIREMAKING_BOWS = new Set([
 
 let api;
 let core;
-/** Boat station tile key -> { player, logsId, bonesId, site, object, spirit }. */
+/** Boat station tile key -> { player, logsId, bonesId, spiritTile, object, spirit }. */
 const pyres = new Map();
 /** One-off pyre spirits disappear after about three minutes. */
 const spirits = new Map();
@@ -250,9 +256,9 @@ function playSequence(npc, name) {
   if (Number.isInteger(id) && id >= 0) npc.performAnimation(new core.Animation(id));
 }
 
-function spawnSpirit(player, site, npcId, sequence) {
+function spawnSpirit(player, tile, npcId, sequence) {
   const npc = api.spawnNpc({
-    id: npcId, x: site.getX(), y: site.getY(), z: site.getZ(),
+    id: npcId, x: tile.getX(), y: tile.getY(), z: tile.getZ(),
     // Keep the public-world encounter visible to nearby players, while owner suppresses the
     // ordinary world-spawn respawn path for this one-off plugin spawn.
     owner: player, wanderRadius: 0,
@@ -261,9 +267,9 @@ function spawnSpirit(player, site, npcId, sequence) {
   return npc;
 }
 
-function spawnFerociousSpirit(player, site) {
+function spawnFerociousSpirit(player, tile) {
   if (!player.isRegistered?.()) return;
-  const npc = spawnSpirit(player, site, core.NpcIdentifiers.FEROCIOUS_BARBARIAN_SPIRIT, FEROCIOUS_SPIRIT_SEQUENCE);
+  const npc = spawnSpirit(player, tile, core.NpcIdentifiers.FEROCIOUS_BARBARIAN_SPIRIT, FEROCIOUS_SPIRIT_SEQUENCE);
   if (!npc) return;
   if (!spirits.has(player)) spirits.set(player, new Set());
   spirits.get(player).add(npc);
@@ -294,6 +300,14 @@ function stationFor(site) {
     }
   }
   return null;
+}
+
+/** The peaceful spirit's tile beside a station; the used site for a face no station has. */
+function spiritTileFor(station, site) {
+  const offset = SPIRIT_OFFSET_BY_FACE.get(station.getFace());
+  if (!offset) return site.getLocation().clone();
+  const at = station.getLocation();
+  return new core.Location(at.getX() + offset[0], at.getY() + offset[1], at.getZ());
 }
 
 function carriedBones(inventory) {
@@ -356,7 +370,8 @@ function buildPyre(player, site, logsId) {
   }
   inventory.deleteNumber(logsId, 1);
   player.getSkillManager().addExperiences(core.Skill.CRAFTING, row.craftXp);
-  const use = { player, logsId, bonesId, site: site.getLocation().clone(), object: swap(station.object, CARVED_LOG), spirit: null };
+  const spiritTile = spiritTileFor(station.object, site);
+  const use = { player, logsId, bonesId, spiritTile, object: swap(station.object, CARVED_LOG), spirit: null };
   pyres.set(station.key, use);
   player.sendMessage("You place the logs on the pyre.");
   core.TaskManager.submit(pyreTimeline(station.key, use));
@@ -380,11 +395,11 @@ function lightPyre(use) {
   player.getSkillManager().addExperiences(core.Skill.FIREMAKING, PYRE_LOGS.get(use.logsId).firemakingXp);
   player.sendMessage("You light the pyre.");
   if (use.bonesId === CHEWED_BONES) {
-    use.spirit = spawnSpirit(player, use.site, core.NpcIdentifiers.PEACEFUL_BARBARIAN_SPIRIT, PEACEFUL_SPIRIT_SEQUENCE);
-    rewardPeacefulSpirit(player, use.site);
+    use.spirit = spawnSpirit(player, use.spiritTile, core.NpcIdentifiers.PEACEFUL_BARBARIAN_SPIRIT, PEACEFUL_SPIRIT_SEQUENCE);
+    rewardPeacefulSpirit(player, use.spiritTile);
     addBurialCharges(player, use.logsId);
   } else {
-    spawnFerociousSpirit(player, use.site);
+    spawnFerociousSpirit(player, player.getLocation().clone());
   }
   // `barbarian-pyre:lit` { player, logsId } (a league's "Light a Barbarian Pyre Ship").
   api.emitCustomEvent("barbarian-pyre:lit", { player, logsId: use.logsId });
@@ -432,7 +447,7 @@ module.exports = {
     PYRE_SITE, BOAT_STATION, CARVED_LOG, CARVED_LOG_SHAPED, PYRE_BOAT, PYRE_BOAT_BONES, PYRE_LIT,
     PYRE_LAUNCHED, PYRE_READY, PYRE_SINKING, PYRE_TIMELINE, PYRE_LOGS,
     PEACEFUL_SPIRIT_REWARDS, PEACEFUL_SPIRIT_REWARD_WEIGHT,
-    construct, itemOnSite, pyres, isAxe, isBow, rollPeacefulReward, rewardPeacefulSpirit,
+    construct, itemOnSite, pyres, isAxe, isBow, spiritTileFor, rollPeacefulReward, rewardPeacefulSpirit,
     BURIAL_CHARGES, MAX_BURIAL_CHARGES, BURIAL_CHARGES_BY_LOG, addBurialCharges, burialBonus,
   },
 };

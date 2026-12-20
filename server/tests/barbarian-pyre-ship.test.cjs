@@ -118,10 +118,10 @@ function actor(t, inventory) {
   return { p, c, inv, messages, xp: (skill) => skills.getExperience(skill) };
 }
 
-async function useOnSite(f, itemId) {
+async function useOnSite(f, itemId, site = SITE) {
   const slot = f.inv.getSlotForItemId(itemId);
   assert.ok(slot >= 0);
-  await f.c.dispatch([{ type: "inventory_use_on", slot, itemId, target: { kind: "loc", id: L.PYRE_SITE, x: SITE.x, y: SITE.y } }]);
+  await f.c.dispatch([{ type: "inventory_use_on", slot, itemId, target: { kind: "loc", id: L.PYRE_SITE, x: site.x, y: site.y } }]);
   for (let n = 0; n < 20 && f.messages.length === 0; n++) turn(f);
 }
 
@@ -187,6 +187,8 @@ test("the Construct option on the other site of the pair uses the same station; 
   }
   assert.equal(stationId(), L.PYRE_LIT);
   ferocious = spiritsNear(core.NpcIdentifiers.FEROCIOUS_BARBARIAN_SPIRIT).find((s) => s.getOwner?.() === f.p) ?? null;
+  // 243/921978: the ferocious spirit appears on the builder's own tile.
+  assert.ok(ferocious?.getLocation().equals(f.p.getLocation()), `ferocious spirit at ${ferocious?.getLocation()}`);
   assert.equal(f.inv.getAmount(MANGLED), 0);
   assert.ok(ferocious?.isRegistered(), "mangled bones raise the ferocious spirit as the boat is lit");
   t.after(() => { if (ferocious?.isRegistered()) PM.removeNpc(ferocious); });
@@ -205,4 +207,26 @@ test("constructing needs bones and a tinderbox or bow, and takes nothing without
   assert.equal(g.inv.getAmount(LOGS), 1);
   assert.equal(g.inv.getAmount(CHEWED), 1);
   assert.equal(stationId(), L.BOAT_STATION);
+});
+
+// All six recorded peaceful ships: the spirit rises on one tile per station (2503,3499 for the
+// face-0 station at 2503,3498), whichever site of the pair was used.
+test("the peaceful spirit and its reward appear on the station's spirit tile when the other site is used", async (t) => {
+  const f = actor(t, [BRONZE_AXE, LOGS, CHEWED, TINDERBOX]);
+  const drops = [];
+  const registerNonGlobals = core.ItemOnGroundManager.registerNonGlobals;
+  t.mock.method(core.ItemOnGroundManager, "registerNonGlobals", function(player, item, location, ...rest) {
+    if (player === f.p) drops.push(location.clone());
+    return registerNonGlobals.call(this, player, item, location, ...rest);
+  });
+  await useOnSite(f, LOGS, STATION);
+  assert.deepEqual(f.messages, ["You place the logs on the pyre."]);
+  let peaceful = null;
+  for (let n = 0; n < 20 && !peaceful; n++) {
+    turn(f);
+    peaceful = spiritsNear(core.NpcIdentifiers.PEACEFUL_BARBARIAN_SPIRIT).find((s) => s.getOwner?.() === f.p) ?? null;
+  }
+  assert.ok(peaceful, "the peaceful spirit rises");
+  assert.deepEqual([peaceful.getLocation().getX(), peaceful.getLocation().getY()], [SITE.x, SITE.y]);
+  assert.deepEqual(drops.map((d) => [d.getX(), d.getY()]), [[SITE.x, SITE.y]]);
 });

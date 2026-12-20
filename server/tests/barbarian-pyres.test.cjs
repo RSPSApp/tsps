@@ -213,6 +213,15 @@ test("chewed bones release the peaceful spirit as the boat is lit and drop its r
   assert.equal(f.spawned[0].registered, false, "the spirit is gone when the boat launches");
 });
 
+test("the peaceful spirit's tile follows the station's face, whichever site was used", () => {
+  fixture();
+  const station = (x, y, face) => ({ getLocation: () => location(x, y), getFace: () => face });
+  const tile = (x, y, face) => { const t = T.spiritTileFor(station(x, y, face), objectAt(T.PYRE_SITE, 0, 0)); return [t.getX(), t.getY()]; };
+  assert.deepEqual(tile(2503, 3498, 0), [2503, 3499]);
+  assert.deepEqual(tile(2506, 3516, 1), [2507, 3518]);
+  assert.deepEqual(tile(2518, 3517, 1), [2519, 3519]);
+});
+
 test("mangled bones raise the ferocious spirit as the boat is lit, with no peaceful reward", () => {
   const f = fixture();
   const p = player({ inventory: { ...CARRY, 1511: 1, 11337: 1 } });

@@ -67,6 +67,7 @@ test('gear sets edit named items together, undo, recover drafts and export one p
         assert.ok(await evaluate("document.getElementById('mannequin').checked && document.getElementById('reference-style').value === 'character'"));
         await call('Emulation.setDeviceMetricsOverride', { width: 420, height: 760, deviceScaleFactor: 1, mobile: false });
         assert.ok(await evaluate("document.querySelector('.gear-swatches input').getBoundingClientRect().bottom <= innerHeight && document.getElementById('view').getBoundingClientRect().height > 150"));
+        assert.ok(await evaluate("document.querySelector('.topbar').firstElementChild === document.getElementById('new') && document.getElementById('new').getBoundingClientRect().width > 0"));
         await screenshot('gear-appearance-narrow');
         await call('Emulation.setDeviceMetricsOverride', { width: 1500, height: 960, deviceScaleFactor: 1, mobile: false });
         await screenshot('gear-appearance');
@@ -74,7 +75,8 @@ test('gear sets edit named items together, undo, recover drafts and export one p
         assert.ok(await evaluate("document.querySelector('.camera').getClientRects().length"));
         await clickText('Advanced tools');
         assert.ok(await evaluate("document.querySelector('.modes').getClientRects().length"));
-        await clickText('New');
+        await clickText('Appearance');
+        await clickText('Start new item');
         await waitFor("document.body.dataset.gearScreen === 'picker' && !document.querySelector('#results button[aria-selected=true]')");
         await call('Page.navigate',{url:origin+'/?view=gear'});await waitFor(`document.querySelectorAll('#results button').length>0`);
         await search('item',1163);await evaluate(`document.querySelector('[data-part-key=whole] button').click()`);await waitFor(`!document.getElementById('name').disabled`);

@@ -249,11 +249,20 @@ function renderContext() {
         const menu = document.querySelector('.file-menu');
         menu.open = false;
         if (screen === 'appearance') {
-            menu.querySelector('div').prepend($('new'), $('open'), $('export'));
+            menu.querySelector('div').prepend($('open'), $('export'));
         } else {
             $('create-set').before($('new'), $('open'));
             menu.before($('export'));
         }
+    }
+    const newItem = $('new');
+    if (embeddedGear() && state.project) {
+        const header = document.querySelector('.topbar');
+        if (header.firstElementChild !== newItem) header.prepend(newItem);
+        newItem.textContent = 'Start new item';
+    } else {
+        if (newItem.parentElement !== $('create-set').parentElement) $('create-set').before(newItem);
+        newItem.textContent = 'New';
     }
     $('open').textContent = screen === 'picker' ? 'Open saved project' : 'Open';
     $('save').classList.toggle('primary', screen === 'appearance');

@@ -22,3 +22,11 @@ body[data-gear-screen="appearance"] .view-options { justify-content: flex-end; }
     body[data-gear-screen="appearance"] main { grid-template: minmax(0, 1fr) auto / 100%; }
     body[data-gear-screen="appearance"] .inspector { grid-area: 2 / 1; max-height: 28dvh; }
 }
+
+body[data-workspace="gear"].embedded .topbar > #new {
+    order: -1;
+    padding: 8px 14px;
+    border-color: var(--gold);
+    color: var(--gold);
+    font-weight: 600;
+}

@@ -969,6 +969,11 @@ export class WidgetManager {
         return false;
     }
 
+    /** Whether invalidateAll() asked for a whole-UI repaint not yet consumed. */
+    isGlobalDirty(): boolean {
+        return this.globalDirty;
+    }
+
     private _logDirtyStats(reason: string | null): void {
         const now = performance.now();
         if (now - this._dirtyCheckStats.lastLog > 2000) {

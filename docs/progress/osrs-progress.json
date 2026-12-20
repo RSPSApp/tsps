@@ -53135,7 +53135,8 @@
             "server/plugins/objects/Pickable.plugin.js",
             "server/plugins/interface/CustomShops.plugin.js",
             "server/data/definitions/custom-shops.json",
-            "server/plugins/world/ChristmasDinner.plugin.js"
+            "server/plugins/world/ChristmasDinner.plugin.js",
+            "server/plugins/minigames/SledRacing.plugin.js"
           ],
           "devNotes": [
             "Reuse the existing data-driven patterns, not new facilities: NpcSpawns.plugin.js is a one-line registerDefinitionSource, Pickable.plugin.js is the smallest name-based interaction plugin, and CustomShops.plugin.js already drives custom-shops.json.",
@@ -53145,7 +53146,8 @@
             "Main 3b61a15a8 (6 November 2026): #2298 fix: stock the standard Purple sweets in Pk Supplies. Existing completion credit and documented limitations are retained unless explicitly updated below.",
             "Main 3b61a15a8 (6 November 2026): #2626 — The 2025 Christmas dinner now has its annual window, dinner activity, reward handling and cleanup. Historical Christmas events and full presentation parity are not claimed.",
             "Main 3e9ee2d67 (11 November 2026) changes touching recorded implementation: #2628 Holiday events: a shared once-per-account reward helper, used by the four holiday events.",
-            "2026-11-24, main 74609edfe: event shutdown closes carry a shutdown flag, so the Christmas platter cleanup no longer depends on plugin order (https://github.com/RSPSApp/tsps/pull/5518), and a rolled-back save loses a stale platter while getting Diango's unlocks back (https://github.com/RSPSApp/tsps/pull/5774). Verified by server/plugins/world/ChristmasDinner.plugin.js and the server/tests/christmas-dinner-*.test.cjs files. All four tasks remain in-progress: historical Christmas events and full presentation parity are still not covered. Existing task statuses are otherwise unchanged."
+            "2026-11-24, main 74609edfe: event shutdown closes carry a shutdown flag, so the Christmas platter cleanup no longer depends on plugin order (https://github.com/RSPSApp/tsps/pull/5518), and a rolled-back save loses a stale platter while getting Diango's unlocks back (https://github.com/RSPSApp/tsps/pull/5774). Verified by server/plugins/world/ChristmasDinner.plugin.js and the server/tests/christmas-dinner-*.test.cjs files. All four tasks remain in-progress: historical Christmas events and full presentation parity are still not covered. Existing task statuses are otherwise unchanged.",
+            "2026-12-20, Refs #8589 (branch fix/sled-racing-8589): Sled Racing in Scrubfoot's cave is playable: Take on the sled loc, Ride in and out of the cave, the refused bank deposit, the Destroy note and the cave exit taking the sled off follow rsprox 911355 (rev 240, normal world); the slope's lines and Yes/No, the per-tick timer (varbit 11731), the finish lines with the saved personal best (varbit 11732), leaving early, logging out on the course, the crevice back up and Scrubfoot's cave dialogue follow the Wiki (Transcript:2020 Christmas event, post-event). Verified by server/tests/sled-racing-native.test.cjs; sources and choices in docs/sled-racing.md. Chosen without a source: the start, landing and crevice tiles (read from the cache map), the HUD and its exit, walking speed and the m:ss time. Remaining: the ice and rock patches (no source places them), idling off the course and the follower refusal. All four task statuses are unchanged."
           ],
           "taskDetails": [
             {

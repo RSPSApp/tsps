@@ -13,7 +13,7 @@
  * The Stalker Den is an instance copy while the quest needs it (once for the boys, once for Antos)
  * and the real dungeon after completion.
  *
- * The strange creatures' bleed (a custodian stalker mechanic) is not played.
+ * The strange creatures' spore stomp and bleed are handled by CustodianStalkers.plugin.js.
  *
  * Two places handle the page as dumped before osrsreboxed-db corrected it: the bartender's repeat
  * and the end of the longbow hand-in, whose "above" and "below" jumps led nowhere.

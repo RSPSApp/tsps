@@ -4,8 +4,8 @@
 // namespace on `sdk`:
 //
 //                       reads                  writes
-//   raw (client)        sdk.read.*             sdk.write.*     what the client has / one client message
-//   derived (composed)  sdk.queries.*          sdk.actions.*   reads and rules composed / writes and waits composed
+//   raw (client)        sdk.client.read.*             sdk.client.write.*     what the client has / one client message
+//   derived (composed)  sdk.client.queries.*          sdk.client.actions.*   reads and rules composed / writes and waits composed
 //
 // Dependencies point one way: actions use queries, reads and writes; queries use only reads (and other queries); a write
 // sends exactly one client message; a read reads packets, the cache and the map, or the script's own notes.
@@ -14,7 +14,9 @@
 // and PlayerActions.PlayerSdk.js; this file only says which group each belongs to and builds the namespaces from the lists
 // that classify them (Reads.PlayerSdk.js).
 
-const { CLIENT_READS, READ_SOURCES } = require("./Reads.PlayerSdk");
+const { CLIENT_READS, READ_SOURCES, DATA_NAMES, MOVED_TO_QUERIES } = require("./Reads.PlayerSdk");
+
+const DATA_SET = new Set(DATA_NAMES);
 
 /** Kept off every group: the live server player, for the runtime and the MCP only. */
 const INTERNAL = new Set(["player"]);
@@ -47,7 +49,7 @@ const lowerFirst = (name) => name[0].toLowerCase() + name.slice(1);
 
 /** The group of an SDK-class method and its name inside the group (null: not a public method of a group). */
 function classify(name) {
-  if (INTERNAL.has(name)) return null;
+  if (INTERNAL.has(name) || DATA_SET.has(name)) return null; // sdk.data: not a method of a group
   if (QUERIES.has(name)) return { group: "queries", as: RENAMED[name] ?? name };
   if (ACTION_NAMES.has(name) || /^waitFor/.test(name)) return { group: "actions", as: RENAMED[name] ?? name };
   if (KEEP_SEND.has(name)) return { group: "write", as: name };
@@ -56,11 +58,17 @@ function classify(name) {
   return { group: "read", as: name };
 }
 
+// The own read `client` (a whole client SDK) is a method of PlayerSDK; `sdk.client` the namespace takes its property name, so the method is
+// kept here and is reached as `sdk.client.read.client`.
+let flatClient = null;
+
 function methodNames(cls) {
-  return Object.getOwnPropertyNames(cls.prototype).filter((name) => {
+  const names = Object.getOwnPropertyNames(cls.prototype).filter((name) => {
     if (name === "constructor") return false;
     return typeof Object.getOwnPropertyDescriptor(cls.prototype, name).value === "function";
   });
+  if (flatClient && cls.name === "PlayerSDK") names.push("client");
+  return names;
 }
 
 const GROUP_NAMES = Object.freeze(["read", "write", "queries", "actions"]);
@@ -104,7 +112,7 @@ function flatNames(PlayerSDK, PlayerActions) {
 
 const built = new WeakMap();
 
-/** `sdk.read`, `sdk.write`, `sdk.queries` and `sdk.actions` of one SDK: frozen objects of functions bound to it. */
+/** `sdk.client.read`, `sdk.client.write`, `sdk.client.queries` and `sdk.client.actions` of one SDK: frozen objects of functions bound to it. */
 function groupsOf(sdk) {
   let groups = built.get(sdk);
   if (groups) return groups;
@@ -116,20 +124,26 @@ function groupsOf(sdk) {
     const object = {};
     for (const [as, { name, owner }] of methods) {
       const target = owner === "actions" ? actions : sdk;
-      const fn = target[name];
+      const fn = name === "client" && owner !== "actions" ? flatClient : target[name];
       Object.defineProperty(object, as, { value: (...args) => fn.apply(target, args), enumerable: true });
     }
     groups[group] = Object.freeze(object);
   }
+  // `sdk.client`: the four groups, built once (the old top-level sdk.read, .queries, .write and .actions are gone).
+  groups.client = Object.freeze(Object.fromEntries(GROUP_NAMES.map((group) => [group, groups[group]])));
   built.set(sdk, groups);
   return groups;
 }
 
-/** Puts the four groups on PlayerSDK.prototype as getters. */
+/** Puts `sdk.client` (the four groups) on PlayerSDK.prototype as a getter. */
 function installGroups(proto) {
-  for (const group of GROUP_NAMES) {
-    Object.defineProperty(proto, group, { get() { return groupsOf(this)[group]; }, configurable: true, enumerable: false });
-  }
+  const flat = Object.getOwnPropertyDescriptor(proto, "client");
+  if (typeof flat?.value === "function") flatClient = flat.value;
+  Object.defineProperty(proto, "client", {
+    get() { return groupsOf(this).client; },
+    configurable: true,
+    enumerable: false,
+  });
 }
 
 module.exports = { GROUP_NAMES, classify, layout, flatNames, groupsOf, installGroups, methodNames, QUERIES, ACTION_NAMES, INTERNAL };

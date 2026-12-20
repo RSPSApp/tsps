@@ -12,14 +12,19 @@
  * from the start until the slope end's Jump, the finish lines and "Woohoo!", leaving early to
  * 1964,6226,3, logging out on the course leaving the player in the lobby, the full-inventory exit
  * line, and Scrubfoot's cave dialogue.
+ * Recorded at login (rsprox 223/01411 and 810 more, revs 223-238; 911270 rev 231): varbit 11731 holds the
+ * last run's time (123 with no personal best on the event-era account, 132 beside a best of 132).
  * Chosen (no source gives them; see the doc): the start, landing and crevice tiles (the course's
  * foot, the snow chute's foot and the tile in front of the lobby's crevice, all read from the
  * cache map), the HUD (sledding_hud, by name) with both of its options leaving early, walking
- * speed on the course, and the time as minutes and seconds of 0.6 s ticks.
+ * speed on the course, the time as minutes and seconds of 0.6 s ticks, the time an unfinished run
+ * leaves, and dying on the course ending the run as the death animation starts.
  * Not done: the ice and rock patches (no source places them), idling off the course, followers.
  */
 
 const PERSONAL_BEST_ATTRIBUTE = "sled-racing:personal-best";
+/** The last run's time in ticks: varbit 11731 keeps it, and live sends it again at login. */
+const LAST_TIME_ATTRIBUTE = "sled-racing:last-time";
 
 const Obj = Object.freeze({
   SLED: 25282, // xmas20_sled
@@ -84,6 +89,7 @@ const wornWeapon = (player) => player.getEquipment().getItems()[core.Equipment.W
 const ridingSled = (player) => [Obj.SLED, Obj.WAXED_SLED].includes(wornWeapon(player));
 const hasSled = (player) => player.getInventory().contains(Obj.SLED) || wornWeapon(player) === Obj.SLED;
 const personalBest = (player) => Number(player.getAttribute(PERSONAL_BEST_ATTRIBUTE) ?? 0) || 0;
+const lastTime = (player) => Number(player.getAttribute(LAST_TIME_ATTRIBUTE) ?? 0) || 0;
 
 function inCave(at) {
   const x = at.getX();
@@ -178,11 +184,13 @@ function startRace(player) {
   player.getPacketSender().sendSubInterface(OVERLAY_HUD_UID, HUD, 1);
 }
 
+/** Every way off the course ends here: the timer stops where it stands, which is the time the varbit keeps. */
 function stopRace(player) {
   const race = racing.get(player);
   if (!race) return;
   racing.delete(player);
   race.task?.stop();
+  player.setAttribute(LAST_TIME_ATTRIBUTE, Math.min(race.ticks, TIME_MAX));
   player.getPacketSender().closeSubInterface(OVERLAY_HUD_UID);
 }
 
@@ -266,8 +274,14 @@ function loggedOut({ player }) {
   player.moveTo(location(LOBBY));
 }
 
+/** Chosen (no source has a death here): the run ends as the death animation starts, as a logout ends it. */
+function dying({ player }) {
+  if (player) stopRace(player);
+}
+
 function loggedIn({ player }) {
   if (!player) return;
+  sendTime(player, lastTime(player));
   player.getPacketSender().sendVarbit(Varbit.PERSONAL_BEST, Math.min(personalBest(player), TIME_MAX));
   const at = player.getLocation();
   if (inCave(at) && at.getZ() === COURSE_LEVEL && !racing.has(player)) player.moveTo(location(LOBBY));
@@ -292,6 +306,7 @@ module.exports = {
   register(api) {
     core = api.core;
     api.persistAttribute(PERSONAL_BEST_ATTRIBUTE, 0);
+    api.persistAttribute(LAST_TIME_ATTRIBUTE, 0);
     api.registerArea(createCave());
     api.onObjectFirstClick(Loc.SLED, take);
     api.onObjectFirstClick(Loc.SLOPE_START, enterSlope);
@@ -304,7 +319,8 @@ module.exports = {
     api.onNpcDialogueVariant(scrubfootVariant);
     api.onPlayerLogout(loggedOut);
     api.onCustomEvent("player:bootstrap-complete", loggedIn);
+    api.onCustomEvent("player:dying", dying);
   },
 };
 
-module.exports._test = { CAVE, LOBBY, START, LANDING, CREVICE_TOP, Varbit, HUD_EXIT_UID, PERSONAL_BEST_ATTRIBUTE, formatTime, racing };
+module.exports._test = { CAVE, LOBBY, START, LANDING, CREVICE_TOP, Varbit, HUD_EXIT_UID, PERSONAL_BEST_ATTRIBUTE, LAST_TIME_ATTRIBUTE, formatTime, racing };

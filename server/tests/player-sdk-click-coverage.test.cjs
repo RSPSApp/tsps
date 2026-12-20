@@ -25,7 +25,7 @@ const EXCLUDED = {
   bank_deposit_inventory: "sent as the Deposit inventory button's widget_action (sdk.sendBankDepositInventory)",
   pathfind: "the server answers it with the same walk as `move` (sdk.sendWalk)",
   teleport: "admin only (a teleport hack, not a player's click)", world_map_click: "admin only (a teleport from the world map)",
-  item_spawner_search: "the server ignores it", plugin_message: "a client plugin's own channel, not a game click",
+  item_spawner_search: "the server ignores it",
 };
 
 test("every client message has a click in the SDK, or a reason it has none", () => {

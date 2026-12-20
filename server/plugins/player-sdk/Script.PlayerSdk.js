@@ -198,7 +198,7 @@ function describeParams(script, overrides = {}) {
 const SCRIPT_HIDDEN = new Set(["player", "core", "owner", "queryEngine", "adminEngine"]);
 // What a script's `sdk` shows: the four groups and the static data. The SDK's own flat methods are the groups' implementation and
 // are not part of it; naming one says where it went.
-const SCRIPT_SHOWN = new Set(["read", "write", "queries", "actions", "data", "allowAnyPlayer"]);
+const SCRIPT_SHOWN = new Set(["client", "data", "allowAnyPlayer"]);
 let movedTo = null;
 const rawSdk = new WeakMap();
 // `llm`: the run's sdk.llm (ScriptLlm.PlayerSdk.js), given to a saved script only; a draft and execute_code have none.
@@ -210,7 +210,8 @@ function scriptView(sdk, { llm } = {}) {
       if (SCRIPT_HIDDEN.has(prop)) throw new Error(`sdk.${String(prop)} is not part of what a client sees: a script uses the sdk reads and clicks (docs/agents/bot-scripts.md)`);
       if (!SCRIPT_SHOWN.has(prop)) {
         movedTo ??= require("./Groups.PlayerSdk").flatNames(require("./Sdk.PlayerSdk").PlayerSDK, require("./PlayerActions.PlayerSdk").PlayerActions);
-        if (movedTo.has(prop)) throw new Error(`sdk.${prop} is sdk.${movedTo.get(prop)} now (sdk.read, sdk.write, sdk.queries, sdk.actions)`);
+        if (["read", "queries", "write", "actions"].includes(prop)) throw new Error(`sdk.${prop} is sdk.client.${prop} now (and static facts are sdk.data.*)`);
+        if (movedTo.has(prop)) throw new Error(`sdk.${prop} is sdk.${movedTo.get(prop)} now (sdk.client.read, sdk.client.write, sdk.client.queries, sdk.client.actions)`);
         if (prop === "admin" || prop === "plan") return Reflect.get(target, prop, target);
         return undefined;
       }
@@ -272,7 +273,7 @@ async function runScriptHere(script, { sdk, log, state, params = {}, lookup, dep
       // Outside a BotScripts host (a script on a player): the director's picks run here, in turn.
       let previous = null;
       while (!over()) {
-        await sdk.actions.checkpoint();
+        await sdk.client.actions.checkpoint();
         const pick = await script.next({ username, params: resolved, state, previous, nowMs: Date.now() });
         if (!pick?.script) return ctx.result;
         if (pick.script === script.id) fail(`${script.id} cannot play itself`);
@@ -284,15 +285,15 @@ async function runScriptHere(script, { sdk, log, state, params = {}, lookup, dep
     }
     if (script.style === "tick") {
       for (;;) {
-        await sdk.actions.checkpoint();
+        await sdk.client.actions.checkpoint();
         if (over()) return ctx.result;
         const result = await script.tick(ctx);
         if (result === "stop") return ctx.result;
-        await sdk.actions.waitForTicks(1);
+        await sdk.client.actions.waitForTicks(1);
       }
     }
     for (;;) {
-      await sdk.actions.checkpoint();
+      await sdk.client.actions.checkpoint();
       if (over()) return ctx.result;
       let ran = false;
       for (const task of script.tasks) {
@@ -303,7 +304,7 @@ async function runScriptHere(script, { sdk, log, state, params = {}, lookup, dep
         if (result === "stop") return ctx.result;
         break;
       }
-      if (!ran) await sdk.actions.waitForTicks(1);
+      if (!ran) await sdk.client.actions.waitForTicks(1);
     }
   } finally {
     try {

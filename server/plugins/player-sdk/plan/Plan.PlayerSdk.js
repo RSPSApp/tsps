@@ -82,6 +82,18 @@ function updatedPlan(current, changes = {}) {
     if (changes.trigger === null) delete plan.trigger;
     else plan.trigger = changes.trigger;
   }
+  if (changes.onKill !== undefined) {
+    if (changes.onKill === null) delete plan.onKill;
+    else plan.onKill = changes.onKill;
+  }
+  if (changes.noBotDrops !== undefined) {
+    if (changes.noBotDrops === null) delete plan.noBotDrops;
+    else plan.noBotDrops = changes.noBotDrops;
+  }
+  if (changes.onDeath !== undefined) {
+    if (changes.onDeath === null) delete plan.onDeath;
+    else plan.onDeath = changes.onDeath;
+  }
   return plan;
 }
 
@@ -111,6 +123,9 @@ function update(id, changes, { applyToRuns = false } = {}) {
     const values = Plans.resolveVariables(saved, Object.fromEntries(Object.entries(record.values ?? {}).filter(([name]) => specs[name])));
     const rows = Plans.expand(saved, values);
     const spec = record.trigger && saved.trigger ? triggerSpec(saved, undefined, undefined, values) : null;
+    record.onDeath = saved.onDeath ?? null;
+    record.onKill = saved.onKill ?? null;
+    record.noBotDrops = saved.noBotDrops ?? null;
     runs.push(Plans.applyRows(name, rows, {
       deployBots, removeBot: (bot) => need().removeBot(bot), setParams: (bot, params, replace) => need().setParams(bot, params, replace),
       play: (args) => need().play(args), unplay: (player) => need().unplay(player), setup: setUpPlayer,
@@ -132,7 +147,7 @@ function remove(id) {
 }
 
 /** The plan's rows with named players in the bots' places (one each), for deploy/preview `rows`. */
-const players = (id, names, variables, rows = null) => Plans.onPlayers(id, names, coerce(id, variables), rows);
+const players = (id, names, variables, rows = null, minutes = null) => Plans.onPlayers(id, names, coerce(id, variables), rows, minutes);
 
 /**
  * How a run waits for a trigger: { id, ask, question? }, or null for a run now. `trigger` is a trigger's
@@ -154,17 +169,19 @@ function triggerSpec(plan, trigger, ask, values = null) {
  * own unless told otherwise) the run, a copy named castle-wars_1, waits and logs nothing in until it
  * fires; "now" logs its bots in at once. Rows without a location log in at `location`; `players` run
  * the plan's rows instead of new bots (now); `rows` replace its rows for this run (their script
- * parameters as set in ::bots, say).
+ * parameters as set in ::bots, say); `minutes`, with `players`, is how long the run on them lasts (in place of the rows' own).
  */
-function deploy(id, { location, variables, players: names, rows, source = "plan", trigger, ask } = {}) {
+function deploy(id, { location, variables, players: names, rows, source = "plan", trigger, ask, minutes } = {}) {
   const values = coerce(id, variables);
   const named = names?.length > 0;
   if (named && trigger && trigger !== "now") fail("A trigger fills with new bots: run on players now");
+  // New bots stay for the plan's run: a time limit is only for players, refused rather than silently ignored.
+  if (minutes != null && !named) fail("minutes is for a run on players (players: [names]); bots stay for the run");
   const plan = Plans.chosen(Plans.get(id), named ? null : rows);
   const spec = named ? null : triggerSpec(plan, trigger, ask, Plans.resolveVariables(plan, values));
   return Plans.deploy(id, {
     location, source: spec ? "trigger" : source, variables: values, trigger: spec,
-    rows: named ? Plans.onPlayers(id, names, values, rows) : rows ?? null,
+    rows: named ? Plans.onPlayers(id, names, values, rows, minutes ?? null) : rows ?? null,
     deploy: deployBots,
     play: (args) => need().play(args),
     setup: setUpPlayer,
@@ -213,7 +230,7 @@ function saveRun(run, { id, name, description, category } = {}) {
   const plan = {
     id, name: name ?? id, description: description ?? (base.auto ? "" : base.description ?? ""),
     ...((category ?? base.category) ? { category: category ?? base.category } : {}),
-    ...(base.trigger ? { trigger: base.trigger } : {}), rows: record.rows.map(rowOf),
+    ...(base.trigger ? { trigger: base.trigger } : {}), ...(record.onDeath ? { onDeath: record.onDeath } : {}), ...(record.onKill ? { onKill: record.onKill } : {}), ...(record.noBotDrops !== null && record.noBotDrops !== undefined ? { noBotDrops: record.noBotDrops } : {}), rows: record.rows.map(rowOf),
   };
   return save(plan);
 }
@@ -346,8 +363,9 @@ const slug = (script) => String(script).toLowerCase().replace(/[^a-z0-9_-]+/g, "
  * each Pest Control lander, each Last Man Standing mode). Every login, every script started on a
  * player and every account setup is a plan's.
  */
-function run({ script, params = {}, count, at, location, players: names, setup, prefix, activity, trigger, ask, brain, source = "run", ...rest }) {
+function run({ script, params = {}, count, at, location, players: names, setup, prefix, activity, trigger, ask, brain, minutes, source = "run", ...rest }) {
   if (!script && !(names?.length && setup)) fail("Name a script (or players and a setup)");
+  if (minutes != null && !names?.length) fail("minutes is for a run on players (players: [names]); bots stay for the run");
   if (script && !need().scripts().has(script)) fail(`No script '${script}'`);
   const where = at ?? location;
   const waits = trigger && trigger !== "now" ? String(trigger) : null;
@@ -363,7 +381,7 @@ function run({ script, params = {}, count, at, location, players: names, setup, 
     const chosen = triggerRows({ script, trigger: waits, params, count, at: where, countSet: count !== undefined });
     rows = chosen.rows;
     own = { id: waits, ask: askOf(ask) ?? chosen.ask };
-  } else if (names?.length) rows.push({ script: script ?? "", players: names, params, ...(setup ? { setup } : {}), ...(brain ? { brain } : {}) });
+  } else if (names?.length) rows.push({ script: script ?? "", players: names, params, ...(setup ? { setup } : {}), ...(brain ? { brain } : {}), ...(minutes != null ? { minutes } : {}) });
   else {
     for (let left = Math.floor(Number(count ?? 1) || 0), at = 0; left > 0 && rows.length < Plans.MAX_ROWS; left -= ROW_MAX, at += ROW_MAX) {
       const given = rest.names?.slice(at, at + ROW_MAX);
@@ -489,7 +507,7 @@ function triggerDeps(S) {
 
 /** Once the world is up: running plans' kept rows stay full, and each run with a trigger runs it. */
 function start(S) {
-  const stopKeeper = Plans.startKeeper(S, { deployBots, removeBot: (name) => need().removeBot(name) });
+  const stopKeeper = Plans.startKeeper(S, { deployBots, removeBot: (name) => need().removeBot(name), unplay: (name) => need().unplay(name), setup: setUpPlayer, restore: (name) => need().restoreLoadout?.(name), restoreWait: (name, waiting) => need().restoreWait?.(name, waiting) });
   const stopTriggers = S.every(1, () => Triggers.tick(triggerDeps(S)));
   return () => {
     stopKeeper?.();

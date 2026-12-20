@@ -1,4 +1,5 @@
 import { fetchHubRelease, type ListingDetails } from "./hubRelease";
+import { storedProfilePrefix } from "../config/ConfigProfiles";
 import { readHubState } from "../config/ConfigManager";
 import { defaultConfigStorage } from "../config/ConfigStorage";
 import { Plugin, type PluginClass } from "./Plugin";
@@ -24,6 +25,7 @@ function listing(item: ListingDetails, load: () => Promise<PluginClass>): Plugin
             tags: item.tags,
             enabledByDefault: starterPlugins.get(item.id) ?? false,
         };
+        static hubId = item.id;
         static installedByDefault = starterPlugins.has(item.id);
         static hasConfig = item.hasConfig;
         static requiresRendererInit = item.id === "hd";
@@ -54,10 +56,11 @@ export async function prepareHubPlugins(): Promise<void> {
         return;
     }
     const storage = defaultConfigStorage();
+    const prefix = storedProfilePrefix(storage);
     await Promise.all(HUB_PLUGINS.map(async listing => {
         try {
             const key = listing.descriptor.configKey!;
-            const saved = readHubState(storage, key);
+            const saved = readHubState(storage, key, prefix);
             if (saved === undefined ? !listing.descriptor.enabledByDefault : saved !== "true") return;
             listing.implementation = await listing.load!();
             listing.config = listing.implementation.config;

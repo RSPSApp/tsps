@@ -2,6 +2,7 @@
 // sdk.llm (ScriptLlm.PlayerSdk.js): a saved script on a granted bot thinks with a model that acts only through the bot's own client
 // groups. Runs on test doubles: no network, no credential. Run: node --test tests/player-sdk-llm-script.test.cjs
 const assert = require("node:assert/strict");
+const { clientOf } = require("./helpers/client-fake.cjs");
 const { test, beforeEach } = require("node:test");
 const Llm = require("../plugins/player-sdk/plan/Llm.PlayerSdk");
 const { llmFor } = require("../plugins/player-sdk/ScriptLlm.PlayerSdk");
@@ -34,7 +35,7 @@ function botSdk({ online = () => true } = {}) {
       waitForTicks: spy("actions_waitForTicks", async () => true),
     }),
   };
-  return sdk;
+  return clientOf(sdk);
 }
 
 beforeEach(() => Llm.clear());
@@ -220,7 +221,7 @@ test("a tick script a bot runs at its turn gets the script view: no server playe
     tick: ({ sdk }) => {
       seen.llm = typeof sdk.llm?.ask;
       try { sdk.player; seen.player = "visible"; } catch { seen.player = "hidden"; }
-      seen.read = typeof sdk.read.getPlayer;
+      seen.read = typeof sdk.client.read.getPlayer;
       return "stop";
     },
   });
@@ -260,6 +261,7 @@ test("llm_chat never says a command, whatever the model's line becomes after the
     write: { say: (text) => said.push(text) },
     llm: { ask: async () => ({ status: "ok", text: replies.shift() ?? "" }) },
   };
+  clientOf(S);
   await assert.rejects(script.run({ sdk: S, params: { persona: "", pause: 1 }, log() {} }), /done/);
   for (const text of said) assert.ok(!asServer(text).startsWith(":"), `said ${JSON.stringify(text)}`);
   assert.ok(said.includes("hi there"), "an ordinary line is still said");
@@ -322,8 +324,8 @@ test("a grant replaced while the model answers discards that answer: nothing in 
 
 test("a grant revoked during one tool stops the next tool of the same answer", async () => {
   const sdk = botSdk();
-  const first = sdk.read.getPlayer;
-  sdk.read = Object.freeze({ ...sdk.read, getPlayer: (...args) => { const out = first(...args); Llm.revoke("Bot One"); return out; } });
+  const first = sdk.client.read.getPlayer;
+  sdk.client.read = Object.freeze({ ...sdk.client.read, getPlayer: (...args) => { const out = first(...args); Llm.revoke("Bot One"); return out; } });
   Llm.useProvider(Llm.testProvider(async () => ({ toolCalls: [{ name: "read_getPlayer", input: { args: [] } }, { name: "write_say", input: { args: ["hi"] } }] })));
   Llm.grant("Bot One", { limits: loose });
   const out = await llmFor("Bot One", sdk).run("look, then talk");
@@ -393,7 +395,7 @@ test("a saved parent keeps sdk.llm after a draft child returns; director and tic
   } });
   await Script.runScript(parent, { sdk: botSdk(), username: "Bot One", params: {}, lookup });
   const ticking = botSdk();
-  ticking.actions = Object.freeze({ ...ticking.actions, checkpoint: async () => {} });
+  ticking.client.actions = Object.freeze({ ...ticking.client.actions, checkpoint: async () => {} });
   await Script.runScript(director, { sdk: ticking, username: "Bot One", params: {}, lookup });
   assert.deepEqual(seen, [["parent after child", "function"], ["tick draft", "undefined"]]);
 });

@@ -22,7 +22,7 @@ The core's `ArceuusOfferings.BONE_XP` (Sinister Offering, Construction altars) i
 unchanged.
 
 Bots and the agent MCP see this file through the player SDK's skill catalogue
-(`sdk.read.skillMethods({ skill: "prayer" })`): a Bury row per bone, and from the same rows the Chaos
+(`sdk.data.server.skillMethods({ skill: "prayer" })`): a Bury row per bone, and from the same rows the Chaos
 altar offerings ([bone-altars.md](bone-altars.md)) and the Ectofuntus bonemeal chain
 ([ectofuntus.md](ectofuntus.md)). A bone or bonemeal added here appears there unchanged.
 

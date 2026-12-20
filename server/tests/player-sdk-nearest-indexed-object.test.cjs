@@ -1,5 +1,5 @@
 "use strict";
-// sdk.read.nearestIndexedObject says "anywhere (far regions too)", but it searched only 8 regions (512 tiles) round the player: from
+// sdk.client.queries.nearestIndexedObject says "anywhere (far regions too)", but it searched only 8 regions (512 tiles) round the player: from
 // Lumbridge the Gnome Stronghold course's first obstacle (Log balance, 23145, about 750 tiles away) was null, so a bot read the course
 // as having no start on the map (found live with the Living Player, 2026-12-18). Nearest within the 8 regions first (cheap, as before);
 // otherwise the nearest anywhere in the index.
@@ -34,13 +34,13 @@ test("nearestIndexedObject finds an indexed object beyond 8 regions (the Gnome c
   const before = ObjectIndex.objectIndex();
   t.after(() => ObjectIndex.setObjectIndex(before));
   const bot = await scenario(t, { at: [3222, 3218, 0] });
-  const self = bot.sdk.read.self();
+  const self = bot.sdk.client.read.self();
   ObjectIndex.setObjectIndex(fakeIndex([[2474, 3435]]));
-  assert.deepEqual(bot.sdk.read.nearestIndexedObject(self, [LOG_BALANCE], () => true), { x: 2474, y: 3435, z: 0 });
+  assert.deepEqual(bot.sdk.client.queries.nearestIndexedObject(self, [LOG_BALANCE], () => true), { x: 2474, y: 3435, z: 0 });
   // `accept` still filters, and an id the index lacks is still null.
-  assert.equal(bot.sdk.read.nearestIndexedObject(self, [LOG_BALANCE], () => false), null);
-  assert.equal(bot.sdk.read.nearestIndexedObject(self, [LOG_BALANCE + 1], () => true), null);
+  assert.equal(bot.sdk.client.queries.nearestIndexedObject(self, [LOG_BALANCE], () => false), null);
+  assert.equal(bot.sdk.client.queries.nearestIndexedObject(self, [LOG_BALANCE + 1], () => true), null);
   // One within 8 regions is still the answer, nearest first.
   ObjectIndex.setObjectIndex(fakeIndex([[2474, 3435], [3100, 3300]]));
-  assert.deepEqual(bot.sdk.read.nearestIndexedObject(self, [LOG_BALANCE], () => true), { x: 3100, y: 3300, z: 0 });
+  assert.deepEqual(bot.sdk.client.queries.nearestIndexedObject(self, [LOG_BALANCE], () => true), { x: 3100, y: 3300, z: 0 });
 });

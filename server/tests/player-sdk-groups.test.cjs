@@ -99,7 +99,7 @@ test("an action reaches the SDK only through the groups, never a flat method", (
     for (const match of body.matchAll(/\bthis\.sdk\.(\w+)/g)) {
       const member = match[1];
       if (Groups.GROUP_NAMES.includes(member)) continue;
-      if (["username", "core", "data", "allowAnyPlayer", "attribute", "setAttribute", "log", "state", "params", "execution"].includes(member)) continue;
+      if (["username", "core", "data", "client", "allowAnyPlayer", "attribute", "setAttribute", "log", "state", "params", "execution"].includes(member)) continue;
       if (flat.includes(member)) bad.push(`${name}: this.sdk.${member}`);
     }
   }
@@ -111,7 +111,7 @@ test("an action does not reach into another group's implementation: reads and qu
   for (const group of ["read", "queries"]) {
     for (const name of namesIn(group)) {
       const body = sdkBodies.get(name) ?? queryBodies.get(name) ?? "";
-      if (/\bthis\.sdk\.actions\.|new PlayerActions/.test(body)) bad.push(`${group}.${name}`);
+      if (/\bthis\.sdk\.(client\.)?actions\.|new PlayerActions/.test(body)) bad.push(`${group}.${name}`);
     }
   }
   assert.deepEqual(bad, []);
@@ -119,9 +119,9 @@ test("an action does not reach into another group's implementation: reads and qu
 
 test("the grouped sdk answers with the same functions as the flat class", () => {
   const sdk = Object.create(PlayerSDK.prototype);
-  for (const group of Groups.GROUP_NAMES) assert.equal(Object.isFrozen(sdk[group]), true, `${group} is frozen`);
-  assert.equal(typeof sdk.read.getInventory, "function");
-  assert.equal(typeof sdk.write.useItem, "function");
-  assert.equal(typeof sdk.queries.findPath, "function");
-  assert.equal(typeof sdk.actions.waitForTicks, "function");
+  for (const group of Groups.GROUP_NAMES) assert.equal(Object.isFrozen(sdk.client[group]), true, `${group} is frozen`);
+  assert.equal(typeof sdk.client.read.getInventory, "function");
+  assert.equal(typeof sdk.client.write.useItem, "function");
+  assert.equal(typeof sdk.client.queries.findPath, "function");
+  assert.equal(typeof sdk.client.actions.waitForTicks, "function");
 });

@@ -18,7 +18,7 @@ ever a plan or `sdk.plan`.
 **The agent MCP can run any plan, not just a solo one** (`bot_plan op run`: several bots, saved or minigame plans). Several bots often test better than one, so test with the plan that matches the real use.
 
 **The boundary** (guide: "Where does it go?"): a script (JS) is one player's reactive behaviour; a plan is JSON only (rows, variables, a trigger
-that `uses` `fill-areas` with `args`, a category), one file in `plugins/bots/plans`; `sdk.plan` runs plans; `sdk.read/write/queries/actions.*` are all scripts call. Never plan logic in a script, never JS beside a plan. Reuse or parameterise an existing script before writing
+that `uses` `fill-areas` with `args`, a category), one file in `plugins/bots/plans`; `sdk.plan` runs plans; `sdk.client.read/write/queries/actions.*` are all scripts call. Never plan logic in a script, never JS beside a plan. Reuse or parameterise an existing script before writing
 one; extend the SDK only when composing existing calls cannot do it, and only backward compatibly. When a plan cannot say what you need (about other bots), extend `sdk.plan` with a general optional argument other plans could use (old plan JSON unchanged without it, a test over a fake world), never a script.
 
 **Test the whole plan, not one bot at a time.** `bot_plan { op: "run", plan: { id, rows: [...], trigger? } }` runs a plan you write inline, saves
@@ -32,13 +32,13 @@ plan live as before. It shows in `list_scripts` with `draft: true`, is gone afte
 works, write it as a script file in `plugins/bots/bot-scripts` (a draft is a test vehicle, not a way to ship); `remove_script { id }` drops it.
 `execute_code` stays the direct probe on one player.
 
-The rule, short: a bot script uses only `sdk.read/write/queries/actions.*` (never `sdk.plan`, `sdk.admin`; `sdk.llm` when its plan grants a model), and it is the only
+The rule, short: a bot script uses only `sdk.client.read/write/queries/actions.*` (never `sdk.plan`, `sdk.admin`; `sdk.llm` when its plan grants a model), and it is the only
 place the bot's behaviour lives.
 
 **What the SDK is now (read before writing):**
-- **Four groups, no flat methods.** `sdk.read` (what the client was sent: packets, the cache and map), `sdk.queries` (rules over reads, routes), `sdk.write` (one client message), `sdk.actions` (clicks and waits composed). A flat call from a script (the old `getInventory` straight on `sdk`) throws "sdk.getInventory is sdk.read.getInventory now"; use the grouped name (`plugins/player-sdk/API.md`). Your own player: `sdk.read.self()`.
-- **A click is acted on at the player's turn, as a client's is.** Do not read the inventory or position back on the next line after a `sdk.write.*` click: use the `sdk.actions.*` result (`{ success, message }`), or wait (`sdk.actions.waitForTicks(1)`, `waitForCondition`) and then read.
-- **Routes use the client's map**: the scene the client was sent, the cache map beyond it. A door or gate a player must open, the bot must open too (`sdk.actions.walkTo` does it).
+- **Four groups, no flat methods.** `sdk.client.read` (what the client was sent: packets, the cache and map), `sdk.client.queries` (rules over reads, routes), `sdk.client.write` (one client message), `sdk.client.actions` (clicks and waits composed). A flat call from a script (the old `getInventory` straight on `sdk`) throws "sdk.getInventory is sdk.client.read.getInventory now"; use the grouped name (`plugins/player-sdk/API.md`). Your own player: `sdk.client.read.self()`.
+- **A click is acted on at the player's turn, as a client's is.** Do not read the inventory or position back on the next line after a `sdk.client.write.*` click: use the `sdk.client.actions.*` result (`{ success, message }`), or wait (`sdk.client.actions.waitForTicks(1)`, `waitForCondition`) and then read.
+- **Routes use the client's map**: the scene the client was sent, the cache map beyond it. A door or gate a player must open, the bot must open too (`sdk.client.actions.walkTo` does it).
 - **Bots live by the player rules**, no exceptions: run energy drains, NPCs aggress, overheal decays, ammunition is spent, the Wilderness teleport limit holds, a death follows the player rules (risk, skull, Protect Item). A setup must give what a player would need (food, stamina, ammo, levels); a script that relied on an old bot exemption fails now.
 - **A model is the plan's grant, asked by the script**: `sdk.llm.run/ask/choose` in a saved script on a bot its plan granted (`brain`); absent in a draft and in `execute_code`, so test a model-using script as a file (`llm_chat_solo` is the example). Do not add a brain, hook, bot check, bot spawn or bot exemption to
 the content the bot plays (minigame, quest, skill); the bot enters and plays it like a player. If
@@ -121,7 +121,7 @@ A long fight or loop is not a blocking call. Verified live over the agent MCP:
 Setup notes: list a non-stackable item once per slot (`["Shark", "Shark", ...]`; an amount above 1 on one
 fails with "does not stack"); a stackable takes its amount in every form (`["Dragon arrow", 3000]`,
 `{ item, amount }`, `ensure`, and under `equipment` for worn ammo). In `execute_code`, `sdk.admin.setup(target, setup)`
-takes a handle (`sdk.read.self()`) or an online player's name, and it does not throw: it returns
+takes a handle (`sdk.client.read.self()`) or an online player's name, and it does not throw: it returns
 `{ ok, applied }` or `{ ok: false, error }`, so read `ok` (a setup that failed changes nothing and says nothing
 otherwise). `appearance: { gender, kits, colors }` changes the character's looks (the base body parts, not
 worn items). `godmode` in a setup is for testing only; a test that must prove a script survives sets every mode to false.
@@ -135,7 +135,7 @@ Learned on a full trip (Wilderness, bank, travel, a fight; `BrutalBlackDragonsSc
 several, and a fight never lets the player stand idle.
 
 - **Check the effect, not the call.** After a click, wait for what it should change (`waitForCondition` on the position, the
-  inventory, a varbit, the bank being open) with a timeout, then read. Never read on the next line after a `sdk.write.*`.
+  inventory, a varbit, the bank being open) with a timeout, then read. Never read on the next line after a `sdk.client.write.*`.
 - **Every action gets retry, then recovery.** Retry a failed click a few times (dismiss a blocking interface with
   `actions.dismissBlockingUI` between tries), then do something else (bank, leave, skip that drop for a while) or stop with a
   message saying what is missing. A task that can fail for ever stops every task below it.
@@ -172,7 +172,7 @@ and ["When a bot script goes wrong"](../../../server/docs/agents/bot-scripts.md#
   up, or use another entry.
 - Random behaviour makes tests flaky: assert sets of acceptable outcomes.
 - Reading state right after a click: it has not happened yet (the click is acted on at the turn). Use the action's result or wait a tick.
-- A `::` line typed with `sdk.write.say` runs as a command with the account's rights, as a client's does; a model's text can never start with `:` (refused at the tools boundary).
+- A `::` line typed with `sdk.client.write.say` runs as a command with the account's rights, as a client's does; a model's text can never start with `:` (refused at the tools boundary).
 - `sdk.llm` is `undefined` in `execute_code` and a draft: that is by design, not a missing grant.
 
 ## Before you push
@@ -190,7 +190,7 @@ and say in the PR which MCP calls you ran and what you saw.
 
 ## The flow, step by step
 
-1. `execute_code { player, code, params }` on a test player (body gets `sdk, log, params, state`; `sdk.read`, `sdk.queries`, `sdk.write`, `sdk.actions`); check `status`, `result`, `logs`, and each action's `success`.
+1. `execute_code { player, code, params }` on a test player (body gets `sdk, log, params, state`; `sdk.client.read`, `sdk.client.queries`, `sdk.client.write`, `sdk.client.actions`); check `status`, `result`, `logs`, and each action's `success`.
 2. Watch it in the client: it must act as a player would.
 3. `define_script { id, name, params, code }` as a draft; `list_scripts` shows `draft: true`.
 4. `bot_plan { op: "run", plan: { id, rows: [{ script, count, location, setup }] } }`; `observe { player }` per bot; `bot_plan { op: "stop_all" }`.
@@ -198,3 +198,5 @@ and say in the PR which MCP calls you ran and what you saw.
 6. `yarn test:player-sdk` from `server/` (it builds, then runs `player-sdk-api.cjs --check`, the audit, the coverage report and the player SDK, bot, plan and PvP tests, four files at a time; every step exits nonzero on a failure).
 
 Full version with a worked chop-and-drop script and the namespace rules: `server/docs/agents/bot-scripts.md` ("Building a bot with the agent MCP: the flow") and `server/docs/player-sdk.md` ("The namespaces: what is and is not allowed").
+
+- **No gameplay logic in the host or a script:** give items, regear or restock through the plan (`bot_plan` `setup`, a trigger, `onDeath`, `onKill`), never from the script or the bots host; `tests/bot-host-allowlist.test.cjs` fails otherwise.

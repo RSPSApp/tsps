@@ -281,6 +281,9 @@ module.exports = function createOpening(api, ctx) {
     guardian.setFlag?.("combat:unfreezable");
     guardian.setMaxHitpoints?.(GUARDIAN.shieldMax);
     guardian.setHitpoints?.(GUARDIAN.shieldMax);
+    // rsprox 1703 (revision 226) [1035-1203]: x1.00 combat and Hitpoints XP in both forms, through
+    // every swap, where the formula on the body's 200 hitpoints gives 2.5%.
+    guardian.setCombatXpMultiplier?.(1);
     const cycle = api.core.World.getProcessCycle?.() ?? 0;
     guardian.__dt2Guardian = {
       shielded: true, bodyHp: GUARDIAN.bodyMax, lastDamage: cycle, nextAttack: cycle + GUARDIAN.attackTicks,

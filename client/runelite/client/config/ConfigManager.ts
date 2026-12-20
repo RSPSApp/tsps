@@ -7,19 +7,16 @@ import {
     isConfigGroupDescriptor,
 } from "./ConfigItem";
 import { type ConfigStorage, defaultConfigStorage } from "./ConfigStorage";
+import { CONFIG_PREFIX, ConfigProfiles, storedProfilePrefix } from "./ConfigProfiles";
 import { FontType } from "./FontType";
 import { Keybind, keybindLike } from "./Keybind";
 
-export const CONFIG_PREFIX = "rl.config.";
+export { CONFIG_PREFIX };
 export const HUB_STATE_GROUP = "pluginHub";
 
-function keyPath(group: string, key: string): string {
-    return `${CONFIG_PREFIX}${group}.${key}`;
-}
-
 // A new hub choice always wins, including an explicit removal.
-export function readHubState(storage: ConfigStorage, key: string): string | undefined {
-    const saved = storage.getItem(keyPath(HUB_STATE_GROUP, key)) ?? storage.getItem(keyPath("runelite", key));
+export function readHubState(storage: ConfigStorage, key: string, prefix = storedProfilePrefix(storage)): string | undefined {
+    const saved = storage.getItem(prefix + HUB_STATE_GROUP + "." + key) ?? storage.getItem(prefix + "runelite." + key);
     return saved === "true" || saved === "false" || saved === "removed" ? saved : undefined;
 }
 
@@ -87,10 +84,11 @@ export function parseConfigValue(item: ConfigItemDef, raw: string | null | undef
 
 /**
  * RuneLite-shaped configuration: values live in localStorage one key per item
- * under `rl.config.<group>.<key>`, are serialised to strings, and changes post
+ * under the active profile prefix, are serialised to strings, and changes post
  * `ConfigChanged`.
  */
 export class ConfigManager {
+    readonly profiles: ConfigProfiles;
     private readonly descriptors = new Map<string, ConfigGroupDescriptor>();
     private readonly accessors = new Map<ConfigGroupDescriptor, ConfigOf<ConfigGroupDescriptor>>();
     private readonly listeners = new Set<(event: ConfigChanged) => void>();
@@ -102,10 +100,11 @@ export class ConfigManager {
         private readonly events?: EventBus,
         private readonly storage: ConfigStorage = defaultConfigStorage(),
     ) {
+        this.profiles = new ConfigProfiles(storage);
         if (typeof window !== "undefined" && typeof window.addEventListener === "function") {
             this.storageEventHandler = (event) => {
-                if (!event.key || !event.key.startsWith(CONFIG_PREFIX)) return;
-                const [group, ...rest] = event.key.slice(CONFIG_PREFIX.length).split(".");
+                if (!event.key || !event.key.startsWith(this.profiles.prefix)) return;
+                const [group, ...rest] = event.key.slice(this.profiles.prefix.length).split(".");
                 const changed = new ConfigChanged(group, rest.join("."), event.oldValue ?? undefined, event.newValue ?? undefined);
                 this.fromOtherTabs.add(changed);
                 this.emit(changed);
@@ -146,12 +145,23 @@ export class ConfigManager {
         return config;
     }
 
+    switchProfile(id: string): void {
+        const before = this.profiles.settings(this.profiles.active);
+        const after = this.profiles.settings(id);
+        this.profiles.select(id);
+        for (const key of new Set([...before.keys(), ...after.keys()])) {
+            if (before.get(key) === after.get(key)) continue;
+            const dot = key.indexOf(".");
+            this.emit(new ConfigChanged(key.slice(0, dot), key.slice(dot + 1), before.get(key), after.get(key)));
+        }
+    }
+
     getHubState(key: string): string | undefined {
-        return readHubState(this.storage, key);
+        return readHubState(this.storage, key, this.profiles.prefix);
     }
 
     getConfiguration(group: string, key: string): string | undefined {
-        const raw = this.storage.getItem(keyPath(group, key));
+        const raw = this.storage.getItem(this.profiles.prefix + group + "." + key);
         return raw === null ? undefined : raw;
     }
 
@@ -160,7 +170,7 @@ export class ConfigManager {
         if (previous === undefined && value === undefined) return;
         const serialized = String(value);
         if (previous === serialized) return;
-        this.storage.setItem(keyPath(group, key), serialized);
+        this.storage.setItem(this.profiles.prefix + group + "." + key, serialized);
         this.emit(new ConfigChanged(group, key, previous, serialized));
     }
 
@@ -190,7 +200,7 @@ export class ConfigManager {
     unsetConfiguration(group: string, key: string): void {
         const previous = this.getConfiguration(group, key);
         if (previous === undefined) return;
-        this.storage.removeItem(keyPath(group, key));
+        this.storage.removeItem(this.profiles.prefix + group + "." + key);
         this.emit(new ConfigChanged(group, key, previous, undefined));
     }
 
@@ -199,14 +209,14 @@ export class ConfigManager {
         const keys: string[] = [];
         for (let i = 0; i < this.storage.length; i++) {
             const key = this.storage.key(i);
-            if (key?.startsWith(CONFIG_PREFIX + prefix)) keys.push(key.slice(CONFIG_PREFIX.length));
+            if (key?.startsWith(this.profiles.prefix + prefix)) keys.push(key.slice(this.profiles.prefix.length));
         }
         return keys;
     }
 
     /** Legacy keys were JSON blobs; migration flags keep the shim one-shot. */
     isMigrated(name: string): boolean {
-        return this.storage.getItem(`${CONFIG_PREFIX}migrated.${name}`) === "true";
+        return this.profiles.prefix !== CONFIG_PREFIX || this.storage.getItem(`${CONFIG_PREFIX}migrated.${name}`) === "true";
     }
 
     markMigrated(name: string): void {

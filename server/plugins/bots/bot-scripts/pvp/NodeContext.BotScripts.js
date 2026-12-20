@@ -16,15 +16,15 @@ function resolveBotNodeContext(context, botStatesByName, options = {}) {
   let cached = context?.__resolvedBotNodeContext;
   if (!cached || cached.player !== player) {
     const S = server();
-    const username = S.read.name(player);
+    const username = S.client.read.name(player);
     const state = username ? botStatesByName.get(username) : null;
     cached = {
       player,
       username,
       state,
-      isRegistered: S.read.online(player),
-      isBusy: S.read.busy(player),
-      inCombat: !!(S.read.target(player) || S.read.attacker(player)),
+      isRegistered: S.client.read.online(player),
+      isBusy: S.client.read.busy(player),
+      inCombat: !!(S.client.read.target(player) || S.client.read.attacker(player)),
       hasTraversalTransition: !!state?.awaitingDitchTransition,
       nowMs: Number.isFinite(context?.nowMs) ? context.nowMs : Date.now(),
     };

@@ -1482,6 +1482,7 @@ module.exports = {
   PICKAXES_DESC,
   ROCKS,
   ESSENCE_ROCKS,
+  PURE_ESSENCE_LEVEL,
   ORE_VEINS,
   findBestPickaxe,
   FIRST_ROLL_DELAY_TICKS,

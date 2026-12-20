@@ -25,9 +25,9 @@ test("npcClusters builds the NPC index once, not on every call", async (t) => {
   const spawns = countCalls(t, bot.core.NpcSpawnDefinition, "all");
   const { result } = await bot.run(async (sdk) => {
     const at = { x: 3229, y: 3203, z: 0 };
-    const first = sdk.read.npcClusters("names", ["man"], at);
-    const again = sdk.read.npcClusters("names", ["man"], at);
-    for (let i = 0; i < 5; i++) sdk.read.npcClusters("names", ["man"], at);
+    const first = sdk.data.server.npcClusters("names", ["man"], at);
+    const again = sdk.data.server.npcClusters("names", ["man"], at);
+    for (let i = 0; i < 5; i++) sdk.data.server.npcClusters("names", ["man"], at);
     return { first: first.length, again: again.length };
   }, { maxTicks: 5 });
   assert.equal(result.again, result.first, "the same answer from the cached index");
@@ -40,8 +40,8 @@ test("npcClusters follows NPCs a plugin spawns, moves and removes after the firs
   const spawned = [];
   t.after(() => { for (const npc of spawned) if (npc?.isRegistered?.()) PM.removeNpc(npc); });
   const crabs = async () => (await bot.run(async (sdk) => {
-    await sdk.actions.waitForTicks(2);
-    return sdk.read.npcClusters("names", ["gemstone crab"], { x: 1300, y: 3100, z: 0 }).map((c) => [c.x, c.y]);
+    await sdk.client.actions.waitForTicks(2);
+    return sdk.data.server.npcClusters("names", ["gemstone crab"], { x: 1300, y: 3100, z: 0 }).map((c) => [c.x, c.y]);
   }, { maxTicks: 10 })).result;
   const before = await crabs();
   const first = PM.spawnNpc({ id: 14779, x: 1300, y: 3090, z: 0, wanderRadius: 0 }, "ReadCostTest");
@@ -61,9 +61,9 @@ test("getNearbyNpcs reads no map objects; getNearbyLocs still does", async (t) =
   const mapObjects = bot.core.MapObjects.mapObjects;
   const lookups = countCalls(t, mapObjects, "get");
   const { result } = await bot.run(async (sdk) => {
-    const npcs = sdk.read.getNearbyNpcs({ radius: 10 });
+    const npcs = sdk.client.read.getNearbyNpcs({ radius: 10 });
     const afterNpcs = lookups.calls;
-    const locs = sdk.read.getNearbyLocs({ radius: 10 });
+    const locs = sdk.client.read.getNearbyLocs({ radius: 10 });
     return { npcs: Array.isArray(npcs), afterNpcs, afterLocs: lookups.calls, locs: locs.length };
   }, { maxTicks: 5 });
   assert.equal(result.npcs, true);

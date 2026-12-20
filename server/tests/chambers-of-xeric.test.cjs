@@ -691,6 +691,7 @@ test('a Challenge Mode raid loads every room without errors', () => {
   ticks(8);
   assert.equal(ice.stage, 'fighting');
   assert.equal(demon.getNpcTransformationId(), 7585);
+  assert.equal(demon.getCombatXpMultiplier(), 1.075, 'Wiki, Ice demon: +7.5% in Challenge Mode');
   // Its third comes off the rolled hitsplat, before the hitpoints cap: at 2 hitpoints a ranged hit of
   // 30 still kills (taken off after the cap, 2 / 3 was 0 and the demon couldn't die).
   const { CombatType } = PluginManager.getCoreApi();
@@ -743,6 +744,82 @@ test('a Challenge Mode raid loads every room without errors', () => {
   assert.equal(raid.olmRoom.totalPhases, 3, 'solo: three claw phases, then the final stand');
   assert.equal(raid.roomAt(raid.map.olmTile(3232, 5734)), raid.olmRoom);
   for (let i = 0; i < 20; i++) raid.tick();
+  raid.destroy();
+  Parties.clear();
+});
+
+/** A solo raid begun by a raider on 126 combat and 99 Hitpoints, who scales the monsters to their Wiki stats. */
+function maxedRaid(name, challenge) {
+  Parties.clear();
+  spawned.length = 0;
+  const leader = fakePlayer(name);
+  leader.level = 99;
+  const skills = leader.getSkillManager;
+  leader.getSkillManager = () => ({ ...skills(), getCombatLevel: () => 126 });
+  channelWith(name, leader);
+  Lobby.makeParty(leader);
+  if (challenge) {
+    Lobby.clickPartyButton({ player: leader, slot: 9 });
+  } else {
+    Lobby.clickPartyButton({ player: leader, slot: 10 });
+    leader.prompts.at(-1).args[5]();
+  }
+  leader.setAttribute(Shared.ATTR.WARNED, true);
+  Lobby.enterChambers({ player: leader });
+  const raid = Parties.partyOf(leader).raid;
+  ticks(5);
+  RaidUnit.startRaid({ player: leader });
+  leader.prompts.at(-1).args[1]();
+  assert.equal(raid.challenge, challenge);
+  assert.deepEqual([raid.scaling.maxCombat, raid.scaling.maxHitpoints], [126, 99]);
+  return { leader, raid };
+}
+
+test('the Vanguards give the Wiki\'s combat XP bonus for each form in both modes, through their shuffles', () => {
+  // Wiki (Vanguard, revision 15402259), at the stats a maxed raider scales them to: melee 7.5% and
+  // 12.5% in Challenge Mode, ranged 5% and 7.5%, magic 27.5% and 40%.
+  const WIKI = { false: { 7527: 1.075, 7528: 1.05, 7529: 1.275 }, true: { 7527: 1.125, 7528: 1.075, 7529: 1.4 } };
+  for (const challenge of [false, true]) {
+    const { leader, raid } = maxedRaid(challenge ? 'VanguardsCm' : 'Vanguards', challenge);
+    const room = raid.rooms.find((candidate) => candidate.key === 'VANGUARD');
+    assert.equal(room.vanguards.length, 3);
+    for (const npc of room.vanguards) npc.isRegistered = () => true;
+    leader.moveTo(room.vanguards[0].getLocation().clone());
+    ticks(1);
+    assert.equal(room.stage, 'rising', 'a raider beside them wakes them');
+    // rsprox captures: they take their roles 5 ticks after stirring.
+    ticks(5);
+    assert.equal(room.stage, 'fighting');
+    const check = (when) => {
+      for (const npc of room.vanguards) {
+        assert.equal(npc.getCombatXpMultiplier(), WIKI[challenge][npc.__coxForm], `${npc.__coxForm}, ${challenge ? 'Challenge Mode' : 'Normal'}, ${when}`);
+      }
+    };
+    assert.deepEqual(room.vanguards.map((npc) => npc.getNpcTransformationId()).sort(), [7527, 7528, 7529]);
+    check('risen');
+    room.shuffle();
+    assert.ok(room.vanguards.every((npc) => npc.getNpcTransformationId() === 7526), 'in their shells');
+    // They stand up 9-13 ticks later.
+    ticks(13);
+    assert.equal(room.stage, 'fighting');
+    assert.deepEqual(room.vanguards.map((npc) => npc.getNpcTransformationId()).sort(), [7527, 7528, 7529]);
+    check('after a shuffle');
+    raid.destroy();
+    Parties.clear();
+  }
+});
+
+test('the Ice demon of a Normal raid gives the formula\'s 2.5% (Wiki, Ice demon: Normal mode)', () => {
+  const { raid } = maxedRaid('IceNormal', false);
+  const ice = raid.rooms.find((room) => room.key === 'ICE_DEMON');
+  const demon = spawned.find((npc) => npc.getId() === 7584);
+  demon.isRegistered = () => true;
+  ice.stormLeft = 50;
+  ice.tick();
+  ticks(8);
+  assert.equal(ice.stage, 'fighting');
+  assert.equal(demon.getNpcTransformationId(), 7585);
+  assert.equal(demon.getCombatXpMultiplier(), 1.025);
   raid.destroy();
   Parties.clear();
 });

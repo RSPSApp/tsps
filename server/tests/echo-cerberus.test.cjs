@@ -140,6 +140,7 @@ test("she sits until the player is past the fire wall, checked from 12 ticks and
   run(fight, 2);
   assert.equal(rows("seq").length, 0, "no check between the 4-tick checks");
   run(fight, 1);
+  assert.equal(ids.seqs.wake, base.CacheDefinitions.getSeqId("cerberus_idle_to_stand"));
   assert.deepEqual(rows("seq").map((row) => [row.value, row.tick]), [[ids.seqs.wake, 16]]);
   run(fight, 3);
   assert.equal(npc.transform, Common.ids.npcs.attacking);
@@ -173,12 +174,14 @@ test("magic: no animation, the hellfire ball from her magic head, its hit and im
   const shot = rows("projectile")[0].value;
   // From her magic head, south-west + (4, 0), to the player 4 tiles away: 60 + 30 a tile.
   assert.deepEqual([shot.from, shot.to, shot.delay, shot.endCycle, shot.angle, shot.progress], [[1306, 1312], [1304, 1308], 60, 180, 16, 32]);
-  assert.equal(rows("seq").filter((row) => row.tick === 16).length, 0, "no animation");
+  assert.equal(rows("seq").filter((row) => row.tick === 16).length, 0, "no animation, as recorded; the normal fire breath is not played");
   assert.deepEqual({ ...rows("hit")[0].value }, { type: "MAGIC", delay: 6 });
   assert.deepEqual(rows("player-graphic")[0].value, { id: ids.spotanims.magicHit, delay: 180 });
 });
 
 test("ranged and the bite: the bone ball with her ranged animation, the bite landing at once from any distance", () => {
+  assert.equal(ids.seqs.ranged, base.CacheDefinitions.getSeqId("cerberus_attack_range"));
+  assert.equal(ids.seqs.melee, base.CacheDefinitions.getSeqId("cerberus_bite"));
   const { fight } = scene({ playerAt: [1308, 1313] });
   run(fight, 82);
   const ranged = log.find((row) => row.kind === "projectile" && row.value.id === ids.spotanims.ranged);

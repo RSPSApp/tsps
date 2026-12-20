@@ -4,12 +4,25 @@ import { RawData, WebSocket } from "ws";
 
 export const MAX_GAME_MESSAGE_BYTES = 64 * 1024;
 
+const LOOPBACK = ["127.0.0.1", "::1", "::ffff:127.0.0.1"];
+
 export type BinaryChannelKind = "websocket" | "webrtc" | "tcp" | "headless";
 
 export interface BinaryChannel {
   readonly kind: BinaryChannelKind;
   readonly binaryTransport: true;
   readonly remoteAddress: string;
+  /**
+   * Where its packets come from, when that isn't `remoteAddress`: a relayed WebRTC connection's
+   * relay. It names no player, but the limit on wrong passwords counts by it (LoginLimiter).
+   */
+  readonly sourceAddress?: string;
+  /**
+   * Whether many players come from its address, so it names none of them: a TURN relay, a proxy
+   * on another host, the browser host or a headless client. The limit on wrong passwords then
+   * counts per account rather than per address (LoginLimiter.sharedAddressKey).
+   */
+  readonly sharedAddress?: boolean;
   readonly bufferedAmount?: number;
   readonly readyState?: number;
   send(payload: Buffer): void;
@@ -27,12 +40,23 @@ export class WebSocketBinaryChannel implements BinaryChannel {
   constructor(private readonly socket: WebSocket, private readonly request?: IncomingMessage) {}
 
   public get remoteAddress(): string {
-    const address = this.request?.socket.remoteAddress ?? (this.socket as any)?._socket?.remoteAddress ?? "";
+    const address = this.socketAddress;
     const realIp = this.request?.headers["x-real-ip"];
     // nginx overwrites this header; only a local proxy may supply player identity.
-    if (["127.0.0.1", "::1", "::ffff:127.0.0.1"].includes(address)
-      && typeof realIp === "string" && isIP(realIp)) return realIp;
+    if (LOOPBACK.includes(address) && typeof realIp === "string" && isIP(realIp)) return realIp;
     return address;
+  }
+
+  /**
+   * A proxy on another host (the RuneLite gateway run elsewhere) names its player in X-Real-IP,
+   * which isn't trusted from there, so every player behind it comes from the proxy's address.
+   */
+  public get sharedAddress(): boolean {
+    return !LOOPBACK.includes(this.socketAddress) && this.request?.headers["x-real-ip"] !== undefined;
+  }
+
+  private get socketAddress(): string {
+    return this.request?.socket.remoteAddress ?? (this.socket as any)?._socket?.remoteAddress ?? "";
   }
 
   public get bufferedAmount(): number {
@@ -116,6 +140,8 @@ export class HeadlessBinaryChannel implements BinaryChannel {
   public readonly kind = "headless" as const;
   public readonly binaryTransport = true as const;
   public readonly remoteAddress = "headless";
+  /** Every headless client (the agent MCP's logins) has this one address. */
+  public readonly sharedAddress = true;
   private open = true;
   private readonly closeHandlers: Array<() => void> = [];
 

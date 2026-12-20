@@ -11,12 +11,13 @@ const OP = Object.freeze({
   WIDGET_SET_TEXT: 105, WIDGET_SET_HIDDEN: 106, WIDGET_SET_ITEM: 107, WIDGET_SET_NPC_HEAD: 108, WIDGET_SET_FLAGS_RANGE: 109,
   WIDGET_RUN_SCRIPT: 110, WIDGET_SET_FLAGS: 111, WIDGET_SET_FLAGS_RANGE_V2: 112, WIDGET_SET_ANGLE: 113, WIDGET_SET_ANIMATION: 114,
   WIDGET_SET_PLAYER_HEAD: 115, WIDGET_SET_ROTATE_SPEED: 116, WIDGET_SET_MODEL: 117, WIDGET_SET_POSITION: 118, WIDGET_SET_COLOUR: 119,
-  HIDE_NPC_OPS: 148, HIDE_OBJ_OPS: 149, RUN_CLIENT_SCRIPT: 170, WIDGET_SET_ACTIONS: 171,
+  TRIGGER_ONDIALOGABORT: 123, HIDE_NPC_OPS: 148, HIDE_OBJ_OPS: 149, RUN_CLIENT_SCRIPT: 170, WIDGET_SET_ACTIONS: 171,
   SHOP_OPEN: 150, SHOP_CLOSE: 152, TRADE_OPEN: 155, TRADE_UPDATE: 156, TRADE_CLOSE: 157,
+  PLUGIN_MESSAGE: 6, // a client plugin's channel: only the Quest Helper's is read (ClientQuestHelper.PlayerSdk.js)
 });
 
 // Packets with a length prefix: 1 byte (-1) or 2 bytes (-2); every other widget packet has a fixed length.
-const VARIABLE = new Map([[OP.INVENTORY_SLOT, 1], [OP.WIDGET_OPEN_SUB, 2], [OP.WIDGET_SET_TEXT, 2], [OP.WIDGET_RUN_SCRIPT, 2], [OP.RUN_CLIENT_SCRIPT, 2], [OP.WIDGET_SET_ACTIONS, 2], [OP.SHOP_OPEN, 2], [OP.TRADE_OPEN, 2], [OP.TRADE_UPDATE, 2], [OP.TRADE_CLOSE, 1]]);
+const VARIABLE = new Map([[OP.INVENTORY_SLOT, 1], [OP.WIDGET_OPEN_SUB, 2], [OP.WIDGET_SET_TEXT, 2], [OP.WIDGET_RUN_SCRIPT, 2], [OP.RUN_CLIENT_SCRIPT, 2], [OP.WIDGET_SET_ACTIONS, 2], [OP.SHOP_OPEN, 2], [OP.TRADE_OPEN, 2], [OP.TRADE_UPDATE, 2], [OP.TRADE_CLOSE, 1], [OP.PLUGIN_MESSAGE, 2]]);
 
 const MAX_SCRIPTS = 50;
 
@@ -92,6 +93,7 @@ function apply(state, frame, tick = 0) {
   const at = 1 + (prefix ?? 0);
   const p = frame.subarray(at);
   switch (opcode) {
+    case OP.TRIGGER_ONDIALOGABORT: state.prompt = null; break;
     case OP.WIDGET_OPEN: widgets.opened.set(p.readUInt16BE(0), { modal: p[2] === 1 }); break;
     case OP.WIDGET_CLOSE: widgets.opened.delete(p.readUInt16BE(0)); clearGroup(widgets, state, p.readUInt16BE(0)); break;
     case OP.WIDGET_SET_ROOT: widgets.root = p.readUInt16BE(0); break;
@@ -181,6 +183,7 @@ function apply(state, frame, tick = 0) {
     case OP.TRADE_CLOSE: widgets.trade = null; break;
     case OP.HIDE_NPC_OPS: widgets.hideNpcOps = p[0] === 1; break;
     case OP.HIDE_OBJ_OPS: widgets.hideObjOps = p[0] === 1; break;
+    case OP.PLUGIN_MESSAGE: return require("./ClientQuestHelper.PlayerSdk").accept(state, p, tick);
     default: return false;
   }
   while (widgets.scripts.length > MAX_SCRIPTS) widgets.scripts.shift();

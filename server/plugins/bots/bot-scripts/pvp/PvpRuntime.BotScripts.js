@@ -1,7 +1,7 @@
 "use strict";
 
 // The PvP engine the pvp_fighter script runs on: one controller for every PvP bot, the reactions
-// to a kill (avenge a killed bot, jump the next target, restock after a kill) and the fight chatter.
+// to a kill (avenge a killed bot, jump the next target, eat and pray after a kill) and the fight chatter.
 // The bots plugin hands it the bots' states; everything else it reads through sdk.
 
 const { PvpController } = require("./PvpController.BotScripts");
@@ -53,12 +53,12 @@ function createPvpRuntime({ statesByName, entrySource, behaviorMode, config = {}
  */
 function pvpStateFor(S, player) {
   const runtime = pvpRuntime();
-  const name = S.read.name(player);
+  const name = S.client.read.name(player);
   const known = runtime.statesByName.get(name);
   if (known) return { state: known, adopted: false };
   const { createInitialState } = require("../BotState.BotScripts");
   const mode = runtime.controller.behaviorMode;
-  const state = createInitialState(S.read.location(player), mode);
+  const state = createInitialState(S.client.read.location(player), mode);
   state.mode = mode.PVP;
   state.autonomy.allowedAutonomousModes = [mode.PVP];
   state.pvp.phase = "seeking";
@@ -76,7 +76,7 @@ function releasePvpState(name, state) {
 /** A bot killed another bot: it restocks before its next fight. */
 function markReplenish({ killer, victim }, S) {
   if (!killer || !victim || !Briefing.isBot(S, killer) || !Briefing.isBot(S, victim)) return;
-  const state = pvpRuntime().statesByName.get(S.read.name(killer));
+  const state = pvpRuntime().statesByName.get(S.client.read.name(killer));
   if (state?.pvp) state.pvp.replenishAfterKillPending = true;
 }
 

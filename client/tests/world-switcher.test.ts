@@ -327,6 +327,11 @@ function harness(servers = fiveWorlds(), current: any = onNewYork) {
 (async () => {
     {
         const h = harness();
+        const hidden = harness(fiveWorlds(), { ...onNewYork, hideWorldList: true });
+        hidden.switcher.open();
+        hidden.switcher.handleAction({ widget: { uid: LOGOUT_WORLD_SWITCHER_UID }, option: "World Switcher" });
+        assert.deepEqual(hidden.taken(), []);
+        assert.equal(hidden.switcher.handleAction({ widget: { uid: (182 << 16) | 8 }, option: "Logout" }), false);
         // Other interfaces' buttons are not ours.
         assert.equal(h.switcher.handleAction({ widget: { uid: (182 << 16) | 8, groupId: 182, fileId: 8 }, option: "Logout" }), false);
         assert.equal(h.switcher.handleAction({ widget: { uid: (161 << 16) | 46, groupId: 161, fileId: 46 }, option: "Logout" }), false);
@@ -523,6 +528,24 @@ function harness(servers = fiveWorlds(), current: any = onNewYork) {
     require.extensions[".glsl"] = (module, file) => { module.exports = readFileSync(file, "utf8"); };
     for (const extension of [".png", ".jpg", ".webp"]) require.extensions[extension] = (module, file) => { module.exports = file; };
     const { OsrsClient } = await import("../game/OsrsClient");
+
+    {
+        quietly(() => widgets.getGroup(182));
+        const client: any = Object.create(OsrsClient.prototype);
+        client.loginState = { hideWorldList: true };
+        client.widgetManager = widgets;
+        const button = widgets.getWidgetByUid(LOGOUT_WORLD_SWITCHER_UID)!;
+        const text = widgets.getWidgetByUid((182 << 16) | 2)!;
+        const original = text.text;
+        client.updateWorldListButtons();
+        assert.equal(button.isHidden, true);
+        assert.doesNotMatch(text.text!, /switch worlds/i);
+        client.switchToServer(1, true);
+        client.loginState.hideWorldList = false;
+        client.updateWorldListButtons();
+        assert.equal(button.isHidden, false);
+        assert.equal(text.text, original);
+    }
 
     // Choosing a world, in the game (OsrsClient.switchToServer): while "World Switcher confirmation"
     // is on (All Settings row 347, varbit 4100 at 0) it asks first, in the chatbox as OSRS does;

@@ -123,7 +123,8 @@ test("a protected PvP hit pays XP on what it deals", (t) => {
   const before = attacker.getSkillManager().getExperience(core.Skill.RANGED);
   const dealt = landed(t, attacker, victim, {});
   assert.equal(dealt, 6, "Protect from Missiles takes 40% off a player's hit");
-  assert.equal(attacker.getSkillManager().getExperience(core.Skill.RANGED) - before, 24, "4 XP a damage dealt");
+  // 4 XP a damage dealt, with the Wiki's PvP bonus for a combat level 126 victim (Combat: +12.5%).
+  assert.equal(attacker.getSkillManager().getExperience(core.Skill.RANGED) - before, 27, "4.5 XP a damage dealt");
 });
 
 test("a hit with a protection share lets that share through the right prayer, read in the victim's turn like any other", (t) => {

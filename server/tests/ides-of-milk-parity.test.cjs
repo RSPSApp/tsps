@@ -186,7 +186,7 @@ test('bull release is private, uses the captured bull and cleans up pending or a
   h.tick(2); const arena = p.getArea();
   assert.ok(arena); assert.equal(h.npcs[0].id, N.BRUTUS);
   assert.equal(h.eventCounts.get('ides-of-milk:brutus-spawn') ?? 0, 0, 'quest kills are not combat achievement encounters');
-  assert.equal(h.npcs[0].getArea(), arena); assert.equal(h.npcs[0].xpMultiplier, 2); assert.equal(other.getArea(), null);
+  assert.equal(h.npcs[0].getArea(), arena); assert.equal(h.npcs[0].xpMultiplier, undefined, 'its +100% comes from npc-combat-xp-bonuses.json'); assert.equal(other.getArea(), null);
   assert.deepEqual(h.objects.map(object => object.getId()), [60762, 60761, 60764, 60765]);
   assert.ok(h.objects.every(object => object.getArea() === arena));
   const npc = h.npcs[0], method = new h.api.combat();

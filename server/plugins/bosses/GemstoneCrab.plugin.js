@@ -47,11 +47,12 @@ const SPOTS = [
 
 /**
  * Its lifetime in ticks: about ten minutes (Wiki); captured `hpbar_hud_basehp` values span
- * 903 (rev 242 `bb9afae5127f40459476c57b3b2572cf@2135`), 913 (rev 243 `e6a7fb89...@1419`),
- * 1028 (rev 241 `598f5cc8...@3105`), 1073, 1086, and 1098 (rev 243 `e6a7fb89...@9349`,
- * burrow `@10447`, message `@10451`).
+ * 902 (rev 243 `243/921619@8247`, burrow `@9149`), 903 (rev 242 `bb9afae5127f40459476c57b3b2572cf@2135`),
+ * 913 (rev 243 `e6a7fb89...@1419`), 1028 (rev 241 `598f5cc8...@3105`), 1073, 1086,
+ * 1098 (rev 243 `e6a7fb89...@9349`, burrow `@10447`), 1099 (rev 243 `243/923185@13904`),
+ * and 1100 (rev 241 `241/900135@3329`).
  */
-const LIFETIME_TICKS = [903, 1098];
+const LIFETIME_TICKS = [902, 1100];
 /**
  * After it burrows (as captured): 2 ticks to the announcement and the shell's blocking loc,
  * 4 to the shell and who may mine it, 8 to the HUD fading, and 29 to the next crab rising

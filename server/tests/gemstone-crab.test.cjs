@@ -172,16 +172,16 @@ test("the crab rises with its time as its hitpoints, burrows, leaves its shell a
   assert.deepEqual([crab.location.getX(), crab.location.getY()], SPOTS[state.spot].crab);
   assert.equal(crab.locked, true, "hits never lower its hitpoints");
   assert.equal(crab.scripted, true, "core combat doesn't move it or attack with it");
-  assert.equal(crab.max, 903, "its lifetime lower bound (captured rev 242 basehp=903)");
+  assert.equal(crab.max, 902, "its lifetime lower bound (captured rev 243 basehp=902)");
   assert.deepEqual(crab.bar, { id: 20, width: 120 });
   assert.equal(crab.xp, undefined, "its -12.5% comes from npc-combat-xp-bonuses.json, not the plugin");
   assert.deepEqual(crab.animations, [12481]);
   assert.deepEqual(crab.graphics, [3454], "it rises with vfx_crab_boss_death");
 
   tick();
-  assert.equal(crab.hitpoints, 902, "a tick of its time gone");
+  assert.equal(crab.hitpoints, 901, "a tick of its time gone");
   const firstSpot = state.spot;
-  for (let t = 0; t < 902; t++) tick();
+  for (let t = 0; t < 901; t++) tick();
   assert.deepEqual(crab.animations.slice(-1), [12482], "it burrows when its time is up");
   assert.deepEqual(crab.graphics.slice(-1), [3454]);
   assert.equal(crab.hitpoints, 1, "never 0, which would kill it (a death, drops, a respawn)");
@@ -365,12 +365,14 @@ test("the next mine is one draw among the others: a constant Math.random never l
   }
 });
 
-test("Mine 2 cave crawl lands at captured (1352, 3122), lifetime spans [903, 1098], and varp 4825 persists across save/load", (t) => {
+test("Mine 2 cave crawl lands at captured (1352, 3122), lifetime spans [902, 1100], and varp 4825 persists across save/load", (t) => {
   assert.deepEqual(SPOTS[1].exit, [1352, 3122], "Mine 2 exit matches rev 241/243 live captures");
   assert.equal(hooks.persisted.get("gemstone-crab:kills"), 0, "kill count attribute is registered for PlayerSave with default 0");
 
+  withRandom(0, () => spawnCrab());
+  assert.equal(state.crab.max, 902, "lifetime lower bound covers captured rev 243 basehp=902");
   withRandom(0.999999, () => spawnCrab());
-  assert.equal(state.crab.max, 1098, "lifetime upper bound covers captured rev 243 basehp=1098");
+  assert.equal(state.crab.max, 1100, "lifetime upper bound covers captured rev 241 basehp=1100");
 
   const { locate } = GemstoneCrab._test;
   state.spot = 1;

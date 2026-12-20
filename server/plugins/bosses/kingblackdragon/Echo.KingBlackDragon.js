@@ -96,11 +96,10 @@ function shot(session, projectileId, target) {
 
 function explosive(session, player) {
   const centre = tileOf(player);
-  const enraged = session.enraged;
   shot(session, PROJECTILE.dragon, player);
   later(FLIGHT.explosive, () => {
     if (!live(session)) return;
-    const tiles = xTiles(centre, enraged);
+    const tiles = xTiles(centre, session.enraged); // Wiki: the enrage changes breaths mid-flight
     for (const tile of tiles) ground(session, 131, tile);
     if (onTiles(player, tiles)) hurt(player, random(EXPLOSION_DAMAGE[0], EXPLOSION_DAMAGE[1]));
     hurtDragons(session, tiles);
@@ -109,13 +108,12 @@ function explosive(session, player) {
 
 function shock(session, player) {
   const centre = tileOf(player);
-  const enraged = session.enraged;
   shot(session, PROJECTILE.shock, player);
   later(FLIGHT.shock, () => {
     if (!live(session)) return;
     const tiles = crossTiles(centre);
     hurtDragons(session, tiles);
-    const ticks = enraged ? SHOCK_TICKS.enraged : SHOCK_TICKS.normal;
+    const ticks = session.enraged ? SHOCK_TICKS.enraged : SHOCK_TICKS.normal;
     for (let n = 0; n < ticks; n++) {
       later(n, () => {
         if (!live(session)) return;
@@ -142,10 +140,10 @@ function ice(session, player) {
 /** A glob that envenoms where it lands, then droplets on random tiles up to 4 away that envenom while stood on. */
 function toxic(session, player) {
   const centre = tileOf(player);
-  const count = session.enraged ? DROPLETS.enraged : DROPLETS.normal;
   shot(session, PROJECTILE.poison, player);
   later(FLIGHT.toxic, () => {
     if (!live(session)) return;
+    const count = session.enraged ? DROPLETS.enraged : DROPLETS.normal;
     ground(session, PROJECTILE.poison, centre);
     if (onTiles(player, [centre])) helpers.envenom(player);
     const droplets = [];

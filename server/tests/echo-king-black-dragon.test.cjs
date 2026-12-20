@@ -84,6 +84,23 @@ test("explosive dragonfire hurts the player who stays on the tile and misses one
   assert.deepEqual(mover.dealt, [], "moved off the X before it landed");
 });
 
+test("the enrage reaches breaths already in the air (Wiki: mid-flight)", () => {
+  const blast = fight();
+  blast.session.attack = "explosive";
+  Echo.start(blast.session, blast.npc, blast.player);
+  blast.player.setLocation(new core.Location(2272, 4692, 0)); // two tiles diagonal: inside the 5x5 X only
+  blast.session.enraged = true;
+  ticks(5);
+  assert.equal(blast.dealt.length, 1, "the enraged X, not the 3x3 the breath left with");
+  const shock = fight();
+  lent.drained.length = 0;
+  shock.session.attack = "shock";
+  Echo.start(shock.session, shock.npc, shock.player);
+  shock.session.enraged = true;
+  ticks(20);
+  assert.equal(lent.drained.length, 12, "the longer shock");
+});
+
 test("shocking breath drains 7 from every stat each tick the player stands in it, 3 ticks (12 enraged)", () => {
   const normal = fight();
   lent.drained.length = 0;

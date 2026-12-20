@@ -85,6 +85,10 @@ test('Echo KBD is the normal dragon in a private lair, configured once, cleaning
   assert.equal(events.filter(e=>e==='echo-boss:configure').length,2);
   hooks.death({npc:spawned[0]});hooks.death({npc:spawned[0]});
   assert.equal(events.filter(e=>e==='echo-boss:completed').length,1);
+  hooks.death({npc:{__kbdEchoSession:spawned[1].__kbdEchoSession}});
+  assert.equal(events.filter(e=>e==='echo-boss:completed').length,1,'an Echo black dragon of the brood dying does not complete the fight');
+  hooks.death({npc:spawned[1]});
+  assert.equal(events.filter(e=>e==='echo-boss:completed').length,2,'the King Black Dragon itself does');
   hooks.logout({player:a});hooks.logout({player:a});
   assert.equal(a.getCombat().cleared,true);
   assert.equal(spawned[0].getCombat().cleared,true);

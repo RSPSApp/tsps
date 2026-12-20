@@ -208,7 +208,7 @@ function endEcho(session) {
 
 function echoDeath({ npc }) {
   const session = npc?.__kbdEchoSession;
-  if (!session || session.ended || session.completed) return;
+  if (!session || session.ended || session.completed || npc !== session.npc) return; // the brood's deaths do not complete the fight
   session.completed = true;
   api.emitCustomEvent("echo-boss:completed", { player: session.player, boss: ECHO_BOSS, token: session.token, npcs: [npc], location: Projectile.centreOf(npc) });
 }
@@ -439,7 +439,7 @@ module.exports = {
     Echo.init(pluginApi, {
       drain: (player, amount) => {
         const skills = player.getSkillManager();
-        for (const skill of core.Skill.values()) if (skill !== core.Skill.HITPOINTS) skills.decreaseCurrentLevel(skill, amount, 1);
+        for (const skill of core.Skill.values()) if (skill !== core.Skill.HITPOINTS) skills.decreaseCurrentLevel(skill, amount, skill === core.Skill.PRAYER ? 0 : 1);
       },
       freeze: (player, ticks) => CombatFactory.freezeTicks(player, ticks),
       envenom: (player) => CombatFactory.poisonEntity(player, 6, 2),

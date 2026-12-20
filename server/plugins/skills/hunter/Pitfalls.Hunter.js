@@ -171,10 +171,20 @@ function antelope(creature) {
   return creature.npc === N.SUNLIGHT_ANTELOPE || creature.npc === N.MOONLIGHT_ANTELOPE;
 }
 
+/**
+ * The Wiki's trap trick (Pitfall, Strategy): while a caught creature is still walking over the pit, the player may
+ * tease a second and jump the same pit again, and it falls in too; each catch is dismantled in turn. Open only
+ * before the first creature falls, and for one more creature.
+ */
+function trickOpen(trap) {
+  if (trap.state !== "closing" || trap.trick || trap.extra) return false;
+  return [...runs.values()].some(r => r.trap === trap && r.kind === "catch" && !r.fallen && !r.second);
+}
+
 function jump({ player, object }) {
   const trap = Traps.owned(player, object);
   if (!trap || trap.kind !== "pit") return false;
-  if (!nearby(player, object, 3) || trap.state !== "idle") return true;
+  if (!nearby(player, object, 3) || (trap.state !== "idle" && !trickOpen(trap))) return true;
   // The teased creature nearest the pit follows the player over it, one that hasn't just leapt this pit first;
   // only when every one near has does the pit refuse (ours: live captures show one chaser at a time).
   const near = () => {
@@ -193,7 +203,7 @@ function jump({ player, object }) {
   const jumpedAt = H.tick;
   const started = begin(player, 2, ANIM.JUMP, () => {
     player.setForceMovement(null);
-    if (!H.traps.has(trap) || trap.state !== "idle") return;
+    if (!H.traps.has(trap) || (trap.state !== "idle" && !trickOpen(trap))) return;
     player.moveTo(destination);
     const follower = near();
     if (!follower || distance(follower.npc.getLocation(), center(trap)) > 5) return;
@@ -252,7 +262,9 @@ function run(state, trap, dir, success, jumpedAt, walk) {
   // One step per tile of the walk, on the catch schedule.
   const steps = catchSchedule(walk.walk.length);
   const fallAt = Math.max(8, (steps.at(-1) ?? 5) + FALL_AFTER_STEP);
-  runs.set(npc, { kind: success ? "catch" : "leap", state, trap, dir, at: jumpedAt, size,
+  // The trap trick's creature: the pit is already closing on the first one.
+  const second = success && trap.state !== "idle";
+  runs.set(npc, { kind: success ? "catch" : "leap", second, state, trap, dir, at: jumpedAt, size,
     edge: line.edge, base: line.base, walk: walk.walk, approach: walk.approach, blocked: queue.isMovementBlocked(), steps, fallAt, fullAt: fallAt + FULL_AFTER_FALL,
     landing: line.landing, value: fullValue(trap.base, dir), fallen: false });
   queue.setBlockMovement(true);
@@ -261,6 +273,7 @@ function run(state, trap, dir, success, jumpedAt, walk) {
     release(state);
     H.reserved.set(npc, state);
     lastPit.delete(npc);
+    if (second) trap.trick = true;
     trap.state = "closing";
     trap.expires = Math.max(trap.expires, jumpedAt + fallAt + FULL_AFTER_FALL + 2);
   } else lastPit.set(npc, trap.base);
@@ -359,14 +372,29 @@ function advance(npc, r) {
     // Gone before it fell (an NPC reload): free the pit for another creature.
     if (r.kind === "catch" && !r.fallen) {
       abort(npc, r);
-      if (H.traps.has(r.trap) && r.trap.state === "closing") Traps.setPitState(r.trap, "idle");
-    } else runs.delete(npc);
+      if (!r.second && H.traps.has(r.trap) && r.trap.state === "closing") {
+        // A trap-trick creature already holding its catch (it filled first, this one on a detour) is now the pit's
+        // only catch: the pit shows full for it, on a full pit's timer, rather than idle with a hidden catch.
+        const held = r.trap.extra;
+        if (held) {
+          r.trap.extra = null;
+          Traps.setPitState(r.trap, "caught", held, r.value);
+        } else Traps.setPitState(r.trap, "idle");
+      }
+    } else {
+      runs.delete(npc);
+      // A trap-trick creature that had already fallen is the pit's: it holds the catch rather than leave the pit
+      // refusing Dismantle for good. Only once: one that already filled (and may already have been dismantled) is
+      // not held again.
+      if (r.kind === "catch" && r.second && !r.held && H.traps.has(r.trap)) holdSecond(r);
+    }
     return;
   }
   if (r.kind === "catch") {
     // Live re-adds the creature at its spawn with its animation cleared (sequence -1).
     if (elapsed > r.fullAt) { runs.delete(npc); npc.performAnimation(H.core.Animation.DEFAULT_RESET_ANIMATION); return; }
-    if (!H.traps.has(r.trap) || r.trap.state !== "closing") {
+    // The trap trick's creature walks on over a pit that may already show the first one full.
+    if (!H.traps.has(r.trap) || !(r.trap.state === "closing" || (r.second && r.trap.state === "caught"))) {
       // The pit went (its owner left): a creature that hadn't fallen yet is free again.
       if (r.fallen) runs.delete(npc); else abort(npc, r);
       return;
@@ -374,8 +402,11 @@ function advance(npc, r) {
     const step = r.steps.indexOf(elapsed);
     if (step >= 0) moveTowards(npc, r.walk[step]);
     if (elapsed === r.fallAt) { moveTowards(npc, r.base); fall(npc, r); }
-    if (elapsed === r.fullAt) {
+    if (elapsed === r.fullAt && r.second) holdSecond(r);
+    else if (elapsed === r.fullAt) {
       Traps.setPitState(r.trap, "caught", r.state.creature, r.value);
+      // The second creature (on a shorter walk) may already hold its catch: the pit still doesn't decay.
+      if (r.trap.extra) r.trap.expires = Infinity;
       const sound = Object.entries(FULL_SOUNDS).find(([key]) => H.core.NpcIdentifiers[key] === r.state.creature.npc)?.[1];
       if (sound) pitSound(r.trap, sound, r.trap.base.getLocation());
     }
@@ -387,6 +418,18 @@ function advance(npc, r) {
   }
   if (elapsed === LEAP_TICK) leap(npc, r);
   if (elapsed >= LAND_TICK) land(npc, r);
+}
+
+/**
+ * The trap trick's creature fills the pit: it keeps showing the first catch, and this one is dismantled after it.
+ * Wiki (Pitfall, Trivia): a pit holding a trap-trick catch doesn't decay until the player logs out. While the first
+ * creature still crosses, its own fill keeps that (`advance`).
+ */
+function holdSecond(r) {
+  r.held = true;
+  r.trap.trick = false;
+  r.trap.extra = r.state.creature;
+  if (r.trap.state === "caught") r.trap.expires = Infinity;
 }
 
 function leap(npc, r) {
@@ -437,7 +480,7 @@ function knockBack(player, r) {
 function fall(npc, r) {
   const creature = r.state.creature;
   r.fallen = true;
-  Traps.setPitState(r.trap, "closing", null);
+  if (!r.second) Traps.setPitState(r.trap, "closing", null);
   npc.performAnimation(new H.core.Animation(antelope(creature) ? ANIM.ANTELOPE_FALL : ANIM.CAT_FALL));
   npc.performGraphic(new H.core.Graphic(COLLAPSE_GRAPHICS[r.value]));
   pitSound(r.trap, COLLAPSE_SOUND);
@@ -449,6 +492,7 @@ function fall(npc, r) {
 /** Frees a creature whose pit went before it fell. */
 function abort(npc, r) {
   runs.delete(npc);
+  if (r.second) r.trap.trick = false;
   npc.getMovementQueue().setBlockMovement(r.blocked);
   if (H.reserved.get(npc) === r.state) H.reserved.delete(npc);
 }

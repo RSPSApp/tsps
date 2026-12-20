@@ -4,7 +4,7 @@
 // generator's parts and the delivery bonus. Real engine: every plugin loaded, the real map and locs, real Players,
 // the real click entries (ObjectActionPacketListener, NPCOptionPacketListener, UseItemPacketListener) and the real
 // dialogue manager; only the network is stubbed. Sources: rsprox capture 1843 (rev 227) ticks 4949-5146 for the
-// obstacles; the Wiki for XP, the parts and Turgall's transcript.
+// obstacles; the Wiki for XP, the parts, the routes they come back by, the mark spot and Turgall's transcript.
 const assert = require("node:assert/strict");
 const path = require("node:path");
 const { before, after, test, mock } = require("node:test");
@@ -21,6 +21,7 @@ const { TaskManager } = require("../dist/game/task/TaskManager");
 const { ObjectActionPacketListener } = require("../dist/net/packet/impl/ObjectActionPacketListener");
 const { NPCOptionPacketListener } = require("../dist/net/packet/impl/NPCOptionPacketListener");
 const { UseItemPacketListener } = require("../dist/net/packet/impl/UseItemPacketListener");
+const { ItemOnGroundManager } = require("../dist/game/entity/impl/grounditem/ItemOnGroundManager");
 const { MultiChatboxPrompt } = require("../dist/game/model/menu/MultiChatboxPrompt");
 
 const CABLE = 22569;
@@ -33,7 +34,12 @@ const POWERBOX = 10993;
 const FUSE = 10985;
 const MITH_GRAPPLE = 9419;
 const RUNE_CROSSBOW = 9185;
-const ROUTE = "dorgesh-kaan-agility:last-route";
+const LAST_WAY = "dorgesh-kaan-agility:last-way";
+const CONSOLE = 22634;
+const SWING_CABLE = 22572;
+const JUTTING_WALL = 22552;
+const TUNNEL = 22557;
+const MARK_OF_GRACE = 11849;
 const REQUEST = "dorgesh-kaan-agility:request";
 
 let core;
@@ -177,7 +183,6 @@ test("the starting cable is walked across both ways, with the captured lines and
   assert.equal(xp(f.p, "agility"), 25);
   assert.ok(f.messages.includes("You attempt to balance on the cable..."));
   assert.ok(f.messages.includes("...and safely reach the other side."));
-  assert.equal(f.p.getAttribute(ROUTE), "agility");
   cross(f, CABLE, 2721, 5231);
   assert.deepEqual(tile(f.p), [2721, 5241, 3], "back to the start, the mirror of the captured crossing");
   assert.equal(xp(f.p, "agility"), 50);
@@ -204,12 +209,51 @@ test("a pylon needs the mith grapple (1843 t5077), then swings across both ways 
   assert.deepEqual(["agility", "ranged", "strength"].map((skill) => xp(f.p, skill)), [18, 18, 18]);
   assert.ok(f.messages.includes("You fire your grapple at the pylon..."));
   assert.ok(f.messages.includes("...and swing safely to the other side."));
-  assert.equal(f.p.getAttribute(ROUTE), "grapple");
   cross(f, PYLON, 2710, 5242);
   assert.deepEqual(tile(f.p), [2709, 5241, 3], "and back, as captured (t5139-5146)");
 });
 
-test("Turgall names two real parts and hands over a spanner; its part from the old boiler pays the delivery bonus", (t) => {
+/** The Agility route towards the old generator, every obstacle clicked natively in order: [loc, x, y]. */
+const AGILITY_OUT = [[CABLE, 2721, 5240], [SWING_CABLE, 2729, 5228], [LADDER, 2740, 5224], [SWING_CABLE, 2728, 5216],
+  [JUTTING_WALL, 2721, 5214], [TUNNEL, 2721, 5206], [CABLE, 2720, 5204], [LADDER, 2717, 5192]];
+/** And back towards Turgall. */
+const AGILITY_BACK = [[LADDER, 2708, 5192], [CABLE, 2720, 5195], [TUNNEL, 2721, 5206], [JUTTING_WALL, 2721, 5214],
+  [SWING_CABLE, 2728, 5215], [LADDER, 2740, 5215], [SWING_CABLE, 2729, 5229], [CABLE, 2721, 5231]];
+/** The pylons, each clicked twice from its nearer end: towards the generator (reverse) or towards Turgall (as captured). */
+const PYLONS_OUT = [[PYLON, 2710, 5242], [PYLON, 2704, 5224], [PYLON, 2703, 5212]];
+const PYLONS_BACK = [[PYLON, 2703, 5212], [PYLON, 2704, 5224], [PYLON, 2710, 5242]];
+
+function crossAll(f, way) {
+  for (const [id, x, y] of way) cross(f, id, x, y);
+}
+
+function grappler(f) {
+  for (const skill of ["STRENGTH", "RANGED"]) f.p.getSkillManager().setMaxLevels(core.Skill[skill], 70, false).setCurrentLevels(core.Skill[skill], 70, false);
+  f.p.getEquipment().setItem(core.Equipment.WEAPON_SLOT, new core.Item(RUNE_CROSSBOW, 1));
+  f.p.getEquipment().setItem(core.Equipment.AMMUNITION_SLOT, new core.Item(MITH_GRAPPLE, 10));
+}
+
+/** The spanner used natively on the old generator's Boiler or Console, from the floor beside it (fixture). */
+function unscrew(f, id, x, y) {
+  place(f, 2703, 5192, 2);
+  const slot = f.p.getInventory().getItems().findIndex((item) => item?.getId() === SPANNER);
+  f.messages.length = 0;
+  UseItemPacketListener.itemOnObject(f.p, 149, id, SPANNER, slot, x, y);
+  play(f, () => f.messages.length > 0, 10);
+}
+
+/** Hands the part in by Talk-to and returns his lines. */
+function handIn(f, npc) {
+  place(f, 2742, 5241, 2);
+  talk(f.p, npc);
+  return converse(f.p, ["Goodbye."]);
+}
+
+/** The marks of grace on the floor that belong to the player. */
+const marksAt = (p) => ItemOnGroundManager.ownedBy(p.getUsername()).filter((g) => g.getItem().getId() === MARK_OF_GRACE)
+  .map((g) => [g.getPosition().getX(), g.getPosition().getY(), g.getPosition().getZ()]);
+
+test("Turgall names two real parts and hands over a spanner; one part per request, paid for the Agility route both ways, with a mark roll", (t) => {
   const npc = turgall();
   const f = actor(t, 2742, 5241, 2);
   talk(f.p, npc);
@@ -222,28 +266,71 @@ test("Turgall names two real parts and hands over a spanner; its part from the o
 
   // Fixture: he asks for the powerbox this time (each part is one of three, picked at random).
   f.p.setAttribute(REQUEST, { heavy: 0, delicate: 1 });
-  // There by the Agility route: its last fallen ladder, crossed natively to the old generator's side.
-  place(f, 2718, 5192, 3);
-  cross(f, LADDER, 2717, 5192);
+  place(f, 2721, 5243, 3);
+  crossAll(f, AGILITY_OUT);
   assert.deepEqual(tile(f.p), [2707, 5192, 3]);
-  // Fixture: down the generator's stairs to the boiler's floor.
-  place(f, 2703, 5192, 2);
-  const slot = f.p.getInventory().getItems().findIndex((item) => item?.getId() === SPANNER);
-  UseItemPacketListener.itemOnObject(f.p, 149, BOILER, SPANNER, slot, 2702, 5190);
-  play(f, () => f.p.getInventory().contains(POWERBOX), 10);
+  assert.deepEqual(f.p.getAttribute(LAST_WAY), { route: "agility", dir: "out" });
+  unscrew(f, BOILER, 2702, 5190);
   assert.equal(f.p.getInventory().getAmount(POWERBOX), 1, "the spanner on the boiler gives the requested heavy part");
-  // And back by the Agility route: the starting cable crossed natively towards the power station.
-  place(f, 2721, 5230, 3);
-  cross(f, CABLE, 2721, 5231);
+  unscrew(f, BOILER, 2702, 5190);
+  assert.equal(f.p.getInventory().getAmount(POWERBOX), 1, "and only one per request");
+  assert.deepEqual(f.messages, ["Nothing interesting happens."]);
+  place(f, 2707, 5192, 3);
+  crossAll(f, AGILITY_BACK);
+  assert.deepEqual(tile(f.p), [2721, 5241, 3]);
+
+  // Fixture: the mark's roll always lands (its chance is the course's; the cooldown is fresh).
+  const control = PM.createApi("DorgeshKaanMarkControl");
+  let forced = true;
+  control.onCustomEvent("agility:mark-chance", (event) => { if (forced && event.player === f.p) event.chance = 1; });
+  const tracked = [];
+  control.onCustomEvent("loot-tracker:add", (event) => { if (event.player === f.p) tracked.push(event.source); });
+  t.after(() => { forced = false; });
   const beforeDelivery = xp(f.p, "agility");
-  place(f, 2742, 5241, 2);
-  talk(f.p, npc);
-  const thanks = converse(f.p, ["Goodbye."]);
+  const thanks = handIn(f, npc);
   assert.ok(thanks.includes("I've got the powerbox!"), thanks.join(" / "));
   assert.ok(thanks.includes("I got there and back by balancing on cables and things."));
   assert.equal(f.p.getInventory().getAmount(POWERBOX), 0, "he takes it");
   assert.equal(xp(f.p, "agility") - beforeDelivery, 2432, "both ways by Agility: 2 x 1,216 (Wiki)");
-  assert.equal(f.p.getAttribute(ROUTE), null);
+  assert.deepEqual(marksAt(f.p), [[2736, 5214, 3]], "a mark south of the eastern monkey bars (Wiki)");
+  assert.equal(RegionManager.blocked(new Location(2736, 5214, 3), null), false, "on a walkable tile of the route");
+  assert.deepEqual(tracked, [19], "in the loot tracker as Dorgesh-Kaan (enum 4976)");
+  assert.equal(f.p.getAttribute(LAST_WAY), null);
+});
+
+test("crossing only the starting cable out and back pays nothing", (t) => {
+  const npc = turgall();
+  const f = actor(t, 2721, 5243, 3);
+  f.p.setAttribute(REQUEST, { heavy: 0, delicate: 1, taken: true });
+  f.p.getInventory().add(new core.Item(POWERBOX, 1), true);
+  cross(f, CABLE, 2721, 5240);
+  cross(f, CABLE, 2721, 5231);
+  assert.deepEqual(tile(f.p), [2721, 5241, 3]);
+  const before = xp(f.p, "agility");
+  const thanks = handIn(f, npc);
+  assert.ok(thanks.includes("I've got the powerbox!"), thanks.join(" / "));
+  assert.equal(xp(f.p, "agility") - before, 0, "no whole way across: no bonus");
+  assert.equal(xp(f.p, "ranged"), 0);
+});
+
+test("a powerbox carried back over the pylons pays nothing (Wiki: heavy parts only by the Agility route)", (t) => {
+  const npc = turgall();
+  const f = actor(t, 2719, 5241, 3);
+  grappler(f);
+  f.p.getInventory().add(new core.Item(SPANNER, 1), true);
+  f.p.setAttribute(REQUEST, { heavy: 0, delicate: 1 });
+  crossAll(f, PYLONS_OUT);
+  assert.deepEqual(tile(f.p), [2704, 5211, 3]);
+  unscrew(f, BOILER, 2702, 5190);
+  assert.equal(f.p.getInventory().getAmount(POWERBOX), 1);
+  place(f, 2704, 5211, 3);
+  crossAll(f, PYLONS_BACK);
+  assert.deepEqual(tile(f.p), [2719, 5241, 3]);
+  const before = ["agility", "ranged"].map((skill) => xp(f.p, skill));
+  const thanks = handIn(f, npc);
+  assert.ok(thanks.includes("I've got the powerbox!"), thanks.join(" / "));
+  assert.equal(f.p.getInventory().getAmount(POWERBOX), 0);
+  assert.deepEqual(["agility", "ranged"].map((skill) => xp(f.p, skill)), before, "the wrong route back pays nothing (ours)");
 });
 
 /** Uses an inventory item on the NPC through the real item-on-NPC entry (the walk callback run directly). */
@@ -268,21 +355,26 @@ test("a part he did not ask for gets his wrong-part line, naming the two he want
   assert.equal(f.p.getInventory().getAmount(POWERBOX), 1, "kept");
 });
 
-test("the requested part used on him is the one he takes; both ways by grapple pay 2 x 571 Ranged", (t) => {
+test("a fuse from the console, by grapple both ways and used on him, pays 2 x 571 Ranged; the other part he asked for stays", (t) => {
   const npc = turgall();
-  const f = actor(t, 2742, 5241, 2);
+  const f = actor(t, 2719, 5241, 3);
+  grappler(f);
+  f.p.getInventory().add(new core.Item(SPANNER, 1), true);
+  f.p.getInventory().add(new core.Item(POWERBOX, 1), true); // carried from an earlier request (fixture)
   f.p.setAttribute(REQUEST, { heavy: 0, delicate: 1 }); // powerbox and fuse
-  f.p.getInventory().add(new core.Item(POWERBOX, 1), true);
-  f.p.getInventory().add(new core.Item(FUSE, 1), true);
-  // Fixture: the ways across as the pylons record them (crossings are covered above).
-  f.p.setAttribute("dorgesh-kaan-agility:way-there", "grapple");
-  f.p.setAttribute(ROUTE, "grapple");
+  crossAll(f, PYLONS_OUT);
+  unscrew(f, CONSOLE, 2701, 5191);
+  assert.equal(f.p.getInventory().getAmount(FUSE), 1, "the spanner on the console gives the requested delicate part");
+  place(f, 2704, 5211, 3);
+  crossAll(f, PYLONS_BACK);
+  const before = ["agility", "ranged"].map((skill) => xp(f.p, skill));
+  place(f, 2742, 5241, 2);
   useOn(f.p, FUSE, npc);
   const lines = converse(f.p, ["Goodbye."]);
   assert.ok(lines.includes("I've got the fuse!"), lines.join(" / "));
   assert.ok(lines.includes("I got there and back by swinging across the cavern with a crossbow."));
   assert.equal(f.p.getInventory().getAmount(FUSE), 0);
   assert.equal(f.p.getInventory().getAmount(POWERBOX), 1, "the other part stays");
-  assert.equal(xp(f.p, "ranged"), 1142, "Wiki: 1,142 Ranged both ways by grapple");
-  assert.equal(xp(f.p, "agility"), 0);
+  assert.equal(xp(f.p, "ranged") - before[1], 1142, "Wiki: 1,142 Ranged both ways by grapple");
+  assert.equal(xp(f.p, "agility") - before[0], 0);
 });

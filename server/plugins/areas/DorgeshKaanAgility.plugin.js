@@ -10,15 +10,23 @@
  *   one first; the heavy and delicate parts are the two varbits the client keeps
  *   (dorgesh_agility_part_heavy 3453, _delicate 3454: rsprox 911270), so each is one of three.
  * - "Okay!" gets the parts named and the spanner handed over (Wiki: "will then hand a spanner").
+ * - One part per request: once the spanner has unscrewed it, it unscrews nothing more until he asks
+ *   again (ours: the Wiki has the player fetch "one of those two items").
  * - A requested part brought back plays his "giving the parts" conversation, takes it and pays the
  *   delivery bonus (Wiki): each way across on the Agility route 1,216 Agility, each way on the
  *   grapple route 571 Ranged (2,432 Agility both ways by Agility, 1,142 Ranged both ways by
- *   grapple). The way there is the route last crossed before the part was taken, the way back the
- *   route last crossed after. Then he names two new parts. Broken parts are taken off the player
- *   with his lines; a part he did not ask for plays his "wrong part" line.
- * Not sourced, so not here: a message or box as the spanner or a part changes hands, which way
- * across answers his "How did you get across?" when the two ways differ (here the way back), and
- * any rule tying a part to a route.
+ *   grapple). A way counts only when its whole route was crossed in order (the course's `WAYS`): the
+ *   way there is the one finished towards the generator before the part was taken, the way back the
+ *   one finished towards him after. Then he names two new parts, and a mark of grace may spawn (the
+ *   delivery is the course's lap: "agility:roll-mark").
+ * - "heavy items can only be taken back via the Agility route", "delicate items can only be taken
+ *   back via the grapple route" (Wiki). Nothing says what happens to one carried back the
+ *   other way; here (ours) he takes it and pays nothing for that delivery.
+ * - Broken parts are taken off the player with his lines (and, ours, he picks two new parts if his
+ *   part had been taken and none intact is carried); a part he did not ask for plays his "wrong
+ *   part" line.
+ * Not sourced, so not here: a message or box as the spanner or a part changes hands, and which way
+ * across answers his "How did you get across?" when the two ways differ (here the way back).
  */
 const Course = require("../skills/agility/courses/DorgeshKaan.Agility");
 
@@ -41,9 +49,10 @@ const ALL_PARTS = [...HEAVY_PARTS, ...DELICATE_PARTS];
 
 /** Persisted: { heavy, delicate }, indices into the two lists, of the parts Turgall wants. */
 const REQUEST_ATTRIBUTE = "dorgesh-kaan-agility:request";
-/** Persisted: "agility" or "grapple", how the player crossed to the old generator before taking a part. */
+/** Persisted: "agility" or "grapple", the whole way finished towards the old generator before a part was taken. */
 const WAY_THERE_ATTRIBUTE = "dorgesh-kaan-agility:way-there";
-const LAST_ROUTE_ATTRIBUTE = Course.LAST_ROUTE_ATTRIBUTE;
+const LAST_WAY_ATTRIBUTE = Course.LAST_WAY_ATTRIBUTE;
+const CROSSING_ATTRIBUTE = Course.CROSSING_ATTRIBUTE;
 
 /** Delivery bonus for each way across (Wiki: Dorgesh-Kaan Agility Course, the XP table). */
 const AGILITY_WAY_XP = 1216;
@@ -138,27 +147,47 @@ function giveSpanner(player) {
 }
 
 function takeBrokenParts(player) {
+  let taken = 0;
   for (const part of ALL_PARTS) {
     const amount = player.getInventory().getAmount(part.broken);
     if (amount > 0) player.getInventory().delete(part.broken, amount);
+    taken += amount;
   }
+  // The part he asked for came back broken (ours): he picks two new parts, unless an intact one is being handed over too.
+  if (taken > 0 && requestOf(player)?.taken && !carriedRequestedPart(player)) newRequest(player);
 }
 
-/** Takes the part, pays a delivery bonus for each way across, and picks two new parts. */
+/** The route of the way last finished in `dir` ("out" to the generator, "back" to Turgall), or null. */
+function finishedWay(player, dir) {
+  const way = player.getAttribute(LAST_WAY_ATTRIBUTE);
+  return way?.dir === dir ? way.route : null;
+}
+
+/** The route a part may come back by (Wiki): heavy parts by the Agility route, delicate ones by grapple. */
+function routeBackFor(part) {
+  return HEAVY_PARTS.includes(part) ? "agility" : "grapple";
+}
+
+/** Takes the part, pays a delivery bonus for each whole way across, picks two new parts and rolls a mark. */
 function deliver(player, part) {
   if (!player.getInventory().contains(part.id)) return;
   player.getInventory().delete(part.id, 1);
   offeredPart.delete(player);
-  const ways = [player.getAttribute(WAY_THERE_ATTRIBUTE), player.getAttribute(LAST_ROUTE_ATTRIBUTE)];
-  deliveredWayBack.set(player, ways[1]);
-  const skills = player.getSkillManager();
-  for (const way of ways) {
-    if (way === "agility") skills.addExperiences(core.Skill.AGILITY, AGILITY_WAY_XP);
-    else if (way === "grapple") skills.addExperiences(core.Skill.RANGED, GRAPPLE_WAY_XP);
+  const wayThere = player.getAttribute(WAY_THERE_ATTRIBUTE);
+  const wayBack = finishedWay(player, "back");
+  deliveredWayBack.set(player, wayBack);
+  // Brought back by the other route (ours: no source says what happens): nothing is paid.
+  if (!wayBack || wayBack === routeBackFor(part)) {
+    const skills = player.getSkillManager();
+    for (const way of [wayThere, wayBack]) {
+      if (way === "agility") skills.addExperiences(core.Skill.AGILITY, AGILITY_WAY_XP);
+      else if (way === "grapple") skills.addExperiences(core.Skill.RANGED, GRAPPLE_WAY_XP);
+    }
   }
   player.setAttribute(WAY_THERE_ATTRIBUTE, null);
-  player.setAttribute(LAST_ROUTE_ATTRIBUTE, null);
+  player.setAttribute(LAST_WAY_ATTRIBUTE, null);
   newRequest(player);
+  api.emitCustomEvent("agility:roll-mark", { player, course: Course.key });
 }
 
 /** Fills his "[first item]"-style blanks and does what his lines say happens. */
@@ -177,8 +206,10 @@ function onLine(request) {
     return;
   }
   if (/\[(first|second) item\]|\[Item\]/.test(request.text)) {
-    const [heavy, delicate] = requestedParts(player);
     const okay = request.text === OKAY_LINE;
+    // Asked again with the part taken but no longer carried (dropped, lost), he names two new ones (ours).
+    if (okay && requestOf(player)?.taken && !carriedRequestedPart(player)) newRequest(player);
+    const [heavy, delicate] = requestedParts(player);
     request.text = request.text
       .replace("[first item]", heavy.name).replace("[second item]", delicate.name)
       .replace("[Item]", heavy.name).replace("[Item]", delicate.name);
@@ -191,16 +222,15 @@ function disassemble(event, parts, key, objectId) {
   const { player } = event;
   if (event.objectId !== objectId || event.itemId !== SPANNER) return false;
   const request = requestOf(player);
-  if (!request) return false;
+  // One part a request: nothing more until he asks again ("Nothing interesting happens.").
+  if (!request || request.taken) return false;
   const part = parts[request[key]];
   const item = new core.Item(part.id, 1);
   if (player.getInventory().getAddableAmount(item) <= 0) return false;
   player.getInventory().adds(part.id, 1);
-  const way = player.getAttribute(LAST_ROUTE_ATTRIBUTE);
-  if (way) {
-    player.setAttribute(WAY_THERE_ATTRIBUTE, way);
-    player.setAttribute(LAST_ROUTE_ATTRIBUTE, null);
-  }
+  player.setAttribute(REQUEST_ATTRIBUTE, { ...request, taken: true });
+  player.setAttribute(WAY_THERE_ATTRIBUTE, finishedWay(player, "out"));
+  player.setAttribute(LAST_WAY_ATTRIBUTE, null);
   return true;
 }
 
@@ -229,13 +259,14 @@ module.exports = {
   name: "DorgeshKaanAgility",
   description: "Dorgesh-Kaan Agility Course: Turgall's part requests, the spanner, the old generator's parts and the delivery bonus.",
   members: true,
-  _test: { TURGALL, SPANNER, HEAVY_PARTS, DELICATE_PARTS, REQUEST_ATTRIBUTE, WAY_THERE_ATTRIBUTE, LAST_ROUTE_ATTRIBUTE, AGILITY_WAY_XP, GRAPPLE_WAY_XP },
+  _test: { TURGALL, SPANNER, HEAVY_PARTS, DELICATE_PARTS, REQUEST_ATTRIBUTE, WAY_THERE_ATTRIBUTE, LAST_WAY_ATTRIBUTE, AGILITY_WAY_XP, GRAPPLE_WAY_XP },
   register(pluginApi) {
     api = pluginApi;
     core = pluginApi.core;
     api.persistAttribute(REQUEST_ATTRIBUTE); // no fixed start: two parts picked at random
     api.persistAttribute(WAY_THERE_ATTRIBUTE, null);
-    api.persistAttribute(LAST_ROUTE_ATTRIBUTE, null);
+    api.persistAttribute(LAST_WAY_ATTRIBUTE, null);
+    api.persistAttribute(CROSSING_ATTRIBUTE, null);
     api.onNpcDialogueVariant(selectVariant);
     api.onNpcDialogueCondition(answerCondition);
     api.onCustomEvent("npc-dialogue:line", onLine);

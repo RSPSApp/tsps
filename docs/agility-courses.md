@@ -595,7 +595,8 @@ row stays 0 (ours).
   swing cable (22), fallen ladder (25), second swing cable (22), jutting wall (7.5), tunnel (7.5),
   second cable (25) and second ladder (25); the grapple route's three pylons (18 Agility, 18 Ranged
   and 18 Strength each; 70 Strength and Ranged, a crossbow and a mith grapple worn). XP is the
-  Wiki's; the course has no laps, so it is the one course without a lap count, lap bonus or marks.
+  Wiki's. The course's lap is a delivery to Turgall, not a run of obstacles, so there is no lap
+  count or lap bonus.
 - **Captured** (rsprox 1843, rev 227, a Leagues V world, ticks 4949-5146: the Agility route out, the
   grapple route back): every obstacle's tiles, tick timing, animations, exact moves, loc animations
   (the swing cable 3123, the pylon rope 6070 forward and 6072 back), sounds and spam lines, the
@@ -607,15 +608,28 @@ row stays 0 (ours).
   name a heavy part (powerbox, lever or cog) and a delicate one (capacitor, fuse or meter), picked at
   random (the client keeps one varbit for each, rsprox 911270), heavy first. "Okay!" gets them named
   and a spanner handed over (on the floor when the pack is full). The spanner used on the old
-  generator's Boiler gives the heavy part asked for, on its Console the delicate one (Wiki).
+  generator's Boiler gives the heavy part asked for, on its Console the delicate one (Wiki). It
+  unscrews one part per request; a second use says "Nothing interesting happens." until he asks again.
   Bringing one back plays his "giving the parts" conversation: he takes it and pays each way across,
   1,216 Agility by the Agility route or 571 Ranged by the grapple route (Wiki: 2,432 Agility both
-  ways by Agility, 1,142 Ranged both ways by grapple), then names two new parts. The way there is the
-  route last crossed before the part was taken, the way back the route crossed after. A part he did
-  not ask for, used on him, gets his wrong-part line; broken parts are taken with his lines.
-- **Ours:** no message or item box when the spanner or a part changes hands (none recorded); which
-  way across answers "How did you get across the cavern?" when the two ways differ (here the way
-  back); the crossbow refusal line is the repository's grapple wording, not recorded here.
+  ways by Agility, 1,142 Ranged both ways by grapple), then names two new parts. A way counts only
+  when the whole route was crossed, every obstacle in order from one end to the other (`WAYS` in the
+  course file; any other obstacle breaks it). The way there is the one finished towards the generator
+  before the part was taken, the way back the one finished towards Turgall after. Heavy parts "can
+  only be taken back via the Agility route" and delicate ones via the grapple route (Wiki). A part
+  he did not ask for, used on him, gets his wrong-part line; broken parts are taken with his lines.
+- **Marks of grace** (Wiki, Mark of Grace: added 8 May 2024, 10-14 an hour, "regardless of the
+  routes taken"): a delivery is the course's lap, so it rolls the mark with the usual cooldown
+  and chance and goes in the loot tracker as Dorgesh-Kaan (enum 4976 entry 19). The mark lands on
+  the one spawn, 2736,5214 on plane 3, "South of eastern monkey bars" (Template:Mark of grace spawns),
+  so grapple-only players get marks they cannot reach, as the Wiki says. The Wiki gives no chance for
+  a non-rooftop course: the rooftops' 2/6, as on the Werewolf course (ours).
+- **Ours:** no message or item box when the spanner or a part changes hands (none recorded); a part
+  brought back by the other route is taken but pays nothing (nothing says what happens to it); one
+  part per request, with a new request when he is asked again after the part was lost, or when his
+  part comes back broken; which way across answers "How did you get across the cavern?" when the
+  two ways differ (here the way back); the crossbow refusal line is the repository's grapple
+  wording, not recorded here.
 - **Not done** (no source for the details): the falls from the cables and ladders (Wiki: about 10
   damage, down to the cavern floor, the part damaged), parts broken by teleporting and the grapple
   breaking (Wiki: 1 in 25); Death to the Dorgeshuun is not checked on the obstacles themselves;

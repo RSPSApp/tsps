@@ -1405,6 +1405,10 @@ export class MovementQueue {
     }
 
     public walkToGroundItem(pos: Location, action: () => void) {
+        // On the item already, the op runs now (walkToTile), and it still replaces the player's
+        // interaction as a walk to it does: an attack ends with it (live, a Take spammed on the tile
+        // under the player after one Attack: no swing after the first Take).
+        if (PathFinder.reachedTile(this.player, pos)) this.walkToReset();
         this.walkToTile(pos, action, MovementQueue.reachedGroundItem, { failWhenUnreachable: true });
     }
 

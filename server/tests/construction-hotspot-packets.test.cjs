@@ -1,7 +1,8 @@
 // Issue #8183: building mode sends the room's hotspot locs explicitly, so a client that
 // does not draw the template-chunk ghosts still shows them. Outside building mode they are
-// removed, and the explicit adds use the room's rotation and every placement (including
-// the outdoor menagerie's overlapping floor spaces).
+// removed. This deliberately differs from live rev 243 normal-world recordings 923728,
+// 923299, 923725 and 930053 (which send only dynamic windows, the exit portal and furniture
+// on building-mode entry, no hotspot LOC_ADD_CHANGE); the fix is unconfirmed in a client.
 process.env.DISABLE_PLAYER_BOTS = "1";
 const assert = require("node:assert/strict");
 const path = require("node:path");
@@ -84,7 +85,7 @@ for (const rotation of [0, 1]) {
     const f = house(t, true, rotation);
     const spots = placements(f.house, rotation);
     const hotspots = spots.filter((object) => Data.hotspotIn("MENAGERIE_OUTDOORS", object.id));
-    assert.equal(hotspots.length, 71, "all 71 outdoor menagerie hotspots, floor spaces included");
+    assert.equal(hotspots.length, 71, "all 71 outdoor menagerie hotspots");
     for (const object of spots) {
       const add = encodeLocAddChange(object.id, object.x, object.y, POSITION.plane, object.type, object.rotation);
       assert.equal(hasPacket(f.packets, add), true, `building mode adds ${object.id} at ${object.x},${object.y}`);

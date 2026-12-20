@@ -587,7 +587,8 @@ test('#7611 side-on spear search does not teleport into terrain', (t) => {
 
 test('#7623 a Search from the west corridor walks round to the reachable end, not into the lane', (t) => {
   // 20588 (3195,4557) rot 2: lane (3196,4557-4558), ends (3196,4556) and (3196,4559). From (3191,4558) the north end
-  // is closer as the crow flies but lies past the lane; live walks along y 4555 to the south end (930044:4222-4517).
+  // is closer as the crow flies but lies past the lane. The route choice is inferred from the map; 930044:4222-4517
+  // only shows a player from the south walking along y 4555 and searching from the south end.
   const tick = tickClock(t);
   t.mock.method(Math, 'random', () => 0.99); // no near-miss from the corridor's floor spikes
   const { player, messages } = makePlayer(t, { at: [3191, 4558, 0] });

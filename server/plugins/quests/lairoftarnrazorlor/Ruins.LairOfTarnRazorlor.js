@@ -427,8 +427,9 @@ module.exports = function createRuins(api) {
     const from = event.player.getLocation();
     // The end the player can walk to without crossing the armed lane, nearest by steps; straight-line distance
     // only breaks ties. From (3191,4558) the north end of 20588 (3195,4557) is a tile closer as the crow flies
-    // but lies past the lane; live walks the corridor round to the south end and searches from there
-    // (rsprox_transcripts/243/930044.txt:4222-4517: clicks along y 4555 to (3196,4556), then oploc5).
+    // but lies past the lane, so the route goes round to the south end. That choice is inferred from the map: no
+    // recording starts a Search from (3191,4558). rsprox_transcripts/243/930044.txt:4222-4517 only shows a player who
+    // came up from the south, clicked along y 4555 to (3196,4556) and searched standing on that end (oploc5).
     const steps = stepsAvoiding(from, pair, event.player.getPrivateArea());
     const manhattan = (end) => Math.abs(end[0] - from.getX()) + Math.abs(end[1] - from.getY());
     const ends = pair.ends.slice().sort((a, b) => (steps(a) - steps(b)) || (manhattan(a) - manhattan(b)));

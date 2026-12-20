@@ -161,6 +161,37 @@ test("on the old glyph after the change: no burn until the new glyph's attack, t
   assert.deepEqual(burns, [{ tick: 3, segment: 3, amount: 1 }]);
 });
 
+test("out of the Blood Moon's jaguars: last_focus and the first burn with the glyph's first attack, not before (rsprox 1104 ticks 24406/24409)", (t) => {
+  const blood = Common.data.moons.blood.cycle;
+  const jaguars = blood.findIndex((s) => s.special === "jaguars");
+  const { player, burns, tick, move, arena } = fightAt(t, "blood", jaguars, OFF);
+  for (let i = 0; i < blood[jaguars].ticks; i++) { tick(); move(OFF); }
+  burns.length = 0; // the jaguars' own hits
+  const sent = [];
+  const varbit = Common.varbit;
+  t.mock.method(Common, "varbit", (who, name, value) => {
+    if (who === player && name === "lastFocus") sent.push({ tick: arena.position().offset, value });
+    return varbit(who, name, value);
+  });
+  const glyph = (jaguars + 1) % blood.length;
+  for (let i = 0; i < 6; i++) tick(); // the glyph's ticks 0-5, its first attack at 3
+  assert.equal(arena.position().index, glyph);
+  assert.deepEqual(sent, [{ tick: 3, value: blood[glyph].focus }]);
+  assert.deepEqual(burns.map((b) => [b.segment, b.tick]), [[glyph, 3], [glyph, 5]]);
+});
+
+test("just walked in: on the next glyph's first tick the outgoing glyph, then the new one with its attack (rsprox 3276 ticks 30571/30574)", (t) => {
+  const { player, tick, arena } = fightAt(t, "blue", 1, OFF, { ticksBefore: 17 });
+  const sent = [];
+  const varbit = Common.varbit;
+  t.mock.method(Common, "varbit", (who, name, value) => {
+    if (who === player && name === "lastFocus") sent.push({ segment: arena.position().index, tick: arena.position().offset, value });
+    return varbit(who, name, value);
+  });
+  for (let i = 0; i < 11; i++) tick(); // focus 1's last 7 ticks, then focus 2's ticks 0-3
+  assert.deepEqual(sent, [{ segment: 2, tick: 0, value: 1 }, { segment: 2, tick: 3, value: 2 }]);
+});
+
 test("Weapon Freeze with no weapon in hand: the message, then the hit (recording tick 522)", (t) => {
   const Blue = require("../plugins/bosses/moonsofperil/BlueMoon.MoonsOfPeril")._test;
   const { player, fight, burns } = fightAt(t, "blue", BLUE_FOCUS_2, OFF);

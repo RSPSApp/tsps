@@ -76,16 +76,36 @@ function setLastFocus(fight, focus) {
 }
 
 /**
- * Three ticks before a glyph's first attack, a fighter without a glyph to stand on (just in, or
- * out of a special) is given this one: pmoon_boss_last_focus is set then in the recording (rev
- * 243: ticks 185 and 396 after walking in, 482 after Frost Storm), and the burn starts the tick
- * after. Before that, nothing burns.
+ * When a fighter without a glyph to stand on is given one; before that, nothing burns.
+ * - Out of a special: 3 ticks before the glyph's first attack, but never before its own first 3
+ *   ticks, so at the attack itself when that is at 3. rsprox 1104 (Blood) ticks 24406/24409 and
+ *   24562/24565 and rsprox 1693 (rev 226, normal world) ticks 2954/2957: focus, then last_focus
+ *   with the attack 3 ticks later; Blue's glyph after Frost Storm (attack at 15): rsprox 1693
+ *   ticks 2663/2675, attack 2678; Eclipse's after its clones (attack at 8): rsprox 1104 ticks
+ *   25462/25467 and rsprox 1693 ticks 3241/3246, attacks 25470 and 3249.
+ * - Just walked in, mid-glyph: on the next glyph's first tick, 3 before its attack, given the glyph
+ *   that is going out; the attack then moves it on (rsprox 3276 ticks 30559-30574: in at 30559,
+ *   last_focus 1 at 30571 as focus goes 1 to 2, then 2 with the attack at 30574).
  */
-function arm(arena, { segment, offset }) {
+function armAt(arena, { segment, index }) {
   const first = segment.attacks?.[0];
-  if (first == null || offset !== Math.max(0, first - 3)) return;
+  if (first == null) return null;
+  return previous(arena, index).special ? Math.max(Math.min(first, 3), first - 3) : Math.max(0, first - 3);
+}
+
+function previous(arena, index) {
+  return arena.segments[(index + arena.segments.length - 1) % arena.segments.length];
+}
+
+function armFocus(arena, { segment, index }) {
+  const before = previous(arena, index);
+  return before.special ? segment.focus : before.focus;
+}
+
+function arm(arena, where) {
+  if (where.offset !== armAt(arena, where)) return;
   for (const fight of arena.fights.values()) {
-    if (fight.lastFocus == null && !fight.killed && !fight.ended) setLastFocus(fight, segment.focus);
+    if (fight.lastFocus == null && !fight.killed && !fight.ended) setLastFocus(fight, armFocus(arena, where));
   }
 }
 

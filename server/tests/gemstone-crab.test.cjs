@@ -44,7 +44,7 @@ function fakeNpc(id, x, y, z) {
 }
 
 const spawned = [];
-const hooks = { npc: [], objects: {}, zonesEnter: [], zonesExit: [], dealt: [], commands: {} };
+const hooks = { npc: [], objects: {}, zonesEnter: [], zonesExit: [], dealt: [], login: [], commands: {} };
 const GemstoneCrab = require("../plugins/bosses/GemstoneCrab.plugin");
 // The HUD is the BossHud plugin's, reached through custom events.
 const customHandlers = new Map();
@@ -58,6 +58,7 @@ GemstoneCrab.register({
   emitCustomEvent: events.emitCustomEvent,
   getItemOnGroundManager: () => ({ registerNonGlobals() {} }),
   onServerStartup() {},
+  onPlayerLogin: (handler) => hooks.login.push(handler),
   onPlayerDealtDamage: (handler) => hooks.dealt.push(handler),
   onNpcInteraction: (handler) => hooks.npc.push(handler),
   onObjectInteraction: (name, actions) => { hooks.objects[name] = actions; },
@@ -73,15 +74,18 @@ const { state, tick, attack, inReach, rollGem, spawnCrab, topDealers, SPOTS } = 
 function player(name, x, y, z = 0) {
   const messages = [];
   const varbits = new Map();
+  const attrs = new Map();
   const items = [];
   const scripts = [];
   const hidden = new Map();
   return {
-    messages, varbits, items, scripts, hidden, location: new Location(x, y, z),
+    messages, varbits, attrs, items, scripts, hidden, location: new Location(x, y, z),
     getUsername: () => name,
     getLocation() { return this.location; },
     getHitpoints: () => 99,
     isRegistered: () => true,
+    getAttribute: (key) => attrs.get(key),
+    setAttribute: (key, value) => attrs.set(key, value),
     sendMessage: (message) => messages.push(message),
     getPacketSender() {
       const sender = {
@@ -163,16 +167,16 @@ test("the crab rises with its time as its hitpoints, burrows, leaves its shell a
   assert.deepEqual([crab.location.getX(), crab.location.getY()], SPOTS[state.spot].crab);
   assert.equal(crab.locked, true, "hits never lower its hitpoints");
   assert.equal(crab.scripted, true, "core combat doesn't move it or attack with it");
-  assert.equal(crab.max, 918, "its lifetime");
+  assert.equal(crab.max, 903, "its lifetime lower bound (captured rev 242 basehp=903)");
   assert.deepEqual(crab.bar, { id: 20, width: 120 });
   assert.equal(crab.xp, undefined, "its -12.5% comes from npc-combat-xp-bonuses.json, not the plugin");
   assert.deepEqual(crab.animations, [12481]);
   assert.deepEqual(crab.graphics, [3454], "it rises with vfx_crab_boss_death");
 
   tick();
-  assert.equal(crab.hitpoints, 917, "a tick of its time gone");
+  assert.equal(crab.hitpoints, 902, "a tick of its time gone");
   const firstSpot = state.spot;
-  for (let t = 0; t < 917; t++) tick();
+  for (let t = 0; t < 902; t++) tick();
   assert.deepEqual(crab.animations.slice(-1), [12482], "it burrows when its time is up");
   assert.deepEqual(crab.graphics.slice(-1), [3454]);
   assert.equal(crab.hitpoints, 1, "never 0, which would kill it (a death, drops, a respawn)");
@@ -352,6 +356,35 @@ test("the next mine is one draw among the others: a constant Math.random never l
       assert.notEqual(spot, not, `random ${value}, not ${not}`);
       assert.ok(spot >= 0 && spot < SPOTS.length);
     }
+    t.mock.restoreAll();
+  }
+});
+
+test("Mine 2 cave crawl lands at captured (1352, 3122) and burrow + 4 increments total_gemstone_crab_kills (varp 4825)", (t) => {
+  assert.deepEqual(SPOTS[1].exit, [1352, 3122], "Mine 2 exit matches rev 241/243 live captures");
+  const { locate } = GemstoneCrab._test;
+  withRandom(0.5, () => spawnCrab());
+  state.spot = 1;
+  const req = {};
+  locate(req);
+  assert.deepEqual(req.tile, [1352, 3122, 0]);
+
+  const { World } = require("../dist/game/World");
+  const eligible = player("eligible", 1352, 3122);
+  const bystander = player("bystander", 1352, 3122);
+  t.mock.method(World, "getPlayerByName", (name) => (name === "eligible" ? eligible : name === "bystander" ? bystander : null));
+  try {
+    hooks.dealt.forEach((handler) => handler({ player: eligible, target: state.crab, hit: { getTotalDamage: () => 25 } }));
+    state.endsAt = state.tick;
+    for (let i = 0; i < 5; i++) tick();
+    assert.equal(eligible.attrs.get("gemstone-crab:kills"), 1);
+    assert.equal(eligible.varbits.get("varp4825"), 1, "varp 4825 increments at burrow + 4 for eligible players");
+    assert.equal(bystander.varbits.get("varp4825"), undefined, "ineligible players do not increment varp 4825");
+
+    eligible.varbits.clear();
+    hooks.login.forEach((handler) => handler({ player: eligible }));
+    assert.equal(eligible.varbits.get("varp4825"), 1, "varp 4825 syncs on login");
+  } finally {
     t.mock.restoreAll();
   }
 });

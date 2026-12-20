@@ -22,10 +22,11 @@
 //   plans                                          the bot plans (sdk.plan), each with its running copies
 //   plan-save   plan                               add or replace a plan
 //   plan-delete id                                 delete a plan (stops it first)
-//   plan-deploy id, location?, variables?, players?, trigger?, ask?  run a plan (a copy, castle-wars_1): with its
+//   plan-deploy id, location?, variables?, players?, trigger?, ask?, minutes?  run a plan (a copy, castle-wars_1): with its
 //                                                   trigger it waits and logs bots in as the trigger fires; trigger "now" (or
 //                                                   none) logs them in at once; rows without a location use this one;
-//                                                   players: named players run the plan's bots (one each) instead of new bots
+//                                                   players: named players run the plan's bots (one each) instead of new bots,
+//                                                   for minutes (a row's own, or the runner's 10) when given
 //   plan-players id, players, variables?            the plan's rows with those players in the bots' places
 //                                                  are values for the plan's declared variables (defaults otherwise)
 //   play-many   players, script, params            one script on several online players (bots or real)
@@ -222,7 +223,7 @@ const actions = {
   "plan-categories": () => [...Plan.CATEGORIES],
   // The rows of a plan as players run them (one named player per bot), for plan-deploy/-preview `rows`.
   "plan-players": ({ id, players, variables, rows }) => Plan.players(id, players, variables, rows),
-  "plan-deploy": ({ id, location, source = "plan", rows, players, variables, trigger, ask }) => Plan.deploy(id, { location, source, rows, players, variables, trigger, ask }),
+  "plan-deploy": ({ id, location, source = "plan", rows, players, variables, trigger, ask, minutes }) => Plan.deploy(id, { location, source, rows, players, variables, trigger, ask, minutes }),
   "plan-preview": ({ id, location, rows, players, variables, trigger, ask }) => Plan.preview(id, { location, rows, players, variables, trigger, ask }),
   "plan-parameters": ({ id, variables, rows }) => Plan.parameters(id, { variables, rows }),
   // A single script and/or account setup through an automatic plan: new bots (count, location) or

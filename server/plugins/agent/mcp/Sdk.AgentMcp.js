@@ -199,7 +199,8 @@ get: one plan's definition, its runs and \`parameters\`. parameters: every row's
             if (setup && !who) throw new Error("setup with a saved plan applies to players: give player(s), or put the setup on the plan's rows");
             const setUp = setup ? control("script-run", { setup, players: who, source: "mcp" }) : null;
             if (setUp && setUp.ok === false) return setUp;
-            const deployed = control("plan-deploy", { id, location, variables, rows, trigger, ask, players: who, source: "mcp" });
+            if (minutes && !who) throw new Error("minutes is for a run on players: give player(s)");
+            const deployed = control("plan-deploy", { id, location, variables, rows, trigger, ask, players: who, ...(minutes ? { minutes } : {}), source: "mcp" });
             return setUp ? { ...deployed, setUp: [...(setUp.setUp ?? []), ...(deployed.setUp ?? [])], problems: [...(setUp.problems ?? []), ...(deployed.problems ?? [])] } : deployed;
           }
           if (!who && !location && !trigger) throw new Error("Give player(s), or count and location for new bots");

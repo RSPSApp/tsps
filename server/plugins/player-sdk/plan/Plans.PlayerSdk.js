@@ -851,9 +851,10 @@ function triggered() {
  * The plan's rows run by players instead of new bots: each named player takes one bot's place, in
  * the order of the rows (a row of 3 takes 3 players), and runs that row's script and parameters on
  * itself (one script = one player's brain). Rows that fill themselves from where players are
- * (`near`) have no one to give. Fails when the plan needs more players than were named.
+ * (`near`) have no one to give. Fails when the plan needs more players than were named. A row's `minutes` stays on it, and
+ * `minutes` given here (a run on a player for that long) replaces it.
  */
-function onPlayers(id, players, variables = {}, given = null) {
+function onPlayers(id, players, variables = {}, given = null, minutes = null) {
   const plan = get(id);
   const base = chosen(plan, given);
   const values = resolveVariables(base, variables);
@@ -871,7 +872,8 @@ function onPlayers(id, players, variables = {}, given = null) {
     const wanted = row.players ? row.players.length : row.count;
     if (!wanted) continue;
     if (taken + wanted > names.length) fail(`Plan ${base.name} needs ${taken + wanted}+ players, ${names.length} named`);
-    rows.push({ script: row.script, params: row.params, players: names.slice(taken, taken + wanted) });
+    const limit = minutes ?? row.minutes;
+    rows.push({ script: row.script, params: row.params, players: names.slice(taken, taken + wanted), ...(limit != null ? { minutes: limit } : {}) });
     taken += wanted;
   }
   if (!rows.length) fail(`Plan ${base.name} has nobody to run`);
@@ -1080,7 +1082,8 @@ function applyRowsTo(record, name, newRows, deps, { trigger } = {}) {
         const now = new Set((row.players ?? []).map((n) => n.toLowerCase()));
         for (const player of before.players ?? []) if (!now.has(player.toLowerCase())) { try { unplayIfMine(record, player, deps.unplay); } catch { /* gone */ } record.players = record.players.filter((entry) => entry !== player); done.removed.push(player); }
         const had = new Set((before.players ?? []).map((n) => n.toLowerCase()));
-        const changed = !sameJson(before.params, row.params) || before.script !== row.script || !sameJson(before.setup, row.setup);
+        // A new `minutes` plays the players again, so the new time limit takes the old one's place.
+        const changed = !sameJson(before.params, row.params) || before.script !== row.script || !sameJson(before.setup, row.setup) || before.minutes !== row.minutes;
         playOn(row, (row.players ?? []).filter((n) => changed || !had.has(n.toLowerCase())));
         continue;
       }

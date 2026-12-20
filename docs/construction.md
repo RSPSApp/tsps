@@ -31,6 +31,8 @@ covers something, this page says so.
 
 Walls, windows and scenery collide as the cache's template chunks place them (each room turned
 with its rotation), with the chunks' blocked tiles; doors and furniture add their own collision.
+Building mode sends each template hotspot as a `LOC_ADD_CHANGE` too (and removes them outside
+building mode), so clients that do not draw the template-chunk ghosts still show the build spots.
 Before this every wall could be walked through.
 
 Empty slots take each floor's filler chunk: the basement and ground floor templates, and upstairs

@@ -672,6 +672,13 @@ class PlayerHouseInstance extends PrivateArea {
               player.getSession().sendClientPacket(encodeLocDel(worldX, worldY, plane, hotspot.type, (hotspot.face + room.rotation) & 3));
               continue;
             }
+            // Building mode: send the hotspot explicitly rather than relying only on the
+            // client's template-chunk locs. A client's LOC_ADD_CHANGE replaces the template
+            // hotspot in that slot, so this is safe on clients that already draw it and
+            // supplies it on clients that did not (issue #8183).
+            player.getSession().sendClientPacket(encodeLocAddChange(
+              hotspot.id, worldX, worldY, plane, hotspot.type, (hotspot.face + room.rotation) & 3,
+            ));
             if (!this.isDoorHotspot(hotspot.id)) continue;
             const target = this.getDoorTargetFromEdge(x, y, plane, local.x, local.y);
             if (!target) continue;

@@ -75,7 +75,7 @@ function isForbiddenTargetY(y) {
   return FORBIDDEN_TARGET_Y.has(Math.floor(y));
 }
 
-function sanitizeTargetTile(player, restricted, targetX, targetY) {
+function sanitizeTargetTile(player, targetX, targetY) {
   const safeX = Math.floor(targetX);
   const y = Math.floor(targetY);
   if (!isForbiddenTargetY(y)) {
@@ -132,13 +132,12 @@ function calculateWalkRoute(player, targetX, targetY) {
 
 function resolveSegmentTarget(
   player,
-  restricted,
   targetX,
   targetY,
   maxRouteSegmentTiles = MAX_ROUTE_SEGMENT_TILES
 ) {
   if (!player) {
-    return sanitizeTargetTile(player, restricted, targetX, targetY);
+    return sanitizeTargetTile(player, targetX, targetY);
   }
   const maxSegmentTiles = Math.max(1, Math.floor(maxRouteSegmentTiles));
   const loc = ownTile(player);
@@ -148,7 +147,7 @@ function resolveSegmentTarget(
   const dy = targetY - currentY;
   const chebyshevDistance = Math.max(Math.abs(dx), Math.abs(dy));
   if (chebyshevDistance <= maxSegmentTiles) {
-    return sanitizeTargetTile(player, restricted, targetX, targetY);
+    return sanitizeTargetTile(player, targetX, targetY);
   }
 
   const ratio = maxSegmentTiles / chebyshevDistance;
@@ -162,7 +161,7 @@ function resolveSegmentTarget(
     segmentY += Math.sign(dy);
   }
 
-  return sanitizeTargetTile(player, restricted, segmentX, segmentY);
+  return sanitizeTargetTile(player, segmentX, segmentY);
 }
 
 function queueRouteAndFlagAppearance(player, targetX, targetY, options = {}) {
@@ -177,8 +176,7 @@ function requestMovement(player, targetX, targetY, options = {}) {
     return false;
   }
   const z = Number.isFinite(options.z) ? Math.floor(options.z) : ownTile(player)?.z;
-  const restricted = false;
-  const target = sanitizeTargetTile(player, restricted, targetX, targetY);
+  const target = sanitizeTargetTile(player, targetX, targetY);
   const requestedAtMs = Number.isFinite(options.nowMs) ? options.nowMs : Date.now();
   const maxRouteSegmentTiles =
     Number.isFinite(options.maxRouteSegmentTiles) &&
@@ -196,7 +194,6 @@ function requestMovement(player, targetX, targetY, options = {}) {
     existing.x === target.x &&
     existing.y === target.y &&
     existing.z === (Number.isFinite(z) ? z : null) &&
-    existing.restricted === restricted &&
     existing.basicPather === basicPather &&
     existing.maxRouteSegmentTiles === maxRouteSegmentTiles
   ) {
@@ -229,7 +226,6 @@ function requestMovement(player, targetX, targetY, options = {}) {
     requestedAtMs,
     maxRouteSegmentTiles,
     basicPather,
-    restricted,
     state: options.state,
     nextDispatchAtMs,
     noPathAttempts: 0,
@@ -304,7 +300,6 @@ function dispatchMovementRequest(player, request, state = request?.state) {
   const waypoint = nextWaypoint(player, target, nowMs);
   const segmentTarget = resolveSegmentTarget(
     player,
-    request.restricted === true,
     waypoint?.x ?? target.x,
     waypoint?.y ?? target.y,
     request.maxRouteSegmentTiles

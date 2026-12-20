@@ -39,8 +39,9 @@ test("every ClientQueries method is classified: client read, plan read (the brie
 
 test("sdk itself carries each client read and no hidden read, no admin, no server", () => {
   const sdk = new PlayerSDK({ core: {}, username: "Bot" });
-  for (const name of CLIENT_READS) if (name !== "client") assert.equal(typeof sdk[name], "function", name); // `client` is the namespace now: sdk.client.read.client
-  assert.equal(typeof sdk.client.read.client, "function");
+  for (const name of CLIENT_READS) assert.equal(typeof sdk[name], "function", name);
+  assert.equal(sdk.client.read.client, undefined, "read.client(handle) is gone");
+  assert.equal(sdk.client.read.forceChat, undefined, "forceChat is sdk.admin's; a script speaks with client.write.say");
   for (const name of PLAN_READS) assert.ok(!(name in sdk) || !["isBot", "instance"].includes(name), `sdk.${name} would be a hidden fact`);
   assert.equal(sdk.server, undefined);
   assert.throws(() => sdk.admin, /sdk\.admin is for the agent MCP/);
@@ -51,7 +52,7 @@ test("no script names sdk.plan, sdk.admin or sdk.server, or an own-player hack",
   const offenders = [];
   for (const file of walk(SCRIPTS)) {
     const src = code(file);
-    for (const pattern of [/\bsdk\.(plan|admin|server)\b/, /\bsdk\??\.(plan|admin|server)\b/, new RegExp(`\\.(${PLAYER_ACTIONS.filter((n) => !["client", "forceChat", "setAttribute"].includes(n)).join("|")})\\(`)]) {
+    for (const pattern of [/\bsdk\.(plan|admin|server)\b/, /\bsdk\??\.(plan|admin|server)\b/, new RegExp(`\\.(${PLAYER_ACTIONS.filter((n) => !["setAttribute"].includes(n)).join("|")})\\(`)]) {
       if (pattern.test(src)) offenders.push(`${path.relative(SCRIPTS, file)}: ${pattern}`);
     }
   }

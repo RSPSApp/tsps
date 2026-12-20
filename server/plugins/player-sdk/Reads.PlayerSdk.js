@@ -58,7 +58,7 @@ const CLIENT_READS = [
   "fireTileClear", "bestTool", "aboard", "boatAt", "questComplete",
   // the script's own: clicks, speech, bookkeeping, log
   // the player's own cooldowns (potion, food, stun): it knows them from its own actions and messages
-    "client", "forceChat", "setAttribute", "log",
+    "setAttribute", "log",
 ];
 
 // WHERE EACH READ COMES FROM. A client knows two kinds of thing, and `sdk` may use only those:
@@ -91,7 +91,7 @@ const READ_SOURCES = {
     "strengthBonus", "attackReach", "attackDelay", "attackReadyIn", "membersWorld", "membersArea", "inWilderness", "wildernessTile",
     "wildernessLevel", "wildernessLevelAt", "worldCycle", "measure", "inMulti",
   ],
-  own: ["self", "client", "forceChat", "setAttribute", "attribute", "log"],
+  own: ["self", "setAttribute", "attribute", "log"],
   server: [],
 };
 

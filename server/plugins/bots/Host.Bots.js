@@ -15,7 +15,7 @@
 // on the bot from outside (the MCP) holds its script meanwhile (Control.Bots).
 
 const { scriptAction, PARAMS_ATTRIBUTE } = require("../player-sdk/ScriptRuntime.PlayerSdk");
-const { worldServer, playerServer, asTurn, ATTR_BOT_OWNER } = require("../player-sdk/Queries.PlayerSdk");
+const { worldServer, ATTR_BOT_OWNER } = require("../player-sdk/Queries.PlayerSdk");
 const { startObjectIndex } = require("../player-sdk/ObjectIndex.PlayerSdk");
 const { spawnBot, isScriptedBot, LOADED_ATTRIBUTE } = require("./Spawn.Bots");
 
@@ -341,13 +341,9 @@ function entryOf(username) {
   return entry;
 }
 
-/**
- * A bot's turn, run as its own player's: everything in it (the script, the host's walk of the
- * bot's own movement request) acts on this bot alone (one script = one player's brain).
- */
+/** A bot's turn: its script, which acts on this bot alone (one script = one player's brain). */
 function turn(entry, nowMs) {
-  entry.server ??= playerServer(entry.player);
-  return asTurn(entry.server, () => turnHere(entry, nowMs));
+  return turnHere(entry, nowMs);
 }
 
 // The host only keeps what a bot logged in with and puts it back when the plan says so (a plan's `onKill` / `onDeath` "restore", through

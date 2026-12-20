@@ -1,7 +1,6 @@
 "use strict";
 
 const { ExecutionStopped } = require("./Sdk.PlayerSdk");
-const { asTurn } = require("./Turn.PlayerSdk");
 
 // Bot scripts: plugins that drive one player through the SDK. Each script is a plugin file under
 // plugins/bots/bot-scripts/ that answers `sdk:collect-scripts` with `event.register(defineBotScript({...}))`.
@@ -239,16 +238,11 @@ function runScript(script, options) {
     const llm = !script.draft && options.username ? require("./ScriptLlm.PlayerSdk").llmFor(options.username, options.sdk, { log: options.log }) : undefined;
     options = { ...options, sdk: scriptView(options.sdk, { llm }) };
   }
-  // The whole run is its player's turn: shared modules asking turnServer() get this script's own
-  // server, which acts only on this player (one script = one player's brain).
   const sdk = rawSdk.get(options.sdk) ?? options.sdk;
-  // Shared modules (the PvP engine) ask for the turn's server. A script's is its own sdk view: only what a client
-  // reads, with the guards of an sdk read; the agent MCP's code gets the full rules.
-  const turnServer = () => (sdk?.allowAnyPlayer === "any" ? sdk : sdk?.allowAnyPlayer ? options.sdk : null);
   // The run the plan updates (applyLiveParams): the Runner's execution, handed in by the runtime, never read off the script's
   // view (which does not show it); an sdk made with one carries it on the raw object.
   const execution = options.execution ?? sdk?.execution ?? null;
-  return asTurn(turnServer, () => runScriptHere(script, { ...options, execution }));
+  return runScriptHere(script, { ...options, execution });
 }
 
 async function runScriptHere(script, { sdk, log, state, params = {}, lookup, depth = 0, until = Infinity, username = null, execution = null }) {

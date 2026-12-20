@@ -58,16 +58,11 @@ function classify(name) {
   return { group: "read", as: name };
 }
 
-// The own read `client` (a whole client SDK) is a method of PlayerSDK; `sdk.client` the namespace takes its property name, so the method is
-// kept here and is reached as `sdk.client.read.client`.
-let flatClient = null;
-
 function methodNames(cls) {
   const names = Object.getOwnPropertyNames(cls.prototype).filter((name) => {
     if (name === "constructor") return false;
     return typeof Object.getOwnPropertyDescriptor(cls.prototype, name).value === "function";
   });
-  if (flatClient && cls.name === "PlayerSDK") names.push("client");
   return names;
 }
 
@@ -124,7 +119,7 @@ function groupsOf(sdk) {
     const object = {};
     for (const [as, { name, owner }] of methods) {
       const target = owner === "actions" ? actions : sdk;
-      const fn = name === "client" && owner !== "actions" ? flatClient : target[name];
+      const fn = target[name];
       Object.defineProperty(object, as, { value: (...args) => fn.apply(target, args), enumerable: true });
     }
     groups[group] = Object.freeze(object);
@@ -137,8 +132,6 @@ function groupsOf(sdk) {
 
 /** Puts `sdk.client` (the four groups) on PlayerSDK.prototype as a getter. */
 function installGroups(proto) {
-  const flat = Object.getOwnPropertyDescriptor(proto, "client");
-  if (typeof flat?.value === "function") flatClient = flat.value;
   Object.defineProperty(proto, "client", {
     get() { return groupsOf(this).client; },
     configurable: true,

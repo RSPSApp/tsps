@@ -35,7 +35,7 @@ test("bot scripts require only other bot scripts, the SDK and Node built-ins", (
         continue;
       }
       const target = path.resolve(path.dirname(file), spec);
-      const inside = [SCRIPTS, SDK].some((root) => target === root || target.startsWith(root + path.sep));
+      const inside = target === SCRIPTS || target.startsWith(SCRIPTS + path.sep);
       if (!inside) offenders.push(`${path.relative(SERVER, file)}: ${spec}`);
     }
     if (/\bapi\.core\b/.test(source)) offenders.push(`${path.relative(SERVER, file)}: api.core`);
@@ -43,10 +43,9 @@ test("bot scripts require only other bot scripts, the SDK and Node built-ins", (
   assert.deepEqual(offenders, []);
 });
 
-// One script = one player's brain: a script gets its `sdk` and `sdk.admin` from the runtime and
-// never builds one, so it cannot act as another player. Of the SDK it may import only what builds
-// scripts and reads (no PlayerSDK or ClientQueries constructor, no hostServer, no runtime).
-const SCRIPT_SDK_MODULES = new Set(["Data.PlayerSdk", "Handles.PlayerSdk", "Reads.PlayerSdk", "Movement.PlayerSdk", "Script.PlayerSdk", "Turn.PlayerSdk"]);
+// One script = one player's brain: a script gets its `sdk` from the runtime and never builds one, so it cannot act as
+// another player. It imports nothing from the SDK at all: the allowed list is empty and stays empty.
+const SCRIPT_SDK_MODULES = new Set([]);
 
 test("a script imports only the SDK's script surface, never a way to build another player's SDK or server", () => {
   const offenders = [];
@@ -66,11 +65,13 @@ test("a script imports only the SDK's script surface, never a way to build anoth
   assert.deepEqual(offenders, []);
 });
 
-test("the surface scripts import has no constructor and no host server", () => {
-  const surface = require("../plugins/player-sdk/Handles.PlayerSdk");
-  assert.deepEqual(Object.keys(surface).sort(), ["NPC_CLUSTER_KINDS", "handleOf", "planView", "turnView", "worldView"]);
-  const turn = require("../plugins/player-sdk/Turn.PlayerSdk");
-  assert.deepEqual(Object.keys(turn).sort(), ["asTurn", "currentTurnServer"]);
+test("no turn machinery and no handle maker on the plan's views: a script passes its own sdk to its helpers", () => {
+  const views = require("../plugins/player-sdk/Handles.PlayerSdk");
+  assert.deepEqual(Object.keys(views).sort(), ["NPC_CLUSTER_KINDS", "planView", "worldView"]);
+  assert.ok(!fs.existsSync(path.join(SDK, "Turn.PlayerSdk.js")), "asTurn / currentTurnServer are gone");
+  const Queries = require("../plugins/player-sdk/Queries.PlayerSdk");
+  for (const gone of ["turnServer", "asTurn"]) assert.equal(Queries[gone], undefined, gone);
+  assert.equal(typeof Queries.ClientQueries.prototype.client, "undefined", "read.client(handle) is gone");
 });
 
 test("the SDK stands alone: nothing in plugins/player-sdk requires the bots plugin", () => {
@@ -117,7 +118,7 @@ test("a script's own-player server acts on its own player and throws on any othe
   const other = { isPlayerBot: () => true, getUsername: () => "other", isRegistered: () => true, getPacketSender: () => ({}) };
   const { queriesOf } = require("../plugins/player-sdk/Sdk.PlayerSdk");
   const sdk = { admin: queriesOf(new PlayerSDK({ core: fakeCore(botPlayer), username: "bot", owner: botPlayer, allowAnyPlayer: true })) };
-  assert.ok(PLAYER_ACTIONS.includes("forceChat") && PLAYER_ACTIONS.includes("setAttribute") && PLAYER_ACTIONS.includes("client"));
+  assert.ok(PLAYER_ACTIONS.includes("forceChat") && PLAYER_ACTIONS.includes("setAttribute") && !PLAYER_ACTIONS.includes("client"));
   assert.ok(!PLAYER_ACTIONS.includes("setup"), "account setup is not a script action: it is the plan's");
   assert.throws(() => sdk.admin.setup(botPlayer, { inventory: [] }), /plays as a player does/);
   for (const action of PLAYER_ACTIONS) {

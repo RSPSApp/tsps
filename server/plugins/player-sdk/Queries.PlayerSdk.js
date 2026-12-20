@@ -11,8 +11,8 @@
 // runs for the world rather than a player (event handlers, a director's bookkeeping) gets the
 // world's server, which only reads; what it decides, each player does on its own turn. Only the
 // agent MCP's own code and the bot host's runtime (logging bots in, walking a bot's movement
-// request on its turn) act on any player. Shared modules ask turnServer(): the server of the
-// script whose turn is running, kept across awaits (AsyncLocalStorage).
+// request on its turn) act on any player. A script gets its own `sdk` from the runtime and passes it to its helpers;
+// there is no "whose turn is it" lookup.
 //
 // Players are handles: one frozen value per player (the same handle every time, so `a === b`
 // compares players), passed back into these methods. A script never holds a game object.
@@ -72,11 +72,10 @@ function clientPlayer(known) {
 const tileOf = (location) => (location ? { x: location.getX(), y: location.getY(), z: location.getZ() } : null);
 
 const path = require("node:path");
-const { asTurn, currentTurnServer } = require("./Turn.PlayerSdk");
 
 // Every method that acts on the player it is given (its first argument): a script may call these
 // only on its own player, world-level code not at all (see the top of this file).
-const PLAYER_ACTIONS = Object.freeze(["client", "clearSpells", "cancelSpecial", "holdMovement", "resetCombat",
+const PLAYER_ACTIONS = Object.freeze(["clearSpells", "cancelSpecial", "holdMovement", "resetCombat",
   "clearUnderAttack", "clearDamageMap", "setCombatFollowing", "setInteraction", "faceNobody", "clearInteraction",
   "forceChat", "setFollowing", "queueRoute", "requestMove", "dispatchMove", "clearMove", "stopWalking", "resetMovement",
   "setAttribute", "approachObject", "approachBlockedObject"]);
@@ -84,8 +83,8 @@ const PLAYER_ACTIONS = Object.freeze(["client", "clearSpells", "cancelSpecial", 
 /**
  * The own-player actions that change game state without a client action. A script's server throws on every one
  * (a player cannot do them: walk, follow and attack are clicks); the agent MCP and the bot host (actor "any") are not
- * scripts and may still call them. `client`, `setAttribute` (a script's own bookkeeping) and `forceChat` (speech)
- * are not hacks.
+ * scripts and may still call them. `setAttribute` (a script's own bookkeeping) is not a hack; `forceChat` (text over a
+ * head without a chat message) is the agent MCP's (`sdk.admin.forceChat`): a script speaks with `sdk.client.write.say`.
  */
 const HACKS = new Set(["clearSpells", "cancelSpecial", "holdMovement", "resetCombat", "clearUnderAttack", "clearDamageMap",
   "setCombatFollowing", "setInteraction", "faceNobody", "clearInteraction", "setFollowing", "queueRoute", "requestMove",
@@ -386,11 +385,6 @@ function playerServer(player) {
   return new ClientQueries(coreApi(), player?.getUsername?.() ?? null, player ?? null, { actor: "self" });
 }
 
-/** The server of the script whose turn is running (across its awaits), else the world's. */
-function turnServer() {
-  return currentTurnServer() ?? worldServer();
-}
-
 /** The plugin core API: the one bound here, else the SDK's (Core.PlayerSdk). */
 function coreApi() {
   return boundCore ?? require("./Core.PlayerSdk").core();
@@ -519,25 +513,6 @@ class ClientQueries {
     if (shown !== undefined) return shown?.kind === "npc" ? shown.typeId : -1;
     const npc = ClientQueries.playerOf(handle);
     return npc?.isNpc?.() === true ? npc.getId() : -1;
-  }
-
-  /**
-   * Bot-only: the client SDK a server bot clicks through when its script has none bound (the
-   * brain's support turn eating for any routine). Its clicks queue for the bot's turn, as a client's do.
-   * Legacy: only the PvP engine calls it. A new script never does; it uses the `sdk` it is given
-   * (tests/bot-scripts-legacy-side-doors.test.cjs).
-   */
-  client(handle) {
-    const player = ClientQueries.playerOf(handle);
-    if (!player) throw new Error("No such player");
-    let sdk = clients.get(player);
-    if (!sdk) {
-      const { PlayerSDK } = require("./Sdk.PlayerSdk");
-      sdk = new PlayerSDK({ core: this.core, username: player.getUsername(), owner: player, allowAnyPlayer: true,
-        emit: (event, payload) => this.core.PluginManager.emitCustomEvent(event, payload) });
-      clients.set(player, sdk);
-    }
-    return sdk;
   }
 
   /** Whether the player is in the world (logged in and placed). */
@@ -2115,9 +2090,6 @@ class ClientQueries {
 
 const styleOf = styleName;
 
-// Each server bot's own client SDK (ClientQueries.client), for as long as the player object lives.
-const clients = new WeakMap();
-
 const itemsOf = (container) => (container?.getItems?.() ?? [])
   .map((item) => (item && item.getId?.() > 0 ? { id: item.getId(), amount: item.getAmount() } : null));
 
@@ -2136,4 +2108,4 @@ function tokenOf(object) {
   return token;
 }
 
-module.exports = { ClientQueries, setHandlesArePlayers, bindCore, bindBotWorld, worldServer, hostServer, playerServer, turnServer, asTurn, PLAYER_ACTIONS, coreApi, ATTR_BOT_OWNER, NPC_CLUSTER_KINDS, clusterForms };
+module.exports = { ClientQueries, setHandlesArePlayers, bindCore, bindBotWorld, worldServer, hostServer, playerServer, PLAYER_ACTIONS, coreApi, ATTR_BOT_OWNER, NPC_CLUSTER_KINDS, clusterForms };

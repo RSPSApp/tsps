@@ -2,9 +2,13 @@
  * Rat bone weapons in a fight (Wiki: Rat bone weapons): they hit rats only, refusing anything else
  * with "You can only use this weapon against rats." (captured), and add 10 to the maximum hit
  * against rats. The bone staff's spell carries its +10 itself (Staff.RatBoneWeapons.js); the
- * no-delay hits on Scurrius' rats are the Scurrius plugin's.
+ * no-delay hits on Scurrius' rats are the Scurrius plugin's. The mace's swing sounds are here; its
+ * swing animation is its `attackAnim` in item-gameplay.json.
  */
 const Common = require("./Common.RatBoneWeapons");
+
+// Captured (docs/scurrius.md): flail_crush on Pound, Pummel and Block, flail_stab on Spike.
+const MACE_SOUND = Object.freeze({ crush: 1323, stab: 1324 });
 
 function onlyRats(event) {
   const { attacker, target } = event;
@@ -24,6 +28,11 @@ function attach(api) {
   api.onCanAttack(onlyRats);
   api.registerMeleeHitModifier(ratbane);
   api.registerRangedHitModifier(ratbane);
+  const { ItemIdentifiers, Sound } = api.core;
+  api.registerWeaponProfile({
+    itemIds: [ItemIdentifiers.BONE_MACE],
+    attackSoundByType: { crush: new Sound(MACE_SOUND.crush, 1, 0, 0), stab: new Sound(MACE_SOUND.stab, 1, 0, 0) },
+  });
 }
 
 module.exports = { attach, _test: { onlyRats, ratbane } };

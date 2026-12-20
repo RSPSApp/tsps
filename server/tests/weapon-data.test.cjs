@@ -179,6 +179,14 @@ test("the Tzhaar-ket-om swings the maul animation on every style", () => {
   assert.equal(styles.fightTypes.WARHAMMER_POUND.animation, 401, "an ordinary warhammer keeps the warhammer swing");
 });
 
+test("the Bone mace swings barrow_guthan_crush on every style", () => {
+  // Local RSProx capture 20261220T070125 (revision 243, Scurrius): 2062 on all 32 swings, in all four styles.
+  const { FightType } = require("../dist/game/content/combat/FightType");
+  for (const style of [FightType.MACE_POUND, FightType.MACE_PUMMEL, FightType.MACE_SPIKE, FightType.MACE_BLOCK]) {
+    assert.equal(WeaponProfiles.attackAnimation(wielding(28792, WeaponInterfaces.MACE, style), style.getAnimation()), 2062);
+  }
+});
+
 test("crossbows, ballistas and chinchompas use the cache's separate animation against NPCs", () => {
   const { FightType } = require("../dist/game/content/combat/FightType");
   const rune = wielding(9185, WeaponInterfaces.CROSSBOW, FightType.CROSSBOW_RAPID);

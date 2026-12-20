@@ -93,7 +93,9 @@ Ticks count from the action named; captured gamevals are in brackets.
   - Chaos runes on it ask "How many chaos runes do you wish to add? (0 - N)"; when full, "Your Bone staff is already fully charged.".
   - Check: "Your Bone staff has N charges remaining.". Uncharge: "You uncharge your Bone staff." in an item box, returning the runes, or "Your Bone staff has no charges to remove.".
   - Its spell (Wiki): max hit floor(Magic / 3) + 5, plus the +10; attack speed 4; 8 tiles, 10 on Longrange ([Attack range](https://oldschool.runescape.wiki/w/Attack_range)); 35 base Magic experience on a successful hit. That experience is added by the plugin, since the engine doesn't add combat spells' base experience.
-  - Captured cast: animation 393, graphic 2645, area sound 7617, and projectile 2647 (cycles 46 to 46 + 10 a tile, height 45 to 23, angle 10, progress 64). The impact is 2646 at height 124. Every cast also sends "Your weapon has N charges remaining.". That was captured on a Leagues world that never used up charges (always 20,000), so how often live sends it is unconfirmed.
+  - Captured cast (local rsprox capture `20261220T070125`, revision 243, a normal world: 20 casts at Scurrius, 5 hits and 15 splashes, in all three styles): animation 393, graphic 2645, synth sound 178 (`shadow_cast`), and projectile 2647 (cycles 46 to 46 + 10 a tile, measured to his nearest tile, height 45 to 23, angle 10, progress 64).
+  - The impact is sent with the cast, delayed to the projectile's end: 2646 at height 124 with area sound 7617 (`rat_boss_bone_staff_defend_1`) on a hit, or 85 at height 124 with area sound 227 on a splash. The hit lands `ceil(end / 30)` ticks after the cast, 2, 3, 4 and 4 ticks at 1, 3, 5 and 6 tiles. The engine's usual magic hit delay shows it then, so the staff sets none of its own.
+  - Every cast also sends "Your weapon has N charges remaining.". That was captured on a Leagues world that never used up charges (always 20,000), so how often live sends it is unconfirmed; none of the 20 casts above sent it.
   - "Your Bone staff has no charges left." for an empty staff was not captured.
 
 ## Sewer rat patrol

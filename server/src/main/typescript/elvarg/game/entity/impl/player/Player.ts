@@ -418,7 +418,7 @@ export class Player extends Mobile {
 
     public getAttackSound(): Sound | null {
         const fightType = FightType.resolve(this.getFightType()) ?? FightType.UNARMED_PUNCH;
-        const profileSound = WeaponProfiles.get(this)?.attackSound;
+        const profileSound = WeaponProfiles.attackSound(this);
         return profileSound !== undefined ? profileSound : fightType.getAttackSound();
     }
 

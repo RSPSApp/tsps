@@ -957,12 +957,25 @@ function blastActor(t, stage = 6) {
   const sounds = [];
   const shakes = [];
   let cameraResets = 0;
+  let runEnergyCalls = 0;
+  let runStatusCalls = 0;
   t.mock.method(f.player, "performAnimation", (a) => { anims.push(a.getId()); });
   t.mock.method(sender, "sendSound", (id, vol, delay) => { sounds.push([id, vol, delay]); return sender; });
   t.mock.method(sender, "sendCameraShake", (...args) => { shakes.push(args); return sender; });
   t.mock.method(sender, "sendCameraReset", () => { cameraResets++; return sender; });
+  t.mock.method(sender, "sendRunEnergy", () => { runEnergyCalls++; return sender; });
+  t.mock.method(sender, "sendRunStatus", () => { runStatusCalls++; return sender; });
   const at = () => [f.player.getLocation().getX(), f.player.getLocation().getY(), f.player.getLocation().getZ()];
-  return { ...f, anims, sounds, shakes, getCameraResets: () => cameraResets, at };
+  return {
+    ...f,
+    anims,
+    sounds,
+    shakes,
+    getCameraResets: () => cameraResets,
+    getRunEnergyCalls: () => runEnergyCalls,
+    getRunStatusCalls: () => runStatusCalls,
+    at,
+  };
 }
 
 test("pouring the compound and lighting the bricks play rev-243 animations, sound 1488 and advance varp 131 (#7366 item 6)", async (t) => {
@@ -993,7 +1006,7 @@ test("pouring the compound and lighting the bricks play rev-243 animations, soun
 test("continuing the blast runs north then west along the corridor, shakes at +7 and lands at (3366, 9767) at +11 (#7366 item 6)", async (t) => {
   const f = blastActor(t, 7);
   const I = core.ItemIdentifiers;
-  // Run starts off with zero energy to verify the scripted run forces run speed and restores both afterwards.
+  // Run starts off with zero energy to verify the scripted run steps at run speed without changing either.
   f.player.setRunning(false);
   f.player.setRunEnergyUnits(0);
 
@@ -1055,12 +1068,89 @@ test("continuing the blast runs north then west along the corridor, shakes at +7
   assert.equal(f.getCameraResets(), 1, "sendCameraReset fires on tick +11");
   assert.deepEqual(f.sounds, [[1487, 1, 0], [1687, 1, 0]], "explosion sound 1687 fires on tick +11");
   assert.equal(f.player.getMovementQueue().isMovementBlocked(), false, "movement is unblocked on tick +11");
-  assert.equal(f.player.isRunningReturn(), false, "prior run toggle is restored");
-  assert.equal(f.player.getRunEnergyUnits(), 0, "prior run energy is restored");
+  assert.equal(f.player.getMovementQueue().isScriptedRun(), false, "scripted run clears on tick +11");
+  assert.equal(f.player.isDelayed(), false, "blast delay clears on tick +11");
+  assert.equal(f.player.isRunningReturn(), false, "run toggle stays off");
+  assert.equal(f.player.getRunEnergyUnits(), 0, "run energy stays 0");
+  assert.equal(f.getRunEnergyCalls(), 0, "zero sendRunEnergy packets during scripted run");
+  assert.equal(f.getRunStatusCalls(), 0, "zero sendRunStatus packets during scripted run");
   assert.match(String(f.player.getDialogueManager().getCurrent()?.getText?.()), /Wow, that was a big explosion!/);
   // Continuing the post-explosion line finishes cleanly without re-triggering the blast.
   await play(f);
   assert.equal(f.player.getDialogueManager().getCurrent(), undefined);
+});
+
+test("blast scripted run at 6329 energy emits zero sendRunEnergy drain packets and keeps energy intact (#7366 item 6)", async (t) => {
+  const f = blastActor(t, 7);
+  const I = core.ItemIdentifiers;
+  f.player.setRunning(true);
+  f.player.setRunEnergyUnits(6329);
+
+  assert.equal(useOnObject(f, I.TINDERBOX, 2362, 3378, 9824), true);
+  await resume(f);
+  assert.equal(f.player.getMovementQueue().isScriptedRun(), true, "scripted run enabled on Continue");
+  assert.equal(f.player.isDelayed(), true, "player delayed during the blast");
+  f.player.getMovementQueue().process();
+
+  const positions = [f.at()];
+  assert.equal(f.player.getRunEnergyUnits(), 6329, "energy unchanged at t+0");
+  for (let tick = 1; tick <= 11; tick++) {
+    core.TaskManager.process();
+    if (tick < 11) assert.equal(f.player.isDelayed(), true, `player stays delayed at t+${tick}`);
+    f.player.getMovementQueue().process();
+    positions.push(f.at());
+    assert.ok(f.player.getRunEnergyUnits() >= 6329, `energy never drops below 6329 at t+${tick}`);
+  }
+
+  assert.deepEqual(positions, [
+    [3378, 9827, 0], // t+0
+    [3378, 9828, 0], // t+1
+    [3378, 9828, 0], // t+2
+    [3376, 9829, 0], // t+3
+    [3374, 9829, 0], // t+4
+    [3372, 9830, 0], // t+5
+    [3370, 9830, 0], // t+6
+    [3368, 9830, 0], // t+7
+    [3367, 9830, 0], // t+8
+    [3367, 9830, 0], // t+9
+    [3367, 9830, 0], // t+10
+    [3366, 9767, 0], // t+11
+  ]);
+  assert.equal(f.getRunEnergyCalls(), 0, "zero sendRunEnergy packets across t+0..t+11");
+  assert.equal(f.getRunStatusCalls(), 0, "zero sendRunStatus packets across t+0..t+11");
+  assert.equal(f.player.getRunEnergyUnits(), 6329, "energy never drained");
+  assert.equal(f.player.isRunningReturn(), true, "run toggle stays on");
+  assert.equal(f.player.getMovementQueue().isScriptedRun(), false, "scripted run cleared after blast");
+  assert.equal(f.player.isDelayed(), false, "delay cleared after blast");
+});
+
+test("toggling run off mid-blast still runs the full corridor to (3367, 9830) and lands at (3366, 9767) (#7366 item 6)", async (t) => {
+  for (const toggleTick of [2, 4]) {
+    const f = blastActor(t, 7);
+    const I = core.ItemIdentifiers;
+    f.player.setRunning(true);
+    f.player.setRunEnergyUnits(6329);
+
+    assert.equal(useOnObject(f, I.TINDERBOX, 2362, 3378, 9824), true);
+    await resume(f);
+    f.player.getMovementQueue().process();
+
+    const positions = [f.at()];
+    for (let tick = 1; tick <= 11; tick++) {
+      core.TaskManager.process();
+      if (tick === toggleTick) f.player.setRunning(false);
+      f.player.getMovementQueue().process();
+      positions.push(f.at());
+    }
+
+    assert.deepEqual(positions[8], [3367, 9830, 0], `still reaches (3367, 9830) at t+8 when orb toggled off at t+${toggleTick}`);
+    assert.deepEqual(positions[11], [3366, 9767, 0], `still lands at (3366, 9767) at t+11 when orb toggled off at t+${toggleTick}`);
+    assert.equal(f.player.isRunningReturn(), false, `player's run-off choice preserved after t+${toggleTick} toggle`);
+    assert.equal(f.player.getRunEnergyUnits(), 6329, `energy untouched after t+${toggleTick} toggle`);
+    assert.equal(f.getRunEnergyCalls(), 0, `zero sendRunEnergy packets after t+${toggleTick} toggle`);
+    assert.equal(f.getRunStatusCalls(), 0, `zero sendRunStatus packets after t+${toggleTick} toggle`);
+    assert.equal(f.player.getMovementQueue().isScriptedRun(), false, `scripted run cleared after t+${toggleTick} toggle`);
+  }
 });
 
 test("blast camera shake respects atmospheric camera-shake varbit 16110 = 1 (#7366 item 6)", async (t) => {
@@ -1085,11 +1175,11 @@ test("blast camera shake respects atmospheric camera-shake varbit 16110 = 1 (#73
 });
 
 test("logging out mid-blast cancels pending tasks and resets movement and camera without throwing (#7366 item 6)", async (t) => {
-  for (const logoutTick of [4, 9]) {
+  for (const [logoutTick, startEnergy] of [[4, 0], [9, 500]]) {
     const f = blastActor(t, 7);
     const I = core.ItemIdentifiers;
     f.player.setRunning(false);
-    f.player.setRunEnergyUnits(500);
+    f.player.setRunEnergyUnits(startEnergy);
 
     assert.equal(useOnObject(f, I.TINDERBOX, 2362, 3378, 9824), true);
     f.sounds.length = 0;
@@ -1111,9 +1201,13 @@ test("logging out mid-blast cancels pending tasks and resets movement and camera
 
     const resetsAfterLogout = f.getCameraResets();
     assert.equal(f.player.getMovementQueue().isMovementBlocked(), false, `movement unblocked on logout at t+${logoutTick}`);
+    assert.equal(f.player.getMovementQueue().isScriptedRun(), false, `scripted run cleared on logout at t+${logoutTick}`);
+    assert.equal(f.player.isDelayed(), false, `delay cleared on logout at t+${logoutTick}`);
     assert.ok(resetsAfterLogout >= 1, `camera reset on logout at t+${logoutTick}`);
-    assert.equal(f.player.isRunningReturn(), false, `run toggle restored on logout at t+${logoutTick}`);
-    assert.equal(f.player.getRunEnergyUnits(), 500, `run energy restored on logout at t+${logoutTick}`);
+    assert.equal(f.player.isRunningReturn(), false, `run toggle untouched on logout at t+${logoutTick}`);
+    assert.equal(f.player.getRunEnergyUnits(), startEnergy, `run energy untouched on logout at t+${logoutTick}`);
+    assert.equal(f.getRunEnergyCalls(), 0, `zero sendRunEnergy packets on logout at t+${logoutTick}`);
+    assert.equal(f.getRunStatusCalls(), 0, `zero sendRunStatus packets on logout at t+${logoutTick}`);
 
     for (let tick = 0; tick < 15; tick++) {
       core.TaskManager.process();

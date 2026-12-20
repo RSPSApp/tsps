@@ -56,8 +56,6 @@ const BLAST_WEST_TICK = 3;
 const BLAST_SHAKE_TICK = 7;
 const BLAST_HOLD_TICK = 9;
 const BLAST_END_TICK = 11;
-/** Temporary energy floor so the 6 scripted run ticks never deplete energy to 0 and cancel run. */
-const BLAST_RUN_ENERGY_FLOOR = 2000;
 
 /** Players who lit the fuse (varp 131 -> 8) and still have the blast run waiting on dialogue Continue. */
 const pendingBlast = new WeakSet();
@@ -173,7 +171,6 @@ function scheduleBlast(blast, player, ticks, action) {
 function queueBlastRun(player, [x, y]) {
   const queue = player.getMovementQueue();
   queue.reset().setBlockMovement(false);
-  player.setRunning(true);
   queue.addCheckpoint(new S.shared.core.Location(x, y, player.getLocation().getZ()));
 }
 
@@ -183,13 +180,10 @@ function finishBlast(player, { completed = false } = {}) {
   activeBlasts.delete(player);
   S.shared.core.TaskManager.cancelTasks(blast.taskKey);
   const queue = player.getMovementQueue();
+  queue.setScriptedRun(false);
   queue.reset().setBlockMovement(false);
+  player.endDelay?.();
   player.setUntargetable?.(blast.wasUntargetable);
-  player.setRunning(blast.wasRunning);
-  if (player.getRunEnergyUnits() !== blast.savedEnergy) {
-    player.setRunEnergyUnits(blast.savedEnergy);
-    if (completed) player.getPacketSender().sendRunEnergy();
-  }
   if (completed) moveTo(player, AFTER_BLAST);
   const sender = player.getPacketSender();
   sender.sendCameraReset();
@@ -218,13 +212,12 @@ function blowTheBricks(player, event) {
   event.handled = true;
   // The runtime closes the chatbox, runs this, and carries the transcript on when it resumes.
   event.wait = (resume) => {
-    const wasRunning = player.isRunningReturn();
-    const savedEnergy = player.getRunEnergyUnits();
     const wasUntargetable = player.isUntargetable?.() === true;
-    if (savedEnergy < BLAST_RUN_ENERGY_FLOOR) player.setRunEnergyUnits(BLAST_RUN_ENERGY_FLOOR);
-    const blast = { taskKey: {}, wasRunning, savedEnergy, wasUntargetable, resume };
+    const blast = { taskKey: {}, wasUntargetable, resume };
     activeBlasts.set(player, blast);
     player.setUntargetable?.(true);
+    player.delayFor?.(BLAST_END_TICK);
+    player.getMovementQueue().setScriptedRun(true);
     queueBlastRun(player, BLAST_CORNER);
     scheduleBlast(blast, player, BLAST_PAUSE_TICK, () => {
       if (player.getMovementQueue().size() === 0) player.getMovementQueue().setBlockMovement(true);

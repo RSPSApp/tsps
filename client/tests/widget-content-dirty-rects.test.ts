@@ -1,5 +1,8 @@
 import assert from "node:assert/strict";
 
+import { Opcodes } from "../rs/cs2/Opcodes";
+import { registerWidgetOps } from "../rs/cs2/handlers/WidgetOps";
+import type { HandlerMap } from "../rs/cs2/handlers/HandlerTypes";
 import { WidgetManager } from "../widgets/WidgetManager";
 
 // Render-only widget changes (an orb value, a graphic, a hover colour) used to mark the whole
@@ -66,6 +69,27 @@ for (const [name, w] of [
     manager.invalidateWidgetContent(w, "test-fallback");
     assert.equal(manager.isAnyRootDirty(), true, `${name} falls back to the root`);
     assert.deepEqual(manager.getPreciseDirtyRects(), [], `${name} adds no partial rect`);
+}
+
+// Resetting a rotated sprite to angle 0 clears its old rotated drawing, which extends past
+// the box, so the handlers must fall back to the root rather than a box-only redraw.
+const handlers: HandlerMap = new Map();
+registerWidgetOps(handlers);
+for (const opcode of [Opcodes.CC_SET2DANGLE, Opcodes.IF_SET2DANGLE]) {
+    reset();
+    const rotated = widget(5, { spriteId: 1, spriteAngle: 8192, _absWidth: 40, _absHeight: 20 });
+    const ints = opcode === Opcodes.CC_SET2DANGLE ? [0] : [0, rotated.uid];
+    const ctx = {
+        intStack: Int32Array.from([...ints, 0, 0, 0, 0]),
+        intStackSize: ints.length,
+        activeWidget: rotated,
+        dotWidget: null,
+        widgetManager: manager,
+    } as any;
+    handlers.get(opcode)!(ctx, 0, null);
+    assert.equal(rotated.spriteAngle, 0);
+    assert.equal(manager.isAnyRootDirty(), true, `${opcode} angle reset redraws the root`);
+    assert.deepEqual(manager.getPreciseDirtyRects(), [], `${opcode} angle reset adds no partial rect`);
 }
 
 // Layout invalidation still uses the root path.

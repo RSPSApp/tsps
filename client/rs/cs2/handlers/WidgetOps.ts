@@ -2056,8 +2056,10 @@ export function registerWidgetOps(handlers: HandlerMap): void {
         const angle = ctx.intStack[--ctx.intStackSize];
         const w = getTargetWidget(ctx, intOp);
         if (w && w.spriteAngle !== angle) {
+            const wasRotated = (w.spriteAngle ?? 0) !== 0;
             w.spriteAngle = angle;
-            invalidateWidgetRender(ctx, w);
+            if (wasRotated) ctx.widgetManager.invalidateWidgetRender(w);
+            else invalidateWidgetRender(ctx, w);
         }
     });
 
@@ -2066,8 +2068,10 @@ export function registerWidgetOps(handlers: HandlerMap): void {
         const w = getWidgetFromStack(ctx);
         const angle = ctx.intStack[--ctx.intStackSize];
         if (w && w.spriteAngle !== angle) {
+            const wasRotated = (w.spriteAngle ?? 0) !== 0;
             w.spriteAngle = angle;
-            invalidateWidgetRender(ctx, w);
+            if (wasRotated) ctx.widgetManager.invalidateWidgetRender(w);
+            else invalidateWidgetRender(ctx, w);
         }
     });
 

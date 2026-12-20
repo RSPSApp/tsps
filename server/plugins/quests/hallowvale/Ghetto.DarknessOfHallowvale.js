@@ -64,6 +64,8 @@ module.exports = function attachGhetto(context) {
     HIDEOUT_LADDER: 17986, // area_sanguine_myreque_hideout_ladder_up
     SHORTCUT_DOOR: 17973, // area_sanguine_myreque_door_locked
     INVISWALL: 38848, // inviswall, nameless
+    SHORTCUT_REWARD: 18057, // myq3_door_shortcut_reward: the two doors the quest opens
+    SHORTCUT_REWARD_OPEN: 18058, // myq3_door_shortcut_reward_inactive
   });
   /** The multilocs' transforms the hooks see (ObjectDefinition.forPlayer). */
   const TRANSFORM = Object.freeze({
@@ -154,10 +156,17 @@ module.exports = function attachGhetto(context) {
     hideout: Object.freeze({ closed: [[LOC.HIDEOUT_WALL, 3640, 3253, 0, 0, 3]],
       opened: [[LOC.INVISWALL, 3640, 3253, 0, 0, 3], [LOC.HIDEOUT_WALL_OPEN, 3640, 3252, 0, 0, 0]],
       sides: [[3640, 3253, 0], [3640, 3252, 0]] }),
+    // The quest's reward doors, Meiyerditch's only two 18057s. rsprox 395 (rev 231, a normal world, myq3 320) opens the
+    // first from the south at 13250-13254: inviswall in the doorway and the open leaf on the tile across, door_open, the
+    // step through, both back two ticks later. The second, on its tile's north edge, is the same turned round: not recorded.
+    shortcutWest: Object.freeze({ closed: [[LOC.SHORTCUT_REWARD, 3594, 3219, 0, 0, 3]],
+      opened: [[LOC.INVISWALL, 3594, 3219, 0, 0, 3], [LOC.SHORTCUT_REWARD_OPEN, 3594, 3218, 0, 0, 0]],
+      sides: [[3594, 3219, 0], [3594, 3218, 0]] }),
+    shortcutEast: Object.freeze({ closed: [[LOC.SHORTCUT_REWARD, 3625, 3223, 0, 0, 1]],
+      opened: [[LOC.INVISWALL, 3625, 3223, 0, 0, 1], [LOC.SHORTCUT_REWARD_OPEN, 3625, 3224, 0, 0, 2]],
+      sides: [[3625, 3223, 0], [3625, 3224, 0]] }),
   });
-
-  /** A wall loc's rotation: the edge of its tile it stands on (west, north, east, south). */
-  const WALL_SIDE = [[-1, 0], [0, 1], [1, 0], [0, -1]];
+  const PASS_NAME = new Map(Object.entries(PASS).map(([name, pass]) => [pass, name]));
 
   /** Ladder rotations: the way off the ladder on its upper floor (the lower floor is the opposite side). */
   const LADDER_BACK = [[0, 1], [1, 0], [0, -1], [-1, 0]];
@@ -740,7 +749,7 @@ module.exports = function attachGhetto(context) {
 
   /** The two-tick opening: inviswall in the doorway and the open leaf beside it, door_open, the step through. */
   function passThrough(player, pass) {
-    const name = pass === PASS.door ? "door" : "hideout";
+    const name = PASS_NAME.get(pass);
     if (!passOpen.has(name)) {
       passOpen.add(name);
       swapLocs(pass.closed, pass.opened);
@@ -862,24 +871,20 @@ module.exports = function attachGhetto(context) {
     return true;
   }
 
-  /** The shortcut doors (t7323): the messagebox, and locked on its continue, until the quest is done. */
+  /**
+   * The Myreque's shortcut doors (17973, t7323): the messagebox, and locked on its continue. They stay locked after the
+   * quest too: rsprox 395 (myq3 320) gets the same box at (3600,3213) at 13010. The doors the quest opens are the 18057s.
+   */
   function shortcutDoor(player) {
     common.mesbox(player, TEXT.shortcutLocked(), (p) => common.sound(p, SOUND.LOCKED));
     return true;
   }
 
-  /**
-   * After the quest the shortcut doors let the player through (the Wiki's rewards: "Access to passage through two
-   * shortcut doors within Meiyerditch"; since 24 May 2018 no key is needed). The cache has no open form of the door
-   * and no recording shows one used, so the player steps across its edge with the door's sound and the door stays.
-   */
-  function useShortcutDoor(player, object) {
+  /** The pass of the clicked reward door (18057), by its tile. */
+  function rewardPass(object) {
     const tile = tileOf(object?.getLocation?.());
-    if (!tile) return false;
-    const [dx, dy] = WALL_SIDE[(object.getFace?.() ?? 0) & 3];
-    common.sound(player, SOUND.DOOR_OPEN);
-    stepThrough(player, { sides: [[tile.x, tile.y, tile.z], [tile.x + dx, tile.y + dy, tile.z]] });
-    return true;
+    if (!tile) return null;
+    return [PASS.shortcutWest, PASS.shortcutEast].find((pass) => pass.closed[0][1] === tile.x && pass.closed[0][2] === tile.y) ?? null;
   }
 
   // ---------------------------------------------------------------------------
@@ -946,7 +951,12 @@ module.exports = function attachGhetto(context) {
 
   function doorOwned(player, objectId, option, object) {
     if (objectId === LOC.LOCKED_DOOR) return lockedDoor(player);
-    if (objectId === LOC.SHORTCUT_DOOR) return complete(player) ? useShortcutDoor(player, object) : shortcutDoor(player);
+    if (objectId === LOC.SHORTCUT_DOOR) return shortcutDoor(player);
+    // Before the quest no recording shows these doors: left to Doors as they were.
+    if (objectId === LOC.SHORTCUT_REWARD && complete(player)) {
+      const pass = rewardPass(object);
+      if (pass) { passThrough(player, pass); return true; }
+    }
     if (objectId === LOC.RUG && option === "Close" && definitionOf(player, objectId)?.id === TRANSFORM.TRAPDOOR_OPEN) {
       return closeTrapdoor(player);
     }

@@ -38,7 +38,7 @@ test("the client mirror keeps the Quest Helper's catalog, results and errors, an
 
 // The round trip: actions.questHelper's frames go into the real runtime (a stand-in bridge), and what the runtime sends goes
 // back through the real plugin-message codec into the client mirror the reads answer from.
-function roundTrip({ bridgeError = null } = {}) {
+function roundTrip({ bridgeError = null, stopAfter = Infinity } = {}) {
   const state = fresh();
   let tick = 0;
   const quest = { key: "cooks_assistant", name: "Cook's Assistant", varpId: 29, getStage: () => 1, isStarted: () => true, isComplete: () => false, varpValue: (s) => s };
@@ -71,8 +71,9 @@ function roundTrip({ bridgeError = null } = {}) {
     write: { questHelper: (data) => { sent.push(data); void runtime.receive(player, data); } },
     actions: {
       waitForCondition: async (predicate, timeoutTicks) => {
+        if (--stopAfter < 0) throw new Error("Script stopped"); // what a stopped script's wait throws
         for (let t = 0; t <= timeoutTicks; t++) { const value = await predicate(); if (value) return value; tick += 1; await new Promise((r) => setImmediate(r)); }
-        throw new Error("timeout");
+        throw new Error(`Condition not met within ${timeoutTicks} ticks`); // the real waitForCondition's timeout
       },
     },
   } };
@@ -112,4 +113,9 @@ test("actions.questHelper for another quest reads that quest's step, not the las
   // Every evaluate of a session has a sequence of its own, across quests.
   const sequences = sent.filter((f) => f.type === "evaluate").map((f) => f.sequence);
   assert.equal(new Set(sequences).size, sequences.length, JSON.stringify(sequences));
+});
+
+test("a script stopped while actions.questHelper waits is stopped, not told \"no reply\"", async () => {
+  const { actions } = roundTrip({ stopAfter: 0 });
+  await assert.rejects(actions.questHelper("cooks_assistant"), /Script stopped/);
 });

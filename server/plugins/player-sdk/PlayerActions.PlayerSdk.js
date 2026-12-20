@@ -1189,9 +1189,8 @@ class PlayerActions {
     const send = (data) => { for (const frame of encodeChunkedPluginMessage(data)) this.sdk.client.write.questHelper(frame); };
     const read = () => this.sdk.client.read.getQuestHelper();
     const errorSince = (tick) => { const error = read().error; return error && error.tick >= tick && (!error.session || error.session === session) ? error : null; };
-    const wait = async (done, since) => {
-      try { return await this.sdk.client.actions.waitForCondition(() => errorSince(since) ?? done(), timeoutTicks); } catch { return null; }
-    };
+    // No reply in time is false; a stopped script's stop goes on up (#waitUntil), it is never read as "no reply".
+    const wait = (done, since) => this.#waitUntil(() => errorSince(since) ?? done(), timeoutTicks);
     if (!read().catalog) {
       const since = this.sdk.client.read.tick();
       send({ type: "catalog", protocol: 1, session });

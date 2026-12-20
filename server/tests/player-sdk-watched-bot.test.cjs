@@ -110,8 +110,10 @@ test("a prompt the watched bot answers is closed on the viewer's screen too", as
   const session = bot.player.getSession();
   const send = session.sendClientPacket.bind(session);
   session.sendClientPacket = (packet) => { sent.push(Buffer.from(packet)); return send(packet); };
+  assert.equal(bot.sdk.client.read.getPrompt()?.kind, "amount");
   bot.sdk.client.write.countDialog(5);
   await bot.ticks(2);
+  assert.equal(bot.sdk.client.read.getPrompt(), null);
   assert.equal(answered, 5, "the bot's answer was taken");
   assert.ok(sent.some((packet) => packet.equals(encodeTriggerOnDialogAbort())), "the viewer is told to close the box (trigger_ondialogabort)");
   bot.core.releasePlayerControl(bot.player);

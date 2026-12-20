@@ -165,6 +165,8 @@ function defensive(ctx, { player, state }) {
 
 /** The crater's gear: a kit's items swapped for their Bounty Hunter versions where the bot can wear them. */
 function adjustKit({ data, home: here }, kit) {
+  // The default plan adds coffer coins after the kit fills spare slots with food.
+  kit.inventory = (kit.inventory ?? []).slice(0, 27);
   const items = data.items;
   if (!inArena(here) && !inFort(here)) return;
   const swap = (entry) => {
@@ -173,7 +175,7 @@ function adjustKit({ data, home: here }, kit) {
     return Number.isInteger(id) && data.canWearWithStats(kit.stats, id) ? { ...entry, id } : entry;
   };
   kit.equipment = (kit.equipment ?? []).map(swap);
-  kit.inventory = (kit.inventory ?? []).map(swap);
+  kit.inventory = kit.inventory.map(swap);
 }
 
 const pick = (list) => list[Math.floor(Math.random() * list.length)];

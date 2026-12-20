@@ -21,6 +21,7 @@ const { Skill } = require("../dist/game/model/Skill");
 
 let clickHandler;
 let levelUpAnnounced;
+let claim = () => {};
 SkillGuide.register({
   core: { CacheDefinitions, Skill },
   onInterfaceActionClick(handler) {
@@ -28,6 +29,9 @@ SkillGuide.register({
   },
   onCustomEvent(name, handler) {
     if (name === "level-up:announced") levelUpAnnounced = handler;
+  },
+  emitCustomEvent(name, payload) {
+    if (name === "skills:stat-clicked") claim(payload);
   },
 });
 
@@ -136,10 +140,31 @@ test("with the new-style guide row off, View guide opens the old skill_guide wit
   assert.deepEqual(account.sent, [["closeInterface", OLD_GUIDE]]);
 });
 
-test("only View guide opens the guide: other options (Toggle XP, a PvP world's Set level) are left alone", () => {
+test("op 2 is offered first: a click another plugin claims (the PvP level prompt) opens no guide", (t) => {
   const account = player();
+  claim = (offer) => {
+    assert.equal(offer.childId, 1);
+    offer.handled = true;
+  };
+  t.after(() => { claim = () => {}; });
+  assert.equal(click(account, 320, 1).handled, true);
+  assert.deepEqual(account.sent, []);
+});
+
+test("op 3, where SetSkillLevel moves View guide on PvP worlds, always opens the guide; op 1 is left alone", (t) => {
+  const account = player();
+  let offered = 0;
+  claim = (offer) => {
+    offered++;
+    offer.handled = true;
+  };
+  t.after(() => { claim = () => {}; });
+  assert.equal(SkillGuide.MOVED_VIEW_GUIDE_OP, 3);
+  assert.equal(click(account, 320, 1, { action: 3 }).handled, true);
+  assert.equal(offered, 0, "never offered to the level prompt");
+  assert.deepEqual(account.sent[0], ["sendSubInterface", FLOATER_UID, GUIDE, 1]);
+  account.sent.length = 0;
   assert.equal(click(account, 320, 1, { action: 1 }).handled, false, "option 1 is Toggle XP on some worlds");
-  assert.equal(click(account, 320, 1, { action: 3 }).handled, false, "option 3 is SetSkillLevel's");
   assert.equal(click(account, 320, 25).handled, false);
   assert.deepEqual(account.sent, []);
 });

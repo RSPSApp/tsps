@@ -74,9 +74,9 @@ tsps does the same: `SkillLevelUp` emits `level-up:announced` `{ player, skill, 
 
 ## PvP worlds
 
-View guide opens the guide on every world. While presets are enabled (PvP worlds), `SetSkillLevel` gives each stat the player may set (combat skills; every skill for developers) a third option, **Set <skill> level**, which opens its "Set level" prompt. Until #779 the left click opened that prompt there while the hover still said View guide.
+While presets are enabled (PvP worlds), clicking a stat the player may set (combat skills; every skill for developers) opens `SetSkillLevel`'s "Set level" prompt instead of the guide, as since #418. SkillGuide offers that click (op 2) to other plugins as `skills:stat-clicked` (`{ player, childId, handled }`) before it opens the guide; `SetSkillLevel` claims it. On every other world, and for other skills, the guide opens.
 
-The option is op 3, below the cache's own, so View guide stays the left click. IF_SETACTIONS replaces all of a component's ops, so `SetSkillLevel` sends the cache's first (`SkillGuide.statOps`: op 1 blank, or "Toggle <skill> XP" where script 393 shows it, then View guide). Script 393 starts with `if_clearops` whenever it draws a stat, so the labels are sent once the tab is mounted (after login, the Welcome Screen's play button and `gameframe:tab-mounted`) and again each time the Skills tab is clicked. If the script clears them anyway, the option is missing until then; the left click is still View guide.
+So that the hover text says what the click does (#779), `SetSkillLevel` relabels those stats: op 2 becomes **Set <skill> level**, and View guide moves to op 3, which always opens the guide. IF_SETACTIONS replaces all of a component's ops, so op 1 is the cache's own (`SkillGuide.statOps`: blank, or "Toggle <skill> XP" where script 393 shows it), and the stat's events add op 3. Script 393 starts with `if_clearops` whenever it draws a stat, so the labels are sent once the tab is mounted (after login, the Welcome Screen's play button and `gameframe:tab-mounted`) and again each time the Skills tab is clicked. If the script redraws them in between, the hover says View guide while the left click still prompts for the level until the next Skills tab click.
 
 ## Not done yet
 

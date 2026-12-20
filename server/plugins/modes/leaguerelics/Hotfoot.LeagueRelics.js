@@ -64,25 +64,12 @@ function process(request) {
   const { player, amount } = request;
   if (request.stored >= amount || !wearsBoots(player)) return;
   const result = processed(request.skill, request.itemId);
-  if (!result || !roomFor(player, request.skill, result.itemId, amount - request.stored)) return;
+  if (!result || !Common.processedHasRoom(player, request.skill, result.itemId, amount - request.stored)) return;
   const inventory = player.getInventory();
   const bank = player.getBank(core.Bank.getTabForItem(player, result.itemId));
   processing.set(request, { ...result, inventory, bank, stored: request.stored, bankBefore: bank.getAmount(result.itemId), before: inventory.getAmount(result.itemId) + bank.getAmount(result.itemId) });
   request.itemId = result.itemId;
   if (result.xp > 0) player.getSkillManager().addExperiences(result.skill, result.xp * (amount - request.stored));
-}
-
-/**
- * Whether `amount` of the processed item has somewhere to go: the inventory takes it all, or an open
- * container or banking relic answers `storage:room` for it. Otherwise the gather stays raw, and its
- * gatherer and containers handle it as they would without the boots (an open fish barrel takes raw
- * fish only: cooking a catch it had room for lost it to a full inventory; ours).
- */
-function roomFor(player, skill, itemId, amount) {
-  if (player.getInventory().getAddableAmount(new core.Item(itemId, amount)) >= amount) return true;
-  const request = { player, itemId, skill, room: false };
-  api.emitCustomEvent("storage:room", request);
-  return request.room === true;
 }
 
 /**
@@ -97,10 +84,7 @@ function deliver(request) {
   const left = request.amount - request.stored;
   let dropped = 0;
   if (left > 0) {
-    const accepted = Math.min(left, product.inventory.getAddableAmount(new core.Item(request.itemId, left)));
-    if (accepted > 0) product.inventory.adds(request.itemId, accepted);
-    dropped = left - accepted;
-    if (dropped > 0) core.ItemOnGroundManager.registers(request.player, new core.Item(request.itemId, dropped));
+    dropped = Common.deliverProcessed(request.player, request.itemId, left);
     request.stored = request.amount;
   }
   // stored counts accepted base output (including a Knapsack), before our inventory add.

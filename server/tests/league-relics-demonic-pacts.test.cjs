@@ -3866,3 +3866,31 @@ test("Hotfoot: a processed catch with nowhere to go is not lost: a full inventor
   assert.equal(Storage.total(both, knapsackFamily), 140);
   assert.deepEqual(registered, [[both, I.SHRIMPS, 1]], "the shrimp nothing holds goes on the floor");
 });
+
+test("Infernal Gathering: a cooked catch with nowhere to go is not lost: a full inventory's open fish barrel takes it raw", () => {
+  const Fishing = require("../plugins/skills/Fishing.plugin");
+  Fishing.register(skillApi());
+  const Storage = require("../plugins/items/storage/Common.StorageItems");
+  const RELOADED_LEAGUE = 4;
+  const INFERNAL_GATHERING = { 4: 3 };
+  const HARPOON = 50005;
+  const fill = (player) => {
+    while (player.getInventory().getFreeSlots() > 0) player.getInventory().adds(I.BRONZE_DAGGER, 1);
+  };
+  const angler = character("infernal-barrel", "league", INFERNAL_GATHERING, RELOADED_LEAGUE);
+  angler.getSkillManager().setCurrentLevel(Skill.FISHING, 99, false).setMaxLevels(Skill.FISHING, 99, false);
+  // Wielded, the Trailblazer harpoon cooks at any spot.
+  angler.getEquipment().set(core.Equipment.WEAPON_SLOT, new core.Item(HARPOON, 1));
+  const barrel = core.CacheDefinitions.getObjId("fish_barrel_open");
+  angler.getInventory().adds(barrel, 1);
+  angler.getInventory().adds(I.SMALL_FISHING_NET, 1);
+  fill(angler);
+  const barrelFamily = Storage.familyOf(new core.Item(barrel, 1));
+  const cooking = xp(angler, Skill.COOKING);
+  const net = Fishing.TOOLS.NET;
+  // The native catch: Fishing's room check passes on the barrel's room for raw shrimps.
+  Fishing.landCatch(angler, net, Fishing.hasToolRequirements(angler, net), [Fishing.FISH.SHRIMP]);
+  assert.deepEqual(Storage.contents(angler, barrelFamily), [{ id: I.RAW_SHRIMPS, amount: 1 }], "the barrel takes the shrimp raw");
+  assert.equal(angler.getInventory().getAmount(I.SHRIMPS), 0);
+  assert.equal(xp(angler, Skill.COOKING) - cooking, 0, "nothing cooked, no Cooking XP");
+});

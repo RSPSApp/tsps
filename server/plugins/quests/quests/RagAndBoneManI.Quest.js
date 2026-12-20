@@ -82,6 +82,10 @@ module.exports = function registerRagAndBoneManIQuest(api) {
   const JUG_OF_VINEGAR_ITEM_ID = ItemIdentifiers.JUG_OF_VINEGAR; // 7810
   const POT_OF_VINEGAR_ITEM_ID = ItemIdentifiers.POT_OF_VINEGAR; // 7811
   const POT_ITEM_ID = ItemIdentifiers.POT; // 1931
+  // synth_sound on the click's own tick (recording 923124 rev 243: 1737 at t1240, 1741 at t1254); delay 0, one loop.
+  const POUR_VINEGAR_SOUND = 1737; // rag_pour_vinegar
+  const BONE_IN_POT_SOUND = 1741; // rag_put_in_pot
+
   const WINE_SHOP_ID = 1383; // shops.json "Wine Shop." (Fortunato, npc 1260)
 
   // Ordinary cooking's pace: the first bone two ticks after the click, then one every four.
@@ -347,6 +351,7 @@ module.exports = function registerRagAndBoneManIQuest(api) {
       player.getInventory().adds(POT_OF_VINEGAR_ITEM_ID, 1);
       // Recording 923124 (rev 243): both messages are filtered (spam) and arrive on the click's own tick.
       player.getPacketSender().sendTypedMessage(ChatType.SPAM, "You pour some vinegar into the pot.");
+      player.getPacketSender().sendSound(POUR_VINEGAR_SOUND, 1, 0);
       return;
     }
     const bone = RAW_BONE_BY_ITEM.get(usedItemId) ?? RAW_BONE_BY_ITEM.get(usedWithItemId);
@@ -360,6 +365,7 @@ module.exports = function registerRagAndBoneManIQuest(api) {
     player
       .getPacketSender()
       .sendTypedMessage(ChatType.SPAM, `You add the ${bone.item} to the pot of vinegar.`);
+    player.getPacketSender().sendSound(BONE_IN_POT_SOUND, 1, 0);
   }
 
   function stopCleaning({ player }) {

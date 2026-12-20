@@ -230,6 +230,8 @@ test('mandatory route: eight drops, vinegar, cleaning on the fire, hand-in and c
   // Recording 923124 (rev 243): the pour is a filtered (spam) message on the click's tick.
   const typed = () => p.calls.filter(c => c[0] === 'sendTypedMessage').map(c => [c[1], c[2]]);
   assert.deepEqual(typed(), Array(8).fill([core.ChatType.SPAM, 'You pour some vinegar into the pot.']));
+  const sounds = () => p.calls.filter(c => c[0] === 'sendSound').map(c => c.slice(1));
+  assert.deepEqual(sounds(), Array(8).fill([1737, 1, 0]), 'rag_pour_vinegar on each pour');
   assert.equal(p.items.get(core.ItemIdentifiers.JUG_OF_VINEGAR) ?? 0, 0);
   assert.equal(p.items.get(core.ItemIdentifiers.POT) ?? 0, 0);
 
@@ -251,6 +253,7 @@ test('mandatory route: eight drops, vinegar, cleaning on the fire, hand-in and c
     assert.deepEqual(typed().at(-1), [core.ChatType.SPAM, `You add the ${itemName} to the pot of vinegar.`]);
   }
   assert.equal(typed().length, 16);
+  assert.deepEqual(sounds().slice(8), Array(8).fill([1741, 1, 0]), 'rag_put_in_pot on each bone');
   assert.equal(p.items.get(core.ItemIdentifiers.POT_OF_VINEGAR) ?? 0, 0);
 
   const event = useOnFire(p, BONES[3].vinegar);

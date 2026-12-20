@@ -15336,32 +15336,7 @@ test('Blood Moon hideout chest supplies the disguise and Ivan checks the worn ou
  delete require.cache[require.resolve('../plugins/quests/quests/TheBloodMoonRises.Quest')];
 });
 
-test('Blood Moon courtyard escape needs the opening vyrewatch kills and the full defence timer',()=>{
- const {api,handlers}=mockApi(),spawned=[],removed=[],attrs=new Map(),completion=[];let tick=1000,index=1;
- const originalCycle=api.core.World.getProcessCycle;api.core.World.getProcessCycle=()=>tick;
- const location=(x,y,z=0)=>new api.core.Location(x,y,z);
- const actor=(isPlayer,id,x,y)=>{
-  const entity={id,x,y,z:0,area:null,hp:600,maxHp:600,index:index++,isPlayer:()=>isPlayer,isNpc:()=>!isPlayer,
-   getId(){return this.id},getAsPlayer(){return this},getAsNpc(){return this},getIndex(){return this.index},getArea(){return this.area},setArea(value){this.area=value},isRegistered(){return false},
-   getUsername:()=>isPlayer?'defender':undefined,getLocation(){return location(this.x,this.y,this.z)},moveTo(tile){this.x=tile.getX();this.y=tile.getY();this.z=tile.getZ()},
-   getHitpoints(){return this.hp},setHitpoints(value){this.hp=value;return this},setMaxHitpoints(value){this.maxHp=value;return this},
-   setMultiCombat(){return this},setScriptedMovement(value){this.scriptedMovement=value;return this},sendMessage(){},setAttribute(key,value){attrs.set(key,value)},getAttribute(key){return attrs.get(key)},
-   getCombat(){return this.combat??=( {target:null,attack(target){this.target=target},getTarget(){return this.target},getHitQueue(){return {addPendingDamage(){}}} } )}};
-  return entity;
- };
- const player=actor(true,0,0,0);api.spawnNpc=spec=>{const npc=actor(false,spec.id,spec.x,spec.y);npc.spec=spec;spawned.push(npc);return npc};api.removeNpc=npc=>removed.push(npc);
- try{
-  const defense=require('../plugins/quests/bmr/HideoutDefense.TheBloodMoonRises')({api,stage:()=>20,hideoutStage:20,complete:(p,id)=>completion.push([p,id])});
-  assert.equal(defense.prepare(player),true);const area=player.getAttribute('quest.the_blood_moon_rises.hideout-defense-area');assert.ok(area);assert.deepEqual([player.x,player.y],[3575,3355]);
-  assert.equal(defense.start(player),true);assert.equal(spawned.length,4);const ivan=spawned[0],opening=spawned.slice(1);assert.ok(ivan.scriptedMovement,'Ivan stays on his scripted courtyard tile');assert.ok(opening.every(npc=>npc.getCombat().getTarget()===ivan&&!npc.scriptedMovement),'attacking vyrewatches retain ordinary pathing and combat');
-  tick+=40;area.process(ivan);const bloodveld=spawned.find(npc=>npc.id===api.core.NpcIdentifiers.ACIDIC_BLOODVELD);assert.ok(bloodveld&&!bloodveld.scriptedMovement,'pressure enemies must be able to reach Ivan');
-  for(const npc of opening){npc.hp=0;handlers.npcDeath.at(-1)({npc,killer:player});}
-  tick+=359;area.process(ivan);assert.equal(completion.length,0,'the scene waits for the defence timer');
-  tick++;area.process(ivan);assert.deepEqual(completion,[[player,api.core.NpcIdentifiers.IVAN_STROM_13]]);assert.equal(attrs.get('quest.the_blood_moon_rises.hideout-defense-complete'),true);
-  assert.ok(removed.includes(ivan));assert.equal(player.getAttribute('quest.the_blood_moon_rises.hideout-defense-area'),null);
- }finally{api.core.World.getProcessCycle=originalCycle;}
-
-});
+// The Blood Moon courtyard defence (attackers on the recorded clock, Ivan's spell, the escape): bmr-courtyard.test.cjs.
 
 test('Blood Moon preparation exit allows gathering leaves before the defence is ready',()=>{
  const t=bloodBridgeFixture();t.setStage(60);t.setReady(false);assert.equal(t.f.doors({player:t.player,objectId:t.api.core.ObjectIdentifiers.DOORS_46,location:{x:3167,y:7860,z:1}}),true);assert.deepEqual([t.player.position.getX(),t.player.position.getY(),t.player.position.getZ()],[2975,7683,0]);assert.equal(t.scenes.length,0);

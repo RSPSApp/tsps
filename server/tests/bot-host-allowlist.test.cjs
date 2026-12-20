@@ -30,8 +30,6 @@ const EVENTS = {
   "onServerStartup": "starts the host and loads the plans (Plan.start): the world is up",
   "onPlayerLogout": "forgets a bot or a player's run when they leave (cleanup, no gameplay)",
   "onCustomEvent:sdk:run-started": "bookkeeping: which script a player runs (the panel and the host's table)",
-  "onCustomEvent:welcome-screen:skip": "a bot has no one at its screen: it skips the welcome screen (onboarding, not gameplay)",
-  "onCustomEvent:deaths-office:skip-tutorial": "the same for the Death's Office tutorial",
   "onCustomEvent:bots:control": "the control surface: ::bots, the panel and the agent MCP ask the host to act (the plan's or the operator's request)",
 };
 

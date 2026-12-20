@@ -375,7 +375,13 @@ function rollKit(pvpKit) {
 }
 
 /** New bots log in with their script's default setup and the row's own on top. */
-const deployBots = (args) => need().deployBots({ ...args, setup: expandSetup({ script: args.script, params: args.params, setup: args.setup }) });
+const deployBots = (args) => {
+  const setup = expandSetup({ script: args.script, params: args.params, setup: args.setup });
+  // A new bot is deployed already through the welcome screen and Death's tutorial (no one sits at its screen), unless the plan's
+  // setup says `onboarded: false` (the `onboarded` account setup field, a deployment option like any other).
+  const says = setup.some((part) => part && typeof part === "object" && part.onboarded !== undefined);
+  return need().deployBots({ ...args, setup: says ? setup : [{ onboarded: true }, ...setup] });
+};
 
 /** An online player's setup as a row hands it out (the script's default only when asked for). */
 const setUpPlayer = ({ username, setup: given, script, params }) =>

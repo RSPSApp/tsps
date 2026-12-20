@@ -22,7 +22,7 @@ const { spawnBot, isScriptedBot, LOADED_ATTRIBUTE } = require("./Spawn.Bots");
 /** Persisted player attributes: the pool a saved bot account belongs to (its script) and its traits (what a plan may pick it by). */
 const POOL_ATTRIBUTE = "bots:pool";
 const TRAITS_ATTRIBUTE = "bots:traits";
-const { applySetup, planSetup } = require("../accounts/setup/Setup.AccountSetup");
+const { applySetup, planSetup, ONBOARDED_ATTRIBUTE } = require("../accounts/setup/Setup.AccountSetup");
 
 const host = {
   api: null,
@@ -189,7 +189,9 @@ function deploy({ script: scriptId, params = {}, count = 1, at, names = null, pr
   if (!at) throw new Error("Give a tile to log the bots in at");
   // What the plan hands out (sdk.plan: the script's default plan and the row's own): checked once here,
   // before anyone logs in, then rolled per bot so each `pvpKit` and generated account is its own.
-  setupPlans(setup, host.api.core);
+  const checked = setupPlans(setup, host.api.core);
+  // The plan's `onboarded` (an account setup field) is set before the bot logs in: the welcome screen reads it at login.
+  const onboarded = checked.map((plan) => plan.onboarded).filter((value) => value !== undefined).pop();
   const saved = persistent ? savedAccounts(script, resolved).filter((name) => !takenName(name)) : [];
   const spawned = [];
   for (let i = 0; i < count; i++) {
@@ -198,6 +200,7 @@ function deploy({ script: scriptId, params = {}, count = 1, at, names = null, pr
     const username = returning ?? names?.[i] ?? rolled.name ?? freeName(prefix);
     const player = spawnBot(host.api.core, username, openTile(at), { persistent, resume: !!returning });
     if (!player) continue;
+    if (onboarded !== undefined) player.setAttribute(ONBOARDED_ATTRIBUTE, onboarded);
     const loaded = player.getAttribute(LOADED_ATTRIBUTE) === true;
     if (persistent && !loaded) player.setAttribute(POOL_ATTRIBUTE, script.id);
     // What a setup roll drew for this bot (a PvP draw's profile and kit) is pinned on its parameters.

@@ -39,6 +39,8 @@
 //                   colors: { hair: 2, torso: 14, legs: 5, feet: 4, skin: 0 } }   the character's looks (identity kits are the
 //                   base body parts, not worn items; -1 none); every part is optional, kits and colors also take
 //                   a list in that order; a new gender first puts its default kits and colours back
+//     onboarded: true | false   the account has been through the welcome screen and Death's first-death tutorial (true skips both;
+//                a plan's deployment option: bots log in onboarded unless the plan says false)
 //     kit:       { name, inventory, equipment: [{ id, amount }], stats, spellbook, autocast }
 //                a PvP preset kit: its gear replaces what the player holds, as a preset is loaded
 //     replace:   ["inventory", "equipment", "bank"] or "all"   empty these first (default: add to them)
@@ -55,7 +57,9 @@ const { GODMODES } = Actions;
 const ITEM_SECTIONS = ["inventory", "equipment", "bank"];
 const KNOWN = new Set(["skills", "inventory", "equipment", "bank", "quests", "spellbook", "hitpoints", "prayer", "runEnergy", "specialEnergy",
   "boosts", "running", "autoRetaliate", "skull", "attributes", "varps", "varbits", "replace", "location",
-  "heal", "cure", "poison", "venom", "disease", "poisonImmunity", "godmode", "teleport", "ensure", "tools", "boat", "remove", "kit", "appearance"]);
+  "heal", "cure", "poison", "venom", "disease", "poisonImmunity", "godmode", "teleport", "ensure", "tools", "boat", "remove", "kit", "appearance", "onboarded"]);
+/** The player attribute `onboarded` sets; the welcome screen and Death's tutorial read it (an account that has met them already). */
+const ONBOARDED_ATTRIBUTE = "account:onboarded";
 const TOOL_KINDS = ["axe", "pickaxe"];
 const POISON_SEVERITY_PER_DAMAGE = 5;
 
@@ -301,6 +305,10 @@ function planSetup(setup, core) {
     });
   }
   if (setup.appearance !== undefined) plan.appearance = planAppearance(setup.appearance, core);
+  if (setup.onboarded !== undefined) {
+    if (typeof setup.onboarded !== "boolean") throw new Error("onboarded: true or false");
+    plan.onboarded = setup.onboarded;
+  }
   if (setup.kit !== undefined) {
     const kit = setup.kit;
     if (!kit || typeof kit !== "object" || Array.isArray(kit) || !Array.isArray(kit.equipment) || !Array.isArray(kit.inventory)) {
@@ -333,6 +341,7 @@ function applySetup(player, setup, core) {
   for (const item of plan.equipment ?? []) Actions.wear(player, item.id, item.amount, item.slot);
   if (plan.bank) Actions.bank(player, plan.bank);
   if (plan.appearance) Actions.setAppearance(player, plan.appearance);
+  if (plan.onboarded !== undefined) player.setAttribute(ONBOARDED_ATTRIBUTE, plan.onboarded);
   for (const { quest, stage } of plan.quests ?? []) Actions.setQuestStage(player, quest, stage);
   if (plan.spellbook) Actions.setSpellbook(player, plan.spellbook);
   if (plan.hitpoints !== undefined) Actions.setHitpoints(player, plan.hitpoints);
@@ -369,6 +378,7 @@ function describeSetup(plan) {
   if (plan.teleport) parts.push(`teleport ${plan.teleport.x},${plan.teleport.y},${plan.teleport.z}`);
   if (plan.kit) parts.push(`kit ${plan.kit.name ?? ""}`.trim());
   if (plan.appearance) parts.push("appearance");
+  if (plan.onboarded !== undefined) parts.push(plan.onboarded ? "onboarded" : "not onboarded");
   if (plan.boat) parts.push(`boat ${plan.boat}`);
   if (plan.tools?.length) parts.push(`tools ${plan.tools.join(", ")}`);
   for (const key of ["ensure", "remove"]) if (plan[key]) parts.push(`${key} ${plan[key].length} items`);
@@ -381,4 +391,4 @@ function describeSetup(plan) {
   return parts.join(", ") || "nothing";
 }
 
-module.exports = { planSetup, applySetup, describeSetup, ITEM_SECTIONS };
+module.exports = { planSetup, applySetup, describeSetup, ITEM_SECTIONS, ONBOARDED_ATTRIBUTE };

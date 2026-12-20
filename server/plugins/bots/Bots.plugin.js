@@ -116,14 +116,5 @@ module.exports = {
     api.onServerStartup(startServer);
     api.onPlayerLogout(Host.onLogout);
     api.onCustomEvent("sdk:run-started", Host.noteRun);
-    // No one sits at our bots' screens: they skip the welcome screen (the game's own event, as a
-    // resumed Fight Cave run does). Host.turn logs them in as set-up accounts past onboarding.
-    api.onCustomEvent("welcome-screen:skip", (event) => {
-      if (Spawn.isScriptedBot(event.player)) event.skip = true;
-    });
-    // Nor is anyone there to hear Death's first-death tutorial: our bots die as players who have met him.
-    api.onCustomEvent("deaths-office:skip-tutorial", (event) => {
-      if (Spawn.isScriptedBot(event.player)) event.skip = true;
-    });
   },
 };

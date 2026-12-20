@@ -523,8 +523,7 @@ tick (`tests/player-sdk-click-timing.test.cjs`).
 
 **Movement is clicks too.** A step, a flee, a kite is a walk click, standing still a click on the bot's own tile, following
 the Follow option. A walk click drops the fight as it does for a player (it does in OSRS and in `NetworkBuilder.walk`), so the
-brain attacks again on its next decision. The old bot-only movement (`queueRoute`, `holdMovement`, `resetMovement`, ...) throws for a script. Gear after a death is re-loaded from the presets interface (`::presets`, the Load button; the kit itself is the account's, given at login by the plan or host),
-account setup as at spawn.
+brain attacks again on its next decision. The old bot-only movement (`queueRoute`, `holdMovement`, `resetMovement`, ...) throws for a script. Gear after a death is the plan's: its `onDeath` restores the loadout the bot logged in with (the kit itself is the account's, given at login by the plan), and the script plays on with what it then carries.
 
 **Behaviour.** `tests/pvp-behaviour.test.cjs` plays whole fights on the server (scenarios in `tests/helpers/pvp-behaviour.cjs`) and checks what anyone in the game could see: it engages, fights back, prays, eats, specials, freezes, retreats, talks, is restored by the plan after a kill. The engine, its parity traces (`pvp-golden`) and the direct-call parity test were deleted with the old engine; `tests/pvp-fighter-turn.test.cjs` checks single turns against a stand-in `sdk`.
 

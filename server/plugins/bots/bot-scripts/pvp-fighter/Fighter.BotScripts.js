@@ -64,10 +64,13 @@ function attack(sdk, foe) {
   return true;
 }
 
-/** Attacks the monster that is on it, once (the click repeats only when it is not already its target). */
+/**
+ * Attacks the monster that is on it, once (the click repeats only when it is not already its target). The player rules of
+ * `queries.canAttack` (Wilderness range, combat level) are not a monster's: a client can always click Attack on an NPC that is on it.
+ */
 function fightMonster(sdk, monster) {
   const me = sdk.client.read.self();
-  if (sdk.client.read.target(me) === monster || !sdk.client.queries.canAttack(me, monster)) return false;
+  if (sdk.client.read.target(me) === monster) return false;
   sdk.client.write.interactNpc(sdk.client.read.index(monster), "Attack");
   return true;
 }
@@ -191,7 +194,7 @@ function turn(sdk, state, options) {
   if (Special.maybeSpec(sdk, state, foe, profile, combat, nowMs)) return "fighting";
   if (Magic.maybeFreeze(sdk, state, foe, profile, { f2p, nowMs })) return "fighting";
   Magic.maybeVengeance(sdk, state, foe, profile, { f2p, nowMs });
-  if (attack(sdk, foe)) return "fighting";
+  if ((sdk.client.read.isPlayer(foe) ? attack(sdk, foe) : fightMonster(sdk, foe))) return "fighting";
   Movement.stepBetweenHits(sdk, state, foe, profile);
   return "fighting";
 }

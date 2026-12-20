@@ -67,7 +67,8 @@ test("no food and safe: it rests without switching Auto Retaliate off and on eve
 test("a monster that attacks it is fought, as a player fights back", () => {
   const { sdk, writes } = stubSdk({
     read: { ...baseRead, attacker: MONSTER, inventory: [{ id: 1 }] },
-    queries: { inWilderness: false, canAttack: true },
+    // The real query answers false for a non-player (it is the player rules: range, combat level).
+    queries: { inWilderness: false, canAttack: (_me, target) => target !== MONSTER },
   });
   sdk.data.server.isFood = () => true;
   const result = Fighter.turn(sdk, {}, { profile: profileOf("standard"), combat: {}, nowMs: 1_000 });

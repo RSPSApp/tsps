@@ -11,6 +11,7 @@ const { NpcDefinitionLoader } = require("../dist/game/definition/loader/impl/Npc
 const DEN = [1296, 9818, 0];
 const START = "You have started bleeding!";
 const BLEED_SPLAT = 67;
+const STOMP_DAMAGE = 5;
 const STALKERS = { juvenile: 14702, mature: 14703, elder: 14704 };
 const STOMPS = { juvenile: 12366, mature: 12374, elder: 12382 };
 const SPORES = { juvenile: 3363, mature: 3362, elder: 3361 };
@@ -30,11 +31,11 @@ function fight(t, size, { percent = 20, lands = true, prayer = null, ticks = 30 
   for (const skill of [core.Skill.HITPOINTS, core.Skill.PRAYER]) player.getSkillManager().setMaxLevels(skill, 99, false).setCurrentLevel(skill, 99, false);
   player.setRegistered(true);
   player.getCombat().setAutoRetaliate?.(false);
-  const seen = { messages: [], bleeds: [], stomps: 0, spores: 0 };
-  t.mock.method(core.PendingHit.prototype, "isAccurate", () => lands);
+  const seen = { messages: [], bleeds: [], hits: [], stomps: 0, spores: 0 };
+  t.mock.method(core.AccuracyFormulasDpsCalc, "rollAccuracy", () => lands);
   t.mock.method(player, "sendMessage", (text) => { if (String(text).includes(START)) seen.messages.push(tick); });
   const add = player.addTickHit.bind(player);
-  t.mock.method(player, "addTickHit", (damage) => { if (damage.getSplatType(true) === BLEED_SPLAT) seen.bleeds.push([tick, damage.getDamage()]); add(damage); });
+  t.mock.method(player, "addTickHit", (damage) => { (damage.getSplatType(true) === BLEED_SPLAT ? seen.bleeds : seen.hits).push([tick, damage.getDamage()]); add(damage); });
   const graphic = player.performGraphic.bind(player);
   t.mock.method(player, "performGraphic", (g) => { if (g?.getId?.() === SPORES[size]) { seen.spores++; seen.sporesAt = tick; } return graphic(g); });
 
@@ -56,11 +57,15 @@ function fight(t, size, { percent = 20, lands = true, prayer = null, ticks = 30 
   return seen;
 }
 
+/** The damage of every hit on the tick the stomp lands, bleed apart. */
+const stompHits = (seen) => seen.hits.filter(([at]) => at === seen.sporesAt + 1).map(([, damage]) => damage);
+
 for (const size of Object.keys(STALKERS)) {
-  test(`at 20% health the ${size} stalker stomps once, and the player bleeds for 9 in three hits`, (t) => {
+  test(`at 20% health the ${size} stalker stomps once for 5, and the player bleeds for 9 in three hits`, (t) => {
     const seen = fight(t, size);
     assert.deepEqual([seen.stomps, seen.spores, seen.messages.length], [1, 1, 1]);
     assert.equal(seen.messages[0] - seen.sporesAt, 1, "the bleed starts a tick after the spores");
+    assert.deepEqual(stompHits(seen), [STOMP_DAMAGE], "with the stomp's own hit");
     assert.deepEqual(seen.bleeds.map(([, damage]) => damage), [3, 3, 3]);
     assert.deepEqual(seen.bleeds.map(([at]) => at - seen.messages[0]), [6, 11, 16]);
   });
@@ -71,15 +76,18 @@ test("above 20% it only fights with melee", (t) => {
   assert.deepEqual([seen.stomps, seen.messages.length], [0, 0]);
 });
 
-test("a stomp that misses starts no bleed", (t) => {
+test("a stomp that misses shows a 0 and starts no bleed", (t) => {
   const missed = fight(t, "elder", { lands: false });
   assert.deepEqual([missed.stomps, missed.messages.length, missed.bleeds.length], [1, 0, 0]);
+  assert.deepEqual(stompHits(missed), [0]);
 });
 
 test("Protect from Magic blocks the stomp and Protect from Melee does not", (t) => {
   const magic = fight(t, "elder", { prayer: "PROTECT_FROM_MAGIC" });
   assert.deepEqual([magic.stomps, magic.messages.length], [1, 0]);
+  assert.deepEqual(stompHits(magic), [0]);
   t.mock.restoreAll();
   const melee = fight(t, "elder", { prayer: "PROTECT_FROM_MELEE" });
   assert.deepEqual([melee.stomps, melee.messages.length], [1, 1]);
+  assert.deepEqual(stompHits(melee), [STOMP_DAMAGE]);
 });

@@ -36,8 +36,8 @@ follows.
 - **The Emissary Enforcer (The Final Dawn):** 1 a hit (rsprox 3128).
 - **Custodian stalkers' spore stomp** (`server/plugins/npcs/CustodianStalkers.plugin.js`): 3 a hit
   ([Elder custodian stalker (15353320)](https://oldschool.runescape.wiki/w/Elder_custodian_stalker?oldid=15353320): "9 total
-  damage"), from 20% of its Hitpoints, unless it misses or Protect from Magic is on. Doing it on the first attack
-  there, once a life, is ours.
+  damage"), from 20% of its Hitpoints, starting with the stomp's own hit of 5 a tick after the spores (4190 t1532-1533).
+  A miss or Protect from Magic leaves a 0 and no bleed. Doing it on the first attack there, once a life, is ours.
 - **Ezekiel's flying swords (The Fractured Archive):** 2 a hit, on every player a sword goes through
   ([The Fractured Archive/Strategies (15437710)](https://oldschool.runescape.wiki/w/The_Fractured_Archive/Strategies?oldid=15437710): "inflicting a bleed
   starting at 2 damage"). Wiki only: no recording shows it, and the Wiki gives its interval and total as "?", so the hits keep

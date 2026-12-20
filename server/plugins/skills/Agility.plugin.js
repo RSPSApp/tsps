@@ -614,6 +614,12 @@ function finishObstacle(player, obstacle, success, completed, fail = obstacle.fa
   if (xp > 0) {
     addAgilityXp(player, xp, obstacle.course, success);
   }
+  // XP in other skills for the obstacle (`skillXp`: Dorgesh-Kaan's pylons pay Ranged and Strength too, Wiki).
+  if (success) {
+    for (const [skillName, amount] of Object.entries(obstacle.skillXp ?? {})) {
+      player.getSkillManager().addExperiences(core.Skill[skillName.toUpperCase()], amount);
+    }
+  }
   const endMessage = success ? obstacle.end : fail?.end;
   if (endMessage) {
     ObstacleRunner.sendMessage(player, endMessage);

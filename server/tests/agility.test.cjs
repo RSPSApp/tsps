@@ -330,7 +330,8 @@ function answerForm(form) {
   else delete hooks.answers["greegree:form"];
 }
 
-for (const course of COURSES) {
+// Dorgesh-Kaan's obstacles carry no lap index: a delivery to Turgall pays (tests/dorgesh-kaan-agility.test.cjs).
+for (const course of COURSES.filter((entry) => entry.countsLaps !== false)) {
   test(`${course.name}: a full lap counts once and pays the course's lap experience`, () => {
     groundItems.length = 0;
     const player = createPlayer(3200, 3200, 0, 99, { worn: LAP_GEAR[course.key]?.() ?? [], held: [...(LAP_ITEMS[course.key] ?? [])] });
@@ -2519,7 +2520,9 @@ test("every course's loot tracker source is the cache's entry for it (enum 4976)
     assert.ok(name.includes(word), `${course.key}: source ${course.lootSource} is "${name}"`);
   }
   assert.equal(COURSES.find((course) => course.key === "barbarian").lootSource, undefined, "the enum has no Barbarian Outpost course");
-  assert.equal(COURSES.filter((course) => course.lootSource != null).length, COURSES.length - 1, "every other course has one");
+  // Dorgesh-Kaan has no laps, so nothing goes in the tracker for it (its enum entry, 19, is unused).
+  const lapCourses = COURSES.filter((course) => course.countsLaps !== false);
+  assert.equal(lapCourses.filter((course) => course.lootSource != null).length, lapCourses.length - 1, "every other lap course has one");
 });
 
 test("a lap goes in the loot tracker after the helper's lap end, with the mark it spawned (rsprox 20261109T090342: 7197, then 7198)", () => {

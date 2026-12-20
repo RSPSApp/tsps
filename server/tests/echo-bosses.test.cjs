@@ -41,7 +41,8 @@ before(async () => {
 test('every Echo role dresses its normal boss with the Wiki profile, leaving the normal definition alone', () => {
   const api = pluginApi(); Actors.attach(api);
   for (const entry of Actors.ROLES) {
-    const npc = spawn(entry.normal), profile = variants.bosses[entry.boss].profiles[entry.profile];
+    const npc = entry.normalId ? core.NPC.create(entry.normalId, new core.Location(3200, 3200, 0)) : spawn(entry.normal);
+    const profile = entry.profileFile ? require(`../plugins/modes/data/${entry.profileFile}`)[entry.boss] : variants.bosses[entry.boss].profiles[entry.profile];
     const definition = NpcDefinition.forId(npc.getId()), before = { hp: definition.getHitpoints(), speed: definition.getAttackSpeed(), stats: [...definition.getStats()] };
     assert.ok(Actors.dress(npc, entry.boss, entry.role, true), `${entry.boss} ${entry.role}`);
     assert.equal(npc.getMaxHitpoints(), profile.hitpoints); assert.equal(npc.getHitpoints(), profile.hitpoints);

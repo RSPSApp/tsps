@@ -13,7 +13,7 @@ const MAX_COUNT = 2147483647;
 const REGIONS = {
   cerberus: "asgarnia", "kalphite-queen": "desert", "dagannoth-kings": "fremennik",
   "thermonuclear-smoke-devil": "kandarin", "grotesque-guardians": "morytania",
-  "corrupted-hunllef": "tirannwn", "king-black-dragon": "wilderness", hespori: "kourend", amoxliatl: "varlamore",
+  "corrupted-hunllef": "tirannwn", "king-black-dragon": "wilderness", hespori: "kourend", amoxliatl: "varlamore", "sol-heredit": "varlamore",
 };
 /** The tasks each league names its Echo boss counts by (Raging Echoes: "Kill", Demonic Pacts: "Defeat"). */
 const UNIQUE_TASKS = {
@@ -32,7 +32,7 @@ const NAMES = {
   cerberus: "Cerberus (Echo)", "kalphite-queen": "Kalphite Queen (Echo)", "dagannoth-kings": "Dagannoth Kings (Echo)",
   "thermonuclear-smoke-devil": "Thermonuclear Smoke Devil (Echo)", "grotesque-guardians": "Grotesque Guardians (Echo)",
   "corrupted-hunllef": "Corrupted Hunllef (Echo)", "king-black-dragon": "King Black Dragon (Echo)",
-  hespori: "Hespori (Echo)", amoxliatl: "Amoxliatl (Echo)",
+  hespori: "Hespori (Echo)", amoxliatl: "Amoxliatl (Echo)", "sol-heredit": "Sol Heredit (Echo)",
 };
 let api, nativeCounters;
 function inLeague(player) { return Leagues.hasEchoes(League.leagueOf(player)); }

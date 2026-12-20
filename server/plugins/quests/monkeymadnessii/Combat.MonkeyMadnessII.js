@@ -269,6 +269,11 @@ function attach(api, { lifecycle, contains, sceneFor }) {
       onFinish: () => {
         player.getCombat().releaseFullStall();
         if (player.isRegistered()) sender.closeSubInterface(OVERLAY_ATMOSPHERE_UID);
+        // Moving the player is a placement teleport, which drops his target for that tick; he keeps
+        // fighting them on live, so take it back up and his next attack comes SPELL_ATTACK_SPEED after the cast.
+        if (live(state, player) && boss.isRegistered() && boss.getCombat().getTarget() !== player) {
+          boss.getCombat().attack(player);
+        }
       },
     });
   }

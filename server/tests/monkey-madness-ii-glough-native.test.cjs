@@ -748,6 +748,35 @@ test('Glough final-room spell throws the player away after melee, pulls them in 
   } finally { Math.random = oldRandom; }
 });
 
+test('Glough keeps his target through a spell that moves the player: his next attack comes 9 ticks after the cast', async t => {
+  const f = actor(t); await beginFight(f); await reachFinal(f);
+  f.playerDamage = 0; f.bossDamage = 1;
+  const oldRandom = Math.random;
+  try {
+    for (const range of [1, 3]) {
+      f.p.getCombat().reset(); f.boss.getCombat().reset(); tick(10);
+      Math.random = () => 0;
+      standAtRange(f, range); f.p.getCombat().reset(); tick(2);
+      // The highest roll picks the spell, beside him (melee 1, stamp 2, spell 1) and from range (stamp 1, spell 2).
+      Math.random = () => 0.999999;
+      await watchAnimations(f, async seen => {
+        const start = f.p.getLocation().clone();
+        f.boss.getCombat().attack(f.p);
+        until(() => seen.some(a => a.who === 'boss' && a.id === 7176), 12, `from ${range} tiles he casts his spell (7176)`);
+        const cast = seen.find(a => a.who === 'boss' && a.id === 7176).cycle;
+        // The lowest roll afterwards: a stamp from wherever the spell left the player.
+        Math.random = () => 0;
+        tick(22);
+        assert.ok(!f.p.getLocation().equals(start), `from ${range} tiles the spell moves the player`);
+        const next = seen.find(a => a.who === 'boss' && a.cycle > cast + 5 && [4666, 7183, 7176].includes(a.id));
+        assert.ok(next, `from ${range} tiles he attacks again after the spell`);
+        assert.equal(next.cycle - cast, 9, `from ${range} tiles his next attack is 9 ticks after the cast`);
+      });
+    }
+    f.boss.getCombat().reset();
+  } finally { Math.random = oldRandom; }
+});
+
 test('Glough the right protection prayer halves his room-one melee', async t => {
   const f = actor(t); await beginFight(f);
   f.playerDamage = 0; f.bossDamage = undefined;

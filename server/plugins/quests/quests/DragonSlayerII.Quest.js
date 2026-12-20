@@ -35,7 +35,7 @@ function restoreSphinxGeneralTopic(steps) {
 }
 
 module.exports = function registerDragonSlayerII(api) {
-  const { Skill, Location, Boundary, PrivateArea, TemplatedInstanceArea, GameObject, ObjectManager, NPC, World, PrayerHandler, HitDamage, HitMask, ItemIdentifiers: I, NpcIdentifiers: N, ObjectIdentifiers: O } = api.core;
+  const { Skill, Location, Boundary, PrivateArea, TemplatedInstanceArea, GameObject, ObjectManager, NPC, World, PrayerHandler, HitDamage, HitMask, Animation, Projectile, ItemIdentifiers: I, NpcIdentifiers: N, ObjectIdentifiers: O } = api.core;
   const { registerQuest, startTranscript } = require("../QuestRuntime");
   const PAGE = "Dragon Slayer II";
   // The Lunar Isle ceremonial brazier is a cache multiloc with no generated
@@ -180,6 +180,24 @@ module.exports = function registerDragonSlayerII(api) {
     return stage(player) === S.FLEET || stage(player) === S.GALVEK;
   }
   const GALVEK_PHASES = [N.GALVEK_2, N.GALVEK_4, N.GALVEK_3, N.GALVEK_5];
+  // Cache gamevals: galvek_area_travel is his lobbed bomb (Vorkath's is vorkath_area_travel), galvek_wind_proj the
+  // hurricane, galvek_grounded_launch_special / galvek_flight_launch_special launch them (npc-animations.json lists
+  // the first for his fire and earth forms, the second for air and water).
+  const GALVEK_BOMB_PROJECTILE = 1491;
+  const GALVEK_WIND_PROJECTILE = 1496;
+  const GALVEK_GROUNDED_LAUNCH = 7910;
+  const GALVEK_FLIGHT_LAUNCH = 7911;
+  // Both land where the player stood when he launched them, this many ticks later (the fight's existing timing).
+  const GALVEK_LOB_TICKS = 3;
+  // No recording of his fight: the arc is Vorkath's recorded bomb lob (Combat.Vorkath.js), timed to land on that tick.
+  const GALVEK_LOB_FLIGHT = Object.freeze({ delay: 0, duration: GALVEK_LOB_TICKS * 30, angle: 46, startHeight: 85, endHeight: 9, progress: 128 });
+  // Wiki "Galvek", phase II: stats drained by 2, run energy by 40%.
+  const GALVEK_HURRICANE = Object.freeze({ stats: 2, runEnergy: 40 });
+  // Wiki "Tsunami" (8099): its map spans x 1625-1637, y 5703-5741 of the ship, and it hits 70-120 (Mod Ash, cited
+  // there); the deck's walkable columns inside the hull are 1626-1636. ds2_tidal_spawn / ds2_tidal_despawn are the
+  // two animations the cache lists for it.
+  const GALVEK_TSUNAMI = Object.freeze({ minX: 1626, maxX: 1636, northY: 5741, southY: 5703, minDamage: 70, maxDamage: 120,
+    spawnSeq: 7878, despawnSeq: 7879 });
   const ATTR_LEADERS = "dragon-slayer-ii:leaders";
   const ATTR_PARTS = "dragon-slayer-ii:key-parts";
   const ATTR_AREA = "dragon-slayer-ii:instance-area";
@@ -347,10 +365,11 @@ module.exports = function registerDragonSlayerII(api) {
             || Math.abs(playerLocation.getX() - bossLocation.getX()) > 12
             || Math.abs(playerLocation.getY() - bossLocation.getY()) > 12) {
             this.galvekHazard = null;
+            clearGalvekTsunami(this);
             return;
           }
           // His death animation still ticks here; a dead Galvek launches and lands nothing.
-          if ((boss.getHitpoints?.() ?? 1) <= 0) { this.galvekHazard = null; return; }
+          if ((boss.getHitpoints?.() ?? 1) <= 0) { this.galvekHazard = null; clearGalvekTsunami(this); return; }
           boss.getCombat().getLastAttack().reset();
           boss.setScriptedMovement(true);
           processGalvek(this, player, boss);
@@ -1743,6 +1762,7 @@ module.exports = function registerDragonSlayerII(api) {
       player.sendMessage(`Galvek draws on the power of ${names[phase]}. Change your protection and watch for the special attack.`);
     }
     area.galvekTick = (area.galvekTick || 0) + 1;
+    advanceGalvekTsunami(area, player);
     const pending = area.galvekHazard;
     if (pending && area.galvekTick >= pending.impactAt) {
       area.galvekHazard = null;
@@ -1750,22 +1770,10 @@ module.exports = function registerDragonSlayerII(api) {
       const dx = Math.abs(here.getX() - pending.x);
       const dy = Math.abs(here.getY() - pending.y);
       if (pending.kind === "fireball") {
-        if (Math.max(dx, dy) <= 1) {
-          player.sendMessage("Galvek's fireball explodes beneath you!");
-          player.getCombat().getHitQueue().addPendingDamage([new HitDamage(Math.max(1, player.getHitpoints()), HitMask.RED)]);
-        } else player.sendMessage("Galvek's fireball crashes into the deck where you stood.");
+        const damage = galvekFireballDamage(player.getHitpoints(), Math.max(dx, dy));
+        if (damage > 0) player.getCombat().getHitQueue().addPendingDamage([new HitDamage(damage, HitMask.RED)]);
       } else if (pending.kind === "hurricane") {
-        if (Math.max(dx, dy) <= 1) {
-          player.sendMessage("The hurricane catches you and drains your energy.");
-          player.setRunEnergy(Math.max(0, player.getRunEnergy() - 35));
-          player.getSkillManager().decreaseCurrentLevel(Skill.RANGED, 5, 0);
-          player.getCombat().getHitQueue().addPendingDamage([new HitDamage(20, HitMask.RED)]);
-        } else player.sendMessage("You avoid the worst of Galvek's hurricane.");
-      } else if (pending.kind === "tsunami") {
-        if (here.getY() === pending.y && here.getX() !== pending.gapX) {
-          player.sendMessage("The tsunami sweeps you off your feet!");
-          player.getCombat().getHitQueue().addPendingDamage([new HitDamage(109, HitMask.RED)]);
-        } else player.sendMessage("You find the gap and the wave passes over the deck.");
+        if (Math.max(dx, dy) <= 1) galvekHurricaneDrain(player);
       } else if (pending.kind === "earth") {
         if (Math.max(dx, dy) <= 1) {
           player.sendMessage("Galvek's earth attack entombs you in stone.");
@@ -1777,7 +1785,9 @@ module.exports = function registerDragonSlayerII(api) {
     const here = player.getLocation();
     const x = here.getX(); const y = here.getY();
     const count = area.galvekSpecialCount || 0;
-    const kind = count % 2 === 0 ? "fireball" : ["fireball", "hurricane", "tsunami", "earth"][phase];
+    let kind = count % 2 === 0 ? "fireball" : ["fireball", "hurricane", "tsunami", "earth"][phase];
+    // One wall at a time: while a tsunami still crosses the deck, the fireball comes instead.
+    if (kind === "tsunami" && area.galvekWave) kind = "fireball";
     area.galvekSpecialCount = count + 1;
     area.galvekNextSpecial = area.galvekTick + 9;
     if (count > 0 && count % 4 === 0) {
@@ -1785,18 +1795,119 @@ module.exports = function registerDragonSlayerII(api) {
       player.sendMessage("Galvek's purple dragonfire extinguishes your prayers!");
     }
     if (kind === "fireball") {
-      player.sendMessage("Galvek launches a fireball into the air. Move at least two tiles away!");
-      area.galvekHazard = { kind, x, y, impactAt: area.galvekTick + 3 };
+      launchGalvekProjectile(area, boss, x, y, GALVEK_BOMB_PROJECTILE);
+      area.galvekHazard = { kind, x, y, impactAt: area.galvekTick + GALVEK_LOB_TICKS };
     } else if (kind === "hurricane") {
-      player.sendMessage("Galvek summons a hurricane. Move away before it reaches you!");
-      area.galvekHazard = { kind, x, y, impactAt: area.galvekTick + 3 };
+      launchGalvekProjectile(area, boss, x, y, GALVEK_WIND_PROJECTILE);
+      area.galvekHazard = { kind, x, y, impactAt: area.galvekTick + GALVEK_LOB_TICKS };
     } else if (kind === "tsunami") {
-      const gapX = x + 2;
-      player.sendMessage(`A tsunami sweeps across the ship. The one-tile gap is at ${gapX}, ${y}; get into it!`);
-      area.galvekHazard = { kind, x, y, gapX, impactAt: area.galvekTick + 3 };
+      launchGalvekAnimation(boss);
+      startGalvekTsunami(area, player, boss);
     } else {
       player.sendMessage("Galvek hurls a rock at you. Move aside before it entombs you!");
       area.galvekHazard = { kind, x, y, impactAt: area.galvekTick + 3 };
+    }
+  }
+  /** Wiki "Galvek": the bomb kills on its tile, and "standing next to it will deal 50% as much damage". */
+  function galvekFireballDamage(hitpoints, distance) {
+    const lethal = Math.max(1, hitpoints);
+    if (distance <= 0) return lethal;
+    if (distance === 1) return Math.floor(lethal / 2);
+    return 0;
+  }
+  /** Wiki "Galvek": the gusts "drain the player's stats by 2 and run energy by 40%"; no damage. */
+  function galvekHurricaneDrain(player) {
+    player.setRunEnergy(Math.max(0, player.getRunEnergy() - GALVEK_HURRICANE.runEnergy));
+    const skills = player.getSkillManager();
+    for (const skill of Skill.values()) {
+      if (skill === Skill.HITPOINTS) continue;
+      skills.decreaseCurrentLevel(skill, GALVEK_HURRICANE.stats, 0);
+    }
+  }
+  /** His launch: the grounded forms (fire, earth) list 7910, the flying ones (air, water) 7911. */
+  function launchGalvekAnimation(boss) {
+    const form = boss.getNpcTransformationId?.();
+    const flying = form === N.GALVEK_4 || form === N.GALVEK_3;
+    boss.performAnimation?.(new Animation(flying ? GALVEK_FLIGHT_LAUNCH : GALVEK_GROUNDED_LAUNCH));
+  }
+  function launchGalvekProjectile(area, boss, x, y, projectileId) {
+    launchGalvekAnimation(boss);
+    const flight = GALVEK_LOB_FLIGHT;
+    new Projectile(Projectile.centreOf(boss), new Location(x, y, boss.getLocation().getZ()), null, projectileId,
+      flight.delay, flight.duration, flight.startHeight, flight.endHeight, area)
+      .withAngle(flight.angle).withProgress(flight.progress).sendProjectile();
+  }
+  /**
+   * The tsunami (8099): a wall across the deck with one tile missing, from north to south or south to
+   * north (Wiki), moving a tile a tick with the tidal spawn/despawn animations, as A Kingdom Divided's
+   * waves do that reuse them (recording 243/923997).
+   */
+  function startGalvekTsunami(area, player, boss) {
+    const south = Math.random() < 0.5;
+    const t = GALVEK_TSUNAMI;
+    const z = boss.getLocation().getZ();
+    const y = south ? t.northY : t.southY;
+    const step = south ? -1 : 1;
+    const gapX = t.minX + Math.floor(Math.random() * (t.maxX - t.minX + 1));
+    const npcs = [];
+    for (let x = t.minX; x <= t.maxX; x++) {
+      if (x === gapX) continue;
+      const npc = NPC.create(N.COL_00FFFF_TSUNAMI_COL, new Location(x, y, z));
+      npc.setOwner?.(player); npc.setOwnerOnly?.(true); npc.__skipDefaultRespawn = true;
+      npc.setScriptedMovement?.(true);
+      npc.setPositionToFace?.(new Location(x, y + step, z));
+      npc.performAnimation?.(new Animation(t.spawnSeq));
+      area.add(npc); World.getAddNPCQueue().push(npc);
+      npcs.push(npc);
+    }
+    const at = player.getLocation();
+    // No hit on the spawn tick: the recorded waves only appear then, and move from the next tick.
+    area.galvekWave = { y, step, z, gapX, npcs, hit: false, endY: south ? t.southY : t.northY, playerY: at.getY(), done: false };
+  }
+  function advanceGalvekTsunami(area, player) {
+    const wave = area.galvekWave;
+    if (!wave) return;
+    if (wave.done) { clearGalvekTsunami(area); return; }
+    const from = wave.y;
+    if (from === wave.endY) {
+      // At the far side: the despawn animation, then gone the tick after.
+      for (const npc of wave.npcs) npc.performAnimation?.(new Animation(GALVEK_TSUNAMI.despawnSeq));
+      wave.done = true;
+      return;
+    }
+    wave.y = from + wave.step;
+    for (const npc of wave.npcs) npc.moveTo(new Location(npc.getLocation().getX(), wave.y, wave.z));
+    checkGalvekTsunami(wave, player, from);
+  }
+  /**
+   * Hit once, away from the gap, when the wall and the player meet or pass each other this tick: on its
+   * row before or after the move, or on the other side of it than before (walking or running through).
+   */
+  function checkGalvekTsunami(wave, player, from) {
+    const here = player.getLocation();
+    const py = here.getY(), px = here.getX();
+    const before = Math.sign(wave.playerY - from), after = Math.sign(py - wave.y);
+    // On the wall's old row last tick the player was judged then (as on its row), so that counts only on
+    // the first move, the spawn tick having no check: otherwise stepping off the gap behind it would hit.
+    const crossed = after === 0 || (before !== 0 && before !== after) || (before === 0 && !wave.moved);
+    wave.moved = true;
+    wave.playerY = py;
+    if (wave.hit || !crossed || here.getZ() !== wave.z || px === wave.gapX) return;
+    if (px < GALVEK_TSUNAMI.minX || px > GALVEK_TSUNAMI.maxX) return;
+    wave.hit = true;
+    const t = GALVEK_TSUNAMI;
+    const damage = t.minDamage + Math.floor(Math.random() * (t.maxDamage - t.minDamage + 1));
+    player.getCombat().getHitQueue().addPendingDamage([new HitDamage(damage, HitMask.RED)]);
+  }
+  function clearGalvekTsunami(area) {
+    const wave = area.galvekWave;
+    area.galvekWave = null;
+    if (!wave) return;
+    const addQueue = World.getAddNPCQueue(), removeQueue = World.getRemoveNPCQueue();
+    for (const npc of wave.npcs) {
+      for (let i = addQueue.indexOf(npc); i >= 0; i = addQueue.indexOf(npc)) addQueue.splice(i, 1);
+      if (npc.isRegistered?.() && !removeQueue.includes(npc)) removeQueue.push(npc);
+      area.remove?.(npc);
     }
   }
   function spawnKaramjaGuardians(area, player) {
@@ -2906,6 +3017,7 @@ module.exports = function registerDragonSlayerII(api) {
   };
   module.exports._test.spawnAssaultDragon = spawnAssaultDragon;
   module.exports._test.spawnGalvek = spawnGalvek;
+  module.exports._test.galvek = { processGalvek, tsunami: GALVEK_TSUNAMI, bombProjectile: GALVEK_BOMB_PROJECTILE, windProjectile: GALVEK_WIND_PROJECTILE };
   Object.assign(module.exports._test, { reminisce, onPlayerDeath, handleNpcDeath, keepRematchItems });
   module.exports._test.assaultDragons = ASSAULT_DRAGONS.map((dragon) => ({ ...dragon }));
 };

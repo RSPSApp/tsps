@@ -18,7 +18,8 @@
 // compares players), passed back into these methods. A script never holds a game object.
 // Tiles are plain `{ x, y, z }`.
 
-const { canAttackByWildernessLevel } = require("../../areas/Wilderness.plugin");
+// Lazy: Wilderness.plugin pulls in the game's TypeScript, which a plain-node test of one core does not have loaded.
+const canAttackByWildernessLevel = (...args) => require("../../areas/Wilderness.plugin").canAttackByWildernessLevel(...args);
 const {
   combatSpellObject, combatSpellNameOf, weaponInterfaceName, spellbookName, specialRecord, styleName,
 } = require("../data/Data.PlayerSdk");

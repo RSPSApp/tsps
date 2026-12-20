@@ -13,6 +13,12 @@
  * - with them: the ingredients and 500 coins go, the costume piece comes, sounds 2592 and 2114
  *   (delay 10), a mesbox chat line, the modal closes for an objectbox "<name>:<br><br>Patchy takes 500 coins and sews
  *   your items together."; its Continue opens the interface again, nothing picked.
+ *
+ * A sewn piece used on Patchy plays his transcript's "using-a-sewn-item-on-him" (normal-world
+ * rsprox_transcripts/231/03030.txt, rev 231, ticks 9400-9481 and 9511-9514): "You want me te
+ * separate these two for ye?", Yes/No. No: "No.", "Fair enough. See you around!". Yes: "Yes.";
+ * on its Continue 600 coins go, the first ingredient takes the piece's slot and the second a free
+ * one, and the chat closes with no game message.
  */
 
 const { triggerInts } = require("../interface/widgetGroup");
@@ -26,6 +32,16 @@ const BUSY_VARBIT = "busy";
 const MAINMODAL_OPEN_SCRIPT = 2524;
 const COINS = 995;
 const SEW_COST = 500;
+const SEPARATE_COST = 600;
+const SEPARATE_VARIANT = "using-a-sewn-item-on-him";
+/** The Yes branch's two action steps: "give 600 coins", then "receive the two items, separated". */
+const SEPARATE_PAY_STEP = "JjP3nx";
+const SEPARATE_RECEIVE_STEP = "gjgI4F";
+/**
+ * Not separated here: the Wiki says Patchy warns before splitting dark flippers (it doesn't quote
+ * the warning) and keeps the dark claw, so the cache row's two ingredients would be wrong.
+ */
+const UNSEPARATED = new Set(["Dark flippers"]);
 const SEW_SOUND = 2592;
 const SNIP_SOUND = 2114;
 const SNIP_SOUND_DELAY = 10;
@@ -38,6 +54,8 @@ let core = null;
 let recipes = null;
 /** The row each player last picked, while the interface is open (interface state, not saved). */
 const picked = new WeakMap();
+/** The piece (recipe and slot) a player used on Patchy, while his separation question plays. */
+const separating = new WeakMap();
 
 function cache() {
   return core.CacheDefinitions;
@@ -163,6 +181,61 @@ function confirm(event) {
   sew(player, recipe);
 }
 
+function recipeFor(combined) {
+  for (const recipe of loadRecipes().values()) if (recipe.combined === combined) return recipe;
+  return null;
+}
+
+function isPatchy(event) {
+  return (event.definition ?? event.target?.getDefinition?.())?.getName?.() === DIALOGUE_TARGET;
+}
+
+/** A sewn piece used on Patchy: his separation question. */
+function useOnPatchy(event) {
+  if (event.handled || !isPatchy(event)) return;
+  const recipe = recipeFor(event.itemId);
+  if (!recipe || UNSEPARATED.has(itemName(recipe.combined))) return;
+  const request = {
+    player: event.player, npc: event.target, npcId: event.npcId ?? event.target?.getId?.(),
+    variant: SEPARATE_VARIANT, exact: true, handled: false,
+  };
+  api.emitCustomEvent("npc-dialogue:start", request);
+  if (!request.handled) return;
+  event.handled = true;
+  separating.set(event.player, { recipe, slot: event.slot });
+}
+
+/**
+ * Yes's "give 600 coins" pays and separates; its "receive" step is that same change. Ours (not
+ * recorded): without 600 coins, a free slot or the piece still in its slot, nothing changes and
+ * the conversation ends after "Yes.".
+ */
+function separateAction(event) {
+  if (event.stepId === SEPARATE_RECEIVE_STEP) {
+    if (separating.has(event.player)) event.handled = true;
+    separating.delete(event.player);
+    return;
+  }
+  if (event.stepId !== SEPARATE_PAY_STEP) return;
+  const { player } = event;
+  const pending = separating.get(player);
+  if (!pending) return;
+  event.handled = true;
+  const { recipe, slot } = pending;
+  const inventory = player.getInventory();
+  const [first, second] = recipe.ingredients;
+  if (inventory.getItems()[slot]?.getId() !== recipe.combined
+    || inventory.getAmount(COINS) < SEPARATE_COST || inventory.getFreeSlots() < 1) {
+    separating.delete(player);
+    event.end = true;
+    return;
+  }
+  inventory.delete(COINS, SEPARATE_COST);
+  inventory.setItem(slot, new core.Item(first, 1));
+  inventory.adds(second, 1);
+  inventory.refreshItems();
+}
+
 function sewOption({ player }) {
   openSewing(player);
   return true;
@@ -188,6 +261,12 @@ function dialogueOpen(event) {
   })());
 }
 
+/** His transcript actions: Talk-to's open_interface and the separation's Yes. */
+function dialogueAction(event) {
+  dialogueOpen(event);
+  separateAction(event);
+}
+
 function start(pluginApi) {
   api = pluginApi;
   core = pluginApi.core;
@@ -195,15 +274,16 @@ function start(pluginApi) {
 
 module.exports = {
   name: "Patchy",
-  description: "Patchy's sewing interface on Mos Le'Harmless: Sew and Talk-to open it, and Confirm sews the picked costume piece for 500 coins.",
+  description: "Patchy's sewing interface on Mos Le'Harmless: Sew and Talk-to open it, Confirm sews the picked costume piece for 500 coins, and a sewn piece used on him is separated for 600.",
   members: true,
   register(pluginApi) {
     start(pluginApi);
     pluginApi.onNpcInteraction("Patchy", { Sew: sewOption });
-    pluginApi.onCustomEvent("npc-dialogue:action", dialogueOpen);
+    pluginApi.onCustomEvent("npc-dialogue:action", dialogueAction);
+    pluginApi.onItemOnNpc(useOnPatchy);
     pluginApi.onInterfaceActionButton(component(LIST), pick);
     pluginApi.onInterfaceActionButton(component(CONFIRM), confirm);
     pluginApi.onCustomEvent("interface:closed", closed);
   },
-  _test: { start, openSewing, pick, confirm, closed, dialogueOpen, loadRecipes, picked },
+  _test: { start, openSewing, pick, confirm, closed, dialogueOpen, loadRecipes, picked, useOnPatchy, separateAction },
 };

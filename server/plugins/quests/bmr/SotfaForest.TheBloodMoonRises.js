@@ -44,7 +44,7 @@ const TREE_MESSAGES = Object.freeze({
   blocked: "You can't climb over this part of the tree as there's something in the way on the other side of it.",
   axe: "You take an axe from the stump.",
   noRoom: "You don't have enough room for the axe.",
-  diary: "You find a disgusting, mouldy diary buried within the tree as you cut it.",
+  diary: "You find a disgusting, mouldy diary buried within the<br>tree as you cut it.", // the box's own break (19982)
 });
 const DELVE_MESSAGE = "You delve deeper into the forest...";
 
@@ -208,7 +208,7 @@ module.exports = function registerSotfaForest({ api, stage, STAGE, nativeStage, 
 
   const hasRoom = (inventory, itemId) => (inventory.getAddableAmount?.(new Item(itemId, 1)) ?? inventory.getFreeSlots?.() ?? 1) >= 1;
 
-  /** The recording's boxes: a messagebox (the axe stump 19723, the rope 21111) or an objectbox with an item (the diary 19982). */
+  /** The recording's boxes: a messagebox (no room for the axe, 19723) or an objectbox with an item (the axe 19729, the diary 19982, the rope 21111). */
   function tellBox(player, text, itemId = null) {
     const { DialogueChainBuilder, EndDialogue, ItemStatementDialogue, StatementDialogue } = api.core;
     const box = itemId === null ? new StatementDialogue(0, text) : new ItemStatementDialogue(0, itemId, text);
@@ -270,7 +270,7 @@ module.exports = function registerSotfaForest({ api, stage, STAGE, nativeStage, 
     if (!hasRoom(player.getInventory(), BRONZE_AXE)) { tellBox(player, TREE_MESSAGES.noRoom); return; }
     player.getInventory().adds(BRONZE_AXE, 1);
     swapLoc(scene, object, AXE_STUMP_EMPTY);
-    tellBox(player, TREE_MESSAGES.axe);
+    tellBox(player, TREE_MESSAGES.axe, BRONZE_AXE);
   }
 
   function treeEvent(event) {
@@ -383,7 +383,7 @@ module.exports = function registerSotfaForest({ api, stage, STAGE, nativeStage, 
     if (inv.getItems().filter((i) => i?.getId?.() === DEAD_SERPENT).length < 3) return false;
     for (let i = 0; i < 3; i++) inv.delete(DEAD_SERPENT, 1);
     inv.adds(SERPENT_ROPE, 1);
-    tellBox(player, SERPENT_MESSAGES.rope);
+    tellBox(player, SERPENT_MESSAGES.rope, SERPENT_ROPE);
     return true;
   }
 

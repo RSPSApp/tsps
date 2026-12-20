@@ -162,7 +162,9 @@ test("the stump gives a bronze axe once, and says so when the bag is full", (t) 
   assert.ok(locAt(f, 2960, 7890, [61961]), "the stump still holds its axe");
   inv.delete(1265, 1);
   interact(f, locAt(f, 2960, 7890, [61961]));
-  assert.ok(boxed(f, "You take an axe from the stump.") instanceof core.StatementDialogue);
+  const took = boxed(f, "You take an axe from the stump.");
+  assert.ok(took instanceof core.ItemStatementDialogue, "an objectbox, as at 19729");
+  assert.equal(took.getItemId(), BRONZE_AXE, "showing the axe");
   assert.equal(inv.contains(BRONZE_AXE), true);
   assert.ok(locAt(f, 2960, 7890, [61962]), "the stump is empty now");
 });
@@ -238,7 +240,7 @@ test("the diary tree gives the rotten diary on its first wedge", (t) => {
   interact(f, tree);
   wait();
   assert.equal(f.varbits.get(15606), 1);
-  const box = boxed(f, "You find a disgusting, mouldy diary buried within the tree as you cut it.");
+  const box = boxed(f, "You find a disgusting, mouldy diary buried within the<br>tree as you cut it.");
   assert.ok(box instanceof core.ItemStatementDialogue, "an objectbox, as at 19982");
   assert.equal(box.getItemId(), 33795, "showing the rotten diary");
 });
@@ -362,7 +364,9 @@ test("three dead serpents make a rope, which ties to the swing tree and carries 
   const items = f.p.getInventory().getItems();
   PM.emitItemOnItem({ player: f.p, usedItem: items[0], usedItemId: 33791, usedItemSlot: 0, usedWithItem: items[1], usedWithItemId: 33791, usedWithItemSlot: 1 });
   assert.equal(count(f, 33792), 1, "a rope");
-  assert.ok(boxed(f, "You fashion a length of rope from the dead serpents.") instanceof core.StatementDialogue, "a mesbox, as at 21111");
+  const rope = boxed(f, "You fashion a length of rope from the dead serpents.");
+  assert.ok(rope instanceof core.ItemStatementDialogue, "an objectbox, as at 21111");
+  assert.equal(rope.getItemId(), 33792, "showing the rope");
   assert.equal(count(f, 33791), 0);
   const body = locAt(f, 3041, 7895, [61951]);
   assert.ok(body, "the tree's body is in the copy");

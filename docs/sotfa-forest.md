@@ -34,7 +34,7 @@ unlocks.
 - Tick: "<col=ff3045>You feel something crawl into your inventory..." (full inventory: "You don't have enough inventory space."); drop/op7 "You pluck the tick from your flesh."
 - Serpents: "<col=ff3045>The serpent sees you coming and lashes out!</col>" / "You grab the serpent!"; three dead serpents (33791) -> "You fashion a length of rope from the dead serpents." (rope 33792); rope on 61951 "You tie the rope to the tree..." then 61949 "You swing across the gap..." (moves 3040,7898 -> 3040,7890).
 - Cave: "You enter the cave..." / "You exit the cave...".
-- Rotten diary: "You find a disgusting, mouldy diary buried within the tree as you cut it." (varbit 15606).
+- Rotten diary: "You find a disgusting, mouldy diary buried within the<br>tree as you cut it." (varbit 15606).
 
 ## Recorded mechanics (rsprox 4288)
 
@@ -44,7 +44,7 @@ unlocks.
 - **Nylocas waves** (arrival 20845): +12 m W, +16 m E, +20 r E r W, +32 m E r W, +36 r E m W, +56 four m, +68 m r m r, +76 r E, +80 m W, +84 r E, +96 m W (W = x 2902, E = x 2923; y 7846/7847). Each turns from incoming to fighting the next tick. The door was used at 20998, after the last died at 20974.
 - **Maxilla beasts**: patrols as recorded; the player was never caught, so no knock-down evidence.
 
-- **Boxes**: the axe stump's two lines are a messagebox (19723), the diary an objectbox with the diary (19982), the rope a mesbox (21111).
+- **Boxes**: "You don't have enough room for the axe." is a messagebox (19723); the take-axe line (axe 1351, 19729), the diary (33795, text broken after "within the", 19982) and the rope (33792, 21111) are objectboxes with their item.
 - **Death** is not in the recording; the Wiki's Vampyrium rule (back at a checkpoint, items kept) is used: the section starts again.
 
 ## Tree locs

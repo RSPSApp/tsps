@@ -12,9 +12,9 @@ const DEN = [1296, 9818, 0];
 const START = "You have started bleeding!";
 const BLEED_SPLAT = 67;
 const STOMP_DAMAGE = 5;
-const STALKERS = { juvenile: 14702, mature: 14703, elder: 14704 };
-const STOMPS = { juvenile: 12366, mature: 12374, elder: 12382 };
-const SPORES = { juvenile: 3363, mature: 3362, elder: 3361 };
+const STALKERS = { juvenile: 14702, mature: 14703, elder: 14704, strange: 14706 };
+const STOMPS = { juvenile: 12366, mature: 12374, elder: 12382, strange: 12366 };
+const SPORES = { juvenile: 3363, mature: 3362, elder: 3361, strange: 3363 };
 let core;
 
 before(async () => {
@@ -71,23 +71,25 @@ for (const size of Object.keys(STALKERS)) {
   });
 }
 
-test("above 20% it only fights with melee", (t) => {
-  const seen = fight(t, "elder", { percent: 21 });
-  assert.deepEqual([seen.stomps, seen.messages.length], [0, 0]);
-});
+for (const size of ["elder", "strange"]) {
+  test(`above 20% the ${size} stalker only fights with melee`, (t) => {
+    const seen = fight(t, size, { percent: 21 });
+    assert.deepEqual([seen.stomps, seen.messages.length], [0, 0]);
+  });
 
-test("a stomp that misses shows a 0 and starts no bleed", (t) => {
-  const missed = fight(t, "elder", { lands: false });
-  assert.deepEqual([missed.stomps, missed.messages.length, missed.bleeds.length], [1, 0, 0]);
-  assert.deepEqual(stompHits(missed), [0]);
-});
+  test(`a ${size} stalker stomp that misses shows a 0 and starts no bleed`, (t) => {
+    const missed = fight(t, size, { lands: false });
+    assert.deepEqual([missed.stomps, missed.messages.length, missed.bleeds.length], [1, 0, 0]);
+    assert.deepEqual(stompHits(missed), [0]);
+  });
 
-test("Protect from Magic blocks the stomp and Protect from Melee does not", (t) => {
-  const magic = fight(t, "elder", { prayer: "PROTECT_FROM_MAGIC" });
-  assert.deepEqual([magic.stomps, magic.messages.length], [1, 0]);
-  assert.deepEqual(stompHits(magic), [0]);
-  t.mock.restoreAll();
-  const melee = fight(t, "elder", { prayer: "PROTECT_FROM_MELEE" });
-  assert.deepEqual([melee.stomps, melee.messages.length], [1, 1]);
-  assert.deepEqual(stompHits(melee), [STOMP_DAMAGE]);
-});
+  test(`Protect from Magic blocks the ${size} stalker stomp and Protect from Melee does not`, (t) => {
+    const magic = fight(t, size, { prayer: "PROTECT_FROM_MAGIC" });
+    assert.deepEqual([magic.stomps, magic.messages.length], [1, 0]);
+    assert.deepEqual(stompHits(magic), [0]);
+    t.mock.restoreAll();
+    const melee = fight(t, size, { prayer: "PROTECT_FROM_MELEE" });
+    assert.deepEqual([melee.stomps, melee.messages.length], [1, 1]);
+    assert.deepEqual(stompHits(melee), [STOMP_DAMAGE]);
+  });
+}

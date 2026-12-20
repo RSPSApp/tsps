@@ -354,6 +354,7 @@ test("loot: under the revenant for the killer through npc-drops:place, ether abs
   const obtains = [];
   Revenants.init({
     core,
+    getPluginConfig: (_key, fallback) => fallback,
     emitCustomEvent: (name, event) => {
       if (name === "collection-log:obtain") obtains.push(event);
       if (name === "npc-drops:place") placed.push(event);

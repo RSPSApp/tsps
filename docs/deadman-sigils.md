@@ -24,7 +24,7 @@ Resistance/Titanium, Aggression/Rampage and Fortification/Rampart can all be att
 
 ### Monster drops
 
-Every monster out in the world can drop a sigil (Deadman worlds only). Raids, minigames and events don't drop them (no Inferno, Colosseum, Chambers of Xeric, Pest Control, Wintertodt and so on). The Wilderness counts.
+Every monster out in the world can drop a sigil (Deadman worlds only). Raids, minigames and events don't drop them (no Inferno, Colosseum, Chambers of Xeric, Pest Control, Wintertodt and so on). The Wilderness counts, revenants and the Wilderness bosses included (they place their own loot, so they ask for the sigil themselves). Other kills that take their loot over the same way (Kraken, the Maggot King, Zalcano, the Shellbane Gryphon and Clan Wars were read, not run) do not drop one yet.
 
 Each kill makes two rolls (the whole drop design below is **ours**: the Wiki gives no formula):
 

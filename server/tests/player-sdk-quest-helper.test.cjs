@@ -38,7 +38,7 @@ test("the client mirror keeps the Quest Helper's catalog, results and errors, an
 
 // The round trip: actions.questHelper's frames go into the real runtime (a stand-in bridge), and what the runtime sends goes
 // back through the real plugin-message codec into the client mirror the reads answer from.
-function roundTrip({ bridgeError = null, stopAfter = Infinity } = {}) {
+function roundTrip({ bridgeError = null, stopAfter = Infinity, onTick = null } = {}) {
   const state = fresh();
   let tick = 0;
   const quest = { key: "cooks_assistant", name: "Cook's Assistant", varpId: 29, getStage: () => 1, isStarted: () => true, isComplete: () => false, varpValue: (s) => s };
@@ -72,7 +72,7 @@ function roundTrip({ bridgeError = null, stopAfter = Infinity } = {}) {
     actions: {
       waitForCondition: async (predicate, timeoutTicks) => {
         if (--stopAfter < 0) throw new Error("Script stopped"); // what a stopped script's wait throws
-        for (let t = 0; t <= timeoutTicks; t++) { const value = await predicate(); if (value) return value; tick += 1; await new Promise((r) => setImmediate(r)); }
+        for (let t = 0; t <= timeoutTicks; t++) { const value = await predicate(); if (value) return value; tick += 1; await onTick?.(tick); await new Promise((r) => setImmediate(r)); }
         throw new Error(`Condition not met within ${timeoutTicks} ticks`); // the real waitForCondition's timeout
       },
     },
@@ -151,4 +151,22 @@ test("the player's own Quest Helper panel open: the bot sends nothing and fails 
   assert.equal(sent.length, 0, "nothing sent: the panel's session stays open");
   advance(20);
   assert.equal((await actions.questHelper("cooks_assistant")).success, true);
+});
+
+test("a run's first ask watches for the player's panel before sending: a panel evaluating each tick, unseen at the start, is not closed (review: the first ask after a login)", async () => {
+  let rt = null, pl = null;
+  const panel = { errors: 0, frames: 0 };
+  // The owner's browser panel evaluates once a tick from the run's first tick on; the mirror has recorded nothing of it before.
+  const ctx = roundTrip({ onTick: async (tick) => {
+    panel.frames += 1;
+    if (panel.frames === 1) { await rt.receive(pl, { type: "catalog", protocol: 1, session: "browser-1" }); await rt.receive(pl, { type: "select", protocol: 1, session: "browser-1", questKey: "cooks_assistant" }); return; }
+    await rt.receive(pl, { type: "evaluate", protocol: 1, session: "browser-1", questKey: "cooks_assistant", sequence: panel.frames, snapshot: { varps: {}, varbits: {}, inventory: [], equipment: [], localPlayer: { index: 1, name: "Bot", x: 3208, y: 3214, plane: 0 }, npcs: [], objects: [], groundItems: [], widgets: [], baseX: 3152, baseY: 3160, plane: 0, tick }, events: [] });
+  } });
+  rt = ctx.runtime; pl = ctx.player;
+  const send = rt.send;
+  rt.send = (player, data) => { if (data.session === "browser-1" && data.type === "error") panel.errors += 1; return send(player, data); };
+  const r = await ctx.actions.questHelper("cooks_assistant");
+  assert.equal(r.reason, "panel_open", JSON.stringify(r));
+  assert.equal(ctx.sent.length, 0, "nothing sent under the bot's session");
+  assert.equal(panel.errors, 0, "the panel's session was left alone");
 });

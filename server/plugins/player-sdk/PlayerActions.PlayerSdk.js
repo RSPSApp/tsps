@@ -15,6 +15,8 @@ const GE_SIDE_ITEMS = 467 << 16;
 const LOC_WALK_CANDIDATES = 6;
 // A Quest Helper reply to another session this recent means that player's own panel is open (it evaluates about once a tick).
 const PANEL_RECENT_TICKS = 10;
+// How long a run's first ask watches for the panel before it sends: the mirror records only from the run's first read on.
+const PANEL_WATCH_TICKS = 3;
 const ge = (child) => (GE_GROUP << 16) | child;
 const GE_OFFER_SLOT_FIRST_CHILD = 7;
 const GE_SETUP_CHILD = 34;
@@ -1198,9 +1200,15 @@ class PlayerActions {
     // No reply in time is false; a stopped script's stop goes on up (#waitUntil), it is never read as "no reply".
     const wait = (done, before) => this.#waitUntil(() => errorAfter(before) ?? done(), timeoutTicks);
     // The player's own panel (a browser's session; an SDK run's begin "sdk-") answered lately: asking now would close its session.
-    const now = this.sdk.client.read.tick();
-    const { catalog: shown, results: lately } = read();
-    const panel = [shown, ...lately].find((m) => m?.session && m.session !== session && !String(m.session).startsWith("sdk-") && now - (m.tick ?? -Infinity) <= PANEL_RECENT_TICKS);
+    const panelSeen = () => {
+      const now = this.sdk.client.read.tick();
+      const { catalog: shown, results: lately, error } = read();
+      return [shown, ...lately, error].find((m) => m?.session && m.session !== session && !String(m.session).startsWith("sdk-") && now - (m.tick ?? -Infinity) <= PANEL_RECENT_TICKS) ?? null;
+    };
+    // The first ask of this run: the client mirror records from the run's first read on, so it has seen none of an open panel's
+    // replies yet. It watches a few ticks first (the panel evaluates about once a tick), as a player glances at the panel.
+    if (!qh.watched) { await this.#waitUntil(panelSeen, PANEL_WATCH_TICKS); qh.watched = true; }
+    const panel = panelSeen();
     if (panel) return fail("panel_open", "The player's own Quest Helper panel is open (its session would be closed); ask when it is shut");
     // The quest list is asked under this session, so the server has switched to it before a quest is selected: a catalog another
     // run asked for (an earlier SDK, a relogin's) does not count, and what this run selected before is selected again.

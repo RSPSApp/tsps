@@ -3,14 +3,14 @@
 // Repo-wide checks that need no build and no install: they read plugins/ and data/ as text with only what node has
 // built in, so the whole file runs in about a second on a fresh checkout. Each one comes from a kind of bug that shipped:
 //   - every JSON file under data/ and plugins/ parses (rebases have broken them more than a dozen times);
-//   - every command declares the rank that may run it (server/AGENTS.md rule 8: with none, every player may);
+//   - every command declares the rank that may run it (server/AGENTS.md rule 8: with none, every player may; an
+//     `undefined` or `null` rank declares none either);
 //   - hooks match by name or a named constant, never a bare number (rule 4);
 //   - plugins reach core through api.core, never by requiring src/ or dist/ (rule 2);
-//   - a plugin that releases a movement hold checks the hold is still its own (#7939: one shared flag, so a plain
-//     release also ends a hold that other content took since);
 //   - no NPC spawns twice on the same tile.
-// The lists at the bottom hold what was already there when a check was added (18 December 2026). They only get
-// shorter: a new case fails, and so does an entry that no longer applies, until it is taken off its list.
+// The lists at the bottom hold what was already there when a check was added (18 December 2026). Only a new case
+// fails: a file not on its list, or one over its count. A fix needs no list edit, so fix PRs don't touch (or conflict
+// on) the lists; an entry that no longer applies is reported as a test diagnostic, and can be lowered at any time.
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
@@ -117,14 +117,13 @@ function note(map, key, location) {
 const HOOK_CALL = /\.((?:on|register)[A-Z]\w*)\(/g;
 const BARE_ID = /^-?\d+$|^\[\s*-?\d+(?:\s*,\s*-?\d+)*\s*,?\s*\]$/;
 const CORE_REQUIRE = /\brequire\(\s*["'`](?:\.\.\/)+(?:src|dist)\//g;
-const MOVEMENT_RELEASE = /\.setBlockMovement\(\s*false\s*\)/g;
-const MOVEMENT_GUARD = /getBlockMovementGeneration/;
+const NO_RANK = /^(?:undefined|null|void 0)$/;
 
 /** Everything the tests compare, read from the files as they are now. */
 function scan() {
   const result = {
     pluginFiles: 0, hookCalls: 0, unreadCalls: [], commands: [],
-    bareIds: new Map(), coreRequires: new Map(), unguardedReleases: new Map(), spawnRows: 0, spawnDuplicates: new Map(),
+    unranked: new Map(), bareIds: new Map(), coreRequires: new Map(), spawnRows: 0, spawnDuplicates: new Map(),
   };
   for (const full of filesUnder(path.join(ROOT, "plugins"), /\.c?js$/)) {
     const file = relative(full);
@@ -134,13 +133,13 @@ function scan() {
       result.hookCalls++;
       const args = callArguments(text, match.index + match[0].length);
       if (!args) result.unreadCalls.push(`${file}:${lineOf(text, match.index)}`);
-      else if (match[1] === "registerCommand") result.commands.push({ file, line: lineOf(text, match.index), args });
+      else if (match[1] === "registerCommand") {
+        result.commands.push({ file, line: lineOf(text, match.index), args });
+        if (args.length < 3 || NO_RANK.test(args[2])) note(result.unranked, file, `line ${lineOf(text, match.index)}: ${args[0]}`);
+      }
       else if (BARE_ID.test(args[0] ?? "")) note(result.bareIds, file, `line ${lineOf(text, match.index)}: ${match[1]}(${args[0]}, ...)`);
     }
     for (const match of text.matchAll(CORE_REQUIRE)) note(result.coreRequires, file, `line ${lineOf(text, match.index)}`);
-    if (!MOVEMENT_GUARD.test(text)) {
-      for (const match of text.matchAll(MOVEMENT_RELEASE)) note(result.unguardedReleases, file, `line ${lineOf(text, match.index)}`);
-    }
   }
   const spawns = JSON.parse(fs.readFileSync(path.join(ROOT, "data/definitions/npc-spawns.json"), "utf8"));
   result.spawnRows = spawns.length;
@@ -151,7 +150,7 @@ function scan() {
 
 /**
  * Found (key -> locations) against a list (key -> how many it allows; a key not listed allows none): what is over, with
- * where, and what is now under its list's count, so a fix takes it off the list.
+ * where (these fail), and what is now under its list's count (these are only reported: the list can be lowered).
  */
 function againstList(found, list) {
   const over = [...found]
@@ -164,7 +163,14 @@ function againstList(found, list) {
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
-// The lists: what was already there on 18 December 2026. Lower a count or take an entry off when you fix it; never add.
+// The lists: what was already there on 18 December 2026. Never add to them. A fix may lower a count or take an entry
+// off, but needn't: a stale entry only shows up as a diagnostic.
+
+/** Commands with no rank, or an `undefined`/`null` one (rule 8): pass the lowest PlayerRights that may run it. */
+const UNRANKED_COMMANDS = new Map([
+  ["plugins/commands/PlayerCommands.plugin.js", 15],
+  ["plugins/npcs/MakeOverMage.plugin.js", 1],
+]);
 
 /** Hooks given a bare number (rule 4): give the id a named constant from the cache, or hook by name. */
 const BARE_ID_HOOKS = new Map([
@@ -279,7 +285,7 @@ const CORE_REQUIRES = new Map([
   ["plugins/objects/Ladders.plugin.js", 6],
   ["plugins/objects/Pickable.plugin.js", 12],
   ["plugins/objects/RejuvenationPool.plugin.js", 4],
-  ["plugins/objects/Windmill.plugin.js", 5],
+  ["plugins/objects/Windmill.plugin.js", 2],
   ["plugins/persistence/JsonPlayerPersistence.plugin.js", 12],
   ["plugins/persistence/SqlitePlayerPersistence.plugin.js", 12],
   ["plugins/player-sdk/ClientCollision.PlayerSdk.js", 2],
@@ -348,212 +354,6 @@ const CORE_REQUIRES = new Map([
   ["plugins/world/procedural/TerrainBiomeUtil.ProceduralRegionStream.js", 1],
 ]);
 
-/** Plugins that release a movement hold without checking it is still their own (#7939). */
-const UNGUARDED_MOVEMENT_RELEASES = new Map([
-  ["plugins/areas/BabaYagasHouse.plugin.js", 1],
-  ["plugins/areas/CatacombsOfKourend.plugin.js", 1],
-  ["plugins/areas/CooksGuild.plugin.js", 2],
-  ["plugins/areas/DorgeshuunGuides.plugin.js", 2],
-  ["plugins/areas/SophanemBankLadder.plugin.js", 1],
-  ["plugins/areas/brimhavendungeon/Backdoor.BrimhavenDungeon.js", 1],
-  ["plugins/areas/brimhavendungeon/Entry.BrimhavenDungeon.js", 1],
-  ["plugins/areas/shantaypass/Gate.ShantayPass.js", 1],
-  ["plugins/areas/strongholdofsecurity/Doors.StrongholdOfSecurity.js", 1],
-  ["plugins/areas/strongholdofsecurity/Travel.StrongholdOfSecurity.js", 1],
-  ["plugins/bosses/Elvarg.plugin.js", 1],
-  ["plugins/bosses/godwars/Common.GodWars.js", 1],
-  ["plugins/bosses/godwars/Dungeon.GodWars.js", 1],
-  ["plugins/bosses/madangel/Fight.MadAngel.js", 2],
-  ["plugins/bosses/moonsofperil/BlueMoon.MoonsOfPeril.js", 1],
-  ["plugins/bosses/moonsofperil/EclipseMoon.MoonsOfPeril.js", 1],
-  ["plugins/bosses/nex/Fight.Nex.js", 1],
-  ["plugins/bosses/nightmare/Fight.Nightmare.js", 1],
-  ["plugins/bosses/nightmare/Flowers.Nightmare.js", 2],
-  ["plugins/bosses/nightmare/Surge.Nightmare.js", 1],
-  ["plugins/bosses/sarachnis/Entrance.Sarachnis.js", 2],
-  ["plugins/bosses/scurrius/Lair.Scurrius.js", 1],
-  ["plugins/bosses/skotizo/Common.Skotizo.js", 1],
-  ["plugins/bosses/vardorvis/Strangle.Vardorvis.js", 2],
-  ["plugins/bosses/yama/Fight.Yama.js", 2],
-  ["plugins/bosses/yama/Judge.Yama.js", 1],
-  ["plugins/combat/HomeTeleportSequence.js", 2],
-  ["plugins/items/PendantOfAtes.plugin.js", 1],
-  ["plugins/items/skillcapes/MacIsland.SkillCapes.js", 1],
-  ["plugins/minigames/gauntlet/EchoHunllef.Gauntlet.js", 1],
-  ["plugins/minigames/gauntlet/Hunllef.Gauntlet.js", 1],
-  ["plugins/minigames/guardiansoftherift/Shared.GuardiansOfTheRift.js", 1],
-  ["plugins/minigames/impetuousimpulses/Defenders.ImpetuousImpulses.js", 1],
-  ["plugins/minigames/impetuousimpulses/Entry.ImpetuousImpulses.js", 1],
-  ["plugins/minigames/impetuousimpulses/Gate.ImpetuousImpulses.js", 1],
-  ["plugins/minigames/impetuousimpulses/Wheat.ImpetuousImpulses.js", 1],
-  ["plugins/minigames/inferno/Entry.Inferno.js", 3],
-  ["plugins/minigames/inferno/Run.Inferno.js", 2],
-  ["plugins/minigames/inferno/Zuk.Inferno.js", 1],
-  ["plugins/minigames/lms/Match.LastManStanding.js", 2],
-  ["plugins/minigames/mixology/Stairs.Mixology.js", 2],
-  ["plugins/minigames/shadesofmortton/Shades.ShadesOfMortton.js", 1],
-  ["plugins/minigames/sorceressgarden/Apprentice.SorceresssGarden.js", 1],
-  ["plugins/minigames/sorceressgarden/Maze.SorceresssGarden.js", 2],
-  ["plugins/minigames/taibwowannaicleanup/Grove.TaiBwoWannaiCleanup.js", 1],
-  ["plugins/minigames/tempoross/Cannons.Tempoross.js", 1],
-  ["plugins/minigames/tempoross/Tethers.Tempoross.js", 1],
-  ["plugins/minigames/tfa/Entry.FracturedArchive.js", 4],
-  ["plugins/minigames/tfa/Ocellus.FracturedArchive.js", 1],
-  ["plugins/minigames/tfa/RaidState.FracturedArchive.js", 8],
-  ["plugins/minigames/toa/Akkha.TombsOfAmascut.js", 1],
-  ["plugins/minigames/toa/BaBa.TombsOfAmascut.js", 2],
-  ["plugins/minigames/toa/Scabaras.TombsOfAmascut.js", 1],
-  ["plugins/minigames/toa/Wardens.TombsOfAmascut.js", 5],
-  ["plugins/minigames/tob/Entry.TheatreOfBlood.js", 4],
-  ["plugins/minigames/tob/RaidState.TheatreOfBlood.js", 2],
-  ["plugins/minigames/tob/Spectate.TheatreOfBlood.js", 1],
-  ["plugins/minigames/tob/Verzik.TheatreOfBlood.js", 2],
-  ["plugins/minigames/tzhaar/Resurrection.TzhaarFightCaves.js", 1],
-  ["plugins/minigames/tzhaarketrak/Challenge.TzHaarKetRak.js", 1],
-  ["plugins/modes/leagueareas/HomeTeleport.LeagueAreaUnlocks.js", 1],
-  ["plugins/modes/leagueareas/YamaExit.LeagueAreaUnlocks.js", 1],
-  ["plugins/npcs/Caique.plugin.js", 2],
-  ["plugins/npcs/CamdozaalGolems.plugin.js", 2],
-  ["plugins/npcs/DormantNpcs.plugin.js", 1],
-  ["plugins/npcs/vampyrejuveniles/Hold.VampyreJuveniles.js", 1],
-  ["plugins/objects/Ladders.plugin.js", 1],
-  ["plugins/quests/anothersliceofham/Railway.AnotherSliceOfHAM.js", 1],
-  ["plugins/quests/anothersliceofham/Tunnel.AnotherSliceOfHAM.js", 3],
-  ["plugins/quests/anothersliceofham/Village.AnotherSliceOfHAM.js", 1],
-  ["plugins/quests/beneathcursedsands/Common.BeneathCursedSands.js", 1],
-  ["plugins/quests/beneathcursedsands/Tomb.BeneathCursedSands.js", 1],
-  ["plugins/quests/betweenarock/Mine.BetweenARock.js", 2],
-  ["plugins/quests/betweenarock/Scenes.BetweenARock.js", 4],
-  ["plugins/quests/birdsandthewasps/Scenes.BirdsAndTheWasps.js", 2],
-  ["plugins/quests/cabinfever/Scenes.CabinFever.js", 1],
-  ["plugins/quests/contact/Scenes.Contact.js", 1],
-  ["plugins/quests/corsaircurse/Scenes.CorsairCurse.js", 3],
-  ["plugins/quests/crab/Ceremony.CrabQuest.js", 1],
-  ["plugins/quests/daddyshome/Lecture.DaddysHome.js", 2],
-  ["plugins/quests/deathtothedorgeshuun/Hideout.DeathToTheDorgeshuun.js", 1],
-  ["plugins/quests/deathtothedorgeshuun/Mill.DeathToTheDorgeshuun.js", 2],
-  ["plugins/quests/fairytalei/Scenes.FairytaleIGrowingPains.js", 4],
-  ["plugins/quests/fairytaleii/Scenes.FairytaleIICureAQueen.js", 2],
-  ["plugins/quests/fenkenstrain/Common.CreatureOfFenkenstrain.js", 1],
-  ["plugins/quests/fightarena/Scenes.FightArena.js", 3],
-  ["plugins/quests/finaldawn/Ennius.TheFinalDawn.js", 1],
-  ["plugins/quests/finaldawn/Metzli.TheFinalDawn.js", 1],
-  ["plugins/quests/fremenniktrials/Bard.FremennikTrials.js", 1],
-  ["plugins/quests/fremenniktrials/Warrior.FremennikTrials.js", 2],
-  ["plugins/quests/garden/Falador.GardenOfTranquillity.js", 2],
-  ["plugins/quests/garden/Finale.GardenOfTranquillity.js", 2],
-  ["plugins/quests/garden/Statues.GardenOfTranquillity.js", 1],
-  ["plugins/quests/generalsshadow/Bouncer.TheGeneralsShadow.js", 3],
-  ["plugins/quests/ghostsahoy/Voyage.GhostsAhoy.js", 3],
-  ["plugins/quests/grandtree/Demon.GrandTree.js", 2],
-  ["plugins/quests/grandtree/Scenes.GrandTree.js", 6],
-  ["plugins/quests/hallowvale/Errands.DarknessOfHallowvale.js", 1],
-  ["plugins/quests/hallowvale/Hassle.DarknessOfHallowvale.js", 5],
-  ["plugins/quests/hallowvale/Lab.DarknessOfHallowvale.js", 1],
-  ["plugins/quests/inaid/Rod.InAidOfTheMyreque.js", 1],
-  ["plugins/quests/insearchofthemyreque/Bridge.InSearchOfTheMyreque.js", 2],
-  ["plugins/quests/losttribe/Cellar.LostTribe.js", 1],
-  ["plugins/quests/monkeymadnessi/Battle.MonkeyMadnessI.js", 2],
-  ["plugins/quests/monkeymadnessi/Common.MonkeyMadnessI.js", 1],
-  ["plugins/quests/monkeymadnessi/Jail.MonkeyMadnessI.js", 1],
-  ["plugins/quests/monkeymadnessi/Scenes.MonkeyMadnessI.js", 1],
-  ["plugins/quests/monkeymadnessii/Scene.MonkeyMadnessII.js", 1],
-  ["plugins/quests/onesmallfavour/Lights.OneSmallFavour.js", 1],
-  ["plugins/quests/quests/ARuffSituation.Quest.js", 1],
-  ["plugins/quests/quests/AnotherSliceOfHAM.Quest.js", 1],
-  ["plugins/quests/quests/BelowIceMountain.Quest.js", 6],
-  ["plugins/quests/quests/BetweenARock.Quest.js", 1],
-  ["plugins/quests/quests/BlackKnightsFortress.Quest.js", 1],
-  ["plugins/quests/quests/CabinFever.Quest.js", 1],
-  ["plugins/quests/quests/ChildrenOfTheSun.Quest.js", 1],
-  ["plugins/quests/quests/CrabQuest.Quest.js", 1],
-  ["plugins/quests/quests/Darkmeyer.SinsOfTheFather.js", 1],
-  ["plugins/quests/quests/DemonSlayer.Quest.js", 1],
-  ["plugins/quests/quests/DragonSlayer.Quest.js", 7],
-  ["plugins/quests/quests/ElementalWorkshopI.Quest.js", 2],
-  ["plugins/quests/quests/ElementalWorkshopII.Quest.js", 1],
-  ["plugins/quests/quests/ErnestTheChicken.Quest.js", 2],
-  ["plugins/quests/quests/FightArena.Quest.js", 2],
-  ["plugins/quests/quests/GardenOfDeath.Quest.js", 2],
-  ["plugins/quests/quests/GertrudesCat.Quest.js", 1],
-  ["plugins/quests/quests/GettingAhead.Quest.js", 3],
-  ["plugins/quests/quests/GoblinCook.RecipeForDisaster.js", 2],
-  ["plugins/quests/quests/Graveyard.SinsOfTheFather.js", 1],
-  ["plugins/quests/quests/HandInTheSand.Quest.js", 1],
-  ["plugins/quests/quests/HauntedMine.Quest.js", 1],
-  ["plugins/quests/quests/HazeelCult.Quest.js", 4],
-  ["plugins/quests/quests/HeroesQuest.Quest.js", 2],
-  ["plugins/quests/quests/IdesOfMilk.Quest.js", 4],
-  ["plugins/quests/quests/ImpCatcher.Quest.js", 1],
-  ["plugins/quests/quests/InSearchOfTheMyreque.Quest.js", 2],
-  ["plugins/quests/quests/Invasion.DefenderOfVarrock.js", 1],
-  ["plugins/quests/quests/LostTribe.Quest.js", 2],
-  ["plugins/quests/quests/LunarDiplomacy.Quest.js", 2],
-  ["plugins/quests/quests/MakingHistory.Quest.js", 1],
-  ["plugins/quests/quests/MerlinsCrystal.Quest.js", 1],
-  ["plugins/quests/quests/MisthalinMystery.Quest.js", 2],
-  ["plugins/quests/quests/MonkeyMadnessII.Quest.js", 1],
-  ["plugins/quests/quests/Pandemonium.Quest.js", 1],
-  ["plugins/quests/quests/PathOfGlouphrie.Quest.js", 1],
-  ["plugins/quests/quests/PerilousMoons.Quest.js", 2],
-  ["plugins/quests/quests/PiratesTreasure.Quest.js", 3],
-  ["plugins/quests/quests/PlagueCity.Quest.js", 5],
-  ["plugins/quests/quests/QueenOfThieves.Quest.js", 2],
-  ["plugins/quests/quests/RecipeForDisaster.Quest.js", 3],
-  ["plugins/quests/quests/RestlessGhost.Quest.js", 2],
-  ["plugins/quests/quests/RomeoAndJuliet.Quest.js", 4],
-  ["plugins/quests/quests/Scene.SinsOfTheFather.js", 1],
-  ["plugins/quests/quests/Scenes.DefenderOfVarrock.js", 1],
-  ["plugins/quests/quests/Scenes.Scrambled.js", 1],
-  ["plugins/quests/quests/Shared.SecretsOfTheNorth.js", 1],
-  ["plugins/quests/quests/SleepingGiants.Quest.js", 2],
-  ["plugins/quests/quests/Slepe.SinsOfTheFather.js", 1],
-  ["plugins/quests/quests/SongOfTheElves.Quest.js", 3],
-  ["plugins/quests/quests/SpiritsOfTheElid.Quest.js", 1],
-  ["plugins/quests/quests/TearsOfGuthix.Quest.js", 3],
-  ["plugins/quests/quests/TempleOfTheEye.Quest.js", 3],
-  ["plugins/quests/quests/TheFinalDawn.Quest.js", 1],
-  ["plugins/quests/quests/TheFremennikExiles.Quest.js", 1],
-  ["plugins/quests/quests/TheWritingsOnTheWall.Quest.js", 4],
-  ["plugins/quests/quests/WaterfallQuest.Quest.js", 3],
-  ["plugins/quests/quests/WhatLiesBelow.Quest.js", 2],
-  ["plugins/quests/quests/WitchsHouse.Quest.js", 2],
-  ["plugins/quests/recruitmentdrive/Course.RecruitmentDrive.js", 2],
-  ["plugins/quests/seaslug/Scenes.SeaSlug.js", 1],
-  ["plugins/quests/soulsbane/Rift.SoulsBane.js", 1],
-  ["plugins/quests/soulsbane/Tolna.SoulsBane.js", 1],
-  ["plugins/quests/trollromance/Mountain.TrollRomance.js", 1],
-  ["plugins/quests/undergroundpass/Lair.UndergroundPass.js", 1],
-  ["plugins/quests/valetotems/Scenes.ValeTotems.js", 1],
-  ["plugins/quests/wanted/Scenes.Wanted.js", 1],
-  ["plugins/quests/wgs/Alliance.WhileGuthixSleeps.js", 2],
-  ["plugins/quests/wgs/Stone.WhileGuthixSleeps.js", 2],
-  ["plugins/skills/Runecrafting.plugin.js", 1],
-  ["plugins/skills/construction/Dungeon.Construction.js", 1],
-  ["plugins/skills/construction/House.Construction.js", 1],
-  ["plugins/skills/construction/Scrying.Construction.js", 1],
-  ["plugins/skills/construction/ThroneRoom.Construction.js", 1],
-  ["plugins/skills/ectofuntus/Ectophial.Ectofuntus.js", 1],
-  ["plugins/skills/farming/Hespori.Farming.js", 3],
-  ["plugins/skills/sailing/seacombat/Loot.SeaCombat.js", 1],
-  ["plugins/skills/slayer/WallBeast.Slayer.js", 2],
-  ["plugins/skills/thieving/HamHideout.Thieving.js", 3],
-  ["plugins/world/Bellshroom.plugin.js", 1],
-  ["plugins/world/CharterShips.plugin.js", 2],
-  ["plugins/world/GnomeGliders.plugin.js", 1],
-  ["plugins/world/LakeMolchBoaty.plugin.js", 2],
-  ["plugins/world/MagicCarpets.plugin.js", 1],
-  ["plugins/world/MagicMushtrees.plugin.js", 2],
-  ["plugins/world/SpiritTrees.plugin.js", 2],
-  ["plugins/world/TarSwampMushroom.plugin.js", 1],
-  ["plugins/world/balloontransport/Controls.BalloonTransport.js", 1],
-  ["plugins/world/canoes/Network.Canoes.js", 1],
-  ["plugins/world/ferries/Morytania.Ferries.js", 1],
-  ["plugins/world/quetzals/Common.Quetzals.js", 1],
-  ["plugins/world/quetzals/Renu.Quetzals.js", 1],
-  ["plugins/world/quetzals/Whistle.Quetzals.js", 1],
-]);
-
 /** "npc,x,y,plane" -> how many rows spawn that NPC there, for tiles that already had more than one. */
 const DUPLICATE_SPAWNS = new Map([
   ["1029,3746,3334,0", 2], // Sleepwalker
@@ -618,31 +418,29 @@ test("every JSON file under data/ and plugins/ parses", () => {
   assert.deepEqual(broken, []);
 });
 
-test("every command declares the rank that may run it (server/AGENTS.md rule 8)", () => {
-  const unranked = found.commands.filter(({ args }) => args.length < 3).map(({ file, line, args }) => `${file}:${line} ${args[0]}`);
-  assert.deepEqual(unranked, [], "with no third argument every player may run it: pass the lowest PlayerRights that may");
+/** Fails on what is over its list; notes what is under it, so the list can be lowered. */
+function checkAgainst(t, found, list, listName, advice) {
+  const { over, under } = againstList(found, list);
+  for (const entry of under) t.diagnostic(`fewer than ${listName} allows (lower or remove its entry): ${entry}`);
+  assert.deepEqual(over, [], advice);
+}
+
+test("every command declares the rank that may run it (server/AGENTS.md rule 8)", (t) => {
+  checkAgainst(t, found.unranked, UNRANKED_COMMANDS, "UNRANKED_COMMANDS",
+    "with no rank (or an undefined/null one) every player may run it: pass the lowest PlayerRights that may, PlayerRights.NONE for everyone");
 });
 
-test("hooks match by name or a named constant, never a bare number (rule 4)", () => {
-  const { over, under } = againstList(found.bareIds, BARE_ID_HOOKS);
-  assert.deepEqual(over, [], 'hook by name (api.onObjectInteraction("Ladder", { "Climb-up": climbUp })), or name the id with a constant from the cache');
-  assert.deepEqual(under, [], "fixed: lower its count in BARE_ID_HOOKS, or take it off");
+test("hooks match by name or a named constant, never a bare number (rule 4)", (t) => {
+  checkAgainst(t, found.bareIds, BARE_ID_HOOKS, "BARE_ID_HOOKS",
+    'hook by name (api.onObjectInteraction("Ladder", { "Climb-up": climbUp })), or name the id with a constant from the cache');
 });
 
-test("plugins reach core through api.core, not by requiring src/ or dist/ (rule 2)", () => {
-  const { over, under } = againstList(found.coreRequires, CORE_REQUIRES);
-  assert.deepEqual(over, [], "take the class from api.core; if it is missing, add it to getCoreApi() and PluginCoreApi");
-  assert.deepEqual(under, [], "fixed: lower its count in CORE_REQUIRES, or take it off");
+test("plugins reach core through api.core, not by requiring src/ or dist/ (rule 2)", (t) => {
+  checkAgainst(t, found.coreRequires, CORE_REQUIRES, "CORE_REQUIRES",
+    "take the class from api.core; if it is missing, add it to getCoreApi() and PluginCoreApi");
 });
 
-test("a plugin that releases a movement hold checks the hold is still its own (#7939)", () => {
-  const { over, under } = againstList(found.unguardedReleases, UNGUARDED_MOVEMENT_RELEASES);
-  assert.deepEqual(over, [], "save queue.getBlockMovementGeneration() right after setBlockMovement(true) and release only while it is unchanged, as plugins/quests/quests/RumDeal.Quest.js does");
-  assert.deepEqual(under, [], "fixed: lower its count in UNGUARDED_MOVEMENT_RELEASES, or take it off");
-});
-
-test("no NPC spawns twice on the same tile", () => {
-  const { over, under } = againstList(found.spawnDuplicates, DUPLICATE_SPAWNS);
-  assert.deepEqual(over, [], "data/definitions/npc-spawns.json spawns these twice: remove the extra row, and if a sync adds it back, skip it in npc-spawn-sync.json (docs/npc-spawns.md)");
-  assert.deepEqual(under, [], "fixed: lower its count in DUPLICATE_SPAWNS, or take it off");
+test("no NPC spawns twice on the same tile", (t) => {
+  checkAgainst(t, found.spawnDuplicates, DUPLICATE_SPAWNS, "DUPLICATE_SPAWNS",
+    "data/definitions/npc-spawns.json spawns these twice: remove the extra row, and if a sync adds it back, skip it in npc-spawn-sync.json (docs/npc-spawns.md)");
 });

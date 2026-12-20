@@ -291,11 +291,13 @@ members items) must export `members: true`. When world.json enables `plugins.Fre
 Commands are rights-checked by the core, never by the handler. Pass the lowest rank that
 may run the command as the third argument to `registerCommand`; rights ids are ordered
 (none < moderator < administrator < owner < developer) so everyone above it passes too.
-Omit it and any player may run it.
+A command every player may run passes `PlayerRights.NONE`. Always pass a rank: the core
+still lets anyone run a command with none (or an `undefined`/`null` one), but
+`tests/static-checks.test.cjs` fails a new one, so an open command is always a choice.
 
 ```js
-api.registerCommand("npc", spawnNpc, PlayerRights.OWNER); // owner and developer
-api.registerCommand("players", listPlayers);              // anyone
+api.registerCommand("npc", spawnNpc, PlayerRights.OWNER);        // owner and developer
+api.registerCommand("players", listPlayers, PlayerRights.NONE);  // anyone
 ```
 
 Give commands a description as the fourth argument. The Commands interface reads the live

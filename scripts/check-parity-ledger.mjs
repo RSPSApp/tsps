@@ -268,6 +268,17 @@ export function validateLedger({ repoRoot, progressPath, generatedIndexPath, che
 
   const targetTxtPath = path.join(root, 'server', 'target.txt');
   const currentCacheTarget = existsSync(targetTxtPath) ? readFileSync(targetTxtPath, 'utf8').trim() : null;
+  if (currentCacheTarget && generated.cacheTarget !== currentCacheTarget) {
+    assert.fail(
+      `generated-index.json.cacheTarget (${generated.cacheTarget}) does not match server/target.txt (${currentCacheTarget}); run: node scripts/refresh-parity-ledger.mjs`,
+    );
+  }
+
+  const indexAgeDays = Math.floor((Date.now() - Date.parse(`${generated.generatedDate}T00:00:00Z`)) / (24 * 60 * 60 * 1000));
+  const indexStaleWarning =
+    indexAgeDays > 14
+      ? `generated-index.json is ${indexAgeDays} day(s) old (generatedDate ${generated.generatedDate}); run: node scripts/refresh-parity-ledger.mjs`
+      : null;
 
   const gitAvailable = checkDrift ? checkGitAvailable(root) : false;
   const shallow = checkDrift && gitAvailable ? isShallowRepo(root) : false;
@@ -340,6 +351,12 @@ export function validateLedger({ repoRoot, progressPath, generatedIndexPath, che
       if (item.wiki) {
         assert.equal(genEntry.wiki.url, item.wiki, `${key}: generated wiki URL differs from osrs-progress.json`);
       }
+      const expectedQuery = parity.searchHints.join(' OR ');
+      assert.equal(
+        genEntry.publicArchive.query,
+        expectedQuery,
+        `${key}: generated publicArchive.query ("${genEntry.publicArchive.query}") does not match parity.searchHints ("${expectedQuery}"); run: node scripts/refresh-parity-ledger.mjs`,
+      );
 
       // Capture request
       const cr = parity.captureRequest;
@@ -546,12 +563,21 @@ export function validateLedger({ repoRoot, progressPath, generatedIndexPath, che
     assert.ok(seenKeys.has(genKey), `generated-index.json contains stale entry "${genKey}" with no item.parity in osrs-progress.json`);
   }
 
-  return { trackedItems, generatedDate: generated.generatedDate, currentCacheTarget, driftWarnings, driftSkipped, shallow };
+  return {
+    trackedItems,
+    generatedDate: generated.generatedDate,
+    indexStaleWarning,
+    currentCacheTarget,
+    driftWarnings,
+    driftSkipped,
+    shallow,
+  };
 }
 
 export function formatReport({
   trackedItems,
   generatedDate,
+  indexStaleWarning = null,
   currentCacheTarget,
   driftWarnings = [],
   driftSkipped = [],
@@ -689,6 +715,9 @@ export function formatReport({
   }
 
   lines.push('', 'Stale, Wiki-Update & Drift Status:');
+  if (indexStaleWarning) {
+    lines.push(`  Index freshness warning: ${indexStaleWarning}`);
+  }
   if (staleAspects.length > 0) {
     lines.push(`  Stale aspects (${staleAspects.length}):`);
     for (const s of staleAspects) {
@@ -724,6 +753,7 @@ export function formatReport({
     }
   }
   if (
+    !indexStaleWarning &&
     staleAspects.length === 0 &&
     wikiStaleAlerts.length === 0 &&
     undatedCaptureAlerts.length === 0 &&

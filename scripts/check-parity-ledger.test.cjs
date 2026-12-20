@@ -314,6 +314,8 @@ test('rejects missing generated entry, stale generated entry, bad SHA, bad dates
   const checks = [
     [makeFixture(({ generated }) => { delete generated.items['Bosses/Sample Boss']; generated.itemCount = 0; }), /missing from docs\/parity\/generated-index\.json/],
     [makeFixture(({ generated }) => { generated.items['Bosses/Extra'] = generated.items['Bosses/Sample Boss']; }), /stale entry/],
+    [makeFixture(({ generated }) => { generated.items['Bosses/Sample Boss'].publicArchive.query = 'npc:1'; }), /does not match parity\.searchHints/],
+    [makeFixture(({ generated }) => { generated.cacheTarget = 'osrs-242_2026-11-01'; }), /does not match server\/target\.txt/],
     [makeFixture(({ parity }) => { parity.verifiedCommit = '3994a89'; }), /40-char lowercase git SHA/],
     [makeFixture(({ parity }) => { parity.aspects[0].rsprox[0].id = '243/930108'; parity.aspects[0].rsprox[0].revision = 227; }), /id revision prefix \(243\) must match revision \(227\)/],
     [makeFixture(({ parity }) => { parity.aspects[0].wikiChangeReviewed = { reviewedDate: '2025-01-01', latestChangeDate: '2025-06-01', reason: 'test' }; }), /cannot predate latestChangeDate/],
@@ -396,6 +398,92 @@ test('refresh-parity-ledger helpers parse Wiki Changes dates, build search condi
   assert.equal(summary.qualifyingHits, 1);
   assert.equal(summary.newestQualifyingId, '1695');
   assert.equal(summary.newestQualifyingDate, '2024-10-30');
+});
+
+test('flags stale generated-index.json older than 14 days in report', async () => {
+  const { validateLedger, formatReport } = await import(checkerUrl);
+  const dir = makeFixture(({ generated }) => {
+    generated.generatedDate = '2020-01-01';
+    generated.items['Bosses/Sample Boss'].checkedDate = '2026-12-20';
+  });
+  try {
+    const res = validateLedger({ repoRoot: dir });
+    assert.ok(res.indexStaleWarning);
+    const report = formatReport(res);
+    assert.match(report, /Index freshness warning: generated-index\.json is \d+ day\(s\) old/);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('refresh-parity-ledger retries 5xx/429, throws on Wiki parse failure, and paginates rsprox results', async () => {
+  const { fetchWithRetry, queryWiki, queryRsprox } = await import(refreshUrl);
+
+  // Retry succeeds on transient 503
+  let retryCalls = 0;
+  const retryFetch = async () => {
+    retryCalls += 1;
+    if (retryCalls === 1) return { ok: false, status: 503, headers: { get: () => null } };
+    return { ok: true, status: 200, json: async () => ({ ok: true }) };
+  };
+  const retried = await fetchWithRetry('https://example.invalid/test', {}, { fetchImpl: retryFetch, baseDelayMs: 1 });
+  assert.equal(retried.status, 200);
+  assert.equal(retryCalls, 2);
+
+  // queryWiki throws instead of silently returning latestChangeDate=null on sections HTTP 500
+  const failingSectionsFetch = async url => {
+    if (url.includes('prop=revisions')) {
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({
+          query: { pages: { 1: { title: 'Vorkath', revisions: [{ revid: 100, timestamp: '2026-12-17T00:00:00Z' }] } } },
+        }),
+      };
+    }
+    return { ok: false, status: 500, headers: { get: () => null } };
+  };
+  await assert.rejects(
+    () => queryWiki('https://oldschool.runescape.wiki/w/Vorkath', { fetchImpl: failingSectionsFetch, baseDelayMs: 1 }),
+    /HTTP 500/,
+  );
+
+  // queryRsprox paginates across multiple pages so hits beyond the first 100 are counted
+  const pagesSeen = [];
+  const paginatedFetch = async (_url, opts) => {
+    const body = JSON.parse(opts.body);
+    pagesSeen.push(body.page);
+    if (body.page === 0) {
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({
+          totalResults: 150,
+          totalPages: 2,
+          results: [
+            { submission: { id: 10, date: 'April 20, 2026', revision: 237, worldActivity: 'Leagues VI' }, matches: 5 },
+          ],
+        }),
+      };
+    }
+    return {
+      ok: true,
+      status: 200,
+      json: async () => ({
+        totalResults: 150,
+        totalPages: 2,
+        results: [
+          { submission: { id: 20, date: 'April 1, 2025', revision: 229, worldActivity: '-' }, matches: 3 },
+        ],
+      }),
+    };
+  };
+  const archive = await queryRsprox(['npc:8061'], 'normal', { fetchImpl: paginatedFetch, baseDelayMs: 1 });
+  assert.deepEqual(pagesSeen, [0, 1]);
+  assert.equal(archive.totalHits, 150);
+  assert.equal(archive.qualifyingHits, 1);
+  assert.equal(archive.newestQualifyingId, '20');
+  assert.equal(archive.newestQualifyingDate, '2025-04-01');
 });
 
 test('CLI rejects unknown flags with exit code 2', () => {

@@ -6,6 +6,10 @@ import { worldQualifiesForMode } from './check-parity-ledger.mjs';
 const RSPROX_SEARCH_URL = 'https://rsprox.net/api/search';
 const WIKI_API_URL = 'https://oldschool.runescape.wiki/api.php';
 const USER_AGENT = 'tsps-parity-ledger-refresh/1.0 (https://github.com/RSPSApp/tsps)';
+const MAX_RETRIES = 3;
+const BASE_RETRY_MS = 500;
+const PAGE_SIZE = 100;
+const MAX_PAGES = 50; // 5,000 hits ceiling
 
 const HINT_TYPE_MAP = new Map([
   ['npc', 0],
@@ -41,19 +45,45 @@ const MONTHS = new Map([
   ['december', '12'],
 ]);
 
+function sleep(ms) {
+  return new Promise(resolve => setTimeout(resolve, ms));
+}
+
+export async function fetchWithRetry(url, options = {}, { fetchImpl = fetch, maxRetries = MAX_RETRIES, baseDelayMs = BASE_RETRY_MS } = {}) {
+  let lastError = null;
+  for (let attempt = 0; attempt <= maxRetries; attempt += 1) {
+    try {
+      const resp = await fetchImpl(url, options);
+      if (resp.ok) return resp;
+      const retryable = resp.status === 429 || (resp.status >= 500 && resp.status <= 599);
+      if (!retryable || attempt === maxRetries) {
+        throw new Error(`HTTP ${resp.status} for ${url}`);
+      }
+      const retryAfter = Number(resp.headers?.get?.('retry-after'));
+      const delayMs = Number.isFinite(retryAfter) && retryAfter > 0 ? retryAfter * 1000 : baseDelayMs * 2 ** attempt;
+      await sleep(delayMs);
+    } catch (err) {
+      lastError = err;
+      if (attempt === maxRetries || /^HTTP [1-4]\d\d /.test(String(err?.message ?? ''))) {
+        throw err;
+      }
+      await sleep(baseDelayMs * 2 ** attempt);
+    }
+  }
+  throw lastError;
+}
+
 export function parseHumanDateToIso(text) {
   if (typeof text !== 'string') return null;
   const cleaned = text.trim();
   if (/^\d{4}-\d{2}-\d{2}$/.test(cleaned)) return cleaned;
 
-  // "30 June 2026" or "1 April 2025"
   const dmy = cleaned.match(/^(\d{1,2})\s+([A-Za-z]+)\s+(\d{4})$/);
   if (dmy) {
     const month = MONTHS.get(dmy[2].toLowerCase());
     if (month) return `${dmy[3]}-${month}-${dmy[1].padStart(2, '0')}`;
   }
 
-  // "April 20, 2026"
   const mdy = cleaned.match(/^([A-Za-z]+)\s+(\d{1,2}),\s*(\d{4})$/);
   if (mdy) {
     const month = MONTHS.get(mdy[1].toLowerCase());
@@ -84,7 +114,6 @@ export function buildSearchConditions(searchHints) {
     if (type === undefined || !value) continue;
     const isStringType = type === 4 || type === 14;
     if (!isStringType && !/^[+-]?\d+$/.test(value)) {
-      // Skip symbolic gameval names (e.g. varbit:tfa_miniquest) for raw numeric search
       continue;
     }
     conditions.push({ type, query: value });
@@ -121,7 +150,7 @@ export function summarizeArchiveResults(results, totalResults, targetMode) {
   };
 }
 
-async function queryRsprox(searchHints, targetMode) {
+export async function queryRsprox(searchHints, targetMode, { fetchImpl = fetch, maxPages = MAX_PAGES, baseDelayMs = BASE_RETRY_MS } = {}) {
   const conditions = buildSearchConditions(searchHints);
   if (conditions.length === 0) {
     return {
@@ -134,25 +163,45 @@ async function queryRsprox(searchHints, targetMode) {
       newestQualifyingWorldActivity: null,
     };
   }
-  const resp = await fetch(RSPROX_SEARCH_URL, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'User-Agent': USER_AGENT,
-    },
-    body: JSON.stringify({
-      conditions,
-      mode: 'ANY',
-      page: 0,
-      limit: 100,
-      sort: 'NEWEST',
-    }),
-  });
-  if (!resp.ok) {
-    throw new Error(`rsprox.net search returned HTTP ${resp.status} for ${searchHints.join(', ')}`);
+
+  const allResults = [];
+  let totalResults = 0;
+  let totalPages = 1;
+
+  for (let page = 0; page < totalPages; page += 1) {
+    if (page >= maxPages) {
+      throw new Error(
+        `rsprox.net search exceeded ${maxPages} pages (${totalResults} total hits) for ${searchHints.join(', ')}`,
+      );
+    }
+    const resp = await fetchWithRetry(
+      RSPROX_SEARCH_URL,
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'User-Agent': USER_AGENT,
+        },
+        body: JSON.stringify({
+          conditions,
+          mode: 'ANY',
+          page,
+          limit: PAGE_SIZE,
+          sort: 'NEWEST',
+        }),
+      },
+      { fetchImpl, baseDelayMs },
+    );
+    const data = await resp.json();
+    const pageRows = Array.isArray(data.results) ? data.results : [];
+    allResults.push(...pageRows);
+    totalResults = Number.isInteger(data.totalResults) ? data.totalResults : allResults.length;
+    totalPages = Number.isInteger(data.totalPages) ? data.totalPages : Math.ceil(totalResults / PAGE_SIZE);
+    if (pageRows.length === 0) break;
+    if (page + 1 < totalPages) await sleep(100);
   }
-  const data = await resp.json();
-  const summary = summarizeArchiveResults(data.results, data.totalResults, targetMode);
+
+  const summary = summarizeArchiveResults(allResults, totalResults, targetMode);
   return {
     query: searchHints.join(' OR '),
     ...summary,
@@ -164,40 +213,44 @@ function wikiTitleFromUrl(wikiUrl) {
   return m ? decodeURIComponent(m[1]).replace(/_/g, ' ') : null;
 }
 
-async function queryWiki(wikiUrl) {
+export async function queryWiki(wikiUrl, { fetchImpl = fetch, baseDelayMs = BASE_RETRY_MS } = {}) {
   const title = wikiTitleFromUrl(wikiUrl);
   if (!title) {
     return { url: wikiUrl, revid: null, pageTimestamp: null, latestChangeDate: null };
   }
-  const revResp = await fetch(
+  const revResp = await fetchWithRetry(
     `${WIKI_API_URL}?action=query&prop=revisions&rvprop=timestamp|ids&format=json&titles=${encodeURIComponent(title)}`,
     { headers: { 'User-Agent': USER_AGENT } },
+    { fetchImpl, baseDelayMs },
   );
-  if (!revResp.ok) throw new Error(`Wiki API revision query failed HTTP ${revResp.status} for ${title}`);
   const revJson = await revResp.json();
   const page = Object.values(revJson.query?.pages ?? {})[0];
   if (!page || page.missing !== undefined) {
     return { url: wikiUrl, revid: null, pageTimestamp: null, latestChangeDate: null };
   }
   const rev = page.revisions?.[0] ?? {};
-  const secResp = await fetch(
+  const secResp = await fetchWithRetry(
     `${WIKI_API_URL}?action=parse&page=${encodeURIComponent(page.title)}&prop=sections&format=json`,
     { headers: { 'User-Agent': USER_AGENT } },
+    { fetchImpl, baseDelayMs },
   );
+  const secJson = await secResp.json();
+  if (secJson.error) {
+    throw new Error(`Wiki API sections error for ${page.title}: ${secJson.error.info ?? secJson.error.code}`);
+  }
   let latestChangeDate = null;
-  if (secResp.ok) {
-    const secJson = await secResp.json();
-    const chgSec = (secJson.parse?.sections ?? []).find(s => /^(?:Changes|Update history)$/i.test(s.line));
-    if (chgSec) {
-      const wtResp = await fetch(
-        `${WIKI_API_URL}?action=parse&page=${encodeURIComponent(page.title)}&section=${encodeURIComponent(chgSec.index)}&prop=wikitext&format=json`,
-        { headers: { 'User-Agent': USER_AGENT } },
-      );
-      if (wtResp.ok) {
-        const wtJson = await wtResp.json();
-        latestChangeDate = extractLatestWikiChangeDate(wtJson.parse?.wikitext?.['*'] ?? '');
-      }
+  const chgSec = (secJson.parse?.sections ?? []).find(s => /^(?:Changes|Update history)$/i.test(s.line));
+  if (chgSec) {
+    const wtResp = await fetchWithRetry(
+      `${WIKI_API_URL}?action=parse&page=${encodeURIComponent(page.title)}&section=${encodeURIComponent(chgSec.index)}&prop=wikitext&format=json`,
+      { headers: { 'User-Agent': USER_AGENT } },
+      { fetchImpl, baseDelayMs },
+    );
+    const wtJson = await wtResp.json();
+    if (wtJson.error) {
+      throw new Error(`Wiki API wikitext error for ${page.title}: ${wtJson.error.info ?? wtJson.error.code}`);
     }
+    latestChangeDate = extractLatestWikiChangeDate(wtJson.parse?.wikitext?.['*'] ?? '');
   }
   return {
     url: wikiUrl,
@@ -205,10 +258,6 @@ async function queryWiki(wikiUrl) {
     pageTimestamp: typeof rev.timestamp === 'string' ? rev.timestamp : null,
     latestChangeDate,
   };
-}
-
-function sleep(ms) {
-  return new Promise(resolve => setTimeout(resolve, ms));
 }
 
 async function main() {

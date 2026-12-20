@@ -238,7 +238,7 @@ Warmth is varbit 11434, from 0 to 1000. It is full on entering, and entering wit
 
 The hitsplat shows that number (75 to yourself, 76 to others), and the meter loses ten times as much (capture: 6, 12 and 18 at 99 Firemaking with four warm items). The health bar is 79, 30 wide.
 
-**Warm clothing** is matched by cache name against the Wiki's list, including its (t), (r), (i) and (or) variants.
+**Warm clothing** is matched by cache name against the Wiki's list, including its (t), (r), (i) and (or) variants. The Fremennik graceful outfit (all six pieces on the Wiki's list) shares the cache name "Graceful ..." with colours that are not warm, so its pieces and their worn copies (35039-35056) are matched by id.
 
 **Restoring:**
 - Food that heals 4 or more restores 35%, except triangle sandwiches and wine. This uses `food:eaten`.

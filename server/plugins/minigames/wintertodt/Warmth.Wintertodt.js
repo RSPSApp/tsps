@@ -85,6 +85,20 @@ const WARM_ITEM_NAMES = new Set([
   "cow slippers", "brutus slippers",
 ]);
 
+/**
+ * Wiki "Warmth" also lists the Fremennik graceful outfit (all six pieces; Fremennik graceful
+ * ornament kit: "All pieces ... count as warm clothing"), whose cache name is plain "Graceful ...",
+ * shared with the colours that are not warm, so these go by id: each piece and its worn copy.
+ */
+const WARM_ITEM_IDS = new Set([
+  35039, 35041, // Graceful hood (Fremennik)
+  35042, 35044, // Graceful cape (Fremennik)
+  35045, 35047, // Graceful top (Fremennik)
+  35048, 35050, // Graceful legs (Fremennik)
+  35051, 35053, // Graceful gloves (Fremennik)
+  35054, 35056, // Graceful boots (Fremennik)
+]);
+
 /** Trims the variant suffixes the Wiki lists under one name: (t), (r), (i), (or), uncharged. */
 function baseName(name) {
   return String(name ?? "").toLowerCase().replace(/\s*\((t|r|i|e|or|uncharged)\)$/, "").trim();
@@ -93,7 +107,7 @@ function baseName(name) {
 function isWarm(itemId, core = Shared.core()) {
   const { ItemDefinition } = core;
   const name = String(ItemDefinition.forId(itemId)?.getName?.() ?? "").toLowerCase();
-  return WARM_ITEM_NAMES.has(name) || WARM_ITEM_NAMES.has(baseName(name));
+  return WARM_ITEM_IDS.has(itemId) || WARM_ITEM_NAMES.has(name) || WARM_ITEM_NAMES.has(baseName(name));
 }
 
 function warmItems(player, core = Shared.core()) {
@@ -191,6 +205,6 @@ function ateFood(player, itemId, restores) {
 }
 
 module.exports = {
-  ATTR_WARMTH, POTION_RESTORE, WARM_ITEM_NAMES,
+  ATTR_WARMTH, POTION_RESTORE, WARM_ITEM_NAMES, WARM_ITEM_IDS,
   isWarm, warmItems, warmthOf, setWarmth, restore, damageFor, hurt, tick, enter, leave, ateFood,
 };

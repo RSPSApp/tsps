@@ -178,6 +178,49 @@ assert.ok(shield.item.size > 1, "Dragon sq shield keeps its decals over its base
 assert.ok(Math.max(...shield.kits) <= Math.min(...shield.item), `arms and hands stay under the shield's base: kits ${[...shield.kits]}, shield ${[...shield.item]}`);
 // Kits the item does not cover keep layer 7 (a hat leaves the hands alone).
 assert.deepEqual([...kitLayersUnder(EquipmentSlot.HEAD, ROBIN_HOOD_HAT, [3, 4]).kits], [7], "a hat leaves the arm and hand kits at 7");
+// A banner held overhead covers the head: the hair stays under the banner's base.
+const WESTERN_BANNER = 13144;
+const banner = kitLayersUnder(EquipmentSlot.WEAPON, WESTERN_BANNER, [0, 1]);
+assert.ok(banner.item.size > 1, "Western banner keeps its decals over its base");
+assert.ok(Math.max(...banner.kits) <= Math.min(...banner.item), `the head kit stays under the banner's base: kits ${[...banner.kits]}, banner ${[...banner.item]}`);
+
+// A cape's upper groups must not rise over a spread head item's base: equipment merges in slot
+// order, so the helm's faces come before the cape's at the end of the model.
+const SERPENTINE_HELM = 12931;
+const MAX_CAPE = 13280;
+const helmAndCape = () => {
+    const equip = new Array(14).fill(-1);
+    equip[EquipmentSlot.HEAD] = SERPENTINE_HELM;
+    equip[EquipmentSlot.CAPE] = MAX_CAPE;
+    const model = loader.buildStaticModelFromEquipment(appearance, equip)!;
+    const facesOf = (itemId: number) => {
+        const obj = objTypeLoader.load(itemId);
+        return [obj.maleModel, obj.maleModel1, obj.maleModel2].filter((id) => id !== -1).map((id) => modelLoader.getModel(id)!);
+    };
+    const capeParts = facesOf(MAX_CAPE);
+    const capeFaces = capeParts.reduce((sum, part) => sum + part.faceCount, 0);
+    const helmFaces = facesOf(SERPENTINE_HELM).reduce((sum, part) => sum + part.faceCount, 0);
+    const end = model.faceCount;
+    const capeLayerByPriority = new Map<number, Set<number>>();
+    let f = end - capeFaces;
+    for (const part of capeParts) {
+        for (let i = 0; i < part.faceCount; i++, f++) {
+            const priority = part.faceRenderPriorities![i];
+            if (!capeLayerByPriority.has(priority)) capeLayerByPriority.set(priority, new Set());
+            capeLayerByPriority.get(priority)!.add(model.faceRenderLayers![f]);
+        }
+    }
+    return { helm: new Set(model.faceRenderLayers!.subarray(end - capeFaces - helmFaces, end - capeFaces)), cape: capeLayerByPriority };
+};
+const serpentine = helmAndCape();
+assert.ok(serpentine.helm.size > 1, "Serpentine helm keeps its decals over its base");
+const capeTop = Math.max(...[...serpentine.cape.values()].flatMap((layers) => [...layers]));
+assert.ok(capeTop <= Math.min(...serpentine.helm), `the Max cape stays under the Serpentine helm's base: cape ${capeTop}, helm ${[...serpentine.helm]}`);
+// Max cape priorities: 1 (lining), 4, 5. The lining stays with the legs; 5 stays over 4.
+const capeLayer = (priority: number) => [...serpentine.cape.get(priority)!];
+assert.deepEqual(capeLayer(1), [0], "the Max cape lining stays with the legs");
+assert.ok(capeLayer(5)[0] > capeLayer(4)[0], `the Max cape keeps its 4 < 5 order: ${capeLayer(4)} / ${capeLayer(5)}`);
+
 // Lederhosen top: shirt 2/3/4 spread like the torso kit, under the amulet (5); its arms stay flat.
 assert.deepEqual(wornLayers(EquipmentSlot.BODY, 6180), [[[2, [0]], [3, [1]], [4, [3]]], [[-1, [0]]]], "Lederhosen straps keep their order");
 

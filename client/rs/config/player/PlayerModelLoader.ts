@@ -91,13 +91,18 @@ const capeLayerByPriority = (priorities: ArrayLike<number>): Map<number, number>
 // torso kit does: the top group at the band's top layer, the rest counting up from its floor. A band
 // has few layers, so with more groups than layers the middle groups share one.
 // A top-layer item packs its groups just under 7 (base 6, decals 7) and the kits it covers drop to
-// its lowest layer, so the hair under a hat or the hand round a hilt never draws through it.
+// its lowest layer, so the hair under a hat or the hand round a hilt never draws through it. A
+// banner's decals (cache priority 10/11) then draw over the hand holding it, as OSRS paints them
+// over the hand kit, which has no per-face priority.
+// A cape's upper groups drop with the head kit, so they stay under a spread helm's base too.
 const TORSO_COMPOSITION_SLOT = 4;
+const HEAD_KIT_SLOT = 8;
+const CAPE_CLOTH_LAYER = 4;
 const BODY_TOP_LAYER = 3; // under the amulet (5) and a cape's cloth (4 and up)
 const WORN_FLOOR_LAYER = 5; // a helm, weapon or shield base stays at or over the amulet
 // Equipment composition slot -> the kit composition slots it covers: a head item the head and jaw,
-// a weapon, shield or gloves the arms and hands.
-const KIT_SLOTS_UNDER_WORN: Record<number, number[]> = { 0: [8, 11], 3: [6, 9], 5: [6, 9], 12: [6, 9] };
+// a weapon or shield (a banner or boulder held overhead) also the head and jaw, gloves the arms and hands.
+const KIT_SLOTS_UNDER_WORN: Record<number, number[]> = { 0: [8, 11], 3: [6, 9, 8, 11], 5: [6, 9, 8, 11], 12: [6, 9] };
 const layerByPriority = (
     priorities: ArrayLike<number>,
     floor: number,
@@ -349,6 +354,26 @@ export class PlayerModelLoader {
             if (cap === undefined) continue;
             for (let f = faceOffsets[i]; f < faceOffsets[i + 1]; f++) {
                 model.faceRenderLayers[f] = Math.min(model.faceRenderLayers[f], cap);
+            }
+        }
+        // A cape's upper groups would otherwise rise over a spread helm's base (a Max cape's 6/7
+        // over a Serpentine helm's 5): keep its top at the head kit's cap, its groups in order
+        // counting down from there, and none under the cloth layer.
+        const headCap = kitLayerCaps.get(HEAD_KIT_SLOT);
+        if (headCap !== undefined && headCap < 7) {
+            for (const i of capeModels) {
+                const upper = new Set<number>();
+                for (let f = faceOffsets[i]; f < faceOffsets[i + 1]; f++) {
+                    if (model.faceRenderLayers[f] > LEGS_RENDER_LAYER) upper.add(model.faceRenderLayers[f]);
+                }
+                const sorted = [...upper].sort((a, b) => a - b);
+                const lowered = new Map(sorted.map((layer, k) => [
+                    layer,
+                    Math.min(layer, Math.max(CAPE_CLOTH_LAYER, headCap - (sorted.length - 1 - k))),
+                ]));
+                for (let f = faceOffsets[i]; f < faceOffsets[i + 1]; f++) {
+                    model.faceRenderLayers[f] = lowered.get(model.faceRenderLayers[f]) ?? model.faceRenderLayers[f];
+                }
             }
         }
         // do not baseline-align the merged player model (PlayerComposition.getModel

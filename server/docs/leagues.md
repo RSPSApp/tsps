@@ -531,8 +531,11 @@ rule from the Wiki's Shattered Relics pages. They draw only for league type 3 (v
   after `generate-league-tasks.ts`, which does not know league 3). The client's list has five tiers, so the Wiki's
   Beginner (61) and Easy (158) tasks are both tier 1 (5 points, 1 renown each); Medium 314 / 25, Hard 330 / 50,
   Elite 336 / 125, Master 61 / 250. Area is General (the Wiki names none); the category is a rule (a skill
-  requirement: Skill, a quest: Quest, else Other). **No task has a trigger yet**, so none completes except through
-  `league:complete-task`; triggers are separate batches. Whether the client draws the list for this league
+  requirement: Skill, a quest: Quest, else Other). **1,009 tasks have a trigger**: the same task id's trigger from another league's
+  catalog or overlay, copied by `scripts/league-specific/tasks-copy-overlay.mjs 3 --same-description --skip-field area` only
+  where the task reads the same (so "1500 Lizardmen shamans" there is not "5000" here) and carries no `area` (Shattered
+  Relics has no league areas, so an area trigger could never be met). The other 251 have none yet: a different text,
+  an area, or a deed no other league has; they are separate batches. Whether the client draws the list for this league
   (its struct 3771 and the list's scripts were written for the leagues after it) is not verified; there is no
   Shattered Relics recording.
 - **Sage's Renown:** `league:renown`, sent as varp 3276. A task award pays its tier's renown, read

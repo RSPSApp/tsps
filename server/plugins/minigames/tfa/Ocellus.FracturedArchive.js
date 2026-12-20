@@ -1340,7 +1340,8 @@ class OcellusRoom extends Raid.Room {
    * He takes half of everyone's health into an orb near them, theirs back if they reach it once it
    * has grown (twelve ticks), and void bursts under each player every two ticks, six times; he
    * takes half damage meanwhile (Wiki). His soul fragment shows on him (slot 2, again every two
-   * ticks as live loops it) for `ticks`, then the orbs are gone.
+   * ticks as live loops it) for `ticks`, then any unretrieved orbs despawn and heal his pool for
+   * the health siphoned into them (Wiki, oldid 15437710).
    */
   soulFragments(risen, ticks) {
     this.boss.performAnimation(anim("npc_ocellus_phase3_soul_fragment_start"));
@@ -1373,8 +1374,20 @@ class OcellusRoom extends Raid.Room {
     }
     this.at(14, () => { this.halfDamage = false; });
     this.at(ticks, () => {
-      for (const [player, orb] of this.orbs ?? []) player.getPacketSender().sendGraphic(Shared.gfx(named("spotanim", "vfx_ocellus_soul_fragment_despawn")), Shared.loc(orb.tile));
+      let uncollected = 0;
+      for (const [player, orb] of this.orbs ?? []) {
+        uncollected += orb.amount;
+        player.getPacketSender().sendGraphic(Shared.gfx(named("spotanim", "vfx_ocellus_soul_fragment_despawn")), Shared.loc(orb.tile));
+      }
       this.orbs = null;
+      if (!this.dead && this.boss && uncollected > 0) {
+        const healed = Math.min(this.poolMax - this.pool, uncollected);
+        if (healed > 0) {
+          this.pool += healed;
+          this.boss.showHitsplat(healed, SPLAT.HEAL);
+          this.showPool();
+        }
+      }
     });
   }
 

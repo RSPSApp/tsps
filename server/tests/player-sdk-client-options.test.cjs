@@ -80,6 +80,25 @@ test("an NPC's enabled-ops byte hides its options from the script, as the client
   assert.ok(shown().includes("Attack"), "enabled again, Attack shows again");
 });
 
+test("a travel click on an NPC takes the option's own slot, not its place among the shown options", async (t) => {
+  const s = await scenario(t, { at: AT });
+  s.sdk.read.getPlayer();
+  const npc = s.core.PluginManager.spawnNpc({ id: 3106, x: AT[0] + 2, y: AT[1], z: 0, wanderRadius: 0 }, "ClientOptionsTest"); // a Man
+  t.after(() => npc?.isRegistered?.() && s.core.PluginManager.removeNpc(npc));
+  const actions = s.core.NpcDefinition.forId(3106).getActions();
+  const attackSlot = actions.findIndex((action) => action === "Attack");
+  const pickpocketSlot = actions.findIndex((action) => action === "Pickpocket");
+  assert.ok(attackSlot >= 0 && pickpocketSlot > attackSlot && pickpocketSlot < 5, `a Man has Attack before Pickpocket: ${actions}`);
+  npc.setEnabledOps(0x1f & ~(1 << attackSlot));
+  tick(s.core, 2);
+  const travel = require("../plugins/player-sdk/Travel.PlayerSdk").createTravel(s.core);
+  const thing = travel.nearby(s.player, 10).npcs.find((entry) => entry.index === npc.getIndex());
+  assert.ok(thing && !thing.options.includes("Attack"), `Attack hidden: ${thing?.options}`);
+  assert.equal(travel.clickPacket(s.player, { kind: "npc", thing, option: "Pickpocket" }).clickType, pickpocketSlot + 1,
+    "Pickpocket's own slot, not the hidden Attack's");
+  assert.throws(() => travel.clickPacket(s.player, { kind: "npc", thing, option: "Attack" }), /no "Attack" option/);
+});
+
 test("an object option the client does not show is refused; one it shows is sent", async (t) => {
   const s = await scenario(t, { at: [3205, 3225] }); // by the castle's trees
   s.sdk.read.getPlayer();

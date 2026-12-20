@@ -7,7 +7,8 @@
 // click a transport takes (the loc or NPC near its origin, and the option).
 const path = require("node:path");
 const { searchTravel, toLegs, indexTransports, unmetRequirements, key, BLOCKED } = require("../agent/mcp/TravelRoutes.AgentMcp");
-const { clientWorld, tile } = require("./ClientWorld.PlayerSdk");
+const { clientWorld, tile, npcDefinitionFor } = require("./ClientWorld.PlayerSdk");
+const Messages = require("./Messages.PlayerSdk");
 const Quests = require("./ClientQuests.PlayerSdk");
 
 const DATA_FILE = path.join(__dirname, "..", "agent", "data", "transports.json");
@@ -49,12 +50,12 @@ function createTravel(core) {
     const { npcs, objects } = clientWorld(core, p, radius);
     return { npcs, objects };
   };
-  // An NPC click: the option's place in the menu the client shows (the cache's actions of the NPC it was sent).
-  const npcClick = (npc, option) => {
-    const actions = npc.options ?? [];
-    const clickType = actions.findIndex((action) => action?.toLowerCase() === option.toLowerCase()) + 1;
-    if (!clickType) throw new Error(`NPC has no "${option}" option; options: ${actions.filter(Boolean).join(", ")}`);
-    return { type: "npc_option", index: npc.index, clickType };
+  // An NPC click: the option's slot among the five of the form the client draws, less those its enabled-ops byte hides. The slot
+  // comes from the full list, not the shown one, so a hidden or empty slot before the option does not shift the click.
+  const npcClick = (p, npc, option) => {
+    const entry = require("./ClientScene.PlayerSdk").clientScene(core, p).npcs.find((seen) => seen.index === npc.index);
+    const definition = npcDefinitionFor(core, npc.id, require("./Doors.PlayerSdk").clientVars(p, World, CacheDefinitions));
+    return Messages.npcOption(core, { index: npc.index, typeId: npc.id, enabledOps: entry?.enabledOps }, option, definition);
   };
 
   const opens = (transport) => /^open /i.test(transport.menu);
@@ -221,7 +222,7 @@ function createTravel(core) {
   };
 
   const clickPacket = (p, { kind, thing, option }) => kind === "npc"
-    ? npcClick(thing, option)
+    ? npcClick(p, thing, option)
     : { type: "object_option", id: thing.id, x: thing.x, y: thing.y, action: option };
 
   return { plan, planning, resolveClick, clickPacket, unmet, family, descent, opens, nearby };

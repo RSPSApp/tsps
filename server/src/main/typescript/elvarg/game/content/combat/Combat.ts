@@ -50,6 +50,10 @@ type CombatCycleState = {
     attackBlocked: boolean;
     mobilityBlocked: boolean;
     skipPost: boolean;
+    /** An NPC whose attack is ready and whose method swings from where it stands (canAttackInPlace): no step, it attacks. */
+    inPlaceAttack: boolean;
+    /** ...and its method keeps the NPC moving while it does (canMoveWhileAttackingInPlace). */
+    inPlaceMoves: boolean;
 };
 
 const COMBAT_TARGET_PLAYER_VARP = 1075;
@@ -424,6 +428,8 @@ export class Combat {
             attackBlocked: false,
             mobilityBlocked: false,
             skipPost: false,
+            inPlaceAttack: false,
+            inPlaceMoves: false,
         };
         this.cycleState = state;
         this.method = method;
@@ -510,10 +516,24 @@ export class Combat {
             return;
         }
 
+        // An NPC whose method swings from where it stands (Sol Heredit's area attacks, which live swings from
+        // under the player and from a corner) attacks as soon as its attack is ready, neither stepping off nor in.
+        if (!reachable && this.character.isNpc() && cycle >= this.nextAttackCycle
+            && method.canAttackInPlace(this.character, target)) {
+            state.inPlaceAttack = true;
+            if (!method.canMoveWhileAttackingInPlace(this.character)) {
+                this.character.getMovementQueue().reset();
+                return;
+            }
+            state.inPlaceMoves = true;
+        }
+
         // An NPC over its target can't reach it (CombatRange.canReach): it steps off below.
         if (this.character.isNpc() && CombatRange.overlapsEntities(this.character, target)
             && !reachable) {
             this.processNpcUnderTarget(state);
+            // An attack that doesn't hold the NPC still goes out on the tick it steps off as well.
+            if (state.inPlaceAttack) state.skipPost = false;
             return;
         }
 
@@ -633,7 +653,7 @@ export class Combat {
             return;
         }
 
-        if (!CombatRange.canReach(this.character, method, target)) {
+        if (!state.inPlaceAttack && !CombatRange.canReach(this.character, method, target)) {
             const location = target.getLocation();
             const targetMoved =
                 state.targetX !== location.getX() ||
@@ -651,6 +671,12 @@ export class Combat {
                 this.character.getAsPlayer().sendMessage("I can't reach that!");
                 this.cancelIfCurrent(target, generation);
             }
+            return;
+        }
+
+        if (this.character.isNpc() && !method.canAttackAfterStepping(this.character) && !state.inPlaceMoves
+            && this.character.getMovementQueue().didMoveThisCycle()) {
+            this.renewInteraction(target, generation);
             return;
         }
 

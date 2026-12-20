@@ -252,7 +252,7 @@ object ActorBlocks {
             reader.u16()
             npcId = reader.u16()
         } else {
-            // tsps writes the slots twice; the second copy repeats the first.
+            // Use the displayed equipment for appearance and skip the second copy, which carries worn equipment.
             repeat(2) { copy ->
                 for (slot in 0 until WORN_SLOTS) {
                     if (reader.peek() == 0) {

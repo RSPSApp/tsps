@@ -276,13 +276,12 @@ api.onCustomEvent("slayer:assignment", (request) => {
 - `player:immediate-move` sends `{ player, packet, immediate: false }` before a walk click joins
   the turn queue. A movement controller can set `immediate` when it owns the click. Eligible
   clicks still go through `player:world-input` and cannot overtake queued input or a stalled click.
-- `player:before-movement-input` sends `{ player, packet, handled: false }` before
-  `player:movement-input`. Set `handled` when the controller consumes keyboard input.
 - `player.getMovementQueue().setExternalDestination(owner, { x, y })` shows the controller's
   marker when no ordinary route is queued. Pass only the same owner to clear it. A queue reset
   clears the marker.
-- `pets:call-follower` sends `{ player, handled: false }` when the native Call follower
-  button has no standard pet to recall. A plugin with its own follower can handle the request.
+- `follower:call` sends `{ player, handled: false }` when the native Call follower
+  button has no standard pet to recall. Ignore requests already marked `handled`. Set
+  `handled` to true when your plugin answers for its active follower.
 
 ### Agent MCP tools
 

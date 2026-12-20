@@ -25,9 +25,7 @@ function callFollower(event) {
     const other = { player, handled: false };
     api.emitCustomEvent("follower:call", other);
     if (other.handled) return;
-    const request = { player, handled: false };
-    api.emitCustomEvent("pets:call-follower", request);
-    if (!request.handled) player.sendMessage("You do not have a follower.");
+    player.sendMessage("You do not have a follower.");
     return;
   }
   // Do not turn a hidden or area-restricted follower into a visible one.

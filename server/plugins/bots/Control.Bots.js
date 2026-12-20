@@ -228,14 +228,14 @@ const actions = {
   // A single script and/or account setup through an automatic plan: new bots (count, location) or
   // online players (players: names, your own too). What the agent MCP's bot_plan op run run calls.
   // With `trigger` (a trigger's id) the run waits for it: nothing logs in until it fires.
-  "script-run": ({ script, params, count, location, players, setup, names, prefix, trigger, ask, brain, source = "control" }) => {
+  "script-run": ({ script, params, count, location, players, setup, names, prefix, trigger, ask, brain, minutes, source = "control" }) => {
     // A script runs on one player: several names are one solo run each.
     if (script && players?.length > 1) {
-      const results = players.map((name) => Plan.run({ script, params, players: [name], setup, source }));
+      const results = players.map((name) => Plan.run({ script, params, players: [name], setup, minutes, source }));
       const first = results[0];
       return { ...first, players: results.flatMap((result) => result.players), setUp: results.flatMap((result) => result.setUp), problems: results.flatMap((result) => result.problems), ok: results.some((result) => result.ok) };
     }
-    return Plan.run({ script, params, count, at: location, players: players?.length ? players : undefined, setup, names, prefix, trigger, ask, brain, source });
+    return Plan.run({ script, params, count, at: location, players: players?.length ? players : undefined, setup, names, prefix, trigger, ask, brain, minutes, source });
   },
   // Draft scripts: in-memory run scripts (the agent MCP's define_script). A redefined draft restarts its bots.
   "draft-define": (args) => defineDraft(args),
@@ -287,12 +287,12 @@ function play({ username, script, params = {}, origin = "control" }) {
 }
 
 /** The host's own run on one player, for sdk.plan's player rows. */
-function hostPlay({ username, script, params = {}, origin = "control" }) {
+function hostPlay({ username, script, params = {}, origin = "control", timeoutMs }) {
   const name = String(username ?? "").trim();
   if (!name) throw new Error("Name a player");
   if (!script) throw new Error("Name a script");
   if (isScriptedBot(name)) return { username: name, bot: true, ...describe(assign({ username: name, script, params })) };
-  const event = { username: name, id: script, params, origin };
+  const event = { username: name, id: script, params, origin, ...(timeoutMs ? { timeoutMs } : {}) };
   emit("sdk:run-script", event);
   if (event.error) throw new Error(event.error);
   if (!event.execution) throw new Error("The PlayerSdk plugin is not loaded");

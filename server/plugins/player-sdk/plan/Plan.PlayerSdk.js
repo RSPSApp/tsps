@@ -361,7 +361,7 @@ const slug = (script) => String(script).toLowerCase().replace(/[^a-z0-9_-]+/g, "
  * each Pest Control lander, each Last Man Standing mode). Every login, every script started on a
  * player and every account setup is a plan's.
  */
-function run({ script, params = {}, count, at, location, players: names, setup, prefix, activity, trigger, ask, brain, source = "run", ...rest }) {
+function run({ script, params = {}, count, at, location, players: names, setup, prefix, activity, trigger, ask, brain, minutes, source = "run", ...rest }) {
   if (!script && !(names?.length && setup)) fail("Name a script (or players and a setup)");
   if (script && !need().scripts().has(script)) fail(`No script '${script}'`);
   const where = at ?? location;
@@ -378,7 +378,7 @@ function run({ script, params = {}, count, at, location, players: names, setup, 
     const chosen = triggerRows({ script, trigger: waits, params, count, at: where, countSet: count !== undefined });
     rows = chosen.rows;
     own = { id: waits, ask: askOf(ask) ?? chosen.ask };
-  } else if (names?.length) rows.push({ script: script ?? "", players: names, params, ...(setup ? { setup } : {}), ...(brain ? { brain } : {}) });
+  } else if (names?.length) rows.push({ script: script ?? "", players: names, params, ...(setup ? { setup } : {}), ...(brain ? { brain } : {}), ...(minutes != null ? { minutes } : {}) });
   else {
     for (let left = Math.floor(Number(count ?? 1) || 0), at = 0; left > 0 && rows.length < Plans.MAX_ROWS; left -= ROW_MAX, at += ROW_MAX) {
       const given = rest.names?.slice(at, at + ROW_MAX);

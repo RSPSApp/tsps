@@ -26,7 +26,10 @@ function extractorModule() {
   try {
     return require(EXTRACTOR_PATH);
   } catch (failure) {
-    if (failure.code === "MODULE_NOT_FOUND" && String(failure.message).includes("ModelExtractor.cjs")) {
+    // Only the extractor itself missing: Node's message lists the require stack after the first
+    // line, so a module the extractor requires that is missing must not be read as this.
+    const missing = String(failure.message).split("\n", 1)[0];
+    if (failure.code === "MODULE_NOT_FOUND" && missing.includes("ModelExtractor.cjs")) {
       throw error("The Model Extractor is not available on this world (server/scripts is not shipped).", 501);
     }
     throw failure;

@@ -26,3 +26,21 @@ test("a world without the Model Extractor still loads the cache editor and fails
     Module._resolveFilename = resolve;
   }
 });
+test("a module the extractor needs that is missing still reports its own error", () => {
+  const resolve = Module._resolveFilename;
+  Module._resolveFilename = function (request, parent, ...rest) {
+    if (request === "./animations.cjs" && /ModelExtractor\.cjs$/.test(parent?.filename ?? "")) {
+      const failure = new Error(`Cannot find module '${request}'\nRequire stack:\n- ${parent.filename}`);
+      throw Object.assign(failure, { code: "MODULE_NOT_FOUND", requireStack: [parent.filename] });
+    }
+    return resolve.call(this, request, parent, ...rest);
+  };
+  try {
+    for (const key of Object.keys(require.cache)) if (/model-extractor[\\/]|Extract\.CacheEditor\.cjs$/.test(key)) delete require.cache[key];
+    const { createExtract } = require("../plugins/tools/cache-editor/Extract.CacheEditor.cjs");
+    const extract = createExtract({}, "unused-root");
+    assert.throws(() => extract.details("item", 4151), (failure) => failure.status !== 501 && /animations\.cjs/.test(failure.message));
+  } finally {
+    Module._resolveFilename = resolve;
+  }
+});

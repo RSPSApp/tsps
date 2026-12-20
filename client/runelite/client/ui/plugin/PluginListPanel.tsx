@@ -6,6 +6,7 @@ import type { ConfigManager } from "@runelite/client/config/ConfigManager";
 import { RuneLiteConfig } from "@runelite/client/config/RuneLiteConfig";
 import { hubDetails, hubRevision, packageBase } from "@runelite/client/plugins/hub";
 import { PluginConfigView } from "./PluginConfigView";
+import { ProfilePanel } from "./ProfilePanel";
 import { PluginSearch } from "./PluginSearch";
 import { PluginListItem } from "./PluginListItem";
 import { comparePlugins, getPinnedPlugins, setPluginPinned } from "./pinnedPlugins";
@@ -16,6 +17,7 @@ import { onConfigurationRequest, takePendingConfiguration } from "@runelite/clie
 const CLIENT_NAME = "RSPS.app";
 const tabs = [
     { name: "All plugins", icon: "config_icon_lg.png" },
+    { name: "Profiles", icon: "profile_icon.png" },
     { name: "Plugin hub", icon: "plugin_hub_icon.png" },
 ] as const;
 const repo = "https://github.com/RSPSApp/tsps-client-plugins";
@@ -53,7 +55,7 @@ export function PluginListPanel({
     const [listSearch, setListSearch] = useState("");
     const [hubSearch, setHubSearch] = useState("");
     const [tab, setTab] = useState(0);
-    const inHub = tab === 1;
+    const inHub = tab === 2;
     const openSettings = async (pluginClass: PluginClass) => {
         if (await pluginManager.loadSettings(pluginClass)) setView({ kind: "plugin", pluginClass });
     };
@@ -84,6 +86,7 @@ export function PluginListPanel({
             <PluginConfigView
                 name={pluginClass.descriptor.name}
                 description={pluginClass.descriptor.description}
+                requiredBy={pluginManager.requiredBy(pluginClass)}
                 enabled={pluginManager.isEnabled(pluginClass)}
                 onToggle={
                     pluginClass.descriptor.toggleable === false
@@ -148,6 +151,7 @@ export function PluginListPanel({
                 ))}
             </div>
             <div role="tabpanel" id="rl-plugin-panel" aria-labelledby={`rl-plugin-tab-${tab}`} className="rl-plugin-panel">
+                {tab === 1 ? <ProfilePanel configManager={configManager} pluginManager={pluginManager} /> : <>
                 {inHub && <p className="rl-hub-intro">
                     Install plugins here, then enable them in All plugins.{" "}
                     <a href={repo} target="_blank" rel="noreferrer">Learn more</a>
@@ -165,7 +169,8 @@ export function PluginListPanel({
                             const isInstalled = installed.has(entry);
                             const loading = pluginManager.getState(entry) === "loading";
                             const failure = pluginManager.getFailure(entry);
-                            const action = isInstalled ? "Remove" : loading ? "Installing…" : failure ? "Retry" : "Install";
+                            const world = pluginManager.requiredBy(entry);
+                            const action = world ? "Required" : isInstalled ? "Remove" : loading ? "Installing…" : failure ? "Retry" : "Install";
                             return (
                                 <article key={key}>
                                     <img alt="" loading="lazy" referrerPolicy="no-referrer"
@@ -194,7 +199,7 @@ export function PluginListPanel({
                                                 <img src={runeliteImage("pluginhub_configure.png")} alt="" />
                                             </button>
                                         )}
-                                        <button type="button" className="rl-hub-action" disabled={loading}
+                                        <button type="button" className="rl-hub-action" disabled={loading || !!world} title={world && "Required by " + world} data-required={!!world}
                                             aria-label={action + " " + name} data-installed={isInstalled}
                                             onClick={() => void (isInstalled ? pluginManager.remove(entry) : pluginManager.install(entry))}>
                                             {action}
@@ -225,6 +230,7 @@ export function PluginListPanel({
                                 onPin={(pin) =>
                                     setPluginPinned(configManager, pluginClass.descriptor.name, pin)
                                 }
+                                requiredBy={pluginManager.requiredBy(pluginClass)}
                                 enabled={pluginManager.isEnabled(pluginClass)}
                                 onToggle={pluginClass.descriptor.toggleable === false ? undefined : (enabled) =>
                                     void pluginManager.setPluginEnabled(pluginClass, enabled)
@@ -241,6 +247,7 @@ export function PluginListPanel({
                         ) : null}
                     </div>
                 )}
+                </>}
             </div>
         </div>
     );

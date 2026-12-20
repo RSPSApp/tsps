@@ -150,7 +150,7 @@ function createPlayer(x, y, z, level = 99, { skills = {}, worn = [], held = [], 
       sendTabInterface() {},
       sendGameframeTabSetup() {},
     }), { getVarbit: (id) => state.varbits.get(id) ?? 0 }),
-    getSpellbook: () => ({ getInterfaceId: () => 218 }),
+    getSpellbook: () => ({ getInterfaceId: () => 218 }), getWeapon: () => ({ getCategory: () => 0 }),
     getCombat: () => ({
       getHitQueue: () => ({ addPendingDamage: (damage) => {
         state.hits++;
@@ -330,7 +330,8 @@ function answerForm(form) {
   else delete hooks.answers["greegree:form"];
 }
 
-for (const course of COURSES) {
+// Dorgesh-Kaan's obstacles carry no lap index: a delivery to Turgall pays (tests/dorgesh-kaan-agility.test.cjs).
+for (const course of COURSES.filter((entry) => entry.countsLaps !== false)) {
   test(`${course.name}: a full lap counts once and pays the course's lap experience`, () => {
     groundItems.length = 0;
     const player = createPlayer(3200, 3200, 0, 99, { worn: LAP_GEAR[course.key]?.() ?? [], held: [...(LAP_ITEMS[course.key] ?? [])] });
@@ -729,6 +730,41 @@ test("the shortcut data refuses unknown kinds, scripts, animations and keys", ()
   assert.throws(() => build({ ...base, steps: [], colour: "red" }, 0), /unknown key "colour"/);
 });
 
+test("the shortcut data checks a quest requirement's message at load, as it does levelMessage", () => {
+  const base = { name: "Test", object: ObjectIds.STILE, level: 1, steps: [] };
+  const requires = (quest) => [{ skills: { agility: 1 }, quest }];
+  assert.throws(() => build({ ...base, requires: requires({ key: "watchtower", message: { npc: { text: "no id" } } }) }, 0), /quest message needs/);
+  assert.throws(() => build({ ...base, requires: requires([{ key: "grand_tree", message: "ok" }, { key: "tree_gnome_village" }]) }, 0), /quest message needs/);
+  assert.doesNotThrow(() => build({ ...base, requires: requires({ key: "watchtower", message: { npc: { id: 4373, text: "Use the path!", then: "Finish Watchtower." } } }) }, 0));
+  assert.doesNotThrow(() => build({ ...base, requires: requires([{ key: "grand_tree", message: "a" }, { key: "tree_gnome_village", message: "b" }]) }, 0));
+});
+
+test("the shortcut data checks a quest requirement's key and stage at load, and every shipped shortcut passes", () => {
+  const base = { name: "Test", object: ObjectIds.STILE, level: 1, steps: [] };
+  const requires = (quest) => [{ skills: { agility: 1 }, quest }];
+  // A typo'd stage used to fall through to a completion check in unmet().
+  assert.throws(() => build({ ...base, requires: requires({ key: "watchtower", stage: "start", message: "a" }) }, 0), /quest stage must be "started" or "complete"/);
+  assert.throws(() => build({ ...base, requires: requires([{ key: "grand_tree", message: "a" }, { key: "tree_gnome_village", stage: "completed", message: "b" }]) }, 0), /quest stage must be/);
+  assert.throws(() => build({ ...base, requires: requires({ key: "", message: "a" }) }, 0), /quest key must be a non-empty string/);
+  assert.throws(() => build({ ...base, requires: requires({ message: "a" }) }, 0), /quest key must be a non-empty string/);
+  assert.throws(() => build({ ...base, requires: requires({ key: 7, message: "a" }) }, 0), /quest key must be a non-empty string/);
+  assert.doesNotThrow(() => build({ ...base, requires: requires({ key: "watchtower", stage: "started", message: "a" }) }, 0));
+  assert.doesNotThrow(() => build({ ...base, requires: requires({ key: "watchtower", stage: "complete", message: "a" }) }, 0));
+  SHORTCUT_DATA.shortcuts.forEach((entry, index) => assert.doesNotThrow(() => build(entry, index), entry.name));
+});
+
+test("the shortcut data checks equipped, items and diary requirement messages at load", () => {
+  const base = { name: "Test", object: ObjectIds.STILE, level: 1, steps: [] };
+  const requires = (extra) => [{ skills: { agility: 1 }, ...extra }];
+  assert.throws(() => build({ ...base, requires: requires({ equipped: [{ slot: "cape", name: "x" }] }) }, 0), /equipped message needs/);
+  assert.throws(() => build({ ...base, requires: requires({ items: [{ ids: [1] }] }) }, 0), /items message needs/);
+  assert.throws(() => build({ ...base, requires: requires({ diary: { key: "falador", tier: "easy" } }) }, 0), /diary message needs/);
+  assert.throws(() => build({ ...base, requires: requires({ equipped: [{ slot: "feet", ids: [3105], message: "ok" }, { slot: "cape", name: "x", message: { npc: { text: "no id" } } }] }) }, 0), /equipped message needs/);
+  assert.doesNotThrow(() => build({ ...base, requires: requires({ equipped: [{ slot: "weapon", name: "crossbow", message: "You need a crossbow equipped to do that." }] }) }, 0));
+  assert.doesNotThrow(() => build({ ...base, requires: requires({ items: [{ ids: [1], message: { mesbox: "You need a rope." } }] }) }, 0));
+  assert.doesNotThrow(() => build({ ...base, requires: requires({ diary: { key: "falador", tier: "medium", claimed: true, message: "Finish the diary." } }) }, 0));
+});
+
 test("cache-rotated Kandarin stiles route to the near side and cross their long footprint (#2871)", () => {
   const { RegionManager } = require("../dist/game/collision/RegionManager");
   const { MapObjects } = require("../dist/game/entity/impl/object/MapObjects");
@@ -806,6 +842,46 @@ test("Tenzing's stile (3730) steps onto it, walks over it and steps off, both wa
     assert.deepEqual(tileOf(player), to, `crossing from side ${side} ends off the stile`);
     assert.equal(moves.length, 1, "one exact move, over the stile");
     assert.deepEqual(player.state.messages ?? [], [], "no message");
+  }
+});
+
+test("Mount Karuulm rocks face the mountain both ways; the climbs up are as captured (issue #5158)", () => {
+  const { RegionManager } = require("../dist/game/collision/RegionManager");
+  const { MapObjects } = require("../dist/game/entity/impl/object/MapObjects");
+  RegionManager.init();
+  RegionManager.loadMapFiles(1324, 3785);
+  const NORTH = 0; // ForceMovement direction 0 is exactmove angle 1024
+  const CLIMB_LOOP = CacheDefinitions.getSeqId("human_climbing_loop");
+  // rsprox local 1002943, 1002734 and 19 more (rev 231-243): every climb up is an exactmove at angle 1024.
+  for (const [name, id, at, from, to, moves, sounds] of [
+    ["lower, up", 34397, [1324, 3778, 0], [1324, 3777, 0], [1324, 3785, 0], [[[1324, 3777], [1324, 3785], 120]], [[2454, 5, 5]]],
+    ["lower, down", 34397, [1324, 3784, 0], [1324, 3785, 0], [1324, 3777, 0], [[[1324, 3785], [1324, 3777], 180]], []],
+    ["upper, up", 34396, [1324, 3788, 0], [1324, 3787, 0], [1324, 3795, 0],
+      [[[1324, 3787], [1324, 3790], 60], [[1324, 3791], [1324, 3795], 90]], [[2454, 3, 5], [2454, 4, 5]]],
+    ["upper, down", 34396, [1324, 3794, 0], [1324, 3795, 0], [1324, 3787, 0],
+      [[[1324, 3795], [1324, 3791], 90], [[1324, 3790], [1324, 3787], 60]], []],
+  ]) {
+    const object = MapObjects.get(id, new Location(...at), null);
+    assert.ok(object, `rocks ${id} at ${at}`);
+    const player = createPlayer(...from, 99);
+    const recorded = [];
+    const setForceMovement = player.setForceMovement;
+    player.setForceMovement = (value) => {
+      if (value) recorded.push([[value.getStart().getX(), value.getStart().getY()],
+        [value.getStart().getX() + value.getEnd().getX(), value.getStart().getY() + value.getEnd().getY()],
+        value.getReverseSpeed(), value.getDirection()]);
+      return setForceMovement(value);
+    };
+    assert.notEqual(operate(player, id, at, object.getFace()), false, name);
+    assert.deepEqual(tileOf(player), to, `${name} lands`);
+    assert.deepEqual(recorded.map(([, , , direction]) => direction), moves.map(() => NORTH), `${name}: every move faces north`);
+    assert.deepEqual(recorded.map(([start, end, cycles]) => [start, end, cycles]), moves, `${name}: the moves and their cycles`);
+    if (sounds.length) {
+      assert.deepEqual(player.state.soundDetails, sounds, `${name}: climbing_loop as captured`);
+      assert.ok(player.state.animations.includes(CLIMB_LOOP), `${name}: human_climbing_loop`);
+      assert.ok(player.state.varbitLog.some(([varbit, value]) => varbit === 12393 && value === 1), `${name}: busy while climbing`);
+      assert.equal(player.state.varbits.get(12393), 0, `${name}: busy clears`);
+    }
   }
 });
 

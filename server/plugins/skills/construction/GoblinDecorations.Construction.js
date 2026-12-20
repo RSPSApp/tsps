@@ -24,6 +24,8 @@ const House = require("./House.Construction");
  * The item stays in the inventory (user): it is not consumed on use and not returned on remove.
  * Applying or removing on one piece updates every compatible piece of that category in the house
  * (curtains, fireplaces, pools, spirit trees) — one walk of furnitureEntries, fine for a POH.
+ * The choice is the house save's `goblinDecorations` (`curtain`, `fireplace`, `pool`, `tree`).
+ * A piece of a chosen category is drawn with that look, including one built or loaded plain.
  * Both need building mode (260: "You must be in building mode to try installing furniture." /
  * "You can only remove this kit in building mode."). Each one then reloads the house behind
  * poh_loading with that style's loading jingle, the same as a room build (260/261).
@@ -116,37 +118,91 @@ function categoryPieces(house, category) {
     .filter(furniture => keys.has(furniture.buildableKey));
 }
 
+function flagsOf(house) {
+  const flags = house.save?.goblinDecorations;
+  return flags && typeof flags === "object" ? flags : {};
+}
+
+function writeFlags(house, flags) {
+  if (Object.keys(flags).length) house.save.goblinDecorations = flags;
+  else delete house.save.goblinDecorations;
+}
+
+function setCategory(house, category, on) {
+  const flags = { ...flagsOf(house) };
+  if (on) flags[category] = true;
+  else delete flags[category];
+  writeFlags(house, flags);
+}
+
 function syncVarbits(house) {
   const owner = house.owner;
   if (!owner?.getPacketSender) return;
-  let curtains = false;
-  let fireplace = false;
-  let pool = false;
-  let tree = false;
-  for (const { furniture } of house.furnitureEntries()) {
-    const id = furniture.displayObjectId;
-    if (DECORATED_CURTAIN.has(id)) curtains = true;
-    if (DECORATED_FIREPLACE.has(id)) fireplace = true;
-    if (DECORATED_POOL.has(id)) pool = true;
-    if (DECORATED_TREE.has(id)) tree = true;
-  }
+  const flags = flagsOf(house);
   const sender = owner.getPacketSender();
-  sender.sendVarbit(CURTAIN_VARBIT, curtains ? 1 : 0);
-  sender.sendVarbit(FIREPLACE_VARBIT, fireplace ? 1 : 0);
-  sender.sendVarbit(POOL_VARBIT, pool ? 1 : 0);
-  sender.sendVarbit(TREE_VARBIT, tree ? 1 : 0);
+  sender.sendVarbit(CURTAIN_VARBIT, flags.curtain ? 1 : 0);
+  sender.sendVarbit(FIREPLACE_VARBIT, flags.fireplace ? 1 : 0);
+  sender.sendVarbit(POOL_VARBIT, flags.pool ? 1 : 0);
+  sender.sendVarbit(TREE_VARBIT, flags.tree ? 1 : 0);
+}
+
+/** A lit Christmas fireplace still counts; a leftover loc from another tier does not. */
+function wearsDecoration(furniture) {
+  const loc = DECORATED_BY_BUILDABLE[furniture.buildableKey];
+  if (loc == null || furniture.displayObjectId == null) return false;
+  if (furniture.displayObjectId === loc) return true;
+  return categoryOf(furniture.buildableKey) === "fireplace" && DECORATED_FIREPLACE.has(furniture.displayObjectId);
+}
+
+function stampCategory(house, category) {
+  let changed = false;
+  for (const furniture of categoryPieces(house, category)) {
+    if (wearsDecoration(furniture)) continue;
+    const loc = DECORATED_BY_BUILDABLE[furniture.buildableKey];
+    if (loc == null) continue;
+    furniture.displayObjectId = loc;
+    changed = true;
+  }
+  return changed;
 }
 
 function applyCategory(house, category) {
-  for (const furniture of categoryPieces(house, category)) {
-    const loc = DECORATED_BY_BUILDABLE[furniture.buildableKey];
-    if (loc != null) furniture.displayObjectId = loc;
-  }
+  setCategory(house, category, true);
+  stampCategory(house, category);
   House.saveHouse(house);
   syncVarbits(house);
 }
 
+/**
+ * The house save says which categories are decorated. Any plain piece of one of those is given
+ * the look before it is drawn. That write stays in memory: the kit already saved the flag, and the
+ * next draw stamps again. A save from before the flag is written once, when the flag is adopted
+ * from the locs it already has.
+ */
+function applySavedDecorations(house) {
+  if (!house?.save) return;
+  let adopted = false;
+  for (const category of Object.keys(CATEGORY_KEYS)) {
+    const pieces = categoryPieces(house, category);
+    const on = !!flagsOf(house)[category] || pieces.some(piece => wearsDecoration(piece) || DECORATED.has(piece.displayObjectId));
+    if (!on) continue;
+    if (!flagsOf(house)[category]) {
+      setCategory(house, category, true);
+      adopted = true;
+    }
+    stampCategory(house, category);
+  }
+  if (adopted) House.saveHouse(house);
+}
+
+/** A new piece of a category the house save has chosen takes that look. The build's redraw shows it. */
+function inheritDecorations(house, buildableKey) {
+  if (!categoryOf(buildableKey)) return;
+  applySavedDecorations(house);
+}
+
 function clearCategory(house, category) {
+  setCategory(house, category, false);
   for (const furniture of categoryPieces(house, category)) delete furniture.displayObjectId;
   House.saveHouse(house);
   syncVarbits(house);
@@ -182,8 +238,7 @@ function useDecorations(event) {
 
   const category = categoryOf(furniture.buildableKey);
   if (category == null) return false;
-  // Already house-decorated for this category: one piece showing it means the kit is applied.
-  if (categoryPieces(house, category).some(piece => DECORATED.has(piece.displayObjectId))) return true;
+  if (flagsOf(house)[category] && categoryPieces(house, category).every(wearsDecoration)) return true;
 
   if (!player.getInventory().contains(ITEM)) return true;
   applyCategory(house, category);
@@ -239,6 +294,8 @@ Object.assign(module.exports, {
   attachGoblinDecorations,
   useDecorations,
   removeDecorations,
+  inheritDecorations,
+  applySavedDecorations,
   syncVarbits,
   onHouseEnter,
   ITEM,

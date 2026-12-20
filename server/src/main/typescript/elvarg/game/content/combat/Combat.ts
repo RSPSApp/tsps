@@ -6,6 +6,7 @@ import { HitDamageCache } from "../../content/combat/hit/HitDamageCache";
 import { HitQueue } from "../../content/combat/hit/HitQueue";
 import type { Mobile } from "../../entity/impl/Mobile";
 import type { Player } from "../../entity/impl/player/Player";
+import type { NPC } from "../../entity/impl/npc/NPC";
 import { CoordinateState } from "../../entity/impl/npc/NPCMovementCoordinator";
 import { SecondsTimer } from "../../model/SecondsTimer";
 import { PoisonClock } from "./PoisonClock";
@@ -50,6 +51,10 @@ type CombatCycleState = {
     attackBlocked: boolean;
     mobilityBlocked: boolean;
     skipPost: boolean;
+    /** An NPC whose attack is ready and whose method swings from where it stands (canAttackInPlace): no step, it attacks. */
+    inPlaceAttack: boolean;
+    /** ...and its method keeps the NPC moving while it does (canMoveWhileAttackingInPlace). */
+    inPlaceMoves: boolean;
 };
 
 const COMBAT_TARGET_PLAYER_VARP = 1075;
@@ -360,6 +365,8 @@ export class Combat {
             // chop, a fire or a make-X ends even with the target adjacent and no step to take.
             TaskManager.cancelTasks(this.character.getIndex());
             this.character.getAsPlayer().interactionCleared("attack");
+            // An auto-retaliate tags the NPC as a click does (Combat.holdsRedX).
+            if (target.isNpc()) this.character.getAsPlayer().setLastInteractedNpc(target.getAsNpc());
         }
         this.character.getMovementQueue().reset();
         // A retaliation chase isn't the player's click: it follows the run setting.
@@ -424,6 +431,8 @@ export class Combat {
             attackBlocked: false,
             mobilityBlocked: false,
             skipPost: false,
+            inPlaceAttack: false,
+            inPlaceMoves: false,
         };
         this.cycleState = state;
         this.method = method;
@@ -510,10 +519,24 @@ export class Combat {
             return;
         }
 
+        // An NPC whose method swings from where it stands (Sol Heredit's area attacks, which live swings from
+        // under the player and from a corner) attacks as soon as its attack is ready, neither stepping off nor in.
+        if (!reachable && this.character.isNpc() && cycle >= this.nextAttackCycle
+            && method.canAttackInPlace(this.character, target)) {
+            state.inPlaceAttack = true;
+            if (!method.canMoveWhileAttackingInPlace(this.character)) {
+                this.character.getMovementQueue().reset();
+                return;
+            }
+            state.inPlaceMoves = true;
+        }
+
         // An NPC over its target can't reach it (CombatRange.canReach): it steps off below.
         if (this.character.isNpc() && CombatRange.overlapsEntities(this.character, target)
             && !reachable) {
             this.processNpcUnderTarget(state);
+            // An attack that doesn't hold the NPC still goes out on the tick it steps off as well.
+            if (state.inPlaceAttack) state.skipPost = false;
             return;
         }
 
@@ -633,7 +656,7 @@ export class Combat {
             return;
         }
 
-        if (!CombatRange.canReach(this.character, method, target)) {
+        if (!state.inPlaceAttack && !CombatRange.canReach(this.character, method, target)) {
             const location = target.getLocation();
             const targetMoved =
                 state.targetX !== location.getX() ||
@@ -651,6 +674,12 @@ export class Combat {
                 this.character.getAsPlayer().sendMessage("I can't reach that!");
                 this.cancelIfCurrent(target, generation);
             }
+            return;
+        }
+
+        if (this.character.isNpc() && !method.canAttackAfterStepping(this.character) && !state.inPlaceMoves
+            && this.character.getMovementQueue().didMoveThisCycle()) {
+            this.renewInteraction(target, generation);
             return;
         }
 
@@ -978,7 +1007,7 @@ export class Combat {
 
     /**
      * An opponent (target or attacker) that has started dying: live still counts the fight until
-     * it is removed (rsprox 227/01885 t20818-20821, 240/1001355 t1962-1969). NPC.appendDeath notes it.
+     * it is removed (rsprox 240/1001355 t1962-1969; 227/01885 t20818-20821 is Leagues V, corroboration only). NPC.appendDeath notes it.
      */
     public noteDyingOpponent(opponent: Mobile): void {
         if (this.target === opponent || this.attacker === opponent) this.dyingOpponent = opponent;
@@ -1128,6 +1157,7 @@ export class Combat {
         const movement = this.character.getMovementQueue();
         movement.reset();
         if (state.method.canStepOffOverlappingTarget(this.character) === false) return;
+        if (state.target.isPlayer() && Combat.holdsRedX(this.character.getAsNpc(), state.target.getAsPlayer())) return;
         // One that can't move (blocked, scripted, built into scenery) stays put and can't attack.
         if (!movement.getMobility().canMove() || movement.isMovementBlocked()) return;
         if (this.character.getAsNpc().isScriptedMovement() === true) return;
@@ -1141,6 +1171,37 @@ export class Combat {
             return;
         }
         movement.setPursuitCheckpoint(step);
+    }
+
+    /**
+     * Red X: an NPC over the player it fights stays put, instead of stepping off, while that player is
+     * attempting an interaction and it is the NPC they last interacted with (Player.getLastInteractedNpc).
+     * The interaction need not be with this NPC: a Take, an object, a walk to either, an attack. Wiki,
+     * Red-X: "the monster in question will not attempt to pathfind to the player"; Jagex (Mod Kieren,
+     * October 2022): only for "the NPC the player last interacted with", and "the code checks for any
+     * interaction". Live captures (revision 243, size-3 black demons): the NPC last clicked stood on 461
+     * of 465 such ticks where random steps against walls and other NPCs explain 136; another NPC last
+     * clicked, 13 of 33 (chance 14); a walk click releases it on its tick, 8 of 66 (chance 10), and a
+     * Take that has run on the next (with every way open it stepped off 10 times of 10). It holds while
+     * walking to the item or object, 64 of 64 (chance 7). A click on another NPC, from afar and never
+     * hit, moves the hold to it on its tick; an auto-retaliate tags the NPC too; the tag outlasts a
+     * teleport.
+     *
+     * NPCs take their turns before players, and the players' clicks of the tick are acted on at their
+     * own turns; live has the NPC see them already (it stands on the tick a Take is acted on, and steps
+     * off on the next one). So the clicks still queued for the player decide first (the last NPC click
+     * tags its NPC, the last click says walk or interaction), and failing any, what the player's earlier
+     * turns left: a walk-to interaction, an attack or a follow.
+     */
+    private static holdsRedX(npc: NPC, player: Player): boolean {
+        const queued = player.getSession()?.getQueuedWorldClick?.() ?? null;
+        // As the dispatch tags it: an NPC click that doesn't get to its NPC keeps the last one.
+        const tagged = queued?.npc ?? player.getLastInteractedNpc();
+        if (tagged !== npc) return false;
+        if (queued) return queued.kind === "interaction";
+        return TaskManager.hasWalkToTask(player.getIndex())
+            || player.getCombat().getTarget() != null
+            || player.getFollowing() != null;
     }
 
     /**
@@ -1269,8 +1330,11 @@ export class Combat {
             return false;
         }
         this.trace(`hits=${hits.length} dmg=[${hits.map((h: any) => h?.getTotalDamage?.()).join(",")}]`, target);
-        // A block animation of -1 means the target doesn't block (e.g. the Gemstone Crab).
-        if (hits.length > 0 && method.type() === CombatType.MELEE && target.getBlockAnim() >= 0 && method.playsBlockAnimation?.() !== false) {
+        // A block animation of -1 means the target doesn't block (e.g. the Gemstone Crab). A target in
+        // a content-held full stall (an agility obstacle, see `holdFullStall`) keeps its pose: the
+        // block would replace the jump or crossing animation mid-run; the hit itself is unaffected.
+        if (hits.length > 0 && method.type() === CombatType.MELEE && target.getBlockAnim() >= 0 && method.playsBlockAnimation?.() !== false &&
+            !target.getCombat().isHeldStall()) {
             target.performAnimation(new Animation(target.getBlockAnim()));
         }
         for (const hit of hits) CombatFactory.addPendingHit(hit);

@@ -459,6 +459,24 @@ class VespulaRoom extends Raid.Room {
     return true;
   }
 
+  /** Collision-safe crossing. The live recordings show the tendril tiles but no crossing click. */
+  tendrilLanding(here, object) {
+    const { Location, RegionManager } = Shared.core();
+    const at = object.getLocation();
+    const other = this.tendrils.find((tendril) => tendril !== object)?.getLocation();
+    if (!other || here.getZ() !== at.getZ()) return null;
+    // Cross perpendicular to the actual barrier, including rotated layouts.
+    const alongX = at.getX() !== other.getX();
+    const dx = alongX ? 0 : Math.sign(at.getX() - here.getX());
+    const dy = alongX ? Math.sign(at.getY() - here.getY()) : 0;
+    if (!dx && !dy) return null;
+    for (const lane of [at, other]) {
+      const landing = new Location(lane.getX() + dx, lane.getY() + dy, lane.getZ());
+      if (!RegionManager.blocked(landing, this.map)) return landing;
+    }
+    return null;
+  }
+
   closeTendrils() {
     if (this.tendrils.length || this.completed) return;
     const { GameObject, ObjectManager } = Shared.core();
@@ -652,10 +670,14 @@ function pickRoot(event) {
   return true;
 }
 
-function passTendrils(event) {
-  if (!roomOf(event.player)) return false;
-  Shared.damage(event.player, Shared.random(5, 10));
-  Shared.crossFire(event.player, event.object);
+function passTendrils({ player, object }) {
+  const room = roomOf(player);
+  if (!room || !room.tendrils.includes(object)) return false;
+  if (player.__coxBalancing) return true;
+  const landing = room.tendrilLanding(player.getLocation(), object);
+  if (!landing) return true;
+  Shared.damage(player, Shared.random(5, 10));
+  Shared.balanceWalk(player, landing, -1, null);
   return true;
 }
 

@@ -38,6 +38,13 @@ const DIVE_HOLDS_HITS_TICKS = 6;
 /** rsprox: a run of barrages or orbs takes a tick more before an attack or the dive. */
 const SPIT_RUN_EXTRA_TICKS = 1;
 const BLUE_RANGED_CHANCE = 0.3;
+/**
+ * Its hitpoint and stat regen interval, measured (Wiki, User:Orion/Regen: Zulrah 5/5). Set once on
+ * the one NPC that changes form, so every form keeps it. rsprox 241/911521 (normal world) agrees:
+ * across 835 ticks between hits that did no damage its 120-wide health bar (500 hitpoints) rose 27
+ * times, about 1 hitpoint per 7 ticks with its dives included; the 100-tick default would give 2.
+ */
+const STAT_RESTORE_TICKS = 5;
 /** Three minutes of game time; after this, green-form attacks may use either style (Wiki). */
 const LONG_FIGHT_TICKS = 300;
 /**
@@ -233,6 +240,7 @@ class ZulrahFight {
       return;
     }
     const npc = this.zulrah;
+    npc.setStatRestoreTicks?.(STAT_RESTORE_TICKS);
     npc.setFlag?.("combat:no-retaliate");
     npc.setFlag?.("interaction:keep");
     npc.getMovementQueue().setBlockMovement(true);
@@ -496,6 +504,7 @@ class ZulrahFight {
     this.surfaced = false;
     npc.performAnimation(new Animation(ANIM.DIVE));
     npc.setMobileInteraction?.(null);
+    this.pauseRegen(npc);
     // It cannot be attacked under the swamp: whoever is attacking it stops, and what is already
     // on its way lands together once it is back up (rsprox; the Wiki: "shortly after it resurfaces").
     if (this.player.getCombat().getTarget() === npc) this.player.getCombat().reset();
@@ -514,6 +523,7 @@ class ZulrahFight {
     if (npc.telejump) npc.telejump(to);
     else npc.moveTo(to);
     npc.setNpcTransformationId(FORM_ID[phase.form] === Shared.NPC.GREEN ? -1 : FORM_ID[phase.form]);
+    this.resumeRegen(npc);
     npc.performAnimation(new Animation(ANIM.RISE));
     Shared.sound(this.player, Shared.SOUND.RISE);
     this.surfaced = true;
@@ -521,6 +531,16 @@ class ZulrahFight {
     this.facePlayer();
     this.interactAt = this.ticks + INTERACT_AFTER_RISE;
     return RISE_TO_ACT_TICKS;
+  }
+
+  /** Stops its hitpoint and stat regen where it is for the dive (Wiki, User:Orion/Regen). */
+  pauseRegen(npc) {
+    npc.pauseRegeneration?.();
+  }
+
+  /** Starts its regen again from where the dive stopped it. */
+  resumeRegen(npc) {
+    npc.resumeRegeneration?.();
   }
 
   form() {

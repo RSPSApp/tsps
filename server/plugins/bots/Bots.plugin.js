@@ -102,6 +102,10 @@ module.exports = {
       type: "json", label: "Bot activities allowed", defaultText: "Every activity",
       help: "A list of the activities bots may log in for; any other is refused, e.g. [\"bounty-hunter\", \"last-man-standing\"]. Activities: world (the startup population), bounty-hunter, last-man-standing, castle-wars, soul-wars, pest-control, developer (::bot, the admin panels, the agent MCP, --stressTest).",
     },
+    [Host.RETREAT_CHANCE_CONFIG]: {
+      type: "number", label: "PvP bot retreat teleport chance (%)", default: Host.DEFAULT_RETREAT_CHANCE, integer: true, min: 0, max: 100,
+      help: "Percentage chance, rolled once when a PvP bot runs out of food, to try teleporting after the retreat grace period; otherwise it flees on foot. A bot's own retreatChance parameter wins.",
+    },
   },
   register(api) {
     pluginApi = api;
@@ -109,18 +113,6 @@ module.exports = {
     for (const key of ["bots:pool", "bots:traits", "bots:favourites"]) api.persistAttribute(key);
     Host.startHost(api);
     Control.registerControl(api);
-    api.onPlayerDefeated(Host.onDefeated);
-    api.onCombatHitPrepare(Host.onIncomingAttack);
-    // Currency can also be paid directly by item conversions and kill streaks.
-    const { COINS, BLOOD_MONEY } = api.core.ItemIdentifiers;
-    const botCurrency = (player, killer, id) => (id === COINS || id === BLOOD_MONEY) &&
-      player?.isPlayerBot?.() && killer?.isPlayerBot?.();
-    api.onCustomEvent("player-death:allow-loot", (event) => {
-      if (botCurrency(event.player, event.killer, event.itemId)) event.allow = false;
-    });
-    api.onPlayerDeathItemDrop((event) => {
-      if (event.dropEligible && botCurrency(event.player, event.killer, event.item.getId())) event.handled = true;
-    });
     api.onServerStartup(startServer);
     api.onPlayerLogout(Host.onLogout);
     api.onCustomEvent("sdk:run-started", Host.noteRun);

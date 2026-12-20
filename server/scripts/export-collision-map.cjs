@@ -1,5 +1,5 @@
 "use strict";
-// Writes the Shortest Path plugin's collision map (client/public/shortestpath/collision-map.zip)
+// Writes the Shortest Path plugin's collision map (../tsps-client-plugins/plugins/shortestpath/assets/collision-map.zip)
 // from this server's own cache and region replacements, so the client routes over the same walls
 // the server moves players through. Run after `yarn build`, from server/:
 //   node scripts/export-collision-map.cjs [--out <zip>] [--regions <id,id,...>]
@@ -21,7 +21,7 @@ const path = require("node:path");
 const zlib = require("node:zlib");
 
 const SERVER_DIR = path.resolve(__dirname, "..");
-const DEFAULT_OUT = path.resolve(SERVER_DIR, "..", "client", "public", "shortestpath", "collision-map.zip");
+const DEFAULT_OUT = path.resolve(SERVER_DIR, "../..", "tsps-client-plugins", "plugins", "shortestpath", "assets", "collision-map.zip");
 
 // RegionManager.BLOCKED_MASK: the solid-object (0x100), blocking floor decoration (0x40000),
 // unknown (0x80000), blocked-floor (0x200000) and unloaded (0x1000000) bits, plus the wall bits.

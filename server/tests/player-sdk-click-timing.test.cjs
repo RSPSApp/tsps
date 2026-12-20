@@ -8,8 +8,8 @@ const { scenario } = require("./helpers/scenario.cjs");
 
 test("the client surface has no same-tick click (write.sendNow)", async (t) => {
   const s = await scenario(t);
-  assert.equal(s.sdk.write.sendNow, undefined);
-  assert.equal(typeof s.sdk.write.send, "function");
+  assert.equal(s.sdk.client.write.sendNow, undefined);
+  assert.equal(typeof s.sdk.client.write.send, "function");
 });
 
 test("a tick script's click waits for the bot's turn, as a client's does", async (t) => {
@@ -17,7 +17,7 @@ test("a tick script's click waits for the bot's turn, as a client's does", async
   const ScriptRuntime = require("../plugins/player-sdk/ScriptRuntime.PlayerSdk");
   const { PluginManager: PM } = require("../dist/plugins/PluginManager");
   const createSdk = (options) => { const event = { ...options }; PM.emitCustomEvent("sdk:create", event); return event; };
-  const script = { id: "click_timing", params: {}, tick(ctx) { ctx.sdk.write.setRun(false); return "stop"; } };
+  const script = { id: "click_timing", params: {}, tick(ctx) { ctx.sdk.client.write.setRun(false); return "stop"; } };
   const execution = ScriptRuntime.startTurnScript({ username: s.username, script, createSdk });
   await new Promise((resolve) => setImmediate(resolve));
   assert.equal(s.player.isRunningReturn(), true);

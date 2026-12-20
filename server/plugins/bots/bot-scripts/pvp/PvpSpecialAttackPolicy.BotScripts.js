@@ -65,8 +65,8 @@ function getSpecialForWeaponId(weaponId) {
 }
 
 function getOwnHpRatio(player) {
-  const current = Math.max(0, server().read.hitpoints(player));
-  const max = Math.max(1, server().read.maxLevel(player, "hitpoints"));
+  const current = Math.max(0, server().client.read.hitpoints(player));
+  const max = Math.max(1, server().client.read.maxLevel(player, "hitpoints"));
   return current / max;
 }
 
@@ -74,17 +74,17 @@ function isSpecFinisher(player, target, state, special, weaponId) {
   if (!special || !target) return false;
   const S = server();
   // The target's hitpoints as a player judges them: its health bar times a hitpoints level like its own.
-  const hp = Math.ceil(S.read.healthRatio(target) * Math.max(1, S.read.maxLevel(player, "hitpoints")));
+  const hp = Math.ceil(S.client.read.healthRatio(target) * Math.max(1, S.client.read.maxLevel(player, "hitpoints")));
   if (hp === 0) return false;
   const type = special.style;
   const bonusIndex = type === "melee" ? 0 : type === "ranged" ? 1 : 2;
   const weapon = data().item(weaponId);
   const bonusFor = (id) => id > 0 ? Number(data().item(id)?.bonuses?.[10 + bonusIndex] ?? 0) : 0;
-  const currentBonus = S.queries.strengthBonus(player, type);
+  const currentBonus = S.client.queries.strengthBonus(player, type);
   let projectedBonus = currentBonus;
   if (getWeaponId(player) !== weaponId) {
     projectedBonus += bonusFor(weaponId) - bonusFor(getWeaponId(player));
-    if (weapon?.twoHanded) projectedBonus -= bonusFor(S.read.equipment(player)[data().slots.shield]?.id ?? -1);
+    if (weapon?.twoHanded) projectedBonus -= bonusFor(S.client.read.equipment(player)[data().slots.shield]?.id ?? -1);
   }
   const ammoId = Number(state?.pvp?.generatedSpecAmmoId ?? -1);
   if (type === "ranged" && ammoId > 0) {
@@ -93,9 +93,9 @@ function isSpecFinisher(player, target, state, special, weaponId) {
   let maxHit;
   if (type === "magic") {
     if (weaponId !== COMBAT_ITEM_IDS.magicFinisherWeapon) return false;
-    maxHit = S.queries.maxHit(player, "volatile") * (1 + projectedBonus / 100);
+    maxHit = S.client.queries.maxHit(player, "volatile") * (1 + projectedBonus / 100);
   } else {
-    const base = S.queries.maxHit(player, type);
+    const base = S.client.queries.maxHit(player, type);
     // ponytail: approximate switched gear from the existing max hit; set effects and
     // rounding can differ. Use a full equipment projection if exact prediction is needed.
     maxHit = Math.max(0, (base - 0.5) * Math.max(0, projectedBonus + 64) /
@@ -111,8 +111,8 @@ function isVeteranOrEliteProfile(profile) {
 }
 
 function isWithinMeleeRange(player, target) {
-  const playerLoc = player ? server().read.location(player) : null;
-  const targetLoc = target ? server().read.location(target) : null;
+  const playerLoc = player ? server().client.read.location(player) : null;
+  const targetLoc = target ? server().client.read.location(target) : null;
   if (!playerLoc || !targetLoc) {
     return false;
   }
@@ -190,9 +190,9 @@ function shouldPressureSpec(player, state, profile) {
 function canSpecTarget(player, target, special) {
   if (!target || !special) return false;
   const S = server();
-  if (S.read.healthRatio(target) <= 0) return false;
+  if (S.client.read.healthRatio(target) <= 0) return false;
   const protection = data().protectingPrayer(special.style);
-  return !S.read.prayerActive(target, protection) && S.read.specialEnergy(player) >= special.drain;
+  return !S.client.read.prayerActive(target, protection) && S.client.read.specialEnergy(player) >= special.drain;
 }
 
 function shouldUseSpecNow(player, target, state, profile, special, weaponId) {
@@ -269,7 +269,7 @@ function maybeSwitchBackToPrimaryWeapon(context) {
   if (nowMs < Number(pvp.nextSwitchbackCheckAt ?? 0)) {
     return false;
   }
-  if (server().read.specialActive(player) && !stowDue) {
+  if (server().client.read.specialActive(player) && !stowDue) {
     pvp.nextSwitchbackCheckAt = nowMs + SWITCHBACK_RETRY_COOLDOWN_MS;
     return false;
   }
@@ -280,7 +280,7 @@ function maybeSwitchBackToPrimaryWeapon(context) {
     pvp.nextSwitchbackCheckAt = earliestSwitchbackAt;
     return false;
   }
-  const attackWindowOpen = server().queries.attackReadyIn(player, 1);
+  const attackWindowOpen = server().client.queries.attackReadyIn(player, 1);
   if (!attackWindowOpen) {
     pvp.nextSwitchbackCheckAt = nowMs + SWITCHBACK_RETRY_COOLDOWN_MS;
     return false;
@@ -309,17 +309,17 @@ function queueSpecSwitch(context, candidate, snapshot) {
 function activateSpecial(context, special) {
   const { player, target, state, nowMs, scheduleSpecReview } = context;
   const S = server();
-  if (!canSpecTarget(player, target, special) || !S.queries.canAttack(player, target)) return false;
-  if (!S.read.specialActive(player)) {
+  if (!canSpecTarget(player, target, special) || !S.client.queries.canAttack(player, target)) return false;
+  if (!S.client.read.specialActive(player)) {
     equipStyleGear(player, special.style);
-    if (S.read.autocastSpell(player) != null) S.read.client(player).write.autocastOff();
+    if (S.client.read.autocastSpell(player) != null) S.client.read.client(player).client.write.autocastOff();
     PvpEffects.specialAttack(player);
   }
   // Equipping clears the previous attack. The special and Attack clicks queue in order.
   PvpEffects.attack(player, target);
   // Quick Smash can follow on the next tick, but only after the first swing really spent 50%.
   const weaponId = getWeaponId(player);
-  if (weaponId === COMBAT_ITEM_IDS.ornateMaul && S.read.specialEnergy(player) === 100 &&
+  if (weaponId === COMBAT_ITEM_IDS.ornateMaul && S.client.read.specialEnergy(player) === 100 &&
       Math.random() < (context.profile?.specUseChance ?? 0.3)) {
     state.pvp.pendingSpec = { weaponId, target, until: nowMs + data().tickMs, secondSmash: true };
   }
@@ -339,7 +339,7 @@ function maybeUseOneTickAttack(context, profile) {
   if (nowMs < Number(pvp.lastOneTickAt ?? 0) + cooldownMs) {
     return false;
   }
-  const attackWindowOpen = server().queries.attackReadyIn(player, ONE_TICK_ATTACK_WINDOW_TICKS);
+  const attackWindowOpen = server().client.queries.attackReadyIn(player, ONE_TICK_ATTACK_WINDOW_TICKS);
   if (!attackWindowOpen) {
     if (nowMs >= Number(pvp.nextOneTickCheckAt ?? 0)) {
       pvp.nextOneTickCheckAt = nowMs + ONE_TICK_FAST_CHECK_COOLDOWN_MS;
@@ -382,7 +382,7 @@ function maybeUseOneTickAttack(context, profile) {
     return false;
   }
   if (!shouldUseSpecNow(player, target, state, profile, inventorySpec.special, inventorySpec.weaponId)) return false;
-  if (server().read.specialEnergy(player) < Number(inventorySpec.special?.drain ?? 101)) {
+  if (server().client.read.specialEnergy(player) < Number(inventorySpec.special?.drain ?? 101)) {
     return false;
   }
 
@@ -413,19 +413,19 @@ function maybeUseSpecialAttack(context) {
     pvp.pendingSpec = null;
     if (pending.target === target && nowMs <= pending.until &&
         getWeaponId(player) === pending.weaponId &&
-        (!pending.secondSmash || (S.read.specialEnergy(player) === 50 && isWithinMeleeRange(player, target))) &&
+        (!pending.secondSmash || (S.client.read.specialEnergy(player) === 50 && isWithinMeleeRange(player, target))) &&
         (!(pending.ammoId > 0) || getAmmoId(player) === pending.ammoId) &&
-        activateSpecial(context, S.read.special(player))) return true;
+        activateSpecial(context, S.client.read.special(player))) return true;
   }
-  if (!canSpecTarget(player, target, S.read.special(player)) &&
-      S.read.specialActive(player)) {
-    S.read.client(player).sendSpecialAttack();
+  if (!canSpecTarget(player, target, S.client.read.special(player)) &&
+      S.client.read.specialActive(player)) {
+    S.client.read.client(player).sendSpecialAttack();
   }
 
   // A held KO weapon is stowed once the hold expires, even while spec review is cooling
   // down or a pressure script owns the tick.
   const stowDue = trackSpecWeaponHold(pvp, player, nowMs);
-  if (stowDue && S.queries.attackReadyIn(player, 1) && !S.read.specialActive(player)) {
+  if (stowDue && S.client.queries.attackReadyIn(player, 1) && !S.client.read.specialActive(player)) {
     const stowSnapshot = getPvpCombatSnapshot(player, state, nowMs);
     if (switchBackToPrimaryWeapon(player, state, stowSnapshot)) {
       pvp.heldSpecWeaponId = 0;
@@ -435,9 +435,9 @@ function maybeUseSpecialAttack(context) {
     }
   }
 
-  if (!S.queries.attackReadyIn(player, 1)) return false;
+  if (!S.client.queries.attackReadyIn(player, 1)) return false;
   if (pvp.pressureAttackReviewed) return false;
-  if (pvp.backstep && S.queries.attackDelay(player) > 1) return false;
+  if (pvp.backstep && S.client.queries.attackDelay(player) > 1) return false;
   if (pvp.backstep) pvp.nextSpecReviewAt = 0;
 
   const profile = context?.profile ?? getPvpProfile(pvp.profileId);
@@ -453,7 +453,7 @@ function maybeUseSpecialAttack(context) {
   }
 
   const currentWeaponId = getWeaponId(player);
-  const currentSpecial = S.read.special(player) ?? getSpecialForWeaponId(currentWeaponId);
+  const currentSpecial = S.client.read.special(player) ?? getSpecialForWeaponId(currentWeaponId);
 
   if (shouldUseSpecNow(player, target, state, profile, currentSpecial, currentWeaponId)) {
     if (activateSpecial(context, currentSpecial)) return true;
@@ -477,7 +477,7 @@ function maybeUseSpecialAttack(context) {
     currentWeaponId > 0 &&
     currentWeaponId !== Number(pvp.generatedPrimaryWeaponId ?? -1) &&
     currentSpecial &&
-    !S.read.specialActive(player)
+    !S.client.read.specialActive(player)
   ) {
     if (switchBackToPrimaryWeapon(player, state, combatSnapshot)) {
       scheduleSpecReview?.(state, nowMs);

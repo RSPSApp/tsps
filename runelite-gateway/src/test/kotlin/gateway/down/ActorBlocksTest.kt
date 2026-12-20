@@ -38,6 +38,9 @@ class ActorBlocksTest {
         val nameOnly = ActorBlocks.typeCustomisation(BlockReader((listOf(0x04) + name + listOf(0)).map { it.toByte() }.toByteArray()))
         assertEquals(listOf(null, null, null), listOf(nameOnly.models, nameOnly.recolours, nameOnly.combatLevel), "only the flagged fields")
         assertEquals(true, ActorBlocks.typeCustomisation(BlockReader(byteArrayOf(0))).isReset, "no flags resets")
+        val noOps = ActorBlocks.typeCustomisation(BlockReader(byteArrayOf(0x10)))
+        assertEquals(true, noOps.noOps, "flag 0x10 is no options")
+        assertEquals(false, noOps.isReset, "a no-options block is not a reset")
     }
 
     @Test

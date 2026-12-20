@@ -21,23 +21,36 @@
  * - Bite: 9620/9621, the hit at T+1 (227/01838 tick 420 and three more).
  * - Acid: the hitsplat is poison's (65), "You have been poisoned!" with it. It ramps: 5-16 at first,
  *   up to 29 in a few ticks at the damage cap, 6, 4, 7 at raid level 310 (227/00553 tick 10020).
- * - Tidal waves (223/00014 T=390): seq 9624 alone at T, throws at T+1 with 5908, tail slam T+5, jugs
- *   and pools T+6, rock falls with shake, pillars, sounds T+7, rows T+14/21/28 of 21 tiles at 1 a tick,
- *   25 ticks each, next attack T+15. Always south first (35 of 35). The gap: 3 tiles at path 0-1, 2 at
- *   2-3, 1 at 4+ (all 44; 227/01757 tick 24326), rolled for each row. A hit pushes 3 tiles (18 samples),
- *   or from the edge into the water, always landing on y 5420 / 5396 (227/01852 tick 22050).
- * - Great Roar (223/00014 T=437): throws at T+1, first rock T+5, the rest with jugs and pools T+6,
- *   autos at T+10, 9628/9629 with 5860 at T+33, dust at T+36/38/40, hits a tick later: rocks 50, and
- *   the first breaks every jug; rocks go at T+42 (7717) and T+45 (2191).
- * - Jugs and pools land on fixed tiles for each iteration (ROAR_FIRST etc: 37, 7, 35 and 5 specials),
- *   with 2 or 3 rocks in the first roar's chain (x 3927-3929, y 5405-5411, north by 1, wrapping) and
- *   the second's (x 3932-3934, y 5403-5413, south by 1-2). A pushed jug rolls 11 tiles (45 rolls).
- *   A broken jug throws 2193 over its whole area from a helper (11745) and clears a tick later.
- * - Blood: 377 on two tiles at S, the barrage or clouds at S+3, its hit S+4 and his heal at S+3. S first
- *   comes at about 77 (77-89, path 3), then every 45 (39-45), enraged 8 attacks.
+ * - Tidal waves (223/00014 T=390): seq 9624 at T, and at rev 243 the throws and 5908 on T as well (1374,
+ *   1480; 223 had them a tick later), tail slam T+5 with the jugs and pools landing on that same tick, rock falls with shake, pillars, sounds T+7, rows
+ *   T+14/21/28 of 21 tiles at 1 a tick, 25 ticks each, next attack T+15. Each row is added on the row
+ *   it starts from, facing the way it travels, and slides a tile a tick by teleport: it never walks,
+ *   and nothing is bloody at spawn (both live waves). Always south first (35 of 35). The gap: 3 tiles
+ *   at path 0-1, 2 at 2-3, 1 at 4+ (all 44; 227/01757 tick 24326), rolled for each row. A hit pushes
+ *   3 tiles (18 samples), or from the edge into the water, always landing on y 5420 / 5396.
+ * - Great Roar (223/00014 T=437): throws at T+1, the quick rocks T+4, the last with jugs and pools T+6,
+ *   autos at T+10, 9628/9629 with the roar's seven sounds at T+33 and three tremors at +3/+5/+7, dust
+ *   at T+36/38/40, hits a tick later: rocks 50, and the first breaks every jug (each showing 5);
+ *   rocks go at T+42 (7717) and T+45 (2191). The roar is a timer on the special, not a count of his
+ *   attacks: R+31 for the first and R+26 for the second at his 6-tick interval (19 and 9 samples),
+ *   R+33 and R+29 at 7 and 5, so 19 + 2 x interval and 14 + 2 x, and everything after it runs from
+ *   it. The second rock special throws on its own tick (R+0) and lands its rocks, jugs and pools
+ *   together at R+5; the first throws at R+1 and its rocks but the last land two ticks before the rest.
+ * - Jugs and pools land on fixed tiles for each iteration (ROAR_FIRST etc: 37, 7, 35 and 5 specials; at
+ *   1431 the six fixed pools exactly, plus nine at random), with 2 or
+ *   3 rocks in the first roar's chain (x 3927-3929, y 5405-5411, north by 1, wrapping) and the
+ *   second's (x 3932-3934, y 5403-5413, south by 1-2). The tiles east of a rock are wet a tick later by
+ *   the pools' own spread (1432, 1561). A pushed jug rolls 11 tiles (45 rolls), one tile a tick by exact_move with the angle
+ *   it travels - a diagonal push included. A broken jug throws 2193 over its whole area from a helper
+ *   (11745) and clears a tick later.
+ * - Blood: 377 on two tiles at S, the barrage or clouds at S+3, its hit S+4 and his heal at S+3, as a
+ *   splat on him. S first comes at S+40, then every 45 (39-45), and a special does not delay it;
+ *   enraged 8 attacks.
  * - Clouds spawn around (3933, 5415) or (3933, 5401) on the sides (14 tiles over 13 raids).
  * - Water crocodiles' spawns (227/01759 tick 510). Death: 9634, shake at +2, then dead forms and
- *   "Challenge complete" at +4 (235/03431 ticks 195-199).
+ *   "Challenge complete" at +4, the body removed six ticks later (235/03431 ticks 195-199 and a
+ *   rev 243 kill at 1707-1717). His hit sound carries 10 tiles (129 packets), and one facing on his
+ *   add tick at the arena is the only one he ever sends.
  * Wiki (numbers):
  * - Max hits 38 melee, 16 magic and ranged, 6-10 a wave, all scaled. Rock 150 HP, 50 a roar wave; jug 5x5
  *   (3x3 Upset Stomach), acid 3x3 (5x5); Defence drains at most 20; a queued special is dropped on enrage.
@@ -73,6 +86,9 @@ const BLOOD_SPELL_TILES = [{ x: 3924, y: 5406 }, { x: 3925, y: 5410 }];
 /** Blood clouds spawn around these on either side (three random tiles of the 3x3; 13 raids). */
 const BLOOD_CLOUD_CENTRES = [{ x: 3933, y: 5415 }, { x: 3933, y: 5401 }];
 const ZEBAK_HIT_SOUND_TILE = { x: 3922, y: 5408 };
+/** Where he and his tail look for the whole fight: live's one facing per body, on its add tick. */
+const ZEBAK_FACE_TILE = { x: 3932, y: 5408, z: 0 };
+const TAIL_FACE_TILE = { x: 3923, y: 5407, z: 0 };
 const JUG_SOUND_TILE = { x: 3927, y: 5408 };
 /** The volley's burst rides this 7x7 helper, centred on the split point (223/00014 tick 365). */
 const SPLIT_HELPER = { id: 11744, tile: { x: 3930, y: 5405 }, ticks: 3 };
@@ -81,9 +97,10 @@ const SPLIT_HELPER = { id: 11744, tile: { x: 3930, y: 5405 }, ticks: 3 };
 const JUG_BREAK_HELPER = { id: 11745, ticks: 2 };
 const PILLARS = [{ x: 3907, y: 5406, face: 2, back: 8 }, { x: 3907, y: 5410, face: 0, back: 6 }];
 const PILLAR = { STILL: 45530, SHAKING: 45531 };
-const ROCK_GONE = { CRUMBLE: 42, CLEARED: 45, SEQ: 7717 };
+/** The rock's crumble animation; the ticks after the scream are ROAR_AFTER's. */
+const ROCK_CRUMBLE = 7717;
 
-const POISON = 45570; // 45570..45575
+const POISON = 45570; // 45570..45576, seven looks (live picks 07 four times in one roar)
 const BOULDER_BLOCK = 43876;
 const BLOOD_FLOOR = 652; // 652..654
 const ROCK_STEPS = "Rock steps";
@@ -100,6 +117,13 @@ const CROC_HUNT_RANGE = 16;
 /** A wave that runs out of floor throws the player into the water, on these rows (227/01852 tick 22050, 227/01759 tick 637). */
 const WATER_ROW = { NORTH: 5420, SOUTH: 5396 };
 const WAVE_PUSH_TILES = 3;
+/**
+ * NPC spawn angles (Direction ids: 0 north-west, 1 north, 2 north-east, 3 west, 4 east, 6 south).
+ * Live's wave rows face the way they travel and his own body and his tail `east` (1302).
+ */
+const NORTH = 1;
+const SOUTH = 6;
+const EAST = 4;
 const WAVE_LIFE_TICKS = 25;
 
 const ANIMATION = {
@@ -115,9 +139,12 @@ const PROJECTILE = {
   RANGED: 2178, RANGED_SPLIT: 2187, POISON_SPREAD: 2194, JUG_SPREAD: 2193,
   MAGIC_ENRAGED: 2177, RANGED_ENRAGED: 2179,
 };
-/** Everything he spits (223/00014 tick 391): t30-150 at angle 35; one rock lands a tick sooner. */
-const THROW = { delay: 30, duration: 120, perTile: 0, startHeight: 62, angle: 35 };
-const THROW_FAST = { ...THROW, duration: 90 };
+/**
+ * Everything he spits (223/00014 tick 391): t30-150 at angle 35, starting a quarter into the tile
+ * (live's progress 100 on every throw projectile); one rock lands a tick sooner.
+ */
+const THROW = { delay: 30, duration: 120, perTile: 0, startHeight: 62, angle: 35, progress: 100 };
+const THROW_FAST = { ...THROW, duration: 60 };
 const POOL_SPREAD_THROW = { duration: 30, perTile: 0, startHeight: 0, angle: 20 };
 const JUG_WATER_THROW = { delay: 10, duration: 10, perTile: 0, startHeight: 7, angle: 20 };
 const GRAPHIC = {
@@ -127,10 +154,34 @@ const GRAPHIC = {
 };
 const SOUND = {
   MAGIC: 5823, RANGED: 5819, MAGIC_SPLIT: 5878, RANGED_SPLIT: 5896, IMPACT: 5884, FINAL_PHASE: 3405, BARRAGE: 102, JUGS: 5908,
-  POISON_LAND: 5909, BOULDER_LAND: 5913, ROAR: 5860, PUSHED: 5888, RUMBLING: 1678, WAVE_HIT: 5868, ZEBAK_HIT: 6590,
+  POISON_LAND: 5909, BOULDER_LAND: 5913, PUSHED: 5888, RUMBLING: 1678, WAVE_HIT: 5868, ZEBAK_HIT: 6590,
 };
-const SOUND_DELAY = { SPLIT: 120, IMPACT: 90, ROAR: 16, PUSHED: 1, POISON_LAND: 1 };
-const SOUND_RADIUS = { ZEBAK_HIT: 14, JUGS: 15, BOULDER_LAND: 5, POISON_LAND: 15 };
+const SOUND_DELAY = { SPLIT: 120, IMPACT: 90, POISON_LAND: 1 };
+const SOUND_RADIUS = { ZEBAK_HIT: 10, JUGS: 15, BOULDER_LAND: 5, POISON_LAND: 15 };
+/** The Great Roar's own sounds [id, client cycles], as both live roars send them at the scream. */
+const ROAR_SOUNDS = [[5860, 16], [5836, 20], [5845, 32], [5904, 69], [5838, 70], [5851, 79], [5863, 260]];
+/** The three tremors after it [id, ticks after the scream], each at delay 1 beside `ROAR_TREMOR_RUMBLE` on its tick. */
+const ROAR_TREMORS = [[5829, 3], [5881, 5], [5888, 7]];
+/**
+ * The hydra's ranged-attack synth (4089) live sends with each tremor: 13 sounds in a roar, not 10. Live sends it
+ * with `loops=0`; the shared sound path (`PacketSender.sendSoundEffect`) clamps loops to 1, so tsps sends loops 1
+ * and the difference is not reproduced here.
+ */
+const ROAR_TREMOR_RUMBLE = 4089;
+/**
+ * The roar's own tick from the special's start: a timer, not a count of his attacks. Live's first
+ * roar is R+31 and its second R+26 at his 6-tick interval (19 and 9 samples), R+33 at 7 and R+29 at
+ * 5, which reads as 19 + 2 x interval for the first and 14 + 2 x for the second.
+ */
+const SCREAM_AFTER = { FIRST: 19, SECOND: 14 };
+/** What the roar does after its own tick, the same in both of live's roars. */
+const ROAR_AFTER = { DUST: [3, 5, 7], CRUMBLE: 9, CLEARED: 12, END: 25 };
+/** A heal splat on him: live's `hit id=6`, twice the barrage that healed him with Arterial Spray. */
+const HEAL_SPLAT = 6;
+/** Live's splat on a rock or a jug: `hit id=17`, 50 on a rock and 5 on a jug. */
+const NPC_SPLAT = 17;
+/** What a jug shows taking when it rolls into a rock or the first scream wave catches it. */
+const JUG_SHATTER_DAMAGE = 5;
 /** The falling rocks' sounds [id, delay] (223/00014 tick 397). */
 const WAVE_ROCK_SOUNDS = [[1678, 0], [5882, 0], [5843, 200], [5852, 200], [5852, 530], [5852, 920]];
 
@@ -162,7 +213,7 @@ const ACID = { MIN: 2, FIRST_MAX: 6, MAX: 11.7, MEMORY_TICKS: 30 };
 /** Wiki: 8-11, healing ~66% of it, or twice it with Arterial Spray. */
 const BARRAGE = { MIN: 8, MAX: 11, HEAL: 0.66, HEAL_ARTERIAL: 2, RADIUS: 1, RADIUS_ARTERIAL: 2, EFFECT_TICKS: 3, HIT_TICKS: 1 };
 /** Blood spells: the first, then between them, then enraged as attacks at his speed (fit from 13 raids). */
-const BLOOD_TIMING = { FIRST: 77, NORMAL: 45, ENRAGED_ATTACKS: 8 };
+const BLOOD_TIMING = { FIRST: 40, NORMAL: 45, ENRAGED_ATTACKS: 8 };
 /** The bite lands the tick after it (4 of 4); Protect from Melee lets half through (OpenRune). */
 const BITE = { HIT_TICKS: 1, THROUGH_PRAYER: 0.5 };
 const VOLLEY = { SPLIT_TICKS: 4, BURST_HEIGHT: 750, FRAGMENT_CYCLES: 90, HIT_TICKS: 4, RISE_ANGLE: 30, FRAGMENT_ANGLE: 127 };
@@ -181,6 +232,15 @@ const DEATH_FORM_TICKS = 4;
 // A bite bleeds 1 time in 4 instead of hitting: 5-10 at once, then 1-8 each tick spent
 // moving for 10 ticks (OpenRune; the Wiki only says moving makes it worse).
 const BLEED = { CHANCE: 4, TICKS: 10, APPLY_MIN: 5, APPLY_MAX: 10, MOVING_MIN: 1, MOVING_MAX: 8 };
+/**
+ * Live's music for the arena: `toa_ambience` (730) runs until the challenge starts and is back once the
+ * fight is over, and `toa_boss_zebak` (736) takes over a tick after the start (1309 -> 1311). The ambience
+ * is named rather than left to null, because the arena's own map music area is `toa_boss_zebak` already:
+ * null would leave his track running from the moment the player walks in (tsps sent it at 2201 for a 2206
+ * start) where live is still on the ambience.
+ */
+const AMBIENCE_TRACK = 730;
+const BOSS_TRACK = 736;
 const ZEBAK_POINTS = 1.5;
 const INVOCATIONS = ["NOT_JUST_A_HEAD", "ARTERIAL_SPRAY", "BLOOD_THINNERS", "UPSET_STOMACH"];
 const TASK = { PERFECT: "Perfect Zebak", MELEE_ONLY: "Chompington", ROCKIN: "Rockin' around the croc", PRAISE: "All Praise Zebak" };
@@ -208,7 +268,7 @@ class ZebakRoom extends Raid.Room {
     this.dying = false;
     this.acidRamp = new Map();
     this.prayerSeen = new Map();
-    this.bloodTicks = this.settings.isActive("NOT_JUST_A_HEAD") ? BLOOD_TIMING.FIRST : -1;
+    this.bloodTicks = -1;
     this.spreadBarrage = this.settings.isActive("ARTERIAL_SPRAY");
     this.multipleClouds = this.settings.isActive("BLOOD_THINNERS");
     this.upsetStomach = this.settings.isActive("UPSET_STOMACH");
@@ -220,19 +280,29 @@ class ZebakRoom extends Raid.Room {
     this.waves = new Set();
     this.clouds = new Set();
     this.bleeding = new Map();
+    /** The tiles this room painted with a bleeding player's splatter (key(x,y)). */
+    this.splattered = new Set();
     this.swimmers = new Map();
     this.crocodiles = [];
-    this.zebak = this.spawn(NpcIdentifiers.ZEBAK_2, SPAWN, { points: ZEBAK_POINTS, face: 4 });
+    this.zebak = this.spawn(NpcIdentifiers.ZEBAK_2, SPAWN, { points: ZEBAK_POINTS, face: EAST });
     if (this.zebak) {
       this.zebak.__toaScripted = true;
       this.zebak.__toaZebak = true;
       this.zebak.getMovementQueue().setBlockMovement(true);
+      // One facing for the whole fight, at the arena rather than a compass point (live 1302: one
+      // `facing coord=(3932,5408)` on the body and one at (3923,5407) on the tail, none after).
+      // Held, not one-shot: live's facing rides the add, so a player who enters late sees it too.
+      this.zebak.holdFaceTile(Shared.loc(ZEBAK_FACE_TILE));
+      // Live's overhead bar is 20 on every one of 274 sends, on the body and on the 11732 form he
+      // enrages into (the same NPC transformed, so the one bar covers both).
+      Shared.setHealthBar(this.zebak, Shared.HEALTH_BAR.ZEBAK);
     }
-    this.tail = this.spawn(NpcIdentifiers.ZEBAKS_TAIL, TAIL_SPAWN, { scale: false, points: 0, face: 4 });
+    this.tail = this.spawn(NpcIdentifiers.ZEBAKS_TAIL, TAIL_SPAWN, { scale: false, points: 0, face: EAST });
     if (this.tail) {
       this.tail.__toaScripted = true;
       this.tail.setUntargetable(true);
       this.tail.getMovementQueue().setBlockMovement(true);
+      this.tail.holdFaceTile(Shared.loc(TAIL_FACE_TILE));
     }
   }
 
@@ -240,10 +310,22 @@ class ZebakRoom extends Raid.Room {
     this.raid.scale(this.zebak, this.pathLevel());
     this.openBossHud(this.zebak);
     this.spawnCrocodiles();
+    // His first blood spell is S+40 on live, counted from the challenge start.
+    this.bloodTicks = this.settings.isActive("NOT_JUST_A_HEAD") ? BLOOD_TIMING.FIRST : -1;
   }
 
   lootSource() {
     return this.zebak;
+  }
+
+  /**
+   * The area asks this once a tick (`TombsOfAmascutArea.getMusicTrack`) and passes the answer on. Live
+   * leaves `toa_ambience` for `toa_boss_zebak` a tick after the challenge starts (1309 -> 1311) and is back
+   * on the ambience once the fight is over; his completion jingle and the one-tick boss-track re-send before
+   * it are the music manager's, not the room's.
+   */
+  getMusicTrack(_player) {
+    return this.isStarted() ? BOSS_TRACK : AMBIENCE_TRACK;
   }
 
   onComplete() {
@@ -266,8 +348,9 @@ class ZebakRoom extends Raid.Room {
     for (const player of this.challengePlayers()) Shared.sound(player, id, delay);
   }
 
-  areaSound(id, tile, delay, radius) {
-    for (const player of this.roomPlayers()) player.getPacketSender().sendAreaSound(id, tile.x, tile.y, 0, 1, delay, radius);
+  /** A sound from a tile (Shared.areaSound: a positioned sound for everyone in the raid). */
+  soundAt(id, tile, range, options) {
+    Shared.areaSound(this, id, tile, { range, ...options });
   }
 
   onReset() {
@@ -289,6 +372,7 @@ class ZebakRoom extends Raid.Room {
     this.crocodiles = [];
     for (const player of [...this.swimmers.keys()]) this.stopSwimming(player);
     this.bleeding.clear();
+    this.splattered.clear();
     if (this.pillarsShaken) {
       for (const pillar of PILLARS) this.setObject(PILLAR.STILL, { x: pillar.x, y: pillar.y, z: 0 }, 10, pillar.face);
       this.pillarsShaken = false;
@@ -319,6 +403,9 @@ class ZebakRoom extends Raid.Room {
       this.lastPhase = true;
       this.queued = [];
       this.attackSpeed = Math.max(2, this.attackSpeed - 3);
+      // Live sends the sound on the form's own tick (1592) and both are set in this one. Whether a
+      // transformation reaches a client at all is open: NPC type changes appear nowhere on the wire
+      // in our own capture (see the palm's stages and the jugs' rolling form).
       zebak.setNpcTransformationId(NpcIdentifiers.ZEBAK_3);
       this.soundAll(SOUND.FINAL_PHASE);
     }
@@ -338,11 +425,13 @@ class ZebakRoom extends Raid.Room {
     this.tickJugs();
     this.tickWaves(players);
     this.tickClouds(players);
-    if (players.length === 0) return;
-    if (!this.busy && this.bloodTicks !== -1 && --this.bloodTicks === 0) {
+    // Specials do not delay his blood spells: live casts one a tick before a roar's throw (1424/1425).
+    // The countdown runs with nobody in the room too, and a cast that falls on such a tick is lost.
+    if (this.bloodTicks !== -1 && --this.bloodTicks === 0) {
       this.bloodTicks = this.lastPhase ? this.attackSpeed * BLOOD_TIMING.ENRAGED_ATTACKS : BLOOD_TIMING.NORMAL;
-      this.bloodSpell();
+      if (players.length > 0) this.bloodSpell();
     }
+    if (players.length === 0) return;
     if (--this.attackTicks > 0) return;
     this.attackTicks = this.attackSpeed;
     // A special takes his attack's turn; his autos carry on while it plays out (223/00014: T+10, T+15).
@@ -449,7 +538,14 @@ class ZebakRoom extends Raid.Room {
       player.performGraphic(Shared.gfx(GRAPHIC.BLOOD));
       Shared.sound(player, SOUND.BARRAGE);
     }
-    if (heal > 0) this.zebak.setHitpoints(Math.min(this.zebak.getMaxHitpoints(), this.zebak.getHitpoints() + Math.floor(heal)));
+    if (heal > 0) {
+      const before = this.zebak.getHitpoints();
+      this.zebak.setHitpoints(Math.min(this.zebak.getMaxHitpoints(), before + Math.floor(heal)));
+      // Live shows the heal (1607 and 1679, both `hit id=6 value=20` against a barrage of 11): the
+      // amount that actually landed on his bar, not the barrage's own worth.
+      const gained = this.zebak.getHitpoints() - before;
+      if (gained > 0) this.zebak.showHitsplat?.(gained, { mine: HEAL_SPLAT, others: HEAL_SPLAT });
+    }
     this.later(BARRAGE.HIT_TICKS, () => hits.forEach(([victim, damage]) => Shared.damage(victim, damage)));
   }
 
@@ -534,9 +630,9 @@ class ZebakRoom extends Raid.Room {
     const tileKey = key(tile.x, tile.y);
     if (this.poison.has(tileKey)) return;
     this.poison.set(tileKey, tile);
-    this.setObject(POISON + Shared.random(0, 5), { ...tile, z: 0 }, 10, Shared.random(0, 3));
+    this.setObject(POISON + Shared.random(0, 6), { ...tile, z: 0 }, 10, Shared.random(0, 3));
     if (!spread) return;
-    this.areaSound(SOUND.POISON_LAND, tile, SOUND_DELAY.POISON_LAND, SOUND_RADIUS.POISON_LAND);
+    this.soundAt(SOUND.POISON_LAND, tile, SOUND_RADIUS.POISON_LAND, { delay: SOUND_DELAY.POISON_LAND });
     const range = this.upsetStomach ? 2 : 1;
     const spreads = [];
     for (let dx = -range; dx <= range; dx++) {
@@ -576,7 +672,11 @@ class ZebakRoom extends Raid.Room {
     const tile = { x: location.getX(), y: location.getY(), z: 0 };
     if (!this.objectAt(tile, 22)) {
       this.setObject(BLOOD_FLOOR + Shared.random(0, 2), tile, 22, 0);
-      this.later(10, () => this.setObject(-1, tile, 22));
+      this.splattered.add(key(tile.x, tile.y));
+      this.later(10, () => {
+        this.setObject(-1, tile, 22);
+        this.splattered.delete(key(tile.x, tile.y));
+      });
     }
   }
 
@@ -738,33 +838,48 @@ class ZebakRoom extends Raid.Room {
     this.attackTicks = 10;
     this.zebak.performAnimation(new Animation(ANIMATION.SHOOT));
     this.roaring = false;
-    this.later(1, () => {
+    // The first or the second of the fight: read before `throwBoulders` counts it.
+    const first = this.roarsDone === 0;
+    const scream = (first ? SCREAM_AFTER.FIRST : SCREAM_AFTER.SECOND) + 2 * this.attackSpeed;
+    const throwing = () => {
       this.roaring = this.throwBoulders();
       if (!this.roaring) this.busy = false;
-    });
-    this.later(33, () => {
+    };
+    // The second special throws on its own tick and everything lands five ticks later; the first
+    // waits a tick (live 1425 against 1555, where all three rocks, the jugs and the pools share R+5).
+    if (first) this.later(1, throwing);
+    else throwing();
+    // The scream is seven sounds with their own delays, then three tremors at +3, +5 and +7
+    // (both live roars, identical), each tremor at delay 1 with the hydra's 4089 on its tick: thirteen in all.
+    this.later(scream, () => {
       if (!this.roaring) return;
       this.zebak.performAnimation(new Animation(ANIMATION.SCREAM));
       this.tail.performAnimation(new Animation(ANIMATION.TAIL_SCREAM));
-      this.soundAll(SOUND.ROAR, SOUND_DELAY.ROAR);
+      for (const [id, delay] of ROAR_SOUNDS) this.soundAll(id, delay);
       this.attackTicks = Math.max(this.attackTicks, 11);
     });
-    [36, 38, 40].forEach((tick, index) => {
-      this.later(tick, () => {
+    for (const [id, after] of ROAR_TREMORS) {
+      this.later(scream + after, () => {
+        if (!this.roaring) return;
+        this.soundAll(ROAR_TREMOR_RUMBLE);
+        this.soundAll(id, 1);
+      });
+    }
+    // The dust, the three waves that hit a tick after each, the crumble and the clear are anchored
+    // on the roar rather than on the special's start: the same offsets in both of live's roars.
+    ROAR_AFTER.DUST.forEach((after, index) => {
+      this.later(scream + after, () => {
         if (this.roaring) this.screamDust();
       });
-      this.later(tick + 1, () => {
+      this.later(scream + after + 1, () => {
         if (this.roaring) this.scream(index === 0);
       });
     });
-    this.later(40, () => {
-      if (this.roaring) this.soundAll(SOUND.PUSHED, SOUND_DELAY.PUSHED);
-    });
-    this.later(ROCK_GONE.CRUMBLE, () => {
+    this.later(scream + ROAR_AFTER.CRUMBLE, () => {
       if (!this.roaring) return;
-      for (const boulder of this.boulders) boulder.performAnimation(new Animation(ROCK_GONE.SEQ));
+      for (const boulder of this.boulders) boulder.performAnimation(new Animation(ROCK_CRUMBLE));
     });
-    this.later(ROCK_GONE.CLEARED, () => {
+    this.later(scream + ROAR_AFTER.CLEARED, () => {
       if (!this.roaring) return;
       for (const boulder of this.boulders) {
         const location = boulder.getLocation();
@@ -773,7 +888,7 @@ class ZebakRoom extends Raid.Room {
       }
       this.boulders = [];
     });
-    this.later(58, () => {
+    this.later(scream + ROAR_AFTER.END, () => {
       if (!this.roaring) return;
       this.roaring = false;
       this.busy = false;
@@ -783,16 +898,23 @@ class ZebakRoom extends Raid.Room {
   /** Throws the rocks, jugs and acid onto this roar's tiles. */
   throwBoulders() {
     const { NpcIdentifiers } = Shared.core();
-    const plan = this.roarsDone++ === 0 ? ROAR_FIRST : ROAR_SECOND;
+    const first = this.roarsDone === 0;
+    this.roarsDone++;
+    const plan = first ? ROAR_FIRST : ROAR_SECOND;
     const boulders = this.pickBoulders(plan);
     if (!boulders) return false;
     const jugs = Shared.shuffle(plan.jugs).slice(0, Shared.random(ROAR_JUG_COUNT[0], ROAR_JUG_COUNT[1])).map(asTile);
     const pools = this.pickPools(plan.pools, ROAR_EXTRA_POOLS, [...jugs, ...boulders]);
     const from = Shared.loc(PROJECTILE_START);
-    this.areaSound(SOUND.JUGS, JUG_SOUND_TILE, 0, SOUND_RADIUS.JUGS);
+    this.soundAt(SOUND.JUGS, JUG_SOUND_TILE, SOUND_RADIUS.JUGS);
     for (const tile of pools) Shared.tileProjectile(this.area, from, Shared.loc(tile, 0), Shared.randomOf(PROJECTILE.POISON), THROW);
     for (const tile of jugs) Shared.tileProjectile(this.area, from, Shared.loc(tile, 0), PROJECTILE.JUG, THROW);
-    boulders.forEach((tile, index) => Shared.tileProjectile(this.area, from, Shared.loc(tile, 0), PROJECTILE.BOULDER, index === 0 ? THROW_FAST : THROW));
+    // The first special's rocks but the last fly 90 cycles, three ticks, and the last 150 with the jugs and
+    // pools (two of three at 1426 and 1429/1431; one of two in 235/03431); the second's all fly 150 and
+    // land together (1555/1560).
+    const quick = first ? boulders.slice(0, -1) : [];
+    boulders.forEach((tile, index) => Shared.tileProjectile(this.area, from, Shared.loc(tile, 0), PROJECTILE.BOULDER, quick.includes(tile) ? THROW_FAST : THROW));
+
     const placeRock = (tile) => {
       const boulder = this.spawn(NpcIdentifiers.COL_00FFFF_BOULDER_COL_4, { ...tile, z: 0 }, { scale: false, points: 0 });
       if (!boulder) return;
@@ -806,7 +928,7 @@ class ZebakRoom extends Raid.Room {
       this.setObject(BOULDER_BLOCK, { ...tile, z: 0 }, 10, 0);
       this.boulders.push(boulder);
       this.graphic(GRAPHIC.ROAR, tile);
-      this.areaSound(SOUND.BOULDER_LAND, tile, 0, SOUND_RADIUS.BOULDER_LAND);
+      this.soundAt(SOUND.BOULDER_LAND, tile, SOUND_RADIUS.BOULDER_LAND);
       for (const player of this.challengePlayers()) {
         if (player.getLocation().getX() === tile.x && player.getLocation().getY() === tile.y) {
           Shared.damage(player, Shared.random(2, 5));
@@ -814,21 +936,28 @@ class ZebakRoom extends Raid.Room {
         }
       }
     };
-    // Sent at T+1: the first rock lands 4 ticks on, all else 5.
-    this.later(4, () => placeRock(boulders[0]));
-    this.later(5, () => {
-      boulders.slice(1).forEach(placeRock);
+    // From the throw's own tick: the first special's quick rocks land three ticks on and the last rock
+    // five on with the jugs and pools, as live's do; the second's throw is already on its own tick (R+0),
+    // and its rocks, jugs and pools all land together on R+5 (1426/1429/1431 and 1555/1560).
+    const landEverything = () => {
+      boulders.filter((tile) => !quick.includes(tile)).forEach(placeRock);
       for (const tile of pools) this.addPoison(tile, true);
       this.spawnJugs(jugs);
-    });
+    };
+    if (quick.length > 0) this.later(3, () => quick.forEach(placeRock));
+    this.later(5, landEverything);
     return true;
   }
 
-  /** A roar wave's dust, over every tile the rocks don't shelter, the tick before it lands. */
+  /**
+   * A roar wave's dust, over the island's walkable tiles the rocks don't shelter, the tick before it
+   * lands. Live draws 275 of them, three times; the box around the island held 41 tiles too many.
+   */
   screamDust() {
     for (let x = GROUND_MIN.x; x <= GROUND_MAX.x; x++) {
       for (let y = GROUND_MIN.y; y <= GROUND_MAX.y; y++) {
         if (this.sheltered(x, y) || this.objectAt({ x, y, z: 0 }, 10)) continue;
+        if (!Shared.floorFree(this.area, Shared.loc({ x, y }, 0))) continue;
         this.graphic(GRAPHIC.ROAR, { x, y }, { delay: 1 + Math.max(Math.abs(x - MIDDLE.x), Math.abs(y - MIDDLE.y)) });
       }
     }
@@ -841,8 +970,15 @@ class ZebakRoom extends Raid.Room {
       if (this.isSwimming(player) || this.sheltered(location.getX(), location.getY())) continue;
       this.push(player, 1, 0, 2, MAX_HIT.SCREAM);
     }
-    for (const boulder of [...this.boulders]) Shared.damage(boulder, ROCK.ROAR_DAMAGE);
-    if (first) for (const jug of [...this.jugs]) this.later(1, () => this.breakJug(jug));
+    for (const boulder of [...this.boulders]) npcDamage(boulder, ROCK.ROAR_DAMAGE);
+    if (first) {
+      // Every jug the first wave catches shows 5 on the wave's own tick and then breaks (live:
+      // `hit id=17 value=5` beside the wave, `del` the tick after).
+      for (const jug of [...this.jugs]) {
+        jugDamage(jug);
+        this.later(1, () => this.breakJug(jug));
+      }
+    }
   }
 
   /** The three tiles east of a boulder are out of the scream. */
@@ -874,7 +1010,7 @@ class ZebakRoom extends Raid.Room {
     return picks.length > 0 ? picks : null;
   }
 
-  /** The iteration's fixed pools and some at random, off jugs and rocks. */
+  /** A special's pools are the iteration's fixed tiles and some at random, off its jugs and rocks. */
   pickPools(fixed, extra, exclude) {
     const pools = fixed.map(asTile).filter((tile) => !exclude.some((other) => other.x === tile.x && other.y === tile.y));
     return pools.concat(this.freeTiles(GROUND_MIN, GROUND_MAX, [...exclude, ...pools]).slice(0, Shared.random(extra[0], extra[1])));
@@ -890,7 +1026,7 @@ class ZebakRoom extends Raid.Room {
       jug.setFlag("movement:walk-through-entities");
       this.jugs.add(jug);
       this.graphic(GRAPHIC.ROAR, tile);
-      this.areaSound(SOUND.BOULDER_LAND, tile, 0, SOUND_RADIUS.BOULDER_LAND);
+      this.soundAt(SOUND.BOULDER_LAND, tile, SOUND_RADIUS.BOULDER_LAND);
       for (const player of this.challengePlayers()) {
         if (player.getLocation().getX() === tile.x && player.getLocation().getY() === tile.y) Shared.damage(player, Shared.random(2, 5));
       }
@@ -907,10 +1043,15 @@ class ZebakRoom extends Raid.Room {
     const dx = Math.sign(push ? at.getX() - from.getX() : from.getX() - at.getX());
     const dy = Math.sign(push ? at.getY() - from.getY() : from.getY() - at.getY());
     if (dx === 0 && dy === 0) return;
+    // A push is one tile either way, whatever the player's own tile: a diagonal click rolls the
+    // jug one diagonal tile (live 1566: player (3930,5413), jug (3931,5412), to (3932,5411)).
     state.direction = [dx, dy];
     state.left = JUG_ROLL_TILES;
     // Perfect Zebak allows two pushes on the roar attack; stationary jugs may still be broken.
     if (this.roaring && ++this.jugPushes > PERFECT_JUG_PUSHES) this.raid.failTask(TASK.PERFECT, `${Shared.displayName(player)} pushed too many jugs.`);
+    // The rolling form goes out here, on the click's tick; live transforms it with the first glide
+    // (click 1566, teleport + form + exact_move at 1567), and whether this room's queue puts the two
+    // on the same tick is unverified.
     jug.setNpcTransformationId(NpcIdentifiers.COL_00FFFF_JUG_COL_2);
     player.performAnimation(new Animation(ANIMATION.JUG_MOVE));
   }
@@ -929,20 +1070,26 @@ class ZebakRoom extends Raid.Room {
         state.direction = null;
         state.left = undefined;
         jug.setNpcTransformationId(-1);
+        jug.setFaceAngle(null);
         continue;
       }
       const next = jug.getLocation().transform(direction[0], direction[1]);
-      if (this.boulders.some((boulder) => boulder.getLocation().getX() === next.getX() && boulder.getLocation().getY() === next.getY())) {
-        this.breakJug(jug);
-        continue;
-      }
-      if (!Shared.floorFree(this.area, next)) {
+      const rock = this.boulders.some((boulder) => boulder.getLocation().getX() === next.getX() && boulder.getLocation().getY() === next.getY());
+      if (!Shared.floorFree(this.area, next) && !rock) {
         this.graphic(GRAPHIC.SPLASH, { x: next.getX(), y: next.getY() });
         this.jugs.delete(jug);
         this.despawn(jug);
         continue;
       }
-      Shared.walkStraight(jug, next);
+      // It glides the tile whole, and a rock it rolls into takes its 5 before it shatters
+      // (live 1446, 1567, 1460).
+      glideJug(jug, next);
+      if (rock) {
+        jugDamage(jug);
+        this.later(1, () => this.breakJug(jug));
+        state.direction = null;
+        continue;
+      }
       if (state.left !== undefined) state.left--;
     }
   }
@@ -979,9 +1126,9 @@ class ZebakRoom extends Raid.Room {
   // -------------------------------------------------------------- waves
 
   /**
-   * Waves: seq 9624 at T, jugs and acid thrown at T+1, the tail slam at T+5, landing at T+6, rocks
-   * falling (camera, pillars) at T+7, rows at T+14, T+21 and T+28, done at T+45. His next attack
-   * comes at T+15 (223/00014 T=390).
+   * Waves: seq 9624 at T with the jugs and acid thrown on the same tick (rev 243; 223 had them at T+1),
+   * the tail slam at T+5 with the landing on that tick, rocks falling (camera, pillars) at T+7, rows at
+   * T+14, T+21 and T+28, done at T+45. His next attack comes at T+15 (223/00014 T=390).
    */
   waveSpecial() {
     const { Animation } = Shared.core();
@@ -992,17 +1139,19 @@ class ZebakRoom extends Raid.Room {
     const pools = this.pickPools(WAVE_POOLS[Math.min(this.wavesDone, WAVE_POOLS.length - 1)], WAVE_EXTRA_POOLS, jugs);
     this.wavesDone++;
     const from = Shared.loc(PROJECTILE_START);
-    this.later(1, () => {
-      this.areaSound(SOUND.JUGS, JUG_SOUND_TILE, 0, SOUND_RADIUS.JUGS);
-      for (const tile of pools) Shared.tileProjectile(this.area, from, Shared.loc(tile, 0), Shared.randomOf(PROJECTILE.POISON), THROW);
-      for (const tile of jugs) Shared.tileProjectile(this.area, from, Shared.loc(tile, 0), PROJECTILE.JUG, THROW);
-    });
+    // Thrown on the special's own tick with 9624 and 5908 (rev 243: 1374, and 1480), and they land on the
+    // tail call five ticks later (1379, 1485): a 150-cycle flight.
+    this.soundAt(SOUND.JUGS, JUG_SOUND_TILE, SOUND_RADIUS.JUGS);
+    for (const tile of pools) Shared.tileProjectile(this.area, from, Shared.loc(tile, 0), Shared.randomOf(PROJECTILE.POISON), THROW);
+    for (const tile of jugs) Shared.tileProjectile(this.area, from, Shared.loc(tile, 0), PROJECTILE.JUG, THROW);
     const south = this.wavesSouth;
     this.later(5, () => {
       this.zebak.performAnimation(new Animation(ANIMATION.CALL_WAVE));
       this.tail.performAnimation(new Animation(ANIMATION.TAIL_CALL_WAVE));
     });
-    this.later(6, () => {
+    // They land on the tail-call tick itself (live: the 5 jugs, the 15 pools and their 34 spread
+    // projectiles all at C, the call's own tick), not the tick after it.
+    this.later(5, () => {
       for (const tile of pools) this.addPoison(tile, true);
       this.spawnJugs(jugs);
     });
@@ -1035,9 +1184,11 @@ class ZebakRoom extends Raid.Room {
   spawnWave(south, gap, holes) {
     const { NpcIdentifiers } = Shared.core();
     const base = south ? WAVE_SOUTH : WAVE_NORTH;
+    // A row that starts at the south water travels north, and live's spawn angle follows that.
+    const face = south ? NORTH : SOUTH;
     for (let x = 0; x < 21; x++) {
       if (x - 4 >= gap && x - 4 < gap + holes) continue;
-      const wave = this.spawn(NpcIdentifiers.COL_00FFFF_WAVE_COL, { x: base.x + x, y: base.y, z: 0 }, { scale: false, points: 0 });
+      const wave = this.spawn(NpcIdentifiers.COL_00FFFF_WAVE_COL, { x: base.x + x, y: base.y, z: 0 }, { scale: false, points: 0, face });
       if (!wave) continue;
       wave.__toaScripted = true;
       wave.__toaWave = { north: south, tiles: WAVE_LIFE_TICKS };
@@ -1073,15 +1224,17 @@ class ZebakRoom extends Raid.Room {
       }
       const here = key(location.getX(), location.getY());
       if (this.poison.has(here) && Shared.random(0, 3) === 0) this.removePoison(here);
-      // Wiki: a wave turns bloody on a bleeding player's splatters.
-      if (this.objectAt({ x: location.getX(), y: location.getY(), z: 0 }, 22)) wave.setNpcTransformationId(NpcIdentifiers.COL_00FFFF_BLOODY_WAVE_COL);
+      // Wiki: a wave turns bloody on a bleeding player's splatters - the tiles this room painted,
+      // never the arena's own scenery that happens to sit on shape 22.
+      if (this.splattered.has(here)) wave.setNpcTransformationId(NpcIdentifiers.COL_00FFFF_BLOODY_WAVE_COL);
       for (const cloud of [...this.clouds]) {
         if (!cloud.getLocation().equals(location)) continue;
         this.clouds.delete(cloud);
         this.despawn(cloud);
         wave.setNpcTransformationId(NpcIdentifiers.COL_00FFFF_BLOODY_WAVE_COL);
       }
-      Shared.walkStraight(wave, location.transform(0, step));
+      // Live slides the row a tile a tick with a teleport and never plays a walk (6 rows, 2 waves).
+      slide(wave, location.transform(0, step));
     }
   }
 
@@ -1133,10 +1286,12 @@ class ZebakRoom extends Raid.Room {
     this.tail.performAnimation(new Animation(ANIMATION.TAIL_DEATH));
     this.dying = true;
     this.later(SHAKE.DEATH.delay, () => this.shakeCameras(SHAKE.DEATH));
-    // "Challenge complete" comes as he settles (235/03431 ticks 195-199).
+    // "Challenge complete" comes as he settles, on the dead forms' own tick (235/03431 ticks 195-199).
     this.later(DEATH_FORM_TICKS, () => {
       this.zebak.setNpcTransformationId(NpcIdentifiers.ZEBAK_4);
       this.tail.setNpcTransformationId(NpcIdentifiers.ZEBAKS_TAIL_2);
+      // The dead body and tail stay until the players leave: live's `del` comes with each player's own exit
+      // (1717 after `opnpc3` at 1714, with the old instance's coordinates), not from a timer.
       this.complete();
     });
   }
@@ -1157,6 +1312,55 @@ class ZebakRoom extends Raid.Room {
     const viewer = this.roomPlayers()[0];
     if (viewer) Shared.graphicAt(viewer, id, Shared.loc({ x: tile.x, y: tile.y, z: 0 }), options);
   }
+}
+
+/**
+ * Slides an NPC one tile: clients see it travel the tile rather than walk it. Live moves a tidal
+ * wave's NPCs by `teleport` alone, one tile a tick, and never animates them; nothing in the room
+ * walks (`walkStraight` played a walk for every tile).
+ */
+function slide(npc, tile) {
+  npc.teleportInView(Shared.loc({ x: tile.x, y: tile.y, z: 0 }));
+}
+
+/**
+ * A rolling jug glides its tile with the angle it travels, as live sends it (a teleport and an
+ * `exact_move ... angle=1024` rolling north for one step). The glide comes first: `exactMove` takes
+ * the tile it starts from, so a teleport before it would leave both ends on the destination and no
+ * length to draw, which is what the client saw as a snap from tile to tile.
+ */
+function glideJug(jug, tile) {
+  const destination = Shared.loc({ x: tile.x, y: tile.y, z: 0 });
+  const from = jug.getLocation();
+  const angle = Shared.core().NPC.travelAngle(destination.getX() - from.getX(), destination.getY() - from.getY());
+  jug.exactMove(destination, { startCycles: 0, endCycles: 30 });
+  // Live's jug roll is both: the glide and the teleport that moves it, and a `[facing] angle` on
+  // every glide tick (north is 1024, the one diagonal 1791).
+  jug.teleportInView(destination);
+  jug.setFaceAngle(angle);
+}
+
+/** Damage to scenery the room lets players break, with live's own splat rather than the generic red. */
+function npcDamage(target, amount) {
+  const { HitDamage, HitMask } = Shared.core();
+  if (!target || target.getHitpoints() <= 0) return;
+  target.getCombat().getHitQueue().addPendingDamage(
+    [new HitDamage(Math.trunc(amount), HitMask.RED).setSplatTypes(NPC_SPLAT, NPC_SPLAT)]);
+}
+
+/**
+ * A jug's 5, on the tick it happens: live shows `hit id=17 value=5` on the collision tick and `del`s
+ * the jug the next (1446, 1567, and every jug the first wave of either roar catches). Two things
+ * would hide it. The pending-damage queue lands a tick later, when the jug has already left the
+ * world; and taking its last hitpoint here starts the engine's death path, whose own
+ * `onNpcBeforeDeath` removes the jug on this very tick, splat and all. So the hit is a tick hit and
+ * the jug stands at 1 hitpoint until the room's break a tick later, as a worn rock does.
+ */
+function jugDamage(jug) {
+  const { HitDamage, HitMask } = Shared.core();
+  if (!jug || jug.getHitpoints() <= 0) return;
+  jug.setHitpoints(Math.max(1, jug.getHitpoints() - JUG_SHATTER_DAMAGE));
+  jug.addTickHit(new HitDamage(JUG_SHATTER_DAMAGE, HitMask.RED).setSplatTypes(NPC_SPLAT, NPC_SPLAT));
 }
 
 function asTile([x, y]) {
@@ -1192,7 +1396,7 @@ function afterZebakHit(event) {
   const room = zebakRoom(event.target);
   if (!room || !event.target.__toaZebak) return;
   room.checkPhases();
-  room.areaSound(SOUND.ZEBAK_HIT, ZEBAK_HIT_SOUND_TILE, 0, SOUND_RADIUS.ZEBAK_HIT);
+  room.soundAt(SOUND.ZEBAK_HIT, ZEBAK_HIT_SOUND_TILE, SOUND_RADIUS.ZEBAK_HIT);
   const { CombatType } = Shared.core();
   if (event.hit.getTotalDamage() > 0 && event.hit.getCombatMethod().type() !== CombatType.MELEE) {
     room.raid.failTask(TASK.MELEE_ONLY, "You damaged Zebak with an attack style other than melee.", event.player);
@@ -1209,10 +1413,11 @@ function zebakDowned(event) {
     event.preventDeath = true;
     room.breakJug(event.npc);
   } else if (event.npc.__toaRock) {
-    // A rock worn down by the roar crumbles (Wiki: 150 HP, 50 a wave).
+    // A rock worn down by the roar does not vanish on its third 50: live sends the splat, then the
+    // crumble at shake+9 and the break graphic with the removal at shake+12, and those timers found
+    // an empty list while this removed the rock first. It stays at 1 hitpoint until they run.
     event.preventDeath = true;
-    room.removeBoulder(event.npc);
-    room.boulders = room.boulders.filter((boulder) => boulder !== event.npc);
+    event.npc.setHitpoints(1);
   }
 }
 
@@ -1234,6 +1439,19 @@ function pushJug(event) {
   if (!room || !event.npc.__toaJug) return false;
   room.moveJug(event.player, event.npc, true);
   return true;
+}
+
+/**
+ * Push and Pull fire from a diagonal tile too: live's push goes the moment the player is within one
+ * tile, diagonals included, and they never step first (4 of 4 diagonal clicks). The route still
+ * aims at a side tile; this only widens the reach the click is judged by, which the core's
+ * `reachDiagonal` flag on the NPC route event asks for.
+ */
+function routeJug(event) {
+  if (!event.npc.__toaJug) return;
+  const option = event.definition?.getActions?.()?.[event.clickType - 1]?.toLowerCase();
+  if (option !== "push" && option !== "pull") return;
+  event.reachDiagonal = true;
 }
 
 function pullJug(event) {
@@ -1275,6 +1493,7 @@ module.exports = function registerZebak(api) {
   api.onPlayerDealtDamage(afterZebakHit);
   api.onNpcBeforeDeath(zebakDowned);
   api.onNpcHitModify(jugStruck);
+  api.onNpcRoute(routeJug);
   api.onNpcInteraction("<col=00ffff>Jug</col>", { Push: pushJug, Pull: pullJug, Hit: hitJug });
   Raid.onRaidArea("canAttack", swimmerCantAttack);
   Shared.onObject(api, ROCK_STEPS, climbRockSteps);

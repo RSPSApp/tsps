@@ -82,6 +82,48 @@ test("jaguars strike six times, then retreat without an extra seventh attack",t=
   assert.equal(fight.state.jaguars.length,0);
 });
 
+function jaguarPools(t,standOn){
+  const f=enter(t),special=bloodSpecial(t,f.arena,"jaguars"),spec=Common.data.specials.jaguars;
+  f.player.setLocation(Common.tileAt("blood",standOn));
+  let offset=0,cycle=Common.core.World.getProcessCycle();
+  t.mock.method(Common.core.World,"getProcessCycle",()=>cycle);
+  const hurts=[];
+  t.mock.method(f.fight,"hurt",amount=>{hurts.push(offset);return amount;});
+  t.mock.method(f.fight,"heal",()=>{});
+  f.fight.startSpecial(special,0);
+  // One tick in World's order: the special's tick, then `move` (the player's movement), then afterMovement.
+  const step=(to,move)=>{for(;offset<=to;offset++){cycle++;f.fight.tickSpecial(special,offset);if(offset===to)move?.();special.afterMovement(f.fight);}};
+  return {...f,special,spec,hurts,step,cue:wave=>spec.poolFirst+spec.every*wave+spec.poolDespawnAge};
+}
+const RING_TILE=[-1,2],OFF_RING=[-2,2];
+
+test("a jaguar ring pool hurts on its explosion cue, three ticks after it lands, not while forming (rsprox 1693, normal world)",t=>{
+  const f=jaguarPools(t,RING_TILE);
+  f.step(f.cue(0)-1);
+  assert.deepEqual(f.hurts.filter(o=>o>=f.spec.poolFirst),[],"forming pool: no damage");
+  f.step(f.cue(0));
+  assert.deepEqual(f.hurts.filter(o=>o>=f.spec.poolFirst),[f.cue(0)],"the hit lands on the cue tick");
+  f.step(f.spec.poolFirst+f.spec.poolGoneAge+1);
+  assert.equal(f.hurts.filter(o=>o>=f.spec.poolFirst&&o<f.spec.poolFirst+f.spec.every).length,1,"once per pool");
+});
+
+test("stepping off a ring pool on its cue tick is still hit; stepping on then is not (rsprox 1693, ticks 2941-2942 and 2935)",t=>{
+  const off=jaguarPools(t,RING_TILE);
+  off.step(off.cue(0),()=>off.player.setLocation(Common.tileAt("blood",OFF_RING)));
+  assert.deepEqual(off.hurts.filter(o=>o>=off.spec.poolFirst),[off.cue(0)],"damage is checked before the tick's movement");
+  const on=jaguarPools(t,OFF_RING);
+  on.step(on.cue(0),()=>on.player.setLocation(Common.tileAt("blood",RING_TILE)));
+  assert.deepEqual(on.hurts.filter(o=>o>=on.spec.poolFirst),[],"arriving on the cue tick is too late to be hit");
+});
+
+test("the last ring wave still explodes after the jaguars retreat (rsprox 1104, 24396-24399)",t=>{
+  const f=jaguarPools(t,RING_TILE);
+  const last=f.cue(f.spec.waves-1);
+  assert.ok(last>f.spec.retreat,"control: the seventh wave's cue comes after the retreat");
+  f.step(last+1);
+  assert.ok(f.hurts.includes(last),`the seventh wave hits at ${last}: ${JSON.stringify(f.hurts)}`);
+});
+
 function rain(t) {
   const f=enter(t),special=bloodSpecial(t,f.arena,"rain"),spec=Common.data.specials.rain;
   t.mock.method(Math,"random",()=>0);
@@ -95,7 +137,8 @@ function rain(t) {
 test("forming blood pools warn without hurting or healing the Moon",t=>{
   const f=rain(t);
   f.player.setLocation(Common.tileAt("blood",f.target));
-  for(let offset=f.spec.poolsFrom;offset<f.spec.poolsFrom+f.spec.despawnAge-1;offset++)f.tick(offset);
+  // A pool is age 0 on the tick it lands and explodes despawnAge ticks later (rsprox 1104, 3276, 1693).
+  for(let offset=f.spec.poolsFrom;offset<f.spec.poolsFrom+f.spec.despawnAge;offset++)f.tick(offset);
   assert.equal(f.fight.state.rain[0].age,f.spec.despawnAge-1);
   assert.deepEqual(f.hits,[]);
   assert.deepEqual(f.heals,[]);
@@ -104,10 +147,13 @@ test("forming blood pools warn without hurting or healing the Moon",t=>{
 test("a blood pool hits once at its explosion cue and heals twice actual damage",t=>{
   const f=rain(t);
   f.player.setLocation(Common.tileAt("blood",f.target));
-  for(let offset=f.spec.poolsFrom;offset<f.spec.poolsFrom+f.spec.goneAge;offset++)f.tick(offset);
+  f.tick(f.spec.poolsFrom);
+  const first=f.fight.state.rain[0];
+  for(let offset=f.spec.poolsFrom+1;offset<=f.spec.poolsFrom+f.spec.goneAge;offset++)f.tick(offset);
   assert.deepEqual(f.hits,[1]);
   assert.deepEqual(f.heals,[2]);
-  assert.equal(f.fight.state.rain.length,0,"pool is removed at configured end");
+  // (The fixed roll drops a fresh pool on the same tile as the first one goes.)
+  assert.ok(!f.fight.state.rain.includes(first),"pool is removed at configured end");
 });
 
 test("leaving a blood pool before its explosion avoids damage",t=>{
@@ -123,9 +169,9 @@ test("leaving a blood pool before its explosion avoids damage",t=>{
 test("walking onto an already exploded pool does not trigger late damage",t=>{
   const f=rain(t);
   f.player.setLocation(Common.tileAt("blood",[0,0]));
-  for(let offset=f.spec.poolsFrom;offset<f.spec.poolsFrom+f.spec.despawnAge;offset++)f.tick(offset);
+  for(let offset=f.spec.poolsFrom;offset<=f.spec.poolsFrom+f.spec.despawnAge;offset++)f.tick(offset);
   f.player.setLocation(Common.tileAt("blood",f.target));
-  f.tick(f.spec.poolsFrom+f.spec.despawnAge);
+  f.tick(f.spec.poolsFrom+f.spec.despawnAge+1);
   assert.deepEqual(f.hits,[]);
 });
 
@@ -170,10 +216,12 @@ for(const movement of ["stay","under","outside"])test(`third blood siphon with m
     if(tick===3)player.setLocation(glyph);
     core.TaskManager.process();player.getCombat().getHitQueue().process(cycle);
   }
-  assert.equal(heals.some(amount=>amount>=30),movement!=="under","only the step under suppresses the third heal");
-  assert.equal(rolls.filter(c=>c===2003).length,movement==="under"?0:1,"step-under skips the third damage/accuracy roll");
-  assert.equal(stacks.filter(s=>s.cycle===2003).length,movement==="under"?0:1,"avoided third attack adds no curse stack; earlier off-glyph burn remains separate");
-  assert.ok(player.getHitpoints()<99,"earlier hits and off-glyph burn remain active");
+  // Under the Moon (Wiki) or off the glyph (rsprox 1104 ticks 24415-24418, league: the hits pass a
+  // fighter off the glyph by) the third hit and its heal never come; the off-glyph burn is Attacks.burn's.
+  assert.equal(heals.some(amount=>amount>=30),movement==="stay","only a fighter who stays takes the third heal");
+  assert.equal(rolls.filter(c=>c===2003).length,movement==="stay"?1:0,"stepping under or off skips the third damage/accuracy roll");
+  assert.equal(stacks.filter(s=>s.cycle===2003).length,movement==="stay"?1:0,"an avoided third attack adds no curse stack");
+  assert.ok(player.getHitpoints()<99,"the earlier hits still land");
 });
 
 test("first fighter sees the current normal-attack circle without waiting for a focus change", t => {

@@ -34,6 +34,35 @@ function clickable(id, cache) {
   return found && found.options.length ? found : null;
 }
 
+// A multiloc (its look follows a varbit or varp) whose base type has no name, as the Restless Ghost's altar (2146): the cache the client
+// holds lists its variants, so the loc is known by each variant's name and options, as the wiki lists it. Which one a player sees now is
+// the scene's to say (the client resolves it from its own vars), not the map's. A multiloc with a name of its own keeps that name.
+function variants(id, cache) {
+  const own = describe(id, cache);
+  if (own) return [own];
+  const key = "variants:" + id;
+  if (cache.has(key)) return cache.get(key);
+  const transforms = CacheDefinitions.getObject(id)?.transforms ?? [];
+  const byName = new Map();
+  for (const variant of transforms) {
+    if (variant == null || variant < 0 || variant === id) continue;
+    const found = describe(variant, cache);
+    if (!found) continue;
+    const kept = byName.get(lower(found.name));
+    // `shown`: the default look (the first transform, the varbit or varp at 0), the one a player sees until something changes it.
+    if (kept) { for (const option of found.options) { if (!kept.options.includes(option)) kept.options.push(option); } kept.shown ||= variant === transforms[0]; }
+    else byName.set(lower(found.name), { name: found.name, options: [...found.options], shown: variant === transforms[0] });
+  }
+  const list = [...byName.values()];
+  cache.set(key, list);
+  return list;
+}
+
+/** The name a site is listed under: the loc's own cache name, or (a multiloc with none) the variant's that the key came from. */
+function displayName(id, key, cache) {
+  return describe(id, cache) ? CacheDefinitions.getObject(id)?.name ?? key : variants(id, cache).find((v) => lower(v.name) === key)?.name ?? key;
+}
+
 /** Every placed loc in every region's map template, as `visit(id, x, y, z)` (z corrected for bridges). */
 function eachLoc(source, visit) {
   for (const regionId of source.RegionManager.regions.keys()) {
@@ -72,27 +101,29 @@ function build(api, markerIds) {
       markers.set(id, list);
       return;
     }
-    const info = clickable(id, cache);
-    if (!info) {
-      // A named loc with no option: only its name and id are kept (not its placements), so a query for a name no loc has answers at once.
-      const named = describe(id, cache);
-      if (named) {
-        const key = lower(named.name);
+    // A map icon is named by the objects beside it that have a name of their own, as before: a multiloc's variant names (which one shows
+    // depends on the player) are listed by objectSites but do not name icons (with them, 29 icons changed name, "Shelves" to "Blood").
+    const ownName = Boolean(describe(id, cache));
+    for (const info of variants(id, cache)) {
+      const key = lower(info.name);
+      if (!info.options.length) {
+        // A named loc with no option: only its name and id are kept (not its placements), so a query for a name no loc has answers at once.
         if (!optionless.has(key)) optionless.set(key, new Set());
         optionless.get(key).add(id);
+        continue;
       }
-      return;
+      const sites = byName.get(key) ?? [];
+      // Listed by a look other than the multiloc's default: `variant`, so a caller knows a player may see another there (a Bush).
+      sites.push(ownName || info.shown ? { id, x, y, z } : { id, x, y, z, variant: true });
+      byName.set(key, sites);
+      if (!ownName) continue;
+      const cell = cellKey(x, y, z);
+      const inCell = cells.get(cell) ?? [];
+      inCell.push({ name: info.name, x, y, z });
+      cells.set(cell, inCell);
     }
-    const key = lower(info.name);
-    const sites = byName.get(key) ?? [];
-    sites.push({ id, x, y, z });
-    byName.set(key, sites);
-    const cell = cellKey(x, y, z);
-    const inCell = cells.get(cell) ?? [];
-    inCell.push({ name: info.name, x, y, z });
-    cells.set(cell, inCell);
   });
-  built = { source, optionless, unclickable: new Map(), byName, cells, markers, names: new Map([...byName].map(([key, sites]) => [key, CacheDefinitions.getObject(sites[0].id)?.name ?? key])) };
+  built = { source, optionless, unclickable: new Map(), byName, cells, markers, names: new Map([...byName].map(([key, sites]) => [key, displayName(sites[0].id, key, cache)])) };
   api?.log?.("world_locations_built", { names: byName.size, markers: markers.size, durationMs: Date.now() - started });
   return built;
 }
@@ -128,9 +159,20 @@ function within(sites, query) {
  * the object's name or a RegExp; `near` ({ x, y, z? }) with `radius` narrows and sorts nearest first; `limit` (default 50).
  */
 // Locs the game refuses until a quest is done, as TSPS gates them: quests/DoricsQuest.Quest.js answers Doric's anvil (2031) and whetstone
-// (10641) with his chat until Doric's Quest is complete. A site of one of these ids carries `quests`; tests/player-sdk-object-sites.test.cjs
-// keeps the table in step with the quest plugin.
-const LOC_QUESTS = Object.freeze({ 2031: ["Doric's Quest"], 10641: ["Doric's Quest"] });
+// (10641) with his chat until Doric's Quest is complete; skills/cooking/Cookers.Cooking.js refuses the Lumbridge Castle cooking range
+// (ObjectIdentifiers.COOKING_RANGE, 114) until Cook's Assistant is ("You need to complete Cook's Assistant to use this range."). A site of
+// one of these ids, or of a name gated in data (questsAt), carries `quests`; tests/player-sdk-object-sites.test.cjs keeps the table in step with those plugins.
+const LOC_QUESTS = Object.freeze({ 114: ["Cook's Assistant"], 2031: ["Doric's Quest"], 10641: ["Doric's Quest"] });
+// Locs gated by name in TSPS's own data, read from it rather than copied: skills/data/furnaces.json `quests`, which
+// skills/smithing/QuestFurnaces.Smithing.js checks before any option or item on a loc of that name (Cam Torum's Forge: Perilous Moons).
+// The quest's name is the registered quest's, the name questComplete reads back; a quest TSPS has not registered is left out.
+function questsAt(id, name) {
+  if (LOC_QUESTS[id]) return [...LOC_QUESTS[id]];
+  const gates = require("../skills/data/furnaces.json").quests ?? {};
+  const gate = Object.hasOwn(gates, name ?? "") ? gates[name] : null;
+  const quest = gate && require("../quests/QuestRuntime").getRegisteredQuests?.().find((entry) => entry.key === gate.quest);
+  return quest ? [quest.name] : null;
+}
 
 // A loc a player uses an item on but has no option to click (the Cauldron of Thunder: Druidic Ritual's meats are used on it) is not
 // in the clickable index, which keeps placements only for locs with an option. The build records the names and ids of optionless
@@ -145,7 +187,7 @@ function unclickableSites(key) {
   eachLoc(built.source, (id, x, y, z) => {
     if (ids.has(id)) sites.push({ id, x, y, z });
   });
-  if (sites.length) built.names.set(key, CacheDefinitions.getObject(sites[0].id)?.name ?? key);
+  if (sites.length) built.names.set(key, displayName(sites[0].id, key, new Map()));
   built.unclickable.set(key, sites);
   if (built.unclickable.size > UNCLICKABLE_NAMES_KEPT) built.unclickable.delete(built.unclickable.keys().next().value);
   return sites;
@@ -160,7 +202,8 @@ function objectSites(query = {}) {
   const entries = pattern || !wanted || built.byName.has(wanted) ? built.byName : new Map([[wanted, unclickableSites(wanted)]]);
   for (const [key, sites] of entries) {
     if (pattern ? !pattern.test(built.names.get(key)) : key !== wanted) continue;
-    for (const site of within(sites, query)) out.push({ name: built.names.get(key), id: site.id, x: site.x, y: site.y, z: site.z, ...(LOC_QUESTS[site.id] ? { quests: [...LOC_QUESTS[site.id]] } : {}), ...(query.near ? { distance: site.distance } : {}) });
+    const questsOf = (id) => { const quests = questsAt(id, built.names.get(key)); return quests ? { quests } : {}; };
+    for (const site of within(sites, query)) out.push({ name: built.names.get(key), id: site.id, x: site.x, y: site.y, z: site.z, ...questsOf(site.id), ...(site.variant ? { variant: true } : {}), ...(query.near ? { distance: site.distance } : {}) });
   }
   if (query.near) out.sort((a, b) => a.distance - b.distance);
   return out.slice(0, Math.max(1, Math.min(query.limit ?? 50, 500)));

@@ -11,17 +11,19 @@
  * The spade in Rimmington mine (loc `rimmington_mining_spade`), rsprox 233/00468 ticks 247-249:
  * human_pickuptable, the spade, synth 2733 and the loc's empty version
  * (`rimmington_mining_no_spade`) on one tick, with no message. With a full inventory, only "You
- * haven't got room to hold that." (tick 496), even with a spade carried. The Wiki (Spade (scenery))
- * gives a spade only to a player without one in the inventory, and puts it back after roughly 30
- * seconds. Ours: "You already have a spade." for a player who has one, after the Wiki's "You already
- * have an axe." (Transcript:Logs (bronze axe)); no source has the spade's own line. The loc also
+ * haven't got room to hold that." (tick 496), even with a spade carried. The empty loc came back 77
+ * ticks after the take (tick 326), the one sample; the Wiki's "roughly 30 seconds" (50 ticks) is not
+ * followed, since the recording is normal-world and the Wiki lists no later change. The Wiki (Spade
+ * (scenery)) gives a spade only to a player without one in the inventory. Ours: "You already have
+ * a spade." for a player who has one, after the Wiki's "You already have an axe." (Transcript:Logs
+ * (bronze axe)); no source has the spade's own line. The loc also
  * stands at Battlefront and in Civitas illa Fortis (the Wiki), and is handled the same there; rsprox
  * 237/01105 shows its empty version in Civitas.
  */
 const { afterArrival, isDelayed, ignoreInputWhenDue } = require("./ArriveDelay");
 
 const SPADE_SOUND = 2733;
-const SPADE_RESPAWN_TICKS = 50;
+const SPADE_RESPAWN_TICKS = 77;
 const NO_ROOM = "You haven't got room to hold that.";
 const HAVE_SPADE = "You already have a spade.";
 
@@ -101,7 +103,7 @@ function pickUpSpade(player, object, key) {
 
 module.exports = {
   name: "SceneryTake",
-  description: "Taking small fishing nets, which stay for the next taker, and the spade in Rimmington mine and its other places, which comes back after 30 seconds.",
+  description: "Taking small fishing nets, which stay for the next taker, and the spade in Rimmington mine and its other places, which comes back 77 ticks after it is taken.",
   register(api) {
     core = api.core;
     ignoreInputWhenDue(api);

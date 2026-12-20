@@ -61,7 +61,7 @@ let pendingMessages = [];
 const S = new Proxy({}, { get: (_, key) => server()[key] });
 
 function isAlive(player) {
-  return !!player && S.read.healthRatio(player) > 0 && S.read.online(player) && !S.read.dying(player) && !S.read.teleporting(player);
+  return !!player && S.client.read.healthRatio(player) > 0 && S.client.read.online(player) && !S.client.read.dying(player) && !S.client.read.teleporting(player);
 }
 
 function canChat(player) {
@@ -69,7 +69,7 @@ function canChat(player) {
 }
 
 function hasProtectionPrayer(player) {
-  const active = player ? S.read.overheadPrayers(player) : [];
+  const active = player ? S.client.read.overheadPrayers(player) : [];
   return data().protectionPrayers.some(id => active[id] === true);
 }
 
@@ -88,7 +88,7 @@ function getRandomLine(category, data = {}) {
 
 /** What an opponent fights with, as its weapon shows it: "ranged", "melee", or null for magic. */
 function styleSeen(opponent) {
-  const weapon = String(S.read.weaponInterface(opponent) ?? "");
+  const weapon = String(S.client.read.weaponInterface(opponent) ?? "");
   if (!weapon) return null;
   if (/STAFF|WAND/.test(weapon)) return null;
   if (/BOW|THROWN|CHINCHOMPA|BLOWPIPE|DART|KNIFE|JAVELIN/.test(weapon)) return "ranged";
@@ -97,7 +97,7 @@ function styleSeen(opponent) {
 
 function chatterLinesFor(player) {
   const opponents = fights.get(player).opponents;
-  const opponent = [S.read.target(player), S.read.attacker(player), ...opponents.keys()].find(candidate => {
+  const opponent = [S.client.read.target(player), S.client.read.attacker(player), ...opponents.keys()].find(candidate => {
     const fight = opponents.get(candidate);
     return fight && isFighting(player, fight, Date.now());
   });
@@ -113,7 +113,7 @@ function chanceLine(category) {
 
 function deliverMessage(message, nowMs) {
   const after = message.after;
-  if (after?.sentAt === null && S.read.online(after.player) && S.read.healthRatio(after.player) <= 0) return false;
+  if (after?.sentAt === null && S.client.read.online(after.player) && S.client.read.healthRatio(after.player) <= 0) return false;
   if (after?.sentAt != null && nowMs < after.sentAt + MESSAGE_OFFSET_MS) return false;
   if (message.participants.some(participant => {
     const last = lastMessages.get(participant);
@@ -147,7 +147,7 @@ function processPendingMessages() {
   pendingMessages = pendingMessages.filter(message => {
     const { player, state, opponent, death, kill, protection } = message;
     if (death) {
-      if (!S.read.online(player) || S.read.healthRatio(player) > 0) return false;
+      if (!S.client.read.online(player) || S.client.read.healthRatio(player) > 0) return false;
     } else {
       if (!canChat(player)) return false;
       if (!kill && (fights.get(player) !== state ||
@@ -194,7 +194,7 @@ function beginFight(player, opponent, nowMs) {
 }
 
 function onAttack({ attacker, target }) {
-  if (attacker === target || !attacker || !target || !S.read.isPlayer(attacker) || !S.read.isPlayer(target) ||
+  if (attacker === target || !attacker || !target || !S.client.read.isPlayer(attacker) || !S.client.read.isPlayer(target) ||
       !isAlive(attacker) || !isAlive(target)) return;
   const nowMs = Date.now();
   beginFight(attacker, target, nowMs);
@@ -203,20 +203,20 @@ function onAttack({ attacker, target }) {
 
 function isFighting(player, fight, nowMs) {
   if (!canChat(player) || !isAlive(fight.opponent)) return false;
-  return S.read.target(player) === fight.opponent || S.read.attacker(player) === fight.opponent ||
+  return S.client.read.target(player) === fight.opponent || S.client.read.attacker(player) === fight.opponent ||
     nowMs - fight.lastAttackAt < COMBAT_GRACE_MS;
 }
 
 function fightingBots(player) {
   const nowMs = Date.now();
-  return S.read.nearbyPlayers(player).filter(bot => {
+  return S.client.read.nearbyPlayers(player).filter(bot => {
     const fight = fights.get(bot)?.opponents.get(player);
     return fight && isFighting(bot, fight, nowMs);
   });
 }
 
 function onPrayer({ player, prayerId }) {
-  if (!data().protectionPrayers.includes(prayerId) || S.read.overheadPrayers(player)[prayerId] !== true) return;
+  if (!data().protectionPrayers.includes(prayerId) || S.client.read.overheadPrayers(player)[prayerId] !== true) return;
   for (const bot of fightingBots(player)) {
     if (sayReaction(bot, "prayer", { opponent: player, protection: true })) fights.get(bot).opponents.get(player).openingPrayer = null;
   }

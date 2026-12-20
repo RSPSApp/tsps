@@ -1,8 +1,10 @@
 /**
  * The Curse of the Moon (docs/moons-of-peril.md): stacks in pmoon_boss_condition, gained from the
- * Moon's hits, its specials and standing off the glyph, and wearing off by 2 every 5 ticks (Wiki).
+ * Moon's hits, its specials and standing off the glyph. Only the Eclipse Moon's blinding wears off,
+ * by 2 every 5 ticks (Wiki); the Blue Moon's cold does not (see decay below).
  * - Blue Moon's cold: warnings at 3 and 9; at 18 the player's next attack is cancelled ("Your
- *   joints lock up...") and 16 stacks go (capture: always 18 -> 2).
+ *   joints lock up...") and the cold drops to 2 (rsprox 1693 tick 2703, normal world: 22 -> 2; the
+ *   Wiki says 18 go; Leagues VI and Grid Master take 16 above 18).
  * - Eclipse Moon's blinding: a chance of a glancing attack (max hit -12, -8 during Clones) that
  *   reaches certainty at 100 stacks (Wiki).
  * The Blood Moon's curse is its thirst, which heals it (Attacks.MoonsOfPeril), not a stack.
@@ -41,9 +43,15 @@ function clear(fight) {
   if (fight.condition !== 0) set(fight, 0);
 }
 
-/** 2 every 5 ticks (Wiki), as the captures' condition shows it falling. */
+/**
+ * Blinding: 2 every 5 ticks (Wiki), as the captures' condition shows it falling. The Blue Moon's
+ * cold stays put, following rsprox 1693 (rev 226, normal world) over the Wiki's "slowly degrades
+ * by 2 every 5 ticks" (Moons of Peril/Strategies): it holds 2 for ticks 2703-2772 while the Eclipse
+ * blinding in the same recording falls 2 every 5 ticks (3272, 3277, 3282). 3276 (Grid Master) and
+ * 1104 (Leagues VI) agree, as corroboration only.
+ */
 function decay(fight) {
-  if (fight.condition <= 0) {
+  if (fight.condition <= 0 || !Common.data.curses[curseOf(fight)]?.decays) {
     fight.decayTicks = 0;
     return;
   }
@@ -60,10 +68,10 @@ function decay(fight) {
 function onPlayerHit(fight, hit) {
   const curse = curseOf(fight);
   if (curse === "cold" && fight.condition >= Common.data.curses.cold.lockAt) {
-    const { lockMessage, lockRemoves, lockSpot } = Common.data.curses.cold;
+    const { lockMessage, lockLeaves, lockSpot } = Common.data.curses.cold;
     fight.player.sendMessage(lockMessage);
     fight.player.performGraphic(Common.graphic(lockSpot.id, { height: lockSpot.height }));
-    remove(fight, lockRemoves);
+    set(fight, lockLeaves);
     zero(hit);
     return 0;
   }

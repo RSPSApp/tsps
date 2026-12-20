@@ -39,7 +39,7 @@ function carriesCommand(value, level = 0) {
 
 /** The four groups of an sdk (or a script's view of one), frozen: the only thing a model's tools are looked up in. */
 function toolView(sdk) {
-  return Object.freeze(Object.fromEntries(GROUPS.map((group) => [group, sdk[group]])));
+  return Object.freeze(Object.fromEntries(GROUPS.map((group) => [group, sdk.client?.[group] ?? sdk[group]])));
 }
 
 /** `{ group, method }` when `name` is a method of the view's four groups, else null. */

@@ -3,8 +3,9 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const { CLIENT_READS } = require("../plugins/player-sdk/Reads.PlayerSdk");
 
-test("the world's object sites are a client read (a player looks them up on the wiki)", () => {
-  assert.ok(CLIENT_READS.includes("objectSites"));
+test("the world's object sites are sdk.data.cache (a player looks them up on the wiki), no longer a client read", () => {
+  assert.ok(!CLIENT_READS.includes("objectSites"));
+  assert.ok(require("../plugins/player-sdk/Reads.PlayerSdk").DATA_METHODS.cache.includes("objectSites"));
   assert.ok(!CLIENT_READS.includes("mapIcons") && !CLIENT_READS.includes("mapKinds"));
 });
 

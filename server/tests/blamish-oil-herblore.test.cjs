@@ -39,7 +39,7 @@ function mixer(t, level) {
   inv.setItem(1, new core.Item(I.HARRALANDER_POTION_UNF_, 1));
   const raw = () => p.getSkillManager().skills.experience[core.Skill.HERBLORE.getIndex()];
   const use = async () => { await c.dispatch([{ type: 'inventory_use_on', itemId: I.BLAMISH_SNAIL_SLIME, slot: 0, target: { kind: 'inventory', slot: 1 } }]); c.processTurnPackets(); };
-  return { p, inv, messages, typed, raw, use };
+  return { p, c, inv, messages, typed, raw, use };
 }
 test('at 25 Herblore the oil is made for 80 XP', async (t) => {
   const f = mixer(t, 25);
@@ -47,6 +47,25 @@ test('at 25 Herblore the oil is made for 80 XP', async (t) => {
   await f.use();
   assert.equal(f.inv.getAmount(core.ItemIdentifiers.BLAMISH_OIL), 1, f.messages.join(' | '));
   assert.equal(f.raw() - before, 80);
+  // HeroesQuest-PhoenixGangPt1 (revision 243.1) ticks 276-277: the slime's jar comes back as a sample bottle, and the
+  // line is a filtered (spam) game message.
+  assert.equal(f.inv.getAmount(core.ItemIdentifiers.SAMPLE_BOTTLE), 1);
+  assert.deepEqual(f.typed, [[core.ChatType.SPAM, 'You mix the slime into your potion.']]);
+});
+test('the oil on a fishing rod gives the oily rod, keeps the vial and shows an item box', async (t) => {
+  const f = mixer(t, 25);
+  const I = core.ItemIdentifiers;
+  f.inv.setItem(0, new core.Item(I.BLAMISH_OIL, 1));
+  f.inv.setItem(1, new core.Item(I.FISHING_ROD, 1));
+  await f.c.dispatch([{ type: 'inventory_use_on', itemId: I.BLAMISH_OIL, slot: 0, target: { kind: 'inventory', slot: 1 } }]);
+  f.c.processTurnPackets();
+  // Pt1 ticks 283-284: the item box with the oily rod (its chat line is the box's mesbox line), and the vial back.
+  assert.equal(f.inv.getAmount(I.OILY_FISHING_ROD), 1);
+  assert.equal(f.inv.getAmount(I.VIAL), 1);
+  assert.equal(f.inv.getAmount(I.BLAMISH_OIL), 0);
+  const box = f.p.getDialogueManager().getCurrent();
+  assert.equal(box?.constructor?.name, 'ItemStatementDialogue');
+  assert.equal(box.getText(), 'You rub the oil into the fishing rod.');
 });
 test('at 24 Herblore nothing is used up', async (t) => {
   const f = mixer(t, 24);

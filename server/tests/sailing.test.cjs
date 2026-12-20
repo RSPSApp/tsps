@@ -4139,7 +4139,7 @@ test("Sailing login leaves schematic unlocks to their earned-state owner", () =>
 test("every port comes from the cache, with its buoy, gangplank, landing and mooring", () => {
   const docks = content().docks;
   const byId = (id) => docks.find((dock) => dock.id === id);
-  assert.equal(docks.length, 61, "every row in table 194");
+  assert.equal(docks.length, 62, "every row in table 194");
   // Port Sarim as captured: buoy (3048, 3186), gangplank (3051, 3193), landing one west of it.
   const sarim = byId("port_sarim");
   assert.deepEqual([sarim.portId, sarim.level, sarim.buoy, sarim.gangplank, sarim.landing],
@@ -4165,6 +4165,14 @@ test("every port comes from the cache, with its buoy, gangplank, landing and moo
   assert.deepEqual(dockAtGangplank(lastLight.gangplank), lastLight);
   // Wyrmscraig's two docks: wide gangplanks with the walkway east and the water west.
   assert.deepEqual(["wyrmscraig", "wyrmscraig_cave"].map((id) => [byId(id).portId, byId(id).landing.x - byId(id).gangplank.x]), [[59, 1], [60, 1]]);
+  // The Graveyard (revision 243, row 17362: dock 61, Sailing 65): buoy loc 63924 and mooring loc
+  // 63925 from the map. No capture: the landing is where the Wiki's map of the paths to the
+  // Prison of Ræun starts (2757,3973); the tile the mooring loc's rotation faces is under it.
+  const graveyard = byId("the_graveyard");
+  assert.deepEqual([graveyard.portId, graveyard.selectionDbrow, graveyard.level, graveyard.mooringPoint,
+    graveyard.buoy, graveyard.gangplank, graveyard.landing],
+    [61, 17362, 65, true, { x: 2748, y: 3969, z: 0 }, { x: 2754, y: 3968, z: 0 }, { x: 2757, y: 3973, z: 0 }]);
+  assert.deepEqual(dockAtGangplank(graveyard.gangplank), graveyard);
 });
 
 test("Dock on a port's buoy docks the boat there; Disembark at any port docks it if it wasn't", () => {

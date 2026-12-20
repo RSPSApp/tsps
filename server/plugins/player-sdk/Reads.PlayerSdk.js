@@ -36,26 +36,26 @@ const CLIENT_READS = [
   // the player's own state
   "hitpoints", "level", "experience", "maxLevel", "runEnergy", "running", "runToggled", "frozen",
   "inventory", "itemAmount", "inventorySlot", "inventoryFull", "equipment", "spellbook", "attribute",
-  "bankAmount", "bankItems", "bankBooths", "generalStoreShop", "presetsOpen", "presetsLoadButton",
+  "bankAmount", "bankItems", "bankBooths", "generalStoreShop", "presetsOpen", 
   "autoRetaliate", "membersWorld", "membersArea",
   // combat a client sees
   "target", "attacker", "interacting", "inMulti", "canAttack",
   "weaponInterface", "staffEquipped", "casting", "autocastSpell",   "special", "specialEnergy", "specialActive", "specialStyle", "maxHit",
   "strengthBonus", "attackReach", "attackDelay", "attackReadyIn", "canWear", "canCast", "canPray",
   "prayerActive", "prayersOn", "hasVengeance", "vengeanceReady", "teleblocked", "canTeleport",
-  "worldTag", "inWilderness", "wildernessTile", "wildernessLevel", "wildernessLevelAt", "wildernessHotspots",
+  "worldTag", "inWilderness", "wildernessTile", "wildernessLevel", "wildernessLevelAt", 
   // the map and objects a client sees
-  "tileBlocked", "water", "projectileClear", "movementBlocked", "moving", "animating", "onCooldown",
+  "tileBlocked", "projectileClear", "movementBlocked", "moving", "animating", "onCooldown",
   "findObjects", "objectOnRoute", "nearestIndexedObject", "objectExists", "objectOptions",
   "objectsNamed", "canReachObject", "canReachEntity", "routeExists", "npcsNear", "measure",
   "worldCycle", "inLevelRange",
   // static game data a player looks up (the wiki): where monsters spawn, agility courses, Slayer task monsters
-  "npcClusters", "npcClusterKeys", "agilityCourses", "slayerTaskMonsters",
+  
   // the world map (static: the cache's map icons, placed in the world)
-  "objectSites", "salvageSites",
+  
   // game rules and recipes a player knows
-  "fishingOption", "fishingTool", "itemValue", "cookable", "fireNames", "logIds", "canBurn",
-  "fireTileClear", "smeltingRecipe", "skillMethods", "shops", "drops", "catalogObjectIds", "bestTool", "aboard", "boatAt", "sailingDock", "questComplete",
+  "fishingOption", "cookable", "canBurn",
+  "fireTileClear", "bestTool", "aboard", "boatAt", "questComplete",
   // the script's own: clicks, speech, bookkeeping, log
   // the player's own cooldowns (potion, food, stun): it knows them from its own actions and messages
     "client", "forceChat", "setAttribute", "log",
@@ -83,21 +83,37 @@ const READ_SOURCES = {
     "target", "attacker",
     "busy", "casting", "autocastSpell", "special", "specialStyle", "hasVengeance", "aboard", "boatAt",
   ],
-  static: [
-    "generalStoreShop", "presetsLoadButton", "wildernessHotspots", "npcClusters", "npcClusterKeys", "agilityCourses",
-    "slayerTaskMonsters", "objectSites", "salvageSites", "fishingTool", "itemValue", "fireNames", "logIds",
-    "smeltingRecipe", "skillMethods", "shops", "drops", "catalogObjectIds", "tileBlocked", "water", "nearestIndexedObject", "objectExists", "objectOptions",
-    "objectsNamed", "sailingDock", "bankBooths", "worldTag", "questComplete", "findObjects", "objectOnRoute",
-  ],
+  static: [], // the charter: empty and stays empty. Static facts are sdk.data (DATA_METHODS); a rule over the map or the quests is a query.
+
   rule: [
     "canAttack", "canWear", "canCast", "canPray", "canTeleport", "canBurn", "bestTool", "cookable", "fishingOption", "fireTileClear",
-    "inLevelRange", "routeExists", "canReachObject", "canReachEntity", "projectileClear", "movementBlocked", "maxHit",
+    "inLevelRange", "routeExists", "questComplete", "generalStoreShop", "tileBlocked", "nearestIndexedObject", "objectExists", "objectOptions", "objectsNamed", "bankBooths", "worldTag", "findObjects", "objectOnRoute", "canReachObject", "canReachEntity", "projectileClear", "movementBlocked", "maxHit",
     "strengthBonus", "attackReach", "attackDelay", "attackReadyIn", "membersWorld", "membersArea", "inWilderness", "wildernessTile",
     "wildernessLevel", "wildernessLevelAt", "worldCycle", "measure", "inMulti",
   ],
   own: ["self", "client", "forceChat", "setAttribute", "attribute", "log"],
   server: [],
 };
+
+// STATIC FACTS are not client reads: they are sdk.data, in the bucket that names where they come from (docs/player-sdk.md, "The
+// namespace charter"). `cache`: what the client cache defines. `db`: generated wiki knowledge (osrsreboxed-db). `server`: the last
+// resort, facts only server content knows, exported to committed JSON by scripts/player-sdk-data.cjs; a ceiling that only goes down
+// (tests/player-sdk-data.test.cjs). Each name is also the method of the query engine that answers it.
+const DATA_METHODS = Object.freeze({
+  cache: Object.freeze(["objectSites", "water"]),
+  db: Object.freeze(["drops", "shops", "itemValue"]),
+  server: Object.freeze([
+    "presetsLoadButton", "wildernessHotspots", "agilityCourses", "salvageSites", "sailingDock", "fishingTool", "fireNames", "logIds",
+    "smeltingRecipe", "skillMethods", "catalogObjectIds", "npcClusters", "npcClusterKeys", "slayerTaskMonsters",
+  ]),
+});
+const DATA_NAMES = Object.freeze(Object.values(DATA_METHODS).flat());
+
+/** Client reads that became queries (rules over the map or the quests). They are `sdk.client.queries.<name>`; the old read path is gone. */
+const MOVED_TO_QUERIES = Object.freeze([
+  "generalStoreShop", "tileBlocked", "nearestIndexedObject", "objectExists", "objectOptions", "objectsNamed", "bankBooths",
+  "worldTag", "findObjects", "objectOnRoute",
+]);
 
 const PLAN_READS = [
   "instance",
@@ -194,11 +210,11 @@ function viewOfServer(server) {
 const grouped = new WeakMap();
 
 /**
- * The client reads of `server` in the SDK's groups: `{ read, queries }`, each a frozen object of guarded reads (what a shared
+ * The client reads of `server` in the SDK's groups: `{ read, queries, data }`, each a frozen object of guarded reads (what a shared
  * module's `server()` is outside an SDK: the world's, or a server bot's own). An SDK, which has the groups itself, is returned as it is.
  */
 function groupedViewOf(server) {
-  if (server?.read && server?.queries) return server;
+  if (server?.client?.read && server?.client?.queries) return server;
   let view = grouped.get(server);
   if (!view) {
     const { classify } = require("./Groups.PlayerSdk");
@@ -207,7 +223,7 @@ function groupedViewOf(server) {
       const where = classify(name);
       if (where && groups[where.group]) groups[where.group][where.as] = guarded(server, name, (...args) => server[name](...args));
     }
-    view = Object.freeze({ read: Object.freeze(groups.read), queries: Object.freeze(groups.queries) });
+    view = Object.freeze({ client: Object.freeze({ read: Object.freeze(groups.read), queries: Object.freeze(groups.queries) }), get data() { return require("./DataBuckets.PlayerSdk").dataOf(); } });
     grouped.set(server, view);
   }
   return view;
@@ -227,4 +243,4 @@ function planViewOf(server) {
   return view;
 }
 
-module.exports = { OWN_ONLY, READ_SOURCES, guarded, CLIENT_READS, PLAN_READS, installClientReads, viewOfServer, groupedViewOf, planViewOf };
+module.exports = { DATA_METHODS, DATA_NAMES, MOVED_TO_QUERIES, OWN_ONLY, READ_SOURCES, guarded, CLIENT_READS, PLAN_READS, installClientReads, viewOfServer, groupedViewOf, planViewOf };

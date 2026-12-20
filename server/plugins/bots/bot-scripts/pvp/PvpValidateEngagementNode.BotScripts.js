@@ -7,17 +7,17 @@ const { BOW_INTERFACES, CROSSBOW_INTERFACES, getAmmoId, getPvpCombatSnapshot } =
 
 function attackableMonster(player, npc) {
   const S = server();
-  return npc && !S.read.isPlayer(npc) && S.read.healthRatio(npc) > 0 && PvpEffects.npcOffersAttack(player, npc);
+  return npc && !S.client.read.isPlayer(npc) && S.client.read.healthRatio(npc) > 0 && PvpEffects.npcOffersAttack(player, npc);
 }
 
 function fightMonster(player, npc, state, nowMs) {
   const S = server();
   if (!attackableMonster(player, npc)) return;
   const foe = state.pvp.targetPlayer;
-  if (foe && S.read.target(player) === foe && S.read.online(foe) && S.read.healthRatio(foe) > 0) return;
+  if (foe && S.client.read.target(player) === foe && S.client.read.online(foe) && S.client.read.healthRatio(foe) > 0) return;
 
   // An empty bow can still face its target. Reload or switch before clicking Attack again.
-  const weapon = S.read.weaponInterface(player);
+  const weapon = S.client.read.weaponInterface(player);
   if (getAmmoId(player) <= 0 && (BOW_INTERFACES.has(weapon) || CROSSBOW_INTERFACES.has(weapon))) {
     const choices = getPvpCombatSnapshot(player, state, nowMs).styleCandidatesByType;
     const ammo = choices.get("ranged")?.ammo;
@@ -28,11 +28,11 @@ function fightMonster(player, npc, state, nowMs) {
       PvpEffects.equip(player, melee.weaponId, melee.slot);
     } else {
       // A quest-locked switch can fail. Fight unarmed instead of retrying the same click.
-      S.read.client(player).write.useEquipmentItem(data().slots.weapon);
+      S.client.read.client(player).client.write.useEquipmentItem(data().slots.weapon);
     }
   } else {
     state.pvp.triedBackup = null;
-    if (S.read.target(player) === npc) return;
+    if (S.client.read.target(player) === npc) return;
   }
   PvpEffects.attack(player, npc);
 }
@@ -57,15 +57,15 @@ class PvpValidateEngagementNode {
     if (!player || !pvp || pvp.retreat) return;
     // Bot attacks bypass the player-click reaction hook; defend against the actual attacker.
     const S = server();
-    const attacker = S.read.attacker(player);
-    if (attacker && S.read.isPlayer(attacker) &&
-        (attacker !== pvp.targetPlayer || S.read.target(player) !== attacker) &&
+    const attacker = S.client.read.attacker(player);
+    if (attacker && S.client.read.isPlayer(attacker) &&
+        (attacker !== pvp.targetPlayer || S.client.read.target(player) !== attacker) &&
         this.isValidTarget?.(player, attacker) &&
-        S.queries.canAttack(player, attacker)) {
+        S.client.queries.canAttack(player, attacker)) {
       pvp.targetPlayer = attacker;
-      pvp.targetUsername = S.read.name(attacker);
+      pvp.targetUsername = S.client.read.name(attacker);
       pvp.endsAt = Math.max(pvp.endsAt ?? 0, nowMs + 30_000);
-      if (S.read.target(player) !== attacker) PvpEffects.attack(player, attacker);
+      if (S.client.read.target(player) !== attacker) PvpEffects.attack(player, attacker);
       return;
     }
     fightMonster(player, attacker, state, nowMs);
@@ -100,7 +100,7 @@ class PvpValidateEngagementNode {
     }
 
     const S = server();
-    if (S.read.healthRatio(player) <= 0) {
+    if (S.client.read.healthRatio(player) <= 0) {
       this.setPhase?.(state, this.pvpPhase?.DEAD ?? "dead");
       this.stopPvp?.(player, state, nowMs, "dead");
       return { handled: true, status: "success", target: null };
@@ -131,12 +131,12 @@ class PvpValidateEngagementNode {
       }
     }
 
-    const isMultiEngagement = S.queries.inMulti(player) && S.queries.inMulti(target);
+    const isMultiEngagement = S.client.queries.inMulti(player) && S.client.queries.inMulti(target);
     // Someone else alive and in the world holds the target (attacking, attacked by or following it).
-    const occupies = (other) => !!other && other !== player && S.read.online(other) && S.read.healthRatio(other) > 0;
+    const occupies = (other) => !!other && other !== player && S.client.read.online(other) && S.client.read.healthRatio(other) > 0;
     const hasOtherOccupant =
-      occupies(S.read.target(target)) || occupies(S.read.attacker(target));
-    if (!isMultiEngagement && hasOtherOccupant && !S.queries.canAttack(player, target)) {
+      occupies(S.client.read.target(target)) || occupies(S.client.read.attacker(target));
+    if (!isMultiEngagement && hasOtherOccupant && !S.client.queries.canAttack(player, target)) {
       this.setPhase?.(state, this.pvpPhase?.SEEKING ?? "seeking");
       if (pvpOnly) {
         this.resetSeekingState?.(player, state, nowMs, "target_in_other_combat");

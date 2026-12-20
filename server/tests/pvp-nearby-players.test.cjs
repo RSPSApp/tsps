@@ -85,3 +85,18 @@ test("combat support can keep running when an opponent's spells are private", ()
     bindServer(null);
   }
 });
+
+test("a hybrid without runes keeps its attack turn instead of opening with an impossible freeze", t => {
+  const { PvpFreezeAndKiteNode } = require("../plugins/bots/bot-scripts/pvp/PvpFreezeAndKiteNode.BotScripts");
+  let checked;
+  bindServer({
+    ...fake, frozen: () => false, staffEquipped: player => player === bot,
+    weaponInterface: () => "WHIP", spellbook: () => "normal", autocastSpell: () => null,
+    canCast: (_, spell) => { checked = spell; return false; },
+  });
+  t.after(() => bindServer(null));
+  const node = new PvpFreezeAndKiteNode({ getProfile: () => ({ id: "elite" }) });
+  const result = node.tick({ player: bot, target: human, state: { pvp: {} }, nowMs: 1000 });
+  assert.equal(checked, "Entangle");
+  assert.equal(result.handled, false);
+});

@@ -43,6 +43,20 @@ const WORN_SLOT_IDS = [0, 1, 2, 3, 4, 5, 7, 9, 10]; // the equipment slots a cli
 const BANK_GROUP = 12; // the bank interface (`bankmain` in the cache)
 const EFFECT_VENGEANCE = 157;
 const EFFECT_TELE_BLOCK = 161;
+// The prayer book's unlock varbits (cache names), as PrayerUnlocks sends them: [PrayerData name, varbit, value when unlocked].
+const KNIGHT_WAVES_COMPLETE = 8;
+const UNLOCK_VARBITS = [
+  ["CHIVALRY", 3909, KNIGHT_WAVES_COMPLETE], // kr_knightwaves_state
+  ["PIETY", 3909, KNIGHT_WAVES_COMPLETE], // kr_knightwaves_state
+  ["RIGOUR", 5451], // prayer_rigour_unlocked
+  ["AUGURY", 5452], // prayer_augury_unlocked
+  ["PRESERVE", 5453], // prayer_preserve_unlocked
+];
+// [PrayerHandler slot, varbit, Prayer level]: the scroll upgrades that replace a slot (Wiki: Deadeye 62, Mystic Vigour 63).
+const SLOT_UPGRADE_VARBITS = [
+  ["EAGLE_EYE", 16097, 62], // prayer_deadeye_unlocked
+  ["MYSTIC_MIGHT", 16098, 63], // prayer_mystic_vigour_unlocked
+];
 
 /** A player as a client knows it: only what the SDK built from the packets, anything else throws instead of reaching a server object. */
 function clientPlayer(known) {
@@ -117,7 +131,7 @@ function eventApi() {
 }
 
 // Game events that are plugin hooks rather than custom events: sdk.admin.on's name for each.
-const CORE_EVENTS = Object.freeze({ "player:defeated": "onPlayerDefeated" });
+const CORE_EVENTS = Object.freeze({ "player:defeated": "onPlayerDefeated", "combat:hit-prepare": "onCombatHitPrepare", "player:death-item-drop": "onPlayerDeathItemDrop" });
 
 const plain = (value) => value && typeof value === "object" &&
   (Array.isArray(value) || Object.getPrototypeOf(value) === Object.prototype || Object.getPrototypeOf(value) === null);
@@ -159,8 +173,15 @@ let boundBotWorld = null;
 function bindBotWorld(services) {
   boundBotWorld = services;
 }
+// The SDK's own world, one object while the core and the object index stay the same: the NPC cluster index is cached per world,
+// so a new object on every call rebuilt it from every spawn and every live NPC on every npcClusters query.
+let ownBotWorld = null;
 function botWorld() {
-  return boundBotWorld ?? { core: coreApi(), objectSearch: require("./ObjectIndex.PlayerSdk").objectIndex() };
+  if (boundBotWorld) return boundBotWorld;
+  const core = coreApi();
+  const objectSearch = require("./ObjectIndex.PlayerSdk").objectIndex();
+  if (ownBotWorld?.core !== core || ownBotWorld.objectSearch !== objectSearch) ownBotWorld = { core, objectSearch };
+  return ownBotWorld;
 }
 
 /** A map object as a script sees it: `{ id, x, y, z }`. */
@@ -312,7 +333,7 @@ const NPC_CLUSTER_KINDS = {
     return tools.length ? tools : null;
   },
   generalStoreKeepers: (definition) => (generalStoreKeepers().has(definition?.getId?.()) ? "keeper" : null),
-  // Shopkeepers by the shop they open, lower case ("bob's brilliant axes."): where to find the keeper `read.shops` names.
+  // Shopkeepers by the shop they open, lower case ("bob's brilliant axes."): where to find the keeper `sdk.data.db.shops` names.
   shops: (definition) => shopCatalogue().byKeeper.get(definition?.getId?.()) ?? null,
   // Opponents to train on, keyed by combat level (ducks swim where a bot cannot fight them).
   attackableNames: (definition) => {
@@ -338,6 +359,14 @@ const NPC_CLUSTER_KINDS = {
   options: (definition) => {
     const options = (definition?.getActions?.() ?? []).filter(Boolean).map((option) => String(option).toLowerCase());
     return options.length ? [...new Set(options)] : null;
+  },
+  // Any NPC by its lower-case name and one thing it offers, "name:option" ("guard:pickpocket"): the NPCs of a name that offer it. Several
+  // types share a name and not their options (Lumbridge Castle's Guards have no Pickpocket, Varrock's have; one of the Dig Site's three
+  // Students), so "names" alone sends a player to NPCs that cannot be clicked that way.
+  nameOptions: (definition) => {
+    const name = String(definition?.getName?.() ?? "").toLowerCase();
+    const options = (definition?.getActions?.() ?? []).filter(Boolean).map((option) => `${name}:${String(option).toLowerCase()}`);
+    return name && name !== "null" && options.length ? [...new Set(options)] : null;
   },
   combatLevels: (definition) => {
     const level = definition?.getCombatLevel?.() ?? 0;
@@ -503,6 +532,8 @@ class ClientQueries {
   /**
    * Bot-only: the client SDK a server bot clicks through when its script has none bound (the
    * brain's support turn eating for any routine). Its clicks queue for the bot's turn, as a client's do.
+   * Legacy: only the PvP engine calls it. A new script never does; it uses the `sdk` it is given
+   * (tests/bot-scripts-legacy-side-doors.test.cjs).
    */
   client(handle) {
     const player = ClientQueries.playerOf(handle);
@@ -984,14 +1015,28 @@ class ClientQueries {
   }
 
   /**
-   * Whether the player could switch a prayer (by id) on now: it has Prayer points, the level,
-   * and whatever else the prayer asks (a quest, an unlock, the world's rules).
+   * Whether the player could switch a prayer (by id) on now: it has Prayer points, the Prayer and Defence levels, and the
+   * unlock its slot needs as the prayer book shows it (the Knight Waves, a prayer scroll).
    */
   canPray(handle, prayerId) {
-    const data = this.core.PrayerData.prayerData.get(prayerId);
+    const { PrayerData, PrayerHandler } = this.core;
+    const data = PrayerData.prayerData.get(prayerId);
     if (!data || this.level(handle, "prayer") <= 0) return false;
-    if (this.maxLevel(handle, "prayer") < data.requirement) return false;
-    const defence = data === this.core.PrayerData.CHIVALRY ? 65 : [this.core.PrayerData.PIETY, this.core.PrayerData.RIGOUR, this.core.PrayerData.AUGURY].includes(data) ? 70 : 0;
+    // The unlocks the prayer book greys slots out by: the varbits the server sends this client
+    // (PrayerUnlocks syncUnlocks, which also sends "unlocked" wherever a mode hands them out).
+    // Area and fight bans are left to the game's refusal when the player clicks.
+    const view = this.#clientState(handle);
+    const varbit = (id) => require("./ClientView.PlayerSdk").varbitOf(view.widgets.vars, id);
+    let requirement = data.requirement;
+    if (view) {
+      const locked = UNLOCK_VARBITS.find(([name]) => PrayerData[name] === data);
+      if (locked && varbit(locked[1]) !== (locked[2] ?? 1)) return false;
+      // A read Deadeye / Mystic Vigour scroll turns the Eagle Eye / Mystic Might slot into the upgrade, at its level.
+      const upgrade = SLOT_UPGRADE_VARBITS.find(([slot]) => PrayerHandler[slot] === data.prayerId);
+      if (upgrade && varbit(upgrade[1]) === 1) requirement = upgrade[2];
+    }
+    if (this.maxLevel(handle, "prayer") < requirement) return false;
+    const defence = data === PrayerData.CHIVALRY ? 65 : [PrayerData.PIETY, PrayerData.RIGOUR, PrayerData.AUGURY].includes(data) ? 70 : 0;
     return this.maxLevel(handle, "defence") >= defence;
   }
 
@@ -1441,7 +1486,7 @@ class ClientQueries {
    * `{ id, anchor: { x, y, z }, area: { minX, maxX, minY, maxY, z }, f2p }` each, in file order.
    */
   wildernessHotspots() {
-    return require("../areas/wilderness/Hotspots.Wilderness").wildernessHotspots();
+    return require("./DataServer.PlayerSdk").DataServer.wildernessHotspots();
   }
 
   /** Whether `attacker` may attack `target` now, with the combat style it has set (the game's own check). */
@@ -1530,12 +1575,15 @@ class ClientQueries {
    * Bot-only: calls `handler(payload)` on each of the game's events by that name: its custom events
    * ("combat:attack-started", "prayer:activated", "food:eaten", "player:dying") and "player:defeated"
    * ({ killer, victim }, once a player has died). Players and
-   * NPCs in the payload are handles; the payload is a copy, so the handler only reads it.
+   * NPCs in the payload are handles; the payload is a copy, so the handler only reads it. With `{ live: true }` the handler gets the
+   * game's own payload instead (players and NPCs as the game's objects) and may set the answer an event asks for
+   * ("player-death:allow-loot" `allow`, "player:death-item-drop" `handled`): for the plan engine's rules, never a script's.
    */
-  on(event, handler) {
+  on(event, handler, options = {}) {
+    const wrap = options.live ? (payload) => handler(payload) : (payload) => handler(payloadOf(payload));
     const hook = CORE_EVENTS[event];
-    if (hook) eventApi()[hook]((payload) => handler(payloadOf(payload)));
-    else subscribe()(event, (payload) => handler(payloadOf(payload)));
+    if (hook) eventApi()[hook](wrap);
+    else subscribe()(event, wrap);
   }
 
   /** Bot-only: runs `fn` every `ticks` game ticks, from the next one; returns a function that stops it. */
@@ -1657,7 +1705,8 @@ class ClientQueries {
     const tile = this.location(handle);
     if (!tile) return null;
     const at = locationOf(this.core, tile);
-    return { getLocation: () => at, ...this.#mapActor(handle) };
+    const layer = this.#region(handle);
+    return { getLocation: () => at, ...this.#mapActor(handle), routeFrom: () => ({ x: tile.x, y: tile.y, z: tile.z ?? 0, layer }) };
   }
 
   /** Whether the route finder can get `handle` into clicking reach of another entity (a player or an NPC in view). */
@@ -1668,7 +1717,7 @@ class ClientQueries {
     const npc = this.npcId(other);
     const size = npc >= 0 ? Number(this.core.NpcDefinition.forId(npc)?.getSize?.() ?? 1) : 1;
     const at = locationOf(this.core, tile);
-    return reachCheckers(this.core).entity(source, { getLocation: () => at, getSize: () => size });
+    return reachCheckers(this.core).entity(source, { getLocation: () => at, getSize: () => size, seenAt: { x: tile.x, y: tile.y } });
   }
 
   /**
@@ -1713,7 +1762,7 @@ class ClientQueries {
 
   /**
    * The nearest clusters of an NPC kind's spawns: "fishingSpots" (keyed by the fishing tool they
-   * take), "generalStoreKeepers" (key "keeper") or "combatLevels" (attackable NPCs, keyed by combat level) or "attackableNames" (the same, keyed by lower-case name), or "names" (any NPC, by lower-case name) or "options" (any NPC, by what it offers: "bank", "trade", "pickpocket") or "shops" (shopkeepers, by the lower-case name of the shop they open: `read.shops`). `{ key, x, y, z, count, distance }` each, nearest first.
+   * take), "generalStoreKeepers" (key "keeper") or "combatLevels" (attackable NPCs, keyed by combat level) or "attackableNames" (the same, keyed by lower-case name), or "names" (any NPC, by lower-case name) or "options" (any NPC, by what it offers: "bank", "trade", "pickpocket") or "nameOptions" (any NPC, by its lower-case name and one thing it offers: "guard:pickpocket", the Guards that can be pickpocketed) or "shops" (shopkeepers, by the lower-case name of the shop they open: `sdk.data.db.shops`). `{ key, x, y, z, count, distance }` each, nearest first.
    * An NPC that changes form with a varbit (Thessalia, quest NPCs) is found by every form a player could see, as the client draws it;
    * the fighting kinds ("attackableNames", "combatLevels", "slayerTask") count only the form a fresh account sees (not a quest boss).
    */
@@ -1726,10 +1775,12 @@ class ClientQueries {
 
   /**
    * Where objects with this name are placed, anywhere in the world, as the wiki's map lists them: `{ name, id, x, y, z }` each (and
-   * `distance` with `near`; `quests` on a site the game refuses until those quests are done, such as Doric's anvils). `query`: `name` (the object's name, or a RegExp), `near` ({ x, y, z? }) with `radius`, `limit` (default
+   * `distance` with `near`; `quests` on a site the game refuses until those quests are done, such as Doric's anvils, or Cam Torum's Forge before Perilous Moons). `query`: `name` (the object's name, or a RegExp), `near` ({ x, y, z? }) with `radius`, `limit` (default
    * 50). Static placement (a bank booth, an anvil, a range, an altar); it does not say what is there now. Read live from the world's map.
    * An exact `name` that no clickable loc has also finds locs with no option that a player uses items on (the Cauldron of Thunder);
-   * a RegExp finds clickable ones.
+   * a RegExp finds clickable ones. A multiloc with no name of its own (the Restless Ghost's altar) is listed under its variants' names,
+   * and a site listed by a look other than its default carries `variant: true`: a player may see another there (the Bush-or-Bank-chest
+   * at 3220,3217).
    */
   objectSites(query = {}) {
     return require("./MapIcons.PlayerSdk").objectSites(query);
@@ -1762,16 +1813,7 @@ class ClientQueries {
    * Pyramid) or with an NPC or tile obstacle are left out.
    */
   agilityCourses() {
-    const { COURSES } = require("../skills/agility/courses/Courses.Agility");
-    return COURSES
-      .filter((course) => !course.anyOrder && course.obstacles.every((obstacle) => obstacle.object != null && obstacle.index != null))
-      .map((course) => ({
-        key: course.key,
-        name: course.name,
-        level: Math.max(...course.obstacles.map((obstacle) => Number(obstacle.level) || 1)),
-        obstacles: course.obstacles.map((obstacle) => ({ index: obstacle.index, objects: [obstacle.object].flat() })),
-      }))
-      .sort((a, b) => a.level - b.level);
+    return require("./DataServer.PlayerSdk").DataServer.agilityCourses();
   }
 
   /** Whether the player stands on a boat (its own screen shows the deck). */
@@ -1795,8 +1837,7 @@ class ClientQueries {
 
   /** Where a first boat is moored: The Pandemonium's landing, `{ x, y, z }` (the wiki's map). */
   sailingDock() {
-    const { Sailing } = require("../../src/main/typescript/elvarg/game/content/sailing/Sailing");
-    return { ...(Sailing.getDock("the_pandemonium")?.landing ?? {}) };
+    return require("./DataServer.PlayerSdk").DataServer.sailingDock();
   }
 
   /**
@@ -1805,12 +1846,7 @@ class ClientQueries {
    * is a "Shipwreck" loc with an Inspect option).
    */
   salvageSites() {
-    const { content } = require("../skills/sailing/SailingContent.Sailing");
-    const { salvage } = content();
-    return salvage.sites.flatMap((site) => {
-      const type = salvage.wrecks[site.type];
-      return site.wrecks.map((spot) => ({ x: spot.x, y: spot.y, z: spot.z, name: type?.name ?? "Shipwreck", level: type?.level ?? 1 }));
-    });
+    return require("./DataServer.PlayerSdk").DataServer.salvageSites();
   }
 
 
@@ -1838,7 +1874,7 @@ class ClientQueries {
 
   /** Whether a fishing tool name is one the fishing skill knows. */
   fishingTool(tool) {
-    return !!require("../skills/Fishing.plugin").TOOLS?.[tool];
+    return require("./DataServer.PlayerSdk").DataServer.fishingTool(tool);
   }
 
   /** The first raw food in the inventory the bot may cook on a fire or range: `{ slot, id }`, or null. */
@@ -1854,12 +1890,12 @@ class ClientQueries {
 
   /** The names of fire objects food can be cooked on. */
   fireNames() {
-    return require("../skills/Cooking.plugin").FIRE_OBJECT_NAMES ?? new Set();
+    return require("./DataServer.PlayerSdk").DataServer.fireNames();
   }
 
   /** The logs a fire can be lit with, by item id. */
   logIds() {
-    return (require("../skills/Firemaking.plugin").LIGHTABLE_LOGS ?? []).map((log) => log.itemId);
+    return require("./DataServer.PlayerSdk").DataServer.logIds();
   }
 
   /** Whether the bot may light this log (its Firemaking level, a woodcutting log when `cutOnly`). */
@@ -1886,12 +1922,14 @@ class ClientQueries {
 
   /**
    * The skill catalogue: every way to train a skill TSPS's skill content defines (trees, rocks, fish, logs, food, bars and anvil
-   * products, herbs and potions, bones buried, offered on an altar or worshipped at the Ectofuntus, pickpockets, Agility courses), with
-   * level, XP, tools, inputs, outputs and what to click (SkillMethods.PlayerSdk.js). `{ skill, level }` keeps one skill and what that
-   * level allows.
+   * products, herbs and potions, bones buried, offered on an altar or worshipped at the Ectofuntus, pickpockets, stalls, Agility courses, combat
+   * spells and the spellbook teleports with the runes each cast takes and where a teleport lands), with level, XP, tools, inputs,
+   * outputs and what to click (DataServer.PlayerSdk.js reads the committed skill-methods.json that scripts/player-sdk-data.cjs exports). `{ skill, level }` keeps one skill and what that level allows.
+   * A combat row's `needs` is the Slayer gear its monster asks for (protection, an item to harm it, the attacks that hurt it, a finishing
+   * item: scripts/player-sdk-skill-methods.cjs slayerNeeds), and a Slayer task row's `replacesTasks` whether its master replaces a task.
    */
   skillMethods(query = {}) {
-    return require("./SkillMethods.PlayerSdk").skillMethods(this.core, query);
+    return require("./DataServer.PlayerSdk").DataServer.skillMethods(query);
   }
 
   /**
@@ -1946,19 +1984,20 @@ class ClientQueries {
 
   /** A smelting recipe by bar name ("bronze_bar", "Iron bar") or bar id: `{ barId, name, ingredients: [[itemId, amount]] }`, or null. */
   smeltingRecipe({ bar, barId } = {}) {
-    const recipes = require("../skills/Smithing.plugin").SMELTING_RECIPES ?? [];
-    if (barId) return recipes.find((recipe) => recipe.barId === barId) ?? null;
-    const wanted = String(bar ?? "").replace(/_/g, " ").toLowerCase();
-    return recipes.find((recipe) => String(recipe.name ?? "").toLowerCase() === wanted) ?? null;
+    return require("./DataServer.PlayerSdk").DataServer.smeltingRecipe({ bar, barId });
   }
 
   /** The object ids of a bots' catalog entry (`{ catalog: "tree", tier: "oak" }`, a range, a furnace). */
   catalogObjectIds(spec) {
-    return require("./ObjectCatalog.PlayerSdk").resolveCatalogObjectIds(spec);
+    return require("./DataServer.PlayerSdk").DataServer.catalogObjectIds(spec);
   }
 
-  /** The best tool ("axe", "pickaxe") the bot can use at its level on this world, by item id, or null. */
-  bestTool(handle, kind) {
+  /**
+   * The best tool ("axe", "pickaxe") the bot can use at its level on this world, by item id, or null. Of the tools it holds (worn or
+   * carried); with `{ among: [itemIds] }`, of those instead, held or not: which of the tools it could get (a shop's stock) it could
+   * use, as a player reads the wiki's tool table before buying (a level-36 woodcutter buys an adamant axe, not a bronze one).
+   */
+  bestTool(handle, kind, { among = null } = {}) {
     // What the client has: the tool tables are the game's (wiki) data, the worn and carried items and the skill levels are what
     // the server sent it, members items need a members world (the cache says which items are).
     const table = kind === "axe" ? require("../skills/Woodcutting.plugin").AXES_BEST_FIRST
@@ -1968,7 +2007,8 @@ class ClientQueries {
     const held = new Set([...this.inventory(handle), ...Object.values(this.equipment(handle) ?? {})].filter(Boolean).map((item) => item.id));
     const level = (skill) => this.level(handle, skill);
     const members = this.membersWorld();
-    const useful = (tool) => held.has(tool.id)
+    const pool = Array.isArray(among) ? new Set(among.map(Number)) : held;
+    const useful = (tool) => pool.has(tool.id)
       && level(kind === "axe" ? "woodcutting" : "mining") >= tool.requiredLevel
       && level("agility") >= (tool.requiredAgility ?? 1)
       && level("firemaking") >= (tool.requiredFiremaking ?? 1)
@@ -1985,7 +2025,7 @@ class ClientQueries {
 
   /** The widget id of the presets interface's Load button (what a player clicks to load the preset it picked). */
   presetsLoadButton() {
-    return require("../modes/pvp/Presets.PvpMode").loadButtonUid();
+    return require("./DataServer.PlayerSdk").DataServer.presetsLoadButton();
   }
 
   /** The shop a general store keeper runs, by NPC, or null. */

@@ -20,6 +20,8 @@ const ProspectorOutfit = require("./mining/ProspectorOutfit.Mining");
 const AncientEssence = require("./mining/AncientEssence.Mining");
 const DaeyaltEssence = require("./mining/DaeyaltEssence.Mining");
 const DenseRunestone = require("./mining/DenseRunestone.Mining");
+const InfernalShaleDeposit = require("./mining/InfernalShaleDeposit.Mining");
+const RubiumDeposit = require("./mining/RubiumDeposit.Mining");
 const { pauseForLevelUp, modalPause, actionInterval, actionExperience, giveBonusItem } = require("./SkillActions");
 const SkillingTimer = require("./SkillingTimer");
 
@@ -38,10 +40,18 @@ const RESPAWN_TIMER_COLOUR = 16765184;
 const NO_ORE_MESSAGE = "There is currently no ore available in this rock.";
 // rsprox captures 3139 (rev 232): Mine on a mined-out rock stops the swing and plays this sound.
 const NO_ORE_SOUND = 2661;
+// Mined-out locs by gameval that still offer Mine. The map places rocks3 ("Rocks") mined-out at 18 spots, and
+// limestone_rock_noore ("Pile of rock") is a limestone rock mined out (cache 243): ours, they answer as rocks1 does.
+const EMPTY_ROCK_GAMEVALS = [
+  `${DEPLETED_ROCK_NAME}1`, `${DEPLETED_ROCK_NAME}2`, `${DEPLETED_ROCK_NAME}3`,
+  "punishrocks_no_ore", // the Desert Mining Camp's prison rocks
+  "limestone_rock_noore",
+];
 // Mined-out locs by name that still offer Mine: amethyst's wall, and the ash pile's fossil_ashpile_empty
 // (Ours: no capture clicks an empty ash pile, so it answers as the rocks do).
-const EMPTY_ROCK_GAMEVALS = [`${DEPLETED_ROCK_NAME}1`, `${DEPLETED_ROCK_NAME}2`, "punishrocks_no_ore"]; // the last: the Desert Mining Camp's prison rocks
 const EMPTY_ROCK_NAMES = ["Empty wall", "Wall", "Empty ash pile"];
+// Hooked by name only: its gameval (above) says that this "Pile of rock" is a mined-out rock.
+const EMPTY_LIMESTONE_NAME = "Pile of rock";
 const SWING_MESSAGE = "You swing your pick at the rock.";
 const NO_PICKAXE_MESSAGE = "You need a pickaxe to mine this rock. You do not have a pickaxe which you have the Mining level to use.";
 const MINING_SUCCESS_SOUND = 3600;
@@ -312,6 +322,53 @@ const ROCKS = [
   // Wiki Amethyst crystals (Mod Ash's chart): 2-3 amethyst before the wall empties, 75 s respawn.
   // Recorded (233-234, Leagues): wall swings, "You manage to mine some amethyst.", amethystrock_empty.
   { objectName: "Amethyst crystals", level: 92, xp: 240, oreId: ItemIdentifiers.AMETHYST, petBase: 46350, chance: [-18, 10], gems: true, respawnTicks: 125, yield: { min: 2, max: 3 }, swing: "wall", depletedRock: "amethystrock_empty" },
+  // Wiki Limestone rock (revision 15372447): 10 Mining, 26.5 XP, the gem pre-roll, its chart (low 95, high 350) and the
+  // 741,600 golem base. Each limestone steps the rock down a stage (limestone_rock1 -> 2 -> 3), and the third leaves
+  // limestone_rock_noore ("Pile of rock"). The page's times: "5.4 seconds if fully depleted, 11.4 seconds if two limestones
+  // depleted, 23.4 seconds if one limestone depleted": 9 ticks back whole when mined out, and a rock left with one or two
+  // gone grows back whole 39 or 19 ticks after its last limestone (`stageRegrowTicks`; ours: how the page's times read).
+  // Varrock armour, the Mining cape and the celestial ring add limestone; mining gloves do not. No recording mines it: the
+  // swing and "You manage to mine some limestone." are the other rocks' lines.
+  {
+    objectName: "Limestone rock",
+    level: 10, xp: 26.5, oreId: ItemIdentifiers.LIMESTONE, petBase: 741600,
+    chance: [95, 350], gems: true, respawnTicks: 9,
+    stages: ["limestone_rock1", "limestone_rock2", "limestone_rock3"],
+    depletedRock: "limestone_rock_noore",
+    stageRegrowTicks: { limestone_rock2: 39, limestone_rock3: 19 },
+  },
+  // Wiki Infernal shale deposit (revision 15312931), the Chasm of Fire's two deposits: 78 Mining, one infernal shale a
+  // success, the gem pre-roll, and an XP of 13.2, 19.6, 21.7, 27.5, 30, 32.5, 38.3, 40.4 or 46.8 (1/11 each) or 100 (2/11).
+  // One deposit is minable at a time and the other is its depleted loc, swapping every 4.5-5 minutes
+  // (InfernalShaleDeposit.Mining.js); mining never depletes it. No recording: the chart is an estimate fitted to the page's
+  // "140-200 infernal shale per hour" (6.6% a roll at 78 and 9.4% at 99, a dragon pickaxe rolling ~2,100 times an hour),
+  // and the line is the shale rocks'.
+  {
+    objectName: "Infernal shale deposit",
+    level: 78, xp: 13.2, oreId: ItemIdentifiers.INFERNAL_SHALE,
+    chance: [-9, 23], gems: true, respawnTicks: 0, infinite: true,
+    outcomes: [[13.2, 1], [19.6, 1], [21.7, 1], [27.5, 1], [30, 1], [32.5, 1], [38.3, 1], [40.4, 1], [46.8, 1], [100, 2]].map(([xp, weight]) => (
+      { itemId: ItemIdentifiers.INFERNAL_SHALE, min: 1, max: 1, weight, xp, message: "You manage to mine some infernal shale." }
+    )),
+  },
+  // Wiki Rubium deposit (revision 15370108), the Charred Dungeon's two deposits: 68 Mining, one rubium geode a success with
+  // 10, 16.7, 18.9, 20.8, 26, 32.5, 38.3, 40, 56.8, 80 or 100 XP (equally likely), the gem pre-roll, and Varrock armour 2,
+  // the Mining cape and the celestial ring adding geodes (`enhancers`). "Only one of the two deposits is active at a time;
+  // the moment one depletes, the other replenishes. Once a player starts mining a rock, it lasts between 4 and 5 minutes,
+  // after which the next geode gathered will cause it to deplete": 400-500 ticks of being mined, as calcified rocks count
+  // theirs, then rubiumdeposit1_empty ("Rocks") until the other runs out (`respawnTicks: null`, RubiumDeposit.Mining.js).
+  // No recording: the chart is an estimate fitted to the page's training table with a dragon pickaxe (about 80 geodes an
+  // hour at 76 and 220 at 99 before the extras), and the line follows the recorded barronite and calcified deposit lines
+  // (ours). The rock golem is in its drop table without a rate, so there is no pet roll.
+  {
+    objectName: "Rubium deposit",
+    level: 68, xp: 40, oreId: ItemIdentifiers.RUBIUM_GEODE,
+    chance: [-47, 26], gems: true, respawnTicks: null, enhancers: true,
+    depletionTicks: { min: 400, max: 500 }, depletesOnOre: true,
+    outcomes: [10, 16.7, 18.9, 20.8, 26, 32.5, 38.3, 40, 56.8, 80, 100].map((xp) => (
+      { itemId: ItemIdentifiers.RUBIUM_GEODE, min: 1, max: 1, weight: 1, xp, message: "You manage to mine a rubium geode." }
+    )),
+  },
   // Wiki Daeyalt rocks: 17.5 XP, 28 s respawn. Recorded (226-231): sang wall swings, sound 2998,
   // "You manage to mine some ore." and the face steps down a stage per ore, _01 -> _02 -> _03,
   // then _04 with "This rock face is now empty.". Ore came on every roll: iron's chart is an estimate.
@@ -384,8 +441,19 @@ const ALL_ROCKS = [...ROCKS, ...ORE_VEINS, ...ESSENCE_ROCKS];
 const ROCK_BY_NAME = new Map(ALL_ROCKS.map((rock) => [rock.objectName, rock]));
 let activeSessions;
 const ACTIVE_MINERS = new Set();
-/** player -> consecutive successful rolls on one rock type ("mining:streak"); it outlives a rock running dry, so five gem rocks (one gem each) can add up. */
+/** player -> consecutive successful rolls on one rock type in one mine ("mining:streak"); it outlives a rock running dry, so five gem rocks (one gem each) can add up. */
 const ROLL_STREAKS = new Map();
+const MINE_SPAN = 64;
+
+/**
+ * Two rocks in one mine: within MINE_SPAN tiles, a dungeon tile (y 6400 up) folded onto the surface
+ * above it, so Shilo Village's surface and underground gem rocks are one mine and Lunar Isle's are
+ * another ("Mine 5 gem rocks in a row without failing in Shilo Village").
+ */
+function sameMine(a, b) {
+  const fold = (y) => (y >= 6400 ? y - 6400 : y);
+  return Math.abs(a.x - b.x) <= MINE_SPAN && Math.abs(fold(a.y) - fold(b.y)) <= MINE_SPAN;
+}
 // Ore taken so far from rocks that give several before going (`yield`), by the standing rock.
 const ROCK_YIELDS = new WeakMap();
 // Saves belong to the standing rock and are cleared when it is exhausted. Tracking the
@@ -666,6 +734,30 @@ function nextStageId(rockObject, rock) {
   return stage >= 0 && stage < rock.stages.length - 1 ? CacheDefinitions.getLocId(rock.stages[stage + 1]) : null;
 }
 
+/**
+ * A part-mined staged rock that grows back whole (`stageRegrowTicks`, by the stage's gameval: limestone): the stage
+ * left standing is replaced by the rock's first stage after its ticks, unless it was mined on or out by then. Whoever is
+ * mining it carries on at the whole rock.
+ */
+function regrowLater(stage, rock) {
+  const gameval = pluginApi.core.CacheDefinitions.getLocNames().get(stage.getId());
+  const ticks = rock.stageRegrowTicks?.[gameval];
+  if (!ticks) return;
+  TaskManager.submit(new (class RockRegrowTask extends Task {
+    constructor() {
+      super(ticks);
+    }
+    execute() {
+      this.stop();
+      if (MapObjects.get(stage.getId(), stage.getLocation(), stage.getPrivateArea()) !== stage) return;
+      const whole = replaceRock(stage, pluginApi.core.CacheDefinitions.getLocId(rock.stages[0]));
+      for (const state of activeSessions?.values() ?? []) {
+        if (state.objectId === stage.getId() && state.location.equals(stage.getLocation())) state.objectId = whole.getId();
+      }
+    }
+  })());
+}
+
 /** Depletes the rock unless content keeps it standing ("mining:deplete-rock", a league relic's four ores a rock); true when it went. */
 function depleteRock(player, rockObject, rock, heldByGloves = false, mayPreserve = false) {
   // Preserve existing finite-yield/staged behavior until its relic interaction is established.
@@ -728,6 +820,10 @@ function exhaustRock(rockObject, rock, viewers, whole = rockObject) {
     const { id, delay, radius } = rock.depletionSound;
     pluginApi.core.Sounds.playAreaSound({ soundId: id, delay, radius, x: at.getX(), y: at.getY(), level: at.getZ() });
   }
+  // "mining:rock-exhausted" { rock, depleted, whole }: a rock went. One with `respawnTicks: null` is brought back by its
+  // content (a rubium deposit when the other one goes), so it gets no respawn and no timer.
+  pluginApi.emitCustomEvent("mining:rock-exhausted", { rock: rock.objectName, depleted, whole });
+  if (rock.respawnTicks == null) return depleted;
   const respawnTicks = respawnTicksFor(rockObject, rock);
   TaskManager.submit(new RockRespawnTask(respawnTicks, whole, depleted));
   for (const viewer of viewers) sendRespawnTimer(viewer, depleted, respawnTicks);
@@ -847,13 +943,19 @@ function swing(player, state) {
   player.performAnimation(swingAnimation(state.pickaxe, state.rock));
 }
 
+/** A depletion timer's length: a rock's fixed `depletionTicks`, or one drawn from its `{ min, max }` (rubium deposits). */
+function depletionLength(rock, random = Math.random) {
+  const ticks = rock.depletionTicks;
+  return typeof ticks === "number" ? ticks : ticks.min + Math.floor(random() * (ticks.max - ticks.min + 1));
+}
+
 /**
  * A rock on a depletion timer (barronite) loses a tick on each tick someone mines it; true once it
  * has run out.
  */
 function rockTimerRanOut(rockObject, rock) {
   if (!rock.depletionTicks) return false;
-  const timer = ROCK_TIMERS.get(rockObject) ?? { left: rock.depletionTicks, tick: -1 };
+  const timer = ROCK_TIMERS.get(rockObject) ?? { left: depletionLength(rock), tick: -1 };
   if (timer.tick !== miningTick) {
     timer.tick = miningTick;
     timer.left--;
@@ -1055,10 +1157,12 @@ class MiningTask extends Task {
       pluginApi.emitCustomEvent("mining:attempt", attempt);
       const landed = result ?? (attempt.success ? { outcome: state.rock.outcomes ? rollOutcome(state.rock) : null } : null);
       // "mining:streak" { player, rock, streak }: rolls landed in a row on one rock type, ended by a miss, a
-      // different rock or logging out; a rock running dry does not end it (a league's "Mine 5 gem rocks in a row without failing").
+      // different rock, another mine or logging out; a rock running dry does not end it (a league's "Mine 5 gem
+      // rocks in a row without failing in Shilo Village").
       const run = ROLL_STREAKS.get(player);
-      const streak = landed ? (run?.rock === state.rock.objectName ? run.streak : 0) + 1 : 0;
-      if (landed) ROLL_STREAKS.set(player, { rock: state.rock.objectName, streak });
+      const at = { x: rockObject.getLocation().getX(), y: rockObject.getLocation().getY() };
+      const streak = landed ? (run?.rock === state.rock.objectName && sameMine(run.at, at) ? run.streak : 0) + 1 : 0;
+      if (landed) ROLL_STREAKS.set(player, { rock: state.rock.objectName, streak, at });
       else ROLL_STREAKS.delete(player);
       if (landed) pluginApi.emitCustomEvent("mining:streak", { player, rock: state.rock.objectName, streak });
       if (!landed) continue;
@@ -1115,7 +1219,8 @@ class MiningTask extends Task {
       const petRoll = { player, skill: Skill.MINING, petBase: state.rock.petBase, handled: false };
       pluginApi.emitCustomEvent("pets:skilling-roll", petRoll);
       deliverOre(player, pendingOre);
-      if (kept && !state.rock.outcomes) mineExtraOre(player, state.rock, outcome, extraOreId, after);
+      // A rock with `outcomes` takes no enhancers unless it says so (rubium deposits' geodes).
+      if (kept && (!state.rock.outcomes || state.rock.enhancers)) mineExtraOre(player, state.rock, outcome, extraOreId, after);
       const minedNpcRock = state.npcRock;
       pluginApi.emitCustomEvent("mining:success", { player, skill: Skill.MINING, petBase: state.rock.petBase, itemId: oreId, petRolled: petRoll.handled, amount: kept ? amount : 0, pickaxeId: state.pickaxe?.id ?? null, objectId: state.objectId, location: state.location, momentum: state.rock.momentum !== false });
       // A relic's "You bank the Steel bar ..." after "You manage to mine some iron." (234/03285).
@@ -1145,7 +1250,9 @@ class MiningTask extends Task {
       // A staged rock steps down and the player mines on; a rock with a `yield` may hold more ore.
       const nextStage = nextStageId(rockObject, state.rock);
       if (nextStage != null) {
-        state.objectId = replaceRock(rockObject, nextStage).getId();
+        const stepped = replaceRock(rockObject, nextStage);
+        state.objectId = stepped.getId();
+        regrowLater(stepped, state.rock);
         continue;
       }
       // A saved finite-yield rock has already spent its normal yield; do not draw a
@@ -1375,12 +1482,14 @@ module.exports = {
   PICKAXES_DESC,
   ROCKS,
   ESSENCE_ROCKS,
+  PURE_ESSENCE_LEVEL,
   ORE_VEINS,
   findBestPickaxe,
   FIRST_ROLL_DELAY_TICKS,
   swingAnimation,
   wearsBreathingFilter,
   rollOutcome,
+  sameMine,
   isMiningActive(player) {
     return ACTIVE_MINERS.has(player);
   },
@@ -1408,7 +1517,7 @@ module.exports = {
     api.onCustomEvent("mining:ores-mined", answerOresMined);
     api.onCustomEvent("mining:success", sunstoneMomentum);
     api.onObjectInteraction("Rocks", { Mine: mineDepletedRock });
-    for (const name of EMPTY_ROCK_NAMES) api.onObjectInteraction(name, { Mine: mineDepletedRock });
+    for (const name of [...EMPTY_ROCK_NAMES, EMPTY_LIMESTONE_NAME]) api.onObjectInteraction(name, { Mine: mineDepletedRock });
     api.onObjectInteraction(DEPLETED_VEIN, { Mine: mineDepletedRock });
 
     for (const rock of ALL_ROCKS) {
@@ -1425,6 +1534,8 @@ module.exports = {
     AncientEssence.attach(api);
     DaeyaltEssence.attach(api);
     DenseRunestone.attach(api, { findBestPickaxe, xpMultiplier: ProspectorOutfit.xpMultiplier });
+    InfernalShaleDeposit.attach(api);
+    RubiumDeposit.attach(api);
 
     api.log("registered", {
       rocks: ROCKS.length,

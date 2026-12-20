@@ -10,7 +10,9 @@
  *
  * With Endless Harvest the burnt logs are doubled (two sets burnt, XP for both), and the bars and
  * cooked fish the doubling banks are the processed items (Wiki). It hears `storage:gather` before
- * Endless Harvest does: a log is consumed, ore and fish swap to their product as Hotfoot's do.
+ * Endless Harvest does: a log is consumed, ore and fish swap to their product as Hotfoot's do. A
+ * product with nowhere to go (a full inventory, no container or relic room for it) is not made: the
+ * gather stays raw; what the inventory can't hold at delivery goes on the floor (ours, as Hotfoot's).
  */
 const Common = require("./Common.LeagueRelics");
 
@@ -120,7 +122,7 @@ function gather(request) {
   const id = skill === core.Skill.MINING ? effect.pickaxe : skill === core.Skill.FISHING ? effect.harpoon : null;
   if (id === null || !withTool(player, id) || (skill === core.Skill.FISHING && !harpooning(player, request.tool))) return;
   const result = processed(skill, request.itemId);
-  if (!result) return;
+  if (!result || !Common.processedHasRoom(player, skill, result.itemId, left)) return;
   processing.set(request, request.itemId);
   request.itemId = result.itemId;
   request.product = { skill: result.skill, xp: result.xp };
@@ -136,13 +138,13 @@ function room(request) {
   if (fire.xp > 0) request.room = true;
 }
 
-/** What nobody stored goes to the inventory as the product, in the raw item's place. */
+/** What nobody stored goes to the inventory as the product, in the raw item's place (the floor for what it can't hold). */
 function deliver(request) {
   if (!processing.has(request)) return;
   processing.delete(request);
   const left = request.amount - request.stored;
   if (left <= 0) return;
-  request.player.getInventory().adds(request.itemId, left);
+  Common.deliverProcessed(request.player, request.itemId, left);
   request.stored = request.amount;
 }
 

@@ -146,6 +146,8 @@ export class MovementQueue {
     private clickRunOverride: boolean | null = null;
     /** This turn's interaction click's run choice, until its walk starts; undefined when none. */
     private pendingClickRunOverride: boolean | null | undefined = undefined;
+    /** Scripted cutscene/forced run: steps at run speed without draining energy or reading the run toggle. */
+    private scriptedRun = false;
 
     /**
      * Creates a walking queue for the specified character.
@@ -613,18 +615,19 @@ export class MovementQueue {
             this.beforeStep = { cycle: World.getProcessCycle(), at: this.character.getLocation(),
                 followX: this.followX, followY: this.followY, moving: this.isMoving };
         }
+        if (this.externalMovementUntil > Date.now()) {
+            // A stepWhileHeld step waits here and is taken once the external movement ends.
+            this.isMoving = this.getMobility().canMove();
+            this.movedThisCycle = this.isMoving;
+            if (this.isMoving) this.lastMoveCycle = World.getProcessCycle();
+            return;
+        }
         const heldStep = this.heldStep;
         this.heldStep = null;
         if (heldStep) {
             this.points.clear();
             this.points.push(new Point(this.character.getLocation().transform(heldStep.dx, heldStep.dy),
                 Direction.fromDeltas(heldStep.dx, heldStep.dy)));
-        }
-        if (this.externalMovementUntil > Date.now()) {
-            this.isMoving = this.getMobility().canMove();
-            this.movedThisCycle = this.isMoving;
-            if (this.isMoving) this.lastMoveCycle = World.getProcessCycle();
-            return;
         }
         const ownerLabel = this.ownerLabel();
         if (
@@ -936,6 +939,7 @@ export class MovementQueue {
         // A bot runs out of energy as a player does: running is a player's choice with a player's cost.
         if (this.isRunToggled() && stepsMoved >= 2) {
             this.ranThisCycle = true;
+            if (this.scriptedRun) return;
             player.setRunEnergyUnits(player.getRunEnergyUnits() - MovementQueue.runEnergyDrainUnits(player));
             if (player.getRunEnergyUnits() <= 0) {
                 player.setRunEnergyUnits(0);
@@ -968,8 +972,9 @@ export class MovementQueue {
         this.forceOneStepThroughFreeze = false;
         this.externalMovementUntil = 0;
         this.runOverride = null;
-        // clickRunOverride outlives a reset: interactions reset the queue on every re-path. A
-        // click's walk starts with a reset, which is where its run choice takes over.
+        // clickRunOverride and scriptedRun outlive a reset: interactions reset the queue on every
+        // re-path, and scripted runs reset between legs until cleared with setScriptedRun(false).
+        // A click's walk starts with a reset, which is where its run choice takes over.
         if (this.pendingClickRunOverride !== undefined) {
             this.clickRunOverride = this.pendingClickRunOverride;
             this.pendingClickRunOverride = undefined;
@@ -1292,7 +1297,22 @@ export class MovementQueue {
         this.clickRunOverride = null;
     }
 
+    /**
+     * Forces 2-tile run stepping for a scripted movement sequence without draining run energy,
+     * sending run-energy packets, or being affected by the player's run toggle or 0 run energy.
+     * Survives reset() until cleared with setScriptedRun(false).
+     */
+    public setScriptedRun(enabled: boolean): MovementQueue {
+        this.scriptedRun = enabled;
+        return this;
+    }
+
+    public isScriptedRun(): boolean {
+        return this.scriptedRun;
+    }
+
     public isRunToggled(): boolean {
+        if (this.scriptedRun) return true;
         if (this.character.isPlayer() && (this.character as Player).isWalkOnly?.()) return false;
         return this.character.isPlayer()
             ? this.runOverride ?? this.clickRunOverride ?? (this.character as Player).isRunningReturn()
@@ -1385,6 +1405,10 @@ export class MovementQueue {
     }
 
     public walkToGroundItem(pos: Location, action: () => void) {
+        // On the item already, the op runs now (walkToTile), and it still replaces the player's
+        // interaction as a walk to it does: an attack ends with it (live, a Take spammed on the tile
+        // under the player after one Attack: no swing after the first Take).
+        if (PathFinder.reachedTile(this.player, pos)) this.walkToReset();
         this.walkToTile(pos, action, MovementQueue.reachedGroundItem, { failWhenUnreachable: true });
     }
 
@@ -1664,7 +1688,10 @@ export class MovementQueue {
         allowOverlappingTiles = false,
         // How close the route aims. Defaults to the interaction range; an approach-distance op
         // (a spell) routes toward the target itself and stops once `range` and sight allow it.
-        routeRange = range
+        routeRange = range,
+        // A one-tile reach with the corners in it (PluginNpcRouteEvent.reachDiagonal). The route
+        // still aims at a side tile; only what counts as arrived changes.
+        reachDiagonal = false
     ) {
         let mobility = this.getMobility();
         // Frozen players still interact with what they reach from their tile (see below),
@@ -1707,7 +1734,9 @@ export class MovementQueue {
 
         const reached = () => (allowOverlappingTiles && this.overlapsEntity(entity)) || (
             range <= 1
-                ? PathFinder.reachedEntity(this.player, entity)
+                ? (reachDiagonal
+                    ? PathFinder.reachedEntityWithinTile(this.player, entity)
+                    : PathFinder.reachedEntity(this.player, entity))
                 : targetValid() &&
                   this.player.getLocation().isWithinDistance(entity.getLocation(), range) &&
                   (ignoreProjectileClip || RegionManager.canProjectileAttack(this.player, this.player.getLocation(), entity.getLocation(), entity))
@@ -1963,6 +1992,10 @@ export class MovementQueue {
             ? Math.max(0, Math.floor(routeEvent.operateBeforeMovementApproachDelay ?? 0)) : 0;
         const deferInitialFace = operateBeforeMovementApproachDelay > 0 &&
             routeEvent.deferInitialFaceUntilApproachDelay === true;
+        // Live answers a click made from a distance on the tick the player comes into the loc's
+        // reach (a Scabaras matching plate turns as they step beside it); an operation that does
+        // not ask for it still waits for the following cycle.
+        const operateOnArrival = routeEvent.operateOnArrival === true && !operateBeforeMovement;
         // A frozen player still operates what they reach from where they stand (a ladder, a
         // cave entrance: Wiki, Freeze); anything further is "I can't reach that!" as live.
         // Another lock (a stun) still stops a frozen player.
@@ -2071,7 +2104,9 @@ export class MovementQueue {
                 // this already does. A global delay would make every one of those a tick slower
                 // than OSRS and break tick-based skilling. Ops that move the player get it from
                 // the shared climb (Ladders.plugin.js ladders:climbUp/climbDown) or ObstacleRunner.
-                if (operateBeforeMovement || this.didMoveThisCycle()) return;
+                // An operation that set `operateOnArrival` is instead answered on this tick, the
+                // step into reach (a Scabaras matching plate, as live).
+                if (!operateOnArrival && (operateBeforeMovement || this.didMoveThisCycle())) return;
                 operateReachedObject(task);
                 return;
             }

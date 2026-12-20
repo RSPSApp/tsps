@@ -13,8 +13,8 @@ const GOBLIN_COOK_CHARRED = 4851;
 const EXIT_ATTRIBUTE = "recipe-for-disaster:goblin-cook-scene-exit";
 const SETUP = { quests: { "Recipe for Disaster": 4, "Goblin Diplomacy": "complete" }, inventory: [["Charcoal", 1]] };
 
-async function handCharcoal(t, at, npcId) {
-  const s = await scenario(t, { at, ...SETUP });
+async function handCharcoal(t, at, npcId, setup = SETUP) {
+  const s = await scenario(t, { at, ...setup });
   s.player.setAttribute("recipe-for-disaster:goblin-stage", 10);
   // "You both gather around the cauldron": the step that ends the cook's conversation and starts the scene.
   const action = { player: s.player, npcId, stepId: "fASNA-", handled: false };
@@ -41,9 +41,9 @@ test("the explosion scene runs on the capture's ticks and ends free on the burnt
   assert.ok(s.player.getLocation().getX() > 6400, "the scene plays in a copy of the kitchen");
 
   await s.ticks(54);
-  assert.equal(s.sdk.read.getVarbit(1868), 0, "1868 waits for the cauldron to go up");
+  assert.equal(s.sdk.client.read.getVarbit(1868), 0, "1868 waits for the cauldron to go up");
   await s.ticks(1);
-  assert.equal(s.sdk.read.getVarbit(1868), 2, "100goblin_explosion is 2 at tick 919, 55 ticks in");
+  assert.equal(s.sdk.client.read.getVarbit(1868), 2, "100goblin_explosion is 2 at tick 919, 55 ticks in");
 
   await s.ticks(45);
   assert.deepEqual(said.find(([, text]) => text === "Ah. That'd be Mudknuckles again then."), [663, "Ah. That'd be Mudknuckles again then."],
@@ -70,6 +70,22 @@ test("charcoal handed to the charred cook in the burnt kitchen starts the scene 
   await s.ticks(95);
   assert.deepEqual(tileOf(s.player), [2987, 9871, 0]);
   assert.equal(s.player.getMovementQueue().isMovementBlocked(), false);
+});
+
+test("ground charcoal does for Mudknuckles too (Wiki: Ground charcoal)", async (t) => {
+  // Wiki (Ground charcoal): "It can also be used ... when Mudknuckles asks for charcoal."
+  const ground = { ...SETUP, inventory: [["Ground charcoal", 1]] };
+  const variant = (player) => PluginManager.emitNpcDialogueVariant({
+    player, npcId: GOBLIN_COOK, pages: [{ page: "Recipe for Disaster/Freeing the Goblin generals", variants: [] }],
+  })?.variant;
+  const asked = await scenario(t, { at: [2983, 9909, 0], ...ground });
+  asked.player.setAttribute("recipe-for-disaster:goblin-stage", 10);
+  assert.equal(variant(asked.player), "asking-around-goblin-village-talking-to-the-goblin-cook-again-with-charcoal-in-inventory",
+    "the cook's charcoal conversation opens with ground charcoal carried");
+  const s = await handCharcoal(t, [2983, 9909, 0], GOBLIN_COOK, ground);
+  const { ItemIdentifiers } = s.core;
+  assert.equal(s.player.getInventory().getAmount(ItemIdentifiers.GROUND_CHARCOAL), 0, "the ground charcoal goes");
+  assert.equal(s.player.getAttribute("recipe-for-disaster:goblin-stage"), 15, "the scene started");
 });
 
 test("a save made inside the scene's copy logs in at the burnt kitchen", async (t) => {

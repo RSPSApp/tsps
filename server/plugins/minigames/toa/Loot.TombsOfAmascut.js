@@ -101,6 +101,7 @@ function setLoot(player, loot) {
 /**
  * The loot is opened (the sarcophagus searched, a chest opened): as in OSRS, that is when it
  * reaches the collection log. Each entry is marked, so reopening a part-claimed chest adds nothing.
+ * Returns the `[id, amount]` stacks logged by this call, empty on a reopen.
  */
 function logClaimed(player) {
   const loot = lootOf(player);
@@ -118,6 +119,7 @@ function logClaimed(player) {
     // Loc 44825 ("Sarcophagus") — each entry is marked logged once, so reopens emit nothing while a later unsealUnique still tracks
     Shared.api().emitCustomEvent("loot-tracker:add-loc", { player, locId: 44825, category: 3, items: tracked });
   }
+  return tracked;
 }
 
 function hasLoot(player) {

@@ -9,11 +9,14 @@
  *   the bar's colours, the open script and an optional fade in.
  * - "boss-hud:update" { player, npcId?, current?, maximum?, colours?, force? } - any of them; new
  *   colours are redrawn (the Doom's shield turns the bar blue).
+ * - "boss-hud:reopen" { player } - re-sends the bar's colours and open script while a boss bar
+ *   shows (Sol Heredit's, every fight tick in 243/930008 and 231/911282).
  * - "boss-hud:fade" { player, fadeIn } - fades it in or out and leaves it there.
  * - "boss-hud:hide" { player, fade = true, afterTicks = 4 } - fades it out, then (as captured, 4
  *   ticks later) clears the values and hides it. A show before then cancels it. With no delay the
  *   values clear at once and a fade is left to finish (the Doom's kill, as captured).
- *   Set clearContainer to empty the container when the hide completes.
+ *   Set clearContainer to empty the container when the hide completes. With `npcId` it does
+ *   nothing unless the HUD still shows that npc (a late hide never takes another boss's HUD).
  * - "boss-hud:reset" { player } - hides it and empties its container (the Doom's delve change).
  * - "boss-hud:extra" { player, current, maximum, colours?, hidden? } - the second bar under the
  *   first (rev 241, hpbar_hud_show_extra_bar): the Smorks under Bork, Ocellus' first phase. Live
@@ -131,6 +134,15 @@ function updateHud({ player, npcId, current, maximum, colours, force = false }) 
   }
 }
 
+/** The colours and open script again, as the last show sent them; nothing unless a boss bar shows. */
+function reopenHud({ player }) {
+  if (!player) return;
+  const state = stateOf(player);
+  if (state.mode !== "boss" || state.hiding) return;
+  sendColours(player, state.colours ?? COLOURS);
+  player.getPacketSender().sendInterfaceScript(OPEN_SCRIPT, OPEN_COMPONENTS);
+}
+
 function fadeHud({ player, fadeIn }) {
   if (!player) return;
   player.getPacketSender().sendInterfaceScript(fadeIn ? FADE_IN_SCRIPT : FADE_OUT_SCRIPT, [...FADE_COMPONENTS, fadeIn ? FADE_IN_FROM : FADE_OUT_FROM]);
@@ -152,9 +164,10 @@ function clear(player, hideHp = true) {
   if (hideHp) sender.sendInterfaceDisplayState(HP, true);
 }
 
-function hideHud({ player, fade = true, afterTicks = HIDE_AFTER_TICKS, clearContainer = false }) {
+function hideHud({ player, npcId, fade = true, afterTicks = HIDE_AFTER_TICKS, clearContainer = false }) {
   if (!player) return;
   const state = stateOf(player);
+  if (npcId != null && state.npcId !== npcId) return;
   const generation = ++state.generation;
   state.hiding = true;
   if (fade) fadeHud({ player, fadeIn: false });
@@ -302,6 +315,7 @@ module.exports = {
     bind(api);
     api.onCustomEvent("boss-hud:show", showHud);
     api.onCustomEvent("boss-hud:update", updateHud);
+    api.onCustomEvent("boss-hud:reopen", reopenHud);
     api.onCustomEvent("boss-hud:fade", fadeHud);
     api.onCustomEvent("boss-hud:hide", hideHud);
     api.onCustomEvent("boss-hud:reset", resetHud);

@@ -261,7 +261,8 @@ test("a returning Sid-scene login can Play, finish the real scene and release it
   assert.ok(first instanceof core.NpcDialogue, "the natural area tick reached Sid's first line");
   await click(f, (WELCOME_SCREEN << 16) | 72);
   assert.equal(f.p.getDialogueManager().getCurrent(), first, "Play preserves the scene's current line");
-  for (let i = 0; i < 160 && area.scene; i++) {
+  // The scene ends on its last line, but the exit fade runs on (area.leaving) and frees the player some ticks later.
+  for (let i = 0; i < 160 && (area.scene || area.leaving); i++) {
     if (!(f.p.getDialogueManager().getCurrent() instanceof core.ActionDialogue)) {
       const group = f.p.getPacketSender().getChatboxGroupId();
       await f.c.dispatch([{ type: "dialogue_continue", widgetId: group << 16, childIndex: -1 }]);

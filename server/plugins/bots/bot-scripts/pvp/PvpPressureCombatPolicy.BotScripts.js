@@ -41,8 +41,8 @@ function protectingPrayerFor(combatType) {
 }
 
 function getDistance(player, target) {
-  const playerLoc = player ? server().read.location(player) : null;
-  const targetLoc = target ? server().read.location(target) : null;
+  const playerLoc = player ? server().client.read.location(player) : null;
+  const targetLoc = target ? server().client.read.location(target) : null;
   if (!playerLoc || !targetLoc || playerLoc.z !== targetLoc.z) {
     return 99;
   }
@@ -52,11 +52,11 @@ function getDistance(player, target) {
 function getTargetHpRatio(target) {
   const S = server();
   // The health bar over the target: its fraction of hitpoints left, the only thing a client sees of them.
-  return target ? S.read.healthRatio(target) : 0;
+  return target ? S.client.read.healthRatio(target) : 0;
 }
 
 function isAttackWindowOpen(player) {
-  return !!player && server().queries.attackReadyIn(player, PRESSURE_WINDOW_TICKS);
+  return !!player && server().client.queries.attackReadyIn(player, PRESSURE_WINDOW_TICKS);
 }
 
 function equipInventoryItem(player, slot, itemId) {
@@ -68,7 +68,7 @@ function equipInventoryItem(player, slot, itemId) {
 }
 
 function isLikelyMeleeThreat(target) {
-  const targetWeapon = target ? server().read.weaponInterface(target) : null;
+  const targetWeapon = target ? server().client.read.weaponInterface(target) : null;
   if (!targetWeapon) {
     return false;
   }
@@ -86,7 +86,7 @@ function shouldUseFreeze(player, profile, magicCandidate, pressureContext) {
   if (!magicCandidate || !isVeteranOrEliteProfile(profile)) {
     return false;
   }
-  if (server().read.spellbook(player) !== "normal") {
+  if (!server().client.queries.canCast(player, FREEZE_SPELLS[profile.id])) {
     return false;
   }
   if (!pressureContext?.targetLikelyMeleeThreat) {
@@ -100,7 +100,7 @@ function shouldUseFreeze(player, profile, magicCandidate, pressureContext) {
 
 function buildPressureContext(player, target, state) {
   const S = server();
-  const targetPrayers = target ? S.read.overheadPrayers(target) : [];
+  const targetPrayers = target ? S.client.read.overheadPrayers(target) : [];
   let currentCombatType = null;
   const runtimeSnapshot = state?.pvp?.runtimeCombatSnapshot?.snapshot ?? null;
   if (runtimeSnapshot?.currentCombatType != null) {
@@ -108,7 +108,7 @@ function buildPressureContext(player, target, state) {
   } else {
     currentCombatType = resolveCurrentCombatType(
       player,
-      S.read.weaponInterface(player),
+      S.client.read.weaponInterface(player),
       getWeaponId(player)
     );
   }
@@ -117,7 +117,7 @@ function buildPressureContext(player, target, state) {
     targetHpRatio: getTargetHpRatio(target),
     distance: getDistance(player, target),
     preferredStyle: state?.pvp?.preferredCombatStyle,
-    targetFrozen: !!target && S.read.frozen(target),
+    targetFrozen: !!target && S.client.read.frozen(target),
     targetFreezeImmune: !!target && FreezeMemory.freezeImmune(target),
     targetLikelyMeleeThreat: isLikelyMeleeThreat(target),
     magicPressureAvailable: canUseMagicPressure(player),
@@ -277,7 +277,7 @@ function tryQueuedSpecialAttack(player, target) {
   if (!player || !target) {
     return false;
   }
-  if (!server().read.specialActive(player)) {
+  if (!server().client.read.specialActive(player)) {
     return false;
   }
   PvpEffects.attack(player, target);
@@ -294,12 +294,12 @@ function executePressureStyle(player, target, candidate, state) {
   if (candidate.combatType === "magic") {
     const spell = resolveOffensiveSpell(player);
     if (!spell) return false;
-    if (isStaffInterface(server().read.weaponInterface(player))) {
+    if (isStaffInterface(server().client.read.weaponInterface(player))) {
       PvpEffects.autocast(player, spell);
     }
     PvpEffects.castOn(player, target, spell);
   } else {
-    server().read.client(player).sendAutocastOff();
+    server().client.read.client(player).sendAutocastOff();
     PvpEffects.attack(player, target);
   }
   return true;
@@ -340,7 +340,7 @@ function maybeRunPressureCombatScript(context) {
     return { handled: false, forcedCombatType: null };
   }
 
-  const queuedSpecialHandled = server().queries.measure(
+  const queuedSpecialHandled = server().client.queries.measure(
     "bot.pvp.pressure_script.queued_special",
     () => tryQueuedSpecialAttack(player, target)
   );
@@ -353,7 +353,7 @@ function maybeRunPressureCombatScript(context) {
       handled: true,
       forcedCombatType:
         combatSnapshot?.currentCombatType ??
-        resolveCurrentCombatType(player, server().read.weaponInterface(player), getWeaponId(player)),
+        resolveCurrentCombatType(player, server().client.read.weaponInterface(player), getWeaponId(player)),
     };
   }
 
@@ -367,18 +367,18 @@ function maybeRunPressureCombatScript(context) {
     return { handled: false, forcedCombatType: null };
   }
 
-  const combatSnapshot = server().queries.measure("bot.pvp.pressure_script.snapshot", () =>
+  const combatSnapshot = server().client.queries.measure("bot.pvp.pressure_script.snapshot", () =>
     getPvpCombatSnapshot(player, state, nowMs)
   );
   const candidates = new Map(combatSnapshot?.styleCandidatesByType);
-  const pressureContext = server().queries.measure("bot.pvp.pressure_script.context", () =>
+  const pressureContext = server().client.queries.measure("bot.pvp.pressure_script.context", () =>
     buildPressureContext(player, target, state)
   );
   if (!pressureContext.magicPressureAvailable) candidates.delete("magic");
   if (candidates.size > 1) pressureContext.preferredStyle = "hybrid";
   const meleeFinisher =
     pressureContext.targetHpRatio <= Number(profile.nextHitMeleeFinisherHpRatio ?? 0.45) &&
-    (pressureContext.distance <= MELEE_DISTANCE_TILES || !server().read.frozen(player)) &&
+    (pressureContext.distance <= MELEE_DISTANCE_TILES || !server().client.read.frozen(player)) &&
     pressureContext.targetPrayers[data().protectingPrayer("melee")] !== true
       ? candidates.get("melee")
       : null;
@@ -387,7 +387,7 @@ function maybeRunPressureCombatScript(context) {
     candidates.size < 2 &&
     pressureContext.currentCombatType !== "magic" &&
     pressureContext.preferredStyle !== "hybrid" &&
-    server().queries.measure("bot.pvp.pressure_script.fast_keep_style", () =>
+    server().client.queries.measure("bot.pvp.pressure_script.fast_keep_style", () =>
       isCurrentStyleAlreadyGoodEnough(pressureContext)
     )
   ) {
@@ -400,12 +400,12 @@ function maybeRunPressureCombatScript(context) {
   const magicCandidate = candidates.get("magic") ?? null;
   const switchIntervalMs = ({ novice: 7200, standard: 4800, veteran: 3600, elite: 2400 })[profile.id] ?? 4800;
   const canSwitchStyle = nowMs >= Number(pvp.lastStyleSwitchAt ?? 0) + switchIntervalMs;
-  const shouldFreeze = canSwitchStyle && server().queries.measure("bot.pvp.pressure_script.freeze_check", () =>
+  const shouldFreeze = canSwitchStyle && server().client.queries.measure("bot.pvp.pressure_script.freeze_check", () =>
     shouldUseFreeze(player, profile, magicCandidate, pressureContext)
   );
   if (shouldFreeze) {
     if (
-      server().queries.measure("bot.pvp.pressure_script.freeze_cast", () =>
+      server().client.queries.measure("bot.pvp.pressure_script.freeze_cast", () =>
         maybeEquipCandidate(player, magicCandidate, state)
       )
     ) {
@@ -420,7 +420,7 @@ function maybeRunPressureCombatScript(context) {
     }
   }
 
-  let bestCandidate = server().queries.measure("bot.pvp.pressure_script.choose_candidate", () =>
+  let bestCandidate = server().client.queries.measure("bot.pvp.pressure_script.choose_candidate", () =>
     meleeFinisher ?? chooseBestCandidate(candidates, state, profile, pressureContext)
   );
   const currentCandidate = [...candidates.values()].find((candidate) => candidate.current);
@@ -450,7 +450,7 @@ function maybeRunPressureCombatScript(context) {
     }
   }
   if (
-    !server().queries.measure("bot.pvp.pressure_script.execute_style", () =>
+    !server().client.queries.measure("bot.pvp.pressure_script.execute_style", () =>
       executePressureStyle(player, target, bestCandidate, state)
     )
   ) {

@@ -94,6 +94,7 @@ const wm = new WidgetManager({ getIndex: () => undefined } as any);
 const varcs = new Map<number, number>();
 const varbits = new Map<number, number>();
 const client: any = Object.assign(Object.create(Methods.prototype), {
+    loginState: { hideWorldList: false },
     widgetManager: wm, pendingInterfaceUpdates: new PendingInterfaceUpdates(),
     heldWidgetProperties: new HeldWidgetProperties(), pendingInterfaceOpens: new Map(),
     serverSubInterfaces: new Map(), gameframePaneRedirects: new Map(),

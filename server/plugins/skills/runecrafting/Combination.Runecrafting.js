@@ -25,10 +25,11 @@ const { actionExperience } = require("../SkillActions");
  *
  * Not done: guardian essence recipes; the Aether rune.
  * The Binding necklace's uses are kept per player (Wiki), so Check (Wiki: options "Wear, Check, Destroy", worn
- * "Check") gives the same count on any necklace, in the inventory or worn. No capture or Wiki sentence quotes its
- * lines: they are the ones RuneLite's item charges plugin matched in chat until it read the necklace's varp instead
- * (runelite 9729eaa495, May 2025): Check "You have ([0-9]+|one) charges? left before your Binding necklace
- * disintegrates." and the last use "Your Binding necklace has disintegrated.".
+ * "Check") gives the same count on any necklace, in the inventory or worn. The last use is recorded in purple,
+ * "<col=7f007f>Your Binding necklace has disintegrated.</col>" (rsprox 243/922386, five of five). The Check line is
+ * not in a recording or a Wiki sentence: it is the one RuneLite's item charges plugin matched in chat until it read
+ * the necklace's varp instead (runelite 9729eaa495, May 2025): "You have ([0-9]+|one) charges? left before your
+ * Binding necklace disintegrates."
  * Destroy uses the Wiki item page: "This will destroy your necklace along with any charges on it. Are you sure?"
  * Yes removes that necklace and restores the next one, including one already worn, to 16 uses. Dropping, selling or
  * alching does not.
@@ -132,7 +133,8 @@ function useNecklace(player) {
   equipment.setItem(core.Equipment.AMULET_SLOT, new core.Item(-1, 0));
   equipment.refreshItems();
   player.getUpdateFlag().flag(core.Flag.APPEARANCE);
-  player.sendMessage("Your Binding necklace has disintegrated.");
+  // rsprox 243/922386 (5 of 5): the line is purple.
+  player.sendMessage("<col=7f007f>Your Binding necklace has disintegrated.</col>");
 }
 
 /** Inventory and worn Check: the uses left, shared by every necklace (one is "one charge"). */

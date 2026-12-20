@@ -6,7 +6,6 @@ const Guild = require("./Common.WarriorsGuild");
 
 /** The front door sits on the west edge of the tile outside it. */
 const DOOR = { x: 2877, y: 3546, z: 0 };
-const INSIDE = [2876, 3546];
 const OUTSIDE = [2877, 3546];
 const COMBINED_LEVEL = 130;
 const MAX_LEVEL = 99;
@@ -22,9 +21,9 @@ function guardDoor(request) {
   if (request.handled) return;
   const { player, objectId, location } = request;
   const { ObjectIdentifiers: O } = Guild.core;
+  // Only the closed door has an Open: while it stands open the leaf inside is the actionless 24320.
   if (location?.y !== DOOR.y || location?.z !== DOOR.z
-    || !((objectId === O.DOOR_485 && location.x === DOOR.x)
-      || (objectId === O.DOOR_486 && location.x === INSIDE[0]))) return;
+    || objectId !== O.DOOR_485 || location.x !== DOOR.x) return;
   const entering = player.getLocation().getX() >= OUTSIDE[0];
   if (entering && !qualifies(player)) {
     request.handled = true;

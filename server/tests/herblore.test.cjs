@@ -873,6 +873,24 @@ test("Zahur does not clean a preset grimy herb into a plain one", () => {
   assert.equal(who.inv.count("coins"), 800, "and are not charged for");
 });
 
+test("Zahur does not make an unfinished potion from a preset herb or vial", () => {
+  world.diaries.add("desert:hard");
+  const who = player([["ranarr_weed"], ["ranarr_weed"], ["vial_water"], ["vial_water"], ["coins", 1000]], 1);
+  const items = who.inv.getItems();
+  items[0].setMetaValue(core.Item.PRESET_META, true);
+  items[3].setMetaValue(core.Item.PRESET_META, true);
+  Zahur._test.makeUnfinished({ player: who, npcId: 4753 });
+  assert.equal(who.inv.count("ranarrvial"), 1, "one plain herb with one plain vial makes one");
+  assert.equal(who.inv.count("ranarr_weed"), 1, "the preset herb is kept");
+  assert.equal(who.inv.count("vial_water"), 1, "the preset vial is kept");
+  assert.equal(who.inv.count("coins"), 800, "and is not charged for");
+  const onlyPreset = player([["ranarr_weed"], ["vial_water"], ["coins", 1000]], 1);
+  onlyPreset.inv.getItems().slice(0, 2).forEach((item) => item.setMetaValue(core.Item.PRESET_META, true));
+  Zahur._test.makeUnfinished({ player: onlyPreset, npcId: 4753 });
+  assert.equal(onlyPreset.inv.count("ranarrvial"), 0);
+  assert.equal(onlyPreset.inv.count("coins"), 1000);
+});
+
 test("Zahur's unfinished potions tell the league how many he made (Have Zahur make 1,000 Unfinished Potions)", () => {
   world.diaries.add("desert:hard");
   const made = [];
@@ -1095,9 +1113,18 @@ test("15 swamp tar and a herb make 15 herb tar after 3 ticks, and set the skilli
   use(noPestle, "swamp_tar", "harralander");
   ticks(4);
   assert.equal(noPestle.inv.getAmount(ids.HARRALANDER_TAR), 0, "no pestle and mortar, rsprox 2348 tick 93");
+  assert.match(noPestle.sent.dialogue, new RegExp(`"itemId":${obj("pestle_and_mortar")}\\b`), "the object box shows the pestle and mortar");
+  assert.match(noPestle.sent.dialogue, /"You need a pestle & mortar to mix the herb into the swamp tar\."/);
   const few = player([["swamp_tar", 14], ["guam_leaf"], ["pestle_and_mortar"]]);
   use(few, "swamp_tar", "guam_leaf");
   ticks(4);
   assert.equal(few.inv.getAmount(ids.GUAM_TAR), 0);
   assert.deepEqual(delays, [3], "a refused make does not touch the timer");
+  for (const [used, kept] of [["ground_guam", "guam_leaf"], ["guam_leaf", "ground_guam"]]) {
+    const both = player(swampTar([["guam_leaf"], ["ground_guam"], ["pestle_and_mortar"]]));
+    use(both, used, "swamp_tar");
+    ticks(4);
+    assert.equal(both.inv.getAmount(ids.GUAM_TAR), 15);
+    assert.deepEqual([both.inv.count(used), both.inv.count(kept)], [0, 1], `${used} on the tar spends the ${used}`);
+  }
 });

@@ -44,6 +44,17 @@ const DIALOGUES = require("../../../data/definitions/npc-dialogues.json")["Sol H
 
 const SOL = 12821;
 const CRYSTAL = 12824;
+/** Tiles he may cover in a tick: two, a run (movement steps 2). */
+const RUN_STEPS = 2;
+/** His footprint, in tiles a side. */
+const SIZE = 5;
+/** Ticks from his landing to the first swing. */
+const FIRST_ATTACK_TICKS = 5;
+/**
+ * The landing's freeze. It is registered before his timers tick that tick, so a register of N frees him N-1 ticks
+ * later: 7 puts his first step at landing+6.
+ */
+const LANDING_FREEZE = 7;
 const LANDING = { x: 1823, y: 3108 };
 const PLAYER_START = { x: 1825, y: 3103 };
 const BARRICADE_LOCS = [50753, 50754, 50755, 50756, 50757, 50758];
@@ -108,7 +119,14 @@ const ENRAGED = 5;
  * 2671) drawn at random per tile. The cache's fourth variant (2672, `..._04_melee`) never appears:
  * 0 of about 13,000 live impact sends across R1 and rsprox.net 1150, 1239, 1247 and 4143.
  */
-const AOE = { max: 44, landsAfter: 3, frozen: 4 };
+/**
+ * Ticks he cannot move from the animation. The freeze is registered in his attack, after his timers ticked that tick,
+ * so a register of N frees him on the Nth tick after it (the landing's, registered before, frees him a tick sooner). Replayed
+ * through the real chase against the live captures (the first live run, rsprox.net 3285 and 15 Leagues VI, 46 fights): after a
+ * Shield he moves from the 4th tick, 172 of the 173 ticks the chase would have moved him; after a Spear, 0 of 535
+ * at the 4th and 5th and 213 of 245 at the 6th - the Spear holds him two ticks longer.
+ */
+const AOE = { max: 44, landsAfter: 3, frozen: { spear: 6, shield: 4 } };
 const SPEED = { spear: 7, shield: 6, tripleShort: 12, tripleLong: 12, grapple: 7, transition: 7 };
 /**
  * Capture (the one recorded fight): the gaps between specials, in plain attacks, were
@@ -414,18 +432,26 @@ function land(run) {
    * each of the six rsprox.net captures that lands him (rsprox.net 1150 14765 -> 14770, rsprox.net 1156 9687 -> 9692,
    * rsprox.net 1239 751 -> 756, rsprox.net 1247 741 -> 746, rsprox.net 4119 8603 -> 8608, rsprox.net 4143 647 -> 652), 7 of 7.
    *
-   * A register of N is spent on the tick it is set (the repository ticks the same tick the plugin
-   * registers), so the NPC is free again N-1 ticks later: 6 puts the first telegraph at
-   * landing+5.
+   * That swing is the attack timer below, not this freeze: the freeze only stops him moving (LANDING_FREEZE),
+   * and holds his first step to landing+6.
    */
-  npc.getTimers?.().registers(TimerKey.FREEZE, 6);
-  // Capture (R1: 9 steps in 445 ticks, single tiles as the player strays out of his reach): he
-  // follows like any melee fighter, routed around what stands between them.
+  npc.getTimers?.().registers(TimerKey.FREEZE, LANDING_FREEZE);
+  // Capture (46 fights): the first swing is at landing+5 even with the player already beside him (38 of 46; the
+  // others waited for the player to arrive) - a freeze holds him from moving, not from a swing in reach.
+  npc.getCombat().setAttackDelay(FIRST_ATTACK_TICKS);
+  // Capture (the first live run: 9 moves in 445 ticks as the player strays out of his reach): he follows like any
+  // melee fighter, routed around what stands between them.
   npc.setFlag?.("combat:smart-pathing");
+  // He runs: a move is two tiles when two or more steps are needed to stand beside the player and
+  // one when a single step is (the first live run, landing t4922: 2 runs of 9 moves, t5172 and t5283; rsprox.net 3285: 11 of
+  // 19; 940 of 940 moves over those and 15 Leagues VI captures, the player's tile read a tick
+  // stale). Two steps per tick is what the queue takes of an NPC with movement steps 2, and it
+  // stops when the path ends, so a one-step chase is still one tile.
+  npc.setMovementSteps?.(RUN_STEPS);
   run.solFight = {
     npc, phase: 0, forced: "spear", last: null, second: false, specialCooldown: 0,
     crystals: [], laserCooldown: LASER.minCooldown, enragedSandIn: SAND.enragedEvery, grapple: null,
-    maxHitUntil: -1, triple: null,
+    maxHitUntil: -1, triple: null, queued: null,
     achievements: { onlyAllowedWeapons: true, ran: false, perfectFootwork: true },
   };
   // Capture: the fade clears and busy (12393) and the minimap come back on the landing tick; the
@@ -541,7 +567,7 @@ function aoe(run, fight, style) {
   fight.last = style;
   const npc = fight.npc;
   npc.performAnimation(new Animation(style === "spear" ? ANIM.spear : ANIM.shield));
-  npc.getTimers?.().registers(TimerKey.FREEZE, AOE.frozen);
+  npc.getTimers?.().registers(TimerKey.FREEZE, AOE.frozen[style]);
   const sol = tileOf(npc);
   Shared.later(run, AOE.landsAfter, () => {
     if (run.stage !== "wave" || npc.getHitpoints() <= 0) return;
@@ -730,9 +756,20 @@ function specialFor(fight) {
   return pool.length > 0 ? pick(pool) : null;
 }
 
+/**
+ * Whether the swing he is about to make is a triple. What he swings is drawn the first time it is asked and kept
+ * (`fight.queued`) until he swings, because his movement that tick depends on it.
+ */
+function tripleNext(fight) {
+  if (fight.forced) return fight.forced === "triple";
+  if (!fight.queued) fight.queued = nextAttack(fight);
+  return fight.queued === "triple";
+}
+
 /** The pool he picks from: Spears and Shields, and a forced special once its gap is up. */
 function nextAttack(fight) {
   if (fight.forced) return fight.forced;
+  if (fight.queued) return fight.queued;
   if (fight.specialCooldown <= 0) {
     const special = specialFor(fight);
     if (special) return special;
@@ -747,12 +784,16 @@ function attack(npc) {
   if (phaseDue(fight)) return transition(run, fight);
   const choice = nextAttack(fight);
   fight.forced = null;
+  fight.queued = null;
   if (choice === "spear" || choice === "shield") {
     fight.specialCooldown--;
     return aoe(run, fight, choice);
   }
   fight.specialCooldown = specialCooldown();
+  // A special resets the Spear / Shield alternation (Wiki): the next one is a first again. With that, the variant a Spear or
+  // Shield draws is the one the smoke shows on 639 of 639 recorded Spears and 394 of 394 Shields; without it, 552 and 371.
   fight.second = false;
+  fight.last = null;
   return choice === "triple" ? triple(run, fight) : grapple(run, fight);
 }
 
@@ -772,6 +813,42 @@ function method() {
 
     attackDistance() {
       return 1;
+    }
+
+    /**
+     * His attacks are areas around him, so reach hardly matters to them. Capture (the first live run, rsprox.net 3285 and 15 Leagues
+     * VI): 65 of his 1,169 swings go out with the player under him and 31 with the player off one of his corners (an
+     * open edge is what the engine asks), always on the tick they are due; between swings he steps off or in as usual.
+     * A phase change comes due the same way whatever the distance: 15 of the 212 were said with the player two or
+     * three tiles off.
+     */
+    canAttackInPlace(npc, target) {
+      const fight = fightOf(npc);
+      if (!fight) return false;
+      if (phaseDue(fight)) return true;
+      const sol = tileOf(npc);
+      const at = tileOf(target);
+      const dx = Math.max(sol.x - at.x, 0, at.x - (sol.x + SIZE - 1));
+      const dy = Math.max(sol.y - at.y, 0, at.y - (sol.y + SIZE - 1));
+      return Math.max(dx, dy) <= 1;
+    }
+
+    /**
+     * He arrives on one tick and swings on a later one: 5 of his 1,169 swings share a tick with a step of his, and the
+     * chase's step-and-swing in one tick would have made 30.
+     */
+    canAttackAfterStepping() {
+      return false;
+    }
+
+    /**
+     * The five that do are triples swung from under the player (3 of 4) or off a corner (2 of 2): a triple doesn't hold him
+     * still, so he steps off or in as he would anyway, and swings on that tick as well. A spear, shield or grapple from
+     * there (90 of 90) stands still. From further off the triple waits for his arrival like the rest (rsprox.net 1150 t30145 and t30146).
+     */
+    canMoveWhileAttackingInPlace(npc) {
+      const fight = fightOf(npc);
+      return !!fight && phaseDue(fight) === false && tripleNext(fight);
     }
 
     start(npc) {
@@ -819,6 +896,7 @@ function transition(run, fight) {
   if (fight.phase === ENRAGED) fight.laserCooldown = LASER.enragedCooldown;
   fight.npc.getTimers?.().registers(TimerKey.FREEZE, 5);
   fight.forced = "spear";
+  fight.queued = null;
   // The tiles are drawn around the player where he stands at the beam, not the due tick.
   Shared.later(run, SAND.beamAfter, () => {
     if (run.stage !== "wave" || fight.npc.getHitpoints() <= 0) return;
@@ -902,7 +980,7 @@ function tick(run) {
     fight.npc.setFlag?.("interaction:keep", true);
     fight.npc.setMobileInteraction?.(run.player);
   }
-  Hud.update(run);
+  Hud.tick(run);
   if (fight.phase === ENRAGED && --fight.enragedSandIn <= 0) {
     fight.enragedSandIn = SAND.enragedEvery;
     placeSand(run, Patterns.sandTargets(tileOf(run.player), 1, run.random, (tile) => Hazards.hasSand(run, tile)));
@@ -1032,4 +1110,4 @@ module.exports.cleared = cleared;
 module.exports.method = method;
 module.exports.nextAttack = nextAttack;
 module.exports.SPECIAL_GAP = SPECIAL_GAP;
-module.exports._test = { hurtBySolAttack };
+module.exports._test = { hurtBySolAttack, method, AOE };

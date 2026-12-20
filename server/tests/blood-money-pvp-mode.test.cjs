@@ -91,7 +91,30 @@ test("a PvP world (PvpMode on) still pays its blood money rewards", (t) => {
   assert.ok(killer.messages.includes("You've received 150 blood money for that kill!"), killer.messages.join("|"));
 });
 
-test("bot kills pay no blood money and suppress carried currency even outside the Wilderness", (t) => {
+test("the repeat-kill guard tells apart two bots spawned through Spawn.Bots (the host it keys on is the one Spawn.Bots sets)", (t) => {
+  const { spawnBot } = require("../plugins/bots/Spawn.Bots");
+  const queue = [];
+  const world = Object.create(core, { World: { value: { getPlayerByName: () => null, getAddPlayerQueue: () => queue } } });
+  const spawn = (name) => {
+    const b = spawnBot(world, name, { x: 3093, y: 3560 }, { persistent: false });
+    b.getSession = () => ({ sendClientPacket: () => true, write: () => true });
+    b.isRegistered = () => true;
+    b.sendMessage = () => {};
+    t.after(() => core.TaskManager.cancelTasks(b));
+    return b;
+  };
+  const first = spawn("pinbotone");
+  const second = spawn("pinbottwo");
+  assert.equal(first.getHostAddress(), second.getHostAddress(), "every spawned bot shares one host");
+  const killer = actor(t);
+  defeated({ killer: killer.p, victim: first });
+  defeated({ killer: killer.p, victim: second });
+  assert.equal(killer.p.getAttribute("pvp:killstreak"), 2, "two spawned bots are two targets");
+  defeated({ killer: killer.p, victim: first });
+  assert.equal(killer.p.getAttribute("pvp:killstreak"), 2, "the same spawned bot again is a repeated kill");
+});
+
+test("a bot kill pays blood money, and a bot's carried currency drops to a bot killer like any player's (no bot-vs-bot veto)", (t) => {
   require("./helpers/sdk-core.cjs");
   require("../plugins/bots/Bots.plugin").register(PluginManager.createApi("Bots"));
   const killer = actor(t, { bot: true }).p;
@@ -99,11 +122,11 @@ test("bot kills pay no blood money and suppress carried currency even outside th
   t.mock.method(Presets, "isEnabled", () => true);
   killBot(t, killer);
   defeated({ killer, victim });
-  assert.equal(money(killer), 0);
+  assert.ok(money(killer) > 0, "a bot's kill pays as a player's does: the veto is gone");
   victim.setLocation(new core.Location(3446, 4005, 0));
   for (const id of [core.ItemIdentifiers.COINS, core.ItemIdentifiers.BLOOD_MONEY, core.ItemIdentifiers.SHARK]) {
     const event = { player: victim, killer, item: new core.Item(id, 1), dropEligible: true, handled: false };
     PluginManager.emitPlayerDeathItemDrop(event);
-    assert.equal(event.handled, id !== core.ItemIdentifiers.SHARK);
+    assert.equal(event.handled, false, `item ${id}: the Bots plugin no longer handles currency between bots`);
   }
 });

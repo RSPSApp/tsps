@@ -222,7 +222,7 @@
     {"product":"bowl_chilli+carne","level":11,"ingredients":["bowl_carne","bowl_chilli"],"returns":["bowl_empty"],"timing":[1,1]},
     {"product":"bowl_egg+tomato","level":23,"ingredients":["tomato","bowl_egg_scrambled"]},
     {"product":"bowl_mushroom+onion","level":57,"ingredients":["bowl_mushroom_fried","bowl_onion_fried"],"returns":["bowl_empty"]},
-    {"product":"bowl_tuna+sweetcorn","level":67,"ingredients":["tuna","bowl_sweetcorn"],"tools":["knife"]},
+    {"product":"bowl_tuna+sweetcorn","level":67,"ingredients":["tuna","bowl_sweetcorn"],"tools":["knife"],"wornTools":["fletching_knife"]},
     {"product":"bowl_tuna+sweetcorn","level":67,"ingredients":["bowl_tuna","bowl_sweetcorn"],"returns":["bowl_empty"]},
     {"product":"bowl_tuna+sweetcorn","level":67,"ingredients":["sweetcorn_cooked","bowl_tuna"]},
     {"product":"potato_butter","level":39,"xp":40,"ingredients":["potato_baked","pot_of_butter"],"message":"You add the butter to the potato.","timing":[2,2]},

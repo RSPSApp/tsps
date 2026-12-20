@@ -114,45 +114,64 @@ function keysOf(keyOf, definitions) {
 }
 
 /**
- * The world's cluster index for one grouping, built from its spawns on first
- * use. `keyOf(definition)` returns the group key, or several (a fishing spot with both a
- * cage and a harpoon); null skips the NPC. `cacheKey`
- * names that grouping so each caller's index is built once.
+ * The world's cluster index for one grouping. `keyOf(definition)` returns the group key, or several (a fishing spot with both a
+ * cage and a harpoon); null skips the NPC. `cacheKey` names that grouping.
+ *
+ * The spawn file's entries are static and the costly part (every spawn's keys and forms), so they are worked out once per world
+ * and grouping. NPCs a plugin spawned (a world boss, the Gemstone Crab that moves between mines, event and quest NPCs outside
+ * private areas) come and go, so they are read on every query, their keys kept per NPC type; the index is rebuilt only when that
+ * set differs from the last query's.
  */
 function npcClustersFor(world, cacheKey, keyOf, { forms = "all" } = {}) {
   let byKey = INDEX_BY_WORLD.get(world);
   if (!byKey) {
     INDEX_BY_WORLD.set(world, (byKey = new Map()));
   }
-  const cached = byKey.get(cacheKey);
-  if (cached) {
-    return cached;
-  }
   const { World, WorldDefinition, NpcSpawnDefinition } = world.core;
-  const entries = [];
-  const spawns = NpcSpawnDefinition?.all() ?? [];
-  for (const spawn of spawns) {
-    const at = spawn.getPosition();
-    for (const key of keysFor(world.core, keyOf, spawn.getId(), null, forms)) {
-      entries.push({ key, x: at.getX(), y: at.getY(), z: at.getZ() });
+  let cached = byKey.get(cacheKey);
+  const fresh = !cached;
+  if (!cached) {
+    const spawns = NpcSpawnDefinition?.all() ?? [];
+    const fixed = [];
+    for (const spawn of spawns) {
+      const at = spawn.getPosition();
+      for (const key of keysFor(world.core, keyOf, spawn.getId(), null, forms)) {
+        fixed.push({ key, x: at.getX(), y: at.getY(), z: at.getZ() });
+      }
     }
+    cached = { fixed, spawnFile: spawns.length > 0, keysByType: new Map(), signature: null, index: null };
   }
+  // The plugin-spawned NPCs now, each by its type and spawn tile.
+  const live = [];
   for (const npc of World.getNpcs()) {
-    if (!npc || npc.getPrivateArea?.() || (spawns.length && npc.getSpawnLineage?.()?.owner === "npc-spawns")) {
+    if (!npc || npc.getPrivateArea?.() || (cached.spawnFile && npc.getSpawnLineage?.()?.owner === "npc-spawns")) {
       continue;
     }
     const spawn = npc.getSpawnPosition?.() ?? npc.getLocation();
     const definition = npc.getDefinition?.();
-    for (const key of keysFor(world.core, keyOf, definition?.getId?.() ?? null, definition, forms)) {
-      entries.push({ key, x: spawn.getX(), y: spawn.getY(), z: spawn.getZ() });
+    live.push({ type: definition?.getId?.() ?? null, definition, x: spawn.getX(), y: spawn.getY(), z: spawn.getZ() });
+  }
+  // An empty world (queried before NPCs load) is not kept, so the next query reads the spawn file again.
+  if (fresh && (cached.fixed.length || live.length)) {
+    byKey.set(cacheKey, cached);
+  }
+  const signature = live.map((npc) => `${npc.type}@${npc.x},${npc.y},${npc.z}`).join(";");
+  if (cached.index && cached.signature === signature) {
+    return cached.index;
+  }
+  const entries = [...cached.fixed];
+  for (const npc of live) {
+    let keys = npc.type === null ? null : cached.keysByType.get(npc.type);
+    if (!keys) {
+      keys = keysFor(world.core, keyOf, npc.type, npc.definition, forms);
+      if (npc.type !== null) cached.keysByType.set(npc.type, keys);
+    }
+    for (const key of keys) {
+      entries.push({ key, x: npc.x, y: npc.y, z: npc.z });
     }
   }
   const index = buildNpcClusters(entries, (x, y) => WorldDefinition?.isMembersArea?.(x, y) === true);
-  // ponytail: built once; NPCs spawned after the first query (events) are not indexed.
-  // An empty world (queried before NPCs load) is not cached, so it retries.
-  if (entries.length) {
-    byKey.set(cacheKey, index);
-  }
+  Object.assign(cached, { signature, index });
   return index;
 }
 

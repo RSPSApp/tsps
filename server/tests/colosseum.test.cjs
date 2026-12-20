@@ -1896,15 +1896,22 @@ function hudEvents(player) {
   return hooks.emitted.filter(([name, payload]) => name.startsWith('boss-hud:') && payload.player === player);
 }
 
+/** The boss-hud events one call (usually one tick) emits. */
+function hudEventsDuring(player, action) {
+  const before = hudEvents(player).length;
+  action();
+  return hudEvents(player).slice(before);
+}
+
 test('Sol shows his own health bar two ticks after landing and keeps it on his hitpoints', () => {
   const { player, run, sol } = solRun('SolHud');
   try {
     ticks(1);
-    assert.deepEqual(hudEvents(player), [], '237/1150 ticks 14765–14766: no bar on landing or the next tick');
+    assert.deepEqual(hudEvents(player), [], '243/930008 ticks 4922–4923: no bar on landing or the next tick');
     ticks(1);
     assert.deepEqual(hudEvents(player), [
       ['boss-hud:show', { player, npcId: Sol.SOL, current: 1500, maximum: 1500, fadeIn: false }],
-    ], '237/1150 tick 14767: Sol shows at full health in boss mode');
+    ], '243/930008 tick 4924: Sol shows at full health in boss mode, the open script once on the show tick');
 
     for (const current of [1474, 1468]) {
       sol.setHitpoints(current);
@@ -1913,73 +1920,88 @@ test('Sol shows his own health bar two ticks after landing and keeps it on his h
     assert.deepEqual(hudEvents(player).slice(1), [
       ['boss-hud:update', { player, current: 1474 }],
       ['boss-hud:update', { player, current: 1468 }],
-    ], '237/1150 tick 14777: two hits in one tick each update the bar');
+    ], '237/1150 tick 14777 (Leagues VI, corroboration only): two hits in one tick each update the bar');
 
     sol.setHitpoints(1500);
-    ticks(1);
-    assert.deepEqual(hudEvents(player).at(-1), ['boss-hud:update', { player, current: 1500 }], 'the bar also follows healing');
-    ticks(1);
-    assert.equal(hudEvents(player).length, 4, 'unchanged HP sends no redundant update');
+    assert.deepEqual(hudEventsDuring(player, () => ticks(1)), [
+      ['boss-hud:update', { player, current: 1500 }],
+      ['boss-hud:reopen', { player }],
+    ], 'the bar also follows healing, before the tick\'s re-open');
+    assert.deepEqual(hudEventsDuring(player, () => ticks(1)), [
+      ['boss-hud:reopen', { player }],
+    ], 'unchanged HP sends no redundant update');
   } finally {
     run.end('left');
   }
 });
 
-test('Sol refreshes his health bar after a phase change and keeps it through the end of the fight', () => {
+test('Sol re-opens his health bar every fight tick, refreshes it after a phase change and from the kill-message tick', () => {
   const { player, run, sol } = solRun('SolHudTimings');
-  const fades = () => hudEvents(player).filter(([name]) => name === 'boss-hud:fade').map(([, payload]) => payload.fadeIn);
   const hides = () => hudEvents(player).filter(([name]) => name === 'boss-hud:hide');
+  const reopen = ['boss-hud:reopen', { player }];
+  const fade = ['boss-hud:fade', { player, fadeIn: true }];
   try {
     ticks(2);
-    sol.setHitpoints(1350);
-    Sol.attack(sol); // the transition is his next attack
-    assert.deepEqual(fades(), [], 'the phase line comes first');
-    for (let count = 1; count <= 5; count++) {
-      ticks(1);
-      assert.deepEqual(fades(), Array(count).fill(true), '237/1150 ticks 14798–14802: refresh each tick');
+    for (let tick = 1; tick <= 3; tick++) {
+      assert.deepEqual(hudEventsDuring(player, () => ticks(1)), [reopen],
+        '243/930008 t4925–5357, 231/911282 t10962–11387: colours and 2376 again on every fight tick');
     }
-    ticks(1);
-    assert.equal(fades().length, 5, 'the phase refresh is over');
+    sol.setHitpoints(1350);
+    assert.deepEqual(hudEventsDuring(player, () => Sol.attack(sol)), [], 'the phase line comes first'); // the transition is his next attack
+    assert.deepEqual(hudEventsDuring(player, () => ticks(1)), [['boss-hud:update', { player, current: 1350 }], fade],
+      '243/930008 t4988: a refresh tick re-sends no colours or open script');
+    for (let count = 2; count <= 5; count++) {
+      assert.deepEqual(hudEventsDuring(player, () => ticks(1)), [fade], '243/930008 ticks 4988–4992: refresh after the phase line');
+    }
+    assert.deepEqual(hudEventsDuring(player, () => ticks(1)), [reopen], 'the phase refresh is over and the re-opens resume');
 
     sol.setHitpoints(0);
     sol.registered = false;
-    ticks(1);
+    assert.deepEqual(hudEventsDuring(player, () => ticks(1)), [['boss-hud:update', { player, current: 0 }], fade],
+      '243/930008 t5358, 231/911282 t11388: the refresh starts on the kill-message tick (+0) and the re-opens stop');
     assert.equal(run.stage, 'won');
-    assert.deepEqual(hudEvents(player).at(-1), ['boss-hud:update', { player, current: 0 }], 'zero HP on the kill tick');
     for (let count = 1; count <= 8; count++) {
-      ticks(1);
-      assert.equal(fades().length, 5 + count, '237/1150 ticks 14992–14999: refresh after the kill');
+      assert.deepEqual(hudEventsDuring(player, () => ticks(1)), [fade], '243/930008 t5359–5366: refresh through kill +8');
     }
-    ticks(4);
-    assert.equal(fades().length, 13, 'no more refreshes');
+    assert.deepEqual(hudEventsDuring(player, () => ticks(4)), [], 'no more refreshes or re-opens');
     assert.deepEqual(hides(), [], 'no fade-out by kill +12');
     ticks(1);
     assert.deepEqual(hides(), [
       ['boss-hud:hide', { player, clearContainer: true }],
-    ], '237/1150 ticks 15004 and 15008: fade at +13 and empty the container when the bar clears');
+    ], '243/930008 t5371 and t5375: fade at +13 and empty the container when the bar clears');
   } finally {
     run.end('left');
   }
 });
 
-test('Sol drops the health bar on player death and never opens it after a player leaves', () => {
+test('Sol drops the health bar on player death and the arena exit always empties its container', () => {
+  const reset = (player) => ['boss-hud:reset', { player }];
   const { player, run } = solRun('SolHudDeath');
   try {
     ticks(2);
     assert.equal(hudEvents(player).at(-1)?.[0], 'boss-hud:show', 'the player has a bar to hide');
     Arena.dyingInRun({ player });
     assert.deepEqual(hudEvents(player).at(-1), ['boss-hud:hide', { player, fade: false, afterTicks: 0 }]);
-    run.end('death');
+    ticks(1);
+    assert.equal(hudEvents(player).at(-1)?.[0], 'boss-hud:hide', 'a dying player gets no re-open');
+    assert.deepEqual(hudEventsDuring(player, () => run.end('death')), [reset(player)],
+      '231/911282 t3791 and t7285: the death\'s teleport tick hides hp and runs 2249 on the container');
     ticks(17);
-    assert.equal(hudEvents(player).length, 2, 'clearing the run does not hide the bar a second time');
+    assert.equal(hudEvents(player).filter(([name]) => name === 'boss-hud:hide').length, 1, 'clearing the run does not hide the bar a second time');
   } finally {
     run.end('left');
   }
 
   const early = solRun('SolHudEarlyLeave');
-  early.run.end('teleported');
+  assert.deepEqual(hudEventsDuring(early.player, () => early.run.end('teleported')), [reset(early.player)],
+    'the container is emptied on the way out even with no bar showing');
   ticks(2);
-  assert.deepEqual(hudEvents(early.player), [], 'a delayed show cannot survive the end of the run');
+  assert.deepEqual(hudEvents(early.player), [reset(early.player)], 'a delayed show cannot survive the end of the run');
+
+  const left = solRun('SolHudLeave');
+  assert.deepEqual(hudEventsDuring(left.player, () => left.run.end('left')), [reset(left.player)], '243/930008 t5403: on the confirm tick');
+  assert.deepEqual(hudEventsDuring(left.player, () => ticks(1)), []);
+  assert.deepEqual(hudEventsDuring(left.player, () => ticks(1)), [reset(left.player)], '243/930008 t5405: and again on the teleport tick');
 });
 
 test("Sol's weapon and footwork achievements track attacks and actual run steps", () => {
@@ -2187,6 +2209,56 @@ test('Volatility delays the chest and Solarflare and leaves Sol’s gib for thre
   assert.equal(gib.isRegistered(), false, '237/1150 t15003: gib removed at +12');
 });
 
+test('Volatility keeps the Solarflare orbs walking after Sol’s kill until the chest tick, harmlessly', (t) => {
+  // 231/911282 (normal world, Solarflare I + Volatility I): the orbs reach their corners at t11385,
+  // Sol dies at t11388, the four orbs crawl on t11392/11394/11396/11398 (kill +4/+6/+8/+10) and are
+  // deleted with the chest at t11399 (+11).
+  const { player, run, sol } = solRun('Flare walker');
+  t.after(() => run.end('left'));
+  run.modifiers.add(Modifiers.byId('volatility').key);
+  run.modifiers.add(Modifiers.byId('solarflare').key);
+  const core = PluginManager.getCoreApi();
+  const routed = [];
+  const originalRoute = core.PathFinder.calculateWalkRoute;
+  core.PathFinder.calculateWalkRoute = (npc, x, y) => routed.push([npc, x, y]);
+  t.after(() => { core.PathFinder.calculateWalkRoute = originalRoute; });
+  Hazards.waveStarted(run);
+  const orbs = run.solarflare.orbs;
+  assert.equal(orbs.length, 4);
+  // As live: every orb arrived on a corner three ticks before the kill, so its hold ends at kill +4.
+  const killTick = run.waveTicks + 1;
+  for (const orb of orbs) orb.nextStep = killTick + 4;
+  sol.hp = 0;
+  sol.registered = false;
+  run.tick();
+  assert.equal(run.stage, 'won');
+  const damageBefore = player.damage.length;
+  const home = player.location;
+  const moves = [];
+  for (let after = 1; after <= 11; after++) {
+    const before = routed.length;
+    ticks(1);
+    if (routed.length > before) moves.push([after, routed.length - before]);
+    if (after === 4) {
+      // Put the player on the first orb's new tile: it rests there at +5 and steps off at +6, which
+      // would burn during a wave; after the kill it does not (the recording shows neither way).
+      const tile = orbs[0].path[orbs[0].index];
+      orbs[0].npc.location = new Location(tile.x, tile.y, 0);
+      player.location = new Location(tile.x, tile.y, 0);
+    }
+    if (after === 7) {
+      // Back where they stood before Sol's explosion at +9, which is not what this test is about.
+      assert.equal(player.damage.length, damageBefore, 'no damage after the kill (main\u2019s solarflareHit also drops it outside the wave; the prayer drain test covers harmless)');
+      player.location = home;
+    }
+    if (after < 11) assert.ok(orbs.every(({ npc }) => npc.isRegistered()), `the orbs are still out at +${after}`);
+  }
+  assert.deepEqual(moves, [[4, 4], [6, 4], [8, 4], [10, 4]],
+    '231/911282 t11392-t11398: all four orbs crawl at kill +4, +6, +8 and +10');
+  assert.equal(run.chest?.getId(), 50741, 'chest at +11');
+  assert.ok(orbs.every(({ npc }) => !npc.isRegistered()), '231/911282 t11399: all four orbs go with the chest');
+});
+
 test('leaving a run cancels Sol’s gib while its spawn is still queued', (t) => {
   const { run, sol } = solRun('Queued gib');
   const api = Shared.api();
@@ -2342,29 +2414,33 @@ test('a Special is forced once its 2-8 attack gap is up, from the pool the phase
   for (let i = 0; i < 50; i++) assert.equal(Sol.nextAttack(fight), 'triple', 'phase 1 has only the triple');
 });
 
-test("his first telegraph comes five ticks after he lands, not four", (t) => {
+test("his first telegraph comes five ticks after he lands, not four, and his first step six", (t) => {
   // Capture: R1 4922 -> 4927, and the first Sol fight of each of the six rsprox.net captures that
   // lands him (rsprox.net 1150 14765 -> 14770, rsprox.net 1156 9687 -> 9692, rsprox.net 1239 751 -> 756, rsprox.net 1247 741 -> 746, rsprox.net 4119
-  // 8603 -> 8608, rsprox.net 4143 647 -> 652): landing + 5, 7 of 7.
+  // 8603 -> 8608, rsprox.net 4143 647 -> 652): landing + 5, 7 of 7 - 38 of the 46 fights replayed, the rest waiting
+  // for the player to arrive. His first step is at landing+6 when he has to take one (6 of 6 that did before a late
+  // first swing).
   //
-  // On the wire the count and the tick are one apart: a register of N is spent on the tick it is
-  // set, so a register of 6 puts the first telegraph at landing+5. The harness has no
-  // engine combat step for him (see engineNpcCombat), so what it pins is the number and the
-  // relation, not a simulated swing.
+  // The swing is the attack timer, not the freeze: a freeze keeps him from moving, and a swing in reach is not a move
+  // (the replay found it going out at +4 when the player was already beside him). A register of N is spent on the
+  // tick it is set, so a register of 7 frees him on the 6th tick after it. The harness has no engine combat step for
+  // him (see engineNpcCombat), so what it pins is the two numbers, not a simulated swing.
   const { TimerKey } = PluginManager.getCoreApi();
   const { run, sol } = solRun('SolFirstAttack');
   t.after(() => run.end('left'));
+  assert.equal(sol.delay, 5, 'the first swing at landing+5');
   const freeze = sol.timers.get(TimerKey.FREEZE);
-  assert.equal(freeze - 1, 5, `the first telegraph at landing+5, got landing+${freeze - 1}`);
+  assert.equal(freeze - 1, 6, `the first step at landing+6, got landing+${freeze - 1}`);
 });
 
-test('Sol freezes five ticks on landing, follows the player, faces the player, and the spear lands at +3', (t) => {
+test('Sol is held on landing, follows the player, faces the player, and the spear lands at +3', (t) => {
   const { TimerKey } = PluginManager.getCoreApi();
   const { run, fight, sol, player } = solRun('SolTiming');
   t.after(() => run.end('left'));
-  assert.equal(sol.timers.get(TimerKey.FREEZE), 6, 'R1 4927: the freeze leaves him free at landing+5');
+  assert.equal(sol.timers.get(TimerKey.FREEZE), 7, 'he cannot step before landing+6 (6 of 6 first steps), his first swing being the attack timer');
   assert.ok(sol.flags.has('combat:smart-pathing'),
-    'capture: he follows the player out of reach (9 steps in 445 ticks), routed like any melee fighter');
+    'capture: he follows the player out of reach (9 moves in 445 ticks), routed like any melee fighter');
+  assert.equal(sol.steps, 2, 'and runs: the first live run, t5172 and t5283, are two tiles in a tick, and 940 of 940 moves in 17 recordings follow it');
   Sol.tick(run);
   assert.equal(sol.interaction, player, 'he faces the player every tick (R1: 126 facing blocks)');
   assert.ok(sol.flags.has('interaction:keep'), 'with the interaction kept, so the dedup keeps sending it');
@@ -4357,6 +4433,33 @@ test('tier III turns the protection prayer off on the step-off tick, with its li
     assert.equal(player.damage.length, 0, 'the hit is a tick behind the prayer going off');
     ticks(1);
     assert.equal(player.damage.length, 1);
+  } finally {
+    PrayerHandler.deactivatePrayer = real;
+  }
+});
+
+test('tier III: an orb kept after Sol\u2019s kill steps off the player without turning the protection prayer off', (t) => {
+  // 231/911282 shows the kept orbs crawling after the kill but never on the player; ours keeps them harmless,
+  // and the tier III prayer drain is the one step-off effect with no stage guard of its own.
+  const { PrayerHandler } = PluginManager.getCoreApi();
+  const { player, run } = runWith({ solarflare: 3 });
+  t.after(() => run.end('left'));
+  run.timer?.stop?.();
+  Hazards.waveStarted(run);
+  const orb = run.solarflare.orbs[0];
+  const turned = [];
+  const real = PrayerHandler.deactivatePrayer;
+  PrayerHandler.deactivatePrayer = (victim, id, audible) => { turned.push([id, audible]); victim.prayers[id] = false; };
+  try {
+    player.prayers[PrayerHandler.PROTECT_FROM_MELEE] = true;
+    orb.npc.location = new Location(1820, 3110, 0);
+    player.location = new Location(1820, 3110, 0);
+    run.waveTicks = 1;
+    run.stage = 'won';
+    Hazards.tendKeptSolarflare(run);
+    assert.deepEqual(turned, [], 'the protection prayer stays on');
+    assert.equal(player.prayers[PrayerHandler.PROTECT_FROM_MELEE], true);
+    assert.equal(player.messages.includes('@mes_hl_red@The Solar Flare disables your protection prayer!</col>'), false);
   } finally {
     PrayerHandler.deactivatePrayer = real;
   }

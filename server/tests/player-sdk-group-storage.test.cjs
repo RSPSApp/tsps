@@ -18,7 +18,7 @@ const { Misc } = require("../dist/util/Misc");
 const { scenario } = require("./helpers/scenario.cjs");
 
 const VARROCK_WEST_BANK = [3185, 3436, 0];
-const held = (bot, name) => bot.sdk.read.getInventory().filter((item) => item.name === name).reduce((sum, item) => sum + item.count, 0);
+const held = (bot, name) => bot.sdk.client.read.getInventory().filter((item) => item.name === name).reduce((sum, item) => sum + item.count, 0);
 
 test("a Group Ironman opens the storage from the bank, deposits, saves, sees it stored, and withdraws", async (t) => {
   const bot = await scenario(t, { at: VARROCK_WEST_BANK, inventory: [["Coins", 100], ["Logs", 5]] });
@@ -28,17 +28,17 @@ test("a Group Ironman opens the storage from the bank, deposits, saves, sees it 
   Groups.create("main", name, 1, true);
   Groups.setPresent("main", name, true);
   const run = await bot.run(async (sdk) => {
-    const bank = await sdk.actions.openBank();
-    const opened = await sdk.actions.openGroupStorage();
-    const before = sdk.queries.getGroupStorage();
-    const logs = await sdk.actions.depositToGroupStorage("Logs");
-    const coins = await sdk.actions.depositToGroupStorage("Coins", 10);
-    const saved = await sdk.actions.saveGroupStorage();
-    await sdk.actions.waitForTicks(1);
-    const stored = sdk.queries.getGroupStorage();
-    const back = await sdk.actions.withdrawFromGroupStorage("Logs", 1);
-    await sdk.actions.saveGroupStorage(); // moves are kept only by Save
-    await sdk.actions.waitForTicks(1);
+    const bank = await sdk.client.actions.openBank();
+    const opened = await sdk.client.actions.openGroupStorage();
+    const before = sdk.client.queries.getGroupStorage();
+    const logs = await sdk.client.actions.depositToGroupStorage("Logs");
+    const coins = await sdk.client.actions.depositToGroupStorage("Coins", 10);
+    const saved = await sdk.client.actions.saveGroupStorage();
+    await sdk.client.actions.waitForTicks(1);
+    const stored = sdk.client.queries.getGroupStorage();
+    const back = await sdk.client.actions.withdrawFromGroupStorage("Logs", 1);
+    await sdk.client.actions.saveGroupStorage(); // moves are kept only by Save
+    await sdk.client.actions.waitForTicks(1);
     return { bank, opened, before, logs, coins, saved, stored, back };
   }, { maxTicks: 80 });
   assert.equal(run.error ?? null, null, run.why);
@@ -56,7 +56,7 @@ test("a Group Ironman opens the storage from the bank, deposits, saves, sees it 
 test("not open, or not in a group: the calls say so", async (t) => {
   const bot = await scenario(t, { at: VARROCK_WEST_BANK, inventory: [["Logs", 1]] });
   const run = await bot.run(async (sdk) => ({
-    closed: await sdk.actions.openGroupStorage(), view: sdk.queries.getGroupStorage(), deposit: await sdk.actions.depositToGroupStorage("Logs"),
+    closed: await sdk.client.actions.openGroupStorage(), view: sdk.client.queries.getGroupStorage(), deposit: await sdk.client.actions.depositToGroupStorage("Logs"),
   }), { maxTicks: 20 });
   assert.equal(run.result.closed.reason, "bank_closed");
   assert.equal(run.result.view, null);

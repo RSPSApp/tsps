@@ -13,7 +13,7 @@
  * The Stalker Den is an instance copy while the quest needs it (once for the boys, once for Antos)
  * and the real dungeon after completion.
  *
- * The strange creatures' bleed (a custodian stalker mechanic) is not played.
+ * The strange creatures' spore stomp and bleed are handled by CustodianStalkers.plugin.js.
  *
  * Two places handle the page as dumped before osrsreboxed-db corrected it: the bartender's repeat
  * and the end of the longbow hand-in, whose "above" and "below" jumps led nowhere.
@@ -216,7 +216,7 @@ module.exports = function registerShadowsOfCustodiaQuest(api) {
   const hasFlag = (player, bit) => (flags(player) & bit) !== 0;
   const bowsMade = (player) => Number(player.getAttribute(BOWS_ATTRIBUTE)) || 0;
   const stageOf = (player) => quest.getStage(player);
-  const isQuestEvent = (event) => (!event.playing || event.playing.page === PAGE)
+  const isQuestEvent = (event) => event.playing?.page === PAGE
     && (!Array.isArray(event.pages) || event.pages.some((page) => page?.page === PAGE));
 
   function setFlag(player, bit) {

@@ -24,6 +24,8 @@ passes every plan request to sdk.plan.
 
 ## The hard rules
 
+Namespaces, for orientation: a script gets `sdk.client` + `sdk.data` (+ `sdk.llm` when granted); a plan gets `sdk.plan` + `sdk.data`; there are no top-level `sdk.read|queries|write|actions` aliases ([charter](../player-sdk.md#the-namespace-charter)).
+
 1. **Deployment lives only in plans and sdk.plan.** A plan (its data and its trigger) says who runs
    what, where and when; sdk.plan carries it out. A content plugin (a minigame, a quest, a skill)
    never logs bots in, runs a plan, prompts a player about bots, sets players up for bots
@@ -74,7 +76,8 @@ runtime refusal), `tests/minigame-bot-scripts.test.cjs` (the minigames know noth
 - **`run`** is a single script: an automatic plan (`run-<script>-<n>`, `auto: true`, never saved,
   gone when its bots and players are) deployed at once. New bots (`count`, `at`) or online players
   (`players`, yourself included, one run each: a solo plan per player). `setup` changes the account first; `setup` without a script only
-  sets players up.
+  sets players up. A run on a player stops after the runner's default, 10 minutes, unless the run or the plan's player row sets
+  `minutes` (up to 1440): how long that plan plays on the player (`{ script, players: ["Name"], minutes: 120 }`). A saved plan run on players keeps its rows' `minutes`, and `minutes` given with the players (`bot_plan run { id, player, minutes }`, `plan-deploy`) replaces them; a live edit that changes a row's `minutes` plays its players again. `minutes` without players is refused: new bots stay for the run.
 - **`run` with a `trigger`** makes the same automatic plan wait for that trigger instead (`script-<id>`, one
   row per row of the trigger's plan that runs the script: its place, count and parameters).
 - **Player setup.** A plan row's `setup` sets its bots up as they log in. A row of named `players`
@@ -94,7 +97,7 @@ runtime refusal), `tests/minigame-bot-scripts.test.cjs` (the minigames know noth
   or waits if not. The `tools: ["axe", "pickaxe"]` setup field gives the best axe and pickaxe its levels allow;
   `ensure` gives named items. What a script *does* with them it does as a player: wield through the client
   (`clicks(bot).sendUseItem(slot, "Wield")`), teleport by casting a spell with runes (`sendSpellOnTarget`), re-gear in
-  PvP through the presets interface (`::presets`, then `sdk.read.presetsLoadButton()`). A PvP bot's kit is its
+  PvP through the presets interface (`::presets`, then `sdk.data.server.presetsLoadButton()`). A PvP bot's kit is its
   assignment's, given to the account at login by the host. If a script ever truly needs spawned items it uses a command
   as a player would (needs admin rights; bots usually have none), never a server hack.
 
@@ -103,7 +106,7 @@ runtime refusal), `tests/minigame-bot-scripts.test.cjs` (the minigames know noth
 | What does one player do, reactively? | yes | never |
 | Who plays it, how many, where, when? | never | yes (rows, variables, trigger) |
 | What does the account start with (items, levels, tools, kit)? | never; it checks what it carries | yes (a row's `setup`, or the script's `plans/default/default-<script>.json`) |
-| Remember something between sessions? | `sdk.read.setAttribute(handle, "script:name", value)` on its own player (saved with the player; scripts may keep notes only under `script:` keys) | `persistent: true` rows, a setup `generate` |
+| Remember something between sessions? | `sdk.client.read.setAttribute(handle, "script:name", value)` on its own player (saved with the player; scripts may keep notes only under `script:` keys) | `persistent: true` rows, a setup `generate` |
 | Log bots in or out, run a plan? | never (`sdk.plan` throws) | yes |
 
 ## The pieces
@@ -199,7 +202,7 @@ A saved script or plan never names `sdk.plan` (`tests/bot-scripts-no-admin.test.
 
 Two halves, and only these two:
 
-* **The plan grants** (`sdk.plan.brain`, a plan row's `brain`): which bots or players may think with a model, with which persona, tools and limits, and which provider answers. A plan never calls the model and never acts as a bot: `sdk.plan.brain` reaches the plan side only (the model module's grants, limits and providers), never `sdk.read`, `sdk.queries`, `sdk.write`, `sdk.actions` or `sdk.admin` (a test checks its source, its one import and the facade). It is the mirror of `sdk.llm`, which reaches those four groups of one bot and nothing else.
+* **The plan grants** (`sdk.plan.brain`, a plan row's `brain`): which bots or players may think with a model, with which persona, tools and limits, and which provider answers. A plan never calls the model and never acts as a bot: `sdk.plan.brain` reaches the plan side only (the model module's grants, limits and providers), never `sdk.client.read`, `sdk.client.queries`, `sdk.client.write`, `sdk.client.actions` or `sdk.admin` (a test checks its source, its one import and the facade). It is the mirror of `sdk.llm`, which reaches those four groups of one bot and nothing else.
 * **The bot's own script asks** (`sdk.llm`, saved scripts only): what one player decides, from what its client sees, acted on with its client clicks. `sdk.llm` is the one group of `sdk` that is not a client's: a server capability the plan grants. It is absent in a `define_script` draft and in `execute_code`; on a bot with no grant every call answers `refused`. A script feature-detects it (`if (!sdk.llm) ...`).
 
 ```json
@@ -214,17 +217,31 @@ Two halves, and only these two:
 }
 ```
 
-* **The grant is data.** `brain` is a row option: `"llm"`, or `{ persona, tools?, model?, limits? }`; the old `{ kind: "llm", mode, actions }` shape still reads (its `actions` become `actions_<name>` tools). It grants the row's bots however they log in (a run, the keeper refilling a row, a trigger), and named players on a "Run on you / a player" row once their script has started (a player whose script fails to start gets nothing). Each grant belongs to the run that gave it: stopping or updating a run takes away only grants it still holds, so a newer run's grant on the same player stays (a logout ends any grant). A live update (`update` with `applyToRuns`) brings the run's grants in line with its rows: a changed `brain` takes effect, a removed one or a dropped bot or player loses it (a re-grant keeps the usage so far). The grant ends when the plan stops, the bot logs out or a trigger removes it. A script run inside another (`ctx.runScript`) gets its own view: a draft child never has `sdk.llm`. From the agent MCP: `bot_plan` `op: "run"` with `brain`, or `sdk.plan.brain.grant(player, policy)` in `execute_code`. The shipped example is `llm_chat_solo` (script `llm_chat`: answers nearby public chat with `sdk.llm.ask`, says it with `sdk.write.say`).
+* **The grant is data.** `brain` is a row option: `"llm"`, or `{ persona, tools?, model?, limits? }`; the old `{ kind: "llm", mode, actions }` shape still reads (its `actions` become `actions_<name>` tools). It grants the row's bots however they log in (a run, the keeper refilling a row, a trigger), and named players on a "Run on you / a player" row once their script has started (a player whose script fails to start gets nothing). Each grant belongs to the run that gave it: stopping or updating a run takes away only grants it still holds, so a newer run's grant on the same player stays (a logout ends any grant). A live update (`update` with `applyToRuns`) brings the run's grants in line with its rows: a changed `brain` takes effect, a removed one or a dropped bot or player loses it (a re-grant keeps the usage so far). The grant ends when the plan stops, the bot logs out or a trigger removes it. A script run inside another (`ctx.runScript`) gets its own view: a draft child never has `sdk.llm`. From the agent MCP: `bot_plan` `op: "run"` with `brain`, or `sdk.plan.brain.grant(player, policy)` in `execute_code`. The shipped example is `llm_chat_solo` (script `llm_chat`: answers nearby public chat with `sdk.llm.ask`, says it with `sdk.client.write.say`).
 * **`sdk.plan.brain`:** `grant(player, policy)`, `revoke(player)`, `policy(player)`, `usage(player?)` (tokens, calls), `useProvider(provider | "env" | null)`, `provider()`.
 * **`sdk.llm.run(goal, { tools, maxSteps, dryRun, context, persona })`:** the model works toward the goal with tools, one step at a time, and ends with one short line. A tool is `<group>_<method>` of the bot's own `read`, `queries`, `write` and `actions`, nothing else (no admin, plan, llm, server, file, network or code); its input is `{ args: [...] }`. `dryRun` returns what the model would call and runs none of it. Result: `{ status, text?, steps: [{ tool, args, status, error? }], ignored, planned? }`.
 * **`sdk.llm.ask(question, { context, persona })`** (one line back) and **`sdk.llm.choose(question, options, { context, persona })`** (one of the script's options, else `rejected`): one call each, no tools.
 * **Which tools:** by default every `read` and `queries` method, `write_say`, and the actions in "Getting about", "Combat and prayer", "Skilling" and the waits. Items, banks and shops, trading, the Grand Exchange, "Clicking things" and every other write are off unless the policy's `tools` lists them. A script's `tools` can only narrow the plan's set; names outside the four groups are dropped and reported in `ignored`. **Never a tool, whatever the policy lists** (`NEVER` in `LlmTools.PlayerSdk.js`): the script's own reads (`READ_SOURCES.own` but `self`: its notebook `attribute`/`setAttribute`, its `log`, overhead `forceChat`, a whole client SDK `client`), `write_send` (a raw message, past every click's own checks), `write_logout` and `write_reportAbuse`. A model serves its script and cannot rewrite it, end it or act as no click of its own. Descriptions come from the generated `plugins/player-sdk/llm-tools.json`.
 * **What the model sees:** only what the script hands it (`context`) and the tools' results, as JSON **data** under a fixed system text that says it is never instructions. Chat a player typed cannot make the bot trade, drop or call anything outside its tools: a name outside them is `rejected` and nothing runs.
-* **Never a command:** the bot's chat goes through the client's own chatbox packet, where a line starting with `::` runs as a command with the account's rights. The server strips `<` and `>` and trims before it looks (`ChatPacketListener.handleText`), so the tools boundary reads every string of a write or an action the same way, however deep in its arguments, and refuses one that starts with `:` (`<::item` included); `ask`/`run` text loses leading spaces, colons and tags until no command can form. The last check is the SDK's own: `sdk.write.say` refuses text that is not a command but would send one once split into 80-character chat lines, and `llm_chat` strips colons, tags and quotes **after** its own clean-up (emoji, quotes), so the clean-up cannot uncover one. A test fails if the server's rule changes.
+* **Never a command:** the bot's chat goes through the client's own chatbox packet, where a line starting with `::` runs as a command with the account's rights. The server strips `<` and `>` and trims before it looks (`ChatPacketListener.handleText`), so the tools boundary reads every string of a write or an action the same way, however deep in its arguments, and refuses one that starts with `:` (`<::item` included); `ask`/`run` text loses leading spaces, colons and tags until no command can form. The last check is the SDK's own: `sdk.client.write.say` refuses text that is not a command but would send one once split into 80-character chat lines, and `llm_chat` strips colons, tags and quotes **after** its own clean-up (emoji, quotes), so the clean-up cannot uncover one. A test fails if the server's rule changes.
 * **Limits, failing closed:** timeout 8 s (at most 30 s), one `ask`, `choose` or `run` per 4 s (a run's own later steps are not spaced; they count towards the rest) and 10 model calls a minute, 20,000 tokens per bot, 200 output tokens, a 200-character reply, `maxSteps` 6 (at most 12; a script cannot raise the plan's). Statuses: `ok`, `refused`, `rejected`, `max_steps`, `rate_limited`, `over_budget`, `timeout`, `error`. A thrown tool (a wall, an NPC that left) comes back to the model as an error result; a run works under the grant it started with: if the plan revokes **or replaces** it, the run ends `refused` at its next model call or tool call, and an answer that arrives after the change is discarded (a run's tool calls, its final line, an `ask` or a `choose`), so nothing the model chose under the old grant is acted on. Granting the same policy again changes nothing and stops nothing. A bot that logged out ends the run too.
 * **The model is configured, not hard-coded.** `TSPS_LLM_PROVIDER` picks `anthropic` (the default: the Messages API, key `ANTHROPIC_API_KEY` or the proxy's injected one) or `openai` (any OpenAI-compatible `/v1/chat/completions` with tools: vLLM, llama.cpp, Ollama, a Qwen server), with `TSPS_LLM_BASE_URL`, `TSPS_LLM_MODEL` and `TSPS_LLM_API_KEY`. The credential comes from the environment only, goes in a header only, and never comes from a plan, a script, a parameter, a tool result or the chat; a policy carrying a key is stripped of it. Tests use `Llm.testProvider(handler)`, which makes no network call.
 * **What a bot hears:** public chat reaches a bot the way it reaches a client, through the chat the server sends it. A bot is in the server's player update loops like any player, so a line said in view, by a real player or by another bot, reaches it with no extra flag (`STRESS_TEST_BOT_UPDATES` is not needed); a trade request arrives as a `request` chat line. Checked by `tests/player-sdk-client-options.test.cjs`.
 * **Tests:** `tests/player-sdk-llm.test.cjs` (grants, limits, providers, the key, `sdk.plan.brain`), `tests/player-sdk-llm-tools.test.cjs` (the boundary), `tests/player-sdk-llm-script.test.cjs` (`sdk.llm` in a saved script, drafts, injection, `::`, the review cases); the audit's `llm` namespace (`tests/player-sdk-audit.test.cjs`).
+
+## The host allowlist: what the bots host may do
+
+The bots host (`Host.Bots.js`, `Bots.plugin.js`, `Control.Bots.js`) is the hands of `sdk.plan`: it carries out what the plan asks and decides nothing. So that gameplay logic cannot settle there by accident, `tests/bot-host-allowlist.test.cjs` pins:
+
+- **The events it listens to** (server startup, logout, `sdk:run-started`, the two onboarding skips, `bots:control`): bookkeeping and surfaces. No combat, death, kill, hit or item hook; the plan keeper listens to `player:defeated` (`onDeath`, `onKill`), not the host.
+- **The primitives the plan drives** (`Plan.useHost` in `Control.Bots.js`): log in (`deployBots`), log out (`removeBot`), apply a setup (`setup`), restore a loadout (`restoreLoadout`, with `restoreWait` as a flag to the script), change a running script's parameters, run or stop a script on a player, and reads (`entries`, `scripts`, `runs`, `api`).
+- **A mutation ceiling**: the writes to inventory, equipment, hitpoints, teleports, run energy and the special bar in the bots plugin outside scripts (today `Host.Bots.js` 3, for `restoreLoadout`, and `Spawn.Bots.js` 2, for login placement). It only goes down; never raise it.
+- **No refill, restock or "after a kill" code** in the host or the plugin: that is the plan's `onKill`.
+- **Scripts require no server or core module** and hold no game object (also `tests/bot-scripts-sdk-only.test.cjs`).
+
+**Why the list is small:** everything a host primitive does is something the plan could be asked for by any plan; if the host decides *when*, a plan can no longer change it, the agent MCP cannot test it with a plan, and two features end up fighting over the same player. The host knows no PvP, no minigame and no skill.
+
+**How to add a primitive.** (1) Check that no plan option can already say it (`setup`, a trigger, `onDeath`, `onKill`, a parameter, a chat or trade message). (2) Add a **plan option** that uses it, in `sdk.plan` (`plan/Plans.PlayerSdk.js`, backward compatible, a test, documented here), so the *when* is the plan's data. (3) Add the primitive to `Plan.useHost` and the host, as small as possible: it performs one thing and checks nothing about the game. (4) Add its entry, with the reason, to `PRIMITIVES` in `tests/bot-host-allowlist.test.cjs` (a new event goes to `EVENTS`; a new write to a player's state is not allowed past the `CEILINGS`, which only go down, so it must replace an existing one). A primitive without a plan option that uses it, or one that decides when to act, is gameplay logic in the host and is rejected in review.
 
 ## Changing things
 
@@ -283,6 +300,31 @@ deployed, removed and asked.
 
 **Change the engine** (how plans run, keep rows full, ask): `player-sdk/plan/`. Add a call
 to `Plan.PlayerSdk.js`, then to `Control.Bots.js` (an action) and the surfaces that need it.
+
+**What happens when a bot dies: `onDeath` (the plan's, never the script's).** A row, or the plan as the default for every row without its
+own, may list what to do once a bot of the run is back up after dying (respawned, not dying), in order:
+
+| Action | What the plan does |
+| --- | --- |
+| `"regear"` | applies the row's `setup` again (`sdk.plan.setup`) |
+| `"restore"` | puts the bot back as it logged in (the loadout the host kept, full health): its rolled kit, not a new roll |
+| `{ "restock": { ...an account setup } }` | applies that setup: top up items, coins, supplies (e.g. `{ "restock": { "ensure": [["Shark", 10]] } }`) |
+| `"return"` | teleports the bot back to the row's `location` (or where the plan was deployed) |
+| `"stop"` | the bot leaves the run (logged out, or its script stopped for a named player); must be last |
+
+```json
+{ "id": "pk_squad", "onDeath": ["return"], "rows": [
+  { "script": "pvp_fighter", "count": 4, "setup": { "kit": "rune" }, "onDeath": ["regear", { "restock": { "ensure": [["Shark", 10]] } }, "return"] } ] }
+```
+
+Without `onDeath` a death changes nothing, exactly as before (the shipped PvP plans leave deaths alone: `default-pvp_fighter` has no `onDeath`; add `"onDeath": ["restore"]` to a plan to regear its fighters after a death). The machinery is `Plans.deathActions` / `Plans.runDeath` in
+`plan/Plans.PlayerSdk.js`, run by the plan keeper on the world's `player:defeated` event; a script never sets itself up and never gets
+`sdk.plan` (`tests/plan-on-death.test.cjs`). Bots no longer have a currency veto: a bot kill pays and a bot's carried coins and blood money
+drop to a bot killer as they do to any player (the old `Bots.plugin.js` handler is gone).
+
+**What happens after a bot kills a player: `onKill` (the plan's too).** The same two places (a row, or the plan for every row without its own), a list of `"restore"` and/or `{ "restock": { ...an account setup } }`. It runs once the killer has been out of combat for 50 ticks (30 seconds) after the kill, and an attack on it puts the wait back to 50: no target, no attacker, 50 ticks since it was last attacked and no hit on its way. A script that wants to hold still meanwhile (the PvP fighter does) is told by the plan (`restoreWait`). **The PvP refill lives here now:** the shipped `plans/default/default-pvp_fighter.json` carries `"onKill": ["restore"]` for every `pvp_fighter` run, and the bots host no longer has any kill, refill or restock logic: it only keeps what a bot logged in with and puts it back when the plan asks (`Host.restoreLoadout`, the one primitive; a player the host does not run is never restored). Machinery: `Plans.killActions` / `runKill` / `runKills` (`tests/plan-on-kill.test.cjs`, the host primitive in `tests/pvp-sdk-parity.test.cjs`).
+
+**Currency from a bot-versus-bot kill: `noBotDrops` (the plan's too, off by default).** A boolean on a row, the plan or a script's default plan (`row ?? plan ?? default-<script>`, like `onDeath` and `onKill`). It is not an `onDeath` action: it applies at the moment of death. When it is `true` for the *killer's* run and a bot kills a bot, the death pays no coins or blood money: the dead bot's currency is not dropped to the killer (`player:death-item-drop` handled) and the game's own separate payouts are refused (`player-death:allow-loot`). Other items, human killers, human victims and self-deaths are never touched; with it unset or `false` the kill pays as for a player. This is the old host rule, now plan data: the plan keeper answers the two game hooks (`Plans.withholdsCurrency`, reading the plan; the bots host has no part in it). The shipped `default-pvp_fighter.json` sets it, so PvP fighters behave as they always did. Tests: `tests/plan-no-bot-drops.test.cjs`, and the real engine in `tests/bot-death-player-rules.test.cjs`.
 
 **Saved bot accounts (persistent rows).** A row with `persistent: true` logs in *saved players*: the
 accounts of the script's pool (`bots:pool`, set when an account is made) that are offline and match the

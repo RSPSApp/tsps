@@ -1,3 +1,4 @@
+import { recorder } from "../../../common/debug/FrameRecorder";
 import { ClientState } from "../../../game/ClientState";
 import { resolveMapElement } from "../../../custom/sprites/CustomMapElement";
 import { hintArrow, hintArrowTileOffset, isHintArrowBlinkOn } from "../../../game/HintArrow";
@@ -2429,7 +2430,7 @@ export function renderWidgetTreeGL(glr: GLRenderer, root: Widget, opts: GLRender
             contentType === 1338 &&
             (opts.widgetManager?.isMinimapMapVisible?.() ?? true)
         ) {
-            const minimapStartMs = profileWidgetRender ? performance.now() : 0;
+            const minimapStartMs = profileWidgetRender || recorder ? performance.now() : 0;
             const minimapTextureDrawCallsStart = profileWidgetRender
                 ? glr.getPerfCounters().textureDrawCalls
                 : 0;
@@ -3012,6 +3013,7 @@ export function renderWidgetTreeGL(glr: GLRenderer, root: Widget, opts: GLRender
                     }
                 } // end if (playerState)
             }
+            recorder?.add("minimapMs", performance.now() - minimapStartMs);
             // Skip normal type-based rendering for minimap
             if (profileWidgetRender) {
                 minimapTextureDrawCalls +=

@@ -36,7 +36,7 @@ Before this every wall could be walked through.
 Empty slots take each floor's filler chunk: the basement and ground floor templates, and upstairs
 the blank chunk, whose tiles all block, one slot past the grid too. Live sends the blank chunk
 upstairs whether or not building mode is on (rsprox captures: 1,463 of 1,470 house rebuilds), so
-an upstairs doorway into nothing can't be walked through.
+an upstairs doorway into nothing is drawn as a wall outside building mode, and can't be walked through.
 
 The house runs as an `Area`: per-tick work (chairs, servants, burners, the owner's Kick option,
 combat dummies, dungeon traps and guards) happens in `PlayerHouseInstance.process` for
@@ -76,6 +76,14 @@ furniture it makes.
 Hotspot locs are shared between some rooms (the hall and dungeon stair spaces), so a loc is
 resolved to a hotspot through its room (`Data.hotspotIn`). Building on a hotspot furnishes every
 placement of it in the room (all tiles of a rug, every window's curtains); Remove takes them all.
+A curtain whose window has become a wall, because the room across it is indoors, stays in the
+save and is drawn as that curtain's wall decoration (`poh_wall_deco_1`, `poh_wall_deco_2` or
+`poh_wall_deco_3`). In building mode, Remove on that decoration removes the curtains. Removing
+that room brings the window and the curtain back. A doorway
+facing an indoor room that has a wall on that edge is drawn as a wall outside building mode, and
+stays a door hotspot in building mode. An upstairs doorway with no room across it is that wall
+too: the empty plot is the blank chunk. A doorway onto a garden, or onto an empty ground-floor
+or basement plot, stays a doorway.
 
 Some furniture draws nothing on part of its hotspot. A hall's rug and stair spaces are one hotspot
 (the cache's `poh_hotspot` row `stair_hotspot`; the Wiki's Oak staircase and Opulent rug pages
@@ -162,10 +170,14 @@ give each destination's name, runes, Magic level and alternate). The player's sl
   the Grand Exchange, Seers' Village and Arceuus Library (captured view tiles) look from the
   landing tile.
 - **Configuration** opens `telenexus` (19). Dragging a slot onto the portal makes it the
-  left-click destination and its options pick it or its alternate; Done saves (captured). Adding
-  a destination (dragging it from the available list), reordering and removing slots aren't
-  captured: new destinations cost 1,000x the spell's runes from the inventory on Done and need
-  its Magic level, removing refunds nothing, and a nexus holds 4, 8 or 41 (Wiki).
+  left-click destination and its options pick it or its alternate; Done saves (captured). A
+  destination dragged from the available list goes in the first free slot, dragging one slot onto
+  another swaps them, and a slot dropped on the available list empties until Confirm closes the
+  slots up (recording 230/02894). Dropping a destination without its runes in the inventory prints
+  "To use X as a destination:" with a "You need 1000 x law runes." line per rune and changes no
+  slot (recording 238/04248; ours: only the runes short are listed). New destinations cost 1,000x
+  the spell's runes from the inventory on Done and need its Magic level, removing refunds
+  nothing, and a nexus holds 4, 8 or 41 (Wiki).
 - Older saves' destination lists on the nexus become the player's slots.
 - **Remove** (building mode) first opens a message box, "Warning: If you remove this nexus you
   will have to pay for your upgrades and teleports to be used again." (rsprox recording 2904 on
@@ -191,7 +203,14 @@ the generic Ladders plugin's `ladders:climb`, which otherwise claims every Climb
 
 ### Workshop and kitchen
 
-- **Tool stores:** each rack's tools ("Select a tool"; tiers from the Wiki's Tool space).
+- **Tool stores:** each rack lists its tools ("Select a tool", and tool store 4 "Select a mould"); a
+  store with more than four shows three at a time with "More..." and loops back (rsprox 2603 and
+  2600, rev 229; tiers and contents from the Wiki's Tool space). A pick gives the tool with a spam
+  "You take ..." line, or the game-message refusal "You already have one on you." when it is
+  carried and "You don't have any free inventory space." with a full inventory. Tool store 5 gives
+  an empty watering can (5331). Every pick, including a refusal, plays `human_use_toolrack` (3697).
+  The saw and hammer take lines follow the captured pattern; 2603 records only their already-carried
+  refusal.
 - **Clockmaker's bench:** menus by table tier, then "Select a toy" / "Select a horsey colour"
   (captures); 15 Crafting experience per product, levels from the Wiki. The watch's
   missing-materials message is inferred from the captured ones.
@@ -200,11 +219,38 @@ the generic Ladders plugin's `ladders:climb`, which otherwise claims every Climb
   bench's level. The player sits down on the bench's stool as the flatpack is finished and works
   from it (captures); moving or any other action gets them up again, and the stool is drawn
   back. Using a flatpack on a hotspot installs it in building mode.
-- **Armour repair stand:** the repair menu of `EquipmentRepair` (see
+- **Repair bench** (`poh_repair_1`): repairs the Dig Site's broken arrows (8 Fletching
+  experience) and broken staves (14.5 Crafting experience) in a house, as described under
+  *Repairing finds* below. Damaged armour, broken armour or a rusty sword used on it gets "You
+  need an armour repair stand to repair armour.". Anything else gets "That can't be repaired.",
+  from a fallback handler that runs only when no other item-on-object handler took the item.
+- **Armour repair stand** (`poh_repair_3`): repairs broken arrows and staves as the bench does,
+  and also rusty swords, damaged armour and broken armour (25 Smithing experience each). Any
+  other item goes to the repair menu of `EquipmentRepair` (see
   [Barrows equipment](barrows-equipment.md#repair)) for the piece used on it, through the
   `equipment-repair:stand` event: each item at Bob's price x (1 - Smithing / 200) (Wiki), rounded
   up (Module:Moons item repair calculator) for each item on its own (rsprox 2600 tick 224); 25
   Smithing experience per item repaired (rsprox 2600, 2601).
+- **Repairing finds** (`Workshop.Construction.js`, data in `construction/data/repairs.json`): the
+  player plays seq 3654 and the find leaves its slot. The repair succeeds with chance
+  (1 + floor(low x (99 - L) / 98 + high x (L - 1) / 98 + 0.5)) / 256, where L is the skill's
+  current level plus any `skills:level-boost`. A success puts one of the find's results, picked
+  by weight, in the same slot, gives the experience, plays sound 2104 and opens a message box
+  with the result's item and line. A failure leaves the slot empty, gives no experience and
+  shows the break line in a plain message box.
+  - Recorded (rsprox 2601, rev 229, world 367, flags 1, the repair bench, object 6800): tick 1231,
+    a broken arrow on the bench gives seq 3654, the iron arrow in the arrow's slot, sound 2104,
+    8 Fletching experience and the item message box "You repair the arrow and find it is an iron
+    arrow."; tick 1080, damaged armour on the bench gives "You need an armour repair stand to
+    repair armour."; tick 884, Torag's hammers on the bench give "That can't be repaired.".
+  - From the Wiki: the skill, experience and success chart (low/high) of each find and the
+    furniture that repairs it (Broken arrow, Broken staff, Rusty sword, Damaged armour, Broken
+    armour), the results and their weights from the same pages' drop tables, and every result
+    and break line (Transcript:Armour stand).
+  - Not recorded: the seq and sound for anything but the bench's arrow (staves, swords, armour,
+    and every repair on the stand reuse them), the break line's plain message box, and the line
+    for a rusty sword on the bench (the code gives it the armour line). The Wiki also lists the
+    whetstone (`poh_repair_2`) for arrows, staves and swords; it does not repair them here.
 - **Larders, shelves:** "Select an option", four at a time with More... (captures; contents
   from the Wiki). The shelves' cup is from captures (the Wiki's table leaves it out).
 - **Barrels:** a beer glass on a barrel fills it, with the barrel's pour animation.
@@ -556,6 +602,18 @@ later and the screen closes the tick after, when the viewer opens again (capture
 through a staircase or trapdoor ask Yes/No instead (captures). No room build sends a "You build"
 line.
 
+The gateway's official client keeps loc changes across `REBUILD_REGION`, and
+`UPDATE_ZONE_FULL_FOLLOWS` restores a zone's loc changes to the locs stored before each change.
+Before an instance rebuild, the gateway resets every changed zone whose template chunk the new
+scene replaces while the old template is still loaded, so a removed, moved or turned room's
+furniture and preview locs are cleared on the old template and nothing carries into the new one.
+Unchanged-template zones are reset after the rebuild, before tsps's replay and the ground items,
+or a removed POH chair stayed until the player left the house. Resetting a changed zone after the
+rebuild would restore the old template's locs over the new template, hiding a new room's
+template-chunk hotspots until the next rebuild (issue #8183's outdoor menagerie). The browser
+client drops its loc overrides on `REBUILD_REGION` itself. Building mode sends no hotspot loc
+packets, as rev 243 normal-world recordings 923728, 923299, 923725 and 930053 show.
+
 Refusals (captures, rev 229-235): "You can't afford to build that room." is a chat line on the
 pick, and the room list opens again (recordings 2549, 2572); the rest are message boxes: "You can only build 38 rooms with your Construction level."
 (the player's cap), "That room can only be built underground." / "... on ground level.", "You
@@ -682,7 +740,9 @@ fireplace/..." Evidence: rsprox.net
 (limestone fireplace), rev 229; marble, pools and spirit trees match that pattern (no separate
 public capture; user). The item is not consumed (user). One use or remove updates every
 compatible piece of that category in the house (all curtains, all stone/marble fireplaces, all
-pools, all spirit trees). Varbits `xmas20_curtain` / `xmas20_fireplace` / `xmas20_pool` /
+pools, all spirit trees). The choice is saved on the house as `goblinDecorations`
+(`curtain`, `fireplace`, `pool`, `tree`). A piece of a chosen category is drawn with that look,
+including one that was built or loaded without it. Varbits `xmas20_curtain` / `xmas20_fireplace` / `xmas20_pool` /
 `xmas20_tree` follow whether that category is decorated. Decorating and removing then reload the
 house behind `poh_loading` with that style's loading jingle. Frozen pools keep Drink;
 Christmas-Spirit Tree keeps Travel. Not done: the decorate animation, lighting a decorated fireplace.
@@ -732,7 +792,7 @@ the kit lists past what was recorded (the character designer's kits below the ne
 248 and up, plus the recorded 260, 263 and 264), female kits (the recording is a male player),
 staying put when the tile behind is blocked, and guests using it.
 
-Chapel instruments (`Altars`), from rsprox capture 229/2849, every click in building mode (which
+Chapel instruments (`Altars`), from rsprox capture 230/2849, every click in building mode (which
 doesn't refuse Play): Play on the windchimes plays `human_use_windchimes`, loc anim `windchimes`
 and synth 2225; on the bells, `human_use_windchimes`, loc anim `musical_bells` and synth 932; on the
 organ, `human_use_chapel_organ` and jingle 72 (25,860 ms), which each click restarts. No message,

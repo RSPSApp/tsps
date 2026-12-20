@@ -16,18 +16,18 @@ system: PvP, minigames, a few utility scripts and stress tests are all bot scrip
 
 One API for controlling a player, shared by the agent MCP and the server's bots. It
 copies the shape of [rs-sdk](https://github.com/MaxBittker/rs-sdk)'s two layers (`sdk.*` and
-`bot.*`), but is organised as four groups on `sdk` (below), and runs inside the tsps server: no game client, gateway or WebSocket per bot.
+`bot.*`), but is organised as the four groups of `sdk.client` (below), and runs inside the tsps server: no game client, gateway or WebSocket per bot.
 
 ## Names
 
 | Name | Means |
 | --- | --- |
 | **Player SDK** | The package, `plugins/player-sdk`: the one API for controlling a player. Reference: `plugins/player-sdk/API.md` (generated) |
-| **`sdk.read.*`** | Raw reads: what a client has (packets, cache and map, the script's own notes) |
-| **`sdk.write.*`** | Raw writes: every click, one client message each (`sdk.write.useItem(slot, option)`) |
-| **`sdk.queries.*`** | Derived reads: `canAttack`, `maxHit`, `findPath`, `planTravel`, `bestTool`... computed from reads only |
-| **`sdk.actions.*`** | Derived writes: whole actions (`walkTo`, `interactLoc`, `openBank`...) returning `{ success, message }`, and the waits (`waitForTicks`, `waitForCondition`, `checkpoint`...) |
-| **`sdk.read.*` and `sdk.queries.*`** | **What a client sees** (`sdk.read.location(handle)`, `sdk.read.inventory(handle)`, `sdk.read.hitpoints(handle)`, `sdk.queries.canAttack(handle)`). There is **no `sdk.server`**. Scripts use these and nothing more; they throw nothing for being someone else's, and a script's actions act only on its own player (**one script = one player's brain**, see [agents/bot-scripts.md](agents/bot-scripts.md#the-principle-one-script--one-players-brain)). Facts no client could know are not here: they are plan data (a parameter or a game message), through the briefing a plan writes ([bot-scripts.md](agents/bot-scripts.md#no-hidden-reads-what-a-scripts-client-shows)); no hidden reads remain. Which names are client reads: `CLIENT_READS` in `plugins/player-sdk/Reads.PlayerSdk.js` |
+| **`sdk.client.read.*`** | Raw reads: what a client has (packets, cache and map, the script's own notes) |
+| **`sdk.client.write.*`** | Raw writes: every click, one client message each (`sdk.client.write.useItem(slot, option)`) |
+| **`sdk.client.queries.*`** | Derived reads: `canAttack`, `maxHit`, `findPath`, `planTravel`, `bestTool`... computed from reads only |
+| **`sdk.client.actions.*`** | Derived writes: whole actions (`walkTo`, `interactLoc`, `openBank`...) returning `{ success, message }`, and the waits (`waitForTicks`, `waitForCondition`, `checkpoint`...) |
+| **`sdk.client.read.*` and `sdk.client.queries.*`** | **What a client sees** (`sdk.client.read.location(handle)`, `sdk.client.read.inventory(handle)`, `sdk.client.read.hitpoints(handle)`, `sdk.client.queries.canAttack(handle)`). There is **no `sdk.server`**. Scripts use these and nothing more; they throw nothing for being someone else's, and a script's actions act only on its own player (**one script = one player's brain**, see [agents/bot-scripts.md](agents/bot-scripts.md#the-principle-one-script--one-players-brain)). Facts no client could know are not here: they are plan data (a parameter or a game message), through the briefing a plan writes ([bot-scripts.md](agents/bot-scripts.md#no-hidden-reads-what-a-scripts-client-shows)); no hidden reads remain. Which names are client reads: `CLIENT_READS` in `plugins/player-sdk/Reads.PlayerSdk.js` |
 | **`sdk.admin.*`** | Account administration and server-only reads available to trusted agent code. Scripts never receive this group. |
 | **`sdk.plan.*`** | Plan deployment, triggers, setup and model grants for trusted agent code |
 | **`sdk.llm.*`** | A saved script can ask the model its plan granted. See [model policy](agents/bot-deployment.md#giving-a-bot-an-llm-brain-sdkllm-and-sdkplanbrain). |
@@ -73,8 +73,8 @@ its AI bots are gone; the agent MCP drives a bot through the same SDK.
 Names in the lists below describe operations. Use the grouped signatures in the
 [API reference](../plugins/player-sdk/API.md) in executable code.
 
-- **State reads** use the player's client mirror and static data. Use `sdk.read` for
-  observations and `sdk.queries` for derived answers. Examples include
+- **State reads** use the player's client mirror and static data. Use `sdk.client.read` for
+  observations and `sdk.client.queries` for derived answers. Examples include
   `getState()`, `getSkill(name)`, `getSkillXp(name)`, `getSkills()`, `getInventory()`,
   `getInventoryItem(slot)`, `findInventoryItem(pattern)`, `countInventoryItems(pattern)`,
   `getEquipment()`, `getEquipmentItem(slot)`, `findEquipmentItem(pattern)`, `getBankItems()`,
@@ -108,7 +108,7 @@ Names in the lists below describe operations. Use the grouped signatures in the
   `sendBankWithdraw`, `say`, `dm`, `sendPrivateMessage`.
 - **Waits:** `waitForCondition(pred, timeout)`, `waitForTicks(n)`, `waitForStateChange()`,
   `waitForChat(opts)`, `waitForTradeRequest()`. They resolve on game ticks, not timers.
-- **Anything else:** `sdk.write.send(message)` sends any player-input client message (see
+- **Anything else:** `sdk.client.write.send(message)` sends any player-input client message (see
   [Completeness](#completeness)); `getInterfaces()`, `getWidgetText(id)`,
   `getWidgetItems(id)`, `getVarp(id)`, `getVarbit(id)`, `getWorldEntities()`,
   `getProjectiles()`, `getGraphics()`, `getHintArrow()` read what the client was told.
@@ -118,7 +118,7 @@ Names in the lists below describe operations. Use the grouped signatures in the
 As in rs-sdk, a successful `send*` means the message was queued for the player's turn, not
 that it had its effect.
 
-### `sdk.actions`: complete tasks that check their result
+### `sdk.client.actions`: complete tasks that check their result
 
 Mirrors rs-sdk's `PlayerActions`, built only from `sdk` calls (never core). Each returns
 `{ success, message, ... }` from what it observed: logs gained, the tile reached, the bank
@@ -131,18 +131,18 @@ Bank and shop: `openBank` (the nearest loc or NPC in view offering *Bank*, whate
 one when the first cannot be reached; `depositBox: true` takes a deposit box last), `closeBank`, `depositItem`, `withdrawItem`, `openShop`,
 `closeShop`, `buyFromShop`, `sellToShop`. `openDepositBox` opens a bank deposit box; with it open `depositItem` and `depositAll` deposit
 into it. A Group Ironman opens the group storage from the open bank (`openGroupStorage`), then `depositToGroupStorage`,
-`withdrawFromGroupStorage` and `saveGroupStorage` (moves are kept only by Save, as in game); `sdk.queries.getGroupStorage()` lists it.
+`withdrawFromGroupStorage` and `saveGroupStorage` (moves are kept only by Save, as in game); `sdk.client.queries.getGroupStorage()` lists it.
 A click the game answers with "I can't reach that!" fails with `reason: "cant_reach"` that tick (`waitForSettle` returns
 `result: "cant_reach"`), rather than waiting out the server's walk-to-interact. With the bank open, `equipItem` wears from the bank's side panel
-(`sdk.write.bankWear`) and the bank stays open, so a trip's gear goes on in one visit.
+(`sdk.client.write.bankWear`) and the bank stays open, so a trip's gear goes on in one visit.
 Combat and equipment: `attack`, `attackPlayer`, `castSpell`, `castSpellOnPlayer`,
 `equipItem`, `unequipItem`, `getEquipment`, `findEquippedItem`, `eatFood`,
 `activatePrayer`, `deactivatePrayer`, `deactivateAllPrayers`.
 Skills: `chopTree`, `mineRock`, `burnLogs`, `fletchLogs`, `craftLeather`, `smithAtAnvil` (the anvil's smithing grid: the product's
 component from the cache's layout, All of them), `craftJewelry`, `enchantItem`, `stringAmulet`.
-Groups: `sdk.read.getClan(clanType)` (the clan packets: 0 your clan, 1 your Group Ironman group, 2 a guest clan),
-`sdk.queries.getGroup()` (the group as its tab draws it: leader, who is online, prestige, Hardcore lives) and
-`sdk.queries.accountMode()` (the ironman varbit). Group chat arrives in `getChat` as type `clan` with the group's `channel`.
+Groups: `sdk.client.read.getClan(clanType)` (the clan packets: 0 your clan, 1 your Group Ironman group, 2 a guest clan),
+`sdk.client.queries.getGroup()` (the group as its tab draws it: leader, who is online, prestige, Hardcore lives) and
+`sdk.client.queries.accountMode()` (the ironman varbit). Group chat arrives in `getChat` as type `clan` with the group's `channel`.
 Trade: `tradeWith`, `offerTradeItems`, `acceptTrade`, `declineTrade`, `trade` (a whole
 trade in one call: request, offer, check what the other side offers, accept both screens),
 `serveTrades` (keep accepting trades that match a rule, for a bot that buys or sells).
@@ -162,7 +162,9 @@ shared with `travel_to`. A way that needs what the player hasn't got (Agility fo
 quest for a boat) is not taken; when it is the only way, `walkTo` fails with
 `needs_requirements` and lists them. The result's `legs` say what was walked and taken. A
 transport that asks a question (a boat's fare) stops the walk with `dialogue`: answer it, then
-call `walkTo` again.
+call `walkTo` again. A door or gate whose click asks one (Femi at the Tree Gnome Stronghold's gate) does the same
+only with `walkTo(..., { stopOnQuestion: true })`, which also clicks through what is said before a question; without it
+the walk closes the question and goes another way, as it always has.
 
 This is rs-sdk's whole `PlayerActions` set. Only its connection methods are left out, since
 there is no connection to manage. `bot` is open-ended: methods and modules are added
@@ -175,7 +177,7 @@ has to change what is already there.
 | --- | --- | --- |
 | Coordinates | `x`, `z` (north), `level` | `x`, `y`, `z` (plane), as everywhere else in tsps and the MCP |
 | Objects | "locs" | Kept as `Loc` in the API for parity; they are tsps map objects |
-| State | A snapshot the client publishes | `sdk.read.getState()` assembles a snapshot on demand from the client view |
+| State | A snapshot the client publishes | `sdk.client.read.getState()` assembles a snapshot on demand from the client view |
 | Waiting | Wall-clock timeouts | Game ticks |
 | Language | TypeScript, Bun | Plain JS plugin modules with JSDoc types, like the rest of `plugins/` |
 
@@ -187,7 +189,7 @@ differently.
 ### What the coverage tests establish
 
 For each client input type, [click coverage](../tests/player-sdk-click-coverage.test.cjs)
-checks for a builder or a documented exclusion. Use a typed `sdk.write` method first.
+checks for a builder or a documented exclusion. Use a typed `sdk.client.write` method first.
 Session traffic and administrative messages fall outside normal gameplay.
 
 For outputs, [mirror coverage](../tests/player-sdk-mirror-coverage.test.cjs) checks sender
@@ -197,7 +199,7 @@ change. A changed snapshot alone cannot establish that a field has the right val
 For a new read, assert the value decoded from the packet, including its replacement or removal.
 See [known gaps](#what-is-left-no-open-debt-the-remaining-server-reads-and-their-reasons).
 
-### `sdk.actions` grows with content
+### `sdk.client.actions` grows with content
 
 Start with the [existing actions](../plugins/player-sdk/API.md). Compose them in a script
 when the sequence belongs to that activity. For a reusable interaction, extend the closest
@@ -218,16 +220,18 @@ existing action first and test the result a player can observe.
 The clicks cover most skills; a bot still lacks what a player learns from the map and the wiki. Planned, in order, each from
 TSPS's own definitions (static) or the packets the client is sent:
 
-1. **Done:** `sdk.read.skillMethods({ skill, level })`, every method of all 24 skills from the skill plugins' own tables
-   (SkillMethods.PlayerSdk.js; Prayer lists burying, the Chaos altar's offerings as `kind: "offer"` rows from `bone-altars.json`,
-   and the Ectofuntus chain: grinding bonemeal at the loader, filling slime at the pool, worship); `npcClusters("options", ["bank"])` finds NPCs by what they offer; `sdk.queries.unmetRequirements`
+1. **Done:** `sdk.data.server.skillMethods({ skill, level })`, every method of all 24 skills from the skill plugins' own tables (combat rows also carry `needs`, the Slayer gear a monster asks for, from slayer-gear.json and slayer-finishers.json, and the witchwood icon and insulated boots CaveHorror.Slayer and Killerwatt.plugin enforce; Slayer task rows `replacesTasks`)
+   (rows built by `scripts/player-sdk-skill-methods.cjs` and written to `plugins/player-sdk/data/skill-methods.json` by `scripts/player-sdk-data.cjs`; Prayer lists burying, the Chaos altar's offerings as `kind: "offer"` rows from `bone-altars.json`,
+   and the Ectofuntus chain: grinding bonemeal at the loader, filling slime at the pool, worship; bull and giant bones, which TSPS buries only where they lie, carry `at: { ground: true }`; a pottery row's `at.menu` is the label its make menu shows, the wheel's "Set of cups" for an Unfired cup; Magic lists each combat spell's runes
+   as `inputs` and the normal and Ancient teleports from `SpellTeleports`, with `at: { spell, spellbook, teleport: { x, y, z } }`, the centre of the 5x5 square it lands in, null for Teleport to House, and `members` and `quests` as the game gates each cast; Crafting lists soft clay, clay used
+   with any container of water as `Pottery.Crafting.js` makes it, `xp: 0`; a gated row names its `quests`: Herblore's Druidic Ritual and its recipes', and the fletching recipes TSPS refuses without a quest, ogre arrows on Big Chompy Bird Hunting and brutal arrows on Zogre Flesh Eaters, and the smithing recipes: Blurite bar on The Knight's Sword, Lunar bar on Lunar Diplomacy, dart tips, claws and keel parts on their quests); `npcClusters("options", ["bank"])` finds NPCs by what they offer, and `npcClusters("nameOptions", ["guard:pickpocket"])` only the NPCs of a name that offer an option; a pickpocket row names its quest (the Digsite student, the elves) and, where the target claims only some NPCs of its name, their ids (`at.npcIds`: the H.A.M. storeroom guards); a rune behind Mysterious ruins says how its altar is entered (`at.entry`: the ruins, the tile beside them, a talisman or a tiara), and the Death rune names Mourning's End Part II; rune and pure essence are mining rows reached by a wizard's Teleport (`at.via`) after Rune Mysteries; a row names the non-quest gates the game checks in `unlocks` (Barbarian Training mixes, super antifire, Relicym's balm, broad arrows); `sdk.client.queries.unmetRequirements`
    checks skills, items, quests and varbits as `planTravel` checks a transport.
 2. **Teleports in `planTravel`: spells and home teleports done.** `planTravel(..., { teleports: true })` and `walkTo(..., { teleports:
    true })` start a route with a spell or home teleport the player can cast (runes, levels, spellbook, Wilderness level), imported from
    Shortest Path by `scripts/import-shortest-path.cjs`; off by default. Still to come: jewellery, tablets, fairy rings, spirit trees.
-3. **Done:** `sdk.queries.questStates()` (each quest's state from its var as sent, its requirements and start point from the
+3. **Done:** `sdk.client.queries.questStates()` (each quest's state from its var as sent, its requirements and start point from the
    cache's quest row), `questPoints()`, `diaryStates()` (per tier: how many tasks are done, complete, claimed, and the task texts; the
-   client is not sent which task is done) and `sdk.read.shops({ item })` (shops.json) with `npcClusters("shops")` for the keepers.
+   client is not sent which task is done) and `sdk.data.db.shops({ item })` (shops.json) with `npcClusters("shops")` for the keepers.
 
 ## How actions reach the game
 
@@ -254,7 +258,7 @@ client.
 ### `execute_code`
 
 Run an async function body with `sdk`, `log`, `params` and `state` in scope.
-Use `await sdk.actions.walkTo(x, y)` for a composed action and `log(value)` for captured
+Use `await sdk.client.actions.walkTo(x, y)` for a composed action and `log(value)` for captured
 output. Starting a new main execution for the player supersedes the previous one.
 See [testing](agents/testing.md) for the worktree MCP and execution status.
 
@@ -478,16 +482,17 @@ The PvP bots are a bot script, `pvp_fighter`
 | `hotspot` | `any`, `roaming` or a hotspot id | where it looks for fights |
 | `until` | `forever`, `fight over` | `fight over` ends once the fight does (the overlay) |
 | `fightsPerHour` | empty or a number | how often it starts a fight; empty for its hotspot's |
+| `retreatChance` | empty or 0–100 | chance (percent) it tries to teleport when it retreats out of food; empty for the world's `Bots:retreatTeleportChance` (25), which the host hands the script and keeps current when the setting changes |
 
 `any` keeps what the bot was given when it spawned, or draws one.
 
-**Kits.** `scripts/pvp/data/pvp-kits.json` is one flat list of kits: an id, a weight, the stat
+**Kits.** `plugins/bots/bot-scripts/pvp/data/pvp-kits.json` is one flat list of kits: an id, a weight, the stat
 line and the gear and supplies (fixed items, choices, pools, a magic package). Nothing else is
 said about a kit: its combat level, style (`hybrid` when it casts, `range` when its weapon fires
 or is thrown, else `melee`) and whether it is free-to-play (normal spellbook, free spells, only
 free items) are read from it (`PvpKits.BotScripts.js`). A hotspot's bots draw by weight from the
 kits in its `combat` band, free-to-play ones at an `f2p` hotspot and members ones elsewhere
-(the hotspots are `scripts/pvp/data/hotspots.json`: a place, a radius, the band, Smite only,
+(the hotspots are `plugins/bots/bot-scripts/pvp/data/hotspots.json`: a place, a radius, the band, Smite only,
 free-to-play, profiles, fights per hour; how many bots stand in one is a plan row's count);
 roamers draw from every members kit, minigames by their tier's band. A kit may limit itself to
 some profiles (`minimumProfileIds`).
@@ -495,24 +500,24 @@ some profiles (`minimumProfileIds`).
 **How it plays.** The decision code is the PvP engine (`plugins/bots/bot-scripts/pvp/`): target
 selection, timing, specs, freeze and kite, prayer review, food, loadouts, the reactions to a kill
 (avenge a killed bot, jump the next target, restock) and the fight chatter. One turn of it is
-`pvpTurn` (`scripts/pvp/PvpFight.BotScripts.js`), which the script's `tick` calls.
-`scripts/pvp/PvpRuntime.BotScripts.js` builds the engine: the BotScripts host hands it the bots'
+`pvpTurn` (`plugins/bots/bot-scripts/pvp/PvpFight.BotScripts.js`), which the script's `tick` calls.
+`plugins/bots/bot-scripts/pvp/PvpRuntime.BotScripts.js` builds the engine: the BotScripts host hands it the bots'
 states and entries, and nothing else. The engine reads the game only through `sdk` and
 `sdk.data`, and acts on it only through clicks.
 
 **SDK only.** A bot script requires nothing but other bot scripts, the SDK (`plugins/player-sdk/`) and
 Node built-ins: no game classes, no `api.core`. Players and NPCs reach it
-as handles, opaque values only `sdk` reads (`sdk.read.hitpoints(handle)`,
-`sdk.read.target(handle)`). `tests/bot-scripts-sdk-only.test.cjs` holds every script to that.
+as handles, opaque values only `sdk` reads (`sdk.client.read.hitpoints(handle)`,
+`sdk.client.read.target(handle)`). `tests/bot-scripts-sdk-only.test.cjs` holds every script to that.
 Code outside the scripts that writes the engine's state (a minigame naming a bot's target) stores
 a handle (`ClientQueries.handleOf(player)`).
 
 **Writes.** Every effect the engine has on the game is a client click through the bot's SDK
-(`scripts/pvp/PvpEffects.BotScripts.js`): prayer buttons, Eat and Drink, Wield, Attack on a player
+(`plugins/bots/bot-scripts/pvp/PvpEffects.BotScripts.js`): prayer buttons, Eat and Drink, Wield, Attack on a player
 or NPC, a spell on a player, the spec bar, the autocast selector, the run and auto-retaliate
 settings. A bot running `pvp_fighter` clicks through its script's SDK; the host's support turn
 (eating when hit, on any script) clicks through the bot's own client SDK
-(`sdk.read.client(handle)`).
+(`sdk.client.read.client(handle)`).
 
 **Clicks wait for the turn, as a client's do.** A tick script runs in the bot's tick slot (the BotScripts host calls `tick`
 itself, before the players' turns); its clicks queue and are acted on at the bot's turn in the same tick, and it sees their result in
@@ -585,10 +590,10 @@ Every `sdk` method lives in exactly one of these four namespaces (`API.md` lists
 
 | | Reads (what is) | Writes (what is done) |
 |---|---|---|
-| **Raw** | **`sdk.read.*`**: what the server sent the client (`packets`), the cache and map (`static`), the script's own notes (`own`) | **`sdk.write.*`**: one client message each |
-| **Derived** | **`sdk.queries.*`**: reads plus the game's rules (`canAttack`, `bestTool`, a route) | **`sdk.actions.*`**: writes and waits composed |
+| **Raw** | **`sdk.client.read.*`**: what the server sent the client (`packets`), the cache and map (`static`), the script's own notes (`own`) | **`sdk.client.write.*`**: one client message each |
+| **Derived** | **`sdk.client.queries.*`**: reads plus the game's rules (`canAttack`, `bestTool`, a route) | **`sdk.client.actions.*`**: writes and waits composed |
 
-**Dependencies point one way:** actions use queries, reads and writes; queries use only reads (and other queries); a read calls no write; a write sends one client message (the named exceptions are the Withdraw-X / Deposit-X typed amount and the autocast selector, in `tests/player-sdk-groups.test.cjs`). The old flat names (`sdk.getInventory`, `sdk.sendUseItem`, `actions.walkTo`, `sdk.waitForTicks`) are gone for scripts: a script that names one gets an error pointing at the new name. Dropping the `send` prefix is the rule for writes (`sendUseItem` is `sdk.write.useItem`); the generic sender is `sdk.write.send`; the waits are `sdk.actions.waitForTicks` and `sdk.actions.wait(n)`.
+**Dependencies point one way:** actions use queries, reads and writes; queries use only reads (and other queries); a read calls no write; a write sends one client message (the named exceptions are the Withdraw-X / Deposit-X typed amount and the autocast selector, in `tests/player-sdk-groups.test.cjs`). The old flat names (`sdk.getInventory`, `sdk.sendUseItem`, `actions.walkTo`, `sdk.waitForTicks`) are gone for scripts: a script that names one gets an error pointing at the new name. Dropping the `send` prefix is the rule for writes (`sendUseItem` is `sdk.client.write.useItem`); the generic sender is `sdk.client.write.send`; the waits are `sdk.client.actions.waitForTicks` and `sdk.client.actions.wait(n)`.
 
 A read's source is in `READ_SOURCES` (`Reads.PlayerSdk.js`). Reads of other players and NPCs come from the client scene
 (`ClientScene.PlayerSdk.js`): only what is in view, only what a client draws. The `server` category is empty and stays empty.
@@ -630,26 +635,43 @@ cache answers any read. How that is built:
   `componentId("bank:items")`. The cache holds names, not widget geometry or default text; the client draws geometry from its own cache, which a script
   does not need.
 - **Clicks on any widget:** `sendClickComponent`, `sendClickComponentWithOption`, `sendClickInterfaceOption`, `sendWidgetDrag`, `sendLocalTrigger` and
-  the other click builders; `sdk.write.send(message)` is the generic fallback.
+  the other click builders; `sdk.client.write.send(message)` is the generic fallback.
 
 Limit: the model starts when a player is first tracked, so an interface opened before that is unknown. Bots are tracked from login.
 
-## `sdk.read.objectSites`: where things are on the world map
+## `sdk.data`: static game data a client also has
 
-A player looks up where things are on the wiki's map, so `sdk.read.objectSites({ name, near, radius, limit })` returns
+`sdk.data` is what the client's cache and the wiki say about things, read from TSPS's own definitions: items, combat spells,
+prayers, equipment slots, specials, food. `sdk.data.item(id)` gives an item's name, bonuses, slot, weapon tab, value, options
+and members flag; for a ranged weapon, `ranged` lists the ammunition it fires and its attack range (`{ ammo, selfAmmo, distance,
+longRange }`): the ammunition from `RangedData`, the table ranged combat fires from, and the range as combat works it out for the
+wielder (`WeaponProfiles.itemAttackDistance`: the cache's attack range; `longRange` is 2 more, at most 10, except for a weapon with no Longrange
+fight type, the salamanders, whose `longRange` equals `distance`): a script chooses arrows for a bow before it wields it, as a
+player reads the bow's wiki page. An id with no weapon slot, a noted item or a placeholder, has no `ranged` record (`null`). `tests/player-sdk-item-ranged.test.cjs` pins it.
+
+## `sdk.data.cache.objectSites`: where things are on the world map
+
+A player looks up where things are on the wiki's map, so `sdk.data.cache.objectSites({ name, near, radius, limit })` returns
 `{ name, id, x, y, z }` for every placement of an object of that name anywhere in the world (nearest first with `near`):
 banks, anvils, ranges, altars. It is static placement read from the server's own map, so it is always current.
 A site the game refuses until a quest is done carries `quests` (Doric's anvil and whetstone: `["Doric's Quest"]`), from
-`LOC_QUESTS` in `WorldLocations.PlayerSdk.js`; `tests/player-sdk-object-sites.test.cjs` keeps it in step with the quest plugin's gate.
+`LOC_QUESTS` in `WorldLocations.PlayerSdk.js`, or from TSPS's own data where a gate is kept by name (`skills/data/furnaces.json` `quests`:
+Cam Torum's Forge, `["Perilous Moons"]`); `tests/player-sdk-object-sites.test.cjs` keeps both in step with the plugin's gate.
 An exact `name` that no clickable loc has also finds locs with no option that a player uses items on (the Cauldron of Thunder in
 Taverley Dungeon). The index build records which names such locs have, so a name no loc has answers `[]` at once; the first query
 for a real one walks the map once for its ids and the answer is kept. A RegExp reads only clickable locs.
+A multiloc whose base type has no name (its look follows a varbit or varp, as the Restless Ghost's altar, 2146) is listed under
+each of its variants' names and options, which the client's cache holds as the wiki does; which variant a player sees now is the
+scene's to say, not the map's. A site listed under a look other than the multiloc's default (its first variant, the varbit or varp at
+0) carries `variant: true`, so a caller can tell the look a player sees until something changes it from one they may never see: loc
+10586 in Lumbridge Castle's courtyard (3220,3217) is a Bush by default and a Bank chest only by its varbit. A multiloc booth whose
+default is "Bank booth" (27291, beside 18491 upstairs) carries none, nor does a loc with a name of its own.
 
 
 
 ## Coverage of the write side (clicks)
 
-Every message a client can send in play has a click in the SDK, or a named reason it has none: `tests/player-sdk-click-coverage.test.cjs` fails on a new `ClientMessage` type (`ClientProtocol.ts`) that is neither built in `plugins/player-sdk` nor listed there with its reason (session messages, admin-only teleports, messages that share a server handler with a click we have). The generic fallback is `sdk.write.send(message)`.
+Every message a client can send in play has a click in the SDK, or a named reason it has none: `tests/player-sdk-click-coverage.test.cjs` fails on a new `ClientMessage` type (`ClientProtocol.ts`) that is neither built in `plugins/player-sdk` nor listed there with its reason (session messages, admin-only teleports, messages that share a server handler with a click we have). The generic fallback is `sdk.client.write.send(message)`.
 
 ## File layout: one place per kind
 
@@ -659,10 +681,10 @@ Every file in `plugins/player-sdk/` has one job. There is no "server" layer any 
 | Kind (see `API.md`) | File | What it holds |
 | --- | --- | --- |
 | **State a client holds** | `ClientView.PlayerSdk.js`, `ClientWidgets.PlayerSdk.js`, `ClientScene.PlayerSdk.js`, `ClientWorld.PlayerSdk.js` | The packet mirror (inventory, skills, varps, chat, prompts, shop and trade packets, widgets), the client scene (players and NPCs in view), and the world around the player built from them |
-| **Reads** (raw, `sdk.read.*`) | `Sdk.PlayerSdk.js` (`getX` / `isX`) | One read per thing a client shows, answered from the mirror, the scene, or the cache and map |
-| **Queries** (derived reads, `sdk.queries.*`) | `Queries.PlayerSdk.js` (`ClientQueries`, hidden as `sdk.queryEngine`) | `canAttack`, `maxHit`, `inMulti`, `canWear`... computed from client inputs only (pure rules take plain inputs, the client side feeds them) |
-| **Writes** (raw, `sdk.write.*`) | `Messages.PlayerSdk.js` builders + the `send*` methods of `Sdk.PlayerSdk.js` (their grouped names drop the `send`) | Exactly the message a client sends; builders read the mirror, never the live player |
-| **Actions** (derived writes, `sdk.actions.*`) | `PlayerActions.PlayerSdk.js`, `Movement.PlayerSdk.js`, `Travel.PlayerSdk.js` | Writes and waits composed |
+| **Reads** (raw, `sdk.client.read.*`) | `Sdk.PlayerSdk.js` (`getX` / `isX`) | One read per thing a client shows, answered from the mirror, the scene, or the cache and map |
+| **Queries** (derived reads, `sdk.client.queries.*`) | `Queries.PlayerSdk.js` (`ClientQueries`, hidden as `sdk.queryEngine`) | `canAttack`, `maxHit`, `inMulti`, `canWear`... computed from client inputs only (pure rules take plain inputs, the client side feeds them) |
+| **Writes** (raw, `sdk.client.write.*`) | `Messages.PlayerSdk.js` builders + the `send*` methods of `Sdk.PlayerSdk.js` (their grouped names drop the `send`) | Exactly the message a client sends; builders read the mirror, never the live player |
+| **Actions** (derived writes, `sdk.client.actions.*`) | `PlayerActions.PlayerSdk.js`, `Movement.PlayerSdk.js`, `Travel.PlayerSdk.js` | Writes and waits composed |
 | The grouping itself | `Groups.PlayerSdk.js` | Which flat method of the implementation classes is which `sdk.<group>.<name>` (one table, built from `CLIENT_READS`, `READ_SOURCES` and the method names) |
 | The decoded frames | `Scene.PlayerSdk.js`, `Sync.PlayerSdk.js`, `Frames.PlayerSdk.js` | The scene a client builds from its frames (players, NPCs, locs, boats, the region and its instance palette), with the client's own decoders ported to JS |
 | Admin views (never a script) | `plugins/agent/mcp/WorldLists.AgentMcp.js` | The server's own lists around a player, for the agent MCP's context only (moved out of the SDK) |
@@ -674,7 +696,7 @@ Every file in `plugins/player-sdk/` has one job. There is no "server" layer any 
   `TRADE_UPDATE` (both offers, accept flags), a dialogue is the mounted chatbox group with its texts, heads and option list (client script 58).
 * **Own tile and plane, other players, NPCs**: the client scene (`ClientScene`), reduced to what a client draws.
 * **Map objects, ground stacks**: the map and the loc and ground-item frames the client was sent (`Scene`, `Frames`); names and options from the cache.
-* **Queries** (`sdk.queries.*`: `canAttack`, `inLevelRange`, `inMulti`, `maxHit`, `attackReach`, `canWear`, `canPray`, `canCast`): pure functions over those inputs. `canAttack` is
+* **Queries** (`sdk.client.queries.*`: `canAttack`, `inLevelRange`, `inMulti`, `maxHit`, `attackReach`, `canWear`, `canPray`, `canCast`): pure functions over those inputs. `canAttack` is
   the strict client rule (the target is a live player in view, not oneself, nobody else fighting either outside multi, and PvP ground by Wilderness level,
   the PvP world tag or an "Attack" player option); teams and arenas are the script's (the minigame scripts use capes, `otherTeam`). `maxHit` is the wiki
   formula without gear set effects.
@@ -695,27 +717,96 @@ Every file in `plugins/player-sdk/` has one job. There is no "server" layer any 
 
 What a script is handed is a **view** of `sdk` (`scriptView`, `Script.PlayerSdk.js`): `sdk.player()`, `sdk.core`, `sdk.owner` and `sdk.queryEngine` throw, so the server's
 own player object is out of reach. Reads that were rebuilt from the mirror and the cache: `bestTool` (worn and carried items, skill levels, the tool tables,
-members items from the cache), `canTeleport` (busy, held in place, Wilderness level, teleblock; the destination's own rules answer when the player tries),
+members items from the cache; `{ among: ids }` answers for tools it could get, a shop's stock, held or not), `canTeleport` (busy, held in place, Wilderness level, teleblock; the destination's own rules answer when the player tries),
 `fishingOption` (the spot's cache definition), `inWilderness`, `questComplete`, the transport requirements (levels, items, variables, quests and the Karamja diary from the packets). `agilityLap` is gone (a script counts what it crossed itself).
 
 Shared script modules (the PvP engine) ask `server()` for the turn's reads: for a script that is its own `sdk` view, so only client reads,
 with the same guards, reach them (`server()` resolves to `{ read, queries }` of the turn's sdk); the agent MCP's code gets the full queries.
 
+## The namespace charter
+
+Who gets what, and what never goes where. This is the target layout; it is built, and there are no aliases: the old top-level `sdk.read`, `sdk.queries`, `sdk.write` and `sdk.actions`, and the
+old `sdk.client.read.<name>` paths of methods that moved to `sdk.data`, are gone (a script that names one gets an error that says the new path).
+
+| Namespace | Belongs here | Never here | Who gets it |
+|---|---|---|---|
+| `sdk.client.read` | What a client sees: state from packets, what is on screen, the script's own notes | Static catalogues, rules, anything a client could not see | scripts, drafts, MCP, `sdk.llm` |
+| `sdk.client.queries` | Rules derived only from `sdk.client.read` and constants (`canAttack`, `inLevelRange`, `questComplete`); a map or cache fact is reached through `sdk.data` | Lookup tables, live server reads, new direct reads of the cache or the collision map (ratchet: `tests/player-sdk-client-purity.test.cjs`) | same |
+| `sdk.client.write` | Raw client messages and clicks | Anything that skips a click's own checks (`write.send` is off the model's tool list) | same |
+| `sdk.client.actions` | Composed things a player does (walk, fish, bank), built from reads and writes | Server actions | same |
+| `sdk.data.cache` | What the client cache defines: definitions, gameval names, map icons, object index, widget layout | Anything the cache lacks | scripts, plans, MCP |
+| `sdk.data.db` | Generated wiki knowledge (osrsreboxed-db): items, monsters, drops, shops, slayer, prayers, weapon stats | Hand-edited files, anything the fork lacks | scripts, plans, MCP |
+| `sdk.data.server` | Last resort: static facts only server content knows, exported to committed JSON by a script, with a written reason per entry | Live state, runtime content requires | scripts, plans, MCP; a ceiling that only goes down (goal: zero) |
+| `sdk.llm` | A saved script's model; its tools are its own bot's `sdk.client` groups | Admin, plan, server, network, filesystem | saved scripts with a plan grant |
+| `sdk.plan` | Orchestration: plans, triggers, deployment, `sdk.plan.brain` policy | Acting as a bot, calling the model | agent MCP only |
+| `sdk.admin` | Setup, spawning, own-player hacks | Anything a script may use | agent MCP only |
+
+Rules that make it enforceable:
+
+- A script gets `sdk.client` and `sdk.data` (plus `sdk.llm` where granted) and nothing else. A plan gets `sdk.plan` and `sdk.data`, never `sdk.client`.
+- `sdk.client.read` is client reads only: the `static` list in `READ_SOURCES` is empty and stays empty.
+- Nothing under `sdk.data` requires a content plugin at runtime. Only the exporter (`scripts/player-sdk-data.cjs`) loads content, and its output is committed
+  and checked for staleness by `tests/player-sdk-data.test.cjs`. The content requires still behind `sdk.data` are counted per file in `tests/player-sdk-data.test.cjs`; the count only goes down.
+- Live state never goes in `sdk.data`; it stays a plan-side briefing parameter.
+- A new fact goes in this order: a client read, script memory, a briefing or plan parameter, then `sdk.data`: cache, then db, then server (with a reason).
+- Moving an entry between `cache`, `db` and `server` changes its call path; there is no alias, the old path is gone.
+
+Open questions, answered: `sdk.llm` gets `sdk.data` as read-only tools only when a plan lists them (they are not on by default);
+the script's own read called `client` keeps that name and is not `sdk.client` (its namespace is `sdk.client.read.client` after the rename);
+model tool names stay `<group>_<method>` with the group one of `read`, `queries`, `write`, `actions` (and `data_<bucket>_<name>` for the data tools), so the `NEVER` list in `LlmTools.PlayerSdk.js` stays valid.
+
+### Three layers: script, plan, host
+
+| Layer | Does | Never | Guard |
+|---|---|---|---|
+| **Script** (`plugins/bots/bot-scripts`) | Client actions only: reads, queries, clicks and waits on `sdk.client`, static facts from `sdk.data` | Touch a server or core module, give itself items, set itself up, call `sdk.plan` or `sdk.admin` | `bot-scripts-sdk-only`, `bot-scripts-no-server-hacks`, `bot-scripts-no-admin`, `bot-host-allowlist` (no server or core require) |
+| **Plan** (`sdk.plan`, `plans/*.json`) | Decides when anything happens: rows, `setup`, triggers, `onDeath`, `onKill`, `noBotDrops` (no currency from a bot-vs-bot kill), parameters, briefings | Act as a bot, run inside a script | `plan-on-death`, `plan-on-kill`, `plan-no-bot-drops`, the plan tests |
+| **Host** (`Host.Bots.js`, `Bots.plugin.js`, `Control.Bots.js`) | Carries out what the plan asks through the allowlisted primitives: log in, log out, apply a setup, restore a loadout | Listen to game events of its own, refill or restock, decide when, write to a player's state beyond its ceiling | `bot-host-allowlist` |
+
+Guard tests for this split: `tests/bot-host-allowlist.test.cjs` (the host's events and primitives, the mutation ceiling that only goes down, no kill refill in the host, no server or core module in a script), `tests/plan-on-kill.test.cjs` and `tests/plan-on-death.test.cjs` (the plan runs it), `tests/player-sdk-client-purity.test.cjs` (`sdk.client` stays client-based). The tests make drift visible and make the plan the cheapest route; they cannot see logic put where they do not look. Details: [bot-deployment.md, "The host allowlist"](agents/bot-deployment.md#the-host-allowlist-what-the-bots-host-may-do).
+
+### The rule for `sdk.client`, as enforced
+
+`sdk.client` is what a client sees and does, built on the packets the server sent, the client scene and the script's own notes:
+
+- **`read`**: server-sent state (the `ClientView` mirror, the client scene) and the script's own notes. No server object, no sending, no waiting (`player-sdk-read-sources`, `player-sdk-debt`, `player-sdk-groups`).
+- **`queries`**: derived only from `client.read` and constants. A map or cache fact is not a client query: it is `sdk.data.cache|db`. The few queries that still read a definition or the map directly are counted per method in `tests/player-sdk-client-purity.test.cjs`, each with its reason; a method not listed has a ceiling of zero, and a ceiling only goes down.
+- **`write`**: one client message each, built by a `Messages` builder, with no server lookups beyond the cache a client has too (counted in the same test).
+- **`actions`**: composed from `read`, `queries` and `write`, plus waits (`player-sdk-groups`).
+
+**Classification of what the audit found** (direct uses of `CacheDefinitions`, `ItemDefinition`, `NpcDefinition`, `ObjectDefinition`, `RegionManager` or the collision map in the implementation of a `read`, `queries` or `write` method; count today: read 5, queries 11, write 4, the `Messages` builders 9):
+
+| Kind | Methods | Verdict |
+|---|---|---|
+| A fact of the map alone | `water` | **Moved** to `sdk.data.cache.water` (no player, no layer). |
+| A map fact in the player's own map layer (an instance) | `tileBlocked`, `projectileClear`, `fireTileClear` | Stay queries: the answer depends on the layer the client loaded, so it is per player. Pinned. |
+| An item's stat or requirement combined with the player's own worn gear | `weaponInterface`, `staffEquipped`, `onCooldown`, `getCombatStyle`, `maxHit`, `strengthBonus`, `attackReach`, `canWear` | Stay: the player's own state is the input. To go to `sdk.data.db` item stats when the db carries the field. Pinned. |
+| A definition the client's cache also has | `canReachEntity`, `fishingOption`, `bestTool`, `getWorldEntities` | Stay, pinned; candidates for `sdk.data.cache`. |
+| The cache to pick the option index a click names | `sendInteractLoc`, `sendInteractNpc`, `sendBankWear`, the `Messages` builders | Stay: a client has the same cache when it builds the click. Pinned. |
+
+### Status of the charter, and how to move an entry between buckets
+
+- **Built:** `sdk.data.cache|db|server` are real paths (`DataBuckets.PlayerSdk.js`); `sdk.data.server` answers from JSON that `scripts/player-sdk-data.cjs` exports (`plugins/player-sdk/data/`, `DataServer.PlayerSdk.js`), so nothing under `sdk.data` loads a content plugin at runtime for those entries; `tests/player-sdk-data.test.cjs` holds the freshness, the content-require ceilings and the server ceiling (31 entries, only down). `sdk.client` holds `read`, `queries`, `write` and `actions`; a script's `sdk` shows `client`, `data` and `llm` (when granted) and never `plan` or `admin`; a plan gets `sdk.plan` and `sdk.data`.
+- **No aliases:** there is no top-level `sdk.read`, `sdk.queries`, `sdk.write` or `sdk.actions`, and no deprecated path for a method that moved to `sdk.data` or `sdk.client.queries`; every call site in the repo (bot scripts, plans, tests, docs, skills) uses `sdk.client.<group>.<name>` and `sdk.data.<bucket>.<name>`. External scripts must migrate; the error a script gets names the new path.
+- **Moving an entry:** (1) to the cache or the db: implement it from the cache definitions or the osrsreboxed-db data, change its bucket in `DATA_METHODS` (`Reads.PlayerSdk.js`), rename its reason key `data.<bucket>.<name>`, regenerate (`node scripts/player-sdk-api.cjs`). (2) A new `server` entry needs an exporter case in `scripts/player-sdk-data.cjs`, a reason that says why neither cache nor db has it, and the ceiling in the test may not go up.
+- **Moving a client query to `sdk.data` (what `water` did):** add its name to `DATA_METHODS` (`Reads.PlayerSdk.js`), remove it from `CLIENT_READS` and `MOVED_TO_QUERIES`, move its reason key from `queries.<name>` to `data.<bucket>.<name>` in `Reasons.PlayerSdk.js`, change the call sites from `sdk.client.queries.<name>(...)` to `sdk.data.<bucket>.<name>(...)`, regenerate `API.md`, and lower the method's ceiling in `tests/player-sdk-client-purity.test.cjs`. There is no alias: the old path is gone.
+- **Why `server` stays small:** it is the one bucket that depends on our content; every entry there is a fact a fork's content could change, so each is exported, reviewed and counted, and the goal is none.
+
 ## The namespaces: what is and is not allowed
 
-`sdk` is purely what a client can see and do. Four groups are the client; `sdk.plan` and `sdk.admin` are not. `sdk.llm` is the one group of `sdk` that is not a client's: a granted server capability (`sdk.plan.brain`), for saved scripts only, absent elsewhere (a script feature-detects it), whose model reaches only the bot's own four groups. Each rule below has a test.
+`sdk` is purely what a client can see and do. The four `sdk.client` groups are the client; `sdk.plan` and `sdk.admin` are not. `sdk.llm` is the one group of `sdk` that is not a client's: a granted server capability (`sdk.plan.brain`), for saved scripts only, absent elsewhere (a script feature-detects it), whose model reaches only the bot's own four groups. Each rule below has a test.
 
 | Group | May | Must never | Guard | Reason recorded in |
 |---|---|---|---|---|
-| `sdk.read` | The packet mirror (`ClientView`), the client scene, the cache and map, the script's own notes. A new read needs a source in `READ_SOURCES`. | Touch a server object, send a message, wait. | `player-sdk-read-sources`, `player-sdk-no-server-reads`, `player-sdk-debt`, `player-sdk-groups` | `Reasons.PlayerSdk.js` (`<group>.<name>`), shown as "Why here" in API.md |
-| `sdk.queries` | Call reads and other queries, or constants. | Send, wait, read the server, use a fact a client could not see. | `player-sdk-groups` | `Reasons.PlayerSdk.js` (`<group>.<name>`), shown as "Why here" in API.md |
-| `sdk.write` | Send exactly one client message, built by a `Messages` builder that reads only the mirror. | Send more than one message, wait, compose steps, decide anything. | `player-sdk-groups` (the multi-message list is empty), `player-sdk-click-coverage` | `Reasons.PlayerSdk.js` (`<group>.<name>`), shown as "Why here" in API.md |
-| `sdk.actions` | Compose writes, queries and reads, and wait. Return `{ success, message }`. | Reach the server, `sdk.plan` or `sdk.admin`, or call a flat method. | `player-sdk-groups` | `Reasons.PlayerSdk.js` (`<group>.<name>`), shown as "Why here" in API.md |
-| `sdk.llm` | Ask the model the plan granted this bot; give it tools of the bot's own four groups, within the plan's set. | Exist in a draft or `execute_code`; reach admin, plan, the server, the environment or the network; send a `::` command. | `player-sdk-llm-tools`, `player-sdk-llm-script`, `player-sdk-audit` (`llm`) | `Reasons.PlayerSdk.js` (`llm.<name>`) |
+| `sdk.client.read` | The packet mirror (`ClientView`), the client scene, the cache and map, the script's own notes. A new read needs a source in `READ_SOURCES`. | Touch a server object, send a message, wait. | `player-sdk-read-sources`, `player-sdk-no-server-reads`, `player-sdk-debt`, `player-sdk-groups` | `Reasons.PlayerSdk.js` (`<group>.<name>`), shown as "Why here" in API.md |
+| `sdk.client.queries` | Call reads and other queries, or constants. | Send, wait, read the server, use a fact a client could not see. | `player-sdk-groups` | `Reasons.PlayerSdk.js` (`<group>.<name>`), shown as "Why here" in API.md |
+| `sdk.client.write` | Send exactly one client message, built by a `Messages` builder that reads only the mirror. | Send more than one message, wait, compose steps, decide anything. | `player-sdk-groups` (the multi-message list is empty), `player-sdk-click-coverage` | `Reasons.PlayerSdk.js` (`<group>.<name>`), shown as "Why here" in API.md |
+| `sdk.client.actions` | Compose writes, queries and reads, and wait. Return `{ success, message }`. | Reach the server, `sdk.plan` or `sdk.admin`, or call a flat method. | `player-sdk-groups` | `Reasons.PlayerSdk.js` (`<group>.<name>`), shown as "Why here" in API.md |
+| `sdk.llm` | Ask the model the plan granted this bot; give it tools of the bot's own `sdk.client` groups, within the plan's set. | Exist in a draft or `execute_code`; reach admin, plan, the server, the environment or the network; send a `::` command. | `player-sdk-llm-tools`, `player-sdk-llm-script`, `player-sdk-audit` (`llm`) | `Reasons.PlayerSdk.js` (`llm.<name>`) |
 
-For all four groups: a new method goes into the one group it belongs to (if it fits two, split it: a click is a write, the steps around it an action); it needs a test and a regenerated `API.md`; and a fact no client could see goes to the plan as a parameter, never into `sdk`.
+For all four `sdk.client` groups: a new method goes into the one group it belongs to (if it fits two, split it: a click is a write, the steps around it an action); it needs a test and a regenerated `API.md`; and a fact no client could see goes to the plan as a parameter, never into `sdk`.
 
-Examples. `sdk.read.getInventory()` (packets), `sdk.read.objectSites(query)` (the map), `sdk.queries.canAttack(h)` (reads and rules), `sdk.queries.findPath(a, b)` (the map), `sdk.write.useItem(slot, option)` (one `inventory_use` message), `sdk.actions.walkTo(x, y)` (click, wait for arrival, check), `sdk.actions.withdrawItem("Logs", 5)` (open-bank check, the click, the typed amount, the wait).
+Examples. `sdk.client.read.getInventory()` (packets), `sdk.data.cache.objectSites(query)` (the map), `sdk.client.queries.canAttack(h)` (reads and rules), `sdk.client.queries.findPath(a, b)` (the map), `sdk.client.write.useItem(slot, option)` (one `inventory_use` message), `sdk.client.actions.walkTo(x, y)` (click, wait for arrival, check), `sdk.client.actions.withdrawItem("Logs", 5)` (open-bank check, the click, the typed amount, the wait).
 
 ### `sdk.plan`: the orchestrator
 
@@ -733,7 +824,7 @@ Who may call what, per namespace and per method: [the access table in API.md](..
 
 Setup, spawning, acting on any player, the server's own lists. Only the agent MCP's code (`execute_code`, `bot_plan op run`) has it; a script, a client, the MCP's player tools and sandboxed runs get a throw.
 
-**Admin is for prototyping, and the move from draft to script file is where it must go.** `execute_code`, `bot_plan op run` and `define_script` drafts may use `sdk.admin` freely (a draft runs on a bot through the script runtime, which hides admin, so a draft that needs admin is tried in `execute_code` first). A saved script file in `plugins/bots/bot-scripts` and a saved plan in `plugins/bots/plans` never reference `sdk.admin` or `sdk.plan` (`tests/bot-scripts-no-admin.test.cjs`); `bot_plan op save` refuses drafts. A fact only the server knows reaches a shipped script as a plan parameter or through a game channel, never through `sdk`. `sdk.read.*` and `sdk.queries.*` never fall back to a server object for another player: `sdk.admin.hitpoints(other)` reads the server, `sdk.read.hitpoints(other)` reads what the client shows (the health bar).
+**Admin is for prototyping, and the move from draft to script file is where it must go.** `execute_code`, `bot_plan op run` and `define_script` drafts may use `sdk.admin` freely (a draft runs on a bot through the script runtime, which hides admin, so a draft that needs admin is tried in `execute_code` first). A saved script file in `plugins/bots/bot-scripts` and a saved plan in `plugins/bots/plans` never reference `sdk.admin` or `sdk.plan` (`tests/bot-scripts-no-admin.test.cjs`); `bot_plan op save` refuses drafts. A fact only the server knows reaches a shipped script as a plan parameter or through a game channel, never through `sdk`. `sdk.client.read.*` and `sdk.client.queries.*` never fall back to a server object for another player: `sdk.admin.hitpoints(other)` reads the server, `sdk.client.read.hitpoints(other)` reads what the client shows (the health bar).
 
 ### How to extend each namespace
 
@@ -741,10 +832,14 @@ Setup, spawning, acting on any player, the server's own lists. Only the agent MC
 
 | | Does it belong here? | The reason must say | It needs | It must never |
 |---|---|---|---|---|
-| `sdk.read` | Could a client see it? | its source (`packets`, `static`, `rule` or `own`) and the packet state, cache file or map that feeds it | a classification in `Groups.PlayerSdk.js`, a source in `READ_SOURCES`, a test, the guards `player-sdk-read-sources`, `player-sdk-no-server-reads`, `player-sdk-debt` | touch a server object, send a message, wait |
-| `sdk.queries` | Could a client work it out from what it sees and the game's rules? | which reads and rules it is derived from | a classification, a test, `player-sdk-groups` | send, wait, read the server |
-| `sdk.write` | Could a client do it, as one click? | the one client message it sends | a `Messages` builder, a click-coverage entry (`player-sdk-click-coverage`), a classification, a test | send more than one message, wait, decide anything |
-| `sdk.actions` | Is it writes, queries and waits composed? | the writes, queries and waits it composes | a classification, a test, `player-sdk-groups` | reach the server, `sdk.plan` or `sdk.admin` |
+| `sdk.client.read` | Could a client see it? | its source (`packets`, `static`, `rule` or `own`) and the packet state, cache file or map that feeds it | a classification in `Groups.PlayerSdk.js`, a source in `READ_SOURCES`, a test, the guards `player-sdk-read-sources`, `player-sdk-no-server-reads`, `player-sdk-debt` | touch a server object, send a message, wait |
+| `sdk.client.queries` | Could a client work it out from what it sees and the game's rules? | which reads and rules it is derived from | a classification, a test, `player-sdk-groups` | send, wait, read the server |
+| `sdk.client.write` | Could a client do it, as one click? | the one client message it sends | a `Messages` builder, a click-coverage entry (`player-sdk-click-coverage`), a classification, a test | send more than one message, wait, decide anything |
+| `sdk.client.actions` | Is it writes, queries and waits composed? | the writes, queries and waits it composes | a classification, a test, `player-sdk-groups` | reach the server, `sdk.plan` or `sdk.admin` |
+| `sdk.data.cache` | Does the client's cache define it? | the cache file or definition that answers it | an entry in `DATA_METHODS.cache`, a test, no live state | read a player, a live object or a content plugin |
+| `sdk.data.db` | Does osrsreboxed-db carry it? | the db table and field | an entry in `DATA_METHODS.db`, a test | be hand-edited |
+| `sdk.data.server` | Only if neither cache nor db has it | why neither has it | an exporter case in `scripts/player-sdk-data.cjs`; **the ceiling in `tests/player-sdk-data.test.cjs` may not go up** | require a content plugin at runtime |
+| `sdk.llm` | Is it the model a plan grants a saved script? | which plan grant it follows | `player-sdk-llm-tools`, `player-sdk-llm-script` | reach admin, plan, the server or a `::` command |
 | `sdk.admin` | Is it server-only, and for prototyping? | why only the server knows it, and what a script does instead | an entry in the generator's "use instead" map, a test, `bot-scripts-no-admin` | appear in a saved script or plan; a script gets a throw |
 | `sdk.plan` | Is it about who plays what, where and when? | why it is orchestration, and that it is optional and backward compatible | the rules and the "record the reason" step in [bot-deployment.md](agents/bot-deployment.md#extending-sdkplan-adding-a-trigger-or-an-orchestration-function), a test | be called from a saved script, plan, draft or sandbox |
 
@@ -755,10 +850,10 @@ Steps: (1) decide the namespace with the first column (a click is a write; the s
 | I need to... | It is | Why |
 |---|---|---|
 | I need a bot to think with a model | the plan grants it (`sdk.plan.brain`, a row's `brain`); the bot's saved script asks (`sdk.llm`) | `sdk.llm` is the one group of `sdk` that is not a client's: a server capability the plan grants, for saved scripts only, absent elsewhere (a script feature-detects it). The model acts only through that bot's four client groups, within the plan's tools and limits, and fails closed; [how](agents/bot-deployment.md#giving-a-bot-an-llm-brain-sdkllm-and-sdkplanbrain) |
-| Know my inventory, who is nearby, what a dialogue says | `sdk.read` | A client shows it |
-| Know whether I can attack that player, the best axe, a route | `sdk.queries` | Derived from reads |
-| Click one thing (use an item, a dialogue option) | `sdk.write` | One client message |
-| Walk to the bank, open it, deposit | `sdk.actions` | Clicks and waits composed |
+| Know my inventory, who is nearby, what a dialogue says | `sdk.client.read` | A client shows it |
+| Know whether I can attack that player, the best axe, a route | `sdk.client.queries` | Derived from reads |
+| Click one thing (use an item, a dialogue option) | `sdk.client.write` | One client message |
+| Walk to the bank, open it, deposit | `sdk.client.actions` | Clicks and waits composed |
 | Decide what one player does next, reacting to the game | a script | One player's brain |
 | Give a bot items, levels or a kit | the plan (`setup`) | A player cannot give himself items |
 | Tell bots where the other bot is, who leads | the plan (a parameter, or chat) | A player could not know it |

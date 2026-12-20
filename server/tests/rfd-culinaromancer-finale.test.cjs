@@ -68,16 +68,16 @@ function source(s, npc) {
 
 async function clickPortal(s) {
   const run = await s.run(async (sdk) => {
-    sdk.write.interactLoc(PORTAL[0], PORTAL[1], PORTAL[2], 1);
-    await sdk.actions.waitForTicks(2);
+    sdk.client.write.interactLoc(PORTAL[0], PORTAL[1], PORTAL[2], 1);
+    await sdk.client.actions.waitForTicks(2);
   }, { maxTicks: 20 });
   assert.equal(run.reached, true, run.why);
 }
 
 async function continueLine(s) {
   const run = await s.run(async (sdk) => {
-    sdk.write.continueDialog();
-    await sdk.actions.waitForTicks(1);
+    sdk.client.write.continueDialog();
+    await sdk.client.actions.waitForTicks(1);
   }, { maxTicks: 10 });
   assert.equal(run.reached, true, run.why);
 }
@@ -93,9 +93,9 @@ async function kill(s, npc) {
 
 test("the first visit: Aris's warning, the copy, the book's line and the first summon", async (t) => {
   const s = await ready(t);
-  assert.equal(s.sdk.read.getVarbit(1850), 4);
-  assert.equal(s.sdk.read.getVarbit(1855), 0);
-  assert.equal(s.sdk.read.getVarbit(1856), 0);
+  assert.equal(s.sdk.client.read.getVarbit(1850), 4);
+  assert.equal(s.sdk.client.read.getVarbit(1855), 0);
+  assert.equal(s.sdk.client.read.getVarbit(1856), 0);
   const spawns = require("../data/definitions/npc-spawns.json");
   assert.ok(spawns.some((spawn) => spawn.id === 4848 && spawn.x === 3211 && spawn.y === 3225 && spawn.level === 0),
     "hundred_aris2 stands in the real dining room (RFD-Finish tick 76)");
@@ -103,13 +103,13 @@ test("the first visit: Aris's warning, the copy, the book's line and the first s
   assert.equal(aris.transforms?.[4], 11890, "she is Aris while 1850 is 4, hidden otherwise");
   const stone = watchStone(s);
   await clickPortal(s);
-  assert.match(s.sdk.read.getDialog()?.text ?? "", /I must warn you, inside that dimension/);
+  assert.match(s.sdk.client.read.getDialog()?.text ?? "", /I must warn you, inside that dimension/);
   await continueLine(s);
-  assert.match(s.sdk.read.getDialog()?.text ?? "", /^Also be aware/);
-  assert.equal(s.sdk.read.getVarbit(1856), 0, "1856 waits for the third line");
+  assert.match(s.sdk.client.read.getDialog()?.text ?? "", /^Also be aware/);
+  assert.equal(s.sdk.client.read.getVarbit(1856), 0, "1856 waits for the third line");
   await continueLine(s);
-  assert.match(s.sdk.read.getDialog()?.text ?? "", /culinaromancer will not give up/);
-  assert.equal(s.sdk.read.getVarbit(1856), 1, "hundred_finale_warning_spam is set as the third line shows (tick 136)");
+  assert.match(s.sdk.client.read.getDialog()?.text ?? "", /culinaromancer will not give up/);
+  assert.equal(s.sdk.client.read.getVarbit(1856), 1, "hundred_finale_warning_spam is set as the third line shows (tick 136)");
   await continueLine(s);
   assert.deepEqual(tileOf(s.player), ORIGIN, "the fade comes first (tick 137)");
   await s.ticks(3);
@@ -123,7 +123,7 @@ test("the first visit: Aris's warning, the copy, the book's line and the first s
   assert.equal(book.getId(), 4872, "the book in his first form");
   assert.deepEqual(source(s, book), [1900, 5358, 2]);
   await s.ticks(2);
-  assert.equal(s.sdk.read.getDialog()?.text, "You DARE come HERE?!?!");
+  assert.equal(s.sdk.client.read.getDialog()?.text, "You DARE come HERE?!?!");
   await continueLine(s);
   await s.ticks(1);
   const minion = owned(s).find((npc) => npc !== book);
@@ -134,10 +134,10 @@ test("the first visit: Aris's warning, the copy, the book's line and the first s
 
   // A minion's death: "NOOOooo...", 1855 up one, and the next summoned once the line goes.
   await kill(s, minion);
-  assert.equal(s.sdk.read.getVarbit(1855), 1);
+  assert.equal(s.sdk.client.read.getVarbit(1855), 1);
   assert.equal(s.player.getAttribute(WAVE), 2);
   await s.ticks(1);
-  assert.equal(s.sdk.read.getDialog()?.text, "NOOOooo...");
+  assert.equal(s.sdk.client.read.getDialog()?.text, "NOOOooo...");
   await continueLine(s);
   await s.ticks(2);
   assert.ok(owned(s).some((npc) => npc.getId() === 4881), "Flambeed comes next");
@@ -145,33 +145,33 @@ test("the first visit: Aris's warning, the copy, the book's line and the first s
   // Out by an exit portal: back on the way-in tile, the tally kept.
   const exit = s.player.getArea().sourceTile(1899, 5366, 2);
   const run = await s.run(async (sdk) => {
-    sdk.write.interactLoc(exit.getX(), exit.getY(), 12356, 1);
-    await sdk.actions.waitForTicks(3);
+    sdk.client.write.interactLoc(exit.getX(), exit.getY(), 12356, 1);
+    await sdk.client.actions.waitForTicks(3);
   }, { maxTicks: 20 });
   assert.equal(run.reached, true, run.why);
   assert.deepEqual(tileOf(s.player), ORIGIN);
   assert.equal(owned(s).length, 0, "the book and minion go with the copy");
-  assert.equal(s.sdk.read.getVarbit(1855), 1);
+  assert.equal(s.sdk.client.read.getVarbit(1855), 1);
   assert.equal(s.player.getPacketSender().getSubInterfaceAt(SIDE_PRAYER)?.groupId, 541, "the prayer tab opens again on the way out");
   assert.deepEqual(stone, ["close", 0, (1 << 1) | (1 << 2)], "with OP1 and OP2 on its button (tick 326)");
 });
 
 test("the last visit: the Mother's grief line, the Culinaromancer's death, Aris and the quest's end", async (t) => {
   const s = await ready(t, { [WAVE]: 5 });
-  assert.equal(s.sdk.read.getVarbit(1855), 4);
-  assert.equal(s.sdk.read.getVarbit(1856), 1);
+  assert.equal(s.sdk.client.read.getVarbit(1855), 4);
+  assert.equal(s.sdk.client.read.getVarbit(1856), 1);
   await clickPortal(s);
-  assert.equal(s.sdk.read.getDialog(), null, "no warning once 1856 is set");
+  assert.equal(s.sdk.client.read.getDialog(), null, "no warning once 1856 is set");
   await s.ticks(5);
-  assert.equal(s.sdk.read.getDialog()?.text, "I still have a few tricks left!");
+  assert.equal(s.sdk.client.read.getDialog()?.text, "I still have a few tricks left!");
   await continueLine(s);
   await s.ticks(1);
   const mother = owned(s).find((npc) => npc.getRealId?.() === 4884 || npc.getId() === 4884);
   assert.ok(mother, "the Gelatinnoth Mother is summoned");
   await kill(s, mother);
-  assert.equal(s.sdk.read.getVarbit(1855), 5);
+  assert.equal(s.sdk.client.read.getVarbit(1855), 5);
   await s.ticks(1);
-  assert.match(s.sdk.read.getDialog()?.text ?? "", /You have caused me enough grief!/);
+  assert.match(s.sdk.client.read.getDialog()?.text ?? "", /You have caused me enough grief!/);
   await continueLine(s);
   await s.ticks(1);
   const boss = owned(s).find((npc) => npc.getId() === 4878);
@@ -180,19 +180,19 @@ test("the last visit: the Mother's grief line, the Culinaromancer's death, Aris 
   assert.equal(s.player.getAttribute(DEFEATED), true);
   assert.ok(owned(s).some((npc) => npc.getId() === 4879), "his dead form");
   await s.ticks(18);
-  assert.match(s.sdk.read.getDialog()?.text ?? "", /^Good work .*! I think that will be the last we'll see of him!/);
+  assert.match(s.sdk.client.read.getDialog()?.text ?? "", /^Good work .*! I think that will be the last we'll see of him!/);
   assert.equal(s.player.getAttribute("quest.points"), 175, "nothing is awarded before the way back");
   await continueLine(s);
   await s.ticks(1);
   assert.deepEqual(tileOf(s.player), ORIGIN, "back on the way-in tile");
   await s.ticks(4);
-  assert.equal(s.sdk.read.getVarbit(1850), 5, "the quest completes four ticks after the way back");
+  assert.equal(s.sdk.client.read.getVarbit(1850), 5, "the quest completes four ticks after the way back");
   assert.equal(s.player.getAttribute("quest.points"), 176);
   await s.ticks(1);
-  assert.equal(s.sdk.read.isInterfaceOpen(SCROLL), true, "the scroll (QuestRuntime opens it a tick on)");
-  assert.ok(s.sdk.read.getInventory().some((item) => item?.id === 7498), "the antique lamp");
-  assert.equal(s.sdk.read.getVarbit(1855), 5, "the tally stays");
-  assert.equal(s.sdk.read.getVarbit(1856), 1);
+  assert.equal(s.sdk.client.read.isInterfaceOpen(SCROLL), true, "the scroll (QuestRuntime opened it on the completion tick)");
+  assert.ok(s.sdk.client.read.getInventory().some((item) => item?.id === 7498), "the antique lamp");
+  assert.equal(s.sdk.client.read.getVarbit(1855), 5, "the tally stays");
+  assert.equal(s.sdk.client.read.getVarbit(1856), 1);
 });
 
 test("a save from the old private room comes back beside the portal, and a defeated save completes", async (t) => {
@@ -205,7 +205,7 @@ test("a save from the old private room comes back beside the portal, and a defea
   PluginManager.emitPlayerLogin({ player: s.player, username: s.username, isNewAccount: false });
   await s.ticks(1);
   assert.deepEqual(tileOf(s.player), [3208, 3218, 0]);
-  assert.equal(s.sdk.read.getVarbit(1850), 5);
+  assert.equal(s.sdk.client.read.getVarbit(1850), 5);
 });
 
 test("inside the dimension: no Prayer, Karamel's casts sap every stat, and beside her she shoots", async (t) => {
@@ -215,7 +215,7 @@ test("inside the dimension: no Prayer, Karamel's casts sap every stat, and besid
   await s.ticks(5);
   assert.match(PluginManager.emitPrayerDisabled(s.player, null)?.message ?? "", /cannot use Prayer/,
     "Aris: your prayers will not work at all");
-  assert.equal(s.sdk.read.getDialog()?.text, "You should not meddle in affairs that do not concern you!");
+  assert.equal(s.sdk.client.read.getDialog()?.text, "You should not meddle in affairs that do not concern you!");
   await continueLine(s);
   await s.ticks(1);
   const karamel = owned(s).find((npc) => npc.getId() === 4882);
@@ -233,7 +233,7 @@ test("inside the dimension: no Prayer, Karamel's casts sap every stat, and besid
   assert.equal(manager.getCurrentLevel(Skill.COOKING), Math.max(0, before.cooking - 3));
   assert.equal(manager.getCurrentLevel(Skill.HITPOINTS), before.hitpoints, "but Hitpoints");
   assert.equal(s.player.getSpecialPercentage(), 0, "special attack energy goes to 0");
-  assert.ok(s.sdk.read.getChat().some((line) => /The freezing magic saps your abilities!/.test(line.text ?? line)));
+  assert.ok(s.sdk.client.read.getChat().some((line) => /The freezing magic saps your abilities!/.test(line.text ?? line)));
 
   // Her own casts through the engine: she stands and casts (1979) from across the room, and each cast drains.
   const shown = [];
@@ -254,7 +254,7 @@ test("inside the dimension: no Prayer, Karamel's casts sap every stat, and besid
   s.player.moveTo(new s.core.Location(at.getX(), at.getY() - 1, at.getZ()));
   await s.ticks(2);
   s.player.setRunEnergy(60);
-  const sapped = () => s.sdk.read.getChat().filter((line) => /freezing magic saps/.test(line.text ?? line)).length;
+  const sapped = () => s.sdk.client.read.getChat().filter((line) => /freezing magic saps/.test(line.text ?? line)).length;
   const sappedBefore = sapped();
   shown.length = 0;
   if (!karamel.getCombat().getTarget?.()) karamel.getCombat().attack(s.player);
@@ -271,7 +271,7 @@ async function facingAgrith(t, extra = {}) {
   await clickPortal(s);
   for (let i = 0; i < 3; i++) await continueLine(s).catch(() => {});
   await s.ticks(5);
-  if (s.sdk.read.getDialog()) await continueLine(s);
+  if (s.sdk.client.read.getDialog()) await continueLine(s);
   await s.ticks(1);
   const agrith = owned(s).find((npc) => npc.getId() === 4880);
   assert.ok(agrith, "Agrith-Na-Na is summoned and comes for the player");

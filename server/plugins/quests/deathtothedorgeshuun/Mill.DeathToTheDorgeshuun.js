@@ -10,6 +10,8 @@ const { inside } = require("./Tour.DeathToTheDorgeshuun");
 const { createFight } = require("./Fight.DeathToTheDorgeshuun");
 
 const MILL = { minX: 3215, maxX: 3245, minY: 3272, maxY: 3296 };
+/** After the quest, the empty crates by the mill (rsprox 232/03179 tick 13286). */
+const EMPTY_CRATE_AFTER = "The crate is empty.";
 /** Ours: no source shows the trapdoor tried before the mill. */
 const LOCKED = "The trapdoor is locked.";
 const TRAPDOOR = [3230, 3286];
@@ -37,7 +39,13 @@ const HOME = [3316, 9612, 0];
 const MACHINE = { x: 1997, y: 5087, z: 0, type: 10, face: 2 };
 const SONG_SHOWDOWN = 640; // Sigmund's Showdown
 const JINGLE_HOME = 27;
-const ANIM = { INTO_CRATE: 4204, PICK_UP: 827, CLIMB: 828, SLASH: 390, ZANIK_STRIKE: 6001, SMASHING: 4222 };
+const ANIM = {
+  INTO_CRATE: 4204, PICK_UP: 827, CLIMB: 828, SLASH: 390, ZANIK_STRIKE: 6001, SMASHING: 4222,
+  BOW: 2127, // human_cave_goblin_bow
+  UR_TAG_BOW: 6000,
+};
+/** Where Zanik arrives home, and stays (1002638 tick 641). */
+const ZANIK_HOME = [3312, 9613, 0];
 const GFX = { LID: 693, PARTS: [701, 702, 703] };
 const PART_TARGETS = [[1997, 5092], [2002, 5084], [1994, 5091], [1995, 5093], [2002, 5087], [1996, 5089]];
 const SOUND = { CRATE: 1094, PICK_UP: 2581, SLASH: 2500, MACHINE: 1093 };
@@ -135,6 +143,13 @@ function createMill(api, ctx) {
 
   function searchCrate(event, empty) {
     const { player } = event;
+    if (empty && ctx.stage(player) >= STAGE.COMPLETE) {
+      // rsprox 232/03179 tick 13286 (dttd_main 13, complete): an empty crate at the mill, no Zanik line.
+      // Before the quest is unrecorded and keeps the plain crate line.
+      event.handled = true;
+      player.sendMessage(EMPTY_CRATE_AFTER);
+      return;
+    }
     if (!chapter(player) || !atMill(player)) return;
     event.handled = true;
     if (ctx.hasBit(player, BIT.CRATE) || stagehand.isPlaying(player)) return;
@@ -399,25 +414,45 @@ function createMill(api, ctx) {
     });
   }
 
+  /**
+   * Home (recording 1002638, ticks 640-730): the player is put down west of Ur-tag and walks two steps in, and two more
+   * when Zanik speaks up for them; Ur-tag and the player bow at his welcome. Zanik is there for one tick only (added
+   * at tick 641, removed at 642, and not back before the end), so she speaks from where she arrived, unseen.
+   */
   function ending(player, steps) {
     const state = stagehand.begin(player, "ending");
     stagehand.open(player, state, { ...ENDING, exit: SURFACE });
     stagehand.cinematic(player, true);
-    player.getMovementQueue().setBlockMovement(false);
-    Scenes.walk(player, HOME);
+    const east = (ticks) => stagehand.at(player, state, ticks, () => player.getMovementQueue().stepWhileHeld(1, 0));
     stagehand.at(player, state, 1, () => {
       stagehand.actor(state, "mistag", N.MISTAG, [3317, 9611, 0], [3316, 9612]);
       stagehand.actor(state, "urtag", N.UR_TAG_3, [3318, 9612, 0], [3316, 9613]);
-      const zanik = stagehand.actor(state, "zanik", N.ZANIK_7, [3312, 9613, 0]);
-      if (zanik) Scenes.walk(zanik, [3316, 9613, 0]);
+      stagehand.actor(state, "zanik", N.ZANIK_7, ZANIK_HOME, [3313, 9613]);
       Scenes.fade(player, false);
       Scenes.camera(player, [3320, 9617, 550], [3315, 9612, 200], CUT);
     });
+    stagehand.at(player, state, 2, () => stagehand.remove(state, "zanik"));
+    east(1);
+    east(2);
     stagehand.at(player, state, 4, () => {
       const look = Scenes.tileFor(player, [3317, 9612, 0]);
       player.getPacketSender().sendCameraLookAt(look.getX(), look.getY(), 200, { rate: 1, rate2: 1 });
     });
-    stagehand.at(player, state, 6, () => player.getMovementQueue().setBlockMovement(true));
+    const welcome = S.run(() => {
+      Scenes.face(player, [3318, 9612]);
+      stagehand.anim(player, ANIM.BOW, 30);
+      Scenes.face(state.cast.urtag, [ZANIK_HOME[0], ZANIK_HOME[1]]);
+      stagehand.anim(state.cast.urtag, ANIM.UR_TAG_BOW);
+    });
+    const forward = S.run(() => {
+      east(0);
+      east(1);
+    });
+    steps = steps.flatMap((step, index) => {
+      if (index === 0) return [welcome, step];
+      if (String(step.text ?? "").startsWith("And not all surface-dwellers are bad")) return [forward, step];
+      return [step];
+    });
     stagehand.speak(player, state, N.ZANIK_7, steps, () => {
       const lit = hasLightSource(player);
       const room = ctx.freeSlots(player) > 0;

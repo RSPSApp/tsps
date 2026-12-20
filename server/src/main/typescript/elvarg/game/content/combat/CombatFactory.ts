@@ -1386,9 +1386,9 @@ export class CombatFactory {
         // hitpoints 1.33 (4/3), defensive-autocast magic 1.33 (4/3) and
         // defensive-autocast defence 1 (4/4). addExperience keeps the tenths
         // (1 damage is 1.3 hitpoints XP), so nothing is floored here.
-        // Some NPCs give less (the Gemstone Crab 87.5%: 3.5 per damage).
+        // The target's combat XP bonus scales all of these (docs/combat-xp-bonus.md).
         const target = hit.getTarget?.();
-        const OSRS_DAMAGE_XP = 4 * (target?.isNpc?.() ? target.getAsNpc().getCombatXpMultiplier?.() ?? 1 : 1);
+        const OSRS_DAMAGE_XP = 4 * CombatFactory.combatXpMultiplier(target, player);
         // A spell's base XP is paid once per cast by MagicCombatMethod.hits (a splash
         // gets only that), so each target's hit adds just its per-damage Magic XP.
         if (hit.getCombatType() === CombatType.MAGIC) {
@@ -1417,7 +1417,7 @@ export class CombatFactory {
             }
             // Defensive casting is not an even split: 1.33 magic / 1.0 defence.
             CombatFactory.awardCombatExperience(player, target, Skill.MAGIC, (hitDamage * OSRS_DAMAGE_XP) / 3);
-            CombatFactory.awardCombatExperience(player, target, Skill.DEFENCE, hitDamage);
+            CombatFactory.awardCombatExperience(player, target, Skill.DEFENCE, (hitDamage * OSRS_DAMAGE_XP) / 4);
             return;
         }
 
@@ -1430,6 +1430,18 @@ export class CombatFactory {
             }
             CombatFactory.awardCombatExperience(player, target, skill, (hitDamage * OSRS_DAMAGE_XP) / exp.length);
         }
+    }
+
+    /**
+     * The bonus on the per-damage combat XP for hitting `target`: an NPC's own, or against a player
+     * the Wiki's PvP bonus (Combat, revision 15419318, "PvP bonus experience", from Mod Ash on
+     * 30 August 2018): min(1 + floor(their combat level / 20) / 40, 1.125).
+     */
+    private static combatXpMultiplier(target: Mobile | undefined, player: Player): number {
+        if (target?.isNpc?.()) return target.getAsNpc().getCombatXpMultiplier?.(player) ?? 1;
+        if (!target?.isPlayer?.()) return 1;
+        const level = target.getAsPlayer()?.getSkillManager?.()?.getCombatLevel?.();
+        return Number.isFinite(level) ? Math.min(1 + Math.floor(level / 20) / 40, 1.125) : 1;
     }
 
     public static awardCombatExperience(player: Player, target: Mobile, skill: Skill, experience: number): void {
@@ -1455,7 +1467,7 @@ export class CombatFactory {
      * In combat: the character's target or its attacker (an attacker lasts the PJ window after its
      * last hit) is registered with hitpoints left, or an NPC it was fighting is still dying. Live's
      * worn-items screens refuse on this through the opponent's death animation and open on the
-     * tick it is removed (rsprox 227/01885 t20818-20821, 240/1001355 t1962-1969).
+     * tick it is removed (rsprox 240/1001355 t1962-1969; 227/01885 t20818-20821 is Leagues V, corroboration only).
      * docs/interface-interruption.md.
      */
     public static inLiveCombat(character: Mobile): boolean {
@@ -1898,6 +1910,10 @@ export class CombatFactory {
                         || target.hasFlag?.("combat:no-retaliate") === true)) {
                     return;
                 }
+                // The player's own Attack on this attacker since the hit already stands: re-issuing it as a
+                // retaliation would turn their click into a passive attack (its refusal line dropped, the run
+                // override ended).
+                if (target.isPlayer() && liveTarget === attacker && !target.getCombat().isAutoRetaliating()) return;
                 target.getCombat().attack(attacker, true);
             }));
         }

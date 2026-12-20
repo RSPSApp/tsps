@@ -78,6 +78,11 @@ const MOS_LE_HARMLESS_CAVE_BOUNDS = [
   new Boundary(3712, 3775, 9344, 9407, 0),
   new Boundary(3712, 3839, 9408, 9471, 0),
 ];
+// Dorgesh-Kaan South Dungeon (Wiki: "The dungeon is dark and requires the player to have a light source"): map square
+// (42,81), plane 0, which holds its cave bugs, frogs and slimes, the ladder down from the city (2715,5241), fairy ring AJQ
+// and the Blocked tunnel to the Kalphite Lair (2710,5206). The cache world map has no area for it. The agility course
+// on the planes above is not covered.
+const DORGESH_KAAN_SOUTH_DUNGEON_BOUNDS = [new Boundary(2688, 2751, 5184, 5247, 0)];
 
 /**
  * Each dark area, with the varbit of a Fire of Eternal Light that lights it for good, if any (Wiki: Fire of
@@ -87,6 +92,7 @@ const DARK_AREAS = [
   { name: "Lumbridge Swamp Caves", bounds: LUMBRIDGE_SWAMP_CAVES_BOUNDS, fireVarbit: "my2arm_fire_lumb" },
   { name: "Mole Hole", bounds: MOLE_HOLE_BOUNDS, fireVarbit: "my2arm_fire_mole" },
   { name: "Mos Le'Harmless Cave", bounds: MOS_LE_HARMLESS_CAVE_BOUNDS, fireVarbit: "my2arm_fire_horrors" },
+  { name: "Dorgesh-Kaan South Dungeon", bounds: DORGESH_KAAN_SOUTH_DUNGEON_BOUNDS },
 ];
 
 let pluginApi;
@@ -236,6 +242,22 @@ function canAttackInDarknessAt(attacker) {
   return area ? canAttackInDarkness(attacker, area) : null;
 }
 
+// rsprox 930052 (rev 242, members world) ticks 2734 and 2736: Attack on a cave horror in an unlit Mos Le'Harmless Cave
+// sends this game message on the click's tick, once per click.
+const CANT_SEE_TO_ATTACK_MESSAGE = "You can't see to attack anything!";
+
+/**
+ * The attack rule for every dark area and its private copies (the Mole Hole instance), as a refusal the core tells the
+ * player on their own attack only, never when the same check runs passively. An auto-retaliation is refused without a
+ * word, as IcyBreath.Wyvern does: 930052 had auto-retaliate off, so no recording shows a dark-area retaliation.
+ */
+function refuseAttackInDarkness(event) {
+  if (canAttackInDarknessAt(event.attacker) !== false) return;
+  event.allow = false;
+  if (event.attacker?.getCombat?.()?.isAutoRetaliating?.() === true) return;
+  event.message = CANT_SEE_TO_ATTACK_MESSAGE;
+}
+
 function createDarkArea(api, dark) {
   class DarkArea extends api.core.Area {
     constructor() {
@@ -258,10 +280,6 @@ function createDarkArea(api, dark) {
         clearDarknessTimer(mobile);
       }
     }
-
-    canAttack(attacker) {
-      return canAttackInDarkness(attacker, dark);
-    }
   }
 
   return new DarkArea();
@@ -269,7 +287,7 @@ function createDarkArea(api, dark) {
 
 module.exports = {
   name: "Darkness",
-  description: "Makes Lumbridge Swamp Caves, the Mole Hole and Mos Le'Harmless Cave dark: without a lit light source you are warned, then bitten by insects every tick, and cannot attack; your last light cannot be dropped there.",
+  description: "Makes Lumbridge Swamp Caves, the Mole Hole, Mos Le'Harmless Cave and the Dorgesh-Kaan South Dungeon dark: without a lit light source you are warned, then bitten by insects every tick, and cannot attack; your last light cannot be dropped there.",
   hasLightSource,
   darkAreaAt,
   canSee,
@@ -279,6 +297,7 @@ module.exports = {
   LAST_LIGHT_DROP_MESSAGE,
   processDarknessAt,
   canAttackInDarknessAt,
+  CANT_SEE_TO_ATTACK_MESSAGE,
   clearDarknessTimer,
   darknessTickMessage,
   takesDarknessDamage,
@@ -290,6 +309,7 @@ module.exports = {
     pluginApi = api;
     for (const dark of DARK_AREAS) api.registerArea(createDarkArea(api, dark));
     api.onItemDropPolicy(dropLastLight);
+    api.onCanAttack(refuseAttackInDarkness);
     api.log("registered", {
       carriedLightSources: CARRIED_LIGHT_SOURCE_IDS.size,
       equippedLightSources: EQUIPPED_LIGHT_SOURCE_IDS.size,

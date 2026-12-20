@@ -31,7 +31,7 @@ function locationOf(player, family) {
   const active = player.getAttribute(CURRENT_PET_ATTRIBUTE);
   if (active?.isRegistered() && variants.some(p => p.petId === active.getId())) return 3;
   if (variants.some(p => player.getInventory().contains(p.itemId))) return 2;
-  if (variants.some(p => player.getBanks().some((bank, tab) => tab !== core.Bank.BANK_SEARCH_TAB_INDEX && bank?.contains(p.itemId)))) return 1;
+  if (core.Bank.owns(player, variants.map(p => p.itemId))) return 1; // banked (not carried, checked above); a placeholder owns nothing
   for (const pet of variants) {
     const request = {player, itemId: pet.itemId, held: false};
     api.emitCustomEvent("pets:held-elsewhere", request);

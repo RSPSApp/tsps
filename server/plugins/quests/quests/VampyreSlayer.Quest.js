@@ -352,7 +352,11 @@ module.exports = function registerVampyreSlayerQuest(api) {
 
   function searchCupboard(player) {
     if (player.getInventory().isFull()) {
-      player.sendMessage("You need a free inventory slot for the garlic.");
+      // rsprox 3202 t15295: mesbox 229, no game message of its own.
+      const { DialogueChainBuilder, StatementDialogue, EndDialogue } = api.core;
+      player.getDialogueManager().startDialogues(new DialogueChainBuilder()
+        .add(new StatementDialogue(0, "The cupboard contains garlic, but you don't have room to hold it at the moment."))
+        .add(new EndDialogue(1)));
       return;
     }
     const text = hasItem(player, GARLIC_ITEM_ID) ? NEXT_CLOVE_MESSAGE : FIRST_CLOVE_MESSAGE;

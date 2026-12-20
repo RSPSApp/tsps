@@ -1,3 +1,4 @@
+import { recorder } from "../../../common/debug/FrameRecorder";
 import { GearVisualRegistry } from "../../../custom/items/GearVisualRegistry";
 import { syncSceneryDetail } from "../../SceneryPolicy";
 import { hintArrow } from "../../../game/HintArrow";
@@ -253,11 +254,7 @@ export function render(host: WebGLOsrsRendererHost, time: number, deltaTime: num
         host._frameIndices = 0;
         host._frameBatches = 0;
         const showDebugTimer = host.osrsClient.inputManager.isKeyDown("KeyY");
-        const profileGpuTimer = profiler.enabled;
-
-        if (showDebugTimer || profileGpuTimer) {
-            host.timer.start();
-        }
+        const profileGpuTimer = profiler.enabled || !!recorder;
 
         const frameCount = host.stats.frameCount;
 
@@ -486,6 +483,10 @@ export function render(host: WebGLOsrsRendererHost, time: number, deltaTime: num
             return;
         }
 
+        if (showDebugTimer || profileGpuTimer) {
+            host.timer.start();
+        }
+
         if (resized) {
             host.resolutionUni[0] = host.app.width;
             host.resolutionUni[1] = host.app.height;
@@ -571,6 +572,7 @@ export function render(host: WebGLOsrsRendererHost, time: number, deltaTime: num
                 playerSquareReady,
                 performance.now(),
             );
+        recorder?.set("held", Number(holdScene));
         // keep CS2-visible viewport zoom in sync with the viewport widget size
         // (Client.viewportZoom; i.e., Rasterizer3D.get3dZoom()) so scripts and widget models scale correctly.
         try {
@@ -660,6 +662,7 @@ export function render(host: WebGLOsrsRendererHost, time: number, deltaTime: num
         host.frameFogHeight = fogEnd > 0 ? fogOptions.fogHeight : 0;
         const fogBaseHeight = host.frameFogHeight > 0
             ? host.sampleHeightAtExactPlane(playerX, playerZ, host.getPlayerBasePlane()) : 0;
+        host.frameFogBaseHeight = fogBaseHeight;
 
         // Update scene uniform buffer
         profiler.startPhase("sceneUbo");
@@ -739,6 +742,7 @@ export function render(host: WebGLOsrsRendererHost, time: number, deltaTime: num
             sceneFramebufferViewport.height,
         );
         if (!holdScene) {
+            recorder?.mark("beforeScene");
             host.osrsClient.clientPlugins.beforeSceneRender(host, () => {
                 host.renderOpaqueActorPass(playerDataTextureIndex, playerDataTexture);
                 host.renderTransparentNpcPass(npcDataTextureIndex, npcDataTexture);
@@ -977,6 +981,7 @@ export function render(host: WebGLOsrsRendererHost, time: number, deltaTime: num
             try {
                 const ne = host.osrsClient.npcEcs;
                 ne.forEachActive((ecsId: number) => {
+                    if (host.osrsClient.clientPlugins?.hideActor?.("npc", ecsId)) return;
                     const chatState = ne.getOverheadText(ecsId);
                     if (!chatState) return;
                     if (overheadTexts.length >= overheadTextMaxEntries) return;
@@ -1097,6 +1102,7 @@ export function render(host: WebGLOsrsRendererHost, time: number, deltaTime: num
             try {
                 const ne = host.osrsClient.npcEcs;
                 ne.forEachActive((ecsId: number) => {
+                    if (host.osrsClient.clientPlugins?.hideActor?.("npc", ecsId)) return;
                     if (overheadPrayers.length >= overheadPrayerMaxEntries) return;
                     const type = host.getEffectiveNpcType(ne.getNpcTypeId(ecsId) | 0);
                     // Icons the server set (the Hunllef's protection) win over the type's own.
@@ -1144,7 +1150,7 @@ export function render(host: WebGLOsrsRendererHost, time: number, deltaTime: num
                             break;
                         }
                         // Every player's splats draw, not only the one whose model the tile shows.
-                        if (pe.getIsHidden(i)) continue;
+                        if (pe.getIsHidden(i) || host.osrsClient.clientPlugins?.hideActor?.("player", i)) continue;
 
                         // Get server ID for this player
                         const serverId = pe.getServerIdForIndex?.(i);
@@ -1245,6 +1251,7 @@ export function render(host: WebGLOsrsRendererHost, time: number, deltaTime: num
                 try {
                     const npcEcs = host.osrsClient.npcEcs;
                     const emitNpcOverlays = (ecsId: number, worldViewId: number): void => {
+                        if (host.osrsClient.clientPlugins?.hideActor?.("npc", ecsId)) return;
                         const localX = npcEcs.getX(ecsId) | 0;
                         const localY = npcEcs.getY(ecsId) | 0;
                         const serverId = npcEcs.getServerId(ecsId) | 0;
@@ -1835,6 +1842,13 @@ export function render(host: WebGLOsrsRendererHost, time: number, deltaTime: num
         const untrackedPassIndices = Math.max(0, host._frameIndices - trackedPassIndices);
         const untrackedPassBatches = Math.max(0, host._frameBatches - trackedPassBatches);
 
+        if (recorder) {
+            recorder.set("mapsApplied", mapApplyCount);
+            recorder.set("distance", host.getFrameRenderDistanceTiles());
+            recorder.set("msaa", host.msaaSamplesRequested);
+            recorder.set("triangles", host.stats.trianglesSubmitted);
+            recorder.set("batches", host.stats.drawBatches);
+        }
         // Record stats for profiler
         profiler.recordDrawCall(host.stats.drawBatches | 0, host.stats.trianglesSubmitted);
         profiler.recordGauge("visibleMaps", host.stats.visibleMaps);

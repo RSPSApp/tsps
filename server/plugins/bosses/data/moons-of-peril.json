@@ -226,7 +226,7 @@
     "maxHits": [4, 8, 20],
     "accuracyBonus": 100,
     "$maxHits": "wiki: a series of three typeless hits, each rolled against slash defence; once one misses the rest miss",
-    "offGlyph": { "first": 1, "max": 16, "$": "wiki: standing off the imbued sigil deals 1 a tick, doubling to 16, and adds a curse stack" }
+    "offGlyph": { "first": 1, "max": 16, "every": 2, "repeats": 2, "stacks": { "blue": 2, "default": 1 }, "$": "league worlds only (no normal-world recording stands off the glyph): every 2 ticks, 1, 1, 2, 2, 4, 4, 8 through the fight (rsprox 3276 rev 234 ticks 29921, 30010, 30053, 30055, 30065, 30210, 30221; its extra 4 at 30208 is unexplained, not modelled; rsprox 1104 rev 237 ticks 24414/24416); 16 is the Wiki cap; Blue +2 cold only in a local rev-243 recording not in the archive (world type unrecorded); Eclipse 1 is the Wiki curse stack" }
   },
   "selfDamage": { "divisor": 100, "$": "capture 1693 pmoon_boss_hp: max(1, floor(hp / 100)) on each of an attack's first three ticks, all three Moons" },
 
@@ -357,7 +357,7 @@
       "blockHp": 72,
       "healthBar": { "id": 22, "width": 160 },
       "$healthBar": "capture: headbar 22 over the block, 160 wide, down to 0 on the last punch",
-      "punch": 8,
+      "punch": 9, "$punch": "9 a punch in rsprox 1693 (rev 226, normal world: 72 to 0 in eight, ticks 2719-2748) and a local rev-243 recording; the league-world recordings show 8 (rsprox 3276 rev 234, rsprox 1104 rev 237)",
       "punchSplat": 43,
       "punchSound": 8919,
       "blocksAt": 2,
@@ -372,7 +372,7 @@
       "freezeSound": 8918,
       "freezeProjectile": { "id": 2756, "start": 0, "end": 90, "angle": 150, "progress": 10, "startHeight": 17, "endHeight": 25 },
       "glowAnim": 11031,
-      "noWeapon": [3, 15],
+      "noWeapon": [3, 15], "noWeaponMessage": "<col=00e6e6>With no weapon in hand, your hands begin to freeze over!</col>",
       "disappearAt": 6,
       "disappearAnim": 11012,
       "leaveAt": 8,

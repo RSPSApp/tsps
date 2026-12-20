@@ -150,8 +150,54 @@ south:
 | 6 | (+5, +3) | capture |
 | 7 | (+5, 0) | capture |
 
-Standing off the glyph during a standard attack does 1 damage, then doubling each tick up to 16,
-and adds a curse stack (Wiki). The captures don't separate these hits from the attack's own.
+Standing off the glyph burns. The recordings that show it are all on league worlds: rsprox 1104
+(rev 237, world flags 1073741825) and rsprox 3276 (rev 234, flags 67110913). The two normal-world
+recordings with Moons fights, rsprox 1693 (rev 226) and rsprox 2278 (rev 228, both flags 1), never
+stand off the glyph, so the burn's amounts and cadence have no normal-world support yet. A local
+recording (rev 243) is not in the shared archive; its id and world type aren't recorded, and
+nothing below rests on it alone except where it says so.
+
+- A burn every 2 ticks, whether or not the Moon is attacking: 1104 ticks 24414 and 24416, 3276
+  ticks 30053/30055 (league).
+- The amounts go 1, 1, 2, 2, 4, 4, 8 within a fight: 3276 ticks 29921, 30010, 30053, 30055, 30065,
+  30210 and 30221 (league). 30208 also hits 4 (+4 heal), which would make three 4s before the 8;
+  it is unexplained, doesn't fit the count and isn't modelled (below). That count went on across
+  two Blood Rains, and every recorded fight's first burn is 1. When, if ever, it starts again
+  within a fight isn't recorded; ours keeps it for the fight. The cap of 16 is the Wiki's ("1
+  damage per tick" doubling to 16, and a curse stack); no archive recording burns past 8.
+- On the Blood Moon each burn heals the Moon by the same amount (`pmoon_boss_hp` +1, +2, +4, +8 on
+  the burn's tick in 1104 and 3276, league).
+- Each Blue Moon burn adds +2 cold. Only the rev-243 local recording shows this: no archive
+  recording has a Blue Moon burn. Eclipse's 1 is the Wiki's curse stack.
+- Two glyphs are safe: the lit one (`pmoon_boss_current_focus`) and the one of the fighter's last
+  attack (`pmoon_boss_last_focus`, which moves with each glyph's first attack). A fighter who
+  steps onto the new glyph as it lights takes no burn (1104 ticks 24418-24420: on glyph 2 from the
+  tick it lit, last_focus still 1). One who stays on the old glyph is safe until the new glyph's
+  first attack, and burns on that attack's tick (3276 ticks 30007-30010 and 30218-30221, 29918-29921;
+  1104 ticks 24430-24432 crosses over without a burn). All league.
+- A fighter who has just walked in, or come out of a special, has no last attack yet, and nothing
+  burns until they are given one. `pmoon_boss_last_focus` is set then. When that tick is also an
+  attack's, the burn can start on it (3276 tick 30053, league: last_focus, the attack and a burn
+  of 2 on one tick); otherwise the first burn is the tick after (the rev-243 local recording only:
+  armed at 185 and 396 with no attack, first burns at 186 and 397):
+  - Out of a special, 3 ticks before the glyph's first attack, but never inside the glyph's first 3
+    ticks: with the attack itself after the Blood Moon's jaguars (1693 ticks 2954/2957, normal
+    world; 1104 ticks 24406/24409 and 24562/24565), at 12 of Blue's glyph after Frost Storm
+    (attack at 15; 1693 ticks 2663/2675) and at 5 of Eclipse's after its clones (attack at 8;
+    1693 ticks 3241/3246, 1104 ticks 25462/25467).
+  - Just walked in, on the next glyph's first tick, set to the glyph going out; the attack then
+    moves it on (3276: in at 30559, 1 at 30571 as focus goes 1 to 2, 2 with the attack at 30574;
+    league).
+  - Not modelled: 3276 tick 30208 hits 4 (+4 heal) on the third tick (offset 2) of Blood's glyph
+    after Blood Rain, before last_focus moves at 30209 (league; one case). Only 30050-30051
+    (offsets 0-1) in the same recording compare, with no such hit; at 30052, the matching offset 2,
+    the fighter stands on the special's own tile (1390, 9635).
+- Nothing burns during a special.
+- While the fighter is off the glyph, the Moon's three hits pass them by (no hitsplats), and the Moon
+  loses none of its own health (1104 ticks 24415-24418: an attack with no hits on the fighter and no
+  1/100 loss, against 24409's 446 to 442; league).
+- Stepping back off burns at once, a tick after the step, since the burn reads where the last tick
+  left the fighter (1104: off at 24413, burnt at 24414; league).
 
 ### Standard attack
 
@@ -270,14 +316,14 @@ cold (3276 tick 30293, 1104 tick 24201), not damage every tick.
 | 5-8 | The stand-in fades (2787). The Moon disappears (11012) and is removed. | capture |
 | 8, then every 8 | Ice floor waves: map animations `vfx_djinn_ice_floor_spawn_01`, then `_idle_01` (delay 30) and `_attack_01` (delay 90), on 27-132 tiles in crosses around the blocks. Area sounds 8925 and 8909 (delay 70) at each block. A shard hit does light damage, on wave+3, judged after wave+2's movement: captured players step off on wave+2 unharmed, and the one captured hit lands on wave+3. | capture; Wiki |
 | - | The block's bar is headbar 22, 160 wide, empty after the last punch; the cracked block stays. | capture |
-| - | Punching the target block (unarmed, animation 422) does 8 per hit (9 at rev 226, hitsplat 43) off `ad_hp` (sound 8919). At 0: `icicle_state` set to that block, `wearprevent` 0, "You retrieve your weapon from within the cracked ice.", the weapon category comes back, the block cracks (11032), sounds 8921 and 3284. Clicking again: "You've already retrieved your weapon!" | capture |
+| - | Punching the target block (unarmed, animation 422) does 9 per hit (hitsplat 43; rsprox 1693, rev 226, normal world: 72 to 0 in eight, ticks 2719-2748; the rev-243 local recording too). The league-world recordings show 8 (rsprox 3276, rev 234; rsprox 1104, rev 237, ticks 24219-24235) off `ad_hp` (sound 8919). At 0: `icicle_state` set to that block, `wearprevent` 0, "You retrieve your weapon from within the cracked ice.", the weapon category comes back, the block cracks (11032), sounds 8921 and 3284. Clicking again: "You've already retrieved your weapon!" | capture |
 | - | A player who walks in partway through gets a smaller block: rsprox 1104 enters at tick 21 (the weapon freezes at 22) and gets `ad_hp` 48, six punches. Ours scales the 72 to the time left between the freeze (4) and the burst (51), rounded up to whole punches; one capture, so the exact formula is a fit. In after the burst, nothing freezes. | capture 1104; Wiki (specials scale to the time left on entry) |
 | 9-51 | The Moon loses about 7-8 hitpoints every 8 ticks while away. | capture |
 | 51 | All blocks explode (11035, sound 8924) and are removed a tick later. The circle returns at glyph 5. | capture |
 | 55 | The Moon comes back (`jump=true`, 11011). Focus 4, then 5. | capture |
 
-Not breaking the block in time does up to 28 damage. With no weapon equipped, the player takes 3-15
-damage and still has to break the block. Logging out leaves the weapon with Eyatlalli (Wiki).
+Not breaking the block in time does up to 28 damage. With no weapon equipped, the player gets "With no weapon in hand, your hands
+begin to freeze over!" and takes 3-15 damage (Wiki; 9 in the rev-243 local recording, the only one with this message: no archive recording has it), and still has to break the block. Logging out leaves the weapon with Eyatlalli (Wiki).
 
 ### Frost Storm (New Moon)
 

@@ -135,28 +135,40 @@ class World(
     }
 
     /**
+     * Resets the zones whose template the coming REBUILD_REGION replaces, before it is sent and
+     * while the old template is still loaded. The official client keeps the loc changes still
+     * inside the scene and puts them back after it loads, so a loc tsps no longer sends would
+     * stay: a removed room's furniture or a moved POH chair stood until the player left the house
+     * (#4083). UPDATE_ZONE_FULL_FOLLOWS reverts a zone's loc changes to the original locs stored
+     * when each change was first sent (from the old template) and clears its objs (the ground
+     * items are sent again after the rebuild).
+     *
+     * A changed-template zone must be reset before the new scene loads: resetting it after the
+     * rebuild would restore the old template's originals over the new template, hiding the new
+     * room's hotspots (issue #8183, the outdoor menagerie) until another rebuild. Zones whose
+     * template is unchanged stay in [changedZones] and are reset after the rebuild by [rebuild].
+     */
+    fun resetChangedTemplates(changedTemplateAt: (x: Int, z: Int, level: Int) -> Boolean) {
+        val zones = changedZones.iterator()
+        while (zones.hasNext()) {
+            val (x, z, level) = zones.next()
+            if (changedTemplateAt(x shr 3, z shr 3, level)) {
+                if (inScene(x, z)) send(UpdateZoneFullFollowsV2(x - sceneX, z - sceneZ, level))
+                zones.remove()
+            }
+        }
+    }
+
+    /**
      * A new scene centred on zone [zoneX], [zoneZ]. With [replayed] (an instance's REBUILD_REGION),
      * tsps sends every loc change the new scene still has again, as the browser client forgets
      * them all. The official client keeps the ones still inside the scene and puts them back
-     * after it loads, so a loc tsps no longer sends would stay: a removed POH chair stood until
-     * the player left the house. UPDATE_ZONE_FULL_FOLLOWS reverts a zone's loc changes to the
-     * original locs stored when each change was first sent (and clears its objs: the ground items
-     * are sent again after this).
-     *
-     * It must only go to zones whose template zone is unchanged ([templateSameAt]). When a room
-     * is added, removed or rebuilt with another template, the client's stored original locs come
-     * from the old template (often no loc at all); resetting after the new scene loads would put
-     * those over the new template's locs, hiding the new room's hotspots (issue #8183, the
-     * outdoor menagerie) until another rebuild. Live sends no such reset and the client
-     * reconciles kept changes against the new scene itself. A REBUILD_NORMAL resets nothing
-     * either: the browser keeps its loc changes across one too.
+     * after it loads, so [rebuild] resets the remaining changed zones after the new scene loads:
+     * a zone whose template was replaced must already have been reset by [resetChangedTemplates]
+     * before the rebuild. A REBUILD_NORMAL resets nothing: the browser keeps its loc changes
+     * across one too.
      */
-    fun rebuild(
-        zoneX: Int,
-        zoneZ: Int,
-        replayed: Boolean = false,
-        templateSameAt: (x: Int, z: Int, level: Int) -> Boolean = { _, _, _ -> true },
-    ) {
+    fun rebuild(zoneX: Int, zoneZ: Int, replayed: Boolean = false) {
         // Updates for the old scene would land on the wrong zones of the new one.
         pending.clear()
         sceneX = (zoneX - SCENE_RADIUS_ZONES) shl 3
@@ -164,9 +176,7 @@ class World(
         // The client drops the loc changes the new scene doesn't cover.
         changedZones.removeIf { (x, z) -> !inScene(x, z) }
         if (!replayed) return
-        for ((x, z, level) in changedZones) {
-            if (templateSameAt(x shr 3, z shr 3, level)) send(UpdateZoneFullFollowsV2(x - sceneX, z - sceneZ, level))
-        }
+        for ((x, z, level) in changedZones) send(UpdateZoneFullFollowsV2(x - sceneX, z - sceneZ, level))
         changedZones.clear()
     }
 

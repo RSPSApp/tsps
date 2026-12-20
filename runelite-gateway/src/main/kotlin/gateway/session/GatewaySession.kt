@@ -337,19 +337,19 @@ class GatewaySession(
         }
         val previous = scene
         if (rebuild.canKeep(previous)) return
+        // Reset zones replaced by a room build/remove/move before the client drops the old
+        // template: doing it after the rebuild would restore the old template over the new room
+        // and hide its hotspots. Unchanged zones are reset by rebuild below.
+        if (rebuild is MapRebuild.Region && previous is MapRebuild.Region) {
+            worldUpdates.resetChangedTemplates { x, z, level ->
+                !rebuild.sameTemplateAt(previous, level, x, z)
+            }
+        }
         scene = rebuild
         self.updateRootBuildArea(rebuild.zoneX - SCENE_RADIUS_ZONES, rebuild.zoneZ - SCENE_RADIUS_ZONES)
         send(rebuild.toMessage())
-        // Before the ground items: a zone reset clears the zone's objs too. Zones whose template
-        // changed keep their reset off: the client's stored original locs are from the old template.
-        worldUpdates.rebuild(
-            rebuild.zoneX,
-            rebuild.zoneZ,
-            replayed = rebuild is MapRebuild.Region,
-        ) { x, z, level ->
-            rebuild is MapRebuild.Region && previous is MapRebuild.Region &&
-                rebuild.sameTemplateAt(previous, level, x, z)
-        }
+        // Before the ground items: a zone reset clears the zone's objs too.
+        worldUpdates.rebuild(rebuild.zoneX, rebuild.zoneZ, replayed = rebuild is MapRebuild.Region)
         groundItems.rebuild(rebuild.zoneX, rebuild.zoneZ)
     }
 

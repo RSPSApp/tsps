@@ -92,11 +92,13 @@ class WorldTest {
     }
 
     @Test
-    fun `an instance rebuild does not reset a zone whose template changed`() {
-        // A room built (or removed): the preview's loc changes in its zone have stored original
-        // locs from the old template. Resetting that zone after the rebuild would restore those
-        // over the new template (issue #8183's missing menagerie hotspots), while an unchanged
-        // zone's stale locs still need the reset (a removed chair, #4083).
+    fun `a changed template resets before the rebuild and an unchanged zone after it`() {
+        // A room built, removed, moved or turned changes its zone's template. Its old loc changes
+        // (preview locs, removed room furniture) must be reset before the REBUILD_REGION so the
+        // client returns to the old template and carries nothing into the new one. Resetting the
+        // zone after the rebuild would restore old-template locs over the new template, hiding the
+        // new room's hotspots (issue #8183's outdoor menagerie). An unchanged zone's stale locs
+        // (a removed chair, #4083) are reset after the rebuild as before.
         val sameX = 3222
         val sameZ = 3218
         val changedX = 3222 + 8
@@ -106,18 +108,27 @@ class WorldTest {
         world.flushZones()
         sent.clear()
 
-        world.rebuild(LUMBRIDGE_ZONE_X, LUMBRIDGE_ZONE_Z, replayed = true) {
-            x, z, level -> !(x == changedX shr 3 && z == changedZ shr 3 && level == 0)
-        }
         val sceneX = (LUMBRIDGE_ZONE_X - 6) shl 3
         val sceneZ = (LUMBRIDGE_ZONE_Z - 6) shl 3
-        val resets = sent.map { it as UpdateZoneFullFollowsV2 }.map { Triple(it.zoneX, it.zoneZ, it.level) }.toSet()
+        fun resets() = sent.map { it as UpdateZoneFullFollowsV2 }.map { Triple(it.zoneX, it.zoneZ, it.level) }.toSet()
+
+        // Called before GatewaySession sends the REBUILD_REGION: only the changed-template zone,
+        // relative to the old scene the client still has loaded.
+        world.resetChangedTemplates { x, z, level -> x == (changedX shr 3) && z == (changedZ shr 3) && level == 0 }
         assertEquals(
-            setOf(Triple((sameX - sceneX) and 7.inv(), (sameZ - sceneZ) and 7.inv(), 1)),
-            resets,
+            setOf(Triple((changedX - sceneX) and 7.inv(), (changedZ - sceneZ) and 7.inv(), 0)),
+            resets(),
         )
 
-        // The changed zone's pending state is forgotten too: no reset on the next rebuild.
+        // The rebuild message goes out here; only the unchanged-template zone still needs a reset.
+        sent.clear()
+        world.rebuild(LUMBRIDGE_ZONE_X, LUMBRIDGE_ZONE_Z, replayed = true)
+        assertEquals(
+            setOf(Triple((sameX - sceneX) and 7.inv(), (sameZ - sceneZ) and 7.inv(), 1)),
+            resets(),
+        )
+
+        // Both zones are forgotten: no reset on the next rebuild.
         sent.clear()
         world.rebuild(LUMBRIDGE_ZONE_X, LUMBRIDGE_ZONE_Z, replayed = true)
         assertTrue(sent.isEmpty())

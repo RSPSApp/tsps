@@ -19,6 +19,7 @@ Heredit?" and Yes skips the waves into the boss fight, with the Echo's 1,725 hit
 (`data/league-5-echo-profiles.json`, from the Wiki infobox), molten pools every 3 ticks from the landing, healing totems (17 HP each)
 after each phase change and a crystal that follows the player. It drops wave 12's loot and the Sunlight spear (1/5, the 10th kill
 guaranteed) and Sunlit bracers (1/7, the 14th). Ours: the totems' number, places and timing, no Glory or wave credit for an Echo run,
+Sol's own hits staying the normal fight's damage tables (his area attacks already reach the Echo's max hit of 44; the profile's `maxHit` is not applied to them), the Sunlight spear's special not destroying totems in its 7x7 area (Wiki; not implemented),
 and the normal Sol's look (the cache has no Echo Sol model). Missing: Nature's reprisal (Hespori's Echo, a salamander-type weapon),
 and the Raging Echoes stats and
 models where they differ (the cache carries only Demonic Pacts' Echo stubs, so

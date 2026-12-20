@@ -36,6 +36,7 @@ const BONGOS_CRAFTING = 30;
 /** Normal-world 243/930053 t3255: the Crafting stat rises by 25 as the bongos are made. */
 const BONGOS_XP = 25;
 const WEISS_BOAT = [2843, 3967];
+const WEISS_RETURN = [2707, 3735, 0]; // Existing Weiss return pier, independent of Cold War progress.
 const ICEBERG = { minX: 2600, maxX: 2700, minY: 3960, maxY: 4100 };
 const OUTPOST = { minX: 2600, maxX: 2700, minY: 10360, maxY: 10440 };
 const COURSE = { minX: 2620, maxX: 2680, minY: 4030, maxY: 4090 };
@@ -247,10 +248,13 @@ module.exports = function createWorld(api, ids, state, suit, scenes, talk, cours
 
   function boat(event, objectId) {
     const { player } = event;
+    const location = event.location;
+    if (objectId === LOC.COAST_BOAT && location?.x === WEISS_BOAT[0] && location?.y === WEISS_BOAT[1]) {
+      player.moveTo(tile(WEISS_RETURN));
+      return true;
+    }
     if (stage(player) < STAGE.STARTED) return false;
     if (objectId === LOC.ICEBERG_BOAT) return scenes.sail(player, false), true;
-    const location = event.location;
-    if (location?.x === WEISS_BOAT[0] && location?.y === WEISS_BOAT[1]) return false;
     scenes.sail(player, true);
     return true;
   }

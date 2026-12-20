@@ -403,6 +403,7 @@ From the captures of five fights (four to five players).
   - ranged attacks seven and eleven ticks in;
   - then a 21-tick cycle from 15: two magic attacks two ticks apart (three for five players) at edge tiles, four ranged attacks four ticks apart from five, three more fires at twelve.
   - Three ticks after each magic attack a Corpse (16687, 62 hitpoints) fades in there (0 to 30 cycles) and walks a tile a tick to him. One that reaches him is absorbed (`xarth_corpse_absorbed_01`, gone two ticks later) and heals him twice the hitpoints it has left (hitsplat 6: 124 for an unhurt one). One killed plays `xarth_corpse_death_01` with the doused flame and goes four ticks later.
+- **His fire shield** (Wiki, [strategies](https://oldschool.runescape.wiki/w/The_Fractured_Archive/Strategies?oldid=15437710)): in phase one he is "immune to melee attacks"; melee lands for 0 until phase two, where he "will now also take regular damage from melee attacks". The five recorded fights cannot show it: a spectator sees his hitsplats but not who hit him with what.
 - **Death:** `xarth_death_01` with its graphic. Six ticks later he and the corpses go, his footprint becomes `invisible_type8_nonblocking`, and the room is won.
 - *Estimates:* every damage figure, the fires' burn, whether the smaller explosions hurt (here they don't), where on the edge the corpses rise.
 

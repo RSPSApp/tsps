@@ -74,7 +74,25 @@ const SOUNDS_AS = new Map([[11239, 415], [11241, 437]]);
  * (7702-7704) are only ever met inside TzKal-Zuk's fight, which no public capture reaches, so none of the
  * three is seen dying - live plays the death sound the same monster plays in the waves.
  */
-const SOUNDS_LIKE = new Map([[7702, 7698], [7703, 7699], [7704, 7700]]);
+const SOUNDS_LIKE = new Map([
+    [7702, 7698], [7703, 7699], [7704, 7700],
+    // Warriors' Guild basement Cyclopes (2137-2142) share the same hit/attack/death sounds as 2140
+    // and upstairs 2463-2468 (rev-243 15a777e3384040ec96e4dc50bd78824b@4759,4763,4812,4887); public
+    // captures miss attack/death ticks on some of the other five basement variants.
+    [2137, 2140], [2138, 2140], [2139, 2140], [2141, 2140], [2142, 2140],
+]);
+/**
+ * Recorded combat sounds that seasonal/non-normal captures dilute below MIN_SHARE on an otherwise mined NPC
+ * (npc id -> { kind: [[sound, delay], ...] }); filled only when the NPC already appears in the run, the
+ * kind is missing, and the server does not already play the sound for that NPC.
+ */
+const RECORDED_SOUNDS = new Map([
+    // Dharok the Wretched (1673): 16 seasonal/non-normal recordings contain ~1,370 attack ticks without
+    // synth 1319, diluting it below MIN_SHARE, whereas normal-world rev-243 captures play 1319 on 46/46
+    // attacks (rsprox.com 13a4d17371a943bf84cc50321d52be97@1025-1039,
+    // 5d4fad13f5f447e281cab63cdba12507@9061-9075, 243/922226 t9061).
+    [1673, { attack: [[1319, 0]] }],
+]);
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 
@@ -456,6 +474,15 @@ for (const [variant, id] of SOUNDS_LIKE) {
     if (!npcs[id]) continue;
     const npc = (npcs[variant] ??= {});
     for (const [kind, list] of Object.entries(npcs[id])) npc[kind] ??= [...list];
+}
+for (const [id, kinds] of RECORDED_SOUNDS) {
+    const npc = npcs[id];
+    if (!npc) continue;
+    for (const [kind, list] of Object.entries(kinds)) {
+        if (npc[kind]) continue;
+        const kept = list.filter(([sound]) => !isKnown(sound, id)).map((entry) => [...entry]).sort((a, b) => a[0] - b[0]);
+        if (kept.length) npc[kind] = kept;
+    }
 }
 
 // Fixed key order, so a rerun on the same captures gives the same bytes whatever order rg read the files in.

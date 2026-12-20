@@ -76,7 +76,8 @@ runtime refusal), `tests/minigame-bot-scripts.test.cjs` (the minigames know noth
 - **`run`** is a single script: an automatic plan (`run-<script>-<n>`, `auto: true`, never saved,
   gone when its bots and players are) deployed at once. New bots (`count`, `at`) or online players
   (`players`, yourself included, one run each: a solo plan per player). `setup` changes the account first; `setup` without a script only
-  sets players up.
+  sets players up. A run on a player stops after the runner's default, 10 minutes, unless the run or the plan's player row sets
+  `minutes` (up to 1440): how long that plan plays on the player (`{ script, players: ["Name"], minutes: 120 }`). A saved plan run on players keeps its rows' `minutes`, and `minutes` given with the players (`bot_plan run { id, player, minutes }`, `plan-deploy`) replaces them; a live edit that changes a row's `minutes` plays its players again. `minutes` without players is refused: new bots stay for the run.
 - **`run` with a `trigger`** makes the same automatic plan wait for that trigger instead (`script-<id>`, one
   row per row of the trigger's plan that runs the script: its place, count and parameters).
 - **Player setup.** A plan row's `setup` sets its bots up as they log in. A row of named `players`

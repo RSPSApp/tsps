@@ -5,7 +5,7 @@
  * facts, never live state). Each method is read from the skill plugin's table or data file the game itself uses, so a fix or a new
  * method there shows here unchanged:
  *
- *   woodcutting  Woodcutting.plugin TREES            mining      Mining.plugin ROCKS
+ *   woodcutting  Woodcutting.plugin TREES            mining      Mining.plugin ROCKS, ESSENCE_ROCKS
  *   fishing      Fishing.plugin SPOT_TOOLS_BY_OPTIONS firemaking  Firemaking LIGHTABLE_LOGS
  *   cooking      data/cooking.json cookables       smithing    smithing/Data.Smithing (smelting; anvil from the cache's enums)
  *   herblore     data/herblore.json                prayer      data/bones.json (burying), data/bone-altars.json
@@ -25,18 +25,33 @@
  * action (`any`: any one of these names). `outputs`: item names. `at`: `{ locs, npcs, option }`: what to click, by name (find it with sdk.data.cache.objectSites or
  * sdk.data.server.npcClusters), or null when it is done from the inventory; `at.locIds`, on a stall, the loc ids that give that row (a name the
  * cache reuses elsewhere for another stall, Port Roberts' "Silver stall", is that place's own row: match sdk.data.cache.objectSites' `id`);
- * `at.watch`, on a stall, who catches a thief there: `{ owners, guards, radius, safeUnderOwner? }` (see the stall rows below). Where
- * the source has no level or XP the field is null. `quests`:
+ * `at.watch`, on a stall, who catches a thief there: `{ owners, guards, radius, safeUnderOwner? }` (see the stall rows below);
+ * `at.menu`, on a pottery row, the label its make menu shows (the wheel's "Set of cups" makes an Unfired cup; else the recipe's name).
+ * `at.via`, on the essence rows, how the mine is reached: `{ npcs, option }`, a wizard's Teleport.
+ * `at: { ground: true }` when the item is clicked where it lies and never goes in the inventory (bull and giant bones, buried on the ground).
+ * `at.npcIds`, when only some NPCs of those names count (a pickpocket target that claims only its ids: the H.A.M. storeroom guards).
+ * `at.entry`, on a rune behind Mysterious ruins, how its altar is entered: `{ locs, locIds, tile, use, wear }`, the ruins, the tile
+ * beside them, a talisman used on them or a tiara worn (any one of each).
+ * Where the source has no level or XP the field is null. `quests`:
  * the quests the row needs first, by name, only on a gated row: the skill's own (Herblore: Druidic Ritual, as the skill guide says) and the
- * recipe's (Herblore's Mixing.chooseRecipe: Sanfew serum needs Zogre Flesh Eaters, Extended super antifire Dragon Slayer II). A recipe
- * that needs a quest only started, or a quest stage, lists the quest (done first is enough). `unlock` gates (Barbarian Training) are not
- * quests and are not listed.
+ * recipe's (Herblore's Mixing.chooseRecipe: Sanfew serum needs Zogre Flesh Eaters, Extended super antifire Dragon Slayer II;
+ * Shared.Fletching's recipe quest: ogre arrows need Big Chompy Bird Hunting, brutal arrows Zogre Flesh Eaters; Smelting's and Anvil's:
+ * Blurite bar needs The Knight's Sword, dart tips The Tourist Trap; Lunar Diplomacy's own furnace gate: Lunar bar; a pickpocket target's, pickpocketing.json `quest`: the Digsite student, cave goblins,
+ * Prifddinas elves). A recipe
+ * that needs a quest only started, or a quest stage, lists the quest (done first is enough). `unlocks`: the gates that are not quests, by
+ * the name TSPS's data gives them, only on a row that has one: herblore.json `unlock` (Mixing.chooseRecipe asks "herblore:unlocked":
+ * "barbarian_herblore" every barbarian mix once Otto has taught them, "barbarian_herblore:started" the attack mix once he has asked for it,
+ * "super_antifire" Primula in the Myths' Guild, "relicyms_balm" Sithik in Zogre Flesh Eaters) and fletching.json `unlock` (a Slayer reward,
+ * "Broader Fletching"). A script that cannot tell it has one leaves the row alone.
  */
 
 // Skills the game refuses until a quest is done, as TSPS gates them: herblore/Common.Herblore canUseHerblore checks druidic_ritual
 // ("You must complete the Druidic Ritual quest to unlock the Herblore skill."). tests/player-sdk-skill-methods.test.cjs keeps the two in step.
 const SKILL_QUESTS = Object.freeze({ herblore: ["Druidic Ritual"] });
-// A recipe's quest key (herblore.json `quest`, "key" or "key:started", or `questKey` with `questStage`) as the quest's name, the name
+// A bar whose smelt a quest refuses in its own handler, not in smithing.json: LunarDiplomacy.Quest stops lunar ore at a furnace
+// ("You are not ready to work lunar ore yet.") until the staff is given. tests/player-sdk-skill-methods.test.cjs keeps it in step.
+const SMELT_QUESTS = Object.freeze({ "Lunar bar": ["Lunar Diplomacy"] });
+// A recipe's quest key (herblore.json or fletching.json `quest`, "key" or "key:started", or `questKey` with `questStage`) as the quest's name, the name
 // questComplete reads back (QuestRuntime.questNamed); a quest TSPS has not registered under that key is left out. Found by key, not by a
 // name made from the key, which loses an apostrophe ("eadgars ruse" is not "Eadgar's Ruse").
 function questNamesOf(keys) {
@@ -68,6 +83,20 @@ function build(core) {
     add({ skill: "mining", kind: "gather", name: rock.objectName, level: rock.level ?? null, xp: rock.xp ?? null,
       tools: [pickaxes], outputs: [itemName(rock.oreId)].filter(Boolean), at: { locs: [rock.objectName], npcs: [], option: "Mine" },
       members: rock.members === true });
+  }
+
+  // The Rune Essence mine's outcrops (Mining.plugin ESSENCE_ROCKS, `runeEssence`): reached only by a wizard's Teleport (Aubury, Sedridor,
+  // ...; Runecrafting.plugin refuses it until Rune Mysteries is done), so the row names them in `at.via` and carries the quest. Wiki (Rune
+  // Essence mine): free players, and members under 30 Mining, get rune essence; members at 30 get pure essence, a members row of its own,
+  // as Mining.plugin gives it (PURE_ESSENCE_LEVEL, on a members world).
+  const outcrops = [...new Set((Mining.ESSENCE_ROCKS ?? []).filter((rock) => rock.runeEssence).map((rock) => rock.objectName))];
+  if (outcrops.length) {
+    const essenceRock = (Mining.ESSENCE_ROCKS ?? []).find((rock) => rock.runeEssence);
+    const via = { npcs: require("../plugins/skills/Runecrafting.plugin").essenceTeleporters?.() ?? [], option: "Teleport" };
+    const essence = (name, level, members) => add({ skill: "mining", kind: "gather", name, level, xp: essenceRock.xp ?? null, tools: [pickaxes],
+      outputs: [name], at: { locs: outcrops, npcs: [], option: "Mine", via }, members, quests: questNamesOf(["rune_mysteries"]) });
+    essence("Rune essence", essenceRock.level ?? 1, false);
+    essence("Pure essence", Mining.PURE_ESSENCE_LEVEL ?? 30, true);
   }
 
   const Fishing = require("../plugins/skills/Fishing.plugin");
@@ -108,17 +137,22 @@ function build(core) {
   const Smithing = require("../plugins/skills/smithing/Data.Smithing");
   Smithing.load?.(core);
   const furnaces = require("../plugins/skills/data/furnaces.json").names ?? ["Furnace"];
+  // A smithing quest key by the name Smelting and Anvil say it with (Data.Smithing.questName: "The Knight's Sword").
+  const smithQuest = (key) => (key ? [Smithing.questName?.(key) ?? key] : []);
   for (const recipe of Smithing.SMELTING_RECIPES) {
     if (recipe.notInMenu) continue;
+    // smithing.json `quest` (Smelting refuses Blurite before The Knight's Sword) and a quest's own gate (SMELT_QUESTS).
+    const quests = [...new Set([...smithQuest(recipe.quest), ...(SMELT_QUESTS[itemName(recipe.barId)] ?? [])])];
     add({ skill: "smithing", kind: "make", name: itemName(recipe.barId), level: recipe.level ?? null, xp: recipe.xp ?? null,
       inputs: recipe.ingredients.map(([id, count]) => ({ name: itemName(id), count })), outputs: [itemName(recipe.barId)].filter(Boolean),
-      at: { locs: furnaces, npcs: [], option: "Smelt" }, members: recipe.members === true });
+      at: { locs: furnaces, npcs: [], option: "Smelt" }, members: recipe.members === true, ...(quests.length ? { quests } : {}) });
   }
   for (const bar of Smithing.anvilBars?.() ?? []) {
     for (const product of Smithing.productsFor?.(bar) ?? []) {
       add({ skill: "smithing", kind: "make", name: itemName(product.itemId) ?? product.label, level: Math.max(1, Number(product.level) || 1), xp: product.xp ?? null,
         tools: [[named("hammer")].filter(Boolean)], inputs: [{ name: itemName(bar), count: product.bars ?? 1 }],
-        outputs: [itemName(product.itemId)].filter(Boolean), at: { locs: ["Anvil"], npcs: [], use: itemName(bar) }, members: product.members === true });
+        outputs: [itemName(product.itemId)].filter(Boolean), at: { locs: ["Anvil"], npcs: [], use: itemName(bar) }, members: product.members === true,
+        ...(product.quest ? { quests: smithQuest(product.quest) } : {}) });
     }
   }
 
@@ -132,14 +166,16 @@ function build(core) {
     const quests = questNamesOf([recipe.quest, recipe.questStage != null ? recipe.questKey : null]);
     add({ skill: "herblore", kind: "make", name: named(recipe.product), level: recipe.level ?? null, xp: recipe.xp ?? null,
       inputs: (recipe.ingredients ?? []).map(([gameval, count]) => ({ name: named(gameval), count })), outputs: [named(recipe.product)], at: null,
-      ...(quests.length ? { quests } : {}) });
+      ...(quests.length ? { quests } : {}), ...(recipe.unlock ? { unlocks: [recipe.unlock] } : {}) });
   }
 
   const bones = require("../plugins/skills/data/bones.json");
   for (const bone of bones.bones ?? []) {
     if (!named(bone.obj)) continue;
+    // A bone too big for the backpack (bones.json `groundOnly`: bull and giant bones) is buried where it lies, from the ground item's
+    // own Bury (Prayer.plugin refuses to pick it up): `at.ground`.
     add({ skill: "prayer", kind: "use", name: named(bone.obj), level: bone.level ?? 1, xp: bone.xp ?? null, inputs: [{ name: named(bone.obj), count: 1 }],
-      at: null, option: "Bury" });
+      at: bone.groundOnly ? { ground: true } : null, option: "Bury" });
   }
   // XP as the game awards it: SkillManager.addExperiences keeps tenths, floored (bones on the Chaos altar: 15.7, not 15.75).
   const tenths = (xp) => Math.floor(xp * 10 + 1e-6) / 10;
@@ -181,9 +217,16 @@ function build(core) {
   }
 
   // Thieving is a members skill (FreeToPlay.plugin.js MEMBERS_SKILLS refuses it on a free world), so every Thieving row is members.
-  for (const target of require("../plugins/skills/data/pickpocketing.json").targets ?? []) {
-    add({ skill: "thieving", kind: "gather", name: target.name, level: target.level ?? null, xp: target.xp ?? null,
-      at: { locs: [], npcs: target.npcs ?? [], option: "Pickpocket" }, members: true });
+  // Pickpocket.Thieving refuses a target whose quest is not done ("You need to complete The Dig Site before you can do that.", by the
+  // target's `quest.key`), so the row lists that quest by the name the data gives it. A target with `ids` claims only those NPCs of its
+  // name (the H.A.M. storeroom guards, not Varrock's), so the row names them in `at.npcIds`. Two targets that share a name (guard, knight,
+  // elf) are told apart by their data key, as a row's name is its identity.
+  const pickpockets = require("../plugins/skills/data/pickpocketing.json").targets ?? [];
+  const shared = (name) => pickpockets.filter((target) => target.name === name).length > 1;
+  for (const target of pickpockets) {
+    add({ skill: "thieving", kind: "gather", name: shared(target.name) ? target.key.replace(/_/g, " ") : target.name, level: target.level ?? null,
+      xp: target.xp ?? null, at: { locs: [], npcs: target.npcs ?? [], option: "Pickpocket", ...(target.ids ? { npcIds: target.ids } : {}) },
+      members: true, ...(target.quest?.name ? { quests: [target.quest.name] } : {}) });
   }
   // The stalls (Stalls.Thieving: level, XP, what a theft gives), each a loc clicked with Steal-from. `at.locIds`: the locs that give this
   // row, as stallFor picks the table: Port Roberts' and Mor Ul Rek's stalls by their cache loc name first (they reuse the mainland names,
@@ -235,6 +278,8 @@ function build(core) {
   const fletching = require("../plugins/skills/data/fletching.json");
   for (const recipe of fletching.recipes ?? []) {
     const group = fletching.groups?.[recipe.group] ?? {};
+    // fletching.json `quest` ([key, "started"]), as Shared.Fletching refuses the recipe without it: ogre and brutal arrows.
+    const quests = questNamesOf([recipe.quest?.[0]]);
     const tools = group.tool ? [(fletching.tools?.[group.tool] ?? [group.tool]).map(named).filter(Boolean)] : [];
     add({ skill: "fletching", kind: "make", name: named(recipe.output), level: recipe.level ?? null, xp: recipe.xp ?? null, tools,
       inputs: (recipe.materials ?? []).map(([gameval, count]) => {
@@ -242,7 +287,7 @@ function build(core) {
         const any = [fletching.alternatives?.[gameval] ?? gameval].flat().map((entry) => named(entry?.item ?? entry)).filter(Boolean);
         return any.length > 1 ? { name: any[0], count, any } : { name: any[0] ?? named(gameval), count };
       }), outputs: [named(recipe.output)].filter(Boolean),
-      at: null, members: recipe.members === true });
+      at: null, members: recipe.members === true, ...(quests.length ? { quests } : {}), ...(recipe.unlock ? { unlocks: [recipe.unlock] } : {}) });
   }
 
   const crafting = require("../plugins/skills/data/crafting.json");
@@ -257,18 +302,44 @@ function build(core) {
       inputs: [{ name: materials[0], count: recipe.amount ?? 1, any: materials }], outputs: [named(recipe.item)].filter(Boolean),
       at: { locs: ["Spinning wheel"], npcs: [], option: "Spin" }, members: recipe.members === true });
   }
+  // Soft clay: clay used with a container of water (Pottery.Crafting.js makeSoftClay, any of pottery.waterContainers), no XP. Without
+  // it the only soft clay a script could know came from soft clay rocks at Mining 70.
+  const waters = (crafting.pottery?.waterContainers ?? []).map(([full]) => named(full)).filter(Boolean);
+  if (waters.length && named("soft_clay")) {
+    add({ skill: "crafting", kind: "make", name: named("soft_clay"), level: 1, xp: 0, tools: [],
+      inputs: [{ name: named("clay"), count: 1 }, { name: waters[0], count: 1, any: waters }], outputs: [named("soft_clay")], at: null, members: false });
+  }
   for (const pot of crafting.pottery?.recipes ?? []) {
+    // Both pottery menus go through Shared.Crafting available (members recipes are left out on a free world) and Pottery.Crafting
+    // recipeUnlocked (crafting.json `unlock`: the pot lid stays out until One Small Favour reaches its stage), so the rows carry both gates.
+    const quests = questNamesOf([pot.unlock?.quest]);
+    const gate = { members: pot.members === true, ...(quests.length ? { quests } : {}) };
+    // `at.menu`: the label each make menu shows, as Pottery.Crafting builds it (the wheel's shapeLabel, "Set of cups", else the name).
+    const label = pot.name ? pot.name[0].toUpperCase() + pot.name.slice(1) : null;
     add({ skill: "crafting", kind: "make", name: named(pot.unfired), level: pot.level ?? null, xp: pot.shapingXp ?? null,
-      inputs: [{ name: named("soft_clay"), count: 1 }], outputs: [named(pot.unfired)].filter(Boolean), at: { locs: ["Potter's Wheel"], npcs: [], use: named("soft_clay") } });
+      inputs: [{ name: named("soft_clay"), count: 1 }], outputs: [named(pot.unfired)].filter(Boolean), at: { locs: ["Potter's Wheel"], npcs: [], use: named("soft_clay"), menu: pot.shapeLabel || label }, ...gate });
     add({ skill: "crafting", kind: "make", name: named(pot.fired), level: pot.level ?? null, xp: pot.firingXp ?? null,
-      inputs: [{ name: named(pot.unfired), count: 1 }], outputs: [named(pot.fired)].filter(Boolean), at: { locs: ["Pottery Oven"], npcs: [], use: named(pot.unfired) } });
+      inputs: [{ name: named(pot.unfired), count: 1 }], outputs: [named(pot.fired)].filter(Boolean), at: { locs: ["Pottery Oven"], npcs: [], use: named(pot.unfired), menu: label }, ...gate });
   }
 
-  for (const [altarId, altar] of require("../plugins/skills/Runecrafting.plugin").altars()) {
+  // An altar behind Mysterious ruins (Runecrafting.plugin ruinsEntries) says how it is entered, `at.entry`: the ruins (`locs`, `locIds`), the
+  // tile beside them (`tile`), a talisman used on them (`use`, any one) or a tiara worn (`wear`, any one). Kourend's Blood and Soul Altars,
+  // which bind dark essence fragments and stand in the open, and the Astral altar have none.
+  const Runecrafting = require("../plugins/skills/Runecrafting.plugin");
+  const entries = Runecrafting.ruinsEntries?.() ?? new Map();
+  const darkEssence = core.ItemIdentifiers?.DARK_ESSENCE_FRAGMENTS;
+  // The Death Altar crafts only after Mourning's End Part II (Runecrafting.plugin canUseDeathAltar).
+  const deathRune = core.ItemIdentifiers?.DEATH_RUNE;
+  for (const [altarId, altar] of Runecrafting.altars()) {
+    const quests = altar.runeId === deathRune ? questNamesOf(["mournings_end_part_ii"]) : [];
     const essence = (altar.essence?.ids ?? []).map(itemName).filter(Boolean);
+    const ruins = (altar.essence?.ids ?? []).includes(darkEssence) ? null : entries.get(altar.runeId);
+    const entry = ruins ? { locs: ["Mysterious ruins"], locIds: ruins.ruinsIds, tile: ruins.outside, use: ruins.talismans.map(itemName).filter(Boolean),
+      wear: ruins.tiaras.map(itemName).filter(Boolean) } : null;
     add({ skill: "runecrafting", kind: "make", name: itemName(altar.runeId), level: altar.level ?? null, xp: altar.xp ?? null,
       inputs: essence.length ? [{ name: essence[0], count: 1, any: essence }] : [], outputs: [itemName(altar.runeId)].filter(Boolean),
-      at: { locs: [core.ObjectDefinition?.forId?.(altarId)?.getName?.() ?? "Altar"], npcs: [], option: "Craft-rune", locId: altarId } });
+      ...(quests.length ? { quests } : {}),
+      at: { locs: [core.ObjectDefinition?.forId?.(altarId)?.getName?.() ?? "Altar"], npcs: [], option: "Craft-rune", locId: altarId, ...(entry ? { entry } : {}) } });
   }
 
   const hunter = require("../plugins/skills/hunter/Data.Hunter").build(core);
@@ -384,4 +455,4 @@ function skillMethods(core, { skill, level } = {}) {
 /** The content-derived methods only (what the exporter writes); the combat ones come from the spawn table and cache at runtime (DataServer). */
 const staticMethods = (core) => (cached ??= build(core));
 
-module.exports = { staticMethods, skillMethods, SKILL_QUESTS, _reset: () => { cached = null; } };
+module.exports = { staticMethods, skillMethods, SKILL_QUESTS, SMELT_QUESTS, _reset: () => { cached = null; } };

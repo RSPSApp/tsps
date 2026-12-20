@@ -129,6 +129,7 @@ function npcClustersFor(world, cacheKey, keyOf, { forms = "all" } = {}) {
   }
   const { World, WorldDefinition, NpcSpawnDefinition } = world.core;
   let cached = byKey.get(cacheKey);
+  const fresh = !cached;
   if (!cached) {
     const spawns = NpcSpawnDefinition?.all() ?? [];
     const fixed = [];
@@ -139,10 +140,6 @@ function npcClustersFor(world, cacheKey, keyOf, { forms = "all" } = {}) {
       }
     }
     cached = { fixed, spawnFile: spawns.length > 0, keysByType: new Map(), signature: null, index: null };
-    // An empty world (queried before NPCs load) is not kept, so the next query reads the spawn file again.
-    if (fixed.length || World.getNpcs().sizeReturn?.() > 0) {
-      byKey.set(cacheKey, cached);
-    }
   }
   // The plugin-spawned NPCs now, each by its type and spawn tile.
   const live = [];
@@ -153,6 +150,10 @@ function npcClustersFor(world, cacheKey, keyOf, { forms = "all" } = {}) {
     const spawn = npc.getSpawnPosition?.() ?? npc.getLocation();
     const definition = npc.getDefinition?.();
     live.push({ type: definition?.getId?.() ?? null, definition, x: spawn.getX(), y: spawn.getY(), z: spawn.getZ() });
+  }
+  // An empty world (queried before NPCs load) is not kept, so the next query reads the spawn file again.
+  if (fresh && (cached.fixed.length || live.length)) {
+    byKey.set(cacheKey, cached);
   }
   const signature = live.map((npc) => `${npc.type}@${npc.x},${npc.y},${npc.z}`).join(";");
   if (cached.index && cached.signature === signature) {

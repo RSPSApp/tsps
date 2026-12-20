@@ -101,6 +101,124 @@ test("skillMethods: a gated skill names its quest, as TSPS gates it (Herblore: D
   assert.match(src, /function canUseHerblore\(player\) \{\s*if \(questDone\(player, "druidic_ritual"\)\)/);
 });
 
+test("skillMethods: a fletching recipe names the quest TSPS gates it on (fletching.json quest: ogre arrows, brutal arrows)", async (t) => {
+  const bot = await scenario(t, { at: [3222, 3218, 0] });
+  const fletch = bot.sdk.data.server.skillMethods({ skill: "fletching" });
+  const questsOf = (name) => fletch.find((m) => m.name === name)?.quests;
+  assert.deepEqual(questsOf("Ogre arrow shaft"), ["Big Chompy Bird Hunting"]);
+  assert.deepEqual(questsOf("Flighted ogre arrow"), ["Big Chompy Bird Hunting"]);
+  assert.deepEqual(questsOf("Bronze brutal"), ["Zogre Flesh Eaters"]);
+  assert.equal(questsOf("Arrow shaft"), undefined, "an ungated recipe has no quests field");
+  // The gate is TSPS's own: Shared.Fletching refuses a recipe whose quest state the player lacks.
+  const src = require("node:fs").readFileSync(require("node:path").join(__dirname, "../plugins/skills/fletching/Shared.Fletching.js"), "utf8");
+  assert.match(src, /if \(recipe\.quest && !questState\(player, recipe\.quest\)\) return false;/);
+});
+
+test("skillMethods: a smelted bar or anvil product names the quest TSPS gates it on (Blurite, Lunar, dart tips, claws)", async (t) => {
+  const bot = await scenario(t, { at: [3222, 3218, 0] });
+  const smithing = bot.sdk.data.server.skillMethods({ skill: "smithing" });
+  const questsOf = (name) => smithing.find((m) => m.name === name && m.at?.option === "Smelt")?.quests;
+  assert.deepEqual(questsOf("Blurite bar"), ["The Knight's Sword"], "smithing.json quest, as Smelting refuses it");
+  assert.deepEqual(questsOf("Lunar bar"), ["Lunar Diplomacy"], "the quest's own furnace handler refuses lunar ore before the staff");
+  assert.equal(questsOf("Bronze bar"), undefined);
+  // An anvil product's quest too, as Anvil.Smithing refuses it (Data.Smithing products' quest).
+  const anvil = (name) => smithing.find((m) => m.name === name && m.at?.locs?.includes("Anvil"))?.quests;
+  assert.deepEqual(anvil("Bronze dart tip"), ["The Tourist Trap"]);
+  assert.deepEqual(anvil("Iron claws"), ["Death Plateau"]);
+  assert.equal(anvil("Bronze dagger"), undefined);
+  const anvilSrc = require("node:fs").readFileSync(require("node:path").join(__dirname, "../plugins/skills/smithing/Anvil.Smithing.js"), "utf8");
+  assert.match(anvilSrc, /if \(product\.quest && !Core\.questComplete\(player, product\.quest\)\)/);
+  const lunar = require("node:fs").readFileSync(require("node:path").join(__dirname, "../plugins/quests/quests/LunarDiplomacy.Quest.js"), "utf8");
+  assert.match(lunar, /itemId === LUNAR_ORE && ObjectDefinition\.forId\(objectId\)\?\.getName\?\.\(\) === "Furnace"[\s\S]{0,300}You are not ready to work lunar ore yet/);
+});
+
+test("skillMethods: a pottery row names the label its make menu shows (the wheel's Set of cups is an Unfired cup)", async (t) => {
+  const bot = await scenario(t, { at: [3222, 3218, 0] });
+  const crafting = bot.sdk.data.server.skillMethods({ skill: "crafting" });
+  const menuOf = (name) => crafting.find((m) => m.name === name)?.at?.menu;
+  assert.equal(menuOf("Unfired cup"), "Set of cups", "the wheel shows the recipe's shapeLabel");
+  assert.equal(menuOf("Unfired pot"), "Pot", "else the recipe's name, capitalised");
+  assert.equal(menuOf("Empty cup"), "Cup", "the oven shows the recipe's name");
+  // The labels are Pottery.Crafting's own: if its make menu changes, this must change with it.
+  const src = require("node:fs").readFileSync(require("node:path").join(__dirname, "../plugins/skills/crafting/Pottery.Crafting.js"), "utf8");
+  assert.match(src, /label: \(!firing && recipe\.shapeLabel\) \|\| recipe\.name\[0\]\.toUpperCase\(\) \+ recipe\.name\.slice\(1\)/);
+});
+
+test("skillMethods: a bone too big for the backpack is buried where it lies (bones.json groundOnly: bull and giant bones)", async (t) => {
+  const bot = await scenario(t, { at: [3222, 3218, 0] });
+  const prayer = bot.sdk.data.server.skillMethods({ skill: "prayer" });
+  const bury = (name) => prayer.find((m) => m.kind === "use" && m.name === name);
+  assert.deepEqual([bury("Bull bones").option, bury("Bull bones").at], ["Bury", { ground: true }]);
+  assert.deepEqual(bury("Giant bones").at, { ground: true });
+  assert.equal(bury("Bones").at, null, "an ordinary bone is buried from the inventory");
+  // TSPS's own rule: Prayer.plugin refuses to pick them up and buries them from the ground item's option.
+  const src = require("node:fs").readFileSync(require("node:path").join(__dirname, "../plugins/skills/Prayer.plugin.js"), "utf8");
+  assert.match(src, /api\.onGroundItemClick\(itemId, 3, buryGroundOnlyBone\)/);
+  assert.match(src, /I don't think those will fit in my backpack/);
+});
+
+test("skillMethods: a recipe taught outside a quest names its unlock, as the game asks for it (barbarian mixes, super antifire, broad arrows)", async (t) => {
+  const bot = await scenario(t, { at: [3222, 3218, 0] });
+  const herb = bot.sdk.data.server.skillMethods({ skill: "herblore" });
+  const fletch = bot.sdk.data.server.skillMethods({ skill: "fletching" });
+  const unlocksOf = (rows, name) => rows.filter((m) => m.name === name).map((m) => m.unlocks);
+  // Mixing.chooseRecipe asks "herblore:unlocked" with herblore.json's unlock: BarbarianTraining answers the attack mix once Otto has
+  // asked for it (":started") and every other mix once he has taught them; the Myths' Guild answers super antifire.
+  assert.deepEqual(unlocksOf(herb, "Attack mix(2)")[0], ["barbarian_herblore:started"]);
+  assert.deepEqual(unlocksOf(herb, "Antipoison mix(2)")[0], ["barbarian_herblore"]);
+  assert.deepEqual(unlocksOf(herb, "Super antifire potion(4)")[0], ["super_antifire"]);
+  assert.deepEqual(unlocksOf(herb, "Attack potion(3)"), [undefined], "an untaught recipe has no unlocks field");
+  // Shared.Fletching asks "slayer:has-unlock" with fletching.json's unlock: broad arrows need the Slayer reward.
+  assert.deepEqual(unlocksOf(fletch, "Broad arrows")[0], ["Broader Fletching"]);
+  // Every recipe with an unlock in the data has a row that names it, and no row names one the data does not have.
+  const herbData = require("../plugins/skills/data/herblore.json").recipes.filter((r) => r.unlock);
+  const fletchData = require("../plugins/skills/data/fletching.json").recipes.filter((r) => r.unlock);
+  assert.equal(new Set(herb.filter((m) => m.unlocks).map((m) => m.unlocks[0])).size, new Set(herbData.map((r) => r.unlock)).size);
+  assert.equal(fletch.filter((m) => m.unlocks).length, fletchData.length);
+  // The keys are the ones the answering plugins read.
+  const src = (file) => require("node:fs").readFileSync(require("node:path").join(__dirname, "../plugins", file), "utf8");
+  assert.match(src("npcs/BarbarianTraining.plugin.js"), /key !== "barbarian_herblore"/);
+  assert.match(src("areas/MythsGuild.plugin.js"), /super_antifire/);
+});
+
+test("skillMethods: pottery carries the menus' own gates (pot lid: One Small Favour; cups and lid: members)", async (t) => {
+  const bot = await scenario(t, { at: [3222, 3218, 0] });
+  const crafting = bot.sdk.data.server.skillMethods({ skill: "crafting" });
+  const row = (name) => crafting.find((m) => m.name === name);
+  // Pottery.Crafting recipeUnlocked leaves the pot lid out of both menus until One Small Favour (crafting.json unlock), and
+  // Shared.Crafting available leaves members recipes out on a free world: a script must see both before it walks to the wheel.
+  for (const name of ["Unfired pot lid", "Pot lid"]) assert.deepEqual([row(name)?.quests, row(name)?.members], [["One Small Favour"], true], name);
+  for (const name of ["Unfired cup", "Empty cup"]) {
+    assert.ok(row(name), name);
+    assert.deepEqual([row(name).quests, row(name).members], [undefined, true], name);
+  }
+  for (const name of ["Unfired pot", "Pot", "Unfired bowl", "Bowl"]) assert.deepEqual([row(name)?.quests, row(name)?.members], [undefined, false], name);
+  const pottery = require("../plugins/skills/data/crafting.json").pottery.recipes;
+  assert.deepEqual(pottery.filter((r) => r.unlock).map((r) => [r.name, r.unlock.quest]), [["pot lid", "one_small_favour"]], "the only unlocked recipe");
+});
+
+test("skillMethods: a pickpocket row names its quest, the NPC ids it claims, and a name no other target has", async (t) => {
+  const bot = await scenario(t, { at: [3222, 3218, 0] });
+  const rows = bot.sdk.data.server.skillMethods({ skill: "thieving" }).filter((m) => m.at?.option === "Pickpocket");
+  const row = (name) => rows.find((m) => m.name === name);
+  // Pickpocket.Thieving refuses a target until its quest is done: the Digsite student (The Dig Site, for the Teddy), the elves.
+  assert.deepEqual(row("student")?.quests, ["The Dig Site"]);
+  assert.deepEqual(row("elf prifddinas")?.quests, ["Song of the Elves"]);
+  assert.deepEqual(row("elf lletya")?.quests, ["Mourning's End Part I"]);
+  assert.equal(row("man")?.quests, undefined, "an ungated target has no quests field");
+  // The level-20 "Guard" is the H.A.M. storeroom's (ids 4522-4526), not every Guard: its row says which NPCs count.
+  assert.deepEqual([row("ham storeroom guard")?.level, row("ham storeroom guard")?.at.npcIds], [20, [4522, 4523, 4524, 4525, 4526]]);
+  assert.deepEqual([row("guard")?.level, row("guard")?.at.npcIds], [40, undefined]);
+  // A row's name is its identity: no two pickpocket rows share one, and every target in the data has its row.
+  const data = require("../plugins/skills/data/pickpocketing.json").targets;
+  assert.equal(new Set(rows.map((m) => m.name)).size, rows.length);
+  assert.equal(rows.length, data.length);
+  assert.equal(rows.filter((m) => m.quests).length, data.filter((d) => d.quest).length);
+  // The gate is the one Pickpocket.Thieving checks, by the target's quest.
+  const src = require("node:fs").readFileSync(require("node:path").join(__dirname, "../plugins/skills/thieving/Pickpocket.Thieving.js"), "utf8");
+  assert.match(src, /if \(target\.quest && !questComplete\(player, target\.quest\.key\)\)/);
+});
+
 test("skillMethods: Prayer lists the altar offerings and the Ectofuntus chain from TSPS's own data, not only burying", async (t) => {
   const bot = await scenario(t, { at: [3222, 3218, 0] });
   const prayer = bot.sdk.data.server.skillMethods({ skill: "prayer" });
@@ -170,4 +288,18 @@ test("skillMethods: Magic casts list their runes, and the spellbook teleports ar
   assert.deepEqual(named("Ape Atoll Teleport").quests, ["Recipe for Disaster"]);
   assert.deepEqual(named("Lassar Teleport").quests, ["Desert Treasure I"]);
   assert.equal(named("Lassar Teleport").members, true);
+});
+
+test("skillMethods: Crafting lists soft clay, clay softened with a container of water, as Pottery.Crafting.js makes it", async (t) => {
+  // A potter's soft clay came only from soft clay rocks (Mining 70), so a script with clay and a bucket of water knew no way to it.
+  const bot = await scenario(t, { at: [3222, 3218, 0] });
+  const soft = bot.sdk.data.server.skillMethods({ skill: "crafting" }).find((m) => m.name === "Soft clay" && m.kind === "make");
+  assert.ok(soft, "a soft clay row");
+  const waters = require("../plugins/skills/data/crafting.json").pottery.waterContainers;
+  assert.deepEqual([soft.level, soft.xp, soft.at, soft.tools], [1, 0, null, []]);
+  assert.deepEqual(soft.inputs[0], { name: "Clay", count: 1 });
+  assert.equal(soft.inputs[1].count, 1);
+  assert.equal(soft.inputs[1].any.length, waters.length, "every container Pottery.Crafting.js accepts");
+  assert.ok(soft.inputs[1].any.includes("Bucket of water") && soft.inputs[1].any.includes(soft.inputs[1].name));
+  assert.deepEqual(soft.outputs, ["Soft clay"]);
 });

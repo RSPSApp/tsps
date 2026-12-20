@@ -192,7 +192,7 @@ test('Greater Demons, Hellhounds (including POH 135 with zero duplicate death), 
 test('Spectres, Black Demons, Lesser Demons, Dust Devils, Wyrmlings and Wyrms send exact private SynthSound packets with zero double-play', (t) => {
   const fullCases = [
     [5, 275, 272, 274],
-    [7279, 275, 272, 274],
+    [7402, 275, 272, 274],
     [2050, 404, 400, 403],
     [5874, 404, 400, 403],
     [7247, 404, 400, 403],

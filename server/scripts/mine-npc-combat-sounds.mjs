@@ -93,9 +93,9 @@ const SOUNDS_LIKE = new Map([
     // @8188,8196 attack 873, @8198 death 874), 428, and 430 (slayer_turoth_baby: @8019,8023 attack 873,
     // @8022 hit 875) inherit missing hit 875 / attack 873 / death 874 from Turoth 429.
     [427, 429], [428, 429], [430, 429],
-    // Aberrant, Deviant, Abhorrent and Repugnant Spectres (3, 6, 7, 7279, 7402, 7403) inherit missing
+    // Aberrant & Abhorrent Spectres (2-7, 7402; variants 3, 6, 7, 7402) inherit missing
     // hit 275 / attack 272 / death 274 from Aberrant Spectre 5.
-    [3, 5], [6, 5], [7, 5], [7279, 5], [7402, 5], [7403, 5],
+    [3, 5], [6, 5], [7, 5], [7402, 5],
     // Black Demons (240, 2048-2049, 2051-2052, 5874-5877, 7242-7243, 7876) inherit hit 404 / attack 400 /
     // death 403 from Black Demon 2050 (rev-243 normal de7311f958034c389df17888a319070e@5558-5564 proves
     // 5874 plays attack 400, hit 404 and death 403).
@@ -147,12 +147,17 @@ const RECORDED_SOUNDS = new Map([
     // attack 873 @8188,8196 and death 874 @8198; sibling 430 (slayer_turoth_baby) plays attack 873
     // @8019,8023 and hit 875 @8022.
     [429, { attack: [[873, 0]], death: [[874, 0]] }],
-    // Aberrant Spectres (2, 4, 5): rev-243 normal capture 7b53bcc897d643bd9606cc6f70948d09@10209,10213,10217,10221
-    // proves attack 272 on 5; 2 and 4 share identical hit 275, death 274 and attack sequence 1507.
+    // Aberrant & Abhorrent Spectres (2-7, 7402): rev-243 normal capture 7b53bcc897d643bd9606cc6f70948d09@10209,10213,10217,10221
+    // proves attack 272 on 5; 2 and 4 share identical hit 275, death 274 and attack sequence 1507 (3, 6, 7, 7402 inherit via SOUNDS_LIKE).
     ...[2, 4, 5].map((id) => [id, { attack: [[272, 0]] }]),
     // Black Demon (2050): rev-243 normal capture de7311f958034c389df17888a319070e@5558-5564 proves 5874
     // plays attack 400, hit 404 and death 403; donor 2050 already has hit 404 and attack 400.
     [2050, { death: [[403, 0]] }],
+    // Wyrmling (13032): scoping 4085 off magic-capable Wyrms (8610, 8611, 10398, 10399, 12584, 12585)
+    // leaves their 4085 ticks in soundTicks.get(4085), dropping 13032's share below MIN_SPECIFIC on a
+    // full-corpus rerun, whereas 13032 plays 4085@0 on 133/135 recorded melee ticks (8270) and propagates
+    // to Wyrmlings 13031, 16296, 16297 via SOUNDS_LIKE while !isKnown still strips 4085 from magic-capable Wyrms.
+    [13032, { attack: [[4085, 0]] }],
 ]);
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -271,8 +276,8 @@ const SCOPED_SOUNDS = new Map([
     [696, [7932]], // Revenant pyrefiend's attack (npcs/revenants/Data.Revenants); Pyrefiends & Pyrelords keep it
     [600, [12818]], // the Colosseum Manticore's hit, an area sound (minigames/colosseum); the TzHaar keep it
     [822, [7859]], // Derwen's summon (Mage Arena II followers); the tanglefoot keeps it
-    [272, [499]], // Thermonuclear smoke devil's attack (bosses/data/thermonuclear-smoke-devil.json, Fight.ThermonuclearSmokeDevil.js); spectres keep it
-    [274, [5867, 5868, 5869]], // Cerberus's summoned souls leaving (bosses/data/cerberus.json); spectres keep it
+    [272, [499]], // Thermonuclear smoke devil's attack (bosses/data/thermonuclear-smoke-devil.json, Fight.ThermonuclearSmokeDevil.js); Aberrant & Abhorrent Spectres (2-7, 7402) keep it
+    [274, [5867, 5868, 5869]], // Cerberus's summoned souls leaving (bosses/data/cerberus.json); Aberrant & Abhorrent Spectres (2-7, 7402) keep it
     [4085, [8610, 8611, 10398, 10399, 12584, 12585]], // magic-capable Wyrms (npcs/Wyrms.plugin.js sends melee [4085, 0] vs magic [4085, 5] + [1965, 20]); Wyrmlings keep it
     [312, []], // Darkmeyer Frank's petting sound (npcs/DarkmeyerFrank)
     [606, []], [607, []], // the Hunter lizard trap's spook and escape (skills/hunter/Dungeon.Hunter)

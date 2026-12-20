@@ -681,6 +681,8 @@ module.exports = function registerTheBloodMoonRises(api) {
   const FINAL_NATIVE_STAGE_ATTRIBUTE = "quest.the_blood_moon_rises.final-native-stage";
   const DRAKAN_SUPPLY_ATTRIBUTE = "quest.the_blood_moon_rises.final-drakan-supplies";
   const FIRST_BLOOD_DEFEATED_ATTRIBUTE = "quest.the_blood_moon_rises.first-blood-defeated";
+  // rsprox 239/04288 tick 21153: Lowerniel's ambush, past the Sotfa Forest's last trees.
+  const SOTFA_AMBUSH = Object.freeze({ x: 2991, y: 7828, z: 0 });
   const FINAL_PORTAL_OPEN_ATTRIBUTE = "quest.the_blood_moon_rises.final-portal-open";
   const FINAL_PORTAL_USED_ATTRIBUTE = "quest.the_blood_moon_rises.final-portal-used";
   const FINAL_DRAKAN_ID = NpcIdentifiers.LOWERNIEL_DRAKAN_17;
@@ -1920,7 +1922,10 @@ module.exports = function registerTheBloodMoonRises(api) {
       if (!hunt.firstBloodDefeated) {
         startTranscript(api, player, NpcIdentifiers.LOWERNIEL_DRAKAN_2,
           PAGE, "blood-hunt-after-dealing-enough-damage-to-lowerniel");
+      } else if (sotfaForest.resume(player)) {
+        // Still in the Sotfa Forest: back to the start of its section.
       } else if (!hunt.firstBloodFleeDialogueComplete && Number(hunt.nativeStage) < 98) {
+        // Saves from before the forest existed (native 94 with no forest progress) go on to the ambush.
         // The threshold transcript ends in a second, separately-started scene.
         // Resume it if logout happened after cleanup but before the scene opened.
         startTranscript(api, player, NpcIdentifiers.LOWERNIEL_DRAKAN_2,
@@ -5967,22 +5972,19 @@ module.exports = function registerTheBloodMoonRises(api) {
       return;
     }
     if (event.stepId === "OD8Uux" && stage(player) === STAGE.BLOOD_HUNT) {
+      // The fight ends here; the player's "Ivan?" and "Veliaf?" follow, and then the Sotfa Forest
+      // (rsprox 239/04288 ticks 19501-19510): see bmr/SotfaForest.TheBloodMoonRises.js.
       cleanupFirstBloodEncounter({ player });
-      setBloodHuntNativeStage(player, 94);
       player.setAttribute(FIRST_BLOOD_DEFEATED_ATTRIBUTE, true);
       player.setAttribute(HUNT_ATTRIBUTE, { ...(player.getAttribute(HUNT_ATTRIBUTE) ?? {}),
-        firstBloodDefeated: true, nativeStage: 94 });
-      // RSProx records this post-fight teleport at the ruined camp.
-      player.moveTo(new Location(2730, 7852, 0));
-      startTranscript(api, player, NpcIdentifiers.LOWERNIEL_DRAKAN_2, PAGE,
-        "blood-hunt-fleeing-through-the-woods");
-      event.handled = true;
-      event.end = true;
+        firstBloodDefeated: true });
+      sotfaForest.prepare(player);
       return;
     }
     if (event.stepId === "iPqujl" && stage(player) === STAGE.BLOOD_HUNT) {
       setBloodHuntNativeStage(player, 96);
-      player.moveTo(new Location(2730, 7852, 0));
+      // rsprox 239/04288 tick 21153: the ambush plays out where the forest ends.
+      player.moveTo(new Location(SOTFA_AMBUSH.x, SOTFA_AMBUSH.y, SOTFA_AMBUSH.z));
     }
     if (event.stepId === "kfvYPl" && stage(player) === STAGE.BLOOD_HUNT) {
       setBloodHuntNativeStage(player, 98);
@@ -5991,6 +5993,8 @@ module.exports = function registerTheBloodMoonRises(api) {
       player.setAttribute(HUNT_ATTRIBUTE, { ...(player.getAttribute(HUNT_ATTRIBUTE) ?? {}),
         firstBloodFleeDialogueComplete: true, nativeStage: 98 });
       player.setAttribute(PREP_ATTRIBUTE, { ...(player.getAttribute(PREP_ATTRIBUTE) ?? {}), introStarted: true });
+      // in_sotfa_forest_instance goes back to 0 as the hideout loads (rsprox 239/04288 tick 21573).
+      player.getPacketSender()?.sendVarbit?.(sotfaForest.IN_FOREST_VARBIT, 0);
       advance(player, STAGE.PREPARATIONS);
       beginPreparationIntro(player);
       event.handled = true;
@@ -6590,6 +6594,11 @@ module.exports = function registerTheBloodMoonRises(api) {
         isQuestLine(request, "starting-out-inspecting-the-shrine", "[player name].", "Ivan Strom")) {
         player.getPacketSender().sendVarbit(15464, nativeStage(STAGE.STARTED, player));
       }
+    }
+    if (stage(player) === STAGE.BLOOD_HUNT && sotfaForest.active(player) &&
+      isQuestLine(request, "blood-hunt-after-dealing-enough-damage-to-lowerniel", "Veliaf?")) {
+      request.after = () => sotfaForest.begin(player);
+      return;
     }
     if (stage(player) === STAGE.RETURNED &&
       isQuestLine(request, "starting-out-back-at-the-hideout", "What is it?")) {
@@ -8782,6 +8791,10 @@ module.exports = function registerTheBloodMoonRises(api) {
   api.persistAttribute(SLEPE_NATIVE_STAGE_ATTRIBUTE, 16);
   api.persistAttribute(CASTLE_SHRINE_ATTRIBUTE);
   api.persistAttribute(CASTLE_UNLOCKED_PASSAGES_ATTRIBUTE);
+  const sotfaForest = require("../bmr/SotfaForest.TheBloodMoonRises")({ api, stage,
+    bloodHuntStage: STAGE.BLOOD_HUNT, huntAttribute: HUNT_ATTRIBUTE, setNativeStage: setBloodHuntNativeStage,
+    finish: player => startTranscript(api, player, NpcIdentifiers.LOWERNIEL_DRAKAN_2, PAGE,
+      "blood-hunt-fleeing-through-the-woods") });
   const hall = require("../bmr/Hall.TheBloodMoonRises")({ api, state: hallDefenceState,
     process: processSiegeDefence, cleanup: handleSiegeLogout, scenery: player => {
       const damaged = hallDefenceState(player).damaged ?? {};

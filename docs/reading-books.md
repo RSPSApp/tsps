@@ -29,8 +29,9 @@ Recording 4288 (rev 239):
   then 3-4 (`human_readbook_turnright` on the turn), the next-page button hidden on the last
   spread.
 
-The rotten diary is found in the Darkwood forest, which tsps does not have yet, so it is only
-read from an item that is already in the inventory.
+The rotten diary comes from a darkwood tree in the Sotfa Forest maze, the first time it is cut
+(rsprox 4288 tick 19982), during the quest's flight through the forest
+([the quest's notes](quests/the-blood-moon-rises/README.md#the-sotfa-forest)).
 
 ## Slepe Sisterhood papers (rsprox captures, rev 231)
 

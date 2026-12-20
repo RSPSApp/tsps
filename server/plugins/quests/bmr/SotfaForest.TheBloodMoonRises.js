@@ -97,7 +97,8 @@ const CLIMB_ANIMATION = 840; // human_walk_crumbledwall, with the exactmove over
 const CLIMB_SOUND = 2453;
 // Tick 19979-19982: this tree gives the rotten diary on its first cut, at the player's feet, while 15606 is 0.
 const DIARY_TREE = Object.freeze([2982, 7915]);
-const DIARY_MESSAGE = "You find a disgusting, mouldy diary buried within the tree as you cut it.";
+// Objectbox 193 with the diary (tick 19982), broken after "within the" as recorded.
+const DIARY_MESSAGE = "You find a disgusting, mouldy diary buried within the<br>tree as you cut it.";
 // Spines (tick 20845): a stack of 50 on the ground as the section loads.
 const SPINE_TILE = Object.freeze([2908, 7837]);
 const SPINE_COUNT = 50;
@@ -131,7 +132,7 @@ const NO_INVENTORY_SPACE = "You don't have enough inventory space.";
 const WRANGLE_ANIMATION = 827; // human_pickupfloor
 const WRANGLE_TICKS = 2; // opnpc at 21031/21042, the answer at 21034/21045 once beside it
 const SERPENTS_FOR_ROPE = 3;
-const ROPE_MADE = "You fashion a length of rope from the dead serpents.";
+const ROPE_MADE = "You fashion a length of rope from the dead serpents."; // objectbox 193 with the rope (21111)
 const ROPE_TIED = "You tie the rope to the tree...";
 const ROPE_THROW_ANIMATION = 14408; // human_throwrope_up_snake
 const ROPE_TREE_BODY_TILE = Object.freeze([3041, 7895]);
@@ -147,7 +148,7 @@ const NYLOCAS_REMAIN = "The nylocas swarm around you. You'll have to fight them 
 
 module.exports = function registerSotfaForest({ api, stage, bloodHuntStage, huntAttribute, setNativeStage, finish }) {
   const { Animation, Area, Boundary, DialogueChainBuilder, EndDialogue, GameObject, HitDamage, HitMask, Item,
-    ItemIdentifiers: I, Location, ObjectManager, RegionManager, Skill, StatementDialogue, Task, TaskManager, CountdownTask,
+    ItemIdentifiers: I, ItemStatementDialogue, Location, ObjectManager, RegionManager, Skill, StatementDialogue, Task, TaskManager, CountdownTask,
     World } = api.core;
   const sessions = new Map();
 
@@ -155,6 +156,9 @@ module.exports = function registerSotfaForest({ api, stage, bloodHuntStage, hunt
   /** A mesbox (messagebox 229), as the recording shows these lines. */
   const statement = (player, text) => player.getDialogueManager().startDialogues(
     new DialogueChainBuilder().add(new StatementDialogue(0, text)).add(new EndDialogue(1)));
+  /** An objectbox (193): the line beside an item, as the recording shows the axe, diary and rope lines. */
+  const itemStatement = (player, itemId, text) => player.getDialogueManager().startDialogues(
+    new DialogueChainBuilder().add(new ItemStatementDialogue(0, itemId, text)).add(new EndDialogue(1)));
   const progress = player => hunt(player).sotfa ?? null;
   const tileKey = (x, y) => `${x},${y}`;
   const holds = (player, id) => player.getInventory().contains(id) || player.getEquipment?.()?.contains?.(id);
@@ -463,11 +467,11 @@ module.exports = function registerSotfaForest({ api, stage, bloodHuntStage, hunt
     if (session.axeTakenAt != null) return true;
     const inventory = player.getInventory();
     if (inventory.getFreeSlots() < 1) {
-      statement(player, "You don't have enough room for the axe.");
+      statement(player, "You don't have enough room for the axe."); // messagebox 229, as recorded
       return true;
     }
     inventory.adds(I.BRONZE_AXE, 1);
-    statement(player, "You take an axe from the stump.");
+    itemStatement(player, I.BRONZE_AXE, "You take an axe from the stump."); // objectbox 193, tick 19729
     replaceMapObject(player, session, event.object, EMPTY_AXE_STUMP);
     session.axeTakenAt = World.getProcessCycle();
     return true;
@@ -531,7 +535,7 @@ module.exports = function registerSotfaForest({ api, stage, bloodHuntStage, hunt
           send(player, DIARY_VARBIT, 1);
           const at = player.getLocation();
           dropFor(player, I.ROTTEN_DIARY, 1, at.getX(), at.getY());
-          statement(player, DIARY_MESSAGE);
+          itemStatement(player, I.ROTTEN_DIARY, DIARY_MESSAGE);
         }
         replaceMapObject(player, session, mapObject, forms.chopped);
         return;
@@ -660,7 +664,7 @@ module.exports = function registerSotfaForest({ api, stage, bloodHuntStage, hunt
     }
     inventory.deleteNumber(I.DEAD_BLOOD_SERPENT, SERPENTS_FOR_ROPE);
     inventory.adds(I.SERPENT_ROPE, 1);
-    statement(player, ROPE_MADE);
+    itemStatement(player, I.SERPENT_ROPE, ROPE_MADE);
   }
 
   function tieRope(event) {

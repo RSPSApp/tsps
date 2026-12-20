@@ -72,7 +72,7 @@ function actor(t, hunt) {
   quest.setStage(p, 50);
   p.setAttribute(HUNT, hunt);
   p.moveTo(new core.Location(2712, 7840, 0));
-  const f = { p, c, messages: [], varbits: new Map(), statements: [] };
+  const f = { p, c, messages: [], varbits: new Map(), statements: [], items: [] };
   const sender = p.getPacketSender();
   const sendMessage = sender.sendMessage.bind(sender);
   sender.sendMessage = (message, ...rest) => { f.messages.push(String(message)); return sendMessage(message, ...rest); };
@@ -82,6 +82,11 @@ function actor(t, hunt) {
   t.mock.method(core.StatementDialogue, "send", (player, text, ...rest) => {
     if (player === p) f.statements.push(text);
     return statement.call(core.StatementDialogue, player, text, ...rest);
+  });
+  const itemBox = core.ItemStatementDialogue.send;
+  t.mock.method(core.ItemStatementDialogue, "send", (player, itemId, text, ...rest) => {
+    if (player === p) { f.items.push([itemId, text]); f.statements.push(text); }
+    return itemBox.call(core.ItemStatementDialogue, player, itemId, text, ...rest);
   });
   until(() => !p.isNeedsPlacement(), 5, "placement settles");
   t.after(() => {
@@ -125,6 +130,16 @@ async function click(f, id, x, y, action, limit = 40) {
   await input(f, { type: "object_option", id, x, y, clickType: 1, action });
   for (let i = 0; i < limit && f.messages.length === before && f.statements.length === f.statementsSeen; i++) tick();
   f.statementsSeen = f.statements.length;
+}
+
+/** The open chatbox is the recorded objectbox (193): this item beside this text. */
+function itemBox(f, itemId, text) {
+  const current = f.p.getDialogueManager().getCurrent();
+  assert.ok(current instanceof core.ItemStatementDialogue, `an item box, not ${current?.constructor?.name}`);
+  assert.equal(current.getItemId(), itemId);
+  assert.equal(current.getText(), text);
+  assert.equal(f.p.getPacketSender().getChatboxGroupId(), 193, "objectbox");
+  assert.deepEqual(f.items[f.items.length - 1], [itemId, text]);
 }
 
 function owned(f, id) { return [...core.World.getNpcs()].filter((npc) => npc?.getOwner?.() === f.p && npc.getId() === id); }
@@ -198,7 +213,7 @@ test("the whole forest, section by section, ends in the ambush at the forest's e
   // The maze: the axe stump, a tree cut from two sides, the climb over its stump, the diary tree.
   f.p.moveTo(new core.Location(2962, 7890, 0)); tick();
   await click(f, 61961, 2960, 7890, "Take-axe");
-  assert.ok(f.statements.includes("You take an axe from the stump."), f.statements.join(" | "));
+  itemBox(f, I.BRONZE_AXE, "You take an axe from the stump."); // tick 19729
   assert.equal(f.p.getInventory().contains(I.BRONZE_AXE), true);
   await drain(f);
   f.p.moveTo(new core.Location(2966, 7895, 0)); tick();
@@ -214,7 +229,7 @@ test("the whole forest, section by section, ends in the ambush at the forest's e
   assert.deepEqual(here(f), [2966, 7898, 0], "over the stump, as at recorded tick 19763");
   f.p.moveTo(new core.Location(2982, 7914, 0)); tick();
   await click(f, 61955, 2982, 7915, "Chop");
-  assert.ok(f.statements.includes("You find a disgusting, mouldy diary buried within the tree as you cut it."));
+  itemBox(f, I.DIARY, "You find a disgusting, mouldy diary buried within the<br>tree as you cut it."); // tick 19982
   assert.equal(f.varbits.get(15606), 1);
   assert.ok(groundItem(f, I.DIARY, 2982, 7914), "the rotten diary at the player's feet");
   await drain(f);
@@ -283,7 +298,7 @@ test("the whole forest, section by section, ends in the ambush at the forest's e
   const b = f.p.getInventory().getItems().findIndex((item, i) => i !== a && item?.getId() === I.DEAD_SERPENT);
   await input(f, { type: "inventory_use_on", slot: a, itemId: I.DEAD_SERPENT,
     target: { kind: "inventory", slot: b, id: I.DEAD_SERPENT } }, 1);
-  assert.ok(f.statements.includes("You fashion a length of rope from the dead serpents."));
+  itemBox(f, I.ROPE, "You fashion a length of rope from the dead serpents."); // tick 21111
   assert.equal(f.p.getInventory().contains(I.ROPE), true);
   assert.equal(f.p.getInventory().contains(I.DEAD_SERPENT), false);
   await drain(f);

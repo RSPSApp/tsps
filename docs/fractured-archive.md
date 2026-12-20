@@ -362,6 +362,7 @@ From the captures of four fights (two to four players) and the Wiki's strategy, 
   - "Divine consequence!": a cross, one vertical lane (both ends) and one horizontal;
   - "Divine judgement!": three in a row from the north, flying a tick apart west to east; or two vertical lanes, both ends.
 - A player walking out of a sword's lane as it flies rolls clear (`tfa_ezekiel_roll`, Wiki and user).
+- **Special attack energy for dodges** (Wiki, [strategies](https://oldschool.runescape.wiki/w/The_Fractured_Archive/Strategies?oldid=15437710); 5% since 11 November 2026, [Ezekiel](https://oldschool.runescape.wiki/w/Ezekiel?oldid=15421824)): a roll out of a flying sword's lane restores 5%, once for the swords that fly on the same tick (four swords: 5%; three a tick apart, each dodged: 15%). In the finale, each strike a player rolls clear of restores 5%: a roll since the strike before it (the first: since the barrage began) that ends off the struck tiles. Standing on a tile a strike spares, without rolling, restores nothing. *Estimate:* what "timed correctly" means beyond that; a spectator sees no energy.
 - The finale's blocked tiles are walkable again once he is dead.
 - Players' hits on a sword charge it instead of hurting it (hitsplat 23 and a second bar, headbar 42); the charge raises its damage (Wiki).
 - A sword flying through him: "Agh!", `idle_to_weaken01` and the weakened stance (`weaken01`) for eight ticks, without attacking. All swords missing him heal him (Wiki; 5% here, *estimate*).

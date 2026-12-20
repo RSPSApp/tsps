@@ -10,14 +10,14 @@ const { scenario } = require("./helpers/scenario.cjs");
 test("a running bot spends run energy and gets it back walking, as a player does", async (t) => {
   const s = await scenario(t, { at: [3222, 3218] });
   assert.equal(s.player.getRunEnergy(), 100);
-  s.sdk.write.setRun(true);
+  s.sdk.client.write.setRun(true);
   for (let leg = 0; leg < 6; leg++) {
-    s.sdk.write.walk(3222 + (leg % 2 === 0 ? 10 : 0), 3218);
+    s.sdk.client.write.walk(3222 + (leg % 2 === 0 ? 10 : 0), 3218);
     await s.ticks(6);
   }
   const spent = s.player.getRunEnergy();
   assert.ok(spent < 100, `running costs energy (${spent})`);
-  s.sdk.write.setRun(false);
+  s.sdk.client.write.setRun(false);
   await s.ticks(30);
   assert.ok(s.player.getRunEnergy() > spent, "and it comes back at rest");
 });
@@ -43,15 +43,15 @@ test("aggressive NPCs are checked against a bot on its turn, as against a player
 
 test("a bot cannot wear what its levels do not allow", async (t) => {
   const s = await scenario(t, { at: [3222, 3218], inventory: ["Rune platebody"] });
-  s.sdk.write.useItem(0, "Wear");
+  s.sdk.client.write.useItem(0, "Wear");
   await s.ticks(2);
   assert.equal(s.player.getInventory().get(0)?.getId?.() > 0, true, "the platebody stays in the pack");
-  assert.ok(s.sdk.read.messages?.()?.some?.((line) => /Defence level of 40/i.test(line)) ?? true);
+  assert.ok(s.sdk.client.read.messages?.()?.some?.((line) => /Defence level of 40/i.test(line)) ?? true);
 });
 
 test("a bot cannot cast a spell above its Magic level", async (t) => {
   const s = await scenario(t, { at: [3222, 3218], inventory: [["Law rune", 1], ["Air rune", 3], ["Fire rune", 1]] });
-  s.sdk.write.spellOnTarget("Varrock Teleport", null);
+  s.sdk.client.write.spellOnTarget("Varrock Teleport", null);
   await s.ticks(6);
   const at = s.player.getLocation();
   assert.deepEqual([at.getX(), at.getY()], [3222, 3218], "it stays where it was");
@@ -61,10 +61,10 @@ test("a bot cannot teleport above level 20 Wilderness", async (t) => {
   const s = await scenario(t, {
     at: [3100, 3801], skills: { magic: 25 }, inventory: [["Law rune", 1], ["Air rune", 3], ["Fire rune", 1]],
   });
-  s.sdk.write.walk(3100, 3800);
+  s.sdk.client.write.walk(3100, 3800);
   await s.ticks(3);
   assert.ok(s.player.getWildernessLevel() > 20, `deep in the Wilderness (${s.player.getWildernessLevel()})`);
-  s.sdk.write.spellOnTarget("Varrock Teleport", null);
+  s.sdk.client.write.spellOnTarget("Varrock Teleport", null);
   await s.ticks(6);
   const at = s.player.getLocation();
   assert.deepEqual([at.getX(), at.getY()], [3100, 3800], "it stays where it was");
@@ -80,8 +80,8 @@ test("a bot's arrows are spent as a player's are: no free ammunition", async (t)
 
 test("a script's raw message carries only what a client's packet can: no fractions, no numbers past 32 bits", async (t) => {
   const s = await scenario(t, { at: [3222, 3218], inventory: [["Coins", 100]] });
-  assert.throws(() => s.sdk.write.send({ type: "move", worldX: 3223.5, worldY: 3218 }), /worldX = 3223.5/);
-  assert.throws(() => s.sdk.write.send({ type: "item_drop", slot: 0, amount: 2 ** 40 }), /amount/);
-  assert.throws(() => s.sdk.write.send({ type: "item_drop", slot: Number.NaN }), /slot = NaN/);
-  assert.doesNotThrow(() => s.sdk.write.send({ type: "move", worldX: 3223, worldY: 3218 }));
+  assert.throws(() => s.sdk.client.write.send({ type: "move", worldX: 3223.5, worldY: 3218 }), /worldX = 3223.5/);
+  assert.throws(() => s.sdk.client.write.send({ type: "item_drop", slot: 0, amount: 2 ** 40 }), /amount/);
+  assert.throws(() => s.sdk.client.write.send({ type: "item_drop", slot: Number.NaN }), /slot = NaN/);
+  assert.doesNotThrow(() => s.sdk.client.write.send({ type: "move", worldX: 3223, worldY: 3218 }));
 });

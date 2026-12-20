@@ -18,7 +18,8 @@ module.exports = function registerTheBloodMoonRises(api) {
   require("../bmr/FinalCastleDeposit.TheBloodMoonRises")(api);
   require("../bmr/CastleMap.TheBloodMoonRises")(api);
   const PAGE = "The Blood Moon Rises";
-  const Scenes = createQuestScenes(api);
+  // The courtyard trip is the quest's instance scene: a save while it plays (a server stop) comes back to the hideout.
+  const Scenes = createQuestScenes(api, { recoveryAttribute: "quest.the_blood_moon_rises.scene-exit" });
   const START_HOOK = "quest:the-blood-moon-rises:start";
   const START_DIALOGUE_COMPLETE = "the-blood-moon-rises:start-dialogue-complete";
   const HIDEOUT_CUTSCENE_STARTED = "the-blood-moon-rises:hideout-cutscene-started";
@@ -78,6 +79,8 @@ module.exports = function registerTheBloodMoonRises(api) {
   const BLOOD_HUNT_CRANK_HEADBAR_ID = 16228;
   const HIDEOUT_IVAN_VARBIT = 15467;
   const HIDEOUT_SHRINE_INSPECTED = "quest.the_blood_moon_rises.hideout-shrine-inspected";
+  // Ivan has packed for Darkmeyer ("Just give me a moment..."): live sets myq6 to 10 here, before "I'm ready." (rsprox 4288 tick 365).
+  const HIDEOUT_IVAN_PACKED = "quest.the_blood_moon_rises.hideout-ivan-packed";
   const HIDEOUT_DEFENSE_COMPLETE = "quest.the_blood_moon_rises.hideout-defense-complete";
   const SLEPE_STORY_ATTRIBUTE = "quest.the_blood_moon_rises.slepe-story";
   const SLEPE_NATIVE_STAGE_ATTRIBUTE = "the-blood-moon-rises:slepe-native-stage";
@@ -702,6 +705,7 @@ module.exports = function registerTheBloodMoonRises(api) {
   // RSProx P1: Ivan's escape teleports the party to (3599,9615,0) and spawns
   // the hideout Ivan at (3597,9614,0).
   const HIDEOUT_ESCAPE_LANDING = Object.freeze({ x: 3599, y: 9615, z: 0 });
+  const LOWERNIEL_SPEECH_ID = 15919; // myq6_lowerniel_cutscene, the speaker of the courtyard speech (4288 tick 544)
   const HIDEOUT_DEFENSE_COURTYARD = Object.freeze({ minX: 3561, maxX: 3589, minY: 3347, maxY: 3367, z: 0 });
   const BLOOD_MOON_DRAKAN_ID = NpcIdentifiers.LOWERNIEL_DRAKAN_18;
   const BLOOD_MOON_ALLIES = Object.freeze([NpcIdentifiers.IVAN_STROM_23,
@@ -799,9 +803,24 @@ module.exports = function registerTheBloodMoonRises(api) {
   function publishHelperVarbitsOnStageChange({ player } = {}) {
     publishHelperVarbits(player);
   }
-  const hideoutDefense = require("../bmr/HideoutDefense.TheBloodMoonRises")({ api, stage: player => stage(player),
+  const hideoutDefense = require("../bmr/HideoutDefense.TheBloodMoonRises")({ api, Scenes, stage: player => stage(player),
     hideoutStage: STAGE.HIDEOUT,
-    complete: (player, npcId) => startTranscript(api, player, npcId, PAGE, "starting-out-escaping-the-vampyres") });
+    speech: (player) => startTranscript(api, player, LOWERNIEL_SPEECH_ID, PAGE, "starting-out-lowerniel-s-speech"),
+    // The fade after the speech (4288 tick 758) is myq6 12.
+    speechOver: (player) => {
+      player.setAttribute(HIDEOUT_CUTSCENE_STARTED, true);
+      player.getPacketSender().sendVarbit(15464, nativeStage(STAGE.HIDEOUT, player));
+    },
+    // The landing in the hideout (1068) is myq6 14.
+    done: (player) => {
+      player.setAttribute(HIDEOUT_DEFENSE_COMPLETE, true);
+      advance(player, STAGE.RETURNED);
+    },
+    // 1072: back in the hideout the player opens the talk with Ivan by themself ("Are you okay, Ivan?").
+    landed: (player) => {
+      if (stage(player) !== STAGE.RETURNED || player.getDialogueManager?.().getCurrent?.()) return;
+      startTranscript(api, player, NpcIdentifiers.IVAN_STROM_13, PAGE, "starting-out-back-at-the-hideout");
+    } });
   const CHAPTERS = [
     [STAGE.STARTED, "starting-out"],
     [STAGE.HIDEOUT, "starting-out-in-the-myreque-hideout"],
@@ -3024,7 +3043,8 @@ module.exports = function registerTheBloodMoonRises(api) {
     if (value === STAGE.COMPLETE) return 178;
     if (value === STAGE.STARTED) {
       // Captured start: accepting Sarius sets 2, the closing line sets 4, the
-      // shrine objectbox sets 6, and its first line sets 8.
+      // shrine objectbox sets 6, its first line sets 8, and Ivan packing sets 10.
+      if (player?.getAttribute(HIDEOUT_IVAN_PACKED)) return 10;
       if (player?.getAttribute(HIDEOUT_SHRINE_INSPECTED)) return 8;
       return player?.getAttribute(START_DIALOGUE_COMPLETE) ? 4 : 2;
     }
@@ -6560,17 +6580,11 @@ module.exports = function registerTheBloodMoonRises(api) {
       player.sendMessage("Wear the vyre noble outfit before leaving for Castle Drakan.");
       return false;
     }
-    if (!hideoutDefense.prepare(player)) return false;
-    // RSProx P1 t255-257: fade out under the hideout camera as the party leaves.
-    if (sceneReady(player)) {
-      Scenes.fade(player, true);
-      Scenes.controls(player, true, true);
-      Scenes.camera(player, [3597, 9617, 370], [3602, 9610, 369]);
-      Scenes.later(player, 2, () => Scenes.fade(player, false));
-    }
-    player.setAttribute(HIDEOUT_CUTSCENE_STARTED, true);
+    // The courtyard speech and fight, as rsprox 4288 plays them (bmr/HideoutDefense). A retry starts at 10 again.
+    if (!hideoutDefense.depart(player)) return false;
+    player.setAttribute(HIDEOUT_CUTSCENE_STARTED, false);
     player.getPacketSender().sendVarbit(15464, nativeStage(STAGE.HIDEOUT, player));
-    return startTranscript(api, player, NpcIdentifiers.IVAN_STROM_13, PAGE, "starting-out-lowerniel-s-speech");
+    return true;
   }
 
   // Line steps have no stable id in the transcript export, so scope them to
@@ -6593,6 +6607,13 @@ module.exports = function registerTheBloodMoonRises(api) {
       } else if (player.getAttribute(HIDEOUT_SHRINE_INSPECTED) &&
         isQuestLine(request, "starting-out-inspecting-the-shrine", "[player name].", "Ivan Strom")) {
         player.getPacketSender().sendVarbit(15464, nativeStage(STAGE.STARTED, player));
+      } else if (player.getAttribute(HIDEOUT_SHRINE_INSPECTED) &&
+        isQuestLine(request, "starting-out-inspecting-the-shrine", "Alright... Just give me a moment to get a few things together...", "Ivan Strom")) {
+        // Continued (4288 tick 365, the line shown at 364).
+        request.after = () => {
+          player.setAttribute(HIDEOUT_IVAN_PACKED, true);
+          player.getPacketSender().sendVarbit(15464, nativeStage(STAGE.STARTED, player));
+        };
       }
     }
     if (stage(player) === STAGE.BLOOD_HUNT && sotfaForest.active(player) &&
@@ -6816,14 +6837,12 @@ module.exports = function registerTheBloodMoonRises(api) {
       request.after = () => startHideoutDeparture(player);
       return;
     }
+    if (!request.pages?.some((page) => page.page === PAGE && page.variants?.includes("starting-out-lowerniel-s-speech"))) return;
+    hideoutDefense.speechLine(player, request.step?.speaker, request.text);
     if (request.step?.speaker === "Lowerniel Drakan" &&
       request.text === "As a starting point, you may wish to deal with the two humans that stand among you, unless of course you've all become so weak that you can't even do that anymore...") {
-      // Captured departure ends its held cutscene when the courtyard fight begins:
-      // release movement/cutscene controls but keep the scene camera until escape.
-      request.after = () => {
-        Scenes.controls(player, false);
-        hideoutDefense.start(player);
-      };
+      // Continued (4288 tick 755): the crowd turns, the screen fades and the fight begins.
+      request.after = () => hideoutDefense.speechEnded(player);
     }
   }
 
@@ -6879,6 +6898,19 @@ module.exports = function registerTheBloodMoonRises(api) {
     if (!request.handled) player.sendMessage("There are no unused Hallowed lamps to reclaim.");
   }
 
+  /**
+   * Talking to Ivan again after the shrine: live greets ("[player name]." / "Hey, Ivan.") and reopens the shrine
+   * talk's menu, its first option now asked as "Are you ready to go to Darkmeyer?" (rsprox 4288 ticks 471-474).
+   */
+  function ivanAfterShrine(steps) {
+    const menu = steps.find((step) => step?.type === "choice");
+    const greeting = steps.find((step) => step?.type === "line" && step.text === "[player name].");
+    if (!menu || !greeting) return null;
+    const options = menu.options.map((option, index) => index === 0
+      ? { ...option, text: "Are you ready to go to Darkmeyer?" } : option);
+    return [greeting, { player: "Hey, Ivan." }, { ...menu, options }];
+  }
+
   function talkQuestNpc(event) {
     const player = event?.player;
     if (!player) return false;
@@ -6901,6 +6933,10 @@ module.exports = function registerTheBloodMoonRises(api) {
     if (stage(player) === STAGE.RETURNED && npcName === "ivan strom") {
       event.handled = true;
       return startTranscript(api, player, event.npcId, PAGE, "starting-out-back-at-the-hideout");
+    }
+    if (stage(player) === STAGE.STARTED && npcName === "ivan strom" && player.getAttribute(HIDEOUT_SHRINE_INSPECTED)) {
+      event.handled = true;
+      return startTranscript(api, player, event.npcId, PAGE, "starting-out-inspecting-the-shrine", ivanAfterShrine);
     }
     if (stage(player) === STAGE.HIDEOUT && npcName === "ivan strom") {
       event.handled = true;
@@ -8787,6 +8823,7 @@ module.exports = function registerTheBloodMoonRises(api) {
   api.persistAttribute(START_DIALOGUE_COMPLETE, false);
   api.persistAttribute(HIDEOUT_CUTSCENE_STARTED, false);
   api.persistAttribute(HIDEOUT_SHRINE_INSPECTED);
+  api.persistAttribute(HIDEOUT_IVAN_PACKED);
   api.persistAttribute(SLEPE_STORY_ATTRIBUTE);
   api.persistAttribute(SLEPE_NATIVE_STAGE_ATTRIBUTE, 16);
   api.persistAttribute(CASTLE_SHRINE_ATTRIBUTE);
@@ -9013,7 +9050,6 @@ module.exports = function registerTheBloodMoonRises(api) {
   api.onPlayerLogout(handleFinalDrakanLogout);
   api.onPlayerLogout(handleSiegeLogout);
   api.onPlayerLogout(cleanupWyrdEncounter);
-  api.onPlayerLogout(hideoutDefense.onPlayerLogout);
   api.onPlayerLogout(cleanupSlepeIvan);
   api.onPlayerLogout(cleanupSlepeManor);
   api.onNpcDeath(handleWyrdDeath);

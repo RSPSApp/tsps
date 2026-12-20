@@ -1,4 +1,5 @@
 const assert = require('node:assert/strict');
+const { clientOf } = require("./helpers/client-fake.cjs");
 const { test } = require('node:test');
 
 const Scripts = require('../plugins/player-sdk/Script.PlayerSdk');
@@ -20,7 +21,7 @@ function fakeSdk(execution, tick = { now: 0 }) {
       }
     },
   };
-  return { read: flat, write: flat, queries: flat, actions: flat };
+  return { client: { read: flat, write: flat, queries: flat, actions: flat } };
 }
 const createSdk = ({ execution }) => ({ sdk: fakeSdk(execution) });
 
@@ -80,7 +81,7 @@ test('combo runs steps written as text', async () => {
 test('runner: a new run replaces the old one; an interjection runs beside it and pauses only when asked', async () => {
   let release;
   const blocker = new Promise((resolve) => { release = resolve; });
-  const first = Runner.start({ username: 'qa', createSdk, run: async (sdk) => { for (;;) await sdk.actions.waitForTicks(1).then(() => new Promise((r) => setImmediate(r))); } });
+  const first = Runner.start({ username: 'qa', createSdk, run: async (sdk) => { for (;;) await sdk.client.actions.waitForTicks(1).then(() => new Promise((r) => setImmediate(r))); } });
   const beside = Runner.start({ username: 'qa', createSdk, interject: true, run: async () => { await blocker; return 'side'; } });
   assert.equal(first.status, 'running');
   assert.equal(first.gate, null, 'an interjection does not pause the main run by default');
@@ -130,7 +131,7 @@ test('a script whose tasks never wait still lets ticks pass: it cannot stop the 
   let tick = 1;
   const abort = new AbortController();
   const raw = new PlayerSDK({ core: { World: { getProcessCycle: () => tick } }, username: 'loop', execution: { signal: abort.signal, gate: null } });
-  const sdk = { read: { tick: () => raw.tick() }, actions: { checkpoint: () => raw.checkpoint(), waitForTicks: (n) => raw.waitForTicks(n) } };
+  const sdk = clientOf({ read: { tick: () => raw.tick() }, actions: { checkpoint: () => raw.checkpoint(), waitForTicks: (n) => raw.waitForTicks(n) } });
   let runs = 0;
   const script = Scripts.defineBotScript({ id: 'never_waits', name: 'Never waits', tasks: [{ name: 'spin', run() {
     if (++runs > 5000) throw new Error('5000 runs and no tick passed');
@@ -159,6 +160,7 @@ test('attack waits for the target itself when something else already has the pla
       throw new Error('timeout');
     } },
   };
+  clientOf(sdk);
   const result = await new PlayerActions(sdk).attack(npc);
   assert.equal(result.success, true);
   assert.equal(waits, 2, 'not a success before the player turned to this target');

@@ -121,7 +121,7 @@ function resolveHotspotCycleJitterMs(username, nowMs, spreadMs) {
 }
 
 function isInDitchNonWildStrip(player) {
-  const location = player ? server().read.location(player) : null;
+  const location = player ? server().client.read.location(player) : null;
   const x = location?.x;
   const y = location?.y;
   const z = location?.z;
@@ -138,7 +138,7 @@ function isInDitchNonWildStrip(player) {
 
 function chooseWalkableWildernessReturnTile(player, state) {
   const S = server();
-  const location = player ? S.read.location(player) : null;
+  const location = player ? S.client.read.location(player) : null;
   if (!location) {
     return null;
   }
@@ -161,10 +161,10 @@ function chooseWalkableWildernessReturnTile(player, state) {
     if (maxX >= minX && maxY >= minY) {
       for (let attempt = 0; attempt < 64; attempt += 1) {
         const tile = { x: randomInRange(minX, maxX), y: randomInRange(minY, maxY), z };
-        if (!S.queries.wildernessTile(tile)) {
+        if (!S.client.queries.wildernessTile(tile)) {
           continue;
         }
-        if (S.read.tileBlocked(player, tile)) {
+        if (S.client.queries.tileBlocked(player, tile)) {
           continue;
         }
         return { x: tile.x, y: tile.y };
@@ -182,10 +182,10 @@ function chooseWalkableWildernessReturnTile(player, state) {
       const candidates = dx === 0 ? [baseX] : [baseX - dx, baseX + dx];
       for (const x of candidates) {
         const tile = { x, y, z };
-        if (!S.queries.wildernessTile(tile)) {
+        if (!S.client.queries.wildernessTile(tile)) {
           continue;
         }
-        if (S.read.tileBlocked(player, tile)) {
+        if (S.client.queries.tileBlocked(player, tile)) {
           continue;
         }
         return { x, y };
@@ -285,12 +285,12 @@ class PvpController {
   }
 
   getHotspotDecisionJitterMs(player) {
-    const username = (player ? server().read.name(player) : null) ?? "";
+    const username = (player ? server().client.read.name(player) : null) ?? "";
     return hashUsername(username) % HOTSPOT_DECISION_JITTER_MS;
   }
 
   getDynamicHotspotDecisionJitterMs(player, nowMs) {
-    const username = (player ? server().read.name(player) : null) ?? "";
+    const username = (player ? server().client.read.name(player) : null) ?? "";
     return (
       this.getHotspotDecisionJitterMs(player) +
       resolveHotspotCycleJitterMs(username, nowMs, HOTSPOT_DYNAMIC_DECISION_JITTER_MS)
@@ -305,7 +305,7 @@ class PvpController {
     const { prayers } = data();
     for (const name of MANAGED_PVP_PRAYERS) {
       const prayerId = prayers[name];
-      if (S.read.prayerActive(player, prayerId)) {
+      if (S.client.read.prayerActive(player, prayerId)) {
         PvpEffects.prayerOff(player, prayerId);
       }
     }
@@ -316,8 +316,8 @@ class PvpController {
     if (!sourcePlayer || !targetPlayer || !Briefing.isBot(S, sourcePlayer) || !Briefing.isBot(S, targetPlayer)) {
       return false;
     }
-    const sourceLoc = S.read.location(sourcePlayer);
-    const targetLoc = S.read.location(targetPlayer);
+    const sourceLoc = S.client.read.location(sourcePlayer);
+    const targetLoc = S.client.read.location(targetPlayer);
     if (!sourceLoc || !targetLoc) {
       return false;
     }
@@ -363,8 +363,8 @@ class PvpController {
         state.pvp.nextActionAt
       );
     }
-    server().read.log("pvp_seeking_reset", {
-      username: server().read.name(player),
+    server().client.read.log("pvp_seeking_reset", {
+      username: server().client.read.name(player),
       reason,
       profileId: state?.pvp?.profileId ?? "standard",
       hotspotId: state?.pvp?.hotspotId ?? null,
@@ -390,17 +390,17 @@ class PvpController {
       return false;
     }
     const S = server();
-    return !!(S.read.target(player) || S.read.attacker(player));
+    return !!(S.client.read.target(player) || S.client.read.attacker(player));
   }
 
   isAliveCombatEntity(entity) {
     const S = server();
-    return !!(entity && S.read.online(entity) && S.read.healthRatio(entity) > 0);
+    return !!(entity && S.client.read.online(entity) && S.client.read.healthRatio(entity) > 0);
   }
 
   isSingleWayEngagement(player, target) {
     const S = server();
-    return !(S.queries.inMulti(player) && S.queries.inMulti(target));
+    return !(S.client.queries.inMulti(player) && S.client.queries.inMulti(target));
   }
 
   isTargetOccupiedByOtherInSingleWay(player, target) {
@@ -411,7 +411,7 @@ class PvpController {
       return false;
     }
     const S = server();
-    const occupants = [S.read.target(target), S.read.attacker(target)];
+    const occupants = [S.client.read.target(target), S.client.read.attacker(target)];
     for (const occupant of occupants) {
       if (occupant === player) {
         continue;
@@ -429,10 +429,10 @@ class PvpController {
     }
     const S = server();
     return !!(
-      S.read.target(player) === target ||
-      S.read.attacker(player) === target ||
-      S.read.target(target) === player ||
-      S.read.attacker(target) === player
+      S.client.read.target(player) === target ||
+      S.client.read.attacker(player) === target ||
+      S.client.read.target(target) === player ||
+      S.client.read.attacker(target) === player
     );
   }
 
@@ -475,7 +475,7 @@ class PvpController {
   }
 
   getWildernessLevel(player) {
-    return player ? server().queries.wildernessLevel(player) : 0;
+    return player ? server().client.queries.wildernessLevel(player) : 0;
   }
 
   isHighWildernessAggressionActive(player) {
@@ -558,11 +558,11 @@ class PvpController {
       index,
       sourcePlayer,
       sourceState,
-      S.read.name(targetPlayer)
+      S.client.read.name(targetPlayer)
     );
-    S.read.log("bot_pvp_started_real_player", {
-      bot: S.read.name(sourcePlayer),
-      target: S.read.name(targetPlayer),
+    S.client.read.log("bot_pvp_started_real_player", {
+      bot: S.client.read.name(sourcePlayer),
+      target: S.client.read.name(targetPlayer),
       profileId: sourceState?.pvp?.profileId ?? "standard",
       hotspotId: sourceState?.pvp?.hotspotId ?? null,
       highWildAggro: this.shouldPrioritizeRealPlayerAggro(sourcePlayer, targetPlayer),
@@ -592,7 +592,7 @@ class PvpController {
     ) {
       return false;
     }
-    if (!server().queries.inWilderness(sourcePlayer)) {
+    if (!server().client.queries.inWilderness(sourcePlayer)) {
       this.setPhase(sourceState, PVP_PHASE.IDLE);
       return false;
     }
@@ -605,7 +605,7 @@ class PvpController {
 
     const isInCombatCheck = (candidate) => this.isInCombat(candidate);
 
-    const realPlayerOpponent = server().queries.measure(
+    const realPlayerOpponent = server().client.queries.measure(
       "bot.pvp.try_start.real_player_scan",
       () =>
         this.resolvePreferredRealPlayerOpponent({
@@ -636,7 +636,7 @@ class PvpController {
     }
 
     if (
-      !server().queries.measure("bot.pvp.try_start.hotspot_decision", () =>
+      !server().client.queries.measure("bot.pvp.try_start.hotspot_decision", () =>
         this.resolveHotspotEngagementDecision(sourcePlayer, sourceState, nowMs)
       )
     ) {
@@ -669,7 +669,7 @@ class PvpController {
         return false;
       }
     }
-    const opponentEntry = server().queries.measure(
+    const opponentEntry = server().client.queries.measure(
       "bot.pvp.try_start.bot_opponent_selection",
       () =>
         pickPvpOpponent({
@@ -753,13 +753,13 @@ class PvpController {
       index,
       sourcePlayer,
       sourceState,
-      S.read.name(opponentPlayer)
+      S.client.read.name(opponentPlayer)
     );
     trackEngagement(
       index,
       opponentPlayer,
       opponentState,
-      S.read.name(sourcePlayer)
+      S.client.read.name(sourcePlayer)
     );
 
     applyGeneratedPvpLoadout(sourcePlayer, sourceState);
@@ -794,9 +794,9 @@ class PvpController {
       opponentAutonomy.nextDecisionAt = nowMs + durationMs;
     }
 
-    S.read.log("bot_pvp_started", {
-      a: S.read.name(sourcePlayer),
-      b: S.read.name(opponentPlayer),
+    S.client.read.log("bot_pvp_started", {
+      a: S.client.read.name(sourcePlayer),
+      b: S.client.read.name(opponentPlayer),
       durationMs,
       aProfileId: sourceState?.pvp?.profileId ?? "standard",
       aHotspotId: sourceState?.pvp?.hotspotId ?? null,
@@ -821,24 +821,24 @@ class PvpController {
       return false;
     }
     const S = server();
-    if (!S.read.online(candidatePlayer)) {
+    if (!S.client.read.online(candidatePlayer)) {
       return false;
     }
-    if (S.read.healthRatio(candidatePlayer) <= 0) {
+    if (S.client.read.healthRatio(candidatePlayer) <= 0) {
       return false;
     }
-    if (!S.queries.inWilderness(candidatePlayer)) {
+    if (!S.client.queries.inWilderness(candidatePlayer)) {
       return false;
     }
     // Out of combat level range for this depth of Wilderness: the attack would be refused,
     // so drop the candidate here rather than pathing to it for a tick and finding out.
-    if (!S.queries.inLevelRange(sourcePlayer, candidatePlayer)) {
+    if (!S.client.queries.inLevelRange(sourcePlayer, candidatePlayer)) {
       return false;
     }
     if (Briefing.instance(S, sourcePlayer) !== Briefing.instance(S, candidatePlayer)) {
       return false;
     }
-    if (S.read.location(sourcePlayer)?.z !== S.read.location(candidatePlayer)?.z) {
+    if (S.client.read.location(sourcePlayer)?.z !== S.client.read.location(candidatePlayer)?.z) {
       return false;
     }
     if (
@@ -863,8 +863,8 @@ class PvpController {
       return false;
     }
 
-    const sourceUsername = S.read.name(sourcePlayer);
-    const candidateUsername = S.read.name(candidatePlayer);
+    const sourceUsername = S.client.read.name(sourcePlayer);
+    const candidateUsername = S.client.read.name(candidatePlayer);
     if (
       !isMultiEngagement &&
       activeTargetCount(index, candidateUsername, sourceUsername) > 0
@@ -888,35 +888,35 @@ class PvpController {
 
     const S = server();
     const sourceProfile = this.getProfile(sourceState);
-    const sourceUsername = S.read.name(sourcePlayer);
-    const sourceLocation = S.read.location(sourcePlayer);
+    const sourceUsername = S.client.read.name(sourcePlayer);
+    const sourceLocation = S.client.read.location(sourcePlayer);
     const topCandidates = [];
-    S.read.nearbyPlayers(sourcePlayer).forEach((candidatePlayer) => {
+    S.client.read.nearbyPlayers(sourcePlayer).forEach((candidatePlayer) => {
       if (!candidatePlayer || candidatePlayer === sourcePlayer) {
         return;
       }
       if (Briefing.isBot(S, candidatePlayer)) {
         return;
       }
-      if (!S.read.connected(candidatePlayer)) {
+      if (!S.client.read.connected(candidatePlayer)) {
         return;
       }
-      if (!S.read.online(candidatePlayer)) {
+      if (!S.client.read.online(candidatePlayer)) {
         return;
       }
-      if (S.read.healthRatio(candidatePlayer) <= 0) {
+      if (S.client.read.healthRatio(candidatePlayer) <= 0) {
         return;
       }
-      if (!S.queries.inWilderness(candidatePlayer)) {
+      if (!S.client.queries.inWilderness(candidatePlayer)) {
         return;
       }
-      if (!S.queries.inLevelRange(sourcePlayer, candidatePlayer)) {
+      if (!S.client.queries.inLevelRange(sourcePlayer, candidatePlayer)) {
         return;
       }
       if (Briefing.instance(S, sourcePlayer) !== Briefing.instance(S, candidatePlayer)) {
         return;
       }
-      const candidateLocation = S.read.location(candidatePlayer);
+      const candidateLocation = S.client.read.location(candidatePlayer);
       if (sourceLocation?.z !== candidateLocation?.z) {
         return;
       }
@@ -927,7 +927,7 @@ class PvpController {
       }
       const isMultiEngagement =
         !this.isSingleWayEngagement(sourcePlayer, candidatePlayer);
-      const candidateUsername = S.read.name(candidatePlayer);
+      const candidateUsername = S.client.read.name(candidatePlayer);
       const activeTargeters = activeTargetCount(index, candidateUsername, sourceUsername);
       if (!isMultiEngagement && activeTargeters > 0) {
         return;
@@ -949,7 +949,7 @@ class PvpController {
       if (distance <= sourceProfile.chaseDistanceTiles) {
         score += 18;
       }
-      if (S.read.target(candidatePlayer) === sourcePlayer) {
+      if (S.client.read.target(candidatePlayer) === sourcePlayer) {
         score += 40;
       }
       if (isMultiEngagement) {
@@ -968,7 +968,7 @@ class PvpController {
     });
 
     for (const candidate of topCandidates) {
-      if (S.queries.canAttack(sourcePlayer, candidate.player)) {
+      if (S.client.queries.canAttack(sourcePlayer, candidate.player)) {
         return candidate.player;
       }
     }
@@ -986,13 +986,13 @@ class PvpController {
     const S = server();
     if (
       cachedTarget &&
-      S.read.online(cachedTarget) &&
-      S.read.name(cachedTarget) === pvp.targetUsername
+      S.client.read.online(cachedTarget) &&
+      S.client.read.name(cachedTarget) === pvp.targetUsername
     ) {
       return cachedTarget;
     }
 
-    const resolved = S.read.playerNamed(pvp.targetUsername);
+    const resolved = S.client.read.playerNamed(pvp.targetUsername);
     pvp.targetPlayer = resolved ?? null;
     return resolved ?? null;
   }
@@ -1014,7 +1014,7 @@ class PvpController {
         target: this.resolveTargetPlayer(resolved.state),
       });
       if (defensive.handled) {
-        if (resolved.state?.pvp?.retreat && !server().read.teleporting(resolved.player)) {
+        if (resolved.state?.pvp?.retreat && !server().client.read.teleporting(resolved.player)) {
           this.eatFoodActionNode.tick({ ...base });
         }
         return { skip: true };
@@ -1032,7 +1032,7 @@ class PvpController {
 
   tick(context) {
     const S = server();
-    const resolved = S.queries.measure("bot.pvp.tick.resolve_context", () =>
+    const resolved = S.client.queries.measure("bot.pvp.tick.resolve_context", () =>
       resolveBotNodeContext(context, this.botStatesByName, {
         requiredMode: this.behaviorMode.PVP,
         requireNotInCombat: false,
@@ -1045,7 +1045,7 @@ class PvpController {
 
     const { player, state, nowMs } = resolved;
 
-    const replenish = S.queries.measure("bot.pvp.tick.replenish", () =>
+    const replenish = S.client.queries.measure("bot.pvp.tick.replenish", () =>
       this.replenishAfterKillNode.tick({
         player,
         state,
@@ -1056,7 +1056,7 @@ class PvpController {
       return replenish.status ?? "failure";
     }
 
-    const jump = S.queries.measure("bot.pvp.tick.jump", () =>
+    const jump = S.client.queries.measure("bot.pvp.tick.jump", () =>
       this.jumpKilledTargetNode.tick({
         player,
         state,
@@ -1069,7 +1069,7 @@ class PvpController {
       return jump.status ?? "failure";
     }
 
-    const validation = S.queries.measure("bot.pvp.tick.validate", () =>
+    const validation = S.client.queries.measure("bot.pvp.tick.validate", () =>
       this.validateEngagementNode.tick({
         player,
         state,
@@ -1082,10 +1082,10 @@ class PvpController {
 
     const target = validation?.target ?? null;
     // Establish combat before the remaining combat actions can consume this decision.
-    if (target && S.read.target(player) !== target && S.queries.canAttack(player, target)) {
+    if (target && S.client.read.target(player) !== target && S.client.queries.canAttack(player, target)) {
       PvpEffects.attack(player, target);
     }
-    const freeze = S.queries.measure("bot.pvp.tick.freeze", () =>
+    const freeze = S.client.queries.measure("bot.pvp.tick.freeze", () =>
       this.freezeAndKiteNode.tick({
         player,
         state,
@@ -1097,7 +1097,7 @@ class PvpController {
       return freeze.status ?? "failure";
     }
 
-    S.queries.measure("bot.pvp.tick.vengeance", () =>
+    S.client.queries.measure("bot.pvp.tick.vengeance", () =>
       this.vengeanceNode.tick({
         player,
         state,
@@ -1105,7 +1105,7 @@ class PvpController {
         target,
       })
     );
-    const combatStatus = S.queries.measure("bot.pvp.tick.combat_execution", () =>
+    const combatStatus = S.client.queries.measure("bot.pvp.tick.combat_execution", () =>
       this.combatExecutionNode.tick({
         player,
         state,
@@ -1125,10 +1125,10 @@ class PvpController {
       return false;
     }
     const S = server();
-    if (!S.read.online(target)) {
+    if (!S.client.read.online(target)) {
       return false;
     }
-    if (S.read.healthRatio(player) <= 0 || S.read.healthRatio(target) <= 0) {
+    if (S.client.read.healthRatio(player) <= 0 || S.client.read.healthRatio(target) <= 0) {
       return false;
     }
     if (Briefing.instance(S, player) !== Briefing.instance(S, target)) {
@@ -1137,7 +1137,7 @@ class PvpController {
     // The Wilderness combat-level range applies through the whole fight, not just when the
     // target is picked. A reactive seed (a jump-on-kill or a retaliation) or either side
     // changing depth can leave a bot holding a player it may no longer attack (#5329).
-    if (!S.queries.inLevelRange(player, target)) {
+    if (!S.client.queries.inLevelRange(player, target)) {
       return false;
     }
     return true;
@@ -1162,8 +1162,8 @@ class PvpController {
         nowMs + randomInRange(POST_PVP_DECISION_MIN_MS, POST_PVP_DECISION_MAX_MS);
     }
 
-    server().read.log("pvp_stopped", {
-      username: server().read.name(player),
+    server().client.read.log("pvp_stopped", {
+      username: server().client.read.name(player),
       reason,
       profileId: state?.pvp?.profileId ?? "standard",
       hotspotId: state?.pvp?.hotspotId ?? null,
@@ -1218,15 +1218,15 @@ class PvpController {
   wanderWhileSeeking({ player, state, nowMs }) {
     const S = server();
     if (!this.isPvpOnly(state) || this.isInCombat(player) || state?.pvp?.retreat ||
-        S.read.teleporting(player) || S.read.busy(player) || S.read.forceMoving(player) ||
-        S.read.moving(player)) {
+        S.client.read.teleporting(player) || S.client.read.busy(player) || S.client.read.forceMoving(player) ||
+        S.client.read.moving(player)) {
       return false;
     }
     const roaming = state.roaming;
     const bounds = roaming?.roamBounds;
     if (!bounds || nowMs < Number(roaming.nextWalkAt ?? 0)) return false;
     roaming.nextWalkAt = nowMs + randomInRange(3500, 9000);
-    const location = S.read.location(player);
+    const location = S.client.read.location(player);
     const hotspot = getWildernessHotspot(state.pvp.hotspotId);
     const radius = hotspot ? HOTSPOT_ROAM_RADIUS : 6;
     const centerX = Math.max(bounds.minX, Math.min(bounds.maxX, location.x));
@@ -1238,9 +1238,9 @@ class PvpController {
         Math.min(bounds.maxY, centerY + radius));
       const tile = { x, y, z: bounds.z ?? location.z };
       if (x === location.x && y === location.y) continue;
-      if (!S.queries.wildernessTile(tile) || S.read.tileBlocked(player, tile) || S.read.water(tile)) continue;
+      if (!S.client.queries.wildernessTile(tile) || S.client.queries.tileBlocked(player, tile) || S.data.cache.water(tile)) continue;
       const occupied = this.getEntries().some((entry) => {
-        const other = entry.player ? S.read.location(entry.player) : null;
+        const other = entry.player ? S.client.read.location(entry.player) : null;
         return other?.x === x && other?.y === y && other?.z === tile.z;
       });
       if (occupied) continue;
@@ -1257,8 +1257,8 @@ class PvpController {
     const target = state.pvp.targetPlayer;
     applyGeneratedPvpLoadout(player, state);
     const S = server();
-    if (S.read.runEnergy(player) > 0) PvpEffects.setRunning(player, true);
-    if (!target || !S.read.online(target)) return false;
+    if (S.client.read.runEnergy(player) > 0) PvpEffects.setRunning(player, true);
+    if (!target || !S.client.read.online(target)) return false;
     PvpEffects.attack(player, target);
     return true;
   }
@@ -1267,7 +1267,7 @@ class PvpController {
     if (!state?.pvp) {
       return false;
     }
-    if (server().read.healthRatio(player) <= 0 || server().read.dying(player)) {
+    if (server().client.read.healthRatio(player) <= 0 || server().client.read.dying(player)) {
       return false;
     }
     recordKit(state);
@@ -1287,13 +1287,13 @@ class PvpController {
   logSeekMiss({ entry, index, nowMs }) {
     const S = server();
     const player = entry.player;
-    const location = S.read.location(player);
+    const location = S.client.read.location(player);
     const nearbyEntries = nearby(index.botBuckets, player, 16).filter(
       (candidate) =>
         candidate !== entry &&
         candidate?.player &&
         location &&
-        tileDistance(location, S.read.location(candidate.player)) <= 16
+        tileDistance(location, S.client.read.location(candidate.player)) <= 16
     );
     const passing = nearbyEntries.filter(
       (candidate) =>
@@ -1305,12 +1305,12 @@ class PvpController {
           isInCombat: null,
         }) === true
     ).length;
-    S.read.log("bot_brain_pvp_seek_miss", {
-      username: S.read.name(player),
+    S.client.read.log("bot_brain_pvp_seek_miss", {
+      username: S.client.read.name(player),
       mode: entry.state?.mode ?? null,
       phase: entry.state?.pvp?.phase ?? null,
       pvpOnly: isPvpOnlyBotState(entry.state),
-      wild: S.queries.inWilderness(player),
+      wild: S.client.queries.inWilderness(player),
       nearby: nearbyEntries.length,
       passing,
       nextInMs: Math.max(0, Math.floor(Number(entry.state?.pvp?.nextActionAt ?? 0) - nowMs)),

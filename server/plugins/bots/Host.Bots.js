@@ -342,7 +342,6 @@ function assign(username, scriptId, params = {}) {
   const { resolveParams } = require("../player-sdk/Script.PlayerSdk");
   entry.action?.stop?.({ player: entry.player });
   if (entry.script !== script) leaveHook(entry);
-  if (entry.state.pvp) entry.state.pvp.restockAt = null;
   entry.script = script;
   entry.player.setAttribute(PARAMS_ATTRIBUTE, resolveParams(script, params));
   entry.action = script.style === "director" ? null : scriptAction(script, createSdk, { params: runParams(script) });
@@ -395,45 +394,34 @@ function turn(entry, nowMs) {
   return asTurn(entry.server, () => turnHere(entry, nowMs));
 }
 
-// Only the host restores accounts. A fighter script running on a human never gets a refill.
-const RESTOCK_TICKS = 50; // 30 seconds at 600 ms per game tick.
-
+// The host only keeps what a bot logged in with and puts it back when the plan says so (a plan's `onKill` / `onDeath` "restore", through
+// sdk.plan): when, and after what, is the plan's. A player the host does not run has no loadout, so it is never restored.
 function rememberLoadout(entry) {
-  entry.restock = entry.script.id === "pvp_fighter" ? {
+  entry.loadout = {
     inventory: entry.player.getInventory().getCopiedItems(),
     equipment: entry.player.getEquipment().getCopiedItems(),
-  } : null;
+  };
 }
 
-function onDefeated({ killer, victim }) {
-  const dead = host.entries.get(victim?.getUsername?.());
-  if (dead?.restock) dead.state.pvp.restockAt = null;
-  const entry = host.entries.get(killer?.getUsername?.());
-  if (entry?.restock && entry.player === killer && killer !== victim && victim?.isPlayer?.()) {
-    entry.state.pvp.restockAt = host.api.core.World.getProcessCycle() + RESTOCK_TICKS;
-  }
+/** The plan is waiting to restore this bot (or has stopped waiting): the script may hold still meanwhile (`restoreWait`). */
+function restoreWait(username, waiting) {
+  const entry = host.entries.get(username);
+  entry?.script.restoreWait?.({ state: entry.state }, waiting);
 }
 
-function onIncomingAttack({ target }) {
-  if (!target?.isPlayerBot?.()) return;
-  const pvp = host.entries.get(target.getUsername())?.state.pvp;
-  if (pvp?.restockAt != null) pvp.restockAt = host.api.core.World.getProcessCycle() + RESTOCK_TICKS;
-}
-
-function restockAfterKill(entry) {
-  const { player, restock } = entry;
-  const core = host.api.core;
-  if (core.World.getProcessCycle() < entry.state.pvp.restockAt || player.isDyingReturn() || player.getHitpoints() <= 0) return;
-  const combat = player.getCombat();
-  if (combat.getTarget() || combat.getAttacker() || combat.ticksSinceAttacked() < RESTOCK_TICKS ||
-      combat.getHitQueue().hasIncomingPlayerHit()) return;
-  entry.state.pvp.restockAt = null;
+/** Puts a bot back as it logged in: full health, its inventory and worn gear. False for anyone the host does not run. */
+function restoreLoadout(username) {
+  const entry = host.entries.get(username);
+  if (!entry?.loadout || !entry.player?.isRegistered?.()) return false;
+  const { player, loadout } = entry;
   player.setSpecialActivated(false);
-  applySetup(player, { heal: true }, core);
-  player.getInventory().setItems(restock.inventory.map(item => item.clone())).refreshItems();
-  player.getEquipment().setItems(restock.equipment.map(item => item.clone())).refreshItems();
+  applySetup(player, { heal: true }, host.api.core);
+  player.getInventory().setItems(loadout.inventory.map(item => item.clone())).refreshItems();
+  player.getEquipment().setItems(loadout.equipment.map(item => item.clone())).refreshItems();
   require("../accounts/setup/Actions.AccountSetup").refreshLook(player);
-  entry.state.pvp.runtimeCombatSnapshot = null;
+  entry.script.afterRestore?.({ state: entry.state });
+  entry.script.restoreWait?.({ state: entry.state }, false);
+  return true;
 }
 
 function turnHere(entry, nowMs) {
@@ -456,7 +444,6 @@ function turnHere(entry, nowMs) {
   }
   if (entry.held) return;
   try {
-    if (entry.state.pvp?.restockAt != null) restockAfterKill(entry);
     if (entry.script.style === "director") {
       entry.script.turn?.({ username: entry.username, nowMs });
       const done = entry.lastResult === "success" || entry.lastResult === "failed";
@@ -520,7 +507,7 @@ function onLogout({ player }) {
 }
 
 module.exports = {
-  setupPlans, onDefeated, onIncomingAttack,
+  setupPlans, restoreLoadout, restoreWait,
   host, startHost, startWorld, noteRun, deploy, assign, remove, entryOf, entryList, scriptById, scripts, refreshScripts, withWorldDefaults, refreshWorldDefaults, paramsOf, RETREAT_CHANCE_CONFIG, DEFAULT_RETREAT_CHANCE, onLogout, tickAll, turn, directNext,
   BEHAVIOR_MODE,
 };

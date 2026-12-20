@@ -24,9 +24,9 @@ async function main(): Promise<void> {
         const root = createRoot(container);
         flushSync(() => root.render(createElement(PluginListPanel, { pluginManager, configManager })));
         const tabs = container.querySelectorAll<HTMLButtonElement>('[role="tab"]');
-        assert.deepEqual(Array.from(tabs, t => t.getAttribute("aria-label")), ["All plugins", "Plugin hub"]);
-        if (hub) flushSync(() => tabs[1].click());
-        assert.equal(tabs[Number(hub)].getAttribute("aria-selected"), "true");
+        assert.deepEqual(Array.from(tabs, t => t.getAttribute("aria-label")), ["All plugins", "Profiles", "Plugin hub"]);
+        if (hub) flushSync(() => tabs[2].click());
+        assert.equal(tabs[hub ? 2 : 0].getAttribute("aria-selected"), "true");
         const html = container.innerHTML;
         root.unmount();
         return html;

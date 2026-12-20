@@ -42,6 +42,8 @@
  * Ours: see the `// Ours:` comments.
  */
 const LINES = require("./data/lines.json").lines;
+const QuestRuntime = require("../QuestRuntime");
+const OSF_MAHOGANY_STAGE = require("../onesmallfavour/State.OneSmallFavour").STAGE.MAHOGANY;
 const LocRevert = require("../../objects/LocRevert");
 
 const RADIMUS_PAGE = "Radimus Erkle";
@@ -664,6 +666,17 @@ function register(api, common) {
   const talkToForester = (player, npc) => converse(player, "forester", npc, V.FORESTER);
 
   /**
+   * One Small Favour plays on these same foresters (3954/3955) from its start until the mahogany swap (stages 5 to
+   * 275): its sections carry the foresters' everyday options too, so it answers the Talk-to, as it does for Rantz.
+   * Without this the Talk-to here never reached its selector and the sharpened axe could not be handed over.
+   */
+  function oneSmallFavourOwnsForester(player) {
+    const osf = QuestRuntime.getRegisteredQuests().find((entry) => entry.key === "one_small_favour");
+    const stage = osf ? osf.getStage(player) : 0;
+    return stage > 0 && stage <= OSF_MAHOGANY_STAGE;
+  }
+
+  /**
    * Wiki (Transcript:Legends' Quest, "Swinging the bullroarer near a jungle forester"): the forester's answer
    * to a bullroarer swung outside the jungle. The Jungle unit sends the swing and its two messages and calls
    * this a tick later, so only the forester's line of the variant is played.
@@ -854,6 +867,7 @@ function register(api, common) {
       talkToGuard(player, npc);
       return;
     }
+    if (who === "forester" && oneSmallFavourOwnsForester(player)) return;
     if (who === "radimus" ? talkToRadimus(player, npc) : talkToForester(player, npc)) event.handled = true;
   }
 

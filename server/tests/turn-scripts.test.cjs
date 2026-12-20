@@ -11,7 +11,7 @@ const { defineBotScript } = require("../plugins/player-sdk/Script.PlayerSdk");
 
 const settle = () => new Promise((resolve) => setImmediate(resolve));
 let n = 0;
-const createSdk = ({ execution }) => ({ sdk: { execution, read: {}, write: {}, queries: {}, actions: {} }, bot: {} });
+const createSdk = ({ execution }) => ({ sdk: { execution, client: { read: {}, write: {}, queries: {}, actions: {} } }, bot: {} });
 
 function script(extra) {
   return defineBotScript({ id: `turn_${++n}`, name: "Turn test", params: { stopAt: { type: "number", default: 3 } }, ...extra });
@@ -20,7 +20,7 @@ function script(extra) {
 test("a turn runs the tick at once, inside the caller, with the script view of the SDK", async () => {
   const calls = [];
   const s = script({
-    onStart: (ctx) => calls.push(["start", typeof ctx.sdk.read, ctx.sdk.execution]),
+    onStart: (ctx) => calls.push(["start", typeof ctx.sdk.client.read, ctx.sdk.execution]),
     tick: (ctx) => {
       calls.push(["tick", ctx.turn, ctx.nowMs]);
       return ctx.turn >= ctx.params.stopAt ? "stop" : undefined;

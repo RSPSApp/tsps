@@ -641,3 +641,18 @@ row stays 0 (ours).
 ## Courses not built
 
 - **Werewolf Skullball.**
+- **Prison of Ræun** (The Graveyard, 65 Agility, after The Graveyard quest; issue #8587). Not
+  built: no recording covers the course (no rsprox transcript names a `graveyard_por_*` loc, its
+  NPCs, sunken treasure or its messages), so every obstacle's landing tile, animation and timing,
+  the charged jumps' input window and the floating debris's safe pallets (varbits
+  `por_steppingstone_0`-`27`) would be invented, and The Graveyard quest that gates it is not
+  implemented either. The Wiki gives only the section XP (2,340.5 a lap high intensity, 2,960 low)
+  and the cache the locs (63476-63936), the player animations (`graveyard_jump_charge`,
+  `graveyard_long_jump`, `por_human_land*`, `por_jump_to_sidewall`) and the lap varbits
+  (`por_agility_progress`, `por_agility_laptime_best`, `por_agility_chest_opened`,
+  `por_agility_fast_routes_completed`). What is built: The Graveyard's mooring point, so the island
+  can be reached ([sailing.md](sailing.md)), and the Fremennik graceful ornament kit on a plain
+  graceful piece (`server/plugins/items/data/ornament-kits.json`). Not built with it: the reward
+  chest and sunken treasure, Volf Olafson's exchange (post-quest NPC 16983), the secret chest and
+  ghostly sail fabric, the sail fabrics' patterns, and the Fremennik warriors' boat between
+  Rellekka and the island.

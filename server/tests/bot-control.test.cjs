@@ -163,7 +163,7 @@ test("deploys keep to the world's allowed bot activities", (t) => {
 
 test("sandboxed code: player API only, no server, blocked calls refused, limits hold", { skip: !Sandbox.isAvailable() && "isolated-vm is not installed" }, async () => {
   const createSdk = ({ execution }) => ({
-    sdk: {
+    sdk: { client: {
       read: {
         getInventory: () => [{ slot: 0, name: "Logs" }],
         findInventoryItem: (matcher) => (matcher instanceof RegExp && matcher.test("Logs") ? { slot: 0 } : null),
@@ -175,20 +175,20 @@ test("sandboxed code: player API only, no server, blocked calls refused, limits 
         async waitForTicks() { await new Promise((r) => setTimeout(r, 5)); if (execution.signal.aborted) throw execution.signal.reason; },
         async acceptTrade() { return { success: true }; },
         async chopTree(target) { return { success: true, message: target }; },
-      },
+      }, }
     },
   });
   const run = (code, extra = {}) => Runner.start({ username: `sandbox${Math.random()}`, createSdk, code, sandbox: true, ...extra }).done;
-  const good = await run('log("hi"); state.n = 1; return [await sdk.read.getInventory(), await sdk.read.findInventoryItem(/log/i), await sdk.actions.waitForCondition((s) => s.tick >= 2), (await sdk.actions.chopTree("Oak")).message, state.n];');
+  const good = await run('log("hi"); state.n = 1; return [await sdk.client.read.getInventory(), await sdk.client.read.findInventoryItem(/log/i), await sdk.client.actions.waitForCondition((s) => s.tick >= 2), (await sdk.client.actions.chopTree("Oak")).message, state.n];');
   assert.equal(good.status, "finished", good.error);
   assert.deepEqual(good.result, [[{ slot: 0, name: "Logs" }], { slot: 0 }, { tick: 2 }, "Oak", 1]);
   assert.deepEqual(good.logs, ["hi"]);
   assert.equal(good.sandboxed, true);
   assert.equal((await run("return [typeof require, typeof process, typeof fetch, typeof setTimeout].join()")).result, "undefined,undefined,undefined,undefined");
-  assert.match((await run("return await sdk.actions.acceptTrade();", { sandboxBlocked: ["acceptTrade"] })).error, /not a function/);
+  assert.match((await run("return await sdk.client.actions.acceptTrade();", { sandboxBlocked: ["acceptTrade"] })).error, /not a function/);
   assert.match((await run("for (;;) {}")).error, /timed out/);
   assert.match((await run("const a = []; for (;;) a.push(new Array(1e6).fill(1));")).error, /memory/);
-  const endless = Runner.start({ username: "sandboxstop", createSdk, code: "for (;;) await sdk.actions.waitForTicks(1);", sandbox: true });
+  const endless = Runner.start({ username: "sandboxstop", createSdk, code: "for (;;) await sdk.client.actions.waitForTicks(1);", sandbox: true });
   setTimeout(() => endless.stop("cancelled", "test"), 30);
   assert.equal((await endless.done).status, "cancelled");
 });

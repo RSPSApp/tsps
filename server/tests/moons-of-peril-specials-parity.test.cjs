@@ -191,8 +191,7 @@ test("Frost Storm: a second hit while walking keeps run off for 2 ticks from tha
   const [x, y] = here("blue", player);
   walkTo(player, "blue", [x - 12, y]);
   stormOn(fight, player);
-  tick();
-  for (let i = 0; i < 3; i++) tick();
+  tick(); // the first hit's walk is still on, so the second hit lands during it
   stormOn(fight, player);
   const running = [];
   for (let i = 0; i < 7; i++) { tick(); running.push(player.isRunningReturn()); }
